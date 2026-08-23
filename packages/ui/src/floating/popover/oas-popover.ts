@@ -442,7 +442,7 @@ export class OASPopover extends OASElement {
       'arrow',
       'arrow-point-at-center',
       'auto-adjust-overflow',
-      // —— A2/A3/A4 触发方式与延迟 ——
+      // —— A2/A3/触发方式与延迟 ——
       'trigger',
       'hover-delay',
       'hover-hide-delay',
@@ -1040,7 +1040,7 @@ export class OASPopover extends OASElement {
   // —— portal（append-to）——
 
   /**
-   * portal 挂载（P2 修复：样式作用域保真 + slot 内容桥接）：
+   * portal 挂载（样式作用域保真 + slot 内容桥接）：
    * 打开且设置 append-to 时，面板移入目标容器内的 portal host（div + 独立 open shadow，
    * STYLE 注入其中）。曾缺陷：裸 appendChild 到 body——面板脱离 shadow 树后 scoped CSS
    * 全部失效（position:fixed / 背景 / 边框 / 圆角丢失），以 static 掉到文档流末尾、

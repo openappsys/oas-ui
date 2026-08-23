@@ -249,14 +249,14 @@ export class OAStooltip extends OASElement {
       'arrow',
       'arrow-point-at-center',
       'auto-adjust-overflow',
-      // A2 触发方式 / A4 延迟
+      // 触发方式 / 延迟
       'trigger',
       'open-delay',
       'close-delay',
       'touch-delay',
       // 延迟组
       'skip-delay-duration',
-      // A8 disabled / interactive / contextmenu / touch
+      // disabled / interactive / contextmenu / touch
       'disabled',
       'interactive',
       // 挂载点
@@ -265,7 +265,7 @@ export class OAStooltip extends OASElement {
       'offset',
       'skidding',
       'collision-padding',
-      // 颜色变体 / A7 max-width
+      // 颜色变体 / max-width
       'color',
       'max-width',
       // fresh / auto-close / trigger-keys / merge
@@ -280,19 +280,19 @@ export class OAStooltip extends OASElement {
   private anchor: Element | null = null
   /** 上次 open 状态（null = 未初始化，首帧不派发事件） */
   private prevOpen: boolean | null = null
-  /** A6 Esc 关闭后 restoreFocus 的 focusin 会重新触发打开——关闭瞬间置位，忽略下一条 focusin */
+  /** Esc 关闭后 restoreFocus 的 focusin 会重新触发打开——关闭瞬间置位，忽略下一条 focusin */
   private suppressFocusOpen = false
   /** virtual-anchor 元素跟随的监听是否已挂 */
   private followOpen = false
   private followRaf = 0
-  /** 延迟显示/隐藏定时器（A4，经 onCleanup 清理，无孤儿） */
+  /** 延迟显示/隐藏定时器（经 onCleanup 清理，无孤儿） */
   private showTimer: ReturnType<typeof setTimeout> | null = null
   private hideTimer: ReturnType<typeof setTimeout> | null = null
   /** touch 长按定时器 */
   private touchTimer: ReturnType<typeof setTimeout> | null = null
   /** auto-close 定时器 */
   private autoTimer: ReturnType<typeof setTimeout> | null = null
-  /** 富内容插槽（A5） */
+  /** 富内容插槽 */
   private contentSlot: HTMLSlotElement | null = null
   /** append-to：portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
   private portalHost: HTMLElement | null = null
@@ -349,11 +349,11 @@ export class OAStooltip extends OASElement {
       })
     }
 
-    // A2 触发系统：统一绑定所有通道，handler 内按 trigger 属性启停（属性变化无需重绑）
+    // 触发系统：统一绑定所有通道，handler 内按 trigger 属性启停（属性变化无需重绑）
     this.anchor?.addEventListener('mouseenter', () => this.scheduleShow('hover'))
     this.anchor?.addEventListener('mouseleave', () => this.scheduleHide('hover'))
     this.anchor?.addEventListener('focusin', () => {
-      // A6 Esc 关闭还原焦点后，下一条 focusin 是"还原"而非用户交互——跳过
+      // Esc 关闭还原焦点后，下一条 focusin 是"还原"而非用户交互——跳过
       if (this.suppressFocusOpen) {
         this.suppressFocusOpen = false
         return
@@ -452,7 +452,7 @@ export class OAStooltip extends OASElement {
   }
 
   /**
-   * A4 延迟打开：open-delay ms 后 open； skipDelay 命中时跳过延迟立即打开。
+   * 延迟打开：open-delay ms 后 open；skipDelay 命中时跳过延迟立即打开。
    * hover 快速切换（open 定时未到又离开）会被 scheduleHide 取消，无残留定时器。
    * focus 通道单独走 open-delay（skipDelay 仅作用于连续 hover）。
    */
@@ -470,7 +470,7 @@ export class OAStooltip extends OASElement {
     this.showTimer = setTimeout(() => this.setOpen(true), delay)
   }
 
-  /** A4 延迟关闭：close-delay ms 后 close */
+  /** 延迟关闭：close-delay ms 后 close */
   private scheduleHide(trigger: 'hover' | 'focus'): void {
     if (!this.triggerHas(trigger)) return
     if (this.hasAttr('virtual')) return
@@ -514,7 +514,7 @@ export class OAStooltip extends OASElement {
   }
 
   /**
-   * A6 aria-describedby：打开时触发元素关联 tip id（role=tooltip 的描述关系）。
+   * aria-describedby：打开时触发元素关联 tip id（role=tooltip 的描述关系）。
    * 虚拟模式无触发元素，跳过。关闭时移除（解除关联，避免描述残留）。
    */
   private syncDescribedBy(open: boolean): void {
@@ -583,7 +583,7 @@ export class OAStooltip extends OASElement {
     }
   }
 
-  /** A5 富内容源切换：slot 有 assignedNodes → 隐藏属性文本容器；否则显示属性文本 */
+  /** 富内容源切换：slot 有 assignedNodes → 隐藏属性文本容器；否则显示属性文本 */
   private syncContent(): void {
     if (!this.tipEl || !this.contentSlot) return
     const hasRich = this.contentSlot.assignedNodes({ flatten: true }).length > 0
@@ -649,7 +649,7 @@ export class OAStooltip extends OASElement {
     return lum > 0.35 ? 'var(--oas-color-text-primary)' : 'var(--oas-color-text-on-primary)'
   }
 
-  /** A7 max-width：数字补 px 或 CSS 长度（token 开口 --oas-tooltip-max-width 兜底 240px） */
+  /** max-width：数字补 px 或 CSS 长度（token 开口 --oas-tooltip-max-width 兜底 240px） */
   private syncMaxWidth(): void {
     if (!this.tipEl) return
     const raw = this.getAttr('max-width', '')
@@ -677,11 +677,11 @@ export class OAStooltip extends OASElement {
     this.tipEl.setAttribute('aria-hidden', String(!open))
     // 动画：打开时加 tip-enter（播放方向感知进场动画）；关闭移除
     this.tipEl.classList.toggle('tip-enter', open)
-    // A8 disabled：禁用时数据属性同步（供 :host 无感知时的样式/语义钩子）
+    // disabled：禁用时数据属性同步（供 :host 无感知时的样式/语义钩子）
     this.tipEl.setAttribute('data-interactive', this.hasAttr('interactive') ? 'true' : 'false')
     // merge 箭头：data-arrow-position 同步（CSS 按 placement 选择器融合）
     this.tipEl.setAttribute('data-arrow-position', this.getAttr('arrow-position', 'center'))
-    // A5 内容：fresh 默认 true（关闭时也持续更新）；fresh="false" 仅打开时写入
+    // 内容：fresh 默认 true（关闭时也持续更新）；fresh="false" 仅打开时写入
     const fresh = this.getAttr('fresh', 'true') !== 'false'
     if (fresh || open) {
       this.tipEl.querySelector<HTMLElement>('.tip-content')!.textContent = this.getAttr(
@@ -693,10 +693,10 @@ export class OAStooltip extends OASElement {
     // 箭头显隐：arrow 布尔属性默认 true（显示），arrow="false" 隐藏；元素与 ::part(arrow) 保留
     const arrow = this.tipEl.querySelector<HTMLElement>('[data-popper-arrow]')
     if (arrow) arrow.hidden = !this.showArrow()
-    // 颜色变体 / A7 max-width
+    // 颜色变体 / max-width
     this.syncColor()
     this.syncMaxWidth()
-    // A6 aria-describedby 关联
+    // aria-describedby 关联
     this.syncDescribedBy(open)
     // auto-close
     this.syncAutoClose(open)

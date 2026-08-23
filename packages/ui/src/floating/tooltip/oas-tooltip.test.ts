@@ -483,7 +483,7 @@ describe('OAStooltip', () => {
     expect(t.style.top).toBe('800px') // 792 + 8
   })
 
-  // ================= A1 placement 12 向 =================
+  // ================= placement 12 向 =================
 
   it('placement 12 向：top-start 面板左缘对齐锚点左缘，data-placement 保留', async () => {
     const el = mount({ open: '', content: 'x', placement: 'top-start' })
@@ -540,7 +540,7 @@ describe('OAStooltip', () => {
     expect(t.style.top).toBe('296px') // 332 - 36（end 对齐保留）
   })
 
-  // ================= A2 trigger 触发方式 =================
+  // ================= trigger 触发方式 =================
 
   it('trigger="click"：点击打开，再点关闭', async () => {
     const el = mount({ trigger: 'click', content: 'x' })
@@ -607,7 +607,7 @@ describe('OAStooltip', () => {
     expect(tip(el).getAttribute('aria-hidden')).toBe('false')
   })
 
-  // ================= A4 open-delay / close-delay =================
+  // ================= open-delay / close-delay =================
 
   it('open-delay="100"：mouseenter 后 100ms 才打开', async () => {
     vi.useFakeTimers()
@@ -656,7 +656,7 @@ describe('OAStooltip', () => {
     vi.useRealTimers()
   })
 
-  // ================= A5 富内容 content 插槽 =================
+  // ================= 富内容 content 插槽 =================
 
   it('slot="content" 富内容：优先于 content 属性显示', async () => {
     const el = mount({ open: '', content: '属性文本', placement: 'top' })
@@ -696,7 +696,7 @@ describe('OAStooltip', () => {
     expect(t.querySelector<HTMLElement>('.tip-content')!.textContent).toContain('属性文本')
   })
 
-  // ================= A6 Esc 关闭 + aria-describedby =================
+  // ================= Esc 关闭 + aria-describedby =================
 
   it('Esc 关闭打开中的 tooltip（document keydown）', async () => {
     const el = mount({ open: '', content: 'x' })
@@ -745,7 +745,7 @@ describe('OAStooltip', () => {
     expect(el.getAttribute('aria-describedby')).toBeNull()
   })
 
-  // ================= A7 max-width =================
+  // ================= max-width =================
 
   it('max-width 属性：覆盖默认 240px（token 开口）', async () => {
     const el = mount({ open: '', content: 'x', 'max-width': '320' })
@@ -761,7 +761,7 @@ describe('OAStooltip', () => {
     expect(tip(el).style.maxWidth).toBe('')
   })
 
-  // ================= A8 disabled =================
+  // ================= disabled =================
 
   it('disabled：hover 不触发', async () => {
     const el = mount({ disabled: '', content: 'x' })
