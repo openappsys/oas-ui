@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { OASPopover } from './index.js'
+import { OASPopover } from './core/index.js'
 import { hasPopoverCapability } from './oas-popover-capability.js'
 
-// 本文件验证「contextmenu 能力包未 import（core-only）」的边界行为：
+// 本文件验证「contextmenu 能力包未 import（纯核 core 入口）」的边界行为：
 // 右键光标定位 / 触屏长按 / 断点响应静默失效 + dev 告警（同值去重），
 // trigger=contextmenu 的基础右键打开（core 行为）保留。
-// 注意：不得在此文件 import './contextmenu/index.js'——否则能力注册表被填充，core-only 语义失效。
+// 注意：不得在此文件 import './contextmenu/index.js' 或 './index.js'——否则能力注册表被填充，
+// core-only 语义失效（主路径 index 已默认含能力；纯核走 ./core/index.js）。
 // （vitest 按文件隔离模块图，本文件与 oas-popover.test.ts 的注册表互不影响。）
 //
 // 告警去重是模块级（同控件惯例：同值告警整页只一次），因此首个带右键族配置的 mount
@@ -89,7 +90,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-describe('OASPopover contextmenu 能力边界（core-only：未 import contextmenu 能力包）', () => {
+describe('OASPopover contextmenu 能力边界（纯核 core 入口：未 import contextmenu 能力包）', () => {
   let warnSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {

@@ -1,3 +1,6 @@
+// 主路径默认含行内编辑能力（能力包 import 即注册，与全量入口/族包行为一致）；
+// 纯核瘦身走 `@oas-ui/ui/data/table/core` 子路径（不含能力，见 ./core/index.ts）。
+import './edit/index.js'
 import '@oas-ui/i18n'
 import '../../navigation/pagination/index.js'
 import { OASTableColumn } from './oas-table-column.js'
