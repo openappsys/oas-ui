@@ -210,6 +210,28 @@ function percentile(values, p) {
 
 const r2 = (value) => Math.round(value * 100) / 100
 
+/**
+ * JSON 序列化：短纯量数组并成一行，其余按 2 空格缩进展开——与 biome format 的口径一致
+ * （`format:check` 覆盖 `docs/**\/*.json`，生成物必须写成格式化后的形态，否则每次复跑都会红）。
+ */
+function prettyJson(value, indent = '') {
+  if (Array.isArray(value)) {
+    const inline = `[${value.map((item) => JSON.stringify(item)).join(', ')}]`
+    const scalars = value.every((item) => item === null || typeof item !== 'object')
+    if (scalars && indent.length + inline.length <= 100) return inline
+    return `[\n${value.map((item) => `${indent}  ${prettyJson(item, `${indent}  `)}`).join(',\n')}\n${indent}]`
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value)
+    if (!entries.length) return '{}'
+    const body = entries
+      .map(([key, item]) => `${indent}  ${JSON.stringify(key)}: ${prettyJson(item, `${indent}  `)}`)
+      .join(',\n')
+    return `{\n${body}\n${indent}}`
+  }
+  return JSON.stringify(value)
+}
+
 /** 每指标 min / median / max（PRD 固化口径：不报 p95——轮次 3~5，p95 无统计意义） */
 function statsOf(samples) {
   const names = new Set()
@@ -1323,22 +1345,41 @@ function medianOf(payload, modeId, id, metric) {
 
 function deviationBetween(current, previous) {
   const diffs = []
+  const coreDiffs = []
+  const CORE = new Set([
+    'componentMs',
+    'firstWindowMs',
+    'transportMs',
+    'scrollP95',
+    'selectedMs',
+    'stringifyMs',
+    'parseMs',
+    'appendMs',
+    'tail20Ms',
+  ])
   for (const [modeId, mode] of Object.entries(current.modes ?? {})) {
     for (const [id, combo] of Object.entries(mode.combos ?? {})) {
       for (const [metric, stat] of Object.entries(combo.stats ?? {})) {
         const before = previous.modes?.[modeId]?.combos?.[id]?.stats?.[metric]?.median
         if (!Number.isFinite(stat?.median) || !Number.isFinite(before) || before <= 0) continue
-        diffs.push(Math.abs(stat.median - before) / before)
+        const diff = Math.abs(stat.median - before) / before
+        diffs.push(diff)
+        if (CORE.has(metric)) coreDiffs.push(diff)
       }
     }
   }
   if (!diffs.length) return null
   diffs.sort((a, b) => a - b)
+  coreDiffs.sort((a, b) => a - b)
   return {
     count: diffs.length,
     median: percentile(diffs, 0.5),
     p90: percentile(diffs, 0.9),
     max: diffs[diffs.length - 1],
+    coreCount: coreDiffs.length,
+    coreMedian: coreDiffs.length ? percentile(coreDiffs, 0.5) : Number.NaN,
+    coreP90: coreDiffs.length ? percentile(coreDiffs, 0.9) : Number.NaN,
+    coreMax: coreDiffs.length ? coreDiffs[coreDiffs.length - 1] : Number.NaN,
   }
 }
 
@@ -1450,9 +1491,15 @@ function printMarkdown(payload, deviation) {
   lines.push('#### 口径与环境')
   lines.push('')
   const devText = deviation
-    ? `同机两次 full run 的中位偏差：中位 ${(deviation.median * 100).toFixed(1)}%、p90 ${(deviation.p90 * 100).toFixed(
+    ? `同机两次 full run 的中位偏差：核心分段指标（组件处理 / 首窗可达 / 传输 / 滚动 p95 / 对照基线）中位 ${(
+        deviation.coreMedian * 100
+      ).toFixed(1)}%、p90 ${(deviation.coreP90 * 100).toFixed(1)}%、最大 ${(deviation.coreMax * 100).toFixed(
         1,
-      )}%、最大 ${(deviation.max * 100).toFixed(1)}%（${deviation.count} 项指标配对）`
+      )}%（${deviation.coreCount} 项）；全指标（含 \`stableMs\`、\`longtaskCount\` 等毫秒级抖动项）中位 ${(
+        deviation.median * 100
+      ).toFixed(1)}%、p90 ${(deviation.p90 * 100).toFixed(1)}%、最大 ${(deviation.max * 100).toFixed(
+        1,
+      )}%（${deviation.count} 项）`
     : '同机两次 full run 偏差：本次未采集（`--print-md --deviation <上一份 JSON>` 可补）'
   lines.push('- 计时源：页内 `performance.now`；CPU 降频下页面时钟照走（节流 = 暂停线程），数值即真实耗时。')
   lines.push(
@@ -1464,8 +1511,9 @@ function printMarkdown(payload, deviation) {
     `- 环境：${env.cpu}（${env.cpuCores} 核 / ${env.memoryGB} GB）· ${env.os} · Chromium ${env.chromium}（headless，Playwright ${env.playwright}）· Node ${env.node}。`,
   )
   lines.push(
-    `- 测量协议：表格在视口内可见（${settings.table.width}×${settings.table.height}，行高 ${settings.table.rowHeight}），一轮一 page；` +
-      'CPU 降频在数据生成与空表挂载之后施加（只覆盖被计时操作）；网络档位在组件注册完成后施加并禁用缓存。',
+    `- 测量协议：表格定位于视口外（\`position:fixed;left:-10000px\`，与 scale-perf 同款），尺寸 ${settings.table.width}×${settings.table.height}、行高 ${settings.table.rowHeight}，` +
+      '一轮一 page；CPU 降频在数据生成与空表挂载之后施加（只覆盖被计时操作）；网络档位在组件注册完成后施加并禁用缓存。' +
+      '视口外定位意味着数值是 JS + layout 成本，不含 paint（paint 对虚拟模式恒为一个可视窗口，不改变横向对比）。',
   )
   lines.push(
     '- 降频语义：CPU 工作 ×6.9–9.9 @8×（stringify/parse 实测倍增）、rAF 节奏不变；不做「降频档 ≈ 手机型号」映射（layout/paint 倍率未逐项验证）。',
@@ -1477,7 +1525,7 @@ function printMarkdown(payload, deviation) {
   )
   lines.push(`- ${devText}。`)
   lines.push('')
-  console.log(lines.join('\n'))
+  return lines.join('\n')
 }
 
 // ==================== 主流程 ====================
@@ -1494,6 +1542,7 @@ function parseArgs(argv) {
     positional,
     checkPath: flags.has('--check') ? (positional[0] ?? BASELINE_PATH) : undefined,
     out: value('--out'),
+    outMd: value('--out-md'),
     deviation: value('--deviation'),
   }
 }
@@ -1513,7 +1562,13 @@ async function main() {
     const payload = readPayload(args.out ?? BASELINE_PATH)
     if (!payload) return
     const previous = args.deviation ? readPayload(args.deviation) : null
-    printMarkdown(payload, previous ? deviationBetween(payload, previous) : null)
+    const text = printMarkdown(payload, previous ? deviationBetween(payload, previous) : null)
+    if (args.outMd) {
+      writeFileSync(args.outMd, `${text}\n`, 'utf8')
+      console.log(`[perf:table] md 已写入 ${args.outMd}`)
+    } else {
+      console.log(text)
+    }
     return
   }
 
@@ -1592,7 +1647,7 @@ async function main() {
         return
       }
       const outPath = args.out ?? BASELINE_PATH
-      writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+      writeFileSync(outPath, `${prettyJson(payload)}\n`, 'utf8')
       console.log(`\n[perf:table] 已写入 ${outPath}`)
       console.log(`[perf:table] 总耗时 ${(elapsedMs / 1000).toFixed(1)} s`)
     } else {
@@ -1611,4 +1666,4 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   await main()
 }
 
-export { validatePayload, expectedCombos, makeFixturePayload }
+export { validatePayload, expectedCombos, makeFixturePayload, prettyJson }
