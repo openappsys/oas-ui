@@ -1,0 +1,3732 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-27",
+  "method": "Chromium headless + CDP（CPU 降频 / 网络限速）；页内 performance.now 打点；一轮一 page（每 page 重建 CDP session）；数据生成在页内（本地模式）/ fixture server 按切片返回（网络模式）；组件处理 = 写入总时长 − 宿主 JSON.stringify 实测（property 通道内部另有一次等价 stringify）；内存 = HeapProfiler.collectGarbage 后 Performance.getMetrics.JSHeapUsedSize；console error/warning 命中即该轮无效",
+  "gitSha": "",
+  "gitDirty": false,
+  "env": {
+    "node": "v26.9.0",
+    "pnpm": "12.5.1",
+    "os": "win32 10.0.26300 (x64)",
+    "cpu": "AMD Ryzen 9 9950X 16-Core Processor",
+    "cpuCores": 32,
+    "memoryGB": 126,
+    "chromium": "156.0.8078.4",
+    "playwright": "1.64.1",
+    "headless": true
+  },
+  "settings": {
+    "quick": false,
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "table": {
+      "width": 900,
+      "height": 320,
+      "rowHeight": 36,
+      "expectWindowRows": 15
+    },
+    "rowCount": 100000,
+    "cols": 12,
+    "columnKeys": [
+      "id",
+      "name",
+      "city",
+      "job",
+      "email",
+      "amount",
+      "date",
+      "status",
+      "note",
+      "score",
+      "tag",
+      "updatedAt"
+    ],
+    "renderChunk": {
+      "rows": 20000,
+      "size": 100
+    },
+    "windowSize": 200,
+    "fetchDelayMs": 120,
+    "infiniteBatches": 3,
+    "scrollSteps": 20,
+    "selectedToggles": 5,
+    "runTimeoutMs": 90000,
+    "timeoutOverrides": {
+      "renderChunk@4x-none": 180000
+    },
+    "networks": {
+      "none": {
+        "offline": false,
+        "latency": 0,
+        "downloadThroughput": -1,
+        "uploadThroughput": -1
+      },
+      "fast3g": {
+        "offline": false,
+        "latency": 150,
+        "downloadThroughput": 209715.2,
+        "uploadThroughput": 96000
+      },
+      "slow3g": {
+        "offline": false,
+        "latency": 400,
+        "downloadThroughput": 51200,
+        "uploadThroughput": 51200
+      }
+    },
+    "cpuRates": [1, 4, 8],
+    "budgetRules": {
+      "height": {
+        "componentMs": 2.5,
+        "firstWindowMs": 2.5,
+        "scrollP95": 3,
+        "domNodes": 1.5,
+        "heapMB": 1.6
+      },
+      "heightPreserialized": {
+        "componentMs": 2.5,
+        "firstWindowMs": 2.5,
+        "scrollP95": 3,
+        "domNodes": 1.5,
+        "heapMB": 1.6
+      },
+      "renderChunk": {
+        "componentMs": 2.5,
+        "tail20Ms": 3,
+        "maxFrameMs": 3,
+        "heapMB": 1.6
+      },
+      "windowed": {
+        "transportMs": 3,
+        "componentMs": 3,
+        "firstWindowMs": 3,
+        "requests": 1.5,
+        "heapMB": 1.6
+      },
+      "infinite": {
+        "transportMs": 3,
+        "componentMs": 3,
+        "firstWindowMs": 3,
+        "requests": 1.5,
+        "heapMB": 1.6
+      },
+      "selected": {
+        "selectedMs": 2.5
+      },
+      "baseline": {
+        "stringifyMs": 3,
+        "parseMs": 3,
+        "appendMs": 3
+      }
+    },
+    "budgetNoiseCpuThrottled": 0.5,
+    "elapsedMs": 541205
+  },
+  "payload": {
+    "rows": 100000,
+    "cols": 12,
+    "bytes": 28582770,
+    "chars": 24302770,
+    "renderChunk": {
+      "bytes": 5677237,
+      "chars": 4821237
+    }
+  },
+  "modes": {
+    "height": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 5,
+          "completion": {
+            "completed": true,
+            "predicate": "窗口行 15"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "serializeMs": 61,
+              "componentMs": 118,
+              "firstWindowMs": 179,
+              "writeMs": 179,
+              "stableMs": 15.199999988079071,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.399999976158142,
+              "scrollMax": 23.19999998807907,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 241,
+              "longtaskMaxMs": 241,
+              "chars": 24302770,
+              "heapMB": 207.88,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "serializeMs": 62.80000001192093,
+              "componentMs": 114.5,
+              "firstWindowMs": 177.30000001192093,
+              "writeMs": 177.30000001192093,
+              "stableMs": 8.399999976158142,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 23.899999976158142,
+              "scrollMax": 24.600000023841858,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 241,
+              "longtaskMaxMs": 241,
+              "chars": 24302770,
+              "heapMB": 207.64,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "serializeMs": 62.69999998807907,
+              "componentMs": 114.00000005960464,
+              "firstWindowMs": 176.70000004768372,
+              "writeMs": 176.70000004768372,
+              "stableMs": 10.099999964237213,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.69999998807907,
+              "scrollMax": 17.899999976158142,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 240,
+              "longtaskMaxMs": 240,
+              "chars": 24302770,
+              "heapMB": 207.69,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 4,
+              "serializeMs": 62.39999997615814,
+              "componentMs": 116.40000003576279,
+              "firstWindowMs": 178.80000001192093,
+              "writeMs": 178.80000001192093,
+              "stableMs": 8.899999976158142,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.700000047683716,
+              "scrollMax": 17.80000001192093,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 242,
+              "longtaskMaxMs": 242,
+              "chars": 24302770,
+              "heapMB": 207.69,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 5,
+              "serializeMs": 88,
+              "componentMs": 89,
+              "firstWindowMs": 177,
+              "writeMs": 177,
+              "stableMs": 16.69999998807907,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.599999964237213,
+              "scrollMax": 17.69999998807907,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 265,
+              "longtaskMaxMs": 265,
+              "chars": 24302770,
+              "heapMB": 207.68,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 5,
+              "min": 61,
+              "median": 62.7,
+              "max": 88
+            },
+            "componentMs": {
+              "count": 5,
+              "min": 89,
+              "median": 114.5,
+              "max": 118
+            },
+            "firstWindowMs": {
+              "count": 5,
+              "min": 176.7,
+              "median": 177.3,
+              "max": 179
+            },
+            "writeMs": {
+              "count": 5,
+              "min": 176.7,
+              "median": 177.3,
+              "max": 179
+            },
+            "stableMs": {
+              "count": 5,
+              "min": 8.4,
+              "median": 10.1,
+              "max": 16.7
+            },
+            "rowsAtReturn": {
+              "count": 5,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "windowRows": {
+              "count": 5,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "domNodes": {
+              "count": 5,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "scrollP95": {
+              "count": 5,
+              "min": 17.4,
+              "median": 17.7,
+              "max": 23.9
+            },
+            "scrollMax": {
+              "count": 5,
+              "min": 17.7,
+              "median": 17.9,
+              "max": 24.6
+            },
+            "longtaskCount": {
+              "count": 5,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "longtaskTotalMs": {
+              "count": 5,
+              "min": 240,
+              "median": 241,
+              "max": 265
+            },
+            "longtaskMaxMs": {
+              "count": 5,
+              "min": 240,
+              "median": 241,
+              "max": 265
+            },
+            "chars": {
+              "count": 5,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 5,
+              "min": 207.64,
+              "median": 207.69,
+              "max": 207.88
+            },
+            "pageNodes": {
+              "count": 5,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 5,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 114.5,
+              "ratio": 2.5,
+              "budget": 287
+            },
+            "firstWindowMs": {
+              "median": 177.3,
+              "ratio": 2.5,
+              "budget": 444
+            },
+            "scrollP95": {
+              "median": 17.7,
+              "ratio": 3,
+              "budget": 54
+            },
+            "domNodes": {
+              "median": 273,
+              "ratio": 1.5,
+              "budget": 410
+            },
+            "heapMB": {
+              "median": 207.69,
+              "ratio": 1.6,
+              "budget": 333
+            }
+          }
+        },
+        "cpu4-none": {
+          "cpu": 4,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "窗口行 15"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "serializeMs": 315.0999999642372,
+              "componentMs": 423.1000000834465,
+              "firstWindowMs": 738.2000000476837,
+              "writeMs": 738.2000000476837,
+              "stableMs": 7,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 56.39999997615814,
+              "scrollMax": 56.80000001192093,
+              "longtaskCount": 18,
+              "longtaskTotalMs": 1945,
+              "longtaskMaxMs": 1057,
+              "chars": 24302770,
+              "heapMB": 207.65,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "serializeMs": 258.7000000476837,
+              "componentMs": 473.1999999284744,
+              "firstWindowMs": 731.8999999761581,
+              "writeMs": 731.8999999761581,
+              "stableMs": 6.600000023841858,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 55.30000001192093,
+              "scrollMax": 62,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 1939,
+              "longtaskMaxMs": 994,
+              "chars": 24302770,
+              "heapMB": 207.68,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "serializeMs": 283,
+              "componentMs": 432.39999997615814,
+              "firstWindowMs": 715.3999999761581,
+              "writeMs": 715.3999999761581,
+              "stableMs": 18.900000035762787,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 56.200000047683716,
+              "scrollMax": 57.09999996423721,
+              "longtaskCount": 15,
+              "longtaskTotalMs": 1727,
+              "longtaskMaxMs": 1002,
+              "chars": 24302770,
+              "heapMB": 207.71,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 3,
+              "min": 258.7,
+              "median": 283,
+              "max": 315.1
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 423.1,
+              "median": 432.4,
+              "max": 473.2
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 715.4,
+              "median": 731.9,
+              "max": 738.2
+            },
+            "writeMs": {
+              "count": 3,
+              "min": 715.4,
+              "median": 731.9,
+              "max": 738.2
+            },
+            "stableMs": {
+              "count": 3,
+              "min": 6.6,
+              "median": 7,
+              "max": 18.9
+            },
+            "rowsAtReturn": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "scrollP95": {
+              "count": 3,
+              "min": 55.3,
+              "median": 56.2,
+              "max": 56.4
+            },
+            "scrollMax": {
+              "count": 3,
+              "min": 56.8,
+              "median": 57.1,
+              "max": 62
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 15,
+              "median": 18,
+              "max": 19
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 1727,
+              "median": 1939,
+              "max": 1945
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 994,
+              "median": 1002,
+              "max": 1057
+            },
+            "chars": {
+              "count": 3,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 207.65,
+              "median": 207.68,
+              "max": 207.71
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 432.4,
+              "ratio": 3,
+              "budget": 1298
+            },
+            "firstWindowMs": {
+              "median": 731.9,
+              "ratio": 3,
+              "budget": 2196
+            },
+            "scrollP95": {
+              "median": 56.2,
+              "ratio": 3.5,
+              "budget": 197
+            },
+            "domNodes": {
+              "median": 273,
+              "ratio": 2,
+              "budget": 546
+            },
+            "heapMB": {
+              "median": 207.68,
+              "ratio": 2.1,
+              "budget": 437
+            }
+          }
+        },
+        "cpu8-none": {
+          "cpu": 8,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "窗口行 15"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "serializeMs": 573.6999999880791,
+              "componentMs": 1104.1000000238419,
+              "firstWindowMs": 1677.800000011921,
+              "writeMs": 1677.800000011921,
+              "stableMs": 20.5,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 125,
+              "scrollMax": 126.19999998807907,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 4375,
+              "longtaskMaxMs": 2260,
+              "chars": 24302770,
+              "heapMB": 207.74,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "serializeMs": 605.2000000476837,
+              "componentMs": 990.1999999284744,
+              "firstWindowMs": 1595.3999999761581,
+              "writeMs": 1595.3999999761581,
+              "stableMs": 18.899999976158142,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 124,
+              "scrollMax": 124.39999997615814,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 4298,
+              "longtaskMaxMs": 2211,
+              "chars": 24302770,
+              "heapMB": 207.71,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "serializeMs": 608.1999999880791,
+              "componentMs": 951.8000000119209,
+              "firstWindowMs": 1560,
+              "writeMs": 1560,
+              "stableMs": 17.100000023841858,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 124.5,
+              "scrollMax": 127.19999998807907,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 4282,
+              "longtaskMaxMs": 2178,
+              "chars": 24302770,
+              "heapMB": 207.73,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 3,
+              "min": 573.7,
+              "median": 605.2,
+              "max": 608.2
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 951.8,
+              "median": 990.2,
+              "max": 1104.1
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 1560,
+              "median": 1595.4,
+              "max": 1677.8
+            },
+            "writeMs": {
+              "count": 3,
+              "min": 1560,
+              "median": 1595.4,
+              "max": 1677.8
+            },
+            "stableMs": {
+              "count": 3,
+              "min": 17.1,
+              "median": 18.9,
+              "max": 20.5
+            },
+            "rowsAtReturn": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "scrollP95": {
+              "count": 3,
+              "min": 124,
+              "median": 124.5,
+              "max": 125
+            },
+            "scrollMax": {
+              "count": 3,
+              "min": 124.4,
+              "median": 126.2,
+              "max": 127.2
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 19,
+              "median": 19,
+              "max": 19
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 4282,
+              "median": 4298,
+              "max": 4375
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 2178,
+              "median": 2211,
+              "max": 2260
+            },
+            "chars": {
+              "count": 3,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 207.71,
+              "median": 207.73,
+              "max": 207.74
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 990.2,
+              "ratio": 3,
+              "budget": 2971
+            },
+            "firstWindowMs": {
+              "median": 1595.4,
+              "ratio": 3,
+              "budget": 4787
+            },
+            "scrollP95": {
+              "median": 124.5,
+              "ratio": 3.5,
+              "budget": 436
+            },
+            "domNodes": {
+              "median": 273,
+              "ratio": 2,
+              "budget": 546
+            },
+            "heapMB": {
+              "median": 207.73,
+              "ratio": 2.1,
+              "budget": 437
+            }
+          }
+        }
+      }
+    },
+    "heightPreserialized": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 5,
+          "completion": {
+            "completed": true,
+            "predicate": "窗口行 15"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "serializeMs": 60.80000001192093,
+              "componentMs": 141.30000001192093,
+              "firstWindowMs": 202.10000002384186,
+              "writeMs": 141.30000001192093,
+              "stableMs": 16.899999976158142,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.19999998807907,
+              "scrollMax": 17.19999998807907,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 202,
+              "longtaskMaxMs": 202,
+              "chars": 24302770,
+              "heapMB": 207.74,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "serializeMs": 63.5,
+              "componentMs": 132.20000004768372,
+              "firstWindowMs": 195.70000004768372,
+              "writeMs": 132.20000004768372,
+              "stableMs": 4.599999964237213,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 23.69999998807907,
+              "scrollMax": 24.100000023841858,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 196,
+              "longtaskMaxMs": 196,
+              "chars": 24302770,
+              "heapMB": 207.69,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "serializeMs": 61.19999998807907,
+              "componentMs": 128.80000001192093,
+              "firstWindowMs": 190,
+              "writeMs": 128.80000001192093,
+              "stableMs": 9.199999988079071,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.700000047683716,
+              "scrollMax": 17.80000001192093,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 190,
+              "longtaskMaxMs": 190,
+              "chars": 24302770,
+              "heapMB": 207.71,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 4,
+              "serializeMs": 61.89999997615814,
+              "componentMs": 128.80000001192093,
+              "firstWindowMs": 190.69999998807907,
+              "writeMs": 128.80000001192093,
+              "stableMs": 7.600000023841858,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.5,
+              "scrollMax": 18,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 191,
+              "longtaskMaxMs": 191,
+              "chars": 24302770,
+              "heapMB": 207.7,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 5,
+              "serializeMs": 62.19999998807907,
+              "componentMs": 129.69999998807907,
+              "firstWindowMs": 191.89999997615814,
+              "writeMs": 129.69999998807907,
+              "stableMs": 9.399999976158142,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 17.200000047683716,
+              "scrollMax": 17.399999976158142,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 192,
+              "longtaskMaxMs": 192,
+              "chars": 24302770,
+              "heapMB": 210.23,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 5,
+              "min": 60.8,
+              "median": 61.9,
+              "max": 63.5
+            },
+            "componentMs": {
+              "count": 5,
+              "min": 128.8,
+              "median": 129.7,
+              "max": 141.3
+            },
+            "firstWindowMs": {
+              "count": 5,
+              "min": 190,
+              "median": 191.9,
+              "max": 202.1
+            },
+            "writeMs": {
+              "count": 5,
+              "min": 128.8,
+              "median": 129.7,
+              "max": 141.3
+            },
+            "stableMs": {
+              "count": 5,
+              "min": 4.6,
+              "median": 9.2,
+              "max": 16.9
+            },
+            "rowsAtReturn": {
+              "count": 5,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "windowRows": {
+              "count": 5,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "domNodes": {
+              "count": 5,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "scrollP95": {
+              "count": 5,
+              "min": 17.2,
+              "median": 17.5,
+              "max": 23.7
+            },
+            "scrollMax": {
+              "count": 5,
+              "min": 17.2,
+              "median": 17.8,
+              "max": 24.1
+            },
+            "longtaskCount": {
+              "count": 5,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "longtaskTotalMs": {
+              "count": 5,
+              "min": 190,
+              "median": 192,
+              "max": 202
+            },
+            "longtaskMaxMs": {
+              "count": 5,
+              "min": 190,
+              "median": 192,
+              "max": 202
+            },
+            "chars": {
+              "count": 5,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 5,
+              "min": 207.69,
+              "median": 207.71,
+              "max": 210.23
+            },
+            "pageNodes": {
+              "count": 5,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 5,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 129.7,
+              "ratio": 2.5,
+              "budget": 325
+            },
+            "firstWindowMs": {
+              "median": 191.9,
+              "ratio": 2.5,
+              "budget": 480
+            },
+            "scrollP95": {
+              "median": 17.5,
+              "ratio": 3,
+              "budget": 53
+            },
+            "domNodes": {
+              "median": 273,
+              "ratio": 1.5,
+              "budget": 410
+            },
+            "heapMB": {
+              "median": 207.71,
+              "ratio": 1.6,
+              "budget": 333
+            }
+          }
+        },
+        "cpu4-none": {
+          "cpu": 4,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "窗口行 15"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "serializeMs": 291.5999999642372,
+              "componentMs": 560.6000000238419,
+              "firstWindowMs": 852.1999999880791,
+              "writeMs": 560.6000000238419,
+              "stableMs": 15,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 57.5,
+              "scrollMax": 60,
+              "longtaskCount": 10,
+              "longtaskTotalMs": 1344,
+              "longtaskMaxMs": 856,
+              "chars": 24302770,
+              "heapMB": 207.73,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "serializeMs": 259.39999997615814,
+              "componentMs": 555.6999999880791,
+              "firstWindowMs": 815.0999999642372,
+              "writeMs": 555.6999999880791,
+              "stableMs": 6,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 56.09999996423721,
+              "scrollMax": 65.80000001192093,
+              "longtaskCount": 15,
+              "longtaskTotalMs": 1545,
+              "longtaskMaxMs": 819,
+              "chars": 24302770,
+              "heapMB": 207.74,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "serializeMs": 264.10000002384186,
+              "componentMs": 554.0999999642372,
+              "firstWindowMs": 818.1999999880791,
+              "writeMs": 554.0999999642372,
+              "stableMs": 8.600000023841858,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 56.200000047683716,
+              "scrollMax": 58.19999998807907,
+              "longtaskCount": 14,
+              "longtaskTotalMs": 1492,
+              "longtaskMaxMs": 822,
+              "chars": 24302770,
+              "heapMB": 207.76,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 3,
+              "min": 259.4,
+              "median": 264.1,
+              "max": 291.6
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 554.1,
+              "median": 555.7,
+              "max": 560.6
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 815.1,
+              "median": 818.2,
+              "max": 852.2
+            },
+            "writeMs": {
+              "count": 3,
+              "min": 554.1,
+              "median": 555.7,
+              "max": 560.6
+            },
+            "stableMs": {
+              "count": 3,
+              "min": 6,
+              "median": 8.6,
+              "max": 15
+            },
+            "rowsAtReturn": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "scrollP95": {
+              "count": 3,
+              "min": 56.1,
+              "median": 56.2,
+              "max": 57.5
+            },
+            "scrollMax": {
+              "count": 3,
+              "min": 58.2,
+              "median": 60,
+              "max": 65.8
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 10,
+              "median": 14,
+              "max": 15
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 1344,
+              "median": 1492,
+              "max": 1545
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 819,
+              "median": 822,
+              "max": 856
+            },
+            "chars": {
+              "count": 3,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 207.73,
+              "median": 207.74,
+              "max": 207.76
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 555.7,
+              "ratio": 3,
+              "budget": 1668
+            },
+            "firstWindowMs": {
+              "median": 818.2,
+              "ratio": 3,
+              "budget": 2455
+            },
+            "scrollP95": {
+              "median": 56.2,
+              "ratio": 3.5,
+              "budget": 197
+            },
+            "domNodes": {
+              "median": 273,
+              "ratio": 2,
+              "budget": 546
+            },
+            "heapMB": {
+              "median": 207.74,
+              "ratio": 2.1,
+              "budget": 437
+            }
+          }
+        },
+        "cpu8-none": {
+          "cpu": 8,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "窗口行 15"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "serializeMs": 604.8999999761581,
+              "componentMs": 1231.3999999761581,
+              "firstWindowMs": 1836.2999999523163,
+              "writeMs": 1231.3999999761581,
+              "stableMs": 17.100000023841858,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 128.5,
+              "scrollMax": 131.9000000357628,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 3910,
+              "longtaskMaxMs": 1847,
+              "chars": 24302770,
+              "heapMB": 207.65,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "serializeMs": 610.1999999880791,
+              "componentMs": 1245.300000011921,
+              "firstWindowMs": 1855.5,
+              "writeMs": 1245.300000011921,
+              "stableMs": 24.100000023841858,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 120.40000003576279,
+              "scrollMax": 123.59999996423721,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 3922,
+              "longtaskMaxMs": 1865,
+              "chars": 24302770,
+              "heapMB": 207.64,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "serializeMs": 611.6999999880791,
+              "componentMs": 1209,
+              "firstWindowMs": 1820.699999988079,
+              "writeMs": 1209,
+              "stableMs": 15,
+              "rowsAtReturn": 15,
+              "windowRows": 15,
+              "domNodes": 273,
+              "scrollP95": 125.10000002384186,
+              "scrollMax": 125.5,
+              "longtaskCount": 19,
+              "longtaskTotalMs": 3870,
+              "longtaskMaxMs": 1829,
+              "chars": 24302770,
+              "heapMB": 207.67,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 3,
+              "min": 604.9,
+              "median": 610.2,
+              "max": 611.7
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 1209,
+              "median": 1231.4,
+              "max": 1245.3
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 1820.7,
+              "median": 1836.3,
+              "max": 1855.5
+            },
+            "writeMs": {
+              "count": 3,
+              "min": 1209,
+              "median": 1231.4,
+              "max": 1245.3
+            },
+            "stableMs": {
+              "count": 3,
+              "min": 15,
+              "median": 17.1,
+              "max": 24.1
+            },
+            "rowsAtReturn": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "scrollP95": {
+              "count": 3,
+              "min": 120.4,
+              "median": 125.1,
+              "max": 128.5
+            },
+            "scrollMax": {
+              "count": 3,
+              "min": 123.6,
+              "median": 125.5,
+              "max": 131.9
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 19,
+              "median": 19,
+              "max": 19
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 3870,
+              "median": 3910,
+              "max": 3922
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 1829,
+              "median": 1847,
+              "max": 1865
+            },
+            "chars": {
+              "count": 3,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 207.64,
+              "median": 207.65,
+              "max": 207.67
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 1231.4,
+              "ratio": 3,
+              "budget": 3695
+            },
+            "firstWindowMs": {
+              "median": 1836.3,
+              "ratio": 3,
+              "budget": 5509
+            },
+            "scrollP95": {
+              "median": 125.1,
+              "ratio": 3.5,
+              "budget": 438
+            },
+            "domNodes": {
+              "median": 273,
+              "ratio": 2,
+              "budget": 546
+            },
+            "heapMB": {
+              "median": 207.65,
+              "ratio": 2.1,
+              "budget": 437
+            }
+          }
+        }
+      }
+    },
+    "renderChunk": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "DOM 行 20000（全量）"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "serializeMs": 12.599999964237213,
+              "componentMs": 20953.900000035763,
+              "firstWindowMs": 48.19999998807907,
+              "firstChunkMs": 35.60000002384186,
+              "firstChunkRows": 100,
+              "frames": 199,
+              "head20Ms": 21.675,
+              "tail20Ms": 186.7550000011921,
+              "maxFrameMs": 632.0999999642372,
+              "rows": 20000,
+              "domNodes": 260100,
+              "longtaskCount": 152,
+              "longtaskTotalMs": 18979,
+              "longtaskMaxMs": 632,
+              "chars": 4821237,
+              "heapMB": 55.23,
+              "pageNodes": 500150,
+              "listeners": 60066
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "serializeMs": 12.100000023841858,
+              "componentMs": 20980.19999998808,
+              "firstWindowMs": 49,
+              "firstChunkMs": 36.89999997615814,
+              "firstChunkRows": 100,
+              "frames": 199,
+              "head20Ms": 22.640000000596046,
+              "tail20Ms": 183.80499999821185,
+              "maxFrameMs": 630.8000000119209,
+              "rows": 20000,
+              "domNodes": 260100,
+              "longtaskCount": 151,
+              "longtaskTotalMs": 18870,
+              "longtaskMaxMs": 630,
+              "chars": 4821237,
+              "heapMB": 54.86,
+              "pageNodes": 500150,
+              "listeners": 60066
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "serializeMs": 12.700000047683716,
+              "componentMs": 21064.899999976158,
+              "firstWindowMs": 47.90000003576279,
+              "firstChunkMs": 35.19999998807907,
+              "firstChunkRows": 100,
+              "frames": 199,
+              "head20Ms": 21.040000000596045,
+              "tail20Ms": 185.14499999880792,
+              "maxFrameMs": 628.4000000357628,
+              "rows": 20000,
+              "domNodes": 260100,
+              "longtaskCount": 153,
+              "longtaskTotalMs": 19141,
+              "longtaskMaxMs": 628,
+              "chars": 4821237,
+              "heapMB": 55.24,
+              "pageNodes": 500150,
+              "listeners": 60066
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 3,
+              "min": 12.1,
+              "median": 12.6,
+              "max": 12.7
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 20953.9,
+              "median": 20980.2,
+              "max": 21064.9
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 47.9,
+              "median": 48.2,
+              "max": 49
+            },
+            "firstChunkMs": {
+              "count": 3,
+              "min": 35.2,
+              "median": 35.6,
+              "max": 36.9
+            },
+            "firstChunkRows": {
+              "count": 3,
+              "min": 100,
+              "median": 100,
+              "max": 100
+            },
+            "frames": {
+              "count": 3,
+              "min": 199,
+              "median": 199,
+              "max": 199
+            },
+            "head20Ms": {
+              "count": 3,
+              "min": 21.04,
+              "median": 21.68,
+              "max": 22.64
+            },
+            "tail20Ms": {
+              "count": 3,
+              "min": 183.8,
+              "median": 185.14,
+              "max": 186.76
+            },
+            "maxFrameMs": {
+              "count": 3,
+              "min": 628.4,
+              "median": 630.8,
+              "max": 632.1
+            },
+            "rows": {
+              "count": 3,
+              "min": 20000,
+              "median": 20000,
+              "max": 20000
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 260100,
+              "median": 260100,
+              "max": 260100
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 151,
+              "median": 152,
+              "max": 153
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 18870,
+              "median": 18979,
+              "max": 19141
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 628,
+              "median": 630,
+              "max": 632
+            },
+            "chars": {
+              "count": 3,
+              "min": 4821237,
+              "median": 4821237,
+              "max": 4821237
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 54.86,
+              "median": 55.23,
+              "max": 55.24
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 500150,
+              "median": 500150,
+              "max": 500150
+            },
+            "listeners": {
+              "count": 3,
+              "min": 60066,
+              "median": 60066,
+              "max": 60066
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 20980.2,
+              "ratio": 2.5,
+              "budget": 52451
+            },
+            "tail20Ms": {
+              "median": 185.14,
+              "ratio": 3,
+              "budget": 556
+            },
+            "maxFrameMs": {
+              "median": 630.8,
+              "ratio": 3,
+              "budget": 1893
+            },
+            "heapMB": {
+              "median": 55.23,
+              "ratio": 1.6,
+              "budget": 89
+            }
+          }
+        },
+        "cpu4-none": {
+          "cpu": 4,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "DOM 行 20000（全量）"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "serializeMs": 78.60000002384186,
+              "componentMs": 97770.69999998808,
+              "firstWindowMs": 228,
+              "firstChunkMs": 149.39999997615814,
+              "firstChunkRows": 100,
+              "frames": 199,
+              "head20Ms": 114.6,
+              "tail20Ms": 848.4800000011921,
+              "maxFrameMs": 4167.699999988079,
+              "rows": 20000,
+              "domNodes": 260100,
+              "longtaskCount": 198,
+              "longtaskTotalMs": 95862,
+              "longtaskMaxMs": 4145,
+              "chars": 4821237,
+              "heapMB": 54.9,
+              "pageNodes": 500150,
+              "listeners": 60066
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "serializeMs": 57.10000002384186,
+              "componentMs": 97678.30000001192,
+              "firstWindowMs": 209.20000004768372,
+              "firstChunkMs": 152.10000002384186,
+              "firstChunkRows": 100,
+              "frames": 199,
+              "head20Ms": 112.8949999988079,
+              "tail20Ms": 840.790000000596,
+              "maxFrameMs": 4147.800000011921,
+              "rows": 20000,
+              "domNodes": 260100,
+              "longtaskCount": 198,
+              "longtaskTotalMs": 95719,
+              "longtaskMaxMs": 4099,
+              "chars": 4821237,
+              "heapMB": 55.28,
+              "pageNodes": 500150,
+              "listeners": 60066
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "serializeMs": 53,
+              "componentMs": 98427.69999998808,
+              "firstWindowMs": 206.19999998807907,
+              "firstChunkMs": 153.19999998807907,
+              "firstChunkRows": 100,
+              "frames": 199,
+              "head20Ms": 113.825,
+              "tail20Ms": 851.684999999404,
+              "maxFrameMs": 4209.399999976158,
+              "rows": 20000,
+              "domNodes": 260100,
+              "longtaskCount": 199,
+              "longtaskTotalMs": 97320,
+              "longtaskMaxMs": 4191,
+              "chars": 4821237,
+              "heapMB": 54.89,
+              "pageNodes": 500150,
+              "listeners": 60066
+            }
+          ],
+          "stats": {
+            "serializeMs": {
+              "count": 3,
+              "min": 53,
+              "median": 57.1,
+              "max": 78.6
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 97678.3,
+              "median": 97770.7,
+              "max": 98427.7
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 206.2,
+              "median": 209.2,
+              "max": 228
+            },
+            "firstChunkMs": {
+              "count": 3,
+              "min": 149.4,
+              "median": 152.1,
+              "max": 153.2
+            },
+            "firstChunkRows": {
+              "count": 3,
+              "min": 100,
+              "median": 100,
+              "max": 100
+            },
+            "frames": {
+              "count": 3,
+              "min": 199,
+              "median": 199,
+              "max": 199
+            },
+            "head20Ms": {
+              "count": 3,
+              "min": 112.89,
+              "median": 113.83,
+              "max": 114.6
+            },
+            "tail20Ms": {
+              "count": 3,
+              "min": 840.79,
+              "median": 848.48,
+              "max": 851.68
+            },
+            "maxFrameMs": {
+              "count": 3,
+              "min": 4147.8,
+              "median": 4167.7,
+              "max": 4209.4
+            },
+            "rows": {
+              "count": 3,
+              "min": 20000,
+              "median": 20000,
+              "max": 20000
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 260100,
+              "median": 260100,
+              "max": 260100
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 198,
+              "median": 198,
+              "max": 199
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 95719,
+              "median": 95862,
+              "max": 97320
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 4099,
+              "median": 4145,
+              "max": 4191
+            },
+            "chars": {
+              "count": 3,
+              "min": 4821237,
+              "median": 4821237,
+              "max": 4821237
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 54.89,
+              "median": 54.9,
+              "max": 55.28
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 500150,
+              "median": 500150,
+              "max": 500150
+            },
+            "listeners": {
+              "count": 3,
+              "min": 60066,
+              "median": 60066,
+              "max": 60066
+            }
+          },
+          "budgets": {
+            "componentMs": {
+              "median": 97770.7,
+              "ratio": 3,
+              "budget": 293313
+            },
+            "tail20Ms": {
+              "median": 848.48,
+              "ratio": 3.5,
+              "budget": 2970
+            },
+            "maxFrameMs": {
+              "median": 4167.7,
+              "ratio": 3.5,
+              "budget": 14587
+            },
+            "heapMB": {
+              "median": 54.9,
+              "ratio": 2.1,
+              "budget": 116
+            }
+          }
+        }
+      }
+    },
+    "windowed": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "切片行 + 占位"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 133.80000001192093,
+              "componentMs": 6.400000035762787,
+              "firstWindowMs": 140.20000004768372,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 129.39999997615814,
+              "componentMs": 6.199999988079071,
+              "firstWindowMs": 135.5999999642372,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 131.5,
+              "componentMs": 6.300000011920929,
+              "firstWindowMs": 137.80000001192093,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 129.4,
+              "median": 131.5,
+              "max": 133.8
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 6.2,
+              "median": 6.3,
+              "max": 6.4
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 135.6,
+              "median": 137.8,
+              "max": 140.2
+            },
+            "requests": {
+              "count": 3,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "sliceChars": {
+              "count": 3,
+              "min": 4682,
+              "median": 4682,
+              "max": 4682
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.57,
+              "median": 4.57,
+              "max": 4.57
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 107,
+              "median": 107,
+              "max": 107
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 131.5,
+              "ratio": 3,
+              "budget": 395
+            },
+            "componentMs": {
+              "median": 6.3,
+              "ratio": 3,
+              "budget": 19
+            },
+            "firstWindowMs": {
+              "median": 137.8,
+              "ratio": 3,
+              "budget": 414
+            },
+            "requests": {
+              "median": 1,
+              "ratio": 1.5,
+              "budget": 2
+            },
+            "heapMB": {
+              "median": 4.57,
+              "ratio": 1.6,
+              "budget": 8
+            }
+          }
+        },
+        "cpu1-fast3g": {
+          "cpu": 1,
+          "network": "fast3g",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "切片行 + 占位"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 320,
+              "componentMs": 6.399999976158142,
+              "firstWindowMs": 326.39999997615814,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 309,
+              "componentMs": 7.199999988079071,
+              "firstWindowMs": 316.19999998807907,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 316.10000002384186,
+              "componentMs": 6.599999964237213,
+              "firstWindowMs": 322.69999998807907,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 309,
+              "median": 316.1,
+              "max": 320
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 6.4,
+              "median": 6.6,
+              "max": 7.2
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 316.2,
+              "median": 322.7,
+              "max": 326.4
+            },
+            "requests": {
+              "count": 3,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "sliceChars": {
+              "count": 3,
+              "min": 4682,
+              "median": 4682,
+              "max": 4682
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.57,
+              "median": 4.57,
+              "max": 4.57
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 107,
+              "median": 107,
+              "max": 107
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 316.1,
+              "ratio": 3,
+              "budget": 949
+            },
+            "componentMs": {
+              "median": 6.6,
+              "ratio": 3,
+              "budget": 20
+            },
+            "firstWindowMs": {
+              "median": 322.7,
+              "ratio": 3,
+              "budget": 969
+            },
+            "requests": {
+              "median": 1,
+              "ratio": 1.5,
+              "budget": 2
+            },
+            "heapMB": {
+              "median": 4.57,
+              "ratio": 1.6,
+              "budget": 8
+            }
+          }
+        },
+        "cpu1-slow3g": {
+          "cpu": 1,
+          "network": "slow3g",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "切片行 + 占位"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 635.8000000119209,
+              "componentMs": 6.299999952316284,
+              "firstWindowMs": 642.0999999642372,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 663.1999999880791,
+              "componentMs": 7,
+              "firstWindowMs": 670.1999999880791,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 659.3999999761581,
+              "componentMs": 6.600000023841858,
+              "firstWindowMs": 666,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 635.8,
+              "median": 659.4,
+              "max": 663.2
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 6.3,
+              "median": 6.6,
+              "max": 7
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 642.1,
+              "median": 666,
+              "max": 670.2
+            },
+            "requests": {
+              "count": 3,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "sliceChars": {
+              "count": 3,
+              "min": 4682,
+              "median": 4682,
+              "max": 4682
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.57,
+              "median": 4.57,
+              "max": 4.57
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 107,
+              "median": 107,
+              "max": 107
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 659.4,
+              "ratio": 3,
+              "budget": 1979
+            },
+            "componentMs": {
+              "median": 6.6,
+              "ratio": 3,
+              "budget": 20
+            },
+            "firstWindowMs": {
+              "median": 666,
+              "ratio": 3,
+              "budget": 1998
+            },
+            "requests": {
+              "median": 1,
+              "ratio": 1.5,
+              "budget": 2
+            },
+            "heapMB": {
+              "median": 4.57,
+              "ratio": 1.6,
+              "budget": 8
+            }
+          }
+        },
+        "cpu4-fast3g": {
+          "cpu": 4,
+          "network": "fast3g",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "切片行 + 占位"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 318.10000002384186,
+              "componentMs": 36.39999997615814,
+              "firstWindowMs": 354.5,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 319.39999997615814,
+              "componentMs": 37.200000047683716,
+              "firstWindowMs": 356.60000002384186,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 316.5,
+              "componentMs": 43.80000001192093,
+              "firstWindowMs": 360.30000001192093,
+              "requests": 1,
+              "windowRows": 15,
+              "sliceChars": 4682,
+              "domNodes": 273,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.57,
+              "pageNodes": 479,
+              "listeners": 107
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 316.5,
+              "median": 318.1,
+              "max": 319.4
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 36.4,
+              "median": 37.2,
+              "max": 43.8
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 354.5,
+              "median": 356.6,
+              "max": 360.3
+            },
+            "requests": {
+              "count": 3,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 15,
+              "median": 15,
+              "max": 15
+            },
+            "sliceChars": {
+              "count": 3,
+              "min": 4682,
+              "median": 4682,
+              "max": 4682
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.57,
+              "median": 4.57,
+              "max": 4.57
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 3,
+              "min": 107,
+              "median": 107,
+              "max": 107
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 318.1,
+              "ratio": 3.5,
+              "budget": 1114
+            },
+            "componentMs": {
+              "median": 37.2,
+              "ratio": 3.5,
+              "budget": 131
+            },
+            "firstWindowMs": {
+              "median": 356.6,
+              "ratio": 3.5,
+              "budget": 1249
+            },
+            "requests": {
+              "median": 1,
+              "ratio": 2,
+              "budget": 2
+            },
+            "heapMB": {
+              "median": 4.57,
+              "ratio": 2.1,
+              "budget": 10
+            }
+          }
+        }
+      }
+    },
+    "infinite": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "3 批装载"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 125.60000002384186,
+              "componentMs": 12.5,
+              "firstWindowMs": 131.60000002384186,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 122.5,
+              "componentMs": 12.099999904632568,
+              "firstWindowMs": 128.29999995231628,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 127.70000004768372,
+              "componentMs": 13.100000083446503,
+              "firstWindowMs": 133.70000004768372,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 122.5,
+              "median": 125.6,
+              "max": 127.7
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 12.1,
+              "median": 12.5,
+              "max": 13.1
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 128.3,
+              "median": 131.6,
+              "max": 133.7
+            },
+            "requests": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "batches": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "loadedRows": {
+              "count": 3,
+              "min": 600,
+              "median": 600,
+              "max": 600
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 20,
+              "median": 20,
+              "max": 20
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 338,
+              "median": 338,
+              "max": 338
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.87,
+              "median": 4.87,
+              "max": 4.87
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 604,
+              "median": 604,
+              "max": 604
+            },
+            "listeners": {
+              "count": 3,
+              "min": 121,
+              "median": 121,
+              "max": 121
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 125.6,
+              "ratio": 3,
+              "budget": 377
+            },
+            "componentMs": {
+              "median": 12.5,
+              "ratio": 3,
+              "budget": 38
+            },
+            "firstWindowMs": {
+              "median": 131.6,
+              "ratio": 3,
+              "budget": 395
+            },
+            "requests": {
+              "median": 3,
+              "ratio": 1.5,
+              "budget": 5
+            },
+            "heapMB": {
+              "median": 4.87,
+              "ratio": 1.6,
+              "budget": 8
+            }
+          }
+        },
+        "cpu1-fast3g": {
+          "cpu": 1,
+          "network": "fast3g",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "3 批装载"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 548.8000000119209,
+              "componentMs": 12.399999976158142,
+              "firstWindowMs": 554.8000000119209,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 551.7000000476837,
+              "componentMs": 12.699999928474426,
+              "firstWindowMs": 558,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 544.6999999880791,
+              "componentMs": 12.800000011920929,
+              "firstWindowMs": 551.1999999880791,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 544.7,
+              "median": 548.8,
+              "max": 551.7
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 12.4,
+              "median": 12.7,
+              "max": 12.8
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 551.2,
+              "median": 554.8,
+              "max": 558
+            },
+            "requests": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "batches": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "loadedRows": {
+              "count": 3,
+              "min": 600,
+              "median": 600,
+              "max": 600
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 20,
+              "median": 20,
+              "max": 20
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 338,
+              "median": 338,
+              "max": 338
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.87,
+              "median": 4.87,
+              "max": 4.87
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 604,
+              "median": 604,
+              "max": 604
+            },
+            "listeners": {
+              "count": 3,
+              "min": 121,
+              "median": 121,
+              "max": 121
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 548.8,
+              "ratio": 3,
+              "budget": 1647
+            },
+            "componentMs": {
+              "median": 12.7,
+              "ratio": 3,
+              "budget": 39
+            },
+            "firstWindowMs": {
+              "median": 554.8,
+              "ratio": 3,
+              "budget": 1665
+            },
+            "requests": {
+              "median": 3,
+              "ratio": 1.5,
+              "budget": 5
+            },
+            "heapMB": {
+              "median": 4.87,
+              "ratio": 1.6,
+              "budget": 8
+            }
+          }
+        },
+        "cpu1-slow3g": {
+          "cpu": 1,
+          "network": "slow3g",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "3 批装载"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 1609.300000011921,
+              "componentMs": 12.300000011920929,
+              "firstWindowMs": 1615.300000011921,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 1619.1000000238419,
+              "componentMs": 12.5,
+              "firstWindowMs": 1625.1000000238419,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 1608.5,
+              "componentMs": 12.600000023841858,
+              "firstWindowMs": 1614.7000000476837,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 1608.5,
+              "median": 1609.3,
+              "max": 1619.1
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 12.3,
+              "median": 12.5,
+              "max": 12.6
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 1614.7,
+              "median": 1615.3,
+              "max": 1625.1
+            },
+            "requests": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "batches": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "loadedRows": {
+              "count": 3,
+              "min": 600,
+              "median": 600,
+              "max": 600
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 20,
+              "median": 20,
+              "max": 20
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 338,
+              "median": 338,
+              "max": 338
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.87,
+              "median": 4.87,
+              "max": 4.87
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 604,
+              "median": 604,
+              "max": 604
+            },
+            "listeners": {
+              "count": 3,
+              "min": 121,
+              "median": 121,
+              "max": 121
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 1609.3,
+              "ratio": 3,
+              "budget": 4828
+            },
+            "componentMs": {
+              "median": 12.5,
+              "ratio": 3,
+              "budget": 38
+            },
+            "firstWindowMs": {
+              "median": 1615.3,
+              "ratio": 3,
+              "budget": 4846
+            },
+            "requests": {
+              "median": 3,
+              "ratio": 1.5,
+              "budget": 5
+            },
+            "heapMB": {
+              "median": 4.87,
+              "ratio": 1.6,
+              "budget": 8
+            }
+          }
+        },
+        "cpu4-fast3g": {
+          "cpu": 4,
+          "network": "fast3g",
+          "rounds": 3,
+          "completion": {
+            "completed": true,
+            "predicate": "3 批装载"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "timedOut": false,
+              "transportMs": 554.8000000119209,
+              "componentMs": 76.00000005960464,
+              "firstWindowMs": 595.1000000238419,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 2,
+              "timedOut": false,
+              "transportMs": 562.0999999642372,
+              "componentMs": 77.30000001192093,
+              "firstWindowMs": 602.1999999880791,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            },
+            {
+              "round": 3,
+              "timedOut": false,
+              "transportMs": 564.7999999523163,
+              "componentMs": 70.39999997615814,
+              "firstWindowMs": 601.3999999761581,
+              "requests": 3,
+              "batches": 3,
+              "loadedRows": 600,
+              "windowRows": 20,
+              "domNodes": 338,
+              "longtaskCount": 0,
+              "longtaskTotalMs": 0,
+              "longtaskMaxMs": 0,
+              "heapMB": 4.87,
+              "pageNodes": 604,
+              "listeners": 121
+            }
+          ],
+          "stats": {
+            "transportMs": {
+              "count": 3,
+              "min": 554.8,
+              "median": 562.1,
+              "max": 564.8
+            },
+            "componentMs": {
+              "count": 3,
+              "min": 70.4,
+              "median": 76,
+              "max": 77.3
+            },
+            "firstWindowMs": {
+              "count": 3,
+              "min": 595.1,
+              "median": 601.4,
+              "max": 602.2
+            },
+            "requests": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "batches": {
+              "count": 3,
+              "min": 3,
+              "median": 3,
+              "max": 3
+            },
+            "loadedRows": {
+              "count": 3,
+              "min": 600,
+              "median": 600,
+              "max": 600
+            },
+            "windowRows": {
+              "count": 3,
+              "min": 20,
+              "median": 20,
+              "max": 20
+            },
+            "domNodes": {
+              "count": 3,
+              "min": 338,
+              "median": 338,
+              "max": 338
+            },
+            "longtaskCount": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskTotalMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "longtaskMaxMs": {
+              "count": 3,
+              "min": 0,
+              "median": 0,
+              "max": 0
+            },
+            "heapMB": {
+              "count": 3,
+              "min": 4.87,
+              "median": 4.87,
+              "max": 4.87
+            },
+            "pageNodes": {
+              "count": 3,
+              "min": 604,
+              "median": 604,
+              "max": 604
+            },
+            "listeners": {
+              "count": 3,
+              "min": 121,
+              "median": 121,
+              "max": 121
+            }
+          },
+          "budgets": {
+            "transportMs": {
+              "median": 562.1,
+              "ratio": 3.5,
+              "budget": 1968
+            },
+            "componentMs": {
+              "median": 76,
+              "ratio": 3.5,
+              "budget": 266
+            },
+            "firstWindowMs": {
+              "median": 601.4,
+              "ratio": 3.5,
+              "budget": 2105
+            },
+            "requests": {
+              "median": 3,
+              "ratio": 2,
+              "budget": 6
+            },
+            "heapMB": {
+              "median": 4.87,
+              "ratio": 2.1,
+              "budget": 11
+            }
+          }
+        }
+      }
+    },
+    "selected": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 5,
+          "completion": {
+            "completed": true,
+            "predicate": "5 次切换"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "selectedMs": 9.699999988079071,
+              "toggleMinMs": 7.800000011920929,
+              "toggleMaxMs": 9.800000011920929,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.63,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "selectedMs": 10.300000011920929,
+              "toggleMinMs": 8.299999952316284,
+              "toggleMaxMs": 11.099999964237213,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.85,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "selectedMs": 9.699999988079071,
+              "toggleMinMs": 8.100000023841858,
+              "toggleMaxMs": 10,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.66,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 4,
+              "selectedMs": 10.199999988079071,
+              "toggleMinMs": 7.5,
+              "toggleMaxMs": 10.199999988079071,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.63,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 5,
+              "selectedMs": 9.299999952316284,
+              "toggleMinMs": 7.800000011920929,
+              "toggleMaxMs": 9.600000023841858,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.68,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "selectedMs": {
+              "count": 5,
+              "min": 9.3,
+              "median": 9.7,
+              "max": 10.3
+            },
+            "toggleMinMs": {
+              "count": 5,
+              "min": 7.5,
+              "median": 7.8,
+              "max": 8.3
+            },
+            "toggleMaxMs": {
+              "count": 5,
+              "min": 9.6,
+              "median": 10,
+              "max": 11.1
+            },
+            "toggles": {
+              "count": 5,
+              "min": 5,
+              "median": 5,
+              "max": 5
+            },
+            "domNodes": {
+              "count": 5,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "attrMB": {
+              "count": 5,
+              "min": 23.18,
+              "median": 23.18,
+              "max": 23.18
+            },
+            "chars": {
+              "count": 5,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 5,
+              "min": 207.63,
+              "median": 207.66,
+              "max": 207.85
+            },
+            "pageNodes": {
+              "count": 5,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 5,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "selectedMs": {
+              "median": 9.7,
+              "ratio": 2.5,
+              "budget": 25
+            }
+          }
+        },
+        "cpu8-none": {
+          "cpu": 8,
+          "network": "none",
+          "rounds": 5,
+          "completion": {
+            "completed": true,
+            "predicate": "5 次切换"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "selectedMs": 79.39999997615814,
+              "toggleMinMs": 78.80000001192093,
+              "toggleMaxMs": 82,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.65,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "selectedMs": 78.60000002384186,
+              "toggleMinMs": 76,
+              "toggleMaxMs": 83.80000001192093,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.62,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "selectedMs": 79,
+              "toggleMinMs": 78.19999998807907,
+              "toggleMaxMs": 81.89999997615814,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.63,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 4,
+              "selectedMs": 85.60000002384186,
+              "toggleMinMs": 79.89999997615814,
+              "toggleMaxMs": 93.60000002384186,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.66,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 5,
+              "selectedMs": 82.5,
+              "toggleMinMs": 79.80000001192093,
+              "toggleMaxMs": 84.5,
+              "toggles": 5,
+              "domNodes": 273,
+              "attrMB": 23.17692756652832,
+              "chars": 24302770,
+              "heapMB": 207.66,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "selectedMs": {
+              "count": 5,
+              "min": 78.6,
+              "median": 79.4,
+              "max": 85.6
+            },
+            "toggleMinMs": {
+              "count": 5,
+              "min": 76,
+              "median": 78.8,
+              "max": 79.9
+            },
+            "toggleMaxMs": {
+              "count": 5,
+              "min": 81.9,
+              "median": 83.8,
+              "max": 93.6
+            },
+            "toggles": {
+              "count": 5,
+              "min": 5,
+              "median": 5,
+              "max": 5
+            },
+            "domNodes": {
+              "count": 5,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "attrMB": {
+              "count": 5,
+              "min": 23.18,
+              "median": 23.18,
+              "max": 23.18
+            },
+            "chars": {
+              "count": 5,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "heapMB": {
+              "count": 5,
+              "min": 207.62,
+              "median": 207.65,
+              "max": 207.66
+            },
+            "pageNodes": {
+              "count": 5,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 5,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "selectedMs": {
+              "median": 79.4,
+              "ratio": 3,
+              "budget": 239
+            }
+          }
+        }
+      }
+    },
+    "baseline": {
+      "combos": {
+        "base": {
+          "cpu": 1,
+          "network": "none",
+          "rounds": 5,
+          "completion": {
+            "completed": true,
+            "predicate": "parse 行数一致"
+          },
+          "raw": [
+            {
+              "round": 1,
+              "stringifyMs": 62.30000001192093,
+              "parseMs": 35.5,
+              "appendMs": 8.599999964237213,
+              "chars": 24302770,
+              "parsedRows": 100000,
+              "domNodes": 273,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 107,
+              "longtaskMaxMs": 107,
+              "heapMB": 33.19,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 2,
+              "stringifyMs": 62.30000001192093,
+              "parseMs": 35.69999998807907,
+              "appendMs": 8.199999988079071,
+              "chars": 24302770,
+              "parsedRows": 100000,
+              "domNodes": 273,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 107,
+              "longtaskMaxMs": 107,
+              "heapMB": 33.16,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 3,
+              "stringifyMs": 62.40000003576279,
+              "parseMs": 38,
+              "appendMs": 8.5,
+              "chars": 24302770,
+              "parsedRows": 100000,
+              "domNodes": 273,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 110,
+              "longtaskMaxMs": 110,
+              "heapMB": 33.14,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 4,
+              "stringifyMs": 62.799999952316284,
+              "parseMs": 35.80000001192093,
+              "appendMs": 7.800000011920929,
+              "chars": 24302770,
+              "parsedRows": 100000,
+              "domNodes": 273,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 107,
+              "longtaskMaxMs": 107,
+              "heapMB": 33.17,
+              "pageNodes": 479,
+              "listeners": 105
+            },
+            {
+              "round": 5,
+              "stringifyMs": 63.89999997615814,
+              "parseMs": 44.39999997615814,
+              "appendMs": 10.800000011920929,
+              "chars": 24302770,
+              "parsedRows": 100000,
+              "domNodes": 273,
+              "longtaskCount": 1,
+              "longtaskTotalMs": 120,
+              "longtaskMaxMs": 120,
+              "heapMB": 33.14,
+              "pageNodes": 479,
+              "listeners": 105
+            }
+          ],
+          "stats": {
+            "stringifyMs": {
+              "count": 5,
+              "min": 62.3,
+              "median": 62.4,
+              "max": 63.9
+            },
+            "parseMs": {
+              "count": 5,
+              "min": 35.5,
+              "median": 35.8,
+              "max": 44.4
+            },
+            "appendMs": {
+              "count": 5,
+              "min": 7.8,
+              "median": 8.5,
+              "max": 10.8
+            },
+            "chars": {
+              "count": 5,
+              "min": 24302770,
+              "median": 24302770,
+              "max": 24302770
+            },
+            "parsedRows": {
+              "count": 5,
+              "min": 100000,
+              "median": 100000,
+              "max": 100000
+            },
+            "domNodes": {
+              "count": 5,
+              "min": 273,
+              "median": 273,
+              "max": 273
+            },
+            "longtaskCount": {
+              "count": 5,
+              "min": 1,
+              "median": 1,
+              "max": 1
+            },
+            "longtaskTotalMs": {
+              "count": 5,
+              "min": 107,
+              "median": 107,
+              "max": 120
+            },
+            "longtaskMaxMs": {
+              "count": 5,
+              "min": 107,
+              "median": 107,
+              "max": 120
+            },
+            "heapMB": {
+              "count": 5,
+              "min": 33.14,
+              "median": 33.16,
+              "max": 33.19
+            },
+            "pageNodes": {
+              "count": 5,
+              "min": 479,
+              "median": 479,
+              "max": 479
+            },
+            "listeners": {
+              "count": 5,
+              "min": 105,
+              "median": 105,
+              "max": 105
+            }
+          },
+          "budgets": {
+            "stringifyMs": {
+              "median": 62.4,
+              "ratio": 3,
+              "budget": 188
+            },
+            "parseMs": {
+              "median": 35.8,
+              "ratio": 3,
+              "budget": 108
+            },
+            "appendMs": {
+              "median": 8.5,
+              "ratio": 3,
+              "budget": 26
+            }
+          }
+        }
+      }
+    }
+  }
+}
