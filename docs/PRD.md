@@ -5,74 +5,130 @@
 
 ---
 
-## 未发布：table 三段计时测量台（设计稿 v1）
+## 未发布：table 三段计时测量台（设计稿 v2 · 评审定稿）
 
-> 目标：同数据集（10 万行 × 12 列）对 table 四种数据模式跑「传输 / 灌入 / 渲染」分段实测，含弱网限速 +
-> CPU 降频档位；产出可公开的实测表与防退化检查，把「性能谁强」从机制推断升级为实证；顺带以「纯解析
-> 基线」对照量化全量路径的组件整理开销。chromium 单引擎（CDP 限速 chromium-only）、本地脚本不进 CI。
+> 目标：同数据集（10 万行 × 12 列）对 table 四种数据模式跑分段实测（传输 / 序列化 / 组件处理 /
+> 首窗可达 / 稳定），含弱网限速 + CPU 降频档位；产出可公开实测表与防退化检查。chromium 单引擎
+> （CDP 限速 chromium-only）、本地脚本不进 CI。
+>
+> v1 → v2：v1 经独立实测评审（评审方搭建临时测量台对关键假设逐项验证）发现三处 Critical——① `data`
+> property setter 内部即 `JSON.stringify` + `setAttribute`（oas-table.ts:1313），且
+> attributeChangedCallback → update() 全同步（oas-element.ts:108-127），v1 的「灌入 ≈ 0」与
+> 「渲染段起点 = set data 完成」不成立（实测灌入 190–230ms、渲染段仅剩 5ms 双 rAF，公开表会讲反
+> 故事）；② render-chunk=100 为每帧 100 行无虚拟全量铺 DOM，10 万行实测 120s 仅铺 52,700 行、
+> 外推 ~450s@1×，全矩阵 8–10 小时 vs 设计 15 分钟；③ attribute「对照组」与 property 是同一实现，
+> 无税可量。v2 按「可观测边界」重定义分段、按实测收缩规模与档位、改用宿主预序列化对照。
 
-### 模式矩阵（术语 ↔ 实现开关）
+### 五段可观测边界（替代 v1 三段；组件零侵入，宿主侧 performance.now 打点）
 
-| 模式 | 开关/宿主 | 数据通道 | 传输段 |
-| --- | --- | --- | --- |
-| windowed | `windowed` + `total` + 宿主 `createWindowedSource`（200 行/段 + 120ms 延迟 + 只保留最新请求） | property | 网络限速作用段 |
-| infinite | `infinite` + 宿主 `appendRows`（模拟延迟逐批回填） | property | 网络限速作用段 |
-| render-chunk | `render-chunk=100`（client 全量灌入，时间切片首帧） | property | —（本地数据集） |
-| height 行虚拟 | `height=320`（client 全量灌入 + 窗口渲染） | property | —（本地数据集） |
-| height 行虚拟 × attribute 对照组 | 同上但走 `setAttribute('data', JSON.stringify(...))` | attribute | —（量化 JSON 序列化税） |
+组件实现事实（决定可测边界，源码可复核）：`data` property setter = `JSON.stringify` +
+`setAttribute`（oas-table.ts:1313）；attributeChangedCallback → update() 全同步（oas-element.ts
+:108-127）——JSON.parse、规范化、DOM 渲染同步完成后写入才返回，同步路径下「首行进 DOM」与写入返回
+属同一任务，宿主侧不可分离。
 
-模式互斥规则（windowed > infinite > pagination；windowed > row-model；render-chunk 与 height 同开被忽略）→
-每模式独立 fixture，不叠加。术语校准：需求原文「全量虚拟」在仓库内对应 `height` 行虚拟路径（client 全量
-数据一次灌入、只渲染可视窗口），仓库无「全量虚拟」一词，公开实测表采用「全量数据 + 虚拟窗口」表述。
+| 段 | 起点 → 终点 | 测法 |
+| --- | --- | --- |
+| 传输 | 取数请求发起 → 数据 Promise resolve | 仅 windowed / infinite；直接计时 |
+| 序列化（宿主） | 页面内 `JSON.stringify(rows)` | 单独计时（宿主成本，禁与组件处理混算） |
+| 组件处理 | `el.data = rows` 调用总时长 − 序列化实测 | 单一数值（parse + 规范化 + DOM + 渲染签名，内部不可再分） |
+| 首窗可达 | 传输 + 序列化 + 组件处理 | 派生列，不重复计时 |
+| 稳定 | 双 rAF | 独立小项（实测 ~5ms），不作渲染终点 |
 
-### 三段计时的操作性定义（宿主侧 performance.now 打点，组件零侵入）
+对象通道对照：`appendRows(200 行)` 实测 2.7ms（无 JSON 往返）——「组件规范化 + 渲染本身很便宜」的
+受控证明；不外推到 10 万行（DOM 成本超线性，render-chunk 实测已证）。
 
-| 段 | 起点 | 终点 | 说明 |
-| --- | --- | --- | --- |
-| 传输 | 首次取数发起（window-request 派发 / appendRows 请求） | 数据 Promise resolve | 仅 windowed / infinite；本地数据模式记「—」 |
-| 灌入 | 数据到达 | set data 完成 | property 直赋 ≈ 0；attribute 对照组此段含 JSON.stringify 税 |
-| 渲染 | set data 完成 | 首行进 DOM → 窗口满帧稳定（双 rAF + 窗口行数达标） | 组件处理黑盒段：规范化管道 + 渲染 |
+逐模式完成谓词：height = 窗口行数固定值（`ceil(320/36)+buffer` = 15 行，断言并记录实测值）；
+render-chunk = `tr` 数 = 数据行数或显式「部分完成 N 行」；windowed = 切片行 + 占位行；infinite =
+装载 k 批后首窗稳定。
 
-每组合 5 轮采样取 min/median/p95；另测「纯解析基线」：page 内裸 `JSON.parse` 同规模数据耗时，
-渲染段 − 纯解析基线 ≈ 组件整理开销（回应「全量路径是否存在整理费」之问）。
+### 模式矩阵（v2：规模 / 档位 / 轮次按评审实测收缩）
 
-### 档位矩阵（CDP，chromium-only）
+| 模式 | 规模 | CPU 档 | 轮次 | 指标 |
+| --- | --- | --- | --- | --- |
+| 全量数据 + 虚拟窗口（height=320） | 10 万 × 12 | 1× / 4× / 8× | 5 / 3 / 3 | 序列化 / 组件处理 / 首窗可达 / 滚动帧 p95 / DOM 节点数 / 内存 |
+| 全量数据 + 虚拟窗口 + 宿主预序列化对照 | 同上 | 同上 | 同上 | 分离宿主 stringify 成本 |
+| 时间切片全量渲染（render-chunk=100，非虚拟：DOM 行数 = 数据行数） | **2 万 × 12** | **1× / 4×**（跳 8×） | 3 | 200 帧总时长 + 首 20 / 尾 20 帧每帧成本 + longtask 计数 |
+| windowed（200 行/段，固定 120ms 延迟） | 10 万 total | 网络三档 × 1× + Fast3G × 4× | 3 | 传输 / 组件处理 / 首窗可达 / 取数次数 |
+| infinite（appendRows 装载 k 批） | 同上 | 同上 | 3 | 同上 |
+| 对照行：仅切换 selected（24MB data 属性在场） | — | 1× / 8× | 5 | 单次交互耗时（渲染签名税量化） |
 
-- 网络（仅 windowed / infinite）：无限制 / Fast 3G（1.6Mbps↓, 150ms RTT）/ Slow 3G（0.4Mbps, 400ms）
-- CPU（`Emulation.setCPUThrottlingRate`）：1× / 4×（≈中端手机）/ 8×（≈低端机）
+- render-chunk 显式标注**非虚拟**；10 万行 render-chunk 不进常规矩阵（评审实测外推 ~450s@1×、
+  8× ≈ 1h、120 万单元格 OOM 风险未验证），`--deep` 单独跑一次、10 分钟硬超时、产出写
+  「部分完成：已铺 N 行 / 均帧 X ms」。
+- 矩阵总时长预算 **~6–8 分钟（不含构建）**；每组合硬超时 90s/轮，超时 = 测量无效、非零退出。
+- `--quick` 只跑各模式基准组合（无限制 × 1×，轮次 3）。
 
-组合裁剪规则（控总时长 ~15 分钟）：三种本地灌入模式 × CPU 三档；windowed / infinite ×（网络三档 × CPU 1×
-+ 代表交叉 Fast3G × 4×）；合计 3×3 + 2×4 = 17 组合 × 5 轮。`--quick` 只跑各模式基准组合（无限制 × 1×）。
-数据生成于 page 内（避免 10 万行跨进程传输自身成为噪声源）。
+### 数据与通道口径
+
+- 数据：100,000 行 × 12 列真实感字段（对齐 table-memory 12 列列型）；**本地模式 page 内生成**；
+  windowed / infinite 由 fixture server 按切片返回 JSON（**payload 字节固化单列**——实测同构数据
+  体积在 18.76–24.29MB 间浮动，不固化会有 30% 口径漂移）。
+- 公开表主口径 **property 通道** + 脚注：「`data` property setter 内部即 JSON.stringify +
+  setAttribute，attribute 写法与之同一实现」。
+- 整理费公式：`组件处理段 = T_write − T_serialize − T_parse`；比值 = ÷ T_parse；对照行附
+  `appendRows` 对象通道与「仅切换 selected」签名税行；脚注写明 renderSignature 每轮全量读取
+  data 属性并常驻两份字符串（源码 oas-table.ts:1759-1769 / 1927）。
+
+### CDP 实操前置（评审实测教训，不写必踩）
+
+1. 先 goto + `waitForFunction(customElements.get('oas-table'))`，**再开** Network 限速（否则
+   3.5MB 组件包 Fast3G 下要等 17s）；限速只包住数据 fetch。
+2. `Network.setCacheDisabled(true)` + 服务端 `Cache-Control: no-store` + 请求 cache-buster
+   （否则第二轮起命中缓存，传输段 ≈ 0 且无告警）。
+3. CDP session 为 page 级：每 page 重建并重发 `setCPUThrottlingRate` / `Network.enable`；
+   一轮一 page（顺带释放上一轮 24MB 属性，避免第 5 轮比第 1 轮慢）。
+4. CPU 节流语义：`performance.now` 走真实时间（节流 = 暂停线程、时间照走）、rAF 节奏不变、CPU
+   工作 ×6.9–9.9 @8×；生效判据 = stringify/parse 耗时倍增；**公开表不做「降频档 ≈ 手机型号」映射**
+   （layout/paint 是否同倍率未验证）。
+5. launch args 加 `--no-proxy-server`（系统代理会让本地 fetch/导航失败）；`packages/ui/dist`
+   缺失 fail fast。
 
 ### 产出物
 
-1. `scripts/perf/table-bench.mjs`：独立脚本（复用 browser-bench 的 vite 构建产物 + 自起 http server 随机
-   端口 + 环境元数据采集模式；Playwright chromium、workers=1；遵守端口纪律自起自灭）
-2. `docs/perf-table-bench.json`：独立结果文件（不混入被 perf:size / perf:browser:check 锁格式的现有 JSON）
-3. `docs/perf-baseline.md` 手写区新 §「table 三段实测表」：模式 × 档位 × 分段中位表 + 整理费比值 +
-   环境声明（CPU/内存/浏览器版本/降频倍率/日期/gitSha）
-4. `--check` 防退化：核心档位量级上限（全量虚拟灌入+渲染 ≤ 10s @CPU 1×；windowed 首窗 ≤ 3s @Fast3G 等），
-   篡改 JSON 自证可红；本地可选执行，不进 CI
+1. `scripts/perf/table-bench.mjs`：独立脚本；复用 browser-bench 的 **vite 构建配置与脚本骨架
+   （复制 ~60 行，不共享模块，不动已验证的 browser-bench）**；独立
+   `WORK_ROOT = node_modules/.cache/oas-perf-table`（browser-bench 会清空自己的缓存目录，共用互毁）；
+   单浏览器单 page 串行；`import '@oas-ui/ui/data/table/advanced'`（createWindowedSource 在此
+   子路径，默认入口不含）。
+2. `docs/perf-table-bench.json`：schema 固化
+   `{schemaVersion, generatedAt, gitSha, gitDirty, env, settings, payload:{rows,cols,bytes},
+   modes:{…:{raw[], stats{min,median,max}}}}`；`--self-test` 用 spawnSync 自证红绿（篡改 / 缺字段 /
+   NaN / 超时 → 非零），照搬 browser-bench 校验严格度；console 任一 warning = 无效样本（失败信息带
+   模式 + 档位）；不进入 perf:size / perf:browser:check 的锁定路径（已核，二者用固定路径常量）。
+3. `docs/perf-baseline.md` 手写区新 §（gen-baseline-docs.mjs 只替换 BEGIN/END 生成块，手写区安全）：
+   - 表 A 本地灌入（模式 × CPU）：序列化 / 组件处理 / 首窗可达 / DOM 行数 / 内存
+   - 表 B 网络模式（模式 × 网络 × CPU）：传输 / 组件处理 / 首窗可达 / 取数次数
+   - 表 C 对照基线：JSON.stringify / JSON.parse / appendRows(200 行) / 仅切换 selected
+   - 统一脚注口径行：页面内 performance.now；CPU 降频下页面时钟照走（数值 = 真实时长）；
+     payload 字节；环境（CPU/内存/浏览器/降频倍率/日期/gitSha）；同机两次 full run median 偏差
+4. `--check` 防退化：阈值 = 实现方首跑实测中位数 × 2.5–3（评审实测数值仅作参考，不得直接当阈值），
+   JSON 内记录定阈值的原始实测中位数。
 
-### 数据集
+### 补充维度（评审裁定「该加」）
 
-100,000 行 × 12 列：拷 scale-perf 生成器模式扩列（100k × 6 列 → ×2），字段用真实感形态
-（id/城市/职位/邮箱/金额/日期…，对齐 table-memory 12 列列型）——公开实测表叙事需要可读字段。
+滚动帧 p95（搬 scale-perf 20 步骨架）/ 内存（CDP `Performance.getMetrics`，**不用**
+`performance.memory`——headless 实测恒 10MB 不可用）/ `oas-window-request` 取数次数（事件计数）/
+DOM 节点数（一行断言证「虚拟是否真虚拟」）/ longtask 计数（render-chunk 卖点可证伪化）/ payload 字节。
 
-### 不做清单
+### 明确不加的维度（防后续范围蔓延）
 
-- 横向对照实测（第一版不做：超出本批范围，本测量台只产出并公开自有实测数据）
-- 进 CI（测量类 perf 不进 CI 为既定纪律）
-- chromium 以外引擎档位（CDP 限速 chromium-only）
-- 真实网络（仅 CDP 模拟）；10 万行以下小场景
+GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意义）、FPS 均值（掩盖卡顿且与 p95
+冗余）、GC 停顿（跨机器不可比且需 `--expose-gc` 改变被测环境）。
 
 ### 验收标准
 
-- 全矩阵本地跑通，分段 min/median/p95 落 JSON、实测表落 md
-- 整理费比值（渲染段 ÷ 纯解析基线）在表中明示
-- `--check` 防退化自证可红（篡改 JSON → 非零退出）
-- 文档站构建不受影响；现有 perf 门禁（perf:size / perf:browser:check）全绿不漂移
+- 全矩阵跑通，五段 + 补充维度落 JSON；表 A/B/C 落 md；payload 字节固化
+- 整理费比值与「仅切换 selected」签名税对照行明示
+- `--self-test` 自证红绿（篡改 / 缺字段 / NaN / 超时 → 非零退出）
+- 同机两次 full run 的 median 偏差声明写进 md 脚注
+- 现有 perf 门禁（perf:size / perf:browser:check / perf:browser:selftest）全绿不漂移
+
+### 边界外发现（评审实测附带，不在范围，已另行登记）
+
+`renderSignature()` 每次 update 全量读取 `data` 属性（21–24MB）并常驻两份字符串：仅切换 selected
+单次交互 11.8ms@1× / 95ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
+
+## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
 
 ## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
 
