@@ -5,6 +5,75 @@
 
 ---
 
+## 未发布：table 三段计时测量台（设计稿 v1）
+
+> 目标：同数据集（10 万行 × 12 列）对 table 四种数据模式跑「传输 / 灌入 / 渲染」分段实测，含弱网限速 +
+> CPU 降频档位；产出可公开的实测表与防退化检查，把「性能谁强」从机制推断升级为实证；顺带以「纯解析
+> 基线」对照量化全量路径的组件整理开销。chromium 单引擎（CDP 限速 chromium-only）、本地脚本不进 CI。
+
+### 模式矩阵（术语 ↔ 实现开关）
+
+| 模式 | 开关/宿主 | 数据通道 | 传输段 |
+| --- | --- | --- | --- |
+| windowed | `windowed` + `total` + 宿主 `createWindowedSource`（200 行/段 + 120ms 延迟 + 只保留最新请求） | property | 网络限速作用段 |
+| infinite | `infinite` + 宿主 `appendRows`（模拟延迟逐批回填） | property | 网络限速作用段 |
+| render-chunk | `render-chunk=100`（client 全量灌入，时间切片首帧） | property | —（本地数据集） |
+| height 行虚拟 | `height=320`（client 全量灌入 + 窗口渲染） | property | —（本地数据集） |
+| height 行虚拟 × attribute 对照组 | 同上但走 `setAttribute('data', JSON.stringify(...))` | attribute | —（量化 JSON 序列化税） |
+
+模式互斥规则（windowed > infinite > pagination；windowed > row-model；render-chunk 与 height 同开被忽略）→
+每模式独立 fixture，不叠加。术语校准：需求原文「全量虚拟」在仓库内对应 `height` 行虚拟路径（client 全量
+数据一次灌入、只渲染可视窗口），仓库无「全量虚拟」一词，公开实测表采用「全量数据 + 虚拟窗口」表述。
+
+### 三段计时的操作性定义（宿主侧 performance.now 打点，组件零侵入）
+
+| 段 | 起点 | 终点 | 说明 |
+| --- | --- | --- | --- |
+| 传输 | 首次取数发起（window-request 派发 / appendRows 请求） | 数据 Promise resolve | 仅 windowed / infinite；本地数据模式记「—」 |
+| 灌入 | 数据到达 | set data 完成 | property 直赋 ≈ 0；attribute 对照组此段含 JSON.stringify 税 |
+| 渲染 | set data 完成 | 首行进 DOM → 窗口满帧稳定（双 rAF + 窗口行数达标） | 组件处理黑盒段：规范化管道 + 渲染 |
+
+每组合 5 轮采样取 min/median/p95；另测「纯解析基线」：page 内裸 `JSON.parse` 同规模数据耗时，
+渲染段 − 纯解析基线 ≈ 组件整理开销（回应「全量路径是否存在整理费」之问）。
+
+### 档位矩阵（CDP，chromium-only）
+
+- 网络（仅 windowed / infinite）：无限制 / Fast 3G（1.6Mbps↓, 150ms RTT）/ Slow 3G（0.4Mbps, 400ms）
+- CPU（`Emulation.setCPUThrottlingRate`）：1× / 4×（≈中端手机）/ 8×（≈低端机）
+
+组合裁剪规则（控总时长 ~15 分钟）：三种本地灌入模式 × CPU 三档；windowed / infinite ×（网络三档 × CPU 1×
++ 代表交叉 Fast3G × 4×）；合计 3×3 + 2×4 = 17 组合 × 5 轮。`--quick` 只跑各模式基准组合（无限制 × 1×）。
+数据生成于 page 内（避免 10 万行跨进程传输自身成为噪声源）。
+
+### 产出物
+
+1. `scripts/perf/table-bench.mjs`：独立脚本（复用 browser-bench 的 vite 构建产物 + 自起 http server 随机
+   端口 + 环境元数据采集模式；Playwright chromium、workers=1；遵守端口纪律自起自灭）
+2. `docs/perf-table-bench.json`：独立结果文件（不混入被 perf:size / perf:browser:check 锁格式的现有 JSON）
+3. `docs/perf-baseline.md` 手写区新 §「table 三段实测表」：模式 × 档位 × 分段中位表 + 整理费比值 +
+   环境声明（CPU/内存/浏览器版本/降频倍率/日期/gitSha）
+4. `--check` 防退化：核心档位量级上限（全量虚拟灌入+渲染 ≤ 10s @CPU 1×；windowed 首窗 ≤ 3s @Fast3G 等），
+   篡改 JSON 自证可红；本地可选执行，不进 CI
+
+### 数据集
+
+100,000 行 × 12 列：拷 scale-perf 生成器模式扩列（100k × 6 列 → ×2），字段用真实感形态
+（id/城市/职位/邮箱/金额/日期…，对齐 table-memory 12 列列型）——公开实测表叙事需要可读字段。
+
+### 不做清单
+
+- 横向对照实测（第一版不做：超出本批范围，本测量台只产出并公开自有实测数据）
+- 进 CI（测量类 perf 不进 CI 为既定纪律）
+- chromium 以外引擎档位（CDP 限速 chromium-only）
+- 真实网络（仅 CDP 模拟）；10 万行以下小场景
+
+### 验收标准
+
+- 全矩阵本地跑通，分段 min/median/p95 落 JSON、实测表落 md
+- 整理费比值（渲染段 ÷ 纯解析基线）在表中明示
+- `--check` 防退化自证可红（篡改 JSON → 非零退出）
+- 文档站构建不受影响；现有 perf 门禁（perf:size / perf:browser:check）全绿不漂移
+
 ## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
 
 > ✅ 已完成（v2.6.9）
