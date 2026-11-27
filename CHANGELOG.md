@@ -1,5 +1,11 @@
 # Changelog
 
+## [未发布]
+
+### 新增
+
+- **table 分段计时测量台（性能基建）**：新增 `scripts/perf/table-bench.mjs`——同数据集（10 万行 × 12 列真实感字段）对 table 五种数据形态（全量数据 + 虚拟窗口 / 宿主预序列化对照 / 时间切片全量渲染 / windowed / infinite）跑「传输 / 序列化 / 组件处理 / 首窗可达 / 稳定」分段实测，含 CDP 弱网（Fast 3G / Slow 3G）与 CPU 降频（1× / 4× / 8×）档位；补充维度含滚动帧 p95、longtask 计数、DOM 节点数、`oas-window-request` 取数次数与堆占用（CDP `Performance.getMetrics`）。产物 `docs/perf-table-bench.json`（schema v1，`--check` 阈值防退化 + `--self-test` 红绿自证）、公开实测表落 `docs/perf-baseline.md`；本地脚本不进 CI，现有 perf 门禁零漂移。
+
 ## [2.6.9] - 2026-11-26
 
 ### 新增
