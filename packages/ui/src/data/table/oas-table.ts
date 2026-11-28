@@ -939,6 +939,15 @@ export class OASTableBase extends OASElement {
   private renderState: { sig: string; selection: string } | null = null
   /** 非属性通道变更（property 赋值 / 内部状态 / 窗口重算）→ 下一轮 update 强制全量渲染 */
   private forceFullRender = false
+  /** data 属性脏标记：attributeChangedCallback 在属性边界判定值变更时置位（renderSignature
+      已排除 data——十万行场景 data 属性值达 24MB 级，进签名会让每次 update 付出全量
+      读取+拼接+比较）。粘性置位：只在 update 全量渲染出口清除——待渲染变更未落定前
+      同值重写不清除（宁可多渲，不可漏渲）。 */
+  private dataDirty = false
+  /** 上次 data 属性值常驻引用：属性边界脏判定的比较基准。JS 字符串 === 语义：
+      同引用 O(1) 短路；不同引用 V8 原生内容比较（首异字符即止）——同内容不同引用
+      （宿主每次 JSON.stringify 重灌）同样判等，不误报脏。 */
+  #dataAttrRef: string | null = null
   /** 非属性通道版本号：columns/rowClass/rowExpandable/spanMethod 等 property 赋值与
       collapsedGroups 等内部状态变化时递增（进渲染签名，保证补丁路径不吞这些变更） */
   private propChannelVersion = 0
@@ -1375,9 +1384,10 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 属性变更入口：`data` 同值写入仍视为数据刷新信号（宿主重写 data 表达「数据已更新」，
-   * 既有语义是任意外部重渲染都取消进行中的编辑）——渲染签名对同值写入不变，需显式强制
-   * 全量渲染，防止增量快路径把它吞成 no-op。其余属性同值写入无渲染差异，照常走签名判定。
+   * 属性变更入口：`data` 的变更脏判定下沉到属性边界（与上次属性值做 JS 字符串相等比较，
+   * 见 #dataAttrRef）——值不同（含 removeAttribute 的 null）⇒ dataDirty 置位，由 update
+   * 快路径按标记回落全量渲染；值相同 ⇒ 不置脏，渲染签名（已排除 data）判定为 no-op。
+   * 其余属性同值写入无渲染差异，照常走签名判定。
    */
   override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (name === 'aria-label' && this.hasRendered) {
@@ -1385,8 +1395,14 @@ export class OASTableBase extends OASElement {
       this.syncHostAriaLabel()
       return
     }
-    if (name === 'data' && oldValue === newValue && oldValue !== null && this.hasRendered) {
-      this.markRenderDirty()
+    if (name === 'data' && newValue !== this.#dataAttrRef) {
+      // data 真变更（含空值/removeAttribute 的 null）：置脏并更新常驻引用。同值重写不进
+      // 此分支——渲染输入零变化，update 快路径 no-op 即可（data 属性值可达 24MB 级，
+      // 曾对同值重写显式 markRenderDirty 强制全量渲染：宿主轮询重灌同值数据时每次交互
+      // 都付出 O(总量) 重建，已随签名排除 data 一并移除该语义）。粘性标志：待渲染变更
+      // 未落定（update 全量出口未清）前，后续同值写不置 false，防吞前一次变更。
+      this.#dataAttrRef = newValue
+      this.dataDirty = true
     }
     // server 行模型 / infinite：宿主响应回填通道（data/total 属性写）→ 清在途 loading 与失败条。
     // 属性写无请求身份——本方法只负责「有响应到达」这一事实，晚到丢弃职责在宿主侧
@@ -1750,16 +1766,19 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 渲染签名：除 `selected` / `aria-label` 外的全部观察属性值 + 环境文案 + 非属性通道版本。
+   * 渲染签名：除 `selected` / `aria-label` / `data` 外的全部观察属性值 + 环境文案 + 非属性通道版本。
    * 与上次渲染一致 ⇒ 渲染输入零变化（no-op）或仅选择变化（局部补丁）；
    * 任意其他属性 / 文案 / property 通道变化 ⇒ 签名失配 ⇒ 全量渲染。
    * `aria-label` 只命名内部 table（syncHostAriaLabel），不改变任何渲染输入——进签名会导致
    * 仅改名称就整表重建（丢焦点/滚动位置），故排除（与 selected 同理）。
+   * `data` 单独经属性边界脏判定追踪（attributeChangedCallback → dataDirty，十万行场景
+   * 属性值达 24MB 级——进签名会让每次 update 都付出全量 getAttribute 读取 + 拼接 + 与
+   * 常驻签名比较，实测单次交互 11.8ms@1× / 95ms@8×；常驻双份 24MB 字符串也被一并消除）。
    */
   private renderSignature(): string {
     const parts: string[] = []
     for (const name of (this.constructor as typeof OASTableBase).observedAttributes) {
-      if (name === 'selected' || name === 'aria-label') continue
+      if (name === 'selected' || name === 'aria-label' || name === 'data') continue
       // 布尔属性「缺席」与「空值」必须区分（setAttribute('x','') 是有效变更，不得与缺席同签名）
       const v = this.getAttribute(name)
       parts.push(v === null ? '\u0000' : `\u0001${v}`)
@@ -1980,7 +1999,15 @@ export class OASTableBase extends OASElement {
     // 汇总重算与整表 DOM 重建——仅 selected 变化走行级局部补丁，完全无变化直接 no-op。
     // 万级数据下「切换选择」从 O(总量) 扁平化 + 全表重建降为 O(渲染行数) 补丁。
     const selectedAttr = this.getAttr('selected', '')
-    if (!this.forceFullRender && this.renderState && this.renderSignature() === this.renderState.sig) {
+    // data 变更不进渲染签名（renderSignature 排除，见该处注释）：签名一致但 dataDirty
+    // 时同样回落全量重渲（快路径条件含 !this.dataDirty）；全量渲染出口统一清除标记，
+    // 防止下一轮 update 误判全量。宁可多渲，不可漏渲。
+    if (
+      !this.forceFullRender &&
+      !this.dataDirty &&
+      this.renderState &&
+      this.renderSignature() === this.renderState.sig
+    ) {
       this.hideCellTooltip()
       // 与全量渲染同语义：任一轮 update 都完整退出进行中的编辑（settleEdit：移除编辑器/
       // 还原单元格内容/清 data-editing 标记/刷新操作列），不触行重建
@@ -1989,6 +2016,7 @@ export class OASTableBase extends OASElement {
       return
     }
     this.forceFullRender = false
+    this.dataDirty = false
     // 新一轮全量渲染：作废在途分批渲染代次（rAF 句柄取消 + 代次 bump 双保险）——
     // tbody 即将被稳定清空，陈旧分批帧不得再往旧 tbody 追加行
     this.cancelRenderChunk()
