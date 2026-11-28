@@ -2139,9 +2139,9 @@ export class OASTableBase extends OASElement {
 
   protected override update(): void {
     // 首渲染 / 水合前防护：核心节点引用（wrap 等）在 bind() 之前尚未缓存——插件 setup 在首渲染前
-    // 写 property、或宿主在 append 之前赋值 property 时，update 会撞上未绑定引用（曾抛
-    // `Cannot read properties of null`）。这里只置脏并返回，交由 render()/hydrate() 之后的
-    // update 落地（首次渲染仍是全量，装饰同样进首帧）。
+    // 写 property、或宿主在 append 之前赋值 property 时，早退守卫需保留待渲染意图（旧实现此处
+    // 直接早退并清掉 forceFullRender，首渲染前的写入意图随之丢失）。这里保留脏标记并返回，交由
+    // render()/hydrate() 之后的 update 落地（首次渲染仍是全量，装饰同样进首帧）。
     if (!this.wrap) {
       this.forceFullRender = true
       return
