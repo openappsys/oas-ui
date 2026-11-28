@@ -1456,7 +1456,7 @@ export class OASTableBase extends OASElement {
       } else invalid++
     }
     if (invalid > 0) {
-      this.warnPluginOnce('invalid', '[oas-table] plugins 非法项已忽略（缺 name 或 setup）')
+      this.warnOnce(this.pluginWarned, 'invalid', 'plugins 非法项已忽略（缺 name 或 setup）')
     }
     this._plugins = valid
     this.syncPlugins()
@@ -7062,16 +7062,17 @@ export class OASTableBase extends OASElement {
     const seen = new Set<string>()
     for (const plugin of this._plugins) {
       if (seen.has(plugin.name)) {
-        this.warnPluginOnce(`duplicate:${plugin.name}`, `[oas-table] plugins 重名「${plugin.name}」已忽略（保留首个）`)
+        this.warnOnce(this.pluginWarned, `duplicate:${plugin.name}`, `plugins 重名「${plugin.name}」已忽略（保留首个）`)
         continue
       }
       seen.add(plugin.name)
       // 已在册（含 setup 失败的占位记录：按契约不重试）
       if (this.pluginRecords.some((record) => record.name === plugin.name)) continue
       if (RESERVED_PLUGIN_NAMES.has(plugin.name) || hasTableCapability(plugin.name)) {
-        this.warnPluginOnce(
+        this.warnOnce(
+          this.pluginWarned,
           `reserved:${plugin.name}`,
-          `[oas-table] 插件名「${plugin.name}」与官方能力同名，已拒绝 setup（能力 > 插件）`,
+          `插件名「${plugin.name}」与官方能力同名，已拒绝 setup（能力 > 插件）`,
         )
         continue
       }
@@ -7083,9 +7084,10 @@ export class OASTableBase extends OASElement {
         if (typeof returned === 'function') record.cleanup = returned
       } catch (error) {
         record.failed = true
-        this.warnPluginOnce(
+        this.warnOnce(
+          this.pluginWarned,
           `setup:${plugin.name}`,
-          `[oas-table] 插件「${plugin.name}」setup 抛错（已隔离，不重试）：${String(error)}`,
+          `插件「${plugin.name}」setup 抛错（已隔离，不重试）：${String(error)}`,
         )
       }
     }
@@ -7113,17 +7115,12 @@ export class OASTableBase extends OASElement {
     try {
       step()
     } catch (error) {
-      this.warnPluginOnce(
+      this.warnOnce(
+        this.pluginWarned,
         `cleanup:${record.name}:${String(error)}`,
-        `[oas-table] 插件「${record.name}」cleanup 抛错（已吞掉）：${String(error)}`,
+        `插件「${record.name}」cleanup 抛错（已吞掉）：${String(error)}`,
       )
     }
-  }
-
-  private warnPluginOnce(key: string, message: string): void {
-    if (this.pluginWarned.has(key)) return
-    this.pluginWarned.add(key)
-    devWarn(message)
   }
 
   /** 每个插件一份宿主 API（onCleanup 绑定到该插件记录）；无插件时不构造任何对象 */
