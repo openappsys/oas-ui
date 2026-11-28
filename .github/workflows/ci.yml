@@ -34,6 +34,9 @@ jobs:
       - run: pnpm family-deps:check
       # typecheck 依赖各 workspace 包的 d.ts（build 产物 dist/types）——必须 build 之后跑
       - run: pnpm build
+      # 页内锚点死链校验（用 build 产物 dist 的真实 heading id 做真值）——md 代码块与锚点
+      # 均无其它门禁覆盖（2026-11-28 评审实发 6 处死链），在此补位
+      - run: pnpm check:md-anchors
       - run: pnpm typecheck
       # 官网首页统计数字防漂移（与 api:check 同机制：重新生成 + git diff）。
       # ⚠️ 必须排在 perf:size 之前：perf:size 会用当前环境实测的 gzip 字节改写

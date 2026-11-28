@@ -153,10 +153,10 @@ description: 用于展示同类信息集合，可承载标题、描述与扩展�
 <DemoBlock title="链接行">
   <div style="width: 100%">
     <oas-list bordered>
-      <oas-list-item title="组件总览" description="整行可点：点击即跳转（演示锚点，不离开本页）" href="#list-anchor-demo">
+      <oas-list-item title="组件总览" description="整行可点：点击即跳转（演示锚点，不离开本页）" href="#基础用法">
         <oas-tag slot="extra">文档</oas-tag>
       </oas-list-item>
-      <oas-list-item title="发布日志" description="target=_blank 新窗口打开（显式 rel 不被自动补值覆盖）" href="#list-anchor-demo-2" target="_blank" rel="noopener">
+      <oas-list-item title="发布日志" description="target=_blank 新窗口打开（显式 rel 不被自动补值覆盖）" href="#尺寸" target="_blank" rel="noopener">
         <oas-icon name="star" slot="icon"></oas-icon>
       </oas-list-item>
     </oas-list>
