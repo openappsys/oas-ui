@@ -2316,7 +2316,7 @@ async function importExcel(file: File) {
   // file.arrayBuffer() 需 Chrome 76+ / Firefox 69+ / Safari 14+；更老环境换 FileReader。
   // cellDates: true → 日期单元格解析为 Date 对象（缺省是 1900 系统序列数字，还得自己换算）
   const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
-  const ws = wb.Sheets[wb.SheetNames[0]!] // 取第一个工作表；多表场景让宿主先选 sheet
+  const ws = wb.Sheets[wb.SheetNames[0]!]! // 取第一个工作表；多表场景让宿主先选 sheet
   // header: 1 → 数组形态（每行一个数组，保留原始行序与空位）。
   // 缺省的对象形态用首行做键：重名追加 `_1`、空名生成 `__EMPTY…`、换行表头原样保留
   // ——键名与映射表对不上，不推荐
@@ -2362,6 +2362,7 @@ async function importExcel(file: File) {
 
 ```html
 <input type="file" id="excel-file" accept=".xlsx,.xls" />
+<oas-table id="excel-table" height="320"></oas-table>
 <p id="excel-feedback" role="status"></p>
 ```
 
@@ -2370,8 +2371,11 @@ async function importExcel(file: File) {
 ```ts
 // 单页直用时 getElementById 需自行断言元素类型；Vue/React 宿主按框架方式取引用即可
 const input = document.getElementById('excel-file') as HTMLInputElement
-const table = document.getElementById('excel-table')
-const feedback = document.getElementById('excel-feedback')
+const table = document.getElementById('excel-table') as HTMLElement & {
+  columns: unknown[]
+  data: unknown[]
+}
+const feedback = document.getElementById('excel-feedback') as HTMLElement
 input.addEventListener('change', async () => {
   const file = input.files?.[0]
   if (!file) return
@@ -2381,7 +2385,7 @@ input.addEventListener('change', async () => {
     table.columns = COLUMN_MAP.map(({ from: _from, key, title, ...rest }) => ({
       key,
       title,
-      ...(rest.date ? { type: 'date' as const } : {}),
+      ...(rest.date || rest.number ? { type: rest.date ? ('date' as const) : ('number' as const) } : {}),
     }))
     table.data = rows
     feedback.textContent = `导入 ${rows.length} 行` + (skipped.length ? `；提示：${skipped.join('；')}` : '')
