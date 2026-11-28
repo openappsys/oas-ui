@@ -29,6 +29,9 @@ import {
   type TableStructuralPaginationCtx,
   type TableStructuralApi,
   type TableStructuralPaginationApi,
+  type TablePlugin,
+  type TablePluginHostApi,
+  type TablePluginProps,
 } from './oas-table.js'
 import { createColumnSettingsController } from './oas-table-column-settings.js'
 import { registerTableCapability, registeredTableCapabilities, hasTableCapability } from './oas-table-capability.js'
@@ -93,4 +96,7 @@ export {
   type TableStructuralPaginationCtx,
   type TableStructuralApi,
   type TableStructuralPaginationApi,
+  type TablePlugin,
+  type TablePluginHostApi,
+  type TablePluginProps,
 }
