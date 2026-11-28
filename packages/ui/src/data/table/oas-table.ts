@@ -945,9 +945,10 @@ export class OASTableBase extends OASElement {
       同值重写不清除（宁可多渲，不可漏渲）。 */
   private dataDirty = false
   /** 上次 data 属性值常驻引用：属性边界脏判定的比较基准。JS 字符串 === 语义：
-      同引用 O(1) 短路；不同引用 V8 原生内容比较（首异字符即止）——同内容不同引用
-      （宿主每次 JSON.stringify 重灌）同样判等，不误报脏。 */
-  #dataAttrRef: string | null = null
+      同引用 O(1) 短路；不同引用做原生内容比较——内容不等时首异字符即止，同内容
+      不同引用（宿主每次 JSON.stringify 重灌）是 O(n) 全量比较（24MB 约 1-3ms，
+      仍远低于旧全量重渲），同样判等不误报脏。 */
+  private dataAttrRef: string | null = null
   /** 非属性通道版本号：columns/rowClass/rowExpandable/spanMethod 等 property 赋值与
       collapsedGroups 等内部状态变化时递增（进渲染签名，保证补丁路径不吞这些变更） */
   private propChannelVersion = 0
@@ -1385,7 +1386,7 @@ export class OASTableBase extends OASElement {
 
   /**
    * 属性变更入口：`data` 的变更脏判定下沉到属性边界（与上次属性值做 JS 字符串相等比较，
-   * 见 #dataAttrRef）——值不同（含 removeAttribute 的 null）⇒ dataDirty 置位，由 update
+   * 见 dataAttrRef）——值不同（含 removeAttribute 的 null）⇒ dataDirty 置位，由 update
    * 快路径按标记回落全量渲染；值相同 ⇒ 不置脏，渲染签名（已排除 data）判定为 no-op。
    * 其余属性同值写入无渲染差异，照常走签名判定。
    */
@@ -1395,14 +1396,20 @@ export class OASTableBase extends OASElement {
       this.syncHostAriaLabel()
       return
     }
-    if (name === 'data' && newValue !== this.#dataAttrRef) {
+    if (name === 'data' && newValue !== this.dataAttrRef) {
       // data 真变更（含空值/removeAttribute 的 null）：置脏并更新常驻引用。同值重写不进
       // 此分支——渲染输入零变化，update 快路径 no-op 即可（data 属性值可达 24MB 级，
       // 曾对同值重写显式 markRenderDirty 强制全量渲染：宿主轮询重灌同值数据时每次交互
       // 都付出 O(总量) 重建，已随签名排除 data 一并移除该语义）。粘性标志：待渲染变更
-      // 未落定（update 全量出口未清）前，后续同值写不置 false，防吞前一次变更。
-      this.#dataAttrRef = newValue
+      // 未落定（update 全量出口未清）前，后续同值写不清除，防吞前一次变更。
+      this.dataAttrRef = newValue
       this.dataDirty = true
+      // infinite 生效形态下 data **真变更** = 替换语义（重置装载缓冲）——置待同步标志，
+      // 渲染路径在 computeDisplayRoots 的 infinite 分支把 _data 同步进缓冲（ACC 时点不直接
+      // 读 _data）。必须与置脏同门（仅值真变更时置位）：快路径 no-op 不消费该标志，若同值
+      // 写也置位，会残留到下一次无关属性触发的全量渲染才消费——appendRows 已装载行被
+      // 延迟静默清掉（DOM 与缓冲分裂，实测 A→appendRows→同值写→appendRows 后 B/C 丢失）
+      if (this.infiniteFormActive()) this.infiniteBufferStale = true
     }
     // server 行模型 / infinite：宿主响应回填通道（data/total 属性写）→ 清在途 loading 与失败条。
     // 属性写无请求身份——本方法只负责「有响应到达」这一事实，晚到丢弃职责在宿主侧
@@ -1432,9 +1439,9 @@ export class OASTableBase extends OASElement {
     ) {
       const formActive = this.serverFormActive() || this.infiniteFormActive()
       if (formActive && (name === 'data' || name === 'total')) {
-        // infinite 生效形态下 data 写 = 替换语义（重置装载缓冲）——置待同步标志，渲染路径
-        // 在 computeDisplayRoots 的 infinite 分支把 _data 同步进缓冲（ACC 时点不直接读 _data）
-        if (name === 'data' && this.infiniteFormActive()) this.infiniteBufferStale = true
+        // infinite 装载缓冲的「待同步」置位已挪至上方 data 值真变更分支（与置脏同门）：
+        // 此处只保留 loading/失败条清态——同值回填「有响应到达」的事实处理不依赖值变化，
+        // 但缓冲替换必须依赖（同值写不清缓冲，见上方分支注释）
         if (this.serverLoading || this.serverError) {
           this.serverLoading = false
           this.serverError = false
