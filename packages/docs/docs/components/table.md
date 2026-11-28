@@ -903,6 +903,116 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 监听 `oas-sort-change` 后置 `loading` 再请求远程分页/排序数据；本 demo 用模拟延时演示「排序 → loading → 重新渲染」的衔接，服务端实际排序由宿主在收到事件后发起请求（表格只负责派发事件与 loading 态）。
 
+## 单元格右键菜单（oas-cell-context）
+
+table 只做一件事：把「用户对某个单元格发起了上下文菜单请求」如实派发出来。菜单本身由宿主用现成组件
+组合渲染（`oas-context-menu`，内含 `oas-menu`）或任意自绘浮层；组件**不内置菜单项**——菜单项是业务定制
+重灾区，这一组合制与 windowed 取数协议同源。
+
+### 事件与 payload
+
+`oas-cell-context`（bubbles + composed + cancelable）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `rowKey` | `string \| null` | 行键（`row-key` 口径）；占位行 = null |
+| `rowIndex` | `number \| null` | 绝对数据行号（与 `oas-cell-click` 的 `rowIndex`、ARIA `aria-rowindex` 同口径）；占位行 = null |
+| `columnIndex` | `number \| null` | 可见列序号（`effectiveColumns()` 口径）；占位行 = null |
+| `columnId` | `string \| null` | 列 key；占位行 = null |
+| `cell` | `HTMLElement \| null` | 触发所在单元格（占位行为覆盖该行的 spacer 格；键盘触发为焦点单元格） |
+| `row` | `object \| null` | 原始行数据对象（windowed / infinite 取自已装载切片）；占位行 = null |
+| `anchor` | `{ x, y, width, height }` | 单元格 viewport 矩形（键盘触发时用它定位菜单） |
+| `pointer` | `{ x, y } \| null` | 指针坐标；仅鼠标触发（键盘触发 = null） |
+| `placeholder` | `boolean` | `windowed` 未装载切片 / 虚拟滚动窗口外留白：该位置没有渲染中的行 |
+
+### 触发面
+
+- **鼠标**：表体右键（委托在滚动容器上，重渲染只换行节点）。组行 / 展开行 / 表头不属于单元格上下文，不派发。
+- **键盘**：`Shift+F10` 或 `ContextMenu` 键，焦点须在网格单元格上（`grid-navigation` 的 roving tabindex；
+  焦点停在滚动容器时按上一次活动格取）。菜单打开后的方向键漫游、`Enter` 选择、`Esc` 关闭由 `oas-menu` 承担。
+
+### `preventDefault` 归属
+
+- **鼠标触发时 table 不调用 `preventDefault`**：没挂业务菜单的表格保留浏览器原生右键菜单（复制 / 检查不受损）。
+- 宿主要接管鼠标菜单：在**自己的** `contextmenu` 监听里 `preventDefault()`（推荐按「本次是否命中数据格」判断，见 recipe）。
+- 键盘触发时：宿主在 `oas-cell-context` 上 `preventDefault()`，table 随即抑制该按键的浏览器原生菜单（避免双菜单）；
+  未接管则不拦按键默认行为。
+
+### 虚拟化与占位行
+
+- `windowed` / `infinite`：`row` 只含**渲染中的行**（已装载切片里当前窗口可见的行），`rowIndex` 是绝对行号。
+- 未装载区域 / 窗口外留白渲染为 spacer 行：右键命中时 `placeholder: true`、`row: null`，宿主应跳过业务菜单
+  （或给「正在加载」提示）——demo 里直接 return。
+- 焦点管理不越权：table 只派发事件；「焦点进菜单」由 `oas-context-menu` 打开时完成，「Esc 回表格」由宿主在
+  `oas-open-change`（`open: false`）里把焦点还给 `detail.cell`（见 recipe 第三段）。
+
+### 配方：`oas-cell-context` + `oas-context-menu`（内含 `oas-menu`）
+
+```html
+<oas-table id="orders" grid-navigation row-key="id" columns='[…]' data='[…]'></oas-table>
+<oas-context-menu
+  id="orders-menu"
+  items='[{"label":"查看详情","value":"detail"},{"label":"复制单号","value":"copy"},{"label":"删除该行","value":"delete","danger":true}]'
+></oas-context-menu>
+
+<script>
+  const table = document.querySelector('#orders')
+  const menu = document.querySelector('#orders-menu')
+  let last = null
+
+  // ① 协议事件 → 业务菜单定位打开（鼠标用 pointer，键盘用单元格 anchor）
+  table.addEventListener('oas-cell-context', (event) => {
+    const detail = event.detail
+    last = detail
+    if (detail.placeholder || !detail.row) return // 占位行没有行数据：不弹业务菜单
+    event.preventDefault() // 键盘触发：让 table 抑制浏览器原生菜单（避免双菜单）
+    menu.show(detail.pointer?.x ?? detail.anchor.x, detail.pointer?.y ?? detail.anchor.y)
+  })
+
+  // ② 鼠标右键：由宿主决定是否接管原生菜单（未命中数据格时保留原生菜单）
+  table.addEventListener('contextmenu', (event) => {
+    if (!last || last.placeholder || !last.row) return
+    event.preventDefault()
+    // 关键：菜单的「别处右键即关闭」doc 级监听会看到**这一个**事件（监听在 show() 时注册、
+    // 事件仍在冒泡）→ 不 stopPropagation 会刚打开就被关掉。宿主在此拦下冒泡即可。
+    event.stopPropagation()
+  })
+
+  // ③ 菜单关闭（Esc / 选中 / 点击别处）→ 焦点回单元格
+  menu.addEventListener('oas-open-change', (event) => {
+    if (!event.detail.open && last?.cell?.isConnected) last.cell.focus({ preventScroll: true })
+  })
+
+  // ④ 菜单项动作
+  menu.addEventListener('oas-select', (event) => {
+    console.log('action', event.detail.value, 'row', last?.row)
+  })
+</script>
+```
+
+> **已知陷阱（源码事实）**：`oas-context-menu` 打开时会挂一个 document 级 `contextmenu` 监听（「别处右键 →
+> 关闭本菜单」）。如果宿主在 `oas-cell-context` 里同步 `show()`，**同一个**右键事件仍会在冒泡到 document
+> 时命中该监听——菜单刚打开就被关掉。上面 recipe 用 `event.stopPropagation()`（宿主原生监听里）拦下冒泡；
+> 若宿主的打开路径拿不到原生事件（例如工具栏按钮触发），改为 `queueMicrotask(() => menu.show(x, y))`
+> 同样可以（监听在事件派发结束后才注册）。两者择一即可。
+>
+> 第二个坑：`oas-context-menu` 的「滚动关闭」（`close-on-scroll`，默认开启）是 **window 级捕获**——
+> 页面上任意滚动容器动一下都会关闭菜单（表格自身滚动、页面侧栏自动滚动都算）。单元格菜单通常希望
+> 保持打开，推荐 `close-on-scroll="false"`；确实需要「滚动即关闭」时由宿主监听表格滚动容器自行 `close()`。
+
+<DemoBlock title="单元格右键菜单：右键 / Shift+F10 打开业务菜单（oas-context-menu 组合）">
+  <div style="width: 100%">
+    <oas-table id="table-context" grid-navigation row-key="name" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄","align":"right"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]'></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 8px 0 0">
+      最近一次：<span id="table-context-state">—</span>
+    </p>
+    <oas-context-menu id="table-context-menu" close-on-scroll="false" items='[{"label":"查看详情","value":"detail"},{"label":"复制姓名","value":"copy"},{"label":"删除该行","value":"delete","danger":true}]'></oas-context-menu>
+  </div>
+</DemoBlock>
+
+> demo 里 `grid-navigation` 只为让键盘路径可用（`Tab` 进入表格 → 方向键移到目标格 → `Shift+F10`）；
+> 鼠标右键不要求开启它。`oas-context-menu` 的 `show(x, y)` 是公开方法，任意坐标可弹（画布 / 画布选区 / 自定义区域同理）。
+
 ## 事件
 
 <DemoBlock title="排序与点击事件">
@@ -1931,6 +2041,47 @@ onMounted(() => {
   document.querySelector('#table-fill-on')?.addEventListener('click', () => {
     fillTable.removeAttribute('fill-handle')
     if (fillStatus) fillStatus.textContent = '填充柄已恢复，选中区域后拖拽右下角'
+  })
+})
+
+// 单元格右键菜单 demo：协议事件 → oas-context-menu 定位打开 → 关闭后焦点回单元格（Esc 回表格）
+onMounted(() => {
+  const table = document.querySelector('#table-context')
+  const menu = document.querySelector('#table-context-menu')
+  const state = document.querySelector('#table-context-state')
+  if (!table || !menu) return
+  let last = null
+  const onContext = (event) => {
+    const detail = event.detail
+    last = detail
+    if (detail.placeholder || !detail.row) return
+    event.preventDefault() // 键盘触发：table 据此抑制浏览器原生菜单
+    menu.show(detail.pointer?.x ?? detail.anchor.x, detail.pointer?.y ?? detail.anchor.y)
+    if (state) state.textContent = `${detail.row.name} · ${detail.columnId}${detail.pointer ? '' : '（键盘触发）'}`
+  }
+  const onNativeContext = (event) => {
+    // 仅命中数据格时接管鼠标原生菜单（表头/空白处保留浏览器默认菜单）
+    if (!last || last.placeholder || !last.row) return
+    event.preventDefault()
+    // 菜单的 doc 级「别处右键关闭」会看到这次打开事件（监听在 show() 时注册、事件仍在冒泡）：
+    // 不拦冒泡会刚打开就被关掉
+    event.stopPropagation()
+  }
+  const onOpenChange = (event) => {
+    if (!event.detail.open && last?.cell?.isConnected) last.cell.focus({ preventScroll: true })
+  }
+  const onSelect = (event) => {
+    if (state) state.textContent = `已选「${event.detail.value}」→ ${last?.row?.name ?? ''}`
+  }
+  table.addEventListener('oas-cell-context', onContext)
+  table.addEventListener('contextmenu', onNativeContext)
+  menu.addEventListener('oas-open-change', onOpenChange)
+  menu.addEventListener('oas-select', onSelect)
+  onBeforeUnmount(() => {
+    table.removeEventListener('oas-cell-context', onContext)
+    table.removeEventListener('contextmenu', onNativeContext)
+    menu.removeEventListener('oas-open-change', onOpenChange)
+    menu.removeEventListener('oas-select', onSelect)
   })
 })
 </script>
@@ -3033,6 +3184,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | 事件 | 说明 |
 | --- | --- |
 | `oas-cell-click` | 点击数据单元格派发，`detail: { row, column, value, rowIndex, columnIndex }`（交互控件内不派发） |
+| `oas-cell-context` | 单元格上下文菜单请求（组合制：table 只派发，菜单由宿主用 oas-context-menu（内含 oas-menu）组合）。detail = { rowKey, rowIndex, columnIndex, columnId, cell, row, anchor:{x,y,width,height}, pointer:{x,y}\|null, placeholder }：鼠标右键带 pointer，键盘 Shift+F10 / ContextMenu 键为 null 且 anchor 为焦点单元格；windowed 未装载切片 / 虚拟窗口外留白命中时 placeholder=true、row=null。鼠标触发不 preventDefault（无宿主菜单时保留原生右键菜单），键盘触发下宿主在事件上 preventDefault 即抑制浏览器原生菜单。 |
 | `oas-check` | 复选框选中变化，`detail: { keys: string[] }` |
 | `oas-column-order` | 列拖拽重排后派发，`detail: { keys }`（新列序） |
 | `oas-column-resize` | 列宽拖拽调整后派发，`detail: { key, width }` |

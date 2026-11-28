@@ -440,6 +440,10 @@
       "detail": "{ row, rowIndex: dataIndex }"
     },
     {
+      "name": "oas-cell-context",
+      "detail": "{ rowKey, rowIndex, columnIndex, columnId, cell, row, anchor, pointer, placeholder: false } | { rowKey: null, rowIndex: null, columnIndex: null, columnId: null, cell, row: null, anchor, pointer, placeholder: true, }"
+    },
+    {
       "name": "oas-edit"
     },
     {

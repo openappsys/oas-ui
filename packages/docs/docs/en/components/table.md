@@ -902,6 +902,127 @@ Fill handle / range selection / filter panel / history / editing all operate wit
 
 Listen to `oas-sort-change`, then set `loading` and re-request remote paginated/sorted data; this demo shows the "sort → loading → re-render" handoff with a simulated delay. Server-side sorting is done by the host after it receives the event (the table only dispatches the event and shows the loading state).
 
+## Cell context menu (`oas-cell-context`)
+
+The table does exactly one thing here: it reports that the user asked for a context menu on a cell. The menu itself
+is composed by the host from existing components (`oas-context-menu`, which wraps `oas-menu`) or any custom overlay.
+The component ships **no built-in menu items** — menu items are the most business-specific part of a table, and this
+composition follows the same philosophy as the windowed data protocol.
+
+### Event and payload
+
+`oas-cell-context` (bubbles + composed + cancelable):
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rowKey` | `string \| null` | Row key (`row-key` semantics); `null` for placeholder rows |
+| `rowIndex` | `number \| null` | Absolute data row index (same coordinate as `oas-cell-click`'s `rowIndex` and ARIA `aria-rowindex`); `null` for placeholder rows |
+| `columnIndex` | `number \| null` | Visible column index (`effectiveColumns()` order); `null` for placeholder rows |
+| `columnId` | `string \| null` | Column key; `null` for placeholder rows |
+| `cell` | `HTMLElement \| null` | The cell that triggered it (for placeholders, the spacer cell covering that row; for keyboard, the focused cell) |
+| `row` | `object \| null` | The original row object (windowed / infinite: from the loaded slice); `null` for placeholder rows |
+| `anchor` | `{ x, y, width, height }` | Cell rect in viewport coordinates (used to position the menu on keyboard triggers) |
+| `pointer` | `{ x, y } \| null` | Pointer coordinates; mouse only (keyboard = `null`) |
+| `placeholder` | `boolean` | `windowed` not-yet-loaded slice / virtual-scroll window padding: no rendered row at this position |
+
+### Triggers
+
+- **Mouse**: right-click inside the table body (delegated on the scroll container; only row nodes change on re-render).
+  Group rows, expand rows and the header are not cell contexts and never dispatch.
+- **Keyboard**: `Shift+F10` or the `ContextMenu` key while focus is on a grid cell (`grid-navigation` roving tabindex).
+  Arrow-key navigation, `Enter` selection and `Esc` inside the menu belong to `oas-menu`.
+
+### Who calls `preventDefault`
+
+- **On mouse triggers the table never calls `preventDefault`**: tables without a business menu keep the browser's
+  native context menu (copy / inspect keep working).
+- To take over the mouse menu, the host calls `preventDefault()` in **its own** `contextmenu` listener (the recipe
+  checks whether a data cell was hit).
+- On keyboard triggers the host calls `preventDefault()` on `oas-cell-context`; the table then suppresses the native
+  menu for that key press (no double menu). If nobody takes over, the key default is left alone.
+
+### Virtualization and placeholder rows
+
+- `windowed` / `infinite`: `row` only contains **rendered rows** (the currently visible window inside the loaded slice);
+  `rowIndex` is the absolute row index.
+- Not-yet-loaded areas and virtual-scroll padding render as spacer rows: right-clicking them yields
+  `placeholder: true` and `row: null`; hosts should skip the business menu (or show a "loading" hint) — the demo
+  simply returns.
+- Focus is not hijacked: the table only dispatches. `oas-context-menu` moves focus into the menu on open, and the host
+  returns focus to `detail.cell` on `oas-open-change` (`open: false`) — that is the "Esc returns to the table" step.
+
+### Recipe: `oas-cell-context` + `oas-context-menu` (which wraps `oas-menu`)
+
+```html
+<oas-table id="orders" grid-navigation row-key="id" columns='[…]' data='[…]'></oas-table>
+<oas-context-menu
+  id="orders-menu"
+  items='[{"label":"View details","value":"detail"},{"label":"Copy ID","value":"copy"},{"label":"Delete row","value":"delete","danger":true}]'
+></oas-context-menu>
+
+<script>
+  const table = document.querySelector('#orders')
+  const menu = document.querySelector('#orders-menu')
+  let last = null
+
+  // 1) Protocol event → open the business menu at the right spot (pointer for mouse, anchor for keyboard)
+  table.addEventListener('oas-cell-context', (event) => {
+    const detail = event.detail
+    last = detail
+    if (detail.placeholder || !detail.row) return // placeholder rows have no data: no business menu
+    event.preventDefault() // keyboard: let the table suppress the native menu (no double menu)
+    menu.show(detail.pointer?.x ?? detail.anchor.x, detail.pointer?.y ?? detail.anchor.y)
+  })
+
+  // 2) Mouse right-click: the host decides whether to take over (keep the native menu when no cell was hit)
+  table.addEventListener('contextmenu', (event) => {
+    if (!last || last.placeholder || !last.row) return
+    event.preventDefault()
+    // Critical: the menu's document-level "right-click elsewhere closes it" listener sees THIS event
+    // (it is registered inside show(), while the event is still bubbling) — without stopPropagation the
+    // menu closes right after opening. Stopping propagation here is enough.
+    event.stopPropagation()
+  })
+
+  // 3) Menu closed (Esc / select / outside click) → focus back to the cell
+  menu.addEventListener('oas-open-change', (event) => {
+    if (!event.detail.open && last?.cell?.isConnected) last.cell.focus({ preventScroll: true })
+  })
+
+  // 4) Menu action
+  menu.addEventListener('oas-select', (event) => {
+    console.log('action', event.detail.value, 'row', last?.row)
+  })
+</script>
+```
+
+> **Known pitfall (source fact)**: `oas-context-menu` installs a document-level `contextmenu` listener when it
+> opens ("right-click elsewhere closes this menu"). If the host calls `show()` synchronously inside
+> `oas-cell-context`, that **same** right-click still bubbles to `document` and hits the listener — the menu
+> closes immediately after opening. The recipe above stops propagation in the host's native listener; if your
+> open path has no native event (e.g. a toolbar button), `queueMicrotask(() => menu.show(x, y))` works as well
+> (the listener is registered after the event finishes dispatching). Pick either one.
+>
+> Second pitfall: `oas-context-menu`'s "close on scroll" (`close-on-scroll`, on by default) listens at
+> **window capture** — any scroll container on the page moving closes the menu (the table's own scrolling, the
+> docs sidebar auto-scrolling, etc.). Cell menus usually want to stay open, so prefer
+> `close-on-scroll="false"`; if "scroll closes it" is really desired, have the host watch the table's scroll
+> container and call `close()` itself.
+
+<DemoBlock title="Cell context menu: right-click / Shift+F10 opens a business menu (oas-context-menu composition)">
+  <div style="width: 100%">
+    <oas-table id="table-context" grid-navigation row-key="name" columns='[{"key":"name","title":"Name"},{"key":"age","title":"Age","align":"right"},{"key":"city","title":"City"},{"key":"position","title":"Position"}]' data='[{"name":"Alice","age":30,"city":"Beijing","position":"Frontend Engineer"},{"name":"Bob","age":25,"city":"Shanghai","position":"Product Manager"},{"name":"Carol","age":35,"city":"Shenzhen","position":"Backend Engineer"},{"name":"David","age":28,"city":"Hangzhou","position":"UI Designer"}]'></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 8px 0 0">
+      Last: <span id="table-context-state">—</span>
+    </p>
+    <oas-context-menu id="table-context-menu" close-on-scroll="false" items='[{"label":"View details","value":"detail"},{"label":"Copy name","value":"copy"},{"label":"Delete row","value":"delete","danger":true}]'></oas-context-menu>
+  </div>
+</DemoBlock>
+
+> `grid-navigation` in this demo only enables the keyboard path (`Tab` into the table → arrow keys to the target
+> cell → `Shift+F10`); right-click does not require it. `oas-context-menu`'s `show(x, y)` is a public method, so any
+> coordinate works (canvas, canvas selections, custom regions).
+
 ## Events
 
 <DemoBlock title="Sort and click events">
@@ -1947,6 +2068,49 @@ onMounted(() => {
   document.querySelector('#table-fill-on')?.addEventListener('click', () => {
     fillTable.removeAttribute('fill-handle')
     if (fillStatus) fillStatus.textContent = 'Fill handle re-enabled — select a range and drag its bottom-right corner'
+  })
+})
+
+// Cell context menu demo: protocol event → oas-context-menu opens at the target → focus returns to the cell on close
+onMounted(() => {
+  const table = document.querySelector('#table-context')
+  const menu = document.querySelector('#table-context-menu')
+  const state = document.querySelector('#table-context-state')
+  if (!table || !menu) return
+  let last = null
+  const onContext = (event) => {
+    const detail = event.detail
+    last = detail
+    if (detail.placeholder || !detail.row) return
+    event.preventDefault() // keyboard: the table suppresses the native menu
+    menu.show(detail.pointer?.x ?? detail.anchor.x, detail.pointer?.y ?? detail.anchor.y)
+    if (state) {
+      state.textContent = `${detail.row.name} · ${detail.columnId}${detail.pointer ? '' : ' (keyboard)'}`
+    }
+  }
+  const onNativeContext = (event) => {
+    // Take over the native mouse menu only when a data cell was hit (header / empty area keeps the browser menu)
+    if (!last || last.placeholder || !last.row) return
+    event.preventDefault()
+    // The menu's document-level "right-click elsewhere" listener would see this opening event
+    // (registered inside show() while it is still bubbling) and close it immediately
+    event.stopPropagation()
+  }
+  const onOpenChange = (event) => {
+    if (!event.detail.open && last?.cell?.isConnected) last.cell.focus({ preventScroll: true })
+  }
+  const onSelect = (event) => {
+    if (state) state.textContent = `Selected "${event.detail.value}" → ${last?.row?.name ?? ''}`
+  }
+  table.addEventListener('oas-cell-context', onContext)
+  table.addEventListener('contextmenu', onNativeContext)
+  menu.addEventListener('oas-open-change', onOpenChange)
+  menu.addEventListener('oas-select', onSelect)
+  onBeforeUnmount(() => {
+    table.removeEventListener('oas-cell-context', onContext)
+    table.removeEventListener('contextmenu', onNativeContext)
+    menu.removeEventListener('oas-open-change', onOpenChange)
+    menu.removeEventListener('oas-select', onSelect)
   })
 })
 </script>
@@ -3050,6 +3214,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | Event | Description |
 | --- | --- |
 | `oas-cell-click` | Fired on data-cell click, `detail: { row, column, value, rowIndex, columnIndex }` (suppressed inside interactive controls) |
+| `oas-cell-context` | Cell context-menu request (composition: the table only dispatches; the host builds the menu with oas-context-menu, which wraps oas-menu). detail = { rowKey, rowIndex, columnIndex, columnId, cell, row, anchor:{x,y,width,height}, pointer:{x,y}\|null, placeholder }: mouse right-click carries pointer, keyboard Shift+F10 / ContextMenu carries null with anchor = focused cell; hitting an unloaded windowed slice or virtual-scroll padding yields placeholder=true and row=null. Mouse triggers never call preventDefault (the native menu survives without a host menu); on keyboard triggers the host can call preventDefault on the event to suppress the native menu. |
 | `oas-check` | Checkbox selection change, `detail: { keys: string[] }` |
 | `oas-column-order` | Fired after column drag reorder, `detail: { keys }` (new column order) |
 | `oas-column-resize` | Fired after a column width drag, `detail: { key, width }` |
