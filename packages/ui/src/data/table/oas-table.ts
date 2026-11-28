@@ -13,7 +13,7 @@ import {
   type RowAnchor,
 } from './row-geometry.js'
 import { computePosition, getViewport } from '../../overlay/floating/index.js'
-import { registeredTableCapabilities, onTableCapabilityRegistered } from './oas-table-capability.js'
+import { registeredTableCapabilities, onTableCapabilityRegistered, hasTableCapability } from './oas-table-capability.js'
 // 行内交互宿主排除清单（行点击/双击编辑共用的单一事实来源，含维护纪律注释）
 import { ROW_INTERACTIVE_EXCLUSION } from './oas-table-interactive.js'
 // D8 导出：CSV / Excel 纯序列化 + 下载通道（与渲染解耦，见 oas-table-export.ts）
@@ -739,6 +739,91 @@ function tableText(
   return !v || v === key ? fallback : v
 }
 
+/**
+ * 插件宿主 API（`.plugins` 实例注入的唯一能力面）：全部薄委托到组件既有公开/受控通道，
+ * **不暴露宿主元素与 shadow root**——插件无法绕开公开契约直接读写内部 DOM。
+ *
+ * 仲裁契约：
+ * - 事件以 `defaultPrevented` 为准：`emit` 返回 false 即被否决，插件不得复活该事件；
+ * - 官方能力 > 插件：插件名与能力名同名会被拒绝 setup；插件对渲染的影响只发生在
+ *   `columns[].render`（内容阶段），能力装饰链（edit=10 / format=20 / range=30）在其后执行，
+ *   插件不能覆盖或移除能力装饰。
+ */
+export interface TablePluginHostApi {
+  /** 订阅组件事件（同 addEventListener 语义），返回退订函数 */
+  on(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: AddEventListenerOptions | boolean,
+  ): () => void
+  /** 退订（等价于调用 on 返回的退订函数） */
+  off(type: string, listener: EventListenerOrEventListenerObject, options?: EventListenerOptions | boolean): void
+  /** 以组件通道派发 `oas-${name}`（bubbles + composed）；返回 false 表示被 preventDefault */
+  emit(name: string, detail?: unknown, options?: { cancelable?: boolean }): boolean
+  /** 公开 props 读写：写走组件既有通道（property 赋值 / attribute 反射），行为与宿主直接写一致 */
+  props: TablePluginProps
+  /** 请求一次全量重渲染（插件改了自有状态后调用；写 props 本身已触发渲染，无需重复调） */
+  requestUpdate(): void
+  /** 行键（按当前 `row-key` 口径） */
+  rowKey(row: Record<string, unknown>): string
+  /** 按行键取行（windowed / infinite 只含已装载切片） */
+  rowByKey(key: string): Record<string, unknown> | undefined
+  /** 滚动到指定行（virtual / windowed 生效，其余形态返回 false） */
+  scrollToRow(key: string): boolean
+  /** 展示集只读快照（行键 → 绝对数据行号 / 扁平序） */
+  getDisplaySnapshot(): TableDisplaySnapshot | null
+  /** 翻译内置文案（就近 config-provider / locale） */
+  translateText(key: string, params?: Record<string, string | number>): string
+  /** 写官方能力选项（如 format / range 规则；能力未 import 时静默无效） */
+  setCapabilityOptions(name: string, options: unknown): void
+  /** 注册插件清理回调（插件被移除 / 表格断开时逆序执行；可在异步回调里调用） */
+  onCleanup(fn: () => void): void
+}
+
+/**
+ * `.plugins` 暴露的公开 props：组件已文档化的宿主可写旋钮（property 通道 + attribute 反射状态）。
+ * 能力专属通道（structuralRenderers / capabilityOptions）不在其中——能力 > 插件，
+ * 官方能力经 `setCapabilityOptions` 配置。
+ */
+export interface TablePluginProps {
+  data: Array<Record<string, unknown>> | string
+  columns: TableColumn[] | string
+  columnKeys: string[] | string
+  rowClass: TableRowClass | null
+  rowExpandable: TableRowExpandable | null
+  spanMethod: TableSpanMethod | null
+  /** `sort-key` attribute（当前受控排序键） */
+  sortKey: string
+  /** `sort-order` attribute（asc / desc / 空） */
+  sortOrder: string
+  /** `multi-sort` attribute（JSON 数组字符串） */
+  multiSort: string
+  /** `filter-values` attribute（JSON 对象字符串） */
+  filterValues: string
+}
+
+/** table 插件（`.plugins` 实例注入；property 通道，无 attribute 映射） */
+export interface TablePlugin {
+  /** 唯一名；与官方能力名（auto-height / edit / format / range / structural-render）同名即拒绝 setup */
+  name: string
+  /** 挂载时调用；可返回清理函数。setup 抛错 = 该插件隔离失效（不重试），其余插件继续 */
+  setup(api: TablePluginHostApi): void | (() => void)
+}
+
+/** 与官方能力同名的插件名保留集合（能力 > 插件：同名拒绝 setup） */
+const RESERVED_PLUGIN_NAMES = new Set(['auto-height', 'edit', 'format', 'range', 'structural-render'])
+
+/** 插件生命周期记录：已 setup 的插件各一条（顺序 = setup 顺序，cleanup 逆序执行） */
+interface PluginRecord {
+  name: string
+  /** setup 返回的清理函数 */
+  cleanup: (() => void) | null
+  /** 插件经 api.onCleanup 注册的回调（LIFO） */
+  cleanups: Array<() => void>
+  /** setup 抛错后置位：保留记录占位，不自动重试 */
+  failed: boolean
+}
+
 export class OASTableBase extends OASElement {
   static override get observedAttributes(): string[] {
     return [
@@ -911,6 +996,12 @@ export class OASTableBase extends OASElement {
   private cellDecorators: TableCellDecorator[] = []
   /** 通用能力选项（Pro 能力通过 setCapabilityOptions 注入规则/配置，触发重渲染） */
   private capabilityOptions = new Map<string, unknown>()
+  /** `.plugins` 实例注入（property 通道；插件对象含函数，不可 JSON 化，故无 attribute 映射） */
+  private _plugins: TablePlugin[] = []
+  /** 已 setup 插件记录（顺序 = setup 顺序；cleanup 逆序） */
+  private pluginRecords: PluginRecord[] = []
+  /** 插件相关 devWarn 去重（setup / cleanup / 重名 / 同名能力 / 非法项） */
+  private pluginWarned = new Set<string>()
   /** 已注入能力名（attachCapabilities 幂等去重） */
   private attachedCaps = new Set<string>()
   /** 能力晚加入订阅的退订函数（connected 期订阅、disconnected 退订防泄漏） */
@@ -1141,10 +1232,23 @@ export class OASTableBase extends OASElement {
         this.printMql = null
       }
     }
+    // 升级前赋值的兜底：自定义元素定义前写入的 expando 是实例自有属性，会遮蔽原型访问器
+    // （own property 优先于 prototype accessor）——这里把它迁回访问器，避免「早赋值静默丢失」。
+    // 迁移后 delete 自有属性，后续读写一律走 setter 的 diff 逻辑。
+    const ownPlugins = Object.getOwnPropertyDescriptor(this, 'plugins')
+    if (ownPlugins && 'value' in ownPlugins) {
+      delete (this as unknown as { plugins?: TablePlugin[] }).plugins
+      this.plugins = ownPlugins.value as TablePlugin[]
+    }
+    // 插件：首渲染前 setup（其 props 写入 / columns[].render 装饰进首帧）；重连时上一轮已在断开时
+    // 全量 cleanup，这里重新 setup（契约：断开全量 cleanup、重连重 setup）。无插件时零开销。
+    this.syncPlugins()
     super.connectedCallback()
   }
 
   override disconnectedCallback(): void {
+    // 插件全量 cleanup（逆序；先于既有断开复位与控制器断开，插件此时仍可读 DOM）
+    this.cleanupPlugins()
     this.unsubCaps?.()
     this.unsubCaps = undefined
     // 主动滚动写入的意图状态随断开复位：重连后不继承上一次连接的保存位/代次/回波吞位
@@ -1322,6 +1426,40 @@ export class OASTableBase extends OASElement {
   }
   set data(value: Array<Record<string, unknown>> | string) {
     this.setAttribute('data', typeof value === 'string' ? value : JSON.stringify(value))
+  }
+
+  /**
+   * 插件列表（实例注入的唯一形态；**property 通道，无 attribute 映射**——插件对象含函数，
+   * 不可 JSON 化）。语义契约：
+   * - 未连接时赋值延到 connected 首渲染前 setup（装饰进首帧）；已连接即时生效；
+   * - 替换按 name diff：移除 → cleanup、新增 → setup、其余保持不变（新增按数组顺序 setup）；
+   * - 重名 devWarn 保留首个；插件名与官方能力同名拒绝 setup（能力 > 插件）；
+   * - setup 抛错单插件隔离且不重试（其余插件继续）；cleanup 逆序执行、抛错吞掉并 devWarn 一次；
+   * - 断开连接全量 cleanup、重连重新 setup；插件对象跨实例共享时禁持实例状态（用 createPlugin 工厂）。
+   * - 空数组 / 未设置 = 运行时零开销（宿主 API 懒构造，无插件时不产生任何对象）。
+   *
+   * 读通道返回**副本**：修改请整体赋值（就地 push/splice 不会触发 diff，是静默无效的写法）。
+   *
+   * @apiProperty 插件列表：`[{ name, setup(api) → cleanup? }]`（实例注入；插件对象含函数，无 attribute 映射）
+   */
+  get plugins(): TablePlugin[] {
+    return [...this._plugins]
+  }
+  set plugins(value: TablePlugin[]) {
+    // 运行时宽容 null / undefined（JS 宿主「清空插件」写法）：非法项过滤 + 告警一次
+    const list: TablePlugin[] = Array.isArray(value) ? value : []
+    const valid: TablePlugin[] = []
+    let invalid = 0
+    for (const candidate of list) {
+      if (candidate && typeof candidate.name === 'string' && candidate.name && typeof candidate.setup === 'function') {
+        valid.push(candidate)
+      } else invalid++
+    }
+    if (invalid > 0) {
+      this.warnPluginOnce('invalid', '[oas-table] plugins 非法项已忽略（缺 name 或 setup）')
+    }
+    this._plugins = valid
+    this.syncPlugins()
   }
 
   /** 行 class 钩子（property 函数通道）：(row, index) => string，多值空格分隔。
@@ -2000,6 +2138,14 @@ export class OASTableBase extends OASElement {
   }
 
   protected override update(): void {
+    // 首渲染 / 水合前防护：核心节点引用（wrap 等）在 bind() 之前尚未缓存——插件 setup 在首渲染前
+    // 写 property、或宿主在 append 之前赋值 property 时，update 会撞上未绑定引用（曾抛
+    // `Cannot read properties of null`）。这里只置脏并返回，交由 render()/hydrate() 之后的
+    // update 落地（首次渲染仍是全量，装饰同样进首帧）。
+    if (!this.wrap) {
+      this.forceFullRender = true
+      return
+    }
     // 可访问名独立于渲染输入：必须在增量快路径之前同步（否则仅改 aria-label 会被快路径吞掉）。
     this.syncHostAriaLabel()
     // 增量渲染快路径：渲染签名一致（除 selected / aria-label 外的输入零变化）时免 O(总量) 扁平化/
@@ -6892,6 +7038,183 @@ export class OASTableBase extends OASElement {
       return null
     }
     return { total, start }
+  }
+
+  // ==================== 插件机制（.plugins 实例注入） ====================
+
+  /**
+   * `.plugins` 同步入口：先按 name diff 移除（逆序 cleanup），再按数组顺序 setup 新增项。
+   * 未连接时只做登记（connected 首渲染前接管）；无插件时立即返回（零开销）。
+   */
+  private syncPlugins(): void {
+    if (!this._plugins.length && !this.pluginRecords.length) return
+    // 移除：当前在册但新列表已不含（逆序执行：后 setup 的先清理）
+    if (this.pluginRecords.length > 0) {
+      const desired = new Set(this._plugins.map((plugin) => plugin.name))
+      for (let i = this.pluginRecords.length - 1; i >= 0; i--) {
+        const record = this.pluginRecords[i]!
+        if (desired.has(record.name)) continue
+        this.runPluginCleanup(record)
+        this.pluginRecords.splice(i, 1)
+      }
+    }
+    if (!this.isConnected) return
+    const seen = new Set<string>()
+    for (const plugin of this._plugins) {
+      if (seen.has(plugin.name)) {
+        this.warnPluginOnce(`duplicate:${plugin.name}`, `[oas-table] plugins 重名「${plugin.name}」已忽略（保留首个）`)
+        continue
+      }
+      seen.add(plugin.name)
+      // 已在册（含 setup 失败的占位记录：按契约不重试）
+      if (this.pluginRecords.some((record) => record.name === plugin.name)) continue
+      if (RESERVED_PLUGIN_NAMES.has(plugin.name) || hasTableCapability(plugin.name)) {
+        this.warnPluginOnce(
+          `reserved:${plugin.name}`,
+          `[oas-table] 插件名「${plugin.name}」与官方能力同名，已拒绝 setup（能力 > 插件）`,
+        )
+        continue
+      }
+      const record: PluginRecord = { name: plugin.name, cleanup: null, cleanups: [], failed: false }
+      // 先登记再 setup：setup 内部同步注册的 onCleanup 需要落在本条记录上
+      this.pluginRecords.push(record)
+      try {
+        const returned = plugin.setup(this.buildPluginApi(record))
+        if (typeof returned === 'function') record.cleanup = returned
+      } catch (error) {
+        record.failed = true
+        this.warnPluginOnce(
+          `setup:${plugin.name}`,
+          `[oas-table] 插件「${plugin.name}」setup 抛错（已隔离，不重试）：${String(error)}`,
+        )
+      }
+    }
+  }
+
+  /** 断开连接：逆序全量 cleanup（重连时由 connectedCallback 重新 setup） */
+  private cleanupPlugins(): void {
+    for (let i = this.pluginRecords.length - 1; i >= 0; i--) this.runPluginCleanup(this.pluginRecords[i]!)
+    this.pluginRecords.length = 0
+  }
+
+  /**
+   * 单个插件的清理：先执行 `api.onCleanup` 注册的回调（LIFO——后注册的依赖先释放），
+   * 再执行 setup 返回的清理函数。任一抛错吞掉并 devWarn 一次，不影响其余插件。
+   */
+  private runPluginCleanup(record: PluginRecord): void {
+    for (let i = record.cleanups.length - 1; i >= 0; i--) this.runPluginStep(record, record.cleanups[i]!)
+    record.cleanups.length = 0
+    const cleanup = record.cleanup
+    record.cleanup = null
+    if (cleanup) this.runPluginStep(record, cleanup)
+  }
+
+  private runPluginStep(record: PluginRecord, step: () => void): void {
+    try {
+      step()
+    } catch (error) {
+      this.warnPluginOnce(
+        `cleanup:${record.name}:${String(error)}`,
+        `[oas-table] 插件「${record.name}」cleanup 抛错（已吞掉）：${String(error)}`,
+      )
+    }
+  }
+
+  private warnPluginOnce(key: string, message: string): void {
+    if (this.pluginWarned.has(key)) return
+    this.pluginWarned.add(key)
+    devWarn(message)
+  }
+
+  /** 每个插件一份宿主 API（onCleanup 绑定到该插件记录）；无插件时不构造任何对象 */
+  private buildPluginApi(record: PluginRecord): TablePluginHostApi {
+    const host = this
+    const attr = (name: string): string => host.getAttr(name, '')
+    const writeAttr = (name: string, value: string): void => host.setAttribute(name, String(value))
+    return {
+      on: (type, listener, options) => {
+        host.addEventListener(type, listener, options)
+        return () => host.removeEventListener(type, listener, options)
+      },
+      off: (type, listener, options) => host.removeEventListener(type, listener, options),
+      // 组件通道：短名自动补 oas-（与组件内部 emit 同一出口）；on/off 仍是原生 DOM 语义
+      emit: (name, detail, options) => host.emit(name.startsWith('oas-') ? name.slice(4) : name, detail, options),
+      props: {
+        get data() {
+          return host.data
+        },
+        set data(value) {
+          host.data = value
+        },
+        get columns() {
+          return host.columns
+        },
+        set columns(value) {
+          host.columns = value
+        },
+        get columnKeys() {
+          return host.columnKeys
+        },
+        set columnKeys(value) {
+          host.columnKeys = value
+        },
+        get rowClass() {
+          return host.rowClass
+        },
+        set rowClass(value) {
+          host.rowClass = value
+        },
+        get rowExpandable() {
+          return host.rowExpandable
+        },
+        set rowExpandable(value) {
+          host.rowExpandable = value
+        },
+        get spanMethod() {
+          return host.spanMethod
+        },
+        set spanMethod(value) {
+          host.spanMethod = value
+        },
+        get sortKey() {
+          return attr('sort-key')
+        },
+        set sortKey(value) {
+          writeAttr('sort-key', value)
+        },
+        get sortOrder() {
+          return attr('sort-order')
+        },
+        set sortOrder(value) {
+          writeAttr('sort-order', value)
+        },
+        get multiSort() {
+          return attr('multi-sort')
+        },
+        set multiSort(value) {
+          writeAttr('multi-sort', value)
+        },
+        get filterValues() {
+          return attr('filter-values')
+        },
+        set filterValues(value) {
+          writeAttr('filter-values', value)
+        },
+      },
+      requestUpdate: () => {
+        host.markRenderDirty()
+        host.requestUpdate()
+      },
+      rowKey: (row) => String(rowKeyValue(row, attr('row-key') || 'key')),
+      rowByKey: (key) => host._data.find((row) => String(rowKeyValue(row, attr('row-key') || 'key')) === String(key)),
+      scrollToRow: (key) => host.scrollToRow(key),
+      getDisplaySnapshot: () => host.getDisplaySnapshot(),
+      translateText: (key, params) => host.translateText(key, params),
+      setCapabilityOptions: (name, options) => host.setCapabilityOptions(name, options),
+      onCleanup: (fn) => {
+        if (typeof fn === 'function') record.cleanups.push(fn)
+      },
+    }
   }
 }
 
