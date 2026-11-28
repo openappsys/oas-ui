@@ -2264,6 +2264,96 @@ document.getElementById('table-import-paste').addEventListener('click', async ()
 })
 ```
 
+### 二进制 Excel 导入配方（SheetJS，宿主侧解析）
+
+`table/import` 内建的是**文本导入**（TSV / CSV / 粘贴板）；真正的 `.xlsx` / `.xls` 是 zip + XML 二进制结构，文本解析器无能为力。此时用 [SheetJS](https://sheetjs.com) 在**宿主侧**解析、再把结果灌入表格——核心与 CDN 链**不内置导入**（依赖重量 + 业务域逻辑），SheetJS 由使用方自行安装，配方代码全部在宿主。两点依赖说明：`npm i xlsx` 后用 `import('xlsx')` **动态导入**，用户真正选中文件才加载解析器（首屏零成本）；npm 上的 `xlsx` 包已停止更新，SheetJS 官方推荐经其 CDN 安装，以官方安装指引为准。
+
+**何时用哪个**：
+
+| 场景 | 通道 |
+| --- | --- |
+| TSV / CSV 文件、从表格软件粘贴出来的文本（粘贴板内容就是 TSV） | 内建 `table/import`（零依赖、同步、RFC 4180 转义已内建） |
+| `.xlsx` / `.xls` 二进制文件、多工作表、日期 / 数值要真类型 | 宿主上 SheetJS 解析 + 本配方灌入 |
+
+完整配方（列映射表写法 + 表头形态 + 日期陷阱 + 空行过滤 + 列缺失容错 + 行数上限，可直接复制改映射表）：
+
+```ts
+// xlsx 为宿主侧依赖（npm i xlsx）；动态 import——用户真正选中文件才加载解析器
+const MAX_ROWS = 50_000 // 行数上限保护：超限截断并回显，防一次性灌入卡死主线程
+
+/** 列映射表：xlsx 表头名 → 表格列 key（在此声明「要哪些列、从工作簿哪列来、怎么转」） */
+const COLUMN_MAP = [
+  { from: '工号', key: 'empNo', title: '工号' },
+  { from: '姓名', key: 'name', title: '姓名' },
+  { from: '入职日期', key: 'hiredAt', title: '入职日期', date: true },
+  { from: '月薪', key: 'salary', title: '月薪', number: true },
+] as const
+
+async function importExcel(file: File) {
+  const XLSX = await import('xlsx')
+  // cellDates: true → 日期单元格解析为 Date 对象（缺省是 1900 系统序列数字，还得自己换算）
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
+  const ws = wb.Sheets[wb.SheetNames[0]] // 取第一个工作表；多表场景让宿主先选 sheet
+  // header: 1 → 数组形态（每行一个数组，保留原始行序与空位）。
+  // 缺省的对象形态用首行做键：列名重复 / 为空 / 含换行时会静默丢列或改名，不推荐
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+    header: 1,
+    defval: '', // 空单元格补空串（缺省直接跳过该键 → 行长不齐难对齐）
+    blankrows: false, // 空行不产出（空行过滤）
+  })
+  const skipped: string[] = []
+  const header = (matrix[0] ?? []).map((h) => String(h ?? '').trim())
+  const idxOf = (name: string) => header.indexOf(name)
+  // 列缺失容错（文件级，一次判定）：映射表声明的列在表头找不到 → 记告警、相关单元格按空值灌入
+  const missing = COLUMN_MAP.filter((c) => idxOf(c.from) < 0).map((c) => c.from)
+  if (missing.length) skipped.push(`缺少列 ${missing.join('、')}（相关单元格按空值处理）`)
+  const rows: Array<Record<string, unknown>> = []
+  for (let i = 1; i < matrix.length && rows.length < MAX_ROWS; i++) {
+    const cells = matrix[i]!
+    if (cells.every((v) => v === '' || v == null)) continue // 双保险：残留空行跳过
+    const row: Record<string, unknown> = {}
+    for (const c of COLUMN_MAP) {
+      const v = cells[idxOf(c.from)]
+      if (c.date && v instanceof Date) row[c.key] = v.toLocaleDateString('zh-CN')
+      // 日期展示走本地时区格式化——不要 toISOString()（转 UTC 后日期可能偏一天）
+      else if (c.number && typeof v === 'number') row[c.key] = v
+      else row[c.key] = v == null ? '' : String(v)
+    }
+    rows.push(row)
+  }
+  if (matrix.length - 1 > rows.length)
+    skipped.push(`超出行数上限 ${MAX_ROWS}，已截断 ${matrix.length - 1 - rows.length} 行`)
+  return { rows, skipped }
+}
+```
+
+灌入 + 校验回显（解析结果一次写入表格；提示与失败都如实反馈给用户，不静默）：
+
+```ts
+const input = document.getElementById('excel-file') as HTMLInputElement
+const table = document.getElementById('excel-table')
+const feedback = document.getElementById('excel-feedback')
+input.addEventListener('change', async () => {
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const { rows, skipped } = await importExcel(file)
+    table.columns = COLUMN_MAP.map((c) => ({ key: c.key, title: c.title })) // property 通道（对象免序列化）
+    table.data = rows
+    feedback.textContent = `导入 ${rows.length} 行` + (skipped.length ? `；提示：${skipped.join('；')}` : '')
+  } catch (err) {
+    feedback.textContent = `解析失败：${err instanceof Error ? err.message : String(err)}（可能是加密 / 损坏的工作簿）`
+  }
+})
+```
+
+实战要点：
+
+- **行数上限**：配方用 `MAX_ROWS` 硬闸兜底（截断 + 回显）。万行以上把表格配上 [大数据量（虚拟滚动）](#大数据量虚拟滚动)（`height`）或 [渲染组织（时间切片）](#渲染组织时间切片)；十万行级建议改走 [服务端行窗口（windowed）](#服务端行窗口windowed)，解析后分片喂入。
+- **日期**：`cellDates: true` 产出本地时区 `Date`；展示用 `toLocaleDateString` / `Intl.DateTimeFormat`，**别用 `toISOString()`**（转 UTC 后日期可能偏一天）。
+- **表头形态**：配方选数组形态（`header: 1`）自控映射；对象形态（缺省）只在「列名干净且唯一」时可用。
+- **与导出闭环**：灌入的数据可直接用 `exportable` 工具栏或 `exportRows()` 再导出（见上方导出章节），导入 → 校验 → 修正 → 导出一条链。
+
 ## 网格导航（grid-navigation）
 
 `grid-navigation` 给表格 `role="grid"` 语义（表头 `columnheader`、行 `row`、单元格 `gridcell`），数据区为单停靠点 Tab 序：Tab 聚焦滚动容器，随后方向键在单元格间漫游——左右跨行换行、上下保持同列、Home/End 到行首末、Ctrl+Home/End 到网格首末格、PageUp/PageDown 按可视区（分页时为 `page-size`）翻屏。Enter/Space 激活聚焦格内的控件（行展开钮、行勾选框），可编辑单元格在编辑态把键盘让给输入框。表头控件（全选、列筛选）保留各自 Tab 停靠。
