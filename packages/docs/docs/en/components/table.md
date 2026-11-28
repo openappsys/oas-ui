@@ -2832,6 +2832,129 @@ document.querySelector('table')!.appendChild(tbody)
 
 > Difference from the DemoBlock above: that demo computes the row model with `computeRowModel` but still lets `<oas-table>` render and interact (same-source pipeline demo); this recipe is the full headless tier — rendering, interactions, and A11y are all self-managed, and the component itself never enters the runtime closure.
 
+## Plugin mechanism (`.plugins` instance injection)
+
+The table has two extension tracks with different responsibilities:
+
+| Track | Form and scope | Contract |
+| --- | --- | --- |
+| Track 1: capability packages | `import '@oas-ui/ui/data/table/edit'` registers itself (`registerTableCapability`); process-wide, five official capabilities: `auto-height` / `edit` / `format` / `range` / `structural-render` | Official distribution mechanism, **not a third-party contract** |
+| Track 2: instance plugins | `table.plugins = [{ name, setup(api) }]`; one instance | **The only supported third-party form** |
+
+Plugins use the property channel (plugin objects contain functions and cannot be JSON-serialized), so they **have no attribute mapping and never enter the SSR snapshot**.
+
+### Lifecycle and semantics
+
+| Situation | Behavior |
+| --- | --- |
+| Assigned before connection | Deferred to just before the first render of `connectedCallback` (decorations land in the first frame) |
+| Assigned while connected | Immediate `name` diff: removed → cleanup, added → setup, the rest untouched (new entries set up in array order) |
+| Duplicate names | One devWarn, the first entry wins |
+| `setup` throws | That plugin is isolated (no retry), others continue; one devWarn |
+| Cleanup | `api.onCleanup` callbacks run LIFO first, then the function returned by setup; throws are swallowed with one devWarn |
+| Disconnect / reconnect | Full cleanup on disconnect (reverse plugin order); setup again on reconnect |
+| Empty array / unset | Zero runtime cost (the host API is built lazily) |
+| Reading `plugins` | Returns a copy: in-place `push` / `splice` does not trigger a diff (silently ignored) — assign a new array instead |
+
+> The same plugin object may be shared by several table instances, so **do not keep instance state outside `setup`**; use a factory that creates a fresh object per instance (see the factory pattern below).
+
+### Host API
+
+| Member | Description |
+| --- | --- |
+| `api.on(type, listener, options?)` | Subscribe to events (native DOM semantics: component events use `oas-xxx`, native events use `xxx`); returns an unsubscribe function |
+| `api.off(type, listener, options?)` | Unsubscribe (equivalent to the function returned by `on`) |
+| `api.emit(name, detail?, { cancelable? })` | Dispatch through the component channel (short names get the `oas-` prefix); returns `false` when prevented |
+| `api.props.data` / `columns` / `columnKeys` / `rowClass` / `rowExpandable` / `spanMethod` | Property-channel reads/writes (same implementation the host uses) |
+| `api.props.sortKey` / `sortOrder` / `multiSort` / `filterValues` | Controlled sort / filter state (`sort-key` / `sort-order` / `multi-sort` / `filter-values`) |
+| `api.requestUpdate()` | Request one full re-render (writing props already re-renders; no need to call it again) |
+| `api.rowKey(row)` / `api.rowByKey(key)` | Row key and reverse lookup (windowed / infinite only cover the loaded slice) |
+| `api.scrollToRow(key)` | Scroll to a row (virtual / windowed only; returns `false` otherwise) |
+| `api.getDisplaySnapshot()` | Read-only display snapshot (row key → absolute data row / flat index) |
+| `api.translateText(key, params?)` | Built-in copy (nearest config-provider / locale) |
+| `api.setCapabilityOptions(name, options)` | Write official capability options (e.g. `format` rules) |
+| `api.onCleanup(fn)` | Register a cleanup callback (runs in reverse order on removal / disconnect; may be called asynchronously) |
+
+> The API **never exposes the host element or the shadow root**: plugins only get the public channels above and cannot bypass the contract to touch internal DOM.
+
+### Arbitration rules
+
+- **`defaultPrevented` wins for events**: when `api.emit` returns `false` the event was vetoed; a plugin must not resurrect it.
+- **Capabilities outrank plugins**: a plugin whose name collides with an official capability (`auto-height` / `edit` / `format` / `range` / `structural-render`) is refused and warned.
+- **Render order**: a plugin writing `columns[].render` only affects the **content stage**; the capability cell-decoration chain (`edit`=10 / `format`=20 / `range`=30) runs afterwards and cannot be overridden or removed by plugins.
+
+### Example plugin: view-state persistence
+
+Persist sort and filter state in `localStorage` and restore it on mount (only filling knobs the host has not set):
+
+```ts
+import type { TablePlugin } from '@oas-ui/ui/data/table'
+
+export function createViewStatePersistence(storageKey: string): TablePlugin {
+  return {
+    name: 'view-state-persistence',
+    setup(api) {
+      const read = (): Record<string, string> | null => {
+        try {
+          return JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+        } catch {
+          return null
+        }
+      }
+      const save = (): void => {
+        const state = {
+          sortKey: api.props.sortKey,
+          sortOrder: api.props.sortOrder,
+          multiSort: api.props.multiSort,
+          filterValues: api.props.filterValues,
+        }
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state))
+        } catch {
+          // Storage unavailable (private mode / quota): degrade silently
+        }
+      }
+      const saved = read()
+      if (saved) {
+        if (saved.sortKey && !api.props.sortKey) api.props.sortKey = saved.sortKey
+        if (saved.sortOrder && !api.props.sortOrder) api.props.sortOrder = saved.sortOrder
+        if (saved.multiSort && !api.props.multiSort) api.props.multiSort = saved.multiSort
+        if (saved.filterValues && !api.props.filterValues) api.props.filterValues = saved.filterValues
+      }
+      api.on('oas-sort-change', save)
+      api.on('oas-filter-change', save)
+      api.onCleanup(() => {
+        api.off('oas-sort-change', save)
+        api.off('oas-filter-change', save)
+      })
+    },
+  }
+}
+
+// Usage: create a fresh object per instance (no state shared across instances)
+table.plugins = [createViewStatePersistence('my-app:orders:view')]
+```
+
+### Factory pattern (safe across instances)
+
+```ts
+import type { TablePlugin } from '@oas-ui/ui/data/table'
+
+/** createPlugin: state lives in the closure, isolated per table instance */
+export function createPlugin(name: string, setup: (ctx: { hits: number }) => () => void): () => TablePlugin {
+  return () => {
+    const ctx = { hits: 0 } // instance-scoped state: never on the plugin object
+    return { name, setup: () => setup(ctx) }
+  }
+}
+```
+
+### SSR and hydration
+
+- **Attribute-only snapshots never contain plugins** (structural guarantee): plugins are injected through properties with no attribute reflection, so server-rendered markup has none and the host injects them after hydration.
+- **Decorations produced by setup after hydration differ from the snapshot** (e.g. classes added by `rowClass`, ARIA enhancements): for CLS- or ARIA-sensitive pages, emit an equivalent structure in the snapshot or keep decorations harmless for the first frame.
+- **Assigning before the definition is shadowed by an expando**: writing `el.plugins = …` before `customElements.define('oas-table', …)` only creates an own property that shadows the prototype accessor. The component migrates that expando back into the accessor on connect, but the safer pattern is to assign after `customElements.whenDefined('oas-table')`.
+
 ## API
 
 ### oas-table
@@ -2893,6 +3016,12 @@ document.querySelector('table')!.appendChild(tbody)
 | `visual-total` | Optional visual protocol (only active together with visual-start, windowed only): total number of visual rows (data rows + inline expand content rows), a finite positive integer (truncated) not smaller than total. When active, rendering and scroll height follow the visual row count and row expansion is fully host-controlled — clicking the local toggle only emits oas-expand with a devWarn and does not modify expanded (the host writes back expanded / data / visual attributes to re-render). Missing / invalid / only one of the pair / smaller than total: devWarn once and fall back to the current window model entirely | `string` | — |
 | `window-start` | In windowed mode, the row index of data[0] within the full dataset (absolute row number): the component renders and offsets by absolute row; ignored when not windowed | `string` | `0` |
 | `windowed` | Server-side row-window mode (boolean, off by default): with total / window-start the host supplies only the visible window slice and the component holds no full dataset. When enabled the component computes the expected range from the visible row window (8-row buffer on both sides) and, if it is not covered by the loaded range, emits oas-window-request for the host to refill; local sort/filter/group/pagination/tree-expand are the host's responsibility (the component skips them with a devWarn). When the slice contains inline expand rows, the expected range is mapped through the visual slots to cover the actually visible data rows (including expand owner rows). Off by default: behavior unchanged | `boolean` | — |
+
+#### Property (JS property; see each row for attribute reflection)
+
+| Property | Description | Type | Default |
+| --- | --- | --- | --- |
+| `plugins` | Plugin list `[{ name, setup(api) → cleanup? }]` (the only supported third-party form: instance injection; plugin objects contain functions, so there is no attribute mapping and no SSR snapshot entry). Semantics: assigned before connection → setup just before the first render; while connected → `name` diff (removed → cleanup, added → setup, the rest untouched); duplicate names keep the first; a throwing setup is isolated (no retry); cleanup runs in reverse order and throws are swallowed; disconnect cleans up everything and reconnect sets up again; an empty array costs nothing at runtime; reads return a copy (in-place mutation is ignored — assign a new array) | `TablePlugin[]` | `[]` |
 
 #### Methods
 

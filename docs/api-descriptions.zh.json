@@ -4654,6 +4654,9 @@
     }
   },
   "oas-table": {
+    "props": {
+      "plugins": "插件列表 `[{ name, setup(api) → cleanup? }]`（实例注入的唯一第三方形态；插件对象含函数，无 attribute 映射、不进 SSR 快照）。语义：连接前赋值延到首渲染前 setup，已连接按 `name` diff（移除 cleanup / 新增 setup / 其余保持），重名保留首个，setup 抛错单插件隔离不重试，cleanup 逆序且抛错吞掉，断开全量 cleanup、重连重 setup；空数组 = 运行时零开销；读返回副本（就地修改不生效，请整体赋值）"
+    },
     "attrs": {
       "aria-label": "表格的可访问名（转发到内部 table 元素；开启 grid-navigation 时为 `role=\"grid\"`；缺省不设置）",
       "bordered": "完整边框：单元格网格描边（外框由组件自带）",

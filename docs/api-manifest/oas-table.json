@@ -309,6 +309,12 @@
       "default": "[]"
     },
     {
+      "name": "plugins",
+      "type": "TablePlugin[]",
+      "default": "[]",
+      "api": true
+    },
+    {
       "name": "rowClass",
       "type": "TableRowClass | null"
     },
