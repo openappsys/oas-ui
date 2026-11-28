@@ -49,7 +49,7 @@ description: "电子卡 / 储值卡：卡面列表选择、自定义面额输入
     cards='[{"id":"c100","name":"电子礼品卡","value":100,"faceValue":"100 元"}]'
   >
     <span slot="agreement">
-      我已阅读并同意 <a href="#协议内容" style="color: var(--oas-color-primary)">《电子卡使用协议》</a>
+      我已阅读并同意 <a href="#协议勾选与提交" style="color: var(--oas-color-primary)">《电子卡使用协议》</a>
     </span>
   </oas-ecard>
 </DemoBlock>
