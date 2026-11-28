@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
 import { OASTable } from './index.js'
+// 仅内部诊断计数（非公开 API）：以差值断言全量渲染是否发生
+import { tableRenderDiagnostics } from './oas-table.js'
 
 /**
  * client 模式渲染签名金本位。
@@ -265,5 +267,110 @@ describe('OASTable client 渲染签名金本位', () => {
     expect(rowsOf(el).length).toBe(0)
     expect(el.shadowRoot!.querySelectorAll('thead th')).toHaveLength(2)
     expect(domSig(el.shadowRoot!)).toContain('td.loading')
+  })
+})
+
+/**
+ * data 属性脏判定（渲染签名税修复）回归。
+ *
+ * 背景：renderSignature 曾遍历全部 observedAttributes 并把 data 属性全量值（十万行场景
+ * 21-24MB）拼进签名字符串且常驻——每次 update 付出全量读取 + 拼接 + 比较外加双份常驻内存。
+ * 修复：data 移出签名，变更脏判定下沉到属性边界（attributeChangedCallback 与上次属性值
+ * 做字符串相等比较 → dataDirty 粘性标志），update 快路径签名一致但 dataDirty 时回落全量重渲。
+ *
+ * 正确性红线：任何 data 真变更必须导致重渲（宁可多渲，不可漏渲）——同长度不同内容变更是
+ * 防碰撞漏检的关键用例。
+ */
+describe('OASTable data 属性脏判定（签名税修复回归）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('同值重赋（同引用）→ 快路径 no-op：渲染计数不变、行节点身份保持', () => {
+    const el = mount()
+    const before = tableRenderDiagnostics.flatBuilds
+    const trs = rowsOf(el)
+    // 同引用同值重赋（CE 规范：同值 setAttribute 同样触发 attributeChangedCallback）
+    el.setAttribute('data', el.getAttribute('data')!)
+    expect(tableRenderDiagnostics.flatBuilds, '同值重赋不得触发全量重渲（渲染计数不变）').toBe(before)
+    expect(rowsOf(el)[0], 'no-op 不重建行 DOM（行节点身份保持）').toBe(trs[0])
+    expect(bodyText(el)).toContain('张三')
+  })
+
+  it('同值重赋（同内容不同引用）→ 快路径 no-op：字符串值相等判定不误报脏', () => {
+    const el = mount()
+    const before = tableRenderDiagnostics.flatBuilds
+    const trs = rowsOf(el)
+    // 构造内容相同的新串（宿主每次 JSON.stringify 重灌的典型形态：内容等、引用不同）
+    const rows = JSON.parse(el.getAttribute('data')!) as Array<Record<string, unknown>>
+    const same = JSON.stringify(rows.map((r) => ({ ...r })))
+    expect(same === el.getAttribute('data'), '前置自证：新串内容与原属性值完全一致').toBe(true)
+    el.setAttribute('data', same)
+    expect(tableRenderDiagnostics.flatBuilds, '同内容不同引用不得触发全量重渲').toBe(before)
+    expect(rowsOf(el)[0], '行节点身份保持').toBe(trs[0])
+  })
+
+  it('同长度不同内容重赋 → 全量重渲（防碰撞漏检红线）：单元格值 30→31 可见', () => {
+    const el = mount()
+    const before = tableRenderDiagnostics.flatBuilds
+    expect(bodyText(el)).toContain('30')
+    // 同长度不同内容：age 30→31（序列化串等长，值比较首异字符即止判定不等 → 必须重渲）
+    const rows = JSON.parse(el.getAttribute('data')!) as Array<Record<string, unknown>>
+    rows[0]!['age'] = 31
+    el.setAttribute('data', JSON.stringify(rows))
+    expect(tableRenderDiagnostics.flatBuilds, '真变更必须触发全量重渲').toBe(before + 1)
+    expect(bodyText(el), '新值可见（漏检即在此暴露）').toContain('31')
+    expect(bodyText(el), '旧值不再渲染').not.toContain('30')
+  })
+
+  it('removeAttribute("data") → 走空态语义全量渲染', () => {
+    const el = mount()
+    const before = tableRenderDiagnostics.flatBuilds
+    expect(rowsOf(el).length).toBe(3)
+    // null 与上次值不等 → dirty → 全量渲染 → data 缺席按空数组解析 → 空态
+    el.removeAttribute('data')
+    expect(tableRenderDiagnostics.flatBuilds, '移除 data 触发全量渲染').toBe(before + 1)
+    expect(el.shadowRoot!.querySelector('td.empty'), '空态占位在场').toBeTruthy()
+    expect(rowsOf(el).length).toBe(0)
+  })
+
+  it('selected 切换在 data 在场时仍走补丁快路径，且签名计算零读取 data 属性（排除生效）', () => {
+    const el = mount({ checkable: '', selected: '', 'row-key': 'name' })
+    const before = tableRenderDiagnostics.flatBuilds
+    const trs = rowsOf(el)
+    // spy 宿主 getAttribute：快路径一轮 update 里 renderSignature 不得再读 data（24MB 级税点）
+    const spy = vi.spyOn(el, 'getAttribute')
+    el.setAttribute('selected', '李四')
+    expect(tableRenderDiagnostics.flatBuilds, '仅选择变化不得重跑 buildFlat').toBe(before)
+    expect(rowsOf(el)[0], '补丁不重建行 DOM').toBe(trs[0])
+    expect(el.shadowRoot!.querySelector('tr[data-key="李四"]')!.getAttribute('data-selected')).toBe('true')
+    expect(spy.mock.calls.filter(([n]) => n === 'data').length, '快路径签名计算零读取 data 属性（签名排除生效）').toBe(
+      0,
+    )
+    spy.mockRestore()
+  })
+
+  it('挂载前 data 变更未渲染时同值重写不吞变更（粘性脏标记）', () => {
+    // 粘性语义护栏：相等即清脏的字面实现会在「变更后未落定前同值重写」时吞掉前一次变更
+    //（未连接期间 ACC 不驱动 update，两次写之间无渲染出口）——宁可多渲，不可漏渲。
+    const data = JSON.stringify([{ name: '新值', age: 1 }])
+    const el = new OASTable()
+    el.setAttribute(
+      'columns',
+      JSON.stringify([
+        { key: 'name', title: '姓名' },
+        { key: 'age', title: '年龄' },
+      ]),
+    )
+    el.setAttribute('data', data)
+    el.setAttribute('data', data) // 同值重写：不得清除待渲染的 dirty
+    document.body.appendChild(el)
+    expect(bodyText(el), '挂载后渲染的是最后一次写入的数据（变更未被吞）').toContain('新值')
   })
 })
