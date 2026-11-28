@@ -21,6 +21,7 @@ With `focusable`, content stays visually hidden by default but appears when focu
   <oas-visually-hidden focusable>
     <oas-link href="#main">Skip to main content</oas-link>
   </oas-visually-hidden>
+  <p id="main" style="margin: 8px 0 0; font-size: 13px;">Main content area (the skip-link target: clicking the hidden link above should scroll here)</p>
   <p style="margin: 8px 0 0; font-size: 13px; color: var(--oas-color-text-secondary);">↑ Hidden by default; appears when the link is focused via Tab</p>
 </DemoBlock>
 

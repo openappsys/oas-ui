@@ -20,7 +20,7 @@ Click the input to open the panel and click a date to select; or type `2026-08-1
   <oas-date-picker type="daterange" value='["2026-08-05","2026-08-15"]'></oas-date-picker>
 </DemoBlock>
 
-A double-month grid: pick the start first, then the end; submits a JSON array `["start","end"]`. Hovering previews the range. Every endpoint pick emits `oas-calendar-change` (see [Events](#controlled--events)). Range selection defaults to a **double-month grid** (left + right month linked); in the mobile form (narrow-screen drawer panel) the two month grids stack into a single column — desktop containers do not auto-collapse to single panel.
+A double-month grid: pick the start first, then the end; submits a JSON array `["start","end"]`. Hovering previews the range. Every endpoint pick emits `oas-calendar-change` (see [Events](#controlled-events)). Range selection defaults to a **double-month grid** (left + right month linked); in the mobile form (narrow-screen drawer panel) the two month grids stack into a single column — desktop containers do not auto-collapse to single panel.
 
 Ranges can also be typed directly: separate the endpoints with `separator` (default `~`), for example `2026-08-05 ~ 2026-08-15`. Use `2026-08 ~ 2026-10` for `monthrange`, `2024 ~ 2026` for `yearrange`, and optional times for `datetimerange` (date-only input fills the `default-time`). Reversed, out-of-range, or invalid input reverts without committing.
 

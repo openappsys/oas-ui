@@ -21,6 +21,7 @@ description: 内容对屏幕阅读器可见、视觉上不可见的容器。常�
   <oas-visually-hidden focusable>
     <oas-link href="#main">跳到主内容</oas-link>
   </oas-visually-hidden>
+  <p id="main" style="margin: 8px 0 0; font-size: 13px;">主内容区（跳转落点：点击上面的隐藏链接应滚到这里）</p>
   <p style="margin: 8px 0 0; font-size: 13px; color: var(--oas-color-text-secondary);">↑ 默认不可见；Tab 聚焦链接时显形</p>
 </DemoBlock>
 

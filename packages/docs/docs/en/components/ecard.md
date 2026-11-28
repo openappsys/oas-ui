@@ -51,7 +51,7 @@ The confirm button is always clickable and validates card / amount / terms on cl
     cards='[{"id":"c100","name":"Gift card","value":100,"faceValue":"$100"}]'
   >
     <span slot="agreement">
-      I have read and agree to the <a href="#terms" style="color: var(--oas-color-primary)">e-card terms</a>
+      I have read and agree to the <a href="#terms-and-submit" style="color: var(--oas-color-primary)">e-card terms</a>
     </span>
   </oas-ecard>
 </DemoBlock>

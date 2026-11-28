@@ -153,10 +153,10 @@ Besides the round avatar, rows have two more leading media slots; all three show
 <DemoBlock title="Link rows">
   <div style="width: 100%">
     <oas-list bordered>
-      <oas-list-item title="Component overview" description="Whole row clickable: click to navigate (demo anchor, stays on this page)" href="#list-anchor-demo">
+      <oas-list-item title="Component overview" description="Whole row clickable: click to navigate (demo anchor, stays on this page)" href="#basic-usage">
         <oas-tag slot="extra">Docs</oas-tag>
       </oas-list-item>
-      <oas-list-item title="Release log" description="Opens in a new window with target=_blank (explicit rel is not auto-filled)" href="#list-anchor-demo-2" target="_blank" rel="noopener">
+      <oas-list-item title="Release log" description="Opens in a new window with target=_blank (explicit rel is not auto-filled)" href="#size" target="_blank" rel="noopener">
         <oas-icon name="star" slot="icon"></oas-icon>
       </oas-list-item>
     </oas-list>
