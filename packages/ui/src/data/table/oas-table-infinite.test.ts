@@ -198,6 +198,39 @@ describe('OASTable infinite：appendRows 追加通道', () => {
     expect(rec.requests.length).toBe(1) // 回填不触发新请求（防请求循环）
   })
 
+  it('data 同值重写不作废 appendRows 已装载缓冲（脏判定下沉回归）：行保留、后续追加继续累积', () => {
+    // 装载缓冲的「待同步」置位与 data 置脏同门（仅值真变更时置位）：快路径 no-op 不消费
+    // 该标志，若同值写也置位会残留到下一次无关属性触发的全量渲染才消费——appendRows
+    // 已装载行被延迟静默清掉（DOM 与缓冲分裂）。曾实测：A→appendRows(B)→同值写→
+    // appendRows(C) 后 B/C 丢失。
+    const data = JSON.stringify([
+      { name: '甲', age: 1 },
+      { name: '乙', age: 2 },
+    ])
+    const { el } = mountInfinite({ data })
+    expect(rowsOf(el).length, 'data 属性装载批渲染').toBe(2)
+    el.appendRows([{ name: '丙', age: 3 }])
+    expect(rowsOf(el).length).toBe(3)
+    // 同值重写（CE 规范：同值 setAttribute 同样触发 attributeChangedCallback）
+    el.setAttribute('data', data)
+    expect(rowsOf(el).length, '同值写不清缓冲：appendRows 行仍在').toBe(3)
+    // 无关属性触发全量渲染（size 进渲染签名 → 失配 → 全量）：缓冲不得被延迟清掉
+    el.setAttribute('size', 'small')
+    expect(rowsOf(el).length, '无关属性全量渲染后 appendRows 行仍在').toBe(3)
+    // 后续追加继续累积（缓冲与 DOM 不分裂）
+    el.appendRows([{ name: '丁', age: 4 }])
+    expect(rowsOf(el).length, '后续 appendRows 继续累积').toBe(4)
+    const text = rowsOf(el).map((r) => r.textContent ?? '')
+    expect(
+      text.some((t) => t.includes('丙')),
+      '丙批行可见',
+    ).toBe(true)
+    expect(
+      text.some((t) => t.includes('丁')),
+      '丁批行可见',
+    ).toBe(true)
+  })
+
   it('options.cursor 记录游标，load-more 请求 detail.cursor 原样回传', () => {
     const { el, rec } = mountInfinite()
     el.appendRows([{ name: '甲', age: 1 }], { cursor: 'cursor-abc' })
