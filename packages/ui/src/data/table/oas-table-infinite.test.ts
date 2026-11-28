@@ -214,6 +214,9 @@ describe('OASTable infinite：appendRows 追加通道', () => {
     // 同值重写（CE 规范：同值 setAttribute 同样触发 attributeChangedCallback）
     el.setAttribute('data', data)
     expect(rowsOf(el).length, '同值写不清缓冲：appendRows 行仍在').toBe(3)
+    // 同内容不同引用（宿主每轮 JSON.stringify 重灌的真实形态）：同样 no-op
+    el.setAttribute('data', JSON.stringify(JSON.parse(data)))
+    expect(rowsOf(el).length, '同内容不同引用写不清缓冲：appendRows 行仍在').toBe(3)
     // 无关属性触发全量渲染（size 进渲染签名 → 失配 → 全量）：缓冲不得被延迟清掉
     el.setAttribute('size', 'small')
     expect(rowsOf(el).length, '无关属性全量渲染后 appendRows 行仍在').toBe(3)
