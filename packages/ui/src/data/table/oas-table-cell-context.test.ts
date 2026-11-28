@@ -123,7 +123,14 @@ describe('table oas-cell-context（单元格上下文菜单协议）', () => {
     const detail = capture(el)
     const cell = cellAt(el, 0, 'age')
     cell.focus()
-    const keydown = new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, composed: true })
+    // cancelable：宿主未接管 → 不拦截按键默认行为的负向口径（不可取消事件 preventDefault 无效，断言会恒真）
+    const keydown = new KeyboardEvent('keydown', {
+      key: 'F10',
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    })
     cell.dispatchEvent(keydown)
 
     expect(detail.length).toBe(1)
