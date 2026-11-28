@@ -130,6 +130,58 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 `renderSignature()` 每次 update 全量读取 `data` 属性（21–24MB）并常驻两份字符串：仅切换 selected
 单次交互 11.8ms@1× / 95ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
 
+## 未发布：table 插件机制（轨二`.plugins` 实例注入）
+
+> 正名：capability registry（`registerTableCapability`）= 官方能力包分发机制（已注册 auto-height / edit /
+> format / range / structural-render 五能力），**第三方插件机制此前不存在**。两轨制：轨一 = 能力包 import
+> 即注册（官方、进程内全局、非第三方契约；registry @internal 化另立专项，不与捆绑）；轨二 =
+> `.plugins` 实例注入（**对外承诺的唯一第三方形态**）。本批交付轨二 + 示范插件（localStorage 视图状态
+> 持久化）。
+
+### API 面（TablePluginHostApi，12 成员，不暴露 host 元素与 shadow 访问）
+
+`plugins` property（`Array<{ name, setup(api) → cleanup? }>`；getter 返回副本——就地 push/splice 静默无效，
+修改整体赋值）+ api 对象懒构造（空数组零运行时开销）：`on` / `off` / `emit`（组件派发通道，短名自动补
+`oas-`，返回 defaultPrevented）/ `props`（property 通道 data/columns/columnKeys/rowClass/rowExpandable/
+spanMethod + attribute 反射状态 sortKey/sortOrder/multiSort/filterValues；`structuralRenderers` 为能力专属
+不暴露）/ `requestUpdate` / `rowKey(row)` / `rowByKey(key)` / `scrollToRow(index)` / `getDisplaySnapshot` /
+`translateText` / `setCapabilityOptions` / `onCleanup(fn)`。
+
+### 语义契约（九条）与仲裁（三条）
+
+契约：连接前赋值延到首渲染前 setup（装饰进首帧）；已连接即时 name diff（移除→cleanup、新增→setup、
+顺序保持；同 name 不同 setup 引用不重 setup）；重名 devWarn 保留首个；setup 抛错单插件隔离不重试；
+cleanup 先 onCleanup LIFO 再 setup 返回值，抛错吞掉 devWarn 一次；断开全量 cleanup、重连重 setup
+（含失败插件重新尝试——记录已随断开清空）；断开后异步注册的 onCleanup 不执行（记录已清空）；
+插件对象跨实例共享禁持实例状态（文档给 createPlugin 工厂范式）；空数组零开销。
+仲裁：事件 defaultPrevented 优先；能力 > 插件（RESERVED 五能力名 + hasTableCapability 动态双判，同名
+拒绝 setup）；装饰顺序 = 插件 render 产出内容 → 能力 decorateCell 链（edit=10/format=20/range=30）随后
+执行且不可被插件移除。
+
+### 预算与守卫
+
+- 接线增量**+1.37 KB gzip**（相对本批开工基线，≤ +1.5 KB 达标；绝对基线 79.00 KB 含同值写批
+  +0.3 KB 先行）→ table 链 80.4 KB / 88 KB 档内（首次触预警线 79.2）；edit 链 113.3 / 120 KB 档内；
+  cdn.js 827.8 / 830 KB（**余量 2.2 KB**，随下批增长评估重定档）——三条链 WARN 归因已写入 size.mjs
+- `update()` 首渲染前守卫：核心节点未绑定时保留脏标记早退（区别于旧实现的清标记早退），首渲染前写入
+  的插件装饰照常进首帧
+- 空数组 = 运行时零开销（api 懒构造）；`plugins` getter 返回副本
+
+### SSR 与 caveat
+
+属性-only 快照下插件不参与（property 注入无 attribute 映射，结构性保证）；文档补两条 caveat：水合后
+setup 产生装饰 → 首帧与快照差异（CLS/ARIA）；import 前赋值会被 expando 遮蔽，connectedCallback 兜底
+重读迁移回访问器（实现落地）。
+
+### 示范插件与测试
+
+示范插件 = localStorage 视图状态持久化（active-sort / active-filters → 挂载恢复，仅用公开 Host API；
+table.md「示范插件」节 ~30 行教学代码）。测试：单测 17 用例（语义契约九条 + 仲裁 + API 面 + 示范插件 +
+SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例三浏览器（晚 set diff / 隔离 / 清理
+逆序 / 断开重连 / 仲裁 / SSR 水合）+ RED 回退验证（16/17 失败）。
+
+## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
+
 ## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
 
 ## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
