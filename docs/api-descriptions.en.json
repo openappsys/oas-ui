@@ -4862,6 +4862,9 @@
     }
   },
   "oas-table": {
+    "props": {
+      "plugins": "Plugin list `[{ name, setup(api) → cleanup? }]` (the only supported third-party form: instance injection; plugin objects contain functions, so there is no attribute mapping and no SSR snapshot entry). Semantics: assigned before connection → setup just before the first render; while connected → `name` diff (removed → cleanup, added → setup, the rest untouched); duplicate names keep the first; a throwing setup is isolated (no retry); cleanup runs in reverse order and throws are swallowed; disconnect cleans up everything and reconnect sets up again; an empty array costs nothing at runtime; reads return a copy (in-place mutation is ignored — assign a new array)"
+    },
     "attrs": {
       "aria-label": "Accessible name of the table (forwarded to the inner table element; `role=\"grid\"` when grid-navigation is on; unset by default)",
       "bordered": "Full border: draws a grid outline around cells (the outer frame is built in)",

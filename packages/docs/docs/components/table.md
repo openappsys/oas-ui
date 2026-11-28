@@ -2815,6 +2815,129 @@ document.querySelector('table')!.appendChild(tbody)
 
 > 与上面 DemoBlock 的区别：该 demo 用 `computeRowModel` 算行模型、仍由 `<oas-table>` 负责渲染与交互（同源管道演示）；本配方才是 headless 档的完整形态——渲染、交互、A11y 全部自理，组件本体不出现在运行闭包里。
 
+## 插件机制（`.plugins` 实例注入）
+
+table 的扩展面有两条轨道，职责不同：
+
+| 轨道 | 形态与作用域 | 对外承诺 |
+| --- | --- | --- |
+| 轨一：能力包 | `import '@oas-ui/ui/data/table/edit'` 即注册（`registerTableCapability`）；进程内全局，官方能力共五个：`auto-height` / `edit` / `format` / `range` / `structural-render` | 官方分发机制，**不是第三方契约** |
+| 轨二：实例插件 | `table.plugins = [{ name, setup(api) }]`；单个实例 | **对外承诺的唯一第三方形态** |
+
+插件走 property 通道（插件对象含函数、无法 JSON 化），因此**没有 attribute 映射，也不进 SSR 快照**。
+
+### 生命周期与语义契约
+
+| 场景 | 行为 |
+| --- | --- |
+| 连接前赋值 | 延到 connected 的首渲染之前 setup（插件装饰进首帧） |
+| 已连接赋值 | 立即按 `name` diff：移除 → cleanup、新增 → setup，其余保持不变（新增项按数组顺序 setup） |
+| 重名 | devWarn 一次，保留首个 |
+| setup 抛错 | 该插件隔离失效（不重试），其余插件继续；devWarn 一次 |
+| cleanup | 先执行 `api.onCleanup` 注册的回调（后进先出），再执行 setup 返回的清理函数；抛错吞掉并 devWarn 一次 |
+| 断开 / 重连 | 断开时全量 cleanup（插件间逆序）；重连重新 setup |
+| 空数组 / 未设置 | 运行时零开销（宿主 API 懒构造，不产生任何对象） |
+| 读 `plugins` | 返回副本：就地 `push` / `splice` 不触发 diff（静默无效），修改请整体赋值 |
+
+> 同一个插件对象可能被多个表格实例共享，**不要在 setup 之外持有实例状态**；用工厂函数每次产出新对象（见文末范式）。
+
+### 宿主 API
+
+| 成员 | 说明 |
+| --- | --- |
+| `api.on(type, listener, options?)` | 订阅事件（原生 DOM 语义：组件事件写 `oas-xxx`，原生事件写 `xxx`），返回退订函数 |
+| `api.off(type, listener, options?)` | 退订（等价于调用 `on` 返回的退订函数） |
+| `api.emit(name, detail?, { cancelable? })` | 走组件派发通道（短名自动补 `oas-`），返回 `false` 表示被 `preventDefault` |
+| `api.props.data` / `columns` / `columnKeys` / `rowClass` / `rowExpandable` / `spanMethod` | property 通道读写（与宿主直接赋值同一实现） |
+| `api.props.sortKey` / `sortOrder` / `multiSort` / `filterValues` | 受控排序 / 过滤状态（读写 `sort-key` / `sort-order` / `multi-sort` / `filter-values`） |
+| `api.requestUpdate()` | 请求一次全量重渲染（写 props 本身已触发渲染，无需重复调用） |
+| `api.rowKey(row)` / `api.rowByKey(key)` | 行键与反查（windowed / infinite 下只含已装载切片） |
+| `api.scrollToRow(key)` | 滚动到指定行（virtual / windowed 生效，其余形态返回 `false`） |
+| `api.getDisplaySnapshot()` | 展示集只读快照（行键 → 绝对数据行号 / 扁平序） |
+| `api.translateText(key, params?)` | 内置文案（就近 config-provider / locale） |
+| `api.setCapabilityOptions(name, options)` | 写官方能力选项（如 `format` 条件规则） |
+| `api.onCleanup(fn)` | 注册清理回调（插件被移除 / 表格断开时逆序执行；可在异步回调里调用） |
+
+> API **不暴露宿主元素与 shadow root**：插件只能经上面的公开通道读写，不能绕开契约直接改内部 DOM。
+
+### 仲裁规则
+
+- **事件以 `defaultPrevented` 为准**：`api.emit` 返回 `false` 即被否决，插件不得复活该事件。
+- **能力 > 插件**：插件名与官方能力同名（`auto-height` / `edit` / `format` / `range` / `structural-render`）会被拒绝 setup 并告警。
+- **渲染顺序**：插件写 `columns[].render` 只作用于单元格**内容阶段**；能力的单元格装饰链（`edit`=10 / `format`=20 / `range`=30）在其后执行，插件不能覆盖或移除能力装饰。
+
+### 示范插件：视图状态持久化
+
+把排序与过滤状态存进 `localStorage`，挂载时恢复（只回填宿主未设置的项，不覆盖模板初值）：
+
+```ts
+import type { TablePlugin } from '@oas-ui/ui/data/table'
+
+export function createViewStatePersistence(storageKey: string): TablePlugin {
+  return {
+    name: 'view-state-persistence',
+    setup(api) {
+      const read = (): Record<string, string> | null => {
+        try {
+          return JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+        } catch {
+          return null
+        }
+      }
+      const save = (): void => {
+        const state = {
+          sortKey: api.props.sortKey,
+          sortOrder: api.props.sortOrder,
+          multiSort: api.props.multiSort,
+          filterValues: api.props.filterValues,
+        }
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state))
+        } catch {
+          // 存储不可用（隐私模式 / 配额）：静默降级为不持久化
+        }
+      }
+      const saved = read()
+      if (saved) {
+        if (saved.sortKey && !api.props.sortKey) api.props.sortKey = saved.sortKey
+        if (saved.sortOrder && !api.props.sortOrder) api.props.sortOrder = saved.sortOrder
+        if (saved.multiSort && !api.props.multiSort) api.props.multiSort = saved.multiSort
+        if (saved.filterValues && !api.props.filterValues) api.props.filterValues = saved.filterValues
+      }
+      api.on('oas-sort-change', save)
+      api.on('oas-filter-change', save)
+      api.onCleanup(() => {
+        api.off('oas-sort-change', save)
+        api.off('oas-filter-change', save)
+      })
+    },
+  }
+}
+
+// 用法：每次实例化产出新对象（插件对象不跨实例共享状态）
+table.plugins = [createViewStatePersistence('my-app:orders:view')]
+```
+
+### 工厂范式（跨实例共享安全）
+
+```ts
+import type { TablePlugin } from '@oas-ui/ui/data/table'
+
+/** createPlugin：插件状态封在闭包里，每个表格实例独立 */
+export function createPlugin(name: string, setup: (ctx: { hits: number }) => () => void): () => TablePlugin {
+  return () => {
+    const ctx = { hits: 0 } // 实例级状态：不放在插件对象上
+    return { name, setup: () => setup(ctx) }
+  }
+}
+```
+
+### SSR 与水合
+
+- **属性-only 快照不含插件**（结构保证）：插件是 property 注入、不反射 attribute，服务端渲染出的表格没有插件，水合后由宿主再注入。
+- **水合后 setup 产生装饰 → 首帧与快照存在差异**（例如 `rowClass` 追加的类、ARIA 增强）：对 CLS / ARIA 跳变敏感的场景，请在快照里预先输出等价结构，或把装饰限制在首帧无害的范围内。
+- **定义前赋值会被 expando 遮蔽**：在 `customElements.define('oas-table', …)` 之前写 `el.plugins = …` 只是元素上的普通自有属性（会遮蔽原型访问器）；组件在 connected 时会把该 expando 迁回访问器并照常 setup，但更稳妥的写法是等 `customElements.whenDefined('oas-table')` 之后再赋值。
+
 ## API
 
 ### oas-table
@@ -2876,6 +2999,12 @@ document.querySelector('table')!.appendChild(tbody)
 | `visual-total` | 可选视觉协议（须与 visual-start 同时提供才生效，仅 windowed）：全量视觉行数（数据行 + 行内嵌展开内容行），有限正整数（截断取整）且不小于 total。生效后渲染与滚动总高按视觉行数计，行展开由宿主完全控制——本地点击展开钮只派发 oas-expand 并 devWarn，不修改 expanded（宿主回写 expanded / data / visual 属性驱动重渲染）。缺失 / 非法 / 只有其一 / 小于 total 时 devWarn 一次并整体回落当前窗口模型 | `string` | — |
 | `window-start` | windowed 模式下 data[0] 在全量数据集中的行下标（绝对行号）：组件按绝对行渲染与占位；非 windowed 时忽略 | `string` | `0` |
 | `windowed` | 服务端行窗口模式（布尔，默认关）：与 total / window-start 配合，宿主只喂可视窗口切片，组件不持有全量数据。开启后按可视行窗口（前后各 8 行缓冲）计算期望区间，未被已装载区间覆盖时派发 oas-window-request 由宿主回填；本地排序/筛选/分组/分页/树形展开交由宿主负责（组件跳过本地执行并 devWarn）。切片内含行内嵌展开行时，期望区间按视觉槽位映射覆盖真实可见数据行（含展开属主行）。缺省关闭时行为不变 | `boolean` | — |
+
+#### Property（JS property；是否写回 attribute 见各行说明）
+
+| Property | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| `plugins` | 插件列表 `[{ name, setup(api) → cleanup? }]`（实例注入的唯一第三方形态；插件对象含函数，无 attribute 映射、不进 SSR 快照）。语义：连接前赋值延到首渲染前 setup，已连接按 `name` diff（移除 cleanup / 新增 setup / 其余保持），重名保留首个，setup 抛错单插件隔离不重试，cleanup 逆序且抛错吞掉，断开全量 cleanup、重连重 setup；空数组 = 运行时零开销；读返回副本（就地修改不生效，请整体赋值） | `TablePlugin[]` | `[]` |
 
 #### 方法
 
