@@ -8,7 +8,9 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 `columns` / `data` 支持 attribute 声明式通道：直接写 JSON 字符串即可渲染表头与数据行（非法 JSON 回退空态），同时保留 property 通道（赋值数组对象，property 优先），可被 SSR 快照序列化。
 
-> **数据通道契约（与 oas-chart 对齐阅读）**：attribute 传 JSON 字符串，property 传对象/数组（免序列化，setter 内解析，优先级高于 attribute）。`oas-table` 的 `columns` / `data` setter 会把值**反射回 attribute**——property 赋值后 `getAttribute('columns')` / `getAttribute('data')` 可读回对应 JSON 字符串（attribute 与 property 保持单一数据源同步）；这与 `oas-chart`（data 只写内部状态不反射、读取走 `el.data`）不同。例外：`columns` 含函数字段（`render` 等）时 setter 走纯内存路径不反射，此类列读取请走 `el.columns` property。大数据量/高频更新不要喂全量数组：反射会把整个数组序列化进 attribute（序列化+回读双份开销；同值写入组件会按值比较去重、不再触发全量重渲，但整串写入与比较仍在），此类场景走 [windowed 模式](#服务端行窗口windowed)（只喂当前切片，反射成本可忽略）。
+<!-- MD051（github-slugger）会把标题里的全角括号直接删除，而 VitePress 的 slugify 把括号边界归一为 "-"（id 已比对构建产物 dist HTML 核实）——两套算法在这类标题上结果不同，下行豁免、以站点实际渲染的 id 为准 -->
+<!-- markdownlint-disable-next-line MD051 -->
+> **数据通道契约（与 oas-chart 对齐阅读）**：attribute 传 JSON 字符串，property 传对象/数组（免序列化，setter 内解析，优先级高于 attribute）。`oas-table` 的 `columns` / `data` setter 会把值**反射回 attribute**——property 赋值后 `getAttribute('columns')` / `getAttribute('data')` 可读回对应 JSON 字符串（attribute 与 property 保持单一数据源同步）；这与 `oas-chart`（data 只写内部状态不反射、读取走 `el.data`）不同。例外：`columns` 含函数字段（`render` 等）时 setter 走纯内存路径不反射，此类列读取请走 `el.columns` property。大数据量/高频更新不要喂全量数组：反射会把整个数组序列化进 attribute（序列化+回读双份开销；同值写入组件会按值比较去重、不再触发全量重渲，但整串写入与比较仍在），此类场景走 [windowed 模式](#服务端行窗口-windowed)（只喂当前切片，反射成本可忽略）。
 
 ## 基础用法（含排序）
 
@@ -2266,39 +2268,61 @@ document.getElementById('table-import-paste').addEventListener('click', async ()
 
 ### 二进制 Excel 导入配方（SheetJS，宿主侧解析）
 
-`table/import` 内建的是**文本导入**（TSV / CSV / 粘贴板）；真正的 `.xlsx` / `.xls` 是 zip + XML 二进制结构，文本解析器无能为力。此时用 [SheetJS](https://sheetjs.com) 在**宿主侧**解析、再把结果灌入表格——核心与 CDN 链**不内置导入**（依赖重量 + 业务域逻辑），SheetJS 由使用方自行安装，配方代码全部在宿主。两点依赖说明：`npm i xlsx` 后用 `import('xlsx')` **动态导入**，用户真正选中文件才加载解析器（首屏零成本）；npm 上的 `xlsx` 包已停止更新，SheetJS 官方推荐经其 CDN 安装，以官方安装指引为准。
+内建通道（`table/import`，按需引入）提供的是**文本导入**（TSV / CSV / 粘贴板）；`.xlsx` 是 zip + XML 的 OOXML 包，`.xls` 是 OLE2/CFB 二进制（BIFF）——两者都不是纯文本，文本解析器无能为力。此时用 [SheetJS](https://sheetjs.com) 在**宿主侧**解析、再把结果灌入表格——核心与 CDN 链**不内置导入**（依赖重量 + 业务域逻辑），SheetJS 由使用方自行安装，配方代码全部在宿主。安装走 SheetJS 官方分发渠道（npm registry 停在 0.18.5，含已知 advisory）：
+
+```bash
+npm i --save https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+```
+
+版本以官方安装指引为准；包名仍为 `xlsx`，代码里的 `import('xlsx')` 不变。动态导入保证用户真正选中文件才加载解析器（首屏零成本）。顺带一提：本库 `exportable` 导出的 `.xls` 是 SpreadsheetML XML 文本（非 BIFF），SheetJS 同样可读——导出再导入的链路是通的。
 
 **何时用哪个**：
 
 | 场景 | 通道 |
 | --- | --- |
-| TSV / CSV 文件、从表格软件粘贴出来的文本（粘贴板内容就是 TSV） | 内建 `table/import`（零依赖、同步、RFC 4180 转义已内建） |
+| TSV / CSV 文件、从表格软件粘贴出来的文本（粘贴板内容就是 TSV） | 内建通道（`table/import`，按需引入）——零依赖、同步；CSV / 分号分支按 RFC 4180，TSV 分支按制表符直分列，单元格内含换行 / 制表符需先清理 |
 | `.xlsx` / `.xls` 二进制文件、多工作表、日期 / 数值要真类型 | 宿主上 SheetJS 解析 + 本配方灌入 |
 
 完整配方（列映射表写法 + 表头形态 + 日期陷阱 + 空行过滤 + 列缺失容错 + 行数上限，可直接复制改映射表）：
 
 ```ts
-// xlsx 为宿主侧依赖（npm i xlsx）；动态 import——用户真正选中文件才加载解析器
+// xlsx 为宿主侧依赖（安装见上）；动态 import——用户真正选中文件才加载解析器。
+// 注意 XLSX.read 是同步全量解析：更大文件建议放进 Web Worker，解析期可用
+// sheetRows: MAX_ROWS + 1 让工作表解析本身提前封顶
 const MAX_ROWS = 50_000 // 行数上限保护：超限截断并回显，防一次性灌入卡死主线程
 
+interface ColumnSpec {
+  from: string // 工作簿表头名
+  key: string // 表格列 key（灌入对象字段名）
+  title: string // 表格列显示名
+  date?: boolean // true → Date 转零补位 ISO 串（YYYY-MM-DD），columns 带 type: 'date'（排序才正确）
+  number?: boolean // true → 保留 number 类型
+}
+
 /** 列映射表：xlsx 表头名 → 表格列 key（在此声明「要哪些列、从工作簿哪列来、怎么转」） */
-const COLUMN_MAP = [
+const COLUMN_MAP: readonly ColumnSpec[] = [
   { from: '工号', key: 'empNo', title: '工号' },
   { from: '姓名', key: 'name', title: '姓名' },
   { from: '入职日期', key: 'hiredAt', title: '入职日期', date: true },
   { from: '月薪', key: 'salary', title: '月薪', number: true },
-] as const
+]
+
+/** 本地时区的零补位 ISO 日期串（YYYY-MM-DD）——字符串排序即时间排序 */
+const toIsoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 async function importExcel(file: File) {
   const XLSX = await import('xlsx')
+  // file.arrayBuffer() 需 Chrome 76+ / Firefox 69+ / Safari 14+；更老环境换 FileReader。
   // cellDates: true → 日期单元格解析为 Date 对象（缺省是 1900 系统序列数字，还得自己换算）
   const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
-  const ws = wb.Sheets[wb.SheetNames[0]] // 取第一个工作表；多表场景让宿主先选 sheet
+  const ws = wb.Sheets[wb.SheetNames[0]!] // 取第一个工作表；多表场景让宿主先选 sheet
   // header: 1 → 数组形态（每行一个数组，保留原始行序与空位）。
-  // 缺省的对象形态用首行做键：列名重复 / 为空 / 含换行时会静默丢列或改名，不推荐
+  // 缺省的对象形态用首行做键：重名追加 `_1`、空名生成 `__EMPTY…`、换行表头原样保留
+  // ——键名与映射表对不上，不推荐
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
     header: 1,
-    defval: '', // 空单元格补空串（缺省直接跳过该键 → 行长不齐难对齐）
+    defval: '', // 缺省缺失格直接留空位 → 行长不齐；补空串让每行等长好对齐
     blankrows: false, // 空行不产出（空行过滤）
   })
   const skipped: string[] = []
@@ -2308,28 +2332,43 @@ async function importExcel(file: File) {
   const missing = COLUMN_MAP.filter((c) => idxOf(c.from) < 0).map((c) => c.from)
   if (missing.length) skipped.push(`缺少列 ${missing.join('、')}（相关单元格按空值处理）`)
   const rows: Array<Record<string, unknown>> = []
-  for (let i = 1; i < matrix.length && rows.length < MAX_ROWS; i++) {
+  let truncated = 0
+  for (let i = 1; i < matrix.length; i++) {
+    if (rows.length >= MAX_ROWS) {
+      truncated = matrix.length - i // 真实剩余行数（空行不误计入截断）
+      break
+    }
     const cells = matrix[i]!
     if (cells.every((v) => v === '' || v == null)) continue // 双保险：残留空行跳过
     const row: Record<string, unknown> = {}
     for (const c of COLUMN_MAP) {
       const v = cells[idxOf(c.from)]
-      if (c.date && v instanceof Date) row[c.key] = v.toLocaleDateString('zh-CN')
-      // 日期展示走本地时区格式化——不要 toISOString()（转 UTC 后日期可能偏一天）
+      if (c.date && v instanceof Date) row[c.key] = toIsoDate(v)
+      // 存零补位 ISO 串（YYYY-MM-DD）——字符串排序即时间排序；
+      // 别存 toLocaleDateString 的展示串（不补零，码点排序 10 月会排在 2 月前），
+      // 也别用 toISOString()（转 UTC 后日期可能偏一天）。展示格式由宿主用
+      // Intl.DateTimeFormat 或列渲染模板决定
       else if (c.number && typeof v === 'number') row[c.key] = v
       else row[c.key] = v == null ? '' : String(v)
     }
     rows.push(row)
   }
-  if (matrix.length - 1 > rows.length)
-    skipped.push(`超出行数上限 ${MAX_ROWS}，已截断 ${matrix.length - 1 - rows.length} 行`)
+  if (truncated) skipped.push(`超出行数上限 ${MAX_ROWS}，剩余 ${truncated} 行未导入`)
   return { rows, skipped }
 }
+```
+
+页面骨架（回显容器带 `role="status"`，读屏器会播报导入结果）：
+
+```html
+<input type="file" id="excel-file" accept=".xlsx,.xls" />
+<p id="excel-feedback" role="status"></p>
 ```
 
 灌入 + 校验回显（解析结果一次写入表格；提示与失败都如实反馈给用户，不静默）：
 
 ```ts
+// 单页直用时 getElementById 需自行断言元素类型；Vue/React 宿主按框架方式取引用即可
 const input = document.getElementById('excel-file') as HTMLInputElement
 const table = document.getElementById('excel-table')
 const feedback = document.getElementById('excel-feedback')
@@ -2338,20 +2377,29 @@ input.addEventListener('change', async () => {
   if (!file) return
   try {
     const { rows, skipped } = await importExcel(file)
-    table.columns = COLUMN_MAP.map((c) => ({ key: c.key, title: c.title })) // property 通道（对象免序列化）
+    // property 通道（对象免序列化）；date 列透传 type: 'date'（列排序按 ISO 串 = 按时间）
+    table.columns = COLUMN_MAP.map(({ from: _from, key, title, ...rest }) => ({
+      key,
+      title,
+      ...(rest.date ? { type: 'date' as const } : {}),
+    }))
     table.data = rows
     feedback.textContent = `导入 ${rows.length} 行` + (skipped.length ? `；提示：${skipped.join('；')}` : '')
   } catch (err) {
     feedback.textContent = `解析失败：${err instanceof Error ? err.message : String(err)}（可能是加密 / 损坏的工作簿）`
+  } finally {
+    input.value = '' // 清空选择：再次选同一文件也能触发 change
   }
 })
 ```
 
 实战要点：
 
-- **行数上限**：配方用 `MAX_ROWS` 硬闸兜底（截断 + 回显）。万行以上把表格配上 [大数据量（虚拟滚动）](#大数据量虚拟滚动)（`height`）或 [渲染组织（时间切片）](#渲染组织时间切片)；十万行级建议改走 [服务端行窗口（windowed）](#服务端行窗口windowed)，解析后分片喂入。
-- **日期**：`cellDates: true` 产出本地时区 `Date`；展示用 `toLocaleDateString` / `Intl.DateTimeFormat`，**别用 `toISOString()`**（转 UTC 后日期可能偏一天）。
-- **表头形态**：配方选数组形态（`header: 1`）自控映射；对象形态（缺省）只在「列名干净且唯一」时可用。
+<!-- 同上：MD051 的 slug 算法与 VitePress 在全角括号上处理不同（前者删除、后者归一为 "-"；id 已比对 dist 核实），下行豁免、以实际渲染 id 为准 -->
+<!-- markdownlint-disable-next-line MD051 -->
+- **行数上限**：配方用 `MAX_ROWS` 硬闸兜底（截断 + 回显）。万行以上把表格配上 [大数据量（虚拟滚动）](#大数据量-虚拟滚动)（`height`）或 [渲染组织（时间切片）](#渲染组织-时间切片)；十万行级建议改走 [服务端行窗口（windowed）](#服务端行窗口-windowed)，解析后分片喂入。解析本身是同步全量的：更大文件把 `XLSX.read` 挪进 Web Worker，并用 `sheetRows` 让解析期提前封顶。
+- **日期**：`cellDates: true` 产出本地时区 `Date`；落库存零补位 ISO 串（`YYYY-MM-DD`）并把列标 `type: 'date'`——排序才按时间走；展示交给 `Intl.DateTimeFormat` 或列渲染模板。**别用 `toISOString()`**（转 UTC 后日期可能偏一天），也别存 `toLocaleDateString` 的展示串（不补零，码点排序会把 10 月排在 2 月前）。
+- **表头形态**：配方选数组形态（`header: 1`）自控映射；对象形态（缺省）的重名 / 空名表头会改名（`_1` / `__EMPTY…`），键对不上映射表，仅在「列名干净且唯一」时可用。
 - **与导出闭环**：灌入的数据可直接用 `exportable` 工具栏或 `exportRows()` 再导出（见上方导出章节），导入 → 校验 → 修正 → 导出一条链。
 
 ## 网格导航（grid-navigation）
@@ -2690,11 +2738,18 @@ const source = createWindowedSource(table, {
 
 table 按消费方式分三档，按「谁负责渲染」选择，不要逐格混用：
 
+<!-- markdownlint-disable MD051 -->
+<!-- MD051 校验不了下面两条 fragment：标题里的 "/" 在 VitePress 的 slugify 下会变成 "-"
+     （id 已比对构建产物 dist HTML 核实），而 markdownlint 的 github-slugger 直接删掉
+     "/"——两套算法在含斜杠的标题上结果不同，以站点实际渲染的 id 为准 -->
+
 | 档位 | 入口 | 适用场景 | 边界（谁负责什么） |
 | --- | --- | --- | --- |
 | 开箱即用 | 默认组件 `data/table` | 标准 UI 场景：默认表格外观 + 全套内建行为（排序/过滤/分页/编辑/选择/键盘导航） | 容器与行为全由组件负责——外观定制走列配置、主题 token 与既有插槽 |
-| 自定义外观 | `structural-render` 七槽 | 要接管**结构**（包 wrapper、加 class、挂监听、清空自渲染），但保留组件的数据与行为 | 容器与行为仍由组件负责：默认装配后调用钩子、行为/A11y/事件照旧，接管的是 td/tr/th 本体（见[结构级渲染](#结构级渲染structural-render-入口注册型-l3)） |
-| 只要数据与状态 | `@oas-ui/ui/data/table/model` | 渲染完全自理（任意框架 / Canvas / SSR 快照 / worker / 程序化驱动），只要行模型计算结果 | **交互与 A11y 由你负责**：组件的排序/分页/展开交互、键盘可达、ARIA 同步都不存在——拿到的是纯函数管道的输出（见[headless 数据层](#headless-数据层datatablemodelhelper-型-l3)） |
+| 自定义外观 | `structural-render` 七槽 | 要接管**结构**（包 wrapper、加 class、挂监听、清空自渲染），但保留组件的数据与行为 | 容器与行为仍由组件负责：默认装配后调用钩子、行为/A11y/事件照旧，接管的是 td/tr/th 本体（见[结构级渲染](#结构级渲染-structural-render-入口-注册型-l3)） |
+| 只要数据与状态 | `@oas-ui/ui/data/table/model` | 渲染完全自理（任意框架 / Canvas / SSR 快照 / worker / 程序化驱动），只要行模型计算结果 | **交互与 A11y 由你负责**：组件的排序/分页/展开交互、键盘可达、ARIA 同步都不存在——拿到的是纯函数管道的输出（见[headless 数据层](#headless-数据层-data-table-model-helper-型-l3)） |
+
+<!-- markdownlint-enable MD051 -->
 
 三档共用同一份行模型管道（同一输入 → 同一行集与行序）；选定档位后，组件形态内的**数据获取方式**（外部分页 / server 行模型 / windowed / 宿主自管）另见上方[服务端数据方案选用决策表](#服务端数据方案选用决策表)。
 

@@ -2296,43 +2296,65 @@ document.getElementById('table-import-paste').addEventListener('click', async ()
 
 ### Binary Excel import recipe (SheetJS, parsed host-side)
 
-What `table/import` ships is **text import** (TSV / CSV / clipboard); a real `.xlsx` / `.xls` file is a zip + XML binary structure that text parsers cannot touch. In that case parse it **host-side** with [SheetJS](https://sheetjs.com) and feed the result into the table — neither the core nor the CDN bundle **ships an importer** (dependency weight + business-domain logic); SheetJS is installed by the consumer and all recipe code lives in the host. Two dependency notes: install with `npm i xlsx` and load it via a **dynamic `import('xlsx')`** so the parser is only fetched when the user actually picks a file (zero first-load cost); the `xlsx` package on npm is no longer updated — SheetJS recommends installing from their CDN, so follow their official install guide.
+The built-in channel (`table/import`, imported on demand) covers **text import** (TSV / CSV / clipboard); `.xlsx` is an OOXML package (zip + XML) while `.xls` is an OLE2/CFB binary (BIFF) — neither is plain text, so text parsers cannot touch them. In that case parse it **host-side** with [SheetJS](https://sheetjs.com) and feed the result into the table — neither the core nor the CDN bundle **ships an importer** (dependency weight + business-domain logic); SheetJS is installed by the consumer and all recipe code lives in the host. Install from SheetJS's official distribution channel (the npm registry is frozen at 0.18.5, which carries known advisories):
+
+```bash
+npm i --save https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+```
+
+Follow the official install guide for the current version; the package name is still `xlsx`, so `import('xlsx')` in code stays the same. The dynamic import keeps the parser off the first load — it only loads when the user actually picks a file. Incidentally, the `.xls` this library's `exportable` produces is SpreadsheetML XML text (not BIFF), which SheetJS reads fine — the export → import round trip works.
 
 **Which channel when**:
 
 | Scenario | Channel |
 | --- | --- |
-| TSV / CSV files, text pasted out of a spreadsheet app (clipboard content is TSV) | Built-in `table/import` (zero dependency, synchronous, RFC 4180 escaping included) |
+| TSV / CSV files, text pasted out of a spreadsheet app (clipboard content is TSV) | Built-in channel (`table/import`, imported on demand) — zero dependency, synchronous; the CSV / semicolon branches follow RFC 4180, while the TSV branch splits on tabs directly — cells containing newlines / tabs need pre-cleaning |
 | `.xlsx` / `.xls` binary files, multiple worksheets, real date / number types | SheetJS on the host + this recipe |
 
 The full recipe (column-mapping table + header shape + date pitfalls + blank-row filtering + missing-column tolerance + row cap — copy it and adapt the map):
 
 ```ts
-// xlsx is a host-side dependency (npm i xlsx); dynamic import — the parser only
-// loads when the user actually picks a file
+// xlsx is a host-side dependency (install above); dynamic import — the parser only
+// loads when the user actually picks a file. Note that XLSX.read parses the whole
+// workbook synchronously: for larger files move it into a Web Worker, and cap the
+// sheet parse early with sheetRows: MAX_ROWS + 1
 const MAX_ROWS = 50_000 // row cap: truncate and report, so one huge file can't freeze the main thread
+
+interface ColumnSpec {
+  from: string // header name in the workbook
+  key: string // table column key (field name on the fed rows)
+  title: string // table column display title
+  date?: boolean // true → Date becomes a zero-padded ISO string (YYYY-MM-DD); columns carry type: 'date' (sorting then works)
+  number?: boolean // true → keep the number type
+}
 
 /** Column map: xlsx header name → table column key (declare which columns you want,
     where each comes from in the workbook, and how to convert it) */
-const COLUMN_MAP = [
+const COLUMN_MAP: readonly ColumnSpec[] = [
   { from: 'Employee ID', key: 'empNo', title: 'Employee ID' },
   { from: 'Name', key: 'name', title: 'Name' },
   { from: 'Hire Date', key: 'hiredAt', title: 'Hire Date', date: true },
   { from: 'Base Salary', key: 'salary', title: 'Base Salary', number: true },
-] as const
+]
+
+/** Local-time zero-padded ISO date string (YYYY-MM-DD) — string order equals time order */
+const toIsoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 async function importExcel(file: File) {
   const XLSX = await import('xlsx')
+  // file.arrayBuffer() needs Chrome 76+ / Firefox 69+ / Safari 14+; older browsers fall back to FileReader.
   // cellDates: true → date cells come out as Date objects (the default is a raw
   // 1900-system serial number you would have to convert yourself)
   const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
-  const ws = wb.Sheets[wb.SheetNames[0]] // first worksheet; for multi-sheet files let the host pick one first
+  const ws = wb.Sheets[wb.SheetNames[0]!] // first worksheet; for multi-sheet files let the host pick one first
   // header: 1 → array shape (one array per row, original order and gaps preserved).
-  // The default object shape uses row 1 as keys: duplicate / empty / wrapped header
-  // names silently drop or rename columns — not recommended
+  // The default object shape uses row 1 as keys: duplicates get `_1`, empty names
+  // become `__EMPTY…`, wrapped headers stay verbatim — keys no longer match your map,
+  // so it is not recommended
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
     header: 1,
-    defval: '', // pad empty cells with '' (by default the key is skipped → ragged rows are hard to align)
+    defval: '', // by default missing cells leave gaps → ragged rows; padding with '' keeps every row the same length
     blankrows: false, // blank rows produce nothing (blank-row filtering)
   })
   const skipped: string[] = []
@@ -2343,29 +2365,44 @@ async function importExcel(file: File) {
   const missing = COLUMN_MAP.filter((c) => idxOf(c.from) < 0).map((c) => c.from)
   if (missing.length) skipped.push(`Missing columns ${missing.join(', ')} (affected cells filled with '')`)
   const rows: Array<Record<string, unknown>> = []
-  for (let i = 1; i < matrix.length && rows.length < MAX_ROWS; i++) {
+  let truncated = 0
+  for (let i = 1; i < matrix.length; i++) {
+    if (rows.length >= MAX_ROWS) {
+      truncated = matrix.length - i // real remaining rows (blank rows don't pollute the count)
+      break
+    }
     const cells = matrix[i]!
     if (cells.every((v) => v === '' || v == null)) continue // belt and braces: skip leftover blank rows
     const row: Record<string, unknown> = {}
     for (const c of COLUMN_MAP) {
       const v = cells[idxOf(c.from)]
-      if (c.date && v instanceof Date) row[c.key] = v.toLocaleDateString('en-US')
-      // display dates with local-time formatting — never toISOString() (the UTC
-      // conversion can shift the date by a day)
+      if (c.date && v instanceof Date) row[c.key] = toIsoDate(v)
+      // store zero-padded ISO strings (YYYY-MM-DD) — string order equals time order;
+      // never toISOString() (the UTC conversion can shift the date by a day) and never
+      // a toLocaleDateString display string (unpadded, so code-point order sorts October
+      // before February). Presentation is up to the host via Intl.DateTimeFormat or a
+      // column render template
       else if (c.number && typeof v === 'number') row[c.key] = v
       else row[c.key] = v == null ? '' : String(v)
     }
     rows.push(row)
   }
-  if (matrix.length - 1 > rows.length)
-    skipped.push(`Row cap ${MAX_ROWS} exceeded, ${matrix.length - 1 - rows.length} rows truncated`)
+  if (truncated) skipped.push(`Row cap ${MAX_ROWS} exceeded, ${truncated} rows not imported`)
   return { rows, skipped }
 }
+```
+
+Page skeleton (the echo container carries `role="status"` so screen readers announce the import result):
+
+```html
+<input type="file" id="excel-file" accept=".xlsx,.xls" />
+<p id="excel-feedback" role="status"></p>
 ```
 
 Feeding the table + validation echo (write the parsed result once; hints and failures are both reported to the user, never swallowed):
 
 ```ts
+// in a plain page, getElementById needs a type assertion on your side; in Vue/React hosts take the ref the framework way
 const input = document.getElementById('excel-file') as HTMLInputElement
 const table = document.getElementById('excel-table')
 const feedback = document.getElementById('excel-feedback')
@@ -2374,20 +2411,27 @@ input.addEventListener('change', async () => {
   if (!file) return
   try {
     const { rows, skipped } = await importExcel(file)
-    table.columns = COLUMN_MAP.map((c) => ({ key: c.key, title: c.title })) // property channel (objects, no serialization)
+    // property channel (objects, no serialization); date columns carry type: 'date' (column sorting on ISO strings = by time)
+    table.columns = COLUMN_MAP.map(({ from: _from, key, title, ...rest }) => ({
+      key,
+      title,
+      ...(rest.date ? { type: 'date' as const } : {}),
+    }))
     table.data = rows
     feedback.textContent = `Imported ${rows.length} rows` + (skipped.length ? `; hints: ${skipped.join('; ')}` : '')
   } catch (err) {
     feedback.textContent = `Parse failed: ${err instanceof Error ? err.message : String(err)} (possibly an encrypted / corrupted workbook)`
+  } finally {
+    input.value = '' // reset the picker so re-selecting the same file still fires change
   }
 })
 ```
 
-Finesse points:
+Practical notes:
 
-- **Row cap**: the recipe guards with a hard `MAX_ROWS` (truncate + report). Beyond ~10k rows, pair the table with [Large Data Sets (Virtual Scroll)](#large-data-sets-virtual-scroll) (`height`) or [Render Organization (Time Slicing)](#render-organization-time-slicing); at the 100k-row scale prefer the [Server-side row window (windowed)](#server-side-row-window-windowed) and feed slices instead.
-- **Dates**: `cellDates: true` yields local-time `Date` objects; format with `toLocaleDateString` / `Intl.DateTimeFormat` and **never `toISOString()`** (the UTC conversion can shift the date by a day).
-- **Header shape**: the recipe picks the array shape (`header: 1`) and owns the mapping; the object shape (default) is only safe when header names are clean and unique.
+- **Row cap**: the recipe guards with a hard `MAX_ROWS` (truncate + report). Beyond ~10k rows, pair the table with [Large Data Sets (Virtual Scroll)](#large-data-sets-virtual-scroll) (`height`) or [Render Organization (Time Slicing)](#render-organization-time-slicing); at the 100k-row scale prefer the [Server-side row window (windowed)](#server-side-row-window-windowed) and feed slices instead. The parse itself is synchronous and full-file: for larger files move `XLSX.read` into a Web Worker and cap the parse early with `sheetRows`.
+- **Dates**: `cellDates: true` yields local-time `Date` objects; store zero-padded ISO strings (`YYYY-MM-DD`) and mark the column `type: 'date'` — only then does sorting follow time; presentation belongs to `Intl.DateTimeFormat` or a column render template. **Never `toISOString()`** (the UTC conversion can shift the date by a day), and never store a `toLocaleDateString` display string (unpadded, so code-point order sorts October before February).
+- **Header shape**: the recipe picks the array shape (`header: 1`) and owns the mapping; with the object shape (default), duplicate / empty header names get renamed (`_1` / `__EMPTY…`) and stop matching your map — only safe when header names are clean and unique.
 - **Round trip with export**: imported rows can be exported right back via the `exportable` toolbar or `exportRows()` (see the export section above) — import → validate → fix → export in one chain.
 
 ## Grid navigation (grid-navigation)
@@ -2726,11 +2770,18 @@ Failure semantics: an invalid mapping (non-finite / end ≤ start / a synchronou
 
 The table supports three usage tiers, chosen by "who owns rendering"; do not mix them per-cell:
 
+<!-- markdownlint-disable MD051 -->
+<!-- MD051 cannot validate the two fragment links below: VitePress slugifies "/" in heading
+     titles to "-" (ids verified against the built dist HTML), while markdownlint's
+     github-slugger deletes "/" outright. The ids in use are the ones the site actually renders. -->
+
 | Tier | Entry | Best for | Boundary (who owns what) |
 | --- | --- | --- | --- |
 | Out of the box | Default component `data/table` | Standard UI scenarios: default table look plus the full built-in behavior set (sorting / filtering / pagination / editing / selection / keyboard navigation) | The container and behavior are entirely the component's job — customize the look via column config, theme tokens and existing slots |
 | Custom look | `structural-render` seven slots | You need to take over the **structure** (wrap elements, add classes, attach listeners, clear and render your own), while keeping the component's data and behavior | The container and behavior stay with the component: hooks run after default assembly, behavior / A11y / events unchanged — you take over the td/tr/th elements themselves (see [Structural rendering](#structural-rendering-structural-render-entry-registered-l3)) |
-| Data and state only | `@oas-ui/ui/data/table/model` | You own rendering entirely (any framework / Canvas / SSR snapshots / workers / programmatic drivers) and only want the row-model computations | **Interactions and A11y are yours**: the component's sort / paginate / expand interactions, keyboard reachability and ARIA sync do not exist — you get the pure-function pipeline output (see [Headless data layer](#headless-data-layer-datatablemodel-helper-l3)) |
+| Data and state only | `@oas-ui/ui/data/table/model` | You own rendering entirely (any framework / Canvas / SSR snapshots / workers / programmatic drivers) and only want the row-model computations | **Interactions and A11y are yours**: the component's sort / paginate / expand interactions, keyboard reachability and ARIA sync do not exist — you get the pure-function pipeline output (see [Headless data layer](#headless-data-layer-data-table-model-helper-l3)) |
+
+<!-- markdownlint-enable MD051 -->
 
 All three tiers share the same row-model pipeline (same input → same row set and order); once you have picked a tier, the **data acquisition approach** within the component form (external pagination / server row model / windowed / host-managed) is covered by the [server data approach decision table](#server-data-approach-decision-table) above.
 
