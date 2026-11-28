@@ -4731,7 +4731,8 @@
       "oas-window-request": "windowed 模式下期望的行窗口未被已装载区间覆盖时派发，detail: { start, end, reason, visualStart?, visualEnd }（start/end 半开区间、绝对数据行下标，永远是数据坐标；reason 为 init / scroll / resize / data）。切片内含展开行或视觉协议生效时，期望区间按视觉槽位映射覆盖真实可见数据行（含展开属主行），并附带 visualStart / visualEnd（当前可视窗口的视觉坐标，供宿主视觉取数；不是切片 visual-start）。同一期望区间（含视觉字段）不重复派发",
       "oas-edit-invalid": "编辑提交被列 validate 拒绝时派发（不提交、保持编辑态）。detail: { rowIndex, key, column, value, message }——message 为校验返回文案（boolean false 形态为 undefined）；宿主可监听做错误汇总/日志",
       "oas-rows-request": "服务端取数请求（server 行模型与 infinite 形态共用；reason：init=挂载首载 / paginate=翻页或页大小变更 / sort=排序变更 / filter=过滤变更 / group=分组键变更 / refresh=refreshRows 强刷 / load-more=infinite 触底追加下一块），`detail: { requestId, start, end, sortModel, filterValues, reason, totalKnown, cursor?, groupBy? }`（server：start/end 为当前页半开区间 `(current-1)*pageSize ~ current*pageSize`、totalKnown 恒 true、group-by 在场时 groupBy 携带当前分组键（宿主据此返回分组行）；infinite：start/end 为累计已装载行数（区间语义不适用；批 G 起淘汰只缩缓冲不减计数——上界不影响游标链）、totalKnown 随 total 属性在场性、cursor 为上次 appendRows 记录的游标（首次 = 缺省）；requestId 组件内单调递增，宿主据此丢弃晚到旧响应；同值属性写不重发，data 写是回填不是新请求）",
-      "oas-rows-error": "服务端取数失败（宿主经 reportRowsError 通知；server 行模型与 infinite 形态共用），`detail: { requestId, reason, error }`；组件同时显示内建错误条（role=alert，重试按钮调 refreshRows）"
+      "oas-rows-error": "服务端取数失败（宿主经 reportRowsError 通知；server 行模型与 infinite 形态共用），`detail: { requestId, reason, error }`；组件同时显示内建错误条（role=alert，重试按钮调 refreshRows）",
+      "oas-cell-context": "单元格上下文菜单请求（组合制：table 只派发，菜单由宿主用 oas-context-menu（内含 oas-menu）组合）。detail = { rowKey, rowIndex, columnIndex, columnId, cell, row, anchor:{x,y,width,height}, pointer:{x,y}|null, placeholder }：鼠标右键带 pointer，键盘 Shift+F10 / ContextMenu 键为 null 且 anchor 为焦点单元格；windowed 未装载切片 / 虚拟窗口外留白命中时 placeholder=true、row=null。鼠标触发不 preventDefault（无宿主菜单时保留原生右键菜单），键盘触发下宿主在事件上 preventDefault 即抑制浏览器原生菜单。"
     },
     "methods": {
       "setCapabilityOptions": "Pro 能力通用选项入口：如 `table.setCapabilityOptions('format', rules)`；写入后触发重渲染",
