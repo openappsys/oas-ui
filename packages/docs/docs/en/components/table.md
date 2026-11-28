@@ -2347,7 +2347,7 @@ async function importExcel(file: File) {
   // cellDates: true → date cells come out as Date objects (the default is a raw
   // 1900-system serial number you would have to convert yourself)
   const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
-  const ws = wb.Sheets[wb.SheetNames[0]!] // first worksheet; for multi-sheet files let the host pick one first
+  const ws = wb.Sheets[wb.SheetNames[0]!]! // first worksheet; for multi-sheet files let the host pick one first
   // header: 1 → array shape (one array per row, original order and gaps preserved).
   // The default object shape uses row 1 as keys: duplicates get `_1`, empty names
   // become `__EMPTY…`, wrapped headers stay verbatim — keys no longer match your map,
@@ -2396,6 +2396,7 @@ Page skeleton (the echo container carries `role="status"` so screen readers anno
 
 ```html
 <input type="file" id="excel-file" accept=".xlsx,.xls" />
+<oas-table id="excel-table" height="320"></oas-table>
 <p id="excel-feedback" role="status"></p>
 ```
 
@@ -2404,8 +2405,11 @@ Feeding the table + validation echo (write the parsed result once; hints and fai
 ```ts
 // in a plain page, getElementById needs a type assertion on your side; in Vue/React hosts take the ref the framework way
 const input = document.getElementById('excel-file') as HTMLInputElement
-const table = document.getElementById('excel-table')
-const feedback = document.getElementById('excel-feedback')
+const table = document.getElementById('excel-table') as HTMLElement & {
+  columns: unknown[]
+  data: unknown[]
+}
+const feedback = document.getElementById('excel-feedback') as HTMLElement
 input.addEventListener('change', async () => {
   const file = input.files?.[0]
   if (!file) return
@@ -2415,7 +2419,7 @@ input.addEventListener('change', async () => {
     table.columns = COLUMN_MAP.map(({ from: _from, key, title, ...rest }) => ({
       key,
       title,
-      ...(rest.date ? { type: 'date' as const } : {}),
+      ...(rest.date || rest.number ? { type: rest.date ? ('date' as const) : ('number' as const) } : {}),
     }))
     table.data = rows
     feedback.textContent = `Imported ${rows.length} rows` + (skipped.length ? `; hints: ${skipped.join('; ')}` : '')
