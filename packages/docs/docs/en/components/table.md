@@ -2294,6 +2294,102 @@ document.getElementById('table-import-paste').addEventListener('click', async ()
 })
 ```
 
+### Binary Excel import recipe (SheetJS, parsed host-side)
+
+What `table/import` ships is **text import** (TSV / CSV / clipboard); a real `.xlsx` / `.xls` file is a zip + XML binary structure that text parsers cannot touch. In that case parse it **host-side** with [SheetJS](https://sheetjs.com) and feed the result into the table — neither the core nor the CDN bundle **ships an importer** (dependency weight + business-domain logic); SheetJS is installed by the consumer and all recipe code lives in the host. Two dependency notes: install with `npm i xlsx` and load it via a **dynamic `import('xlsx')`** so the parser is only fetched when the user actually picks a file (zero first-load cost); the `xlsx` package on npm is no longer updated — SheetJS recommends installing from their CDN, so follow their official install guide.
+
+**Which channel when**:
+
+| Scenario | Channel |
+| --- | --- |
+| TSV / CSV files, text pasted out of a spreadsheet app (clipboard content is TSV) | Built-in `table/import` (zero dependency, synchronous, RFC 4180 escaping included) |
+| `.xlsx` / `.xls` binary files, multiple worksheets, real date / number types | SheetJS on the host + this recipe |
+
+The full recipe (column-mapping table + header shape + date pitfalls + blank-row filtering + missing-column tolerance + row cap — copy it and adapt the map):
+
+```ts
+// xlsx is a host-side dependency (npm i xlsx); dynamic import — the parser only
+// loads when the user actually picks a file
+const MAX_ROWS = 50_000 // row cap: truncate and report, so one huge file can't freeze the main thread
+
+/** Column map: xlsx header name → table column key (declare which columns you want,
+    where each comes from in the workbook, and how to convert it) */
+const COLUMN_MAP = [
+  { from: 'Employee ID', key: 'empNo', title: 'Employee ID' },
+  { from: 'Name', key: 'name', title: 'Name' },
+  { from: 'Hire Date', key: 'hiredAt', title: 'Hire Date', date: true },
+  { from: 'Base Salary', key: 'salary', title: 'Base Salary', number: true },
+] as const
+
+async function importExcel(file: File) {
+  const XLSX = await import('xlsx')
+  // cellDates: true → date cells come out as Date objects (the default is a raw
+  // 1900-system serial number you would have to convert yourself)
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
+  const ws = wb.Sheets[wb.SheetNames[0]] // first worksheet; for multi-sheet files let the host pick one first
+  // header: 1 → array shape (one array per row, original order and gaps preserved).
+  // The default object shape uses row 1 as keys: duplicate / empty / wrapped header
+  // names silently drop or rename columns — not recommended
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+    header: 1,
+    defval: '', // pad empty cells with '' (by default the key is skipped → ragged rows are hard to align)
+    blankrows: false, // blank rows produce nothing (blank-row filtering)
+  })
+  const skipped: string[] = []
+  const header = (matrix[0] ?? []).map((h) => String(h ?? '').trim())
+  const idxOf = (name: string) => header.indexOf(name)
+  // Missing-column tolerance (file-level, decided once): a column declared in the map
+  // that is absent from the header → warn once and fill those cells with ''
+  const missing = COLUMN_MAP.filter((c) => idxOf(c.from) < 0).map((c) => c.from)
+  if (missing.length) skipped.push(`Missing columns ${missing.join(', ')} (affected cells filled with '')`)
+  const rows: Array<Record<string, unknown>> = []
+  for (let i = 1; i < matrix.length && rows.length < MAX_ROWS; i++) {
+    const cells = matrix[i]!
+    if (cells.every((v) => v === '' || v == null)) continue // belt and braces: skip leftover blank rows
+    const row: Record<string, unknown> = {}
+    for (const c of COLUMN_MAP) {
+      const v = cells[idxOf(c.from)]
+      if (c.date && v instanceof Date) row[c.key] = v.toLocaleDateString('en-US')
+      // display dates with local-time formatting — never toISOString() (the UTC
+      // conversion can shift the date by a day)
+      else if (c.number && typeof v === 'number') row[c.key] = v
+      else row[c.key] = v == null ? '' : String(v)
+    }
+    rows.push(row)
+  }
+  if (matrix.length - 1 > rows.length)
+    skipped.push(`Row cap ${MAX_ROWS} exceeded, ${matrix.length - 1 - rows.length} rows truncated`)
+  return { rows, skipped }
+}
+```
+
+Feeding the table + validation echo (write the parsed result once; hints and failures are both reported to the user, never swallowed):
+
+```ts
+const input = document.getElementById('excel-file') as HTMLInputElement
+const table = document.getElementById('excel-table')
+const feedback = document.getElementById('excel-feedback')
+input.addEventListener('change', async () => {
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const { rows, skipped } = await importExcel(file)
+    table.columns = COLUMN_MAP.map((c) => ({ key: c.key, title: c.title })) // property channel (objects, no serialization)
+    table.data = rows
+    feedback.textContent = `Imported ${rows.length} rows` + (skipped.length ? `; hints: ${skipped.join('; ')}` : '')
+  } catch (err) {
+    feedback.textContent = `Parse failed: ${err instanceof Error ? err.message : String(err)} (possibly an encrypted / corrupted workbook)`
+  }
+})
+```
+
+Finesse points:
+
+- **Row cap**: the recipe guards with a hard `MAX_ROWS` (truncate + report). Beyond ~10k rows, pair the table with [Large Data Sets (Virtual Scroll)](#large-data-sets-virtual-scroll) (`height`) or [Render Organization (Time Slicing)](#render-organization-time-slicing); at the 100k-row scale prefer the [Server-side row window (windowed)](#server-side-row-window-windowed) and feed slices instead.
+- **Dates**: `cellDates: true` yields local-time `Date` objects; format with `toLocaleDateString` / `Intl.DateTimeFormat` and **never `toISOString()`** (the UTC conversion can shift the date by a day).
+- **Header shape**: the recipe picks the array shape (`header: 1`) and owns the mapping; the object shape (default) is only safe when header names are clean and unique.
+- **Round trip with export**: imported rows can be exported right back via the `exportable` toolbar or `exportRows()` (see the export section above) — import → validate → fix → export in one chain.
+
 ## Grid navigation (grid-navigation)
 
 `grid-navigation` gives the table `role="grid"` semantics (header cells `columnheader`, rows `row`, cells `gridcell`) and a single Tab stop for the data-cell region: Tab focuses the scroll container, then the arrow keys roam the cells — Left/Right wrap across rows, Up/Down keep the column, Home/End jump to the row edges, Ctrl+Home/End to the grid's first/last cell, PageUp/PageDown page by the viewport (or by `page-size` when pagination is on). Enter/Space activate a control inside the focused cell (expand toggle, row checkbox), and editable cells hand the keyboard over to the editor while editing. Header controls (select-all, column filter) keep their own Tab stops.
