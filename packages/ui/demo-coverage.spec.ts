@@ -845,6 +845,7 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
     ['#table-edit-validate tbody tr td:nth-child(2)', 'dblclick', '双击金额单元格进编辑（validate 列）'],
     ['#table-edit-validate input.cell-editor', 'fill:-5', '填非法负数（金额必须为正数）'],
     ['#table-edit-validate input.cell-editor', 'press:Enter', 'Enter 提交被 validate 拦截 → oas-edit-invalid'],
+    ['#table-context tbody tr td[data-col]', 'rightclick', '右键数据格 → oas-cell-context'],
   ],
   'page-header': [['oas-page-header[back] [part="back"]', 'domclick', '返回钮 → oas-back（真实点击会被下方元素拦截）']],
   splitter: [['oas-splitter [part="splitter"]', 'drag', '拖拽分隔条 → oas-resize']],
@@ -1087,9 +1088,12 @@ async function runSteps(page: Page, steps: Array<[string, string, string?]>): Pr
         const el = page.locator(sel).first()
         if (await el.count()) {
           // contextmenu 是手势事件：真实右键在浮层/遮挡下会命中错误顶层元素且不抛错（force 点穿）——
-          // DOM 派发确定性优先（组件 capture 监听照常收到，合成 composed 事件跨 shadow 到达）
+          // DOM 派发确定性优先（组件 capture 监听照常收到，合成 composed 事件跨 shadow 到达）。
+          // button=2 与真实右键同值（键盘合成的 contextmenu 是 button=0，组件可据此区分，探针须还原手势语义）
           await el.evaluate((e) =>
-            e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true })),
+            e.dispatchEvent(
+              new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, button: 2 }),
+            ),
           )
         }
       } else if (act === 'open') {

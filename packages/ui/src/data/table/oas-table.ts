@@ -810,9 +810,37 @@ export interface TablePlugin {
   setup(api: TablePluginHostApi): void | (() => void)
 }
 
+/**
+ * `oas-cell-context` detail：单元格上下文菜单请求（组合制——table 只派发事件，菜单由宿主用
+ * `oas-contextmenu` + `oas-menu` 组合渲染；不内置菜单项）。
+ *
+ * 触发面：表体右键（鼠标）与 Shift+F10 / ContextMenu 键（键盘，焦点须在网格单元格上）。
+ * 鼠标触发时 table **不调用 preventDefault**：未挂宿主菜单时浏览器原生右键菜单照常保留；
+ * 键盘触发时宿主在事件上 `preventDefault()` 即抑制浏览器原生菜单（避免双菜单）。
+ */
+export interface TableCellContextDetail {
+  /** 行键（`row-key` 口径）；占位行 = null */
+  rowKey: string | null
+  /** 绝对数据行号（与 `oas-cell-click` 的 rowIndex 同口径）；占位行 = null */
+  rowIndex: number | null
+  /** 可见列序号（`effectiveColumns()` 口径）；占位行 / 无列 = null */
+  columnIndex: number | null
+  /** 列 key；占位行 / 无列 = null */
+  columnId: string | null
+  /** 触发所在单元格（占位行为覆盖该行的 spacer 格；键盘触发为焦点单元格） */
+  cell: HTMLElement | null
+  /** 原始行数据对象；占位行 = null */
+  row: Record<string, unknown> | null
+  /** 单元格矩形（viewport 坐标，可直接喂给 contextmenu 定位） */
+  anchor: { x: number; y: number; width: number; height: number }
+  /** 指针坐标（仅鼠标触发；键盘触发 = null） */
+  pointer: { x: number; y: number } | null
+  /** windowed 未装载切片 / 虚拟滚动窗口外留白：该位置没有渲染中的行（row = null） */
+  placeholder: boolean
+}
+
 /** 与官方能力同名的插件名保留集合（能力 > 插件：同名拒绝 setup） */
 const RESERVED_PLUGIN_NAMES = new Set(['auto-height', 'edit', 'format', 'range', 'structural-render'])
-
 /** 插件生命周期记录：已 setup 的插件各一条（顺序 = setup 顺序，cleanup 逆序执行） */
 interface PluginRecord {
   name: string
@@ -1000,6 +1028,8 @@ export class OASTableBase extends OASElement {
   private _plugins: TablePlugin[] = []
   /** 已 setup 插件记录（顺序 = setup 顺序；cleanup 逆序） */
   private pluginRecords: PluginRecord[] = []
+  /** 已渲染数据行 → 原始行对象（oas-cell-context 取 row 用；随 DOM 回收，不常驻数据副本） */
+  private rowByTr = new WeakMap<HTMLTableRowElement, Record<string, unknown>>()
   /** 插件相关 devWarn 去重（setup / cleanup / 重名 / 同名能力 / 非法项） */
   private pluginWarned = new Set<string>()
   /** 已注入能力名（attachCapabilities 幂等去重） */
@@ -1797,6 +1827,10 @@ export class OASTableBase extends OASElement {
     }
     // 网格导航：keydown 委托到滚动容器（方向键漫游 / Home-End / PageUp-Down / 空格·回车激活）
     this.wrap?.addEventListener('keydown', this.handleGridKeydown)
+    // 单元格上下文菜单协议（组合制）：右键委托到滚动容器（重渲染只换 tr）；键盘两键同容器
+    // （焦点在网格单元格或停在容器时按 gridPos 取格）。table 不 preventDefault 鼠标右键。
+    this.wrap?.addEventListener('contextmenu', this.onBodyContextMenu)
+    this.wrap?.addEventListener('keydown', this.onCellContextKey)
     // 行拖拽：drag 事件委托到 tbody（重渲染只换 tr，tbody 容器稳定）
     const tbody = this.shadow.querySelector('tbody')
     tbody?.addEventListener('dragstart', this.handleRowDragStart)
@@ -1836,6 +1870,8 @@ export class OASTableBase extends OASElement {
         this.colResizeRaf = 0
       }
       this.wrap?.removeEventListener('keydown', this.handleGridKeydown)
+      this.wrap?.removeEventListener('contextmenu', this.onBodyContextMenu)
+      this.wrap?.removeEventListener('keydown', this.onCellContextKey)
       tbody?.removeEventListener('dragstart', this.handleRowDragStart)
       tbody?.removeEventListener('dragover', this.handleRowDragOver)
       tbody?.removeEventListener('dragleave', this.handleRowDragLeave)
@@ -2857,6 +2893,8 @@ export class OASTableBase extends OASElement {
     const key = rowKeyValue(row, rowKey)
     tr.setAttribute('data-selected', String(selected.includes(key)))
     tr.setAttribute('data-key', key)
+    // 上下文菜单协议：tr → 原始行对象（windowed / infinite 只含渲染中的行，占位行没有条目）
+    this.rowByTr.set(tr, row)
     // 绝对数据行号（windowed 为全量绝对行；其余为当前展示集数据行序，0 起，不含 expand/group 行）：
     // oas-cell-click / oas-edit 的 rowIndex 与 ARIA aria-rowindex 共用此单一口径（防两事件坐标系错位）
     tr.setAttribute('data-row-index', String(dataIndex))
@@ -3102,6 +3140,88 @@ export class OASTableBase extends OASElement {
       this.emit('row-dblclick', { row, rowIndex: dataIndex })
     })
     return tr
+  }
+
+  // ==================== 单元格上下文菜单协议（oas-cell-context） ====================
+
+  /** 元素 viewport 矩形（宿主可直接拿去算 contextmenu 定位） */
+  private rectOf(el: HTMLElement): { x: number; y: number; width: number; height: number } {
+    const rect = el.getBoundingClientRect()
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
+  }
+
+  /**
+   * 右键委托（滚动容器级，重渲染只换 tr）：命中数据行单元格 → 派发 `oas-cell-context`；
+   * 命中占位行 → 占位派发（row = null）。**不调用 preventDefault**——无宿主菜单时保留浏览器
+   * 原生右键菜单；组行 / 展开行 / 表头不属于单元格上下文（不派发，原生菜单照常）。
+   */
+  private onBodyContextMenu = (e: MouseEvent): void => {
+    // 键盘触发的合成 contextmenu（Shift+F10 / ContextMenu 键，button=0）：按键路径已派发，这里不重复
+    if (e.button !== 2) return
+    const td = (e.target as HTMLElement | null)?.closest?.('td') as HTMLTableCellElement | null
+    const tr = td?.closest('tr') as HTMLTableRowElement | null
+    if (!td || !tr) return
+    const pointer = { x: e.clientX, y: e.clientY }
+    if (tr.classList.contains('row') && td.hasAttribute('data-col')) this.dispatchCellContext(td, tr, pointer)
+    else if (tr.classList.contains('spacer')) this.dispatchPlaceholderContext(td, pointer)
+  }
+
+  /**
+   * 键盘上下文菜单请求：Shift+F10 / ContextMenu 键。焦点须在网格单元格（grid-navigation 的
+   * roving tabindex）上；焦点停在容器时按 gridPos 取上一活动格。宿主在事件上 `preventDefault()`
+   * 即抑制浏览器原生菜单（避免双菜单）；未接管则不拦截按键默认行为。
+   */
+  private onCellContextKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return
+    const active = this.shadow.activeElement as HTMLElement | null
+    let cell = active && active.tagName === 'TD' ? (active as HTMLTableCellElement) : null
+    if (!cell && this.hasAttr('grid-navigation') && this.gridPos) {
+      cell = this.gridCellAt(this.gridPos.row, this.gridPos.col)
+    }
+    if (!cell || !cell.hasAttribute('data-col')) return
+    const tr = cell.closest('tr') as HTMLTableRowElement | null
+    if (!tr) return
+    if (!this.dispatchCellContext(cell, tr, null)) e.preventDefault()
+  }
+
+  /** 数据行单元格的上下文 detail 组装与派发（返回 dispatchEvent 结果：false = 宿主 preventDefault） */
+  private dispatchCellContext(
+    cell: HTMLTableCellElement,
+    tr: HTMLTableRowElement,
+    pointer: { x: number; y: number } | null,
+  ): boolean {
+    const columnId = cell.getAttribute('data-col')
+    const columnIndex = columnId === null ? -1 : this.effectiveColumns().findIndex((col) => col.key === columnId)
+    const rawIndex = tr.getAttribute('data-row-index')
+    const rowKey = tr.getAttribute('data-key')
+    const rowIndex = rawIndex !== null && Number.isFinite(Number(rawIndex)) ? Number(rawIndex) : null
+    const row = this.rowByTr.get(tr) ?? null
+    const anchor = this.rectOf(cell)
+    return this.emit(
+      'cell-context',
+      { rowKey, rowIndex, columnIndex, columnId, cell, row, anchor, pointer, placeholder: false },
+      { cancelable: true },
+    )
+  }
+
+  /** 占位行（windowed 未装载切片 / 虚拟滚动窗口外留白）的上下文 detail：该位置没有渲染中的行 */
+  private dispatchPlaceholderContext(cell: HTMLTableCellElement, pointer: { x: number; y: number } | null): boolean {
+    const anchor = this.rectOf(cell)
+    return this.emit(
+      'cell-context',
+      {
+        rowKey: null,
+        rowIndex: null,
+        columnIndex: null,
+        columnId: null,
+        cell,
+        row: null,
+        anchor,
+        pointer,
+        placeholder: true,
+      },
+      { cancelable: true },
+    )
   }
 
   /** 树形缩进每级 px（indent-size 属性；缺省/非法/负值回落 24=历史现状） */
