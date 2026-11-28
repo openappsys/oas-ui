@@ -693,6 +693,9 @@ function extractProps(cls) {
     const isAccessor = m.kind === K.GetAccessor || m.kind === K.SetAccessor
     // 私有/受保护成员一律不进 props（accessor 与公共字段同样过滤）
     if (mods.includes(K.PrivateKeyword) || mods.includes(K.ProtectedKeyword)) continue
+    // ES 私有字段（#field）：无 private 修饰符，靠 AST 节点类型识别——不进 props
+    //（曾漏判导致组件内部 # 私有字段被当成公共 prop 写进 manifest，api:check stale）
+    if (m.name?.kind === K.PrivateIdentifier) continue
     // 公共字段：无类型注解不猜
     if (!isAccessor) {
       if (!m.type) continue
