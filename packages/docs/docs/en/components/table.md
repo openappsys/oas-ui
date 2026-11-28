@@ -2850,9 +2850,9 @@ Plugins use the property channel (plugin objects contain functions and cannot be
 | Assigned before connection | Deferred to just before the first render of `connectedCallback` (decorations land in the first frame) |
 | Assigned while connected | Immediate `name` diff: removed → cleanup, added → setup, the rest untouched (new entries set up in array order) |
 | Duplicate names | One devWarn, the first entry wins |
-| `setup` throws | That plugin is isolated (no retry), others continue; one devWarn |
+| `setup` throws | That plugin is isolated (no retry), others continue; one devWarn. Reconnecting re-runs the full setup (records were cleared on disconnect), so failed plugins are retried |
 | Cleanup | `api.onCleanup` callbacks run LIFO first, then the function returned by setup; throws are swallowed with one devWarn |
-| Disconnect / reconnect | Full cleanup on disconnect (reverse plugin order); setup again on reconnect |
+| Disconnect / reconnect | Full cleanup on disconnect (reverse plugin order); setup again on reconnect. An `onCleanup` registered asynchronously after disconnect never runs (records were cleared) — do not register cleanup callbacks after disconnect |
 | Empty array / unset | Zero runtime cost (the host API is built lazily) |
 | Reading `plugins` | Returns a copy: in-place `push` / `splice` does not trigger a diff (silently ignored) — assign a new array instead |
 

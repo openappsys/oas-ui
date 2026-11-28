@@ -2833,9 +2833,9 @@ table 的扩展面有两条轨道，职责不同：
 | 连接前赋值 | 延到 connected 的首渲染之前 setup（插件装饰进首帧） |
 | 已连接赋值 | 立即按 `name` diff：移除 → cleanup、新增 → setup，其余保持不变（新增项按数组顺序 setup） |
 | 重名 | devWarn 一次，保留首个 |
-| setup 抛错 | 该插件隔离失效（不重试），其余插件继续；devWarn 一次 |
+| setup 抛错 | 该插件隔离失效（不重试），其余插件继续；devWarn 一次。断开重连时会随全量重 setup 重新尝试（记录已随断开清空） |
 | cleanup | 先执行 `api.onCleanup` 注册的回调（后进先出），再执行 setup 返回的清理函数；抛错吞掉并 devWarn 一次 |
-| 断开 / 重连 | 断开时全量 cleanup（插件间逆序）；重连重新 setup |
+| 断开 / 重连 | 断开时全量 cleanup（插件间逆序）；重连重新 setup。断开后异步注册的 `onCleanup` 不会执行（记录已随 cleanup 清空）——不要在断开后异步注册清理回调 |
 | 空数组 / 未设置 | 运行时零开销（宿主 API 懒构造，不产生任何对象） |
 | 读 `plugins` | 返回副本：就地 `push` / `splice` 不触发 diff（静默无效），修改请整体赋值 |
 
