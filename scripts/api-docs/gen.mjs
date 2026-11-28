@@ -529,7 +529,7 @@ function processPage(file, lang) {
   const dir = lang === 'zh' ? ZH_DIR : EN_DIR
   const path = join(dir, file)
   const text = readFileSync(path, 'utf8')
-  const lines = text.split('\n')
+  const lines = text.split(/\r?\n/)
   if (lines.length && lines[lines.length - 1] === '') lines.pop() // 去掉末尾空行（join 时补回）
 
   const apiIdx = lines.findIndex((l) => l.trim().startsWith('## API'))
