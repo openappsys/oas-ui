@@ -843,7 +843,7 @@ fetchRows: async ({ signal, ...rest }) => {
 - `rows` 追加进装载缓冲（保持块内顺序）；**空数组 = 「没有更多」**——组件记录到底信号，停止触底触发并渲染「已到底」提示行（`part="no-more-row"`）；
 - `options.cursor` 记录为当前游标（下次 load-more 经 `detail.cursor` 原样回传）；`options.total` 提供时同步 `total` 属性与 `aria-rowcount`；
 - `options.requestId`（从事件 `detail.requestId` 取）提供时组件做序号守卫：与在途序号不符按晚到旧响应静默丢弃、同序号重复回填按幂等忽略（各一次性 devWarn）——双监听/晚到竞态由组件兜底；不传时为自由通道（预填/手动补充，序号校验由宿主自行承担）；
-- `data` 属性写 = **重置装载缓冲**（替换语义：清已装载行、游标与到底信号——预填/SSR 场景首块由宿主负责）；`refreshRows({ purge: true })` = 重置装载 + 重发首块（`reason='refresh'`，到底信号一并复位）。
+- `data` 属性**值变化**写 = **重置装载缓冲**（替换语义：清已装载行、游标与到底信号——预填/SSR 场景首块由宿主负责；同值写为 no-op，不清缓冲，需强制重置走 `refreshRows({ purge: true })`）；`refreshRows({ purge: true })` = 重置装载 + 重发首块（`reason='refresh'`，到底信号一并复位）。
 
 在途视觉：已装载 > 0 时 loading 行**追加在已装载行之后**（复用 `part="loading-row"` 与 `loading` 结构槽，接管协议与全表 loading 一致）；首载/装载为空时走全表 loading 行。「已到底」态：`hasMore=false` 且已装载 > 0 时渲染静态提示行（`part="no-more-row"`，文案随 locale）。
 
@@ -2895,7 +2895,7 @@ document.querySelector('table')!.appendChild(tbody)
 | `exportRows` | `exportRows(rows: Array<Record<string, unknown>>, options: { format?: 'csv' \| 'excel' \| 'clipboard'; filename?: string }): string` | `exportRows(rows, options?): string`：导出宿主传入的数据集（批 F：server / infinite 模式导出全量通道——宿主经 oas-rows-request 自行取回全量数据后调用，与导出当前展示集的 exportData 互不干扰）。列取当前有效列（与页面导出口径一致），行序 = 传入数组序；options.format 缺省 'csv'（'excel' 走 SpreadsheetML 下载，'clipboard' 生成 TSV 写系统剪贴板——剪贴板不可用时静默降级、仍返回文本由宿主自行处理）；options.filename 配文件名（csv / excel 通道，缺省取 export-file-name / export）；派发 oas-export（clipboard 通道 fileName 为空串） |
 | `exportData` | `exportData(format: ExportFormat, options: { fileName?: string }): string` | 导出并触发下载：生成内容 → Blob 下载 → 派发 `oas-export` |
 | `requestAutoHeightSync` | `requestAutoHeightSync(): void` | auto-height 能力回调：测量回填改变前缀和后，身份锚定 + 常规 update 渲染。 |
-| `appendRows` | `appendRows(rows: Array<Record<string, unknown>>, options?: { cursor?: string; total?: number; requestId?: number }): void` | `appendRows(rows, options?: { cursor?, total?, requestId? })`：追加已装载行（与 `data` 属性的替换语义区分——`data` 写 = 重置装载缓冲）；`cursor` 记录为当前游标并在下次 load-more 请求 detail.cursor 原样回传；`total` 提供时同步 total 属性与 aria-rowcount；**空数组 = 「没有更多」到底信号**（停止触底触发并显示「已到底」提示行）；`requestId` 透传时组件做序号守卫（晚到旧响应静默丢弃 + 同序号重复回填幂等忽略，各一次性提示）；仅 infinite 生效形态可用，其余形态调用静默忽略并一次性提示 |
+| `appendRows` | `appendRows(rows: Array<Record<string, unknown>>, options?: { cursor?: string; total?: number; requestId?: number }): void` | `appendRows(rows, options?: { cursor?, total?, requestId? })`：追加已装载行（与 `data` 属性的替换语义区分——`data` 值变化写 = 重置装载缓冲，同值写为 no-op 不清缓冲）；`cursor` 记录为当前游标并在下次 load-more 请求 detail.cursor 原样回传；`total` 提供时同步 total 属性与 aria-rowcount；**空数组 = 「没有更多」到底信号**（停止触底触发并显示「已到底」提示行）；`requestId` 透传时组件做序号守卫（晚到旧响应静默丢弃 + 同序号重复回填幂等忽略，各一次性提示）；仅 infinite 生效形态可用，其余形态调用静默忽略并一次性提示 |
 | `reportRowsError` | `reportRowsError(detail: { requestId: number; reason?: string; error?: unknown }): void` | `reportRowsError(detail: { requestId, reason?, error? })`：宿主失败通知通道——requestId === 当前请求序号才生效（派 oas-rows-error + 清 loading + 显示错误条）；每个 requestId 只应上报一次失败，同序号重复上报按幂等静默丢弃（一次性提示）；晚到旧失败静默丢弃并一次性提示序号守卫 |
 | `refreshRows` | `refreshRows(options?: { purge?: boolean }): void` | `refreshRows(options?: { purge?: boolean })`：强制重发当前状态请求（reason=refresh，绕过同值去重）；`purge: true` 预留清缓存语义，组件侧无缓存等价 refresh；infinite 形态下 refresh = 重置装载缓冲（清 cursor/已装载/到底信号）+ 重发首块；client 模式 no-op |
 

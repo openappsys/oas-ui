@@ -6,6 +6,9 @@
 
 - **table 分段计时测量台（性能基建）**：新增 `scripts/perf/table-bench.mjs`——同数据集（10 万行 × 12 列真实感字段）对 table 五种数据形态（全量数据 + 虚拟窗口 / 宿主预序列化对照 / 时间切片全量渲染 / windowed / infinite）跑「传输 / 序列化 / 组件处理 / 首窗可达 / 稳定」分段实测，含 CDP 弱网（Fast 3G / Slow 3G）与 CPU 降频（1× / 4× / 8×）档位；补充维度含滚动帧 p95、longtask 计数、DOM 节点数、`oas-window-request` 取数次数与堆占用（CDP `Performance.getMetrics`）。产物 `docs/perf-table-bench.json`（schema v1，`--check` 阈值防退化 + `--self-test` 红绿自证）、公开实测表落 `docs/perf-baseline.md`；本地脚本不进 CI，现有 perf 门禁零漂移。
 
+### 修复
+
+- **table：`data` 变更脏判定下沉到属性边界（渲染签名排除 `data`，行为变更）**：`renderSignature()` 不再逐轮读取并拼接 `data` 属性（十万行场景该属性达 21–24MB；此前每次 `update` 都要全量读取 + 拼接 + 比较——单次交互实测 11.8ms@1× / 95ms@8× 的签名读取税与两份常驻字符串一并消除），改由 `attributeChangedCallback` 以 JS 字符串相等比较判定真变更并置粘性脏标记，`update()` 快路径按标记回落全量渲染。**行为变更**：同值写入（含宿主每轮 `JSON.stringify` 重灌的同内容新引用）按值去重、走快路径 no-op，不再触发全量重渲（行 DOM 与焦点/滚动位置不再被无谓打断；进行中单元格编辑仍按既有快路径语义静默取消，未变）；真变更（含同长度不同内容、`removeAttribute` 的空态路径）仍强制全量渲染，粘性标记只在渲染出口清除（宁可多渲，不可漏渲）。**infinite 形态**：装载缓冲重置只随 `data` 值真变更发生——同值写在 infinite 形态下亦不改动 `appendRows` 已装载缓冲（修复同值写置位「待同步」标志、快路径不消费而残留到下一次无关属性全量渲染时延迟静默清掉追加批、DOM 与缓冲分裂的缺陷）。新增 6 条回归用例（同值同引用 / 同内容不同引用 / 同长度不同内容 / removeAttribute / 快路径零读取 data / 挂载前同值重写不吞变更）+ infinite 形态回归（同值写不清缓冲、追加批继续累积、同内容不同引用变体）。zh/en 文档与 API 语料同步口径（同值写不再触发全量重渲，整串属性写入与比较仍在）；`scripts/api-docs/scan.mjs` props 过滤补 ES 私有字段（`#field`）判定，防 `#` 私有字段再漏进 API manifest 造成 stale。
 ## [2.6.9] - 2026-11-26
 
 ### 新增
