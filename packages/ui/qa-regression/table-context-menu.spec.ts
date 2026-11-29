@@ -105,7 +105,12 @@ test('鼠标右键：真实几何 payload、bubbles/composed、table 不拦原�
   expect(detail.columnIndex).toBe(1)
   expect(detail.row).toEqual({ name: '李四', age: 25 })
   expect(detail.placeholder).toBe(false)
-  expect(detail.pointer).not.toBeNull()
+  expect(detail.pointer, '鼠标触发应携带指针坐标').toEqual({
+    x: expect.any(Number),
+    y: expect.any(Number),
+  })
+  expect(Math.abs(detail.pointer!.x - (box.x + box.width / 2))).toBeLessThan(5)
+  expect(Math.abs(detail.pointer!.y - (box.y + box.height / 2))).toBeLessThan(5)
   // anchor 是真实单元格矩形（宽高为正、与 boundingBox 一致）
   expect(detail.anchor.width).toBeGreaterThan(20)
   expect(detail.anchor.height).toBeGreaterThan(10)
@@ -206,7 +211,7 @@ test('windowed：占位行 row = null + placeholder，数据行 rowIndex 与 dat
   })
   expect(dataDetail.rowIndex, '绝对数据行号（window-start 偏移）').toBe(domRowIndex)
   expect(dataDetail.rowIndex).toBeGreaterThanOrEqual(40)
-  expect(dataDetail.row).not.toBeNull()
+  expect(dataDetail.row, '数据行应携带原始行对象（DATA 首行）').toEqual({ name: '张三', age: 30 })
   expect(dataDetail.placeholder).toBe(false)
 
   // 占位行：spacer 在视口外（窗口外留白），用 DOM 派发确定性触发（与 demo-coverage rightclick 同口径）

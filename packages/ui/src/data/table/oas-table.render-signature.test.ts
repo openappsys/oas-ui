@@ -339,7 +339,7 @@ describe('OASTable data 属性脏判定（签名税修复回归）', () => {
     // null 与上次值不等 → dirty → 全量渲染 → data 缺席按空数组解析 → 空态
     el.removeAttribute('data')
     expect(tableRenderDiagnostics.visibleBuilds, '移除 data 触发全量渲染').toBe(before + 1)
-    expect(el.shadowRoot!.querySelector('td.empty'), '空态占位在场').toBeTruthy()
+    expect(el.shadowRoot!.querySelector('td.empty'), '空态占位在场').not.toBe(null)
     expect(rowsOf(el).length).toBe(0)
   })
 
