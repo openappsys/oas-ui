@@ -4,6 +4,15 @@ description: 整包（最简单，注册全部组件）：cdn.js 是打包好的
 
 # 快速开始
 
+## 你大概率先撞上这两类硬问题
+
+按钮和表单哪个库都有；真正拉开差距的是 Web Components 里最容易翻车的两件事，本库都做成了可落地的标准答案：
+
+- **十万行级数据表**：虚拟滚动只渲染可视窗口行，滚动不卡、内存不随数据量线性上涨；需要时叠加逐行动态行高与列虚拟。→ [表格组件](/components/table) · [服务端窗口取数](/guide/windowed-data)
+- **任意组件接服务端数据**：windowed（窗口切片）/ infinite（cursor 触底）/ server 行模型（分页排序筛选聚合）三套协议，组件管什么、宿主管什么、竞态如何兜底都写清楚。→ [数据获取配方](/guide/data-fetching)
+
+状态怎么管、样式怎么隔离、性能怎么守住，同样有明确答案：[状态管理配方](/guide/state-management) · [设计 Token](/guide/tokens) · [主题与自定义](/guide/theming)。
+
 ## CDN 引入
 
 **整包（最简单，注册全部组件）**：`cdn.js` 是打包好的 IIFE 单文件，`<script>` 直接引入即可：
