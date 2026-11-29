@@ -20,6 +20,7 @@
 - [无障碍（A11y）](https://oas-ui.dev/guide/accessibility): OAS-UI 以 WCAG 2.1 AA 为目标，并有持续的 axe 自动化审计。
 - [AI 会话接入](https://oas-ui.dev/guide/ai-chat): 一条最小可运行的 AI 会话链路：oas-prompt-input 负责输入与停止，oas-message-scroller 负责消息列表与自动跟随，oas-message-row / oas-bubble 负责消息呈现。
 - [领券中心（场景配方）](https://oas-ui.dev/guide/coupon-center): 券面展示、领取确认、券包核销三个环节的组合示范——oas-coupon（券面卡片 + 内建选择弹层）+ oas-bottom-sheet（领取确认浮层）。
+- [数据获取配方](https://oas-ui.dev/guide/data-fetching): 本库不做数据请求（同不做路由）——组件只声明「我需要哪一段数据」，取数、取消、合并、失败反馈由宿主负责。
 - [集成 FAQ](https://oas-ui.dev/guide/faq): 来自真实项目集成的常见问题与陷阱。
 - [秒杀与限时抢购（场景配方）](https://oas-ui.dev/guide/flash-sale): 倒计时、进度、抢购栏三个既有组件的宿主侧组装示范——本页不引入新组件、不扩展任何组件 API。
 - [框架接入（React、Vue 等）](https://oas-ui.dev/guide/frameworks): OAS-UI 是 Web Components 组件库，不需要官方 wrapper 也能直接用。
@@ -30,6 +31,7 @@
 - [资源管理示例（组合示例）](https://oas-ui.dev/guide/resource-management): 本页不是新组件：演示如何用 oas-resource（泳道 + 负载直方图）+ oas-card（资源卡）+ oas-checkbox（任务分配表）加纯函数 levelResources() 组合出一个可交互的资源管理页。
 - [皮肤画廊](https://oas-ui.dev/guide/skins): 6 套品牌色皮肤 × 3 套内置主题，实时切换预览。
 - [SSR 边界策略](https://oas-ui.dev/guide/ssr): OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素、Shadow DOM 与事件。
+- [状态管理配方](https://oas-ui.dev/guide/state-management): Web Components 常被质疑的四件事——状态管理、数据获取、样式隔离、性能优化——本库都有明确答案，只是答案散落在组件页与规范里。
 - [库存紧张提示（场景配方）](https://oas-ui.dev/guide/stock-alert): 价格与库存提示位的纯宿主逻辑示范：oas-price（价格展示）+ oas-tag（语义色徽标）+ 一段阈值函数。
 - [主题与自定义](https://oas-ui.dev/guide/theming): 在根元素（<html> 或任意容器）上设置 data-theme 切换三套内置主题：
 - [设计 Token（Design Tokens）](https://oas-ui.dev/guide/tokens): OAS-UI 的全部视觉语言都由 CSS 变量（语义 token）驱动。

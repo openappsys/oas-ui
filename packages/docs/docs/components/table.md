@@ -569,7 +569,7 @@ table.addEventListener('oas-edit', (e) => {
 
 ## 服务端行窗口（windowed）
 
-> 大数据量场景（十万行级）：宿主只喂「可视窗口附近」的行切片，组件**不持有全量数据**——行窗口按滚动位置计算，未被已装载区间覆盖时派发 `oas-window-request`，由宿主回填，形成「滚动 → 请求 → 回填」闭环。
+> 大数据量场景（十万行级）：宿主只喂「可视窗口附近」的行切片，组件**不持有全量数据**——行窗口按滚动位置计算，未被已装载区间覆盖时派发 `oas-window-request`，由宿主回填，形成「滚动 → 请求 → 回填」闭环。通用取数协议、缓存 helper 与竞态分工见[数据获取配方](/guide/data-fetching)。
 
 属性 `windowed`（开启）+ `total`（全量行数）+ `window-start`（`data[0]` 的绝对行号）；事件 `oas-window-request`：`detail: { start, end, reason, visualStart?, visualEnd }`（`start`/`end` 半开区间、绝对**数据行号**，永远是数据坐标；`reason` 为 `init` / `scroll` / `resize` / `data`，同一期望区间——含视觉字段——不重复派发）。
 
@@ -909,7 +909,7 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 table 只做一件事：把「用户对某个单元格发起了上下文菜单请求」如实派发出来。菜单本身由宿主用现成组件
 组合渲染（`oas-context-menu`，内含 `oas-menu`）或任意自绘浮层；组件**不内置菜单项**——菜单项是业务定制
-重灾区，这一组合制与 windowed 取数协议同源。
+重灾区，这一组合制与 windowed 取数协议同源。菜单项背后的业务状态、跨组件协作与持久化姿势见[状态管理配方](/guide/state-management)。
 
 ### 事件与 payload
 
@@ -2210,7 +2210,7 @@ table.exportRows(allRows, { format: 'clipboard' }) // 全量 TSV 写剪贴板
 
 ## 数据导入（table/import，helper 型 L3）
 
-`@oas-ui/ui/data/table/import` 提供**TSV/CSV 导入纯函数**：文本 → 二维矩阵 → 对象数组，与上面按需引入的 Pro helper 同口径（纯函数、零组件运行时、零 DOM 依赖，可在 SSR / Node 直接调用；显式 import 才进构建产物）。激活入口：
+`@oas-ui/ui/data/table/import` 提供**TSV/CSV 导入纯函数**：文本 → 二维矩阵 → 对象数组，与上面按需引入的 Pro helper 同口径（纯函数、零组件运行时、零 DOM 依赖，可在 SSR / Node 直接调用；显式 import 才进构建产物）。导入后的批量回填、分页与服务端取数衔接见[数据获取配方](/guide/data-fetching)。激活入口：
 
 - **`parseTableText(text, options?)`**：文本 → 二维矩阵。`options.delimiter` 缺省 `'auto'`——统计 `\t` / `,` / `;` 在**引号外**的出现次数（引号内的分隔符是数据不是结构），最多者胜（并列按 `\t` > `,` > `;`，Excel 粘贴板的标准 TSV 优先），全部为零回落单列。TSV 分支复用 `parseTsv`（CRLF 归一 + 末尾空行忽略）；`,` / `;` 走本地 RFC 4180 状态机（引号内分隔符/换行不分裂、`""` 转义引号）。返回 `{ matrix, delimiter, skippedRows }`——`skippedRows` 计**中间完全空行**（末尾空行按惯例忽略不计）。
 - **`matrixToRecords(matrix, options?)`**：矩阵 → 对象数组。`header: true`（缺省）首行为列名（trim；空名按列序生成 `c1`/`c2`；重名第 N 次出现追加 `.N` 后缀——首个保留原名）；`header: false` 用 `options.columns`（不足按 `c{列序号}` 补齐）。列数基准为表头行（或全矩阵最大行长）：数据行缺列补空串、超长截断，计数进 `skippedCells`。**值保持字符串**——数值/日期化归宿主，不做魔法类型推断。
@@ -3168,7 +3168,7 @@ table 的扩展面有两条轨道，职责不同：
 
 ### 示范插件：视图状态持久化
 
-把排序与过滤状态存进 `localStorage`，挂载时恢复（只回填宿主未设置的项，不覆盖模板初值）：
+把排序与过滤状态存进 `localStorage`，挂载时恢复（只回填宿主未设置的项，不覆盖模板初值）。四类应用状态场景（受控 / URL 驱动 / 存储同步 / 聚合提交）的完整分工见[状态管理配方](/guide/state-management)：
 
 ```ts
 import type { TablePlugin } from '@oas-ui/ui/data/table'
