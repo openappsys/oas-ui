@@ -151,7 +151,7 @@ Mutual-exclusion priority (when enabled together): `windowed` > `row-model="serv
 
 - **Fetcher timeouts**: the component has no built-in timeout; use `AbortSignal.any([signal, AbortSignal.timeout(ms)])` or a manual `AbortController` + timer.
 - **Latest-only on raw listeners**: when listening to `oas-window-request` / `oas-rows-request` directly without a helper, maintain your own sequence or `AbortController` and check before refilling.
-- **Merge by id**: edit write-backs / `oas-tasks-change` carry only the slice; replacing `data` wholesale loses unloaded rows.
+- **Merge by id**: edit write-backs carry only the loaded slice; replacing `data` wholesale loses unloaded rows — merge by `rowKey` instead of wholesale overwrite.
 - **Atomic refill**: write `data` and `window-start` (plus `visual-start` under the visual protocol) in the same synchronous step.
 - **Do not write other attributes synchronously in an event listener**: that re-enters rendering; refill after the fetch completes.
 

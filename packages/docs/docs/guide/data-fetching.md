@@ -151,7 +151,7 @@ helper 负责：监听 `oas-window-request`、中止上一笔在途、按实际�
 
 - **fetcher 超时**：组件不内置超时；用 `AbortSignal.any([signal, AbortSignal.timeout(ms)])` 或手动 `AbortController` + 定时器。
 - **原始监听路径的「只保留最新」**：不经过 helper、直接监听 `oas-window-request` / `oas-rows-request` 时，自己维护序号或 `AbortController`，并在回填前校验。
-- **按 id 合并**：编辑回写 / `oas-tasks-change` 只含切片；整体替换 `data` 会丢掉未装载行。
+- **按 id 合并**：编辑回写只含已装载切片；整体替换 `data` 会丢掉未装载行——宿主按 `rowKey` 合并而非整体覆盖。
 - **原子回填**：`data` 与 `window-start`（以及视觉协议的 `visual-start`）在同一同步段写入。
 - **不要在事件监听里同步写其它属性**：会重入渲染；回填等取数完成后再写。
 
