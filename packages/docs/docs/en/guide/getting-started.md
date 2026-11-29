@@ -4,6 +4,15 @@ description: "Full bundle (simplest, registers all components): cdn.js is a pre-
 
 # Getting Started
 
+## Two hard problems you will probably hit first
+
+Every library has buttons and forms; what actually separates them is the two things that most often go wrong with Web Components — and both have concrete, shippable answers here:
+
+- **Hundred-thousand-row data tables**: virtual scrolling renders only the visible window, so scrolling stays smooth and memory does not grow linearly with the dataset; add per-row auto height and column virtualization when needed. → [Table](/en/components/table) · [Server-side windowed data](/en/guide/windowed-data)
+- **Any component talking to a server**: three protocols — windowed (slice windows), infinite (cursor on scroll-to-bottom) and the server row model (paging, sorting, filtering, aggregation) — with a clear split between what the component does, what the host does, and who guards races. → [Data Fetching Recipes](/en/guide/data-fetching)
+
+State management, style isolation and performance have clear answers too: [State Management Recipes](/en/guide/state-management) · [Design Tokens](/en/guide/tokens) · [Theming](/en/guide/theming).
+
 ## CDN usage
 
 **Full bundle (simplest, registers all components)**: `cdn.js` is a pre-bundled IIFE file; just load it via a `<script>` tag:
