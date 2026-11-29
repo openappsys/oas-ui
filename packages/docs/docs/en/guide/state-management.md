@@ -17,7 +17,7 @@ Naming and write-back timing follow one convention: controlled attributes and ev
 
 > Rule of thumb: **the host needs to read back or override the value → controlled; the host only needs to know what the user did → uncontrolled**. Do not mix the two (half attribute, half event write-back), or you will get "the user clicked but the host state did not change".
 
-## Scenario 2: URL-driven state (table sorting / filtering ↔ query)
+## Scenario 2: URL-driven state (table sorting / filtering and the query string)
 
 The most common list-page requirement is "keep the filter after refresh, make the link shareable, and preserve state across back/forward". There is one way to do it: **the URL is the single source of truth, and the table's controlled attributes are its projection**. Three directions:
 
