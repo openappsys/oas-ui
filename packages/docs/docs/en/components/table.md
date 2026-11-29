@@ -567,7 +567,7 @@ A column with `serialNumber: true` renders the row number (starting from 1, not 
 
 ## Server-side row window (windowed)
 
-> For very large datasets (hundreds of thousands of rows): the host supplies only the slice near the visible window and the component **holds no full dataset** — the row window is computed from the scroll position and, when it is not covered by the loaded range, `oas-window-request` is emitted for the host to refill (scroll → request → refill).
+> For very large datasets (hundreds of thousands of rows): the host supplies only the slice near the visible window and the component **holds no full dataset** — the row window is computed from the scroll position and, when it is not covered by the loaded range, `oas-window-request` is emitted for the host to refill (scroll → request → refill). For the general fetching protocols, cache helpers and race-guard split, see [Data Fetching Recipes](/en/guide/data-fetching).
 
 Attributes: `windowed` (enable) + `total` (full row count) + `window-start` (absolute row index of `data[0]`). Event `oas-window-request`: `detail: { start, end, reason, visualStart?, visualEnd }` (`start`/`end` are half-open absolute **data row** indices and always stay in data coordinates; `reason` is `init` / `scroll` / `resize` / `data`; the same expected window — including the visual fields — is not emitted twice).
 
@@ -907,7 +907,8 @@ Listen to `oas-sort-change`, then set `loading` and re-request remote paginated/
 The table does exactly one thing here: it reports that the user asked for a context menu on a cell. The menu itself
 is composed by the host from existing components (`oas-context-menu`, which wraps `oas-menu`) or any custom overlay.
 The component ships **no built-in menu items** — menu items are the most business-specific part of a table, and this
-composition follows the same philosophy as the windowed data protocol.
+composition follows the same philosophy as the windowed data protocol. For the business state behind menu items, cross-component
+collaboration and persistence, see [State Management Recipes](/en/guide/state-management).
 
 ### Event and payload
 
@@ -2237,7 +2238,7 @@ table.exportRows(allRows, { format: 'clipboard' }) // full TSV to the clipboard
 
 ## Data import (table/import, helper L3)
 
-`@oas-ui/ui/data/table/import` provides **TSV/CSV import pure functions**: text → 2-D matrix → record array, in the same spirit as the on-demand Pro helpers above (pure functions, zero component runtime, zero DOM dependency — callable directly in SSR / Node; they only enter your bundle when explicitly imported). Entry points:
+`@oas-ui/ui/data/table/import` provides **TSV/CSV import pure functions**: text → 2-D matrix → record array, in the same spirit as the on-demand Pro helpers above (pure functions, zero component runtime, zero DOM dependency — callable directly in SSR / Node; they only enter your bundle when explicitly imported). For how imported rows connect to bulk refill, paging and server-side fetching, see [Data Fetching Recipes](/en/guide/data-fetching). Entry points:
 
 - **`parseTableText(text, options?)`**: text → 2-D matrix. `options.delimiter` defaults to `'auto'` — counts occurrences of `\t` / `,` / `;` **outside quotes** (a delimiter inside quotes is data, not structure); the most frequent wins (ties fall back in the order `\t` > `,` > `;`, prioritizing the standard TSV form pasted from spreadsheets); when all counts are zero it degrades to one column per row. The TSV branch reuses `parseTsv` (CRLF normalization + trailing blank-line trimming); `,` / `;` go through a local RFC 4180 state machine (delimiters/newlines inside quotes don't split, `""` escapes a quote). Returns `{ matrix, delimiter, skippedRows }` — `skippedRows` counts **interior completely-empty rows** (trailing blank lines are trimmed by convention and not counted).
 - **`matrixToRecords(matrix, options?)`**: matrix → record array. With `header: true` (default) the first row provides the column names (trimmed; empty names become `c1`/`c2` by position; the Nth occurrence of a duplicate name gets a `.N` suffix — the first keeps the bare name); with `header: false` the names come from `options.columns` (shortfalls filled as `c{position}`). The column-count baseline is the header row (or the longest row): data rows missing cells are padded with empty strings and overlong rows are truncated, both counted in `skippedCells`. **Values stay strings** — number/date coercion is the host's job; no magic type inference.
@@ -3200,7 +3201,7 @@ Plugins use the property channel (plugin objects contain functions and cannot be
 
 ### Example plugin: view-state persistence
 
-Persist sort and filter state in `localStorage` and restore it on mount (only filling knobs the host has not set):
+Persist sort and filter state in `localStorage` and restore it on mount (only filling knobs the host has not set). For the full split across the four application-state scenarios (controlled / URL-driven / storage sync / aggregation submit), see [State Management Recipes](/en/guide/state-management):
 
 ```ts
 import type { TablePlugin } from '@oas-ui/ui/data/table'
