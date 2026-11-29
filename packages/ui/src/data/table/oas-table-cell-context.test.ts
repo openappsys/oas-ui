@@ -210,7 +210,8 @@ describe('table oas-cell-context（单元格上下文菜单协议）', () => {
     })
     const detail = capture(el)
     const spacer = el.shadowRoot!.querySelector('tbody tr.spacer td') as HTMLTableCellElement
-    expect(spacer, 'windowed 渲染包含 spacer 占位行').not.toBeNull()
+    expect(spacer, 'windowed 渲染包含 spacer 占位行').not.toBe(null)
+    expect(spacer?.tagName, '占位行是单元格').toBe('TD')
     const native = rightClick(spacer)
     expect(detail.length).toBe(1)
     expect(detail[0]!.placeholder).toBe(true)

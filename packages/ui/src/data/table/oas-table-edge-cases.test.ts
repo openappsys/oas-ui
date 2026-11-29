@@ -117,7 +117,7 @@ describe('table 高风险边角回归', () => {
     await wait()
 
     const rendered = rowsOf(el)
-    expect(rendered.length).toBeGreaterThan(0)
+    expect(rendered.length, '排序后窗口按容量渲染满窗（不空白）').toBe(13)
     // 降序第 d 行 age = 199 - d：逐行校验行号与内容同源（不依赖窗口起止，抗 buffer 变动）
     for (const tr of rendered) {
       const displayIndex = Number(tr.getAttribute('data-row-index'))
@@ -230,7 +230,7 @@ describe('table 高风险边角回归', () => {
       el.addEventListener(type, () => fired.push(type))
     }
     const spacer = el.shadowRoot!.querySelector<HTMLElement>('tbody tr.spacer td')!
-    expect(spacer, 'windowed 渲染包含 spacer').not.toBeNull()
+    expect(spacer, 'windowed 渲染包含 spacer').not.toBe(null)
     spacer.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     spacer.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
     expect(fired).toEqual([])
@@ -274,11 +274,11 @@ describe('table 高风险边角回归', () => {
     await wait()
 
     const groupRows = [...el.shadowRoot!.querySelectorAll('tbody tr[part="group-row"]')] as HTMLElement[]
-    expect(groupRows.length, '窗口内至少一个组头').toBeGreaterThan(0)
+    expect(groupRows.length, '窗口内至少一个组头进窗').toBeGreaterThanOrEqual(1)
     for (const tr of groupRows) expect(tr.hasAttribute('data-row-index'), '组头不占数据行号').toBe(false)
 
     const indices = indicesOf(el)
-    expect(indices.length).toBeGreaterThan(0)
+    expect(indices.length, '窗口内数据行非空（组头不占号）').toBeGreaterThanOrEqual(2)
     expect(indices, '数据行号从 0 连续递增').toEqual(Array.from({ length: indices.length }, (_, i) => String(i)))
   })
 
