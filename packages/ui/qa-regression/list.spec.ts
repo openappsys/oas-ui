@@ -223,8 +223,8 @@ test('list 链接行真实点击导航（hash 变化）+ 链接可访问名称 +
   })
   // 真实点击行标题文本区：命中覆盖 <a> → hash 导航
   await page.locator('oas-list-item[href]').first().click()
-  const hash1 = await page.evaluate(() => location.hash)
-  expect(hash1, '点击链接行应触发原生导航（hash 变化）').toBe('#list-anchor-demo')
+  const hash1 = await page.evaluate(() => decodeURIComponent(location.hash))
+  expect(hash1, '点击链接行应触发原生导航（hash 变化；中文锚点浏览器会百分号编码）').toBe('#基础用法')
 
   const meta = await page.evaluate(() => {
     const row = document.querySelector('oas-list-item[href]')!
@@ -239,8 +239,8 @@ test('list 链接行真实点击导航（hash 变化）+ 链接可访问名称 +
   // extra 控件位于覆盖层之上：真实点击不误触导航（hash 保持不变）
   const extra = page.locator('oas-list-item[href] [slot="extra"]').first()
   await extra.click()
-  const hashAfterExtra = await page.evaluate(() => location.hash)
-  expect(hashAfterExtra, '点击链接行 extra 控件不得触发整行导航（覆盖层不得挡住操作区）').toBe('#list-anchor-demo')
+  const hashAfterExtra = await page.evaluate(() => decodeURIComponent(location.hash))
+  expect(hashAfterExtra, '点击链接行 extra 控件不得触发整行导航（覆盖层不得挡住操作区）').toBe('#基础用法')
 
   // 键盘：Tab 聚焦链接行内的 <a>（host 无 tabindex，焦点由内部 a 承担）
   const focusInLink = await page.evaluate(() => {
