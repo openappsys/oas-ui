@@ -1,0 +1,1 @@
+export const creditCardUnionpayPath = "<path d=\"M3.6 3.2 V9.2 a4.4 4.4 0 0 0 8.8 0 V3.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"

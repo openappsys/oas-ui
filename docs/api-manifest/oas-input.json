@@ -157,6 +157,11 @@
       "observed": true
     },
     {
+      "name": "formatter",
+      "default": "",
+      "observed": true
+    },
+    {
       "name": "autofocus",
       "type": "boolean",
       "observed": false

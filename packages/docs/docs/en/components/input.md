@@ -162,7 +162,7 @@ Listen to `oas-input` (while typing) and `oas-clear` (on clear):
 
 <script setup>
 import { onMounted } from 'vue'
-import { whenTagDefined } from '../../.vitepress/theme/when-defined'
+import { onUpgraded, whenTagDefined } from '../../.vitepress/theme/when-defined'
 onMounted(() => {
   const el = document.getElementById('input-event')
   const out = document.getElementById('input-output')
@@ -263,6 +263,55 @@ onMounted(() => {
   maskRawEl?.addEventListener('oas-input', (e) => {
     if (maskOut) maskOut.textContent = `mask-raw (raw sequence): ${e.detail.value || '—'}`
   })
+
+  // credit-card preset: brand detection (data-brand) + live Luhn feedback
+  // (luhnCheck is a dynamic import: page scripts also evaluate during SSR, and a static import of the
+  //  component module would crash on the Node side)
+  const CARD_BRAND_LABEL = {
+    visa: 'Visa',
+    mastercard: 'Mastercard',
+    amex: 'American Express',
+    unionpay: 'UnionPay',
+    jcb: 'JCB',
+    diners: 'Diners Club',
+  }
+  void (async () => {
+    const { luhnCheck } = await import('@oas-ui/ui/form/input')
+    const cardEl = document.getElementById('input-card')
+    const cardOut = document.getElementById('input-card-output')
+    const readCard = () => {
+      if (!cardEl || !cardOut) return
+      const digits = cardEl.value
+      if (!digits) {
+        cardOut.textContent = 'No card number yet'
+        return
+      }
+      const brand = cardEl.getAttribute('data-brand')
+      const brandText = brand ? (CARD_BRAND_LABEL[brand] ?? brand) : 'Unknown brand'
+      cardOut.textContent = `${brandText} · ${digits.length} digits · Luhn ${luhnCheck(digits) ? 'passed' : 'failed'}`
+    }
+    cardEl?.addEventListener('oas-input', readCard)
+    cardEl?.addEventListener('oas-clear', readCard)
+    readCard()
+
+    // credit card + oas-form: required + Luhn rule composition (echo submit and validation failure)
+    const cardForm = document.getElementById('input-card-form')
+    const cardFormOut = document.getElementById('input-card-form-output')
+    onUpgraded(cardForm, () => {
+      cardForm.rules = {
+        card: [
+          { required: true, message: 'Card number is required' },
+          { validator: (v) => (v.length >= 12 && luhnCheck(v) ? true : 'Card number failed validation') },
+        ],
+      }
+    })
+    cardForm?.addEventListener('oas-submit', (e) => {
+      if (cardFormOut) cardFormOut.textContent = `oas-submit: ${JSON.stringify(e.detail.values)}`
+    })
+    cardForm?.addEventListener('oas-validate-fail', (e) => {
+      if (cardFormOut) cardFormOut.textContent = `oas-validate-fail: ${JSON.stringify(e.detail.errors)}`
+    })
+  })()
 
   // form-associated: native label association + FormData read + reset
   const faForm = document.getElementById('input-form-demo')
@@ -454,6 +503,52 @@ By default `maxlength` is passed through to the native hard truncation; with `al
 
 `mask` defines an input mask template: `#` digit, `A` letter, `*` alphanumeric; any other character is a literal (like the `-` in `###-####`). Typing skips literals automatically, invalid characters are filtered, pasting accepts only the fitting positions, and backspace stops at literals (literals are managed by the template and can never be deleted through); the caret always stays at the correct position. By default events and the form submit value carry the **display value** (including literals); with `mask-raw` set they carry the **de-formatted raw character sequence** instead (FormData submits the same). `mask` is mutually exclusive with `formatter`/`parser` — when both are set, mask wins with a warning; `maxlength` is not passed through in mask mode (native truncation would break the mask). (The `show-count` counter follows the submission channel: the display value with literals by default, the raw sequence with `mask-raw`.)
 
+## Credit Card Preset (formatter="credit-card")
+
+::: warning Compliance boundary: this does not make you PCI compliant
+`formatter="credit-card"` is a **presentation-only** capability: it groups digits, recognizes the brand and surfaces Luhn results in the browser. The component **never stores, transmits or logs** card numbers (no persistence, no network calls, no logging). It does **not** make you PCI DSS compliant — use a licensed payment SDK for real payments, **never record the full PAN**, and show only the last four digits when echoing back.
+:::
+
+<DemoBlock title="Type a card number: grouping + brand detection + Luhn">
+  <oas-input id="input-card" formatter="credit-card" placeholder="Card number" autocomplete="cc-number" inputmode="numeric" clearable style="width: 300px"></oas-input>
+  <span id="input-card-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 260px"></span>
+</DemoBlock>
+
+The `formatter` attribute channel carries a **preset name** (`credit-card`); custom function formatters still use the `el.formatter = fn` property channel, and the property wins when both are set:
+
+- **Grouping**: 4-4-4-4 for the general case; 4-6-5 for Amex (34/37 prefix); 4-4-4-4-3 for 19-digit cards (62/35 prefixes)
+- **Brand detection**: prefix table `4` visa / `51-55` mastercard / `34`·`37` amex / `62` unionpay / `35` jcb / `30`·`36`·`38` diners. The detected brand renders as an end-side icon and is mirrored to the host `data-brand` attribute (`visa` / `mastercard` / `amex` / `unionpay` / `jcb` / `diners`; the attribute is absent while unknown)
+- **Brand icons**: come from the `@oas-ui/icons` registry (`credit-card-<brand>`). The built-ins are **generic letter marks** (no brand logo is bundled). Swap in official artwork yourself: `registerIcon('credit-card-visa', '<path …/>')` overrides the built-in (see [Icon](./icon))
+- **Cleaning**: pasted numbers with spaces, hyphens or full-width digits are normalized to ASCII digits and re-grouped
+- **maxlength coupling**: when `maxlength` is not set explicitly, the full display length for the current brand takes over — 16-digit general → `19` (16 digits + 3 group spaces), Amex → `17`, 19-digit cards → `23`. An explicit `maxlength` wins
+- **Caret**: typing, mid-string inserts, mid-string deletes and pastes all restore the caret by **digit position**, so group spaces never make the caret jump. Backspace/Delete on a separator removes the adjacent digit instead of "doing nothing"
+- **Value semantics**: `el.value`, `oas-input`, `oas-change` and FormData all carry the **plain digit sequence** (without group spaces); the formatted text lives only in the inner input
+
+No validation system is bundled: Luhn is exported as the pure function `luhnCheck()` (`@oas-ui/ui/form/input`), so you can compose it with an `oas-form` `validator` rule:
+
+```ts
+import { luhnCheck } from '@oas-ui/ui/form/input'
+
+// rules is the oas-form property channel (validator is a function, not JSON-serializable)
+form.rules = {
+  card: [
+    { required: true, message: 'Card number is required' },
+    // length floor: Luhn only checks the check digit, not length or brand
+    { validator: (v: string) => (v.length >= 12 && luhnCheck(v) ? true : 'Card number failed validation') },
+  ],
+}
+```
+
+<DemoBlock title="Composed with oas-form rules (required + Luhn)">
+  <oas-form id="input-card-form" style="width: 320px">
+    <oas-space direction="vertical" style="width: 100%">
+      <oas-input name="card" formatter="credit-card" placeholder="Card number (try 4242 4242 4242 4242)" autocomplete="cc-number" inputmode="numeric"></oas-input>
+      <oas-button type="primary" onclick="this.closest('oas-form').submit()">Submit</oas-button>
+    </oas-space>
+  </oas-form>
+  <span id="input-card-form-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 240px"></span>
+</DemoBlock>
+
 ## Clear Button Visibility
 
 <DemoBlock title="show-clear-on">
@@ -504,6 +599,7 @@ A range input is just two `oas-input` elements plus a separator layout (the comp
 | `count-position` | Character count position: `outside` (default) / `inside` (right side within the field) | `string` | — |
 | `disabled` | Disabled | `boolean` | — |
 | `enterkeyhint` | Passes the mobile virtual keyboard enter-key appearance through (e.g. search/send/go) | — | — |
+| `formatter` | Formatting preset name (attribute channel; currently `credit-card` — card-number grouping, brand detection and maxlength coupling, presentation-only and never storing the number). Custom function formatters still use the `el.formatter = fn` property channel, which wins when both are set | `((value: string) => string) \| null` | — |
 | `hint` | Persistent static hint below the input (aria-describedby, independent of validation errors) | `string` | — |
 | `inputmode` | Passes the mobile virtual keyboard type through to the inner input | — | — |
 | `label` | Accessible name (`aria-label` source; falls back to `placeholder` → built-in "Input" when unset) | — | — |

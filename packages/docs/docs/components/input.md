@@ -162,7 +162,7 @@ description: 原生 <input> 增强的基础输入组件。
 
 <script setup>
 import { onMounted } from 'vue'
-import { whenTagDefined } from '../.vitepress/theme/when-defined'
+import { onUpgraded, whenTagDefined } from '../.vitepress/theme/when-defined'
 onMounted(() => {
   const el = document.getElementById('input-event')
   const out = document.getElementById('input-output')
@@ -262,6 +262,54 @@ onMounted(() => {
   maskRawEl?.addEventListener('oas-input', (e) => {
     if (maskOut) maskOut.textContent = `mask-raw（原始序列提交）: ${e.detail.value || '—'}`
   })
+
+  // 信用卡格式化预设：品牌识别（data-brand）+ Luhn 校验实时反馈
+  // （luhnCheck 走动态 import：文档页脚本在 SSR 期也会求值，静态 import 组件模块会在 Node 侧崩）
+  const CARD_BRAND_LABEL = {
+    visa: 'Visa',
+    mastercard: 'Mastercard',
+    amex: 'American Express',
+    unionpay: 'UnionPay',
+    jcb: 'JCB',
+    diners: 'Diners Club',
+  }
+  void (async () => {
+    const { luhnCheck } = await import('@oas-ui/ui/form/input')
+    const cardEl = document.getElementById('input-card')
+    const cardOut = document.getElementById('input-card-output')
+    const readCard = () => {
+      if (!cardEl || !cardOut) return
+      const digits = cardEl.value
+      if (!digits) {
+        cardOut.textContent = '还没有输入卡号'
+        return
+      }
+      const brand = cardEl.getAttribute('data-brand')
+      const brandText = brand ? (CARD_BRAND_LABEL[brand] ?? brand) : '未识别品牌'
+      cardOut.textContent = `${brandText} · ${digits.length} 位 · Luhn ${luhnCheck(digits) ? '通过' : '未通过'}`
+    }
+    cardEl?.addEventListener('oas-input', readCard)
+    cardEl?.addEventListener('oas-clear', readCard)
+    readCard()
+
+    // 信用卡 + oas-form：必填 + Luhn 规则组合（提交与校验失败都回显）
+    const cardForm = document.getElementById('input-card-form')
+    const cardFormOut = document.getElementById('input-card-form-output')
+    onUpgraded(cardForm, () => {
+      cardForm.rules = {
+        card: [
+          { required: true, message: '请输入卡号' },
+          { validator: (v) => (v.length >= 12 && luhnCheck(v) ? true : '卡号校验未通过，请核对') },
+        ],
+      }
+    })
+    cardForm?.addEventListener('oas-submit', (e) => {
+      if (cardFormOut) cardFormOut.textContent = `oas-submit: ${JSON.stringify(e.detail.values)}`
+    })
+    cardForm?.addEventListener('oas-validate-fail', (e) => {
+      if (cardFormOut) cardFormOut.textContent = `oas-validate-fail: ${JSON.stringify(e.detail.errors)}`
+    })
+  })()
 
   // form-associated：原生 label 关联 + FormData 读取 + reset
   const faForm = document.getElementById('input-form-demo')
@@ -453,6 +501,52 @@ onMounted(() => {
 
 `mask` 定义输入掩码模板：`#` 数字、`A` 字母、`*` 字母数字，其余字符为字面量（如 `###-####` 的 `-`）。键入自动跳过字面量、非法字符被过滤、粘贴只收合法位、退格删到字面量即停（字面量由模板管理，不会被删穿），光标始终保持在正确位置。默认事件与表单提交值携带**显示值**（含字面量）；设置 `mask-raw` 后改为**去格式化的原始字符序列**（FormData 提交值同口径）。`mask` 与 `formatter`/`parser` 互斥，同设时 mask 优先并告警；`maxlength` 在 mask 模式下不透传（避免原生截断破坏掩码）。（`show-count` 计数口径随提交通道：缺省按显示值（含字面量），`mask-raw` 时按原始序列）
 
+## 信用卡格式化预设（formatter="credit-card"）
+
+::: warning 合规边界：这不使你 PCI 合规
+`formatter="credit-card"` 是**纯表现层**能力：只在浏览器里做分组、品牌识别与校验提示，组件**不存储、不传输、不记录**卡号（无持久化、无网络请求、无日志）。它**不能**让你满足 PCI DSS——真实收款请走持牌支付 SDK，**永不记录完整卡号**，需要回显时用后四码。
+:::
+
+<DemoBlock title="输入卡号：分组 + 品牌识别 + Luhn 校验">
+  <oas-input id="input-card" formatter="credit-card" placeholder="卡号" autocomplete="cc-number" inputmode="numeric" clearable style="width: 300px"></oas-input>
+  <span id="input-card-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 260px"></span>
+</DemoBlock>
+
+`formatter` 的 attribute 通道承载**预设名**（`credit-card`），函数型自定义格式化仍走 `el.formatter = fn` property 通道——两者同设时 property 优先：
+
+- **分组**：通用 4-4-4-4；Amex（34/37 前缀）4-6-5；19 位卡（62/35 前缀）4-4-4-4-3
+- **品牌识别**：前缀表 `4` visa / `51-55` mastercard / `34`·`37` amex / `62` unionpay / `35` jcb / `30`·`36`·`38` diners；识别结果显示在结束侧图标，并镜像到宿主 `data-brand` 属性（`visa` / `mastercard` / `amex` / `unionpay` / `jcb` / `diners`，未识别时该属性缺席）
+- **品牌图标**：走 `@oas-ui/icons` 注册表（`credit-card-<品牌>`），内置为**通用字母标识**（不含任何品牌官方 logo）。要换成官方图标由宿主自行注册：`registerIcon('credit-card-visa', '<path …/>')`（同名覆盖内置，见 [Icon 图标](./icon)）
+- **清洗**：粘贴带空格、连字符或全角数字的卡号自动归一为半角数字后重排
+- **maxlength 联动**：未显式设置 `maxlength` 时按当前品牌满额显示长度接管——通用 16 位 → `19`（16 位数字 + 3 个分组空格），Amex → `17`，19 位卡 → `23`；显式 `maxlength` 优先
+- **光标**：键入、中间插入、中间删除、粘贴都按「数字位」还原光标，分组空格不会让光标跳乱；退格/删除落在分隔符上时删掉相邻数字（按键不会「空转」）
+- **值语义**：`el.value` / `oas-input` / `oas-change` / FormData 均为**去分组空格的纯数字序列**（显示值只在 shadow 内层 input）
+
+组件不内置校验系统：Luhn 校验以纯函数 `luhnCheck()` 导出（`@oas-ui/ui/form/input`），与 `oas-form` 的 `validator` 规则组合即可：
+
+```ts
+import { luhnCheck } from '@oas-ui/ui/form/input'
+
+// rules 是 oas-form 的 property 通道（validator 为函数，不可 JSON 序列化）
+form.rules = {
+  card: [
+    { required: true, message: '请输入卡号' },
+    // 卡号长度下限兜底：Luhn 只校验校验位，不判断位数与品牌
+    { validator: (v: string) => (v.length >= 12 && luhnCheck(v) ? true : '卡号校验未通过，请核对') },
+  ],
+}
+```
+
+<DemoBlock title="与 oas-form 规则组合（必填 + Luhn）">
+  <oas-form id="input-card-form" style="width: 320px">
+    <oas-space direction="vertical" style="width: 100%">
+      <oas-input name="card" formatter="credit-card" placeholder="卡号（试 4242 4242 4242 4242）" autocomplete="cc-number" inputmode="numeric"></oas-input>
+      <oas-button type="primary" onclick="this.closest('oas-form').submit()">提交</oas-button>
+    </oas-space>
+  </oas-form>
+  <span id="input-card-form-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 240px"></span>
+</DemoBlock>
+
 ## 清除按钮显隐
 
 <DemoBlock title="show-clear-on">
@@ -503,6 +597,7 @@ onMounted(() => {
 | `count-position` | 字数计数位置：`outside`（默认，框外）/ `inside`（输入区内右侧） | `string` | — |
 | `disabled` | 禁用 | `boolean` | — |
 | `enterkeyhint` | 透传内层原生 input 的移动虚拟键盘回车键形态（如 search/send/go） | — | — |
+| `formatter` | 格式化预设名（attribute 通道，目前支持 `credit-card`：卡号分组 + 品牌识别 + maxlength 联动，纯表现层不存储卡号）；函数型自定义格式化仍走 `el.formatter = fn` property 通道，两者同设时 property 优先 | `((value: string) => string) \| null` | — |
 | `hint` | 输入框下方常驻静态提示文案（aria-describedby 关联，独立于校验错误） | `string` | — |
 | `inputmode` | 透传内层原生 input 的移动虚拟键盘类型 | — | — |
 | `label` | 可访问名称（`aria-label` 来源，未设时回退 `placeholder` → 内置文案「输入框」） | — | — |

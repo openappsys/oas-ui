@@ -1,4 +1,4 @@
-import { alertCirclePath, arrowDownPath, arrowLeftPath, arrowRightPath, arrowUpPath, calendarPath, cartPath, checkCirclePath, checkPath, chevronDownPath, chevronLeftPath, chevronRightPath, chevronUpPath, clockPath, closeCirclePath, closePath, copyPath, downloadPath, editPath, errorPath, externalLinkPath, eyePath, filterPath, formPath, gearPath, heartPath, infoPath, languagePath, loadingPath, lockPath, mailPath, menuPath, minusPath, moreVerticalPath, morePath, organizationPath, plusPath, refreshPath, searchPath, sortPath, starFilledPath, starPath, translatePath, trashPath, treePath, uploadPath, userPath, warningPath } from './icons/index.js'
+import { alertCirclePath, arrowDownPath, arrowLeftPath, arrowRightPath, arrowUpPath, calendarPath, cartPath, checkCirclePath, checkPath, chevronDownPath, chevronLeftPath, chevronRightPath, chevronUpPath, clockPath, closeCirclePath, closePath, copyPath, creditCardAmexPath, creditCardDinersPath, creditCardJcbPath, creditCardMastercardPath, creditCardUnionpayPath, creditCardVisaPath, downloadPath, editPath, errorPath, externalLinkPath, eyePath, filterPath, formPath, gearPath, heartPath, infoPath, languagePath, loadingPath, lockPath, mailPath, menuPath, minusPath, moreVerticalPath, morePath, organizationPath, plusPath, refreshPath, searchPath, sortPath, starFilledPath, starPath, translatePath, trashPath, treePath, uploadPath, userPath, warningPath } from './icons/index.js'
 
 export const iconRegistry = {
   'alert-circle': alertCirclePath,
@@ -18,6 +18,12 @@ export const iconRegistry = {
   'close-circle': closeCirclePath,
   'close': closePath,
   'copy': copyPath,
+  'credit-card-amex': creditCardAmexPath,
+  'credit-card-diners': creditCardDinersPath,
+  'credit-card-jcb': creditCardJcbPath,
+  'credit-card-mastercard': creditCardMastercardPath,
+  'credit-card-unionpay': creditCardUnionpayPath,
+  'credit-card-visa': creditCardVisaPath,
   'download': downloadPath,
   'edit': editPath,
   'error': errorPath,
@@ -71,6 +77,12 @@ export const iconNames: readonly IconName[] = [
   "close-circle",
   "close",
   "copy",
+  "credit-card-amex",
+  "credit-card-diners",
+  "credit-card-jcb",
+  "credit-card-mastercard",
+  "credit-card-unionpay",
+  "credit-card-visa",
   "download",
   "edit",
   "error",
