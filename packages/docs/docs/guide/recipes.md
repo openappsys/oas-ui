@@ -34,6 +34,143 @@ description: 以「完整可拷贝」为标准的组合模式集。每个食谱�
 3. **回写是「读全量 → 改一行 → 整体 setAttribute」**（表格数据通道的非受控回写语义，与行内编辑通道互补）
 4. 行内快速改单值用 `editable` + `editComponent`（见表格组件页）；整行多字段编辑用本食谱的表单模式
 
+## 桌面地址表单
+
+**场景**：桌面后台的收货地址 / 办公地址录入。这类表单与业务深度耦合——要哪些字段（要不要邮箱、要不要公司名）、区划到几级（省 / 市，还是省 / 市 / 区）、校验到什么粒度，各家都不一样，而且往往和订单、客户档案共用同一套布局与提交管道。所以这里不引入组合体组件，用 `oas-form` + `oas-cascader` + `oas-input` 自组装，字段与规则全部握在宿主手里。
+
+> 移动端电商地址簿的「编辑 / 列表 / 联系人」开箱形态见 [Address 地址](/components/address)——那是电商品类的成型场景；桌面表单是自由组装。两者按场景二选一。
+
+### 变体 A：两级区划（省 / 市，无邮箱）
+
+<DemoBlock title="两级区划：省 / 市 + 详细地址">
+  <oas-form
+    id="recipe-addr-lite"
+    layout="grid"
+    gap="var(--oas-space-4)"
+    style="width: 100%; max-width: 680px"
+    rules='{"name":[{"required":true,"message":"请输入收货人"}],"phone":[{"required":true,"message":"请输入手机号"}],"region":[{"required":true,"message":"请选择所在地区"}],"detail":[{"required":true,"message":"请输入详细地址"}]}'
+  >
+    <oas-form-item label="收货人" span="12" required>
+      <oas-input name="name" style="width: 100%" placeholder="请输入收货人"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="手机号" span="12" required>
+      <oas-input name="phone" style="width: 100%" placeholder="请输入手机号"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="所在地区" span="12" required>
+      <oas-cascader name="region" style="width: 100%" placeholder="选择省 / 市" options='[{"label":"浙江省","value":"330000","children":[{"label":"杭州市","value":"330100"},{"label":"宁波市","value":"330200"}]},{"label":"江苏省","value":"320000","children":[{"label":"南京市","value":"320100"},{"label":"苏州市","value":"320500"}]}]'></oas-cascader>
+    </oas-form-item>
+    <oas-form-item label="详细地址" span="12" required>
+      <oas-input name="detail" style="width: 100%" placeholder="街道、门牌号"></oas-input>
+    </oas-form-item>
+    <oas-form-item span="24">
+      <div style="display: flex; align-items: center; gap: var(--oas-space-2); flex-wrap: wrap">
+        <oas-button id="recipe-addr-lite-save" type="primary">保存地址</oas-button>
+        <oas-button id="recipe-addr-lite-reset">清空</oas-button>
+        <span id="recipe-addr-lite-out" role="status" style="font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">未提交</span>
+      </div>
+    </oas-form-item>
+  </oas-form>
+</DemoBlock>
+
+### 变体 B：三级区划 + 邮箱 + 手机号格式校验
+
+<DemoBlock title="三级区划：省 / 市 / 区 + 邮箱 + 手机号校验">
+  <oas-form
+    id="recipe-addr-full"
+    layout="grid"
+    gap="var(--oas-space-4)"
+    style="width: 100%; max-width: 680px"
+    rules='{"name":[{"required":true,"message":"请输入收货人"}],"phone":[{"required":true,"message":"请输入手机号"},{"pattern":"^1\\d{10}$","message":"手机号格式不正确"}],"email":[{"required":true,"message":"请输入邮箱"},{"pattern":"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$","message":"邮箱格式不正确"}],"region":[{"required":true,"message":"请选择所在地区"}],"detail":[{"required":true,"message":"请输入详细地址"}]}'
+  >
+    <oas-form-item label="收货人" span="12" required>
+      <oas-input name="name" style="width: 100%" placeholder="请输入收货人"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="手机号" span="12" required>
+      <oas-input name="phone" style="width: 100%" placeholder="11 位手机号"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="邮箱" span="12" required>
+      <oas-input name="email" style="width: 100%" placeholder="name@example.com"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="所在地区" span="12" required>
+      <oas-cascader name="region" style="width: 100%" placeholder="选择省 / 市 / 区" options='[{"label":"浙江省","value":"330000","children":[{"label":"杭州市","value":"330100","children":[{"label":"西湖区","value":"330106"},{"label":"滨江区","value":"330108"}]},{"label":"宁波市","value":"330200","children":[{"label":"海曙区","value":"330203"},{"label":"鄞州区","value":"330212"}]}]},{"label":"江苏省","value":"320000","children":[{"label":"南京市","value":"320100","children":[{"label":"玄武区","value":"320102"},{"label":"鼓楼区","value":"320106"}]},{"label":"苏州市","value":"320500","children":[{"label":"姑苏区","value":"320505"},{"label":"吴中区","value":"320506"}]}]}]'></oas-cascader>
+    </oas-form-item>
+    <oas-form-item label="详细地址" span="24" required>
+      <oas-input name="detail" style="width: 100%" placeholder="街道、门牌号、楼层房间号"></oas-input>
+    </oas-form-item>
+    <oas-form-item span="24">
+      <div style="display: flex; align-items: center; gap: var(--oas-space-2); flex-wrap: wrap">
+        <oas-button id="recipe-addr-full-save" type="primary">保存地址</oas-button>
+        <oas-button id="recipe-addr-full-reset">清空</oas-button>
+        <span id="recipe-addr-full-out" role="status" style="font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">未提交</span>
+      </div>
+    </oas-form-item>
+  </oas-form>
+</DemoBlock>
+
+**模式要点**：
+
+1. **区划是一个字段**：一个 `oas-cascader`（`name="region"`）而不是三个互锁 select——`value` 是按层级排列的区划 code 路径，层级数由 `options` 的深度决定（两级就传两级）；联动重置、键盘导航、搜索都由 cascader 兜住
+2. **规则声明在 form 级**：`rules` 形状 `{ 字段名: [{ required, pattern, message }] }`，键即控件 `name`；校验失败时错误文案收编进对应 `oas-form-item` 的错误位，同时派发 `oas-validate-fail`
+3. **手机号 / 邮箱用 `pattern` 手写**（`^1\d{10}$` / `^[^@\s]+@[^@\s]+\.[^@\s]+$`）——本库暂无「邮箱 / 手机号」内置规则预设，那属于后续候选能力，本页不自造 API
+4. **两个变体的差异只有数据与规则**：`options` 的层数 + `rules` 的字段集（要不要 `email`、`phone` 要不要 `pattern`）——同一份外壳靠数据与规则裁剪，这正是桌面场景落配方而不落组件的理由
+5. **取消路径 = `form.reset()`**（「清空」按钮）：回到字段初值且不派发 `oas-submit`；受控宿主改用自己的表单状态回填
+
+提交后宿主侧把路径串还原成地址对象（`values.region` 是 code 路径，按同一份数据集映射回名称再落库）：
+
+::: details 宿主侧：路径 → 地址对象（点击展开代码）
+
+```ts
+import type { OASForm } from '@oas-ui/ui'
+
+interface RegionNode {
+  label: string
+  value: string
+  children?: RegionNode[]
+}
+
+/** 区划数据由宿主注入：两级就传两级、三级传三级（组件不内置行政区划） */
+const regions: RegionNode[] = [
+  { label: '浙江省', value: '330000', children: [{ label: '杭州市', value: '330100' }] },
+]
+
+/** code → 名称：把 cascader 提交的路径串还原成可读地址 */
+const regionName = new Map<string, string>()
+const indexRegion = (nodes: RegionNode[]): void => {
+  for (const node of nodes) {
+    regionName.set(node.value, node.label)
+    if (node.children) indexRegion(node.children)
+  }
+}
+indexRegion(regions)
+
+type SubmitDetail = { values: Record<string, string> }
+
+const addressForm = document.querySelector('#recipe-addr-full') as OASForm | null
+addressForm?.addEventListener('oas-submit', (event) => {
+  const { values } = (event as CustomEvent<SubmitDetail>).detail
+  // 区划字段的值是逐级 code 的路径数组
+  const path: string[] = JSON.parse(values.region ?? '[]')
+  const nameOf = (code: string): string => regionName.get(code) ?? code
+  const [province, city, district] = path.map(nameOf)
+  const payload = {
+    name: values.name,
+    phone: values.phone,
+    email: values.email,
+    province,
+    city,
+    district,
+    detail: values.detail,
+  }
+  void fetch('/api/addresses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+})
+```
+
+:::
+
 ## 看板驱动任务流转
 
 `oas-kanban` 的 `oas-change` 事件即数据变更协议——宿主把 `from/to/index` 映射到后端状态迁移即可：
@@ -373,6 +510,48 @@ onMounted(() => {
           aiStatus.textContent = `动作「${e.detail.key}」（message-id: ${e.detail.messageId}）——宿主接事件后自写业务`
         })
     }
+})
+
+onMounted(() => {
+  // ⑨ 桌面地址表单配方：字段由 oas-form 收集，区划走 cascader 路径，提交时还原成可读地址
+  const regionLabels = {
+    '330000': '浙江省',
+    '330100': '杭州市',
+    '330200': '宁波市',
+    '330106': '西湖区',
+    '330108': '滨江区',
+    '330203': '海曙区',
+    '330212': '鄞州区',
+    '320000': '江苏省',
+    '320100': '南京市',
+    '320500': '苏州市',
+    '320102': '玄武区',
+    '320106': '鼓楼区',
+    '320505': '姑苏区',
+    '320506': '吴中区',
+  }
+  const regionText = (path) => path.map((code) => regionLabels[code] ?? code).join(' / ')
+  for (const variant of ['lite', 'full']) {
+    const form = document.getElementById(`recipe-addr-${variant}`)
+    const out = document.getElementById(`recipe-addr-${variant}-out`)
+    if (!form || !out) continue
+    // 校验通过才派发 oas-submit（detail.values 为按 name 收集的全表值）
+    form.addEventListener('oas-submit', (e) => {
+      const values = e.detail.values
+      const path = JSON.parse(values.region || '[]')
+      const email = values.email ? ` / ${values.email}` : ''
+      out.textContent = `已提交：${regionText(path)} · ${values.detail}（${values.name} / ${values.phone}${email}）`
+    })
+    form.addEventListener('oas-validate-fail', (e) => {
+      out.textContent = `校验未通过：${Object.keys(e.detail.errors).join(' / ')}`
+    })
+    document
+      .getElementById(`recipe-addr-${variant}-save`)
+      ?.addEventListener('oas-click', () => form.submit())
+    document
+      .getElementById(`recipe-addr-${variant}-reset`)
+      ?.addEventListener('oas-click', () => form.reset())
+  }
 })
 
 </script>
