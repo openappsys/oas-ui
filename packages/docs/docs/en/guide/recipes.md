@@ -34,6 +34,143 @@ Copy-ready composition patterns: each recipe shows how multiple components form 
 3. **Write-back is "read all → patch one row → setAttribute the whole thing"** (the table's uncontrolled data channel, complementary to the inline-editing channel)
 4. For quick single-cell edits use `editable` + `editComponent` (see the Table page); for multi-field row editing use this form recipe
 
+## Desktop Address Form
+
+**Scenario**: desktop back-office entry of shipping / office addresses. Such a form couples deeply with the business — which fields (email or not, company name or not), how many region levels (province / city, or province / city / district), how strict the validation — every product differs, and it usually shares layout and submit pipeline with order or customer-record forms. So this ships no composite component: assemble `oas-form` + `oas-cascader` + `oas-input`, and keep both fields and rules in the host.
+
+> The mobile e-commerce address book — editor / list / contact shapes out of the box — is [Address](/en/components/address); that is the mature e-commerce shape, while a desktop form is free assembly. Pick per scenario.
+
+### Variant A: two-level regions (province / city, no email)
+
+<DemoBlock title="Two-level regions: province / city + street address">
+  <oas-form
+    id="recipe-addr-lite"
+    layout="grid"
+    gap="var(--oas-space-4)"
+    style="width: 100%; max-width: 680px"
+    rules='{"name":[{"required":true,"message":"Please enter the recipient"}],"phone":[{"required":true,"message":"Please enter a phone number"}],"region":[{"required":true,"message":"Please choose a region"}],"detail":[{"required":true,"message":"Please enter the street address"}]}'
+  >
+    <oas-form-item label="Recipient" span="12" required>
+      <oas-input name="name" style="width: 100%" placeholder="Recipient name"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="Phone" span="12" required>
+      <oas-input name="phone" style="width: 100%" placeholder="Phone number"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="Region" span="12" required>
+      <oas-cascader name="region" style="width: 100%" placeholder="Province / city" options='[{"label":"Zhejiang","value":"330000","children":[{"label":"Hangzhou","value":"330100"},{"label":"Ningbo","value":"330200"}]},{"label":"Jiangsu","value":"320000","children":[{"label":"Nanjing","value":"320100"},{"label":"Suzhou","value":"320500"}]}]'></oas-cascader>
+    </oas-form-item>
+    <oas-form-item label="Street address" span="12" required>
+      <oas-input name="detail" style="width: 100%" placeholder="Street and number"></oas-input>
+    </oas-form-item>
+    <oas-form-item span="24">
+      <div style="display: flex; align-items: center; gap: var(--oas-space-2); flex-wrap: wrap">
+        <oas-button id="recipe-addr-lite-save" type="primary">Save address</oas-button>
+        <oas-button id="recipe-addr-lite-reset">Clear</oas-button>
+        <span id="recipe-addr-lite-out" role="status" style="font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Not submitted</span>
+      </div>
+    </oas-form-item>
+  </oas-form>
+</DemoBlock>
+
+### Variant B: three-level regions + email + phone format validation
+
+<DemoBlock title="Three-level regions: province / city / district + email + phone validation">
+  <oas-form
+    id="recipe-addr-full"
+    layout="grid"
+    gap="var(--oas-space-4)"
+    style="width: 100%; max-width: 680px"
+    rules='{"name":[{"required":true,"message":"Please enter the recipient"}],"phone":[{"required":true,"message":"Please enter a phone number"},{"pattern":"^1\\d{10}$","message":"Invalid phone number"}],"email":[{"required":true,"message":"Please enter an email"},{"pattern":"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$","message":"Invalid email address"}],"region":[{"required":true,"message":"Please choose a region"}],"detail":[{"required":true,"message":"Please enter the street address"}]}'
+  >
+    <oas-form-item label="Recipient" span="12" required>
+      <oas-input name="name" style="width: 100%" placeholder="Recipient name"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="Phone" span="12" required>
+      <oas-input name="phone" style="width: 100%" placeholder="11-digit phone number"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="Email" span="12" required>
+      <oas-input name="email" style="width: 100%" placeholder="name@example.com"></oas-input>
+    </oas-form-item>
+    <oas-form-item label="Region" span="12" required>
+      <oas-cascader name="region" style="width: 100%" placeholder="Province / city / district" options='[{"label":"Zhejiang","value":"330000","children":[{"label":"Hangzhou","value":"330100","children":[{"label":"Xihu","value":"330106"},{"label":"Binjiang","value":"330108"}]},{"label":"Ningbo","value":"330200","children":[{"label":"Haishu","value":"330203"},{"label":"Yinzhou","value":"330212"}]}]},{"label":"Jiangsu","value":"320000","children":[{"label":"Nanjing","value":"320100","children":[{"label":"Xuanwu","value":"320102"},{"label":"Gulou","value":"320106"}]},{"label":"Suzhou","value":"320500","children":[{"label":"Gusu","value":"320505"},{"label":"Wuzhong","value":"320506"}]}]}]'></oas-cascader>
+    </oas-form-item>
+    <oas-form-item label="Street address" span="24" required>
+      <oas-input name="detail" style="width: 100%" placeholder="Street, number, floor and room"></oas-input>
+    </oas-form-item>
+    <oas-form-item span="24">
+      <div style="display: flex; align-items: center; gap: var(--oas-space-2); flex-wrap: wrap">
+        <oas-button id="recipe-addr-full-save" type="primary">Save address</oas-button>
+        <oas-button id="recipe-addr-full-reset">Clear</oas-button>
+        <span id="recipe-addr-full-out" role="status" style="font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Not submitted</span>
+      </div>
+    </oas-form-item>
+  </oas-form>
+</DemoBlock>
+
+**Pattern notes**:
+
+1. **Region is one field**: a single `oas-cascader` (`name="region"`) instead of three interlocked selects — its `value` is a path of region codes, and the level count comes from the depth of `options` (pass two levels for a two-level dataset); cascading reset, keyboard navigation and search are cascader built-ins
+2. **Rules live on the form**: `rules` shape `{ fieldName: [{ required, pattern, message }] }`, keyed by the control's `name`; failed fields render their message in the matching `oas-form-item` error slot and the form dispatches `oas-validate-fail`
+3. **Phone / email are hand-written `pattern` rules** (`^1\d{10}$` / `^[^@\s]+@[^@\s]+\.[^@\s]+$`) — the library ships no built-in "email / phone" rule presets today; that is a future candidate, and this page does not invent the API
+4. **The two variants differ only in data and rules**: the depth of `options` plus the field set in `rules` (with or without `email`, with or without a `pattern` on `phone`) — one shell trimmed by data and rules, which is exactly why the desktop case is a recipe rather than a component
+5. **Cancel path = `form.reset()`** (the "Clear" button): back to field initial values without dispatching `oas-submit`; a controlled host restores its own form state instead
+
+Turning the submitted path back into an address object on the host side (`values.region` is a code path; map it back to names with the same dataset before persisting):
+
+::: details Host side: path → address object (click to expand the code)
+
+```ts
+import type { OASForm } from '@oas-ui/ui'
+
+interface RegionNode {
+  label: string
+  value: string
+  children?: RegionNode[]
+}
+
+/** Region data is injected by the host: two levels for two-level data, three for three (no built-in divisions) */
+const regions: RegionNode[] = [
+  { label: 'Zhejiang', value: '330000', children: [{ label: 'Hangzhou', value: '330100' }] },
+]
+
+/** code → name: turn the path string submitted by the cascader back into a readable address */
+const regionName = new Map<string, string>()
+const indexRegion = (nodes: RegionNode[]): void => {
+  for (const node of nodes) {
+    regionName.set(node.value, node.label)
+    if (node.children) indexRegion(node.children)
+  }
+}
+indexRegion(regions)
+
+type SubmitDetail = { values: Record<string, string> }
+
+const addressForm = document.querySelector('#recipe-addr-full') as OASForm | null
+addressForm?.addEventListener('oas-submit', (event) => {
+  const { values } = (event as CustomEvent<SubmitDetail>).detail
+  // The region field's value is a path array of codes, one per level
+  const path: string[] = JSON.parse(values.region ?? '[]')
+  const nameOf = (code: string): string => regionName.get(code) ?? code
+  const [province, city, district] = path.map(nameOf)
+  const payload = {
+    name: values.name,
+    phone: values.phone,
+    email: values.email,
+    province,
+    city,
+    district,
+    detail: values.detail,
+  }
+  void fetch('/api/addresses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+})
+```
+
+:::
+
 ## Kanban-driven Task Flow
 
 `oas-kanban`'s `oas-change` event is the data-change protocol — map `from/to/index` to your backend state transitions:
@@ -374,6 +511,49 @@ onMounted(() => {
           aiStatus.textContent = `Action "${d.key}" (message-id: ${d.messageId}) — host implements the business`
         })
     }
+})
+
+onMounted(() => {
+  // 9) Desktop address form recipe: fields collected by oas-form, region via cascader path,
+  //    and the submitted path turned back into a readable address
+  const regionLabels = {
+    '330000': 'Zhejiang',
+    '330100': 'Hangzhou',
+    '330200': 'Ningbo',
+    '330106': 'Xihu',
+    '330108': 'Binjiang',
+    '330203': 'Haishu',
+    '330212': 'Yinzhou',
+    '320000': 'Jiangsu',
+    '320100': 'Nanjing',
+    '320500': 'Suzhou',
+    '320102': 'Xuanwu',
+    '320106': 'Gulou',
+    '320505': 'Gusu',
+    '320506': 'Wuzhong',
+  }
+  const regionText = (path) => path.map((code) => regionLabels[code] ?? code).join(' / ')
+  for (const variant of ['lite', 'full']) {
+    const form = document.getElementById(`recipe-addr-${variant}`)
+    const out = document.getElementById(`recipe-addr-${variant}-out`)
+    if (!form || !out) continue
+    // oas-submit only fires once validation passes (detail.values is the full form value by name)
+    form.addEventListener('oas-submit', (e) => {
+      const values = e.detail.values
+      const path = JSON.parse(values.region || '[]')
+      const email = values.email ? ` / ${values.email}` : ''
+      out.textContent = `Submitted: ${regionText(path)} · ${values.detail} (${values.name} / ${values.phone}${email})`
+    })
+    form.addEventListener('oas-validate-fail', (e) => {
+      out.textContent = `Validation failed: ${Object.keys(e.detail.errors).join(' / ')}`
+    })
+    document
+      .getElementById(`recipe-addr-${variant}-save`)
+      ?.addEventListener('oas-click', () => form.submit())
+    document
+      .getElementById(`recipe-addr-${variant}-reset`)
+      ?.addEventListener('oas-click', () => form.reset())
+  }
 })
 
 </script>
