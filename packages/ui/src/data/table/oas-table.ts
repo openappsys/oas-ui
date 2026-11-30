@@ -7415,6 +7415,9 @@ function numericCellText(raw: unknown): string | null {
 /** date 列展示文本：时间戳/ISO 串 → YYYY-MM-DD（本地时区）；无法解析回落原样文本 */
 function dateCellText(raw: unknown): string {
   if (raw === null || raw === undefined || raw === '') return String(raw ?? '')
+  // date-only 零补位 ISO 串直接返回：字符串序即时间序；new Date() 会按 UTC 午夜解析、
+  // 本地 getters 在负偏移时区偏一天（America/New_York 实测 2026-03-05 → 2026-03-04）
+  if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw
   const d = raw instanceof Date ? raw : new Date(raw as string | number)
   if (Number.isNaN(d.getTime())) return String(raw)
   const pad = (x: number): string => String(x).padStart(2, '0')

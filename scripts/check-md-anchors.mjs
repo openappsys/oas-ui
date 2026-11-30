@@ -69,26 +69,52 @@ const dead = []
 let checked = 0
 let checkedFiles = 0
 
+/** dist html 缓存（跨页校验复用，避免重复读盘） */
+const distIdsCache = new Map()
+function distIds(htmlFile) {
+  if (!distIdsCache.has(htmlFile)) distIdsCache.set(htmlFile, idsOf(htmlFile))
+  return distIdsCache.get(htmlFile)
+}
+
+/** 站点路径 → dist html：/components/table → dist/components/table.html；/ → dist/index.html */
+function distHtmlForSitePath(sitePath) {
+  let rel = sitePath.replace(/^\//, '').replace(/\/$/, '')
+  if (rel === '') rel = 'index'
+  const candidate = path.join(DIST, `${rel}.html`)
+  return fs.existsSync(candidate) ? candidate : null
+}
+
 for (const md of mdFiles) {
   const html = distHtmlFor(md)
   if (!html) continue // 无对应产物（新页未构建等）——构建后自然覆盖
-  const ids = idsOf(html)
+  const ids = distIds(html)
   const lines = fs.readFileSync(md, 'utf8').split('\n')
   checkedFiles++
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
+    // 页内锚点：](#frag) 与 href="#frag"
     const refs = []
-    for (const m of line.matchAll(/\]\(#([^)\s]+)\)/g)) refs.push(m[1])
-    for (const m of line.matchAll(/href="#([^"]+)"/g)) refs.push(m[1])
-    for (const raw of refs) {
+    for (const m of line.matchAll(/\]\(#([^)\s]+)\)/g)) refs.push({ frag: m[1], target: html })
+    for (const m of line.matchAll(/href="#([^"]+)"/g)) refs.push({ frag: m[1], target: html })
+    // 跨页锚点：](/path#frag) 与 href="/path#frag"（T11 新 guide 的重灾区——标题改名静默断链）
+    for (const m of line.matchAll(/\]\((\/[^)\s]*?)#([^)\s]+)\)/g)) {
+      const target = distHtmlForSitePath(m[1])
+      if (target) refs.push({ frag: m[2], target, crossPage: m[1] })
+    }
+    for (const m of line.matchAll(/href="(\/[^"]*?)#([^"]+)"/g)) {
+      const target = distHtmlForSitePath(m[1])
+      if (target) refs.push({ frag: m[2], target, crossPage: m[1] })
+    }
+    for (const { frag: raw, target, crossPage } of refs) {
       checked++
       const frag = tryDecode(raw)
-      if (ids.has(frag)) continue
+      const targetIds = target === html ? ids : distIds(target)
+      if (targetIds.has(frag)) continue
       dead.push({
         file: path.relative('.', md),
         line: i + 1,
-        frag,
-        suggestion: closest(frag, ids),
+        frag: crossPage ? `${crossPage}#${frag}` : frag,
+        suggestion: closest(frag, targetIds),
       })
     }
   }

@@ -144,7 +144,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 修改整体赋值）+ api 对象懒构造（空数组零运行时开销）：`on` / `off` / `emit`（组件派发通道，短名自动补
 `oas-`，返回 defaultPrevented）/ `props`（property 通道 data/columns/columnKeys/rowClass/rowExpandable/
 spanMethod + attribute 反射状态 sortKey/sortOrder/multiSort/filterValues；`structuralRenderers` 为能力专属
-不暴露）/ `requestUpdate` / `rowKey(row)` / `rowByKey(key)` / `scrollToRow(index)` / `getDisplaySnapshot` /
+不暴露）/ `requestUpdate` / `rowKey(row)` / `rowByKey(key)` / `scrollToRow(key)` / `getDisplaySnapshot` /
 `translateText` / `setCapabilityOptions` / `onCleanup(fn)`。
 
 ### 语义契约（九条）与仲裁（三条）
