@@ -63,6 +63,7 @@ test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 cod
   expect(overflows.body, '.demo-block__body overflow 必须保持 visible（浮层真正所在层）').toBe('visible')
   // 与卡片圆角同源对比（token 调值不误报）：取 block 自身计算圆角做基准
   const blockRadius = await block.evaluate((el) => getComputedStyle(el).borderBottomLeftRadius)
+  expect(blockRadius, '基准非零（block 与 body 同时归零的静默通过缺口）').not.toBe('0px')
   // 收起态（默认）：body 是最后可见分区，方角会顶出卡片圆角边框——必须补下圆角
   const collapsed = await block.evaluate((el) => {
     const cs = getComputedStyle(el.querySelector('.demo-block__body')!)

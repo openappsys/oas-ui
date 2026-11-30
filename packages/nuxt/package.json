@@ -57,7 +57,8 @@
     "@nuxt/kit": "^4.6.4",
     "@nuxt/schema": "^4.6.4",
     "@oas-ui/ssr": "workspace:*",
-    "@oas-ui/theme": "workspace:*"
+    "@oas-ui/theme": "workspace:*",
+    "@oas-ui/ui": "workspace:*"
   },
   "repository": {
     "type": "git",

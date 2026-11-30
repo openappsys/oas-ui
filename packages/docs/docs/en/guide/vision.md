@@ -27,7 +27,7 @@ description: "Foundation: an open-source, framework-agnostic, TypeScript-first g
 | i18n      | Framework-agnostic locale registry (no vue-i18n/react-intl), tree-shakable language packs, Intl.* formatting, RTL support         |
 | Mobile    | Touch/narrow-screen adaptation: touch targets, bottom-sheet mobile hosting, overlay viewport fitting — ready on any device        |
 | Bidi      | Full logical-direction RTL across components (mirrored positioning engine + CSS logical properties) + routine visual audits       |
-| SSR       | DSD snapshot rendering + true hydration (zero-flash shadow reuse) + framework integrations (Nuxt/Next) — SSR works out of the box |
+| SSR       | DSD snapshot rendering + true hydration (zero-flash shadow reuse) + framework integrations (Nuxt/Next adapters with four documented integration paths) |
 | Release   | Semantic versioning, docs site, demos, changelog, tree-shakable                                                                   |
 
 ## Design principles
