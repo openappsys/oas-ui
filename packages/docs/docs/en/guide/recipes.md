@@ -6,6 +6,24 @@ description: "Copy-ready composition patterns: each recipe shows how multiple co
 
 Copy-ready composition patterns: each recipe shows how multiple components form a real business shape.
 
+## Recipe Index
+
+<!-- markdownlint-disable MD051 -->
+<!-- MD051 uses github-slugger, which diverges from VitePress slugs on headings with parentheses / plus signs / colons; anchor truth is validated against dist by pnpm check:md-anchors (zero dead links on this page) -->
+- [Spreadsheet-style Record Editing Form](#spreadsheet-style-record-editing-form) — browse the table → edit in a form → validated write-back
+- [Desktop Address Form](#desktop-address-form) — form + cascader + input assembled by hand; two-level and three-level+email variants
+- [Country Select (with Flags)](#country-select-with-flags) — searchable + groups + filterMethod multi-channel matching
+- [Kanban-driven Task Flow](#kanban-driven-task-flow) — drag in the kanban → status write-back
+- [Gallery View (Cards Grouped by Field)](#gallery-view-cards-grouped-by-field) — grouped cards, no dedicated component
+- [Calendar View (Records Laid Out by Date)](#calendar-view-records-laid-out-by-date) — a date-grouped variant of the gallery
+- [Multi-project Gantt Tree + Resource Project Priority](#multi-project-gantt-tree-resource-project-priority) — one instance, multiple project roots + levelResources
+- [Action Sheet: Mobile Action Menu](#action-sheet-mobile-action-menu) — drawer + list composition, no new component
+- [Terminal Panel: Dark Log + Command Line](#terminal-panel-dark-log-command-line) — log + input composition
+- [Sparklines in Table Cells](#sparklines-in-table-cells-chart-per-cell-without-a-new-component) — draw inside cells via structural-render
+- [AI Conversation: Thinking Fold + Streaming Bubble + Message Actions](#ai-conversation-thinking-fold-streaming-bubble-message-actions) — the full conversation-family pipeline
+- [JSON Formatting Comparison: Tree vs Text](#json-formatting-comparison-tree-vs-text) — json-viewer / diff-viewer composition
+<!-- markdownlint-enable MD051 -->
+
 ## Spreadsheet-style Record Editing Form
 
 **Scenario**: `oas-table` displays structured records with typed columns (badges / progress / dates / checkmarks); clicking a row opens an `oas-form` editing dialog, and validated submissions write back into the table — a complete "browse in table → edit in form" loop.
