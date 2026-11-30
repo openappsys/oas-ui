@@ -1,7 +1,8 @@
-// 文档站页内锚点校验门禁：md 内的页内锚点引用（#frag）必须命中 VitePress 构建产物里的真实 id。
+// 文档站锚点校验门禁：md 内的页内锚点（#frag）与跨页锚点引用必须命中 VitePress 构建产物里的真实 id。
 //
 // 用 dist 做真值（不自己复刻 slug 算法——VitePress 升级时零漂移风险）；需要先 `pnpm build`。
-// 覆盖：packages/docs/docs 下全部 .md 的 `[text](#frag)` 与 `href="#frag"` 引用。
+// 覆盖：packages/docs/docs 下全部 .md 的 `[text](#frag)`、`href="#frag"`、`[text](/path#frag)`、
+// `href="/path#frag"` 与相对 md 链接 `[text](./x.md#frag)` / `](../x.md#frag)`。
 // 已知边界：markdownlint MD051（github-slugger）与 VitePress slug 在含 `/`、全角括号标题上存在
 // 算法分歧——受影响的存量行已按 dist 实测豁免（MD051 disable 注释），本门禁为这些行兜底真死链。
 import fs from 'node:fs'
@@ -76,9 +77,12 @@ function distIds(htmlFile) {
   return distIdsCache.get(htmlFile)
 }
 
-/** 站点路径 → dist html：/components/table → dist/components/table.html；/ → dist/index.html */
+/** 站点路径 → dist html：/components/table → dist/components/table.html；/ → dist/index.html；.html 后缀容错 */
 function distHtmlForSitePath(sitePath) {
-  let rel = sitePath.replace(/^\//, '').replace(/\/$/, '')
+  let rel = sitePath
+    .replace(/^\//, '')
+    .replace(/\/$/, '')
+    .replace(/\.html$/, '')
   if (rel === '') rel = 'index'
   const candidate = path.join(DIST, `${rel}.html`)
   return fs.existsSync(candidate) ? candidate : null
@@ -105,6 +109,11 @@ for (const md of mdFiles) {
       const target = distHtmlForSitePath(m[1])
       if (target) refs.push({ frag: m[2], target, crossPage: m[1] })
     }
+    // 相对 md 跨页锚点：](./x.md#frag) /](../x.md#frag)——按当前 md 所在目录解析
+    for (const m of line.matchAll(/\]\((\.{1,2}\/[^)\s]*?\.md)#([^)\s]+)\)/g)) {
+      const target = distHtmlFor(path.join(path.dirname(md), m[1]))
+      if (target) refs.push({ frag: m[2], target, crossPage: m[1] })
+    }
     for (const { frag: raw, target, crossPage } of refs) {
       checked++
       const frag = tryDecode(raw)
@@ -113,7 +122,7 @@ for (const md of mdFiles) {
       dead.push({
         file: path.relative('.', md),
         line: i + 1,
-        frag: crossPage ? `${crossPage}#${frag}` : frag,
+        display: crossPage ? `${crossPage}#${frag}` : `#${frag}`,
         suggestion: closest(frag, targetIds),
       })
     }
@@ -121,11 +130,11 @@ for (const md of mdFiles) {
 }
 
 if (dead.length > 0) {
-  console.error(`[check:md-anchors] 页内锚点死链 ${dead.length} 处（共检查 ${checkedFiles} 页 / ${checked} 个引用）：`)
+  console.error(`[check:md-anchors] 锚点死链 ${dead.length} 处（共检查 ${checkedFiles} 页 / ${checked} 个引用）：`)
   for (const d of dead) {
     const hint = d.suggestion ? `，最接近的真实 id：${d.suggestion}` : '，dist 中无相近 id'
-    console.error(`  ✗ ${d.file}:${d.line} → #${d.frag}${hint}`)
+    console.error(`  ✗ ${d.file}:${d.line} → ${d.display}${hint}`)
   }
   process.exit(1)
 }
-console.log(`[check:md-anchors] 页内锚点校验通过：${checkedFiles} 页 / ${checked} 个引用，死链 0`)
+console.log(`[check:md-anchors] 锚点校验通过：${checkedFiles} 页 / ${checked} 个引用，死链 0`)
