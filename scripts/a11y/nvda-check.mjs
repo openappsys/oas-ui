@@ -15,15 +15,19 @@
  *   - 首次运行 Windows 防火墙会弹窗请求 NVDA 联网（guidepup 走本地 socket 通信）——
  *     必须点「允许访问」，否则 NVDA 只能读到系统对话框、读不到浏览器
  *
- * 断言口径：全部基于朗读**日志**（不是 lastSpokenPhrase——动作会覆盖它），且同时接受
- * 中英播报（NVDA 界面语言随系统）。关键语义必须出现：角色、状态、错误文案、表格维度。
+ * 断言口径：**命令式驱动**——用 NVDA 的 report 命令（reportCurrentFocus / moveToNextTable 等）
+ * 主动取当前焦点/表格语义，settle 等待播报完成后读 `lastSpokenPhrase()`。
+ * 为什么不是读日志增量：NVDA 只响应命令，页面加载不会自己读，`spokenPhraseLog` 在这种驱动方式下
+ * 根本不增长（早期版本用日志切片断言，实测永远为空，属假绿）。命令会覆盖 lastSpokenPhrase，
+ * 所以每段必须「一条命令 + 一次读取」，不能连发命令再读。
+ * 播报语言随系统（中英混合），断言同时接受中英；关键语义必须出现：名称、角色、状态、错误文案、表格维度。
  *
  * 覆盖场景（与 issue #2 a11y 承诺对账）：
- *   ① button   名称 + 角色 + 聚焦状态
+ *   ① button   名称（Chromium 可访问性树真值）+ 角色 + 聚焦状态（NVDA 播报）
  *   ② modal    visible 驱动打开 → 焦点陷阱生效（activeElement 进入对话框、焦点落在内部按钮）
- *   ③ form     空提交后聚焦无效字段 → 内层 aria-invalid（status 通道转发）触发「无效」播报
+ *   ③ form     空提交后聚焦无效字段 → 内层 aria-invalid（status 通道转发）触发「无效/错误的输入」播报
  *   ④ table    moveToNextTable：表格角色 + 行列维度 + 当前格列名
- *   ⑤ checkbox 勾选状态切换播报
+ *   ⑤ checkbox 勾选状态切换播报（方向由 DOM checked 真值佐证）
  */
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
@@ -36,17 +40,27 @@ const args = process.argv.slice(2)
 const baseIdx = args.indexOf('--base')
 const BASE = baseIdx >= 0 ? args[baseIdx + 1] : 'http://localhost:4204'
 
-/** 用 Win32 API 按标题激活浏览器窗口（Playwright bringToFront 在 Windows 上不保证 OS 前台） */
-function activateByTitle(match) {
+/**
+ * 用 Win32 API 把目标标题的浏览器窗口拉到 OS 前台，并**回读前台窗口标题**做校验。
+ * 为什么需要：Playwright 的 bringToFront 在 Windows 上不保证 OS 前台；而 SetForegroundWindow
+ * 会被系统前台锁拒绝（实测某次运行前台停在 Windows 搜索框，NVDA 读的全是系统搜索框——
+ * 5 个场景集体假失败）。所以这里「激活 → 回读 → 由调用方重试」，拿不到前台就明确报环境问题，
+ * 不与 a11y 断言失败混为一谈。
+ * @returns 激活后真实的前台窗口标题（激活失败时可能仍是别的窗口）
+ */
+function activateWindow(match) {
   const ps = [
     'Add-Type @"',
     'using System;using System.Runtime.InteropServices;using System.Text;',
     'public class Win {',
     '  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);',
     '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int n);',
+    '  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);',
     '  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l);',
     '  [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);',
     '  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);',
+    '  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();',
+    '  [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);',
     '  public delegate bool EnumWindowsProc(IntPtr h, IntPtr l);',
     '}',
     '"@',
@@ -58,13 +72,42 @@ function activateByTitle(match) {
     "  if ($sb.ToString() -match '" + match + "') { $script:found = $h; return $false }",
     '  return $true',
     '}, [IntPtr]::Zero) | Out-Null',
-    'if ($script:found -eq [IntPtr]::Zero) { exit 1 }',
+    'if ($script:found -eq [IntPtr]::Zero) { Write-Output "NOTFOUND"; exit 0 }',
     '[void][Win]::ShowWindow($script:found, 9)',
+    '[void][Win]::BringWindowToTop($script:found)',
     '[void][Win]::SetForegroundWindow($script:found)',
+    // 前台锁兜底：按 PID 走 WScript.Shell.AppActivate（经典绕法）
+    '$fg = [Win]::GetForegroundWindow()',
+    'if ($fg -ne $script:found) {',
+    '  $pid2 = 0',
+    '  [void][Win]::GetWindowThreadProcessId($script:found, [ref]$pid2)',
+    '  try { (New-Object -ComObject WScript.Shell).AppActivate($pid2) | Out-Null } catch {}',
+    '}',
+    'Start-Sleep -Milliseconds 150',
+    '$fg2 = [Win]::GetForegroundWindow()',
+    '$sb2 = New-Object System.Text.StringBuilder 512',
+    '[void][Win]::GetWindowText($fg2, $sb2, 512)',
+    'Write-Output $sb2.ToString()',
   ].join('\n')
-  execSync(`powershell -NoProfile -EncodedCommand ${Buffer.from(ps, 'utf16le').toString('base64')}`, {
-    stdio: 'ignore',
-  })
+  try {
+    return execSync(`powershell -NoProfile -EncodedCommand ${Buffer.from(ps, 'utf16le').toString('base64')}`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return ''
+  }
+}
+
+/** 激活并校验前台（最多 3 次）；返回 null 表示环境未就绪 */
+async function ensureForeground(expected) {
+  let last = ''
+  for (let i = 0; i < 3; i++) {
+    last = activateWindow(expected)
+    if (last.includes(expected)) return last
+    await new Promise((r) => setTimeout(r, 400))
+  }
+  return null
 }
 
 const results = []
@@ -89,8 +132,6 @@ async function main() {
   const browser = await chromium.launch({ headless: false, args: ['--force-renderer-accessibility'] })
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
 
-  const phrases = async () => (await nvda.spokenPhraseLog()).filter((p) => p && p.trim())
-  const since = async (mark) => (await phrases()).slice(mark)
   const command = async (name, settleMs = 600) => {
     await nvda.perform(NVDAKeyCodeCommands[name])
     await new Promise((r) => setTimeout(r, settleMs))
@@ -101,28 +142,40 @@ async function main() {
   async function open(path) {
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' })
     await page.waitForTimeout(600)
-    activateByTitle('OAS-UI')
-    await page.waitForTimeout(600)
-    return (await phrases()).length
+    // 用页面标题（形如 "Button | OAS-UI"）精确匹配本次 Playwright 窗口，
+    // 避免同机多开浏览器时激活到别人的窗口
+    const title = await page.title()
+    const fg = await ensureForeground(title.includes('OAS-UI') ? title : 'OAS-UI')
+    if (!fg) {
+      throw new Error(
+        `浏览器未到 OS 前台（前台窗口停在「${activateWindow(title) || '未知'}」）——环境未就绪，本次读数不可信；` +
+          '请关闭抢焦点的窗口（如 Windows 搜索/开始菜单）后重跑',
+      )
+    }
+    await page.waitForTimeout(400)
   }
 
   try {
-    // ① button：名称 + 角色 + 聚焦状态
-    let mark = await open('/en/components/button.html')
+    // ① button：名称（Chromium 可访问性树真值）+ 角色 + 聚焦状态（NVDA 播报）
+    await open('/en/components/button.html')
     await page.evaluate(() => {
       const btn = [...document.querySelectorAll('oas-button')].find((b) => b.getAttribute('type') === 'primary')
       btn?.focus()
     })
     await page.waitForTimeout(700)
+    // 名称不能只靠 NVDA 的一句话：reportCurrentFocus 有时只报角色+状态。
+    // 名称以浏览器可访问性树为准（ariaSnapshot 输出形如 `- button "Primary"`）。
+    const snapshot = await page.locator('oas-button[type="primary"]').first().ariaSnapshot()
+    const nameOk = /button\s+"([^"]+)"/.test(snapshot) && !/button\s+""/.test(snapshot)
     const buttonFocus = await command('reportCurrentFocus')
     record(
       'button：名称/角色/聚焦播报',
-      /按钮|button/i.test(buttonFocus) && /focused|已聚焦/i.test(buttonFocus),
-      `实际「${buttonFocus}」`,
+      nameOk && /按钮|button/i.test(buttonFocus) && /focused|已聚焦/i.test(buttonFocus),
+      `可访问性树「${snapshot.replace(/\s+/g, ' ').trim()}」，NVDA「${buttonFocus}」`,
     )
 
     // ② modal：受控属性是 visible（不是 open）；打开后焦点入内（落在对话框内按钮上即证焦点陷阱生效）
-    mark = await open('/en/components/modal.html')
+    await open('/en/components/modal.html')
     const modalState = await page.evaluate(async () => {
       const modal = document.querySelector('oas-modal')
       modal?.setAttribute('visible', '')
@@ -138,7 +191,7 @@ async function main() {
     )
 
     // ③ form：空提交后聚焦无效字段——内层控件 aria-invalid 经 status 通道落地，NVDA 播报「无效」
-    mark = await open('/en/components/form.html')
+    await open('/en/components/form.html')
     const formErr = await page.evaluate(async () => {
       const form = document.getElementById('form-phone-email')
       form?.submit()
@@ -159,7 +212,7 @@ async function main() {
     )
 
     // ④ table：moveToNextTable 朗读表格角色 + 行列维度 + 当前格列名
-    mark = await open('/en/components/table.html')
+    await open('/en/components/table.html')
     await page.evaluate(() => {
       const t = document.querySelector('oas-table')
       const scroll = t?.shadowRoot?.querySelector('.table-scroll')
@@ -173,18 +226,34 @@ async function main() {
       `实际「${tableFocus}」`,
     )
 
-    // ⑤ checkbox：切换后状态朗读
-    mark = await open('/en/components/checkbox.html')
-    await page.evaluate(async () => {
+    // ⑤ checkbox：切换前后的状态差分（方向由 DOM checked 真值佐证，播报只证角色与状态被读）
+    await open('/en/components/checkbox.html')
+    const before = await page.evaluate(async () => {
       const box = document.querySelector('oas-checkbox')
       const input = box?.shadowRoot?.querySelector('input')
       input?.focus()
       await new Promise((r) => setTimeout(r, 300))
-      input?.click()
+      return { checked: input?.checked ?? null }
+    })
+    const beforeFocus = await command('reportCurrentFocus', 700)
+    await page.evaluate(() => {
+      const box = document.querySelector('oas-checkbox')
+      box?.shadowRoot?.querySelector('input')?.click()
     })
     await page.waitForTimeout(500)
-    const checkFocus = await command('reportCurrentFocus', 700)
-    record('checkbox：勾选状态朗读', /checked|已勾选|勾选/i.test(checkFocus), `播报「${checkFocus}」`)
+    const after = await page.evaluate(() => {
+      const box = document.querySelector('oas-checkbox')
+      return { checked: box?.shadowRoot?.querySelector('input')?.checked ?? null }
+    })
+    const afterFocus = await command('reportCurrentFocus', 700)
+    record(
+      'checkbox：勾选状态朗读',
+      before.checked !== null &&
+        after.checked === !before.checked &&
+        afterFocus !== beforeFocus &&
+        /复选框|checkbox/i.test(afterFocus),
+      `DOM ${before.checked}→${after.checked}；播报「${beforeFocus}」→「${afterFocus}」`,
+    )
   } finally {
     await browser.close()
     await nvda.stop()
