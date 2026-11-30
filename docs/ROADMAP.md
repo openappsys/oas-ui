@@ -1,10 +1,18 @@
-## 未发布（table 插件机制批）
-
-| **批：table 插件机制（轨二）** | `.plugins` 实例注入（12 成员 Host API / 语义契约九条 / 仲裁三条）+ 示范插件（localStorage 视图状态持久化）+ 单测 17 用例 + e2e 三浏览器 | ✅ 已实现，随下次 minor 发布 |
-
 # OAS-UI Roadmap
 
 版本遵循 SemVer。v1.0.0 为首个正式发布。每个版本 = 一个可独立交付/可试用的里程碑。
+
+## 未发布
+
+| 批次 | 内容 | 状态 |
+| --- | --- | --- |
+| **table 插件机制（轨二）** | .plugins 实例注入（12 成员 Host API / 语义契约九条 / 仲裁三条）+ 示范插件（localStorage 视图状态持久化）+ 单测 17 用例 + e2e 三浏览器 | ✅ 已实现，随下次 minor 发布 |
+| **table 分段计时测量台** | 五模式 × 五段实测（CDP 弱网/CPU 降频档位）+ 公开实测表 + perf:table 脚本 | ✅ 已实现，随下次 minor 发布 |
+| **table 单元格右键菜单** | oas-cell-context 协议（组合制：table 派发事件，宿主以 contextmenu/menu 组合）+ recipe + 键盘可达 | ✅ 已实现，随下次 minor 发布 |
+| **Excel 导入配方** | SheetJS 宿主侧解析配方（xlsx → 列映射 → 灌入 → 校验回显）+ 锚点校验门禁 | ✅ 已实现，随下次 minor 发布 |
+| **边角用例加固** | 11 条高风险边角回归（虚拟滚动×排序/过滤/骤减、列虚拟×编辑、render-chunk×编辑、占位行、树×虚拟、分组×虚拟、编辑校验、windowed 越界、上下文菜单×淘汰） | ✅ 已实现，随下次 minor 发布 |
+| **渲染签名税修复** | `renderSignature()` 排除`data` + 属性边界脏判定——10 万行场景交互 11.8ms→0.13ms（≈24×） | ✅ 已实现，随下次 minor 发布 |
+| **文档叙事补缺** | 《状态管理配方》《数据获取配方》两篇 guide + getting-started 价值区前置 | ✅ 已实现，随下次 minor 发布 |
 
 ## v2.6.9（schema-form V2 与组件完善批）
 
