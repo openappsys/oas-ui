@@ -246,6 +246,40 @@ test.describe('Nuxt fixture', () => {
     expect(problems).toEqual([])
   })
 
+  // 反例固化（issue #2 复核结论）：v-html 承载 DSD 与 Vue 水合本质冲突——该路径不可用。
+  // 本用例锁定「useAsyncData + payload + v-html」写法的真实结局，防文档回退误导：
+  // SSR 响应确实带 DSD（服务端一半是好的），但水合时 Vue 按 payload 重设 innerHTML，
+  // 片段解析不挂载 DSD → 惰性模板残留 + SSR 指纹缺席（客户端全量渲染兜底）。
+  test('反例：v-html 承载 DSD 水合后惰性模板残留、无 SSR 指纹（该路径不可用）', async ({ page, request }) => {
+    // SSR 这一半是好的：响应 HTML 里 DSD 字符串完整（文档解析期本可挂载）
+    const response = await request.get('/vhtml')
+    expect(response.status()).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('shadowrootmode="open"')
+    expect(html).toContain('data-case="vhtml-btn"')
+
+    const problems: string[] = []
+    page.on('pageerror', (error) => problems.push(`[pageerror] ${error.message}`))
+    await page.goto('/vhtml')
+    // 模块内置 client 插件完成注册（app/plugins 已无手写注册文件）
+    await page.waitForFunction(() => !!customElements.get('oas-button'))
+
+    const host = page.locator('[data-case="vhtml-btn"] oas-button')
+    await expect(host).toBeVisible()
+    // 实锤一：DSD <template> 经 innerHTML 重设后残留为惰性节点（fragment 解析永不挂载 DSD）
+    const residue = await page.locator('[data-case="vhtml-btn"] template[shadowrootmode]').count()
+    expect(residue, 'v-html 重设后 DSD 模板应惰性残留（该路径失去 DSD 意义的直接证据）').toBeGreaterThan(0)
+    // 实锤二：shadow 内无 SSR 指纹 meta——真水合未发生，组件走的是客户端全量渲染
+    const hasSsrMeta = await host.evaluate((el) => !!el.shadowRoot?.querySelector('meta[data-oas-ssr]'))
+    expect(hasSsrMeta, 'v-html 路径不得出现真水合（SSR 指纹应缺席）').toBe(false)
+    // 功能由客户端渲染兜底（「可用」仅限于此，SSR 首屏收益全失）——
+    // 按钮文案走 light DOM slot 投影（shadowRoot.textContent 只有样式与 slot 占位，读宿主）
+    await expect
+      .poll(() => host.evaluate((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()))
+      .toContain('反例按钮')
+    expect(problems).toEqual([])
+  })
+
   test('locale 导航 console error/warning 与 pageerror 均为零（Vue 页由上一用例独立覆盖）', async ({ page }) => {
     const problems: string[] = []
     page.on('console', (message) => {
