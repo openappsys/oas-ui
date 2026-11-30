@@ -379,6 +379,13 @@ describe('OASSpin size 任意值', () => {
     el.setAttribute('size', 'large')
     expect(indicator.style.getPropertyValue('aspect-ratio')).toBe('')
     expect(el.hasAttribute('data-fluid')).toBe(false)
+    // % 值切非法值：回落 medium 且三件套路全部清理（用独立非法值——warnedSpinSizes 模块级去重，避免干扰其他用例的计数）
+    el.setAttribute('size', 'calc(100% - 8px)')
+    expect(el.hasAttribute('data-fluid')).toBe(true)
+    el.setAttribute('size', 'fluid-to-invalid')
+    expect(indicator.getAttribute('data-size')).toBe('medium')
+    expect(indicator.style.getPropertyValue('aspect-ratio')).toBe('')
+    expect(el.hasAttribute('data-fluid')).toBe(false)
   })
 
   it('非法值回落 medium 并 console.warn（同值只警一次）', () => {
