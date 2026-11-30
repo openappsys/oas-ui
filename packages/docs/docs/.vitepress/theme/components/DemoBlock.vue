@@ -1,5 +1,5 @@
 <template>
-  <div class="demo-block">
+  <div class="demo-block" :class="{ 'demo-block--collapsed': !show }">
     <div class="demo-block__head">
       <h3 v-if="title">{{ title }}</h3>
       <div v-else>&nbsp;</div>
@@ -198,6 +198,13 @@ async function copy(): Promise<void> {
 }
 .demo-block__body > * {
   max-width: 100%;
+}
+/* 收起态：body 是最后可见分区，方角背景会顶出卡片圆角边框（issue #2 用户截图实锤）。
+   不能靠 .demo-block overflow:hidden 裁（会把 demo 内下拉/浮层一并裁掉），用状态类补下圆角；
+   展开态 body 回到中间分区，下圆角归零（code 区自带下圆角负责收尾）。 */
+.demo-block--collapsed .demo-block__body {
+  border-bottom-left-radius: var(--oas-radius-lg);
+  border-bottom-right-radius: var(--oas-radius-lg);
 }
 .demo-block__code {
   border-top: 1px dashed var(--oas-color-border);
