@@ -197,17 +197,20 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 3. `pnpm release:check:test`
 4. `pnpm test`（全量单测）
 5. `pnpm qa:audit:check`（⚠️ 阈值模式，不是 `qa:audit`——v2.6.5 事故：只跑了非 check 模式，阈值超量在 CI 才暴露）
-6. `pnpm build`
-7. `pnpm typecheck`
-8. `pnpm stats:check`
-9. `pnpm perf:size`
-10. `pnpm perf:browser:selftest`
-11. `pnpm perf:browser:check`
-12. `pnpm api:check`
-13. `pnpm deprecations:test`
-14. `pnpm deprecations:check`
-15. `pnpm ssr:check`
-16. `pnpm llms:check`
+6. `pnpm family-deps:test`
+7. `pnpm family-deps:check`
+8. `pnpm build`
+9. `pnpm check:md-anchors`
+10. `pnpm typecheck`
+11. `pnpm stats:check`
+12. `pnpm perf:size`
+13. `pnpm perf:browser:selftest`
+14. `pnpm perf:browser:check`
+15. `pnpm api:check`
+16. `pnpm deprecations:test`
+17. `pnpm deprecations:check`
+18. `pnpm ssr:check`
+19. `pnpm llms:check`
 
 本地加严（不在 ci.yml 但发布前必查，`pnpm release:rehearse` 已包含）：
 
