@@ -51,12 +51,14 @@ const PAGE_NODE_EXEMPTIONS: Record<string, NodeRuleExemption[]> = {
   ],
 }
 const PAGES = [
-  ...readdirSync(resolve(import.meta.dirname, '../docs/docs/components'))
-    .filter((f) => f.endsWith('.md') && f !== 'index.md')
-    .map((f) => `${basename(f, '.md')}.html`)
-    .filter((html) => !EXCLUDE_PAGES.has(html))
-    .sort()
-    .map((html) => `/components/${html}`),
+  ...['components', 'en/components'].flatMap((dir) =>
+    readdirSync(resolve(import.meta.dirname, '../docs/docs', dir))
+      .filter((f) => f.endsWith('.md') && f !== 'index.md')
+      .map((f) => `${basename(f, '.md')}.html`)
+      .filter((html) => !EXCLUDE_PAGES.has(html))
+      .sort()
+      .map((html) => `/${dir}/${html}`),
+  ),
   // guide 页全量纳入（zh + en 同构，readdirSync 自动收集——新 guide 页默认进 axe 审计，与组件页同机制）：
   // guide 正文就是用户可达的产品文档（安装/主题/配方/FAQ），只扫组件页不扫 guide 是覆盖缺口。
   // 两者是不同目录源：en/guide 与 zh/guide 逐文件同构（同标签同名），违规面与修法完全一致，
@@ -83,15 +85,15 @@ function scopeFor(page: string): string {
 }
 
 /**
- * 基线 / 容差表 key：组件页沿用历史 basename（如 `stepper.html`，171 条既有基线不动）；
- * guide 页 zh（`/guide/x.html`）与 en（`/en/guide/x.html`）的 basename 相同——必须带目录段
- * 消歧（`guide/x.html` / `en/x.html`），否则基线登记相互覆盖、totals 与逐页求和脱节
- * （实测：en 覆盖 zh 后 mismatch = zh 各页计数，生成自校验直接红灯）。
+ * 基线 / 容差表 key：zh 组件页沿用历史 basename（如 `stepper.html`，既有基线不动）；en 组件页
+ * （`/en/components/x.html`）与 zh 同名——必须带 `en/` 前缀消歧（`en/x.html`）。guide 页 zh
+ * （`/guide/x.html`）与 en（`/en/guide/x.html`）同理必须带目录段，否则基线登记相互覆盖、
+ * totals 与逐页求和脱节（实测：en 覆盖 zh 后 mismatch = zh 各页计数，生成自校验直接红灯）。
  */
 function baselineKey(page: string): string {
   const base = basename(page)
-  if (!page.includes('/guide/')) return base
-  return page.startsWith('/en/') ? `en/${base}` : `guide/${base}`
+  if (page.includes('/guide/')) return page.startsWith('/en/') ? `en/${base}` : `guide/${base}`
+  return page.startsWith('/en/') ? `en/${base}` : base
 }
 
 // ---------- 页覆盖校验：数据驱动（生成时扫描快照 + 当前扫描域双向对账，不硬编码任何实测页数） ----------
