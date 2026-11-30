@@ -129,6 +129,16 @@ for (const md of mdFiles) {
   }
 }
 
+// fail-closed 下限：引用数显著低于预期 = 提取正则退化（静默少检比误报更危险）。
+// 当前全站 76 个引用，留 ~8% 余量；正常删链接不会触线，正则坏掉会。
+const MIN_REFS = 70
+if (checked < MIN_REFS) {
+  console.error(
+    `[check:md-anchors] 引用计数 ${checked} 低于下限 ${MIN_REFS}——锚点提取可能已退化（正则/目录漂移），按失败处理`,
+  )
+  process.exit(1)
+}
+
 if (dead.length > 0) {
   console.error(`[check:md-anchors] 锚点死链 ${dead.length} 处（共检查 ${checkedFiles} 页 / ${checked} 个引用）：`)
   for (const d of dead) {
