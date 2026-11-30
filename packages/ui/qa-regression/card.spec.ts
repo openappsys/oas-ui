@@ -266,6 +266,30 @@ test('card orientation=horizontal：属性存活 + 横向布局规则在位（�
   expect(r.coverInMain, '封面在内容列外（左置兄弟）').toBe(true)
 })
 
+test('card horizontal × 外部拉伸：封面列填满宿主全高 + 宿主圆角裁切（issue 回归）', async ({ page }) => {
+  await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-card[orientation="horizontal"]')
+  // 文档 demo 的 grid 双卡（横向 + 纵向对照）天然是拉伸场景：纵向卡更高，横向宿主被 grid 撑高
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('oas-card[orientation="horizontal"]')!
+    const host = el.getBoundingClientRect()
+    const cover = el.shadowRoot!.querySelector('.cover')!.getBoundingClientRect()
+    return {
+      hostH: host.height,
+      coverH: cover.height,
+      hostOverflow: getComputedStyle(el).overflow,
+      coverTop: cover.top,
+      hostTop: host.top,
+      coverLeft: cover.left,
+      hostLeft: host.left,
+    }
+  })
+  expect(r.hostOverflow, '宿主 overflow:hidden（圆角裁切方角封面）').toBe('hidden')
+  expect(Math.abs(r.coverH - (r.hostH - 2)), '封面列填满宿主内容高（上下各 1px 边框）').toBeLessThanOrEqual(2)
+  expect(r.coverTop, '封面上缘不越出宿主').toBeGreaterThanOrEqual(r.hostTop - 0.5)
+  expect(r.coverLeft, '封面左缘不越出宿主').toBeGreaterThanOrEqual(r.hostLeft - 0.5)
+})
+
 test('card density=compact：属性存活 + 内边距/分区间距实际收紧（计算样式，非仅 CSS 契约）', async ({ page }) => {
   // 曾现风险：纯 CSS 属性被 Vue 剥离、或规则只在样式表却不生效——用计算样式对照默认档验证
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })

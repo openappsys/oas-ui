@@ -281,11 +281,27 @@ const STYLE = `
   flex: 1;
   min-width: 0;
 }
+:host([orientation='horizontal']) {
+  /* 封面列贴齐宿主圆角：内层 .card 的 overflow 裁切是方角（无圆角），不裁会盖住 host 圆角；
+     改 flex 列布局让内容链填满宿主——被外部（grid/flex）拉伸时高度对百分比不可见，
+     height:100% 会落空（grid 拉伸不产生确定高度） */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+:host([orientation='horizontal']) .card-link {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 :host([orientation='horizontal']) .card {
   display: flex;
   flex-direction: row;
   align-items: stretch;
   overflow: hidden;
+  flex: 1;
+  min-height: 0;
 }
 :host([orientation='horizontal']) .cover {
   width: 40%;
