@@ -91,6 +91,12 @@ const STYLE = `
   border-radius: 50%;
   animation: oas-spin-rotate var(--oas-spin-duration, 0.8s) linear infinite;
 }
+/* 百分比/calc 尺寸（data-fluid）：.wrap 与 .body 都撑满宿主宽度，给 % 一个确定基准——
+   否则 inline-block/inline-flex 收缩包裹会让 % 解析到提示文案宽度而非宿主宽（「填满容器」落空） */
+:host([data-fluid]) .wrap,
+:host([data-fluid]) .body {
+  width: 100%;
+}
 /* inherit-color：指示色继承宿主文字色（属性级开关，优先于变量开口） */
 :host([inherit-color]) .wrap .indicator {
   border-top-color: currentcolor;
@@ -441,17 +447,32 @@ export class OASSpin extends OASElement {
       indicator.setAttribute('data-size', 'medium')
       indicator.style.removeProperty('width')
       indicator.style.removeProperty('height')
+      indicator.style.removeProperty('aspect-ratio')
+      this.removeAttribute('data-fluid')
       return
     }
     if (parsed.kind === 'tier') {
       indicator.setAttribute('data-size', parsed.value)
       indicator.style.removeProperty('width')
       indicator.style.removeProperty('height')
+      indicator.style.removeProperty('aspect-ratio')
+      this.removeAttribute('data-fluid')
       return
     }
     indicator.setAttribute('data-size', 'custom')
     indicator.style.setProperty('width', parsed.value)
-    indicator.style.setProperty('height', parsed.value)
+    if (parsed.value.includes('%')) {
+      // 含百分比的 calc/百分比值：① height 百分比在 auto 高度宿主下不可解析（塌缩成内容高、
+      // 圆形指示器被拉成斜线伪影）——height 置 auto 覆盖样式表定高，用 aspect-ratio 从宽度派生正圆；
+      // ② % 基准是 shrink-wrap 的 .body（会解析到提示文案宽度）——打 data-fluid 让 .body 撑满宿主
+      indicator.style.setProperty('height', 'auto')
+      indicator.style.setProperty('aspect-ratio', '1 / 1')
+      this.setAttribute('data-fluid', '')
+    } else {
+      indicator.style.setProperty('height', parsed.value)
+      indicator.style.removeProperty('aspect-ratio')
+      this.removeAttribute('data-fluid')
+    }
   }
 
   /** 插槽变化同步（默认插槽影响 empty 态、tip/icon 插槽影响文案与形态）；注册 timer 清理 */

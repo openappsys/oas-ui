@@ -194,6 +194,31 @@ test('spin size 任意值与读屏文本、reduced-motion 降级', async ({ page
   expect(reduced).toBe('none')
 })
 
+test('spin 百分比/calc 尺寸保持正圆且填满容器（斜线伪影回归）', async ({ page }) => {
+  await page.goto('/components/spin.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-spin')
+  const r = await page.evaluate(() => {
+    const el = document.createElement('oas-spin')
+    el.setAttribute('size', 'calc(100% - 8px)')
+    el.style.width = '220px'
+    document.body.appendChild(el)
+    const ind = el.shadowRoot!.querySelector('[part="indicator"]') as HTMLElement
+    const rect = ind.getBoundingClientRect()
+    const out = {
+      // 旋转中的正圆 bbox 恒方（w=h），边长随相位变——方形判定用 bbox，尺寸判定用计算样式
+      bboxW: rect.width,
+      bboxH: rect.height,
+      computedW: Number.parseFloat(getComputedStyle(ind).width),
+      fluid: el.hasAttribute('data-fluid'),
+    }
+    el.remove()
+    return out
+  })
+  expect(r.fluid, '百分比尺寸打 data-fluid（.body 撑满宿主给 % 确定基准）').toBe(true)
+  expect(Math.abs(r.bboxW - r.bboxH), '正圆：bbox 宽高相等（旋转任意相位）').toBeLessThanOrEqual(2)
+  expect(r.computedW, '填满容器：计算宽 ≈ 宿主 220 - 8').toBeGreaterThanOrEqual(200)
+})
+
 test('spin show-overlay=false 与命令式 fullscreen 句柄', async ({ page }) => {
   await page.goto('/components/spin.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-spin')
