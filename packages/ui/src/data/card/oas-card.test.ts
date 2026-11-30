@@ -406,6 +406,128 @@ describe('OASCard', () => {
     })
   })
 
+  describe('type 语义状态变体', () => {
+    /** 主题 token 落到文档根上，happy-dom 才能把 var() 解析成可断言的颜色值 */
+    const TOKENS: Record<string, string> = {
+      '--oas-color-bg': '#ffffff',
+      '--oas-color-border': '#e4e4e7',
+      '--oas-color-primary': '#0b6cff',
+      '--oas-color-success': '#16a34a',
+      '--oas-color-warning': '#d97706',
+      '--oas-color-danger': '#dc2626',
+      '--oas-color-info-text': '#0e7490',
+    }
+    const setTokens = () => {
+      for (const [k, v] of Object.entries(TOKENS)) document.documentElement.style.setProperty(k, v)
+    }
+    const clearTokens = () => {
+      for (const k of Object.keys(TOKENS)) document.documentElement.style.removeProperty(k)
+    }
+    const styleOf = (el: OASCard) => el.shadowRoot!.querySelector('style')!.textContent!
+
+    it('type 进 observedAttributes（API 扫描发现通道）', () => {
+      expect(OASCard.observedAttributes).toContain('type')
+    })
+
+    it('CSS 契约：4 档各自 6% 语义混底 + 语义色描边（与选中态 6% 混底同口径）', () => {
+      const css = styleOf(mount())
+      const expectRule = (type: string, token: string) => {
+        const re = new RegExp(
+          `:host\\(\\[type="${type}"\\]\\)\\s*\\{[^}]*background:\\s*color-mix\\(in srgb, var\\(${token}\\) 6%, var\\(--oas-color-bg\\)\\)[^}]*border-color:\\s*var\\(${token}\\)`,
+        )
+        expect(css, `${type} 档混底与描边都走 ${token}`).toMatch(re)
+      }
+      expectRule('success', '--oas-color-success')
+      expectRule('warning', '--oas-color-warning')
+      expectRule('danger', '--oas-color-danger')
+      // info 无本色 token：主题以 --oas-color-info-text 为本色锚
+      expectRule('info', '--oas-color-info-text')
+    })
+
+    it('计算样式：4 档描边取对应语义色（var 解析后的实际值）', () => {
+      setTokens()
+      try {
+        const cases: Array<[string, string]> = [
+          ['success', TOKENS['--oas-color-success']!],
+          ['warning', TOKENS['--oas-color-warning']!],
+          ['danger', TOKENS['--oas-color-danger']!],
+          ['info', TOKENS['--oas-color-info-text']!],
+        ]
+        for (const [type, color] of cases) {
+          const el = mount({ type })
+          expect(getComputedStyle(el).borderTopColor, `type=${type} 描边应为语义色`).toBe(color)
+          el.remove()
+        }
+      } finally {
+        clearTokens()
+      }
+    })
+
+    it('缺省零漂移：无 type 时底色与描边仍是通用 token（background=bg / border=border）', () => {
+      setTokens()
+      try {
+        const el = mount()
+        const cs = getComputedStyle(el)
+        expect(cs.backgroundColor).toBe(TOKENS['--oas-color-bg'])
+        expect(cs.borderTopColor).toBe(TOKENS['--oas-color-border'])
+        // 宿主属性面不变：不写 data-* 之类派生标记
+        expect(el.hasAttribute('type')).toBe(false)
+        expect(el.hasAttribute('data-type')).toBe(false)
+      } finally {
+        clearTokens()
+      }
+    })
+
+    it('非法值静默按缺席：不命中任何语义规则（描边回落通用 border token、无告警）', () => {
+      setTokens()
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const el = mount({ type: 'weird' })
+        expect(getComputedStyle(el).borderTopColor).toBe(TOKENS['--oas-color-border'])
+        expect(warn).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+        clearTokens()
+      }
+    })
+
+    it('与 selected 叠加：选中态规则在 type 之后且特异性更高（选中描边 primary 优先）', () => {
+      const css = styleOf(mount({ selectable: '', selected: '' }))
+      // lastIndexOf：注释里也提到该选择器，真实规则在样式表靠后
+      const selectedIdx = css.lastIndexOf(':host([selectable][selected])')
+      const typeIdx = css.indexOf(':host([type="danger"])')
+      expect(selectedIdx, '选中态规则存在').toBeGreaterThan(-1)
+      expect(typeIdx, '语义规则存在').toBeGreaterThan(-1)
+      expect(selectedIdx, '选中态（交互态）声明在语义态之后').toBeGreaterThan(typeIdx)
+      // 选中规则自身只消费 primary：语义色不参与选中描边
+      const selectedRule = css.slice(selectedIdx, css.indexOf('}', selectedIdx))
+      expect(selectedRule).toContain('var(--oas-color-primary)')
+      expect(selectedRule).not.toContain('--oas-color-danger')
+    })
+
+    it('计算样式：type=danger + selectable + selected 叠加时描边为 primary（选中优先）', () => {
+      setTokens()
+      try {
+        const el = mount({ type: 'danger', selectable: '', selected: '' })
+        expect(getComputedStyle(el).borderTopColor).toBe(TOKENS['--oas-color-primary'])
+      } finally {
+        clearTokens()
+      }
+    })
+
+    it('与 variant="borderless" 叠加：语义规则只改描边色、不重开描边（无边框形态保持无框）', () => {
+      const css = styleOf(mount({ type: 'success', variant: 'borderless' }))
+      // borderless 走 border 简写归零；语义规则只声明 border-color（无宽度/style 声明）
+      expect(css).toMatch(/:host\(\[variant="borderless"\]\)\s*\{[^}]*border:\s*none/)
+      for (const type of ['success', 'warning', 'danger', 'info']) {
+        const start = css.indexOf(`:host([type="${type}"])`)
+        const rule = css.slice(start, css.indexOf('}', start))
+        expect(rule, `${type} 档只改描边色（不重开描边宽度）`).toContain('border-color:')
+        expect(rule.replace(/border-color:/g, ''), `${type} 档不含 border 简写`).not.toMatch(/(^|[^-\w])border:/)
+      }
+    })
+  })
+
   describe('footer 底条', () => {
     it('slot="footer" 有内容时显示，无内容隐藏', () => {
       const el = mount({}, '<p slot="footer">底条说明</p><p>正文</p>')

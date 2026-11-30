@@ -18,6 +18,28 @@ const STYLE = `
 :host([variant="borderless"]) {
   border: none;
 }
+/* 语义状态变体（type）：语义色 6% 混底 + 语义色描边——与选中态的 6% 混底惯例同一口径，
+   全走语义 token（dark/high-contrast 随主题档自动换值）。纯 CSS 消费（:host([type="..."])）：
+   零 JS、SSR 快照安全；非法值不命中任何规则 → 自然按缺席处理（不告警，与 card 宽松口径一致）。
+   文字色不随语义改（语义不由颜色单独承载，宿主需配合标题/图标文案表达）。
+   位置在选中态规则之前，且 :host([selectable][selected]) 特异性更高 → 选中（交互态）优先。 */
+:host([type="success"]) {
+  background: color-mix(in srgb, var(--oas-color-success) 6%, var(--oas-color-bg));
+  border-color: var(--oas-color-success);
+}
+:host([type="warning"]) {
+  background: color-mix(in srgb, var(--oas-color-warning) 6%, var(--oas-color-bg));
+  border-color: var(--oas-color-warning);
+}
+:host([type="danger"]) {
+  background: color-mix(in srgb, var(--oas-color-danger) 6%, var(--oas-color-bg));
+  border-color: var(--oas-color-danger);
+}
+/* info 无本色 token（主题里 --oas-color-info-text 即 info 的本色锚），故取 -text 档 */
+:host([type="info"]) {
+  background: color-mix(in srgb, var(--oas-color-info-text) 6%, var(--oas-color-bg));
+  border-color: var(--oas-color-info-text);
+}
 /* 链接卡：内部锚点做整卡包装，透明化锚点自身样式；有 href 时才呈现手型 */
 .card-link {
   display: block;
@@ -433,7 +455,7 @@ export class OASCard extends OASElement {
   }
 
   static override get observedAttributes(): string[] {
-    // size / density / variant / header-bordered 为纯 CSS 属性（:host([..]) 选择器驱动）；
+    // size / density / variant / header-bordered / type 为纯 CSS 属性（:host([..]) 选择器驱动）；
     // 仍进观察列表——API 扫描以观察列表为发现通道，且变更时重渲染无副作用
     return [
       'title',
@@ -445,6 +467,7 @@ export class OASCard extends OASElement {
       'size',
       'density',
       'variant',
+      'type',
       'header-bordered',
       'shadow',
       'href',
