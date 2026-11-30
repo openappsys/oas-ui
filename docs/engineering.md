@@ -15,7 +15,7 @@
 | 单测     | Vitest + happy-dom                    | 属性映射、事件派发、state 转移、边界态（disabled/empty/loading）、受控/非受控 | `pnpm test`                         |
 | 行为测试 | Vitest + happy-dom                    | 键盘导航、焦点陷阱、浮层定位、表单校验                                        | `pnpm test`                         |
 | 视觉回归 | Playwright（chromium + firefox 抽样） | 每组件各状态 light/dark 截图基线                                              | `pnpm test:e2e`                     |
-| 无障碍   | Playwright + axe-core                 | 键盘流 + ARIA + 无违规断言                                                    | `pnpm test:e2e`                     |
+| 无障碍   | Playwright + axe-core + NVDA（本地）  | 键盘流 + ARIA + 无违规断言 + 真实读屏朗读断言（`pnpm a11y:nvda`，opt-in，本地需 NVDA） | `pnpm test:e2e`                     |
 | 互操作   | playground                            | React / Vue 宿主事件/属性桥接                                                 | `packages/playground` 手动 dev 验证 |
 
 **命名约定**：组件单测 `packages/ui/src/<组>/<组件>/oas-xxx.test.ts`（Vitest + happy-dom）；e2e spec 集中在 `packages/ui/*.spec.ts`，按职责命名：`a11y.spec.ts`（axe 审计 + 感知对比度门禁）、`smoke.spec.ts`（全页渲染无 JS 错误/告警）、`console-sweep.spec.ts`（每页 console 零告警零报错门禁）、`qa-regression/`（历次复核缺陷固化回归，按组件一文件：`qa-regression/<组件>.spec.ts`，跨组件/全局场景进 `misc.spec.ts`，共享工具在 `helpers.ts`；覆盖选中态可见性/纵向布局/圆角合并/hover 可读性/addon 属性存活/点击不滚动/demo 事件反馈）、`dark.spec.ts`（暗色冒烟）、`demo.spec.ts`/`code.spec.ts`（demo 渲染与示例代码）、`interaction.spec.ts`/`onoas*.spec.ts`（交互/事件绑定）、`visual.spec.ts`（全页截图）。qa-regression 按组件拆文件是 Playwright 文件级并行的要求：单巨石文件只能独占一个 worker 串行执行，拆开后多 worker 真并行。DSD 验收 spec 例外地在 `packages/ssr/ssr-dsd.spec.ts`：渲染器在 ssr 侧、被验组件库在 ui 侧，依赖方向为 ssr → ui，放 ui 会形成构建环；Playwright 的 `testDir` 为 `packages/`，该 spec 同样进 chromium 全量（firefox 抽样面不变）。
