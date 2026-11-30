@@ -93,7 +93,7 @@ const html = await renderToString('oas-button', { type: 'primary', size: 'large'
 
 ### Nuxt（推荐：`@oas-ui/nuxt` 插件）
 
-安装并注册 module 后即开箱即用：
+安装并注册 module 完成的是「接线」，不等于开箱即用的 DSD——能拿到多少 SSR 收益取决于页面接法（见下方接法表）：
 
 ```bash
 pnpm add @oas-ui/nuxt @oas-ui/ssr @oas-ui/theme
@@ -106,11 +106,12 @@ export default defineNuxtConfig({
 })
 ```
 
-插件自动完成三件事：
+插件自动完成四件事：
 
 - **Vue isCustomElement**：`vite:extendConfig` 钩子把 `oas-*` 前缀注册进 `compilerOptions.isCustomElement`（与既有配置合并，支持函数 / RegExp / 布尔），Vue 不再把 `oas-*` 当组件解析、不再告警
 - **theme CSS 注入**：`@oas-ui/theme` 自动追加到 `nuxt.options.css`（DSD 快照引用的 `--oas-*` token 全局可用）；可用 `oasUi: { theme: false }` 关闭或传自定义 CSS 入口替换
-- **SSR helper**：`renderOasToString` / `useOasRender` 自动导入（来自 `@oas-ui/nuxt/ssr`），server/api 与 server components 免 import 直接调用；也可显式 `import { renderOasToString } from '@oas-ui/nuxt/ssr'`
+- **SSR helper 自动导入（server-only）**：`renderOasToString` / `useOasRender` 自动导入（来自 `@oas-ui/nuxt/ssr`，经 `addServerImports` 注入），`server/api` 与 Nitro 路由可直接调用；**Vue server components 不在自动导入覆盖范围**（那里调用会报未定义，需显式 import）
+- **客户端组件注册**：内置 `.client` 插件在应用挂载前 `import('@oas-ui/ui')` 完成全量注册——模板直写 `<oas-*>` 即可 upgrade（对齐 `@oas-ui/next` 的注册时机） 直接调用；也可显式 `import { renderOasToString } from '@oas-ui/nuxt/ssr'`
 
 ```ts
 // server/api/ssr-demo.ts（renderOasToString 已自动导入，无需 import）
@@ -124,6 +125,17 @@ export default defineEventHandler(async () => {
 ```
 
 页面侧把该 HTML 合入服务端渲染输出流，浏览器解析即呈现结构；客户端 upgrade 按上文「客户端专属」方式接入（页面 `onMounted` 后动态 import 组件库入口）。
+
+#### Nuxt 接法对照（决定 DSD 收益）
+
+| 接法 | 做法 | DSD 收益 |
+| --- | --- | --- |
+| 一 | 模板直写 `<oas-*>` | 无——纯 CSR upgrade（绝大多数页面用这个） |
+| 二 | Nitro 路由原样输出 HTML（不经过 Vue 水合） | **完整**——解析期命中 `shadowrootmode`，客户端注册后真水合、不重建 shadow |
+| 三 | `v-html` + `renderOasToString` | 不可行——与 Vue 水合冲突，残留惰性 `<template shadowrootmode>` 并告警 |
+| 四 | `useAsyncData` + payload | 可行但只剩 CSR 结局（SSR 收益为零） |
+
+接法二必须做 **worker 隔离**：`renderOasToString` 首次调用把 happy-dom 的 `window`/`document`/`HTMLElement` 装到 `globalThis`，与该进程上的 Vue 渲染同进程会互相污染（实测 DSD 请求之后 `/vue` 500）。完整路径与踩坑见文档站 `guide/ssr`；仓库 `packages/ssr/fixtures/nuxt` 是接法二的完整参照。
 
 ### Nuxt（手写接入，底层说明）
 
