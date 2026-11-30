@@ -60,6 +60,8 @@ export const th: LocaleMessages = {
   'knob.valueLabel': 'ปุ่มหมุน',
   'rate.rate': 'การให้คะแนน',
   'form.validationFailed': 'การตรวจสอบไม่ผ่าน',
+  'form.invalidPhone': 'หมายเลขโทรศัพท์ไม่ถูกต้อง',
+  'form.invalidEmail': 'อีเมลไม่ถูกต้อง',
   'tour.skip': 'ข้าม',
   'tour.prev': 'ก่อนหน้า',
   'tour.next': 'ถัดไป',

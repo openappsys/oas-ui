@@ -86,6 +86,8 @@ export const ru: LocaleMessages = {
   'rate.rate': 'Оценка',
   // form (валидация формы)
   'form.validationFailed': 'Проверка не пройдена',
+  'form.invalidPhone': 'Неверный номер телефона',
+  'form.invalidEmail': 'Неверный адрес электронной почты',
   // tour (обзор интерфейса)
   'tour.skip': 'Пропустить',
   'tour.prev': 'Назад',

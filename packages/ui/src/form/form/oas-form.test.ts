@@ -1641,6 +1641,105 @@ describe('OASForm validate-messages 校验文案模板', () => {
   })
 })
 
+describe('OASForm 内置 phone/email 预设规则', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function mountForm(rules: unknown, value = ''): OASForm {
+    const el = new OASForm()
+    el.setAttribute('rules', JSON.stringify(rules))
+    el.innerHTML = `<oas-input name="a" value="${value}"></oas-input>`
+    document.body.appendChild(el)
+    return el
+  }
+
+  function failErrors(el: OASForm): Record<string, string> {
+    let errors: Record<string, string> = {}
+    el.addEventListener('oas-validate-fail', (e) => (errors = (e as CustomEvent).detail.errors))
+    el.submit()
+    return errors
+  }
+
+  function submitOk(el: OASForm): boolean {
+    let ok = false
+    el.addEventListener('oas-submit', () => (ok = true))
+    el.submit()
+    return ok
+  }
+
+  it('phone：13x-19x 号段 11 位通过', () => {
+    for (const v of ['13800001111', '13012345678', '19912345678', '16600001111']) {
+      const el = mountForm({ a: [{ phone: true }] }, v)
+      expect(submitOk(el), `${v} 应通过`).toBe(true)
+    }
+  })
+
+  it('phone：12 开头（非号段）/ 10 位 / 12 位 / 含字母均失败，报 locale 默认文案', () => {
+    for (const v of ['12345678901', '1380000111', '138000011112', '1380000111a']) {
+      const el = mountForm({ a: [{ phone: true }] }, v)
+      expect(failErrors(el).a, `${v} 应失败`).toBe('手机号格式不正确')
+    }
+  })
+
+  it('phone：空值跳过（非 required 不拦截提交，与 pattern 空值语义一致）', () => {
+    const el = mountForm({ a: [{ phone: true }] })
+    expect(submitOk(el)).toBe(true)
+  })
+
+  it('email：实用子集通过（短域名 / 加点 local / 加号 tag / 多级域名）', () => {
+    for (const v of ['a@b.co', 'zhang.san@example.com', 'name+tag@sub.example.com']) {
+      const el = mountForm({ a: [{ email: true }] }, v)
+      expect(submitOk(el), `${v} 应通过`).toBe(true)
+    }
+  })
+
+  it('email：缺 TLD / 双 @ / 含空格 / 缺 local / 缺 domain / 空 TLD 均失败，报 locale 默认文案', () => {
+    for (const v of ['a@b', 'a@@b.com', 'a b@c.com', '@b.com', 'a@', 'a@b.']) {
+      const el = mountForm({ a: [{ email: true }] }, v)
+      expect(failErrors(el).a, `${v} 应失败`).toBe('邮箱格式不正确')
+    }
+  })
+
+  it('email：空值跳过（非 required 不拦截提交）', () => {
+    const el = mountForm({ a: [{ email: true }] })
+    expect(submitOk(el)).toBe(true)
+  })
+
+  it('字段级 rule.message 覆盖预设文案', () => {
+    const el = mountForm({ a: [{ phone: true, message: '请填写 11 位手机号' }] }, '123')
+    expect(failErrors(el).a).toBe('请填写 11 位手机号')
+  })
+
+  it('validate-messages 表级模板 phone/email 键覆盖 locale 默认', () => {
+    const el = mountForm({ a: [{ email: true }] }, 'bad')
+    el.validateMessages = { email: '邮箱要按 x@y.zz 填' }
+    expect(failErrors(el).a).toBe('邮箱要按 x@y.zz 填')
+  })
+
+  it('与 required 组合：空值报 required 文案而非 phone（规则序先到先报）', () => {
+    const el = mountForm({ a: [{ required: true, message: '手机号必填' }, { phone: true }] })
+    expect(failErrors(el).a).toBe('手机号必填')
+  })
+
+  it('与 required 组合：非空非法值报 phone 预设文案', () => {
+    const el = mountForm({ a: [{ required: true, message: '手机号必填' }, { phone: true }] }, '123')
+    expect(failErrors(el).a).toBe('手机号格式不正确')
+  })
+
+  it('property 通道 rules 同样生效（函数式宿主写法）', () => {
+    const el = new OASForm()
+    el.innerHTML = '<oas-input name="a" value="bad"></oas-input>'
+    document.body.appendChild(el)
+    el.rules = { a: [{ email: true, message: '邮箱不对' }] }
+    expect(failErrors(el).a).toBe('邮箱不对')
+  })
+})
+
 describe('OASForm 嵌套 name 路径', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

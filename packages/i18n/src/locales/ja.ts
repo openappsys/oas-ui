@@ -86,6 +86,8 @@ export const ja: LocaleMessages = {
   'rate.rate': '評価',
   // form（フォーム検証）
   'form.validationFailed': '検証に失敗しました',
+  'form.invalidPhone': '電話番号の形式が正しくありません',
+  'form.invalidEmail': 'メールアドレスの形式が正しくありません',
   // tour（ガイドツアー）
   'tour.skip': 'スキップ',
   'tour.prev': '前へ',

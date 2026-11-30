@@ -86,6 +86,8 @@ export const hi: LocaleMessages = {
   'rate.rate': 'रेटिंग',
   // form (फ़ॉर्म सत्यापन)
   'form.validationFailed': 'सत्यापन विफल',
+  'form.invalidPhone': 'फ़ोन नंबर मान्य नहीं है',
+  'form.invalidEmail': 'ईमेल पता मान्य नहीं है',
   // tour (टूर गाइड)
   'tour.skip': 'छोड़ें',
   'tour.prev': 'पिछला',

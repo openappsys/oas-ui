@@ -86,6 +86,8 @@ export const ko: LocaleMessages = {
   'rate.rate': '평점',
   // form（폼 유효성 검사）
   'form.validationFailed': '유효성 검사 실패',
+  'form.invalidPhone': '전화번호 형식이 올바르지 않습니다',
+  'form.invalidEmail': '이메일 형식이 올바르지 않습니다',
   // tour（투어 가이드）
   'tour.skip': '건너뛰기',
   'tour.prev': '이전',

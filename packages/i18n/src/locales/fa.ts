@@ -86,6 +86,8 @@ export const fa: LocaleMessages = {
   'rate.rate': 'امتیازدهی',
   // form (اعتبارسنجی فرم)
   'form.validationFailed': 'اعتبارسنجی ناموفق بود',
+  'form.invalidPhone': 'شماره تلفن نامعتبر است',
+  'form.invalidEmail': 'ایمیل نامعتبر است',
   // tour (راهنمای گشت)
   'tour.skip': 'رد کردن',
   'tour.prev': 'مرحله قبلی',

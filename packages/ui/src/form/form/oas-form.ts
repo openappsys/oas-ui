@@ -385,6 +385,10 @@ export interface Rule {
   minLength?: number
   maxLength?: number
   pattern?: string
+  /** 内置手机号格式预设：中国大陆 11 位手机号段（1[3-9] 开头）；空值跳过（非 required 不拦截），与 pattern 空值语义一致 */
+  phone?: boolean
+  /** 内置邮箱格式预设：实用 RFC 子集（拒绝空白 / 多 @ / 缺段等明显非法，不过度严格）；空值跳过 */
+  email?: boolean
   /** 自定义校验函数（property 通道；返回 true 通过 / string 为错误消息 / Promise 异步），在既有规则之后执行 */
   validator?: (value: string, values: Record<string, string>) => true | string | Promise<true | string>
   /** 字段级校验触发时机，覆盖表级 validate-trigger */
@@ -413,8 +417,24 @@ export interface ValidateMessages {
   minLength?: string
   maxLength?: string
   pattern?: string
+  /** 内置 phone 预设失败文案模板 */
+  phone?: string
+  /** 内置 email 预设失败文案模板 */
+  email?: string
   /** 其余规则失败的兜底模板 */
   default?: string
+}
+
+/** 内置 phone 规则号段：中国大陆手机号（1[3-9] 开头共 11 位） */
+const PHONE_PATTERN = /^1[3-9]\d{9}$/
+
+/** 内置 email 规则：实用 RFC 子集——非空 local@非空 domain.非空 TLD，拒绝空白与多 @ 等明显非法 */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** 规则类型 → locale 默认文案 key（无专属文案的规则类型回落通用校验失败 form.validationFailed） */
+const RULE_LOCALE_MESSAGE: Partial<Record<keyof ValidateMessages, string>> = {
+  phone: 'form.invalidPhone',
+  email: 'form.invalidEmail',
 }
 
 /** 表级 size 下发档位白名单（非法值不下发） */
@@ -942,7 +962,7 @@ export class OASForm extends OASElement {
     return null
   }
 
-  /** 单条 rule 求值：required/minLength/maxLength/pattern 先行，validator 最后跑 */
+  /** 单条 rule 求值：required/minLength/maxLength/pattern/phone/email 先行，validator 最后跑 */
   private evalRule(rule: Rule, value: string, values: Record<string, string>): string | null | Promise<string | null> {
     if (rule.required && value === '') return this.ruleMessage('required', { value }, rule)
     if (rule.minLength !== undefined && value.length < rule.minLength) {
@@ -958,6 +978,9 @@ export class OASForm extends OASElement {
         // 非法正则视为通过（既有行为）
       }
     }
+    // 内置格式预设与 pattern 同口径：空值跳过（非 required 时「未填」不是格式错误）
+    if (rule.phone && value !== '' && !PHONE_PATTERN.test(value)) return this.ruleMessage('phone', { value }, rule)
+    if (rule.email && value !== '' && !EMAIL_PATTERN.test(value)) return this.ruleMessage('email', { value }, rule)
     if (rule.validator) {
       // 传给宿主 validator 的 values 转普通原型（同 detail 判据）
       const result = rule.validator(value, { ...values })
@@ -969,12 +992,12 @@ export class OASForm extends OASElement {
     return null
   }
 
-  /** 规则失败文案优先级：rule.message 显式消息 > validate-messages 模板（${min}/${max}/${value} 插值）> locale 默认 */
+  /** 规则失败文案优先级：rule.message 显式消息 > validate-messages 模板（${min}/${max}/${value} 插值）> locale 默认（phone/email 有专属文案，其余规则落通用校验失败） */
   private ruleMessage(key: keyof ValidateMessages, params: Record<string, string | number>, rule: Rule): string {
     if (typeof rule.message === 'string' && rule.message !== '') return rule.message
     const tpl = this._validateMessages[key] ?? this._validateMessages.default
     if (typeof tpl === 'string' && tpl !== '') return interpolate(tpl, params)
-    return this.t('form.validationFailed')
+    return this.t(RULE_LOCALE_MESSAGE[key] ?? 'form.validationFailed')
   }
 
   /** validator 未返回 string 时的失败文案：rule.message > default 模板 > locale 默认 */
