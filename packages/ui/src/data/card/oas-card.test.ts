@@ -526,6 +526,20 @@ describe('OASCard', () => {
         expect(rule.replace(/border-color:/g, ''), `${type} 档不含 border 简写`).not.toMatch(/(^|[^-\w])border:/)
       }
     })
+
+    it('语义卡副文案取次级文字安全档（6% 混底属弱化背景：secondary 在该底上仅 4.4:1 < AA 4.5）', () => {
+      const css = styleOf(mount({ type: 'danger', description: '副文案' }))
+      // 4 档都要覆盖：逐档断言规则命中（片段相邻，grouped 规则按档列出）
+      for (const type of ['success', 'warning', 'danger', 'info']) {
+        expect(css, `${type} 档副文案需走 -secondary-strong`).toMatch(
+          new RegExp(`:host\\(\\[type="${type}"\\]\\)\\s+\\.description`),
+        )
+      }
+      expect(css).toMatch(/--oas-color-text-secondary-strong/)
+      // 标题/正文不受语义影响：不新增 title/body 的文字色规则
+      expect(css).not.toMatch(/:host\(\[type="[a-z]+"\]\)\s+\.title/)
+      expect(css).not.toMatch(/:host\(\[type="[a-z]+"\]\)\s+\.body/)
+    })
   })
 
   describe('footer 底条', () => {

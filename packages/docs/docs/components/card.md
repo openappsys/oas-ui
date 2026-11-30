@@ -215,21 +215,21 @@ description: 用于承载一组相关内容的信息容器。
 
 `type="success | warning | danger | info"` 给卡片套一层语义面：语义色 6% 混底 + 语义色描边，随主题（light / dark / high-contrast）自动换值。用于表达结果状态——部署成功、库存告警、请求失败、变更提示等。缺省不设即中性卡片；与 `variant` / `density` / `orientation` / `selectable` 正交，可叠加（选中态描边优先于语义描边，交互态压过静态装饰）。非法值不生效，按中性卡处理。
 
-**语义不由颜色单独承载**：色块只是提示，请配合标题、图标或文案把状态写清楚（屏幕阅读器也需要文字）。
+**语义不由颜色单独承载**：色块只是提示，请配合标题、图标或文案把状态写清楚（屏幕阅读器也需要文字）。副文案（`description`）自动取次级文字安全档 `--oas-color-text-secondary-strong`——6% 混底属弱化背景，普通 secondary 落在该底上仅 4.4:1 不足 AA；正文文本请用默认文字色，不要再降档。
 
 <DemoBlock title="4 档语义状态">
   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--oas-space-4); width: 100%;">
     <oas-card type="success" title="部署成功" description="生产环境 · 2 分钟前">
-      <p style="color: var(--oas-color-text-secondary); margin: 0;">版本 v2.6.9 已全量发布，健康检查通过。</p>
+      <p style="margin: 0;">版本 v2.6.9 已全量发布，健康检查通过。</p>
     </oas-card>
     <oas-card type="warning" title="库存偏低" description="机械键盘 · 剩余 8 件">
-      <p style="color: var(--oas-color-text-secondary); margin: 0;">低于安全库存 20 件，建议尽快补货。</p>
+      <p style="margin: 0;">低于安全库存 20 件，建议尽快补货。</p>
     </oas-card>
     <oas-card type="danger" title="同步失败" description="数据源 · 3 次重试">
-      <p style="color: var(--oas-color-text-secondary); margin: 0;">上游接口返回 502，已暂停自动同步。</p>
+      <p style="margin: 0;">上游接口返回 502，已暂停自动同步。</p>
     </oas-card>
     <oas-card type="info" title="计划变更" description="计费方案 · 下周生效">
-      <p style="color: var(--oas-color-text-secondary); margin: 0;">团队席位从 20 调整为 30，按新档位计费。</p>
+      <p style="margin: 0;">团队席位从 20 调整为 30，按新档位计费。</p>
     </oas-card>
   </div>
 </DemoBlock>
@@ -240,14 +240,14 @@ description: 用于承载一组相关内容的信息容器。
   <div style="display: grid; gap: var(--oas-space-4); width: 100%;">
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--oas-space-4);">
       <oas-card type="success" variant="borderless" title="无边框语义卡">
-        <p style="color: var(--oas-color-text-secondary); margin: 0;">只留语义底色，不出描边。</p>
+        <p style="margin: 0;">只留语义底色，不出描边。</p>
       </oas-card>
       <oas-card type="info" density="compact" title="紧凑语义卡">
-        <p style="color: var(--oas-color-text-secondary); margin: 0;">与 density 叠加：更紧的内边距。</p>
+        <p style="margin: 0;">与 density 叠加：更紧的内边距。</p>
       </oas-card>
     </div>
     <oas-card type="danger" orientation="horizontal" hoverable title="横向语义卡" cover-src="/assets/demo-square-2.svg" cover-alt="横向语义卡封面">
-      <p style="color: var(--oas-color-text-secondary); margin: 0;">与横向布局叠加：封面左置、内容列右置，语义底色与描边照常生效。</p>
+      <p style="margin: 0;">与横向布局叠加：封面左置、内容列右置，语义底色与描边照常生效。</p>
     </oas-card>
   </div>
 </DemoBlock>
@@ -538,7 +538,7 @@ const refreshSelectCount = () => {
 | `size` | 尺寸档位：`small`（紧凑 padding、标题降档）/ `medium`（默认） | — | — |
 | `target` | 链接卡打开目标（配合 href，如 `_blank`） | `string` | — |
 | `title` | 卡片标题（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
-| `type` | 语义状态：`success` / `warning` / `danger` / `info`——语义色 6% 混底 + 语义色描边（随 light/dark/high-contrast 主题自动换值）；与 `variant`/`density`/`orientation`/`selectable` 正交可叠加，选中态（`selectable` + `selected`）的 primary 描边优先；非法值按缺席处理（neutral）；缺省为中性卡。语义不由颜色单独承载，请配合标题/图标/文案表达 | — | — |
+| `type` | 语义状态：`success` / `warning` / `danger` / `info`——语义色 6% 混底 + 语义色描边（随 light/dark/high-contrast 主题自动换值）；与 `variant`/`density`/`orientation`/`selectable` 正交可叠加，选中态（`selectable` + `selected`）的 primary 描边优先；非法值按缺席处理（neutral）；缺省为中性卡。语义不由颜色单独承载，请配合标题/图标/文案表达；副文案自动取 `--oas-color-text-secondary-strong`（6% 混底属弱化背景，弱化文字需安全档） | — | — |
 | `variant` | 形态：`outlined`（默认，带描边）/ `borderless`（无边框嵌入形态） | — | — |
 
 #### 事件
