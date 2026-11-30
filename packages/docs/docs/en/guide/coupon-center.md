@@ -90,8 +90,8 @@ function openSheet(btn) {
   sheet.setAttribute('max-height', '340px')
   sheet.innerHTML = '…coupon face (oas-coupon) + "Not now / Confirm claim" buttons…'
   sheet.addEventListener('oas-close', () => sheet.remove()) // drag / backdrop / Esc
-  sheet.querySelector('.cc-cancel')!.addEventListener('oas-click', () => sheet.remove())
-  sheet.querySelector('.cc-confirm')!.addEventListener('oas-click', () => {
+  sheet.querySelector('.cc-cancel')?.addEventListener('oas-click', () => sheet.remove())
+  sheet.querySelector('.cc-confirm')?.addEventListener('oas-click', () => {
     sheet.remove()
     claimApiCall().then(() => {
       btn.setAttribute('disabled', '')

@@ -50,12 +50,12 @@ render-chunk = `tr` 数 = 数据行数或显式「部分完成 N 行」；window
 | 时间切片全量渲染（render-chunk=100，非虚拟：DOM 行数 = 数据行数） | **2 万 × 12** | **1× / 4×**（跳 8×） | 3 | 200 帧总时长 + 首 20 / 尾 20 帧每帧成本 + longtask 计数 |
 | windowed（200 行/段，固定 120ms 延迟） | 10 万 total | 网络三档 × 1× + Fast3G × 4× | 3 | 传输 / 组件处理 / 首窗可达 / 取数次数 |
 | infinite（appendRows 装载 k 批） | 同上 | 同上 | 3 | 同上 |
-| 对照行：仅切换 selected（24MB data 属性在场） | — | 1× / 8× | 5 | 单次交互耗时（渲染签名税量化） |
+| 对照行：仅切换 selected（24.3M 码元 data 属性在场） | — | 1× / 8× | 5 | 单次交互耗时（渲染签名税量化） |
 
 - render-chunk 显式标注**非虚拟**；10 万行 render-chunk 不进常规矩阵（评审实测外推 ~450s@1×、
   8× ≈ 1h、120 万单元格 OOM 风险未验证），`--deep` 单独跑一次、10 分钟硬超时、产出写
   「部分完成：已铺 N 行 / 均帧 X ms」。
-- 矩阵总时长预算实测 **~10 分钟（不含构建）**（renderChunk@4× 三轮占 ~6 分钟）；每组合硬超时
+- 矩阵总时长预算实测 **~11 分钟（不含构建）**（renderChunk@4× 三轮占 ~6 分钟）；每组合硬超时
   90s/轮（renderChunk@4× 档例外 180s——带滚动容器真实排版下该组合单轮 120.7s，override 记录于
   JSON settings.timeoutOverrides），超时 = 测量无效、非零退出。
 - `--quick` 只跑各模式基准组合（无限制 × 1×，轮次 3）。
@@ -78,7 +78,7 @@ render-chunk = `tr` 数 = 数据行数或显式「部分完成 N 行」；window
 2. `Network.setCacheDisabled(true)` + 服务端 `Cache-Control: no-store` + 请求 cache-buster
    （否则第二轮起命中缓存，传输段 ≈ 0 且无告警）。
 3. CDP session 为 page 级：每 page 重建并重发 `setCPUThrottlingRate` / `Network.enable`；
-   一轮一 page（顺带释放上一轮 24MB 属性，避免第 5 轮比第 1 轮慢）。
+   一轮一 page（顺带释放上一轮 24.3M 码元属性，避免第 5 轮比第 1 轮慢）。
 4. CPU 节流语义：`performance.now` 走真实时间（节流 = 暂停线程、时间照走）、rAF 节奏不变、CPU
    工作 ×6.9–9.9 @8×；生效判据 = stringify/parse 耗时倍增；**公开表不做「降频档 ≈ 手机型号」映射**
    （layout/paint 是否同倍率未验证）。
@@ -127,7 +127,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 ### 边界外发现（评审实测附带，不在范围，已另行登记）
 
-`renderSignature()` 每次 update 全量读取 `data` 属性（21–24MB）并常驻两份字符串：仅切换 selected
+`renderSignature()` 每次 update 全量读取 `data` 属性（24.3M UTF-16 码元，堆驻留 ≈48.6 MB）并常驻两份字符串：仅切换 selected
 单次交互 9.7ms@1× / 79.4ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
 
 ## 未发布：table 插件机制（轨二`.plugins` 实例注入）

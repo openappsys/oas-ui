@@ -244,8 +244,8 @@ test('plugins：api.props 写入触发真实重渲（连接后注入插件，排
   const issues = collectConsoleIssues(page)
   await gotoTablePage(page)
 
-  // 两阶段证明「重渲」而非「首渲读到已写入态」：先等首渲落地（自然序首行 age=30），
-  // 再注入插件（晚 set diff 路径）写 sortKey/sortOrder，首行变为 35 只能来自写入触发的重渲。
+  // 两阶段证明「重渲」而非「首渲读到已写入态」：先等首渲落地（自然序首行，值由 DATA 派生），
+  // 再注入插件（晚 set diff 路径）写 sortKey/sortOrder，首行变为最大值只能来自写入触发的重渲。
   const result = await page.evaluate(
     ({ columns, data }) => {
       const el = document.createElement('oas-table')
