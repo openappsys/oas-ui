@@ -16,6 +16,8 @@
  * R4 链接锚点必须能解析——防止标题改写后链接静默失效
  * R5 PRD 不得有重复标题——固化「三条同名标题」事故
  * R6 CHANGELOG 版本段 ↔ ROADMAP 版本章节双向存在——防止某一侧漏记
+ * R7 单元格内 `**` 与反引号必须成对——截断留下的半个标记会破坏整行渲染
+ *    （压缩 274 行时实测 6 行残留 `**`、13 行残留半个反引号，肉眼极难发现）
  *
  * 运行：`pnpm docs:check`
  */
@@ -144,6 +146,19 @@ export function checkDocs({ roadmap, prd, changelog }) {
           'R2',
           `状态列须以 ${STATUS_MARKS.join(' / ')} 开头，实际「${(status ?? '').slice(0, 20)}」`,
         )
+      }
+
+      // R7：行内标记成对（半个 `**` 或反引号会让整行渲染错位，肉眼很难看出来）
+      for (const [i, cell] of row.cells.entries()) {
+        for (const [marker, label] of [
+          ['**', '加粗标记 **'],
+          ['`', '反引号 `'],
+        ]) {
+          const count = cell.split(marker).length - 1
+          if (count % 2 === 1) {
+            add('docs/ROADMAP.md', row.line, 'R7', `第 ${i + 1} 列${label} 未成对（${count} 个）`)
+          }
+        }
       }
 
       // R3 + R4
