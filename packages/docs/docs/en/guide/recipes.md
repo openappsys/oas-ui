@@ -193,7 +193,7 @@ addressForm?.addEventListener('oas-submit', (event) => {
 
 **Scenario**: a form needs a country/region picker — with flags, searchable by Chinese/English name and ISO code, grouped by continent. `oas-select` already carries the whole interaction via `searchable` + `group` + `filterMethod`; **what's missing is data, not a component** — the country list, flags and localized names are all host-supplied (the same "externalize the data contract" principle as the composite-component admission criteria).
 
-**Variant A: groups + flags + search**. The option `label` inlines an emoji flag (zero assets, renders everywhere), `group` clusters by continent, and `searchable` gives you search out of the box (default label-contains matching):
+**Variant A: groups + flags + search**. The option `label` inlines an emoji flag (zero assets; on Windows the glyphs are missing and render as two-letter codes — see the notes at the end), `group` clusters by continent, and `searchable` gives you search out of the box (default label-contains matching):
 
 <DemoBlock title="Country select: groups + flags + search (variant A)">
   <div style="width: 100%; max-width: 420px">
@@ -222,9 +222,9 @@ import type { OASSelect } from '@oas-ui/ui'
 
 // Data is the host's job: maintain the country list / names / aliases for your
 // business (24-country sample here). Flags use emoji regional indicators —
-// zero assets, renders everywhere; for SVG flags, self-register them in the
-// icons registry and reference via the option.icon field — the component
-// ships no flag assets.
+// zero assets (on Windows they render as two-letter codes); for SVG flags,
+// self-register them in the icons registry and reference via the option.icon
+// field — the component ships no flag assets.
 interface Country {
   code: string // ISO 3166-1 alpha-2
   zh: string

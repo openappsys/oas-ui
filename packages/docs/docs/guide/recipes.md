@@ -193,7 +193,7 @@ addressForm?.addEventListener('oas-submit', (event) => {
 
 **场景**：表单里选国家/地区——要国旗、要可按中/英文与 ISO 码搜索、要按洲分组。`oas-select` 的 `searchable` + `group` + `filterMethod` 已能承载全部交互，**缺的是数据不是组件**：国家清单、国旗、本地化名称都由宿主注入（与「组合组件准入三门槛」的数据契约外置同一原则）。
 
-**变体 A：分组 + 国旗 + 搜索**。选项 `label` 内联 emoji 国旗（零资源、全平台可渲染），`group` 按洲分组，`searchable` 开箱搜索（默认按 label 包含匹配）：
+**变体 A：分组 + 国旗 + 搜索**。选项 `label` 内联 emoji 国旗（零资源；Windows 下无旗帜字形，显示为两位字母码，见文末要点），`group` 按洲分组，`searchable` 开箱搜索（默认按 label 包含匹配）：
 
 <DemoBlock title="国家选择：分组 + 国旗 + 搜索（变体 A）">
   <div style="width: 100%; max-width: 420px">
@@ -221,7 +221,7 @@ addressForm?.addEventListener('oas-submit', (event) => {
 import type { OASSelect } from '@oas-ui/ui'
 
 // 数据是宿主的职责：国家清单/名称/别名按业务自行维护（此处为 24 国示例）。
-// flag 用 emoji 区域指示符——零资源、全平台可渲染；要 SVG 国旗时走 icons 注册表
+// flag 用 emoji 区域指示符——零资源（Windows 下渲染为两位字母码）；要跨平台一致观感走 icons 注册表
 // 宿主自注册（oas-select 的 option.icon 字段可挂注册名），不在组件里内置。
 interface Country {
   code: string // ISO 3166-1 alpha-2
