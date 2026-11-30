@@ -40,6 +40,15 @@ const STYLE = `
   background: color-mix(in srgb, var(--oas-color-info-text) 6%, var(--oas-color-bg));
   border-color: var(--oas-color-info-text);
 }
+/* 语义卡副文案取次级文字安全档：6% 语义混底属“弱化背景”，普通 secondary 落在该底上
+   对比仅 4.4:1（< AA 4.5）——-secondary-strong 正是为弱化底预留的次级文字安全档。
+   标题与正文不受影响（继承宿主文字色，语义不由颜色单独承载） */
+:host([type="success"]) .description,
+:host([type="warning"]) .description,
+:host([type="danger"]) .description,
+:host([type="info"]) .description {
+  color: var(--oas-color-text-secondary-strong);
+}
 /* 链接卡：内部锚点做整卡包装，透明化锚点自身样式；有 href 时才呈现手型 */
 .card-link {
   display: block;
