@@ -243,14 +243,15 @@ table.addEventListener('oas-edit-invalid', (e) => {
 
 `@oas-ui/ui/data/table/audit` 提供**审计记录器**：订阅 `oas-edit` 事件流，按「行 key × 列」记录每次提交的修改（旧值 → 新值 + 原始形态 + 时间戳），供财务凭证审计 / 医疗记录 / 实验数据等「谁改了什么」的追溯场景查询。与 `table/history`（撤销栈）**正交**：审计是观察日志，**不回放、不撤销、不参与编辑链路**；取消（`oas-edit-cancel`）与未变更提交不产生记录。内存环形缓冲（默认上限 500 条可配 `limit`），**不做持久化**——跨会话审计归宿主落库。**语义边界**：① 只审计编辑提交通道（range 批量粘贴/填充写等其它写通道 v1 不在审计面）；② `edit-controlled` 受控模式的提交请求照记，实际是否生效以宿主回写为准；③ 事件流为真相源——手工 dispatch 的 `oas-edit` 同样被记录；④ 查询返回浅拷贝，原地修改不污染日志。
 
-<!-- md-code:no-check 原因：末行用 a / b / c 罗列三个 API（伪代码），不是可编译表达式 -->
-```ts no-check
+```ts
 import { createAuditLog } from '@oas-ui/ui/data/table/audit'
 
 const audit = createAuditLog(table, { limit: 500 })
 audit.getCellHistory('r1', 'amount') // 某行某列：时间升序 [{ key, column, oldValue, oldRawValue, value, at }]
 audit.getRowHistory('r1') // 某行跨列
-audit.size / audit.clear() / audit.destroy() // 计数 / 清空 / 解除订阅
+audit.size // 计数
+audit.clear() // 清空
+audit.destroy() // 解除订阅
 ```
 
 **单元格审计浮层**（「改过 3 次，最近：30 → 31」这类 hover 提示）不建组件——用 structural-render 的 `bodyCell` 挂 hover 自绘即可（库的第一个结构渲染食谱；行 key 与表格 `row-key` 同口径——本食谱示例假设 `row-key="id"`）：
@@ -682,13 +683,12 @@ const source = createServerSource(table, {
 
 数据层缓存（helper 内建，不影响组件协议）：**默认启用**——同一查询（区间 / 排序 / 过滤 / 分组 / 游标全同，与触发原因无关）在 TTL 内翻页往返**直接回填缓存、不再调用 `fetchRows`**。`cache: false` 完全关闭（关闭档行为与无缓存实现逐值一致）；`{ ttlMs }` 毫秒级可配（默认 `300000` = 5 分钟；`0` = 不缓存，每次都真取；负数 / NaN 属非法配置提示一次并回退默认）；`{ maxEntries }` 条目上界（默认 `200`，LRU：命中重排写入序、超界淘汰最旧、过期条目命中即删）；`{ staleWhileRevalidate: true }` 开启后台刷新——过期命中先回填陈旧值（用户立即看到旧数据而非 loading）、后台重取成功后回填更新（两阶段可见）。同键请求在途时自动合并（复用同一取数，不重复 fetch）；`fetchRows` 失败或被中止不写缓存（失败页翻回即重试）；后台重取结果**修缓存不校验 requestId**（后台期间翻页，回翻即命中后台新值），回填仍按 requestId 最新（后台结果不顶掉用户当前页展示）；`refresh()` 无参绕过缓存强制重取（结果更新缓存），`refresh({ purge: true })` 清空**全部**缓存后强制重取（purge 时刻在途的后台结果不回写——不污染 purge 后缓存），`destroy()` 清缓存与在途登记：
 
-<!-- md-code:no-check 原因：同一块里两次 const source（默认档与全量配置对照），整块拷贝会重复声明 -->
-```ts no-check
+```ts
 // 默认档：TTL 5 分钟，翻页往返命中缓存不重调 fetchRows
 const source = createServerSource(table, { fetchRows, total: 1000 })
 
 // 全量配置示例
-const source = createServerSource(table, {
+const sourceFull = createServerSource(table, {
   fetchRows,
   total: 1000,
   cache: {
@@ -2245,11 +2245,13 @@ const r2 = await importTableFile(fileInput.files[0])
   </div>
 </DemoBlock>
 
-<!-- md-code:no-check 原因：getElementById 返回 HTMLElement | null，且 columns / data 是组件 property 通道，DOM 类型里没有 -->
-```ts no-check
+```ts
 // demo 接线（节选）：两个入口都走 importTableText / importTableFile，结果写入表格并回显统计
-const feedback = document.getElementById('table-import-feedback')
-const table = document.getElementById('table-import-demo')
+const feedback = document.getElementById('table-import-feedback') as HTMLElement
+const table = document.getElementById('table-import-demo') as HTMLElement & {
+  columns: Array<{ key: string; title: string }>
+  data: unknown
+}
 const apply = (r, source) => {
   table.columns = r.columns.map((key) => ({ key, title: key }))
   table.data = r.records
@@ -2258,11 +2260,12 @@ const apply = (r, source) => {
     `从${source}导入了 ${r.rowCount} 行 ${r.columns.length} 列（分隔符 ${r.delimiter === '\t' ? 'TAB' : r.delimiter}` +
     (skipped > 0 ? `；跳过空行 ${r.skippedRows}、补齐/截断 ${r.skippedCells} 格）` : '）')
 }
-document.getElementById('table-import-file').addEventListener('change', async (e) => {
+document.getElementById('table-import-file')!.addEventListener('change', async (e) => {
   const { importTableFile } = await import('@oas-ui/ui/data/table/import')
-  if (e.target.files[0]) apply(await importTableFile(e.target.files[0]), '文件')
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (file) apply(await importTableFile(file), '文件')
 })
-document.getElementById('table-import-paste').addEventListener('click', async () => {
+document.getElementById('table-import-paste')!.addEventListener('click', async () => {
   const { importTableText } = await import('@oas-ui/ui/data/table/import')
   const text = await navigator.clipboard.readText()
   if (text) apply(importTableText(text), '粘贴板')
@@ -2651,12 +2654,11 @@ withHistoryBatch(table, () => {
 
 ### 主从详情（`table/detail`）
 
-<!-- md-code:no-check 原因：panel 参数要求 HTMLElement，示例传的是 querySelector 的 Element | null -->
-```ts no-check
+```ts
 import { createMasterDetail } from '@oas-ui/ui/data/table/detail'
 
 const detail = createMasterDetail(table, {
-  panel: document.querySelector('#order-detail'),
+  panel: document.querySelector<HTMLElement>('#order-detail')!,
   label: '订单详情',
   emptyText: '点击行查看详情',
   render: (detail) => `${detail.row.name} · ${detail.row.amount}`,
@@ -2839,8 +2841,7 @@ api 边界速查：`isSelected('')` 恒 false；`isEditing('')` 恒 false（编�
   <oas-table id="table-structural" height="220" row-height="32" bordered></oas-table>
 </DemoBlock>
 
-<!-- md-code:no-check 原因：getElementById 返回 HTMLElement | null，structuralRenderers 是 property 通道，DOM 类型里没有 -->
-```ts no-check
+```ts
 // 注册型 L3：静态 import 即激活（页面脚本顶层；按需项目显式 import 同一子路径）
 import '@oas-ui/ui/data/table/structural-render'
 
@@ -2848,7 +2849,9 @@ const STATUS_COLOR = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color
 
 // 实际接线在页面 <script setup> 的 onMounted 里（此处为节选）。数据走 attribute（pre-upgrade 安全）；
 // structuralRenderers 是 property 通道，用 whenDefined 守卫防「未升级元素 expando 遮蔽」：
-const t = document.getElementById('table-structural')
+const t = document.getElementById('table-structural') as HTMLElement & {
+  structuralRenderers: unknown
+}
 t.setAttribute('columns', JSON.stringify([
   { key: 'name', title: '任务' },
   { key: 'owner', title: '负责人' },
@@ -2906,13 +2909,14 @@ customElements.whenDefined('oas-table').then(() => {
   </p>
 </DemoBlock>
 
-<!-- md-code:no-check 原因：getElementById 返回 HTMLElement | null，structuralRenderers 是 property 通道，DOM 类型里没有 -->
-```ts no-check
+```ts
 // 实际接线在页面 <script setup> 的 onMounted 里（此处为节选）：
 // bodyCell 接管 probe 列为「查该行状态」按钮——点击时经 ctx.api 实时查询，
 // 不把状态烘进 DOM（勾选走局部补丁不重跑钩子，烘焙态会过期；api 读取永远新鲜）
-const t = document.getElementById('table-structural-api')
-const fb = document.getElementById('table-structural-api-feedback')
+const t = document.getElementById('table-structural-api') as HTMLElement & {
+  structuralRenderers: unknown
+}
+const fb = document.getElementById('table-structural-api-feedback') as HTMLElement
 t.setAttribute('columns', JSON.stringify([
   { key: 'name', title: '任务', editable: true },
   { key: 'owner', title: '负责人' },

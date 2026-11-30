@@ -18,7 +18,9 @@
 
 ### 修复
 
-- **docs：md 代码块编译门禁（`pnpm check:md-code`，CI 强制）**：新增 `scripts/check-md-code.mjs`——全站 422 页提取 188 个 `ts` 片段，一块一编译单元按仓库 tsconfig 严格度（strict + noUncheckedIndexedAccess + DOM lib + Bundler 解析）真编译，「配方代码从不被编译」类漏检（T16 评审实发）从此有门禁兜底；第三方 import 走 `scripts/md-code-stubs/` 类型桩，宿主自备上下文显式声明为 any（本库 API 一律解析真类型），刻意不可编译的片段以 ```` ```ts no-check ```` 围栏 meta 豁免并在块上方注释原因（36 块，`--list-opt-out` 可列）；self-test 13/13 自证红绿。
+- **docs：md 代码块编译门禁（`pnpm check:md-code`，CI 强制）**：新增 `scripts/check-md-code.mjs`——全站 422 页提取 188 个 `ts` 片段，一块一编译单元按仓库 tsconfig 严格度（strict + noUncheckedIndexedAccess + DOM lib + Bundler 解析）真编译，「配方代码从不被编译」类漏检（T16 评审实发）从此有门禁兜底；第三方 import 走 `scripts/md-code-stubs/` 类型桩，宿主自备上下文显式声明为 any（本库 API 一律解析真类型），刻意不可编译的片段以 ```` ```ts no-check ```` 围栏 meta 豁免并在块上方注释原因（6 块合法宿主绑定长期保留，`--list-opt-out` 可列）；self-test 13/13 自证红绿。
+
+- **docs：18 块文档代码片段编译缺陷修复（门禁首轮全站扫描发现）**：`guide/ssr` 的 `OASMessage.success` 假 API 改为真实的 `message.success`（读者照抄必错）、`guide/recipes` 补 `levelResources` 缺失的 import、`components/table` 主从面板 `panel` 空值断言与 audit 伪代码拆行 / `const source` 重复声明改名、9 块 `querySelector/getElementById` 结果补类型断言（gantt/scheduler/table/ai-chat/coupon-center，统一 `as OASGantt` 等真类型或 `as HTMLElement` 惯例）——30 处（zh/en 对称）全部回到 `check:md-code` 编译守护下，opt-out 从 36 块收敛到 6 块（仅剩合法宿主绑定）。
 
 - **docs：锚点死链校验门禁 + 修复存量 10 处死链**：新增 `scripts/check-md-anchors.mjs`（`pnpm check:md-anchors`）——用 VitePress 构建产物 dist 的真实 heading id 做真值，校验全站 md 的页内锚点（`#frag`）与跨页锚点（`/path#frag`、`./x.md#frag` 相对链接）引用（422 页 / 76 引用），死链逐条报「文件:行 → 引用 → 最接近的真实 id」；接入 CI（build 后执行）。本批修复存量死链 10 处（ecard 协议链接 / list 演示锚点 ×2×2 语言 / visually-hidden 缺失跳转目标（补 `id="main"` 落点元素）/ en date-picker 双连字符 / frameworks 缺连字符）；markdownlint MD051 与 VitePress slug 在含 `/`、全角括号标题上的算法分歧以区段豁免处置（豁免处的死链由本门禁兜底）。
 

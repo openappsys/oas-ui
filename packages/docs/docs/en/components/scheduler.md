@@ -251,11 +251,12 @@ The resource views (`resource` / `resource-week` / `resource-timeline`) support 
 
 The component now supports native date-window hosting: provide `range-start` / `range-end` (ISO dates, inclusive end) and it emits `oas-range-request` (`{ startMs, endMs, reason }`) when the visible range is not covered; update events and `range-*` to close the loop. Requests are de-duplicated. Visible ranges: month = actual 6-week grid, week/resource-week = 7 days, day/resource = the day, agenda = 28 days, resource-timeline = its axis span (7 days unmanaged; when range hosting is on, the axis equals the managed span and is covered by definition).
 
-<!-- md-code:no-check 原因：querySelector returns Element | null and the event detail is a plain Event in DOM types; the snippet assumes the element is in place -->
-```ts no-check
-const el = document.querySelector('oas-scheduler')
+```ts
+import type { OASScheduler } from '@oas-ui/ui'
+
+const el = document.querySelector('oas-scheduler') as OASScheduler
 el.addEventListener('oas-range-request', async (e) => {
-  const { startMs, endMs } = e.detail
+  const { startMs, endMs } = (e as CustomEvent).detail
   const iso = (ms: number) => {
     const d = new Date(ms)
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -274,9 +275,10 @@ el.addEventListener('oas-range-request', async (e) => {
 
 If you prefer manual range derivation (legacy integration), keep using:
 
-<!-- md-code:no-check 原因：querySelector returns Element | null; the snippet assumes the element is in place -->
-```ts no-check
-const el = document.querySelector('oas-scheduler')
+```ts
+import type { OASScheduler } from '@oas-ui/ui'
+
+const el = document.querySelector('oas-scheduler') as OASScheduler
 let ac: AbortController | null = null
 
 async function loadWindow() {

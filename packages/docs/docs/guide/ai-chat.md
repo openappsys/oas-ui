@@ -33,14 +33,15 @@ description: 一条最小可运行的 AI 会话链路：oas-prompt-input 负责�
   </div>
 </DemoBlock>
 
-<!-- md-code:no-check 原因：querySelector 返回 Element | null，且 oas-message-scroller 的 scrollToEnd 不在 DOM lib 里 -->
-```ts no-check
-const input = document.querySelector('oas-prompt-input')
-const log = document.querySelector('oas-message-scroller')
-const status = document.querySelector('#status')
+```ts
+import type { OASMessageScroller } from '@oas-ui/ui'
+
+const input = document.querySelector('oas-prompt-input') as HTMLElement
+const log = document.querySelector('oas-message-scroller') as OASMessageScroller
+const status = document.querySelector('#status') as HTMLElement
 
 input.addEventListener('oas-submit', async (e) => {
-  const prompt = e.detail.value
+  const prompt = (e as CustomEvent).detail.value
   const reply = appendAssistantBubble()
   input.setAttribute('loading', '')
   try {
