@@ -130,6 +130,21 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 `renderSignature()` 每次 update 全量读取 `data` 属性（24.3M UTF-16 码元，堆驻留 ≈48.6 MB）并常驻两份字符串：仅切换 selected
 单次交互 9.7ms@1× / 79.4ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
 
+## 未发布：oas-address 区划 N 级（issue #2 延伸）
+
+**背景**：用户裁决「区划支持 N 级不固定，或最多 10 级；有 breaking 就兼容或走 deprecation」。原实现硬上限 3 级（多余 children 静默裁掉）。
+
+**契约**：
+
+- 深度 **1~10 级自适应**（级联 select 数 = 数据实际深度；两级就传两级）；超 10 级截断 + `devWarn` 一次
+- **值契约双 key 并存**（纯增量无 deprecation）：`province`/`city`/`district` 恒为路径**前三级**（≤3 级与旧行为逐字一致，旧消费者零感知）；新增 `regionPath: string[]` 完整路径；`oas-change`/`oas-submit` detail 同时携带两者；`value-format="code"` 时路径逐级输出编码
+- **环守卫**：`regions` property 通道可注入循环引用对象——setter 序列化失败忽略并告警，深度计算带 visited 守卫（不死循环/不栈溢出）
+- 可访问名称：1~3 级沿用既有语义（province/city/district），≥4 级走 i18n `address.regionLevel` 插值（16 语言）
+
+**不做**：无上限（环引用/病理深度会打爆递归与级联 DOM；10 级已覆盖全球真实地址体系）。SSR：address 不在 SSR 白名单（renderToString 拒绝），N 级与 SSR 无关。
+
+**验收**：≤3 级零漂移（既有 27 测试全绿）+ 4 级真实逐级选择 e2e + 10 级截断/环守卫单测 + 双 key 一致性；zh/en 文档口径同步。
+
 ## 未发布：基础表单能力三件（issue #2，v2.7.0）
 
 **背景**：issue #2 指出基础件缺口（国家选择/手机号校验/信用卡输入）。决策三件全做，形态各得其所（三者在一等公民组件库中均无独立组件先例，正确形态是规则/配方/表现层预设）。
