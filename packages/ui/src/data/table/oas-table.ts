@@ -1954,7 +1954,7 @@ export class OASTableBase extends OASElement {
    * 仅改名称就整表重建（丢焦点/滚动位置），故排除（与 selected 同理）。
    * `data` 单独经属性边界脏判定追踪（attributeChangedCallback → dataDirty，十万行场景
    * 属性值达 24.3M 码元级——进签名会让每次 update 都付出全量 getAttribute 读取 + 拼接 + 与
-   * 常驻签名比较，实测单次交互 9.7ms@1× / 79.4ms@8×；常驻双份 ≈48.6 MB 字符串也被一并消除）。
+   * 常驻签名比较，实测单次交互 9.7ms@1× / 79.4ms@8×；常驻双份该串（每份 ≈48.6 MB，合计 ≈97 MB）也被一并消除）。
    */
   private renderSignature(): string {
     const parts: string[] = []
