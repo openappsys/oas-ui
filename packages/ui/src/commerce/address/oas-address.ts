@@ -156,7 +156,7 @@ const STYLE = `
 }
 .selects {
   display: grid;
-  /* 动态级联：1~10 级自适应换行（每行最多 3 列，窄容器自动降列） */
+  /* 动态级联：1~10 级自适应换行（单列最小 140px，容器越宽列数越多——窄容器自动降列） */
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--oas-space-2);
 }

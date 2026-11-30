@@ -1,5 +1,5 @@
 ---
-description: "地址簿：地址编辑表单（联系人 / 省市区三级联动 / 详细地址 / 默认地址）+ 地址列表（单选 / 默认标记）+ 联系人轻模式。"
+description: "地址簿：地址编辑表单（联系人 / 多级区划联动（1~10 级）/ 详细地址 / 默认地址）+ 地址列表（单选 / 默认标记）+ 联系人轻模式。"
 ---
 
 # Address 地址
@@ -126,7 +126,7 @@ description: "地址簿：地址编辑表单（联系人 / 省市区三级联动
 
 ## 校验
 
-保存时校验：姓名必填、电话必填且格式合法、注入地区数据时三级地区完整、详细地址必填。失败派发 `oas-invalid`（detail `{ fields }`）并聚焦首个错误字段。
+保存时校验：姓名必填、电话必填且格式合法、注入地区数据时**全部渲染层级**完整（1~10 级，按实际深度）、详细地址必填。失败派发 `oas-invalid`（detail `{ fields }`）并聚焦首个错误字段。
 
 <DemoBlock title="校验反馈">
   <oas-space direction="vertical" size="small" style="width: 100%">
@@ -237,7 +237,7 @@ onMounted(() => {
 | `items` | 地址列表数据（mode=list）：JSON 数组 [{ id?, name, phone, province?, city?, district?, detail?, isDefault? }]；isDefault 项优先预选 | `AddressEntry[] \| string` | `[]` |
 | `mode` | 形态：edit（默认，地址编辑）/ list（地址列表，单选 + 默认标记）/ contact（联系人轻模式，仅姓名与电话） | `string` | `edit` |
 | `readonly` | 只读：可聚焦与复制，不可编辑 / 提交 / 选择 | `boolean` | — |
-| `regions` | 省市区数据（宿主注入契约）：JSON 数组 [{ name, code?, children? }]，最多三级；组件不内置行政区划数据 | `AddressRegion[] \| string` | — |
+| `regions` | 省市区数据（宿主注入契约）：JSON 数组 [{ name, code?, children? }]，深度 1~10 级自适应（由数据实际深度决定，超 10 级截断）；组件不内置行政区划数据 | `AddressRegion[] \| string` | — |
 | `saving` | 保存忙态：保存按钮禁用 + aria-busy + spinner（与 disabled 正交，宿主提交期间置位） | `boolean` | — |
 | `selected-id` | 列表选中项 id（受控）；缺省选 isDefault 项，否则选第一项 | `string` | — |
 | `show-delete` | 列表卡显示「删除」钮；点击派发 oas-delete（确认弹层归宿主用 oas-popconfirm 组合） | `boolean` | — |
