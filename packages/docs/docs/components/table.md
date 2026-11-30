@@ -2404,7 +2404,7 @@ input.addEventListener('change', async () => {
 
 <!-- 同上：MD051 的 slug 算法与 VitePress 在全角括号上处理不同（前者删除、后者归一为 "-"；id 已比对 dist 核实），下行豁免、以实际渲染 id 为准 -->
 <!-- markdownlint-disable-next-line MD051 -->
-- **行数上限**：配方用 `MAX_ROWS` 硬闸兜底（截断 + 回显）。万行以上把表格配上 [大数据量（虚拟滚动）](#大数据量-虚拟滚动)（`height`）——实测（`docs/perf-baseline.md` §5 table 分段实测表）显示 2 万行 `render-chunk` 全量铺 DOM 需 21s@1×、97.8s@4×，虚拟窗口首窗 177ms；时间切片只救首帧不救总时长；十万行级建议改走 [服务端行窗口（windowed）](#服务端行窗口-windowed)，解析后分片喂入。解析本身是同步全量的：更大文件把 `XLSX.read` 挪进 Web Worker，并用 `sheetRows` 让解析期提前封顶。
+- **行数上限**：配方用 `MAX_ROWS` 硬闸兜底（截断 + 回显）。万行以上把表格配上 [大数据量（虚拟滚动）](#大数据量-虚拟滚动)（`height`）——实测（`docs/perf-baseline.md` §5 table 分段实测表）显示 2 万行 `render-chunk` 全量铺 DOM 需 26.1s@1×、120.7s@4×，虚拟窗口首窗 212.7ms；时间切片只救首帧不救总时长；十万行级建议改走 [服务端行窗口（windowed）](#服务端行窗口-windowed)，解析后分片喂入。解析本身是同步全量的：更大文件把 `XLSX.read` 挪进 Web Worker，并用 `sheetRows` 让解析期提前封顶。
 - **日期**：`cellDates: true` 产出本地时区 `Date`；落库存零补位 ISO 串（`YYYY-MM-DD`）并把列标 `type: 'date'`——排序才按时间走；展示交给 `Intl.DateTimeFormat` 或列渲染模板。**别用 `toISOString()`**（转 UTC 后日期可能偏一天），也别存 `toLocaleDateString` 的展示串（不补零，码点排序会把 10 月排在 2 月前）。
 - **表头形态**：配方选数组形态（`header: 1`）自控映射；对象形态（缺省）的重名 / 空名表头会改名（`_1` / `__EMPTY…`），键对不上映射表，仅在「列名干净且唯一」时可用。
 - **与导出闭环**：灌入的数据可直接用 `exportable` 工具栏或 `exportRows()` 再导出（见上方导出章节），导入 → 校验 → 修正 → 导出一条链。
