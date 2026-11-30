@@ -11,10 +11,15 @@
 
 /** 单个标题 → 锚点（不含前导 #） */
 export function slugify(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M}\p{Pc}\- ]/gu, '')
-    .replace(/ /g, '-')
+  return (
+    text
+      .toLowerCase()
+      // GitHub 的 slugger 会丢掉「其他数字」（No 类：① ② ⅓ ½ 等圈号/分数字符）——
+      // 已核对 github-slugger 的 regex.js，其移除表含 \u2189-\u24B5，① (U+2460) 正在其中。
+      .replace(/\p{No}/gu, '')
+      .replace(/[^\p{L}\p{N}\p{M}\p{Pc}\- ]/gu, '')
+      .replace(/ /g, '-')
+  )
 }
 
 /**
