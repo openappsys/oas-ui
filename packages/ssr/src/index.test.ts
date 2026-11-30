@@ -803,6 +803,13 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(html).toContain('</template><div>加载中</div></oas-spin>')
   })
 
+  it('oas-spin：百分比尺寸 SSR 快照带 data-fluid + aspect-ratio（与客户端同一 applySize）', async () => {
+    const html = await renderToString('oas-spin', { size: 'calc(100% - 8px)' }, '')
+    expect(html).toContain('data-fluid=""')
+    expect(html).toContain('aspect-ratio: 1 / 1')
+    expect(html).toContain('data-size="custom"')
+  })
+
   it('oas-skeleton：行/头像/标题部件按属性直出（rows/title/avatar）', async () => {
     const html = await renderToString('oas-skeleton', { rows: '4', title: 'title', avatar: 'avatar' }, '')
     expect(html).toContain('<template shadowrootmode="open">')
