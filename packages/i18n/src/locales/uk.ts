@@ -631,6 +631,7 @@ export const uk: LocaleMessages = {
   'address.phonePlaceholder': 'Введіть номер телефону',
   'address.region': 'Регіон',
   'address.detail': 'Детальна адреса',
+  'address.regionLevel': 'Рівень {level}',
   'address.detailPlaceholder': 'Вулиця, будинок тощо',
   'address.default': 'Зробити адресою за замовчуванням',
   'address.defaultBadge': 'За замовчуванням',

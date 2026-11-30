@@ -630,6 +630,7 @@ export const hi: LocaleMessages = {
   'address.phonePlaceholder': 'मोबाइल नंबर दर्ज करें',
   'address.region': 'क्षेत्र',
   'address.detail': 'विस्तृत पता',
+  'address.regionLevel': 'स्तर {level}',
   'address.detailPlaceholder': 'गली, मकान नंबर आदि',
   'address.default': 'डिफ़ॉल्ट पता के रूप में सेट करें',
   'address.defaultBadge': 'डिफ़ॉल्ट',

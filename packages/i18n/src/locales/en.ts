@@ -555,6 +555,7 @@ export const en: LocaleMessages = {
   'address.phonePlaceholder': 'Enter mobile number',
   'address.region': 'Region',
   'address.detail': 'Street address',
+  'address.regionLevel': 'Level {level}',
   'address.detailPlaceholder': 'Street, building, unit, etc.',
   'address.default': 'Set as default address',
   'address.defaultBadge': 'Default',
