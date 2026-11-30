@@ -222,7 +222,8 @@ description: 项目排期语义的任务图表组件（data 族）：行树 WBS�
 
 组件新增 `history`（默认关）：开启后对 `updateTask` / `updateTasks` / `addTask` / `removeTasks` / `moveTask` / `duplicateTask` / 依赖增删改及拖拽提交记录快照，最多 100 步；提供 `undo()` / `redo()` / `canUndo` / `canRedo` / `clearHistory()`，每次撤销/重做/新提交派发 `oas-history-change`（`detail: { canUndo, canRedo, action }`）。关闭 `history` 或宿主整体重写 `tasks`（内容有变）会清空历史；把 `oas-tasks-change` 的 `tasks` 原样回写（语义相同，含键序差异）不会清空。
 
-```ts
+<!-- md-code:no-check 原因：querySelector 返回 Element | null，且 oas-gantt 的方法不在 DOM lib 里；片段假定元素已就位 -->
+```ts no-check
 const gantt = document.querySelector('oas-gantt')
 gantt.setAttribute('history', '')
 gantt.updateTask('t1', { end: '2026-03-10' })

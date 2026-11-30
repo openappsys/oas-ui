@@ -83,7 +83,8 @@ applyUrl()
 
 用户下次打开同一列表时想沿用上次的排序与过滤，用 table 的**实例插件**把「视图状态」挂到 `localStorage`。这里直接复用 [Table 插件节的示范插件：视图状态持久化](/components/table#示范插件-视图状态持久化)，不重复贴实现：
 
-```ts
+<!-- md-code:no-check 原因：import './table-plugins' 指向读者自己项目里的本地文件 -->
+```ts no-check
 // createViewStatePersistence 的完整实现（约 40 行）见上面链接，直接拷贝即用
 import { createViewStatePersistence } from './table-plugins'
 

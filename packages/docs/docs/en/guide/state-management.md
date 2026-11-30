@@ -83,7 +83,8 @@ Notes and pitfalls:
 
 When the user opens the same list again, they expect the previous sort and filters. Use a table **instance plugin** to persist the "view state" in `localStorage`. This reuses the [sample plugin in the table plugin section: view-state persistence](/en/components/table#example-plugin-view-state-persistence) instead of repeating the implementation:
 
-```ts
+<!-- md-code:no-check 原因：import './table-plugins' points at a local file in the reader's own project -->
+```ts no-check
 // The full implementation (~40 lines) is on the linked page; copy it as-is
 import { createViewStatePersistence } from './table-plugins'
 

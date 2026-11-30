@@ -77,7 +77,8 @@ description: "Coupon center recipe: oas-coupon batch display + oas-bottom-sheet 
 
 ## Key code
 
-```ts
+<!-- md-code:no-check 原因：querySelector results may be null (the sheet content is not mounted yet); the snippet assumes it exists -->
+```ts no-check
 // Claim dialog: create dynamically, remove on close (dynamic creation follows the
 // bottom-sheet component page example; removing on close goes one step further —
 // the example only collapses on close and deletes the old sheet before the next open)

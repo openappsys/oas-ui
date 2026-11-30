@@ -101,7 +101,8 @@ React 19 对 Custom Element 上**已存在的 property 名**（`title` / `dir` /
 
 Vue 模板可以直接写 Custom Elements，关键只有一处编译配置：
 
-```ts
+<!-- md-code:no-check 原因：宿主工程依赖 @vitejs/plugin-vue（本仓库不安装） -->
+```ts no-check
 // vite.config.ts
 import vue from '@vitejs/plugin-vue'
 
@@ -162,7 +163,8 @@ Svelte 5 用**事件属性**（event attributes）监听，且**大小写敏感*
 
 关键一处配置——standalone 组件（Angular 17+ 默认）或 NgModule 的 `schemas` 加 `CUSTOM_ELEMENTS_SCHEMA`，模板即可直接写 `<oas-*>`：
 
-```ts
+<!-- md-code:no-check 原因：宿主工程依赖 @angular/core 与装饰器（本仓库不安装，也未启用 experimentalDecorators） -->
+```ts no-check
 import { CUSTOM_ELEMENTS_SCHEMA, Component } from '@angular/core'
 
 @Component({

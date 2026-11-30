@@ -101,7 +101,8 @@ Three scenarios that genuinely need attention:
 
 Vue templates can use Custom Elements directly. The only required compiler setting is:
 
-```ts
+<!-- md-code:no-check 原因：the host project depends on @vitejs/plugin-vue (not installed in this repo) -->
+```ts no-check
 // vite.config.ts
 import vue from '@vitejs/plugin-vue'
 
@@ -162,7 +163,8 @@ Svelte 5 listens through **event attributes**, which are **case-sensitive** — 
 
 The one required setting: add `CUSTOM_ELEMENTS_SCHEMA` to the `schemas` of a standalone component (the Angular 17+ default) or an NgModule, then write `<oas-*>` directly in templates:
 
-```ts
+<!-- md-code:no-check 原因：the host project depends on @angular/core and decorators (not installed here, experimentalDecorators off) -->
+```ts no-check
 import { CUSTOM_ELEMENTS_SCHEMA, Component } from '@angular/core'
 
 @Component({

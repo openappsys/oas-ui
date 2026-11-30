@@ -241,7 +241,8 @@ table.addEventListener('oas-edit-invalid', (e) => {
 
 `@oas-ui/ui/data/table/audit` provides an **audit log**: it subscribes to the `oas-edit` event stream and records every commit per "row key × column" (old value → new value + raw form + timestamp), for "who changed what" traceability in financial vouchers / medical records / lab data. It is **orthogonal to `table/history`** (the undo stack): the audit log is an observation log — **no replay, no undo, no participation in the edit pipeline**; cancels (`oas-edit-cancel`) and unchanged commits produce no entries. In-memory ring buffer (default limit 500, configurable via `limit`), **no persistence** — cross-session auditing is the host's job (persist to your own store). **Semantic boundaries**: (1) the edit-commit channel only — other write channels (range batch paste/fill, etc.) are not audited in v1; (2) under `edit-controlled`, commit *requests* are recorded — whether they take effect depends on the host write-back; (3) the event stream is the source of truth — a hand-dispatched `oas-edit` is recorded as-is; (4) queries return shallow copies, so in-place mutation cannot corrupt the log.
 
-```ts
+<!-- md-code:no-check 原因：the last line lists three APIs as a / b / c (pseudo code), not a compilable expression -->
+```ts no-check
 import { createAuditLog } from '@oas-ui/ui/data/table/audit'
 
 const audit = createAuditLog(table, { limit: 500 })
@@ -679,7 +680,8 @@ const source = createServerSource(table, {
 
 Data-layer caching (built into the helper, no component protocol changes): **enabled by default** — the same query (same range / sort / filter / grouping / cursor, regardless of what triggered it) refills from cache within its TTL on page round-trips **without calling `fetchRows` again**. `cache: false` disables it entirely (the disabled path behaves exactly like the pre-cache implementation); `{ ttlMs }` is configurable in milliseconds (default `300000` = 5 minutes; `0` = no caching, always fetch; negative / NaN is invalid and warns once, falling back to the default); `{ maxEntries }` bounds the entry count (default `200`, LRU: hits reorder the write sequence, overflow evicts the oldest, expired entries are deleted on hit); `{ staleWhileRevalidate: true }` enables background revalidation — an expired hit first refills the stale value (users see old data immediately instead of a loading state), then a background refetch updates the refill when it succeeds (two visible phases). Concurrent same-key requests are merged automatically (one fetch reused, no duplicates); a failed or aborted `fetchRows` writes no cache (returning to a failed page retries it); a background refetch result **repairs the cache without checking requestId** (page away while it runs — page back and you hit the fresh value), while refills still follow the newest requestId (background results never overwrite the page you are on); `refresh()` with no argument bypasses the cache and force-refetches (the result updates the cache), while `refresh({ purge: true })` purges **all** cache entries before force-refetching (in-flight results from before the purge do not write back — they cannot pollute the post-purge cache), and `destroy()` clears the cache and in-flight registry:
 
-```ts
+<!-- md-code:no-check 原因：the block declares const source twice (default vs full config); copying it whole duplicates the declaration -->
+```ts no-check
 // Default: 5-minute TTL; page round-trips hit the cache without calling fetchRows
 const source = createServerSource(table, { fetchRows, total: 1000 })
 
@@ -2271,7 +2273,8 @@ const r2 = await importTableFile(fileInput.files[0])
   </div>
 </DemoBlock>
 
-```ts
+<!-- md-code:no-check 原因：getElementById returns HTMLElement | null, and columns / data are component properties that DOM types do not carry -->
+```ts no-check
 // demo wiring (excerpt): both entries go through importTableText / importTableFile,
 // results land in the table and the stats are echoed back
 const feedback = document.getElementById('table-import-feedback')
@@ -2681,7 +2684,8 @@ withHistoryBatch(table, () => {
 
 ### Master-detail (`table/detail`)
 
-```ts
+<!-- md-code:no-check 原因：the panel option requires HTMLElement while the example passes querySelector’s Element | null -->
+```ts no-check
 import { createMasterDetail } from '@oas-ui/ui/data/table/detail'
 
 const detail = createMasterDetail(table, {
@@ -2863,7 +2867,8 @@ Edge quick reference: `isSelected('')` / `isEditing('')` are always false (`isEd
   <oas-table id="table-structural" height="220" row-height="32" bordered></oas-table>
 </DemoBlock>
 
-```ts
+<!-- md-code:no-check 原因：getElementById returns HTMLElement | null and structuralRenderers is a component property that DOM types do not carry -->
+```ts no-check
 // Registered L3: a static import activates it (top-level in your page script)
 import '@oas-ui/ui/data/table/structural-render'
 
@@ -2930,7 +2935,8 @@ customElements.whenDefined('oas-table').then(() => {
   </p>
 </DemoBlock>
 
-```ts
+<!-- md-code:no-check 原因：getElementById returns HTMLElement | null and structuralRenderers is a component property that DOM types do not carry -->
+```ts no-check
 // Actual wiring lives in the page's <script setup> onMounted (excerpted here):
 // bodyCell takes over the probe column as a "query this row" button - on click it queries
 // ctx.api live instead of baking state into the DOM (selection patches do not re-run hooks;
