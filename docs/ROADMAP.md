@@ -12,6 +12,7 @@
 | **Excel 导入配方** | SheetJS 宿主侧解析配方（xlsx → 列映射 → 灌入 → 校验回显）+ 锚点校验门禁 | ✅ 已实现，随下次 minor 发布 |
 | **边角用例加固** | 11 条高风险边角回归（虚拟滚动×排序/过滤/骤减、列虚拟×编辑、render-chunk×编辑、占位行、树×虚拟、分组×虚拟、编辑校验、windowed 越界、上下文菜单×淘汰） | ✅ 已实现，随下次 minor 发布 |
 | **渲染签名税修复** | `renderSignature()` 排除`data` + 属性边界脏判定——10 万行场景切换 selected 单次 9.7ms→0.1ms @1×（≈97×，实测口径见`docs/perf-baseline.md` §5） | ✅ 已实现，随下次 minor 发布 |
+| **card 语义状态变体（issue #2）** | `type` = success/warning/danger/info（tint 口径全 token，缺省零漂移）+ zh/en 文档 demo | 🚧 进行中 |
 | **文档叙事补缺** | 《状态管理配方》《数据获取配方》两篇 guide + getting-started 价值区前置 | ✅ 已实现，随下次 minor 发布 |
 
 ## v2.6.9（schema-form V2 与组件完善批）
