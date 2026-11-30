@@ -130,6 +130,18 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 `renderSignature()` 每次 update 全量读取 `data` 属性（24.3M UTF-16 码元，堆驻留 ≈48.6 MB）并常驻两份字符串：仅切换 selected
 单次交互 9.7ms@1× / 79.4ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
 
+## 未发布：card 语义状态变体（issue #2 用户反馈）
+
+**背景**：基础容器缺 success/warning/danger 语义变体（用户眼中「basic」能力）；alert/button/tag 均有语义 `type`，card 只有 `variant="borderless"` 结构变体。
+
+**契约**：
+
+- 新增 `type` 属性：`'success' | 'warning' | 'danger' | 'info'`，缺省缺席 = 中性现状（零漂移）；与既有 `variant`/`density`/`orientation`/`selectable` 正交可叠加
+- 视觉（tint 口径，全走语义 token）：底色 `color-mix(in srgb, var(--oas-color-<语义>) 6%, var(--oas-color-bg))` + 边框语义色——与 selectable 选中态的 6% 混底惯例一致；dark 自动适配；标题/正文文字色不变（语义不由颜色单独承载，文档注明）
+- SSR 快照安全（:host([type=...]) 纯 CSS 消费）；无 ARIA 变更（纯视觉）；非法值静默按缺席处理（不告警——与 card 既有宽松口径一致）
+
+**验收**：4 档语义双主题截图核对；缺省零漂移（既有 100 单测全绿）；type 与 selectable/selected 叠加不冲突；api:scan 收录；zh/en 文档 + demo。
+
 ## 未发布：table 插件机制（T18，轨二 `.plugins` 实例注入）
 
 > 正名：capability registry（`registerTableCapability`）= 官方能力包分发机制（已注册 auto-height / edit /
