@@ -249,7 +249,8 @@ export function checkDocs({ roadmap, prd, changelog }) {
     }
   }
 
-  // R9：版本章节的日期必须与 CHANGELOG 一致
+  // R9：版本章节必须标注日期，且与 CHANGELOG 一致（缺日期视为漏标——路线图里「哪一版什么时候发」
+  // 是索引层的基本信息，漏了就只能去 CHANGELOG 里翻）
   const clDate = new Map()
   for (const h of parseHeadings(changelog)) {
     if (h.level !== 2) continue
@@ -257,9 +258,12 @@ export function checkDocs({ roadmap, prd, changelog }) {
     if (m) clDate.set(m[1], m[2])
   }
   for (const [version, section] of versionSections) {
-    const m = /^v\d+\.\d+\.\d+\s*[（(](\d{4}-\d{2}-\d{2})[）)]/.exec(section.title)
-    if (!m) continue
     const expected = clDate.get(version)
+    const m = /^v\d+\.\d+\.\d+\s*[（(](\d{4}-\d{2}-\d{2})[）)]/.exec(section.title)
+    if (!m) {
+      if (expected) add('docs/ROADMAP.md', section.line, 'R9', `v${version} 章节缺发布日期（CHANGELOG 为 ${expected}）`)
+      continue
+    }
     if (expected && m[1] !== expected) {
       add('docs/ROADMAP.md', section.line, 'R9', `v${version} 标注 ${m[1]}，CHANGELOG 为 ${expected}`)
     }

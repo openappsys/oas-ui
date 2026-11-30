@@ -105,7 +105,7 @@ test('R6：CHANGELOG 最新版本没有 ROADMAP 章节 → 红灯', () => {
 
 test('R6：旧版本允许归档进汇总章节（只校验最新版本）', () => {
   const cl = '## [2.6.9] - 2026-11-26\n\n- 当前\n\n## [1.0.0] - 2026-08-08\n\n- 很旧\n'
-  const res = run(roadmap(RM_ROW, '## v2.6.9（当前）'), PRD_OK, cl)
+  const res = run(roadmap(RM_ROW, '## v2.6.9（2026-11-26）'), PRD_OK, cl)
   assert.equal(res.errors.length, 0)
 })
 
@@ -139,12 +139,14 @@ test('R8：同一版本只能有一个章节（批次应为 ### 子章节）', (
   assert.equal(ok.errors.filter((e) => e.rule === 'R8').length, 0)
 })
 
-test('R9：版本章节日期必须与 CHANGELOG 一致', () => {
+test('R9：版本章节日期必须与 CHANGELOG 一致，且不得缺日期', () => {
   const cl = '## [2.6.9] - 2026-11-26\n\n- 条目\n'
   const bad = run(roadmap(RM_ROW, '## v2.6.9（2026-11-27）'), PRD_OK, cl)
-  assert.ok(bad.errors.some((e) => e.rule === 'R9'))
+  assert.ok(bad.errors.some((e) => e.rule === 'R9' && e.message.includes('2026-11-27')))
   const good = run(roadmap(RM_ROW, '## v2.6.9（2026-11-26）'), PRD_OK, cl)
   assert.equal(good.errors.length, 0)
+  const missing = run(roadmap(RM_ROW, '## v2.6.9'), PRD_OK, cl)
+  assert.ok(missing.errors.some((e) => e.rule === 'R9' && e.message.includes('缺发布日期')))
 })
 
 test('表头与分隔行不参与校验', () => {
