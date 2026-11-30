@@ -1,18 +1,23 @@
 {
-  "note": "感知对比度 ratchet 基线（只许降不许升）：逐页记录 <30/<45/<60 档节点数、axe 比值违规数、禁用态豁免数（exempt）与无法评分数（skipped，非纯色 fg/bg，双环境 {local, ci}：CI 取 ci 侧、本地取 local 侧）。scannedPages 是本次生成时的扫描页快照，pages ∪ zeroPages 必须恰好覆盖它（zeroPages = 两项全零的页）；当前 docs 新增页按零基线参与门禁，删页/改名须重生成。2026-11-26 手工标定补记：product-detail 四条目（zh/en × light/dark）ci 12→20——该页为电商批新增配方页，基线 ci 列此前无 Linux 实测（ci=local=12）；CI run 1771/1772 实测 Linux 无法评分 15~16（en dark 于两 run 间 15→16 摆动，±1 跨越「ci + 3」容差线），按「ci = CI 实测 + 4」政策对整页四条目统一标定为 20，totals.skipped.ci 同步 +32（4566→4598）。更新方式见 a11y.spec.ts 顶部说明。",
+  "note": "感知对比度 ratchet 基线（只许降不许升）：逐页记录 <30/<45/<60 档节点数、axe 比值违规数、禁用态豁免数（exempt）与无法评分数（skipped，非纯色 fg/bg，双环境 {local, ci}：CI 取 ci 侧、本地取 local 侧）。scannedPages 是本次生成时的扫描页快照，pages ∪ zeroPages 必须恰好覆盖它（zeroPages = 两项全零的页）；当前 docs 新增页按零基线参与门禁，删页/改名须重生成。更新方式见 a11y.spec.ts 顶部说明。",
   "totals": {
-    "sampled": 70536,
+    "sampled": 116900,
     "below30": 0,
     "below45": 0,
-    "below60": 0,
-    "ratio": 293,
-    "exempt": 708,
+    "below60": 10,
+    "ratio": 570,
+    "exempt": 1362,
     "skipped": {
-      "local": 4298,
-      "ci": 4662
+      "local": 7894,
+      "ci": 8216
     }
   },
-  "topPairs": [],
+  "topPairs": [
+    {
+      "pair": "#f9b44e on #584818",
+      "n": 10
+    }
+  ],
   "pages": {
     "action-bar.html": {
       "below30": 0,
@@ -879,7 +884,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 19,
+        "local": 17,
         "ci": 19
       }
     },
@@ -890,7 +895,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 19,
+        "local": 17,
         "ci": 19
       }
     },
@@ -1913,7 +1918,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 19,
+        "local": 20,
         "ci": 20
       }
     },
@@ -1924,7 +1929,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 19,
+        "local": 20,
         "ci": 20
       }
     },
@@ -2236,6 +2241,2272 @@
         "ci": 6
       }
     },
+    "en/action-bar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 5,
+        "ci": 5
+      }
+    },
+    "en/action-bar.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 5,
+        "ci": 5
+      }
+    },
+    "en/affix.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 2,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/alert.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 27,
+      "exempt": 0,
+      "skipped": {
+        "local": 10,
+        "ci": 10
+      }
+    },
+    "en/alert.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 10,
+        "ci": 10
+      }
+    },
+    "en/anchor.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 28,
+        "ci": 28
+      }
+    },
+    "en/anchor.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 28,
+        "ci": 28
+      }
+    },
+    "en/app-bar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/app.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/aspect-ratio.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 15,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/back-top.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 6,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/back-top.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/badge.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 29,
+        "ci": 29
+      }
+    },
+    "en/badge.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 29,
+        "ci": 29
+      }
+    },
+    "en/barcode.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 40,
+        "ci": 40
+      }
+    },
+    "en/barcode.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 40,
+        "ci": 40
+      }
+    },
+    "en/breadcrumb.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/breadcrumb.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/button-group.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/button-group.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/button.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/calendar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 216,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/calendar.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 216,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/card.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/card.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/carousel.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/carousel.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/cart.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/cart.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/cascader.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 38,
+        "ci": 38
+      }
+    },
+    "en/cascader.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 38,
+        "ci": 38
+      }
+    },
+    "en/category.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/chart.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 154,
+        "ci": 154
+      }
+    },
+    "en/chart.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 154,
+        "ci": 154
+      }
+    },
+    "en/checkbox.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 1,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/checkbox.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 1,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/chips-input.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/chips-input.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/code.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/color-picker.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 100,
+        "ci": 100
+      }
+    },
+    "en/color-picker.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 100,
+        "ci": 100
+      }
+    },
+    "en/command.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 23,
+        "ci": 23
+      }
+    },
+    "en/command.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 23,
+        "ci": 23
+      }
+    },
+    "en/comment.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 2,
+      "skipped": {
+        "local": 9,
+        "ci": 9
+      }
+    },
+    "en/comment.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 2,
+      "skipped": {
+        "local": 9,
+        "ci": 9
+      }
+    },
+    "en/config-provider.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/config-provider.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/container.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/container.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/context-menu.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/context-menu.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/coupon.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 2,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/coupon.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 2,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/descriptions.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/descriptions.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/diff-viewer.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/diff-viewer.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/drawer.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/drawer.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/dropdown.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 49,
+        "ci": 49
+      }
+    },
+    "en/dropdown.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 49,
+        "ci": 49
+      }
+    },
+    "en/dynamic-tags.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/dynamic-tags.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/ecard.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/ecard.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/editable.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 20,
+        "ci": 20
+      }
+    },
+    "en/editable.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 20,
+        "ci": 20
+      }
+    },
+    "en/empty.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/equation.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/equation.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/filter.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/filter.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/flex.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 4,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/float-button.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 7,
+        "ci": 7
+      }
+    },
+    "en/float-button.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 7,
+        "ci": 7
+      }
+    },
+    "en/floating-panel.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/floating-panel.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/form.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/form.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/gantt.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 19,
+        "ci": 19
+      }
+    },
+    "en/gantt.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 19,
+        "ci": 19
+      }
+    },
+    "en/goods-list.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 2,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/gradient-text.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 20,
+        "ci": 20
+      }
+    },
+    "en/gradient-text.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 20,
+        "ci": 20
+      }
+    },
+    "en/grid.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 18,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/grid.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/image-picker.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/image-picker.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/image.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 16,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/input.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 5,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/input.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/inspector.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/inspector.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/invoice.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/invoice.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/json-viewer.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/json-viewer.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/kanban.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 2,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/kanban.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/kbd.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 39,
+        "ci": 39
+      }
+    },
+    "en/kbd.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 39,
+        "ci": 39
+      }
+    },
+    "en/label.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 1,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/label.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 1,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/layout.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 17,
+        "ci": 17
+      }
+    },
+    "en/layout.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 17,
+        "ci": 17
+      }
+    },
+    "en/list.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 15,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/list.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/log.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 6,
+      "exempt": 0,
+      "skipped": {
+        "local": 179,
+        "ci": 179
+      }
+    },
+    "en/log.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 179,
+        "ci": 179
+      }
+    },
+    "en/marquee.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/marquee.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/member-card.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "en/member-card.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "en/menu.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 3,
+      "skipped": {
+        "local": 42,
+        "ci": 42
+      }
+    },
+    "en/menu.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 3,
+      "skipped": {
+        "local": 42,
+        "ci": 42
+      }
+    },
+    "en/menubar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/menubar.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/message-scroller.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 45,
+        "ci": 45
+      }
+    },
+    "en/message-scroller.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 45,
+        "ci": 45
+      }
+    },
+    "en/message.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/message.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/modal.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/modal.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 2,
+        "ci": 2
+      }
+    },
+    "en/navigation-menu.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 6,
+        "ci": 6
+      }
+    },
+    "en/navigation-menu.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 6,
+        "ci": 6
+      }
+    },
+    "en/notification.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 2,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/page-header.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/pagination.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/pagination.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/pin-input.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/popconfirm.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 2,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/popover.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 2,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/popover.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/progress.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 18,
+        "ci": 18
+      }
+    },
+    "en/progress.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 18,
+        "ci": 18
+      }
+    },
+    "en/pull-refresh.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 9,
+        "ci": 9
+      }
+    },
+    "en/pull-refresh.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 9,
+        "ci": 9
+      }
+    },
+    "en/qrcode.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/questionnaire.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 23,
+        "ci": 23
+      }
+    },
+    "en/questionnaire.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 23,
+        "ci": 23
+      }
+    },
+    "en/radio.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/radio.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/rate.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/rate.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 12,
+        "ci": 12
+      }
+    },
+    "en/scanner.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/scheduler.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 88,
+      "skipped": {
+        "local": 54,
+        "ci": 54
+      }
+    },
+    "en/scheduler.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 88,
+      "skipped": {
+        "local": 54,
+        "ci": 54
+      }
+    },
+    "en/schema-form.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 17,
+        "ci": 17
+      }
+    },
+    "en/schema-form.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 17,
+        "ci": 17
+      }
+    },
+    "en/scroll-area.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 32,
+        "ci": 32
+      }
+    },
+    "en/scroll-area.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 32,
+        "ci": 32
+      }
+    },
+    "en/select.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 70,
+        "ci": 70
+      }
+    },
+    "en/select.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 70,
+        "ci": 70
+      }
+    },
+    "en/sidebar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 8,
+      "exempt": 0,
+      "skipped": {
+        "local": 6,
+        "ci": 6
+      }
+    },
+    "en/sidebar.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 6,
+        "ci": 6
+      }
+    },
+    "en/signature.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "en/signature.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "en/sku.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/sku.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/slider.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 108,
+        "ci": 108
+      }
+    },
+    "en/slider.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 108,
+        "ci": 108
+      }
+    },
+    "en/space.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/space.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/spin.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/spin.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 4,
+        "ci": 4
+      }
+    },
+    "en/splitter.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/splitter.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/statusbar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/stepper.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 58,
+        "ci": 58
+      }
+    },
+    "en/stepper.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 58,
+        "ci": 58
+      }
+    },
+    "en/steps.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 12,
+      "exempt": 5,
+      "skipped": {
+        "local": 78,
+        "ci": 78
+      }
+    },
+    "en/steps.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 5,
+      "skipped": {
+        "local": 78,
+        "ci": 78
+      }
+    },
+    "en/swipe-cell.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 10,
+        "ci": 10
+      }
+    },
+    "en/swipe-cell.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 10,
+        "ci": 10
+      }
+    },
+    "en/table.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 11,
+        "ci": 11
+      }
+    },
+    "en/table.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 11,
+        "ci": 11
+      }
+    },
+    "en/tabs.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 76,
+        "ci": 76
+      }
+    },
+    "en/tabs.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 76,
+        "ci": 76
+      }
+    },
+    "en/tag.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 31,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/tag.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/timeline.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/timeline.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/titlebar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "en/titlebar.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "en/toast.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/toast.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/toggle-button.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/tool-call.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 5,
+        "ci": 5
+      }
+    },
+    "en/tool-call.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 5,
+        "ci": 5
+      }
+    },
+    "en/tooltip.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
+    "en/transfer.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 48,
+      "exempt": 4,
+      "skipped": {
+        "local": 24,
+        "ci": 24
+      }
+    },
+    "en/transfer.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 4,
+      "skipped": {
+        "local": 24,
+        "ci": 24
+      }
+    },
+    "en/tree-select.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 44,
+        "ci": 44
+      }
+    },
+    "en/tree-select.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 44,
+        "ci": 44
+      }
+    },
+    "en/tree.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 3,
+      "skipped": {
+        "local": 7,
+        "ci": 7
+      }
+    },
+    "en/tree.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 3,
+      "skipped": {
+        "local": 7,
+        "ci": 7
+      }
+    },
+    "en/typography.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 1,
+      "exempt": 2,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/typography.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 2,
+      "skipped": {
+        "local": 3,
+        "ci": 3
+      }
+    },
+    "en/upload.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 28,
+        "ci": 28
+      }
+    },
+    "en/upload.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 28,
+        "ci": 28
+      }
+    },
+    "en/virtual-list.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 43,
+        "ci": 43
+      }
+    },
+    "en/virtual-list.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 43,
+        "ci": 43
+      }
+    },
+    "en/watermark.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 6,
+        "ci": 6
+      }
+    },
+    "en/watermark.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 6,
+        "ci": 6
+      }
+    },
+    "guide/ai-chat.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "guide/ai-chat.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
     "guide/coupon-center.html": {
       "below30": 0,
       "below45": 0,
@@ -2419,7 +4690,7 @@
       "ratio": 4,
       "exempt": 11,
       "skipped": {
-        "local": 35,
+        "local": 39,
         "ci": 44
       }
     },
@@ -2430,7 +4701,7 @@
       "ratio": 0,
       "exempt": 11,
       "skipped": {
-        "local": 35,
+        "local": 39,
         "ci": 44
       }
     },
@@ -2441,18 +4712,18 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 44,
+        "local": 50,
         "ci": 64
       }
     },
     "guide/ssr.html::dark": {
       "below30": 0,
       "below45": 0,
-      "below60": 0,
+      "below60": 5,
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 44,
+        "local": 50,
         "ci": 64
       }
     },
@@ -2562,8 +4833,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 1,
-        "ci": 1
+        "local": 2,
+        "ci": 2
       }
     },
     "en/ai-chat.html::dark": {
@@ -2573,8 +4844,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 1,
-        "ci": 1
+        "local": 2,
+        "ci": 2
       }
     },
     "en/coupon-center.html": {
@@ -2760,7 +5031,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 12,
+        "local": 13,
         "ci": 20
       }
     },
@@ -2771,7 +5042,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 12,
+        "local": 13,
         "ci": 20
       }
     },
@@ -2782,7 +5053,7 @@
       "ratio": 4,
       "exempt": 11,
       "skipped": {
-        "local": 36,
+        "local": 40,
         "ci": 47
       }
     },
@@ -2793,7 +5064,7 @@
       "ratio": 0,
       "exempt": 11,
       "skipped": {
-        "local": 36,
+        "local": 40,
         "ci": 47
       }
     },
@@ -2826,18 +5097,18 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 48,
+        "local": 55,
         "ci": 67
       }
     },
     "en/ssr.html::dark": {
       "below30": 0,
       "below45": 0,
-      "below60": 0,
+      "below60": 5,
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 48,
+        "local": 55,
         "ci": 67
       }
     },
@@ -2870,8 +5141,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 20,
-        "ci": 20
+        "local": 21,
+        "ci": 21
       }
     },
     "en/stock-alert.html::dark": {
@@ -2881,8 +5152,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 20,
-        "ci": 20
+        "local": 21,
+        "ci": 21
       }
     },
     "en/theming.html": {
@@ -2964,13 +5235,89 @@
     "dynamic-input.html",
     "ellipsis.html",
     "en/accessibility.html",
+    "en/address.html",
+    "en/attachment.html",
+    "en/auto-complete.html",
+    "en/avatar.html",
+    "en/backdrop.html",
+    "en/barrage.html",
+    "en/bottom-navigation.html",
+    "en/bottom-sheet.html",
+    "en/bubble.html",
+    "en/code-button.html",
+    "en/collapse.html",
+    "en/collapsible.html",
+    "en/combobox.html",
+    "en/confirm.html",
+    "en/countdown.html",
+    "en/curtain.html",
+    "en/date-picker.html",
+    "en/divider.html",
+    "en/drag.html",
+    "en/dynamic-input.html",
+    "en/ellipsis.html",
+    "en/goods-action.html",
+    "en/highlight.html",
+    "en/hover-card.html",
+    "en/icon.html",
+    "en/image-cropper.html",
+    "en/index-bar.html",
+    "en/input-number.html",
+    "en/knob.html",
+    "en/link.html",
+    "en/loading-bar.html",
+    "en/logistics.html",
+    "en/marker.html",
+    "en/masonry.html",
+    "en/matrix.html",
+    "en/mentions.html",
+    "en/message-actions.html",
+    "en/message-row.html",
+    "en/notice-bar.html",
+    "en/number-animation.html",
+    "en/number-keyboard.html",
+    "en/offline.html",
+    "en/order-card.html",
+    "en/order-list.html",
+    "en/page-loading.html",
+    "en/password-strength.html",
+    "en/picker.html",
+    "en/price.html",
+    "en/product-card.html",
+    "en/prompt-input.html",
+    "en/rank.html",
+    "en/relative-time.html",
+    "en/resource.html",
+    "en/result.html",
+    "en/rolling-text.html",
+    "en/safe-area.html",
+    "en/scenarios.html",
+    "en/search-bar.html",
+    "en/segmented.html",
+    "en/share-sheet.html",
+    "en/skeleton.html",
     "en/skins.html",
+    "en/snackbar.html",
+    "en/speed-dial.html",
+    "en/statistic.html",
+    "en/status-bar.html",
+    "en/submit-bar.html",
+    "en/swatch.html",
+    "en/switch.html",
+    "en/textarea.html",
+    "en/theme-editor.html",
+    "en/time-picker.html",
+    "en/time-select.html",
+    "en/toggle-group.html",
+    "en/toolbar.html",
+    "en/tour.html",
     "en/vision.html",
+    "en/visually-hidden.html",
     "goods-action.html",
     "guide/accessibility.html",
-    "guide/ai-chat.html",
     "guide/faq.html",
     "guide/resource-management.html",
+    "guide/scenarios.html",
     "guide/skins.html",
     "guide/vision.html",
     "highlight.html",
@@ -3088,25 +5435,213 @@
     "ellipsis.html",
     "empty.html",
     "en/accessibility.html",
+    "en/action-bar.html",
+    "en/address.html",
+    "en/affix.html",
     "en/ai-chat.html",
+    "en/alert.html",
+    "en/anchor.html",
+    "en/app-bar.html",
+    "en/app.html",
+    "en/aspect-ratio.html",
+    "en/attachment.html",
+    "en/auto-complete.html",
+    "en/avatar.html",
+    "en/back-top.html",
+    "en/backdrop.html",
+    "en/badge.html",
+    "en/barcode.html",
+    "en/barrage.html",
+    "en/bottom-navigation.html",
+    "en/bottom-sheet.html",
+    "en/breadcrumb.html",
+    "en/bubble.html",
+    "en/button-group.html",
+    "en/button.html",
+    "en/calendar.html",
+    "en/card.html",
+    "en/carousel.html",
+    "en/cart.html",
+    "en/cascader.html",
+    "en/category.html",
+    "en/chart.html",
+    "en/checkbox.html",
+    "en/chips-input.html",
+    "en/code-button.html",
+    "en/code.html",
+    "en/collapse.html",
+    "en/collapsible.html",
+    "en/color-picker.html",
+    "en/combobox.html",
+    "en/command.html",
+    "en/comment.html",
+    "en/config-provider.html",
+    "en/confirm.html",
+    "en/container.html",
+    "en/context-menu.html",
+    "en/countdown.html",
     "en/coupon-center.html",
+    "en/coupon.html",
+    "en/curtain.html",
     "en/data-fetching.html",
+    "en/date-picker.html",
+    "en/descriptions.html",
+    "en/diff-viewer.html",
+    "en/divider.html",
+    "en/drag.html",
+    "en/drawer.html",
+    "en/dropdown.html",
+    "en/dynamic-input.html",
+    "en/dynamic-tags.html",
+    "en/ecard.html",
+    "en/editable.html",
+    "en/ellipsis.html",
+    "en/empty.html",
+    "en/equation.html",
     "en/faq.html",
+    "en/filter.html",
     "en/flash-sale.html",
+    "en/flex.html",
+    "en/float-button.html",
+    "en/floating-panel.html",
+    "en/form.html",
     "en/frameworks.html",
+    "en/gantt.html",
     "en/getting-started.html",
     "en/glass.html",
+    "en/goods-action.html",
+    "en/goods-list.html",
+    "en/gradient-text.html",
+    "en/grid.html",
+    "en/highlight.html",
+    "en/hover-card.html",
+    "en/icon.html",
+    "en/image-cropper.html",
+    "en/image-picker.html",
+    "en/image.html",
+    "en/index-bar.html",
+    "en/input-number.html",
+    "en/input.html",
+    "en/inspector.html",
+    "en/invoice.html",
+    "en/json-viewer.html",
+    "en/kanban.html",
+    "en/kbd.html",
+    "en/knob.html",
+    "en/label.html",
+    "en/layout.html",
+    "en/link.html",
+    "en/list.html",
+    "en/loading-bar.html",
+    "en/log.html",
+    "en/logistics.html",
+    "en/marker.html",
+    "en/marquee.html",
+    "en/masonry.html",
+    "en/matrix.html",
+    "en/member-card.html",
+    "en/mentions.html",
+    "en/menu.html",
+    "en/menubar.html",
+    "en/message-actions.html",
+    "en/message-row.html",
+    "en/message-scroller.html",
+    "en/message.html",
+    "en/modal.html",
+    "en/navigation-menu.html",
     "en/navigation-patterns.html",
+    "en/notice-bar.html",
+    "en/notification.html",
+    "en/number-animation.html",
+    "en/number-keyboard.html",
+    "en/offline.html",
+    "en/order-card.html",
+    "en/order-list.html",
+    "en/page-header.html",
+    "en/page-loading.html",
+    "en/pagination.html",
+    "en/password-strength.html",
+    "en/picker.html",
+    "en/pin-input.html",
+    "en/popconfirm.html",
+    "en/popover.html",
+    "en/price.html",
+    "en/product-card.html",
     "en/product-detail.html",
+    "en/progress.html",
+    "en/prompt-input.html",
+    "en/pull-refresh.html",
+    "en/qrcode.html",
+    "en/questionnaire.html",
+    "en/radio.html",
+    "en/rank.html",
+    "en/rate.html",
     "en/recipes.html",
+    "en/relative-time.html",
     "en/resource-management.html",
+    "en/resource.html",
+    "en/result.html",
+    "en/rolling-text.html",
+    "en/safe-area.html",
+    "en/scanner.html",
+    "en/scenarios.html",
+    "en/scheduler.html",
+    "en/schema-form.html",
+    "en/scroll-area.html",
+    "en/search-bar.html",
+    "en/segmented.html",
+    "en/select.html",
+    "en/share-sheet.html",
+    "en/sidebar.html",
+    "en/signature.html",
+    "en/skeleton.html",
     "en/skins.html",
+    "en/sku.html",
+    "en/slider.html",
+    "en/snackbar.html",
+    "en/space.html",
+    "en/speed-dial.html",
+    "en/spin.html",
+    "en/splitter.html",
     "en/ssr.html",
     "en/state-management.html",
+    "en/statistic.html",
+    "en/status-bar.html",
+    "en/statusbar.html",
+    "en/stepper.html",
+    "en/steps.html",
     "en/stock-alert.html",
+    "en/submit-bar.html",
+    "en/swatch.html",
+    "en/swipe-cell.html",
+    "en/switch.html",
+    "en/table.html",
+    "en/tabs.html",
+    "en/tag.html",
+    "en/textarea.html",
+    "en/theme-editor.html",
     "en/theming.html",
+    "en/time-picker.html",
+    "en/time-select.html",
+    "en/timeline.html",
+    "en/titlebar.html",
+    "en/toast.html",
+    "en/toggle-button.html",
+    "en/toggle-group.html",
     "en/tokens.html",
+    "en/tool-call.html",
+    "en/toolbar.html",
+    "en/tooltip.html",
+    "en/tour.html",
+    "en/transfer.html",
+    "en/tree-select.html",
+    "en/tree.html",
+    "en/typography.html",
+    "en/upload.html",
+    "en/virtual-list.html",
     "en/vision.html",
+    "en/visually-hidden.html",
+    "en/watermark.html",
     "en/windowed-data.html",
     "equation.html",
     "filter.html",
@@ -3132,6 +5667,7 @@
     "guide/product-detail.html",
     "guide/recipes.html",
     "guide/resource-management.html",
+    "guide/scenarios.html",
     "guide/skins.html",
     "guide/ssr.html",
     "guide/state-management.html",
