@@ -24,7 +24,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useData } from 'vitepress'
 
-const props = defineProps<{ title?: string; script?: string }>()
+// source：构建期由 .vitepress/demo-block-source.ts 注入的 md 插槽原文（base64），展示代码的真源
+const props = defineProps<{ title?: string; script?: string; source?: string }>()
 const show = ref(false)
 const bodyEl = ref<HTMLElement | null>(null)
 const code = ref('')
@@ -61,10 +62,29 @@ function formatHtml(html: string): string {
   return out.join('\n')
 }
 
+/** 构建期注入的 base64 源文本解码（UTF-8 安全；atob/TextDecoder 在浏览器与 Node SSR 均可用） */
+function decodeSource(b64: string): string {
+  const bin = atob(b64)
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
 onMounted(() => {
-  // 取 light DOM 原始标签作为示例代码；script prop 提供补充注册/用法代码（完整使用方法）
-  const html = (bodyEl.value?.innerHTML ?? '').replace(/<!--.*?-->/gs, '').trim()
-  templateCode.value = formatHtml(html)
+  // 展示代码优先取构建期注入的 md 源文本（构建期已剥注释/去缩进，多行标签等作者排版原样保留）——
+  // 运行期 innerHTML 会被组件升级改写（如 oas-card 吸收 title 后 removeAttribute），与源码不符（issue #2）。
+  // 无 source（手写用法等）时回落旧路径：light DOM 序列化 + formatHtml 重排。
+  let html = ''
+  if (props.source) {
+    try {
+      html = decodeSource(props.source)
+    } catch {
+      html = ''
+    }
+  }
+  if (!html) {
+    html = formatHtml((bodyEl.value?.innerHTML ?? '').replace(/<!--.*?-->/gs, '').trim())
+  }
+  templateCode.value = html
   scriptCode.value = props.script?.trim() ?? ''
   code.value = scriptCode.value ? `${scriptCode.value}\n\n${templateCode.value}` : templateCode.value
 })

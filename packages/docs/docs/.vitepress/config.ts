@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitepress'
 import { componentSidebar, enComponentSidebar } from './sidebar.js'
+import { registerDemoBlockSource } from './demo-block-source.js'
 import type { DefaultTheme, HeadConfig } from 'vitepress'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -254,6 +255,11 @@ export default defineConfig({
   // packages/theme/oklab.ts 同公式逐色复核；theme/index.css 侧无感（文档站 token 不依赖 shiki）。
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark-high-contrast' },
+    config(md) {
+      // DemoBlock 展示代码构建期注入：从 md 源捕获插槽原文为 source prop，
+      // 根治运行期 innerHTML 受组件升级改写（属性被吸收）导致的展示代码漂移（issue #2）
+      registerDemoBlockSource(md)
+    },
   },
   // 生成 sitemap.xml；VitePress 会按 locale 分组自动补 <xhtml:link rel="alternate"> hreflang
   sitemap: {
