@@ -53,16 +53,23 @@ test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 cod
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("基础卡片")') })
   await expect(block).toHaveCount(1)
-  // 生命线：overflow 必须保持 visible——圆角修复不得走 overflow:hidden（会裁掉 demo 内浮层）
-  const overflow = await block.evaluate((el) => getComputedStyle(el).overflow)
-  expect(overflow, '.demo-block overflow 必须保持 visible（demo 内浮层生命线）').toBe('visible')
+  // 生命线：overflow 必须保持 visible——圆角修复不得走 overflow:hidden（会裁掉 demo 内浮层）。
+  // 根元素与 body 都断言：浮层（popover/dropdown）多渲染在 body 内，只守根元素会被 body 加 overflow 绕过
+  const overflows = await block.evaluate((el) => ({
+    root: getComputedStyle(el).overflow,
+    body: getComputedStyle(el.querySelector('.demo-block__body')!).overflow,
+  }))
+  expect(overflows.root, '.demo-block overflow 必须保持 visible（demo 内浮层生命线）').toBe('visible')
+  expect(overflows.body, '.demo-block__body overflow 必须保持 visible（浮层真正所在层）').toBe('visible')
+  // 与卡片圆角同源对比（token 调值不误报）：取 block 自身计算圆角做基准
+  const blockRadius = await block.evaluate((el) => getComputedStyle(el).borderBottomLeftRadius)
   // 收起态（默认）：body 是最后可见分区，方角会顶出卡片圆角边框——必须补下圆角
   const collapsed = await block.evaluate((el) => {
     const cs = getComputedStyle(el.querySelector('.demo-block__body')!)
     return { bl: cs.borderBottomLeftRadius, br: cs.borderBottomRightRadius }
   })
-  expect(collapsed.bl, '收起态 body 左底角应贴合卡片圆角（10px = --oas-radius-lg）').toBe('10px')
-  expect(collapsed.br, '收起态 body 右底角应贴合卡片圆角').toBe('10px')
+  expect(collapsed.bl, '收起态 body 左底角应贴合卡片圆角（与 block 同源）').toBe(blockRadius)
+  expect(collapsed.br, '收起态 body 右底角应贴合卡片圆角').toBe(blockRadius)
   // 展开态：code 区是最后可见分区（自带下圆角）；body 回到中间分区、下圆角归零
   await block.locator('.demo-block__toggle').click()
   const expanded = await block.evaluate((el) => {
@@ -74,7 +81,7 @@ test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 cod
       codeBr: code.borderBottomRightRadius,
     }
   })
-  expect(expanded.codeBl, '展开态 code 区左底角应有圆角').toBe('10px')
-  expect(expanded.codeBr, '展开态 code 区右底角应有圆角').toBe('10px')
+  expect(expanded.codeBl, '展开态 code 区左底角应有圆角').toBe(blockRadius)
+  expect(expanded.codeBr, '展开态 code 区右底角应有圆角').toBe(blockRadius)
   expect(expanded.bodyBl, '展开态 body 回到中间分区（下圆角归零）').toBe('0px')
 })

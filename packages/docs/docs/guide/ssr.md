@@ -282,9 +282,12 @@ import '@oas-ui/ssr/polyfill' // 先：运行期注入场景的兜底（解析�
 import '@oas-ui/ui' // 后：注册组件，upgrade 复用 DSD 快照（真水合，不重建 shadow）
 ```
 
-两个生产级注意点（仓库 `packages/ssr/fixtures/nuxt`  fixture 是完整参照）：
+::: warning worker 隔离不是可选项（本接法就是中毒触发形态）
+`renderOasToString` 首次调用把 happy-dom DOM shim 装上 `globalThis`。本接法在同一个 Nitro 进程里渲染 DSD——若该进程还服务 Vue 页面，且 shim 先于**首个 Vue 页渲染**装载，vue-router 的 `isBrowser`（模块首次求值时定型）会把后续所有 Vue 页判成浏览器环境：全部 500 `history is not defined`（Nuxt 4.7 实测仍复现；首个 Vue 页先渲染的进程免疫）。生产流量下首个请求不可控——**DSD 渲染必须放 worker / 子进程 / 独立服务**（fixture 的 `server/dsd-worker.mjs` 是完整参照）；若进程只服务 DSD 路由（纯片段服务）则可豁免。另注意：DSD 页的客户端脚本独立成 chunk，与 Vue 页并存时组件库会双份加载。
+:::
 
-- **worker 隔离**：`renderOasToString` 首次调用把 happy-dom DOM shim 装上 `globalThis`。若同进程还服务 Vue 页面，且 shim 先于**首个 Vue 页渲染**装载，vue-router 模块求值时会把进程误判为浏览器环境——之后所有 Vue SSR 页面 500（`history is not defined`，Nuxt 4.7 实测仍复现；首个 Vue 页先渲染则该进程免疫）。生产接入请把 DSD 渲染放进 worker / 子进程（fixture 的 `server/dsd-worker.mjs` 即此做法）。
+其他生产级注意点（仓库 `packages/ssr/fixtures/nuxt` fixture 是完整参照）：
+
 - **多语言页面**：客户端脚本若注册了语言包（如 `registerLocale(en)`），必须先于 `@oas-ui/ui` 求值，否则水合后组件按全局默认语言重渲染，覆盖服务端快照文案。
 
 #### 接法三：v-html + renderOasToString（不可行）

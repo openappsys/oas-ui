@@ -250,6 +250,8 @@ test.describe('Nuxt fixture', () => {
   // 本用例锁定「useAsyncData + payload + v-html」写法的真实结局，防文档回退误导：
   // SSR 响应确实带 DSD（服务端一半是好的），但水合时 Vue 按 payload 重设 innerHTML，
   // 片段解析不挂载 DSD → 惰性模板残留 + SSR 指纹缺席（客户端全量渲染兜底）。
+  // 注意：本用例依赖 Vue「水合按 payload 重设 innerHTML」的具体行为——Nuxt/Vue 小版本若改动
+  // 该路径导致变红，含义是「必须回来核对文档结论」，而不是放宽断言让它转绿。
   test('反例：v-html 承载 DSD 水合后惰性模板残留、无 SSR 指纹（该路径不可用）', async ({ page, request }) => {
     // SSR 这一半是好的：响应 HTML 里 DSD 字符串完整（文档解析期本可挂载）
     const response = await request.get('/vhtml')

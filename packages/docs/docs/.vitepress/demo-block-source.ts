@@ -141,7 +141,14 @@ export function injectDemoBlockSource(src: string): string {
       // 引号感知解析开标签
       const absTagStart = curLineStart + i
       const openEnd = scanOpenTagEnd(src, absTagStart)
-      if (openEnd < 0) continue
+      if (openEnd < 0) {
+        // 畸形/超上限不再静默回落（snippet 漂移会无声复活）——构建期告警一次，指出排查方向
+        console.warn(
+          `[demo-block-source] 开标签扫描失败（偏移 ${absTagStart}，疑似未闭合引号或超 ${OPEN_TAG_SCAN_LIMIT} 字符上限）：` +
+            '该 DemoBlock 回落运行期 innerHTML 提取（组件吸收属性后 snippet 可能失真），请检查开标签写法',
+        )
+        continue
+      }
       const openTag = src.slice(absTagStart, openEnd + 1)
       // 自闭合无插槽；已注入过（幂等）跳过
       if (/\/\s*>$/.test(openTag)) continue
