@@ -3,6 +3,17 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 import { eyePath } from '@oas-ui/icons/icons/eye'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import {
+  cardDisplayMax,
+  countDigitsBefore,
+  detectCardBrand,
+  displayIndexForDigit,
+  formatCardNumber,
+  isCardSeparator,
+  stripCardDigits,
+  toCardDigits,
+  type CardBrand,
+} from './credit-card.js'
 
 /** addon 槽内「自包含控件」tag 白名单：自带底色/描边/圆角，不应被放进文本托盘的灰底与内边距里 */
 const ADDON_CONTROL_TAGS = new Set(['OAS-BUTTON', 'OAS-BUTTON-GROUP', 'OAS-COMPACT'])
@@ -31,6 +42,11 @@ const PASSTHROUGH_ATTRS = [
 
 /** hint 提示文案元素 id：内层 input 的 aria-describedby 指向它（同一 shadow root 内 IDREF 有效） */
 const HINT_ID = 'oas-input-hint'
+
+/** `formatter` attribute 通道的预设名白名单（函数型自定义格式化仍走 property 通道） */
+const VALID_FORMATTER_PRESETS = ['credit-card'] as const
+
+type FormatterPreset = (typeof VALID_FORMATTER_PRESETS)[number]
 
 const warnedValues = new Set<string>()
 
@@ -195,7 +211,9 @@ function warnMaskFormatterConflict(): void {
   const key = 'mask-formatter'
   if (warnedMaskConflict.has(key)) return
   warnedMaskConflict.add(key)
-  devWarn('[oas-input] mask 与 formatter/parser 互斥，已按 mask 优先处理：formatter/parser 在 mask 移除前不生效')
+  devWarn(
+    '[oas-input] mask 与 formatter/parser（含 formatter 预设）互斥，已按 mask 优先处理：formatter/parser 在 mask 移除前不生效',
+  )
 }
 
 const STYLE = `
@@ -519,6 +537,14 @@ input:disabled:hover {
 :host([suffix-icon]) :is(input, .measure)  {
   padding-inline-end: var(--oas-space-8, 40px);
 }
+/* 品牌标识（credit-card 预设）复用 suffix-icon 槽位（[part=suffix-icon] 定位规则原样生效）：
+   有品牌标识时文本按「有结束侧图标」让位，与 suffix-icon 属性通道同口径 */
+:host([data-brand]) :is(input, .measure)  {
+  padding-inline-end: var(--oas-space-8, 40px);
+}
+:host([data-brand][clearable]) :is(input, .measure)  {
+  padding-inline-end: calc(var(--oas-space-8, 40px) + var(--oas-space-5, 24px));
+}
 :host([clearable]) :is(input, .measure)  {
   padding-inline-end: var(--oas-space-8, 40px);
 }
@@ -838,12 +864,15 @@ export class OASInput extends OASFormElement {
       // mask 输入掩码（能力缺口 D7）：mask 定义掩码模板，mask-raw 让提交值/FormData 走去格式化原始序列
       'mask',
       'mask-raw',
+      // formatter 预设名（attribute 通道；函数型自定义 formatter 仍走 property 通道，property 优先）
+      'formatter',
       ...PASSTHROUGH_ATTRS,
     ]
   }
 
   /** 显示格式化（仅 property 通道：`el.formatter = fn`，WC attribute 无法传函数）。
-   *  display = formatter(raw)；设置/移除后立即重刷显示。 */
+   *  display = formatter(raw)；设置/移除后立即重刷显示。同名 attribute 是预设名通道（见 `formatterPreset()`），
+   *  property 函数在场时优先于预设。 */
   private _formatter: ((value: string) => string) | null = null
   get formatter(): ((value: string) => string) | null {
     return this._formatter
@@ -909,6 +938,12 @@ export class OASInput extends OASFormElement {
   private lastMaskPattern: string | null = null
   /** mask 模板解析缓存（同模板复用，update 高频调用不重复解析） */
   private maskCache: { pattern: string; tokens: MaskToken[] } | null = null
+  /** credit-card 预设：上次应用后的显示值（input 事件 diff 基线） */
+  private lastCardDisplay = ''
+  /** credit-card 预设：上次镜像的品牌（切换时才重绘品牌图标） */
+  private lastBrand: CardBrand | null = null
+  /** 上次 update() 见到的 formatter 预设名（增/换/移检测） */
+  private lastFormatterPreset: FormatterPreset | null = null
 
   /** 当前掩码 token（mask 属性缺席/空串 = 无 mask）；同模板走缓存 */
   private maskTokens(): MaskToken[] | null {
@@ -977,6 +1012,165 @@ export class OASInput extends OASFormElement {
     this.applyMaskValue(tokens, raw, caretEdit)
   }
 
+  // —— formatter 预设：credit-card（纯表现层：不存储 / 不传输 / 不记录卡号）——
+
+  /** `formatter` attribute 解析出的预设名（空串 = 未设；非法值告警一次后忽略） */
+  private formatterPreset(): FormatterPreset | null {
+    const raw = this.getAttr('formatter', '')
+    if (raw === '') return null
+    if ((VALID_FORMATTER_PRESETS as readonly string[]).includes(raw)) return raw as FormatterPreset
+    warnOnce('formatter', raw, '无格式化', VALID_FORMATTER_PRESETS)
+    return null
+  }
+
+  /** credit-card 预设生效：预设名命中，且未被 mask / formatter 函数 / parser 函数接管 */
+  private cardMode(): boolean {
+    return (
+      this.formatterPreset() === 'credit-card' &&
+      this._formatter === null &&
+      this._parser === null &&
+      this.maskTokens() === null
+    )
+  }
+
+  /** 已识别卡品牌（仅预设生效时有值；驱动 data-brand 与品牌图标） */
+  private currentBrand(): CardBrand | null {
+    if (!this.cardMode()) return null
+    return detectCardBrand(this.inputEl?.value ?? '')
+  }
+
+  /** 应用卡号数字序列：格式化显示 + 光标按「第 n 个数字之后」落位（n = caretDigit） */
+  private applyCardValue(digits: string, caretDigit: number | null): void {
+    const i = this.inputEl
+    if (!i) return
+    const clean = toCardDigits(digits)
+    const display = formatCardNumber(clean)
+    if (i.value !== display) i.value = display
+    this.lastRawValue = clean
+    this.lastCardDisplay = display
+    if (caretDigit !== null) {
+      const caret = displayIndexForDigit(display, Math.min(caretDigit, clean.length))
+      try {
+        i.setSelectionRange(caret, caret)
+      } catch {
+        /* number/email 等类型不支持选区，忽略光标保持 */
+      }
+    }
+    // 品牌切换会改变满额显示长度（Amex 17 / 通用 19 / 19 位卡 23）→ maxlength 跟随
+    this.syncMaxlength()
+  }
+
+  /**
+   * 内层 maxlength 同步（update 与卡号键入共用）：
+   * - 宿主显式 maxlength 且未 allow-over-max、无 mask → 原样透传
+   * - mask 模式不透传（显示值长度 ≠ 原始序列长度，原生截断会破坏掩码）
+   * - credit-card 预设未显式设 maxlength → 按当前品牌的分组显示长度接管（含分组空格）
+   * - 其余移除
+   */
+  private syncMaxlength(): void {
+    const i = this.inputEl
+    if (!i) return
+    const maxlength = this.getAttr('maxlength', '')
+    if (this.hasAttr('allow-over-max') || this.maskTokens() !== null) {
+      i.removeAttribute('maxlength')
+      return
+    }
+    if (maxlength !== '') {
+      i.setAttribute('maxlength', maxlength)
+      return
+    }
+    if (this.cardMode()) {
+      i.setAttribute('maxlength', String(cardDisplayMax(detectCardBrand(this.lastRawValue))))
+      return
+    }
+    i.removeAttribute('maxlength')
+  }
+
+  /**
+   * input 事件卡号接管：与上次应用后的显示值做公共前后缀 diff，把变更折算到**数字序列**上再整体
+   * 重格式化——分组空格由渲染独占（用户删/打字只会命中数字位），光标按「第 n 个数字之后」还原，
+   * 因此中间插入、中间删除、粘贴带格式文本都不会跳乱。
+   */
+  private applyCardInput(): void {
+    const i = this.inputEl!
+    const prevDisplay = this.lastCardDisplay
+    const newDisplay = i.value
+    let start = 0
+    const minLen = Math.min(prevDisplay.length, newDisplay.length)
+    while (start < minLen && prevDisplay[start] === newDisplay[start]) start++
+    let endPrev = prevDisplay.length
+    let endNew = newDisplay.length
+    while (endPrev > start && endNew > start && prevDisplay[endPrev - 1] === newDisplay[endNew - 1]) {
+      endPrev--
+      endNew--
+    }
+    const removed = prevDisplay.slice(start, endPrev)
+    const inserted = newDisplay.slice(start, endNew)
+    const digitsBefore = countDigitsBefore(prevDisplay, start)
+    let digits = this.lastRawValue
+    let caretDigit = digitsBefore
+    if (removed.length > 0) {
+      const removedDigits = stripCardDigits(removed).length
+      digits = digits.slice(0, digitsBefore) + digits.slice(digitsBefore + removedDigits)
+    }
+    if (inserted.length > 0) {
+      const added = stripCardDigits(inserted)
+      digits = digits.slice(0, digitsBefore) + added + digits.slice(digitsBefore)
+      caretDigit = digitsBefore + added.length
+    }
+    this.applyCardValue(digits, caretDigit)
+  }
+
+  /**
+   * Backspace / Delete 落在分组空格上时删掉相邻数字（而不是空格本身）。否则「空格被删 → 立刻被重排
+   * 补回」会让按键看起来毫无反应（分组输入的经典卡顿）。返回 true = 已自行处理，不再走默认删除。
+   */
+  private cardBoundaryDelete(e: KeyboardEvent): boolean {
+    const i = this.inputEl
+    if (!i || this.hasAttr('readonly') || this.injectDisabled()) return false
+    if (e.key !== 'Backspace' && e.key !== 'Delete') return false
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false
+    const start = i.selectionStart
+    if (start === null || start !== i.selectionEnd) return false
+    const value = i.value
+    if (e.key === 'Backspace') {
+      if (start === 0 || !isCardSeparator(value[start - 1])) return false
+      e.preventDefault()
+      const before = countDigitsBefore(value, start - 1)
+      if (before > 0) {
+        this.applyCardValue(this.lastRawValue.slice(0, before - 1) + this.lastRawValue.slice(before), before - 1)
+      }
+      return true
+    }
+    if (start >= value.length || !isCardSeparator(value[start])) return false
+    e.preventDefault()
+    const before = countDigitsBefore(value, start)
+    if (before < this.lastRawValue.length) {
+      this.applyCardValue(this.lastRawValue.slice(0, before) + this.lastRawValue.slice(before + 1), before)
+    }
+    return true
+  }
+
+  /** 品牌标识图标名（宿主已用后缀通道时让位：suffix-icon / suffix-text / suffix 槽） */
+  private brandIconName(): string {
+    const brand = this.currentBrand()
+    if (!brand) return ''
+    if (this.getAttr('suffix-icon', '') !== '') return ''
+    if (this.getAttr('suffix-text', '') !== '') return ''
+    if (this.slotHasContent('suffix')) return ''
+    return `credit-card-${brand}`
+  }
+
+  /** 品牌状态镜像（`data-brand` 供宿主/CSS 消费）+ 品牌切换时重绘结束侧图标 */
+  private syncBrand(): void {
+    const brand = this.currentBrand()
+    if (brand) this.setAttribute('data-brand', brand)
+    else this.removeAttribute('data-brand')
+    if (brand === this.lastBrand) return
+    this.lastBrand = brand
+    this.renderPartIcon('suffix-icon', this.getAttr('suffix-icon', '') || this.brandIconName())
+  }
+
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
     return `
@@ -1026,11 +1220,20 @@ export class OASInput extends OASFormElement {
     this.spinnerEl = this.shadow.querySelector('.spinner')
     this.hintEl = this.shadow.querySelector('.hint')
 
-    this.inputEl?.addEventListener('input', () => {
+    this.inputEl?.addEventListener('input', (e: Event) => {
+      // 输入法组字中（如中文输入法的全角数字）不重排：改写 value 会打断组字，
+      // 组字结束后由 compositionend 统一清洗重排
+      const composing = (e as InputEvent).isComposing === true
       // mask 在场：整段接管（diff 重渲染 + 光标管理），formatter 通道让位（mask 与 formatter 互斥）
       const maskTokens = this.maskTokens()
       if (maskTokens) {
         this.applyMaskInput(maskTokens)
+      } else if (this.cardMode() && !composing) {
+        // credit-card 预设：数字序列 diff + 分组重排 + 光标按数字位还原
+        this.applyCardInput()
+      } else if (this.cardMode()) {
+        // 组字中：只同步原始值镜像，显示交给 IME 与 compositionend
+        this.lastRawValue = toCardDigits(this.inputEl!.value)
       } else {
         const pos = this.inputEl!.selectionStart
         const oldDisplay = this.inputEl!.value
@@ -1055,6 +1258,7 @@ export class OASInput extends OASFormElement {
           this.lastRawValue = oldDisplay
         }
       }
+      this.syncBrand()
       this.emit('input', { value: this.rawValue() })
       this.syncFormValue()
       this.syncValidity()
@@ -1063,11 +1267,20 @@ export class OASInput extends OASFormElement {
       this.measureAutoWidth()
     })
     this.inputEl?.addEventListener('keydown', (e: KeyboardEvent) => {
+      // credit-card 预设：Backspace/Delete 命中分组空格时改删相邻数字（见 cardBoundaryDelete）
+      if (this.cardMode() && this.cardBoundaryDelete(e)) return
       // 非输入法组合（IME 上屏）时按 Enter 才派发 oas-enter；Enter 同时作为值提交点
       if (e.key === 'Enter' && !e.isComposing) {
         this.emit('enter', { value: this.rawValue() })
         this.commitChange()
       }
+    })
+    // 输入法组字结束：把组字期间的上屏文本统一清洗重排（组字中不打断 IME，见 input 监听）
+    this.inputEl?.addEventListener('compositionend', () => {
+      if (!this.cardMode() || !this.inputEl) return
+      this.applyCardValue(toCardDigits(this.inputEl.value), null)
+      this.syncBrand()
+      this.syncCount()
     })
     this.inputEl?.addEventListener('focus', () => {
       this.emit('focus', { value: this.rawValue() })
@@ -1205,6 +1418,9 @@ export class OASInput extends OASFormElement {
       if (ctrlMask) {
         // mask 模式：value 属性解释为原始字符序列（带字面量的值也能按模板对齐提取）
         this.applyMaskValue(ctrlMask, extractMaskFrom(ctrlMask, value, 0), null)
+      } else if (this.cardMode()) {
+        // credit-card 预设：value 属性解释为数字序列（带空格/连字符也按数字清洗后重排）
+        this.applyCardValue(toCardDigits(value), null)
       } else {
         this.lastRawValue = value
         const display = this._formatter ? this._formatter(value) : value
@@ -1212,6 +1428,16 @@ export class OASInput extends OASFormElement {
       }
       // 提交基线取 rawValue() 语义值（mask-raw 模式为去格式化序列，与 oas-change 比对口径一致）
       if (!isEcho) this.committedValue = this.rawValue()
+    }
+    // formatter 预设增/换/移：从当前显示重渲染（受控回写路径已在上面处理显示与镜像）；
+    // 移除后显示回归原始数字序列
+    const preset = this.formatterPreset()
+    if (preset !== this.lastFormatterPreset) {
+      this.lastFormatterPreset = preset
+      if (!attrValueChanged && this.maskTokens() === null) {
+        if (this.cardMode()) this.applyCardValue(toCardDigits(i.value), null)
+        else if (i.value !== this.lastRawValue) i.value = this.lastRawValue
+      }
     }
     // mask 模板增/换/移：从当前显示重提取重渲染（受控回写路径已在上面处理显示与镜像）；
     // 移除后显示回归原始序列（mask 模式下 lastRawValue 即原始序列）
@@ -1228,18 +1454,14 @@ export class OASInput extends OASFormElement {
         if (tokens) this.applyMaskValue(tokens, extractMaskFrom(tokens, i.value, 0), null)
       }
       this.lastMaskPattern = maskPattern
-      if (this._formatter || this._parser) warnMaskFormatterConflict()
+      if (this._formatter || this._parser || this.formatterPreset()) warnMaskFormatterConflict()
     }
     // 原生表单数据同步（form-associated；无 name 浏览器自动不提交）
     this.syncFormValue()
     this.syncValidity()
 
     i.placeholder = placeholder
-    // maxlength 透传原生 input（空值即无限制；allow-over-max 时不透传——超限可继续输入，仅计数标红；
-    // mask 模式不透传——显示值长度 ≠ 原始序列长度，原生截断会破坏掩码）
-    const maxlength = this.getAttr('maxlength', '')
-    if (maxlength === '' || this.hasAttr('allow-over-max') || this.maskTokens() !== null) i.removeAttribute('maxlength')
-    else i.setAttribute('maxlength', maxlength)
+    this.syncMaxlength()
     i.disabled = disabled
     i.readOnly = readonly
     // 原生属性透传白名单：host 有则镜像、无则同步移除
@@ -1264,6 +1486,7 @@ export class OASInput extends OASFormElement {
     this.syncPasswordReveal()
     this.syncLoading()
     this.syncAddons()
+    this.syncBrand()
     this.syncAffixes()
     this.syncBlockAddons()
     this.syncCount()
@@ -1276,6 +1499,7 @@ export class OASInput extends OASFormElement {
    * 当前原始值（oas-input / oas-change / FormData 的统一值语义）：
    * - parser 在场：显示值反解析
    * - mask 模式：mask-raw 属性在场 → 去格式化原始字符序列；缺省 → 显示值
+   * - credit-card 预设：去分组空格的数字序列（`4242424242424242`）
    * - 其余：显示值即原始值
    */
   private rawValue(): string {
@@ -1284,6 +1508,7 @@ export class OASInput extends OASFormElement {
     // parser 在 mask 期间仍作用于提交值，与告警自相矛盾：实抓）
     if (this.maskTokens() !== null) return this.hasAttr('mask-raw') ? this.lastRawValue : display
     if (this._parser) return this._parser(display)
+    if (this.cardMode()) return toCardDigits(display)
     return display
   }
 
@@ -1318,7 +1543,8 @@ export class OASInput extends OASFormElement {
   }
 
   /** 表单 reset：恢复到 value 属性（初始值），不派发事件（与原生 reset 一致）；
-   *  mask 模式按掩码渲染显示，提交基线取 rawValue() 口径（mask-raw 下为原始序列） */
+   *  mask 模式按掩码渲染显示，提交基线取 rawValue() 口径（mask-raw 下为原始序列）；
+   *  credit-card 预设按分组渲染，value 属性按数字序列解释 */
   protected override resetFormValue(): void {
     const value = this.getAttr('value', '')
     const tokens = this.maskTokens()
@@ -1326,17 +1552,21 @@ export class OASInput extends OASFormElement {
     if (!this.inputEl) return
     if (tokens) {
       this.applyMaskValue(tokens, this.lastRawValue, null)
+    } else if (this.cardMode()) {
+      this.applyCardValue(toCardDigits(value), null)
     } else {
       this.inputEl.value = this._formatter ? this._formatter(value) : value
     }
     this.committedValue = this.rawValue()
+    this.syncBrand()
     this.syncClearVisibility()
     this.syncCount()
     this.measureAutoWidth()
     this.syncValidity()
   }
 
-  /** formatter/parser property 变化后重刷显示（不动受控基线）；mask 在场时按 mask 优先重渲染并告警互斥 */
+  /** formatter/parser property 变化后重刷显示（不动受控基线）；mask 在场时按 mask 优先重渲染并告警互斥；
+   *  credit-card 预设生效时按分组重排（property 函数接管时走通用分支） */
   private refreshFormatter(): void {
     if (!this.inputEl) return
     const tokens = this.maskTokens()
@@ -1346,9 +1576,12 @@ export class OASInput extends OASFormElement {
     } else if (this._formatter) {
       const display = this._formatter(this.lastRawValue)
       if (this.inputEl.value !== display) this.inputEl.value = display
+    } else if (this.cardMode()) {
+      this.applyCardValue(toCardDigits(this.inputEl.value), null)
     } else if (this.inputEl.value !== this.lastRawValue) {
       this.inputEl.value = this.lastRawValue
     }
+    this.syncBrand()
     this.syncClearVisibility()
     this.syncCount()
     this.measureAutoWidth()
@@ -1519,48 +1752,58 @@ export class OASInput extends OASFormElement {
    *  attribute 与 slot 双通道并行：slot 有分发时原生替换 fallback（零 JS 优先级判断），attribute 文本只写 fallback 不直接覆盖 span
    *  （避免误清 slot 节点）；显隐 = 有 attribute 文本 || slot 有分发内容；slot 分发时给 host 打 data-slot-prefix/suffix 驱动 input 内边距。 */
   private syncAffixes(): void {
-    const renderIcon = (part: string, iconName: string): void => {
-      const el = this.shadow.querySelector<HTMLElement>(`[part="${part}"]`)
-      if (!el) return
-      const content = iconName ? lookupIcon(iconName) : undefined
-      if (content) {
-        el.hidden = false
-        // 装饰性图标对读屏隐藏（输入框 aria-label 提供可访问名称）
-        el.setAttribute('aria-hidden', 'true')
-        el.textContent = ''
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-        svg.setAttribute('viewBox', '0 0 16 16')
-        svg.setAttribute('width', '1em')
-        svg.setAttribute('height', '1em')
-        svg.setAttribute('aria-hidden', 'true')
-        svg.setAttribute('focusable', 'false')
-        svg.innerHTML = content
-        el.appendChild(svg)
-      } else {
-        el.hidden = true
-        el.removeAttribute('aria-hidden')
-        el.textContent = ''
-      }
-    }
     const renderAffix = (part: string, text: string, slotMark: string): void => {
       const el = this.shadow.querySelector<HTMLElement>(`[part="${part}"]`)
       if (!el) return
-      const slotEl = el.querySelector<HTMLSlotElement>('slot')
       const fallback = el.querySelector<HTMLElement>('[data-fallback]')
       if (fallback) fallback.textContent = text
-      // 注意不能用 flatten:true——空 slot 的扁平化结果会包含 fallback 子节点，导致恒判有内容
-      const slotHasContent =
-        slotEl !== null && slotEl.assignedNodes().some((n) => n.nodeType === 1 || (n.textContent ?? '').trim() !== '')
+      const slotHasContent = this.slotHasContent(part)
       const visible = text !== '' || slotHasContent
       el.hidden = !visible
       // host 布局联动：slot 有内容时打标记驱动 input 内边距选择器（CSS :host([data-slot-*])）
       if (slotHasContent) this.setAttribute(slotMark, '')
       else this.removeAttribute(slotMark)
     }
-    renderIcon('prefix-icon', this.getAttr('prefix-icon', ''))
     renderAffix('prefix', this.getAttr('prefix-text', ''), 'data-slot-prefix')
-    renderIcon('suffix-icon', this.getAttr('suffix-icon', ''))
     renderAffix('suffix', this.getAttr('suffix-text', ''), 'data-slot-suffix')
+    this.renderPartIcon('prefix-icon', this.getAttr('prefix-icon', ''))
+    // 结束侧图标三通道优先级：宿主 suffix-icon 属性 > credit-card 品牌标识
+    this.renderPartIcon('suffix-icon', this.getAttr('suffix-icon', '') || this.brandIconName())
+  }
+
+  /** slot 是否分发了可见内容（注意不能用 flatten:true——空 slot 的扁平化结果会包含 fallback 子节点） */
+  private slotHasContent(part: string): boolean {
+    const slotEl = this.shadow.querySelector<HTMLElement>(`[part="${part}"]`)?.querySelector('slot')
+    return (
+      slotEl !== null &&
+      slotEl !== undefined &&
+      (slotEl as HTMLSlotElement).assignedNodes().some((n) => n.nodeType === 1 || (n.textContent ?? '').trim() !== '')
+    )
+  }
+
+  /** 图标槽渲染（lookupIcon 查表内联 SVG；无内容则隐藏）。装饰性图标对读屏隐藏 */
+  private renderPartIcon(part: string, iconName: string): void {
+    const el = this.shadow.querySelector<HTMLElement>(`[part="${part}"]`)
+    if (!el) return
+    const content = iconName ? lookupIcon(iconName) : undefined
+    if (content) {
+      el.hidden = false
+      // 装饰性图标对读屏隐藏（输入框 aria-label 提供可访问名称）
+      el.setAttribute('aria-hidden', 'true')
+      el.textContent = ''
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('viewBox', '0 0 16 16')
+      svg.setAttribute('width', '1em')
+      svg.setAttribute('height', '1em')
+      svg.setAttribute('aria-hidden', 'true')
+      svg.setAttribute('focusable', 'false')
+      svg.innerHTML = content
+      el.appendChild(svg)
+    } else {
+      el.hidden = true
+      el.removeAttribute('aria-hidden')
+      el.textContent = ''
+    }
   }
 
   /** auto-width 钳制变量：min/max 属性写入 CSS 变量（JS 不做钳制，交给 min-width/max-width） */

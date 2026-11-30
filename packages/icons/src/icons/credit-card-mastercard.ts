@@ -1,0 +1,1 @@
+export const creditCardMastercardPath = "<path d=\"M3.2 12.8 V3.2 L8 9.4 L12.8 3.2 V12.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
