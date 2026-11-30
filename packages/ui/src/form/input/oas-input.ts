@@ -1303,6 +1303,8 @@ export class OASInput extends OASFormElement {
       if (!this.inputEl) return
       this.inputEl.value = ''
       this.lastRawValue = ''
+      // credit-card 预设的显示镜像同步清空（否则首次键入的 diff 基线指向已清空的显示）
+      this.lastCardDisplay = ''
       this.emit('clear', { originalEvent: new MouseEvent('click') })
       // 值已变，实时通道同步派发（只听 oas-input 的宿主不能漏掉清除）
       this.emit('input', { value: this.rawValue() })
