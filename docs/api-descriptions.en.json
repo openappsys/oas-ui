@@ -41,7 +41,7 @@
       "value": "Controlled address value (JSON object): { id?, name, phone, province?, city?, district?, detail?, isDefault? }; prefills edit mode and only name / phone in contact mode",
       "items": "Address list data (mode=list): JSON array [{ id?, name, phone, province?, city?, district?, detail?, isDefault? }]; the isDefault item is preselected",
       "selected-id": "Selected list id (controlled); defaults to the isDefault item, otherwise the first item",
-      "regions": "Region data (host-injected contract): JSON array [{ name, code?, children? }], up to three levels; the component ships no administrative-division dataset",
+      "regions": "Region data (host-injected contract): JSON array [{ name, code?, children? }], 1–10 levels adaptive to the actual data depth (truncated beyond 10); the component ships no administrative-division dataset",
       "disabled": "Disables all inputs and actions (including list selection and add)",
       "readonly": "Read-only: focusable and copyable, but cannot edit / submit / select",
       "show-delete": "Renders a Delete button on each address card; clicking emits oas-delete (the confirm dialog is composed by the host with oas-popconfirm)",
