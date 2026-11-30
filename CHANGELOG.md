@@ -33,6 +33,11 @@
 
 - **docs：18 块文档代码片段编译缺陷修复（门禁首轮全站扫描发现）**：`guide/ssr` 的 `OASMessage.success` 假 API 改为真实的 `message.success`（读者照抄必错）、`guide/recipes` 补 `levelResources` 缺失的 import、`components/table` 主从面板 `panel` 空值断言与 audit 伪代码拆行 / `const source` 重复声明改名、9 块 `querySelector/getElementById` 结果补类型断言（gantt/scheduler/table/ai-chat/coupon-center，统一 `as OASGantt` 等真类型或 `as HTMLElement` 惯例）——30 处（zh/en 对称）全部回到 `check:md-code` 编译守护下，opt-out 从 36 块收敛到 6 块（仅剩合法宿主绑定）。
 
+- **docs：DemoBlock 展示代码构建期提取 + 收起态底角修复（issue #2 截图实锤两例）**：展示代码不再从 live DOM 序列化（组件运行时吸收宿主属性——如 card 的 `title`——会让「展示代码」与源漂移），改为构建期从 markdown 源提取 base64 注入（全站 5,448 块零漏注，`--symlink` 行为零变化）；演示块收起态方角顶出卡片圆角边框，用状态类补下圆角修复（overflow 保持 visible——`overflow:hidden` 会裁掉 demo 内浮层，有守卫断言）。
+
+- **docs：场景→组件映射页 + 配方统一索引（issue #2 发现性）**：新增 `guide/scenarios`（12 场景 × 组件/配方链接，zh/en）+ llms.txt「按场景找组件」段（数据源 = scenarios.md 解析，防漂移）+ 侧栏注册；recipes 页顶补 12 配方锚点索引。
+
+- **docs：国家选择配方（带国旗，issue #2 基础表单能力③）**：oas-select 的 `searchable` + 分组 + `filterMethod` 多通道匹配（中/英/ISO 码/别名）+ emoji 国旗数据外置双变体；文案如实说明 Windows 系统字体无旗帜字形（显示两位字母码，跨平台统一观感走 SVG 国旗）。
 - **spin：百分比/calc 尺寸渲染修复（圆形指示器被拉成斜线伪影）**：`size="calc(100% - 8px)"` 这类含百分比的尺寸此前把同一 calc 同时赋给宽高——height 百分比在 auto 高度宿主下不可解析而塌缩，圆形指示器被拉成斜线。现含 `%` 的值改走 `height:auto` + `aspect-ratio: 1/1` 保持正圆，并打 `data-fluid` 让 `.wrap`/`.body` 撑满宿主宽度（此前 % 基准是 shrink-wrap 容器，会解析到提示文案宽度而非宿主宽，「填满容器」落空）；绝对单位（`28`/`28px`/`2rem`）行为零漂移。
 - **card：horizontal 封面列两宗修复（圆角被盖 + 拉伸留白）**：`orientation="horizontal"` 时 ① 封面圆角裁切下沉到 `.card`（自带 `border-radius` + 自身 overflow——元素自身 overflow 不裁自己的 hover 阴影与 `:focus-visible` 焦点环；此前内层方角裁切会盖住宿主圆角，而直接用宿主 overflow 又会裁掉阴影与焦点环）；② 宿主改 flex 列 + 内容链 `flex:1`——宿主被外部 grid/flex 拉伸时封面列此前不跟随（grid 拉伸不产生确定高度，`height:100%` 落空），底部留白；现封面列填满宿主全高。
 - **docs：锚点死链校验门禁 + 修复存量 10 处死链**：新增 `scripts/check-md-anchors.mjs`（`pnpm check:md-anchors`）——用 VitePress 构建产物 dist 的真实 heading id 做真值，校验全站 md 的页内锚点（`#frag`）与跨页锚点（`/path#frag`、`./x.md#frag` 相对链接）引用（422 页 / 76 引用），死链逐条报「文件:行 → 引用 → 最接近的真实 id」；接入 CI（build 后执行）。本批修复存量死链 10 处（ecard 协议链接 / list 演示锚点 ×2×2 语言 / visually-hidden 缺失跳转目标（补 `id="main"` 落点元素）/ en date-picker 双连字符 / frameworks 缺连字符）；markdownlint MD051 与 VitePress slug 在含 `/`、全角括号标题上的算法分歧以区段豁免处置（豁免处的死链由本门禁兜底）。
