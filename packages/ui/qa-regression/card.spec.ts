@@ -273,18 +273,21 @@ test('card horizontal × 外部拉伸：封面列填满宿主全高 + 宿主圆�
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-card[orientation="horizontal"]')!
     const host = el.getBoundingClientRect()
+    const card = el.shadowRoot!.querySelector('.card')!
     const cover = el.shadowRoot!.querySelector('.cover')!.getBoundingClientRect()
     return {
       hostH: host.height,
       coverH: cover.height,
       hostOverflow: getComputedStyle(el).overflow,
+      cardRadius: getComputedStyle(card).borderTopLeftRadius,
       coverTop: cover.top,
       hostTop: host.top,
       coverLeft: cover.left,
       hostLeft: host.left,
     }
   })
-  expect(r.hostOverflow, '宿主 overflow:hidden（圆角裁切方角封面）').toBe('hidden')
+  expect(r.hostOverflow, '宿主 overflow:visible（不裁 .card 层 hover 阴影与焦点环）').toBe('visible')
+  expect(r.cardRadius, '.card 自带圆角（配合自身 overflow 裁切封面贴齐宿主圆角）').toBe('10px')
   expect(Math.abs(r.coverH - (r.hostH - 2)), '封面列填满宿主内容高（上下各 1px 边框）').toBeLessThanOrEqual(2)
   expect(r.coverTop, '封面上缘不越出宿主').toBeGreaterThanOrEqual(r.hostTop - 0.5)
   expect(r.coverLeft, '封面左缘不越出宿主').toBeGreaterThanOrEqual(r.hostLeft - 0.5)
