@@ -88,6 +88,8 @@ export const zhHant: LocaleMessages = {
   'rate.rate': '評分',
   // form（表單校驗）
   'form.validationFailed': '校驗未通過',
+  'form.invalidPhone': '手機號格式不正確',
+  'form.invalidEmail': '電子郵件格式不正確',
   // tour（漫遊引導）
   'tour.skip': '跳過',
   'tour.prev': '上一步',

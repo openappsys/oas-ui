@@ -86,6 +86,8 @@ export const uk: LocaleMessages = {
   'rate.rate': 'Оцінка',
   // form (перевірка форми)
   'form.validationFailed': 'Перевірку не пройдено',
+  'form.invalidPhone': 'Неправильний номер телефону',
+  'form.invalidEmail': 'Неправильна email-адреса',
   // tour (ознайомчий огляд)
   'tour.skip': 'Пропустити',
   'tour.prev': 'Назад',

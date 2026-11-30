@@ -124,7 +124,7 @@ Fifteen common form components are **form-associated** custom elements (`formAss
 
 The validation area demonstrates `rules`-declared validation rules and failure feedback.
 
-> Validation rules: `{ required, message, minLength, maxLength, pattern, validator, validateTrigger }` (`validator` is a custom validation function; functions are not JSON-serializable, use the `rules` property channel; `validateTrigger` overrides the form-level trigger per field). On failure, the field is marked `aria-invalid` (red-bordered input), an error message is shown in red below the field, and `oas-validate-fail` is dispatched. The error text is also associated with its control via `ElementInternals.ariaDescribedByElements` where supported (so even form-associated custom controls in the light DOM can reference an error node inside a shadow root); unsupported browsers keep the `role="alert"` announcement.
+> Validation rules: `{ required, message, minLength, maxLength, pattern, phone, email, validator, validateTrigger }` (`validator` is a custom validation function; functions are not JSON-serializable, use the `rules` property channel; `validateTrigger` overrides the form-level trigger per field). `phone` / `email` are built-in format presets: `phone` validates mainland China mobile numbers (`1[3-9]\d{9}`), and `email` uses a practical RFC subset (rejects whitespace, multiple `@`, missing segments and other clearly invalid input without being overly strict). Like `pattern`, both skip empty values when the field is not `required`. Without `message`, presets use the locale default text (16 locales); the `phone` / `email` keys of `validate-messages` override them at form level. On failure, the field is marked `aria-invalid` (red-bordered input), an error message is shown in red below the field, and `oas-validate-fail` is dispatched. The error text is also associated with its control via `ElementInternals.ariaDescribedByElements` where supported (so even form-associated custom controls in the light DOM can reference an error node inside a shadow root); unsupported browsers keep the `role="alert"` announcement.
 
 ### Required & Format Validation
 
@@ -145,6 +145,21 @@ The validation area demonstrates `rules`-declared validation rules and failure f
     <oas-space direction="vertical" style="width: 100%">
       <oas-input name="username" placeholder="Username (at least 3 characters)"></oas-input>
       <oas-button type="primary" onclick="this.closest('oas-form').submit()">Submit</oas-button>
+    </oas-space>
+  </oas-form>
+</DemoBlock>
+
+### Built-in phone / email Rules
+
+> Without `message`, the `phone` / `email` presets use the locale default text (switching with the language pack). A common combination: phone required + format, email optional (empty skipped, but must be valid when filled).
+
+<DemoBlock title="Built-in phone / email rules">
+  <oas-form id="form-phone-email" rules='{"phone":[{"required":true,"message":"Please enter your phone number"},{"phone":true}],"mail":[{"email":true}]}' style="width: 340px">
+    <oas-space direction="vertical" style="width: 100%">
+      <oas-input name="phone" placeholder="Phone (required, 1[3-9] segment)"></oas-input>
+      <oas-input name="mail" placeholder="Email (optional, validated when filled)"></oas-input>
+      <oas-button type="primary" onclick="this.closest('oas-form').submit()">Submit</oas-button>
+      <span id="form-phone-email-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
     </oas-space>
   </oas-form>
 </DemoBlock>
@@ -421,7 +436,7 @@ import { onMounted } from 'vue'
 import { onUpgraded } from '../../.vitepress/theme/when-defined'
 onMounted(() => {
   // Controlled sync: write text-field input back to the value attribute
-  for (const id of ['form-basic', 'form-full', 'form-validate', 'form-length', 'form-skip', 'form-event', 'form-grid', 'form-align', 'form-inline-login', 'form-inline-search', 'form-size-colon', 'form-help-icon', 'form-vmessages']) {
+  for (const id of ['form-basic', 'form-full', 'form-validate', 'form-length', 'form-phone-email', 'form-skip', 'form-event', 'form-grid', 'form-align', 'form-inline-login', 'form-inline-search', 'form-size-colon', 'form-help-icon', 'form-vmessages']) {
     const form = document.getElementById(id)
     if (!form) continue
     for (const el of form.querySelectorAll('oas-input, oas-textarea')) {
@@ -518,6 +533,16 @@ onMounted(() => {
   })
   formEvent?.addEventListener('oas-validate-fail', (e) => {
     out.textContent = `oas-validate-fail: ${JSON.stringify(e.detail.errors)}`
+  })
+
+  // Validation area: built-in phone / email presets (echo submit results)
+  const phoneEmailOut = document.getElementById('form-phone-email-output')
+  const formPhoneEmail = document.getElementById('form-phone-email')
+  formPhoneEmail?.addEventListener('oas-submit', (e) => {
+    phoneEmailOut.textContent = `oas-submit: ${JSON.stringify(e.detail.values)}`
+  })
+  formPhoneEmail?.addEventListener('oas-validate-fail', (e) => {
+    phoneEmailOut.textContent = `oas-validate-fail: ${JSON.stringify(e.detail.errors)}`
   })
 
   // Grid form: echo submit results (error texts are collected into the form-item error slot)
@@ -640,7 +665,7 @@ onMounted(() => {
 | `label-align` | Label alignment: `left` / `right` / `top` (default `top` in grid mode; forced to `left` in inline mode) | `string` | `top` |
 | `label-width` | Label column width when `label-align` is `left`/`right` (ignored in inline mode, auto) | — | — |
 | `layout` | Layout mode: `vertical` (default, stacked) / `grid` (24-column grid); non-enum values fall back to `vertical`; `inline` attribute takes precedence when present | `string` | `vertical` |
-| `rules` | Validation rules JSON: `{ fieldName: [{ required, message, minLength, maxLength, pattern }] }` | `Rules \| string` | — |
+| `rules` | Validation rules JSON: `{ fieldName: [{ required, message, minLength, maxLength, pattern, phone, email }] }` (phone/email are built-in format presets, empty values skipped, locale-default messages) | `Rules \| string` | — |
 | `scroll-to-first-error` | On validation failure, focus the first invalid field and smooth-scroll it into view (instant jump under prefers-reduced-motion) | `boolean` | — |
 | `size` | Form-level size tier distributed to all fields via the data-form-size channel (a field's own explicit size wins; form-associated fields follow dynamically). Boundary: `data-form-size` is a static/inspection channel — writing it directly on a field host does not react immediately; dynamic following only happens through the `oas-form` size distribution path | — | — |
 | `validate-messages` | Overrides locale-default validation messages per rule type (property/JSON channels, ${min}/${max}/${value} placeholders, default fallback) | `ValidateMessages \| string` | — |

@@ -86,6 +86,8 @@ export const he: LocaleMessages = {
   'rate.rate': 'דירוג',
   // form (אימות טופס)
   'form.validationFailed': 'האימות נכשל',
+  'form.invalidPhone': 'מספר טלפון לא תקין',
+  'form.invalidEmail': 'כתובת אימייל לא תקינה',
   // tour (סיור מודרך)
   'tour.skip': 'דלג',
   'tour.prev': 'הקודם',

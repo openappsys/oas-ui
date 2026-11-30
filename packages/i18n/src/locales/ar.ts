@@ -86,6 +86,8 @@ export const ar: LocaleMessages = {
   'rate.rate': 'التقييم',
   // form (التحقق من النموذج)
   'form.validationFailed': 'فشل التحقق',
+  'form.invalidPhone': 'رقم هاتف غير صالح',
+  'form.invalidEmail': 'بريد إلكتروني غير صالح',
   // tour (جولة تعريفية)
   'tour.skip': 'تخطي',
   'tour.prev': 'السابق',

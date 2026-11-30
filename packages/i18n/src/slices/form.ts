@@ -44,6 +44,8 @@ export const formMessages: Partial<LocaleMessages> = {
   'knob.valueLabel': '旋钮',
   'rate.rate': '评分',
   'form.validationFailed': '校验未通过',
+  'form.invalidPhone': '手机号格式不正确',
+  'form.invalidEmail': '邮箱格式不正确',
   'questionnaire.prev': '上一步',
   'questionnaire.next': '下一步',
   'questionnaire.submit': '完成',

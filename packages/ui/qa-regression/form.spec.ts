@@ -228,6 +228,60 @@ test('form-list 动态字段组：add/remove 真实点击，行值随行保留�
   expect(out).toContain('"members":[{"name":"李四","role":""}]')
 })
 
+test('form 内置 phone/email 规则：空提交必填拦截、非法值 locale 默认文案、改对即清、合法提交回显（demo 真实交互）', async ({
+  page,
+}) => {
+  await page.goto('/components/form.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#form-phone-email oas-input')
+  const out = () => page.evaluate(() => document.getElementById('form-phone-email-output')?.textContent ?? '')
+  // 字段后紧随的兄弟节点是错误 div 时返回其文本，否则 null（清除后下一兄弟是后续字段，不能按 null 判）
+  const errText = (name: string) =>
+    page.evaluate((n) => {
+      const next = document.querySelector(`#form-phone-email oas-input[name="${n}"]`)?.nextElementSibling
+      return next?.classList.contains('error-text') ? next.textContent : null
+    }, name)
+
+  // 空提交：phone 的 required 字段级文案拦截；mail 非 required 空值跳过（不进错误载荷）
+  await page.locator('#form-phone-email oas-button[type="primary"]').click()
+  await page.waitForFunction(() =>
+    (document.getElementById('form-phone-email-output')?.textContent ?? '').startsWith('oas-validate-fail'),
+  )
+  expect(await out()).toContain('请输入手机号')
+  expect(await out(), 'mail 空值应跳过 email 预设（非 required）').not.toContain('mail')
+
+  // 非法手机号（12 开头非号段）：报 locale 默认 phone 文案（无字段级 message 覆盖）
+  await page.locator('#form-phone-email oas-input[name="phone"] input').fill('12345678901')
+  await page.waitForFunction(() => {
+    const next = document.querySelector('#form-phone-email oas-input[name="phone"]')?.nextElementSibling
+    return next?.classList.contains('error-text') === true && next.textContent === '手机号格式不正确'
+  })
+  // 非法邮箱（缺 TLD）：报 locale 默认 email 文案
+  await page.locator('#form-phone-email oas-input[name="mail"] input').fill('a@b')
+  await page.waitForFunction(() => {
+    const next = document.querySelector('#form-phone-email oas-input[name="mail"]')?.nextElementSibling
+    return next?.classList.contains('error-text') === true && next.textContent === '邮箱格式不正确'
+  })
+
+  // 改对即清（默认 input 档实时复校），提交通过并回显 values
+  await page.locator('#form-phone-email oas-input[name="phone"] input').fill('13800001111')
+  await page.waitForFunction(() => {
+    const next = document.querySelector('#form-phone-email oas-input[name="phone"]')?.nextElementSibling
+    return next?.classList.contains('error-text') !== true
+  })
+  await page.locator('#form-phone-email oas-input[name="mail"] input').fill('a@b.co')
+  await page.waitForFunction(() => {
+    const next = document.querySelector('#form-phone-email oas-input[name="mail"]')?.nextElementSibling
+    return next?.classList.contains('error-text') !== true
+  })
+  await page.locator('#form-phone-email oas-button[type="primary"]').click()
+  await page.waitForFunction(() =>
+    (document.getElementById('form-phone-email-output')?.textContent ?? '').startsWith('oas-submit'),
+  )
+  expect(await out()).toContain('"phone":"13800001111"')
+  expect(await out()).toContain('"mail":"a@b.co"')
+  expect(await errText('phone')).toBeNull()
+})
+
 test('form 两段式提交：校验失败 → 修正 → 再提交应派发 oas-submit（弹窗包裹 + 真实指针点击）', async ({ page }) => {
   await page.goto('/components/form.html', { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(
