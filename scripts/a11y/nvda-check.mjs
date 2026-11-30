@@ -50,6 +50,8 @@ const BASE = baseIdx >= 0 ? args[baseIdx + 1] : 'http://localhost:4204'
  */
 function activateWindow(match) {
   const ps = [
+    '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
+    '$target = $env:OAS_ACTIVATE_TITLE',
     'Add-Type @"',
     'using System;using System.Runtime.InteropServices;using System.Text;',
     'public class Win {',
@@ -69,7 +71,9 @@ function activateWindow(match) {
     '  if (-not [Win]::IsWindowVisible($h)) { return $true }',
     '  $sb = New-Object System.Text.StringBuilder 512',
     '[void][Win]::GetWindowText($h, $sb, 512)',
-    "  if ($sb.ToString() -match '" + match + "') { $script:found = $h; return $false }",
+    // 用字面量 Contains（标题经环境变量传入，不拼进脚本）——页面标题含 `|` 时
+    // 用 -match 会变成正则「或」，把「精确匹配」悄悄降级成模糊匹配
+    '  if ($sb.ToString().Contains($target)) { $script:found = $h; return $false }',
     '  return $true',
     '}, [IntPtr]::Zero) | Out-Null',
     'if ($script:found -eq [IntPtr]::Zero) { Write-Output "NOTFOUND"; exit 0 }',
@@ -88,6 +92,35 @@ function activateWindow(match) {
     '$sb2 = New-Object System.Text.StringBuilder 512',
     '[void][Win]::GetWindowText($fg2, $sb2, 512)',
     'Write-Output $sb2.ToString()',
+  ].join('\n')
+  try {
+    return execSync(`powershell -NoProfile -EncodedCommand ${Buffer.from(ps, 'utf16le').toString('base64')}`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, OAS_ACTIVATE_TITLE: match },
+    }).trim()
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 只读查询当前前台窗口标题（诊断用，不做任何激活动作）。
+ * 错误路径必须用它——用 activateWindow 取诊断信息会顺手改前台，出现「说没到前台但其实已到」的自相矛盾。
+ */
+function foregroundTitle() {
+  const ps = [
+    '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
+    'Add-Type @"',
+    'using System;using System.Runtime.InteropServices;using System.Text;',
+    'public class Fgq {',
+    '  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();',
+    '  [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);',
+    '}',
+    '"@',
+    '$sb = New-Object System.Text.StringBuilder 512',
+    '[void][Fgq]::GetWindowText([Fgq]::GetForegroundWindow(), $sb, 512)',
+    'Write-Output $sb.ToString()',
   ].join('\n')
   try {
     return execSync(`powershell -NoProfile -EncodedCommand ${Buffer.from(ps, 'utf16le').toString('base64')}`, {
@@ -148,7 +181,7 @@ async function main() {
     const fg = await ensureForeground(title.includes('OAS-UI') ? title : 'OAS-UI')
     if (!fg) {
       throw new Error(
-        `浏览器未到 OS 前台（前台窗口停在「${activateWindow(title) || '未知'}」）——环境未就绪，本次读数不可信；` +
+        `浏览器未到 OS 前台（前台窗口停在「${foregroundTitle() || '未知'}」）——环境未就绪，本次读数不可信；` +
           '请关闭抢焦点的窗口（如 Windows 搜索/开始菜单）后重跑',
       )
     }

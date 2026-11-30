@@ -81,8 +81,11 @@ export function parseRoadmap(markdown) {
     const cells = splitRow(line)
     if (cells.length < 3) return
     if (isSeparator(cells)) {
-      // 分隔行前一行是表头，不是数据
-      if (current.rows.at(-1)?.line === idx) current.rows.pop()
+      // 分隔行前一行是表头，不是数据；但「孤儿分隔行」（数据行直下紧跟分隔行）里
+      // 上一行是真实数据，不能删——只剔除未加粗的表头行
+      const prev = current.rows.at(-1)
+      const prevName = prev?.cells[0] ?? ''
+      if (prev?.line === idx && !prevName.startsWith('**') && !prevName.startsWith('[**')) current.rows.pop()
       return
     }
     current.rows.push({ cells, line: idx + 1 })
