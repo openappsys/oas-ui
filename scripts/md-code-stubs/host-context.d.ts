@@ -76,3 +76,10 @@ declare let defineNuxtConfig: any
 declare let defineEventHandler: any
 declare let renderOasToString: any
 declare let onMounted: any
+declare let useAsyncData: any
+
+// Nuxt 构建期环境标志（import.meta.server/client 由 Nuxt 的 vite define 注入）
+interface ImportMeta {
+  server: boolean
+  client: boolean
+}

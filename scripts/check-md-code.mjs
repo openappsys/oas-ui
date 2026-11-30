@@ -226,6 +226,7 @@ function buildPrelude(unit) {
 const EXTRA_PATHS = {
   '@oas-ui/ssr': ['packages/ssr/dist/index.d.ts'],
   '@oas-ui/ssr/polyfill': ['packages/ssr/dist/polyfill.d.ts'],
+  '@oas-ui/nuxt/ssr': ['packages/nuxt/dist/ssr.d.ts'],
 }
 
 /** 把 EXTRA_PATHS 解析成绝对路径（tsconfig 在临时目录里，相对路径会指错） */

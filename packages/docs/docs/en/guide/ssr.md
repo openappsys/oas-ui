@@ -89,8 +89,9 @@ Shipped capabilities:
 - Framework integration plugins: `@oas-ui/nuxt` (a Nuxt 3/4 module) and
   `@oas-ui/next` (a Next.js App Router integration) have landed — the Nuxt
   module auto-configures Vue `compilerOptions.isCustomElement` (recognizing
-  `oas-*`), injects the `@oas-ui/theme` global CSS, and auto-imports the
-  `renderOasToString` SSR helper; the Next integration provides the RSC
+  `oas-*`), injects the `@oas-ui/theme` global CSS, auto-imports the
+  `renderOasToString` SSR helper as server-only, and registers components on
+  the client via a built-in plugin; the Next integration provides the RSC
   `<OasComponent>` that renders DSD snapshots on the server plus the
   `<OasRegistry>` client registration bootstrap (see "Nuxt (recommended)" /
   "Next.js (recommended)" below).
@@ -353,10 +354,8 @@ The server snapshot of `<oas-config-provider theme="system">` is deterministical
 
 ### Nuxt (recommended: the `@oas-ui/nuxt` module)
 
-Install and register the module, then it works out of the box:
-
 ```bash
-pnpm add @oas-ui/nuxt @oas-ui/ssr @oas-ui/theme
+pnpm add @oas-ui/nuxt @oas-ui/ui @oas-ui/ssr @oas-ui/theme
 ```
 
 ```ts
@@ -366,7 +365,7 @@ export default defineNuxtConfig({
 })
 ```
 
-The module does three things automatically:
+The module does four things automatically:
 
 - **Vue isCustomElement**: the `vite:extendConfig` hook registers the `oas-*`
   prefix into `compilerOptions.isCustomElement` (merged with any existing
@@ -375,9 +374,44 @@ The module does three things automatically:
 - **theme CSS injection**: `@oas-ui/theme` is appended to `nuxt.options.css`
   (the `--oas-*` tokens referenced by DSD snapshots become globally available);
   disable with `oasUi: { theme: false }` or pass a custom CSS entry
-- **SSR helper**: `renderOasToString` / `useOasRender` are auto-imported (from
-  `@oas-ui/nuxt/ssr`) and available without an import in server/api and server
-  components; you can also `import { renderOasToString } from '@oas-ui/nuxt/ssr'`
+- **SSR helper auto-import (server-only)**: `renderOasToString` / `useOasRender`
+  (from `@oas-ui/nuxt/ssr`) are registered via `addServerImports` and callable
+  without an import only in Nitro contexts such as server/api — they **never
+  enter the client bundle** (`@oas-ui/ssr` depends on happy-dom; shipping it to
+  the browser crashes the page). Vue pages and server components are NOT
+  covered — use an explicit
+  `import { renderOasToString } from '@oas-ui/nuxt/ssr'` there
+- **Client component registration**: a built-in `.client` plugin runs
+  `import('@oas-ui/ui')` before the app mounts, registering every component
+  (the `@oas-ui/next` `OasRegistry` equivalent) — `<oas-*>` tags written
+  directly in templates upgrade in place. Set `oasUi: { clientRegister: false }`
+  and write your own `.client` plugin for selective registration
+
+With the module registered, pick one of the four integration paths below by
+page type — **only path 2 collects the full DSD payoff**.
+
+#### Path 1: direct template tags (plain CSR, no DSD)
+
+Write `<oas-*>` directly in templates: the module's isCustomElement makes Vue
+emit the tags as-is, and the built-in client plugin registers and upgrades
+them:
+
+```vue
+<template>
+  <oas-button type="primary">Submit</oas-button>
+  <oas-empty description="No data" />
+</template>
+```
+
+SSR emits the raw tags (no shadow snapshot); once the library registers in the
+browser, the components upgrade and take over. Zero configuration and no DSD
+first-paint benefit — the right choice for most application pages.
+
+#### Path 2: Nitro raw-HTML routes (full DSD payoff, fixture-proven)
+
+The browser only mounts DSD snapshots **during document parsing**, so the
+response carrying them must never go through Vue hydration — emit HTML
+directly from a Nitro route:
 
 ```ts
 // server/api/ssr-demo.ts (renderOasToString is auto-imported, no import needed)
@@ -390,11 +424,79 @@ export default defineEventHandler(async () => {
 })
 ```
 
-Merge the returned HTML into the server-rendered output stream; the browser
-renders it on parse. For client upgrade, use the "client-only" approach above
-(dynamic-import the library entry after `onMounted`).
+To serve a full page, assemble the whole HTML in the route (theme CSS in
+`<head>`, client script at the end) and register in order for true hydration:
+
+```ts
+import '@oas-ui/ssr/polyfill' // first: fallback for runtime-injected DSD (a no-op when parse-time DSD already mounted)
+import '@oas-ui/ui' // then: register components; upgrade reuses the DSD snapshot (true hydration, no shadow rebuild)
+```
+
+Two production notes (the repo's `packages/ssr/fixtures/nuxt` fixture is the
+complete reference):
+
+- **Worker isolation**: the first `renderOasToString` call mounts a happy-dom
+  DOM shim onto `globalThis`. If the same process also serves Vue pages and
+  the shim lands before the **first Vue page render**, vue-router's module
+  evaluation misdetects a browser environment — every subsequent Vue SSR page
+  then fails with 500 (`history is not defined`, still reproduced on Nuxt 4.7;
+  a process whose first render is a Vue page is immune). In production, run DSD
+  rendering in a worker / subprocess (the fixture's `server/dsd-worker.mjs`
+  does exactly this).
+- **Localized pages**: if the client script registers locale packs (e.g.
+  `registerLocale(en)`), they must evaluate before `@oas-ui/ui`; otherwise
+  hydration re-renders components in the global default language and overwrites
+  the server-rendered snapshot text.
+
+#### Path 3: v-html + renderOasToString (not viable)
+
+Piping `renderOasToString` output into a Vue page via `v-html` conflicts with
+Vue hydration by design. Three symptoms (all measured):
+
+1. **Unguarded top-level call in setup**: the helper is a server-only
+   auto-import and page bundles do not receive it — SSR fails immediately with
+   500 `renderOasToString is not defined`. (Earlier versions of this module
+   registered it universally, which was worse: the 5.54 MB renderer +
+   happy-dom landed in the client bundle and the browser died with
+   `Class extends value undefined` — a blank page.)
+2. **Guarded with `import.meta.server` + `useAsyncData` (HTML shipped via
+   payload)**: the SSR response does contain the DSD, but during hydration Vue
+   re-assigns `innerHTML` from the payload string — DSD templates are only
+   consumed during document parsing, and fragment parsing (innerHTML) **never
+   mounts them** — the attached shadow root is discarded and the component
+   falls back to a full client render.
+3. **The outcome**: an inert `<template shadowrootmode>` is left inside the
+   host (the browser console warns "declarative Shadow DOM is not being
+   parsed") and the shadow carries no SSR fingerprint — functionality is
+   rescued by CSR, and the DSD first-paint benefit is entirely lost.
+
+#### Path 4: useAsyncData + payload (viable, but ends as CSR)
+
+If you accept outcomes 2 and 3 of path 3, the snippet needs an
+`import.meta.server` guard so client-side navigations don't re-run the render:
+
+```ts
+// page setup: first paint has DSD; after hydration an inert template remains and no SSR fingerprint (see path 3)
+const { data: button } = await useAsyncData('dsd-btn', async () => {
+  if (!import.meta.server) return '' // on client-side navigation back to this page the guard returns empty — the component disappears
+  const { renderOasToString } = await import('@oas-ui/nuxt/ssr')
+  return renderOasToString('oas-button', { type: 'primary' }, 'Submit')
+})
+```
+
+```html
+<div v-html="button" />
+```
+
+The honest verdict: this path works (CSR rescues it), but the SSR benefit is
+zero and you keep the inert template and the warning — **use it only when a
+CSR outcome is explicitly acceptable**; for DSD use path 2, for simplicity use
+path 1.
 
 ### Nuxt (manual integration, low-level)
+
+Without the module, `@oas-ui/ssr`'s `renderToString` can be called directly in
+a Nitro route (worker isolation still recommended — see path 2):
 
 ```ts
 // server/api/ssr-demo.ts
@@ -407,7 +509,7 @@ export default defineEventHandler(async () => {
 })
 ```
 
-Merge the returned HTML into the server-rendered output stream on the page side;
+The returned HTML is emitted raw by the route (never through Vue hydration);
 the browser renders it on parse, then the library script takes over.
 
 For lists, loop the calls (module caching keeps later calls at render-only cost):
