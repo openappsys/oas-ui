@@ -2873,7 +2873,7 @@ Edge quick reference: `isSelected('')` / `isEditing('')` are always false (`isEd
 import '@oas-ui/ui/data/table/structural-render'
 import type { OASTable } from '@oas-ui/ui'
 
-const STATUS_COLOR = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color-warning)', off: 'var(--oas-color-text-tertiary)' }
+const STATUS_COLOR: Record<string, string> = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color-warning)', off: 'var(--oas-color-text-tertiary)' }
 
 // Actual wiring lives in the page's <script setup> onMounted (excerpted here). Data goes through
 // attributes (pre-upgrade safe); structuralRenderers is a property channel — guard with

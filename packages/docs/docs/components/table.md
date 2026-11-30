@@ -2845,7 +2845,7 @@ api 边界速查：`isSelected('')` 恒 false；`isEditing('')` 恒 false（编�
 import '@oas-ui/ui/data/table/structural-render'
 import type { OASTable } from '@oas-ui/ui'
 
-const STATUS_COLOR = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color-warning)', off: 'var(--oas-color-text-tertiary)' }
+const STATUS_COLOR: Record<string, string> = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color-warning)', off: 'var(--oas-color-text-tertiary)' }
 
 // 实际接线在页面 <script setup> 的 onMounted 里（此处为节选）。数据走 attribute（pre-upgrade 安全）；
 // structuralRenderers 是 property 通道，用 whenDefined 守卫防「未升级元素 expando 遮蔽」：

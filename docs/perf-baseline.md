@@ -308,7 +308,7 @@ windowed、infinite）在同一数据集上的分段耗时。分段边界由组�
 | `JSON.stringify`（10 万行 × 12 列） | 69.5 ms | 宿主序列化成本 |
 | `JSON.parse`（同一份 JSON 文本） | 43.9 ms | 纯解析基线 `T_parse` |
 | `appendRows`（200 行，对象通道） | 10.9 ms | 无 JSON 往返的组件处理下界 |
-| 仅切换 `selected`（24MB data 属性在场） | 0.1 ms（1×）/ 0.9 ms（8×） | 渲染签名读取全量 data 属性的交互税 |
+| 仅切换 `selected`（24.3M 码元 data 属性在场） | 0.1 ms（1×）/ 0.9 ms（8×） | 渲染签名读取全量 data 属性的交互税 |
 | 整理费比值（组件处理 ÷ `T_parse`） | 3.23× | 141.7 ms ÷ 43.9 ms |
 
 > `data` property setter 内部即 `JSON.stringify` + `setAttribute`，故「组件处理」必然包含一次内部序列化与一次解析；`appendRows` 是唯一不经 JSON 往返的通道，其数值（200 行）证明规范化 + 渲染本身极便宜，但**不可**线性外推到 10 万行（DOM 成本超线性，render-chunk 的行内帧成本已证）。

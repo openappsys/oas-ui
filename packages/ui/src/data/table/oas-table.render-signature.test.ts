@@ -274,7 +274,7 @@ describe('OASTable client 渲染签名金本位', () => {
  * data 属性脏判定（渲染签名税修复）回归。
  *
  * 背景：renderSignature 曾遍历全部 observedAttributes 并把 data 属性全量值（十万行场景
- * 21-24MB）拼进签名字符串且常驻——每次 update 付出全量读取 + 拼接 + 比较外加双份常驻内存。
+ * 24.3M 码元）拼进签名字符串且常驻——每次 update 付出全量读取 + 拼接 + 比较外加双份常驻内存。
  * 修复：data 移出签名，变更脏判定下沉到属性边界（attributeChangedCallback 与上次属性值
  * 做字符串相等比较 → dataDirty 粘性标志），update 快路径签名一致但 dataDirty 时回落全量重渲。
  *
@@ -347,7 +347,7 @@ describe('OASTable data 属性脏判定（签名税修复回归）', () => {
     const el = mount({ checkable: '', selected: '', 'row-key': 'name' })
     const before = tableRenderDiagnostics.visibleBuilds
     const trs = rowsOf(el)
-    // spy 宿主 getAttribute：快路径一轮 update 里 renderSignature 不得再读 data（24MB 级税点）
+    // spy 宿主 getAttribute：快路径一轮 update 里 renderSignature 不得再读 data（24.3M 码元级税点）
     const spy = vi.spyOn(el, 'getAttribute')
     try {
       el.setAttribute('selected', '李四')
