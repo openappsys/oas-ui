@@ -52,6 +52,8 @@
     "perf:table": "node scripts/perf/table-bench.mjs",
     "check:md-anchors": "node scripts/check-md-anchors.mjs",
     "check:md-code": "node scripts/check-md-code.mjs",
+    "docs:check": "node scripts/docs-sync/check.mjs",
+    "docs:test": "node --test scripts/docs-sync/check.test.mjs",
     "a11y:nvda": "node scripts/a11y/nvda-check.mjs",
     "release:check": "node scripts/release-check.mjs",
     "release:check:test": "node --test scripts/release-check.test.mjs scripts/release/*.test.mjs scripts/qa/assert-audit.test.mjs scripts/qa/hygiene-guards.test.mjs scripts/qa/dead-exports.test.mjs",

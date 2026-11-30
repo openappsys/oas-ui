@@ -10,12 +10,20 @@
 | 技术架构 | `docs/architecture.md` + `docs/ui-spec.md`           | 选型决策、包结构、测试矩阵；视觉语言与组件规范            |
 | 工程纪律 | `docs/engineering.md`                                | TDD（RED→GREEN）、测试策略、组件开发清单、发布流程        |
 
+**三层文档边界**（`pnpm docs:check` 强制，细则见 `engineering.md` §4「三层文档边界门禁」）：
+
+| 文档          | 回答什么                       | 硬约束                                                    |
+| ------------- | ------------------------------ | --------------------------------------------------------- |
+| `ROADMAP.md`  | 哪一版有哪些批（索引层）       | 内容列 ≤ 60 字；状态只 `✅/🚧/📋`；每行必须带链接          |
+| `PRD.md`      | 要什么行为、怎么算完成（需求层）| 二级标题不重名；新建段必含边界/不做项/验收                 |
+| `CHANGELOG.md` | 发了什么、哪个提交（事实层）   | 只追加；「已交付」时态只允许出现在这里                     |
+
 ### 细则
 
 - **不写重复 spec**：变更不单开 plan 文件；组件级决策写进对应组件目录 README 或 PRD 版本段
 - **版本收尾清单**（每个版本发布前必做，见 `engineering.md` §5 发布流程 + §4「发布前核对流程」）
 - **新组件前置规矩**：新增组件必须先在 PRD/ROADMAP 有条目；属性/事件命名对照 ui-spec §2；颜色只走 CSS 变量 token（含暗色变体）
-- **文档同步**：组件/版本/场景变更时，同步更新 `PRD.md` + `ROADMAP.md`。
+- **文档同步**：组件/版本/场景变更时，同步更新 `PRD.md` + `ROADMAP.md`（索引行只写一句范围 + 链接，契约参数不进 ROADMAP）。
 - **设计前必答清单**（写实现前先答完，再动手）：
   1. 每个操作的取消路径——零操作吗？有孤儿产物吗（如浮层未销毁）？
   2. 每个属性——有合理的默认值/空态吗？
@@ -35,6 +43,7 @@
 - **提交纪律**：涉及组件/Shadow DOM 样式的提交，提交前必跑 `pnpm build`（单测与 typecheck 抓不到 scoped CSS 语法错误）
 - **API 防漂移**：`pnpm api:check`（CI 强制）。md 的 `## API` 章节是生成物，禁止手改——改组件属性/事件/插槽后跑 `pnpm api:scan && pnpm api:gen`；改说明文案改 `docs/api-descriptions.{zh,en}.json` 再 gen（详见 engineering.md §4 API 表格自动化）
 - **文档索引（llms.txt）**：`pnpm llms:gen` 生成站点根 `/llms.txt` + `/llms-full.txt`，并原样镜像每页 `.md`（页面 head 注入 `rel="alternate" type="text/markdown"` + `describedby`），遵循 llmstxt.org 规范；`pnpm llms:check`（CI 强制防漂移）。改组件页/侧栏/guide 后同步跑（详见 engineering.md §4 llms.txt）
+- **文档边界（CI 强制）**：`pnpm docs:check`——ROADMAP 索引行 ≤60 字 / 状态三值 / 每行带链接且锚点可解析 + PRD 二级标题不重名 + 版本段与 CHANGELOG 对齐；`pnpm docs:test` 为门禁自测（详见 engineering.md §4「三层文档边界门禁」）
 - **AI skill 防漂移**：`pnpm skill:check`（CI 强制）。消费型 skill 在 `skills/using-oas-ui/SKILL.md`，改包名/事件写法/安装命令/README 入口时同步跑；脚本校验 frontmatter、关键 API 写法、包入口与旧 `.agents` 路径不回流
 
 ## 用户视角验证门禁
