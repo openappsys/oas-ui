@@ -432,17 +432,13 @@ import '@oas-ui/ssr/polyfill' // first: fallback for runtime-injected DSD (a no-
 import '@oas-ui/ui' // then: register components; upgrade reuses the DSD snapshot (true hydration, no shadow rebuild)
 ```
 
-Two production notes (the repo's `packages/ssr/fixtures/nuxt` fixture is the
+::: warning Worker isolation is not optional (this integration is the poisoning trigger)
+The first `renderOasToString` call mounts a happy-dom DOM shim onto `globalThis`. This integration renders DSD inside the same Nitro process — if that process also serves Vue pages and the shim lands before the **first Vue page render**, vue-router's `isBrowser` (fixed at module first evaluation) misdetects a browser environment: every subsequent Vue page fails with 500 `history is not defined` (still reproduced on Nuxt 4.7; a process whose first render is a Vue page is immune). Production traffic makes the first request uncontrollable — **run DSD rendering in a worker / subprocess / separate service** (the fixture's `server/dsd-worker.mjs` is the complete reference); a process serving only DSD fragment routes is exempt. Also note: the DSD page's client script is a separate chunk, so the component library loads twice when Vue pages coexist.
+:::
+
+Other production notes (the repo's `packages/ssr/fixtures/nuxt` fixture is the
 complete reference):
 
-- **Worker isolation**: the first `renderOasToString` call mounts a happy-dom
-  DOM shim onto `globalThis`. If the same process also serves Vue pages and
-  the shim lands before the **first Vue page render**, vue-router's module
-  evaluation misdetects a browser environment — every subsequent Vue SSR page
-  then fails with 500 (`history is not defined`, still reproduced on Nuxt 4.7;
-  a process whose first render is a Vue page is immune). In production, run DSD
-  rendering in a worker / subprocess (the fixture's `server/dsd-worker.mjs`
-  does exactly this).
 - **Localized pages**: if the client script registers locale packs (e.g.
   `registerLocale(en)`), they must evaluate before `@oas-ui/ui`; otherwise
   hydration re-renders components in the global default language and overwrites

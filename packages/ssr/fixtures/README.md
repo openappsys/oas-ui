@@ -75,7 +75,8 @@ Next fixture **不通过 `@oas-ui/next` 包入口**运行，而是由 `lib/ssr-r
 
 1. **`@oas-ui/ssr` 会安装全局 DOM shim**：首次渲染把 happy-dom 的 `window`/`document`/`HTMLElement` 写到 `globalThis`。
    Nuxt 若在同一进程里渲染 DSD 再渲染 Vue 页面，Vue SSR 会误判为浏览器环境（`history is not defined`，
-   Vue 页 500）——精确时序（Nuxt 4.7.1 实测）：vue-router 的 `isBrowser` 在**模块首次求值**时定型，
+   Vue 页 500）——精确时序（Nuxt 4.7.1 独立探针实测；本 fixture 锁 4.6.3 且 DSD 走 worker 隔离，**在 fixture 上
+   天然不可复现**，复现需同进程内 DSD 先于首个 Vue 页渲染）：vue-router 的 `isBrowser` 在**模块首次求值**时定型，
    shim 先于**首个 Vue 页渲染**装载才中毒（之后所有 Vue 页 500）；首个 Vue 页先渲染的进程免疫。
    生产流量下首个请求不可控，本 fixture 的 Nuxt DSD 渲染因此放在常驻 `worker_threads` worker
    （`server/dsd-worker.mjs`）；生产接入请用 worker / 子进程 / 独立服务隔离。
