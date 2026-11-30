@@ -825,6 +825,12 @@ test('生成对比度基线（CONTRAST_BASELINE=update --workers=1 -g 生成对�
         await p.evaluate(() => document.documentElement.classList.add('dark'))
         await waitForStableDom(p)
       }
+      // 守卫：scope 区域为空时 axe 只会抛「No elements found for include」谜语——先自检并报出页面名
+      const scopeCount = await p.evaluate((s) => document.querySelectorAll(s).length, scopeFor(page))
+      expect(
+        scopeCount,
+        `${pageKey} [${theme}]：${scopeFor(page)} 区域为空（页面 404 / 构建产物缺失？）`,
+      ).toBeGreaterThan(0)
       const results = (await runAxe(p, PAGE_RULE_EXEMPTIONS[key0] ?? [], scopeFor(page))) as unknown as AxeResultsLike
       const disabledFg = await disabledTextColor(p)
       expect(disabledFg, `${pageKey} [${theme}]：主题必须定义 --oas-color-text-disabled（禁用态豁免依赖它）`).not.toBe(
