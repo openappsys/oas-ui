@@ -1,12 +1,16 @@
-// 复核回归：DemoBlock 展示代码与 md 源一致（issue #2，构建期 source 注入）。
+// 复核回归：DemoBlock issue #2 两连修——展示代码与 md 源一致 + 收起态圆角贴合。
 //
-// 背景：DemoBlock 旧实现运行时用 bodyEl.innerHTML 重新生成展示代码；组件升级会改写宿主
-// 属性（oas-card 吸收 title 后 removeAttribute 防原生 tooltip）→ 展示代码丢失
-// title="Project Overview" 等属性，与渲染不符。修复后展示代码来自构建期注入的
-// source prop（md 插槽原文，见 .vitepress/demo-block-source.ts）。
-// 本 spec 从用户视角锁「展开查看代码后 snippet 与源码一致」：
+// 背景一（snippet 漂移）：DemoBlock 旧实现运行时用 bodyEl.innerHTML 重新生成展示代码；
+// 组件升级会改写宿主属性（oas-card 吸收 title 后 removeAttribute 防原生 tooltip）→
+// 展示代码丢失 title="Project Overview" 等属性，与渲染不符。修复后展示代码来自构建期
+// 注入的 source prop（md 插槽原文，见 .vitepress/demo-block-source.ts）。
+// 背景二（收起态方角）：.demo-block 有圆角但 overflow: visible（demo 内浮层不能被裁），
+// 收起态 body 是最后可见分区、圆角为 0，方角背景顶出卡片圆角边框。修复走状态类
+// （demo-block--collapsed 时 body 补下圆角），不能用 overflow:hidden。
+// 本 spec 从用户视角锁：
 //  - zh/en card 基础块：snippet 保留 oas-card title 属性（issue 实锤案例）；
-//  - :script 块：脚本区（registerIconLibrary）与模板区都不受影响。
+//  - :script 块：脚本区（registerIconLibrary）与模板区都不受影响；
+//  - 收起/展开两态的底角圆角归属正确，且 overflow 保持 visible（浮层生命线）。
 import { test, expect } from '@playwright/test'
 
 test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title 属性（issue #2）', async ({ page }) => {
@@ -43,4 +47,34 @@ test('DemoBlock 展示代码：:script 块脚本区与模板区完整（icon CDN
   await expect(code).toContainText("registerIconLibrary('lucide'")
   // 模板区（构建期注入的插槽原文）在后
   await expect(code).toContainText('<oas-icon library="lucide" name="heart"')
+})
+
+test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 code 区有下圆角（issue #2 视觉）', async ({ page }) => {
+  await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
+  const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("基础卡片")') })
+  await expect(block).toHaveCount(1)
+  // 生命线：overflow 必须保持 visible——圆角修复不得走 overflow:hidden（会裁掉 demo 内浮层）
+  const overflow = await block.evaluate((el) => getComputedStyle(el).overflow)
+  expect(overflow, '.demo-block overflow 必须保持 visible（demo 内浮层生命线）').toBe('visible')
+  // 收起态（默认）：body 是最后可见分区，方角会顶出卡片圆角边框——必须补下圆角
+  const collapsed = await block.evaluate((el) => {
+    const cs = getComputedStyle(el.querySelector('.demo-block__body')!)
+    return { bl: cs.borderBottomLeftRadius, br: cs.borderBottomRightRadius }
+  })
+  expect(collapsed.bl, '收起态 body 左底角应贴合卡片圆角（10px = --oas-radius-lg）').toBe('10px')
+  expect(collapsed.br, '收起态 body 右底角应贴合卡片圆角').toBe('10px')
+  // 展开态：code 区是最后可见分区（自带下圆角）；body 回到中间分区、下圆角归零
+  await block.locator('.demo-block__toggle').click()
+  const expanded = await block.evaluate((el) => {
+    const body = getComputedStyle(el.querySelector('.demo-block__body')!)
+    const code = getComputedStyle(el.querySelector('.demo-block__code')!)
+    return {
+      bodyBl: body.borderBottomLeftRadius,
+      codeBl: code.borderBottomLeftRadius,
+      codeBr: code.borderBottomRightRadius,
+    }
+  })
+  expect(expanded.codeBl, '展开态 code 区左底角应有圆角').toBe('10px')
+  expect(expanded.codeBr, '展开态 code 区右底角应有圆角').toBe('10px')
+  expect(expanded.bodyBl, '展开态 body 回到中间分区（下圆角归零）').toBe('0px')
 })
