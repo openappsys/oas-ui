@@ -86,6 +86,8 @@ export const ptBR: LocaleMessages = {
   'rate.rate': 'Avaliação',
   // form (validação de formulário)
   'form.validationFailed': 'Erro de validação',
+  'form.invalidPhone': 'Número de telefone inválido',
+  'form.invalidEmail': 'E-mail inválido',
   // tour (tour guiado)
   'tour.skip': 'Pular',
   'tour.prev': 'Anterior',

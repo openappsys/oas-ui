@@ -86,6 +86,8 @@ export const fr: LocaleMessages = {
   'rate.rate': 'Évaluation',
   // form (validation de formulaire)
   'form.validationFailed': 'Échec de la validation',
+  'form.invalidPhone': 'Numéro de téléphone invalide',
+  'form.invalidEmail': 'Adresse e-mail invalide',
   // tour (visite guidée)
   'tour.skip': 'Passer',
   'tour.prev': 'Précédent',

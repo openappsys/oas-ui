@@ -124,7 +124,7 @@ description: 原生 <form> 增强，支持按 rules 规则对内部字段做校�
 
 校验区演示 `rules` 声明的校验规则与失败反馈。
 
-> 校验规则：`{ required, message, minLength, maxLength, pattern, validator, validateTrigger }`（`validator` 为自定义校验函数，函数不可 JSON 序列化，走 `rules` property 通道；`validateTrigger` 字段级覆盖表级触发时机）。校验失败时字段被标记 `aria-invalid`（输入框红边），字段下方显示红字错误提示，并派发 `oas-validate-fail`。错误文案同时经 `ElementInternals.ariaDescribedByElements` 关联到对应控件（支持该 API 的浏览器；form-associated 自定义控件在 light DOM 也能引用 shadow 内错误节点），不支持时保留 `role=alert` 播报。
+> 校验规则：`{ required, message, minLength, maxLength, pattern, phone, email, validator, validateTrigger }`（`validator` 为自定义校验函数，函数不可 JSON 序列化，走 `rules` property 通道；`validateTrigger` 字段级覆盖表级触发时机）。`phone` / `email` 为内置格式预设：`phone` 校验中国大陆手机号段（`1[3-9]\d{9}`），`email` 走实用 RFC 子集（拒绝空白、多 `@`、缺段等明显非法，不过度严格）；两者与 `pattern` 同口径——非 `required` 时空值跳过。不写 `message` 时预设走 locale 默认文案（16 语言），`validate-messages` 的 `phone` / `email` 键可表级覆盖。校验失败时字段被标记 `aria-invalid`（输入框红边），字段下方显示红字错误提示，并派发 `oas-validate-fail`。错误文案同时经 `ElementInternals.ariaDescribedByElements` 关联到对应控件（支持该 API 的浏览器；form-associated 自定义控件在 light DOM 也能引用 shadow 内错误节点），不支持时保留 `role=alert` 播报。
 
 ### 必填与格式校验
 
@@ -145,6 +145,21 @@ description: 原生 <form> 增强，支持按 rules 规则对内部字段做校�
     <oas-space direction="vertical" style="width: 100%">
       <oas-input name="username" placeholder="用户名（至少 3 个字符）"></oas-input>
       <oas-button type="primary" onclick="this.closest('oas-form').submit()">提交</oas-button>
+    </oas-space>
+  </oas-form>
+</DemoBlock>
+
+### 内置 phone / email 规则
+
+> `phone` / `email` 预设不写 `message` 时走 locale 默认文案（随语言包切换）；手机号必填 + 格式、邮箱选填（空值跳过、填了须合法）是常见组合。
+
+<DemoBlock title="内置 phone / email 规则">
+  <oas-form id="form-phone-email" rules='{"phone":[{"required":true,"message":"请输入手机号"},{"phone":true}],"mail":[{"email":true}]}' style="width: 340px">
+    <oas-space direction="vertical" style="width: 100%">
+      <oas-input name="phone" placeholder="手机号（必填，1[3-9] 号段）"></oas-input>
+      <oas-input name="mail" placeholder="邮箱（选填，填了须合法）"></oas-input>
+      <oas-button type="primary" onclick="this.closest('oas-form').submit()">提交</oas-button>
+      <span id="form-phone-email-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)"></span>
     </oas-space>
   </oas-form>
 </DemoBlock>
@@ -420,7 +435,7 @@ import { onMounted } from 'vue'
 import { onUpgraded } from '../.vitepress/theme/when-defined'
 onMounted(() => {
   // 受控同步：把文本类字段的输入写回 value 属性
-  for (const id of ['form-basic', 'form-full', 'form-validate', 'form-length', 'form-skip', 'form-event', 'form-grid', 'form-align', 'form-inline-login', 'form-inline-search', 'form-size-colon', 'form-help-icon', 'form-vmessages']) {
+  for (const id of ['form-basic', 'form-full', 'form-validate', 'form-length', 'form-phone-email', 'form-skip', 'form-event', 'form-grid', 'form-align', 'form-inline-login', 'form-inline-search', 'form-size-colon', 'form-help-icon', 'form-vmessages']) {
     const form = document.getElementById(id)
     if (!form) continue
     for (const el of form.querySelectorAll('oas-input, oas-textarea')) {
@@ -516,6 +531,16 @@ onMounted(() => {
   })
   formEvent?.addEventListener('oas-validate-fail', (e) => {
     out.textContent = `oas-validate-fail: ${JSON.stringify(e.detail.errors)}`
+  })
+
+  // 校验区：内置 phone / email 预设（提交结果回显）
+  const phoneEmailOut = document.getElementById('form-phone-email-output')
+  const formPhoneEmail = document.getElementById('form-phone-email')
+  formPhoneEmail?.addEventListener('oas-submit', (e) => {
+    phoneEmailOut.textContent = `oas-submit: ${JSON.stringify(e.detail.values)}`
+  })
+  formPhoneEmail?.addEventListener('oas-validate-fail', (e) => {
+    phoneEmailOut.textContent = `oas-validate-fail: ${JSON.stringify(e.detail.errors)}`
   })
 
   // 栅格表单：提交结果回显（校验失败的错误文本已收编进 form-item 错误位）
@@ -636,7 +661,7 @@ onMounted(() => {
 | `label-align` | 标签对齐：`left` / `right` / `top`（grid 模式默认 `top`；inline 模式强制 `left`） | `string` | `top` |
 | `label-width` | `label-align` 为 left/right 时的标签列宽（inline 模式自动，不生效） | — | — |
 | `layout` | 布局模式：`vertical`（默认，竖排）/ `grid`（24 列栅格）；非枚举值回退 `vertical`；存在 `inline` 属性时优先 | `string` | `vertical` |
-| `rules` | 校验规则 JSON：`{ 字段名: [{ required, message, minLength, maxLength, pattern }] }` | `Rules \| string` | — |
+| `rules` | 校验规则 JSON：`{ 字段名: [{ required, message, minLength, maxLength, pattern, phone, email }] }`（phone/email 为内置格式预设，空值跳过，locale 默认文案） | `Rules \| string` | — |
 | `scroll-to-first-error` | 校验失败后聚焦首个错误字段并平滑滚动进视口（prefers-reduced-motion 时瞬跳） | `boolean` | — |
 | `size` | 表级尺寸档：经 data-form-size 通道下发表内全部字段（字段自身显式 size 优先，form-associated 字段动态跟随）。边界：`data-form-size` 是静态/检视通道——直接改字段宿主的该属性不触发即时响应；动态跟随只发生在 `oas-form` 的 size 下发路径 | — | — |
 | `validate-messages` | 按规则类型覆盖 locale 默认校验文案（property/JSON 双通道，支持 ${min}/${max}/${value} 插值，default 兜底） | `ValidateMessages \| string` | — |

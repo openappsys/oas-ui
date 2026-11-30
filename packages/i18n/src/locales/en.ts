@@ -64,6 +64,8 @@ export const en: LocaleMessages = {
   'knob.valueLabel': 'Knob',
   'rate.rate': 'Rating',
   'form.validationFailed': 'Validation failed',
+  'form.invalidPhone': 'Invalid phone number',
+  'form.invalidEmail': 'Invalid email address',
   'tour.skip': 'Skip',
   'tour.prev': 'Previous',
   'tour.next': 'Next',
