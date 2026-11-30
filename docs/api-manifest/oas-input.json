@@ -215,7 +215,7 @@
   "props": [
     {
       "name": "formatter",
-      "type": "((value: string) => string) | null"
+      "type": "((value: string) => string) | string | null"
     },
     {
       "name": "parser",

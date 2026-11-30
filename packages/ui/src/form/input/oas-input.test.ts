@@ -1972,6 +1972,19 @@ describe('OASInput formatter 预设 credit-card（纯表现层卡号格式化）
     }
   })
 
+  it('formatter property 字符串通道：宿主框架（React 19 / Vue）按 property 写 `credit-card` 时预设照常生效', () => {
+    const el = mount()
+    // 模拟框架 patchProp：'formatter' in el → 走 property 写入
+    ;(el as unknown as { formatter: string }).formatter = 'credit-card'
+    expect(el.getAttribute('formatter')).toBe('credit-card')
+    typeAt(el, '42424242')
+    expect(input(el).value).toBe('4242 4242')
+    // 置空字符串 = 移除预设
+    ;(el as unknown as { formatter: string }).formatter = ''
+    expect(el.hasAttribute('formatter')).toBe(false)
+    expect(input(el).value).toBe('42424242')
+  })
+
   it('formatter property（函数）优先于预设：自定义格式化接管显示', () => {
     const el = mount({ formatter: 'credit-card' })
     el.formatter = (v) => `#${v}#`

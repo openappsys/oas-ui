@@ -870,15 +870,25 @@ export class OASInput extends OASFormElement {
     ]
   }
 
-  /** 显示格式化（仅 property 通道：`el.formatter = fn`，WC attribute 无法传函数）。
-   *  display = formatter(raw)；设置/移除后立即重刷显示。同名 attribute 是预设名通道（见 `formatterPreset()`），
-   *  property 函数在场时优先于预设。 */
+  /** 显示格式化：`el.formatter = fn` 自定义函数（显示值 = formatter(raw)）；`el.formatter = 'credit-card'`
+   *  等字符串按**预设名**反射到同名 attribute（React 19 / Vue 对已存在的实例属性走 property 写入，
+   *  字符串通道必须兼容，否则框架模板里 `formatter="credit-card"` 会被当成非函数吞掉）。
+   *  两条通道都指向同一个显示通道：函数在场时优先于预设。设置/移除后立即重刷显示。 */
   private _formatter: ((value: string) => string) | null = null
   get formatter(): ((value: string) => string) | null {
     return this._formatter
   }
-  set formatter(fn: ((value: string) => string) | null) {
-    this._formatter = typeof fn === 'function' ? fn : null
+  set formatter(fn: ((value: string) => string) | string | null) {
+    if (typeof fn === 'function') {
+      this._formatter = fn
+      this.refreshFormatter()
+      return
+    }
+    this._formatter = null
+    if (typeof fn === 'string') {
+      if (fn === '') this.removeAttribute('formatter')
+      else this.setAttribute('formatter', fn)
+    }
     this.refreshFormatter()
   }
 
