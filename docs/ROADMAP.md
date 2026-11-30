@@ -466,22 +466,22 @@
 | [**v2.4.0**](./CHANGELOG.md#240---2026-09-01) | **源码目录统一到文档站语义七组**（breaking：floating 拆空归位 navigation）… | ✅ 已完成 |
 | [**v2.4.1**](./CHANGELOG.md#241---2026-09-06) | **组件内能力子包（按需打包第三层 L3）**：table/edit、tabs/manager… | ✅ 已完成 |
 | [**v2.5.0**](./CHANGELOG.md#250---2026-09-09) | **数据组+表单组能力收口 + prefix 冲突根治**：表单组——date-picker 全形态补齐… | ✅ 已完成 |
-| [**v2.5.1**](./CHANGELOG.md#251---2026-09-13) | **移动端专项（bottom-sheet 浮层协议 + 触摸/触屏适配）**：**oas-bottom-sheet 底… | ✅ 已完成 |
+| [**v2.5.1**](./CHANGELOG.md#251---2026-09-13) | 移动端专项（bottom-sheet 浮层协议 + 触摸/触屏适配）：oas-bottom-sheet 底… | ✅ 已完成 |
 | [**v2.5.2**](./CHANGELOG.md#252---2026-09-13) | **国际化扩充（多语言 + 按需加载 + RTL 公共机制）**：内置语言包由 2 种扩到 10 种——`zh-CN`… | ✅ 已完成 |
 | [**v2.5.3**](./CHANGELOG.md#253---2026-09-14) | **RTL 逻辑方向化：全组件铺开（承接 v2.5.2 边界）**：浮层定位接线补全（avatar-group）… | ✅ 已完成 |
 | [**v2.5.4**](./CHANGELOG.md#254---2026-09-16) | **导航组件批次**：**oas-app-bar 应用栏**（新组件…） | ✅ 已完成 |
 | [**v2.5.5**](./CHANGELOG.md#255---2026-09-17) | **组件笔误修复 + 文档示例对齐 + 工程门禁收口**：**oas-select chevron 图标笔误**（内联） | ✅ 已完成 |
-| [**v2.5.6**](./CHANGELOG.md#256---2026-09-23) | **无障碍一致性 + 二维码美化 + 原生表单集成（form-associated）+ marquee/SSR… | ✅ 已完成 |
+| [**v2.5.6**](./CHANGELOG.md#256---2026-09-23) | 无障碍一致性 + 二维码美化 + 原生表单集成（form-associated）+ marquee/SSR… | ✅ 已完成 |
 | [**v2.5.7**](./CHANGELOG.md#257---2026-09-27) | **qrcode 形状化体积压缩**：rounded/dots 数据区由逐模块 `<use>` 改「合并路径 + 1×」 | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **table 字段类型系统 + 分组视图 + kanban + 单元格性能专项**（多维表格类场景评估立项…） | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **编辑器完成度 + kanban 二期 + core 重连架构 + 文档批**（评估立项续批）：table 浮层编辑… | ✅ 已完成 |
-| [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **demands 修复 + onReconnect 受益者接线 + kanban RTL/键盘长尾 + token… | ✅ 已完成 |
+| [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | demands 修复 + onReconnect 受益者接线 + kanban RTL/键盘长尾 + token… | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **全仓监听复核 + 画册/日历 recipe**：51 文件 document/window 监听重连甄别台账（A）… | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **宿主属性撞名遮蔽 + 文档批修复 + 宿主/CDN 验证**：`prefix`/`suffix`/`blur`… | ✅ 已完成 |
 | [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **表单读值通道 + 默认校验时机根治**：oas-input 及「字符串输入系」（textarea…） | ✅ 已完成 |
 | [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **主题皮肤预设 + 默认视觉精修**：`@oas-ui/theme/skins.css` 6 套品牌色皮肤（… | ✅ 已完成 |
 | [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **oas-calendar `events` 排期条目通道**：声明式… | ✅ 已完成 |
-| [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **oas-scheduler 日程调度组件（L3 能力子包…） | ✅ 已完成 |
+| [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | oas-scheduler 日程调度组件（L3 能力子包…） | ✅ 已完成 |
 | [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **移动原生形态批**（2026-10-04 立项：桌面能力偏重…） | ✅ 已完成 |
 | [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **液态玻璃材质层**（2026-10-04 立项）：`glass.css` 玻璃皮肤包（surface token）… | ✅ 已完成 |
 | [**v2.6.0**](./CHANGELOG.md#260---2026-10-07)（2026-10-07） | **玻璃边缘折射 v1**（承接液态玻璃批如实口径…） | ✅ 已完成 |
@@ -494,8 +494,8 @@
 | [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **oas-float-button group 自渲染子钮**（`actions` 通道——group 复用）… | ✅ 已完成 |
 | [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **oas-knob 旋钮组件**（新组件，form 族…） | ✅ 已完成 |
 | [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **conversation 会话组件族首批五件**（新族目录 conversation…） | ✅ 已完成 |
-| [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **oas-questionnaire 多步问答组件（新…） | ✅ 已完成 |
-| [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **专业密度 C 批**（`oas-collapsible` 新组件 + 三组件能力增量）：**oas-… | ✅ 已完成 |
+| [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | oas-questionnaire 多步问答组件（新…） | ✅ 已完成 |
+| [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | 专业密度 C 批（`oas-collapsible` 新组件 + 三组件能力增量）：oas-… | ✅ 已完成 |
 | [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **工作台构件族**（新族 workbench…） | ✅ 已完成 |
 | [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **图标库 opt-in（`@oas-ui/icons`）**：内置图标全量集从组件链解耦——组件动态图名走… | ✅ 已完成 |
 | [**v2.6.1**](./CHANGELOG.md#261---2026-10-13) | **oas-swipe-cell 双侧滑动**：新增 `slot="actions-start"`（inline-）… | ✅ 已完成 |

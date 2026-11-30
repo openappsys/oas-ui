@@ -109,6 +109,16 @@ test('R6：旧版本允许归档进汇总章节（只校验最新版本）', () 
   assert.equal(res.errors.length, 0)
 })
 
+test('R7：单元格内 ** 与反引号必须成对（半个标记会破坏整行渲染）', () => {
+  const oddBold = run(roadmap('| [**批 A**](./PRD.md#未发布批-a) | 前缀 **半截加粗 | ✅ |'))
+  assert.deepEqual(rules(oddBold), ['R7'])
+  const oddTick = run(roadmap('| [**批 A**](./PRD.md#未发布批-a) | 半截 `代码 | ✅ |'))
+  assert.deepEqual(rules(oddTick), ['R7'])
+  // 正常成对不误报（含多次出现）
+  const ok = run(roadmap('| [**批 A**](./PRD.md#未发布批-a) | **主题**：`a` + `b` | ✅ |'))
+  assert.equal(ok.errors.length, 0)
+})
+
 test('表头与分隔行不参与校验', () => {
   const res = run(roadmap(RM_ROW))
   assert.equal(res.stats.rows, 1)
