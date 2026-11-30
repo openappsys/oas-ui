@@ -2256,4 +2256,17 @@ describe('OASForm 搜索词 oas-input 不回写字段值（C3）', () => {
     expect(name.getAttribute('status'), '通过后移除本表单设的 status').toBe(null)
     expect(inner().getAttribute('aria-invalid')).toBe(null)
   })
+
+  it('转发不吞宿主手设的 status：表单置错→恢复原值，而不是删除', () => {
+    const el = mount()
+    const name = el.querySelector('oas-input[name="name"]') as OASInput
+    // 宿主先手工标了 warning（不是表单设的）
+    name.setAttribute('status', 'warning')
+    el.submit()
+    expect(name.getAttribute('status'), '无效期由表单覆盖为 error').toBe('error')
+    name.setAttribute('value', '张三')
+    el.querySelector('oas-input[name="email"]')!.setAttribute('value', 'zhang@example.com')
+    el.submit()
+    expect(name.getAttribute('status'), '恢复宿主原值而非删除').toBe('warning')
+  })
 })
