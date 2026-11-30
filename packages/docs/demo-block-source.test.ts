@@ -15,7 +15,23 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { injectDemoBlockSource, registerDemoBlockSource } from './docs/.vitepress/demo-block-source'
+
+/** 递归收集 md 文件（跳过 .vitepress 构建产物与 node_modules） */
+function collectMarkdownFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name === '.vitepress' || entry.name === 'node_modules') continue
+      collectMarkdownFiles(full, out)
+    } else if (entry.name.endsWith('.md')) {
+      out.push(full)
+    }
+  }
+  return out
+}
 
 type MarkdownRenderer = Awaited<ReturnType<typeof createMarkdownRenderer>>
 
@@ -297,5 +313,21 @@ describe('createMarkdownRenderer 集成：真实 VitePress md 管线', () => {
     const sources = extractSources(html)
     expect(sources).toHaveLength(1)
     expect(sources[0]).toBe('<oas-card title="Real"></oas-card>')
+  })
+})
+
+describe('injectDemoBlockSource：全站不变量', () => {
+  it('全站注入总量防灾难性漏注（扫描器被改坏时兜底；逐块精确对账由 21 条边界单测 + 构建期扫描失败告警覆盖）', () => {
+    const docsDir = resolve(__dirname, 'docs')
+    const files = collectMarkdownFiles(docsDir)
+    expect(files.length, 'md 页面数（排除 .vitepress）').toBeGreaterThan(300)
+    let injected = 0
+    for (const file of files) {
+      const out = injectDemoBlockSource(readFileSync(file, 'utf8'))
+      injected += (out.match(/\ssource="[A-Za-z0-9+/=]+"/g) ?? []).length
+    }
+    // 当前全站 5448 个真实 DemoBlock 全部注入；地板留 ~8% 余量给正常删 demo，
+    // 扫描器逻辑被改坏（漏注成百上千）时必触发
+    expect(injected, '全站 source 注入总量地板（当前 5448）').toBeGreaterThan(5000)
   })
 })
