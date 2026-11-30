@@ -16,6 +16,8 @@
 
 ### 修复
 
+- **docs：md 代码块编译门禁（`pnpm check:md-code`，CI 强制）**：新增`scripts/check-md-code.mjs`——全站 422 页提取 188 个`ts` 片段，一块一编译单元按仓库 tsconfig 严格度（strict + noUncheckedIndexedAccess + DOM lib + Bundler 解析）真编译，「配方代码从不被编译」类漏检（评审实发）从此有门禁兜底；第三方 import 走`scripts/md-code-stubs/` 类型桩，宿主自备上下文显式声明为 any（本库 API 一律解析真类型），刻意不可编译的片段以```` ```ts no-check ```` 围栏 meta 豁免并在块上方注释原因（36 块，`--list-opt-out` 可列）；self-test 13/13 自证红绿。
+
 - **docs：页内锚点死链校验门禁 + 修复存量 10 处死链**：新增 `scripts/check-md-anchors.mjs`（`pnpm check:md-anchors`）——用 VitePress 构建产物 dist 的真实 heading id 做真值，校验全站 md 的页内锚点引用（422 页 / 52 引用），死链逐条报「文件:行 → 引用 → 最接近的真实 id」；接入 CI（build 后执行）。本批修复存量死链 10 处（ecard 协议链接 / list 演示锚点 ×2×2 语言 / visually-hidden 缺失跳转目标（补 `id="main"` 落点元素）/ en date-picker 双连字符 / frameworks 缺连字符）；markdownlint MD051 与 VitePress slug 在含 `/`、全角括号标题上的算法分歧以区段豁免处置（豁免处的死链由本门禁兜底）。
 
 - **api-docs：生成器按行分割容忍 CRLF**：`text.split('\n')` → `split(/\r?\n/)`——行尾含 `\r` 的 md 会让标题正则 `(.*)$` 匹配失败（`\r` 非 `.` 可匹配字符且非行尾锚点位置）→ parseBlocks 读到 null 崩溃。附带回一两个 PowerShell 行级编辑误写 CRLF 的 md 页面。

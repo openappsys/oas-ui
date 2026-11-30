@@ -264,7 +264,8 @@ onMounted(async () => {
 
 组件原生支持日期窗口托管：提供 `range-start` / `range-end`（ISO 日期，`end` 含端）后，当前视图可见范围未被覆盖时派发 `oas-range-request`（detail `{ startMs, endMs, reason }`）；宿主回填事件并更新 `range-*` 即完成闭环，同范围自动去重。月视图按实际 6 周网格、周/资源周按 7 天、日/资源日按当天、agenda 按 28 天、资源时间轴按轴跨度（未托管时 7 天；托管时 = 托管跨度自身，天然覆盖不派发）计算。
 
-```ts
+<!-- md-code:no-check 原因：querySelector 返回 Element | null，事件 detail 在 DOM 类型里只是 Event；片段假定元素已就位 -->
+```ts no-check
 const el = document.querySelector('oas-scheduler')
 el.addEventListener('oas-range-request', async (e) => {
   const { startMs, endMs } = e.detail
@@ -286,7 +287,8 @@ el.addEventListener('oas-range-request', async (e) => {
 
 如需手动推导可见区间（旧接法），可继续使用：
 
-```ts
+<!-- md-code:no-check 原因：querySelector 返回 Element | null；片段假定元素已就位 -->
+```ts no-check
 const el = document.querySelector('oas-scheduler')
 let ac: AbortController | null = null
 
