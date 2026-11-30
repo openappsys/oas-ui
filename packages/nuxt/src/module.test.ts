@@ -5,28 +5,35 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
  *
  * 不要求真跑 Nuxt 全量构建（仓库未装 nuxt，@nuxt/kit 为 peerDeps，消费者侧提供）；
  * 断言维度：module 定义存在、vite 钩子把 isCustomElement 注入、theme CSS 注入、
- * SSR helper 自动导入注册、纯函数合并语义。
+ * SSR helper 经 addServerImports 注册（server-only，不进客户端 bundle）、
+ * 客户端注册插件模板（.client 后缀、全量入口副作用导入）、纯函数合并语义。
  */
 
-// 先 mock @nuxt/kit（hoisted），再动态 import module.js，保证 defineNuxtModule/addImports 被拦截。
+// 先 mock @nuxt/kit（hoisted），再动态 import module.js，保证 defineNuxtModule/addServerImports/
+// addPluginTemplate/addImports 被拦截。
 // defineModuleCalls 用普通数组记录 defineNuxtModule 的调用实参：Vitest 5 在「模块求值（收集）」
 // 与「用例执行」之间会重置 vi.fn 的调用记录（实测模块求值时 calls=1、用例内读回 0），
 // 数组数据不受该重置影响，断言口径不变（module 恰经 defineNuxtModule 定义一次）。
-const { addImportsMock, defineNuxtModuleMock, defineModuleCalls } = vi.hoisted(() => {
-  const defineModuleCalls: unknown[] = []
-  return {
-    addImportsMock: vi.fn(),
-    defineModuleCalls,
-    defineNuxtModuleMock: vi.fn((def: unknown) => {
-      defineModuleCalls.push(def)
-      return def
-    }),
-  }
-})
+const { addImportsMock, addServerImportsMock, addPluginTemplateMock, defineNuxtModuleMock, defineModuleCalls } =
+  vi.hoisted(() => {
+    const defineModuleCalls: unknown[] = []
+    return {
+      addImportsMock: vi.fn(),
+      addServerImportsMock: vi.fn(),
+      addPluginTemplateMock: vi.fn(),
+      defineModuleCalls,
+      defineNuxtModuleMock: vi.fn((def: unknown) => {
+        defineModuleCalls.push(def)
+        return def
+      }),
+    }
+  })
 
 vi.mock('@nuxt/kit', () => ({
   defineNuxtModule: defineNuxtModuleMock,
   addImports: addImportsMock,
+  addServerImports: addServerImportsMock,
+  addPluginTemplate: addPluginTemplateMock,
 }))
 
 const {
@@ -35,6 +42,7 @@ const {
   mergeIsCustomElement,
   resolveThemeEntry,
   oasAutoImports,
+  oasClientPluginTemplate,
   setupOasModule,
 } = await import('./module.js')
 
@@ -64,9 +72,11 @@ function createFakeNuxt() {
 
 describe('@oas-ui/nuxt module 定义', () => {
   beforeEach(() => {
-    // 只清 addImportsMock（setup 内新增的调用）；defineNuxtModule 的模块装载期调用记录
+    // 只清 setup 内会新增的调用；defineNuxtModule 的模块装载期调用记录
     // 由 defineModuleCalls 数组保存（vi.fn 的 mock.calls 会被 Vitest 重置，见文件头注释）
     addImportsMock.mockClear()
+    addServerImportsMock.mockClear()
+    addPluginTemplateMock.mockClear()
   })
 
   it('module 经 defineNuxtModule 定义：meta.name / configKey / setup 就位', () => {
@@ -76,8 +86,8 @@ describe('@oas-ui/nuxt module 定义', () => {
     expect(nuxtModule.meta?.name).toBe('@oas-ui/nuxt')
     expect(nuxtModule.meta?.configKey).toBe('oasUi')
     expect(typeof nuxtModule.setup).toBe('function')
-    // defaults：theme 默认注入、autoImports 默认开启
-    expect(nuxtModule.defaults).toMatchObject({ theme: true, autoImports: true })
+    // defaults：theme 默认注入、autoImports 默认开启、clientRegister 默认开启
+    expect(nuxtModule.defaults).toMatchObject({ theme: true, autoImports: true, clientRegister: true })
   })
 
   it('isOasElement：oas-* 前缀识别', () => {
@@ -198,22 +208,51 @@ describe('@oas-ui/nuxt module 定义', () => {
     expect(merged3('oas-empty')).toBe(true)
   })
 
-  it('setup：SSR helper 经 addImports 注册（autoImports 默认开）', () => {
+  it('setup：SSR helper 经 addServerImports 注册为 server-only（autoImports 默认开）', () => {
     const fake = createFakeNuxt()
     setupOasModule({}, fake)
-    expect(addImportsMock).toHaveBeenCalledWith({
+    expect(addServerImportsMock).toHaveBeenCalledWith({
       name: 'renderOasToString',
       from: '@oas-ui/nuxt/ssr',
     })
-    expect(addImportsMock).toHaveBeenCalledWith({
+    expect(addServerImportsMock).toHaveBeenCalledWith({
       name: 'useOasRender',
       from: '@oas-ui/nuxt/ssr',
     })
+    // 回归红线：SSR helper 绝不能再走 universal addImports——@oas-ui/ssr + happy-dom
+    // 会被打进客户端 bundle（实测 5.54MB），页面 setup 调用即浏览器崩溃（issue #2 复核）
+    expect(addImportsMock).not.toHaveBeenCalled()
   })
 
-  it('setup：autoImports: false 不注册 addImports', () => {
+  it('setup：autoImports: false 不注册 server imports', () => {
     const fake = createFakeNuxt()
     setupOasModule({ autoImports: false }, fake)
+    expect(addServerImportsMock).not.toHaveBeenCalled()
     expect(addImportsMock).not.toHaveBeenCalled()
+  })
+
+  it('oasClientPluginTemplate：.client 后缀文件名 + 全量入口副作用导入 + 显式 defineNuxtPlugin', () => {
+    const tpl = oasClientPluginTemplate()
+    // .client 后缀是 Nuxt 的 client-only 插件约定（服务端永不求值，Node 无 DOM 不崩）
+    expect(tpl.filename).toMatch(/\.client\.mjs$/)
+    const contents = tpl.getContents()
+    expect(contents).toContain("import { defineNuxtPlugin } from '#app'")
+    expect(contents).toContain("await import('@oas-ui/ui')")
+    // 模板注释必须写明全量注册取舍与关闭出口（tree-shaking 口径）
+    expect(contents).toContain('clientRegister')
+  })
+
+  it('setup：客户端注册插件默认注入（addPluginTemplate），clientRegister: false 关闭', () => {
+    const fake = createFakeNuxt()
+    setupOasModule({}, fake)
+    expect(addPluginTemplateMock).toHaveBeenCalledTimes(1)
+    const arg = addPluginTemplateMock.mock.calls[0]![0] as { filename: string; getContents: () => string }
+    expect(arg.filename).toMatch(/\.client\.mjs$/)
+    expect(arg.getContents()).toContain("await import('@oas-ui/ui')")
+
+    addPluginTemplateMock.mockClear()
+    const off = createFakeNuxt()
+    setupOasModule({ clientRegister: false }, off)
+    expect(addPluginTemplateMock).not.toHaveBeenCalled()
   })
 })

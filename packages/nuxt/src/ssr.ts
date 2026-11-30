@@ -6,7 +6,8 @@
  * 只影响本次调用及嵌套子树（渲染器内部用本次调用独立的临时 config-provider，渲染段同步、
  * 不改全局 locale、不广播）；未传 locale 沿用调用时全局 locale。并发请求各自独立，无交错窗口。
  *
- * 用法（module 已注册后自动导入，server/api 与 server components 直接调用）：
+ * 用法（module 注册后 server/api 等 Nitro 上下文自动导入、免 import 直接调用；
+ * Vue 页面 / server components 不在自动导入覆盖范围，需显式 import 本模块）：
  * ```ts
  * export default defineEventHandler(async () => {
  *   const button = await renderOasToString('oas-button', { type: 'primary' }, '提交')

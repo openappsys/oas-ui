@@ -30,7 +30,7 @@ OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素
 - 补位批次（DSD 白名单化）：highlight 文本命中高亮（同步确定性渲染，纯展示直出）；scheduler / gantt / barcode / resource 数据组件（数据走 JSON attribute 声明式通道，同 calendar / kanban / table / qrcode 类，同步确定性渲染、无测量依赖）；form 收尾 knob / questionnaire；conversation 五件 bubble / attachment（+attachment-group）/ message-scroller / marker / message-row；workbench 构件族 titlebar / statusbar / inspector / action-bar 及各自子件——纯展示/骨架直出快照（浮层与输入交互默认关闭/空态），全部组件有 `hydrate()` 真水合覆写。导航追加 app-bar（应用栏，可见结构直出）与 stepper（步骤面板，+stepper-panel）。
 - 嵌套递归序列化：light DOM 里已 upgrade 的白名单子组件（如 form>form-item>oas-input、tabs>tab-panel、descriptions>descriptions-item、layout>sider/header、grid>grid-item、timeline>timeline-item）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹）插到该子元素内容最前，禁 JS 时子组件 shadow 内容（label 文本等）同样可见；浏览器 upgrade 后父子均按指纹走真水合。子组件 tag 在渲染前按需装载（非白名单子组件不装载、按原始标记输出）；light DOM 输出用处理后的 `el.innerHTML`（保留组件对 light DOM 的同步，如 tabs 非激活面板 hidden、collapse open 态）。
 - 测量组件首帧闪动治理：affix / ellipsis / scroll-area 检测到 DSD 快照时把布局写入延迟到首帧后（rAF）——快照 = 未校正态，upgrade 首帧与快照一致无跳动，rAF 后按真实布局校正。
-- 框架集成插件：`@oas-ui/nuxt`（Nuxt 3/4 module）与 `@oas-ui/next`（Next.js App Router 集成）已落地——nuxt module 自动配置 Vue `compilerOptions.isCustomElement`（识别 `oas-*`）、注入 `@oas-ui/theme` 全局 CSS、注册 `renderOasToString` SSR helper 自动导入；next 提供 RSC `<OasComponent>` 服务端产 DSD 快照 + `<OasRegistry>` 客户端注册引导（见下「Nuxt（推荐）」/「Next.js（推荐）」）。
+- 框架集成插件：`@oas-ui/nuxt`（Nuxt 3/4 module）与 `@oas-ui/next`（Next.js App Router 集成）已落地——nuxt module 自动配置 Vue `compilerOptions.isCustomElement`（识别 `oas-*`）、注入 `@oas-ui/theme` 全局 CSS、以 server-only 方式注册 `renderOasToString` SSR helper 自动导入、内置客户端插件完成组件注册；next 提供 RSC `<OasComponent>` 服务端产 DSD 快照 + `<OasRegistry>` 客户端注册引导（见下「Nuxt（推荐）」/「Next.js（推荐）」）。
 
 白名单组件可直接服务端渲染；其余组件按「客户端专属」方式接入（见下「白名单与边界」）。未纳入白名单的均为有意排除（命令式 API、开发工具、宿主受控浮层等），不是未完成项。
 
@@ -227,10 +227,8 @@ const html = await renderToString('oas-button', { type: 'primary', size: 'large'
 
 ### Nuxt（推荐：`@oas-ui/nuxt` 插件）
 
-安装并注册 module 后即开箱即用：
-
 ```bash
-pnpm add @oas-ui/nuxt @oas-ui/ssr @oas-ui/theme
+pnpm add @oas-ui/nuxt @oas-ui/ui @oas-ui/ssr @oas-ui/theme
 ```
 
 ```ts
@@ -240,11 +238,31 @@ export default defineNuxtConfig({
 })
 ```
 
-插件自动完成三件事：
+插件自动完成四件事：
 
 - **Vue isCustomElement**：`vite:extendConfig` 钩子把 `oas-*` 前缀注册进 `compilerOptions.isCustomElement`（与既有配置合并，支持函数 / RegExp / 布尔），Vue 不再把 `oas-*` 当组件解析、不再告警
 - **theme CSS 注入**：`@oas-ui/theme` 自动追加到 `nuxt.options.css`（DSD 快照引用的 `--oas-*` token 全局可用）；可用 `oasUi: { theme: false }` 关闭或传自定义 CSS 入口替换
-- **SSR helper**：`renderOasToString` / `useOasRender` 自动导入（来自 `@oas-ui/nuxt/ssr`），server/api 与 server components 免 import 直接调用；也可显式 `import { renderOasToString } from '@oas-ui/nuxt/ssr'`
+- **SSR helper 自动导入（server-only）**：`renderOasToString` / `useOasRender`（来自 `@oas-ui/nuxt/ssr`）经 `addServerImports` 注册，只在 server/api 等 Nitro 上下文免 import 直接调用——**不进客户端 bundle**（`@oas-ui/ssr` 依赖 happy-dom，进客户端即崩溃）。Vue 页面与 server components 不在覆盖范围，需显式 `import { renderOasToString } from '@oas-ui/nuxt/ssr'`
+- **客户端组件注册**：内置 `.client` 插件在应用挂载前 `import('@oas-ui/ui')` 完成全量注册——模板直写 `<oas-*>` 即可 upgrade（对齐 `@oas-ui/next` 的 `OasRegistry` 语义）；需要按需注册时设 `oasUi: { clientRegister: false }` 并自写 `.client` 插件
+
+注册 module 后，按页面性质从下面四种接法里选——**只有接法二能拿到完整 DSD 收益**。
+
+#### 接法一：模板直写（纯 CSR，无 DSD）
+
+模板里直接写 `<oas-*>`，模块的 isCustomElement 让 Vue 原样输出标签、内置客户端插件完成注册升级：
+
+```vue
+<template>
+  <oas-button type="primary">提交</oas-button>
+  <oas-empty description="暂无数据" />
+</template>
+```
+
+SSR 输出原始标签（无 shadow 快照），浏览器端组件注册后 upgrade 接管交互。零配置、无 DSD 首屏收益——绝大多数应用页就该这样接。
+
+#### 接法二：Nitro 原样 HTML 路由（完整 DSD 收益，fixture 同款）
+
+DSD 快照只在**文档解析期**被浏览器挂载，所以承载它的响应必须不经过 Vue 水合——用 Nitro 路由直接输出 HTML：
 
 ```ts
 // server/api/ssr-demo.ts（renderOasToString 已自动导入，无需 import）
@@ -257,9 +275,48 @@ export default defineEventHandler(async () => {
 })
 ```
 
-页面侧把该 HTML 合入服务端渲染输出流，浏览器解析即呈现结构；客户端 upgrade 按上文「客户端专属」方式接入（页面 `onMounted` 后动态 import 组件库入口）。
+要输出完整页面，就在路由里拼整份 HTML（含 `<head>` 里的 theme CSS 与尾部客户端脚本），客户端脚本按序注册即可真水合：
+
+```ts
+import '@oas-ui/ssr/polyfill' // 先：运行期注入场景的兜底（解析期 DSD 原生已挂载时零命中）
+import '@oas-ui/ui' // 后：注册组件，upgrade 复用 DSD 快照（真水合，不重建 shadow）
+```
+
+两个生产级注意点（仓库 `packages/ssr/fixtures/nuxt`  fixture 是完整参照）：
+
+- **worker 隔离**：`renderOasToString` 首次调用把 happy-dom DOM shim 装上 `globalThis`。若同进程还服务 Vue 页面，且 shim 先于**首个 Vue 页渲染**装载，vue-router 模块求值时会把进程误判为浏览器环境——之后所有 Vue SSR 页面 500（`history is not defined`，Nuxt 4.7 实测仍复现；首个 Vue 页先渲染则该进程免疫）。生产接入请把 DSD 渲染放进 worker / 子进程（fixture 的 `server/dsd-worker.mjs` 即此做法）。
+- **多语言页面**：客户端脚本若注册了语言包（如 `registerLocale(en)`），必须先于 `@oas-ui/ui` 求值，否则水合后组件按全局默认语言重渲染，覆盖服务端快照文案。
+
+#### 接法三：v-html + renderOasToString（不可行）
+
+把 `renderOasToString` 的输出经 `v-html` 塞进 Vue 页面，与 Vue 水合本质冲突。三种症状（均为实测）：
+
+1. **setup 顶层无守卫直调**：helper 是 server-only 自动导入，页面 bundle 不注入——SSR 即 500 `renderOasToString is not defined`。（本模块早期版本用 universal 注册时更糟：5.54MB 渲染器 + happy-dom 被打进客户端 bundle，浏览器端 `Class extends value undefined`，整页白屏。）
+2. **用 `import.meta.server` 守卫 + `useAsyncData` 把 HTML 经 payload 送到客户端**：SSR 响应里 DSD 确实完整，但水合时 Vue 按 payload 字符串重设 `innerHTML`——DSD 模板只在文档解析期被消费，片段解析（innerHTML）**永不挂载**——已挂载的 shadow 被丢弃，组件退回客户端全量渲染。
+3. **结局**：宿主内残留惰性 `<template shadowrootmode>`（浏览器 console 警告 "declarative Shadow DOM is not being parsed"）、shadow 内无 SSR 指纹——功能由 CSR 兜底，DSD 首屏收益全失。
+
+#### 接法四：useAsyncData + payload（可行，但只剩 CSR 结局）
+
+如果接受接法三的第 2、3 条结局，写法上需要 `import.meta.server` 守卫防止客户端导航时重跑渲染：
+
+```ts
+// 页面 setup：首屏 SSR 有 DSD；水合后惰性模板残留、无 SSR 指纹（见接法三）
+const { data: button } = await useAsyncData('dsd-btn', async () => {
+  if (!import.meta.server) return '' // 客户端导航重返本页时守卫返回空——组件随之消失
+  const { renderOasToString } = await import('@oas-ui/nuxt/ssr')
+  return renderOasToString('oas-button', { type: 'primary' }, '提交')
+})
+```
+
+```html
+<div v-html="button" />
+```
+
+如实结论：这条路径功能可用（CSR 兜底），但 SSR 收益为零、还附带惰性模板与告警——**只在你明确接受 CSR 结局时才用**；要 DSD 就走接法二，要省事就走接法一。
 
 ### Nuxt（手写接入，底层说明）
+
+不用 module 时，`@oas-ui/ssr` 的 `renderToString` 可直接在 Nitro 路由里调用（同样建议 worker 隔离，见接法二）：
 
 ```ts
 // server/api/ssr-demo.ts
@@ -272,7 +329,7 @@ export default defineEventHandler(async () => {
 })
 ```
 
-页面侧把该 HTML 合入服务端渲染输出流，浏览器解析即呈现结构，随后加载组件库脚本接管交互。
+返回的 HTML 由该路由原样输出（不经过 Vue 水合），浏览器解析即呈现结构，随后加载组件库脚本接管交互。
 
 列表场景循环调用即可（模块缓存使后续调用开销仅为渲染本身）：
 

@@ -61,7 +61,11 @@ Next fixture **不通过 `@oas-ui/next` 包入口**运行，而是由 `lib/ssr-r
 - 延迟客户端脚本 → 给快照 shadow 内 `<style>` 打标 → 注册完成后标记仍在、指纹 meta 被消费（真水合、不重建）；
 - `oas-tool-call` 真实点击展开/收起，每次点击恰好一次 `oas-toggle`；
 - console error/warning 与 pageerror 零；
-- Nuxt 额外覆盖 Vue SFC 中直接写 `<oas-*>` 的 isCustomElement 路径；
+- Nuxt 额外覆盖 Vue SFC 中直接写 `<oas-*>` 的 isCustomElement 路径——客户端注册由 `@oas-ui/nuxt`
+  module 内置 `.client` 插件完成（fixture 不再手写 `app/plugins` 注册文件，该用例即内置插件的端到端证据）；
+- Nuxt 反例固化（`app/pages/vhtml.vue`）：`useAsyncData` + payload + `v-html` 承载 DSD——SSR 响应含完整
+  DSD，但水合后惰性 `<template shadowrootmode>` 残留、shadow 无 SSR 指纹（Vue 重设 innerHTML 后片段解析
+  不再挂载 DSD，组件退回客户端全量渲染），锁定「该路径不可用」的实测结局，防文档回退误导；
 - Nuxt 的 DSD 页客户端入口（`client/oas-client.ts`）在组件注册前副作用导入 `@oas-ui/ssr/polyfill`；
   Firefox 项目（`nuxt-firefox`）覆盖三条：原生解析期 DSD + 入口 polyfill 零命中 + 真水合、
   运行期注入（`innerHTML`）DSD 的 polyfill 挂载与幂等、以及**无 polyfill** 时的 CSR 降级
@@ -70,8 +74,11 @@ Next fixture **不通过 `@oas-ui/next` 包入口**运行，而是由 `lib/ssr-r
 ## 两个实现约束（真实环境）
 
 1. **`@oas-ui/ssr` 会安装全局 DOM shim**：首次渲染把 happy-dom 的 `window`/`document`/`HTMLElement` 写到 `globalThis`。
-   Nuxt 若在同一进程里渲染 DSD 再渲染 Vue 页面，Vue SSR 会误判为浏览器环境（实测 `/vue` 500：`history is not defined`）。
-   本 fixture 的 Nuxt DSD 渲染放在常驻 `worker_threads` worker（`server/dsd-worker.mjs`）；生产接入请用 worker / 子进程 / 独立服务隔离。
+   Nuxt 若在同一进程里渲染 DSD 再渲染 Vue 页面，Vue SSR 会误判为浏览器环境（`history is not defined`，
+   Vue 页 500）——精确时序（Nuxt 4.7.1 实测）：vue-router 的 `isBrowser` 在**模块首次求值**时定型，
+   shim 先于**首个 Vue 页渲染**装载才中毒（之后所有 Vue 页 500）；首个 Vue 页先渲染的进程免疫。
+   生产流量下首个请求不可控，本 fixture 的 Nuxt DSD 渲染因此放在常驻 `worker_threads` worker
+   （`server/dsd-worker.mjs`）；生产接入请用 worker / 子进程 / 独立服务隔离。
 2. **link 包 + 动态导入**：Next/Turbopack 会把 `link:` 的 `@oas-ui/ssr` 当源码打包，无法处理其按 tag 的 `import(目录入口)`
    动态表。fixture 通过 `lib/ssr-runtime.ts` 在 Node 运行时按真实文件 URL 加载引擎；从 npm 安装真实包时用
    `serverExternalPackages: ['@oas-ui/ssr', 'happy-dom']` 即可。这条文件 URL 路径也决定了它**不等价于**
