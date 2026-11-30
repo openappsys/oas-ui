@@ -48,6 +48,10 @@
       "observed": true
     },
     {
+      "name": "type",
+      "observed": true
+    },
+    {
       "name": "header-bordered",
       "observed": true
     },

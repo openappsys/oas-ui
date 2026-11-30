@@ -60,9 +60,9 @@ test('card title 吸收：宿主不残留原生 title（消除整卡悬浮 toolt
         .length,
     }
   })
-  expect(r.total, '页面应有 card demo').toBe(39)
+  expect(r.total, '页面应有 card demo').toBe(46)
   expect(r.residue, '任何卡片宿主都不应残留原生 title（整卡悬停不弹原生提示）').toBe(0)
-  expect(r.renderedTitles, '带 title 的卡片应照常渲染标题区').toBe(36)
+  expect(r.renderedTitles, '带 title 的卡片应照常渲染标题区').toBe(43)
 })
 
 test('card selectable：点击切换选中 + aria-checked/角标同步 + 内部按钮不触发 + 受控单选宿主回写', async ({ page }) => {
@@ -317,4 +317,90 @@ test('card density=compact：属性存活 + 内边距/分区间距实际收紧�
   expect(r.attrAlive, 'density 属性不被 Vue 剥离').toBe(true)
   expect(r.compact.padding, '紧凑密度内边距应小于默认').toBeLessThan(r.normal.padding)
   expect(r.compact.gap, '紧凑密度分区间距应小于默认').toBeLessThan(r.normal.gap)
+})
+
+test('card type 语义状态：4 档语义底色/描边真实生效 + 缺省零漂移 + 非法值按缺席 + 选中优先', async ({ page }) => {
+  // 曾现风险：纯 CSS 属性被 Vue 剥离、color-mix 混底不生效、语义规则把中性卡也染色、
+  // 与选中态叠加时语义描边压过 primary（交互态必须优先）
+  await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-card[type]')
+  const r = await page.evaluate(() => {
+    // token → 浏览器解析后的 rgb 串（与 computed 同格式，可直接比对）
+    const resolve = (token: string) => {
+      const probe = document.createElement('span')
+      probe.style.color = `var(${token})`
+      document.body.appendChild(probe)
+      const v = getComputedStyle(probe).color
+      probe.remove()
+      return v
+    }
+    const read = (el: Element) => {
+      const cs = getComputedStyle(el)
+      return { bg: cs.backgroundColor, border: cs.borderTopColor }
+    }
+    const demo = [...document.querySelectorAll('.demo-block')].find((b) => b.textContent?.includes('部署成功'))!
+    const types = ['success', 'warning', 'danger', 'info'] as const
+    const token: Record<string, string> = {
+      success: '--oas-color-success',
+      warning: '--oas-color-warning',
+      danger: '--oas-color-danger',
+      info: '--oas-color-info-text',
+    }
+    const typed = Object.fromEntries(
+      types.map((t) => {
+        const el = demo.querySelector(`oas-card[type="${t}"]`)!
+        return [t, { ...read(el), alive: el.hasAttribute('type'), expectBorder: resolve(token[t]!) }]
+      }),
+    ) as Record<string, { bg: string; border: string; alive: boolean; expectBorder: string }>
+
+    // 中性对照：语义 demo 之外的普通卡
+    const neutralEl = document.querySelector<HTMLElement>('.demo-block oas-card:not([type])')!
+    const neutral = { ...read(neutralEl), expectBorder: resolve('--oas-color-border') }
+    const neutralBg = resolve('--oas-color-bg')
+
+    // 非法值：运行时写到中性卡上 → 全套语义值回落
+    const illegalEl = neutralEl
+    illegalEl.setAttribute('type', 'weird')
+    const illegal = read(illegalEl)
+    const illegalBg = neutralBg
+    illegalEl.removeAttribute('type')
+
+    // 选中优先：可选中卡叠加 type=danger 并选中 → 描边 primary
+    const selEl = document.querySelector<HTMLElement>('oas-card[selectable]:not([data-select-radio])')!
+    selEl.setAttribute('type', 'danger')
+    selEl.setAttribute('selected', '')
+    const selected = { ...read(selEl), expectBorder: resolve('--oas-color-primary') }
+    selEl.removeAttribute('type')
+    selEl.removeAttribute('selected')
+
+    return {
+      typed,
+      neutral,
+      neutralBg,
+      illegal,
+      illegalBg,
+      selected,
+    }
+  })
+
+  for (const [type, v] of Object.entries(r.typed)) {
+    expect(v.alive, `type=${type} 属性不被 Vue 剥离`).toBe(true)
+    expect(v.border, `type=${type} 描边取语义色`).toBe(v.expectBorder)
+    expect(v.bg, `type=${type} 底色应有语义混底（不同于中性底色）`).not.toBe(r.neutralBg)
+    expect(v.bg, `type=${type} 底色是 6% 混底而非实心语义色`).not.toBe(v.expectBorder)
+  }
+  // 4 档底色互不相同（语义可辨）
+  const bgs = new Set(Object.values(r.typed).map((v) => v.bg))
+  expect(bgs.size, '4 档语义底色应互不相同').toBe(4)
+
+  // 缺省零漂移：无 type 的卡底色/描边仍是通用 token
+  expect(r.neutral.bg, '缺省底色 = --oas-color-bg').toBe(r.neutralBg)
+  expect(r.neutral.border, '缺省描边 = --oas-color-border').toBe(r.neutral.expectBorder)
+
+  // 非法值静默按缺席（不染色、不报错）
+  expect(r.illegal.bg, '非法 type 不染色').toBe(r.illegalBg)
+  expect(r.illegal.border, '非法 type 描边回落通用 token').toBe(r.neutral.expectBorder)
+
+  // 选中优先：交互态压过静态语义描边
+  expect(r.selected.border, 'selected 描边为 primary（语义色让位）').toBe(r.selected.expectBorder)
 })

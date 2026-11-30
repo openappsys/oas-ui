@@ -211,6 +211,47 @@ With `loading`, the content area switches to a skeleton placeholder (sheen anima
   </div>
 </DemoBlock>
 
+## Semantic States (type)
+
+`type="success | warning | danger | info"` gives the card a semantic surface: a 6% mix of the semantic color over the background plus a semantic border, re-valued automatically per theme (light / dark / high-contrast). Use it for outcome states — deploy succeeded, low stock, request failed, plan changed. Leave it unset for a neutral card; it is orthogonal to `variant` / `density` / `orientation` / `selectable` and can be combined (a selected card's primary border wins over the semantic border — interaction state outranks static decoration). Invalid values are ignored and the card stays neutral.
+
+**Color alone does not carry the meaning**: the tint is only a cue — pair it with a title, icon or copy that states the status (screen readers need the text too).
+
+<DemoBlock title="All four semantic states">
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--oas-space-4); width: 100%;">
+    <oas-card type="success" title="Deploy succeeded" description="Production · 2 minutes ago">
+      <p style="color: var(--oas-color-text-secondary); margin: 0;">v2.6.9 rolled out to everyone, health checks passed.</p>
+    </oas-card>
+    <oas-card type="warning" title="Low stock" description="Mechanical keyboard · 8 left">
+      <p style="color: var(--oas-color-text-secondary); margin: 0;">Below the safety stock of 20. Restock soon.</p>
+    </oas-card>
+    <oas-card type="danger" title="Sync failed" description="Data source · 3 retries">
+      <p style="color: var(--oas-color-text-secondary); margin: 0;">Upstream returned 502, automatic sync paused.</p>
+    </oas-card>
+    <oas-card type="info" title="Plan change" description="Billing · effective next week">
+      <p style="color: var(--oas-color-text-secondary); margin: 0;">Seats move from 20 to 30, billed at the new tier.</p>
+    </oas-card>
+  </div>
+</DemoBlock>
+
+Combined with `variant` each does its own job: `borderless` drops the border and keeps the semantic background; with `selectable` the card is still selectable, and the selected state takes over both border and background (the `selected` primary border outranks the semantic border).
+
+<DemoBlock title="Semantic state + variant / layout">
+  <div style="display: grid; gap: var(--oas-space-4); width: 100%;">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--oas-space-4);">
+      <oas-card type="success" variant="borderless" title="Borderless semantic card">
+        <p style="color: var(--oas-color-text-secondary); margin: 0;">Semantic background only, no border.</p>
+      </oas-card>
+      <oas-card type="info" density="compact" title="Compact semantic card">
+        <p style="color: var(--oas-color-text-secondary); margin: 0;">Combined with density: tighter padding.</p>
+      </oas-card>
+    </div>
+    <oas-card type="danger" orientation="horizontal" hoverable title="Horizontal semantic card" cover-src="/assets/demo-square-2.svg" cover-alt="Horizontal semantic card cover">
+      <p style="color: var(--oas-color-text-secondary); margin: 0;">Combined with the horizontal layout: cover on the left, content column on the right, semantic background and border still apply.</p>
+    </oas-card>
+  </div>
+</DemoBlock>
+
 ## Footer Bar
 
 The `footer` slot is an arbitrary bottom bar independent from the actions area: use it for supplementary notes or metadata, while `actions` remains the button area.
@@ -496,6 +537,7 @@ onMounted(async () => {
 | `size` | Size: `small` (compact padding, smaller title) / `medium` (default) | — | — |
 | `target` | Link target (with href, e.g. `_blank`) | `string` | — |
 | `title` | Card title (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the "title" slot for rich content | `string` | — |
+| `type` | Semantic state: `success` / `warning` / `danger` / `info` — a 6% mix of the semantic color over the background plus a semantic border (re-valued per light/dark/high-contrast theme); orthogonal to and composable with `variant` / `density` / `orientation` / `selectable`, and the selected state (`selectable` + `selected`) primary border takes precedence; invalid values are treated as absent (neutral); unset means a neutral card. Color alone does not carry the meaning — pair it with a title, icon or copy | — | — |
 | `variant` | Variant: `outlined` (default, bordered) / `borderless` (embedded, no border) | — | — |
 
 #### Events
