@@ -20,7 +20,7 @@ description: OAS-UI 是 Web Components 组件库，不需要官方 wrapper 也�
 | Astro | 零特殊处理：HTML 里直接写，页面 `<script>` 注册即可（群岛按各框架小节） |
 | 其他（SolidJS 等） | 无需特殊处理，注册后直接使用；互操作细节待真实消费场景再补专节 |
 | Next.js App Router | 用 `@oas-ui/next` 的 RSC/DSD 集成（见 [SSR 边界策略](/guide/ssr)） |
-| Nuxt 3 | 用 `@oas-ui/nuxt` module（自动 `isCustomElement` + theme CSS + SSR helper） |
+| Nuxt 3 | 用 `@oas-ui/nuxt` module（自动 `isCustomElement` + theme CSS + 客户端组件注册 + server-only SSR helper） |
 
 ## 注册组件
 

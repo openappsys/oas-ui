@@ -20,7 +20,7 @@ description: OAS-UI is a Web Components library. You do not need an official wra
 | Astro | Zero special handling: write tags in HTML, register in a page `<script>` (islands follow each framework's section) |
 | Others (SolidJS, etc.) | No special handling needed; framework-specific interop sections are added when real usage appears |
 | Next.js App Router | Use the RSC/DSD integration in `@oas-ui/next` (see [SSR strategy](/en/guide/ssr)) |
-| Nuxt 3 | Use the `@oas-ui/nuxt` module (auto `isCustomElement` + theme CSS + SSR helpers) |
+| Nuxt 3 | Use the `@oas-ui/nuxt` module (auto `isCustomElement` + theme CSS + client component registration + server-only SSR helpers) |
 
 ## Register components
 
