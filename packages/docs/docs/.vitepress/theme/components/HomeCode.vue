@@ -22,8 +22,8 @@
         <p class="hcode-sub">
           {{
             isEn
-              ? 'Works in plain HTML out of the box; official integration plugins for Vue and React, SSR ready.'
-              : 'HTML 直接开用；Vue / React 还有官方集成插件，SSR 开箱即用。'
+              ? 'Works in plain HTML out of the box; official integration plugins for Vue and React, with SSR + DSD paths documented.'
+              : 'HTML 直接开用；Vue / React 还有官方集成插件，SSR + DSD 接法见指南。'
           }}
         </p>
         <div class="hcode-bridges">
