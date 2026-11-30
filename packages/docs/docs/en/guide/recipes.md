@@ -171,6 +171,120 @@ addressForm?.addEventListener('oas-submit', (event) => {
 
 :::
 
+## Country Select (with Flags)
+
+**Scenario**: a form needs a country/region picker — with flags, searchable by Chinese/English name and ISO code, grouped by continent. `oas-select` already carries the whole interaction via `searchable` + `group` + `filterMethod`; **what's missing is data, not a component** — the country list, flags and localized names are all host-supplied (the same "externalize the data contract" principle as the composite-component admission criteria).
+
+**Variant A: groups + flags + search**. The option `label` inlines an emoji flag (zero assets, renders everywhere), `group` clusters by continent, and `searchable` gives you search out of the box (default label-contains matching):
+
+<DemoBlock title="Country select: groups + flags + search (variant A)">
+  <div style="width: 100%; max-width: 420px">
+    <oas-select id="recipe-country-a" placeholder="Select a country / region" searchable clearable style="width: 100%"></oas-select>
+    <p role="status" style="margin: var(--oas-space-2) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">
+      Selected: <span id="recipe-country-a-out">(none)</span>
+    </p>
+  </div>
+</DemoBlock>
+
+**Variant B: custom matching (zh/en/ISO/aliases)**. The default filter only matches against the label; assign a host function to the `filterMethod` property and "zhongguo / china / CN / 中国" all hit the same option:
+
+<DemoBlock title="Country select: filterMethod multi-channel matching (variant B)">
+  <div style="width: 100%; max-width: 420px">
+    <oas-select id="recipe-country-b" placeholder="Try china / CN / 中国" searchable clearable style="width: 100%"></oas-select>
+    <p role="status" style="margin: var(--oas-space-2) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">
+      Selected: <span id="recipe-country-b-out">(none)</span>
+    </p>
+  </div>
+</DemoBlock>
+
+::: details Recipe code (data + filterMethod + wiring)
+
+```ts
+import type { OASSelect } from '@oas-ui/ui'
+
+// Data is the host's job: maintain the country list / names / aliases for your
+// business (24-country sample here). Flags use emoji regional indicators —
+// zero assets, renders everywhere; for SVG flags, self-register them in the
+// icons registry and reference via the option.icon field — the component
+// ships no flag assets.
+interface Country {
+  code: string // ISO 3166-1 alpha-2
+  zh: string
+  en: string
+  flag: string
+  group: string
+  aliases: string[] // pinyin / common aliases for filterMethod
+}
+const countries: Country[] = [
+  { code: 'CN', zh: '中国', en: 'China', flag: '🇨🇳', group: 'Asia', aliases: ['zhongguo', 'china', 'cn'] },
+  { code: 'JP', zh: '日本', en: 'Japan', flag: '🇯🇵', group: 'Asia', aliases: ['riben', 'japan', 'jp'] },
+  { code: 'KR', zh: '韩国', en: 'South Korea', flag: '🇰🇷', group: 'Asia', aliases: ['hanguo', 'korea', 'kr'] },
+  { code: 'SG', zh: '新加坡', en: 'Singapore', flag: '🇸🇬', group: 'Asia', aliases: ['xinjiapo', 'singapore', 'sg'] },
+  { code: 'TH', zh: '泰国', en: 'Thailand', flag: '🇹🇭', group: 'Asia', aliases: ['taiguo', 'thailand', 'th'] },
+  { code: 'VN', zh: '越南', en: 'Vietnam', flag: '🇻🇳', group: 'Asia', aliases: ['yuenan', 'vietnam', 'vn'] },
+  { code: 'DE', zh: '德国', en: 'Germany', flag: '🇩🇪', group: 'Europe', aliases: ['deguo', 'germany', 'de'] },
+  { code: 'FR', zh: '法国', en: 'France', flag: '🇫🇷', group: 'Europe', aliases: ['faguo', 'france', 'fr'] },
+  { code: 'GB', zh: '英国', en: 'United Kingdom', flag: '🇬🇧', group: 'Europe', aliases: ['yingguo', 'uk', 'gb', 'britain'] },
+  { code: 'IT', zh: '意大利', en: 'Italy', flag: '🇮🇹', group: 'Europe', aliases: ['yidali', 'italy', 'it'] },
+  { code: 'ES', zh: '西班牙', en: 'Spain', flag: '🇪🇸', group: 'Europe', aliases: ['xibanya', 'spain', 'es'] },
+  { code: 'NL', zh: '荷兰', en: 'Netherlands', flag: '🇳🇱', group: 'Europe', aliases: ['helan', 'netherlands', 'nl', 'holland'] },
+  { code: 'CH', zh: '瑞士', en: 'Switzerland', flag: '🇨🇭', group: 'Europe', aliases: ['ruishi', 'switzerland', 'ch'] },
+  { code: 'SE', zh: '瑞典', en: 'Sweden', flag: '🇸🇪', group: 'Europe', aliases: ['ruidian', 'sweden', 'se'] },
+  { code: 'US', zh: '美国', en: 'United States', flag: '🇺🇸', group: 'North America', aliases: ['meiguo', 'usa', 'us', 'america'] },
+  { code: 'CA', zh: '加拿大', en: 'Canada', flag: '🇨🇦', group: 'North America', aliases: ['jianada', 'canada', 'ca'] },
+  { code: 'MX', zh: '墨西哥', en: 'Mexico', flag: '🇲🇽', group: 'North America', aliases: ['moxige', 'mexico', 'mx'] },
+  { code: 'BR', zh: '巴西', en: 'Brazil', flag: '🇧🇷', group: 'South America', aliases: ['baxi', 'brazil', 'br'] },
+  { code: 'AR', zh: '阿根廷', en: 'Argentina', flag: '🇦🇷', group: 'South America', aliases: ['agenting', 'argentina', 'ar'] },
+  { code: 'AU', zh: '澳大利亚', en: 'Australia', flag: '🇦🇺', group: 'Oceania', aliases: ['aodaliya', 'australia', 'au'] },
+  { code: 'NZ', zh: '新西兰', en: 'New Zealand', flag: '🇳🇿', group: 'Oceania', aliases: ['xinxilan', 'new zealand', 'nz'] },
+  { code: 'EG', zh: '埃及', en: 'Egypt', flag: '🇪🇬', group: 'Africa', aliases: ['aiji', 'egypt', 'eg'] },
+  { code: 'ZA', zh: '南非', en: 'South Africa', flag: '🇿🇦', group: 'Africa', aliases: ['nanfei', 'south africa', 'za'] },
+  { code: 'NG', zh: '尼日利亚', en: 'Nigeria', flag: '🇳🇬', group: 'Africa', aliases: ['niriliya', 'nigeria', 'ng'] },
+]
+
+// options: flag inlined in label + localized name (pick zh/en per page locale),
+// grouped by continent
+const toOptions = (list: Country[], locale: 'zh' | 'en') =>
+  list.map((c) => ({ label: `${c.flag} ${locale === 'zh' ? c.zh : c.en}`, value: c.code, group: c.group }))
+
+const selectA = document.getElementById('recipe-country-a') as OASSelect
+selectA.setAttribute('options', JSON.stringify(toOptions(countries, 'en')))
+selectA.addEventListener('oas-change', (e) => {
+  const code = (e as CustomEvent<{ value: string }>).detail.value
+  const hit = countries.find((c) => c.code === code)
+  document.getElementById('recipe-country-a-out')!.textContent = hit ? `${hit.flag} ${hit.en} (${hit.code})` : '(none)'
+})
+
+// Variant B: assign a host function to filterMethod — zh/en/ISO/alias channels
+const selectB = document.getElementById('recipe-country-b') as OASSelect
+selectB.setAttribute('options', JSON.stringify(toOptions(countries, 'en')))
+selectB.filterMethod = (query: string, option: { label: string; value: string }) => {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const hit = countries.find((c) => c.code === option.value)
+  if (!hit) return option.label.toLowerCase().includes(q)
+  return (
+    hit.zh.includes(query.trim()) ||
+    hit.en.toLowerCase().includes(q) ||
+    hit.code.toLowerCase() === q ||
+    hit.aliases.some((a) => a.includes(q))
+  )
+}
+selectB.addEventListener('oas-change', (e) => {
+  const code = (e as CustomEvent<{ value: string }>).detail.value
+  const hit = countries.find((c) => c.code === code)
+  document.getElementById('recipe-country-b-out')!.textContent = hit ? `${hit.flag} ${hit.en} / ${hit.zh}` : '(none)'
+})
+```
+
+:::
+
+**Pattern notes**:
+
+- **Data stays external**: the country list / names / aliases are host data (localized projects pick the `zh`/`en` field per locale); the component only provides the `searchable` / `group` / `filterMethod` interaction surface.
+- **Two flag paths**: emoji regional indicators (zero assets, the default here; rendered as color flags on macOS/iOS/Android/Linux, but **Windows system fonts have no flag glyphs and show a two-letter code** — use SVG flags for a consistent cross-platform look) or SVG flags self-registered in the icons registry and referenced via `option.icon` — the component ships no flag assets.
+- **`filterMethod` is the matching extension point**: the default label-contains match is often enough; pinyin / alias / ISO channels are decided by your function, the component never guesses business aliases.
+
 ## Kanban-driven Task Flow
 
 `oas-kanban`'s `oas-change` event is the data-change protocol — map `from/to/index` to your backend state transitions:
@@ -554,6 +668,69 @@ onMounted(() => {
       .getElementById(`recipe-addr-${variant}-reset`)
       ?.addEventListener('oas-click', () => form.reset())
   }
+
+  // ⑩ Country select recipe: options assembled from host data (emoji flag inlined in label);
+  // variant B wires filterMethod for zh/en/ISO/alias matching
+  const countries = [
+    { code: 'CN', zh: '中国', en: 'China', flag: '🇨🇳', group: 'Asia', aliases: ['zhongguo', 'china', 'cn'] },
+    { code: 'JP', zh: '日本', en: 'Japan', flag: '🇯🇵', group: 'Asia', aliases: ['riben', 'japan', 'jp'] },
+    { code: 'KR', zh: '韩国', en: 'South Korea', flag: '🇰🇷', group: 'Asia', aliases: ['hanguo', 'korea', 'kr'] },
+    { code: 'SG', zh: '新加坡', en: 'Singapore', flag: '🇸🇬', group: 'Asia', aliases: ['xinjiapo', 'singapore', 'sg'] },
+    { code: 'TH', zh: '泰国', en: 'Thailand', flag: '🇹🇭', group: 'Asia', aliases: ['taiguo', 'thailand', 'th'] },
+    { code: 'VN', zh: '越南', en: 'Vietnam', flag: '🇻🇳', group: 'Asia', aliases: ['yuenan', 'vietnam', 'vn'] },
+    { code: 'DE', zh: '德国', en: 'Germany', flag: '🇩🇪', group: 'Europe', aliases: ['deguo', 'germany', 'de'] },
+    { code: 'FR', zh: '法国', en: 'France', flag: '🇫🇷', group: 'Europe', aliases: ['faguo', 'france', 'fr'] },
+    { code: 'GB', zh: '英国', en: 'United Kingdom', flag: '🇬🇧', group: 'Europe', aliases: ['yingguo', 'uk', 'gb', 'britain'] },
+    { code: 'IT', zh: '意大利', en: 'Italy', flag: '🇮🇹', group: 'Europe', aliases: ['yidali', 'italy', 'it'] },
+    { code: 'ES', zh: '西班牙', en: 'Spain', flag: '🇪🇸', group: 'Europe', aliases: ['xibanya', 'spain', 'es'] },
+    { code: 'NL', zh: '荷兰', en: 'Netherlands', flag: '🇳🇱', group: 'Europe', aliases: ['helan', 'netherlands', 'nl', 'holland'] },
+    { code: 'CH', zh: '瑞士', en: 'Switzerland', flag: '🇨🇭', group: 'Europe', aliases: ['ruishi', 'switzerland', 'ch'] },
+    { code: 'SE', zh: '瑞典', en: 'Sweden', flag: '🇸🇪', group: 'Europe', aliases: ['ruidian', 'sweden', 'se'] },
+    { code: 'US', zh: '美国', en: 'United States', flag: '🇺🇸', group: 'North America', aliases: ['meiguo', 'usa', 'us', 'america'] },
+    { code: 'CA', zh: '加拿大', en: 'Canada', flag: '🇨🇦', group: 'North America', aliases: ['jianada', 'canada', 'ca'] },
+    { code: 'MX', zh: '墨西哥', en: 'Mexico', flag: '🇲🇽', group: 'North America', aliases: ['moxige', 'mexico', 'mx'] },
+    { code: 'BR', zh: '巴西', en: 'Brazil', flag: '🇧🇷', group: 'South America', aliases: ['baxi', 'brazil', 'br'] },
+    { code: 'AR', zh: '阿根廷', en: 'Argentina', flag: '🇦🇷', group: 'South America', aliases: ['agenting', 'argentina', 'ar'] },
+    { code: 'AU', zh: '澳大利亚', en: 'Australia', flag: '🇦🇺', group: 'Oceania', aliases: ['aodaliya', 'australia', 'au'] },
+    { code: 'NZ', zh: '新西兰', en: 'New Zealand', flag: '🇳🇿', group: 'Oceania', aliases: ['xinxilan', 'new zealand', 'nz'] },
+    { code: 'EG', zh: '埃及', en: 'Egypt', flag: '🇪🇬', group: 'Africa', aliases: ['aiji', 'egypt', 'eg'] },
+    { code: 'ZA', zh: '南非', en: 'South Africa', flag: '🇿🇦', group: 'Africa', aliases: ['nanfei', 'south africa', 'za'] },
+    { code: 'NG', zh: '尼日利亚', en: 'Nigeria', flag: '🇳🇬', group: 'Africa', aliases: ['niriliya', 'nigeria', 'ng'] },
+  ]
+  const toOptions = (list, locale) =>
+    list.map((c) => ({ label: `${c.flag} ${locale === 'zh' ? c.zh : c.en}`, value: c.code, group: c.group }))
+  onUpgraded(document.getElementById('recipe-country-a'), () => {
+    const sel = document.getElementById('recipe-country-a')
+    sel.setAttribute('options', JSON.stringify(toOptions(countries, 'en')))
+    sel.addEventListener('oas-change', (e) => {
+      const code = e.detail?.value
+      const hit = countries.find((c) => c.code === code)
+      const out = document.getElementById('recipe-country-a-out')
+      if (out) out.textContent = hit ? `${hit.flag} ${hit.en} (${hit.code})` : '(none)'
+    })
+  })
+  onUpgraded(document.getElementById('recipe-country-b'), () => {
+    const sel = document.getElementById('recipe-country-b')
+    sel.setAttribute('options', JSON.stringify(toOptions(countries, 'en')))
+    sel.filterMethod = (query, option) => {
+      const q = query.trim().toLowerCase()
+      if (!q) return true
+      const hit = countries.find((c) => c.code === option.value)
+      if (!hit) return option.label.toLowerCase().includes(q)
+      return (
+        hit.zh.includes(query.trim()) ||
+        hit.en.toLowerCase().includes(q) ||
+        hit.code.toLowerCase() === q ||
+        hit.aliases.some((a) => a.includes(q))
+      )
+    }
+    sel.addEventListener('oas-change', (e) => {
+      const code = e.detail?.value
+      const hit = countries.find((c) => c.code === code)
+      const out = document.getElementById('recipe-country-b-out')
+      if (out) out.textContent = hit ? `${hit.flag} ${hit.en} / ${hit.zh}` : '(none)'
+    })
+  })
 })
 
 </script>
