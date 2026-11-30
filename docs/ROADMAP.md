@@ -20,7 +20,9 @@
 | [**基础表单三件**](./PRD.md#未发布基础表单能力三件issue-2v270) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
 | [**无障碍双通道**](./PRD.md#未发布无障碍双通道issue-2-无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + NVDA 5 场景实证 + 表单错误可访问性 | ✅ |
 
-## v2.6.9（schema-form V2 与组件完善批）
+## v2.6.9（2026-11-26）
+
+### schema-form V2 与组件完善批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -28,7 +30,7 @@
 | [**批 2：V2 数据流**](./CHANGELOG.md#269---2026-11-26) | convert/transform 双钩子 / 异步选项加载窄面 / 表达式函数库扩至 ~20 | ✅ 已完成（v2.6.9）（设计稿先行） |
 | [**批 3：组件完善**](./CHANGELOG.md#269---2026-11-26) | cropper 平移 / SKU 弹层 / drag 惯性 / coupon 层叠 / barrage 重连 | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（V2 增强与长尾清欠批）
+### V2 增强与长尾清欠批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -36,7 +38,7 @@
 | [**批 5：测试长尾**](./CHANGELOG.md#269---2026-11-26) | drag-start e2e / 模式组 RTL e2e / a11y 生成器断言重构 | ✅ 已完成（v2.6.9） |
 | [**批 6：组件级转正**](./CHANGELOG.md#269---2026-11-26) | coupon z-index / 嵌套极限测试 / barrage RTL 重连与 reduced-motion… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（新组件能力补强批）
+### 新组件能力补强批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -44,7 +46,7 @@
 | [**P1 7 条**](./CHANGELOG.md#269---2026-11-26) | submit-bar tip / coupon 分组与「不用券」出口 / coupon 多选… | ✅ 已完成（v2.6.9） |
 | [**P2 4 条**](./CHANGELOG.md#269---2026-11-26) | rolling-text 方向与手动控制 / pin-input 说明栏… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（追加批：虚拟化 / 交易闭环 / 问卷引擎 / 交互长尾）
+### 追加批：虚拟化 / 交易闭环 / 问卷引擎 / 交互长尾
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -53,7 +55,7 @@
 | [**批 C：问卷引擎**](./CHANGELOG.md#269---2026-11-26) | questionnaire 逻辑跳转谓词（复用 expr 引擎）/ 评分汇总（score-rules + oas-）… | ✅ 已完成（v2.6.9） |
 | [**批 D：交互长尾**](./CHANGELOG.md#269---2026-11-26) | coupon 多券叠加 / barrage 点赞·屏蔽 / drag 吸附点 / 测试长尾 | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（电商扩容与包体分级批）
+### 电商扩容与包体分级批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -64,7 +66,7 @@
 | [**L3 能力包三件**](./CHANGELOG.md#269---2026-11-26) | commerce/cart/batch 批量操作 / commerce/filter/persist 条件持久化… | ✅ 已完成（v2.6.9） |
 | [**shared 原语下沉批**](./CHANGELOG.md#269---2026-11-26) | shared/bottom-reach + shared/listbox + shared/flip-up 三内核… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（复用基建配套批）
+### 复用基建配套批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -73,46 +75,48 @@
 | [**跨族边单向依赖登记 + 环检测**](./CHANGELOG.md#269---2026-11-26) | scripts/check-family-deps.mjs（Tarjan SCC + family-deps-）… | ✅ 已完成（v2.6.9） |
 | [**select / invoice chevron 统一**](./CHANGELOG.md#269---2026-11-26) | 内联 path 改消费 @oas-ui/icons chevronDownPath，消除几何漂移 | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（文档站 SEO：语言机制去跳转化）
+### 文档站 SEO：语言机制去跳转化
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**语言机制去跳转化**](./CHANGELOG.md#269---2026-11-26) | 移除浏览器语言自动跳转（URL 即真源）；显式偏好深链跳转保留；语言提示条 + 导航分段切换器（中/EN）承接引导 | ✅ 已完成（v2.6.9） |
 | [**SEO 产物**](./CHANGELOG.md#269---2026-11-26) | sitemap 每 URL 注入 git `<lastmod>`（浅克隆宁缺勿假）+ 补齐 x-default… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（电商组件族 commerce）
+### 电商组件族 commerce
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**commerce 新族 10 件**](./CHANGELOG.md#269---2026-11-26) | oas-sku / oas-coupon / oas-submit-bar / oas-goods-action… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（移动端与工具组件批）
+### 移动端与工具组件批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**form 族增补 4 件**](./CHANGELOG.md#269---2026-11-26) | oas-number-keyboard（含车牌键盘变体）/ oas-code-button… | ✅ 已完成（v2.6.9） |
 | [**overlay / data / layout / feedback 增补 8 件**](./CHANGELOG.md#269---2026-11-26) | oas-share-sheet / oas-curtain；oas-rolling-text… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（schema-form）
+### schema-form
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**schema-form**](./CHANGELOG.md#269---2026-11-26) | JSON 声明式表单渲染层（DSL 全景调研 → 两轮设计评审 → V1a/V1b 实现两轮评审收口） | ✅ 已完成（v2.6.9，V1a+V1b 全量；V2 array-table/值变换待后续） |
 
-## v2.6.9（问卷填写端缺口）
+### 问卷填写端缺口
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**矩阵题 / 排序题**](./CHANGELOG.md#269---2026-11-26) | oas-matrix（行×列矩阵选择，radio/checkbox 双模式）/ oas-rank（名次排序选择）——问… | ✅ 已完成（v2.6.9） |
 
-## v2.6.9（可捞件与 schema-form 尾巴批）
+### 可捞件与 schema-form 尾巴批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**oas-time-select / oas-drag**](./CHANGELOG.md#269---2026-11-26) | 配送时段选择（commerce 族）/ 自由拖拽浮块（overlay 族） | ✅ 已完成（v2.6.9） |
 | [**schema-form 配置通道 + 补测**](./CHANGELOG.md#269---2026-11-26) | matrix/rank 经 uiSchema 数据配置（回纳已知控件表）+ 嵌套数组受控整写补测试 | ✅ 已完成（v2.6.9） |
 
-## v2.6.8（table 公共能力补齐批）
+## v2.6.8（2026-11-18）
+
+### table 公共能力补齐批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -123,7 +127,7 @@
 | [**批 E：CSS 抽取**](./CHANGELOG.md#268---2026-11-18) | 内联样式分层拆分（style/base + features），逐字节等价、零视觉变化 | ✅ 已完成（v2.6.8） |
 | [**批 F：server 导出全量 + 列序持久化**](./CHANGELOG.md#268---2026-11-18) | `exportRows()` 全量导出（宿主取数）+ 列序放行（行序仍禁用） | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（table 缺口补齐续批）
+### table 缺口补齐续批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -131,33 +135,33 @@
 | [**批 H：server 分组空值组表达**](./CHANGELOG.md#268---2026-11-18) | `groupKey` 空串/空值 = 空值组（渲染走既有「（空）」文案），不再剔除；测试 + 文档 | ✅ 已完成（v2.6.8） |
 | [**批 I：server 全表合计行**](./CHANGELOG.md#268---2026-11-18) | `summary-scope="all"` 在 server 模式由宿主提供合计值（`summary-values`）… | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（table 组合边界收口）
+### table 组合边界收口
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**table 组合边界收口**](./CHANGELOG.md#268---2026-11-18) | 分批 × print 全量输出；分批末帧滚动恢复与真实滚动优先… | ✅ 已完成（v2.6.8） |
 | [**table WebKit 时序用例治理**](./CHANGELOG.md#268---2026-11-18) | 过滤面板触屏 / auto-height / fill-handle… | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（gantt 任务网格面板批）
+### gantt 任务网格面板批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**gantt 任务网格面板**](./CHANGELOG.md#268---2026-11-18) | `task-columns` 声明式多列（与 oas-table `columns` 契约同构） | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（table 双形态批）
+### table 双形态批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**table 双形态（数据层公开 + 渲染扩展点完整化）**](./CHANGELOG.md#268---2026-11-18) | 公共库三档用户（开箱即用 / 自定义外观…） | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（table server 行模型批）
+### table server 行模型批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**table server 行模型（外部分页模式升级，缺口收窄版）**](./CHANGELOG.md#268---2026-11-18) | 数据不全在前端的企业场景：排序/过滤责任移交服务端。属性 `row-model`（`client` 缺省…） | ✅ 已完成（v2.6.8） |
 | [**table 测试债捎带**](./CHANGELOG.md#268---2026-11-18) | `qa-regression/table.spec.ts` + `table-server.spec.ts` 断言质量… | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（P1/P2 组件能力批）
+### P1/P2 组件能力批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -170,7 +174,7 @@
 | [**countdown 后台记账语义**](./CHANGELOG.md#268---2026-11-18) | 验证 document.hidden 漂移→时间戳记账 + visibilitychange 校正无跳变… | ✅ 已完成（v2.6.8） |
 | [**equation 编辑实时预览**](./CHANGELOG.md#268---2026-11-18) | 焦点编辑态输入 LaTeX → 实时/失焦渲染预览；value 双通道；失败回退源码 + devWarn；Esc 取消 | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（P0 组件能力批）
+### P0 组件能力批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -179,32 +183,34 @@
 | [**oas-scanner 新组件（data 组）**](./CHANGELOG.md#268---2026-11-18) | 相机扫码：`active` 驱动 getUserMedia + 原生 `BarcodeDetector`（不引第三方解） | ✅ 已完成（v2.6.8） |
 | [**oas-signature 新组件（data 组）**](./CHANGELOG.md#268---2026-11-18) | 签名板：canvas 笔迹（pointer 捕获/touch-action none/DPR 倍率/token 实色解） | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（SSR 与文档工程批）
+### SSR 与文档工程批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**SSR 与文档工程批**](./CHANGELOG.md#268---2026-11-18) | `@oas-ui/ssr/polyfill` 新子路径（Firefox DSD 运行期注入伴侣…） | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（源码卫生守卫批）
+### 源码卫生守卫批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**源码卫生守卫三维度**](./CHANGELOG.md#268---2026-11-18) | `qa:audit:check` 新增未使用 CSS 类 / 魔法间距… | ✅ 已完成（v2.6.8） |
 
-## v2.6.8（password-strength 组件）
+### password-strength 组件
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**oas-password-strength**](./CHANGELOG.md#268---2026-11-18) | 密码强度独立指示组件（不包裹输入框）：`for` 关联 / slot 自动发现密码输入… | ✅ 已完成（v2.6.8） |
 
-## v2.6.7（工具链）
+## v2.6.7（2026-11-08）
+
+### 工具链
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**开发/CI 运行时升级到 Node 26 LTS**](./CHANGELOG.md#267---2026-11-08) | `.nvmrc` 24.22.2 → **26.13.0**（Active LTS，2026-10-28 起…） | ✅ 已完成（v2.6.7） |
 | [**依赖升级到当前最新（无 major）**](./CHANGELOG.md#267---2026-11-08) | `pnpm outdated -r` 清零：biome 2.6.4 / vitest 5.1.0… | ✅ 已完成（v2.6.7） |
 
-## v2.6.7（编号立项）
+### ： 编号立项
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -233,7 +239,7 @@
 | [**审查修复批（v2.6.6 后 review 收口）**](./CHANGELOG.md#267---2026-11-08) | 跨根可访问名实质修复（二次修正）+ row-auto-height 三缺陷（回填跳/ 隐藏可见）… | ✅ 已完成（v2.6.7） |
 | [**table 补齐小批**](./CHANGELOG.md#267---2026-11-08) | TSV/CSV 导入 L3 helper（`data/table/import`：嗅探 + RFC 4180 状态机）… | ✅ 已完成（v2.6.7） |
 
-## v2.6.7（决策批：再捞待决项按原则清零）
+### 决策批：再捞待决项按原则清零
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -242,7 +248,7 @@
 | [**gantt 冲突行对比度 + 预算再定档**](./CHANGELOG.md#267---2026-11-08) | conflict 默认色 danger→danger-text（light 4.54…） | ✅ 已完成（v2.6.7） |
 | [**小额债清零**](./CHANGELOG.md#267---2026-11-08) | core 表单 label 移除后回退名立即写回（空窗消除） | ✅ 已完成（v2.6.7） |
 
-## v2.6.7（再捞清零批）
+### 再捞清零批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -251,7 +257,7 @@
 | [**i18n 8 语言补译 + placeholder 守卫**](./CHANGELOG.md#267---2026-11-08) | jsonViewer/diffViewer/gantt/resource 30 key 英文残留补译（ja/ko/de） | ✅ 已完成（v2.6.7） |
 | [**测试机制批（断言 lint / WSL 通道 / soak / gantt 审计）**](./CHANGELOG.md#267---2026-11-08) | qa:audit 新增 os-absolute-assertions 维度（存量 79→40，CI 增量上限） | ✅ 已完成（v2.6.7） |
 
-## v2.6.7（交互补全与文档批）
+### 交互补全与文档批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -264,43 +270,45 @@
 | [**resource 直方图行 hover 补齐**](./CHANGELOG.md#267---2026-11-08) | `.row.load` 与泳道行同口径 hover（用户反馈驱动：直方图区与泳道区观感不一致） | ✅ 已完成（v2.6.7） |
 | [**框架集成指南补强（guide/frameworks，zh/en）**](./CHANGELOG.md#267---2026-11-08) | 新增「全局属性劫持（`title`）」小节（React property 不落 attribute → ref）… | ✅ 已完成（v2.6.7） |
 
-## v2.6.7（i18n 语言代码归一 + 多语言扩充）
+### i18n 语言代码归一 + 多语言扩充
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**BCP 47 归一/别名 + 7 个语言包（`zh-Hant` / `pt-BR` / `hi` / `th` / `uk` / `he` / `fa`）**](./CHANGELOG.md#267---2026-11-08) | 新增 core `normalizeLocaleTag`… | ✅ 已完成（v2.6.7） |
 
-## v2.6.7（select chip 形态）
+### select chip 形态
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**`oas-select` chip 形态 + Option 首元素字段（属性面板编辑模式组件化）**](./CHANGELOG.md#267---2026-11-08) | `variant` 第 4 值 `chip`：紧凑胶囊触发器（高 24px 走… | ✅ 已完成（v2.6.7） |
 
-## v2.6.6（menubar 可编辑焦点 shortcut 开关）
+## v2.6.6（2026-11-01）
+
+### menubar 可编辑焦点 shortcut 开关
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**`oas-menubar` 可编辑焦点 shortcut 开关（`editable-shortcuts`）**](./CHANGELOG.md#266---2026-11-01) | 新属性控制可编辑焦点（`input` / `textarea` / `select`…） | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（gantt / resource 二期核心扩展批）
+### gantt / resource 二期核心扩展批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**gantt / resource 二期核心扩展（4 项 opt-in，默认关）**](./CHANGELOG.md#266---2026-11-01) | ① gantt `show-effort` 工时列：行标签区两列（名称 \| 工时） | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（gantt / resource Pro helper 分包批）
+### gantt / resource Pro helper 分包批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**6 个按需 helper 子路径（gantt / resource Pro 分包一期）**](./CHANGELOG.md#266---2026-11-01) | `@oas-ui/ui/data/gantt/export`（toCsv：拍平 + 默认列 + CSV 转义）… | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（测试质量：qa:audit 还债）
+### 测试质量：qa:audit 还债
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**固定等待清理 + 弱断言全量还债**](./CHANGELOG.md#266---2026-11-01) | `waitForTimeout` **440 → 26**（四批；26 处全部为已登记例外——时间流逝语义…） | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（issue 反馈批）
+### issue 反馈批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -310,13 +318,13 @@
 | [**`oas-gantt` 行高对齐修正**](./CHANGELOG.md#266---2026-11-01) | `row-height` 属性映射 `--oas-gantt-row-height`（与 height 属性同协议） | ✅ 已完成（v2.6.6） |
 | [**`oas-gantt` / `oas-resource` 行 hover（默认开，`hover="false"` 关闭）**](./CHANGELOG.md#266---2026-11-01) | 鼠标移入行名/任务条（gantt）或泳道（resource）整行点亮，左右同底色… | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（Bubble 气泡尾巴）
+### Bubble 气泡尾巴
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**`oas-bubble` opt-in 尾巴（`tail`）**](./CHANGELOG.md#266---2026-11-01) | `tail="none"（默认）\| "auto" \| "start" \| "end"`：`auto` 跟随有效对… | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（包体止损批）
+### 包体止损批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -324,13 +332,13 @@
 
 | [**4 条贴边链预算重定档（包体止损）**](./CHANGELOG.md#266---2026-11-01) | 对 `table/advanced`（7.8/8.0）、`table/range`（11.9/13） | ✅ 已完成（v2.6.6） |
 
-## v2.6.6（发布门禁机械化）
+### 发布门禁机械化
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
 | [**发布核查机械化（五层清单落地为工具）**](./CHANGELOG.md#266---2026-11-01) | ① `pnpm release:rehearse`：直接解析 `.github/workflows/ci.yml` 的… | ✅ 已完成（v2.6.6） |
 
-## v2.6.5（2026-10-31 发布）
+## v2.6.5（2026-10-31）
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -362,7 +370,11 @@
 | [**form/combobox 未升级读取**](./CHANGELOG.md#265---2026-10-31) | `oas-form` 读取文档序中尚未升级的 `oas-combobox` 时按空值 `''` 处理… | ✅ 已完成（v2.6.5） |
 | [**chart 小数刻度与标签留白**](./CHANGELOG.md#265---2026-10-31) | 新建内部 `data/chart/ticks.ts`（`{max,step,values}`）：nice 步长序列仅… | ✅ 已完成（v2.6.5） |
 
-## v2.6.4（已发布）
+| 范围 | 内容 | 状态 |
+| --- | --- | --- |
+| [**移除 table/core 别名**](./CHANGELOG.md#265---2026-10-31) | 删除 `@oas-ui/ui/data/table/core`… | ✅ 已完成（v2.6.5 发布；用户批准的 minor 单点例外，DEP-EXPORT-0001） |
+
+## v2.6.4（2026-10-26）
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -382,13 +394,7 @@
 | --- | --- | --- |
 | [** Markdown 渲染器**](./CHANGELOG.md) | 独立项目`oas-markdown`：安全… | 🚧 v0.1 已启动（独立仓） |
 
-## v2.6.5（已发布）
-
-| 范围 | 内容 | 状态 |
-| --- | --- | --- |
-| [**移除 table/core 别名**](./CHANGELOG.md#265---2026-10-31) | 删除 `@oas-ui/ui/data/table/core`… | ✅ 已完成（v2.6.5 发布；用户批准的 minor 单点例外，DEP-EXPORT-0001） |
-
-## v2.6.3（已发布）
+## v2.6.3（2026-10-22）
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
@@ -411,8 +417,11 @@
 | [**AI 会话流式可访问性**](./CHANGELOG.md#263---2026-10-22) | `message-scroller.announce` 独立 status 区… | ✅ 已发布 v2.6.3 |
 | [**废弃 API 台账**](./CHANGELOG.md#263---2026-10-22) | `docs/deprecations.json` + `deprecations:check`… | ✅ 已发布 v2.6.3 |
 | [**conversation 消息操作与工具调用**](./CHANGELOG.md#263---2026-10-22) | `oas-message-actions` + `oas-tool-call`；操作只派发事件，工具卡只展示数据 | ✅ 已发布 v2.6.3 |
+| [**resource 容量日历 / 技能匹配 / 均载**](./CHANGELOG.md#263---2026-10-22) | 逐日容量 + 半天/假日 + `requiredSkills` + priority 均载 | ✅ 已完成（v2.6.3） |
+| [**gantt 截止日 / 浮时 / 基线差异**](./CHANGELOG.md#263---2026-10-22) | `deadline` / `show-float`（总浮时·自由浮时）/ `baseline` 差异 | ✅ 已完成（v2.6.3） |
+| [**scheduler 资源行窗口 / 打印**](./CHANGELOG.md#263---2026-10-22) | `windowed` / `total` / `window-start` + 打印视图 | ✅ 已完成（v2.6.3） |
 
-## 版本规划
+## 早期版本（v1.0.0 及更早，每行一版）
 
 | 版本        | 内容                                                                                                                                                                                                                                                       | 状态      |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
@@ -431,7 +440,7 @@
 
 > v1.0 核心集约 68 件，覆盖通用组件库高频部分；长尾按下列 v1.x 版本推进至 100% 覆盖（约 115~120 件）。
 
-## v1.x 规划（组件长尾，目标 100% 覆盖）
+## v1.x–v2.5.x（每行一版，细节见链接）
 
 | 版本 | 内容 | 状态 |
 | --- | --- | --- |
@@ -531,21 +540,8 @@
 6. PRD 版本段更新（含测试数）+ 本 ROADMAP 状态更新
 7. 涉及 Shadow DOM 样式/组件的改动提交前必跑 `pnpm build`（vitest/jsdom 抓不到 scoped CSS 语法错误）
 
-## v2.6.3 已交付
-
-- **已交付（v2.6.3）：resource 容量日历 + 技能匹配 + 优先级均载**——支持逐日容量、半天/假期、requiredSkills、task priority / projectOrder；无日历数据时保持旧语义。详见 PRD v2.6.3 段。
-
-- **已交付（v2.6.3）：gantt 截止日 + 浮时 + 基线差异**——deadline / show-float（总浮时/自由浮时）/ baseline.progress / computeVariance；无新字段时零渲染变化。详见 PRD v2.6.3 段。
-
-- **已交付（v2.6.3）：scheduler 资源行窗口 + 宿主展开重复 + 打印**——windowed/total/window-start/oas-window-request；跨窗口 repeat 由宿主展开；@media print 与 beforeprint 全量渲染。详见 PRD v2.6.3 段。
-
 ## 后续 backlog（按需立项）
 
-- **数据密集型规模化（v2.6.2 已交付）**：`oas-gantt` / `oas-resource` 时间轴**列虚拟化**（长跨度横向窗口 + rAF 合帧 + 容器尺寸自愈）；**服务端行窗口协议**（`shared/window-data.ts`：`windowed` + `total` + `window-start` + `oas-window-request`，`range-start`/`range-end` 宿主托管时间轴 + `oas-range-request`）落地于 table / gantt / resource；`oas-resource` 泳道与负载**行虚拟化**、`oas-kanban` 列体卡片虚拟化、`oas-scheduler` 资源行与小时轴虚拟化（含修复资源视图滚动跳顶）；`oas-table` / `oas-gantt` **增量渲染**（选择/汇总不重算全量）。
-- **同属百万级缺口——本批已补齐**：tree / list 的 windowed 协议与行数 a11y 元数据（tree=根节点切片、list=行切片；见 CHANGELOG `[2.6.2]`）；`oas-kanban` 预估卡片步长可配（`card-estimate` / `--oas-kanban-card-step`）。
-- **本批已补齐（续）**：`oas-chart` x 轴标签自动抽稀与 `options.xLabelRotate` 旋转；`oas-resource` 可读性开关（`show-load-values` / `show-overload-badge` / `bar-label`）、泳道表头吸顶与资源配色；`oas-gantt` 行斑马纹（`stripe`）；`oas-kanban` 卡片/列优先级强调色（`color`）；指南页「服务端窗口取数」与「资源管理」组合示例；数据属性与可聚焦性修复（gantt lag 安全域与写回单通道、scheduler now/限高/可聚焦、table 焦点回锚/滚动缓存、list/menu/rate setter）。
-- **数据属性行为修复（v2.6.2 已交付）**：index-bar `sections` property 与 own property 回收；cascader/select/toggle-group/slider/tree-select/combobox 多值 `value` 字符串（tree-select 含单选对象与树外 label 回显）、virtual-list `items` 字符串；menu 结构过滤双通道；splitter `sizes` property（JSON/CSV 双格式、非法不覆盖受控 attribute、own 遮蔽回收）；gantt lag 域收紧/写回域守卫/事件序/切片越界告警/tree 行位 ARIA；table 横向滚动回锚；scheduler 时间线刷新手势守卫；bubble 继承对齐 rAF 单飞；`vue-prop-hijack` 逐实例属性值与实际渲染门禁扩展（含 property 字符串注入探针）；windowed 虚拟化 ARIA + axe 回归。
-- **属性通道边界修复（v2.6.2 已交付）**：card `shadow` 属性与基类 ShadowRoot 字段分通道（字符串写 attribute、`null`/`undefined` 回缺省、异型忽略并告警一次）；select / swipe-cell 布尔 `open` 的 presence 语义（空串视为打开）；`collision-guard` 撞名检查合并基类实例成员并识别原型 `defineProperty` 遮蔽。
 - 语言包扩展：10 种内置（v2.5.2）后按社区真实需求增补
 - 专业域纵深：scheduler 与 gantt 已立项（见 PRD v2.6.2 段）；媒体读数井不做
 
