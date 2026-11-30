@@ -215,16 +215,25 @@ describe('OASTable 列字段类型系统（column type）', () => {
     expect(cellOf(el, 'd', 1).textContent).toBe('不是日期')
   })
 
-  it('type=date：date-only 串原样展示（TZ 无关——new Date() UTC 午夜解析在负偏移时区会偏一天）', () => {
-    // 守护的行为：date-only 零补位 ISO 串（'YYYY-MM-DD'）不经过 Date 解析直接返回——
-    // 字符串序即时间序；经 new Date() 会按 UTC 午夜解析、本地 getters 在 America/New_York
-    // 等负偏移时区渲染成前一天（'2026-03-05' → '2026-03-04'）。本断言与运行机时区无关。
-    const el = mount({
-      columns: JSON.stringify([{ key: 'd', title: '日期', type: 'date' }]),
-      data: JSON.stringify([{ d: '2026-03-05' }, { d: '2026-12-31' }]),
-    })
-    expect(cellOf(el, 'd', 0).textContent, 'date-only 串原样展示（不做时区换算）').toBe('2026-03-05')
-    expect(cellOf(el, 'd', 1).textContent).toBe('2026-12-31')
+  it('type=date：date-only 串原样展示（钉负偏移时区鉴别——经 new Date() 会偏一天）', () => {
+    // 鉴别力来源：固定宿主 TZ = America/New_York（UTC-4/-5）。旧实现经 new Date() 按 UTC 午夜
+    // 解析、本地 getters 在负偏移时区渲染成前一天（'2026-03-05' → '2026-03-04'）→ 本断言变红；
+    // 修复后 date-only 零补位 ISO 串不经过 Date 解析直接返回 → 任意时区绿。
+    // 不设 TZ 时本用例在 UTC/正偏移时区对旧实现恒绿、无鉴别力。Node 运行期改 process.env.TZ
+    // 立即生效（与 *.dst.test.ts 同机制），用例内自设自还原，不串扰其它用例。
+    const ORIG_TZ = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    try {
+      const el = mount({
+        columns: JSON.stringify([{ key: 'd', title: '日期', type: 'date' }]),
+        data: JSON.stringify([{ d: '2026-03-05' }, { d: '2026-12-31' }]),
+      })
+      expect(cellOf(el, 'd', 0).textContent, 'date-only 串原样展示（不做时区换算）').toBe('2026-03-05')
+      expect(cellOf(el, 'd', 1).textContent).toBe('2026-12-31')
+    } finally {
+      if (ORIG_TZ === undefined) delete process.env.TZ
+      else process.env.TZ = ORIG_TZ
+    }
   })
 
   it('type=checkbox：只读勾选态 ✓/—（不渲染可操作复选框）', () => {
