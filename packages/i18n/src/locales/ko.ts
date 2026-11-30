@@ -627,6 +627,7 @@ export const ko: LocaleMessages = {
   'address.phonePlaceholder': '휴대폰 번호 입력',
   'address.region': '지역',
   'address.detail': '상세 주소',
+  'address.regionLevel': '{level}단계',
   'address.detailPlaceholder': '도로명, 건물명 등',
   'address.default': '기본 주소로 설정',
   'address.defaultBadge': '기본',

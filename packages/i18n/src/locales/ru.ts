@@ -628,6 +628,7 @@ export const ru: LocaleMessages = {
   'address.phonePlaceholder': 'Введите номер телефона',
   'address.region': 'Регион',
   'address.detail': 'Подробный адрес',
+  'address.regionLevel': 'Уровень {level}',
   'address.detailPlaceholder': 'Улица, дом и т. д.',
   'address.default': 'Сделать адресом по умолчанию',
   'address.defaultBadge': 'По умолчанию',

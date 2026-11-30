@@ -627,6 +627,7 @@ export const ar: LocaleMessages = {
   'address.phonePlaceholder': 'أدخل رقم الجوال',
   'address.region': 'المنطقة',
   'address.detail': 'العنوان التفصيلي',
+  'address.regionLevel': 'المستوى {level}',
   'address.detailPlaceholder': 'الشارع ورقم المبنى وغير ذلك',
   'address.default': 'تعيين كعنوان افتراضي',
   'address.defaultBadge': 'افتراضي',

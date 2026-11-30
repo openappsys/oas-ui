@@ -630,6 +630,7 @@ export const he: LocaleMessages = {
   'address.phonePlaceholder': 'הזן מספר נייד',
   'address.region': 'אזור',
   'address.detail': 'כתובת מפורטת',
+  'address.regionLevel': 'רמה {level}',
   'address.detailPlaceholder': "רחוב, מספר בית וכו'",
   'address.default': 'הגדר ככתובת ברירת מחדל',
   'address.defaultBadge': 'ברירת מחדל',

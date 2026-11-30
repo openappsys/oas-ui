@@ -627,6 +627,7 @@ export const fr: LocaleMessages = {
   'address.phonePlaceholder': 'Saisir le numéro de mobile',
   'address.region': 'Région',
   'address.detail': 'Adresse détaillée',
+  'address.regionLevel': 'Niveau {level}',
   'address.detailPlaceholder': 'Rue, numéro, etc.',
   'address.default': 'Définir comme adresse par défaut',
   'address.defaultBadge': 'Par défaut',

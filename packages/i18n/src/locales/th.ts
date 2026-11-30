@@ -535,6 +535,7 @@ export const th: LocaleMessages = {
   'address.phonePlaceholder': 'กรอกหมายเลขมือถือ',
   'address.region': 'พื้นที่',
   'address.detail': 'ที่อยู่โดยละเอียด',
+  'address.regionLevel': 'ระดับ {level}',
   'address.detailPlaceholder': 'ถนน บ้านเลขที่ ฯลฯ',
   'address.default': 'ตั้งเป็นที่อยู่เริ่มต้น',
   'address.defaultBadge': 'ค่าเริ่มต้น',

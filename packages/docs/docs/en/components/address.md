@@ -137,7 +137,7 @@ Saving validates: name required, phone required and well-formed, all three regio
 
 ## Region data contract
 
-The component **does not bundle** region data; `regions` is the only contract (JSON array, up to three levels). A full county-level dataset is large and changes often: bundling it would make the on-demand bundle size unpredictable and its data version untraceable. Inject it from your host (backend API, static JSON or an existing address book).
+The component **does not bundle** region data; `regions` is the only contract (JSON array, `children` recursion). A full county-level dataset is large and changes often: bundling it would make the on-demand bundle size unpredictable and its data version untraceable. Inject it from your host (backend API, static JSON or an existing address book).
 
 ```json
 [
@@ -150,7 +150,9 @@ The component **does not bundle** region data; `regions` is the only contract (J
 ]
 ```
 
-- Node fields: `name` (required; display and submitted value), optional `code`, recursive `children` (three levels are used)
+- Node fields: `name` (required; display and submitted value), optional `code`, recursive `children`
+- **Depth 1–10 adapts automatically**: the cascade select count follows the actual data depth (two levels → two levels); data deeper than 10 levels is truncated with one `devWarn`; a `regions` value containing circular references is ignored with a warning (property-channel guard)
+- **Value contract (dual-key)**: `province` / `city` / `district` are always the first three levels of the path (identical to the old behavior for ≤3 levels); `regionPath: string[]` is the full path at any depth. `oas-change` / `oas-submit` details carry both
 - When absent or invalid, region selects stay empty and are skipped in validation; the street address still works
 - Changing a parent resets its children; `value` restores selections by name level by level
 - The same-named property channel works too: `value` / `items` / `regions` accept objects or arrays directly (serialized and reflected into the JSON attributes; the getters return the parsed form)

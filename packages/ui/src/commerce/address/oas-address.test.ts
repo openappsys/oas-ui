@@ -575,4 +575,121 @@ describe('OASAddress', () => {
     expect(codeDetail!.value!.city).toBe('330100')
     expect(codeDetail!.value!.district).toBe('330106')
   })
+
+  // ── N 级区划扩展（任意深度 ≤10，regionPath 双 key 契约）──
+
+  const REGIONS_4 = JSON.stringify([
+    {
+      name: '浙江省',
+      children: [
+        {
+          name: '杭州市',
+          children: [{ name: '西湖区', children: [{ name: '文三路街道' }, { name: '翠苑街道' }] }],
+        },
+      ],
+    },
+  ])
+
+  /** 挂 change 监听并逐级选择，返回最后一次 region change 的 detail.value（draft 输出通道） */
+  function selectPath(
+    el: OASAddress,
+    values: string[],
+  ): { regionPath?: string[]; province?: string; city?: string; district?: string } {
+    let last: { regionPath?: string[]; province?: string; city?: string; district?: string } = {}
+    el.addEventListener('oas-change', (e) => {
+      const detail = (e as CustomEvent).detail as { field: string; value: typeof last }
+      if (detail.field === 'region') last = detail.value
+    })
+    const selects = [...el.shadowRoot!.querySelectorAll<HTMLSelectElement>('.selects .select')]
+    values.forEach((value, index) => {
+      selects[index]!.value = value
+      selects[index]!.dispatchEvent(new Event('change'))
+    })
+    return last
+  }
+
+  it('4 级区划：渲染 4 个级联 select，逐级选择后 regionPath 四级完整、旧三 key=前三级', () => {
+    const el = mount({ regions: REGIONS_4 })
+    expect(el.shadowRoot!.querySelectorAll('.selects .select').length, '数据深度 4 → 4 个下拉').toBe(4)
+    const last = selectPath(el, ['浙江省', '杭州市', '西湖区', '文三路街道'])
+    expect(last.regionPath, 'regionPath 完整四级').toEqual(['浙江省', '杭州市', '西湖区', '文三路街道'])
+    expect(last.province, '旧 key = 第 1 级').toBe('浙江省')
+    expect(last.city).toBe('杭州市')
+    expect(last.district, '旧 key = 第 3 级').toBe('西湖区')
+    const fourth = el.shadowRoot!.querySelectorAll<HTMLSelectElement>('.selects .select')[3]!
+    expect(fourth.getAttribute('aria-label'), '第 4 级可访问名称走 i18n 插值').toContain('第 4 级')
+  })
+
+  it('4 级区划：改中间级清空下游（regionPath 截断 + 下游 select 重置）', () => {
+    const el = mount({ regions: REGIONS_4 })
+    const selects = [...el.shadowRoot!.querySelectorAll<HTMLSelectElement>('.selects .select')]
+    const pick = (index: number, value: string) => {
+      selects[index]!.value = value
+      selects[index]!.dispatchEvent(new Event('change'))
+    }
+    pick(0, '浙江省')
+    pick(1, '杭州市')
+    pick(2, '西湖区')
+    pick(3, '文三路街道')
+    pick(1, '') // 清空第 2 级
+    expect(selects[2]!.options.length, '第 3 级只剩占位').toBe(1)
+    expect(selects[3]!.options.length, '第 4 级只剩占位').toBe(1)
+    // 路径字段随 draft 截断：重新选到第 2 级后 regionPath 只含前两级
+    const last = selectPath(el, ['浙江省', '杭州市'])
+    expect(last.regionPath).toEqual(['浙江省', '杭州市'])
+  })
+
+  it('regionPath 兼容旧 value（仅三 key）：value 读端按前缀还原路径', () => {
+    const el = mount({ regions: REGIONS_4, value: VALUE })
+    expect(el.value.regionPath, '旧 value 仅三 key → 路径按前缀还原').toEqual(['浙江省', '杭州市', '西湖区'])
+    expect(q<HTMLSelectElement>(el, '.province').value).toBe('浙江省')
+  })
+
+  it('value-format="code"：regionPath 逐级输出编码', () => {
+    const regions = JSON.stringify([
+      {
+        code: '330000',
+        name: '浙江省',
+        children: [
+          {
+            code: '330100',
+            name: '杭州市',
+            children: [{ code: '330106', name: '西湖区', children: [{ code: '330106001', name: '文三路街道' }] }],
+          },
+        ],
+      },
+    ])
+    const el = mount({ regions, 'value-format': 'code' })
+    const last = selectPath(el, ['浙江省', '杭州市', '西湖区', '文三路街道'])
+    expect(last.regionPath, 'regionPath 输出编码').toEqual(['330000', '330100', '330106', '330106001'])
+    expect(last.province).toBe('330000')
+    expect(last.city).toBe('330100')
+    expect(last.district).toBe('330106')
+  })
+
+  it('深度超 10 级：截断到 10 级渲染 + devWarn 一次', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let node: { name: string; children?: unknown[] } = { name: 'L12' }
+    for (let i = 11; i >= 1; i--) node = { name: `L${i}`, children: [node] }
+    const el = mount({ regions: JSON.stringify([node]) })
+    expect(el.shadowRoot!.querySelectorAll('.selects .select').length, '截断到上限 10 级').toBe(10)
+    expect(
+      warn.mock.calls.some((c) => String(c[0]).includes('超过上限')),
+      '截断告警一次',
+    ).toBe(true)
+    warn.mockRestore()
+  })
+
+  it('regions property 写入循环引用：不抛异常，devWarn 忽略本次写入（环守卫防线）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const el = mount({})
+    const root: Record<string, unknown> = { name: '环根' }
+    const child: Record<string, unknown> = { name: '环子', children: [root] }
+    root.children = [child]
+    expect(() => {
+      el.regions = [root as never]
+    }).not.toThrow()
+    expect(String(warn.mock.calls.map((c) => c[0]).join(' '))).toContain('循环引用')
+    warn.mockRestore()
+  })
 })

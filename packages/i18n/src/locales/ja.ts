@@ -627,6 +627,7 @@ export const ja: LocaleMessages = {
   'address.phonePlaceholder': '電話番号を入力',
   'address.region': '地域',
   'address.detail': '住所',
+  'address.regionLevel': '第 {level} 階層',
   'address.detailPlaceholder': '番地・建物名など',
   'address.default': '既定の住所に設定',
   'address.defaultBadge': '既定',
