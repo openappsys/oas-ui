@@ -38,12 +38,11 @@ OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素
 
 使用动态导入并在客户端挂载后执行：
 
-<!-- md-code:no-check 原因：片段写的是 OASMessage.success(...)，与当前 API（message.success）不一致——待文档修复 -->
-```ts no-check
+```ts
 // 只在客户端加载
 onMounted(async () => {
-  const { OASMessage } = await import('@oas-ui/ui')
-  OASMessage?.success?.('已加载')
+  const { message } = await import('@oas-ui/ui')
+  message.success('已加载')
 })
 ```
 
@@ -277,14 +276,17 @@ export default defineEventHandler(async () => {
 
 列表场景循环调用即可（模块缓存使后续调用开销仅为渲染本身）：
 
-<!-- md-code:no-check 原因：片段是路由处理函数体内的节选，顶层 return 不构成完整模块 -->
-```ts no-check
-const items = await Promise.all(
-  rows.map((row) =>
-    renderToString('oas-tag', { type: row.status }, row.label, { locale: 'zh-CN' }),
-  ),
-)
-return `<div class="tags">${items.join('')}</div>`
+```ts
+import { renderToString } from '@oas-ui/ssr'
+
+async function renderTags(rows: Array<{ status: string; label: string }>): Promise<string> {
+  const items = await Promise.all(
+    rows.map((row) =>
+      renderToString('oas-tag', { type: row.status }, row.label, { locale: 'zh-CN' }),
+    ),
+  )
+  return `<div class="tags">${items.join('')}</div>`
+}
 ```
 
 ### Next.js（推荐：`@oas-ui/next` 插件）

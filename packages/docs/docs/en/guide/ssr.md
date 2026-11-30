@@ -104,12 +104,11 @@ unfinished work.
 
 Use dynamic import and run it after the client mounts:
 
-<!-- md-code:no-check 原因：the snippet calls OASMessage.success(...), which the current API (message.success) does not provide — pending a docs fix -->
-```ts no-check
+```ts
 // client only
 onMounted(async () => {
-  const { OASMessage } = await import('@oas-ui/ui')
-  OASMessage?.success?.('Loaded')
+  const { message } = await import('@oas-ui/ui')
+  message.success('Loaded')
 })
 ```
 
@@ -413,12 +412,15 @@ the browser renders it on parse, then the library script takes over.
 
 For lists, loop the calls (module caching keeps later calls at render-only cost):
 
-<!-- md-code:no-check 原因：the snippet is an excerpt of a route handler body; a top-level return is not a complete module -->
-```ts no-check
-const items = await Promise.all(
-  rows.map((row) => renderToString('oas-tag', { type: row.status }, row.label, { locale: 'en' })),
-)
-return `<div class="tags">${items.join('')}</div>`
+```ts
+import { renderToString } from '@oas-ui/ssr'
+
+async function renderTags(rows: Array<{ status: string; label: string }>): Promise<string> {
+  const items = await Promise.all(
+    rows.map((row) => renderToString('oas-tag', { type: row.status }, row.label, { locale: 'en' })),
+  )
+  return `<div class="tags">${items.join('')}</div>`
+}
 ```
 
 ### Next.js (recommended: the `@oas-ui/next` integration)
