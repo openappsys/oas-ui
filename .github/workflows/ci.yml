@@ -24,6 +24,8 @@ jobs:
       - run: pnpm skill:check
       # 发布门禁自测：release-gate 判定矩阵 + release-check 严格/本地模式 + release.yml 静态断言
       - run: pnpm release:check:test
+      # 三层文档边界门禁自测（索引行长度 / 状态三值 / 必带链接 / PRD 重名标题 / 版本段双向）
+      - run: pnpm docs:test
       - run: pnpm test
       # 断言质量基线：新增无 expect / 无条件 skip / 固定等待膨胀会红灯
       # 阈值 = 历史债快照（2026-10-29 实测）：wait/weak 无余量、eventLen 保留余量（实测 96 / 阈值 105）；不得每批静默抬阈值
@@ -40,6 +42,10 @@ jobs:
       # md 里的 ```ts 片段按仓库 tsconfig 严格度真编译（配方代码从不参与构建，写错的类型
       # 读者复制即踩坑）。依赖 build 产物里的 workspace 声明，必须排在 build 之后。
       - run: pnpm check:md-code
+      # 三层文档边界门禁：ROADMAP 是索引层（内容列 ≤60 字 / 状态三值 / 每行带链接），
+      # PRD 是需求层（二级标题不得重名），CHANGELOG 是事实层（版本段双向）。
+      # 历史上 ROADMAP 单元格涨到 3243 字、PRD 三条同名标题堆叠，都是人记不住才发生的。
+      - run: pnpm docs:check
       - run: pnpm typecheck
       # 官网首页统计数字防漂移（与 api:check 同机制：重新生成 + git diff）。
       # ⚠️ 必须排在 perf:size 之前：perf:size 会用当前环境实测的 gzip 字节改写

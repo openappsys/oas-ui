@@ -77,6 +77,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - WSL 重放：`pnpm release:rehearse:wsl [--with-e2e --with-ssr-e2e]`（发布门禁的 Linux 重放通道，详见 §5 第 2 层补充）
 - **裸导入门禁**：`pnpm exports:check` 扫描 `packages/*/src` 里的 `@oas-ui/*` 导入，按各包 `package.json#exports` 精确/通配映射到构建产物并校验目标存在；新增公开入口或改 exports 映射后必须通过。`pnpm build` 已串联该检查，CI/发布不会漏检。
 - 演示：`pnpm dev`（predev 先跑 ui build 保证 dist 完整，再并行起 core/i18n/icons/ui 的 watch 构建 + Vitepress dev，固定 5175 端口 strictPort，被占即报错不自增；dev 与生产共用 `packages/*/dist`，改组件源码 → watch 构建更新 dist → dev server 自动 full reload，无需重启/清缓存）
+- **文档边界**：`pnpm docs:check`（ROADMAP 索引行长度/状态三值/必带链接/锚点可解析 + PRD 二级标题不重名 + 版本段与 CHANGELOG 对齐），见下方「三层文档边界门禁」
 - **提交纪律**：涉及组件/样式/Shadow DOM 的改动，提交前必跑 `pnpm build`（happy-dom 与 vue-tsc 均抓不到 scoped CSS 语法错误，只有真实构建能抓）
 
 ### 未引用内部导出报告（报告型，不阻断）
@@ -128,6 +129,10 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 ### md 代码块编译门禁（CI 强制）
 
 `pnpm check:md-code`（自测 `pnpm check:md-code --self-test`，脚本 `scripts/check-md-code.mjs`，`ci.yml` 紧接 `check:md-anchors` 之后）把 `packages/docs/docs/**/*.md` 里的 ts 代码块真编译一遍。**为什么**：配方代码从不参与构建，写错的类型、拼错的导出名、strict 模式下的空值疏漏都能长期潜伏（T16 评审实证：一段配方类型写错，两轮评审都没人发现，读者复制即踩坑）。**编译模型**：① **一块一编译单元**——同页相邻片段经常各自 `const source = …`、各自 `import type { TablePlugin }`，拼成一页只会互撞出 Duplicate identifier 噪声，淹没真错误；② **跨块引用靠补前置声明**——同页别处 import 进来的名字按原 import 语句补到本块顶部（保留真类型，不降级 any），同页别处的局部声明补 `declare let X: any`，且只补「本块真的引用了」的名字（否则同页一处坏 import 会污染整页报错）；③ 每单元补 `export {}` 成独立模块（片段里的顶层 await 才合法）。**严格度**：直接读 `tsconfig.base.json`（strict + noUncheckedIndexedAccess + DOM lib + Bundler resolution；不复制一份会漂移的配置），唯一放宽项是 `noImplicitAny: false`——片段的回调参数类型来自宿主上下文（demo 元素、宿主数组一律 any），保留它只会逼所有片段补注解或整块 opt-out，性价比为负。**宿主上下文**：`scripts/md-code-stubs/host-context.d.ts` 集中声明宿主自备的名字（demo 元素引用、宿主数据与业务 helper、框架 helper），**本库自己的 API 一律靠 import 解析真类型，不许塞进去**（塞进去等于关掉对该 API 的检查）；第三方运行时依赖按需补 `declare module` stub（当前只有 `xlsx`；`@oas-ui/theme` 是 CSS 入口，补空模块声明解 TS2882）；workspace 内的真包（`@oas-ui/ssr`，docs 站没安装）用 `paths` 指到 dist 声明，而不是写 stub 假装。**opt-out**：围栏 meta 加 `no-check`（即 info 行写 `ts no-check`）只跳过本块，且必须在块上方用 HTML 注释写明原因。选这个写法而不是 `ts:no-check` 或 HTML 注释标记整块：VitePress 的 lang 正则只取到第一个空白，meta 不参与语法高亮（块仍是 TS 高亮）；令牌写错（`no-chek`）会退回「照常编译」→ 门禁变红，错误方向是更严格而不是静默放过；`ts:xxx` 这类写法会因 lang 不匹配被静默漏检，脚本显式报错并给指引。**报错格式**：`<md 路径>:<行号> 块 #<页内 ts 块序号>（单元第 N 行）→ TSxxxx: 明细`；`--list-opt-out` 列出全部豁免块（审「这些豁免该不该回头修」用）。**边界**：`tsx` 块不编译（需要独立 jsx 配置与 React 类型）；workspace 包的 d.ts 来自 `pnpm build`，本门禁必须排在 build 之后；tsc 非零退出却无可解析诊断（配置错/崩溃）按失败处理（fail closed）。
+
+### 三层文档边界门禁（CI 强制）
+
+`pnpm docs:check`（自测 `pnpm docs:test`，脚本 `scripts/docs-sync/check.mjs`，`ci.yml` 紧随 `check:md-code` 之后）。**为什么**：三层文档各自回答不同问题——ROADMAP 答「哪一版有哪些批」（索引层，必须可扫读）、PRD 答「要什么行为 / 怎么算完成」（需求层，承载契约与验收）、CHANGELOG 答「发了什么 / 哪个提交」（事实层，只追加）。边界不靠人记：本批实测出四种侵蚀——① ROADMAP 内容列中位数 129 字、274 行里 230 行超 60 字、最长一行 3243 字（把 PRD 的契约抄了一遍）；② PRD 出现三条完全相同的二级标题（追加时手误，人眼扫不出来）；③ 6 项交付在 ROADMAP 有行、PRD 无段（有摘要无契约，验收标准无处可查）；④ 1 项（组合件准入三门槛）有 PRD 段、ROADMAP 无行。**规则**：R1 内容列 ≤ 60 字（索引表按「标题 + 状态 + 链接」组织，单句上限约 25 词，中文等义 40–60 字）；R2 状态列以 `✅` / `🚧` / `📋` 开头（三值即全部语义，自由文本必然腐化；emoji 是代理对，按码点取首字符）；R3 每行必须链到 PRD 或 CHANGELOG（「有摘要无契约」的解药，目标白名单防逃逸到任意文件）；R4 链接锚点必须能按 GitHub slug 解析（标题一改，锚点即红灯——脚本自带 `scripts/docs-sync/slug.mjs`，可测纯函数，代码围栏内的 `#` 不算标题）；R5 PRD 二级标题不得重名（三级以下的「功能定义 / 验收」在不同批里重复属正常结构，不在此列）；R6 ROADMAP → CHANGELOG 全量双向（ROADMAP 不得凭空记版本）+ CHANGELOG 最新版本必须有 ROADMAP 章节（旧补丁版允许归档进汇总章节，`v1.x 规划` / `版本规划` 即此形态）。**链接语义**：已发布行链 CHANGELOG 版本段（交付事实），未发布行链 PRD 需求段（契约与验收）——索引层随手点开即落到对应层，不在索引里复述。**量化现状**：50 章节 / 274 批行 / 0 违规；内容列从平均 308 字降到 ≤60 字，全部 274 行均可扫读。**新增批次的义务**：先写 PRD 段（含边界/不做项/验收）→ ROADMAP 一行范围 + 链接 → CHANGELOG 交付事实；三处状态只允许 CHANGELOG 写「已交付」，ROADMAP 只写进度三值。
 
 ### 性能基准（vision §5.8 性能领先）
 
