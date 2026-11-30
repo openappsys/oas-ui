@@ -330,4 +330,16 @@ describe('injectDemoBlockSource：全站不变量', () => {
     // 扫描器逻辑被改坏（漏注成百上千）时必触发
     expect(injected, '全站 source 注入总量地板（当前 5448）').toBeGreaterThan(5000)
   })
+
+  it('含 <DemoBlock 的 md 文件必须至少注入 1 个 source（逐文件零漏注，当前 0 反例）', () => {
+    const docsDir = resolve(__dirname, 'docs')
+    const misses: string[] = []
+    for (const file of collectMarkdownFiles(docsDir)) {
+      const src = readFileSync(file, 'utf8')
+      if (!src.includes('<DemoBlock')) continue
+      const out = injectDemoBlockSource(src)
+      if (!/\ssource="[A-Za-z0-9+/=]+"/.test(out)) misses.push(file)
+    }
+    expect(misses, `含 DemoBlock 但零注入的页面：${misses.join(', ')}`).toEqual([])
+  })
 })

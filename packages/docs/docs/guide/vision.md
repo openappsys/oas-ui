@@ -27,7 +27,7 @@ description: "基础：一套框架无关、独立可用、TypeScript 优先的�
 | 国际化     | 框架无关 locale registry（不依赖 vue-i18n/react-intl）、语言包 tree-shakable、Intl.* 格式化、RTL 支持 |
 | 移动端     | 触屏/窄屏适配：触控目标、bottom-sheet 移动承载、浮层视口适配——任何设备开箱可用                        |
 | 双向书写   | RTL 全组件逻辑方向化（定位引擎镜像 + CSS 逻辑属性 + 方向敏感行为）+ 全量视觉审计常态化                |
-| 服务端渲染 | DSD 快照直出 + 真水合（shadow 复用零闪动）+ 框架集成（Nuxt/Next）——SSR 开箱即用                       |
+| 服务端渲染 | DSD 快照直出 + 真水合（shadow 复用零闪动）+ 框架集成（Nuxt/Next 适配层 + 四接法口径）——SSR 可行路径清晰                       |
 | 发布       | 语义化版本、文档站、demo、变更日志、可 tree-shaking                                                   |
 
 ## 设计原则
