@@ -3170,6 +3170,7 @@ Plugins use the property channel (plugin objects contain functions and cannot be
 | Cleanup | `api.onCleanup` callbacks run LIFO first, then the function returned by setup; throws are swallowed with one devWarn |
 | Disconnect / reconnect | Full cleanup on disconnect (reverse plugin order); setup again on reconnect. An `onCleanup` registered asynchronously after disconnect never runs (records were cleared) — do not register cleanup callbacks after disconnect |
 | Empty array / unset | Zero runtime cost (the host API is built lazily) |
+| `data` / attribute change triggering a full re-render | Does **not** re-run setup / cleanup (plugin lifecycle only follows `plugins` array diffs and disconnect/reconnect) — plugins must not cache row DOM references (stale after a full re-render) |
 | Reading `plugins` | Returns a copy: in-place `push` / `splice` does not trigger a diff (silently ignored) — assign a new array instead |
 
 > The same plugin object may be shared by several table instances, so **do not keep instance state outside `setup`**; use a factory that creates a fresh object per instance (see the factory pattern below).
