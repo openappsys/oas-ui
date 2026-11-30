@@ -119,6 +119,21 @@ test('R7：单元格内 ** 与反引号必须成对（半个标记会破坏整�
   assert.equal(ok.errors.length, 0)
 })
 
+test('R8：同一版本只能有一个章节（批次应为 ### 子章节）', () => {
+  const dup = run(roadmap(RM_ROW, '## v2.6.9（一）\n\n## v2.6.9（二）'), PRD_OK, '## [未发布]\n')
+  assert.ok(dup.errors.some((e) => e.rule === 'R8' && e.message.includes('2.6.9')))
+  const ok = run(roadmap(RM_ROW, '## v2.6.9\n\n### 批一\n\n## v2.6.8'), PRD_OK, '## [未发布]\n')
+  assert.equal(ok.errors.filter((e) => e.rule === 'R8').length, 0)
+})
+
+test('R9：版本章节日期必须与 CHANGELOG 一致', () => {
+  const cl = '## [2.6.9] - 2026-11-26\n\n- 条目\n'
+  const bad = run(roadmap(RM_ROW, '## v2.6.9（2026-11-27）'), PRD_OK, cl)
+  assert.ok(bad.errors.some((e) => e.rule === 'R9'))
+  const good = run(roadmap(RM_ROW, '## v2.6.9（2026-11-26）'), PRD_OK, cl)
+  assert.equal(good.errors.length, 0)
+})
+
 test('表头与分隔行不参与校验', () => {
   const res = run(roadmap(RM_ROW))
   assert.equal(res.stats.rows, 1)
