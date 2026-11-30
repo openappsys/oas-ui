@@ -681,6 +681,7 @@
       "size": "尺寸档位：`small`（紧凑 padding、标题降档）/ `medium`（默认）",
       "density": "密度档位：`default`（默认）/ `compact`（内边距与分区间距同时收紧，比 `size=\"small\"` 更紧，适合信息密集型场景；与 `size` 正交，可叠加）",
       "variant": "形态：`outlined`（默认，带描边）/ `borderless`（无边框嵌入形态）",
+      "type": "语义状态：`success` / `warning` / `danger` / `info`——语义色 6% 混底 + 语义色描边（随 light/dark/high-contrast 主题自动换值）；与 `variant`/`density`/`orientation`/`selectable` 正交可叠加，选中态（`selectable` + `selected`）的 primary 描边优先；非法值按缺席处理（neutral）；缺省为中性卡。语义不由颜色单独承载，请配合标题/图标/文案表达",
       "header-bordered": "头部分割线（默认 true；`\"false\"` 关闭）",
       "shadow": "阴影三态：`none` / `hover`（悬停浮起）/ `always`（常显）；`hoverable` 映射 `hover`，显式 shadow 优先",
       "description": "Meta 副文（title 下方弱化小字；与 description 插槽双通道，slot 优先）",
