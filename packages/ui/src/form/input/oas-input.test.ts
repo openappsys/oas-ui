@@ -2071,4 +2071,16 @@ describe('OASInput formatter 预设 credit-card（纯表现层卡号格式化）
     el.removeAttribute('formatter')
     expect(el.hasAttribute('data-brand')).toBe(false)
   })
+
+  it('清除按钮后重新键入：镜像同步清空（首键不被旧显示基线带偏）', () => {
+    const el = mount({ formatter: 'credit-card', clearable: '' })
+    typeAt(el, '42424242')
+    expect(input(el).value).toBe('4242 4242')
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.clear-btn')!.click()
+    expect(input(el).value).toBe('')
+    typeAt(el, '4')
+    expect(input(el).value).toBe('4')
+    typeAt(el, '242')
+    expect(input(el).value).toBe('4242')
+  })
 })
