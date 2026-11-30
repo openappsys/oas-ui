@@ -130,6 +130,18 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 `renderSignature()` 每次 update 全量读取 `data` 属性（24.3M UTF-16 码元，堆驻留 ≈48.6 MB）并常驻两份字符串：仅切换 selected
 单次交互 9.7ms@1× / 79.4ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
 
+## 未发布：基础表单能力三件（issue #2，v2.7.0）
+
+**背景**：issue #2 指出基础件缺口（国家选择/手机号校验/信用卡输入）。决策三件全做，形态各得其所（三者在一等公民组件库中均无独立组件先例，正确形态是规则/配方/表现层预设）。
+
+**① 手机号/邮箱内置校验规则（oas-form）**：`rules` 新增 `phone` / `email` 预设（与 required/minLength/maxLength/pattern/validator 同层），phone 默认中国大陆手机号段（`1[3-9]\d{9}`），email 走实用 RFC 子集；文案走 i18n（16 语言）；可被同名字段级自定义 message 覆盖。
+
+**② 信用卡格式化预设（oas-input）**：`formatter` 预设 `credit-card`——卡号分组（4-4-4-4，Amex 4-6-5）、Luhn 校验（`validate` 联动或独立 `luhn` 规则）、卡品牌识别（visa/mastercard/amex/unionpay/jcb/diners，图标走 icons 注册表）。**合规边界**：纯表现层，不存储/传输/记录卡号；文档显著声明「不使你 PCI 合规，真实收款走支付 SDK」。
+
+**③ 国家选择配方（文档）**：oas-select filterable + 分组承载；国旗走 icons 注册表宿主自注册（emoji 区域指示符或宿主 SVG）；国名 zh/en 数据示例；明确「缺的是数据不是组件」的口径。
+
+**验收**：①② 组件级（单测 + e2e + i18n + api:scan + zh/en 文档 demo）；③ 文档级（配方页 + 可交互 demo + check:md-code）。
+
 ## 未发布：组合组件准入三门槛（issue #2 方向决策）
 
 **背景**：issue #2 批评 oas-address 这类「多组件组合体」应是模板/recipe 而非组件。校准结论：组合件一等公民仅存在于移动端电商品类，桌面综合组件库均无此形态；其建议的基础件（国家选择/手机号/信用卡输入）在通行组件库中亦非一等公民组件（多为 demo 或专业 SDK 领域）。决策：**oas-address 保留并定位收口**，不下线、不拆件（v2.6.9 刚交付，下线即自否，且 breaking）。
