@@ -522,6 +522,8 @@ onMounted(() => {
 - **光标**：键入、中间插入、中间删除、粘贴都按「数字位」还原光标，分组空格不会让光标跳乱；退格/删除落在分隔符上时删掉相邻数字（按键不会「空转」）
 - **值语义**：`el.value` / `oas-input` / `oas-change` / FormData 均为**去分组空格的纯数字序列**（显示值只在 shadow 内层 input）
 
+宿主框架（React 19 / Vue）对已存在的实例属性走 property 写入，因此 `el.formatter = 'credit-card'` 这类字符串同样按预设名生效（置空字符串即移除预设）。
+
 组件不内置校验系统：Luhn 校验以纯函数 `luhnCheck()` 导出（`@oas-ui/ui/form/input`），与 `oas-form` 的 `validator` 规则组合即可：
 
 ```ts
@@ -597,7 +599,7 @@ form.rules = {
 | `count-position` | 字数计数位置：`outside`（默认，框外）/ `inside`（输入区内右侧） | `string` | — |
 | `disabled` | 禁用 | `boolean` | — |
 | `enterkeyhint` | 透传内层原生 input 的移动虚拟键盘回车键形态（如 search/send/go） | — | — |
-| `formatter` | 格式化预设名（attribute 通道，目前支持 `credit-card`：卡号分组 + 品牌识别 + maxlength 联动，纯表现层不存储卡号）；函数型自定义格式化仍走 `el.formatter = fn` property 通道，两者同设时 property 优先 | `((value: string) => string) \| null` | — |
+| `formatter` | 格式化预设名（attribute 通道，目前支持 `credit-card`：卡号分组 + 品牌识别 + maxlength 联动，纯表现层不存储卡号）；函数型自定义格式化仍走 `el.formatter = fn` property 通道，两者同设时 property 优先 | `((value: string) => string) \| string \| null` | — |
 | `hint` | 输入框下方常驻静态提示文案（aria-describedby 关联，独立于校验错误） | `string` | — |
 | `inputmode` | 透传内层原生 input 的移动虚拟键盘类型 | — | — |
 | `label` | 可访问名称（`aria-label` 来源，未设时回退 `placeholder` → 内置文案「输入框」） | — | — |

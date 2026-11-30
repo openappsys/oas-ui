@@ -443,3 +443,25 @@ test('input formatter=credit-card × oas-form：Luhn 规则组合（校验失败
   await expect(page.locator('#input-card-form-output')).toContainText('oas-submit')
   await expect(page.locator('#input-card-form-output')).toContainText('4242424242424242')
 })
+
+test('input formatter=credit-card：property 字符串通道（宿主框架 patchProp 路径）同样生效', async ({ page }) => {
+  await page.goto('/components/input.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-input')
+  const host = page.locator('#input-card')
+  await host.evaluate((el) => {
+    el.removeAttribute('formatter')
+    ;(el as HTMLElement & { formatter: string }).formatter = 'credit-card'
+  })
+  const inner = host.locator('input')
+  await inner.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Delete')
+  await page.keyboard.type('42424242')
+  await expect(inner).toHaveValue('4242 4242')
+  expect(await host.getAttribute('formatter')).toBe('credit-card')
+  // 恢复页面初始状态（后续用例依赖 attribute 通道）
+  await host.evaluate((el) => {
+    ;(el as HTMLElement & { formatter: string }).formatter = ''
+    el.setAttribute('formatter', 'credit-card')
+  })
+})
