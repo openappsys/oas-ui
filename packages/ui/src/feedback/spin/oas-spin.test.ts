@@ -358,6 +358,29 @@ describe('OASSpin size 任意值', () => {
     expect(indicator.style.width).toBe('calc(100% - 8px)')
   })
 
+  it('含百分比的尺寸走 aspect-ratio 保持正圆（height 百分比在 auto 高度宿主下不可解析）', () => {
+    const el = new OASSpin()
+    el.setAttribute('size', 'calc(100% - 8px)')
+    document.body.appendChild(el)
+    const indicator = el.shadowRoot!.querySelector<HTMLElement>('[part="indicator"]')!
+    expect(indicator.style.width).toBe('calc(100% - 8px)')
+    // height 置 auto 覆盖样式表定高，aspect-ratio 才能生效；data-fluid 让 .body 撑满宿主给 % 确定基准
+    expect(indicator.style.height).toBe('auto')
+    expect(indicator.style.getPropertyValue('aspect-ratio')).toBe('1 / 1')
+    expect(el.hasAttribute('data-fluid')).toBe(true)
+    // 绝对值维持显式 height 旧契约、不设 aspect-ratio / data-fluid
+    el.setAttribute('size', '28')
+    expect(indicator.style.height).toBe('28px')
+    expect(indicator.style.getPropertyValue('aspect-ratio')).toBe('')
+    expect(el.hasAttribute('data-fluid')).toBe(false)
+    // % 值切回档位：aspect-ratio 与 data-fluid 一并清除
+    el.setAttribute('size', 'calc(100% - 8px)')
+    expect(el.hasAttribute('data-fluid')).toBe(true)
+    el.setAttribute('size', 'large')
+    expect(indicator.style.getPropertyValue('aspect-ratio')).toBe('')
+    expect(el.hasAttribute('data-fluid')).toBe(false)
+  })
+
   it('非法值回落 medium 并 console.warn（同值只警一次）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = new OASSpin()
