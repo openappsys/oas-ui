@@ -348,3 +348,98 @@ test('input 块级 addon：block-start/end 整行分发 + outside 计数挂入 b
   const innerValue = await host.evaluate((el) => (el.shadowRoot!.querySelector('input') as HTMLInputElement).value)
   expect(innerValue, '按钮应已清空输入').toBe('')
 })
+
+// ---- formatter 预设 credit-card（v2.7.0 基础表单能力②）：真实浏览器光标与感知断言 ----
+
+test('input formatter=credit-card：真实键入分组 + 中间插入/分隔符退格光标不跳乱', async ({ page }) => {
+  await page.goto('/components/input.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#input-card')
+  const host = page.locator('#input-card')
+  await host.scrollIntoViewIfNeeded()
+  const inner = host.locator('input')
+  await inner.click()
+  // 清空初始态（演示位可能残留上一次值）
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Delete')
+
+  // 真实逐键输入 16 位 → 4-4-4-4 分组、光标停在末尾
+  await page.keyboard.type('4242424242424242')
+  await expect(inner).toHaveValue('4242 4242 4242 4242')
+  const caretAtEnd = await inner.evaluate((el: HTMLInputElement) => el.selectionStart)
+  expect(caretAtEnd, '满额后光标在显示值末尾').toBe(19)
+  // maxlength 联动（19 字符含空格）：满额后继续键入被浏览器挡住，不会溢出到 20 位
+  await page.keyboard.type('9')
+  await expect(inner).toHaveValue('4242 4242 4242 4242')
+
+  // 清空后重来 12 位，验中间插入（满额时浏览器会直接拒绝插入，测不出光标逻辑）
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Delete')
+  await page.keyboard.type('424242424242')
+  await expect(inner).toHaveValue('4242 4242 4242')
+
+  // 中间插入：光标放在第 4 个数字之后（分组空格之前），键入 9 → 数字落在空位前、光标跟到新数字后
+  await inner.evaluate((el: HTMLInputElement) => el.setSelectionRange(4, 4))
+  await page.keyboard.type('9')
+  await expect(inner).toHaveValue('4242 9424 2424 2')
+  const caretAfterInsert = await inner.evaluate((el: HTMLInputElement) => el.selectionStart)
+  expect(caretAfterInsert, '中间插入后光标紧跟新数字（不跳到行尾/不退回空格前）').toBe(6)
+
+  // 分隔符上的退格：光标放在「4242 |9424…」的空格之后，退格应删掉分隔符前的数字（按键不空转）
+  await inner.evaluate((el: HTMLInputElement) => el.setSelectionRange(5, 5))
+  await page.keyboard.press('Backspace')
+  await expect(inner).toHaveValue('4249 4242 4242')
+  const caretAfterDelete = await inner.evaluate((el: HTMLInputElement) => el.selectionStart)
+  expect(caretAfterDelete, '分隔符退格后光标落在被删数字处').toBe(3)
+
+  // 值语义：宿主读到的始终是纯数字序列
+  const raw = await host.evaluate((el: HTMLElement & { value: string }) => el.value)
+  expect(raw).toBe('424942424242')
+})
+
+test('input formatter=credit-card：品牌识别 + Luhn 反馈在 demo 里可见（图文反馈，非仅 console）', async ({ page }) => {
+  await page.goto('/components/input.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#input-card')
+  const host = page.locator('#input-card')
+  await host.scrollIntoViewIfNeeded()
+  await host.locator('input').click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Delete')
+  await page.keyboard.type('378282246310005')
+  // Amex 4-6-5 分组 + 品牌镜像 + 品牌图标（@oas-ui/icons 注册表内置通用图形）
+  await expect(host.locator('input')).toHaveValue('3782 822463 10005')
+  const brand = await host.evaluate((el) => ({
+    attr: el.getAttribute('data-brand'),
+    iconVisible: !(el.shadowRoot!.querySelector('[part="suffix-icon"]') as HTMLElement).hidden,
+    iconSvg: el.shadowRoot!.querySelector('[part="suffix-icon"] svg') !== null,
+  }))
+  expect(brand.attr).toBe('amex')
+  expect(brand.iconVisible, '品牌图标可见').toBe(true)
+  expect(brand.iconSvg, '品牌图标以内联 SVG 渲染').toBe(true)
+  // demo 回显：品牌名 + 位数 + Luhn 结论
+  await expect(page.locator('#input-card-output')).toContainText('American Express')
+  await expect(page.locator('#input-card-output')).toContainText('Luhn 通过')
+  // 改成校验位错误的号 → Luhn 未通过（可见反馈翻转）
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('6')
+  await expect(page.locator('#input-card-output')).toContainText('Luhn 未通过')
+})
+
+test('input formatter=credit-card × oas-form：Luhn 规则组合（校验失败文案可见、改对后提交成功）', async ({ page }) => {
+  await page.goto('/components/input.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#input-card-form oas-input')
+  const form = page.locator('#input-card-form')
+  await form.scrollIntoViewIfNeeded()
+  const inner = form.locator('oas-input input')
+  await inner.click()
+  await page.keyboard.type('4242424242424241') // 校验位错误
+  await page.locator('#input-card-form oas-button button').click()
+  await expect(page.locator('#input-card-form-output')).toContainText('oas-validate-fail')
+  await expect(page.locator('#input-card-form-output')).toContainText('卡号校验未通过')
+  // 改成合法卡号 → 提交通过，载荷是纯数字序列
+  await inner.click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type('4242424242424242')
+  await page.locator('#input-card-form oas-button button').click()
+  await expect(page.locator('#input-card-form-output')).toContainText('oas-submit')
+  await expect(page.locator('#input-card-form-output')).toContainText('4242424242424242')
+})

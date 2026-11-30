@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASInput } from './index.js'
+import { registerIcon } from '@oas-ui/icons/runtime'
 import '../../framework/config-provider/index.js'
 
 function mount(attrs: Record<string, string> = {}): OASInput {
@@ -1744,5 +1745,317 @@ describe('OASInput 块级 addon（slot=block-start / block-end）', () => {
     const count = el.shadowRoot!.querySelector<HTMLElement>('.count')!
     expect(count.closest('[part="block-end"]')).toBeNull()
     expect(count.hasAttribute('data-in-block')).toBe(false)
+  })
+})
+
+describe('OASInput formatter 预设 credit-card（纯表现层卡号格式化）', () => {
+  /** 在光标处逐字符键入（模拟真实键盘：先插字符并落光标，再派发 input） */
+  function typeAt(el: OASInput, text: string): void {
+    const i = input(el)
+    for (const ch of Array.from(text)) {
+      const pos = i.selectionStart ?? i.value.length
+      i.value = i.value.slice(0, pos) + ch + i.value.slice(pos)
+      i.setSelectionRange(pos + 1, pos + 1)
+      i.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  }
+
+  /** 模拟按键：先派发 keydown（可被组件接管），未被接管时执行浏览器默认删除 + input */
+  function pressKey(el: OASInput, key: 'Backspace' | 'Delete'): boolean {
+    const i = input(el)
+    const pos = i.selectionStart ?? i.value.length
+    const notPrevented = i.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    if (!notPrevented) return true
+    if (key === 'Backspace' && pos > 0) i.value = i.value.slice(0, pos - 1) + i.value.slice(pos)
+    if (key === 'Delete' && pos < i.value.length) i.value = i.value.slice(0, pos) + i.value.slice(pos + 1)
+    const next = key === 'Backspace' ? Math.max(0, pos - 1) : pos
+    i.setSelectionRange(next, next)
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+    return false
+  }
+
+  /** 模拟粘贴：在光标处一次性插入文本 + input */
+  function paste(el: OASInput, text: string): void {
+    const i = input(el)
+    const pos = i.selectionStart ?? i.value.length
+    i.value = i.value.slice(0, pos) + text + i.value.slice(pos)
+    const next = pos + text.length
+    i.setSelectionRange(next, next)
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  /** 光标移到显示值中「第 n 个数字之后」 */
+  function caretAfterDigits(el: OASInput, n: number): void {
+    const i = input(el)
+    let seen = 0
+    let pos = 0
+    while (pos < i.value.length && seen < n) {
+      if (i.value[pos]! >= '0' && i.value[pos]! <= '9') seen++
+      pos++
+    }
+    i.setSelectionRange(pos, pos)
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('formatter 进入 observedAttributes（attribute 通道承载预设名）', () => {
+    expect(OASInput.observedAttributes).toContain('formatter')
+  })
+
+  it('逐键键入 16 位：分组 4-4-4-4，光标停在末尾', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '4242424242424242')
+    const i = input(el)
+    expect(i.value).toBe('4242 4242 4242 4242')
+    expect(i.selectionStart).toBe(19)
+    expect(i.selectionEnd).toBe(19)
+  })
+
+  it('Amex 前缀切换分组：34/37 起按 4-6-5（与通用 4-4-4-4 同时存在于一个字段）', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '378282246310005')
+    expect(input(el).value).toBe('3782 822463 10005')
+    // 换成 4 开头继续键入 → 立刻回到 4-4-4-4（同一字段内模板随品牌切换）
+    const el2 = mount({ formatter: 'credit-card' })
+    typeAt(el2, '4242424242')
+    expect(input(el2).value).toBe('4242 4242 42')
+  })
+
+  it('19 位卡（62 unionpay 前缀）按 4-4-4-4-3 分组，maxlength 联动 23', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '6212345678901234567')
+    const i = input(el)
+    expect(i.value).toBe('6212 3456 7890 1234 567')
+    expect(i.getAttribute('maxlength')).toBe('23')
+  })
+
+  it('maxlength 联动：通用 16 位 → 19（含 3 空格）；Amex 15 位 → 17', () => {
+    const generic = mount({ formatter: 'credit-card' })
+    expect(input(generic).getAttribute('maxlength')).toBe('19')
+    const amex = mount({ formatter: 'credit-card' })
+    typeAt(amex, '37')
+    expect(input(amex).getAttribute('maxlength')).toBe('17')
+  })
+
+  it('宿主显式 maxlength 优先于预设联动', () => {
+    const el = mount({ formatter: 'credit-card', maxlength: '24' })
+    expect(input(el).getAttribute('maxlength')).toBe('24')
+  })
+
+  it('中间插入数字：光标不跳乱（落在新数字之后，分组空格自动补位）', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '42424242')
+    expect(input(el).value).toBe('4242 4242')
+    caretAfterDigits(el, 4)
+    expect(input(el).selectionStart).toBe(4)
+    typeAt(el, '9')
+    const i = input(el)
+    expect(i.value).toBe('4242 9424 2')
+    expect(i.selectionStart).toBe(6)
+  })
+
+  it('中间删除数字：光标落在删除位（不因分组空格位移而漂移）', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '42424242')
+    caretAfterDigits(el, 6)
+    expect(input(el).selectionStart).toBe(7)
+    pressKey(el, 'Backspace')
+    const i = input(el)
+    expect(i.value).toBe('4242 442')
+    expect(i.selectionStart).toBe(6)
+  })
+
+  it('退格落在分组空格上：删除分隔符前的数字（按键不「空转」），光标跟随', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '42424242')
+    // 光标在「4242 |4242」的分隔符之后
+    input(el).setSelectionRange(5, 5)
+    const handled = pressKey(el, 'Backspace')
+    const i = input(el)
+    expect(handled, '组件应接管退格（preventDefault）').toBe(true)
+    expect(i.value).toBe('4244 242')
+    expect(i.selectionStart).toBe(3)
+  })
+
+  it('Delete 落在分组空格上：删除分隔符后的数字', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '42424242')
+    input(el).setSelectionRange(4, 4)
+    const handled = pressKey(el, 'Delete')
+    const i = input(el)
+    expect(handled).toBe(true)
+    expect(i.value).toBe('4242 242')
+    expect(i.selectionStart).toBe(4)
+  })
+
+  it('粘贴带空格/连字符的卡号：清洗后重排分组', () => {
+    const el = mount({ formatter: 'credit-card' })
+    paste(el, '4242-4242 4242-4242')
+    expect(input(el).value).toBe('4242 4242 4242 4242')
+  })
+
+  it('粘贴全角数字：归一为半角后分组', () => {
+    const el = mount({ formatter: 'credit-card' })
+    paste(el, '４２４２　４２４２')
+    expect(input(el).value).toBe('4242 4242')
+  })
+
+  it('粘贴超长 / 含非数字字符：按品牌上限裁剪并过滤', () => {
+    const el = mount({ formatter: 'credit-card' })
+    paste(el, '4242 4242 4242 4242 9999')
+    expect(input(el).value).toBe('4242 4242 4242 4242')
+    const el2 = mount({ formatter: 'credit-card' })
+    paste(el2, '42a4b2#4242')
+    expect(input(el2).value).toBe('4242 4242')
+  })
+
+  it('满额后继续键入不再增长（数字位上限）', () => {
+    const el = mount({ formatter: 'credit-card' })
+    paste(el, '378282246310005')
+    typeAt(el, '9')
+    expect(input(el).value).toBe('3782 822463 10005')
+  })
+
+  it('值语义：oas-input / oas-change / value property 均为去分组数字序列', () => {
+    const el = mount({ formatter: 'credit-card' })
+    const events: unknown[] = []
+    el.addEventListener('oas-input', (e: Event) => events.push((e as CustomEvent).detail))
+    el.addEventListener('oas-change', (e: Event) => events.push((e as CustomEvent).detail))
+    typeAt(el, '4242424242424242')
+    expect(events.at(-1)).toEqual({ value: '4242424242424242' })
+    expect(el.value).toBe('4242424242424242')
+    input(el).dispatchEvent(new Event('blur', { bubbles: true }))
+    expect(events.at(-1)).toEqual({ value: '4242424242424242' })
+  })
+
+  it('FormData 提交值为数字序列（setFormValue 口径）', () => {
+    const el = mount({ formatter: 'credit-card', name: 'card' })
+    const fake = { setFormValue: vi.fn(), setValidity: vi.fn(), labels: null, form: null }
+    ;(el as unknown as { internals_: unknown }).internals_ = fake
+    typeAt(el, '4242 4242 4242 4242')
+    expect(fake.setFormValue).toHaveBeenLastCalledWith('4242424242424242')
+  })
+
+  it('受控 value 写入：解释为数字序列并按分组显示', () => {
+    const el = mount({ formatter: 'credit-card' })
+    el.setAttribute('value', '378282246310005')
+    expect(input(el).value).toBe('3782 822463 10005')
+    el.setAttribute('value', '4242 4242 4242 4242')
+    expect(input(el).value).toBe('4242 4242 4242 4242')
+    expect(el.value).toBe('4242424242424242')
+  })
+
+  it('移除 formatter 属性：显示回数字序列（不留分组空格）', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '4242424242')
+    expect(input(el).value).toBe('4242 4242 42')
+    el.removeAttribute('formatter')
+    expect(input(el).value).toBe('4242424242')
+  })
+
+  it('非法 formatter 值：告警一次且不做任何格式化', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ formatter: 'no-such-preset' })
+      typeAt(el, '4242424242')
+      expect(input(el).value).toBe('4242424242')
+      el.setAttribute('formatter', 'no-such-preset-2')
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('formatter'))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('formatter property（函数）优先于预设：自定义格式化接管显示', () => {
+    const el = mount({ formatter: 'credit-card' })
+    el.formatter = (v) => `#${v}#`
+    const i = input(el)
+    i.value = '4242'
+    i.setSelectionRange(4, 4)
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(i.value).toBe('#4242#')
+    el.formatter = null
+    expect(i.value).toBe('4242')
+  })
+
+  it('mask 与 formatter 预设互斥：mask 优先（预设不生效、品牌不识别）', () => {
+    // 互斥告警是模块级去重（同控件告警惯例），本文件已由 mask 用例触发过，此处只断言行为
+    const el = mount({ formatter: 'credit-card', mask: '###-####' })
+    typeAt(el, '1234')
+    expect(input(el).value).toBe('123-4')
+    expect(el.hasAttribute('data-brand')).toBe(false)
+  })
+
+  it('品牌镜像：data-brand 随前缀切换；品牌图标走 icons 注册表（可被宿主覆盖）', () => {
+    registerIcon('credit-card-visa', '<rect x="1" y="1" width="14" height="14" fill="currentColor"/>')
+    try {
+      const el = mount({ formatter: 'credit-card' })
+      expect(el.hasAttribute('data-brand')).toBe(false)
+      typeAt(el, '4')
+      expect(el.getAttribute('data-brand')).toBe('visa')
+      const icon = el.shadowRoot!.querySelector<HTMLElement>('[part="suffix-icon"]')!
+      expect(icon.hidden).toBe(false)
+      expect(icon.innerHTML).toContain('<rect')
+      typeAt(el, '24')
+      expect(el.getAttribute('data-brand')).toBe('visa')
+      // 换成 34 → amex（品牌图标重绘）
+      const amex = mount({ formatter: 'credit-card' })
+      typeAt(amex, '34')
+      expect(amex.getAttribute('data-brand')).toBe('amex')
+    } finally {
+      // 运行时注册表是全局单例：清理本次注册，避免污染其他用例
+      ;(
+        globalThis as unknown as { __oas_icon_runtime_v1__?: { custom: Map<string, string> } }
+      ).__oas_icon_runtime_v1__?.custom.delete('credit-card-visa')
+    }
+  })
+
+  it('宿主 suffix-icon 优先：品牌图标让位，但 data-brand 仍可读出', () => {
+    registerIcon('credit-card-amex', '<rect x="2" y="2" width="12" height="12" fill="currentColor"/>')
+    try {
+      const el = mount({ formatter: 'credit-card', 'suffix-icon': 'eye' })
+      typeAt(el, '37')
+      const icon = el.shadowRoot!.querySelector<HTMLElement>('[part="suffix-icon"]')!
+      // eye 图标的路径片段在、品牌标识（注册的 rect 假图标）不在 → 宿主通道优先
+      expect(icon.innerHTML).toContain('A4.8 4.8')
+      expect(icon.innerHTML).not.toContain('<rect')
+      expect(el.getAttribute('data-brand')).toBe('amex')
+    } finally {
+      ;(
+        globalThis as unknown as { __oas_icon_runtime_v1__?: { custom: Map<string, string> } }
+      ).__oas_icon_runtime_v1__?.custom.delete('credit-card-amex')
+    }
+  })
+
+  it('readonly 时不接管退格（键盘交给浏览器）', () => {
+    const el = mount({ formatter: 'credit-card', readonly: '' })
+    typeAt(el, '42424242')
+    input(el).setSelectionRange(5, 5)
+    expect(pressKey(el, 'Backspace'), 'readonly 时组件不拦截退格').toBe(false)
+  })
+
+  it('输入法组字中不重排（不打断 IME），组字结束后统一清洗归一', () => {
+    const el = mount({ formatter: 'credit-card' })
+    const i = input(el)
+    i.value = '４２４２'
+    i.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }))
+    expect(i.value, '组字中显示原样保留（不插入分组空格）').toBe('４２４２')
+    i.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    expect(i.value).toBe('4242')
+    expect(el.value).toBe('4242')
+  })
+
+  it('移除 formatter 属性后品牌镜像一并清除', () => {
+    const el = mount({ formatter: 'credit-card' })
+    typeAt(el, '4')
+    expect(el.getAttribute('data-brand')).toBe('visa')
+    el.removeAttribute('formatter')
+    expect(el.hasAttribute('data-brand')).toBe(false)
   })
 })
