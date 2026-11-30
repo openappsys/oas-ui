@@ -149,6 +149,14 @@ test('R9：版本章节日期必须与 CHANGELOG 一致，且不得缺日期', (
   assert.ok(missing.errors.some((e) => e.rule === 'R9' && e.message.includes('缺发布日期')))
 })
 
+test('R11：表格块必须有表头与分隔行（孤立行会渲染成普通文本）', () => {
+  const orphan = run(
+    '## 未发布\n\n| 范围 | 内容 | 状态 |\n| --- | --- | --- |\n| [**批 A**](./PRD.md#未发布批-a) | 一句话 | ✅ |\n\n| [**批 B**](./PRD.md#未发布批-a) | 孤行 | ✅ |\n',
+  )
+  assert.ok(orphan.errors.some((e) => e.rule === 'R11'))
+  assert.equal(run(roadmap(RM_ROW)).errors.length, 0)
+})
+
 test('表头与分隔行不参与校验', () => {
   const res = run(roadmap(RM_ROW))
   assert.equal(res.stats.rows, 1)

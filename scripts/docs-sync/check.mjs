@@ -22,6 +22,8 @@
  *    （逐批追加的产物：版本应是章节层级，批次应是子章节）
  * R9 版本章节标注的日期必须与 CHANGELOG 一致——防止抄错/漂移
  * R10 表格数据行的批名必须加粗——否则会被长度/状态/链接等规则整行跳过（静默逃逸）
+ * R11 表格块必须「表头 + 分隔行」齐全——压缩脚本合并段落时曾留下孤立数据行，
+ *    GitHub 上会原样显示成一行带竖线的普通文本（R1–R10 与 markdownlint 都放行）
  *
  * 运行：`pnpm docs:check`
  */
@@ -234,6 +236,17 @@ export function checkDocs({ roadmap, prd, changelog }) {
   const latest = clVersions[0]
   if (latest && !rmVersions.has(latest)) {
     add('docs/ROADMAP.md', 1, 'R6', `CHANGELOG 最新版本 [${latest}] 在 ROADMAP 无对应 v${latest} 章节`)
+  }
+
+  // R11：表格结构完整性（每个表格块必须以「表头 + 分隔行」开头）
+  const mdLines = roadmap.split(/\r?\n/)
+  for (let i = 0; i < mdLines.length; i++) {
+    if (!mdLines[i].startsWith('|')) continue
+    if ((mdLines[i - 1] ?? '').startsWith('|')) continue // 表格块内部行
+    const next = mdLines[i + 1] ?? ''
+    if (!isSeparator(splitRow(next))) {
+      add('docs/ROADMAP.md', i + 1, 'R11', '表格块缺分隔行（孤立数据行会渲染成普通文本）')
+    }
   }
 
   // R8：同一版本只能有一个章节（版本 = 章节层级，批次用 ### 子章节）
