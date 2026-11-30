@@ -458,7 +458,12 @@ form {
 }
 `
 
+/** 表单实例自增号（错误位 id 的跨实例隔离） */
+let formUid = 0
+
 export class OASForm extends OASElement {
+  /** 实例唯一后缀：错误位 id 的跨表单隔离（同页多表单同名字段不撞 id） */
+  private readonly uid = `oas-form-${++formUid}`
   static override get observedAttributes(): string[] {
     return [
       'rules',
@@ -1140,8 +1145,15 @@ export class OASForm extends OASElement {
       next && (next.classList.contains('error-text') || next.classList.contains('warning-text'))
         ? (next as HTMLElement)
         : null
+    const fieldName = element.getAttribute('name') ?? ''
+    // 稳定 id：实例 uid + 字段名派生（同页多表单/同名字段不撞 id，仅作本表单内 describedby 目标）
+    const errorId = `${this.uid}-error-${fieldName.replace(/[^A-Za-z0-9_-]/g, '-')}`
+    const describedby = element.getAttribute('aria-describedby') ?? ''
+    const linkedIds = describedby.split(/\s+/).filter((id) => id !== '' && id !== errorId)
     if (message === null) {
       existing?.remove()
+      if (linkedIds.length > 0) element.setAttribute('aria-describedby', linkedIds.join(' '))
+      else element.removeAttribute('aria-describedby')
       return
     }
     const el = existing ?? document.createElement('div')
@@ -1153,6 +1165,10 @@ export class OASForm extends OASElement {
     el.className = severity === 'warning' ? 'warning-text' : 'error-text'
     el.style.color = severity === 'warning' ? 'var(--oas-color-warning-text)' : 'var(--oas-color-danger)'
     el.textContent = message
+    // 读屏可达：错误做断言性播报（role=alert），warning 只提示（role=status）；同时把错误位与字段程序化关联
+    el.id = errorId
+    el.setAttribute('role', severity === 'warning' ? 'status' : 'alert')
+    element.setAttribute('aria-describedby', [...linkedIds, errorId].join(' '))
   }
 
   getErrors(): Record<string, string> {
