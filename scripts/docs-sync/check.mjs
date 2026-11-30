@@ -18,6 +18,9 @@
  * R6 CHANGELOG 版本段 ↔ ROADMAP 版本章节双向存在——防止某一侧漏记
  * R7 单元格内 `**` 与反引号必须成对——截断留下的半个标记会破坏整行渲染
  *    （压缩 274 行时实测 6 行残留 `**`、13 行残留半个反引号，肉眼极难发现）
+ * R8 同一版本只能有一个版本章节——历史上 v2.6.9 被拆成 12 个 `##`、v2.6.5 出现两次
+ *    （逐批追加的产物：版本应是章节层级，批次应是子章节）
+ * R9 版本章节标注的日期必须与 CHANGELOG 一致——防止抄错/漂移
  *
  * 运行：`pnpm docs:check`
  */
@@ -201,6 +204,35 @@ export function checkDocs({ roadmap, prd, changelog }) {
   const latest = clVersions[0]
   if (latest && !rmVersions.has(latest)) {
     add('docs/ROADMAP.md', 1, 'R6', `CHANGELOG 最新版本 [${latest}] 在 ROADMAP 无对应 v${latest} 章节`)
+  }
+
+  // R8：同一版本只能有一个章节（版本 = 章节层级，批次用 ### 子章节）
+  const versionSections = new Map()
+  for (const section of sections) {
+    const m = /^v(\d+\.\d+\.\d+)/.exec(section.title)
+    if (!m) continue
+    const prev = versionSections.get(m[1])
+    if (prev) {
+      add('docs/ROADMAP.md', section.line, 'R8', `v${m[1]} 重复成章（首次出现于 L${prev.line}）——批次请降为 ### 子章节`)
+    } else {
+      versionSections.set(m[1], section)
+    }
+  }
+
+  // R9：版本章节的日期必须与 CHANGELOG 一致
+  const clDate = new Map()
+  for (const h of parseHeadings(changelog)) {
+    if (h.level !== 2) continue
+    const m = /^\[(\d+\.\d+\.\d+)\]\s*-\s*(\d{4}-\d{2}-\d{2})/.exec(h.text)
+    if (m) clDate.set(m[1], m[2])
+  }
+  for (const [version, section] of versionSections) {
+    const m = /^v\d+\.\d+\.\d+\s*[（(](\d{4}-\d{2}-\d{2})[）)]/.exec(section.title)
+    if (!m) continue
+    const expected = clDate.get(version)
+    if (expected && m[1] !== expected) {
+      add('docs/ROADMAP.md', section.line, 'R9', `v${version} 标注 ${m[1]}，CHANGELOG 为 ${expected}`)
+    }
   }
 
   return { errors, stats: { sections: sections.length, rows: checkedRows, prdHeadings: prdHeadings.length } }
