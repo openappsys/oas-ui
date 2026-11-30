@@ -21,6 +21,7 @@
  * R8 同一版本只能有一个版本章节——历史上 v2.6.9 被拆成 12 个 `##`、v2.6.5 出现两次
  *    （逐批追加的产物：版本应是章节层级，批次应是子章节）
  * R9 版本章节标注的日期必须与 CHANGELOG 一致——防止抄错/漂移
+ * R10 表格数据行的批名必须加粗——否则会被长度/状态/链接等规则整行跳过（静默逃逸）
  *
  * 运行：`pnpm docs:check`
  */
@@ -66,7 +67,7 @@ export function splitRow(line) {
 
 const isSeparator = (cells) => cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c.replace(/\s/g, '')))
 
-/** 解析 ROADMAP：章节 + 表格行 */
+/** 解析 ROADMAP：章节 + 表格数据行（表头行随分隔行一并丢弃） */
 export function parseRoadmap(markdown) {
   const sections = []
   let current = null
@@ -78,13 +79,27 @@ export function parseRoadmap(markdown) {
     }
     if (!current || !line.startsWith('|')) return
     const cells = splitRow(line)
-    if (cells.length < 3 || isSeparator(cells)) return
+    if (cells.length < 3) return
+    if (isSeparator(cells)) {
+      // 分隔行前一行是表头，不是数据
+      if (current.rows.at(-1)?.line === idx) current.rows.pop()
+      return
+    }
     current.rows.push({ cells, line: idx + 1 })
   })
   return sections
 }
 
 const LINK_RE = /\[([^\]]*)\]\(([^)\s]+)\)/g
+
+/** 锚点解码：链接里可能带未编码的 `%`，decodeURIComponent 会抛 —— 解不开就按原文比对 */
+function safeDecode(s) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
 
 /** 找出单元格里的第一个 markdown 链接 */
 function firstLink(cells) {
@@ -130,8 +145,17 @@ export function checkDocs({ roadmap, prd, changelog }) {
   for (const section of sections) {
     for (const row of section.rows) {
       const [name, content, status] = row.cells
-      // 只校验「批行」：批名单元格以加粗开头（表头/说明行不参与）
-      if (!name.startsWith('**') && !name.startsWith('[**')) continue
+      // 每条表格数据行都必须是「批行」：批名加粗（R10）。
+      // 早先靠「以 ** 开头才校验」来跳过表头，等于给「忘加粗的新行」留了静默逃逸通道
+      if (!name.startsWith('**') && !name.startsWith('[**')) {
+        add(
+          'docs/ROADMAP.md',
+          row.line,
+          'R10',
+          `表格行批名未加粗（「${(name ?? '').slice(0, 24)}」）——会被所有规则跳过`,
+        )
+        continue
+      }
       checkedRows++
 
       // R1
@@ -152,15 +176,18 @@ export function checkDocs({ roadmap, prd, changelog }) {
       }
 
       // R7：行内标记成对（半个 `**` 或反引号会让整行渲染错位，肉眼很难看出来）
+      // 反引号先整体计数（代码 span 未闭合本身就是坏标记），再去掉代码 span 内容后数 `**`
+      // ——否则 `**/*.spec.ts` 这类 glob 会被误判成未成对的加粗
       for (const [i, cell] of row.cells.entries()) {
-        for (const [marker, label] of [
-          ['**', '加粗标记 **'],
-          ['`', '反引号 `'],
-        ]) {
-          const count = cell.split(marker).length - 1
-          if (count % 2 === 1) {
-            add('docs/ROADMAP.md', row.line, 'R7', `第 ${i + 1} 列${label} 未成对（${count} 个）`)
-          }
+        const ticks = cell.split('`').length - 1
+        if (ticks % 2 === 1) {
+          add('docs/ROADMAP.md', row.line, 'R7', `第 ${i + 1} 列反引号 \` 未成对（${ticks} 个）`)
+          continue
+        }
+        const withoutCode = cell.replace(/`[^`]*`/g, '')
+        const bolds = withoutCode.split('**').length - 1
+        if (bolds % 2 === 1) {
+          add('docs/ROADMAP.md', row.line, 'R7', `第 ${i + 1} 列加粗标记 ** 未成对（${bolds} 个）`)
         }
       }
 
@@ -176,7 +203,7 @@ export function checkDocs({ roadmap, prd, changelog }) {
         add('docs/ROADMAP.md', row.line, 'R3', `链接目标须为 ${LINK_TARGETS.join(' / ')}，实际「${link.href}」`)
         continue
       }
-      if (anchor && !anchors[target].has(decodeURIComponent(anchor))) {
+      if (anchor && !anchors[target].has(safeDecode(anchor))) {
         add('docs/ROADMAP.md', row.line, 'R4', `锚点解析失败：#${anchor} 不在 ${target} 中`)
       }
     }

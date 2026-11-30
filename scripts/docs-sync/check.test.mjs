@@ -117,6 +117,19 @@ test('R7：单元格内 ** 与反引号必须成对（半个标记会破坏整�
   // 正常成对不误报（含多次出现）
   const ok = run(roadmap('| [**批 A**](./PRD.md#未发布批-a) | **主题**：`a` + `b` | ✅ |'))
   assert.equal(ok.errors.length, 0)
+  // 代码 span 内的 glob 单星号不受影响（先剥代码再数 **）
+  const glob = run(roadmap('| [**批 A**](./PRD.md#未发布批-a) | `scripts/**/*.spec.ts` 断言 | ✅ |'))
+  assert.equal(glob.errors.length, 0)
+})
+
+test('R4：锚点里的未编码 % 不会让门禁崩溃', () => {
+  const res = run(roadmap('| [**批 A**](./PRD.md#100%-完成) | 一句话 | ✅ |'))
+  assert.deepEqual(rules(res), ['R4'])
+})
+
+test('R10：未加粗的表格行不得静默逃逸', () => {
+  const res = run(roadmap('| 批 A | 一句话 | ✅ |'))
+  assert.deepEqual(rules(res), ['R10'])
 })
 
 test('R8：同一版本只能有一个章节（批次应为 ### 子章节）', () => {
