@@ -1,5 +1,5 @@
 ---
-description: "Address book: an address editor (contact, province/city/district cascade, street address, default flag), an address list with single selection and default badge, and a contact-only mode."
+description: "Address book: an address editor (contact, multi-level region cascade (1–10 levels), street address, default flag), an address list with single selection and default badge, and a contact-only mode."
 ---
 
 # Address
@@ -126,7 +126,7 @@ Host-side confirm recipe (pseudo code):
 
 ## Validation
 
-Saving validates: name required, phone required and well-formed, all three region levels required when region data is injected, and street address required. Failure emits `oas-invalid` (`detail { fields }`) and focuses the first invalid field.
+Saving validates: name required, phone required and well-formed, **every rendered region level** required (1–10 levels, following the actual data depth) when region data is injected, and street address required. Failure emits `oas-invalid` (`detail { fields }`) and focuses the first invalid field.
 
 <DemoBlock title="Validation feedback">
   <oas-space direction="vertical" size="small" style="width: 100%">
@@ -237,7 +237,7 @@ onMounted(() => {
 | `items` | Address list data (mode=list): JSON array [{ id?, name, phone, province?, city?, district?, detail?, isDefault? }]; the isDefault item is preselected | `AddressEntry[] \| string` | `[]` |
 | `mode` | Shape: edit (default, address editor) / list (address list with single selection and default badge) / contact (contact-only mode, name and phone only) | `string` | `edit` |
 | `readonly` | Read-only: focusable and copyable, but cannot edit / submit / select | `boolean` | — |
-| `regions` | Region data (host-injected contract): JSON array [{ name, code?, children? }], up to three levels; the component ships no administrative-division dataset | `AddressRegion[] \| string` | — |
+| `regions` | Region data (host-injected contract): JSON array [{ name, code?, children? }], 1–10 levels adaptive to the actual data depth (truncated beyond 10); the component ships no administrative-division dataset | `AddressRegion[] \| string` | — |
 | `saving` | Save busy state: save button disabled with aria-busy + spinner (orthogonal to disabled; set while the host is submitting) | `boolean` | — |
 | `selected-id` | Selected list id (controlled); defaults to the isDefault item, otherwise the first item | `string` | — |
 | `show-delete` | Renders a Delete button on each address card; clicking emits oas-delete (the confirm dialog is composed by the host with oas-popconfirm) | `boolean` | — |
