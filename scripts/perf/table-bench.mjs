@@ -16,7 +16,7 @@
  * - console error/warning 任一命中 = 该轮测量无效（失败信息带模式 + 档位）。
  * - 每轮硬超时 90s；超时 = 测量无效、非零退出（页面内 deadline + node 侧 race 双保险，
  *   绝不无限等待）。
- * - 一轮一 page（释放上一轮 24MB 的 data 属性，避免第 5 轮比第 1 轮慢）。
+ * - 一轮一 page（释放上一轮 24.3M 码元的 data 属性，避免第 5 轮比第 1 轮慢）。
  *
  * 用法：
  *   node scripts/perf/table-bench.mjs --quick                  # 基准组合（无限制 × 1×，3 轮）
@@ -157,7 +157,7 @@ const MODE_META = {
   renderChunk: { label: '时间切片全量渲染（render-chunk=100，非虚拟）' },
   windowed: { label: 'windowed（200 行/段，固定 120ms 延迟）' },
   infinite: { label: 'infinite（appendRows 装载 3 批）' },
-  selected: { label: '仅切换 selected（24MB data 属性在场）' },
+  selected: { label: '仅切换 selected（24.3M 码元 data 属性在场）' },
   baseline: { label: '对照基线（stringify / parse / appendRows 200 行）' },
 }
 
@@ -775,7 +775,7 @@ async function pageRoundInfinite(cfg) {
   }
 }
 
-/** 交互对照：24MB data 属性在场时仅切换 selected */
+/** 交互对照：24.3M 码元 data 属性在场时仅切换 selected */
 async function pageRoundSelected(cfg) {
   const raf = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
   const raf2 = async () => {
@@ -1390,7 +1390,7 @@ function printMarkdown(payload, deviation) {
   const combos = (modeId) => Object.entries(payload.modes?.[modeId]?.combos ?? {})
   const netLabel = (combo) => (combo.network === 'none' ? '无限制' : combo.network === 'fast3g' ? 'Fast 3G' : 'Slow 3G')
 
-  lines.push('#### 表 A：本地灌入模式（10 万行 × 12 列，单位 ms）')
+  lines.push('### 表 A：本地灌入模式（10 万行 × 12 列，单位 ms）')
   lines.push('')
   lines.push('| 模式 | CPU | 序列化 | 组件处理 | 首窗可达 | 稳定 | DOM 行数 | 堆 (MB) | 滚动帧 p95 | longtask |')
   lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')
@@ -1432,7 +1432,7 @@ function printMarkdown(payload, deviation) {
   )
   lines.push('')
 
-  lines.push('#### 表 B：网络模式（10 万 total / 200 行每段 / 固定 120ms 延迟，单位 ms）')
+  lines.push('### 表 B：网络模式（10 万 total / 200 行每段 / 固定 120ms 延迟，单位 ms）')
   lines.push('')
   lines.push('| 模式 | 网络 | CPU | 传输 | 组件处理 | 首窗可达 | 取数次数 | 窗口行数 | 堆 (MB) |')
   lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |')
@@ -1455,7 +1455,7 @@ function printMarkdown(payload, deviation) {
   )
   lines.push('')
 
-  lines.push('#### 表 C：对照基线（CPU 1×，`T_parse` = 同规模裸 `JSON.parse`）')
+  lines.push('### 表 C：对照基线（CPU 1×，`T_parse` = 同规模裸 `JSON.parse`）')
   lines.push('')
   lines.push('| 项目 | 中位 | 说明 |')
   lines.push('| --- | --- | --- |')
@@ -1469,7 +1469,7 @@ function printMarkdown(payload, deviation) {
   lines.push(`| \`JSON.parse\`（同一份 JSON 文本） | ${md(parse)} ms | 纯解析基线 \`T_parse\` |`)
   lines.push(`| \`appendRows\`（200 行，对象通道） | ${md(append)} ms | 无 JSON 往返的组件处理下界 |`)
   lines.push(
-    `| 仅切换 \`selected\`（24MB data 属性在场） | ${md(selected1)} ms（1×）/ ${md(
+    `| 仅切换 \`selected\`（24.3M 码元 data 属性在场） | ${md(selected1)} ms（1×）/ ${md(
       selected8,
     )} ms（8×） | 渲染签名读取全量 data 属性的交互税 |`,
   )
@@ -1488,7 +1488,7 @@ function printMarkdown(payload, deviation) {
   )
   lines.push('')
 
-  lines.push('#### 口径与环境')
+  lines.push('### 口径与环境')
   lines.push('')
   const devText = deviation
     ? `同机两次 full run 的中位偏差：核心分段指标（组件处理 / 首窗可达 / 传输 / 滚动 p95 / 对照基线）中位 ${(

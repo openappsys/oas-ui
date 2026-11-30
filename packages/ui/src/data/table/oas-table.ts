@@ -1061,13 +1061,13 @@ export class OASTableBase extends OASElement {
   /** 非属性通道变更（property 赋值 / 内部状态 / 窗口重算）→ 下一轮 update 强制全量渲染 */
   private forceFullRender = false
   /** data 属性脏标记：attributeChangedCallback 在属性边界判定值变更时置位（renderSignature
-      已排除 data——十万行场景 data 属性值达 24MB 级，进签名会让每次 update 付出全量
+      已排除 data——十万行场景 data 属性值达 24.3M 码元（堆驻留 ≈48.6 MB）级，进签名会让每次 update 付出全量
       读取+拼接+比较）。粘性置位：只在 update 全量渲染出口清除——待渲染变更未落定前
       同值重写不清除（宁可多渲，不可漏渲）。 */
   private dataDirty = false
   /** 上次 data 属性值常驻引用：属性边界脏判定的比较基准。JS 字符串 === 语义：
       同引用 O(1) 短路；不同引用做原生内容比较——内容不等时首异字符即止，同内容
-      不同引用（宿主每次 JSON.stringify 重灌）是 O(n) 全量比较（24MB 约 1-3ms，
+      不同引用（宿主每次 JSON.stringify 重灌）是 O(n) 全量比较（24.3M 码元约 1-3ms，
       仍远低于旧全量重渲），同样判等不误报脏。 */
   private dataAttrRef: string | null = null
   /** 非属性通道版本号：columns/rowClass/rowExpandable/spanMethod 等 property 赋值与
@@ -1566,7 +1566,7 @@ export class OASTableBase extends OASElement {
     }
     if (name === 'data' && newValue !== this.dataAttrRef) {
       // data 真变更（含空值/removeAttribute 的 null）：置脏并更新常驻引用。同值重写不进
-      // 此分支——渲染输入零变化，update 快路径 no-op 即可（data 属性值可达 24MB 级，
+      // 此分支——渲染输入零变化，update 快路径 no-op 即可（data 属性值可达 24.3M 码元级，
       // 曾对同值重写显式 markRenderDirty 强制全量渲染：宿主轮询重灌同值数据时每次交互
       // 都付出 O(总量) 重建，已随签名排除 data 一并移除该语义）。粘性标志：待渲染变更
       // 未落定（update 全量出口未清）前，后续同值写不清除，防吞前一次变更。
@@ -1953,8 +1953,8 @@ export class OASTableBase extends OASElement {
    * `aria-label` 只命名内部 table（syncHostAriaLabel），不改变任何渲染输入——进签名会导致
    * 仅改名称就整表重建（丢焦点/滚动位置），故排除（与 selected 同理）。
    * `data` 单独经属性边界脏判定追踪（attributeChangedCallback → dataDirty，十万行场景
-   * 属性值达 24MB 级——进签名会让每次 update 都付出全量 getAttribute 读取 + 拼接 + 与
-   * 常驻签名比较，实测单次交互 11.8ms@1× / 95ms@8×；常驻双份 24MB 字符串也被一并消除）。
+   * 属性值达 24.3M 码元级——进签名会让每次 update 都付出全量 getAttribute 读取 + 拼接 + 与
+   * 常驻签名比较，实测单次交互 9.7ms@1× / 79.4ms@8×；常驻双份 ≈48.6 MB 字符串也被一并消除）。
    */
   private renderSignature(): string {
     const parts: string[] = []

@@ -2247,11 +2247,10 @@ const r2 = await importTableFile(fileInput.files[0])
 
 ```ts
 // demo 接线（节选）：两个入口都走 importTableText / importTableFile，结果写入表格并回显统计
+import type { OASTable } from '@oas-ui/ui'
+
 const feedback = document.getElementById('table-import-feedback') as HTMLElement
-const table = document.getElementById('table-import-demo') as HTMLElement & {
-  columns: Array<{ key: string; title: string }>
-  data: unknown
-}
+const table = document.getElementById('table-import-demo') as OASTable
 const apply = (r, source) => {
   table.columns = r.columns.map((key) => ({ key, title: key }))
   table.data = r.records
@@ -2844,14 +2843,13 @@ api 边界速查：`isSelected('')` 恒 false；`isEditing('')` 恒 false（编�
 ```ts
 // 注册型 L3：静态 import 即激活（页面脚本顶层；按需项目显式 import 同一子路径）
 import '@oas-ui/ui/data/table/structural-render'
+import type { OASTable } from '@oas-ui/ui'
 
 const STATUS_COLOR = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color-warning)', off: 'var(--oas-color-text-tertiary)' }
 
 // 实际接线在页面 <script setup> 的 onMounted 里（此处为节选）。数据走 attribute（pre-upgrade 安全）；
 // structuralRenderers 是 property 通道，用 whenDefined 守卫防「未升级元素 expando 遮蔽」：
-const t = document.getElementById('table-structural') as HTMLElement & {
-  structuralRenderers: unknown
-}
+const t = document.getElementById('table-structural') as OASTable
 t.setAttribute('columns', JSON.stringify([
   { key: 'name', title: '任务' },
   { key: 'owner', title: '负责人' },
@@ -2869,7 +2867,7 @@ customElements.whenDefined('oas-table').then(() => {
   bodyCell({ el: td, column, row }) {
     if (column.key !== 'status') return
     const dot = document.createElement('i')
-    dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${STATUS_COLOR[row.status] ?? 'currentColor'}`
+    dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${STATUS_COLOR[String(row.status)] ?? 'currentColor'}`
     td.prepend(dot)
   },
   // 表头叶子单元格追加排序提示
@@ -2913,9 +2911,9 @@ customElements.whenDefined('oas-table').then(() => {
 // 实际接线在页面 <script setup> 的 onMounted 里（此处为节选）：
 // bodyCell 接管 probe 列为「查该行状态」按钮——点击时经 ctx.api 实时查询，
 // 不把状态烘进 DOM（勾选走局部补丁不重跑钩子，烘焙态会过期；api 读取永远新鲜）
-const t = document.getElementById('table-structural-api') as HTMLElement & {
-  structuralRenderers: unknown
-}
+import type { OASTable } from '@oas-ui/ui'
+
+const t = document.getElementById('table-structural-api') as OASTable
 const fb = document.getElementById('table-structural-api-feedback') as HTMLElement
 t.setAttribute('columns', JSON.stringify([
   { key: 'name', title: '任务', editable: true },

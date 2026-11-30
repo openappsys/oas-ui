@@ -89,8 +89,8 @@ function openSheet(btn) {
   sheet.setAttribute('max-height', '340px')
   sheet.innerHTML = '…券面（oas-coupon）+「再想想 / 确认领取」按钮…'
   sheet.addEventListener('oas-close', () => sheet.remove()) // 下滑 / 遮罩 / Esc 三条关闭路径
-  sheet.querySelector('.cc-cancel')!.addEventListener('oas-click', () => sheet.remove())
-  sheet.querySelector('.cc-confirm')!.addEventListener('oas-click', () => {
+  sheet.querySelector('.cc-cancel')?.addEventListener('oas-click', () => sheet.remove())
+  sheet.querySelector('.cc-confirm')?.addEventListener('oas-click', () => {
     sheet.remove()
     claimApiCall().then(() => {
       btn.setAttribute('disabled', '')
