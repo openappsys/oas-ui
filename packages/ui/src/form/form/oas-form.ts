@@ -464,6 +464,8 @@ let formUid = 0
 export class OASForm extends OASElement {
   /** 实例唯一后缀：错误位 id 的跨表单隔离（同页多表单同名字段不撞 id） */
   private readonly uid = `oas-form-${++formUid}`
+  /** 本表单已向哪些字段组件转发过 status="error"（只清自己设的，不动宿主手设值） */
+  private readonly statusForwarded = new WeakSet<Element>()
   static override get observedAttributes(): string[] {
     return [
       'rules',
@@ -931,6 +933,31 @@ export class OASForm extends OASElement {
     return TRIGGERS.includes(level as ValidateTrigger) ? (level as ValidateTrigger) : 'input'
   }
 
+  /**
+   * 字段无效态：host aria-invalid + 向支持 `status` 通道的组件（oas-input / oas-select 等）转发。
+   * 为什么必须转发：自定义元素把可聚焦控件放在 shadow 内，host 上的 aria-invalid 读屏器看不到；
+   * 组件自身的 status="error" 会把 aria-invalid 落到内层控件（NVDA 实测：聚焦时播报「无效」）。
+   * 归属追踪：只移除本表单自己设置的 status，宿主手工设的不动。
+   */
+  private applyFieldInvalid(element: Element, invalid: boolean): void {
+    const el = element as HTMLElement
+    const ctor = element.constructor as { observedAttributes?: readonly string[] }
+    const hasStatusChannel = Array.isArray(ctor.observedAttributes) ? ctor.observedAttributes.includes('status') : false
+    if (invalid) {
+      el.setAttribute('aria-invalid', 'true')
+      if (hasStatusChannel) {
+        el.setAttribute('status', 'error')
+        this.statusForwarded.add(el)
+      }
+      return
+    }
+    el.removeAttribute('aria-invalid')
+    if (this.statusForwarded.has(el)) {
+      this.statusForwarded.delete(el)
+      if (el.getAttribute('status') === 'error') el.removeAttribute('status')
+    }
+  }
+
   /** 单字段校验（validate-trigger 触发）：只更新该字段错误态，不派发表级事件 */
   private validateFieldByTrigger(name: string, element: Element): void {
     if (this.isFieldDisabled(element)) return
@@ -940,12 +967,12 @@ export class OASForm extends OASElement {
     const apply = (message: string | null): void => {
       if (message === null) {
         delete this.errors[name]
-        element.removeAttribute('aria-invalid')
+        this.applyFieldInvalid(element, false)
         this.syncErrorText(element, null)
         return
       }
       this.errors[name] = message
-      element.setAttribute('aria-invalid', 'true')
+      this.applyFieldInvalid(element, true)
       this.syncErrorText(element, message)
     }
     const result = this.firstFieldError(name, this.snapshotValues())
@@ -1095,8 +1122,7 @@ export class OASForm extends OASElement {
     for (const { name, message } of invalid) this.errors[name] = message
     for (const { name, element } of fields) {
       const bad = Object.hasOwn(this.errors, name)
-      if (bad) element.setAttribute('aria-invalid', 'true')
-      else element.removeAttribute('aria-invalid')
+      this.applyFieldInvalid(element, bad)
       this.syncErrorText(element, bad ? this.errors[name]! : null)
     }
     this.syncInjectedWarnings(fields)
@@ -1207,7 +1233,7 @@ export class OASForm extends OASElement {
       if (severity === 'error') {
         this.errors[field?.name ?? key] = entry.message
         if (field) {
-          field.element.setAttribute('aria-invalid', 'true')
+          this.applyFieldInvalid(field.element, true)
           this.syncErrorText(field.element, entry.message)
         }
       } else if (field && !Object.hasOwn(this.errors, field.name)) {
@@ -1386,8 +1412,7 @@ export class OASForm extends OASElement {
     for (const { name, message } of invalid) this.errors[name] = message
     for (const { name, element } of fields) {
       const bad = Object.hasOwn(this.errors, name)
-      if (bad) element.setAttribute('aria-invalid', 'true')
-      else element.removeAttribute('aria-invalid')
+      this.applyFieldInvalid(element, bad)
       this.syncErrorText(element, bad ? this.errors[name]! : null)
     }
     this.syncInjectedWarnings(fields)
