@@ -2240,4 +2240,20 @@ describe('OASForm 搜索词 oas-input 不回写字段值', () => {
     expect(input.getAttribute('value')).toBe('abc')
     expect(detail).toEqual({ name: 'q', value: 'abc', values: { q: 'abc' } })
   })
+
+  it('字段错误转发 status 通道：oas-input 得到 status=error、内层 input aria-invalid=true；通过后一并清除（NVDA 可播报「无效」）', () => {
+    const el = mount()
+    const name = el.querySelector('oas-input[name="name"]') as OASInput
+    const inner = (): HTMLInputElement => name.shadowRoot!.querySelector('input')!
+    // 空提交 → 错误态转发
+    el.submit()
+    expect(name.getAttribute('status'), 'host 转发 status=error').toBe('error')
+    expect(inner().getAttribute('aria-invalid'), '内层可聚焦控件标记无效').toBe('true')
+    // 修正后提交 → 清除（只清本表单设的）
+    name.setAttribute('value', '张三')
+    el.querySelector('oas-input[name="email"]')!.setAttribute('value', 'zhang@example.com')
+    el.submit()
+    expect(name.getAttribute('status'), '通过后移除本表单设的 status').toBe(null)
+    expect(inner().getAttribute('aria-invalid')).toBe(null)
+  })
 })
