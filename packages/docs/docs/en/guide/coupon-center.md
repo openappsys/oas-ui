@@ -77,8 +77,7 @@ description: "Coupon center recipe: oas-coupon batch display + oas-bottom-sheet 
 
 ## Key code
 
-<!-- md-code:no-check 原因：querySelector results may be null (the sheet content is not mounted yet); the snippet assumes it exists -->
-```ts no-check
+```ts
 // Claim dialog: create dynamically, remove on close (dynamic creation follows the
 // bottom-sheet component page example; removing on close goes one step further —
 // the example only collapses on close and deletes the old sheet before the next open)
@@ -91,8 +90,8 @@ function openSheet(btn) {
   sheet.setAttribute('max-height', '340px')
   sheet.innerHTML = '…coupon face (oas-coupon) + "Not now / Confirm claim" buttons…'
   sheet.addEventListener('oas-close', () => sheet.remove()) // drag / backdrop / Esc
-  sheet.querySelector('.cc-cancel').addEventListener('oas-click', () => sheet.remove())
-  sheet.querySelector('.cc-confirm').addEventListener('oas-click', () => {
+  sheet.querySelector('.cc-cancel')!.addEventListener('oas-click', () => sheet.remove())
+  sheet.querySelector('.cc-confirm')!.addEventListener('oas-click', () => {
     sheet.remove()
     claimApiCall().then(() => {
       btn.setAttribute('disabled', '')

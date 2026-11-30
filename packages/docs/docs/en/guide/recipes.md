@@ -38,11 +38,11 @@ Copy-ready composition patterns: each recipe shows how multiple components form 
 
 `oas-kanban`'s `oas-change` event is the data-change protocol — map `from/to/index` to your backend state transitions:
 
-<!-- md-code:no-check 原因：querySelector returns Element | null and the event detail is a plain Event in DOM types -->
-```ts no-check
+```ts
 const laneField = 'state' // swimlane field (replace with your actual field name)
-document.querySelector('oas-kanban').addEventListener('oas-change', async (e) => {
-  const { id, from, to, index, ids, swimlane } = e.detail
+const kanban = document.querySelector('oas-kanban') as HTMLElement
+kanban.addEventListener('oas-change', async (e) => {
+  const { id, from, to, index, ids, swimlane } = (e as CustomEvent).detail
   await api.moveCards({
     cardIds: ids ?? [id], // ids is an array on multi-select batch moves
     toColumn: to,
@@ -382,8 +382,9 @@ onMounted(() => {
 
 Do not add a second gantt instance: create one root summary task per project (`type:"summary"`) and put project tasks under it via `children`/`parent`. Project roots, task bars, dependencies and virtualization share one tree. On the resource side, use task `project` plus `levelResources({ projectOrder })` to carry project priority into leveling.
 
-<!-- md-code:no-check 原因：the snippet assumes levelResources is already imported (the text shows usage only) -->
-```ts no-check
+```ts
+import { levelResources } from '@oas-ui/ui'
+
 const tasks = [
   { id: `p-a`, name: `Project A`, type: `summary`, start: `2026-03-02`, end: `2026-03-13`, children: [
     { id: `a1`, name: `A design`, start: `2026-03-02`, end: `2026-03-06`, project: `A` },

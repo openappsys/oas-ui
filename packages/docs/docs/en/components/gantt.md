@@ -222,9 +222,10 @@ The component only guarantees a closed loop of data + interaction; the capabilit
 
 `history` (off by default) records snapshots for `updateTask` / `updateTasks` / `addTask` / `removeTasks` / `moveTask` / `duplicateTask` / dependency mutations and drag commits (up to 100 steps). Use `undo()` / `redo()` / `canUndo` / `canRedo` / `clearHistory()`; each undo/redo/new commit dispatches `oas-history-change` with `{ canUndo, canRedo, action }`. Turning `history` off or replacing `tasks` wholesale with different content clears the stack; writing the same tasks back (semantically equal, key-order differences included) does not.
 
-<!-- md-code:no-check 原因：querySelector returns Element | null and the oas-gantt methods are not in the DOM lib; the snippet assumes the element is in place -->
-```ts no-check
-const gantt = document.querySelector('oas-gantt')
+```ts
+import type { OASGantt } from '@oas-ui/ui'
+
+const gantt = document.querySelector('oas-gantt') as OASGantt
 gantt.setAttribute('history', '')
 gantt.updateTask('t1', { end: '2026-03-10' })
 gantt.undo()

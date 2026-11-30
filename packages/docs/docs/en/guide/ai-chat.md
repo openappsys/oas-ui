@@ -33,14 +33,15 @@ A minimal runnable AI chat loop: `oas-prompt-input` owns input/stop, `oas-messag
   </div>
 </DemoBlock>
 
-<!-- md-code:no-check 原因：querySelector returns Element | null and oas-message-scroller scrollToEnd is not in the DOM lib -->
-```ts no-check
-const input = document.querySelector('oas-prompt-input')
-const log = document.querySelector('oas-message-scroller')
-const status = document.querySelector('#status')
+```ts
+import type { OASMessageScroller } from '@oas-ui/ui'
+
+const input = document.querySelector('oas-prompt-input') as HTMLElement
+const log = document.querySelector('oas-message-scroller') as OASMessageScroller
+const status = document.querySelector('#status') as HTMLElement
 
 input.addEventListener('oas-submit', async (e) => {
-  const prompt = e.detail.value
+  const prompt = (e as CustomEvent).detail.value
   const reply = appendAssistantBubble()
   input.setAttribute('loading', '')
   try {

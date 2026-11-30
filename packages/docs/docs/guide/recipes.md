@@ -38,11 +38,11 @@ description: 以「完整可拷贝」为标准的组合模式集。每个食谱�
 
 `oas-kanban` 的 `oas-change` 事件即数据变更协议——宿主把 `from/to/index` 映射到后端状态迁移即可：
 
-<!-- md-code:no-check 原因：querySelector 返回 Element | null，事件 detail 在 DOM 类型里只是 Event -->
-```ts no-check
+```ts
 const laneField = 'state' // 泳道字段（按业务实际字段名替换）
-document.querySelector('oas-kanban').addEventListener('oas-change', async (e) => {
-  const { id, from, to, index, ids, swimlane } = e.detail
+const kanban = document.querySelector('oas-kanban') as HTMLElement
+kanban.addEventListener('oas-change', async (e) => {
+  const { id, from, to, index, ids, swimlane } = (e as CustomEvent).detail
   await api.moveCards({
     cardIds: ids ?? [id], // 多选批量时 ids 为数组
     toColumn: to,
@@ -381,8 +381,9 @@ onMounted(() => {
 
 多项目不引入第二个 gantt 实例：给每个项目建一个根摘要任务（`type:"summary"`），项目任务作为 `children`/`parent` 子级；项目根、任务条、依赖和虚拟滚动共用一棵树。资源侧用 task 的 `project` 字段 + `levelResources({ projectOrder })` 把「项目优先级」传给均载。
 
-<!-- md-code:no-check 原因：片段假定已 import levelResources（上文只给了用法，没给 import） -->
-```ts no-check
+```ts
+import { levelResources } from '@oas-ui/ui'
+
 const tasks = [
   { id: `p-a`, name: `项目 A`, type: `summary`, start: `2026-03-02`, end: `2026-03-13`, children: [
     { id: `a1`, name: `A 设计`, start: `2026-03-02`, end: `2026-03-06`, project: `A` },
