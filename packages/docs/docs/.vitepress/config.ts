@@ -48,6 +48,7 @@ const guideItemsZh: DefaultTheme.SidebarItem[] = [
   { text: '框架接入（React、Vue 等）', link: '/guide/frameworks' },
   { text: '集成 FAQ', link: '/guide/faq' },
   { text: '场景方案', link: '/guide/recipes' },
+  { text: '按场景找组件', link: '/guide/scenarios' },
   {
     text: '电商场景配方',
     collapsed: false,
@@ -79,6 +80,7 @@ const guideItemsEn: DefaultTheme.SidebarItem[] = [
   { text: 'Framework Integration (React, Vue, etc.)', link: '/en/guide/frameworks' },
   { text: 'Integration FAQ', link: '/en/guide/faq' },
   { text: 'Scenarios', link: '/en/guide/recipes' },
+  { text: 'Find by scenario', link: '/en/guide/scenarios' },
   {
     text: 'E-commerce recipes',
     collapsed: false,

@@ -29,6 +29,7 @@
 - [商品详情页骨架（场景配方）](https://oas-ui.dev/guide/product-detail): 页面级组装示范：图集、信息、规格、操作栏、推荐位五个区块全部由既有件拼装——oas-carousel（图集）+ oas-price（价格）+ oas-sku（规格弹层）+ oas-goods-action（移动端操作栏）+ oas-submit-bar（结算变体）+ oas-product-card（推荐位）。
 - [场景方案](https://oas-ui.dev/guide/recipes): 以「完整可拷贝」为标准的组合模式集。
 - [资源管理示例（组合示例）](https://oas-ui.dev/guide/resource-management): 本页不是新组件：演示如何用 oas-resource（泳道 + 负载直方图）+ oas-card（资源卡）+ oas-checkbox（任务分配表）加纯函数 levelResources() 组合出一个可交互的资源管理页。
+- [按场景找组件](https://oas-ui.dev/guide/scenarios): 组件分类菜单回答「X 是什么」，本页回答「我要做 Z，该用哪几件」。
 - [皮肤画廊](https://oas-ui.dev/guide/skins): 6 套品牌色皮肤 × 3 套内置主题，实时切换预览。
 - [SSR 边界策略](https://oas-ui.dev/guide/ssr): OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素、Shadow DOM 与事件。
 - [状态管理配方](https://oas-ui.dev/guide/state-management): Web Components 常被质疑的四件事——状态管理、数据获取、样式隔离、性能优化——本库都有明确答案，只是答案散落在组件页与规范里。
@@ -37,6 +38,19 @@
 - [设计 Token（Design Tokens）](https://oas-ui.dev/guide/tokens): OAS-UI 的全部视觉语言都由 CSS 变量（语义 token）驱动。
 - [项目愿景（Vision）](https://oas-ui.dev/guide/vision): 基础：一套框架无关、独立可用、TypeScript 优先的开源通用 UI 组件库：以 Web Components 为运行时载体，兼顾 React / Vue / 原生 / Svelte 等任何宿主，让"同一套组件"在任何前端栈里开箱即用。
 - [服务端窗口取数（windowed 配方）](https://oas-ui.dev/guide/windowed-data): 面向十万行级数据：组件只负责算「需要哪一段」，取数、取消、合并由宿主负责。
+
+## 按场景找组件
+
+- [电商结算与购物车](/guide/scenarios): cart 购物车 / order-list 订单列表 / sku 规格选择 / coupon 优惠券 / address 地址簿 / time-select 配送时段
+- [商品详情与营销落地页](/guide/scenarios): product-card 商品卡 / goods-list 商品列表 / sku 规格选择 / countdown 倒计时 / image 图片
+- [后台大数据表格](/guide/scenarios): table 表格
+- [表单与数据录入](/guide/scenarios): form 表单 / schema-form 模式表单 / input 输入框 / select 选择器 / cascader 级联 / date-picker 日期选择 / upload 上传
+- [移动端页面](/guide/scenarios): address 地址簿 / bottom-sheet 底部弹层 / drawer 抽屉 / list 列表 / pull-refresh 下拉刷新
+- [AI 对话界面](/guide/scenarios): prompt-input 提示输入 / message-scroller 消息滚动区 / bubble 气泡
+- [数据可视化与项目排期](/guide/scenarios): chart 图表 / gantt 甘特图 / scheduler 排程
+- [看板与记录管理](/guide/scenarios): kanban 看板 / card 卡片 / tag 标签
+- [导航与页面框架](/guide/scenarios): sidebar 侧栏 / menubar 菜单栏 / tabs 标签页 / breadcrumb 面包屑 / titlebar 标题栏 / page-header 页头
+- [反馈与浮层](/guide/scenarios): modal 对话框 / drawer 抽屉 / message 全局提示 / notification 通知 / popconfirm 气泡确认 / tooltip 文字提示 / popover 气泡卡片 / hover-card 悬浮卡片
 
 ## 基础组件
 

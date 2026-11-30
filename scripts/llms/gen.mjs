@@ -192,6 +192,33 @@ function guideSection() {
     .filter(Boolean)
 }
 
+/** 按场景找组件：解析 guide/scenarios.md 的 H2 场景与首个「组件」行，生成紧凑映射段（单一数据源，防漂移） */
+function scenarioSection() {
+  const md = readMd('guide/scenarios.md')
+  if (md == null) return []
+  const out = []
+  let name = null
+  let comps = []
+  const flush = () => {
+    if (name && comps.length > 0) out.push(`- [${name}](/guide/scenarios): ${comps.join(' / ')}`)
+    name = null
+    comps = []
+  }
+  for (const line of md.split('\n')) {
+    const h = line.match(/^## (.+)$/)
+    if (h) {
+      flush()
+      name = h[1].trim()
+      continue
+    }
+    if (name && comps.length === 0 && /^- 组件[：:]/.test(line)) {
+      comps = [...line.matchAll(/\[([^\]]+)\]\([^)]+\)/g)].map((m) => m[1])
+    }
+  }
+  flush()
+  return out
+}
+
 function buildLlmsTxt() {
   const out = [`# OAS-UI`, '', `> ${SUMMARY}`, '', CONVENTIONS, '']
   const gs = entry('guide/getting-started.md')
@@ -202,6 +229,12 @@ function buildLlmsTxt() {
   if (guides.length) {
     out.push('## 指南', '')
     out.push(...guides)
+    out.push('')
+  }
+  const scenarios = scenarioSection()
+  if (scenarios.length) {
+    out.push('## 按场景找组件', '')
+    out.push(...scenarios)
     out.push('')
   }
   for (const g of parseComponentGroups()) {
