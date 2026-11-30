@@ -2269,4 +2269,17 @@ describe('OASForm 搜索词 oas-input 不回写字段值（C3）', () => {
     el.submit()
     expect(name.getAttribute('status'), '恢复宿主原值而非删除').toBe('warning')
   })
+
+  it('连续两次校验失败后修正：原值仍还原（覆盖「双置错」路径）', () => {
+    const el = mount()
+    const name = el.querySelector('oas-input[name="name"]') as OASInput
+    name.setAttribute('status', 'warning')
+    el.submit()
+    el.submit() // 第二次失败：applyFieldInvalid(el, true) 会再次执行，原值不得被 error 覆盖
+    expect(name.getAttribute('status')).toBe('error')
+    name.setAttribute('value', '张三')
+    el.querySelector('oas-input[name="email"]')!.setAttribute('value', 'zhang@example.com')
+    el.submit()
+    expect(name.getAttribute('status'), '双置错后仍还原为宿主原值 warning').toBe('warning')
+  })
 })
