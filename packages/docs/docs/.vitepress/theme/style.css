@@ -219,7 +219,8 @@ html.dark {
   --vp-c-danger-1: #ffb3ba;
 }
 
-/* ===== tip 容器 code/链接文字安全档（dark） ===== *//* 缺陷：Vitepress 默认 `.custom-block.tip code/a` 走 --vp-c-tip-1（= --vp-c-brand-1）：
+/* ===== tip 容器 code/链接文字安全档（dark） ===== */
+/* 缺陷：Vitepress 默认 `.custom-block.tip code/a` 走 --vp-c-tip-1（= --vp-c-brand-1）：
    dark=#a8b1ff 压容器内 code 底 --vp-c-tip-soft（#303361）感知分 56.0 擦线（guide 页 ssr
    的 tip 容器纳入 a11y 门禁后暴露，11 个节点）。
    dark → #bcbffe（压 #303361 感知分 63.7 / 压 #313a5e 62.4，紫系色相不变）。
