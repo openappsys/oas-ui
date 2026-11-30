@@ -199,11 +199,10 @@ async function main() {
     // 名称不能只靠 NVDA 的一句话：reportCurrentFocus 有时只报角色+状态。
     // 名称以浏览器可访问性树为准（ariaSnapshot 输出形如 `- button "Primary"`）。
     const snapshot = await page.locator('oas-button[type="primary"]').first().ariaSnapshot()
-    const nameOk = /button\s+"([^"]+)"/.test(snapshot) && !/button\s+""/.test(snapshot)
     const buttonFocus = await command('reportCurrentFocus')
     record(
       'button：名称/角色/聚焦播报',
-      nameOk && /按钮|button/i.test(buttonFocus) && /focused|已聚焦/i.test(buttonFocus),
+      /button\s+"Primary"/.test(snapshot) && /按钮|button/i.test(buttonFocus) && /focused|已聚焦/i.test(buttonFocus),
       `可访问性树「${snapshot.replace(/\s+/g, ' ').trim()}」，NVDA「${buttonFocus}」`,
     )
 
@@ -240,7 +239,7 @@ async function main() {
     const formFocus = await command('reportCurrentFocus', 800)
     record(
       'form：无效字段聚焦播报（aria-invalid 经 status 通道落到内层控件）',
-      formErr.invalid === 'true' && /错误的输入|无效|invalid/i.test(formFocus),
+      formErr.errText !== '' && formErr.invalid === 'true' && /错误的输入|无效|invalid/i.test(formFocus),
       `错误「${formErr.errText}」（内层 aria-invalid=${formErr.invalid}），播报「${formFocus}」`,
     )
 
