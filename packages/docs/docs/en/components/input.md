@@ -524,6 +524,8 @@ The `formatter` attribute channel carries a **preset name** (`credit-card`); cus
 - **Caret**: typing, mid-string inserts, mid-string deletes and pastes all restore the caret by **digit position**, so group spaces never make the caret jump. Backspace/Delete on a separator removes the adjacent digit instead of "doing nothing"
 - **Value semantics**: `el.value`, `oas-input`, `oas-change` and FormData all carry the **plain digit sequence** (without group spaces); the formatted text lives only in the inner input
 
+Host frameworks (React 19 / Vue) write properties when the key already exists on the instance, so a string such as `el.formatter = 'credit-card'` also selects the preset (an empty string removes it).
+
 No validation system is bundled: Luhn is exported as the pure function `luhnCheck()` (`@oas-ui/ui/form/input`), so you can compose it with an `oas-form` `validator` rule:
 
 ```ts
@@ -599,7 +601,7 @@ A range input is just two `oas-input` elements plus a separator layout (the comp
 | `count-position` | Character count position: `outside` (default) / `inside` (right side within the field) | `string` | — |
 | `disabled` | Disabled | `boolean` | — |
 | `enterkeyhint` | Passes the mobile virtual keyboard enter-key appearance through (e.g. search/send/go) | — | — |
-| `formatter` | Formatting preset name (attribute channel; currently `credit-card` — card-number grouping, brand detection and maxlength coupling, presentation-only and never storing the number). Custom function formatters still use the `el.formatter = fn` property channel, which wins when both are set | `((value: string) => string) \| null` | — |
+| `formatter` | Formatting preset name (attribute channel; currently `credit-card` — card-number grouping, brand detection and maxlength coupling, presentation-only and never storing the number). Custom function formatters still use the `el.formatter = fn` property channel, which wins when both are set | `((value: string) => string) \| string \| null` | — |
 | `hint` | Persistent static hint below the input (aria-describedby, independent of validation errors) | `string` | — |
 | `inputmode` | Passes the mobile virtual keyboard type through to the inner input | — | — |
 | `label` | Accessible name (`aria-label` source; falls back to `placeholder` → built-in "Input" when unset) | — | — |
