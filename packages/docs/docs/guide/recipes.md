@@ -171,6 +171,117 @@ addressForm?.addEventListener('oas-submit', (event) => {
 
 :::
 
+## 国家选择（带国旗）
+
+**场景**：表单里选国家/地区——要国旗、要可按中/英文与 ISO 码搜索、要按洲分组。`oas-select` 的 `searchable` + `group` + `filterMethod` 已能承载全部交互，**缺的是数据不是组件**：国家清单、国旗、本地化名称都由宿主注入（与「组合组件准入三门槛」的数据契约外置同一原则）。
+
+**变体 A：分组 + 国旗 + 搜索**。选项 `label` 内联 emoji 国旗（零资源、全平台可渲染），`group` 按洲分组，`searchable` 开箱搜索（默认按 label 包含匹配）：
+
+<DemoBlock title="国家选择：分组 + 国旗 + 搜索（变体 A）">
+  <div style="width: 100%; max-width: 420px">
+    <oas-select id="recipe-country-a" placeholder="选择国家 / 地区" searchable clearable style="width: 100%"></oas-select>
+    <p role="status" style="margin: var(--oas-space-2) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">
+      已选：<span id="recipe-country-a-out">（未选）</span>
+    </p>
+  </div>
+</DemoBlock>
+
+**变体 B：自定义匹配（中/英/ISO 码/别名）**。默认过滤只按 label 包含匹配；把 `filterMethod` 属性设为宿主函数，即可让「zhongguo / china / CN / 中国」都能命中同一项：
+
+<DemoBlock title="国家选择：filterMethod 多通道匹配（变体 B）">
+  <div style="width: 100%; max-width: 420px">
+    <oas-select id="recipe-country-b" placeholder="试试输入 china / CN / 中国" searchable clearable style="width: 100%"></oas-select>
+    <p role="status" style="margin: var(--oas-space-2) 0 0; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">
+      已选：<span id="recipe-country-b-out">（未选）</span>
+    </p>
+  </div>
+</DemoBlock>
+
+::: details 配方代码（数据 + filterMethod + 接线）
+
+```ts
+import type { OASSelect } from '@oas-ui/ui'
+
+// 数据是宿主的职责：国家清单/名称/别名按业务自行维护（此处为 24 国示例）。
+// flag 用 emoji 区域指示符——零资源、全平台可渲染；要 SVG 国旗时走 icons 注册表
+// 宿主自注册（oas-select 的 option.icon 字段可挂注册名），不在组件里内置。
+interface Country {
+  code: string // ISO 3166-1 alpha-2
+  zh: string
+  en: string
+  flag: string
+  group: string
+  aliases: string[] // 拼音/常用别名，供 filterMethod 匹配
+}
+const countries: Country[] = [
+  { code: 'CN', zh: '中国', en: 'China', flag: '🇨🇳', group: '亚洲', aliases: ['zhongguo', 'china', 'cn'] },
+  { code: 'JP', zh: '日本', en: 'Japan', flag: '🇯🇵', group: '亚洲', aliases: ['riben', 'japan', 'jp'] },
+  { code: 'KR', zh: '韩国', en: 'South Korea', flag: '🇰🇷', group: '亚洲', aliases: ['hanguo', 'korea', 'kr'] },
+  { code: 'SG', zh: '新加坡', en: 'Singapore', flag: '🇸🇬', group: '亚洲', aliases: ['xinjiapo', 'singapore', 'sg'] },
+  { code: 'TH', zh: '泰国', en: 'Thailand', flag: '🇹🇭', group: '亚洲', aliases: ['taiguo', 'thailand', 'th'] },
+  { code: 'VN', zh: '越南', en: 'Vietnam', flag: '🇻🇳', group: '亚洲', aliases: ['yuenan', 'vietnam', 'vn'] },
+  { code: 'DE', zh: '德国', en: 'Germany', flag: '🇩🇪', group: '欧洲', aliases: ['deguo', 'germany', 'de'] },
+  { code: 'FR', zh: '法国', en: 'France', flag: '🇫🇷', group: '欧洲', aliases: ['faguo', 'france', 'fr'] },
+  { code: 'GB', zh: '英国', en: 'United Kingdom', flag: '🇬🇧', group: '欧洲', aliases: ['yingguo', 'uk', 'gb', 'britain'] },
+  { code: 'IT', zh: '意大利', en: 'Italy', flag: '🇮🇹', group: '欧洲', aliases: ['yidali', 'italy', 'it'] },
+  { code: 'ES', zh: '西班牙', en: 'Spain', flag: '🇪🇸', group: '欧洲', aliases: ['xibanya', 'spain', 'es'] },
+  { code: 'NL', zh: '荷兰', en: 'Netherlands', flag: '🇳🇱', group: '欧洲', aliases: ['helan', 'netherlands', 'nl', 'holland'] },
+  { code: 'CH', zh: '瑞士', en: 'Switzerland', flag: '🇨🇭', group: '欧洲', aliases: ['ruishi', 'switzerland', 'ch'] },
+  { code: 'SE', zh: '瑞典', en: 'Sweden', flag: '🇸🇪', group: '欧洲', aliases: ['ruidian', 'sweden', 'se'] },
+  { code: 'US', zh: '美国', en: 'United States', flag: '🇺🇸', group: '北美洲', aliases: ['meiguo', 'usa', 'us', 'america'] },
+  { code: 'CA', zh: '加拿大', en: 'Canada', flag: '🇨🇦', group: '北美洲', aliases: ['jianada', 'canada', 'ca'] },
+  { code: 'MX', zh: '墨西哥', en: 'Mexico', flag: '🇲🇽', group: '北美洲', aliases: ['moxige', 'mexico', 'mx'] },
+  { code: 'BR', zh: '巴西', en: 'Brazil', flag: '🇧🇷', group: '南美洲', aliases: ['baxi', 'brazil', 'br'] },
+  { code: 'AR', zh: '阿根廷', en: 'Argentina', flag: '🇦🇷', group: '南美洲', aliases: ['agenting', 'argentina', 'ar'] },
+  { code: 'AU', zh: '澳大利亚', en: 'Australia', flag: '🇦🇺', group: '大洋洲', aliases: ['aodaliya', 'australia', 'au'] },
+  { code: 'NZ', zh: '新西兰', en: 'New Zealand', flag: '🇳🇿', group: '大洋洲', aliases: ['xinxilan', 'new zealand', 'nz'] },
+  { code: 'EG', zh: '埃及', en: 'Egypt', flag: '🇪🇬', group: '非洲', aliases: ['aiji', 'egypt', 'eg'] },
+  { code: 'ZA', zh: '南非', en: 'South Africa', flag: '🇿🇦', group: '非洲', aliases: ['nanfei', 'south africa', 'za'] },
+  { code: 'NG', zh: '尼日利亚', en: 'Nigeria', flag: '🇳🇬', group: '非洲', aliases: ['niriliya', 'nigeria', 'ng'] },
+]
+
+// options：label 内联国旗 + 本地化名（按页面语言取 zh/en），group 按洲分组
+const toOptions = (list: Country[], locale: 'zh' | 'en') =>
+  list.map((c) => ({ label: `${c.flag} ${locale === 'zh' ? c.zh : c.en}`, value: c.code, group: c.group }))
+
+const selectA = document.getElementById('recipe-country-a') as OASSelect
+selectA.setAttribute('options', JSON.stringify(toOptions(countries, 'zh')))
+selectA.addEventListener('oas-change', (e) => {
+  const code = (e as CustomEvent<{ value: string }>).detail.value
+  const hit = countries.find((c) => c.code === code)
+  document.getElementById('recipe-country-a-out')!.textContent = hit ? `${hit.flag} ${hit.zh}（${hit.code}）` : '（未选）'
+})
+
+// 变体 B：filterMethod 属性挂宿主函数——中/英/ISO 码/别名多通道匹配
+const selectB = document.getElementById('recipe-country-b') as OASSelect
+selectB.setAttribute('options', JSON.stringify(toOptions(countries, 'zh')))
+selectB.filterMethod = (query: string, option: { label: string; value: string }) => {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const hit = countries.find((c) => c.code === option.value)
+  if (!hit) return option.label.toLowerCase().includes(q)
+  return (
+    hit.zh.includes(query.trim()) ||
+    hit.en.toLowerCase().includes(q) ||
+    hit.code.toLowerCase() === q ||
+    hit.aliases.some((a) => a.includes(q))
+  )
+}
+selectB.addEventListener('oas-change', (e) => {
+  const code = (e as CustomEvent<{ value: string }>).detail.value
+  const hit = countries.find((c) => c.code === code)
+  document.getElementById('recipe-country-b-out')!.textContent = hit ? `${hit.flag} ${hit.zh} / ${hit.en}` : '（未选）'
+})
+```
+
+:::
+
+**模式要点**：
+
+- **数据外置**：国家清单/名称/别名是宿主数据（多语言项目按 locale 取 `zh`/`en` 字段），组件只提供 `searchable` / `group` / `filterMethod` 交互面。
+- **国旗两条路**：emoji 区域指示符（零资源、本配方默认；macOS/iOS/Android/Linux 呈彩色国旗，**Windows 下系统字体无旗帜字形，显示为两位字母码**——要跨平台统一观感请走 SVG 国旗）或 SVG 走 icons 注册表宿主自注册后挂 `option.icon`——组件不内置任何国旗资源。
+- **匹配扩展点在 `filterMethod`**：默认 label 包含匹配已够用；拼音/别名/ISO 码等通道由宿主函数决定，组件不猜业务别名。
+
 ## 看板驱动任务流转
 
 `oas-kanban` 的 `oas-change` 事件即数据变更协议——宿主把 `from/to/index` 映射到后端状态迁移即可：
@@ -213,7 +324,7 @@ WIP 限制为提示语义（`data-over-limit` 标记），强制阻断由宿主�
 
 <script setup>
 import { onMounted } from 'vue'
-import { whenTagDefined } from '../.vitepress/theme/when-defined'
+import { whenTagDefined, onUpgraded } from '../.vitepress/theme/when-defined'
 
 onMounted(() => {
   // ① 记录编辑表单：行点击 → 动态建字段 → form.submit() 校验 → oas-submit 回写
@@ -552,6 +663,69 @@ onMounted(() => {
       .getElementById(`recipe-addr-${variant}-reset`)
       ?.addEventListener('oas-click', () => form.reset())
   }
+
+  // ⑩ 国家选择配方：options 由宿主数据组装（emoji 国旗内联 label），变体 B 挂 filterMethod 多通道匹配。
+  // property 写入必须经 onUpgraded 守卫——onMounted 早于组件动态 import 完成时裸写会被升级清空（expando 遮蔽）
+  const countries = [
+    { code: 'CN', zh: '中国', en: 'China', flag: '🇨🇳', group: '亚洲', aliases: ['zhongguo', 'china', 'cn'] },
+    { code: 'JP', zh: '日本', en: 'Japan', flag: '🇯🇵', group: '亚洲', aliases: ['riben', 'japan', 'jp'] },
+    { code: 'KR', zh: '韩国', en: 'South Korea', flag: '🇰🇷', group: '亚洲', aliases: ['hanguo', 'korea', 'kr'] },
+    { code: 'SG', zh: '新加坡', en: 'Singapore', flag: '🇸🇬', group: '亚洲', aliases: ['xinjiapo', 'singapore', 'sg'] },
+    { code: 'TH', zh: '泰国', en: 'Thailand', flag: '🇹🇭', group: '亚洲', aliases: ['taiguo', 'thailand', 'th'] },
+    { code: 'VN', zh: '越南', en: 'Vietnam', flag: '🇻🇳', group: '亚洲', aliases: ['yuenan', 'vietnam', 'vn'] },
+    { code: 'DE', zh: '德国', en: 'Germany', flag: '🇩🇪', group: '欧洲', aliases: ['deguo', 'germany', 'de'] },
+    { code: 'FR', zh: '法国', en: 'France', flag: '🇫🇷', group: '欧洲', aliases: ['faguo', 'france', 'fr'] },
+    { code: 'GB', zh: '英国', en: 'United Kingdom', flag: '🇬🇧', group: '欧洲', aliases: ['yingguo', 'uk', 'gb', 'britain'] },
+    { code: 'IT', zh: '意大利', en: 'Italy', flag: '🇮🇹', group: '欧洲', aliases: ['yidali', 'italy', 'it'] },
+    { code: 'ES', zh: '西班牙', en: 'Spain', flag: '🇪🇸', group: '欧洲', aliases: ['xibanya', 'spain', 'es'] },
+    { code: 'NL', zh: '荷兰', en: 'Netherlands', flag: '🇳🇱', group: '欧洲', aliases: ['helan', 'netherlands', 'nl', 'holland'] },
+    { code: 'CH', zh: '瑞士', en: 'Switzerland', flag: '🇨🇭', group: '欧洲', aliases: ['ruishi', 'switzerland', 'ch'] },
+    { code: 'SE', zh: '瑞典', en: 'Sweden', flag: '🇸🇪', group: '欧洲', aliases: ['ruidian', 'sweden', 'se'] },
+    { code: 'US', zh: '美国', en: 'United States', flag: '🇺🇸', group: '北美洲', aliases: ['meiguo', 'usa', 'us', 'america'] },
+    { code: 'CA', zh: '加拿大', en: 'Canada', flag: '🇨🇦', group: '北美洲', aliases: ['jianada', 'canada', 'ca'] },
+    { code: 'MX', zh: '墨西哥', en: 'Mexico', flag: '🇲🇽', group: '北美洲', aliases: ['moxige', 'mexico', 'mx'] },
+    { code: 'BR', zh: '巴西', en: 'Brazil', flag: '🇧🇷', group: '南美洲', aliases: ['baxi', 'brazil', 'br'] },
+    { code: 'AR', zh: '阿根廷', en: 'Argentina', flag: '🇦🇷', group: '南美洲', aliases: ['agenting', 'argentina', 'ar'] },
+    { code: 'AU', zh: '澳大利亚', en: 'Australia', flag: '🇦🇺', group: '大洋洲', aliases: ['aodaliya', 'australia', 'au'] },
+    { code: 'NZ', zh: '新西兰', en: 'New Zealand', flag: '🇳🇿', group: '大洋洲', aliases: ['xinxilan', 'new zealand', 'nz'] },
+    { code: 'EG', zh: '埃及', en: 'Egypt', flag: '🇪🇬', group: '非洲', aliases: ['aiji', 'egypt', 'eg'] },
+    { code: 'ZA', zh: '南非', en: 'South Africa', flag: '🇿🇦', group: '非洲', aliases: ['nanfei', 'south africa', 'za'] },
+    { code: 'NG', zh: '尼日利亚', en: 'Nigeria', flag: '🇳🇬', group: '非洲', aliases: ['niriliya', 'nigeria', 'ng'] },
+  ]
+  const toOptions = (list, locale) =>
+    list.map((c) => ({ label: `${c.flag} ${locale === 'zh' ? c.zh : c.en}`, value: c.code, group: c.group }))
+  onUpgraded(document.getElementById('recipe-country-a'), () => {
+    const sel = document.getElementById('recipe-country-a')
+    sel.setAttribute('options', JSON.stringify(toOptions(countries, 'zh')))
+    sel.addEventListener('oas-change', (e) => {
+      const code = e.detail?.value
+      const hit = countries.find((c) => c.code === code)
+      const out = document.getElementById('recipe-country-a-out')
+      if (out) out.textContent = hit ? `${hit.flag} ${hit.zh}（${hit.code}）` : '（未选）'
+    })
+  })
+  onUpgraded(document.getElementById('recipe-country-b'), () => {
+    const sel = document.getElementById('recipe-country-b')
+    sel.setAttribute('options', JSON.stringify(toOptions(countries, 'zh')))
+    sel.filterMethod = (query, option) => {
+      const q = query.trim().toLowerCase()
+      if (!q) return true
+      const hit = countries.find((c) => c.code === option.value)
+      if (!hit) return option.label.toLowerCase().includes(q)
+      return (
+        hit.zh.includes(query.trim()) ||
+        hit.en.toLowerCase().includes(q) ||
+        hit.code.toLowerCase() === q ||
+        hit.aliases.some((a) => a.includes(q))
+      )
+    }
+    sel.addEventListener('oas-change', (e) => {
+      const code = e.detail?.value
+      const hit = countries.find((c) => c.code === code)
+      const out = document.getElementById('recipe-country-b-out')
+      if (out) out.textContent = hit ? `${hit.flag} ${hit.zh} / ${hit.en}` : '（未选）'
+    })
+  })
 })
 
 </script>
