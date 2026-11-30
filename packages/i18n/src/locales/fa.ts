@@ -631,6 +631,7 @@ export const fa: LocaleMessages = {
   'address.phonePlaceholder': 'شماره موبایل را وارد کنید',
   'address.region': 'منطقه',
   'address.detail': 'نشانی دقیق',
+  'address.regionLevel': 'سطح {level}',
   'address.detailPlaceholder': 'خیابان، پلاک و غیره',
   'address.default': 'تعیین به‌عنوان نشانی پیش‌فرض',
   'address.defaultBadge': 'پیش‌فرض',

@@ -2,7 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
-/** 省 / 市 / 区三级节点（宿主注入契约：children 递归，最多取三级） */
+/** 区划节点（宿主注入契约：children 递归，组件最多取 MAX_REGION_DEPTH 级，超出截断并 devWarn 一次） */
 export interface AddressRegion {
   /** 稳定标识（可选；缺省用 name 作值） */
   code?: string
@@ -15,9 +15,14 @@ export interface AddressEntry {
   id?: string
   name: string
   phone: string
+  /** 第 1 级区划名称（任意深度下恒为路径首项，旧消费者零感知） */
   province?: string
+  /** 第 2 级区划名称 */
   city?: string
+  /** 第 3 级区划名称 */
   district?: string
+  /** 选中区划的完整路径（任意深度；≤3 级时与 province/city/district 镜像一致） */
+  regionPath?: string[]
   detail?: string
   /** 是否默认地址（列表项） */
   isDefault?: boolean
@@ -39,7 +44,10 @@ const VALID_VALUE_FORMATS: readonly string[] = ['name', 'code']
  */
 const PHONE_RE = /^\+?[0-9][0-9\s-]{5,19}$/
 const PHONE_MIN_DIGITS = 6
-const MAX_REGION_DEPTH = 3
+/** 区划渲染深度上限（任意深度数据按此截断；超出部分 devWarn 一次） */
+const MAX_REGION_DEPTH = 10
+/** 区划数据超深 / 含环的告警去重（同组件实例只警一次/类） */
+const warnedRegionIssues = new Set<string>()
 
 const STYLE = `
 :host {
@@ -148,7 +156,8 @@ const STYLE = `
 }
 .selects {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 动态级联：1~10 级自适应换行（每行最多 3 列，窄容器自动降列） */
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--oas-space-2);
 }
 .actions {
@@ -427,9 +436,8 @@ export class OASAddress extends OASElement {
   private phoneInput: HTMLInputElement | null = null
   private detailInput: HTMLTextAreaElement | null = null
   private defaultInput: HTMLInputElement | null = null
-  private provinceSelect: HTMLSelectElement | null = null
-  private citySelect: HTMLSelectElement | null = null
-  private districtSelect: HTMLSelectElement | null = null
+  /** 级联 select 集（按数据深度 1~MAX_REGION_DEPTH 动态生成，索引 = 层级 - 1） */
+  private regionSelects: HTMLSelectElement[] = []
   private readonly uid = `oas-address-${++addressUid}`
 
   /** 当前编辑草稿（受控 value 属性在外部变化时覆盖；用户输入只改草稿不反写属性） */
@@ -463,9 +471,17 @@ export class OASAddress extends OASElement {
   get regions(): AddressRegion[] {
     return this.parseRegions()
   }
-  /** 省市区数据（property 通道写端）：数组序列化、字符串原样反射到 regions attribute */
+  /** 省市区数据（property 通道写端）：数组序列化、字符串原样反射到 regions attribute；不可序列化输入（循环引用）devWarn 忽略 */
   set regions(value: AddressRegion[] | string) {
-    this.setAttribute('regions', typeof value === 'string' ? value : JSON.stringify(value))
+    if (typeof value === 'string') {
+      this.setAttribute('regions', value)
+      return
+    }
+    try {
+      this.setAttribute('regions', JSON.stringify(value))
+    } catch {
+      devWarn('[oas-address] regions 含循环引用等不可序列化结构，已忽略本次写入')
+    }
   }
 
   private template(): string {
@@ -487,11 +503,7 @@ export class OASAddress extends OASElement {
         <div class="group region-group" part="region" role="group">
           <div class="field">
             <span class="label"></span>
-            <div class="selects">
-              <select class="select province" part="province" aria-label="province"></select>
-              <select class="select city" part="city" aria-label="city"></select>
-              <select class="select district" part="district" aria-label="district"></select>
-            </div>
+            <div class="selects">${this.regionSelectsTemplate()}</div>
             <span class="error" hidden></span>
           </div>
           <div class="field detail-field">
@@ -517,6 +529,27 @@ export class OASAddress extends OASElement {
     `
   }
 
+  /** 级联 select 集：按数据深度生成 1~MAX_REGION_DEPTH 个（SSR 与客户端共用同一模板） */
+  private regionSelectsTemplate(): string {
+    this.parseRegions()
+    const depth = Math.max(this.regionDepth(), 1)
+    let out = ''
+    for (let i = 0; i < depth; i++) {
+      const level = i + 1
+      const meta = regionSelectMeta(level)
+      out += `<select class="${meta.cls}" part="${meta.part}" aria-label="${this.regionAriaLabel(level)}"></select>`
+    }
+    return out
+  }
+
+  /** 级联层级可访问名称：1~3 级沿用既有语义（province/city/district），≥4 级走 i18n 插值 */
+  private regionAriaLabel(level: number): string {
+    if (level === 1) return 'province'
+    if (level === 2) return 'city'
+    if (level === 3) return 'district'
+    return this.t('address.regionLevel', { level })
+  }
+
   private bind(): void {
     this.form = this.shadow.querySelector('form')
     this.list = this.shadow.querySelector('.list')
@@ -531,9 +564,7 @@ export class OASAddress extends OASElement {
     this.phoneInput = this.shadow.querySelector('input[name="phone"]')
     this.detailInput = this.shadow.querySelector('textarea[name="detail"]')
     this.defaultInput = this.shadow.querySelector('input[type="checkbox"]')
-    this.provinceSelect = this.shadow.querySelector('.province')
-    this.citySelect = this.shadow.querySelector('.city')
-    this.districtSelect = this.shadow.querySelector('.district')
+    this.regionSelects = [...this.shadow.querySelectorAll<HTMLSelectElement>('.selects .select')]
 
     this.nameInput?.addEventListener('input', () => this.onFieldInput('name'))
     this.phoneInput?.addEventListener('input', () => this.onFieldInput('phone'))
@@ -542,9 +573,9 @@ export class OASAddress extends OASElement {
       this.draft.isDefault = this.defaultInput!.checked
       this.emitChange('default')
     })
-    this.provinceSelect?.addEventListener('change', () => this.onRegionChange('province'))
-    this.citySelect?.addEventListener('change', () => this.onRegionChange('city'))
-    this.districtSelect?.addEventListener('change', () => this.onRegionChange('district'))
+    this.regionSelects.forEach((select, index) => {
+      select.addEventListener('change', () => this.onRegionChange(index))
+    })
     this.form?.addEventListener('submit', (e) => {
       e.preventDefault()
       this.submit()
@@ -589,12 +620,15 @@ export class OASAddress extends OASElement {
     if (submitText) submitText.textContent = this.t('address.save')
     if (submitBtn) submitBtn.setAttribute('aria-label', this.t('address.save'))
     if (this.addBtn) this.addBtn.textContent = this.t('address.add')
-    if (this.provinceSelect)
-      this.provinceSelect.setAttribute('aria-label', `${this.t('address.region')} ${this.t('address.select')}`)
-    if (this.citySelect)
-      this.citySelect.setAttribute('aria-label', `${this.t('address.region')} ${this.t('address.select')}`)
-    if (this.districtSelect)
-      this.districtSelect.setAttribute('aria-label', `${this.t('address.region')} ${this.t('address.select')}`)
+    this.regionSelects.forEach((select, index) => {
+      // 层级专属名称（层级语义随数据深度动态，1~3 级保留 province/city/district 口径）
+      select.setAttribute(
+        'aria-label',
+        index < 3
+          ? `${this.t('address.region')} ${this.t('address.select')}`
+          : `${this.t('address.region')} ${this.t('address.select')} (${this.regionAriaLabel(index + 1)})`,
+      )
+    })
     this.list?.setAttribute('aria-label', this.t('address.listLabel'))
 
     if (this.form) this.setSectionHidden(this.form, !showForm)
@@ -669,17 +703,24 @@ export class OASAddress extends OASElement {
     this.emitChange(field)
   }
 
-  private onRegionChange(level: 'province' | 'city' | 'district'): void {
+  /** 级联层级变化（index = 层级 - 1）：改写该级及之前路径，清空其后层级 */
+  private onRegionChange(index: number): void {
     if (this.isLocked()) return
-    const province = this.provinceSelect?.value ?? ''
-    const city = this.citySelect?.value ?? ''
-    const district = this.districtSelect?.value ?? ''
-    this.draft.province = province
-    this.draft.city = level === 'province' ? '' : city
-    this.draft.district = level === 'district' ? district : ''
+    const path: string[] = []
+    for (let i = 0; i <= index && i < this.regionSelects.length; i++) path.push(this.regionSelects[i]?.value ?? '')
+    this.draft.regionPath = path
+    this.syncDraftRegionKeys()
     this.syncRegions()
     this.clearFieldError('region')
     this.emitChange('region')
+  }
+
+  /** regionPath → 旧三 key 镜像（≤3 级逐字一致；>3 级取前三级，旧消费者零感知） */
+  private syncDraftRegionKeys(): void {
+    const path = this.draft.regionPath ?? []
+    this.draft.province = path[0] ?? ''
+    this.draft.city = path[1] ?? ''
+    this.draft.district = path[2] ?? ''
   }
 
   private emitChange(field: string): void {
@@ -725,9 +766,9 @@ export class OASAddress extends OASElement {
       name,
       phone,
       detail,
-      province: this.provinceSelect?.value ?? '',
-      city: this.citySelect?.value ?? '',
-      district: this.districtSelect?.value ?? '',
+      province: this.draft.regionPath?.[0] ?? '',
+      city: this.draft.regionPath?.[1] ?? '',
+      district: this.draft.regionPath?.[2] ?? '',
     }
 
     // 自定义校验钩子：内建校验之后逐字段调用，返回错误串则标记并并入 oas-invalid
@@ -774,7 +815,7 @@ export class OASAddress extends OASElement {
     return out
   }
 
-  /** 首个错误字段聚焦（region 组共用省下拉；未知键回落姓名输入框） */
+  /** 首个错误字段聚焦（region 组聚焦第 1 级；未知键回落姓名输入框） */
   private focusField(key: string): void {
     const target =
       key === 'name'
@@ -784,22 +825,34 @@ export class OASAddress extends OASElement {
           : key === 'detail'
             ? this.detailInput
             : key === 'region' || key === 'province' || key === 'city' || key === 'district'
-              ? this.provinceSelect
+              ? (this.regionSelects[0] ?? null)
               : this.nameInput
     target?.focus()
   }
 
   /**
-   * 输出值按 value-format 归档：`name`（默认）原样输出名称；`code` 把省/市/区名称换成
+   * 输出值按 value-format 归档：`name`（默认）原样输出名称；`code` 把路径各级换成
    * 区划编码（regions 数据缺 code 的节点回退名称——数据契约以宿主注入为准）。
+   * 三 key 恒取路径前三级（≤3 级逐字等价旧行为）；regionPath 输出完整路径。
    */
   private outputValue(draft: AddressEntry): AddressEntry {
-    if (this.resolveValueFormat() !== 'code') return draft
+    const path = draft.regionPath ?? []
+    if (this.resolveValueFormat() !== 'code') {
+      return {
+        ...draft,
+        province: path[0] ?? '',
+        city: path[1] ?? '',
+        district: path[2] ?? '',
+        regionPath: [...path],
+      }
+    }
+    const coded = path.map((name) => this.regionCodeOf(name))
     return {
       ...draft,
-      province: this.regionCodeOf(draft.province ?? ''),
-      city: this.regionCodeOf(draft.city ?? ''),
-      district: this.regionCodeOf(draft.district ?? ''),
+      province: coded[0] ?? '',
+      city: coded[1] ?? '',
+      district: coded[2] ?? '',
+      regionPath: coded,
     }
   }
 
@@ -844,15 +897,12 @@ export class OASAddress extends OASElement {
     if (signature === this.appliedValueSignature) return
     this.appliedValueSignature = signature
     const parsed = this.parseValue(raw)
-    this.draft =
-      format === 'code'
-        ? {
-            ...parsed,
-            province: this.regionNameOf(parsed.province ?? ''),
-            city: this.regionNameOf(parsed.city ?? ''),
-            district: this.regionNameOf(parsed.district ?? ''),
-          }
-        : parsed
+    this.draft = parsed
+    if (format === 'code') {
+      // 编码 → 名称回填（路径逐级映射；缺失节点回退原值）
+      this.draft.regionPath = (parsed.regionPath ?? []).map((code) => this.regionNameOf(code))
+      this.syncDraftRegionKeys()
+    }
     if (this.nameInput) this.nameInput.value = this.draft.name
     if (this.phoneInput) this.phoneInput.value = this.draft.phone
     if (this.detailInput) this.detailInput.value = this.draft.detail ?? ''
@@ -861,18 +911,31 @@ export class OASAddress extends OASElement {
   }
 
   private parseValue(raw: string): AddressEntry {
-    if (raw.trim() === '') return { name: '', phone: '' }
+    if (raw.trim() === '') return { name: '', phone: '', regionPath: [] }
     try {
       const parsed: unknown = JSON.parse(raw)
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const o = parsed as Record<string, unknown>
+        const province = typeof o['province'] === 'string' ? o['province'] : ''
+        const city = typeof o['city'] === 'string' ? o['city'] : ''
+        const district = typeof o['district'] === 'string' ? o['district'] : ''
+        // 路径来源：新契约 regionPath 优先；旧数据（仅三 key）按前缀还原，向后兼容
+        const rawPath = Array.isArray(o['regionPath'])
+          ? (o['regionPath'] as unknown[]).filter((v): v is string => typeof v === 'string')
+          : []
+        const path =
+          rawPath.length > 0
+            ? rawPath
+            : [province, city, district].filter((v, i, arr) => v !== '' || arr.slice(0, i).every((x) => x !== ''))
+        const trimmed = path.filter((v, i) => i === 0 || path.slice(0, i).every((x) => x !== ''))
         return {
           id: typeof o['id'] === 'string' ? o['id'] : undefined,
           name: typeof o['name'] === 'string' ? o['name'] : '',
           phone: typeof o['phone'] === 'string' ? o['phone'] : '',
-          province: typeof o['province'] === 'string' ? o['province'] : '',
-          city: typeof o['city'] === 'string' ? o['city'] : '',
-          district: typeof o['district'] === 'string' ? o['district'] : '',
+          province,
+          city,
+          district,
+          regionPath: trimmed,
           detail: typeof o['detail'] === 'string' ? o['detail'] : '',
           isDefault: o['isDefault'] === true,
         }
@@ -880,7 +943,7 @@ export class OASAddress extends OASElement {
     } catch {
       devWarn('[oas-address] value 不是合法 JSON 对象，已按空地址处理')
     }
-    return { name: '', phone: '' }
+    return { name: '', phone: '', regionPath: [] }
   }
 
   private parseRegions(): AddressRegion[] {
@@ -895,47 +958,98 @@ export class OASAddress extends OASElement {
 
   private regionsCache: AddressRegion[] = []
 
-  /** 三级下拉重建：省份全集；市 = 省 children；区 = 市 children。保留草稿选中值。 */
+  /**
+   * 级联下拉重建（任意深度）：第 1 级全集，第 i 级 = 第 i-1 级选中节点的 children。
+   * 保留草稿路径；路径在某级断裂即截断（下游级清空）。
+   */
   private syncRegions(): void {
-    if (!this.provinceSelect || !this.citySelect || !this.districtSelect) return
-    const regions = this.regionsCache
-    fillSelect(this.provinceSelect, regions, this.t('address.select'), this.draft.province ?? '')
-    const province = regions.find((r) => r.name === this.provinceSelect!.value)
-    const cities = province?.children ?? []
-    fillSelect(this.citySelect, cities, this.t('address.select'), this.draft.city ?? '')
-    const city = cities.find((c) => c.name === this.citySelect!.value)
-    const districts = city?.children ?? []
-    fillSelect(this.districtSelect, districts, this.t('address.select'), this.draft.district ?? '')
-    const maxDepth = this.regionDepth()
-    this.citySelect.disabled = this.isLocked() || maxDepth < 2
-    this.districtSelect.disabled = this.isLocked() || maxDepth < 3
-    this.provinceSelect.disabled = this.isLocked() || regions.length === 0
-    if (this.draft.city && cities.some((c) => c.name === this.draft.city) === false) this.draft.city = ''
-    if (this.draft.district && districts.some((d) => d.name === this.draft.district) === false) this.draft.district = ''
+    const depth = Math.max(this.regionDepth(), 1)
+    const selects = this.regionSelects
+    if (selects.length !== depth) {
+      // 深度随 regions 数据变化时重建 select 集（连接期模板已按当时深度生成，此处兜底差量）
+      const container = this.shadow.querySelector<HTMLElement>('.selects')
+      if (!container) return
+      container.innerHTML = ''
+      this.regionSelects = []
+      for (let i = 0; i < depth; i++) {
+        const sel = document.createElement('select')
+        const meta = regionSelectMeta(i + 1)
+        sel.className = meta.cls
+        sel.setAttribute('part', meta.part)
+        sel.setAttribute('aria-label', this.regionAriaLabel(i + 1))
+        sel.addEventListener('change', () => this.onRegionChange(i))
+        container.appendChild(sel)
+        this.regionSelects.push(sel)
+      }
+    }
+    const path = (this.draft.regionPath ?? []).slice()
+    let nodes: AddressRegion[] = this.regionsCache
+    let validLen = 0
+    for (let i = 0; i < this.regionSelects.length; i++) {
+      const sel = this.regionSelects[i]!
+      const broken = validLen < i
+      const want = broken ? '' : (path[i] ?? '')
+      fillSelect(sel, broken ? [] : nodes, this.t('address.select'), want)
+      sel.disabled = this.isLocked() || nodes.length === 0
+      if (broken) continue
+      const chosen = nodes.find((n) => n.name === want)
+      if (!chosen) {
+        validLen = i
+        continue
+      }
+      validLen = i + 1
+      nodes = chosen.children ?? []
+    }
+    // 路径按实际数据合法性截断（选中值在数据里不存在 → 该级及以下清空）
+    if (validLen !== path.length) {
+      this.draft.regionPath = path.slice(0, validLen)
+      this.syncDraftRegionKeys()
+    }
   }
 
+  /**
+   * 区划数据深度：环守卫（property 通道可注入循环引用对象——同分支重复节点按环处理，
+   * 该分支深度记 1 + devWarn 一次）；实际深度超 MAX_REGION_DEPTH 时截断并 devWarn 一次。
+   */
   private regionDepth(): number {
-    const depthOf = (nodes: AddressRegion[]): number => {
+    const depthOf = (nodes: AddressRegion[], ancestors: Set<AddressRegion>): number => {
       let max = 0
       for (const node of nodes) {
-        const child = node.children?.length ? depthOf(node.children) : 0
+        if (ancestors.has(node)) {
+          if (!warnedRegionIssues.has('cycle')) {
+            warnedRegionIssues.add('cycle')
+            devWarn('[oas-address] regions 数据含循环引用，已按该分支深度 1 处理（请检查宿主注入数据）')
+          }
+          max = Math.max(max, 1)
+          continue
+        }
+        ancestors.add(node)
+        const child = node.children?.length ? depthOf(node.children, ancestors) : 0
+        ancestors.delete(node)
         max = Math.max(max, 1 + child)
       }
       return max
     }
-    return Math.min(depthOf(this.regionsCache), MAX_REGION_DEPTH)
+    const actual = depthOf(this.regionsCache, new Set())
+    if (actual > MAX_REGION_DEPTH && !warnedRegionIssues.has('depth')) {
+      warnedRegionIssues.add('depth')
+      devWarn(`[oas-address] regions 数据深度 ${actual} 超过上限 ${MAX_REGION_DEPTH}，超出层级已截断`)
+    }
+    return Math.min(actual, MAX_REGION_DEPTH)
   }
 
   private hasRegionData(): boolean {
     return this.regionsCache.length > 0
   }
 
+  /** 区划完整性：每个渲染层级都必须有选中值（1~10 级一般化） */
   private regionComplete(): boolean {
     if (this.regionsCache.length === 0) return true
     const depth = this.regionDepth()
-    if (depth >= 1 && (this.provinceSelect?.value ?? '') === '') return false
-    if (depth >= 2 && (this.citySelect?.value ?? '') === '') return false
-    if (depth >= 3 && (this.districtSelect?.value ?? '') === '') return false
+    const path = this.draft.regionPath ?? []
+    for (let i = 0; i < depth; i++) {
+      if ((path[i] ?? '') === '') return false
+    }
     return true
   }
 
@@ -1233,6 +1347,13 @@ function isValidPhone(phone: string): boolean {
 }
 
 /** 填充 select：首项为占位（空值）；value 匹配项设为选中 */
+/** 1~3 级沿用既有 class/part 命名（公开面零漂移，旧选择器/::part 继续可用）；≥4 级走 region-level-N */
+function regionSelectMeta(level: number): { cls: string; part: string } {
+  const legacyNames = ['province', 'city', 'district']
+  const legacy = level <= 3 ? (legacyNames[level - 1] ?? null) : null
+  return { cls: legacy ? `select ${legacy}` : 'select', part: legacy ?? `region-level-${level}` }
+}
+
 function fillSelect(select: HTMLSelectElement, options: AddressRegion[], placeholder: string, value: string): void {
   select.replaceChildren()
   const empty = document.createElement('option')

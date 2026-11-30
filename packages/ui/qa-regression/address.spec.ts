@@ -192,3 +192,47 @@ test('address：运行时切 deleting 不重建列表，删除钮忙态（spinne
 
   await page.evaluate(() => document.getElementById('address-deleting-probe')?.remove())
 })
+
+test('address 4 级区划（N 级扩展）：真实逐级选择 → regionPath 四级完整、旧三 key=前三级', async ({ page }) => {
+  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-address')
+  const result = await page.evaluate(() => {
+    const regions = JSON.stringify([
+      {
+        name: '浙江省',
+        children: [
+          {
+            name: '杭州市',
+            children: [{ name: '西湖区', children: [{ name: '文三路街道' }, { name: '翠苑街道' }] }],
+          },
+        ],
+      },
+    ])
+    const el = document.createElement('oas-address')
+    el.setAttribute('regions', regions)
+    document.body.appendChild(el)
+    const selects = [...el.shadowRoot!.querySelectorAll<HTMLSelectElement>('.selects .select')]
+    const last: { regionPath?: string[]; province?: string; city?: string; district?: string } = {}
+    el.addEventListener('oas-change', (e) => {
+      const detail = (e as CustomEvent).detail as { field: string; value: typeof last }
+      if (detail.field === 'region') Object.assign(last, detail.value)
+    })
+    const pick = (index: number, value: string) => {
+      selects[index]!.value = value
+      selects[index]!.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    pick(0, '浙江省')
+    pick(1, '杭州市')
+    pick(2, '西湖区')
+    pick(3, '文三路街道')
+    const fourthLabel = selects[3]!.getAttribute('aria-label') ?? ''
+    el.remove()
+    return { selectCount: selects.length, last, fourthLabel }
+  })
+  expect(result.selectCount, '数据深度 4 → 4 个级联下拉').toBe(4)
+  expect(result.last.regionPath, 'regionPath 完整四级').toEqual(['浙江省', '杭州市', '西湖区', '文三路街道'])
+  expect(result.last.province).toBe('浙江省')
+  expect(result.last.city).toBe('杭州市')
+  expect(result.last.district, '旧 key = 第 3 级（不含第 4 级）').toBe('西湖区')
+  expect(result.fourthLabel, '第 4 级可访问名称走 i18n 插值').toContain('第 4 级')
+})

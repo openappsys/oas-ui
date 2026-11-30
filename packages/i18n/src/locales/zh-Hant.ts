@@ -632,6 +632,7 @@ export const zhHant: LocaleMessages = {
   'address.phonePlaceholder': '請輸入手機號碼',
   'address.region': '所在地區',
   'address.detail': '詳細地址',
+  'address.regionLevel': '第 {level} 級',
   'address.detailPlaceholder': '街道、門牌號等',
   'address.default': '設為預設地址',
   'address.defaultBadge': '預設',

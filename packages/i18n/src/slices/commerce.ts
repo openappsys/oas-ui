@@ -40,6 +40,7 @@ export const commerceMessages: Partial<LocaleMessages> = {
   'address.phonePlaceholder': '请输入手机号码',
   'address.region': '所在地区',
   'address.detail': '详细地址',
+  'address.regionLevel': '第 {level} 级',
   'address.detailPlaceholder': '街道、门牌号等',
   'address.default': '设为默认地址',
   'address.defaultBadge': '默认',

@@ -627,6 +627,7 @@ export const ptBR: LocaleMessages = {
   'address.phonePlaceholder': 'Digite o celular',
   'address.region': 'Região',
   'address.detail': 'Endereço detalhado',
+  'address.regionLevel': 'Nível {level}',
   'address.detailPlaceholder': 'Rua, número etc.',
   'address.default': 'Definir como endereço padrão',
   'address.defaultBadge': 'Padrão',
