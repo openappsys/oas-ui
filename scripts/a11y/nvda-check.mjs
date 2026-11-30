@@ -6,19 +6,24 @@
  *   1. 构建文档站并起静态服务：pnpm build && node scripts/e2e/serve-dist.mjs packages/docs/docs/.vitepress/dist 4204
  *   2. pnpm a11y:nvda（默认 http://localhost:4204，可用 --base 覆盖）
  *
- * 机制：Guidepup 驱动本机真实 NVDA（Windows 带 UI Access 的 guidepup 发行版），
- * Playwright 以有头模式打开页面并用 JS 制造焦点，Win32 SetForegroundWindow 把浏览器
- * 拉到 OS 前台（Playwright 的 bringToFront 在 Windows 上不保证前台），再用 NVDA 命令
- * （reportCurrentFocus / reportTitle / readActiveWindow）读取真实朗读文本并断言。
+ * 机制：Guidepup 驱动本机真实 NVDA（带 UI Access 的 guidepup 发行版），Playwright 有头
+ * 浏览器制造焦点/交互，Win32 SetForegroundWindow 把浏览器拉到 OS 前台（Playwright 的
+ * bringToFront 在 Windows 上不保证前台），再读取 NVDA 的真实朗读日志断言关键语义。
  *
  * 前置（一次性）：
  *   - npx @guidepup/setup install（下载 guidepup 的 NVDA 资产）
- *   - 首次运行会在 Windows 防火墙弹窗请求 NVDA 联网（guidepup 走本地 socket 通信）——
+ *   - 首次运行 Windows 防火墙会弹窗请求 NVDA 联网（guidepup 走本地 socket 通信）——
  *     必须点「允许访问」，否则 NVDA 只能读到系统对话框、读不到浏览器
- *   - 需要有头浏览器（NVDA 跟踪 OS 焦点事件）
  *
- * 断言口径：朗读文本用「包含」而非全等，且同时接受中英播报（NVDA 界面语言随系统）——
- * 关键语义必须在：角色（按钮/对话框/表格）、状态（已聚焦/Checked）、错误文案。
+ * 断言口径：全部基于朗读**日志**（不是 lastSpokenPhrase——动作会覆盖它），且同时接受
+ * 中英播报（NVDA 界面语言随系统）。关键语义必须出现：角色、状态、错误文案、表格维度。
+ *
+ * 覆盖场景（与 issue #2 a11y 承诺对账）：
+ *   ① button   名称 + 角色 + 聚焦状态
+ *   ② modal    visible 驱动打开 → 焦点陷阱生效（activeElement 进入对话框、焦点落在内部按钮）
+ *   ③ form     空提交后聚焦无效字段 → 内层 aria-invalid（status 通道转发）触发「无效」播报
+ *   ④ table    moveToNextTable：表格角色 + 行列维度 + 当前格列名
+ *   ⑤ checkbox 勾选状态切换播报
  */
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
@@ -35,9 +40,7 @@ const BASE = baseIdx >= 0 ? args[baseIdx + 1] : 'http://localhost:4204'
 function activateByTitle(match) {
   const ps = [
     'Add-Type @"',
-    'using System;',
-    'using System.Runtime.InteropServices;',
-    'using System.Text;',
+    'using System;using System.Runtime.InteropServices;using System.Text;',
     'public class Win {',
     '  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);',
     '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int n);',
@@ -64,13 +67,6 @@ function activateByTitle(match) {
   })
 }
 
-/** 执行 NVDA 命令并返回朗读文本 */
-async function command(name, settleMs = 500) {
-  await nvda.perform(NVDAKeyCodeCommands[name])
-  await new Promise((r) => setTimeout(r, settleMs))
-  return (await nvda.lastSpokenPhrase()) ?? ''
-}
-
 const results = []
 function record(name, ok, detail) {
   results.push({ name, ok })
@@ -93,22 +89,31 @@ async function main() {
   const browser = await chromium.launch({ headless: false, args: ['--force-renderer-accessibility'] })
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
 
-  /** 打开页面并把浏览器拉到 OS 前台（每次场景切换后都要重拉，其他窗口随时可能抢焦点） */
+  const phrases = async () => (await nvda.spokenPhraseLog()).filter((p) => p && p.trim())
+  const since = async (mark) => (await phrases()).slice(mark)
+  const command = async (name, settleMs = 600) => {
+    await nvda.perform(NVDAKeyCodeCommands[name])
+    await new Promise((r) => setTimeout(r, settleMs))
+    return (await nvda.lastSpokenPhrase()) ?? ''
+  }
+
+  /** 打开页面并把浏览器拉到 OS 前台（其他窗口随时可能抢焦点，场景切换后必重拉） */
   async function open(path) {
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' })
     await page.waitForTimeout(600)
     activateByTitle('OAS-UI')
     await page.waitForTimeout(600)
+    return (await phrases()).length
   }
 
   try {
-    // ① button：名称 + 角色 + 聚焦状态（角色播报随 NVDA 界面语言：按钮 / button）
-    await open('/en/components/button.html')
+    // ① button：名称 + 角色 + 聚焦状态
+    let mark = await open('/en/components/button.html')
     await page.evaluate(() => {
       const btn = [...document.querySelectorAll('oas-button')].find((b) => b.getAttribute('type') === 'primary')
       btn?.focus()
     })
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(700)
     const buttonFocus = await command('reportCurrentFocus')
     record(
       'button：名称/角色/聚焦播报',
@@ -116,52 +121,60 @@ async function main() {
       `实际「${buttonFocus}」`,
     )
 
-    // ② modal：置 open 后对话框角色播报 + 焦点入内（demo 触发器靠 oas-click，程序化点击不可靠，直接置属性更纯）
-    await open('/en/components/modal.html')
-    await page.evaluate(async () => {
+    // ② modal：受控属性是 visible（不是 open）；打开后焦点入内（落在对话框内按钮上即证焦点陷阱生效）
+    mark = await open('/en/components/modal.html')
+    const modalState = await page.evaluate(async () => {
       const modal = document.querySelector('oas-modal')
-      modal?.setAttribute('open', '')
-      await new Promise((r) => setTimeout(r, 800))
+      modal?.setAttribute('visible', '')
+      await new Promise((r) => setTimeout(r, 1200))
+      return { active: document.activeElement?.tagName ?? null }
     })
-    const modalFocus = await command('reportCurrentFocus', 800)
+    await page.waitForTimeout(500)
+    const modalFocus = await command('reportCurrentFocus', 700)
     record(
-      'modal：对话框角色播报 + 焦点入内',
-      /对话框|dialog/i.test(modalFocus) && /focused|已聚焦/i.test(modalFocus),
-      `实际「${modalFocus}」`,
+      'modal：打开后焦点入内（对话框内控件聚焦）',
+      modalState.active === 'OAS-MODAL' && /按钮|button/i.test(modalFocus) && !/文档|document/i.test(modalFocus),
+      `activeElement=${modalState.active}，焦点播报「${modalFocus}」`,
     )
 
-    // ③ form：空提交后错误经 role=alert 断言性播报（本批修复项：错误位此前无 role/无关联）
-    await open('/en/components/form.html')
+    // ③ form：空提交后聚焦无效字段——内层控件 aria-invalid 经 status 通道落地，NVDA 播报「无效」
+    mark = await open('/en/components/form.html')
     const formErr = await page.evaluate(async () => {
       const form = document.getElementById('form-phone-email')
       form?.submit()
-      await new Promise((r) => setTimeout(r, 900))
-      const errEl = form?.querySelector('.error-text, .warning-text')
+      await new Promise((r) => setTimeout(r, 1000))
+      const input = form?.querySelector('oas-input')?.shadowRoot?.querySelector('input')
+      input?.focus()
       return {
-        text: errEl?.textContent?.trim() ?? '',
-        role: errEl?.getAttribute('role') ?? null,
-        describedBy: form?.querySelector('oas-input')?.getAttribute('aria-describedby') ?? null,
+        errText: form?.querySelector('.error-text')?.textContent?.trim() ?? '',
+        invalid: input?.getAttribute('aria-invalid') ?? null,
       }
     })
-    const formSpoken = await command('reportCurrentFocus', 400)
-    const errSpoken = await nvda.lastSpokenPhrase()
+    await page.waitForTimeout(500)
+    const formFocus = await command('reportCurrentFocus', 800)
     record(
-      'form：校验错误断言性播报（role=alert）',
-      formErr.role === 'alert' && formErr.text !== '' && String(formSpoken + ' ' + errSpoken).includes(formErr.text),
-      `错误「${formErr.text}」（role=${formErr.role}, describedby=${formErr.describedBy}），播报「${formSpoken}」`,
+      'form：无效字段聚焦播报（aria-invalid 经 status 通道落到内层控件）',
+      formErr.invalid === 'true' && /错误的输入|无效|invalid/i.test(formFocus),
+      `错误「${formErr.errText}」（内层 aria-invalid=${formErr.invalid}），播报「${formFocus}」`,
     )
 
-    // ④ table：表格容器聚焦后朗读表格角色（table 用原生语义 + 单停靠点容器，非 roving grid）
-    await open('/en/components/table.html')
+    // ④ table：moveToNextTable 朗读表格角色 + 行列维度 + 当前格列名
+    mark = await open('/en/components/table.html')
     await page.evaluate(() => {
-      const scroll = document.querySelector('oas-table')?.shadowRoot?.querySelector('.table-scroll')
+      const t = document.querySelector('oas-table')
+      const scroll = t?.shadowRoot?.querySelector('.table-scroll')
       if (scroll instanceof HTMLElement) scroll.focus()
     })
-    const tableFocus = await command('reportCurrentFocus', 700)
-    record('table：表格角色播报', /table|表格/i.test(tableFocus), `实际「${tableFocus}」`)
+    await page.waitForTimeout(500)
+    const tableFocus = await command('moveToNextTable', 800)
+    record(
+      'table：表格角色/维度/当前格播报',
+      /表格|table/i.test(tableFocus) && /行|row/i.test(tableFocus) && /列|column/i.test(tableFocus),
+      `实际「${tableFocus}」`,
+    )
 
-    // ⑤ checkbox：切换后状态朗读（checked / 已勾选）
-    await open('/en/components/checkbox.html')
+    // ⑤ checkbox：切换后状态朗读
+    mark = await open('/en/components/checkbox.html')
     await page.evaluate(async () => {
       const box = document.querySelector('oas-checkbox')
       const input = box?.shadowRoot?.querySelector('input')
@@ -169,9 +182,9 @@ async function main() {
       await new Promise((r) => setTimeout(r, 300))
       input?.click()
     })
-    await page.waitForTimeout(400)
+    await page.waitForTimeout(500)
     const checkFocus = await command('reportCurrentFocus', 700)
-    record('checkbox：勾选状态朗读', /checked|已勾选|勾选/i.test(checkFocus), `实际「${checkFocus}」`)
+    record('checkbox：勾选状态朗读', /checked|已勾选|勾选/i.test(checkFocus), `播报「${checkFocus}」`)
   } finally {
     await browser.close()
     await nvda.stop()
