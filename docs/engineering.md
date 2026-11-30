@@ -125,6 +125,10 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 
 `pnpm family-deps:check`（自测 `pnpm family-deps:test`，node --test；`.github/workflows/ci.yml` test job 已接线，紧随 `qa:audit:check`）。扫描 `packages/ui/src` 生产文件的相对 import 面（含副作用与动态 import；`import type` 与值 import 不区分口径），断言登记表 `scripts/family-deps-registry.json` 之外的跨族 import 一律红灯——「先全量扫描现状登记为合法边，再拦新增反边」；登记条目现状零命中 = 事实已消失，同样红灯（登记表须随现状收缩）。方向语义：`@oas-ui/*` 基座与各族 → `shared` 叶子方向放行；`shared →` 族反向边与族 → 族依赖逐条登记；入口层（`families/` 目录 + 根级 `index.ts` / `ssr.ts`）出边不入图、不被反向依赖。环检测对登记边图求强连通分量（环簇），现状环簇在 knownCycles 留名，环簇扩大/新增/留名失效均红灯；覆盖面声明：族→shared 叶子方向边不入图（不参与环检测），shared→族反向边在图但不闭合环——「叶子实现居 shared」是既定分层设计，非依赖异味。判定函数纯函数化（fixtures 单测覆盖红绿两侧）；结构性违规（入口层反向依赖、登记脏态）各自报红即有可操作文案（CI 顺序执行，任一步失败即 job 失败）。新增跨族依赖先登记（附 reason）再实现。
 
+### md 代码块编译门禁（CI 强制）
+
+`pnpm check:md-code`（自测 `pnpm check:md-code --self-test`，脚本 `scripts/check-md-code.mjs`，`ci.yml` 紧接 `check:md-anchors` 之后）把 `packages/docs/docs/**/*.md` 里的 ts 代码块真编译一遍。**为什么**：配方代码从不参与构建，写错的类型、拼错的导出名、strict 模式下的空值疏漏都能长期潜伏（T16 评审实证：一段配方类型写错，两轮评审都没人发现，读者复制即踩坑）。**编译模型**：① **一块一编译单元**——同页相邻片段经常各自 `const source = …`、各自 `import type { TablePlugin }`，拼成一页只会互撞出 Duplicate identifier 噪声，淹没真错误；② **跨块引用靠补前置声明**——同页别处 import 进来的名字按原 import 语句补到本块顶部（保留真类型，不降级 any），同页别处的局部声明补 `declare let X: any`，且只补「本块真的引用了」的名字（否则同页一处坏 import 会污染整页报错）；③ 每单元补 `export {}` 成独立模块（片段里的顶层 await 才合法）。**严格度**：直接读 `tsconfig.base.json`（strict + noUncheckedIndexedAccess + DOM lib + Bundler resolution；不复制一份会漂移的配置），唯一放宽项是 `noImplicitAny: false`——片段的回调参数类型来自宿主上下文（demo 元素、宿主数组一律 any），保留它只会逼所有片段补注解或整块 opt-out，性价比为负。**宿主上下文**：`scripts/md-code-stubs/host-context.d.ts` 集中声明宿主自备的名字（demo 元素引用、宿主数据与业务 helper、框架 helper），**本库自己的 API 一律靠 import 解析真类型，不许塞进去**（塞进去等于关掉对该 API 的检查）；第三方运行时依赖按需补 `declare module` stub（当前只有 `xlsx`；`@oas-ui/theme` 是 CSS 入口，补空模块声明解 TS2882）；workspace 内的真包（`@oas-ui/ssr`，docs 站没安装）用 `paths` 指到 dist 声明，而不是写 stub 假装。**opt-out**：围栏 meta 加 `no-check`（即 info 行写 `ts no-check`）只跳过本块，且必须在块上方用 HTML 注释写明原因。选这个写法而不是 `ts:no-check` 或 HTML 注释标记整块：VitePress 的 lang 正则只取到第一个空白，meta 不参与语法高亮（块仍是 TS 高亮）；令牌写错（`no-chek`）会退回「照常编译」→ 门禁变红，错误方向是更严格而不是静默放过；`ts:xxx` 这类写法会因 lang 不匹配被静默漏检，脚本显式报错并给指引。**报错格式**：`<md 路径>:<行号> 块 #<页内 ts 块序号>（单元第 N 行）→ TSxxxx: 明细`；`--list-opt-out` 列出全部豁免块（审「这些豁免该不该回头修」用）。**边界**：`tsx` 块不编译（需要独立 jsx 配置与 React 类型）；workspace 包的 d.ts 来自 `pnpm build`，本门禁必须排在 build 之后；tsc 非零退出却无可解析诊断（配置错/崩溃）按失败处理（fail closed）。
+
 ### 性能基准（vision §5.8 性能领先）
 
 - **体积基准（CI 强制）**：`pnpm perf:size`。基于 `pnpm build` 后的发布产物 dist 统计各包体积（ui 全量入口链 / cdn.js / theme / core / i18n / icons / ssr）+ button/table 等单组件按需链（静态 import 图遍历，验证 tree-shaking 叙事）+ `dist/cdn/<family>.js` CDN 族包逐档计量（收集清单 = dist/cdn 实际产物，预算覆盖 fail closed：新族包缺预算档或族包下线残档均红灯），超预算非零退出；预算定档依据见 `docs/perf-baseline.md` §4，基线数据与断言结果写入 `docs/perf-baseline.json`（生成物，勿手改）。已在 `.github/workflows/ci.yml` test job 接线（build 之后，且**排在 `stats:check` 之后**——本工具会写基线，先跑会让读基线的统计校验误报）。**默认只测不写**：基线是入库文件，确需更新数据时显式加 `--update-baseline`（gzip 字节跨 zlib/平台有差异，随手写入只会污染工作树）；**写基线守卫**：族包覆盖存在结构性违规（产物缺失导致的缺档/残档、dist/cdn 不可核对）时拒绝写入，防止「安全取值返回 0 + 假绿预算行」的坏基线入库，数值超预算不阻塞刷新（如实记录实测）。**发布产物裸导入门禁**：图遍历只解析相对路径与 `@oas-ui/*`，其余裸导入会被静默跳过（体积少算而不报红），因此脚本显式扫描全部发布 JS：未声明的裸导入一律 FAIL 并列出说明符 + 文件；例外界限以脚本内 `EXTERNAL_IMPORT_ALLOW` 为唯一权威（当前仅 `@oas-ui/ssr` 的 `happy-dom`，以及该 Node 端包允许 `node:` 内建）。**L3 分层门禁（2026-10-28 起）**：`scripts/perf/lib/l3-registry.mjs` 是 L3 能力子路径的单一登记表（注册型/helper 型分类、所属 CDN 族包、是否独立计量），驱动包含关系断言——注册型 L3 必须含于 L1 **与所属 CDN 族包**（族包产物是自包含 IIFE bundle，门禁以 `dist/cdn/<family>.js.map` 的 `sources` 构建输入为真实静态图；map 缺失 fail closed）、helper 型 L3 不得混入 L1/族包、默认 table 链零 L3（含 edit）、table 家族 L3 独立计量且各有 `componentId` 预算档；新增 L3 先登记再实现。判定函数自测（不依赖 dist，红绿两侧）：`node scripts/perf/size.mjs --self-test`。`table/core` 别名已于 v2.6.5 移除（DEP-EXPORT-0001）且不再单独计量，dist 零残留由结构门禁把关。
@@ -201,16 +205,17 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 7. `pnpm family-deps:check`
 8. `pnpm build`
 9. `pnpm check:md-anchors`
-10. `pnpm typecheck`
-11. `pnpm stats:check`
-12. `pnpm perf:size`
-13. `pnpm perf:browser:selftest`
-14. `pnpm perf:browser:check`
-15. `pnpm api:check`
-16. `pnpm deprecations:test`
-17. `pnpm deprecations:check`
-18. `pnpm ssr:check`
-19. `pnpm llms:check`
+10. `pnpm check:md-code`
+11. `pnpm typecheck`
+12. `pnpm stats:check`
+13. `pnpm perf:size`
+14. `pnpm perf:browser:selftest`
+15. `pnpm perf:browser:check`
+16. `pnpm api:check`
+17. `pnpm deprecations:test`
+18. `pnpm deprecations:check`
+19. `pnpm ssr:check`
+20. `pnpm llms:check`
 
 本地加严（不在 ci.yml 但发布前必查，`pnpm release:rehearse` 已包含）：
 

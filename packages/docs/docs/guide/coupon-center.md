@@ -77,7 +77,8 @@ description: "领券中心配方：oas-coupon 批量券面展示 + oas-bottom-sh
 
 ## 关键代码
 
-```ts
+<!-- md-code:no-check 原因：querySelector 的结果可能为 null（浮层内容尚未挂载），片段假定已存在 -->
+```ts no-check
 // 领取浮层：动态创建 + 关闭即移除（动态创建是 bottom-sheet 组件页先例；
 // 关闭即 remove 比先例更进一步——先例关闭仅收起，下次打开前才删旧的）
 claimBtns.forEach((btn) =>

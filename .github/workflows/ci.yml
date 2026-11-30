@@ -37,6 +37,9 @@ jobs:
       # 页内锚点死链校验（用 build 产物 dist 的真实 heading id 做真值）——md 代码块与锚点
       # 均无其它门禁覆盖（2026-11-28 T16 评审实发 6 处死链），在此补位
       - run: pnpm check:md-anchors
+      # md 里的 ```ts 片段按仓库 tsconfig 严格度真编译（配方代码从不参与构建，写错的类型
+      # 读者复制即踩坑）。依赖 build 产物里的 workspace 声明，必须排在 build 之后。
+      - run: pnpm check:md-code
       - run: pnpm typecheck
       # 官网首页统计数字防漂移（与 api:check 同机制：重新生成 + git diff）。
       # ⚠️ 必须排在 perf:size 之前：perf:size 会用当前环境实测的 gzip 字节改写
