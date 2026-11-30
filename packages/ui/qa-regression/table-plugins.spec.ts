@@ -240,11 +240,12 @@ test('plugins × SSR：属性-only 快照不含插件；DSD 水合接管且连�
   expect(issues, 'console/pageerror 零新增').toEqual([])
 })
 
-test('plugins：api.props 写入触发真实重渲（排序经插件设置生效）', async ({ page }) => {
+test('plugins：api.props 写入触发真实重渲（连接后注入插件，排序生效）', async ({ page }) => {
   const issues = collectConsoleIssues(page)
   await gotoTablePage(page)
 
-  // 插件 setup 里通过 api.props 写排序——验证 property 通道在真实浏览器触发重渲
+  // 两阶段证明「重渲」而非「首渲读到已写入态」：先等首渲落地（自然序首行 age=30），
+  // 再注入插件（晚 set diff 路径）写 sortKey/sortOrder，首行变为 35 只能来自写入触发的重渲。
   const result = await page.evaluate(
     ({ columns, data }) => {
       const el = document.createElement('oas-table')
@@ -253,33 +254,48 @@ test('plugins：api.props 写入触发真实重渲（排序经插件设置生效
       el.style.cssText = 'position:fixed;left:0;top:0;width:720px;z-index:60;background:#fff'
       document.body.appendChild(el)
 
-      const logs: string[] = []
-      ;(el as unknown as { plugins: unknown[] }).plugins = [
-        {
-          name: 'sort-by-age-desc',
-          setup: (api: { props: { sortKey: string; sortOrder: string } }) => {
-            api.props.sortKey = 'age'
-            api.props.sortOrder = 'desc'
-            logs.push('setup:sort-by-age-desc')
-          },
-        },
-      ]
-
-      return new Promise<{ firstAge: string; rowCount: number; expectedRows: number; logs: string[] }>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            const rows = el.shadowRoot!.querySelectorAll('tbody tr.row')
-            const firstAge = rows[0]?.querySelector('td[data-col="age"]')?.textContent ?? ''
-            resolve({ firstAge, rowCount: rows.length, expectedRows: JSON.parse(data).length, logs })
-          })
+      const firstAge = (): string => el.shadowRoot!.querySelector('tbody tr.row td[data-col="age"]')?.textContent ?? ''
+      const until = (pred: () => boolean, ms = 3000): Promise<void> =>
+        new Promise((resolve, reject) => {
+          const t0 = performance.now()
+          const tick = (): void => {
+            if (pred()) return resolve()
+            if (performance.now() - t0 > ms) return reject(new Error('until: 等待超时'))
+            requestAnimationFrame(tick)
+          }
+          tick()
         })
-      })
+
+      return (async () => {
+        await until(() => firstAge() === '30')
+        const before = firstAge()
+        const logs: string[] = []
+        ;(el as unknown as { plugins: unknown[] }).plugins = [
+          {
+            name: 'sort-by-age-desc',
+            setup: (api: { props: { sortKey: string; sortOrder: string } }) => {
+              api.props.sortKey = 'age'
+              api.props.sortOrder = 'desc'
+              logs.push('setup:sort-by-age-desc')
+            },
+          },
+        ]
+        await until(() => firstAge() === '35')
+        return {
+          before,
+          after: firstAge(),
+          rowCount: el.shadowRoot!.querySelectorAll('tbody tr.row').length,
+          expectedRows: (JSON.parse(data) as unknown[]).length,
+          logs,
+        }
+      })()
     },
     { columns: COLUMNS, data: DATA },
   )
 
   expect(result.logs, '插件 setup 被调用').toEqual(['setup:sort-by-age-desc'])
+  expect(result.before, '注入插件前首行为自然序（age=30）').toBe('30')
+  expect(result.after, '插件写 sortKey/sortOrder 触发重渲：首行变为最大值（降序）').toBe('35')
   expect(result.rowCount, '数据行全渲染（与注入数据长度一致）').toBe(result.expectedRows)
-  expect(result.firstAge, '插件写 sortKey/sortOrder 后首行 age 应为最大值（降序）').toBe('35')
   expect(issues, 'console/pageerror 零新增').toEqual([])
 })
