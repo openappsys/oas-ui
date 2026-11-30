@@ -267,7 +267,10 @@ test('plugins：api.props 写入触发真实重渲（连接后注入插件，排
         })
 
       return (async () => {
-        await until(() => firstAge() === '30')
+        const ages = (JSON.parse(data) as Array<{ age: number }>).map((r) => r.age)
+        const naturalFirst = String(ages[0]!)
+        const maxAge = String(Math.max(...ages))
+        await until(() => firstAge() === naturalFirst)
         const before = firstAge()
         const logs: string[] = []
         ;(el as unknown as { plugins: unknown[] }).plugins = [
@@ -280,10 +283,12 @@ test('plugins：api.props 写入触发真实重渲（连接后注入插件，排
             },
           },
         ]
-        await until(() => firstAge() === '35')
+        await until(() => firstAge() === maxAge)
         return {
           before,
           after: firstAge(),
+          naturalFirst,
+          maxAge,
           rowCount: el.shadowRoot!.querySelectorAll('tbody tr.row').length,
           expectedRows: (JSON.parse(data) as unknown[]).length,
           logs,
@@ -294,8 +299,8 @@ test('plugins：api.props 写入触发真实重渲（连接后注入插件，排
   )
 
   expect(result.logs, '插件 setup 被调用').toEqual(['setup:sort-by-age-desc'])
-  expect(result.before, '注入插件前首行为自然序（age=30）').toBe('30')
-  expect(result.after, '插件写 sortKey/sortOrder 触发重渲：首行变为最大值（降序）').toBe('35')
+  expect(result.before, '注入插件前首行为自然序首行').toBe(result.naturalFirst)
+  expect(result.after, '插件写 sortKey/sortOrder 触发重渲：首行变为最大值（降序）').toBe(result.maxAge)
   expect(result.rowCount, '数据行全渲染（与注入数据长度一致）').toBe(result.expectedRows)
   expect(issues, 'console/pageerror 零新增').toEqual([])
 })

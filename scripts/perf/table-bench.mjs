@@ -1524,6 +1524,10 @@ function printMarkdown(payload, deviation) {
     }。`,
   )
   lines.push(`- ${devText}。`)
+  // 运行无关的常驻提示（手写进 md 会在下次 --print-md 重贴时丢失，必须落在生成器里）
+  lines.push(
+    '- 跨机器复跑请以本机 `--update-baseline` 为基线，不要沿用本文档绝对数值；纵向对比只看同一份 JSON 内的相对关系。',
+  )
   lines.push('')
   return lines.join('\n')
 }
