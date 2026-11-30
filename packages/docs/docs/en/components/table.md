@@ -2276,11 +2276,10 @@ const r2 = await importTableFile(fileInput.files[0])
 ```ts
 // demo wiring (excerpt): both entries go through importTableText / importTableFile,
 // results land in the table and the stats are echoed back
+import type { OASTable } from '@oas-ui/ui'
+
 const feedback = document.getElementById('table-import-feedback') as HTMLElement
-const table = document.getElementById('table-import-demo') as HTMLElement & {
-  columns: Array<{ key: string; title: string }>
-  data: unknown
-}
+const table = document.getElementById('table-import-demo') as OASTable
 const apply = (r, source) => {
   table.columns = r.columns.map((key) => ({ key, title: key }))
   table.data = r.records
@@ -2872,15 +2871,14 @@ Edge quick reference: `isSelected('')` / `isEditing('')` are always false (`isEd
 ```ts
 // Registered L3: a static import activates it (top-level in your page script)
 import '@oas-ui/ui/data/table/structural-render'
+import type { OASTable } from '@oas-ui/ui'
 
 const STATUS_COLOR = { ok: 'var(--oas-color-success)', pending: 'var(--oas-color-warning)', off: 'var(--oas-color-text-tertiary)' }
 
 // Actual wiring lives in the page's <script setup> onMounted (excerpted here). Data goes through
 // attributes (pre-upgrade safe); structuralRenderers is a property channel — guard with
 // whenDefined against expando shadowing on unupgraded elements:
-const t = document.getElementById('table-structural') as HTMLElement & {
-  structuralRenderers: unknown
-}
+const t = document.getElementById('table-structural') as OASTable
 t.setAttribute('columns', JSON.stringify([
   { key: 'name', title: 'Task' },
   { key: 'owner', title: 'Owner' },
@@ -2898,7 +2896,7 @@ customElements.whenDefined('oas-table').then(() => {
   bodyCell({ el: td, column, row }) {
     if (column.key !== 'status') return
     const dot = document.createElement('i')
-    dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${STATUS_COLOR[row.status] ?? 'currentColor'}`
+    dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${STATUS_COLOR[String(row.status)] ?? 'currentColor'}`
     td.prepend(dot)
   },
   // Header leaf cells get a sort hint
@@ -2943,9 +2941,9 @@ customElements.whenDefined('oas-table').then(() => {
 // bodyCell takes over the probe column as a "query this row" button - on click it queries
 // ctx.api live instead of baking state into the DOM (selection patches do not re-run hooks;
 // baked state goes stale, api reads are always fresh)
-const t = document.getElementById('table-structural-api') as HTMLElement & {
-  structuralRenderers: unknown
-}
+import type { OASTable } from '@oas-ui/ui'
+
+const t = document.getElementById('table-structural-api') as OASTable
 const fb = document.getElementById('table-structural-api-feedback') as HTMLElement
 t.setAttribute('columns', JSON.stringify([
   { key: 'name', title: 'Task', editable: true },
