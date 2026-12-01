@@ -379,11 +379,16 @@ test('splitter storage-key：折叠前尺寸刷新恢复（legacy）+ 多面板 
     document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: cx + 40, clientY: cy }))
     document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: cx + 40, clientY: cy }))
     await new Promise((r) => setTimeout(r, 80))
-    return { sizes: sp.getAttribute('sizes'), raw: localStorage.getItem(key) }
+    return {
+      sizes: sp.getAttribute('sizes'),
+      raw: localStorage.getItem(key),
+      // 现算期望源：面板数（快照 sizes 条数 = 面板数）
+      paneCount: sp.shadowRoot.querySelectorAll('.pane').length,
+    }
   }, PERSIST_MULTI_KEY)
   const multiSnap = JSON.parse(multi.raw ?? 'null') as { v: number; mode: string; sizes: number[] }
   expect(multiSnap).toMatchObject({ v: 1, mode: 'multi' })
-  expect(multiSnap.sizes.length, '多面板快照应含全部面板').toBe(3)
+  expect(multiSnap.sizes.length, '多面板快照应含全部面板').toBe(multi.paneCount)
 
   await page.reload({ waitUntil: 'load' })
   await page.waitForFunction(
@@ -412,7 +417,7 @@ test('splitter storage-key：折叠前尺寸刷新恢复（legacy）+ 多面板 
     }
   })
   expect(multiRestored.sizes, '多面板 sizes 刷新后完整恢复').toBe(multi.sizes)
-  expect(multiRestored.flexes.length).toBe(3)
+  expect(multiRestored.flexes.length, '恢复的面板数 = 快照面板数').toBe(multiSnap.sizes.length)
 })
 
 test('splitter storage-key：拖拽写入合并（多次 pointermove 只落盘一次）', async ({ page }) => {

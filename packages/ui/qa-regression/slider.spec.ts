@@ -388,11 +388,15 @@ test('slider show-stops：按 step 渲染刻度点且无标签节点', async ({ 
     return {
       hidden: marks.hidden,
       count: marks.querySelectorAll('.mark').length,
+      // 现算期望源：值域按 step 等分（刻度点数 = (max-min)/step + 1）
+      min: Number(el.getAttribute('min')),
+      max: Number(el.getAttribute('max')),
+      step: Number(el.getAttribute('step')),
       labels: marks.querySelectorAll('.mark-label').length,
     }
   })
   expect(r.hidden).toBe(false)
-  expect(r.count).toBe(11)
+  expect(r.count, '刻度点数 = (max-min)/step + 1').toBe((r.max - r.min) / r.step + 1)
   expect(r.labels).toBe(0)
 })
 
@@ -726,12 +730,14 @@ test('slider 多滑块：N 元 value → N 把手、逐把手 aria-label、拖�
     return {
       multi: node.hasAttribute('data-multi'),
       count: thumbs.length,
+      // 现算期望源：组件 value property（N 元数组 → N 把手）
+      valueLen: (node as unknown as { value: number[] }).value.length,
       values: thumbs.map((t) => Number(t.value)),
       labels: thumbs.map((t) => t.getAttribute('aria-label')),
     }
   })
   expect(r.multi).toBe(true)
-  expect(r.count).toBe(3)
+  expect(r.count, '把手数 = value 数组长度').toBe(r.valueLen)
   expect(r.values).toEqual([10, 30, 70])
   expect(r.labels).toEqual(['低', '中', '高'])
   // 拖动中间把手 → value 写回数组（form/宿主可 JSON.parse）

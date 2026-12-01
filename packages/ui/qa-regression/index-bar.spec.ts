@@ -226,23 +226,28 @@ test('index-bar 无障碍：分节容器 role=group + aria-labelledby 指向自�
   await up(page, '#ib-basic')
 
   const a11y = await page.evaluate(() => {
-    const root = document.querySelector('#ib-basic')!.shadowRoot!
+    const host = document.querySelector('#ib-basic')!
+    const root = host.shadowRoot!
     const sections = [...root.querySelectorAll<HTMLElement>('[part="section"]')]
-    return sections.map((sec) => {
-      const idref = sec.getAttribute('aria-labelledby')
-      const target = idref ? root.getElementById(idref) : null
-      return {
-        role: sec.getAttribute('role'),
-        idref,
-        targetIsOwnHeader:
-          target != null && target === sec.querySelector('[part="section-header"]') && target.id === idref,
-        headerRole: target?.getAttribute('role') ?? '',
-        headerLevel: target?.getAttribute('aria-level') ?? '',
-      }
-    })
+    return {
+      // 现算期望源：sections 配置分节数
+      cfgCount: JSON.parse(host.getAttribute('sections') ?? '[]').length,
+      rows: sections.map((sec) => {
+        const idref = sec.getAttribute('aria-labelledby')
+        const target = idref ? root.getElementById(idref) : null
+        return {
+          role: sec.getAttribute('role'),
+          idref,
+          targetIsOwnHeader:
+            target != null && target === sec.querySelector('[part="section-header"]') && target.id === idref,
+          headerRole: target?.getAttribute('role') ?? '',
+          headerLevel: target?.getAttribute('aria-level') ?? '',
+        }
+      }),
+    }
   })
-  expect(a11y.length).toBe(8)
-  for (const sec of a11y) {
+  expect(a11y.rows.length, '分节数 = sections 配置数').toBe(a11y.cfgCount)
+  for (const sec of a11y.rows) {
     // aria-labelledby 挂在无 role 的 div 上是 generic 禁命名（名称会被 AT 丢弃）
     expect(sec.role).toBe('group')
     expect(sec.idref, 'aria-labelledby 必须有值').toMatch(/^oas-index-bar-[0-9a-z]+-h-\d+$/)

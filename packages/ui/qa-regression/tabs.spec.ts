@@ -24,6 +24,14 @@ test('tabs tab-position=right：tab 内容右对齐（justify-content: flex-end�
 test('tabs 动态增删：+ 新增默认标签（locale 文案、选中、roving tabindex），× 关闭可见反馈', async ({ page }) => {
   await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-tabs[addable] oas-tab-panel')
+  // 现算基线：点击 + 前的标签数 / 面板数（新增 = 基线 + 1）
+  const before = await page.evaluate(() => {
+    const t = document.querySelector('#tabs-editable')!
+    return {
+      tabs: t.shadowRoot!.querySelectorAll('[role="tab"][data-value]').length,
+      panels: t.querySelectorAll('oas-tab-panel').length,
+    }
+  })
   const r1 = await page.evaluate(() => {
     const t = document.querySelector('#tabs-editable')!
     const add = t.shadowRoot!.querySelector<HTMLElement>('.tab-add')!
@@ -41,8 +49,8 @@ test('tabs 动态增删：+ 新增默认标签（locale 文案、选中、roving
       focusOnNew: t.shadowRoot!.activeElement === selected,
     }
   })
-  expect(r1.count).toBe(3)
-  expect(r1.panelCount).toBe(3)
+  expect(r1.count, '点击 + 新增一个标签（基线 + 1）').toBe(before.tabs + 1)
+  expect(r1.panelCount, '面板数 = 标签数（宿主监听 oas-add 追加面板契约）').toBe(r1.count)
   expect(r1.selectedText).toContain('新标签')
   expect(r1.selectedTabIndex).toBe('0')
   expect(r1.otherTabIndexes.every((v) => v === '-1')).toBe(true)

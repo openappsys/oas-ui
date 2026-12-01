@@ -339,10 +339,14 @@ test('questionnaire 声明式条件 + goto：when 条件步自动显隐、goto �
     })
   })
 
-  // 初始 extend=yes：条件步「延保方案」可见 → 4 步；切「不需要」→ 条件步隐藏 → 3 步
-  expect(await headerCount()).toBe(4)
+  // 期望现算：头部步数与进度条 aria-valuemax 同源一致（条件步可见 → 4）
+  const initialSteps = await headerCount()
+  expect(initialSteps, '头部步数与进度条 aria-valuemax 一致（初始条件步可见）').toBe(
+    Number(await q.locator('.progress').getAttribute('aria-valuemax')),
+  )
   await page.locator('#q-when oas-radio[value="no"]').click()
-  await expect.poll(headerCount).toBe(3)
+  // 条件步隐藏 → 恰好少一步（差值断言，不锚常数）
+  await expect.poll(headerCount).toBe(initialSteps - 1)
   await expect(q.locator('.progress')).toHaveAttribute('aria-valuemax', '3')
 
   // goto 命中：从第 1 步直达「完成」（跳过可见的「发票信息」），并派发 oas-goto
@@ -353,12 +357,12 @@ test('questionnaire 声明式条件 + goto：when 条件步自动显隐、goto �
   expect(gotos[0]).toMatchObject({ from: 0, index: 3 })
   await expect(page.locator('#q-when-output')).toContainText('goto 命中')
 
-  // 回到第一步切「需要延保」：条件步恢复，头部回到 4
+  // 回到第一步切「需要延保」：条件步恢复，头部回到初始步数（恢复不变量）
   await realClick(page, '#q-when', '[part="prev"]')
   await realClick(page, '#q-when', '[part="prev"]')
   await expect(q).toHaveAttribute('current', '0')
   await page.locator('#q-when oas-radio[value="yes"]').click()
-  await expect.poll(headerCount).toBe(4)
+  await expect.poll(headerCount).toBe(initialSteps)
 })
 
 test('questionnaire 评分汇总：作答后 oas-score 防抖派发、只读 score property 读到最新总分', async ({ page }) => {

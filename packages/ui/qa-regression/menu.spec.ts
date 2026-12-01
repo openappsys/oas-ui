@@ -927,12 +927,16 @@ test.describe('触摸目标（P2，iPhone 仿真）', () => {
     await menu.scrollIntoViewIfNeeded()
     const heights = await page.evaluate(() => {
       const m = document.querySelector('oas-menu')!
-      return [...m.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"]')]
-        .filter((el) => el.getBoundingClientRect().height > 0)
-        .map((el) => el.getBoundingClientRect().height)
+      return {
+        hs: [...m.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"]')]
+          .filter((el) => el.getBoundingClientRect().height > 0)
+          .map((el) => el.getBoundingClientRect().height),
+        // 现算期望源：items attribute JSON 配置数（菜单项全部渲染可见）
+        itemsCfg: JSON.parse(m.getAttribute('items') ?? '[]').length,
+      }
     })
-    expect(heights.length, '页面应渲染出可见菜单项').toBe(3)
-    for (const h of heights) {
+    expect(heights.hs.length, '可见菜单项数 = items 配置数（无被裁剪/隐藏项）').toBe(heights.itemsCfg)
+    for (const h of heights.hs) {
       expect(h, `触屏下菜单项高度 ${h}px 应 ≥44px`).toBeGreaterThanOrEqual(44)
     }
   })
@@ -1289,7 +1293,9 @@ test('menu ：searchable 键入实时过滤、无匹配空态、shortcut kbd 标
   const attrSurvived = await menu.evaluate((h) => h.getAttribute('searchable'))
   expect(attrSurvived, 'searchable 被 Vue 剥离').toBe('')
   const input = menu.locator('.menu-search-input')
-  expect(await menu.evaluate((h) => h.shadowRoot!.querySelectorAll('[part="item"]').length)).toBe(4)
+  // 期望现算：items attribute JSON 配置数（菜单项渲染数 = 配置数）
+  const itemsCfg = await menu.evaluate((h) => JSON.parse(h.getAttribute('items') ?? '[]').length)
+  expect(await menu.evaluate((h) => h.shadowRoot!.querySelectorAll('[part="item"]').length)).toBe(itemsCfg)
   await input.fill('窗')
   const filtered = await menu.evaluate((h) =>
     [...h.shadowRoot!.querySelectorAll('[part="item"]')].map((el) => el.querySelector('.label')?.textContent ?? ''),

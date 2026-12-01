@@ -112,13 +112,15 @@ test('select multiple：chip 结构完整（label + 移除按钮）且样式不�
     const cs = getComputedStyle(chip)
     return {
       chipCount: el.shadowRoot!.querySelectorAll('.chip').length,
+      // 现算期望源：multiple 选中值数组（chip 数 = 选中值数）
+      valueLen: (el as HTMLElement & { value: string[] }).value.length,
       hasLabel: !!chip.querySelector('span'),
       hasButton: !!chip.querySelector('button'),
       height: cs.height,
       gap: cs.gap,
     }
   })
-  expect(r.chipCount).toBe(4)
+  expect(r.chipCount, 'chip 数 = 选中值数').toBe(r.valueLen)
   expect(r.hasLabel).toBe(true)
   expect(r.hasButton).toBe(true)
   expect(r.height).toBe('20px')
@@ -803,13 +805,15 @@ test('select chip：滚动容器底部展开自动翻转不被裁切 + 外点/Es
       withinViewport: p.top >= 0 && p.bottom <= window.innerHeight + 0.5,
       triggerNearViewportBottom: window.innerHeight - t.bottom < 40,
       optionCount: s.shadowRoot!.querySelectorAll('[role="option"]').length,
+      // 现算期望源：夹具 options 配置数（选项行数 = 配置数）
+      optionCfg: JSON.parse(s.getAttribute('options') ?? '[]').length,
     }
   })
   expect(flip.triggerNearViewportBottom, '夹具应造出「容器底部空间不足」场景').toBe(true)
   expect(flip.position, 'dropdown 走 fixed 定位逃出 overflow:hidden 容器（不贡献裁切）').toBe('fixed')
   expect(flip.flippedAbove, '下方空间不足时列表自动向上翻转').toBe(true)
   expect(flip.withinViewport, '翻转后面板完整落在视口内（不被容器裁切）').toBe(true)
-  expect(flip.optionCount).toBe(3)
+  expect(flip.optionCount, '选项行数 = options 配置数').toBe(flip.optionCfg)
 
   // 外点关闭：点击夹具内、组件外区域
   await page.locator('#select-chip-clip-fixture').click({ position: { x: 2, y: 2 } })

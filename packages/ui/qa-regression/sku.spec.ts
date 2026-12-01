@@ -221,7 +221,9 @@ test('sku 多规格组：375×600 窄视口 embedded 面板 6 组全渲染，最
       viewport: { w: window.innerWidth, h: window.innerHeight },
     }
   })
-  expect(geom.groupCount).toBe(6)
+  // 期望现算：specs 配置组数（分组数 = 配置组数）
+  const specsCount = await host.evaluate((el) => (el as HTMLElement & { specs: unknown[] }).specs.length)
+  expect(geom.groupCount, '分组数 = specs 配置组数').toBe(specsCount)
   expect(geom.lastGroupLabel).toBe('材质')
 
   // 逐组可达抽验：真点最后一组（材质）的「聚酯」——Playwright 自动滚入视口，点选成功即证明可达

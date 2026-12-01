@@ -16,6 +16,9 @@ test('rate 半选（allow-half）：半星为左半黄右半灰的垂直分割�
     return {
       starCount: stars.length,
       activeCount: stars.filter((s) => s.classList.contains('active')).length,
+      // 现算期望源：max attribute（缺省 5 镜像组件默认）与 value property
+      maxAttr: Number(el.getAttribute('max') ?? 5),
+      valueProp: (el as HTMLElement & { value: number }).value,
       halfIndex: stars.indexOf(half),
       oldOpacityHack: half.style.opacity,
       hasFill: !!fill,
@@ -27,8 +30,9 @@ test('rate 半选（allow-half）：半星为左半黄右半灰的垂直分割�
     }
   })
   // 2.5 语义演示用 3.5：3 颗全黄 + 1 颗半黄半灰 + 1 颗全灰
-  expect(r.starCount).toBe(5)
-  expect(r.activeCount).toBe(3)
+  // 期望现算：星数 = max 配置；全亮星数 = floor(value)（半星归 floor+1）
+  expect(r.starCount, '渲染星数 = max 配置').toBe(r.maxAttr)
+  expect(r.activeCount, '全亮星数 = floor(value)').toBe(Math.floor(r.valueProp))
   expect(r.halfIndex).toBe(3)
   expect(r.oldOpacityHack).toBe('') // 旧透明度淡化已移除
   expect(r.hasFill).toBe(true)

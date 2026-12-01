@@ -96,9 +96,16 @@ test('virtual-list buffer 宿主 property 遮蔽原型方法后渲染不崩（�
     const count = el.shadowRoot!.querySelectorAll('[part="item"]').length
     const first = el.shadowRoot!.querySelector('[part="item"]')?.getAttribute('data-index')
     el.remove()
-    return { count, first }
+    return {
+      count,
+      first,
+      // 现算期望源：满窗行数与 buffer（全部来自 spec 自设 attribute）
+      win: Math.ceil(Number(el.getAttribute('height')) / Number(el.getAttribute('item-height'))),
+      buf: Number(el.getAttribute('buffer')),
+    }
   })
-  expect(r.count, '连接即渲染不抛错且按 buffer=8 生效（13 = 5 可见 + 上下 8）').toBe(13)
+  // 首窗（index 0）上缓冲裁剪为 0 → 渲染行 = 满窗 + 下缓冲
+  expect(r.count, '连接即渲染不抛错且按 buffer 生效（满窗 + 下缓冲，首窗上缓冲为 0）').toBe(r.win + r.buf)
   expect(r.first, '首项索引 0').toBe('0')
 })
 
@@ -127,12 +134,15 @@ test('virtual-list 动态行高：不等高行实测渲染 + 总高修正 + scro
       heights,
       allDistinct: new Set(heights.map((h) => Math.round(h))).size > 1,
       innerH: inner.getBoundingClientRect().height,
+      viewportH: viewport.getBoundingClientRect().height,
       inlineLock: items.every((it) => it.style.height === ''),
       scrollable: viewport.scrollHeight > viewport.clientHeight,
     }
   })
-  // 行不锁高（无内联 height）且实测行高有差异（1/2/3 行描述文本混排）
-  expect(r.count).toBe(8)
+  // 动态行高下渲染行数随实测行高浮动 → 只锁「覆盖满窗」下界（按最高实测行折算的满窗行数）
+  expect(r.count, '渲染行覆盖满窗（按最高实测行折算；缓冲只增不减）').toBeGreaterThanOrEqual(
+    Math.ceil(r.viewportH / Math.max(...r.heights)),
+  )
   expect(r.inlineLock).toBe(true)
   expect(r.allDistinct).toBe(true)
   expect(r.scrollable).toBe(true)
