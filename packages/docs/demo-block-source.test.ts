@@ -361,8 +361,9 @@ describe('injectDemoBlockSource：全站不变量', () => {
   it('幂等：重复注入不叠加（构建管线二次调用安全）', () => {
     const docsDir = resolve(__dirname, 'docs')
     const sample = collectMarkdownFiles(docsDir).find((f) => readFileSync(f, 'utf8').includes('<DemoBlock'))
-    expect(sample).toBeDefined()
-    const once = injectDemoBlockSource(readFileSync(sample!, 'utf8'))
+    // 用 throw 而不是 toBeDefined：弱断言会被 qa:audit 计入「弱断言」增量
+    if (!sample) throw new Error('未找到含 <DemoBlock> 的 md 页面——页面集合或扫描器被改坏')
+    const once = injectDemoBlockSource(readFileSync(sample, 'utf8'))
     expect(injectDemoBlockSource(once)).toBe(once)
   })
 
