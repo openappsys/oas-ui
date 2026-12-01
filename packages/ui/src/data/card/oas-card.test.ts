@@ -1084,4 +1084,44 @@ describe('OASCard', () => {
       expect(el.hasAttribute('data-orientation'), '非横向不写 data-orientation').toBe(false)
     })
   })
+
+  describe('容器模式（无 href 渲染 <div>，有 href 渲染 <a>）', () => {
+    it('无 href：包装为 <div>（通用容器，不把内容裹进锚点）', () => {
+      const el = mount()
+      const link = el.shadowRoot!.querySelector('[part="link"]')!
+      expect(link.tagName.toLowerCase(), '无 href 应为 div 容器').toBe('div')
+      expect(link.getAttribute('href')).toBeNull()
+    })
+
+    it('有 href：包装为 <a> 并承载 href/target', () => {
+      const el = mount({ href: 'https://example.com', target: '_blank' })
+      const link = el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="link"]')!
+      expect(link.tagName.toLowerCase(), '有 href 应为锚点').toBe('a')
+      expect(link.getAttribute('href')).toBe('https://example.com')
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    })
+
+    it('动态加 href：div 重渲染为 <a>（宿主监听不重复，slot 内容保留）', async () => {
+      const el = mount()
+      el.innerHTML = '<span id="probe">内容</span>'
+      await Promise.resolve()
+      expect(el.shadowRoot!.querySelector('[part="link"]')!.tagName.toLowerCase()).toBe('div')
+      el.setAttribute('href', 'https://example.com')
+      await Promise.resolve()
+      const link = el.shadowRoot!.querySelector('[part="link"]')!
+      expect(link.tagName.toLowerCase(), '加 href 后重渲染为锚点').toBe('a')
+      expect(el.querySelector('#probe'), 'slot 内容在重渲染后保留').not.toBeNull()
+    })
+
+    it('动态移除 href：<a> 重渲染为 <div> 容器', async () => {
+      const el = mount({ href: 'https://example.com' })
+      expect(el.shadowRoot!.querySelector('[part="link"]')!.tagName.toLowerCase()).toBe('a')
+      el.removeAttribute('href')
+      await Promise.resolve()
+      expect(el.shadowRoot!.querySelector('[part="link"]')!.tagName.toLowerCase(), '移除 href 后重渲染为容器').toBe(
+        'div',
+      )
+    })
+  })
 })
