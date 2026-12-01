@@ -72,12 +72,17 @@ const STYLE = `
   border: none;
   background: none;
   font-size: var(--oas-font-size-sm);
-  /* 强次级色 + 全不透明：曾用 text-secondary 叠 opacity 0.6——合成后压底色感知分仅
-     45.6（白底）/33.8（暗底）<45 硬闸，close-icon 槽文字（axe 只评文本节点）实抓 */
+  /* 强次级色 + 全不透明：曾用 text-secondary 叠 opacity 0.6——合成后压底色感知分
+     33.8（暗底 <45 硬闸，axe 只评文本节点所以 close-icon 槽文字才暴露）。曾有的
+     light 45.6 在 <45 档之上（<60 档以下），本修复后两主题 78.5/62.8 均达标 */
   color: var(--oas-color-text-secondary-strong);
 }
+.close:hover {
+  /* ✕ 关闭钮此前无 hover 反馈（原 opacity 恒定，review 指出）；提亮一档（主文字色），
+     对比度只升不降，不破 <45/<60 两档 */
+  color: var(--oas-color-text-primary);
+}
 .close:focus-visible {
-  opacity: 1;
   outline: 2px solid var(--oas-color-primary);
   outline-offset: 2px;
   border-radius: var(--oas-radius-sm);
@@ -421,19 +426,22 @@ export class OASNotification extends OASElement {
     else desc.removeAttribute('tabindex')
   }
 
-  /** 描述区尺寸观察（restamp 重挂）：溢出结论随视口/字体变化重算，锁 tabindex 同步 */
+  /** 描述区尺寸观察（单例复用：slotchange/update/refresh 高频调用不重复创建；
+   *  溢出结论随视口/字体变化重算，锁 tabindex 同步） */
   private descResizeObserver: ResizeObserver | null = null
 
   private watchDescriptionResize(): void {
     const desc = this.shadow.querySelector<HTMLElement>('[part="description"]')
     if (!desc || typeof ResizeObserver === 'undefined') return
-    this.descResizeObserver?.disconnect()
-    this.descResizeObserver = new ResizeObserver(() => this.syncDescriptionTabindex())
+    if (!this.descResizeObserver) {
+      this.descResizeObserver = new ResizeObserver(() => this.syncDescriptionTabindex())
+      this.onCleanup(() => {
+        this.descResizeObserver?.disconnect()
+        this.descResizeObserver = null
+      })
+    }
+    this.descResizeObserver.disconnect()
     this.descResizeObserver.observe(desc)
-    this.onCleanup(() => {
-      this.descResizeObserver?.disconnect()
-      this.descResizeObserver = null
-    })
   }
 
   /** footer 操作区：slot="footer" 有内容或命令式 footerNode 存在时显示 */

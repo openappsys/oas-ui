@@ -1521,6 +1521,17 @@ export class OASCascader extends OASElement {
     // 视口保持默认可 Tab 聚焦（vlist viewportFocusable 默认 true）：搜索/长列溢出时视口
     // 是滚动区，不可聚焦触 axe scrollable-region-focusable（serious，交互态门禁实抓）；
     // 选项高亮跟随仍由 dropdown 键盘流写 scrollTop（scrollActiveRowIntoView），两者不冲突
+    // 虚拟列：可见 role=listbox 在 vlist shadow 内（select 虚拟模式同款，axe 实证干净）——
+    // 宿主 panel 降级 group（listbox 空直接子节点触发 aria-required-children），可访问名
+    // 经 items-aria-label 透传；行 role 走 item-role=presentation（行内 .option 自带 role=option）
+    const panelEl = vlist.parentElement
+    if (panelEl && panelEl.getAttribute('role') === 'listbox') {
+      panelEl.setAttribute('role', 'group')
+      panelEl.setAttribute('aria-label', this.panelName())
+    }
+    vlist.setAttribute('items-role', 'listbox')
+    vlist.setAttribute('item-role', 'presentation')
+    vlist.setAttribute('items-aria-label', this.panelName())
     vlist.items = list
     return true
   }
