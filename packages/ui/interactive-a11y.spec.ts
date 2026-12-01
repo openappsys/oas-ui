@@ -1,0 +1,529 @@
+import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { basename, resolve } from 'node:path'
+import { perceptualContrast, relativeLuminance } from '../theme/oklab'
+
+/**
+ * 交互态 axe 审计（静态 a11y.spec.ts 的补集）：静态扫描只看页面默认态——打开的对话框、
+ * 展开的下拉、点选后的选中/错误态都不在其扫描对象里（浮层面板要么未渲染、要么 hidden）。
+ * 本 spec 逐 demo 触发一次真实点击，再对「点击后的 DOM」跑同一套 axe 规则，把交互态补进门禁。
+ *
+ * 范围与取舍（都有意为之，不是遗漏）：
+ * - 只扫 zh 组件页：en 页渲染的是同一批组件（demo 结构同构、axe 规则与文本语言无关），
+ *   全量翻倍只增加时长不增加发现面；guide 页的配方 demo 同理复用组件页覆盖。
+ * - 每 demo 只点第一个可用触发器：浮层类 demo 的首个触发器即打开面板；点选类 demo
+ *   （switch/checkbox/tabs/rate）任意点击都产生可扫的交互态。cap 6 个 demo 控制时长。
+ * - 扫描域 = .demo-block（axe 穿透 open shadow root——浮层面板渲染在组件自身 shadow 内
+ *   即被覆盖）+ [data-oas-modal-portal]（append-to 传送门宿主，面板挂在 body 级）
+ *   + oas-message / oas-notification（toast 挂载在 body 级 stack，无稳定容器选择器，
+ *   按组件标签名纳入）。hover 触发的 tooltip 不在本通道（点击触发面已覆盖高风险形态）。
+ * - light/dark 双主题都扫：暗色是另一套 token，交互态（错误/选中/禁用）在暗色下同样看守。
+ * - 感知对比度沿用静态 spec 的三档硬闸（<60/<45/<30 零容忍，无 ratchet——交互态没有
+ *   「存量基线」可言，首次进闸即要求清零）；serious/critical 违规零容忍，误报节点走
+ *   节点级豁免台账（必须实际命中，陈旧即红）。
+ */
+const PAGES = readdirSync(resolve(import.meta.dirname, '../docs/docs/components'))
+  .filter((f) => f.endsWith('.md') && f !== 'index.md')
+  .map((f) => `/components/${basename(f, '.md')}.html`)
+  .sort()
+
+const UPDATE_BASELINE = process.env.CONTRAST_BASELINE === 'update'
+const MAX_DEMOS_PER_PAGE = 6
+
+/** 可点击触发器候选：按钮类（host 无 href 的 oas-button / 原生 button / role=button）
+ *  + 浮层宿主类（select/cascader/date/time/tree-select 点击即开面板）
+ *  + 开关类（switch/checkbox/radio 点击即产生选中/切换态）
+ *  ⚠️ 必须限定在 .demo-block__body 内：DemoBlock 自身的 chrome（header extra 的展开/收起钮、
+ *  footer 代码区的复制钮）也是 button——误点会把 Shiki 高亮代码区展开进扫描域，语法色对比度
+ *  违规逐 demo 累积（实测 code-button 29→69 递增、light/dark 同值），全是测量伪影非组件缺陷 */
+const TRIGGER_SELECTOR = [
+  'oas-button:not([href]):not([disabled])',
+  'button:not([disabled]):not(.demo-block__toggle)',
+  '[role="button"]:not([disabled])',
+  'oas-select',
+  'oas-cascader',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-switch',
+  'oas-checkbox',
+  'oas-radio',
+].join(',')
+
+// 定时追加/自动播放型 demo 与静态 spec 同清单：goto 前 hook、扫描前冻结（测量确定性）
+const TIMER_FROZEN_PAGES = new Set(['log.html', 'carousel.html'])
+
+// ---------- ratio ratchet 的基线：直接复用静态 spec 的 a11y-contrast-baseline.json ----------
+// 静态基线的 ratio 是「默认态整页 demos」的计数——交互扫描的默认态节点与它同源，交互新增
+// 节点（浮层/选中/错误提示）携带真债务时必然突破基线+容差。key 规则与静态 spec 同构：
+// zh 组件页用 basename；暗色在 key 后加 ::dark。容差同静态（carousel 自动轮播态给 6）。
+const BASELINE_FILE = resolve(import.meta.dirname, 'a11y-contrast-baseline.json')
+const CONTRAST_BASELINE = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as {
+  pages: Record<string, { ratio?: number }>
+}
+const CONTRAST_TOLERANCE = 3
+const PAGE_TOLERANCE: Record<string, number> = { 'carousel.html': 6 }
+function ratioBaseline(pagePath: string, theme: 'light' | 'dark'): number {
+  const key = basename(pagePath)
+  return CONTRAST_BASELINE.pages[theme === 'dark' ? `${key}::dark` : key]?.ratio ?? 0
+}
+
+// ---------- 感知对比度评分（与 a11y.spec.ts 同口径：oklab 感知分，三档硬闸） ----------
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = hex.trim().match(/^#([0-9a-f]{6})$/i)
+  if (!m) return null
+  const n = parseInt(m[1]!, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function scoreOf(fg: string, bg: string): number | null {
+  const f = hexToRgb(fg)
+  const b = hexToRgb(bg)
+  if (!f || !b) return null
+  return Math.abs(perceptualContrast(relativeLuminance(f), relativeLuminance(b)))
+}
+
+interface ContrastSample {
+  target: string
+  fg: string
+  bg: string
+  score: number
+}
+
+interface AxeNodeLike {
+  target: unknown
+  any: Array<{ data?: { fgColor?: unknown; bgColor?: unknown } }>
+  failureSummary?: string
+}
+interface AxeRuleLike {
+  id: string
+  impact: string | null
+  help: string
+  nodes: AxeNodeLike[]
+}
+interface AxeResultsLike {
+  violations: AxeRuleLike[]
+  passes: AxeRuleLike[]
+  incomplete: AxeRuleLike[]
+}
+
+function flattenTarget(target: unknown): string[] {
+  if (Array.isArray(target)) return target.flatMap((v) => flattenTarget(v))
+  return [String(target)]
+}
+
+/** 从 axe 结果抽取交互态对比度样本与违规数（禁用色豁免与静态 spec 同口径） */
+function collectContrast(
+  results: AxeResultsLike,
+  disabledFg: string,
+): {
+  samples: ContrastSample[]
+  ratio: number
+  exempt: number
+  skipped: number
+} {
+  const samples: ContrastSample[] = []
+  let ratio = 0
+  let exempt = 0
+  let skipped = 0
+  const exemptEnabled = disabledFg !== '' && disabledFg !== '__missing__'
+  const isExempt = (fg: string, bg: string): boolean =>
+    exemptEnabled && (fg.toLowerCase() === disabledFg.toLowerCase() || isFadedDisabled(fg, bg, disabledFg))
+  for (const rule of [...results.violations, ...results.passes, ...results.incomplete]) {
+    if (rule.id !== 'color-contrast') continue
+    for (const node of rule.nodes) {
+      const d = node.any[0]?.data
+      const fg = typeof d?.fgColor === 'string' ? d.fgColor : ''
+      const bg = typeof d?.bgColor === 'string' ? d.bgColor : ''
+      if (isExempt(fg, bg)) {
+        exempt++
+        continue
+      }
+      const s = fg && bg ? scoreOf(fg, bg) : null
+      if (s == null) {
+        skipped++
+        continue
+      }
+      samples.push({
+        target: (Array.isArray(node.target) ? node.target.join(' ') : String(node.target)).slice(0, 160),
+        fg,
+        bg,
+        score: Math.round(s * 100) / 100,
+      })
+    }
+  }
+  // ratio 只数 violations（与静态 spec 同口径）——passes/incomplete 里同 id 规则会再次出现，
+  // 混数会把 3 条真违规放大成 146（首跑实抓）
+  for (const rule of results.violations) {
+    if (rule.id !== 'color-contrast') continue
+    ratio += rule.nodes.filter((n) => {
+      const d = n.any[0]?.data
+      const fg = typeof d?.fgColor === 'string' ? d.fgColor : ''
+      const bg = typeof d?.bgColor === 'string' ? d.bgColor : ''
+      return !isExempt(fg, bg)
+    }).length
+  }
+  return { samples, ratio, exempt, skipped }
+}
+
+/** 禁用态文字淡化合成判定（与静态 spec 同口径）：disabled 色按透明度 0.4~1.0 与底色混合可命中即豁免 */
+function isFadedDisabled(fg: string, bg: string, disabled: string): boolean {
+  const f = hexToRgb(fg)
+  const b = hexToRgb(bg)
+  const d = hexToRgb(disabled)
+  if (!f || !b || !d) return false
+  for (let a = 0.4; a <= 1.0001; a += 0.05) {
+    const mix = d.map((v, i) => v * a + b[i]! * (1 - a))
+    if (f.every((v, i) => Math.abs(v - mix[i]!) <= 2)) return true
+  }
+  return false
+}
+
+/** 读当前主题的禁用文字色原始值（fail-safe：取不到/格式非法返回哨兵，调用方必须红灯） */
+async function disabledTextColor(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--oas-color-text-disabled').trim()
+    const hex = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+    if (hex) {
+      const h = hex[1]!
+      const full =
+        h.length === 3
+          ? h
+              .split('')
+              .map((c) => c + c)
+              .join('')
+          : h
+      return `#${full.toLowerCase()}`
+    }
+    const rgb = raw.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i)
+    if (rgb) {
+      return `#${rgb
+        .slice(1, 4)
+        .map((n) => Number(n).toString(16).padStart(2, '0'))
+        .join('')}`
+    }
+    return '__missing__'
+  })
+}
+
+/** 等 DOM 静止（无变更 250ms，最长 cap）——与静态 spec 同机制 */
+async function waitForStableDom(page: Page, capMs = 1500): Promise<void> {
+  await page.evaluate(
+    (cap) =>
+      new Promise<void>((res) => {
+        const done = () => {
+          observer.disconnect()
+          clearTimeout(hard)
+          clearTimeout(timer)
+          res()
+        }
+        const observer = new MutationObserver(() => {
+          clearTimeout(timer)
+          timer = setTimeout(done, 250)
+        })
+        const hard = setTimeout(done, cap)
+        let timer = setTimeout(done, 250)
+        observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+      }),
+    capMs,
+  )
+}
+
+interface FrozenWindow {
+  __oasA11yIntervals?: number[]
+}
+
+async function hookTimers(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as FrozenWindow & { setInterval: typeof window.setInterval }
+    w.__oasA11yIntervals = []
+    const orig = w.setInterval.bind(window)
+    w.setInterval = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+      const id = orig(fn, ms, ...(args as []))
+      w.__oasA11yIntervals!.push(id)
+      return id
+    }) as typeof w.setInterval
+  })
+}
+
+async function freezeTimers(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as FrozenWindow
+    for (const id of w.__oasA11yIntervals ?? []) clearInterval(id)
+    w.__oasA11yIntervals = []
+  })
+  await waitForStableDom(page)
+}
+
+// ---------- 节点级豁免台账（误报白名单：规则保持启用，只剔除证明为误报的指定节点） ----------
+interface NodeRuleExemption {
+  rule: string
+  target: RegExp
+  summary: RegExp
+  /** 该豁免适用的页面（basename 级正则）：活性断言只在登记页执行，其它页跳过 */
+  page: RegExp
+  /** 引用方（携带 aria-controls 的节点）必须在哪个宿主组件 shadow 内；light DOM 引用方省略 */
+  refHostTag?: string
+  /** 目标（被引用的 id 节点）必须在哪个宿主组件 shadow 内；light DOM 目标省略 */
+  targetHostTag?: string
+  reason: string
+}
+// 三条都是同一类 axe 已知误报：aria-controls 指向另一棵树（跨 shadow/跨树）里的面板 id——
+// axe 静态分析不跨树解析 IDREF（与静态 a11y.spec 的 stepper 豁免同源；stepper 在默认态就炸
+// 所以静态早已登记，popconfirm/app-bar 面板关闭时 display:none 不进 a11y 树、引用检查被跳过，
+// 打开态才暴露——由本 spec 兜住）。真实性校验见 verifyExemptedRefs。
+const NODE_EXEMPTIONS: NodeRuleExemption[] = [
+  {
+    rule: 'aria-valid-attr-value',
+    target: /^#oas-stepper-[0-9a-z]+-tab-\d+$/,
+    summary: /^Fix all of the following:\s+Invalid ARIA attribute value: aria-controls="([^"]+)"/,
+    page: /stepper\.html$/,
+    refHostTag: 'oas-stepper',
+    reason:
+      'stepper tab 的 aria-controls 指向 light DOM 的 oas-stepper-panel，axe 不跨树解析 IDREF（实测目标存在；静态 spec 同款豁免）',
+  },
+  {
+    rule: 'aria-valid-attr-value',
+    // axe 的 target 末段带属性选择器（如 oas-button[aria-controls="…"][type="danger"]），只锚前缀
+    target: /oas-button\[aria-controls="oas-popconfirm-pop-[0-9a-z]+"/,
+    summary: /Invalid ARIA attribute value: aria-controls="(oas-popconfirm-pop-[0-9a-z]+)"/,
+    page: /popconfirm\.html$/,
+    targetHostTag: 'oas-popconfirm',
+    reason:
+      'popconfirm 触发器（light DOM 宿主）的 aria-controls 指向 oas-popconfirm shadow 内面板，axe 不跨树解析 IDREF（实测目标存在）',
+  },
+  {
+    rule: 'aria-valid-attr-value',
+    target: /^button\[aria-controls="side-drawer"\]$/,
+    summary: /Invalid ARIA attribute value: aria-controls="(side-drawer)"/,
+    page: /app-bar\.html$/,
+    refHostTag: 'oas-app-bar',
+    reason:
+      'app-bar 菜单钮（shadow 内）的 aria-controls 指向 light DOM 的 oas-drawer#side-drawer，axe 的 shadow 作用域内解析不到跨树 IDREF（实测目标存在）',
+  },
+]
+
+interface AppliedNodeExemption {
+  rule: string
+  target: string
+  idref: string
+  refHostTag?: string
+  targetHostTag?: string
+  reason: string
+}
+
+function splitNodeExemptions(
+  violations: AxeRuleLike[],
+  exemptions: NodeRuleExemption[],
+): { violations: AxeRuleLike[]; applied: AppliedNodeExemption[] } {
+  const kept: AxeRuleLike[] = []
+  const applied: AppliedNodeExemption[] = []
+  for (const violation of violations) {
+    const rules = exemptions.filter((e) => e.rule === violation.id)
+    if (rules.length === 0) {
+      kept.push(violation)
+      continue
+    }
+    const remaining: AxeNodeLike[] = []
+    for (const node of violation.nodes) {
+      const target = flattenTarget(node.target).at(-1) ?? ''
+      const summary = (node.failureSummary ?? '').trim()
+      const match = rules.find((e) => e.target.test(target) && e.summary.test(summary))
+      if (!match) {
+        remaining.push(node)
+        continue
+      }
+      const idref = match.summary.exec(summary)?.[1] ?? ''
+      applied.push({
+        rule: violation.id,
+        target,
+        idref,
+        refHostTag: match.refHostTag,
+        targetHostTag: match.targetHostTag,
+        reason: match.reason,
+      })
+    }
+    if (remaining.length > 0) kept.push({ ...violation, nodes: remaining })
+  }
+  return { violations: kept, applied }
+}
+
+/**
+ * 豁免真实性校验（防「随便一个 aria-controls 写错也塞进豁免」）：命中的每个引用必须
+ * ① 在全 flat tree（document + 递归全部 shadowRoot）里找得到目标；② 引用方节点真的在
+ * 期望宿主组件（hostTag）的 shadow 内。任一不满足即判红。
+ */
+async function verifyExemptedRefs(page: Page, applied: AppliedNodeExemption[]): Promise<string[]> {
+  const items = applied.filter((a) => a.rule === 'aria-valid-attr-value')
+  if (items.length === 0) return []
+  return page.evaluate((entries) => {
+    const all: Element[] = []
+    const walk = (root: Document | ShadowRoot): void => {
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        all.push(el)
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document)
+    const hostOf = (el: Element): string | null => {
+      const root = el.getRootNode()
+      const host = root && 'host' in root ? (root as ShadowRoot).host : null
+      return host?.localName ?? null
+    }
+    const issues: string[] = []
+    for (const { idref, refHostTag, targetHostTag } of entries) {
+      // ① 目标必须真实存在（不得放行真实错误），且按登记落在期望的树侧
+      const target = idref ? all.find((el) => el.id === idref) : null
+      if (!target) {
+        issues.push(`aria-controls 目标 #${idref} 在全树不存在（不得放行真实错误）`)
+        continue
+      }
+      if (targetHostTag && hostOf(target) !== targetHostTag) {
+        issues.push(`#${idref}: 目标不在 ${targetHostTag} shadow 内（登记错配）`)
+      }
+      // ② 引用方必须存在，且按登记落在期望的树侧（axe target 末段可能是无 id 的 shadow 内
+      //    button——按 aria-controls 值反查引用方）
+      const referrers = all.filter((el) => el.getAttribute('aria-controls') === idref)
+      if (referrers.length === 0) {
+        issues.push(`找不到 aria-controls="${idref}" 的引用方节点`)
+        continue
+      }
+      if (refHostTag && !referrers.some((el) => hostOf(el) === refHostTag)) {
+        issues.push(`aria-controls="${idref}" 的引用方不在 ${refHostTag} shadow 内（登记错配）`)
+      }
+    }
+    return issues
+  }, items)
+}
+
+function scan(page: Page) {
+  return (
+    new AxeBuilder({ page })
+      .include('.demo-block')
+      .include('[data-oas-modal-portal]')
+      .include('oas-message')
+      .include('oas-notification')
+      // 代码区防御性排除：demo body 的触发器不会展开它（chrome 钮已被排除），但一旦展开
+      // （未来结构变化/误点兜底），Shiki 语法色会以大量低对比节点淹没真实交互态发现——
+      // 代码块是文档 chrome 不是组件 UI，其对比度不属于本门禁范畴
+      .exclude('.demo-block__code')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze()
+  )
+}
+
+test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三档硬闸）', () => {
+  for (const page of PAGES) {
+    test(`交互态无严重违规：${page}`, async ({ page: p }) => {
+      test.skip(UPDATE_BASELINE, 'CONTRAST_BASELINE=update：仅生成静态基线，跳过交互态断言')
+      await p.emulateMedia({ reducedMotion: 'reduce' })
+      const name = basename(page)
+      if (name === 'table.html') test.setTimeout(180_000)
+      // calendar 交互重（月/年切换重建大网格），并行负载下默认 60s 不够（实测 6 worker 假超时、单跑 1.3min 绿）
+      if (name === 'calendar.html') test.setTimeout(180_000)
+      // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）
+      p.on('dialog', (d) => void d.dismiss().catch(() => {}))
+      p.on('filechooser', (fc) => void fc.setFiles([]).catch(() => {}))
+      if (TIMER_FROZEN_PAGES.has(name)) await hookTimers(p)
+      await p.goto(page, { waitUntil: 'networkidle' })
+      await waitForStableDom(p)
+
+      const findings: string[] = []
+      const appliedTargets = new Map<string, number>()
+      const demos = p.locator('.demo-block')
+      const demoCount = Math.min(await demos.count(), MAX_DEMOS_PER_PAGE)
+      for (let i = 0; i < demoCount; i++) {
+        const demo = demos.nth(i)
+        const body = demo.locator('.demo-block__body').first()
+        const trigger = body.locator(TRIGGER_SELECTOR).first()
+        if (!(await trigger.isVisible().catch(() => false))) continue
+        await trigger.click({ timeout: 3000 }).catch(() => null)
+        await waitForStableDom(p)
+        for (const theme of ['light', 'dark'] as const) {
+          await p.evaluate((t) => document.documentElement.classList.toggle('dark', t === 'dark'), theme)
+          await waitForStableDom(p)
+          if (TIMER_FROZEN_PAGES.has(name)) await freezeTimers(p)
+          const disabledFg = await disabledTextColor(p)
+          expect(disabledFg, `${name} demo#${i} [${theme}]：主题必须定义 --oas-color-text-disabled`).not.toBe(
+            '__missing__',
+          )
+          const results = (await scan(p)) as unknown as AxeResultsLike
+          const { violations, applied } = splitNodeExemptions(results.violations, NODE_EXEMPTIONS)
+          for (const a of applied)
+            appliedTargets.set(`${a.rule}::${a.target}`, (appliedTargets.get(`${a.rule}::${a.target}`) ?? 0) + 1)
+          const refIssues = await verifyExemptedRefs(p, applied)
+          expect(refIssues, `${name} demo#${i} [${theme}]：节点级豁免必须对应真实存在的跨树引用`).toEqual([])
+          const serious = violations
+            .filter((v) => v.id !== 'color-contrast' && ['critical', 'serious'].includes(v.impact ?? ''))
+            .map(
+              (v) =>
+                `${v.id}（${v.help}）→ ${v.nodes
+                  .slice(0, 2)
+                  .map((n) => flattenTarget(n.target).at(-1))
+                  .join(' | ')}`,
+            )
+          if (serious.length) findings.push(`${name} demo#${i} [${theme}] serious: ${serious.join('；')}`)
+          const { samples, ratio, skipped, exempt } = collectContrast(results, disabledFg)
+          const worst = samples
+            .filter((s) => s.score < 60)
+            .sort((a, b) => a.score - b.score)
+            .slice(0, 3)
+            .map((s) => `${s.score}（${s.fg} on ${s.bg}, ${s.target.slice(0, 60)}）`)
+            .join('；')
+          const below60 = samples.filter((s) => s.score < 60).length
+          const below45 = samples.filter((s) => s.score < 45).length
+          const below30 = samples.filter((s) => s.score < 30).length
+          // ratio 对静态基线 ratchet（同口径：基线 + 每页容差）：默认态节点与静态扫描同源，
+          // 交互态新增节点（浮层/选中/错误提示）携带真对比度债务时必然突破基线+容差 → 红
+          if (ratio > ratioBaseline(page, theme) + (PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE)) {
+            const ratioTargets = (results.violations.find((v) => v.id === 'color-contrast')?.nodes ?? [])
+              .slice(0, 3)
+              .map((n) => flattenTarget(n.target).at(-1))
+            findings.push(
+              `${name} demo#${i} [${theme}] axe 比值违规=${ratio} > 基线 ${ratioBaseline(page, theme)}+${PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE}（样本：${ratioTargets.join(' | ')}）`,
+            )
+          }
+          if (below60 > 0) findings.push(`${name} demo#${i} [${theme}] 对比度<60=${below60}（热点：${worst || '无'}）`)
+          if (below45 > 0 || below30 > 0) findings.push(`${name} demo#${i} [${theme}] <45=${below45} <30=${below30}`)
+          // skipped/exempt 不设闸：无独立基线可对账（rgba/渐变与禁用色示例在静态基线是 ratchet 存量）
+        }
+        // 复位：关浮层、去暗色；Escape 关不掉的浮层靠 reload 兜底（状态污染比时长更贵）
+        await p.keyboard.press('Escape')
+        await p.evaluate(() => document.documentElement.classList.remove('dark'))
+        await waitForStableDom(p)
+        const stuckDialog = await p
+          .locator('[data-oas-modal-portal] [role="dialog"]:visible, .demo-block oas-modal[visible]')
+          .first()
+          .isVisible()
+          .catch(() => false)
+        if (stuckDialog) {
+          await p.reload({ waitUntil: 'networkidle' })
+          await waitForStableDom(p)
+        }
+      }
+      // 台账活性：登记的误报豁免必须在登记页实际命中过（陈旧登记即红，防静默放行其它违规）；
+      // page 作用域之外的页面跳过（豁免是按页登记的，stepper 页不欠 popconfirm 的命中）
+      for (const e of NODE_EXEMPTIONS) {
+        if (!e.page.test(name)) continue
+        const hit = [...appliedTargets.keys()].some(
+          (k) => k.startsWith(`${e.rule}::`) && e.target.test(k.split('::').slice(1).join('::')),
+        )
+        if (process.env.INTERACTIVE_DEBUG === '1')
+          console.log(
+            `[debug-liveness] ${name} rule=${e.rule} keys=[${[...appliedTargets.keys()].join(' ; ')}] hit=${hit}`,
+          )
+        expect(hit, `${name}：节点级豁免 ${e.rule} 未实际命中（陈旧登记，须删除或修正）`).toBe(true)
+      }
+      // 去重：同一缺陷随整页每个交互重复上报（扫描域是整页 demos），去重后再判红
+      const uniq = [...new Set(findings)]
+      // findings 全量落盘（覆盖写）：失败断言只带前 12 条，完整清单看文件分诊
+      writeFileSync(
+        resolve(import.meta.dirname, 'test-results', `interactive-findings.${basename(page, '.html')}.json`),
+        JSON.stringify({ page, count: uniq.length, findings: uniq }, null, 2),
+      )
+      expect(uniq, `交互态发现 ${uniq.length} 处（前 12 条）\n${uniq.slice(0, 12).join('\n')}`).toEqual([])
+    })
+  }
+})
