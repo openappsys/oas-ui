@@ -72,7 +72,7 @@ Multiple `start` calls are counted; the bar advances once. Each completed sessio
   </oas-space>
   <oas-space>
     <span>Advance speed:</span>
-    <select onchange="lbPickSpeed(this.value)">
+    <select onchange="lbPickSpeed(this.value)" aria-label="Loading speed">
       <option value="100">Fast (100ms)</option>
       <option value="200" selected>Default (200ms)</option>
       <option value="500">Slow (500ms)</option>

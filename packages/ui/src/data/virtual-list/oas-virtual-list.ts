@@ -154,7 +154,7 @@ export class OASVirtualList extends OASElement {
   private paddingTop: HTMLElement | null = null
   private paddingBottom: HTMLElement | null = null
   private itemsEl: HTMLElement | null = null
-  private itemRole = ''
+  private itemRoleValue = ''
   private boundTarget: HTMLElement | null = null
   private viewportFocusableValue = true
   /** 动态行高：高度表 + 前缀和缓存（dynamic-height 开启时生效） */
@@ -305,7 +305,7 @@ export class OASVirtualList extends OASElement {
       if (itemsLabel) itemsEl.setAttribute('aria-label', itemsLabel)
       else itemsEl.removeAttribute('aria-label')
     }
-    this.itemRole = this.getAttribute('item-role') ?? (this.keyboardEnabled() ? 'option' : '')
+    this.itemRoleValue = this.getAttribute('item-role') ?? (this.keyboardEnabled() ? 'option' : '')
     // keyboard：列表容器给 listbox 语义，活动行给 option 语义；宿主 aria-label 转发给容器
     if (this.keyboardEnabled()) {
       const container = this.viewport ?? itemsEl
@@ -557,7 +557,7 @@ export class OASVirtualList extends OASElement {
     // 定高模式：窗口签名未变时不重建行 DOM（同窗口内滚动、程序化 scrollTop 后的尾随 scroll 事件）。
     // 重建会销毁宿主放在行内的当前焦点——如 oas-tree 键盘跨窗口定位刚聚焦的行会被尾随帧清掉，
     // 表现为「End 滚到末行但焦点丢失」。内容变化由 dataVersion（items/属性通道）驱动重建。
-    const sig = `${this.dataVersion}:${win.start}:${win.end}:${ih}:${this.itemRole}`
+    const sig = `${this.dataVersion}:${win.start}:${win.end}:${ih}:${this.itemRoleValue}`
     if (sig === this.renderSig && itemsEl.firstChild) return
     this.renderSig = sig
     this.renderItems()
@@ -586,7 +586,7 @@ export class OASVirtualList extends OASElement {
       el.className = 'item'
       el.setAttribute('part', 'item')
       el.setAttribute('data-index', String(i))
-      if (this.itemRole) el.setAttribute('role', this.itemRole)
+      if (this.itemRoleValue) el.setAttribute('role', this.itemRoleValue)
       if (this.keyboardEnabled()) {
         el.tabIndex = i === this.activeIndexValue() ? 0 : -1
         el.addEventListener('focus', () => this.syncActiveFromFocus(i))

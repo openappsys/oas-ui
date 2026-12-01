@@ -366,11 +366,14 @@ interface AppliedNodeExemption {
 function splitNodeExemptions(
   violations: AxeRuleLike[],
   exemptions: NodeRuleExemption[],
+  pageName: string,
 ): { violations: AxeRuleLike[]; applied: AppliedNodeExemption[] } {
   const kept: AxeRuleLike[] = []
   const applied: AppliedNodeExemption[] = []
   for (const violation of violations) {
-    const rules = exemptions.filter((e) => e.rule === violation.id)
+    // 豁免按页登记（page 字段）：匹配也必须按页过滤——否则同形违规（如各组件虚拟模式的
+    // activedescendant）会被其它页的条目抢先命中，verify 按错配的宿主树校验必红（实抓）
+    const rules = exemptions.filter((e) => e.rule === violation.id && e.page.test(pageName))
     if (rules.length === 0) {
       kept.push(violation)
       continue
@@ -435,10 +438,11 @@ async function verifyExemptedRefs(page: Page, applied: AppliedNodeExemption[]): 
     }
     for (const { idref, attr, refHostTag, targetHostTag } of entries) {
       const attrName = attr || 'aria-controls'
-      // ① 目标必须真实存在（不得放行真实错误）。多实例组件的 id（opt-N 等）在各实例
-      //    shadow 内重复——按引用方所在宿主组件的树侧筛选，避免跨实例命中掩盖本实例缺失
+      // ① 目标必须真实存在（不得放行真实错误）。多实例/多树组件的 id（opt-N 等）会重复
+      //    （select 隐藏 listbox 与 vlist 行同 id）——按 targetHostTag（缺省 refHostTag）树侧筛选
       const candidates = all.filter((el) => el.id === idref)
-      const target = refHostTag ? candidates.find((el) => hostChainOf(el).includes(refHostTag)) : candidates[0]
+      const targetTree = targetHostTag ?? refHostTag
+      const target = targetTree ? candidates.find((el) => hostChainOf(el).includes(targetTree)) : candidates[0]
       if (!target) {
         issues.push(`${attrName} 目标 #${idref} 在全树不存在（不得放行真实错误）`)
         continue
@@ -478,9 +482,9 @@ function scan(page: Page) {
 }
 
 test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三档硬闸）', () => {
-  // 全 describe 基线 120s：8 worker 满载下 axe/稳定等待偶发逼近默认 60s（review 复审 A 实抓
-  // date-picker/popover findings=0 的纯负载超时）；重页（table/calendar/gantt/…/select）另有 180/240s 覆盖
-  test.setTimeout(120_000)
+  // 全 describe 基线 180s：全量 e2e 8 worker 满载下（与本 spec 同跑的还有静态 a11y/视觉等重页）
+  // axe/稳定等待实测逼近 120s（4 页超时实抓）；重页（table/calendar/gantt/…/select）另有 180/240s 覆盖
+  test.setTimeout(180_000)
   for (const page of PAGES) {
     test(`交互态无严重违规：${page}`, async ({ page: p }) => {
       test.skip(UPDATE_BASELINE, 'CONTRAST_BASELINE=update：仅生成静态基线，跳过交互态断言')
@@ -534,7 +538,7 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
             '__missing__',
           )
           const results = (await scan(p)) as unknown as AxeResultsLike
-          const { violations, applied } = splitNodeExemptions(results.violations, NODE_EXEMPTIONS)
+          const { violations, applied } = splitNodeExemptions(results.violations, NODE_EXEMPTIONS, name)
           for (const a of applied)
             appliedTargets.set(`${a.rule}::${a.target}`, (appliedTargets.get(`${a.rule}::${a.target}`) ?? 0) + 1)
           const refIssues = await verifyExemptedRefs(p, applied)
