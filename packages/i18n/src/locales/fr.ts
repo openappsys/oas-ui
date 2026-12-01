@@ -319,6 +319,7 @@ export const fr: LocaleMessages = {
   'compact.group': 'Groupe compact',
   // loading (chargement, repli générique)
   'loading.loading': 'Chargement…',
+  'loadingBar.progress': 'Progression du chargement',
   // calendar (calendrier)
   'calendar.today': 'Aujourd’hui',
   'calendar.prevMonth': 'Mois précédent',

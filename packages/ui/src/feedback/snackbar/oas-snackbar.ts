@@ -64,6 +64,15 @@ const STYLE = `
   min-width: 0;
   line-height: 1.5;
 }
+/* slotted 链接走组件 token（可操作文本承诺）：宿主站链接色（如文档站暗色 --vp-c-brand-1
+   #a8b1ff）压本件 elevated 底（dark #3f3f46）感知分 53.6 <60，交互态无障碍门禁实抓。
+   级联规则：文档级普通声明胜出 shadow 内 ::slotted 普通声明，必须 !important 才能真正接管
+   （对齐 container slotted margin 的既有先例）；暗色达标值由 --oas-color-primary 主题变体
+   自动给出（dark #9ecdff 压 #3f3f46 感知分 64.1 / light #0b6cff 压白底 70.7）。
+   宿主可用 --oas-snackbar-link-color 整体覆写。 */
+::slotted(a[href]) {
+  color: var(--oas-snackbar-link-color, var(--oas-color-primary)) !important;
+}
 .action-btn {
   flex-shrink: 0;
   border: none;

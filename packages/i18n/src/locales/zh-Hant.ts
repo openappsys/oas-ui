@@ -321,6 +321,8 @@ export const zhHant: LocaleMessages = {
   'compact.group': '緊湊組合',
   // loading（載入態，通用兜底）
   'loading.loading': '載入中…',
+  // loading-bar（載入進度條）
+  'loadingBar.progress': '載入進度',
   // calendar（日曆）
   'calendar.today': '今天',
   'calendar.prevMonth': '上一月',

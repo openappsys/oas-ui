@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { loadingBar, destroyAll } from './index.js'
+import { setLocale } from '@oas-ui/i18n/registry'
+import en from '@oas-ui/i18n/en'
 
 /** 元素公共面类型（happy-dom 无自定义元素类型声明） */
 type BarEl = HTMLElement & {
@@ -52,6 +54,18 @@ describe('loadingBar 命令式 API', () => {
     await Promise.resolve()
     expect(document.body.querySelectorAll('oas-loading-bar').length).toBe(1)
     expect(bar().hasAttribute('position')).toBe(false)
+  })
+
+  it('progressbar 有可访问名称（axe: aria-progressbar-name），走 i18n：zh 默认 / en 切换自动重刷', async () => {
+    loadingBar.start()
+    await Promise.resolve()
+    const track = bar().shadowRoot!.querySelector('[role="progressbar"]')!
+    expect(track.getAttribute('aria-label'), 'zh-CN 默认切片（组件入口注册）').toBe('加载进度')
+    setLocale(en)
+    expect(track.getAttribute('aria-label'), 'en 包切换后 update() 自动重刷').toBe('Loading progress')
+    setLocale('zh-CN')
+    expect(track.getAttribute('aria-label')).toBe('加载进度')
+    expect(track.getAttribute('aria-label')).not.toBe('loadingBar.progress')
   })
 
   it('无 start 直接 finish 为空操作（不产生加载条）', async () => {

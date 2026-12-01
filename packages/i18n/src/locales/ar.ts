@@ -319,6 +319,7 @@ export const ar: LocaleMessages = {
   'compact.group': 'مجموعة مضغوطة',
   // loading (حالة تحميل، بديل عام)
   'loading.loading': 'جارٍ التحميل…',
+  'loadingBar.progress': 'تقدّم التحميل',
   // calendar (تقويم)
   'calendar.today': 'اليوم',
   'calendar.prevMonth': 'الشهر السابق',

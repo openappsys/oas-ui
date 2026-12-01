@@ -319,6 +319,7 @@ export const ptBR: LocaleMessages = {
   'compact.group': 'Grupo compacto',
   // loading (estado de carregamento, uso geral)
   'loading.loading': 'Carregando…',
+  'loadingBar.progress': 'Progresso do carregamento',
   // calendar (calendário)
   'calendar.today': 'Hoje',
   'calendar.prevMonth': 'Mês anterior',
