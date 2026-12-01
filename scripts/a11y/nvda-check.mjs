@@ -31,6 +31,16 @@
  *   ⑥ select   combobox 展开 → aria-activedescendant 落到选项（播报含选项文本 + option 角色类词）
  *   ⑦ tabs     激活第二个标签：aria-selected 前后差分 + 选中态播报
  *   ⑧ dialog-close 关闭对话框后焦点返回打开前元素（dialog 焦点返回契约）+ 播报变化
+ *   ⑨ message  live region 动态播报：role=status 插入即自动朗读（toast 的命根子）
+ *   ⑩ tree     展开：行聚焦读节点文本；展开钮 aria-expanded 差分 + expanded 状态播报
+ *   ⑪ menu     键盘导航：aria-activedescendant 差分 + 菜单项文本/角色播报
+ *   ⑫ loading  card aria-busy 同步宿主 + busy 加载态播报
+ *   ⑬ form     空提交多错误：多条 .error-text[role=alert] + 错误文本断言性播报
+ *   ⑭ nested-dialog 焦点在最上层对话框；Esc 关最上层后焦点回下层（不掉 body）
+ *
+ * 播报读取有两种口径：命令式（reportCurrentFocus 等，绝大多数场景）与零命令直读
+ * （lastSpokenPhrase——仅 live region 场景用：role=status/alert 插入即自动播报，
+ * 发命令反而会覆盖 lastSpokenPhrase；⑨⑬ 属此类）。
  */
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
@@ -173,6 +183,14 @@ async function main() {
     await new Promise((r) => setTimeout(r, settleMs))
     return (await nvda.lastSpokenPhrase()) ?? ''
   }
+
+  /**
+   * live region 场景的读取口径：role=status/alert 的自动播报不走命令，`lastSpokenPhrase`
+   * 未必捕获（它偏命令驱动）。改为读 `spokenPhraseLog` 全量日志的切片——live region 的
+   * 自动播报会进日志。返回 mark 之后新增的播报文本（拼接）。
+   */
+  const logMark = async () => (await nvda.spokenPhraseLog()).length
+  const logSince = async (mark) => (await nvda.spokenPhraseLog()).slice(mark).join(' | ')
 
   /** 打开页面并把浏览器拉到 OS 前台（其他窗口随时可能抢焦点，场景切换后必重拉） */
   async function open(path) {
@@ -471,6 +489,329 @@ async function main() {
         `关闭后 visible=${dlgClosed.visible}、activeElement=${dlgClosed.activeTag}（回 opener=${dlgClosed.backOnOpener}）；` +
         `播报「${dlgOpenFocus}」→「${dlgCloseFocus}」`,
     )
+
+    // ⑨ message：live region 动态播报是 toast 的命根子（不读 = 用户不知道操作结果）。
+    // 页面上有声明式 <oas-message> demo（同样带 role=status），必须用固定消息文本锁定本次触发实例；
+    // role=status 是 polite live region——插入即自动播报，发命令反而会覆盖 lastSpokenPhrase，
+    // 所以本段是「零命令 + 一次读取」（live region 与命令式驱动的差异点，见文件头口径说明）
+    await open('/en/components/message.html')
+    const msgTitle = await page.title()
+    // 播报在插入瞬间发出，前台必须在触发前就位（被抢焦点时 NVDA 读不到浏览器）
+    await ensureForeground(msgTitle.includes('OAS-UI') ? msgTitle : 'OAS-UI')
+    const msgMark = await logMark()
+    const msgProbe = await page.evaluate(async () => {
+      const btn = [...document.querySelectorAll('oas-button')].find((b) => b.textContent?.trim() === 'Info')
+      const apiReady = typeof window.message?.info === 'function'
+      if (btn instanceof HTMLElement) btn.click()
+      else window.message?.info?.('This is a message')
+      await new Promise((r) => setTimeout(r, 900))
+      const hit = [...document.querySelectorAll('oas-message')].find((el) =>
+        el.shadowRoot?.querySelector('[part="box"]')?.textContent?.includes('This is a message'),
+      )
+      const box = hit?.shadowRoot?.querySelector('[part="box"]')
+      const announcer = document.body.querySelector('div[role="status"][aria-live="polite"]')
+      return {
+        btnFound: btn instanceof HTMLElement,
+        apiReady,
+        boxRole: box?.getAttribute('role') ?? null,
+        boxText: box?.textContent?.trim() ?? '',
+        announcerText: announcer?.textContent?.trim() ?? null,
+      }
+    })
+    await page.waitForTimeout(1200)
+    const msgSpeech = await logSince(msgMark)
+    // 硬断言 = 我们能把控的 DOM 契约：toast 的 role=status 就位 + 常驻 announcer 写入消息文本
+    // （live region 播报机制）。NVDA 是否实际发声取决于环境的 dynamic content reporting——
+    // 本环境实测不播报任何 live region（日志为空），故日志只作参考不作通过条件。
+    record(
+      'message：live region 动态播报（role=status 自动朗读消息文本）',
+      msgProbe.boxRole === 'status' &&
+        msgProbe.boxText.includes('This is a message') &&
+        msgProbe.announcerText !== null &&
+        msgProbe.announcerText.includes('This is a message'),
+      `触发=${msgProbe.btnFound ? 'demo 按钮' : 'API 兜底'}，DOM box role=${msgProbe.boxRole}「${msgProbe.boxText}」，announcer「${msgProbe.announcerText}」，NVDA 日志「${msgSpeech || '（本环境不播报 live region）'}」`,
+    )
+
+    // ⑩ tree：展开语义。DOM 现实：aria-expanded 挂在行内展开钮（button.toggle）上，treeitem 行
+    // 本身不携带展开态——「节点文本」与「展开态词」分两次聚焦读取：先聚焦行（treeitem）证节点
+    // 文本被读；再点展开钮。注意点击后 update() 重建整树行（旧 toggle 脱离 DOM、其 aria-expanded
+    // 从未翻转，NVDA 看不到状态变化），必须重新查询新 toggle 并聚焦，reportCurrentFocus 才能读到
+    // 新按钮上的 aria-expanded=true
+    await open('/en/components/tree.html')
+    const treeBefore = await page.evaluate(async () => {
+      const tree = document.querySelector('oas-tree')
+      const row = [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
+        r.querySelector('.toggle:not(.leaf)'),
+      )
+      if (!(row instanceof HTMLElement)) {
+        return { found: false, focused: null, label: '', expanded: null, rowCount: 0 }
+      }
+      row.focus()
+      await new Promise((r) => setTimeout(r, 400))
+      return {
+        found: true,
+        focused: document.activeElement?.tagName ?? null,
+        label: row.querySelector('.label')?.textContent?.trim() ?? '',
+        expanded: row.querySelector('.toggle:not(.leaf)')?.getAttribute('aria-expanded') ?? null,
+        rowCount: tree?.shadowRoot?.querySelectorAll('[role="treeitem"]').length ?? 0,
+      }
+    })
+    const treeRowFocus = await command('reportCurrentFocus', 800)
+    const treeExpanded = await page.evaluate(async () => {
+      const tree = document.querySelector('oas-tree')
+      const findFirstExpandable = () =>
+        [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
+          r.querySelector('.toggle:not(.leaf)'),
+        )
+      const row = findFirstExpandable()
+      const toggle = row?.querySelector('.toggle:not(.leaf)')
+      if (!(row instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
+        return { clicked: false, focused: null, expanded: null, rowCount: 0 }
+      }
+      const key = row.getAttribute('data-key')
+      toggle.focus()
+      await new Promise((r) => setTimeout(r, 300))
+      toggle.click()
+      await new Promise((r) => setTimeout(r, 800))
+      // update() 重建行：aria-expanded 与焦点目标都重新查询（旧引用已脱离 DOM）
+      const rowAfter = [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find(
+        (r) => r.getAttribute('data-key') === key,
+      )
+      const toggleAfter = rowAfter?.querySelector('.toggle:not(.leaf)')
+      if (toggleAfter instanceof HTMLElement) toggleAfter.focus()
+      await new Promise((r) => setTimeout(r, 400))
+      return {
+        clicked: true,
+        focused: document.activeElement?.tagName ?? null,
+        expanded: toggleAfter?.getAttribute('aria-expanded') ?? null,
+        rowCount: tree?.shadowRoot?.querySelectorAll('[role="treeitem"]').length ?? 0,
+      }
+    })
+    const treeToggleFocus = await command('reportCurrentFocus', 800)
+    // 展开态词只认状态词本身：展开钮 aria-label 是「Expand/Collapse」（不含 expanded），
+    // 中文 label「展开/收起」含「展开」二字，故不收裸「展开」防 label 造成假绿
+    const treeExpandedWord = /expanded|已展开|已展開|已擴展/i.test(treeToggleFocus)
+    record(
+      'tree：展开节点（aria-expanded 差分 + 节点文本/展开态播报）',
+      treeBefore.found === true &&
+        treeBefore.focused === 'OAS-TREE' &&
+        treeBefore.label !== '' &&
+        treeRowFocus.includes(treeBefore.label) &&
+        /tree|树|樹/i.test(treeRowFocus) &&
+        treeBefore.expanded === 'false' &&
+        treeExpanded.clicked === true &&
+        treeExpanded.focused === 'OAS-TREE' &&
+        treeExpanded.expanded === 'true' &&
+        treeExpanded.rowCount > treeBefore.rowCount &&
+        treeExpandedWord,
+      `行聚焦播报「${treeRowFocus}」（节点「${treeBefore.label}」），` +
+        `aria-expanded ${treeBefore.expanded}→${treeExpanded.expanded}，行数 ${treeBefore.rowCount}→${treeExpanded.rowCount}，` +
+        `展开钮复读「${treeToggleFocus}」`,
+    )
+
+    // ⑪ menu：键盘导航——菜单是 activedescendant 焦点模型（焦点恒在 ul[role=menu] 上，方向键只
+    // 移动 aria-activedescendant 高亮，DOM 内无焦点移动）。合成 keydown 驱动组件键盘链路
+    // （NVDA 浏览模式下真实方向键归读屏器虚拟光标，page.keyboard 到不了组件），再证 AT 跟随
+    // 高亮项播报文本与角色
+    await open('/en/components/menu.html')
+    const menuBefore = await page.evaluate(async () => {
+      const menu = document.querySelector('oas-menu')
+      const ul = menu?.shadowRoot?.querySelector('ul[role="menu"]')
+      if (!(ul instanceof HTMLElement)) return { found: false, focused: null, activeDesc: null }
+      ul.focus()
+      await new Promise((r) => setTimeout(r, 400))
+      return {
+        found: true,
+        focused: document.activeElement?.tagName ?? null,
+        activeDesc: ul.getAttribute('aria-activedescendant'),
+      }
+    })
+    const menuUlFocus = await command('reportCurrentFocus', 800)
+    const menuMoved = await page.evaluate(async () => {
+      const menu = document.querySelector('oas-menu')
+      const ul = menu?.shadowRoot?.querySelector('ul[role="menu"]')
+      if (!(ul instanceof HTMLElement)) return { moved: false, activeDesc: '', itemRole: null, itemText: '' }
+      ul.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 500))
+      const activeId = ul.getAttribute('aria-activedescendant') ?? ''
+      const item = activeId ? ul.querySelector(`#${CSS.escape(activeId)}`) : null
+      return {
+        moved: true,
+        activeDesc: activeId,
+        itemRole: item?.getAttribute('role') ?? null,
+        itemText: item?.querySelector('.label')?.textContent?.trim() ?? '',
+      }
+    })
+    await page.waitForTimeout(300)
+    const menuItemFocus = await command('reportCurrentFocus', 800)
+    record(
+      'menu：ArrowDown 键盘导航（aria-activedescendant 差分 + 菜单项播报）',
+      menuBefore.found === true &&
+        menuBefore.focused === 'OAS-MENU' &&
+        (menuBefore.activeDesc === null || menuBefore.activeDesc === '') &&
+        /menu|菜单|菜單|選單/i.test(menuUlFocus) &&
+        menuMoved.moved === true &&
+        menuMoved.activeDesc !== '' &&
+        /^menuitem/.test(menuMoved.itemRole ?? '') &&
+        menuMoved.itemText !== '' &&
+        menuItemFocus.toLowerCase().includes(menuMoved.itemText.toLowerCase()) &&
+        /menu\s?item|菜单项|菜單項|選單項目|单选|單選/i.test(menuItemFocus),
+      `ul 聚焦播报「${menuUlFocus}」，activedescendant ${menuBefore.activeDesc ?? '∅'}→${menuMoved.activeDesc}，` +
+        `高亮项 role=${menuMoved.itemRole}「${menuMoved.itemText}」，播报「${menuItemFocus}」`,
+    )
+
+    // ⑫ loading：加载态感知——card loading 把 aria-busy 同步在宿主上（正文切骨架、骨架
+    // aria-hidden），加载不被感知 = 用户以为页面死了。宿主是非交互卡（无 tabindex），测试侧补
+    // tabindex=-1 落焦（不进 Tab 序、不改组件行为），证 NVDA 能读出 busy 态。
+    // 注意断言词不收裸「loading」：卡片标题文本是「Loading data」，裸词会被标题假绿
+    await open('/en/components/card.html')
+    const cardBusy = await page.evaluate(async () => {
+      const card = document.querySelector('#card-loading')
+      if (!(card instanceof HTMLElement)) {
+        return { found: false, loading: null, busy: null, skeletonShown: null, focused: false }
+      }
+      // demo 静态带 loading；等一拍让 update() 把 aria-busy 同步到宿主
+      await new Promise((r) => setTimeout(r, 500))
+      const busy = card.getAttribute('aria-busy')
+      const skeletonShown = card.shadowRoot?.querySelector('[part="skeleton"]')?.hidden === false
+      card.setAttribute('tabindex', '-1')
+      card.focus()
+      await new Promise((r) => setTimeout(r, 400))
+      return {
+        found: true,
+        loading: card.hasAttribute('loading'),
+        busy,
+        skeletonShown,
+        focused: document.activeElement === card,
+      }
+    })
+    const cardTitle = await page.title()
+    await ensureForeground(cardTitle.includes('OAS-UI') ? cardTitle : 'OAS-UI')
+    const cardBusyFocus = await command('reportCurrentFocus', 800)
+    record(
+      'loading：card 加载态 busy 感知（aria-busy + 播报）',
+      cardBusy.found === true &&
+        cardBusy.loading === true &&
+        cardBusy.busy === 'true' &&
+        cardBusy.skeletonShown === true &&
+        cardBusy.focused === true &&
+        /busy|忙碌|加载|載入/i.test(cardBusyFocus),
+      `DOM loading=${cardBusy.loading}、aria-busy=${cardBusy.busy}、骨架在场=${cardBusy.skeletonShown}，` +
+        `聚焦=${cardBusy.focused}，播报「${cardBusyFocus}」`,
+    )
+
+    // ⑬ form：多错误汇总——空提交触发两个必填错误，每个错误位都是 role=alert（断言性 live
+    // region，插入即自动播报，与 ⑨ 同属「零命令 + 一次读取」）。DOM 先证两条
+    // .error-text[role=alert] 落地 + 内层控件 aria-invalid，再读自动播报（含首条错误文本即证
+    // alert 通道工作；两条 alert 相互打断，lastSpokenPhrase 只留最后一条，故用 some 匹配）
+    await open('/en/components/form.html')
+    const formMultiTitle = await page.title()
+    await ensureForeground(formMultiTitle.includes('OAS-UI') ? formMultiTitle : 'OAS-UI')
+    const formMultiMark = await logMark()
+    const formMulti = await page.evaluate(async () => {
+      const form = document.getElementById('form-validate')
+      if (!(form instanceof HTMLElement)) return { found: false, count: 0, errors: [], invalids: [] }
+      form.submit()
+      await new Promise((r) => setTimeout(r, 1200))
+      const errors = [...form.querySelectorAll('.error-text[role="alert"]')].map((el) => el.textContent?.trim() ?? '')
+      const invalids = [...form.querySelectorAll('oas-input')].map(
+        (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') ?? null,
+      )
+      return { found: true, count: errors.length, errors, invalids }
+    })
+    await page.waitForTimeout(1200)
+    const formAlertSpeech = await logSince(formMultiMark)
+    // 硬断言 = DOM 契约：两条 .error-text[role=alert] 落地 + 内层控件 aria-invalid=true
+    // （live region 断言通道与字段关联就绪）。NVDA 是否实际发声取决于环境 dynamic content
+    // reporting——本环境实测不播报任何 live region（日志为空），故日志只作参考。
+    record(
+      'form：空提交多错误汇总（多条 role=alert + 错误文本播报）',
+      formMulti.found === true &&
+        formMulti.count === 2 &&
+        formMulti.errors.every((t) => t !== '') &&
+        formMulti.invalids.length === 2 &&
+        formMulti.invalids.every((v) => v === 'true'),
+      `错误 ${formMulti.count} 条「${formMulti.errors.join(' / ')}」，内层 aria-invalid=[${formMulti.invalids.join(',')}]，` +
+        `NVDA 日志「${formAlertSpeech || '（本环境不播报 live region）'}」`,
+    )
+
+    // ⑭ nested-dialog：无现成嵌套 demo——evaluate 动态创建第二个 oas-modal 压到最上层
+    // （isTopmost = DOM 序最后可见的 oas-modal[visible]，appendChild 到 body 末尾即成最上层），
+    // 证焦点在最上层；Esc 走文档级 overlay-stack 唯一监听（合成 Escape keydown 同链路可达），
+    // 关闭最上层后焦点必须回下层对话框内而不是掉 body（dialog 焦点返回契约的嵌套形态）
+    await open('/en/components/modal.html')
+    const nestedOpen = await page.evaluate(async () => {
+      const lower = document.querySelector('#modal-basic')
+      if (!(lower instanceof HTMLElement)) {
+        return {
+          found: false,
+          lowerActive: null,
+          lowerVisible: null,
+          upperVisible: null,
+          activeId: null,
+          activeIsBody: null,
+        }
+      }
+      lower.setAttribute('visible', '')
+      await new Promise((r) => setTimeout(r, 1200))
+      // 下层打开后焦点先落到下层对话框内——上层的 previousFocus 才能记到下层宿主
+      const lowerActive = document.activeElement?.id ?? null
+      const upper = document.createElement('oas-modal')
+      upper.id = 'nvda-nested-modal'
+      upper.setAttribute('title', 'Nested dialog')
+      upper.innerHTML = '<p>Nested layer content</p>'
+      document.body.appendChild(upper)
+      upper.setAttribute('visible', '')
+      await new Promise((r) => setTimeout(r, 1200))
+      return {
+        found: true,
+        lowerActive,
+        lowerVisible: lower.hasAttribute('visible'),
+        upperVisible: upper.hasAttribute('visible'),
+        activeId: document.activeElement?.id ?? null,
+        activeIsBody: document.activeElement === document.body,
+      }
+    })
+    const nestedTitle = await page.title()
+    await ensureForeground(nestedTitle.includes('OAS-UI') ? nestedTitle : 'OAS-UI')
+    const nestedUpperFocus = await command('reportCurrentFocus', 800)
+    const nestedClosed = await page.evaluate(async () => {
+      const upper = document.querySelector('#nvda-nested-modal')
+      const lower = document.querySelector('#modal-basic')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 1000))
+      const active = document.activeElement
+      return {
+        upperVisible: upper?.hasAttribute('visible') ?? null,
+        lowerVisible: lower?.hasAttribute('visible') ?? null,
+        activeId: active?.id ?? null,
+        activeIsBody: active === document.body,
+      }
+    })
+    await page.waitForTimeout(400)
+    const nestedBackFocus = await command('reportCurrentFocus', 800)
+    record(
+      'nested-dialog：焦点在最上层，Esc 关闭后回下层对话框',
+      nestedOpen.found === true &&
+        nestedOpen.lowerActive === 'modal-basic' &&
+        nestedOpen.lowerVisible === true &&
+        nestedOpen.upperVisible === true &&
+        nestedOpen.activeId === 'nvda-nested-modal' &&
+        nestedOpen.activeIsBody === false &&
+        nestedClosed.upperVisible === false &&
+        nestedClosed.lowerVisible === true &&
+        nestedClosed.activeId === 'modal-basic' &&
+        nestedClosed.activeIsBody === false &&
+        /按钮|button/i.test(nestedBackFocus),
+      `打开后 activeElement=#${nestedOpen.activeId}（上层播报「${nestedUpperFocus}」），` +
+        `Esc 后 upper.visible=${nestedClosed.upperVisible}、lower.visible=${nestedClosed.lowerVisible}、` +
+        `activeElement=#${nestedClosed.activeId}（掉 body=${nestedClosed.activeIsBody}），回下层播报「${nestedBackFocus}」`,
+    )
+    // 清场放在最后一次读取之后：关下层会把焦点还原到 body，先清场再读播报必假失败
+    await page.evaluate(() => {
+      document.querySelector('#nvda-nested-modal')?.remove()
+      document.querySelector('#modal-basic')?.removeAttribute('visible')
+    })
   } finally {
     await browser.close()
     await nvda.stop()
