@@ -76,13 +76,14 @@ const STYLE = `
   background: var(--oas-action-bar-button-hover-bg, color-mix(in srgb, var(--oas-color-on-ink) 16%, transparent));
 }
 /* plain 选中态文字：tint 不能直接当文字色——宿主经 color 协议给入的任意色值无对比度契约
-   （录音红压 charcoal 墨底感知分 28.6 <30，交互态无障碍门禁实抓；数值证据见下方 API 注释）。
+   （录音红压 charcoal 墨底感知分 28.01 <30，交互态无障碍门禁实抓；数值证据见下方 API 注释）。
    改走「tint 掺表体前景」的文字安全档派生：30% tint + 70% currentColor（color 属性内的
    currentColor = 继承前景——charcoal/dark 表体为 on-ink 近白，light 表体为 text-primary 深字，
    同一条 color-mix 双表体都成立），解析值感知分 ≥60（单测以 theme/oklab 同源公式复算）。
-   宿主仍可用 --oas-action-bar-active-text 显式接管选中文字色（恢复全责通道，不经派生）。 */
+   宿主仍可用 --oas-action-bar-active-text 显式接管选中文字色（恢复全责通道，不经派生）。
+   注意不写 background——plain 基础态已透明，此处若置 transparent 会以后到顺序压掉 hover
+   淡底（选中钮悬停无反馈，review 实抓）。 */
 :host([data-plain][data-active]) .btn {
-  background: transparent;
   color: var(
     --oas-action-bar-active-text,
     color-mix(in srgb, var(--oas-action-bar-active-tint, var(--oas-color-primary)) 30%, currentColor)
@@ -117,11 +118,14 @@ const STYLE = `
  * - `active-tint`：选中高亮色——11 预设名解析为 `--oas-preset-*`，任意 CSS 色值原样注入
  *   （如录音红 `#e11d48`）。选中文字不直接沿用 tint（宿主色值无对比度契约）：`plain` 选中态
  *   文字走 `--oas-action-bar-active-text`（缺省 = tint 30% 掺表体前景的文字安全档派生，
- *   保证压表体表面感知对比度 ≥60）；非 plain 选中态为实底 tint + on-primary 文字（token 契约）。
- *   对比度派生数值（theme/oklab 同源公式复算）：录音红 #e11d48 压墨底 #26262b 仅 28.6；
- *   派生文字 charcoal/dark 表体 #f3b8c5（30% tint + 70% on-ink #fafafa）压 #26262b 70.5 /
- *   压 #18181b 73.5；light 表体 #541a29（掺 text-primary #18181b）压白底 99.5；按压淡底
- *   （tint 18% 掺透明）合成后 charcoal #482430 上 68.1 / dark #3c1923 上 70.8 / light #fad6de 上 80.7。
+ *   保证压表体表面感知对比度 ≥60）；非 plain 选中态为实底 tint + on-primary 文字——on-primary
+ *   是主题 token（亮表体白/暗表体近黑），只对「浅色 tint」成立；宿主给深色 tint（如录音红）
+ *   且运行在暗色表体时 on-primary 压 tint 感知分仅 30.02（<60 硬闸），必须以
+ *   `--oas-action-bar-active-text` 显式接管（如 `#ffffff`，压 #e11d48 = 70.5）。
+ *   对比度派生数值（theme/oklab 同源公式复算）：录音红 #e11d48 压墨底 #26262b 仅 28.01；
+ *   派生文字 charcoal/dark 表体 #f3b8c5（30% tint + 70% on-ink #fafafa）压 #26262b 69.9 /
+ *   压 #18181b 71.9；light 表体 #541929（掺 text-primary #18181b）压白底 99.4；按压淡底
+ *   （tint 18% 掺透明）合成后 charcoal #482430 上 67.9 / dark #3c1923 上 70.1。
  * - `plain`：布尔，组内无填充（选中只着色不加底）
  * - `disabled`：原生禁用透传
  *

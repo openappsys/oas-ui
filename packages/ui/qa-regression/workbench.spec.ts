@@ -390,11 +390,24 @@ test('action-bar 选中态可见：active 在场时按钮内层真实着色（ac
   })
   const active = await innerColor()
   // plain + active-tint=#e11d48：选中态文字走 tint 文字安全档派生（color-mix 30% tint 掺
-  // currentColor）——charcoal 表体派生浅玫瑰 rgb(243, 184, 197)，感知对比度 70.5（≥60 硬闸；
+  // currentColor）——charcoal 表体派生浅玫瑰 ≈rgb(243,184,197)，感知对比度 69.9（≥60 硬闸；
   // 原纯红 #e11d48 压 ink 表体仅 28.01，axe 交互态审计抓出后修复）。
   // 回归一：选择器曾写在内层 .btn 上（宿主属性不命中）→ 选中无任何视觉。
   // 回归二：选中色必须是派生安全档而非纯 tint（对比度契约，不许改回低对比的红字）。
-  expect(active, '选中态按钮内层着色为派生安全档（用户可见）').toBe('rgb(243, 184, 197)')
+  // color-mix 的序列化跨形态（rgb()/color(srgb …)），须解析后按通道比较（与下条 light 测试同口径）
+  const parse = (c: string): { r: number; g: number; b: number } | null => {
+    let m = c.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/)
+    if (m) return { r: +m[1]!, g: +m[2]!, b: +m[3]! }
+    m = c.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/)
+    if (m) return { r: +m[1]! * 255, g: +m[2]! * 255, b: +m[3]! * 255 }
+    return null
+  }
+  const activeRgb = parse(active)
+  expect(activeRgb, '选中态颜色可解析（color-mix 序列化兼容）').not.toBeNull()
+  expect(
+    activeRgb && Math.abs(activeRgb.r - 243) < 2 && Math.abs(activeRgb.g - 184) < 2 && Math.abs(activeRgb.b - 197) < 2,
+    '选中态按钮内层着色为派生安全档浅玫瑰 ≈rgb(243,184,197)（用户可见，非低对比纯 tint）',
+  ).toBe(true)
   expect(active, '选中态与未选中态视觉不同').not.toBe(inactive)
 })
 
