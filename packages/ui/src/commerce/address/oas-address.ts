@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { regionDepthOf } from './region-depth.js'
 
 /** 区划节点（宿主注入契约：children 递归，组件最多取 MAX_REGION_DEPTH 级，超出截断并 devWarn 一次） */
 export interface AddressRegion {
@@ -1008,29 +1009,16 @@ export class OASAddress extends OASElement {
   }
 
   /**
-   * 区划数据深度：环守卫（property 通道可注入循环引用对象——同分支重复节点按环处理，
-   * 该分支深度记 1 + devWarn 一次）；实际深度超 MAX_REGION_DEPTH 时截断并 devWarn 一次。
+   * 区划数据深度：环守卫 + 超限截断（实际深度超 MAX_REGION_DEPTH 时截断并 devWarn 一次）。
+   * 深度walk 抽在 `regionDepthOf` 纯函数里（可单测环引用语义）；本方法只负责告警去重与截断。
    */
   private regionDepth(): number {
-    const depthOf = (nodes: AddressRegion[], ancestors: Set<AddressRegion>): number => {
-      let max = 0
-      for (const node of nodes) {
-        if (ancestors.has(node)) {
-          if (!warnedRegionIssues.has('cycle')) {
-            warnedRegionIssues.add('cycle')
-            devWarn('[oas-address] regions 数据含循环引用，已按该分支深度 1 处理（请检查宿主注入数据）')
-          }
-          max = Math.max(max, 1)
-          continue
-        }
-        ancestors.add(node)
-        const child = node.children?.length ? depthOf(node.children, ancestors) : 0
-        ancestors.delete(node)
-        max = Math.max(max, 1 + child)
+    const actual = regionDepthOf(this.regionsCache, () => {
+      if (!warnedRegionIssues.has('cycle')) {
+        warnedRegionIssues.add('cycle')
+        devWarn('[oas-address] regions 数据含循环引用，已按该分支深度 1 处理（请检查宿主注入数据）')
       }
-      return max
-    }
-    const actual = depthOf(this.regionsCache, new Set())
+    })
     if (actual > MAX_REGION_DEPTH && !warnedRegionIssues.has('depth')) {
       warnedRegionIssues.add('depth')
       devWarn(`[oas-address] regions 数据深度 ${actual} 超过上限 ${MAX_REGION_DEPTH}，超出层级已截断`)
