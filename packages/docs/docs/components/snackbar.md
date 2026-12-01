@@ -31,7 +31,7 @@ description: 底部（或顶部）居中的轻量反馈条。open 属性受控�
   <oas-space>
     <oas-button onclick="sbOpen('sb-slot')">打开富内容</oas-button>
   </oas-space>
-  <oas-snackbar id="sb-slot" duration="0" closable onoas-close="sbClose(this)"><strong>照片已上传</strong> — <a href="javascript:void(0)">查看相册</a></oas-snackbar>
+  <oas-snackbar id="sb-slot" duration="0" closable onoas-close="sbClose(this)"><strong>照片已上传</strong> — <a href="#富内容插槽">查看相册</a></oas-snackbar>
 </DemoBlock>
 
 插槽内容支持图标、链接、强调等富文本；有插槽内容时 `message` 属性不参与渲染（也不参与同内容合并）。

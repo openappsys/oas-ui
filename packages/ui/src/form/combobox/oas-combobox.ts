@@ -1100,6 +1100,9 @@ export class OASCombobox extends OASFormElement {
     // loading 占位态：宿主请求期间下拉显示加载文案（role="status" 播报）
     if (this.hasAttr('loading')) {
       this.setVirtualVisible(false)
+      // 空态/加载态容器降级 group（select 同款）：listbox 无 option 子节点触发
+      // aria-required-children（status role 不是合法 option 子节点）
+      listbox.setAttribute('role', 'group')
       const status = document.createElement('div')
       status.className = 'empty'
       status.setAttribute('role', 'status')
@@ -1115,6 +1118,8 @@ export class OASCombobox extends OASFormElement {
     // 空态：options 为空展示 empty，过滤无匹配展示 noMatch（role="status" 供读屏播报）
     if (list.length === 0) {
       this.setVirtualVisible(false)
+      // 空态容器降级 group（同 loading 态，见上）
+      listbox.setAttribute('role', 'group')
       const status = document.createElement('div')
       status.className = 'empty'
       status.setAttribute('role', 'status')
@@ -1123,6 +1128,8 @@ export class OASCombobox extends OASFormElement {
       this.syncActive()
       return
     }
+    // 有选项：容器恢复 listbox 语义（空态/加载态曾降级 group，见上）
+    listbox.setAttribute('role', 'listbox')
 
     // 虚拟滚动：大数据量时复用 oas-virtual-list 仅渲染可见窗口；
     // 带 group 的选项回退非虚拟全量渲染（组标题是不同行高的流式分隔，虚拟定高模型不适配）；
@@ -1196,11 +1203,17 @@ export class OASCombobox extends OASFormElement {
       style.textContent = VIRTUAL_ROW_STYLE
       vlistRoot.appendChild(style)
     }
-    // 视口键盘可达性由 input 的 combobox 键盘流负责，经 viewportFocusable 属性通道关闭
-    // （直接 removeAttribute 会被 vlist 下次 update 的 syncViewportFocusable 加回——cascader 同款先例）
-    vlist.viewportFocusable = false
+    // 视口保持默认可 Tab 聚焦（vlist viewportFocusable 默认 true）：建议列表溢出时视口
+    // 是滚动区，不可聚焦触 axe scrollable-region-focusable（serious，交互态门禁 cascader
+    // 同款实抓）；高亮行滚动跟随仍由 combobox 键盘流写 scrollTop，两者不冲突
     vlist.setAttribute('items-role', 'listbox')
     vlist.setAttribute('item-role', 'presentation')
+    // 可见 role=listbox 的可访问名（镜像 input 名，select 虚拟模式同款）——无名 listbox 触
+    // axe aria-input-field-name serious（交互态门禁虚拟 demo 实抓）
+    vlist.setAttribute(
+      'items-aria-label',
+      this.input?.getAttribute('aria-label')?.trim() || this.getAttr('placeholder', this.t('select.placeholder')),
+    )
     vlist.setAttribute('height', '240')
     vlist.setAttribute('item-height', String(this.virtualItemHeight()))
     vlist.items = visible

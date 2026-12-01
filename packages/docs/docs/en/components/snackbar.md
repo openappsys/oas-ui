@@ -31,7 +31,7 @@ A lightweight feedback bar anchored to the bottom (or top) center. The `open` at
   <oas-space>
     <oas-button onclick="sbOpen('sb-slot')">Open rich content</oas-button>
   </oas-space>
-  <oas-snackbar id="sb-slot" duration="0" closable onoas-close="sbClose(this)"><strong>Photo uploaded</strong> — <a href="javascript:void(0)">view album</a></oas-snackbar>
+  <oas-snackbar id="sb-slot" duration="0" closable onoas-close="sbClose(this)"><strong>Photo uploaded</strong> — <a href="#rich-content-slot">view album</a></oas-snackbar>
 </DemoBlock>
 
 Slotted content supports icons, links and emphasis; when present, the `message` attribute is not rendered (nor merged by grouping).
