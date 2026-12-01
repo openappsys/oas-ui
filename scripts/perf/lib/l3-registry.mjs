@@ -17,8 +17,14 @@
  *   detail / pivot / value-format / query`，layout 家族的 `scroll-area/infinite`
  *   （无限滚动 headless 控制器），以及 gantt/resource 数据加工子路径
  *   `export / evm / alap / recurring / cost`。
- *   注：`format` / `range` 内部虽调用 `registerTableCapability`，宿主不调用
- *   导出函数则注册表项无效果，故按 helper 归类。
+ *
+ * **两个正交的轴，不要混读**（2026-12-01 复核实发误读）：
+ * - `kind` = **打包包含策略**（capability 必须进 L1+族包 / helper 不得进），只决定「能不能被
+ *   CDN 一把梭命中」，**不代表有没有副作用**；
+ * - `registersOnImport` = **模块加载副作用**（import 时就调用 `registerTableCapability`）。
+ *   默认 false；`format` / `range` 为 true——但它们的注册项只有在宿主调用导出函数后才有
+ *   效果，故仍按 helper 归类（不进 L1/族包）。判定由 `importSideEffectViolations` 对源码
+ *   做静态检查守住，避免「登记表说 helper、实际 import 即注册」再次被误读。
  *
  * `family`：所属 CDN 族包（`dist/cdn/<family>.js`）。族包产物是自包含 IIFE bundle
  * （无静态 import 可遍历），其 `.map` 的 `sources` 数组即 bundler 实际解析的构建输入
@@ -37,18 +43,40 @@
  */
 export const L3_REGISTRY = [
   // —— table 家族（独立计量 + 独立预算档） ——
-  { id: 'tableEdit', entry: 'data/table/edit', family: 'data', kind: 'capability', measured: true },
+  {
+    id: 'tableEdit',
+    entry: 'data/table/edit',
+    family: 'data',
+    kind: 'capability',
+    measured: true,
+    registersOnImport: true,
+  },
   {
     id: 'tableStructuralRender',
     entry: 'data/table/structural-render',
     family: 'data',
     kind: 'capability',
     measured: true,
+    registersOnImport: true,
   },
   { id: 'tableAdvanced', entry: 'data/table/advanced', family: 'data', kind: 'helper', measured: true },
-  { id: 'tableFormat', entry: 'data/table/format', family: 'data', kind: 'helper', measured: true },
+  {
+    id: 'tableFormat',
+    entry: 'data/table/format',
+    family: 'data',
+    kind: 'helper',
+    measured: true,
+    registersOnImport: true,
+  },
   { id: 'tableView', entry: 'data/table/view', family: 'data', kind: 'helper', measured: true },
-  { id: 'tableRange', entry: 'data/table/range', family: 'data', kind: 'helper', measured: true },
+  {
+    id: 'tableRange',
+    entry: 'data/table/range',
+    family: 'data',
+    kind: 'helper',
+    measured: true,
+    registersOnImport: true,
+  },
   { id: 'tableHistory', entry: 'data/table/history', family: 'data', kind: 'helper', measured: true },
   { id: 'tableDetail', entry: 'data/table/detail', family: 'data', kind: 'helper', measured: true },
   // table 数据加工 helper 型 L3（细分职责拆包）：透视 / 值格式化 / 查询。
@@ -92,16 +120,32 @@ export const L3_REGISTRY = [
     family: 'data',
     kind: 'capability',
     measured: true,
+    registersOnImport: true,
   },
   // —— 非 table 注册型 L3（只做 L1/族包包含断言；不立独立预算档） ——
-  { id: 'tabsManager', entry: 'navigation/tabs/manager', family: 'navigation', kind: 'capability', measured: false },
-  { id: 'modalPrompt', entry: 'feedback/modal/prompt', family: 'feedback', kind: 'capability', measured: false },
+  {
+    id: 'tabsManager',
+    entry: 'navigation/tabs/manager',
+    family: 'navigation',
+    kind: 'capability',
+    measured: false,
+    registersOnImport: true,
+  },
+  {
+    id: 'modalPrompt',
+    entry: 'feedback/modal/prompt',
+    family: 'feedback',
+    kind: 'capability',
+    measured: false,
+    registersOnImport: true,
+  },
   {
     id: 'popoverContextmenu',
     entry: 'feedback/popover/contextmenu',
     family: 'feedback',
     kind: 'capability',
     measured: false,
+    registersOnImport: true,
   },
   {
     id: 'colorPickerDesigner',
@@ -109,6 +153,7 @@ export const L3_REGISTRY = [
     family: 'form',
     kind: 'capability',
     measured: false,
+    registersOnImport: true,
   },
   // schema-form 受限表达式轨（V1b）：`oas-schema-form` 的 `when` 条件在运行时静态依赖同一份
   // 实现（编译 + 求值），入口路径自身无属性触发面，但属组件运行时依赖——按 capability 口径
@@ -188,6 +233,29 @@ export function l1InclusionViolations(registry, fullEntryFileList) {
     const inChain = files.some((file) => file.includes(chainMarkerOf(item)))
     if (item.kind === 'capability' && !inChain) out.push({ item, reason: 'missing' })
     if (item.kind === 'helper' && inChain) out.push({ item, reason: 'leaked' })
+  }
+  return out
+}
+
+/**
+ * import 副作用判定：登记表声明的 `registersOnImport` 必须与源码一致。
+ *
+ * 为什么需要：`kind` 只表达打包包含策略（能否被 CDN 一把梭命中），**不表达有没有副作用**。
+ * `format` / `range` 的模块顶层就调用 `registerTableCapability`——import 即注册，与
+ * 「helper = 纯函数、宿主必须显式调用」的直觉冲突，历史上被误读过一次。这里把事实
+ * 声明进登记表（`registersOnImport`），再用源码静态扫描守住，两边不一致即红灯。
+ *
+ * @param {Array} registry 登记表
+ * @param {(entry: string) => string | null} readEntrySource 读条目源码（相对 `packages/ui/src`）
+ * @returns {Array<{ item: object, declared: boolean, actual: boolean | null }>}
+ */
+export function importSideEffectViolations(registry, readEntrySource) {
+  const out = []
+  for (const item of registry) {
+    const src = readEntrySource(item.entry)
+    const actual = src === null ? null : /^register\w*Capability\(/m.test(src.replace(/\r\n/g, '\n'))
+    const declared = item.registersOnImport === true
+    if (actual !== declared) out.push({ item, declared, actual })
   }
   return out
 }
