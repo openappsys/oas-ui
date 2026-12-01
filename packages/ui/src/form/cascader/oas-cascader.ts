@@ -1388,13 +1388,18 @@ export class OASCascader extends OASElement {
     return named || this.getAttr('placeholder', this.t('cascader.placeholder'))
   }
 
-  /** 已渲染列名重同步（触发器改名后调用；搜索态结果列同在 `.panels` 容器内，一并覆盖） */
+  /** 已渲染列名重同步（触发器改名后调用；搜索态结果列同在 `.panels` 容器内，一并覆盖；
+   *  虚拟列的可见 listbox 在 vlist shadow 内（panel 已降级 group）——经 items-aria-label 同步，
+   * 改名不停旧值（终审实抓） */
   private syncPanelNames(): void {
     const container = this.panelsEl
     if (!container) return
     const name = this.panelName()
     for (const box of container.querySelectorAll<HTMLElement>('[role="listbox"]')) {
       if (box.getAttribute('aria-label') !== name) box.setAttribute('aria-label', name)
+    }
+    for (const vlist of container.querySelectorAll<HTMLElement>('oas-virtual-list')) {
+      if (vlist.getAttribute('items-aria-label') !== name) vlist.setAttribute('items-aria-label', name)
     }
   }
 

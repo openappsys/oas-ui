@@ -12,6 +12,7 @@
 //  - :script 块：脚本区（registerIconLibrary）与模板区都不受影响；
 //  - 收起/展开两态的底角圆角归属正确，且 overflow 保持 visible（浮层生命线）。
 import { test, expect } from '@playwright/test'
+import { up } from './helpers'
 
 test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title 属性（issue #2）', async ({ page }) => {
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
@@ -51,6 +52,9 @@ test('DemoBlock 展示代码：:script 块脚本区与模板区完整（icon CDN
 
 test('DemoBlock 圆角：收起态 body 补下圆角贴合卡片；展开态 code 区有下圆角（issue #2 视觉）', async ({ page }) => {
   await page.goto('/components/card.html', { waitUntil: 'domcontentloaded' })
+  // 等 oas-card 升级：fallback.css 的 :not(:defined) 退化壳带 overflow:hidden（首屏防裸内容），
+  // 升级前评估会撞上 overflow=hidden 的水合竞态（本断言守的是升级后的组件态契约）
+  await up(page, 'oas-card')
   const block = page.locator('.demo-block').filter({ has: page.locator('h3:text-is("基础卡片")') })
   await expect(block).toHaveCount(1)
   // 生命线：overflow 必须保持 visible——圆角修复不得走 overflow:hidden（会裁掉 demo 内浮层）。

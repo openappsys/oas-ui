@@ -1462,10 +1462,12 @@ export class OASSelect extends OASFormElement {
 
     if (visible.length === 0) {
       this.setVirtualVisible(false)
-      // 空态容器降级 group（同 loading 态，见上）
-      listbox.setAttribute('role', 'group')
-      // allow-create：无匹配时展示「创建 xxx」行（选中后以输入值新建选项）
-      if (this.hasAttr('allow-create') && query !== '') {
+      // allow-create：无匹配时展示「创建 xxx」行（选中后以输入值新建选项）——
+      // 该行是合法 option 子节点，容器必须保持 listbox（降级 group 会让 option 成孤儿，
+      // 触 axe aria-required-parent critical，终审实抓）
+      const createRow = this.hasAttr('allow-create') && query !== ''
+      listbox.setAttribute('role', createRow ? 'listbox' : 'group')
+      if (createRow) {
         this.createVisible = true
         this.createLabel = query
         const row = document.createElement('div')
@@ -1493,6 +1495,10 @@ export class OASSelect extends OASFormElement {
       return
     }
 
+    // 有选项：容器恢复 listbox 语义（空态/加载态曾降级 group，见上）——虚拟分支提前 return，
+    // 放在分支前保证虚拟/非虚拟两路都还原（终审：三组件对齐）
+    listbox.setAttribute('role', 'listbox')
+
     // 虚拟滚动：大数据量时复用 oas-virtual-list 仅渲染可见窗口；
     // 带 group 的选项回退非虚拟全量渲染（组标题是不同行高的流式分隔，虚拟定高模型不适配）；
     // vlist 缺失（如手写 DSD 快照无此元素）时同样回退全量渲染，避免静默空下拉
@@ -1503,8 +1509,6 @@ export class OASSelect extends OASFormElement {
     }
 
     this.setVirtualVisible(false)
-    // 有选项：容器恢复 listbox 语义（空态/加载态曾降级 group，见上）
-    listbox.setAttribute('role', 'listbox')
     const values = this.currentValues()
     let prevGroup: string | undefined
     let optionIdx = 0
@@ -1786,7 +1790,9 @@ export class OASSelect extends OASFormElement {
   /** listbox 可访问名：触发器 aria-label 优先，回落 placeholder（与触发器名一致，axe 契约） */
   private listboxAccessibleName(): string {
     return (
-      this.triggerEl?.getAttribute('aria-label')?.trim() || this.getAttr('placeholder', this.t('select.placeholder'))
+      this.triggerEl?.getAttribute('aria-label')?.trim() ||
+      this.getAttr('placeholder', '').trim() ||
+      this.t('select.placeholder')
     )
   }
 
