@@ -5,7 +5,9 @@ import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
 test('卡片模式：type=card 属性存活，当前卡居中、邻卡两侧露出', async ({ page }) => {
-  await page.goto('/components/carousel.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/carousel.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-carousel[type="card"]')
   const geo = await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>('oas-carousel[type="card"]')!
@@ -47,7 +49,9 @@ test('卡片模式：type=card 属性存活，当前卡居中、邻卡两侧露�
 })
 
 test('卡片模式：点击邻卡直接切换到该卡（等效多步 next）', async ({ page }) => {
-  await page.goto('/components/carousel.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/carousel.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-carousel[type="card"]')
   const r = await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>('oas-carousel[type="card"]')!
@@ -62,7 +66,9 @@ test('卡片模式：点击邻卡直接切换到该卡（等效多步 next）', 
 })
 
 test('显式暂停按钮：点击切换 aria-pressed 与图标，autoplay 停走/恢复', async ({ page }) => {
-  await page.goto('/components/carousel.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/carousel.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-carousel[pause-button]')
   const btn = page.locator('oas-carousel[pause-button] [part="pause-button"]')
   await expect(btn).toBeVisible()
@@ -107,7 +113,9 @@ test('carousel 触屏：箭头/暂停钮/圆点 coarse 命中区到 44px，圆�
   // 固化缺口：箭头/暂停钮 32px、指示圆点 12px，触屏点中率低。修复：coarse 下箭头/暂停钮
   // 抬到 44px（max 保底），圆点 padding 扩热区 + margin 负补偿 + 间距放大防相邻热区重叠，
   // 视觉圆点不变大；纯 CSS 增强，DOM 结构与 PC 一致。
-  await page.goto('/components/carousel.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/carousel.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-carousel')
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-carousel')!
@@ -131,7 +139,9 @@ test('carousel 触屏：箭头/暂停钮/圆点 coarse 命中区到 44px，圆�
 })
 
 test('carousel draggable：PC 显式开启后真实鼠标拖拽切屏、跟手位移、松手恢复过渡', async ({ page }) => {
-  await page.goto('/components/carousel.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/carousel.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-carousel#carousel-drag')
   // demo 在页面中后段——先滚进视口再取坐标（否则 mouse 事件落在视口外不触发 pointerdown）
   await page.evaluate(() => {
@@ -158,7 +168,9 @@ test('carousel draggable：PC 显式开启后真实鼠标拖拽切屏、跟手�
   await page.mouse.move(geometry.x, geometry.y)
   await page.mouse.down()
   // 拖拽中：轨道带 no-transition（跟手、过渡禁用）
-  await page.mouse.move(geometry.x - geometry.w * 0.35, geometry.y, { steps: 6 })
+  await page.mouse.move(geometry.x - geometry.w * 0.35, geometry.y, {
+    steps: 6,
+  })
   const dragging = await page.evaluate(() => {
     const el = document.querySelector('oas-carousel#carousel-drag')!
     const track = el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!
@@ -195,7 +207,9 @@ test('carousel draggable：PC 显式开启后真实鼠标拖拽切屏、跟手�
 
 // ===== 能力缺口 D17：thumbs 缩略图指示器 =====
 test('carousel D17：thumbs 缩略图替代圆点、当前项主色描边、点击切页', async ({ page }) => {
-  await page.goto('/components/carousel.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/carousel.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-carousel[thumbs]')
   const car = page.locator('oas-carousel[thumbs]').first()
   await car.scrollIntoViewIfNeeded()
@@ -207,11 +221,12 @@ test('carousel D17：thumbs 缩略图替代圆点、当前项主色描边、点�
       dots: h.shadowRoot!.querySelectorAll('[part="dot"]').length,
       borderColor: cur ? getComputedStyle(cur).borderTopColor : '',
       imgCount: h.shadowRoot!.querySelectorAll('[part="thumb"] img').length,
+      childImgCount: h.querySelectorAll(':scope > img').length,
     }
   })
   expect(data.count, 'thumbs demo 应渲染缩略图').toBeGreaterThan(1)
   expect(data.dots, 'thumbs 下不应再有圆点').toBe(0)
-  expect(data.imgCount, '缩略图应取子项图片').toBe(3)
+  expect(data.imgCount, '缩略图逐张取子项 img（每张子图一个 thumb img）').toBe(data.childImgCount)
   expect(data.borderColor, '当前项应有主色描边').not.toBe('rgba(0, 0, 0, 0)')
   const before = await car.getAttribute('index')
   await car.locator('[part="thumb"]').nth(1).click()

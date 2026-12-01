@@ -67,6 +67,13 @@ test('code 行高亮 / 行聚焦 / diff 着色真实生效（token 派生色）'
     const probe = (sel: string) => document.querySelector(sel) as HTMLElement
     const hl = probe('oas-code[highlight-lines]')
     hl.scrollIntoView({ block: 'center' })
+    // 期望高亮行数 = demo 自身 highlight-lines 声明展开的行数（"2,5-6" 范围语法 → 1 + 2 = 3 行）
+    const expectedHlLines = (hl.getAttribute('highlight-lines') ?? '').split(',').reduce((n, part) => {
+      const t = part.trim()
+      const range = /^(\d+)-(\d+)$/.exec(t)
+      if (range) return n + (Number(range[2]) - Number(range[1]) + 1)
+      return t ? n + 1 : n
+    }, 0)
     const hlFlags = [...hl.shadowRoot!.querySelectorAll('[part="line"]')].map((l) =>
       l.classList.contains('line-highlight'),
     )
@@ -87,11 +94,18 @@ test('code 行高亮 / 行聚焦 / diff 着色真实生效（token 派生色）'
       remove: l.classList.contains('line-diff-remove'),
       color: getComputedStyle(l.querySelector('.line-code')!).color,
     }))
-    return { hlFlags, hlBgs, focusFlags, focusColors, diffRows }
+    return {
+      hlFlags,
+      hlBgs,
+      focusFlags,
+      focusColors,
+      diffRows,
+      expectedHlLines,
+    }
   })
   // 行高亮：命中行有底色，未命中行透明
   const hlOn = r.hlFlags.map((on, i) => (on ? i : -1)).filter((i) => i >= 0)
-  expect(hlOn.length).toBe(3)
+  expect(hlOn.length, '高亮行数 = demo highlight-lines 声明展开的行数').toBe(r.expectedHlLines)
   expect(r.hlBgs[hlOn[0]!]).not.toBe('rgba(0, 0, 0, 0)')
   expect(r.hlBgs[r.hlFlags.findIndex((on) => !on)]).toBe('rgba(0, 0, 0, 0)')
   // 行聚焦：淡化行与聚焦行文字色有区分（掺色机制；opacity 恒 1——opacity 淡化在感知对比度门禁下不达标）

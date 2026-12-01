@@ -5,7 +5,9 @@ import { test, expect } from '@playwright/test'
 import { up, realClick } from './helpers'
 
 test('questionnaire 门控拦截：未填点下一步留在本步、错误上屏、拦截反馈可见', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-gate')
   const q = page.locator('#q-gate')
 
@@ -23,7 +25,9 @@ test('questionnaire 门控拦截：未填点下一步留在本步、错误上屏
   await expect(page.locator('#q-gate-output')).toContainText('校验通过')
 })
 test('questionnaire 多步推进 + 提交：三步真点推进、进度 aria 同步、完成按钮回显跨步汇总值', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-basic')
   const q = page.locator('#q-basic')
   const current = () => q.evaluate((el) => el.getAttribute('current'))
@@ -49,7 +53,9 @@ test('questionnaire 多步推进 + 提交：三步真点推进、进度 aria 同
 })
 
 test('questionnaire getValues：宿主经 property 绑定的 initial-values 进跨步汇总（回归）', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-ctrl')
 
   // 模拟 Vue/React 经 property 通道绑定 initial-values（不回写 attribute）——只读 attribute 的旧实现会丢基线
@@ -77,16 +83,22 @@ test('questionnaire getValues：宿主经 property 绑定的 initial-values 进�
 })
 
 test('questionnaire 在途竞态：validator 落地时已离开发起步则放弃推进（回归）', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-ctrl')
   const q = page.locator('#q-ctrl')
 
   // 直跳步 1（goto 不校验），给步 1 form 挂慢 validator（200ms）
   await page.evaluate(() => {
-    const qEl = document.querySelector('#q-ctrl') as HTMLElement & { goto: (i: number) => boolean }
+    const qEl = document.querySelector('#q-ctrl') as HTMLElement & {
+      goto: (i: number) => boolean
+    }
     qEl.goto(1)
     const form = document.querySelector('#q-ctrl oas-form[slot="step-b"]') as HTMLElement & { rules: unknown }
-    form.rules = { vb: [{ validator: () => new Promise((r) => setTimeout(() => r(true), 200)) }] }
+    form.rules = {
+      vb: [{ validator: () => new Promise((r) => setTimeout(() => r(true), 200)) }],
+    }
   })
   await expect(q).toHaveAttribute('current', '1')
 
@@ -104,7 +116,9 @@ test('questionnaire 在途竞态：validator 落地时已离开发起步则放�
 })
 
 test('questionnaire 字段 oas-change 冒泡不被当作切步（回归：曾弹「已到第 NaN 步」）', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-basic')
 
   // 真实键入收货人后 blur：内层字段 oas-change 冒泡穿出，demo 的切步监听不得把它当切步事件
@@ -128,25 +142,32 @@ test('questionnaire 字段 oas-change 冒泡不被当作切步（回归：曾弹
 })
 
 test('questionnaire 头部列表语义：<ol> 直接子为 <li>、可点项为内层原生 button（axe list 回归）', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-veto')
 
   const res = await page.evaluate(() => {
-    const ol = document.querySelector('#q-veto')!.shadowRoot!.querySelector('ol.steps')!
+    const el = document.querySelector('#q-veto')!
+    const ol = el.shadowRoot!.querySelector('ol.steps')!
     return {
       children: [...ol.children].map((c) => c.tagName),
+      // 期望头部项数 = demo steps JSON 声明步数（现算）
+      declaredSteps: (JSON.parse(el.getAttribute('steps') ?? '[]') as unknown[]).length,
       roles: [...ol.querySelectorAll('.item')].map((li) => li.getAttribute('role')),
       btnCount: ol.querySelectorAll('button').length,
     }
   })
-  expect(res.children.length).toBe(3)
+  expect(res.children.length, '头部 li 数 = steps 声明步数').toBe(res.declaredSteps)
   expect(res.children.every((t) => t === 'LI')).toBe(true)
   expect(res.roles.every((r) => r === null)).toBe(true)
   expect(res.btnCount).toBe(2)
 })
 
 test('questionnaire 头部项键盘可达：聚焦原生 button 按 Enter 由浏览器原生触发跳步（回归）', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-basic')
   await page.fill('#q-basic oas-input[name="receiver"] input', '张三')
   await realClick(page, '#q-basic', '[part="next"]')
@@ -159,7 +180,9 @@ test('questionnaire 头部项键盘可达：聚焦原生 button 按 Enter 由浏
 })
 
 test('questionnaire before-change 否决：linear=false 点击未来步被宿主 preventDefault 拦下', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-veto')
   const q = page.locator('#q-veto')
 
@@ -171,13 +194,17 @@ test('questionnaire before-change 否决：linear=false 点击未来步被宿主
 })
 
 test('questionnaire 条件分支：按答案翻转 hidden → 头部收缩、next 自动跳过、恢复显示、汇总值跟随', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-cond')
   const q = page.locator('#q-cond')
   const headerCount = () => q.evaluate((el) => el.shadowRoot!.querySelectorAll('.steps .item').length)
+  // 期望初始头部项数 = demo steps JSON 声明步数（现算）
+  const declaredSteps = await q.evaluate((el) => (JSON.parse(el.getAttribute('steps') ?? '[]') as unknown[]).length)
 
   // 初始三步可见；选「不需要」→ 宿主翻转 hidden → 头部 3 → 2、反馈可见
-  expect(await headerCount()).toBe(3)
+  expect(await headerCount(), '初始头部 = steps 声明步数').toBe(declaredSteps)
   await page.locator('#q-cond oas-radio[value="no"]').click()
   await expect(page.locator('#q-cond-output')).toContainText('已隐藏')
   expect(await headerCount()).toBe(2)
@@ -192,12 +219,14 @@ test('questionnaire 条件分支：按答案翻转 hidden → 头部收缩、nex
   await expect(q).toHaveAttribute('current', '0')
   await page.locator('#q-cond oas-radio[value="yes"]').click()
   await expect(page.locator('#q-cond-output')).toContainText('已恢复')
-  expect(await headerCount()).toBe(3)
+  expect(await headerCount(), '恢复后头部 = steps 声明步数').toBe(declaredSteps)
   await expect(q.locator('.progress')).toHaveAttribute('aria-valuemax', '3')
 })
 
 test('questionnaire animated：开启后切步面板带方向标记、首帧与默认关无标记（动画视觉待人工核对）', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-anim')
   const q = page.locator('#q-anim')
   const animOf = (step: number) =>
@@ -231,7 +260,9 @@ test('questionnaire animated：开启后切步面板带方向标记、首帧与�
 test('questionnaire shortcuts：Alt+→ 切步（输入框内也生效）、裸方向键输入避让、面板空白处可达、反馈可见', async ({
   page,
 }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-kbd')
   const q = page.locator('#q-kbd')
 
@@ -255,7 +286,9 @@ test('questionnaire shortcuts：Alt+→ 切步（输入框内也生效）、裸�
 })
 
 test('questionnaire 跳过：optional 步点跳过按钮不校验直接前进', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-skip')
   const q = page.locator('#q-skip')
 
@@ -291,7 +324,9 @@ test('questionnaire 跳过：optional 步点跳过按钮不校验直接前进', 
 test('questionnaire 声明式条件 + goto：when 条件步自动显隐、goto 直达目标并派发 oas-goto（真实浏览器）', async ({
   page,
 }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-when')
   const q = page.locator('#q-when')
   const headerCount = () => q.evaluate((el) => el.shadowRoot!.querySelectorAll('.steps .item').length)
@@ -327,7 +362,9 @@ test('questionnaire 声明式条件 + goto：when 条件步自动显隐、goto �
 })
 
 test('questionnaire 评分汇总：作答后 oas-score 防抖派发、只读 score property 读到最新总分', async ({ page }) => {
-  await page.goto('/components/questionnaire.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/questionnaire.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#q-score')
   const q = page.locator('#q-score')
 

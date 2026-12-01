@@ -18,10 +18,17 @@ interface DynLog {
 function attachLog(page: import('@playwright/test').Page, selector: string): Promise<void> {
   return page.evaluate(
     ({ selector }) => {
-      const el = document.querySelector(selector) as HTMLElement & { __log?: DynLog[] }
+      const el = document.querySelector(selector) as HTMLElement & {
+        __log?: DynLog[]
+      }
       el.__log = []
       for (const t of ['oas-add', 'oas-remove', 'oas-change']) {
-        el.addEventListener(t, (e) => (el.__log as DynLog[]).push({ type: t, detail: (e as CustomEvent).detail }))
+        el.addEventListener(t, (e) =>
+          (el.__log as DynLog[]).push({
+            type: t,
+            detail: (e as CustomEvent).detail,
+          }),
+        )
       }
     },
     { selector },
@@ -136,14 +143,14 @@ test('dynamic-input min=2：不足自动补足行数、达 min 删除按钮禁�
   await page.evaluate(() => {
     document.querySelector('oas-dynamic-input[min="2"]')!.shadowRoot!.querySelector<HTMLElement>('.add')!.click()
   })
-  // 追加完成的真实信号：行数到 3
+  // 追加完成的真实信号：行数 = 初始行数 + 1（期望值由同用例初始行数现算）
   await expect
     .poll(() =>
       page.evaluate(
         () => document.querySelector('oas-dynamic-input[min="2"]')!.shadowRoot!.querySelectorAll('.row').length,
       ),
     )
-    .toBe(3)
+    .toBe(init.rowCount + 1)
   const grown = await page.evaluate(() => {
     const el = document.querySelector('oas-dynamic-input[min="2"]')!
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.row')]

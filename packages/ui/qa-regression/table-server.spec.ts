@@ -57,7 +57,12 @@ async function mountServerFixture(
       el.setAttribute('data', '[]')
       for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
       const state = {
-        reqs: [] as Array<{ requestId: number; reason: string; start: number; end: number }>,
+        reqs: [] as Array<{
+          requestId: number
+          reason: string
+          start: number
+          end: number
+        }>,
         errors: [] as Array<{ requestId: number; reason?: string }>,
         /** 置 true 后下一轮请求不回填而改走 reportRowsError（模拟失败轮） */
         failNext: false,
@@ -80,7 +85,11 @@ async function mountServerFixture(
           if (state.hold) return
           if (state.failNext) {
             state.failNext = false
-            ;(el as any).reportRowsError({ requestId: d.requestId, reason: d.reason, error: new Error('mock failure') })
+            ;(el as any).reportRowsError({
+              requestId: d.requestId,
+              reason: d.reason,
+              error: new Error('mock failure'),
+            })
             return
           }
           const rows = Array.from({ length: d.end - d.start }, (_, i) => ({
@@ -122,7 +131,12 @@ test('table server：请求序列 init/paginate/sort/filter + 页码重置 + 同
     timeout: 15000,
   })
   let state = await stateOf(page, 'table-server-seq')
-  expect(state.reqs[0]).toMatchObject({ requestId: 1, reason: 'init', start: 0, end: 10 })
+  expect(state.reqs[0]).toMatchObject({
+    requestId: 1,
+    reason: 'init',
+    start: 0,
+    end: 10,
+  })
   await expect(shadow(page, 'table-server-seq').locator('tbody tr[part="row"]').first()).toContainText('行0')
 
   // ② 纯翻页：current 2 → paginate（不重置页码），requestId 2、区间 [10,20)
@@ -133,7 +147,12 @@ test('table server：请求序列 init/paginate/sort/filter + 页码重置 + 同
     timeout: 15000,
   })
   state = await stateOf(page, 'table-server-seq')
-  expect(state.reqs[1]).toMatchObject({ requestId: 2, reason: 'paginate', start: 10, end: 20 })
+  expect(state.reqs[1]).toMatchObject({
+    requestId: 2,
+    reason: 'paginate',
+    start: 10,
+    end: 20,
+  })
   await expect(shadow(page, 'table-server-seq').locator('tbody tr[part="row"]').first()).toContainText('行10')
 
   // ③ 排序：表头真点 → sort + 页码重置回 1（区间回 [0,10)），requestId 3
@@ -142,7 +161,12 @@ test('table server：请求序列 init/paginate/sort/filter + 页码重置 + 同
     timeout: 15000,
   })
   state = await stateOf(page, 'table-server-seq')
-  expect(state.reqs[2]).toMatchObject({ requestId: 3, reason: 'sort', start: 0, end: 10 })
+  expect(state.reqs[2]).toMatchObject({
+    requestId: 3,
+    reason: 'sort',
+    start: 0,
+    end: 10,
+  })
   // 页码重置写回宿主属性（用户看到新口径首页）
   await page.waitForFunction(() => document.querySelector('#table-server-seq')!.getAttribute('current') === '1', null, {
     timeout: 15000,
@@ -158,6 +182,7 @@ test('table server：请求序列 init/paginate/sort/filter + 页码重置 + 同
   state = await stateOf(page, 'table-server-seq')
   expect(state.reqs[3]).toMatchObject({ requestId: 4, reason: 'filter' })
   expect(state.reqs[3].start).toBe(0)
+  const beforeDedup = state.reqs.length
 
   // ② 同值去重：重复写同值 current / sort / filter-values → 零新请求；requestId 单调不回退
   await page.evaluate(() => {
@@ -166,7 +191,7 @@ test('table server：请求序列 init/paginate/sort/filter + 页码重置 + 同
     el.setAttribute('filter-values', JSON.stringify({ name: '行' }))
   })
   state = await stateOf(page, 'table-server-seq')
-  expect(state.reqs.length, '同值属性写去重：零新请求').toBe(4)
+  expect(state.reqs.length, '同值属性写去重：零新请求（请求数相对写前不增）').toBe(beforeDedup)
   expect(
     state.reqs.map((r: { requestId: number }) => r.requestId),
     'requestId 严格单调递增',
@@ -211,14 +236,19 @@ test('table server：失败保留旧数据 + 错误条真点重试恢复 + conso
     timeout: 15000,
   })
   const retryState = await stateOf(page, 'table-server-fail')
-  expect(retryState.reqs[2]).toMatchObject({ requestId: 3, reason: 'refresh', start: 10, end: 20 })
+  expect(retryState.reqs[2]).toMatchObject({
+    requestId: 3,
+    reason: 'refresh',
+    start: 10,
+    end: 20,
+  })
   await expect(errorBar).toBeHidden()
   await expect(shadow(page, 'table-server-fail').locator('tbody tr[part="row"]').first()).toContainText('行10')
 
-  // R10 收紧请求总数（此前 >= 阈值对 F6 监听叠加回归不敏感）：回填落定后总数恰 3，
-  // 单击重试只派 1 个 refresh——监听叠加/重复派发会让总数超过 3 被此处拦下
+  // R10 收紧请求总数（此前 >= 阈值对 F6 监听叠加回归不敏感）：单击重试恰新增 1 个 refresh
+  //（总数 = 失败落定时的请求数 + 1，由重试前状态现算）——监听叠加/重复派发会多出请求被此处拦下
   const settledState = await stateOf(page, 'table-server-fail')
-  expect(settledState.reqs.length, '重试单击只派 1 个 refresh（总数收紧）').toBe(3)
+  expect(settledState.reqs.length, '重试单击只派 1 个 refresh（总数 = 失败时 + 1）').toBe(errState.reqs.length + 1)
   expect(
     settledState.reqs.map((r: { requestId: number }) => r.requestId),
     'requestId 严格单调 [1,2,3]',
@@ -244,7 +274,11 @@ test('table server：重试按钮 hover 前后可读（F1：hover 文字 text-on
   await page.evaluate(() => {
     const el = document.querySelector('#table-server-hover') as any
     const state = (window as any)['__srvState_table-server-hover']
-    el.reportRowsError({ requestId: state.reqs.at(-1).requestId, reason: 'init', error: new Error('x') })
+    el.reportRowsError({
+      requestId: state.reqs.at(-1).requestId,
+      reason: 'init',
+      error: new Error('x'),
+    })
   })
   const retry = shadow(page, 'table-server-hover').locator('.rows-error-retry')
   await expect(retry).toBeVisible()
@@ -270,7 +304,12 @@ test('table server：重试按钮 hover 前后可读（F1：hover 文字 text-on
   })
   const box = await retry.boundingBox()
   expect(box, '重试按钮可取到视口坐标，且与自身布局盒一致').toEqual(
-    expect.objectContaining({ x: boxRect.x, y: boxRect.y, width: boxRect.width, height: boxRect.height }),
+    expect.objectContaining({
+      x: boxRect.x,
+      y: boxRect.y,
+      width: boxRect.width,
+      height: boxRect.height,
+    }),
   )
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
   const hoverLight = await retry.evaluate((el) => {
@@ -331,7 +370,11 @@ test('table server：模式切换三态复位（loading/错误条/请求状态�
   await page.evaluate(() => {
     const el = document.querySelector('#table-server-switch') as any
     const state = (window as any)['__srvState_table-server-switch']
-    el.reportRowsError({ requestId: state.reqs.at(-1).requestId, reason: 'paginate', error: new Error('x') })
+    el.reportRowsError({
+      requestId: state.reqs.at(-1).requestId,
+      reason: 'paginate',
+      error: new Error('x'),
+    })
   })
   const bar = shadow(page, 'table-server-switch').locator('.rows-error')
   await expect(bar).toBeVisible()
@@ -356,7 +399,11 @@ test('table server：模式切换三态复位（loading/错误条/请求状态�
   await page.evaluate(() => {
     const el = document.querySelector('#table-server-switch') as any
     const state = (window as any)['__srvState_table-server-switch']
-    el.reportRowsError({ requestId: state.reqs.at(-1).requestId, reason: 'paginate', error: new Error('x') })
+    el.reportRowsError({
+      requestId: state.reqs.at(-1).requestId,
+      reason: 'paginate',
+      error: new Error('x'),
+    })
   })
   await expect(bar).toBeVisible()
   await page.evaluate(() => {
@@ -509,21 +556,41 @@ test('table server 分组：混合行渲染 + 聚合值按列 + 折叠本地过�
     el.setAttribute('group-by', 'dept')
     el.setAttribute('data', '[]')
     const state = {
-      reqs: [] as Array<{ requestId: number; reason: string; groupBy?: string }>,
+      reqs: [] as Array<{
+        requestId: number
+        reason: string
+        groupBy?: string
+      }>,
     }
     ;(window as any)['__srvState_table-server-group'] = state
     el.addEventListener('oas-rows-request', (e) => {
       const d = (e as CustomEvent).detail
-      state.reqs.push({ requestId: d.requestId, reason: d.reason, groupBy: d.groupBy })
+      state.reqs.push({
+        requestId: d.requestId,
+        reason: d.reason,
+        groupBy: d.groupBy,
+      })
       // mock 宿主异步回填（不在派发同步栈内嵌套写属性——与真实 fetch 时序对齐）：
       // 组行 + 组内数据行按宿主顺序（含层级：第二组带 depth=1 子组）
       setTimeout(() => {
         const rows = [
-          { kind: 'group', groupKey: '研发', groupLabel: '研发组', groupCount: 3, aggregates: { amount: 60 } },
+          {
+            kind: 'group',
+            groupKey: '研发',
+            groupLabel: '研发组',
+            groupCount: 3,
+            aggregates: { amount: 60 },
+          },
           { kind: 'data', key: 'a1', name: '张三', amount: 20, dept: '研发' },
           { kind: 'data', key: 'a2', name: '李四', amount: 25, dept: '研发' },
           { kind: 'data', key: 'a3', name: '王五', amount: 15, dept: '研发' },
-          { kind: 'group', groupKey: '销售', groupLabel: '销售组', groupCount: 2, aggregates: { amount: 100 } },
+          {
+            kind: 'group',
+            groupKey: '销售',
+            groupLabel: '销售组',
+            groupCount: 2,
+            aggregates: { amount: 100 },
+          },
           { kind: 'data', key: 'b1', name: '赵六', amount: 60, dept: '销售' },
           { kind: 'data', key: 'b2', name: '钱七', amount: 40, dept: '销售' },
         ]
@@ -541,7 +608,11 @@ test('table server 分组：混合行渲染 + 聚合值按列 + 折叠本地过�
     timeout: 15000,
   })
   let state = await stateOf(page, 'table-server-group')
-  expect(state.reqs[0]).toMatchObject({ requestId: 1, reason: 'init', groupBy: 'dept' })
+  expect(state.reqs[0]).toMatchObject({
+    requestId: 1,
+    reason: 'init',
+    groupBy: 'dept',
+  })
 
   const root = page.locator('#table-server-group')
 
@@ -589,7 +660,13 @@ test('table server 分组：混合行渲染 + 聚合值按列 + 折叠本地过�
         ...(g === 15 ? { depth: 1 } : {}),
       })
       for (let i = 0; i < 2; i++) {
-        rows.push({ kind: 'data', key: `g${g}-${i}`, name: `${g}-${i}号`, amount: i, dept: `组${g}` })
+        rows.push({
+          kind: 'data',
+          key: `g${g}-${i}`,
+          name: `${g}-${i}号`,
+          amount: i,
+          dept: `组${g}`,
+        })
       }
     }
     el.setAttribute('total', String(rows.filter((r) => r.kind !== 'group').length))
@@ -675,7 +752,14 @@ test('table server 分组 × 固定列：组行聚合格/label 格 sticky 与数
       JSON.stringify([
         { key: 'name', title: '名称', fixed: 'left', width: '120px' },
         { key: 'note', title: '备注', width: '400px' },
-        { key: 'amount', title: '金额', aggregate: true, type: 'number', fixed: 'right', width: '120px' },
+        {
+          key: 'amount',
+          title: '金额',
+          aggregate: true,
+          type: 'number',
+          fixed: 'right',
+          width: '120px',
+        },
       ]),
     )
     el.setAttribute('row-model', 'server')
@@ -691,11 +775,41 @@ test('table server 分组 × 固定列：组行聚合格/label 格 sticky 与数
         el.setAttribute(
           'data',
           JSON.stringify([
-            { kind: 'group', groupKey: '研发', groupLabel: '研发组', groupCount: 2, aggregates: { amount: 90 } },
-            { kind: 'data', key: 'a1', name: '张三', note: '备注甲内容', amount: 50 },
-            { kind: 'data', key: 'a2', name: '李四', note: '备注乙内容', amount: 40 },
-            { kind: 'group', groupKey: '销售', groupLabel: '销售组', groupCount: 1, aggregates: { amount: 60 } },
-            { kind: 'data', key: 'b1', name: '王五', note: '备注丙内容', amount: 60 },
+            {
+              kind: 'group',
+              groupKey: '研发',
+              groupLabel: '研发组',
+              groupCount: 2,
+              aggregates: { amount: 90 },
+            },
+            {
+              kind: 'data',
+              key: 'a1',
+              name: '张三',
+              note: '备注甲内容',
+              amount: 50,
+            },
+            {
+              kind: 'data',
+              key: 'a2',
+              name: '李四',
+              note: '备注乙内容',
+              amount: 40,
+            },
+            {
+              kind: 'group',
+              groupKey: '销售',
+              groupLabel: '销售组',
+              groupCount: 1,
+              aggregates: { amount: 60 },
+            },
+            {
+              kind: 'data',
+              key: 'b1',
+              name: '王五',
+              note: '备注丙内容',
+              amount: 60,
+            },
           ]),
         )
       }, 0)
@@ -728,7 +842,10 @@ test('table server 分组 × 固定列：组行聚合格/label 格 sticky 与数
       const el = document.querySelector('#table-server-group-fixed')!
       const rect = (td: Element): { left: number; right: number } => {
         const r = td.getBoundingClientRect()
-        return { left: Math.round(r.left * 100) / 100, right: Math.round(r.right * 100) / 100 }
+        return {
+          left: Math.round(r.left * 100) / 100,
+          right: Math.round(r.right * 100) / 100,
+        }
       }
       const group = el.shadowRoot!.querySelector('tbody tr.group-header')!
       const data = el.shadowRoot!.querySelector('tbody tr[part="row"]')!
@@ -770,7 +887,10 @@ test('table server 分组 × 固定列：组行聚合格/label 格 sticky 与数
     .locator('tbody tr.group-header[data-group="研发"] td:first-child span:not(.group-count)')
     .evaluate((s) => {
       const r = (s as HTMLElement).getBoundingClientRect()
-      return { left: Math.round(r.left * 100) / 100, right: Math.round(r.right * 100) / 100 }
+      return {
+        left: Math.round(r.left * 100) / 100,
+        right: Math.round(r.right * 100) / 100,
+      }
     })
   expect(nameSpanBox.left, '组名 span 左缘不越出视口（完整可见）').toBeGreaterThanOrEqual(viewportLeft - 1)
   await expect(root.locator('tbody tr.group-header[data-group="研发"] td:first-child')).toContainText('研发组')
@@ -856,7 +976,14 @@ test('table server 分组 × 固定列（checkable + 仅 fixed-right）：附加
       JSON.stringify([
         { key: 'name', title: '名称', width: '200px' },
         { key: 'note', title: '备注', width: '240px' },
-        { key: 'amount', title: '金额', aggregate: true, type: 'number', fixed: 'right', width: '120px' },
+        {
+          key: 'amount',
+          title: '金额',
+          aggregate: true,
+          type: 'number',
+          fixed: 'right',
+          width: '120px',
+        },
       ]),
     )
     el.setAttribute('row-model', 'server')
@@ -873,9 +1000,27 @@ test('table server 分组 × 固定列（checkable + 仅 fixed-right）：附加
         el.setAttribute(
           'data',
           JSON.stringify([
-            { kind: 'group', groupKey: '研发', groupLabel: '研发组', groupCount: 2, aggregates: { amount: 90 } },
-            { kind: 'data', key: 'a1', name: '张三', note: '备注甲', amount: 50 },
-            { kind: 'data', key: 'a2', name: '李四', note: '备注乙', amount: 40 },
+            {
+              kind: 'group',
+              groupKey: '研发',
+              groupLabel: '研发组',
+              groupCount: 2,
+              aggregates: { amount: 90 },
+            },
+            {
+              kind: 'data',
+              key: 'a1',
+              name: '张三',
+              note: '备注甲',
+              amount: 50,
+            },
+            {
+              kind: 'data',
+              key: 'a2',
+              name: '李四',
+              note: '备注乙',
+              amount: 40,
+            },
           ]),
         )
       }, 0)
@@ -892,7 +1037,11 @@ test('table server 分组 × 固定列（checkable + 仅 fixed-right）：附加
     const round = (n: number): number => Math.round(n * 100) / 100
     const box = (node: Element) => {
       const r = node.getBoundingClientRect()
-      return { left: round(r.left), right: round(r.right), width: round(r.width) }
+      return {
+        left: round(r.left),
+        right: round(r.right),
+        width: round(r.width),
+      }
     }
     const group = el.shadowRoot!.querySelector('tbody tr.group-header[data-group="研发"]')!
     const data = el.shadowRoot!.querySelector('tbody tr[part="row"]')!
@@ -908,7 +1057,11 @@ test('table server 分组 × 固定列（checkable + 仅 fixed-right）：附加
         hasGroupName: (gTds[0]!.textContent ?? '').includes('研发组'),
         hasToggle: gTds[0]!.querySelector('button.toggle') !== null,
       },
-      carrier: { box: box(carrier), fixed: carrier.getAttribute('data-fixed'), text: carrier.textContent ?? '' },
+      carrier: {
+        box: box(carrier),
+        fixed: carrier.getAttribute('data-fixed'),
+        text: carrier.textContent ?? '',
+      },
       dataCheck: {
         box: box(dTds[0]!),
         className: dTds[0]!.className,
@@ -991,10 +1144,28 @@ test('table server 分组修复批：按列聚合 × 可展开行列位几何 + 
       state.reqs.push({ requestId: d.requestId, reason: d.reason })
       setTimeout(() => {
         const rows = [
-          { kind: 'group', groupKey: '研发', groupLabel: '研发组', groupCount: 2, aggregates: { amount: 130 } },
-          { kind: 'data', key: 'a1', name: '张三', amount: 70, dept: '研发', expand: '<p>张三明细</p>' },
+          {
+            kind: 'group',
+            groupKey: '研发',
+            groupLabel: '研发组',
+            groupCount: 2,
+            aggregates: { amount: 130 },
+          },
+          {
+            kind: 'data',
+            key: 'a1',
+            name: '张三',
+            amount: 70,
+            dept: '研发',
+            expand: '<p>张三明细</p>',
+          },
           { kind: 'data', key: 'a2', name: '李四', amount: 60, dept: '研发' },
-          { kind: 'group', groupKey: '销售', groupLabel: '销售组', groupCount: 2 },
+          {
+            kind: 'group',
+            groupKey: '销售',
+            groupLabel: '销售组',
+            groupCount: 2,
+          },
           { kind: 'data', key: 'b1', name: '王五', amount: 40, dept: '销售' },
           { kind: 'data', key: 'b2', name: '赵六', amount: 30, dept: '销售' },
         ]
@@ -1194,9 +1365,22 @@ test('table server helper 缓存 × 分组：group-by 切换重取新分组 + �
             () =>
               resolve({
                 rows: [
-                  { kind: 'group', groupKey: `${req.groupBy}-g`, groupLabel: `${label}组·代次${gen}`, groupCount: 2 },
-                  { kind: 'data', key: `${req.groupBy}-a`, name: `${label}-${gen}-甲` },
-                  { kind: 'data', key: `${req.groupBy}-b`, name: `${label}-${gen}-乙` },
+                  {
+                    kind: 'group',
+                    groupKey: `${req.groupBy}-g`,
+                    groupLabel: `${label}组·代次${gen}`,
+                    groupCount: 2,
+                  },
+                  {
+                    kind: 'data',
+                    key: `${req.groupBy}-a`,
+                    name: `${label}-${gen}-甲`,
+                  },
+                  {
+                    kind: 'data',
+                    key: `${req.groupBy}-b`,
+                    name: `${label}-${gen}-乙`,
+                  },
                 ],
                 total: 6,
               }),
@@ -1263,7 +1447,11 @@ test('table server 分组 × column-virtual：组行参与列窗口（滚动重�
       JSON.stringify([
         { key: 'name', title: '名称' },
         { key: 'amount', title: '金额', aggregate: true, type: 'number' },
-        ...Array.from({ length: 30 }, (_, i) => ({ key: `c${i}`, title: `列${i}`, width: '80px' })),
+        ...Array.from({ length: 30 }, (_, i) => ({
+          key: `c${i}`,
+          title: `列${i}`,
+          width: '80px',
+        })),
       ]),
     )
     el.setAttribute('row-model', 'server')
@@ -1272,21 +1460,41 @@ test('table server 分组 × column-virtual：组行参与列窗口（滚动重�
     el.setAttribute('column-virtual', '')
     el.setAttribute('data', '[]')
     const state = {
-      reqs: [] as Array<{ requestId: number; reason: string; groupBy?: string }>,
+      reqs: [] as Array<{
+        requestId: number
+        reason: string
+        groupBy?: string
+      }>,
     }
     ;(window as any)['__srvState_table-server-group-colvirtual'] = state
     el.addEventListener('oas-rows-request', (e) => {
       const d = (e as CustomEvent).detail
-      state.reqs.push({ requestId: d.requestId, reason: d.reason, groupBy: d.groupBy })
+      state.reqs.push({
+        requestId: d.requestId,
+        reason: d.reason,
+        groupBy: d.groupBy,
+      })
       // mock 宿主异步回填（对齐真实 fetch 时序）：组行 + 组内数据行按宿主顺序
       setTimeout(() => {
         el.setAttribute(
           'data',
           JSON.stringify([
-            { kind: 'group', groupKey: '研发', groupLabel: '研发组', groupCount: 2, aggregates: { amount: 90 } },
+            {
+              kind: 'group',
+              groupKey: '研发',
+              groupLabel: '研发组',
+              groupCount: 2,
+              aggregates: { amount: 90 },
+            },
             { kind: 'data', key: 'a1', name: '张三', amount: 50, dept: '研发' },
             { kind: 'data', key: 'a2', name: '李四', amount: 40, dept: '研发' },
-            { kind: 'group', groupKey: '销售', groupLabel: '销售组', groupCount: 1, aggregates: { amount: 60 } },
+            {
+              kind: 'group',
+              groupKey: '销售',
+              groupLabel: '销售组',
+              groupCount: 1,
+              aggregates: { amount: 60 },
+            },
             { kind: 'data', key: 'b1', name: '王五', amount: 60, dept: '销售' },
           ]),
         )
@@ -1303,7 +1511,11 @@ test('table server 分组 × column-virtual：组行参与列窗口（滚动重�
     timeout: 15000,
   })
   const state = await stateOf(page, 'table-server-group-colvirtual')
-  expect(state.reqs[0]).toMatchObject({ requestId: 1, reason: 'init', groupBy: 'dept' })
+  expect(state.reqs[0]).toMatchObject({
+    requestId: 1,
+    reason: 'init',
+    groupBy: 'dept',
+  })
 
   const root = page.locator('#table-server-group-colvirtual')
   /** 组行/数据行的 td colSpan 序列（格几何同构断言用） */
@@ -1454,7 +1666,12 @@ test('table server 分组空值组（批 H）：宿主返回空值组行 → 「
         el.setAttribute(
           'data',
           JSON.stringify([
-            { kind: 'group', groupKey: '', groupCount: 1, aggregates: { amount: 30 } }, // 空串 = 空值组
+            {
+              kind: 'group',
+              groupKey: '',
+              groupCount: 1,
+              aggregates: { amount: 30 },
+            }, // 空串 = 空值组
             { kind: 'data', key: 'a', name: '张三', amount: 30, dept: '' },
             { kind: 'group', groupKey: null, groupCount: 1 }, // null = 空值组
             { key: 'b', name: '李四', amount: null },

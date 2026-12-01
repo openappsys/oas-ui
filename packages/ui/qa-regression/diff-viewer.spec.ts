@@ -5,14 +5,18 @@ import AxeBuilder from '@axe-core/playwright'
 import { up } from './helpers'
 
 async function open(page: Page): Promise<void> {
-  await page.goto('/components/diff-viewer.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/diff-viewer.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#dv-basic')
 }
 
 test('diff-viewer 渲染行级/词级差异与统计', async ({ page }) => {
   await open(page)
   const state = await page.evaluate(() => {
-    const el = document.querySelector('#dv-basic') as HTMLElement & { stats: Record<string, number> }
+    const el = document.querySelector('#dv-basic') as HTMLElement & {
+      stats: Record<string, number>
+    }
     const root = el.shadowRoot!
     return {
       stats: el.stats,
@@ -33,7 +37,9 @@ test('diff-viewer 渲染行级/词级差异与统计', async ({ page }) => {
   expect(state.stats).toMatchObject({ added: 3, removed: 3 })
   expect(state.ops).toContain('delete')
   expect(state.ops).toContain('insert')
-  expect(state.words.length).toBe(6)
+  expect(state.words.length, '词级变更片段数 = 增删行数（demo 每条变更行恰一个变更词元；词元与行统计双通道一致）').toBe(
+    state.stats.added! + state.stats.removed!,
+  )
   expect(state.words).toEqual(expect.arrayContaining(['false', 'true']))
   expect(state.added).toBe('+3')
   expect(state.removed).toBe('−3')
@@ -44,7 +50,10 @@ test('diff-viewer 渲染行级/词级差异与统计', async ({ page }) => {
 test('diff-viewer 折叠块点击/键盘展开，批量按钮生效', async ({ page }) => {
   await open(page)
   await page.evaluate(() => {
-    const el = document.querySelector('#dv-fold') as HTMLElement & { expandAll(): void; collapseAll(): void }
+    const el = document.querySelector('#dv-fold') as HTMLElement & {
+      expandAll(): void
+      collapseAll(): void
+    }
     ;(window as unknown as { __toggles: unknown[] }).__toggles = []
     el.addEventListener('oas-hunk-toggle', (event) => {
       ;(window as unknown as { __toggles: unknown[] }).__toggles.push((event as CustomEvent).detail)
@@ -134,7 +143,9 @@ test('diff-viewer 并排视图与窄容器降级', async ({ page }) => {
   })
   await page.waitForFunction(() => (document.querySelector('#dv-split') as HTMLElement).dataset.mode === 'split')
   const split = await page.evaluate(() => {
-    const el = document.querySelector('#dv-split') as HTMLElement & { clientWidth: number }
+    const el = document.querySelector('#dv-split') as HTMLElement & {
+      clientWidth: number
+    }
     const root = el.shadowRoot!
     return {
       mode: el.dataset.mode,
@@ -145,7 +156,12 @@ test('diff-viewer 并排视图与窄容器降级', async ({ page }) => {
       label: root.querySelector('[part="before-label"]')?.textContent,
     }
   })
-  expect(split).toMatchObject({ mode: 'split', attr: 'split', beforeCells: split.afterCells, head: false })
+  expect(split).toMatchObject({
+    mode: 'split',
+    attr: 'split',
+    beforeCells: split.afterCells,
+    head: false,
+  })
   expect(split.label).toBe('v2.6.3')
 
   // 窄容器：ResizeObserver 降级 unified，但 mode 属性不改写
@@ -227,7 +243,9 @@ test('diff-viewer 3000 行虚拟窗口有界，滚动与键盘可用', async ({ 
 test('diff-viewer scrollToChange 定位变更块', async ({ page }) => {
   await open(page)
   const result = await page.evaluate(() => {
-    const el = document.querySelector('#dv-large') as HTMLElement & { scrollToChange(index: number): boolean }
+    const el = document.querySelector('#dv-large') as HTMLElement & {
+      scrollToChange(index: number): boolean
+    }
     const ok = el.scrollToChange(1)
     const root = el.shadowRoot!
     const viewport = root.querySelector<HTMLElement>('[part="viewport"]')!
@@ -276,7 +294,9 @@ test('diff-viewer wrap 模式 scrollToChange 与键盘落点可见', async ({ pa
     () => (document.querySelector('#dv-wrap-probe')?.shadowRoot?.querySelectorAll('[part="row"]').length ?? 0) > 0,
   )
   const result = await page.evaluate(() => {
-    const el = document.querySelector('#dv-wrap-probe') as HTMLElement & { scrollToChange(index: number): boolean }
+    const el = document.querySelector('#dv-wrap-probe') as HTMLElement & {
+      scrollToChange(index: number): boolean
+    }
     el.scrollToChange(0)
     const root = el.shadowRoot!
     const viewport = root.querySelector<HTMLElement>('[part="viewport"]')!
@@ -339,7 +359,12 @@ test('diff-viewer RTL：并排旧文本保持在起始侧（右），行号镜�
     const row = el.shadowRoot!.querySelector('[part="row"]')!
     const before = row.querySelector('[part="before-code"]')!.getBoundingClientRect()
     const after = row.querySelector('[part="after-code"]')!.getBoundingClientRect()
-    return { beforeX: before.x, afterX: after.x, beforeW: before.width, afterW: after.width }
+    return {
+      beforeX: before.x,
+      afterX: after.x,
+      beforeW: before.width,
+      afterW: after.width,
+    }
   })
   expect(boxes.beforeX).toBeGreaterThan(boxes.afterX)
   expect(Math.abs(boxes.beforeW - boxes.afterW)).toBeLessThan(2)
@@ -349,7 +374,9 @@ test('diff-viewer RTL：并排旧文本保持在起始侧（右），行号镜�
 })
 
 test('diff-viewer 空态占位内边距 = --oas-space-6 / --oas-space-4 token（四边精确）', async ({ page }) => {
-  await page.goto('/components/diff-viewer.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/diff-viewer.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#dv-empty')
   await page.waitForFunction(
     () => !!document.querySelector('#dv-empty')?.shadowRoot?.querySelector('[part="placeholder"]'),
