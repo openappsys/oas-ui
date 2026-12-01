@@ -1973,7 +1973,7 @@ describe('caption-layout=dropdown（标题换月/年下拉，dob 远年快速跳
     // 日档：容器是带 row 子节点的 role=grid
     const gridDays = el.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!
     expect(gridDays.getAttribute('role')).toBe('grid')
-    expect(gridDays.querySelectorAll('[role="row"]').length).toBeGreaterThan(0)
+    expect(gridDays.querySelectorAll('[role="row"]').length, '日网格行数覆盖整月（≥5）').toBeGreaterThanOrEqual(5)
     // 点标题切到月面板：.months 无 row 子节点——容器不得挂 role=grid
     el.shadowRoot!.querySelector<HTMLElement>('[part="title"]')!.click()
     const gridMonths = el.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!
@@ -1983,7 +1983,10 @@ describe('caption-layout=dropdown（标题换月/年下拉，dob 远年快速跳
     ;(gridMonths.querySelector('.month-cell') as HTMLElement | null)?.click()
     const gridBack = el.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!
     expect(gridBack.getAttribute('role')).toBe('grid')
-    expect(gridBack.querySelectorAll('[role="row"]').length).toBeGreaterThan(0)
+    expect(
+      gridBack.querySelectorAll('[role="row"]').length,
+      '切回日档 row 结构恢复（≥5 整月覆盖）',
+    ).toBeGreaterThanOrEqual(5)
   })
 })
 
@@ -2298,7 +2301,7 @@ describe('OASDatePicker 面板可达性与范围导航名（axe aria-required-at
   it('aria-controls 常挂且指向 shadow 内存在的面板（收起/展开态都保留）', () => {
     const el = mount()
     const id = input(el).getAttribute('aria-controls')
-    expect(id).toBeTruthy()
+    expect(id, 'aria-controls 指向常驻面板').toBe('oas-date-picker-panel')
     expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(panel(el))
     open(el)
     expect(expanded(el)).toBe('true')
@@ -2312,7 +2315,6 @@ describe('OASDatePicker 面板可达性与范围导航名（axe aria-required-at
       ...el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="prev"], .range-grid [part="next"]'),
     ]
     expect(navs.length).toBe(4)
-    for (const btn of navs) expect(btn.getAttribute('aria-label')).toBeTruthy()
     const labels = navs.map((b) => b.getAttribute('aria-label'))
     expect(labels).toEqual(['上一月', '下一月', '上一月', '下一月'])
     // 视觉可感知内容：有可访问名但无字形的按钮对用户就是空灰块（与单栏面板同字形）
@@ -2345,7 +2347,7 @@ describe('OASDatePicker 面板可达性与范围导航名（axe aria-required-at
       ...el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="prev"], .range-grid [part="next"]'),
     ]
     expect(navs.length).toBe(4)
-    for (const btn of navs) expect(btn.getAttribute('aria-label')).toBeTruthy()
+    expect(navs.map((b) => b.getAttribute('aria-label'))).toEqual(['上一月', '下一月', '上一月', '下一月'])
   })
 
   it('月/年档 range 不产出「无 row 子节点的 role=grid」（axe aria-required-children）；日档保留 row 结构', () => {
@@ -2356,7 +2358,10 @@ describe('OASDatePicker 面板可达性与范围导航名（axe aria-required-at
     expect(dayGrids.length).toBe(2)
     for (const grid of dayGrids) {
       expect(grid.getAttribute('role')).toBe('grid')
-      expect(grid.querySelector(':scope > [role="row"]')).not.toBeNull()
+      expect(
+        grid.querySelectorAll(':scope > [role="row"]').length,
+        '每格 row 子节点覆盖整月（≥5）',
+      ).toBeGreaterThanOrEqual(5)
     }
 
     // 月/年档：容器不再挂 grid 角色（与单栏 month/year 面板一致），故全域无「无 row 的 role=grid」

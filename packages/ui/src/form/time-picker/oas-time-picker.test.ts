@@ -1225,7 +1225,7 @@ describe('OASTimePicker 面板可达性（axe aria-required-attr）', () => {
   it('aria-controls 常挂且指向 shadow 内存在的面板（收起/展开态都保留）', () => {
     const el = mount()
     const id = trigger(el).getAttribute('aria-controls')
-    expect(id).toBeTruthy()
+    expect(id, 'aria-controls 指向常驻面板').toBe('oas-time-picker-dropdown')
     expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(dropdown(el))
     open(el)
     expect(expanded(el)).toBe('true')
@@ -1239,7 +1239,7 @@ describe('OASTimePicker 面板可达性（axe aria-required-attr）', () => {
     const el = mount()
     open(el)
     const cols = columns(el)
-    expect(cols.length).toBeGreaterThan(0)
-    for (const col of cols) expect(col.getAttribute('aria-label')).toBeTruthy()
+    expect(cols.length, '时/分/秒三列').toBe(3)
+    expect(cols.map((c) => c.getAttribute('aria-label'))).toEqual(['时', '分', '秒'])
   })
 })
