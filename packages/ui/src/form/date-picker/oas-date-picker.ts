@@ -1772,7 +1772,7 @@ export class OASDatePicker extends OASFormElement {
         <button type="button" class="nav" part="next"
           aria-label="${yearNav ? this.t('calendar.nextYear') : this.t('calendar.nextMonth')}">›</button>
       </div>
-      <div class="grid" part="grid" role="grid"></div>
+      <div class="grid" part="grid"${this.subPanel === 'months' ? '' : ' role="grid"'}></div>
       ${t === 'datetime' ? '<div class="time-section" part="time-section"></div>' : ''}
       <div class="footer">
         <button type="button" class="today" part="today">${this.t('calendar.today')}</button>
@@ -1789,6 +1789,8 @@ export class OASDatePicker extends OASFormElement {
     }
 
     if (this.subPanel === 'months') {
+      // 切月子面板：.months 单元格无 role=row 子节点——容器不得挂 role=grid
+      // （aria-required-children；与单栏 month 面板/range 月档的既有写法对齐，review 实抓）
       this.buildMonthCells(grid, this.viewDate.getFullYear(), {
         onPick: (m) => {
           this.viewDate = new Date(this.viewDate.getFullYear(), m, 1)
@@ -1931,11 +1933,19 @@ export class OASDatePicker extends OASFormElement {
   /** 时间三列（datetime 单区 / datetimerange 起止区共用） */
   private buildTimeColumns(section: HTMLElement, parts: TimeParts): void {
     section.innerHTML = ''
+    // 列名（时/分/秒）走 time-picker 同一批 i18n unitLabel——role=listbox 无名触
+    // axe aria-input-field-name（serious，交互态门禁 datetime/datetimerange 实抓）
+    const unitLabels: Record<'h' | 'm' | 's', string> = {
+      h: this.t('timePicker.hour'),
+      m: this.t('timePicker.minute'),
+      s: this.t('timePicker.second'),
+    }
     for (const unit of ['h', 'm', 's'] as const) {
       const col = document.createElement('div')
       col.className = 'time-col'
       col.setAttribute('data-unit', unit)
       col.setAttribute('role', 'listbox')
+      col.setAttribute('aria-label', unitLabels[unit])
       const count = unit === 'h' ? 24 : 60
       for (let v = 0; v < count; v++) {
         const btn = document.createElement('button')

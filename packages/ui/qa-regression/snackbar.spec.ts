@@ -191,3 +191,46 @@ test('计时进度条：progress 开启时可见且随时间推进（scaleX 动�
   expect(early.hidden).toBe(false)
   expect(early.transform).toContain('scaleX')
 })
+
+test('snackbar 插槽链接色由组件接管（暗色对比度修复）：真机 computed = 主色（非文档站继承色）', async ({ page }) => {
+  await page.goto('/components/snackbar.html', { waitUntil: 'domcontentloaded' })
+  // 暗色下触发含链接的 demo（富内容插槽），断言链接 computed 色与 --oas-color-primary 同源——
+  // 回归：修复前链接继承文档站品牌色（压 elevated 底感知分 53.55 <60 硬闸）
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  const demo = page.locator('.demo-block', { has: page.locator('a[href]') }).first()
+  await demo.locator('.demo-block__body oas-button, .demo-block__body button').first().click()
+  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length >= 1, null, {
+    timeout: 5000,
+  })
+  const { link, primary } = await page.evaluate(() => {
+    const bar = [...document.querySelectorAll('oas-snackbar')].find((el) => el.classList.contains('oas-open'))!
+    const a = bar.querySelector('a')
+    return {
+      link: a ? getComputedStyle(a).color : '',
+      primary: getComputedStyle(document.documentElement).getPropertyValue('--oas-color-primary').trim(),
+    }
+  })
+  expect(link, '链接有 computed 色').not.toBe('')
+  // color(srgb …) 与 rgb() 两种序列化统一解析到 255 通道再比较（主色可能经 color-mix 定义）
+  const parse = (c: string): number[] => {
+    const m1 = c.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/)
+    if (m1) return [+m1[1]!, +m1[2]!, +m1[3]!]
+    const m2 = c.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/)
+    return m2 ? [+m2[1]! * 255, +m2[2]! * 255, +m2[3]! * 255] : []
+  }
+  const lv = parse(link)
+  expect(lv.length, '链接色可解析').toBe(3)
+  // 主色 token 可能是 color-mix 定义：解析 computed（读一个探针元素的 color）
+  const primaryRgb = await page.evaluate((token) => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${token})`
+    document.body.appendChild(probe)
+    const c = getComputedStyle(probe).color
+    probe.remove()
+    return c
+  }, '--oas-color-primary')
+  const pv = parse(primaryRgb)
+  expect(pv.length, '主色可解析').toBe(3)
+  const close = lv.every((v, i) => Math.abs(v - pv[i]!) < 4)
+  expect(close, `暗色链接色 = 主色 token（link=${link} primary=${primaryRgb}）`).toBe(true)
+})

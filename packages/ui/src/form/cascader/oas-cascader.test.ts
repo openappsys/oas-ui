@@ -1159,8 +1159,9 @@ describe('OASCascader 虚拟滚动（virtual）', () => {
     expect(vlists(el).length).toBe(1)
     expect(virtualRows(el).length).toBe(11)
     expect(virtualRows(el)[0]!.getAttribute('data-index')).toBe('0')
-    // 视口不产生多余 Tab 停靠点（键盘可达性由 dropdown 键盘流负责）
-    expect(vlistOf(el).shadowRoot!.querySelector('.viewport')!.hasAttribute('tabindex')).toBe(false)
+    // 视口在溢出时可 Tab 聚焦（滚动区键盘可达，axe scrollable-region-focusable 契约；
+    // 高亮行的滚动跟随仍由 dropdown 键盘流写 scrollTop，两者不冲突）
+    expect(vlistOf(el).shadowRoot!.querySelector('.viewport')!.hasAttribute('tabindex')).toBe(true)
     // 非 virtual：同数据全量渲染
     const el2 = mount({ options: wideOptions(100) })
     el2.setAttribute('open', '')

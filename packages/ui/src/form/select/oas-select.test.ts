@@ -638,6 +638,18 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(el2.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(100)
   })
 
+  it('virtual：可见 role=listbox（vlist shadow 内 .items）有可访问名，镜像触发器名（axe aria-input-field-name 契约）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100), placeholder: '请选择城市' })
+    open(el)
+    const vlist = vlistOf(el)
+    const items = vlist.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!
+    expect(items, '可见列表容器 role=listbox 在场').not.toBeNull()
+    expect(items.getAttribute('aria-label'), '可见 listbox 有非空可访问名（镜像 placeholder）').toBe('请选择城市')
+    // 动态改名（label 属性 → 触发器 aria-label 变）同步到可见容器
+    el.setAttribute('label', '所属城市')
+    expect(items.getAttribute('aria-label'), '改名后可见 listbox 名跟随').toBe('所属城市')
+  })
+
   it('virtual：滚动后窗口平移，padding 撑起滚动高度', async () => {
     const el = mount({ virtual: '', options: manyOptions(1000) })
     open(el)

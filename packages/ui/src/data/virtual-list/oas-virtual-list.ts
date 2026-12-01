@@ -288,13 +288,18 @@ export class OASVirtualList extends OASElement {
     this.scrollToIndex(active, { align: 'auto' })
   }
 
-  /** items-role 透传到 .items 容器、item-role 透传到每个 item（opt-in，供 tree 等虚拟化 ARIA 层级用） */
+  /** items-role 透传到 .items 容器、item-role 透传到每个 item（opt-in，供 tree 等虚拟化 ARIA 层级用）；
+   *  items-aria-label 透传容器可访问名（宿主 select 虚拟模式用它给可见 role=listbox 命名——
+   *  无名 listbox 触 axe aria-input-field-name serious，review 实抓） */
   private syncRoles(): void {
     const role = this.getAttribute('items-role')
+    const itemsLabel = this.getAttribute('items-aria-label')
     const itemsEl = this.itemsEl
     if (itemsEl) {
       if (role) itemsEl.setAttribute('role', role)
       else itemsEl.removeAttribute('role')
+      if (itemsLabel) itemsEl.setAttribute('aria-label', itemsLabel)
+      else itemsEl.removeAttribute('aria-label')
     }
     this.itemRole = this.getAttribute('item-role') ?? (this.keyboardEnabled() ? 'option' : '')
     // keyboard：列表容器给 listbox 语义，活动行给 option 语义；宿主 aria-label 转发给容器

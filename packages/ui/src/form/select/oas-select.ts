@@ -1679,6 +1679,10 @@ export class OASSelect extends OASFormElement {
     vlistRoot?.querySelector<HTMLElement>('.viewport')?.removeAttribute('tabindex')
     vlist.setAttribute('items-role', 'listbox')
     vlist.setAttribute('item-role', 'presentation')
+    // 可见 role=listbox 在 vlist shadow 内——宿主 aria-controls 指向 shadow 里的 .listbox 是
+    // axe 合法的既有节点（跨树指 vlist 内部反而制造悬空 IDREF），可访问名经 items-aria-label
+    // 透传到真正的列表容器（无名 listbox 触 aria-input-field-name serious，review 实抓）
+    vlist.setAttribute('items-aria-label', this.listboxAccessibleName())
     vlist.setAttribute('height', String(this.dropdownHeight()))
     vlist.setAttribute('item-height', String(this.virtualItemHeight()))
     vlist.items = visible
@@ -1760,9 +1764,17 @@ export class OASSelect extends OASFormElement {
   private syncListboxName(): void {
     const listbox = this.listbox
     if (!listbox) return
-    const name =
-      this.triggerEl?.getAttribute('aria-label')?.trim() || this.getAttr('placeholder', this.t('select.placeholder'))
+    const name = this.listboxAccessibleName()
     if (listbox.getAttribute('aria-label') !== name) listbox.setAttribute('aria-label', name)
+    // 虚拟模式可见列表在 vlist shadow 内：同步透传名（items-aria-label → .items 容器）
+    this.vlist?.setAttribute('items-aria-label', name)
+  }
+
+  /** listbox 可访问名：触发器 aria-label 优先，回落 placeholder（与触发器名一致，axe 契约） */
+  private listboxAccessibleName(): string {
+    return (
+      this.triggerEl?.getAttribute('aria-label')?.trim() || this.getAttr('placeholder', this.t('select.placeholder'))
+    )
   }
 
   /** 观察触发器 aria-label（外部 label 转发/动态改名两路都落在该属性上），变化即回写面板名 */

@@ -195,6 +195,8 @@ onMounted(async () => {
 | `--oas-glass-ring` | `transparent` |
 | `--oas-snackbar-link-color` | `var(--oas-color-primary)` |
 
+- Slotted `<a>` link color is owned by the component (`--oas-snackbar-link-color`, defaults to the primary color; 64.1 perceptual score on the elevated surface in dark mode): document-level CSS (including `!important`) **cannot** override it — use this variable (or a component-scoped theme) to recolor.
+
 - `open` is controlled: only `oas-close` is dispatched on timeout and the host removes `open`; reusing one instance with a changed `message` does not restart the timer — close it first or create a new element.
 - At most 3 bars stack per direction (vertical, no overlap, newest at the edge); the oldest receives `oas-close` (`reason: evict`) when exceeded; `queue` switches to FIFO backfilling.
 - Accessibility: always `role="status"` + `aria-live="polite"` + `aria-atomic="true"` (feedback bars never use assertive announcements); only the newest bar's buttons join the tab order while stacked (others are `inert`); the component never steals focus.
