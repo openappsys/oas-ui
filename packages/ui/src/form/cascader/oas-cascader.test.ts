@@ -1478,3 +1478,66 @@ describe('OASCascader 清空按钮与 chip 移除钮键盘可达（I4）', () =>
     expect(JSON.parse(el.getAttribute('value') ?? '[]')).toEqual([['js'], ['js', 'nj']])
   })
 })
+
+describe('OASCascader 面板可达性（axe aria-input-field-name / aria-required-attr）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('aria-controls 常挂且指向 shadow 内存在的面板容器（收起/展开态都保留）', () => {
+    const el = mount()
+    const id = trigger(el).getAttribute('aria-controls')
+    expect(id).toBeTruthy()
+    expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(el.shadowRoot!.querySelector('.panels'))
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    expect(trigger(el).getAttribute('aria-controls')).toBe(id)
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(trigger(el).getAttribute('aria-controls')).toBe(id)
+  })
+
+  it('每列 role=listbox 都有非空可访问名，且镜像触发器名（label 优先）', () => {
+    const el = mount({ label: '所在地区' })
+    trigger(el).click()
+    const boxes = panels(el)
+    expect(boxes.length).toBeGreaterThan(0)
+    for (const panel of boxes) expect(panel.getAttribute('aria-label')).toBe('所在地区')
+    expect(trigger(el).getAttribute('aria-label')).toBe('所在地区')
+  })
+
+  it('无 label 时列名回落 placeholder 文案（与触发器一致，非空）', () => {
+    const el = mount({ placeholder: '请选择地区' })
+    trigger(el).click()
+    for (const panel of panels(el)) expect(panel.getAttribute('aria-label')).toBe('请选择地区')
+  })
+
+  it('搜索态结果列（另一处 role=listbox）同样带可访问名', () => {
+    const el = mount({ filterable: '', label: '所在地区' })
+    trigger(el).click()
+    const input = searchInput(el)
+    input.value = '杭'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    const results = el.shadowRoot!.querySelector<HTMLElement>('.search-results[role="listbox"]')
+    expect(results).not.toBeNull()
+    expect(results!.getAttribute('aria-label')).toBe('所在地区')
+  })
+
+  it('动态改 label：展开态下列名跟随更新', () => {
+    const el = mount({ label: '省份' })
+    trigger(el).click()
+    el.setAttribute('label', '地区')
+    expect(trigger(el).getAttribute('aria-label')).toBe('地区')
+    for (const panel of panels(el)) expect(panel.getAttribute('aria-label')).toBe('地区')
+  })
+
+  it('无 label 时列名跟随触发器名（有值时即路径文本）', () => {
+    const el = mount({ value: JSON.stringify(['zj', 'hz']) })
+    expect(trigger(el).getAttribute('aria-label')).toBe('浙江 / 杭州')
+    trigger(el).click()
+    for (const panel of panels(el)) expect(panel.getAttribute('aria-label')).toBe('浙江 / 杭州')
+  })
+})

@@ -82,6 +82,12 @@ const RANGE_TYPES: ReadonlySet<PickerType> = new Set(['daterange', 'datetimerang
 const VALID_SIZES = ['small', 'medium', 'large'] as const
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
+/**
+ * 面板 id：combobox 的 `aria-controls` 目标（展开态必填，axe aria-required-attr）。
+ * 常量即可——id 在 shadow 根内作用域隔离；面板容器常驻 DOM（只被 class 收起），引用不悬空。
+ */
+const PANEL_ID = 'oas-date-picker-panel'
+
 function pad(v: number): string {
   return String(v).padStart(2, '0')
 }
@@ -930,7 +936,7 @@ export class OASDatePicker extends OASFormElement {
       <div class="picker" part="picker">
         <span class="affix-icon prefix-icon" part="prefix-icon" hidden><slot name="prefix-icon"></slot></span>
         <input class="trigger" part="trigger" type="text" role="combobox"
-          aria-haspopup="dialog" aria-expanded="false" autocomplete="off" spellcheck="false" />
+          aria-haspopup="dialog" aria-expanded="false" aria-controls="${PANEL_ID}" autocomplete="off" spellcheck="false" />
         <button class="clear-btn" part="clear" type="button" hidden aria-label="">
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
             <path d="M4 4 L12 12 M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -942,7 +948,7 @@ export class OASDatePicker extends OASFormElement {
         <span class="affix-icon suffix-icon" part="suffix-icon" hidden><slot name="suffix-icon"></slot></span>
         <oas-bottom-sheet part="sheet" passive>
           <div class="dropdown" part="dropdown">
-            <div class="panel" part="panel"></div>
+            <div class="panel" part="panel" id="${PANEL_ID}"></div>
           </div>
         </oas-bottom-sheet>
       </div>
@@ -972,6 +978,9 @@ export class OASDatePicker extends OASFormElement {
     this.triggerEl = this.shadow.querySelector<HTMLInputElement>('[part="trigger"]')
     this.dropdown = this.shadow.querySelector<HTMLElement>('[part="dropdown"]')
     this.panel = this.shadow.querySelector<HTMLElement>('[part="panel"]')
+    // 面板可达性锚点（幂等补齐）：水合接管旧快照时模板不重建，id/aria-controls 由这里兜底
+    this.panel?.setAttribute('id', PANEL_ID)
+    this.triggerEl?.setAttribute('aria-controls', PANEL_ID)
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
     this.sheetEl?.addEventListener('oas-close', () => this.requestOpen(false))
@@ -2092,23 +2101,31 @@ export class OASDatePicker extends OASFormElement {
     const unit: 'day' | 'month' | 'year' = t === 'monthrange' ? 'month' : t === 'yearrange' ? 'year' : 'day'
     const viewA = this.viewDate
     const viewB = this.rangeSecondView()
+    // 导航可访问名与单栏面板同一批文案：日档翻月，月/年档翻年（模板里直接写死，双栏曾漏写
+    // 成空名 + 空字形 → 用户看到空按钮，axe 报 button-name）
+    const prevLabel = unit === 'day' ? this.t('calendar.prevMonth') : this.t('calendar.prevYear')
+    const nextLabel = unit === 'day' ? this.t('calendar.nextMonth') : this.t('calendar.nextYear')
+    // grid 角色只给日档：日网格由 renderPickerMonthGrid 产出 role=row/gridcell 结构；
+    // 月/年档单元格是 .months/.years 包装（无 row 子节点），挂 role=grid 会被 axe 判
+    // aria-required-children（serious）——与单栏 month/year 面板的写法保持一致
+    const gridRole = unit === 'day' ? ' role="grid"' : ''
     body.innerHTML = `
       <div class="range-grids">
         <div class="range-grid">
           <div class="header">
-            <button type="button" class="nav" part="prev" aria-label=""></button>
+            <button type="button" class="nav" part="prev" aria-label="${prevLabel}">‹</button>
             <span class="title" part="title"></span>
-            <button type="button" class="nav" part="next" aria-label=""></button>
+            <button type="button" class="nav" part="next" aria-label="${nextLabel}">›</button>
           </div>
-          <div class="grid" part="grid" role="grid" data-month="0"></div>
+          <div class="grid" part="grid"${gridRole} data-month="0"></div>
         </div>
         <div class="range-grid">
           <div class="header">
-            <button type="button" class="nav" part="prev" aria-label=""></button>
+            <button type="button" class="nav" part="prev" aria-label="${prevLabel}">‹</button>
             <span class="title" part="title"></span>
-            <button type="button" class="nav" part="next" aria-label=""></button>
+            <button type="button" class="nav" part="next" aria-label="${nextLabel}">›</button>
           </div>
-          <div class="grid" part="grid" role="grid" data-month="1"></div>
+          <div class="grid" part="grid"${gridRole} data-month="1"></div>
         </div>
       </div>
       ${t === 'datetimerange' ? '<div class="time-sections"><div class="time-section" data-side="start" part="time-section"></div><div class="time-section" data-side="end" part="time-section"></div></div>' : ''}
