@@ -323,8 +323,9 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     page: /^select\.html$/,
     attr: 'aria-activedescendant',
     refHostTag: 'oas-select',
+    targetHostTag: 'oas-virtual-list',
     reason:
-      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（实测目标存在，选项随键盘流高亮）',
+      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮；AT 播报经 NVDA ㊴ 场景实证）',
   },
   {
     rule: 'aria-valid-attr-value',
@@ -334,8 +335,21 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     page: /^combobox\.html$/,
     attr: 'aria-activedescendant',
     refHostTag: 'oas-combobox',
+    targetHostTag: 'oas-virtual-list',
     reason:
-      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（实测目标存在，选项随键盘流高亮）',
+      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮；AT 播报经 NVDA ㊴ 场景实证）',
+  },
+  {
+    rule: 'aria-valid-attr-value',
+    // auto-complete 虚拟模式：同 select/combobox 族（终审 I1 实抓）
+    target: /^input/,
+    summary: /Invalid ARIA attribute value: aria-activedescendant="([^"]+)"/,
+    page: /^auto-complete\.html$/,
+    attr: 'aria-activedescendant',
+    refHostTag: 'oas-auto-complete',
+    targetHostTag: 'oas-virtual-list',
+    reason:
+      'auto-complete 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）',
   },
 ]
 
@@ -409,15 +423,27 @@ async function verifyExemptedRefs(page: Page, applied: AppliedNodeExemption[]): 
       return host?.localName ?? null
     }
     const issues: string[] = []
+    const hostChainOf = (el: Element): string[] => {
+      const chain: string[] = []
+      let node: Node = el.getRootNode()
+      while ('host' in node && (node as ShadowRoot).host) {
+        const host = (node as ShadowRoot).host
+        chain.push(host.localName)
+        node = host.getRootNode()
+      }
+      return chain
+    }
     for (const { idref, attr, refHostTag, targetHostTag } of entries) {
       const attrName = attr || 'aria-controls'
-      // ① 目标必须真实存在（不得放行真实错误），且按登记落在期望的树侧
-      const target = idref ? all.find((el) => el.id === idref) : null
+      // ① 目标必须真实存在（不得放行真实错误）。多实例组件的 id（opt-N 等）在各实例
+      //    shadow 内重复——按引用方所在宿主组件的树侧筛选，避免跨实例命中掩盖本实例缺失
+      const candidates = all.filter((el) => el.id === idref)
+      const target = refHostTag ? candidates.find((el) => hostChainOf(el).includes(refHostTag)) : candidates[0]
       if (!target) {
         issues.push(`${attrName} 目标 #${idref} 在全树不存在（不得放行真实错误）`)
         continue
       }
-      if (targetHostTag && hostOf(target) !== targetHostTag) {
+      if (targetHostTag && !hostChainOf(target).includes(targetHostTag)) {
         issues.push(`#${idref}: 目标不在 ${targetHostTag} shadow 内（登记错配）`)
       }
       // ② 引用方必须存在，且按登记落在期望的树侧（axe target 末段可能是无 id 的 shadow 内
@@ -492,6 +518,12 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
           () => false,
         )
         if (!clicked) clickFailures.push(`demo#${i}`)
+        // input 型浮层（auto-complete 只在输入时展开）：补一次键入让下拉/过滤态进入扫描域
+        const hostTag = await trigger.evaluate((el) => el.tagName.toLowerCase())
+        if (hostTag === 'oas-auto-complete') {
+          await p.keyboard.type('1')
+          await waitForStableDom(p)
+        }
         await waitForStableDom(p)
         for (const theme of ['light', 'dark'] as const) {
           await p.evaluate((t) => document.documentElement.classList.toggle('dark', t === 'dark'), theme)

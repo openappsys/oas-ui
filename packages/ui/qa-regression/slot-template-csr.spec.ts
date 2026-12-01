@@ -306,7 +306,10 @@ test('CSR 模板：calendar cell 模板渲染且 [data-cell-date] 绑定日期�
     }
   })
   expect(r.shape, '测试须造出 CSR 形态').toEqual({ content: 0, own: 1 })
-  expect(r.total).toBe(42)
+  // 日格数随机器日历浮动（5~6 周 × 7 = 35/42）——断语义不变量而非固定常数：
+  // 整周数、下界 35（最短月也铺满 5 周网格）
+  expect(r.total % 7, '日格数须为整周').toBe(0)
+  expect(r.total, '日格数下界（5 周网格）').toBeGreaterThanOrEqual(35)
   expect(r.bound, '每个日格都应渲染模板节点').toBe(r.total)
   expect(r.binder, '模板内 [data-cell-date] 应绑定该格日期数字').toBe(r.expectDay)
 })
@@ -338,7 +341,8 @@ test('CSR 模板：date-picker cell 模板渲染且 [data-cell-date] 绑定日�
     }
   })
   expect(r.shape, '测试须造出 CSR 形态').toEqual({ content: 0, own: 1 })
-  expect(r.total, '选择面板渲染整月网格').toBe(42)
+  expect(r.total % 7, '选择面板整月网格须为整周').toBe(0)
+  expect(r.total, '选择面板整月网格下界（5 周，随机器日历浮动）').toBeGreaterThanOrEqual(35)
   expect(r.bound, '每个日格都应渲染模板节点（CSR 直插形态不再空白）').toBe(r.total)
   expect(r.binder, '模板内 [data-cell-date] 应绑定该格日期数字').toBe(r.expectDay)
 })

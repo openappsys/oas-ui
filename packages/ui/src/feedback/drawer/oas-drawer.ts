@@ -854,14 +854,15 @@ export class OASDrawer extends OASElement {
     this.emit('after-close')
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
-    // 焦点归还三重守卫（与 oas-modal 语义对齐，唯时机在动画后——见下）：
-    // ① 仅当自己是最后打开的浮层（栈空且无模态）——不抢下层抽屉/模态焦点；
-    // ② 用户未在关闭动画期间自行移焦（动画期面板仍可见可点，用户点到的新焦点
-    //    不得被拉回触发元素——modal 在关闭边沿同步归还所以无此窗口，drawer 动画长须判）；
-    // ③ no-mask 从未记录 previousFocus（不抢焦点语义对称），天然不归还
+    // 焦点归属守卫：焦点已在别处生效（上层浮层的陷阱/用户点击）且不在本层内 → 尊重现状
+    // 不归还（此时本层是被编程关闭的下层，归还反而抢上层焦点）；焦点在本层内或 body
+    // （本层刚隐藏失焦）→ 归还到打开前位置——关上层时 previousFocus 正是下层内/触发钮，
+    // 即想要的落点（review C2 同族）。曾用「栈空且无模态」对称守卫——popStack 后 topDrawer()
+    // 已是下层，方向性反了（终审 C2 实抓：关上层抽屉掉 body）。
+    // no-mask 从未记录 previousFocus（不抢焦点语义对称），天然不归还。
     const ae = document.activeElement
-    const userMovedFocus = ae !== null && ae !== document.body && !this.contains(ae)
-    if (topDrawer() === null && !hasVisibleModal() && !userMovedFocus) this.restoreFocus(this.previousFocus)
+    const focusOwnedElsewhere = !!ae && ae !== document.body && !this.contains(ae)
+    if (!focusOwnedElsewhere) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     this.wasOpen = false
     if (this.hasAttr('destroy-on-close')) this.replaceChildren()

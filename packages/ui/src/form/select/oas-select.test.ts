@@ -298,6 +298,31 @@ describe('OASSelect', () => {
     expect(changeDetail).toEqual({ value: '火龙果', option: { label: '火龙果', value: '火龙果' } })
   })
 
+  it('空态/加载态容器降级 group、allow-create 保持 listbox、有选项恢复 listbox（角色往返，终审 C1 钉住）', () => {
+    const roleOf = (el: OASSelect) => el.shadowRoot!.querySelector('[part="listbox"]')!.getAttribute('role')
+    // 真空态：无 option 子节点 → 容器 group（listbox 空触发 aria-required-children）
+    const empty = mount({ options: '[]' })
+    open(empty)
+    expect(roleOf(empty), '空态容器降级 group').toBe('group')
+    // 加载态：status 不是 option → 同样降级
+    const loading = mount({ loading: '' })
+    open(loading)
+    expect(roleOf(loading), '加载态容器降级 group').toBe('group')
+    // allow-create 空匹配：创建行是 role=option → 容器保持 listbox（降级会让 option 成孤儿，
+    // 触 axe aria-required-parent critical）
+    const create = mount({ 'allow-create': '', searchable: '' })
+    open(create)
+    const si = create.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    si.value = 'x'
+    si.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(roleOf(create), '创建行在场容器保持 listbox').toBe('listbox')
+    expect(create.shadowRoot!.querySelectorAll('.create-option[role="option"]').length).toBe(1)
+    // 有选项恢复 listbox
+    const withOptions = mount()
+    open(withOptions)
+    expect(roleOf(withOptions), '有选项恢复 listbox').toBe('listbox')
+  })
+
   it('allow-create：键盘 Enter 创建新选项', () => {
     const el = mount({ 'allow-create': '', searchable: '' })
     open(el)

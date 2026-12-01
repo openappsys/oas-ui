@@ -1212,7 +1212,9 @@ export class OASCombobox extends OASFormElement {
     // axe aria-input-field-name serious（交互态门禁虚拟 demo 实抓）
     vlist.setAttribute(
       'items-aria-label',
-      this.input?.getAttribute('aria-label')?.trim() || this.getAttr('placeholder', this.t('select.placeholder')),
+      this.input?.getAttribute('aria-label')?.trim() ||
+        this.getAttr('placeholder', '').trim() ||
+        this.t('select.placeholder'),
     )
     vlist.setAttribute('height', '240')
     vlist.setAttribute('item-height', String(this.virtualItemHeight()))

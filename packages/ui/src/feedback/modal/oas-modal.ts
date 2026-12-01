@@ -1057,13 +1057,13 @@ export class OASModal extends OASElement {
    */
   private finishClose(): void {
     this.isOpen = false
-    // 焦点归还守卫（对齐 drawer onClosed 同款）：仍有其它可见浮层（模态/抽屉）时本层是
-    // 被编程关闭的下层——上层浮层的焦点陷阱会接管焦点，裸归还反而把焦点从上层抢回
-    // 触发元素（review C2 同族：drawer 曾因此掉层，modal 补齐）
-    const otherOverlayVisible =
-      [...document.querySelectorAll('oas-modal')].some((m) => m !== this && m.hasAttribute('visible')) ||
-      [...document.querySelectorAll('oas-drawer')].some((d) => d.hasAttribute('visible'))
-    if (!otherOverlayVisible) this.restoreFocus(this.previousFocus)
+    // 焦点归属守卫（drawer 同款）：焦点已在别处生效（上层浮层的陷阱/用户点击）且不在
+    // 本层内 → 尊重现状不归还（此时本层是被编程关闭的下层，归还反而把焦点从上层抢出）；
+    // 焦点在本层内或 body（本层刚隐藏失焦）→ 归还到打开前位置——关上层时 previousFocus
+    // 正是下层内的元素，即想要的落点（终审 C2 实抓：对称守卫会把关上层变成掉 body）
+    const ae = document.activeElement
+    const focusOwnedElsewhere = !!ae && ae !== document.body && !this.contains(ae)
+    if (!focusOwnedElsewhere) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     if (this.dragging) this.endDrag()
     const dialog = this.dialog

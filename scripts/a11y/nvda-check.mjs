@@ -2301,6 +2301,54 @@ async function main() {
         /无效|错误|invalid/i.test(zhFormFocus),
       `错误 ${zhFormSubmit.errors.length} 条「${zhFormSubmit.errors.join(' / ').slice(0, 120)}」，aria-invalid=${zhFormSubmit.invalidCount}，播报「${zhFormFocus}」`,
     )
+
+    // ㊴ select 虚拟模式：activedescendant 跨 shadow（指向 vlist shadow 内选项行）的 AT 播报实证——
+    // 终审 I3：ARIA IDREF 规范上不跨 shadow 解析，「目标存在」不等于「读屏能读到」；
+    // 此场景判定 activedescendant 播报是可用契约还是已知缺口
+    await open('/en/components/select.html')
+    const vsOpen = await page.evaluate(async () => {
+      const sel = [...document.querySelectorAll('oas-select')].find((el) => el.hasAttribute('virtual'))
+      const trigger = sel?.shadowRoot?.querySelector('.trigger')
+      if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+      trigger.click()
+      await new Promise((r) => setTimeout(r, 800))
+      return { found: true, expanded: trigger.getAttribute('aria-expanded') ?? null }
+    })
+    const vsTitle = await page.title()
+    await ensureForeground(vsTitle.includes('OAS-UI') ? vsTitle : 'OAS-UI')
+    const vsBefore = await command('reportCurrentFocus', 700)
+    const vsMoved = await page.evaluate(async () => {
+      const sel = [...document.querySelectorAll('oas-select')].find((el) => el.hasAttribute('virtual'))
+      const trigger = sel?.shadowRoot?.querySelector('.trigger')
+      if (!(trigger instanceof HTMLElement)) return { dispatched: false }
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 700))
+      const activeId = trigger.getAttribute('aria-activedescendant') ?? ''
+      const row = activeId
+        ? (sel.shadowRoot?.querySelector('oas-virtual-list')?.shadowRoot?.querySelector(`#${activeId}`) ?? null)
+        : null
+      return {
+        dispatched: true,
+        activeId,
+        rowText: row?.textContent?.trim() ?? '',
+        rowRole: row?.getAttribute('role') ?? null,
+      }
+    })
+    await page.waitForTimeout(400)
+    const vsSpeech = await command('reportCurrentFocus', 800)
+    record(
+      'select virtual：activedescendant 跨 shadow 的 AT 播报（I3 定性：可用契约 vs 已知缺口）',
+      vsOpen.found === true &&
+        vsOpen.expanded === 'true' &&
+        vsMoved.dispatched === true &&
+        vsMoved.activeId !== '' &&
+        vsMoved.rowText !== '' &&
+        vsMoved.rowRole === 'option' &&
+        vsSpeech !== vsBefore &&
+        vsSpeech.includes(vsMoved.rowText),
+      `展开后 ArrowDown：activedescendant=${vsMoved.activeId}「${vsMoved.rowText}」（role=${vsMoved.rowRole}），` +
+        `播报「${vsBefore}」→「${vsSpeech}」`,
+    )
   } finally {
     await browser.close()
     await nvda.stop()
