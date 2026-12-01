@@ -19,6 +19,19 @@ The audits cover the `wcag2a` / `wcag2aa` / `wcag21aa` rule sets: component page
 check the demo area (`.demo-block`), guide pages check the page body (`.vp-doc`,
 including prose, code blocks, and recipe demos).
 
+Two additional channels complement the static audits:
+
+- **Interactive-state audits**: static scans only see the default page state —
+  `interactive-a11y.spec` really clicks each demo (opening overlays, selecting,
+  triggering validation errors) and re-runs the same rules on the post-click DOM,
+  in both light and dark themes, with a three-tier perceptual-contrast hard gate
+  (<60/<45/<30 zero tolerance).
+- **Real screen reader (local opt-in)**: NVDA + Guidepup drive an actual screen
+  reader through 38 scripted scenarios (name/role/state announcements, dialog
+  focus trap and return, live regions, virtual-list activedescendant, etc.),
+  including zh-page spot checks of Chinese i18n aria-labels. CI runners have no
+  screen reader, so this channel does not run in CI.
+
 ## Keyboard flow regression matrix
 
 | Component                                   | Keyboard behavior                    | Role/ARIA                           |
