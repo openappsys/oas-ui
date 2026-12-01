@@ -37,10 +37,17 @@
  *   ⑫ loading  card aria-busy 同步宿主 + busy 加载态播报
  *   ⑬ form     空提交多错误：多条 .error-text[role=alert] + 错误文本断言性播报
  *   ⑭ nested-dialog 焦点在最上层对话框；Esc 关最上层后焦点回下层（不掉 body）
+ *   ⑮ notification 通知区域契约：role=region + aria-label + 文本（非 live region，日志参考）
+ *   ⑯ drawer   打开焦点入抽屉（✕）+ Tab/Shift+Tab 焦点循环不出抽屉
+ *   ⑰ upload   模拟上传进度：role=progressbar + aria-valuenow 递增 + 进度/百分比播报
+ *   ⑱ table    双击进单元格编辑：编辑器聚焦与名称播报；Esc 退出焦点回单元格
+ *   ⑲ pagination 翻页：aria-current 页码差分 + 新页码播报
+ *   ⑳ popover  initial-focus 焦点入面板内容；Esc 关闭后焦点回触发元素
  *
  * 播报读取有两种口径：命令式（reportCurrentFocus 等，绝大多数场景）与零命令直读
  * （lastSpokenPhrase——仅 live region 场景用：role=status/alert 插入即自动播报，
- * 发命令反而会覆盖 lastSpokenPhrase；⑨⑬ 属此类）。
+ * 发命令反而会覆盖 lastSpokenPhrase；⑨⑬ 属此类。⑮ notification 为 role=region 非
+ * live region，本就不自动播报，同走零命令日志口径仅作参考）。
  */
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
@@ -812,6 +819,347 @@ async function main() {
       document.querySelector('#nvda-nested-modal')?.remove()
       document.querySelector('#modal-basic')?.removeAttribute('visible')
     })
+
+    // ⑮ notification：通知区域契约。实现为 role="region" + aria-label（oas-notification
+    // [part="box"]），不是 message 的 role=status live region——插入不会自动播报，所以硬断言
+    // 落在 DOM 契约（区域角色/可访问名/标题文本），NVDA 日志按 ⑨ 的零命令口径只作参考。
+    // 用固定标题文本锁定本次触发实例（页面上无声明式 oas-notification demo，实例只来自本次触发）
+    await open('/en/components/notification.html')
+    const notifTitle = await page.title()
+    // 触发前重激活前台（与 ⑨ 同理：被抢焦点时 NVDA 读不到浏览器）
+    await ensureForeground(notifTitle.includes('OAS-UI') ? notifTitle : 'OAS-UI')
+    const notifMark = await logMark()
+    const notifProbe = await page.evaluate(async () => {
+      const btn = [...document.querySelectorAll('oas-button')].find((b) => b.textContent?.trim() === 'Info')
+      const apiReady = typeof window.notification?.info === 'function'
+      if (btn instanceof HTMLElement) btn.click()
+      else window.notification?.info?.({ title: 'Info notification', description: 'This is a regular notification' })
+      await new Promise((r) => setTimeout(r, 900))
+      const hit = [...document.querySelectorAll('oas-notification')].find((el) =>
+        el.shadowRoot?.querySelector('[part="box"]')?.textContent?.includes('Info notification'),
+      )
+      const box = hit?.shadowRoot?.querySelector('[part="box"]')
+      return {
+        btnFound: btn instanceof HTMLElement,
+        apiReady,
+        boxRole: box?.getAttribute('role') ?? null,
+        boxLabel: box?.getAttribute('aria-label') ?? null,
+        boxText: box?.textContent?.trim() ?? '',
+      }
+    })
+    await page.waitForTimeout(800)
+    const notifSpeech = await logSince(notifMark)
+    record(
+      'notification：通知区域契约（role=region + aria-label + 文本）',
+      notifProbe.boxRole === 'region' &&
+        (notifProbe.boxLabel ?? '') !== '' &&
+        notifProbe.boxText.includes('Info notification'),
+      `触发=${notifProbe.btnFound ? 'demo 按钮' : 'API 兜底'}（API 就绪=${notifProbe.apiReady}），` +
+        `DOM box role=${notifProbe.boxRole}、aria-label「${notifProbe.boxLabel}」、文本「${notifProbe.boxText}」，` +
+        `NVDA 日志「${notifSpeech || '（region 非 live region，本环境不自动播报）'}」`,
+    )
+
+    // ⑯ drawer：焦点陷阱。打开后 focusInitial 默认落 ✕（[part="close"]），Tab 在末位可聚焦
+    // 元素（[part="ok"]）上循环回首位、Shift+Tab 反向循环，全程 document.activeElement 恒为
+    // 抽屉宿主（焦点不出抽屉）。合成 Tab keydown 走组件 document 级陷阱监听（同 ⑪ 的合成
+    // 按键口径）；#drawer-right 带默认 footer（cancel/ok），可聚焦元素为 close/cancel/ok 三个
+    await open('/en/components/drawer.html')
+    const drawerOpen = await page.evaluate(async () => {
+      const d = document.getElementById('drawer-right')
+      if (!(d instanceof HTMLElement)) return { found: false }
+      d.setAttribute('visible', '')
+      await new Promise((r) => setTimeout(r, 1200))
+      const panel = d.shadowRoot?.querySelector('.panel')
+      return {
+        found: true,
+        visible: d.hasAttribute('visible'),
+        active: document.activeElement?.tagName ?? null,
+        shadowActivePart: d.shadowRoot?.activeElement?.getAttribute('part') ?? null,
+        role: panel?.getAttribute('role') ?? null,
+        ariaModal: panel?.getAttribute('aria-modal') ?? null,
+      }
+    })
+    const drawerTitle = await page.title()
+    await ensureForeground(drawerTitle.includes('OAS-UI') ? drawerTitle : 'OAS-UI')
+    const drawerFocus = await command('reportCurrentFocus', 800)
+    const drawerTrap = await page.evaluate(async () => {
+      const d = document.getElementById('drawer-right')
+      const sr = d?.shadowRoot
+      const ok = sr?.querySelector('[part="ok"]')
+      const close = sr?.querySelector('[part="close"]')
+      if (!(ok instanceof HTMLElement) || !(close instanceof HTMLElement)) return { ready: false }
+      ok.focus()
+      await new Promise((r) => setTimeout(r, 200))
+      const onLast = sr.activeElement === ok
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 200))
+      const tabWrapsToFirst = sr.activeElement === close
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, shiftKey: true }),
+      )
+      await new Promise((r) => setTimeout(r, 200))
+      const shiftTabWrapsToLast = sr.activeElement === ok
+      return {
+        ready: true,
+        onLast,
+        tabWrapsToFirst,
+        shiftTabWrapsToLast,
+        active: document.activeElement?.tagName ?? null,
+      }
+    })
+    record(
+      'drawer：打开焦点入抽屉 + Tab/Shift+Tab 循环不出抽屉',
+      drawerOpen.found === true &&
+        drawerOpen.visible === true &&
+        drawerOpen.role === 'dialog' &&
+        drawerOpen.ariaModal === 'true' &&
+        drawerOpen.active === 'OAS-DRAWER' &&
+        drawerOpen.shadowActivePart === 'close' &&
+        /按钮|button/i.test(drawerFocus) &&
+        drawerTrap.ready === true &&
+        drawerTrap.onLast === true &&
+        drawerTrap.tabWrapsToFirst === true &&
+        drawerTrap.shiftTabWrapsToLast === true &&
+        drawerTrap.active === 'OAS-DRAWER',
+      `打开后 activeElement=${drawerOpen.active}、shadow 焦点 part=${drawerOpen.shadowActivePart}，` +
+        `panel role=${drawerOpen.role}/aria-modal=${drawerOpen.ariaModal}，播报「${drawerFocus}」；` +
+        `循环：末位就位=${drawerTrap.onLast}、Tab→首位=${drawerTrap.tabWrapsToFirst}、` +
+        `Shift+Tab→末位=${drawerTrap.shiftTabWrapsToLast}、全程 activeElement=${drawerTrap.active}`,
+    )
+
+    // ⑰ upload：模拟上传进度感知。#upload-drag（auto-upload）经 files property + startUpload()
+    // 触发内置模拟通道（无 action/custom-request 时 +20%/120ms）；进度复用 oas-progress
+    // （[role="progressbar"] + aria-valuenow）。renderList 每拍重建进度元素，采样必须重新查询；
+    // 播报阶段给 progressbar 补 tabindex=-1 落焦（同 ⑫ 的非交互元素聚焦口径，不进 Tab 序）
+    await open('/en/components/upload.html')
+    const uploadProg = await page.evaluate(async () => {
+      const el = document.getElementById('upload-drag')
+      if (!(el instanceof HTMLElement)) return { found: false }
+      const readNow = () =>
+        el.shadowRoot
+          ?.querySelector('oas-progress')
+          ?.shadowRoot?.querySelector('[role="progressbar"]')
+          ?.getAttribute('aria-valuenow') ?? null
+      el.files = [new File(['oas nvda progress probe '.repeat(64)], 'nvda-progress.txt', { type: 'text/plain' })]
+      el.startUpload()
+      await new Promise((r) => setTimeout(r, 200))
+      const v1 = readNow()
+      await new Promise((r) => setTimeout(r, 260))
+      const v2 = readNow()
+      return { found: true, v1, v2 }
+    })
+    await page.waitForTimeout(900)
+    const uploadDone = await page.evaluate(async () => {
+      const el = document.getElementById('upload-drag')
+      const bar = el?.shadowRoot?.querySelector('oas-progress')?.shadowRoot?.querySelector('[role="progressbar"]')
+      if (!(bar instanceof HTMLElement)) return { done: false, finalNow: null, focused: null }
+      const finalNow = bar.getAttribute('aria-valuenow')
+      bar.setAttribute('tabindex', '-1')
+      bar.focus()
+      await new Promise((r) => setTimeout(r, 300))
+      return { done: true, finalNow, focused: document.activeElement?.tagName ?? null }
+    })
+    const uploadTitle = await page.title()
+    await ensureForeground(uploadTitle.includes('OAS-UI') ? uploadTitle : 'OAS-UI')
+    const uploadFocus = await command('reportCurrentFocus', 800)
+    record(
+      'upload：模拟上传进度（role=progressbar + aria-valuenow 递增 + 进度播报）',
+      uploadProg.found === true &&
+        uploadProg.v1 !== null &&
+        uploadProg.v2 !== null &&
+        Number(uploadProg.v2) > Number(uploadProg.v1) &&
+        uploadDone.done === true &&
+        uploadDone.focused === 'OAS-UPLOAD' &&
+        /progress|进度|進度|percent|百分之|%/i.test(uploadFocus),
+      `aria-valuenow 采样 ${uploadProg.v1}→${uploadProg.v2}（完成态=${uploadDone.finalNow}），` +
+        `聚焦=${uploadDone.focused}，播报「${uploadFocus}」`,
+    )
+
+    // ⑱ table：单元格编辑。#table-edit（editable）双击进编辑：td[data-editing] + 编辑器
+    // input.cell-editor 聚焦（aria-label 含列名/行键）；Esc 取消后焦点回单元格（td tabindex=0）。
+    // 双击走组件的手工判定委托（同行同列 500ms 内两击，首击可能触发行重建），合成两次
+    // click 且间中重查活节点即达真实双击链路
+    await open('/en/components/table.html')
+    const tableEdit = await page.evaluate(async () => {
+      const t = document.getElementById('table-edit')
+      const findCell = () =>
+        t?.shadowRoot?.querySelector('tr[data-key="Alice"] td.editable-cell[data-col="name"]') ??
+        t?.shadowRoot?.querySelector('td.editable-cell')
+      const td = findCell()
+      if (!(td instanceof HTMLElement)) return { found: false }
+      td.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 120))
+      const td2 = findCell()
+      if (!(td2 instanceof HTMLElement)) return { found: false }
+      td2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 500))
+      const editingTd = t.shadowRoot?.querySelector('td[data-editing="true"]')
+      const editor = editingTd?.querySelector('input.cell-editor')
+      return {
+        found: true,
+        editing: editingTd instanceof HTMLElement,
+        editorFocused: editor instanceof HTMLElement && t.shadowRoot?.activeElement === editor,
+        editorLabel: editor?.getAttribute('aria-label') ?? null,
+        active: document.activeElement?.tagName ?? null,
+      }
+    })
+    const tableTitle = await page.title()
+    await ensureForeground(tableTitle.includes('OAS-UI') ? tableTitle : 'OAS-UI')
+    const tableEditFocus = await command('reportCurrentFocus', 800)
+    const tableEditEsc = await page.evaluate(async () => {
+      const t = document.getElementById('table-edit')
+      const editor = t?.shadowRoot?.querySelector('td[data-editing="true"] input.cell-editor')
+      if (!(editor instanceof HTMLElement)) return { ready: false }
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 500))
+      const shadowActive = t.shadowRoot?.activeElement
+      return {
+        ready: true,
+        editingGone: (t.shadowRoot?.querySelector('td[data-editing="true"]') ?? null) === null,
+        backOnCell: shadowActive instanceof HTMLElement && shadowActive.classList.contains('editable-cell'),
+        active: document.activeElement?.tagName ?? null,
+      }
+    })
+    record(
+      'table：双击进单元格编辑（编辑器聚焦 + 名称播报），Esc 退出焦点回单元格',
+      tableEdit.found === true &&
+        tableEdit.editing === true &&
+        tableEdit.editorFocused === true &&
+        (tableEdit.editorLabel ?? '').includes('Name') &&
+        tableEdit.active === 'OAS-TABLE' &&
+        /edit|编辑|編輯/i.test(tableEditFocus) &&
+        tableEditEsc.ready === true &&
+        tableEditEsc.editingGone === true &&
+        tableEditEsc.backOnCell === true &&
+        tableEditEsc.active === 'OAS-TABLE',
+      `编辑态 td=${tableEdit.editing}、编辑器聚焦=${tableEdit.editorFocused}、aria-label「${tableEdit.editorLabel}」，` +
+        `播报「${tableEditFocus}」；Esc 后编辑态清除=${tableEditEsc.editingGone}、焦点回单元格=${tableEditEsc.backOnCell}` +
+        `（activeElement=${tableEditEsc.active}）`,
+    )
+
+    // ⑲ pagination：翻页。#pagination-demo（total=85/page-size=10/current=1）点下一页——
+    // DOM 先证 aria-current 与 aria-label 页码差分（update() 重建按钮，必须重新查询再聚焦），
+    // 播报再证新页码被读（aria-label「Page 2」/「第 2 页」）
+    await open('/en/components/pagination.html')
+    const pgBefore = await page.evaluate(async () => {
+      const pg = document.getElementById('pagination-demo')
+      const cur = pg?.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
+      if (!(pg instanceof HTMLElement) || !(cur instanceof HTMLElement)) return { found: false }
+      return {
+        found: true,
+        current: pg.getAttribute('current'),
+        currentText: cur.textContent?.trim() ?? '',
+        currentLabel: cur.getAttribute('aria-label') ?? '',
+      }
+    })
+    const pgAfter = await page.evaluate(async () => {
+      const pg = document.getElementById('pagination-demo')
+      const next = pg?.shadowRoot?.querySelector('[part="next"]')
+      if (!(pg instanceof HTMLElement) || !(next instanceof HTMLElement)) return { clicked: false }
+      next.click()
+      await new Promise((r) => setTimeout(r, 600))
+      // update() 重建页码按钮：aria-current 与焦点目标都重新查询（旧引用已脱离 DOM）
+      const cur = pg.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
+      if (cur instanceof HTMLElement) cur.focus()
+      await new Promise((r) => setTimeout(r, 300))
+      return {
+        clicked: true,
+        current: pg.getAttribute('current'),
+        currentText: cur?.textContent?.trim() ?? '',
+        currentLabel: cur?.getAttribute('aria-label') ?? '',
+        focused: document.activeElement?.tagName ?? null,
+        infoText: document.getElementById('pagination-demo-info')?.textContent?.trim() ?? '',
+      }
+    })
+    const pgTitle = await page.title()
+    await ensureForeground(pgTitle.includes('OAS-UI') ? pgTitle : 'OAS-UI')
+    const pgFocus = await command('reportCurrentFocus', 800)
+    record(
+      'pagination：翻页（aria-current 页码差分 + 新页码播报）',
+      pgBefore.found === true &&
+        pgBefore.current === '1' &&
+        pgBefore.currentText === '1' &&
+        (pgBefore.currentLabel ?? '').includes('1') &&
+        pgAfter.clicked === true &&
+        pgAfter.current === '2' &&
+        pgAfter.currentText === '2' &&
+        (pgAfter.currentLabel ?? '').includes('2') &&
+        pgAfter.focused === 'OAS-PAGINATION' &&
+        /page|页|頁/i.test(pgFocus) &&
+        pgFocus.includes('2'),
+      `aria-current 页 ${pgBefore.currentText}→${pgAfter.currentText}（current 属性 ${pgBefore.current}→${pgAfter.current}），` +
+        `aria-label「${pgBefore.currentLabel}」→「${pgAfter.currentLabel}」，demo 反馈「${pgAfter.infoText}」，` +
+        `聚焦=${pgAfter.focused}，播报「${pgFocus}」`,
+    )
+
+    // ⑳ popover：焦点与关闭归还。用 initial-focus demo（focus-on-open + initial-focus=
+    // "#pop-focus-name"）：打开后焦点必须进入面板内容（oas-input 内层输入框），播报读到
+    // 输入框角色/名称即证焦点落在 popover 内容里；Esc（文档级合成 keydown，同 ⑭ 链路）
+    // 关闭后焦点必须回触发元素（dialog 焦点返回契约）
+    await open('/en/components/popover.html')
+    const popSetup = await page.evaluate(async () => {
+      const input = document.getElementById('pop-focus-name')
+      const pop = input?.closest('oas-popover')
+      const btn = pop?.querySelector('oas-button')?.shadowRoot?.querySelector('button')
+      if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { found: false }
+      pop.setAttribute('data-nvda-pop', '')
+      btn.focus()
+      await new Promise((r) => setTimeout(r, 300))
+      return { found: true, focused: document.activeElement?.tagName ?? null }
+    })
+    const popTriggerFocus = await command('reportCurrentFocus', 700)
+    const popOpen = await page.evaluate(async () => {
+      const pop = document.querySelector('oas-popover[data-nvda-pop]')
+      const btn = pop?.querySelector('oas-button')?.shadowRoot?.querySelector('button')
+      if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { clicked: false }
+      btn.click()
+      await new Promise((r) => setTimeout(r, 900))
+      const panel = pop.shadowRoot?.querySelector('.panel')
+      return {
+        clicked: true,
+        open: pop.hasAttribute('open'),
+        ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
+        role: panel?.getAttribute('role') ?? null,
+        title: panel?.querySelector('.title-text')?.textContent?.trim() ?? '',
+        active: document.activeElement?.tagName ?? null,
+        activeId: document.activeElement?.id ?? null,
+      }
+    })
+    const popOpenFocus = await command('reportCurrentFocus', 800)
+    const popClosed = await page.evaluate(async () => {
+      const pop = document.querySelector('oas-popover[data-nvda-pop]')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 800))
+      const panel = pop?.shadowRoot?.querySelector('.panel')
+      const active = document.activeElement
+      return {
+        open: pop?.hasAttribute('open') ?? null,
+        ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
+        active: active?.tagName ?? null,
+        activeIsTrigger: active?.tagName === 'OAS-BUTTON' && (pop?.contains(active) ?? false),
+      }
+    })
+    record(
+      'popover：initial-focus 焦点入面板内容，Esc 关闭焦点回触发元素',
+      popSetup.found === true &&
+        popSetup.focused === 'OAS-BUTTON' &&
+        /按钮|button/i.test(popTriggerFocus) &&
+        popOpen.clicked === true &&
+        popOpen.open === true &&
+        popOpen.ariaHidden === 'false' &&
+        popOpen.role === 'dialog' &&
+        popOpen.title.includes('Initial focus') &&
+        popOpen.active === 'OAS-INPUT' &&
+        popOpen.activeId === 'pop-focus-name' &&
+        /edit|编辑|編輯|输入|輸入/i.test(popOpenFocus) &&
+        popClosed.open === false &&
+        popClosed.ariaHidden === 'true' &&
+        popClosed.activeIsTrigger === true,
+      `触发器播报「${popTriggerFocus}」；打开后 open=${popOpen.open}、aria-hidden=${popOpen.ariaHidden}、` +
+        `role=${popOpen.role}、标题「${popOpen.title}」、activeElement=${popOpen.active}#${popOpen.activeId}，` +
+        `播报「${popOpenFocus}」；Esc 后 open=${popClosed.open}、aria-hidden=${popClosed.ariaHidden}、` +
+        `activeElement=${popClosed.active}（回触发器=${popClosed.activeIsTrigger}）`,
+    )
   } finally {
     await browser.close()
     await nvda.stop()

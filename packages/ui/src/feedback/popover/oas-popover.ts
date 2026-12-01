@@ -1271,7 +1271,34 @@ export class OASPopover extends OASElement {
       return
     }
     if (this.hasAttr('virtual')) return
-    ;(this.anchor as HTMLElement | null)?.focus()
+    this.focusAnchor()
+  }
+
+  /**
+   * 焦点归还到触发元素：触发元素是不可聚焦的自定义元素宿主（如 oas-button，无 tabindex、
+   * focus() 为 no-op）时，退化到其 shadow 内第一个可见可聚焦控件——否则 Esc 关闭后焦点掉 body
+   * （NVDA 实测：popover 从 oas-button 打开，Esc 后 activeElement=BODY）。
+   */
+  private focusAnchor(): void {
+    const anchor = this.anchor as HTMLElement | null
+    if (!anchor) return
+    anchor.focus()
+    const landed = document.activeElement
+    if (landed === anchor || (landed instanceof Node && anchor.contains(landed))) return
+    const inner = this.firstVisibleFocusable(anchor.shadowRoot)
+    inner?.focus()
+  }
+
+  /** shadow 内第一个真正可聚焦的控件：排除 disabled/hidden 属性与 CSS 隐藏（display:none 聚焦无效） */
+  private firstVisibleFocusable(root: ShadowRoot | null): HTMLElement | null {
+    if (!root) return null
+    const candidates = root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]):not([hidden]), [href], input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])',
+    )
+    for (const el of candidates) {
+      if (el.offsetParent !== null || el.getClientRects().length > 0) return el
+    }
+    return null
   }
 
   /** P1 触发元素 ARIA 关联三时机（绑定/开/关）：haspopup + expanded（随面板实际可见态）+ controls（面板 id）。
