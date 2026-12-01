@@ -219,6 +219,19 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：axe 418/418 页面通过 + 基线重生成零新增违规；对比度硬闸零命中；NVDA 5/5 场景通过；zh/en 无障碍说明页同步。
 
+## 未发布：文档站骨架吃狗粮 + 静态站点未升级态退化壳（issue #2 发现性/自用承诺）
+
+**背景**：issue #2 要求「能用自己组件的就尽可能用」。文档站演示块 `DemoBlock` 一直是手写 div + CSS，属平行实现；直接换成 `oas-card` 又暴露两个真实产品缺口——① 静态产物首屏的自定义元素处于 `:not(:defined)`，没有外壳样式；② 卡片 body 的默认内边距/字号会与演示块自己的分区叠加。
+
+**交付**：
+
+- **`@oas-ui/theme/fallback.css`（opt-in，新增出口）**：用规范内的 `:not(:defined)` 给容器上基础外壳（底色/描边/圆角与组件 `:host` 同一批语义 token），零运行时、零行为变更，升级前后不跳变；当前覆盖 `oas-card`（文档站骨架容器），配 `fallback.test.ts` 守住「只许 `:not(:defined)`、只许 token、必须补 `hidden` / `borderless` 属性态」。
+- **文档站 DemoBlock 改用 `oas-card`**：外壳由卡片提供，演示块保留 head / body / code 分区与折叠交互；通过 `oas-card::part(body)` 把卡片 body 的内边距与继承字号归零/还原，避免重复留白；文档站引入 fallback.css 消除首屏闪烁。
+
+**不做（另立专项）**：DSD（Declarative Shadow DOM）预渲染。它是该问题的终局方案（组件核心支持复用已有 `shadowRoot` + 构建管线产出 DSD），但属架构级改造，本批不承担；触发条件：静态站点消费方出现真实首屏体验诉求或组件核心开始支持 DSD 接管。
+
+**验收**：浅色/暗色 × 展开/收起 四态截图核对；`fallback.test.ts` 3 项通过；全站视觉基线对比无意外差异；zh/en 卡片文档补「静态站点首屏」小节。
+
 ## 未发布：card 语义状态变体（issue #2 用户反馈）
 
 **背景**：基础容器缺 success/warning/danger 语义变体（用户眼中「basic」能力）；alert/button/tag 均有语义 `type`，card 只有 `variant="borderless"` 结构变体。
