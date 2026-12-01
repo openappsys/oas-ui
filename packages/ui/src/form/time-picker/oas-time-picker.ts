@@ -358,6 +358,12 @@ const VALID_PLACEMENTS: readonly Placement[] = [
 const VALID_SIZES = ['small', 'medium', 'large'] as const
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
+/**
+ * 面板 id：combobox 的 `aria-controls` 目标（展开态必填，axe aria-required-attr）。
+ * 常量即可——id 在 shadow 根内作用域隔离；面板常驻 DOM（只被 class 收起），引用不悬空。
+ */
+const DROPDOWN_ID = 'oas-time-picker-dropdown'
+
 function pad(v: number): string {
   return String(v).padStart(2, '0')
 }
@@ -539,7 +545,7 @@ export class OASTimePicker extends OASFormElement {
       <style>${STYLE}</style>
       <div class="picker" part="picker">
         <input class="trigger" part="trigger" type="text" role="combobox"
-          aria-haspopup="listbox" aria-expanded="false" autocomplete="off" spellcheck="false" />
+          aria-haspopup="listbox" aria-expanded="false" aria-controls="${DROPDOWN_ID}" autocomplete="off" spellcheck="false" />
         <button class="clear-btn" part="clear" type="button" hidden aria-label="">
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
             <path d="M4 4 L12 12 M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -549,7 +555,7 @@ export class OASTimePicker extends OASFormElement {
           <path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <oas-bottom-sheet part="sheet" passive>
-          <div class="dropdown" part="dropdown">
+          <div class="dropdown" part="dropdown" id="${DROPDOWN_ID}">
             <div class="presets" part="presets" hidden></div>
             <div class="columns" part="columns"></div>
             <div class="footer">
@@ -566,6 +572,9 @@ export class OASTimePicker extends OASFormElement {
     this.triggerEl = this.shadow.querySelector<HTMLInputElement>('[part="trigger"]')
     this.dropdown = this.shadow.querySelector<HTMLElement>('[part="dropdown"]')
     this.columnsEl = this.shadow.querySelector<HTMLElement>('[part="columns"]')
+    // 面板可达性锚点（幂等补齐）：水合接管旧快照时模板不重建，id/aria-controls 由这里兜底
+    this.dropdown?.setAttribute('id', DROPDOWN_ID)
+    this.triggerEl?.setAttribute('aria-controls', DROPDOWN_ID)
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
     this.sheetEl?.addEventListener('oas-close', () => this.requestOpen(false))
