@@ -8,6 +8,8 @@
     },
     {
       "name": "placeholder",
+      "type": "string",
+      "default": "",
       "observed": true
     },
     {

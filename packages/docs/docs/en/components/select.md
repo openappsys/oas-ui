@@ -772,7 +772,7 @@ onMounted(() => {
 | `name` | Form field name (key for native FormData submission; also the key of same-name multiple entries in multiple mode; the browser skips submission when name is absent) | `string` | — |
 | `open` | Controlled open: attribute present = open, removed = closed; host gestures only fire oas-open-change (no forced write-back) | `boolean \| string` | `false` |
 | `options` | Options, JSON array `[{ label, value, disabled?, group?, icon?, dot?, avatarText? }]` (group is the group title; icon is an @oas-ui/icons registry name; dot is an option color dot, avatarText is mini avatar text rendered by its first character; leading slot priority dot > avatarText > icon) | `Option[] \| string` | `[]` |
-| `placeholder` | Placeholder text | — | — |
+| `placeholder` | Placeholder text | `string` | — |
 | `placement` | Dropdown direction: `auto` (default, bottom-first with flip) / `top` / `bottom` (forced, no flip) | `string` | `auto` |
 | `readonly` | Read-only: focusable and copyable, no dropdown, value immutable (clear/remove buttons hidden) | `boolean` | — |
 | `remote` | Remote search: no local filtering, typing dispatches `oas-input` for the host to request | `boolean` | — |
