@@ -533,3 +533,64 @@ test('drawer no-mask：遮罩不渲染、点击外部关闭（source=mask 取消
   const got = await page.evaluate(() => (window as any).__nmSources)
   expect(got, '外部点击沿用 mask 取消语义').toEqual(['mask', 'mask'])
 })
+
+test('drawer 焦点归还叠加守卫：上层模态在场时关闭下层抽屉不得抢焦点（Esc 归还契约的边界）', async ({ page }) => {
+  await page.goto('/components/drawer.html', { waitUntil: 'networkidle' })
+  await up(page, 'oas-button')
+  // 场景：聚焦触发钮 → 开抽屉（previousFocus=触发钮）→ 其上开模态（焦点进模态）→
+  // 关抽屉 → 焦点必须留在模态内（栈顶模态在场，抽屉关闭不得把焦点拉回触发钮）。
+  // 回归：onClosed 曾有无守卫的 restoreFocus（review C2 实抓），把焦点从模态抢到触发钮。
+  await page.evaluate(() => {
+    const trigger = [...document.querySelectorAll('oas-button')].find((b) => (b.textContent ?? '').includes('顶部抽屉'))
+    const inner = trigger?.shadowRoot?.querySelector('button')
+    if (inner instanceof HTMLElement) inner.focus()
+    inner?.click()
+  })
+  await page.waitForFunction(
+    () => [...document.querySelectorAll('oas-drawer')].some((d) => d.hasAttribute('visible')),
+    null,
+    { timeout: 5000 },
+  )
+  // drawer 页无现成模态：程序化创建（先挂载渲染完成再开——首帧 update 与 startOpen 有先后，
+  // 边挂边开会让初始聚焦落空，焦点留在抽屉）
+  await page.evaluate(() => {
+    const modal = document.createElement('oas-modal')
+    modal.id = 'drawer-review-modal'
+    modal.innerHTML =
+      '<div slot="title">叠加模态</div><p>内容</p><button slot="footer" id="drm-ok" type="button">知道了</button>'
+    document.body.appendChild(modal)
+    // 无 ok/cancel/✕ 的精简模态初始聚焦需显式指定（focusInitial 链尾回退 null）；
+    // 指向原生 button——oas-button 宿主 focus() 为 no-op（本批三类焦点归还同款教训）
+    modal.setAttribute('initial-focus', '#drm-ok')
+  })
+  await page.waitForTimeout(400)
+  await page.evaluate(() => document.querySelector('#drawer-review-modal')?.setAttribute('visible', ''))
+  await page.waitForFunction(() => document.querySelector('#drawer-review-modal')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  // modal 初始聚焦走 open 边沿（startOpen → focusInitial），留足动画/聚焦时延（对齐 NVDA ⑭ 的 1200ms）
+  await page.waitForTimeout(1200)
+  const inModalBefore = await page.evaluate(
+    () =>
+      (document.activeElement instanceof Element && !!document.activeElement.closest('#drawer-review-modal')) ||
+      document.activeElement?.tagName === 'OAS-MODAL',
+  )
+  expect(inModalBefore, '开模态后焦点在模态内').toBe(true)
+  // 编程关抽屉（动画 + onClosed 归还判定走完）
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll('oas-drawer')) d.removeAttribute('visible')
+  })
+  await page.waitForFunction(
+    () => ![...document.querySelectorAll('oas-drawer')].some((d) => d.hasAttribute('visible')),
+    null,
+    { timeout: 5000 },
+  )
+  await page.waitForTimeout(1600)
+  const focusAfter = await page.evaluate(() => ({
+    tag: document.activeElement?.tagName ?? '',
+    inModal:
+      (document.activeElement instanceof Element && !!document.activeElement.closest('#drawer-review-modal')) ||
+      document.activeElement?.tagName === 'OAS-MODAL',
+  }))
+  expect(focusAfter.inModal, '抽屉关闭后焦点留在模态内（不得被抽屉归还抢走）').toBe(true)
+})

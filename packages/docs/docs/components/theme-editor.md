@@ -114,7 +114,7 @@ description: 实时编辑 --oas-* 主题 token，编辑即时写入宿主 CSS �
   <oas-button size="small" onclick="teExportThemes()">导出双套 JSON</oas-button>
   <oas-button size="small" onclick="teImportThemes()">导入双套示例</oas-button>
   <oas-button size="small" onclick="teReset()">重置当前桶</oas-button>
-  <pre id="te-json" style="width: 100%; max-height: 320px; overflow: auto; margin: var(--oas-space-3) 0 0; padding: var(--oas-space-3); background: var(--oas-color-bg-hover); border-radius: var(--oas-radius-md); font-size: var(--oas-font-size-xs); line-height: 1.6">点击按钮查看结果</pre>
+  <pre id="te-json" tabindex="0" style="width: 100%; max-height: 320px; overflow: auto; margin: var(--oas-space-3) 0 0; padding: var(--oas-space-3); background: var(--oas-color-bg-hover); border-radius: var(--oas-radius-md); font-size: var(--oas-font-size-xs); line-height: 1.6">点击按钮查看结果</pre>
 </DemoBlock>
 
 <script setup>

@@ -69,11 +69,12 @@ const STYLE = `
 }
 .close {
   cursor: pointer;
-  opacity: 0.6;
   border: none;
   background: none;
   font-size: var(--oas-font-size-sm);
-  color: var(--oas-color-text-secondary);
+  /* 强次级色 + 全不透明：曾用 text-secondary 叠 opacity 0.6——合成后压底色感知分仅
+     45.6（白底）/33.8（暗底）<45 硬闸，close-icon 槽文字（axe 只评文本节点）实抓 */
+  color: var(--oas-color-text-secondary-strong);
 }
 .close:focus-visible {
   opacity: 1;
@@ -243,6 +244,7 @@ export class OASNotification extends OASElement {
     this.shadow.querySelector<HTMLSlotElement>('slot[name="content"]')?.addEventListener('slotchange', () => {
       this.syncDescription()
       this.syncDescriptionTabindex()
+      this.watchDescriptionResize()
     })
     this.shadow
       .querySelector<HTMLSlotElement>('slot[name="footer"]')
@@ -278,6 +280,7 @@ export class OASNotification extends OASElement {
     this.syncTitle()
     this.syncDescription()
     this.syncDescriptionTabindex()
+    this.watchDescriptionResize()
     this.syncFooter()
   }
 
@@ -408,13 +411,29 @@ export class OASNotification extends OASElement {
 
   /** 长内容滚动键盘可达（axe: scrollable-region-focusable）：内容区限高开启且真实溢出
    *  （scrollHeight > clientHeight）才设 tabindex="0"；未溢出不设——避免多余 Tab 停留点。
-   *  内容增减（slotchange/update/refresh）后重算。 */
+   *  内容增减（slotchange/update/refresh）后重算；尺寸变化（视口窄于限宽/字体晚到）经
+   *  ResizeObserver 重算——溢出结论随布局漂移，只挂三个时机会漏（review M1）。 */
   private syncDescriptionTabindex(): void {
     const desc = this.shadow.querySelector<HTMLElement>('[part="description"]')
     if (!desc) return
     const overflow = desc.classList.contains('scrollable') && desc.scrollHeight > desc.clientHeight
     if (overflow) desc.setAttribute('tabindex', '0')
     else desc.removeAttribute('tabindex')
+  }
+
+  /** 描述区尺寸观察（restamp 重挂）：溢出结论随视口/字体变化重算，锁 tabindex 同步 */
+  private descResizeObserver: ResizeObserver | null = null
+
+  private watchDescriptionResize(): void {
+    const desc = this.shadow.querySelector<HTMLElement>('[part="description"]')
+    if (!desc || typeof ResizeObserver === 'undefined') return
+    this.descResizeObserver?.disconnect()
+    this.descResizeObserver = new ResizeObserver(() => this.syncDescriptionTabindex())
+    this.descResizeObserver.observe(desc)
+    this.onCleanup(() => {
+      this.descResizeObserver?.disconnect()
+      this.descResizeObserver = null
+    })
   }
 
   /** footer 操作区：slot="footer" 有内容或命令式 footerNode 存在时显示 */
@@ -452,6 +471,8 @@ export class OASNotification extends OASElement {
     }
 
     this.syncDescription()
+    this.syncDescriptionTabindex()
+    this.watchDescriptionResize()
     this.syncFooter()
 
     // closable：默认 true，显式 "false" 隐藏；loading 态强制不可关

@@ -1956,6 +1956,25 @@ describe('caption-layout=dropdown（标题换月/年下拉，dob 远年快速跳
     expect(el.shadowRoot!.querySelectorAll('[part="caption-year"]').length).toBe(1)
     expect(el.shadowRoot!.querySelectorAll('.day').length).toBe(42)
   })
+
+  it('切月子面板不产出「无 row 子节点的 role=grid」（axe aria-required-children，单栏残留缺口）；切回日档恢复 grid 契约', () => {
+    const el = mount({ value: '2026-08-09' })
+    open(el)
+    // 日档：容器是带 row 子节点的 role=grid
+    const gridDays = el.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!
+    expect(gridDays.getAttribute('role')).toBe('grid')
+    expect(gridDays.querySelectorAll('[role="row"]').length).toBeGreaterThan(0)
+    // 点标题切到月面板：.months 无 row 子节点——容器不得挂 role=grid
+    el.shadowRoot!.querySelector<HTMLElement>('[part="title"]')!.click()
+    const gridMonths = el.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!
+    expect(gridMonths.querySelectorAll('.month-cell').length).toBe(12)
+    expect(gridMonths.getAttribute('role'), '月子面板容器不得挂 role=grid（无 row 子节点）').toBeNull()
+    // 选月切回日档：grid 契约恢复
+    ;(gridMonths.querySelector('.month-cell') as HTMLElement | null)?.click()
+    const gridBack = el.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!
+    expect(gridBack.getAttribute('role')).toBe('grid')
+    expect(gridBack.querySelectorAll('[role="row"]').length).toBeGreaterThan(0)
+  })
 })
 
 // ---- I4：清空按钮键盘可达（Tab 序 + 可读名称） ----

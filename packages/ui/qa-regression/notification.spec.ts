@@ -368,3 +368,42 @@ test('notification peek 栈触屏 tap 展开：点按栈容器切换 stack-peek-
     { timeout: 5000 },
   )
 })
+
+test('notification 长描述溢出时描述区键盘可达（scrollable-region-focusable 修复，真实溢出路径）', async ({ page }) => {
+  await page.goto('/components/notification.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForLoadState('networkidle')
+  await page.waitForFunction(() => typeof (window as any).notification !== 'undefined', null, { timeout: 10000 })
+  // 真实溢出路径：scrollable + 长描述 + 限高（非 Object.defineProperty 伪造度量——
+  // 单测已覆盖伪造通道；此处锁真机 scrollHeight > clientHeight → tabindex="0"）
+  const r = await page.evaluate(async () => {
+    const api = (window as any).notification
+    api.info({
+      title: '滚动可达回归',
+      description: '这是一段用于制造真实溢出的超长描述文本。'.repeat(30),
+      scrollable: true,
+      duration: 0,
+    })
+    await new Promise((res) => setTimeout(res, 600))
+    const el = [...document.querySelectorAll('oas-notification')].at(-1) as HTMLElement
+    const desc = el?.shadowRoot?.querySelector<HTMLElement>('[part="description"]')
+    return {
+      scrollable: desc?.classList.contains('scrollable') ?? false,
+      overflow: !!desc && desc.scrollHeight > desc.clientHeight,
+      tabindex: desc?.getAttribute('tabindex'),
+    }
+  })
+  expect(r.scrollable, 'scrollable 类在场').toBe(true)
+  expect(r.overflow, '描述区真实溢出（scrollHeight > clientHeight）').toBe(true)
+  expect(r.tabindex, '溢出时 tabindex=0（键盘可达）').toBe('0')
+  // 未溢出的普通通知不设（不多占 Tab 停靠点）
+  const plain = await page.evaluate(async () => {
+    const api = (window as any).notification
+    api.info({ title: '无溢出', description: '短描述', duration: 0 })
+    await new Promise((res) => setTimeout(res, 600))
+    const el = [...document.querySelectorAll('oas-notification')].at(-1) as HTMLElement
+    const desc = el?.shadowRoot?.querySelector<HTMLElement>('[part="description"]')
+    return { overflow: !!desc && desc.scrollHeight > desc.clientHeight, tabindex: desc?.getAttribute('tabindex') }
+  })
+  expect(plain.overflow, '短描述不溢出').toBe(false)
+  expect(plain.tabindex, '未溢出无 tabindex').toBeNull()
+})

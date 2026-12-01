@@ -114,7 +114,7 @@ Groups are collapsible via details/summary (open by default). The search box at 
   <oas-button size="small" onclick="teExportThemes()">Export both themes</oas-button>
   <oas-button size="small" onclick="teImportThemes()">Import both themes</oas-button>
   <oas-button size="small" onclick="teReset()">Reset current bucket</oas-button>
-  <pre id="te-json" style="width: 100%; max-height: 320px; overflow: auto; margin: var(--oas-space-3) 0 0; padding: var(--oas-space-3); background: var(--oas-color-bg-hover); border-radius: var(--oas-radius-md); font-size: var(--oas-font-size-xs); line-height: 1.6">Click a button to view the result</pre>
+  <pre id="te-json" tabindex="0" style="width: 100%; max-height: 320px; overflow: auto; margin: var(--oas-space-3) 0 0; padding: var(--oas-space-3); background: var(--oas-color-bg-hover); border-radius: var(--oas-radius-md); font-size: var(--oas-font-size-xs); line-height: 1.6">Click a button to view the result</pre>
 </DemoBlock>
 
 <script setup>
