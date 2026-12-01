@@ -211,6 +211,18 @@ description: 用于承载一组相关内容的信息容器。
   </div>
 </DemoBlock>
 
+## 静态站点首屏（未升级态退化壳）
+
+`oas-card` 是自定义元素：脚本注册前它处于 `:not(:defined)` 状态，浏览器只按内联元素渲染。SSG / SSG 产物或首屏较慢的站点，会出现「内容先裸奔、JS 跑完才变成卡片」的闪烁与布局跳动。
+
+按需引入退化壳样式即可消除（零运行时、零行为变更，升级前后视觉一致）：
+
+```ts
+import '@oas-ui/theme/fallback.css'
+```
+
+它只作用于 `:not(:defined)`，组件升级后自动失效；外壳的底色/描边/圆角与组件 `:host` 默认值同源（同一批语义 token），暗色主题自动跟随。
+
 ## 语义状态（type）
 
 `type="success | warning | danger | info"` 给卡片套一层语义面：语义色 6% 混底 + 语义色描边，随主题（light / dark / high-contrast）自动换值。用于表达结果状态——部署成功、库存告警、请求失败、变更提示等。缺省不设即中性卡片；与 `variant` / `density` / `orientation` / `selectable` 正交，可叠加（选中态描边优先于语义描边，交互态压过静态装饰）。非法值不生效，按中性卡处理。
