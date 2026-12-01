@@ -1111,7 +1111,7 @@ describe('OASCard', () => {
       await Promise.resolve()
       const link = el.shadowRoot!.querySelector('[part="link"]')!
       expect(link.tagName.toLowerCase(), '加 href 后重渲染为锚点').toBe('a')
-      expect(el.querySelector('#probe'), 'slot 内容在重渲染后保留').not.toBeNull()
+      if (!el.querySelector('#probe')) throw new Error('slot 内容在重渲染后丢失')
     })
 
     it('动态移除 href：<a> 重渲染为 <div> 容器', async () => {
@@ -1122,6 +1122,13 @@ describe('OASCard', () => {
       expect(el.shadowRoot!.querySelector('[part="link"]')!.tagName.toLowerCase(), '移除 href 后重渲染为容器').toBe(
         'div',
       )
+    })
+
+    it('href 为被拦截协议（javascript:）：退化为 <div> 容器且不渲染锚点（与 update 同走 safeUrl，不递归）', () => {
+      const el = mount({ href: 'javascript:window.__oas_xss=1' })
+      const link = el.shadowRoot!.querySelector('[part="link"]')!
+      expect(link.tagName.toLowerCase(), '拦截协议应退化为容器').toBe('div')
+      expect(el.shadowRoot!.querySelectorAll('a[href]').length, '不得残留带 href 的锚点').toBe(0)
     })
   })
 })
