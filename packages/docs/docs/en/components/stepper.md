@@ -12,13 +12,13 @@ Pass the steps array via `steps` (`{title, description?, icon?, disabled?, statu
 
 <DemoBlock title="Basic usage">
   <oas-stepper current="1" steps='[{"title":"Create order","description":"Fill in order details"},{"title":"Confirm payment","description":"Choose a payment method"},{"title":"Complete shipping","description":"Wait for delivery"}]'>
-    <oas-stepper-panel value="0">
+    <oas-stepper-panel value="0" id="step-demo-panel-0">
       <p style="color: var(--oas-color-text-secondary)">Step 1: fill in the shipping address and order details.</p>
     </oas-stepper-panel>
-    <oas-stepper-panel value="1">
+    <oas-stepper-panel value="1" id="step-demo-panel-1">
       <p style="color: var(--oas-color-text-secondary)">Step 2: choose a payment method.</p>
     </oas-stepper-panel>
-    <oas-stepper-panel value="2">
+    <oas-stepper-panel value="2" id="step-demo-panel-2">
       <p style="color: var(--oas-color-text-secondary)">Step 3: wait for the seller to ship and confirm receipt.</p>
     </oas-stepper-panel>
   </oas-stepper>

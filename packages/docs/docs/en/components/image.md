@@ -104,7 +104,7 @@ When the image fails to load, an "Image failed to load" placeholder is shown by 
 
 <DemoBlock title="Lazy-loading long list (loads image by image while scrolling)">
   <p class="image-cap">With <code>lazy</code>, an image only starts loading when it enters the viewport; pair it with <code>placeholder</code> to show a "Loading" placeholder. Scroll down the list and watch the placeholder → loaded transition (images already in the viewport load immediately).</p>
-  <div class="lazy-list" id="image-lazy-list">
+  <div class="lazy-list" id="image-lazy-list" tabindex="0">
     <oas-image lazy placeholder src="/assets/demo-wide-3.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjZjVjOTdmJy8+PC9zdmc+" alt="Lazy loading example"></oas-image>
   </div>
 </DemoBlock>

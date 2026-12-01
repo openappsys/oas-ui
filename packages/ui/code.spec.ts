@@ -14,13 +14,22 @@ test.describe.configure({ mode: 'parallel' })
 
 for (const page of PAGES) {
   test(`示例代码展示：${page}`, async ({ page: p }) => {
-    await p.goto(page, { waitUntil: 'domcontentloaded' })
+    // networkidle：等 Vue 水合完成——DemoBlock 三期起代码区 v-if 收起，展开依赖 toggle 的
+    // Vue 点击处理器；domcontentloaded 时水合未完成，点击空发（旧 v-show 时代码常在 DOM，
+    // 测试从未真正依赖 toggle 生效——三期后该竞态显形，editable 页实抓）
+    await p.goto(page, { waitUntil: 'networkidle' })
     await p.waitForSelector('.demo-block', { state: 'attached' })
     const blocks = p.locator('.demo-block')
     const count = await blocks.count()
     for (let i = 0; i < count; i++) {
       const block = blocks.nth(i)
-      await block.locator('.demo-block__toggle').click()
+      // 展开重试：水合边界上偶发首次点击未生效（aria-expanded 不翻转），重试到展开为止
+      await expect(async () => {
+        await block.locator('.demo-block__toggle').click()
+        await expect(block.locator('.demo-block__toggle')).toHaveAttribute('aria-expanded', 'true', {
+          timeout: 1000,
+        })
+      }).toPass({ timeout: 15_000 })
       // 代码块异步渲染：先 fallback（`.demo-block__code > pre`），Shiki 高亮完成后换成
       // `.demo-block__code-body`（template+script 两段、各含 <code>）。用「二选一状态」的容器定位，
       // 避免命中多个 code 触发 strict mode——快 server 下高亮更快完成，旧的 `.demo-block__code code`
