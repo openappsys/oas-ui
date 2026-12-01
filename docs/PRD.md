@@ -185,12 +185,12 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 - 深度 **1~10 级自适应**（级联 select 数 = 数据实际深度；两级就传两级）；超 10 级截断 + `devWarn` 一次
 - **值契约双 key 并存**（纯增量无 deprecation）：`province`/`city`/`district` 恒为路径**前三级**（≤3 级与旧行为逐字一致，旧消费者零感知）；新增 `regionPath: string[]` 完整路径；`oas-change`/`oas-submit` detail 同时携带两者；`value-format="code"` 时路径逐级输出编码
-- **环守卫**：`regions` property 通道可注入循环引用对象——setter 序列化失败忽略并告警，深度计算带 visited 守卫（不死循环/不栈溢出）
+- **环守卫（两道，均已测）**：`regions` property 通道可注入循环引用对象——① setter 侧 `JSON.stringify` 抛错即忽略并告警（公开 API 的第一道闸）；② 深度计算抽为 `regionDepthOf` 纯函数，祖先链visited 守卫使环边不贡献深度（自引用深度记 1），5 条单测覆盖自引用/互指/菱形共享/多分支取最大/空数组
 - 可访问名称：1~3 级沿用既有语义（province/city/district），≥4 级走 i18n `address.regionLevel` 插值（16 语言）
 
 **不做**：无上限（环引用/病理深度会打爆递归与级联 DOM；10 级已覆盖全球真实地址体系）。SSR：address 不在 SSR 白名单（renderToString 拒绝），N 级与 SSR 无关。
 
-**验收**：≤3 级零漂移（既有 27 测试全绿）+ 4 级真实逐级选择 e2e + 10 级截断/环守卫单测 + 双 key 一致性；zh/en 文档口径同步。
+**验收**：≤3 级零漂移（既有 27 测试全绿）+ 4 级真实逐级选择 e2e + 10 级截断/环守卫单测（`regionDepthOf` 纯函数 5 例：自引用/互指/菱形/多分支/空数组）+ 双 key 一致性；zh/en 文档口径同步。
 
 ## 未发布：基础表单能力三件（issue #2，v2.7.0）
 
