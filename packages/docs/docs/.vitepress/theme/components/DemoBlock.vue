@@ -5,7 +5,7 @@
       {{ show ? labels.hide : labels.show }}
     </button>
     <div ref="bodyEl" class="demo-block__body"><slot /></div>
-    <div v-show="show" class="demo-block__code">
+    <div v-if="show" slot="footer" class="demo-block__code">
       <div class="demo-block__code-head">
         <span>{{ labels.example }}</span>
         <button type="button" class="demo-block__copy" @click="copy">{{ labels.copy }}</button>
