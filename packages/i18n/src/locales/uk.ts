@@ -319,6 +319,7 @@ export const uk: LocaleMessages = {
   'compact.group': 'Компактна група',
   // loading (стан завантаження, спільний)
   'loading.loading': 'Завантаження…',
+  'loadingBar.progress': 'Прогрес завантаження',
   // calendar (календар)
   'calendar.today': 'Сьогодні',
   'calendar.prevMonth': 'Попередній місяць',

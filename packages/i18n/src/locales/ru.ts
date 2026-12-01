@@ -319,6 +319,7 @@ export const ru: LocaleMessages = {
   'compact.group': 'Компактная группа',
   // loading (состояние загрузки, общий фолбэк)
   'loading.loading': 'Загрузка…',
+  'loadingBar.progress': 'Прогресс загрузки',
   // calendar (календарь)
   'calendar.today': 'Сегодня',
   'calendar.prevMonth': 'Предыдущий месяц',

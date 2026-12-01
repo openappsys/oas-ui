@@ -193,6 +193,7 @@ onMounted(async () => {
 | --- | --- |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
+| `--oas-snackbar-link-color` | `var(--oas-color-primary)` |
 
 - `open` is controlled: only `oas-close` is dispatched on timeout and the host removes `open`; reusing one instance with a changed `message` does not restart the timer — close it first or create a new element.
 - At most 3 bars stack per direction (vertical, no overlap, newest at the edge); the oldest receives `oas-close` (`reason: evict`) when exceeded; `queue` switches to FIFO backfilling.

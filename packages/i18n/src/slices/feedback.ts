@@ -31,6 +31,7 @@ export const feedbackMessages: Partial<LocaleMessages> = {
   'popconfirm.cancel': '取消',
   'form.validationFailed': '校验未通过',
   'loading.loading': '加载中…',
+  'loadingBar.progress': '加载进度',
   'popover.close': '关闭',
   'ellipsis.expand': '展开',
   'ellipsis.collapse': '收起',

@@ -319,6 +319,7 @@ export const ja: LocaleMessages = {
   'compact.group': 'コンパクトグループ',
   // loading（読み込み状態、共通フォールバック）
   'loading.loading': '読み込み中…',
+  'loadingBar.progress': '読み込みの進捗',
   // calendar（カレンダー）
   'calendar.today': '今日',
   'calendar.prevMonth': '前の月',

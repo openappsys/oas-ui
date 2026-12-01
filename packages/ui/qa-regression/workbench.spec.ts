@@ -389,9 +389,12 @@ test('action-bar 选中态可见：active 在场时按钮内层真实着色（ac
     timeout: 5000,
   })
   const active = await innerColor()
-  // plain + active-tint=#e11d48：选中态文字应变成 tint 色（rgb(225, 29, 72)），与未选中不同。
-  // 回归：选择器曾写在内层 .btn 上（宿主属性不命中）→ 选中无任何视觉。
-  expect(active, '选中态按钮内层着色为 active-tint（用户可见）').toBe('rgb(225, 29, 72)')
+  // plain + active-tint=#e11d48：选中态文字走 tint 文字安全档派生（color-mix 30% tint 掺
+  // currentColor）——charcoal 表体派生浅玫瑰 rgb(243, 184, 197)，感知对比度 70.5（≥60 硬闸；
+  // 原纯红 #e11d48 压 ink 表体仅 28.01，axe 交互态审计抓出后修复）。
+  // 回归一：选择器曾写在内层 .btn 上（宿主属性不命中）→ 选中无任何视觉。
+  // 回归二：选中色必须是派生安全档而非纯 tint（对比度契约，不许改回低对比的红字）。
+  expect(active, '选中态按钮内层着色为派生安全档（用户可见）').toBe('rgb(243, 184, 197)')
   expect(active, '选中态与未选中态视觉不同').not.toBe(inactive)
 })
 

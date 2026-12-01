@@ -116,6 +116,37 @@ describe('notification 命令式 API', () => {
     expect(el.getAttribute('scrollable')).toBe('true')
   })
 
+  it('内容溢出（scrollHeight > clientHeight）时描述区设 tabindex="0"（axe: scrollable-region-focusable）', async () => {
+    notification.info({ title: 'x', description: '长内容' })
+    await Promise.resolve()
+    const el = document.body.querySelector('oas-notification')!
+    const desc = el.shadowRoot!.querySelector('[part="description"]') as HTMLElement
+    expect(desc.hasAttribute('tabindex'), 'happy-dom 默认 scrollHeight=0：不溢出不设').toBe(false)
+    Object.defineProperty(desc, 'scrollHeight', { value: 200, configurable: true })
+    Object.defineProperty(desc, 'clientHeight', { value: 80, configurable: true })
+    ;(el as unknown as { requestUpdate(): void }).requestUpdate()
+    expect(desc.getAttribute('tabindex'), '溢出后重算 → 键盘可达').toBe('0')
+  })
+
+  it('溢出消失后 tabindex 撤除；scrollable="false" 时溢出也不设（不留多余 Tab 停留点）', async () => {
+    notification.info({ title: 'x', description: '内容' })
+    await Promise.resolve()
+    const el = document.body.querySelector('oas-notification')!
+    const desc = el.shadowRoot!.querySelector('[part="description"]') as HTMLElement
+    const reqUpdate = () => (el as unknown as { requestUpdate(): void }).requestUpdate()
+    Object.defineProperty(desc, 'scrollHeight', { value: 200, configurable: true })
+    Object.defineProperty(desc, 'clientHeight', { value: 80, configurable: true })
+    reqUpdate()
+    expect(desc.getAttribute('tabindex')).toBe('0')
+    Object.defineProperty(desc, 'scrollHeight', { value: 80, configurable: true })
+    reqUpdate()
+    expect(desc.hasAttribute('tabindex'), '未溢出 → 撤除 tabindex').toBe(false)
+    el.setAttribute('scrollable', 'false')
+    Object.defineProperty(desc, 'scrollHeight', { value: 200, configurable: true })
+    reqUpdate()
+    expect(desc.hasAttribute('tabindex'), '限高关闭（scrollable=false）不滚动 → 不设').toBe(false)
+  })
+
   describe('title 吸收（消除宿主原生 tooltip）', () => {
     it('挂载后宿主不再残留 title 属性，标题照常渲染进标题区', async () => {
       notification.success({ title: '成功' })
