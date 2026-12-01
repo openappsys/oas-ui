@@ -271,6 +271,31 @@ describe('OASDrawer', () => {
     expect(el.shadowRoot!.activeElement).toBe(ok)
   })
 
+  it('关闭归还：来源是不可聚焦的自定义元素宿主时，退化到其 shadow 内可见控件（不掉 body）', () => {
+    // oas-button 这类宿主无 tabindex、focus() 为 no-op——裸 previousFocus.focus() 会丢到
+    // body（NVDA zh drawer 场景实抓）；与 oas-modal/popover 的 restoreFocus 同口径退化
+    class TestAnchor extends HTMLElement {
+      constructor() {
+        super()
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<button type="button" hidden>hidden</button><button type="button" id="vis">触发</button>'
+      }
+    }
+    if (!customElements.get('oas-drawer-test-anchor')) {
+      customElements.define('oas-drawer-test-anchor', TestAnchor)
+    }
+    const anchor = document.createElement('oas-drawer-test-anchor')
+    document.body.appendChild(anchor)
+    const inner = anchor.shadowRoot!.querySelector<HTMLElement>('#vis')!
+    inner.focus()
+    const el = mount({ visible: '' })
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    closeSync(el)
+    // happy-dom 将 shadow 内焦点 retarget 到宿主：归还落在宿主即证明 focus() 生效
+    expect(document.activeElement, '焦点归还到触发元素宿主（不掉 body）').toBe(anchor)
+    anchor.remove()
+  })
+
   it('打开时焦点移入面板，关闭后归还来源焦点', () => {
     const trigger = document.createElement('button')
     document.body.appendChild(trigger)
