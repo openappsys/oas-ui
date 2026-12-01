@@ -271,6 +271,23 @@ describe('OASDrawer', () => {
     expect(el.shadowRoot!.activeElement).toBe(ok)
   })
 
+  it('归还守卫②：关闭动画期间用户自行移焦，焦点不被拉回触发元素（review I-2 钉住）', () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const el = mount({ visible: '' })
+    endOpen(el)
+    // 用户在关闭动画期间点到别的元素（此时面板仍可见可点）
+    const other = document.createElement('button')
+    document.body.appendChild(other)
+    other.focus()
+    closeSync(el)
+    // 守卫①（栈空无模态）与守卫②（用户已移焦）必须同时成立才归还——删掉守卫②本用例即红
+    expect(document.activeElement, '用户已移焦：焦点不被抽屉归还抢回').toBe(other)
+    trigger.remove()
+    other.remove()
+  })
+
   it('关闭归还：来源是不可聚焦的自定义元素宿主时，退化到其 shadow 内可见控件（不掉 body）', () => {
     // oas-button 这类宿主无 tabindex、focus() 为 no-op——裸 previousFocus.focus() 会丢到
     // body（NVDA zh drawer 场景实抓）；与 oas-modal/popover 的 restoreFocus 同口径退化

@@ -64,7 +64,7 @@ const STYLE = `
    （把属性选择器写进内部按钮元素的写法永远不匹配，是选中态无视觉的经典翻车点，qa-regression 已固化）。 */
 :host([data-active]) .btn {
   background: var(--oas-action-bar-active-tint, var(--oas-color-primary));
-  color: var(--oas-color-text-on-primary);
+  color: var(--oas-action-bar-active-text, var(--oas-color-text-on-primary));
 }
 :host([data-active]) .btn:active {
   background: var(--oas-action-bar-active-tint, var(--oas-color-primary-active, var(--oas-color-primary)));
@@ -118,13 +118,13 @@ const STYLE = `
  * - `active-tint`：选中高亮色——11 预设名解析为 `--oas-preset-*`，任意 CSS 色值原样注入
  *   （如录音红 `#e11d48`）。选中文字不直接沿用 tint（宿主色值无对比度契约）：`plain` 选中态
  *   文字走 `--oas-action-bar-active-text`（缺省 = tint 30% 掺表体前景的文字安全档派生，
- *   保证压表体表面感知对比度 ≥60）；非 plain 选中态为实底 tint + on-primary 文字——on-primary
- *   是主题 token（亮表体白/暗表体近黑），只对「浅色 tint」成立；宿主给深色 tint（如录音红）
- *   且运行在暗色表体时 on-primary 压 tint 感知分仅 30.02（<60 硬闸），必须以
- *   `--oas-action-bar-active-text` 显式接管（如 `#ffffff`，压 #e11d48 = 70.5）。
+ *   保证压表体表面感知对比度 ≥60）；非 plain 选中态为实底 tint + `--oas-action-bar-active-text`
+ *   接管通道（缺省 on-primary——该 token 是主题值：亮表体白/暗表体近黑，只对「浅色 tint」
+ *   成立；宿主给深色 tint 且运行在暗色表体时 on-primary 压 tint 感知分仅 32.1（<60 硬闸），
+ *   必须以 `--oas-action-bar-active-text` 显式接管（如 `#ffffff`，压 #e11d48 = 76.0）。
  *   对比度派生数值（theme/oklab 同源公式复算）：录音红 #e11d48 压墨底 #26262b 仅 28.01；
  *   派生文字 charcoal/dark 表体 #f3b8c5（30% tint + 70% on-ink #fafafa）压 #26262b 69.9 /
- *   压 #18181b 71.9；light 表体 #541929（掺 text-primary #18181b）压白底 99.4；按压淡底
+ *   压 #18181b 71.9；light 表体 #541a29（掺 text-primary #18181b）压白底 99.4；按压淡底
  *   （tint 18% 掺透明）合成后 charcoal #482430 上 67.9 / dark #3c1923 上 70.1。
  * - `plain`：布尔，组内无填充（选中只着色不加底）
  * - `disabled`：原生禁用透传

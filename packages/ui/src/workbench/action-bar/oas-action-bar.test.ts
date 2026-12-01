@@ -235,12 +235,12 @@ describe('OASActionBarButton', () => {
     // 此处 hex 为「主题/表体解析值 + sRGB 线性插值」的手算代理，与 oklab 同源公式只证
     // 「派生色 ≥60 硬闸」这一数学性质（漂移由 qa-regression 真值兜住）：
     // charcoal/dark：派生 = 30% #e11d48 + 70% on-ink #fafafa ≈ #f3b8c5，压 ink #26262b 69.9 / 压 ink-deep #18181b 71.9
-    // light：前景换 text-primary #18181b → 派生 #541929，压白底 #ffffff 99.4
+    // light：前景换 text-primary #18181b → 派生 #541a29，压白底 #ffffff 99.4
     const score = (fg: string, bg: string): number =>
       Math.abs(perceptualContrast(relativeLuminance(hexToRgb(fg)), relativeLuminance(hexToRgb(bg))))
     expect(score('#f3b8c5', '#26262b'), 'charcoal 表体 ≥60').toBeGreaterThanOrEqual(60)
     expect(score('#f3b8c5', '#18181b'), 'dark 表体 ≥60').toBeGreaterThanOrEqual(60)
-    expect(score('#541929', '#ffffff'), 'light 表体 ≥60').toBeGreaterThanOrEqual(60)
+    expect(score('#541a29', '#ffffff'), 'light 表体 ≥60').toBeGreaterThanOrEqual(60)
   })
 
   it('选中态样式选择器挂在宿主（:host([data-active]) .btn），不得写 .btn[data-active]（选中态无视觉回归）', () => {
