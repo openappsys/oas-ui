@@ -510,9 +510,11 @@ export class OASCard extends OASElement {
   }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致。
-   *  容器模式：无 href 时渲染 <div>（通用容器，不把内容裹进锚点），有 href 才渲染 <a>（链接语义） */
+   *  容器模式：无 href 时渲染 <div>（通用容器，不把内容裹进锚点），有 href 才渲染 <a>（链接语义）。
+   *  标签判定必须与 update() 同口径走 safeUrl——javascript: 等被拦截协议退化为容器 <div>，
+   *  否则模板（原始属性非空 → <a>）与 update（safeUrl 为空 → <div>）打架，render↔update 递归 */
   private template(): string {
-    const tag = this.getAttr('href', '') !== '' ? 'a' : 'div'
+    const tag = safeUrl(this.getAttr('href', '')) !== '' ? 'a' : 'div'
     return `
       <style>${STYLE}</style>
       <${tag} class="card-link" part="link">
