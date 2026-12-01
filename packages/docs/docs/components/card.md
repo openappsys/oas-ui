@@ -575,8 +575,10 @@ const refreshSelectCount = () => {
 
 #### CSS 变量
 
-| CSS 变量 | 默认值 |
-| --- | --- |
-| `--oas-skeleton-color` | `var(--oas-color-bg-hover)` |
-| `--oas-skeleton-duration` | `1.5s` |
-| `--oas-skeleton-sheen` | `var(--oas-color-border)` |
+| CSS 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `--oas-card-footer-bg` | 底条区背景色（默认 transparent），非透明时下两角随卡片圆角 | `transparent` |
+| `--oas-card-header-bg` | 标题区背景色（默认 transparent；经 CSS 自定义属性穿透注入，如 var(--oas-color-bg-hover)），非透明时上两角随卡片圆角 | `transparent` |
+| `--oas-skeleton-color` | — | `var(--oas-color-bg-hover)` |
+| `--oas-skeleton-duration` | — | `1.5s` |
+| `--oas-skeleton-sheen` | — | `var(--oas-color-border)` |

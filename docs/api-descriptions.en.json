@@ -718,6 +718,10 @@
       "avatar": "Meta avatar slot (left side of the header; with description forms the avatar+title+subtitle header)",
       "description": "Rich Meta secondary content (mutually exclusive with the description attribute, slot wins)",
       "footer": "Independent footer strip (separate from the actions area)"
+    },
+    "cssVars": {
+      "--oas-card-header-bg": "Header band background (default transparent; injected via CSS custom property, e.g. var(--oas-color-bg-hover)); top corners follow the card radius when set",
+      "--oas-card-footer-bg": "Footer band background (default transparent); bottom corners follow the card radius when set"
     }
   },
   "oas-carousel": {

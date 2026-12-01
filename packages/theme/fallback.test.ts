@@ -31,6 +31,7 @@ describe('@oas-ui/theme/fallback.css（未升级态退化壳）', () => {
   it('补齐 hidden 与 borderless 两个属性态（否则 display:block 会盖掉 [hidden]）', () => {
     expect(css).toContain('oas-card:not(:defined)[hidden]')
     expect(css).toMatch(/oas-card:not\(:defined\)\[hidden\][^{]*\{[^}]*display:\s*none/)
-    expect(css).toContain("oas-card:not(:defined)[variant='borderless']")
+    // 引号风格不做假设（格式化器可能统一为双引号）
+    expect(css).toMatch(/oas-card:not\(:defined\)\[variant=["']borderless["']\]/)
   })
 })
