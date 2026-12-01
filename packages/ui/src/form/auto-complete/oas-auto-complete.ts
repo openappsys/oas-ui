@@ -823,6 +823,14 @@ export class OASAutoComplete extends OASFormElement {
     // 同款实抓）；高亮行滚动跟随仍由 combobox 键盘流写 scrollTop，两者不冲突
     vlist.setAttribute('items-role', 'listbox')
     vlist.setAttribute('item-role', 'presentation')
+    // 可见 role=listbox 的可访问名（镜像输入框名，select/combobox 同款）——无名 listbox 触
+    // axe aria-input-field-name serious（终审实抓：auto-complete 是本族唯一漏网）
+    vlist.setAttribute(
+      'items-aria-label',
+      this.getAttribute('aria-label')?.trim() ||
+        this.getAttr('placeholder', '').trim() ||
+        this.t('autoComplete.defaultLabel'),
+    )
     vlist.setAttribute('height', String(this.dropdownHeight()))
     vlist.setAttribute('item-height', String(this.virtualItemHeight()))
     vlist.items = visible

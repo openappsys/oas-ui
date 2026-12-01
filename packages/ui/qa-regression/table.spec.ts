@@ -497,8 +497,10 @@ test('table 表头吸顶：非固定列表头纵向 sticky 不被覆盖失效（
   await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-table')
   const result = await page.evaluate(() => {
-    const block = [...document.querySelectorAll('.demo-block')].find((b) => b.textContent.includes('sticky-rows'))!
-    const table = block.querySelector('oas-table')!
+    // 从已知元素锚定 demo 块（sticky-rows 是表格属性——DemoBlock 三期起代码区 v-if 收起，
+    // 代码文本不再进 light DOM，不能靠 textContent 搜索）
+    const table = document.querySelector<HTMLElement>('.demo-block oas-table[sticky-rows]')!
+    const block = table.closest('.demo-block')!
     const sr = table.shadowRoot!
     const scroll = sr.querySelector('.table-scroll') as HTMLElement
     // 不假定固定 300px 滚动余量：VitePress 2 的正文列宽变化会改变表格高度，

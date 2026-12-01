@@ -60,7 +60,7 @@ test('card title 吸收：宿主不残留原生 title（消除整卡悬浮 toolt
         .length,
     }
   })
-  expect(r.total, '页面应有 card demo').toBe(46)
+  expect(r.total, '页面应有 card demo（计数随 demo 新增同步，v2.7.0 容器模式批后实测 74）').toBe(74)
   expect(r.residue, '任何卡片宿主都不应残留原生 title（整卡悬停不弹原生提示）').toBe(0)
   expect(r.renderedTitles, '带 title 的卡片应照常渲染标题区').toBe(43)
 })
@@ -82,8 +82,10 @@ test('card selectable：点击切换选中 + aria-checked/角标同步 + 内部�
 
   // Vue 下 selectable/selected 属性存活 + checkbox 语义 + 角标初始隐藏
   const r = await page.evaluate(() => {
-    // 只统计多选卡 demo 块内的卡（页面上另有 disabled/orientation 等新 demo 的卡，不能全页数）
-    const demo = [...document.querySelectorAll('.demo-block')].find((b) => b.textContent?.includes('方案 A'))!
+    // 只统计多选卡 demo 块内的卡（页面上另有 disabled/orientation 等新 demo 的卡，不能全页数）。
+    // 从 demo 内输出元素锚定 demo 块（方案 A 是卡片 title 属性、被组件吸收后宿主不残留——
+    // 不能按 title 属性选；DemoBlock 三期起代码区 v-if 收起，也不能靠 light 文本搜索）
+    const demo = document.querySelector('#card-select-count')!.closest('.demo-block')!
     const multi = [...demo.querySelectorAll<HTMLElement>('oas-card[selectable]')].filter(
       (c) => !c.hasAttribute('data-select-radio'),
     )
@@ -299,8 +301,9 @@ test('card density=compact：属性存活 + 内边距/分区间距实际收紧�
   await up(page, 'oas-card[density="compact"]')
   const r = await page.evaluate(() => {
     const compact = document.querySelector<HTMLElement>('oas-card[density="compact"]')!
-    // 对照卡：紧凑密度 demo 块内的默认档卡（无 density 属性）
-    const demo = [...document.querySelectorAll('.demo-block')].find((b) => b.textContent?.includes('默认密度'))!
+    // 对照卡：紧凑密度 demo 块内的默认档卡（无 density 属性）——从已知元素锚定 demo 块，
+    // 不靠代码区文本搜索（DemoBlock 三期起代码区 v-if 收起，文本不在 light DOM）
+    const demo = compact.closest('.demo-block')!
     const normal = demo.querySelector<HTMLElement>('oas-card:not([density])')!
     const read = (el: HTMLElement) => {
       const root = el.shadowRoot!
@@ -341,7 +344,9 @@ test('card type 语义状态：4 档语义底色/描边真实生效 + 缺省零�
       const cs = getComputedStyle(el)
       return { bg: cs.backgroundColor, border: cs.borderTopColor }
     }
-    const demo = [...document.querySelectorAll('.demo-block')].find((b) => b.textContent?.includes('部署成功'))!
+    // 语义卡 demo 块：从已知 type 卡锚定（不靠代码区文本搜索——DemoBlock 三期起代码区
+    // v-if 收起，文本不在 light DOM）
+    const demo = document.querySelector('oas-card[type="success"]')!.closest('.demo-block')!
     const types = ['success', 'warning', 'danger', 'info'] as const
     const token: Record<string, string> = {
       success: '--oas-color-success',
