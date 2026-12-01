@@ -53,7 +53,7 @@
  *   ㉘ transfer 双侧 listbox 语义 + 选中穿梭（两侧数量差分 + 目标项播报）
  *   ㉙ virtual-list keyboard 模式 listbox 语义 + ArrowDown roving（活动行播报差分）
  *   ㉚ drag 宿主焦点停靠 + 方向键微移（position 差分 + aria-live 位置播报 DOM 契约）
- *   ㉛~㉜ zh 页抽验通道：button/modal/select/checkbox/drawer/pagination/message/form 的
+ *   ㉛~㊳ zh 页抽验通道（8 个）：button/modal/select/checkbox/drawer/pagination/message/form——
  *          中文页面 + 中文 i18n aria-label + 中文 demo 文案完整播报链（en 通道读不到的支路）
  *
  * 播报读取有两种口径：命令式（reportCurrentFocus 等，绝大多数场景）与零命令直读
@@ -1230,6 +1230,7 @@ async function main() {
         dpOpen.expanded === 'true' &&
         dpOpen.gridRole === 'grid' &&
         dpOpen.rovingRole === 'gridcell' &&
+        // 随 en demo 数据：demo 指定 value="2026-08-09"（demo 改值须同步）
         dpOpen.rovingDate === '2026-08-09' &&
         dpOpen.rovingLabel !== '' &&
         dpOpen.active === 'OAS-DATE-PICKER' &&
@@ -1314,6 +1315,7 @@ async function main() {
         tpOpen.expanded === 'true' &&
         tpOpen.colCount === 3 &&
         tpOpen.selectedRole === 'option' &&
+        // 随 en demo 数据：默认时间 09:05:30（demo 改值须同步）
         tpOpen.selectedText === '09' &&
         tpOpen.selectedFocused === true &&
         tpOpen.optionCount > 0 &&
@@ -1947,10 +1949,10 @@ async function main() {
         `live 区「${dgMove.liveText}」，NVDA 日志「${dgSpeech || '（live region 本环境不播报，参考）'}」`,
     )
 
-    // ===== zh 页抽验通道（㉛~㉜）：组件的 i18n aria-label 与 demo 文案在 zh 页是中文
+    // ===== zh 页抽验通道（㉛~㊳，8 个）：组件的 i18n aria-label 与 demo 文案在 zh 页是中文
     // （@oas-ui/i18n zh locale + zh demo 数据），en 通道读不到这条支路。NVDA 语音本就是
     // 中文，这里验证「中文页面 + 中文 aria-label + 中文内容」的完整播报链。断言关键词
-    // 以 zh 词形为主（按钮/复选框/组合框/关闭/页），demo 文案用 DOM 现算值作期望，不硬编。 */
+    // 以 zh 词形为主（按钮/复选框/组合框/关闭/页），demo 文案用 DOM 现算值作期望，不硬编。
 
     // ㉛ button zh：zh 页按钮可访问名（中文文案）+ 角色词「按钮」
     await open('/components/button.html')
@@ -1963,6 +1965,8 @@ async function main() {
       return { found: true, text: (demo?.textContent ?? '').trim(), active: document.activeElement?.tagName ?? '' }
     })
     await page.waitForTimeout(200)
+    const zhBtnTitle = await page.title()
+    await ensureForeground(zhBtnTitle.includes('OAS-UI') ? zhBtnTitle : 'OAS-UI')
     const zhBtnSpeech = await command('reportCurrentFocus', 800)
     record(
       'zh button：中文按钮名播报（demo 文案 DOM 现算 + 角色词「按钮」）',
@@ -1993,10 +1997,29 @@ async function main() {
         found: true,
         visible: modal.hasAttribute('visible'),
         active: document.activeElement?.tagName ?? '',
+        // ✕ 关闭钮的 i18n zh 可访问名（该场景要证的「关闭词」支路）
+        closeLabel: modal.shadowRoot?.querySelector('[part="close"], .close')?.getAttribute('aria-label') ?? '',
       }
     })
     await page.waitForTimeout(300)
+    const zhModalTitle = await page.title()
+    await ensureForeground(zhModalTitle.includes('OAS-UI') ? zhModalTitle : 'OAS-UI')
     const zhModalSpeech = await command('reportCurrentFocus', 800)
+    // 聚焦 ✕ 关闭钮复读其 i18n zh 名称播报（初始焦点落 footer 取消钮，✕ 的关闭词要显式聚焦才读）；
+    // 首读可能撞上 NVDA 焦点事件处理延迟，两段式重读兜底
+    const focusCloseAndRead = async () => {
+      await page.evaluate(() => {
+        const modal = document.querySelector('#modal-basic')
+        const close = modal?.shadowRoot?.querySelector('[part="close"], .close')
+        if (close instanceof HTMLElement) close.focus()
+      })
+      await page.waitForTimeout(600)
+      return command('reportCurrentFocus', 800)
+    }
+    let zhModalCloseBtnSpeech = await focusCloseAndRead()
+    if (!zhModalCloseBtnSpeech.includes(zhModalOpen.closeLabel)) {
+      zhModalCloseBtnSpeech = await focusCloseAndRead()
+    }
     const zhModalClose = await page.evaluate(async () => {
       const modal = document.querySelector('#modal-basic')
       const opener = [...document.querySelectorAll('oas-button')].find((b) =>
@@ -2015,15 +2038,18 @@ async function main() {
     await page.waitForTimeout(300)
     const zhModalCloseSpeech = await command('reportCurrentFocus', 800)
     record(
-      'zh modal：打开对话框焦点入内（zh i18n 按钮/关闭词播报）+ Esc 焦点回打开钮',
+      'zh modal：打开对话框焦点入内 + ✕ 关闭钮 i18n zh「关闭」词播报 + Esc 焦点回打开钮',
       zhModalOpen.found === true &&
         zhModalOpen.visible === true &&
         zhModalOpen.active === 'OAS-MODAL' &&
+        zhModalOpen.closeLabel.includes('关闭') &&
         /按钮|button/i.test(zhModalSpeech) &&
+        zhModalCloseBtnSpeech.includes('关闭') &&
         zhModalClose.visible === false &&
         zhModalClose.active === 'OAS-BUTTON' &&
         zhModalCloseSpeech !== zhModalSpeech,
-      `打开后 active=${zhModalOpen.active}、播报「${zhModalSpeech}」；Esc 后 visible=${zhModalClose.visible}、` +
+      `✕ aria-label「${zhModalOpen.closeLabel}」、打开后 active=${zhModalOpen.active}、播报「${zhModalSpeech}」、` +
+        `✕ 聚焦播报「${zhModalCloseBtnSpeech}」；Esc 后 visible=${zhModalClose.visible}、` +
         `active=${zhModalClose.active}、播报「${zhModalCloseSpeech}」`,
     )
 
@@ -2041,6 +2067,8 @@ async function main() {
         expanded: trigger.getAttribute('aria-expanded') ?? null,
       }
     })
+    const zhSelTitle = await page.title()
+    await ensureForeground(zhSelTitle.includes('OAS-UI') ? zhSelTitle : 'OAS-UI')
     const zhSelBefore = await command('reportCurrentFocus', 700)
     const zhSelOpen = await page.evaluate(async () => {
       const sel = document.querySelector('oas-select')
@@ -2074,7 +2102,7 @@ async function main() {
         `active=${zhSelOpen.activeRole}「${zhSelOpen.activeText}」；播报「${zhSelBefore}」→「${zhSelSpeech}」`,
     )
 
-    // ㉞ checkbox zh：勾选/取消播报含 DOM label 文本 +「复选框」+ 已选中/未选中（同⑤口径 zh 版）
+    // ㉞ checkbox zh：勾选/取消播报含 DOM label 文本 +「复选框」+ 状态方向差分（同⑤口径 zh 版）
     await open('/components/checkbox.html')
     const zhChk = await page.evaluate(async () => {
       const chk = document.querySelector('.demo-block .demo-block__body oas-checkbox')
@@ -2089,15 +2117,18 @@ async function main() {
       return { found: true, label, checked: inner.checked, active: document.activeElement?.tagName ?? '' }
     })
     await page.waitForTimeout(300)
+    const zhChkTitle = await page.title()
+    await ensureForeground(zhChkTitle.includes('OAS-UI') ? zhChkTitle : 'OAS-UI')
     const zhChkSpeech = await command('reportCurrentFocus', 800)
     record(
-      'zh checkbox：中文勾选态播报（label 文本 DOM 现算 +「复选框」+ 选中/未选中词）',
+      'zh checkbox：中文勾选态播报（label 文本 DOM 现算 +「复选框」+ 状态方向差分）',
       zhChk.found === true &&
         zhChk.label !== '' &&
-        typeof zhChk.checked === 'boolean' &&
+        // 首个 zh demo 是 <oas-checkbox checked>：点击后必为 false（状态方向钉死，不玩并集）
+        zhChk.checked === false &&
         zhChkSpeech.toLowerCase().includes(zhChk.label.toLowerCase()) &&
         /复选框|复選框|checkbox/i.test(zhChkSpeech) &&
-        /(已选中|未选中|checked|not checked|已勾选|未勾选)/i.test(zhChkSpeech),
+        /未选中|not checked|未勾选|unchecked/i.test(zhChkSpeech),
       `label「${zhChk.label}」、checked=${zhChk.checked}，播报「${zhChkSpeech}」`,
     )
 
@@ -2124,6 +2155,8 @@ async function main() {
       }
     })
     await page.waitForTimeout(300)
+    const zhDrawerTitle = await page.title()
+    await ensureForeground(zhDrawerTitle.includes('OAS-UI') ? zhDrawerTitle : 'OAS-UI')
     const zhDrawerSpeech = await command('reportCurrentFocus', 800)
     const zhDrawerClose = await page.evaluate(async () => {
       const opener = [...document.querySelectorAll('oas-button')].find((b) =>
@@ -2152,7 +2185,7 @@ async function main() {
       `关闭钮 aria-label「${zhDrawerOpen.closeLabel}」、播报「${zhDrawerSpeech}」；Esc 后 visible=${zhDrawerClose.visible}、active=${zhDrawerClose.active}`,
     )
 
-    // ㉞ pagination zh：点下一页 → aria-label zh「第 2 页」类播报（i18n zh 词形 + 数字差分）
+    // ㊱ pagination zh：点下一页 → aria-label zh「第 2 页」类播报（i18n zh 词形 + 数字差分）
     await open('/components/pagination.html')
     const zhPagBefore = await page.evaluate(async () => {
       const pag = document.querySelector('.demo-block .demo-block__body oas-pagination')
@@ -2174,6 +2207,8 @@ async function main() {
       }
     })
     await page.waitForTimeout(300)
+    const zhPagTitle = await page.title()
+    await ensureForeground(zhPagTitle.includes('OAS-UI') ? zhPagTitle : 'OAS-UI')
     const zhPagSpeech = await command('reportCurrentFocus', 800)
     record(
       'zh pagination：翻页后 current 差分 + i18n zh 页码词播报（下一页/第 N 页）',
@@ -2187,7 +2222,7 @@ async function main() {
       `current=${zhPagBefore.current}、下一页 aria-label「${zhPagBefore.nextLabel}」，播报「${zhPagSpeech}」`,
     )
 
-    // ㉝ message zh：zh demo「成功」→ oas-message box role=status 文本「操作成功」+ announcer 同文本
+    // ㊲ message zh：zh demo「成功」→ oas-message box role=status 文本「操作成功」+ announcer 同文本
     // （DOM 契约硬断言；本环境 NVDA 不播报 live region，logSince 仅参考——同⑨口径）
     await open('/components/message.html')
     const zhMsgMark = logMark()
@@ -2219,7 +2254,7 @@ async function main() {
       `box role=${zhMsg.boxRole}、文本「${zhMsg.boxText}」、announcer「${zhMsg.announcerText}」，NVDA 日志「${zhMsgSpeech || '（本环境不播报 live region，参考）'}」`,
     )
 
-    // ㉝ form zh：#form-validate 空提交（与 en ⑬ 同 demo 锚/同 submit 通道，zh 文案 DOM 现算）——
+    // ㊳ form zh：#form-validate 空提交（与 en ⑬ 同 demo 锚/同 submit 通道，zh 文案 DOM 现算）——
     // 首版用「第一个 demo 的 primary 按钮」点到了无校验规则的基础 demo（错误 0 条假失败）
     await open('/components/form.html')
     const zhFormSubmit = await page.evaluate(async () => {
@@ -2258,6 +2293,7 @@ async function main() {
     record(
       'zh form：空提交中文错误播报（错误文本 DOM 现算 + aria-invalid 转发）',
       zhFormSubmit.found === true &&
+        // #form-validate 恰两个必填字段（姓名/邮箱，demo 改字段须同步）
         zhFormSubmit.errors.length === 2 &&
         zhFormSubmit.invalidCount === 2 &&
         zhFormSubmit.firstError !== '' &&

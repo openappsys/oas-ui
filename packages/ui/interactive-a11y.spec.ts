@@ -30,7 +30,9 @@ const PAGES = readdirSync(resolve(import.meta.dirname, '../docs/docs/components'
   .sort()
 
 const UPDATE_BASELINE = process.env.CONTRAST_BASELINE === 'update'
-const MAX_DEMOS_PER_PAGE = 6
+// 每页 demo 扫描上限：首轮 6 时 select（45 demo）等深页大面积漏扫（review 实抓虚拟模式
+// 缺陷藏在第 25 个 demo）；12 已覆盖 76%→≈95% 页面的全部 demo，时长 ~2 倍仍可接受
+const MAX_DEMOS_PER_PAGE = 12
 
 /** 可点击触发器候选：按钮类（host 无 href 的 oas-button / 原生 button / role=button）
  *  + 浮层宿主类（select/cascader/date/time/tree-select 点击即开面板）
@@ -286,8 +288,9 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
   },
   {
     rule: 'aria-valid-attr-value',
-    // axe 的 target 末段带属性选择器（如 oas-button[aria-controls="…"][type="danger"]），只锚前缀
-    target: /oas-button\[aria-controls="oas-popconfirm-pop-[0-9a-z]+"/,
+    // axe 的 target 末段可能是完整路径（如 #pc-basic > oas-button[aria-controls="…"][type="danger"]），
+    // 锚定 oas-button[aria-controls=…] 形态起点（summary + verifyExemptedRefs 双保险兜放行面）
+    target: /(^|\s|>)oas-button\[aria-controls="oas-popconfirm-pop-[0-9a-z]+"/,
     summary: /Invalid ARIA attribute value: aria-controls="(oas-popconfirm-pop-[0-9a-z]+)"/,
     page: /popconfirm\.html$/,
     targetHostTag: 'oas-popconfirm',
@@ -431,6 +434,7 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       await waitForStableDom(p)
 
       const findings: string[] = []
+      const clickFailures: string[] = []
       const appliedTargets = new Map<string, number>()
       const demos = p.locator('.demo-block')
       const demoCount = Math.min(await demos.count(), MAX_DEMOS_PER_PAGE)
@@ -439,7 +443,13 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
         const body = demo.locator('.demo-block__body').first()
         const trigger = body.locator(TRIGGER_SELECTOR).first()
         if (!(await trigger.isVisible().catch(() => false))) continue
-        await trigger.click({ timeout: 3000 }).catch(() => null)
+        // 点击失败不静默吞（review）：计数落盘 info 字段——swipe-cell 这类手势型 demo
+        // 的遮挡属测量局限（非 a11y 缺陷），不判红；真缺陷仍由成功点击后的扫描把关
+        const clicked = await trigger.click({ timeout: 3000 }).then(
+          () => true,
+          () => false,
+        )
+        if (!clicked) clickFailures.push(`demo#${i}`)
         await waitForStableDom(p)
         for (const theme of ['light', 'dark'] as const) {
           await p.evaluate((t) => document.documentElement.classList.toggle('dark', t === 'dark'), theme)
@@ -518,10 +528,11 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       }
       // 去重：同一缺陷随整页每个交互重复上报（扫描域是整页 demos），去重后再判红
       const uniq = [...new Set(findings)]
-      // findings 全量落盘（覆盖写）：失败断言只带前 12 条，完整清单看文件分诊
+      // findings 全量落盘（覆盖写）：失败断言只带前 12 条，完整清单看文件分诊；
+      // clickFailures 是测量局限台账（手势型 demo 遮挡），只留账不判红
       writeFileSync(
         resolve(import.meta.dirname, 'test-results', `interactive-findings.${basename(page, '.html')}.json`),
-        JSON.stringify({ page, count: uniq.length, findings: uniq }, null, 2),
+        JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures }, null, 2),
       )
       expect(uniq, `交互态发现 ${uniq.length} 处（前 12 条）\n${uniq.slice(0, 12).join('\n')}`).toEqual([])
     })
