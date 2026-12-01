@@ -1046,9 +1046,21 @@ export class OASSteps extends OASElement {
     this.goto(target)
   }
 
+  /** 横向溢出时滚动区键盘可达（tabindex=0），不溢出撤除不占 Tab 序。
+   *  测量收敛在 update()：既有 responsive RO（观察宿主）回调即重刷本方法，
+   *  首帧布局后的初始通知即得真值（连接期 clientWidth=0 时 0>0 不成立，不误设） */
+  private syncStepsOverflowTabindex(stepsEl: HTMLElement): void {
+    const scrollable = stepsEl.scrollWidth > stepsEl.clientWidth + 1
+    if (scrollable) stepsEl.setAttribute('tabindex', '0')
+    else stepsEl.removeAttribute('tabindex')
+  }
+
   protected override update(): void {
     const stepsEl = this.shadow.querySelector('.steps')
     if (!stepsEl) return
+    // 横向滚动（arrow 模式窄容器 overflow-x:auto）时滚动区须键盘可达——axe
+    // scrollable-region-focusable（en 长标签溢出实抓）；不溢出时撤除不占 Tab 序
+    this.syncStepsOverflowTabindex(stepsEl as HTMLElement)
     // RTL 逻辑方向化钩子：flex 行随 dir 自动反转，data-rtl 供 CSS 镜像物理线位/箭头形状
     this.toggleAttribute('data-rtl', isRtl(this))
     // size 五档（非法值归一化回落一次 medium）：字号密度档位（几何恒定，对齐 stepper 惯例）
