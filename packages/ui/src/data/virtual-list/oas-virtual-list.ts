@@ -137,6 +137,10 @@ export class OASVirtualList extends OASElement {
       'estimated-item-height',
       'keyboard',
       'active-index',
+      // ARIA 透传通道：宿主只改 label/role 也要即时刷新（review M3：曾靠 height 搭车 update）
+      'items-role',
+      'item-role',
+      'items-aria-label',
     ]
   }
 

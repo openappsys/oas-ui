@@ -189,6 +189,16 @@ describe('OASDatePicker', () => {
     const el = mount({ type: 'datetime', value: '2026-08-09T00:00:00' })
     open(el)
     day(el, '2026-08-09').click()
+    // 时间三列 role=listbox 有可访问名（时/分/秒，review M4：aria-input-field-name 契约）
+    for (const [unit, name] of [
+      ['h', '时'],
+      ['m', '分'],
+      ['s', '秒'],
+    ] as const) {
+      const col = el.shadowRoot!.querySelector<HTMLElement>(`.time-col[data-unit="${unit}"]`)!
+      expect(col.getAttribute('role')).toBe('listbox')
+      expect(col.getAttribute('aria-label'), `时间列 ${unit} 有可访问名`).toBe(name)
+    }
     const hourOpt = el.shadowRoot!.querySelector<HTMLElement>('.time-col[data-unit="h"] .time-option[data-value="9"]')!
     const minuteOpt = el.shadowRoot!.querySelector<HTMLElement>(
       '.time-col[data-unit="m"] .time-option[data-value="30"]',

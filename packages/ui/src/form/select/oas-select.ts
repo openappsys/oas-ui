@@ -422,6 +422,11 @@ const STYLE = `
   /* max-tag-count 折叠模式：单行不换行、不出横向滚动条，放不下的标签折叠为 +N（见 collapseOverflowChips） */
   overflow: hidden;
 }
+/* filled 变体的占位/加号 chip：fill 底把次级色对比拉低到 <60（交互态门禁虚拟 demo 实抓），
+   用强次级 token 提回达标（light ≈78 / dark ≈63，压各自 filled 底） */
+:host([data-variant='filled']) :is(.placeholder, .chip-plus) {
+  color: var(--oas-color-text-secondary-strong);
+}
 .placeholder {
   color: var(--oas-color-text-secondary);
 }
@@ -1441,6 +1446,9 @@ export class OASSelect extends OASFormElement {
     // loading 占位态：remote 模式下宿主请求期间显示（文案 loading-text 优先，缺省走 locale）
     if (this.hasAttr('loading')) {
       this.setVirtualVisible(false)
+      // 空态/加载态容器降级 group（transfer 同款）：listbox 无 option 子节点触发
+      // aria-required-children（review 实抓，交互态门禁空数据 demo 实证）
+      listbox.setAttribute('role', 'group')
       const loading = document.createElement('div')
       loading.className = 'empty'
       loading.textContent = this.getAttr('loading-text', '') || this.t('loading.loading')
@@ -1454,6 +1462,8 @@ export class OASSelect extends OASFormElement {
 
     if (visible.length === 0) {
       this.setVirtualVisible(false)
+      // 空态容器降级 group（同 loading 态，见上）
+      listbox.setAttribute('role', 'group')
       // allow-create：无匹配时展示「创建 xxx」行（选中后以输入值新建选项）
       if (this.hasAttr('allow-create') && query !== '') {
         this.createVisible = true
@@ -1493,6 +1503,8 @@ export class OASSelect extends OASFormElement {
     }
 
     this.setVirtualVisible(false)
+    // 有选项：容器恢复 listbox 语义（空态/加载态曾降级 group，见上）
+    listbox.setAttribute('role', 'listbox')
     const values = this.currentValues()
     let prevGroup: string | undefined
     let optionIdx = 0
