@@ -509,11 +509,13 @@ export class OASCard extends OASElement {
     ]
   }
 
-  /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
+  /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致。
+   *  容器模式：无 href 时渲染 <div>（通用容器，不把内容裹进锚点），有 href 才渲染 <a>（链接语义） */
   private template(): string {
+    const tag = this.getAttr('href', '') !== '' ? 'a' : 'div'
     return `
       <style>${STYLE}</style>
-      <a class="card-link" part="link">
+      <${tag} class="card-link" part="link">
         <div class="card" part="card">
           <div class="cover" part="cover" hidden>
             <slot name="cover"></slot>
@@ -554,18 +556,31 @@ export class OASCard extends OASElement {
             <svg class="check-icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false"><path d="M2.4 6.3 5 8.8 9.7 3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
         </div>
-      </a>
+      </${tag}>
     `
   }
 
-  /** 缓存节点引用 + 绑定事件（render 与水合路径共用；事件绑定幂等性由 rendered 标志保证只走一次） */
+  /** 事件绑定：shadow 级（每次渲染重绑）+ 宿主级（只挂一次，重渲染不重复） */
+  private hostBound = false
   private bind(): void {
-    // 插槽内容增减时重新同步封面/操作区/底条/标题区/Meta 区显隐（title/description 双通道判空）
+    this.bindShadow()
+    if (!this.hostBound) {
+      this.hostBound = true
+      this.bindHost()
+    }
+  }
+
+  /** shadow 级监听：插槽内容增减时重新同步封面/操作区/底条/标题区/Meta 区显隐（重渲染后需重绑） */
+  private bindShadow(): void {
     for (const slot of ['cover', 'extra', 'actions', 'title', 'footer', 'avatar', 'description']) {
       this.shadow
         .querySelector<HTMLSlotElement>(`slot[name="${slot}"]`)
         ?.addEventListener('slotchange', () => this.update())
     }
+  }
+
+  /** 宿主级监听（click/keydown 挂在宿主上，innerHTML 重建不影响，只需挂一次） */
+  private bindHost(): void {
     // 整卡可点（clickable）：点击/Enter/Space 派发 oas-click；命中内部交互元素时跳过。
     // selectable：点击/Enter/Space 切换选中（loading 骨架态不切换；命中内部交互元素时跳过）；
     // href 链接卡同设时命中卡本体优先选中并阻止默认导航（内部按钮/链接仍走各自操作）。
@@ -727,8 +742,16 @@ export class OASCard extends OASElement {
     if (disabled) this.setAttribute('aria-disabled', 'true')
     else this.removeAttribute('aria-disabled')
     const href = safeUrl(this.getAttr('href', ''))
+    // 容器模式：href 在场性决定包装标签（有 href = <a> 链接，无 href = <div> 通用容器）。
+    // 标签不匹配时重渲染换标签（宿主监听已在 bindHost 挂过一次，重渲染只重绑 shadow 监听）。
+    const wantTag = href !== '' ? 'a' : 'div'
+    const linkEl = this.shadow.querySelector('[part="link"]')
+    if (linkEl && linkEl.tagName.toLowerCase() !== wantTag) {
+      this.render()
+      return
+    }
     const link = this.shadow.querySelector<HTMLAnchorElement>('[part="link"]')
-    if (link) {
+    if (link && link.tagName === 'A') {
       if (href !== '' && !disabled) {
         link.setAttribute('href', href)
         const target = this.getAttr('target', '')
