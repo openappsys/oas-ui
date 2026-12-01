@@ -66,6 +66,7 @@ import {
   familyInclusionViolations,
   proLeakViolations,
   budgetCoverageViolations,
+  importSideEffectViolations,
   registryFamilies,
 } from './lib/l3-registry.mjs'
 import { checkPerfDocs } from './lib/baseline-docs.mjs'
@@ -378,6 +379,33 @@ function runSelfTest() {
       'tE:leaked',
     )
     check('L2 零泄漏：默认链干净放行', proLeakViolations(TREG, ['p/ui/dist/data/table/index.js']).length, 0)
+    // import 副作用声明 vs 源码（kind 只管打包包含策略，不代表有没有副作用）
+    const TREG_SIDE = [
+      { id: 'sideYes', entry: 'a', kind: 'helper', registersOnImport: true },
+      { id: 'sideNo', entry: 'b', kind: 'helper' },
+    ]
+    const sideSrc = (entry) => ({ a: "registerTableCapability('x', () => {})", b: 'export const x = 1' })[entry] ?? null
+    check('import 副作用：声明与源码一致放行', importSideEffectViolations(TREG_SIDE, sideSrc).length, 0)
+    check(
+      'import 副作用：声明 helper 无副作用但源码顶层注册 → 报错',
+      importSideEffectViolations(
+        [{ id: 'sideNo', entry: 'b', kind: 'helper' }],
+        () => "registerTableCapability('x', () => {})",
+      )
+        .map((v) => `${v.item.id}:${v.declared}/${v.actual}`)
+        .join(','),
+      'sideNo:false/true',
+    )
+    check(
+      'import 副作用：声明有副作用但源码无 → 报错',
+      importSideEffectViolations(
+        [{ id: 'sideYes', entry: 'a', kind: 'helper', registersOnImport: true }],
+        () => 'export const x = 1',
+      )
+        .map((v) => `${v.item.id}:${v.declared}/${v.actual}`)
+        .join(','),
+      'sideYes:true/false',
+    )
     check(
       '独立预算：measured 未测量/未预算报双违规',
       reasons(budgetCoverageViolations(TREG, ['tA'], ['tA'])),
@@ -1609,6 +1637,21 @@ for (const item of L3_REGISTRY) {
 // ---------- 3.3 L1 包含关系与独立预算覆盖（登记表 = lib/l3-registry.mjs，规则见该模块头注释） ----------
 // 关系不变量（docs/architecture.md §3.1）：注册型 L3 必须含于 L1（CDN 一把梭消费者可用）；
 // 纯函数/宿主侧 helper 型 L3 不得混入 L1（无触发面，进 union 即死重）；table 家族 L3 独立计量 + 独立预算档。
+// 另有第三个轴：`registersOnImport`（模块加载副作用）必须与源码一致——kind 只表达打包包含策略。
+{
+  const { existsSync: exists, readFileSync: read } = await import('node:fs')
+  const violations = importSideEffectViolations(L3_REGISTRY, (entry) => {
+    const file = `packages/ui/src/${entry}/index.ts`
+    return exists(file) ? read(file, 'utf8') : null
+  })
+  for (const { item, declared, actual } of violations) {
+    fail = true
+    console.error(
+      `FAIL [import 副作用] ${item.id}（${item.entry}）登记表声明 registersOnImport=${declared}，源码实为 ${actual}——` +
+        'kind 只表达打包包含策略，副作用必须显式声明（否则「helper = 无副作用」会被误读）',
+    )
+  }
+}
 for (const { item, reason } of l1InclusionViolations(L3_REGISTRY, fullEntry.fileList)) {
   fail = true
   if (reason === 'missing') {

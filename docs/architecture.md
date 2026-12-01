@@ -161,7 +161,7 @@ oas-ui/
 规则：
 
 - 包含关系：L1 ⊇ L2；**注册型 L3 必须含于 L1**（否则 CDN 一把梭消费者声明对应属性时能力静默失效），**纯函数/宿主侧 helper 型 L3 不进 L1/CDN**（无 HTML 触发面，进 union 即死重，按需显式 import）；L2 **不默认含 L3**（v2.6.4 起）。过渡别名 `/core` 已于 v2.6.5 删除（未发布）。
-- 注册语义：注册型 L3 import 即注册、晚加入自愈（已挂载元素自动补齐）；helper 型 L3 的**激活唯一入口是导出函数**（可含 import 期惰性注册，但没有 HTML/属性触发面），宿主不调用导出函数则无效果（`format` / `range` 内部虽调用能力注册表，仍属 helper 类）。
+- 注册语义：注册型 L3 import 即注册、晚加入自愈（已挂载元素自动补齐）；helper 型 L3 的**激活唯一入口是导出函数**（可含 import 期惰性注册，但没有 HTML/属性触发面），宿主不调用导出函数则无效果（`format` / `range` 内部虽调用能力注册表，仍属 helper 类）。**两个轴不要混读**：`kind` 只表达**打包包含策略**（capability 必须进 L1/族包、helper 不得进），不表达有无副作用；模块加载期是否会调用能力注册表，由登记表字段 `registersOnImport` 显式声明（当前 `format` / `range` 为 true，其余 helper 为 false），并由 `perf:size` 的静态检查 + 自测双向守住——历史上「登记为 helper 却 import 即注册」被误读过一次。
 - L3 现有实例（登记表 = `scripts/perf/lib/l3-registry.mjs`，单一登记源驱动 `perf:size` 结构门禁）：
   - **注册型（含于 L1/CDN）**：`table/edit`、`tabs/manager`、`modal/prompt`、`popover/contextmenu`、`color-picker/designer`、`data/resource/pool`（无能力注册动作，但 gantt 的 `pool` 属性**静态 import** 它——属运行时依赖，缺席族包即 gantt 运行时断链，故按注册型口径要求含于 L1/CDN；同时保留独立按需 import 通道）；
   - **helper 型（不进 L1/CDN）**：`table/advanced`（透视/公式/查询/条件格式/TSV/历史栈/windowed 纯函数）、`table/format`（条件格式）、`table/view`（视图状态）、`table/range`（区域选择）、`table/history`（撤销重做）、`table/detail`（主从详情宿主侧 helper）、`table/pivot`（透视矩阵纯函数）、`table/value-format`（单元格值格式化）、`table/query`（查询状态/过滤排序分页）、`table/model`（headless 行模型管道：入口壳为纯 re-export，实现居 `model-core/` 并被组件静态 import——resourceLoad/level 同款「入口壳 + 实现分离」，实现随组件链进族包、入口路径不进）、`layout/scroll-area/infinite`（无限滚动 headless 控制器 `createInfiniteScroll` / `InfiniteScrollController`）、gantt/resource 数据加工子路径 `data/gantt/export`（CSV 导出）/`data/gantt/evm`（挣值管理）/`data/gantt/alap`（后向 CPM 最晚日期反推）/`data/gantt/recurring`（周期任务展开）/`data/resource/cost`（任务成本核算）。
