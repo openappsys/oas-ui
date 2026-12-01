@@ -822,17 +822,42 @@ export class OASDrawer extends OASElement {
     )
   }
 
+  /**
+   * 焦点还原（dialog 焦点返回契约，与 oas-modal.ts restoreFocus 同口径）：
+   * 优先宿主自身 `focus()`；触发元素是不可聚焦的自定义元素宿主（如 oas-button，宿主无
+   * tabindex、focus() 为 no-op）时，退化到其 shadow 内第一个可见可聚焦控件——否则从这类
+   * 组件打开抽屉再关闭（Esc/关闭钮），焦点会丢到 body（NVDA zh drawer 场景实抓）。
+   */
+  private restoreFocus(target: HTMLElement | null): void {
+    if (!target) return
+    target.focus()
+    const landed = document.activeElement
+    if (landed === target || (landed instanceof Node && target.contains(landed))) return
+    this.firstVisibleFocusable(target.shadowRoot)?.focus()
+  }
+
+  /** shadow 内第一个真正可聚焦的控件：排除 disabled/hidden 属性与 CSS 隐藏（display:none 聚焦无效） */
+  private firstVisibleFocusable(root: ShadowRoot | null): HTMLElement | null {
+    if (!root) return null
+    const candidates = root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]):not([hidden]), [href], input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])',
+    )
+    for (const el of candidates) {
+      if (el.offsetParent !== null || el.getClientRects().length > 0) return el
+    }
+    return null
+  }
+
   /** 关闭动画完成：closed（兼容别名）+ after-close（规范名，对齐 alert/backdrop 的 after-* 家族）+ 滚动解锁 + 焦点归还 + destroy-on-close */
   private onClosed(): void {
     this.emit('closed')
     this.emit('after-close')
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
+    this.restoreFocus(this.previousFocus)
     // 焦点归还：仅当自己是最后打开的浮层（栈空且无模态）——不抢下层抽屉焦点；
     // no-mask 从未记录 previousFocus（不抢焦点语义对称），天然不归还
-    if (topDrawer() === null && !hasVisibleModal()) {
-      this.previousFocus?.focus()
-    }
+    if (topDrawer() === null && !hasVisibleModal()) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     this.wasOpen = false
     if (this.hasAttr('destroy-on-close')) this.replaceChildren()
