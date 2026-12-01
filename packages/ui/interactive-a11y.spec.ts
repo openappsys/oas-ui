@@ -30,9 +30,11 @@ const PAGES = readdirSync(resolve(import.meta.dirname, '../docs/docs/components'
   .sort()
 
 const UPDATE_BASELINE = process.env.CONTRAST_BASELINE === 'update'
-// 每页 demo 扫描上限：首轮 6 时 select（45 demo）等深页大面积漏扫（review 实抓虚拟模式
-// 缺陷藏在第 25 个 demo）；12 已覆盖 76%→≈95% 页面的全部 demo，时长 ~2 倍仍可接受
+// 每页 demo 扫描上限：首轮 6 时全扫页面仅 24%（review 实抓虚拟 select 缺陷藏在第 34 个
+// demo）；cap 12 全扫页面 56%——仍是抽样（100% 全扫时长不可接受），深页漏扫的补偿是
+// UNLIMITED_DEMO_PAGES：已知高危页（demo 数 >30）全量扫描
 const MAX_DEMOS_PER_PAGE = 12
+const UNLIMITED_DEMO_PAGES = new Set(['select.html'])
 
 /** 可点击触发器候选：按钮类（host 无 href 的 oas-button / 原生 button / role=button）
  *  + 浮层宿主类（select/cascader/date/time/tree-select 点击即开面板）
@@ -66,7 +68,8 @@ const CONTRAST_BASELINE = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as {
   pages: Record<string, { ratio?: number }>
 }
 const CONTRAST_TOLERANCE = 3
-const PAGE_TOLERANCE: Record<string, number> = { 'carousel.html': 6 }
+// carousel 按新扫描窗口重标（review 实抓：cap 12 后每轮累计节点上升，6 不够）
+const PAGE_TOLERANCE: Record<string, number> = { 'carousel.html': 14 }
 function ratioBaseline(pagePath: string, theme: 'light' | 'dark'): number {
   const key = basename(pagePath)
   return CONTRAST_BASELINE.pages[theme === 'dark' ? `${key}::dark` : key]?.ratio ?? 0
@@ -266,7 +269,9 @@ interface NodeRuleExemption {
   summary: RegExp
   /** 该豁免适用的页面（basename 级正则）：活性断言只在登记页执行，其它页跳过 */
   page: RegExp
-  /** 引用方（携带 aria-controls 的节点）必须在哪个宿主组件 shadow 内；light DOM 引用方省略 */
+  /** 被校验的 IDREF 属性名（缺省 aria-controls；activedescendant 类误报显式指定） */
+  attr?: string
+  /** 引用方（携带该属性的节点）必须在哪个宿主组件 shadow 内；light DOM 引用方省略 */
   refHostTag?: string
   /** 目标（被引用的 id 节点）必须在哪个宿主组件 shadow 内；light DOM 目标省略 */
   targetHostTag?: string
@@ -306,12 +311,25 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     reason:
       'app-bar 菜单钮（shadow 内）的 aria-controls 指向 light DOM 的 oas-drawer#side-drawer，axe 的 shadow 作用域内解析不到跨树 IDREF（实测目标存在）',
   },
+  {
+    rule: 'aria-valid-attr-value',
+    // select 虚拟模式：activedescendant 指向 vlist shadow 内选项行（跨树 IDREF，同 stepper 族）；
+    // axe 实测 critical（10k 选项虚拟 demo，cap 外首扫）
+    target: /\.trigger/,
+    summary: /Invalid ARIA attribute value: aria-activedescendant="([^"]+)"/,
+    page: /^select\.html$/,
+    attr: 'aria-activedescendant',
+    refHostTag: 'oas-select',
+    reason:
+      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（实测目标存在，选项随键盘流高亮）',
+  },
 ]
 
 interface AppliedNodeExemption {
   rule: string
   target: string
   idref: string
+  attr: string
   refHostTag?: string
   targetHostTag?: string
   reason: string
@@ -343,6 +361,7 @@ function splitNodeExemptions(
         rule: violation.id,
         target,
         idref,
+        attr: match.attr ?? 'aria-controls',
         refHostTag: match.refHostTag,
         targetHostTag: match.targetHostTag,
         reason: match.reason,
@@ -376,25 +395,26 @@ async function verifyExemptedRefs(page: Page, applied: AppliedNodeExemption[]): 
       return host?.localName ?? null
     }
     const issues: string[] = []
-    for (const { idref, refHostTag, targetHostTag } of entries) {
+    for (const { idref, attr, refHostTag, targetHostTag } of entries) {
+      const attrName = attr || 'aria-controls'
       // ① 目标必须真实存在（不得放行真实错误），且按登记落在期望的树侧
       const target = idref ? all.find((el) => el.id === idref) : null
       if (!target) {
-        issues.push(`aria-controls 目标 #${idref} 在全树不存在（不得放行真实错误）`)
+        issues.push(`${attrName} 目标 #${idref} 在全树不存在（不得放行真实错误）`)
         continue
       }
       if (targetHostTag && hostOf(target) !== targetHostTag) {
         issues.push(`#${idref}: 目标不在 ${targetHostTag} shadow 内（登记错配）`)
       }
       // ② 引用方必须存在，且按登记落在期望的树侧（axe target 末段可能是无 id 的 shadow 内
-      //    button——按 aria-controls 值反查引用方）
-      const referrers = all.filter((el) => el.getAttribute('aria-controls') === idref)
+      //    button——按属性值反查引用方）
+      const referrers = all.filter((el) => el.getAttribute(attrName) === idref)
       if (referrers.length === 0) {
-        issues.push(`找不到 aria-controls="${idref}" 的引用方节点`)
+        issues.push(`找不到 ${attrName}="${idref}" 的引用方节点`)
         continue
       }
       if (refHostTag && !referrers.some((el) => hostOf(el) === refHostTag)) {
-        issues.push(`aria-controls="${idref}" 的引用方不在 ${refHostTag} shadow 内（登记错配）`)
+        issues.push(`${attrName}="${idref}" 的引用方不在 ${refHostTag} shadow 内（登记错配）`)
       }
     }
     return issues
@@ -418,6 +438,9 @@ function scan(page: Page) {
 }
 
 test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三档硬闸）', () => {
+  // 全 describe 基线 120s：8 worker 满载下 axe/稳定等待偶发逼近默认 60s（review 复审 A 实抓
+  // date-picker/popover findings=0 的纯负载超时）；重页（table/calendar/gantt/…/select）另有 180/240s 覆盖
+  test.setTimeout(120_000)
   for (const page of PAGES) {
     test(`交互态无严重违规：${page}`, async ({ page: p }) => {
       test.skip(UPDATE_BASELINE, 'CONTRAST_BASELINE=update：仅生成静态基线，跳过交互态断言')
@@ -426,6 +449,10 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       if (name === 'table.html') test.setTimeout(180_000)
       // calendar 交互重（月/年切换重建大网格），并行负载下默认 60s 不够（实测 6 worker 假超时、单跑 1.3min 绿）
       if (name === 'calendar.html') test.setTimeout(180_000)
+      // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
+      if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(180_000)
+      // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s
+      if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(240_000)
       // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）
       p.on('dialog', (d) => void d.dismiss().catch(() => {}))
       p.on('filechooser', (fc) => void fc.setFiles([]).catch(() => {}))
@@ -437,7 +464,8 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       const clickFailures: string[] = []
       const appliedTargets = new Map<string, number>()
       const demos = p.locator('.demo-block')
-      const demoCount = Math.min(await demos.count(), MAX_DEMOS_PER_PAGE)
+      const cap = UNLIMITED_DEMO_PAGES.has(name) ? await demos.count() : MAX_DEMOS_PER_PAGE
+      const demoCount = Math.min(await demos.count(), cap)
       for (let i = 0; i < demoCount; i++) {
         const demo = demos.nth(i)
         const body = demo.locator('.demo-block__body').first()
