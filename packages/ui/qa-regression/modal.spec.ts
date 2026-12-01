@@ -802,3 +802,34 @@ test('modal title：property/setAttribute/插入前赋值三通道均消费（at
   expect(r.beforeInsert.bar, '插入前 property 赋值 → 连接时消费').toBe('插入前赋值')
   expect(r.beforeInsert.attr, '消费后 attribute 即删').toBeNull()
 })
+
+// 缺陷固化（NVDA 实抓）：从 oas-button 打开 modal 时 previousFocus 是不可聚焦的宿主，
+// 旧还原逻辑 host.focus() 是 no-op → 关闭后焦点丢到 body；修复后应退化到 shadow 内首个可聚焦控件
+test('modal：从 oas-button 打开并关闭后，焦点回到该按钮（宿主经 shadow 内控件还原）', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  const r = await page.evaluate(async () => {
+    const modal = document.querySelector('oas-modal')!
+    const opener = modal.previousElementSibling as HTMLElement
+    const inner = opener.shadowRoot!.querySelector('button')!
+    inner.focus()
+    const focusedTag = document.activeElement?.tagName ?? null
+    modal.setAttribute('visible', '')
+    await new Promise((res) => setTimeout(res, 600))
+    const insideTag = document.activeElement?.tagName ?? null
+    modal.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    await new Promise((res) => setTimeout(res, 600))
+    return {
+      openerTag: opener.tagName,
+      focusedTag,
+      insideTag,
+      afterCloseTag: document.activeElement?.tagName ?? null,
+      visible: modal.hasAttribute('visible'),
+    }
+  })
+  expect(r.openerTag, 'basic demo 的打开按钮紧邻 modal').toBe('OAS-BUTTON')
+  expect(r.focusedTag, '聚焦 shadow 内按钮后 activeElement 落宿主').toBe('OAS-BUTTON')
+  expect(r.insideTag, '打开后焦点入对话框').toBe('OAS-MODAL')
+  expect(r.visible, '关闭后 visible 移除').toBe(false)
+  expect(r.afterCloseTag, '关闭后焦点回到打开按钮宿主（不丢到 body）').toBe('OAS-BUTTON')
+})

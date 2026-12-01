@@ -1022,12 +1022,28 @@ export class OASModal extends OASElement {
   }
 
   /**
+   * 焦点还原（dialog 焦点返回契约）：优先宿主自身 `focus()`；
+   * 宿主是不可聚焦的自定义元素（如 oas-button，宿主无 tabindex、未开 delegatesFocus）时，
+   * 退化到其 shadow 内第一个可聚焦控件——否则从这类组件打开对话框时，关闭后焦点会丢到 body。
+   */
+  private restoreFocus(target: HTMLElement | null): void {
+    if (!target) return
+    target.focus()
+    const landed = document.activeElement
+    if (landed === target || (landed instanceof Node && target.contains(landed))) return
+    const inner = target.shadowRoot?.querySelector<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )
+    inner?.focus()
+  }
+
+  /**
    * 关闭边沿：同步部分对齐一期时序（焦点还原 → 重置拖拽/原点 → 关闭事件 → 解锁），
    * 随后播关闭动画，动画结束由 emitOnAnimEnd 回调 onClosed（oas-closed + 可选销毁内容）。
    */
   private finishClose(): void {
     this.isOpen = false
-    this.previousFocus?.focus()
+    this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     if (this.dragging) this.endDrag()
     const dialog = this.dialog
