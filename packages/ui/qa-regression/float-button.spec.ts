@@ -100,7 +100,9 @@ test('menu 模式：主钮弹出动作菜单，选择项派发 oas-select 且 me
   // 菜单项可见（真实渲染）
   const items = host.locator('.item')
   await expect(items.first()).toBeVisible()
-  expect(await items.count()).toBe(5)
+  // 期望菜单项数 = demo actions JSON 声明的动作数（现算，不写死常数）
+  const expectedMenu = await host.evaluate((el) => JSON.parse(el.getAttribute('actions') ?? '[]').length)
+  expect(await items.count(), '菜单项数 = actions 声明动作数').toBe(expectedMenu)
   // 点「复制」（badge 数字项）→ oas-select 反馈
   await items.nth(1).click()
   await page.waitForFunction(() => document.querySelectorAll('oas-message').length > 0, null, { timeout: 5000 })
@@ -116,9 +118,13 @@ test('menu 模式：Esc 关闭并回焦主钮', async ({ page }) => {
   await up(page, 'oas-float-button[mode="menu"]')
   const host = page.locator('oas-float-button[mode="menu"]')
   await host.locator('[part="btn"]').click()
-  await expect(host.locator('[part="menu"]')).toHaveClass(/open/, { timeout: 5000 })
+  await expect(host.locator('[part="menu"]')).toHaveClass(/open/, {
+    timeout: 5000,
+  })
   await page.keyboard.press('Escape')
-  await expect(host.locator('[part="menu"]')).not.toHaveClass(/open/, { timeout: 5000 })
+  await expect(host.locator('[part="menu"]')).not.toHaveClass(/open/, {
+    timeout: 5000,
+  })
   const focused = await page.evaluate(() => document.activeElement?.tagName)
   expect(focused).toBe('OAS-FLOAT-BUTTON')
 })
@@ -378,8 +384,11 @@ test('group actions 自渲染子钮：背景色免疫宿主页 button{background
   const host = page.locator('#fb-actions-demo')
   await host.locator('[part="btn"]').click()
   await expect(host).toHaveAttribute('expanded', '', { timeout: 5000 })
-  // 子钮渲染就绪的真实信号：3 个 .action-btn 全部出现
-  await expect.poll(() => host.evaluate((el) => el.shadowRoot!.querySelectorAll('.action-btn').length)).toBe(3)
+  // 子钮渲染就绪的真实信号：全部 .action-btn 出现（期望数 = demo actions JSON 声明数）
+  const expectedBtns = await host.evaluate((el) => JSON.parse(el.getAttribute('actions') ?? '[]').length)
+  await expect
+    .poll(() => host.evaluate((el) => el.shadowRoot!.querySelectorAll('.action-btn').length))
+    .toBe(expectedBtns)
   // 核心断言：vitepress 全局 button{background-color:transparent} 曾把 ::slotted 子钮背景覆盖成透明；
   // actions 通道子钮外壳在 shadow 内渲染，计算背景必须为 --oas-color-bg 实色（非透明）
   const bg = await host.evaluate((el) => {
@@ -392,7 +401,7 @@ test('group actions 自渲染子钮：背景色免疫宿主页 button{background
       linkRel: el.shadowRoot!.querySelector<HTMLAnchorElement>('.action-btn[href]')?.getAttribute('rel'),
     }
   })
-  expect(bg.count).toBe(3)
+  expect(bg.count, '子钮数 = actions 声明动作数').toBe(expectedBtns)
   expect(bg.tag, '无 href 项为 button').toBe('BUTTON')
   expect(bg.linkTag, '带 href 项为链接').toBe('A')
   expect(bg.linkRel).toBe('noopener noreferrer')
@@ -413,8 +422,11 @@ test('group actions 气泡：hover 时 .bubble 可见（其余隐藏）且文本
   const host = page.locator('#fb-actions-demo')
   await host.locator('[part="btn"]').click()
   await expect(host).toHaveAttribute('expanded', '', { timeout: 5000 })
-  // 子钮渲染就绪的真实信号：3 个气泡全部出现
-  await expect.poll(() => host.evaluate((el) => el.shadowRoot!.querySelectorAll('.action-btn .bubble').length)).toBe(3)
+  // 子钮渲染就绪的真实信号：全部气泡出现（期望数 = demo actions JSON 声明数）
+  const expectedBubbles = await host.evaluate((el) => JSON.parse(el.getAttribute('actions') ?? '[]').length)
+  await expect
+    .poll(() => host.evaluate((el) => el.shadowRoot!.querySelectorAll('.action-btn .bubble').length))
+    .toBe(expectedBubbles)
   // 展开动画落定门：首子钮包围盒连续 2 帧一致再 hover——高负载下 WebKit 帧饥饿会把
   // Playwright 的「visible and stable」判定拖到超时（全量 e2e 实测 hover 120s 超时 flake）
   await expect

@@ -27,7 +27,9 @@ async function mount(page: import('@playwright/test').Page, id: string, attrs: R
 }
 
 test('goods-list：瀑布流真实列布局——固定列数 + 卡片按测得高度均衡放置（非全部堆首列）', async ({ page }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
   await mount(page, 'gl-e2e-waterfall', { items: ITEMS, columns: '3' })
 
@@ -37,6 +39,7 @@ test('goods-list：瀑布流真实列布局——固定列数 + 卡片按测得�
     const cards = [...root.querySelectorAll<HTMLElement>('[part="card"]')]
     return {
       colCount: cols.length,
+      columnsAttr: Number(el.getAttribute('columns') ?? '1'),
       perCol: cols.map((col) => col.childElementCount),
       total: root.querySelectorAll('[part="card"]').length,
       colHeights: cols.map((col) => col.getBoundingClientRect().height),
@@ -44,7 +47,7 @@ test('goods-list：瀑布流真实列布局——固定列数 + 卡片按测得�
       cardsInGrid: cols.every((col) => [...col.children].every((c) => c.getAttribute('part') === 'card')),
     }
   })
-  expect(layout.colCount).toBe(3)
+  expect(layout.colCount, '列数 = columns 属性声明（fixture 挂载值现算）').toBe(layout.columnsAttr)
   expect(layout.total).toBe(6)
   expect(layout.cardsInGrid).toBe(true)
   // 测高有效：卡片在真实浏览器里测得高度 > 0（stretch 失效回归防线——若全 0 则分配退化为轮转）
@@ -57,7 +60,9 @@ test('goods-list：瀑布流真实列布局——固定列数 + 卡片按测得�
 })
 
 test('goods-list：瀑布流列分配 = 最短列贪婪（固定高度长尾数据集；轮转退化会失败）', async ({ page }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
   // 宿主插槽卡用内联高度：测量态与渲染态高度完全一致，排除测量容器宽度带来的高度误差，
   // 使「期望分配 vs DOM 分配」的比对只受分配算法本身影响
@@ -91,7 +96,11 @@ test('goods-list：瀑布流列分配 = 最短列贪婪（固定高度长尾数�
     const cardsIn = (col: HTMLElement): HTMLElement[] => [...col.children] as HTMLElement[]
     // 列成员按 data-idx 取（捕获序 = 宿主 append 序），不依赖列内 DOM 序
     const perCol = cols.map((col) =>
-      cardsIn(col).map((c) => ({ idx: Number(c.dataset.idx), h: Number(c.dataset.h), height: c.offsetHeight })),
+      cardsIn(col).map((c) => ({
+        idx: Number(c.dataset.idx),
+        h: Number(c.dataset.h),
+        height: c.offsetHeight,
+      })),
     )
     const total = perCol.reduce((n, col) => n + col.length, 0)
     // 捕获序下的渲染高度与 DOM 实际分配
@@ -133,13 +142,24 @@ test('goods-list：瀑布流列分配 = 最短列贪婪（固定高度长尾数�
 })
 
 test('goods-list：list 形态图文横排行——图左固定小尺寸、信息列在右（纵向堆叠）', async ({ page }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
   await mount(page, 'gl-e2e-list', {
     layout: 'list',
     items: JSON.stringify([
-      { title: '行卡一：图文横排', price: 9, tags: ['标签'], image: '/assets/demo-square-1.svg' },
-      { title: '行卡二：信息列在右', price: 19, image: '/assets/demo-square-2.svg' },
+      {
+        title: '行卡一：图文横排',
+        price: 9,
+        tags: ['标签'],
+        image: '/assets/demo-square-1.svg',
+      },
+      {
+        title: '行卡二：信息列在右',
+        price: 19,
+        image: '/assets/demo-square-2.svg',
+      },
     ]),
   })
 
@@ -174,11 +194,16 @@ test('goods-list：list 形态图文横排行——图左固定小尺寸、信�
 })
 
 test('goods-list：触底真滚动——滚动到底触发 oas-load-more，宿主协议追加数据 + loading 态可见', async ({ page }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
   // 首触底在挂载（哨兵进入视口）时即派发——委托监听必须先于挂载就位
   await page.evaluate(() => {
-    const w = window as unknown as { __glEvents: number[]; __glAllEvents?: number }
+    const w = window as unknown as {
+      __glEvents: number[]
+      __glAllEvents?: number
+    }
     w.__glEvents = []
     w.__glAllEvents = 0
     document.addEventListener('oas-load-more', (e) => {
@@ -194,7 +219,10 @@ test('goods-list：触底真滚动——滚动到底触发 oas-load-more，宿�
       }, 150)
     })
   })
-  await mount(page, 'gl-e2e-more', { items: JSON.stringify([{ title: '首屏商品', price: 9 }]), columns: '3' })
+  await mount(page, 'gl-e2e-more', {
+    items: JSON.stringify([{ title: '首屏商品', price: 9 }]),
+    columns: '3',
+  })
   const host = page.locator('#gl-e2e-more')
   // 真实浏览器哨兵初渲染在视口外（demo 页头部较长）——显式滚到哨兵触发首触底
   await host.evaluate((el) => {
@@ -223,7 +251,9 @@ test('goods-list：触底真滚动——滚动到底触发 oas-load-more，宿�
 test('goods-list：卡片位插槽整体替换——宿主卡被均衡分配进列且 items 被忽略，点宿主卡不派 oas-item-click', async ({
   page,
 }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
   // 宿主卡（oas-product-card）会被搬进 goods-list 的 shadow 列——document.querySelector
   // 查不到 shadow 内元素，改经宿主实例的 shadow 断言 upgrade 完成
@@ -249,11 +279,12 @@ test('goods-list：卡片位插槽整体替换——宿主卡被均衡分配进�
       builtinCards: root.querySelectorAll('[part="card"]').length,
       hostCardsInCols: foreignInCols.length,
       colCount: cols.length,
+      columnsAttr: Number(el.getAttribute('columns') ?? '1'),
     }
   })
   expect(slotted.builtinCards).toBe(0) // items 默认渲染被整体替换
   expect(slotted.hostCardsInCols).toBe(3) // 三张宿主卡（2 product-card + 1 自定义 div）都在列里
-  expect(slotted.colCount).toBe(3)
+  expect(slotted.colCount, '插槽 demo 列数 = columns 属性声明（宿主属性现算）').toBe(slotted.columnsAttr)
   // 点宿主卡（oas-product-card 无事件）不产生 oas-item-click
   let clicks = 0
   const onItem = (): void => {
@@ -274,9 +305,14 @@ test('goods-list：卡片位插槽整体替换——宿主卡被均衡分配进�
 })
 
 test('goods-list：暗色 token 与空态插槽——面板/卡片底色随主题翻转，空态自定义内容可见', async ({ page }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
-  await mount(page, 'gl-e2e-dark', { items: JSON.stringify([{ title: '暗色商品', price: 1 }]), columns: '2' })
+  await mount(page, 'gl-e2e-dark', {
+    items: JSON.stringify([{ title: '暗色商品', price: 1 }]),
+    columns: '2',
+  })
 
   const host = page.locator('#gl-e2e-dark')
   const readBg = (): Promise<string> =>
@@ -302,7 +338,9 @@ test('goods-list：暗色 token 与空态插槽——面板/卡片底色随主�
 test('goods-list：插槽卡等数量增删——移除一张旧卡 + 追加一张新卡，列成员即时更新（计数签名会早退）', async ({
   page,
 }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
 
   const state = await page.evaluate(async () => {
@@ -355,7 +393,9 @@ test('goods-list：插槽卡等数量增删——移除一张旧卡 + 追加一�
 test('goods-list：插槽卡 replaceChildren 单调用等价追加（搬运后 light DOM 已空，整替换须先移除旧卡引用）', async ({
   page,
 }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-goods-list')
 
   const state = await page.evaluate(async () => {
@@ -390,7 +430,9 @@ test('goods-list：插槽卡 replaceChildren 单调用等价追加（搬运后 l
 // —— T19 L3：paged 能力子路径 demo（服务端分页协议章节）——
 // 触底 → oas-load-more → loading → loadPage → 追加 → cursor 推进 → 末页 no-more 到底。
 test('goods-list：分页 demo——触底加载推进 cursor、末页出现到底态', async ({ page }) => {
-  await page.goto('/components/goods-list.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/goods-list.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#gl-paged')
   const host = page.locator('#gl-paged')
   const out = page.locator('#gl-paged-out')

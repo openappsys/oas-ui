@@ -555,6 +555,21 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
     timeout: 15000,
   })
 
+  const readVisibleIds = () =>
+    page.evaluate(
+      () =>
+        (
+          document.querySelector('#msc-visible') as HTMLElement & {
+            visibleMessageIds: string[]
+          }
+        ).visibleMessageIds,
+    )
+  // 底部（初始自动滚到底）可见集快照：作为「滚动改变可见集」的对照基线。
+  // 可见集条数 = 视口能容纳多少行（字体度量敏感），不得断言固定条数——
+  // 语义不变量：滚动前后可见集不同，且可见 id 都对应真实渲染行。
+  const bottomIds = await readVisibleIds()
+  expect(Array.isArray(bottomIds)).toBe(true)
+
   // 滚到顶部 → 可见集变化 → 事件反馈（demo 文案切到 oas-visible-change）
   // 注：scroller 初始自动滚到底（可见集=尾部），故必须向上滚才产生可见集变化。
   await page.evaluate(() => {
@@ -564,28 +579,17 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
     vp.dispatchEvent(new Event('scroll'))
   })
   await expect(page.locator('#msc-visible-out')).toHaveText(/oas-visible-change/, { timeout: 5000 })
-  const ids = await page.evaluate(() => {
-    const host = document.querySelector('#msc-visible') as HTMLElement & {
-      visibleMessageIds: string[]
-    }
-    return host.visibleMessageIds
-  })
+  // 事件文案先于属性落定（demo 监听同步写文案，属性经渲染帧刷新）——轮询到与底部不同的稳定可见集
+  await expect.poll(readVisibleIds, { timeout: 5000 }).not.toEqual(bottomIds)
+  const ids = await readVisibleIds()
   expect(Array.isArray(ids)).toBe(true)
-  // 事件文案先于属性落定（demo 监听同步写文案，属性经渲染帧刷新）——轮询到稳定值再精确断言
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () =>
-            (
-              document.querySelector('#msc-visible') as HTMLElement & {
-                visibleMessageIds: string[]
-              }
-            ).visibleMessageIds.length,
-        ),
-      { timeout: 5000 },
-    )
-    .toBe(4)
+  const rowIds = await page.evaluate(() =>
+    [...document.querySelectorAll('#msc-visible oas-message-row')].map((row) => row.getAttribute('message-id') ?? ''),
+  )
+  expect(
+    ids.every((id) => rowIds.includes(id)),
+    '可见集每个 id 都对应真实渲染行（无伪 id）',
+  ).toBe(true)
 })
 
 test('attachment-group：横向溢出反射边缘可滚 + 滚动到端改变 data-scrollable', async ({ page }) => {

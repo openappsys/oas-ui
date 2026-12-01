@@ -31,12 +31,18 @@ async function assertNoExpando(p: import('@playwright/test').Page, sel: string, 
 }
 
 test('docs 守卫 demo：calendar disabledDate 周末禁用真实生效（无 expando 残留）', async ({ page }) => {
-  await page.goto('/components/calendar.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/calendar.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#calendar-disabled-date')
   const r = await page.evaluate(() => {
     const el = document.querySelector('#calendar-disabled-date') as HTMLElement & { disabledDate?: unknown }
     const days = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('.day[data-date]')]
     const disabled = days.filter((d) => d.getAttribute('aria-disabled') === 'true')
+    const isWeekend = (d: HTMLButtonElement) => {
+      const dow = new Date(`${d.getAttribute('data-date')}T00:00:00`).getDay()
+      return dow === 0 || dow === 6
+    }
     const weekdaySample = el.shadowRoot!.querySelector<HTMLButtonElement>(
       `.day[data-date="${new Date().toISOString().slice(0, 10)}"]`,
     )
@@ -44,17 +50,17 @@ test('docs 守卫 demo：calendar disabledDate 周末禁用真实生效（无 ex
       hasOwnExpando: Object.prototype.hasOwnProperty.call(el, 'disabledDate'),
       accessorLive: typeof el.disabledDate === 'function',
       disabledCount: disabled.length,
-      allDisabledAreWeekend: disabled.every((d) => {
-        const dow = new Date(`${d.getAttribute('data-date')}T00:00:00`).getDay()
-        return dow === 0 || dow === 6
-      }),
+      weekendTotal: days.filter(isWeekend).length,
+      allDisabledAreWeekend: disabled.every(isWeekend),
       todayVisible: !!weekdaySample,
       todayEnabled: weekdaySample ? weekdaySample.getAttribute('aria-disabled') !== 'true' : null,
     }
   })
   expect(r.hasOwnExpando, 'disabledDate 不得以自有属性残留（守卫必须生效）').toBe(false)
   expect(r.accessorLive, '原型 getter 应返回 demo 写入的函数（写入必须落到 setter）').toBe(true)
-  expect(r.disabledCount, '周末禁用应有可见的禁用格子').toBe(12)
+  // 双向闭合：禁用格子数 = 周末格子总数（DOM 日期现算，随视图月份自适应）+ 禁用者全为周末
+  // → 周末全禁用且非周末全可用，不依赖按机器日历校准的固定常数
+  expect(r.disabledCount, '禁用格子数 = 周末格子总数（周末全禁用）').toBe(r.weekendTotal)
   expect(r.allDisabledAreWeekend, '禁用格子必须全部是周末（demo 规则真实生效）').toBe(true)
   if (r.todayVisible) expect(r.todayEnabled, '工作日（今天）不得被禁用').toBe(true)
 })
@@ -62,7 +68,9 @@ test('docs 守卫 demo：calendar disabledDate 周末禁用真实生效（无 ex
 test('docs 守卫 demo：combobox cb-filter 拼音首字母过滤真实生效（value 通道只有自定义过滤能命中）', async ({
   page,
 }) => {
-  await page.goto('/components/combobox.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/combobox.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cb-filter')
   await assertNoExpando(page, '#cb-filter', 'filter')
   // 输入 'pg'：默认 label 包含匹配对「苹果」不命中；只有 demo 写入的自定义过滤（value 拼音缩写按子序列命中）能命中
@@ -122,7 +130,9 @@ test('docs 守卫 demo：input formatter 千分位真实渲染（写入即生效
 })
 
 test('docs 守卫 demo：input-number formatter 前后缀格式首帧即渲染', async ({ page }) => {
-  await page.goto('/components/input-number.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/input-number.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#num-fn-format')
   await assertNoExpando(page, '#num-fn-format', 'formatter')
   // demo 初始 value=5：守卫生效时 formatter 在首帧渲染 `≈ 5 件`
@@ -134,7 +144,9 @@ test('docs 守卫 demo：input-number formatter 前后缀格式首帧即渲染',
 })
 
 test('docs 守卫 demo：date-picker 自定义 shortcuts 与过去日期禁用真实生效', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#date-picker-shortcuts')
   await assertNoExpando(page, '#date-picker-shortcuts', 'shortcuts')
   await page.locator('#date-picker-shortcuts').evaluate((el) => el.setAttribute('open', ''))

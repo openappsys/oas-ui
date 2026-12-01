@@ -5,11 +5,15 @@ import { up } from './helpers'
 
 test('dynamic-tags sortable：按钮式排序点击重排并派发 oas-change（触屏可达通道）', async ({ page }) => {
   // 防回归：HTML5 DnD 在触屏上不可用，sortable 必须提供按钮式 move 上移/下移通道
-  await page.goto('/components/dynamic-tags.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/dynamic-tags.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-dynamic-tags[sortable]')
   const before = await page.evaluate(
     () => document.querySelector('oas-dynamic-tags[sortable]')!.getAttribute('model-value')!,
   )
+  // 期望排序钮数 = demo model-value 声明的标签数（每标签一枚上移/下移钮）
+  const tagTotal: number = (JSON.parse(before) as unknown[]).length
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-dynamic-tags[sortable]')!
     const ups = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('.tag-sort-up')]
@@ -17,10 +21,15 @@ test('dynamic-tags sortable：按钮式排序点击重排并派发 oas-change（
     const detail: unknown[] = []
     el.addEventListener('oas-change', (e) => detail.push((e as CustomEvent).detail))
     downs[0]!.click() // 首标签下移一位
-    return { upCount: ups.length, downCount: downs.length, boundaryUpDisabled: ups[0]!.disabled, detail }
+    return {
+      upCount: ups.length,
+      downCount: downs.length,
+      boundaryUpDisabled: ups[0]!.disabled,
+      detail,
+    }
   })
-  expect(r.upCount).toBe(3)
-  expect(r.downCount).toBe(3)
+  expect(r.upCount, '每个标签一枚上移钮').toBe(tagTotal)
+  expect(r.downCount, '每个标签一枚下移钮').toBe(tagTotal)
   expect(r.boundaryUpDisabled).toBe(true)
   expect(r.detail).toEqual([{ value: expect.any(Array), trigger: 'sort' }])
   const after = await page.evaluate(
@@ -30,9 +39,14 @@ test('dynamic-tags sortable：按钮式排序点击重排并派发 oas-change（
 })
 
 test('dynamic-tags 触屏（coarse）：chip 触控高 44 + 删除钮/清空钮热区加宽', async ({ browser }) => {
-  const ctx = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  })
   const p = await ctx.newPage()
-  await p.goto('/components/dynamic-tags.html', { waitUntil: 'domcontentloaded' })
+  await p.goto('/components/dynamic-tags.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(p, 'oas-dynamic-tags[sortable]')
   await up(p, 'oas-dynamic-tags[clearable][model-value]')
   const r = await p.evaluate(() => {

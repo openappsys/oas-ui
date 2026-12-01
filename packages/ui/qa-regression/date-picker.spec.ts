@@ -8,7 +8,9 @@ test('date-picker / time-picker 面板贴输入框下方（:host 为定位祖先
   // top: calc(100% + 4px) 相对页面底部定位，面板掉到页面底部。
   // 修复：:host 补 position: relative；本测试锁定「dropdown 有定位祖先」不变量。
   for (const name of ['date-picker', 'time-picker'] as const) {
-    await page.goto(`/components/${name}.html`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`/components/${name}.html`, {
+      waitUntil: 'domcontentloaded',
+    })
     await up(page, `oas-${name}`)
     const host = page.locator(`oas-${name}`).first()
     await host.locator('[part="trigger"]').click()
@@ -46,7 +48,9 @@ test('date-picker / time-picker 面板贴输入框下方（:host 为定位祖先
 })
 
 test('date-picker 范围手输：separator 拆分、提交 JSON、倒置自动交换、非法回退', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-date-picker')
   const host = page.locator('oas-date-picker[type="daterange"]').first()
   const trigger = host.locator('[part="trigger"]')
@@ -72,10 +76,16 @@ test('date-picker 范围手输：separator 拆分、提交 JSON、倒置自动�
 
 // 移动端专项：bottom-sheet 底部抽屉承载（data-mobile-sheet 标记 + sheet open + dropdown 静态化 + oas-close 同步收起）
 test('date-picker 移动端：底部抽屉贴视口底展开 + dropdown 静态化 + 点遮罩同步收起', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 667 },
+    hasTouch: true,
+    isMobile: true,
+  })
   const page = await ctx.newPage()
   try {
-    await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+    await page.goto('/components/date-picker.html', {
+      waitUntil: 'domcontentloaded',
+    })
     await up(page, 'oas-date-picker')
     const host = page.locator('oas-date-picker').first()
     await expect(host).toHaveAttribute('data-mobile-sheet', '')
@@ -149,7 +159,9 @@ test('date-picker 移动端：底部抽屉贴视口底展开 + dropdown 静态�
 test('date-picker 视口切换：PC↔窄视口不刷新即重判定形态', async ({ page }) => {
   // PC 起步（宽视口，fine pointer——无触摸模拟）
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-date-picker')
   const host = page.locator('oas-date-picker').first()
   // PC：不带 data-mobile-sheet
@@ -164,10 +176,16 @@ test('date-picker 视口切换：PC↔窄视口不刷新即重判定形态', asy
 
 // 移动端专项：单月面板在抽屉里水平居中 + 日格触摸友好（≈44px），范围双月堆叠成单列纵向滚动
 test('date-picker 移动端：单月面板水平居中 + 日格触摸友好，范围双月单列堆叠', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 667 },
+    hasTouch: true,
+    isMobile: true,
+  })
   const page = await ctx.newPage()
   try {
-    await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+    await page.goto('/components/date-picker.html', {
+      waitUntil: 'domcontentloaded',
+    })
     await up(page, 'oas-date-picker')
 
     // —— 单月（首个无 type 的 date-picker）——
@@ -196,7 +214,13 @@ test('date-picker 移动端：单月面板水平居中 + 日格触摸友好，�
       const day = panel.querySelector<HTMLElement>('.day')!
       const pr = panel.getBoundingClientRect()
       const dr = day.getBoundingClientRect()
-      return { left: pr.left, right: pr.right, cellW: dr.width, cellH: dr.height, vw: window.innerWidth }
+      return {
+        left: pr.left,
+        right: pr.right,
+        cellW: dr.width,
+        cellH: dr.height,
+        vw: window.innerWidth,
+      }
     })
     // 面板水平居中：左右边距对称（≤2px 容差）
     expect(
@@ -251,12 +275,20 @@ test('date-picker 移动端：单月面板水平居中 + 日格触摸友好，�
 test('date-picker 月/年/区间面板：内容铺满不留右侧空白（非范围收窄为 240）', async ({ page }) => {
   // 曾现 bug：月/年网格的 fr 轨道在 shrink-to-fit 容器下塌缩到内容宽，把面板撑到 378/431 且右侧留大片
   // 空白；范围面板两栏按内容宽排布、右侧同样留白。修复：非范围面板收窄为 240 + 网格显式等宽 + range-grid 均分。
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-date-picker')
   const closePanel = (sel: string) =>
     page.evaluate((s) => {
       const trig = document.querySelector(s)!.shadowRoot!.querySelector('[part="trigger"]') as HTMLElement
-      trig.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      trig.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
       trig.blur()
     }, sel)
   for (const [name, sel] of [
@@ -298,7 +330,9 @@ test('date-picker 月/年/区间面板：内容铺满不留右侧空白（非范
 test('date-picker 单元格渲染：template[slot=cell] 内容保留、每个日格有数字与标记点', async ({ page }) => {
   // 曾现 bug：docs demo 里的 <template slot="cell"> 被 Vue 编译管线吞空，组件克隆到空模板 →
   // 日格 textContent 被清空，42 个日期数字全消失（只剩背景块）。修复：demo 宿主加 v-pre。
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#date-picker-cell-render')
   const host = page.locator('#date-picker-cell-render')
   await host.locator('[part="trigger"]').click()
@@ -314,24 +348,43 @@ test('date-picker 单元格渲染：template[slot=cell] 内容保留、每个日
   const r = await host.evaluate((el) => {
     const tpl = el.querySelector('template[slot="cell"]')
     const days = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.day')]
+    const dates = days.map((d) => d.getAttribute('data-date') ?? '')
+    // 首尾日期跨度（自然日数）：整周网格渲染下 = 格数（无缺口、无残行）
+    const sorted = [...new Set(dates)].sort()
+    const dateSpan =
+      sorted.length === 0
+        ? 0
+        : Math.round((Date.parse(sorted[sorted.length - 1]!) - Date.parse(sorted[0]!)) / 86400000) + 1
     return {
       hasTemplateContent: !!tpl && tpl.innerHTML.trim().length > 0,
       dayCount: days.length,
       withNumber: days.filter((d) => /\d/.test(d.textContent ?? '')).length,
-      dotCount: el.shadowRoot!.querySelectorAll('.day .cell-dot').length,
+      uniqueDateCount: new Set(dates).size,
+      dateSpan,
+      dottedDates: [...el.shadowRoot!.querySelectorAll('.day .cell-dot')]
+        .map((d) => d.closest('.day')?.getAttribute('data-date') ?? '')
+        .sort(),
     }
   })
   expect(r.hasTemplateContent, 'template[slot=cell] 内容应被保留').toBe(true)
-  expect(r.dayCount).toBe(42)
+  // 月视图整周网格语义不变量：格数 = 首尾日期跨度（2026-08 视图即 42 格连续区间），且日期一一对应
+  expect(r.dayCount, '日格数 = 首尾日期跨度（整周网格无缺口）').toBe(r.dateSpan)
+  expect(r.uniqueDateCount, '日格与日期一一对应（无重复）').toBe(r.dayCount)
   expect(r.withNumber, '每个日格都应有日期数字').toBe(r.dayCount)
-  // 标记点只给固定几天（2026-08-10/20/28）：曾误把 .cell-dot 放进模板，导致每格都长红点
-  expect(r.dotCount, '标记点应只出现在固定几天，不能每格都有').toBe(3)
+  // 标记点只落在 demo 脚本 marks 集合的固定三天：曾误把 .cell-dot 放进模板，导致每格都长红点
+  expect(r.dottedDates, '标记点精确落在固定三天（2026-08-10/20/28），不能每格都有').toEqual([
+    '2026-08-10',
+    '2026-08-20',
+    '2026-08-28',
+  ])
 })
 
 // —— 能力缺口 P2 批：separator / prefix·suffix icon 插槽 / default-time ——
 
 test('date-picker separator：范围分隔符自定义显示', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#date-picker-separator')
   const host = page.locator('#date-picker-separator')
   await host.scrollIntoViewIfNeeded()
@@ -340,7 +393,9 @@ test('date-picker separator：范围分隔符自定义显示', async ({ page }) 
 })
 
 test('date-picker prefix-icon 插槽：图标显示 + 点击穿透开面板', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#date-picker-affix-icons')
   const host = page.locator('#date-picker-affix-icons')
   await host.scrollIntoViewIfNeeded()
@@ -365,7 +420,9 @@ test('date-picker prefix-icon 插槽：图标显示 + 点击穿透开面板', as
 })
 
 test('date-picker default-time：打开面板起止时间列默认 00/23，选日期确定得整天区间', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#date-picker-default-time')
   const host = page.locator('#date-picker-default-time')
   await host.scrollIntoViewIfNeeded()
@@ -401,7 +458,9 @@ test('date-picker default-time：打开面板起止时间列默认 00/23，选�
 // —— 能力缺口 D 批：timezone（面板「今天」高亮与快捷预设按指定时区解析）——
 
 test('date-picker timezone：面板「今天」高亮与「今天」快捷预设按指定时区解析', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#date-picker-timezone-ny')
   const host = page.locator('#date-picker-timezone-ny')
   await host.scrollIntoViewIfNeeded()
@@ -430,7 +489,9 @@ test('date-picker timezone：面板「今天」高亮与「今天」快捷预设
 // —— caption 下拉（caption-layout=dropdown，dob 出生日期远年快速跳转）——
 
 test('date-picker caption 下拉：月/年 select 渲染 + 真实选年跳远年不改值 + 焦点保持在下拉', async ({ page }) => {
-  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/date-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-date-picker[caption-layout="dropdown"]')
   const host = page.locator('oas-date-picker[caption-layout="dropdown"]').first()
   await host.scrollIntoViewIfNeeded()

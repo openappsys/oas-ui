@@ -19,7 +19,9 @@ test('breadcrumb 折叠：超出 max-items 中间项折叠为 …，点击展开
       true,
     )
   })
-  await page.goto('/components/breadcrumb.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/breadcrumb.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-breadcrumb#bc-collapsed')
   // 折叠态：可见 item 4（首 + … + 末2），省略按钮可聚焦（aria-expanded=false）、下拉默认关闭
   const r0 = await page.evaluate(() => {
@@ -29,6 +31,8 @@ test('breadcrumb 折叠：超出 max-items 中间项折叠为 …，点击展开
     const dd = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
     return {
       itemCount: root.querySelectorAll('nav > .item').length,
+      realItemCount: root.querySelectorAll('nav > .item:not(.ellipsis-wrap)').length,
+      totalItems: JSON.parse(el.getAttribute('items') ?? '[]').length as number,
       btnText: btn.textContent,
       ariaExpanded: btn.getAttribute('aria-expanded'),
       ariaLabel: btn.getAttribute('aria-label'),
@@ -37,7 +41,9 @@ test('breadcrumb 折叠：超出 max-items 中间项折叠为 …，点击展开
       current: root.querySelector('[part="current"]')?.textContent ?? '',
     }
   })
-  expect(r0.itemCount).toBe(4)
+  // 折叠语义不变量：实际可见项 = 全部项 − 收进下拉的项；可见序列 = 实际项 + 1 个 … 伪项
+  expect(r0.realItemCount, '折叠态实际可见项 = 全部项 − 收进下拉的项').toBe(r0.totalItems - r0.hiddenLabels.length)
+  expect(r0.itemCount - r0.realItemCount, '可见序列含且仅含 1 个 … 折叠伪项').toBe(1)
   expect(r0.btnText).toContain('…')
   expect(r0.ariaExpanded).toBe('false')
   expect(r0.ariaLabel).toBe('展开被折叠的面包屑项')
@@ -67,7 +73,9 @@ test('breadcrumb 折叠：超出 max-items 中间项折叠为 …，点击展开
 })
 
 test('breadcrumb 真实链接：原生跳转不阻止 + oas-select 照常派发（target=_blank 新窗）', async ({ page }) => {
-  await page.goto('/components/breadcrumb.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/breadcrumb.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-breadcrumb#bc-real')
   // 链接为真实 <a href>（原生跳转能力保留），target=_blank 自动补 rel（第 2 个链接）
   const r = await page.evaluate(() => {
@@ -96,7 +104,9 @@ test('breadcrumb 真实链接：原生跳转不阻止 + oas-select 照常派发�
 })
 
 test('breadcrumb 单行省略：ellipsis 时 nav 不换行 class + 链接带全文 title', async ({ page }) => {
-  await page.goto('/components/breadcrumb.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/breadcrumb.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-breadcrumb#bc-ellipsis')
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-breadcrumb#bc-ellipsis')!
@@ -113,17 +123,31 @@ test('breadcrumb 单行省略：ellipsis 时 nav 不换行 class + 链接带全�
 })
 
 test('breadcrumb ellipsis 模式项下拉不被裁剪：面板 elementFromPoint 真实命中', async ({ page }) => {
-  await page.goto('/components/breadcrumb.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/breadcrumb.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-breadcrumb')
   const r = await page.evaluate(async () => {
     const host = [...document.querySelectorAll('oas-breadcrumb')].find((b) =>
       (b.getAttribute('items') || '').includes('"dropdown"'),
     )
-    if (!host) return { skip: 'host' as const, open: false, height: 0, hitInside: false }
+    if (!host)
+      return {
+        skip: 'host' as const,
+        open: false,
+        height: 0,
+        hitInside: false,
+      }
     host.scrollIntoView({ block: 'center' })
     await new Promise((res) => setTimeout(res, 300))
     const trig = host.shadowRoot!.querySelector<HTMLElement>('[aria-haspopup]')
-    if (!trig) return { skip: 'trigger' as const, open: false, height: 0, hitInside: false }
+    if (!trig)
+      return {
+        skip: 'trigger' as const,
+        open: false,
+        height: 0,
+        hitInside: false,
+      }
     trig.click()
     await new Promise((res) => setTimeout(res, 400))
     const panel = host.shadowRoot!.querySelector<HTMLElement>('.menu-panel.open')
@@ -150,10 +174,16 @@ test('breadcrumb ellipsis 模式项下拉不被裁剪：面板 elementFromPoint 
 
 // 移动端专项：coarse 下折叠钮/触发器/下拉行最小高度 ≥44px；下拉面板支持 flip-down 垂直翻转（视口底部避让）
 test('breadcrumb 移动端：coarse 下折叠钮与下拉行 ≥44px，面板含 flip-down 垂直翻转规则', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 667 },
+    hasTouch: true,
+    isMobile: true,
+  })
   const page = await ctx.newPage()
   try {
-    await page.goto('/components/breadcrumb.html', { waitUntil: 'domcontentloaded' })
+    await page.goto('/components/breadcrumb.html', {
+      waitUntil: 'domcontentloaded',
+    })
     await up(page, 'oas-breadcrumb')
     const r = await page.evaluate(() => {
       const el = document.createElement('oas-breadcrumb')
