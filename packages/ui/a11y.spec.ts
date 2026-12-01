@@ -712,6 +712,10 @@ test.describe('无障碍审计（axe，零严重违规）', () => {
           counts.below60,
           `${pageKey} [${theme}]：感知对比度 <60 的节点不得存在（当前热点：${worst || '无'}）`,
         ).toBe(0)
+        // 更严的两档独立断言：逻辑上被 <60 蕴含，但显式写上防止将来把硬闸改成「≤基线」
+        // 时把 30/45 两档静默放行（它们此前只进基线、从不断言）
+        expect(counts.below45, `${pageKey} [${theme}]：感知对比度 <45 的节点不得存在`).toBe(0)
+        expect(counts.below30, `${pageKey} [${theme}]：感知对比度 <30 的节点不得存在`).toBe(0)
         expect(counts.ratio, `${pageKey} [${theme}]：axe 比值违规数不得高于基线`).toBeLessThanOrEqual(b.ratio + tol)
         // 豁免/无法评分数同走 ratchet：防止「把低对比文字刷成禁用色」或「改成 rgba/渐变」绕过硬闸
         expect(
