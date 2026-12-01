@@ -1491,7 +1491,7 @@ describe('OASCascader 面板可达性（axe aria-input-field-name / aria-require
   it('aria-controls 常挂且指向 shadow 内存在的面板容器（收起/展开态都保留）', () => {
     const el = mount()
     const id = trigger(el).getAttribute('aria-controls')
-    expect(id).toBeTruthy()
+    expect(id, 'aria-controls 指向常驻面板容器').toBe('oas-cascader-panels')
     expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(el.shadowRoot!.querySelector('.panels'))
     trigger(el).click()
     expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
@@ -1505,7 +1505,7 @@ describe('OASCascader 面板可达性（axe aria-input-field-name / aria-require
     const el = mount({ label: '所在地区' })
     trigger(el).click()
     const boxes = panels(el)
-    expect(boxes.length).toBeGreaterThan(0)
+    expect(boxes.length, '展开后首列在场').toBe(1)
     for (const panel of boxes) expect(panel.getAttribute('aria-label')).toBe('所在地区')
     expect(trigger(el).getAttribute('aria-label')).toBe('所在地区')
   })
@@ -1523,8 +1523,8 @@ describe('OASCascader 面板可达性（axe aria-input-field-name / aria-require
     input.value = '杭'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     const results = el.shadowRoot!.querySelector<HTMLElement>('.search-results[role="listbox"]')
-    expect(results).not.toBeNull()
-    expect(results!.getAttribute('aria-label')).toBe('所在地区')
+    if (!results) throw new Error('搜索结果 listbox 未渲染')
+    expect(results.getAttribute('aria-label')).toBe('所在地区')
   })
 
   it('动态改 label：展开态下列名跟随更新', () => {

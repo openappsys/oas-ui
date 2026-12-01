@@ -403,7 +403,7 @@ test('action-bar 选中态可见：active 在场时按钮内层真实着色（ac
     return null
   }
   const activeRgb = parse(active)
-  expect(activeRgb, '选中态颜色可解析（color-mix 序列化兼容）').not.toBeNull()
+  if (!activeRgb) throw new Error(`选中态颜色不可解析（color-mix 序列化兼容）：${active}`)
   expect(
     activeRgb && Math.abs(activeRgb.r - 243) < 2 && Math.abs(activeRgb.g - 184) < 2 && Math.abs(activeRgb.b - 197) < 2,
     '选中态按钮内层着色为派生安全档浅玫瑰 ≈rgb(243,184,197)（用户可见，非低对比纯 tint）',

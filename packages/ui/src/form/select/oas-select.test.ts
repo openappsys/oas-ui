@@ -643,7 +643,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     open(el)
     const vlist = vlistOf(el)
     const items = vlist.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!
-    expect(items, '可见列表容器 role=listbox 在场').not.toBeNull()
+    if (!items) throw new Error('可见列表容器 role=listbox 未渲染')
     expect(items.getAttribute('aria-label'), '可见 listbox 有非空可访问名（镜像 placeholder）').toBe('请选择城市')
     // 动态改名（label 属性 → 触发器 aria-label 变）同步到可见容器
     el.setAttribute('label', '所属城市')
@@ -1976,7 +1976,7 @@ describe('OASSelect 下拉面板可达性（axe aria-input-field-name / aria-req
   it('aria-controls 常挂且指向 shadow 内存在的 listbox id（收起/展开态都保留）', () => {
     const el = mount()
     const id = trigger(el).getAttribute('aria-controls')
-    expect(id).toBeTruthy()
+    expect(id, 'aria-controls 指向常驻 listbox').toBe('oas-select-listbox')
     // 引用不悬空：id 落在真实 listbox 上（axe aria-valid-attr-value）
     expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(listbox(el))
     open(el)

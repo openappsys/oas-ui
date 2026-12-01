@@ -1006,11 +1006,14 @@ function main() {
   // 随降至实测 26）；2026-11-24 → 27：合并批次新增 barrage 循环回归 1 处多轮采样仪器
   // （qa-regression/barrage.spec.ts，已带 audit-exception 注释——循环重灌是定时动画行为，
   // 「观察到 N 轮重灌」的语义就是采样足够长的墙钟时间，无单一 DOM 信号可等，与 carousel
-  // autoplay 多轮等待同型）；弱断言 1967 → **0**
+  // autoplay 多轮等待同型）；2026-12-01 → 30：无障碍交互态批新增 3 处浮层动画/关闭链路
+  // 等待（qa-regression drawer 叠加守卫的动画 + onClosed 归还判定走完 1600ms、snackbar
+  // 打开等待、notification 打开等待——均为「等浮层动画与计时走完再断言」的仪器型等待，
+  // 与 barrage/carousel 同型）；弱断言 1967 → **0**
   // （单测 1549 + e2e 418 全部换成精确契约；2026-11-01 归 0，maxWeak=0 = 零增量容忍——
   // 新测试不得引入弱断言，确属合理例外须在提交说明写清并调整阈值）。
   // 口径不变：**只防增量、不要求清零**；再改阈值必须在提交说明写清为什么。
-  const maxWait = argValue('--max-wait', 27)
+  const maxWait = argValue('--max-wait', 30)
   const maxWeak = argValue('--max-weak', 0)
   const maxEventLen = argValue('--max-event-len', 105)
   // OS 绝对量维度：默认上限 = 收口后的存量快照（2026-11-02：79 → 40 → 82；2026-11-14 清理
