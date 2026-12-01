@@ -438,11 +438,11 @@ async function verifyExemptedRefs(page: Page, applied: AppliedNodeExemption[]): 
     }
     for (const { idref, attr, refHostTag, targetHostTag } of entries) {
       const attrName = attr || 'aria-controls'
-      // ① 目标必须真实存在（不得放行真实错误）。多实例/多树组件的 id（opt-N 等）会重复
-      //    （select 隐藏 listbox 与 vlist 行同 id）——按 targetHostTag（缺省 refHostTag）树侧筛选
+      // ① 目标必须真实存在（不得放行真实错误）。多树组件的同 id 行（select 隐藏 listbox
+      //    与 vlist 行同 id）按 targetHostTag 树侧优选；未登记 targetHostTag 的目标可能在
+      //    light DOM（app-bar/stepper 的面板）——全局查找，不得按 refHostTag 过滤（实抓误伤）
       const candidates = all.filter((el) => el.id === idref)
-      const targetTree = targetHostTag ?? refHostTag
-      const target = targetTree ? candidates.find((el) => hostChainOf(el).includes(targetTree)) : candidates[0]
+      const target = targetHostTag ? candidates.find((el) => hostChainOf(el).includes(targetHostTag)) : candidates[0]
       if (!target) {
         issues.push(`${attrName} 目标 #${idref} 在全树不存在（不得放行真实错误）`)
         continue
