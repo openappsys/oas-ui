@@ -705,6 +705,10 @@
       "avatar": "Meta 头像位（header 左置，配合 description 成「头像+标题+副文」形态）",
       "description": "Meta 副文富内容（与 description 属性互斥，slot 优先）",
       "footer": "独立底条（与 actions 操作区分离）"
+    },
+    "cssVars": {
+      "--oas-card-header-bg": "标题区背景色（默认 transparent；经 CSS 自定义属性穿透注入，如 var(--oas-color-bg-hover)），非透明时上两角随卡片圆角",
+      "--oas-card-footer-bg": "底条区背景色（默认 transparent），非透明时下两角随卡片圆角"
     }
   },
   "oas-carousel": {
