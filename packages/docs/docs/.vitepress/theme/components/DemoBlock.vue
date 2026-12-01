@@ -1,9 +1,9 @@
 <template>
-  <div class="demo-block" :class="{ 'demo-block--collapsed': !show }">
+  <oas-card class="demo-block" :class="{ 'demo-block--collapsed': !show }">
     <div class="demo-block__head">
       <h3 v-if="title">{{ title }}</h3>
       <div v-else>&nbsp;</div>
-      <button class="demo-block__toggle" type="button" @click="toggle">
+      <button class="demo-block__toggle" type="button" :aria-expanded="show" @click="toggle">
         {{ show ? labels.hide : labels.show }}
       </button>
     </div>
@@ -17,7 +17,7 @@
       <div v-if="highlightedHtml" class="demo-block__code-body" v-html="highlightedHtml"></div>
       <pre v-else><code>{{ code }}</code></pre>
     </div>
-  </div>
+  </oas-card>
 </template>
 
 <script setup lang="ts">
@@ -148,13 +148,12 @@ async function copy(): Promise<void> {
 </script>
 
 <style scoped>
+/* 骨架已改用自有组件 oas-card（issue #2 狗粮）：外壳（描边/圆角/底色）由 oas-card 提供，
+   本组件只负责演示块自身的分区与间距。收缩卡片内 body 的默认内边距（见 theme/style.css 的
+   .demo-block::part(body) 规则），避免与本组件的 head/body/code 分区重复留白。 */
 .demo-block {
-  border: 1px solid var(--oas-color-border);
-  border-radius: var(--oas-radius-lg);
   margin-bottom: var(--oas-space-5);
-  background: var(--oas-color-bg);
-  /* 不再用 overflow: hidden，避免裁掉 demo 内向下展开的下拉/浮层；
-     圆角改由 head/code 子区域各自处理 */
+  display: block;
 }
 .demo-block__head {
   display: flex;

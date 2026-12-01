@@ -315,3 +315,14 @@ oas-float-button [slot='action'] {
   border: 1px solid var(--oas-color-border);
   color: var(--oas-color-text-primary);
 }
+
+/* ===== DemoBlock 骨架改用 oas-card（issue #2 狗粮）后的分区校准 =====
+   演示块自己管理 head / body / code 三段的内边距与圆角，卡片只需提供外壳。
+   `::part(body)` 是 oas-card 暴露的结构 part（跨 shadow 可样式化），把它的默认 padding
+   与继承字号归零/还原，避免与分段留白叠加。字号用 inherit：卡片默认给 body 设了 md 字号，
+   演示内容应保持文档正文继承字号（组件 demo 的尺寸不该被骨架改写）。 */
+.demo-block::part(body) {
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
