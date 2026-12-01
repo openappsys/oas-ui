@@ -1506,4 +1506,32 @@ describe('table range：infinite 淘汰后的累计装载坐标', () => {
     expect(cellAtDataIndex(el, 11, 'name').classList.contains('range-selected')).toBe(true)
     expect(cellAtDataIndex(el, 7, 'name').classList.contains('range-selected')).toBe(false)
   })
+
+  it('复刻 e2e：按钮设区 → td.focus()（触发 focusin 折叠）→ Shift+ArrowDown 应扩展为 2 格', () => {
+    const el = mount([
+      { name: 'A', team: 'x' },
+      { name: 'B', team: 'y' },
+      { name: 'C', team: 'z' },
+    ])
+    el.setAttribute(
+      'columns',
+      JSON.stringify([
+        { key: 'name', title: '名称' },
+        { key: 'team', title: '团队' },
+      ]),
+    )
+    enableRangeSelection(el)
+    // 等价于 demo 按钮：setRangeSelection(row0,name → row1,team) = 2 行 × 2 列 = 4 格
+    setRangeSelection(el, { row: 0, col: 'name' }, { row: 1, col: 'team' })
+    expect(el.shadowRoot!.querySelectorAll('td.range-selected').length).toBe(4)
+    // e2e 的 td.focus()：focusin 会把选区折叠为该格
+    cell(el, 0, 'name').focus()
+    expect(el.shadowRoot!.querySelectorAll('td.range-selected').length).toBe(1)
+    // Shift+ArrowDown：从折叠后的单格向下扩展 → 2 格（name 列 row0-1）
+    cell(el, 0, 'name').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true }),
+    )
+    expect(el.shadowRoot!.querySelectorAll('td.range-selected').length).toBe(2)
+    expect(getRangeSelection(el)).toEqual({ start: { row: 0, col: 'name' }, end: { row: 1, col: 'name' } })
+  })
 })

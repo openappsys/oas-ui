@@ -110,7 +110,11 @@ export const ROW_INTERACTIVE_EXCLUSION = [
 export function isInteractiveEvent(event: Event): boolean {
   const path = typeof event.composedPath === 'function' ? event.composedPath() : []
   for (const node of path) {
-    if (node instanceof Element && node.matches(ROW_INTERACTIVE_EXCLUSION)) return true
+    if (!(node instanceof Element)) continue
+    // 无 href 的 <a> 是占位锚点（如 oas-card 的整卡包装 .card-link），按 HTML 规范不属于交互内容——
+    // 否则卡片内任何组件的键盘/指针事件都会被误判为「落在交互宿主上」而早退（range 键盘扩展实发）
+    if (node.tagName === 'A' && !node.hasAttribute('href')) continue
+    if (node.matches(ROW_INTERACTIVE_EXCLUSION)) return true
   }
   return false
 }
