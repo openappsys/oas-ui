@@ -767,7 +767,7 @@ onMounted(() => {
 | `name` | 表单字段名（原生 FormData 提交的 key；多选时作为同名多条 entry 的 key；无 name 浏览器自动不提交） | `string` | — |
 | `open` | 受控展开：属性在场=展开、移除=收起；宿主手势只派 oas-open-change 通知（组件不强制写回） | `boolean \| string` | `false` |
 | `options` | 选项，JSON 数组 `[{ label, value, disabled?, group?, icon?, dot?, avatarText? }]`（group 为分组标题；icon 为 @oas-ui/icons 图标名；dot 为选项色点颜色值，avatarText 为迷你头像文本取首字符；首元素槽优先级 dot > avatarText > icon） | `Option[] \| string` | `[]` |
-| `placeholder` | 占位提示 | — | — |
+| `placeholder` | 占位提示 | `string` | — |
 | `placement` | 下拉方向：`auto`（默认，下方优先自动翻转）/ `top` / `bottom`（强制不翻转） | `string` | `auto` |
 | `readonly` | 只读：可聚焦可复制、不弹层、值不可改（隐藏清空与移除按钮） | `boolean` | — |
 | `remote` | 远程搜索：不做本地过滤，输入派发 `oas-input` 供宿主请求 | `boolean` | — |
