@@ -1687,8 +1687,9 @@ export class OASSelect extends OASFormElement {
       style.textContent = VIRTUAL_ROW_STYLE
       vlistRoot.appendChild(style)
     }
-    // 视口键盘可达性由 trigger 的 combobox 键盘流负责，去掉 vlist 内层 tabindex 避免多余 Tab 停靠点
-    vlistRoot?.querySelector<HTMLElement>('.viewport')?.removeAttribute('tabindex')
+    // 视口保持默认可 Tab 聚焦：此前的 removeAttribute 实际不生效（vlist items setter 同步
+    // update → syncViewportFocusable 立即加回，review B 观察项 2）——且滚动区可聚焦本就是
+    // axe scrollable-region-focusable 的正确语义，删掉这行无效代码、订正注释
     vlist.setAttribute('items-role', 'listbox')
     vlist.setAttribute('item-role', 'presentation')
     // 可见 role=listbox 在 vlist shadow 内——宿主 aria-controls 指向 shadow 里的 .listbox 是

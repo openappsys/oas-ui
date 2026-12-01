@@ -51,6 +51,9 @@ const TRIGGER_SELECTOR = [
   'oas-date-picker',
   'oas-time-picker',
   'oas-tree-select',
+  // combobox/auto-complete 宿主：点击即开下拉（虚拟 demo 的 activedescendant 态由此产生）
+  'oas-combobox',
+  'oas-auto-complete',
   'oas-switch',
   'oas-checkbox',
   'oas-radio',
@@ -322,6 +325,17 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     refHostTag: 'oas-select',
     reason:
       'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（实测目标存在，选项随键盘流高亮）',
+  },
+  {
+    rule: 'aria-valid-attr-value',
+    // combobox 虚拟模式：activedescendant 指向 vlist shadow 内选项行（跨树 IDREF，同 select 族）
+    target: /^input/,
+    summary: /Invalid ARIA attribute value: aria-activedescendant="([^"]+)"/,
+    page: /^combobox\.html$/,
+    attr: 'aria-activedescendant',
+    refHostTag: 'oas-combobox',
+    reason:
+      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（实测目标存在，选项随键盘流高亮）',
   },
 ]
 

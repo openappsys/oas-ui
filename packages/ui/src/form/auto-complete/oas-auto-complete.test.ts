@@ -714,8 +714,9 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
     // 视口 240 / item-height 36 ≈ 7 项 + 上下 buffer 4 → start 0, end ceil(240/36)+4=11（对齐 select）
     expect(rows.length).toBe(11)
     expect(rows[0]!.getAttribute('data-index')).toBe('0')
-    // 视口不产生多余 Tab 停靠点（键盘可达性由 input 的 combobox 键盘流负责）
-    expect(vlistOf(el).shadowRoot!.querySelector('.viewport')!.hasAttribute('tabindex')).toBe(false)
+    // 视口在溢出时可 Tab 聚焦（滚动区键盘可达，axe scrollable-region-focusable 契约，
+    // 与 cascader 修复同口径）；高亮行滚动跟随仍由 input 的键盘流写 scrollTop
+    expect(vlistOf(el).shadowRoot!.querySelector('.viewport')!.hasAttribute('tabindex')).toBe(true)
     // 非虚拟：全量渲染
     const el2 = mount({ options: manyOptions(100) })
     type(el2, '')

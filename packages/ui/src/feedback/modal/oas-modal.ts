@@ -1057,7 +1057,13 @@ export class OASModal extends OASElement {
    */
   private finishClose(): void {
     this.isOpen = false
-    this.restoreFocus(this.previousFocus)
+    // 焦点归还守卫（对齐 drawer onClosed 同款）：仍有其它可见浮层（模态/抽屉）时本层是
+    // 被编程关闭的下层——上层浮层的焦点陷阱会接管焦点，裸归还反而把焦点从上层抢回
+    // 触发元素（review C2 同族：drawer 曾因此掉层，modal 补齐）
+    const otherOverlayVisible =
+      [...document.querySelectorAll('oas-modal')].some((m) => m !== this && m.hasAttribute('visible')) ||
+      [...document.querySelectorAll('oas-drawer')].some((d) => d.hasAttribute('visible'))
+    if (!otherOverlayVisible) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     if (this.dragging) this.endDrag()
     const dialog = this.dialog
