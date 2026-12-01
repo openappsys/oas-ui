@@ -1518,9 +1518,9 @@ export class OASCascader extends OASElement {
       style.textContent = VIRTUAL_ROW_STYLE
       vroot.appendChild(style)
     }
-    // 视口键盘可达性由 dropdown 的键盘流负责：走 viewportFocusable 公共通道关掉
-    // （直接 removeAttribute 会被 vlist 下次 update 的 syncViewportFocusable 加回）
-    vlist.viewportFocusable = false
+    // 视口保持默认可 Tab 聚焦（vlist viewportFocusable 默认 true）：搜索/长列溢出时视口
+    // 是滚动区，不可聚焦触 axe scrollable-region-focusable（serious，交互态门禁实抓）；
+    // 选项高亮跟随仍由 dropdown 键盘流写 scrollTop（scrollActiveRowIntoView），两者不冲突
     vlist.items = list
     return true
   }
