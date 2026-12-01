@@ -4,7 +4,7 @@
     "sampled": 116900,
     "below30": 0,
     "below45": 0,
-    "below60": 10,
+    "below60": 0,
     "ratio": 570,
     "exempt": 1362,
     "skipped": {
@@ -12,12 +12,7 @@
       "ci": 8216
     }
   },
-  "topPairs": [
-    {
-      "pair": "#f9b44e on #584818",
-      "n": 10
-    }
-  ],
+  "topPairs": [],
   "pages": {
     "action-bar.html": {
       "below30": 0,
@@ -4719,7 +4714,7 @@
     "guide/ssr.html::dark": {
       "below30": 0,
       "below45": 0,
-      "below60": 5,
+      "below60": 0,
       "ratio": 0,
       "exempt": 0,
       "skipped": {
@@ -5104,7 +5099,7 @@
     "en/ssr.html::dark": {
       "below30": 0,
       "below45": 0,
-      "below60": 5,
+      "below60": 0,
       "ratio": 0,
       "exempt": 0,
       "skipped": {
