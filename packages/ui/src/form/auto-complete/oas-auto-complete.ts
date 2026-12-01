@@ -736,6 +736,9 @@ export class OASAutoComplete extends OASFormElement {
 
     // loading 占位态：宿主请求远程建议期间显示加载文案（role=status 播报）
     if (this.hasAttr('loading')) {
+      // 空态/加载态容器降级 group（select 同款）：listbox 无 option 子节点触发
+      // aria-required-children（status role 不是合法 option 子节点）
+      this.listbox?.setAttribute('role', 'group')
       const status = document.createElement('div')
       status.className = 'empty'
       status.setAttribute('role', 'status')
@@ -750,6 +753,8 @@ export class OASAutoComplete extends OASFormElement {
 
     // 空态：自定义 [slot="empty"] 优先，缺省回落 locale 文案
     if (list.length === 0) {
+      // 空态容器降级 group（同 loading 态，见上）
+      this.listbox?.setAttribute('role', 'group')
       const empty = document.createElement('div')
       empty.className = 'empty'
       empty.setAttribute('role', 'status')
@@ -765,6 +770,8 @@ export class OASAutoComplete extends OASFormElement {
       return
     }
 
+    // 有选项：容器恢复 listbox 语义（空态/加载态曾降级 group，见上）
+    this.listbox?.setAttribute('role', 'listbox')
     // 虚拟滚动：大数据量时复用 oas-virtual-list 仅渲染可见窗口（对齐 select 契约）；
     // 带 group 的选项回退非虚拟全量渲染（组标题是不同行高的流式分隔，虚拟定高模型不适配）；
     // vlist 缺失（如手写 DSD 快照无此元素）时同样回退全量渲染，避免静默空下拉
@@ -811,9 +818,9 @@ export class OASAutoComplete extends OASFormElement {
       style.textContent = VIRTUAL_ROW_STYLE
       vlistRoot.appendChild(style)
     }
-    // 视口键盘可达性由 input 的 combobox 键盘流负责：走 viewportFocusable 公共通道关掉
-    // （直接 removeAttribute 会被 vlist 下次 update 的 syncViewportFocusable 加回）
-    vlist.viewportFocusable = false
+    // 视口保持默认可 Tab 聚焦（vlist viewportFocusable 默认 true）：建议列表溢出时视口
+    // 是滚动区，不可聚焦触 axe scrollable-region-focusable（serious，交互态门禁 cascader
+    // 同款实抓）；高亮行滚动跟随仍由 combobox 键盘流写 scrollTop，两者不冲突
     vlist.setAttribute('items-role', 'listbox')
     vlist.setAttribute('item-role', 'presentation')
     vlist.setAttribute('height', String(this.dropdownHeight()))

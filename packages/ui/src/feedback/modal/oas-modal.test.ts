@@ -1803,4 +1803,27 @@ describe('浮层栈：modal × drawer 交叉', () => {
     await Promise.resolve()
     expect(document.activeElement).toBe(opener)
   })
+
+  it('焦点归还守卫：仍有其它可见模态时关闭下层，焦点留在上层不被抢回（对齐 drawer 守卫①）', async () => {
+    // 上层模态开在场 → 编程关掉下层：裸 restoreFocus 会把焦点从上层抢回下层打开前的
+    // 触发元素（review 同族，drawer 已修，modal 补齐）；上层模态的焦点陷阱应接管
+    const lowerTrigger = document.createElement('button')
+    lowerTrigger.textContent = 'lower opener'
+    document.body.appendChild(lowerTrigger)
+    lowerTrigger.focus()
+
+    const lower = mount({ visible: '' })
+    await Promise.resolve()
+    const upper = mount({ visible: '' })
+    await Promise.resolve()
+    expect(document.activeElement?.tagName, '焦点在最上层模态').toBe('OAS-MODAL')
+
+    lower.removeAttribute('visible')
+    await Promise.resolve()
+    expect(lower.hasAttribute('visible')).toBe(false)
+    expect(upper.hasAttribute('visible')).toBe(true)
+    // 焦点必须仍在最上层模态（happy-dom 将 shadow 焦点重定向为宿主）
+    expect(document.activeElement, '下层关闭后焦点不被抢回，留在上层模态').toBe(upper)
+    lowerTrigger.remove()
+  })
 })
