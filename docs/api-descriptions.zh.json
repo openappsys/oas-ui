@@ -5621,7 +5621,10 @@
       "dynamic-height": "动态行高：各行高度可不同（未测行按预估排布，窗口行实测回写逐步修正；视口上方行高变化自动补偿 scrollTop 防跳动）",
       "estimated-item-height": "动态行高的预估行高（px，缺省沿用 item-height；取接近真实平均行高修正幅度最小）",
       "keyboard": "opt-in 键盘行导航：roving tabindex + ↑/↓/Home/End/PageUp/PageDown",
-      "active-index": "键盘导航当前活动行（0 基；越界夹取，空数据为 -1）"
+      "active-index": "键盘导航当前活动行（0 基；越界夹取，空数据为 -1）",
+      "items-role": "透传到 .items 容器的 role（虚拟化 ARIA 层级用，如宿主 select 透传 listbox）",
+      "item-role": "透传到每个虚拟行的 role（缺省由 keyboard 模式决定：option 或无）",
+      "items-aria-label": "透传到 .items 容器的可访问名（role=listbox 无名会触发 axe aria-input-field-name）"
     },
     "events": {
       "oas-item": "每个可见项渲染后派发，`detail: { index, item, element }`",

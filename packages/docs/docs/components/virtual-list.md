@@ -255,7 +255,10 @@ onMounted(() => {
 | `estimated-item-height` | 动态行高的预估行高（px，缺省沿用 item-height；取接近真实平均行高修正幅度最小） | `string` | — |
 | `height` | 视口高度（px） | `string` | `320` |
 | `item-height` | 每项固定高度（px） | `string` | `36` |
+| `item-role` | 透传到每个虚拟行的 role（缺省由 keyboard 模式决定：option 或无） | — | — |
 | `items` | 数据数组（property 通道，优先于 items 属性）；数据 JSON 字符串（属性通道） | `unknown[]` | `[]` |
+| `items-aria-label` | 透传到 .items 容器的可访问名（role=listbox 无名会触发 axe aria-input-field-name） | — | — |
+| `items-role` | 透传到 .items 容器的 role（虚拟化 ARIA 层级用，如宿主 select 透传 listbox） | — | — |
 | `keyboard` | opt-in 键盘行导航：roving tabindex + ↑/↓/Home/End/PageUp/PageDown | `boolean` | — |
 | `scroll-target` | 外部滚动容器 CSS 选择器；设置后组件不自带滚动条，监听外部滚动 | `string` | — |
 

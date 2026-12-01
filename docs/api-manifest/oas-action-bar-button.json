@@ -70,7 +70,7 @@
     },
     {
       "name": "--oas-action-bar-active-text",
-      "default": "color-mix(in srgb, var(--oas-action-bar-active-tint, var(--oas-color-primary)) 30%, currentColor)"
+      "default": "var(--oas-color-text-on-primary)"
     }
   ],
   "unresolved": []
