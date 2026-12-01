@@ -256,7 +256,10 @@ onMounted(() => {
 | `estimated-item-height` | Estimated row height for dynamic mode (px; defaults to item-height; closest to the real average minimizes corrections) | `string` | — |
 | `height` | Viewport height (px) | `string` | `320` |
 | `item-height` | Fixed height of each item (px) | `string` | `36` |
+| `item-role` | Role forwarded to each virtual row (default depends on keyboard mode: option or none) | — | — |
 | `items` | Data array (property channel, takes precedence over the `items` attribute); data JSON string (attribute channel) | `unknown[]` | `[]` |
+| `items-aria-label` | Accessible name forwarded to the .items container (an unnamed role=listbox triggers axe aria-input-field-name) | — | — |
+| `items-role` | Role forwarded to the .items container (for virtualized ARIA hierarchies, e.g. the host select forwards listbox) | — | — |
 | `keyboard` | Opt-in keyboard row navigation: roving tabindex + ↑/↓/Home/End/PageUp/PageDown | `boolean` | — |
 | `scroll-target` | CSS selector of the external scroll container; when set, the component has no scrollbar of its own and listens to the external scroll | `string` | — |
 

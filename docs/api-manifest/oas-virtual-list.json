@@ -50,6 +50,18 @@
       "name": "active-index",
       "default": "0",
       "observed": true
+    },
+    {
+      "name": "items-role",
+      "observed": true
+    },
+    {
+      "name": "item-role",
+      "observed": true
+    },
+    {
+      "name": "items-aria-label",
+      "observed": true
     }
   ],
   "props": [
