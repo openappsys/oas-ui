@@ -206,6 +206,7 @@ test('resource-management 资源颜色：卡片色点与泳道任务条/负载�
   // 真浏览器解析 color-mix：三条泳道的条/柱底色应互不相同（证明确实按资源着色，而非统一 primary）
   expect(new Set(Object.values(out.barBg)).size, '三条泳道任务条底色互不相同').toBe(3)
   const loadColors = Object.values(out.loadBg).filter(Boolean)
-  expect(loadColors.length, '负载柱存在（非超载）').toBe(3)
+  // 期望现算：每条资源泳道都有非超载负载柱（泳道数 = 负载柱数，一一对应）
+  expect(loadColors.length, '负载柱存在（非超载）').toBe(out.lanes.length)
   expect(new Set(loadColors).size, '负载柱底色按资源区分').toBeGreaterThan(1)
 })

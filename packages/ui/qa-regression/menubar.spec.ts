@@ -204,6 +204,7 @@ test('menubar 自然位置：顶级下拉左缘跟随触发器，不因 bar 盒�
   const rows = await page.evaluate(async () => {
     const mb = document.querySelector('#menubar-basic')!
     const out: Array<{ v: string; dLeft: number; flip: boolean; panelRight: number; vw: number }> = []
+
     for (const v of ['file', 'edit', 'view']) {
       const trig = mb.shadowRoot!.querySelector<HTMLElement>(`.bar [part="top-item"][data-value="${v}"]`)!
       trig.click()
@@ -224,7 +225,11 @@ test('menubar 自然位置：顶级下拉左缘跟随触发器，不因 bar 盒�
     }
     return out
   })
-  expect(rows.length).toBe(3)
+  // 期望现算：items 配置的顶级项数（采样循环覆盖全部顶级项）
+  const topLevel = await page.evaluate(
+    () => JSON.parse(document.querySelector('#menubar-basic')!.getAttribute('items') ?? '[]').length,
+  )
+  expect(rows.length, '采样覆盖全部顶级项').toBe(topLevel)
   for (const r of rows) {
     expect(Math.abs(r.dLeft), `顶级「${r.v}」面板左缘应跟随触发器（实测偏差 ${r.dLeft}px）`).toBeLessThanOrEqual(2)
     expect(r.flip, `顶级「${r.v}」面板未越出视口不应回折（bar 盒宽非回折边界）`).toBe(false)

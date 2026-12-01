@@ -120,7 +120,9 @@ test('time-picker hide-disabled-options：打烊时段（14-16 点）直接隐�
       missing: ['14', '15', '16'].filter((t) => !texts.includes(t)),
     }
   })
-  expect(r.count, '小时列应为 21 项（24 - 隐藏的 14/15/16）').toBe(21)
+  // 小时域常数（0-23 共 24 个，时间语义域而非被测系统校准值）；列项数 + 隐藏禁用项 = 全域
+  const HOUR_DOMAIN = 24
+  expect(r.count, '小时列项数 = 小时全域 - 隐藏的禁用项数').toBe(HOUR_DOMAIN - r.missing.length)
   expect(r.missing, '14/15/16 应从列中消失（而非置灰）').toEqual(['14', '15', '16'])
   // 收起面板（清理现场，避免影响后续截图类断言）
   await host.evaluate((el) =>
