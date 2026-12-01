@@ -1,5 +1,5 @@
 ---
-description: 按你要构建的场景反查该用哪些组件与配方——电商结算、大数据表格、表单录入、AI 对话、移动页面、可视化排期、导航框架、反馈浮层、主题国际化、SSR 集成。
+description: 按你要构建的场景反查该用哪些组件与配方——电商结算、大数据表格、表单录入、AI 对话、移动页面、可视化排期、导航框架、反馈浮层、主题国际化、SSR 集成、后台仪表盘、登录注册、日程预约、工单审批、搜索筛选、消息通知、文件上传、数据导入导出。
 ---
 
 # 按场景找组件
@@ -81,6 +81,62 @@ description: 按你要构建的场景反查该用哪些组件与配方——电�
 
 - 组件/能力：CSS 变量 token 全覆盖、light/dark 双主题、RTL 全组件逻辑方向化
 - 配方/指南：[主题与自定义](/guide/theming)、[设计 Token](/guide/tokens)、[皮肤画廊](/guide/skins)、[磨砂玻璃画廊](/guide/glass)
+
+## 管理后台仪表盘
+
+数据总览、指标卡与趋势图。
+
+- 组件：[card 卡片](/components/card)、[statistic 统计数值](/components/statistic)、[progress 进度条](/components/progress)、[chart 图表](/components/chart)、[badge 徽标](/components/badge)、[descriptions 描述列表](/components/descriptions)
+- 配方/指南：[数据获取配方](/guide/data-fetching)、[状态管理配方](/guide/state-management)
+
+## 登录注册与账号安全
+
+表单校验、密码强度与验证码输入。
+
+- 组件：[form 表单](/components/form)（内置 phone / email 校验规则）、[input 输入框](/components/input)、[password-strength 密码强度](/components/password-strength)、[pin-input 验证码输入](/components/pin-input)、[button 按钮](/components/button)、[result 结果页](/components/result)
+- 配方/指南：[状态管理配方](/guide/state-management)、[无障碍](/guide/accessibility)
+
+## 日程与预约
+
+排期、日历与倒计时。
+
+- 组件：[scheduler 日程](/components/scheduler)、[calendar 日历](/components/calendar)、[date-picker 日期选择](/components/date-picker)、[time-select 时间选择](/components/time-select)、[countdown 倒计时](/components/countdown)
+- 配方/指南：[服务端窗口取数](/guide/windowed-data)、[日历视图配方](/guide/recipes#日历视图-记录按日期铺格)
+
+## 工单与审批流
+
+流转步骤、时间线与讨论。
+
+- 组件：[steps 步骤条](/components/steps)、[timeline 时间线](/components/timeline)、[comment 评论](/components/comment)、[tag 标签](/components/tag)、[descriptions 描述列表](/components/descriptions)、[empty 空状态](/components/empty)
+- 配方/指南：[状态管理配方](/guide/state-management)
+
+## 搜索筛选与发现
+
+关键词搜索、条件筛选与级联选择。
+
+- 组件：[search-bar 搜索栏](/components/search-bar)、[filter 筛选](/components/filter)、[auto-complete 自动补全](/components/auto-complete)、[select 选择器](/components/select)、[cascader 级联选择](/components/cascader)
+- 配方/指南：[数据获取配方](/guide/data-fetching)、[国家选择配方](/guide/recipes#国家选择-带国旗)
+
+## 消息通知与触达
+
+通知、消息与未读徽标。
+
+- 组件：[notification 通知](/components/notification)、[message 消息](/components/message)、[badge 徽标](/components/badge)、[list 列表](/components/list)、[tabs 标签页](/components/tabs)
+- 配方/指南：[状态管理配方](/guide/state-management)
+
+## 文件上传与媒体
+
+上传、附件与图片展示。
+
+- 组件：[upload 上传](/components/upload)、[attachment 附件](/components/attachment)、[image 图片](/components/image)、[avatar 头像](/components/avatar)
+- 配方/指南：[数据获取配方](/guide/data-fetching)
+
+## 数据导入导出
+
+表格数据的批量进出与结果反馈。
+
+- 组件：[table 表格](/components/table)（内建 TSV/CSV 导入与导出）、[upload 上传](/components/upload)、[message 消息](/components/message)、[button 按钮](/components/button)
+- 配方/指南：[数据导入（table/import）](/components/table#数据导入-table-import-helper-型-l3)、[二进制 Excel 导入配方](/components/table#二进制-excel-导入配方-sheetjs-宿主侧解析)
 
 ## SSR 与框架集成
 

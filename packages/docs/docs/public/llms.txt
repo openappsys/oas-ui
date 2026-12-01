@@ -51,6 +51,14 @@
 - [看板与记录管理](/guide/scenarios): kanban 看板 / card 卡片 / tag 标签
 - [导航与页面框架](/guide/scenarios): sidebar 侧栏 / menubar 菜单栏 / tabs 标签页 / breadcrumb 面包屑 / titlebar 标题栏 / page-header 页头
 - [反馈与浮层](/guide/scenarios): modal 对话框 / drawer 抽屉 / message 全局提示 / notification 通知 / popconfirm 气泡确认 / tooltip 文字提示 / popover 气泡卡片 / hover-card 悬浮卡片
+- [管理后台仪表盘](/guide/scenarios): card 卡片 / statistic 统计数值 / progress 进度条 / chart 图表 / badge 徽标 / descriptions 描述列表
+- [登录注册与账号安全](/guide/scenarios): form 表单 / input 输入框 / password-strength 密码强度 / pin-input 验证码输入 / button 按钮 / result 结果页
+- [日程与预约](/guide/scenarios): scheduler 日程 / calendar 日历 / date-picker 日期选择 / time-select 时间选择 / countdown 倒计时
+- [工单与审批流](/guide/scenarios): steps 步骤条 / timeline 时间线 / comment 评论 / tag 标签 / descriptions 描述列表 / empty 空状态
+- [搜索筛选与发现](/guide/scenarios): search-bar 搜索栏 / filter 筛选 / auto-complete 自动补全 / select 选择器 / cascader 级联选择
+- [消息通知与触达](/guide/scenarios): notification 通知 / message 消息 / badge 徽标 / list 列表 / tabs 标签页
+- [文件上传与媒体](/guide/scenarios): upload 上传 / attachment 附件 / image 图片 / avatar 头像
+- [数据导入导出](/guide/scenarios): table 表格 / upload 上传 / message 消息 / button 按钮
 
 ## 基础组件
 
