@@ -3575,4 +3575,34 @@ describe('OASPopover 断开重连（打开态）', () => {
     expect(child.hasAttribute('open'), '子层应由一次 Esc 关闭').toBe(false)
     expect(parent.hasAttribute('open'), '父层保持打开').toBe(true)
   })
+
+  it('焦点归还：触发元素是不可聚焦的自定义元素宿主时，退化到其 shadow 内可见控件（不掉 body）', async () => {
+    // oas-button 这类宿主无 tabindex、focus() 为 no-op——直接 anchor.focus() 会让焦点掉 body
+    class TestAnchor extends HTMLElement {
+      constructor() {
+        super()
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<button type="button" hidden>hidden</button><button type="button" id="vis">触发</button>'
+      }
+    }
+    if (!customElements.get('oas-test-anchor')) customElements.define('oas-test-anchor', TestAnchor)
+    const el = new OASPopover()
+    const anchor = document.createElement('oas-test-anchor')
+    el.appendChild(anchor)
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    content.textContent = '面板内容'
+    el.appendChild(content)
+    document.body.appendChild(el)
+    mounted.push(el)
+    // 打开 popover，再把焦点移到面板内（模拟 initial-focus）
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    const panelInput = document.createElement('input')
+    el.shadowRoot!.querySelector('[part="panel"]')?.appendChild(panelInput)
+    panelInput.focus()
+    // Esc 关闭 → 焦点应经 anchor shadow 内可见按钮回宿主，而不是掉 body
+    el.restoreFocus()
+    expect(document.activeElement, '焦点归还到触发元素宿主').toBe(anchor)
+  })
 })
