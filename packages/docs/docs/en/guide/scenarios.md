@@ -1,5 +1,5 @@
 ---
-description: Find components by what you're building — checkout flows, big-data tables, form entry, AI chat, mobile pages, scheduling, navigation shells, feedback overlays, theming, SSR.
+description: Find components by what you're building — checkout flows, big-data tables, form entry, AI chat, mobile pages, scheduling, navigation shells, feedback overlays, theming, SSR, admin dashboards, sign-in, booking, approval flows, search & filtering, notifications, file upload, data import & export.
 ---
 
 # Find Components by Scenario
@@ -81,6 +81,62 @@ Skinning, dark mode, frosted glass and 16 locales.
 
 - Components/capabilities: full CSS-variable token coverage, light/dark themes, RTL logical direction across all components
 - Recipes/guides: [Theming & Customization](/en/guide/theming), [Design Tokens](/en/guide/tokens), [Skin Gallery](/en/guide/skins), [Frosted Glass Gallery](/en/guide/glass)
+
+## Admin Dashboards
+
+Metrics overview, stat cards and trend charts.
+
+- Components: [card](/en/components/card), [statistic](/en/components/statistic), [progress](/en/components/progress), [chart](/en/components/chart), [badge](/en/components/badge), [descriptions](/en/components/descriptions)
+- Recipes/guides: [Data Fetching Recipes](/en/guide/data-fetching), [State Management Recipes](/en/guide/state-management)
+
+## Sign-in & Account Security
+
+Form validation, password strength and code input.
+
+- Components: [form](/en/components/form) (built-in phone / email rules), [input](/en/components/input), [password-strength](/en/components/password-strength), [pin-input](/en/components/pin-input), [button](/en/components/button), [result](/en/components/result)
+- Recipes/guides: [State Management Recipes](/en/guide/state-management), [Accessibility](/en/guide/accessibility)
+
+## Scheduling & Booking
+
+Timetables, calendars and countdowns.
+
+- Components: [scheduler](/en/components/scheduler), [calendar](/en/components/calendar), [date-picker](/en/components/date-picker), [time-select](/en/components/time-select), [countdown](/en/components/countdown)
+- Recipes/guides: [Server-windowed Data](/en/guide/windowed-data), [Calendar view recipe](/en/guide/recipes#calendar-view-records-laid-out-by-date)
+
+## Ticketing & Approval Flows
+
+Steps, timelines and discussion.
+
+- Components: [steps](/en/components/steps), [timeline](/en/components/timeline), [comment](/en/components/comment), [tag](/en/components/tag), [descriptions](/en/components/descriptions), [empty](/en/components/empty)
+- Recipes/guides: [State Management Recipes](/en/guide/state-management)
+
+## Search, Filtering & Discovery
+
+Keyword search, facet filtering and cascading selects.
+
+- Components: [search-bar](/en/components/search-bar), [filter](/en/components/filter), [auto-complete](/en/components/auto-complete), [select](/en/components/select), [cascader](/en/components/cascader)
+- Recipes/guides: [Data Fetching Recipes](/en/guide/data-fetching), [Country select recipe](/en/guide/recipes#country-select-with-flags)
+
+## Notifications & Messaging
+
+Notifications, messages and unread badges.
+
+- Components: [notification](/en/components/notification), [message](/en/components/message), [badge](/en/components/badge), [list](/en/components/list), [tabs](/en/components/tabs)
+- Recipes/guides: [State Management Recipes](/en/guide/state-management)
+
+## File Upload & Media
+
+Uploads, attachments and image display.
+
+- Components: [upload](/en/components/upload), [attachment](/en/components/attachment), [image](/en/components/image), [avatar](/en/components/avatar)
+- Recipes/guides: [Data Fetching Recipes](/en/guide/data-fetching)
+
+## Data Import & Export
+
+Bulk table data in and out, with feedback.
+
+- Components: [table](/en/components/table) (built-in TSV/CSV import & export), [upload](/en/components/upload), [message](/en/components/message), [button](/en/components/button)
+- Recipes/guides: [Data import (table/import)](/en/components/table#data-import-table-import-helper-l3), [Binary Excel import recipe](/en/components/table#binary-excel-import-recipe-sheetjs-parsed-host-side)
 
 ## SSR & Framework Integration
 
