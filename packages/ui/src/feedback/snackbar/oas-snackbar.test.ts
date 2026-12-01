@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSnackbar } from './index.js'
+import { hexToRgb, perceptualContrast, relativeLuminance } from '../../../../theme/oklab'
 
 /** 栈内条目间距（--oas-space-2 镜像值，happy-dom 高度为 0 时栈位=纯间距） */
 const STACK_GAP = 8
@@ -173,6 +174,20 @@ describe('P1 堆叠布局（缺陷级：多条纵向排列不重叠）', () => {
     const b = mount({ open: '', message: 'B', offset: '80' })
     expect(a.style.getPropertyValue('--snackbar-offset')).toBe('40px')
     expect(b.style.getPropertyValue('--snackbar-offset')).toBe('80px')
+  })
+
+  it('slotted 链接走组件 token（axe 对比度修复）：解析值压 elevated 底感知分 ≥60（light/dark）', () => {
+    const el = mount({ open: '', message: 'A' })
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toMatch(/::slotted\(a\[href\]\)\s*\{[^}]*--oas-snackbar-link-color[^}]*\}/)
+    // 级联：文档级普通声明胜过 shadow ::slotted 普通声明，必须 !important 才能接管宿主站链接色
+    expect(css).toMatch(/::slotted\(a\[href\]\)\s*\{[^}]*!important/)
+    // 与无障碍门禁同源公式（packages/theme/oklab）：hex 为主题解析值（packages/theme/index.css）
+    // light：primary #0b6cff 压 elevated #ffffff；dark：primary #9ecdff 压 elevated #3f3f46
+    const score = (fg: string, bg: string): number =>
+      Math.abs(perceptualContrast(relativeLuminance(hexToRgb(fg)), relativeLuminance(hexToRgb(bg))))
+    expect(score('#0b6cff', '#ffffff'), 'light 主色压白底').toBeGreaterThanOrEqual(60)
+    expect(score('#9ecdff', '#3f3f46'), 'dark 主色压深 elevated 底').toBeGreaterThanOrEqual(60)
   })
 
   it('打开中切换 direction 会迁移方向列表并重排原方向', () => {

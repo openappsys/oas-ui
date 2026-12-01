@@ -107,7 +107,7 @@ export class OASLoadingBar extends OASElement {
   protected override render(): void {
     this.shadow.innerHTML = `
       <style>${STYLE}</style>
-      <div class="track" part="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+      <div class="track" part="track" role="progressbar" aria-label="" aria-valuemin="0" aria-valuemax="100"></div>
     `
     this.track = this.shadow.querySelector('.track')
     // 断开连接时统一清理推进/移除计时器
@@ -133,6 +133,8 @@ export class OASLoadingBar extends OASElement {
     // 活动态同步到 aria-busy（动态状态读屏同步）
     this.setAttribute('aria-busy', this.active ? 'true' : 'false')
     if (!this.track) return
+    // progressbar 可访问名称（axe: aria-progressbar-name；t() 走 locale registry，切换自动重刷 update）
+    this.track.setAttribute('aria-label', this.t('loadingBar.progress'))
     this.track.style.setProperty('--lb-p', String(this.progress / 100))
     this.track.setAttribute('aria-valuenow', String(Math.round(this.progress)))
     this.track.setAttribute('data-status', this.getAttr('status', ''))

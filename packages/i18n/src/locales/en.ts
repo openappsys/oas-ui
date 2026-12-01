@@ -270,6 +270,7 @@ export const en: LocaleMessages = {
   // compact (compact control group)
   'compact.group': 'Compact group',
   'loading.loading': 'Loading…',
+  'loadingBar.progress': 'Loading progress',
   'calendar.today': 'Today',
   'calendar.prevMonth': 'Previous month',
   'calendar.nextMonth': 'Next month',

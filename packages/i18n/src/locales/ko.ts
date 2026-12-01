@@ -319,6 +319,7 @@ export const ko: LocaleMessages = {
   'compact.group': '컴팩트 그룹',
   // loading（로딩 상태, 공용 폴백）
   'loading.loading': '불러오는 중…',
+  'loadingBar.progress': '로딩 진행률',
   // calendar（달력）
   'calendar.today': '오늘',
   'calendar.prevMonth': '이전 달',

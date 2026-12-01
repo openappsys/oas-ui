@@ -240,9 +240,10 @@ export class OASNotification extends OASElement {
     this.shadow
       .querySelector<HTMLSlotElement>('slot[name="title"]')
       ?.addEventListener('slotchange', () => this.syncTitle())
-    this.shadow
-      .querySelector<HTMLSlotElement>('slot[name="content"]')
-      ?.addEventListener('slotchange', () => this.syncDescription())
+    this.shadow.querySelector<HTMLSlotElement>('slot[name="content"]')?.addEventListener('slotchange', () => {
+      this.syncDescription()
+      this.syncDescriptionTabindex()
+    })
     this.shadow
       .querySelector<HTMLSlotElement>('slot[name="footer"]')
       ?.addEventListener('slotchange', () => this.syncFooter())
@@ -276,6 +277,7 @@ export class OASNotification extends OASElement {
   refresh(): void {
     this.syncTitle()
     this.syncDescription()
+    this.syncDescriptionTabindex()
     this.syncFooter()
   }
 
@@ -404,6 +406,17 @@ export class OASNotification extends OASElement {
     descFallback.hidden = this.hasSlotContent(contentSlot)
   }
 
+  /** 长内容滚动键盘可达（axe: scrollable-region-focusable）：内容区限高开启且真实溢出
+   *  （scrollHeight > clientHeight）才设 tabindex="0"；未溢出不设——避免多余 Tab 停留点。
+   *  内容增减（slotchange/update/refresh）后重算。 */
+  private syncDescriptionTabindex(): void {
+    const desc = this.shadow.querySelector<HTMLElement>('[part="description"]')
+    if (!desc) return
+    const overflow = desc.classList.contains('scrollable') && desc.scrollHeight > desc.clientHeight
+    if (overflow) desc.setAttribute('tabindex', '0')
+    else desc.removeAttribute('tabindex')
+  }
+
   /** footer 操作区：slot="footer" 有内容或命令式 footerNode 存在时显示 */
   private syncFooter(): void {
     const footerSlot = this.shadow.querySelector<HTMLSlotElement>('slot[name="footer"]')
@@ -453,6 +466,8 @@ export class OASNotification extends OASElement {
     this.shadow
       .querySelector<HTMLElement>('[part="description"]')
       ?.classList.toggle('scrollable', this.getAttr('scrollable', 'true') !== 'false')
+    // 溢出才键盘可达（axe: scrollable-region-focusable）；须在 scrollable 类切换后计算
+    this.syncDescriptionTabindex()
   }
 
   /** 进度条同步；restart=true 时强制重启动画（duration 变化后从 100% 重新走） */

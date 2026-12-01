@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
+import { hexToRgb, perceptualContrast, relativeLuminance } from '../../../../theme/oklab'
 import {
   OASActionBar,
   OASActionBarButton,
@@ -208,6 +209,33 @@ describe('OASActionBarButton', () => {
   it('plain 钩子 data-plain（组内无填充）', () => {
     const el = mount<OASActionBarButton>({ Ctor: OASActionBarButton, attrs: { plain: '' } })
     expect(el.hasAttribute('data-plain')).toBe(true)
+  })
+
+  it('plain 选中态文字走 tint 文字安全档派生（axe 对比度修复）：解析值压表体感知分 ≥60（三表体）', () => {
+    const el = mount<OASActionBarButton>({
+      Ctor: OASActionBarButton,
+      attrs: { plain: '', active: '', 'active-tint': '#e11d48' },
+    })
+    const css = styleText(el)
+    // 机制断言走 style 文本（happy-dom 不解析 var()/color-mix）：派生通道 = tint 30% 掺表体前景
+    expect(css).toContain('--oas-action-bar-active-text')
+    expect(css).toContain(
+      'color-mix(in srgb, var(--oas-action-bar-active-tint, var(--oas-color-primary)) 30%, currentColor)',
+    )
+    // tint 不得再直接当选中文字色（宿主色值无对比度契约——录音红压墨底感知分 28.6 <30）
+    expect(css).not.toMatch(/color:\s*var\(--oas-action-bar-active-tint/)
+    // 按压态改 tint 淡实底（原纯 tint 实底上派生浅字不可读）
+    expect(css).toContain(
+      'color-mix(in srgb, var(--oas-action-bar-active-tint, var(--oas-color-primary)) 18%, transparent)',
+    )
+    // 与无障碍门禁同源公式（packages/theme/oklab）复算解析值（hex = 主题/表体解析值 + sRGB 线性插值）：
+    // charcoal/dark：派生 = 30% #e11d48 + 70% on-ink #fafafa = #f3b8c5，压 ink #26262b / ink-deep #18181b
+    // light：前景换 text-primary #18181b → 派生 #541a29，压白底 #ffffff
+    const score = (fg: string, bg: string): number =>
+      Math.abs(perceptualContrast(relativeLuminance(hexToRgb(fg)), relativeLuminance(hexToRgb(bg))))
+    expect(score('#f3b8c5', '#26262b'), 'charcoal 表体 ≥60').toBeGreaterThanOrEqual(60)
+    expect(score('#f3b8c5', '#18181b'), 'dark 表体 ≥60').toBeGreaterThanOrEqual(60)
+    expect(score('#541a29', '#ffffff'), 'light 表体 ≥60').toBeGreaterThanOrEqual(60)
   })
 
   it('选中态样式选择器挂在宿主（:host([data-active]) .btn），不得写 .btn[data-active]（选中态无视觉回归）', () => {

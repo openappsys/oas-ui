@@ -319,6 +319,7 @@ export const fa: LocaleMessages = {
   'compact.group': 'گروه فشرده',
   // loading (حالت بارگذاری، عمومی)
   'loading.loading': 'در حال بارگذاری…',
+  'loadingBar.progress': 'پیشرفت بارگذاری',
   // calendar (تقویم)
   'calendar.today': 'امروز',
   'calendar.prevMonth': 'ماه قبل',

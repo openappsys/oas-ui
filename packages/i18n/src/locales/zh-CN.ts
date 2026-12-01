@@ -319,6 +319,8 @@ export const zhCN = {
   'compact.group': '紧凑组合',
   // loading（加载态，通用兜底）
   'loading.loading': '加载中…',
+  // loading-bar（加载进度条）
+  'loadingBar.progress': '加载进度',
   // calendar（日历）
   'calendar.today': '今天',
   'calendar.prevMonth': '上一月',

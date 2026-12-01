@@ -319,6 +319,7 @@ export const he: LocaleMessages = {
   'compact.group': 'קבוצה צפופה',
   // loading (מצב טעינה כללי)
   'loading.loading': 'טוען…',
+  'loadingBar.progress': 'התקדמות טעינה',
   // calendar (לוח שנה)
   'calendar.today': 'היום',
   'calendar.prevMonth': 'החודש הקודם',

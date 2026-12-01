@@ -258,6 +258,7 @@ export const th: LocaleMessages = {
   'buttonGroup.group': 'กลุ่มปุ่ม',
   'compact.group': 'กลุ่มแบบกะทัดรัด',
   'loading.loading': 'กำลังโหลด…',
+  'loadingBar.progress': 'ความคืบหน้าการโหลด',
   'calendar.today': 'วันนี้',
   'calendar.prevMonth': 'เดือนก่อนหน้า',
   'calendar.nextMonth': 'เดือนถัดไป',

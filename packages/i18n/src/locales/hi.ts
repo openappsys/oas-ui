@@ -319,6 +319,7 @@ export const hi: LocaleMessages = {
   'compact.group': 'कॉम्पैक्ट समूह',
   // loading (लोडिंग अवस्था, सामान्य फ़ॉलबैक)
   'loading.loading': 'लोड हो रहा है…',
+  'loadingBar.progress': 'लोडिंग प्रगति',
   // calendar (कैलेंडर)
   'calendar.today': 'आज',
   'calendar.prevMonth': 'पिछला महीना',
