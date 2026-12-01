@@ -163,6 +163,15 @@ const STYLE = `
   gap: var(--oas-space-3);
   padding: var(--oas-space-4);
   border-bottom: 1px solid var(--oas-color-border);
+  /* 背景由宿主经 CSS 自定义属性注入（跨 shadow 穿透的既定通道）：
+     --oas-card-header-bg 默认 transparent 保持现状；非透明时上两角随卡片圆角，
+     否则色带会顶出卡片描边的圆角（宿主不设 overflow:hidden 以免裁掉卡内浮层）。 */
+  background: var(--oas-card-header-bg, transparent);
+  border-radius: var(--oas-radius-lg) var(--oas-radius-lg) 0 0;
+}
+/* 有封面时标题区不再是顶部圆角归属（封面已负责顶部圆角），避免色带盖住封面下缘 */
+:host(:has(.cover:not([hidden]))) .header {
+  border-radius: 0;
 }
 /* hidden 属性会被本类 .header{display:flex} 作者级覆盖，需显式补回（与 .cover[hidden] 同款兜底） */
 .header[hidden] {
@@ -278,6 +287,9 @@ const STYLE = `
   gap: var(--oas-space-2);
   padding: var(--oas-space-3) var(--oas-space-4);
   border-top: 1px solid var(--oas-color-border);
+  /* 与 header 同口径：--oas-card-footer-bg 默认 transparent；下两角随卡片圆角 */
+  background: var(--oas-card-footer-bg, transparent);
+  border-radius: 0 0 var(--oas-radius-lg) var(--oas-radius-lg);
 }
 .footer[hidden],
 .footer slot[hidden] {
@@ -336,6 +348,11 @@ const STYLE = `
   overflow: hidden;
   flex: 1;
   min-height: 0;
+}
+/* 横向时 .card 已整体裁切圆角，header/footer 不再各自圆角（左上/左下会顶到封面列） */
+:host([orientation='horizontal']) .header,
+:host([orientation='horizontal']) .footer {
+  border-radius: 0;
 }
 :host([orientation='horizontal']) .cover {
   width: 40%;

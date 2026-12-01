@@ -141,6 +141,10 @@
   ],
   "cssVars": [
     {
+      "name": "--oas-card-header-bg",
+      "default": "transparent"
+    },
+    {
       "name": "--oas-skeleton-color",
       "default": "var(--oas-color-bg-hover)"
     },
@@ -151,6 +155,10 @@
     {
       "name": "--oas-skeleton-duration",
       "default": "1.5s"
+    },
+    {
+      "name": "--oas-card-footer-bg",
+      "default": "transparent"
     }
   ],
   "unresolved": []

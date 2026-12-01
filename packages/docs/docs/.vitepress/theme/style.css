@@ -321,8 +321,15 @@ oas-float-button [slot='action'] {
    `::part(body)` 是 oas-card 暴露的结构 part（跨 shadow 可样式化），把它的默认 padding
    与继承字号归零/还原，避免与分段留白叠加。字号用 inherit：卡片默认给 body 设了 md 字号，
    演示内容应保持文档正文继承字号（组件 demo 的尺寸不该被骨架改写）。 */
+.demo-block {
+  /* 标题区底色：走卡片暴露的 --oas-card-header-bg 通道（与演示块既有灰带一致） */
+  --oas-card-header-bg: var(--oas-color-bg-hover);
+}
 .demo-block::part(body) {
   padding: 0;
   font-size: inherit;
   line-height: inherit;
+}
+.demo-block::part(header) {
+  padding: var(--oas-space-3) var(--oas-space-5);
 }

@@ -1,12 +1,9 @@
 <template>
   <oas-card class="demo-block" :class="{ 'demo-block--collapsed': !show }">
-    <div class="demo-block__head">
-      <h3 v-if="title">{{ title }}</h3>
-      <div v-else>&nbsp;</div>
-      <button class="demo-block__toggle" type="button" :aria-expanded="show" @click="toggle">
-        {{ show ? labels.hide : labels.show }}
-      </button>
-    </div>
+    <h3 v-if="title" slot="title">{{ title }}</h3>
+    <button slot="extra" class="demo-block__toggle" type="button" :aria-expanded="show" @click="toggle">
+      {{ show ? labels.hide : labels.show }}
+    </button>
     <div ref="bodyEl" class="demo-block__body"><slot /></div>
     <div v-show="show" class="demo-block__code">
       <div class="demo-block__code-head">
@@ -148,25 +145,14 @@ async function copy(): Promise<void> {
 </script>
 
 <style scoped>
-/* 骨架已改用自有组件 oas-card（issue #2 狗粮）：外壳（描边/圆角/底色）由 oas-card 提供，
-   本组件只负责演示块自身的分区与间距。收缩卡片内 body 的默认内边距（见 theme/style.css 的
-   .demo-block::part(body) 规则），避免与本组件的 head/body/code 分区重复留白。 */
+/* 骨架用自有组件 oas-card（issue #2 狗粮）：外壳（描边/圆角/底色）由 oas-card 提供，
+   标题与折叠钮走卡片的 title/extra 插槽，演示块只管 body/code 分区与折叠状态。
+   视觉对齐：标题排版与标题区内边距沿用演示块既有口径（经 slot 属性选择器与 ::part 校准）。 */
 .demo-block {
   margin-bottom: var(--oas-space-5);
   display: block;
 }
-.demo-block__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--oas-space-3) var(--oas-space-5);
-  border-bottom: 1px solid var(--oas-color-border);
-  background: var(--oas-color-bg-hover);
-  color: var(--oas-color-text-primary);
-  border-top-left-radius: var(--oas-radius-lg);
-  border-top-right-radius: var(--oas-radius-lg);
-}
-.demo-block__head h3 {
+.demo-block [slot='title'] {
   margin: 0;
   font-size: var(--oas-font-size-md);
   font-weight: 500;
