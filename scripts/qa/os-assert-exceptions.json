@@ -60,6 +60,126 @@
       "rule": "count-literal",
       "snippet": "expect(slotted.colCount).toBe(3)",
       "reason": "goods-list 插槽 demo 的 columns=\"3\" 渲染 3 列：demo fixture 数据驱动，与 OS / 视口 / 接口无关；断言重点是宿主卡进入列（hostCardsInCols）而非列数值本身。"
+    },
+    {
+      "file": "packages/ui/qa-regression/address.spec.ts",
+      "rule": "count-literal",
+      "snippet": "result.selectCount",
+      "reason": "注入 4 级区划数据 → 4 个级联下拉：计数由注入数据深度决定，不随后端布局/字体变化。"
+    },
+    {
+      "file": "packages/ui/qa-regression/alert.spec.ts",
+      "rule": "count-literal",
+      "snippet": "oas-alert[center]').count()",
+      "reason": "文档 demo 中显式写了 3 个 center 变体 alert：模板固定条目数。"
+    },
+    {
+      "file": "packages/ui/qa-regression/breadcrumb.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r0.itemCount",
+      "reason": "breadcrumb demo 固定 4 个 item：数据驱动计数，与渲染宽度无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/button.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r.samples.length",
+      "reason": "采样循环恒为 8 次（代码常量），与布局无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/carousel.spec.ts",
+      "rule": "count-literal",
+      "snippet": "data.imgCount",
+      "reason": "轮播 demo 固定 3 张子项图片：数据驱动。"
+    },
+    {
+      "file": "packages/ui/qa-regression/code.spec.ts",
+      "rule": "count-literal",
+      "snippet": "hlOn.length",
+      "reason": "demo 代码块固定 3 个高亮 span：由代码字符串内容决定。"
+    },
+    {
+      "file": "packages/ui/qa-regression/color-picker.spec.ts",
+      "rule": "count-literal",
+      "snippet": "after.count",
+      "reason": "demo 初始 2 个 stop + 脚本新增 1 个 = 3：数据驱动，与手柄像素位置无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/context-menu.spec.ts",
+      "rule": "count-literal",
+      "snippet": "initial.checked.length",
+      "reason": "demo 固定 3 个 menuitemcheckbox 条目：模板数据。"
+    },
+    {
+      "file": "packages/ui/qa-regression/conversation.spec.ts",
+      "rule": "count-literal",
+      "snippet": "visibleMessageIds.length",
+      "reason": "demo 注入固定 4 条消息：消息数为数据，不是可视区域裁剪。"
+    },
+    {
+      "file": "packages/ui/qa-regression/date-picker.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r.dayCount",
+      "reason": "月视图恒为 6×7=42 格（日历算法决定），与视口无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/date-picker.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r.dotCount",
+      "reason": "demo 只在固定 3 天标点：数据驱动。"
+    },
+    {
+      "file": "packages/ui/qa-regression/diff-viewer.spec.ts",
+      "rule": "count-literal",
+      "snippet": "state.words.length",
+      "reason": "demo 文本固定 6 个词元的 diff 结果：由输入文本决定。"
+    },
+    {
+      "file": "packages/ui/qa-regression/docs-upgrade-guard.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r.disabledCount",
+      "reason": "42 格中固定 12 个周末禁用：日历数据驱动，非布局裁剪。"
+    },
+    {
+      "file": "packages/ui/qa-regression/dynamic-input.spec.ts",
+      "rule": "count-literal",
+      "snippet": "'oas-dynamic-input[min=\"2\"]'",
+      "reason": "demo 初始 2 行 + 脚本新增 1 行 = 3 行：行数由数据决定。"
+    },
+    {
+      "file": "packages/ui/qa-regression/dynamic-tags.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r.upCount",
+      "reason": "demo 固定标签分上/下两行展示，各 3 个：模板数据。"
+    },
+    {
+      "file": "packages/ui/qa-regression/dynamic-tags.spec.ts",
+      "rule": "count-literal",
+      "snippet": "r.downCount",
+      "reason": "同上（下排 3 个）。"
+    },
+    {
+      "file": "packages/ui/qa-regression/float-button.spec.ts",
+      "rule": "count-literal",
+      "snippet": "items.count()",
+      "reason": "浮钮 demo 固定 5 个子钮：模板数据。"
+    },
+    {
+      "file": "packages/ui/qa-regression/float-button.spec.ts",
+      "rule": "count-literal",
+      "snippet": "el.shadowRoot!.querySelectorAll('.action-btn').length",
+      "reason": "子钮数量由 actions 数据（3 项）决定。"
+    },
+    {
+      "file": "packages/ui/qa-regression/float-button.spec.ts",
+      "rule": "count-literal",
+      "snippet": "bg.count",
+      "reason": "3 个子钮 → 3 个背景元素：与数据一一对应。"
+    },
+    {
+      "file": "packages/ui/qa-regression/float-button.spec.ts",
+      "rule": "count-literal",
+      "snippet": "el.shadowRoot!.querySelectorAll('.action-btn .bubble')",
+      "reason": "3 个子钮 → 3 个气泡：与数据一一对应。"
     }
   ]
 }
