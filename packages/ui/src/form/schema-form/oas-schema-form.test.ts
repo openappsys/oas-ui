@@ -915,10 +915,10 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
     const select = widgetOf(el, 'city') as HTMLElement & { shadowRoot: ShadowRoot }
     const trigger = select.shadowRoot.querySelector<HTMLElement>('button[part="trigger"]')!
     const id = trigger.getAttribute('aria-controls')
-    expect(id).toBeTruthy()
+    expect(id, '内嵌 select 的 aria-controls 指向其常驻 listbox').toBe('oas-select-listbox')
     const listbox = select.shadowRoot.querySelector<HTMLElement>('[role="listbox"]')!
     expect(select.shadowRoot.querySelector(`#${id}`)).toBe(listbox)
-    expect(listbox.getAttribute('aria-label')).toBeTruthy()
+    expect(listbox.getAttribute('aria-label'), '列名镜像触发器可访问名').toBe(trigger.getAttribute('aria-label'))
   })
 
   it('展开内嵌 select 后列表仍有可访问名（交互态审计口径）', () => {
@@ -928,7 +928,7 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
     trigger.click()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     const listbox = select.shadowRoot.querySelector<HTMLElement>('[role="listbox"]')!
-    expect(listbox.getAttribute('aria-label')).toBeTruthy()
+    expect(listbox.getAttribute('aria-label'), '列名镜像触发器可访问名').toBe(trigger.getAttribute('aria-label'))
     expect(trigger.getAttribute('aria-controls')).toBe(listbox.getAttribute('id'))
   })
 })
