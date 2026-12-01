@@ -333,3 +333,10 @@ oas-float-button [slot='action'] {
 .demo-block::part(header) {
   padding: var(--oas-space-3) var(--oas-space-5);
 }
+/* 代码区迁入 footer 槽：卡片底条默认 flex+padding+实线 border-top，归零让演示块的
+   虚线分隔与代码排版自己负责；v-if 收起时插槽为空 → 卡片 footer 自动隐藏不挂边框 */
+.demo-block::part(footer) {
+  display: block;
+  padding: 0;
+  border-top: none;
+}
