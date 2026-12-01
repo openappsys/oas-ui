@@ -21,6 +21,13 @@ import { cloneSlotContent } from '../../shared/slot-template.js'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { normalizeChoice } from '../../shared/choice.js'
 
+/**
+ * 下拉列表 id：combobox 的 `aria-controls` 目标（展开态必填，axe aria-required-attr）。
+ * 常量即可——id 在 shadow 根内作用域隔离，同页多实例互不冲突；面板常驻 DOM（只被 hidden/class 收起），
+ * 引用不会悬空（不留 `aria-valid-attr-value` 缺口）。
+ */
+const LISTBOX_ID = 'oas-select-listbox'
+
 export interface Option {
   label: string
   value: string
@@ -755,6 +762,11 @@ export class OASSelect extends OASFormElement {
   private _options: Option[] = []
   /** 子元素通道观察器：light DOM 里 oas-option 增删或属性/文本变化 → 重解析渲染 */
   private childObserver: MutationObserver | null = null
+  /**
+   * 触发器名称观察器：外部 `<label for>` 文本变化走基类共享 observer 直接改 trigger 的 aria-label，
+   * 不经本组件 update()——listbox 的面板名需同步跟住（写入落在 listbox 自身，不回激本观察器）。
+   */
+  private nameObserver: MutationObserver | null = null
 
   /** Vue/React 会把 options 识别为实例属性走 property 赋值；setter 反射到 attribute 统一解析链路 */
   get options(): Option[] {
@@ -850,7 +862,7 @@ export class OASSelect extends OASFormElement {
       <style>${STYLE}</style>
       <div class="wrapper" part="wrapper">
         <button class="trigger" part="trigger" type="button" role="combobox"
-          aria-haspopup="listbox" aria-expanded="false">
+          aria-haspopup="listbox" aria-expanded="false" aria-controls="${LISTBOX_ID}">
           <span class="prefix" part="prefix" hidden></span>
           <span class="value" part="value"></span>
           <span class="clear-btn" part="clear" role="button" tabindex="0" hidden aria-label="">
@@ -868,7 +880,7 @@ export class OASSelect extends OASFormElement {
           <div class="dropdown" part="dropdown">
             <input class="search-input" part="search-input" type="text" hidden />
             <div class="dropdown-header" part="header" hidden></div>
-            <div class="listbox" part="listbox" role="listbox"></div>
+            <div class="listbox" part="listbox" role="listbox" id="${LISTBOX_ID}"></div>
             <oas-virtual-list class="vlist" part="virtual-list" hidden></oas-virtual-list>
             <div class="dropdown-footer" part="footer" hidden></div>
           </div>
@@ -883,6 +895,10 @@ export class OASSelect extends OASFormElement {
     this.dropdown = this.shadow.querySelector('.dropdown')
     this.listbox = this.shadow.querySelector('.listbox')
     this.vlist = this.shadow.querySelector<OASVirtualList>('oas-virtual-list')
+    // 列表可达性锚点（幂等补齐）：水合接管旧快照时模板不重建，id/aria-controls 由这里兜底
+    this.listbox?.setAttribute('id', LISTBOX_ID)
+    this.triggerEl?.setAttribute('aria-controls', LISTBOX_ID)
+    this.watchTriggerName()
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
     this.sheetEl?.addEventListener('oas-close', () => this.requestOpen(false))
@@ -982,6 +998,15 @@ export class OASSelect extends OASFormElement {
     return true
   }
 
+  /**
+   * 断开重连重绑（core onReconnect 钩子）：cleanup 已把触发器名称观察器摘掉，重连须重挂——
+   * 否则外部 `<label for>` 后续改名不再刷新 listbox 名（只在 update/开合时补一次）。
+   * 观察器实例由 watchTriggerName 复用（`if (!this.nameObserver)` 防重复创建，observe 幂等）。
+   */
+  protected override onReconnect(): void {
+    this.watchTriggerName()
+  }
+
   protected override update(): void {
     // 移动形态同步：coarse pointer（触屏）或窄视口（<768px）→ bottom-sheet 底部抽屉承载
     this.syncMobileMode()
@@ -1003,6 +1028,8 @@ export class OASSelect extends OASFormElement {
     this.shadow.querySelector<HTMLInputElement>('.search-input')?.setAttribute('aria-label', this.t('select.search'))
     this.renderListbox()
     this.syncTrigger()
+    // 面板名跟随触发器名（label/placeholder/locale 变化随 update 刷新）
+    this.syncListboxName()
     // 触发器前后缀/自定义图标 + 下方提示文案
     this.syncTriggerAffixes()
     this.syncHint()
@@ -1210,6 +1237,8 @@ export class OASSelect extends OASFormElement {
     const wasOpen = this.dropdown.classList.contains('open')
     this.dropdown.classList.toggle('open', this.openState)
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
+    // 开合切换重同步面板名：axe 交互态审计在展开后才扫 listbox
+    this.syncListboxName()
     const searchInput = this.shadow.querySelector<HTMLInputElement>('.search-input')
     if (searchInput) {
       searchInput.hidden = !this.hasAttr('searchable')
@@ -1721,6 +1750,34 @@ export class OASSelect extends OASFormElement {
     } else {
       this.triggerEl.removeAttribute('aria-activedescendant')
     }
+  }
+
+  /**
+   * listbox 可访问名镜像触发器（不引入新文案）：触发器的 aria-label 已是「外部 label > label 属性 >
+   * placeholder」的解析结果，面板名直接复用它；读取为空时回落 placeholder 文案。
+   * 展开态下 axe 会扫到 role=listbox，无名即 aria-input-field-name（serious）。
+   */
+  private syncListboxName(): void {
+    const listbox = this.listbox
+    if (!listbox) return
+    const name =
+      this.triggerEl?.getAttribute('aria-label')?.trim() || this.getAttr('placeholder', this.t('select.placeholder'))
+    if (listbox.getAttribute('aria-label') !== name) listbox.setAttribute('aria-label', name)
+  }
+
+  /** 观察触发器 aria-label（外部 label 转发/动态改名两路都落在该属性上），变化即回写面板名 */
+  private watchTriggerName(): void {
+    if (!this.triggerEl) return
+    if (!this.nameObserver) {
+      this.nameObserver = new MutationObserver(() => this.syncListboxName())
+      this.onCleanup(() => {
+        this.nameObserver?.disconnect()
+        this.nameObserver = null
+      })
+    }
+    // observe 幂等（同节点重复调用只重置选项），重连/重渲染路径不叠加实例
+    this.nameObserver.observe(this.triggerEl, { attributes: true, attributeFilter: ['aria-label'] })
+    this.syncListboxName()
   }
 
   /** max-count 多选上限（仅 multiple 生效；未设置/非法值视为无上限；单选行为不变） */

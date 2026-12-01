@@ -46,6 +46,13 @@ const warnedInvalidValues = new Set<string>()
 /** 列虚拟滚动阈值：列项数超过它才启用虚拟（短列全量渲染，避免 1~2 项的子级列也撑满固定高度） */
 const VIRTUAL_COLUMN_THRESHOLD = 50
 
+/**
+ * 面板容器 id：combobox 的 `aria-controls` 目标（展开态必填，axe aria-required-attr）。
+ * 指向常驻的 `.panels` 容器而非单列 listbox——列随钻取增删、空态/加载态无列，
+ * 引用单列会在这些状态悬空（`aria-valid-attr-value` 缺口）。id 在 shadow 根内作用域隔离。
+ */
+const PANELS_ID = 'oas-cascader-panels'
+
 /** 枚举归一化：合法值原样返回，空/非法回落默认（静默，不告警） */
 function pickValid(raw: string, fallback: string, valid: readonly string[]): string {
   return (valid as readonly string[]).includes(raw) ? raw : fallback
@@ -733,7 +740,7 @@ export class OASCascader extends OASElement {
     return `
       <style>${STYLE}</style>
       <div class="wrapper" part="wrapper">
-        <button class="trigger" part="trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+        <button class="trigger" part="trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${PANELS_ID}">
           <span class="value" part="value"></span>
           <span class="clear-btn" part="clear" role="button" tabindex="0" hidden aria-label="">
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -749,7 +756,7 @@ export class OASCascader extends OASElement {
         <oas-bottom-sheet part="sheet" passive>
           <div class="dropdown" part="dropdown" tabindex="-1">
             <input class="search-input" part="search-input" type="text" hidden autocomplete="off" />
-            <div class="panels" part="panels"></div>
+            <div class="panels" part="panels" id="${PANELS_ID}"></div>
           </div>
         </oas-bottom-sheet>
       </div>
@@ -765,6 +772,10 @@ export class OASCascader extends OASElement {
     this.spinnerEl = this.shadow.querySelector('.spinner')
     this.chevronEl = this.shadow.querySelector('.chevron')
     this.suffixIconEl = this.shadow.querySelector('.suffix-icon')
+    // 面板可达性锚点（幂等补齐）：水合接管旧快照时模板不重建，id/aria-controls 由这里兜底
+    this.panelsEl?.setAttribute('id', PANELS_ID)
+    this.triggerEl?.setAttribute('aria-controls', PANELS_ID)
+    this.syncPanelNames()
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
     this.sheetEl?.addEventListener('oas-close', () => this.setOpen(false))
@@ -835,6 +846,8 @@ export class OASCascader extends OASElement {
     this.mirrorSizeStatus()
     this.searchInputEl?.setAttribute('aria-label', this.t('select.search'))
     this.syncTrigger()
+    // 列名跟随触发器名（label/placeholder/locale 变化随 update 刷新；收起态无面板即空转）
+    this.syncPanelNames()
     this.syncSuffixIcon()
     this.syncDropdown()
   }
@@ -1367,6 +1380,25 @@ export class OASCascader extends OASElement {
   }
 
   /**
+   * 面板列可访问名：镜像触发器名（触发器的 aria-label 已是「外部 label > label 属性 > 值文本 >
+   * placeholder」的解析结果），不引入新文案。role=listbox 无名即 axe aria-input-field-name（serious）。
+   */
+  private panelName(): string {
+    const named = this.triggerEl?.getAttribute('aria-label')?.trim() ?? ''
+    return named || this.getAttr('placeholder', this.t('cascader.placeholder'))
+  }
+
+  /** 已渲染列名重同步（触发器改名后调用；搜索态结果列同在 `.panels` 容器内，一并覆盖） */
+  private syncPanelNames(): void {
+    const container = this.panelsEl
+    if (!container) return
+    const name = this.panelName()
+    for (const box of container.querySelectorAll<HTMLElement>('[role="listbox"]')) {
+      if (box.getAttribute('aria-label') !== name) box.setAttribute('aria-label', name)
+    }
+  }
+
+  /**
    * 选项行 label 渲染：template[slot="option"] 克隆 + [data-option-label] 绑定展示文本，
    * 缺省回落纯文本（对齐 select/tree-select 的模板惯例；面板行与搜索结果行两路共用）。
    * 克隆走共享工具，兼容静态 HTML（content）与框架 CSR 直插（元素 childNodes）双形态。
@@ -1404,6 +1436,8 @@ export class OASCascader extends OASElement {
     panel.className = 'panel'
     panel.setAttribute('part', 'panel')
     panel.setAttribute('role', 'listbox')
+    // 列名镜像触发器可访问名（role=listbox 无名 → axe aria-input-field-name）
+    panel.setAttribute('aria-label', this.panelName())
     if (this.isMultiple()) panel.setAttribute('aria-multiselectable', 'true')
     const checked = this.checkedKeySet()
     const selected = this.activePath[depth]
@@ -1568,6 +1602,8 @@ export class OASCascader extends OASElement {
     const listbox = document.createElement('div')
     listbox.className = 'search-results'
     listbox.setAttribute('role', 'listbox')
+    // 搜索结果列名同镜像触发器（role=listbox 无名 → axe aria-input-field-name）
+    listbox.setAttribute('aria-label', this.panelName())
     if (this.isMultiple()) listbox.setAttribute('aria-multiselectable', 'true')
     const checked = this.checkedKeySet()
     const singleValue = kOf(this.currentPath())

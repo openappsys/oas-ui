@@ -901,3 +901,34 @@ describe('oas-schema-form 快照回填走内核 writer 通道', () => {
     }
   })
 })
+
+describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name / aria-required-attr）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('enum 字段的内嵌 oas-select：触发器 aria-controls 指向 shadow 内 listbox，列表有名', () => {
+    const el = mount(basicSchema)
+    const select = widgetOf(el, 'city') as HTMLElement & { shadowRoot: ShadowRoot }
+    const trigger = select.shadowRoot.querySelector<HTMLElement>('button[part="trigger"]')!
+    const id = trigger.getAttribute('aria-controls')
+    expect(id).toBeTruthy()
+    const listbox = select.shadowRoot.querySelector<HTMLElement>('[role="listbox"]')!
+    expect(select.shadowRoot.querySelector(`#${id}`)).toBe(listbox)
+    expect(listbox.getAttribute('aria-label')).toBeTruthy()
+  })
+
+  it('展开内嵌 select 后列表仍有可访问名（交互态审计口径）', () => {
+    const el = mount(basicSchema)
+    const select = widgetOf(el, 'city') as HTMLElement & { shadowRoot: ShadowRoot }
+    const trigger = select.shadowRoot.querySelector<HTMLButtonElement>('button[part="trigger"]')!
+    trigger.click()
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const listbox = select.shadowRoot.querySelector<HTMLElement>('[role="listbox"]')!
+    expect(listbox.getAttribute('aria-label')).toBeTruthy()
+    expect(trigger.getAttribute('aria-controls')).toBe(listbox.getAttribute('id'))
+  })
+})

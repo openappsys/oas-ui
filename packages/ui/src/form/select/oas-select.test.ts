@@ -1948,6 +1948,89 @@ describe('OASSelect label / variant（能力缺口 P1）', () => {
   })
 })
 
+describe('OASSelect 下拉面板可达性（axe aria-input-field-name / aria-required-attr）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function listbox(el: OASSelect): HTMLElement {
+    return el.shadowRoot!.querySelector<HTMLElement>('.listbox')!
+  }
+
+  it('aria-controls 常挂且指向 shadow 内存在的 listbox id（收起/展开态都保留）', () => {
+    const el = mount()
+    const id = trigger(el).getAttribute('aria-controls')
+    expect(id).toBeTruthy()
+    // 引用不悬空：id 落在真实 listbox 上（axe aria-valid-attr-value）
+    expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(listbox(el))
+    open(el)
+    expect(trigger(el).getAttribute('aria-controls')).toBe(id)
+    open(el) // 再次点击收起
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(trigger(el).getAttribute('aria-controls')).toBe(id)
+  })
+
+  it('listbox 有可访问名，值镜像触发器名（label 优先）', () => {
+    const el = mount({ label: '所属城市', placeholder: '请选择' })
+    expect(listbox(el).getAttribute('aria-label')).toBe('所属城市')
+  })
+
+  it('无 label 时 listbox 名回落 placeholder 文案（与触发器一致，非空）', () => {
+    const el = mount({ placeholder: '请选择城市' })
+    expect(listbox(el).getAttribute('aria-label')).toBe('请选择城市')
+    expect(listbox(el).getAttribute('aria-label')).not.toBe('')
+  })
+
+  it('动态改 label：展开态下 listbox 名跟随更新', () => {
+    const el = mount({ label: '省份' })
+    open(el)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    el.setAttribute('label', '城市')
+    expect(trigger(el).getAttribute('aria-label')).toBe('城市')
+    expect(listbox(el).getAttribute('aria-label')).toBe('城市')
+  })
+
+  it('外部 <label for> 转发改名（不经 update）：listbox 名经观察器跟随', async () => {
+    const el = mount({ id: 'city-sel', placeholder: '请选择' })
+    const label = document.createElement('label')
+    label.setAttribute('for', 'city-sel')
+    label.textContent = '收货城市'
+    document.body.appendChild(label)
+    // 基类共享 observer 在下一微任务转发名称到 trigger
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(trigger(el).getAttribute('aria-label')).toBe('收货城市')
+    expect(listbox(el).getAttribute('aria-label')).toBe('收货城市')
+  })
+
+  it('断开重连后改外部 label 文本，listbox 名仍跟随（名称观察器在 onReconnect 重挂）', async () => {
+    const el = mount({ id: 'city-sel-reconnect', placeholder: '请选择' })
+    const label = document.createElement('label')
+    label.setAttribute('for', 'city-sel-reconnect')
+    label.textContent = '收货城市'
+    document.body.appendChild(label)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(listbox(el).getAttribute('aria-label')).toBe('收货城市')
+
+    // 断开重连（路由缓存摘挂 / re-parent）：cleanup 摘掉观察器，onReconnect 必须重挂
+    const box = listbox(el)
+    el.remove()
+    document.body.appendChild(el)
+    expect(listbox(el), '重连不重建 shadow（listbox 是同一节点）').toBe(box)
+
+    label.textContent = '发货城市'
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(trigger(el).getAttribute('aria-label')).toBe('发货城市')
+    expect(listbox(el).getAttribute('aria-label')).toBe('发货城市')
+  })
+})
+
 // ---- 能力缺口 P2：select 长尾组 ----
 
 describe('OASSelect 长尾组（能力缺口 P2）', () => {

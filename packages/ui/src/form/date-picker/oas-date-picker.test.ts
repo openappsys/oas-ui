@@ -2257,3 +2257,90 @@ describe('OASDatePicker ranges 快捷区间预设（声明式 JSON 通道）', (
     expect(css).toContain('--oas-color-bg-disabled')
   })
 })
+
+describe('OASDatePicker 面板可达性与范围导航名（axe aria-required-attr / button-name）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('aria-controls 常挂且指向 shadow 内存在的面板（收起/展开态都保留）', () => {
+    const el = mount()
+    const id = input(el).getAttribute('aria-controls')
+    expect(id).toBeTruthy()
+    expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(panel(el))
+    open(el)
+    expect(expanded(el)).toBe('true')
+    expect(input(el).getAttribute('aria-controls')).toBe(id)
+  })
+
+  it('daterange 双栏每格导航钮都有非空可访问名（日档：上一月/下一月）', () => {
+    const el = mount({ type: 'daterange' })
+    open(el)
+    const navs = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="prev"], .range-grid [part="next"]'),
+    ]
+    expect(navs.length).toBe(4)
+    for (const btn of navs) expect(btn.getAttribute('aria-label')).toBeTruthy()
+    const labels = navs.map((b) => b.getAttribute('aria-label'))
+    expect(labels).toEqual(['上一月', '下一月', '上一月', '下一月'])
+    // 视觉可感知内容：有可访问名但无字形的按钮对用户就是空灰块（与单栏面板同字形）
+    expect(navs.map((b) => b.textContent?.trim())).toEqual(['‹', '›', '‹', '›'])
+  })
+
+  it('monthrange 双栏导航钮按年档命名（上一年/下一年）', () => {
+    const el = mount({ type: 'monthrange' })
+    open(el)
+    const labels = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="prev"], .range-grid [part="next"]'),
+    ].map((b) => b.getAttribute('aria-label'))
+    expect(labels).toEqual(['上一年', '下一年', '上一年', '下一年'])
+  })
+
+  it('yearrange 双栏（年代页）导航钮同样非空命名', () => {
+    const el = mount({ type: 'yearrange' })
+    open(el)
+    const labels = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="prev"], .range-grid [part="next"]'),
+    ].map((b) => b.getAttribute('aria-label'))
+    expect(labels).toEqual(['上一年', '下一年', '上一年', '下一年'])
+  })
+
+  it('range 面板重渲染（翻页）后导航名仍在（不随 innerHTML 重建丢失）', () => {
+    const el = mount({ type: 'daterange' })
+    open(el)
+    el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="next"]')[0]!.click()
+    const navs = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="prev"], .range-grid [part="next"]'),
+    ]
+    expect(navs.length).toBe(4)
+    for (const btn of navs) expect(btn.getAttribute('aria-label')).toBeTruthy()
+  })
+
+  it('月/年档 range 不产出「无 row 子节点的 role=grid」（axe aria-required-children）；日档保留 row 结构', () => {
+    // 日档：grid 角色保留，且每格都有 role=row 子节点（renderPickerMonthGrid 产出）
+    const day = mount({ type: 'daterange' })
+    open(day)
+    const dayGrids = [...day.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="grid"]')]
+    expect(dayGrids.length).toBe(2)
+    for (const grid of dayGrids) {
+      expect(grid.getAttribute('role')).toBe('grid')
+      expect(grid.querySelector(':scope > [role="row"]')).not.toBeNull()
+    }
+
+    // 月/年档：容器不再挂 grid 角色（与单栏 month/year 面板一致），故全域无「无 row 的 role=grid」
+    for (const type of ['monthrange', 'yearrange'] as const) {
+      const el = mount({ type })
+      open(el)
+      const bad = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="grid"]')].filter(
+        (grid) => grid.querySelector(':scope > [role="row"]') === null,
+      )
+      expect(bad, `${type}：存在缺 row 子节点的 role=grid`).toEqual([])
+      for (const grid of el.shadowRoot!.querySelectorAll<HTMLElement>('.range-grid [part="grid"]')) {
+        expect(grid.hasAttribute('role'), `${type}：月/年档容器不挂 role`).toBe(false)
+      }
+    }
+  })
+})

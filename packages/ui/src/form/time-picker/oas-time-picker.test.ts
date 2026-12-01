@@ -1213,3 +1213,33 @@ describe('外部 label 命名优先级（update 直调路径）', () => {
     expect(trigger(el).getAttribute('aria-label'), '外部 label 解除后恢复内建回退名').toBe('请选择时间')
   })
 })
+
+describe('OASTimePicker 面板可达性（axe aria-required-attr）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('aria-controls 常挂且指向 shadow 内存在的面板（收起/展开态都保留）', () => {
+    const el = mount()
+    const id = trigger(el).getAttribute('aria-controls')
+    expect(id).toBeTruthy()
+    expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(dropdown(el))
+    open(el)
+    expect(expanded(el)).toBe('true')
+    expect(trigger(el).getAttribute('aria-controls')).toBe(id)
+    open(el)
+    expect(expanded(el)).toBe('false')
+    expect(trigger(el).getAttribute('aria-controls')).toBe(id)
+  })
+
+  it('每列 role=listbox 保持自身可访问名（不被面板引用改动波及）', () => {
+    const el = mount()
+    open(el)
+    const cols = columns(el)
+    expect(cols.length).toBeGreaterThan(0)
+    for (const col of cols) expect(col.getAttribute('aria-label')).toBeTruthy()
+  })
+})
