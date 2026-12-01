@@ -1152,4 +1152,17 @@ describe('P17 窄视口 vw 宽度保护', () => {
     const styleText = document.body.querySelector('oas-message')!.shadowRoot!.querySelector('style')!.textContent!
     expect(styleText).toContain('max-width: min(360px, calc(100vw - var(--oas-space-6)))')
   })
+
+  it('持久 announcer：消息文本写入常驻 role=status 区域（live region 播报通道）', async () => {
+    message.info('播报这条')
+    const announcer = document.body.querySelector('div[role="status"][aria-live="polite"]')
+    if (!announcer) throw new Error('announcer 未创建——持久 live region 缺失')
+    // 先清空再下一拍写入（保证「变化」发生）
+    await Promise.resolve()
+    expect(announcer.textContent).toBe('播报这条')
+    // 同文本连发也能播报（清空→重写）
+    message.info('播报这条')
+    await Promise.resolve()
+    expect(announcer.textContent).toBe('播报这条')
+  })
 })

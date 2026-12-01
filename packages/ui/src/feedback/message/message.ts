@@ -124,6 +124,36 @@ function ensureStack(placement: MessagePlacement, offset: number): HTMLElement {
   return stack
 }
 
+/**
+ * 持久 live region 播报器（视觉隐藏）：toast 的 role=status 对「连接时就位的内容」不播报
+ * （NVDA 实测只播报进入 DOM 后的内容变化），所以消息文本统一写到这个常驻 announcer 里——
+ * 它一直在 DOM 中，每次写入都是「内容变化」，读屏器稳定播报。toast 自身的 role=status 保留
+ * （语义不变，初始内容本就不播报，不会与 announcer 重复发声）。
+ */
+let announcer: HTMLElement | null = null
+function ensureAnnouncer(): HTMLElement {
+  if (announcer && document.body.contains(announcer)) return announcer
+  announcer = document.createElement('div')
+  announcer.setAttribute('role', 'status')
+  announcer.setAttribute('aria-live', 'polite')
+  announcer.setAttribute('aria-atomic', 'true')
+  // 视觉隐藏但可被读屏访问（不用 display:none——那会把 live region 一并隐藏）
+  announcer.style.cssText =
+    'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0'
+  document.body.appendChild(announcer)
+  return announcer
+}
+
+/** 把消息文本写入 announcer：先清空再于下一拍写入，保证「变化」发生（同文本连发也能播报） */
+function announce(content: MessageContent): void {
+  if (typeof content !== 'string' || content === '') return
+  const a = ensureAnnouncer()
+  a.textContent = ''
+  queueMicrotask(() => {
+    a.textContent = content
+  })
+}
+
 /** max 上限：栈内活跃（未进入关闭流程）消息数超出时丢最旧派 */
 function enforceMax(stack: HTMLElement, max?: number): void {
   if (!max || max < 1) return
@@ -283,6 +313,7 @@ function show(type: string, content: MessageContent, durationOrOptions?: number 
   if (entry.group) groupMap.set(entry.group, el)
   const stack = ensureStack(placement, options.offset ?? 16)
   stack.appendChild(el)
+  announce(content)
   enforceMax(stack, options.max)
   return handle(el)
 }

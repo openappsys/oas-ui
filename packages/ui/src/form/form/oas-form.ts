@@ -1186,6 +1186,10 @@ export class OASForm extends OASElement {
       return
     }
     const el = existing ?? document.createElement('div')
+    // live region 生效顺序：先让「带 role 的空区域」进入 DOM，再写内容——
+    // 内容先于 role/挂载会被读屏当作初始内容跳过（NVDA 实测不播报）
+    el.id = errorId
+    el.setAttribute('role', severity === 'warning' ? 'status' : 'alert')
     if (!existing) {
       el.style.fontSize = 'var(--oas-font-size-sm)'
       el.style.marginTop = 'var(--oas-space-1)'
@@ -1194,9 +1198,6 @@ export class OASForm extends OASElement {
     el.className = severity === 'warning' ? 'warning-text' : 'error-text'
     el.style.color = severity === 'warning' ? 'var(--oas-color-warning-text)' : 'var(--oas-color-danger)'
     el.textContent = message
-    // 读屏可达：错误做断言性播报（role=alert），warning 只提示（role=status）；同时把错误位与字段程序化关联
-    el.id = errorId
-    el.setAttribute('role', severity === 'warning' ? 'status' : 'alert')
     element.setAttribute('aria-describedby', [...linkedIds, errorId].join(' '))
   }
 

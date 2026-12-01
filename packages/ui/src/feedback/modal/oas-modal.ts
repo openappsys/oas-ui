@@ -1031,10 +1031,24 @@ export class OASModal extends OASElement {
     target.focus()
     const landed = document.activeElement
     if (landed === target || (landed instanceof Node && target.contains(landed))) return
-    const inner = target.shadowRoot?.querySelector<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )
+    const inner = this.firstVisibleFocusable(target.shadowRoot)
     inner?.focus()
+  }
+
+  /**
+   * shadow 内第一个「真正可聚焦」的控件：排除 disabled / hidden 属性，且排除 CSS 隐藏
+   * （display:none 的元素 focus() 是 no-op——modal 的 .max-btn 默认 hidden，曾致嵌套对话框
+   * 焦点还原落到它而失败掉 body）。
+   */
+  private firstVisibleFocusable(root: ShadowRoot | null): HTMLElement | null {
+    if (!root) return null
+    const candidates = root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]):not([hidden]), [href], input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])',
+    )
+    for (const el of candidates) {
+      if (el.offsetParent !== null || el.getClientRects().length > 0) return el
+    }
+    return null
   }
 
   /**

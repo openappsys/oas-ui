@@ -1767,6 +1767,29 @@ describe('浮层栈：modal × drawer 交叉', () => {
     expect(document.activeElement, '焦点应经 shadow 内控件回到宿主').toBe(opener)
   })
 
+  it('焦点返回：宿主 shadow 内首个按钮隐藏时，跳过它落到下一个可见控件（嵌套对话框实发）', async () => {
+    // modal 的 .max-btn 默认 hidden——fallback 若不做可见性判断会聚焦隐藏按钮（no-op）掉 body
+    class TestOpener2 extends HTMLElement {
+      constructor() {
+        super()
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<button type="button" hidden>hidden-max</button><button type="button" id="visible-btn">open</button>'
+      }
+    }
+    if (!customElements.get('oas-test-opener2')) customElements.define('oas-test-opener2', TestOpener2)
+    const opener = document.createElement('oas-test-opener2')
+    document.body.appendChild(opener)
+    opener.shadowRoot!.querySelector<HTMLElement>('#visible-btn')!.focus()
+    expect(document.activeElement).toBe(opener)
+
+    const el = mount({ visible: '' })
+    await Promise.resolve()
+    el.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    await Promise.resolve()
+    // 应跳过 hidden 按钮，落到可见按钮（焦点回宿主，而不是掉 body）
+    expect(document.activeElement, '隐藏按钮被跳过，焦点回宿主').toBe(opener)
+  })
+
   it('焦点返回：宿主本身可聚焦时直接还原（不走 shadow 退化）', async () => {
     const opener = document.createElement('button')
     opener.textContent = 'open'
