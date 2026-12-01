@@ -7,3 +7,6 @@
 // 维护：若 theme 包将来为 JS 入口补上 .d.ts（或在 exports 里声明 types），删掉本文件，
 // 让真声明生效——ambient 声明会盖过包内类型，别让它悄悄取代真实的类型检查。
 declare module '@oas-ui/theme' {}
+
+// 可选入口：静态站点「未升级态退化壳」（纯 CSS，同 index.css 口径）
+declare module '@oas-ui/theme/fallback.css' {}

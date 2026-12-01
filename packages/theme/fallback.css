@@ -1,0 +1,40 @@
+/*
+ * OAS UI 未升级态退化壳（opt-in）：`@oas-ui/theme/fallback.css`
+ *
+ * 为什么需要：自定义元素在脚本注册前是「未定义元素」（`:not(:defined)`）——浏览器只把它当
+ * 内联元素处理，没有 shadow 结构、也没有外壳样式。静态站点（SSG/SSR 产物）首屏因此会出现
+ * 「内容裸奔 → JS 执行后突然变成卡片」的闪烁与布局跳动。
+ *
+ * 方案选择：`:not(:defined)` 是规范内的可样式化状态，用它给外壳上基础样式是最轻的方案
+ * （零运行时、零 JS、不改变升级后的任何行为）。本文件只做**容器外壳**级别的退化——
+ * 颜色/圆角/描边全部复用语义 token，与组件 shadow 内 `:host` 的默认值保持同源，
+ * 升级前后视觉一致，不产生跳变。真正的终局是 DSD（Declarative Shadow DOM）预渲染，
+ * 那需要组件核心支持复用已有 shadowRoot + 构建管线改造，属独立立项。
+ *
+ * 用法（按需引入，默认主入口不含本文件）：
+ *   import '@oas-ui/theme/fallback.css'
+ *
+ * 覆盖范围：当前只登记「会被静态站点当作骨架容器使用」的组件；新增组件时按同一口径追加，
+ * 并补 `fallback.test.ts` 断言（只许用 token、必须覆盖 hidden、不得硬编码颜色）。
+ */
+
+/* oas-card：与 shadow 内 :host 默认外壳同源（bg / border / radius / 文字色） */
+oas-card:not(:defined) {
+  display: block;
+  font-family: inherit;
+  background: var(--oas-color-bg);
+  border: 1px solid var(--oas-color-border);
+  border-radius: var(--oas-radius-lg);
+  color: var(--oas-color-text-primary);
+  /* 内层业务内容自带底色与内边距，裁掉溢出保证圆角一致（与组件内 .card 的裁切口径对齐） */
+  overflow: hidden;
+}
+
+/* 属性态对齐：无边框变体、显隐控制（UA 的 [hidden] 会被上面的 display:block 覆盖，需补回） */
+oas-card:not(:defined)[variant="borderless"] {
+  border: none;
+}
+
+oas-card:not(:defined)[hidden] {
+  display: none;
+}

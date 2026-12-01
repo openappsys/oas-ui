@@ -211,6 +211,18 @@ With `loading`, the content area switches to a skeleton placeholder (sheen anima
   </div>
 </DemoBlock>
 
+## Static-site first paint (pre-upgrade shell)
+
+`oas-card` is a custom element: until the script registers it, it sits in the `:not(:defined)` state and the browser renders it as a plain inline element. On SSG/SSR output (or slow first paint) this shows up as a flash: raw content first, then the card appears.
+
+Import the opt-in fallback shell to remove it (zero runtime, no behavior change, identical look before and after upgrade):
+
+```ts
+import '@oas-ui/theme/fallback.css'
+```
+
+It targets `:not(:defined)` only, so it stops applying once the element upgrades; the shell uses the same semantic tokens as the component's `:host` defaults (dark theme follows automatically).
+
 ## Semantic States (type)
 
 `type="success | warning | danger | info"` gives the card a semantic surface: a 6% mix of the semantic color over the background plus a semantic border, re-valued automatically per theme (light / dark / high-contrast). Use it for outcome states — deploy succeeded, low stock, request failed, plan changed. Leave it unset for a neutral card; it is orthogonal to `variant` / `density` / `orientation` / `selectable` and can be combined (a selected card's primary border wins over the semantic border — interaction state outranks static decoration). Invalid values are ignored and the card stays neutral.
