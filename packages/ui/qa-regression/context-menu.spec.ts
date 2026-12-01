@@ -123,6 +123,8 @@ test('context-menu 声明式多选勾选项：初始勾选回显 + 点击切换�
       const badge = [...document.querySelectorAll('oas-tag')].find((t) => /已开启|已全部关闭/.test(t.textContent ?? ''))
       return {
         checked: boxes.map((b) => [b.getAttribute('data-value'), b.getAttribute('aria-checked')]),
+        // demo 声明的 kind=checkbox 项数（light DOM 声明式子项，解析后保留）= 渲染期望值
+        declaredCheckbox: document.querySelectorAll('#cm-decl-check > oas-context-menu-item[kind="checkbox"]').length,
         open: el.hasAttribute('open'),
         hostValue: el.getAttribute('value'),
         badge: badge?.textContent ?? '',
@@ -135,7 +137,9 @@ test('context-menu 声明式多选勾选项：初始勾选回显 + 点击切换�
   await page.waitForFunction(() => document.getElementById('cm-decl-check')?.hasAttribute('open'))
 
   const initial = await readState()
-  expect(initial.checked.length, '三项均渲染为 menuitemcheckbox').toBe(3)
+  expect(initial.checked.length, 'menuitemcheckbox 渲染数 = demo 声明的 kind=checkbox 项数').toBe(
+    initial.declaredCheckbox,
+  )
   expect(initial.checked, '初始 value=["email","push"] → 勾选态 真/假/真').toEqual([
     ['email', 'true'],
     ['sms', 'false'],

@@ -10,7 +10,9 @@ import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
 test('color-picker 右缘触发：面板 fixed 视口内、不撑横向滚动条、不被 overflow 祖先裁切', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-edge')
 
   const noHScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
@@ -52,7 +54,9 @@ test('color-picker 右缘触发：面板 fixed 视口内、不撑横向滚动条
 })
 
 test('color-picker 触发器贴近视口底部：面板向上翻转完整落位（下缘不足上弹）', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-2d')
 
   // 滚动使触发器贴近视口底边：下方剩余空间不足以容纳面板 → 应沿主轴向上翻转
@@ -104,7 +108,9 @@ test('color-picker 触发器贴近视口底部：面板向上翻转完整落位�
 })
 
 test('color-picker 真实浏览器：slot 自定义触发器点击沿 slot 冒泡打开面板', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-slot')
 
   const custom = page.locator('#cp-slot span[slot="trigger"]')
@@ -117,7 +123,9 @@ test('color-picker 真实浏览器：slot 自定义触发器点击沿 slot 冒�
 })
 
 test('color-picker alpha 滑杆拖动：值回写 8 位 hex，触发器文本同步（show-alpha demo）', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-alpha')
 
   await page.evaluate(() => {
@@ -147,7 +155,9 @@ test('color-picker alpha 滑杆拖动：值回写 8 位 hex，触发器文本同
 })
 
 test('color-picker clearable：oas-clear + 空态占位 + demo 可见反馈', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-clear')
 
   await page.evaluate(() => {
@@ -184,7 +194,9 @@ test('color-picker clearable：oas-clear + 空态占位 + demo 可见反馈', as
 })
 
 test('color-picker hex 输入：非法值红框不生效，合法值提交并派发', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-event')
 
   await page.evaluate(() => {
@@ -242,7 +254,9 @@ test('color-picker hex 输入：非法值红框不生效，合法值提交并派
 })
 
 test('color-picker 受控 open：外部按钮开/关静默、内部交互派发；readonly 拒开', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-ctrl')
   await up(page, '#cp-readonly')
 
@@ -297,7 +311,9 @@ test('color-picker 受控 open：外部按钮开/关静默、内部交互派发�
 })
 
 test('color-picker Vue demo 属性存活：size / show-alpha / uppercase / preset-columns 未被剥离', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-upper')
   const attrs = await page.evaluate(() => {
     const pick = (id: string) => {
@@ -330,7 +346,9 @@ test('color-picker Vue demo 属性存活：size / show-alpha / uppercase / prese
 // ---------- 二期：2D 色域 / 渐变 / inline ----------
 
 test('color-picker 二期 2D 色域：打开面板出现 .sv2d/.hue，方向键改色 + demo 反馈', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-2d')
 
   await page.evaluate(() => {
@@ -380,7 +398,9 @@ test('color-picker 二期 2D 色域：打开面板出现 .sv2d/.hue，方向键�
 })
 
 test('color-picker 二期渐变：mode=gradient 面板出现渐变轴，多 stop 操作写回 linear-gradient', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-grad')
 
   // 渐变编辑轴 + 2D/hue 同时存在（共用面板）
@@ -404,7 +424,10 @@ test('color-picker 二期渐变：mode=gradient 面板出现渐变轴，多 stop
   const before = await page.evaluate(() => {
     const root = document.querySelector('#cp-grad')!.shadowRoot!
     const stops = root.querySelectorAll('.grad-stop')
-    return { count: stops.length, value: document.querySelector('#cp-grad')!.getAttribute('value') }
+    return {
+      count: stops.length,
+      value: document.querySelector('#cp-grad')!.getAttribute('value'),
+    }
   })
   expect(before.count).toBe(2)
   expect(before.value).toContain('linear-gradient(90deg, #0b6cff 0%, #16a34a 100%)')
@@ -426,12 +449,14 @@ test('color-picker 二期渐变：mode=gradient 面板出现渐变轴，多 stop
       output: document.querySelector('#cp-grad-output')?.textContent ?? '',
     }
   })
-  expect(after.count, '新增 stop 后手柄数应为 3').toBe(3)
+  expect(after.count, '新增 stop 后手柄数 = 原有数 + 1（「+」按钮真实生效）').toBe(before.count + 1)
   expect(after.output).toContain('linear-gradient(90deg, #0b6cff 0%')
 })
 
 test('color-picker 二期 inline：面板就地渲染，无 trigger 弹层，RGB 编辑生效', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-inline')
 
   const state = await page.evaluate(() => {
@@ -463,7 +488,9 @@ test('color-picker 二期 inline：面板就地渲染，无 trigger 弹层，RGB
 })
 
 test('color-picker 二期属性存活：mode / inline 未被 Vue 剥离', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#cp-grad')
   await up(page, '#cp-inline')
   const attrs = await page.evaluate(() => {
@@ -481,7 +508,9 @@ test('color-picker 二期属性存活：mode / inline 未被 Vue 剥离', async 
 // ---- ：recent 最近使用色条 + recent-key 持久化 ----
 
 test('color-picker recent：选中色入栈并在面板底部可回选', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await page.evaluate(() => localStorage.removeItem('oas-demo-recent'))
   await up(page, '#cp-recent')
   const el = page.locator('#cp-recent')
@@ -513,7 +542,9 @@ test('color-picker recent：选中色入栈并在面板底部可回选', async (
 })
 
 test('color-picker recent-key：localStorage 持久化最近使用色', async ({ page }) => {
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await page.evaluate(() => localStorage.removeItem('oas-demo-recent'))
   await up(page, '#cp-recent-store')
   const el = page.locator('#cp-recent-store')
@@ -542,12 +573,16 @@ test('color-picker 未连接写 value 不崩（React 19 属性先写时序回归
   // 等价时序在浏览器固化：createElement → set value → appendChild，全程不得有 pageerror。
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/color-picker.html', {
+    waitUntil: 'domcontentloaded',
+  })
   // 不能按固定 600ms 猜 docs 的动态 import 已完成：Firefox CI 慢加载下元素尚未注册，
   // `el.value = ...` 会写成 own property 而不是 setter，append 后 attribute 仍为空。
   await page.waitForFunction(() => customElements.get('oas-color-picker') != null, null, { timeout: 15000 })
   const r = await page.evaluate(async () => {
-    const el = document.createElement('oas-color-picker') as HTMLElement & { value: string }
+    const el = document.createElement('oas-color-picker') as HTMLElement & {
+      value: string
+    }
     el.value = '#ff0000'
     document.body.appendChild(el)
     await new Promise((res) => setTimeout(res, 300))
@@ -565,10 +600,15 @@ test('color-picker 未连接写 value 不崩（React 19 属性先写时序回归
 // 迁移回归：外点关闭统一走 shared/outside-dismiss。面板内 tap 不得关闭、hue 区可调；
 // 面板外非交互区 tap（WebKit 只派发 pointer 事件）必须关闭面板。
 test('color-picker 触屏：面板内 hue tap 不关且可调，外部非交互区 tap 关面板', async ({ browser }) => {
-  const ctx = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } })
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 1280, height: 800 },
+  })
   const page = await ctx.newPage()
   try {
-    await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+    await page.goto('/components/color-picker.html', {
+      waitUntil: 'domcontentloaded',
+    })
     await up(page, '#cp-2d')
     await page.evaluate(() => {
       const el = document.querySelector('#cp-2d')!

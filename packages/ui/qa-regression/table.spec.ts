@@ -87,7 +87,11 @@ async function navUntilLanded(
     return at && !!el.shadowRoot!.querySelector(`tr[data-row-index="${row}"] td.range-focus`)
   }
   const landed = (): Promise<boolean> =>
-    page.evaluate(landedExpr, { sel: `#${id}`, row: targetRow, mode: scrollExpect })
+    page.evaluate(landedExpr, {
+      sel: `#${id}`,
+      row: targetRow,
+      mode: scrollExpect,
+    })
   for (let attempt = 0; attempt < 3; attempt++) {
     if (await landed()) return
     await settleTableScroll(page, id)
@@ -1942,7 +1946,13 @@ test('table 浮层编辑器通道（editComponent 第二期）：选定即提交
     const t = document.querySelector('#table-edit-overlay')!
     const editor = t.shadowRoot!.querySelector('tbody td[data-col="dept"] .cell-editor-component')!
     const trigger = editor.shadowRoot!.querySelector('.trigger')!
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+      }),
+    )
   })
   // 条件等待：浮层已关 + 编辑态保留（不猜时序）
   await waitOverlayOpen(page, false)
@@ -1952,7 +1962,13 @@ test('table 浮层编辑器通道（editComponent 第二期）：选定即提交
     const t = document.querySelector('#table-edit-overlay')!
     const editor = t.shadowRoot!.querySelector('tbody td[data-col="dept"] .cell-editor-component')!
     const trigger = editor.shadowRoot!.querySelector('.trigger')!
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+      }),
+    )
   })
   await waitEditing(page, false)
 
@@ -4419,7 +4435,12 @@ test('table Pro 虚拟表：滚动帧窗口内的键盘导航不被旧滚动位�
         el.setAttribute('columns', JSON.stringify([{ key: 'name', title: '名称' }]))
         el.setAttribute(
           'data',
-          JSON.stringify(Array.from({ length: 100 }, (_, index) => ({ id: `r${index}`, name: `R${index}` }))),
+          JSON.stringify(
+            Array.from({ length: 100 }, (_, index) => ({
+              id: `r${index}`,
+              name: `R${index}`,
+            })),
+          ),
         )
         ;(document.querySelector('.vp-doc') ?? document.body).appendChild(el)
         el.scrollIntoView({ block: 'center' })
@@ -4438,7 +4459,10 @@ test('table Pro 虚拟表：滚动帧窗口内的键盘导航不被旧滚动位�
         })
         el.setCapabilityOptions('range', {
           enabled: true,
-          selection: { start: { row: fromRow, col: 'name' }, end: { row: fromRow, col: 'name' } },
+          selection: {
+            start: { row: fromRow, col: 'name' },
+            end: { row: fromRow, col: 'name' },
+          },
         })
         const td = el.shadowRoot!.querySelector(`tr[data-row-index="${fromRow}"] td[data-col="name"]`) as HTMLElement
         // 用户当前焦点在该行（滚动不会取消焦点）；紧随其后按 Ctrl+Home / Ctrl+End
@@ -5626,10 +5650,15 @@ test('table advanced：createWindowedSource × 视觉适配器——真实 adapt
 // 覆盖——标题紧贴触发钮下方）——幽灵 click target = 宿主 → contains 判内 → 面板不关。
 // 语义不变：面板内真实 tap 不关、外部非交互区 tap 经 pointerup 通道关。
 test('table 过滤面板触屏：面板内 tap 不关，外部非交互区 tap（pointerup 通道）关', async ({ browser }) => {
-  const ctx = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } })
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 1280, height: 800 },
+  })
   const page = await ctx.newPage()
   try {
-    await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+    await page.goto('/components/table.html', {
+      waitUntil: 'domcontentloaded',
+    })
     await page.waitForFunction(() => customElements.get('oas-table') != null, null, { timeout: 15000 })
     await page.evaluate(() => {
       const el = document.createElement('oas-table') as HTMLElement
@@ -5958,7 +5987,9 @@ test('table 虚拟截断 + wrap 三态：定高不被长文本撑破、wrap 列�
   )
 
   const geom = await page.evaluate(() => {
-    const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & { shadowRoot: ShadowRoot }
+    const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & {
+      shadowRoot: ShadowRoot
+    }
     const sr = el.shadowRoot
     const heights = [...sr.querySelectorAll<HTMLElement>('tbody tr.row')].map((tr) => tr.getBoundingClientRect().height)
     const wrapTd = sr.querySelector<HTMLElement>('tbody td[data-col="name"]')!
@@ -5984,13 +6015,17 @@ test('table 虚拟截断 + wrap 三态：定高不被长文本撑破、wrap 列�
   // 滚动到中部再回顶部：data-row-index 连续无错位
   const readIndex = () =>
     page.evaluate(() => {
-      const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & { shadowRoot: ShadowRoot }
+      const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & {
+        shadowRoot: ShadowRoot
+      }
       return [...el.shadowRoot.querySelectorAll<HTMLElement>('tbody tr.row')].map((tr) =>
         Number(tr.getAttribute('data-row-index')),
       )
     })
   await page.evaluate(() => {
-    const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & { shadowRoot: ShadowRoot }
+    const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & {
+      shadowRoot: ShadowRoot
+    }
     const wrap = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
     wrap.scrollTop = 400
     wrap.dispatchEvent(new Event('scroll'))
@@ -6003,7 +6038,9 @@ test('table 虚拟截断 + wrap 三态：定高不被长文本撑破、wrap 列�
     expect(midSorted[i]! - midSorted[i - 1]!, '中部窗口行号连续').toBe(1)
   }
   await page.evaluate(() => {
-    const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & { shadowRoot: ShadowRoot }
+    const el = document.querySelector('#qa-virtual-wrap') as HTMLElement & {
+      shadowRoot: ShadowRoot
+    }
     const wrap = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
     wrap.scrollTop = 0
     wrap.dispatchEvent(new Event('scroll'))
@@ -6378,7 +6415,9 @@ test('table 打印视图：emulateMedia print → 虚拟表全量行进 DOM + �
   // 断言的是 matchMedia change 通道——与真实浏览器打印预览的感知通道一致）
   await page.emulateMedia({ media: 'print' })
   // 满载 runner 上 print 重渲染（100 行全量进 DOM）可能超默认 5s（CI run 1774 实发）——放宽等待
-  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(100, { timeout: 20000 })
+  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(100, {
+    timeout: 20000,
+  })
   // 打印几何：占位行隐藏（windowed 绝对铺位/虚拟 spacer 不占纸面）+ sticky 复位（static）
   const spacerDisplay = await t.evaluate((el) => getComputedStyle(el.shadowRoot!.querySelector('tr.spacer')!).display)
   expect(spacerDisplay, '打印下占位行不占纸面').toBe('none')
@@ -6398,7 +6437,8 @@ test('table 打印视图 × column-virtual：print 下窗口外列真实渲染�
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => !!document.querySelector('oas-table')?.shadowRoot)
-  await page.evaluate(() => {
+  // 挂载 fixture 并取得期望列数 = fixture 声明的列数（1 名称 + 30 指标），现算不写死
+  const expectedCols = await page.evaluate(() => {
     const el = document.createElement('oas-table')
     el.id = 'table-print-col-e2e'
     el.style.width = '420px'
@@ -6419,6 +6459,7 @@ test('table 打印视图 × column-virtual：print 下窗口外列真实渲染�
       ),
     )
     document.body.prepend(el)
+    return cols.length
   })
   const t = page.locator('#table-print-col-e2e')
   await expect(t.locator('tbody tr[part="row"]').first()).toBeAttached()
@@ -6426,13 +6467,15 @@ test('table 打印视图 × column-virtual：print 下窗口外列真实渲染�
   expect(await t.locator('.col-virtual-placeholder').count(), '屏显有占位归并格').toBeGreaterThanOrEqual(1)
   await page.emulateMedia({ media: 'print' })
   // 列占位归并的清除同为 print 重渲染通道，满载下放宽等待（同 run 1774 实发）
-  await expect(t.locator('.col-virtual-placeholder')).toHaveCount(0, { timeout: 20000 })
+  await expect(t.locator('.col-virtual-placeholder')).toHaveCount(0, {
+    timeout: 20000,
+  })
   const cellText = await t.evaluate((el) => {
     const lastRow = el.shadowRoot!.querySelectorAll('tbody tr[part="row"]')[0]!
     const cells = [...lastRow.querySelectorAll('td')]
     return { count: cells.length, last: cells[cells.length - 1]!.textContent }
   })
-  expect(cellText.count, 'print 全列（31 列 = 名称 + 30 指标）').toBe(31)
+  expect(cellText.count, 'print 全列真实渲染 = fixture 声明列数（名称 + 30 指标）').toBe(expectedCols)
   expect(cellText.last, '末列内容真实渲染（非占位）').toBe('30-0')
   await page.emulateMedia({ media: 'screen' })
   // 恢复屏显：matchMedia change → 重渲染是异步到达（实测 ~几百 ms），用 auto-retry 断言等占位归并回来
@@ -6464,7 +6507,12 @@ test('table 打印视图 × windowed：已装载切片照常渲染（数据在�
     )
     el.setAttribute(
       'data',
-      JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1), name: `行${i}` }))),
+      JSON.stringify(
+        Array.from({ length: 10 }, (_, i) => ({
+          id: String(i + 1),
+          name: `行${i}`,
+        })),
+      ),
     )
     document.body.prepend(el)
   })
@@ -6504,11 +6552,15 @@ test('table 打印视图 × render-chunk：print 下全量行进 DOM（不分批
   // print 媒体：matchMedia change → 重渲染全量同步（分批旁路）——300 行一次性进 DOM
   await page.emulateMedia({ media: 'print' })
   // 满载 runner 上 300 行全量进 DOM 可能超默认 5s（CI run 1774 实发）——放宽等待
-  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(300, { timeout: 20000 })
+  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(300, {
+    timeout: 20000,
+  })
   await expect(t.locator('tbody tr[part="row"]').last()).toContainText('行299')
   // 退出打印回 screen：恢复 render-chunk 分批配置（首帧 100 行重新定格，陈旧代次不得泄漏追加）
   await page.emulateMedia({ media: 'screen' })
-  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(100, { timeout: 20000 })
+  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(100, {
+    timeout: 20000,
+  })
   await expect(t.locator('tbody tr[part="row"]').last()).toContainText('行99')
   expect(errors, 'console 零 error').toEqual([])
 })
@@ -6522,15 +6574,24 @@ test('table 数据导入 demo：上传 CSV 文件 → 表格渲染导入数据 +
   await expect(feedback).toBeVisible()
   const table = page.locator('#table-import-demo')
   const before = await table.evaluate((el) => JSON.parse(el.getAttribute('data') ?? '[]').length)
+  // 期望行数 = CSV 数据行数（表头除外），由同用例上传内容现算
+  const csv = '姓名,年龄,城市\n张三,30,北京\n李四,25,上海\n王五,35,深圳'
+  const expectedRows = csv.trim().split('\n').length - 1
   await page.locator('#table-import-file').setInputFiles({
     name: 'people.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('姓名,年龄,城市\n张三,30,北京\n李四,25,上海\n王五,35,深圳', 'utf8'),
+    buffer: Buffer.from(csv, 'utf8'),
   })
-  await expect(feedback).toContainText('导入了 3 行 3 列', { timeout: 8000 })
+  await expect(feedback).toContainText(`导入了 ${expectedRows} 行 3 列`, {
+    timeout: 8000,
+  })
   const after = await table.evaluate((el) => JSON.parse(el.getAttribute('data') ?? '[]'))
-  expect(after.length, '导入数据写入表格 data').toBe(3)
-  expect(after[0], '首行记录列名 → key').toEqual({ 姓名: '张三', 年龄: '30', 城市: '北京' })
+  expect(after.length, '导入数据写入表格 data（行数 = CSV 数据行数）').toBe(expectedRows)
+  expect(after[0], '首行记录列名 → key').toEqual({
+    姓名: '张三',
+    年龄: '30',
+    城市: '北京',
+  })
   expect(before, 'demo 表格初始无数据（导入驱动）').toBe(0)
   expect(errors, 'console 零 error').toEqual([])
 })

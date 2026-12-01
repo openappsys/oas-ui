@@ -11,7 +11,9 @@ async function pickOption(page: import('@playwright/test').Page, selectSel: stri
 }
 
 test('schema-form 渲染：字段/初始值/值契约（叶子字符串）与提交回显', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-basic')
 
   // 5 个字段按默认映射渲染
@@ -38,7 +40,9 @@ test('schema-form 渲染：字段/初始值/值契约（叶子字符串）与提
 })
 
 test('schema-form whenSchema 联动：切换国家 → 字段卸载/复显与 required 同步', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-react')
 
   // CN：state 卸载、province 必填
@@ -60,7 +64,9 @@ test('schema-form whenSchema 联动：切换国家 → 字段卸载/复显与 re
 })
 
 test('schema-form 数组：初始行 / 真实增删 / 值随行号重绑 / 数组级错误条', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-array')
 
   const list = page.locator('#sf-array oas-form-list')
@@ -87,7 +93,9 @@ test('schema-form 数组：初始行 / 真实增删 / 值随行号重绑 / 数�
 })
 
 test('schema-form 数组级校验：空数组 + minItems → 错误条上屏，添加行后提交通过', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-array-required')
   const host = page.locator('#sf-array-required')
   const error = host.locator('[part="array-error"]')
@@ -107,7 +115,9 @@ test('schema-form 数组级校验：空数组 + minItems → 错误条上屏，�
 })
 
 test('schema-form 嵌套数组：内层行命名 users.N.matrix.M.label 且值可读', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-nested')
 
   await expect(page.locator('#sf-nested oas-input[name="users.0.matrix.0.label"]')).toHaveAttribute('value', 'A')
@@ -118,7 +128,9 @@ test('schema-form 嵌套数组：内层行命名 users.N.matrix.M.label 且值�
 })
 
 test('schema-form 错误注入：服务端 error / warning 双态 / clearErrors', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-errors')
 
   // 注入服务端错误 → 对应 form-item 错误位可见
@@ -148,7 +160,9 @@ test('schema-form 错误注入：服务端 error / warning 双态 / clearErrors'
 })
 
 test('schema-form 空态：无 schema / 非法 schema / 零字段均有可见占位', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-empty-none')
   await expect(page.locator('#sf-empty-none [part="empty"]')).toBeVisible()
   await expect(page.locator('#sf-empty-bad [part="empty"]')).toBeVisible()
@@ -156,7 +170,9 @@ test('schema-form 空态：无 schema / 非法 schema / 零字段均有可见占
 })
 
 test('schema-form 标签页键盘可达：方向键切换 aria-selected 与面板', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-layout')
   const tabs = page.locator('#sf-layout [role="tab"]')
   await tabs.first().focus()
@@ -170,37 +186,52 @@ test('schema-form 标签页键盘可达：方向键切换 aria-selected 与面�
     const host = document.getElementById('sf-layout')!
     const group = host.shadowRoot!.querySelector('[part="group"]')!.getBoundingClientRect()
     const tabsBox = host.shadowRoot!.querySelector('[part="tabs"]')!.getBoundingClientRect()
-    return { groupTop: group.top, groupRight: group.right, tabsTop: tabsBox.top, tabsLeft: tabsBox.left }
+    return {
+      groupTop: group.top,
+      groupRight: group.right,
+      tabsTop: tabsBox.top,
+      tabsLeft: tabsBox.left,
+    }
   })
   expect(Math.abs(geom.groupTop - geom.tabsTop)).toBeLessThan(4)
   expect(geom.tabsLeft).toBeGreaterThanOrEqual(geom.groupRight - 1)
 })
 
 test('schema-form 宿主桥接：Vue 下 schema/uiSchema 走 property 通道（未被序列化成 attribute）', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-basic')
   const bridge = await page.evaluate(() => {
-    const el = document.getElementById('sf-basic') as HTMLElement & { schema?: unknown; uiSchema?: unknown }
+    const el = document.getElementById('sf-basic') as HTMLElement & {
+      schema?: { properties?: Record<string, unknown> }
+      uiSchema?: unknown
+    }
     return {
       schemaIsObject: typeof el.schema === 'object' && el.schema !== null,
       schemaAttr: el.getAttribute('schema'),
       formItemCount: el.shadowRoot?.querySelectorAll('oas-form-item').length ?? 0,
+      declaredFields: Object.keys(el.schema?.properties ?? {}).length,
     }
   })
   expect(bridge.schemaIsObject, 'property 通道持有对象').toBe(true)
   expect(bridge.schemaAttr, '对象未被 Vue 序列化进 attribute').toBeNull()
-  expect(bridge.formItemCount).toBe(5)
+  expect(bridge.formItemCount, 'form-item 渲染数 = demo schema.properties 声明字段数').toBe(bridge.declaredFields)
 })
 
 test('schema-form 联动 required 参与校验：province 未填时 validate() 返回 false 且 aria-invalid 上屏', async ({
   page,
 }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-react')
   // demo 默认 CN：reaction fulfill required:true → province 必填
   await expect(page.locator('#sf-react oas-input[name="province"]')).toHaveAttribute('aria-required', 'true')
   const ok = await page.evaluate(async () => {
-    const host = document.getElementById('sf-react') as HTMLElement & { validate?: () => Promise<boolean> }
+    const host = document.getElementById('sf-react') as HTMLElement & {
+      validate?: () => Promise<boolean>
+    }
     return host.validate!()
   })
   expect(ok, '联动必填必须真拦截（不只加星号）').toBe(false)
@@ -208,14 +239,18 @@ test('schema-form 联动 required 参与校验：province 未填时 validate() �
   // 填上后通过（plan=free 时 note 仅禁用，不参与校验）
   await page.fill('#sf-react oas-input[name="province"] input', 'CA')
   const okAfter = await page.evaluate(async () => {
-    const host = document.getElementById('sf-react') as HTMLElement & { validate?: () => Promise<boolean> }
+    const host = document.getElementById('sf-react') as HTMLElement & {
+      validate?: () => Promise<boolean>
+    }
     return host.validate!()
   })
   expect(okAfter, '填上必填项后校验通过').toBe(true)
 })
 
 test('schema-form when 表达式轨：$self + 比较 + 函数驱动发票可见与备注必填', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-expr')
 
   const invoice = page.locator('#sf-expr oas-input[name="invoice"]')
@@ -237,7 +272,9 @@ test('schema-form when 表达式轨：$self + 比较 + 函数驱动发票可见�
 })
 
 test('schema-form 受控 values：宿主换值 diff 写入 / 删键清空 / dirty 可见', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-controlled')
 
   const name = page.locator('#sf-controlled oas-input[name="name"]')
@@ -269,7 +306,9 @@ test('schema-form 受控 values：宿主换值 diff 写入 / 删键清空 / dirt
 })
 
 test('schema-form 自定义 widget：注册名渲染为自定义元素，点击后值进收集', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-widget')
 
   const widget = page.locator('#sf-widget x-score-input')
@@ -282,7 +321,9 @@ test('schema-form 自定义 widget：注册名渲染为自定义元素，点击�
 })
 
 test('schema-form 嵌套数组数组级错误条：内层 minItems 落在该行自己的 part=array-error', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-array-nested-error')
 
   const innerList = page.locator('#sf-array-nested-error [data-oas-form-list-item] oas-form-list')
@@ -307,7 +348,9 @@ test('schema-form 嵌套数组数组级错误条：内层 minItems 落在该行�
 })
 
 test('schema-form RTL：标签页顺序镜像 + 联动复显字段继承逻辑方向', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-layout')
   await up(page, '#sf-react')
 
@@ -363,7 +406,9 @@ test('schema-form RTL：标签页顺序镜像 + 联动复显字段继承逻辑�
 })
 
 test('schema-form 题型控件：matrix / rank 经 uiSchema 渲染真实控件（非空态）并可收集值', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-question-types')
 
   // 控件必须真实渲染：matrix 有行与列，rank 有可选项（配置通道未开时会退化成空态或默认输入件）
@@ -395,7 +440,9 @@ test('schema-form 题型控件：matrix / rank 经 uiSchema 渲染真实控件�
 })
 
 test('schema-form 行内编辑表格：行操作真实点击（复制 / 上移 / 删除）+ 可见反馈与 aria-live', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-table')
 
   const table = page.locator('#sf-table oas-array-table')
@@ -430,7 +477,9 @@ test('schema-form 行内编辑表格：行操作真实点击（复制 / 上移 /
 })
 
 test('schema-form 值变换：键入后 getValues 换回宿主语义（元）', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-transform')
   // 组件内按「分」收集：初始 19.9 元 → 1990
   await expect(page.locator('#sf-transform oas-input-number[name="price"]')).toHaveAttribute('value', '1990')
@@ -439,7 +488,9 @@ test('schema-form 值变换：键入后 getValues 换回宿主语义（元）', 
 })
 
 test('schema-form 异步选项：省份加载 → 城市按依赖加载 → 失败项重试可见反馈', async ({ page }) => {
-  await page.goto('/components/schema-form.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/schema-form.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, '#sf-options')
 
   // 省份经 source 异步加载出选项

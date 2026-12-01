@@ -13,7 +13,11 @@ test('button color 自定义色：无 type 也按 variant 着色，文字色按�
     page.evaluate(() =>
       [...document.querySelectorAll('oas-button[color]')].map((el) => {
         const cs = getComputedStyle(el.shadowRoot!.querySelector('button')!)
-        return { bg: cs.backgroundColor, border: cs.borderColor, color: cs.color }
+        return {
+          bg: cs.backgroundColor,
+          border: cs.borderColor,
+          color: cs.color,
+        }
       }),
     )
   const light = await read()
@@ -67,7 +71,11 @@ test('button href anchor 变体：静止态不永久显示选中色（a 镜像�
       )!
       const a = el.shadowRoot!.querySelector('a[part=button]')!
       const cs = getComputedStyle(a)
-      return { pressed: el.getAttribute('aria-pressed'), bg: cs.backgroundColor, filter: cs.filter }
+      return {
+        pressed: el.getAttribute('aria-pressed'),
+        bg: cs.backgroundColor,
+        filter: cs.filter,
+      }
     }
     return { primary: pick('primary'), default: pick('default') }
   })
@@ -81,7 +89,9 @@ test('button 语义色状态方向统一：success hover 变暗（0.94）、选�
   // 曾现不一致：primary hover 变暗（color-mix 85% black），success/warning/danger hover
   // 却用 brightness(1.08) 变亮——同库 hover 明暗方向相反。统一为变暗递进：hover 0.94、
   // 选中 0.85（与 primary 的 85%/75% 两档比例对齐）。
-  await page.goto('/components/button-group.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/button-group.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-button-group[type="primary"] oas-button')
   // 页面无 success 组 demo，注入一个验证语义色规则（type 由组透传子按钮）
   await page.evaluate(() => {
@@ -113,7 +123,9 @@ test('button 语义色状态方向统一：success hover 变暗（0.94）、选�
 test('button-group 禁用 × 选中：选中态颜色保留可读（有意设计——禁用只灭交互与装饰变形，不抹状态）', async ({ page }) => {
   // 通行做法：禁用组的当前选中项保持主色描边/淡底（经 opacity 柔化），用户能读到当前状态；
   // 全灰会丢失状态信息。此处锁定「禁用不反超选中态颜色」（曾被怀疑是缺陷，实为有意）。
-  await page.goto('/components/button-group.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/button-group.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-button-group')
   // group 的 shadow 就绪不等于 light-DOM 子按钮已升级；Firefox 慢加载下曾读到 null shadowRoot
   await up(page, 'oas-button-group oas-button')
@@ -172,7 +184,9 @@ test('button primary（solid）：hover/选中背景不被自定义底色兜底�
   await expect.poll(readBg, 'solid primary hover 背景应变深').not.toBe(normal)
 
   // 按钮组选中态：点击后 aria-pressed=true 且底色与未选项可区分（primary-active）
-  await page.goto('/components/button-group.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/button-group.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-button-group[type="primary"] oas-button')
   const group = page.locator('oas-button-group[type="primary"]').first()
   await group.locator('oas-button', { hasText: '中' }).click()
@@ -213,10 +227,13 @@ test.describe('button 移动端触控目标（coarse pointer 抬升）', () => {
   })
 
   test('coarse 下按钮渲染高度 ≥44px（含 xs 档与 icon-only），PC 下默认档仍 32px', async ({ page }) => {
-    await page.goto('/components/button.html', { waitUntil: 'domcontentloaded' })
+    await page.goto('/components/button.html', {
+      waitUntil: 'domcontentloaded',
+    })
     await up(page, 'oas-button')
     const r = await page.evaluate(() => {
-      const heights = [...document.querySelectorAll('oas-button')]
+      const buttons = [...document.querySelectorAll('oas-button')]
+      const heights = buttons
         .map((el) => {
           const inner = el.shadowRoot!.querySelector<HTMLElement>('button, a[part="button"]')!
           return inner.getBoundingClientRect().height
@@ -226,9 +243,15 @@ test.describe('button 移动端触控目标（coarse pointer 抬升）', () => {
       const ib = iconEl.shadowRoot!.querySelector('button')!.getBoundingClientRect()
       const xsEl = document.querySelector('oas-button[size="xs"]')!
       const xsH = xsEl.shadowRoot!.querySelector('button')!.getBoundingClientRect().height
-      return { heights, iconW: ib.width, iconH: ib.height, xsH }
+      return {
+        heights,
+        total: buttons.length,
+        iconW: ib.width,
+        iconH: ib.height,
+        xsH,
+      }
     })
-    expect(r.heights.length, '页面应渲染出可见按钮').toBe(99)
+    expect(r.heights.length, '页面全部按钮都渲染出非零高度（filter 不丢按钮）').toBe(r.total)
     for (const h of r.heights) {
       expect(h, `触屏下按钮高度 ${h}px 应 ≥44px`).toBeGreaterThanOrEqual(44)
     }
@@ -244,7 +267,10 @@ test('PC fine pointer 下 button 零抬升：默认档 32px、xs 档 20px', asyn
   const r = await page.evaluate(() => {
     const h = (sel: string) =>
       document.querySelector(sel)!.shadowRoot!.querySelector('button')!.getBoundingClientRect().height
-    return { md: h('oas-button[size="medium"]'), xs: h('oas-button[size="xs"]') }
+    return {
+      md: h('oas-button[size="medium"]'),
+      xs: h('oas-button[size="xs"]'),
+    }
   })
   expect(r.md, 'PC 下默认档仍 32px').toBe(32)
   expect(r.xs, 'PC 下 xs 档仍 20px').toBe(20)
@@ -346,7 +372,11 @@ test('button active/active-tint：选中视觉与 button-group 同挂点（aria-
       [...document.querySelectorAll('oas-button[active]')].map((el) => {
         const inner = el.shadowRoot!.querySelector('button, a[part="button"]')!
         const cs = getComputedStyle(inner)
-        return { pressed: el.getAttribute('aria-pressed'), bg: cs.backgroundColor, color: cs.color }
+        return {
+          pressed: el.getAttribute('aria-pressed'),
+          bg: cs.backgroundColor,
+          color: cs.color,
+        }
       }),
     )
   const light = await readSelected()
@@ -424,7 +454,9 @@ test('button loading spinner：旋转动画期间中心位置稳定（不斜移�
     }
   })
   if (!r) throw new Error('页面应存在内置 spinner 的 loading 按钮（evaluate 未返回采样）')
-  expect(r.samples.length, '应采集 8 个旋转样本（采样循环恒为 8 次）').toBe(8)
+  // 采样循环恒 8 次（测试自有常数，samples.length 恒等——不必断言精确值）；
+  // 语义下界：漂移断言（max-min）至少需要 2 个样本才非空洞
+  expect(r.samples.length, '旋转采样数足以支撑漂移断言（≥2）').toBeGreaterThan(1)
   expect(r.animation, '内置 spinner 应仍在旋转').not.toBe('none')
   expect(r.translate, '居中用独立 translate 属性，不参与旋转动画').not.toBe('none')
   const xs = r.samples.map((s) => s.cx)

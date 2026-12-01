@@ -4,7 +4,9 @@ import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
 test('address 列表选择：选中态迁移 + 页面反馈文案更新', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address#address-list-demo')
 
   const before = await page.evaluate(() => {
@@ -35,7 +37,9 @@ test('address 列表选择：选中态迁移 + 页面反馈文案更新', async 
 })
 
 test('address 表单校验：失败时错误可见、成功时提交反馈可见', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address#address-validate-demo')
 
   await page.evaluate(() => {
@@ -71,7 +75,9 @@ test('address 表单校验：失败时错误可见、成功时提交反馈可见
 // 修复回归：地区必填曾因 fieldOf('region') 返回 null 而静默——错误文案与 aria 标记都不可见，
 // 用户只看到「点了保存没反应」
 test('address 地区必填：错误文案与 aria-invalid 可见（注入 regions 时）', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address')
 
   const result = await page.evaluate(() => {
@@ -101,7 +107,9 @@ test('address 地区必填：错误文案与 aria-invalid 可见（注入 region
 })
 
 test('address 只读态：字段禁编辑但仍可聚焦复制，提交按钮禁用', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address')
 
   const state = await page.evaluate(() => {
@@ -127,14 +135,20 @@ test('address 只读态：字段禁编辑但仍可聚焦复制，提交按钮禁
 // 几何用 offsetWidth/offsetHeight（layout 盒）：boundingBox() 是 rotate 动画的 AABB，
 // 恒方形膨胀，坏态竖线在特定相位也能伪装通过
 test('address：saving 态保存钮 spinner 是 1em 圆环（真实几何）', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address')
 
   const geo = await page.evaluate(() => {
     const el = [...document.querySelectorAll('oas-address')]
       .map((n) => n.shadowRoot!.querySelector<HTMLElement>('[part="save-spinner"]:not([hidden])'))
       .find(Boolean)!
-    return { w: el.offsetWidth, h: el.offsetHeight, radius: getComputedStyle(el).borderRadius }
+    return {
+      w: el.offsetWidth,
+      h: el.offsetHeight,
+      radius: getComputedStyle(el).borderRadius,
+    }
   })
   expect(geo.w, 'spinner offsetWidth 应 ≈1em 而非 4px').toBeGreaterThan(8)
   expect(geo.h, 'spinner offsetHeight 应 ≈1em 而非拉伸').toBeGreaterThan(8)
@@ -145,7 +159,9 @@ test('address：saving 态保存钮 spinner 是 1em 圆环（真实几何）', a
 // 回归：deleting 曾挂重建签名——运行时切档整列表重建（丢焦点/滚动），且重建出的
 // 卡片 spinner 硬编码 hidden、不写 aria-busy → 动态加 deleting 时删除钮无转圈
 test('address：运行时切 deleting 不重建列表，删除钮忙态（spinner + aria-busy）真实可见', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address')
 
   // 动态建一个 list 卡（无 deleting）→ 运行时加 deleting
@@ -194,27 +210,50 @@ test('address：运行时切 deleting 不重建列表，删除钮忙态（spinne
 })
 
 test('address 4 级区划（N 级扩展）：真实逐级选择 → regionPath 四级完整、旧三 key=前三级', async ({ page }) => {
-  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await page.goto('/components/address.html', {
+    waitUntil: 'domcontentloaded',
+  })
   await up(page, 'oas-address')
   const result = await page.evaluate(() => {
-    const regions = JSON.stringify([
+    interface RegionNode {
+      name: string
+      children?: RegionNode[]
+    }
+    const tree: RegionNode[] = [
       {
         name: '浙江省',
         children: [
           {
             name: '杭州市',
-            children: [{ name: '西湖区', children: [{ name: '文三路街道' }, { name: '翠苑街道' }] }],
+            children: [
+              {
+                name: '西湖区',
+                children: [{ name: '文三路街道' }, { name: '翠苑街道' }],
+              },
+            ],
           },
         ],
       },
-    ])
+    ]
+    // 期望值 = 注入数据本身的首链深度（4 级）：组件应按数据深度渲染级联下拉
+    let depth = 0
+    for (let node = tree[0]; node; node = node.children?.[0]) depth++
+    const regions = JSON.stringify(tree)
     const el = document.createElement('oas-address')
     el.setAttribute('regions', regions)
     document.body.appendChild(el)
     const selects = [...el.shadowRoot!.querySelectorAll<HTMLSelectElement>('.selects .select')]
-    const last: { regionPath?: string[]; province?: string; city?: string; district?: string } = {}
+    const last: {
+      regionPath?: string[]
+      province?: string
+      city?: string
+      district?: string
+    } = {}
     el.addEventListener('oas-change', (e) => {
-      const detail = (e as CustomEvent).detail as { field: string; value: typeof last }
+      const detail = (e as CustomEvent).detail as {
+        field: string
+        value: typeof last
+      }
       if (detail.field === 'region') Object.assign(last, detail.value)
     })
     const pick = (index: number, value: string) => {
@@ -227,9 +266,9 @@ test('address 4 级区划（N 级扩展）：真实逐级选择 → regionPath �
     pick(3, '文三路街道')
     const fourthLabel = selects[3]!.getAttribute('aria-label') ?? ''
     el.remove()
-    return { selectCount: selects.length, last, fourthLabel }
+    return { selectCount: selects.length, last, fourthLabel, depth }
   })
-  expect(result.selectCount, '数据深度 4 → 4 个级联下拉').toBe(4)
+  expect(result.selectCount, '级联下拉数 = 注入区划数据深度').toBe(result.depth)
   expect(result.last.regionPath, 'regionPath 完整四级').toEqual(['浙江省', '杭州市', '西湖区', '文三路街道'])
   expect(result.last.province).toBe('浙江省')
   expect(result.last.city).toBe('杭州市')
