@@ -1740,4 +1740,44 @@ describe('浮层栈：modal × drawer 交叉', () => {
     drawer.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     expect(document.body.style.overflow).toBe('scroll')
   })
+
+  it('焦点返回：从不可聚焦的自定义元素宿主打开时，还原到其 shadow 内首个可聚焦控件', async () => {
+    // oas-button 这类宿主：无 tabindex、未开 delegatesFocus——宿主自身 focus() 是 no-op，
+    // 还原逻辑必须退化到 shadow 内首个可聚焦控件，否则关闭后焦点丢到 body
+    class TestOpener extends HTMLElement {
+      constructor() {
+        super()
+        this.attachShadow({ mode: 'open' }).innerHTML = '<button type="button">open</button>'
+      }
+    }
+    if (!customElements.get('oas-test-opener')) customElements.define('oas-test-opener', TestOpener)
+    const opener = document.createElement('oas-test-opener')
+    document.body.appendChild(opener)
+    const innerBtn = opener.shadowRoot!.querySelector('button')!
+    innerBtn.focus()
+    // happy-dom 把 shadow 焦点重定向为宿主：document.activeElement = 宿主
+    expect(document.activeElement).toBe(opener)
+
+    const el = mount({ visible: '' })
+    await Promise.resolve()
+    // 打开时 previousFocus 记录的是宿主（document.activeElement）
+    el.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    await Promise.resolve()
+    expect(el.hasAttribute('visible')).toBe(false)
+    expect(document.activeElement, '焦点应经 shadow 内控件回到宿主').toBe(opener)
+  })
+
+  it('焦点返回：宿主本身可聚焦时直接还原（不走 shadow 退化）', async () => {
+    const opener = document.createElement('button')
+    opener.textContent = 'open'
+    document.body.appendChild(opener)
+    opener.focus()
+    expect(document.activeElement).toBe(opener)
+
+    const el = mount({ visible: '' })
+    await Promise.resolve()
+    el.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    await Promise.resolve()
+    expect(document.activeElement).toBe(opener)
+  })
 })
