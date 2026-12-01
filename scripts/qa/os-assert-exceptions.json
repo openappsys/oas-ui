@@ -6,6 +6,126 @@
       "rule": "count-literal",
       "snippet": "oas-alert[center]').count()",
       "reason": "文档页 demo 静态模板固定写了 3 个 center 变体 alert（alert.md「横幅」demo 2 处 banner+center + 「居中」demo 1 处 center）——条目数由 docs 模板内容决定，运行时 DOM 就是模板本身，没有可现算的独立期望值；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/floating-panel.spec.ts",
+      "rule": "count-literal",
+      "snippet": ".toBe(4)",
+      "reason": "rect 受控回写是组件契约字符串 \"x,y,width,height\" 四段（floating-panel.md API：rect property 接受该字符串格式），demo #fp-key 初始 rect=\"0,0,340,190\" 即四段；断言锁「键盘移动后宿主回写 rect 与初始同构四段格式」，格式由组件 API 契约 + demo 模板初始值决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/glass.spec.ts",
+      "rule": "count-literal",
+      "snippet": "应采到玻璃控件 surface（4 按钮 + 开关 2 + 滑块 2）",
+      "reason": "guide/glass.md 玻璃 stage demo 模板固定 4 个 oas-button + 1 个 oas-switch + 1 个 oas-slider，各控件 shadow surface（按钮 button / 开关 button+.thumb / 滑块 track 与 thumb）合计 8 个由 demo 模板 DOM 决定，运行时 DOM 就是模板本身，没有可现算的独立期望值；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/image.spec.ts",
+      "rule": "count-literal",
+      "snippet": "toolbarState.customCount",
+      "reason": "image.md「图集预览」demo 的宿主自定义工具栏模板固定 8 个 data-cmd 按钮（zoom-out/zoom-in/rotate-left/rotate-right/prev/next/download/close，template 克隆进预览工具栏并替换默认按钮组），条目数由 docs demo 模板内容决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/list.spec.ts",
+      "rule": "count-literal",
+      "snippet": "hoverable demo 有声明式行",
+      "reason": "list.md「hoverable 不可点行 hover」demo 模板固定写 3 个声明式 oas-list-item（发布审批/资源申请/周报归档），条目数由 docs 模板内容决定（断言左侧本就是同源 querySelectorAll 现算，这里仅锁模板行数仍然成立）；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/page-header.spec.ts",
+      "rule": "count-literal",
+      "snippet": "back 头部有返回钮",
+      "reason": "page-header.md 文档页 14 个 demo 模板中固定 7 个带 back 属性（已核对 md 模板：14 个 oas-page-header、其中 7 个带 back），计数由 docs 静态模板内容决定，运行时 DOM 就是模板本身；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/resource-management.spec.ts",
+      "rule": "count-literal",
+      "snippet": "至少一个任务日期确有后移",
+      "reason": "资源管理 qa demo 固定 7 任务初始排期（spec initialStarts 与 demo tasks 一致），levelResources 是确定性纯函数算法——平衡输出恰好移动 4 个任务的日期，此断言是算法回归锚；与字体度量/视口/OS 无关；算法行为方向已由「被移动任务 start 只往后移」断言锁定。"
+    },
+    {
+      "file": "packages/ui/qa-regression/snackbar.spec.ts",
+      "rule": "count-literal",
+      "snippet": "expect(bars.length).toBe(3)",
+      "reason": "3 = oas-snackbar 组件源码的同向同时打开上限常数 OPEN_MAX（oas-snackbar.ts），「三条同向堆叠」场景恰好打满该组件配置常数；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/snackbar.spec.ts",
+      "rule": "count-literal",
+      "snippet": "(await openBars(page)).length).toBe(3)",
+      "reason": "3 = 组件栈上限 OPEN_MAX（oas-snackbar.ts 常数）：第 4 条打开触发 evict 后仍应保持上限条数在屏；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/sidebar.spec.ts",
+      "rule": "count-literal",
+      "snippet": "拖拽采样应有宽度读数",
+      "reason": "3 = spec 自身拖拽采样循环次数（pointermove 循环逐次 push widths），期望值由 spec 代码的采样序列决定而非被测系统行为；与字体度量/视口/OS 无关（splitter.spec 同款断言的 4 次循环单独登记）。"
+    },
+    {
+      "file": "packages/ui/qa-regression/sidebar.spec.ts",
+      "rule": "count-literal",
+      "snippet": "flyout 内渲染全部子项",
+      "reason": "spec 动态折叠 sidebar.md「三级嵌套（业务管理 → 用户管理 → 用户组）」demo 后点击第一个树形父项「业务管理」，flyout 内联渲染其子树全部 5 个节点（订单管理 + 用户管理 + 普通用户 + 管理员 + 商品管理），条目数由 demo items 配置决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/splitter.spec.ts",
+      "rule": "count-literal",
+      "snippet": "拖拽采样应有宽度读数",
+      "reason": "4 = spec 自身拖拽采样循环次数（pointermove 循环逐次 push widths），期望值由 spec 代码的采样序列决定而非被测系统行为；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/tabs.spec.ts",
+      "rule": "count-literal",
+      "snippet": "// star / mail / search",
+      "reason": "tabs.md「图标标签」demo（#tabs-icon）4 个 tab 中固定 3 个带 icon 属性（star/mail/search）渲染 svg，第 4 个走 slot=\"icon\"（emoji 非 svg）；svg 数由 docs 模板内容决定，运行时 DOM 就是模板本身；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/toggle-group.spec.ts",
+      "rule": "count-literal",
+      "snippet": "纵向贴合 demo 应为 3 项",
+      "reason": "toggle-group.md「纵向贴合」demo（#tg-view-t）模板固定 3 个声明式切换项，条目数由 docs 模板内容决定（角坐标断言与该项数同源采集，这里仅锁模板项数仍然成立）；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/toggle-group.spec.ts",
+      "rule": "count-literal",
+      "snippet": "expect(cs.length).toBe(3)",
+      "reason": "toggle-group.md「分离纵向」demo（#tg-view-v）模板固定 3 个声明式切换项，条目数由 docs 模板内容决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/tree.spec.ts",
+      "rule": "count-literal",
+      "snippet": ".toBe(4)",
+      "reason": "tree.md size 五档 demo 模板固定 4 棵 size 树（xs/small/large/xl），data-size 归一化属性落位棵数由 docs 模板内容决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/tree.spec.ts",
+      "rule": "count-literal",
+      "snippet": "五档 demo 有 4 棵树（xs/small/large/xl）",
+      "reason": "tree.md size 五档 demo 模板固定 4 棵 size 树（xs/small/large/xl），size 树总数由 docs 模板内容决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/tree.spec.ts",
+      "rule": "count-literal",
+      "snippet": "expect(r.length).toBe(6)",
+      "reason": "tree.md「自定义节点模板」demo（#tree-custom）data 固定 3 个顶级节点（proj-a 含 3 子 / proj-b 含 1 子 / notes 叶子），expanded=[\"proj-a\"] 展开态可见行 = 1+3+1+1 = 6；行数由 demo data + expanded 配置决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/upload.spec.ts",
+      "rule": "count-literal",
+      "snippet": "至少派发一次 oas-progress",
+      "reason": "#upload-progress demo 未设 action/custom-request，走组件内置模拟上传（startMockUpload）：每 tick percent += 20（组件步进常数），0→100 恰 5 次 tick → 5 次 oas-progress；事件数由组件模拟步进常数决定；与字体度量/视口/OS 无关；正确性已由「收尾 100 + 单调不回退」断言锁定。"
+    },
+    {
+      "file": "packages/ui/qa-regression/virtual-list.spec.ts",
+      "rule": "count-literal",
+      "snippet": "expect(r.length).toBe(9)",
+      "reason": "virtual-list.md 文档页固定 9 个 demo 实例（vl-basic/vl-item/vl-scroll/vl-jump/vl-dyn/vl-buffer-0/vl-buffer-8/vl-keyboard/vl-target），实例数由 docs 模板内容决定；与字体度量/视口/OS 无关。"
+    },
+    {
+      "file": "packages/ui/qa-regression/workbench.spec.ts",
+      "rule": "count-literal",
+      "snippet": "三点",
+      "reason": "oas-traffic-lights 组件固定渲染 3 个交通灯点（close/minimize/maximize，组件结构常数，macOS 交通灯语义）；与字体度量/视口/OS 无关。"
     }
   ]
 }

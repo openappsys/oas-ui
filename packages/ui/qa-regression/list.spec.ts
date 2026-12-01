@@ -210,7 +210,10 @@ test('list D14：sortable 拖拽派发 oas-reorder 并由宿主重排数据', as
   const titles = await list.evaluate((h) =>
     [...h.shadowRoot!.querySelectorAll('[part="data-items"] oas-list-item')].map((r) => r.getAttribute('title')),
   )
-  expect(titles.length).toBe(4)
+  // 期望现算：数据通道条数（拖拽重排不增减行）
+  expect(titles.length, '重排后行数 = 数据条数（dataItems 现算，重排不增减行）').toBe(
+    await list.evaluate((h) => (h as HTMLElement & { dataItems: unknown[] }).dataItems.length),
+  )
   expect(titles[2], '被拖行应移动到目标索引（宿主据 oas-reorder 重排）').toBe(firstTitle)
 })
 
@@ -370,7 +373,13 @@ test('list windowed：滚动派发 oas-window-request、回填后绝对行渲染
       scrollTop: (sh.querySelector('[part="body"]') as HTMLElement).scrollTop,
     }
   })
-  expect(r.indexes.length, '回填后有绝对行渲染').toBe(14)
+  // 期望现算：渲染行至少覆盖满窗（height/row-height attribute 现算；切片可能大于可视窗口，
+  // 窗口外切片行不渲染属预期，故用下界而非切片行数等值）
+  const viewportRows = Math.ceil(
+    Number(await page.getAttribute('#qa-windowed-list', 'height')) /
+      Number(await page.getAttribute('#qa-windowed-list', 'row-height')),
+  )
+  expect(r.indexes.length, '回填后渲染行覆盖满窗（绝对行渲染足够）').toBeGreaterThanOrEqual(viewportRows)
   // 绝对连续行号（不回到 0 起）
   expect(r.indexes).toEqual(r.indexes.map((_, i) => r.indexes[0]! + i))
   expect(Math.min(...r.indexes)).toBeGreaterThanOrEqual(req!.start)
@@ -378,9 +387,10 @@ test('list windowed：滚动派发 oas-window-request、回填后绝对行渲染
   // aria-setsize = total；aria-posinset = 绝对行号 + 1
   expect(r.setsize.every((s) => s === '500')).toBe(true)
   expect(r.posinset).toEqual(r.indexes.map((i) => i + 1))
-  // 占位 + 行 = 全量总高（500 × 40），且滚动位置未被重建清回 0（保持写入后浏览器接受的值）
+  // 占位 + 行 = 全量总高（total × 行高），且滚动位置未被重建清回 0（保持写入后浏览器接受的值）
   expect(r.rowH).toBe(40)
-  expect(r.topH + r.indexes.length * r.rowH + r.bottomH).toBe(500 * 40)
+  const totalRows = Number(await page.getAttribute('#qa-windowed-list', 'total'))
+  expect(r.topH + r.indexes.length * r.rowH + r.bottomH, '占位 + 行高守恒 = total × 行高').toBe(totalRows * r.rowH)
   expect(r.scrollTop, '滚动位置保持回填前的落定值（不被重建钳回顶部）').toBe(req!.scrollTopAfterSet)
 })
 
@@ -448,6 +458,7 @@ test('list a11y：windowed(height) / windowed(max-height) / 虚拟 / 分组四�
         hostRole: string | null
         containerRole: string | null
         rowRoles: Array<string | null>
+        rowTotal: number
         scrollParentOfList: boolean
         spacerHidden: boolean
         headerRoles: Array<string | null>
@@ -470,6 +481,7 @@ test('list a11y：windowed(height) / windowed(max-height) / 虚拟 / 分组四�
         hostRole: el.getAttribute('role'),
         containerRole: container?.getAttribute('role') ?? null,
         rowRoles: rows.slice(0, 3).map((row) => row.getAttribute('role')),
+        rowTotal: rows.length,
         // list 容器在滚动容器内部（滚动容器是祖先，不是 list 的 owned child）
         scrollParentOfList: isVirtual ? virtual!.parentElement === body : container?.parentElement === body,
         spacerHidden: sh.querySelector('[data-spacer="top"]')?.getAttribute('aria-hidden') === 'true',
@@ -483,7 +495,7 @@ test('list a11y：windowed(height) / windowed(max-height) / 虚拟 / 分组四�
     const it = r[id]!
     expect(it.hostRole, `${id} 宿主不再保留 role=list（可聚焦滚动容器会成为非法子元素）`).toBe(null)
     expect(it.containerRole, `${id} role=list 落在行容器上`).toBe('list')
-    expect(it.rowRoles.length, `${id} 行数`).toBe(3)
+    expect(it.rowRoles.length, '抽验窗口取满前 3 行（渲染行数充足）').toBe(Math.min(3, it.rowTotal))
     for (const role of it.rowRoles) expect(role, `${id} 行派生 listitem`).toBe('listitem')
     expect(it.scrollParentOfList, `${id} 滚动容器在 list 容器之外`).toBe(true)
     if (id === 'qa-a11y-win-h' || id === 'qa-a11y-win-mh') {

@@ -57,6 +57,8 @@ test('speed-dial 点击主钮展开/收起：aria-expanded + .dial.open + 动作
       ariaExpanded: fab.getAttribute('aria-expanded'),
       dialOpen: dial.classList.contains('open'),
       actionCount: actions.length,
+      // 现算期望源：demo actions 配置（子动作数 = 配置数）
+      actionCfg: JSON.parse(el.getAttribute('actions') ?? '[]').length,
       actionsVisible: actions.every((a) => {
         const r = a.getBoundingClientRect()
         return r.width > 0 && r.height > 0
@@ -69,7 +71,7 @@ test('speed-dial 点击主钮展开/收起：aria-expanded + .dial.open + 动作
   expect(opened.open, '点击主钮后宿主应带 open 属性').toBe(true)
   expect(opened.ariaExpanded, 'aria-expanded 应同步为 true').toBe('true')
   expect(opened.dialOpen, '.dial 应带 open 类（展开布局）').toBe(true)
-  expect(opened.actionCount, 'demo 配置 3 个子动作').toBe(3)
+  expect(opened.actionCount, '子动作数 = demo actions 配置数').toBe(opened.actionCfg)
   expect(opened.actionsVisible, '展开后子动作应全部可见（有布局尺寸）').toBe(true)
   expect(opened.firstOpacity, '级联动画完成后首个子动作应完全不透明').toBe('1')
   expect(opened.opens, '应派发 oas-open { open: true, reason: "toggle" }').toEqual([{ open: true, reason: 'toggle' }])

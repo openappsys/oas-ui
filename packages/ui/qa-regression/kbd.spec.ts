@@ -13,6 +13,8 @@ test('kbd keys 语义键名映射：符号 + abbr 全称、字面键直出、加
     const slotKbd = [...document.querySelectorAll('oas-kbd')].find((el) => (el.textContent ?? '').includes('⌘C'))!
     return {
       capCount: caps.length,
+      // 现算期望源：keys attribute 按空格拆分（键帽数 = 拆分词数）
+      keysWords: (combo.getAttribute('keys') ?? '').trim().split(/\s+/).filter(Boolean).length,
       symbol: caps[0]!.textContent,
       abbrTitle: caps[0]!.querySelector('abbr')?.getAttribute('title') ?? '',
       literal: caps[2]!.textContent,
@@ -20,7 +22,7 @@ test('kbd keys 语义键名映射：符号 + abbr 全称、字面键直出、加
       slotKeysHidden: slotKbd.shadowRoot!.querySelector<HTMLElement>('[part="keys"]')!.hidden,
     }
   })
-  expect(r.capCount, 'keys 按空格拆分三键').toBe(3)
+  expect(r.capCount, '键帽数 = keys 属性按空格拆分数').toBe(r.keysWords)
   expect(r.symbol, 'command → ⌘ 符号').toBe('⌘')
   expect(r.abbrTitle, '键帽内 abbr title 提供读屏全称').toBe('Command')
   expect(r.literal, '未命中映射的键名按字面渲染').toBe('k')

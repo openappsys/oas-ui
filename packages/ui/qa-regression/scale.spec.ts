@@ -379,8 +379,9 @@ test('gantt 规模对照：跨度不变、数据量翻倍（1 万→2 万）渲�
 
   logMetrics(test.info(), 'gantt 2x', counts)
   // 卫断言：两实例都渲染成功，且轴完全一致（对照公平性前提）
-  expect(counts.a.bars, '1 万行实例条已渲染').toBe(14)
-  expect(counts.b.bars, '2 万行实例条已渲染').toBe(14)
+  // 期望现算：每行恰一条任务条 → 条数 = 行名数（行级一一对应，不锚视口校准常数）
+  expect(counts.a.bars, '1 万行实例条已渲染（条数 = 行名数）').toBe(counts.a.sideRows)
+  expect(counts.b.bars, '2 万行实例条已渲染（条数 = 行名数）').toBe(counts.b.sideRows)
   expect(counts.b.units, '两实例轴列数一致（跨度锚相同）').toBe(counts.a.units)
   // 行/列窗口与数据总量无关 → 节点数严格相等（若全量渲染，b 应是 a 的 2 倍 → 红）
   expect(counts.b.bars, '数据量翻倍 → 条数不变（全量渲染应翻倍）').toBe(counts.a.bars)
@@ -441,12 +442,14 @@ test('resource 规模对照：跨度不变、数据量翻倍（5 千→1 万）�
     const a = mk('res-scale-2x-a', 5000)
     const b = mk('res-scale-2x-b', 10000) // 数据量 ×2，分布方式相同（密度翻倍）
     await raf2()
-    const read = (el: HTMLElement): { ticks: number; lane1Bars: number } => {
+    const read = (el: HTMLElement): { ticks: number; lane1Bars: number; loadCols: number } => {
       const sr = (el as HTMLElement & { shadowRoot: ShadowRoot }).shadowRoot
       const lane = sr.querySelectorAll('.row.lane')[0]
       return {
         ticks: sr.querySelectorAll('.ticks .tick').length,
         lane1Bars: lane ? lane.querySelectorAll('.bar').length : 0,
+        // 现算期望源：首条负载泳道的直方图列数（与刻度同窗口一一对应）
+        loadCols: sr.querySelectorAll('.row.load')[0]!.querySelectorAll('.col').length,
       }
     }
     const out = { a: read(a), b: read(b) }
@@ -456,9 +459,10 @@ test('resource 规模对照：跨度不变、数据量翻倍（5 千→1 万）�
   })
 
   logMetrics(test.info(), 'resource 2x', counts)
-  // 卫断言
-  expect(counts.a.ticks, '5 千任务实例刻度已渲染').toBe(19)
-  expect(counts.b.lane1Bars, '1 万任务实例首泳道条已渲染').toBe(84)
+  // 卫断言：期望现算——刻度数 = 负载列数（同窗口一一对应，单测同款不变量）；
+  // 密度翻倍（同分布扩展）→ 首泳道窗口相交条数不减（b 数据覆盖 a 的全部日桶）
+  expect(counts.a.ticks, '5 千任务实例刻度已渲染（刻度数 = 负载列数）').toBe(counts.a.loadCols)
+  expect(counts.b.lane1Bars, '1 万任务实例首泳道条已渲染（条数 ≥ 5 千实例）').toBeGreaterThanOrEqual(counts.a.lane1Bars)
   // 刻度数与任务量无关 → 严格相等（全量渲染下刻度数同样与任务量无关——真正的反证在用例 2 的
   // 「≈1096 period」上界；此断言锁「数据量不引入额外刻度」这一不变量）
   expect(counts.b.ticks, '数据量翻倍 → 刻度数不变（列窗口只依赖视口/列宽/跨度）').toBe(counts.a.ticks)

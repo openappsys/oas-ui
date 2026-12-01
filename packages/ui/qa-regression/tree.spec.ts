@@ -680,25 +680,28 @@ test('tree D16：check-all 顶部全选行三态、全选/取消派发 oas-check
 test('tree check-all 过滤态只选可见匹配（清过滤后全树）', async ({ page }) => {
   await page.goto('/components/tree.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-tree')
-  const r = await page.evaluate(async () => {
+  // spec 自建数据（期望值的现算源）：仅「节点 B」不含过滤词且无后代
+  type CheckTreeNode = { key: string; label: string; children?: CheckTreeNode[] }
+  const treeData: CheckTreeNode[] = [
+    {
+      key: 'a',
+      label: '节点 A',
+      children: [
+        { key: 'a-1', label: '子节点 1' },
+        { key: 'a-2', label: '子节点 2' },
+      ],
+    },
+    { key: 'b', label: '节点 B' },
+  ]
+  const nodeCount = (nodes: CheckTreeNode[]): number =>
+    nodes.reduce((n, x) => n + 1 + (x.children ? nodeCount(x.children) : 0), 0)
+  const total = nodeCount(treeData)
+  const r = await page.evaluate(async (data) => {
     const host = document.createElement('oas-tree')
     host.setAttribute('checkable', '')
     host.setAttribute('check-all', '')
     host.setAttribute('filter', '节点 A')
-    host.setAttribute(
-      'data',
-      JSON.stringify([
-        {
-          key: 'a',
-          label: '节点 A',
-          children: [
-            { key: 'a-1', label: '子节点 1' },
-            { key: 'a-2', label: '子节点 2' },
-          ],
-        },
-        { key: 'b', label: '节点 B' },
-      ]),
-    )
+    host.setAttribute('data', JSON.stringify(data))
     host.style.cssText = 'position:fixed;top:-400px;left:0;'
     document.body.appendChild(host)
     await customElements.whenDefined('oas-tree')
@@ -717,12 +720,13 @@ test('tree check-all 过滤态只选可见匹配（清过滤后全树）', async
     const all = host.getAttribute('checked')
     host.remove()
     return { filtered, all }
-  })
+  }, treeData)
   const f = JSON.parse(r.filtered ?? '[]') as string[]
   const a = JSON.parse(r.all ?? '[]') as string[]
-  expect(f.length, '过滤态只选可见匹配子树').toBe(3)
+  // 过滤态只选中可见匹配子树：全量节点中仅「节点 B」被滤掉（无匹配且无后代）
+  expect(f.length, '过滤态只选可见匹配子树（全量去掉未命中的节点 B）').toBe(a.length - 1)
   expect(f.includes('b'), '未命中节点不入选').toBe(false)
-  expect(a.length, '清过滤全树 4 节点').toBe(4)
+  expect(a.length, '清过滤全选 = 数据节点总数（扁平化现算）').toBe(total)
 })
 
 // ===== windowed：服务端根节点窗口协议（oas-window-request） =====

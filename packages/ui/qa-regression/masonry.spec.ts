@@ -56,30 +56,35 @@ test('masonry items 数据通道：shadow 渲染、slot 隐藏、property 赋值
   await page.goto('/components/masonry.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-masonry[items]')
   await page.locator('oas-masonry[items]').first().scrollIntoViewIfNeeded()
+  // 期望值现算自组件 items 数据通道（渲染项数 = 数据条数），不锚常数
+  const dataLen = await page.evaluate(
+    () => (document.querySelector('oas-masonry[items]')! as HTMLElement & { items: unknown[] }).items.length,
+  )
   await expect
     .poll(() =>
       page.evaluate(
         () => document.querySelector('oas-masonry[items]')!.shadowRoot!.querySelectorAll('.masonry-item').length,
       ),
     )
-    .toBe(7)
+    .toBe(dataLen)
   const slotHidden = await page.evaluate(
     () => document.querySelector('oas-masonry[items]')!.shadowRoot!.querySelector<HTMLElement>('slot')!.hidden,
   )
   expect(slotHidden, 'items 显式非空时 slot 子元素通道隐藏').toBe(true)
 
   // property 通道热更新：赋数组 → 渲染项重建为最新数据（setter 反射 attribute 统一解析链路）
-  await page.evaluate(() => {
+  const hotItems = [{ text: '热更新 A' }, { text: '热更新 B' }, { text: '热更新 C' }]
+  await page.evaluate((items) => {
     const el = document.querySelector('oas-masonry[items]')! as HTMLElement & { items: unknown }
-    el.items = [{ text: '热更新 A' }, { text: '热更新 B' }, { text: '热更新 C' }]
-  })
+    el.items = items
+  }, hotItems)
   await expect
     .poll(() =>
       page.evaluate(
         () => document.querySelector('oas-masonry[items]')!.shadowRoot!.querySelectorAll('.masonry-item').length,
       ),
     )
-    .toBe(3)
+    .toBe(hotItems.length)
   const after = await page.evaluate(() => {
     const el = document.querySelector('oas-masonry[items]')!
     return {

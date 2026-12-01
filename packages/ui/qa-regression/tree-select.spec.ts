@@ -94,7 +94,12 @@ test('tree-select virtual：万级节点窗口化渲染、滚动窗口平移、�
   // 滚动到 5000 行附近 → 窗口平移（真实浏览器 scroll 驱动 vlist 重算）
   const after = await page.evaluate(
     () =>
-      new Promise<{ first: string | null | undefined; count: number }>((resolve) => {
+      new Promise<{
+        first: string | null | undefined
+        count: number
+        win: number
+        buf: number
+      }>((resolve) => {
         const el = document.querySelector('#ts-virtual')!
         const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
         const vp = vlist.shadowRoot!.querySelector('.viewport')!
@@ -102,12 +107,19 @@ test('tree-select virtual：万级节点窗口化渲染、滚动窗口平移、�
         vp.dispatchEvent(new Event('scroll'))
         requestAnimationFrame(() => {
           const rows = [...vlist.shadowRoot!.querySelectorAll('[role="treeitem"]')]
-          resolve({ first: rows[0]?.getAttribute('data-index'), count: rows.length })
+          resolve({
+            first: rows[0]?.getAttribute('data-index'),
+            count: rows.length,
+            // 现算期望源：满窗行数（height/item-height）+ 上下缓冲（buffer 缺省 4，镜像组件 bufferSize 口径）
+            win: Math.ceil(Number(el.getAttribute('height')) / Number(el.getAttribute('item-height'))),
+            buf: Number(vlist.getAttribute('buffer') ?? 4) || 4,
+          })
         })
       }),
   )
   expect(after.first).toBe('4996')
-  expect(after.count).toBe(16)
+  // 中部窗口渲染行 = 满窗 + 上下缓冲（scrollTop 距两端均有余量，缓冲完整）
+  expect(after.count, '渲染行 = 满窗 + 上下缓冲').toBe(after.win + 2 * after.buf)
 })
 
 test('tree-select virtual：键盘导航高亮滚动进视口且 aria-activedescendant 跟随', async ({ page }) => {
