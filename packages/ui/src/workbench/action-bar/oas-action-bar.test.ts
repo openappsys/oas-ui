@@ -222,20 +222,25 @@ describe('OASActionBarButton', () => {
     expect(css).toContain(
       'color-mix(in srgb, var(--oas-action-bar-active-tint, var(--oas-color-primary)) 30%, currentColor)',
     )
-    // tint 不得再直接当选中文字色（宿主色值无对比度契约——录音红压墨底感知分 28.6 <30）
+    // tint 不得再直接当选中文字色（宿主色值无对比度契约——录音红压墨底感知分 28.01 <30）
     expect(css).not.toMatch(/color:\s*var\(--oas-action-bar-active-tint/)
     // 按压态改 tint 淡实底（原纯 tint 实底上派生浅字不可读）
     expect(css).toContain(
       'color-mix(in srgb, var(--oas-action-bar-active-tint, var(--oas-color-primary)) 18%, transparent)',
     )
-    // 与无障碍门禁同源公式（packages/theme/oklab）复算解析值（hex = 主题/表体解析值 + sRGB 线性插值）：
-    // charcoal/dark：派生 = 30% #e11d48 + 70% on-ink #fafafa = #f3b8c5，压 ink #26262b / ink-deep #18181b
-    // light：前景换 text-primary #18181b → 派生 #541a29，压白底 #ffffff
+    // plain 选中态不得声明 background——置 transparent 会以后到顺序压掉 hover 淡底
+    // （选中钮悬停无反馈，review 实抓）；rest 透明由 :host([data-plain]) .btn 兜底
+    expect(css).not.toMatch(/:host\(\[data-plain\]\[data-active\]\) \.btn \{[^}]*background/)
+    // 真实输出由 qa-regression/workbench.spec「解析 computed 值」锁定（color-mix 序列化跨形态）；
+    // 此处 hex 为「主题/表体解析值 + sRGB 线性插值」的手算代理，与 oklab 同源公式只证
+    // 「派生色 ≥60 硬闸」这一数学性质（漂移由 qa-regression 真值兜住）：
+    // charcoal/dark：派生 = 30% #e11d48 + 70% on-ink #fafafa ≈ #f3b8c5，压 ink #26262b 69.9 / 压 ink-deep #18181b 71.9
+    // light：前景换 text-primary #18181b → 派生 #541929，压白底 #ffffff 99.4
     const score = (fg: string, bg: string): number =>
       Math.abs(perceptualContrast(relativeLuminance(hexToRgb(fg)), relativeLuminance(hexToRgb(bg))))
     expect(score('#f3b8c5', '#26262b'), 'charcoal 表体 ≥60').toBeGreaterThanOrEqual(60)
     expect(score('#f3b8c5', '#18181b'), 'dark 表体 ≥60').toBeGreaterThanOrEqual(60)
-    expect(score('#541a29', '#ffffff'), 'light 表体 ≥60').toBeGreaterThanOrEqual(60)
+    expect(score('#541929', '#ffffff'), 'light 表体 ≥60').toBeGreaterThanOrEqual(60)
   })
 
   it('选中态样式选择器挂在宿主（:host([data-active]) .btn），不得写 .btn[data-active]（选中态无视觉回归）', () => {

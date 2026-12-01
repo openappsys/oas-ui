@@ -854,10 +854,14 @@ export class OASDrawer extends OASElement {
     this.emit('after-close')
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
-    this.restoreFocus(this.previousFocus)
-    // 焦点归还：仅当自己是最后打开的浮层（栈空且无模态）——不抢下层抽屉焦点；
-    // no-mask 从未记录 previousFocus（不抢焦点语义对称），天然不归还
-    if (topDrawer() === null && !hasVisibleModal()) this.restoreFocus(this.previousFocus)
+    // 焦点归还三重守卫（与 oas-modal 语义对齐，唯时机在动画后——见下）：
+    // ① 仅当自己是最后打开的浮层（栈空且无模态）——不抢下层抽屉/模态焦点；
+    // ② 用户未在关闭动画期间自行移焦（动画期面板仍可见可点，用户点到的新焦点
+    //    不得被拉回触发元素——modal 在关闭边沿同步归还所以无此窗口，drawer 动画长须判）；
+    // ③ no-mask 从未记录 previousFocus（不抢焦点语义对称），天然不归还
+    const ae = document.activeElement
+    const userMovedFocus = ae !== null && ae !== document.body && !this.contains(ae)
+    if (topDrawer() === null && !hasVisibleModal() && !userMovedFocus) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     this.wasOpen = false
     if (this.hasAttr('destroy-on-close')) this.replaceChildren()
