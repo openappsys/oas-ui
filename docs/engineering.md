@@ -253,6 +253,8 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 ### 第 4 层：发布前置核对
 
 - `pnpm perf:bench`（本地核对；退化/超预算时在发布说明中给原因与后续优化计划）
+- `pnpm perf:table`（测量台：大数场景三段计时实测，数字记入发布说明；退化时给原因与计划）
+- `pnpm a11y:nvda`（NVDA 读屏实测通道，本地 opt-in；本批含 a11y 交付时必跑，异常场景先进回归再发布）
 - `node scripts/release-check.mjs <版本号>`（版本一致性硬校验：6 主包版本 == 目标 + CHANGELOG 段齐全 + tag 若存在指向一致 + workflow pnpm 版本一致 + 适配层改动未 bump 提醒）
 - `pnpm perf:browser:check`（真实浏览器基线完整性）
 
