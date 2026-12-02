@@ -61,6 +61,7 @@ export const fa: LocaleMessages = {
   'combobox.empty': 'گزینه‌ای وجود ندارد',
   'combobox.noMatch': 'گزینه مطابقی وجود ندارد',
   'combobox.loading': 'در حال بارگذاری…',
+  'option.announce': '{label}، {index} از {total}',
   // input (ورودی)
   // form (عمومی فرم)
   'form.valueMissing': 'این فیلد الزامی است',

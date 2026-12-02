@@ -61,6 +61,7 @@ export const es: LocaleMessages = {
   'combobox.empty': 'Sin opciones',
   'combobox.noMatch': 'Sin opciones coincidentes',
   'combobox.loading': 'Cargando…',
+  'option.announce': '{label}, {index} de {total}',
   // input (campo de entrada)
   // form（表单通用）
   'form.valueMissing': 'Este campo es obligatorio',

@@ -61,6 +61,8 @@ export const zhCN = {
   'combobox.empty': '暂无选项',
   'combobox.noMatch': '无匹配选项',
   'combobox.loading': '加载中…',
+  // 虚拟列表活动项播报（select / combobox / auto-complete 共用：跨 shadow activedescendant 的读屏通道）
+  'option.announce': '{label}，{index} 之 {total}',
   // input（输入框）
   // form（表单通用）
   'form.valueMissing': '该字段为必填项',

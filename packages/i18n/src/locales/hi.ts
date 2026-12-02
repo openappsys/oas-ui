@@ -61,6 +61,7 @@ export const hi: LocaleMessages = {
   'combobox.empty': 'कोई विकल्प नहीं',
   'combobox.noMatch': 'कोई मिलता-जुलता विकल्प नहीं',
   'combobox.loading': 'लोड हो रहा है…',
+  'option.announce': '{label}, {total} में से {index}',
   // input (इनपुट)
   // form (फ़ॉर्म सामान्य)
   'form.valueMissing': 'यह फ़ील्ड आवश्यक है',

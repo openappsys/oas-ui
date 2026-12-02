@@ -61,6 +61,7 @@ export const ru: LocaleMessages = {
   'combobox.empty': 'Нет вариантов',
   'combobox.noMatch': 'Нет подходящих вариантов',
   'combobox.loading': 'Загрузка…',
+  'option.announce': '{label}, {index} из {total}',
   // input (поле ввода)
   // form（表单通用）
   'form.valueMissing': 'Это поле обязательно для заполнения',

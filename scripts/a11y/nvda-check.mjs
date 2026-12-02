@@ -55,6 +55,13 @@
  *   ㉚ drag 宿主焦点停靠 + 方向键微移（position 差分 + aria-live 位置播报 DOM 契约）
  *   ㉛~㊳ zh 页抽验通道（8 个）：button/modal/select/checkbox/drawer/pagination/message/form——
  *          中文页面 + 中文 i18n aria-label + 中文 demo 文案完整播报链（en 通道读不到的支路）
+ *   ㊴ select 虚拟（无文本输入）：展开即把焦点移入首条活动行，活动项变更继续 roving——跨 shadow
+ *          focus 绕开 NVDA 不解析跨 shadow IDREF 的缺口，播报含选项文本
+ *   ㊴b select 虚拟 + searchable：焦点必须留在搜索框，活动项写 shadow 内 live region 播报
+ *        （展开即播报当前高亮项——虚拟通道下 activedescendant 跨 shadow 不被 AT 解析，
+ *        展开不播报则用户只知道「有列表」，不知道落在哪一项）
+ *   ㊵ combobox 虚拟：展开即播报当前高亮项，活动项写 shadow 内 live region
+ *        （DOM 契约硬断言 + 播报日志作参考）
  *
  * 播报读取有两种口径：命令式（reportCurrentFocus 等，绝大多数场景）与零命令直读
  * （lastSpokenPhrase——仅 live region 场景用：role=status/alert 插入即自动播报，
@@ -2302,13 +2309,14 @@ async function main() {
       `错误 ${zhFormSubmit.errors.length} 条「${zhFormSubmit.errors.join(' / ').slice(0, 120)}」，aria-invalid=${zhFormSubmit.invalidCount}，播报「${zhFormFocus}」`,
     )
 
-    // ㊴ select 虚拟模式：activedescendant 跨 shadow（指向 vlist shadow 内选项行）的 AT 播报定性——
-    // 终审实测结论：**已知缺口**（DOM 契约正确：activedescendant 指向真实 option；但 NVDA
-    // 不解析跨 shadow 的 IDREF，播报停在输入框）。本场景硬断言 DOM 契约 + 记录播报证据；
-    // 缺口修复（虚拟模式活动项播报通道）登记
+    // ㊴ select 虚拟模式（无文本输入）：焦点委托入 vlist 选项行——
+    // 背景：activedescendant 指向 vlist shadow 内的真实 option，DOM 契约正确，但 NVDA 不解析
+    // 跨 shadow 的 IDREF，播报停在触发器（缺口）。修法：select 无打字需求，活动项变更时
+    // 把**真实焦点**移入 vlist 选项行（跨 shadow roving focus）——AT 对焦点元素 100% 可读，
+    // 不经 IDREF 解析。用非 searchable 的虚拟 demo（#select-height-virtual）。
     await open('/en/components/select.html')
     const vsOpen = await page.evaluate(async () => {
-      const sel = [...document.querySelectorAll('oas-select')].find((el) => el.hasAttribute('virtual'))
+      const sel = document.getElementById('select-height-virtual')
       const trigger = sel?.shadowRoot?.querySelector('.trigger')
       if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
       trigger.click()
@@ -2317,36 +2325,135 @@ async function main() {
     })
     const vsTitle = await page.title()
     await ensureForeground(vsTitle.includes('OAS-UI') ? vsTitle : 'OAS-UI')
-    const vsBefore = await command('reportCurrentFocus', 700)
     const vsMoved = await page.evaluate(async () => {
-      const sel = [...document.querySelectorAll('oas-select')].find((el) => el.hasAttribute('virtual'))
+      const sel = document.getElementById('select-height-virtual')
       const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (!(trigger instanceof HTMLElement)) return { dispatched: false }
+      if (!(trigger instanceof HTMLElement)) return { moved: false }
       trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
       await new Promise((r) => setTimeout(r, 700))
-      const activeId = trigger.getAttribute('aria-activedescendant') ?? ''
-      const row = activeId
-        ? (sel.shadowRoot?.querySelector('oas-virtual-list')?.shadowRoot?.querySelector(`#${activeId}`) ?? null)
-        : null
+      // 穿透 shadow 链取真实活动元素（焦点在 vlist shadow 内，document.activeElement 只到宿主）
+      let active = document.activeElement
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+      const vlist = sel?.shadowRoot?.querySelector('oas-virtual-list') ?? null
+      // 行内 .check 勾选标记是 visibility:hidden（不进可访问树），播报比对必须取标签文本而非整行 textContent
+      const label = active?.querySelector?.('.option-label')?.textContent?.trim() ?? ''
       return {
-        dispatched: true,
-        activeId,
-        rowText: row?.textContent?.trim() ?? '',
-        rowRole: row?.getAttribute('role') ?? null,
+        moved: true,
+        activeId: trigger.getAttribute('aria-activedescendant') ?? '',
+        activeRole: active?.getAttribute?.('role') ?? null,
+        activeText: label,
+        // 焦点必须落在 vlist 自己的 shadow 内（跨树 roving focus 成立的判据）
+        inVlist: active != null && active.getRootNode() === vlist?.shadowRoot,
       }
     })
     await page.waitForTimeout(400)
     const vsSpeech = await command('reportCurrentFocus', 800)
     record(
-      'select virtual：activedescendant 跨 shadow 的 DOM 契约 + AT 播报定性（已知缺口）',
+      'select virtual：活动项焦点委托入选项行 + 播报含选项文本',
       vsOpen.found === true &&
         vsOpen.expanded === 'true' &&
-        vsMoved.dispatched === true &&
+        vsMoved.moved === true &&
         vsMoved.activeId !== '' &&
-        vsMoved.rowText !== '' &&
-        vsMoved.rowRole === 'option',
-      `展开后 ArrowDown：activedescendant=${vsMoved.activeId}「${vsMoved.rowText}」（role=${vsMoved.rowRole}），` +
-        `播报「${vsBefore}」→「${vsSpeech}」（${vsSpeech.includes(vsMoved.rowText) ? 'AT 已解析跨 shadow 引用' : 'AT 未解析跨 shadow 引用——已知缺口，DOM 契约仍正确'}）`,
+        vsMoved.activeRole === 'option' &&
+        vsMoved.activeText !== '' &&
+        vsMoved.inVlist === true &&
+        vsSpeech.includes(vsMoved.activeText),
+      `展开后 ArrowDown：activedescendant=${vsMoved.activeId}，焦点落在 vlist shadow 内=${vsMoved.inVlist} ` +
+        `（role=${vsMoved.activeRole}「${vsMoved.activeText}」），播报「${vsSpeech}」`,
+    )
+
+    // ㊴b select 虚拟模式 + searchable：焦点必须留在搜索框（打字语义），活动项改走 shadow 内
+    // live region 播报。硬断言 DOM 契约（announcer 文案），NVDA 日志作参考（本环境不播报
+    // live region，见 ⑨ 口径）
+    const vsFgTitle = await page.title()
+    await ensureForeground(vsFgTitle.includes('OAS-UI') ? vsFgTitle : 'OAS-UI')
+    const vsLiveMark = await logMark()
+    const vsLive = await page.evaluate(async () => {
+      // searchable 虚拟 demo（#select-virtual）——焦点在搜索框，不抢进选项行
+      const sel = document.getElementById('select-virtual')
+      const trigger = sel?.shadowRoot?.querySelector('.trigger')
+      const search = sel?.shadowRoot?.querySelector('.search-input')
+      if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement) || !(search instanceof HTMLElement)) {
+        return { found: false }
+      }
+      trigger.click()
+      await new Promise((r) => setTimeout(r, 800))
+      search.focus()
+      const live = sel.shadowRoot?.querySelector('.a11y-live') ?? null
+      const before = live?.textContent ?? ''
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 500))
+      let active = document.activeElement
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+      return {
+        found: true,
+        role: live?.getAttribute('role') ?? null,
+        atomic: live?.getAttribute('aria-atomic') ?? null,
+        before,
+        after: live?.textContent?.trim() ?? '',
+        focusStaysInSearch: active === search,
+      }
+    })
+    const vsLiveSpeech = await logSince(vsLiveMark)
+    record(
+      'select virtual + searchable：live region 播报活动项（焦点留搜索框）',
+      vsLive.found === true &&
+        vsLive.role === 'status' &&
+        vsLive.atomic === 'true' &&
+        vsLive.before.includes('Option 0') &&
+        vsLive.before.includes('1 of 10000') &&
+        vsLive.after.includes('Option 1') &&
+        vsLive.after.includes('2 of 10000') &&
+        vsLive.focusStaysInSearch === true,
+      `announcer role=${vsLive.role}/atomic=${vsLive.atomic} 展开「${vsLive.before}」→ ArrowDown「${vsLive.after}」，` +
+        `焦点留搜索框=${vsLive.focusStaysInSearch}，NVDA 日志「${vsLiveSpeech || '（本环境不播报 live region）'}」`,
+    )
+
+    // ㊵ combobox 虚拟模式：活动项写 shadow 内 live region（焦点必须留在输入框）
+    await open('/en/components/combobox.html')
+    const cbTitle = await page.title()
+    await ensureForeground(cbTitle.includes('OAS-UI') ? cbTitle : 'OAS-UI')
+    const cbMark = await logMark()
+    const cbLive = await page.evaluate(async () => {
+      const box = document.getElementById('cb-virtual')
+      const input = box?.shadowRoot?.querySelector('input')
+      if (!(box instanceof HTMLElement) || !(input instanceof HTMLElement)) return { found: false }
+      input.focus()
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 800))
+      const live = box.shadowRoot?.querySelector('.a11y-live') ?? null
+      const before = live?.textContent ?? ''
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      await new Promise((r) => setTimeout(r, 500))
+      let active = document.activeElement
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+      return {
+        found: true,
+        expanded: input.getAttribute('aria-expanded') ?? null,
+        role: live?.getAttribute('role') ?? null,
+        polite: live?.getAttribute('aria-live') ?? null,
+        atomic: live?.getAttribute('aria-atomic') ?? null,
+        before,
+        after: live?.textContent?.trim() ?? '',
+        focusStaysInInput: active === input,
+      }
+    })
+    await page.waitForTimeout(600)
+    const cbSpeech = await logSince(cbMark)
+    record(
+      'combobox virtual：live region 播报活动项（role=status + 选项文本 + N of M）',
+      cbLive.found === true &&
+        cbLive.expanded === 'true' &&
+        cbLive.role === 'status' &&
+        cbLive.polite === 'polite' &&
+        cbLive.atomic === 'true' &&
+        cbLive.before.includes('Option 0') &&
+        cbLive.before.includes('1 of 10000') &&
+        cbLive.after.includes('Option 1') &&
+        cbLive.after.includes('2 of 10000') &&
+        cbLive.focusStaysInInput === true,
+      `announcer role=${cbLive.role}/${cbLive.polite}/atomic=${cbLive.atomic} 展开「${cbLive.before}」→ ArrowDown「${cbLive.after}」，` +
+        `焦点留输入框=${cbLive.focusStaysInInput}，NVDA 日志「${cbSpeech || '（本环境不播报 live region）'}」`,
     )
   } finally {
     await browser.close()

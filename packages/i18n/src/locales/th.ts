@@ -43,6 +43,7 @@ export const th: LocaleMessages = {
   'combobox.empty': 'ไม่มีตัวเลือก',
   'combobox.noMatch': 'ไม่มีตัวเลือกที่ตรงกัน',
   'combobox.loading': 'กำลังโหลด…',
+  'option.announce': '{label} {index} จาก {total}',
   'form.valueMissing': 'โปรดกรอกข้อมูลในช่องนี้',
   'input.clear': 'ล้าง',
   'input.defaultLabel': 'ช่องป้อนข้อมูล',

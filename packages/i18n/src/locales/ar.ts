@@ -61,6 +61,7 @@ export const ar: LocaleMessages = {
   'combobox.empty': 'لا توجد خيارات',
   'combobox.noMatch': 'لا توجد خيارات مطابقة',
   'combobox.loading': 'جارٍ التحميل…',
+  'option.announce': '{label}، {index} من {total}',
   // input (حقل إدخال)
   // form（表单通用）
   'form.valueMissing': 'هذا الحقل مطلوب',

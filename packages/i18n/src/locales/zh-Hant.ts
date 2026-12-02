@@ -63,6 +63,7 @@ export const zhHant: LocaleMessages = {
   'combobox.empty': '暫無選項',
   'combobox.noMatch': '無匹配選項',
   'combobox.loading': '載入中…',
+  'option.announce': '{label}，{index} 之 {total}',
   // input（輸入框）
   // form（表單通用）
   'form.valueMissing': '該欄位為必填項',

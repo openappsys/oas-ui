@@ -61,6 +61,7 @@ export const he: LocaleMessages = {
   'combobox.empty': 'אין אפשרויות',
   'combobox.noMatch': 'אין אפשרויות תואמות',
   'combobox.loading': 'טוען…',
+  'option.announce': '{label}, {index} מתוך {total}',
   // input (שדה קלט)
   // form（表单通用）
   'form.valueMissing': 'שדה חובה',

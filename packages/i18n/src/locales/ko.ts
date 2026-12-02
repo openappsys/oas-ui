@@ -61,6 +61,7 @@ export const ko: LocaleMessages = {
   'combobox.empty': '옵션 없음',
   'combobox.noMatch': '일치하는 옵션 없음',
   'combobox.loading': '불러오는 중…',
+  'option.announce': '{label}, {total}개 중 {index}번째',
   // input（입력창）
   // form（表单通用）
   'form.valueMissing': '필수 입력 항목입니다',

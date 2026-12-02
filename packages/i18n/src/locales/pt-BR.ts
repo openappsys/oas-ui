@@ -61,6 +61,7 @@ export const ptBR: LocaleMessages = {
   'combobox.empty': 'Sem opções',
   'combobox.noMatch': 'Sem opções correspondentes',
   'combobox.loading': 'Carregando…',
+  'option.announce': '{label}, {index} de {total}',
   // input (campo de entrada)
   // form（表单通用）
   'form.valueMissing': 'Este campo é obrigatório',
