@@ -325,7 +325,7 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     refHostTag: 'oas-select',
     targetHostTag: 'oas-virtual-list',
     reason:
-      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮；AT 播报经 NVDA ㊴ 场景实证）',
+      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析，demands T27）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
   },
   {
     rule: 'aria-valid-attr-value',
@@ -337,7 +337,7 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     refHostTag: 'oas-combobox',
     targetHostTag: 'oas-virtual-list',
     reason:
-      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮；AT 播报经 NVDA ㊴ 场景实证）',
+      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析，demands T27）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
   },
   {
     rule: 'aria-valid-attr-value',
