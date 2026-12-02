@@ -7,6 +7,8 @@ import { infoPath } from '@oas-ui/icons/icons/info'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { safeUrl } from '../../shared/safe-url.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
+import { normalizeSizeStrict } from '../../shared/size.js'
+import { devWarn } from '../../shared/dev-warn.js'
 
 /**
  * oas-notice-bar —— 通告栏（feedback 族，移动原生形态批）。
@@ -38,6 +40,19 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
  *   `oas-action-click`）；运行时增删 href 切换形态
  * - `open`：恢复开关（可恢复关闭语义，与 alert 一致）：组件关闭后宿主设置 open 即恢复显示；
  *   组件自身关闭流程末尾会自移除 open，因此 open 在场 = 强制可见
+ * - `variant`：`tint`（默认，10% 浅底）/ `solid`（语义色实心底 + on-color 文字/图标/动作/关闭色，
+ *   四档 type 各自取 `--oas-color-text-on-*` token，暗色主题自动适配）；非法值回落 tint（dev 告警一次）
+ * - `size`：`md`（默认）/ `sm`（slim 紧凑：padding 收紧、字号降一档、关闭钮/动作钮同步缩小，
+ *   走马灯与 items 轮播模式同样生效）；`medium` / `small` 全称别名等价接受（ui-spec 词表互认）；
+ *   非法值回落 md（dev 告警一次）
+ * - `link`：布尔，整条链接模式——与 `href` 联用时整条通告成为链接（role=link + tabindex=0，
+ *   任意位置点击或键盘 Enter 触发导航，焦点环落在整条 bar；导航语义经隐藏原生 `<a>` 承载，
+ *   `target` 属性透传）；关闭钮排除在链接激活外（stopPropagation + preventDefault，点 ✕ 只关闭不
+ *   跳转）；侧边 action 区在 link 模式隐藏（整条即动作）；`scrollable` / `items` 与 link 同场时
+ *   轮播/滚动内容仍整条可点。无 `href`（含被 safeUrl 过滤）时 `link` 无效并按普通通告渲染
+ *   （dev 告警一次）；`href` 在场但 `link` 缺席时维持既有 action 语义不变
+ * - `target`：仅 link 模式生效，透传到隐藏锚点（原生锚点打开目标语义，如 `_blank`；
+ *   `target="_blank"` 的 noopener 由浏览器按 HTML 规范隐式保证）
  *
  * 插槽：
  * - 默认插槽：单条通告内容（items 缺省时）
@@ -55,6 +70,7 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
  */
 
 export type NoticeBarType = 'info' | 'success' | 'warning' | 'error'
+export type NoticeBarVariant = 'tint' | 'solid'
 
 /** 语义 type → 内置图标 path 常量（精确导入，不拉全量注册表；与 alert 的语义图标映射一致） */
 const SEMANTIC_ICONS: Record<NoticeBarType, string> = {
@@ -65,6 +81,44 @@ const SEMANTIC_ICONS: Record<NoticeBarType, string> = {
 }
 
 const VALID_TYPES: readonly NoticeBarType[] = ['info', 'success', 'warning', 'error']
+
+const VALID_VARIANTS: readonly NoticeBarVariant[] = ['tint', 'solid']
+const warnedVariants = new Set<string>()
+
+/** 非法 variant 归一化：回落 tint 并在 dev 下 console.warn 一次（同值去重，与 alert 同口径） */
+function resolveVariant(raw: string): NoticeBarVariant {
+  if ((VALID_VARIANTS as readonly string[]).includes(raw)) return raw as NoticeBarVariant
+  if (!warnedVariants.has(raw)) {
+    warnedVariants.add(raw)
+    devWarn(`[oas-notice-bar] 非法 variant "${raw}"，已回落 tint；合法值：tint/solid`)
+  }
+  return 'tint'
+}
+
+/**
+ * size 档：内部规范全称 small/medium（对外拼写 `sm` / `md`，全称别名等价接受——
+ * ui-spec §2.1 词表互认）；非法值回落 medium（dev 告警一次，同值去重）
+ */
+const NOTICE_BAR_SIZES = ['small', 'medium'] as const
+type NoticeBarSize = (typeof NOTICE_BAR_SIZES)[number]
+const warnedSizes = new Set<string>()
+
+function resolveSize(raw: string): NoticeBarSize {
+  const { value, isValid } = normalizeSizeStrict(raw, NOTICE_BAR_SIZES, 'medium')
+  if (!isValid && !warnedSizes.has(raw)) {
+    warnedSizes.add(raw)
+    devWarn(`[oas-notice-bar] 非法 size "${raw}"，已回落 md；合法值：md/sm（等价接受 medium/small）`)
+  }
+  return value
+}
+
+/** link 缺 href 告警去重（每实例一次） */
+const warnedLinkNoHref = new WeakSet<object>()
+function warnLinkWithoutHref(el: object): void {
+  if (warnedLinkNoHref.has(el)) return
+  warnedLinkNoHref.add(el)
+  devWarn('[oas-notice-bar] link 需要与 href 联用才生效；缺少 href（或被安全过滤），已按普通通告渲染')
+}
 
 /** 默认轮播间隔（毫秒）；interval 非法/非正数时回退 */
 const DEFAULT_INTERVAL_MS = 4000
@@ -103,9 +157,11 @@ const STYLE = `
   display: block !important;
 }
 .bar {
-  /* 语义色变量（type 驱动）：底色/描边用 --nb-accent，文字用 --nb-text（亮暗主题各自的可读档） */
+  /* 语义色变量（type 驱动）：底色/描边用 --nb-accent，文字用 --nb-text（亮暗主题各自的可读档），
+     实心底文字用 --nb-on（--oas-color-text-on-* token，亮白/暗深随主题自适应） */
   --nb-accent: var(--oas-color-primary);
   --nb-text: var(--oas-color-primary-text);
+  --nb-on: var(--oas-color-text-on-primary);
   display: flex;
   align-items: center;
   gap: var(--oas-space-2);
@@ -125,14 +181,59 @@ const STYLE = `
 .bar[data-type='success'] {
   --nb-accent: var(--oas-color-success);
   --nb-text: var(--oas-color-success-text);
+  --nb-on: var(--oas-color-text-on-success);
 }
 .bar[data-type='warning'] {
   --nb-accent: var(--oas-color-warning);
   --nb-text: var(--oas-color-warning-text);
+  --nb-on: var(--oas-color-text-on-warning);
 }
 .bar[data-type='error'] {
   --nb-accent: var(--oas-color-danger);
   --nb-text: var(--oas-color-danger-text);
+  --nb-on: var(--oas-color-text-on-danger);
+}
+/* solid 实心变体：语义色实心底 + on-color 反白（四档 type 各自取 on token，暗色自适应）；
+   图标/action/关闭钮在实心底统一走 on 色，关闭钮 hover 用 on 色薄雾替代浅底 hover token */
+.bar[data-variant='solid'] {
+  background: var(--nb-accent);
+  color: var(--nb-on);
+}
+.bar[data-variant='solid'] .icon {
+  color: var(--nb-on);
+}
+.bar[data-variant='solid'] .action {
+  color: var(--nb-on);
+}
+.bar[data-variant='solid'] .action:hover {
+  opacity: 1;
+}
+.bar[data-variant='solid'] .close-btn {
+  color: var(--nb-on);
+}
+.bar[data-variant='solid'] .close-btn:hover {
+  background: color-mix(in srgb, var(--nb-on) 16%, transparent);
+  color: var(--nb-on);
+}
+/* slim 密度档（size=sm）：padding 收紧 + 字号降一档；图标/关闭钮/动作随字号继承同步缩小，
+   走马灯（font-size inherit）与 items 轮播（行高继承）同样生效 */
+.bar[data-size='small'] {
+  padding: var(--oas-space-1) var(--oas-space-2);
+  font-size: var(--oas-font-size-xs);
+}
+.bar[data-size='small'] .icon {
+  font-size: var(--oas-font-size-sm);
+}
+/* 整条链接模式（link + href）：bar 即链接，鼠标手型；焦点环落在整条 bar——
+   双层环（bg 色隔缝 + accent 色）保证在实心/tint 底与页面底上都可见 */
+.bar[data-link] {
+  cursor: pointer;
+}
+.bar[data-link]:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--oas-color-bg),
+    0 0 0 3px var(--nb-accent);
 }
 /* 退场过渡进行中：淡出 + 上移 + 不可交互（prefers-reduced-motion 下直接落定无过渡） */
 :host([data-closing]) .bar {
@@ -236,7 +337,8 @@ const STYLE = `
   background: none;
   padding: var(--oas-space-1);
   border-radius: var(--oas-radius-sm);
-  font-size: var(--oas-font-size-sm);
+  /* 随 bar 字号继承（md=sm 档 13px 等值；size=sm 时自动降一档，关闭钮同步缩小） */
+  font-size: inherit;
   line-height: 1;
   color: var(--oas-color-text-secondary);
   font-family: inherit;
@@ -261,6 +363,7 @@ const STYLE = `
 
 @media (forced-colors: active) {
   /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
+  .bar[data-link]:focus-visible,
   .action:focus-visible,
   .close-btn:focus-visible {
     outline: 1px solid CanvasText;
@@ -277,7 +380,21 @@ function hasSlotContent(slot: HTMLSlotElement): boolean {
 
 export class OASNoticeBar extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['type', 'icon', 'closable', 'scrollable', 'items', 'interval', 'action-text', 'href', 'open']
+    return [
+      'type',
+      'icon',
+      'closable',
+      'scrollable',
+      'items',
+      'interval',
+      'action-text',
+      'href',
+      'open',
+      'variant',
+      'size',
+      'link',
+      'target',
+    ]
   }
 
   private barEl: HTMLElement | null = null
@@ -290,6 +407,8 @@ export class OASNoticeBar extends OASElement {
   private actionLinkEl: HTMLAnchorElement | null = null
   private actionBtnEl: HTMLButtonElement | null = null
   private closeBtnEl: HTMLButtonElement | null = null
+  /** link 模式的隐藏导航锚点：bar 的 click/Enter 经 programmatic click 委托原生导航语义（含 target） */
+  private linkAnchorEl: HTMLAnchorElement | null = null
 
   /** 关闭状态机：closing = 退场过渡进行中（防重入）；closed = 已关闭（open 恢复通道复位） */
   private closing = false
@@ -331,6 +450,8 @@ export class OASNoticeBar extends OASElement {
         <button class="action" part="action" type="button" hidden></button>
         <button class="close-btn" part="close" type="button" hidden aria-label=""><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${closePath}</svg></button>
       </div>
+      <!-- link 模式导航锚点：置于 .bar 之外，其 programmatic click 冒泡不穿过 bar（防 onBarClick 自激循环） -->
+      <a class="link-anchor" hidden></a>
     `
   }
 
@@ -346,9 +467,13 @@ export class OASNoticeBar extends OASElement {
     this.actionLinkEl = this.shadow.querySelector<HTMLAnchorElement>('a.action')
     this.actionBtnEl = this.shadow.querySelector<HTMLButtonElement>('button.action')
     this.closeBtnEl = this.shadow.querySelector<HTMLButtonElement>('[part="close"]')
+    this.linkAnchorEl = this.shadow.querySelector<HTMLAnchorElement>('.link-anchor')
 
     this.actionBtnEl?.addEventListener('click', this.onActionClick)
     this.closeBtnEl?.addEventListener('click', this.onCloseClick)
+    // link 模式：整条 bar 的点击 / 键盘 Enter 触发导航（handler 内部按 data-link 在场判定）
+    this.barEl?.addEventListener('click', this.onBarClick)
+    this.barEl?.addEventListener('keydown', this.onBarKeyDown)
     // 默认插槽：内容增减时重刷（scrollable 模式下据此物化进 marquee；同时影响 probe 显隐）。
     // 注意选择器带 .probe 前缀——shadow 里 icon 具名 slot 在前，裸 querySelector('slot') 会抓错
     this.shadow.querySelector('.probe slot')?.addEventListener('slotchange', this.onSlotChange)
@@ -362,8 +487,32 @@ export class OASNoticeBar extends OASElement {
     this.emit('action-click')
   }
 
-  private onCloseClick = (): void => {
+  private onCloseClick = (e: MouseEvent): void => {
+    // link 模式：关闭钮排除在整条链接激活外——阻断冒泡（bar 的 click 不再触发导航）与默认行为；
+    // 非 link 模式不拦截，保持既有冒泡语义
+    if (this.barEl?.hasAttribute('data-link')) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
     this.close()
+  }
+
+  private onBarClick = (): void => {
+    if (!this.barEl?.hasAttribute('data-link')) return
+    this.activateLink()
+  }
+
+  private onBarKeyDown = (e: KeyboardEvent): void => {
+    if (!this.barEl?.hasAttribute('data-link')) return
+    // 原生链接语义：Enter 激活，Space 不激活
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    this.activateLink()
+  }
+
+  /** link 激活：programmatic click 隐藏锚点，导航/打开目标语义完全交给原生 `<a>` */
+  private activateLink(): void {
+    this.linkAnchorEl?.click()
   }
 
   private onSlotChange = (): void => {
@@ -412,7 +561,18 @@ export class OASNoticeBar extends OASElement {
     const itemText = this.shadow.querySelector('.item-text')
     const actions = this.shadow.querySelectorAll('[part="action"]')
     const close = this.shadow.querySelector('[part="close"]')
-    if (!bar || !content || !carousel || !marquee || !probe || !itemText || actions.length !== 2 || !close) {
+    const linkAnchor = this.shadow.querySelector('.link-anchor')
+    if (
+      !bar ||
+      !content ||
+      !carousel ||
+      !marquee ||
+      !probe ||
+      !itemText ||
+      actions.length !== 2 ||
+      !close ||
+      !linkAnchor
+    ) {
       return false
     }
     this.bind()
@@ -465,6 +625,11 @@ export class OASNoticeBar extends OASElement {
     const rawType = this.getAttr('type', 'info')
     const type = ((VALID_TYPES as readonly string[]).includes(rawType) ? rawType : 'info') as NoticeBarType
     bar.setAttribute('data-type', type)
+
+    // variant：tint（默认）/ solid 实心；非法值回落 tint（dev 告警一次）
+    bar.setAttribute('data-variant', resolveVariant(this.getAttr('variant')))
+    // size：md（默认）/ sm slim；sm/md 别名与全称等价；非法值回落 md（dev 告警一次）
+    bar.setAttribute('data-size', resolveSize(this.getAttr('size')))
 
     // items 解析与模式判定：items 优先于默认插槽；scrollable 仅作用于插槽单条模式
     const items = this.parseItems()
@@ -528,21 +693,49 @@ export class OASNoticeBar extends OASElement {
       }
     }
 
-    // action：action-text 缺省无 action；href 在场渲染 <a>（原生导航），缺省 <button>（oas-action-click）
+    // action：action-text 缺省无 action；href 在场渲染 <a>（原生导航），缺省 <button>（oas-action-click）。
+    // link（整条链接）模式：action 区整体隐藏（整条即动作）
     const actionText = this.getAttr('action-text')
     const hasAction = actionText !== ''
     const href = safeUrl(this.getAttr('href', ''))
-    const linkMode = href !== ''
+    const actionIsLink = href !== ''
+    const linkRequested = this.hasAttr('link')
+    // link 需与 href 联用（safeUrl 过滤后的空 href 视同缺失）：无效时 dev 告警一次并按普通通告渲染
+    const barLink = linkRequested && actionIsLink
+    if (linkRequested && !actionIsLink) warnLinkWithoutHref(this)
     if (this.actionLinkEl) {
-      this.actionLinkEl.hidden = !hasAction || !linkMode
-      if (linkMode) {
+      this.actionLinkEl.hidden = !hasAction || !actionIsLink || barLink
+      if (actionIsLink && !barLink) {
         this.actionLinkEl.textContent = actionText
         this.actionLinkEl.setAttribute('href', href)
       }
     }
     if (this.actionBtnEl) {
-      this.actionBtnEl.hidden = !hasAction || linkMode
-      if (!linkMode) this.actionBtnEl.textContent = actionText
+      this.actionBtnEl.hidden = !hasAction || actionIsLink || barLink
+      if (!actionIsLink) this.actionBtnEl.textContent = actionText
+    }
+
+    // link 整条链接：bar role=link + tabindex=0，隐藏锚点承载 href/target（导航语义原生承担）；
+    // 退出链接模式时 role 复原 region、锚点清空（运行时增删 link/href 均可切换）
+    const anchor = this.linkAnchorEl
+    if (barLink) {
+      bar.setAttribute('data-link', '')
+      bar.setAttribute('role', 'link')
+      bar.setAttribute('tabindex', '0')
+      if (anchor) {
+        anchor.setAttribute('href', href)
+        const target = this.getAttr('target').trim()
+        if (target) anchor.setAttribute('target', target)
+        else anchor.removeAttribute('target')
+      }
+    } else {
+      bar.removeAttribute('data-link')
+      bar.setAttribute('role', 'region')
+      bar.removeAttribute('tabindex')
+      if (anchor) {
+        anchor.removeAttribute('href')
+        anchor.removeAttribute('target')
+      }
     }
 
     // 关闭按钮显隐 + aria-label（i18n；locale 切换由基类重刷 update 覆盖）
@@ -550,7 +743,18 @@ export class OASNoticeBar extends OASElement {
       this.closeBtnEl.hidden = !this.hasAttr('closable')
       this.closeBtnEl.setAttribute('aria-label', this.t('noticeBar.closeAriaLabel'))
     }
-    bar.setAttribute('aria-label', this.t('noticeBar.regionLabel'))
+    // link 模式下 bar 即链接：可读名称取通告文本（插槽正文 → items 当前条目 → region 兜底），
+    // 其余场景维持 region 标签
+    bar.setAttribute('aria-label', barLink ? this.linkLabel() : this.t('noticeBar.regionLabel'))
+  }
+
+  /** link 模式的链接可读名称：宿主插槽文本优先，items 轮播取当前条目，最后回落 region 标签 */
+  private linkLabel(): string {
+    const own = (this.textContent ?? '').trim()
+    if (own) return own
+    const current = (this.itemTextEl?.textContent ?? '').trim()
+    if (current) return current
+    return this.t('noticeBar.regionLabel')
   }
 
   /** items 解析：JSON 数组（过滤非字符串项）；非法/非数组/空 → 空数组（回退插槽内容） */

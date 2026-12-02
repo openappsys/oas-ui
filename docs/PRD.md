@@ -297,6 +297,15 @@ table.md「示范插件」节 ~30 行教学代码）。测试：单测 17 用例
 SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例三浏览器（晚 set diff / 隔离 / 清理
 逆序 / 断开重连 / 仲裁 / SSR 水合）+ RED 回退验证（16/17 失败）。
 
+## 未发布：notice-bar 站点公告条三特性（T30）
+
+**起因**：站点顶部公告条场景（语言提示、维护通知）实测三缺口——无实心变体、无 slim 密度、无整条链接；评估确认补进 notice-bar 而非宿主各自手绘（demands T30）。
+
+- **`variant`**：`'tint'`（默认，既有视觉零变化）| `'solid'`（四档 type 各自语义色实心底 + `--oas-color-text-on-*` 反白文字/图标/action/关闭钮；暗色 token 变体；非法值回落 tint + devWarn 一次/值）。
+- **`size`**：`'md'`（默认）| `'sm'`（slim：padding 收紧、字号降一档、关闭/动作钮同步缩小；走马灯与 items 轮播同生效；`medium`/`small` 全称别名等价，经 normalizeSizeStrict 归一）。
+- **`link` + `href`**：整条 bar 成为链接（`role="link"` + `tabindex="0"`，任意位置点击或 Enter 激活；隐藏原生 `<a>` 承载导航防 click 自激循环，`target` 透传）；关闭钮排除在链接激活外（preventDefault + stopPropagation）；侧边 action 区隐藏；焦点环落整条（双层：bg 隔缝 + accent 外环，forced-colors 回退 CanvasText）；aria-label 取插槽正文 → items 当前条目 → region 标签兜底；无 href（含 `javascript:` 被 safeUrl 过滤）时无效 + devWarn 每实例一次。
+- **验收**：单测 15 条（属性反射/非法回落/token 非硬编码/链接语义与关闭排除/键盘/去重告警）+ e2e 3 条真实点击（solid 计算色/slim 实测高度/link 整条可点 + 关闭不跳转）+ 文档 zh/en 各三节 + 浏览器视觉复核（solid 四档双主题/slim/link 焦点环）。
+
 ## 未发布：table 对齐三件套 + 虚拟列表读屏通道（T24/T27）
 
 **T24（需求单 2026-12-01 立项，行为形态参照仅对齐语义、实现原创）**：

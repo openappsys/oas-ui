@@ -443,4 +443,193 @@ describe('OASNoticeBar', () => {
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(closeBtn(el).hidden).toBe(false)
   })
+
+  // ---------- variant（tint 默认 / solid 实心） ----------
+
+  it('variant：默认 data-variant=tint；solid 在场同步；非法值回落 tint', () => {
+    const el = mount()
+    expect(bar(el).getAttribute('data-variant')).toBe('tint')
+    el.setAttribute('variant', 'solid')
+    expect(bar(el).getAttribute('data-variant')).toBe('solid')
+    el.setAttribute('variant', 'tint')
+    expect(bar(el).getAttribute('data-variant')).toBe('tint')
+    el.setAttribute('variant', 'bogus-variant-a')
+    expect(bar(el).getAttribute('data-variant')).toBe('tint')
+  })
+
+  it('variant 非法值 devWarn 一次（同值去重、不同值各自告警）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ variant: 'bogus-variant-b' })
+      expect(warn).toHaveBeenCalledTimes(1)
+      el.setAttribute('variant', 'bogus-variant-b')
+      expect(warn).toHaveBeenCalledTimes(1)
+      el.setAttribute('variant', 'bogus-variant-c')
+      expect(warn).toHaveBeenCalledTimes(2)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('variant solid：四档 type 各自 on-color token（样式表引用 text-on-* token，零硬编码色值）', () => {
+    const el = mount({ variant: 'solid' })
+    const css = styleText(el)
+    expect(css).toContain("[data-variant='solid']")
+    for (const t of ['primary', 'success', 'warning', 'danger']) {
+      expect(css).toContain(`--oas-color-text-on-${t}`)
+    }
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(css).not.toMatch(/rgba?\(/)
+  })
+
+  it('variant solid：图标/action/关闭钮在实心底联动 on 色（含 hover 态规则）', () => {
+    const el = mount({ variant: 'solid' })
+    const css = styleText(el)
+    expect(css).toContain(".bar[data-variant='solid'] .icon")
+    expect(css).toContain(".bar[data-variant='solid'] .action")
+    expect(css).toContain(".bar[data-variant='solid'] .close-btn")
+  })
+
+  // ---------- size（md 默认 / sm slim） ----------
+
+  it('size：默认 data-size=medium；sm/md 别名与 small/medium 全称等价；非法值回落 medium', () => {
+    const el = mount()
+    expect(bar(el).getAttribute('data-size')).toBe('medium')
+    for (const s of ['sm', 'small']) {
+      el.setAttribute('size', s)
+      expect(bar(el).getAttribute('data-size')).toBe('small')
+    }
+    for (const s of ['md', 'medium']) {
+      el.setAttribute('size', s)
+      expect(bar(el).getAttribute('data-size')).toBe('medium')
+    }
+    el.setAttribute('size', 'bogus-size-a')
+    expect(bar(el).getAttribute('data-size')).toBe('medium')
+  })
+
+  it('size 非法值 devWarn 一次（同值去重）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ size: 'bogus-size-b' })
+      expect(warn).toHaveBeenCalledTimes(1)
+      el.setAttribute('size', 'bogus-size-b')
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('size slim：data-size=small 走收紧规则（token 化），md 基线档零变化', () => {
+    const el = mount({ size: 'sm' })
+    const css = styleText(el)
+    expect(css).toContain(".bar[data-size='small']")
+    expect(css).toContain('var(--oas-font-size-xs)')
+    // sm 收紧 padding：space-1 纵向；md 基线保持 space-2 纵向（现有尺寸零变化）
+    expect(css).toContain('padding: var(--oas-space-1) var(--oas-space-2)')
+    expect(css).toContain('padding: var(--oas-space-2) var(--oas-space-3)')
+    // 关闭钮字号随 bar 收缩（inherit），md 下与既有 sm 档等值
+    expect(css).toContain('.close-btn')
+    expect(css).toContain('font-size: inherit')
+    // 图标同步降一档
+    expect(css).toContain(".bar[data-size='small'] .icon")
+  })
+
+  // ---------- link（整条链接） ----------
+
+  function linkAnchor(el: OASNoticeBar): HTMLAnchorElement {
+    return el.shadowRoot!.querySelector<HTMLAnchorElement>('.link-anchor')!
+  }
+
+  it('link：与 href 联用 → bar data-link + role=link + tabindex=0；隐藏锚点承载 href/target；action 双形态隐藏', () => {
+    const el = mount({ link: '', href: 'https://example.com/x', target: '_blank', 'action-text': '详情' })
+    expect(bar(el).hasAttribute('data-link')).toBe(true)
+    expect(bar(el).getAttribute('role')).toBe('link')
+    expect(bar(el).getAttribute('tabindex')).toBe('0')
+    expect(linkAnchor(el).getAttribute('href')).toBe('https://example.com/x')
+    expect(linkAnchor(el).getAttribute('target')).toBe('_blank')
+    // 整条即动作：侧边 action 区隐藏
+    expect(actionLink(el).hidden).toBe(true)
+    expect(actionBtn(el).hidden).toBe(true)
+    // 无插槽正文时链接名称回落 region 标签（正文/条目文本的取名路径见下一用例）
+    expect(bar(el).getAttribute('aria-label')).toBe('通告')
+  })
+
+  it('link：aria-label 取通告文本；items 模式取当前条目文本', () => {
+    const el = mount({ link: '', href: '#x' }, '查看公告详情')
+    expect(bar(el).getAttribute('aria-label')).toBe('查看公告详情')
+    const el2 = mount({ link: '', href: '#x', items: '["第一条公告","第二条公告"]' })
+    expect(bar(el2).getAttribute('aria-label')).toBe('第一条公告')
+  })
+
+  it('link：点击 bar 激活锚点导航；点击关闭钮不激活且照常派发 oas-close', () => {
+    const el = mount({ link: '', href: '#section-a', closable: '' })
+    const activate = vi.spyOn(linkAnchor(el), 'click').mockImplementation(() => {})
+    bar(el).click()
+    expect(activate).toHaveBeenCalledTimes(1)
+    let close = 0
+    el.addEventListener('oas-close', () => close++)
+    closeBtn(el).click()
+    expect(close).toBe(1)
+    expect(activate).toHaveBeenCalledTimes(1)
+  })
+
+  it('link：键盘 Enter 激活；其他按键（Space/Escape）不激活', () => {
+    const el = mount({ link: '', href: '#section-b' })
+    const activate = vi.spyOn(linkAnchor(el), 'click').mockImplementation(() => {})
+    bar(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(activate).toHaveBeenCalledTimes(1)
+    bar(el).dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    bar(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(activate).toHaveBeenCalledTimes(1)
+  })
+
+  it('link：无 href 时无效（role 保持 region、无 tabindex）+ devWarn 一次', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ link: '' })
+      expect(bar(el).getAttribute('role')).toBe('region')
+      expect(bar(el).hasAttribute('tabindex')).toBe(false)
+      expect(bar(el).hasAttribute('data-link')).toBe(false)
+      expect(linkAnchor(el).hasAttribute('href')).toBe(false)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(String(warn.mock.calls[0]?.[0])).toContain('link')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('link：href 经 safeUrl 白名单过滤——javascript: 视同无 href（devWarn + 普通通告渲染）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const el = mount({ link: '', href: 'javascript:alert(1)' })
+      expect(bar(el).getAttribute('role')).toBe('region')
+      expect(linkAnchor(el).hasAttribute('href')).toBe(false)
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('link：运行时移除 link / href 退出链接模式（role 复原 region、锚点清空）', () => {
+    const el = mount({ link: '', href: 'https://example.com/y' })
+    expect(bar(el).getAttribute('role')).toBe('link')
+    el.removeAttribute('link')
+    expect(bar(el).getAttribute('role')).toBe('region')
+    expect(bar(el).hasAttribute('data-link')).toBe(false)
+    expect(linkAnchor(el).hasAttribute('href')).toBe(false)
+    el.setAttribute('link', '')
+    expect(bar(el).getAttribute('role')).toBe('link')
+    el.removeAttribute('href')
+    expect(bar(el).getAttribute('role')).toBe('region')
+    expect(linkAnchor(el).hasAttribute('href')).toBe(false)
+  })
+
+  it('link：无 target 时锚点不带 target；运行时增删 target 同步', () => {
+    const el = mount({ link: '', href: 'https://example.com/z' })
+    expect(linkAnchor(el).hasAttribute('target')).toBe(false)
+    el.setAttribute('target', '_blank')
+    expect(linkAnchor(el).getAttribute('target')).toBe('_blank')
+    el.removeAttribute('target')
+    expect(linkAnchor(el).hasAttribute('target')).toBe(false)
+  })
 })

@@ -22,6 +22,7 @@
 | [**文档站骨架吃狗粮**](./PRD.md#未发布文档站骨架吃狗粮--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
 | [**场景映射扩容**](./CHANGELOG.md) | 场景→组件映射 12 → 20 场景（zh/en，锚点全量校验） | ✅ |
 | [**table 三件套 + 读屏通道**](./PRD.md#未发布table-对齐三件套--虚拟列表读屏通道t24t27) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道（T24/T27） | ✅ |
+| [**notice-bar 公告条三特性**](./PRD.md#未发布notice-bar-站点公告条三特性t30) | variant solid 实心 + size sm 密度 + link 整条链接（T30） | ✅ |
 
 ## v2.6.9（2026-11-26）
 
