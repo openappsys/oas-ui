@@ -323,3 +323,12 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - 提交信息：conventional commits（`feat:` `fix:` `test:` `docs:` `refactor:`），中文描述
 - 不提交 secrets、不提交 node_modules/dist
 - CSS `!important` 只用于「语义硬不变量」：`hidden` 不渲染、visually-hidden 不可见、reduced-motion 停动画等宿主本就不该覆盖的声明——它是对外防御（宿主全局 reset/工具类），跨树级联中内层树 important 优先是规范预留通道。**视觉默认值**（颜色/间距/hover 等可被主题化的表现）绝不用；组件内部规则互抢时用 important 压是层级失控信号，先重构选择器/结构（如 slot 不出盒、flex 化内容器）
+
+## Node 支持策略
+
+- 支持范围：处于维护期的全部 LTS 线。当前为 22.18+（维护期，EOL 2027-04-30）、24（活跃 LTS）、26+（活跃 LTS）。
+- 声明位置：各包 package.json 的 ngines.node = ^22.18.0 || ^24.0.0 || >=26.0.0；pnpm >= 12。
+- 验证方式：CI ode-compat job 用最老支持线（22.18.0）与上一 LTS（24.22.2）跑 test + build；主 job 用 .nvmrc（26.13.0）。
+- 移除策略：某条 LTS 线进入 EOL 后，在下一个 minor/major 发布中移除（engines 与 ode-compat 矩阵同步删条目），并在上一个发布说明中提前公告。
+- 当前计划：Node 22 EOL（2027-04-30）之后的第一个发布移除 22 支持。移除前不得提前缩支持范围；新增依赖必须兼容最老支持线。
+- 开发默认版本：.nvmrc（当前 26.13.0）。改引擎敏感代码时，可选手动用 22.18 跑 test + build 作缓解。
