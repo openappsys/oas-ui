@@ -297,6 +297,17 @@ table.md「示范插件」节 ~30 行教学代码）。测试：单测 17 用例
 SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例三浏览器（晚 set diff / 隔离 / 清理
 逆序 / 断开重连 / 仲裁 / SSR 水合）+ RED 回退验证（16/17 失败）。
 
+## 未发布：table 对齐三件套 + 虚拟列表读屏通道（T24/T27）
+
+**T24（需求单 2026-12-01 立项，行为形态参照仅对齐语义、实现原创）**：
+
+- **列级 sorter**：`TableColumn.sorter?: (a, b) => number` 整行签名——列级比较函数完全接管该列（含 multi-sort 主/次级键），抛错整列降级内建比较器并整体重排序（严格弱序、跨引擎确定）+ 去重告警、NaN 归零；server/windowed/infinite 远端排序不执行（文档声明）；setter 检测递归 children + 识别 rules RegExp。
+- **树形懒加载**：行元数据 `hasChildren: true`（无 children）→ client 懒加载父行；`oas-expand` detail 增 `lazy?: true`（不加新事件）；占位行（`::part(lazy-row)` + `aria-busy` + spin + i18n 文案）；宿主回填 children 重喂 data 替换；windowed 不写本地 expanded/不渲染本地占位（守卫契约不变）；虚拟窗口路径不注入占位行（定高几何契约边界）。
+- **声明式 rules**：`TableColumn.rules?: TableValidationRule[]`（required/minLength/maxLength/pattern/message/trigger，纯配置双通道）；优先级 validate > rules > date 内置；trigger 缺省 blur、change 即时校验不派发事件；错误复用编辑态通道；required 管空值、格式类跳过空值；缺省文案复用 form.valueMissing/schemaForm.*（跨家族切片登记）。
+- **验收**：模型层纯函数单测 + 组件单测 30 用例 + e2e 3 条三浏览器 + demo zh/en 各三节 + API 表；语义点（sorter×multi-sort 优先级、lazy×windowed 守卫、rules 触发时机）交叉审。
+
+**T27（NVDA ㊴ 实测缺口修复）**：虚拟模式 activedescendant 跨 shadow 的 AT 播报——select 虚拟非 searchable 走真实焦点入 vlist 行（roving focus 跨 shadow），select 虚拟 searchable / combobox / auto-complete 虚拟走宿主 shadow 内 live region（`option.announce` i18n 16 语言，「选项文本，N 之 M」）；非虚拟不写；activedescendant 保留。展开即播报/聚焦当前高亮项（每展开周期一次，异步数据到达补播）；回填尊重面板插槽内用户焦点。验收：三组件单测 + NVDA ㊴/㊴b/㊵ 场景 + 焦点指示视觉复核（light/dark 主色实底）+ 两轮交叉审（一轮 3 Important 修复后复审可收口）。
+
 ## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
 
 > ✅ 已完成（v2.6.9）
