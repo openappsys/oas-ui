@@ -10,12 +10,12 @@ Full TypeScript types · tree-shakable · light/dark/high-contrast themes · SSR
 
 | Metric | Value |
 | --- | --- |
-| Components | 145 |
-| Full CDN bundle (gzip) | 601.5 KB |
-| Button chain (gzip) | 22.4 KB |
-| Tests (incl. e2e) | 11419 |
+| Components | 192 |
+| Full CDN bundle (gzip) | 831.7 KB |
+| Button chain (gzip) | 20.6 KB |
+| Tests (unit + e2e) | 16334 |
 | Locales | 16 built-in: zh-CN / zh-Hant / en / ja / ko / de / fr / es / pt-BR / ru / ar / hi / th / uk / he / fa (ar, he, fa are RTL; pt is a pt-BR alias) |
-| Current version | v2.6.2 |
+| Current version | v2.6.9 |
 
 ## Getting Started
 
