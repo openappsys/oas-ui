@@ -268,6 +268,13 @@ const STYLE = `
     background-position: -200% 0;
   }
 }
+/* 减少动态偏好：骨架扫光动画关停（静态骨架仍可辨识加载态）——Q09 reduced-motion 门禁实抓 */
+@media (prefers-reduced-motion: reduce) {
+  .sk-title,
+  .sk-line {
+    animation: none;
+  }
+}
 /* 操作区：底部，上方分隔线 */
 .actions {
   display: flex;
