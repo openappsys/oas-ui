@@ -1,14 +1,15 @@
 <template>
   <oas-card class="demo-block" :class="{ 'demo-block--collapsed': !show }">
     <h3 v-if="title" slot="title">{{ title }}</h3>
-    <button slot="extra" class="demo-block__toggle" type="button" :aria-expanded="show" @click="toggle">
+    <!-- 切换/复制钮用自有组件 oas-button（应用尽用复审）；fallback.css 已补 oas-button 未升级壳 -->
+    <oas-button slot="extra" class="demo-block__toggle" size="small" :aria-expanded="show" @click="toggle">
       {{ show ? labels.hide : labels.show }}
-    </button>
+    </oas-button>
     <div ref="bodyEl" class="demo-block__body"><slot /></div>
     <div v-if="show" slot="footer" class="demo-block__code">
       <div class="demo-block__code-head">
         <span>{{ labels.example }}</span>
-        <button type="button" class="demo-block__copy" @click="copy">{{ labels.copy }}</button>
+        <oas-button class="demo-block__copy" variant="text" size="small" @click="copy">{{ labels.copy }}</oas-button>
       </div>
       <!-- Shiki 高亮输出完整 <pre>，经 v-html 注入；未就绪或失败时回退纯文本 -->
       <div v-if="highlightedHtml" class="demo-block__code-body" v-html="highlightedHtml"></div>
@@ -157,19 +158,9 @@ async function copy(): Promise<void> {
   font-size: var(--oas-font-size-md);
   font-weight: 500;
 }
+/* 切换钮外壳由 oas-button 提供（size=small）；此处只保留 demo 头部所需的紧凑字号对齐 */
 .demo-block__toggle {
-  border: 1px solid var(--oas-color-border);
-  background: var(--oas-color-bg);
-  border-radius: var(--oas-radius-sm);
-  padding: 2px 10px;
   font-size: var(--oas-font-size-xs);
-  cursor: pointer;
-  color: var(--oas-color-text-secondary);
-  font-family: inherit;
-}
-.demo-block__toggle:hover {
-  color: var(--oas-color-primary);
-  border-color: var(--oas-color-primary);
 }
 .demo-block__body {
   padding: var(--oas-space-5);
@@ -206,13 +197,9 @@ async function copy(): Promise<void> {
   font-size: var(--oas-font-size-xs);
   color: var(--oas-color-text-secondary);
 }
+/* 复制钮外壳由 oas-button（variant=text）提供；此处只保留紧凑字号对齐 */
 .demo-block__copy {
-  border: none;
-  background: none;
-  cursor: pointer;
   font-size: var(--oas-font-size-xs);
-  color: var(--oas-color-primary);
-  font-family: inherit;
 }
 /* 纯文本回退的 <pre>（模板内，带 data-v）与 Shiki 注入的 <pre.shiki>（v-html，无 data-v）共用外观 */
 .demo-block__code pre,

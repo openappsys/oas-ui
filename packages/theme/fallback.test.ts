@@ -31,7 +31,15 @@ describe('@oas-ui/theme/fallback.css（未升级态退化壳）', () => {
   it('补齐 hidden 与 borderless 两个属性态（否则 display:block 会盖掉 [hidden]）', () => {
     expect(css).toContain('oas-card:not(:defined)[hidden]')
     expect(css).toMatch(/oas-card:not\(:defined\)\[hidden\][^{]*\{[^}]*display:\s*none/)
-    // 引号风格不做假设（格式化器可能统一为双引号）
-    expect(css).toMatch(/oas-card:not\(:defined\)\[variant=["']borderless["']\]/)
+    expect(css).toContain('oas-card:not(:defined)[variant="borderless"]')
+  })
+
+  it('oas-button 退化壳：默认外壳走 token 且补 hidden（DemoBlock/首页按钮首帧不裸奔）', () => {
+    expect(css).toContain('oas-button:not(:defined)')
+    expect(css).toMatch(/oas-button:not\(:defined\)\[hidden\][^{]*\{[^}]*display:\s*none/)
+    const btnBlock = css.match(/oas-button:not\(:defined\)\s*\{([^}]*)\}/s)?.[1] ?? ''
+    for (const token of ['--oas-color-bg', '--oas-color-border', '--oas-radius-md', '--oas-color-text-primary']) {
+      expect(btnBlock, `oas-button 外壳必须复用 ${token}（与 shadow 内默认按钮同源）`).toContain(`var(${token})`)
+    }
   })
 })

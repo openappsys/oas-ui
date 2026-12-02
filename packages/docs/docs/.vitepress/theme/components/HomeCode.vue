@@ -27,7 +27,9 @@
           }}
         </p>
         <div class="hcode-bridges">
-          <a
+          <!-- 桥接卡用自有组件 oas-card（href 链接卡形态，应用尽用复审改判）：
+               外壳（描边/圆角/底色/锚点语义）由组件提供，hover 位移与辉光保留宿主类 -->
+          <oas-card
             v-for="b in bridges"
             :key="b.name"
             :href="b.link"
@@ -38,7 +40,7 @@
               <div class="hcode-bridge-nm">{{ b.name }}</div>
               <div class="hcode-bridge-ht">{{ b.hint }}</div>
             </div>
-          </a>
+          </oas-card>
         </div>
       </div>
       <div class="hcode-win home-reveal" :style="{ '--d': '0.15s' }">
@@ -219,16 +221,12 @@ const bridges = computed(() =>
 }
 .hcode-bridge {
   position: relative;
+  /* 外壳（描边/圆角/底色/锚点）由 oas-card 提供；宿主保留布局、hover 动效与辉光裁切 */
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 16px;
   border-radius: var(--oas-radius-lg);
-  background: var(--home-card-bg);
-  border: 1px solid var(--home-border);
-  transition: transform 0.18s var(--oas-ease-out), border-color 0.18s var(--oas-ease-out),
-    box-shadow 0.18s var(--oas-ease-out);
-  text-decoration: none;
+  transition: transform 0.18s var(--oas-ease-out), box-shadow 0.18s var(--oas-ease-out);
   overflow: hidden;
 }
 .hcode-bridge::after {
@@ -242,7 +240,6 @@ const bridges = computed(() =>
   pointer-events: none;
 }
 .hcode-bridge:hover {
-  border-color: color-mix(in srgb, var(--oas-color-primary) 45%, transparent);
   transform: translateY(-3px);
   box-shadow: 0 12px 28px -16px var(--home-glow);
 }
@@ -368,5 +365,13 @@ const bridges = computed(() =>
     grid-template-columns: 1fr;
     gap: 40px;
   }
+}
+</style>
+
+<!-- ::part 规则必须放非 scoped 块（scoped 会把 [data-v] 追加到伪元素后，产物非法） -->
+<style>
+/* 桥接卡紧凑内边距（oas-card 默认 body padding 偏大，对齐原手绘 16px） */
+.hcode-bridge::part(body) {
+  padding: var(--oas-space-4);
 }
 </style>

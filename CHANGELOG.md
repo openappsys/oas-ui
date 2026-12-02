@@ -82,6 +82,7 @@
 
 ### 文档
 
+- **docs：应用尽用复审二轮——DemoBlock 按钮与首页桥接卡迁移**：DemoBlock「查看代码/收起」切换钮与「复制」钮 → `oas-button`（`size="small"` / `variant="text"`，187 页每个 demo 块生效）；首页框架桥接卡 → `oas-card` 链接卡（`href` 锚点语义由组件承担，hover 位移/辉光保留宿主类）；`@oas-ui/theme/fallback.css` 补 `oas-button` 未升级退化壳（与 shadow 内默认按钮同源 token + `hidden` 态，全站按钮首帧不裸奔，含测试断言；borderless 断言由正则改 toContain——仓内 CSS 统一双引号）
 - **docs：语言提示条改 `oas-snackbar` 承载（应用尽用）**：全宽横条 + 整套 CLS 让位机制（predict 类 + `--vp-layout-top-height` + head 预测脚本）→ 覆盖式浮动提示丸——`direction="top"` + `duration="0"` 常驻 + `action-text` 切换 + `closable` 忽略 + 不透明 `bg-elevated`（规避同类浮层的透明难读问题）+ `role="status"` 内建播报；浮层不推挤布局天然零 CLS，让位机制整体删除；提示语与按钮文案改用**目标语言**书写（用户可能读不懂当前页语言）；homepage.spec 语言用例改写为 snackbar 形态（动作/关闭走 shadow part 真实点击 + 独立 context 防偏好串扰），misc.spec 选择器同步
 - **docs：首页五处手绘 UI 迁移到自有组件（应用尽用审计落地）**：代码窗 tab 条 → `oas-tabs`（键盘导航/aria 由组件承担，页签配色经 token 继承穿透 shadow 融入编辑器窗口）；OUTPUT 预览的假按钮（span 手绘）→ 真实 `oas-button`；使用场景卡 → `oas-card`（hover 位移与辉光保留在宿主类）；「为谁而生」与 hero 特性 pill → `oas-tag`（round/dot/filled）；首帧未注册时 tab 面板只显示首个（防六块叠出）；homepage.spec 同步改写（穿透 shadow 真实点击页签 + 升级等待）；语言提示条保留手写，迁移评估单列（demands T30）
 - **oas-address 定位收口 + 桌面地址表单配方页（zh/en）**：address 文档开篇补品类边界说明——本组件面向**移动端电商地址簿**（地址增删改查 + 区划联动 + 默认地址），数据契约全外置（`regions` 宿主注入、两级就传两级）；**桌面通用地址表单**（字段与业务表单深度耦合）指向配方，两处互链。`guide/recipes` 新增「桌面地址表单」节：`oas-form` + `oas-cascader` + `oas-input` 自组装两个可交互变体——(a) 两级区划（省 / 市、无邮箱）(b) 三级区划 + 邮箱 + 手机号格式校验；区划走单字段 cascader 路径（而非三个互锁 select），校验规则声明在 form 级 `rules`，手机号 / 邮箱以 `pattern` 手写（内置规则预设列为后续候选，本批不新增组件 API）；附宿主侧「路径 → 地址对象」落库代码（过 `check:md-code` 真编译）。纯文档批，组件源码与 API 零改动。
