@@ -26,6 +26,8 @@ jobs:
       - run: pnpm release:check:test
       # 三层文档边界门禁自测（索引行长度 / 状态三值 / 必带链接 / PRD 重名标题 / 版本段双向）
       - run: pnpm docs:test
+      # 新组件脚手架自测（spec 解析 + 骨架生成判定的红绿两侧）；秒级，防开发期工具静默损坏
+      - run: pnpm scaffold:check
       - run: pnpm test
       # 断言质量基线：新增无 expect / 无条件 skip / 固定等待膨胀会红灯
       # 阈值 = 历史债快照（2026-10-29 实测）：wait/weak 无余量、eventLen 保留余量（实测 96 / 阈值 105）；不得每批静默抬阈值
