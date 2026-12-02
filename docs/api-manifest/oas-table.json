@@ -466,7 +466,7 @@
     },
     {
       "name": "oas-expand",
-      "detail": "{ key, expanded }"
+      "detail": "{ key, expanded, lazy: true } | { key, expanded }"
     },
     {
       "name": "oas-export",

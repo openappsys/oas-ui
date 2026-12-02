@@ -254,19 +254,38 @@ tr.spacer td {
   text-align: center;
   color: var(--oas-color-text-secondary);
 }
-.loading .spin {
+.loading .spin,
+.lazy-loading .spin {
   display: inline-block;
   width: var(--oas-control-height-sm);
   height: var(--oas-control-height-sm);
   margin-inline-end: var(--oas-space-2);
   vertical-align: middle;
-  border: 2px solid var(--oas-color-border);
+  /* 底环：浅色用次要文字色（#71717a ≈4.7:1，白底下清晰可辨——border 档 #e4e4e7 ≈1.2:1 接近
+     不可见，复核批换 token）；暗色降一档用 border-strong（#71717a ≈3.7:1）——暗色下
+     text-secondary #c6c6ce 比 primary 活动弧更亮，环/弧主次反转（复审 M-2）。
+     @supports 真兜底：不支持 light-dark() 的环境保持上两行（双主题同档 text-secondary，
+     可用但暗色主次不优）；不用自定义属性中转（var() fallback 对「已定义但值非法」不生效，
+     且内部变量会被 API 扫描误发布——复审 ） */
+  border: 2px solid var(--oas-color-text-secondary);
   border-top-color: var(--oas-color-primary);
+  @supports (border-color: light-dark(red, blue)) {
+    border-color: light-dark(var(--oas-color-text-secondary), var(--oas-color-border-strong));
+    border-top-color: var(--oas-color-primary);
+  }
   border-radius: 50%;
   animation: oas-table-spin 0.8s linear infinite;
 }
 @keyframes oas-table-spin {
   to { transform: rotate(360deg); }
+}
+/* 树形懒加载占位行（client × hasChildren 待装载）：与全表 loading 同视觉语言
+   （spin + table.loading 文案 + 次要文字色），缩进由 JS 内联 padding-inline-start 写入
+   （随子层级；逻辑属性 RTL 正确镜像） */
+tr.lazy-row td.lazy-loading {
+  padding: var(--oas-space-2) var(--oas-space-6);
+  color: var(--oas-color-text-secondary);
+  font-size: var(--oas-font-size-sm);
 }
 .check-cell {
   width: 40px;

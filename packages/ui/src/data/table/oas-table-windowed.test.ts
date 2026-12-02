@@ -1296,10 +1296,12 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
         { name: '子1', age: 2, depth: 1 },
       ]),
     })
-    const events: Array<{ key: string; expanded: boolean }> = []
+    const events: Array<{ key: string; expanded: boolean; lazy?: boolean }> = []
     el.addEventListener('oas-expand', (e) => events.push((e as CustomEvent).detail))
     el.shadowRoot!.querySelector<HTMLElement>('button.toggle')!.click()
-    expect(events).toEqual([{ key: '父', expanded: true }])
+    // 树形懒加载起 detail 增加 lazy 标识（hasChildren 行未装载 → lazy: true）；
+    // 宿主控制通道语义不变：只上报意图，本地不写 expanded
+    expect(events).toEqual([{ key: '父', expanded: true, lazy: true }])
     expect(el.getAttribute('expanded'), 'windowed 树形下本地不改 expanded').toBeNull()
     expect(rowsOf(el).length, '行数不变（等宿主回填）').toBe(2)
   })

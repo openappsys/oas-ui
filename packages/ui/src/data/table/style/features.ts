@@ -106,7 +106,9 @@ td.editing .cell-editor-overlay::part(trigger) {
   white-space: nowrap;
 }
 th[data-editing-col='true'] {
-  color: var(--oas-color-primary);
+  /* ：编辑列表头文字用 -text 深色变体（浅色 primary #0b6cff on 表头底 4.15:1 < 4.5）；
+     下划线是装饰色（3:1 档）保持 primary。对照 notification/snackbar 同款修法 */
+  color: var(--oas-color-primary-text);
   box-shadow: inset 0 -2px 0 var(--oas-color-primary);
 }
 /* 可编辑单元格可感知线索：hover/focus-visible 淡底色 + text 光标 + 右上角铅笔图标。

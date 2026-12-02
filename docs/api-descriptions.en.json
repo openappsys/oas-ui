@@ -4930,7 +4930,7 @@
       "oas-check": "Checkbox selection change, `detail: { keys: string[] }`",
       "oas-edit": "Inline edit submitted (Enter / blur / operation column save), `detail: { rowIndex, key, column, value, oldValue, oldRawValue }` (`oldValue` is the pre-submit string value, `oldRawValue` keeps the original shape such as number / boolean / string[]); in controlled mode the component does not write back `data`",
       "oas-edit-cancel": "Inline edit cancelled (Esc / operation column cancel / empty submit restores), `detail: { rowIndex, key, column, value, oldValue, oldRawValue }` (`value` / `oldValue` are the original value; `oldRawValue` keeps the original shape)",
-      "oas-expand": "Row expand/collapse (tree child rows or expandable content rows), `detail: { key, expanded }`; when the visual protocol (visual-total + visual-start) is active this is host-channel only (the component does not modify expanded locally)",
+      "oas-expand": "Row expand/collapse (tree child rows or expandable content rows), `detail: { key, expanded, lazy? }`; `lazy: true` marks a lazy-load parent (`hasChildren: true` with children not yet loaded) — the host fetches and refills children on demand; when the visual protocol (visual-total + visual-start) or windowed tree is active this is host-channel only (the component does not modify expanded locally)",
       "oas-row-click": "Row click (also toggles selection when not checkable), `detail: { row, key }`",
       "oas-scroll": "Virtual scroll event (rAF throttled), `detail: { scrollTop, start, end }`",
       "oas-sort-change": "Sort change, `detail: { key, order: 'asc' | 'desc' | '' }`",

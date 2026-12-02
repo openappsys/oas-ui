@@ -11,6 +11,7 @@ import type { LocaleMessages } from '../types.js'
 export const dataMessages: Partial<LocaleMessages> = {
   'select.noMatch': '无匹配选项',
   'treeSelect.empty': '暂无数据',
+  'form.valueMissing': '该字段为必填项',
   'table.selectAll': '全选',
   'table.exportCsv': '导出 CSV',
   'table.exportExcel': '导出 Excel',
@@ -213,6 +214,9 @@ export const dataMessages: Partial<LocaleMessages> = {
   'diffViewer.removedLine': '删除行 {n}',
   'diffViewer.before': '修改前',
   'diffViewer.after': '修改后',
+  'schemaForm.minLength': '长度不能少于 {min} 个字符',
+  'schemaForm.maxLength': '长度不能超过 {max} 个字符',
+  'schemaForm.pattern': '格式不符合要求',
   'barrage.like': '点赞',
   'barrage.unlike': '取消点赞',
 }

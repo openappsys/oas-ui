@@ -45,8 +45,10 @@ export {
   matchesFilters,
   resolveSorts,
   compareRows,
+  sortRows,
   codePointCompare,
   columnTypeMap,
+  columnSorterMap,
   flattenLeaves,
   // server 分组协议（宿主分组行分区与按列聚合取值）
   partitionServerGroupRows,
@@ -60,6 +62,7 @@ export {
 export type {
   DataColumnType,
   DataColumn,
+  ColumnSorter,
   DisplayRootsInput,
   DisplayRootsResult,
   FilterValues,

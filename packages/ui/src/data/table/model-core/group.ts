@@ -6,7 +6,7 @@
  * ——本模块只接参数化的 `groupEmptyLabel`。零 DOM 依赖。
  */
 import { rowKeyValue } from './row-key.js'
-import { columnTypeMap, compareRows } from './sort.js'
+import { columnTypeMap, columnSorterMap, sortRows } from './sort.js'
 import type { DataColumn, FlatRow, SortState } from './types.js'
 
 /** `buildFlat` 的选项：排序状态 / 行键 / 分组字段 / 空值组文案 */
@@ -37,11 +37,13 @@ export function buildFlat(
   const rowKey = options.rowKey
   const groupBy = options.groupBy ?? ''
   const flat: FlatRow[] = []
+  // 一次 buildFlat 的排序走 sortRows：sorter 抛错整列降级 + 整体重跑（严格弱序保证）
   const sortTypeMap = sorts.length > 0 ? columnTypeMap(columns) : null
+  const sortSorterMap = sorts.length > 0 ? columnSorterMap(columns) : null
   const walk = (nodes: Array<Record<string, unknown>>, depth: number, parent?: string): void => {
     const list = [...nodes]
     if (sorts.length > 0) {
-      list.sort((a, b) => compareRows(a, b, sorts, sortTypeMap!))
+      sortRows(list, sorts, sortTypeMap!, sortSorterMap ?? undefined)
     }
     for (const row of list) {
       flat.push({ row, depth, parent, kind: 'data' })

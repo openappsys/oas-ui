@@ -33,6 +33,7 @@ import {
   type TablePluginHostApi,
   type TablePluginProps,
   type TableCellContextDetail,
+  type TableValidationRule,
 } from './oas-table.js'
 import { createColumnSettingsController } from './oas-table-column-settings.js'
 import { registerTableCapability, registeredTableCapabilities, hasTableCapability } from './oas-table-capability.js'
@@ -101,4 +102,5 @@ export {
   type TablePluginHostApi,
   type TablePluginProps,
   type TableCellContextDetail,
+  type TableValidationRule,
 }
