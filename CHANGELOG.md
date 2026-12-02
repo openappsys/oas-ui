@@ -81,6 +81,7 @@
 
 ### 文档
 
+- **docs：首页五处手绘 UI 迁移到自有组件（应用尽用审计落地）**：代码窗 tab 条 → `oas-tabs`（键盘导航/aria 由组件承担，页签配色经 token 继承穿透 shadow 融入编辑器窗口）；OUTPUT 预览的假按钮（span 手绘）→ 真实 `oas-button`；使用场景卡 → `oas-card`（hover 位移与辉光保留在宿主类）；「为谁而生」与 hero 特性 pill → `oas-tag`（round/dot/filled）；首帧未注册时 tab 面板只显示首个（防六块叠出）；homepage.spec 同步改写（穿透 shadow 真实点击页签 + 升级等待）；语言提示条保留手写，迁移评估单列（demands T30）
 - **oas-address 定位收口 + 桌面地址表单配方页（zh/en）**：address 文档开篇补品类边界说明——本组件面向**移动端电商地址簿**（地址增删改查 + 区划联动 + 默认地址），数据契约全外置（`regions` 宿主注入、两级就传两级）；**桌面通用地址表单**（字段与业务表单深度耦合）指向配方，两处互链。`guide/recipes` 新增「桌面地址表单」节：`oas-form` + `oas-cascader` + `oas-input` 自组装两个可交互变体——(a) 两级区划（省 / 市、无邮箱）(b) 三级区划 + 邮箱 + 手机号格式校验；区划走单字段 cascader 路径（而非三个互锁 select），校验规则声明在 form 级 `rules`，手机号 / 邮箱以 `pattern` 手写（内置规则预设列为后续候选，本批不新增组件 API）；附宿主侧「路径 → 地址对象」落库代码（过 `check:md-code` 真编译）。纯文档批，组件源码与 API 零改动。
 
 ## [2.6.9] - 2026-11-26

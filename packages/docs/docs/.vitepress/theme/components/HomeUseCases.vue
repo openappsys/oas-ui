@@ -13,7 +13,9 @@
         </p>
       </header>
       <div class="hc-cases">
-        <div
+        <!-- 场景卡外壳用自有组件 oas-card（issue #2 应用尽用审计）：描边/圆角/底色由组件提供，
+             hover 位移与辉光伪元素保留在宿主类上 -->
+        <oas-card
           v-for="(c, i) in cases"
           :key="c.icon + i"
           class="hc-case home-reveal"
@@ -23,12 +25,13 @@
           <span class="hc-ic" v-html="c.icon"></span>
           <h3 class="hc-case-title">{{ c.title }}</h3>
           <p class="hc-case-desc">{{ c.desc }}</p>
-        </div>
+        </oas-card>
       </div>
       <div class="hc-who home-reveal" :style="{ '--d': '0.2s' }">
         <span class="hc-who-label">{{ isEn ? 'MADE FOR' : '为谁而生' }}</span>
         <div class="hc-who-pills">
-          <span v-for="w in who" :key="w" class="hc-who-pill">{{ w }}</span>
+          <!-- 人群 pill 用自有组件 oas-tag（圆角描边小标签） -->
+          <oas-tag v-for="w in who" :key="w" round variant="outlined" class="hc-who-pill">{{ w }}</oas-tag>
         </div>
       </div>
     </div>
@@ -71,7 +74,7 @@ const cases = computed(() => [
     title: isEn.value ? 'Zero build, instant use' : '零构建，立刻用',
     desc: isEn.value
       ? 'One CDN script and <oas-button> just works — no node, no bundler required.'
-      : '一行 CDN script 引入，&lt;oas-button&gt; 直接可用——不需要 node、不需要打包器。',
+      : '一行 CDN script 引入，<oas-button> 直接可用——不需要 node、不需要打包器。',
   },
 ])
 
@@ -153,12 +156,12 @@ const who = computed(() =>
 }
 .hc-case {
   position: relative;
-  padding: var(--oas-space-5);
-  background: var(--home-card-bg);
-  border: 1px solid var(--home-border);
+  /* 外壳（描边/圆角/底色）由 oas-card 提供；宿主保留定位与 hover 动效，圆角供辉光伪元素裁切 */
   border-radius: var(--oas-radius-lg);
+  overflow: hidden;
   transition: transform 0.22s var(--oas-ease-out), border-color 0.22s var(--oas-ease-out);
 }
+
 .hc-case::before {
   content: '';
   position: absolute;
@@ -236,18 +239,9 @@ const who = computed(() =>
   gap: 10px;
   flex-wrap: wrap;
 }
+/* pill 视觉由 oas-tag 提供（round + outlined）；hover 描边高亮经 --oas-tag-color 穿透 */
 .hc-who-pill {
-  font-size: 13px;
-  color: var(--oas-color-text-secondary);
-  border: 1px solid var(--home-border);
-  border-radius: 999px;
-  padding: 7px 16px;
-  background: var(--home-card-bg);
   transition: border-color 0.18s var(--oas-ease-out), color 0.18s var(--oas-ease-out);
-}
-.hc-who-pill:hover {
-  border-color: color-mix(in srgb, var(--oas-color-primary) 50%, transparent);
-  color: var(--oas-color-text-primary);
 }
 
 @media (max-width: 900px) {
@@ -259,5 +253,12 @@ const who = computed(() =>
   .hc-cases {
     grid-template-columns: 1fr;
   }
+}
+</style>
+
+<!-- ::part 规则必须放非 scoped 块（scoped 会把 [data-v] 追加到伪元素后，产物非法） -->
+<style>
+.hc-case::part(body) {
+  padding: var(--oas-space-5);
 }
 </style>
