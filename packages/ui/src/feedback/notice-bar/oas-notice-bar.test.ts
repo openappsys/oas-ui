@@ -471,6 +471,20 @@ describe('OASNoticeBar', () => {
     }
   })
 
+  it('variant/size 缺省（无属性）不告警——空串是默认路径不是非法值（CI ssr-dsd 零告警门禁实抓回归）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      // 缺省挂载：无 variant/size 属性（现网全部既有 notice-bar 的形态）
+      mount()
+      expect(warn, '缺省 variant/size 不得 devWarn').not.toHaveBeenCalled()
+      // 显式合法值也不告警
+      mount({ variant: 'solid', size: 'sm' })
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('variant solid：四档 type 各自 on-color token（样式表引用 text-on-* token，零硬编码色值）', () => {
     const el = mount({ variant: 'solid' })
     const css = styleText(el)
