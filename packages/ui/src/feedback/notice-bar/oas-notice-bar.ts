@@ -87,6 +87,9 @@ const warnedVariants = new Set<string>()
 
 /** 非法 variant 归一化：回落 tint 并在 dev 下 console.warn 一次（同值去重，与 alert 同口径） */
 function resolveVariant(raw: string): NoticeBarVariant {
+  // 缺省（无属性，getAttr 回 ''）是默认路径不是非法值——静默回落，不得告警
+  //（曾把 '' 当非法值 devWarn，全站缺省 notice-bar 升级即刷 console，CI ssr-dsd 零告警门禁实抓）
+  if (raw === '') return 'tint'
   if ((VALID_VARIANTS as readonly string[]).includes(raw)) return raw as NoticeBarVariant
   if (!warnedVariants.has(raw)) {
     warnedVariants.add(raw)
@@ -104,6 +107,8 @@ type NoticeBarSize = (typeof NOTICE_BAR_SIZES)[number]
 const warnedSizes = new Set<string>()
 
 function resolveSize(raw: string): NoticeBarSize {
+  // 缺省（无属性，getAttr 回 ''）是默认路径不是非法值——静默回落，不得告警（同 resolveVariant 的教训）
+  if (raw === '') return 'medium'
   const { value, isValid } = normalizeSizeStrict(raw, NOTICE_BAR_SIZES, 'medium')
   if (!isValid && !warnedSizes.has(raw)) {
     warnedSizes.add(raw)
