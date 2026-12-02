@@ -515,6 +515,9 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
         const body = demo.locator('.demo-block__body').first()
         const trigger = body.locator(TRIGGER_SELECTOR).first()
         if (!(await trigger.isVisible().catch(() => false))) continue
+        // hostTag 必须在点击前读：chips-input 等 demo 点击后重渲染会替换触发器节点，
+        // 点击后 evaluate 会空等附着直至超时（分片实测 180s 挂死）
+        const hostTag = await trigger.evaluate((el) => el.tagName.toLowerCase()).catch(() => '')
         // 点击失败不静默吞（review M1）：计数落盘 info 字段——swipe-cell 这类手势型 demo
         // 的遮挡属测量局限（非 a11y 缺陷），不判红；真缺陷仍由成功点击后的扫描把关
         const clicked = await trigger.click({ timeout: 3000 }).then(
@@ -523,7 +526,6 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
         )
         if (!clicked) clickFailures.push(`demo#${i}`)
         // input 型浮层（auto-complete 只在输入时展开）：补一次键入让下拉/过滤态进入扫描域
-        const hostTag = await trigger.evaluate((el) => el.tagName.toLowerCase())
         if (hostTag === 'oas-auto-complete') {
           await p.keyboard.type('1')
           await waitForStableDom(p)
