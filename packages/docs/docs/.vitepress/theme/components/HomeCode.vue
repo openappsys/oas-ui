@@ -42,23 +42,19 @@
         </div>
       </div>
       <div class="hcode-win home-reveal" :style="{ '--d': '0.15s' }">
-        <div class="hcode-tabs">
-          <span
-            v-for="t in tabs"
-            :key="t.key"
-            class="hcode-tab"
-            :class="{ on: active === t.key }"
-            @click="active = t.key"
-          >
-            {{ t.label }}
-          </span>
-          <span class="hcode-file">oas-button</span>
-        </div>
-        <pre class="hcode-pre" v-html="snippetHtml"></pre>
+        <!-- tab 条用自有组件 oas-tabs（type=card 编辑器页签形态）：键盘导航/aria 由组件承担，
+             视觉经 ::part 融入编辑器窗口（issue #2 应用尽用审计） -->
+        <oas-tabs class="hcode-tabs" :active="active" @oas-change="onTabChange">
+          <oas-tab-panel v-for="t in tabs" :key="t.key" :label="t.label" :value="t.key">
+            <pre class="hcode-pre" v-html="snippets[t.key]"></pre>
+          </oas-tab-panel>
+          <span slot="actions" class="hcode-file">oas-button</span>
+        </oas-tabs>
         <div class="hcode-out">
           <span class="hcode-out-lbl">OUTPUT ▸</span>
-          <span class="hcode-render">{{ btn }}</span>
-          <span class="hcode-render ghost">{{ isEn ? 'Secondary' : '次要' }}</span>
+          <!-- 输出预览渲染真实组件（不再用 span 手绘假按钮） -->
+          <oas-button type="primary" size="small">{{ btn }}</oas-button>
+          <oas-button size="small">{{ isEn ? 'Secondary' : '次要' }}</oas-button>
           <span class="hcode-ok">✓ {{ isEn ? 'one component, everywhere' : '一套组件，处处可用' }}</span>
         </div>
       </div>
@@ -102,7 +98,9 @@ const snippets = computed<Record<string, string>>(() => {
   }
 })
 
-const snippetHtml = computed(() => snippets.value[active.value])
+function onTabChange(e: CustomEvent<{ value: string }>): void {
+  active.value = e.detail.value
+}
 
 const bridges = computed(() =>
   isEn.value
@@ -287,32 +285,22 @@ const bridges = computed(() =>
   background: var(--home-code-bg);
   box-shadow: 0 34px 80px -28px rgba(0, 0, 0, 0.65);
 }
+/* oas-tabs 融入编辑器窗口：host 承载页签条底色与等宽字体；
+   页签配色走 token 继承穿透 shadow（::part 后接属性/类选择器会被 lightningcss 拒绝，
+   且 shadow 内规则优先级高于外部 ::part——token 是唯一可靠通道） */
 .hcode-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 14px 0 14px;
+  padding: 10px 14px 0;
   background: #161b22;
-}
-.hcode-tab {
   font-family: var(--oas-font-family-mono, ui-monospace, Consolas, monospace);
-  font-size: 11.5px;
-  color: #8b949e;
-  padding: 6px 14px;
-  cursor: pointer;
-  user-select: none;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: 7px 7px 0 0;
-  transition: color 0.15s var(--oas-ease-out);
+  --oas-font-size-md: 11.5px;
+  --oas-color-primary: #79c0ff;
+  --oas-tabs-indicator-color: #79c0ff;
+  --oas-color-text-secondary: #8b949e;
+  --oas-color-bg-hover: #1c2128;
 }
-.hcode-tab:hover {
-  color: #e6edf3;
-}
-.hcode-tab.on {
-  color: #79c0ff;
-  background: var(--home-code-bg);
-  border-color: var(--home-code-border);
+/* oas-tabs 未注册（首帧）时只显示首面板，避免六个代码块全部叠出；注册后由组件接管显隐 */
+.hcode-tabs:not(:defined) oas-tab-panel:not(:first-of-type) {
+  display: none;
 }
 .hcode-file {
   margin-left: auto;
@@ -323,7 +311,8 @@ const bridges = computed(() =>
 }
 .hcode-pre {
   margin: 0;
-  padding: 22px 24px;
+  /* 上内边距 6px + 组件面板 padding-top（--oas-space-4 ≈16px）≈ 原 22px */
+  padding: 6px 24px 22px;
   min-height: 168px;
   font-family: var(--oas-font-family-mono, ui-monospace, Consolas, monospace);
   font-size: 13px;
@@ -366,22 +355,6 @@ const bridges = computed(() =>
   font-size: 11px;
   color: #8b949e;
   letter-spacing: 0.1em;
-}
-.hcode-render {
-  height: 32px;
-  padding: 0 16px;
-  border-radius: 6px;
-  background: var(--oas-color-primary);
-  color: var(--oas-color-text-on-primary);
-  font-size: 13px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-}
-.hcode-render.ghost {
-  background: transparent;
-  border: 1px solid var(--home-code-border);
-  color: #8b949e;
 }
 .hcode-ok {
   margin-left: auto;
