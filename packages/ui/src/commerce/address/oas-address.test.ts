@@ -608,6 +608,29 @@ describe('OASAddress', () => {
     return last
   }
 
+  it('级联 select 外观契约：每个 select 都有同源 chevron 覆盖层（与 oas-select 箭头一致，issue #2 复核）', () => {
+    const el = mount({ regions: REGIONS_4 })
+    const wraps = [...el.shadowRoot!.querySelectorAll('.selects .select-wrap')]
+    expect(wraps.length, '每个级联下拉一个包装（网格项）').toBe(4)
+    for (const wrap of wraps) {
+      const sel = wrap.querySelector('select.select')
+      const chevron = wrap.querySelector('svg.select-chevron')
+      expect(sel, '包装内有原生 select').toBeInstanceOf(HTMLSelectElement)
+      expect(chevron, 'select 旁有 chevron 覆盖层').toBeInstanceOf(SVGElement)
+      expect(chevron!.getAttribute('aria-hidden'), 'chevron 装饰性（可访问名由 select aria-label 承担）').toBe('true')
+      expect(chevron!.getAttribute('viewBox'), '与 icons 包 chevron-down 同几何').toBe('0 0 16 16')
+      expect(chevron!.innerHTML, 'path 与 icons 包同源').toContain('stroke="currentColor"')
+    }
+    // 深度重建路径（DOM 差量重建）同样带 chevron——改 regions 深度触发重建
+    el.setAttribute('regions', JSON.stringify([{ name: '浙江省', children: [{ name: '杭州市' }] }]))
+    const rebuilt = [...el.shadowRoot!.querySelectorAll('.selects .select-wrap')]
+    expect(rebuilt.length, '重建后 2 级').toBe(2)
+    expect(
+      rebuilt.every((w) => w.querySelector('svg.select-chevron') !== null),
+      '重建路径每个 select 仍带 chevron',
+    ).toBe(true)
+  })
+
   it('4 级区划：渲染 4 个级联 select，逐级选择后 regionPath 四级完整、旧三 key=前三级', () => {
     const el = mount({ regions: REGIONS_4 })
     expect(el.shadowRoot!.querySelectorAll('.selects .select').length, '数据深度 4 → 4 个下拉').toBe(4)
