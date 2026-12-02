@@ -275,3 +275,37 @@ test('address 4 级区划（N 级扩展）：真实逐级选择 → regionPath �
   expect(result.last.district, '旧 key = 第 3 级（不含第 4 级）').toBe('西湖区')
   expect(result.fourthLabel, '第 4 级可访问名称走 i18n 插值').toContain('第 4 级')
 })
+
+// issue #2 复核：级联下拉箭头曾与 oas-select 不一致（原生 select 默认箭头位置/形态各浏览器漂移）——
+// 固化为几何契约：原生箭头关闭 + 同源 chevron 覆盖层与 oas-select 触发器箭头同位（右缘 ≈ 边框内 9~10px、垂直居中）
+test('address 级联下拉箭头：与 oas-select 触发器箭头几何一致', async ({ page }) => {
+  await page.goto('/components/address.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-address')
+  const geom = await page.evaluate(() => {
+    const addr = document.querySelector('oas-address')!
+    const wrap = addr.shadowRoot!.querySelector('.select-wrap')!
+    const sel = wrap.querySelector<HTMLElement>('select.select')!
+    const chev = wrap.querySelector<SVGElement>('svg.select-chevron')!
+    const sr = sel.getBoundingClientRect()
+    const cr = chev.getBoundingClientRect()
+    return {
+      appearance: getComputedStyle(sel).appearance,
+      chevCount: addr.shadowRoot!.querySelectorAll('svg.select-chevron').length,
+      selectCount: addr.shadowRoot!.querySelectorAll('.selects .select').length,
+      chevW: Math.round(cr.width),
+      rightGap: Math.round(sr.right - cr.right),
+      centerDelta: Math.abs(sr.top + sr.height / 2 - (cr.top + cr.height / 2)),
+      ariaHidden: chev.getAttribute('aria-hidden'),
+    }
+  })
+  expect(geom.appearance, '原生箭头关闭').toBe('none')
+  expect(geom.chevCount, '每个级联下拉一个 chevron').toBe(geom.selectCount)
+  expect(geom.chevW, 'chevron 12px（与 oas-select 同尺寸）').toBe(12)
+  expect(
+    geom.rightGap,
+    '箭头右缘距 select 右缘 9~10px（space-3 - 3px 视觉补偿，与 oas-select 同口径）',
+  ).toBeGreaterThanOrEqual(9)
+  expect(geom.rightGap).toBeLessThanOrEqual(10)
+  expect(geom.centerDelta, '箭头垂直居中（≤1px 取整误差）').toBeLessThanOrEqual(1)
+  expect(geom.ariaHidden, '装饰性（可访问名由 select aria-label 承担）').toBe('true')
+})

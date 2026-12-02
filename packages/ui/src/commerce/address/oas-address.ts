@@ -2,6 +2,9 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { regionDepthOf } from './region-depth.js'
+// 下拉箭头 path 与 icons 包同源（与 oas-select 同一几何来源，消除跨组件外观漂移——issue #2 复核：
+// 原生 select 默认箭头位置/形态与 oas-select 自定义 chevron 不一致）
+import { chevronDownPath } from '@oas-ui/icons/icons/chevron-down'
 
 /** 区划节点（宿主注入契约：children 递归，组件最多取 MAX_REGION_DEPTH 级，超出截断并 devWarn 一次） */
 export interface AddressRegion {
@@ -106,6 +109,32 @@ const STYLE = `
   font-family: inherit;
   font-size: var(--oas-font-size-md);
   line-height: 1.5;
+}
+/* 级联下拉与 oas-select 外观对齐：原生箭头位置/形态各浏览器不一且与组件库 chevron 不一致——
+   关原生箭头，用同源 chevron 覆盖层（几何与 oas-select 的 .chevron 逐值对应） */
+.select {
+  appearance: none;
+  /* 尾部留出 chevron 位（12px 图标 + 与 oas-select 相同的 -3px 视觉补偿），文字不压图标 */
+  padding-inline-end: calc(var(--oas-space-3) + 12px);
+}
+.select-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.select-chevron {
+  position: absolute;
+  inset-inline-end: var(--oas-space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  /* viewBox 留白补偿（与 oas-select 同一几何推导）：笔画到边框 ≈ 12px，与左侧文字内距对称 */
+  margin-inline-end: -3px;
+  pointer-events: none;
+  color: var(--oas-color-text-primary);
+}
+:host([disabled]) .select-chevron,
+:host([readonly]) .select-chevron {
+  color: var(--oas-color-text-disabled);
 }
 .input::placeholder {
   color: var(--oas-color-text-placeholder);
@@ -538,7 +567,7 @@ export class OASAddress extends OASElement {
     for (let i = 0; i < depth; i++) {
       const level = i + 1
       const meta = regionSelectMeta(level)
-      out += `<select class="${meta.cls}" part="${meta.part}" aria-label="${this.regionAriaLabel(level)}"></select>`
+      out += `<span class="select-wrap"><select class="${meta.cls}" part="${meta.part}" aria-label="${this.regionAriaLabel(level)}"></select><svg class="select-chevron" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${chevronDownPath}</svg></span>`
     }
     return out
   }
@@ -979,7 +1008,20 @@ export class OASAddress extends OASElement {
         sel.setAttribute('part', meta.part)
         sel.setAttribute('aria-label', this.regionAriaLabel(i + 1))
         sel.addEventListener('change', () => this.onRegionChange(i))
-        container.appendChild(sel)
+        // 与模板路径同构：select + 同源 chevron 覆盖层（原生箭头已 appearance:none 关闭）
+        const wrap = document.createElement('span')
+        wrap.className = 'select-wrap'
+        wrap.appendChild(sel)
+        const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        chevron.setAttribute('class', 'select-chevron')
+        chevron.setAttribute('width', '12')
+        chevron.setAttribute('height', '12')
+        chevron.setAttribute('viewBox', '0 0 16 16')
+        chevron.setAttribute('aria-hidden', 'true')
+        chevron.setAttribute('focusable', 'false')
+        chevron.innerHTML = chevronDownPath
+        wrap.appendChild(chevron)
+        container.appendChild(wrap)
         this.regionSelects.push(sel)
       }
     }
