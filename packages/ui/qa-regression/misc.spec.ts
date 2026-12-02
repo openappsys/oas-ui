@@ -61,9 +61,9 @@ test('硬隐私模式（storage 禁用）：横幅静默不出现、切换器可
   await p.goto('/guide/getting-started', { waitUntil: 'domcontentloaded' })
   // 页面本身正常渲染（不受语言层影响）
   await expect(p.locator('.vp-doc h1').first()).toBeVisible({ timeout: 15000 })
-  // 横幅静默不出现（v-if 移除节点）
-  await expect(p.locator('.oas-lang-hint')).toHaveCount(0)
-  // 预测让位类无残留（head 脚本在异常路径不添加；LangHint 对账撤除）
+  // 提示丸静默不出现（visible=false → v-if 移除节点）
+  await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
+  // 已删除的预测让位类不得复活（提示丸改覆盖式浮层后该机制已移除）
   expect(await p.evaluate(() => document.documentElement.classList.contains('oas-lang-hint-predict'))).toBe(false)
   // 切换器可用：点击跳对应英文页（偏好写入静默失败，导航不受影响）
   await expect(p.locator('.oas-locale-switch')).toBeVisible()
