@@ -74,6 +74,8 @@ description: 输入即推荐：值是自由文本（浏览器地址栏 / datalis
 
 设置 `virtual` 后建议面板只渲染可视窗口（复用 `oas-virtual-list` 的窗口计算，首尾 padding 撑起滚动高度），千级建议滚动流畅、面板高度恒定；`item-height` 可调定高（默认 `36`）。键盘 `↑`/`↓` 导航时窗口自动跟随高亮项，`aria-activedescendant` 保持指向可见项；带 `group` 的选项自动回退全量渲染（同 `oas-select` 契约）。
 
+**虚拟模式的读屏通道**：焦点必须留在输入框（打字语义），`aria-activedescendant` 跨 shadow 时读屏软件解析不到——活动项变更改经面板内视觉隐藏 live region 播报「选项文本，N 之 M」；展开即播报当前高亮项（每展开周期一次，异步建议到达后补播）。
+
 ## 自定义选项渲染
 
 <DemoBlock title="自定义选项（oas-option-render 事件）">

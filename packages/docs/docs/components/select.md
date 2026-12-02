@@ -326,6 +326,8 @@ description: 下拉选择器，支持单选、多选、分组、可清空、远�
 
 设置 `virtual` 后仅渲染可视窗口（复用 `oas-virtual-list` 的窗口计算，首尾 padding 撑起滚动高度），万级选项滚动流畅；`item-height` 可调定高（默认 `36`）。键盘 `↑`/`↓` 导航时窗口自动跟随高亮项，`aria-activedescendant` 保持指向可见项；带 `group` 的选项自动回退全量渲染。
 
+**虚拟模式的读屏通道**（`aria-activedescendant` 跨 shadow 时读屏软件解析不到，组件按形态提供双通道）：非 `searchable` 时活动项变更把**真实焦点**移入选项行（行上 `↑`/`↓`/`Enter`/`Esc`/`Tab` 全键盘流，关闭/选中后焦点回触发器，滚动重建后焦点自动落回活动行）；`searchable` 时焦点留在搜索框，活动项改经面板内视觉隐藏 live region 播报「选项文本，N 之 M」。展开即聚焦/播报当前高亮项（每展开周期一次）。
+
 ## 下拉高度定制
 
 <DemoBlock title="下拉高度（--oas-select-dropdown-height）">

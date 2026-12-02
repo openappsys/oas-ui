@@ -105,6 +105,8 @@ The `open` attribute is the controlled open state (internal interactions write i
 
 With `virtual`, only the visible window renders (reusing `oas-virtual-list` window computation) — 10k options scroll smoothly; `item-height` adjusts the fixed height (default `36`). Keyboard `↑`/`↓` navigation auto-follows the highlighted item and `aria-activedescendant` keeps pointing at a visible item; options with `group` automatically fall back to full rendering.
 
+**Screen-reader channel in virtual mode**: focus must stay in the input (typing semantics), and `aria-activedescendant` cannot be resolved by assistive tech across shadow boundaries — active-item changes are announced via a visually hidden live region inside the panel ("option label, N of M"); opening the panel announces the current highlighted item (once per open cycle, with a follow-up announcement when async options arrive).
+
 ## Filtering & Blur Boundaries
 
 <DemoBlock title="Input filtering + blur fallback">

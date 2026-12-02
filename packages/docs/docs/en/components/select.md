@@ -326,6 +326,8 @@ Listen to `oas-option-render` (each option row) and `oas-tag-render` (multi-sele
 
 With `virtual` set, only the visible window is rendered (reusing the `oas-virtual-list` window math; leading/trailing padding carries the scroll height) — 10k options scroll smoothly. `item-height` tunes the fixed row height (default `36`). Keyboard `↑`/`↓` scrolling follows the highlighted item and `aria-activedescendant` keeps pointing at a visible row; options with a `group` field fall back to full rendering.
 
+**Screen-reader channel in virtual mode** (`aria-activedescendant` cannot be resolved by assistive tech across shadow boundaries, so the component provides two form-specific channels): without `searchable`, the active-item change moves **real focus** into the option row (full keyboard flow on rows — `↑`/`↓`/`Enter`/`Esc`/`Tab`; focus returns to the trigger on close/select and lands back on the active row after scroll rebuilds); with `searchable`, focus stays in the search box and the active item is announced via a visually hidden live region inside the panel ("option label, N of M"). Opening the panel focuses/announces the current highlighted item (once per open cycle).
+
 ## Dropdown Height
 
 <DemoBlock title="Dropdown height (--oas-select-dropdown-height)">

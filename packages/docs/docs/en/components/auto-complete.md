@@ -74,6 +74,8 @@ Options with a `group` field render group titles (not selectable) with indented 
 
 With `virtual`, the suggestion panel renders only the visible window (reusing `oas-virtual-list` window math with top/bottom padding holding the scroll height) — thousands of suggestions scroll smoothly and the panel height stays constant; `item-height` tunes the fixed row height (default `36`). While navigating with `↑`/`↓` the window follows the highlighted item and `aria-activedescendant` keeps pointing at a visible row; options with `group` automatically fall back to full rendering (same contract as `oas-select`).
 
+**Screen-reader channel in virtual mode**: focus must stay in the input (typing semantics), and `aria-activedescendant` cannot be resolved by assistive tech across shadow boundaries — active-item changes are announced via a visually hidden live region inside the panel ("option label, N of M"); opening the panel announces the current highlighted item (once per open cycle, with a follow-up announcement when async suggestions arrive).
+
 ## Custom Option Rendering
 
 <DemoBlock title="Custom option (oas-option-render event)">

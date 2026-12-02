@@ -105,6 +105,8 @@ description: 输入框即控件的可过滤单选组合框：常显可编辑的�
 
 设置 `virtual` 后仅渲染可视窗口（复用 `oas-virtual-list` 的窗口计算），万级选项滚动流畅；`item-height` 可调定高（默认 `36`）。键盘 `↑`/`↓` 导航时窗口自动跟随高亮项，`aria-activedescendant` 保持指向可见项；带 `group` 的选项自动回退全量渲染。
 
+**虚拟模式的读屏通道**：焦点必须留在输入框（打字语义），`aria-activedescendant` 跨 shadow 时读屏软件解析不到——活动项变更改经面板内视觉隐藏 live region 播报「选项文本，N 之 M」；展开即播报当前高亮项（每展开周期一次，异步选项到达后补播）。
+
 ## 过滤与关闭边界
 
 <DemoBlock title="输入过滤 + 失焦回退">
