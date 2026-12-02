@@ -326,11 +326,10 @@ export default defineConfig({
     ['meta', { name: 'robots', content: 'max-image-preview:large' }],
     // 语言偏好跳转（仅对显式保存过偏好的回访用户）：localStorage oas-lang=en 时中文 root 与中文
     // 深链跳对应英文页。爬虫没有 localStorage，永远看到 URL 所标示的语言；不做任何基于
-    // navigator.language 的自动跳转——语言推荐走 hreflang + 可见的 LangHint 提示条，URL 即真源。
+    // navigator.language 的自动跳转——语言推荐走 hreflang + 可见的 LangHint 提示丸，URL 即真源。
     // 已带 /en/ 前缀的路径视为显式英文，永不回弹。location.replace 不产生历史记录；
     // 脚本内联在 head 尽早执行（减少语言闪烁）。
-    // 第二段职责：绘制前按与 LangHint.evaluate() 完全相同的规则预置 oas-lang-hint-predict 类，
-    // 让框架提前为提示条让位 36px（消 CLS）；LangHint 挂载后对账撤除（局部存储竞态时自愈）。
+    // 注：旧「提示条让位预测类」已删除——提示丸改 oas-snackbar 覆盖式浮层后不推挤布局，无需让位。
     [
       'script',
       {},
@@ -340,14 +339,6 @@ export default defineConfig({
     var onEn = path === '/en' || path === '/en/' || path.indexOf('/en/') === 0
     var pref = localStorage.getItem('oas-lang')
     if (pref === 'en' && !onEn) location.replace('/en' + path + location.search + location.hash)
-    if (pref == null && !localStorage.getItem('oas-lang-hint-dismissed')) {
-      var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]
-      var hasZh = false
-      for (var i = 0; i < ls.length; i++) {
-        if (ls[i] && ls[i].toLowerCase().indexOf('zh') === 0) hasZh = true
-      }
-      if (onEn ? hasZh : !hasZh) document.documentElement.classList.add('oas-lang-hint-predict')
-    }
   } catch (e) {}
 })()`,
     ] as [string, Record<string, string>, string],

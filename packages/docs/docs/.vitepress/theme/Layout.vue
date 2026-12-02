@@ -1,6 +1,6 @@
 <template>
   <DefaultTheme.Layout>
-    <!-- 语言提示条：固定置顶，框架经 --vp-layout-top-height 让位（VPNav/VPContent/VPSidebar 均消费） -->
+    <!-- 语言提示丸：oas-snackbar 覆盖式浮层（fixed 顶部居中），不推挤布局、无需让位 -->
     <template #layout-top><LangHint /></template>
     <!-- 桌面/移动导航栏分段语言切换（中 / EN，移动端紧凑同款）；汉堡菜单内默认语言入口保留为补充 -->
     <template #nav-bar-content-after><LocaleSwitch /></template>

@@ -197,7 +197,21 @@ test.describe('官网首页（重设计版）', () => {
   // SEO 决策（2026-11）：不做任何基于浏览器语言的自动跳转——语言推荐走 hreflang + LangHint 提示条，
   // URL 即真源（爬虫/用户/外链看到一致内容）。en 首访根路径留在中文首页，但应看到英文提示条；
   // 中文深链是显式内容地址，不做浏览器语言猜测；zh 浏览器根路径自然留在中文。
-  test('无自动跳转：en 首访根路径留在中文首页并看到语言提示条，深链不自动', async ({ browser }) => {
+  test('无自动跳转：en 首访根路径留在中文首页并看到语言提示丸，深链不自动', async ({ browser }) => {
+    // 段一（独立 context）：深链不自动跳 + 提示丸动作指同页英文版。
+    // 点动作会写偏好——若与段二同 context，head 跳转脚本会把后续导航重定向走（实踩）
+    const ctxDeep = await browser.newContext({ locale: 'en-US' })
+    const deep = await ctxDeep.newPage()
+    await deep.goto('/components/button.html', { waitUntil: 'domcontentloaded' })
+    await expect.poll(() => deep.evaluate(() => document.documentElement.lang), { timeout: 15000 }).toBe('zh-CN')
+    expect(new URL(deep.url()).pathname, 'en 浏览器无偏好访问中文深链不应自动跳').toBe('/components/button.html')
+    const deepHint = deep.locator('oas-snackbar[group="lang-hint"]')
+    await expect(deepHint).toBeAttached()
+    await deepHint.locator('[part="action"]').click()
+    await expect.poll(() => new URL(deep.url()).pathname, { timeout: 15000 }).toBe('/en/components/button')
+    await ctxDeep.close()
+
+    // 段二（独立 context）：根路径原样保留 + 提示丸出现本身不写偏好
     const ctx = await browser.newContext({ locale: 'en-US' })
     const p = await ctx.newPage()
     await p.goto('/?from=landing#a11y', { waitUntil: 'domcontentloaded' })
@@ -206,20 +220,12 @@ test.describe('官网首页（重设计版）', () => {
     expect(new URL(p.url()).search).toBe('?from=landing')
     expect(new URL(p.url()).hash).toBe('#a11y')
     await expect(p.locator('.home-hero .hh-title')).toContainText('框架无关的', { timeout: 15000 })
-    // 提示条替代跳转：英文文案，链接指向英文首页
-    const hint = p.locator('.oas-lang-hint')
-    await expect(hint).toBeVisible()
-    await expect(hint).toContainText('available in English')
-    await expect(hint.locator('.oas-lang-hint-link')).toHaveAttribute('href', '/en/')
+    // 提示丸替代跳转（oas-snackbar 覆盖式浮层）：英文文案经 message 属性承载，出现本身不写偏好
+    const hint = p.locator('oas-snackbar[group="lang-hint"]')
+    await expect(hint).toBeAttached()
+    await expect(hint).toHaveAttribute('open', '')
+    await expect(hint).toHaveAttribute('message', /available in English/)
     expect(await p.evaluate(() => localStorage.getItem('oas-lang')), '提示不等于偏好，不得持久化').toBeNull()
-
-    // 深链：en 浏览器无偏好访问中文深链不自动跳，提示条深链到同页英文版
-    const deep = await ctx.newPage()
-    await deep.goto('/components/button.html', { waitUntil: 'domcontentloaded' })
-    await expect.poll(() => deep.evaluate(() => document.documentElement.lang), { timeout: 15000 }).toBe('zh-CN')
-    expect(new URL(deep.url()).pathname, 'en 浏览器无偏好访问中文深链不应自动跳').toBe('/components/button.html')
-    await expect(deep.locator('.oas-lang-hint')).toBeVisible()
-    await expect(deep.locator('.oas-lang-hint-link')).toHaveAttribute('href', '/en/components/button')
     await ctx.close()
   })
 
@@ -325,47 +331,48 @@ test.describe('官网首页（重设计版）', () => {
     await ctx.close()
   })
 
-  // ===== 语言提示条（LangHint）与分段切换器（LocaleSwitch） =====
+  // ===== 语言提示丸（LangHint，oas-snackbar 承载）与分段切换器（LocaleSwitch） =====
   // SEO 决策落地组件：去掉浏览器语言自动跳转后，由提示条 + 可见切换器承接语言引导。
-  test.describe('语言提示条与分段切换器', () => {
-    test('提示条：点击跟进跳英文版并写偏好，之后不再提示', async ({ browser }) => {
+  test.describe('语言提示丸与分段切换器', () => {
+    test('提示丸：点击切换跳英文版并写偏好，之后不再提示', async ({ browser }) => {
       const ctx = await browser.newContext({ locale: 'en-US' })
       const p = await ctx.newPage()
       await p.goto('/', { waitUntil: 'domcontentloaded' })
-      const hint = p.locator('.oas-lang-hint')
-      await expect(hint).toBeVisible()
-      await expect(hint).toContainText('available in English')
-      await hint.locator('.oas-lang-hint-link').click()
+      const hint = p.locator('oas-snackbar[group="lang-hint"]')
+      await expect(hint).toBeAttached()
+      await expect(hint).toHaveAttribute('message', /available in English/)
+      await hint.locator('[part="action"]').click()
       await expect.poll(() => new URL(p.url()).pathname, { timeout: 15000 }).toBe('/en/')
-      // 点击跟进 = 显式选择英文：写偏好，且落地英文页后提示条消失（watch lang 重算）
+      // 点击切换 = 显式选择英文：写偏好，且落地英文页后提示丸消失（watch lang 重算 → v-if 移除）
       await expect.poll(() => p.evaluate(() => localStorage.getItem('oas-lang')), { timeout: 15000 }).toBe('en')
-      await expect(hint).toBeHidden()
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
       await ctx.close()
     })
 
-    test('提示条：关闭一次后不再出现（跨重载持久）', async ({ browser }) => {
+    test('提示丸：关闭一次后不再出现（跨重载持久）', async ({ browser }) => {
       const ctx = await browser.newContext({ locale: 'en-US' })
       const p = await ctx.newPage()
       await p.goto('/', { waitUntil: 'domcontentloaded' })
-      const hint = p.locator('.oas-lang-hint')
-      await expect(hint).toBeVisible()
-      await hint.locator('.oas-lang-hint-close').click()
-      await expect(hint).toBeHidden()
+      const hint = p.locator('oas-snackbar[group="lang-hint"]')
+      await expect(hint).toBeAttached()
+      await hint.locator('[part="close"]').click()
+      // 关闭 = visible false → v-if 移除节点
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
       await p.reload({ waitUntil: 'domcontentloaded' })
       // 水合锚点后再断言：LangHint 挂载晚于 DOMContentLoaded，立即求值会绕过判定假绿
       await expect(p.locator('.home-hero .hh-title')).toContainText('框架无关的', { timeout: 15000 })
-      await expect(p.locator('.oas-lang-hint')).toHaveCount(0)
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
       await ctx.close()
     })
 
-    test('zh 用户在英文页看到中文提示条，回点写 zh 偏好', async ({ browser }) => {
+    test('zh 用户在英文页看到中文提示丸，点切换写 zh 偏好', async ({ browser }) => {
       const ctx = await browser.newContext({ locale: 'zh-CN' })
       const p = await ctx.newPage()
       await p.goto('/en/', { waitUntil: 'domcontentloaded' })
-      const hint = p.locator('.oas-lang-hint')
-      await expect(hint).toBeVisible()
-      await expect(hint).toContainText('简体中文')
-      await hint.locator('.oas-lang-hint-link').click()
+      const hint = p.locator('oas-snackbar[group="lang-hint"]')
+      await expect(hint).toBeAttached()
+      await expect(hint).toHaveAttribute('message', /简体中文/)
+      await hint.locator('[part="action"]').click()
       await expect.poll(() => new URL(p.url()).pathname, { timeout: 15000 }).toBe('/')
       await expect.poll(() => p.evaluate(() => localStorage.getItem('oas-lang')), { timeout: 15000 }).toBe('zh')
       await ctx.close()
@@ -375,12 +382,12 @@ test.describe('官网首页（重设计版）', () => {
       const ctx = await browser.newContext({ locale: 'de-DE' })
       const p = await ctx.newPage()
       await p.goto('/', { waitUntil: 'domcontentloaded' })
-      const hint = p.locator('.oas-lang-hint')
-      await expect(hint).toBeVisible()
-      await expect(hint).toContainText('available in English')
-      await hint.locator('.oas-lang-hint-link').click()
+      const hint = p.locator('oas-snackbar[group="lang-hint"]')
+      await expect(hint).toBeAttached()
+      await expect(hint).toHaveAttribute('message', /available in English/)
+      await hint.locator('[part="action"]').click()
       await expect.poll(() => new URL(p.url()).pathname, { timeout: 15000 }).toBe('/en/')
-      await expect(hint).toBeHidden()
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
       await ctx.close()
     })
 
@@ -393,7 +400,7 @@ test.describe('官网首页（重设计版）', () => {
       // 用计数而非可见性：v-if 移除节点，toBeHidden 对空选择器恒真；
       // 水合锚点后再断言：LangHint 挂载晚于 DOMContentLoaded，立即求值会假绿
       await expect(p.locator('.home-hero .hh-title')).toContainText('框架无关的', { timeout: 15000 })
-      await expect(p.locator('.oas-lang-hint')).toHaveCount(0)
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
       await ctx.close()
     })
 
@@ -422,22 +429,22 @@ test.describe('官网首页（重设计版）', () => {
       expect(pos.swLeft, '切换器应位于外观切换按钮左侧（原语言下拉位）').toBeLessThan(pos.apLeft)
     })
 
-    test('点当前语言段后提示条立即消失（oas-lang-pref 广播回归）', async ({ page, browser }) => {
-      // en 浏览器在中文页看到提示条；点「中」（当前语言段）——阻止默认导航后 lang 不变、
-      // 偏好已写入：横幅只能靠 oas-lang-pref 广播复算隐藏，删掉广播此用例即红（导航场景
+    test('点当前语言段后提示丸立即消失（oas-lang-pref 广播回归）', async ({ page, browser }) => {
+      // en 浏览器在中文页看到提示丸；点「中」（当前语言段）——阻止默认导航后 lang 不变、
+      // 偏好已写入：提示丸只能靠 oas-lang-pref 广播复算隐藏，删掉广播此用例即红（导航场景
       // 整页重载后 evaluate 也会隐藏，覆盖不到广播本身）
       const ctx = await browser.newContext({ locale: 'en-US' })
       const p = await ctx.newPage()
       await p.goto('/', { waitUntil: 'domcontentloaded' })
-      const hint = p.locator('.oas-lang-hint')
-      await expect(hint).toBeVisible()
+      const hint = p.locator('oas-snackbar[group="lang-hint"]')
+      await expect(hint).toBeAttached()
       await p.evaluate(() => {
         document
           .querySelector('.oas-locale-switch a[lang="zh-CN"]')
           ?.addEventListener('click', (e) => e.preventDefault())
       })
       await p.locator('.oas-locale-switch a[lang="zh-CN"]').click()
-      await expect(hint).toBeHidden()
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toHaveCount(0)
       await expect.poll(() => p.evaluate(() => localStorage.getItem('oas-lang')), { timeout: 15000 }).toBe('zh')
       await ctx.close()
     })
