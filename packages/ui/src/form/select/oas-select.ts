@@ -135,6 +135,18 @@ const OPTION_STYLE = `
   cursor: not-allowed;
   opacity: 0.5;
 }
+/* 焦点委托（虚拟模式活动行承载真实焦点）：视觉指示由 .active 高亮承担，
+   UA 默认焦点环会在行内再画一圈与高亮重复；强制色下高亮底色被系统覆盖，
+  改回系统色实线焦点环（WCAG 2.4.7） */
+.option:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  .option:focus-visible {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
 .option .check {
   visibility: hidden;
 }
@@ -697,6 +709,22 @@ ${OPTION_STYLE}
    不在 vlist 注入，避免行高与定位数学打架 */
 ${TOUCH_TARGET_CSS}
 
+/* 虚拟模式活动项播报器：与输入框/触发器同树的常驻 live region（视觉隐藏但读屏可达，
+   不用 display:none——那会把 live region 一并隐藏）。activedescendant 跨 shadow 的 IDREF
+   不被 AT 解析，活动项文本经此通道播报 */
+.a11y-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (forced-colors: active) {
   /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
   .trigger:focus-visible,
@@ -810,6 +838,12 @@ export class OASSelect extends OASFormElement {
 
   private activeIndex = 0
   private openState = false
+  /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
+  private announcerEl: HTMLElement | null = null
+  /** 焦点委托标记：真实焦点落在 vlist 选项行（跨 shadow roving focus） */
+  private rowFocusActive = false
+  /** 窗口重建后的焦点回填排队标记（防同帧多次排队） */
+  private rowFocusRestoreQueued = false
   /** allow-create 时无匹配展示的「创建 xxx」行状态 */
   private createVisible = false
   private createLabel = ''
@@ -891,6 +925,7 @@ export class OASSelect extends OASFormElement {
           </div>
         </oas-bottom-sheet>
       </div>
+      <div class="a11y-live" role="status" aria-live="polite" aria-atomic="true"></div>
     `
   }
 
@@ -903,6 +938,8 @@ export class OASSelect extends OASFormElement {
     // 列表可达性锚点（幂等补齐）：水合接管旧快照时模板不重建，id/aria-controls 由这里兜底
     this.listbox?.setAttribute('id', LISTBOX_ID)
     this.triggerEl?.setAttribute('aria-controls', LISTBOX_ID)
+    // 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
+    this.ensureAnnouncer()
     this.watchTriggerName()
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
@@ -952,6 +989,28 @@ export class OASSelect extends OASFormElement {
 
     this.triggerEl?.addEventListener('click', () => this.toggle())
     this.triggerEl?.addEventListener('keydown', (e: KeyboardEvent) => this.handleTriggerKey(e))
+    // 焦点委托：焦点进入 vlist 选项行后，键盘事件从行内冒泡到 vlist（trigger 收不到）
+    this.vlist?.addEventListener('keydown', (e: KeyboardEvent) => this.handleRowKey(e))
+    // 焦点落在 vlist 选项行内即记为「持有列表焦点」，窗口重建/关闭时据此回填。
+    // searchable 例外：焦点通道是搜索框（打字语义），行拿到焦点一律是误入——指针按下
+    // tabindex=-1 的行会触发浏览器默认聚焦、抢走搜索框焦点，此后按键全落行上（交叉审）。
+    // 这里把焦点还给搜索框且不建立委托态（行 mousedown 已 preventDefault，此处是兜底）。
+    this.vlist?.addEventListener('focusin', (e: FocusEvent) => {
+      if (this.hasAttr('searchable')) {
+        // 仅「选项行被聚焦」需要还给搜索框（指针 mousedown 的默认聚焦路径）；
+        // 视口本身是可聚焦滚动区（axe scrollable-region-focusable），焦点留在视口上
+        // 才能继续 Tab 走出组件——对它做重定向会把 Tab 序困在搜索框
+        const path = typeof e.composedPath === 'function' ? e.composedPath() : []
+        const focused = (path[0] as Element | undefined) ?? (this.deepActiveElement() as Element | null)
+        if (!focused?.classList?.contains('option')) return
+        const input = this.shadow.querySelector<HTMLInputElement>('.search-input')
+        if (input) input.focus()
+        return
+      }
+      this.rowFocusActive = true
+    })
+    // 窗口重建会销毁聚焦行：滚动重算后把焦点还给活动行
+    this.vlist?.addEventListener('oas-scroll', () => this.restoreRowFocusSoon())
     // autofocus：原生 autofocus 不穿透 shadow，挂载后手动聚焦 trigger 一次（对齐 oas-input 转接 pattern）
     if (this.hasAttr('autofocus')) {
       queueMicrotask(() => this.triggerEl?.focus())
@@ -1275,11 +1334,20 @@ export class OASSelect extends OASFormElement {
         }
         this.scrollActiveIntoView()
         this.syncActive()
+        // 展开即告知当前高亮项——虚拟模式下 activedescendant 跨 shadow 不被 AT 解析，
+        // 不在此走通道的话，用户展开后只会听到触发器名字，完全不知道列表落在哪一项。
+        // 通道分形态：非 searchable → 焦点入活动行（AT 读焦点）；searchable → live region 播报
+        this.syncActiveSpeech()
       }
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
       this.syncAriaActiveDescendant()
+      // 焦点委托在虚拟选项行时关闭面板：行随窗口/面板销毁，焦点必须回触发器（否则掉到 body）
+      if (this.rowFocusActive) {
+        this.rowFocusActive = false
+        if (this.focusInsideRows()) this.triggerEl?.focus()
+      }
     }
   }
 
@@ -1364,6 +1432,40 @@ export class OASSelect extends OASFormElement {
     }
   }
 
+  /**
+   * 虚拟列表行键盘（焦点委托）：焦点在 vlist 选项行时，事件经 vlist 冒泡到这里
+   * （trigger 的 keydown 收不到）。语义与 handleTriggerKey 展开态分支一致，
+   * 另补 Esc/Tab 的「关闭 + 焦点回触发器」——行会随面板/窗口销毁，不能把焦点留死在里面。
+   */
+  private handleRowKey(e: KeyboardEvent): void {
+    if (this.injectDisabled() || this.isFrozen()) return
+    // 系统/浏览器级组合键（Ctrl+↓ 等）不劫持
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      this.moveActive(e.key)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      this.selectActive()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      this.requestOpen(false)
+      this.triggerEl?.focus()
+    } else if (e.key === ' ') {
+      // 行不支持 Space 选中（Enter 负责），但 Space 的默认行为是滚动容器——拦下，
+      // 避免焦点行被滚离视口后位置不明（交叉审）
+      e.preventDefault()
+    } else if (e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') {
+      // 本组件行导航契约只支持 ↑/↓（见 moveActive 注释），这四键不做跳转；
+      // 同时拦掉默认滚动，防止「按了没反应但视口跳了」的错觉
+      e.preventDefault()
+    } else if (e.key === 'Tab') {
+      // 不 preventDefault：收起面板并把焦点交还触发器后，顺序导航从触发器继续
+      this.requestOpen(false)
+      this.triggerEl?.focus()
+    }
+  }
+
   /** 可导航行数：可见选项 +（allow-create 无匹配时的「创建」行） */
   private navigableCount(): number {
     return this.visibleOptions().length + (this.createVisible ? 1 : 0)
@@ -1384,6 +1486,144 @@ export class OASSelect extends OASFormElement {
     this.activeIndex = next
     this.scrollActiveIntoView()
     this.syncActive()
+    this.syncActiveSpeech()
+  }
+
+  // ===== ：虚拟模式活动项读屏通道（activedescendant 跨 shadow 不被 AT 解析） =====
+
+  /** 虚拟列表是否正在承载可见选项（loading/空态/分组回退时 vlist 隐藏，不需要跨树通道） */
+  private virtualActive(): boolean {
+    return this.openState && this.hasAttr('virtual') && this.vlist !== null && !this.vlist.hidden
+  }
+
+  /**
+   * 活动项变更后的读屏通道（分形态双通道）：
+   * - 无文本输入：把真实焦点移入 vlist 选项行（roving focus 跨 shadow，AT 对焦点元素必可读；
+   *   无打字需求，焦点离开触发器无代价）
+   * - 需打字（searchable）：焦点必须留在搜索框，写 shadow 内 live region（「选项文本，N 之 M」）
+   *
+   * 非虚拟模式不走这里——activedescendant 与触发器同树，AT 本就解析得到。
+   */
+  private syncActiveSpeech(): void {
+    if (!this.virtualActive()) return
+    if (this.hasAttr('searchable')) this.announceActive()
+    else this.focusActiveRow()
+  }
+
+  /** 虚拟列表里 data-index 对应的选项行（行在 vlist shadow 内，open shadow 可跨根查询） */
+  private vlistRowAt(index: number): HTMLElement | null {
+    const vroot = this.vlist?.shadowRoot
+    if (!vroot) return null
+    return vroot.querySelector<HTMLElement>(`.option[data-index="${index}"]`)
+  }
+
+  /** 焦点移入活动行（scroll 已由 scrollActiveIntoView 处理，聚焦不再触发滚动） */
+  private focusActiveRow(): boolean {
+    // searchable：焦点通道是搜索框，任何时候都不把焦点挪进行（打字语义优先，见 bind 的 focusin 分流）
+    if (this.hasAttr('searchable')) return false
+    const row = this.vlistRowAt(this.activeIndex)
+    if (!row) return false
+    this.rowFocusActive = true
+    row.focus({ preventScroll: true })
+    return true
+  }
+
+  /**
+   * 窗口重建（滚动越界/数据变化）会销毁当前聚焦行，焦点掉出列表：把焦点还给活动行。
+   * 只在「焦点本来就在行内」的委托态生效，且等一微任务——重建在 vlist 内部同步完成，
+   * 新行此刻才挂回文档。
+   */
+  private restoreRowFocusSoon(): void {
+    // searchable：焦点通道是搜索框——运行时翻转 searchable 后遗留的委托标记在这里清掉，
+    // 否则下面的「回填失败」会把焦点从搜索框拉回触发器（记录项的廉价自愈）
+    if (this.hasAttr('searchable')) {
+      this.rowFocusActive = false
+      return
+    }
+    if (!this.rowFocusActive || !this.virtualActive() || this.rowFocusRestoreQueued) return
+    this.rowFocusRestoreQueued = true
+    queueMicrotask(() => {
+      this.rowFocusRestoreQueued = false
+      if (!this.rowFocusActive || !this.virtualActive()) return
+      if (this.focusInsideRows()) return
+      // 焦点在面板内但不在选项行（header/footer 插槽的可聚焦元素被点击/Tab 到达）——
+      // 尊重用户焦点，不回填（复审 Minor 1：旧行销毁不应把焦点从插槽元素拽回列表）。
+      // 双通道判定：deepActiveElement 拿 shadow 内真实焦点（插槽元素 retarget 到 slot），
+      // document.activeElement 兜底 light DOM 插槽子元素（happy-dom/浏览器 retarget 差异）
+      const inPanel = (n: Element | null): boolean =>
+        !!n && n !== this && n !== this.triggerEl && (this.dropdown?.contains(n) === true || this.contains(n))
+      if (inPanel(this.deepActiveElement()) || inPanel(this.ownerDocument.activeElement)) return
+      if (this.focusActiveRow()) return
+      // 活动行被滚出窗口（鼠标滚轮等）时行已不存在：焦点回触发器——面板保持展开、
+      // Esc 仍可关闭。下一次方向键经 scrollActiveIntoView（vlist.scrollToIndex，窗口同步重建）
+      // 先把活动行带回窗口再聚焦，不会出现「按键静默无反应」的死键（交叉审）
+      this.rowFocusActive = false
+      this.triggerEl?.focus()
+    })
+  }
+
+  /** 穿透 shadow 的活动元素（happy-dom 无焦点时读取 shadow.activeElement 会抛错，浏览器不受影响） */
+  private deepActiveElement(): Element | null {
+    try {
+      let el: Element | null = this.shadow.activeElement
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+      return el
+    } catch {
+      return null
+    }
+  }
+
+  /** 焦点是否仍在 vlist 选项行内（行可能已被重建移除，isConnected 兜底） */
+  private focusInsideRows(): boolean {
+    const el = this.deepActiveElement()
+    if (!el || !el.isConnected) return false
+    return el.getRootNode() === this.vlist?.shadowRoot
+  }
+
+  /**
+   * 写 live region 播报活动项：整段文本替换（aria-atomic）——连按方向键时每项都是
+   * 一次内容变化，AT 可打断重读；同文案重复（回绕到同一项）先清空再下一拍写入，
+   * 保证“变化”真实发生。
+   */
+  private announceActive(): void {
+    const option = this.visibleOptions()[this.activeIndex]
+    if (!option) return
+    const text = this.t('option.announce', {
+      label: option.label,
+      index: this.activeIndex + 1,
+      total: this.visibleOptions().length,
+    })
+    this.writeAnnouncement(text)
+  }
+
+  private writeAnnouncement(text: string): void {
+    const live = this.ensureAnnouncer()
+    if (live.textContent === text) {
+      live.textContent = ''
+      queueMicrotask(() => {
+        live.textContent = text
+      })
+      return
+    }
+    live.textContent = text
+  }
+
+  /** 常驻播报器：bind 时先就位（连接后写入才播报），水合快照缺此节点时补建 */
+  private ensureAnnouncer(): HTMLElement {
+    if (this.announcerEl?.isConnected) return this.announcerEl
+    const existing = this.shadow.querySelector<HTMLElement>('.a11y-live')
+    if (existing) {
+      this.announcerEl = existing
+      return existing
+    }
+    const live = document.createElement('div')
+    live.className = 'a11y-live'
+    live.setAttribute('role', 'status')
+    live.setAttribute('aria-live', 'polite')
+    live.setAttribute('aria-atomic', 'true')
+    this.shadow.appendChild(live)
+    this.announcerEl = live
+    return live
   }
 
   private selectActive(): void {
@@ -1583,6 +1823,9 @@ export class OASSelect extends OASFormElement {
     row.setAttribute('aria-disabled', String(option.disabled === true || disabledByLimit))
     row.id = `opt-${optionIdx}` // aria-activedescendant 锚点（shadow 内 id 作用域隔离，无宿主冲突）
     row.setAttribute('data-index', String(optionIdx))
+    // 焦点委托：虚拟行在 vlist shadow 内，可被程序聚焦（-1 不进 Tab 序）——
+    // 无文本输入的虚拟模式把真实焦点移入活动行，AT 对焦点元素必可读
+    if (this.isVirtualContainer(container)) row.tabIndex = -1
     if (optionIdx === this.activeIndex) row.classList.add('active')
     // 首元素槽：dot > avatarText > icon（chip 触发器与选项行同一优先级）
     const leading = this.optionLeadingElement(option, 'option-icon')
@@ -1599,10 +1842,18 @@ export class OASSelect extends OASFormElement {
       if (this.blockedByLimit(option.value)) return
       this.selectValue(option.value)
     })
+    // searchable：行不接收指针焦点——虚拟行 tabindex=-1，mousedown 默认会聚焦行并从搜索框
+    // 抢走焦点（打字中断， 交叉审）；阻止默认聚焦后 click/选择链路不受影响
+    if (this.hasAttr('searchable')) {
+      row.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault())
+    }
     row.addEventListener('mousemove', () => {
       if (this.activeIndex === optionIdx) return
       this.activeIndex = optionIdx
       this.syncActive()
+      // 委托态（真实焦点已在行内，AT 读的是焦点行）：焦点跟随指针高亮移动——
+      // 否则 Enter 选中 activeIndex 行，而焦点/播报还停在另一行，键盘语义言行不一
+      if (this.rowFocusActive && this.focusInsideRows()) row.focus({ preventScroll: true })
     })
     container.appendChild(row)
     // 自定义选项渲染：宿主可监听改写 element（图标/富文本），机制与 virtual-list 的 oas-item 一致
@@ -1703,6 +1954,8 @@ export class OASSelect extends OASFormElement {
     vlist.setAttribute('height', String(this.dropdownHeight()))
     vlist.setAttribute('item-height', String(this.virtualItemHeight()))
     vlist.items = visible
+    // 数据/过滤变化重喂 items 会重建窗口行（销毁聚焦行）：焦点委托态下把焦点还给活动行
+    this.restoreRowFocusSoon()
   }
 
   /** 下拉高度：--oas-select-dropdown-height CSS 变量开口（默认 240px，宿主可覆盖；支持 "300px"/"300" 写法）。
@@ -1720,18 +1973,16 @@ export class OASSelect extends OASFormElement {
     if (this.vlist) this.vlist.hidden = !visible
   }
 
-  /** 虚拟滚动：让 activeIndex 所在项进入视口（设置 scrollTop，vlist 随 scroll 重算窗口） */
+  /**
+   * 虚拟滚动：让 activeIndex 所在项进入视口。走 vlist.scrollToIndex 公共契约而非直写
+   * scrollTop——即时模式下它同步重建窗口，调用后目标行 DOM 必已存在（直写 scrollTop 要等
+   * scroll 事件/rAF 才重算，期间的 focusActiveRow 会扑空，委托态回退后下一次方向键静默
+   * 失效， 交叉审 ）。
+   */
   private scrollActiveIntoView(): void {
     const vlist = this.vlist
     if (!vlist || vlist.hidden) return
-    const ih = this.virtualItemHeight()
-    const vp = vlist.shadowRoot?.querySelector<HTMLElement>('.viewport')
-    if (!vp) return
-    const top = this.activeIndex * ih
-    const vh = vp.clientHeight || 240
-    const cur = vp.scrollTop
-    if (top < cur) vp.scrollTop = Math.max(0, top)
-    else if (top + ih > cur + vh) vp.scrollTop = Math.max(0, top + ih - vh)
+    vlist.scrollToIndex(this.activeIndex, { align: 'auto' })
   }
 
   /** 高亮/aria 增量同步（不重建 DOM）：虚拟滚动下窗口随 scroll 重算后行内 class 由 createOptionRow 落定 */
@@ -1746,6 +1997,11 @@ export class OASSelect extends OASFormElement {
       create.classList.toggle('active', this.createVisible && this.activeIndex >= visibleLen)
     }
     this.syncAriaActiveDescendant()
+  }
+
+  /** 行容器是否为虚拟列表（vlist 的 item 元素）：虚拟行需额外可程序聚焦（焦点委托） */
+  private isVirtualContainer(container: HTMLElement): boolean {
+    return container !== this.listbox
   }
 
   /** 已渲染的选项行：非虚拟在 listbox、虚拟在 vlist shadow（open shadow 可跨根查询） */
@@ -1851,9 +2107,13 @@ export class OASSelect extends OASFormElement {
       this.setAttribute('value', JSON.stringify(next))
       this.emit('change', { value: next, options: this.optionsOf(next) })
     } else {
+      // 焦点在虚拟选项行内（指针点行/行上 Enter）：setAttribute 会同步 update 重建窗口，
+      // 聚焦行随即被销毁、焦点掉 body——先记下，选中收起后把焦点交还触发器
+      const focusInRows = this.focusInsideRows()
       this.setAttribute('value', value)
       this.emit('change', { value, option: this.optionsOf([value])[0] })
       this.requestOpen(false)
+      if (focusInRows && !this.hasAttr('searchable')) this.triggerEl?.focus()
     }
     this.syncTrigger()
     // searchable 默认选中后清空搜索词（reserve-keyword 保留，对齐 tree-select 契约）；

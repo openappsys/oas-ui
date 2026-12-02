@@ -832,6 +832,56 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
     type(el, '')
     expect(vlistOf(el).getAttribute('height')).toBe('300')
   })
+
+  // ===== ：虚拟模式活动项跨 shadow 的读屏通道（焦点必须留在输入框，走 live region） =====
+
+  it('virtual：键盘移动活动项写入 shadow 内 live region（role=status + 选项文本 + N 之 M）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    const i = input(el)
+    i.focus()
+    type(el, '')
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live, 'shadow 内常驻 live region（与输入框同树，AT 必达）').toBeInstanceOf(HTMLElement)
+    expect(live.getAttribute('role')).toBe('status')
+    expect(live.getAttribute('aria-live')).toBe('polite')
+    expect(live.getAttribute('aria-atomic'), '整体替换 → 连按时可被打断重读').toBe('true')
+    expect(live.textContent, '：展开即播报当前高亮项').toBe('选项 0，1 之 100')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '选项文本 + N 之 M（i18n）').toBe('选项 1，2 之 100')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent).toBe('选项 2，3 之 100')
+    // 焦点保持在输入框（打字语义不被破坏）
+    expect(el.shadowRoot!.activeElement, '焦点留在输入框').toBe(i)
+  })
+
+  it('非 virtual：不写 live region（activedescendant 同树已可读，避免重复播报）', () => {
+    const el = mount({ options: manyOptions(100) })
+    type(el, '')
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
+    expect(live?.textContent ?? '').toBe('')
+  })
+
+  it('virtual + loading：异步建议晚于展开到达时补播报一次（每展开周期只播一次，复审 Minor 2）', () => {
+    const el = mount({ virtual: '', loading: '', options: '[]' })
+    const i = input(el)
+    i.focus()
+    type(el, '') // 展开：loading 占位，vlist 隐藏，无活动项可播报
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, 'loading 占位期不播报').toBe('')
+    // 宿主建议到达：移除 loading + 喂入选项
+    el.removeAttribute('loading')
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '选项 0', value: 'v0' },
+        { label: '选项 1', value: 'v1' },
+      ]),
+    )
+    expect(live.textContent, '建议到达补播报首项').toBe('选项 0，1 之 2')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '移动播报不受已播报标记影响').toBe('选项 1，2 之 2')
+  })
 })
 
 describe('OASAutoComplete value property（公开读/写通道）', () => {

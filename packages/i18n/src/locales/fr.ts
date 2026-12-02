@@ -61,6 +61,7 @@ export const fr: LocaleMessages = {
   'combobox.empty': 'Aucune option',
   'combobox.noMatch': 'Aucune option correspondante',
   'combobox.loading': 'Chargement…',
+  'option.announce': '{label}, {index} sur {total}',
   // input (champ de saisie)
   // form（表单通用）
   'form.valueMissing': 'Ce champ est obligatoire',

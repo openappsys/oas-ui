@@ -61,6 +61,7 @@ export const de: LocaleMessages = {
   'combobox.empty': 'Keine Optionen',
   'combobox.noMatch': 'Keine passenden Optionen',
   'combobox.loading': 'Wird geladen…',
+  'option.announce': '{label}, {index} von {total}',
   // input (Eingabefeld)
   // form（表单通用）
   'form.valueMissing': 'Dieses Feld ist erforderlich',
