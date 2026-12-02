@@ -38,3 +38,24 @@ oas-card:not(:defined)[variant="borderless"] {
 oas-card:not(:defined)[hidden] {
   display: none;
 }
+
+/* oas-button：与 shadow 内 :host 默认按钮外壳同源（bg / border / radius / 文字色）——
+   只保默认形态不裸奔；text/ghost 等变体升级后由组件接管（变体闪烁可接受，裸文本不可接受） */
+oas-button:not(:defined) {
+  display: inline-block;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: var(--oas-font-size-md);
+  line-height: 1.5;
+  padding: var(--oas-space-1) var(--oas-space-4);
+  background: var(--oas-color-bg);
+  border: 1px solid var(--oas-color-border);
+  border-radius: var(--oas-radius-md);
+  color: var(--oas-color-text-primary);
+  text-align: center;
+  cursor: pointer;
+}
+
+oas-button:not(:defined)[hidden] {
+  display: none;
+}
