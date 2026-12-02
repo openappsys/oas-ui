@@ -129,3 +129,75 @@ test('notice-bar scrollable：内嵌 marquee 存在、内容物化、滚动动�
   expect(r.animName).toBe(true)
   expect(Number(r.animDuration)).toBeCloseTo(20131, -2)
 })
+
+// —— 三特性（variant solid / size slim / link 整条链接）——
+
+test('notice-bar variant solid：实心底真实解析（不透明、与 tint 不同、文字反白、dark 随 token 变化）', async ({
+  page,
+}) => {
+  await page.goto('/components/notice-bar.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-notice-bar')
+
+  const read = (selector: string) =>
+    page.evaluate((sel) => {
+      const el = document.querySelector(sel)!
+      const bar = el.shadowRoot!.querySelector('[part="bar"]')!
+      const s = getComputedStyle(bar)
+      return { bg: s.backgroundColor, color: s.color, variant: bar.getAttribute('data-variant') }
+    }, selector)
+
+  const solid = await read('oas-notice-bar[variant="solid"][type="info"]')
+  const tint = await read('oas-notice-bar[type="info"]:not([variant])')
+  expect(solid.variant).toBe('solid')
+  // 实心 = 不透明 accent 底（tint 是半透明 color-mix）
+  expect(solid.bg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(solid.bg).not.toBe(tint.bg)
+  // on-color 反白文字与 tint 深字可区分
+  expect(solid.color).not.toBe(tint.color)
+
+  // 切暗色：实心底与文字色都随 token 翻转（light 反白 → dark 深字）
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await expect
+    .poll(async () => {
+      const d = await read('oas-notice-bar[variant="solid"][type="info"]')
+      return d.bg !== solid.bg && d.color !== solid.color
+    })
+    .toBe(true)
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+})
+
+test('notice-bar size slim：sm 实测高度 ≤40px 且小于 md（关闭钮/动作同步缩小）', async ({ page }) => {
+  await page.goto('/components/notice-bar.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-notice-bar')
+
+  const heights = await page.evaluate(() => {
+    const read = (id: string) => {
+      const el = document.getElementById(id)!
+      const bar = el.shadowRoot!.querySelector('[part="bar"]')!
+      return { bar: bar.getBoundingClientRect().height, size: bar.getAttribute('data-size') }
+    }
+    return { md: read('nb-size-md-demo'), sm: read('nb-size-sm-demo') }
+  })
+  expect(heights.md.size).toBe('medium')
+  expect(heights.sm.size).toBe('small')
+  // slim 门禁：≤40px（规格上限），且严格小于 md（密度档真实收紧）
+  expect(heights.sm.bar).toBeLessThanOrEqual(40)
+  expect(heights.sm.bar).toBeLessThan(heights.md.bar)
+})
+
+test('notice-bar link：点击整条 → 同页 hash 导航；点关闭钮不跳转且照常关闭', async ({ page }) => {
+  await page.goto('/components/notice-bar.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-notice-bar')
+
+  const linkDemo = page.locator('#nb-link-demo')
+  // bar 任意位置真实点击 → 隐藏锚点导航 → 同页 hash 变化
+  await linkDemo.click()
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#notice-bar-link-demo')
+
+  // 可关闭的整条链接：点 ✕ 只关闭（hash 不变）不跳转
+  await page.evaluate(() => location.replace('#'))
+  const closeDemo = page.locator('#nb-link-close-demo')
+  await closeDemo.evaluate((el) => (el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click())
+  await expect(closeDemo).toBeHidden()
+  expect(await page.evaluate(() => location.hash)).toBe('')
+})

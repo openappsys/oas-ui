@@ -79,6 +79,42 @@ The `icon` attribute takes an icon name from the `oas-icon` system; `icon="none"
   </div>
 </DemoBlock>
 
+## Solid Variant (variant)
+
+`variant` controls the visual form: `tint` (default, a 10% tinted background with semantic text color — the existing look) / `solid` (solid semantic fill with on-color text). With solid, each of the four `type` values takes its own semantic fill; text, icons, action and the close button all use the `--oas-color-text-on-*` token (on-fill text tier) and adapt to dark mode automatically. Invalid values fall back to `tint`.
+
+<DemoBlock title="solid fill (four types)">
+  <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
+    <oas-notice-bar variant="solid" type="info">solid info: semantic fill + on-color text, suited for site-level announcements.</oas-notice-bar>
+    <oas-notice-bar variant="solid" type="success">solid success: data sync finished — 128 records in total.</oas-notice-bar>
+    <oas-notice-bar variant="solid" type="warning" closable action-text="Clean up">solid warning: less than 10% storage left (close/action follow the on-color too).</oas-notice-bar>
+    <oas-notice-bar variant="solid" type="error">solid error: network disconnected, retrying automatically…</oas-notice-bar>
+  </div>
+</DemoBlock>
+
+## Density (size)
+
+`size` controls density: `md` (default) / `sm` (slim — tighter padding, one step smaller font, smaller close/action buttons; applies to `scrollable` marquee and `items` rotation alike). The full-name aliases `medium` / `small` are accepted equivalently; invalid values fall back to `md`.
+
+<DemoBlock title="md (default) and sm (slim)">
+  <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
+    <oas-notice-bar id="nb-size-md-demo" closable action-text="Details">md (default density): regular notice height.</oas-notice-bar>
+    <oas-notice-bar id="nb-size-sm-demo" size="sm" closable action-text="Details">sm (slim): compact placements such as site top bars.</oas-notice-bar>
+  </div>
+</DemoBlock>
+
+## Whole-Bar Link (link)
+
+`link` combined with `href` turns the entire bar into a link — clicking anywhere (including `scrollable` marquee and `items` rotation content) navigates, Enter activates from the keyboard, and the focus ring wraps the whole bar; `target` sets the open target (native anchor semantics). The close button is excluded from link activation (✕ only closes, no navigation); the side action area is hidden in link mode (the whole bar is the action). Without `href` (or when it is filtered by the URL safety list such as `javascript:`), `link` is ignored, the bar renders as a regular notice and one warning is logged (dev only).
+
+<DemoBlock title="link whole-bar link (same-page anchor demo)">
+  <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
+    <oas-notice-bar id="nb-link-demo" link href="#notice-bar-link-demo" target="_self">The whole notice is clickable: click anywhere to scroll to this section's anchor (Tab + Enter works too).</oas-notice-bar>
+    <oas-notice-bar id="nb-link-close-demo" link href="#notice-bar-link-demo" closable>A closable whole-bar link: clicking ✕ only dismisses (no navigation).</oas-notice-bar>
+    <span id="notice-bar-link-demo" style="display: block; height: 0"></span>
+  </div>
+</DemoBlock>
+
 <script setup>
 import { onMounted } from 'vue'
 onMounted(() => {
@@ -122,9 +158,13 @@ onMounted(() => {
 | `icon` | Icon name (oas-icon system); defaults per type, icon="none" hides it, invalid names fall back to the type default; slot="icon" rich content takes priority | — | — |
 | `interval` | items rotation interval (ms, default 4000); invalid/non-positive values fall back to the default | `string` | — |
 | `items` | JSON string array of multiple notices: vertical rotation (crossfade); invalid JSON/empty arrays fall back to the default slot; items take priority over the slot; no auto-rotation under prefers-reduced-motion | — | — |
+| `link` | Whole-bar link mode: combined with href, the entire notice navigates on click (including marquee/rotation content), Enter activates and the focus ring wraps the bar; the close button is excluded from link activation; the side action area is hidden; ignored without href with one dev warning | `boolean` | — |
 | `open` | Restore switch: setting it after close shows the bar again (the component removes this attribute when closed; presence forces visibility) | `boolean` | — |
 | `scrollable` | Scroll extra-long single content seamlessly horizontally (embedded marquee engine); only effective in the single-notice slot mode (items take priority) | `boolean` | — |
+| `size` | Density: `md` (default) / `sm` (slim: tighter padding, one step smaller font, smaller close/action buttons; applies to marquee/rotation alike); full-name aliases medium/small accepted; invalid values fall back to md | — | — |
+| `target` | Link open target (link mode only): passes native anchor semantics through, e.g. `_blank` (noopener is implied by browsers) | — | — |
 | `type` | Notice type: info (default, primary palette) / success / warning / error; background and icon colors derive from semantic tokens and adapt to dark mode; invalid values fall back to info | `string` | `info` |
+| `variant` | Visual variant: `tint` (default, 10% tinted background) / `solid` (solid semantic fill with `--oas-color-text-on-*` on-color text/icons/action/close, dark-mode aware); invalid values fall back to tint | — | — |
 
 #### Events
 

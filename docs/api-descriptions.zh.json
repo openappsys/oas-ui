@@ -3126,9 +3126,13 @@
       "icon": "图标名（oas-icon 体系）；缺省按 type 自动匹配，icon=\"none\" 不显示，非法名回落 type 默认；slot=\"icon\" 富内容优先",
       "interval": "items 轮播间隔（毫秒，默认 4000）；非法/非正数回退默认",
       "items": "多条通告 JSON 字符串数组：纵向轮播（淡入淡出）；非法 JSON/空数组回退默认插槽；items 优先于插槽；prefers-reduced-motion 下不自动轮播",
+      "link": "整条链接模式：与 href 联用，整条通告可点击导航（含走马灯/轮播内容），键盘 Enter 触发、焦点环在整条；关闭钮排除在链接激活外；侧边 action 区隐藏；无 href 时无效并告警一次（dev）",
       "open": "恢复开关：关闭后设置即恢复显示（组件关闭时自移除本属性，在场 = 强制可见）",
       "scrollable": "单条内容超长时横向无缝滚动（内嵌走马灯引擎）；仅插槽单条模式生效（items 优先）",
-      "type": "通告类型：info（默认，主色系）/ success / warning / error；底色与图标色走语义 token，暗色自动适配；非法值回落 info"
+      "size": "密度档：`md`（默认）/ `sm`（slim 紧凑：padding 收紧、字号降一档、关闭钮/动作钮同步缩小，走马灯/轮播同样生效）；等价接受 medium/small 别名；非法值回落 md",
+      "target": "链接打开目标（仅 link 模式生效）：透传原生锚点语义，如 `_blank`（noopener 由浏览器隐式保证）",
+      "type": "通告类型：info（默认，主色系）/ success / warning / error；底色与图标色走语义 token，暗色自动适配；非法值回落 info",
+      "variant": "视觉变体：`tint`（默认，10% 浅底）/ `solid`（语义色实心底 + `--oas-color-text-on-*` 反白文字/图标/action/关闭钮，暗色自适应）；非法值回落 tint"
     },
     "events": {
       "oas-action-click": "action 为按钮形态（无 href）点击时派发",

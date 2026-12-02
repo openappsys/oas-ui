@@ -46,6 +46,23 @@
       "name": "open",
       "type": "boolean",
       "observed": true
+    },
+    {
+      "name": "variant",
+      "observed": true
+    },
+    {
+      "name": "size",
+      "observed": true
+    },
+    {
+      "name": "link",
+      "type": "boolean",
+      "observed": true
+    },
+    {
+      "name": "target",
+      "observed": true
     }
   ],
   "props": [],

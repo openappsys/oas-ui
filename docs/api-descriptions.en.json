@@ -3259,9 +3259,13 @@
       "icon": "Icon name (oas-icon system); defaults per type, icon=\"none\" hides it, invalid names fall back to the type default; slot=\"icon\" rich content takes priority",
       "interval": "items rotation interval (ms, default 4000); invalid/non-positive values fall back to the default",
       "items": "JSON string array of multiple notices: vertical rotation (crossfade); invalid JSON/empty arrays fall back to the default slot; items take priority over the slot; no auto-rotation under prefers-reduced-motion",
+      "link": "Whole-bar link mode: combined with href, the entire notice navigates on click (including marquee/rotation content), Enter activates and the focus ring wraps the bar; the close button is excluded from link activation; the side action area is hidden; ignored without href with one dev warning",
       "open": "Restore switch: setting it after close shows the bar again (the component removes this attribute when closed; presence forces visibility)",
       "scrollable": "Scroll extra-long single content seamlessly horizontally (embedded marquee engine); only effective in the single-notice slot mode (items take priority)",
-      "type": "Notice type: info (default, primary palette) / success / warning / error; background and icon colors derive from semantic tokens and adapt to dark mode; invalid values fall back to info"
+      "size": "Density: `md` (default) / `sm` (slim: tighter padding, one step smaller font, smaller close/action buttons; applies to marquee/rotation alike); full-name aliases medium/small accepted; invalid values fall back to md",
+      "target": "Link open target (link mode only): passes native anchor semantics through, e.g. `_blank` (noopener is implied by browsers)",
+      "type": "Notice type: info (default, primary palette) / success / warning / error; background and icon colors derive from semantic tokens and adapt to dark mode; invalid values fall back to info",
+      "variant": "Visual variant: `tint` (default, 10% tinted background) / `solid` (solid semantic fill with `--oas-color-text-on-*` on-color text/icons/action/close, dark-mode aware); invalid values fall back to tint"
     },
     "events": {
       "oas-action-click": "Dispatched when the action is clicked in its button variant (no href)",
