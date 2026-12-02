@@ -41,8 +41,8 @@ test(' reduced-motion：代表页面动画时长压到近零', async ({ page }) 
       walk(document)
       return { bad: bad.slice(0, 10), shadows }
     })
-    expect(result.shadows, `${name} 未扫描到 shadow 树（组件未升级）`).toBe(
-      { marquee: 30, spin: 72, carousel: 28, 'notice-bar': 29, 'number-animation': 15 }[name],
+    expect(result.shadows, `${name} 未扫描到 shadow 树（组件未升级；计数随 demo 新增同步）`).toBe(
+      { marquee: 44, spin: 72, carousel: 28, 'notice-bar': 29, 'number-animation': 15 }[name],
     )
     expect(result.bad, `${name} 在 reduced-motion 下仍有长动画`).toEqual([])
   }
