@@ -8,6 +8,8 @@ Address-book component covering three shapes in one element: an address editor, 
 
 > **Positioning: a mobile e-commerce address book.** This element covers the full shipping-address loop — create / read / update / delete, province / city / district cascading and the default-address flag — in three shapes (editor / list / contact). The data contract is fully external: inject regions through `regions`, and pass two levels for a two-level dataset — the component ships no administrative divisions.
 >
+> "Mobile e-commerce" names the category where this **composite shape** is a stable intersection — it is not a platform restriction: the component is responsive and keyboard-accessible, and **desktop address-book management (the list shape: merchant address management in admin consoles, customer address books in CRM) works equally well**. What falls outside the boundary is only the desktop **general-purpose address form** (see the next note).
+>
 > **Desktop general-purpose address forms are outside this boundary**: a desktop address entry usually couples deeply with the business form (which fields, how many region levels, how strict the validation, how it links to orders / customer records — every product differs), so field composition belongs to the host, assembled from `oas-form` + `oas-cascader` + `oas-input` — see the [desktop address form recipe](/en/guide/recipes#desktop-address-form). The split is: **mobile address book → this component; desktop form → the recipe**.
 
 ## Basic usage
