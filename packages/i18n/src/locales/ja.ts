@@ -61,6 +61,7 @@ export const ja: LocaleMessages = {
   'combobox.empty': 'オプションなし',
   'combobox.noMatch': '一致するオプションなし',
   'combobox.loading': '読み込み中…',
+  'option.announce': '{label}、{total} 件中 {index} 件目',
   // input（入力欄）
   // form（表单通用）
   'form.valueMissing': 'この項目は必須です',

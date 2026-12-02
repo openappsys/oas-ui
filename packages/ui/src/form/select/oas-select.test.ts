@@ -650,6 +650,18 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
 
   const flushRaf = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
 
+  /** 深度活动元素：穿透 shadow 边界（happy-dom 的 document.activeElement 只到 shadow 宿主） */
+  function deepActive(): Element | null {
+    let node: Element | null = document.activeElement
+    while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+    return node
+  }
+
+  /** 按 data-index 取虚拟窗口内已渲染的选项行（窗口外的行不存在） */
+  function rowByIndex(el: OASSelect, index: number): HTMLElement | undefined {
+    return virtualRows(el).find((r) => r.getAttribute('data-index') === String(index))
+  }
+
   it('virtual：仅渲染可见窗口 + buffer，不渲染全量；非 virtual 全量渲染', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
@@ -779,6 +791,228 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(el.shadowRoot!.querySelectorAll('.option-group').length).toBe(2)
     expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(3)
     expect(vlistOf(el).hidden).toBe(true)
+  })
+
+  // ===== T27：虚拟模式活动项跨 shadow 的读屏通道（activedescendant 不被 AT 跨树解析） =====
+
+  it('virtual：键盘导航把真实焦点移入 vlist 选项行（跨 shadow roving focus），关闭后焦点回触发器', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    const btn = trigger(el)
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const row1 = rowByIndex(el, 1)!
+    expect(row1.getAttribute('tabindex'), '虚拟行可程序聚焦（-1 不进 Tab 序）').toBe('-1')
+    expect(deepActive(), 'AT 对焦点元素必可读：真实焦点落在选项行').toBe(row1)
+    // 行上继续上下键：行内 keydown 经 vlist 冒泡回组件，活动项与焦点同步前进
+    row1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
+    const row2 = rowByIndex(el, 2)!
+    expect(deepActive()).toBe(row2)
+    expect(btn.getAttribute('aria-activedescendant'), 'activedescendant 契约保留（不回归）').toBe('opt-2')
+    // Esc 关闭：面板收起 + 焦点回触发器（行随面板销毁，焦点不掉 body）
+    row2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+    expect(el.shadowRoot!.activeElement, '关闭后焦点回触发器').toBe(btn)
+  })
+
+  it('virtual：焦点委托通道不写 live region（避免与焦点播报重复）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live, 'live region 常驻 shadow').toBeInstanceOf(HTMLElement)
+    expect(live!.textContent).toBe('')
+  })
+
+  it('virtual + searchable：焦点留在搜索框，活动项变更写入 shadow 内 live region（role=status 播报）', () => {
+    const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.getAttribute('role'), '与输入框同树（宿主 shadow）的 status 通道').toBe('status')
+    expect(live.getAttribute('aria-live')).toBe('polite')
+    expect(live.getAttribute('aria-atomic'), '整体替换 → 连按时可被打断重读').toBe('true')
+    expect(live.textContent, 'I3：展开即播报当前高亮项（虚拟通道下无其他可读来源）').toBe('选项 0，1 之 100')
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '选项文本 + N 之 M（i18n）').toBe('选项 1，2 之 100')
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent).toBe('选项 2，3 之 100')
+    // 可打字语义不被焦点委托破坏：焦点仍在搜索框
+    expect(deepActive(), '焦点不被抢进选项行').toBe(searchInput)
+  })
+
+  it('virtual：窗口重建销毁聚焦行后，焦点自动落回活动行（不掉到 body）', async () => {
+    const el = mount({ virtual: '', options: manyOptions(1000) })
+    open(el)
+    const btn = trigger(el)
+    for (let i = 0; i < 20; i++) {
+      btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    }
+    const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    vp.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    await Promise.resolve()
+    const activeRow = rowByIndex(el, 20)
+    expect(activeRow?.getAttribute('role'), '活动行随窗口重建').toBe('option')
+    expect(deepActive(), '重建后焦点回到活动行').toBe(activeRow)
+  })
+
+  it('virtual + multiple：Enter 选中后面板保持展开，焦点仍留在（重建后的）活动行', async () => {
+    const el = mount({ virtual: '', multiple: '', options: manyOptions(100) })
+    open(el)
+    const btn = trigger(el)
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const row1 = rowByIndex(el, 1)!
+    row1.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+    await Promise.resolve()
+    expect(el.getAttribute('value'), '多选选中写入值数组').toBe('["v1"]')
+    expect(btn.getAttribute('aria-expanded'), '多选连续挑选：面板不收起').toBe('true')
+    expect(deepActive(), '重建后的活动行重新获得焦点').toBe(rowByIndex(el, 1))
+  })
+
+  it('virtual + multiple：鼠标点行选中后面板保持展开，焦点留在列表（不掉到 body）', async () => {
+    const el = mount({ virtual: '', multiple: '', options: manyOptions(100) })
+    open(el)
+    // 键盘先把活动行推到 1（真实焦点入行），再点该行：走浏览器「点击可聚焦行」的真实路径
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const row1 = rowByIndex(el, 1)!
+    row1.click()
+    await Promise.resolve()
+    expect(el.getAttribute('value')).toBe('["v1"]')
+    expect(deepActive(), '重渲染后焦点回到活动行').toBe(rowByIndex(el, 1))
+  })
+
+  it('virtual：活动行被鼠标滚出窗口后焦点回触发器（焦点不掉 body，Esc 仍可用）', async () => {
+    const el = mount({ virtual: '', options: manyOptions(1000) })
+    open(el)
+    const btn = trigger(el)
+    for (let i = 0; i < 5; i++) btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    // 滚轮式远距离滚动：活动行（5）被窗口甩掉
+    vp.scrollTop = 9000
+    vp.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    await Promise.resolve()
+    expect(rowByIndex(el, 5), '活动行已不在窗口内').toBeUndefined()
+    expect(el.shadowRoot!.activeElement, '焦点回触发器（不掉 body）').toBe(btn)
+  })
+
+  it('virtual：焦点在 footer 插槽元素时窗口重建不回填（尊重用户在面板内的焦点，复审 Minor 1）', async () => {
+    const el = mount({ virtual: '', options: manyOptions(1000) })
+    const footerBtn = document.createElement('button')
+    footerBtn.setAttribute('slot', 'footer')
+    footerBtn.textContent = '确定'
+    el.appendChild(footerBtn)
+    open(el)
+    const btn = trigger(el)
+    for (let i = 0; i < 3; i++) {
+      btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    }
+    expect(deepActive(), '前提：焦点委托已建立（焦点在活动行）').toBe(rowByIndex(el, 3))
+    // 用户转而去点 footer 插槽按钮（焦点离开选项行、进入面板内的插槽元素）
+    footerBtn.focus()
+    const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    vp.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    await Promise.resolve()
+    expect(document.activeElement, '焦点仍在插槽按钮（不被拽回选项行）').toBe(footerBtn)
+  })
+
+  it('virtual：选项行上 Tab 收起面板并把焦点交还触发器（顺序导航继续）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const row = rowByIndex(el, 1)!
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(el.shadowRoot!.activeElement).toBe(trigger(el))
+  })
+
+  // ---- T27 交叉审回归：I1 / I2 / I3 / M1 / M2 ----
+
+  it('virtual：展开即把焦点移入当前高亮行，且不写 live region（I3 焦点通道）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    expect(deepActive(), '非 searchable 虚拟：焦点入 listbox（AT 展开即可读）').toBe(rowByIndex(el, 0))
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent, '焦点通道不重复写播报').toBe('')
+  })
+
+  it('virtual + searchable：行被指针聚焦时焦点还给搜索框，且行 mousedown 不抢焦点（I1）', () => {
+    const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
+    open(el)
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const row3 = rowByIndex(el, 3)!
+    // 指针按下 tabindex=-1 的行：mousedown 默认聚焦被拦下（真实浏览器路径的机制断言）
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    row3.dispatchEvent(down)
+    expect(down.defaultPrevented, 'searchable 行 mousedown 抑制默认聚焦').toBe(true)
+    // 兜底：即便焦点已落到行内（程序/旧浏览器路径），focusin 也把焦点还给搜索框
+    row3.focus()
+    expect(deepActive(), '焦点不被行抢走').toBe(searchInput)
+    // 打字语义完好：方向键仍走搜索框通道
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(deepActive()).toBe(searchInput)
+    expect(trigger(el).getAttribute('aria-activedescendant')).toBe('opt-1')
+  })
+
+  it('virtual：单选指针点选后焦点回触发器（行随重渲染销毁也不掉 body，I1 附带）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    const row3 = rowByIndex(el, 3)!
+    // 模拟浏览器「mousedown 聚焦可聚焦行 → click 选中」的真实路径
+    row3.focus()
+    row3.click()
+    expect(el.getAttribute('value')).toBe('v3')
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(deepActive(), '选中收起后焦点交还触发器').toBe(trigger(el))
+  })
+
+  it('virtual + searchable：焦点落到滚动视口（Tab 进入）不被重定向——Tab 序可走出组件（I1 边界）', () => {
+    const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
+    open(el)
+    const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    vp.focus()
+    expect(deepActive(), '视口可聚焦滚动区（axe scrollable-region-focusable）不抢回搜索框').toBe(vp)
+  })
+
+  it('virtual：活动行滚出窗口回退触发器后，下一次 ↓ 仍滚回并聚焦活动行（I2 死键回归）', async () => {
+    const el = mount({ virtual: '', options: manyOptions(1000) })
+    open(el)
+    const btn = trigger(el)
+    for (let i = 0; i < 5; i++) btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    vp.scrollTop = 9000
+    vp.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    await Promise.resolve()
+    expect(deepActive(), '回退前提：滚出窗口后焦点回触发器').toBe(btn)
+    expect(rowByIndex(el, 5)).toBeUndefined()
+    // 死键回归：↓ 必须经 scrollToIndex 同步重建窗口，把活动行带回并聚焦
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const row6 = rowByIndex(el, 6)
+    expect(row6?.getAttribute('role'), '目标行 DOM 已随 scrollToIndex 同步重建').toBe('option')
+    expect(deepActive(), '焦点落到新活动行（不是静默无反应）').toBe(row6)
+    expect(btn.getAttribute('aria-activedescendant')).toBe('opt-6')
+  })
+
+  it('virtual：委托态下 mousemove 移动高亮时焦点同行（Enter 不言行不一，M1）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    const row3 = rowByIndex(el, 3)!
+    row3.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+    expect(trigger(el).getAttribute('aria-activedescendant')).toBe('opt-3')
+    expect(deepActive(), '焦点跟随指针高亮行').toBe(row3)
+  })
+
+  it('virtual：行上 Space / Home / End / PageUp / PageDown 拦默认滚动（不改变活动项，M2）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    const row0 = rowByIndex(el, 0)!
+    for (const key of [' ', 'Home', 'End', 'PageUp', 'PageDown']) {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true })
+      row0.dispatchEvent(ev)
+      expect(ev.defaultPrevented, `${key} 的滚动默认行为被拦下`).toBe(true)
+    }
+    expect(trigger(el).getAttribute('aria-activedescendant'), '契约不做首尾/翻页跳转').toBe('opt-0')
   })
 })
 

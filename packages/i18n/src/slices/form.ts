@@ -27,6 +27,7 @@ export const formMessages: Partial<LocaleMessages> = {
   'combobox.empty': '暂无选项',
   'combobox.noMatch': '无匹配选项',
   'combobox.loading': '加载中…',
+  'option.announce': '{label}，{index} 之 {total}',
   'form.valueMissing': '该字段为必填项',
   'input.clear': '清除',
   'input.defaultLabel': '输入框',

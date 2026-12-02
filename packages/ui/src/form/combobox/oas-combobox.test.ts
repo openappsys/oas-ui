@@ -546,6 +546,66 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     const sel = rows.find((r) => r.getAttribute('aria-selected') === 'true')
     expect(sel?.getAttribute('data-index')).toBe('40')
   })
+
+  // ===== T27：虚拟模式活动项跨 shadow 的读屏通道（焦点必须留在输入框，走 live region） =====
+
+  it('virtual：键盘移动活动项写入 shadow 内 live region（role=status + 选项文本 + N 之 M）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    const i = input(el)
+    i.focus() // 真实焦点在输入框（combobox 聚焦即展开）
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live, 'shadow 内常驻 live region（与输入框同树，AT 必达）').toBeInstanceOf(HTMLElement)
+    expect(live.getAttribute('role')).toBe('status')
+    expect(live.getAttribute('aria-live')).toBe('polite')
+    expect(live.getAttribute('aria-atomic'), '整体替换 → 连按时可被打断重读').toBe('true')
+    expect(live.textContent, 'I3：展开即播报当前高亮项').toBe('选项 0，1 之 100')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '选项文本 + N 之 M（i18n）').toBe('选项 1，2 之 100')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent).toBe('选项 2，3 之 100')
+    // 焦点保持在输入框（打字语义不被破坏）
+    expect(el.shadowRoot!.activeElement, '焦点留在输入框').toBe(i)
+  })
+
+  it('非 virtual：不写 live region（activedescendant 同树已可读，避免重复播报）', () => {
+    const el = mount({ options: manyOptions(100) })
+    open(el)
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
+    expect(live?.textContent ?? '').toBe('')
+  })
+
+  it('virtual：展开播报当前高亮项；同文案重复（回绕到同一项）先清空再下一拍写入——AT 能感知到「变化」', async () => {
+    const el = mount({ virtual: '', options: manyOptions(1) })
+    const i = input(el)
+    i.focus()
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, 'I3：展开即播报当前高亮项').toBe('选项 0，1 之 1')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '同步清空制造内容变化').toBe('')
+    await Promise.resolve()
+    expect(live.textContent, '下一拍写回（同文案也播报）').toBe('选项 0，1 之 1')
+  })
+
+  it('virtual + loading：异步选项晚于展开到达时补播报一次（每展开周期只播一次，复审 Minor 2）', () => {
+    const el = mount({ virtual: '', loading: '', options: '[]' })
+    const i = input(el)
+    i.focus() // 聚焦即展开：loading 占位，vlist 隐藏，无活动项可播报
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, 'loading 占位期不播报').toBe('')
+    // 宿主数据到达：移除 loading + 喂入选项
+    el.removeAttribute('loading')
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '选项 0', value: 'v0' },
+        { label: '选项 1', value: 'v1' },
+      ]),
+    )
+    expect(live.textContent, '数据到达补播报首项').toBe('选项 0，1 之 2')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '移动播报不受已播报标记影响').toBe('选项 1，2 之 2')
+  })
 })
 
 describe('OASCombobox 移动端底部抽屉（bottom-sheet 接入）', () => {

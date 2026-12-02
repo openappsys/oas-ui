@@ -262,6 +262,20 @@ ${OPTION_STYLE}
   color: var(--oas-color-text-secondary);
   font-size: var(--oas-font-size-sm);
 }
+/* T27 虚拟模式活动项播报器：与输入框同树的常驻 live region（视觉隐藏但读屏可达，
+   不用 display:none——那会把 live region 一并隐藏） */
+.a11y-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 
 @media (forced-colors: active) {
   /* 强制色下 box-shadow 被 UA 弃用：焦点环回退系统色实线 outline（WCAG 2.4.7） */
@@ -347,7 +361,11 @@ export class OASAutoComplete extends OASFormElement {
   }
   private activeIndex = 0
   private query = ''
+  /** 常驻 live region（T27：虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
+  private announcerEl: HTMLElement | null = null
   private openState = false
+  /** 本展开周期是否已做过「展开即播报」（异步建议晚于展开到达时补播一次；关闭时重置） */
+  private openAnnounced = false
   /** IME 组合态：composition 期间不触发过滤与键盘选中（中文输入刚需） */
   private composing = false
   private debounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -371,6 +389,7 @@ export class OASAutoComplete extends OASFormElement {
           <div class="panel-footer" part="footer" hidden><slot name="footer"></slot></div>
         </div>
       </div>
+      <div class="a11y-live" role="status" aria-live="polite" aria-atomic="true"></div>
     `
   }
 
@@ -381,6 +400,8 @@ export class OASAutoComplete extends OASFormElement {
     this.listbox = this.shadow.querySelector('.listbox')
     this.vlist = this.shadow.querySelector<OASVirtualList>('oas-virtual-list')
     this.clearBtn = this.shadow.querySelector('.clear-btn')
+    // T27 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
+    this.ensureAnnouncer()
 
     this.input?.addEventListener('compositionstart', () => {
       this.composing = true
@@ -659,6 +680,61 @@ export class OASAutoComplete extends OASFormElement {
     this.activeIndex = (this.activeIndex + dir + n) % n
     this.syncActive()
     this.scrollActiveIntoView()
+    // T27：虚拟模式 activedescendant 跨 shadow 不被 AT 解析——焦点必须留在输入框（打字语义），
+    // 活动项文本改走 live region 播报
+    this.announceActiveInVirtual()
+  }
+
+  // ===== T27：虚拟模式活动项读屏通道（对齐 select/combobox：焦点留输入框 → live region） =====
+
+  /** 虚拟列表是否正在承载可见建议（loading/空态/分组回退时 vlist 隐藏，同树 listbox 可读） */
+  private virtualListActive(): boolean {
+    return this.hasAttr('virtual') && this.openState && this.vlist !== null && !this.vlist.hidden
+  }
+
+  private announceActiveInVirtual(): boolean {
+    if (!this.virtualListActive()) return false
+    const list = this.filtered()
+    const option = list[this.activeIndex]
+    if (!option) return false
+    this.writeAnnouncement(
+      this.t('option.announce', { label: option.label, index: this.activeIndex + 1, total: list.length }),
+    )
+    return true
+  }
+
+  /**
+   * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
+   * AT 可打断重读；同文案重复先清空再下一拍写入，保证“变化”真实发生。
+   */
+  private writeAnnouncement(text: string): void {
+    const live = this.ensureAnnouncer()
+    if (live.textContent === text) {
+      live.textContent = ''
+      queueMicrotask(() => {
+        live.textContent = text
+      })
+      return
+    }
+    live.textContent = text
+  }
+
+  /** 常驻播报器：bind 时先就位（连接后写入才播报），水合快照缺此节点时补建 */
+  private ensureAnnouncer(): HTMLElement {
+    if (this.announcerEl?.isConnected) return this.announcerEl
+    const existing = this.shadow.querySelector<HTMLElement>('.a11y-live')
+    if (existing) {
+      this.announcerEl = existing
+      return existing
+    }
+    const live = document.createElement('div')
+    live.className = 'a11y-live'
+    live.setAttribute('role', 'status')
+    live.setAttribute('aria-live', 'polite')
+    live.setAttribute('aria-atomic', 'true')
+    this.shadow.appendChild(live)
+    this.announcerEl = live
+    return live
   }
 
   /** 虚拟滚动定高：默认 36（与 oas-virtual-list 默认一致，匹配选项行视觉高度；对齐 select） */
@@ -728,6 +804,7 @@ export class OASAutoComplete extends OASFormElement {
       this.input.setAttribute('aria-expanded', 'false')
       this.input.removeAttribute('aria-activedescendant')
       removeOutsideDismiss(this.handleOutsideClick)
+      this.openAnnounced = false
       return
     }
     this.syncPanelSlots()
@@ -836,12 +913,17 @@ export class OASAutoComplete extends OASFormElement {
     vlist.items = visible
   }
 
-  /** 展开收尾：面板显隐 / aria / 定位 / 全局点击监听（open 分支共用） */
+  /** 展开收尾：面板显隐 / aria / 定位 / 全局点击监听（open 分支共用）；opening=收起→展开迁移 */
   private finishOpen(): void {
     if (!this.dropdown || !this.input) return
     this.dropdown.classList.add('open')
     this.input.setAttribute('aria-expanded', 'true')
     this.syncActive()
+    // I3：虚拟模式展开即播报当前高亮项（activedescendant 跨 shadow 不被 AT 解析，
+    // 无此通道时展开后只知道「有建议」，不知道落在哪一条）。
+    // 异步建议晚于展开到达（loading→数据）时按「本展开周期已播报」标记补播一次
+    //（每周期只播一次；展开期间的过滤重渲染不重复播报）
+    if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
     this.positionDropdown()
     addOutsideDismiss(this.handleOutsideClick)
   }

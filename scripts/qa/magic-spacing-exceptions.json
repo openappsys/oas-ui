@@ -600,6 +600,24 @@
       "property": "margin-inline-end",
       "value": "-3px",
       "reason": "chevron 视觉留白补偿：V 形笔画横跨 4→12（viewBox 16 渲染 12px）两侧各 3px 空白，负外边距使笔画到触发器右缘与左侧文字内距对称；几何与 icons 包 chevronDownPath 同源（复用基建配套批 2026-11-25 唯一来源化），补偿值随该几何推导"
+    },
+    {
+      "file": "packages/ui/src/form/select/oas-select.ts",
+      "property": "margin",
+      "value": "-1px",
+      "reason": "视觉隐藏 live region 的标准 sr-only 几何（T27 读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
+    },
+    {
+      "file": "packages/ui/src/form/combobox/oas-combobox.ts",
+      "property": "margin",
+      "value": "-1px",
+      "reason": "视觉隐藏 live region 的标准 sr-only 几何（T27 读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
+    },
+    {
+      "file": "packages/ui/src/form/auto-complete/oas-auto-complete.ts",
+      "property": "margin",
+      "value": "-1px",
+      "reason": "视觉隐藏 live region 的标准 sr-only 几何（T27 读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
     }
   ]
 }

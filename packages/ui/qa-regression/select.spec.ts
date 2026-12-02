@@ -300,6 +300,109 @@ test('select virtual：键盘导航高亮项滚动进视口且 aria-activedescen
   expect(r.activeVisible, '键盘导航后高亮行滚入视口（窗口已滚动）').toBe(true)
 })
 
+test('select virtual：展开即聚焦/播报当前高亮行（T27 I3 回归）', async ({ page }) => {
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#select-height-virtual')
+  // 非 searchable 虚拟：焦点入 listbox（AT 对焦点元素必可读）
+  await page.waitForFunction(() =>
+    (document.querySelector('#select-height-virtual')?.getAttribute('options') ?? '').includes('"v999"'),
+  )
+  await page.locator('#select-height-virtual [part="trigger"]').click()
+  await page.waitForFunction(() => {
+    const s = document.querySelector('#select-height-virtual')
+    const vlist = s?.shadowRoot?.querySelector('oas-virtual-list')
+    return (vlist?.shadowRoot?.querySelectorAll('[role="option"]').length ?? 0) > 0
+  })
+  const focused = await page.evaluate(() => {
+    let a: Element | null = document.activeElement
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement
+    return a instanceof HTMLElement
+      ? { role: a.getAttribute('role'), index: a.getAttribute('data-index'), active: a.classList.contains('active') }
+      : null
+  })
+  expect(focused, '展开后真实焦点落在选项行（不是触发器）').toMatchObject({ role: 'option', index: '0', active: true })
+
+  // searchable 虚拟：焦点留搜索框，改用 live region 播报「当前高亮项，N 之 M」
+  await up(page, '#select-virtual')
+  await page.waitForFunction(() =>
+    (document.querySelector('#select-virtual')?.getAttribute('options') ?? '').includes('"v9999"'),
+  )
+  await page.locator('#select-virtual [part="trigger"]').click()
+  await page.waitForFunction(() => {
+    const s = document.querySelector('#select-virtual')
+    const live = s?.shadowRoot?.querySelector('.a11y-live')
+    return (live?.textContent ?? '') !== ''
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.querySelector('#select-virtual')!.shadowRoot!.querySelector('.a11y-live')!.textContent,
+      ),
+    )
+    .toBe('选项 0，1 之 10000')
+})
+
+test('select virtual + searchable：指针按下选项行不抢搜索框焦点（T27 I1 回归）', async ({ page }) => {
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#select-virtual')
+  await page.waitForFunction(() =>
+    (document.querySelector('#select-virtual')?.getAttribute('options') ?? '').includes('"v9999"'),
+  )
+  await page.locator('#select-virtual [part="trigger"]').click()
+  const row = page.locator('#select-virtual [role="option"]').nth(1)
+  await row.waitFor()
+  const box = (await row.boundingBox())!
+  // 真实指针路径：mousedown 会把 tabindex=-1 的行聚焦（组件已 preventDefault 拦下）
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  const focusedClass = await page.evaluate(() => {
+    let a: Element | null = document.activeElement
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement
+    return a instanceof HTMLElement ? a.className : ''
+  })
+  await page.mouse.up()
+  expect(focusedClass, 'mousedown 后焦点仍在搜索框（打字不中断）').toContain('search-input')
+})
+
+test('select virtual：活动行被滚出窗口回退触发器后，↓ 仍能滚回并聚焦活动行（T27 I2 死键回归）', async ({ page }) => {
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#select-height-virtual')
+  await page.waitForFunction(() =>
+    (document.querySelector('#select-height-virtual')?.getAttribute('options') ?? '').includes('"v999"'),
+  )
+  const sel = page.locator('#select-height-virtual')
+  await sel.locator('[part="trigger"]').click()
+  await page.waitForFunction(() => {
+    const s = document.querySelector('#select-height-virtual')
+    const vlist = s?.shadowRoot?.querySelector('oas-virtual-list')
+    return (vlist?.shadowRoot?.querySelectorAll('[role="option"]').length ?? 0) > 0
+  })
+  // 焦点已在行内（I3）：键盘前进 5 项
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
+  // 滚轮式远距离滚动：活动行（5）被窗口甩掉 → 焦点回触发器
+  await page.evaluate(() => {
+    const s = document.querySelector('#select-height-virtual')!
+    const vlist = s.shadowRoot!.querySelector('oas-virtual-list') as HTMLElement
+    const vp = vlist.shadowRoot!.querySelector<HTMLElement>('.viewport')!
+    vp.scrollTop = 9000
+    vp.dispatchEvent(new Event('scroll'))
+  })
+  await page.waitForFunction(
+    () =>
+      (document.querySelector('#select-height-virtual')?.shadowRoot?.activeElement as Element | null)?.getAttribute(
+        'part',
+      ) === 'trigger',
+  )
+  // 死键回归：这一次 ↓ 必须先重建窗口（scrollToIndex）再聚焦，不能静默无反应
+  await page.keyboard.press('ArrowDown')
+  const r = await page.evaluate(() => {
+    let a: Element | null = document.activeElement
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement
+    return a instanceof HTMLElement ? { role: a.getAttribute('role'), index: a.getAttribute('data-index') } : null
+  })
+  expect(r, '↓ 后焦点落到新活动行').toMatchObject({ role: 'option', index: '6' })
+})
+
 test('select 自定义选项渲染：demo 里图标 + 文本进入选项行与标签', async ({ page }) => {
   // 曾现风险：oas-option-render 的 element 绑定不回 UI（事件只进 console）；本测试锁定
   // 「宿主改写的 element 内容真的渲染进下拉」。

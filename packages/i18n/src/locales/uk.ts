@@ -61,6 +61,7 @@ export const uk: LocaleMessages = {
   'combobox.empty': 'Немає варіантів',
   'combobox.noMatch': 'Немає відповідних варіантів',
   'combobox.loading': 'Завантаження…',
+  'option.announce': '{label}, {index} з {total}',
   // input (поле вводу)
   // form (спільне для форм)
   'form.valueMissing': 'Це поле є обов’язковим',
