@@ -29,12 +29,13 @@
         </oas-button>
       </div>
       <div class="hh-pills">
-        <span class="hh-pill"><i></i>{{ isEn ? 'Full TypeScript types' : 'TypeScript 全量类型' }}</span>
-        <span class="hh-pill"><i></i>tree-shakable</span>
-        <span class="hh-pill"><i></i>{{ isEn ? 'light/dark themes' : 'light/dark 双主题' }}</span>
-        <span class="hh-pill"><i></i>SSR + DSD</span>
-        <span class="hh-pill"><i></i>{{ isEn ? 'framework-agnostic i18n' : '框架无关 i18n' }}</span>
-        <span class="hh-pill"><i></i>{{ isEn ? 'MIT OR Apache-2.0' : 'MIT OR Apache-2.0' }}</span>
+        <!-- 特性 pill 用自有组件 oas-tag（dot 状态点 + 圆角浅底，issue #2 应用尽用审计） -->
+        <oas-tag variant="filled" round dot size="small">{{ isEn ? 'Full TypeScript types' : 'TypeScript 全量类型' }}</oas-tag>
+        <oas-tag variant="filled" round dot size="small">tree-shakable</oas-tag>
+        <oas-tag variant="filled" round dot size="small">{{ isEn ? 'light/dark themes' : 'light/dark 双主题' }}</oas-tag>
+        <oas-tag variant="filled" round dot size="small">SSR + DSD</oas-tag>
+        <oas-tag variant="filled" round dot size="small">{{ isEn ? 'framework-agnostic i18n' : '框架无关 i18n' }}</oas-tag>
+        <oas-tag variant="filled" round dot size="small">{{ isEn ? 'MIT OR Apache-2.0' : 'MIT OR Apache-2.0' }}</oas-tag>
       </div>
       <div class="hh-stats">
         <div class="hh-stat"><div class="hh-num">{{ stats.components }}</div><div class="hh-lbl">{{ isEn ? 'Components' : '组件总数' }}</div></div>
@@ -156,29 +157,9 @@ function goGithub(): void {
   justify-content: center;
   flex-wrap: wrap;
 }
-.hh-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
+/* pill 视觉由 oas-tag 提供（dot + filled + round）；等宽字体经继承进入组件 */
+.hh-pills {
   font-family: var(--oas-font-family-mono, ui-monospace, Consolas, monospace);
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--oas-color-primary) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--oas-color-primary) 18%, transparent);
-  color: var(--oas-color-text-secondary);
-  white-space: nowrap;
-  transition: border-color 0.18s var(--oas-ease-out), color 0.18s var(--oas-ease-out);
-}
-.hh-pill i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--oas-color-primary);
-}
-.hh-pill:hover {
-  border-color: color-mix(in srgb, var(--oas-color-primary) 50%, transparent);
-  color: var(--oas-color-text-primary);
 }
 .hh-stats {
   margin: 54px auto 0;

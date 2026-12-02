@@ -59,13 +59,29 @@ test.describe('官网首页（重设计版）', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const sec = page.locator('.home-code')
     await expect(sec).toBeAttached()
-    const tabs = sec.locator('.hcode-tab')
-    await expect(tabs).toHaveCount(6)
+    // tab 条为 oas-tabs（应用尽用迁移）：6 个 oas-tab-panel 承载 6 框架代码
+    const tabsEl = sec.locator('oas-tabs.hcode-tabs')
+    await expect(tabsEl).toBeAttached()
+    await expect(tabsEl.locator('oas-tab-panel')).toHaveCount(6)
+    // 等组件升级完成（theme 在 onMounted 动态注册 @oas-ui/ui，SSR 首帧无 shadowRoot）
+    await page.waitForFunction(
+      () => !!document.querySelector('.home-code oas-tabs')?.shadowRoot?.querySelector('[part~="tab"]'),
+      null,
+      { timeout: 15000 },
+    )
     // 初始 HTML tab 展示 oas-button 代码
-    await expect(sec.locator('.hcode-pre')).toContainText('oas-button')
-    // 切到 Vue tab，代码更新（v-html 渲染后 <template> 为文本节点）
-    await tabs.filter({ hasText: 'Vue' }).click()
-    await expect(sec.locator('.hcode-pre')).toContainText('template>')
+    await expect(sec.locator('.hcode-pre').first()).toContainText('oas-button')
+    // 真实点击 shadow 内 Vue 页签（穿透 shadow），可见面板切换到 Vue 代码
+    await page.evaluate(() => {
+      const tabs = document.querySelector('.home-code oas-tabs')!
+      const vueTab = [...tabs.shadowRoot!.querySelectorAll<HTMLElement>('[part~="tab"]')].find(
+        (t) => t.textContent?.trim() === 'Vue',
+      )!
+      vueTab.click()
+    })
+    await expect(sec.locator('oas-tab-panel:not([hidden]) .hcode-pre')).toContainText('template>')
+    // OUTPUT 预览为真实 oas-button（应用尽用迁移：不再 span 手绘）
+    await expect(sec.locator('.hcode-out oas-button').first()).toBeAttached()
     // 桥接卡 6 张（a.hcode-bridge 卡片）
     await expect(sec.locator('.hcode-bridge')).toHaveCount(6)
   })
