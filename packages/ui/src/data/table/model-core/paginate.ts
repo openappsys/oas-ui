@@ -9,7 +9,7 @@
  * 零 DOM 依赖。
  */
 import { matchesFilters } from './filter.js'
-import { columnTypeMap, compareRows } from './sort.js'
+import { columnTypeMap, columnSorterMap, sortRows } from './sort.js'
 import type { DataColumn, DisplayRootsResult, FilterValues, SortState } from './types.js'
 
 /**
@@ -106,19 +106,20 @@ export function computeDisplayRoots<T extends Record<string, unknown>>(
     // server 行模型（前提即外部总数在场）：排序也由服务端负责——data 原样透传；
     // client 路径（外部总数在场但未开 server）保持现状：本地排序仍作用于当前页切片
     const sorts = serverRows ? [] : (input.sorts ?? [])
+    // 排序走 sortRows（I3）：sorter 抛错整列降级 + 整体重跑（严格弱序保证）
+    const sortTypeMap = sorts.length > 0 ? columnTypeMap(input.columns) : null
+    const sortSorterMap = sorts.length > 0 ? columnSorterMap(input.columns) : null
     if (externalTotal === null) {
       sorted = [...all]
       if (sorts.length > 0) {
-        const tm = columnTypeMap(input.columns)
-        sorted.sort((a, b) => compareRows(a, b, sorts, tm))
+        sortRows(sorted, sorts, sortTypeMap!, sortSorterMap ?? undefined)
       }
       const start = (current - 1) * pageSize
       pageRows = sorted.slice(start, start + pageSize)
     } else if (!serverRows) {
       sorted = [...all]
       if (sorts.length > 0) {
-        const tm = columnTypeMap(input.columns)
-        sorted.sort((a, b) => compareRows(a, b, sorts, tm))
+        sortRows(sorted, sorts, sortTypeMap!, sortSorterMap ?? undefined)
       }
       pageRows = sorted
     }

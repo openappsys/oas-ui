@@ -50,11 +50,20 @@ import {
   type PageInput,
 } from './paginate.js'
 import { parseFilterValues, matchesFilters, flattenLeaves } from './filter.js'
-import { resolveSorts, columnTypeMap, codePointCompare, compareRows, type SortAttrs } from './sort.js'
+import {
+  resolveSorts,
+  columnTypeMap,
+  columnSorterMap,
+  sortRows,
+  codePointCompare,
+  compareRows,
+  type SortAttrs,
+} from './sort.js'
 import { visibleFlat } from './visible.js'
 import type {
   DataColumnType,
   DataColumn,
+  ColumnSorter,
   DisplayRootsResult,
   FilterValues,
   FlatRow,
@@ -76,8 +85,10 @@ export {
   matchesFilters,
   resolveSorts,
   compareRows,
+  sortRows,
   codePointCompare,
   columnTypeMap,
+  columnSorterMap,
   flattenLeaves,
   // server 分组协议（宿主分组行分区与按列聚合取值）
   partitionServerGroupRows,
@@ -91,6 +102,7 @@ export {
 export type {
   DataColumnType,
   DataColumn,
+  ColumnSorter,
   DisplayRootsInput,
   DisplayRootsResult,
   FilterValues,

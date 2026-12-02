@@ -237,6 +237,43 @@ table.addEventListener('oas-edit-invalid', (e) => {
 
 > Validation applies to the **edit-commit path only**: programmatic `data` writes / property assignments bypass `validate` (data cleaning is the host's job); an inline error summary bar is a host composition (listen to `oas-edit-invalid` + conditional formatting).
 
+### Declarative validation (rules)
+
+<DemoBlock title="rules: code required (commit interception) + note max length validated live (change trigger)">
+  <div style="width: 100%">
+    <oas-table id="table-edit-rules" editable row-key="item" style="width: 100%"></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
+      Validation log: <span id="table-edit-rules-feedback">—</span>
+    </p>
+  </div>
+</DemoBlock>
+
+Column config `rules` (a declarative rule array — **plain configuration objects** with no function fields, expressible on both the property and attribute JSON channels): `required` / `minLength` / `maxLength` / `pattern` plus per-rule `message` override and `trigger` timing. Rules evaluate in array order; the first failing rule wins; `message` falls back to i18n copy.
+
+- **Trigger timing**: the default `trigger: 'blur'` validates on blur / commit (the same channel as the existing commit validation: no commit, edit state kept, danger background + top banner, `oas-edit-invalid` dispatched); rules with `trigger: 'change'` validate **live** as the editor value changes (errors appear/clear immediately, input is never blocked, no events dispatched — the commit channel still runs the full rule set). Unknown trigger values fall back to the default blur; IME composition is not validated mid-composition — the final value is re-checked once on composition end.
+- **Editor channel boundaries**: native `editor: 'select'` dropdowns and overlay component editors (oas-select / oas-date-picker etc.) commit on change — no change-trigger live validation (the commit channel covers the full rule set); `rules[].pattern` as a RegExp object requires the property channel (the attribute JSON cannot express regex literals).
+- **Empty-value convention**: `required` owns emptiness (whitespace-only counts as empty); `minLength` / `maxLength` / `pattern` skip empty values (clearing a cell should not report "bad format").
+- **Priority**: a column `validate` function takes precedence over `rules` (backward compatible); when both are absent, the built-in `type: 'date'` shape check stays unchanged.
+
+```ts
+table.columns = [
+  {
+    key: 'code',
+    title: 'Code',
+    editable: true,
+    rules: [{ required: true, message: 'Code is required' }, { pattern: '^[A-Z]\\d{3}$', message: 'Format: uppercase letter + 3 digits' }],
+  },
+  {
+    key: 'note',
+    title: 'Note',
+    editable: true,
+    rules: [{ maxLength: 10, message: 'Note is limited to 10 characters', trigger: 'change' }],
+  },
+]
+```
+
+`rules` is plain data (`pattern` as a string), so the attribute JSON column channel works too: `columns='[{"key":"code","title":"Code","editable":true,"rules":[{"required":true}]}]'`.
+
 ### Audit trail (table/audit, helper L3)
 
 `@oas-ui/ui/data/table/audit` provides an **audit log**: it subscribes to the `oas-edit` event stream and records every commit per "row key × column" (old value → new value + raw form + timestamp), for "who changed what" traceability in financial vouchers / medical records / lab data. It is **orthogonal to `table/history`** (the undo stack): the audit log is an observation log — **no replay, no undo, no participation in the edit pipeline**; cancels (`oas-edit-cancel`) and unchanged commits produce no entries. In-memory ring buffer (default limit 500, configurable via `limit`), **no persistence** — cross-session auditing is the host's job (persist to your own store). **Semantic boundaries**: (1) the edit-commit channel only — other write channels (range batch paste/fill, etc.) are not audited in v1; (2) under `edit-controlled`, commit *requests* are recorded — whether they take effect depends on the host write-back; (3) the event stream is the source of truth — a hand-dispatched `oas-edit` is recorded as-is; (4) queries return shallow copies, so in-place mutation cannot corrupt the log.
@@ -448,6 +485,33 @@ When a row's data has a non-empty `expand` field, an expand column appears at th
 
 Rows with a `children` array are rendered as a tree: parent rows show an expand button in the first column, and child rows are indented by depth. The expanded state is stored in the same `expanded` attribute, and toggling emits `oas-expand`.
 
+### Lazy tree loading (on-demand via hasChildren)
+
+<DemoBlock title="Lazy tree: expanding shows a loading placeholder row while the host fetches children on demand">
+  <div style="width: 100%">
+    <oas-table id="table-tree-lazy" row-key="key"></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
+      Lazy-load log: <span id="table-tree-lazy-feedback">—</span>
+    </p>
+  </div>
+</DemoBlock>
+
+In client mode, a row carrying the `hasChildren: true` metadata (with no `children` array) is a lazy parent: it renders the expand button, and expanding **writes `expanded` locally** (client semantics) and emits `oas-expand` with a `lazy: true` detail flag ("children must be fetched on demand"), plus a **loading placeholder row** right below the parent (`::part(lazy-row)`, `aria-busy` waiting state, same visual language as the table-wide loading row). The host listens for `oas-expand` (`detail.lazy === true`), fetches the children, attaches them to the row and re-feeds `data` — the placeholder row is then replaced by the real child rows, and later toggle events no longer carry `lazy`.
+
+> **Upgrade note (I4)**: client mode previously ignored the `hasChildren` field and now consumes it — if existing data happens to carry a `hasChildren` field (an unrelated business field with a colliding name), those rows will grow an expand button after upgrading; without an `oas-expand` listener refilling children, the placeholder row stays forever after expanding. Two ways to opt out: remove the field on the data side (or rename it to avoid the collision), or wire `oas-expand` per the recipe above.
+
+```ts
+table.addEventListener('oas-expand', async (e) => {
+  const { key, expanded, lazy } = e.detail
+  if (!expanded || !lazy) return // only lazy expansion needs fetching
+  const children = await fetchChildren(key) // host fetches on demand
+  rows.find((r) => r.key === key).children = children
+  table.setAttribute('data', JSON.stringify(rows)) // write-back drives re-render
+})
+```
+
+Failure / cancellation is the host's job: removing the row's `hasChildren` metadata when writing back (or writing an empty `children` with no metadata) turns the row into a leaf (expand button disappears); the host may also collapse it by removing the key from `expanded`. **windowed guard**: windowed × `hasChildren` remains the existing host-controlled channel (the host refills a flattened slice) — no local placeholder row, no local `expanded` write; the contract is unchanged. The virtual-scrolling windowed render path does not inject placeholder rows (fixed-height window geometry contract; child rows render directly once refilled), but an expanded pending parent row carries `aria-busy="true"` (AT can perceive the waiting state). **Non-virtual infinite mode** follows client semantics: local placeholder rows render and `expanded` is written locally (unlike windowed's host channel; the virtual `infinite + height` path follows the virtual-scrolling boundary above — no placeholder injection, parent row `aria-busy`). **span-method**: host rowspans are declared in the data-row coordinate system, which placeholder rows are not part of — with `span-method` active no local placeholder row renders (parent row `aria-busy` only, plus a one-time devWarn), and `merge` column groups break at placeholder rows (no merging across them).
+
 ## Loading State
 
 <DemoBlock title="Loading state">
@@ -524,6 +588,41 @@ Touch adaptation: HTML5 drag-and-drop (dragstart) does not work on touch screens
     </p>
   </div>
 </DemoBlock>
+
+### Column-level custom sorter
+
+<DemoBlock title="sorter: name sorted by length, level sorted by custom priority">
+  <div style="width: 100%">
+    <oas-table id="table-sorter" row-key="id"></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
+      Click the "Name" header: rows are ordered by the column `sorter` (string length) — language-aware ordering that the built-in code-point order cannot express goes through a column-level comparator. Click the "Level" header: sorted by business priority P0 &gt; P1 &gt; P2 &gt; P3 (not alphabetically).
+    </p>
+  </div>
+</DemoBlock>
+
+A column `sorter` (**property function channel** — the attribute JSON declarative channel cannot carry functions; signature `(a, b) => number` with whole-row arguments) **fully takes over** the column's comparison when present: the built-in type-aware comparators (numeric / time / code-point order) do not participate; the column acts the same as a primary or secondary key under multi-sort; the sort direction (asc / desc) is still controlled by the header click state. Use it for language-aware sorting (pinyin etc.) and business priorities the built-in orders cannot express.
+
+```ts
+// Columns go through the property channel (sorter is a function the attribute JSON cannot carry):
+table.columns = [
+  {
+    key: 'name',
+    title: 'Name',
+    sortable: true,
+    // Whole-row comparator: ascending by name length (example; use Intl.Collator for locale-aware order)
+    sorter: (a, b) => String(a.name).length - String(b.name).length,
+  },
+  {
+    key: 'level',
+    title: 'Level',
+    sortable: true,
+    // Business priority: P0 > P1 > P2 > P3
+    sorter: (a, b) => Number(String(a.level).slice(1)) - Number(String(b.level).slice(1)),
+  },
+]
+```
+
+Comparators should be deterministic and must not throw — a thrown error **disables the column's sorter for the current sort round**: the column falls back to the built-in type-aware comparator and the sort re-runs as a whole (per-comparison fallback would mix two orders and break transitivity), with a one-time warning per column; the sort itself is never interrupted. Local sorting does not run under `row-model="server"` / windowed / infinite mode, so `sorter` is naturally inert there (row order belongs to the server / load order). The headless data layer (`@oas-ui/ui/data/table/model`) exposes the same semantics via `DataColumn.sorter`, consumed directly by `computeRowModel`.
 
 ## Serial number & ellipsis
 
@@ -1255,6 +1354,123 @@ onMounted(() => {
       else expandedSet.delete(d.key)
       refeed() // host refeed
       if (!d.expanded) t.scrollToRow(d.key) // collapse-only anchoring (expand leaves the viewport alone)
+    })
+  })
+})
+
+// Column sorter demo: sorter is a function — property channel (attribute JSON cannot carry it)
+onMounted(() => {
+  const t = document.getElementById('table-sorter')
+  if (!t) return
+  void customElements.whenDefined('oas-table').then(() => {
+    t.setAttribute('columns', JSON.stringify([{ key: 'name', title: 'Name', sortable: true }, { key: 'level', title: 'Level', sortable: true }]))
+    t.setAttribute(
+      'data',
+      JSON.stringify([
+        { id: 1, name: 'Bo', level: 'P2' },
+        { id: 2, name: 'Chen Yiming', level: 'P0' },
+        { id: 3, name: 'Li', level: 'P1' },
+        { id: 4, name: 'Wang Xiaopeng', level: 'P3' },
+        { id: 5, name: 'Zhao Qiansun', level: 'P1' },
+      ]),
+    )
+    // Name column: ascending by name length; Level column: business priority P0 > P1 > P2 > P3
+    t.columns = [
+      {
+        key: 'name',
+        title: 'Name',
+        sortable: true,
+        sorter: (a, b) => String(a.name).length - String(b.name).length,
+      },
+      {
+        key: 'level',
+        title: 'Level',
+        sortable: true,
+        sorter: (a, b) => Number(String(a.level).slice(1)) - Number(String(b.level).slice(1)),
+      },
+    ]
+  })
+})
+
+// Lazy tree demo (client × hasChildren): host fetches children on demand per oas-expand (detail.lazy)
+onMounted(() => {
+  const t = document.getElementById('table-tree-lazy')
+  const fb = document.getElementById('table-tree-lazy-feedback')
+  if (!t) return
+  // Mock server-side lazy children pool: fetched only when a parent expands
+  const childrenPool = {
+    rd: [
+      { key: 'rd-1', name: 'Frontend Team', city: 'Beijing' },
+      { key: 'rd-2', name: 'Backend Team', city: 'Shenzhen' },
+    ],
+    pd: [
+      { key: 'pd-1', name: 'Design Team', city: 'Hangzhou' },
+      { key: 'pd-2', name: 'Research Team', city: 'Shanghai' },
+    ],
+  }
+  let rows = [
+    { key: 'rd', name: 'Engineering', city: '—', hasChildren: true },
+    { key: 'pd', name: 'Product', city: '—', hasChildren: true },
+    { key: 'op', name: 'Operations', city: 'Guangzhou' },
+  ]
+  const log = (msg) => {
+    if (fb) fb.textContent = msg
+  }
+  void customElements.whenDefined('oas-table').then(() => {
+    t.setAttribute('columns', JSON.stringify([{ key: 'name', title: 'Organization' }, { key: 'city', title: 'City' }]))
+    t.setAttribute('data', JSON.stringify(rows))
+    t.addEventListener('oas-expand', (e) => {
+      const d = e.detail
+      if (!d.expanded || !d.lazy) return // only lazy expansion needs fetching
+      log(`expand "${d.key}" → fetching children…`)
+      // Mock async fetch, then attach children back to the row and re-feed data
+      setTimeout(() => {
+        const row = rows.find((r) => r.key === d.key)
+        if (!row) return
+        row.children = childrenPool[d.key] ?? []
+        delete row.hasChildren
+        t.setAttribute('data', JSON.stringify(rows))
+        log(`"${d.key}" children refilled (${row.children.length} rows)`)
+      }, 600)
+    })
+  })
+})
+
+// Declarative validation (rules) demo: code column commits (required), note column validates live (change-triggered maxLength)
+onMounted(() => {
+  const t = document.getElementById('table-edit-rules')
+  const fb = document.getElementById('table-edit-rules-feedback')
+  if (!t) return
+  void customElements.whenDefined('oas-table').then(() => {
+    t.setAttribute('columns', JSON.stringify([{ key: 'item', title: 'Item' }]))
+    t.setAttribute(
+      'data',
+      JSON.stringify([
+        { item: 'Cloud renewal', code: 'C001', note: 'yearly' },
+        { item: 'Domain renewal', code: 'D002', note: 'multi' },
+      ]),
+    )
+    t.columns = [
+      { key: 'item', title: 'Item' },
+      {
+        key: 'code',
+        title: 'Code',
+        editable: true,
+        rules: [{ required: true, message: 'Code is required' }, { pattern: '^[A-Z]\\d{3}$', message: 'Format: uppercase letter + 3 digits' }],
+      },
+      {
+        key: 'note',
+        title: 'Note',
+        editable: true,
+        rules: [{ maxLength: 6, message: 'Note is limited to 6 characters', trigger: 'change' }],
+      },
+    ]
+    t.addEventListener('oas-edit-invalid', (e) => {
+      const d = e.detail
+      if (fb) fb.textContent = `blocked: ${d.column} = "${d.value}" (${d.message ?? 'invalid value'})`
+    })
+    t.addEventListener('oas-edit', () => {
+      if (fb) fb.textContent = '—'
     })
   })
 })
@@ -3382,7 +3598,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `oas-edit` | Inline edit submitted (Enter / blur / operation column save), `detail: { rowIndex, key, column, value, oldValue, oldRawValue }` (`oldValue` is the pre-submit string value, `oldRawValue` keeps the original shape such as number / boolean / string[]); in controlled mode the component does not write back `data` |
 | `oas-edit-cancel` | Inline edit cancelled (Esc / operation column cancel / empty submit restores), `detail: { rowIndex, key, column, value, oldValue, oldRawValue }` (`value` / `oldValue` are the original value; `oldRawValue` keeps the original shape) |
 | `oas-edit-invalid` | Dispatched when a commit is rejected by the column validate (no commit; the edit state is kept). detail: { rowIndex, key, column, value, message } — message is the validator-returned text (undefined for boolean false); listen for error summaries/logging |
-| `oas-expand` | Row expand/collapse (tree child rows or expandable content rows), `detail: { key, expanded }`; when the visual protocol (visual-total + visual-start) is active this is host-channel only (the component does not modify expanded locally) |
+| `oas-expand` | Row expand/collapse (tree child rows or expandable content rows), `detail: { key, expanded, lazy? }`; `lazy: true` marks a lazy-load parent (`hasChildren: true` with children not yet loaded) — the host fetches and refills children on demand; when the visual protocol (visual-total + visual-start) or windowed tree is active this is host-channel only (the component does not modify expanded locally) |
 | `oas-export` | Export triggered (button or exportData), `detail: { format, fileName, rowCount }` |
 | `oas-filter-change` | Fired when a column filter value changes, `detail: { filters }` (filters maps a column key to its selected scalar value) |
 | `oas-page-change` | Fired when the built-in page changes, `detail: { page, pageSize }` |

@@ -1,4 +1,4 @@
 {
-  "$comment": "核文件行数基线（只防增量）。oasTableCoreLines 是 packages/ui/src/data/table/oas-table.ts 的人工承诺行数上限（口径见 assert-audit.mjs 的 countSourceLines：CRLF/LF 统一，末尾换行不计）。允许减少、不允许增加；新逻辑应外置到独立模块。确需调高必须人工改本文件并在提交说明写清理由——脚本只读，永不自动改写基线；为凑绿删代码或注释同样禁止。2026-11-29 从 7123 调至 7598：T15 单元格右键菜单协议（b8bc2a5c，+121）+ T18 插件机制运行时（c4e8aa51，+324）+ T19 签名税修复净增量（+30）三批累计 +475，均为评审通过的正当功能增量；后续增量应优先评估外置到独立模块（.plugins 运行时可评估拆到 data/table/plugins.ts）。2026-11-30 再从 7598 调至 7601：date-only 时区修复（dateCellText 短路 +3 行）。",
-  "oasTableCoreLines": 7601
+  "$comment": "核文件行数基线（只防增量）。oasTableCoreLines 是 packages/ui/src/data/table/oas-table.ts 的人工承诺行数上限（口径见 assert-audit.mjs 的 countSourceLines：CRLF/LF 统一，末尾换行不计）。允许减少、不允许增加；新逻辑应外置到独立模块。确需调高必须人工改本文件并在提交说明写清理由——脚本只读，永不自动改写基线；为凑绿删代码或注释同样禁止。2026-11-29 从 7123 调至 7598：T15 单元格右键菜单协议（b8bc2a5c，+121）+ T18 插件机制运行时（c4e8aa51，+324）+ T19 签名税修复净增量（+30）三批累计 +475，均为评审通过的正当功能增量；后续增量应优先评估外置到独立模块（.plugins 运行时可评估拆到 data/table/plugins.ts）。2026-11-30 再从 7598 调至 7601：date-only 时区修复（dateCellText 短路 +3 行）。2026-12-02 从 7601 调至 7805：T24 对齐三件套（列级 sorter 声明通道检测/树形懒加载占位行与 aria-busy/声明式 rules 接线与 devWarn 群）+ 三轮交叉审修复（isLazyPendingRow 单点/span-method 守卫/emitExpand 收口）净增量 +204，均为评审通过的正当功能增量；纯函数逻辑已外置 model-core（sort/sortRows）与 oas-table-edit（runValidationRules），宿主侧只剩接线。",
+  "oasTableCoreLines": 7805
 }

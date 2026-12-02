@@ -6597,3 +6597,245 @@ test('table 数据导入 demo：上传 CSV 文件 → 表格渲染导入数据 +
   expect(before, 'demo 表格初始无数据（导入驱动）').toBe(0)
   expect(errors, 'console 零 error').toEqual([])
 })
+
+// ==================== T24 对齐小批（列级 sorter / 树形懒加载 / 声明式 rules） ====================
+test('table 列级 sorter demo：点击姓名表头按 sorter（长度序）排行，非码点序', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#table-sorter')
+  // 先等 demo 脚本接线完成（columns property 携带 sorter 函数——up() 只等 shadowRoot，
+  // demo 走 customElements.whenDefined.then 异步接线；接线前点击走内建码点序）
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-sorter') as HTMLElement & { columns?: unknown[] }
+      return Array.isArray(t?.columns) && typeof (t.columns[0] as { sorter?: unknown })?.sorter === 'function'
+    },
+    null,
+    { timeout: 10000 },
+  )
+  const namesBefore = await page.evaluate(() => {
+    const t = document.querySelector('#table-sorter')!
+    return [...t.shadowRoot!.querySelectorAll('tbody tr.row td[data-col="name"]')].map((td) => td.textContent)
+  })
+  // 初始序 = data 声明序（柏/陈一鸣/李/王小鹏/赵钱孙——长度 1,3,1,3,3 无序）
+  expect(namesBefore[0]).toBe('柏')
+  // 真实点击「姓名」表头（shadow th part=header 首个）→ 升序按长度
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-sorter')!
+    ;(t.shadowRoot!.querySelectorAll('thead th[part="header"]')[0] as HTMLElement).click()
+  })
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-sorter')!
+      const names = [...t.shadowRoot!.querySelectorAll('tbody tr.row td[data-col="name"]')].map((td) => td.textContent)
+      return names.join(',') === '柏,李,陈一鸣,王小鹏,赵钱孙'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const afterAsc = await page.evaluate(() =>
+    [...document.querySelector('#table-sorter')!.shadowRoot!.querySelectorAll('tbody tr.row td[data-col="name"]')].map(
+      (td) => td.textContent,
+    ),
+  )
+  // sorter 长度序升序：1 字(柏/李，稳定保持原序) → 3 字(陈一鸣/王小鹏/赵钱孙，稳定保持原序)；
+  // 码点序会得到完全不同的顺序（陈一鸣 < 李 < 柏 < 王小鹏 < 赵钱孙）
+  expect(afterAsc).toEqual(['柏', '李', '陈一鸣', '王小鹏', '赵钱孙'])
+  // 二次点击降序：严格反向
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-sorter')!
+    ;(t.shadowRoot!.querySelectorAll('thead th[part="header"]')[0] as HTMLElement).click()
+  })
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-sorter')!
+      const names = [...t.shadowRoot!.querySelectorAll('tbody tr.row td[data-col="name"]')].map((td) => td.textContent)
+      return names.join(',') === '陈一鸣,王小鹏,赵钱孙,柏,李'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const afterDesc = await page.evaluate(() =>
+    [...document.querySelector('#table-sorter')!.shadowRoot!.querySelectorAll('tbody tr.row td[data-col="name"]')].map(
+      (td) => td.textContent,
+    ),
+  )
+  // 降序：长度大的在前；等长项比较器判等 → 稳定排序保持 data 原序（陈一鸣/王小鹏/赵钱孙 与
+  // 柏/李 各自维持初始相对序，不额外反转——Array.prototype.sort 稳定语义）
+  expect(afterDesc).toEqual(['陈一鸣', '王小鹏', '赵钱孙', '柏', '李'])
+})
+
+test('table 树形懒加载 demo：展开出现加载占位行，宿主回填后被真实子行替换', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#table-tree-lazy')
+  // 真实点击「研发部」行的展开钮 → expanded 写入 + 占位行（aria-busy）出现
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-tree-lazy')!
+    const btn = t.shadowRoot!.querySelector<HTMLElement>('tbody tr.row button.toggle')!
+    btn.click()
+  })
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-tree-lazy')!
+      const lazy = t.shadowRoot!.querySelector('tr[part="lazy-row"]')
+      return t.getAttribute('expanded') === 'rd' && !!lazy && lazy.getAttribute('aria-busy') === 'true'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  // 宿主异步取数回填（demo 600ms）→ 占位行消失、真实子行渲染、feedback 更新
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-tree-lazy')!
+      return (
+        t.shadowRoot!.querySelector('tr[part="lazy-row"]') === null &&
+        (t.shadowRoot!.textContent ?? '').includes('前端组')
+      )
+    },
+    null,
+    { timeout: 8000 },
+  )
+  const feedback = await page.locator('#table-tree-lazy-feedback').textContent()
+  expect(feedback, '懒加载轨迹反馈更新（宿主回填完成）').toContain('已回填')
+  // 再折叠：子行隐藏（expanded 清空）
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-tree-lazy')!
+    ;(t.shadowRoot!.querySelector('tbody tr.row button.toggle') as HTMLElement).click()
+  })
+  await page.waitForFunction(
+    () => (document.querySelector('#table-tree-lazy') as HTMLElement).getAttribute('expanded') === '',
+    null,
+    { timeout: 5000 },
+  )
+})
+
+test('table rules demo：编码列空值提交被拦（edit-error 可见），填合法值后提交成功', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#table-edit-rules')
+  await waitForTableMutationQuiet(page, 'table-edit-rules')
+  // 双击「编码」格进编辑（demo 首行 code=C001），清空 → Enter 提交被 required 拦截
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-edit-rules')!
+    const td = t.shadowRoot!.querySelector<HTMLElement>('td[data-col="code"]')!
+    td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }))
+  })
+  await page.waitForFunction(
+    () => !!document.querySelector('#table-edit-rules')!.shadowRoot!.querySelector('input.cell-editor'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-edit-rules')!
+    const input = t.shadowRoot!.querySelector<HTMLInputElement>('input.cell-editor')!
+    input.value = ''
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+  })
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-edit-rules')!
+      const err = t.shadowRoot!.querySelector('.edit-error')
+      return err != null && (err.textContent ?? '').length > 0
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const invalidState = await page.evaluate(() => {
+    const t = document.querySelector('#table-edit-rules')!
+    const td = t.shadowRoot!.querySelector<HTMLElement>('td[data-col="code"]')!
+    return {
+      stillEditing: !!td.querySelector('input.cell-editor'),
+      dataInvalid: td.getAttribute('data-invalid'),
+      message: td.querySelector('.edit-error')?.textContent ?? '',
+      feedback: document.querySelector('#table-edit-rules-feedback')?.textContent ?? '',
+    }
+  })
+  expect(invalidState.stillEditing, '校验失败保持编辑态').toBe(true)
+  expect(invalidState.dataInvalid).toBe('true')
+  expect(invalidState.message).toContain('必填')
+  expect(invalidState.feedback).toContain('拦截')
+  // 修正为合法值 → 提交成功、编辑器退出
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-edit-rules')!
+    const input = t.shadowRoot!.querySelector<HTMLInputElement>('input.cell-editor')!
+    input.value = 'X999'
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+  })
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector('#table-edit-rules')!
+      return t.shadowRoot!.querySelector('input.cell-editor') === null
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const committedRow = await page.evaluate(() => {
+    const t = document.querySelector('#table-edit-rules')!
+    return JSON.parse(t.getAttribute('data') ?? '[]')[0].code
+  })
+  expect(committedRow, '合法值提交回写 data').toBe('X999')
+})
+
+// ==================== C1：编辑列表头对比度（浅色 primary 4.15:1 → -text 深色变体 ≥4.5） ====================
+/** WCAG 2.x 对比度（rgb 字符串 → 亮度比）；分段 sRGB 线性化真公式（复审 M-1：不用近似幂 2.4） */
+function wcagRatio(fgCss: string, bgCss: string): number {
+  const parse = (css: string): [number, number, number] => {
+    // color-mix 产物的计算值序列化为 color(srgb r g b [/ a])（0-1 刻度）——只认 rgb() 会
+    // 静默按 [0,0,0] 算出 19:1 假绿（三轮审 Important-1）；解析失败必须即红，不得静默
+    const srgb = /color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(css)
+    if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255]
+    const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(css)
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3])]
+    throw new Error(`wcagRatio: 无法解析颜色「${css}」（支持 rgb()/rgba()/color(srgb)）`)
+  }
+  const channel = (v: number): number => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+  }
+  const luminance = (rgb: [number, number, number]): number =>
+    0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+  const [lf, lb] = [luminance(parse(fgCss)), luminance(parse(bgCss))]
+  return (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05)
+}
+
+test('table C1 回归：编辑态列表头文字对比度 ≥4.5 + 编辑态 axe 零 serious', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#table-edit')
+  await waitForTableMutationQuiet(page, 'table-edit')
+  // 进入编辑态（双击首个可编辑格）
+  await page.evaluate(() => {
+    const t = document.querySelector('#table-edit')!
+    const td = t.shadowRoot!.querySelector<HTMLElement>('td[data-col="name"]')!
+    td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }))
+  })
+  await page.waitForFunction(
+    () => !!document.querySelector('#table-edit')!.shadowRoot!.querySelector('[data-editing-col="true"]'),
+    null,
+    { timeout: 5000 },
+  )
+  const contrast = await page.evaluate(() => {
+    const t = document.querySelector('#table-edit') as HTMLElement
+    const th = t.shadowRoot!.querySelector<HTMLElement>('th[data-editing-col="true"]')!
+    // token 探针：在 shadow 内解析 -text / 表头底色（th 背景来自 thead th 的 bg-hover）
+    const probe = document.createElement('span')
+    t.shadowRoot!.appendChild(probe)
+    probe.style.color = 'var(--oas-color-primary-text)'
+    const textToken = getComputedStyle(probe).color
+    probe.style.color = 'var(--oas-color-bg-hover)'
+    const bgToken = getComputedStyle(probe).color
+    probe.remove()
+    return { thColor: getComputedStyle(th).color, textToken, bgToken }
+  })
+  expect(contrast.thColor, 'C1：编辑列表头 color 走 --oas-color-primary-text（深色变体，非裸 primary）').toBe(
+    contrast.textToken,
+  )
+  // 浅色主题数值硬闸：primary #0b6cff on 表头底 4.15:1 → -text 变体必须 ≥4.5
+  const ratio = wcagRatio(contrast.thColor, contrast.bgToken)
+  expect(ratio, `编辑列表头对比度 ${ratio.toFixed(2)}:1（light）`).toBeGreaterThanOrEqual(4.5)
+  // 编辑态 axe（穿透 shadow；范围限定 #table-edit 宿主）：serious/critical 零容忍
+  const a11y = await new AxeBuilder({ page }).include('#table-edit').analyze()
+  expect(
+    a11y.violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => `${v.id}: ${v.nodes.length}`),
+    '编辑态 axe 零 serious/critical',
+  ).toEqual([])
+})

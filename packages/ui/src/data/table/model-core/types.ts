@@ -43,11 +43,22 @@ export interface DataColumn {
   key: string
   /** 列字段类型（排序比较器据此选择数值序 / 时间序 / 码点序） */
   type?: DataColumnType
+  /**
+   * 列级自定义比较器（整行签名 `(a, b) => number`）：在场时**完全接管**该列的排序比较
+   * （内建类型感知比较器不参与，multi-sort 中该列作主键/次级键同样生效）；
+   * 排序方向（asc/desc）仍由排序状态控制。比较器应确定性且不抛错——抛错时该列在本轮
+   * 排序**整列降级**为内建类型感知比较器（逐次回落会破坏传递性，I3）并警告一次
+   * （同列去重），排序整体不中断。
+   */
+  sorter?: ColumnSorter
   /** 自定义过滤匹配器：返回该行是否命中过滤值；缺省按字符串严格相等 */
   filterMatch?: (cell: unknown, filterValue: string | number) => boolean
   /** 多级表头子列（有 children 的列是组列，不参与数据匹配；过滤/排序作用于叶子列） */
   children?: DataColumn[]
 }
+
+/** 列级自定义比较器签名（整行比较；见 DataColumn.sorter） */
+export type ColumnSorter = (a: Record<string, unknown>, b: Record<string, unknown>) => number
 
 /**
  * 扁平行：树形 / 可展开行 / 分节头统一的渲染无关展平单位。

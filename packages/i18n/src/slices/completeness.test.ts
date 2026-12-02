@@ -380,6 +380,11 @@ const EXPECTED_CROSS: Record<string, string[]> = {
   'command.recent': ['form', 'navigation'],
   'dynamicInput.moveUp': ['data', 'form'],
   'dynamicInput.moveDown': ['data', 'form'],
+  // T24 table 声明式校验 rules 的缺省文案复用（table 属 data 家族，复用 form/schemaForm 键）
+  'form.valueMissing': ['data', 'form'],
+  'schemaForm.minLength': ['data', 'form'],
+  'schemaForm.maxLength': ['data', 'form'],
+  'schemaForm.pattern': ['data', 'form'],
 }
 const EXPECTED_DEAD = [
   'confirm.ok',
@@ -432,7 +437,7 @@ describe('i18n 家族切片完备性', () => {
     }
   })
 
-  it('跨家族 key 在每个消费族切片里都存在（当前 19 个）', () => {
+  it('跨家族 key 在每个消费族切片里都存在（当前 23 个）', () => {
     const got = Object.fromEntries(crossKeys.map((k) => [k, [...usage.get(k)!].sort()]))
     expect(got).toEqual(EXPECTED_CROSS)
     for (const [key, families] of Object.entries(EXPECTED_CROSS)) {

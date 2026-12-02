@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   computeRowModel,
   computeDisplayRoots,
@@ -9,11 +9,17 @@ import {
   matchesFilters,
   resolveSorts,
   compareRows,
+  columnSorterMap,
+  columnTypeMap,
+  sortRows,
   normalizeExternalTotal,
   normalizePageSize,
   normalizeCurrent,
   pageCountOf,
+  type DataColumn,
 } from './index.js'
+// 测试专用 reset 直取实现模块（不进公开 barrel——避免测试专用出口污染公共 API 面）
+import { resetColumnSorterWarnDedup } from './sort.js'
 
 /**
  * 行模型数据层纯函数单测（headless）。
@@ -178,6 +184,230 @@ describe('compareRows（类型感知比较器）', () => {
     expect(compareRows({ a: 1, b: 2 }, { a: 1, b: 5 }, multi, tm)).not.toBe(0)
     // a 列优先：a 不相等时 b 不参与（a 决定符号）
     expect(compareRows({ a: 1, b: 5 }, { a: 2, b: 1 }, multi, tm)).toBeLessThan(0)
+  })
+})
+
+describe('compareRows × 列级 sorter（自定义比较器）', () => {
+  /** 整行数值倒序比较器（刻意与内建数值序相反，验证「完全接管」） */
+  const numReverse = (a: Row, b: Row): number => Number(b.v) - Number(a.v)
+  /** 整行字符串倒序比较器（读 v 字段） */
+  const strReverse = (a: Row, b: Row): number => String(b.v).localeCompare(String(a.v))
+  /** 整行字符串倒序比较器（读 a 字段） */
+  const strReverseA = (a: Row, b: Row): number => String(b.a).localeCompare(String(a.a))
+  /** 整行字符串倒序比较器（读 b 字段） */
+  const strReverseB = (a: Row, b: Row): number => String(b.b).localeCompare(String(a.b))
+
+  it('列 sorter 在场完全接管该列：内建类型感知比较器不参与（type=number 也按 sorter）', () => {
+    const sm = columnSorterMap([{ key: 'v', type: 'number', sorter: numReverse }])
+    const sorts = [{ key: 'v', order: 'asc' as const }]
+    // 内建数值序判 2 < 10（负值）；numReverse 判 10 - 2 = 8（正值）→ 接管后结果相反
+    expect(compareRows({ v: 2 }, { v: 10 }, sorts, new Map(), sm), 'numReverse 判 10-2=8（接管后正值）').toBe(8)
+    expect(compareRows({ v: 10 }, { v: 2 }, sorts, new Map(), sm)).toBeLessThan(0)
+    // 同一列不带 sorter 时仍是内建数值序（对照）
+    expect(compareRows({ v: 2 }, { v: 10 }, sorts, new Map([['v', 'number' as const]]))).toBeLessThan(0)
+  })
+
+  it('sorter 只接管自己的列：其它列走内建（multi-sort 主键 sorter、次键内建共存）', () => {
+    const sm = columnSorterMap([{ key: 'a', sorter: strReverseA }])
+    const multi = [
+      { key: 'a', order: 'asc' as const },
+      { key: 'b', order: 'asc' as const },
+    ]
+    // 主键 a 由 sorter（倒序）接管：a='y' 排在 a='x' 之前
+    expect(compareRows({ a: 'y', b: 1 }, { a: 'x', b: 9 }, multi, new Map(), sm)).toBeLessThan(0)
+    // 主键相等（sorter 判等）→ 次键 b 走内建数值序
+    const tie = [
+      { key: 'a', order: 'asc' as const },
+      { key: 'b', order: 'asc' as const },
+    ]
+    expect(compareRows({ a: 'x', b: 2 }, { a: 'x', b: 10 }, tie, new Map([['b', 'number' as const]]), sm)).toBeLessThan(
+      0,
+    )
+  })
+
+  it('sorter 作为 multi-sort 次级键同样接管', () => {
+    const sm = columnSorterMap([{ key: 'b', sorter: strReverseB }])
+    const multi = [
+      { key: 'a', order: 'asc' as const },
+      { key: 'b', order: 'asc' as const },
+    ]
+    // 主键 a 相等，次键 b 由 sorter（倒序）决定：b='q' 排在 b='p' 之前
+    expect(compareRows({ a: 1, b: 'q' }, { a: 1, b: 'p' }, multi, new Map(), sm)).toBeLessThan(0)
+  })
+
+  it('desc 方向对 sorter 结果取反（方向语义与内建一致）', () => {
+    const sm = columnSorterMap([{ key: 'v', sorter: strReverse }])
+    const asc = compareRows({ v: 'a' }, { v: 'b' }, [{ key: 'v', order: 'asc' as const }], new Map(), sm)
+    const desc = compareRows({ v: 'a' }, { v: 'b' }, [{ key: 'v', order: 'desc' as const }], new Map(), sm)
+    expect(asc).not.toBe(0)
+    expect(desc).toBe(-asc)
+  })
+
+  it('sorter 抛错不炸排序：该次比较回落码点（确定性行为，不产生 NaN）', () => {
+    resetColumnSorterWarnDedup() // 模块级告警去重（M-9）：重置后断言不依赖执行顺序
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const sm = columnSorterMap([
+      {
+        key: 'v',
+        sorter: () => {
+          throw new Error('boom')
+        },
+      },
+    ])
+    const sorts = [{ key: 'v', order: 'asc' as const }]
+    expect(compareRows({ v: 'a' }, { v: 'b' }, sorts, new Map(), sm)).toBeLessThan(0)
+    expect(compareRows({ v: 'b' }, { v: 'a' }, sorts, new Map(), sm), '回落码点序 b>a 恒为 1').toBe(1)
+    // 同列只告警一次（去重）
+    expect(warnSpy.mock.calls.filter((c) => String(c[0]).includes('sorter')).length).toBe(1)
+    warnSpy.mockRestore()
+  })
+
+  it('columnSorterMap：非函数 sorter / 缺列不进映射（脏数据防御）', () => {
+    const sm = columnSorterMap([
+      { key: 'v' },
+      { key: 'w', sorter: undefined as unknown as (a: Row, b: Row) => number },
+      { key: 'x', sorter: strReverse },
+    ])
+    expect(sm.size).toBe(1)
+    expect(sm.has('x')).toBe(true)
+    expect(sm.has('v')).toBe(false)
+    expect(sm.has('w')).toBe(false)
+  })
+
+  it('columnTypeMap / columnSorterMap 互补：同一列二选一消费（type 被 sorter 屏蔽）', () => {
+    const cols: DataColumn[] = [{ key: 'v', type: 'number', sorter: strReverse }]
+    expect(columnTypeMap(cols).get('v')).toBe('number')
+    expect(columnSorterMap(cols).has('v')).toBe(true)
+  })
+
+  it('computeRowModel 端到端：columns 带 sorter → 展平层按 sorter 排序（roots 无分页时不排序为既有口径）', () => {
+    const rows: Row[] = [
+      { v: 'banana', n: 2 },
+      { v: 'apple', n: 1 },
+      { v: 'cherry', n: 3 },
+    ]
+    const m = computeRowModel({
+      data: rows,
+      columns: [{ key: 'v', sorter: (a, b) => String(b.v).localeCompare(String(a.v)) }],
+      sorters: [{ key: 'v', order: 'asc' }],
+    })
+    expect(m.flat.map((f) => f.row.v)).toEqual(['cherry', 'banana', 'apple'])
+    expect(m.visible.map((f) => f.row.v)).toEqual(['cherry', 'banana', 'apple'])
+  })
+
+  it('分页场景 computeDisplayRoots 同样消费 sorter（外部/内部切片两形态）', () => {
+    const sorter = (a: Row, b: Row): number => String(b.v).localeCompare(String(a.v))
+    const inside = computeDisplayRoots({
+      data: [
+        { v: 'b', key: 'r1' },
+        { v: 'a', key: 'r2' },
+        { v: 'c', key: 'r3' },
+      ],
+      columns: [{ key: 'v', sorter }],
+      sorts: [{ key: 'v', order: 'asc' }],
+      pagination: { current: 1, pageSize: 2 },
+    })
+    // sorter 倒序（字典逆序）：c, b, a → 第 1 页 [c, b]
+    expect(inside.pageRows.map((r) => r.v)).toEqual(['c', 'b'])
+    const external = computeDisplayRoots({
+      data: [
+        { v: 'b', key: 'r1' },
+        { v: 'a', key: 'r2' },
+      ],
+      columns: [{ key: 'v', sorter }],
+      sorts: [{ key: 'v', order: 'asc' }],
+      pagination: { current: 1, pageSize: 10, total: 2 },
+    })
+    expect(external.pageRows.map((r) => r.v)).toEqual(['b', 'a'])
+  })
+
+  it('树形子行同层独立排序消费 sorter（兄弟层 sorter、不破坏父子结构）', () => {
+    const data: Row[] = [
+      {
+        key: 'p1',
+        v: 'z',
+        children: [
+          { key: 'c1', v: 'b' },
+          { key: 'c2', v: 'a' },
+        ],
+      },
+      { key: 'p2', v: 'y' },
+    ]
+    const sorter = (a: Row, b: Row): number => String(b.v).localeCompare(String(a.v))
+    const flat = buildFlat(data, [{ key: 'v', sorter }], {
+      rowKey: 'key',
+      sorts: [{ key: 'v', order: 'asc' }],
+    })
+    // 子行层（v: b, a）按 sorter 倒序 → b 在前
+    expect(flat.map((f) => f.row.v)).toEqual(['z', 'b', 'a', 'y'])
+  })
+
+  it('I3 回归：sorter 抛错 → 整列降级内建比较器（传递性保持，产出确定性全序）', () => {
+    // sorter 与码点序刻意相反（倒序比较器），异形行 'boom' 触发宿主比较器抛错：
+    // 修复前逐次比较回落 → boom 参与的对回落码点、其余行走 sorter 反序 → 混合乱序
+    // r4,r5,r1,r2,r3（既非码点序也非 sorter 序，传递性破坏——node 实证）
+    // 修复后首次抛错即整列降级 → 全码点序（确定性）
+    const data: Row[] = [
+      { v: 'b', key: 'r1' },
+      { v: 'a', key: 'r2' },
+      { v: 'boom', key: 'r3' },
+      { v: 'd', key: 'r4' },
+      { v: 'c', key: 'r5' },
+    ]
+    const sorter = (a: Row, b: Row): number => {
+      if (a.v === 'boom' || b.v === 'boom') throw new Error('host comparator exploded')
+      return String(b.v).localeCompare(String(a.v)) // 与码点序相反的倒序
+    }
+    const m = computeRowModel({
+      data,
+      columns: [{ key: 'v', sorter }],
+      sorters: [{ key: 'v', order: 'asc' }],
+    })
+    // 整列降级内建码点序：a(r2), b(r1), boom(r3), c(r5), d(r4)
+    expect(m.flat.map((f) => f.row.key)).toEqual(['r2', 'r1', 'r3', 'r5', 'r4'])
+  })
+
+  it('I3：降级只影响本轮排序——新一轮排序（新 comparator）sorter 恢复参与', () => {
+    const good: Row[] = [{ v: 'b' }, { v: 'a' }]
+    const sorter = (a: Row, b: Row): number => String(a.v).localeCompare(String(b.v))
+    const m1 = computeRowModel({ data: good, columns: [{ key: 'v', sorter }], sorters: [{ key: 'v', order: 'asc' }] })
+    expect(m1.flat.map((f) => f.row.v)).toEqual(['a', 'b'])
+    // 同一 sorter、新数据（无抛错）→ sorter 继续生效（poison 不跨轮残留）
+    const m2 = computeRowModel({
+      data: [{ v: 'd' }, { v: 'c' }],
+      columns: [{ key: 'v', sorter }],
+      sorters: [{ key: 'v', order: 'asc' }],
+    })
+    expect(m2.flat.map((f) => f.row.v)).toEqual(['c', 'd'])
+  })
+
+  it('I-2 回归：非 sorter 异常（内建比较遇脏数据）不被容错吞掉——原样外抛（与快速路径同口径）', () => {
+    const dirty = {
+      toString(): string {
+        throw new Error('dirty cell')
+      },
+    }
+    const data: Row[] = [
+      { v: 'b', s: dirty },
+      { v: 'a', s: 'x' },
+    ]
+    const sorts = [{ key: 's', order: 'asc' as const }]
+    // 有 sorter 列在场（走容错路径）：内建比较列的异常必须外抛，不得静默返回半排序数组
+    const sm = columnSorterMap([{ key: 'v', sorter: (a: Row, b: Row) => String(a.v).localeCompare(String(b.v)) }])
+    expect(() => sortRows([...data], sorts, columnTypeMap([]), sm)).toThrow('dirty cell')
+    // 无 sorter 列（快速路径）：同样外抛——行为不随无关列配置改变
+    expect(() => sortRows([...data], sorts, columnTypeMap([]))).toThrow('dirty cell')
+  })
+
+  it('serverModel=true 时 sorter 随本地排序整体跳过（全有或全无）', () => {
+    const m = computeRowModel({
+      data: [{ v: 'b' }, { v: 'a' }],
+      columns: [{ key: 'v', sorter: (a, b) => String(b.v).localeCompare(String(a.v)) }],
+      sorters: [{ key: 'v', order: 'asc' }],
+      serverModel: true,
+    })
+    // 服务端已排序：data 原样透传（sorter 不参与）
+    expect(m.roots.map((r) => r.v)).toEqual(['b', 'a'])
   })
 })
 

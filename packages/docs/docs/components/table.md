@@ -239,6 +239,43 @@ table.addEventListener('oas-edit-invalid', (e) => {
 
 > 校验只作用于**编辑提交**通道：程序化写 `data` / 属性赋值不经 validate（数据清洗归宿主）；行内错误汇总条属宿主组合（监听 `oas-edit-invalid` + 条件格式即可拼出）。
 
+### 声明式校验（rules）
+
+<DemoBlock title="rules：编码必填（提交拦截）+ 备注长度即时校验（change 触发）">
+  <div style="width: 100%">
+    <oas-table id="table-edit-rules" editable row-key="item" style="width: 100%"></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
+      校验轨迹：<span id="table-edit-rules-feedback">—</span>
+    </p>
+  </div>
+</DemoBlock>
+
+列配置 `rules`（声明式规则数组，**纯配置对象**——不含函数字段，property 与 attribute JSON 双通道皆可表达）：`required` / `minLength` / `maxLength` / `pattern` + 每条规则的 `message` 覆盖与 `trigger` 时机。求值按数组顺序，首个失败规则胜出；`message` 缺省走 i18n 文案。
+
+- **触发时机**：缺省 `trigger: 'blur'`——失焦/提交时校验（与既有提交校验同通道：失败不提交、保持编辑态、红框 + 顶部 danger 警示条，派发 `oas-edit-invalid`）；`trigger: 'change'` 的规则在编辑器值变化时**即时校验**（错误即时显示/清除，不阻断输入、不派发事件——提交通道仍全量校验）。未知 trigger 值按缺省 blur 处理；中文输入法组词中途（composition 期间）不校验，上屏后按最终值补校验一次。
+- **编辑器通道边界**：`editor: 'select'` 原生下拉与浮层组件编辑器（oas-select / oas-date-picker 等）的 change 即提交——无 change 即时校验（提交时全量校验覆盖）；`rules[].pattern` 用 RegExp 对象时只能走 property 通道（attribute JSON 无法表达正则字面量）。
+- **空值约定**：`required` 管空值（空白串视为空）；`minLength` / `maxLength` / `pattern` 对空值跳过（清空单元格不该报「格式不对」）。
+- **优先级**：列 `validate` 函数在场时优先于 `rules`（向后兼容）；两者都缺席时 `type: 'date'` 内置形态校验维持不变。
+
+```ts
+table.columns = [
+  {
+    key: 'code',
+    title: '编码',
+    editable: true,
+    rules: [{ required: true, message: '编码必填' }, { pattern: '^[A-Z]\\d{3}$', message: '格式：大写字母 + 3 位数字' }],
+  },
+  {
+    key: 'note',
+    title: '备注',
+    editable: true,
+    rules: [{ maxLength: 10, message: '备注至多 10 字', trigger: 'change' }],
+  },
+]
+```
+
+`rules` 是纯数据（`pattern` 用字符串形态），attribute JSON 列声明通道同样可用：`columns='[{"key":"code","title":"编码","editable":true,"rules":[{"required":true}]}]'`。
+
 ### 审计追踪（table/audit，helper 型 L3）
 
 `@oas-ui/ui/data/table/audit` 提供**审计记录器**：订阅 `oas-edit` 事件流，按「行 key × 列」记录每次提交的修改（旧值 → 新值 + 原始形态 + 时间戳），供财务凭证审计 / 医疗记录 / 实验数据等「谁改了什么」的追溯场景查询。与 `table/history`（撤销栈）**正交**：审计是观察日志，**不回放、不撤销、不参与编辑链路**；取消（`oas-edit-cancel`）与未变更提交不产生记录。内存环形缓冲（默认上限 500 条可配 `limit`），**不做持久化**——跨会话审计归宿主落库。**语义边界**：① 只审计编辑提交通道（range 批量粘贴/填充写等其它写通道 v1 不在审计面）；② `edit-controlled` 受控模式的提交请求照记，实际是否生效以宿主回写为准；③ 事件流为真相源——手工 dispatch 的 `oas-edit` 同样被记录；④ 查询返回浅拷贝，原地修改不污染日志。
@@ -450,6 +487,33 @@ table.addEventListener('oas-edit', (e) => {
 
 行数据存在 `children` 数组时按树形渲染：父行首列出现展开按钮，子行按层级缩进；展开状态同样保存在 `expanded` 属性，切换时派发 `oas-expand`。
 
+### 树形懒加载（hasChildren 按需装载）
+
+<DemoBlock title="懒加载树：点击展开出现加载占位行，宿主按需取数回填子节点">
+  <div style="width: 100%">
+    <oas-table id="table-tree-lazy" row-key="key"></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
+      懒加载轨迹：<span id="table-tree-lazy-feedback">—</span>
+    </p>
+  </div>
+</DemoBlock>
+
+client 模式下，行数据带 `hasChildren: true` 元数据（无 `children` 数组）即懒加载父行：渲染展开按钮，点击展开后**本地写 `expanded`**（client 语义）并派发 `oas-expand`——detail 增加 `lazy: true` 标识「子节点需按需取数」，同时父行下方渲染**加载占位行**（`::part(lazy-row)`，`aria-busy` 上报等待态，视觉与全表 loading 同语言）。宿主监听 `oas-expand`（`detail.lazy === true`）取数、把 `children` 挂回该行并重喂 `data` 属性 → 占位行被真实子行替换，后续展开/收起事件不再带 `lazy`。
+
+> **升级注意（I4）**：client 模式此前忽略 `hasChildren` 字段，现开始消费——既有数据若恰好带 `hasChildren` 字段（与组件无关的业务字段重名），升级后这些行会出现展开按钮；未监听 `oas-expand` 回填时，展开后占位行常驻（子节点永不出现）。两种关闭方式：数据侧移除该字段（或改名单避免重名），或按上方配方接 `oas-expand` 回填。
+
+```ts
+table.addEventListener('oas-expand', async (e) => {
+  const { key, expanded, lazy } = e.detail
+  if (!expanded || !lazy) return // 仅懒加载展开需要取数
+  const children = await fetchChildren(key) // 宿主按需取数
+  rows.find((r) => r.key === key).children = children
+  table.setAttribute('data', JSON.stringify(rows)) // 回填驱动重渲染
+})
+```
+
+失败 / 取消路径归宿主：回写数据时移除该行的 `hasChildren`（或写空 `children` 且无元数据）→ 该行退化为叶子（展开按钮消失）；也可把该行 key 从 `expanded` 移除收起。**windowed 守卫**：windowed × `hasChildren` 是既有宿主控制通道（懒装载由宿主回填平铺切片）——不渲染本地占位行、本地不写 `expanded`，契约不变。虚拟滚动窗口切片渲染路径不注入占位行（定高窗口几何契约；子行回填后直接渲染），但已展开待装载的父行带 `aria-busy="true"`（AT 可感知等待中）。**非虚拟 infinite 模式**按 client 语义处理：本地渲染占位行、本地写 `expanded`（与 windowed 的宿主通道不同；`infinite + height` 的虚拟路径同上述虚拟滚动边界——不注入占位行、父行 `aria-busy`）。**span-method**：宿主 rowspan 以数据行坐标系声明、占位行不在坐标系内——`span-method` 在场时不渲染本地占位行（仅父行 `aria-busy` + 一次性 devWarn），merge 列归并组在占位行处断开（不跨占位行合并）。
+
 ## 加载态
 
 <DemoBlock title="加载态">
@@ -526,6 +590,41 @@ table.addEventListener('oas-edit', (e) => {
     </p>
   </div>
 </DemoBlock>
+
+### 列级自定义排序（sorter）
+
+<DemoBlock title="sorter：姓名按拼音长度序，等级列按自定义优先级">
+  <div style="width: 100%">
+    <oas-table id="table-sorter" row-key="id"></oas-table>
+    <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
+      点击「姓名」表头：按 <code>sorter</code>（字符串长度）排行——内建码点序对中文不构成拼音语义，语言感知排序走列级自定义比较器；点击「等级」表头：按 P0 &gt; P1 &gt; P2 &gt; P3 的业务优先级排（非字母序）。
+    </p>
+  </div>
+</DemoBlock>
+
+列配置 `sorter`（**property 函数通道**，attribute JSON 无法携带函数；签名 `(a, b) => number`，入参为整行对象）在场时**完全接管**该列的排序比较：内建类型感知比较器（数值序 / 时间序 / 码点序）不参与；multi-sort 中该列作主键或次级键同样生效；升降方向（asc / desc）仍由表头点击状态控制。适用于语言感知排序（拼音等）与业务优先级这类内建序覆盖不了的场景。
+
+```ts
+// 列定义走 property 通道（sorter 是函数，attribute JSON 带不了）：
+table.columns = [
+  {
+    key: 'name',
+    title: '姓名',
+    sortable: true,
+    // 整行比较器：按名字符长度升序（示例；拼音序可接 Intl.Collator）
+    sorter: (a, b) => String(a.name).length - String(b.name).length,
+  },
+  {
+    key: 'level',
+    title: '等级',
+    sortable: true,
+    // 业务优先级：P0 > P1 > P2 > P3
+    sorter: (a, b) => Number(String(a.level).slice(1)) - Number(String(b.level).slice(1)),
+  },
+]
+```
+
+比较器应确定性且不抛错——抛错时该列在本轮排序**整列降级**为内建类型感知比较器并整体重排序（逐次回落会混用两种序破坏传递性），同列警告一次，排序整体不中断。`row-model="server"`、windowed 与 infinite 模式本地排序不执行，`sorter` 自然不生效（行序由服务端 / 装载序负责）。headless 数据层（`@oas-ui/ui/data/table/model`）的列契约 `DataColumn.sorter` 同语义，`computeRowModel` 直接消费。
 
 ## 序号列与省略号
 
@@ -1242,6 +1341,121 @@ onMounted(() => {
       else expandedSet.delete(d.key)
       refeed() // 宿主回填
       if (!d.expanded) t.scrollToRow(d.key) // 仅收起锚定（展开不扰动视口）
+    })
+  })
+})
+
+// 列级 sorter demo：sorter 是函数，走 columns property 通道（attribute JSON 带不了）
+onMounted(() => {
+  const t = document.getElementById('table-sorter')
+  if (!t) return
+  const rows = [
+    { id: 1, name: '柏', level: 'P2' },
+    { id: 2, name: '陈一鸣', level: 'P0' },
+    { id: 3, name: '李', level: 'P1' },
+    { id: 4, name: '王小鹏', level: 'P3' },
+    { id: 5, name: '赵钱孙', level: 'P1' },
+  ]
+  void customElements.whenDefined('oas-table').then(() => {
+    t.setAttribute('columns', JSON.stringify([{ key: 'name', title: '姓名', sortable: true }, { key: 'level', title: '等级', sortable: true }]))
+    t.setAttribute('data', JSON.stringify(rows))
+    // 姓名列按字符长度序（内建码点序对中文不构成拼音语义）；等级列按业务优先级 P0 > P1 > P2 > P3
+    t.columns = [
+      {
+        key: 'name',
+        title: '姓名',
+        sortable: true,
+        sorter: (a, b) => String(a.name).length - String(b.name).length,
+      },
+      {
+        key: 'level',
+        title: '等级',
+        sortable: true,
+        sorter: (a, b) => Number(String(a.level).slice(1)) - Number(String(b.level).slice(1)),
+      },
+    ]
+  })
+})
+
+// 树形懒加载 demo（client × hasChildren）：宿主监听 oas-expand（detail.lazy）按需取数回填
+onMounted(() => {
+  const t = document.getElementById('table-tree-lazy')
+  const fb = document.getElementById('table-tree-lazy-feedback')
+  if (!t) return
+  // 模拟服务端的懒加载子节点池：仅展开时按需取（键 = 行 key）
+  const childrenPool = {
+    rd: [
+      { key: 'rd-1', name: '前端组', city: '北京' },
+      { key: 'rd-2', name: '后端组', city: '深圳' },
+    ],
+    pd: [
+      { key: 'pd-1', name: '设计组', city: '杭州' },
+      { key: 'pd-2', name: '用研组', city: '上海' },
+    ],
+  }
+  let rows = [
+    { key: 'rd', name: '研发部', city: '—', hasChildren: true },
+    { key: 'pd', name: '产品部', city: '—', hasChildren: true },
+    { key: 'op', name: '运营部', city: '广州' },
+  ]
+  const log = (msg) => {
+    if (fb) fb.textContent = msg
+  }
+  void customElements.whenDefined('oas-table').then(() => {
+    t.setAttribute('columns', JSON.stringify([{ key: 'name', title: '组织' }, { key: 'city', title: '城市' }]))
+    t.setAttribute('data', JSON.stringify(rows))
+    t.addEventListener('oas-expand', (e) => {
+      const d = e.detail
+      if (!d.expanded || !d.lazy) return // 仅懒加载展开需要取数
+      log(`展开「${d.key}」→ 模拟请求子节点…`)
+      // 模拟异步取数后回填 children（挂回数据行 + 重喂 data 属性）
+      setTimeout(() => {
+        const row = rows.find((r) => r.key === d.key)
+        if (!row) return
+        row.children = childrenPool[d.key] ?? []
+        delete row.hasChildren
+        t.setAttribute('data', JSON.stringify(rows))
+        log(`「${d.key}」子节点已回填（${row.children.length} 行）`)
+      }, 600)
+    })
+  })
+})
+
+// 声明式校验 rules demo：编码列提交拦截（required）+ 备注列即时校验（change 触发 maxLength）
+onMounted(() => {
+  const t = document.getElementById('table-edit-rules')
+  const fb = document.getElementById('table-edit-rules-feedback')
+  if (!t) return
+  void customElements.whenDefined('oas-table').then(() => {
+    t.setAttribute('columns', JSON.stringify([{ key: 'item', title: '项目' }]))
+    t.setAttribute(
+      'data',
+      JSON.stringify([
+        { item: '云服务续费', code: 'C001', note: '年度' },
+        { item: '域名续费', code: 'D002', note: '多域名' },
+      ]),
+    )
+    t.columns = [
+      { key: 'item', title: '项目' },
+      {
+        key: 'code',
+        title: '编码',
+        editable: true,
+        rules: [{ required: true, message: '编码必填' }, { pattern: '^[A-Z]\\d{3}$', message: '格式：大写字母 + 3 位数字' }],
+      },
+      {
+        key: 'note',
+        title: '备注',
+        editable: true,
+        rules: [{ maxLength: 3, message: '备注至多 3 字', trigger: 'change' }],
+      },
+    ]
+    t.addEventListener('oas-edit-invalid', (e) => {
+      const d = e.detail
+      if (fb) fb.textContent = `拦截：${d.column} = "${d.value}"（${d.message ?? '非法值'}）`
+    })
+    t.addEventListener('oas-edit', () => {
+      if (fb) fb.textContent = '—'
     })
   })
 })
@@ -3349,7 +3563,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `oas-edit` | 行内编辑提交（Enter/失焦/操作列保存），`detail: { rowIndex, key, column, value, oldValue, oldRawValue }`（oldValue 为提交前字符串值，oldRawValue 为编辑前原始形态，如 number / boolean / string[]）；受控模式组件不回写 `data` |
 | `oas-edit-cancel` | 行内编辑取消（Esc/操作列取消/空值提交还原），`detail: { rowIndex, key, column, value, oldValue, oldRawValue }`（value / oldValue 均为原值，oldRawValue 为原始形态） |
 | `oas-edit-invalid` | 编辑提交被列 validate 拒绝时派发（不提交、保持编辑态）。detail: { rowIndex, key, column, value, message }——message 为校验返回文案（boolean false 形态为 undefined）；宿主可监听做错误汇总/日志 |
-| `oas-expand` | 行展开/收起（树形子行或可展开内容行），`detail: { key, expanded }`；视觉协议（visual-total + visual-start）生效时仅作为宿主通道派发（组件不本地改写 expanded） |
+| `oas-expand` | 行展开/收起（树形子行或可展开内容行），`detail: { key, expanded, lazy? }`；`lazy: true` = 懒加载父行（`hasChildren: true` 且 children 未装载）——宿主据此按需取数回填 children；视觉协议（visual-total + visual-start）/ windowed 树形生效时仅作为宿主通道派发（组件不本地改写 expanded） |
 | `oas-export` | 导出触发（按钮或 exportData），`detail: { format, fileName, rowCount }` |
 | `oas-filter-change` | 列过滤值变化时派发，`detail: { filters }`（filters 为列 key → 选中值标量的对象） |
 | `oas-page-change` | 内置分页翻页时派发，`detail: { page, pageSize }` |

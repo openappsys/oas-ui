@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { perceptualContrast, relativeLuminance } from '../theme/oklab'
 
@@ -35,6 +35,28 @@ const UPDATE_BASELINE = process.env.CONTRAST_BASELINE === 'update'
 // UNLIMITED_DEMO_PAGES：已知高危页（demo 数 >30）全量扫描
 const MAX_DEMOS_PER_PAGE = 12
 const UNLIMITED_DEMO_PAGES = new Set(['select.html'])
+
+/**
+ * 每页「指定锚点」demo 追加扫描（M-缺口5）：cap 抽样按 demo 索引取前 N 个——深页
+ * （如 table 77 个 demo）的新增/靠后 demo 永远扫不到，且索引会随 demo 增删漂移。
+ * 按组件 id 锚定所在 demo-block（不受索引漂移影响）：登记页追加扫描这些锚点；
+ * 锚点失配（demo 删除/改名）计数落盘 info 字段（与 clickFailures 同口径，不硬红）。
+ * 锚点可指定 triggerSel + 手势：表格类 demo 的交互在组件 shadow 内（表头排序 / 树形
+ * 展开 / 双击编辑），通用 TRIGGER_SELECTOR（body 首个按钮类宿主）命中不了——特化
+ * 触发器用穿透 shadow 的 CSS 选择器，让交互态（排序标记 / aria-busy 占位 / 编辑态
+ * 错误条）真正进入扫描域。
+ */
+const EXTRA_ANCHOR_DEMOS: Record<
+  string,
+  readonly { anchor: string; triggerSel: string; gesture?: 'click' | 'dblclick' }[]
+> = {
+  // T24 三件套 demo（位于第 17/32/40 个 demo，超出 cap 12 抽样窗口）
+  'table.html': [
+    { anchor: '#table-sorter', triggerSel: 'oas-table thead th[part="header"]' },
+    { anchor: '#table-tree-lazy', triggerSel: 'oas-table tbody tr.row button.toggle' },
+    { anchor: '#table-edit-rules', triggerSel: 'oas-table td[data-col="code"]', gesture: 'dblclick' },
+  ],
+}
 
 /** 可点击触发器候选：按钮类（host 无 href 的 oas-button / 原生 button / role=button）
  *  + 浮层宿主类（select/cascader/date/time/tree-select 点击即开面板）
@@ -506,25 +528,50 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
 
       const findings: string[] = []
       const clickFailures: string[] = []
+      const anchorMisses: string[] = []
       const appliedTargets = new Map<string, number>()
+      // 扫描目标 = 前 N 个 demo（cap 抽样）+ 指定锚点 demo（EXTRA_ANCHOR_DEMOS，按 id 定位、
+      // 对索引漂移健壮）。锚点若恰在抽样窗口内会重复扫描一次（时长成本，无正确性影响）
+      type ScanTarget = {
+        label: string
+        demo: ReturnType<Page['locator']>
+        triggerSel?: string
+        gesture?: 'click' | 'dblclick'
+      }
+      const targets: ScanTarget[] = []
       const demos = p.locator('.demo-block')
       const cap = UNLIMITED_DEMO_PAGES.has(name) ? await demos.count() : MAX_DEMOS_PER_PAGE
       const demoCount = Math.min(await demos.count(), cap)
       for (let i = 0; i < demoCount; i++) {
-        const demo = demos.nth(i)
+        targets.push({ label: `demo#${i}`, demo: demos.nth(i) })
+      }
+      for (const entry of EXTRA_ANCHOR_DEMOS[name] ?? []) {
+        const demo = p
+          .locator('.demo-block')
+          .filter({ has: p.locator(entry.anchor) })
+          .first()
+        if ((await demo.count()) === 0) {
+          anchorMisses.push(entry.anchor)
+          continue
+        }
+        targets.push({ label: `anchor:${entry.anchor}`, demo, triggerSel: entry.triggerSel, gesture: entry.gesture })
+      }
+      for (const { label, demo, triggerSel, gesture } of targets) {
         const body = demo.locator('.demo-block__body').first()
-        const trigger = body.locator(TRIGGER_SELECTOR).first()
+        // 锚点特化触发器（穿透 shadow 的选择器）优先；通用抽样仍走 body 首个触发器候选
+        const trigger = triggerSel ? demo.locator(triggerSel).first() : body.locator(TRIGGER_SELECTOR).first()
         if (!(await trigger.isVisible().catch(() => false))) continue
         // hostTag 必须在点击前读：chips-input 等 demo 点击后重渲染会替换触发器节点，
         // 点击后 evaluate 会空等附着直至超时（分片实测 180s 挂死）
         const hostTag = await trigger.evaluate((el) => el.tagName.toLowerCase()).catch(() => '')
         // 点击失败不静默吞（review M1）：计数落盘 info 字段——swipe-cell 这类手势型 demo
         // 的遮挡属测量局限（非 a11y 缺陷），不判红；真缺陷仍由成功点击后的扫描把关
-        const clicked = await trigger.click({ timeout: 3000 }).then(
+        const clickAction = gesture === 'dblclick' ? trigger.dblclick.bind(trigger) : trigger.click.bind(trigger)
+        const clicked = await clickAction({ timeout: 3000 }).then(
           () => true,
           () => false,
         )
-        if (!clicked) clickFailures.push(`demo#${i}`)
+        if (!clicked) clickFailures.push(`${label}`)
         // input 型浮层（auto-complete 只在输入时展开）：补一次键入让下拉/过滤态进入扫描域
         if (hostTag === 'oas-auto-complete') {
           await p.keyboard.type('1')
@@ -536,7 +583,7 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
           await waitForStableDom(p)
           if (TIMER_FROZEN_PAGES.has(name)) await freezeTimers(p)
           const disabledFg = await disabledTextColor(p)
-          expect(disabledFg, `${name} demo#${i} [${theme}]：主题必须定义 --oas-color-text-disabled`).not.toBe(
+          expect(disabledFg, `${name} ${label} [${theme}]：主题必须定义 --oas-color-text-disabled`).not.toBe(
             '__missing__',
           )
           const results = (await scan(p)) as unknown as AxeResultsLike
@@ -544,7 +591,7 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
           for (const a of applied)
             appliedTargets.set(`${a.rule}::${a.target}`, (appliedTargets.get(`${a.rule}::${a.target}`) ?? 0) + 1)
           const refIssues = await verifyExemptedRefs(p, applied)
-          expect(refIssues, `${name} demo#${i} [${theme}]：节点级豁免必须对应真实存在的跨树引用`).toEqual([])
+          expect(refIssues, `${name} ${label} [${theme}]：节点级豁免必须对应真实存在的跨树引用`).toEqual([])
           const serious = violations
             .filter((v) => v.id !== 'color-contrast' && ['critical', 'serious'].includes(v.impact ?? ''))
             .map(
@@ -554,7 +601,7 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
                   .map((n) => flattenTarget(n.target).at(-1))
                   .join(' | ')}`,
             )
-          if (serious.length) findings.push(`${name} demo#${i} [${theme}] serious: ${serious.join('；')}`)
+          if (serious.length) findings.push(`${name} ${label} [${theme}] serious: ${serious.join('；')}`)
           const { samples, ratio, skipped, exempt } = collectContrast(results, disabledFg)
           const worst = samples
             .filter((s) => s.score < 60)
@@ -572,11 +619,11 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
               .slice(0, 3)
               .map((n) => flattenTarget(n.target).at(-1))
             findings.push(
-              `${name} demo#${i} [${theme}] axe 比值违规=${ratio} > 基线 ${ratioBaseline(page, theme)}+${PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE}（样本：${ratioTargets.join(' | ')}）`,
+              `${name} ${label} [${theme}] axe 比值违规=${ratio} > 基线 ${ratioBaseline(page, theme)}+${PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE}（样本：${ratioTargets.join(' | ')}）`,
             )
           }
-          if (below60 > 0) findings.push(`${name} demo#${i} [${theme}] 对比度<60=${below60}（热点：${worst || '无'}）`)
-          if (below45 > 0 || below30 > 0) findings.push(`${name} demo#${i} [${theme}] <45=${below45} <30=${below30}`)
+          if (below60 > 0) findings.push(`${name} ${label} [${theme}] 对比度<60=${below60}（热点：${worst || '无'}）`)
+          if (below45 > 0 || below30 > 0) findings.push(`${name} ${label} [${theme}] <45=${below45} <30=${below30}`)
           // skipped/exempt 不设闸：无独立基线可对账（rgba/渐变与禁用色示例在静态基线是 ratchet 存量）
         }
         // 复位：关浮层、去暗色；Escape 关不掉的浮层靠 reload 兜底（状态污染比时长更贵）
@@ -609,11 +656,18 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       // 去重：同一缺陷随整页每个交互重复上报（扫描域是整页 demos），去重后再判红
       const uniq = [...new Set(findings)]
       // findings 全量落盘（覆盖写）：失败断言只带前 12 条，完整清单看文件分诊；
-      // clickFailures 是测量局限台账（手势型 demo 遮挡），只留账不判红
+      // clickFailures 是测量局限台账（手势型 demo 遮挡），只留账不判红；
+      // anchorMisses 硬红（复审 I-3）：锚点是本仓 md 里自己的 id，失配 = demo 删除/改名后
+      // 登记表未同步——软处理会让「深页补充扫描」静默失效，恰是本机制要防的漂移
+      mkdirSync(resolve(import.meta.dirname, 'test-results'), { recursive: true })
       writeFileSync(
         resolve(import.meta.dirname, 'test-results', `interactive-findings.${basename(page, '.html')}.json`),
-        JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures }, null, 2),
+        JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures, anchorMisses }, null, 2),
       )
+      expect(
+        anchorMisses,
+        `锚点失配 ${anchorMisses.length} 处（EXTRA_ANCHOR_DEMOS 登记的 id 已不存在，请同步登记表）\n${anchorMisses.join('\n')}`,
+      ).toEqual([])
       expect(uniq, `交互态发现 ${uniq.length} 处（前 12 条）\n${uniq.slice(0, 12).join('\n')}`).toEqual([])
     })
   }
