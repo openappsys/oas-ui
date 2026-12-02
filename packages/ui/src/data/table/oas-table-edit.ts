@@ -1,12 +1,90 @@
 import type { ReactiveController } from '@oas-ui/core/oas-element'
 import { editPath } from '@oas-ui/icons/icons/edit'
-import type { EditOption, TableColumn, TableEditCapability } from './oas-table.js'
+import type { EditOption, TableValidationRule, TableColumn, TableEditCapability } from './oas-table.js'
 import { isTruthyCell } from './oas-table.js'
 // 行内交互宿主排除清单：双击进编辑判定与行点击共用同一份（单一事实来源，
 // 见 oas-table-interactive.js 的维护纪律注释——库内新增交互型组件须同步该清单）
 import { ROW_INTERACTIVE_EXCLUSION } from './oas-table-interactive.js'
 // 行键计算（数据层同源工具：row-key 缺失时按行对象缓存 JSON.stringify 回退）
 import { rowKeyValue } from './model-core/row-key.js'
+
+/**
+ * 校验文案取词函数（与宿主 translateText 同签名）：runValidationRules 的 i18n 注入点
+ * （纯函数不直接依赖 i18n 注册表——文案随宿主 locale / config-provider 就近解析）。
+ */
+export type RuleTextFn = (key: string, params?: Record<string, string | number>) => string
+
+/**
+ * 声明式校验求值（rules 纯函数面）：按数组顺序求值，返回首个失败规则的文案
+ * （rule.message 优先，缺省走 i18n：required → form.valueMissing、minLength/maxLength/
+ * pattern → schemaForm 同名文案）；全部通过返回 undefined。
+ *
+ * 语义细则：
+ * - required：trim 后空串即失败（空白串视为空）；
+ * - minLength / maxLength / pattern：空值一律跳过（空值归属 required 管——清空单元格
+ *   不该报「格式不对」，与表单校验通行约定一致）；长度判定与 required 同口径用
+ * **trim 后的值**（首尾空白不计入长度）；
+ * - pattern：RegExp / 字符串两形态（字符串形态让 attribute JSON 列声明通道可用）；
+ * RegExp 的 lastIndex 在每次测试前重置（/g 标志的粘滞状态会让连续校验结果漂移）；
+ * 非法 pattern 字符串构造失败按**不匹配处理**（ fail-closed：配置缺陷宁可误拦并
+ *   告警，不放行——与注释语义一致）并 devWarn 一次性提示；
+ * - 求值确定性：不抛错（列配置缺陷不在热路径炸编辑链路）。
+ */
+export function runValidationRules(
+  rules: TableValidationRule[],
+  value: string,
+  row: Record<string, unknown>,
+  t: RuleTextFn,
+): string | undefined {
+  void row // 行上下文为未来条件规则预留（当前规则词汇不消费；参数位置与 validate 对齐）
+  const trimmed = value.trim()
+  const empty = trimmed === ''
+  for (const rule of rules) {
+    if (rule.required && empty) return rule.message || t('form.valueMissing')
+    if (empty) continue
+    if (rule.minLength !== undefined && trimmed.length < rule.minLength) {
+      return rule.message || t('schemaForm.minLength', { min: rule.minLength })
+    }
+    if (rule.maxLength !== undefined && trimmed.length > rule.maxLength) {
+      return rule.message || t('schemaForm.maxLength', { max: rule.maxLength })
+    }
+    if (rule.pattern !== undefined) {
+      let re: RegExp | null = null
+      try {
+        re = isRegExpValue(rule.pattern) ? rule.pattern : new RegExp(rule.pattern)
+      } catch {
+        // fail-closed：非法 pattern 构造失败视为不匹配（配置缺陷误拦优于静默放行）；
+        // 模块级去重告警一次，可诊断
+        re = null
+        if (!invalidPatternWarned) {
+          invalidPatternWarned = true
+          console.warn('[oas-table] rules[].pattern 非法（RegExp 构造失败）：该规则按不匹配处理（fail-closed）')
+        }
+      }
+      if (re) {
+        // /g /y 标志的 lastIndex 粘滞状态会让同一 RegExp 连续 test 结果漂移，先归零
+        re.lastIndex = 0
+        if (!re.test(trimmed)) return rule.message || t('schemaForm.pattern')
+      } else {
+        return rule.message || t('schemaForm.pattern')
+      }
+    }
+  }
+  return undefined
+}
+
+/** 非法 pattern 的 dev 告警去重（模块级一次） */
+let invalidPatternWarned = false
+
+/** 测试专用：重置非法 pattern 告警去重（复审 M-9：模块级去重会让 warn 断言依赖执行顺序） */
+export function resetInvalidPatternWarnDedup(): void {
+  invalidPatternWarned = false
+}
+
+/** RegExp 判定（cross-realm 安全：iframe/vm 传入的正则 instanceof 失效——复审 M-3） */
+function isRegExpValue(v: unknown): v is RegExp {
+  return Object.prototype.toString.call(v) === '[object RegExp]'
+}
 
 /**
  * 行内编辑能力（edit 能力包）：把「编辑 + 校验 machinery」从 OASTableBase 外置为
@@ -286,9 +364,14 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     if (!colKey) return
     const col = this.hostEl.effectiveColumns().find((c) => c.key === colKey)
     if (!col || !this.editingEnabled(col)) return
-    // 另一格正在编辑：先提交旧格（非受控时可能触发重渲染，需重查 td）
+    // 另一格正在编辑：先提交旧格（非受控时可能触发重渲染，需重查 td）；
+    // 提交被校验拦截时不切格——留在旧格继续编辑，避免旧格残留孤儿编辑器（复审 I-4）；
+    // 焦点交还旧格编辑器（双击/点击已把焦点带到新格 td——复审）
     if (this.editState && this.editState.td !== td) {
-      this.submitEdit()
+      if (!this.submitEdit()) {
+        this.editState?.td.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true })
+        return
+      }
       const key = this.rowKeyOf(td)
       const freshTr = this.findRow(key)
       const freshTd = freshTr ? this.cellOf(freshTr, colKey) : null
@@ -365,12 +448,54 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     // 关联 label 守卫（shadowRoot 级 capture）：编辑期间点击指向编辑器的 label 是
     // 控件的关联激活区域（a11y 通行语义），不得按「外部点击」提交/拆除编辑
     this.setupLabelGuards()
+    // rules：trigger='change' 的声明式规则即时校验（值变化即验，错误即时显示/清除）
+    this.setupLiveRulesValidation(col, editor)
     // 浮层编辑器：进入编辑自动展开面板 + 挂 document 级守卫（Esc 双层级 / 失焦抑制）
     if (kind === 'overlay') {
       this.openOverlayEditor(editor as HTMLElement)
       this.setupOverlayGuards()
     }
     this.refreshActionCells()
+  }
+
+  /**
+   * trigger='change' 规则的即时校验挂接（rules）：监听编辑器的原生 input 事件
+   * （composed——oas-input 等组件编辑器内部输入会冒泡到宿主）；select 通道 change 即提交
+   * （提交全量校验覆盖，不重复挂接）。视觉反馈与提交通道**同强度**：错误条 +
+   * td data-invalid（danger 底色 + 内环）同步增删——change 校验失败也整格红底，修正即
+   * 全部清除，不出现「无文案但红底」的自相矛盾态。不派发事件、不写数据——提交通道仍
+   * 全量校验（含 blur 触发规则），oas-edit-invalid 只在提交失败时派发。
+   * IME 守卫：组词中途（compositionstart→compositionend，或 input.isComposing）不校验
+   * ——拼音字母会先落进 value，逐键校验必然误报；compositionend（上屏）后补校验一次。
+   */
+  private setupLiveRulesValidation(col: TableColumn, editor: HTMLElement): void {
+    const rules = col.rules?.filter((r) => r.trigger === 'change')
+    if (!rules || rules.length === 0) return
+    if (editor instanceof HTMLSelectElement) return
+    let composing = false
+    const live = (): void => {
+      const st = this.editState
+      if (!st) return
+      const raw = this.readEditorRawValue(st)
+      const value = Array.isArray(raw) ? raw.join(',') : raw
+      const msg = runValidationRules(rules, value, st.row, (key, params) => this.hostEl.translateText(key, params))
+      this.renderEditError(st, msg)
+      // data-invalid 与错误条同步增删（与提交通道同视觉：danger 底色 + 内环）
+      if (msg) st.td.setAttribute('data-invalid', 'true')
+      else st.td.removeAttribute('data-invalid')
+    }
+    editor.addEventListener('compositionstart', () => {
+      composing = true
+    })
+    editor.addEventListener('compositionend', () => {
+      composing = false
+      live() // 组词上屏（最终值确定）即补校验一次
+    })
+    editor.addEventListener('input', (e) => {
+      // IME 组合中跳过：双保险（composing 标志 + 事件 isComposing——部分引擎事件先于标志）
+      if (composing || (e as InputEvent).isComposing === true) return
+      live()
+    })
   }
 
   private buildInputEditor(col: TableColumn, key: string, value: string): HTMLInputElement {
@@ -482,19 +607,23 @@ export class TableEditController implements ReactiveController, TableEditCapabil
    * - 值变化且非空 → 非受控模式回写 data 并派发 oas-edit；受控模式仅派发 oas-edit
    * - 值未变 → 静默退出
    */
-  private submitEdit(): void {
+  /** 提交编辑：返回是否已退出编辑态（校验拦截保持编辑态时返回 false——复审 I-4：切格前置判定） */
+  private submitEdit(): boolean {
     const st = this.editState
-    if (!st) return
+    if (!st) return true
     const raw = this.readEditorRawValue(st)
     // 多值编辑器（oas-select multiple）以数组为提交语义：事件 detail 仍用逗号 join 字符串形态
     const isMulti = Array.isArray(raw)
     const value = isMulti ? raw.join(',') : raw
     const col = this.hostEl.effectiveColumns().find((c) => c.key === st.colKey)
-    // 校验：自定义 validate 优先；type=date 且未自定义时内置 YYYY-MM-DD 形态校验
-    //（失败无自定义文案，保持编辑态 + data-invalid 红框提示）
+    // 校验：自定义 validate 优先；其次声明式 rules（按数组顺序首个失败胜出）；
+    // type=date 且两者都未自定义时内置 YYYY-MM-DD 形态校验（失败无自定义文案，
+    // 保持编辑态 + data-invalid 红框提示）
     let err: string | boolean | undefined
     if (col?.validate) {
       err = col.validate(value, st.row)
+    } else if (col?.rules && col.rules.length > 0) {
+      err = runValidationRules(col.rules, value, st.row, (key, params) => this.hostEl.translateText(key, params))
     } else if (col?.type === 'date' && value !== '' && value !== st.oldValue && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       // 内置校验豁免「未改动」：旧值是 ISO/时间戳形态时沿用原串提交不该被拦（否则无法退出编辑态）
       err = false
@@ -511,7 +640,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
         ...this.editDetail(st, value),
         message: typeof err === 'string' ? err : undefined,
       })
-      return
+      return false
     }
     st.td.removeAttribute('data-invalid')
     this.exitEdit(st)
@@ -519,7 +648,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     if (!isMulti && value === '') {
       this.hostEl.notifyEdit('edit-cancel', this.editDetail(st, st.oldValue))
       this.focusCell(st.key, st.colKey)
-      return
+      return true
     }
     // checkbox 走语义相等（'on'/'true'/'1' 同真——原始形态与编辑器读值形态不同但语义未变，不得误判为变化改写数据）；
     // 多值走数组全等（顺序敏感：选择顺序变化视为变化，按新顺序回写）
@@ -536,6 +665,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
       this.hostEl.notifyEdit('edit', this.editDetail(st, value))
     }
     this.focusCell(st.key, st.colKey)
+    return true
   }
 
   /** 多选值全等（同长同序同项） */
@@ -543,7 +673,10 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     return a.length === b.length && a.every((v, i) => v === b[i])
   }
 
-  /** 编辑校验错误展示：写入/清除 td 的 error 消息（重渲染编辑器时保留该错误于单元格内） */
+  /** 编辑校验错误展示：写入/清除 td 的 error 消息（重渲染编辑器时保留该错误于单元格内）。
+      红底/内环由 td 的 data-invalid 驱动（提交通道在 submitEdit、change 通道在即时校验中
+      各自同步）——本函数只管文案条；.edit-invalid 类已删（无样式消费方的死类，视觉单一
+      权威 = data-invalid，避免宿主误以为存在第二套状态标记） */
   private renderEditError(st: EditState, message: string | undefined): void {
     let el = st.td.querySelector<HTMLElement>('.edit-error')
     if (message) {
@@ -553,10 +686,8 @@ export class TableEditController implements ReactiveController, TableEditCapabil
         st.td.appendChild(el)
       }
       el.textContent = message
-      st.td.classList.add('edit-invalid')
     } else if (el) {
       el.remove()
-      st.td.classList.remove('edit-invalid')
     }
   }
 
@@ -587,6 +718,9 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     }
     st.td.classList.remove('editing')
     st.td.removeAttribute('data-editing')
+    // 编辑结束即清 invalid 标记：change 通道即时校验可能在取消/Esc 路径前已置位
+    // data-invalid——编辑态已退出，红底残留会让「非编辑格」带着失败视觉
+    st.td.removeAttribute('data-invalid')
     this.headerTh(st.colKey)?.removeAttribute('data-editing-col')
     this.refreshActionCells()
   }
@@ -1054,8 +1188,10 @@ export class TableEditController implements ReactiveController, TableEditCapabil
   /** 操作列按钮：编辑 → 进入该行首个可编辑列编辑模式（column-virtual 下目标列滚出
       列窗口时回退到窗口内首个可编辑列——窗口外 td 不存在，静默无反应对用户是死交互） */
   private editRow(key: string): void {
-    // 另一行正在编辑时先提交（非受控可能触发重渲染，随后重查 tr）
-    if (this.editState) this.submitEdit()
+    // 另一行正在编辑时先提交（非受控可能触发重渲染，随后重查 tr）；
+    // 提交被校验拦截时不进入新行（复审 ：继续走 enterEdit 会再 submitEdit 一次，
+    // 同一击键重复派发 oas-edit-invalid）
+    if (this.editState && !this.submitEdit()) return
     const tr = this.findRow(key)
     if (!tr) return
     for (const col of this.hostEl.effectiveColumns()) {

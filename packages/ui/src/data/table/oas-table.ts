@@ -59,6 +59,7 @@ import {
   normalizePageSize,
   normalizeCurrent,
   pageCountOf,
+  type ColumnSorter,
   type SortState,
   type FlatRow,
 } from './model-core/index.js'
@@ -93,12 +94,85 @@ export const tableRenderDiagnostics = {
 
 export type TableHeaderAlign = 'follow' | 'left' | 'center' | 'right' | 'default'
 
+/** RegExp 判定（cross-realm 安全：iframe/vm 传入的正则 instanceof 失效——复审 M-3） */
+function isRegExpValue(v: unknown): v is RegExp {
+  return Object.prototype.toString.call(v) === '[object RegExp]'
+}
+
+/**
+ * 列定义是否含不可 JSON 序列化的字段：render/filterMatch/validate/sorter 函数、
+ * template 节点、rules[].pattern RegExp——**多级表头子列递归检查**（children 里的函数
+ * 同样会被 JSON.stringify 静默丢弃，漏检即声明通道静默失效）。
+ */
+function columnsHaveNonSerializable(cols: TableColumn[]): boolean {
+  return cols.some((c) => {
+    if (!c) return false
+    if (
+      typeof c.render === 'function' ||
+      typeof c.editor === 'function' ||
+      typeof c.filterMatch === 'function' ||
+      typeof c.validate === 'function' ||
+      typeof c.sorter === 'function' ||
+      c.cellTemplate ||
+      c.headerTemplate ||
+      c.rules?.some((r) => isRegExpValue(r?.pattern))
+    ) {
+      return true
+    }
+    return Array.isArray(c.children) && c.children.length > 0 && columnsHaveNonSerializable(c.children)
+  })
+}
+
+/** 列定义（含多级表头子列）是否误把 sorter 写成字符串（函数名）——devWarn 用（复审 M-7） */
+function columnsHaveStringSorter(cols: TableColumn[]): boolean {
+  return cols.some(
+    (c) =>
+      !!c &&
+      (typeof (c as { sorter?: unknown }).sorter === 'string' ||
+        (Array.isArray(c.children) && columnsHaveStringSorter(c.children))),
+  )
+}
+
+/**
+ * 声明式校验规则（列`rules` 数组的单项）：纯配置对象——不含函数字段，
+ * property 与 attribute JSON 双通道皆可表达（与 validate 函数通道互补）。
+ * 求值顺序 = 数组顺序，首个失败规则胜出；`message` 缺省走 i18n 文案
+ * （required → form.valueMissing，minLength/maxLength/pattern → schemaForm 同名文案）。
+ */
+export interface TableValidationRule {
+  /** 必填：空值（空白串亦视为空）拦截 */
+  required?: boolean
+  /** 最小长度（含边界：等于限值通过）；空值跳过 */
+  minLength?: number
+  /** 最大长度（含边界：等于限值通过）；空值跳过 */
+  maxLength?: number
+  /** 正则形态（字符串形态可经 attribute JSON 声明；正则对象走 property 通道）；空值跳过 */
+  pattern?: string | RegExp
+  /** 校验失败文案（缺省走 i18n：required → form.valueMissing，其余 → schemaForm 同名文案） */
+  message?: string
+  /**
+   * 触发时机：'blur'（缺省）= 失焦/提交时校验（与既有提交校验同通道）；
+   * 'change' = 编辑器值变化时即时校验（错误即时显示/清除，不阻断输入、不派发事件）。
+   */
+  trigger?: 'blur' | 'change'
+}
+
 export interface TableColumn {
   key: string
   title: string
   /** 列默认隐藏（配合表格级 column-keys 设置复原；渲染时不显示该列） */
   hidden?: boolean
   sortable?: boolean
+  /**
+   * 列级自定义比较器（整行签名 `(a, b) => number`，property 函数通道——attribute JSON
+   * 无法携带函数）：在场时**完全接管**该列的排序比较（内建类型感知比较器不参与，
+   * multi-sort 中该列作主键/次级键同样生效）；排序方向（asc/desc）仍由表头点击状态控制。
+   * 适用于语言感知排序（如拼音）等内建码点/数值/时间序覆盖不了的场景。比较器应确定性
+   * 且不抛错——抛错时该列在本轮排序**整列降级**为内建类型感知比较器（逐次回落会
+   * 破坏传递性）并警告一次（同列去重），排序整体不中断；
+   * server/windowed 模式本地排序不执行，sorter 自然不生效（行序由服务端负责）。
+   */
+  sorter?: ColumnSorter
   width?: string
   align?: 'left' | 'center' | 'right'
   /**
@@ -117,8 +191,15 @@ export interface TableColumn {
       `<template data-role="header">` 表达，替代纯文本 title */
   headerTemplate?: HTMLTemplateElement
   /** 行内编辑校验：提交前校验，返回非空字符串=错误文案 / false=校验失败（用默认文案），
-      true / '' / undefined=通过。校验失败保持编辑态不提交 */
+      true / '' / undefined=通过。校验失败保持编辑态不提交。与 rules 并存时 validate 优先 */
   validate?: (value: string, row: Record<string, unknown>) => string | boolean | undefined
+  /**
+   * 行内编辑声明式校验规则（见 TableValidationRule）：提交前按数组顺序求值（首个失败
+   * 胜出）；trigger: 'change' 的规则在编辑器值变化时即时校验。validate 函数在场时优先
+   * 于 rules；两者都缺席时 date 列内置形态校验维持不变。纯配置对象——attribute JSON
+   * 列声明通道同样可用（pattern 用字符串形态）。
+   */
+  rules?: TableValidationRule[]
   /** 合计：'sum' | 'avg' | 'count'（列级简单配置；复杂配置走表格级 summary 属性） */
   summary?: 'sum' | 'avg' | 'count'
   /**
@@ -1132,6 +1213,10 @@ export class OASTableBase extends OASElement {
   private visualOverflowWarned = false
   /** 视觉协议下本地展开接管为宿主通道的告警去重（实例级一次） */
   private visualExpandWarned = false
+  /** attribute/JSON 列声明误传 sorter 函数名字符串的告警去重（实例级一次） */
+  private attrSorterStringWarned = false
+  /** 子元素通道 <oas-table-column sorter> attribute 误用的告警去重（实例级一次） */
+  private childSorterAttrWarned = false
   /** windowed 树形懒装载「展开由宿主控制」告警去重 */
   private winTreeExpandWarned = false
   /** windowed × print「仅输出已装载切片」守卫告警去重（实例级一次） */
@@ -1210,6 +1295,8 @@ export class OASTableBase extends OASElement {
   private infiniteGroupWarned = false
   private infiniteRowDragWarned = false
   private infiniteSpanWarned = false
+  /** span-method × 树形懒加载占位行不兼容的 devWarn 去重（复审 Important-2） */
+  private lazySpanWarned = false
   /** infinite 非生效形态 appendRows / 晚到 / 重复回填的一次性可诊断提示 flag（实例级去重） */
   private infiniteAppendInactiveWarned = false
   private infiniteLateAppendWarned = false
@@ -1415,25 +1502,25 @@ export class OASTableBase extends OASElement {
       this.setAttribute('columns', value)
       return
     }
-    if (
-      Array.isArray(value) &&
-      value.some(
-        (c) =>
-          c &&
-          (typeof c.render === 'function' ||
-            typeof c.editor === 'function' ||
-            typeof c.filterMatch === 'function' ||
-            typeof c.validate === 'function' ||
-            c.cellTemplate ||
-            c.headerTemplate),
-      )
-    ) {
-      // 列定义含函数/模板节点（render/filterMatch/validate/cellTemplate/headerTemplate）：JSON 序列化会丢 → 直接存内存并标记，跳过 attribute 重解析
-      this._columns = value.filter((c) => c && typeof c.key === 'string')
-      this._columnsFromProperty = true
-      this.markRenderDirty()
-      this.runUpdateAndNotify()
-      return
+    if (Array.isArray(value)) {
+      // attribute JSON 通道误传函数名字符串（sorter: 'byLength'）：JSON 能序列化字符串但
+      // 比较器只认函数 → 静默无效。devWarn 一次性提示走 property 函数通道
+      if (!this.attrSorterStringWarned && columnsHaveStringSorter(value)) {
+        this.attrSorterStringWarned = true
+        devWarn(
+          '[oas-table] 列定义 sorter 为字符串（函数名）：sorter 是 property 函数通道（(a, b) => number），attribute JSON 无法携带函数——该列将回落内建比较器',
+        )
+      }
+      if (columnsHaveNonSerializable(value)) {
+        // 列定义含函数/模板节点/RegExp 规则（render/filterMatch/validate/sorter/cellTemplate/
+        // headerTemplate/rules[].pattern，含多级表头子列递归——漏检即静默丢函数）：
+        // JSON 序列化会丢 → 直接存内存并标记，跳过 attribute 重解析
+        this._columns = value.filter((c) => c && typeof c.key === 'string')
+        this._columnsFromProperty = true
+        this.markRenderDirty()
+        this.runUpdateAndNotify()
+        return
+      }
     }
     this._columnsFromProperty = false
     this.setAttribute('columns', typeof value === 'string' ? value : JSON.stringify(value))
@@ -2678,6 +2765,11 @@ export class OASTableBase extends OASElement {
             body.appendChild(tr)
             // 数据行结构槽：行挂入 tbody 后调用（宿主钩子里 parentElement 可用）
             this.structuralBodyRow(tr, f.row, idx)
+            // 树形懒加载占位行（client × hasChildren 待装载；windowed 宿主通道守卫在方法内）。
+            // 占位行以 kind='lazy' 进 rowInfos——merge 归并组在占位行处 flush（复审 Important-2：
+            // 不进 rowInfos 时 rowspan 会盖住占位行、后续行 td 被 remove 导致列错位）
+            const lazyTr = this.maybeAppendLazyRow(body, f, expanded, rowKey)
+            if (lazyTr) rowInfos.push({ tr: lazyTr, kind: 'lazy' })
           } else {
             rowInfos.push({ tr, kind: f.kind })
             body.appendChild(tr)
@@ -2893,6 +2985,13 @@ export class OASTableBase extends OASElement {
     const key = rowKeyValue(row, rowKey)
     tr.setAttribute('data-selected', String(selected.includes(key)))
     tr.setAttribute('data-key', key)
+    // 树形懒加载父行已展开且 children 未装载（虚拟模式渲染路径不注入占位行——窗口
+    // 几何契约不动），ARIA 层补 aria-busy 让 AT 感知「等待子节点」；非虚拟模式占位行
+    // 自身携带 aria-busy，父行标注同语义不冲突。判据与 lazyPendingOf 单点同源
+    //（复审 I-1：children 已回填的「保留 hasChildren」合法形态不得永久 busy）
+    if (expanded.has(key) && this.isLazyPendingRow(row) && !this.windowedOn()) {
+      tr.setAttribute('aria-busy', 'true')
+    }
     // 上下文菜单协议：tr → 原始行对象（windowed / infinite 只含渲染中的行，占位行没有条目）
     this.rowByTr.set(tr, row)
     // 绝对数据行号（windowed 为全量绝对行；其余为当前展示集数据行序，0 起，不含 expand/group 行）：
@@ -2990,8 +3089,12 @@ export class OASTableBase extends OASElement {
     })
     const children = row.children
     // windowed：嵌套 children 属跨全量操作（子行可能不在已装载切片内）→ legacy 忽略不渲染展开钮；
-    // windowed × 树形懒装载（切片行带 hasChildren 元数据）：按元数据渲染展开钮，展开交互由宿主控制
-    const hasChildren = this.windowedOn() ? row['hasChildren'] === true : Array.isArray(children) && children.length > 0
+    // windowed × 树形懒装载（切片行带 hasChildren 元数据）：按元数据渲染展开钮，展开交互由宿主控制；
+    // client 树形懒加载：行带 hasChildren: true 且 children 未装载 → 同样渲染展开钮
+    //（点击展开派发 oas-expand（detail.lazy: true）+ 渲染加载占位行，宿主取数回填 children）
+    const hasChildren = this.windowedOn()
+      ? row['hasChildren'] === true
+      : (Array.isArray(children) && children.length > 0) || row['hasChildren'] === true
     const effCols = this.effectiveColumns()
     // 受控合并（span-method）仅在非虚拟、非 windowed 模式生效：
     // 虚拟模式受定高限制；windowed 下切片边界会与占位行相互腐蚀（见 WINDOWED_SPAN_HINT）
@@ -3324,6 +3427,10 @@ export class OASTableBase extends OASElement {
           body.appendChild(tr)
           // 数据行结构槽：行挂入 tbody 后调用（宿主钩子里 parentElement 可用；与全量渲染同口径）
           this.structuralBodyRow(tr, f.row, idx)
+          // 树形懒加载占位行（分批路径与全量同步路径同口径；windowed 守卫在方法内）；
+          // kind='lazy' 进 rowInfos——merge 归并组在占位行处 flush（复审 Important-2）
+          const lazyTr = this.maybeAppendLazyRow(body, f, expandedNow, rowKey)
+          if (lazyTr) rowInfos.push({ tr: lazyTr, kind: 'lazy' })
         } else {
           rowInfos.push({ tr, kind: f.kind })
           body.appendChild(tr)
@@ -4380,8 +4487,12 @@ export class OASTableBase extends OASElement {
 
   /** 展开/收起某行（树形子行或可展开内容行共用），派发 oas-expand。
       opts.embedded = 行内嵌 expand 行（切片内独立视觉槽位）：windowed 已支持本地展开，
-      不受 _winTree 宿主控制通道影响（该通道只接管树形 toggle）。 */
+      不受 _winTree 宿主控制通道影响（该通道只接管树形 toggle）。
+      detail 恒写字面量（scan 发布 manifest 的是调用点文本，不发布内部变量名）。 */
   private toggleExpand(key: string, expanded: boolean, opts?: { embedded?: boolean }): void {
+    // 行懒加载标识（树形懒加载）：hasChildren 元数据在场且 children 未装载 →
+    // detail.lazy = true（宿主据此按需取数回填 children）；已装载行事件不带该字段
+    const lazy = this.lazyPendingOf(key)
     // 宿主控制展开的两条通道（视觉协议 / windowed 树形懒装载）：
     // 视觉协议——视觉坐标由宿主权威维护；windowed 树形——子孙懒装载由宿主回填（hasChildren 契约）。
     // 两者本地均不改 expanded，只上报意图 + devWarn 一次（宿主监听 oas-expand 回写
@@ -4391,7 +4502,7 @@ export class OASTableBase extends OASElement {
         this.visualExpandWarned = true
         devWarn(VISUAL_EXPAND_HINT)
       }
-      this.emit('expand', { key, expanded })
+      this.emitExpand(key, expanded, lazy)
       return
     }
     if (this._winTree && !opts?.embedded) {
@@ -4399,15 +4510,88 @@ export class OASTableBase extends OASElement {
         this.winTreeExpandWarned = true
         devWarn(WINDOWED_TREE_EXPAND_HINT)
       }
-      this.emit('expand', { key, expanded })
+      this.emitExpand(key, expanded, lazy)
       return
     }
     const set = new Set(this.getAttr('expanded', '').split(',').filter(Boolean))
     if (expanded) set.add(key)
     else set.delete(key)
     this.setAttribute('expanded', [...set].join(','))
-    this.emit('expand', { key, expanded })
+    this.emitExpand(key, expanded, lazy)
     this.runUpdateAndNotify()
+  }
+
+  /** oas-expand 派发（detail 字面量单点收口）：manifest 发布的 detail 形状来自这里的
+      字面量调用点，两个变体 = 常规行 / 懒加载行（lazy: true 待装载标识）。 */
+  private emitExpand(key: string, expanded: boolean, lazy: boolean): void {
+    if (lazy) {
+      this.emit('expand', { key, expanded, lazy: true })
+    } else {
+      this.emit('expand', { key, expanded })
+    }
+  }
+
+  /**
+   * 行懒加载待装载判定（oas-expand detail.lazy 的来源）：行带 hasChildren: true 元数据
+   * 且 children 数组未装载（缺省/空）→ 待装载。children 已回填（非空数组）即视为已装载，
+   * 该行按普通树形渲染、事件不再带 lazy。
+   */
+  private lazyPendingOf(key: string): boolean {
+    const row = this.findDataRowByKey(key)
+    return row ? this.isLazyPendingRow(row) : false
+  }
+
+  /** 懒加载待装载单点判据：hasChildren 元数据在场且 children 数组未装载（缺省/空） */
+  private isLazyPendingRow(row: Record<string, unknown>): boolean {
+    if (row['hasChildren'] !== true) return false
+    const children = row.children
+    return !(Array.isArray(children) && children.length > 0)
+  }
+
+  /**
+   * 树形懒加载占位行（client 形态专属；windowed 走宿主通道不渲染本地占位）：
+   * 懒加载父行已展开且 children 未装载时，紧随父行渲染加载占位行（与全表 loading
+   * 同视觉语言：spin + `table.loading` 文案），aria-busy 上报等待态；宿主回填 children
+   * 后重渲染即被真实子行替换。缩进随子层级（父行 depth + 1，逻辑属性 RTL 正确镜像）。
+   */
+  private maybeAppendLazyRow(
+    body: HTMLElement,
+    f: FlatRow,
+    expanded: ReadonlySet<string>,
+    rowKey: string,
+  ): HTMLTableRowElement | null {
+    // 守卫：windowed × hasChildren 是宿主控制通道（懒装载由宿主回填平铺切片），
+    // 本地不渲染占位行——与既有 windowed 树形契约一致
+    if (this.windowedOn() || this._winTree) return null
+    // 待装载判据与 buildRow 的 aria-busy / lazyPendingOf 单点同源（复审）
+    if (!this.isLazyPendingRow(f.row)) return null
+    if (!expanded.has(rowKeyValue(f.row, rowKey))) return null
+    // span-method 的宿主 rowspan 以数据行坐标系声明，占位行不在坐标系内——渲染占位行会
+    // 腐蚀跨行合并（复审 Important-2 实测：后续行 td 被 remove、列错位）。与 windowed 同口径：
+    // 不渲染本地占位行（父行 aria-busy 仍上报等待态），devWarn 一次告知
+    if (this._spanMethod !== null) {
+      if (!this.lazySpanWarned) {
+        this.lazySpanWarned = true
+        devWarn(
+          '[oas-table] span-method 与树形懒加载占位行不兼容：已展开待装载父行仅保留 aria-busy 等待态，不渲染本地占位行（宿主回填 children 后子行正常渲染）',
+        )
+      }
+      return null
+    }
+    const tr = document.createElement('tr')
+    tr.setAttribute('part', 'lazy-row')
+    tr.className = 'lazy-row'
+    tr.setAttribute('aria-busy', 'true')
+    const td = document.createElement('td')
+    td.colSpan = this.columnCount()
+    td.className = 'lazy-loading'
+    td.style.paddingInlineStart = `${16 + (f.depth + 1) * this.indentSizePx()}px`
+    const spin = document.createElement('span')
+    spin.className = 'spin'
+    td.append(spin, document.createTextNode(this.t('table.loading')))
+    tr.appendChild(td)
+    body.appendChild(tr)
+    return tr
   }
 
   /** 折叠/展开某分组（group-by 内部语义，状态保留于 collapsedGroups；数据/属性变化不重置） */
@@ -7020,6 +7204,25 @@ export class OASTableBase extends OASElement {
         /* 非法 filters 忽略 */
       }
     }
+    // 声明式校验规则：纯配置对象，attribute JSON 可表达（pattern 用字符串形态；
+    // RegExp 只能走 property 通道—— 的 fail-closed 语义在规则求值处生效）
+    const rulesRaw = el.getAttribute('rules')
+    if (rulesRaw) {
+      try {
+        const parsed: unknown = JSON.parse(rulesRaw)
+        if (Array.isArray(parsed)) col.rules = parsed as TableValidationRule[]
+      } catch {
+        /* 非法 rules JSON 忽略 */
+      }
+    }
+    // sorter 是函数通道（(a, b) => number）——子元素 attribute 无法携带函数；误传字符串
+    // （如 sorter="byLength"）静默无效，devWarn 一次性提示走 columns property 通道（同款）
+    if (el.hasAttribute('sorter') && !this.childSorterAttrWarned) {
+      this.childSorterAttrWarned = true
+      devWarn(
+        '[oas-table] <oas-table-column sorter="...">：sorter 是 property 函数通道（(a, b) => number），attribute 无法携带函数——请改用 columns property 赋值',
+      )
+    }
     const kids: TableColumn[] = []
     for (const c of Array.from(el.children)) {
       if (c.tagName === 'OAS-TABLE-COLUMN') kids.push(this.childToColumn(c))
@@ -7072,6 +7275,7 @@ export class OASTableBase extends OASElement {
         'merge',
         'filterable',
         'filters',
+        'rules',
         'summary',
         'editable',
         'editor',
