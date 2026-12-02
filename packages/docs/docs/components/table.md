@@ -503,11 +503,17 @@ client 模式下，行数据带 `hasChildren: true` 元数据（无 `children` �
 > **升级注意**：client 模式此前忽略`hasChildren` 字段，现开始消费——既有数据若恰好带`hasChildren` 字段（与组件无关的业务字段重名），升级后这些行会出现展开按钮；未监听`oas-expand` 回填时，展开后占位行常驻（子节点永不出现）。两种关闭方式：数据侧移除该字段（或改名单避免重名），或按上方配方接`oas-expand` 回填。
 
 ```ts
+// 懒加载父行展开时按需取数回填（宿主侧完整接线）
+const table = document.querySelector('oas-table')!
+let rows: Array<Record<string, unknown>> = []
+
+declare function fetchChildren(key: string): Promise<Array<Record<string, unknown>>>
+
 table.addEventListener('oas-expand', async (e) => {
-  const { key, expanded, lazy } = e.detail
+  const { key, expanded, lazy } = (e as CustomEvent<{ key: string; expanded: boolean; lazy?: boolean }>).detail
   if (!expanded || !lazy) return // 仅懒加载展开需要取数
   const children = await fetchChildren(key) // 宿主按需取数
-  rows.find((r) => r.key === key).children = children
+  rows.find((r) => r.key === key)!.children = children
   table.setAttribute('data', JSON.stringify(rows)) // 回填驱动重渲染
 })
 ```

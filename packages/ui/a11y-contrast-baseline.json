@@ -4708,7 +4708,7 @@
       "exempt": 0,
       "skipped": {
         "local": 50,
-        "ci": 64
+        "ci": 76
       }
     },
     "guide/ssr.html::dark": {
@@ -4719,7 +4719,7 @@
       "exempt": 0,
       "skipped": {
         "local": 50,
-        "ci": 64
+        "ci": 76
       }
     },
     "guide/state-management.html": {

@@ -80,7 +80,7 @@ description: "结算栏组件：底部吸底栏，左侧扩展区 + 合计金额
 
 <DemoBlock title="fixed 布局占位配方（宿主 padding-bottom）">
   <oas-submit-bar total="66" action-text="结算"></oas-submit-bar>
-  <pre style="margin: var(--oas-space-2) 0 0; padding: var(--oas-space-3); border-radius: var(--oas-radius-md); background: var(--oas-color-bg-hover); font-size: var(--oas-font-size-sm); overflow: auto"><code>/* 宿主样式示例 */
+  <pre tabindex="0" role="region" aria-label="fixed 布局占位配方代码" style="margin: var(--oas-space-2) 0 0; padding: var(--oas-space-3); border-radius: var(--oas-radius-md); background: var(--oas-color-bg-hover); font-size: var(--oas-font-size-sm); overflow: auto"><code>/* 宿主样式示例 */
 .checkout-page oas-submit-bar {
   position: fixed;
   inset-inline: 0;
