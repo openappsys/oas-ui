@@ -79,6 +79,42 @@ description: 页面顶部/区块内的通告条：图标 + 文本 + 可关闭 + 
   </div>
 </DemoBlock>
 
+## 实心变体（variant）
+
+`variant` 控制视觉形态：`tint`（默认，10% 浅底 + 语义色文字，即既有视觉）/ `solid`（语义色实心底 + on-color 反白文字）。solid 下四档 `type` 各自取对应语义色实底，文字/图标/action/关闭钮统一走 `--oas-color-text-on-*` token（实底反白档），暗色主题自动适配；非法值回落 `tint`。
+
+<DemoBlock title="solid 实心（四种类型）">
+  <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
+    <oas-notice-bar variant="solid" type="info">info 实心：语义色实底 + 反白文字，适合站点级品牌公告。</oas-notice-bar>
+    <oas-notice-bar variant="solid" type="success">success 实心：数据同步已完成，共 128 条记录。</oas-notice-bar>
+    <oas-notice-bar variant="solid" type="warning" closable action-text="立即清理">warning 实心：存储空间剩余不足 10%，请及时清理（关闭钮/动作同步反白）。</oas-notice-bar>
+    <oas-notice-bar variant="solid" type="error">error 实心：网络连接中断，正在自动重试……</oas-notice-bar>
+  </div>
+</DemoBlock>
+
+## 密度（size）
+
+`size` 控制密度档：`md`（默认）/ `sm`（slim 紧凑档——padding 收紧、字号降一档、关闭钮/动作钮同步缩小；`scrollable` 走马灯与 `items` 轮播模式同样生效）。等价接受全称别名 `medium` / `small`；非法值回落 `md`。
+
+<DemoBlock title="md（默认）与 sm（slim）">
+  <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
+    <oas-notice-bar id="nb-size-md-demo" closable action-text="查看详情">md（默认密度）：常规通告高度。</oas-notice-bar>
+    <oas-notice-bar id="nb-size-sm-demo" size="sm" closable action-text="查看详情">sm（slim）：站点顶栏等紧凑场景。</oas-notice-bar>
+  </div>
+</DemoBlock>
+
+## 整条链接（link）
+
+`link` 与 `href` 联用开启整条链接模式：整条通告成为链接——任意位置点击（含 `scrollable` 走马灯与 `items` 轮播内容）即导航，键盘 Enter 可触发，焦点环落在整条 bar 上；`target` 控制打开目标（原生锚点语义）。关闭钮排除在链接激活外（点 ✕ 只关闭不跳转）；侧边 action 区在 link 模式隐藏（整条即动作）。无 `href`（含被安全过滤的 `javascript:` 等协议）时 `link` 无效、按普通通告渲染并告警一次（仅开发环境可见）。
+
+<DemoBlock title="link 整条链接（同页锚点演示）">
+  <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
+    <oas-notice-bar id="nb-link-demo" link href="#notice-bar-link-demo" target="_self">整条通告可点击：点任意位置滚动到本节锚点（键盘 Tab 聚焦后 Enter 亦可触发）。</oas-notice-bar>
+    <oas-notice-bar id="nb-link-close-demo" link href="#notice-bar-link-demo" closable>可关闭的整条链接：点 ✕ 只关闭本条（不触发跳转）。</oas-notice-bar>
+    <span id="notice-bar-link-demo" style="display: block; height: 0"></span>
+  </div>
+</DemoBlock>
+
 <script setup>
 import { onMounted } from 'vue'
 onMounted(() => {
@@ -122,9 +158,13 @@ onMounted(() => {
 | `icon` | 图标名（oas-icon 体系）；缺省按 type 自动匹配，icon="none" 不显示，非法名回落 type 默认；slot="icon" 富内容优先 | — | — |
 | `interval` | items 轮播间隔（毫秒，默认 4000）；非法/非正数回退默认 | `string` | — |
 | `items` | 多条通告 JSON 字符串数组：纵向轮播（淡入淡出）；非法 JSON/空数组回退默认插槽；items 优先于插槽；prefers-reduced-motion 下不自动轮播 | — | — |
+| `link` | 整条链接模式：与 href 联用，整条通告可点击导航（含走马灯/轮播内容），键盘 Enter 触发、焦点环在整条；关闭钮排除在链接激活外；侧边 action 区隐藏；无 href 时无效并告警一次（dev） | `boolean` | — |
 | `open` | 恢复开关：关闭后设置即恢复显示（组件关闭时自移除本属性，在场 = 强制可见） | `boolean` | — |
 | `scrollable` | 单条内容超长时横向无缝滚动（内嵌走马灯引擎）；仅插槽单条模式生效（items 优先） | `boolean` | — |
+| `size` | 密度档：`md`（默认）/ `sm`（slim 紧凑：padding 收紧、字号降一档、关闭钮/动作钮同步缩小，走马灯/轮播同样生效）；等价接受 medium/small 别名；非法值回落 md | — | — |
+| `target` | 链接打开目标（仅 link 模式生效）：透传原生锚点语义，如 `_blank`（noopener 由浏览器隐式保证） | — | — |
 | `type` | 通告类型：info（默认，主色系）/ success / warning / error；底色与图标色走语义 token，暗色自动适配；非法值回落 info | `string` | `info` |
+| `variant` | 视觉变体：`tint`（默认，10% 浅底）/ `solid`（语义色实心底 + `--oas-color-text-on-*` 反白文字/图标/action/关闭钮，暗色自适应）；非法值回落 tint | — | — |
 
 #### 事件
 
