@@ -94,7 +94,14 @@ const plan = [
   ...ciSteps.map((cmd) => ({ cmd, source: 'ci.yml test job', layer: 'testJob' })),
   { cmd: 'node .opencode/check-trace.mjs --all', source: '本地加严', layer: 'testJob' },
   { cmd: 'pnpm lint:md', source: '本地加严', layer: 'testJob' },
-  ...(withE2e ? [{ cmd: 'pnpm test:e2e', source: 'e2e', layer: 'e2e' }] : []),
+  ...(withE2e
+    ? [
+        { cmd: 'pnpm test:e2e', source: 'e2e', layer: 'e2e' },
+        // ci.yml e2e job 在 shard 1 另跑的两道 RTL 门禁（`pnpm test:e2e` 不含它们），本地重放补齐：
+        { cmd: 'pnpm rtl:audit --no-shots', source: 'e2e job (shard 1)', layer: 'e2e' },
+        { cmd: 'pnpm rtl:audit:interactive --no-shots', source: 'e2e job (shard 1)', layer: 'e2e' },
+      ]
+    : []),
   ...(withSsrE2e ? ssrSteps : []),
 ]
 
