@@ -65,7 +65,7 @@ The bar's block-end padding uses `max(spacing, env(safe-area-inset-bottom))` (no
 
 <DemoBlock title="Fixed-layout spacer recipe (host padding-bottom)">
   <oas-submit-bar total="66" action-text="Checkout"></oas-submit-bar>
-  <pre style="margin: var(--oas-space-2) 0 0; padding: var(--oas-space-3); border-radius: var(--oas-radius-md); background: var(--oas-color-bg-hover); font-size: var(--oas-font-size-sm); overflow: auto"><code>/* Host-side style example */
+  <pre tabindex="0" role="region" aria-label="Fixed layout placeholder recipe code" style="margin: var(--oas-space-2) 0 0; padding: var(--oas-space-3); border-radius: var(--oas-radius-md); background: var(--oas-color-bg-hover); font-size: var(--oas-font-size-sm); overflow: auto"><code>/* Host-side style example */
 .checkout-page oas-submit-bar {
   position: fixed;
   inset-inline: 0;

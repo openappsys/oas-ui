@@ -501,11 +501,17 @@ In client mode, a row carrying the `hasChildren: true` metadata (with no `childr
 > **Upgrade note (I4)**: client mode previously ignored the `hasChildren` field and now consumes it — if existing data happens to carry a `hasChildren` field (an unrelated business field with a colliding name), those rows will grow an expand button after upgrading; without an `oas-expand` listener refilling children, the placeholder row stays forever after expanding. Two ways to opt out: remove the field on the data side (or rename it to avoid the collision), or wire `oas-expand` per the recipe above.
 
 ```ts
+// Fetch on demand when a lazy parent row expands (full host-side wiring)
+const table = document.querySelector('oas-table')!
+let rows: Array<Record<string, unknown>> = []
+
+declare function fetchChildren(key: string): Promise<Array<Record<string, unknown>>>
+
 table.addEventListener('oas-expand', async (e) => {
-  const { key, expanded, lazy } = e.detail
+  const { key, expanded, lazy } = (e as CustomEvent<{ key: string; expanded: boolean; lazy?: boolean }>).detail
   if (!expanded || !lazy) return // only lazy expansion needs fetching
   const children = await fetchChildren(key) // host fetches on demand
-  rows.find((r) => r.key === key).children = children
+  rows.find((r) => r.key === key)!.children = children
   table.setAttribute('data', JSON.stringify(rows)) // write-back drives re-render
 })
 ```
