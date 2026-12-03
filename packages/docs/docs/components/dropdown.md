@@ -9,7 +9,7 @@ description: 点击触发器展开菜单，浮层定位到触发元素旁。
 ## 基础用法
 
 <DemoBlock title="点击触发">
-  <oas-dropdown items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]' placement="bottom">
+  <oas-dropdown items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]' placement="bottom">
     <oas-button type="primary">操作</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -19,29 +19,29 @@ description: 点击触发器展开菜单，浮层定位到触发元素旁。
 `trigger` 控制触发方式：`click`（默认）/ `hover` / `focus`，可空格分隔多选（如 `"click hover"`）。hover 触发时 `hover-delay` / `hover-hide-delay` 控制开合防抖延时（默认 150 / 100ms，无延时 hover 会闪开闪关）；悬停区域为触发器 + 浮层面板（跨间隙移动不闪关）。
 
 <DemoBlock title="悬停触发">
-  <oas-dropdown trigger="hover" items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown trigger="hover" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>悬停打开</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="聚焦触发">
-  <oas-dropdown trigger="focus" items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown trigger="focus" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>聚焦打开（Tab 或点击聚焦）</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="多触发（click + hover）">
-  <oas-dropdown trigger="click hover" items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown trigger="click hover" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>点击或悬停</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="自定义开合延时">
   <oas-space size="small">
-    <oas-dropdown trigger="hover" hover-delay="400" items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown trigger="hover" hover-delay="400" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>hover-delay=400</oas-button>
     </oas-dropdown>
-    <oas-dropdown trigger="hover" hover-hide-delay="400" items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown trigger="hover" hover-hide-delay="400" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>hover-hide-delay=400</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -52,7 +52,7 @@ description: 点击触发器展开菜单，浮层定位到触发元素旁。
 触屏设备（`pointer: coarse`，如手机 / 平板）没有稳定的 hover 语义：点按会同时合成 hover 与 click，若沿用桌面行为会出现「刚展开即收起」。当 `trigger` 含 `hover` 时，触屏下 hover 通道自动停用、降级为**点按切换**——点按触发器展开、再点按收起、点按菜单外部关闭（外点关闭替代 hover-out）；fine pointer（桌面鼠标）行为完全不变，与受控 `open` 兼容。
 
 <DemoBlock title="触屏点按切换（触屏设备自动生效）">
-  <oas-dropdown id="dd-coarse-tap" trigger="hover" items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown id="dd-coarse-tap" trigger="hover" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>触屏点我</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -60,16 +60,16 @@ description: 点击触发器展开菜单，浮层定位到触发元素旁。
 ## 放置方向
 
 <DemoBlock title="四个方向">
-  <oas-dropdown placement="top" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown placement="top" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>上</oas-button>
   </oas-dropdown>
-  <oas-dropdown placement="bottom" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown placement="bottom" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>下</oas-button>
   </oas-dropdown>
-  <oas-dropdown placement="left" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown placement="left" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>左</oas-button>
   </oas-dropdown>
-  <oas-dropdown placement="right" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown placement="right" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>右</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -80,16 +80,16 @@ description: 点击触发器展开菜单，浮层定位到触发元素旁。
 
 <DemoBlock title="12 向放置">
   <oas-space size="small">
-    <oas-dropdown placement="bottom-start" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown placement="bottom-start" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>bottom-start</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="bottom-end" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown placement="bottom-end" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>bottom-end</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="right-start" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown placement="right-start" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>right-start</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="top-end" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown placement="top-end" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>top-end</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -100,7 +100,7 @@ description: 点击触发器展开菜单，浮层定位到触发元素旁。
 items 项支持 `children` 数组级联子菜单（任意层级），hover / 点击展开，选中叶子项后自动收回并关闭；浮层菜单复用了 `oas-menu` 渲染，多级子菜单贴近视口边缘时自动向左 / 向上翻转保证完整可见。
 
 <DemoBlock title="多级子菜单">
-  <oas-dropdown items='[{"label":"文件","value":"file","children":[{"label":"新建","value":"new","children":[{"label":"文件","value":"new-file"},{"label":"窗口","value":"new-window"}]},{"label":"打开","value":"open"}]},{"label":"编辑","value":"edit"}]'>
+  <oas-dropdown items='[{"label":"文件","value":"file","children":[{"label":"新建","value":"new","children":[{"label":"文件","value":"new-file","kind":"action"},{"label":"窗口","value":"new-window","kind":"action"}]},{"label":"打开","value":"open","kind":"action"}]},{"label":"编辑","value":"edit","kind":"action"}]'>
     <oas-button>更多操作</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -108,7 +108,7 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 ## 禁用项
 
 <DemoBlock title="禁用项">
-  <oas-dropdown items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete","disabled":true}]'>
+  <oas-dropdown items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action","disabled":true}]'>
     <oas-button>操作</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -119,10 +119,10 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 
 <DemoBlock title="整体禁用">
   <oas-space size="small">
-    <oas-dropdown disabled items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown disabled items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>禁用（click）</oas-button>
     </oas-dropdown>
-    <oas-dropdown disabled split items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown disabled split items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>禁用（split）</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -133,17 +133,17 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 菜单面板带指向触发元素的箭头。`arrow` 属性控制显隐（默认显示，`arrow="false"` 隐藏）；`arrow-point-at-center` 让箭头固定指向面板中心（默认按触发元素投影定位，面板被视口避让偏移时箭头仍指向触发元素）；`auto-adjust-overflow` 控制视口空间不足时是否自动翻转（默认开启）。
 
 <DemoBlock title="带箭头">
-  <oas-dropdown id="dd-arrow" placement="bottom" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown id="dd-arrow" placement="bottom" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button type="primary">带箭头</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="箭头显隐">
   <oas-space size="small">
-    <oas-dropdown items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>默认（箭头）</oas-button>
     </oas-dropdown>
-    <oas-dropdown id="dd-arrow-none" arrow="false" items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown id="dd-arrow-none" arrow="false" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>arrow="false"</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -151,10 +151,10 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 
 <DemoBlock title="箭头指向中心与关闭翻转">
   <oas-space size="small">
-    <oas-dropdown arrow-point-at-center items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown arrow-point-at-center items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>arrow-point-at-center</oas-button>
     </oas-dropdown>
-    <oas-dropdown auto-adjust-overflow="false" items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown auto-adjust-overflow="false" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>auto-adjust-overflow="false"</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -163,7 +163,7 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 ## 选择事件
 
 <DemoBlock title="选择事件">
-  <oas-dropdown id="dd-event" onoas-select="ddLog(event)" items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown id="dd-event" onoas-select="ddLog(event)" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>选择操作</oas-button>
   </oas-dropdown>
   <oas-tag id="dd-result" type="info">尚未选择</oas-tag>
@@ -174,7 +174,7 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 `hide-on-click` 控制选中菜单项后是否关闭（默认 `true` 选中即关；`"false"` 时保持打开，适合多选 / 勾选场景）。
 
 <DemoBlock title="选中不关闭">
-  <oas-dropdown id="dd-keep" hide-on-click="false" items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown id="dd-keep" hide-on-click="false" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>选中不关闭</oas-button>
   </oas-dropdown>
   <oas-tag id="dd-keep-result" type="info">尚未选择</oas-tag>
@@ -190,7 +190,7 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
     <oas-button size="small" onclick="event.stopPropagation; ddOpen(false)">关闭</oas-button>
     <oas-tag id="dd-open-status" type="info">open: false</oas-tag>
   </oas-space>
-  <oas-dropdown id="dd-ctrl" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown id="dd-ctrl" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>触发元素</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -201,7 +201,7 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 
 <DemoBlock title="oas-open-change 事件">
   <oas-space size="small">
-    <oas-dropdown id="dd-open-change" trigger="click hover" onoas-open-change="ddOpenChange(event)" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown id="dd-open-change" trigger="click hover" onoas-open-change="ddOpenChange(event)" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>点击或悬停试试</oas-button>
     </oas-dropdown>
     <oas-tag id="dd-open-change-status" type="info">open: false</oas-tag>
@@ -214,24 +214,24 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 
 <DemoBlock title="偏移（offset）">
   <oas-space size="small">
-    <oas-dropdown placement="bottom-start" items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown placement="bottom-start" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>默认（8px）</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="bottom-start" offset="16" items='[{"label":"编辑","value":"edit"}]'>
+    <oas-dropdown placement="bottom-start" offset="16" items='[{"label":"编辑","value":"edit","kind":"action"}]'>
       <oas-button>offset=16</oas-button>
     </oas-dropdown>
   </oas-space>
 </DemoBlock>
 
 <DemoBlock title="滚动关闭（close-on-scroll）">
-  <oas-dropdown id="dd-scroll" close-on-scroll items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown id="dd-scroll" close-on-scroll items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>打开后滚动页面试试</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 ## 受控选中项
 
-`value` 属性受控：外部设置 `value` 指定选中项（下拉菜单无勾选标识，用标签实时回显当前值）；选择菜单项同样会更新 `value` 并派发 `oas-select`。
+`value` 属性受控：外部设置 `value` 指定选中项（缺省 radio 形态，选中项在菜单内带 ✓ 与高亮标识、`aria-checked="true"`；触发器不回显当前值，示例用标签实时回显）；选择菜单项同样会更新 `value` 并派发 `oas-select`。
 
 <DemoBlock title="受控选中（value 属性）">
   <oas-space size="small">
@@ -245,19 +245,35 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
   </oas-dropdown>
 </DemoBlock>
 
+## 动作菜单与选项菜单（ARIA 语义）
+
+叶子项语义由 `kind` 决定，读屏角色随之三分：**命令列表**（编辑 / 删除等动作）声明 `kind: "action"` → `menuitem`，无勾选态、点击即执行；**单选互斥选项组**（缺省 `radio`）→ `menuitemradio` + `aria-checked`（选中项 ✓ 高亮，配合 `value` 受控）；**多选勾选**（`kind: "checkbox"`）→ `menuitemcheckbox` + `aria-checked`。`menuitemradio` 只应出现在真正的选项组——把命令项留成缺省 radio 会被读屏读成「未选中的选项」（WCAG 4.1.2）。菜单可访问名自动取触发按钮文本（APG menu button 惯例），也可用宿主 `aria-label` / `aria-labelledby` 显式指定，不再回落导航文案。
+
+<DemoBlock title="动作菜单（kind: action → menuitem，无勾选态）">
+  <oas-dropdown items='[{"label":"复制","value":"copy","kind":"action"},{"label":"粘贴","value":"paste","kind":"action"},{"label":"删除","value":"delete","kind":"action","danger":true}]'>
+    <oas-button>动作菜单</oas-button>
+  </oas-dropdown>
+</DemoBlock>
+
+<DemoBlock title="选项组（缺省 radio → menuitemradio + aria-checked 如实）">
+  <oas-dropdown value='{"freq":"weekly"}' items='[{"type":"group","label":"推送频率","value":"freq","children":[{"label":"每天","value":"daily","kind":"radio"},{"label":"每周","value":"weekly","kind":"radio"},{"label":"每月","value":"monthly","kind":"radio"}]}]'>
+    <oas-button>选项组</oas-button>
+  </oas-dropdown>
+</DemoBlock>
+
 ## 拆分下拉按钮
 
 `split` 属性开启下拉按钮模式：主按钮 + 拆分箭头按钮。点箭头展开菜单，点主按钮派发 `oas-action`（绑定执行主操作，如保存）；菜单选择仍走 `oas-select`。
 
 <DemoBlock title="拆分下拉按钮">
-  <oas-dropdown split items='[{"label":"编辑","value":"edit"},{"label":"复制","value":"copy"},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown split items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"复制","value":"copy","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button type="primary">保存并提交</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="主按钮动作事件">
   <oas-space size="small">
-    <oas-dropdown id="dd-split" split onoas-action="ddSplitAction(event)" items='[{"label":"编辑","value":"edit"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown id="dd-split" split onoas-action="ddSplitAction(event)" items='[{"label":"编辑","value":"edit","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>更多操作</oas-button>
     </oas-dropdown>
     <oas-tag id="dd-split-result" type="info">尚未点击</oas-tag>
@@ -269,14 +285,14 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
 菜单项配置 `loading: true` 即进入加载态：该项显示旋转 spinner、禁点（点击 / 键盘 / hover 均拦截），异步完成后更新 `items` 移除 `loading` 即恢复。下面的异步演示：选择「保存」后该项转圈禁点约 1.5 秒，随后恢复。
 
 <DemoBlock title="loading 菜单项">
-  <oas-dropdown items='[{"label":"保存","value":"save"},{"label":"同步中…","value":"syncing","loading":true},{"label":"删除","value":"delete"}]'>
+  <oas-dropdown items='[{"label":"保存","value":"save","kind":"action"},{"label":"同步中…","value":"syncing","kind":"action","loading":true},{"label":"删除","value":"delete","kind":"action"}]'>
     <oas-button>操作</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="异步操作演示">
   <oas-space size="small">
-    <oas-dropdown id="dd-async" onoas-select="ddAsyncLog(event)" items='[{"label":"保存","value":"save"},{"label":"另存为","value":"save-as"},{"label":"删除","value":"delete"}]'>
+    <oas-dropdown id="dd-async" onoas-select="ddAsyncLog(event)" items='[{"label":"保存","value":"save","kind":"action"},{"label":"另存为","value":"save-as","kind":"action"},{"label":"删除","value":"delete","kind":"action"}]'>
       <oas-button>选择操作</oas-button>
     </oas-dropdown>
     <oas-tag id="dd-async-status" type="info">尚未选择</oas-tag>
@@ -291,17 +307,17 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
   <oas-dropdown id="dd-decl" onoas-select="ddDeclLog(event)" placement="bottom-start">
     <oas-button type="primary">操作</oas-button>
     <oas-dropdown-group label="导航">
-      <oas-dropdown-item value="home">首页</oas-dropdown-item>
-      <oas-dropdown-item value="docs" href="/components/" target="_blank" rel="noopener">组件文档</oas-dropdown-item>
+      <oas-dropdown-item value="home" kind="action">首页</oas-dropdown-item>
+      <oas-dropdown-item value="docs" kind="action" href="/components/" target="_blank" rel="noopener">组件文档</oas-dropdown-item>
     </oas-dropdown-group>
     <oas-dropdown-divider></oas-dropdown-divider>
     <oas-dropdown-item value="edit">编辑
-      <oas-dropdown-item value="copy">复制</oas-dropdown-item>
-      <oas-dropdown-item value="cut">剪切</oas-dropdown-item>
+      <oas-dropdown-item value="copy" kind="action">复制</oas-dropdown-item>
+      <oas-dropdown-item value="cut" kind="action">剪切</oas-dropdown-item>
     </oas-dropdown-item>
     <oas-dropdown-item value="grid" kind="checkbox">显示网格线</oas-dropdown-item>
     <oas-dropdown-divider></oas-dropdown-divider>
-    <oas-dropdown-item value="delete" danger>删除</oas-dropdown-item>
+    <oas-dropdown-item value="delete" kind="action" danger>删除</oas-dropdown-item>
   </oas-dropdown>
   <oas-tag id="dd-decl-result" type="info">尚未选择</oas-tag>
 </DemoBlock>
@@ -312,8 +328,8 @@ items 项支持 `children` 数组级联子菜单（任意层级），hover / 点
   </oas-space>
   <oas-dropdown id="dd-decl-dyn" placement="bottom-start">
     <oas-button>动态菜单</oas-button>
-    <oas-dropdown-item value="home">首页</oas-dropdown-item>
-    <oas-dropdown-item value="settings">设置</oas-dropdown-item>
+    <oas-dropdown-item value="home" kind="action">首页</oas-dropdown-item>
+    <oas-dropdown-item value="settings" kind="action">设置</oas-dropdown-item>
   </oas-dropdown>
 </DemoBlock>
 
@@ -440,6 +456,7 @@ onMounted(() => {
       const n = declDyn.querySelectorAll('oas-dropdown-item').length
       const item = document.createElement('oas-dropdown-item')
       item.setAttribute('value', `extra-${n}`)
+      item.setAttribute('kind', 'action') // 动态项同为命令语义（menuitem，无勾选态）
       item.textContent = `动态项 ${n}`
       declDyn.appendChild(item)
     }
@@ -453,18 +470,18 @@ onMounted(() => {
 
 <DemoBlock title="size 五档透传">
   <oas-space size="small">
-    <oas-dropdown size="xs" items='[{"label":"编辑","value":"edit"}]'><oas-button>xs</oas-button></oas-dropdown>
-    <oas-dropdown size="small" items='[{"label":"编辑","value":"edit"}]'><oas-button>small</oas-button></oas-dropdown>
-    <oas-dropdown size="medium" items='[{"label":"编辑","value":"edit"}]'><oas-button>medium</oas-button></oas-dropdown>
-    <oas-dropdown size="large" items='[{"label":"编辑","value":"edit"}]'><oas-button>large</oas-button></oas-dropdown>
-    <oas-dropdown size="xl" items='[{"label":"编辑","value":"edit"}]'><oas-button>xl</oas-button></oas-dropdown>
+    <oas-dropdown size="xs" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>xs</oas-button></oas-dropdown>
+    <oas-dropdown size="small" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>small</oas-button></oas-dropdown>
+    <oas-dropdown size="medium" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>medium</oas-button></oas-dropdown>
+    <oas-dropdown size="large" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>large</oas-button></oas-dropdown>
+    <oas-dropdown size="xl" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>xl</oas-button></oas-dropdown>
   </oas-space>
 </DemoBlock>
 
 <DemoBlock title="type 透传（对齐 button type）">
   <oas-space size="small">
-    <oas-dropdown type="primary" items='[{"label":"编辑","value":"edit"}]'><oas-button>primary 触发器</oas-button></oas-dropdown>
-    <oas-dropdown type="danger" items='[{"label":"编辑","value":"edit"}]'><oas-button>danger 触发器</oas-button></oas-dropdown>
+    <oas-dropdown type="primary" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>primary 触发器</oas-button></oas-dropdown>
+    <oas-dropdown type="danger" items='[{"label":"编辑","value":"edit","kind":"action"}]'><oas-button>danger 触发器</oas-button></oas-dropdown>
   </oas-space>
 </DemoBlock>
 
@@ -473,7 +490,7 @@ onMounted(() => {
 `max-height` 限制菜单面板最大高度（数字按 px，转发内层 `oas-menu` 同名通道），超出部分面板内部滚动，适合长菜单。
 
 <DemoBlock title="max-height=120（面板内部滚动）">
-  <oas-dropdown max-height="120" items='[{"label":"首页","value":"home"},{"label":"产品","value":"products"},{"label":"解决方案","value":"solutions"},{"label":"文档","value":"docs"},{"label":"博客","value":"blog"},{"label":"关于我们","value":"about"},{"label":"加入我们","value":"jobs"},{"label":"联系我们","value":"contact"}]'>
+  <oas-dropdown max-height="120" items='[{"label":"首页","value":"home","kind":"action"},{"label":"产品","value":"products","kind":"action"},{"label":"解决方案","value":"solutions","kind":"action"},{"label":"文档","value":"docs","kind":"action"},{"label":"博客","value":"blog","kind":"action"},{"label":"关于我们","value":"about","kind":"action"},{"label":"加入我们","value":"jobs","kind":"action"},{"label":"联系我们","value":"contact","kind":"action"}]'>
     <oas-button>长菜单（限高 120px）</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -596,4 +613,4 @@ onMounted(() => {
 | --- | --- |
 | 默认 | 分隔线数据载体（无属性，宿主解析为 `type: "divider"`） |
 
-点击触发器切换显隐，点击外部 / 按 Esc / 选择后关闭；浮层为内层 `oas-menu`（`role="menu"`，叶子项 `menuitemradio`、带子菜单项 `menuitem`），支持多级级联子菜单与键盘导航。
+点击触发器切换显隐，点击外部 / 按 Esc / 选择后关闭；浮层为内层 `oas-menu`（`role="menu"`），支持多级级联子菜单与键盘导航。可访问性：菜单可访问名自动取触发按钮文本（APG menu button 惯例），或用宿主 `aria-label` / `aria-labelledby` 显式指定；叶子项 role 按语义三分——动作项（`kind: "action"`）为 `menuitem`（无勾选态）、选项项（缺省 `radio`）为 `menuitemradio` + `aria-checked`（选中态如实）、勾选项（`kind: "checkbox"`）为 `menuitemcheckbox` + `aria-checked`，带子菜单的父项为 `menuitem` + `aria-haspopup` / `aria-expanded`。

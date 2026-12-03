@@ -949,10 +949,10 @@ describe('OASDropdown 子元素声明式通道', () => {
     save.click()
     off.click()
     expect(detail).toBeUndefined()
-    // checkbox 点击：派发 oas-select（detail 与 items 通道一致）+ 宿主 value 同步为该项
+    // checkbox 点击：派发 oas-select（detail 与 items 通道一致）+ 宿主 value 同步为 JSON 数组串形态（勾选集）
     grid.click()
     expect(detail).toMatchObject({ value: 'grid' })
-    expect(el.getAttribute('value')).toBe('grid')
+    expect(el.getAttribute('value')).toBe('["grid"]')
   })
 
   it('前置媒体插槽（slot="leading"）：dropdown-item 声明头像类前置内容，渲染在 label 前（avatar 例）', async () => {
@@ -1381,5 +1381,248 @@ describe('OASDropdown 触发器语义与键盘焦点', () => {
     await sleep(20)
     expect(el.hasAttribute('open')).toBe(true)
     expect(document.activeElement).toBe(outside)
+  })
+})
+
+// ===== （WCAG 4.1.2）：dropdown 动作菜单语义修正 =====
+// 审计实抓：dropdown 的动作菜单（编辑/删除等命令项）曾缺省暴露为 menuitemradio +
+// aria-checked=false——menuitemradio 只适用真正的选项组（单选互斥）；且 ul[role=menu]
+// 的可访问名误用导航组件文案「导航」。契约：
+// 1) 动作项（kind: "action"）→ role=menuitem、无 aria-checked、无勾选标记；
+// 2) 选项项（缺省 radio）→ role=menuitemradio + aria-checked 如实（选中态打勾）；
+// 3) 勾选项（kind: "checkbox"）→ role=menuitemcheckbox + aria-checked 如实；
+// 4) 菜单可访问名 = 宿主 aria-label > 触发器可访问名（APG menu button：菜单由触发
+//    按钮命名）> locale 缺省「打开菜单」；不再回落导航文案。
+describe('OASDropdown ARIA 语义（动作项 menuitem / 选项组 menuitemradio / 菜单可访问名）', () => {
+  /** 内层 ul[role=menu]（两层 shadow：dropdown.shadowRoot → oas-menu.shadowRoot） */
+  function menuList(el: OASDropdown): HTMLElement {
+    return innerMenuRoot(el).querySelector('.menu')!
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('动作项（kind: "action"）：role=menuitem、无 aria-checked、无勾选标记', async () => {
+    const el = mount({
+      open: '',
+      items: JSON.stringify([
+        { label: '编辑', value: 'edit', kind: 'action' },
+        { label: '删除', value: 'delete', kind: 'action' },
+      ]),
+    })
+    await Promise.resolve()
+    for (const li of menuList(el).querySelectorAll<HTMLElement>('[part="item"]')) {
+      expect(li.getAttribute('role'), `动作项 ${li.dataset.value} 应为 menuitem`).toBe('menuitem')
+      expect(li.hasAttribute('aria-checked'), `动作项 ${li.dataset.value} 不得有 aria-checked`).toBe(false)
+      expect(li.querySelector('.check'), '动作项不得渲染勾选标记').toBeNull()
+    }
+  })
+
+  it('选项项（缺省 radio）：role=menuitemradio + aria-checked 如实（选中 true / 未选 false）', async () => {
+    const el = mount({ open: '' })
+    await Promise.resolve()
+    const edit = menuList(el).querySelector<HTMLElement>('[data-value="edit"]')!
+    expect(edit.getAttribute('role')).toBe('menuitemradio')
+    expect(edit.getAttribute('aria-checked')).toBe('false')
+    // 受控选中：value 写入后 aria-checked 如实更新
+    el.setAttribute('value', 'edit')
+    await Promise.resolve()
+    expect(menuList(el).querySelector<HTMLElement>('[data-value="edit"]')!.getAttribute('aria-checked')).toBe('true')
+    expect(menuList(el).querySelector<HTMLElement>('[data-value="delete"]')!.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('勾选项（kind: "checkbox"）：role=menuitemcheckbox + aria-checked 渲染如实（缺省未勾）', async () => {
+    const el = mount({
+      open: '',
+      items: JSON.stringify([{ label: '网格线', value: 'grid', kind: 'checkbox' }]),
+    })
+    await Promise.resolve()
+    const grid = menuList(el).querySelector<HTMLElement>('[data-value="grid"]')!
+    expect(grid.getAttribute('role')).toBe('menuitemcheckbox')
+    expect(grid.getAttribute('aria-checked')).toBe('false')
+    expect(grid.querySelector('.check--box')).not.toBeNull()
+    // 注：勾选点击链路（checkbox 勾选集经 dropdown value 转发的存留）不在本用例断言——
+    // 实测 dropdown 转发器把 checkbox 的 JSON 勾选集抹成裸串（既有缺陷，见任务报告），
+    // 属 value 转发语义而非 ARIA 角色语义，修复须批准后另立任务。
+  })
+
+  it('ul[role=menu] 可访问名随触发器文本（APG menu button），不再是导航文案「导航」', async () => {
+    const el = mount({ open: '' }) // 触发器 <button>操作</button>
+    await Promise.resolve()
+    const list = menuList(el)
+    expect(list.getAttribute('aria-label'), '菜单名应取触发器文本').toBe('操作')
+    expect(list.getAttribute('aria-label')).not.toBe('导航')
+    expect(list.getAttribute('role')).toBe('menu')
+  })
+
+  it('触发器 aria-label 优先于可见文本', async () => {
+    const el = new OASDropdown()
+    el.setAttribute('items', ITEMS)
+    el.innerHTML = `<button aria-label="更多操作">操作</button>`
+    document.body.appendChild(el)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(menuList(el).getAttribute('aria-label')).toBe('更多操作')
+  })
+
+  it('宿主 aria-label 优先于触发器名（显式标签最高）', async () => {
+    const el = mount({ open: '', 'aria-label': '导出选项' })
+    await Promise.resolve()
+    expect(menuList(el).getAttribute('aria-label')).toBe('导出选项')
+  })
+
+  it('宿主 aria-labelledby 转发给内层菜单（活引用 + 文本快照进 ul aria-label）', async () => {
+    const ref = document.createElement('span')
+    ref.id = 't40-lbl'
+    ref.textContent = '表格操作'
+    document.body.appendChild(ref)
+    const el = mount({ open: '', 'aria-labelledby': 't40-lbl' })
+    await Promise.resolve()
+    const menuHost = el.shadowRoot!.querySelector('oas-menu')!
+    expect(menuHost.getAttribute('aria-labelledby'), 'labelledby 应原样转发给内层菜单').toBe('t40-lbl')
+    expect(menuList(el).getAttribute('aria-label'), '引用文本快照应落进 ul aria-label').toBe('表格操作')
+  })
+
+  it('无文本触发器（图标按钮）回落 locale「打开菜单」', async () => {
+    const el = new OASDropdown()
+    el.setAttribute('items', ITEMS)
+    el.innerHTML = `<button aria-label=" "></button>`
+    document.body.appendChild(el)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(menuList(el).getAttribute('aria-label')).toBe('打开菜单')
+  })
+
+  it('键盘流回归（角色变化不影响 ↑↓/Enter/Esc）：动作菜单 ArrowDown 高亮、Enter 派发 select、Esc 关闭', async () => {
+    const el = mount({
+      items: JSON.stringify([
+        { label: '编辑', value: 'edit', kind: 'action' },
+        { label: '删除', value: 'delete', kind: 'action' },
+      ]),
+    })
+    ;(el.querySelector('button') as HTMLElement).click()
+    await Promise.resolve()
+    const list = menuList(el)
+    expect(list.getAttribute('role')).toBe('menu')
+    // ArrowDown 高亮首项（menuitem 与 menuitemradio 同键盘语义）
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    const active = innerMenuRoot(el).querySelector<HTMLElement>('[part="item"].active')
+    expect(active!.getAttribute('data-value'), 'ArrowDown 应高亮首项').toBe('edit')
+    // Enter 激活：派发 oas-select（action 语义）并关闭。宿主会收到两个 composed 事件：
+    // details[0] = dropdown 转发的 oas-select（detail 仅 { value }）；
+    // details[1] = 内层 menu 原始 oas-select 穿透 shadow 边界（detail 携带 kind，既有行为）
+    const details: Array<Record<string, unknown>> = []
+    el.addEventListener('oas-select', (e: Event) =>
+      details.push({ ...((e as CustomEvent).detail as Record<string, unknown>) }),
+    )
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(details[0], 'Enter 应激活当前项并派发 oas-select（dropdown 转发 detail 仅 value）').toEqual({
+      value: 'edit',
+    })
+    expect(el.hasAttribute('open')).toBe(false)
+  })
+})
+
+describe('OASDropdown value 转发形态（menu → dropdown 契约）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('checkbox 勾选集以 JSON 数组串回写宿主 value：多选往返（勾→加→取消）不丢勾选集', async () => {
+    const el = mount({
+      open: '',
+      'hide-on-click': 'false',
+      items: JSON.stringify([
+        { label: '网格线', value: 'grid', kind: 'checkbox' },
+        { label: '参考线', value: 'list', kind: 'checkbox' },
+      ]),
+    })
+    await Promise.resolve()
+    const root = innerMenuRoot(el)
+    const grid = root.querySelector<HTMLElement>('[part="item"][data-value="grid"]')!
+    const list = root.querySelector<HTMLElement>('[part="item"][data-value="list"]')!
+    // 勾 grid：宿主 value 为数组串（非裸串），回显勾选
+    grid.click()
+    expect(el.getAttribute('value'), '勾选一项后宿主 value 应为 JSON 数组串').toBe('["grid"]')
+    await Promise.resolve()
+    const gridAfter = root.querySelector<HTMLElement>('[part="item"][data-value="grid"]')!
+    expect(gridAfter.getAttribute('aria-checked')).toBe('true')
+    // 加勾 list：勾选集累加（此前缺陷：宿主 value 被单项裸串覆盖 → 回灌 menu 后勾选集清空，
+    // 表现为 hide-on-click=false 时勾选即点即消）
+    list.click()
+    expect(el.getAttribute('value'), '加勾第二项后勾选集应累加').toBe('["grid","list"]')
+    await Promise.resolve()
+    const listAfter = root.querySelector<HTMLElement>('[part="item"][data-value="list"]')!
+    expect(listAfter.getAttribute('aria-checked')).toBe('true')
+    // 取消 grid：往返语义保持
+    grid.click()
+    expect(el.getAttribute('value'), '取消勾选后应从数组串移除该项').toBe('["list"]')
+  })
+
+  it('action 项点击不写宿主 value（防污染 radio 选中回显），仍派发 oas-select', async () => {
+    const el = mount({
+      open: '',
+      'hide-on-click': 'false',
+      value: 'grid',
+      items: JSON.stringify([
+        { label: '网格布局', value: 'grid' },
+        { label: '编辑', value: 'edit', kind: 'action' },
+      ]),
+    })
+    await Promise.resolve()
+    let details: Array<Record<string, unknown>> = []
+    el.addEventListener('oas-select', (e: Event) =>
+      details.push({ ...((e as CustomEvent).detail as Record<string, unknown>) }),
+    )
+    innerMenuRoot(el).querySelector<HTMLElement>('[part="item"][data-value="edit"]')!.click()
+    // 宿主 value 保持 radio 选中态（不被 action 值污染）
+    expect(el.getAttribute('value'), 'action 点击不得改写宿主 value').toBe('grid')
+    // 双 composed 事件（同键盘流回归）：details[0] = dropdown 转发（detail 仅 { value } 契约），
+    // details[1] = 内层 menu 原始事件穿透（detail 携带 kind）
+    expect(details[0], 'action 点击仍派发 oas-select（dropdown 转发 detail 仅 value）').toEqual({ value: 'edit' })
+    expect(details[1], 'menu 原始事件穿透携带 kind，宿主可辨动作语义').toEqual({ value: 'edit', kind: 'action' })
+    // 重开回显：radio 项仍选中（此前缺陷：value 被污染后 radio 回显丢失）
+    el.removeAttribute('open')
+    await Promise.resolve()
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    const gridAgain = innerMenuRoot(el).querySelector<HTMLElement>('[part="item"][data-value="grid"]')!
+    expect(gridAgain.getAttribute('aria-checked'), '重开后 radio 回显应保持').toBe('true')
+  })
+
+  it('无 value 的 action 项点击：照常派发 oas-select 并按 hide-on-click 决定关闭', async () => {
+    // 无 value 的项只能从子元素通道进入菜单（items 属性通道按 value:string 过滤）
+    const details: Array<Record<string, unknown>> = []
+    const el = mountDropdownChild(
+      `<oas-button>操作</oas-button><oas-dropdown-item kind="action">刷新</oas-dropdown-item>`,
+    )
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    el.addEventListener('oas-select', (e: Event) =>
+      details.push({ ...((e as CustomEvent).detail as Record<string, unknown>) }),
+    )
+    innerMenuRoot(el).querySelector<HTMLElement>('[part="item"]')!.click()
+    // 默认 hide-on-click=true：点击即关；detail.value 缺省（toEqual 语义下 { value: undefined } ≡ {}）
+    expect(details[0], '无 value 的 action 点击也应派发 oas-select（转发 detail 仅 value）').toEqual({})
+    expect(details[1], 'menu 原始事件穿透携带 kind').toEqual({ value: undefined, kind: 'action' })
+    expect(el.hasAttribute('open'), '默认 hide-on-click 时 action 点击应关闭面板').toBe(false)
+    // hide-on-click=false：保持开启
+    const el2 = mountDropdownChild(
+      `<oas-button>操作</oas-button><oas-dropdown-item kind="action">刷新</oas-dropdown-item>`,
+      { 'hide-on-click': 'false' },
+    )
+    el2.setAttribute('open', '')
+    await Promise.resolve()
+    innerMenuRoot(el2).querySelector<HTMLElement>('[part="item"]')!.click()
+    expect(el2.hasAttribute('open'), 'hide-on-click=false 时 action 点击不关闭').toBe(true)
   })
 })

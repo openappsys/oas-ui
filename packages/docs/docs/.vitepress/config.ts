@@ -193,6 +193,114 @@ function stripPreflightHostReset(): {
 }
 
 /**
+ * VitePress 2.0.0-alpha.20 的 VPSidebar 组件把导航区 aria 标签「Sidebar Navigation」硬编码在
+ * 模板里（v2 alpha 移除了 v1 按 lang 自动套用内置翻译的机制，该串无 themeConfig 键可覆盖）。
+ * 这里构建期把模板改写为 themeConfig 插值：root locale 提供 sidebarNavLabel: '侧边导航'，
+ * en locale 不提供该键 → 回落英文原串，双语互不影响。与 stripPreflightHostReset 同纪律：
+ * 上游结构变化时抛错而不是静默失效。
+ */
+function translateSidebarAriaLabel(): {
+  name: string
+  enforce: 'pre'
+  transform: (code: string, id: string) => string | undefined
+} {
+  return {
+    name: 'oas-translate-vp-sidebar-aria-label',
+    enforce: 'pre',
+    transform(code, id) {
+      // 只处理 SFC 主模块；`?vue&type=style` 等子请求的 id 同样含本路径，但内容是抽出的 CSS/JS，
+      // 不能也不需要打补丁
+      if (id.includes('?')) return undefined
+      if (!id.includes('/vitepress/dist/client/theme-default/components/VPSidebar.vue')) return undefined
+      if (code.includes('sidebarTheme')) return undefined // 已打补丁，幂等
+      const scriptMarker = 'const { sidebarGroups, hasSidebar } = useLayout();'
+      const importMarker = 'import { useLayout } from "../composables/layout";'
+      if (!code.includes(scriptMarker) || !code.includes(importMarker)) {
+        throw new Error('[oas] VitePress VPSidebar.vue 结构变化，无法注入侧栏 aria 标签翻译；请复核升级')
+      }
+      return code
+        .replace(importMarker, `${importMarker}\nimport { useData } from "../composables/data";`)
+        .replace(scriptMarker, `${scriptMarker}\nconst { theme: sidebarTheme } = useData();`)
+        .replace('Sidebar Navigation', '{{ sidebarTheme.sidebarNavLabel || "Sidebar Navigation" }}')
+    },
+  }
+}
+
+/**
+ * translateSidebarAriaLabel 构建期补丁注入的扩展键：上游 VPSidebar.vue 把「Sidebar Navigation」
+ * 硬编码在模板里、类型上无此键名，故在官方 DefaultTheme.Config 之上显式扩展。
+ * translateThemeHardcodedLabels 补丁另行注入 docFooterPagerLabel / sidebarItemToggleLabel /
+ * searchLoadingLabel 三键（同属「上游模板硬编码、官方无配置键」的构建期翻译通道）。
+ */
+type VPSidebarPatchConfig = DefaultTheme.Config & {
+  sidebarNavLabel?: string
+  docFooterPagerLabel?: string
+  sidebarItemToggleLabel?: string
+  searchLoadingLabel?: string
+}
+
+/**
+ * VitePress 2.0.0-alpha.20 主题组件还有三处无障碍标签硬编码在模板里、无任何 themeConfig 键可覆盖
+ * （同 VPSidebar「Sidebar Navigation」的处境，见 translateSidebarAriaLabel）：
+ * - VPDocFooter.vue「Pager」：页脚上一页/下一页导航区的 visually-hidden aria 标签；
+ * - VPSidebarItem.vue「toggle section」：侧栏分组折叠按钮的 aria-label；
+ * - VPLocalSearchBox.vue「Loading search results」：本地搜索加载态的 aria-label
+ *   （上游 search translations 词典里没有该键，createSearchTranslate 对未知键回落空串，不能走配置）。
+ * 构建期改写为 themeConfig 插值：root locale 提供中文键，en locale 不提供 → 回落英文原串，
+ * 双语互不影响。与 translateSidebarAriaLabel 同纪律：上游结构变化时抛错而不是静默失效。
+ */
+export function translateThemeHardcodedLabels(): {
+  name: string
+  enforce: 'pre'
+  transform: (code: string, id: string) => string | undefined
+} {
+  const FILE_MARKER = '/vitepress/dist/client/theme-default/components/'
+  return {
+    name: 'oas-translate-vp-hardcoded-labels',
+    enforce: 'pre',
+    transform(code, id) {
+      // 只处理 SFC 主模块；`?vue&type=style` 等子请求的 id 同样含本路径，但内容是抽出的 CSS/JS，
+      // 不能也不需要打补丁
+      if (id.includes('?') || !id.includes(FILE_MARKER)) return undefined
+      if (id.endsWith('/VPDocFooter.vue')) {
+        if (code.includes('docFooterPagerLabel')) return undefined // 已打补丁，幂等
+        const marker = '<span class="visually-hidden" id="doc-footer-aria-label">Pager</span>'
+        if (!code.includes(marker)) {
+          throw new Error('[oas] VitePress VPDocFooter.vue 结构变化，无法注入页脚 Pager 标签翻译；请复核升级')
+        }
+        // script 已有 theme 解构（const { theme, ... } = useData()），直接插值即可
+        return code.replace(marker, '<span class="visually-hidden" id="doc-footer-aria-label">{{ theme.docFooterPagerLabel || "Pager" }}</span>')
+      }
+      if (id.endsWith('/VPSidebarItem.vue')) {
+        if (code.includes('sidebarItemToggleLabel')) return undefined // 已打补丁，幂等
+        const importMarker = 'import { useSidebarItemControl } from "../composables/sidebar";'
+        const scriptMarker = 'useSidebarItemControl(computed(() => props.item));'
+        const labelMarker = 'aria-label="toggle section"'
+        if (!code.includes(importMarker) || !code.includes(scriptMarker) || !code.includes(labelMarker)) {
+          throw new Error('[oas] VitePress VPSidebarItem.vue 结构变化，无法注入分组折叠按钮 aria 标签翻译；请复核升级')
+        }
+        return code
+          .replace(importMarker, `${importMarker}\nimport { useData } from "../composables/data";`)
+          .replace(scriptMarker, `${scriptMarker}\nconst { theme: sidebarItemTheme } = useData();`)
+          .replace(labelMarker, `:aria-label="sidebarItemTheme.sidebarItemToggleLabel || 'toggle section'"`)
+      }
+      if (id.endsWith('/VPLocalSearchBox.vue')) {
+        if (code.includes('searchLoadingLabel')) return undefined // 已打补丁，幂等
+        const scriptMarker = 'const vitePressData = useData();'
+        const labelMarker = "showSearchSpinner ? 'Loading search results' : undefined"
+        if (!code.includes(scriptMarker) || !code.includes(labelMarker)) {
+          throw new Error('[oas] VitePress VPLocalSearchBox.vue 结构变化，无法注入搜索加载态 aria 标签翻译；请复核升级')
+        }
+        return code
+          .replace(scriptMarker, `${scriptMarker}\nconst { theme: searchTheme } = vitePressData;`)
+          .replace(labelMarker, "showSearchSpinner ? (searchTheme.searchLoadingLabel || 'Loading search results') : undefined")
+      }
+      return undefined
+    },
+  }
+}
+
+/**
  * 由页面源文件相对路径推导站点 URL，规则与 VitePress 内置 sitemap 一致（cleanUrls 时去 `.html`）：
  * 文件页 `foo.md` → `/foo`；目录页 `foo/index.md` → `/foo/`（保留斜杠）；根 `index.md` → `/`。
  */
@@ -257,10 +365,52 @@ export default defineConfig({
   // packages/theme/oklab.ts 同公式逐色复核；theme/index.css 侧无感（文档站 token 不依赖 shiki）。
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark-high-contrast' },
+    // 标题锚点 aria-label：默认实现把 `Permalink to “…”` 硬编码在 markdown 管道里（v2 alpha 已
+    // 移除 v1 按 lang 自动翻译的机制，此串无任何配置键可覆盖）。这里复刻默认 permalink 逻辑
+    // （text/code_inline 过滤取标题、&#8203; 零宽符号 token），仅按渲染 env 的 localeIndex 把
+    // aria-label 分流：zh 页 `“…”的永久链接`，en 页保持英文。anchor 是实例级插件配置，只能整体
+    // 覆盖，故在回调内按 env 分流而不是按 locale 拆两份配置。
+    anchor: {
+      permalink(slug, _options, state, idx) {
+        const headingTokens = state.tokens[idx + 1]?.children
+        const title =
+          headingTokens
+            ?.filter((token) => token.type === 'text' || token.type === 'code_inline')
+            .reduce((acc, token) => acc + token.content, '')
+            .trim() || ''
+        const isZh = (state.env as { localeIndex?: string } | undefined)?.localeIndex === 'root'
+        const linkTokens = [
+          Object.assign(new state.Token('text', '', 0), { content: ' ' }),
+          Object.assign(new state.Token('link_open', 'a', 1), {
+            attrs: [
+              ['class', 'header-anchor'],
+              ['href', `#${slug}`],
+              ['aria-label', isZh ? `“${title}”的永久链接` : `Permalink to “${title}”`],
+            ],
+          }),
+          Object.assign(new state.Token('html_inline', '', 0), {
+            content: '&#8203;',
+            meta: { isPermalinkSymbol: true },
+          }),
+          new state.Token('link_close', 'a', -1),
+        ]
+        headingTokens?.push(...linkTokens)
+      },
+    },
     config(md) {
       // DemoBlock 展示代码构建期注入：从 md 源捕获插槽原文为 source prop，
       // 根治运行期 innerHTML 受组件升级改写（属性被吸收）导致的展示代码漂移（issue #2）
       registerDemoBlockSource(md)
+      // WCAG 1.3.1 表头关联：markdown-it 的 GFM 表格 tbody 全是 td，th 只出现在 thead（列头），
+      // 渲染层统一补 scope="col"（行头 th 在 markdown 管线中不存在；手写 HTML 表格走 html 块
+      // 透传不经此规则，作者可自行写 scope）。zh/en 共用同一 markdown 管线，一次注册两语生效。
+      const defaultThOpen = md.renderer.rules.th_open
+      md.renderer.rules.th_open = (tokens, idx, options, env, self) => {
+        tokens[idx]!.attrSet('scope', 'col')
+        return defaultThOpen
+          ? defaultThOpen(tokens, idx, options, env, self)
+          : self.renderToken(tokens, idx, options)
+      }
     },
   },
   // 生成 sitemap.xml；VitePress 会按 locale 分组自动补 <xhtml:link rel="alternate"> hreflang
@@ -484,7 +634,7 @@ gtag('config', 'G-RXS142HBXF');`,
     },
   },
   vite: {
-    plugins: [stripPreflightHostReset()],
+    plugins: [stripPreflightHostReset(), translateSidebarAriaLabel(), translateThemeHardcodedLabels()],
     server: {
       // 监听 0.0.0.0 全部网卡（局域网可访问，如 http://192.168.x.x:5175）；
       // 默认只绑 localhost，手机/其他设备调试时放开
@@ -526,7 +676,15 @@ gtag('config', 'G-RXS142HBXF');`,
               modal: {
                 noResultsText: '未找到相关结果',
                 resetButtonTitle: '清除查询条件',
-                footer: { selectText: '选择', navigateText: '切换', closeText: '关闭' },
+                footer: {
+                  selectText: '选择',
+                  selectKeyAriaLabel: '回车',
+                  navigateText: '切换',
+                  navigateUpKeyAriaLabel: '上箭头',
+                  navigateDownKeyAriaLabel: '下箭头',
+                  closeText: '关闭',
+                  closeKeyAriaLabel: 'Esc',
+                },
               },
             },
           },
@@ -560,6 +718,31 @@ gtag('config', 'G-RXS142HBXF');`,
     root: {
       label: '简体中文',
       lang: 'zh-CN',
+      // 默认主题 UI 内置标签中文化。VitePress 2 alpha 已移除 v1「按 lang 自动套用内置翻译」的
+      // 机制（dist 内无任何翻译词典），全部标签回落英文硬编码，只能按主题组件里的
+      // `theme.xxx || '英文回落'` 模式显式给出键名。上下文注意：locale 的 themeConfig 与顶层
+      // themeConfig 按属性分层合并——中文键若放顶层 themeConfig 会被 en 页继承（en locale 自己
+      // 的 themeConfig 没有这些键，会向下落到顶层），因此必须放 root locale；en 页取英文回落。
+      // sidebarNavLabel 由本文件的 translateSidebarAriaLabel 构建期补丁支持（上游组件模板硬编码）。
+      themeConfig: {
+        skipToContentLabel: '跳到主内容',
+        navMenuLabel: '主导航',
+        sidebarMenuLabel: '菜单',
+        mobileMenuLabel: '菜单',
+        sidebarNavLabel: '侧边导航',
+        // translateThemeHardcodedLabels 构建期补丁注入的三键（上游模板硬编码无配置键）：en 页
+        // 不提供这些键 → 回落英文原串，双语互不影响（同上方 sidebarNavLabel 的分层合并口径）
+        docFooterPagerLabel: '分页',
+        sidebarItemToggleLabel: '切换分组折叠',
+        searchLoadingLabel: '正在加载搜索结果',
+        returnToTopLabel: '返回顶部',
+        docFooter: { prev: '上一页', next: '下一页' },
+        outline: { label: '本页目录' },
+        langMenuLabel: '切换语言',
+        darkModeSwitchLabel: '外观',
+        lightModeSwitchTitle: '切换到浅色主题',
+        darkModeSwitchTitle: '切换到深色主题',
+      } as VPSidebarPatchConfig,
     },
     en: {
       label: 'English',

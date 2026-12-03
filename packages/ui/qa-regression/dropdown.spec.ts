@@ -246,9 +246,10 @@ test('dropdown loading 菜单项：spinner 视觉 + 禁点，异步恢复后还�
     timeout: 10000,
   })
   // 打开异步 demo 菜单并选「保存」→ 该项转圈禁点（demo 1.5s 后恢复）
+  // 异步 demo 是动作菜单（kind:"action"）→ 叶子 role=menuitem（曾是缺省 menuitemradio）
   await page.evaluate(() => document.querySelector('#dd-async')!.setAttribute('open', ''))
-  await page.waitForSelector('#dd-async [role="menuitemradio"]', { timeout: 5000 })
-  await page.locator('#dd-async [role="menuitemradio"]', { hasText: '保存' }).first().click()
+  await page.waitForSelector('#dd-async [role="menuitem"]', { timeout: 5000 })
+  await page.locator('#dd-async [role="menuitem"]', { hasText: '保存' }).first().click()
   // 等 demo 把「保存」置 loading（items 数据驱动）；menu 浮层在两层 shadow 内，
   // 这里只查 items 属性，元素态用穿透 locator 断言
   await page.waitForFunction(
@@ -720,4 +721,58 @@ test('dropdown 非 split 触发器：hover 展开不移动键盘焦点', async (
   await page.waitForFunction(() => document.querySelector('oas-dropdown#e2e-dd-hover')?.hasAttribute('open'))
   const activeId = await page.evaluate(() => document.activeElement?.id ?? null)
   expect(activeId, 'hover 展开不抢焦点').toBe('e2e-outside')
+})
+
+// ===== （WCAG 4.1.2）AX 树审计回归：动作菜单语义 =====
+// 曾现缺陷：dropdown 的动作菜单（命令项）缺省暴露为 menuitemradio + aria-checked=false
+// （menuitemradio 只适用真正的单选互斥选项组）；且 ul[role=menu] 可访问名误用导航文案「导航」。
+test('dropdown ARIA 语义：动作项=menuitem 无 aria-checked，选项组=menuitemradio + aria-checked 如实，菜单名随触发器', async ({
+  page,
+}) => {
+  await page.goto('/components/dropdown.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#dd-event')
+
+  // 动作菜单（#dd-event，kind:"action"）：叶子 role=menuitem、无 aria-checked、无勾选标记；
+  // 菜单可访问名 = 触发按钮文本（APG menu button），不得是「导航」
+  await page.locator('#dd-event oas-button').click()
+  await page.waitForSelector('#dd-event [part="item"][data-value="edit"]', { timeout: 5000 })
+  const action = await page.evaluate(() => {
+    const dd = document.querySelector('#dd-event')!
+    const ul = dd.shadowRoot!.querySelector('oas-menu')!.shadowRoot!.querySelector('.menu')!
+    const edit = ul.querySelector<HTMLElement>('[data-value="edit"]')!
+    return {
+      menuRole: ul.getAttribute('role'),
+      menuName: ul.getAttribute('aria-label'),
+      role: edit.getAttribute('role'),
+      hasChecked: edit.hasAttribute('aria-checked'),
+      hasCheckMark: !!edit.querySelector('.check'),
+    }
+  })
+  expect(action.menuRole).toBe('menu')
+  expect(action.menuName, '菜单可访问名应随触发按钮文本，而非误用「导航」').toBe('选择操作')
+  expect(action.role, '动作项应为 menuitem').toBe('menuitem')
+  expect(action.hasChecked, '动作项不得有 aria-checked').toBe(false)
+  expect(action.hasCheckMark, '动作项不得渲染勾选标记').toBe(false)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#dd-event')?.hasAttribute('open'))
+
+  // 选项组（#dd-reserve，缺省 radio 形态 + 受控 value="a"）：menuitemradio + aria-checked 如实
+  await up(page, '#dd-reserve')
+  await page.locator('#dd-reserve oas-button').click()
+  await page.waitForSelector('#dd-reserve [part="item"][data-value="a"]', { timeout: 5000 })
+  const radio = await page.evaluate(() => {
+    const dd = document.querySelector('#dd-reserve')!
+    const ul = dd.shadowRoot!.querySelector('oas-menu')!.shadowRoot!.querySelector('.menu')!
+    const byValue = (v: string) => ul.querySelector<HTMLElement>(`[data-value="${v}"]`)!
+    return {
+      aRole: byValue('a')!.getAttribute('role'),
+      aChecked: byValue('a')!.getAttribute('aria-checked'),
+      bChecked: byValue('b')!.getAttribute('aria-checked'),
+    }
+  })
+  expect(radio.aRole, '选项组叶子应为 menuitemradio').toBe('menuitemradio')
+  expect(radio.aChecked, '受控 value=a 命中项 aria-checked=true').toBe('true')
+  expect(radio.bChecked, '未命中项 aria-checked=false').toBe('false')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#dd-reserve')?.hasAttribute('open'))
 })
