@@ -17,6 +17,7 @@
 
 ## 指南
 
+- [无障碍声明](https://oas-ui.dev/guide/accessibility-statement): OAS-UI 致力于让所有用户——包括使用读屏器、键盘导航、屏幕放大或其他辅助技术的用户——都能使用本组件库构建的界面。
 - [无障碍（A11y）](https://oas-ui.dev/guide/accessibility): OAS-UI 以 WCAG 2.1 AA 为目标，并有持续的 axe 自动化审计。
 - [AI 会话接入](https://oas-ui.dev/guide/ai-chat): 一条最小可运行的 AI 会话链路：oas-prompt-input 负责输入与停止，oas-message-scroller 负责消息列表与自动跟随，oas-message-row / oas-bubble 负责消息呈现。
 - [领券中心（场景配方）](https://oas-ui.dev/guide/coupon-center): 券面展示、领取确认、券包核销三个环节的组合示范——oas-coupon（券面卡片 + 内建选择弹层）+ oas-bottom-sheet（领取确认浮层）。
