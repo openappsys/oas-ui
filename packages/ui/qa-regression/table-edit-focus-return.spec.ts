@@ -151,3 +151,94 @@ test.describe('table 编辑焦点交还（切格拦截 → 统一 focus 通道�
     }
   })
 })
+
+// M-5 回归：失焦提交被拦截通道此前只有合成 focusout 断言——真实 Tab 离开非法编辑器时，
+// focusout 期间重新聚焦与浏览器默认导航存在 UA 时序竞争，最终焦点必须交还回编辑器内部
+// 控件（不是停在 Tab 默认目标上）。用 light-DOM attribute-only 编辑器（无 shadow、内部
+// 控件直接是宿主子节点）：真浏览器里宿主兜底 focus() 是不可聚焦 no-op，交还只能靠
+// light-DOM 兜底分支——本用例同时锁住该分支的真实浏览器行为。
+test('table 非法编辑器真实 Tab 离开：失焦提交被拦截且焦点交还回编辑器内部控件', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'load' })
+  await up(page, 'oas-table')
+  await page.evaluate((id) => {
+    const reject = (): string => '校验不通过'
+    // light-DOM attribute-only 外部编辑器（无 shadow，input 直接是宿主子节点）
+    customElements.define(
+      'light-dom-cell-editor',
+      class LightDomCellEditor extends HTMLElement {
+        connectedCallback(): void {
+          if (this.querySelector('input')) return
+          const input = document.createElement('input')
+          input.className = 'light-inner'
+          this.appendChild(input)
+        }
+      },
+    )
+    const el = document.createElement('oas-table')
+    el.id = id
+    el.setAttribute('editable', '')
+    el.setAttribute('row-key', 'name')
+    el.setAttribute('data', JSON.stringify([{ name: '张三', light: 'L1' }]))
+    ;(el as unknown as { columns: unknown }).columns = [
+      { key: 'name', title: '姓名', editable: true },
+      { key: 'light', title: '轻量', editable: true, editComponent: 'light-dom-cell-editor', validate: reject },
+    ]
+    document.body.appendChild(el)
+    // 锚点紧随表格之后：编辑器 input 是表格 shadow 内最后一个可聚焦元素（其余单元格
+    // tabindex 收归 -1），Tab 默认导航落锚（离开表格 → relatedTarget 不在表内 → 提交拦截）
+    const anchor = document.createElement('button')
+    anchor.id = 'qa-tab-anchor'
+    anchor.textContent = '下一停靠点'
+    el.after(anchor)
+  }, 'qa-real-tab-focus-return')
+  await waitForTableMutationQuiet(page, 'qa-real-tab-focus-return')
+
+  // 进编辑 + 焦点落到编辑器内部控件（真实浏览器路径：进编辑对宿主 focus() 是 no-op）
+  const editorSel = '#qa-real-tab-focus-return'
+  await page.locator(`${editorSel} tbody td[data-col="light"]`).dblclick()
+  await page.waitForFunction(
+    (sel) => {
+      const t = document.querySelector(sel) as HTMLElement & { shadowRoot: ShadowRoot }
+      const td = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="light"]')
+      return !!td && td.getAttribute('data-editing') === 'true' && td.querySelector('input.light-inner') != null
+    },
+    editorSel,
+    { timeout: 10000 },
+  )
+  await page.evaluate((sel) => {
+    const t = document.querySelector(sel) as HTMLElement & { shadowRoot: ShadowRoot }
+    const td = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="light"]')!
+    td.querySelector<HTMLElement>('input.light-inner')!.focus()
+  }, editorSel)
+  await page.waitForFunction(
+    (sel) => {
+      const t = document.querySelector(sel) as HTMLElement & { shadowRoot: ShadowRoot }
+      const td = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="light"]')!
+      return t.shadowRoot.activeElement === td.querySelector('input.light-inner')
+    },
+    editorSel,
+    { timeout: 5000 },
+  )
+
+  // 真实 Tab 离开：focusout → 提交被 validate 拦截 → 焦点交还回编辑器内部控件。
+  // focusout 期间重新聚焦与默认导航的 UA 时序有竞争，用 expect.poll 收敛最终态。
+  await page.keyboard.press('Tab')
+  await expect
+    .poll(
+      async () =>
+        page.evaluate((s) => {
+          const t = document.querySelector(s) as HTMLElement & { shadowRoot: ShadowRoot }
+          const td = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="light"]')!
+          const inner = td.querySelector<HTMLElement>('input.light-inner')!
+          return {
+            editing: td.getAttribute('data-editing'),
+            invalid: td.getAttribute('data-invalid'),
+            anchorFocused: document.activeElement === document.querySelector('#qa-tab-anchor'),
+            bodyFocused: document.activeElement === document.body || document.activeElement === null,
+            innerFocused: t.shadowRoot.activeElement === inner,
+          }
+        }, editorSel),
+      { timeout: 5000 },
+    )
+    .toEqual({ editing: 'true', invalid: 'true', anchorFocused: false, bodyFocused: false, innerFocused: true })
+})
