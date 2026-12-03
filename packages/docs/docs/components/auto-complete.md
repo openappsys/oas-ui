@@ -346,4 +346,4 @@ onMounted(() => {
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 
-键盘：`↑`/`↓` 移动（循环），`Enter` 选中高亮项（首项默认高亮），`Esc` 关闭。
+键盘：`↑`/`↓` 移动（循环），`Enter` 选中高亮项（首项默认高亮），`Esc` 关闭。展开态 `Tab`（含 `Shift+Tab`）先收面板再放行顺序导航，焦点落在面板外下一可聚焦元素；IME 组合期 `Tab` 交还输入法不收面板。
