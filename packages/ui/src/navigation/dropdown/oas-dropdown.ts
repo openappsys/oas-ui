@@ -303,6 +303,9 @@ export class OASDropdown extends OASElement {
   private releaseEscapeLayer: (() => void) | null = null
   /** aria-expanded 上次写入值（区分「本组件所有」与「宿主显式」——后者不覆盖） */
   private ariaExpandedWritten: string | null = null
+  /** 内层菜单可访问名记账（值不变不触发 menu 重渲染） */
+  private menuLabelWritten: string | null = null
+  private menuLabelledbyWritten: string | null = null
   /** 本次打开是否来自 hover 通道（hover 展开不得移动焦点） */
   private openedByHover = false
   /** 本次打开是否应把焦点移入菜单（click/键盘/focus 触发；程序化 setAttribute 不移焦） */
@@ -403,14 +406,29 @@ export class OASDropdown extends OASElement {
       if (this.hoverHideTimer) clearTimeout(this.hoverHideTimer)
       if (this.closeAnimTimer) clearTimeout(this.closeAnimTimer)
     })
-    // 内层 oas-menu 的选中事件转发为 dropdown 的 oas-select 并关闭（多级子菜单叶子项同样走这里）
+    // 内层 oas-menu 的选中事件转发为 dropdown 的 oas-select 并关闭（多级子菜单叶子项同样走这里）。
+    // value 契约（menu select 时的三种形态，转发器按分支区分）：
+    // - action 项（detail.kind==='action'，含 selectable=false 整单动作化）：menu 不写回 value，
+    //   转发器也不写宿主 value（否则污染 radio 选中态，重开回显误标），只转发 select（detail 保持
+    //   { value } 契约，value 缺省时为 undefined）并按 hide-on-click 决定关闭；
+    // - checkbox 项：menu 已写回 JSON 数组串（勾选集）→ 原样同步 menu.value 到宿主；
+    // - radio/普通项：menu 已写回裸串或 JSON 对象串（分组作用域）→ 原样同步。
+    //   不用 detail.value 重写宿主：那是叶子单项裸串，会把数组/对象形态拍平，update 回灌 menu 后
+    //   JSON.parse 失败 → 勾选集/分组选中态清空（hide-on-click=false 时勾选即点即消）。
     this.menuEl?.addEventListener('oas-select', (e: Event) => {
-      const detail = (e as CustomEvent).detail as { value?: string }
-      if (typeof detail?.value !== 'string') return
-      this.setAttribute('value', detail.value)
-      this.emit('select', { value: detail.value })
-      // hide-on-click=false 时不关闭（多选/勾选场景）；默认选中即关
-      if (this.getAttr('hide-on-click', 'true') !== 'false') this.writeOpenAttr(false)
+      const detail = (e as CustomEvent).detail as { value?: string; kind?: string; checked?: boolean }
+      const closeOnClick = this.getAttr('hide-on-click', 'true') !== 'false'
+      if (detail?.kind === 'action') {
+        this.emit('select', { value: detail.value })
+        if (closeOnClick) this.writeOpenAttr(false)
+        return
+      }
+      // 选中项：同步 menu 已按形态写回的 value（select 事件派发前 menu 属性已更新，同步可读）
+      const menuValue = this.menuEl?.getAttribute('value')
+      if (menuValue == null) return // ?. 链在 menuEl 缺失时为 undefined：防御性兜底（select 分支必已写回）
+      this.setAttribute('value', menuValue)
+      this.emit('select', { value: detail?.value })
+      if (closeOnClick) this.writeOpenAttr(false)
     })
   }
 
@@ -754,6 +772,49 @@ export class OASDropdown extends OASElement {
   }
 
   /**
+   * 触发器可访问名：宿主显式 aria-label > 可见文本。数据载体元素
+   * （oas-dropdown-item/group/divider）不是触发器——其文本是菜单项标签，不作菜单名来源。
+   */
+  private triggerAccessibleName(): string {
+    const trigger = this.anchor
+    if (!trigger || trigger === (this as unknown as Element)) return ''
+    const tag = trigger.tagName
+    if (tag === 'OAS-DROPDOWN-ITEM' || tag === 'OAS-DROPDOWN-GROUP' || tag === 'OAS-DROPDOWN-DIVIDER') return ''
+    const explicit = (trigger.getAttribute('aria-label') ?? '').trim()
+    if (explicit !== '') return explicit
+    return (trigger.textContent ?? '').trim()
+  }
+
+  /**
+   * 内层菜单可访问名（APG menu button 惯例：菜单由触发按钮或宿主显式标签命名）。
+   * oas-menu 自身的缺省回退名是导航菜单语境（locale「导航」），dropdown 是动作菜单，
+   * 不接管会让读屏把每个下拉菜单都读成「导航」——在此显式接管，优先级：
+   * 宿主 aria-label > 触发器可访问名 > locale 缺省（dropdown.openMenu，与拆分箭头按钮
+   * 同一 locale 串）；宿主 aria-labelledby 一并转发（menu 的 syncA11y 走活引用 +
+   * 文本快照混合通道，引用有效时引用文本胜出）。aria-label / aria-labelledby 不在
+   * menu 的 observedAttributes——写入后调 requestUpdate() 强制其 syncA11y 重算；
+   * 值不变不重渲染（记账避免无谓 renderItems 全量重建）。
+   */
+  private syncMenuA11yName(): void {
+    if (!this.menuEl) return
+    const hostLabel = (this.getAttribute('aria-label') ?? '').trim()
+    const triggerName = this.triggerAccessibleName()
+    const name = hostLabel !== '' ? hostLabel : triggerName !== '' ? triggerName : this.t('dropdown.openMenu')
+    if (name !== this.menuLabelWritten) {
+      this.menuEl.setAttribute('aria-label', name)
+      this.menuEl.requestUpdate()
+      this.menuLabelWritten = name
+    }
+    const labelledby = this.getAttribute('aria-labelledby')
+    if (labelledby !== this.menuLabelledbyWritten) {
+      if (labelledby != null && labelledby !== '') this.menuEl.setAttribute('aria-labelledby', labelledby)
+      else this.menuEl.removeAttribute('aria-labelledby')
+      this.menuEl.requestUpdate()
+      this.menuLabelledbyWritten = labelledby
+    }
+  }
+
+  /**
    * 聚焦内层菜单容器：菜单键盘导航监听在 shadow 内的 `.menu` ul 上，只聚焦 oas-menu 宿主
    * 无法把键盘事件送进其 shadow 树（ArrowDown 不会高亮）。ul 自带 role=menu + tabindex=0。
    */
@@ -798,6 +859,8 @@ export class OASDropdown extends OASElement {
       this.openFromHost = false
       return
     }
+    // 内层菜单可访问名（动作菜单不得回落导航文案；须在 items 下发前就位）
+    this.syncMenuA11yName()
     // max-height 面板限高：转发内层 oas-menu 既有通道（数字补 px → CSS 变量 → .menu 限高滚动）
     const maxHeight = this.getAttr('max-height', '')
     if (maxHeight) this.menuEl.setAttribute('max-height', maxHeight)
