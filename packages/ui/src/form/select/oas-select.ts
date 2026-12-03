@@ -1390,6 +1390,15 @@ export class OASSelect extends OASFormElement {
   /** trigger 键盘：Esc 关闭；关闭态 Enter/Space/↑/↓ 展开（readonly 拦截）；展开态 ↑/↓ 移动、Enter 选中 */
   private handleTriggerKey(e: KeyboardEvent): void {
     if (this.injectDisabled()) return
+    if (e.key === 'Tab') {
+      // 展开态 Tab（trigger 本体/清空钮/chip 上同规）：先收面板再放行（不 preventDefault）——
+      // 浏览器在默认行为里计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦
+      // 元素（Shift+Tab 反向同理）。清空钮/chip 的早退豁免只适用于 Enter/Space 触发原生按钮
+      // 行为，Tab 必须先走收面板。受控 open 时 requestOpen 只派发事件，面板收起依赖宿主响应
+      // oas-open-change（与 Esc/外点同口径）。关闭态无面板可收，不派发事件（幂等放行）。
+      if (this.openState) this.requestOpen(false)
+      return
+    }
     // 焦点在 trigger 内嵌按钮（清空/移除 chip）时不响应，交给按钮原生行为
     if ((e.target as Element).closest('.clear-btn, .chip button')) return
     if (e.key === 'Escape') {
@@ -1401,13 +1410,7 @@ export class OASSelect extends OASFormElement {
         this.requestOpen(true)
       }
     } else {
-      if (e.key === 'Tab') {
-        // 展开态 Tab：先收面板再放行（不 preventDefault）——浏览器在默认行为里计算
-        // Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素（此前无
-        // 处理：面板保持打开 + 焦点落进面板内可聚焦视口）。触发器键的既有语义
-        // （关闭态 Enter/Space 展开、展开态 Enter 选中）保持不变。
-        this.requestOpen(false)
-      } else if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault()
         this.moveActive(e.key)
       } else if (e.key === 'ArrowUp') {
@@ -1420,7 +1423,7 @@ export class OASSelect extends OASFormElement {
     }
   }
 
-  /** 搜索框键盘：↑/↓ 移动、Enter 选中、Esc 关闭并还焦 trigger */
+  /** 搜索框键盘：↑/↓ 移动、Enter 选中、Esc 关闭并还焦 trigger、Tab 收面板还焦 trigger */
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -1435,6 +1438,14 @@ export class OASSelect extends OASFormElement {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       this.selectActive()
+    } else if (e.key === 'Tab') {
+      // 打开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——搜索框随面板 display:none
+      // 隐藏，不把焦点还回 trigger，浏览器会以 display:none 内节点为起点算 Tab 目标而落 body；
+      // 还焦后浏览器从 trigger 起算下一可聚焦元素（Shift+Tab 反向同理）。IME 组合期交还输入法。
+      if (!e.isComposing) {
+        this.requestOpen(false)
+        this.triggerEl?.focus()
+      }
     }
   }
 

@@ -211,6 +211,16 @@ describe('OASCombobox', () => {
     expect(el.hasAttribute('open')).toBe(false)
   })
 
+  it('键盘：IME 组合期 Tab 交还输入法（不收面板；此前假守卫回归）', () => {
+    const el = mount({ value: 'apple' })
+    open(el)
+    expect(el.hasAttribute('open')).toBe(true)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, isComposing: true })
+    input(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented, '组合期 Tab 不拦截').toBe(false)
+    expect(el.hasAttribute('open'), 'IME 组合期不收面板（Tab 交还输入法）').toBe(true)
+  })
+
   it('失焦未选中时回退为当前选中项 label 并关闭', () => {
     const el = mount({ value: 'apple' })
     open(el)
