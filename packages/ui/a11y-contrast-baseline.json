@@ -9,7 +9,7 @@
     "exempt": 1362,
     "skipped": {
       "local": 7894,
-      "ci": 8216
+      "ci": 8225
     }
   },
   "topPairs": [],
@@ -4708,7 +4708,7 @@
       "exempt": 0,
       "skipped": {
         "local": 50,
-        "ci": 76
+        "ci": 64
       }
     },
     "guide/ssr.html::dark": {
@@ -4719,7 +4719,7 @@
       "exempt": 0,
       "skipped": {
         "local": 50,
-        "ci": 76
+        "ci": 64
       }
     },
     "guide/state-management.html": {
@@ -5093,7 +5093,7 @@
       "exempt": 0,
       "skipped": {
         "local": 55,
-        "ci": 67
+        "ci": 76
       }
     },
     "en/ssr.html::dark": {
