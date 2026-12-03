@@ -532,6 +532,14 @@ aside {
   touch-action: none;
   z-index: 1;
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：rail 6px 宽 → 命中宽 ≥24（::before 透明热区，视觉零变化；
+   与 splitter 分隔条 F15 同款——rail 是 splitter 同族交互，命中宽不能差异对待） */
+[part='rail']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -9px;
+}
 [part='rail']::after {
   content: '';
   position: absolute;

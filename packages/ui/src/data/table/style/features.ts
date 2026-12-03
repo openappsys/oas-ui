@@ -283,6 +283,14 @@ tr[data-sticky='true'] td.editable-cell:not([data-editing='true']):focus-visible
   color: var(--oas-color-text-secondary);
   cursor: grab;
   vertical-align: middle;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：行拖拽手柄 22×22 → 命中区全指针 ≥24×24（::before 透明热区；
+   手柄所在拖拽列宽 40px，热区不出列） */
+.row-drag-handle::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
 }
 .row-drag-handle:hover,
 .row-drag-handle:focus-visible {
@@ -292,6 +300,12 @@ tr[data-sticky='true'] td.editable-cell:not([data-editing='true']):focus-visible
 .row-drag-handle:focus-visible {
   outline: none;
   box-shadow: var(--oas-focus-ring);
+}
+/* 键盘重排模式（R8）进行中的可感知态：仅手柄聚焦 + Enter 进入后出现（data-kb-reorder
+   由 JS 标记），鼠标路径永不触发——常态外观零变化 */
+.row-drag-handle[data-kb-reorder] {
+  color: var(--oas-color-primary);
+  background: var(--oas-color-bg-hover);
 }
 .row-drag-handle:active {
   cursor: grabbing;
@@ -333,6 +347,13 @@ tr.row.drop-after td {
   vertical-align: middle;
   padding: 0;
   border-radius: var(--oas-radius-xs, 4px);
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：筛选钮 18×18 → 命中区全指针 ≥24×24（::before 透明热区） */
+.filter-btn::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
 }
 .filter-btn:hover {
   color: var(--oas-color-primary);
@@ -402,7 +423,6 @@ tr.row.drop-after td {
   box-shadow: var(--oas-focus-ring);
 }
 /* 触屏列重排按钮：HTML5 DnD（dragstart）触屏不可用，coarse 下提供上移/下移按钮替代。
-   PC 态 display:none 零视觉/无障碍影响，拖拽重排不受影响；按钮由列设置能力注入。
    箭头为原创内联 SVG（与 dynamic-input 排序按钮同风格） */
 .col-move {
   display: none;
@@ -435,6 +455,39 @@ tr.row.drop-after td {
 .col-move:disabled:hover {
   color: var(--oas-color-text-secondary);
   background: transparent;
+}
+/* 桌面（fine pointer）键盘替代通道（WCAG 2.5.7 Dragging Movements，审计 R7）：
+   重排按钮隐身但保留在 Tab 序——display 放开为 inline-flex，绝对定位零布局占位（常态外观
+   与旧 display:none 完全一致：不可见、无占位、不可点），键盘聚焦（:focus-visible）时原地
+   显形（贴列头右缘纵向居中，避开右缘 8px 列宽拖拽热区），Enter 激活与触屏点击同契约。
+   pointer-events:none 保证隐身态不截获指针（列宽拖拽热区照常命中）。 */
+@media (pointer: fine) {
+  .col-move {
+    display: inline-flex;
+    position: absolute;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* disabled（首列上移/末列下移）必须同样隐身：disabled 伪类规则的 opacity:0.35 特异性
+     (0,2,0) 高于上方 .col-move 的 (0,1,0)，不显式覆盖会以 0.35 透明度常驻可见
+     （桌面表头淡箭头回归） */
+  .col-move:disabled {
+    opacity: 0;
+  }
+  .col-move.up {
+    inset-inline-end: 34px;
+  }
+  .col-move.down {
+    inset-inline-end: 10px;
+  }
+  .col-move:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    background: var(--oas-color-bg);
+    box-shadow: var(--oas-focus-ring);
+  }
 }
 /* 触屏（coarse）：小触控点群命中区抬到 44px 触控目标（--oas-touch-target-min），
    视觉尺寸不变——::before 透明热区外扩；列宽拖拽手柄 coarse 加宽到 44px（JS 热区判定同步） */

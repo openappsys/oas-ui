@@ -84,6 +84,15 @@ th.sortable:hover {
      （交叉审复核实抓），appearance 兜 Safari 的残余 chrome */
   text-align: inherit;
   appearance: none;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：排序钮命中高 ≥24。达标口径=th.sortable 整格委托点击
+   （th.sortable 点击排序，钮只是可视指示），::before 仅为钮自身高度差 2px 补足——
+   1-2 字短标题下列内容宽可能 <24，此时依赖整格委托而非钮自身盒宽 */
+.sort-btn::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
 }
 .sort-btn:focus-visible {
   outline: none;
@@ -331,6 +340,16 @@ th.align-default { text-align: revert; }
   padding: 0;
   line-height: 1;
   vertical-align: middle;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：展开钮 20×20 → 命中区全指针 ≥24×24（::before 透明热区，
+   相邻单元格内容非指针目标，无命中歧义）。必须用 inset 负扩而非 width/height+translate：
+   coarse 块会单独覆盖 inset 为 -12px（44px 触控目标），width/height+translate 不被覆盖时
+   会把 coarse 热区整体平移出按钮（热区落在左上方空白处 = 触控回归 + 误触区） */
+.toggle::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
 }
 .toggle.open {
   transform: rotate(90deg);

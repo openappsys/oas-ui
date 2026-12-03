@@ -131,6 +131,14 @@ const STYLE = `
   cursor: pointer;
   transition: color var(--oas-transition-fast) var(--oas-ease-out),
     background var(--oas-transition-fast) var(--oas-ease-out);
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：索引字母 ~21×21 → 命中区全指针 ≥24×24（::before 2px 外扩，
+   视觉字母不变；字母条纵向紧排，热区相触时按 DOM 序命中，索引字母有序无歧义） */
+.letter::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
 }
 .letter:hover {
   color: var(--oas-index-bar-letter-active-color, var(--oas-color-primary));

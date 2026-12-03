@@ -492,3 +492,185 @@ describe('OASTable D15 row-draggable', () => {
     expect(seen).toBe(1)
   })
 })
+
+// ==================== R8 行拖拽键盘重排模式（WCAG 2.5.7 / 2.1.1） ====================
+//
+// 与网格导航 Alt+↑/↓（上方 D15 用例）同契约的第二个键盘通道：焦点落在拖拽手柄上
+// （非 grid 形态手柄 tabindex=0 可 Tab 聚焦）→ Enter/Space 进入重排模式 → ↑/↓ 逐次
+// 与相邻行交换（每次派发同契约 oas-row-reorder，宿主逐次回写）→ Enter/Esc/Tab 结束。
+// grid-navigation 下手柄收归 -1（单停靠点不被破坏），该形态走既有 Alt+↑/↓ 路径。
+describe('OASTable 行拖拽键盘重排模式（R8：手柄聚焦 + Enter 进入 + ↑/↓ 移动）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    vi.restoreAllMocks()
+  })
+
+  function handles(el: OASTable): HTMLElement[] {
+    return [...shadow(el).querySelectorAll<HTMLElement>('.row-drag-handle')]
+  }
+
+  function handleOf(el: OASTable, key: string): HTMLElement {
+    const h = handles(el).find((x) => x.closest('tr.row')?.getAttribute('data-key') === key)
+    expect(h, `行 ${key} 的拖拽手柄应存在`).toBeTruthy()
+    return h!
+  }
+
+  /** 等待 rAF 驱动的焦点归还落地（重排提交 → 宿主同步回写 → 重渲染 → rAF 焦点迁移） */
+  async function settleFrames(max = 12): Promise<void> {
+    for (let i = 0; i < max; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()))
+  }
+
+  /** 模拟宿主受控重排：监听 oas-row-reorder 并按契约 splice 回写 data（组件不改 data） */
+  function bindHostReorder(
+    el: OASTable,
+    events: Array<{ from: number; to: number; row: Record<string, unknown> }>,
+  ): void {
+    el.addEventListener('oas-row-reorder', (e: Event) => {
+      const d = (e as CustomEvent).detail
+      events.push(d)
+      const rows = JSON.parse(el.getAttribute('data')!) as Array<Record<string, unknown>>
+      const moved = rows.splice(d.from, 1)[0]
+      if (!moved) return
+      rows.splice(d.to, 0, moved)
+      el.setAttribute('data', JSON.stringify(rows))
+    })
+  }
+
+  it('手柄可键盘聚焦：非 grid 下 tabindex=0；grid-navigation 下收归 -1（单停靠点不破坏）', () => {
+    const el = mount({ 'row-draggable': '' })
+    expect(handles(el)[0]!.getAttribute('tabindex')).toBe('0')
+    const grid = mount({ 'row-draggable': '', 'grid-navigation': '' })
+    expect(handles(grid)[0]!.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('Enter 进入重排模式（data-kb-reorder 标记 + aria-label 切换为模式指引），再按 Enter 结束', () => {
+    const el = mount({ 'row-draggable': '' })
+    const h = handleOf(el, '张三')
+    h.focus()
+    expect(shadow(el).activeElement).toBe(h)
+    const baseLabel = h.getAttribute('aria-label') ?? ''
+    pressActive(el, 'Enter')
+    expect(h.hasAttribute('data-kb-reorder'), '进入模式有标记').toBe(true)
+    expect(h.getAttribute('aria-label'), 'aria-label 同步为模式指引').not.toBe(baseLabel)
+    pressActive(el, 'Enter')
+    expect(h.hasAttribute('data-kb-reorder'), '再次 Enter 结束模式').toBe(false)
+    expect(h.getAttribute('aria-label')).toBe(baseLabel)
+  })
+
+  it('模式内 ↓/↑ 逐次移动（同契约 oas-row-reorder）+ 焦点归还被移动行的手柄', async () => {
+    const el = mount({ 'row-draggable': '' })
+    const events: Array<{ from: number; to: number; row: Record<string, unknown> }> = []
+    bindHostReorder(el, events)
+    handleOf(el, '张三').focus()
+    pressActive(el, 'Enter')
+    pressActive(el, 'ArrowDown')
+    expect(events).toEqual([{ from: 0, to: 1, row: expect.objectContaining({ name: '张三' }) }])
+    // 宿主回写触发重渲染（旧手柄随节点销毁）：rAF 焦点迁移把会话迁到被移动行的新手柄
+    await settleFrames()
+    const moved = handleOf(el, '张三')
+    expect(shadow(el).activeElement, '焦点归还到被移动行的新手柄').toBe(moved)
+    expect(moved.hasAttribute('data-kb-reorder'), '会话标记跟随迁移').toBe(true)
+    // 焦点已在新位置：继续 ↓（张三此时在 index 1）
+    pressActive(el, 'ArrowDown')
+    expect(events[1]).toEqual({ from: 1, to: 2, row: expect.objectContaining({ name: '张三' }) })
+    await settleFrames()
+    // Esc 结束（已执行的移动不回退——每次移动即时提交，与 Alt+↑/↓ 同语义）
+    pressActive(el, 'Escape')
+    const fresh = handleOf(el, '张三')
+    expect(fresh.hasAttribute('data-kb-reorder')).toBe(false)
+    expect(events.length).toBe(2)
+    expect(JSON.parse(el.getAttribute('data')!)[2]).toEqual({ name: '张三', age: 30, city: '北京' })
+  })
+
+  it('模式外方向键不移动、Esc 无副作用；非会话行的方向键不触发重排；越界不派发', () => {
+    const el = mount({ 'row-draggable': '' })
+    const events: Array<unknown> = []
+    el.addEventListener('oas-row-reorder', (e) => events.push((e as CustomEvent).detail))
+    const h = handleOf(el, '李四')
+    h.focus()
+    // 模式外：方向键不触发重排
+    pressActive(el, 'ArrowDown')
+    expect(events.length).toBe(0)
+    // 模式外 Esc：无标记副作用
+    pressActive(el, 'Escape')
+    expect(h.hasAttribute('data-kb-reorder')).toBe(false)
+    // 进入模式后越界：首行 ↑ 不派发
+    const first = handleOf(el, '张三')
+    first.focus()
+    pressActive(el, 'Enter')
+    pressActive(el, 'ArrowUp')
+    expect(events.length).toBe(0)
+    // 焦点移到另一行手柄：非会话行的方向键不触发该行的重排（会话锚定在被标记行）
+    const last = handleOf(el, '周八')
+    last.focus()
+    pressActive(el, 'ArrowDown')
+    expect(events.length).toBe(0)
+    expect(last.hasAttribute('data-kb-reorder')).toBe(false)
+  })
+
+  it('grid-navigation 形态：手柄 Enter 模式不与网格漫游冲突（手柄聚焦时网格键让位）', () => {
+    const el = mount({ 'row-draggable': '', 'grid-navigation': '' })
+    const h = handleOf(el, '张三')
+    h.focus()
+    pressActive(el, 'Enter')
+    expect(h.hasAttribute('data-kb-reorder')).toBe(true)
+    pressActive(el, 'Escape')
+    expect(h.hasAttribute('data-kb-reorder')).toBe(false)
+    // 焦点回到网格容器（Tab 语义入口）后方向键漫游照常（手柄会话未劫持漫游键）
+    const wrap = shadow(el).querySelector<HTMLElement>('.table-scroll')!
+    wrap.focus()
+    pressActive(el, 'ArrowDown')
+    // 非手柄焦点：Alt+↑/↓ 既有路径不受新模式影响（聚焦首行首格后 Alt+↓ 照常派发）
+    cell(el, 1, 0).focus()
+    const events: Array<unknown> = []
+    el.addEventListener('oas-row-reorder', (e) => events.push((e as CustomEvent).detail))
+    pressActive(el, 'ArrowDown', { altKey: true })
+    expect(events.length).toBe(1)
+  })
+
+  it('focusout 兜底：指针/程序聚焦离场即收尾会话（模式标记不留驻），归还挂起路径不误伤', async () => {
+    const el = mount({ 'row-draggable': '' })
+    const h = handleOf(el, '张三')
+    h.focus()
+    pressActive(el, 'Enter')
+    expect(h.hasAttribute('data-kb-reorder')).toBe(true)
+    // 焦点离场（真实指针点击他处等效：焦点先移走，focusout 冒泡到 tbody）
+    shadow(el).querySelector<HTMLElement>('.table-scroll')!.focus()
+    h.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    await settleFrames()
+    expect(h.hasAttribute('data-kb-reorder'), 'focusout 离场即收尾（下一帧焦点仍不在手柄内）').toBe(false)
+    // 归还挂起期间（rAF 在途）的 focusout 不得误伤归还：进模式 → ↓ 移动触发宿主回写重渲染
+    // → focusout（旧手柄销毁）→ rAF 归还应照常完成（新手柄带标记 + 持焦）
+    const events: Array<{ from: number; to: number; row: Record<string, unknown> }> = []
+    bindHostReorder(el, events)
+    const h2 = handleOf(el, '张三')
+    h2.focus()
+    pressActive(el, 'Enter')
+    pressActive(el, 'ArrowDown')
+    await settleFrames()
+    const fresh = handleOf(el, '张三')
+    expect(fresh.hasAttribute('data-kb-reorder'), '重渲染销毁旧手柄的 focusout 不打断归还').toBe(true)
+    expect(shadow(el).activeElement).toBe(fresh)
+  })
+
+  it('归还放弃即收尾会话：目标行被删后模式标记与会话残值不常驻（防静默重排）', async () => {
+    const el = mount({ 'row-draggable': '' })
+    const h = handleOf(el, '张三')
+    h.focus()
+    pressActive(el, 'Enter')
+    expect(h.hasAttribute('data-kb-reorder')).toBe(true)
+    // 宿主直接删行回写（重排提交被宿主丢弃、目标行消失）——归还找不到目标行，
+    // rAF 重试耗尽后必须清会话（残留会让后续 ↑/↓ 在无可见模式下静默重排）
+    const rows = JSON.parse(el.getAttribute('data')!) as Array<Record<string, unknown>>
+    rows.shift()
+    el.setAttribute('data', JSON.stringify(rows))
+    await settleFrames(14)
+    expect(shadow(el).querySelector('.row-drag-handle[data-kb-reorder]'), '归还放弃后会话标记全部清除').toBeNull()
+  })
+})

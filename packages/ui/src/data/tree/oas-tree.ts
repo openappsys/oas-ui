@@ -177,9 +177,17 @@ const ROW_STYLE = `
 .toggle.leaf {
   visibility: hidden;
 }
-/* 触屏（coarse）：展开钮命中区扩到 44px 触控目标（--oas-touch-target-min），
-   视觉图标保持 20px——::before 透明热区外扩，不影响行内布局与图标尺寸。
+/* WCAG 2.5.8 目标尺寸（Minimum）：展开钮 20×20 → 命中区全指针 ≥24×24——基础 ::before 2px 外扩
+   （视觉图标不变；相邻缩进/文字非指针目标，无命中歧义），下方 coarse 块按后写覆盖抬到 44px。
    该块随 ROW_STYLE 双路注入（树自身 shadow + vlist shadow），命中区两处一致 */
+.toggle {
+  position: relative;
+}
+.toggle::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
 @media (pointer: coarse) {
   .toggle {
     position: relative;

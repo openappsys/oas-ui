@@ -1284,6 +1284,8 @@ export class OASTableBase extends OASElement {
   private infiniteLoadMoreRaf = 0
   /** render-chunk 分批渲染的 rAF 句柄（0 = 无在途分批帧） */
   private renderChunkRaf = 0
+  /** 分批渲染首帧标记（每轮分批开始时重置）：首帧 sticky 语义必须落位（scrollPadding 首写） */
+  private renderChunkStarted = false
   /**
    * 分批渲染的滚动位恢复目标（{ top, left, seq, userSeq }）：分批期间内容不足，实时 scrollTop
    * 会被钳到可达上界——连续渲染（排序写 sort-key / sort-order 两轮、以及宿主在批次间
@@ -1972,6 +1974,10 @@ export class OASTableBase extends OASElement {
     tbody?.addEventListener('dragleave', this.handleRowDragLeave)
     tbody?.addEventListener('drop', this.handleRowDrop)
     tbody?.addEventListener('dragend', this.handleRowDragEnd)
+    // R8 键盘重排模式：keydown 委托到 tbody（手柄 rebuilt 随行，容器稳定；与 drag 同一委托层）
+    tbody?.addEventListener('keydown', this.handleRowReorderKeydown)
+    // R8 会话 focusout 兜底（指针/程序聚焦离场即收尾，防模式标记常驻与静默重排）
+    tbody?.addEventListener('focusout', this.handleRowReorderFocusout)
     // 单元格溢出提示：mouseover/mouseout 委托到滚动容器（表格级单例浮层复用定位，不为每格建实例）
     this.wrap?.addEventListener('mouseover', this.handleCellMouseOver)
     this.wrap?.addEventListener('mouseout', this.handleCellMouseOut)
@@ -2011,6 +2017,10 @@ export class OASTableBase extends OASElement {
       tbody?.removeEventListener('dragleave', this.handleRowDragLeave)
       tbody?.removeEventListener('drop', this.handleRowDrop)
       tbody?.removeEventListener('dragend', this.handleRowDragEnd)
+      // R8 键盘重排会话随断连清理（挂起的 rAF 焦点归还一并作废）
+      tbody?.removeEventListener('keydown', this.handleRowReorderKeydown)
+      tbody?.removeEventListener('focusout', this.handleRowReorderFocusout)
+      this.clearKbReorderMarks()
       this.wrap?.removeEventListener('mouseover', this.handleCellMouseOver)
       this.wrap?.removeEventListener('mouseout', this.handleCellMouseOut)
       // server 失败条重试按钮监听随 cleanup 摘（重连由 onReconnect→bind 重挂）
@@ -3489,6 +3499,7 @@ export class OASTableBase extends OASElement {
     scroll: { seq: number; userSeq: number; top: number; left: number } | null,
   ): void {
     const gen = this.renderChunkGen
+    this.renderChunkStarted = false
     const rowInfos: { tr: HTMLTableRowElement; kind: string }[] = []
     // windowed：事件 rowIndex / 条纹等按绝对行号（windowStart 起）；infinite：累计装载坐标
     //（淘汰不重新编号）——与全量同步路径 / 展示集快照 / ARIA 同口径
@@ -3558,13 +3569,21 @@ export class OASTableBase extends OASElement {
     const step = (): void => {
       if (gen !== this.renderChunkGen) return // 代次作废（新一轮渲染 / 断连）：陈旧帧不再追加
       this.renderChunkRaf = 0
+      let first = false
+      if (!this.renderChunkStarted) {
+        this.renderChunkStarted = true
+        first = true
+      }
       const done = renderBatch()
       // 末帧先落合计/底部行并拆垫高（DOM 完整后语义才落位，与全量同步路径同次序）
       if (done) finish()
-      // 新追加行的 grid / aria / sticky 语义逐帧落位（aria-rowcount 首帧已写全量，此处补行序号）
+      // 新追加行的 grid / aria / sticky 语义逐帧落位（aria-rowcount 首帧已写全量，此处补行序号）。
+      // 仅 sticky 测量按需跳帧：applyStickyRows 内含 offsetHeight 强制布局测量，而表头高在
+      // 分批追行期间不变 → scrollPadding 无需逐帧重测重写（首帧落位 + 末帧复核 + sticky-rows>0
+      // 时新增 sticky 行仍需逐帧）
       this.applyGridSemantics()
       this.applyRowAriaSemantics()
-      this.applyStickyRows()
+      if (first || done || this.stickyRowCount() > 0) this.applyStickyRows()
       if (done) restoreScroll()
       else this.renderChunkRaf = requestAnimationFrame(step)
     }
@@ -5353,6 +5372,9 @@ export class OASTableBase extends OASElement {
   }
 
   // ==================== D15 行拖拽排序（row-draggable） ====================
+  // 指针通道：手柄 HTML5 DnD（dragstart → dragover → drop）；键盘通道（R8）：手柄聚焦
+  // Enter 进入重排模式 + ↑/↓ 逐次移动（见下方 R8 小节）；网格导航形态：Alt+↑/↓（D9）。
+  // 三者同一事件契约 oas-row-reorder { from, to, row }（组件不改 data，宿主回写）。
 
   /** 行拖拽是否生效（虚拟滚动下禁用：窗口行序无稳定 from/to 语义；
    *  server 行模型 / infinite 禁用：装载顺序语义由服务端持有，本地重排无法回写全量序——告警一次） */
@@ -5372,13 +5394,16 @@ export class OASTableBase extends OASElement {
     return this.hasAttr('row-draggable') && !this.isVirtual()
   }
 
-  /** 拖拽手柄：draggable 的抓手元素（仅手柄发起拖拽，避免与文本选择/行点击抢手势） */
+  /** 拖拽手柄：draggable 的抓手元素（仅手柄发起拖拽，避免与文本选择/行点击抢手势）。
+   *  tabindex=0：非 grid 形态下可 Tab 聚焦，承载键盘重排模式（R8，WCAG 2.5.7/2.1.1）；
+   *  grid-navigation 形态由 applyGridSemantics 收归 -1（数据区单停靠点不被破坏，
+   *  该形态行重排走 Alt+↑/↓——见 handleGridKeydown）。 */
   private buildDragHandle(): HTMLElement {
     const handle = document.createElement('span')
     handle.className = 'row-drag-handle'
     handle.setAttribute('part', 'drag-handle')
     handle.setAttribute('role', 'button')
-    handle.setAttribute('tabindex', '-1')
+    handle.setAttribute('tabindex', '0')
     handle.setAttribute('draggable', 'true')
     handle.setAttribute('aria-label', tableText(this, 'table.rowDragHandle', 'Drag to reorder'))
     handle.innerHTML = DRAG_HANDLE_ICON
@@ -5424,6 +5449,8 @@ export class OASTableBase extends OASElement {
 
   private handleRowDragStart = (e: DragEvent): void => {
     if (!this.rowDragEnabled()) return
+    // 指针拖拽打断键盘重排会话（互斥手势：键盘会话标记/挂起焦点迁移一并作废）
+    this.clearKbReorderMarks()
     const target = e.target as HTMLElement | null
     const handle = target?.closest?.('.row-drag-handle') as HTMLElement | null
     // 仅手柄发起拖拽：其它区域（文本选择/行点击）不进入拖拽
@@ -5526,6 +5553,133 @@ export class OASTableBase extends OASElement {
     }
     const row = this.findDataRowByKey(key) ?? {}
     this.emit('row-reorder', { from: index, to, row })
+  }
+
+  // ==================== R8 行拖拽键盘重排模式（手柄聚焦通道） ====================
+
+  /**
+   * 键盘重排会话（WCAG 2.5.7 / 2.1.1 拖拽替代）：焦点在拖拽手柄上（非 grid 形态
+   * tabindex=0 可 Tab 到）→ Enter/Space 进入重排模式（data-kb-reorder 标记 + aria-label
+   * 切换为模式指引）→ ↑/↓ 与相邻行交换（复用 handleGridReorder——activeElement 即手柄
+   * 所在行，每次派发同契约 oas-row-reorder，与网格导航 Alt+↑/↓ 同语义）→ Enter/Esc/Tab
+   * 结束。每次移动即时提交（组件事件驱动不改 data，已执行的移动不回退），宿主回写 data
+   * 触发重渲染后由 rAF 把焦点/会话标记迁回被移动行的新手柄（模式连续可用）。
+   * grid-navigation 下手柄收归 -1 不可 Tab，本通道天然不与网格漫游冲突（手柄聚焦时
+   * 网格键让位——与「编辑态/嵌入控件让位」同一让位原则）；该形态行重排走 Alt+↑/↓。
+   */
+  private kbReorderKey: string | null = null
+  private kbReorderFocusRaf = 0
+
+  private handleRowReorderKeydown = (e: KeyboardEvent): void => {
+    if (!this.rowDragEnabled()) return
+    const handle = (e.target as HTMLElement | null)?.closest?.('.row-drag-handle') as HTMLElement | null
+    if (!handle) return
+    const key = handle.closest('tr.row')?.getAttribute('data-key') ?? ''
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      e.stopPropagation()
+      if (this.kbReorderKey !== null && this.kbReorderKey === key) this.clearKbReorderMarks()
+      else this.enterKbReorder(handle, key)
+      return
+    }
+    if (this.kbReorderKey === null || this.kbReorderKey !== key) return
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      e.stopPropagation()
+      this.handleGridReorder(e.key === 'ArrowUp')
+      // 派发可能触发宿主同步回写 + 重渲染（旧手柄随节点销毁失焦）：rAF 迁移焦点与会话标记
+      this.scheduleKbReorderRefocus(key)
+      return
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      // 会话态消费 Esc：阻断冒泡，防 dialog/popover 等外层浮层的 Esc 关闭被连带触发
+      e.stopPropagation()
+      this.clearKbReorderMarks()
+      return
+    }
+    // Tab 离场即收尾（不 preventDefault：Tab 语义照常）
+    if (e.key === 'Tab') this.clearKbReorderMarks()
+  }
+
+  private enterKbReorder(handle: HTMLElement, key: string): void {
+    this.clearKbReorderMarks()
+    this.kbReorderKey = key
+    handle.setAttribute('data-kb-reorder', '')
+    handle.setAttribute(
+      'aria-label',
+      tableText(
+        this,
+        'table.rowReorderKeyboard',
+        'Keyboard reordering: press ArrowUp/ArrowDown to move, Enter or Escape to finish',
+      ),
+    )
+  }
+
+  /** 清会话与全部模式标记（Enter 再按 / Esc / Tab / 指针拖拽打断 / 断连清理共用） */
+  private clearKbReorderMarks(): void {
+    this.kbReorderKey = null
+    if (this.kbReorderFocusRaf) {
+      cancelAnimationFrame(this.kbReorderFocusRaf)
+      this.kbReorderFocusRaf = 0
+    }
+    for (const el of this.shadow.querySelectorAll('.row-drag-handle[data-kb-reorder]')) {
+      el.removeAttribute('data-kb-reorder')
+      el.setAttribute('aria-label', tableText(this, 'table.rowDragHandle', 'Drag to reorder'))
+    }
+  }
+
+  /** 焦点归还：重渲染重建 tr 后把手柄焦点与会话标记迁回被移动行（rAF 重试等渲染落地，
+   *  覆盖同步回写与宿主延迟回写两种时序；找不到目标行（行被删）时静默收尾） */
+  private scheduleKbReorderRefocus(key: string): void {
+    if (this.kbReorderFocusRaf) cancelAnimationFrame(this.kbReorderFocusRaf)
+    let tries = 0
+    const tick = (): void => {
+      this.kbReorderFocusRaf = 0
+      if (this.kbReorderKey !== key || !this.isConnected) return
+      // data-key 只做属性比对（querySelectorAll+find 仓库惯例），不拼进选择器——
+      // 宿主数据含 `"`/`\` 时选择器注入会抛 SyntaxError
+      const tr = [...this.shadow.querySelectorAll<HTMLTableRowElement>('tr.row')].find(
+        (el) => el.getAttribute('data-key') === key,
+      )
+      const fresh =
+        tr?.querySelector<HTMLElement>('.row-drag-handle') ??
+        this.shadow.querySelector<HTMLElement>('.row-drag-handle[data-kb-reorder]')
+      if (fresh) {
+        fresh.setAttribute('data-kb-reorder', '')
+        fresh.setAttribute(
+          'aria-label',
+          tableText(
+            this,
+            'table.rowReorderKeyboard',
+            'Keyboard reordering: press ArrowUp/ArrowDown to move, Enter or Escape to finish',
+          ),
+        )
+        fresh.focus({ preventScroll: true })
+        return
+      }
+      if (++tries < 10) {
+        this.kbReorderFocusRaf = requestAnimationFrame(tick)
+      } else {
+        // 归还放弃（行被删/形态切换）：会话必须同步收尾——残留会话会让后续 ↑/↓
+        // 在无可见模式、无播报的情况下静默重排
+        this.clearKbReorderMarks()
+      }
+    }
+    this.kbReorderFocusRaf = requestAnimationFrame(tick)
+  }
+
+  /** focusout 兜底：指针点别处/程序聚焦他处离开手柄即收尾（Tab keydown 分支只覆盖键盘离场）。
+   *  不立即清——重渲染销毁旧手柄也会触发 focusout（焦点暂掉 body），用「下一帧焦点仍不在
+   *  手柄内才清」的延迟判定，与 rAF 归还自然竞速且不误伤归还路径（归还挂起时直接跳过） */
+  private handleRowReorderFocusout = (): void => {
+    if (this.kbReorderKey === null || this.kbReorderFocusRaf) return
+    requestAnimationFrame(() => {
+      if (this.kbReorderKey === null) return
+      const active = this.shadow.activeElement as Element | null
+      if (active?.closest?.('.row-drag-handle')) return
+      this.clearKbReorderMarks()
+    })
   }
 
   // ==================== D9 网格导航（grid-navigation） ====================
@@ -7199,6 +7353,12 @@ export class OASTableBase extends OASElement {
    * happy-dom 无排版测量（offsetHeight 为 0），真实偏移由浏览器排版决定。
    */
   private applyStickyRows(): void {
+    // WCAG 2.4.11 焦点不被遮挡（Minimum）：表头 sticky top:0 吸顶，键盘 Tab/网格导航把行滚入
+    // 视口时浏览器按 scroll-padding 预留吸顶表头高度，焦点行不再被表头盖住。
+    // 表头高度依赖排版测量（happy-dom 为 0 → 0px 无操作），随本函数在全部渲染路径同步。
+    const scroller = this.shadow.querySelector<HTMLElement>('.table-scroll')
+    const stickyHead = this.shadow.querySelector('thead')
+    if (scroller && stickyHead) scroller.style.scrollPaddingBlockStart = `${stickyHead.offsetHeight}px`
     const count = this.stickyRowCount()
     if (count === 0) return
     const body = this.shadow.querySelector('tbody')

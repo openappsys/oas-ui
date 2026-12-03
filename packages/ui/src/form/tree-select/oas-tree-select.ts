@@ -151,6 +151,17 @@ const NODE_STYLE = `
   font-size: var(--oas-font-size-xs);
   transition: transform var(--oas-transition-fast) var(--oas-ease-out);
   flex: none;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：节点展开钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区，
+   相邻节点缩进非目标，无命中歧义） */
+.toggle::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .toggle.open {
   transform: rotate(90deg);
@@ -354,6 +365,16 @@ const STYLE = `
   color: var(--oas-color-text-secondary);
   font-size: 1em;
   line-height: 1;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：chip 移除 × 11×12 → 命中区全指针 ≥24×24（::before 透明热区） */
+.chip button::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .chip-plus {
   color: var(--oas-color-text-secondary);
@@ -372,9 +393,19 @@ const STYLE = `
   align-items: center;
   border-radius: var(--oas-radius-sm);
   flex-shrink: 0;
+  position: relative;
   /* 多行标签时清除按钮固定首行对齐，不随触发器长高漂浮（与 .chevron 一致） */
   align-self: flex-start;
   margin-top: calc((var(--oas-control-height-md) - 12px) / 2);
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：清除钮 16×12 → 命中区全指针 ≥24×24（::before 透明热区） */
+.clear-btn::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .clear-btn:hover {
   color: var(--oas-color-text-primary);

@@ -4,12 +4,14 @@ import type { TableColumn } from './oas-table.js'
 /**
  * 列设置能力（行为类）——通过 ReactiveController 注入宿主（OASTableBase）。
  *
- * 提供三类列级交互：
+ * 提供四类列级交互：
  * 1. 列拖拽重排：表头 th 可拖拽，dragstart/dragover/drop 委托到 thead，重排后调宿主 setColumnOrder；
- * 2. 触屏列重排（HTML5 DnD 触屏不可用）：为每个列头注入上移/下移按钮（PC 由 CSS 隐藏，
- *    coarse 显示），点击与相邻可见列交换顺序，经宿主 setColumnOrder 写回；
+ * 2. 触屏列重排（HTML5 DnD 触屏不可用）：为每个列头注入上移/下移按钮（coarse 显示；
+ *    fine 隐身保留 Tab 序、键盘聚焦显形——桌面键盘替代通道，见 features 同名媒体块），
+ *    点击与相邻可见列交换顺序，经宿主 setColumnOrder 写回；
  * 3. 列宽调整：表头 th 右缘 resize 热区（CSS ::after + JS 坐标判定），pointerdown/move 拖拽
- *    调宽后调宿主 setColumnWidth；coarse 下热区抬到 44px 触控目标。
+ *    调宽后调宿主 setColumnWidth；coarse 下热区抬到 44px 触控目标；
+ * 4. 键盘调宽（WCAG 2.5.7 替代通道）：列头控件聚焦态 Ctrl+←/→ 以 16px 步进调宽（R9）。
  *
  * 只做交互与状态流转，不碰渲染结构——列显隐（column-keys/hidden）由核心 effectiveColumns 承载。
  * 宿主仅需暴露 setColumnOrder/setColumnWidth（基础列操作 API），能力通过它们写回并触发重渲染。
@@ -28,6 +30,9 @@ export interface TableColumnSettingsHost {
 const RESIZE_ZONE = 8
 /** 列宽最小（px） */
 const MIN_WIDTH = 40
+
+/** 键盘调宽步长（px）：列头控件聚焦态 Ctrl+←/→ 每按一次的增量（WCAG 2.5.7 列宽拖拽替代通道，审计 R9） */
+const RESIZE_STEP = 16
 
 /** 触屏（coarse）列宽拖拽热区：44px 触控目标（--oas-touch-target-min 同值） */
 const RESIZE_ZONE_COARSE = 44
@@ -77,6 +82,7 @@ export class TableColumnSettingsController implements ReactiveController {
     this.thead.addEventListener('pointerdown', this.onPointerDown)
     this.thead.addEventListener('pointermove', this.onPointerMove)
     this.thead.addEventListener('pointerup', this.onPointerUp)
+    this.thead.addEventListener('keydown', this.onTheadKeydown)
     this.hostUpdated()
   }
 
@@ -89,6 +95,11 @@ export class TableColumnSettingsController implements ReactiveController {
     this.thead.removeEventListener('pointerdown', this.onPointerDown)
     this.thead.removeEventListener('pointermove', this.onPointerMove)
     this.thead.removeEventListener('pointerup', this.onPointerUp)
+    this.thead.removeEventListener('keydown', this.onTheadKeydown)
+    if (this.resizeRefocusRaf) {
+      cancelAnimationFrame(this.resizeRefocusRaf)
+      this.resizeRefocusRaf = 0
+    }
     this.thead = null
     this.resizeState = null
   }
@@ -215,7 +226,12 @@ export class TableColumnSettingsController implements ReactiveController {
     btn.innerHTML = dir === 'up' ? MOVE_UP_ICON : MOVE_DOWN_ICON
     btn.addEventListener('click', (e) => {
       e.stopPropagation() // 不冒泡到 thead 的排序 click
-      this.moveColumn(btn.closest('th')?.getAttribute('data-key') ?? '', dir === 'up' ? -1 : 1)
+      const th = btn.closest('th')
+      const key = th?.getAttribute('data-key') ?? ''
+      this.moveColumn(key, dir === 'up' ? -1 : 1)
+      // 写回触发全量渲染（thead 重建、按钮节点更换）：rAF 归还焦点到同列新钮，
+      // 连续 Enter 重排不断（与 Ctrl+←/→ 调宽同通道）
+      this.scheduleColRefocus(btn, key)
     })
     return btn
   }
@@ -285,6 +301,57 @@ export class TableColumnSettingsController implements ReactiveController {
     const n = parseFloat(w)
     if (Number.isFinite(n) && n > 0) return n
     return th.getBoundingClientRect().width
+  }
+
+  /**
+   * 键盘调宽（WCAG 2.5.7 拖拽替代通道，审计 R9）：焦点落在列头任一控件（重排钮 / 排序钮）
+   * 上时 Ctrl+←/→ 以 16px 步进调宽（下限 MIN_WIDTH，与指针拖拽同口径），走 setColumnWidth
+   * 同一契约通道（写回 columns + 派发 oas-column-resize）。物理方向（→ 加宽 / ← 收窄）与
+   * 指针拖拽一致（resize 热区固定在列右缘，RTL 下宽度是尺寸语义不随方向翻转）。
+   * 无 Ctrl 修饰一律放行（排序钮方向键等既有语义不受影响）；stopPropagation 防止
+   * 滚动容器级 keydown（滚动意图取消等）误消费。
+   */
+  private onTheadKeydown = (e: KeyboardEvent): void => {
+    if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const trigger = e.target as HTMLElement | null
+    const th = trigger?.closest?.<HTMLElement>('th[data-key]')
+    if (!th) return
+    const key = th.dataset.key ?? ''
+    if (!key) return
+    e.preventDefault()
+    e.stopPropagation()
+    const delta = e.key === 'ArrowRight' ? RESIZE_STEP : -RESIZE_STEP
+    const width = Math.max(MIN_WIDTH, Math.round(this.parseWidth(th)) + delta)
+    this.hostEl.setColumnWidth(key, width)
+    this.scheduleColRefocus(trigger as HTMLElement, key)
+  }
+
+  /**
+   * 列头控件焦点归还（重排/调宽共用）：setColumnOrder/setColumnWidth 写回 columns 触发
+   * thead 重渲染，触发控件节点被重建、焦点丢失——不归还的话连续操作（逐列重排/持续调宽）
+   * 第二次起就断，键盘替代通道形同虚设。与 R8 行重排焦点归还同模式（rAF 重试等渲染落地，
+   * 找不到目标列时静默收尾）。
+   */
+  private resizeRefocusRaf = 0
+
+  private scheduleColRefocus(trigger: HTMLElement, key: string): void {
+    if (this.resizeRefocusRaf) cancelAnimationFrame(this.resizeRefocusRaf)
+    const selector = trigger.classList.contains('col-move')
+      ? `.col-move.${trigger.classList.contains('up') ? 'up' : 'down'}`
+      : `${trigger.tagName.toLowerCase()}.${[...trigger.classList].join('.')}`
+    let tries = 0
+    const tick = (): void => {
+      this.resizeRefocusRaf = 0
+      const th = this.hostEl.shadowRoot?.querySelector<HTMLElement>(`thead th[data-key="${key}"]`) ?? null
+      const fresh = th?.querySelector<HTMLElement>(selector) ?? null
+      if (fresh) {
+        fresh.focus({ preventScroll: true })
+        return
+      }
+      if (++tries < 10) this.resizeRefocusRaf = requestAnimationFrame(tick)
+    }
+    this.resizeRefocusRaf = requestAnimationFrame(tick)
   }
 }
 

@@ -3056,7 +3056,7 @@ describe('OASTable 触屏命中区与触屏列重排（pointer: coarse）', () =
     )
   })
 
-  it('表头注入上移/下移按钮（PC display:none，coarse 显示；点击交换列序并派发 oas-column-order）', () => {
+  it('表头注入上移/下移按钮（fine 隐身保留 Tab 序、键盘聚焦显形；coarse 显示；点击交换列序并派发 oas-column-order）', () => {
     const el = mount({ columns: MOVE_COLS, data: DATA })
     const ths = [...el.shadowRoot!.querySelectorAll<HTMLElement>('thead th[data-key]')]
     expect(ths.length).toBe(3)
@@ -3064,9 +3064,15 @@ describe('OASTable 触屏命中区与触屏列重排（pointer: coarse）', () =
       expect(th.querySelectorAll('.col-move.up').length).toBe(1)
       expect(th.querySelectorAll('.col-move.down').length).toBe(1)
     }
-    // PC 态不可见（默认 display:none），coarse 媒体块恢复 inline-flex
+    // fine（桌面）态：隐身但保留 Tab 序（WCAG 2.5.7 拖拽替代通道 R7）——display 放开为
+    // inline-flex + 绝对定位零布局占位 + opacity:0 + pointer-events:none（常态外观与旧
+    // display:none 等效：不可见、无占位、不可点）；:focus-visible 时显形（键盘聚焦态）
     const style = el.shadowRoot!.querySelector('style')!.textContent!
-    expect(style).toMatch(/\.col-move\s*\{[^}]*display:\s*none/)
+    expect(style).toMatch(
+      /@media \(pointer: fine\)[\s\S]*?\.col-move\s*\{[^}]*position:\s*absolute[^}]*opacity:\s*0[^}]*pointer-events:\s*none/,
+    )
+    expect(style).toMatch(/\.col-move:focus-visible\s*\{[^}]*opacity:\s*1/)
+    // coarse（触屏）媒体块恢复 inline-flex（照常可见可点）
     expect(style).toMatch(/@media \(pointer: coarse\)[\s\S]*\.col-move\s*\{[^}]*display:\s*inline-flex/)
     // 首尾禁用态
     expect((ths[0]!.querySelector('.col-move.up') as HTMLButtonElement).disabled).toBe(true)
@@ -3174,6 +3180,129 @@ describe('OASTable 触屏命中区与触屏列重排（pointer: coarse）', () =
     await new Promise((r) => setTimeout(r, 0))
     expect(th().querySelectorAll('.col-move.down').length).toBe(1)
     expect(th().getAttribute('draggable')).toBe('true')
+  })
+})
+
+describe('OASTable 列设置键盘替代通道（WCAG 2.5.7：R7 桌面列重排 / R9 键盘调宽）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  /** 带显式列宽（键盘调宽的步进基准走 parseWidth：style.width 优先） */
+  const KB_COLS = JSON.stringify([
+    { key: 'name', title: '姓名', width: '120px' },
+    { key: 'age', title: '年龄', width: '90px' },
+    { key: 'city', title: '城市', width: '100px' },
+  ])
+  const KB_DATA = JSON.stringify([
+    { name: '张三', age: 30, city: '北京' },
+    { name: '李四', age: 25, city: '上海' },
+  ])
+
+  function kbMount(attrs: Record<string, string> = {}): OASTable {
+    const el = new OASTable()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    if (!('columns' in attrs)) el.setAttribute('columns', KB_COLS)
+    if (!('data' in attrs)) el.setAttribute('data', KB_DATA)
+    document.body.appendChild(el)
+    return el
+  }
+
+  function press(target: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init })
+    target.dispatchEvent(e)
+    return e
+  }
+
+  it('R7：col-move 按钮不携带 tabindex=-1（桌面隐身策略下仍留在 Tab 序），点击重排契约不变', () => {
+    const el = kbMount()
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('thead th[data-key="age"] .col-move.up')!
+    // 隐身（opacity:0）不等于不可达：按钮不得被移出 Tab 序（显式 tabindex=-1 会把桌面键盘
+    // 通道彻底堵死——R7 缺口本源）。显形与 Enter 合成点击走真浏览器 e2e（happy-dom 不渲染 CSS）。
+    expect(btn.tabIndex).toBe(0)
+    // 激活契约与触屏一致：相邻列交换 + oas-column-order
+    const details: Array<{ keys: string[] }> = []
+    el.addEventListener('oas-column-order', (e) => details.push((e as CustomEvent).detail))
+    btn.click()
+    expect(el.getAttribute('column-keys')).toBe(JSON.stringify(['age', 'name', 'city']))
+    expect(details[0]!.keys).toEqual(['age', 'name', 'city'])
+  })
+
+  it('R9：列头控件聚焦后 Ctrl+→ / Ctrl+← 步进调宽（16px，走 setColumnWidth 同契约）', async () => {
+    const el = kbMount()
+    const btn = () => el.shadowRoot!.querySelector<HTMLElement>('thead th[data-key="age"] .col-move.up')!
+    btn()!.focus()
+    expect(el.shadowRoot!.activeElement).toBe(btn())
+    const details: Array<{ key: string; width: number }> = []
+    el.addEventListener('oas-column-resize', (e) => details.push((e as CustomEvent).detail))
+    press(btn()!, 'ArrowRight', { ctrlKey: true })
+    expect(details[0]).toEqual({ key: 'age', width: 106 })
+    const cols = () => JSON.parse(el.getAttribute('columns')!) as Array<{ key: string; width?: string }>
+    expect(cols().find((c) => c.key === 'age')?.width).toBe('106px')
+    // 调宽重渲染后焦点自动归还触发控件（rAF）——连按第二次起无需手动重新导航
+    await vi.waitFor(() => {
+      expect(el.shadowRoot!.activeElement?.classList.contains('col-move')).toBe(true)
+    })
+    press(el.shadowRoot!.activeElement as HTMLElement, 'ArrowRight', { ctrlKey: true })
+    expect(details[1]).toEqual({ key: 'age', width: 122 })
+    // 手动聚焦场景同样成立：写回重渲染，聚焦新节点再缩回（th 重建 → 旧按钮引用已失效）
+    btn()!.focus()
+    press(btn()!, 'ArrowLeft', { ctrlKey: true })
+    expect(details[2]).toEqual({ key: 'age', width: 106 })
+    expect(cols().find((c) => c.key === 'age')?.width).toBe('106px')
+  })
+
+  it('R9：调宽下限夹取 40px（与指针拖拽 MIN_WIDTH 同口径）', () => {
+    const el = kbMount({
+      columns: JSON.stringify([
+        { key: 'name', title: '姓名', width: '120px' },
+        { key: 'age', title: '年龄', width: '45px' },
+        { key: 'city', title: '城市', width: '100px' },
+      ]),
+    })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('thead th[data-key="age"] .col-move.up')!
+    btn.focus()
+    const details: Array<{ key: string; width: number }> = []
+    el.addEventListener('oas-column-resize', (e) => details.push((e as CustomEvent).detail))
+    press(btn, 'ArrowLeft', { ctrlKey: true })
+    expect(details[0]).toEqual({ key: 'age', width: 40 })
+  })
+
+  it('R9：排序钮聚焦同样可用（列头任一控件都是调宽锚点）', () => {
+    const el = kbMount({
+      columns: JSON.stringify([
+        { key: 'name', title: '姓名', width: '120px', sortable: true },
+        { key: 'age', title: '年龄', width: '90px' },
+      ]),
+    })
+    const sortBtn = el.shadowRoot!.querySelector<HTMLElement>('thead th[data-key="name"] .sort-btn')!
+    sortBtn.focus()
+    const details: Array<{ key: string; width: number }> = []
+    el.addEventListener('oas-column-resize', (e) => details.push((e as CustomEvent).detail))
+    press(sortBtn, 'ArrowRight', { ctrlKey: true })
+    expect(details[0]).toEqual({ key: 'name', width: 136 })
+  })
+
+  it('R9：无 Ctrl 修饰不拦截（普通方向键/按钮原生语义放行），正文区按键不受影响', () => {
+    const el = kbMount()
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('thead th[data-key="age"] .col-move.up')!
+    btn.focus()
+    const details: Array<unknown> = []
+    el.addEventListener('oas-column-resize', (e) => details.push((e as CustomEvent).detail))
+    const plain = press(btn, 'ArrowRight')
+    expect(plain.defaultPrevented).toBe(false)
+    expect(details.length).toBe(0)
+    // Ctrl 按下但焦点不在列头（正文 td）：事件不经 thead，不调宽
+    const td = el.shadowRoot!.querySelector<HTMLElement>('tbody tr.row td[data-col="name"]')!
+    const onTd = press(td, 'ArrowRight', { ctrlKey: true })
+    expect(onTd.defaultPrevented).toBe(false)
+    expect(details.length).toBe(0)
   })
 })
 

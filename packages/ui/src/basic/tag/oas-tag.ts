@@ -419,6 +419,19 @@ const STYLE = `
    clickable/checkable 整签最小高度抬到 --oas-touch-target-min（min-height 大于固定 height
    时按 min-height 取值；multiline 组合选择器对齐 (0,3,0) 权重，压过多行档自带 min-height）。
    规则全部收在媒体查询内，fine pointer（PC）零影响。 ===== */
+/* WCAG 2.5.8 目标尺寸（Minimum）：fine pointer 下 × 命中区也需 ≥24×24——基础 ::before
+   24px 全指针生效（视觉 × 图标 12px 不变，伪元素透明）；下方 coarse 块按后写覆盖抬到 44px */
+.tag button {
+  position: relative;
+}
+.tag button::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
 @media (pointer: coarse) {
   .tag button {
     position: relative;
@@ -426,8 +439,7 @@ const STYLE = `
   .tag button::before {
     content: '';
     position: absolute;
-    left: 50%;
-    top: 50%;
+    inset: 50% auto auto 50%;
     width: var(--oas-touch-target-min, 44px);
     height: var(--oas-touch-target-min, 44px);
     transform: translate(-50%, -50%);
