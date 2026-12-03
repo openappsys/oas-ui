@@ -122,6 +122,8 @@ test('stepper：demo 全量 aria-* 取值合法性（节点级豁免的等价强
     }
     return { checked, errors }
   })
-  expect(r.checked, 'demo 区应存在 aria-* 属性（计数随 demo 新增同步，v2.7.0 批后实测 146）').toBe(146)
+  // 计数锚点随 demo/组件 aria 属性新增同步：v2.7.0 无障碍批后实测 176
+  //（aria-hidden 图标 53 / selected 44 / labelledby 29 / orientation 14 / busy 13 / expanded 10 / 其余 13，全合法）
+  expect(r.checked, 'demo 区应存在 aria-* 属性（计数随 demo 新增同步，v2.7.0 批后实测 176）').toBe(176)
   expect(r.errors, '全部 aria-* 取值必须合法（token 值集合 / 引用目标存在 / 未知名非空）').toEqual([])
 })

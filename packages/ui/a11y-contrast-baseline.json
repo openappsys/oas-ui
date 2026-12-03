@@ -9,7 +9,7 @@
     "exempt": 1362,
     "skipped": {
       "local": 7894,
-      "ci": 8225
+      "ci": 8234
     }
   },
   "topPairs": [],
@@ -5104,7 +5104,7 @@
       "exempt": 0,
       "skipped": {
         "local": 55,
-        "ci": 67
+        "ci": 76
       }
     },
     "en/state-management.html": {

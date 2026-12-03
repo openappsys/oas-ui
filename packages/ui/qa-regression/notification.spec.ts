@@ -90,7 +90,7 @@ test('notification 长内容可滚动：描述区限高 + overflow-y auto 且真
   await page.waitForFunction(() => typeof (window as any).notification !== 'undefined', null, {
     timeout: 10000,
   })
-  await page.locator('.demo-block', { hasText: '长内容可滚动' }).locator('oas-button').click()
+  await page.locator('.demo-block', { hasText: '长内容可滚动' }).locator('.demo-block__body oas-button').click()
   await page.waitForFunction(
     () =>
       document
@@ -226,7 +226,7 @@ test('notification collapsible：超阈值折叠 + "+N" 徽章点击展开', asy
 
 test('notification footer：操作区渲染且按钮可点', async ({ page }) => {
   await ready(page)
-  await page.locator('.demo-block', { hasText: 'footer 操作区' }).locator('oas-button').click()
+  await page.locator('.demo-block', { hasText: 'footer 操作区' }).locator('.demo-block__body oas-button').click()
   await page.waitForFunction(
     () => {
       const el = document.querySelector('oas-notification')
@@ -264,7 +264,7 @@ test('notification loading：spinner 渲染、type=loading、无关闭按钮', a
 
 test('notification 进度条颜色变量：--oas-notification-progress-color 计算值可穿透', async ({ page }) => {
   await ready(page)
-  await page.locator('.demo-block', { hasText: '进度条颜色' }).locator('oas-button').click()
+  await page.locator('.demo-block', { hasText: '进度条颜色' }).locator('.demo-block__body oas-button').click()
   await page.waitForFunction(() => document.querySelector('oas-notification[show-progress]') != null, null, {
     timeout: 5000,
   })
