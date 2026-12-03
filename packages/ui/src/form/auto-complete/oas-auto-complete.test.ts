@@ -111,6 +111,20 @@ describe('OASAutoComplete', () => {
     expect(i.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('打开态 Tab 先收面板且不拦截 Tab（原生顺序导航接管，焦点不掉 body 回归）', () => {
+    const el = mount()
+    const i = input(el)
+    i.value = '苹'
+    i.dispatchEvent(new Event('input'))
+    expect(i.getAttribute('aria-expanded')).toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    i.dispatchEvent(ev)
+    // 不 preventDefault：浏览器原生顺序导航继续（happy-dom 不实现 Tab 默认迁移，
+    // 「焦点落点非 body」由 qa-regression 真实浏览器断言；此处断言机制两要素）
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(i.getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
+  })
+
   it('disabled 时 input 禁用', () => {
     const el = mount({ disabled: '' })
     expect(input(el).disabled).toBe(true)

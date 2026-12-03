@@ -357,6 +357,28 @@ describe('OASSelect', () => {
     expect(el.getAttribute('value')).toBe('banana')
   })
 
+  it('键盘：展开态 trigger 上 Tab 先收面板且不拦截 Tab（原生顺序导航放行）', () => {
+    const el = mount()
+    open(el)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    // 不 preventDefault：浏览器原生顺序导航继续（此前无处理时面板保持打开）
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
+  })
+
+  it('键盘：关闭态 trigger 上 Tab 不派发 open-change（无面板可收，幂等放行）', () => {
+    const el = mount()
+    let opened = 0
+    el.addEventListener('oas-open-change', () => opened++)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(opened, '关闭态 Tab 不产生开合事件').toBe(0)
+  })
+
   it('键盘：搜索框内 ↑/↓ 移动高亮', () => {
     const el = mount({ searchable: '' })
     open(el)
@@ -927,6 +949,19 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(el.shadowRoot!.activeElement).toBe(trigger(el))
   })
 
+  it('virtual：行上 Space 选中当前活动行并收起（与 Enter 同义， 契约统一）', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    // ↓ 高亮到第 2 项（焦点随高亮入行）
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(el.getAttribute('value')).toBeNull()
+    rowByIndex(el, 1)!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true, cancelable: true }),
+    )
+    expect(el.getAttribute('value'), 'Space 选中活动行').toBe('v1')
+    expect(trigger(el).getAttribute('aria-expanded'), '单选选中后收起').toBe('false')
+  })
+
   // ---- 交叉审回归： / / / / ----
 
   it('virtual：展开即把焦点移入当前高亮行，且不写 live region（焦点通道）', () => {
@@ -1003,11 +1038,11 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(deepActive(), '焦点跟随指针高亮行').toBe(row3)
   })
 
-  it('virtual：行上 Space / Home / End / PageUp / PageDown 拦默认滚动（不改变活动项）', () => {
+  it('virtual：行上 Home / End / PageUp / PageDown 拦默认滚动（不改变活动项，；Space 已改选中语义）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     const row0 = rowByIndex(el, 0)!
-    for (const key of [' ', 'Home', 'End', 'PageUp', 'PageDown']) {
+    for (const key of ['Home', 'End', 'PageUp', 'PageDown']) {
       const ev = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true })
       row0.dispatchEvent(ev)
       expect(ev.defaultPrevented, `${key} 的滚动默认行为被拦下`).toBe(true)

@@ -944,3 +944,59 @@ test('select chip：滚动容器底部展开自动翻转不被裁切 + 外点/Es
     .evaluate((t) => t.querySelector<HTMLElement>('.chip-dot')?.getAttribute('style') ?? null)
   expect(dotStyle, '选中项 dot 色点内联进 chip 触发器').toContain('--oas-preset-green')
 })
+
+// 回归：展开态 trigger 上 Tab 曾无处理——面板保持打开（焦点落进面板内可聚焦视口或
+// 悬在组件外）。契约：trigger 上 Tab → 先收面板再放行原生顺序导航（不 preventDefault），
+// 焦点落在面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。
+test('select 展开态 trigger 上 Tab：面板收起且焦点交给下一可聚焦元素（不落 body）', async ({ page }) => {
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  // 独立夹具：select 后随一个 button 作为 Tab 落点锚（不依赖 demo 页结构）。
+  // 固定定位到视口左上 + 高 z-index：demo 页正文/悬浮卡片会遮挡 body 末尾的普通夹具
+  // （实测「数据获取配方」段落拦截 pointer events），固定层避开页面层叠。
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'select-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-select')
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '苹果', value: 'apple' },
+        { label: '香蕉', value: 'banana' },
+      ]),
+    )
+    const after = document.createElement('button')
+    after.id = 'select-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#select-tab-fixture oas-select')
+  const host = page.locator('#select-tab-fixture oas-select')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#select-tab-fixture oas-select')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#select-tab-fixture oas-select')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#select-tab-anchor'),
+      activeIsBody: ae === document.body || ae === null,
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+      expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+    }
+  })
+  expect(r.open, 'Tab 后面板已收起').toBe(false)
+  expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+})
