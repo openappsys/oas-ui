@@ -440,3 +440,7 @@ onMounted(() => {
 | `--oas-cascader-dropdown-height` | `240px` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
+
+#### 键盘
+
+键盘：Enter / Space / ↓ / ↑ 展开面板，→ 下钻、← 回退（首列 ← 关闭），列内 ↑ / ↓ 移动高亮，Enter（多选含 Space）选中 / 勾选；Esc 关闭面板并把焦点还给触发器。展开态 Tab（含 Shift+Tab）先收面板再放行原生顺序导航（不拦截），焦点落在面板外下一可聚焦元素，按焦点所在通道区分：搜索框或面板容器上先收面板并把焦点还给触发器（搜索框 IME 组合期 Tab 交还输入法）；触发器（含清空钮 / chip 移除钮）上仅收面板，焦点留在原地随原生导航放行。Tab 收面板并派发 `oas-open-change`——cascader 的 open 属性由组件写回（见上方受控开合说明），与 Esc / 外点同口径。

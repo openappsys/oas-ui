@@ -163,3 +163,113 @@ test('time-picker timezone：此刻按钮按指定时区墙钟取值', async ({ 
   const diff = Math.abs(toSec(r.value!) - toSec(r.utc))
   expect(Math.min(diff, 86400 - diff), '此刻应取 UTC 墙钟（允许跨秒 ±1）').toBeLessThanOrEqual(1)
 })
+
+// 回归：展开态列选项/面板上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
+// 契约：面板内 Tab 先确认提交（与外点关闭同口径，Esc 才是取消）+ 焦点还 trigger，再放行原生
+// 顺序导航（不 preventDefault），焦点落在面板外下一可聚焦元素。真实键盘事件断言。
+test('time-picker 展开态面板上 Tab：确认提交收面板且焦点落面板外锚 button（不落 body）', async ({ page }) => {
+  await page.goto('/components/time-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'tp-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-time-picker')
+    el.id = 'tp-tab-target'
+    el.setAttribute('value', '09:05:30')
+    const after = document.createElement('button')
+    after.id = 'tp-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#tp-tab-fixture oas-time-picker')
+  const host = page.locator('#tp-tab-fixture oas-time-picker')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#tp-tab-fixture oas-time-picker')!
+        .shadowRoot!.querySelector('[part="dropdown"]')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  const focusBefore = await page.evaluate(() => {
+    const el = document.querySelector('#tp-tab-fixture oas-time-picker')!
+    let n = document.activeElement
+    while (n && n.shadowRoot && n.shadowRoot.activeElement) n = n.shadowRoot.activeElement
+    ;(el as any).__t31FocusBefore = n ? `${n.tagName}.${n.className}` : 'null'
+    el.addEventListener('oas-confirm', (e) => {
+      ;(el as any).__t31Confirm = String((e as CustomEvent).detail?.value ?? '')
+    })
+    return (el as { __t31FocusBefore?: string }).__t31FocusBefore
+  })
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#tp-tab-fixture oas-time-picker')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#tp-tab-anchor'),
+      activeIsBody: ae === document.body || ae === null,
+      open: root.querySelector('[part="dropdown"]')!.classList.contains('open'),
+      expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+      confirm: String((document.querySelector('#tp-tab-fixture oas-time-picker') as any).__t31Confirm ?? ''),
+      value: document.querySelector('#tp-tab-fixture oas-time-picker')!.getAttribute('value'),
+    }
+  })
+  expect(focusBefore, 'Tab 前焦点在面板列选项上（面板通道）').toBe('BUTTON.option selected')
+  expect(r.open, 'Tab 后面板已收起').toBe(false)
+  expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+  expect(r.confirm, 'Tab 收面板走确认通道（与外点同口径）派发 oas-confirm').toBe('09:05:30')
+  expect(r.value, '未调整时提交不改变值').toBe('09:05:30')
+})
+
+// 回归：展开态 trigger 输入框上 Tab 曾无处理——面板保持打开。契约：先收面板再放行，
+// 手输的提交仍由 blur 的 commitTyped 负责。
+test('time-picker 展开态 trigger 上 Tab：面板收起且焦点顺序导航落锚 button', async ({ page }) => {
+  await page.goto('/components/time-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'tp-trigger-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-time-picker')
+    el.id = 'tp-trigger-tab-target'
+    el.setAttribute('value', '09:05:30')
+    const after = document.createElement('button')
+    after.id = 'tp-trigger-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#tp-trigger-tab-fixture oas-time-picker')
+  const host = page.locator('#tp-trigger-tab-fixture oas-time-picker')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#tp-trigger-tab-fixture oas-time-picker')!
+        .shadowRoot!.querySelector('[part="dropdown"]')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  // 焦点拉回 trigger（点击打开后焦点在列选项上），再真实 Tab
+  await host.locator('[part="trigger"]').focus()
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#tp-trigger-tab-fixture oas-time-picker')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#tp-trigger-tab-anchor'),
+      open: root.querySelector('[part="dropdown"]')!.classList.contains('open'),
+      value: document.querySelector('#tp-trigger-tab-fixture oas-time-picker')!.getAttribute('value'),
+    }
+  })
+  expect(r.open, 'trigger 上 Tab 面板收起').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素').toBe(true)
+  expect(r.value, '未编辑时值不变').toBe('09:05:30')
+})

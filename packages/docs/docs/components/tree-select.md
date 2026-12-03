@@ -364,6 +364,9 @@ onMounted(() => {
   })
   tsOpen?.addEventListener('oas-open-change', (e) => {
     tsOpenOut.textContent = `oas-open-change: ${e.detail.open}`
+    // 受控仲裁：跟随事件回写 open（宿主不回写则面板保持开——Tab/Esc/外点的收起请求都不生效，
+    // 且展开态 Tab 的焦点会被拉回触发器原地循环）
+    tsOpen?.setAttribute('open', e.detail.open ? '' : 'false')
   })
 
   // 面板 loading demo：外部切换 loading 属性
@@ -567,3 +570,7 @@ onMounted(() => {
 | --- | --- |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
+
+#### 键盘
+
+键盘：Enter / Space / ↓ / ↑ 展开面板，↑ / ↓ 移动高亮、Enter / Space 选中 / 勾选、→ / ← 展开收起、Esc 关闭并还焦触发器；多选尾部 Backspace 删末项。展开态 Tab（含 Shift+Tab）先收面板再放行原生顺序导航（不拦截），非受控下焦点落在面板外下一可聚焦元素；filterable 展开态焦点在搜索框，面板容器（展开按钮 / 虚拟列表视口 / header-footer 插槽内容）上同规——Tab 先收面板并把焦点还给触发器（搜索框 IME 组合期交还输入法）。受控 open 时面板收起依赖宿主响应 oas-open-change（与 Esc / 外点同口径）；宿主不回写 open 时焦点会被拉回触发器并循环，务必响应事件回写（见上方受控开合示例）。

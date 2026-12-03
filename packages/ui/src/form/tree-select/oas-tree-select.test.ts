@@ -536,6 +536,98 @@ describe('OASTreeSelect 受控开合（open / oas-open-change）', () => {
   })
 })
 
+describe('OASTreeSelect 打开态 Tab 契约', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('展开态 trigger 上 Tab：先收面板且不拦截 Tab（原生顺序导航放行）', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
+  })
+
+  it('关闭态 trigger 上 Tab：无面板可收，幂等放行不派发 open-change', () => {
+    const el = mount()
+    let opened = 0
+    el.addEventListener('oas-open-change', () => opened++)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(opened, '关闭态 Tab 不产生开合事件').toBe(0)
+  })
+
+  it('filterable 搜索框上 Tab：收面板还焦 trigger 且不拦截；IME 组合期交还输入法', () => {
+    const el = mount({ filterable: '' })
+    trigger(el).click()
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    expect(el.shadowRoot!.activeElement, '展开后焦点在搜索框').toBe(search)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    search.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '搜索框随面板 display:none 隐藏，Tab 前先收面板').toBe('false')
+    expect(
+      el.shadowRoot!.activeElement,
+      '焦点还到 trigger（不还焦则以 display:none 内节点为起点算目标会落 body）',
+    ).toBe(trigger(el))
+    // IME 组合期：Tab 交还输入法（不收面板、不移焦点）
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    })
+    el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!.dispatchEvent(composing)
+    expect(trigger(el).getAttribute('aria-expanded'), 'IME 组合期不收面板').toBe('true')
+    expect(el.shadowRoot!.activeElement, 'IME 组合期不移焦点').toBe(
+      el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]'),
+    )
+  })
+
+  it('面板内可聚焦元素（可展开节点 .toggle button）上 Tab：收面板还焦 trigger 且不拦截', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    // 面板内 Tab 序真实成员：可展开节点的展开按钮（未设 tabindex=-1，叶子才设）——
+    // 焦点落在面板内任意元素上 Tab，不得悬空（面板收起 + 焦点回 trigger）
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('.node .toggle:not(.leaf)')!
+    expect(toggle, '可展开节点 toggle 按钮在面板 Tab 序内').toBeTruthy()
+    toggle.focus()
+    expect(el.shadowRoot!.activeElement, '前置：焦点已落在面板内元素').toBe(toggle)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    toggle.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板内元素 Tab：先收面板').toBe('false')
+    expect(el.shadowRoot!.activeElement, '焦点还到 trigger').toBe(trigger(el))
+  })
+
+  it('virtual 模式 vlist 视口（tabindex=0）上 Tab：收面板还焦 trigger 且不拦截', () => {
+    const el = mount({ virtual: '' })
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
+    const viewport = vlist.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    expect(viewport.getAttribute('tabindex'), '视口默认可 Tab 聚焦（scrollable-region-focusable）').toBe('0')
+    viewport.focus()
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true })
+    viewport.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '视口上 Tab：先收面板').toBe('false')
+    expect(el.shadowRoot!.activeElement, '焦点还到 trigger').toBe(trigger(el))
+  })
+})
+
 describe('OASTreeSelect 展开行为（default-expand-all / expand-trigger / tree-lines）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

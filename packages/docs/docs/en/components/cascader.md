@@ -440,3 +440,7 @@ On touch screens (coarse pointer) or narrow viewports (<768px), the multi-level 
 | `--oas-cascader-dropdown-height` | `240px` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
+
+#### Keyboard
+
+Keyboard: Enter / Space / ↓ / ↑ opens the panel, → drills down, ← goes back (← on the first column closes), ↑ / ↓ move the highlight within a column, Enter (plus Space in multiple mode) selects / checks; Esc closes the panel and returns focus to the trigger. While open, Tab (incl. Shift+Tab) closes the panel first, then hands off to sequential navigation (not intercepted), so focus lands on the next focusable element outside the panel; the behavior depends on where focus sits: on the filterable search box or the panel container it closes the panel and returns focus to the trigger (during IME composition Tab is handed back to the input method); on the trigger (including the clear button and chip remove buttons) it only closes the panel, leaving focus in place as native navigation proceeds. Closing the panel via Tab dispatches `oas-open-change` — the cascader's open attribute is written back by the component (see the controlled open/close section above), same as Esc / outside click.

@@ -660,3 +660,58 @@ test('color-picker 触屏：面板内 hue tap 不关且可调，外部非交互�
     await ctx.close()
   }
 })
+
+// Phase 1 实测记录（本族 Tab 契约经实测定性为「不套收面板契约」，本用例固化不可丢失的无障碍能力）：
+// color-picker 面板 role=dialog，RGB 数字/hex 输入与渐变/色域滑杆是键盘选色的主通道，
+// 现设计「trigger 上 Tab 进入面板控件」（文档键盘表明示「面板内输入框聚焦时 Esc 关闭」）。
+// 面板无 Tab 替代路径——若统一「Tab 收面板」契约将令整个面板键盘不可达（明显破坏设计），
+// 本用例失败即提示勿裸改；定夺结论落地时同步改写。
+test('color-picker 面板键盘通道在位：trigger Tab 入面板控件、输入框聚焦 Esc 关闭', async ({ page }) => {
+  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'cp-kbd-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-color-picker')
+    el.id = 'cp-kbd-target'
+    el.setAttribute('value', '#0b6cff')
+    fixture.append(el)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#cp-kbd-fixture oas-color-picker')
+  const host = page.locator('#cp-kbd-fixture oas-color-picker')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#cp-kbd-fixture oas-color-picker')!
+        .shadowRoot!.querySelector('[part="panel"]')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  // 当前设计：trigger 上 Tab 进入面板（预设色块在前），面板保持打开
+  await page.keyboard.press('Tab')
+  const afterTab = await page.evaluate(() => {
+    const root = document.querySelector('#cp-kbd-fixture oas-color-picker')!.shadowRoot!
+    let n = document.activeElement
+    while (n && n.shadowRoot && n.shadowRoot.activeElement) n = n.shadowRoot.activeElement
+    return {
+      part: n?.getAttribute('part') ?? '',
+      open: root.querySelector('[part="panel"]')!.classList.contains('open'),
+    }
+  })
+  expect(afterTab.part, 'Tab 落在面板内预设色块（面板键盘可达）').toBe('preset')
+  expect(afterTab.open, '当前设计：Tab 入面板不收面板').toBe(true)
+  // hex 输入可聚焦 + Esc 关闭（面板内 Esc 通道，真实键盘）
+  await host.locator('[part="hex-input"]').focus()
+  await host.locator('[part="hex-input"]').press('Escape')
+  const escResult = await page.evaluate(() =>
+    document
+      .querySelector('#cp-kbd-fixture oas-color-picker')!
+      .shadowRoot!.querySelector('[part="panel"]')!
+      .classList.contains('open'),
+  )
+  expect(escResult, '面板内输入框 Esc 关闭面板').toBe(false)
+})

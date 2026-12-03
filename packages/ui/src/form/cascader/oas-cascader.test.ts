@@ -723,6 +723,78 @@ describe('OASCascader 键盘', () => {
   })
 })
 
+describe('OASCascader 打开态 Tab 契约', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('展开态面板容器上 Tab：先收面板并还焦 trigger，不拦截 Tab（原生顺序导航放行）', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(el.hasAttribute('open'), '点击展开面板').toBe(true)
+    const dd = dropdown(el)
+    dd.focus()
+    expect(el.shadowRoot!.activeElement, '展开后焦点在面板容器（tabindex=-1）').toBe(dd)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    dd.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(el.hasAttribute('open'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(
+      el.shadowRoot!.activeElement,
+      '焦点还到 trigger（不还焦则以 display:none 内节点为起点算目标会落 body）',
+    ).toBe(trigger(el))
+  })
+
+  it('关闭态 trigger 上 Tab：无面板可收，幂等放行不派发 open-change', () => {
+    const el = mount()
+    let opened = 0
+    el.addEventListener('oas-open-change', () => opened++)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(opened, '关闭态 Tab 不产生开合事件').toBe(0)
+  })
+
+  it('展开态 trigger 上 Tab：同样先收面板再放行（清空钮/chip 早退豁免不适用于 Tab）', () => {
+    const el = mount({ multiple: '', value: JSON.stringify([['zj']]) })
+    trigger(el).click()
+    expect(el.hasAttribute('open')).toBe(true)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(el.hasAttribute('open'), 'trigger 上 Tab 先收面板').toBe(false)
+  })
+
+  it('filterable 搜索框上 Tab：收面板还焦 trigger 且不拦截；IME 组合期交还输入法', () => {
+    const el = mount({ filterable: '' })
+    trigger(el).click()
+    const search = searchInput(el)
+    expect(el.shadowRoot!.activeElement, '展开后焦点在搜索框').toBe(search)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    search.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截').toBe(false)
+    expect(el.hasAttribute('open'), '搜索框随面板 display:none 隐藏，Tab 前先收面板').toBe(false)
+    expect(el.shadowRoot!.activeElement, '焦点还到 trigger').toBe(trigger(el))
+    // IME 组合期：Tab 交还输入法（不收面板、不移焦点）
+    trigger(el).click()
+    expect(el.hasAttribute('open')).toBe(true)
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    })
+    searchInput(el).dispatchEvent(composing)
+    expect(el.hasAttribute('open'), 'IME 组合期不收面板').toBe(true)
+    expect(el.shadowRoot!.activeElement, 'IME 组合期不移焦点').toBe(searchInput(el))
+  })
+})
+
 describe('OASCascader focus 委托', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
