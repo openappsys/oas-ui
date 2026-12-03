@@ -423,11 +423,13 @@ export class OASDropdown extends OASElement {
         if (closeOnClick) this.writeOpenAttr(false)
         return
       }
-      // 选中项：同步 menu 已按形态写回的 value（select 事件派发前 menu 属性已更新，同步可读）
+      // 选中项（非 action 无 value 的防御形态恢复旧 no-op：不写回不派发不关闭）
+      if (detail.value === undefined) return
+      // 同步 menu 已按形态写回的 value（select 事件派发前 menu 属性已更新，同步可读）
       const menuValue = this.menuEl?.getAttribute('value')
       if (menuValue == null) return // ?. 链在 menuEl 缺失时为 undefined：防御性兜底（select 分支必已写回）
       this.setAttribute('value', menuValue)
-      this.emit('select', { value: detail?.value })
+      this.emit('select', { value: detail.value })
       if (closeOnClick) this.writeOpenAttr(false)
     })
   }
