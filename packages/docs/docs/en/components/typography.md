@@ -189,7 +189,7 @@ List/table blocks use unwrapped projection: the default slot is attached directl
   <div style="width: 100%">
     <oas-text tag="table">
       <thead>
-        <tr><th>Component</th><th>Category</th><th>Status</th></tr>
+        <tr><th scope="col">Component</th><th scope="col">Category</th><th scope="col">Status</th></tr>
       </thead>
       <tbody>
         <tr><td>oas-collapse</td><td>Data display</td><td>Stable</td></tr>
