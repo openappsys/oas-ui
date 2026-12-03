@@ -356,4 +356,4 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 
-Keyboard: `Enter` / focus to open, `↑`/`↓` to move the highlight, `Enter` to select, `Esc` to close and revert.
+Keyboard: `Enter` / focus to open, `↑`/`↓` to move the highlight, `Enter` to select, `Esc` to close and revert. `Tab` (incl. `Shift+Tab`) while open closes the panel first, then hands off to sequential navigation so focus lands on the next focusable element outside the panel; during IME composition Tab is handed back to the input method without closing the panel.
