@@ -304,7 +304,12 @@ description: 基础按钮组件，原生 <button> 增强。
 > 桥接机制说明（边界两条）：① 桥接靠点击期临时注入的原生代理 submitter——表单 `submit` 事件的 `submitter` 是该代理而非 `oas-button`（代理带 `data-oas-form-proxy` 可辨识）；监听表单区域 click 委托的宿主会同时看到宿主的合成 click 与代理的原生 click 两次冒泡。② `html-type="submit"` 在 `oas-form` 内无效：`oas-form` 的真 `<form>` 在 shadow 内，light DOM 代理找不到祖先表单——`oas-form` 场景请用 `oas-form` 的 `submit()` 方法 / `oas-submit` 事件。
 
 <DemoBlock title="原生表单提交（html-type / form 属性组）">
-  <form id="btn-native-form" style="display: flex; flex-wrap: wrap; gap: var(--oas-space-3); align-items: flex-end">
+  <!-- W9（WCAG 1.3.1 地标命名）：裸 <form> 产生未命名 form 地标，补可访问名 -->
+  <form
+    id="btn-native-form"
+    aria-label="原生表单提交示例"
+    style="display: flex; flex-wrap: wrap; gap: var(--oas-space-3); align-items: flex-end"
+  >
     <oas-input name="username" label="用户名" value="OAS-UI"></oas-input>
     <oas-input name="email" label="邮箱" value="hello@example.com"></oas-input>
     <oas-space>

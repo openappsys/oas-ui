@@ -217,7 +217,7 @@ readonly 下面板可展开浏览，点选 / 此刻 / 预设 / 清除 / 手输�
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 
-键盘：`Enter` / `↓` 展开，`↑`/`↓` 调整当前列，`Home`/`End` 跳首末，`←`/`→` 切换列，`Enter` 确认，`Esc` 取消。展开态面板内 `Tab`（含 `Shift+Tab`）确认提交并收面板（与外点关闭同口径，`Esc` 才是取消），焦点还给触发器后顺序导航继续；触发器输入框上 `Tab` 先提交手输值（非法输入回退显示、不派发 `oas-change`）再收面板；`readonly` 下 `Tab` 只收面板不提交。
+键盘：`Enter` / `↓` 展开，`↑`/`↓` 调整当前列，`Home`/`End` 跳首末，`←`/`→` 切换列，`Enter` 确认，`Esc` 取消。展开态面板内 `Tab`（含 `Shift+Tab`）确认提交并收面板（与外点关闭同口径，`Esc` 才是取消），焦点还给触发器后顺序导航继续；触发器输入框上 `Tab` 先提交手输值（非法输入回退显示、不派发 `oas-change`）再收面板；`readonly` 下 `Tab` 只收面板不提交。焦点不在组件内时（宿主编程展开、焦点被移走）按 `Tab` 先收面板再继续导航（面板内未确认的调整不提交）。
 
 <script setup>
 import { onMounted } from 'vue'

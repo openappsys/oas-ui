@@ -1,7 +1,7 @@
 <template>
   <div class="token-showcase">
     <section class="ts-block">
-      <h3 class="ts-title">{{ isEn ? 'Semantic colors' : '语义色板' }}</h3>
+      <h2 class="ts-title">{{ isEn ? 'Semantic colors' : '语义色板' }}</h2>
       <p class="ts-desc">
         {{
           isEn
@@ -19,7 +19,7 @@
     </section>
 
     <section class="ts-block">
-      <h3 class="ts-title">{{ isEn ? 'Type scale' : '字号阶梯' }}</h3>
+      <h2 class="ts-title">{{ isEn ? 'Type scale' : '字号阶梯' }}</h2>
       <div class="ts-type">
         <div
           v-for="t in typeTokens"
@@ -34,7 +34,7 @@
     </section>
 
     <section class="ts-block">
-      <h3 class="ts-title">{{ isEn ? 'Spacing · radius · control height' : '间距 · 圆角 · 控件高度' }}</h3>
+      <h2 class="ts-title">{{ isEn ? 'Spacing · radius · control height' : '间距 · 圆角 · 控件高度' }}</h2>
       <div class="ts-rows">
         <div class="ts-sub-label">{{ isEn ? 'Spacing (4px base)' : '间距（4px 基准）' }}</div>
         <div class="ts-space-row">
@@ -72,7 +72,7 @@
     </section>
 
     <section class="ts-block">
-      <h3 class="ts-title">{{ isEn ? 'Try it live' : '实时换肤' }}</h3>
+      <h2 class="ts-title">{{ isEn ? 'Try it live' : '实时换肤' }}</h2>
       <p class="ts-desc">
         {{
           isEn
@@ -155,7 +155,7 @@
     </section>
 
     <section class="ts-block">
-      <h3 class="ts-title">{{ isEn ? 'Custom theme in code' : '代码自定义主题' }}</h3>
+      <h2 class="ts-title">{{ isEn ? 'Custom theme in code' : '代码自定义主题' }}</h2>
       <!-- 代码块用自有组件 oas-code（应用尽用）：自研高亮 + copyable 复制钮 -->
       <oas-code class="ts-code" :code="codeSnippet" language="css" copyable />
     </section>
@@ -319,8 +319,15 @@ const codeSnippet = computed(() =>
   border-radius: var(--oas-radius-lg);
   background: var(--oas-color-bg);
 }
+/* 小节标题 h2（原 h3，W3 标题跳级修复：组件 5 个 h3 紧跟页面 h1 构成 h1→h3 跳级）。
+   组件渲染在 .vp-doc 内，vp-doc 对 h2 附加的 border-top 分隔线 / padding-top / 更紧的
+   letter-spacing / line-height / margin 会泄漏进来——本规则逐项钉回 h3 时代的取值，改标签零视觉变化 */
 .ts-title {
   margin: 0 0 var(--oas-space-2);
+  padding-top: 0;
+  border-top: none;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
   font-size: var(--oas-font-size-lg);
   font-weight: 600;
   color: var(--oas-color-text-primary);

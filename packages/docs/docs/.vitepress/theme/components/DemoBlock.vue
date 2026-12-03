@@ -4,7 +4,15 @@
     <!-- 切换/复制钮用自有组件 oas-button（应用尽用复审）；fallback.css 已补 oas-button 未升级壳。
          契约：chrome 按钮（toggle/copy）在卡片 header/footer 插槽，demo 内容按钮必在 .demo-block__body 内——
          测试取 demo 内容按钮必须显式作用域 .demo-block__body，不得靠 DOM 序 first-match（run 2082 教训） -->
-    <oas-button slot="extra" class="demo-block__toggle" size="small" :aria-expanded="show" @click="toggle">
+    <oas-button
+      ref="toggleBtn"
+      slot="extra"
+      class="demo-block__toggle"
+      size="small"
+      :aria-expanded="show"
+      :aria-label="toggleLabel"
+      @click="toggle"
+    >
       {{ show ? labels.hide : labels.show }}
     </oas-button>
     <div ref="bodyEl" class="demo-block__body"><slot /></div>
@@ -18,13 +26,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useData } from 'vitepress'
 
 // source：构建期由 .vitepress/demo-block-source.ts 注入的 md 插槽原文（base64），展示代码的真源
 const props = defineProps<{ title?: string; script?: string; source?: string }>()
 const show = ref(false)
 const bodyEl = ref<HTMLElement | null>(null)
+/** 折叠钮（oas-button 宿主）：切换后手动 requestUpdate 重转发 aria-label 到内部原生按钮 */
+const toggleBtn = ref<(HTMLElement & { requestUpdate?: () => void }) | null>(null)
 const templateCode = ref('')
 const scriptCode = ref('')
 
@@ -33,6 +43,15 @@ const { lang } = useData()
 const labels = computed(() =>
   lang.value.startsWith('en') ? { show: 'Show code', hide: 'Hide code' } : { show: '查看代码', hide: '收起代码' },
 )
+
+// W7（WCAG 2.4.4）：同页几十个折叠钮的可访问名全是「查看代码/收起代码」，读屏按钮列表
+// 无法区分归属——aria-label 以 demo 标题为前缀（zh「{title}：查看代码」/ en "{title}: Show code"）。
+// 可见文案不变；label-in-name（2.5.3）满足：可访问名完整包含可见文本。
+const toggleLabel = computed(() => {
+  const text = show.value ? labels.value.hide : labels.value.show
+  const sep = lang.value.startsWith('en') ? ': ' : '：'
+  return props.title ? `${props.title}${sep}${text}` : text
+})
 
 /** 把浏览器序列化的单行 HTML 格式化为换行缩进（便于阅读；空元素 <x></x> 保持一行） */
 function formatHtml(html: string): string {
@@ -83,6 +102,10 @@ onMounted(() => {
 
 function toggle(): void {
   show.value = !show.value
+  // aria-label 不在 oas-button 的 observedAttributes：Vue 对宿主属性的变化不会触发其
+  // attributeChangedCallback → update()（aria-label → 内部原生按钮的转发发生在 update 里），
+  // 等 Vue patch 落盘后手动 requestUpdate，保证展开/收起切换后内部按钮的可访问名同步翻转
+  void nextTick(() => toggleBtn.value?.requestUpdate?.())
 }
 </script>
 
