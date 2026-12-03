@@ -16,17 +16,19 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="可排序列">
   <div style="width: 100%">
-    <oas-table columns='[{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"email","title":"邮箱"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"},{"name":"周八","age":27,"city":"成都","email":"zhouba@example.com","position":"运营专员"},{"name":"吴九","age":41,"city":"武汉","email":"wujiu@example.com","position":"技术总监"},{"name":"郑十","age":24,"city":"南京","email":"zhengshi@example.com","position":"实习生"},{"name":"冯十一","age":38,"city":"西安","email":"fengshiyi@example.com","position":"架构师"},{"name":"陈十二","age":29,"city":"苏州","email":"chenshier@example.com","position":"数据分析师"},{"name":"褚十三","age":33,"city":"天津","email":"chushisan@example.com","position":"项目经理"},{"name":"卫十四","age":26,"city":"重庆","email":"weishisi@example.com","position":"运维工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="可排序列表格示例" columns='[{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"email","title":"邮箱"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"},{"name":"周八","age":27,"city":"成都","email":"zhouba@example.com","position":"运营专员"},{"name":"吴九","age":41,"city":"武汉","email":"wujiu@example.com","position":"技术总监"},{"name":"郑十","age":24,"city":"南京","email":"zhengshi@example.com","position":"实习生"},{"name":"冯十一","age":38,"city":"西安","email":"fengshiyi@example.com","position":"架构师"},{"name":"陈十二","age":29,"city":"苏州","email":"chenshier@example.com","position":"数据分析师"},{"name":"褚十三","age":33,"city":"天津","email":"chushisan@example.com","position":"项目经理"},{"name":"卫十四","age":26,"city":"重庆","email":"weishisi@example.com","position":"运维工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
 点击可排列表头在升序 / 降序 / 取消之间循环。排序控件**键盘可达**：Tab 聚焦表头排序按钮后按 Enter / Space 激活（行为与点击一致，激活后焦点保持在按钮上可连续切换）；表头同步 `aria-sort`（ascending / descending / none）供读屏播报当前排序方向，方向字形（↑ / ↓ / ↕）对读屏隐藏（列名不会被读成「姓名 ↑」）。
 
+表格支持 `aria-label` 命名与 `scope` 列头关联（WCAG 1.3.1）：宿主 `aria-label` 由组件转发为 shadow 内 `<table>` 的可访问名（本页各 demo 表格均带语义化 `aria-label`）；文档站 markdown 表格的表头单元格由渲染管线统一补 `scope="col"`。
+
 ## 子元素声明式通道
 
 <DemoBlock title="用 <oas-table-column> 声明列">
   <div style="width: 100%">
-    <oas-table row-key="name" data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"}]'>
+    <oas-table aria-label="子元素声明列示例" row-key="name" data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"}]'>
       <oas-table-column data-key="name" title="姓名" sortable></oas-table-column>
       <oas-table-column data-key="age" title="年龄" sortable></oas-table-column>
       <oas-table-column data-key="city" title="城市"></oas-table-column>
@@ -36,7 +38,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="嵌套子列表达多级表头">
   <div style="width: 100%">
-    <oas-table row-key="id" data='[{"id":1,"name":"张三","age":28,"city":"北京","score":92},{"id":2,"name":"李四","age":32,"city":"上海","score":85}]'>
+    <oas-table aria-label="嵌套子列多级表头示例" row-key="id" data='[{"id":1,"name":"张三","age":28,"city":"北京","score":92},{"id":2,"name":"李四","age":32,"city":"上海","score":85}]'>
       <oas-table-column data-key="base" title="基础信息">
         <oas-table-column data-key="name" title="姓名" sortable></oas-table-column>
         <oas-table-column data-key="age" title="年龄" sortable></oas-table-column>
@@ -49,7 +51,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="单元格模板 cellTemplate（插值 row.字段）">
   <div style="width: 100%">
-    <oas-table id="cell-tpl-table" row-key="id" data='[{"id":1,"name":"张三","price":128,"city":"北京"},{"id":2,"name":"李四","price":256,"city":"上海"}]'></oas-table>
+    <oas-table aria-label="单元格模板示例" id="cell-tpl-table" row-key="id" data='[{"id":1,"name":"张三","price":128,"city":"北京"},{"id":2,"name":"李四","price":256,"city":"上海"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -61,9 +63,9 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="size：small / medium（默认）/ large">
   <div style="width: 100%; display: flex; flex-direction: column; gap: 16px">
-    <oas-table size="small" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
-    <oas-table columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
-    <oas-table size="large" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="小尺寸表格示例" size="small" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="默认尺寸表格示例" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="大尺寸表格示例" size="large" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -73,7 +75,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="对齐与宽度">
   <div style="width: 100%">
-    <oas-table header-align="follow" columns='[{"key":"name","title":"姓名","width":"140px"},{"key":"age","title":"年龄","align":"center"},{"key":"city","title":"城市","align":"right"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="列对齐与宽度示例" header-align="follow" columns='[{"key":"name","title":"姓名","width":"140px"},{"key":"age","title":"年龄","align":"center"},{"key":"city","title":"城市","align":"right"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -83,7 +85,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="初始排序与选中">
   <div style="width: 100%">
-    <oas-table columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"},{"name":"周八","age":27,"city":"成都","position":"运营专员"},{"name":"吴九","age":41,"city":"武汉","position":"技术总监"},{"name":"郑十","age":24,"city":"南京","position":"实习生"},{"name":"冯十一","age":38,"city":"西安","position":"架构师"},{"name":"陈十二","age":29,"city":"苏州","position":"数据分析师"},{"name":"褚十三","age":33,"city":"天津","position":"项目经理"},{"name":"卫十四","age":26,"city":"重庆","position":"运维工程师"}]' sort-key="age" sort-order="desc" selected="吴九" row-key="name"></oas-table>
+    <oas-table aria-label="初始排序与选中示例" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"},{"name":"周八","age":27,"city":"成都","position":"运营专员"},{"name":"吴九","age":41,"city":"武汉","position":"技术总监"},{"name":"郑十","age":24,"city":"南京","position":"实习生"},{"name":"冯十一","age":38,"city":"西安","position":"架构师"},{"name":"陈十二","age":29,"city":"苏州","position":"数据分析师"},{"name":"褚十三","age":33,"city":"天津","position":"项目经理"},{"name":"卫十四","age":26,"city":"重庆","position":"运维工程师"}]' sort-key="age" sort-order="desc" selected="吴九" row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -93,7 +95,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="行多选（checkable）">
   <div style="width: 100%">
-    <oas-table checkable columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"},{"name":"周八","age":27,"city":"成都","position":"运营专员"},{"name":"吴九","age":41,"city":"武汉","position":"技术总监"},{"name":"郑十","age":24,"city":"南京","position":"实习生"},{"name":"冯十一","age":38,"city":"西安","position":"架构师"},{"name":"陈十二","age":29,"city":"苏州","position":"数据分析师"},{"name":"褚十三","age":33,"city":"天津","position":"项目经理"},{"name":"卫十四","age":26,"city":"重庆","position":"运维工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="行多选表格示例" checkable columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"},{"name":"周八","age":27,"city":"成都","position":"运营专员"},{"name":"吴九","age":41,"city":"武汉","position":"技术总监"},{"name":"郑十","age":24,"city":"南京","position":"实习生"},{"name":"冯十一","age":38,"city":"西安","position":"架构师"},{"name":"陈十二","age":29,"city":"苏州","position":"数据分析师"},{"name":"褚十三","age":33,"city":"天津","position":"项目经理"},{"name":"卫十四","age":26,"city":"重庆","position":"运维工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -105,7 +107,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="行单选（radio 互斥）">
   <div style="width: 100%">
-    <oas-table id="table-radio" checkable="radio" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="行单选表格示例" id="table-radio" checkable="radio" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       当前选中：<span id="table-radio-selected">无</span>
     </p>
@@ -118,7 +120,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="row-class：按行数据返回 class">
   <div style="width: 100%">
-    <oas-table id="table-row-class" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"status","title":"状态"}]' data='[{"name":"张三","age":30,"status":"在职"},{"name":"李四","age":25,"status":"在职"},{"name":"王五","age":41,"status":"超标"},{"name":"赵六","age":28,"status":"停用"}]' row-key="name"></oas-table>
+    <oas-table aria-label="行自定义样式示例" id="table-row-class" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"status","title":"状态"}]' data='[{"name":"张三","age":30,"status":"在职"},{"name":"李四","age":25,"status":"在职"},{"name":"王五","age":41,"status":"超标"},{"name":"赵六","age":28,"status":"停用"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       停用行灰化、超标行警色：由 row-class 返回的 class 驱动。
     </p>
@@ -143,7 +145,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="表格 + 分页">
   <oas-space direction="vertical" size="small" style="width: 100%">
-    <oas-table id="table-paged" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"email","title":"邮箱"},{"key":"position","title":"职位"}]' data="[]"></oas-table>
+    <oas-table aria-label="表格分页示例" id="table-paged" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"email","title":"邮箱"},{"key":"position","title":"职位"}]' data="[]"></oas-table>
     <oas-pagination id="table-pager" total="12" page-size="5" current="1"></oas-pagination>
   </oas-space>
 </DemoBlock>
@@ -154,13 +156,13 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="左侧固定列">
   <div style="width: 100%">
-    <oas-table columns='[{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","width":"120px"}]' data='[{"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="左侧固定列示例" columns='[{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","width":"120px"}]' data='[{"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
 <DemoBlock title="左右固定列 + 表头吸顶">
   <div style="width: 100%; max-width: 680px">
-    <oas-table height="240" row-height="40" columns='[{"key":"id","title":"ID","fixed":"left","width":"60px"},{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","fixed":"right","width":"120px"}]' data='[{"id":1,"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"id":2,"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"id":3,"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"id":4,"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"id":5,"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"},{"id":6,"name":"周八","age":27,"city":"成都","email":"zhouba@example.com","position":"运营专员"},{"id":7,"name":"吴九","age":41,"city":"武汉","email":"wujiu@example.com","position":"技术总监"},{"id":8,"name":"郑十","age":24,"city":"南京","email":"zhengshi@example.com","position":"实习生"}]' row-key="id"></oas-table>
+    <oas-table aria-label="左右固定列与表头吸顶示例" height="240" row-height="40" columns='[{"key":"id","title":"ID","fixed":"left","width":"60px"},{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","fixed":"right","width":"120px"}]' data='[{"id":1,"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"id":2,"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"id":3,"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"id":4,"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"id":5,"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"},{"id":6,"name":"周八","age":27,"city":"成都","email":"zhouba@example.com","position":"运营专员"},{"id":7,"name":"吴九","age":41,"city":"武汉","email":"wujiu@example.com","position":"技术总监"},{"id":8,"name":"郑十","age":24,"city":"南京","email":"zhengshi@example.com","position":"实习生"}]' row-key="id"></oas-table>
   </div>
 </DemoBlock>
 
@@ -170,7 +172,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="双击单元格编辑（含操作列）">
   <div style="width: 100%">
-    <oas-table id="table-edit" editable row-key="name" columns='[{"key":"name","title":"姓名","editable":true},{"key":"age","title":"年龄","editable":true,"width":"100px"},{"key":"city","title":"城市","editable":true},{"key":"position","title":"职位","editable":true,"editor":"select","editOptions":[{"label":"前端工程师","value":"frontend"},{"label":"后端工程师","value":"backend"},{"label":"产品经理","value":"pm"},{"label":"测试工程师","value":"qa"}]},{"key":"op","title":"操作","actions":true}]' data='[{"name":"张三","age":30,"city":"北京","position":"frontend"},{"name":"李四","age":25,"city":"上海","position":"backend"},{"name":"王五","age":35,"city":"深圳","position":"pm"},{"name":"赵六","age":28,"city":"杭州","position":"qa"}]'></oas-table>
+    <oas-table aria-label="双击单元格编辑示例" id="table-edit" editable row-key="name" columns='[{"key":"name","title":"姓名","editable":true},{"key":"age","title":"年龄","editable":true,"width":"100px"},{"key":"city","title":"城市","editable":true},{"key":"position","title":"职位","editable":true,"editor":"select","editOptions":[{"label":"前端工程师","value":"frontend"},{"label":"后端工程师","value":"backend"},{"label":"产品经理","value":"pm"},{"label":"测试工程师","value":"qa"}]},{"key":"op","title":"操作","actions":true}]' data='[{"name":"张三","age":30,"city":"北京","position":"frontend"},{"name":"李四","age":25,"city":"上海","position":"backend"},{"name":"王五","age":35,"city":"深圳","position":"pm"},{"name":"赵六","age":28,"city":"杭州","position":"qa"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       最近编辑：<span id="table-edit-feedback">—</span>
     </p>
@@ -190,7 +192,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 ### 组件编辑器（editComponent）
 
 <DemoBlock title="editComponent：任意组件作为单元格编辑器">
-  <oas-table id="table-edit-component" editable row-key="word" columns='[{"key":"word","title":"词条","editable":true,"editComponent":"oas-input"},{"key":"note","title":"备注","editable":true,"editComponent":"oas-textarea"}]' data='[{"word":"oas-ui","note":"Web Components 组件库"},{"word":"divider","note":"分隔线"}]'></oas-table>
+  <oas-table aria-label="组件编辑器示例" id="table-edit-component" editable row-key="word" columns='[{"key":"word","title":"词条","editable":true,"editComponent":"oas-input"},{"key":"note","title":"备注","editable":true,"editComponent":"oas-textarea"}]' data='[{"word":"oas-ui","note":"Web Components 组件库"},{"word":"divider","note":"分隔线"}]'></oas-table>
 </DemoBlock>
 
 `editComponent`（columns JSON 字段）指定**组件编辑器**（优先于 `editor`）：双击后挂载对应组件并注入当前值。组件契约（最小集）：值可读（`getFormValue()` → value property → value attribute 三级兜底——`getFormValue` 为库内组件的 form-associated 内部通道，宿主自定义组件实现 value property 或 value attribute 其一即可）、提交事件（`oas-change` 或原生 `change` 其一）、Esc 取消；多行编辑器（textarea 内核）Enter 让路换行，提交走失焦。库内 form 组件（oas-input / oas-textarea / oas-switch 等）天然满足，宿主自定义 WC 同样可用。注意：横向滚动触发列窗口变化时整表重渲染，进行中的编辑会被静默取消（不派 `oas-edit-cancel`）——浮层编辑器同样适用该语义。
@@ -198,7 +200,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 #### 浮层组件编辑器（oas-select / oas-date-picker）
 
 <DemoBlock title="浮层编辑器：下拉选择 + 日期选择">
-  <oas-table id="table-edit-overlay" editable row-key="name" columns='[{"key":"name","title":"成员","editable":true},{"key":"dept","title":"部门","editable":true,"editComponent":"oas-select","editOptions":[{"value":"fe","label":"前端部"},{"value":"be","label":"后端部"},{"value":"qa","label":"测试部"}]},{"key":"joined","title":"入职日期","editable":true,"editComponent":"oas-date-picker"}]' data='[{"name":"张三","dept":"fe","joined":"2026-03-15"},{"name":"李四","dept":"be","joined":"2025-11-02"}]'></oas-table>
+  <oas-table aria-label="浮层编辑器示例" id="table-edit-overlay" editable row-key="name" columns='[{"key":"name","title":"成员","editable":true},{"key":"dept","title":"部门","editable":true,"editComponent":"oas-select","editOptions":[{"value":"fe","label":"前端部"},{"value":"be","label":"后端部"},{"value":"qa","label":"测试部"}]},{"key":"joined","title":"入职日期","editable":true,"editComponent":"oas-date-picker"}]' data='[{"name":"张三","dept":"fe","joined":"2026-03-15"},{"name":"李四","dept":"be","joined":"2025-11-02"}]'></oas-table>
 </DemoBlock>
 
 浮层类组件（`editComponent: 'oas-select'` / `'oas-date-picker'`）自动走**浮层编辑器通道**，与非浮层组件通道的差异：
@@ -216,7 +218,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 <DemoBlock title="validate 拦截：金额为正数，失败保持编辑态 + 行内消息 + oas-edit-invalid 事件">
   <div style="width: 100%">
-    <oas-table id="table-edit-validate" editable row-key="item" style="width: 100%"></oas-table>
+    <oas-table aria-label="编辑校验拦截示例" id="table-edit-validate" editable row-key="item" style="width: 100%"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       校验拦截：<span id="table-edit-validate-feedback">—</span>
     </p>
@@ -245,7 +247,7 @@ table.addEventListener('oas-edit-invalid', (e) => {
 
 <DemoBlock title="rules：编码必填（提交拦截）+ 备注长度即时校验（change 触发）">
   <div style="width: 100%">
-    <oas-table id="table-edit-rules" editable row-key="item" style="width: 100%"></oas-table>
+    <oas-table aria-label="编辑规则校验示例" id="table-edit-rules" editable row-key="item" style="width: 100%"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       校验轨迹：<span id="table-edit-rules-feedback">—</span>
     </p>
@@ -313,7 +315,7 @@ table.structuralRenderers = {
 
 <DemoBlock title="审计记录器：编辑提交被记录，getCellHistory 查询旧值→新值">
   <div style="width: 100%">
-    <oas-table id="table-audit" editable row-key="item" style="width: 100%"></oas-table>
+    <oas-table aria-label="编辑审计记录示例" id="table-audit" editable row-key="item" style="width: 100%"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       审计：<span id="table-audit-feedback">—</span>
     </p>
@@ -333,7 +335,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="受控编辑（edit-controlled）">
   <div style="width: 100%">
-    <oas-table id="table-edit-controlled" editable edit-controlled row-key="name" columns='[{"key":"name","title":"姓名","editable":true},{"key":"age","title":"年龄","editable":true,"width":"100px"},{"key":"city","title":"城市","editable":true}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"}]'></oas-table>
+    <oas-table aria-label="受控编辑示例" id="table-edit-controlled" editable edit-controlled row-key="name" columns='[{"key":"name","title":"姓名","editable":true},{"key":"age","title":"年龄","editable":true,"width":"100px"},{"key":"city","title":"城市","editable":true}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       该表格为受控模式：组件提交时不自动回写 data，由宿主监听 oas-edit 后自行更新。
     </p>
@@ -346,7 +348,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="表头 + 前 N 行吸顶">
   <div style="width: 100%">
-    <oas-table height="280" row-height="40" sticky-rows="3" row-key="id" columns='[{"key":"id","title":"ID","fixed":"left","width":"60px"},{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","fixed":"right","width":"120px"}]' data='[{"id":1,"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"id":2,"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"id":3,"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"id":4,"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"id":5,"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"},{"id":6,"name":"周八","age":27,"city":"成都","email":"zhouba@example.com","position":"运营专员"},{"id":7,"name":"吴九","age":41,"city":"武汉","email":"wujiu@example.com","position":"技术总监"},{"id":8,"name":"郑十","age":24,"city":"南京","email":"zhengshi@example.com","position":"实习生"},{"id":9,"name":"冯十一","age":38,"city":"西安","email":"fengshiyi@example.com","position":"架构师"},{"id":10,"name":"陈十二","age":29,"city":"苏州","email":"chenshier@example.com","position":"数据分析师"},{"id":11,"name":"褚十三","age":33,"city":"天津","email":"chushisan@example.com","position":"项目经理"},{"id":12,"name":"卫十四","age":26,"city":"重庆","email":"weishisi@example.com","position":"运维工程师"}]'></oas-table>
+    <oas-table aria-label="表头吸顶与固定行示例" height="280" row-height="40" sticky-rows="3" row-key="id" columns='[{"key":"id","title":"ID","fixed":"left","width":"60px"},{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","fixed":"right","width":"120px"}]' data='[{"id":1,"name":"张三","age":30,"city":"北京","email":"zhangsan@example.com","position":"前端工程师"},{"id":2,"name":"李四","age":25,"city":"上海","email":"lisi@example.com","position":"产品经理"},{"id":3,"name":"王五","age":35,"city":"深圳","email":"wangwu@example.com","position":"后端工程师"},{"id":4,"name":"赵六","age":28,"city":"杭州","email":"zhaoliu@example.com","position":"UI 设计师"},{"id":5,"name":"孙七","age":32,"city":"广州","email":"sunqi@example.com","position":"测试工程师"},{"id":6,"name":"周八","age":27,"city":"成都","email":"zhouba@example.com","position":"运营专员"},{"id":7,"name":"吴九","age":41,"city":"武汉","email":"wujiu@example.com","position":"技术总监"},{"id":8,"name":"郑十","age":24,"city":"南京","email":"zhengshi@example.com","position":"实习生"},{"id":9,"name":"冯十一","age":38,"city":"西安","email":"fengshiyi@example.com","position":"架构师"},{"id":10,"name":"陈十二","age":29,"city":"苏州","email":"chenshier@example.com","position":"数据分析师"},{"id":11,"name":"褚十三","age":33,"city":"天津","email":"chushisan@example.com","position":"项目经理"},{"id":12,"name":"卫十四","age":26,"city":"重庆","email":"weishisi@example.com","position":"运维工程师"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -356,14 +358,14 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="万级数据虚拟滚动">
   <div style="width: 100%">
-    <oas-table id="table-virtual" height="360" row-height="40" columns='[{"key":"id","title":"ID","fixed":"left","width":"70px"},{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","sortable":true,"width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","fixed":"right","width":"120px"}]'></oas-table>
+    <oas-table aria-label="虚拟滚动示例" id="table-virtual" height="360" row-height="40" columns='[{"key":"id","title":"ID","fixed":"left","width":"70px"},{"key":"name","title":"姓名","fixed":"left","width":"120px"},{"key":"age","title":"年龄","sortable":true,"width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"},{"key":"position","title":"职位","fixed":"right","width":"120px"}]'></oas-table>
   </div>
 </DemoBlock>
 
 设置 `height` 开启虚拟滚动（搭配 `row-height` 定高），表格只渲染可见窗口内的行，配合固定列与排序/多选使用；滚动派发 `oas-scroll`。**打印视图**：浏览器打印 / 导出 PDF 时（`print` 媒体）组件自动感知并**全量渲染**——窗口外的行不在 DOM、CSS 无法唤回，进入打印/打印预览时 `matchMedia('print')` 触发重渲染把全部行铺进 DOM（打印几何同步生效：滚动限高解除、表头吸顶/固定列 sticky 复位、占位行不占纸面），退出打印后恢复窗口渲染。行形态与屏显一致（定高行的截断语义保留）。
 
 <DemoBlock title="column-virtual：宽表横向虚拟滚动">
-  <oas-table id="table-col-virtual" column-virtual height="300" checkable></oas-table>
+  <oas-table aria-label="列虚拟滚动示例" id="table-col-virtual" column-virtual height="300" checkable></oas-table>
 </DemoBlock>
 
 `column-virtual` 开启横向虚拟滚动（列窗口化）：非固定列只渲染可视窗口列，窗口外列以占位格 `colSpan` 归并（宽度由 `colgroup` 求和，`table-layout: fixed` 强制启用）——60 列宽表 DOM 里只有十几列。可与 `height` 行虚拟双开；固定列须两端布局且恒渲染。约束（告警降级）：多级表头 / span-method / 合计行不兼容；**server 分组与列虚拟兼容**——组行走同一列窗口序列（见「服务端分组」节），无需降级；建议全列显式 `width`（未设宽按预估 100px）。注意：横向滚动触发列窗口变化时整表重渲染，进行中的编辑会被静默取消。
@@ -372,7 +374,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="render-chunk：400 行分批渲染">
   <div style="width: 100%">
-    <oas-table id="table-chunk" render-chunk="100" row-key="id" columns='[{"key":"id","title":"ID","width":"80px"},{"key":"name","title":"姓名","width":"140px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"}]'></oas-table>
+    <oas-table aria-label="分批渲染示例" id="table-chunk" render-chunk="100" row-key="id" columns='[{"key":"id","title":"ID","width":"80px"},{"key":"name","title":"姓名","width":"140px"},{"key":"age","title":"年龄","width":"80px"},{"key":"city","title":"城市","width":"100px"},{"key":"email","title":"邮箱","width":"220px"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -414,7 +416,7 @@ table.addEventListener('oas-edit', (e) => {
 - **限制**：merge / span-method 虚拟模式下本就不生效（见「多行单元格」上方约束）；windowed 下 expand 行维持定高（auto-height 只作用数据行）；体积为注册型 L3——不 import 时默认 table 链仅亚 KB 判空钩子。
 
 <DemoBlock title="逐行动态行高（row-auto-height + wrap 列：长备注行自动撑高，滚动几何随测量收敛）">
-  <oas-table height="220" row-height="40" row-auto-height stripe style="width: 100%"
+  <oas-table aria-label="动态行高示例" height="220" row-height="40" row-auto-height stripe style="width: 100%"
     columns='[{"key":"name","title":"任务","width":"140px"},{"key":"note","title":"备注","wrap":true}]'
     data='[{"name":"需求评审","note":"短备注"},{"name":"视觉走查","note":"这是一段足够长的备注文本：走查覆盖了亮暗双主题下的对比度、焦点环可见性与密度档位切换，问题清单已同步到协作平台，等待设计侧确认后进入修复排期。"},{"name":"接口联调","note":"短"},{"name":"性能基线","note":"另一条长备注：本次采样了首屏可交互、长列表滚动帧率与内存占用三项指标，滚动帧率在低端机上稳定在 55fps 以上，达标。"},{"name":"回归测试","note":"短"}]'
     row-key="name"></oas-table>
@@ -424,13 +426,13 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="斑马纹（stripe）">
   <div style="width: 100%">
-    <oas-table stripe columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="斑马纹表格示例" stripe columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
 <DemoBlock title="完整边框（bordered）">
   <div style="width: 100%">
-    <oas-table bordered columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="完整边框表格示例" bordered columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -440,7 +442,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="合计行（summary）">
   <div style="width: 100%">
-    <oas-table summary='[{"key":"age","type":"sum","label":"合计"},{"key":"score","type":"avg"}]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"score","title":"分数"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"score":92,"city":"北京"},{"name":"李四","age":25,"score":88,"city":"上海"},{"name":"王五","age":35,"score":76,"city":"深圳"},{"name":"赵六","age":28,"score":95,"city":"杭州"}]' row-key="name"></oas-table>
+    <oas-table aria-label="合计行示例" summary='[{"key":"age","type":"sum","label":"合计"},{"key":"score","type":"avg"}]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"score","title":"分数"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"score":92,"city":"北京"},{"name":"李四","age":25,"score":88,"city":"上海"},{"name":"王五","age":35,"score":76,"city":"深圳"},{"name":"赵六","age":28,"score":95,"city":"杭州"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -452,8 +454,8 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="合计范围：all（默认）与 page 对比">
   <div style="width: 100%; display: flex; flex-direction: column; gap: 16px">
-    <oas-table pagination page-size="3" summary='[{"key":"age","type":"sum","label":"合计（all）"}]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"},{"name":"孙七","age":32,"city":"广州"},{"name":"周八","age":27,"city":"成都"}]' row-key="name"></oas-table>
-    <oas-table pagination page-size="3" summary-scope="page" summary='[{"key":"age","type":"sum","label":"小计（page）"}]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"},{"name":"孙七","age":32,"city":"广州"},{"name":"周八","age":27,"city":"成都"}]' row-key="name"></oas-table>
+    <oas-table aria-label="合计行示例（全量合计）" pagination page-size="3" summary='[{"key":"age","type":"sum","label":"合计（all）"}]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"},{"name":"孙七","age":32,"city":"广州"},{"name":"周八","age":27,"city":"成都"}]' row-key="name"></oas-table>
+    <oas-table aria-label="合计行示例（当前页小计）" pagination page-size="3" summary-scope="page" summary='[{"key":"age","type":"sum","label":"小计（page）"}]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"},{"name":"孙七","age":32,"city":"广州"},{"name":"周八","age":27,"city":"成都"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -465,7 +467,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="可展开行（expand 字段）">
   <div style="width: 100%">
-    <oas-table columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师","expand":"<div>更多信息：张三 负责前端架构与团队管理，2021 年入职。</div>"},{"name":"李四","age":25,"city":"上海","position":"产品经理","expand":"<div>更多信息：李四 主导产品规划与需求评审，2022 年入职。</div>"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="可展开行示例" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师","expand":"<div>更多信息：张三 负责前端架构与团队管理，2021 年入职。</div>"},{"name":"李四","age":25,"city":"上海","position":"产品经理","expand":"<div>更多信息：李四 主导产品规划与需求评审，2022 年入职。</div>"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -473,7 +475,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="受控展开（expanded 属性）">
   <div style="width: 100%">
-    <oas-table expanded="张三" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师","expand":"<div>更多信息：张三 负责前端架构与团队管理，2021 年入职。</div>"},{"name":"李四","age":25,"city":"上海","position":"产品经理"}]' row-key="name"></oas-table>
+    <oas-table aria-label="受控展开行示例" expanded="张三" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师","expand":"<div>更多信息：张三 负责前端架构与团队管理，2021 年入职。</div>"},{"name":"李四","age":25,"city":"上海","position":"产品经理"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -483,7 +485,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="树形数据（children）">
   <div style="width: 100%">
-    <oas-table columns='[{"key":"name","title":"部门 / 成员"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"研发部","age":"","city":"","children":[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"}]},{"name":"产品部","age":"","city":"","children":[{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]}]' row-key="name"></oas-table>
+    <oas-table aria-label="树形数据示例" columns='[{"key":"name","title":"部门 / 成员"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"研发部","age":"","city":"","children":[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"}]},{"name":"产品部","age":"","city":"","children":[{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -493,7 +495,7 @@ table.addEventListener('oas-edit', (e) => {
 
 <DemoBlock title="懒加载树：点击展开出现加载占位行，宿主按需取数回填子节点">
   <div style="width: 100%">
-    <oas-table id="table-tree-lazy" row-key="key"></oas-table>
+    <oas-table aria-label="懒加载树示例" id="table-tree-lazy" row-key="key"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       懒加载轨迹：<span id="table-tree-lazy-feedback">—</span>
     </p>
@@ -526,7 +528,7 @@ table.addEventListener('oas-expand', async (e) => {
 
 <DemoBlock title="加载态">
   <oas-space direction="vertical" size="small" style="width: 100%">
-    <oas-table id="table-loading" row-key="name" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]'></oas-table>
+    <oas-table aria-label="加载态示例" id="table-loading" row-key="name" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"},{"name":"孙七","age":32,"city":"广州","position":"测试工程师"}]'></oas-table>
     <oas-button type="primary" onclick="simulateTableLoading()">模拟加载 2 秒</oas-button>
   </oas-space>
 </DemoBlock>
@@ -537,19 +539,19 @@ table.addEventListener('oas-expand', async (e) => {
 
 <DemoBlock title="空数据">
   <div style="width: 100%">
-    <oas-table columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]' data="[]"></oas-table>
+    <oas-table aria-label="空数据示例" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]' data="[]"></oas-table>
   </div>
 </DemoBlock>
 
 <DemoBlock title="自定义空态文案">
   <div style="width: 100%">
-    <oas-table empty-text="暂无匹配数据" columns='[{"key":"name","title":"姓名"}]' data="[]"></oas-table>
+    <oas-table aria-label="自定义空态文案示例" empty-text="暂无匹配数据" columns='[{"key":"name","title":"姓名"}]' data="[]"></oas-table>
   </div>
 </DemoBlock>
 
 <DemoBlock title="空态富内容插槽（slot=&quot;empty&quot;）">
   <div style="width: 100%">
-    <oas-table id="table-empty-slot" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]' data="[]">
+    <oas-table aria-label="空态插槽示例" id="table-empty-slot" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]' data="[]">
       <div slot="empty" style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0">
         <oas-icon name="search" style="font-size: 28px; color: var(--oas-color-text-secondary)"></oas-icon>
         <span>暂无记录，点击按钮新增一条数据</span>
@@ -565,7 +567,7 @@ table.addEventListener('oas-expand', async (e) => {
 
 <DemoBlock title="列拖拽重排 + 列宽拖拽">
   <div style="width: 100%">
-    <oas-table id="table-col-setting" checkable row-key="name" columns='[{"key":"name","title":"姓名","width":"120px"},{"key":"age","title":"年龄","width":"90px"},{"key":"city","title":"城市","width":"100px"},{"key":"position","title":"职位","width":"120px"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]'></oas-table>
+    <oas-table aria-label="列拖拽重排与列宽调整示例" id="table-col-setting" checkable row-key="name" columns='[{"key":"name","title":"姓名","width":"120px"},{"key":"age","title":"年龄","width":"90px"},{"key":"city","title":"城市","width":"100px"},{"key":"position","title":"职位","width":"120px"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       拖拽表头可重排列顺序，拖表头右缘热区可调列宽。· 列顺序：<span id="table-col-order">原序</span> · 列宽：<span id="table-col-width">—</span>
     </p>
@@ -580,7 +582,7 @@ table.addEventListener('oas-expand', async (e) => {
       <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="col-toggle" data-key="city" checked> 城市</label>
       <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="col-toggle" data-key="position" checked> 职位</label>
     </div>
-    <oas-table id="table-col-hidden" row-key="name" column-keys='["name","age","city","position"]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]'></oas-table>
+    <oas-table aria-label="列显难示例" id="table-col-hidden" row-key="name" column-keys='["name","age","city","position"]' columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -592,7 +594,7 @@ table.addEventListener('oas-expand', async (e) => {
 
 <DemoBlock title="Shift 点击多列排序（multi-sort）">
   <div style="width: 100%">
-    <oas-table id="table-multi-sort" multi-sort='[{"key":"age","order":"asc"},{"key":"name","order":"asc"}]' row-key="name" columns='[{"key":"age","title":"年龄","sortable":true},{"key":"name","title":"姓名","sortable":true},{"key":"city","title":"城市","sortable":true}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":25,"city":"杭州"}]'></oas-table>
+    <oas-table aria-label="多列排序示例" id="table-multi-sort" multi-sort='[{"key":"age","order":"asc"},{"key":"name","order":"asc"}]' row-key="name" columns='[{"key":"age","title":"年龄","sortable":true},{"key":"name","title":"姓名","sortable":true},{"key":"city","title":"城市","sortable":true}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":25,"city":"杭州"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       初始 `multi-sort='[{"key":"age","order":"asc"},{"key":"name","order":"asc"}]'` 以 JSON 声明多列排序（表头序号 1、2 表示优先级）；按住 Shift 点击多个可排序列累积/切换/移除排序并写回 `multi-sort`，普通点击重置为单列。
     </p>
@@ -603,7 +605,7 @@ table.addEventListener('oas-expand', async (e) => {
 
 <DemoBlock title="sorter：姓名按拼音长度序，等级列按自定义优先级">
   <div style="width: 100%">
-    <oas-table id="table-sorter" row-key="id"></oas-table>
+    <oas-table aria-label="自定义排序器示例" id="table-sorter" row-key="id"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       点击「姓名」表头：按 <code>sorter</code>（字符串长度）排行——内建码点序对中文不构成拼音语义，语言感知排序走列级自定义比较器；点击「等级」表头：按 P0 &gt; P1 &gt; P2 &gt; P3 的业务优先级排（非字母序）。
     </p>
@@ -638,7 +640,7 @@ table.columns = [
 
 <DemoBlock title="序号列 + 省略号">
   <div style="width: 100%">
-    <oas-table row-key="name" columns='[{"key":"index","title":"#","serialNumber":true,"width":"60px"},{"key":"name","title":"姓名","width":"120px"},{"key":"desc","title":"简介","ellipsis":true},{"key":"city","title":"城市","width":"100px"}]' data='[{"name":"张三","city":"北京","desc":"三年前端开发经验，负责核心业务组件设计与性能优化，主导网关与监控平台重构"},{"name":"李四","city":"上海","desc":"聚焦产品规划与需求评审，推动跨团队协作"},{"name":"王五","city":"深圳","desc":"后端架构老兵，主攻高并发与微服务治理"}]'></oas-table>
+    <oas-table aria-label="序号列与文本省略示例" row-key="name" columns='[{"key":"index","title":"#","serialNumber":true,"width":"60px"},{"key":"name","title":"姓名","width":"120px"},{"key":"desc","title":"简介","ellipsis":true},{"key":"city","title":"城市","width":"100px"}]' data='[{"name":"张三","city":"北京","desc":"三年前端开发经验，负责核心业务组件设计与性能优化，主导网关与监控平台重构"},{"name":"李四","city":"上海","desc":"聚焦产品规划与需求评审，推动跨团队协作"},{"name":"王五","city":"深圳","desc":"后端架构老兵，主攻高并发与微服务治理"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -648,7 +650,7 @@ table.columns = [
 
 <DemoBlock title="多级表头（children）">
   <div style="width: 100%">
-    <oas-table row-key="id" columns='[{"key":"base","title":"基础信息","children":[{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true}]},{"key":"addr","title":"地址","children":[{"key":"city","title":"城市"},{"key":"street","title":"街道"}]},{"key":"score","title":"成绩","sortable":true}]' data='[{"id":1,"name":"张三","age":28,"city":"北京","street":"长安街","score":92},{"id":2,"name":"李四","age":32,"city":"上海","street":"南京路","score":85},{"id":3,"name":"王五","age":40,"city":"广州","street":"天河路","score":78}]'></oas-table>
+    <oas-table aria-label="多级表头示例" row-key="id" columns='[{"key":"base","title":"基础信息","children":[{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true}]},{"key":"addr","title":"地址","children":[{"key":"city","title":"城市"},{"key":"street","title":"街道"}]},{"key":"score","title":"成绩","sortable":true}]' data='[{"id":1,"name":"张三","age":28,"city":"北京","street":"长安街","score":92},{"id":2,"name":"李四","age":32,"city":"上海","street":"南京路","score":85},{"id":3,"name":"王五","age":40,"city":"广州","street":"天河路","score":78}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -658,7 +660,7 @@ table.columns = [
 
 <DemoBlock title="表格内置分页（pagination）">
   <div style="width: 100%">
-    <oas-table id="table-builtin-pager" pagination page-size="5" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"}]'></oas-table>
+    <oas-table aria-label="内置分页示例" id="table-builtin-pager" pagination page-size="5" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       设置 `pagination` 开启内置分页：顶层行先全局排序再切片，翻页/改页大小派发 `oas-page-change`。当前页：<span id="table-pager-page">1</span>
     </p>
@@ -669,7 +671,7 @@ table.columns = [
 
 <DemoBlock title="服务端分页（total + 受控 current，宿主换页数据）">
   <div style="width: 100%">
-    <oas-table id="table-total" pagination page-size="5" total="47" current="1" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]'></oas-table>
+    <oas-table aria-label="服务端分页示例" id="table-total" pagination page-size="5" total="47" current="1" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       设置 `total` 声明总行数：`data` 只放当前页切片（组件不再内部分页），翻页/改页大小派发 `oas-page-change` 由宿主拉取对应页数据（本 demo 用本地数据模拟服务端切片）。当前页：<span id="table-total-page">1</span> · 已加载页数据行数：<span id="table-total-rows">—</span>
     </p>
@@ -721,7 +723,7 @@ table.addEventListener('oas-expand', async (e) => {
 ```
 
 <DemoBlock title="windowed × 树形懒装载：三层组织树，子孙点击懒展开（宿主回填 + scrollToRow 锚定）">
-  <oas-table id="table-wintree" windowed row-key="name" height="160" row-height="32" style="width: 100%"></oas-table>
+  <oas-table aria-label="窗口树形懒加载示例" id="table-wintree" windowed row-key="name" height="160" row-height="32" style="width: 100%"></oas-table>
   <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
     展开态：<span id="table-wintree-feedback">首层 3 节点（total 3）</span>
   </p>
@@ -865,7 +867,7 @@ fetchRows: async ({ signal, ...rest }) => {
 
 <DemoBlock title="服务端分组 live demo：宿主返回混合行（组行 + 数据行），按列聚合 + 折叠本地过滤不重取">
   <div style="width: 100%">
-    <oas-table
+    <oas-table aria-label="服务端分组示例"
       id="table-server-group-live"
       row-model="server"
       total="5"
@@ -972,7 +974,7 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 <DemoBlock title="表头列过滤（filterable + filter-values 受控）">
   <div style="width: 100%">
-    <oas-table id="table-filter" filter-values='{"city":"上海"}' row-key="name" columns='[{"key":"name","title":"姓名","filterable":true},{"key":"city","title":"城市","filterable":true,"filters":[{"label":"北京","value":"北京"},{"label":"上海","value":"上海"},{"label":"深圳","value":"深圳"}]},{"key":"age","title":"年龄"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"上海"}]'></oas-table>
+    <oas-table aria-label="表头列过滤示例" id="table-filter" filter-values='{"city":"上海"}' row-key="name" columns='[{"key":"name","title":"姓名","filterable":true},{"key":"city","title":"城市","filterable":true,"filters":[{"label":"北京","value":"北京"},{"label":"上海","value":"上海"},{"label":"深圳","value":"深圳"}]},{"key":"age","title":"年龄"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"上海"}]'></oas-table>
     <div style="width: 100%; display: flex; align-items: center; gap: 12px; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       点击列头的过滤图标打开选项弹层，选择后过滤行并派发 `oas-filter-change`；`filter-values` 为受控属性（JSON `{列: 值}`，移除/置空即清除过滤）。当前过滤值：<span id="table-filter-values">无</span>
       <oas-button size="small" onclick="window.clearTableFilter && window.clearTableFilter()">清空过滤</oas-button>
@@ -984,7 +986,7 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 <DemoBlock title="合并单元格（merge）">
   <div style="width: 100%">
-    <oas-table row-key="name" columns='[{"key":"dept","title":"部门","merge":true,"align":"center"},{"key":"team","title":"团队","merge":true,"align":"center"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]' data='[{"dept":"研发部","team":"前端组","name":"张三","age":28},{"dept":"研发部","team":"前端组","name":"李四","age":32},{"dept":"研发部","team":"后端组","name":"王五","age":40},{"dept":"市场部","team":"市场组","name":"赵六","age":26},{"dept":"市场部","team":"市场组","name":"钱七","age":30}]'></oas-table>
+    <oas-table aria-label="自动合并单元格示例" row-key="name" columns='[{"key":"dept","title":"部门","merge":true,"align":"center"},{"key":"team","title":"团队","merge":true,"align":"center"},{"key":"name","title":"姓名"},{"key":"age","title":"年龄"}]' data='[{"dept":"研发部","team":"前端组","name":"张三","age":28},{"dept":"研发部","team":"前端组","name":"李四","age":32},{"dept":"研发部","team":"后端组","name":"王五","age":40},{"dept":"市场部","team":"市场组","name":"赵六","age":26},{"dept":"市场部","team":"市场组","name":"钱七","age":30}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -994,7 +996,7 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 <DemoBlock title="span-method：逐格显式声明 rowspan/colspan">
   <div style="width: 100%">
-    <oas-table id="table-span" columns='[{"key":"quarter","title":"季度"},{"key":"product","title":"产品"},{"key":"sales","title":"销量","merge":true},{"key":"note","title":"备注"}]' data='[{"id":1,"quarter":"Q1","product":"甲","sales":120,"note":"开门红"},{"id":2,"quarter":"Q1","product":"乙","sales":120,"note":"与上行同值"},{"id":3,"quarter":"Q2","product":"甲","sales":98,"note":""},{"id":4,"quarter":"Q2","product":"乙","sales":98,"note":"与上行同值"}]' row-key="id"></oas-table>
+    <oas-table aria-label="span-method 合并示例" id="table-span" columns='[{"key":"quarter","title":"季度"},{"key":"product","title":"产品"},{"key":"sales","title":"销量","merge":true},{"key":"note","title":"备注"}]' data='[{"id":1,"quarter":"Q1","product":"甲","sales":120,"note":"开门红"},{"id":2,"quarter":"Q1","product":"乙","sales":120,"note":"与上行同值"},{"id":3,"quarter":"Q2","product":"甲","sales":98,"note":""},{"id":4,"quarter":"Q2","product":"乙","sales":98,"note":"与上行同值"}]' row-key="id"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       季度列由 spanMethod 显式声明（Q1 / Q2 各跨 2 行）；销量列走列级 merge 自动同值合并——两机制按列独立并存。
     </p>
@@ -1007,7 +1009,7 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 <DemoBlock title="排序触发重新请求（模拟远程）">
   <oas-space direction="vertical" size="small" style="width: 100%">
-    <oas-table id="table-remote" sort-key="age" sort-order="asc" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"}]'></oas-table>
+    <oas-table aria-label="排序远程请求示例" id="table-remote" sort-key="age" sort-order="asc" row-key="id" columns='[{"key":"id","title":"ID","width":"60px"},{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"}]'></oas-table>
     <oas-button type="primary" onclick="simulateRemoteReload()">清空排序并重新请求</oas-button>
   </oas-space>
 </DemoBlock>
@@ -1113,7 +1115,7 @@ table 只做一件事：把「用户对某个单元格发起了上下文菜单�
 
 <DemoBlock title="单元格右键菜单：右键 / Shift+F10 打开业务菜单（oas-context-menu 组合）">
   <div style="width: 100%">
-    <oas-table id="table-context" grid-navigation row-key="name" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄","align":"right"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]'></oas-table>
+    <oas-table aria-label="单元格右键菜单示例" id="table-context" grid-navigation row-key="name" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄","align":"right"},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]'></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 8px 0 0">
       最近一次：<span id="table-context-state">—</span>
     </p>
@@ -1128,7 +1130,7 @@ table 只做一件事：把「用户对某个单元格发起了上下文菜单�
 
 <DemoBlock title="排序与点击事件">
   <div style="width: 100%">
-    <oas-table id="table-event" columns='[{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]' row-key="name"></oas-table>
+    <oas-table aria-label="排序与点击事件示例" id="table-event" columns='[{"key":"name","title":"姓名","sortable":true},{"key":"age","title":"年龄","sortable":true},{"key":"city","title":"城市"},{"key":"position","title":"职位"}]' data='[{"name":"张三","age":30,"city":"北京","position":"前端工程师"},{"name":"李四","age":25,"city":"上海","position":"产品经理"},{"name":"王五","age":35,"city":"深圳","position":"后端工程师"},{"name":"赵六","age":28,"city":"杭州","position":"UI 设计师"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       排序：<span id="table-sort">无</span> · 点击行：<span id="table-row">—</span>
     </p>
@@ -2318,7 +2320,7 @@ onMounted(() => {
 
 <DemoBlock title="show-header=false（可切换）">
   <div style="width: 100%">
-    <oas-table id="table-show-header" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"}]' row-key="name"></oas-table>
+    <oas-table aria-label="表头显隐切换示例" id="table-show-header" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"}]' row-key="name"></oas-table>
     <div style="margin-top: var(--oas-space-3)">
       <oas-button size="small" id="table-show-header-toggle">隐藏表头</oas-button>
     </div>
@@ -2331,7 +2333,7 @@ onMounted(() => {
 
 <DemoBlock title="table-layout=fixed（列宽严格生效）">
   <div style="width: 100%">
-    <oas-table table-layout="fixed" columns='[{"key":"name","title":"姓名","width":"25%"},{"key":"position","title":"职位","width":"25%"},{"key":"duty","title":"职责说明"}]' data='[{"name":"张三","position":"前端工程师","duty":"负责组件库设计与渲染性能优化，参与设计系统建设。"},{"name":"李四","position":"产品经理","duty":"主导需求评审与版本规划，协调跨团队资源。"}]' row-key="name"></oas-table>
+    <oas-table aria-label="固定布局列宽示例" table-layout="fixed" columns='[{"key":"name","title":"姓名","width":"25%"},{"key":"position","title":"职位","width":"25%"},{"key":"duty","title":"职责说明"}]' data='[{"name":"张三","position":"前端工程师","duty":"负责组件库设计与渲染性能优化，参与设计系统建设。"},{"name":"李四","position":"产品经理","duty":"主导需求评审与版本规划，协调跨团队资源。"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -2343,11 +2345,11 @@ onMounted(() => {
   <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-4)">
     <div>
       <p style="margin: 0 0 var(--oas-space-2); color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">默认（hover 开）</p>
-      <oas-table columns='[{"key":"name","title":"姓名"},{"key":"city","title":"城市"}]' data='[{"name":"张三","city":"北京"},{"name":"李四","city":"上海"}]' row-key="name"></oas-table>
+      <oas-table aria-label="行悬停高亮示例（默认开启）" columns='[{"key":"name","title":"姓名"},{"key":"city","title":"城市"}]' data='[{"name":"张三","city":"北京"},{"name":"李四","city":"上海"}]' row-key="name"></oas-table>
     </div>
     <div>
       <p style="margin: 0 0 var(--oas-space-2); color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">hover=&quot;false&quot;（关闭）</p>
-      <oas-table hover="false" columns='[{"key":"name","title":"姓名"},{"key":"city","title":"城市"}]' data='[{"name":"张三","city":"北京"},{"name":"李四","city":"上海"}]' row-key="name"></oas-table>
+      <oas-table aria-label="行悬停高亮示例（关闭）" hover="false" columns='[{"key":"name","title":"姓名"},{"key":"city","title":"城市"}]' data='[{"name":"张三","city":"北京"},{"name":"李四","city":"上海"}]' row-key="name"></oas-table>
     </div>
   </div>
 </DemoBlock>
@@ -2358,7 +2360,7 @@ onMounted(() => {
 
 <DemoBlock title="indent-size=32（每级缩进加大）">
   <div style="width: 100%">
-    <oas-table indent-size="32" columns='[{"key":"name","title":"部门 / 成员"},{"key":"city","title":"城市"}]' data='[{"key":"r1","name":"研发部","city":"—","children":[{"key":"r1-1","name":"前端组","city":"北京","children":[{"key":"r1-1-1","name":"张三","city":"北京"}]},{"key":"r1-2","name":"后端组","city":"深圳"}]}]' expanded="r1,r1-1" row-key="name"></oas-table>
+    <oas-table aria-label="树形缩进间距示例" indent-size="32" columns='[{"key":"name","title":"部门 / 成员"},{"key":"city","title":"城市"}]' data='[{"key":"r1","name":"研发部","city":"—","children":[{"key":"r1-1","name":"前端组","city":"北京","children":[{"key":"r1-1-1","name":"张三","city":"北京"}]},{"key":"r1-2","name":"后端组","city":"深圳"}]}]' expanded="r1,r1-1" row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -2368,7 +2370,7 @@ onMounted(() => {
 
 <DemoBlock title="仅「完整资料」的行可展开">
   <div style="width: 100%">
-    <oas-table id="table-row-expandable" columns='[{"key":"name","title":"姓名"},{"key":"city","title":"城市"}]' data='[{"key":"a","name":"张三","city":"北京","expand":"<div>工号 1001 · 2021 年入职</div>"},{"key":"b","name":"李四","city":"上海","expand":"<div>工号 1002 · 2022 年入职</div>"},{"key":"c","name":"王五","city":"深圳"}]' row-key="name"></oas-table>
+    <oas-table aria-label="条件展开行示例" id="table-row-expandable" columns='[{"key":"name","title":"姓名"},{"key":"city","title":"城市"}]' data='[{"key":"a","name":"张三","city":"北京","expand":"<div>工号 1001 · 2021 年入职</div>"},{"key":"b","name":"李四","city":"上海","expand":"<div>工号 1002 · 2022 年入职</div>"},{"key":"c","name":"王五","city":"深圳"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">王五的资料不完整（rowExpandable 返回 false），没有展开钮。</p>
   </div>
 </DemoBlock>
@@ -2379,7 +2381,7 @@ onMounted(() => {
 
 <DemoBlock title="max-height=200（表头吸顶）">
   <div style="width: 100%">
-    <oas-table id="table-max-height" max-height="200" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' row-key="name"></oas-table>
+    <oas-table aria-label="最大高度示例" id="table-max-height" max-height="200" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -2389,7 +2391,7 @@ onMounted(() => {
 
 <DemoBlock title="template 自定义过滤图标">
   <div style="width: 100%">
-    <oas-table id="table-filter-icon" columns='[{"key":"name","title":"姓名","filterable":true},{"key":"city","title":"城市"}]' data='[{"name":"张三","city":"北京"},{"name":"李四","city":"上海"},{"name":"王五","city":"深圳"}]' row-key="name"></oas-table>
+    <oas-table aria-label="自定义过滤图标示例" id="table-filter-icon" columns='[{"key":"name","title":"姓名","filterable":true},{"key":"city","title":"城市"}]' data='[{"name":"张三","city":"北京"},{"name":"李四","city":"上海"},{"name":"王五","city":"深圳"}]' row-key="name"></oas-table>
   </div>
 </DemoBlock>
 
@@ -2399,7 +2401,7 @@ onMounted(() => {
 
 <DemoBlock title="单元格点击 / 行双击反馈">
   <div style="width: 100%">
-    <oas-table id="table-cell-events" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"}]' row-key="name"></oas-table>
+    <oas-table aria-label="单元格点击与行双击示例" id="table-cell-events" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       单击单元格：<span id="table-cell-feedback">—</span> · 双击行：<span id="table-dbl-feedback">—</span>
     </p>
@@ -2427,7 +2429,7 @@ table.exportRows(allRows, { format: 'clipboard' }) // 全量 TSV 写剪贴板
 
 <DemoBlock title="导出 CSV / Excel（点击真实下载）">
   <div style="width: 100%">
-    <oas-table id="table-export" exportable export-format="csv,excel" export-file-name="员工表" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"note","title":"备注"}]' data='[{"name":"张三","age":30,"city":"北京","note":"前端，5 年"},{"name":"李四","age":25,"city":"上海","note":"说 \"你好\""},{"name":"王五","age":35,"city":"深圳","note":"后端"},{"name":"赵六","age":28,"city":"杭州","note":"设计"}]' row-key="name"></oas-table>
+    <oas-table aria-label="表格导出示例" id="table-export" exportable export-format="csv,excel" export-file-name="员工表" columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"},{"key":"note","title":"备注"}]' data='[{"name":"张三","age":30,"city":"北京","note":"前端，5 年"},{"name":"李四","age":25,"city":"上海","note":"说 \"你好\""},{"name":"王五","age":35,"city":"深圳","note":"后端"},{"name":"赵六","age":28,"city":"杭州","note":"设计"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">最近导出：<span id="table-export-feedback">—</span></p>
   </div>
 </DemoBlock>
@@ -2460,7 +2462,7 @@ const r2 = await importTableFile(fileInput.files[0])
       <input type="file" id="table-import-file" accept=".csv,.tsv,.txt" aria-label="选择要导入的 CSV/TSV 文件" style="font-size:var(--oas-font-size-sm);color:var(--oas-color-text-secondary)" />
       <oas-button id="table-import-paste" size="small">从粘贴板导入</oas-button>
     </div>
-    <oas-table id="table-import-demo" row-height="32" bordered row-key="姓名"></oas-table>
+    <oas-table aria-label="数据导入示例" id="table-import-demo" row-height="32" bordered row-key="姓名"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">
       <span id="table-import-feedback" role="status" aria-live="polite">尚无导入——选择 CSV/TSV 文件，或复制一段 TSV/CSV 文本后点「从粘贴板导入」</span>
     </p>
@@ -2639,7 +2641,7 @@ input.addEventListener('change', async () => {
 
 <DemoBlock title="方向键漫游（点击表格后按方向键）">
   <div style="width: 100%">
-    <oas-table id="table-grid-nav" grid-navigation columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]' row-key="name"></oas-table>
+    <oas-table aria-label="方向键漫游示例" id="table-grid-nav" grid-navigation columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">点击单元格后用方向键漫游 · 单元格点击：<span id="table-grid-nav-feedback">—</span></p>
   </div>
 </DemoBlock>
@@ -2650,7 +2652,7 @@ input.addEventListener('change', async () => {
 
 <DemoBlock title="拖手柄换位（宿主复现 oas-row-reorder）">
   <div style="width: 100%">
-    <oas-table id="table-row-drag" row-draggable columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]' row-key="name"></oas-table>
+    <oas-table aria-label="行拖拽排序示例" id="table-row-drag" row-draggable columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]' row-key="name"></oas-table>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-2) 0 0">最近重排：<span id="table-row-drag-feedback">—</span></p>
   </div>
 </DemoBlock>
@@ -2661,7 +2663,7 @@ input.addEventListener('change', async () => {
 
 <DemoBlock title="一个表内的多种字段类型列">
   <div style="width: 100%">
-    <oas-table row-key="id" columns='[{"key":"name","title":"商品","width":"110px"},{"key":"cat","title":"类目","type":"select","width":"110px","options":[{"value":"fruit","label":"水果","color":"var(--oas-color-success)"},{"value":"digital","label":"数码","color":"var(--oas-color-primary)"},{"value":"food","label":"食品"}]},{"key":"price","title":"价格","type":"currency","width":"100px"},{"key":"stock","title":"库存","type":"number","width":"90px"},{"key":"listed","title":"上架日期","type":"date","width":"110px"},{"key":"progress","title":"售罄进度","type":"progress","width":"120px"},{"key":"rating","title":"评分","type":"rate","width":"110px"},{"key":"active","title":"在售","type":"checkbox","width":"70px"},{"key":"tags","title":"标签","type":"multi-select","width":"160px","options":[{"value":"new","label":"新品"},{"value":"hot","label":"热卖"},{"value":"promo","label":"促销"}]},{"key":"site","title":"官网","type":"link","width":"200px"}]' data='[{"id":1,"name":"红富士苹果","cat":"fruit","price":12.8,"stock":15230,"listed":"2026-08-12","progress":35,"rating":4.7,"active":true,"site":"https://example.com/apple","tags":["new","hot"]},{"id":2,"name":"无线降噪耳机","cat":"digital","price":899,"stock":860,"listed":1753920000000,"progress":72,"rating":4,"active":true,"site":"https://example.com/headphone","tags":["hot","promo"]},{"id":3,"name":"冷榨橄榄油","cat":"food","price":88,"stock":"待盘点","listed":"2026-06-01T09:30:00","progress":150,"rating":5,"active":false,"site":"https://example.com/olive","tags":["promo"]},{"id":4,"name":"机械键盘","cat":"digital","price":459,"stock":2341,"listed":"2026-07-20","progress":18,"rating":3.5,"active":true,"site":"https://example.com/keyboard","tags":[]},{"id":5,"name":"阳光玫瑰葡萄","cat":"fruit","price":39.9,"stock":7600,"listed":"2026-09-01","progress":55,"rating":4.2,"active":true,"site":"https://example.com/grape","tags":["new"]},{"id":6,"name":"便携咖啡机","cat":"food","price":299,"stock":null,"listed":"未知","progress":-8,"rating":99,"active":false,"site":"https://example.com/coffee","tags":["hot"]}]'></oas-table>
+    <oas-table aria-label="多字段类型列示例" row-key="id" columns='[{"key":"name","title":"商品","width":"110px"},{"key":"cat","title":"类目","type":"select","width":"110px","options":[{"value":"fruit","label":"水果","color":"var(--oas-color-success)"},{"value":"digital","label":"数码","color":"var(--oas-color-primary)"},{"value":"food","label":"食品"}]},{"key":"price","title":"价格","type":"currency","width":"100px"},{"key":"stock","title":"库存","type":"number","width":"90px"},{"key":"listed","title":"上架日期","type":"date","width":"110px"},{"key":"progress","title":"售罄进度","type":"progress","width":"120px"},{"key":"rating","title":"评分","type":"rate","width":"110px"},{"key":"active","title":"在售","type":"checkbox","width":"70px"},{"key":"tags","title":"标签","type":"multi-select","width":"160px","options":[{"value":"new","label":"新品"},{"value":"hot","label":"热卖"},{"value":"promo","label":"促销"}]},{"key":"site","title":"官网","type":"link","width":"200px"}]' data='[{"id":1,"name":"红富士苹果","cat":"fruit","price":12.8,"stock":15230,"listed":"2026-08-12","progress":35,"rating":4.7,"active":true,"site":"https://example.com/apple","tags":["new","hot"]},{"id":2,"name":"无线降噪耳机","cat":"digital","price":899,"stock":860,"listed":1753920000000,"progress":72,"rating":4,"active":true,"site":"https://example.com/headphone","tags":["hot","promo"]},{"id":3,"name":"冷榨橄榄油","cat":"food","price":88,"stock":"待盘点","listed":"2026-06-01T09:30:00","progress":150,"rating":5,"active":false,"site":"https://example.com/olive","tags":["promo"]},{"id":4,"name":"机械键盘","cat":"digital","price":459,"stock":2341,"listed":"2026-07-20","progress":18,"rating":3.5,"active":true,"site":"https://example.com/keyboard","tags":[]},{"id":5,"name":"阳光玫瑰葡萄","cat":"fruit","price":39.9,"stock":7600,"listed":"2026-09-01","progress":55,"rating":4.2,"active":true,"site":"https://example.com/grape","tags":["new"]},{"id":6,"name":"便携咖啡机","cat":"food","price":299,"stock":null,"listed":"未知","progress":-8,"rating":99,"active":false,"site":"https://example.com/coffee","tags":["hot"]}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -2677,7 +2679,7 @@ input.addEventListener('change', async () => {
 
 <DemoBlock title="按部门分组（组内可排序，点击箭头折叠/展开）">
   <div style="width: 100%">
-    <oas-table group-by="dept" row-key="name" columns='[{"key":"dept","title":"部门"},{"key":"name","title":"姓名","sortable":true},{"key":"city","title":"城市"},{"key":"role","title":"职位"}]' data='[{"dept":"前端","name":"张三","city":"北京","role":"前端工程师"},{"dept":"后端","name":"李四","city":"上海","role":"后端工程师"},{"dept":"前端","name":"王五","city":"深圳","role":"前端工程师"},{"dept":"后端","name":"赵六","city":"杭州","role":"架构师"},{"dept":"设计","name":"陈七","city":"广州","role":"UI 设计师"},{"dept":"前端","name":"周八","city":"成都","role":"前端负责人"},{"dept":"","name":"孙九","city":"武汉","role":"测试工程师"}]'></oas-table>
+    <oas-table aria-label="分组折叠示例" group-by="dept" row-key="name" columns='[{"key":"dept","title":"部门"},{"key":"name","title":"姓名","sortable":true},{"key":"city","title":"城市"},{"key":"role","title":"职位"}]' data='[{"dept":"前端","name":"张三","city":"北京","role":"前端工程师"},{"dept":"后端","name":"李四","city":"上海","role":"后端工程师"},{"dept":"前端","name":"王五","city":"深圳","role":"前端工程师"},{"dept":"后端","name":"赵六","city":"杭州","role":"架构师"},{"dept":"设计","name":"陈七","city":"广州","role":"UI 设计师"},{"dept":"前端","name":"周八","city":"成都","role":"前端负责人"},{"dept":"","name":"孙九","city":"武汉","role":"测试工程师"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -2687,7 +2689,7 @@ input.addEventListener('change', async () => {
 
 <DemoBlock title="悬停溢出格查看全文">
   <div style="width: 100%">
-    <oas-table cell-tooltip columns='[{"key":"env","title":"环境","width":"90px"},{"key":"url","title":"访问地址","width":"220px"},{"key":"owner","title":"负责人","width":"80px"}]' data='[{"env":"生产","url":"https://prod-cluster.example-assets-platform.com/dashboard/overview/health","owner":"张三"},{"env":"预发","url":"https://staging.example-assets-platform.com/monitor/health-check/status","owner":"李四"},{"env":"灰度","url":"https://canary.example-assets-platform.com/release/notes/latest","owner":"王五"}]'></oas-table>
+    <oas-table aria-label="单元格溢出提示示例" cell-tooltip columns='[{"key":"env","title":"环境","width":"90px"},{"key":"url","title":"访问地址","width":"220px"},{"key":"owner","title":"负责人","width":"80px"}]' data='[{"env":"生产","url":"https://prod-cluster.example-assets-platform.com/dashboard/overview/health","owner":"张三"},{"env":"预发","url":"https://staging.example-assets-platform.com/monitor/health-check/status","owner":"李四"},{"env":"灰度","url":"https://canary.example-assets-platform.com/release/notes/latest","owner":"王五"}]'></oas-table>
   </div>
 </DemoBlock>
 
@@ -2713,11 +2715,11 @@ input.addEventListener('change', async () => {
         <oas-button id="table-advanced-filter" size="small" aria-pressed="false">金额 ≥ 100</oas-button>
         <span id="table-advanced-status" style="color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm)">全部 6 行</span>
       </div>
-      <oas-table id="table-advanced-source" height="240" row-height="32" bordered></oas-table>
+      <oas-table aria-label="明细数据示例" id="table-advanced-source" height="240" row-height="32" bordered></oas-table>
     </div>
     <div style="flex:1 1 360px;min-width:320px">
       <p style="margin:0 0 var(--oas-space-2);color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm)">透视：区域 × 产品（数量求和）</p>
-      <oas-table id="table-advanced-pivot" height="240" row-height="32" bordered></oas-table>
+      <oas-table aria-label="透视结果示例" id="table-advanced-pivot" height="240" row-height="32" bordered></oas-table>
     </div>
   </div>
 </DemoBlock>
@@ -2781,7 +2783,7 @@ createMasterDetail(table, { panel, label: '详情', render: (detail) => `${detai
       <oas-button id="table-pro-redo" size="small">重做</oas-button>
       <span id="table-pro-status" role="status" aria-live="polite" style="color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm)">—</span>
     </div>
-    <oas-table
+    <oas-table aria-label="Pro 能力示例"
       id="table-pro"
       editable
       row-key="id"
@@ -2838,7 +2840,7 @@ fillRange(table, { mode: 'series', cells: 2 }) // 以方向边界行为源做数
       <oas-button id="table-fill-on" size="small">恢复填充柄</oas-button>
       <span id="table-fill-status" role="status" aria-live="polite" style="color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm)">按住选区右下角菱形角标向下拖拽</span>
     </div>
-    <oas-table
+    <oas-table aria-label="拖拽填充示例"
       id="table-fill"
       row-key="id"
       columns='[{"key":"id","title":"ID","hidden":true},{"key":"day","title":"日期"},{"key":"seq","title":"序号","align":"right","type":"number"},{"key":"owner","title":"负责人"}]'
@@ -3059,7 +3061,7 @@ api 边界速查：`isSelected('')` 恒 false；`isEditing('')` 恒 false（编�
 **交互注意**：① 合并列——bodyCell 在合并删格前调用，被吞 td 上的包裹白做；同值合并判定用钩子改写前的原始显示值（宿主把合并列渲染成图标/加包裹不影响合并分组）；② 编辑——进编辑清空 td、提交未变更/取消走 paintCell 局部恢复，恢复默认内容后 bodyCell 自动重跑（结构装饰自动回来）；③ 选择补丁——patchSelection 只就地更新 `data-selected` 不重跑钩子（从 `el` 读状态是最新的；把选中态烘进自建 DOM 的状态补丁路径不刷新）；④ 表头排序委托——thead 点击直通内置排序，钩子注入可点控件会与内置排序同发，自建排序 UI 需自行 `stopPropagation`；⑤ 异常策略——钩子抛错被守卫捕获、devWarn 一次（同槽同错去重）并跳过该槽，表格渲染继续不白屏，修复后下一轮自动恢复。形态取舍：依赖框架协调器的「组件整体替换」方案不可直译为命令式 DOM；headless 表格「渲染全权归宿主」是趋势方向；渲染器实例生命周期是重 DOM 复用时代的细粒度优化——本库 tr/td 随窗口重建，「默认装配后调用 + 每轮现读」的粗粒度模型等价覆盖。
 
 <DemoBlock title="结构级渲染：状态列包色点 + 表头追加提示 + 行点击徽标（先 import structural-render 注册能力）">
-  <oas-table id="table-structural" height="220" row-height="32" bordered></oas-table>
+  <oas-table aria-label="结构级渲染示例" id="table-structural" height="220" row-height="32" bordered></oas-table>
 </DemoBlock>
 
 ```ts
@@ -3123,7 +3125,7 @@ customElements.whenDefined('oas-table').then(() => {
 > 行重建监听随旧 tr 销毁是契约的一部分（虚拟滚动下不要指望监听常驻）；跨行/跨渲染状态请挂在表格事件（`oas-row-click` 等）或宿主框架层。
 
 <DemoBlock title="ctx api 查询：bodyCell 接管「行状态」列，点按钮实时读该行选中/编辑态（isSelected / isEditing）">
-  <oas-table id="table-structural-api" checkable editable row-key="id" height="200" row-height="36" bordered></oas-table>
+  <oas-table aria-label="单元格状态查询示例" id="table-structural-api" checkable editable row-key="id" height="200" row-height="36" bordered></oas-table>
   <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 8px 0 0">
     最近查询：<span id="table-structural-api-feedback">—</span>（勾选行 / 双击「任务」格进编辑后再点按钮，结果实时变化）
   </p>
@@ -3212,7 +3214,7 @@ const matrix = pivotMatrix(sales, {
 ```
 
 <DemoBlock title="pivot：区域 × 产品透视（含合计行 / 合计列）">
-  <oas-table id="table-pivot-helper" row-height="32" bordered></oas-table>
+  <oas-table aria-label="透视表助手示例" id="table-pivot-helper" row-height="32" bordered></oas-table>
 </DemoBlock>
 
 **`createFormatter(spec)`**：返回 `(value, row?) => string`，`spec` 四选一：
@@ -3225,7 +3227,7 @@ const matrix = pivotMatrix(sales, {
 空值（`null` / `undefined`）统一输出空串；数值 / 日期非法时回落 `String(value)`；非法 spec（未知 `type`、类型不符的选项）回落 `String(value)` 并 `devWarn` 一次，`custom` 抛错时同一实例只告警一次并回落。
 
 <DemoBlock title="value-format：列渲染联动（金额 / 百分比 / 日期 / 文本省略）">
-  <oas-table id="table-value-format" row-height="34" bordered></oas-table>
+  <oas-table aria-label="值格式化示例" id="table-value-format" row-height="34" bordered></oas-table>
 </DemoBlock>
 
 **`applyQuery(rows, query)` / `createQueryState(init?)`**：`query = { filter?, sort?, page? }`，按 **filter → sort → page** 顺序处理并返回新数组。`filter` 为 `{ combinator: 'and' | 'or', filters }` 递归组，叶条件 `{ field, op, value?, caseSensitive? }`，算子 `eq` / `neq` / `contains` / `startsWith` / `endsWith` / `gt` / `gte` / `lt` / `lte` / `in` / `between` / `empty` / `notEmpty`（文本默认不区分大小写，数值比较不做 `null` → `0` 误判，数组字段按任一元素命中）；空 `and` 组恒真、空 `or` 组恒假。`sort` 为 `{ field, dir }[]`，显式稳定排序、空值恒排末尾。`page = { current, pageSize }`，`current` 小于 1 按 1、`pageSize` 非正数视为不分页、越界返回空数组。`createQueryState()` 提供不可变 update helper（`setFilter` / `addSort` / `setPage`，均返回新对象），`state.query` 聚合快照可直接喂给 `applyQuery`。
@@ -3246,7 +3248,7 @@ const visible = applyQuery(orders, state.query)
       <oas-button id="table-query-next" size="small">下一页</oas-button>
       <span id="table-query-status" role="status" aria-live="polite" style="color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm)">—</span>
     </div>
-    <oas-table id="table-query-helper" row-height="32" bordered></oas-table>
+    <oas-table aria-label="查询助手示例" id="table-query-helper" row-height="32" bordered></oas-table>
   </div>
 </DemoBlock>
 
@@ -3298,7 +3300,7 @@ model.visible           // 可见集（按 expanded / collapsedGroups 过滤后�
       <oas-button id="table-headless-page" size="small">下一页</oas-button>
       <span id="table-headless-status" role="status" aria-live="polite" style="color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm)">—</span>
     </div>
-    <oas-table id="table-headless" row-height="32" bordered></oas-table>
+    <oas-table aria-label="headless 渲染示例" id="table-headless" row-height="32" bordered></oas-table>
   </div>
 </DemoBlock>
 
