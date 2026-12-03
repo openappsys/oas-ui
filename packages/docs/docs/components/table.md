@@ -179,7 +179,7 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 设置 `editable` 开启行内编辑，列配置 `editable: true` 标记可编辑列（`editor: 'input'` 文本输入 / `editor: 'select'` 下拉选择 + `editOptions`），`actions: true` 渲染操作列（编辑/保存/取消按钮）。双击单元格或聚焦后按 Enter / F2 进入编辑：Enter 或失焦提交、Esc 取消；提交派发 `oas-edit`（`detail: { rowIndex, key, column, value, oldValue, oldRawValue }`），取消派发 `oas-edit-cancel`（同样带旧值字段）。空值提交默认还原旧值（非破坏）。
 
-编辑进行中**双击**其他可编辑格：切换编辑意图优先于行选中——校验通过则提交旧格并在新格开编辑，被校验拦截则留在旧格继续编辑（派发 `oas-edit-invalid`），不再静默丢弃输入；此期间不派发 `oas-row-click`。
+编辑进行中**双击**其他可编辑格：切换编辑意图优先于行选中——校验通过则提交旧格并在新格开编辑，被校验拦截则留在旧格继续编辑（派发 `oas-edit-invalid`），不再静默丢弃输入；此期间不派发 `oas-row-click`。编辑进行中**单击**非可编辑格：提交/拦截照常（同上语义），选中手势冻结（不切换选中、不派发 `oas-row-click`）；checkable 表编辑进行中点击勾选框：先提交/拦截并还原勾选视觉，再继续勾选。
 
 > **行内编辑能力（自 v2.6.4 起按需引入）**：默认入口 `@oas-ui/ui/data/table` 只含基础表格，**不再内置编辑**；使用 `editable` / `actions` 时需显式 `import '@oas-ui/ui/data/table/edit'`（import 即注册），否则编辑配置静默失效并 dev 告警。全量入口 `@oas-ui/ui` 与 CDN 数据族包仍内含编辑能力（下方 demo 走全量入口，无需额外 import）。旧别名 `@oas-ui/ui/data/table/core` 已于 v2.6.5 移除，迁移：把 `table/core` 改为 `table` 即可（需要编辑时补 `table/edit`）。
 

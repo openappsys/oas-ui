@@ -195,6 +195,13 @@ export class TableEditController implements ReactiveController, TableEditCapabil
    * handleEditorBlur 开头见守卫即退。
    */
   private submitting = false
+  /**
+   * 连续校验拒绝去重备忘：同格同值的 submitEdit 拒绝派发只发一次——「失焦被豁免 +
+   * 点击通道补提交」（真浏览器焦点落表内容器的常态）会对同一非法值重复走到拒绝分支，
+   * 重复派发 oas-edit-invalid 会误导宿主（错误汇总重复计数）。记忆在「进入编辑」与
+   * 「提交成功」时清零；值或格变化视为新拒绝、照常派发。
+   */
+  private lastInvalid: { key: string; col: string; value: string } | null = null
 
   constructor(host: HTMLElement & TableEditHost) {
     this.hostEl = host
@@ -374,6 +381,17 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     return this.editState !== null
   }
 
+  /**
+   * 同屏交互触发的提交路径（checkable 勾选变更）：委托 submitEdit——提交成功（含未变更
+   * 静默退出、空值取消）返回 true 且编辑已完整收尾；校验拦截返回 false，编辑态保留
+   * （oas-edit-invalid 已派发、焦点已还编辑器）。与 settleEdit（外部重渲染/滚动重建的
+   * 静默拆，刻意语义）互补：勾选控件的编辑器失焦因 relatedTarget 在 shadow 内被豁免，
+   * 提交由本通道承担（同格同值的连续校验拒绝由 lastInvalid 备忘去重，见该字段）。
+   */
+  submitActiveEdit(): boolean {
+    return this.submitEdit()
+  }
+
   // ==================== 编辑交互 ====================
 
   /** 表格级 editable 开关 + 列级 editable 双重要求 */
@@ -392,6 +410,8 @@ export class TableEditController implements ReactiveController, TableEditCapabil
 
   /** 双击 / Enter / F2 / 操作列按钮 → 进入编辑模式 */
   private enterEdit(td: HTMLTableCellElement): void {
+    // 新编辑周期：清拒绝去重备忘（上一格/上一值的拒绝不影响本格的首次拦截派发）
+    this.lastInvalid = null
     // 同格重入守卫：本格已在编辑时静默跳过（手工双击判定与原生 dblclick 可能相继命中同一格，
     // 重复进入会销毁进行中的编辑器并重置用户已输入内容）
     if (this.editState?.td === td) return
@@ -406,13 +426,34 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     // 提交被校验拦截时不切格——留在旧格继续编辑，避免旧格残留孤儿编辑器（复审 I-4）；
     // 焦点交还旧格编辑器（双击/点击已把焦点带到新格 td——复审）
     if (this.editState && this.editState.td !== td) {
+      // 提交前捕获旧编辑态：submitEdit 成功即清态，且非受控回写会同步重建 tbody
+      const prev = this.editState
       if (!this.submitEdit()) {
         // 提交被校验拦截：切格中止留在旧格。焦点交还由 submitEdit 失败分支的统一
         // focusEditor 承担——在此重复调用会在宿主 edit-invalid 监听器移焦后抢回焦点
         return
       }
       const key = this.rowKeyOf(td)
-      const freshTr = this.findRow(key)
+      let freshTr = this.findRow(key)
+      if (!freshTr) {
+        // 活节点重查键感知「行键列已编辑」（缺陷 B）：游离 td 上的 data-key 是旧键，重建行
+        // 已挂新键。按游离行 data-row-index 回落重查——不排序/不分组/不筛选时提交只改值、
+        // 行序不变，重建后同逻辑行同位（buildRow 无条件写入，精确命中）；相比按提交后新键
+        // findRow 的回落，此法重名键安全（新键撞其他行时键查首格命中会错行）。
+        // ⚠️ 展示序依赖行键列时（按该列排序/分组/筛选）改值会跨位：旧 index 在新展示序里
+        // 可能指向另一逻辑行——回落命中后必须校验行键 === 提交后新键（取提交时原地改写的
+        // 行对象），不等即维持安全失败（提交已回写，仅不自动切格），绝不错行开编辑器。
+        // 游离行 index 缺失的构造 DOM 同样维持「不切格」旧行为。
+        const idx = td.closest('tr')?.getAttribute('data-row-index') ?? null
+        if (idx !== null) {
+          const hit = this.hostEl.shadowRoot?.querySelector<HTMLTableRowElement>(
+            `tbody tr[data-row-index="${CSS.escape(idx)}"]`,
+          )
+          const rowKeyAttr = this.hostEl.getAttribute('row-key') ?? 'key'
+          const committedKey = String((prev.row as Record<string, unknown> | null)?.[rowKeyAttr] ?? '')
+          if (hit && hit.getAttribute('data-key') === committedKey) freshTr = hit
+        }
+      }
       const freshTd = freshTr ? this.cellOf(freshTr, colKey) : null
       if (!freshTd) return
       td = freshTd
@@ -681,16 +722,25 @@ export class TableEditController implements ReactiveController, TableEditCapabil
       this.submitting = true
       try {
         this.focusEditor(st)
-        // 校验拒绝事件：宿主可监听做错误汇总/日志/埋点（detail.message 为列 validate 返回文案）
-        this.hostEl.notifyEdit('edit-invalid', {
-          ...this.editDetail(st, value),
-          message: typeof err === 'string' ? err : undefined,
-        })
+        // 校验拒绝事件：宿主可监听做错误汇总/日志/埋点（detail.message 为列 validate 返回文案）。
+        // 同格同值的连续拒绝（失焦豁免 + 点击通道补提交的常态组合）只派发一次——lastInvalid
+        // 备忘去重；值或格变化视为新拒绝照常派发
+        const memoSame =
+          this.lastInvalid?.key === st.key && this.lastInvalid?.col === st.colKey && this.lastInvalid?.value === value
+        this.lastInvalid = { key: st.key, col: st.colKey, value }
+        if (!memoSame) {
+          this.hostEl.notifyEdit('edit-invalid', {
+            ...this.editDetail(st, value),
+            message: typeof err === 'string' ? err : undefined,
+          })
+        }
       } finally {
         this.submitting = prev
       }
       return false
     }
+    // 提交成功：清拒绝备忘（下一次编辑的首次拦截照常派发）
+    this.lastInvalid = null
     st.td.removeAttribute('data-invalid')
     this.exitEdit(st)
     // 空值取消仅针对字符串形态：多值编辑器的空数组是合法值（用户清空全部勾选 = 明确置空），照常提交
@@ -713,7 +763,11 @@ export class TableEditController implements ReactiveController, TableEditCapabil
       }
       this.hostEl.notifyEdit('edit', this.editDetail(st, value))
     }
-    this.focusCell(st.key, st.colKey)
+    // 焦点还格键感知「行键列已编辑」（缺陷 B 提交半程）：行键列改值提交已同步重建 tbody
+    //（非受控），重建行 data-key 已是新键——按提交后的行键值重查；其余列提交不换键、
+    // 受控模式未回写（DOM 未重建），读值与旧键一致，两种形态同式成立
+    const rowKeyAttr = this.hostEl.getAttribute('row-key') ?? 'key'
+    this.focusCell(st.colKey === rowKeyAttr ? rowKeyValue(st.row, rowKeyAttr) : st.key, st.colKey)
     return true
   }
 
@@ -786,7 +840,9 @@ export class TableEditController implements ReactiveController, TableEditCapabil
       return
     }
     const related = e.relatedTarget as Node | null
-    // 焦点移至组件内部（操作列保存/取消按钮）时交给按钮 click，避免双重提交
+    // 焦点移至组件内部（操作列保存/取消按钮、滚动容器等）时交给按钮 click / 点击通道，
+    // 避免双重提交（非可编辑格点击的补提交由 submitActiveEdit 直接承担，同格同值的
+    // 连续拒绝由 lastInvalid 去重）
     if (related && this.hostEl.shadowRoot?.contains(related)) return
     if (this.editState.editor === 'overlay') {
       const el = this.editState.componentEl
