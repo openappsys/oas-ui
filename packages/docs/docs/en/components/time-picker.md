@@ -217,7 +217,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 
-Keyboard: `Enter` / `↓` to open, `↑`/`↓` to adjust the current column, `Home`/`End` to jump to bounds, `←`/`→` to switch columns, `Enter` to confirm, `Esc` to cancel.
+Keyboard: `Enter` / `↓` to open, `↑`/`↓` to adjust the current column, `Home`/`End` to jump to bounds, `←`/`→` to switch columns, `Enter` to confirm, `Esc` to cancel. While open, `Tab` (incl. `Shift+Tab`) inside the panel confirms, commits and closes (same as outside click; `Esc` is the canceling path), then hands focus back to the trigger and sequential navigation continues; `Tab` on the trigger input only closes the panel (typed input still commits on blur); in `readonly` mode `Tab` only closes the panel without committing.
 
 <script setup>
 import { onMounted } from 'vue'

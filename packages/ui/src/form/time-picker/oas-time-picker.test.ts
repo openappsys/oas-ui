@@ -186,6 +186,55 @@ describe('OASTimePicker', () => {
     expect(trigger(el).value).toBe('09:05:30')
   })
 
+  it('打开态 Tab 契约：列选项上 Tab 确认提交并还焦 trigger（不拦截；Shift+Tab 反向同规）', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    keydown(el, 'ArrowUp') // 列内调整（待提交态）
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    dropdown(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(expanded(el), '面板先于焦点迁移收起').toBe('false')
+    expect(el.getAttribute('value'), '与外点关闭同口径：离板未显式取消 = 提交').toBe('10:05:30')
+    expect(
+      el.shadowRoot!.activeElement,
+      '焦点还到 trigger（不还焦则以 display:none 内节点为起点算目标会落 body）',
+    ).toBe(trigger(el))
+  })
+
+  it('打开态 trigger 上 Tab：先收面板再放行（输入提交仍由 blur 的 commitTyped 负责）', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(expanded(el)).toBe('false')
+  })
+
+  it('关闭态 trigger 上 Tab：无面板可收，幂等放行不派发 open-change', () => {
+    const el = mount({ value: '09:05:30' })
+    let opened = 0
+    el.addEventListener('oas-open-change', () => opened++)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(expanded(el)).toBe('false')
+    expect(opened, '关闭态 Tab 不产生开合事件').toBe(0)
+  })
+
+  it('readonly 打开态列选项上 Tab：收面板还焦但不提交（readonly 拦截提交）', () => {
+    const el = mount({ value: '09:05:30', readonly: '' })
+    open(el)
+    keydown(el, 'ArrowUp')
+    const confirmed: unknown[] = []
+    el.addEventListener('oas-confirm', (e) => confirmed.push((e as CustomEvent).detail))
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    dropdown(el).dispatchEvent(ev)
+    expect(expanded(el), 'readonly 下 Tab 仍收面板').toBe('false')
+    expect(el.getAttribute('value'), 'readonly 不写值').toBe('09:05:30')
+    expect(confirmed, 'readonly 不派发 oas-confirm').toEqual([])
+    expect(el.shadowRoot!.activeElement, '焦点还到 trigger').toBe(trigger(el))
+  })
+
   it('点击外部关闭（composedPath 检测），且无孤儿监听', () => {
     const el = mount({ value: '09:05:30' })
     open(el)
