@@ -125,6 +125,48 @@ describe('OASAutoComplete', () => {
     expect(i.getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
   })
 
+  // T34 Safari/WebKit 键盘可达兜底：宿主编程开面板/焦点被移走后「面板开 + 焦点在 body」
+  // 形态下 input keydown 通道收不到，Tab 后面板悬空不收。document 级 keydown capture
+  // 补听：target 在组件外的 Tab → 收面板、放行原生导航（自由文本组件无草稿回退）。
+  it('Safari 兜底：面板开着且焦点在 body → document 层 Tab 收面板（不拦截导航）', () => {
+    const el = mount()
+    const i = input(el)
+    i.value = '苹'
+    i.dispatchEvent(new Event('input'))
+    expect(i.getAttribute('aria-expanded')).toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '不 preventDefault，原生顺序导航照常').toBe(false)
+    expect(i.getAttribute('aria-expanded'), '面板收起，不悬空').toBe('false')
+  })
+
+  it('Safari 兜底：IME 组合期 document 层 Tab 不收面板（交还输入法，与 input 通道 T33 口径一致）', () => {
+    const el = mount()
+    const i = input(el)
+    i.dispatchEvent(new Event('compositionstart'))
+    i.value = 'zhong'
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+    // 组合期 input 不触发过滤/展开，先正常展开一次再进组合态
+    i.dispatchEvent(new Event('compositionend'))
+    expect(i.getAttribute('aria-expanded')).toBe('true')
+    i.dispatchEvent(new Event('compositionstart'))
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, isComposing: true })
+    document.body.dispatchEvent(ev)
+    expect(i.getAttribute('aria-expanded'), '组合期交还输入法，面板保持').toBe('true')
+  })
+
+  it('Safari 兜底：面板已关 → document 层监听已摘除，body Tab 不再收起（aria 不翻转）', () => {
+    const el = mount()
+    const i = input(el)
+    i.value = '苹'
+    i.dispatchEvent(new Event('input'))
+    expect(i.getAttribute('aria-expanded')).toBe('true')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(i.getAttribute('aria-expanded')).toBe('false')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(i.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('disabled 时 input 禁用', () => {
     const el = mount({ disabled: '' })
     expect(input(el).disabled).toBe(true)

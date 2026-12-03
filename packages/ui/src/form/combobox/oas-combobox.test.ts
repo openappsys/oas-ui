@@ -221,6 +221,40 @@ describe('OASCombobox', () => {
     expect(el.hasAttribute('open'), 'IME 组合期不收面板（Tab 交还输入法）').toBe(true)
   })
 
+  // T34 Safari/WebKit 键盘可达兜底：面板打开后焦点仍在 body（点击 trigger 是 input 时
+  // Safari 会聚焦，但宿主编程开面板/焦点被移走后同样会出现「面板开 + 焦点在 body」形态）
+  // ——input keydown 通道收不到，Tab 后面板悬空不收。document 级 keydown capture 补听：
+  // target 在组件外的 Tab → 收面板、放行原生导航（草稿回退仍走 blur→revert 既有链路）。
+  it('Safari 兜底：面板开着且焦点在 body → document 层 Tab 收面板（不拦截导航）', () => {
+    const el = mount({ value: 'apple' })
+    open(el)
+    expect(el.hasAttribute('open')).toBe(true)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '不 preventDefault，原生顺序导航照常').toBe(false)
+    expect(el.hasAttribute('open'), '面板收起，不悬空').toBe(false)
+  })
+
+  it('Safari 兜底：IME 组合期 document 层 Tab 不收面板（与 input 通道 T33 口径一致）', () => {
+    const el = mount({ value: 'apple' })
+    open(el)
+    input(el).dispatchEvent(new Event('compositionstart', { bubbles: true }))
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, isComposing: true })
+    document.body.dispatchEvent(ev)
+    expect(el.hasAttribute('open'), '组合期交还输入法，面板保持').toBe(true)
+  })
+
+  it('Safari 兜底：面板已关 → document 层监听已摘除，body Tab 不再触发 oas-open-change', () => {
+    const el = mount({ value: 'apple' })
+    open(el)
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(el.hasAttribute('open')).toBe(false)
+    let openEvents = 0
+    el.addEventListener('oas-open-change', () => openEvents++)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(openEvents).toBe(0)
+  })
+
   it('键盘：IME 组合期（compositionstart 后）Enter 不选中、Arrow 不移动（组合期整段守卫）', () => {
     const el = mount()
     open(el)

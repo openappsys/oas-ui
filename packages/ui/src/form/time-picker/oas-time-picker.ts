@@ -627,6 +627,7 @@ export class OASTimePicker extends OASFormElement {
       this.emit('blur')
     })
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    this.onCleanup(() => document.removeEventListener('keydown', this.handleDocTabKey, true))
     // 视口 resize / 祖先滚动时重定位（仅展开态）
     window.addEventListener('resize', this.repositionOnViewportChange)
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
@@ -772,6 +773,10 @@ export class OASTimePicker extends OASFormElement {
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
+      // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // 「面板开 + 焦点在 body」形态（宿主编程开面板/焦点被移走）下 trigger/面板 keydown
+      // 通道全部收不到，Tab 后面板悬空不收。capture 才能在 document 层先看到 body 上的 keydown。
+      document.addEventListener('keydown', this.handleDocTabKey, true)
       // 移动形态：bottom-sheet 承载容器（设置 open 展开底部抽屉）；PC 形态：computePosition 锚定 trigger
       if (this.isMobileSheet()) {
         this.sheetEl?.setAttribute('open', '')
@@ -788,6 +793,8 @@ export class OASTimePicker extends OASFormElement {
       this.sheetEl?.removeAttribute('open')
       this.dropdownGrowObserver?.disconnect()
       removeOutsideDismiss(this.handleOutsideClick)
+      // T34 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
     }
   }
 
@@ -816,6 +823,26 @@ export class OASTimePicker extends OASFormElement {
     if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.confirm()
     }
+  }
+
+  /**
+   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * 「面板开 + 焦点在 body」形态下 trigger/面板 keydown 通道收不到——Tab 后面板悬空不收。
+   * - target 在组件外 → **纯收面板不 commit**（requestOpen(false)，只 closeSync + 派发
+   *   oas-open-change）：焦点在 body 时没有「面板内确认」意图可谈——列内调整从未发生，
+   *   手输值走 blur → commitTyped 既有链路，不派发 oas-change/oas-confirm（与面板内
+   *   Tab=确认提交、外点=confirm 的口径区分开：这两处的焦点都在组件/面板内）；
+   * - target 在组件内 → 不拦，既有 trigger/面板通道处置（面板内 Tab=确认提交语义不回退）。
+   * 仅听 Tab：Esc 的悬空问题不在本定案范围。
+   */
+  private handleDocTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return
+    // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
+    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
+    if (e.composedPath().includes(this)) return
+    this.requestOpen(false)
   }
 
   // ---- 值解析 / 格式化 ----

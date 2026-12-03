@@ -1040,6 +1040,7 @@ export class OASSelect extends OASFormElement {
       }
     }) as EventListener)
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    this.onCleanup(() => document.removeEventListener('keydown', this.handleDocTabKey, true))
     this.onCleanup(() => {
       if (this.inputTimer !== null) window.clearTimeout(this.inputTimer)
     })
@@ -1314,6 +1315,11 @@ export class OASSelect extends OASFormElement {
     const mobile = this.isMobileSheet()
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
+      // T34 Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
+      // 焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收（Esc 同样）。
+      // document 级 capture 补听 Tab（body 上的 keydown 不冒泡到组件，capture 才能在
+      // document 层先看到）；摘除与外点关闭同生命周期（见下方 else 分支）。
+      document.addEventListener('keydown', this.handleDocTabKey, true)
       // 移动形态：bottom-sheet 承载容器（设置 open 展开底部抽屉）；PC 形态：computePosition 锚定 trigger
       if (mobile) {
         this.sheetEl?.setAttribute('open', '')
@@ -1342,6 +1348,8 @@ export class OASSelect extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      // T34 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.syncAriaActiveDescendant()
       // 焦点委托在虚拟选项行时关闭面板：行随窗口/面板销毁，焦点必须回触发器（否则掉到 body）
       if (this.rowFocusActive) {
@@ -1356,6 +1364,26 @@ export class OASSelect extends OASFormElement {
     if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.requestOpen(false)
     }
+  }
+
+  /**
+   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari 点击按钮不聚焦（平台惯例），面板打开后焦点仍在 body，trigger/面板的 keydown
+   * 通道全部收不到——面板悬空不收、Tab 契约断裂。本监听只兜「事件源在组件外」的形态：
+   * - target 在组件外（Safari 的 body 形态）→ 收面板、放行导航（不 preventDefault，原生
+   *   顺序导航照常）——Tab 契约的 Safari 降级形态：至少面板不悬空；
+   * - target 在组件内（正常浏览器点击聚焦 / date-picker 式编程聚焦）→ 不拦，交由既有
+   *   trigger/搜索框/面板通道处置（Tab=收面板+还焦 trigger 等既有语义不回退）。
+   * 仅听 Tab：Esc 的悬空问题不在本定案范围（只有外点能关的现状维持）。
+   */
+  private handleDocTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return
+    // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
+    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
+    if (e.composedPath().includes(this)) return
+    this.requestOpen(false)
   }
 
   /**

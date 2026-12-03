@@ -602,6 +602,7 @@ export class OASCombobox extends OASFormElement {
       }
     }) as EventListener)
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    this.onCleanup(() => document.removeEventListener('keydown', this.handleDocTabKey, true))
     // 视口/指针形态变化（缩放/横竖屏/设备仿真）时重判定移动/PC 形态（不强刷）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
   }
@@ -725,6 +726,10 @@ export class OASCombobox extends OASFormElement {
       // 已播报」标记补播一次（每周期只播一次；过滤重渲染不重复播报）
       if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
       addOutsideDismiss(this.handleOutsideClick)
+      // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // 「面板开 + 焦点在 body」形态（宿主编程开面板/焦点被移走）下 input keydown 通道
+      // 收不到，Tab 后面板悬空不收。capture 才能在 document 层先看到 body 上的 keydown。
+      document.addEventListener('keydown', this.handleDocTabKey, true)
       // 移动形态：bottom-sheet 承载容器（设置 open 展开底部抽屉）；PC 形态：computePosition 锚定 input
       if (this.isMobileSheet()) {
         this.sheetEl?.setAttribute('open', '')
@@ -735,6 +740,8 @@ export class OASCombobox extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      // T34 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       i.removeAttribute('aria-activedescendant')
       this.openAnnounced = false
     }
@@ -1188,6 +1195,25 @@ export class OASCombobox extends OASFormElement {
       this.revert()
       this.closePanel()
     }
+  }
+
+  /**
+   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * 「面板开 + 焦点在 body」形态下 input keydown 通道收不到——Tab 后面板悬空不收。
+   * - target 在组件外 → 收面板（closePanel，与 input 既有 Tab 分支同口径：草稿回退仍由
+   *   blur → revert 链路承担）、放行导航（不 preventDefault）；
+   * - target 在组件内 → 不拦，既有 input 通道处置。
+   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey T33 口径一致）。
+   */
+  private handleDocTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return
+    if (this.composing || e.isComposing) return
+    // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
+    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
+    if (e.composedPath().includes(this)) return
+    this.closePanel()
   }
 
   // ---- 列表渲染（普通 / 分组 / 虚拟三路） ----
