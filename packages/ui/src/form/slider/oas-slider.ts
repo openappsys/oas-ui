@@ -167,9 +167,11 @@ input[type="range"] {
    writing-mode 下 Chromium 原生竖直拖拽 hit-test 失效（公认 bug），不可用 */
 :host([data-vertical]) input[type="range"] {
   writing-mode: vertical-lr;
-  /* WCAG 2.5.8 目标尺寸（Minimum）：竖直命中盒宽同步 24px（负 margin 左右补偿，占位不变） */
+  /* WCAG 2.5.8 目标尺寸（Minimum）：命中盒 24px 宽（视觉 20 → 24）。vertical-lr 下块轴
+     映射为物理横向——width 20→24 的占位差由基础规则的 margin-block:-2px 在此自动补到
+     横向（不另加 margin-inline：inline 轴在 vertical-lr 下是物理纵向，加会造成纵向
+     双重偏移、命中盒整体上移 2px） */
   width: 24px;
-  margin-inline: -2px;
   height: var(--oas-slider-height, 200px);
 }
 :host([data-vertical]) .track-wrap {

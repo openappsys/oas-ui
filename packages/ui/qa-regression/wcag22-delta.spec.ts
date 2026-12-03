@@ -33,6 +33,13 @@ async function probeWithRetry<T>(page: Page, fn: () => Promise<T | null>, tries 
   return null
 }
 
+/** 合成挂载前置等待：webkit 高并发下页面模块脚本（含组件注册）可能晚于固定等待——
+ *  customElements 未注册时 innerHTML 合成元素不升级，shadowRoot 全空、全部查询落空。
+ *  等待注册（判定标准不变：超时也不放宽，后续断言照常失败） */
+async function waitDefined(page: Page, tag: string): Promise<void> {
+  await page.waitForFunction((t) => customElements.get(t) !== undefined, tag, { timeout: 15000 }).catch(() => {})
+}
+
 interface HitCheckResult {
   ok: boolean
   why: string
@@ -264,6 +271,7 @@ test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
 
   test('slider 原生输入命中盒 24px（盒模型修复：高度 + 负 margin 补偿）', async ({ page }) => {
     await page.goto(`${BASE}/slider`, { waitUntil: 'load' })
+    await waitDefined(page, 'oas-slider')
     await page.waitForTimeout(300)
     const r = await page.evaluate(() => {
       const find = (root: Document | ShadowRoot, depth: number): HTMLInputElement | null => {
@@ -361,6 +369,16 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
       ;(window as unknown as { __rowReorders: unknown[] }).__rowReorders = []
       holder.addEventListener('oas-row-reorder', (e) => {
         ;(window as unknown as { __rowReorders: unknown[] }).__rowReorders.push((e as CustomEvent).detail)
+        // ⚠️ 宿主同步属性回写（最主打契约通道）：setAttribute 直接触发组件同步重渲染，
+        // 移除被聚焦手柄（Chromium 会同步派发 focusout）——此路径曾使会话按一次即死
+        const h = holder.querySelector('oas-table')!
+        const d = (e as CustomEvent<{ from: number; to: number }>).detail
+        const rows = JSON.parse(h.getAttribute('data')!) as Array<Record<string, unknown>>
+        const moved = rows.splice(d.from, 1)[0]
+        if (moved) {
+          rows.splice(d.to, 0, moved)
+          h.setAttribute('data', JSON.stringify(rows))
+        }
       })
     })
     await page.waitForTimeout(300)
@@ -385,18 +403,31 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     })
     expect(mode.marked, 'Enter 进入重排模式（模式标记在场）').toBe(true)
     expect(mode.label, 'aria-label 切换为模式指引（读屏可感知）').not.toBe(focused!.label)
-    // ↓ 移动一行：同契约 oas-row-reorder { from, to, row }
-    await page.keyboard.press('ArrowDown')
+    // 连按 ↓×3：同步回写宿主下逐次移动（focusout-on-removal 不误清会话）+ 焦点跟随到行尾
+    // （3 行表 A 从首行连按到行尾：第 1/2 次派发交换、第 3 次越界不派发）
+    const firstRow = await page.evaluate(() => {
+      const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
+      return h.shadowRoot!.querySelector('tr.row')!.getAttribute('data-key')
+    })
+    expect(firstRow).toBe('A')
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(120)
+    }
     const moved = await page.evaluate(() => {
       const reorders = (window as unknown as { __rowReorders: Array<{ from: number; to: number }> }).__rowReorders
       const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
       return {
         reorders,
+        rows: [...h.shadowRoot!.querySelectorAll('tr.row')].map((tr) => tr.getAttribute('data-key')),
         stillFocused: h.shadowRoot!.activeElement?.classList?.contains('row-drag-handle') ?? false,
+        stillMarked: h.shadowRoot!.activeElement?.hasAttribute('data-kb-reorder') ?? false,
       }
     })
-    expect(moved.reorders).toEqual([{ from: 0, to: 1, row: { name: 'A', age: 1 } }])
+    expect(moved.reorders.length, '同步回写宿主下连按 ↓ 每次都派发（会话不中途死亡）').toBe(2)
+    expect(moved.rows, '宿主回写落盘：A 连移到行尾').toEqual(['B', 'C', 'A'])
     expect(moved.stillFocused, '移动后焦点保持在手柄（模式连续可用）').toBe(true)
+    expect(moved.stillMarked, '会话标记随归还迁移（不残留也不丢失）').toBe(true)
     // Esc 结束模式
     await page.keyboard.press('Escape')
     const exited = await page.evaluate(() => {
@@ -492,41 +523,43 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
   test('splitter 分隔条：role=separator 可聚焦 + 方向键真实调面板（percent 属性变化）', async ({ page }) => {
     await page.goto('/components/splitter', { waitUntil: 'load' })
     await page.waitForTimeout(300)
-    const r = await page.evaluate(() => {
-      const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
-        if (depth > 12) return null
-        for (const h of [...root.querySelectorAll('oas-splitter')] as HTMLElement[]) {
-          const s = h.shadowRoot?.querySelector<HTMLElement>('[part="splitter"]')
-          if (s && s.getBoundingClientRect().height > 0) return h
-        }
-        for (const el of root.querySelectorAll('*')) {
-          if (el.shadowRoot) {
-            const hit = find(el.shadowRoot, depth + 1)
-            if (hit) return hit
+    const r = await probeWithRetry(page, () =>
+      page.evaluate(() => {
+        const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
+          if (depth > 12) return null
+          for (const h of [...root.querySelectorAll('oas-splitter')] as HTMLElement[]) {
+            const s = h.shadowRoot?.querySelector<HTMLElement>('[part="splitter"]')
+            if (s && s.getBoundingClientRect().height > 0) return h
           }
+          for (const el of root.querySelectorAll('*')) {
+            if (el.shadowRoot) {
+              const hit = find(el.shadowRoot, depth + 1)
+              if (hit) return hit
+            }
+          }
+          return null
         }
-        return null
-      }
-      const h = find(document, 0)
-      if (!h) return null
-      const sep = h.shadowRoot!.querySelector<HTMLElement>('[part="splitter"]')!
-      sep.scrollIntoView({ block: 'center', behavior: 'instant' })
-      sep.focus()
-      const before = h.getAttribute('percent') ?? ''
-      sep.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ArrowLeft',
-          bubbles: true,
-          cancelable: true,
-        }),
-      )
-      return {
-        focusable: sep.tabIndex === 0,
-        role: sep.getAttribute('role'),
-        before,
-        after: h.getAttribute('percent') ?? '',
-      }
-    })
+        const h = find(document, 0)
+        if (!h) return null
+        const sep = h.shadowRoot!.querySelector<HTMLElement>('[part="splitter"]')!
+        sep.scrollIntoView({ block: 'center', behavior: 'instant' })
+        sep.focus()
+        const before = h.getAttribute('percent') ?? ''
+        sep.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowLeft',
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+        return {
+          focusable: sep.tabIndex === 0,
+          role: sep.getAttribute('role'),
+          before,
+          after: h.getAttribute('percent') ?? '',
+        }
+      }),
+    )
     expect(r).not.toBeNull()
     expect(r!.role).toBe('separator')
     expect(r!.focusable, '分隔条可键盘聚焦').toBe(true)
@@ -536,32 +569,39 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
   test('rate：键盘方向键改值（触屏拖拽滑选的替代通道）', async ({ page }) => {
     await page.goto('/components/rate', { waitUntil: 'load' })
     await page.waitForTimeout(300)
-    const r = await page.evaluate(() => {
-      const holder = document.createElement('div')
-      holder.style.cssText = 'position:fixed;top:60px;left:60px;z-index:99999'
-      holder.innerHTML = '<oas-rate></oas-rate>'
-      document.body.appendChild(holder)
-      const h = holder.querySelector('oas-rate')!
-      const slider = h.shadowRoot!.querySelector<HTMLElement>('[role="slider"]')!
-      slider.focus()
-      slider.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ArrowRight',
-          bubbles: true,
-          cancelable: true,
-        }),
-      )
-      return {
-        after: h.getAttribute('value') ?? '0',
-        now: slider.getAttribute('aria-valuenow'),
-      }
-    })
-    expect(Number(r.after)).toBeGreaterThan(0)
-    expect(Number(r.now)).toBeGreaterThan(0)
+    const r = await probeWithRetry(page, () =>
+      page.evaluate(async () => {
+        const holder = document.createElement('div')
+        holder.style.cssText = 'position:fixed;top:60px;left:60px;z-index:99999'
+        holder.innerHTML = '<oas-rate></oas-rate>'
+        document.body.appendChild(holder)
+        const h = holder.querySelector('oas-rate')!
+        // webkit 高并发下自定义元素水合晚于固定等待：等 shadowRoot 就绪（判定标准不变）
+        for (let i = 0; i < 20 && !h.shadowRoot; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+        const slider = h.shadowRoot?.querySelector<HTMLElement>('[role="slider"]')
+        if (!slider) return null
+        slider.focus()
+        slider.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowRight',
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+        return {
+          after: h.getAttribute('value') ?? '0',
+          now: slider.getAttribute('aria-valuenow'),
+        }
+      }),
+    )
+    expect(r, 'rate 合成挂载并就绪').not.toBeNull()
+    expect(Number(r!.after)).toBeGreaterThan(0)
+    expect(Number(r!.now)).toBeGreaterThan(0)
   })
 
   test('input-number：ArrowUp 步进（数字 scrub 拖拽的替代通道）', async ({ page }) => {
     await page.goto('/components/input-number', { waitUntil: 'load' })
+    await waitDefined(page, 'oas-input-number')
     await page.waitForTimeout(300)
     const r = await page.evaluate(() => {
       const holder = document.createElement('div')
@@ -585,6 +625,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
 
   test('swipe-cell：Tab 聚焦操作按钮自动显露（滑动显露的替代通道）', async ({ page }) => {
     await page.goto('/components/swipe-cell', { waitUntil: 'load' })
+    await waitDefined(page, 'oas-swipe-cell')
     await page.waitForTimeout(300)
     const r = await page.evaluate(async () => {
       const holder = document.createElement('div')
@@ -833,22 +874,25 @@ const SWEEP_FN = (): string[] => {
     // index-bar 字母/红绿灯圆点/折叠钮等密集同动作组）= 该点被同组邻居热区接管，误触后果
     // 是操作相邻同类项而非无关内容，按 WCAG 密集组整组评估口径记为覆盖（该组间距例外
     // 仍不成立的事实如实登记审计报告「密集组例外」，不在本门假装达标）；异族 = 别的目标
-    // 的热区，不算本目标覆盖（密度交给间距例外判定，防同宿主密集小目标互相掩护）
+    // 的热区，不算本目标覆盖（密度交给间距例外判定，防同宿主密集小目标互相掩护）。
+    // cls 前缀互配以 `.` 分隔（cls 由 class 列表 join('.')）；cls 为空（SVG/无 class 元素）
+    // 不并族——空串全等会让同 host 同 tag 的不同动作目标互相掩护
     const hitT = targetMap.get(hit)
     if (hitT) {
-      // 同族：同 host + 同标签 + 同一控件组（class 串前缀互配——.btn 与 .btn.ellipsis-btn
-      // 是同一分页钮组的成员，前缀不同串不算异族）
-      const clsPair = hitT.cls === t.cls || hitT.cls.startsWith(`${t.cls} `) || t.cls.startsWith(`${hitT.cls} `)
+      const clsPair =
+        t.cls !== '' &&
+        hitT.cls !== '' &&
+        (hitT.cls === t.cls || hitT.cls.startsWith(`${t.cls}.`) || t.cls.startsWith(`${hitT.cls}.`))
       return hitT.host === t.host && hitT.tag === t.tag && clsPair
     }
     // 包装祖先（label 包 input 的点击转发形态）
     if (hit.contains(t.el)) return true
-    // shadow 宿主链：命中宿主自身或宿主内非目标元素——含折叠演示块（demo-block--collapsed）
-    // 裁剪态：rect 有值但 hit-test 落到宿主层，视觉不可达即非真实指针目标，不构成 2.5.8 缺口
+    // shadow 宿主命中（elementFromPoint 对 shadow 内命中 retarget 到 host）：命中宿主自身
+    // = 伪元素热区或宿主内非交互区域被命中。折叠演示块（demo-block--collapsed）裁剪态已被
+    // display:none 跳过；此处**不做** h.contains(hit)（宿主 light 子树命中也算覆盖会把
+    // 「组件中部新增小目标」放行——门禁漏检面扩大，评论与实现必须一致）
     const hosts = shadowHostsOf(t.el)
-    for (const h of hosts) {
-      if (hit === h || h.contains(hit)) return true
-    }
+    if (hosts.some((h) => hit === h)) return true
     // hit 在嵌套 shadow 内：仅当与目标同属一个直接 shadow 宿主（同一组件渲染栈）才放行——
     // 链上相交但宿主不同 = 命中落进了别的子组件，不构成覆盖
     const hitHost = shadowHostsOf(hit)[0]
@@ -938,15 +982,20 @@ test.describe('Part 4 · 全站目标尺寸巡检（防漂移门）', () => {
   // 登记项一并移除。
   test('防漂移门活性哨兵：input-number 页原始缺口仍被产出且全部落在登记项', async ({ page }) => {
     await page.goto('/components/input-number.html', { waitUntil: 'load' })
-    await page.waitForTimeout(250)
-    const raw = await page.evaluate(SWEEP_FN)
-    const r1 = ALLOWLIST.find((a) => a.id === 'R1')!
-    const matched = raw.filter((o) => {
-      const host = o.split('|')[0] ?? ''
-      const targetTag = (o.split('|')[1] ?? '').split('.')[0] ?? ''
-      return r1.hostRe.test(host) && (!r1.targetRe || r1.targetRe.test(targetTag))
+    await waitDefined(page, 'oas-input-number')
+    // webkit 高并发下组件注册晚于固定等待 → 页面无目标 → 产出 0（与「门退化」不可区分）：
+    // matched>0 才接受（重试等待就绪），判定标准不放宽
+    const res = await probeWithRetry(page, async () => {
+      const raw = await page.evaluate(SWEEP_FN)
+      const r1 = ALLOWLIST.find((a) => a.id === 'R1')!
+      const matched = raw.filter((o) => {
+        const host = o.split('|')[0] ?? ''
+        const targetTag = (o.split('|')[1] ?? '').split('.')[0] ?? ''
+        return r1.hostRe.test(host) && (!r1.targetRe || r1.targetRe.test(targetTag))
+      })
+      return matched.length > 0 ? { raw, matched } : null
     })
-    expect(matched.length, '缺口必须仍在原始判定中产出（门未退化为恒放行）').toBeGreaterThan(0)
-    expect(matched.length, 'input-number 页不得出现之外的原始缺口').toBe(raw.length)
+    expect(res, '缺口必须仍在原始判定中产出（门未退化为恒放行；页面就绪后重试仍为 0 才判失败）').not.toBeNull()
+    expect(res!.matched.length, 'input-number 页不得出现之外的原始缺口').toBe(res!.raw.length)
   })
 })
