@@ -299,3 +299,113 @@ test('tree-select label-in-value：选中后 value 携 { value, label } 对象�
   const out = await page.evaluate(() => document.getElementById('ts-liv-out')?.textContent ?? '')
   expect(out, 'demo 输出回显对象值').toContain('Vue(vue)')
 })
+
+// T31 回归：展开态 trigger 上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
+// 契约：trigger 上 Tab 先收面板再放行原生顺序导航（不 preventDefault），焦点落面板外下一可聚焦元素。
+test('tree-select 展开态 trigger 上 Tab：面板收起且焦点落面板外锚 button（不落 body）', async ({ page }) => {
+  await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'ts-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-tree-select')
+    el.id = 'ts-tab-target'
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '前端', value: 'fe', children: [{ label: 'Vue', value: 'vue' }] },
+        { label: '后端', value: 'be', children: [{ label: 'Node', value: 'node' }] },
+      ]),
+    )
+    const after = document.createElement('button')
+    after.id = 'ts-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#ts-tab-fixture oas-tree-select')
+  const host = page.locator('#ts-tab-fixture oas-tree-select')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#ts-tab-fixture oas-tree-select')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#ts-tab-fixture oas-tree-select')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#ts-tab-anchor'),
+      activeIsBody: ae === document.body || ae === null,
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+      expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+    }
+  })
+  expect(r.open, 'Tab 后面板已收起').toBe(false)
+  expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+})
+
+// T31 回归：filterable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板 display:none 隐藏，
+// 浏览器以隐藏内节点为起点算 Tab 目标落 body，面板悬着。契约：搜索框上 Tab 先收面板 + 还焦
+// trigger（不 preventDefault），顺序导航从 trigger 起算落面板外。
+test('tree-select filterable 搜索框上 Tab：面板收起 + 焦点还 trigger 后顺序导航落锚 button', async ({ page }) => {
+  await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'ts-search-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-tree-select')
+    el.id = 'ts-search-tab-target'
+    el.setAttribute('filterable', '')
+    el.setAttribute(
+      'options',
+      JSON.stringify([{ label: '前端', value: 'fe', children: [{ label: 'Vue', value: 'vue' }] }]),
+    )
+    const after = document.createElement('button')
+    after.id = 'ts-search-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#ts-search-tab-fixture oas-tree-select')
+  const host = page.locator('#ts-search-tab-fixture oas-tree-select')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#ts-search-tab-fixture oas-tree-select')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  const searchIn = await page.evaluate(() => {
+    const root = document.querySelector('#ts-search-tab-fixture oas-tree-select')!.shadowRoot!
+    let n = document.activeElement
+    while (n && n.shadowRoot && n.shadowRoot.activeElement) n = n.shadowRoot.activeElement
+    return n === root.querySelector('.search-input')
+  })
+  expect(searchIn, '展开后焦点在搜索框').toBe(true)
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#ts-search-tab-fixture oas-tree-select')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#ts-search-tab-anchor'),
+      activeIsBody: ae === document.body || ae === null,
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+    }
+  })
+  expect(r.open, 'Tab 后面板已收起').toBe(false)
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+})

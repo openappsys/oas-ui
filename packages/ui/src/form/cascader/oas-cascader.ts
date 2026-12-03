@@ -1700,6 +1700,14 @@ export class OASCascader extends OASElement {
 
   private handleTriggerKey(e: KeyboardEvent): void {
     if (this.injectDisabled()) return
+    // 展开态 Tab（trigger 本体/清空钮/chip 移除钮上同规）：先收面板再放行（不 preventDefault）——
+    // 浏览器在默认行为里计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
+    // （Shift+Tab 反向同理）。内嵌按钮的早退豁免只适用于 Enter/Space 触发原生按钮行为，Tab 必须先走
+    // 收面板。关闭态无面板可收，不派发事件（幂等放行）。
+    if (e.key === 'Tab') {
+      if (this.isOpen()) this.setOpen(false)
+      return
+    }
     // 焦点在 trigger 内嵌按钮（清空/移除 chip）时不响应，交给按钮原生行为
     if ((e.target as Element).closest('.clear-btn, .chip .remove')) return
     if (e.key === 'Escape') {
@@ -1716,6 +1724,14 @@ export class OASCascader extends OASElement {
     if (this.injectDisabled()) return
     // 搜索框自有键盘流（见 handleSearchKey），不在此重复处理
     if (e.target === this.searchInputEl) return
+    if (e.key === 'Tab') {
+      // 展开态 Tab（焦点在面板容器 tabindex=-1 上，含 Shift+Tab 反向）：先收面板 + 焦点还
+      // trigger，不 preventDefault——容器随面板 display:none 隐藏，不还焦则浏览器以隐藏内节点
+      // 为起点算 Tab 目标会落 body；还焦后顺序导航从 trigger 继续。
+      this.setOpen(false)
+      this.triggerEl?.focus()
+      return
+    }
     if (this.searchMode()) {
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -1831,6 +1847,14 @@ export class OASCascader extends OASElement {
       e.preventDefault()
       e.stopPropagation()
       this.selectSearchActive()
+    } else if (e.key === 'Tab') {
+      // 展开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——搜索框随面板 display:none
+      // 隐藏，不把焦点还回 trigger，浏览器会以 display:none 内节点为起点算 Tab 目标而落 body；
+      // 还焦后浏览器从 trigger 起算下一可聚焦元素（Shift+Tab 反向同理）。IME 组合期交还输入法。
+      if (!e.isComposing) {
+        this.setOpen(false)
+        this.triggerEl?.focus()
+      }
     }
   }
 

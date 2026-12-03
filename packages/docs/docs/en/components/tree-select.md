@@ -365,6 +365,10 @@ onMounted(() => {
   })
   tsOpen?.addEventListener('oas-open-change', (e) => {
     tsOpenOut.textContent = `oas-open-change: ${e.detail.open}`
+    // Controlled arbitration: write `open` back following the event. Without the write-back the
+    // panel stays open — Tab/Esc/outside-click close requests all stop working, and while open
+    // a Tab pulls focus back to the trigger where it cycles.
+    tsOpen?.setAttribute('open', e.detail.open ? '' : 'false')
   })
 
   // panel loading demo: toggle the loading attribute externally
@@ -569,3 +573,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | --- | --- |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
+
+#### Keyboard
+
+Keyboard: Enter / Space / ↓ / ↑ opens the panel, ↑ / ↓ move the highlight, Enter / Space select / check, → / ← expand / collapse, Esc closes and returns focus to the trigger; Backspace removes the last chip in multiple mode. While open, Tab (incl. Shift+Tab) closes the panel first, then hands off to sequential navigation (not intercepted); when uncontrolled, focus lands on the next focusable element outside the panel; with filterable, focus sits in the search box while open, and the same applies on the panel container (expand buttons / virtual list viewport / header-footer slot content) — Tab closes the panel and returns focus to the trigger (during IME composition Tab is handed back to the input method). In controlled open mode the panel close relies on the host responding to oas-open-change (same as Esc / outside click); if the host never writes `open` back, focus is pulled back to the trigger and cycles there — always respond to the event and write it back (see the controlled open example above).

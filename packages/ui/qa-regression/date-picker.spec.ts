@@ -547,3 +547,86 @@ test('date-picker caption 下拉：月/年 select 渲染 + 真实选年跳远年
   expect(after.trigger, '触发器显示不变').toBe('')
   expect(after.focusedPart, '面板重建后焦点回落年下拉（键盘连续跳转不断链）').toBe('caption-year')
 })
+
+// T31 定性记录（本族 Tab 契约经实测定性为「不套收面板契约」，本用例固化不可丢失的无障碍能力）：
+// date-picker 面板是真实焦点网格（roving），Tab 原生遍历面板内控件后穿出（面板保持打开）；
+// 其中 datetime/datetimerange 的确认按钮 [part=confirm] 是键盘完成值的唯一通道（Enter 只落
+// pendingDate 不提交），caption-layout="dropdown" 的月/年下拉也仅经 Tab 可达。若后续统一
+// 「Tab 收面板」契约，必须先为这两处设计替代键盘路径，否则本用例会失败——失败即提示勿裸改。
+test('date-picker datetime 键盘确认通道在位：Tab 入时间区、confirm 经真实 Tab 序可达且 Enter 提交收面板', async ({
+  page,
+}) => {
+  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'dp-kbd-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-date-picker')
+    el.id = 'dp-kbd-target'
+    el.setAttribute('type', 'datetime')
+    el.setAttribute('value', '2026-12-03 10:30:00')
+    fixture.append(el)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#dp-kbd-fixture oas-date-picker')
+  const host = page.locator('#dp-kbd-fixture oas-date-picker')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#dp-kbd-fixture oas-date-picker')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  // 展开后焦点在网格单元（roving）；Tab 一次进时间区选项（当前设计：面板不收、控件 Tab 可达）
+  await page.keyboard.press('Tab')
+  const inPanel = await page.evaluate(() => {
+    const root = document.querySelector('#dp-kbd-fixture oas-date-picker')!.shadowRoot!
+    let n = document.activeElement
+    while (n && n.shadowRoot && n.shadowRoot.activeElement) n = n.shadowRoot.activeElement
+    return {
+      focusCls: n?.getAttribute('class') ?? '',
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+    }
+  })
+  expect(inPanel.open, '当前设计：网格 Tab 进面板内控件（收面板契约定夺前不得破坏时间区键盘可达）').toBe(true)
+  expect(inPanel.focusCls, 'Tab 落在时间区（选项或列容器——引擎对可滚动容器是否加 Tab 停靠点而异）').toMatch(
+    /time-(option|col)/,
+  )
+  // 确认按钮键盘可达（真实键盘 Tab 序，不用 evaluate 模拟 focus+click——锁真实用户路径）：
+  // 从网格出发穿越时间区（时 24 + 分 60 + 秒 60 = 144 个 time-option，全量真实渲染）与
+  // footer today 按钮到达 confirm。步数随引擎浮动（firefox 对可滚动列容器多一个 Tab 停靠点，
+  // chromium 实测 145），故断言「可达」而非写死步数；上限 200 步防失控，实测步数进失败消息便于诊断。
+  let steps = 0
+  let atConfirm = false
+  while (steps < 200) {
+    await page.keyboard.press('Tab')
+    steps++
+    atConfirm = await page.evaluate(() => {
+      const root = document.querySelector('#dp-kbd-fixture oas-date-picker')!.shadowRoot!
+      let n = root.activeElement as HTMLElement | null
+      while (n?.shadowRoot?.activeElement) n = n.shadowRoot.activeElement as HTMLElement
+      return n?.getAttribute('part') === 'confirm'
+    })
+    if (atConfirm) break
+  }
+  expect(
+    atConfirm,
+    `真实 Tab 序到达 confirm（实测 ${steps} 步；时间区 144 option + today + confirm，引擎间有容器停靠差）`,
+  ).toBe(true)
+  // confirm 上真实 Enter 原生激活（button type=button 的键盘激活通道）→ 提交收面板
+  await page.keyboard.press('Enter')
+  const committed = await page.evaluate(() => {
+    const el = document.querySelector('#dp-kbd-fixture oas-date-picker')!
+    const root = el.shadowRoot!
+    return {
+      value: el.getAttribute('value'),
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+    }
+  })
+  expect(committed.value, 'confirm 提交 datetime 值（datetime 值格式为 ISO T 分隔）').toBe('2026-12-03T10:30:00')
+  expect(committed.open, '确认后面板收起').toBe(false)
+})

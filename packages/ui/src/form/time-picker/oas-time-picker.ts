@@ -1168,6 +1168,13 @@ export class OASTimePicker extends OASFormElement {
 
   private handleTriggerKey(e: KeyboardEvent): void {
     if (this.injectDisabled()) return
+    // 展开态 Tab（触发器输入框上）：先收面板再放行（不 preventDefault）——浏览器在默认行为里
+    // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素（Shift+Tab 反向同理）。
+    // 手输的提交仍由 blur 的 commitTyped 负责，此处只管收面板。关闭态无面板可收，幂等放行。
+    if (e.key === 'Tab') {
+      if (this.openState) this.requestOpen(false)
+      return
+    }
     if (e.key === 'ArrowDown' || e.key === 'Enter') {
       e.preventDefault()
       this.commitTyped()
@@ -1203,6 +1210,13 @@ export class OASTimePicker extends OASFormElement {
     } else if (e.key === 'Escape') {
       e.preventDefault()
       this.cancel()
+    } else if (e.key === 'Tab') {
+      // 面板内 Tab（列选项/预设/此刻钮上，含 Shift+Tab 反向）：确认提交 + 收面板 + 焦点还
+      // trigger，不 preventDefault——与外点关闭同口径（离板未显式取消 = 提交，Esc 才是取消）；
+      // 不还焦则浏览器以 display:none 内节点为起点算 Tab 目标会落 body，还焦后顺序导航从
+      // trigger 继续。readonly 时 confirm 内部只收面板不提交。
+      this.confirm()
+      this.triggerEl?.focus()
     }
   }
 

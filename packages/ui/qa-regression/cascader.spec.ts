@@ -313,3 +313,116 @@ test('cascader virtual（D4）：千级长列窗口渲染 + 面板高度恒定 +
   await expect(host.locator('[part="value"]')).toContainText('项目 999 / 999-子')
   await expect(page.locator('#cs-virtual-output')).toContainText('v999 / c999')
 })
+
+// T31 回归：展开态面板容器上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
+// 契约：面板内 Tab（含 Shift+Tab）先收面板 + 焦点还 trigger，再放行原生顺序导航（不 preventDefault），
+// 焦点落在面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。
+test('cascader 展开态面板容器上 Tab：面板收起且焦点落面板外锚 button（不落 body）', async ({ page }) => {
+  await page.goto('/components/cascader.html', { waitUntil: 'domcontentloaded' })
+  // 独立夹具：cascader 后随一个 button 作为 Tab 落点锚（固定定位避开页面层叠，同 select 夹具口径）
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'cascader-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-cascader')
+    el.id = 'cascader-tab-target'
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '浙江', value: 'zj', children: [{ label: '杭州', value: 'hz' }] },
+        { label: '江苏', value: 'js', children: [{ label: '南京', value: 'nj' }] },
+      ]),
+    )
+    const after = document.createElement('button')
+    after.id = 'cascader-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#cascader-tab-fixture oas-cascader')
+  const host = page.locator('#cascader-tab-fixture oas-cascader')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#cascader-tab-fixture oas-cascader')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#cascader-tab-fixture oas-cascader')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#cascader-tab-anchor'),
+      activeIsBody: ae === document.body || ae === null,
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+      expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+    }
+  })
+  expect(r.open, 'Tab 后面板已收起').toBe(false)
+  expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+})
+
+// T31 回归：filterable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板 display:none 隐藏，
+// 浏览器以隐藏内节点为起点算 Tab 目标落 body，面板悬着。契约：搜索框上 Tab 先收面板 + 还焦
+// trigger（不 preventDefault），顺序导航从 trigger 起算落面板外。
+test('cascader filterable 搜索框上 Tab：面板收起 + 焦点还 trigger 后顺序导航落锚 button', async ({ page }) => {
+  await page.goto('/components/cascader.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'cascader-search-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-cascader')
+    el.id = 'cascader-search-tab-target'
+    el.setAttribute('filterable', '')
+    el.setAttribute(
+      'options',
+      JSON.stringify([{ label: '浙江', value: 'zj', children: [{ label: '杭州', value: 'hz' }] }]),
+    )
+    const after = document.createElement('button')
+    after.id = 'cascader-search-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#cascader-search-tab-fixture oas-cascader')
+  const host = page.locator('#cascader-search-tab-fixture oas-cascader')
+  // 打开面板（filterable 打开即聚焦搜索框），确认焦点确在搜索框
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#cascader-search-tab-fixture oas-cascader')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  const searchIn = await page.evaluate(() => {
+    const root = document.querySelector('#cascader-search-tab-fixture oas-cascader')!.shadowRoot!
+    let n = document.activeElement
+    while (n && n.shadowRoot && n.shadowRoot.activeElement) n = n.shadowRoot.activeElement
+    return n === root.querySelector('.search-input')
+  })
+  expect(searchIn, '展开后焦点在搜索框').toBe(true)
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const root = document.querySelector('#cascader-search-tab-fixture oas-cascader')!.shadowRoot!
+    return {
+      anchorFocused: ae === document.querySelector('#cascader-search-tab-anchor'),
+      activeIsBody: ae === document.body || ae === null,
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+    }
+  })
+  expect(r.open, 'Tab 后面板已收起').toBe(false)
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+})

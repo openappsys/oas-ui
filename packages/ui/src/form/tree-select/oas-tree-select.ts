@@ -778,6 +778,10 @@ export class OASTreeSelect extends OASFormElement {
     this.shadow
       .querySelector<HTMLInputElement>('.search-input')
       ?.addEventListener('keydown', (e: KeyboardEvent) => this.handleSearchKey(e))
+    // 面板容器级 Tab 通道：焦点在面板内可聚焦元素（可展开节点的 .toggle button、virtual 模式
+    // vlist 视口 tabindex=0、header/footer 插槽内容）上 Tab 时面板会悬空——统一在 dropdown 层
+    // 收面板还焦 trigger（搜索框自有 Tab 流，见 handleSearchKey，此处早退不重复处理）
+    this.dropdown?.addEventListener('keydown', (e: KeyboardEvent) => this.handleDropdownKey(e))
     this.shadow.querySelector<HTMLButtonElement>('.clear-btn')?.addEventListener('click', (e) => {
       e.stopPropagation()
       this.clearValue()
@@ -1173,6 +1177,15 @@ export class OASTreeSelect extends OASFormElement {
   /** trigger 键盘：Esc 关闭；关闭态 Enter/Space/↑/↓ 展开、Backspace 删尾；展开态 ↑/↓ 移动、Enter/Space 选中、→/← 展开/收起 */
   private handleTriggerKey(e: KeyboardEvent): void {
     if (this.injectDisabled()) return
+    // 展开态 Tab（trigger 本体/清空钮/chip 上同规）：先收面板再放行（不 preventDefault）——
+    // 浏览器在默认行为里计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
+    // （Shift+Tab 反向同理）。内嵌按钮的早退豁免只适用于 Enter/Space 触发原生按钮行为，Tab 必须先走
+    // 收面板。受控 open 时 setOpen 只派发事件，面板收起依赖宿主响应 oas-open-change（与 Esc/外点同口径）。
+    // 关闭态无面板可收，不派发事件（幂等放行）。
+    if (e.key === 'Tab') {
+      if (this.openState) this.setOpen(false)
+      return
+    }
     // 焦点在 trigger 内嵌按钮（清空/chip 移除）时不响应，交给按钮原生行为
     if ((e.target as Element).closest('.clear-btn, .chip button')) return
     if (e.key === 'Escape') {
@@ -1207,7 +1220,7 @@ export class OASTreeSelect extends OASFormElement {
     }
   }
 
-  /** 搜索框键盘：↑/↓ 移动、Enter 选中、Esc 关闭并还焦 trigger */
+  /** 搜索框键盘：↑/↓ 移动、Enter 选中、Esc 关闭并还焦 trigger、Tab 收面板还焦 trigger */
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -1222,7 +1235,29 @@ export class OASTreeSelect extends OASFormElement {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       this.selectActive()
+    } else if (e.key === 'Tab') {
+      // 展开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——搜索框随面板 display:none
+      // 隐藏，不把焦点还回 trigger，浏览器会以 display:none 内节点为起点算 Tab 目标而落 body；
+      // 还焦后浏览器从 trigger 起算下一可聚焦元素（Shift+Tab 反向同理）。IME 组合期交还输入法。
+      if (!e.isComposing) {
+        this.setOpen(false)
+        this.triggerEl?.focus()
+      }
     }
+  }
+
+  /** 面板容器键盘：焦点在面板内可聚焦元素（展开按钮 / virtual 视口 / header-footer 插槽内容）上 Tab 时收面板还焦 trigger */
+  private handleDropdownKey(e: KeyboardEvent): void {
+    if (this.injectDisabled()) return
+    // 搜索框自有键盘流（见 handleSearchKey），不在此重复处理
+    if (e.target === this.shadow.querySelector('.search-input')) return
+    if (e.key !== 'Tab') return
+    // 展开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——面板随 display:none 隐藏，
+    // 不还焦则浏览器以隐藏内节点为起点算 Tab 目标会落 body；还焦后顺序导航从 trigger 继续
+    // （Shift+Tab 反向同理）。受控 open 时 setOpen 只派发事件，面板收起由宿主仲裁
+    // （与 Esc/外点同口径）；关闭态无面板可收，setOpen(false) 幂等不派发。
+    this.setOpen(false)
+    this.triggerEl?.focus()
   }
 
   // ---------- 可见列表（展开 / 过滤） ----------
