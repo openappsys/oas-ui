@@ -318,6 +318,10 @@ export interface TableEditCapability {
       移除编辑器 DOM、还原单元格内容、清 data-editing 标记、刷新操作列；
       不派发 edit/cancel 事件 */
   settleEdit(): void
+  /** 是否有进行中的单元格编辑。行点击处理器据此让位：编辑期间可编辑格上的点击移交编辑
+      交互处置（双击 = 提交旧格→切格/拦截），不切换选中、不触发 update——否则本轮 update
+      的 settleEdit 会先于双击判定静默拆掉编辑（真实鼠标双击切格绕过校验拦截的根因） */
+  hasActiveEdit(): boolean
 }
 
 /**
@@ -3078,6 +3082,11 @@ export class OASTableBase extends OASElement {
       // （同一清单也约束双击进编辑路径，见 oas-table-interactive.js 的单一事实来源注释）
       const el = e.target as HTMLElement | null
       if (el && el.closest(ROW_INTERACTIVE_EXCLUSION)) return
+      // 编辑进行中：可编辑格上的点击移交编辑交互处置（双击 = 提交旧格→切格/拦截；单击 =
+      // 不动编辑态），不切换选中、不触发 update——否则本轮 update 管线的 settleEdit 会先于
+      // 双击判定静默拆掉进行中的编辑（零事件、已输内容丢弃，校验拦截完全被绕过；真实鼠标
+      // 双击切格缺陷根因）。含编辑格自身：双击正在编辑的格不得经选中重建拆掉自己的编辑器。
+      if (el && el.closest('td.editable-cell') && this.editCap?.hasActiveEdit()) return
       // 当前选中集实时读属性（不依赖构建期闭包）：选择局部补丁不重建行，闭包会过期——
       // 补丁路径下连点不同行仍按最新选中集累积切换（全量重建路径二者等价）
       const next = new Set(this.getAttr('selected', '').split(',').filter(Boolean))
