@@ -19,7 +19,7 @@
 | [**address 区划 N 级**](./PRD.md#未发布oas-address-区划-n-级issue-2-延伸) | 1~10 级自适应 + `regionPath` 全路径（旧三 key 零漂移） | ✅ |
 | [**基础表单三件**](./PRD.md#未发布基础表单能力三件issue-2v270) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
 | [**无障碍双通道**](./PRD.md#未发布无障碍双通道issue-2-无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + 交互态 axe 187 页 + NVDA 38 场景 + 交互态/读屏真缺陷清零 | ✅ |
-| [**文档站骨架吃狗粮**](./PRD.md#未发布文档站骨架吃狗粮--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
+| [**文档站骨架自产自用**](./PRD.md#未发布文档站骨架自产自用--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
 | [**场景映射扩容**](./CHANGELOG.md) | 场景→组件映射 12 → 20 场景（zh/en，锚点全量校验） | ✅ |
 | [**table 三件套 + 读屏通道**](./PRD.md#未发布table-对齐三件套--虚拟列表读屏通道t24t27) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道 | ✅ |
 | [**notice-bar 公告条三特性**](./PRD.md#未发布notice-bar-站点公告条三特性t30) | variant solid 实心 + size sm 密度 + link 整条链接 | ✅ |

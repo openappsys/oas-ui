@@ -87,7 +87,7 @@ function toggle(): void {
 </script>
 
 <style scoped>
-/* 骨架用自有组件 oas-card（issue #2 狗粮）：外壳（描边/圆角/底色）由 oas-card 提供，
+/* 骨架用自有组件 oas-card（issue #2 自产自用）：外壳（描边/圆角/底色）由 oas-card 提供，
    标题与折叠钮走卡片的 title/extra 插槽，演示块只管 body/code 分区与折叠状态。
    视觉对齐：标题排版与标题区内边距沿用演示块既有口径（经 slot 属性选择器与 ::part 校准）。 */
 .demo-block {
