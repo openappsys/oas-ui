@@ -138,7 +138,8 @@ test('DemoBlock 示例代码：连排闭合标签逐行拆分（</svg></oas-icon
   await page.waitForSelector('.demo-block', { state: 'attached' })
   const block = page.locator('.demo-block', { hasText: 'duotone 双色' }).first()
   await block.locator('.demo-block__toggle').click()
-  const code = block.locator('.demo-block__code code').first()
+  // oas-code shadow 首个 <code> 是隐藏的 inline 元素，必须按 part 定位真正的代码容器
+  const code = block.locator('.demo-block__code [part="code-inner"]').first()
   // 点击后异步高亮，自动重试等待非空
   await expect(code).not.toBeEmpty()
   const text = await code.innerText()
@@ -149,7 +150,7 @@ test('DemoBlock 示例代码：连排闭合标签逐行拆分（</svg></oas-icon
   // 空元素保持一行（canvas demo 的 <oas-icon ...></oas-icon> 不被拆）
   const canvasBlock = page.locator('.demo-block', { hasText: 'canvas 占位框模式' }).first()
   await canvasBlock.locator('.demo-block__toggle').click()
-  const canvasCode = canvasBlock.locator('.demo-block__code code').first()
+  const canvasCode = canvasBlock.locator('.demo-block__code [part="code-inner"]').first()
   await expect(canvasCode).not.toBeEmpty()
   const canvasText = await canvasCode.innerText()
   expect(canvasText).toContain('<oas-icon name="check" canvas="fixed" color="var(--oas-color-primary)"></oas-icon>')

@@ -22,7 +22,7 @@ test('DemoBlock 展示代码：zh card 基础块 snippet 保留 oas-card title �
   await expect(block.locator('.demo-block__body')).toContainText('项目概览')
   // 展示侧：snippet 必须保留源码里的 title 属性（升级移除宿主属性不得影响展示）
   await block.locator('.demo-block__toggle').click()
-  const code = block.locator('.demo-block__code-body, .demo-block__code > pre')
+  const code = block.locator('.demo-block__code')
   await expect(code).toContainText('<oas-card title="项目概览">')
 })
 
@@ -34,7 +34,7 @@ test('DemoBlock 展示代码：en card 基础块 snippet 保留 title="Project O
   await expect(block).toHaveCount(1)
   await expect(block.locator('.demo-block__body')).toContainText('Project Overview')
   await block.locator('.demo-block__toggle').click()
-  const code = block.locator('.demo-block__code-body, .demo-block__code > pre')
+  const code = block.locator('.demo-block__code')
   await expect(code).toContainText('<oas-card title="Project Overview">')
 })
 
@@ -43,7 +43,7 @@ test('DemoBlock 展示代码：:script 块脚本区与模板区完整（icon CDN
   const block = page.locator('.demo-block').filter({ has: page.locator('h3', { hasText: 'CDN 图标库' }) })
   await expect(block).toHaveCount(1)
   await block.locator('.demo-block__toggle').click()
-  const code = block.locator('.demo-block__code-body, .demo-block__code > pre')
+  const code = block.locator('.demo-block__code')
   // script prop 提供的注册代码在前
   await expect(code).toContainText("registerIconLibrary('lucide'")
   // 模板区（构建期注入的插槽原文）在后
