@@ -13,7 +13,7 @@ test('皮肤画廊：点皮肤/主题有可见反馈 + console 零告警', async
   const wrap = page.locator('.sg-wrap')
   await wrap.waitFor({ timeout: 15000 })
 
-  await page.getByRole('button', { name: 'violet' }).first().click()
+  await page.getByRole('button', { name: 'violet', exact: true }).first().click()
   // 主题切换过渡完成的真实信号：主色 token 到达 violet 目标值（即断言条件本身）
   await expect
     .poll(() => wrap.evaluate((el) => getComputedStyle(el).getPropertyValue('--oas-color-primary').trim()))
@@ -35,7 +35,7 @@ test('皮肤画廊：点皮肤/主题有可见反馈 + console 零告警', async
   // en 页
   await page.goto('/en/guide/skins.html', { waitUntil: 'domcontentloaded' })
   await page.locator('.sg-wrap').waitFor({ timeout: 15000 })
-  await page.getByRole('button', { name: 'emerald' }).first().click()
+  await page.getByRole('button', { name: 'emerald', exact: true }).first().click()
   // 主题切换过渡完成的真实信号：主色 token 到达 emerald 目标值
   await expect
     .poll(() =>

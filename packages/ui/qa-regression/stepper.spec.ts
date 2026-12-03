@@ -124,6 +124,7 @@ test('stepper：demo 全量 aria-* 取值合法性（节点级豁免的等价强
   })
   // 计数锚点随 demo/组件 aria 属性新增同步：v2.7.0 无障碍批后实测 176
   //（aria-hidden 图标 53 / selected 44 / labelledby 29 / orientation 14 / busy 13 / expanded 10 / 其余 13，全合法）
-  expect(r.checked, 'demo 区应存在 aria-* 属性（计数随 demo 新增同步，v2.7.0 批后实测 176）').toBe(176)
+  // T37 起 DemoBlock 折叠钮携带 aria-label 且 oas-button 转发到 shadow 内按钮（本页 10 demo ×2 = +20）
+  expect(r.checked, 'demo 区应存在 aria-* 属性（计数随 demo/结构变化同步，T37 aria-label 后实测 196）').toBe(196)
   expect(r.errors, '全部 aria-* 取值必须合法（token 值集合 / 引用目标存在 / 未知名非空）').toEqual([])
 })

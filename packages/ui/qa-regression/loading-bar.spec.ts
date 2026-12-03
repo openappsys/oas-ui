@@ -24,31 +24,31 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('基础：开始出现加载条（aria-busy），立即完成淡出移除', async ({ page }) => {
-  await page.getByRole('button', { name: '开始加载' }).click()
+  await page.getByRole('button', { name: '开始加载', exact: true }).click()
   await page.waitForFunction(
     () => document.querySelector('oas-loading-bar')?.getAttribute('aria-busy') === 'true',
     null,
     { timeout: 5000 },
   )
-  await page.getByRole('button', { name: '立即完成' }).click()
+  await page.getByRole('button', { name: '立即完成', exact: true }).click()
   await page.waitForFunction(() => document.querySelector('oas-loading-bar') === null, null, {
     timeout: 5000,
   })
 })
 
 test('会话计数：A+B 计数 2，每完成一个减一，最后一个才移除', async ({ page }) => {
-  await page.getByRole('button', { name: '开始任务 A' }).click()
-  await page.getByRole('button', { name: '开始任务 B' }).click()
+  await page.getByRole('button', { name: '开始任务 A', exact: true }).click()
+  await page.getByRole('button', { name: '开始任务 B', exact: true }).click()
   await page.waitForFunction(() => document.getElementById('lb-count')?.textContent === '2', null, {
     timeout: 5000,
   })
-  await page.getByRole('button', { name: '完成一个任务' }).click()
+  await page.getByRole('button', { name: '完成一个任务', exact: true }).click()
   // 仍有一个会话活跃：条还在，计数 1
   await page.waitForFunction(() => document.getElementById('lb-count')?.textContent === '1', null, {
     timeout: 5000,
   })
   expect(await page.locator('oas-loading-bar').count()).toBe(1)
-  await page.getByRole('button', { name: '完成一个任务' }).click()
+  await page.getByRole('button', { name: '完成一个任务', exact: true }).click()
   await page.waitForFunction(() => document.querySelector('oas-loading-bar') === null, null, {
     timeout: 5000,
   })
@@ -82,7 +82,7 @@ test('位置：bottom 条贴视口底部', async ({ page }) => {
 
 test('增量控制：开始后推进 10，进度显示 >0', async ({ page }) => {
   await page.locator('#lb-inc-start').click()
-  await page.getByRole('button', { name: '推进 10' }).click()
+  await page.getByRole('button', { name: '推进 10', exact: true }).click()
   await page.waitForFunction(
     () => {
       const t = document.getElementById('lb-progress')
@@ -104,7 +104,7 @@ test('生命周期事件：报错后事件日志显示 oas-error', async ({ page
 })
 
 test('error 兜底：未 start 直接报错 → 错误态收尾，日志无 oas-start', async ({ page }) => {
-  await page.getByRole('button', { name: '直接报错' }).click()
+  await page.getByRole('button', { name: '直接报错', exact: true }).click()
   await page.waitForFunction(
     () => document.querySelector('oas-loading-bar')?.getAttribute('status') === 'error',
     null,
