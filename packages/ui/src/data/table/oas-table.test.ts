@@ -1654,7 +1654,7 @@ describe('OASTable 行内编辑：关联 label 点击豁免', () => {
     expect(td.querySelector('input.cell-editor'), '提交后编辑器退出').toBeNull()
   })
 
-  it('对照：未关联 label 的点击行为与既有「表内点击」路径一致（行点击重渲染静默退出，不提交）', () => {
+  it('对照：未关联 label 的点击不设豁免（编辑格内点击让位编辑交互不再拆编辑），真实失焦照常提交', () => {
     const el = mountLabelTable()
     let edited = 0
     el.addEventListener('oas-edit', () => edited++)
@@ -1666,11 +1666,17 @@ describe('OASTable 行内编辑：关联 label 点击豁免', () => {
     label.htmlFor = 'qa-unrelated-target'
     label.textContent = '无关标签'
     input.before(label)
-    // 点击冒泡到表格委托 → 行点击 → 重渲染静默取消编辑：与点击表内其他区域同路径（既有语义，零漂移）
+    // 点击落在编辑中的可编辑格内：行点击让位编辑交互（真实鼠标双击切格回归——行选中重建
+    // 的 settleEdit 会先于双击判定静默拆掉进行中的编辑），编辑器不被拆、不走提交
     label.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
-    expect(td.querySelector('input.cell-editor'), '行点击路径静默退出编辑').toBeNull()
-    expect(edited, '静默退出不派发提交').toBe(0)
+    expect(td.querySelector('input.cell-editor'), '编辑格内点击不再静默拆编辑器').not.toBeNull()
+    expect(td.getAttribute('data-editing'), '编辑态保持').toBe('true')
+    expect(edited, '该点击不派发提交').toBe(0)
     expect(JSON.parse(el.getAttribute('data')!)[0].memo).toBe('初稿')
+    // 核心意图不变：未关联 label 不设豁免——随后真实失焦照常提交
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    expect(edited, '未关联 label 点击不设豁免，失焦照常提交').toBe(1)
+    expect(JSON.parse(el.getAttribute('data')!)[0].memo).toBe('定稿')
   })
 })
 

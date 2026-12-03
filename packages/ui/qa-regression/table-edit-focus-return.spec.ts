@@ -242,3 +242,196 @@ test('table 非法编辑器真实 Tab 离开：失焦提交被拦截且焦点交
     )
     .toEqual({ editing: 'true', invalid: 'true', anchorFocused: false, bodyFocused: false, innerFocused: true })
 })
+
+// 真实鼠标双击切格回归：此前切格用例全部以 dispatchEvent 合成 dblclick——绕过了真实输入的
+// mousedown/click 序列与行 click 选中重建管线（首击触发行选中 → update 管线 settleEdit 静默
+// 拆编辑 / 原生 dblclick 回声），合成路径全绿而真实鼠标路径坏。以下用例一律走真实输入管线
+//（locator.dblclick = CDP 真实按下抬起×2 → 浏览器合成 click/click/dblclick 完整序列）。
+test.describe('table 编辑真实鼠标双击切格', () => {
+  interface RealSwitchProbe {
+    invalid: number
+    codeEditing: string | null
+    codeInvalid: string | null
+    nameEditing: string | null
+    codeValue: unknown
+    editorFocused: boolean
+  }
+
+  async function readProbe(page: Page, id: string): Promise<RealSwitchProbe> {
+    return page.evaluate((sel) => {
+      const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
+      const codeTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="code"]')!
+      const nameTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="name"]')!
+      const input = codeTd.querySelector<HTMLElement>('input.cell-editor')
+      return {
+        invalid: (window as unknown as { __inv: number }).__inv ?? 0,
+        codeEditing: codeTd.getAttribute('data-editing'),
+        codeInvalid: codeTd.getAttribute('data-invalid'),
+        nameEditing: nameTd.getAttribute('data-editing'),
+        codeValue: JSON.parse(t.getAttribute('data')!)[0].code,
+        editorFocused: input != null && t.shadowRoot.activeElement === input,
+      }
+    }, id)
+  }
+
+  /** 程序化建表（validate 不能经 evaluate 序列化——列在页面上下文内构造）+ invalid 计数 */
+  async function buildSwitchTable(page: Page, id: string, checkable: boolean): Promise<void> {
+    await page.evaluate(
+      ({ id, checkable }) => {
+        const el = document.createElement('oas-table')
+        el.id = id
+        el.setAttribute('editable', '')
+        if (checkable) el.setAttribute('checkable', '')
+        el.setAttribute('row-key', 'name')
+        el.setAttribute('data', JSON.stringify([{ name: '张三', code: 'A1' }]))
+        ;(el as unknown as { columns: unknown }).columns = [
+          { key: 'name', title: '姓名', editable: true },
+          { key: 'code', title: '编码', editable: true, validate: (): string => '校验不通过' },
+        ]
+        document.body.appendChild(el)
+        ;(window as unknown as { __inv: number }).__inv = 0
+        el.addEventListener('oas-edit-invalid', () => {
+          ;(window as unknown as { __inv: number }).__inv += 1
+        })
+      },
+      { id, checkable },
+    )
+    await waitForTableMutationQuiet(page, id)
+  }
+
+  test('普通表：非法编辑真实双击切格被拦截（恰 1 次 invalid + 留在旧格 + 焦点回编辑器 + 不写数据）', async ({
+    page,
+  }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await buildSwitchTable(page, 'qa-edit-real-switch', false)
+
+    // 真实双击进编辑 + 真实输入非法值
+    await page.locator('#qa-edit-real-switch tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-real-switch tbody td[data-col="code"] input.cell-editor').fill('zzz')
+    // 真实鼠标双击 name 格切格
+    await page.locator('#qa-edit-real-switch tbody td[data-col="name"]').dblclick()
+    await page.waitForTimeout(300)
+
+    const st = await readProbe(page, 'qa-edit-real-switch')
+    expect(st.invalid, '校验拦截恰派发一次 oas-edit-invalid（不静默拆、不双派发）').toBe(1)
+    expect(st.codeEditing, '留在旧格继续编辑').toBe('true')
+    expect(st.codeInvalid, '旧格带校验失败标记').toBe('true')
+    expect(st.nameEditing, '目标格未进入编辑').toBeNull()
+    expect(st.codeValue, '拦截不写数据').toBe('A1')
+    expect(st.editorFocused, '焦点交还旧格编辑器').toBe(true)
+  })
+
+  test('checkable 表：真实双击切格 oas-edit-invalid 恰 1 次（双路 dblclick 去重）', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await buildSwitchTable(page, 'qa-edit-real-switch-chk', true)
+
+    await page.locator('#qa-edit-real-switch-chk tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-real-switch-chk tbody td[data-col="code"] input.cell-editor').fill('zzz')
+    await page.locator('#qa-edit-real-switch-chk tbody td[data-col="name"]').dblclick()
+    await page.waitForTimeout(300)
+
+    const st = await readProbe(page, 'qa-edit-real-switch-chk')
+    expect(st.invalid, '手工双击判定与原生回声双路只派发一次 oas-edit-invalid').toBe(1)
+    expect(st.codeEditing, '留在旧格继续编辑').toBe('true')
+    expect(st.nameEditing, '目标格未进入编辑').toBeNull()
+    expect(st.codeValue, '拦截不写数据').toBe('A1')
+  })
+
+  test('普通表：合法值真实双击切格 = 提交旧格并切换新格（恰 1 次 edit）', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await page.evaluate((id) => {
+      const el = document.createElement('oas-table')
+      el.id = id
+      el.setAttribute('editable', '')
+      el.setAttribute('row-key', 'name')
+      el.setAttribute('data', JSON.stringify([{ name: '张三', code: 'A1' }]))
+      ;(el as unknown as { columns: unknown }).columns = [
+        { key: 'name', title: '姓名', editable: true },
+        { key: 'code', title: '编码', editable: true },
+      ]
+      document.body.appendChild(el)
+      ;(window as unknown as { __edits: number }).__edits = 0
+      el.addEventListener('oas-edit', () => {
+        ;(window as unknown as { __edits: number }).__edits += 1
+      })
+    }, 'qa-edit-real-valid')
+    await waitForTableMutationQuiet(page, 'qa-edit-real-valid')
+
+    await page.locator('#qa-edit-real-valid tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-real-valid tbody td[data-col="code"] input.cell-editor').fill('B9')
+    // 真实双击 name 格：旧格（code，合法值、非行键列）提交回写 → 切入新格编辑
+    await page.locator('#qa-edit-real-valid tbody td[data-col="name"]').dblclick()
+    await page.waitForTimeout(300)
+
+    const st = await page.evaluate((sel) => {
+      const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
+      const nameTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="name"]')!
+      const codeTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="code"]')!
+      return {
+        edits: (window as unknown as { __edits: number }).__edits ?? 0,
+        nameEditing: nameTd.getAttribute('data-editing'),
+        codeEditing: codeTd.getAttribute('data-editing'),
+        codeValue: JSON.parse(t.getAttribute('data')!)[0].code,
+      }
+    }, 'qa-edit-real-valid')
+    expect(st.edits, '旧格提交恰派发一次 oas-edit（真实双击此前静默丢弃已输内容）').toBe(1)
+    expect(st.codeEditing, '旧格退出编辑').toBeNull()
+    expect(st.nameEditing, '新格进入编辑').toBe('true')
+    expect(st.codeValue, '提交回写数据').toBe('B9')
+  })
+
+  test('宿主在 oas-edit-invalid 移焦（错误汇总用法）：单次失焦只派发一次，不再递归', async ({ page }) => {
+    test.setTimeout(30_000)
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await page.evaluate((id) => {
+      const el = document.createElement('oas-table')
+      el.id = id
+      el.setAttribute('editable', '')
+      el.setAttribute('checkable', '')
+      el.setAttribute('row-key', 'name')
+      el.setAttribute('data', JSON.stringify([{ name: '张三', code: 'A1' }]))
+      ;(el as unknown as { columns: unknown }).columns = [
+        { key: 'name', title: '姓名', editable: true },
+        { key: 'code', title: '编码', editable: true, validate: (): string => '校验不通过' },
+      ]
+      document.body.appendChild(el)
+      const target = document.createElement('button')
+      target.id = `${id}-target`
+      target.textContent = 'error-summary'
+      el.after(target)
+      ;(window as unknown as { __n: number }).__n = 0
+      // 宿主正当用法（table.md 错误汇总）：每次 invalid 把焦点移到表格外汇总元素
+      el.addEventListener('oas-edit-invalid', () => {
+        ;(window as unknown as { __n: number }).__n += 1
+        ;(document.getElementById(`${id}-target`) as HTMLElement).focus()
+      })
+    }, 'qa-edit-invalid-loop')
+    await waitForTableMutationQuiet(page, 'qa-edit-invalid-loop')
+
+    await page.locator('#qa-edit-invalid-loop tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-invalid-loop tbody td[data-col="code"] input.cell-editor').fill('zzz')
+    // 编辑器是 shadow 内最后一个可聚焦元素（code 为末列）：真实 Tab 焦点离开表格 →
+    // 失焦提交被拦截 → 宿主移焦 → （无守卫时）编辑器 focusout 再提交 → 递归直至栈溢出
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(500)
+
+    const st = await page.evaluate((sel) => {
+      const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
+      const codeTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="code"]')!
+      return {
+        n: (window as unknown as { __n: number }).__n ?? 0,
+        codeEditing: codeTd.getAttribute('data-editing'),
+        codeInvalid: codeTd.getAttribute('data-invalid'),
+        targetFocused: document.activeElement === document.querySelector(`#${sel}-target`),
+      }
+    }, 'qa-edit-invalid-loop')
+    expect(st.n, '单次失焦只派发一次 oas-edit-invalid').toBe(1)
+    expect(st.codeEditing, '保持编辑态').toBe('true')
+    expect(st.codeInvalid, '带校验失败标记').toBe('true')
+    expect(st.targetFocused, '宿主移焦生效（错误汇总元素持焦）').toBe(true)
+  })
+})
