@@ -62,7 +62,7 @@ const EXTRA_ANCHOR_DEMOS: Record<
  *  + 浮层宿主类（select/cascader/date/time/tree-select 点击即开面板）
  *  + 开关类（switch/checkbox/radio 点击即产生选中/切换态）
  *  ⚠️ 必须限定在 .demo-block__body 内：DemoBlock 自身的 chrome（header extra 的展开/收起钮、
- *  footer 代码区的复制钮）也是 button——误点会把 Shiki 高亮代码区展开进扫描域，语法色对比度
+ *  footer 代码区的复制钮）也是 button——误点会把语法高亮代码区展开进扫描域，语法色对比度
  *  违规逐 demo 累积（实测 code-button 29→69 递增、light/dark 同值），全是测量伪影非组件缺陷 */
 const TRIGGER_SELECTOR = [
   'oas-button:not([href]):not([disabled])',
@@ -495,7 +495,7 @@ function scan(page: Page) {
       .include('oas-message')
       .include('oas-notification')
       // 代码区防御性排除：demo body 的触发器不会展开它（chrome 钮已被排除），但一旦展开
-      // （未来结构变化/误点兜底），Shiki 语法色会以大量低对比节点淹没真实交互态发现——
+      // （未来结构变化/误点兜底），语法高亮色会以大量低对比节点淹没真实交互态发现——
       // 代码块是文档 chrome 不是组件 UI，其对比度不属于本门禁范畴
       .exclude('.demo-block__code')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])

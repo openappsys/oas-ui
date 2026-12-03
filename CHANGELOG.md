@@ -16,6 +16,7 @@
 - **a11y：drawer 焦点归还修复（NVDA zh drawer 场景实抓）**：关闭边沿的焦点归还是裸 `previousFocus.focus()`——来源是不可聚焦的自定义元素宿主（如 oas-button）时为 no-op，Esc 关闭后焦点掉 body；现与 modal/popover 同口径退化到来源 shadow 内第一个可见可聚焦控件（单测 +1）。
 
 - **theme：静态站点「未升级态退化壳」`@oas-ui/theme/fallback.css`（opt-in）**：自定义元素在脚本注册前是 `:not(:defined)` 状态——浏览器只按内联元素处理，没有 shadow 外壳，SSG/SSR 产物首屏会出现「内容裸奔 → JS 跑完突然变成卡片」的闪烁与布局跳动。新增可选样式入口，用规范内的 `:not(:defined)` 给容器上基础外壳（底色/描边/圆角复用与组件 `:host` 同一批语义 token，升级前后视觉不跳变），零运行时、零行为变更；当前覆盖 `oas-card`（文档站骨架容器），`fallback.test.ts` 守住「只许 `:not(:defined)`、只许 token、必须补 hidden/borderless 属性态」。DSD（Declarative Shadow DOM）预渲染是该项的终局方案，需组件核心支持复用已有 shadowRoot + 构建管线改造，另立专项跟踪。
+- **docs：DemoBlock 代码区迁移 `oas-code`（应用尽用）**：示例代码区由手写 Shiki `<pre>` + 手写复制钮改为自有 `oas-code` 整体承担——自研 token 高亮、`copyable` 内建复制钮（`oas-copy` 事件）、语言标 toolbar；`:script` 演示拆 ts/html 双块（各自可复制），footer 经 `::part` 去自带边框/圆角融入卡片。同步确立测试契约：demo 内容按钮必在 `.demo-block__body` 内，qa-regression 全部按钮查询显式 body 作用域化（不再靠 DOM 序 first-match）
 - **docs：DemoBlock 骨架改用自有组件 `oas-card`（issue #2 狗粮落地）**：演示块外壳（描边/圆角/底色）由 `oas-card` 提供，演示块只保留 head / body / code 分区与折叠交互；卡片 body 的默认内边距与字号经 `::part(body)` 归零/还原，避免与分区留白叠加。配套引入 `@oas-ui/theme/fallback.css` 保证静态首屏不闪。二期进一步把标题与折叠钮迁入卡片的 `title` / `extra` 插槽（视觉经 slot 属性选择器与 `::part(header)` 对齐，全站视觉基线 188/188 零回归）。
 
 - **card：标题区/底条区背景通道（CSS 自定义属性）**：新增 `--oas-card-header-bg` / `--oas-card-footer-bg`（默认 transparent，宿主经自定义属性穿透注入，如 `var(--oas-color-bg-hover)`）——非透明时上/下两角随卡片圆角（纵向布局由 header/footer 自带圆角裁切，横向布局由 `.card` 整体裁切，封面在场时标题区圆角自动让位）；零新属性、零行为变更，API 表已收录。
