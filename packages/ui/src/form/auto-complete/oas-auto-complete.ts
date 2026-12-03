@@ -199,6 +199,16 @@ input:disabled:hover {
   border-radius: 50%;
   z-index: 2;
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：清除钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区） */
+.clear-btn::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
 .clear-btn:hover {
   color: var(--oas-color-text-primary);
 }

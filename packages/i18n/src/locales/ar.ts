@@ -169,6 +169,7 @@ export const ar: LocaleMessages = {
   'table.exportCsv': 'تصدير CSV',
   'table.exportExcel': 'تصدير Excel',
   'table.rowDragHandle': 'اسحب لإعادة الترتيب',
+  'table.rowReorderKeyboard': 'إعادة الترتيب بلوحة المفاتيح: اضغط السهم لأعلى/لأسفل لنقل الصف، Enter أو Esc للإنهاء',
   'table.loading': 'جارٍ التحميل…',
   'table.empty': 'لا توجد بيانات',
   'table.selectRow': 'تحديد الصف {key}',

@@ -73,6 +73,21 @@ const STYLE = `
   outline: 2px solid var(--oas-color-primary);
   outline-offset: 1px;
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：分隔条可视宽 6px → 命中区全指针 ≥24×24（::before 透明热区
+   垂直向居中外扩 9px；相邻面板内容非分隔目标，拖拽手柄热区外扩为分栏组件通行做法） */
+.splitter::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 24px;
+  transform: translateX(-50%);
+}
+:host([vertical]) .splitter::before {
+  inset: 50% 0 auto 0;
+  width: auto;
+  height: 24px;
+  transform: translateY(-50%);
+}
 .grip {
   width: 2px;
   height: 16px;
@@ -110,6 +125,13 @@ const STYLE = `
     color var(--oas-transition-base) var(--oas-ease-out),
     border-color var(--oas-transition-base) var(--oas-ease-out),
     background var(--oas-transition-base) var(--oas-ease-out);
+  /* WCAG 2.5.8 目标尺寸（Minimum）：折叠钮 18×18 → 命中区全指针 ≥24×24（::before 透明热区；
+     钮 z-index 高于分隔条，子元素绘制在后命中优先，命中归属不歧义） */
+}
+.collapse-btn::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
 }
 .collapse-btn:hover {
   color: var(--oas-color-primary);

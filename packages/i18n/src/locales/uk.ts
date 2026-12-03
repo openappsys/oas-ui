@@ -169,6 +169,7 @@ export const uk: LocaleMessages = {
   'table.exportCsv': 'Експорт CSV',
   'table.exportExcel': 'Експорт Excel',
   'table.rowDragHandle': 'Перетягніть для зміни порядку',
+  'table.rowReorderKeyboard': 'Переміщення рядків із клавіатури: ↑/↓ — перемістити, Enter або Esc — завершити',
   'table.loading': 'Завантаження…',
   'table.empty': 'Немає даних',
   'table.selectRow': 'Вибрати рядок {key}',

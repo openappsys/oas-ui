@@ -1,0 +1,264 @@
+/**
+ * WCAG 2.2 delta 修复守卫（vitest，源码级断言）。
+ *
+ * 背景（全组件审计，SC 2.5.8 Target Size Minimum / 2.4.11 Focus Not Obscured）：
+ * 4206 站点全量探针（187 组件页，穿透 shadow 量 getBoundingClientRect + 24px 圆间距例外
+ * 自动判定）测得一批 <24×24 的交互目标。凡「视觉规格不变即可修」的（透明 ::before 热区
+ * 外扩 / 轨道盒加高负 margin 补偿 / 滚动容器 scroll-padding），本轮以纯 CSS/属性级修复；
+ * 修复的强制不变式在此锁定：**对应组件样式表必须包含目标热区规则**——规则被误删即红。
+ *
+ * 浏览器侧真实几何探针（::before 命中盒并集 ≥24）在 packages/ui/qa-regression/wcag22-delta.spec.ts
+ * （playwright，e2e 窗口跑）；此处只锁样式规则存在性（happy-dom 无伪元素排版）。
+ */
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const here = dirname(fileURLToPath(import.meta.url))
+
+const src = (...p: string[]): string => readFileSync(join(here, ...p), 'utf8')
+
+/** 断言样式文本含「选择器 + 规则体」：规则体内必须含指定声明子串。
+ *  选择器在样式表可能出现多次（尺寸档/媒体查询变体），任一出现处的规则体含全部声明即通过 */
+function expectRule(css: string, selector: string, decls: string[], label: string): void {
+  let from = 0
+  for (;;) {
+    const idx = css.indexOf(selector, from)
+    if (idx < 0) {
+      throw new Error(`${label}: 找不到选择器 ${selector}（含声明 ${decls.join(', ')} 的规则）`)
+    }
+    const body = css.slice(idx, css.indexOf('}', idx) + 1).replace(/\s+/g, ' ')
+    if (decls.every((d) => body.includes(d))) return
+    from = idx + selector.length
+  }
+}
+
+describe('WCAG 2.5.8 目标尺寸热区修复（::before 24×24，视觉零变化）', () => {
+  it('oas-tag：关闭钮 × 命中区全指针 ≥24（coarse 44 覆盖保留）', () => {
+    const css = src('basic/tag/oas-tag.ts')
+    expectRule(css, '.tag button {', ['position: relative'], 'tag')
+    expectRule(css, '.tag button::before', ['width: 24px', 'height: 24px'], 'tag')
+    // coarse 块在基础规则之后（后写覆盖，44px 触控目标仍生效）
+    const tagBaseIdx = css.indexOf('.tag button::before')
+    expect(tagBaseIdx).toBeGreaterThan(-1)
+    expect(css.indexOf('@media (pointer: coarse)')).toBeGreaterThan(tagBaseIdx)
+  })
+
+  it('oas-chips-input：chip 删除 × 命中区 ≥24', () => {
+    const css = src('form/chips-input/oas-chips-input.ts')
+    expectRule(css, '.chip-remove::before', ['width: 24px', 'height: 24px'], 'chips-input')
+  })
+
+  it('oas-dynamic-tags：删除/排序/清空钮命中区 ≥24', () => {
+    const css = src('form/dynamic-tags/oas-dynamic-tags.ts')
+    expectRule(css, '.tag-remove::before', ['width: 24px', 'height: 24px'], 'dynamic-tags')
+    expectRule(css, '.tag-sort::before', ['width: 24px', 'height: 24px'], 'dynamic-tags')
+    expectRule(css, '.clear::before', ['width: 24px', 'height: 24px'], 'dynamic-tags')
+    // .tag-sort 原本无 position，::before 需要定位锚点
+    expectRule(css, '.tag-sort {', ['position: relative'], 'dynamic-tags')
+  })
+
+  it('oas-input：清除/密码可见钮命中区 ≥24', () => {
+    const css = src('form/input/oas-input.ts')
+    expectRule(css, '.clear-btn::before', ['width: 24px', 'height: 24px'], 'input')
+    expectRule(css, '.eye-btn::before', ['width: 24px', 'height: 24px'], 'input')
+  })
+
+  it('oas-input-number：清除钮命中区 ≥24', () => {
+    const css = src('form/input-number/oas-input-number.ts')
+    expectRule(css, '.clear-btn::before', ['width: 24px', 'height: 24px'], 'input-number')
+  })
+
+  it('oas-select：chip 移除钮 + 清除钮命中区 ≥24', () => {
+    const css = src('form/select/oas-select.ts')
+    expectRule(css, '.chip button {', ['position: relative'], 'select')
+    expectRule(css, '.chip button::before', ['width: 24px', 'height: 24px'], 'select')
+    expectRule(css, '.clear-btn {', ['position: relative'], 'select')
+    expectRule(css, '.clear-btn::before', ['width: 24px', 'height: 24px'], 'select')
+  })
+
+  it('oas-cascader：chip 移除 + 清空钮命中区 ≥24', () => {
+    const css = src('form/cascader/oas-cascader.ts')
+    expectRule(css, '.chip .remove {', ['position: relative'], 'cascader')
+    expectRule(css, '.chip .remove::before', ['width: 24px', 'height: 24px'], 'cascader')
+    expectRule(css, '.clear-btn {', ['position: relative'], 'cascader')
+    expectRule(css, '.clear-btn::before', ['width: 24px', 'height: 24px'], 'cascader')
+  })
+
+  for (const [dir, file, label] of [
+    ['auto-complete', 'oas-auto-complete.ts', 'auto-complete'],
+    ['combobox', 'oas-combobox.ts', 'combobox'],
+    ['date-picker', 'oas-date-picker.ts', 'date-picker'],
+    ['mentions', 'oas-mentions.ts', 'mentions'],
+    ['time-picker', 'oas-time-picker.ts', 'time-picker'],
+  ] as const) {
+    it(`oas-${label}：清除钮命中区 ≥24`, () => {
+      const css = src('form', dir, file)
+      // 清除钮为 absolute 定位（自身即 containing block），仅锁 ::before 热区规则
+      expectRule(css, '.clear-btn::before', ['width: 24px', 'height: 24px'], label)
+    })
+  }
+
+  it('oas-tree-select：节点展开钮命中区 ≥24（面板内 toggle）', () => {
+    const css = src('form/tree-select/oas-tree-select.ts')
+    expectRule(css, '.toggle {', ['position: relative'], 'tree-select-toggle')
+    expectRule(css, '.toggle::before', ['width: 24px', 'height: 24px'], 'tree-select-toggle')
+  })
+
+  it('oas-rate：星形命中区 ≥24（嵌入 slider 容器目标，严格判定不可依赖间距例外）', () => {
+    const css = src('form/rate/oas-rate.ts')
+    expectRule(css, '.star::before', ['width: 24px', 'height: 24px'], 'rate')
+    expectRule(css, '.star {', ['position: relative'], 'rate')
+  })
+
+  it('oas-carousel：指示圆点/线条指示器命中区 ≥24（居中热区覆盖点/横线/竖线三形态）', () => {
+    const css = src('data/carousel/oas-carousel.ts')
+    expectRule(css, '.dot {', ['position: relative'], 'carousel')
+    expectRule(css, '.dot::before', ['width: 24px', 'height: 24px'], 'carousel')
+  })
+
+  it('oas-tree：节点展开钮命中区全指针 ≥24（原 coarse-only 抬升保留）', () => {
+    const css = src('data/tree/oas-tree.ts')
+    const baseIdx = css.indexOf('.toggle::before')
+    const coarseIdx = css.indexOf('@media (pointer: coarse)')
+    expect(baseIdx, 'tree 基础 ::before 缺失').toBeGreaterThan(-1)
+    // 基础规则在 coarse 块之前，coarse 44px 后写覆盖
+    expect(coarseIdx).toBeGreaterThan(baseIdx)
+    const baseBody = css.slice(baseIdx, css.indexOf('}', baseIdx) + 1).replace(/\s+/g, ' ')
+    expect(baseBody).toContain('inset: -2px')
+  })
+
+  it('oas-switch：轨道钮命中区 ≥24×24（按尺寸档 calc 差额外扩）', () => {
+    const css = src('form/switch/oas-switch.ts')
+    expectRule(
+      css,
+      'button::before',
+      ['inset: calc((24px - var(--track-h)) / -2) calc((24px - var(--track-w)) / -2)'],
+      'switch',
+    )
+  })
+
+  it('oas-splitter：分隔条命中宽 ≥24 + 折叠钮命中区 ≥24', () => {
+    const css = src('layout/splitter/oas-splitter.ts')
+    expectRule(css, '.splitter::before', ['width: 24px'], 'splitter')
+    expectRule(css, ':host([vertical]) .splitter::before', ['height: 24px'], 'splitter-vertical')
+    expectRule(css, '.collapse-btn::before', ['inset: -3px'], 'splitter-collapse')
+  })
+
+  it('oas-diff-viewer：折叠钮命中高 ≥24', () => {
+    const css = src('data/diff-viewer/oas-diff-viewer.ts')
+    expectRule(css, '.fold-btn {', ['position: relative'], 'diff-viewer')
+    expectRule(css, '.fold-btn::before', ['inset: -2px 0'], 'diff-viewer')
+  })
+
+  it('oas-traffic-lights：窗口控制圆点命中区 ≥24', () => {
+    const css = src('workbench/titlebar/oas-traffic-lights.ts')
+    expectRule(css, '.dot::before', ['width: 24px', 'height: 24px'], 'traffic-lights')
+    expectRule(css, '.dot {', ['position: relative'], 'traffic-lights')
+  })
+
+  it('oas-index-bar：索引字母命中区 ≥24', () => {
+    const css = src('navigation/index-bar/oas-index-bar.ts')
+    expectRule(css, '.letter::before', ['inset: -2px'], 'index-bar')
+    expectRule(css, '.letter {', ['position: relative'], 'index-bar')
+  })
+})
+
+describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () => {
+  it('oas-slider：原生 range 输入命中盒 ≥24（透明输入加高，负 margin 补偿布局）', () => {
+    const css = src('form/slider/oas-slider.ts')
+    // 水平单值：20 → 24 高，负 margin 上下各 -2px 补偿
+    expectRule(css, 'input[type="range"] {', ['height: 24px', 'margin-block: -2px'], 'slider')
+    // 垂直单值：宽 24，负 margin 左右补偿
+    expectRule(css, ':host([data-vertical]) input[type="range"] {', ['width: 24px', 'margin-inline: -2px'], 'slider-v')
+    // range/multi 叠层输入：inset 拉伸出 2px，共享 24px 命中盒。
+    // ⚠️ absolute 叠层态必须显式归零 margin（基础规则的负 margin 与 inset 双算 →
+    // used top = -4，命中盒整体上移 2px、原生拇指偏离轨道）
+    expect(css).toMatch(/\[data-range\]\) input\[data-role='range-min'\][^}]*inset:\s*-2px 0;?\s*margin-block:\s*0/)
+    expect(css).toMatch(/\[data-multi\]\) input\[type='range'\]\s*\{[^}]*inset:\s*-2px 0;?\s*margin-block:\s*0/)
+    expect(css).toMatch(/\[data-vertical\]\[data-range\]\)[^}]*inset:\s*0 -2px;?\s*margin-inline:\s*0/)
+    expect(css).toMatch(/\[data-vertical\]\[data-multi\]\)[^}]*inset:\s*0 -2px;?\s*margin-inline:\s*0/)
+  })
+
+  it('oas-table col-move：fine 隐身策略下 disabled 钮同样隐身（特异性覆盖防淡箭头常驻）', () => {
+    const features = src('data/table/style/features.ts')
+    const fine = features.slice(features.indexOf('@media (pointer: fine)'))
+    expect(fine).toMatch(/\.col-move\s*\{[^}]*opacity:\s*0/)
+    // disabled 规则 (0,2,0) 高于 .col-move (0,1,0)：fine 块内必须有同特异性显式覆盖
+    expect(fine).toMatch(/\.col-move:disabled\s*\{[^}]*opacity:\s*0/)
+  })
+
+  it('oas-sidebar：rail 拖拽把手命中宽 ≥24（splitter 同族交互，6px 视觉零变化）', () => {
+    const css = src('layout/sidebar/oas-sidebar.ts')
+    expectRule(css, "[part='rail']::before", ['inset-inline: -9px'], 'sidebar-rail')
+  })
+
+  it('oas-pagination：分页钮命中区 ≥24（xs 档 20px 高，::before 全向外扩 + 密集组相触整组评估）', () => {
+    const css = src('navigation/pagination/oas-pagination.ts')
+    // 密集组例外（登记不修）：xs 档 20px 高 + 4px gap 紧排，外扩热区角落点落在组件盒外
+    // 物理不可达——达标需间距/控制高度规格变更。此处只锁「不得以假热区冒充修复」：
+    // 不存在 .btn::before 热区规则
+    expect(css).not.toMatch(/\.btn::before\s*\{/)
+  })
+
+  it('oas-table：排序钮/展开钮/筛选钮/行拖拽手柄命中区 ≥24', () => {
+    const base = src('data/table/style/base.ts')
+    const features = src('data/table/style/features.ts')
+    expectRule(base, '.sort-btn {', ['position: relative'], 'table-sort')
+    expectRule(base, '.sort-btn::before', ['inset: -2px 0'], 'table-sort')
+    expectRule(base, '.toggle {', ['position: relative'], 'table-toggle')
+    // 展开钮热区必须用 inset 负扩（20+2+2=24）：coarse 块单独覆盖 inset 为 -12px（44px 触控），
+    // 若 base 用 width/height+translate，coarse 只换 inset 会把热区整体平移出按钮（回归：
+    // 44px 触控失效 + 按钮左上方多出 24×24 误触区）——这里同时断言两种形态互斥
+    expectRule(base, '.toggle::before', ['inset: -2px'], 'table-toggle')
+    {
+      const m = base.match(/\.toggle::before\s*\{([^}]*)\}/)!
+      expect(m[1]).not.toMatch(/width:\s*24px|height:\s*24px|translate\(-50%/)
+    }
+    expectRule(features, '.filter-btn {', ['position: relative'], 'table-filter')
+    expectRule(features, '.filter-btn::before', ['inset: -3px'], 'table-filter')
+    expectRule(features, '.row-drag-handle {', ['position: relative'], 'table-drag')
+    expectRule(features, '.row-drag-handle::before', ['inset: -1px'], 'table-drag')
+  })
+
+  it('oas-gantt：行首勾选/展开钮/新增行钮命中区 ≥24', () => {
+    const css = src('data/gantt/gantt-style.ts')
+    expectRule(css, '.gantt-check::before', ['inset: -5px'], 'gantt-check')
+    expectRule(css, '.toggle::before', ['inset: -3px'], 'gantt-toggle')
+    expect(css).toMatch(/\.toggle\s*\{[^}]*position:\s*relative/)
+    expectRule(css, ':host([creatable]) .row-add::before', ['inset: -5px'], 'gantt-row-add')
+  })
+})
+
+describe('WCAG 2.4.11 焦点不被遮挡（table 吸顶表头）', () => {
+  it('oas-table：滚动容器按表头实测高度写 scroll-padding-block-start（键盘导航滚入行时预留表头）', async () => {
+    const { OASTable } = await import('./data/table/index.js')
+    const css = src('data/table/oas-table.ts')
+    // 机制存在性：吸顶同步函数内写 scroll-padding（源码级守卫，防误删）
+    expect(css).toContain('scrollPaddingBlockStart')
+    // 行为：stub 表头高度后重渲染，滚动容器应带表头高度的 scroll-padding
+    const el = document.createElement('oas-table') as unknown as HTMLElement & { shadowRoot: ShadowRoot }
+    el.setAttribute(
+      'data',
+      JSON.stringify([
+        { name: '张三', age: 30 },
+        { name: '李四', age: 25 },
+      ]),
+    )
+    el.setAttribute('row-key', 'name')
+    document.body.appendChild(el)
+    const thead = el.shadowRoot.querySelector('thead')!
+    Object.defineProperty(thead, 'offsetHeight', { configurable: true, value: 40 })
+    el.setAttribute(
+      'data',
+      JSON.stringify([
+        { name: '王五', age: 35 },
+        { name: '张三', age: 30 },
+        { name: '李四', age: 25 },
+      ]),
+    )
+    const scroller = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
+    expect(scroller.style.scrollPaddingBlockStart).toBe('40px')
+  })
+})

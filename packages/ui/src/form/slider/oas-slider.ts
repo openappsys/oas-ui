@@ -147,8 +147,11 @@ const STYLE = `
 input[type="range"] {
   appearance: none;
   width: 100%;
-  height: 20px;
-  margin: 0;
+  /* WCAG 2.5.8 目标尺寸（Minimum）：原生 input 是唯一的指针拖拽/点击目标，命中盒 20px 高 → 24px
+     （输入自身全透明，视觉轨道/拇指由 .track-wrap 伪元素与覆盖层承担，零视觉变化）；
+     负 margin 上下各补偿 2px，布局占位不变 */
+  height: 24px;
+  margin-block: -2px;
   background: transparent;
   cursor: pointer;
   /* 必须定位 + z-index：.fill 与灰轨道（::before）是定位元素，会盖住 static 的
@@ -164,23 +167,41 @@ input[type="range"] {
    writing-mode 下 Chromium 原生竖直拖拽 hit-test 失效（公认 bug），不可用 */
 :host([data-vertical]) input[type="range"] {
   writing-mode: vertical-lr;
-  width: 20px;
+  /* WCAG 2.5.8 目标尺寸（Minimum）：竖直命中盒宽同步 24px（负 margin 左右补偿，占位不变） */
+  width: 24px;
+  margin-inline: -2px;
   height: var(--oas-slider-height, 200px);
 }
 :host([data-vertical]) .track-wrap {
   touch-action: none;
 }
 /* range 双滑块：min/max 两个原生 input 必须叠层定位（absolute inset 0 共享 track-wrap 同盒）——
-   否则相对定位正常流上下堆叠，max 的拇指掉到轨道线下方（用户实测右侧圆点偏离线条） */
+   否则相对定位正常流上下堆叠，max 的拇指掉到轨道线下方（用户实测右侧圆点偏离线条）。
+   WCAG 2.5.8：inset 上下各外扩 2px，叠层输入命中盒同为 24px 高。
+   ⚠️ absolute 下 margin 参与 inset 计算：基础规则的 margin-block:-2px 会与 inset:-2px
+   双算（used top=-4，命中盒整体上移 2px、拇指偏离轨道）——叠层态必须显式归零 */
 :host([data-range]) input[data-role='range-min'],
 :host([data-range]) input[data-role='range-max'] {
   position: absolute;
-  inset: 0;
+  inset: -2px 0;
+  margin-block: 0;
 }
-/* 多滑块泛化（N≥2）：全部 input 叠层定位共享轨道盒；单值保持正常流 */
+/* 垂直 range 双滑块：命中盒左右各外扩 2px → 24px 宽（margin-inline 同理归零防双算） */
+:host([data-vertical][data-range]) input[data-role='range-min'],
+:host([data-vertical][data-range]) input[data-role='range-max'] {
+  inset: 0 -2px;
+  margin-inline: 0;
+}
+/* 多滑块泛化（N≥2）：全部 input 叠层定位共享轨道盒；单值保持正常流（margin 补偿同上归零） */
 :host([data-multi]) input[type='range'] {
   position: absolute;
-  inset: 0;
+  inset: -2px 0;
+  margin-block: 0;
+}
+/* 垂直多滑块：命中盒左右外扩 → 24px 宽 */
+:host([data-vertical][data-multi]) input[type='range'] {
+  inset: 0 -2px;
+  margin-inline: 0;
 }
 .track-inputs,
 .thumb-overlays {

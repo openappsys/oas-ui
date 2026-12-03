@@ -86,6 +86,16 @@ const STYLE = `
   color: var(--oas-rate-void, var(--oas-color-border));
   transition: transform var(--oas-transition-fast) var(--oas-ease-out);
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：星形 20×20 → 命中区全指针 ≥24×24（::before 透明热区，
+   视觉图标不变；半星点击半区判定按星盒坐标计算，热区扩展不改变取值语义） */
+.star::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
 .star svg {
   width: 1em;
   height: 1em;

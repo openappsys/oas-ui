@@ -142,6 +142,10 @@
       "observed": true
     },
     {
+      "name": "aria-expanded",
+      "observed": true
+    },
+    {
       "name": "html-type",
       "type": "string",
       "default": "button",

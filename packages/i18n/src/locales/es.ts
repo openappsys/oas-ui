@@ -169,6 +169,8 @@ export const es: LocaleMessages = {
   'table.exportCsv': 'Exportar CSV',
   'table.exportExcel': 'Exportar Excel',
   'table.rowDragHandle': 'Arrastrar para reordenar',
+  'table.rowReorderKeyboard':
+    'Reordenación con teclado: pulse flecha arriba/abajo para mover la fila, Intro o Esc para terminar',
   'table.loading': 'Cargando…',
   'table.empty': 'Sin datos',
   'table.selectRow': 'Seleccionar fila {key}',

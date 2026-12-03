@@ -150,6 +150,14 @@ const STYLE = `
   cursor: pointer;
   height: 100%;
   text-align: start;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：折叠钮命中高 ≥24（盒宽随内容 ≥24，gutter 行高 20 差 2px；
+   热区覆叠在 gutter 装饰区，相邻无指针目标） */
+.fold-btn::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
 }
 .fold-btn:focus-visible { outline: none; box-shadow: inset var(--oas-focus-ring); }
 .placeholder {

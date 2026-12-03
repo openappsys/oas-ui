@@ -169,6 +169,7 @@ export const he: LocaleMessages = {
   'table.exportCsv': 'ייצוא CSV',
   'table.exportExcel': 'ייצוא Excel',
   'table.rowDragHandle': 'גרור לשינוי הסדר',
+  'table.rowReorderKeyboard': 'סידור מחדש במקלדת: הקש חץ למעלה/למטה כדי להזיז את השורה, Enter או Esc לסיום',
   'table.loading': 'טוען…',
   'table.empty': 'אין נתונים',
   'table.selectRow': 'בחר שורה {key}',

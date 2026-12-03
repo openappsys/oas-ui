@@ -169,6 +169,7 @@ export const hi: LocaleMessages = {
   'table.exportCsv': 'CSV एक्सपोर्ट करें',
   'table.exportExcel': 'Excel एक्सपोर्ट करें',
   'table.rowDragHandle': 'खींचकर क्रम बदलें',
+  'table.rowReorderKeyboard': 'कीबोर्ड से क्रम बदलें: पंक्ति खिसकाने के लिए ऊपर/नीचे तीर दबाएँ, समाप्त करने के लिए Enter या Esc',
   'table.loading': 'लोड हो रहा है…',
   'table.empty': 'कोई डेटा नहीं',
   'table.selectRow': 'पंक्ति {key} चुनें',

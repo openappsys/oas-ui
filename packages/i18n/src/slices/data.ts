@@ -16,6 +16,7 @@ export const dataMessages: Partial<LocaleMessages> = {
   'table.exportCsv': '导出 CSV',
   'table.exportExcel': '导出 Excel',
   'table.rowDragHandle': '拖拽排序',
+  'table.rowReorderKeyboard': '键盘重排：按 ↑/↓ 移动行，Enter 或 Esc 结束',
   'table.loading': '加载中…',
   'table.empty': '暂无数据',
   'table.selectRow': '选择行 {key}',

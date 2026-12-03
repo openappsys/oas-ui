@@ -128,6 +128,16 @@ const STYLE = `
     outline: none;
     box-shadow: var(--oas-focus-ring);
   }
+  /* WCAG 2.5.8 目标尺寸（Minimum）：chip 删除 × 命中区全指针 ≥24×24（视觉图标 12px 不变，
+     ::before 透明热区；coarse 下方块按后写覆盖抬到 44px） */
+  .chip-remove::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
+  }
   .chip-remove[hidden] {
     display: none;
   }

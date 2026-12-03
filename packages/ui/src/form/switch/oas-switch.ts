@@ -101,6 +101,14 @@ button.xl {
   --thumb-size: var(--oas-switch-thumb-size, 28px);
   --label-font: var(--oas-font-size-lg);
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：轨道钮命中区全指针 ≥24×24——透明 ::before 按尺寸档差额外扩
+   （medium 40×22 上下各扩 1px；xs 22×12 扩 1×6px；large/xl 本体已 ≥24 计算值 ≤0 不外扩），
+   视觉轨道零变化；相邻 label 文本非指针目标，无命中歧义 */
+button::before {
+  content: '';
+  position: absolute;
+  inset: calc((24px - var(--track-h)) / -2) calc((24px - var(--track-w)) / -2);
+}
 button[aria-checked='true'] {
   /* 开启态轨道底：默认即 --oas-color-primary。玻璃档由 glass.css 下发
      --oas-glass-switch-track-mix（<100% 时按比例掺黑加深），给半透明文字之外的

@@ -128,6 +128,7 @@ export const th: LocaleMessages = {
   'table.exportCsv': 'ส่งออก CSV',
   'table.exportExcel': 'ส่งออก Excel',
   'table.rowDragHandle': 'ลากเพื่อจัดเรียงใหม่',
+  'table.rowReorderKeyboard': 'จัดเรียงด้วยคีย์บอร์ด: กดลูกศรขึ้น/ลงเพื่อย้ายแถว กด Enter หรือ Esc เพื่อเสร็จสิ้น',
   'table.loading': 'กำลังโหลด…',
   'table.empty': 'ไม่มีข้อมูล',
   'table.selectRow': 'เลือกแถว {key}',

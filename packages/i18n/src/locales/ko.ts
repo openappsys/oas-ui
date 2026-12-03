@@ -169,6 +169,7 @@ export const ko: LocaleMessages = {
   'table.exportCsv': 'CSV 내보내기',
   'table.exportExcel': 'Excel 내보내기',
   'table.rowDragHandle': '드래그하여 순서 변경',
+  'table.rowReorderKeyboard': '키보드 재정렬: ↑/↓로 행을 이동하고 Enter 또는 Esc로 종료',
   'table.loading': '불러오는 중…',
   'table.empty': '데이터 없음',
   'table.selectRow': '{key}행 선택',

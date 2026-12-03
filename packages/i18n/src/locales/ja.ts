@@ -169,6 +169,7 @@ export const ja: LocaleMessages = {
   'table.exportCsv': 'CSV をエクスポート',
   'table.exportExcel': 'Excel をエクスポート',
   'table.rowDragHandle': 'ドラッグで並べ替え',
+  'table.rowReorderKeyboard': 'キーボードで並べ替え：↑/↓ で行を移動、Enter または Esc で終了',
   'table.loading': '読み込み中…',
   'table.empty': 'データなし',
   'table.selectRow': '行 {key} を選択',

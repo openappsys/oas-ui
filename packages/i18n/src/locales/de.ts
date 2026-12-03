@@ -169,6 +169,7 @@ export const de: LocaleMessages = {
   'table.exportCsv': 'CSV exportieren',
   'table.exportExcel': 'Excel exportieren',
   'table.rowDragHandle': 'Zum Neuordnen ziehen',
+  'table.rowReorderKeyboard': 'Tastatur-Neuordnung: Pfeiltaste auf/ab verschiebt die Zeile, Enter oder Escape beendet',
   'table.loading': 'Wird geladen…',
   'table.empty': 'Keine Daten',
   'table.selectRow': 'Zeile {key} auswählen',

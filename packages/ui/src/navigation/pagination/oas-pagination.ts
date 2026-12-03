@@ -117,6 +117,9 @@ const STYLE = `
   justify-content: center;
   box-sizing: border-box;
   text-decoration: none;
+  /* WCAG 2.5.8 注记：xs/small 档钮 20/24px 高 + 4px gap 紧排——::before 外扩热区在此
+     无效（角落采样点落在组件盒外的布局元素上，外扩部分物理不可达），登记全组件审计
+      密集组例外（达标需间距/控制高度规格变更），不以假热区冒充修复 */
 }
 .btn:hover:not(:disabled):not([aria-disabled='true']):not([aria-current='true']) {
   border-color: var(--oas-color-primary);
