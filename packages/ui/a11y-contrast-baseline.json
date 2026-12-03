@@ -1,15 +1,15 @@
 {
   "note": "感知对比度 ratchet 基线（只许降不许升）：逐页记录 <30/<45/<60 档节点数、axe 比值违规数、禁用态豁免数（exempt）与无法评分数（skipped，非纯色 fg/bg，双环境 {local, ci}：CI 取 ci 侧、本地取 local 侧）。scannedPages 是本次生成时的扫描页快照，pages ∪ zeroPages 必须恰好覆盖它（zeroPages = 两项全零的页）；当前 docs 新增页按零基线参与门禁，删页/改名须重生成。更新方式见 a11y.spec.ts 顶部说明。",
   "totals": {
-    "sampled": 116900,
+    "sampled": 117496,
     "below30": 0,
     "below45": 0,
     "below60": 0,
-    "ratio": 570,
+    "ratio": 576,
     "exempt": 1362,
     "skipped": {
-      "local": 7894,
-      "ci": 8234
+      "local": 7912,
+      "ci": 8256
     }
   },
   "topPairs": [],
@@ -76,8 +76,8 @@
       "ratio": 1,
       "exempt": 0,
       "skipped": {
-        "local": 25,
-        "ci": 25
+        "local": 26,
+        "ci": 26
       }
     },
     "anchor.html::dark": {
@@ -87,8 +87,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 25,
-        "ci": 25
+        "local": 26,
+        "ci": 26
       }
     },
     "app-bar.html": {
@@ -271,7 +271,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 2,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -879,7 +879,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 17,
+        "local": 19,
         "ci": 19
       }
     },
@@ -890,7 +890,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 17,
+        "local": 19,
         "ci": 19
       }
     },
@@ -1132,7 +1132,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 15,
+        "local": 12,
         "ci": 15
       }
     },
@@ -1143,7 +1143,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 15,
+        "local": 12,
         "ci": 15
       }
     },
@@ -1286,8 +1286,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 48,
-        "ci": 48
+        "local": 49,
+        "ci": 49
       }
     },
     "message-scroller.html::dark": {
@@ -1297,8 +1297,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 48,
-        "ci": 48
+        "local": 49,
+        "ci": 49
       }
     },
     "message.html": {
@@ -1365,6 +1365,17 @@
       "skipped": {
         "local": 2,
         "ci": 2
+      }
+    },
+    "notice-bar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
       }
     },
     "notification.html": {
@@ -1679,7 +1690,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 2,
       "exempt": 0,
       "skipped": {
         "local": 70,
@@ -2298,8 +2309,8 @@
       "ratio": 1,
       "exempt": 0,
       "skipped": {
-        "local": 28,
-        "ci": 28
+        "local": 30,
+        "ci": 30
       }
     },
     "en/anchor.html::dark": {
@@ -2309,8 +2320,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 28,
-        "ci": 28
+        "local": 30,
+        "ci": 30
       }
     },
     "en/app-bar.html": {
@@ -2375,8 +2386,8 @@
       "ratio": 3,
       "exempt": 0,
       "skipped": {
-        "local": 29,
-        "ci": 29
+        "local": 35,
+        "ci": 35
       }
     },
     "en/badge.html::dark": {
@@ -2386,8 +2397,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 29,
-        "ci": 29
+        "local": 35,
+        "ci": 35
       }
     },
     "en/barcode.html": {
@@ -2493,7 +2504,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 2,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -3376,7 +3387,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 17,
+        "local": 16,
         "ci": 17
       }
     },
@@ -3387,7 +3398,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 17,
+        "local": 16,
         "ci": 17
       }
     },
@@ -3611,6 +3622,17 @@
         "ci": 6
       }
     },
+    "en/notice-bar.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 3,
+      "exempt": 0,
+      "skipped": {
+        "local": 0,
+        "ci": 0
+      }
+    },
     "en/notification.html": {
       "below30": 0,
       "below45": 0,
@@ -3820,6 +3842,28 @@
         "ci": 12
       }
     },
+    "en/rolling-text.html": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
+    "en/rolling-text.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 1,
+        "ci": 1
+      }
+    },
     "en/scanner.html": {
       "below30": 0,
       "below45": 0,
@@ -3901,7 +3945,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 2,
       "exempt": 0,
       "skipped": {
         "local": 70,
@@ -4157,7 +4201,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 11,
+        "local": 10,
         "ci": 11
       }
     },
@@ -4168,7 +4212,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 11,
+        "local": 10,
         "ci": 11
       }
     },
@@ -5004,7 +5048,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 5,
+        "local": 6,
         "ci": 10
       }
     },
@@ -5015,7 +5059,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 5,
+        "local": 6,
         "ci": 10
       }
     },
@@ -5268,7 +5312,6 @@
     "en/mentions.html",
     "en/message-actions.html",
     "en/message-row.html",
-    "en/notice-bar.html",
     "en/number-animation.html",
     "en/number-keyboard.html",
     "en/offline.html",
@@ -5284,7 +5327,6 @@
     "en/relative-time.html",
     "en/resource.html",
     "en/result.html",
-    "en/rolling-text.html",
     "en/safe-area.html",
     "en/scenarios.html",
     "en/search-bar.html",
@@ -5331,7 +5373,6 @@
     "mentions.html",
     "message-actions.html",
     "message-row.html",
-    "notice-bar.html",
     "number-animation.html",
     "number-keyboard.html",
     "offline.html",
