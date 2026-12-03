@@ -664,7 +664,11 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       // 排查，跨 run 不保留是可接受的生命周期口径
       mkdirSync(resolve(import.meta.dirname, '../../test-results'), { recursive: true })
       writeFileSync(
-        resolve(import.meta.dirname, '../../test-results', `interactive-findings.${basename(page, '.html')}.json`),
+        resolve(
+          import.meta.dirname,
+          '../../test-results',
+          `interactive-findings.${basename(page, '.html')}.${test.info().project.name}.json`,
+        ),
         JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures, anchorMisses }, null, 2),
       )
       expect(
