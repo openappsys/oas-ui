@@ -14,7 +14,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P2/P9 更新流：loading(key=upload) → update 为 success → destroy ——
   const asyncBlock = page.locator('.demo-block', { hasText: 'Loading 与异步流' })
-  await asyncBlock.locator('oas-button').nth(0).click()
+  await asyncBlock.locator('.demo-block__body oas-button').nth(0).click()
   await page.waitForFunction(() => {
     const el = document.querySelector('oas-message[key="upload"]')
     if (!el || el.getAttribute('type') !== 'loading') return false
@@ -22,7 +22,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
     const close = el.shadowRoot?.querySelector<HTMLElement>('[part="close"]')
     return close?.style.display === 'none'
   })
-  await asyncBlock.locator('oas-button').nth(1).click()
+  await asyncBlock.locator('.demo-block__body oas-button').nth(1).click()
   await page.waitForFunction(
     () => document.querySelector('oas-message[key="upload"]')?.getAttribute('type') === 'success',
     null,
@@ -34,13 +34,13 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
       '',
   )
   expect(updText).toBe('上传成功')
-  await asyncBlock.locator('oas-button').nth(2).click()
+  await asyncBlock.locator('.demo-block__body oas-button').nth(2).click()
   await page.waitForFunction(() => document.querySelector('oas-message[key="upload"]') == null)
 
   // —— P13 分组 + 重复计数徽标：同组连点合并 ×2 且徽标显示 2 ——
   const groupBlock = page.locator('.demo-block', { hasText: '分组消息' })
-  await groupBlock.locator('oas-button').nth(0).click()
-  await groupBlock.locator('oas-button').nth(0).click()
+  await groupBlock.locator('.demo-block__body oas-button').nth(0).click()
+  await groupBlock.locator('.demo-block__body oas-button').nth(0).click()
   await page.waitForFunction(() => {
     const el = document.querySelector('oas-message[group="save"]')
     const text = el?.shadowRoot?.querySelector('[part="text"]')?.textContent ?? ''
@@ -48,12 +48,12 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
     return text.includes('×2') && !!badge && !badge.hidden && badge.textContent === '2'
   })
   // 不同 group 相互独立
-  await groupBlock.locator('oas-button').nth(1).click()
+  await groupBlock.locator('.demo-block__body oas-button').nth(1).click()
   await page.waitForFunction(() => document.querySelector('oas-message[group="sync"]') != null)
 
   // —— P6 max 上限：丢最旧派（队列消息 1 被挤出，3/4 存活）——
   const maxBlock = page.locator('.demo-block', { hasText: '数量上限' })
-  for (let i = 0; i < 4; i++) await maxBlock.locator('oas-button').nth(1).click()
+  for (let i = 0; i < 4; i++) await maxBlock.locator('.demo-block__body oas-button').nth(1).click()
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll('oas-message')].filter((el) => (el.textContent ?? '').startsWith('队列消息'))
@@ -70,7 +70,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P11 promise 链：loading → success 可见反馈 ——
   const promiseBlock = page.locator('.demo-block', { hasText: 'Promise 链' })
-  await promiseBlock.locator('oas-button').nth(0).click()
+  await promiseBlock.locator('.demo-block__body oas-button').nth(0).click()
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some((el) => (el.textContent ?? '').includes('请求中')),
   )
@@ -82,7 +82,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P4 悬停暂停：hover 设 paused 属性，移开恢复 ——
   const pauseBlock = page.locator('.demo-block', { hasText: '悬停暂停' })
-  await pauseBlock.locator('oas-button').nth(0).click()
+  await pauseBlock.locator('.demo-block__body oas-button').nth(0).click()
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some((el) => (el.textContent ?? '').includes('悬停我可暂停计时')),
   )
@@ -102,7 +102,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P3 closable=false：关闭按钮隐藏（duration>0 也可观察）——
   const durationBlock = page.locator('.demo-block', { hasText: '自定义时长' })
-  await durationBlock.locator('oas-button').nth(4).click()
+  await durationBlock.locator('.demo-block__body oas-button').nth(4).click()
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some(
       (el) =>
@@ -113,7 +113,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P13 定制杂项：avatar / spinner / 自定义类型 / mask ——
   const customBlock = page.locator('.demo-block', { hasText: '定制杂项' })
-  await customBlock.locator('oas-button').nth(0).click() // avatar
+  await customBlock.locator('.demo-block__body oas-button').nth(0).click() // avatar
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some(
       (el) =>
@@ -121,7 +121,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
         el.shadowRoot?.querySelector<HTMLElement>('[part="avatar"]')?.hidden === false,
     ),
   )
-  await customBlock.locator('oas-button').nth(1).click() // 自定义 spinner（图标名）
+  await customBlock.locator('.demo-block__body oas-button').nth(1).click() // 自定义 spinner（图标名）
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some(
       (el) =>
@@ -129,11 +129,11 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
         (el.shadowRoot?.querySelector('.spinner-fallback')?.innerHTML ?? '').includes('<svg'),
     ),
   )
-  await customBlock.locator('oas-button').nth(2).click() // 自定义类型
+  await customBlock.locator('.demo-block__body oas-button').nth(2).click() // 自定义类型
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some((el) => el.getAttribute('type') === 'custom-alert'),
   )
-  await customBlock.locator('oas-button').nth(3).click() // 遮罩
+  await customBlock.locator('.demo-block__body oas-button').nth(3).click() // 遮罩
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some(
       (el) =>
@@ -152,7 +152,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P7 富内容（Node 注入文本区；Node 内容在 shadow [part=text]，宿主 textContent 为空）——
   const richBlock = page.locator('.demo-block', { hasText: '富内容' })
-  await richBlock.locator('oas-button').nth(1).click()
+  await richBlock.locator('.demo-block__body oas-button').nth(1).click()
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some((el) =>
       (el.shadowRoot?.querySelector('[part="text"]')?.textContent ?? '').includes('加粗内容'),
@@ -172,7 +172,7 @@ test('message 能力回归：分组徽标/更新流/max/promise/暂停/可关性
 
   // —— P1 类型图标：默认渲染 SVG ——
   const basicBlock = page.locator('.demo-block', { hasText: '六种类型' })
-  await basicBlock.locator('oas-button').nth(0).click() // 成功
+  await basicBlock.locator('.demo-block__body oas-button').nth(0).click() // 成功
   await page.waitForFunction(() =>
     [...document.querySelectorAll('oas-message')].some(
       (el) =>

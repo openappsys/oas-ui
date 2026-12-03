@@ -101,8 +101,8 @@ test('closable 关闭按钮：点击后 open 移除且 reason=close', async ({ p
 
 test('同内容合并：group 同文案连发两次合并为一条且计数 ×2', async ({ page }) => {
   const groupBlock = page.locator('.demo-block', { hasText: 'group 合并' })
-  await groupBlock.locator('oas-button').first().click()
-  await groupBlock.locator('oas-button').first().click()
+  await groupBlock.locator('.demo-block__body oas-button').first().click()
+  await groupBlock.locator('.demo-block__body oas-button').first().click()
   await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 1, null, {
     timeout: 5000,
   })
