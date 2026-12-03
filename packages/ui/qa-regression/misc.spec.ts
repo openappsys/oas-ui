@@ -81,7 +81,7 @@ test('demo 事件反馈（点击 button 弹出 message）', async ({ page }) => 
   await page.waitForFunction(() => typeof (window as any).message !== 'undefined', null, {
     timeout: 10000,
   })
-  await page.locator('.demo-block', { hasText: '点击事件' }).locator('oas-button').click()
+  await page.locator('.demo-block', { hasText: '点击事件' }).locator('.demo-block__body oas-button').click()
   await page.waitForFunction(() => document.querySelectorAll('oas-message').length > 0, null, {
     timeout: 5000,
   })

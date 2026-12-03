@@ -1,11 +1,15 @@
 <template>
   <oas-card class="demo-block" :class="{ 'demo-block--collapsed': !show }">
+    <!-- body 在 DOM 序上先于 header（slot 按名分配与 DOM 序无关、视觉零变化）：
+         保住测试套件「demo 块第一个 oas-button = demo 内容按钮」的不变量——
+         toggle/copy 迁移为 oas-button 后若排在 body 前，会被 querySelector('.demo-block oas-button')
+         的 first/first-match 误中（button compound / notification / misc 等全挂，run 2082 实抓） -->
+    <div ref="bodyEl" class="demo-block__body"><slot /></div>
     <h3 v-if="title" slot="title">{{ title }}</h3>
     <!-- 切换/复制钮用自有组件 oas-button（应用尽用复审）；fallback.css 已补 oas-button 未升级壳 -->
     <oas-button slot="extra" class="demo-block__toggle" size="small" :aria-expanded="show" @click="toggle">
       {{ show ? labels.hide : labels.show }}
     </oas-button>
-    <div ref="bodyEl" class="demo-block__body"><slot /></div>
     <div v-if="show" slot="footer" class="demo-block__code">
       <div class="demo-block__code-head">
         <span>{{ labels.example }}</span>
