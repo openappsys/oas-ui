@@ -554,7 +554,7 @@ test.describe('table 编辑同屏交互提交（settle 静默拆残余 ×2 + row
     expect(st.rowClicks, '双击两击各一次（进入编辑前）+ note 点击冻结').toBe(2)
   })
 
-  test('向量①：合法编辑真实点非可编辑格 = 失焦提交 + 选中照常（oas-edit 恰 1 次）', async ({ page }) => {
+  test('向量①：合法编辑真实点非可编辑格 = 点击通道提交 + 选中手势冻结（oas-edit 恰 1 次）', async ({ page }) => {
     await page.goto('/components/table.html', { waitUntil: 'load' })
     await up(page, 'oas-table')
     // 合法值表：无 validate（builder 的 validate 注入按 nonEditable 分支，这里都注入恒拒——
@@ -597,18 +597,9 @@ test.describe('table 编辑同屏交互提交（settle 静默拆残余 ×2 + row
 
     await page.locator('#qa-edit-vec1-valid tbody td[data-col="code"]').dblclick()
     await page.locator('#qa-edit-vec1-valid tbody td[data-col="code"] input.cell-editor').fill('B9')
-    // 真实单击非可编辑格：mousedown 失焦先行提交（重建）→ click 选中照常
+    // 真实单击非可编辑格：焦点落表内滚动容器 → 失焦豁免 → 点击通道提交；选中手势冻结
     await page.locator('#qa-edit-vec1-valid tbody td[data-col="note"]').click()
-    await page
-      .waitForFunction(
-        (sel) => {
-          const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
-          return t.getAttribute('selected') === '张三'
-        },
-        'qa-edit-vec1-valid',
-        { timeout: 5000 },
-      )
-      .catch(() => {})
+    // （原 waitForFunction(selected===张三) 死等已删：冻结语义下该状态不出现，白等 5s×2 引擎）
 
     const st = await readInteractionProbe(page, 'qa-edit-vec1-valid')
     expect(st.edits, '失焦提交恰派发一次 oas-edit').toBe(1)

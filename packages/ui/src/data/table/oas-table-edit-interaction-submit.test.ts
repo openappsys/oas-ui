@@ -124,8 +124,10 @@ describe('table 编辑：同屏交互触发提交（settle 静默拆残余 ×2�
     const codeTd = cellOf(el, 'code')
     dblclick(codeTd)
     codeTd.querySelector<HTMLInputElement>('input.cell-editor')!.value = 'B9'
-    // 真实浏览器时序：mousedown 失焦先行提交（合法值 → oas-edit + 重建），hasActiveEdit
-    // 落空 → click 的行选中照常执行（合法已输内容不丢）
+    // 「焦点出组件」分支模型（合成 focusout relatedTarget=null → 失焦链真实提交）：提交后
+    // editState 清空 → 行点击守卫 hasActiveEdit 落空 → 选中/row-click 照常执行（合法已输内容不丢）。
+    // 真浏览器点非可编辑格的焦点实际落表内滚动容器（失焦被豁免），走的是「点击通道补提交 + 冻结」
+    // 分支——与 qa-regression 真实鼠标用例（selected 冻结为 ''）互补，两分支终态都不丢输入
     codeTd
       .querySelector<HTMLInputElement>('input.cell-editor')!
       .dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
@@ -146,9 +148,10 @@ describe('table 编辑：同屏交互触发提交（settle 静默拆残余 ×2�
     const codeTd = cellOf(el, 'code')
     dblclick(codeTd)
     codeTd.querySelector<HTMLInputElement>('input.cell-editor')!.value = 'B9'
-    // 合成 click 不移动焦点（无失焦先行提交）——点击通道直接提交 + 选中照常：与真实浏览器
-    // 同终态（真实路径经失焦豁免/提交分流后终态一致，见 qa-regression 同名真实鼠标用例）；
-    // 绝不落回「settleEdit 静默拆」旧行为
+    // 「焦点在表内容器被豁免」分支模型（合成 click 不移动焦点、无失焦提交）：点击通道直接
+    // 提交 + 选中手势冻结（不 toggle、不派 row-click）。真实浏览器该形态由失焦豁免记账
+    // （lastInvalid 同值去重兜住不二次派发）——终态与真实鼠标用例（data-editing null 之前
+    // 的拦截形态）互补；绝不落回「settleEdit 静默拆」旧行为
     click(cellOf(el, 'note'))
     expect(edits, '合法已输内容提交（oas-edit 恰 1 次）').toBe(1)
     expect(rowClicks, '编辑期选中手势冻结（不派发 oas-row-click）').toBe(0)

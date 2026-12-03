@@ -70,6 +70,26 @@ th.header-group {
 th.sortable:hover {
   color: var(--oas-color-primary);
 }
+/* 排序按钮（键盘可达）：原生 button 无痕融入表头——继承 th 字体/颜色/光标，
+   视觉与旧「纯文本 th」零漂移；焦点环走 --oas-focus-ring（forced-colors 回退见 features 同名块） */
+.sort-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  /* UA button 默认 text-align:center + appearance：不重置会与 th 的 start 对齐产生文字位移
+     （交叉审复核实抓），appearance 兜 Safari 的残余 chrome */
+  text-align: inherit;
+  appearance: none;
+}
+.sort-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
+  border-radius: var(--oas-radius-xs, 4px);
+}
 /* 列拖拽/调宽的通用视觉支持（行为由能力 controller 提供）：可拖拽光标 + 右缘 resize 热区 */
 th[draggable='true'] {
   cursor: grab;

@@ -130,7 +130,8 @@ describe('OASTable client 渲染签名金本位', () => {
     expect(bodyText(el).indexOf('李四')).toBeLessThan(bodyText(el).indexOf('张三'))
     expect(el.shadowRoot!.querySelector('th[data-key="age"]')!.getAttribute('data-order')).toBe('asc')
     expect(el.shadowRoot!.querySelector('th[data-key="age"]')!.classList.contains('sortable')).toBe(true)
-    // 结构金本位（sortable th 额外带 span.sort-icon；其余与基础表完全一致）
+    // 结构金本位（sortable th 额外带 button.sort-btn 包裹标题+字形（排序键盘可达），span.sort-icon 进按钮；
+    // 其余与基础表完全一致）
     expect(domSig(el.shadowRoot!)).toBe(
       [
         'div.table-toolbar@toolbar',
@@ -147,7 +148,8 @@ describe('OASTable client 渲染签名金本位', () => {
         '    thead@head',
         '      tr',
         '        th.align-left.sortable@header',
-        '          span.sort-icon',
+        '          button.sort-btn',
+        '            span.sort-icon',
         '          button.col-move.up@col-move-up',
         '            svg',
         '              path',
@@ -155,7 +157,8 @@ describe('OASTable client 渲染签名金本位', () => {
         '            svg',
         '              path',
         '        th.align-left.sortable@header',
-        '          span.sort-icon',
+        '          button.sort-btn',
+        '            span.sort-icon',
         '          button.col-move.up@col-move-up',
         '            svg',
         '              path',

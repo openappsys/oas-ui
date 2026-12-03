@@ -1786,32 +1786,54 @@ export class OASTableBase extends OASElement {
         mode === 'follow' ? (col.align ?? (col.type === 'number' || col.type === 'currency' ? 'right' : 'left')) : mode
       th.classList.add(`align-${align}`)
     }
-    if (col.headerTemplate) {
-      // 自定义列头：克隆模板内容作为 th 基础内容（静态，不随行插值；双形态克隆兼容 CSR 直插）
-      th.appendChild(cloneSlotContent(col.headerTemplate))
-    } else {
-      th.textContent = col.title
-    }
     if (col.sortable) {
       th.classList.add('sortable')
       const sorts = this.resolveSorts()
       const idx = sorts.findIndex((s) => s.key === col.key)
       const state = idx >= 0 ? sorts[idx] : undefined
       th.setAttribute('data-order', state?.order ?? '')
+      // 排序键盘可达（WCAG 2.1.1 / 4.1.2）：aria-sort 随排序态三态同步，读屏播报排序方向
+      th.setAttribute(
+        'aria-sort',
+        state?.order === 'asc' ? 'ascending' : state?.order === 'desc' ? 'descending' : 'none',
+      )
       if (state && sorts.length > 1) th.setAttribute('data-sort-index', String(idx + 1))
       else th.removeAttribute('data-sort-index')
-      const arrow = state?.order === 'asc' ? '↑' : state?.order === 'desc' ? '↓' : '↕'
-      const badge = state && sorts.length > 1 ? `<span class="sort-index">${idx + 1}</span>` : ''
-      const icon = document.createElement('span')
-      icon.className = 'sort-icon'
-      icon.innerHTML = `${arrow}`
-      if (badge) {
+      // 排序控件用原生 button（天然可聚焦 + Enter/Space 激活）：标题文本/自定义列头模板 +
+      // 多列序号 + 字形都进按钮，字形 aria-hidden（读屏不再把列名播成「姓名 ↑」）。
+      // click 冒泡复用 thead 既有委托（onTheadSortClick → sortBy）——单一实现零行为漂移。
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'sort-btn'
+      // 可拖拽：HTML5 DnD 的 mousedown 落在按钮（交互控件）上不会向 draggable 祖先（th）
+      // 发起拖拽——按钮自身标 draggable 后标题文字仍可起手拖列（dragstart target=按钮
+      // 冒泡到 thead 委托，closest('th[data-key]') 照常解析）；无拖动的单击照常触发排序
+      btn.setAttribute('draggable', 'true')
+      if (col.headerTemplate) {
+        // 自定义列头：克隆模板内容作为排序按钮内容（静态，不随行插值；双形态克隆兼容 CSR 直插）
+        btn.appendChild(cloneSlotContent(col.headerTemplate))
+      } else {
+        btn.textContent = col.title
+      }
+      if (state && sorts.length > 1) {
         const b = document.createElement('span')
         b.className = 'sort-index'
+        // 多列序号保留可读（排序优先级信息），只藏方向字形
         b.textContent = String(idx + 1)
-        th.appendChild(b)
+        btn.appendChild(b)
       }
-      th.appendChild(icon)
+      const arrow = state?.order === 'asc' ? '↑' : state?.order === 'desc' ? '↓' : '↕'
+      const icon = document.createElement('span')
+      icon.className = 'sort-icon'
+      icon.setAttribute('aria-hidden', 'true')
+      icon.textContent = arrow
+      btn.appendChild(icon)
+      th.appendChild(btn)
+    } else if (col.headerTemplate) {
+      // 不可排序的自定义列头：克隆模板内容直接铺进 th（静态，不随行插值；双形态克隆兼容 CSR 直插）
+      th.appendChild(cloneSlotContent(col.headerTemplate))
+    } else {
+      th.textContent = col.title
     }
     if (col.filterable) {
       const btn = document.createElement('button')
@@ -1876,10 +1898,24 @@ export class OASTableBase extends OASElement {
     return th
   }
 
-  /** 表头排序委托（类字段引用——bind() 幂等重入时 addEventListener 规范去重，不重复挂） */
+  /** 表头排序委托（类字段引用——bind() 幂等重入时 addEventListener 规范去重，不重复挂）。
+   *  排序按钮的键盘激活（Enter/Space 的原生 click）与 th 直点同走此单一实现，零行为漂移。 */
   private onTheadSortClick = (e: Event): void => {
-    const th = (e.target as HTMLElement).closest('th.sortable')
-    if (th) this.sortBy((th as HTMLElement).getAttribute('data-key') ?? '', (e as MouseEvent).shiftKey)
+    const target = e.target as HTMLElement
+    const th = target.closest('th.sortable')
+    if (!th) return
+    // 焦点保持：排序同步重渲染会 head.innerHTML='' 重建整个 thead，聚焦中的排序按钮被拆掉——
+    // 键盘用户 Tab 进按钮按 Enter 排序后焦点会掉到 body（键盘流断链）。先记下聚焦按钮，
+    // sortBy 同步重渲染完成后按列 key 重查新按钮归还；鼠标点 th（无可聚焦元素）零影响。
+    const focusBtn = target.closest('button.sort-btn')
+    const hadFocus = focusBtn !== null && this.shadow.activeElement === focusBtn
+    const key = (th as HTMLElement).getAttribute('data-key') ?? ''
+    this.sortBy(key, (e as MouseEvent).shiftKey)
+    if (!hadFocus) return
+    const freshTh = [...this.shadow.querySelectorAll<HTMLElement>('th.sortable[data-key]')].find(
+      (el) => el.getAttribute('data-key') === key,
+    )
+    freshTh?.querySelector<HTMLElement>('button.sort-btn')?.focus({ preventScroll: true })
   }
 
   /** server 失败条重试按钮 click（类字段引用——bind 重入幂等去重，与 onTheadSortClick 同纪律） */
