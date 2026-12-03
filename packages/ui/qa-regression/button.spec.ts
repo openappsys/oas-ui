@@ -339,7 +339,7 @@ test('button compound 双行变体：副文本行落在按钮框内（高度自�
   await blk.scrollIntoViewIfNeeded()
   const r = await page.evaluate(() => {
     const blk2 = [...document.querySelectorAll('.demo-block')].find((b) => (b.textContent || '').includes('双行按钮'))!
-    const btn = blk2.querySelector('oas-button')!
+    const btn = blk2.querySelector('.demo-block__body oas-button')!
     const sb = btn.shadowRoot!.querySelector('button')!
     const desc = sb.querySelector<HTMLElement>('[part="description"]')!
     const sbR = sb.getBoundingClientRect()

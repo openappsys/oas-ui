@@ -909,7 +909,7 @@ test.describe('玻璃材质与动态高光（跨浏览器一致）', () => {
     // 页面就绪的真实信号：首个 oas-button 已升级（demo chunk 动态加载，时长不可用固定值赌博）
     await page.waitForFunction(() => !!document.querySelector('oas-button')?.shadowRoot, undefined, { timeout: 15000 })
     const box = await page.evaluate(() => {
-      const btn = document.querySelector('oas-button') as HTMLElement
+      const btn = document.querySelector('.demo-block__body oas-button') as HTMLElement
       btn.style.cssText += ';position:fixed;left:120px;top:120px;z-index:9999'
       const r = btn.getBoundingClientRect()
       return { x: r.x, y: r.y, w: r.width, h: r.height }
@@ -921,7 +921,7 @@ test.describe('玻璃材质与动态高光（跨浏览器一致）', () => {
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )
     const r = await page.evaluate(() => {
-      const inner = document.querySelector('oas-button')!.shadowRoot!.querySelector('button')!
+      const inner = document.querySelector('.demo-block__body oas-button')!.shadowRoot!.querySelector('button')!
       return { fluid: inner.hasAttribute('data-glass-fluid'), px: inner.style.getPropertyValue('--oas-glass-px') }
     })
     expect(r.fluid, '无 data-glass 不得亮高光').toBe(false)
