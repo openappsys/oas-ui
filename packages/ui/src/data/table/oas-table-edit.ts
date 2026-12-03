@@ -369,7 +369,11 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     // 焦点交还旧格编辑器（双击/点击已把焦点带到新格 td——复审 Minor-6）
     if (this.editState && this.editState.td !== td) {
       if (!this.submitEdit()) {
-        this.editState?.td.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true })
+        // 提交被校验拦截：切格中止留在旧格，焦点交还旧格编辑器（双击/点击已把焦点带到
+        // 新格 td——复审 Minor-6）。走统一 focus 通道：组件/浮层编辑器控件在各自 shadow
+        // 内，td.querySelector('input, select') 查不到（T24 曾在此残存一份只覆盖原生
+        // 编辑器的平行实现——运行时靠 submitEdit 分支兜住，收敛后消灭）
+        if (this.editState) this.focusEditor(this.editState)
         return
       }
       const key = this.rowKeyOf(td)
@@ -631,10 +635,9 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     const invalid = err === false || (typeof err === 'string' && err.trim() !== '')
     this.renderEditError(st, invalid ? (typeof err === 'string' ? err : undefined) : undefined)
     if (invalid) {
-      // 校验失败：保持编辑态、不提交（编辑器仍可编辑重试）；preventScroll 同 enterEdit（防微滚拆编辑）
+      // 校验失败：保持编辑态、不提交（编辑器仍可编辑重试）；焦点经统一 focus 通道交还编辑器
       st.td.dataset.invalid = 'true'
-      ;(st.componentEl as HTMLElement | null)?.focus?.({ preventScroll: true })
-      st.td.querySelector<HTMLInputElement | HTMLSelectElement>('input, select')?.focus({ preventScroll: true })
+      this.focusEditor(st)
       // 校验拒绝事件：宿主可监听做错误汇总/日志/埋点（detail.message 为列 validate 返回文案）
       this.hostEl.notifyEdit('edit-invalid', {
         ...this.editDetail(st, value),
@@ -1102,16 +1105,18 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     if (!this.findAssociatedLabel(e, st)) return
     e.preventDefault()
     e.stopPropagation()
-    this.focusEditorFromLabel(st)
+    this.focusEditor(st)
   }
 
   /**
-   * label 点击后的焦点转发：组件/浮层通道优先走组件自覆写的 focus()（库内 form 组件统一
-   * 委托内部控件：input → shadow 内真实 input、select → .trigger）；无覆写的宿主自定义 WC
-   * 穿透 shadow 找首个可输入控件；都没有才聚焦宿主本身。原生通道直接聚焦 td 内编辑器。
-   * preventScroll 同 enterEdit（防聚焦滚动微扰触发滚动重建拆编辑）。
+   * 编辑器焦点交还（编辑态统一 focus 通道）：提交被校验拦截（submitEdit 失败分支、切格
+   * 中止）与关联 label 点击三路共用——「找得到编辑器并聚焦」只此一份实现。
+   * 组件/浮层通道优先走组件自覆写的 focus()（库内 form 组件经基类统一委托内部控件：
+   * input → shadow 内真实 input、select → .trigger）；无覆写的宿主自定义 WC（attribute-only
+   * 契约形态，宿主在真浏览器不可聚焦）穿透 shadow 找首个可输入控件；都没有才聚焦宿主本身。
+   * 原生通道直接聚焦 td 内编辑器。preventScroll 同 enterEdit（防聚焦滚动微扰触发滚动重建拆编辑）。
    */
-  private focusEditorFromLabel(st: EditState): void {
+  private focusEditor(st: EditState): void {
     if (st.editor === 'component' || st.editor === 'overlay') {
       const el = st.componentEl
       if (!el) return
