@@ -244,6 +244,28 @@ const INTERACTIONS: Array<[string, string]> = [
 //   resizecol     DOM 列宽拖拽：在匹配 th 右缘热区派发 pointerdown/move/up 合成事件序列
 //                 （真实指针会被原生 draggable 拖拽启动/视口外遮挡干扰）
 const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
+  // barcode：oas-invalid 由「非法 value 渲染失败」派发（同一非法输入指纹去重只派一次）。
+  // demo 的交互链：改 #barcode-invalid-input → 点「生成条码」宿主把值写入 #barcode-invalid-demo
+  barcode: [
+    ['#barcode-invalid-input input', 'fill:ABC', '改非法内容（EAN-13 字符集不符 → reason=charset）'],
+    [
+      '#barcode-invalid-btn',
+      'domclick',
+      '点「生成条码」→ demo 写 value → update 编码失败 → oas-invalid（DOM click 直达宿主监听）',
+    ],
+  ],
+  // calendar：oas-mode-change 在 mode 属性变化时派发（受控宿主语义）。demo「模式切换」块
+  // 的两个宿主按钮分别 setAttribute('mode', ...) —— 年→月各点一次保证两次迁移至少一次派发
+  calendar: [
+    ['#calendar-mode-year', 'domclick', '宿主置 mode=year → oas-mode-change'],
+    ['#calendar-mode-month', 'domclick', '宿主置 mode=month → oas-mode-change'],
+  ],
+  // offline：组件只认 navigator.onLine 真值 + window online/offline 事件；demo 用
+  // defineProperty 覆写 onLine + 派 window 事件模拟（探针无浏览器级断网通道，走 demo 通道）
+  offline: [
+    ['#of-off', 'domclick', '模拟断网（覆写 navigator.onLine=false + 派 window offline）→ oas-offline'],
+    ['#of-on', 'domclick', '模拟恢复（onLine=true + 派 window online）→ oas-online'],
+  ],
   'password-strength': [
     // score-change 是「变化才派发」语义：通用探针的固定填充打不出分数变化，须填真强口令
     ['#ps-demo-pwd input', 'fill:MyStr0ng!Pass', '密码输入驱动分数变化 → oas-score-change'],
@@ -275,6 +297,10 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   'floating-panel': [
     ['#fp-basic [part="titlebar"]', 'scrolldrag', '真实指针拖标题栏 → oas-move'],
     ['#fp-basic [part="handle"][data-edge="se"]', 'scrolldrag', '真实指针拖 se 手柄 → oas-resize'],
+    // before-close 由关闭钮 / Esc / close() 先派（可取消）；demo 的 #fp-close 宿主按钮调 ctrl.close()。
+    // 通用探针可能已真实点过这俩按钮（面板状态不定）——先 show() 收敛到「开」，再 close() 走完整关闭链
+    ['#fp-open', 'domclick', 'show() 收敛到打开（幂等，对冲通用探针可能已点过 close）'],
+    ['#fp-close', 'domclick', 'close() → oas-before-close + oas-open-change(false)'],
   ],
   grid: [['oas-grid[collapsed-rows] [part="collapse-tail-btn"]', 'click', '点折叠尾格展开 → oas-collapse']],
   swatch: [['oas-swatch-group:not([disabled]) oas-swatch:not([disabled])', 'click', '点色板 → 组 oas-change']],
@@ -469,7 +495,11 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   'pin-input': [['oas-pin-input [part="cell"]', 'fillall:1', '填满全部格 → oas-change']],
   'dynamic-input': [
     ['oas-dynamic-input [part="add"]', 'click', '末尾「添加」→ oas-add'],
-    ['oas-dynamic-input .icon-btn.remove', 'click', '行删除钮 → oas-remove'],
+    [
+      `(() => { for (const host of document.querySelectorAll('oas-dynamic-input:not([disabled]):not([readonly])')) { const btn = host.shadowRoot?.querySelector('.icon-btn.remove:not([disabled])'); if (btn) { btn.click(); return true } } return false })()`,
+      'waitfor',
+      '任一非禁用删除钮确定性点击（行渲染在 shadow 内；点 add 后行重排会让真实点击的命中测试打偏）→ oas-remove',
+    ],
   ],
   'dynamic-tags': [
     ['oas-dynamic-tags:not([disabled]) [part="input"]', 'fill:tag-x'],
@@ -617,6 +647,18 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
     ['wait:450', 'wait', '等打开动画结束'],
     ['#drawer-resize [part="rail"]', 'drag', '真实指针拖拽 rail → oas-resize'],
     ['wait:300', 'wait'],
+    // oas-cancel 只在取消语义关闭（取消钮 / 遮罩 / Esc）派发，ok 路径不派——demo「取消语义事件」块
+    // 的 #drawer-cancel 专演此路径：打开 → 点 footer 取消钮（DOM click 直达 shadow part）
+    ['#drawer-cancel', 'rmattr:visible', '复位取消演示抽屉（重复探针时先收掉残留）'],
+    ['wait:350', 'wait', '等可能的关闭动画播完'],
+    ['oas-button:has-text("打开并观察取消事件") button', 'domclick', '打开取消语义抽屉 → oas-open'],
+    ['wait:450', 'wait', '等打开动画结束'],
+    [
+      '#drawer-cancel[visible] [part="cancel"]',
+      'domclick',
+      '点取消钮 → oas-before-close + oas-cancel + oas-close{source:cancel}',
+    ],
+    ['wait:400', 'wait', '等关闭动画播完（防残留浮层遮挡后续探针）'],
   ],
   message: [['oas-message [part="close"]', 'click', '点消息右上角关闭 ×（通用探针已点按钮创建消息）→ oas-close']],
   notification: [
@@ -634,7 +676,7 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   dropdown: [
     ['#dd-split > oas-button', 'domclick', '点拆分主按钮（精确定位非 disabled 的 split demo）→ oas-action'],
     ['#dd-split [part="split-arrow"]', 'domclick', '点箭头 → 展开拆分菜单'],
-    ['#dd-split [role="menuitemradio"]', 'domclick', '选拆分菜单项 → oas-select'],
+    ['#dd-split [role="menuitem"]', 'domclick', '选拆分菜单项 → oas-select'],
     ['oas-dropdown:not([split]):not([disabled])', 'domclick', '普通下拉展开'],
     ['oas-dropdown:not([split]):not([disabled]) [role="menuitemradio"]', 'domclick', '选菜单项 → oas-select'],
   ],
@@ -663,8 +705,13 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   'hover-card': [
     // 受控按钮（宿主写 open 属性）按统一口径静默；事件探针改走内部 hover 通道。
     // 悬停锚点子元素（宿主自定义元素可能是零尺寸 inline，直接 hover 宿主不稳）
-    ['oas-hover-card:not([disabled]) > oas-button', 'hover', '悬停锚点 → oas-open-change（内部交互）'],
-    ['oas-hover-card:not([disabled])', 'rmattr:open', '复位悬停卡（重复探针可重新走开合）'],
+    ['oas-hover-card:not([disabled]) > oas-button', 'hover', '悬停锚点（合成 mouseenter → scheduleOpen）'],
+    [
+      'wait:450',
+      'wait',
+      '等默认 open-delay 300ms 计时器走完 → 内部写 open → oas-open-change（探针步间 60ms 赶不上计时器，须显式等）',
+    ],
+    ['oas-hover-card:not([disabled])', 'rmattr:open', '复位悬停卡（宿主写属性静默吸收收起，重复探针可重新走开合）'],
   ],
   menubar: [
     ['oas-menubar [part="top-item"]', 'domclick', 'DOM click 避开 mouseenter 展开与 click 收起的抵消'],
@@ -772,7 +819,11 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   ],
   'json-viewer': [
     ['oas-json-viewer [part="search"]', 'fill:a', '搜索输入 → oas-search-change'],
-    ['oas-json-viewer [part="expand-all"]', 'click', '全部展开 → oas-expanded-change'],
+    [
+      'oas-json-viewer [part="expand-all"]',
+      'domclick',
+      '工具栏全部展开（DOM click 直达 handler；真实点击会被页内浮层/滚动打偏）→ expandAll → oas-expanded-change（applyBulk 无条件派发，重复探针幂等）',
+    ],
     ['oas-json-viewer [part="copy-path"]', 'domclick', '无权限复制 → oas-copy / oas-copy-error'],
     ['clipboard', 'grant'],
     ['oas-json-viewer [part="copy-value"]', 'domclick', '授权后复制 → oas-copied'],
@@ -948,6 +999,16 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   ],
   // oas-send：冷却期按钮禁用，用 cooldown=3 的实例（点一次即派发）
   'code-button': [['#cb-fast [part="button"]', 'click', '点发送（cooldown=3）→ oas-send']],
+  // rank / matrix：oas-invalid 只由 validate() 公开方法未过时派发（交互选择只静默复检）——
+  // 走 demo 的 validate 提交钮；rmattr:value 先清空作答（value 是 JSON 属性通道），保证必败
+  rank: [
+    ['#rk-min', 'rmattr:value', '清空名次（min-ranks demo 回到未选态）'],
+    ['#rk-min-submit', 'domclick', 'validate() 未达 min-ranks=2 → oas-invalid'],
+  ],
+  matrix: [
+    ['#mx-required', 'rmattr:value', '清空作答（必答 demo 回到全未答态）'],
+    ['#mx-required-submit', 'domclick', 'validate() 有未答行未过 → oas-invalid'],
+  ],
   'image-picker': [
     ['#ip-basic input[type="file"]', 'file:svg', '选一张 SVG 图 → oas-change'],
     ['#ip-basic input[type="file"]', 'file', '非图片文件被 accept 过滤 → oas-reject'],
@@ -1001,9 +1062,13 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
   ],
   // —— 电商扩容二波轻量四件：交互控件全在 shadow 内，按 part 定点 ——
   'search-bar': [
-    ['oas-search-bar [part="input"]', 'fill:x', '输入实时通道 → oas-input'],
-    ['oas-search-bar [part="go"]', 'click', '点搜索钮 → oas-search（fill 后有值；Enter 路径同效）'],
-    ['oas-search-bar [part="cancel"]', 'click', '点取消钮 → oas-cancel（detail 携带清空前值）'],
+    ['oas-search-bar:not([disabled]) [part="input"]', 'fill:x', '输入实时通道 → oas-input（onInput 同步 value 属性）'],
+    [
+      'oas-search-bar:not([disabled]) [part="go"]',
+      'domclick',
+      '点搜索钮 → oas-search（fill 后有值；空值是组件语义不派发，DOM click 对冲 CI 负载下真实点击打偏）',
+    ],
+    ['oas-search-bar:not([disabled]) [part="cancel"]', 'domclick', '点取消钮 → oas-cancel（detail 携带清空前值）'],
   ],
   logistics: [['oas-logistics [part="toggle"]', 'click', '点展开/收起切换 → oas-toggle']],
   'order-list': [
