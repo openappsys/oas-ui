@@ -369,11 +369,8 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     // 焦点交还旧格编辑器（双击/点击已把焦点带到新格 td——复审）
     if (this.editState && this.editState.td !== td) {
       if (!this.submitEdit()) {
-        // 提交被校验拦截：切格中止留在旧格，焦点交还旧格编辑器（双击/点击已把焦点带到
-        // 新格 td——复审 ）。走统一 focus 通道：组件/浮层编辑器控件在各自 shadow
-        // 内，td.querySelector('input, select') 查不到（ 曾在此残存一份只覆盖原生
-        // 编辑器的平行实现——运行时靠 submitEdit 分支兜住，收敛后消灭）
-        if (this.editState) this.focusEditor(this.editState)
+        // 提交被校验拦截：切格中止留在旧格。焦点交还由 submitEdit 失败分支的统一
+        // focusEditor 承担——在此重复调用会在宿主 edit-invalid 监听器移焦后抢回焦点
         return
       }
       const key = this.rowKeyOf(td)
@@ -1113,18 +1110,26 @@ export class TableEditController implements ReactiveController, TableEditCapabil
    * 中止）与关联 label 点击三路共用——「找得到编辑器并聚焦」只此一份实现。
    * 组件/浮层通道优先走组件自覆写的 focus()（库内 form 组件经基类统一委托内部控件：
    * input → shadow 内真实 input、select → .trigger）；无覆写的宿主自定义 WC（attribute-only
-   * 契约形态，宿主在真浏览器不可聚焦）穿透 shadow 找首个可输入控件；都没有才聚焦宿主本身。
+   * 契约形态）穿透 shadow 找首个可输入控件，无 shadow（light-DOM 契约形态）则查宿主内
+   * light DOM 控件兜底；都没有才聚焦宿主本身。
    * 原生通道直接聚焦 td 内编辑器。preventScroll 同 enterEdit（防聚焦滚动微扰触发滚动重建拆编辑）。
    */
   private focusEditor(st: EditState): void {
     if (st.editor === 'component' || st.editor === 'overlay') {
-      const el = st.componentEl
+      // componentEl 兜底对齐 readEditorRawValue 口径：宿主框架重渲染可能重建编辑器节点
+      // （componentEl 引用失效），td 内按类名重查
+      const el = st.componentEl ?? st.td.querySelector<HTMLElement>('.cell-editor-component')
       if (!el) return
       if (el.focus !== HTMLElement.prototype.focus) {
         el.focus({ preventScroll: true })
         return
       }
-      const inner = el.shadowRoot?.querySelector<HTMLElement>('input, textarea, select')
+      // 无 focus 覆写：穿透 shadow 找内部控件；light-DOM 兜底——无 shadow 的
+      // attribute-only WC 内部控件直接是宿主子节点（旧 td.querySelector 时代能命中，
+      // 收敛时丢失）。两条选择器都排除 input[type="hidden"]（不可聚焦，命中即交还失败）。
+      const inner =
+        el.shadowRoot?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select') ??
+        el.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select')
       if (inner) inner.focus({ preventScroll: true })
       else el.focus({ preventScroll: true })
       return
