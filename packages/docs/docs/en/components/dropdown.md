@@ -9,7 +9,7 @@ A click-triggered menu that opens anchored to the trigger element.
 ## Basic usage
 
 <DemoBlock title="Trigger on click">
-  <oas-dropdown items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]' placement="bottom">
+  <oas-dropdown items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]' placement="bottom">
     <oas-button type="primary">Actions</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -19,29 +19,29 @@ A click-triggered menu that opens anchored to the trigger element.
 The `trigger` attribute controls how the menu opens: `click` (default) / `hover` / `focus`, multi-selectable with spaces (e.g. `"click hover"`). With hover, `hover-delay` / `hover-hide-delay` debounce open/close (default 150 / 100ms — without a delay hover flickers). The hover area is the trigger plus the floating panel (moving across the gap does not close it).
 
 <DemoBlock title="Hover trigger">
-  <oas-dropdown trigger="hover" items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown trigger="hover" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Hover to open</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="Focus trigger">
-  <oas-dropdown trigger="focus" items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown trigger="focus" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Focus to open (Tab or click)</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="Multiple triggers (click + hover)">
-  <oas-dropdown trigger="click hover" items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown trigger="click hover" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Click or hover</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="Custom hover delays">
   <oas-space size="small">
-    <oas-dropdown trigger="hover" hover-delay="400" items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown trigger="hover" hover-delay="400" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>hover-delay=400</oas-button>
     </oas-dropdown>
-    <oas-dropdown trigger="hover" hover-hide-delay="400" items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown trigger="hover" hover-hide-delay="400" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>hover-hide-delay=400</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -52,7 +52,7 @@ The `trigger` attribute controls how the menu opens: `click` (default) / `hover`
 Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover semantics: a tap synthesizes both hover and click events, which would open-then-immediately-close the menu with the desktop behavior. When `trigger` includes `hover`, the hover channel is automatically disabled on coarse pointers and degrades to **tap toggling** — tap the trigger to open, tap again to close, or tap outside the menu to dismiss (outside dismiss replaces hover-out). Fine-pointer (desktop mouse) behavior is unchanged; compatible with controlled `open`.
 
 <DemoBlock title="Tap toggling on touch (automatic on touch devices)">
-  <oas-dropdown id="dd-coarse-tap" trigger="hover" items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown id="dd-coarse-tap" trigger="hover" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Tap me on touch</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -60,16 +60,16 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 ## Placement
 
 <DemoBlock title="Four directions">
-  <oas-dropdown placement="top" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown placement="top" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Up</oas-button>
   </oas-dropdown>
-  <oas-dropdown placement="bottom" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown placement="bottom" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Down</oas-button>
   </oas-dropdown>
-  <oas-dropdown placement="left" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown placement="left" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Left</oas-button>
   </oas-dropdown>
-  <oas-dropdown placement="right" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown placement="right" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Right</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -80,16 +80,16 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 
 <DemoBlock title="12-way placement">
   <oas-space size="small">
-    <oas-dropdown placement="bottom-start" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown placement="bottom-start" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>bottom-start</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="bottom-end" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown placement="bottom-end" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>bottom-end</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="right-start" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown placement="right-start" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>right-start</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="top-end" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown placement="top-end" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>top-end</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -100,7 +100,7 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 `items` entries support a `children` array for cascading submenus (any depth); hover/click expands, selecting a leaf collapses and closes. The floating menu reuses `oas-menu`, so nested submenus automatically flip left/up near viewport edges to stay fully visible.
 
 <DemoBlock title="Nested submenus">
-  <oas-dropdown items='[{"label":"File","value":"file","children":[{"label":"New","value":"new","children":[{"label":"File","value":"new-file"},{"label":"Window","value":"new-window"}]},{"label":"Open","value":"open"}]},{"label":"Edit","value":"edit"}]'>
+  <oas-dropdown items='[{"label":"File","value":"file","children":[{"label":"New","value":"new","children":[{"label":"File","value":"new-file","kind":"action"},{"label":"Window","value":"new-window","kind":"action"}]},{"label":"Open","value":"open","kind":"action"}]},{"label":"Edit","value":"edit","kind":"action"}]'>
     <oas-button>More actions</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -108,7 +108,7 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 ## Disabled items
 
 <DemoBlock title="Disabled items">
-  <oas-dropdown items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete","disabled":true}]'>
+  <oas-dropdown items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action","disabled":true}]'>
     <oas-button>Actions</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -119,10 +119,10 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 
 <DemoBlock title="Disabled dropdown">
   <oas-space size="small">
-    <oas-dropdown disabled items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown disabled items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>Disabled (click)</oas-button>
     </oas-dropdown>
-    <oas-dropdown disabled split items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown disabled split items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>Disabled (split)</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -133,17 +133,17 @@ Touch devices (`pointer: coarse`, e.g. phones and tablets) have no stable hover 
 The menu panel shows an arrow pointing at the trigger element . The `arrow` attribute toggles it (shown by default; `arrow="false"` hides it). `arrow-point-at-center` pins the arrow to the panel center (by default the arrow follows the trigger's projection, so it still points at the trigger even after viewport-avoidance shifting). `auto-adjust-overflow` controls whether the placement auto-flips when there is not enough viewport space (enabled by default).
 
 <DemoBlock title="With arrow">
-  <oas-dropdown id="dd-arrow" placement="bottom" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown id="dd-arrow" placement="bottom" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button type="primary">With arrow</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="Arrow visibility">
   <oas-space size="small">
-    <oas-dropdown items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>Default (arrow)</oas-button>
     </oas-dropdown>
-    <oas-dropdown id="dd-arrow-none" arrow="false" items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown id="dd-arrow-none" arrow="false" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>arrow="false"</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -151,10 +151,10 @@ The menu panel shows an arrow pointing at the trigger element . The `arrow` attr
 
 <DemoBlock title="Arrow at center & no overflow adjust">
   <oas-space size="small">
-    <oas-dropdown arrow-point-at-center items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown arrow-point-at-center items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>arrow-point-at-center</oas-button>
     </oas-dropdown>
-    <oas-dropdown auto-adjust-overflow="false" items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown auto-adjust-overflow="false" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>auto-adjust-overflow="false"</oas-button>
     </oas-dropdown>
   </oas-space>
@@ -163,7 +163,7 @@ The menu panel shows an arrow pointing at the trigger element . The `arrow` attr
 ## Selection event
 
 <DemoBlock title="Selection event">
-  <oas-dropdown id="dd-event" onoas-select="ddLog(event)" items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown id="dd-event" onoas-select="ddLog(event)" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Select an action</oas-button>
   </oas-dropdown>
   <oas-tag id="dd-result" type="info">Nothing selected</oas-tag>
@@ -174,7 +174,7 @@ The menu panel shows an arrow pointing at the trigger element . The `arrow` attr
 `hide-on-click` controls whether selecting a menu item closes the menu (default `true` — close on select; `"false"` keeps it open, useful for multi-select / check scenarios).
 
 <DemoBlock title="Keep open after select">
-  <oas-dropdown id="dd-keep" hide-on-click="false" items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown id="dd-keep" hide-on-click="false" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Keep open</oas-button>
   </oas-dropdown>
   <oas-tag id="dd-keep-result" type="info">Nothing selected</oas-tag>
@@ -190,7 +190,7 @@ The `open` attribute is controlled: an external button can set/remove `open` to 
     <oas-button size="small" onclick="event.stopPropagation; ddOpen(false)">Close</oas-button>
     <oas-tag id="dd-open-status" type="info">open: false</oas-tag>
   </oas-space>
-  <oas-dropdown id="dd-ctrl" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown id="dd-ctrl" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Trigger element</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -201,7 +201,7 @@ The component fires `oas-open-change` (`detail: { open }`) whenever it opens or 
 
 <DemoBlock title="oas-open-change event">
   <oas-space size="small">
-    <oas-dropdown id="dd-open-change" trigger="click hover" onoas-open-change="ddOpenChange(event)" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown id="dd-open-change" trigger="click hover" onoas-open-change="ddOpenChange(event)" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>Click or hover</oas-button>
     </oas-dropdown>
     <oas-tag id="dd-open-change-status" type="info">open: false</oas-tag>
@@ -214,24 +214,24 @@ The component fires `oas-open-change` (`detail: { open }`) whenever it opens or 
 
 <DemoBlock title="Offset">
   <oas-space size="small">
-    <oas-dropdown placement="bottom-start" items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown placement="bottom-start" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>Default (8px)</oas-button>
     </oas-dropdown>
-    <oas-dropdown placement="bottom-start" offset="16" items='[{"label":"Edit","value":"edit"}]'>
+    <oas-dropdown placement="bottom-start" offset="16" items='[{"label":"Edit","value":"edit","kind":"action"}]'>
       <oas-button>offset=16</oas-button>
     </oas-dropdown>
   </oas-space>
 </DemoBlock>
 
 <DemoBlock title="Close on scroll">
-  <oas-dropdown id="dd-scroll" close-on-scroll items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown id="dd-scroll" close-on-scroll items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Open then scroll the page</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 ## Controlled selection
 
-The `value` attribute is controlled: an external value sets the selected item (the dropdown shows no check mark, so a tag echoes the current value in real time); selecting a menu item also updates `value` and fires `oas-select`.
+The `value` attribute is controlled: an external value sets the selected item (the default `radio` form marks the selected item with a ✓ highlight and `aria-checked="true"` inside the menu; the trigger does not echo the value, so the example echoes it with a tag in real time); selecting a menu item also updates `value` and fires `oas-select`.
 
 <DemoBlock title="Controlled selection (value attribute)">
   <oas-space size="small">
@@ -245,19 +245,35 @@ The `value` attribute is controlled: an external value sets the selected item (t
   </oas-dropdown>
 </DemoBlock>
 
+## Action menus vs option groups (ARIA semantics)
+
+Leaf item semantics are driven by `kind`, with three corresponding screen-reader roles: **command lists** (Edit / Delete etc.) declare `kind: "action"` → `menuitem`, no checked state, click executes; **mutually exclusive option groups** (default `radio`) → `menuitemradio` + `aria-checked` (selected item gets ✓ highlight, works with controlled `value`); **multi-select toggles** (`kind: "checkbox"`) → `menuitemcheckbox` + `aria-checked`. `menuitemradio` should only appear in genuine option groups — leaving command items on the default `radio` makes screen readers announce them as "unselected options" (WCAG 4.1.2). The menu's accessible name comes from the trigger button's text (APG menu-button convention) or the host's `aria-label` / `aria-labelledby`; it no longer falls back to navigation copy.
+
+<DemoBlock title="Action menu (kind: action → menuitem, no checked state)">
+  <oas-dropdown items='[{"label":"Copy","value":"copy","kind":"action"},{"label":"Paste","value":"paste","kind":"action"},{"label":"Delete","value":"delete","kind":"action","danger":true}]'>
+    <oas-button>Action menu</oas-button>
+  </oas-dropdown>
+</DemoBlock>
+
+<DemoBlock title="Option group (default radio → menuitemradio + aria-checked)">
+  <oas-dropdown value='{"freq":"weekly"}' items='[{"type":"group","label":"Delivery frequency","value":"freq","children":[{"label":"Daily","value":"daily","kind":"radio"},{"label":"Weekly","value":"weekly","kind":"radio"},{"label":"Monthly","value":"monthly","kind":"radio"}]}]'>
+    <oas-button>Option group</oas-button>
+  </oas-dropdown>
+</DemoBlock>
+
 ## Split button
 
 The `split` attribute turns the dropdown into a split button : a main button plus a separate arrow button. Click the arrow to open the menu; clicking the main button fires `oas-action` (bind your primary action, e.g. save); selecting a menu item still fires `oas-select`.
 
 <DemoBlock title="Split button">
-  <oas-dropdown split items='[{"label":"Edit","value":"edit"},{"label":"Copy","value":"copy"},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown split items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Copy","value":"copy","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button type="primary">Save & submit</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="Main button action event">
   <oas-space size="small">
-    <oas-dropdown id="dd-split" split onoas-action="ddSplitAction(event)" items='[{"label":"Edit","value":"edit"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown id="dd-split" split onoas-action="ddSplitAction(event)" items='[{"label":"Edit","value":"edit","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>More actions</oas-button>
     </oas-dropdown>
     <oas-tag id="dd-split-result" type="info">Not clicked yet</oas-tag>
@@ -269,14 +285,14 @@ The `split` attribute turns the dropdown into a split button : a main button plu
 A menu item with `loading: true` enters a loading state: it shows a spinning indicator and is not selectable (click / keyboard / hover are all ignored); update `items` to remove `loading` once the async work finishes. The demo below marks "Save" as loading for ~1.5s after you select it.
 
 <DemoBlock title="Loading menu items">
-  <oas-dropdown items='[{"label":"Save","value":"save"},{"label":"Syncing…","value":"syncing","loading":true},{"label":"Delete","value":"delete"}]'>
+  <oas-dropdown items='[{"label":"Save","value":"save","kind":"action"},{"label":"Syncing…","value":"syncing","kind":"action","loading":true},{"label":"Delete","value":"delete","kind":"action"}]'>
     <oas-button>Actions</oas-button>
   </oas-dropdown>
 </DemoBlock>
 
 <DemoBlock title="Async operation demo">
   <oas-space size="small">
-    <oas-dropdown id="dd-async" onoas-select="ddAsyncLog(event)" items='[{"label":"Save","value":"save"},{"label":"Save as","value":"save-as"},{"label":"Delete","value":"delete"}]'>
+    <oas-dropdown id="dd-async" onoas-select="ddAsyncLog(event)" items='[{"label":"Save","value":"save","kind":"action"},{"label":"Save as","value":"save-as","kind":"action"},{"label":"Delete","value":"delete","kind":"action"}]'>
       <oas-button>Select an action</oas-button>
     </oas-dropdown>
     <oas-tag id="dd-async-status" type="info">Nothing selected</oas-tag>
@@ -291,17 +307,17 @@ Besides the `items` JSON, you can declare the menu with `<oas-dropdown-item>` / 
   <oas-dropdown id="dd-decl" onoas-select="ddDeclLog(event)" placement="bottom-start">
     <oas-button type="primary">Actions</oas-button>
     <oas-dropdown-group label="Navigation">
-      <oas-dropdown-item value="home">Home</oas-dropdown-item>
-      <oas-dropdown-item value="docs" href="/components/" target="_blank" rel="noopener">Component docs</oas-dropdown-item>
+      <oas-dropdown-item value="home" kind="action">Home</oas-dropdown-item>
+      <oas-dropdown-item value="docs" kind="action" href="/components/" target="_blank" rel="noopener">Component docs</oas-dropdown-item>
     </oas-dropdown-group>
     <oas-dropdown-divider></oas-dropdown-divider>
     <oas-dropdown-item value="edit">Edit
-      <oas-dropdown-item value="copy">Copy</oas-dropdown-item>
-      <oas-dropdown-item value="cut">Cut</oas-dropdown-item>
+      <oas-dropdown-item value="copy" kind="action">Copy</oas-dropdown-item>
+      <oas-dropdown-item value="cut" kind="action">Cut</oas-dropdown-item>
     </oas-dropdown-item>
     <oas-dropdown-item value="grid" kind="checkbox">Show gridlines</oas-dropdown-item>
     <oas-dropdown-divider></oas-dropdown-divider>
-    <oas-dropdown-item value="delete" danger>Delete</oas-dropdown-item>
+    <oas-dropdown-item value="delete" kind="action" danger>Delete</oas-dropdown-item>
   </oas-dropdown>
   <oas-tag id="dd-decl-result" type="info">Nothing selected</oas-tag>
 </DemoBlock>
@@ -312,8 +328,8 @@ Besides the `items` JSON, you can declare the menu with `<oas-dropdown-item>` / 
   </oas-space>
   <oas-dropdown id="dd-decl-dyn" placement="bottom-start">
     <oas-button>Dynamic menu</oas-button>
-    <oas-dropdown-item value="home">Home</oas-dropdown-item>
-    <oas-dropdown-item value="settings">Settings</oas-dropdown-item>
+    <oas-dropdown-item value="home" kind="action">Home</oas-dropdown-item>
+    <oas-dropdown-item value="settings" kind="action">Settings</oas-dropdown-item>
   </oas-dropdown>
 </DemoBlock>
 
@@ -441,6 +457,7 @@ onMounted(() => {
       const n = declDyn.querySelectorAll('oas-dropdown-item').length
       const item = document.createElement('oas-dropdown-item')
       item.setAttribute('value', `extra-${n}`)
+      item.setAttribute('kind', 'action') // dynamic items are commands too (menuitem, no checked state)
       item.textContent = `Dynamic item ${n}`
       declDyn.appendChild(item)
     }
@@ -454,18 +471,18 @@ onMounted(() => {
 
 <DemoBlock title="size passthrough (five tiers)">
   <oas-space size="small">
-    <oas-dropdown size="xs" items='[{"label":"Edit","value":"edit"}]'><oas-button>xs</oas-button></oas-dropdown>
-    <oas-dropdown size="small" items='[{"label":"Edit","value":"edit"}]'><oas-button>small</oas-button></oas-dropdown>
-    <oas-dropdown size="medium" items='[{"label":"Edit","value":"edit"}]'><oas-button>medium</oas-button></oas-dropdown>
-    <oas-dropdown size="large" items='[{"label":"Edit","value":"edit"}]'><oas-button>large</oas-button></oas-dropdown>
-    <oas-dropdown size="xl" items='[{"label":"Edit","value":"edit"}]'><oas-button>xl</oas-button></oas-dropdown>
+    <oas-dropdown size="xs" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>xs</oas-button></oas-dropdown>
+    <oas-dropdown size="small" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>small</oas-button></oas-dropdown>
+    <oas-dropdown size="medium" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>medium</oas-button></oas-dropdown>
+    <oas-dropdown size="large" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>large</oas-button></oas-dropdown>
+    <oas-dropdown size="xl" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>xl</oas-button></oas-dropdown>
   </oas-space>
 </DemoBlock>
 
 <DemoBlock title="type passthrough (aligned with button type)">
   <oas-space size="small">
-    <oas-dropdown type="primary" items='[{"label":"Edit","value":"edit"}]'><oas-button>primary trigger</oas-button></oas-dropdown>
-    <oas-dropdown type="danger" items='[{"label":"Edit","value":"edit"}]'><oas-button>danger trigger</oas-button></oas-dropdown>
+    <oas-dropdown type="primary" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>primary trigger</oas-button></oas-dropdown>
+    <oas-dropdown type="danger" items='[{"label":"Edit","value":"edit","kind":"action"}]'><oas-button>danger trigger</oas-button></oas-dropdown>
   </oas-space>
 </DemoBlock>
 
@@ -474,7 +491,7 @@ onMounted(() => {
 `max-height` caps the menu panel height (numbers are px; forwarded to the inner `oas-menu` channel) — the panel scrolls internally, for long menus.
 
 <DemoBlock title="max-height=120 (panel scrolls internally)">
-  <oas-dropdown max-height="120" items='[{"label":"Home","value":"home"},{"label":"Products","value":"products"},{"label":"Solutions","value":"solutions"},{"label":"Docs","value":"docs"},{"label":"Blog","value":"blog"},{"label":"About us","value":"about"},{"label":"Join us","value":"jobs"},{"label":"Contact","value":"contact"}]'>
+  <oas-dropdown max-height="120" items='[{"label":"Home","value":"home","kind":"action"},{"label":"Products","value":"products","kind":"action"},{"label":"Solutions","value":"solutions","kind":"action"},{"label":"Docs","value":"docs","kind":"action"},{"label":"Blog","value":"blog","kind":"action"},{"label":"About us","value":"about","kind":"action"},{"label":"Join us","value":"jobs","kind":"action"},{"label":"Contact","value":"contact","kind":"action"}]'>
     <oas-button>Long menu (120px cap)</oas-button>
   </oas-dropdown>
 </DemoBlock>
@@ -597,4 +614,4 @@ onMounted(() => {
 | --- | --- |
 | default | Divider data carrier (no attributes; the host parses it as `type: "divider"`) |
 
-Clicking the trigger toggles visibility; clicking outside / pressing Esc / selecting an item closes it. The floating menu is an inner `oas-menu` (`role="menu"`, leaf items `menuitemradio`, items with submenus `menuitem`) supporting cascading submenus and keyboard navigation.
+Clicking the trigger toggles visibility; clicking outside / pressing Esc / selecting an item closes it. The floating menu is an inner `oas-menu` (`role="menu"`) supporting cascading submenus and keyboard navigation. Accessibility: the menu's accessible name comes from the trigger button's text (APG menu-button convention) or the host's `aria-label` / `aria-labelledby`; leaf roles follow the item semantics — action items (`kind: "action"`) are `menuitem` (no checked state), option items (default `radio`) are `menuitemradio` + `aria-checked` (faithful selected state), toggle items (`kind: "checkbox"`) are `menuitemcheckbox` + `aria-checked`, and parents with submenus are `menuitem` + `aria-haspopup` / `aria-expanded`.
