@@ -42,7 +42,7 @@ test('Q09 reduced-motion：代表页面动画时长压到近零', async ({ page 
       return { bad: bad.slice(0, 10), shadows }
     })
     expect(result.shadows, `${name} 未扫描到 shadow 树（组件未升级；计数随 demo 新增同步）`).toBe(
-      { marquee: 44, spin: 90, carousel: 53, 'notice-bar': 36, 'number-animation': 22 }[name],
+      { marquee: 58, spin: 108, carousel: 78, 'notice-bar': 65, 'number-animation': 29 }[name],
     )
     expect(result.bad, `${name} 在 reduced-motion 下仍有长动画`).toEqual([])
   }
