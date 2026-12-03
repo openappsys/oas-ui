@@ -106,6 +106,44 @@ describe('OASSelect', () => {
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
   })
 
+  // T34 Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
+  // 焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收（Esc 同样）。
+  // document 级 keydown capture 补听：面板开着时收到 target 在组件外的 Tab → 收面板、
+  // 放行原生导航（不 preventDefault）。
+  it('面板开着且焦点在 body（Safari 点击不聚焦）→ document 层 Tab 收面板', () => {
+    const el = mount()
+    open(el)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    // Safari 形态：Tab 的 keydown 落在 body（target 在组件外）
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('焦点在 trigger（正常浏览器/编程聚焦）→ document 层 Tab 不拦截，既有通道收面板并还焦 trigger', () => {
+    const el = mount()
+    open(el)
+    trigger(el).focus()
+    // composed: true 让事件越过 shadow 边界到达 document capture 监听；判定 target 在组件
+    // 内时不拦，由 trigger 既有 Tab 分支处置（收面板 + 焦点还 trigger）
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(el.shadowRoot!.activeElement, '焦点还到 trigger（既有通道语义）').toBe(trigger(el))
+  })
+
+  it('面板已关 → document 层监听已摘除，body Tab 不再触发任何收起动作', () => {
+    const el = mount()
+    open(el)
+    // 先走既有通道收面板（监听应随面板关闭被摘除）
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    // 面板已关：再派发 body Tab 不应产生副作用（如误派发 oas-open-change）
+    let openEvents = 0
+    el.addEventListener('oas-open-change', () => openEvents++)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(openEvents).toBe(0)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('多选：multiple 时选择叠加，chip 显示选中项', () => {
     const el = mount({ multiple: '' })
     open(el)

@@ -453,6 +453,7 @@ export class OASAutoComplete extends OASFormElement {
     }
     this.onCleanup(() => {
       removeOutsideDismiss(this.handleOutsideClick)
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.clearDebounce()
     })
   }
@@ -812,6 +813,8 @@ export class OASAutoComplete extends OASFormElement {
       this.input.setAttribute('aria-expanded', 'false')
       this.input.removeAttribute('aria-activedescendant')
       removeOutsideDismiss(this.handleOutsideClick)
+      // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.openAnnounced = false
       return
     }
@@ -934,6 +937,10 @@ export class OASAutoComplete extends OASFormElement {
     if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
     this.positionDropdown()
     addOutsideDismiss(this.handleOutsideClick)
+    // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+    // 「面板开 + 焦点在 body」形态（宿主编程开面板/焦点被移走）下 input keydown 通道
+    // 收不到，Tab 后面板悬空不收。capture 才能在 document 层先看到 body 上的 keydown。
+    document.addEventListener('keydown', this.handleDocTabKey, true)
   }
 
   /** 构建选项行：角色/aria/高亮/自定义渲染模板；非虚拟点击走 dropdown 委托，mousemove 走增量同步 */
@@ -1032,6 +1039,25 @@ export class OASAutoComplete extends OASFormElement {
     if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.renderDropdown(false)
     }
+  }
+
+  /**
+   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * 「面板开 + 焦点在 body」形态下 input keydown 通道收不到——Tab 后面板悬空不收。
+   * - target 在组件外 → 收面板（renderDropdown(false)，与 blur/外点同口径：自由文本组件
+   *   无草稿回退）、放行导航（不 preventDefault）；
+   * - target 在组件内 → 不拦，既有 input 通道处置（Tab=收面板放行，语义不回退）。
+   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey 口径一致）。
+   */
+  private handleDocTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return
+    if (this.composing || e.isComposing) return
+    // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
+    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
+    if (e.composedPath().includes(this)) return
+    this.renderDropdown(false)
   }
 
   // ---- 选中 / 清空 ----
