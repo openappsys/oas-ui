@@ -1020,6 +1020,9 @@ export class OASDatePicker extends OASFormElement {
         e.preventDefault()
         this.revertInput()
         this.requestOpen(false)
+        // 焦点还到触发器（对照 select/cascader 同款）：不还焦则以 display:none 内节点
+        // 为起点算 Tab 目标会落 body，且 AT 焦点丢失（与 trigger 上 Esc 分支同口径补齐）
+        this.triggerEl?.focus()
       }
     })
     // 焦点事件：组件整体获得/失去焦点派发 oas-focus / oas-blur
