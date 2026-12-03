@@ -1000,3 +1000,72 @@ test('select 展开态 trigger 上 Tab：面板收起且焦点交给下一可聚
   expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
   expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
 })
+
+// 交叉审补充：searchable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板
+// display:none 隐藏，浏览器以 display:none 内节点为起点算 Tab 目标直接落 body，面板悬着。
+// 契约：搜索框上 Tab → 先收面板 + 焦点还 trigger（不 preventDefault），顺序导航从 trigger
+// 起算落到面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。
+test('select searchable 搜索框上 Tab：面板收起 + 焦点还 trigger 后顺序导航落锚 button', async ({ page }) => {
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  // 独立夹具：searchable select 后随一个 button 作为 Tab 落点锚（固定定位避开页面层叠，
+  // 同上方 trigger Tab 夹具口径）
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'select-search-tab-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-select')
+    el.setAttribute('searchable', '')
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '苹果', value: 'apple' },
+        { label: '香蕉', value: 'banana' },
+      ]),
+    )
+    const after = document.createElement('button')
+    after.id = 'select-search-tab-anchor'
+    after.textContent = '下一停靠点'
+    fixture.append(el, after)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#select-search-tab-fixture oas-select')
+  const host = page.locator('#select-search-tab-fixture oas-select')
+  // 打开面板（打开即聚焦搜索框），确认焦点确在搜索框
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#select-search-tab-fixture oas-select')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#select-search-tab-fixture oas-select')!.shadowRoot!.activeElement ===
+      document
+        .querySelector('#select-search-tab-fixture oas-select')!
+        .shadowRoot!.querySelector('[part="search-input"]'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.keyboard.press('Tab')
+  // focusout/焦点迁移时序交由轮询收敛（打开态收面板同步发生在 keydown，焦点落点随后稳定）
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const root = document.querySelector('#select-search-tab-fixture oas-select')!.shadowRoot!
+          return {
+            open: root.querySelector('.dropdown')!.classList.contains('open'),
+            expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+            activeIsBody: document.activeElement === document.body || document.activeElement === null,
+            anchorFocused: document.activeElement === document.querySelector('#select-search-tab-anchor'),
+          }
+        }),
+      { timeout: 5000 },
+    )
+    .toEqual({ open: false, expanded: 'false', activeIsBody: false, anchorFocused: true })
+})
