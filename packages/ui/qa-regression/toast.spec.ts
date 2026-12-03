@@ -147,7 +147,7 @@ test('声明式用法：open 属性受控显隐', async ({ page }) => {
   const t = block.locator('oas-toast.declarative-toast')
   await t.waitFor({ state: 'attached' })
   // 初始 open 可见
-  await block.locator('oas-button').click()
+  await block.locator('.demo-block__body oas-button').click()
   await page.waitForFunction(
     () => document.querySelector('.declarative-toast')?.getAttribute('open') === 'false',
     null,
@@ -157,7 +157,7 @@ test('声明式用法：open 属性受控显隐', async ({ page }) => {
     () => getComputedStyle(document.querySelector('.declarative-toast')!).display,
   )
   expect(hiddenDisplay).toBe('none')
-  await block.locator('oas-button').click()
+  await block.locator('.demo-block__body oas-button').click()
   await page.waitForFunction(
     () => document.querySelector('.declarative-toast')?.getAttribute('open') === 'true',
     null,
@@ -169,7 +169,7 @@ test('折叠堆叠：stacked 出现 +N 徽标，关闭后计数更新', async ({
   await page.goto('/components/toast.html', { waitUntil: 'domcontentloaded' })
   await toastReady(page)
   const block = page.locator('.demo-block', { hasText: '折叠堆叠' })
-  const btn = block.locator('oas-button')
+  const btn = block.locator('.demo-block__body oas-button')
   await btn.click()
   await btn.click()
   await page.waitForFunction(() => document.querySelector('.oas-toast-stack[data-stacked]') != null, null, {
