@@ -9,13 +9,10 @@
     </oas-button>
     <div ref="bodyEl" class="demo-block__body"><slot /></div>
     <div v-if="show" slot="footer" class="demo-block__code">
-      <div class="demo-block__code-head">
-        <span>{{ labels.example }}</span>
-        <oas-button class="demo-block__copy" variant="text" size="small" @click="copy">{{ labels.copy }}</oas-button>
-      </div>
-      <!-- Shiki 高亮输出完整 <pre>，经 v-html 注入；未就绪或失败时回退纯文本 -->
-      <div v-if="highlightedHtml" class="demo-block__code-body" v-html="highlightedHtml"></div>
-      <pre v-else><code>{{ code }}</code></pre>
+      <!-- 代码区用自有组件 oas-code（应用尽用）：自研 token 高亮 + toolbar（语言标 + copyable 复制钮）
+           整体承担，替代手写 Shiki <pre> 与手写复制钮；script 演示拆 ts/html 双块（各自可复制） -->
+      <oas-code v-if="scriptCode" class="demo-block__snippet" :code="scriptCode" language="ts" copyable />
+      <oas-code class="demo-block__snippet" :code="templateCode" language="html" copyable />
     </div>
   </oas-card>
 </template>
@@ -28,17 +25,13 @@ import { useData } from 'vitepress'
 const props = defineProps<{ title?: string; script?: string; source?: string }>()
 const show = ref(false)
 const bodyEl = ref<HTMLElement | null>(null)
-const code = ref('')
 const templateCode = ref('')
 const scriptCode = ref('')
-const highlightedHtml = ref('')
 
 // UI 文案跟随页面 locale（zh-CN / en）
 const { lang } = useData()
 const labels = computed(() =>
-  lang.value.startsWith('en')
-    ? { show: 'Show code', hide: 'Hide code', example: 'Example', copy: 'Copy' }
-    : { show: '查看代码', hide: '收起代码', example: '示例代码', copy: '复制' },
+  lang.value.startsWith('en') ? { show: 'Show code', hide: 'Hide code' } : { show: '查看代码', hide: '收起代码' },
 )
 
 /** 把浏览器序列化的单行 HTML 格式化为换行缩进（便于阅读；空元素 <x></x> 保持一行） */
@@ -86,64 +79,10 @@ onMounted(() => {
   }
   templateCode.value = html
   scriptCode.value = props.script?.trim() ?? ''
-  code.value = scriptCode.value ? `${scriptCode.value}\n\n${templateCode.value}` : templateCode.value
 })
 
 function toggle(): void {
   show.value = !show.value
-  // 首次展开才异步高亮（shiki 按需分包，避免每个页面都加载高亮内核）
-  if (show.value) void renderHighlight()
-}
-
-/**
- * 用 Shiki 把示例代码按 HTML 语法高亮；script prop 的 JS/TS 部分单独按 TS 高亮后拼接。
- * 双主题（github-light / github-dark-high-contrast，与 vitepress markdown.theme 同一套——
- * 暗色用高对比主题，github-dark 的低分 token 会踩感知对比度 60 分线，见 config.ts markdown 注释）：
- * token 色由行内 --shiki-light/--shiki-dark 变量承载，暗色切换走 CSS（见全局 <style> 块），
- * 无需重渲染。动态 import：shiki 拆成懒加载 chunk；失败时保持纯文本，不阻断复制。
- */
-async function renderHighlight(): Promise<void> {
-  if (highlightedHtml.value || !code.value) return
-  try {
-    const [
-      { createHighlighterCore },
-      { createJavaScriptRegexEngine },
-      htmlLang,
-      tsLang,
-      githubLight,
-      githubDarkHC,
-    ] = await Promise.all([
-      import('shiki/core'),
-      import('shiki/engine/javascript'),
-      import('shiki/langs/html.mjs'),
-      import('shiki/langs/typescript.mjs'),
-      import('shiki/themes/github-light.mjs'),
-      import('shiki/themes/github-dark-high-contrast.mjs'),
-    ])
-    const highlighter = await createHighlighterCore({
-      themes: [githubLight.default, githubDarkHC.default],
-      langs: [htmlLang.default, tsLang.default],
-      // JS 正则引擎，浏览器端无需加载 wasm
-      engine: createJavaScriptRegexEngine(),
-    })
-    const htmlPart = await highlighter.codeToHtml(templateCode.value, {
-      lang: 'html',
-      themes: { light: 'github-light', dark: 'github-dark-high-contrast' },
-    })
-    const jsPart = scriptCode.value
-      ? await highlighter.codeToHtml(scriptCode.value, {
-          lang: 'ts',
-          themes: { light: 'github-light', dark: 'github-dark-high-contrast' },
-        })
-      : ''
-    highlightedHtml.value = jsPart + htmlPart
-  } catch (err) {
-    console.error('[DemoBlock] Shiki 语法高亮失败，已回退为纯文本：', err)
-  }
-}
-
-async function copy(): Promise<void> {
-  await navigator.clipboard.writeText(code.value)
 }
 </script>
 
@@ -186,45 +125,29 @@ async function copy(): Promise<void> {
 }
 .demo-block__code {
   border-top: 1px dashed var(--oas-color-border);
-  /* 代码区是展开态最底部元素，负责裁出底部圆角（pre 背景色与外层不同） */
+  /* 代码区是展开态最底部元素，负责裁出底部圆角（oas-code 代码面底色与外层不同） */
   border-bottom-left-radius: var(--oas-radius-lg);
   border-bottom-right-radius: var(--oas-radius-lg);
   overflow: hidden;
 }
-.demo-block__code-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--oas-space-2) var(--oas-space-4);
-  font-size: var(--oas-font-size-xs);
-  color: var(--oas-color-text-secondary);
+/* oas-code 代码块：script+template 双块时间距 */
+.demo-block__snippet {
+  display: block;
 }
-/* 复制钮外壳由 oas-button（variant=text）提供；此处只保留紧凑字号对齐 */
-.demo-block__copy {
-  font-size: var(--oas-font-size-xs);
-}
-/* 纯文本回退的 <pre>（模板内，带 data-v）与 Shiki 注入的 <pre.shiki>（v-html，无 data-v）共用外观 */
-.demo-block__code pre,
-.demo-block__code :deep(pre.shiki) {
-  margin: 0;
-  padding: var(--oas-space-3) var(--oas-space-4);
-  /* 覆盖 Shiki 行内主题背景，统一走设计 token（明暗自动切换） */
-  background: var(--oas-color-bg-hover) !important;
-  font-size: var(--oas-font-size-sm);
-  overflow-x: auto;
-  line-height: 1.7;
-}
-.demo-block__code code,
-.demo-block__code :deep(pre.shiki code) {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+.demo-block__snippet + .demo-block__snippet {
+  margin-top: var(--oas-space-3);
 }
 </style>
 
 <style>
-/* Shiki 双主题：暗色下把 token 色切到 --shiki-dark（html.dark 由 Vitepress 控制）。
-   需放全局块：v-html 注入的 span 不携带本组件 data-v 属性，scoped 选择器够不到。 */
-html.dark .demo-block__code-body pre.shiki,
-html.dark .demo-block__code-body pre.shiki span {
-  color: var(--shiki-dark) !important;
+/* ::part 规则必须放非 scoped 块（scoped 会把 [data-v] 追加到伪元素后，产物非法）。
+   oas-code 融入 footer：去自带边框/圆角（footer 虚线分隔 + 卡片圆角已 containment），
+   代码面底色对齐原 Shiki 方案的 bg-hover（明暗自动切换） */
+.demo-block__code .demo-block__snippet::part(block) {
+  border: none;
+  border-radius: 0;
+}
+.demo-block__code .demo-block__snippet::part(code) {
+  background: var(--oas-color-bg-hover);
 }
 </style>

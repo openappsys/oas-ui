@@ -11,7 +11,8 @@ test('DemoBlock 渲染实时示例并可展开源码', async ({ page }) => {
   await expect(typeBlock.locator('.demo-block__body oas-button')).toHaveCount(6)
   // 展开源码
   await typeBlock.locator('.demo-block__toggle').click()
-  const code = await typeBlock.locator('.demo-block__code code').innerText()
+  // oas-code shadow 首个 <code> 是隐藏的 inline 元素，必须按 part 定位真正的代码容器
+  const code = await typeBlock.locator('.demo-block__code [part="code-inner"]').innerText()
   expect(code).toContain('<oas-button')
   expect(code).toContain('type="primary"')
 })
