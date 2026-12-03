@@ -586,7 +586,9 @@ Empty state priority: the `slot="empty"` slot (either `<template slot="empty">` 
 
 Column drag reorder / resize fire `oas-column-order` / `oas-column-resize` (for host persistence). Two ways to hide a column: controlled `column-keys` (JSON array, also controls order) or `hidden: true` in the column config.
 
-Touch adaptation: HTML5 drag-and-drop (dragstart) does not work on touch screens. Under coarse pointers each header cell shows move-up / move-down buttons (hidden on desktop) to swap a column with its neighbor; the header filter button, expand toggle and column-resize handle all grow to the 44px touch target; the filter panel positions itself away from viewport edges (flipping when space is short, never overflowing on narrow screens).
+Touch adaptation: HTML5 drag-and-drop (dragstart) does not work on touch screens. Under coarse pointers each header cell shows move-up / move-down buttons (invisible on desktop but kept in the Tab order, revealed on keyboard focus) to swap a column with its neighbor; the header filter button, expand toggle and column-resize handle all grow to the 44px touch target; the filter panel positions itself away from viewport edges (flipping when space is short, never overflowing on narrow screens).
+
+Keyboard alternatives (WCAG 2.5.7 dragging alternative, available on desktop): each header's move-up / move-down buttons are invisible on desktop (fine pointer) but stay in the Tab order — Tab / Shift+Tab reveals them in place (at the header's end edge, clear of the column-resize hot zone), and Enter activates them with the same contract as a touch tap (swap with the neighbor column, dispatching `oas-column-order`). With focus on any header control (move button / sort button), `Ctrl+→` / `Ctrl+←` resize the column in 16px steps (minimum 40px, same floor as pointer dragging, dispatching `oas-column-resize`). The resting appearance is unchanged (invisible buttons take no space and never intercept the pointer); they appear only in the keyboard focus state.
 
 ## Multi-column sorting
 
@@ -2672,7 +2674,7 @@ Practical notes:
 
 ## Grid navigation (grid-navigation)
 
-`grid-navigation` gives the table `role="grid"` semantics (header cells `columnheader`, rows `row`, cells `gridcell`) and a single Tab stop for the data-cell region: Tab focuses the scroll container, then the arrow keys roam the cells — Left/Right wrap across rows, Up/Down keep the column, Home/End jump to the row edges, Ctrl+Home/End to the grid's first/last cell, PageUp/PageDown page by the viewport (or by `page-size` when pagination is on). Enter/Space activate a control inside the focused cell (expand toggle, row checkbox), and editable cells hand the keyboard over to the editor while editing. Header controls (select-all, column filter) keep their own Tab stops.
+`grid-navigation` gives the table `role="grid"` semantics (header cells `columnheader`, rows `row`, cells `gridcell`) and a single Tab stop for the data-cell region: Tab focuses the scroll container, then the arrow keys roam the cells — Left/Right wrap across rows, Up/Down keep the column, Home/End jump to the row edges, Ctrl+Home/End to the grid's first/last cell, PageUp/PageDown page by the viewport (or by `page-size` when pagination is on). Enter/Space activate a control inside the focused cell (expand toggle, row checkbox), and editable cells hand the keyboard over to the editor while editing. Header controls (select-all, column filter) keep their own Tab stops. Together with `row-draggable`, `Alt+↑/↓` dispatches `oas-row-reorder` for the focused row (keyboard reordering, see "Row drag sorting").
 
 <DemoBlock title="Arrow-key roaming (click the table, then use the arrow keys)">
   <div style="width: 100%">
@@ -2684,6 +2686,8 @@ Practical notes:
 ## Row drag sorting (row-draggable)
 
 `row-draggable` adds a drag-handle column; dropping a handle onto another row dispatches `oas-row-reorder` with `detail: { from, to, row }` (`from`/`to` are indices in the currently visible data-row order; `to` is the insertion index after removing the dragged row, so the host can replay it with `const [moved] = rows.splice(from, 1); rows.splice(to, 0, moved)`). The component never mutates `data` itself (host-controlled, the same contract as sortable tabs / tree drag). Dragging is disabled under virtual scrolling (`height`) with a one-time dev warning.
+
+Keyboard reordering (no mouse required, WCAG 2.5.7 / 2.1.1): the drag handle is Tab-focusable; press Enter / Space to enter reorder mode (the handle highlights and its aria-label switches to the mode guidance, announced by screen readers), then ↑ / ↓ swaps with the adjacent row — each press dispatches the same `oas-row-reorder` contract and the host writes back per step (each move commits immediately; Esc does not undo applied moves). Enter / Esc / Tab end the mode, and focus automatically follows the moved row's handle (continuous operation without losing focus). Under `grid-navigation` the handle is demoted to tabindex -1 (the data region keeps its single Tab stop) and row reordering uses `Alt+↑/↓` instead (see "Grid navigation").
 
 <DemoBlock title="Drag a handle to reorder (host replays oas-row-reorder)">
   <div style="width: 100%">

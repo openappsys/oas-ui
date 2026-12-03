@@ -169,6 +169,8 @@ export const fa: LocaleMessages = {
   'table.exportCsv': 'خروجی CSV',
   'table.exportExcel': 'خروجی Excel',
   'table.rowDragHandle': 'کشیدن برای مرتب‌سازی',
+  'table.rowReorderKeyboard':
+    'مرتب‌سازی با صفحه‌کلید: برای جابه‌جایی ردیف جهت‌نمای بالا/پایین را فشار دهید، Enter یا Esc برای پایان',
   'table.loading': 'در حال بارگذاری…',
   'table.empty': 'داده‌ای وجود ندارد',
   'table.selectRow': 'انتخاب سطر {key}',

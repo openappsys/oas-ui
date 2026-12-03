@@ -344,9 +344,19 @@ const STYLE = `
   justify-content: center;
   border-radius: var(--oas-radius-sm);
   flex-shrink: 0;
+  position: relative;
   /* 多行标签时清空按钮固定首行对齐（与 .chevron 一致） */
   align-self: flex-start;
   margin-top: calc((var(--oas-control-height-md) - 12px) / 2);
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：清空钮 16×12 → 命中区全指针 ≥24×24（::before 透明热区） */
+.clear-btn::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 :host([data-size='small']) .clear-btn {
   margin-top: calc((var(--oas-control-height-sm) - 12px) / 2);
@@ -404,6 +414,16 @@ const STYLE = `
   line-height: 1;
   display: inline-flex;
   align-items: center;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：chip 移除 × 12×12 → 命中区全指针 ≥24×24（::before 透明热区） */
+.chip .remove::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .chip .remove:hover {
   color: var(--oas-color-text-primary);

@@ -615,6 +615,16 @@ input:disabled:hover {
   /* 与内置 12px 图标对齐：clear-icon 插槽分发 1em 尺寸图标（如 oas-icon）时同档 */
   font-size: 12px;
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：清除钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区，
+   视觉图标不变；点击落点超出可视图标 4px 属按钮自身命中盒，输入框右缘该窄条不再放置光标） */
+.clear-btn::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
 .clear-btn:hover {
   color: var(--oas-color-text-primary);
 }
@@ -701,6 +711,15 @@ input:disabled:hover {
   justify-content: center;
   border-radius: var(--oas-radius-sm);
   z-index: 2;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：眼睛钮 18×18 → 命中区全指针 ≥24×24（::before 透明热区） */
+.eye-btn::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .eye-btn:hover {
   color: var(--oas-color-text-primary);

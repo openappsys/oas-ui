@@ -352,6 +352,7 @@ description: 基础按钮组件，原生 <button> 增强。
 | --- | --- | --- | --- |
 | `active` | 选中态（受控）：布尔属性在场即选中，宿主监听 oas-click 回写（组件不自切）；选中视觉与 button-group 选中项同挂点（aria-pressed），配 active-tint 自定义选中色 | `boolean` | — |
 | `active-tint` | 选中态着色：11 预设名解析为 --oas-preset-*-text 档（明暗主题各一份），任意 CSS 色值原样注入；实底选中（primary 等）文字色按 WCAG 对比度自适应，对比度由宿主负责 | `string` | — |
+| `aria-expanded` | 展开态转发：宿主 aria-expanded 同步到内部原生按钮（折叠钮等场景读屏可见展开态；宿主移除属性时一并移除） | — | — |
 | `auto-insert-space` | 中文间自动空格：两个连续汉字间插入空格（排版优化，默认关） | `string` | — |
 | `autofocus` | 自动聚焦：挂载后聚焦内部按钮（原生 autofocus 不穿透 Shadow DOM，组件转发） | `boolean` | — |
 | `block` | 占满父容器宽度（块级） | `boolean` | — |

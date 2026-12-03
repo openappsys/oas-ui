@@ -588,7 +588,9 @@ table.addEventListener('oas-expand', async (e) => {
 
 说明：列拖拽重排 / 调宽分别派发 `oas-column-order` / `oas-column-resize`（宿主持久化可用）。列显隐两种方式：受控 `column-keys`（JSON 数组，可同时控制顺序）或在列配置写 `hidden: true` 默认隐藏。
 
-触屏适配：HTML5 拖拽（dragstart）在触屏上不可用，触控（coarse pointer）下每个列头自动提供上移 / 下移按钮（桌面隐藏）与相邻列交换顺序；表头过滤钮、展开钮、列宽拖拽手柄的命中区在触屏下扩到 44px；过滤面板定位自动避让视口边缘（空间不足时翻转，窄屏不溢出）。
+触屏适配：HTML5 拖拽（dragstart）在触屏上不可用，触控（coarse pointer）下每个列头自动提供上移 / 下移按钮（桌面隐身但保留 Tab 序，键盘聚焦显形）与相邻列交换顺序；表头过滤钮、展开钮、列宽拖拽手柄的命中区在触屏下扩到 44px；过滤面板定位自动避让视口边缘（空间不足时翻转，窄屏不溢出）。
+
+键盘替代（WCAG 2.5.7 拖拽替代，桌面可用）：每个列头的上移 / 下移按钮在桌面（fine pointer）隐身但保留 Tab 序——Tab / Shift+Tab 聚焦即原地显形（列头右缘，避开列宽拖拽热区），Enter 激活与触屏点击同契约（相邻列交换，派发 `oas-column-order`）；聚焦列头任一控件（重排钮 / 排序钮）后按 `Ctrl+→` / `Ctrl+←` 以 16px 步进调宽（下限 40px，与指针拖拽同口径，派发 `oas-column-resize`）。常态外观与旧版完全一致（隐身钮零占位、不拦截指针），仅键盘聚焦态显形。
 
 ## 多列排序
 
@@ -2637,7 +2639,7 @@ input.addEventListener('change', async () => {
 
 ## 网格导航（grid-navigation）
 
-`grid-navigation` 给表格 `role="grid"` 语义（表头 `columnheader`、行 `row`、单元格 `gridcell`），数据区为单停靠点 Tab 序：Tab 聚焦滚动容器，随后方向键在单元格间漫游——左右跨行换行、上下保持同列、Home/End 到行首末、Ctrl+Home/End 到网格首末格、PageUp/PageDown 按可视区（分页时为 `page-size`）翻屏。Enter/Space 激活聚焦格内的控件（行展开钮、行勾选框），可编辑单元格在编辑态把键盘让给输入框。表头控件（全选、列筛选）保留各自 Tab 停靠。
+`grid-navigation` 给表格 `role="grid"` 语义（表头 `columnheader`、行 `row`、单元格 `gridcell`），数据区为单停靠点 Tab 序：Tab 聚焦滚动容器，随后方向键在单元格间漫游——左右跨行换行、上下保持同列、Home/End 到行首末、Ctrl+Home/End 到网格首末格、PageUp/PageDown 按可视区（分页时为 `page-size`）翻屏。Enter/Space 激活聚焦格内的控件（行展开钮、行勾选框），可编辑单元格在编辑态把键盘让给输入框。表头控件（全选、列筛选）保留各自 Tab 停靠。配合 `row-draggable` 时，`Alt+↑/↓` 在焦点所在行上派发 `oas-row-reorder`（键盘重排，见「行拖拽排序」）。
 
 <DemoBlock title="方向键漫游（点击表格后按方向键）">
   <div style="width: 100%">
@@ -2649,6 +2651,8 @@ input.addEventListener('change', async () => {
 ## 行拖拽排序（row-draggable）
 
 `row-draggable` 增加拖拽手柄列；把某行手柄拖到另一行上派发 `oas-row-reorder`，detail `{ from, to, row }`（`from`/`to` 为当前可见数据行序中的索引；`to` 为移除被拖行后的插入位，宿主可 `const [moved] = rows.splice(from, 1); rows.splice(to, 0, moved)` 直接复现）。组件自身不改 `data`（受控/事件驱动，与 sortable tabs、tree 拖拽同契约）。虚拟滚动（`height`）下禁用并 dev 告警一次。
+
+键盘重排（无鼠标路径，WCAG 2.5.7 / 2.1.1）：拖拽手柄可 Tab 聚焦，按 Enter / Space 进入重排模式（手柄显色 + aria-label 切换为模式指引，读屏可感知），↑ / ↓ 逐次与相邻行交换——每次派发同契约 `oas-row-reorder`，宿主逐次回写即可（已执行的移动即时提交，Esc 不回退）；Enter / Esc / Tab 结束模式，移动后焦点自动跟到被移动行的手柄上（连续操作不断焦点）。`grid-navigation` 下手柄收归 -1（数据区单停靠点不破坏），行重排改走 `Alt+↑/↓`（见「网格导航」）。
 
 <DemoBlock title="拖手柄换位（宿主复现 oas-row-reorder）">
   <div style="width: 100%">

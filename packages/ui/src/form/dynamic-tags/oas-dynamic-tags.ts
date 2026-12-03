@@ -136,6 +136,16 @@ const STYLE = `
 .tag-remove[hidden] {
   display: none;
 }
+/* WCAG 2.5.8 目标尺寸（Minimum）：删除 × 命中区全指针 ≥24×24（视觉图标不变，::before 透明热区；
+   coarse 下方块按后写覆盖抬到 44px） */
+.tag-remove::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
 /* 按钮式排序（触屏可达通道）：与删除×同款 16px 图标钮 */
 .tag-sort {
   appearance: none;
@@ -152,6 +162,17 @@ const STYLE = `
   color: var(--oas-color-text-secondary);
   border-radius: var(--oas-radius-sm);
   flex: none;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：排序钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区，
+   视觉图标不变；coarse 下方块按后写覆盖抬到 44px） */
+.tag-sort::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .tag-sort:hover:not(:disabled) {
   color: var(--oas-color-text-primary);
@@ -245,6 +266,16 @@ input[hidden] {
   top: calc((var(--_ch) - 16px) / 2);
   color: var(--oas-color-text-secondary);
   border-radius: var(--oas-radius-sm);
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：清空钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区，
+   视觉图标不变；coarse 下方块按后写覆盖抬到 44px 盒宽） */
+.clear::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .clear:hover {
   color: var(--oas-color-text-primary);

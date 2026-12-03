@@ -133,6 +133,7 @@ export const en: LocaleMessages = {
   'table.exportCsv': 'Export CSV',
   'table.exportExcel': 'Export Excel',
   'table.rowDragHandle': 'Drag to reorder',
+  'table.rowReorderKeyboard': 'Keyboard reordering: press ArrowUp/ArrowDown to move, Enter or Escape to finish',
   'table.loading': 'Loading…',
   'table.empty': 'No data',
   'table.selectRow': 'Select row {key}',

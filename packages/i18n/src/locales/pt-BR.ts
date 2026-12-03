@@ -169,6 +169,8 @@ export const ptBR: LocaleMessages = {
   'table.exportCsv': 'Exportar CSV',
   'table.exportExcel': 'Exportar Excel',
   'table.rowDragHandle': 'Arrastar para reordenar',
+  'table.rowReorderKeyboard':
+    'Reordenação pelo teclado: pressione seta para cima/baixo para mover a linha, Enter ou Esc para finalizar',
   'table.loading': 'Carregando…',
   'table.empty': 'Sem dados',
   'table.selectRow': 'Selecionar linha {key}',

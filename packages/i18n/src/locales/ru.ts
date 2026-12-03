@@ -169,6 +169,7 @@ export const ru: LocaleMessages = {
   'table.exportCsv': 'Экспорт CSV',
   'table.exportExcel': 'Экспорт Excel',
   'table.rowDragHandle': 'Перетащите для изменения порядка',
+  'table.rowReorderKeyboard': 'Перемещение строк с клавиатуры: ↑/↓ — переместить, Enter или Esc — завершить',
   'table.loading': 'Загрузка…',
   'table.empty': 'Нет данных',
   'table.selectRow': 'Выбрать строку {key}',

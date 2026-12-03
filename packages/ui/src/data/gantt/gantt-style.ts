@@ -183,6 +183,13 @@ export const STYLE = `
   font-size: var(--oas-font-size-xs);
   line-height: 1;
   cursor: pointer;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：新增行钮 16×14 → 命中区全指针 ≥24×24（::before 透明热区） */
+:host([creatable]) .row-add::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 :host([creatable]) .row-add:hover {
   color: var(--oas-color-text-primary);
@@ -397,6 +404,12 @@ svg.links .link-hit:focus-visible + .link {
   cursor: pointer;
   font: inherit;
   line-height: 1;
+  /* WCAG 2.5.8 目标尺寸（Minimum）：14×14 命中区外扩到 ≥24×24（::before 透明热区，视觉盒不变） */
+}
+.gantt-check::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 .gantt-check:hover {
   border-color: var(--oas-color-primary);
@@ -446,6 +459,13 @@ svg.links .link-hit:focus-visible + .link {
   padding: 0;
   font-size: var(--oas-font-size-xs);
   line-height: 1;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：行展开钮 18×18 → 命中区全指针 ≥24×24（::before 透明热区） */
+.toggle::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
 }
 .toggle:hover {
   background: var(--oas-color-bg-hover);

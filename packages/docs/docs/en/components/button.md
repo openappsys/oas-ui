@@ -352,6 +352,7 @@ Clicking "Submit" fires the native `submit` event (the demo calls `preventDefaul
 | --- | --- | --- | --- |
 | `active` | Selected state (controlled): present = selected; the host writes back on oas-click (the component does not toggle itself); selected visuals share the button-group selection anchor (aria-pressed), pair with active-tint for a custom tint | `boolean` | — |
 | `active-tint` | Selected-state tint: the 11 preset names resolve to --oas-preset-*-text tokens (one set per theme); any CSS color is injected as-is; solid selected text color (primary etc.) adapts to WCAG contrast, contrast is the host’s responsibility | `string` | — |
+| `aria-expanded` | Expanded-state forwarding: the host aria-expanded value is mirrored onto the inner native button (screen readers announce expanded/collapsed state for toggles); removing the host attribute removes it from the inner button too | — | — |
 | `auto-insert-space` | CJK auto spacing: inserts a space between two consecutive CJK characters (off by default) | `string` | — |
 | `autofocus` | Autofocus: focuses the inner button on mount (native autofocus does not pierce Shadow DOM; the component forwards it) | `boolean` | — |
 | `block` | Fill the full width of the parent container (block level) | `boolean` | — |

@@ -62,6 +62,17 @@ const STYLE = `
   cursor: pointer;
   color: transparent;
   transition: color var(--oas-transition-fast, 120ms) ease;
+  position: relative;
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：窗口控制圆点 12×12 → 命中区全指针 ≥24×24（::before 透明热区，
+   视觉圆点不变；相邻圆点间距由 --oas-traffic-lights-gap 决定，热区相触时按 DOM 序命中） */
+.dot::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .dot[data-action='close'] {
   background: var(--oas-traffic-lights-close);

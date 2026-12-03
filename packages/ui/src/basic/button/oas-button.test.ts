@@ -179,6 +179,25 @@ describe('OASButton', () => {
     expect(shadowBtn(el).getAttribute('aria-label')).toBe('关闭')
   })
 
+  it('宿主 aria-expanded 转发到内部 button（DemoBlock 折叠钮展开态读屏可见）', async () => {
+    // 初始转发
+    const el = mount({ 'aria-expanded': 'false' })
+    await flush()
+    expect(shadowBtn(el).getAttribute('aria-expanded')).toBe('false')
+    // 动态翻转（observedAttributes → render 同步）
+    el.setAttribute('aria-expanded', 'true')
+    await flush()
+    expect(shadowBtn(el).getAttribute('aria-expanded')).toBe('true')
+    // 宿主移除后内部同步移除（严格遵循 ARIA 允许属性，不留陈旧值）
+    el.removeAttribute('aria-expanded')
+    await flush()
+    expect(shadowBtn(el).hasAttribute('aria-expanded')).toBe(false)
+    // 未设置时内部不得擅自携带 aria-expanded
+    const plain = mount({})
+    await flush()
+    expect(shadowBtn(plain).hasAttribute('aria-expanded')).toBe(false)
+  })
+
   it('block 宽度：button 带 block 类，host 声明块级布局', () => {
     const el = mount({ block: '' })
     const btn = shadowBtn(el)

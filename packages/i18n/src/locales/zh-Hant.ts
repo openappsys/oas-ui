@@ -171,6 +171,7 @@ export const zhHant: LocaleMessages = {
   'table.exportCsv': '匯出 CSV',
   'table.exportExcel': '匯出 Excel',
   'table.rowDragHandle': '拖曳排序',
+  'table.rowReorderKeyboard': '鍵盤重排：按 ↑/↓ 移動行，Enter 或 Esc 結束',
   'table.loading': '載入中…',
   'table.empty': '暫無資料',
   'table.selectRow': '選擇行 {key}',

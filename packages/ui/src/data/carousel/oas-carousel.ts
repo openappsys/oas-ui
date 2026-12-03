@@ -155,10 +155,22 @@ const STYLE = `
   background: var(--oas-carousel-dot-bg, rgba(255, 255, 255, 0.5));
   cursor: pointer;
   padding: 0;
+  position: relative;
   transition:
     width var(--oas-transition-base) var(--oas-ease-out),
     height var(--oas-transition-base) var(--oas-ease-out),
     background var(--oas-transition-base) var(--oas-ease-out);
+}
+/* WCAG 2.5.8 目标尺寸（Minimum）：指示器命中区全指针 ≥24×24（::before 透明热区居中，
+   点 12×12 / 横线 20×4 / 竖线 4×20 三形态同覆盖；相邻指示点热区相触时按 DOM 序命中，
+   间距例外不再依赖布局间隙） */
+.dot::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
 }
 .dot:hover {
   background: var(--oas-carousel-dot-active-bg, #ffffff);

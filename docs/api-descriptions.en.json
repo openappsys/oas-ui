@@ -606,7 +606,8 @@
       "type": "Type",
       "variant": "Shape (orthogonal to `type`): `solid` (default filled) / `outlined` / `dashed` / `filled` (soft) / `text` / `link`",
       "wave": "Press feedback: slight sink + darken (on by default); `wave=\"false\"` disables",
-      "wrap": "Long-text wrapping: single-line nowrap by default; when enabled, content wraps within constrained widths and the box grows with it"
+      "wrap": "Long-text wrapping: single-line nowrap by default; when enabled, content wraps within constrained widths and the box grows with it",
+      "aria-expanded": "Expanded-state forwarding: the host aria-expanded value is mirrored onto the inner native button (screen readers announce expanded/collapsed state for toggles); removing the host attribute removes it from the inner button too"
     },
     "events": {
       "oas-click": "Click, `detail: { originalEvent }`"
