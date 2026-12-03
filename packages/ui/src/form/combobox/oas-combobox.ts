@@ -528,6 +528,8 @@ export class OASCombobox extends OASFormElement {
   private activeIndex = 0
   /** 用户正在输入的过滤词（未选中前不覆盖受控 value，失焦/Esc 回退为选中项 label） */
   private query = ''
+  /** IME 组合中（compositionstart → compositionend）：键盘整段交还输入法（与 auto-complete 同口径） */
+  private composing = false
   /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
   private announcerEl: HTMLElement | null = null
 
@@ -573,6 +575,15 @@ export class OASCombobox extends OASFormElement {
     this.input?.addEventListener('focus', () => this.openPanel())
     this.input?.addEventListener('blur', () => this.handleBlur())
     this.input?.addEventListener('input', () => this.handleInput())
+    // IME 组合态跟踪（与 auto-complete 同口径）：组合期 keydown 整段交还输入法；组合期
+    // input 是拼音中间态，不进 query/过滤/派发；compositionend 后用最终组合串补跑一次
+    this.input?.addEventListener('compositionstart', () => {
+      this.composing = true
+    })
+    this.input?.addEventListener('compositionend', () => {
+      this.composing = false
+      this.handleInput()
+    })
     this.input?.addEventListener('keydown', (e: KeyboardEvent) => this.handleKey(e))
     // 点击面板/清空按钮不触发 input blur：mousedown 里 preventDefault 阻止默认失焦
     this.dropdown?.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault())
@@ -950,6 +961,9 @@ export class OASCombobox extends OASFormElement {
 
   /** 失焦/Esc/点击外部时回退：单选恢复为当前选中项 label（默认非破坏）；多选仅丢弃过滤词（输入框清空） */
   private handleBlur(): void {
+    // 组合态兜底复位：个别环境可能丢发 compositionend，残留 true 会把后续按键全部吞掉
+    // （含 Tab—— 的焦点掉落修复会失效）。blur 即组合必然中断，复位安全。
+    this.composing = false
     if (this.injectDisabled()) return
     this.revert()
     this.closePanel()
@@ -973,6 +987,10 @@ export class OASCombobox extends OASFormElement {
   private handleInput(): void {
     if (!this.input) return
     if (this.isFrozen()) return
+    // IME 组合期守卫（与 auto-complete 的 scheduleFilter 守卫同口径）：拼音中间态不进
+    // query、不派发 oas-input(source:search)、不过滤（列表保持组合前状态）；compositionend
+    // 后统一用最终组合结果补跑一次本方法（bind 里 compositionend handler）
+    if (this.composing) return
     this.query = this.input.value
     // source: 'search' 标记过滤词事件——宿主（oas-form）不得把它当字段值回写
     this.emit('input', { value: this.query, source: 'search' })
@@ -987,6 +1005,10 @@ export class OASCombobox extends OASFormElement {
 
   private handleKey(e: KeyboardEvent): void {
     if (this.isFrozen()) return
+    // IME 组合期整段守卫（与 auto-complete 同口径）：Enter/方向键/Tab/Esc 全键交还输入法
+    // （确认候选/移动候选光标/切窗），不触发选中、移动与收面板。此前仅 Tab 分支有
+    // !e.isComposing 单点检查，组合期 Enter 会误选中高亮项（交叉审实抓）。
+    if (this.composing || e.isComposing) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       this.moveActive(1)
@@ -1000,13 +1022,13 @@ export class OASCombobox extends OASFormElement {
       e.preventDefault()
       this.revert()
       this.closePanel()
-    } else if (e.key === 'Tab' && !e.isComposing) {
+    } else if (e.key === 'Tab') {
       // 打开态 Tab：先同步收起面板再放行（不 preventDefault）——浏览器在默认行为里
       // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
       // （shiftKey 反向同理）。此前无此分支：目标落在面板内（vlist 视口等），随后的
       // blur 链路同步隐藏面板使目标失效，迁移中断焦点落 body。草稿回退仍由该
       // blur 链路承担（handleBlur → revert），此处只负责「目标计算前先关面板」；
-      // IME 组合期 Tab 交还输入法，不收面板（与 auto-complete 组合期守卫同口径）。
+      // IME 组合期 Tab 已在上方整段守卫交还输入法。
       this.closePanel()
     }
   }

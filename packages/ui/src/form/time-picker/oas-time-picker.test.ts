@@ -201,13 +201,78 @@ describe('OASTimePicker', () => {
     ).toBe(trigger(el))
   })
 
-  it('打开态 trigger 上 Tab：先收面板再放行（输入提交仍由 blur 的 commitTyped 负责）', () => {
+  it('关闭态 trigger 上 Tab：零派发放行（closePanel 幂等）', () => {
     const el = mount({ value: '09:05:30' })
     open(el)
     const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
     trigger(el).dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(false)
     expect(expanded(el)).toBe('false')
+  })
+
+  it('手输完整合法值 + 面板同开 → Tab：值已提交（不静默丢弃）', () => {
+    // 语义定案：手输完整合法值 + Tab = 值已提交。此前缺陷：keydown Tab → requestOpen(false)
+    // → closeSync 先置 typing=false 并 syncTrigger（输入框回退显示值）→ 浏览器迁移焦点触发
+    // blur → commitTyped 因 !typing 早退，手输值被丢弃。修法：Tab 分支在收面板前显式
+    // commitTyped（改动面最小，不碰 Esc=取消 / 面板外点 / 移动端 sheet 关闭语义）。
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    expect(expanded(el)).toBe('true')
+    const changes: unknown[] = []
+    el.addEventListener('oas-change', (e) => changes.push((e as CustomEvent).detail))
+    type(el, '10:20:30')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(expanded(el)).toBe('false')
+    expect(el.getAttribute('value'), '手输合法值已提交').toBe('10:20:30')
+    expect(changes, '提交派发 oas-change').toEqual([{ value: '10:20:30' }])
+    blurInput(el) // 模拟浏览器 Tab 焦点迁移后的 blur：commitTyped 已在 Tab 分支跑过，幂等不重复派发
+    expect(el.getAttribute('value')).toBe('10:20:30')
+    expect(changes, 'blur 不重复派发 oas-change').toHaveLength(1)
+    expect(trigger(el).value, '输入框显示提交后的格式化值').toBe('10:20:30')
+  })
+
+  it('手输非法值 + Tab：回退显示并收面板（不派发 oas-change）', () => {
+    // 校验链对照：parseInputTime 失败 → commitTyped 只回退显示，随后 closeSync 再同步一次
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    const changes: unknown[] = []
+    el.addEventListener('oas-change', (e) => changes.push((e as CustomEvent).detail))
+    type(el, '99:99')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(expanded(el)).toBe('false')
+    expect(el.getAttribute('value'), '非法手输不写值').toBe('09:05:30')
+    expect(changes, '非法手输不派发 oas-change').toHaveLength(0)
+    expect(trigger(el).value, '输入框回退显示值').toBe('09:05:30')
+  })
+
+  it('手输 + 面板同开 → Esc：取消回退不提交（Esc=取消语义不变）', () => {
+    // 对照：手输草稿从未被确认，Esc 显式取消 → 回退当前值显示，不写值不派发 oas-change
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    type(el, '10:20:30')
+    const changes: unknown[] = []
+    el.addEventListener('oas-change', (e) => changes.push((e as CustomEvent).detail))
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    trigger(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(expanded(el)).toBe('false')
+    expect(el.getAttribute('value'), 'Esc 取消：手输草稿丢弃，值不变').toBe('09:05:30')
+    expect(changes, '取消不派发 oas-change').toEqual([])
+    expect(trigger(el).value, '输入框回退当前值显示').toBe('09:05:30')
+  })
+
+  it('手输 + 面板同开 → 失焦（面板未收，非 Tab 路径）：手输值提交', () => {
+    // 对照：blur handler 只做 commitTyped（面板未收、typing 未被污染）→ 正常提交。
+    // 与 Tab 用例互证：丢值的根因是「收面板抢跑复位 typing」，不是 blur 链路本身。
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    type(el, '10:20:30')
+    blurInput(el)
+    expect(el.getAttribute('value')).toBe('10:20:30')
   })
 
   it('关闭态 trigger 上 Tab：无面板可收，幂等放行不派发 open-change', () => {

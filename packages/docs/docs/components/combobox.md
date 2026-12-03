@@ -353,4 +353,4 @@ onMounted(() => {
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 
-键盘：`Enter` / 聚焦展开，`↑`/`↓` 移动高亮，`Enter` 选中，`Esc` 关闭并回退。展开态 `Tab`（含 `Shift+Tab`）先收面板再放行顺序导航，焦点落在面板外下一可聚焦元素；IME 组合期 `Tab` 交还输入法不收面板。
+键盘：`Enter` / 聚焦展开，`↑`/`↓` 移动高亮，`Enter` 选中，`Esc` 关闭并回退。展开态 `Tab`（含 `Shift+Tab`）先收面板再放行顺序导航，焦点落在面板外下一可聚焦元素；IME 组合期（含 `Enter` / `Esc` / `↓` / `Tab`）按键整段交还输入法，`compositionend` 后按最终串过滤一次；展开态 `Tab`（含 `Shift+Tab`）先收面板再放行顺序导航，焦点落在面板外下一可聚焦元素合期 `Tab` 交还输入法不收面板。

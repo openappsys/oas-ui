@@ -344,3 +344,72 @@ test('combobox 打开态 Tab：面板收起且焦点落在面板外下一可聚�
   expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
   expect(r.anchorFocused, '焦点精确落在面板外下一可聚焦元素（锚 button）').toBe(true)
 })
+
+// IME 组合期整段守卫回归：此前仅 Tab 分支有 isComposing 单点检查，组合期 Enter 会误选
+// 高亮项、方向键会移动列表高亮（交叉审实抓）。契约：compositionstart → end
+// 区间内 Enter/Arrow 整段交还输入法（确认候选/移动候选光标），不选中、不移动、不收面板。
+// isComposing 无法用真实键盘注入，用 evaluate 合成事件走真实 handler，断言真实 DOM 状态。
+test('combobox IME 组合期：Enter 不误选、Arrow 不移动高亮、compositionend 后恢复', async ({ page }) => {
+  await page.goto('/components/combobox.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'cb-ime-fixture'
+    fixture.style.cssText = 'position:fixed;top:8px;left:8px;z-index:99999;padding:4px;background:#fff;'
+    const el = document.createElement('oas-combobox')
+    el.id = 'cb-ime-target'
+    el.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '苹果', value: 'apple' },
+        { label: '香蕉', value: 'banana' },
+        { label: '橙子', value: 'orange' },
+      ]),
+    )
+    fixture.append(el)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#cb-ime-fixture oas-combobox')
+  const host = page.locator('#cb-ime-fixture oas-combobox')
+  await host.locator('input[part="input"]').click()
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#cb-ime-fixture oas-combobox')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('#cb-ime-fixture oas-combobox')!
+    const input = el.shadowRoot!.querySelector('input')!
+    const activeText = () => el.shadowRoot!.querySelector('.option.active')?.textContent ?? ''
+    // 组合开始（真实输入法在 compositionstart → compositionend 区间内接管键盘）
+    input.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+    // 组合期 Enter：确认候选词——不误选高亮项、值不变、面板保持开
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    const afterEnter = {
+      value: el.getAttribute('value'),
+      open: el.hasAttribute('open'),
+    }
+    // 组合期 ArrowDown：移动输入法候选光标——列表高亮不动（初始高亮在第 1 项）
+    const beforeArrow = activeText()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    const afterArrow = activeText()
+    // 组合结束：恢复正常键盘语义——Enter 选中当前高亮项
+    input.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    return {
+      afterEnter,
+      beforeArrow,
+      afterArrow,
+      valueAfterEnd: el.getAttribute('value'),
+      expandedAfterEnd: input.getAttribute('aria-expanded'),
+    }
+  })
+  expect(r.afterEnter.value, '组合期 Enter 不误选高亮项（值不变）').toBeNull()
+  expect(r.afterEnter.open, '组合期 Enter 不收面板').toBe(true)
+  expect(r.afterArrow, '组合期 ArrowDown 不移动列表高亮').toBe(r.beforeArrow)
+  expect(r.valueAfterEnd, 'compositionend 后 Enter 选中首项（按最终串过滤）').toBe('apple')
+  expect(r.expandedAfterEnd, '选中后面板收起（正常语义）').toBe('false')
+})
