@@ -670,6 +670,13 @@ export class OASAutoComplete extends OASFormElement {
       if (option && !option.disabled) this.choose(option)
     } else if (e.key === 'Escape') {
       if (this.openState) this.renderDropdown(false)
+    } else if (e.key === 'Tab') {
+      // 打开态 Tab：先同步收起面板再放行（不 preventDefault）——浏览器在默认行为里
+      // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
+      // （shiftKey 反向同理）。此前无此分支：目标落在面板内（vlist 视口等），随后的
+      // blur 链路收面板使目标失效，迁移中断焦点落 body。IME 组合期已在上方守卫，
+      // Tab 交还输入法。自由文本组件无草稿回退，blur 链路只收面板（幂等）。
+      if (this.openState) this.renderDropdown(false)
     }
   }
 
