@@ -1446,9 +1446,8 @@ describe('OASDropdown ARIA 语义（T40：动作项 menuitem / 选项组 menuite
     expect(grid.getAttribute('role')).toBe('menuitemcheckbox')
     expect(grid.getAttribute('aria-checked')).toBe('false')
     expect(grid.querySelector('.check--box')).not.toBeNull()
-    // 注：勾选点击链路（checkbox 勾选集经 dropdown value 转发的存留）不在本用例断言——
-    // 实测 dropdown 转发器把 checkbox 的 JSON 勾选集抹成裸串（既有缺陷，见任务报告），
-    // 属 value 转发语义而非 ARIA 角色语义，修复须批准后另立任务。
+    // checkbox 勾选集经 dropdown value 转发的存留已由 value 矩阵修复锁定（本文件
+    // 「ARIA 语义（T40）」describe 的 checkbox 往返用例：数组串形态保住、勾选集不清空）
   })
 
   it('ul[role=menu] 可访问名随触发器文本（APG menu button），不再是导航文案「导航」', async () => {
