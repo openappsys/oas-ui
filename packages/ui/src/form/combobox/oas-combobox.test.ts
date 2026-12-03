@@ -221,6 +221,82 @@ describe('OASCombobox', () => {
     expect(el.hasAttribute('open'), 'IME 组合期不收面板（Tab 交还输入法）').toBe(true)
   })
 
+  it('键盘：IME 组合期（compositionstart 后）Enter 不选中、Arrow 不移动（组合期整段守卫）', () => {
+    const el = mount()
+    open(el)
+    const i = input(el)
+    i.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+    // 组合期 Enter：确认候选词，不误选高亮项、不收面板（此前无守卫会误选中）
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(el.getAttribute('value'), '组合期 Enter 不选中').toBeNull()
+    expect(el.hasAttribute('open'), '组合期 Enter 不收面板').toBe(true)
+    // 组合期 ArrowDown：输入法候选光标移动，不高亮列表项（首行高亮保持不动）
+    expect(el.shadowRoot!.querySelector('.option.active')!.textContent).toContain('苹果')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    expect(el.shadowRoot!.querySelector('.option.active')!.textContent, '组合期 Arrow 不移动高亮').toContain('苹果')
+  })
+
+  it('键盘：IME 组合期（isComposing 事件属性）Arrow/Enter 不选中，compositionend 后恢复', () => {
+    const el = mount()
+    open(el)
+    const i = input(el)
+    // 正常态先移一步：高亮第 2 项（香蕉）
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(el.shadowRoot!.querySelector('.option.active')!.textContent).toContain('香蕉')
+    // isComposing 路径（compositionstart 未派发、仅事件属性）：同样被整段守卫拦截
+    i.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, isComposing: true }),
+    )
+    expect(el.shadowRoot!.querySelector('.option.active')!.textContent, 'isComposing Arrow 不移动').toContain('香蕉')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }))
+    expect(el.getAttribute('value'), 'isComposing Enter 不选中').toBeNull()
+    // compositionend：组合结束补跑一次输入链路（用最终组合串过滤 + 高亮回第 0 项，
+    // 与普通输入「每次输入重置高亮」同口径）→ Enter 恢复正常语义选中当前高亮项
+    i.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    expect(
+      el.shadowRoot!.querySelector('.option.active')!.textContent,
+      'compositionend 补跑后高亮回第 0 项（输入重置口径）',
+    ).toContain('苹果')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(el.getAttribute('value')).toBe('apple')
+  })
+
+  it('输入：IME 组合期 input 不进过滤不派发，compositionend 后用最终串补跑一次', () => {
+    // 对齐 auto-complete 组合守卫：组合期 input 是拼音中间态——不进 query（列表保持组合前
+    // 状态）、不派发 oas-input(source:search)；compositionend 后统一用最终组合串补跑一次
+    // 完整链路（query 更新 + 过滤 + 一次派发）。
+    const el = mount()
+    open(el)
+    const i = input(el)
+    const inputs: unknown[] = []
+    el.addEventListener('oas-input', (e) => inputs.push((e as CustomEvent).detail))
+    i.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+    // 组合期拼音中间态
+    i.value = 'p'
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+    i.value = 'ping'
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(inputs, '组合期不派发 oas-input(source:search)').toEqual([])
+    expect(optionRows(el).length, '组合期不过滤（列表保持全量）').toBe(3)
+    // compositionend：输入法上屏最终串，补跑一次过滤与派发
+    i.value = '苹果'
+    i.dispatchEvent(new Event('compositionend', { bubbles: true }))
+    expect(inputs, 'compositionend 补发一次（detail 为最终组合串）').toEqual([{ value: '苹果', source: 'search' }])
+    expect(optionRows(el).length, '过滤用最终串').toBe(1)
+    expect(optionRows(el)[0]!.textContent).toContain('苹果')
+  })
+
+  it('键盘：关闭态 Tab 不派发 oas-open-change（无面板可收，幂等放行）', () => {
+    const el = mount()
+    let opened = 0
+    el.addEventListener('oas-open-change', () => opened++)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    input(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(input(el).getAttribute('aria-expanded')).toBe('false')
+    expect(opened, '关闭态 Tab 不产生开合事件').toBe(0)
+  })
+
   it('失焦未选中时回退为当前选中项 label 并关闭', () => {
     const el = mount({ value: 'apple' })
     open(el)

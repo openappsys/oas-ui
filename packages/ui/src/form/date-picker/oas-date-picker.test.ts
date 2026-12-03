@@ -134,6 +134,20 @@ describe('OASDatePicker', () => {
     expect(expanded(el)).toBe('false')
   })
 
+  it('键盘：面板内 Esc 收面板并把焦点还到触发器输入框（不落 body）', () => {
+    const el = mount({ value: '2026-08-09' })
+    open(el)
+    // 真实浏览器面板展开后焦点进网格（renderColumns focusNow）；happy-dom 手动聚焦面板内节点模拟
+    rovingFocus(el).focus()
+    expect(el.shadowRoot!.activeElement).toBe(rovingFocus(el))
+    panel(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(expanded(el), '面板收起').toBe('false')
+    expect(
+      el.shadowRoot!.activeElement,
+      '焦点还到触发器输入框（不还焦则以 display:none 内节点为起点算 Tab 目标会落 body）',
+    ).toBe(input(el))
+  })
+
   it('disabled 时不可打开', () => {
     const el = mount({ disabled: '' })
     expect(input(el).disabled).toBe(true)
@@ -894,6 +908,36 @@ describe('手输通道', () => {
     expect(detail).toBeUndefined()
     expect(el.getAttribute('value')).toBe('2026-08-09')
     expect(input(el).value).toBe('2026-08-09')
+  })
+
+  it('手输 + 面板同开 → Tab → blur：手输值已提交（Tab 不收面板，typing 不被复位）', () => {
+    // 结构差异固化：handleTriggerKey 无 Tab 收面板分支（与 time-picker 不同），closeSync
+    // 不在 blur 前抢跑 → blur 的 commitTyped 正常提交手输。无「收面板复位 typing 丢值」同款缺陷。
+    const el = mount({ value: '2026-08-09' })
+    open(el)
+    type(el, '2026-08-15')
+    let detail: unknown
+    el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    blurInput(el) // 模拟 Tab 焦点迁移后的 blur
+    expect(detail).toEqual({ value: '2026-08-15' })
+    expect(el.getAttribute('value')).toBe('2026-08-15')
+    expect(input(el).value).toBe('2026-08-15')
+  })
+
+  it('手输 + 面板同开 → Esc：取消回退不提交（Esc=取消对照）', () => {
+    const el = mount({ value: '2026-08-09' })
+    open(el)
+    type(el, '2026-08-15')
+    let detail: unknown
+    el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(expanded(el)).toBe('false')
+    expect(detail, '取消不派发 oas-change').toBeUndefined()
+    expect(el.getAttribute('value')).toBe('2026-08-09')
+    expect(input(el).value, '输入框回退当前值显示').toBe('2026-08-09')
   })
 
   it('date：容错分隔符（2026/8/5）与 Enter 提交', () => {

@@ -368,6 +368,7 @@ export class OASAutoComplete extends OASFormElement {
   private openAnnounced = false
   /** IME 组合态：composition 期间不触发过滤与键盘选中（中文输入刚需） */
   private composing = false
+  // 组合态兜底复位：防个别环境丢发 compositionend 后按键被永久吞掉（与 combobox 同口径）
   private debounceTimer: ReturnType<typeof setTimeout> | null = null
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */

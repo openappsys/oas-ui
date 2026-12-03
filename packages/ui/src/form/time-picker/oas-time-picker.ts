@@ -1168,11 +1168,17 @@ export class OASTimePicker extends OASFormElement {
 
   private handleTriggerKey(e: KeyboardEvent): void {
     if (this.injectDisabled()) return
-    // 展开态 Tab（触发器输入框上）：先收面板再放行（不 preventDefault）——浏览器在默认行为里
-    // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素（Shift+Tab 反向同理）。
-    // 手输的提交仍由 blur 的 commitTyped 负责，此处只管收面板。关闭态无面板可收，幂等放行。
+    // 展开态 Tab（触发器输入框上）：先提交手输再收面板，然后放行（不 preventDefault）——
+    // 收面板（closeSync）会复位 typing 并回写显示，若不先提交，随后浏览器焦点迁移触发的
+    // blur → commitTyped 因 !typing 早退，手输完整合法值被静默丢弃（语义定案：手输完整
+    // 合法值 + Tab = 值已提交）。非法/空手输在 commitTyped 内回退显示（非破坏，Esc=取消
+    // 语义不受影响）。浏览器在默认行为里计算 Tab 目标时面板区已不可见，原生顺序导航落到
+    // 面板外下一可聚焦元素（Shift+Tab 反向同理）。关闭态无面板可收，幂等放行。
     if (e.key === 'Tab') {
-      if (this.openState) this.requestOpen(false)
+      if (this.openState) {
+        this.commitTyped()
+        this.requestOpen(false)
+      }
       return
     }
     if (e.key === 'ArrowDown' || e.key === 'Enter') {

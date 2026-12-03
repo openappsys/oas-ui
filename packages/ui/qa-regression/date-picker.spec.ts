@@ -630,3 +630,57 @@ test('date-picker datetime 键盘确认通道在位：Tab 入时间区、confirm
   expect(committed.value, 'confirm 提交 datetime 值（datetime 值格式为 ISO T 分隔）').toBe('2026-12-03T10:30:00')
   expect(committed.open, '确认后面板收起').toBe(false)
 })
+
+// Esc 还焦回归：此前面板内（网格/时间列等焦点位）按 Esc 收面板后焦点落 body（display:none
+// 内节点失焦无人接管）——AT 焦点丢失、后续 Tab 从 body 重算。契约（对照 select/cascader
+// 同款）：面板内 Esc → 收面板 + 焦点还到触发器输入框。真实浏览器焦点断言（happy-dom 无法
+// 验证迁移路径）。真实键盘 Esc 派发到当前焦点（面板内 day 按钮），冒泡到 dropdown 生效。
+test('date-picker 面板内 Esc：收面板且焦点还到触发器输入框（不落 body）', async ({ page }) => {
+  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'dp-esc-fixture'
+    fixture.style.cssText =
+      'position:fixed;top:8px;left:8px;z-index:99999;background:var(--oas-color-bg,#fff);padding:4px;'
+    const el = document.createElement('oas-date-picker')
+    el.id = 'dp-esc-target'
+    el.setAttribute('value', '2026-08-09')
+    fixture.append(el)
+    document.body.appendChild(fixture)
+  })
+  await up(page, '#dp-esc-fixture oas-date-picker')
+  const host = page.locator('#dp-esc-fixture oas-date-picker')
+  await host.locator('[part="trigger"]').click({ force: true })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#dp-esc-fixture oas-date-picker')!
+        .shadowRoot!.querySelector('.dropdown')!
+        .classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  // 展开后焦点在网格 roving 单元（renderColumns focusNow 真实浏览器行为）
+  const before = await page.evaluate(() => {
+    const root = document.querySelector('#dp-esc-fixture oas-date-picker')!.shadowRoot!
+    let n = root.activeElement as HTMLElement | null
+    while (n?.shadowRoot?.activeElement) n = n.shadowRoot.activeElement as HTMLElement
+    return { focusInGrid: n?.classList.contains('day') ?? false }
+  })
+  expect(before.focusInGrid, '展开后焦点在面板网格内（Esc 生效前提）').toBe(true)
+  await page.keyboard.press('Escape')
+  const after = await page.evaluate(() => {
+    const el = document.querySelector('#dp-esc-fixture oas-date-picker')!
+    const root = el.shadowRoot!
+    let n = root.activeElement as HTMLElement | null
+    while (n?.shadowRoot?.activeElement) n = n.shadowRoot.activeElement as HTMLElement
+    return {
+      open: root.querySelector('.dropdown')!.classList.contains('open'),
+      focusIsTrigger: n === root.querySelector('input[part="trigger"]'),
+      focusIsBody: n === document.body || n === null,
+    }
+  })
+  expect(after.open, 'Esc 后面板收起').toBe(false)
+  expect(after.focusIsBody, '焦点不落 body（收面板掉焦点回归）').toBe(false)
+  expect(after.focusIsTrigger, '焦点还到触发器输入框').toBe(true)
+})
