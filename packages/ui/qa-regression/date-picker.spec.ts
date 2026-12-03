@@ -37,12 +37,17 @@ test('date-picker / time-picker 面板贴输入框下方（:host 为定位祖先
       }
     })
     // 两组件统一走库内浮层定位引擎（fixed + computePosition 锚定触发器，逃出祖先 overflow）
-    // ——锁定架构不变量：fixed 定位 + 面板与触发器相邻（下翻 gap=4 在下；下方空间不足自动
-    // 上翻 gap=4 在上，两种朝向均合法）+ 视口内不裁 + 碰撞翻转钩子可读（data-placement）
+    // ——锁定架构不变量：fixed 定位 + 面板与触发器相邻（gap=4）+ 视口内不裁 + 碰撞翻转钩子
+    // 可读且朝向与几何自洽（下方空间不足上翻 top-start / 充足下翻 bottom-start——两种朝向均
+    // 合法，硬编码单一朝向对 demo 页布局敏感属脆弱断言）
     expect(r.dropdownPosition, `${name} dropdown 应为 fixed 定位`).toBe('fixed')
-    expect(r.placement, `${name} 应有 data-placement 定位钩子`).toBe('top-start')
+    expect(r.placement, `${name} 应有 data-placement 定位钩子`).toMatch(/^(top|bottom)-start$/)
     const gap = r.dropdownTop - r.triggerBottom >= 0 ? r.dropdownTop - r.triggerBottom : r.triggerTop - r.dropdownBottom
     expect(gap, `${name} 面板应与触发器相邻（gap 4，下翻或上翻）`).toBeCloseTo(4, 1)
+    expect(
+      r.placement === 'top-start' ? r.dropdownBottom <= r.triggerTop : r.dropdownTop >= r.triggerBottom,
+      `${name} 朝向与几何自洽（${r.placement}）`,
+    ).toBe(true)
     expect(r.inViewport, `${name} 面板应完整在视口内`).toBe(true)
   }
 })
