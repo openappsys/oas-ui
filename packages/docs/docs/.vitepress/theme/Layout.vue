@@ -25,8 +25,20 @@ import HomePerf from './components/HomePerf.vue'
 import HomeCta from './components/HomeCta.vue'
 import HomeFooter from './components/HomeFooter.vue'
 
-const { lang } = useData()
+const { lang, frontmatter } = useData()
 const route = useRoute()
+
+// 首页 main 地标（WCAG 1.3.1 地标导航）：VitePress 首页容器 div.VPHome 无 main 地标
+// （文档页有 <main class="main">，首页 AX 树 main=0），读屏地标列表缺「主内容」。
+// home layout 下给 .VPHome 补 role="main"；SPA 离开首页时移除——不能挂全站常驻的
+// #VPContent，否则文档页出现双 main 地标。
+function syncHomeMainLandmark(): void {
+  if (typeof document === 'undefined') return
+  document.querySelectorAll('.VPHome[role]').forEach((el) => el.removeAttribute('role'))
+  if (frontmatter.value.layout === 'home') {
+    document.querySelector('.VPHome')?.setAttribute('role', 'main')
+  }
+}
 
 // 内置语言下拉只切路由；这里跟随页面 locale 同步组件内部文案（@oas-ui/i18n）。
 // immediate：直接落在 /en/ 深链的首屏也要对齐。
@@ -93,13 +105,20 @@ function observeReveal(): void {
   // SPA 导航回来时同一 observer 复用于新出现的 .home-reveal；已触发 .in 的跳过
   document.querySelectorAll('.home-reveal:not(.in)').forEach((el) => io?.observe(el))
 }
-onMounted(observeReveal)
+onMounted(() => {
+  observeReveal()
+  syncHomeMainLandmark()
+})
 // SPA 导航到首页（layout: home）时才出现 .home-reveal：首载若是组件页，onMounted 时
 // 查不到这些元素，导航回首页后必须重新 observe，否则中间几屏永远 opacity:0。
+// main 地标同步走同一节拍：路由切换后 DOM 已更新再挂/摘 role。
 watch(
   () => route.path,
   () => {
-    void nextTick(observeReveal)
+    void nextTick(() => {
+      observeReveal()
+      syncHomeMainLandmark()
+    })
   },
 )
 onBeforeUnmount(() => io?.disconnect())

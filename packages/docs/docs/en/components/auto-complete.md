@@ -346,4 +346,4 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 
-Keyboard: `↑`/`↓` to move (looping), `Enter` to select the highlighted item (first item highlighted by default), `Esc` to close. `Tab` (incl. `Shift+Tab`) while open closes the panel first, then hands off to sequential navigation so focus lands on the next focusable element outside the panel; during IME composition Tab is handed back to the input method without closing the panel.
+Keyboard: `↑`/`↓` to move (looping), `Enter` to select the highlighted item (first item highlighted by default), `Esc` to close. `Tab` (incl. `Shift+Tab`) while open closes the panel first, then hands off to sequential navigation so focus lands on the next focusable element outside the panel; during IME composition Tab is handed back to the input method without closing the panel. When focus is outside the component (host-driven open, focus moved away), pressing `Tab` collapses the panel first and navigation continues.

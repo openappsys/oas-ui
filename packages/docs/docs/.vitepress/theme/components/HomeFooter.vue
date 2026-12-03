@@ -1,5 +1,5 @@
 <template>
-  <footer class="home-section home-footer">
+  <footer role="contentinfo" class="home-section home-footer">
     <div class="hf-wrap">
       <div class="hf-grid">
         <div class="hf-brand">
@@ -16,20 +16,20 @@
           </p>
         </div>
         <div class="hf-col">
-          <h4>{{ isEn ? 'Guide' : '指南' }}</h4>
+          <h3>{{ isEn ? 'Guide' : '指南' }}</h3>
           <a href="/guide/getting-started">{{ isEn ? 'Getting Started' : '快速开始' }}</a>
           <a href="/guide/theming">{{ isEn ? 'Theming' : '主题' }}</a>
           <a href="/guide/ssr">SSR</a>
           <a href="/guide/accessibility">{{ isEn ? 'Accessibility' : '无障碍' }}</a>
         </div>
         <div class="hf-col">
-          <h4>{{ isEn ? 'Resources' : '资源' }}</h4>
+          <h3>{{ isEn ? 'Resources' : '资源' }}</h3>
           <a href="/components/">{{ isEn ? 'Components' : '组件总览' }}</a>
           <a href="/changelog">{{ isEn ? 'Changelog' : '更新日志' }}</a>
           <a href="https://github.com/openappsys/oas-ui" target="_blank" rel="noopener">GitHub</a>
         </div>
         <div class="hf-col">
-          <h4>{{ isEn ? 'Ecosystem' : '生态' }}</h4>
+          <h3>{{ isEn ? 'Ecosystem' : '生态' }}</h3>
           <a href="/guide/ssr">Nuxt</a>
           <a href="/guide/ssr">Next.js</a>
           <a href="/guide/getting-started">CDN</a>
@@ -88,7 +88,10 @@ const isEn = computed(() => lang.value.startsWith('en'))
   line-height: 1.8;
   max-width: 300px;
 }
-.hf-col h4 {
+/* 列标题 h3（原 h4， 标题跳级修复 h2→h4 链）：文档主题 Tailwind preflight 已把
+   h1-h6 的 font-size/font-weight/margin 归一（inherit / 0），h3 与 h4 裸默认值一致，
+   本规则显式钉死字号/间距/颜色，改标签零视觉变化 */
+.hf-col h3 {
   font-size: 13px;
   color: var(--oas-color-text-primary);
   margin-bottom: 16px;
