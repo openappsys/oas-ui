@@ -88,7 +88,7 @@ AI agent 使用入口：
 | `packages/theme` | CSS 变量设计 token（light/dark），单源 index.css |
 | `packages/i18n` | 框架无关 locale registry，语言包 tree-shakable |
 | `packages/icons` | 内联 SVG 图标集（可 tree-shake，无图标字体） |
-| `packages/ui` | 145 个组件（9 个源码族目录：basic / conversation / data / feedback / form / framework / layout / navigation / workbench；文档站按 9 个分组呈现） |
+| `packages/ui` | 192 个组件（组件目录口径，与 stats.json 同源；11 个源码组件族：basic / commerce / conversation / data / feedback / form / framework / layout / navigation / overlay / workbench；文档站按 10 个分组呈现） |
 | `packages/ssr` | DSD 快照渲染器 + Node-safe 入口 + 真水合 |
 | `packages/nuxt` | Nuxt 3/4 集成插件 |
 | `packages/next` | Next.js（RSC）集成插件 |
