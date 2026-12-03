@@ -93,8 +93,10 @@ test.describe('tag 移动端触控目标（coarse pointer 抬升）', () => {
   })
 })
 
-test('PC fine pointer 下 tag 零抬升：checkable 整签 24px、关闭钮无扩展命中伪元素', async ({ page }) => {
-  // 锁定 coarse 规则不泄漏到桌面：PC 下整签高度不变、::before 命中伪元素不生成
+test('PC fine pointer 下 tag 零抬升：checkable 整签 24px、关闭钮命中区 24px（非 coarse 44 泄漏）', async ({ page }) => {
+  // 锁定 coarse 44px 触控抬升不泄漏到桌面：PC 下整签高度不变、关闭钮命中区为 24×24
+  // （ 演进：fine 也生成 ::before 热区但 24×24——原「无伪元素」断言随目标尺寸达标演进，
+  //  回归本质保留：桌面命中区不得抬到触控 44 档）
   await page.goto('/components/tag.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-tag[checkable]')
   const r = await page.evaluate(() => {
@@ -102,8 +104,11 @@ test('PC fine pointer 下 tag 零抬升：checkable 整签 24px、关闭钮无�
     const tagH = checkable.shadowRoot!.querySelector('.tag')!.getBoundingClientRect().height
     const closeable = document.querySelector('oas-tag[closable]')!
     const btn = closeable.shadowRoot!.querySelector('button')!
-    return { tagH, beforeContent: getComputedStyle(btn, '::before').content }
+    const cs = getComputedStyle(btn, '::before')
+    return { tagH, beforeContent: cs.content, beforeW: parseFloat(cs.width), beforeH: parseFloat(cs.height) }
   })
   expect(r.tagH, 'PC 下 checkable 整签仍为 24px').toBe(24)
-  expect(r.beforeContent, 'PC 下不生成扩展命中伪元素').toBe('none')
+  expect(r.beforeContent, 'fine 下关闭钮命中区热区在场（2.5.8 目标尺寸）').not.toBe('none')
+  expect(r.beforeW, '命中热区 24px 宽（非 coarse 44 档泄漏）').toBe(24)
+  expect(r.beforeH, '命中热区 24px 高（非 coarse 44 档泄漏）').toBe(24)
 })
