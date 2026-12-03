@@ -78,7 +78,7 @@ test('group 展开事件反馈：点击主钮切换，oas-expand-change 有 mess
   // Demo B：trigger=manual 受控——宿主切换 expanded 属性，组件不自切也不派发事件
   const host = page.locator('#fb-manual-demo')
   const before = await page.evaluate(() => document.querySelectorAll('oas-message').length)
-  const toggle = page.getByRole('button', { name: '切换 expanded' })
+  const toggle = page.getByRole('button', { name: '切换 expanded', exact: true })
   await toggle.click()
   await expect(host).toHaveAttribute('expanded', '', { timeout: 5000 })
   // 若宿主直切错误派发了事件，message 会在属性翻转的同一同步链内出现——等展开态类就位后再计数
