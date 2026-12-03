@@ -387,6 +387,41 @@ describe('OASSelect', () => {
     const active = el.shadowRoot!.querySelector('.option.active')!
     expect(active.textContent).toContain('香蕉')
   })
+
+  it('键盘：搜索框上 Tab 收面板并把焦点交还触发器（不拦截；IME 组合期放行输入法）', () => {
+    const el = mount({ searchable: '' })
+    open(el)
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    searchInput.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '搜索框随面板 display:none 隐藏，Tab 前先收面板').toBe('false')
+    expect(
+      el.shadowRoot!.activeElement,
+      '焦点还到 trigger（不还焦则以 display:none 内节点为起点算 Tab 目标会落 body）',
+    ).toBe(trigger(el))
+    // IME 组合期：Tab 交还输入法（不收面板、不移焦点）
+    open(el)
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    })
+    searchInput.dispatchEvent(composing)
+    expect(trigger(el).getAttribute('aria-expanded'), 'IME 组合期不收面板').toBe('true')
+    expect(el.shadowRoot!.activeElement, 'IME 组合期不移焦点').toBe(searchInput)
+  })
+
+  it('键盘：焦点在清空钮上 Tab 同样收面板（早退豁免只适用于 Enter/Space 原生按钮行为）', () => {
+    const el = mount({ clearable: '', value: 'apple' })
+    open(el)
+    const clearBtn = el.shadowRoot!.querySelector<HTMLElement>('.clear-btn')!
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    clearBtn.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '清空钮上 Tab 先收面板再放行顺序导航').toBe('false')
+  })
 })
 
 describe('OASSelect 声明式数据通道与真水合', () => {
@@ -960,6 +995,24 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     )
     expect(el.getAttribute('value'), 'Space 选中活动行').toBe('v1')
     expect(trigger(el).getAttribute('aria-expanded'), '单选选中后收起').toBe('false')
+  })
+
+  it('virtual + multiple：行上 Space toggle 选中且面板保持展开（与 Enter 同义，M-8）', async () => {
+    const el = mount({ virtual: '', multiple: '', options: manyOptions(100) })
+    open(el)
+    const btn = trigger(el)
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const row1 = rowByIndex(el, 1)!
+    row1.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true, cancelable: true }))
+    await Promise.resolve()
+    expect(el.getAttribute('value'), 'Space 首次按下选中写入值数组').toBe('["v1"]')
+    expect(btn.getAttribute('aria-expanded'), '多选连续挑选：面板不收起').toBe('true')
+    rowByIndex(el, 1)!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true, cancelable: true }),
+    )
+    await Promise.resolve()
+    expect(el.getAttribute('value'), 'Space 再次按下 toggle 取消选中').toBe('[]')
+    expect(btn.getAttribute('aria-expanded'), '取消选中后面板仍展开').toBe('true')
   })
 
   // ---- 交叉审回归： / / / / ----

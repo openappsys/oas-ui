@@ -1000,12 +1000,13 @@ export class OASCombobox extends OASFormElement {
       e.preventDefault()
       this.revert()
       this.closePanel()
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && !e.isComposing) {
       // 打开态 Tab：先同步收起面板再放行（不 preventDefault）——浏览器在默认行为里
       // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
       // （shiftKey 反向同理）。此前无此分支：目标落在面板内（vlist 视口等），随后的
       // blur 链路同步隐藏面板使目标失效，迁移中断焦点落 body。草稿回退仍由该
-      // blur 链路承担（handleBlur → revert），此处只负责「目标计算前先关面板」。
+      // blur 链路承担（handleBlur → revert），此处只负责「目标计算前先关面板」；
+      // IME 组合期 Tab 交还输入法，不收面板（与 auto-complete 组合期守卫同口径）。
       this.closePanel()
     }
   }
