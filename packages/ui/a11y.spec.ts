@@ -618,8 +618,11 @@ async function freezeTimers(page: Page): Promise<void> {
   await waitForStableDom(page)
 }
 
-// 落盘目录：违规明细（无严重违规时为空）与感知对比度烧债清单
-const RESULT_DIR = resolve(import.meta.dirname, 'test-results')
+// 落盘目录：违规明细（无严重违规时为空）与感知对比度烧债清单。
+// 与 interactive-a11y 同口径落仓库根 test-results/（= playwright outputDir，每次 run 开始
+// 清空；CI upload-artifact 只传根目录）。Date.now() 文件名保留：同 run 多页并发写各写
+// 各的文件安全，跨 run 清空由 outputDir 承担。
+const RESULT_DIR = resolve(import.meta.dirname, '../../test-results')
 mkdirSync(RESULT_DIR, { recursive: true })
 const NODES_FILE = resolve(RESULT_DIR, `a11y-nodes.${Date.now()}.jsonl`)
 const CONTRAST_FILE = resolve(RESULT_DIR, `contrast-nodes.${Date.now()}.jsonl`)
