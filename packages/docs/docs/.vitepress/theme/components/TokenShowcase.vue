@@ -156,7 +156,8 @@
 
     <section class="ts-block">
       <h3 class="ts-title">{{ isEn ? 'Custom theme in code' : '代码自定义主题' }}</h3>
-      <pre class="ts-code"><code>{{ codeSnippet }}</code></pre>
+      <!-- 代码块用自有组件 oas-code（应用尽用）：自研高亮 + copyable 复制钮 -->
+      <oas-code class="ts-code" :code="codeSnippet" language="css" copyable />
     </section>
   </div>
 </template>
@@ -583,18 +584,7 @@ html:not(.dark) .ts-editor-cur {
   border: 1px solid var(--oas-color-border);
   border-radius: var(--oas-radius-lg);
 }
-.ts-code {
-  margin: 0;
-  padding: var(--oas-space-4);
-  background: var(--oas-color-bg-hover);
-  border-radius: var(--oas-radius-md);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: var(--oas-font-size-sm);
-  line-height: 1.7;
-  color: var(--oas-color-text-primary);
-  overflow-x: auto;
-  white-space: pre;
-}
+/* 代码块外壳/底色/复制钮由 oas-code 提供，无需本地样式 */
 
 @media (max-width: 900px) {
   .ts-live-grid {
