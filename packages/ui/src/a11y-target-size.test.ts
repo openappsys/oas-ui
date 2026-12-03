@@ -170,8 +170,14 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     const css = src('form/slider/oas-slider.ts')
     // 水平单值：20 → 24 高，负 margin 上下各 -2px 补偿
     expectRule(css, 'input[type="range"] {', ['height: 24px', 'margin-block: -2px'], 'slider')
-    // 垂直单值：宽 24，负 margin 左右补偿
-    expectRule(css, ':host([data-vertical]) input[type="range"] {', ['width: 24px', 'margin-inline: -2px'], 'slider-v')
+    // 垂直单值：宽 24。vertical-lr 下块轴=物理横向，基础 margin-block:-2px 自动补横向占位差；
+    // 不得再加 margin-inline（inline 轴映射物理纵向，加会纵向双重偏移、命中盒上移 2px）
+    expectRule(css, ':host([data-vertical]) input[type="range"] {', ['width: 24px'], 'slider-v')
+    {
+      const m = css.match(/\[data-vertical\]\) input\[type="range"\]\s*\{([^}]*)\}/)!
+      // 半角冒号锚定声明语法（注释内的文字提及不误撞）
+      expect(m[1]).not.toMatch(/margin-inline\s*:/)
+    }
     // range/multi 叠层输入：inset 拉伸出 2px，共享 24px 命中盒。
     // ⚠️ absolute 叠层态必须显式归零 margin（基础规则的负 margin 与 inset 双算 →
     // used top = -4，命中盒整体上移 2px、原生拇指偏离轨道）
@@ -187,6 +193,11 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     expect(fine).toMatch(/\.col-move\s*\{[^}]*opacity:\s*0/)
     // disabled 规则 (0,2,0) 高于 .col-move (0,1,0)：fine 块内必须有同特异性显式覆盖
     expect(fine).toMatch(/\.col-move:disabled\s*\{[^}]*opacity:\s*0/)
+    // coarse 触控目标：col-move 22×22 → 44（::before 外扩；th 内空间充足真实可达）
+    const coarse = features.slice(features.indexOf('@media (pointer: coarse)'))
+    expect(coarse).toMatch(/\.col-move::before\s*\{[^}]*inset:\s*-11px/)
+    // 强制色下焦点环回退系统色 outline（col-move 是 R7/R9 键盘通道本体）
+    expect(features).toMatch(/\.col-move:focus-visible,/)
   })
 
   it('oas-sidebar：rail 拖拽把手命中宽 ≥24（splitter 同族交互，6px 视觉零变化）', () => {

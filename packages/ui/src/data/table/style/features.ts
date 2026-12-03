@@ -459,7 +459,8 @@ tr.row.drop-after td {
 /* 桌面（fine pointer）键盘替代通道（WCAG 2.5.7 Dragging Movements，审计 R7）：
    重排按钮隐身但保留在 Tab 序——display 放开为 inline-flex，绝对定位零布局占位（常态外观
    与旧 display:none 完全一致：不可见、无占位、不可点），键盘聚焦（:focus-visible）时原地
-   显形（贴列头右缘纵向居中，避开右缘 8px 列宽拖拽热区），Enter 激活与触屏点击同契约。
+   显形（贴列头逻辑末端 inset-inline-end，避开列宽拖拽热区；RTL 下随逻辑方向自动镜像），
+   Enter 激活与触屏点击同契约。
    pointer-events:none 保证隐身态不截获指针（列宽拖拽热区照常命中）。 */
 @media (pointer: fine) {
   .col-move {
@@ -494,6 +495,14 @@ tr.row.drop-after td {
 @media (pointer: coarse) {
   .col-move {
     display: inline-flex;
+    position: relative;
+  }
+  /* 2.5.8 coarse 触控目标：col-move 22×22 → 44（::before 外扩；th 内空间充足，外扩落在
+     表头格内真实可达——不同于 pagination 紧排 R15 的盒外无效场景） */
+  .col-move::before {
+    content: '';
+    position: absolute;
+    inset: -11px;
   }
   .filter-btn,
   .toggle {
@@ -631,6 +640,7 @@ tr.group-header .toggle {
   :host([grid-navigation]) .table-scroll:focus-visible,
   .filter-btn:focus-visible,
   .sort-btn:focus-visible,
+  .col-move:focus-visible,
   .action-btn:focus-visible,
   .type-link:focus-visible {
     outline: 1px solid CanvasText;

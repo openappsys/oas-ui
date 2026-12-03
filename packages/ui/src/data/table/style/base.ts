@@ -86,9 +86,10 @@ th.sortable:hover {
   appearance: none;
   position: relative;
 }
-/* WCAG 2.5.8 目标尺寸（Minimum）：排序钮命中高 ≥24。达标口径=th.sortable 整格委托点击
-   （th.sortable 点击排序，钮只是可视指示），::before 仅为钮自身高度差 2px 补足——
-   1-2 字短标题下列内容宽可能 <24，此时依赖整格委托而非钮自身盒宽 */
+/* WCAG 2.5.8 目标尺寸（Minimum）：排序钮命中高 ≥24。指针路径达标口径=th.sortable 整格委托
+   点击（th.sortable 点击排序）；键盘路径该钮即 R7/R9 替代通道的本体（可聚焦、Enter 激活、
+   Ctrl+←/→ 调宽锚点），::before 仅为钮自身高度差 2px 补足——1-2 字短标题下列内容宽可能
+   <24，此时依赖整格委托而非钮自身盒宽 */
 .sort-btn::before {
   content: '';
   position: absolute;

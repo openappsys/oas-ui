@@ -645,15 +645,32 @@ describe('OASTable 行拖拽键盘重排模式（R8：手柄聚焦 + Enter 进�
     h.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
     await settleFrames()
     expect(h.hasAttribute('data-kb-reorder'), 'focusout 离场即收尾（下一帧焦点仍不在手柄内）').toBe(false)
-    // 归还挂起期间（rAF 在途）的 focusout 不得误伤归还：进模式 → ↓ 移动触发宿主回写重渲染
-    // → focusout（旧手柄销毁）→ rAF 归还应照常完成（新手柄带标记 + 持焦）
+    // 归还挂起期间（rAF 在途）的 focusout 不得误伤归还：进模式 → ↓ 移动触发宿主回写重渲染。
+    // ⚠️ Chromium 移除焦点元素会同步派发 focusout（happy-dom 不会——显式模拟），且同步回写
+    // 时归还 rAF 尚未挂起：必须靠 kbReorderRefocusPending 前置标记让兜底让路（缺标记时
+    // 判定帧先跑会误清会话 → 连按一次即死，真浏览器 Critical 缺陷的回归锚点）
     const events: Array<{ from: number; to: number; row: Record<string, unknown> }> = []
-    bindHostReorder(el, events)
+    const tbody = shadow(el).querySelector('tbody')!
+    el.addEventListener('oas-row-reorder', (e) => {
+      const det = (e as CustomEvent<{ from: number; to: number }>).detail
+      events.push(det as never)
+      const rows = JSON.parse(el.getAttribute('data')!) as Array<Record<string, unknown>>
+      const moved = rows.splice(det.from, 1)[0]
+      if (moved) {
+        rows.splice(det.to, 0, moved)
+        el.setAttribute('data', JSON.stringify(rows))
+      }
+      // Chromium 行为模拟：焦点手柄随重渲染被移除时同步派发 blur/focusout（bubbles 到 tbody）
+      tbody.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    })
     const h2 = handleOf(el, '张三')
     h2.focus()
     pressActive(el, 'Enter')
     pressActive(el, 'ArrowDown')
     await settleFrames()
+    pressActive(el, 'ArrowDown')
+    await settleFrames()
+    expect(events.length, '同步回写 + focusout 模拟下连按 ↓ 两次都派发（会话不中途死亡）').toBe(2)
     const fresh = handleOf(el, '张三')
     expect(fresh.hasAttribute('data-kb-reorder'), '重渲染销毁旧手柄的 focusout 不打断归还').toBe(true)
     expect(shadow(el).activeElement).toBe(fresh)
