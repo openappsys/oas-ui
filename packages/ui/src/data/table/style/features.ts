@@ -577,6 +577,7 @@ tr.group-header .toggle {
   .row-drag-handle:focus-visible,
   :host([grid-navigation]) .table-scroll:focus-visible,
   .filter-btn:focus-visible,
+  .sort-btn:focus-visible,
   .action-btn:focus-visible,
   .type-link:focus-visible {
     outline: 1px solid CanvasText;
