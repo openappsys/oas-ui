@@ -322,6 +322,13 @@ export interface TableEditCapability {
       交互处置（双击 = 提交旧格→切格/拦截），不切换选中、不触发 update——否则本轮 update
       的 settleEdit 会先于双击判定静默拆掉编辑（真实鼠标双击切格绕过校验拦截的根因） */
   hasActiveEdit(): boolean
+  /** 同屏交互触发的提交路径（checkable 勾选变更 / 非可编辑格点击）：两者引发的编辑器
+      失焦因 relatedTarget 落在组件 shadow 内被豁免、不会先行提交——提交由本通道承担，
+      语义与失焦/切格相同：提交成功（含未变更静默退出、空值取消）返回 true 且编辑
+      已完整收尾；校验拦截返回 false，编辑态保留（oas-edit-invalid 已派发、焦点已还编辑器），
+      调用方据此还原勾选视觉并中止本次勾选/冻结选中手势。同格同值的连续拒绝由 lastInvalid
+      备忘去重（不重复派发）；与 settleEdit（外部重渲染/滚动的静默拆，刻意语义）互补 */
+  submitActiveEdit(): boolean
 }
 
 /**
@@ -3048,7 +3055,15 @@ export class OASTableBase extends OASElement {
         // 微任务重断言」压不住还原时序（真实浏览器实抓）；happy-dom 的还原时序又与之不同。
         // 监听器内同步写终态是两环境唯一共同确定的时序。当前选中集实时读属性（不依赖构建期闭包）：
         // 选择局部补丁不重建行，闭包会过期——补丁路径下连点/跨行切换仍按最新选中集计算
-        box.addEventListener('click', () => {
+        box.addEventListener('click', (e) => {
+          // 编辑进行中：先按失焦同语义提交——提交成功继续单选；校验拦截 = 留编辑态 +
+          // oas-edit-invalid，preventDefault 拦下 click 默认激活并中止（真实浏览器在监听器
+          // 全部跑完后才执行激活，监听器内写 checked 会被激活时序覆盖——与下方「监听器内
+          // 同步写终态」同一时序教训；happy-dom 同样尊重 click 的 preventDefault）
+          if (this.editCap?.hasActiveEdit() && !this.editCap.submitActiveEdit()) {
+            e.preventDefault()
+            return
+          }
           const current = this.getAttr('selected', '').split(',').filter(Boolean)
           const next = current.includes(key) ? [] : [key]
           this.setAttribute('selected', next.join(','))
@@ -3063,6 +3078,14 @@ export class OASTableBase extends OASElement {
       } else {
         box.addEventListener('change', (e) => {
           e.stopPropagation()
+          // 编辑进行中：先按失焦同语义提交（勾选点击引发的编辑器失焦因 relatedTarget 在
+          // shadow 内被豁免，提交由本通道承担）——提交成功继续勾选；校验拦截 = 留编辑态 +
+          // oas-edit-invalid，还原勾选视觉（原生激活已翻转 checked）并中止，不写 selected、
+          // 不触发 update 管线的 settleEdit（合法/非法已输内容均不静默丢弃）
+          if (this.editCap?.hasActiveEdit() && !this.editCap.submitActiveEdit()) {
+            box.checked = !box.checked
+            return
+          }
           const next = new Set(this.getAttr('selected', '').split(',').filter(Boolean))
           if (box.checked) next.add(key)
           else next.delete(key)
@@ -3082,11 +3105,30 @@ export class OASTableBase extends OASElement {
       // （同一清单也约束双击进编辑路径，见 oas-table-interactive.js 的单一事实来源注释）
       const el = e.target as HTMLElement | null
       if (el && el.closest(ROW_INTERACTIVE_EXCLUSION)) return
-      // 编辑进行中：可编辑格上的点击移交编辑交互处置（双击 = 提交旧格→切格/拦截；单击 =
-      // 不动编辑态），不切换选中、不触发 update——否则本轮 update 管线的 settleEdit 会先于
-      // 双击判定静默拆掉进行中的编辑（零事件、已输内容丢弃，校验拦截完全被绕过；真实鼠标
-      // 双击切格缺陷根因）。含编辑格自身：双击正在编辑的格不得经选中重建拆掉自己的编辑器。
-      if (el && el.closest('td.editable-cell') && this.editCap?.hasActiveEdit()) return
+      // 编辑进行中：本格点击移交编辑交互处置、中止行选中（不写 selected → update 管线的
+      // settleEdit 无从拆编辑），不区分可编辑/非可编辑格——
+      // · 可编辑格：移交双击进编辑的手工判定（双击 = 提交旧格→切格/拦截；单击 = 不动
+      //   编辑态）。含编辑格自身：双击正在编辑的格不得经选中重建拆掉自己的编辑器。
+      // · 非可编辑格：点击即按失焦同语义提交（真实浏览器焦点落表内滚动容器——relatedTarget
+      //   在 shadow 内，失焦被豁免，提交由点击通道承担；「焦点落 body 由失焦链先行处置」
+      //   的前提经真浏览器实测不成立：focusout 豁免 → invalid 零派发）。提交后本次选中手势
+      //   冻结（不 toggle、不派 oas-row-click）——编辑期点击的语义归属是「结束编辑」而非
+      //   「换选中行」；行选中保持在进入编辑前的状态。同格同值的重复拒绝由 edit-cap 的
+      //   lastInvalid 备忘去重（失焦豁免 + 点击补提交对同一非法值只派发一次），外点失焦
+      //   场景 editState 已清、hasActiveEdit 为假走不到这里——不重复派发。
+      if (this.editCap?.hasActiveEdit()) {
+        // 可编辑格：移交双击进编辑的手工判定（双击 = 提交旧格→切格/拦截；单击 = 不动
+        // 编辑态）。含编辑格自身：双击正在编辑的格不得经选中重建拆掉自己的编辑器。
+        if (el?.closest('td.editable-cell')) return
+        // 非可编辑格：点击即按失焦同语义提交——真实浏览器焦点落表内滚动容器（relatedTarget
+        // 在 shadow 内），失焦被豁免，提交由点击通道承担（「焦点落 body 由失焦链先行处置」
+        // 的前提经真浏览器实测不成立：focusout 豁免 → invalid 零派发）。提交后本次选中手势
+        // 冻结（不 toggle、不派 oas-row-click）——编辑期点击的语义归属是「结束编辑」而非
+        // 「换选中行」；行选中保持在进入编辑前的状态。失焦链已处置的场景（焦点出组件）
+        // editState 已清走不到这里，不存在二次派发。
+        this.editCap.submitActiveEdit()
+        return
+      }
       // 当前选中集实时读属性（不依赖构建期闭包）：选择局部补丁不重建行，闭包会过期——
       // 补丁路径下连点不同行仍按最新选中集累积切换（全量重建路径二者等价）
       const next = new Set(this.getAttr('selected', '').split(',').filter(Boolean))

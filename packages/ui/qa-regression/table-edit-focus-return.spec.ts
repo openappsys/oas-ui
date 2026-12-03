@@ -435,3 +435,322 @@ test.describe('table 编辑真实鼠标双击切格', () => {
     expect(st.targetFocused, '宿主移焦生效（错误汇总元素持焦）').toBe(true)
   })
 })
+
+// T32 同缺陷类残余回归（真实输入管线）：settle 管线静默拆编辑的两个「同屏交互」向量
+// + row-key 列切格中断。机制层由 packages/ui/src/data/table/oas-table-edit-interaction-submit.test.ts
+// 锁定；此处用真实鼠标/键盘输入锁定真实浏览器时序——向量①的关键差异在 mousedown 先行
+// 失焦（非可编辑 td 不可聚焦，焦点落 body → 失焦通道先行提交/拦截，click 只让位中止），
+// 合成 click 不动焦点、看不到这一层。
+test.describe('table 编辑同屏交互提交（settle 静默拆残余 ×2 + row-key 切格）', () => {
+  interface InteractionProbe {
+    invalid: number
+    edits: number
+    rowClicks: number
+    checks: number
+    codeEditing: string | null
+    codeInvalid: string | null
+    codeValue: unknown
+    selected: string | null
+    editorValue: string | null
+  }
+
+  /** 程序化建表（validate 不能经 evaluate 序列化）+ 事件计数（nonEditable: 建非可编辑备注列） */
+  async function buildInteractionTable(
+    page: Page,
+    id: string,
+    opts: { nonEditable?: boolean; checkable?: string },
+  ): Promise<void> {
+    await page.evaluate(
+      ({ id, opts }) => {
+        const reject = (): string => '校验不通过'
+        const el = document.createElement('oas-table')
+        el.id = id
+        el.setAttribute('editable', '')
+        if (opts.checkable != null) el.setAttribute('checkable', opts.checkable)
+        el.setAttribute('row-key', 'name')
+        el.setAttribute(
+          'data',
+          JSON.stringify(
+            opts.nonEditable ? [{ name: '张三', code: 'A1', note: '备注' }] : [{ name: '张三', code: 'A1' }],
+          ),
+        )
+        const cols: Array<Record<string, unknown>> = [
+          { key: 'name', title: '姓名', editable: true },
+          { key: 'code', title: '编码', editable: true },
+        ]
+        if (opts.nonEditable) cols.push({ key: 'note', title: '备注' })
+        ;(el as unknown as { columns: unknown }).columns = cols
+        // 固定定位容器：程序化表挂 body 会与文档流/右侧 outline 锚点重叠（outline-link 截获指针
+        // 导致真实鼠标 click 30s 超时），钉在视口左上避开；背景色防透明叠字
+        const wrap = document.createElement('div')
+        wrap.style.cssText = 'position:fixed;top:90px;left:340px;width:560px;z-index:50;background:#fff'
+        wrap.appendChild(el)
+        document.body.appendChild(wrap)
+        const w = window as unknown as { __inv: number; __edits: number; __rowClicks: number; __checks: number }
+        w.__inv = 0
+        w.__edits = 0
+        w.__rowClicks = 0
+        w.__checks = 0
+        el.addEventListener('oas-edit-invalid', () => {
+          w.__inv += 1
+        })
+        el.addEventListener('oas-edit', () => {
+          w.__edits += 1
+        })
+        el.addEventListener('oas-row-click', () => {
+          w.__rowClicks += 1
+        })
+        el.addEventListener('oas-check', () => {
+          w.__checks += 1
+        })
+        // 校验经列 property 注入（validate 函数不能经 evaluate 序列化，页面上下文内构造）
+        ;(el as unknown as { columns: Array<Record<string, unknown>> }).columns[1]!.validate = reject
+      },
+      { id, opts },
+    )
+    await waitForTableMutationQuiet(page, id)
+  }
+
+  async function readInteractionProbe(page: Page, id: string): Promise<InteractionProbe> {
+    return page.evaluate((sel) => {
+      const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
+      const codeTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="code"]')!
+      const input = codeTd.querySelector<HTMLInputElement>('input.cell-editor')
+      const w = window as unknown as { __inv: number; __edits: number; __rowClicks: number; __checks: number }
+      return {
+        invalid: w.__inv ?? 0,
+        edits: w.__edits ?? 0,
+        rowClicks: w.__rowClicks ?? 0,
+        checks: w.__checks ?? 0,
+        codeEditing: codeTd.getAttribute('data-editing'),
+        codeInvalid: codeTd.getAttribute('data-invalid'),
+        codeValue: JSON.parse(t.getAttribute('data')!)[0].code,
+        selected: t.getAttribute('selected'),
+        editorValue: input ? input.value : null,
+      }
+    }, id)
+  }
+
+  test('向量①：非法编辑真实点非可编辑格 = 失焦拦截恰 1 次 + 编辑保留 + 不选中', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await buildInteractionTable(page, 'qa-edit-vec1-invalid', { nonEditable: true })
+
+    await page.locator('#qa-edit-vec1-invalid tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-vec1-invalid tbody td[data-col="code"] input.cell-editor').fill('zzz')
+    // 真实单击非可编辑格：焦点落表内滚动容器 → 失焦豁免 → 点击通道补提交（拦截恰 1 次）→ 选中手势冻结
+    await page.locator('#qa-edit-vec1-invalid tbody td[data-col="note"]').click()
+    await page.waitForTimeout(300)
+
+    const st = await readInteractionProbe(page, 'qa-edit-vec1-invalid')
+    expect(st.invalid, '失焦拦截恰派发一次 oas-edit-invalid（click 不二次派发）').toBe(1)
+    expect(st.codeEditing, '留在编辑态（已输内容不丢）').toBe('true')
+    expect(st.codeInvalid, '校验失败标记保留').toBe('true')
+    expect(st.editorValue, '输入值保留').toBe('zzz')
+    expect(st.codeValue, '拦截不写数据').toBe('A1')
+    // dblclick 第二击 toggle 已把 selected 打回空串；冻结后维持既成状态（不二次切换）
+    expect(st.selected, '选中手势冻结（保持 dblclick 后的既成状态）').toBe('')
+    // 双击的两击各派发一次 oas-row-click（发生在进入编辑之前）；随后的 note 点击冻结不派发
+    expect(st.rowClicks, '双击两击各一次（进入编辑前）+ note 点击冻结').toBe(2)
+  })
+
+  test('向量①：合法编辑真实点非可编辑格 = 失焦提交 + 选中照常（oas-edit 恰 1 次）', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    // 合法值表：无 validate（builder 的 validate 注入按 nonEditable 分支，这里都注入恒拒——
+    // 覆写为通过校验的表：直接去掉 validate）
+    await page.evaluate((id) => {
+      const el = document.createElement('oas-table')
+      el.id = id
+      el.setAttribute('editable', '')
+      el.setAttribute('row-key', 'name')
+      el.setAttribute('data', JSON.stringify([{ name: '张三', code: 'A1', note: '备注' }]))
+      ;(el as unknown as { columns: unknown }).columns = [
+        { key: 'name', title: '姓名', editable: true },
+        { key: 'code', title: '编码', editable: true },
+        { key: 'note', title: '备注' },
+      ]
+      // 固定定位容器：避开右侧 outline 锚点截获真实鼠标指针（否则 click 30s 超时）
+      const wrap = document.createElement('div')
+      wrap.style.cssText = 'position:fixed;top:90px;left:340px;width:560px;z-index:50;background:#fff'
+      wrap.appendChild(el)
+      document.body.appendChild(wrap)
+      const w = window as unknown as { __inv: number; __edits: number; __rowClicks: number; __checks: number }
+      w.__inv = 0
+      w.__edits = 0
+      w.__rowClicks = 0
+      w.__checks = 0
+      el.addEventListener('oas-edit-invalid', () => {
+        w.__inv += 1
+      })
+      el.addEventListener('oas-edit', () => {
+        w.__edits += 1
+      })
+      el.addEventListener('oas-row-click', () => {
+        w.__rowClicks += 1
+      })
+      el.addEventListener('oas-check', () => {
+        w.__checks += 1
+      })
+    }, 'qa-edit-vec1-valid')
+    await waitForTableMutationQuiet(page, 'qa-edit-vec1-valid')
+
+    await page.locator('#qa-edit-vec1-valid tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-vec1-valid tbody td[data-col="code"] input.cell-editor').fill('B9')
+    // 真实单击非可编辑格：mousedown 失焦先行提交（重建）→ click 选中照常
+    await page.locator('#qa-edit-vec1-valid tbody td[data-col="note"]').click()
+    await page
+      .waitForFunction(
+        (sel) => {
+          const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
+          return t.getAttribute('selected') === '张三'
+        },
+        'qa-edit-vec1-valid',
+        { timeout: 5000 },
+      )
+      .catch(() => {})
+
+    const st = await readInteractionProbe(page, 'qa-edit-vec1-valid')
+    expect(st.edits, '失焦提交恰派发一次 oas-edit').toBe(1)
+    expect(st.codeValue, '提交回写数据').toBe('B9')
+    expect(st.codeEditing, '旧格退出编辑').toBeNull()
+    expect(st.selected, '选中手势冻结（保持 dblclick 后的既成状态）').toBe('')
+    // 双击两击各一次（进入编辑前）+ note 点击冻结不派发
+    expect(st.rowClicks, 'oas-row-click 双击两击各一次').toBe(2)
+    expect(st.invalid, '合法值不派发 invalid').toBe(0)
+  })
+
+  test('向量②：checkable 合法编辑真实点勾选框 = 提交 + 勾选照常（edit/check 各恰 1 次）', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await page.evaluate((id) => {
+      const el = document.createElement('oas-table')
+      el.id = id
+      el.setAttribute('editable', '')
+      el.setAttribute('checkable', '')
+      el.setAttribute('row-key', 'name')
+      el.setAttribute('data', JSON.stringify([{ name: '张三', code: 'A1' }]))
+      ;(el as unknown as { columns: unknown }).columns = [
+        { key: 'name', title: '姓名', editable: true },
+        { key: 'code', title: '编码', editable: true },
+      ]
+      // 固定定位容器：避开右侧 outline 锚点截获真实鼠标指针（否则 click 30s 超时）
+      const wrap = document.createElement('div')
+      wrap.style.cssText = 'position:fixed;top:90px;left:340px;width:560px;z-index:50;background:#fff'
+      wrap.appendChild(el)
+      document.body.appendChild(wrap)
+      const w = window as unknown as { __inv: number; __edits: number; __rowClicks: number; __checks: number }
+      w.__inv = 0
+      w.__edits = 0
+      w.__rowClicks = 0
+      w.__checks = 0
+      el.addEventListener('oas-edit-invalid', () => {
+        w.__inv += 1
+      })
+      el.addEventListener('oas-edit', () => {
+        w.__edits += 1
+      })
+      el.addEventListener('oas-row-click', () => {
+        w.__rowClicks += 1
+      })
+      el.addEventListener('oas-check', () => {
+        w.__checks += 1
+      })
+    }, 'qa-edit-vec2-valid')
+    await waitForTableMutationQuiet(page, 'qa-edit-vec2-valid')
+
+    await page.locator('#qa-edit-vec2-valid tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-vec2-valid tbody td[data-col="code"] input.cell-editor').fill('B9')
+    // 真实点勾选框：编辑器失焦因 relatedTarget 在 shadow 内被豁免（不先行提交）→
+    // change 通道提交（submitActiveEdit）→ 勾选照常
+    await page.locator('#qa-edit-vec2-valid tbody .check-cell input[type="checkbox"]').click()
+    await page
+      .waitForFunction(
+        (sel) => {
+          const t = document.querySelector(`#${sel}`) as HTMLElement
+          return t.getAttribute('selected') === '张三'
+        },
+        'qa-edit-vec2-valid',
+        { timeout: 5000 },
+      )
+      .catch(() => {})
+
+    const st = await readInteractionProbe(page, 'qa-edit-vec2-valid')
+    expect(st.edits, '提交恰派发一次 oas-edit（合法已输内容不丢）').toBe(1)
+    expect(st.codeValue, '提交回写数据').toBe('B9')
+    expect(st.codeEditing, '旧格退出编辑').toBeNull()
+    expect(st.selected, '行勾选照常写回').toBe('张三')
+    expect(st.checks, 'oas-check 照常派发').toBe(1)
+    expect(st.invalid, '合法值不派发 invalid').toBe(0)
+  })
+
+  test('向量②：checkable 非法编辑真实点勾选框 = 拦截恰 1 次 + 勾选还原 + 编辑保留', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await buildInteractionTable(page, 'qa-edit-vec2-invalid', { checkable: '' })
+
+    await page.locator('#qa-edit-vec2-invalid tbody td[data-col="code"]').dblclick()
+    await page.locator('#qa-edit-vec2-invalid tbody td[data-col="code"] input.cell-editor').fill('zzz')
+    const boxLoc = page.locator('#qa-edit-vec2-invalid tbody .check-cell input[type="checkbox"]')
+    await boxLoc.click()
+    await page.waitForTimeout(300)
+
+    const st = await readInteractionProbe(page, 'qa-edit-vec2-invalid')
+    expect(st.invalid, '校验拦截恰派发一次 oas-edit-invalid').toBe(1)
+    expect(st.codeEditing, '留在编辑态（已输内容不丢）').toBe('true')
+    expect(st.editorValue, '输入值保留').toBe('zzz')
+    expect(st.codeValue, '拦截不写数据').toBe('A1')
+    expect(st.selected, '拦截中止勾选（不写 selected）').toBeNull()
+    expect(st.checks, '拦截不派发 oas-check').toBe(0)
+    expect(await boxLoc.isChecked(), '勾选框视觉还原').toBe(false)
+  })
+
+  test('缺陷 B：row-key 列改值真实双击切格 = 提交 + 目标格开编辑 + 焦点在位', async ({ page }) => {
+    await page.goto('/components/table.html', { waitUntil: 'load' })
+    await up(page, 'oas-table')
+    await page.evaluate((id) => {
+      const el = document.createElement('oas-table')
+      el.id = id
+      el.setAttribute('editable', '')
+      el.setAttribute('row-key', 'name')
+      el.setAttribute('data', JSON.stringify([{ name: '张三', code: 'A1' }]))
+      ;(el as unknown as { columns: unknown }).columns = [
+        { key: 'name', title: '姓名', editable: true },
+        { key: 'code', title: '编码', editable: true },
+      ]
+      // 固定定位容器：避开右侧 outline 锚点截获真实鼠标指针（否则 click 30s 超时）
+      const wrap = document.createElement('div')
+      wrap.style.cssText = 'position:fixed;top:90px;left:340px;width:560px;z-index:50;background:#fff'
+      wrap.appendChild(el)
+      document.body.appendChild(wrap)
+    }, 'qa-edit-rowkey-switch')
+    await waitForTableMutationQuiet(page, 'qa-edit-rowkey-switch')
+
+    // 真实编辑 name（行键列）改值（不提交）
+    await page.locator('#qa-edit-rowkey-switch tbody td[data-col="name"]').dblclick()
+    await page.locator('#qa-edit-rowkey-switch tbody td[data-col="name"] input.cell-editor').fill('李四')
+    // 真实双击 code 格切格：切格先提交行键改值（重建行挂新键）→ 再开 code 编辑
+    await page.locator('#qa-edit-rowkey-switch tbody td[data-col="code"]').dblclick()
+    await page.waitForTimeout(300)
+
+    const st = await page.evaluate((sel) => {
+      const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
+      const codeTd = t.shadowRoot.querySelector<HTMLTableCellElement>('tbody td[data-col="code"]')!
+      const input = codeTd.querySelector<HTMLInputElement>('input.cell-editor')
+      return {
+        nameValue: JSON.parse(t.getAttribute('data')!)[0].name,
+        newRow: !!t.shadowRoot.querySelector('tr[data-key="李四"]'),
+        codeEditing: codeTd.getAttribute('data-editing'),
+        editorFocused: input != null && t.shadowRoot.activeElement === input,
+        editorValue: input ? input.value : null,
+        editingCount: t.shadowRoot.querySelectorAll('td[data-editing]').length,
+      }
+    }, 'qa-edit-rowkey-switch')
+    expect(st.nameValue, '提交回写半程：行键改值落数据').toBe('李四')
+    expect(st.newRow, '重建行挂新键').toBe(true)
+    expect(st.codeEditing, '自动开编辑半程：目标格进入编辑').toBe('true')
+    expect(st.editorFocused, '焦点在位：目标格编辑器持焦').toBe(true)
+    expect(st.editorValue, '目标格编辑器初值为该格原值').toBe('A1')
+    expect(st.editingCount, '全表恰一格在编辑').toBe(1)
+  })
+})
