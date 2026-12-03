@@ -300,3 +300,35 @@ test('combobox 多选：点 chip × 移除已选项后面板保持展开（防�
   const stillOpen = await host.evaluate((el) => el.shadowRoot!.querySelector('.dropdown')!.classList.contains('open'))
   expect(stillOpen, '移除 chip 后面板保持展开（blur 不收面板）').toBe(true)
 })
+
+// T25 回归：打开态正向 Tab 曾把焦点丢到 body——keydown 无 Tab 分支时，浏览器原生迁移
+// 目标落在面板内可聚焦区（vlist 视口等），随后 blur 链路同步隐藏面板使目标失效，迁移
+// 中断焦点落 body。契约：input 上 Tab → 先同步收面板再放行原生顺序导航（不 preventDefault），
+// 焦点落在面板外下一可聚焦元素。happy-dom 不实现 Tab 默认迁移，焦点落点必须真实浏览器断言。
+test('combobox 打开态 Tab：面板收起且焦点不落 body（原生顺序导航接管）', async ({ page }) => {
+  await page.goto('/components/combobox.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-combobox')
+  const host = page.locator('oas-combobox').first()
+  await host.locator('input[part="input"]').click()
+  await page.waitForFunction(
+    () => document.querySelector('oas-combobox')!.shadowRoot!.querySelector('.dropdown')!.classList.contains('open'),
+    null,
+    { timeout: 5000 },
+  )
+  await page.keyboard.press('Tab')
+  const r = await page.evaluate(() => {
+    const ae = document.activeElement
+    const drop = document.querySelector('oas-combobox')!.shadowRoot!.querySelector('.dropdown')!
+    return {
+      activeIsBody: ae === document.body || ae === null,
+      open: drop.classList.contains('open'),
+      expanded: document
+        .querySelector('oas-combobox')!
+        .shadowRoot!.querySelector('input')!
+        .getAttribute('aria-expanded'),
+    }
+  })
+  expect(r.open, 'Tab 后下拉已收起').toBe(false)
+  expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
+  expect(r.activeIsBody, '焦点不落 body（掉焦点回归；应落在面板外下一可聚焦元素）').toBe(false)
+})

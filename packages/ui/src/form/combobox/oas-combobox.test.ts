@@ -188,6 +188,29 @@ describe('OASCombobox', () => {
     expect(input(el).value).toBe('香蕉')
   })
 
+  it('键盘：打开态 Tab 先收面板且不拦截 Tab（原生顺序导航接管，焦点不掉 body 回归）', () => {
+    const el = mount({ value: 'apple' })
+    open(el)
+    expect(el.hasAttribute('open')).toBe(true)
+    input(el).value = '乱输'
+    input(el).dispatchEvent(new Event('input', { bubbles: true }))
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    input(el).dispatchEvent(ev)
+    // 不 preventDefault：浏览器原生顺序导航继续（happy-dom 不实现 Tab 默认迁移，
+    // 「焦点落点非 body」由 qa-regression 真实浏览器断言；此处断言机制两要素）
+    expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
+    expect(el.hasAttribute('open'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe(false)
+  })
+
+  it('键盘：Shift+Tab（打开态）同样收面板且不拦截（反向导航交还原生）', () => {
+    const el = mount()
+    open(el)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+    input(el).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(el.hasAttribute('open')).toBe(false)
+  })
+
   it('失焦未选中时回退为当前选中项 label 并关闭', () => {
     const el = mount({ value: 'apple' })
     open(el)

@@ -1401,7 +1401,13 @@ export class OASSelect extends OASFormElement {
         this.requestOpen(true)
       }
     } else {
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'Tab') {
+        // 展开态 Tab：先收面板再放行（不 preventDefault）——浏览器在默认行为里计算
+        // Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素（此前无
+        // 处理：面板保持打开 + 焦点落进面板内可聚焦视口）。触发器键的既有语义
+        // （关闭态 Enter/Space 展开、展开态 Enter 选中）保持不变。
+        this.requestOpen(false)
+      } else if (e.key === 'ArrowDown') {
         e.preventDefault()
         this.moveActive(e.key)
       } else if (e.key === 'ArrowUp') {
@@ -1452,9 +1458,11 @@ export class OASSelect extends OASFormElement {
       this.requestOpen(false)
       this.triggerEl?.focus()
     } else if (e.key === ' ') {
-      // 行不支持 Space 选中（Enter 负责），但 Space 的默认行为是滚动容器——拦下，
-      // 避免焦点行被滚离视口后位置不明（T27 交叉审 M2）
+      // 行上 Space 与 Enter 同义：选中当前活动行（单选选中后收起，多选 toggle 保持
+      // 展开连续挑选，行为完全对齐行上 Enter）——T25 契约统一。此前仅拦默认滚动
+      // 不选中（M2），行上选中语义统一收敛到 Enter/Space 两键。
       e.preventDefault()
+      this.selectActive()
     } else if (e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') {
       // 本组件行导航契约只支持 ↑/↓（见 moveActive 注释），这四键不做跳转；
       // 同时拦掉默认滚动，防止「按了没反应但视口跳了」的错觉（M2）
