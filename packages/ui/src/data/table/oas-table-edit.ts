@@ -179,6 +179,22 @@ export class TableEditController implements ReactiveController, TableEditCapabil
   private labelPressGuardTimer: ReturnType<typeof setTimeout> | null = null
   /** 手工双击判定的上一击签名（行 key + 列 key + 时间戳） */
   private lastCellClick: { key: string; col: string; time: number } | null = null
+  /**
+   * 手工双击判定命中后期望的原生 dblclick 回声（真实输入序列 click→click→dblclick 的第三段）。
+   * 无重建场景（checkable 表 / 编辑期可编辑格点击不触发行选中重建）下浏览器照常派发 dblclick，
+   * 与手工判定双路命中同一目标格——校验拦截场景双路重入会把 oas-edit-invalid 派发两次
+   * （同格重入守卫只去重「进入成功」，被拦截时 editState 未变、守卫不命中）。
+   * 标记只吞「紧跟手工判定之后的那一次回声」；用户随后新发起的双击重新走 click 判定、
+   * 必然再次置位标记，不受影响。
+   */
+  private nativeEcho: { key: string; col: string } | null = null
+  /**
+   * 提交重入守卫：submitEdit 的校验拒绝分支会 focusEditor + notifyEdit——宿主在
+   * oas-edit-invalid 监听器里移焦（错误汇总，table.md 明文用法）会让编辑器同步再失焦，
+   * 无守卫时形成 submitEdit ↔ focusout 同步递归（实测单次失焦派生 22 次 invalid 直至栈溢出）。
+   * handleEditorBlur 开头见守卫即退。
+   */
+  private submitting = false
 
   constructor(host: HTMLElement & TableEditHost) {
     this.hostEl = host
@@ -195,6 +211,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     this.delegatedTable?.removeEventListener('dblclick', this.onTableDblClick)
     this.delegatedTable = null
     this.lastCellClick = null
+    this.nativeEcho = null
     this.teardownOverlayGuards()
     this.teardownLabelGuards()
     this.editState = null
@@ -218,8 +235,10 @@ export class TableEditController implements ReactiveController, TableEditCapabil
   }
 
   /**
-   * 原生 dblclick 兜底：无重建场景（如 checkable 表首击不触发行选中重建）浏览器正常派发；
-   * 与手工判定相继命中同一格时经 enterEdit 同格重入守卫去重，不会重置进行中的编辑器。
+   * 原生 dblclick 兜底：无重建场景（如 checkable 表首击不触发行选中重建、编辑期可编辑格
+   * 点击不让位重建）浏览器正常派发；与手工判定相继命中同一格时经 enterEdit 同格重入守卫
+   * 去重，不会重置进行中的编辑器。真实输入序列里 dblclick 是手工判定命中后的回声——
+   * 回声标记在场且目标一致时消费并跳过（校验拦截场景双路重入会双派发 oas-edit-invalid）。
    */
   private onTableDblClick = (e: MouseEvent): void => {
     const target = e.target as HTMLElement | null
@@ -229,6 +248,18 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     if (target.closest(ROW_INTERACTIVE_EXCLUSION)) return
     const td = target.closest('td.editable-cell') as HTMLTableCellElement | null
     if (!td) return
+    // 原生 dblclick 回声去重：手工双击判定已处置本次双击并留下回声标记（见 nativeEcho）。
+    // 标记无条件的、只存活一次——下一个 dblclick 到达即消费，不匹配照常进编辑
+    //（合成单发 dblclick / 标记过期的兜底路径不受影响）
+    const echo = this.nativeEcho
+    this.nativeEcho = null
+    if (
+      echo &&
+      echo.key === (td.closest('tr')?.getAttribute('data-key') ?? '') &&
+      echo.col === (td.getAttribute('data-col') ?? '')
+    ) {
+      return
+    }
     this.enterEdit(td)
   }
 
@@ -251,8 +282,10 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     if (!prev || prev.key !== sig.key || prev.col !== sig.col || sig.time - prev.time >= 500) {
       return
     }
-    // 命中双击：本击已触发选中重建（tr 处理器先行），e.target 的 td 已脱离文档，重查活节点
+    // 命中双击：本击已触发选中重建（tr 处理器先行），e.target 的 td 已脱离文档，重查活节点。
+    // 留下原生 dblclick 回声标记（真实输入序列中回声必随本次 click 之后到达）
     this.lastCellClick = null
+    this.nativeEcho = { key: sig.key, col: sig.col }
     const freshTr = this.findRow(sig.key)
     const freshTd = freshTr ? this.cellOf(freshTr, sig.col) : null
     if (freshTd) this.enterEdit(freshTd)
@@ -334,6 +367,11 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     const st = this.editState
     if (!st) return
     this.exitEdit(st)
+  }
+
+  /** 是否有进行中的编辑（宿主行点击判定用：可编辑格点击让位编辑交互，见 buildRow 行点击处理器） */
+  hasActiveEdit(): boolean {
+    return this.editState !== null
   }
 
   // ==================== 编辑交互 ====================
@@ -634,12 +672,23 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     if (invalid) {
       // 校验失败：保持编辑态、不提交（编辑器仍可编辑重试）；焦点经统一 focus 通道交还编辑器
       st.td.dataset.invalid = 'true'
-      this.focusEditor(st)
-      // 校验拒绝事件：宿主可监听做错误汇总/日志/埋点（detail.message 为列 validate 返回文案）
-      this.hostEl.notifyEdit('edit-invalid', {
-        ...this.editDetail(st, value),
-        message: typeof err === 'string' ? err : undefined,
-      })
+      // 提交重入窗口：focusEditor 与 notifyEdit 期间任何编辑器 focusout 都不得再进提交链——
+      // 宿主在 oas-edit-invalid 监听器里移焦（错误汇总，table.md 明文用法）会让编辑器同步
+      // 再失焦，无守卫时形成 submitEdit ↔ focusout 同步递归（实测单次失焦派生 22 次
+      // invalid 直至栈溢出）。finally 保证任意退出路径都复位守卫；save/restore 而非裸
+      // 置位——防宿主监听器同步再调 submitEdit 时内层 finally 提前复位外层守卫。
+      const prev = this.submitting
+      this.submitting = true
+      try {
+        this.focusEditor(st)
+        // 校验拒绝事件：宿主可监听做错误汇总/日志/埋点（detail.message 为列 validate 返回文案）
+        this.hostEl.notifyEdit('edit-invalid', {
+          ...this.editDetail(st, value),
+          message: typeof err === 'string' ? err : undefined,
+        })
+      } finally {
+        this.submitting = prev
+      }
       return false
     }
     st.td.removeAttribute('data-invalid')
@@ -727,6 +776,9 @@ export class TableEditController implements ReactiveController, TableEditCapabil
 
   private handleEditorBlur(e: FocusEvent): void {
     if (!this.editState) return
+    // 提交重入守卫：submitEdit 校验拒绝分支（focusEditor + notifyEdit）进行中到达的
+    // focusout 一律忽略——见 submitting 字段注释（宿主移焦 ⇄ 编辑器失焦的同步递归）
+    if (this.submitting) return
     // 关联 label 按下引发的漏网失焦豁免（mousedown 默认动作先于 click 到达的兜底路径）：
     // 短生命周期标记，消费一次即失效，绝不吞后续真实外点失焦
     if (this.labelPressGuard) {
