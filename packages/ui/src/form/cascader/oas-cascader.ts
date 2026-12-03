@@ -815,6 +815,7 @@ export class OASCascader extends OASElement {
     })
     this.onCleanup(() => {
       removeOutsideDismiss(this.handleOutsideClick)
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.cancelHover()
     })
     // 视口/指针形态变化（缩放/横竖屏/设备仿真）时重判定移动/PC 形态（不强刷）
@@ -1229,9 +1230,16 @@ export class OASCascader extends OASElement {
     }
     if (open) {
       addOutsideDismiss(this.handleOutsideClick)
+      // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // 点击 trigger 不移动焦点（Safari/WebKit 平台惯例），面板打开后焦点仍在 body——
+      // trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收。capture 才能在 document
+      // 层先看到 body 上的 keydown。
+      document.addEventListener('keydown', this.handleDocTabKey, true)
       this.ensureRootLazyLoad()
     } else {
       removeOutsideDismiss(this.handleOutsideClick)
+      // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.cancelHover()
     }
     if (open && !transitioned) this.renderPanels()
@@ -1286,6 +1294,25 @@ export class OASCascader extends OASElement {
     if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.setOpen(false)
     }
+  }
+
+  /**
+   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari 点击按钮不聚焦（平台惯例），面板打开后焦点仍在 body，trigger/面板的 keydown
+   * 通道全部收不到——面板悬空不收、Tab 契约断裂。本监听只兜「事件源在组件外」的形态：
+   * - target 在组件外（Safari 的 body 形态）→ 收面板、放行导航（不 preventDefault）；
+   * - target 在组件内（正常浏览器点击聚焦 / 编程聚焦搜索框或面板容器）→ 不拦，交由既有
+   *   trigger/搜索框/面板通道处置（Tab=收面板+还焦 trigger 等既有语义不回退）。
+   * 仅听 Tab：Esc 的悬空问题不在本定案范围。
+   */
+  private handleDocTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return
+    // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
+    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
+    if (e.composedPath().includes(this)) return
+    this.setOpen(false)
   }
 
   /** 面板弹出方向：placement 属性（12 向，对齐浮层引擎 Placement），非法值回落 bottom。

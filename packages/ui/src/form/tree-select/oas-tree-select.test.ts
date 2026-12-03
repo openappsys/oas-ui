@@ -555,6 +555,32 @@ describe('OASTreeSelect 打开态 Tab 契约', () => {
     expect(trigger(el).getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
   })
 
+  // T34 Safari/WebKit 键盘可达兜底：点击 trigger 不移动焦点（macOS 平台惯例），面板打开
+  // 后焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收。
+  // document 级 keydown capture 补听：target 在组件外的 Tab → 收面板、放行原生导航。
+  it('Safari 兜底：面板开着且焦点在 body → document 层 Tab 收面板（不拦截导航）', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '不 preventDefault，原生顺序导航照常').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板收起，不悬空').toBe('false')
+  })
+
+  it('Safari 兜底：面板已关 → document 层监听已摘除，body Tab 不再触发 oas-open-change', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    // 既有通道收面板（监听应随面板关闭被摘除）
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    let openEvents = 0
+    el.addEventListener('oas-open-change', () => openEvents++)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(openEvents, '面板已关，body Tab 不产生开合事件').toBe(0)
+  })
+
   it('关闭态 trigger 上 Tab：无面板可收，幂等放行不派发 open-change', () => {
     const el = mount()
     let opened = 0

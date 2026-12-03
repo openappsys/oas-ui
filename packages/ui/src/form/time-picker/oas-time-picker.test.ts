@@ -210,6 +210,41 @@ describe('OASTimePicker', () => {
     expect(expanded(el)).toBe('false')
   })
 
+  // T34 Safari/WebKit 键盘可达兜底：点击 trigger 是 input 时 Safari 会聚焦，但宿主编程
+  // 开面板/焦点被移走后「面板开 + 焦点在 body」形态下 trigger/面板 keydown 通道全部收不到，
+  // Tab 后面板悬空不收。document 级 keydown capture 补听：target 在组件外的 Tab →
+  // **纯收面板不 commit**——焦点在 body 时没有「面板内确认」意图可谈（列内调整从未发生，
+  // 手输值走 blur → commitTyped 既有链路），收面板即取消口径（不派发 oas-change/oas-confirm）。
+  it('Safari 兜底：面板开着且焦点在 body → document 层 Tab 纯收面板不提交（不拦截导航）', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    expect(expanded(el)).toBe('true')
+    const changes: unknown[] = []
+    el.addEventListener('oas-change', (e) => changes.push((e as CustomEvent).detail))
+    const confirms: unknown[] = []
+    el.addEventListener('oas-confirm', (e) => confirms.push((e as CustomEvent).detail))
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '不 preventDefault，原生顺序导航照常').toBe(false)
+    expect(expanded(el), '面板收起，不悬空').toBe('false')
+    expect(el.getAttribute('value'), '纯收起不写值').toBe('09:05:30')
+    expect(changes, '不派发 oas-change（无提交意图）').toEqual([])
+    expect(confirms, '不派发 oas-confirm（无提交意图）').toEqual([])
+  })
+
+  it('Safari 兜底：面板已关 → document 层监听已摘除，body Tab 不再触发 oas-open-change', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    expect(expanded(el)).toBe('true')
+    // 既有通道收面板（监听应随面板关闭被摘除）
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(expanded(el)).toBe('false')
+    let openEvents = 0
+    el.addEventListener('oas-open-change', () => openEvents++)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(openEvents, '面板已关，body Tab 不产生开合事件').toBe(0)
+  })
+
   it('手输完整合法值 + 面板同开 → Tab：值已提交（不静默丢弃）', () => {
     // 语义定案：手输完整合法值 + Tab = 值已提交。此前缺陷：keydown Tab → requestOpen(false)
     // → closeSync 先置 typing=false 并 syncTrigger（输入框回退显示值）→ 浏览器迁移焦点触发
