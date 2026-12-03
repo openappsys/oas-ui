@@ -104,7 +104,7 @@ test('生命周期事件：报错后事件日志显示 oas-error', async ({ page
 })
 
 test('error 兜底：未 start 直接报错 → 错误态收尾，日志无 oas-start', async ({ page }) => {
-  await page.getByRole('button', { name: '直接报错', exact: true }).click()
+  await page.getByRole('button', { name: '直接报错' }).click()
   await page.waitForFunction(
     () => document.querySelector('oas-loading-bar')?.getAttribute('status') === 'error',
     null,
