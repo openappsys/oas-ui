@@ -189,7 +189,7 @@ description: 文本、标题、段落排版组件。
   <div style="width: 100%">
     <oas-text tag="table">
       <thead>
-        <tr><th>组件</th><th>类别</th><th>状态</th></tr>
+        <tr><th scope="col">组件</th><th scope="col">类别</th><th scope="col">状态</th></tr>
       </thead>
       <tbody>
         <tr><td>oas-collapse</td><td>数据展示</td><td>稳定</td></tr>
