@@ -659,9 +659,12 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
       // clickFailures 是测量局限台账（手势型 demo 遮挡），只留账不判红；
       // anchorMisses 硬红（复审 I-3）：锚点是本仓 md 里自己的 id，失配 = demo 删除/改名后
       // 登记表未同步——软处理会让「深页补充扫描」静默失效，恰是本机制要防的漂移
-      mkdirSync(resolve(import.meta.dirname, 'test-results'), { recursive: true })
+      // 落盘到仓库根 test-results/（= playwright outputDir，每次 run 开始清空）：CI 的
+      // upload-artifact 只上传根 test-results/，本台账只用于同次 run 失败后的 artifact
+      // 排查，跨 run 不保留是可接受的生命周期口径
+      mkdirSync(resolve(import.meta.dirname, '../../test-results'), { recursive: true })
       writeFileSync(
-        resolve(import.meta.dirname, 'test-results', `interactive-findings.${basename(page, '.html')}.json`),
+        resolve(import.meta.dirname, '../../test-results', `interactive-findings.${basename(page, '.html')}.json`),
         JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures, anchorMisses }, null, 2),
       )
       expect(
