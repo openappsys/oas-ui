@@ -450,7 +450,9 @@ export class TableEditController implements ReactiveController, TableEditCapabil
             `tbody tr[data-row-index="${CSS.escape(idx)}"]`,
           )
           const rowKeyAttr = this.hostEl.getAttribute('row-key') ?? 'key'
-          const committedKey = String((prev.row as Record<string, unknown> | null)?.[rowKeyAttr] ?? '')
+          // 行键取值对齐单一事实源 rowKeyValue（键字段 null/undefined 时回落 JSON.stringify——
+          // 手拼 prev.row[field] 在 null 键形态下不等真实 data-key，只会保守失败不会错行，但口径不一）
+          const committedKey = prev.row ? String(rowKeyValue(prev.row, rowKeyAttr)) : ''
           if (hit && hit.getAttribute('data-key') === committedKey) freshTr = hit
         }
       }
