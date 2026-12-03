@@ -28,6 +28,21 @@ class BareCellEditor extends HTMLElement {
 customElements.define('bare-cell-editor', BareCellEditor)
 
 /**
+ * light-DOM attribute-only 外部组件编辑器（无 shadow、input 直接作为宿主子节点）：
+ * 部分消费侧 WC 不用 shadow DOM（attribute + light child 形态），其内部控件在 light DOM——
+ * 穿透 shadow 的交还分支查不到，须有 light-DOM 兜底（旧 td.querySelector 时代能命中）。
+ */
+class LightDomCellEditor extends HTMLElement {
+  connectedCallback(): void {
+    if (this.querySelector('input')) return
+    const input = document.createElement('input')
+    input.className = 'light-inner'
+    this.appendChild(input)
+  }
+}
+customElements.define('light-dom-cell-editor', LightDomCellEditor)
+
+/**
  * 编辑焦点交还回归：切格 / 失焦提交被校验拦截时，焦点必须回到原格编辑器。
  *
  * 缺陷史（T24 复审 Minor-1 → 实证修正）：切格拦截路径残存一份
@@ -55,7 +70,9 @@ function focusMount(): OASTable {
   el.setAttribute('row-key', 'name')
   el.setAttribute(
     'data',
-    JSON.stringify([{ name: '张三', code: 'A1', dept: 'fe', joined: '2026-03-15', on: true, sel: 'fe', bare: 'B1' }]),
+    JSON.stringify([
+      { name: '张三', code: 'A1', dept: 'fe', joined: '2026-03-15', on: true, sel: 'fe', bare: 'B1', light: 'L1' },
+    ]),
   )
   el.columns = [
     { key: 'name', title: '姓名', editable: true },
@@ -85,6 +102,7 @@ function focusMount(): OASTable {
       validate: reject,
     },
     { key: 'bare', title: '外部', editable: true, editComponent: 'bare-cell-editor', validate: reject },
+    { key: 'light', title: '轻量', editable: true, editComponent: 'light-dom-cell-editor', validate: reject },
   ]
   document.body.appendChild(el)
   return el
@@ -193,6 +211,26 @@ describe('table 行内编辑焦点交还（切格 / 提交拦截 → 统一 focu
     // no-op——happy-dom 宽松聚焦掩盖不了内部控件未被聚焦这一事实）
     expect(comp.shadowRoot!.activeElement, '焦点穿透 shadow 落在内部控件').toBe(inner)
     expect(JSON.parse(el.getAttribute('data')!)[0].bare, '拦截不写数据').toBe('B1')
+  })
+
+  it('light-DOM attribute-only WC（无 shadow）：切格被拦截，焦点交还 light DOM 内部控件', () => {
+    const el = focusMount()
+    let invalids = 0
+    el.addEventListener('oas-edit-invalid', () => invalids++)
+    const srcTd = enterEdit(el, 'light')
+    const comp = srcTd.querySelector<HTMLElement>('light-dom-cell-editor.cell-editor-component')!
+    const inner = comp.querySelector<HTMLElement>('input.light-inner')!
+    cellOf(el, 'name').focus()
+    expect(el.shadowRoot!.activeElement, '前置：焦点已离开编辑器落到目标格').toBe(cellOf(el, 'name'))
+    cellOf(el, 'name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    expect(invalids, '校验拦截派发 oas-edit-invalid').toBe(1)
+    expect(srcTd.getAttribute('data-editing'), '旧格保持编辑态').toBe('true')
+    expect(cellOf(el, 'name').getAttribute('data-editing'), '目标格未进入编辑').toBeNull()
+    // 关键凭据：无 shadow 无 focus override 的宿主，宿主兜底 focus() 在真浏览器是不可聚焦
+    // no-op——只有 light-DOM 兜底分支能把焦点真正落进宿主内 input（happy-dom 内部控件
+    // 未被聚焦这一事实可观测）
+    expect(el.shadowRoot!.activeElement, '焦点交还落在 light DOM 内部控件（非宿主兜底）').toBe(inner)
+    expect(JSON.parse(el.getAttribute('data')!)[0].light, '拦截不写数据').toBe('L1')
   })
 
   it('原生 select 编辑器：切格被校验拦截，焦点交还原格 select（select 通道不回归）', () => {
