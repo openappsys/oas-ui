@@ -314,8 +314,11 @@ export class TableColumnSettingsController implements ReactiveController {
   private onTheadKeydown = (e: KeyboardEvent): void => {
     if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    const trigger = e.target as HTMLElement | null
-    const th = trigger?.closest?.<HTMLElement>('th[data-key]')
+    // 只接管列头自有控件（重排钮/排序钮）——th 内宿主模板内容（headerTemplate 铺进 th 的
+    // 输入框等）不是调宽锚点，Ctrl+←/→ 必须放行给模板自身的光标/快捷键语义
+    const trigger = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('.col-move, .sort-btn')
+    if (!trigger) return
+    const th = trigger.closest<HTMLElement>('th[data-key]')
     if (!th) return
     const key = th.dataset.key ?? ''
     if (!key) return
@@ -337,19 +340,31 @@ export class TableColumnSettingsController implements ReactiveController {
 
   private scheduleColRefocus(trigger: HTMLElement, key: string): void {
     if (this.resizeRefocusRaf) cancelAnimationFrame(this.resizeRefocusRaf)
-    const selector = trigger.classList.contains('col-move')
-      ? `.col-move.${trigger.classList.contains('up') ? 'up' : 'down'}`
-      : `${trigger.tagName.toLowerCase()}.${[...trigger.classList].join('.')}`
-    let tries = 0
+    // 首选同向钮，但重排/调宽后它可能变 disabled（列移到首/尾、宽度到下限）——focus() 对
+    // disabled 是静默 no-op、焦点掉 body（二次操作即断）。退化链：同向 → 同 th 任意可用
+    // col-move → 排序钮 → 表格滚动容器（焦点有处可落，不静默消失）
+    const cls = [...trigger.classList].filter(Boolean)
+    const primary = cls.length
+      ? `${trigger.tagName.toLowerCase()}.${cls.map((c) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(c) : c)).join('.')}`
+      : trigger.tagName.toLowerCase()
     const tick = (): void => {
       this.resizeRefocusRaf = 0
-      const th = this.hostEl.shadowRoot?.querySelector<HTMLElement>(`thead th[data-key="${key}"]`) ?? null
-      const fresh = th?.querySelector<HTMLElement>(selector) ?? null
+      // data-key 属性比对（querySelectorAll+find 仓库惯例）——key 来自宿主 columns 数据，
+      // 拼进选择器在含 `"`/`\` 时抛 SyntaxError
+      const th = [...(this.hostEl.shadowRoot?.querySelectorAll<HTMLElement>('thead th') ?? [])].find(
+        (el) => el.getAttribute('data-key') === key,
+      )
+      const candidates = [
+        th?.querySelector<HTMLElement>(primary),
+        th?.querySelector<HTMLElement>('.col-move:not(:disabled)'),
+        th?.querySelector<HTMLElement>('.sort-btn:not(:disabled)'),
+      ]
+      const fresh = candidates.find((x) => x != null && !(x as HTMLButtonElement | HTMLInputElement).disabled)
       if (fresh) {
         fresh.focus({ preventScroll: true })
         return
       }
-      if (++tries < 10) this.resizeRefocusRaf = requestAnimationFrame(tick)
+      this.hostEl.shadowRoot?.querySelector<HTMLElement>('.table-scroll')?.focus({ preventScroll: true })
     }
     this.resizeRefocusRaf = requestAnimationFrame(tick)
   }

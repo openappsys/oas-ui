@@ -5569,6 +5569,10 @@ export class OASTableBase extends OASElement {
    */
   private kbReorderKey: string | null = null
   private kbReorderFocusRaf = 0
+  /** 归还挂起标记：↑/↓ 派发**之前**置位——宿主「同步属性回写」（setAttribute 直接触发同步重渲染）
+   *  会移除被聚焦手柄并同步派发 focusout（Chromium 实证），而归还 rAF 此刻尚未登记；没有本标记时
+   *  focusout 兜底的判定帧会先于归还帧执行（判定时焦点已掉 body → 误清会话 → 连按一次即死） */
+  private kbReorderRefocusPending = false
 
   private handleRowReorderKeydown = (e: KeyboardEvent): void => {
     if (!this.rowDragEnabled()) return
@@ -5586,6 +5590,9 @@ export class OASTableBase extends OASElement {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault()
       e.stopPropagation()
+      // 归还意图先于 emit 登记：同步回写宿主会在 emit 内同步重渲染并派发 focusout，
+      // 此时归还 rAF 尚未挂起——没有前置标记时 focusout 兜底会误清会话（连按一次即死）
+      this.kbReorderRefocusPending = true
       this.handleGridReorder(e.key === 'ArrowUp')
       // 派发可能触发宿主同步回写 + 重渲染（旧手柄随节点销毁失焦）：rAF 迁移焦点与会话标记
       this.scheduleKbReorderRefocus(key)
@@ -5619,6 +5626,7 @@ export class OASTableBase extends OASElement {
   /** 清会话与全部模式标记（Enter 再按 / Esc / Tab / 指针拖拽打断 / 断连清理共用） */
   private clearKbReorderMarks(): void {
     this.kbReorderKey = null
+    this.kbReorderRefocusPending = false
     if (this.kbReorderFocusRaf) {
       cancelAnimationFrame(this.kbReorderFocusRaf)
       this.kbReorderFocusRaf = 0
@@ -5656,6 +5664,7 @@ export class OASTableBase extends OASElement {
           ),
         )
         fresh.focus({ preventScroll: true })
+        this.kbReorderRefocusPending = false
         return
       }
       if (++tries < 10) {
@@ -5663,6 +5672,7 @@ export class OASTableBase extends OASElement {
       } else {
         // 归还放弃（行被删/形态切换）：会话必须同步收尾——残留会话会让后续 ↑/↓
         // 在无可见模式、无播报的情况下静默重排
+        this.kbReorderRefocusPending = false
         this.clearKbReorderMarks()
       }
     }
@@ -5671,9 +5681,11 @@ export class OASTableBase extends OASElement {
 
   /** focusout 兜底：指针点别处/程序聚焦他处离开手柄即收尾（Tab keydown 分支只覆盖键盘离场）。
    *  不立即清——重渲染销毁旧手柄也会触发 focusout（焦点暂掉 body），用「下一帧焦点仍不在
-   *  手柄内才清」的延迟判定，与 rAF 归还自然竞速且不误伤归还路径（归还挂起时直接跳过） */
+   *  手柄内才清」的延迟判定。归还挂起（kbReorderFocusRaf 在途 或 ↑/↓ 已按下、归还意图已前置
+   *  登记）时直接让路：同步回写宿主在 emit 内移除焦点手柄派发的 focusout，此刻归还 rAF 还
+   *  没挂上——判定帧先跑会误清会话（连按一次即死），由归还路径接管收尾 */
   private handleRowReorderFocusout = (): void => {
-    if (this.kbReorderKey === null || this.kbReorderFocusRaf) return
+    if (this.kbReorderKey === null || this.kbReorderFocusRaf || this.kbReorderRefocusPending) return
     requestAnimationFrame(() => {
       if (this.kbReorderKey === null) return
       const active = this.shadow.activeElement as Element | null
