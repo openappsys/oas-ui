@@ -16,6 +16,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:e2e": "playwright test",
+    "test:ax": "cross-env AX_SNAPSHOT=1 playwright test packages/ui/ax-snapshot.spec.ts --project=chromium",
     "test:e2e:ssr": "playwright test -c playwright.ssr.config.ts",
     "test:e2e:docs": "playwright test --project=docs-site",
     "test:e2e:components": "playwright test --project=chromium --project=firefox",

@@ -9,15 +9,15 @@ A switch button with `role="switch"`.
 ## Basic Usage
 
 <DemoBlock title="Basic usage">
-  <oas-switch></oas-switch>
-  <oas-switch checked></oas-switch>
+  <oas-switch aria-label="Basic usage example 1"></oas-switch>
+  <oas-switch aria-label="Basic usage example 2" checked></oas-switch>
 </DemoBlock>
 
 ## Disabled & Loading
 
 <DemoBlock title="disabled / loading">
-  <oas-switch disabled checked></oas-switch>
-  <oas-switch loading checked></oas-switch>
+  <oas-switch aria-label="disabled / loading example 3" disabled checked></oas-switch>
+  <oas-switch aria-label="disabled / loading example 4" loading checked></oas-switch>
 </DemoBlock>
 
 `loading` shows a loading animation and prevents toggling, for async submit scenarios.
@@ -48,10 +48,10 @@ Hit-area note: the host shrinks to the actual control width (`width: fit-content
 `checked-text` / `unchecked-text` render labels on the switch: at medium/large/xl sizes they appear inside the track on the side opposite the thumb; at `size="xs"` / `size="small"` the labels move outside the switch.
 
 <DemoBlock title="Switch labels">
-  <oas-switch checked-text="On" unchecked-text="Off"></oas-switch>
-  <oas-switch checked checked-text="Enabled" unchecked-text="Disabled"></oas-switch>
-  <oas-switch size="xs" checked-text="On" unchecked-text="Off"></oas-switch>
-  <oas-switch size="small" checked-text="On" unchecked-text="Off"></oas-switch>
+  <oas-switch aria-label="Switch labels example 5" checked-text="On" unchecked-text="Off"></oas-switch>
+  <oas-switch aria-label="Switch labels example 6" checked checked-text="Enabled" unchecked-text="Disabled"></oas-switch>
+  <oas-switch aria-label="Switch labels example 7" size="xs" checked-text="On" unchecked-text="Off"></oas-switch>
+  <oas-switch aria-label="Switch labels example 8" size="small" checked-text="On" unchecked-text="Off"></oas-switch>
 </DemoBlock>
 
 ## Sizes
@@ -59,11 +59,11 @@ Hit-area note: the host shrinks to the actual control width (`width: fit-content
 `size` supports five tiers: `xs` / `small` / `medium` (default) / `large` / `xl`; invalid values fall back to `medium` with a warning.
 
 <DemoBlock title="Five sizes">
-  <oas-switch size="xs" checked></oas-switch>
-  <oas-switch size="small" checked></oas-switch>
-  <oas-switch size="medium" checked></oas-switch>
-  <oas-switch size="large" checked></oas-switch>
-  <oas-switch size="xl" checked></oas-switch>
+  <oas-switch aria-label="Five sizes example 9" size="xs" checked></oas-switch>
+  <oas-switch aria-label="Five sizes example 10" size="small" checked></oas-switch>
+  <oas-switch aria-label="Five sizes example 11" size="medium" checked></oas-switch>
+  <oas-switch aria-label="Five sizes example 12" size="large" checked></oas-switch>
+  <oas-switch aria-label="Five sizes example 13" size="xl" checked></oas-switch>
 </DemoBlock>
 
 ## Custom Color
@@ -71,8 +71,8 @@ Hit-area note: the host shrinks to the actual control width (`width: fit-content
 `color` overrides the primary color of the checked state (defaults to `--oas-color-primary`). Under the glass layer, a custom color pins `--oas-glass-switch-track-mix` to 100% so the original track color is preserved, and `pickOnColor` still derives the in-track on-color from that original color (it does not take the default 88% glass deepening).
 
 <DemoBlock title="Custom color">
-  <oas-switch checked color="#16a34a"></oas-switch>
-  <oas-switch checked color="#dc2626" checked-text="Danger on" unchecked-text="Danger off"></oas-switch>
+  <oas-switch aria-label="Custom color example 14" checked color="#16a34a"></oas-switch>
+  <oas-switch aria-label="Custom color example 15" checked color="#dc2626" checked-text="Danger on" unchecked-text="Danger off"></oas-switch>
   <oas-switch id="sw-color-named" checked color="gold" aria-label="Named color gold"></oas-switch>
 </DemoBlock>
 
@@ -81,8 +81,8 @@ Hit-area note: the host shrinks to the actual control width (`width: fit-content
 `checked-icon` / `unchecked-icon` render icons on the thumb (oas-icons names); the icon follows the on/off state — favorites, day/night mode and similar scenarios:
 
 <DemoBlock title="Thumb icons">
-  <oas-switch checked-icon="star-filled" unchecked-icon="star"></oas-switch>
-  <oas-switch checked-icon="check" unchecked-icon="close" size="large"></oas-switch>
+  <oas-switch aria-label="Thumb icons example 16" checked-icon="star-filled" unchecked-icon="star"></oas-switch>
+  <oas-switch aria-label="Thumb icons example 17" checked-icon="check" unchecked-icon="close" size="large"></oas-switch>
 </DemoBlock>
 
 ## Value Mapping
@@ -112,9 +112,9 @@ Hit-area note: the host shrinks to the actual control width (`width: fit-content
 `status="success" | "warning" | "error"` tints the control (`error` also sets `aria-invalid`; a host-set `aria-invalid` gets the same error visuals):
 
 <DemoBlock title="status">
-  <oas-switch status="success" checked></oas-switch>
-  <oas-switch status="warning"></oas-switch>
-  <oas-switch status="error"></oas-switch>
+  <oas-switch aria-label="status example 18" status="success" checked></oas-switch>
+  <oas-switch aria-label="status example 19" status="warning"></oas-switch>
+  <oas-switch aria-label="status example 20" status="error"></oas-switch>
 </DemoBlock>
 
 ## Description
@@ -151,9 +151,9 @@ Hit-area note: the host shrinks to the actual control width (`width: fit-content
 `--oas-switch-width` / `--oas-switch-height` / `--oas-switch-thumb-size` CSS variables override the track width / height / thumb size across size tiers:
 
 <DemoBlock title="CSS variable sizing">
-  <oas-switch checked style="--oas-switch-width: 64px"></oas-switch>
-  <oas-switch checked size="large" style="--oas-switch-width: 80px; --oas-switch-height: 34px"></oas-switch>
-  <oas-switch checked style="--oas-switch-thumb-size: 14px"></oas-switch>
+  <oas-switch aria-label="CSS variable sizing example 21" checked style="--oas-switch-width: 64px"></oas-switch>
+  <oas-switch aria-label="CSS variable sizing example 22" checked size="large" style="--oas-switch-width: 80px; --oas-switch-height: 34px"></oas-switch>
+  <oas-switch aria-label="CSS variable sizing example 23" checked style="--oas-switch-thumb-size: 14px"></oas-switch>
 </DemoBlock>
 
 ## Events
@@ -225,7 +225,7 @@ onMounted(() => {
 ## required
 
 <DemoBlock title="required (native validation chain)">
-  <oas-switch required name="notify"></oas-switch>
+  <oas-switch aria-label="required (native validation chain) example 24" required name="notify"></oas-switch>
 </DemoBlock>
 
 `required` drives the native validation chain (form-associated): when unfilled, `checkValidity()` returns false (`valueMissing`) and native form submission is blocked; it recovers to `:valid` once filled.

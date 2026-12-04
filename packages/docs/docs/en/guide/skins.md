@@ -49,7 +49,7 @@ const theme = ref('light')
   <div class="sg-preview">
     <oas-button type="primary">Primary</oas-button>
     <oas-button>Default</oas-button>
-    <oas-switch checked></oas-switch>
+    <oas-switch checked aria-label="Switch"></oas-switch>
     <oas-checkbox checked>Option</oas-checkbox>
     <oas-input placeholder="Input" style="width: 180px"></oas-input>
     <oas-progress :percent="62" style="width: 220px"></oas-progress>

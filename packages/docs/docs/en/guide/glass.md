@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
   <div class="gg-controls">
     <oas-button type="primary">Primary</oas-button>
     <oas-button>Default</oas-button>
-    <oas-switch checked></oas-switch>
+    <oas-switch checked aria-label="Switch"></oas-switch>
     <oas-slider value="45" style="width: 200px"></oas-slider>
     <span class="gg-note">Translucency + blur + edge ring are consistent across browsers; control geometry does not change per engine</span>
   </div>
