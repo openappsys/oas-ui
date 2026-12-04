@@ -2685,6 +2685,8 @@ Practical notes:
 
 `grid-navigation` gives the table `role="grid"` semantics (header cells `columnheader`, rows `row`, cells `gridcell`) and a single Tab stop for the data-cell region: Tab focuses the scroll container, then the arrow keys roam the cells — Left/Right wrap across rows, Up/Down keep the column, Home/End jump to the row edges, Ctrl+Home/End to the grid's first/last cell, PageUp/PageDown page by the viewport (or by `page-size` when pagination is on). Enter/Space activate a control inside the focused cell (expand toggle, row checkbox), and editable cells hand the keyboard over to the editor while editing. Header controls (select-all, column filter) keep their own Tab stops. Together with `row-draggable`, `Alt+↑/↓` dispatches `oas-row-reorder` for the focused row (keyboard reordering, see "Row drag sorting").
 
+**For tables with many rows, enable this mode**: under `grid-navigation` the row drag handles collapse to `tabindex=-1`, so the data region has only the scroll container as its single Tab stop (it does not grow with the row count); keyboard reordering uses `Alt+↑/↓` instead of tabbing through every row's handle.
+
 <DemoBlock title="Arrow-key roaming (click the table, then use the arrow keys)">
   <div style="width: 100%">
     <oas-table aria-label="Arrow-key roaming example" id="table-grid-nav" grid-navigation columns='[{"key":"name","title":"Name"},{"key":"age","title":"Age"},{"key":"city","title":"City"}]' data='[{"name":"Alice","age":30,"city":"Beijing"},{"name":"Bob","age":25,"city":"Shanghai"},{"name":"Carol","age":35,"city":"Shenzhen"},{"name":"David","age":28,"city":"Hangzhou"}]' row-key="name"></oas-table>
@@ -3639,7 +3641,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 
 | Name | Description |
 | --- | --- |
-| `caption` | — |
+| `caption` | Caption slot (rich content, takes precedence over the caption attribute) — rendered as the inner table's caption |
 | `template[slot="empty"]` | Rich empty-state content (takes precedence over empty-text and the default empty text) |
 | `template[slot="filter-icon"]` | Custom filter trigger icon in filterable column headers |
 
