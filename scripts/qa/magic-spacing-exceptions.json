@@ -645,9 +645,9 @@
     },
     {
       "file": "packages/ui/src/form/slider/oas-slider.ts",
-      "property": "margin-block",
-      "value": "-2px",
-      "reason": "WCAG 2.5.8 命中盒补偿：原生 input 24px 高对 20px 轨道上下各 2px 负偏移（成对 padding/margin 抵消，布局占位不变）"
+      "property": "margin",
+      "value": "-2px 0",
+      "reason": "WCAG 2.5.8 命中盒补偿：原生 input 24px 高对 20px 轨道上下各 2px 负偏移（成对 padding/margin 抵消，布局占位不变）；行轴 0 归一 UA range 的 2px 边距（防输入右移 2px 与原生拇指错位）"
     }
   ]
 }
