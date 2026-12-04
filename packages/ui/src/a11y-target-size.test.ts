@@ -240,6 +240,23 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     expectRule(sidebar, "[part='rail']::before", ['inset-inline-start: -21px'], 'sidebar-rail')
   })
 
+  it('可视化组件目标尺寸收口（R3/R4/R5）：scheduler 全钮 ≥24 / resource+gantt 条高 token 24 / gantt 命中带 24', () => {
+    const sch = src('data/scheduler/oas-scheduler.ts')
+    // 日期钮 / 事件芯片 / 更多钮 / 跨日条 / 时间线资源条：全部 ≥24
+    expect(sch).toMatch(/\.num\s*\{[^}]*min-height:\s*24px/)
+    expect(sch).toMatch(/\.chip\s*\{[^}]*min-height:\s*24px/)
+    expect(sch).toMatch(/\.more\s*\{[^}]*min-height:\s*24px/)
+    expect(sch).toMatch(/\.band-span\s*\{[^}]*height:\s*24px/)
+    expect(sch).toMatch(/\.res-tl-bar\s*\{[^}]*height:\s*24px/)
+    const res = src('data/resource/oas-resource.ts')
+    // 条高 token 缺省 24（CSS + JS 同源读取）
+    expect(res).toMatch(/--oas-resource-bar-height,\s*24px/)
+    const g = src('data/gantt/gantt-style.ts')
+    expect(g).toMatch(/height:\s*var\(--oas-gantt-bar-height,\s*24px\)/)
+    expectRule(g, 'svg.links .link-hit', ['stroke-width: 24'], 'gantt-link-hit')
+    expectRule(g, '.bar.milestone::before', ['inset-inline: -4px'], 'gantt-milestone')
+  })
+
   it('table 列重排单指针替代（2.5.7 收口）：fine 下 hover 列头显形重排钮、disabled 保持隐身', () => {
     const features = src('data/table/style/features.ts')
     const fine = features.slice(features.indexOf('@media (pointer: fine)'))
