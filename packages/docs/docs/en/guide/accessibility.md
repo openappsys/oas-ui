@@ -27,7 +27,7 @@ Two additional channels complement the static audits:
   in both light and dark themes, with a three-tier perceptual-contrast hard gate
   (<60/<45/<30 zero tolerance).
 - **Real screen reader (local opt-in)**: NVDA + Guidepup drive an actual screen
-  reader through 38 scripted scenarios (name/role/state announcements, dialog
+  reader through 41 scripted scenarios (name/role/state announcements, dialog
   focus trap and return, live regions, virtual-list activedescendant, etc.),
   including zh-page spot checks of Chinese i18n aria-labels. CI runners have no
   screen reader, so this channel does not run in CI.
