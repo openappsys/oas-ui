@@ -221,6 +221,29 @@ describe('OASTable', () => {
     expect(el.getAttribute('selected')).toBe('张三')
   })
 
+  it('checkable 勾选格整格委托（2.5.8 闭环）：点格空白等效点击选择框，契约零变化', () => {
+    const el = mount({ checkable: '', 'row-key': 'name' })
+    const details: Array<{ keys: string[] }> = []
+    el.addEventListener('oas-check', (e: Event) => details.push((e as CustomEvent).detail))
+    const cell = el.shadowRoot!.querySelectorAll('.check-cell')[1] as HTMLElement
+    const box = cell.querySelector('input[type="checkbox"]') as HTMLInputElement
+    // 点格空白（e.target=td）：合成 click 复用选择框既有监听
+    cell.click()
+    expect(box.checked, '空白点击翻转勾选').toBe(true)
+    expect(details[0]!.keys, 'oas-check 契约不变').toEqual(['张三'])
+    // 点选择框自身：原生流程，不重复触发
+    ;(details as unknown as unknown[]).length = 0
+    box.click()
+    expect(box.checked).toBe(false)
+    expect(details[0]!.keys).toEqual([])
+    // radio 档同样委托
+    const radio = mount({ checkable: 'radio', 'row-key': 'name' })
+    const radioDetails: Array<{ keys: string[] }> = []
+    radio.addEventListener('oas-check', (e: Event) => radioDetails.push((e as CustomEvent).detail))
+    ;(radio.shadowRoot!.querySelectorAll('.check-cell')[2] as HTMLElement).click()
+    expect(radioDetails[0]!.keys, 'radio 档空白点击选中该行').toEqual(['李四'])
+  })
+
   it('loading：显示加载占位行，不渲染数据行', () => {
     const el = mount({ loading: '' })
     expect(el.shadowRoot!.querySelectorAll('[part="loading-row"]').length).toBe(1)
