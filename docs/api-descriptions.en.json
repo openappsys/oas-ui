@@ -4956,7 +4956,8 @@
     },
     "slots": {
       "template[slot=\"empty\"]": "Rich empty-state content (takes precedence over empty-text and the default empty text)",
-      "template[slot=\"filter-icon\"]": "Custom filter trigger icon in filterable column headers"
+      "template[slot=\"filter-icon\"]": "Custom filter trigger icon in filterable column headers",
+      "caption": "Caption slot (rich content, takes precedence over the caption attribute) — rendered as the inner table's caption"
     },
     "methods": {
       "setCapabilityOptions": "Pro capability options entry: e.g. `table.setCapabilityOptions('format', rules)`; writes options and triggers a re-render",
