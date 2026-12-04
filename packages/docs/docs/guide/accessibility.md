@@ -19,7 +19,7 @@ pnpm test:e2e
 此外还有两条补充通道：
 
 - **交互态审计**：静态扫描只看页面默认态——`interactive-a11y.spec` 逐 demo 真实点击（打开浮层、选中、触发校验错误）后对点击态 DOM 重扫同一套规则，light/dark 双主题，感知对比度三档硬闸（<60/<45/<30 零容忍）。
-- **真实读屏（本地 opt-in）**：NVDA + Guidepup 驱动真实读屏器，38 个场景命令式断言（名称/角色/状态播报、对话框焦点陷阱与归还、live region、虚拟列表 activedescendant 等），含 zh 页中文 i18n aria-label 抽验。CI runner 无读屏器，该通道不进 CI。
+- **真实读屏（本地 opt-in）**：NVDA + Guidepup 驱动真实读屏器，41 个场景命令式断言（名称/角色/状态播报、对话框焦点陷阱与归还、live region、虚拟列表 activedescendant 等），含 zh 页中文 i18n aria-label 抽验。CI runner 无读屏器，该通道不进 CI。
 
 ## 键盘流回归矩阵
 
