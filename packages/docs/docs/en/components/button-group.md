@@ -1,4 +1,4 @@
----
+﻿---
 description: "Button group: combines multiple oas-button elements into a value-selection group; adjacent button corners merge and hover only highlights the current item."
 ---
 
@@ -180,7 +180,11 @@ The `pill` attribute turns the whole group into a pill: the first/last buttons u
    writing-mode) → 37×46 buttons. */
 .bg-eq-pill oas-button::part(button) {
   height: auto;
-  min-height: 0;
+  /* Target-size floor: with the fixed control height released, the box height follows the
+     line box and padding; environments with different font metrics (CI runners without CJK
+     fonts) can collapse below 24px — keep the WCAG 2.5.8 minimum as a floor. */
+  min-height: 24px;
+  min-width: 24px;
   padding: var(--oas-space-2);
 }
 /* Vertical-text variant: upright vertical writing (not rotated), sized by the text plus the same

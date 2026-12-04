@@ -178,7 +178,10 @@ description: 按钮组：将多个 oas-button 组合为一个选值组，相邻�
    两个示例共用：第 3 个文字横排 → 钮 46×37；第 4 个文字竖排（writing-mode）→ 钮 37×46。 */
 .bg-eq-pill oas-button::part(button) {
   height: auto;
-  min-height: 0;
+  /* 目标尺寸下限：演示放开固定控件高后，盒高由行盒/内边距决定，字体度量差异大的环境
+     （无中文字体的 CI runner）可能塌到 24px 以下——与 WCAG 2.5.8 目标尺寸一致的下限兜底 */
+  min-height: 24px;
+  min-width: 24px;
   padding: var(--oas-space-2);
 }
 /* 竖排文字变体：writing-mode 正立竖排（不旋转），尺寸由文字 + 同一份统一内边距决定。
