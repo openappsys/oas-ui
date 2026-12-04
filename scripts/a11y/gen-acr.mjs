@@ -8,7 +8,7 @@
  * 输入：
  *   - 内嵌 SC 清单：WCAG 2.1 Level A（33 条）+ Level AA（16 条），叠加 WCAG 2.2 新增
  *     （A 级 2 条：3.2.6 / 3.3.7；AA 级 4 条：2.4.11 / 2.5.7 / 2.5.8 / 3.3.8）；4.1.1 在 2.2 已移除，按备注注明。
- *   - 证据源：四层门禁存在性声明（内嵌，与 docs 无障碍声明页同一口径：静态 axe 418 页 /
+ *   - 证据源：四层门禁存在性声明（内嵌，与 docs 无障碍声明页同一口径：静态 axe 420 页 /
  *     对比度逐节点 117,496 / 交互态 axe 187 页 / NVDA 41 场景）。
  *   - 已知缺口：--gaps 指定的 md 文件，每行一条：`- <SC 编号> | <符合程度> | <备注>`；
  *     缺省使用内嵌缺口（WCAG 2.2 delta 审计进行中 + 手写表格 caption 作者自理）。
@@ -63,7 +63,7 @@ const EVIDENCE = [
   {
     id: 'E1',
     name: '静态 axe 审计（Playwright + axe-core）',
-    scope: '418 页：中英双语全部组件页 + 双语言指南页',
+    scope: '420 页：中英双语全部组件页 + 双语言指南页',
     criteria: 'wcag2a / wcag2aa / wcag21aa 规则集；serious / critical 违规零容忍',
     ci: '是',
   },
@@ -315,7 +315,7 @@ const SC_LIST = [
     wcag: '2.1',
     status: 'supports',
     manual: false,
-    note: `${ev('E1')}：axe empty-page-title / document-title 规则覆盖全部 418 页。`,
+    note: `${ev('E1')}：axe empty-page-title / document-title 规则覆盖全部 420 页。`,
   },
   {
     id: '2.4.3',
@@ -607,9 +607,9 @@ const SC_LIST = [
     nameEn: 'Consistent Help',
     level: 'A',
     wcag: '2.2',
-    status: 'not-evaluated',
+    status: 'not-applicable',
     manual: true,
-    note: 'WCAG 2.2 delta 审计进行中，详见已知缺口清单。',
+    note: '组件库无内建帮助入口；文档站帮助入口（导航 / 页脚）全站一致——见无障碍声明页。',
   },
   {
     id: '3.3.7',
@@ -617,9 +617,9 @@ const SC_LIST = [
     nameEn: 'Redundant Entry',
     level: 'A',
     wcag: '2.2',
-    status: 'not-evaluated',
+    status: 'supports',
     manual: true,
-    note: 'WCAG 2.2 delta 审计进行中，详见已知缺口清单。',
+    note: '表单族组件均提供受控 value 通道与程序性预填 API，宿主可消除重复键入——见无障碍声明页。',
   },
   {
     id: '2.4.11',
@@ -627,9 +627,9 @@ const SC_LIST = [
     nameEn: 'Focus Not Obscured (Minimum)',
     level: 'AA',
     wcag: '2.2',
-    status: 'not-evaluated',
+    status: 'partially',
     manual: true,
-    note: 'WCAG 2.2 delta 审计进行中，详见已知缺口清单。',
+    note: '吸顶表头滚动预留（scroll-padding）机器可证闭环；键盘网格导航的手工滚动路径待真机复核（声明页已知问题 3）。',
   },
   {
     id: '2.5.7',
@@ -637,9 +637,9 @@ const SC_LIST = [
     nameEn: 'Dragging Movements',
     level: 'AA',
     wcag: '2.2',
-    status: 'not-evaluated',
+    status: 'partially',
     manual: true,
-    note: 'WCAG 2.2 delta 审计进行中，详见已知缺口清单。',
+    note: '键盘替代通道已全部就绪（属 2.1.1）；单指针非拖拽路径部分交互待补——列重排按钮鼠标不可点、行重排与列宽暂无单指针路径（声明页已知问题 4）。',
   },
   {
     id: '2.5.8',
@@ -647,9 +647,9 @@ const SC_LIST = [
     nameEn: 'Target Size (Minimum)',
     level: 'AA',
     wcag: '2.2',
-    status: 'not-evaluated',
+    status: 'partially',
     manual: true,
-    note: 'WCAG 2.2 delta 审计进行中，详见已知缺口清单。',
+    note: '全站目标尺寸巡检达标；已声明豁免项见声明页已知问题 5（窗控圆点组 / 堆叠步进钮 / 侧栏把手 / 可视化密度）。',
   },
   {
     id: '3.3.8',
@@ -657,9 +657,9 @@ const SC_LIST = [
     nameEn: 'Accessible Authentication (Minimum)',
     level: 'AA',
     wcag: '2.2',
-    status: 'not-evaluated',
+    status: 'not-applicable',
     manual: true,
-    note: 'WCAG 2.2 delta 审计进行中，详见已知缺口清单。',
+    note: '组件库不含登录 / 认证流程，本条不适用——见无障碍声明页符合状态表。',
   },
 ]
 
@@ -676,16 +676,28 @@ const BUILTIN_GAPS = [
   {
     id: '1.3.1',
     status: 'partially',
-    note: '手写表格的程序化表题（caption 等价能力）由作者自理，未提供时表格无程序化表题（声明页已知问题 #2）。',
+    note: '手写表格的程序化表题由作者自理：组件不提供 caption 元素或插槽，需以 aria-label 提供可访问表名（声明页已知问题 1）。',
+  },
+  {
+    id: '1.4.3',
+    status: 'partially',
+    note: '感知对比度三档硬闸全绿；axe 比值法存在存量违规，按只降不升的 ratchet 基线逐批清偿（声明页已知问题 2）。',
   },
   {
     id: '2.4.11',
-    status: 'not-evaluated',
-    note: 'WCAG 2.2 delta 审计进行中，需真机核查（affix / 浮层与焦点元素叠放）。',
+    status: 'partially',
+    note: '吸顶表头滚动预留机器可证闭环；键盘网格导航手工滚动路径待真机复核（声明页已知问题 3）。',
   },
-  { id: '2.5.7', status: 'not-evaluated', note: 'WCAG 2.2 delta 审计进行中（拖拽组件单击替代路径逐项核查）。' },
-  { id: '2.5.8', status: 'not-evaluated', note: 'WCAG 2.2 delta 审计进行中，需真机量测（24×24 目标尺寸）。' },
-  { id: '3.3.8', status: 'not-evaluated', note: 'WCAG 2.2 delta 审计进行中（认证表单多由宿主构建）。' },
+  {
+    id: '2.5.7',
+    status: 'partially',
+    note: '键盘替代通道已就绪；单指针非拖拽路径部分交互待补（声明页已知问题 4）。',
+  },
+  {
+    id: '2.5.8',
+    status: 'partially',
+    note: '全站巡检达标；已声明豁免项（声明页已知问题 5）。',
+  },
 ]
 
 /** 解析命令行参数（--gaps / --out / --app-version），纯手写避免依赖 */
