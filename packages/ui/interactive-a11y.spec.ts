@@ -300,6 +300,8 @@ interface NodeRuleExemption {
   refHostTag?: string
   /** 目标（被引用的 id 节点）必须在哪个宿主组件 shadow 内；light DOM 目标省略 */
   targetHostTag?: string
+  /** 豁免节点所属 demo 的稳定标记（light DOM 选择器）：分片页面据此判断本片是否负责活性断言 */
+  demoMarker?: string
   reason: string
 }
 // 三条都是同一类 axe 已知误报：aria-controls 指向另一棵树（跨 shadow/跨树）里的面板 id——
@@ -346,6 +348,8 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     attr: 'aria-activedescendant',
     refHostTag: 'oas-select',
     targetHostTag: 'oas-virtual-list',
+    // 万级选项虚拟滚动 demo（非 cap 窗口内的深页 demo）：分片扫描时由包含它的那片负责活性断言
+    demoMarker: '#select-virtual',
     reason:
       'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
   },
@@ -510,174 +514,198 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
   // 全扫页 480s），避免负载抖动把审计拖成红。
   test.setTimeout(240_000)
   for (const page of PAGES) {
-    test(`交互态无严重违规：${page}`, async ({ page: p }) => {
-      test.skip(UPDATE_BASELINE, 'CONTRAST_BASELINE=update：仅生成静态基线，跳过交互态断言')
-      await p.emulateMedia({ reducedMotion: 'reduce' })
-      const name = basename(page)
-      if (name === 'table.html') test.setTimeout(240_000)
-      // calendar 交互重（月/年切换重建大网格），并行负载下默认 60s 不够（实测 6 worker 假超时、单跑 1.3min 绿）
-      if (name === 'calendar.html') test.setTimeout(360_000)
-      // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
-      if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(360_000)
-      // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s
-      if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(480_000)
-      // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）
-      p.on('dialog', (d) => void d.dismiss().catch(() => {}))
-      p.on('filechooser', (fc) => void fc.setFiles([]).catch(() => {}))
-      if (TIMER_FROZEN_PAGES.has(name)) await hookTimers(p)
-      await p.goto(page, { waitUntil: 'networkidle' })
-      await waitForStableDom(p)
+    const chunkName = basename(page)
+    // UNLIMITED 页（select 45 demo 全扫）切成 3 段：覆盖不变、单测时长压到 1/3，避免在
+    // 2 核满载 runner 上单测撞超时（run 2147 实测 6 分钟级仍被慢机顶穿）
+    const chunks = UNLIMITED_DEMO_PAGES.has(chunkName) ? 3 : 1
+    for (let chunk = 0; chunk < chunks; chunk++) {
+      const suffix = chunks > 1 ? `（分片 ${chunk + 1}/${chunks}）` : ''
+      test(`交互态无严重违规：${page}${suffix}`, async ({ page: p }) => {
+        test.skip(UPDATE_BASELINE, 'CONTRAST_BASELINE=update：仅生成静态基线，跳过交互态断言')
+        await p.emulateMedia({ reducedMotion: 'reduce' })
+        const name = basename(page)
+        if (name === 'table.html') test.setTimeout(240_000)
+        // calendar 交互重（月/年切换重建大网格），并行负载下默认 60s 不够（实测 6 worker 假超时、单跑 1.3min 绿）
+        if (name === 'calendar.html') test.setTimeout(480_000)
+        // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
+        if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(360_000)
+        // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s
+        if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(480_000)
+        // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）
+        p.on('dialog', (d) => void d.dismiss().catch(() => {}))
+        p.on('filechooser', (fc) => void fc.setFiles([]).catch(() => {}))
+        if (TIMER_FROZEN_PAGES.has(name)) await hookTimers(p)
+        await p.goto(page, { waitUntil: 'networkidle' })
+        await waitForStableDom(p)
 
-      const findings: string[] = []
-      const clickFailures: string[] = []
-      const anchorMisses: string[] = []
-      const appliedTargets = new Map<string, number>()
-      // 扫描目标 = 前 N 个 demo（cap 抽样）+ 指定锚点 demo（EXTRA_ANCHOR_DEMOS，按 id 定位、
-      // 对索引漂移健壮）。锚点若恰在抽样窗口内会重复扫描一次（时长成本，无正确性影响）
-      type ScanTarget = {
-        label: string
-        demo: ReturnType<Page['locator']>
-        triggerSel?: string
-        gesture?: 'click' | 'dblclick'
-      }
-      const targets: ScanTarget[] = []
-      const demos = p.locator('.demo-block')
-      const cap = UNLIMITED_DEMO_PAGES.has(name) ? await demos.count() : MAX_DEMOS_PER_PAGE
-      const demoCount = Math.min(await demos.count(), cap)
-      for (let i = 0; i < demoCount; i++) {
-        targets.push({ label: `demo#${i}`, demo: demos.nth(i) })
-      }
-      for (const entry of EXTRA_ANCHOR_DEMOS[name] ?? []) {
-        const demo = p
-          .locator('.demo-block')
-          .filter({ has: p.locator(entry.anchor) })
-          .first()
-        if ((await demo.count()) === 0) {
-          anchorMisses.push(entry.anchor)
-          continue
+        const findings: string[] = []
+        const clickFailures: string[] = []
+        const anchorMisses: string[] = []
+        const appliedTargets = new Map<string, number>()
+        // 扫描目标 = 前 N 个 demo（cap 抽样）+ 指定锚点 demo（EXTRA_ANCHOR_DEMOS，按 id 定位、
+        // 对索引漂移健壮）。锚点若恰在抽样窗口内会重复扫描一次（时长成本，无正确性影响）
+        type ScanTarget = {
+          label: string
+          demo: ReturnType<Page['locator']>
+          triggerSel?: string
+          gesture?: 'click' | 'dblclick'
         }
-        targets.push({ label: `anchor:${entry.anchor}`, demo, triggerSel: entry.triggerSel, gesture: entry.gesture })
-      }
-      for (const { label, demo, triggerSel, gesture } of targets) {
-        const body = demo.locator('.demo-block__body').first()
-        // 锚点特化触发器（穿透 shadow 的选择器）优先；通用抽样仍走 body 首个触发器候选
-        const trigger = triggerSel ? demo.locator(triggerSel).first() : body.locator(TRIGGER_SELECTOR).first()
-        if (!(await trigger.isVisible().catch(() => false))) continue
-        // hostTag 必须在点击前读：chips-input 等 demo 点击后重渲染会替换触发器节点，
-        // 点击后 evaluate 会空等附着直至超时（分片实测 180s 挂死）
-        const hostTag = await trigger.evaluate((el) => el.tagName.toLowerCase()).catch(() => '')
-        // 点击失败不静默吞（review）：计数落盘 info 字段——swipe-cell 这类手势型 demo
-        // 的遮挡属测量局限（非 a11y 缺陷），不判红；真缺陷仍由成功点击后的扫描把关
-        const clickAction = gesture === 'dblclick' ? trigger.dblclick.bind(trigger) : trigger.click.bind(trigger)
-        const clicked = await clickAction({ timeout: 3000 }).then(
-          () => true,
-          () => false,
-        )
-        if (!clicked) clickFailures.push(`${label}`)
-        // input 型浮层（auto-complete 只在输入时展开）：补一次键入让下拉/过滤态进入扫描域
-        if (hostTag === 'oas-auto-complete') {
-          await p.keyboard.type('1')
-          await waitForStableDom(p)
+        const targets: ScanTarget[] = []
+        const demos = p.locator('.demo-block')
+        const totalDemos = await demos.count()
+        // 分片（仅 UNLIMITED 页）：每片各扫自己的一段，全量覆盖不变；其它页仍是前 N 个抽样
+        const chunkSize = chunks > 1 ? Math.ceil(totalDemos / chunks) : Math.min(totalDemos, MAX_DEMOS_PER_PAGE)
+        const startDemo = chunks > 1 ? chunk * chunkSize : 0
+        const endDemo = chunks > 1 ? Math.min(totalDemos, startDemo + chunkSize) : chunkSize
+        for (let i = startDemo; i < endDemo; i++) {
+          targets.push({ label: `demo#${i}`, demo: demos.nth(i) })
         }
-        await waitForStableDom(p)
-        for (const theme of ['light', 'dark'] as const) {
-          await p.evaluate((t) => document.documentElement.classList.toggle('dark', t === 'dark'), theme)
-          await waitForStableDom(p)
-          if (TIMER_FROZEN_PAGES.has(name)) await freezeTimers(p)
-          const disabledFg = await disabledTextColor(p)
-          expect(disabledFg, `${name} ${label} [${theme}]：主题必须定义 --oas-color-text-disabled`).not.toBe(
-            '__missing__',
-          )
-          const results = (await scan(p)) as unknown as AxeResultsLike
-          const { violations, applied } = splitNodeExemptions(results.violations, NODE_EXEMPTIONS, name)
-          for (const a of applied)
-            appliedTargets.set(`${a.rule}::${a.target}`, (appliedTargets.get(`${a.rule}::${a.target}`) ?? 0) + 1)
-          const refIssues = await verifyExemptedRefs(p, applied)
-          expect(refIssues, `${name} ${label} [${theme}]：节点级豁免必须对应真实存在的跨树引用`).toEqual([])
-          const serious = violations
-            .filter((v) => v.id !== 'color-contrast' && ['critical', 'serious'].includes(v.impact ?? ''))
-            .map(
-              (v) =>
-                `${v.id}（${v.help}）→ ${v.nodes
-                  .slice(0, 2)
-                  .map((n) => flattenTarget(n.target).at(-1))
-                  .join(' | ')}`,
-            )
-          if (serious.length) findings.push(`${name} ${label} [${theme}] serious: ${serious.join('；')}`)
-          const { samples, ratio, skipped, exempt } = collectContrast(results, disabledFg)
-          const worst = samples
-            .filter((s) => s.score < 60)
-            .sort((a, b) => a.score - b.score)
-            .slice(0, 3)
-            .map((s) => `${s.score}（${s.fg} on ${s.bg}, ${s.target.slice(0, 60)}）`)
-            .join('；')
-          const below60 = samples.filter((s) => s.score < 60).length
-          const below45 = samples.filter((s) => s.score < 45).length
-          const below30 = samples.filter((s) => s.score < 30).length
-          // ratio 对静态基线 ratchet（同口径：基线 + 每页容差）：默认态节点与静态扫描同源，
-          // 交互态新增节点（浮层/选中/错误提示）携带真对比度债务时必然突破基线+容差 → 红
-          if (ratio > ratioBaseline(page, theme) + (PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE)) {
-            const ratioTargets = (results.violations.find((v) => v.id === 'color-contrast')?.nodes ?? [])
-              .slice(0, 3)
-              .map((n) => flattenTarget(n.target).at(-1))
-            findings.push(
-              `${name} ${label} [${theme}] axe 比值违规=${ratio} > 基线 ${ratioBaseline(page, theme)}+${PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE}（样本：${ratioTargets.join(' | ')}）`,
-            )
+        // 锚点只在首片补扫一次（每片都扫会成倍拉长总时长）
+        for (const entry of chunk === 0 ? (EXTRA_ANCHOR_DEMOS[name] ?? []) : []) {
+          const demo = p
+            .locator('.demo-block')
+            .filter({ has: p.locator(entry.anchor) })
+            .first()
+          if ((await demo.count()) === 0) {
+            anchorMisses.push(entry.anchor)
+            continue
           }
-          if (below60 > 0) findings.push(`${name} ${label} [${theme}] 对比度<60=${below60}（热点：${worst || '无'}）`)
-          if (below45 > 0 || below30 > 0) findings.push(`${name} ${label} [${theme}] <45=${below45} <30=${below30}`)
-          // skipped/exempt 不设闸：无独立基线可对账（rgba/渐变与禁用色示例在静态基线是 ratchet 存量）
+          targets.push({ label: `anchor:${entry.anchor}`, demo, triggerSel: entry.triggerSel, gesture: entry.gesture })
         }
-        // 复位：关浮层、去暗色；Escape 关不掉的浮层靠 reload 兜底（状态污染比时长更贵）
-        await p.keyboard.press('Escape')
-        await p.evaluate(() => document.documentElement.classList.remove('dark'))
-        await waitForStableDom(p)
-        const stuckDialog = await p
-          .locator('[data-oas-modal-portal] [role="dialog"]:visible, .demo-block oas-modal[visible]')
-          .first()
-          .isVisible()
-          .catch(() => false)
-        if (stuckDialog) {
-          await p.reload({ waitUntil: 'networkidle' })
-          await waitForStableDom(p)
-        }
-      }
-      // 台账活性：登记的误报豁免必须在登记页实际命中过（陈旧登记即红，防静默放行其它违规）；
-      // page 作用域之外的页面跳过（豁免是按页登记的，stepper 页不欠 popconfirm 的命中）
-      for (const e of NODE_EXEMPTIONS) {
-        if (!e.page.test(name)) continue
-        const hit = [...appliedTargets.keys()].some(
-          (k) => k.startsWith(`${e.rule}::`) && e.target.test(k.split('::').slice(1).join('::')),
-        )
-        if (process.env.INTERACTIVE_DEBUG === '1')
-          console.log(
-            `[debug-liveness] ${name} rule=${e.rule} keys=[${[...appliedTargets.keys()].join(' ; ')}] hit=${hit}`,
+        for (const { label, demo, triggerSel, gesture } of targets) {
+          const body = demo.locator('.demo-block__body').first()
+          // 锚点特化触发器（穿透 shadow 的选择器）优先；通用抽样仍走 body 首个触发器候选
+          const trigger = triggerSel ? demo.locator(triggerSel).first() : body.locator(TRIGGER_SELECTOR).first()
+          if (!(await trigger.isVisible().catch(() => false))) continue
+          // hostTag 必须在点击前读：chips-input 等 demo 点击后重渲染会替换触发器节点，
+          // 点击后 evaluate 会空等附着直至超时（分片实测 180s 挂死）
+          const hostTag = await trigger.evaluate((el) => el.tagName.toLowerCase()).catch(() => '')
+          // 点击失败不静默吞（review）：计数落盘 info 字段——swipe-cell 这类手势型 demo
+          // 的遮挡属测量局限（非 a11y 缺陷），不判红；真缺陷仍由成功点击后的扫描把关
+          const clickAction = gesture === 'dblclick' ? trigger.dblclick.bind(trigger) : trigger.click.bind(trigger)
+          const clicked = await clickAction({ timeout: 3000 }).then(
+            () => true,
+            () => false,
           )
-        expect(hit, `${name}：节点级豁免 ${e.rule} 未实际命中（陈旧登记，须删除或修正）`).toBe(true)
-      }
-      // 去重：同一缺陷随整页每个交互重复上报（扫描域是整页 demos），去重后再判红
-      const uniq = [...new Set(findings)]
-      // findings 全量落盘（覆盖写）：失败断言只带前 12 条，完整清单看文件分诊；
-      // clickFailures 是测量局限台账（手势型 demo 遮挡），只留账不判红；
-      // anchorMisses 硬红（复审 I-3）：锚点是本仓 md 里自己的 id，失配 = demo 删除/改名后
-      // 登记表未同步——软处理会让「深页补充扫描」静默失效，恰是本机制要防的漂移
-      // 落盘到仓库根 test-results/（= playwright outputDir，每次 run 开始清空）：CI 的
-      // upload-artifact 只上传根 test-results/，本台账只用于同次 run 失败后的 artifact
-      // 排查，跨 run 不保留是可接受的生命周期口径
-      mkdirSync(resolve(import.meta.dirname, '../../test-results'), { recursive: true })
-      writeFileSync(
-        resolve(
-          import.meta.dirname,
-          '../../test-results',
-          `interactive-findings.${basename(page, '.html')}.${test.info().project.name}.json`,
-        ),
-        JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures, anchorMisses }, null, 2),
-      )
-      expect(
-        anchorMisses,
-        `锚点失配 ${anchorMisses.length} 处（EXTRA_ANCHOR_DEMOS 登记的 id 已不存在，请同步登记表）\n${anchorMisses.join('\n')}`,
-      ).toEqual([])
-      expect(uniq, `交互态发现 ${uniq.length} 处（前 12 条）\n${uniq.slice(0, 12).join('\n')}`).toEqual([])
-    })
+          if (!clicked) clickFailures.push(`${label}`)
+          // input 型浮层（auto-complete 只在输入时展开）：补一次键入让下拉/过滤态进入扫描域
+          if (hostTag === 'oas-auto-complete') {
+            await p.keyboard.type('1')
+            await waitForStableDom(p)
+          }
+          await waitForStableDom(p)
+          for (const theme of ['light', 'dark'] as const) {
+            await p.evaluate((t) => document.documentElement.classList.toggle('dark', t === 'dark'), theme)
+            await waitForStableDom(p)
+            if (TIMER_FROZEN_PAGES.has(name)) await freezeTimers(p)
+            const disabledFg = await disabledTextColor(p)
+            expect(disabledFg, `${name} ${label} [${theme}]：主题必须定义 --oas-color-text-disabled`).not.toBe(
+              '__missing__',
+            )
+            const results = (await scan(p)) as unknown as AxeResultsLike
+            const { violations, applied } = splitNodeExemptions(results.violations, NODE_EXEMPTIONS, name)
+            for (const a of applied)
+              appliedTargets.set(`${a.rule}::${a.target}`, (appliedTargets.get(`${a.rule}::${a.target}`) ?? 0) + 1)
+            const refIssues = await verifyExemptedRefs(p, applied)
+            expect(refIssues, `${name} ${label} [${theme}]：节点级豁免必须对应真实存在的跨树引用`).toEqual([])
+            const serious = violations
+              .filter((v) => v.id !== 'color-contrast' && ['critical', 'serious'].includes(v.impact ?? ''))
+              .map(
+                (v) =>
+                  `${v.id}（${v.help}）→ ${v.nodes
+                    .slice(0, 2)
+                    .map((n) => flattenTarget(n.target).at(-1))
+                    .join(' | ')}`,
+              )
+            if (serious.length) findings.push(`${name} ${label} [${theme}] serious: ${serious.join('；')}`)
+            const { samples, ratio, skipped, exempt } = collectContrast(results, disabledFg)
+            const worst = samples
+              .filter((s) => s.score < 60)
+              .sort((a, b) => a.score - b.score)
+              .slice(0, 3)
+              .map((s) => `${s.score}（${s.fg} on ${s.bg}, ${s.target.slice(0, 60)}）`)
+              .join('；')
+            const below60 = samples.filter((s) => s.score < 60).length
+            const below45 = samples.filter((s) => s.score < 45).length
+            const below30 = samples.filter((s) => s.score < 30).length
+            // ratio 对静态基线 ratchet（同口径：基线 + 每页容差）：默认态节点与静态扫描同源，
+            // 交互态新增节点（浮层/选中/错误提示）携带真对比度债务时必然突破基线+容差 → 红
+            if (ratio > ratioBaseline(page, theme) + (PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE)) {
+              const ratioTargets = (results.violations.find((v) => v.id === 'color-contrast')?.nodes ?? [])
+                .slice(0, 3)
+                .map((n) => flattenTarget(n.target).at(-1))
+              findings.push(
+                `${name} ${label} [${theme}] axe 比值违规=${ratio} > 基线 ${ratioBaseline(page, theme)}+${PAGE_TOLERANCE[name] ?? CONTRAST_TOLERANCE}（样本：${ratioTargets.join(' | ')}）`,
+              )
+            }
+            if (below60 > 0) findings.push(`${name} ${label} [${theme}] 对比度<60=${below60}（热点：${worst || '无'}）`)
+            if (below45 > 0 || below30 > 0) findings.push(`${name} ${label} [${theme}] <45=${below45} <30=${below30}`)
+            // skipped/exempt 不设闸：无独立基线可对账（rgba/渐变与禁用色示例在静态基线是 ratchet 存量）
+          }
+          // 复位：关浮层、去暗色；Escape 关不掉的浮层靠 reload 兜底（状态污染比时长更贵）
+          await p.keyboard.press('Escape')
+          await p.evaluate(() => document.documentElement.classList.remove('dark'))
+          await waitForStableDom(p)
+          const stuckDialog = await p
+            .locator('[data-oas-modal-portal] [role="dialog"]:visible, .demo-block oas-modal[visible]')
+            .first()
+            .isVisible()
+            .catch(() => false)
+          if (stuckDialog) {
+            await p.reload({ waitUntil: 'networkidle' })
+            await waitForStableDom(p)
+          }
+        }
+        // 台账活性：登记的误报豁免必须在登记页实际命中过（陈旧登记即红，防静默放行其它违规）；
+        // page 作用域之外的页面跳过（豁免是按页登记的，stepper 页不欠 popconfirm 的命中）
+        for (const e of NODE_EXEMPTIONS) {
+          if (!e.page.test(name)) continue
+          // 分片页（chunks>1）：豁免节点所属 demo 若不在本片范围，活性断言不适用——
+          // 由包含它的那一分片负责，避免「本片没扫到该 demo」被误判成陈旧登记。
+          if (chunks > 1 && e.demoMarker) {
+            const owner = await p
+              .locator(e.demoMarker)
+              .first()
+              .evaluate((node) => {
+                const blk = node.closest('.demo-block')
+                return blk ? [...document.querySelectorAll('.demo-block')].indexOf(blk) : -1
+              })
+              .catch(() => -1)
+            if (owner >= 0 && (owner < startDemo || owner >= endDemo)) continue
+          }
+          const hit = [...appliedTargets.keys()].some(
+            (k) => k.startsWith(`${e.rule}::`) && e.target.test(k.split('::').slice(1).join('::')),
+          )
+          if (process.env.INTERACTIVE_DEBUG === '1')
+            console.log(
+              `[debug-liveness] ${name} rule=${e.rule} keys=[${[...appliedTargets.keys()].join(' ; ')}] hit=${hit}`,
+            )
+          expect(hit, `${name}：节点级豁免 ${e.rule} 未实际命中（陈旧登记，须删除或修正）`).toBe(true)
+        }
+        // 去重：同一缺陷随整页每个交互重复上报（扫描域是整页 demos），去重后再判红
+        const uniq = [...new Set(findings)]
+        // findings 全量落盘（覆盖写）：失败断言只带前 12 条，完整清单看文件分诊；
+        // clickFailures 是测量局限台账（手势型 demo 遮挡），只留账不判红；
+        // anchorMisses 硬红（复审 I-3）：锚点是本仓 md 里自己的 id，失配 = demo 删除/改名后
+        // 登记表未同步——软处理会让「深页补充扫描」静默失效，恰是本机制要防的漂移
+        // 落盘到仓库根 test-results/（= playwright outputDir，每次 run 开始清空）：CI 的
+        // upload-artifact 只上传根 test-results/，本台账只用于同次 run 失败后的 artifact
+        // 排查，跨 run 不保留是可接受的生命周期口径
+        mkdirSync(resolve(import.meta.dirname, '../../test-results'), { recursive: true })
+        writeFileSync(
+          resolve(
+            import.meta.dirname,
+            '../../test-results',
+            `interactive-findings.${basename(page, '.html')}.${test.info().project.name}.json`,
+          ),
+          JSON.stringify({ page, count: uniq.length, findings: uniq, clickFailures, anchorMisses }, null, 2),
+        )
+        expect(
+          anchorMisses,
+          `锚点失配 ${anchorMisses.length} 处（EXTRA_ANCHOR_DEMOS 登记的 id 已不存在，请同步登记表）\n${anchorMisses.join('\n')}`,
+        ).toEqual([])
+        expect(uniq, `交互态发现 ${uniq.length} 处（前 12 条）\n${uniq.slice(0, 12).join('\n')}`).toEqual([])
+      })
+    }
   }
 })

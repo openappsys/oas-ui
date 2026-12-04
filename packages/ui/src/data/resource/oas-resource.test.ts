@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+﻿import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASResource, levelResources } from './index.js'
@@ -3020,7 +3020,9 @@ describe('OASResource 行虚拟化（纵向窗口，泳道/负载两区独立）
 
   // 该用例构造 60 资源 × 三年 day 档（1096 列）：行+列虚拟化同时生效，单次渲染/统计较重，
   // 在 CI 并发下贴 5s 默认上限（既有基线同样紧），显式放宽超时避免偶发红
-  it('⑦ 行/列窗口正交：纵向滚动不变列窗口，横向滚动不变行窗口', { timeout: 30000 }, async () => {
+  // 重用例（3 年 day 档 1096 列 × 60 资源）：单跑约 5s，CI 满载 runner 实测 6 倍级慢——
+  // 30s 上限在 run 2147 被顶穿（30589ms 超时），按慢机余量放宽到 90s
+  it('⑦ 行/列窗口正交：纵向滚动不变列窗口，横向滚动不变行窗口', { timeout: 90_000 }, async () => {
     const N = 60
     const resources = Array.from({ length: N }, (_, i) => ({ id: `r${i}`, name: `R${i}` }))
     // 三年 day 档（1096 列）→ 列虚拟化与行虚拟化同时生效
