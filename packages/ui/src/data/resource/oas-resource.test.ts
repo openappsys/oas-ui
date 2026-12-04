@@ -1418,12 +1418,12 @@ describe('OASResource 重叠任务堆叠', () => {
     const track = shadowOf(el).querySelector<HTMLElement>('.lane[data-resource-id="r1"] .track')!
     // 段数=2 → 高度算式 2*barH + 3*gap；段数为内部量，不再以 CSS 变量形式出现。
     // gap 由 :host 声明（恒有值），消费点不挂不可达 fallback
-    expect(track.style.height).toBe('calc(2 * var(--oas-resource-bar-height, 20px) + 3 * var(--oas-resource-lane-gap))')
+    expect(track.style.height).toBe('calc(2 * var(--oas-resource-bar-height, 24px) + 3 * var(--oas-resource-lane-gap))')
     expect(track.style.getPropertyValue('--oas-resource-segments')).toBe('')
     const top0 =
-      'calc(var(--oas-resource-lane-gap) + 0 * (var(--oas-resource-bar-height, 20px) + var(--oas-resource-lane-gap)))'
+      'calc(var(--oas-resource-lane-gap) + 0 * (var(--oas-resource-bar-height, 24px) + var(--oas-resource-lane-gap)))'
     const top1 =
-      'calc(var(--oas-resource-lane-gap) + 1 * (var(--oas-resource-bar-height, 20px) + var(--oas-resource-lane-gap)))'
+      'calc(var(--oas-resource-lane-gap) + 1 * (var(--oas-resource-bar-height, 24px) + var(--oas-resource-lane-gap)))'
     expect(barOf(el, 'x1', 'r1').style.top).toBe(top0)
     expect(barOf(el, 'x2', 'r1').style.top).toBe(top1)
     expect(barOf(el, 'x1', 'r1').style.getPropertyValue('--oas-resource-row')).toBe('')
@@ -1437,7 +1437,7 @@ describe('OASResource 重叠任务堆叠', () => {
     })
     const track2 = shadowOf(el2).querySelector<HTMLElement>('.lane[data-resource-id="r1"] .track')!
     expect(track2.style.height).toBe(
-      'calc(1 * var(--oas-resource-bar-height, 20px) + 2 * var(--oas-resource-lane-gap))',
+      'calc(1 * var(--oas-resource-bar-height, 24px) + 2 * var(--oas-resource-lane-gap))',
     )
     expect(barOf(el2, 'y1', 'r1').style.top).toBe(top0)
     expect(barOf(el2, 'y2', 'r1').style.top).toBe(top0)
@@ -1453,7 +1453,7 @@ describe('OASResource 重叠任务堆叠', () => {
       ]),
     })
     const track = shadowOf(el).querySelector<HTMLElement>('.lane[data-resource-id="r1"] .track')!
-    expect(track.style.height).toBe('calc(3 * var(--oas-resource-bar-height, 20px) + 4 * var(--oas-resource-lane-gap))')
+    expect(track.style.height).toBe('calc(3 * var(--oas-resource-bar-height, 24px) + 4 * var(--oas-resource-lane-gap))')
     const rows = ['a1', 'a2', 'a3'].map((id) => barOf(el, id, 'r1').style.top)
     expect(new Set(rows).size).toBe(3)
     expect(rows[2]).toContain('+ 2 * (')

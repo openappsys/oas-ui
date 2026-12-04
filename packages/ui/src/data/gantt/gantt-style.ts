@@ -592,7 +592,9 @@ svg.links .link {
 svg.links .link-hit {
   pointer-events: stroke;
   stroke: transparent;
-  stroke-width: 12;
+  /* WCAG 2.5.8（审计收口）：连线命中带 12 → 24（透明描边无视觉变化；独立 svg 层
+     pointer-events 精细控制，加宽后仍不遮挡下方条与连线点——真浏览器验证） */
+  stroke-width: 24;
   cursor: pointer;
 }
 svg.links .link-hit.selected + .link {
@@ -651,7 +653,7 @@ svg.links .temp-link {
 .bar {
   position: absolute;
   pointer-events: auto;
-  height: var(--oas-gantt-bar-height, 22px);
+  height: var(--oas-gantt-bar-height, 24px);
   border-radius: var(--oas-radius-sm);
   background: var(--oas-gantt-bar-bg, color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg)));
   cursor: grab;
@@ -794,6 +796,14 @@ svg.links .temp-link {
 .bar.milestone {
   background: transparent;
   overflow: visible;
+}
+/* WCAG 2.5.8（审计收口）：里程碑命中宽 16 → ≥24（:before 横向外扩 4px；菱形视觉不变，
+   相邻行上下无重叠目标，横向扩安全） */
+.bar.milestone::before {
+  content: '';
+  position: absolute;
+  inset-inline: -4px;
+  inset-block: 0;
 }
 .bar.milestone .dia {
   position: absolute;

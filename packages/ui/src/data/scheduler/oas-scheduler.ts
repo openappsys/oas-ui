@@ -122,13 +122,15 @@ const STYLE = `
   position: absolute;
   inset-block-start: 26px;
   inset-inline: 0;
-  height: 20px;
+  /* 层高与跨日条同源（条 24 高）——层为绝对定位覆盖层，条高变化不影响格行高 */
+  height: 24px;
   pointer-events: none;
   z-index: 2;
 }
 .band-span {
   position: absolute;
-  height: 20px;
+  /* WCAG 2.5.8（审计收口）：跨日条命中高 20 → ≥24（绝对定位覆盖层，条高变化不影响格行高） */
+  height: 24px;
   border: 0;
   border-radius: var(--oas-radius-sm);
   background: color-mix(in srgb, var(--chip-color, var(--oas-color-primary)) 22%, var(--oas-color-bg));
@@ -401,6 +403,11 @@ const STYLE = `
   border: none;
   background: transparent;
   padding: 0;
+  /* WCAG 2.5.8（审计收口）：日期钮命中高 18 → ≥24（min-height + 纵向居中，格高 84
+     由 .day 兜底——月视图总高不变，仅格内数字区布局微调） */
+  min-height: 24px;
+  display: flex;
+  align-items: center;
   font-family: inherit;
   font-size: var(--oas-font-size-sm);
   line-height: 1.4;
@@ -438,6 +445,11 @@ const STYLE = `
   font-size: var(--oas-font-size-xs);
   line-height: 1.3;
   padding: 1px var(--oas-space-1);
+  /* WCAG 2.5.8（审计收口）：事件芯片命中高 18 → ≥24（min-height + 纵向居中；代价为
+     格内首屏可见事件数略降，「更多」按钮兜底） */
+  min-height: 24px;
+  display: flex;
+  align-items: center;
   text-align: start;
   cursor: pointer;
   overflow: hidden;
@@ -456,6 +468,10 @@ const STYLE = `
   font-family: inherit;
   font-size: var(--oas-font-size-xs);
   padding: 0 var(--oas-space-1);
+  /* WCAG 2.5.8（审计收口）：更多按钮命中高 16 → ≥24（同芯片收法） */
+  min-height: 24px;
+  display: flex;
+  align-items: center;
   text-align: start;
   cursor: pointer;
 }
@@ -683,7 +699,8 @@ const STYLE = `
 }
 .res-tl-bar {
   position: absolute;
-  height: 16px;
+  /* WCAG 2.5.8（审计收口）：timeline 资源条命中高 16 → ≥24（绝对定位覆盖层） */
+  height: 24px;
   border: 0;
   border-radius: var(--oas-radius-sm);
   background: color-mix(in srgb, var(--chip-color, var(--oas-color-primary)) 22%, var(--oas-color-bg));
