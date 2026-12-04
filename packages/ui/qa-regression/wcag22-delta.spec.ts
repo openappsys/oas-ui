@@ -1,4 +1,4 @@
-// T41 WCAG 2.2 delta 全组件审计回归（SC 2.5.8 / 2.5.7 / 2.4.11）。
+﻿// T41 WCAG 2.2 delta 全组件审计回归（SC 2.5.8 / 2.5.7 / 2.4.11）。
 //
 // 背景：4206 全站探针（187 组件页，穿透 open shadow 量 getBoundingClientRect + 24px 圆
 // 间距例外判定）测得一批 <24×24 交互目标。机械可修的（透明 ::before 热区 / 轨道盒加高负
@@ -951,6 +951,17 @@ const SWEEP_FN = (): string[] => {
     }
   }
   walk(document, 0)
+  // 采集后统一刷新几何：判定与采集之间可能已发生布局变化（字体落定/组件升级/主题样式到位），
+  // 用采集瞬间的尺寸会把已正常渲染的目标误判为小目标（CI 实测：主题 token 晚到时按钮塌成
+  // 36×18，采样命中正常尺寸却按旧尺寸记缺口）。尺寸判定一律以判定时实读为准。
+  for (const t of targets) {
+    const r = t.el.getBoundingClientRect()
+    if (r.width === 0 && r.height === 0) continue
+    t.x = r.x
+    t.y = r.y
+    t.w = r.width
+    t.h = r.height
+  }
   const insideViewport = (x: number, y: number): boolean => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight
   // 命中感知覆盖：F1–F19 修复形态是命中区外扩（::before 透明热区 hit-test 归属宿主元素 /
   // 负 margin 原生 input），视觉 bbox 不变而命中区 ≥24——纯视觉尺寸判定会把已修复目标
@@ -1048,7 +1059,14 @@ const SWEEP_FN = (): string[] => {
     // 有效热区 ≥24（环带全覆盖）或 24px 圆间距例外成立 = 合规不计；
     // 均不成立才进入 ALLOWLIST 比对（防漂移门：清单外新缺口必红）
     if (uncovered > 0 && !spacingException(t)) {
-      offenders.push(`${t.host}|${t.tag}.${t.cls}|${Math.round(t.w)}x${Math.round(t.h)}|uncovered=${uncovered}`)
+      // 诊断尾巴（仅在失败信息里出现）：把计算样式带上，便于区分「真实小目标」与
+      // 「样式/主题未就绪导致的塌缩渲染」（CI 实抓过 36×18 且各项 token 缺失的样本）
+      const cs = getComputedStyle(t.el)
+      const tok = getComputedStyle(document.documentElement).getPropertyValue('--oas-control-height-md').trim()
+      const diag = `text=${(t.el.textContent || '').trim().slice(0, 8)}|h=${cs.height}|lh=${cs.lineHeight}|pad=${cs.padding}|fs=${cs.fontSize}|tok=${tok || '∅'}`
+      offenders.push(
+        `${t.host}|${t.tag}.${t.cls}|${Math.round(box.width)}x${Math.round(box.height)}|uncovered=${uncovered}|${diag}`,
+      )
     }
   }
   return offenders
@@ -1058,6 +1076,16 @@ test.describe('Part 4 · 全站目标尺寸巡检（防漂移门）', () => {
   for (const path of PAGES) {
     test(`target-size sweep: ${path}`, async ({ page }) => {
       await page.goto(path, { waitUntil: 'load' })
+      // 主题设计 token 就绪：docs 主题样式在慢机可能晚于 load 生效，组件此时按无 token 渲染
+      // （按钮塌成内容尺寸，CI 实测 36×18 假缺口）。目标尺寸必须在最终样式下判定。
+      await page
+        .waitForFunction(
+          () => getComputedStyle(document.documentElement).getPropertyValue('--oas-control-height-md').trim() !== '',
+          undefined,
+          { timeout: 10_000 },
+        )
+        .catch(() => {})
+      await page.evaluate(() => document.fonts.ready)
       await settle(page)
       let offenders = await page.evaluate(SWEEP_FN)
       // 布局稳定性守卫：目标尺寸是稳定布局属性，慢机首测可能撞上组件刚挂载/字体刚换行的一帧
