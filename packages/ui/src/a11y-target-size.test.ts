@@ -202,7 +202,7 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
 
   it('oas-sidebar：rail 拖拽把手命中宽 ≥24（splitter 同族交互，6px 视觉零变化）', () => {
     const css = src('layout/sidebar/oas-sidebar.ts')
-    expectRule(css, "[part='rail']::before", ['inset-inline: -9px'], 'sidebar-rail')
+    expectRule(css, "[part='rail']::before", ['inset-inline-start: -21px'], 'sidebar-rail')
   })
 
   it('oas-pagination：xs 档钮高 24 直接达标（密集组例外已不再需要——R15 闭环）', () => {
@@ -229,6 +229,15 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     const tree = src('data/tree/oas-tree.ts')
     // 原生 input 不渲染伪元素——热区挂 label 包裹；13px checkbox + 2×6px 外扩 = 25px ≥24
     expectRule(tree, '.check-wrap::before', ['inset: -6px'], 'tree-check-wrap')
+  })
+
+  it('traffic-lights 间距例外成立 + sidebar rail 定向内扩 24（R12/R16 闭环）', () => {
+    const tl = src('workbench/titlebar/oas-traffic-lights.ts')
+    // 点 12px + gap 13 → 中心距 25 → 相邻 24px 圆不相交 → Spacing 例外成立（同 carousel R11 收法）
+    expect(tl).toMatch(/--oas-traffic-lights-gap:\s*13px/)
+    const sidebar = src('layout/sidebar/oas-sidebar.ts')
+    // rail 6px（右缘 -3px margin 伸出宿主）→ 定向内扩 21px → 宿主内有效命中 24px
+    expectRule(sidebar, "[part='rail']::before", ['inset-inline-start: -21px'], 'sidebar-rail')
   })
 
   it('table 列重排单指针替代（2.5.7 收口）：fine 下 hover 列头显形重排钮、disabled 保持隐身', () => {

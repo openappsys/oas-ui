@@ -538,7 +538,11 @@ aside {
   content: '';
   position: absolute;
   inset-block: 0;
-  inset-inline: -9px;
+  /* WCAG 2.5.8 目标尺寸（审计 R16 收口）：把手 6px（右缘随 -3px margin 伸出宿主）→
+   * 命中区 ≥24 且全部落在宿主盒内真实可达：定向向宿主内侧扩 21px（补偿 3px 伸出，
+   * 21 + 3 宿主内 + 6 把手 = 24 有效命中；外侧贴宿主边缘不扩——RTL 逻辑属性自动镜像） */
+  inset-inline-start: -21px;
+  inset-inline-end: 0;
 }
 [part='rail']::after {
   content: '';

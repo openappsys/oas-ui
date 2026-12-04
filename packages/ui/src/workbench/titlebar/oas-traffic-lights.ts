@@ -30,7 +30,9 @@ const STYLE = `
   --oas-traffic-lights-maximize: #28c840;
   --oas-traffic-lights-symbol: rgba(0, 0, 0, 0.55);
   --oas-traffic-lights-size: 12px;
-  --oas-traffic-lights-gap: 8px;
+  /* WCAG 2.5.8 Spacing 间距例外：点 12px + 中心距 ≥25（gap 13）→ 相邻 24px 圆不相交 →
+     例外成立（原 gap 8 中心距 20，例外不成立且热区相触互覆——审计 R12）。组件级 token 可接管 */
+  --oas-traffic-lights-gap: 13px;
   font-family: inherit;
   /* 整件退出窗口拖动（覆盖圆点间距与 host 内边距，避免缝隙仍是 drag 区）；HC 保留交通灯语义色 */
   -webkit-app-region: no-drag;
@@ -65,7 +67,7 @@ const STYLE = `
   position: relative;
 }
 /* WCAG 2.5.8 目标尺寸（Minimum）：窗口控制圆点 12×12 → 命中区全指针 ≥24×24（::before 透明热区，
-   视觉圆点不变；相邻圆点间距由 --oas-traffic-lights-gap 决定，热区相触时按 DOM 序命中） */
+   视觉圆点不变；gap 13 下相邻热区不再相触，间距例外成立） */
 .dot::before {
   content: '';
   position: absolute;
