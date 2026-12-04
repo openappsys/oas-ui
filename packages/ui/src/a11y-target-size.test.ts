@@ -231,6 +231,17 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     expectRule(tree, '.check-wrap::before', ['inset: -6px'], 'tree-check-wrap')
   })
 
+  it('oas-input-number：步进钮三形态目标尺寸（right 横排 24 / both 32 / right-stacked 显式非达标兼容）', () => {
+    const css = src('form/input-number/oas-input-number.ts')
+    // 默认 right：横排 [-][+] 每钮 24×24（覆盖层高 24）
+    expect(css).toMatch(/\.controls\s*\{[^}]*flex-direction:\s*row/)
+    expect(css).toMatch(/\.controls button\s*\{[^}]*width:\s*24px/)
+    // both：32×控件高（既有）
+    expect(css).toMatch(/\[controls-position='both'\]\) \.controls button\s*\{[^}]*width:\s*32px/)
+    // right-stacked：显式兼容旧视觉（堆叠不达标——文档声明，白名单）
+    expect(css).toMatch(/\[controls-position='right-stacked'\]\) \.controls\s*\{[^}]*flex-direction:\s*column-reverse/)
+  })
+
   it('traffic-lights 间距例外成立 + sidebar rail 定向内扩 24（闭环）', () => {
     const tl = src('workbench/titlebar/oas-traffic-lights.ts')
     // 点 12px + gap 13 → 中心距 25 → 相邻 24px 圆不相交 → Spacing 例外成立（同 carousel 收法）

@@ -201,7 +201,7 @@
     },
     {
       "name": "--oas-input-number-controls-pad",
-      "default": "28px"
+      "default": "54px"
     },
     {
       "name": "--oas-button-group-radius",

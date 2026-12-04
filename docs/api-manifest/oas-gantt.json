@@ -516,7 +516,7 @@
     },
     {
       "name": "--oas-gantt-bar-height",
-      "default": "22px"
+      "default": "24px"
     },
     {
       "name": "--oas-gantt-bar-bg",

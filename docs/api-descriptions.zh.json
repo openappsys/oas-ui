@@ -2324,7 +2324,7 @@
       "step": "步长",
       "value": "当前值（受控）",
       "controls": "步进按钮显隐（缺省显示；`controls=\"false\"` 隐藏，键盘 ↑↓ 仍可步进）",
-      "controls-position": "按钮位置：`right`（默认，右侧上下箭头）/ `both`（两侧 −/+，触屏计数器形态）",
+      "controls-position": "按钮布局：`right`（默认，右侧横排 [-] [+] 两个 24×24 钮，满足 WCAG 2.5.8）/ `both`（两侧 −/+ 大按钮，满足 2.5.8）/ `right-stacked`（右侧上下箭头旧视觉，不满足 2.5.8——兼容选项，文档声明）",
       "format": "Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随宿主 locale",
       "grouping": "千分位分组显示（解析时自动剥离分组符）",
       "size": "尺寸档位 `sm` / `md`（默认）/ `lg`：控高与字号联动",

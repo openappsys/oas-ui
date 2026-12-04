@@ -100,7 +100,7 @@ input {
   height: var(--oas-input-number-height);
   padding-inline-start: var(--oas-space-3);
   /* 右侧叠加区让位：步进钮区（right 形态：4 右偏移 + 20 宽 + 4 间隙 = 28，历史变量可覆盖） */
-  padding-inline-end: var(--oas-input-number-controls-pad, 28px);
+  padding-inline-end: var(--oas-input-number-controls-pad, 54px);
   border: 1px solid var(--oas-color-border);
   /* compact/button-group 圆角合并协议：--oas-button-group-radius 优先，独立使用回落自身圆角 */
   border-radius: var(--oas-button-group-radius, var(--oas-radius-md));
@@ -256,16 +256,16 @@ input[data-scrubbing] {
 }
 /* input 右侧按叠加元素集合让位（与 oas-input 的 [clearable]/[suffix-text] 让位协议同构） */
 :host([clearable]) input {
-  padding-inline-end: calc(var(--oas-input-number-controls-pad, 28px) + 16px + var(--oas-space-1));
+  padding-inline-end: calc(var(--oas-input-number-controls-pad, 54px) + 16px + var(--oas-space-1));
 }
 :host([suffix-text]) input,
 :host([data-slot-suffix]) input {
-  padding-inline-end: calc(var(--oas-input-number-controls-pad, 28px) + 24px + var(--oas-space-1));
+  padding-inline-end: calc(var(--oas-input-number-controls-pad, 54px) + 24px + var(--oas-space-1));
 }
 :host([clearable][suffix-text]) input,
 :host([clearable][data-slot-suffix]) input {
   padding-inline-end: calc(
-    var(--oas-input-number-controls-pad, 28px) + 16px + var(--oas-space-1) + 24px + var(--oas-space-1)
+    var(--oas-input-number-controls-pad, 54px) + 16px + var(--oas-space-1) + 24px + var(--oas-space-1)
   );
 }
 
@@ -307,13 +307,15 @@ input[data-scrubbing] {
   display: none;
 }
 
-/* ---- 步进按钮（默认 right 形态：右侧上下箭头覆盖层） ---- */
+/* ---- 步进按钮（默认 right 形态：右侧横排 [-] [+]，WCAG 2.5.8 达标：每钮 24×24） ---- */
 .controls {
   position: absolute;
   inset-inline-end: 4px;
   inset-block: 4px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 2px;
   z-index: 1;
 }
 .controls button {
@@ -322,8 +324,8 @@ input[data-scrubbing] {
   background: transparent;
   cursor: pointer;
   padding: 0;
-  flex: 1;
-  width: 20px;
+  flex: none;
+  width: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -346,6 +348,19 @@ input[data-scrubbing] {
 .controls svg {
   width: 8px;
   height: 8px;
+}
+/* ---- right-stacked 形态：右侧上下箭头（2.1 及更早视觉）——显式兼容选项，不满足
+   WCAG 2.5.8（堆叠两钮纵向共享控件高、每钮物理上限 16px），文档声明白名单 ---- */
+:host([controls-position='right-stacked']) .controls {
+  flex-direction: column-reverse;
+  gap: 0;
+}
+:host([controls-position='right-stacked']) .controls button {
+  flex: 1;
+  width: 20px;
+}
+:host([controls-position='right-stacked']) input {
+  padding-inline-end: 28px;
 }
 /* both 形态下图标放大一号（+/- 语义比箭头更需要可读性） */
 .controls .icon-sign {
@@ -371,7 +386,6 @@ input[data-scrubbing] {
   border-radius: 0;
 }
 :host([controls-position='both']) [part='down'] {
-  order: -1;
   border-radius: var(--oas-button-group-radius, var(--oas-radius-md)) 0 0
     var(--oas-button-group-radius, var(--oas-radius-md));
 }
@@ -387,7 +401,6 @@ input[data-scrubbing] {
   padding-inline-start: calc(32px + var(--oas-space-2) + var(--oas-space-8, 40px));
 }
 :host([controls-position='both']) [part='up'] {
-  order: 1;
   border-radius: 0 var(--oas-button-group-radius, var(--oas-radius-md))
     var(--oas-button-group-radius, var(--oas-radius-md)) 0;
 }
@@ -601,13 +614,13 @@ export class OASInputNumber extends OASFormElement {
           </button>
         </span>
         <span class="controls" part="controls">
-          <button part="up" type="button">
-            <svg class="icon-chevron" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 5.5 L4 2.5 L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <svg class="icon-sign" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 4 H7 M4 1 V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </button>
           <button part="down" type="button">
             <svg class="icon-chevron" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.5 L4 5.5 L7 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <svg class="icon-sign" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 4 H7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+          <button part="up" type="button">
+            <svg class="icon-chevron" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 5.5 L4 2.5 L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="icon-sign" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 4 H7 M4 1 V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
           </button>
         </span>
       </span>

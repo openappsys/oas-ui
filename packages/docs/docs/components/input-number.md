@@ -46,11 +46,13 @@ description: "数字输入组件：内层为文本输入 + 数字键盘（inputm
   <oas-input-number value="5" controls="false" placeholder="隐藏步进钮（键盘 ↑↓ 仍可步进）" style="width: 220px"></oas-input-number>
   <oas-input-number value="5" style="width: 160px"></oas-input-number>
   <oas-input-number value="5" controls-position="both" style="width: 200px"></oas-input-number>
+  <oas-input-number value="5" controls-position="right-stacked" style="width: 200px"></oas-input-number>
 </DemoBlock>
 
 - `controls` 默认显示步进按钮；`controls="false"` 隐藏（键盘 ↑↓ 步进仍然可用）
-- `controls-position="right"`（默认）：输入框右侧上下箭头
-- `controls-position="both"`：两侧 `- / +` 大按钮，触屏计数器场景更友好
+- `controls-position="right"`（默认）：右侧横排 `[-] [+]` 两个 24×24 按钮——满足 WCAG 2.5.8 目标尺寸
+- `controls-position="both"`：两侧 `- / +` 大按钮（32×控件高），触屏计数器场景更友好——满足 WCAG 2.5.8
+- `controls-position="right-stacked"`：右侧上下箭头（旧版视觉，兼容存量宿主）——**不满足 WCAG 2.5.8**（堆叠两钮纵向共享控件高、命中物理上限 16px）；新项目建议使用默认形态，无障碍合规由宿主按需承担
 
 按住步进按钮 800ms 后进入连击：每 100ms 自动步进一次，松手即停（内置行为，无需配置）。
 
@@ -336,7 +338,7 @@ onMounted(() => {
 | `autofocus` | 挂载后聚焦内层输入（原生 autofocus 不穿透 shadow） | `boolean` | — |
 | `clearable` | 有值时显示清除按钮（一键回空值态） | `boolean` | — |
 | `controls` | 步进按钮显隐（缺省显示；`controls="false"` 隐藏，键盘 ↑↓ 仍可步进） | — | — |
-| `controls-position` | 按钮位置：`right`（默认，右侧上下箭头）/ `both`（两侧 −/+，触屏计数器形态） | — | — |
+| `controls-position` | 按钮布局：`right`（默认，右侧横排 [-] [+] 两个 24×24 钮，满足 WCAG 2.5.8）/ `both`（两侧 −/+ 大按钮，满足 2.5.8）/ `right-stacked`（右侧上下箭头旧视觉，不满足 2.5.8——兼容选项，文档声明） | — | — |
 | `decimal-separator` | 小数点字符（显示与键入解析用；缺省 locale 感知，提交值仍规范数字串） | `string` | — |
 | `disabled` | 禁用 | `boolean` | — |
 | `format` | Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随宿主 locale | `string` | — |
@@ -393,6 +395,6 @@ onMounted(() => {
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-button-group-radius` | `var(--oas-radius-md)` |
-| `--oas-input-number-controls-pad` | `28px` |
+| `--oas-input-number-controls-pad` | `54px` |
 | `--oas-input-number-font` | `var(--oas-font-size-md)` |
 | `--oas-input-number-height` | `var(--oas-control-height-md)` |
