@@ -1063,7 +1063,10 @@ const SWEEP_FN = (): string[] => {
       // 「样式/主题未就绪导致的塌缩渲染」（CI 实抓过 36×18 且各项 token 缺失的样本）
       const cs = getComputedStyle(t.el)
       const tok = getComputedStyle(document.documentElement).getPropertyValue('--oas-control-height-md').trim()
-      const diag = `text=${(t.el.textContent || '').trim().slice(0, 8)}|h=${cs.height}|lh=${cs.lineHeight}|pad=${cs.padding}|fs=${cs.fontSize}|tok=${tok || '∅'}`
+      const root = t.el.getRootNode()
+      const hostEl = root instanceof ShadowRoot ? root.host : null
+      const demo = hostEl?.closest('.demo-block')?.querySelector('h3')?.textContent?.trim() ?? ''
+      const diag = `demo=${demo.slice(0, 20)}|h=${cs.height}|lh=${cs.lineHeight}|pad=${cs.padding}|fs=${cs.fontSize}|tok=${tok || '∅'}`
       offenders.push(
         `${t.host}|${t.tag}.${t.cls}|${Math.round(box.width)}x${Math.round(box.height)}|uncovered=${uncovered}|${diag}`,
       )
