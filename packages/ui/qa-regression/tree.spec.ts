@@ -376,12 +376,6 @@ test('tree motion 开关：容器挂 motion 类、展开入场/收起离场行�
   })
   expect(cls).toBe(true)
   // 展开分组 1：子行入场钩子（oas-row-enter）出现
-  const countEnter = () =>
-    page.evaluate(() => {
-      const tree = document.querySelector('#tree-motion')!
-      return [...tree.shadowRoot!.querySelectorAll('[part="row"]')].filter((r) => r.classList.contains('oas-row-enter'))
-        .length
-    })
   const countRows = () =>
     page.evaluate(() => {
       const tree = document.querySelector('#tree-motion')!
@@ -394,19 +388,19 @@ test('tree motion 开关：容器挂 motion 类、展开入场/收起离场行�
         .length
     })
   await page.locator('#tree-motion [part="toggle"]').first().click()
-  // 满负载下 motion 类挂载晚于固定 60ms（Firefox 全量并发实抓）——轮询替代固定等待
-  await page.waitForFunction(
+  // 满负载下 motion 类挂载晚于固定 60ms（Firefox 全量并发实抓）——轮询替代固定等待。
+  // 谓词直接返回计数值：waitForFunction 与后续 evaluate 之间动画可能已播完（CI 满载 rAF
+  // 跳变实抓：轮询看到 ≥2、紧接着取值已落库清零），取值必须与判定同帧完成。
+  const enterPeakHandle = await page.waitForFunction(
     () => {
       const tree = document.querySelector('#tree-motion')!
-      return (
-        [...tree.shadowRoot!.querySelectorAll('[part="row"]')].filter((r) => r.classList.contains('oas-row-enter'))
-          .length >= 2
-      )
+      return [...tree.shadowRoot!.querySelectorAll('[part="row"]')].filter((r) => r.classList.contains('oas-row-enter'))
+        .length
     },
     null,
     { timeout: 15000 },
   )
-  expect(await countEnter()).toBeGreaterThanOrEqual(2)
+  expect(await enterPeakHandle.jsonValue(), '判定与取值同帧：峰值在场即过').toBeGreaterThanOrEqual(2)
   // 期望行数由 demo 数据现算：顶层节点全部可见 + 刚展开的顶层组 g1 的直接子级数
   // （更深子级默认收起）——数据驱动，与视口/字体度量无关。
   const expectedRows = await page.evaluate(() => {
@@ -417,18 +411,17 @@ test('tree motion 开关：容器挂 motion 类、展开入场/收起离场行�
   expect(await countRows(), '顶层行 + 已展开组 g1 的直接子级行').toBe(expectedRows)
   // 收起分组 1：先离场（行仍在 + oas-row-leave），动画后再移除
   await page.locator('#tree-motion [part="toggle"]').first().click()
-  await page.waitForFunction(
+  // 同入场口径：峰值计数在轮询内同帧捕获（离场动画在 CI 满载下可能一帧内播完）
+  const leavePeakHandle = await page.waitForFunction(
     () => {
       const tree = document.querySelector('#tree-motion')!
-      return (
-        [...tree.shadowRoot!.querySelectorAll('[part="row"]')].filter((r) => r.classList.contains('oas-row-leave'))
-          .length >= 2
-      )
+      return [...tree.shadowRoot!.querySelectorAll('[part="row"]')].filter((r) => r.classList.contains('oas-row-leave'))
+        .length
     },
     null,
     { timeout: 15000 },
   )
-  expect(await countLeave()).toBeGreaterThanOrEqual(2)
+  expect(await leavePeakHandle.jsonValue(), '判定与取值同帧：峰值在场即过').toBeGreaterThanOrEqual(2)
   // 离场动画结束后落库：轮询等行数收敛（不赌固定毫秒，满负载下动画更慢）
   await page.waitForFunction(
     () => {
