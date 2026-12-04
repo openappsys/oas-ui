@@ -62,21 +62,6 @@
       "reason": "条码默认可扫色（可扫性优先于主题一致性，dark 下同样要求深浅对比，可被 --oas-barcode-* 覆盖）"
     },
     {
-      "file": "packages/ui/src/data/carousel/oas-carousel.ts",
-      "line": 155,
-      "reason": "轮播点局部 token 的默认值（可被 --oas-carousel-dot-* 覆盖，非写死主题色）"
-    },
-    {
-      "file": "packages/ui/src/data/carousel/oas-carousel.ts",
-      "line": 164,
-      "reason": "轮播点局部 token 的默认值（可被 --oas-carousel-dot-* 覆盖，非写死主题色）"
-    },
-    {
-      "file": "packages/ui/src/data/carousel/oas-carousel.ts",
-      "line": 171,
-      "reason": "轮播点局部 token 的默认值（可被 --oas-carousel-dot-* 覆盖，非写死主题色）"
-    },
-    {
       "file": "packages/ui/src/data/log/oas-log.ts",
       "line": 108,
       "reason": "ANSI 转 CSS 色值的格式化输出（组件本职：把终端颜色序列渲染成色值串）"
@@ -422,16 +407,6 @@
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
-      "file": "packages/ui/src/form/slider/oas-slider.ts",
-      "line": 1329,
-      "reason": "色相/明度滑轨渐变（光谱空间固有端点，非设计 token 配色）"
-    },
-    {
-      "file": "packages/ui/src/form/slider/oas-slider.ts",
-      "line": 1333,
-      "reason": "色相/明度滑轨渐变（光谱空间固有端点，非设计 token 配色）"
-    },
-    {
       "file": "packages/ui/src/form/switch/oas-switch.ts",
       "line": 36,
       "reason": "on-color 对比度计算的明暗基色（WCAG 相对亮度算法基准），语义固定非样式文本"
@@ -462,63 +437,88 @@
       "reason": "滚动区边缘阴影渐变的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {
+      "file": "packages/ui/src/data/carousel/oas-carousel.ts",
+      "snippet": "rgba(255, 255, 255, 0.5)",
+      "reason": "轮播点局部 token 的默认值（可被 --oas-carousel-dot-* 覆盖，非写死主题色）"
+    },
+    {
+      "file": "packages/ui/src/data/carousel/oas-carousel.ts",
+      "snippet": "var(--oas-carousel-dot-active-bg, #ffffff)",
+      "reason": "轮播点局部 token 的默认值（可被 --oas-carousel-dot-* 覆盖，非写死主题色）"
+    },
+    {
+      "file": "packages/ui/src/data/carousel/oas-carousel.ts",
+      "snippet": "var(--oas-carousel-dot-active-bg, #ffffff)",
+      "reason": "轮播点局部 token 的默认值（可被 --oas-carousel-dot-* 覆盖，非写死主题色）"
+    },
+    {
+      "file": "packages/ui/src/form/slider/oas-slider.ts",
+      "snippet": "#ff0000, #ffff00, #00ff00",
+      "reason": "色相/明度滑轨渐变（光谱空间固有端点，非设计 token 配色）"
+    },
+    {
+      "file": "packages/ui/src/form/slider/oas-slider.ts",
+      "snippet": "#000000, #ffffff",
+      "reason": "色相/明度滑轨渐变（光谱空间固有端点，非设计 token 配色）"
+    },
+    {
       "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 114,
+      "snippet": "box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);",
       "reason": "侧边栏浮出阴影的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {
       "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 127,
+      "snippet": "box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);",
       "reason": "侧边栏浮出阴影的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {
       "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 193,
-      "reason": "侧边徽标文字局部 token 的默认值（可被 --oas-sidebar-badge-color 覆盖）"
-    },
-    {
-      "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 583,
+      "snippet": "box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);",
       "reason": "侧边栏浮出阴影的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {
       "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 587,
-      "reason": "侧边栏浮出阴影的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
-    },
-    {
-      "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 609,
-      "reason": "侧边栏浮出阴影的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
-    },
-    {
-      "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
-      "line": 622,
+      "snippet": "box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);",
       "reason": "侧边栏浮出阴影的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {
       "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
-      "line": 28,
+      "snippet": "var(--oas-traffic-lights-symbol, rgba(0, 0, 0, 0.55))",
+      "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
+    },
+    {
+      "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
+      "snippet": "color: var(--oas-sidebar-badge-color, #fff);",
+      "reason": "侧边栏局部 token 默认值 / 浮出阴影语义色（无对应全局 token，属组件自有几何）"
+    },
+    {
+      "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
+      "snippet": "box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);",
+      "reason": "侧边栏局部 token 默认值 / 浮出阴影语义色（无对应全局 token，属组件自有几何）"
+    },
+    {
+      "file": "packages/ui/src/layout/sidebar/oas-sidebar.ts",
+      "snippet": "box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);",
+      "reason": "侧边栏局部 token 默认值 / 浮出阴影语义色（无对应全局 token，属组件自有几何）"
+    },
+    {
+      "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
+      "snippet": "--oas-traffic-lights-close: #ff5f57;",
       "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
-      "line": 29,
+      "snippet": "--oas-traffic-lights-minimize: #febc2e;",
       "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
-      "line": 30,
+      "snippet": "--oas-traffic-lights-maximize: #28c840;",
       "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
-      "line": 31,
-      "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
-    },
-    {
-      "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
-      "line": 78,
+      "snippet": "--oas-traffic-lights-symbol: rgba(0, 0, 0, 0.55);",
       "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
     }
   ]

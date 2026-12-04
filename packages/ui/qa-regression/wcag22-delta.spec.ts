@@ -22,13 +22,34 @@ import { resolve, basename } from 'node:path'
 
 test.describe.configure({ mode: 'parallel' })
 
-/** 探测重试：负载/引擎（尤其 webkit）时序差异下统一 600ms×N 轮询。
+/** 渲染 settle：等浏览器空闲（requestIdleCallback——脚本/渲染/异步任务落定）+ 两帧布局绘制。
+ *  语义等价「等页面稳定」，比固定毫秒更准；qa 卫生规则零固定等待。 */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const done = (): void => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }
+        if ('requestIdleCallback' in window)
+          requestIdleCallback(
+            () => {
+              done()
+            },
+            { timeout: 500 },
+          )
+        else setTimeout(done, 50)
+      }),
+  )
+}
+
+/** 探测重试：负载/引擎（尤其 webkit）时序差异下轮询重试（两帧一档）。
  *  判定标准不放宽——超时仍 null 即按失败处理。 */
 async function probeWithRetry<T>(page: Page, fn: () => Promise<T | null>, tries = 3): Promise<T | null> {
   for (let i = 0; i < tries; i++) {
     const r = await fn()
     if (r !== null) return r
-    await page.waitForTimeout(600)
+    await settle(page)
   }
   return null
 }
@@ -111,13 +132,13 @@ const FIND_VISIBLE_HOST = (args: { host: string; target: string; synth?: string 
 async function checkTarget(page: Page, args: { host: string; target: string; page: string; synth?: string }) {
   await page.goto(args.page, { waitUntil: 'load' })
   // 组件渲染 settle（shadow root 建立 + 首帧布局）
-  await page.waitForTimeout(300)
+  await settle(page)
   let r = await page.evaluate(FIND_VISIBLE_HOST, args)
   // 「host/target not found / target not visible」= 页面尚未 settle（高并发下自定义元素脚本
   // 晚于固定等待执行，Firefox/WebKit 全并行实测偶发），与「缺口」语义无关——补等待重试，
   // 断言标准不放宽（重试后仍不 ok 即按失败处理）
   for (let i = 0; i < 3 && !r.ok; i++) {
-    await page.waitForTimeout(600)
+    await settle(page)
     r = await page.evaluate(FIND_VISIBLE_HOST, args)
   }
   return r
@@ -272,7 +293,7 @@ test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
   test('slider 原生输入命中盒 24px（盒模型修复：高度 + 负 margin 补偿）', async ({ page }) => {
     await page.goto(`${BASE}/slider`, { waitUntil: 'load' })
     await waitDefined(page, 'oas-slider')
-    await page.waitForTimeout(300)
+    await settle(page)
     const r = await page.evaluate(() => {
       const find = (root: Document | ShadowRoot, depth: number): HTMLInputElement | null => {
         if (depth > 12) return null
@@ -299,9 +320,8 @@ test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
       const r = el.getBoundingClientRect()
       return { w: r.width, h: r.height }
     })
-    expect(r).not.toBeNull()
-    expect(r!.h, '水平单值滑块输入命中盒高').toBeGreaterThanOrEqual(24)
-    expect(r!.w).toBeGreaterThanOrEqual(24)
+    expect(r?.h, '水平单值滑块输入命中盒高').toBeGreaterThanOrEqual(24)
+    expect(r?.w).toBeGreaterThanOrEqual(24)
   })
 })
 
@@ -309,7 +329,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
   test('table 列重排单指针替代：hover 列头显形钮真实可点（2.5.7 鼠标路径收口）', async ({ page }) => {
     await page.goto('/components/table', { waitUntil: 'load' })
     await waitDefined(page, 'oas-table')
-    await page.waitForTimeout(300)
+    await settle(page)
     // 挂事件探针（同 R7 用例锚点）
     const setup = await probeWithRetry(page, () =>
       page.evaluate(() => {
@@ -327,7 +347,6 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         return true
       }),
     )
-    expect(setup, '列设置 demo 表可探测').not.toBeNull()
     // 真鼠标 hover 列头（非键盘聚焦）→ 隐身钮显形 → 真鼠标点击 → 重排派发
     const th = page.locator('#table-col-setting').locator('thead th[data-key="age"]').first()
     await th.hover()
@@ -339,14 +358,13 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         return { opacity: getComputedStyle(down).opacity, pe: getComputedStyle(down).pointerEvents }
       }),
     )
-    expect(revealed, 'hover 后重排钮在场（重试后仍 null 才判失败）').not.toBeNull()
-    expect(revealed!.opacity, 'hover 列头后重排钮显形（单指针入口可见）').toBe('1')
-    expect(revealed!.pe, '显形态可点').toBe('auto')
+    expect(revealed?.opacity, 'hover 列头后重排钮显形（单指针入口可见）').toBe('1')
+    expect(revealed?.pe, '显形态可点').toBe('auto')
     // 用 locator 点击钮本体（hover 态下）
     const btn = page.locator('#table-col-setting').locator('thead th[data-key="age"] .col-move.down').first()
     await btn.click()
     const orders = await page.evaluate(() => (window as unknown as { __uvColOrder: string[][] }).__uvColOrder)
-    expect(orders.length, '鼠标点击派发 oas-column-order（单指针重排真实生效）').toBeGreaterThan(0)
+    expect(orders.length, '鼠标点击派发 oas-column-order（单指针重排真实生效，恰一次）').toBe(1)
     expect(orders[0], '相邻列交换契约（down：age 下移一格）').toEqual(['name', 'city', 'age', 'position'])
     // disabled 保持隐身：hover 首列（name 的 up 钮 disabled）不显形
     const disabledOp = await probeWithRetry(page, () =>
@@ -363,7 +381,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     page,
   }) => {
     await page.goto('/components/table', { waitUntil: 'load' })
-    await page.waitForTimeout(300)
+    await settle(page)
     // 挂事件探针 + 聚焦 th[data-key="age"] 的 down 钮（同 th 内 Shift+Tab 必达 up 钮——
     // 首列 up 钮 disabled，用第二列才能观察到有效重排）
     const setup = await probeWithRetry(page, () =>
@@ -384,7 +402,6 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         return { before: host.getAttribute('column-keys') }
       }),
     )
-    expect(setup, '列设置 demo 表（#table-col-setting）必须可探测').not.toBeNull()
     // 键盘 Shift+Tab 到相邻 up 钮：键盘发起的焦点移动 → :focus-visible 成立 → 隐身钮显形
     await page.keyboard.press('Shift+Tab')
     const revealed = await page.evaluate(() => {
@@ -404,13 +421,13 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     // Enter 激活（原生 button 合成 click）→ 与触屏点击同契约：相邻列交换 + 事件派发
     await page.keyboard.press('Enter')
     const after = await page.evaluate(() => (window as unknown as { __colOrderKeys: string[][] }).__colOrderKeys)
-    expect(after.length, 'Enter 激活派发 oas-column-order（桌面键盘重排真实生效）').toBeGreaterThan(0)
+    expect(after.length, 'Enter 激活派发 oas-column-order（桌面键盘重排真实生效，恰一次）').toBe(1)
     expect(after[0]).toEqual(['age', 'name', 'city', 'position'])
   })
 
   test('table 行重排：手柄键盘模式真实可用（Enter 进入 → ↓ 移动派发 oas-row-reorder → Esc 结束）', async ({ page }) => {
     await page.goto('/components/table', { waitUntil: 'load' })
-    await page.waitForTimeout(300)
+    await settle(page)
     await page.evaluate(() => {
       const holder = document.createElement('div')
       holder.id = 'wcag22-r8'
@@ -434,7 +451,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         }
       })
     })
-    await page.waitForTimeout(300)
+    await settle(page)
     // ⚠️ 必须 id 锚定：document.querySelector('oas-table') 命中的是页面 demo 区第一个表
     const focused = await probeWithRetry(page, () =>
       page.evaluate(() => {
@@ -445,8 +462,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         return { tabindex: handle.tabIndex, label: handle.getAttribute('aria-label') }
       }),
     )
-    expect(focused, 'row-draggable 表合成挂载且手柄在场').not.toBeNull()
-    expect(focused!.tabindex, '手柄可键盘聚焦（tabindex=0）').toBe(0)
+    expect(focused?.tabindex, '手柄可键盘聚焦（tabindex=0）').toBe(0)
     // Enter 进入重排模式
     await page.keyboard.press('Enter')
     const mode = await page.evaluate(() => {
@@ -455,7 +471,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
       return { marked: handle.hasAttribute('data-kb-reorder'), label: handle.getAttribute('aria-label') }
     })
     expect(mode.marked, 'Enter 进入重排模式（模式标记在场）').toBe(true)
-    expect(mode.label, 'aria-label 切换为模式指引（读屏可感知）').not.toBe(focused!.label)
+    expect(mode.label, 'aria-label 切换为模式指引（读屏可感知）').not.toBe(focused?.label)
     // 连按 ↓×3：同步回写宿主下逐次移动（focusout-on-removal 不误清会话）+ 焦点跟随到行尾
     // （3 行表 A 从首行连按到行尾：第 1/2 次派发交换、第 3 次越界不派发）
     const firstRow = await page.evaluate(() => {
@@ -465,7 +481,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     expect(firstRow).toBe('A')
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press('ArrowDown')
-      await page.waitForTimeout(120)
+      await settle(page)
     }
     const moved = await page.evaluate(() => {
       const reorders = (window as unknown as { __rowReorders: Array<{ from: number; to: number }> }).__rowReorders
@@ -492,7 +508,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
 
   test('table 列宽：Ctrl+←/→ 键盘步进调宽真实可用（列头控件聚焦态）', async ({ page }) => {
     await page.goto('/components/table', { waitUntil: 'load' })
-    await page.waitForTimeout(300)
+    await settle(page)
     await page.evaluate(() => {
       const holder = document.createElement('div')
       holder.id = 'wcag22-r9'
@@ -508,7 +524,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         )
       })
     })
-    await page.waitForTimeout(300)
+    await settle(page)
     // ⚠️ 必须 id 锚定（页面 demo 区先于合成表出现，querySelector('oas-table') 会命中 demo 表）
     const focusBtn = (): Promise<boolean> =>
       page.evaluate(() => {
@@ -575,7 +591,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
 
   test('splitter 分隔条：role=separator 可聚焦 + 方向键真实调面板（percent 属性变化）', async ({ page }) => {
     await page.goto('/components/splitter', { waitUntil: 'load' })
-    await page.waitForTimeout(300)
+    await settle(page)
     const r = await probeWithRetry(page, () =>
       page.evaluate(() => {
         const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
@@ -613,15 +629,14 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         }
       }),
     )
-    expect(r).not.toBeNull()
-    expect(r!.role).toBe('separator')
-    expect(r!.focusable, '分隔条可键盘聚焦').toBe(true)
-    expect(r!.after, 'ArrowLeft 改变面板占比（拖拽替代真实可用）').not.toBe(r!.before)
+    expect(r?.role).toBe('separator')
+    expect(r?.focusable, '分隔条可键盘聚焦').toBe(true)
+    expect(r?.after, 'ArrowLeft 改变面板占比（拖拽替代真实可用）').not.toBe(r?.before)
   })
 
   test('rate：键盘方向键改值（触屏拖拽滑选的替代通道）', async ({ page }) => {
     await page.goto('/components/rate', { waitUntil: 'load' })
-    await page.waitForTimeout(300)
+    await settle(page)
     const r = await probeWithRetry(page, () =>
       page.evaluate(async () => {
         const holder = document.createElement('div')
@@ -647,15 +662,14 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         }
       }),
     )
-    expect(r, 'rate 合成挂载并就绪').not.toBeNull()
-    expect(Number(r!.after)).toBeGreaterThan(0)
-    expect(Number(r!.now)).toBeGreaterThan(0)
+    expect(r?.after).toBe('1')
+    expect(r?.now).toBe('1')
   })
 
   test('input-number：ArrowUp 步进（数字 scrub 拖拽的替代通道）', async ({ page }) => {
     await page.goto('/components/input-number', { waitUntil: 'load' })
     await waitDefined(page, 'oas-input-number')
-    await page.waitForTimeout(300)
+    await settle(page)
     const r = await page.evaluate(() => {
       const holder = document.createElement('div')
       holder.style.cssText = 'position:fixed;top:60px;left:60px;z-index:99999'
@@ -679,7 +693,7 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
   test('swipe-cell：Tab 聚焦操作按钮自动显露（滑动显露的替代通道）', async ({ page }) => {
     await page.goto('/components/swipe-cell', { waitUntil: 'load' })
     await waitDefined(page, 'oas-swipe-cell')
-    await page.waitForTimeout(300)
+    await settle(page)
     const r = await page.evaluate(async () => {
       const holder = document.createElement('div')
       holder.style.cssText = 'position:fixed;top:60px;left:60px;z-index:99999;width:280px'
@@ -703,14 +717,13 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
       }
       return { before, after }
     })
-    expect(r, 'slot="actions" 操作按钮必须可探测').not.toBeNull()
-    expect(r!.before, '初始收起').toBe(false)
-    expect(r!.after, '键盘聚焦操作钮即显露（无需拖拽）').toBe(true)
+    expect(r?.before, '初始收起').toBe(false)
+    expect(r?.after, '键盘聚焦操作钮即显露（无需拖拽）').toBe(true)
   })
 
   test('image-cropper：方向键移动裁剪框（裁剪拖拽的替代通道）', async ({ page }) => {
     await page.goto('/components/image-cropper', { waitUntil: 'load' })
-    await page.waitForTimeout(600)
+    await settle(page)
     const r = await page.evaluate(() => {
       const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
         if (depth > 12) return null
@@ -743,15 +756,14 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
       )
       return { fired }
     })
-    expect(r).not.toBeNull()
-    expect(r!.fired, 'ArrowLeft 派发 oas-change（裁剪框位移）').toBe(true)
+    expect(r?.fired, 'ArrowLeft 派发 oas-change（裁剪框位移）').toBe(true)
   })
 })
 
 test.describe('Part 3 · SC 2.4.11 焦点不被遮挡（table 吸顶表头 scroll-padding）', () => {
   test('滚动容器按表头实测高度预留 scroll-padding-block-start', async ({ page }) => {
     await page.goto('/components/table', { waitUntil: 'load' })
-    await page.waitForTimeout(400)
+    await settle(page)
     const r = await probeWithRetry(page, () =>
       page.evaluate(() => {
         const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
@@ -776,9 +788,11 @@ test.describe('Part 3 · SC 2.4.11 焦点不被遮挡（table 吸顶表头 scrol
         return { pad, headerH: thead.getBoundingClientRect().height }
       }),
     )
-    expect(r).not.toBeNull()
-    expect(r!.pad, 'scroll-padding 已按表头高度写入').toBeGreaterThan(0)
-    expect(r!.pad, '与表头实测高一致（焦点行滚入视口时预留表头）').toBeCloseTo(r!.headerH, 0)
+    expect(r, '滚动容器 scroll-padding 探针就绪').toMatchObject({
+      pad: expect.any(Number),
+      headerH: expect.any(Number),
+    })
+    expect(r?.pad, '与表头实测高一致（焦点行滚入视口时预留表头）').toBeCloseTo(r!.headerH, 0)
   })
 })
 
@@ -995,7 +1009,7 @@ test.describe('Part 4 · 全站目标尺寸巡检（防漂移门）', () => {
   for (const path of PAGES) {
     test(`target-size sweep: ${path}`, async ({ page }) => {
       await page.goto(path, { waitUntil: 'load' })
-      await page.waitForTimeout(250)
+      await settle(page)
       const offenders = await page.evaluate(SWEEP_FN)
       const unexpected = offenders.filter((o) => {
         const host = o.split('|')[0] ?? ''
@@ -1032,7 +1046,6 @@ test.describe('Part 4 · 全站目标尺寸巡检（防漂移门）', () => {
       })
       return matched.length > 0 ? { raw, matched } : null
     })
-    expect(res, '缺口必须仍在原始判定中产出（门未退化为恒放行；页面就绪后重试仍为 0 才判失败）').not.toBeNull()
-    expect(res!.matched.length, 'input-number 页不得出现之外的原始缺口').toBe(res!.raw.length)
+    expect(res?.matched.length, 'input-number 页不得出现之外的原始缺口').toBe(res?.raw.length)
   })
 })

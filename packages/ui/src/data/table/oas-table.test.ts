@@ -1692,7 +1692,7 @@ describe('OASTable 行内编辑：关联 label 点击豁免', () => {
     // 点击落在编辑中的可编辑格内：行点击让位编辑交互（真实鼠标双击切格回归——行选中重建
     // 的 settleEdit 会先于双击判定静默拆掉进行中的编辑），编辑器不被拆、不走提交
     label.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
-    expect(td.querySelector('input.cell-editor'), '编辑格内点击不再静默拆编辑器').not.toBeNull()
+    expect(td.querySelector('input.cell-editor'), '编辑格内点击不再静默拆编辑器').toBeInstanceOf(HTMLInputElement)
     expect(td.getAttribute('data-editing'), '编辑态保持').toBe('true')
     expect(edited, '该点击不派发提交').toBe(0)
     expect(JSON.parse(el.getAttribute('data')!)[0].memo).toBe('初稿')
@@ -4291,8 +4291,9 @@ describe('table 主动滚动写入：帧内写入优先于旧滚动位', () => {
 })
 
 // ===== 宿主可访问名转发（宿主 aria-label → 内部 table） =====
-// table 没有 caption 机制（内部 table 由组件渲染，宿主无法写 caption 子元素），grid 语义下
-// 也没有其它名称来源；宿主 aria-label 是唯一命名通道（原生 table 与 role=grid 均支持命名）。
+// 内部 table 由组件渲染——caption 通道（caption 属性 / caption 插槽）与 aria-label 并存：
+// caption 提供结构化程序化表题（HTML-AAM 中 accessible name 优先来自 caption），aria-label
+// 作显式覆盖兜底；grid 语义下命名同样生效。
 describe('table 宿主 aria-label 转发', () => {
   function tableOf(el: OASTable): HTMLTableElement {
     return el.shadowRoot!.querySelector('table')!
@@ -4324,6 +4325,65 @@ describe('table 宿主 aria-label 转发', () => {
     expect(table.getAttribute('aria-label')).toBe('用户网格')
     expect(table.querySelector('thead th')!.getAttribute('role')).toBe('columnheader')
     expect(table.querySelector('tbody tr.row td')!.getAttribute('role')).toBe('gridcell')
+  })
+})
+
+// ===== 表题通道（WCAG 1.3.1：caption 属性 / caption 插槽 → 内部 table 的 <caption>） =====
+describe('table 表题通道（caption）', () => {
+  const flush = async (): Promise<void> => {
+    await new Promise<void>((r) => setTimeout(r, 0))
+  }
+
+  function captionOf(el: OASTable): HTMLElement {
+    return el.shadowRoot!.querySelector<HTMLElement>('[part="caption"]')!
+  }
+
+  it('caption 属性 → 内部 caption 可见且文本正确；缺省 hidden 不占位', async () => {
+    const plain = mount()
+    expect(captionOf(plain).hidden, '无表题时 caption 不渲染').toBe(true)
+    const el = mount({ caption: '用户列表' })
+    await flush()
+    const cap = captionOf(el)
+    expect(cap.hidden, '有表题时 caption 可见').toBe(false)
+    expect(cap.textContent, '属性文本经 slot fallback 进入 caption').toContain('用户列表')
+  })
+
+  it('caption 插槽优先于属性（富内容表题）', async () => {
+    const el = mount({ caption: '属性兜底' })
+    const slotted = document.createElement('strong')
+    slotted.setAttribute('slot', 'caption')
+    slotted.textContent = '富文本表题'
+    el.appendChild(slotted)
+    await flush()
+    const cap = captionOf(el)
+    expect(cap.hidden, '插槽内容使 caption 可见').toBe(false)
+    const slot = cap.querySelector<HTMLSlotElement>('slot')!
+    const assigned = slot.assignedNodes({ flatten: true })
+    expect(
+      assigned.some((n) => (n.textContent ?? '').includes('富文本表题')),
+      '插槽内容优先分配',
+    ).toBe(true)
+    // 属性兜底节点不应残留（插槽有内容时不渲染 fallback）
+    expect(slot.querySelector('.caption-fallback')).toBeNull()
+  })
+
+  it('caption 运行时更新不触发整表重建；与 aria-label 共存（caption 结构 + 显式覆盖）', async () => {
+    const el = mount({ caption: '表题一' })
+    await flush()
+    const firstRow = rows(el)[0]!
+    el.setAttribute('caption', '表题二')
+    await flush()
+    expect(captionOf(el).textContent).toContain('表题二')
+    expect(rows(el)[0], '仅表题变化不应重建行').toBe(firstRow)
+    // aria-label 与 caption 并存：DOM 层两者都在（accname 计算由浏览器按 aria-label 覆盖）
+    el.setAttribute('aria-label', '显式名')
+    const table = el.shadowRoot!.querySelector('table')!
+    expect(table.getAttribute('aria-label')).toBe('显式名')
+    expect(captionOf(el).hidden).toBe(false)
+    // 移除两者 → caption 重新隐藏
+    el.removeAttribute('caption')
+    await flush()
+    expect(captionOf(el).hidden).toBe(true)
   })
 })
 

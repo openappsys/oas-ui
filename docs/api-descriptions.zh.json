@@ -4671,6 +4671,7 @@
     "attrs": {
       "aria-label": "表格的可访问名（转发到内部 table 元素；开启 grid-navigation 时为 `role=\"grid\"`；缺省不设置）",
       "bordered": "完整边框：单元格网格描边（外框由组件自带）",
+      "caption": "表题（程序化表题，WCAG 1.3.1）：渲染为内部 table 的 caption（默认显示在表格上方，part=\"caption\" 可定制样式）；caption 插槽优先于本属性",
       "checkable": "行选择开关：存在即多选（复选框 + 全选头）；`=\"radio\"` 单选（点选互斥、再点取消、无全选头），oas-check detail.keys ≤1",
       "columns": "列配置 `[{ key, title, sortable?, width?, align?, fixed?, render?, summary?, aggregate?, editable?, editor?, validate?, editOptions?, editComponent?, actions?, type?, currency?, options? }]`，JSON 字符串（attribute 声明式通道；property 赋值优先）；`type` 声明字段类型（number/currency/select/multi-select/date/checkbox/link/progress/rate）作用于默认展示渲染与默认编辑器，`currency` 为 currency 列货币符号（缺省 ¥），`options` 为 select/multi-select 选项 `[{ value, label, color? }]`；`aggregate` 为 server 分组聚合列（组行 aggregates 中该列 key 的宿主聚合值渲染在组行对应列）",
       "data": "行数据 `[{ [key]: value, children?, expand? }]`，JSON 字符串（attribute 声明式通道；property 赋值优先）",

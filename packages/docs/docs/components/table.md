@@ -22,7 +22,16 @@ description: 用于以行列表格形式展示结构化数据，支持排序、�
 
 点击可排列表头在升序 / 降序 / 取消之间循环。排序控件**键盘可达**：Tab 聚焦表头排序按钮后按 Enter / Space 激活（行为与点击一致，激活后焦点保持在按钮上可连续切换）；表头同步 `aria-sort`（ascending / descending / none）供读屏播报当前排序方向，方向字形（↑ / ↓ / ↕）对读屏隐藏（列名不会被读成「姓名 ↑」）。
 
-表格支持 `aria-label` 命名与 `scope` 列头关联（WCAG 1.3.1）：宿主 `aria-label` 由组件转发为 shadow 内 `<table>` 的可访问名（本页各 demo 表格均带语义化 `aria-label`）；文档站 markdown 表格的表头单元格由渲染管线统一补 `scope="col"`。
+表格支持 `caption` 表题通道、`aria-label` 命名与 `scope` 列头关联（WCAG 1.3.1）：`caption` 属性（纯文本）或 `caption` 插槽（富内容，优先）由组件渲染为 shadow 内 `<table>` 的 `<caption>`（默认显示在表格上方，`part="caption"` 可定制样式；不设置时不渲染）；`aria-label` 由组件转发为可访问名（显式覆盖 caption）；文档站 markdown 表格的表头单元格由渲染管线统一补 `scope="col"`。
+
+<DemoBlock title="表题（caption 属性 / caption 插槽）">
+  <div style="width: 100%">
+    <oas-table caption="2026 年第二季度销售明细" aria-label="销售明细表" row-key="name" data='[{"name":"张三","revenue":"1,280"},{"name":"李四","revenue":"960"}]' columns='[{"key":"name","title":"姓名"},{"key":"revenue","title":"营收"}]'></oas-table>
+    <oas-table row-key="name" data='[{"name":"王五","revenue":"720"}]' columns='[{"key":"name","title":"姓名"},{"key":"revenue","title":"营收"}]'>
+      <strong slot="caption">富文本表题（caption 插槽，优先于属性）</strong>
+    </oas-table>
+  </div>
+</DemoBlock>
 
 ## 子元素声明式通道
 
@@ -3485,6 +3494,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | --- | --- | --- | --- |
 | `aria-label` | 表格的可访问名（转发到内部 table 元素；开启 grid-navigation 时为 `role="grid"`；缺省不设置） | — | — |
 | `bordered` | 完整边框：单元格网格描边（外框由组件自带） | — | — |
+| `caption` | 表题（程序化表题，WCAG 1.3.1）：渲染为内部 table 的 caption（默认显示在表格上方，part="caption" 可定制样式）；caption 插槽优先于本属性 | — | — |
 | `cell-tooltip` | 单元格溢出提示（默认开启，`"false"` 关闭）：纯文本单元格溢出（scrollWidth > clientWidth）时 hover 显示全文浮层——表格级单例浮层（token 反色，暗色可读），滚动/重渲染自动隐藏；富内容格与已有原生 title 的 ellipsis 列豁免（避免双重提示） | `string` | `true` |
 | `checkable` | 行选择开关：存在即多选（复选框 + 全选头）；`="radio"` 单选（点选互斥、再点取消、无全选头），oas-check detail.keys ≤1 | `string` | — |
 | `column-keys` | 受控列显隐与顺序（key 数组或逗号串）：在场时按有效叶序重组表头与数据列（多级表头同祖先链叶子并组） | `string[] \| string` | `[]` |
@@ -3594,6 +3604,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 
 | 名称 | 说明 |
 | --- | --- |
+| `caption` | — |
 | `template[slot="empty"]` | 空态富内容（优先于 empty-text 与默认空态文案） |
 | `template[slot="filter-icon"]` | 自定义可过滤列表头的触发图标 |
 

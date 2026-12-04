@@ -1445,7 +1445,7 @@ describe('OASDropdown ARIA 语义（动作项 menuitem / 选项组 menuitemradio
     const grid = menuList(el).querySelector<HTMLElement>('[data-value="grid"]')!
     expect(grid.getAttribute('role')).toBe('menuitemcheckbox')
     expect(grid.getAttribute('aria-checked')).toBe('false')
-    expect(grid.querySelector('.check--box')).not.toBeNull()
+    expect(grid.querySelector('.check--box')).toBeInstanceOf(HTMLElement)
     // checkbox 勾选集经 dropdown value 转发的存留已由 value 矩阵修复锁定（本文件
     // 「ARIA 语义」describe 的 checkbox 往返用例：数组串形态保住、勾选集不清空）
   })

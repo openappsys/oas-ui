@@ -396,5 +396,6 @@ onMounted(() => {
 | --- | --- |
 | `--oas-button-group-radius` | `var(--oas-radius-md)` |
 | `--oas-input-number-controls-pad` | `54px` |
+| `--oas-input-number-controls-w` | `50px` |
 | `--oas-input-number-font` | `var(--oas-font-size-md)` |
 | `--oas-input-number-height` | `var(--oas-control-height-md)` |

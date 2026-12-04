@@ -628,7 +628,7 @@ describe('OASTreeSelect 打开态 Tab 契约', () => {
     // 面板内 Tab 序真实成员：可展开节点的展开按钮（未设 tabindex=-1，叶子才设）——
     // 焦点落在面板内任意元素上 Tab，不得悬空（面板收起 + 焦点回 trigger）
     const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('.node .toggle:not(.leaf)')!
-    expect(toggle, '可展开节点 toggle 按钮在面板 Tab 序内').toBeTruthy()
+    expect(toggle, '可展开节点 toggle 按钮在面板 Tab 序内').toBeInstanceOf(HTMLButtonElement)
     toggle.focus()
     expect(el.shadowRoot!.activeElement, '前置：焦点已落在面板内元素').toBe(toggle)
     const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })

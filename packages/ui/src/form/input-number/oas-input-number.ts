@@ -249,10 +249,10 @@ input[data-scrubbing] {
 /* 后缀叠加锚点（right 形态）：清除钮恒占位（clearable 即预留，值清空不跳动），
    后缀贴清除钮左侧；无清除钮时后缀贴步进钮左侧 */
 [part='suffix'] {
-  inset-inline-end: calc(4px + 20px + var(--oas-space-1) + 16px + var(--oas-space-1));
+  inset-inline-end: calc(4px + var(--oas-input-number-controls-w, 50px) + var(--oas-space-1) + 16px + var(--oas-space-1));
 }
 :host(:not([clearable])) [part='suffix'] {
-  inset-inline-end: calc(4px + 20px + var(--oas-space-1));
+  inset-inline-end: calc(4px + var(--oas-input-number-controls-w, 50px) + var(--oas-space-1));
 }
 /* input 右侧按叠加元素集合让位（与 oas-input 的 [clearable]/[suffix-text] 让位协议同构） */
 :host([clearable]) input {
@@ -284,7 +284,7 @@ input[data-scrubbing] {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  inset-inline-end: calc(4px + 20px + var(--oas-space-1));
+  inset-inline-end: calc(4px + var(--oas-input-number-controls-w, 50px) + var(--oas-space-1));
 }
 /* WCAG 2.5.8 目标尺寸（Minimum）：清除钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区）。
    右缘与步进钮盒相切（步进钮绘制在后、命中优先），点击归属不歧义 */
@@ -352,6 +352,7 @@ input[data-scrubbing] {
 /* ---- right-stacked 形态：右侧上下箭头（2.1 及更早视觉）——显式兼容选项，不满足
    WCAG 2.5.8（堆叠两钮纵向共享控件高、每钮物理上限 16px），文档声明白名单 ---- */
 :host([controls-position='right-stacked']) .controls {
+  --oas-input-number-controls-w: 20px;
   flex-direction: column-reverse;
   gap: 0;
 }

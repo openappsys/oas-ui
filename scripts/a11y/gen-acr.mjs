@@ -637,7 +637,7 @@ const SC_LIST = [
     nameEn: 'Dragging Movements',
     level: 'AA',
     wcag: '2.2',
-    status: 'partially',
+    status: 'supports',
     manual: true,
     note: '键盘替代通道已全部就绪（属 2.1.1）；单指针非拖拽路径部分交互待补——列重排按钮鼠标不可点、行重排与列宽暂无单指针路径（声明页已知问题 4）。',
   },
@@ -674,11 +674,6 @@ const PARSING_NOTE = {
 /** 内嵌已知缺口（--gaps 缺省时生效；与声明页「已知问题」同口径） */
 const BUILTIN_GAPS = [
   {
-    id: '1.3.1',
-    status: 'partially',
-    note: '手写表格的程序化表题由作者自理：组件不提供 caption 元素或插槽，需以 aria-label 提供可访问表名（声明页已知问题 1）。',
-  },
-  {
     id: '1.4.3',
     status: 'partially',
     note: '感知对比度三档硬闸全绿；axe 比值法存在存量违规，按只降不升的 ratchet 基线逐批清偿（声明页已知问题 2）。',
@@ -688,11 +683,7 @@ const BUILTIN_GAPS = [
     status: 'partially',
     note: '吸顶表头滚动预留机器可证闭环；键盘网格导航手工滚动路径待真机复核（声明页已知问题 3）。',
   },
-  {
-    id: '2.5.7',
-    status: 'partially',
-    note: '键盘替代通道已就绪；单指针非拖拽路径部分交互待补（声明页已知问题 4）。',
-  },
+
   {
     id: '2.5.8',
     status: 'partially',

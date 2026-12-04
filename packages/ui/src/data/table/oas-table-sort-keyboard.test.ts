@@ -14,14 +14,14 @@ import { OASTable } from './index.js'
 
 function sortableTh(el: OASTable, key: string): HTMLElement {
   const th = el.shadowRoot!.querySelector<HTMLElement>(`th[data-key="${key}"]`)
-  expect(th, `th[data-key="${key}"] 存在`).toBeTruthy()
+  expect(th, `th[data-key="${key}"] 存在`).toBeInstanceOf(HTMLTableCellElement)
   expect(th!.classList.contains('sortable'), '该列为可排序列').toBe(true)
   return th!
 }
 
 function sortBtn(el: OASTable, key: string): HTMLButtonElement {
   const btn = sortableTh(el, key).querySelector<HTMLButtonElement>('button.sort-btn')
-  expect(btn, '排序按钮存在').toBeTruthy()
+  expect(btn, '排序按钮存在').toBeInstanceOf(HTMLButtonElement)
   return btn!
 }
 
@@ -61,7 +61,7 @@ describe('OASTable 排序键盘可达', () => {
     expect(btn.type, '按钮 type=button（不触发表单提交语义）').toBe('button')
     expect(btn.textContent, '列标题文本在按钮内（可访问名）').toContain('姓名')
     const icon = btn.querySelector<HTMLElement>('.sort-icon')
-    expect(icon, '字形仍在').toBeTruthy()
+    expect(icon, '字形仍在').toBeInstanceOf(HTMLSpanElement)
     expect(icon!.getAttribute('aria-hidden'), '字形对读屏隐藏').toBe('true')
     expect(sortableTh(el, 'name').getAttribute('aria-sort'), '未排序可排序列 aria-sort=none').toBe('none')
   })

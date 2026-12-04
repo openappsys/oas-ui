@@ -286,6 +286,10 @@
       "observed": true
     },
     {
+      "name": "caption",
+      "observed": true
+    },
+    {
       "name": "render-chunk",
       "type": "string",
       "default": "",
@@ -474,7 +478,7 @@
     },
     {
       "name": "oas-row-reorder",
-      "detail": "{ from, to, row } | { from: index, to, row }"
+      "detail": "{ from: index, to, row } | { from, to, row }"
     },
     {
       "name": "oas-rows-request"
@@ -497,6 +501,9 @@
     }
   ],
   "slots": [
+    {
+      "name": "caption"
+    },
     {
       "name": "template[slot=\"empty\"]"
     },
