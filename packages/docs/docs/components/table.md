@@ -2650,6 +2650,8 @@ input.addEventListener('change', async () => {
 
 `grid-navigation` 给表格 `role="grid"` 语义（表头 `columnheader`、行 `row`、单元格 `gridcell`），数据区为单停靠点 Tab 序：Tab 聚焦滚动容器，随后方向键在单元格间漫游——左右跨行换行、上下保持同列、Home/End 到行首末、Ctrl+Home/End 到网格首末格、PageUp/PageDown 按可视区（分页时为 `page-size`）翻屏。Enter/Space 激活聚焦格内的控件（行展开钮、行勾选框），可编辑单元格在编辑态把键盘让给输入框。表头控件（全选、列筛选）保留各自 Tab 停靠。配合 `row-draggable` 时，`Alt+↑/↓` 在焦点所在行上派发 `oas-row-reorder`（键盘重排，见「行拖拽排序」）。
 
+**行数较多的表建议启用本模式**：`grid-navigation` 下行拖拽手柄自动收为 `tabindex=-1`，数据区只有滚动容器一个 Tab 停靠点（不随行数增加）；键盘重排走 `Alt+↑/↓`，不再需要逐行 Tab 穿越手柄。
+
 <DemoBlock title="方向键漫游（点击表格后按方向键）">
   <div style="width: 100%">
     <oas-table aria-label="方向键漫游示例" id="table-grid-nav" grid-navigation columns='[{"key":"name","title":"姓名"},{"key":"age","title":"年龄"},{"key":"city","title":"城市"}]' data='[{"name":"张三","age":30,"city":"北京"},{"name":"李四","age":25,"city":"上海"},{"name":"王五","age":35,"city":"深圳"},{"name":"赵六","age":28,"city":"杭州"}]' row-key="name"></oas-table>
@@ -3604,7 +3606,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 
 | 名称 | 说明 |
 | --- | --- |
-| `caption` | — |
+| `caption` | 表题插槽（富内容，优先于 caption 属性）——渲染为内部 table 的 caption |
 | `template[slot="empty"]` | 空态富内容（优先于 empty-text 与默认空态文案） |
 | `template[slot="filter-icon"]` | 自定义可过滤列表头的触发图标 |
 

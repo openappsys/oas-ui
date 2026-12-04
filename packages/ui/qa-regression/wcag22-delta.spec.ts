@@ -794,6 +794,50 @@ test.describe('Part 3 · SC 2.4.11 焦点不被遮挡（table 吸顶表头 scrol
     })
     expect(r?.pad, '与表头实测高一致（焦点行滚入视口时预留表头）').toBeCloseTo(r!.headerH, 0)
   })
+
+  test('2.4.11 手工滚动路径：网格导航方向键滚动后焦点行不被吸顶表头遮挡', async ({ page }) => {
+    await page.goto('/components/table', { waitUntil: 'domcontentloaded' })
+    await waitDefined(page, 'oas-table')
+    // 合成挂载：grid-navigation + max-height 限高（内容超高 → 容器内滚动 + 吸顶表头）+ 30 行
+    const mounted = await probeWithRetry(page, () =>
+      page.evaluate(() => {
+        const holder = document.createElement('div')
+        holder.id = 'wcag22-grid-scroll'
+        holder.style.cssText =
+          'position:fixed;top:40px;left:40px;z-index:99999;background:var(--oas-color-bg,#fff);width:560px'
+        const rows = Array.from({ length: 30 }, (_, i) => ({ id: String(i), name: '行' + i, age: i }))
+        holder.innerHTML = `<oas-table grid-navigation max-height="220" row-key="id" columns='[{"key":"name","title":"Name"},{"key":"age","title":"Age"}]' data='${JSON.stringify(rows)}'></oas-table>`
+        document.body.appendChild(holder)
+        const h = holder.querySelector('oas-table') as Element & { shadowRoot?: ShadowRoot }
+        const sc = h.shadowRoot?.querySelector<HTMLElement>('.table-scroll')
+        if (!sc || sc.scrollHeight <= sc.clientHeight) return null
+        sc.focus()
+        return { scrollable: true }
+      }),
+    )
+    expect(mounted, 'grid 表可滚动且滚动容器可聚焦').toMatchObject({ scrollable: true })
+    // 手工滚动路径：网格导航方向键触发组件自算 scrollTop（不走 UA scroll-padding）
+    for (let i = 0; i < 22; i++) await page.keyboard.press('ArrowDown')
+    const geo = await page.evaluate(() => {
+      const h = document.querySelector('#wcag22-grid-scroll oas-table') as Element & { shadowRoot?: ShadowRoot }
+      const sr = h.shadowRoot!
+      const sc = sr.querySelector<HTMLElement>('.table-scroll')!
+      const thead = sr.querySelector('thead')!
+      const active = sr.activeElement as HTMLElement | null
+      const tr = active?.closest('tr.row') ?? sr.querySelector('tr.row')!
+      return {
+        focusRowTop: tr.getBoundingClientRect().top,
+        headerBottom: thead.getBoundingClientRect().bottom,
+        scrollTop: sc.scrollTop,
+        reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }
+    })
+    expect(geo.scrollTop, '方向键漫游使容器真实滚动（手工滚动路径在场）').toBeGreaterThanOrEqual(1)
+    expect(
+      geo.focusRowTop,
+      `焦点行上沿（${Math.round(geo.focusRowTop)}）不得高于表头下沿（${Math.round(geo.headerBottom)}）`,
+    ).toBeGreaterThanOrEqual(geo.headerBottom - 1)
+  })
 })
 
 // ==================== Part 4 全站巡检 ====================
