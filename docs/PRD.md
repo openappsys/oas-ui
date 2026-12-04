@@ -638,7 +638,7 @@ Shadow DOM 渲染（复用全部现有组件与 token；定向刷新 keyed 复�
 - **V1a（可独立交付验收）**：编译层（$ref 展开 / 路径归一 / uiSchema 对齐校验）+ 渲染层 + 内核接线（含本批 form/form-item 增量 API、checkbox-group / time-picker 注册、high-contrast warning-text token）+ 自研迷你校验器（标准关键字 + format 清单 + 本地化文案）+ `whenSchema` 单轨联动 + 对象 / 数组渲染与增删 + 数组级校验 + 非受控 + **SSR 登记白名单**（快照确定性 + hydrate 真水合 + ssr:check / docs 计数同步，口径定为登记）。
 - **V1b**：受限表达式轨（parser + evaluator + 8 函数 + 函数注册表 `registerExprFunction`）+ `registerSchemaWidget` 自定义组件 + 受控 `values` + warning severity 软错误视觉。
 - **V2**：array-table 行内编辑表格件、对象数组复制 / 排序（需 form-list 扩展，届时另行报批）、convertValue / transform 值变换双钩子、远程数据源注解、表达式函数库扩充。
-- **V1 已知差距（显式声明，非静默）**：array-table 与研究必做清单的差距延至 V2（三家实证刚需，V1 用 form-list 承接）；对象数组暂只有增删。
+- **V1 已知差距（显式声明，非静默）**：array-table 与必做清单的差距延至 V2（三家实证刚需，V1 用 form-list 承接）；对象数组暂只有增删。
 - **不做**：分步 / 问卷编排（归 questionnaire）；纯 JS 表达式求值；远程 $ref；拖拽设计器（另立项目评估）。
 
 **验收（逐项可验）**：TDD（编译器纯函数单测 + 组件单测 + 嵌套数组 RED 首测）；a11y——label 来源（`title`→label、`description`→help）、联动驱动 `aria-required` 同步、错误关联走 form-item 既有 ariaDescribedByElements、warning 走 role=status；dark——warning/error 两色对比度实测 + 截图；RTL——schema-form 自带容器（分组 / 数组增删钮）全逻辑属性，**增删钮有可访问名（i18n `schemaForm.addItem/removeItem`）、tabs/group 容器键盘可达**；SSR——**登记白名单**（已定，见 V1a）；i18n——新增 `schemaForm.*` key 清单随实现登记（locale completeness 双层守卫同步，「不新增 key」口径作废）；**生命周期**——编译缓存 / 事件监听 / MutationObserver 全部走 onCleanup，断连重连无损；**空态**——空 schema / 零字段 / 空数组有占位（非空白渲染）；**宿主桥接**——`schema / uiSchema / values` 对象 property + attribute JSON 反射双通道，Vue 属性名冲突核对进 vue-prop-hijack 契约表；**生成物门禁**——api:scan/gen、llms:gen、stats:gen、CHANGELOG（当时的发布分支）条目随批同步；**异步时序**——宿主异步 validator 与 whenSchema 求值顺序固化（先值归一 → 求值 → 校验）；zh/en 文档 + 可交互 demo（基础表单 / 联动 / 数组 / questionnaire 组合）；qa-regression 按「渲染 / whenSchema 联动 / 错误注入 / 数组增删 / 嵌套数组 / 受控回环」逐条真实浏览器断言；perf——组件进 L1/CDN union（form 族），V1b 表达式求值器立独立预算档（实测定档 3.4 KB gzip，实测 2.90 KB，2026-11-23 定档）。
@@ -3948,7 +3948,7 @@ table 组件按能力补齐补齐（列设置/多列排序/多级表头/内置�
 
 ### 背景
 
-大数据表格场景的已知性能模式（2026-09-28 工程调研）：单元格内每格一份交互组件实例（tooltip 等）在大宽表下是数百个 WC 实例；频繁创建销毁带来内存压力。立项两件：高频场景单例化 + 内存回归门禁。
+大数据表格场景的已知性能模式（2026-09-28 工程评估）：单元格内每格一份交互组件实例（tooltip 等）在大宽表下是数百个 WC 实例；频繁创建销毁带来内存压力。立项两件：高频场景单例化 + 内存回归门禁。
 
 ### 特性
 
