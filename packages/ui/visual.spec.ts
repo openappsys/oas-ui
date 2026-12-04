@@ -1,4 +1,4 @@
-import { test } from '@playwright/test'
+﻿import { test } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { resolve, basename } from 'node:path'
 
@@ -11,8 +11,9 @@ test.describe.configure({ mode: 'parallel' })
 
 for (const name of PAGES) {
   test(`视觉截图：${name}`, async ({ page }) => {
-    // 满载 runner 上大页多主题多分页截图会超默认 60s（CI run 1774 实发 table 页）——放宽上限
-    test.setTimeout(120_000)
+    // 满载 runner 上大页多主题多分页截图会超默认 60s（CI run 1774 实发 table 页）；
+    // 128k px 高的 table 页在 6 并发分片的 2 核 runner 上实测需 130s+（run 2144 两次触 120s 上限）——放宽上限
+    test.setTimeout(240_000)
     await page.setViewportSize({ width: 860, height: 800 })
     await page.goto(`/components/${name}.html`, { waitUntil: 'domcontentloaded' })
     // index 页无 demo-block，等待失败可忽略；其余页等块渲染后截图更稳

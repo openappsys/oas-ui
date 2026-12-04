@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+﻿import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -855,7 +855,7 @@ test('resource 周末发散守卫：10 天任务遇 5 天工作制不漂移（�
 
 // ===== 第三轮复审收口回归（lane-gap 宿主可覆盖 / 轨道不裁剪 / en-US demo 可见行为） =====
 
-test('resource lane-gap 宿主可覆盖：内联 / 宿主元素级 class 规则设置 --oas-resource-lane-gap:4px 均生效（单段轨道高 28 ≠ 默认 36）', async ({
+test('resource lane-gap 宿主可覆盖：内联 / 宿主元素级 class 规则设置 --oas-resource-lane-gap:4px 均生效（单段轨道高 32 ≠ 默认 36）', async ({
   page,
 }) => {
   const errors = collectErrors(page)
@@ -909,16 +909,16 @@ test('resource lane-gap 宿主可覆盖：内联 / 宿主元素级 class 规则�
       cls: measure('res-gap-cls'),
     }
   })
-  // 默认：barH=20/rowH=36 → gap=8 → 单段轨道高 = 20 + 2*8 = 36
+  // 默认：barH=24/rowH=36 → gap=6 → 单段轨道高 = 24 + 2*6 = 36
   // （自定义属性计算值保留未求值的 max() token 流，故只断言它是派生式而非字面量）
   expect(geo.def.gap, '默认 gap 为派生 max(…) 表达式').toContain('max(')
   expect(geo.def.trackH, '默认单段轨道高 = 36').toBeCloseTo(36, 1)
-  // 宿主内联覆盖：gap=4 → 单段轨道高 = 20 + 2*4 = 28（旧实现声明在 .lane .track 上，内联覆盖无效）
+  // 宿主内联覆盖：gap=4 → 单段轨道高 = 24 + 2*4 = 32（旧实现声明在 .lane .track 上，内联覆盖无效）
   expect(geo.over.gap, '宿主内联 gap 覆盖派生值').toBe('4px')
-  expect(geo.over.trackH, '宿主 gap=4 → 单段轨道高 = 28（覆盖生效）').toBeCloseTo(28, 1)
+  expect(geo.over.trackH, '宿主 gap=4 → 单段轨道高 = 32（覆盖生效）').toBeCloseTo(32, 1)
   // 宿主元素级 class 规则覆盖：同内联口径（文档样式表命中宿主元素，优先于 shadow :host 声明）
   expect(geo.cls.gap, '宿主元素级 class 规则 gap 覆盖派生值').toBe('4px')
-  expect(geo.cls.trackH, '宿主 class gap=4 → 单段轨道高 = 28（覆盖生效）').toBeCloseTo(28, 1)
+  expect(geo.cls.trackH, '宿主 class gap=4 → 单段轨道高 = 32（覆盖生效）').toBeCloseTo(32, 1)
   await page.evaluate(() => {
     document.getElementById('res-gap-def')?.remove()
     document.getElementById('res-gap-over')?.remove()

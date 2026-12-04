@@ -1,4 +1,4 @@
-import { OASElement } from '@oas-ui/core/oas-element'
+﻿import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { beginScrub, scrubValueAt, roundToPrecision, type ScrubAnchor, SCRUB_PX_PER_STEP } from '../../shared/scrub.js'
 import { cloneSlotContent, slotContentSignature } from '../../shared/slot-template.js'
@@ -151,7 +151,9 @@ input[type="range"] {
      （输入自身全透明，视觉轨道/拇指由 .track-wrap 伪元素与覆盖层承担，零视觉变化）；
      负 margin 上下各补偿 2px，布局占位不变 */
   height: 24px;
-  margin-block: -2px;
+  /* 块轴 -2px 补偿命中盒（上下各外扩 2px）；行轴归零：UA 对 range 有 margin:2px，
+     不归零会把输入整体右移 2px，叠层后自定义滑块与原生 thumb 错位 2px */
+  margin: -2px 0;
   background: transparent;
   cursor: pointer;
   /* 必须定位 + z-index：.fill 与灰轨道（::before）是定位元素，会盖住 static 的
@@ -186,24 +188,24 @@ input[type="range"] {
 :host([data-range]) input[data-role='range-max'] {
   position: absolute;
   inset: -2px 0;
-  margin-block: 0;
+  margin: 0;
 }
-/* 垂直 range 双滑块：命中盒左右各外扩 2px → 24px 宽（margin-inline 同理归零防双算） */
+/* 垂直 range 双滑块：命中盒左右各外扩 2px → 24px 宽（边距同理归零防双算） */
 :host([data-vertical][data-range]) input[data-role='range-min'],
 :host([data-vertical][data-range]) input[data-role='range-max'] {
   inset: 0 -2px;
-  margin-inline: 0;
+  margin: 0;
 }
 /* 多滑块泛化（N≥2）：全部 input 叠层定位共享轨道盒；单值保持正常流（margin 补偿同上归零） */
 :host([data-multi]) input[type='range'] {
   position: absolute;
   inset: -2px 0;
-  margin-block: 0;
+  margin: 0;
 }
 /* 垂直多滑块：命中盒左右外扩 → 24px 宽 */
 :host([data-vertical][data-multi]) input[type='range'] {
   inset: 0 -2px;
-  margin-inline: 0;
+  margin: 0;
 }
 .track-inputs,
 .thumb-overlays {

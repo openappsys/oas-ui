@@ -1,4 +1,4 @@
-/** 特性样式：行内编辑 / 校验与错误条 / 行拖拽 / 焦点环 / 按字段类型渲染 / 分组 / 打印（切分自 oas-table 内联 STYLE 后段，顺序不变） */
+﻿/** 特性样式：行内编辑 / 校验与错误条 / 行拖拽 / 焦点环 / 按字段类型渲染 / 分组 / 打印（切分自 oas-table 内联 STYLE 后段，顺序不变） */
 export const FEATURES_STYLE = `
 /* 行内编辑：编辑态单元格与列高亮 */
 td.editing {
@@ -539,14 +539,19 @@ tr.row.drop-after td {
     background: var(--oas-color-bg);
     box-shadow: var(--oas-focus-ring);
   }
-  /* WCAG 2.5.7 单指针非拖拽替代：hover 列头即显形重排钮——鼠标用户可见可点（点击与
+  /* WCAG 2.5.7 单指针非拖拽替代：hover 列头空白/右缘显形重排钮——鼠标用户可见可点（点击与
      键盘 Enter / 触屏点击同契约）。此前仅键盘聚焦显形（鼠标路径缺失，2.5.7 部分符合）。
-     pointer-events 在显形态放开，隐形态仍为 none 不截获指针 */
-  th:has(.col-move):hover .col-move {
+     pointer-events 在显形态放开，隐形态仍为 none 不截获指针。
+     显形条件排除「指针在排序钮（标签）上」：窄列下两枚重排钮会盖住标签区，若标签上 hover
+     也显形，点击标签会被钮劫持（排序失灵）。标签上保持隐身=点击照常排序；移到列头空白/右缘
+     才显形=单指针重排入口。 */
+  th:has(.col-move):hover:not(:has(.sort-btn:hover)) .col-move {
     opacity: 1;
     pointer-events: auto;
   }
-  th:has(.col-move):hover .col-move:disabled {
+  /* disabled（首列上移/末列下移）在显形规则之上仍须隐身：显形选择器带 :not(:has(…)) 后
+     特异性已高于旧 disabled 规则，必须同前缀同步（否则淡箭头常驻可见） */
+  th:has(.col-move):hover:not(:has(.sort-btn:hover)) .col-move:disabled {
     opacity: 0;
   }
 }

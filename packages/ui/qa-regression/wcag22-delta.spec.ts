@@ -347,9 +347,11 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
         return true
       }),
     )
-    // 真鼠标 hover 列头（非键盘聚焦）→ 隐身钮显形 → 真鼠标点击 → 重排派发
+    // 真鼠标 hover 列头右缘空白区（非标签）→ 隐身钮显形 → 真鼠标点击 → 重排派发
+    // （交互契约：标签上 hover 保持隐身=点击排序；空白/右缘才显形=单指针重排入口）
     const th = page.locator('#table-col-setting').locator('thead th[data-key="age"]').first()
-    await th.hover()
+    const thBox = await th.boundingBox()
+    await th.hover({ position: { x: (thBox?.width ?? 120) - 18, y: (thBox?.height ?? 40) / 2 } })
     const revealed = await probeWithRetry(page, () =>
       page.evaluate(() => {
         const sr = (document.querySelector('#table-col-setting') as Element & { shadowRoot?: ShadowRoot }).shadowRoot!
@@ -366,7 +368,10 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     const orders = await page.evaluate(() => (window as unknown as { __uvColOrder: string[][] }).__uvColOrder)
     expect(orders.length, '鼠标点击派发 oas-column-order（单指针重排真实生效，恰一次）').toBe(1)
     expect(orders[0], '相邻列交换契约（down：age 下移一格）').toEqual(['name', 'city', 'age', 'position'])
-    // disabled 保持隐身：hover 首列（name 的 up 钮 disabled）不显形
+    // disabled 保持隐身：hover 首列右缘（name 的 up 钮 disabled）不显形
+    const nameTh = page.locator('#table-col-setting').locator('thead th[data-key="name"]').first()
+    const nameBox = await nameTh.boundingBox()
+    await nameTh.hover({ position: { x: (nameBox?.width ?? 120) - 18, y: (nameBox?.height ?? 40) / 2 } })
     const disabledOp = await probeWithRetry(page, () =>
       page.evaluate(() => {
         const sr = (document.querySelector('#table-col-setting') as Element & { shadowRoot?: ShadowRoot }).shadowRoot
@@ -1054,7 +1059,14 @@ test.describe('Part 4 · 全站目标尺寸巡检（防漂移门）', () => {
     test(`target-size sweep: ${path}`, async ({ page }) => {
       await page.goto(path, { waitUntil: 'load' })
       await settle(page)
-      const offenders = await page.evaluate(SWEEP_FN)
+      let offenders = await page.evaluate(SWEEP_FN)
+      // 布局稳定性守卫：目标尺寸是稳定布局属性，慢机首测可能撞上组件刚挂载/字体刚换行的一帧
+      // （实测：CI 上单个按钮测得 36×18 的未套样式态，同机重试仍复现，但布局落定后不再出现）。
+      // 命中未登记项时等一帧空闲再测一次，以第二次为准——真实的 <24 目标布局稳定，二次仍会被抓到。
+      if (offenders.some((o) => !ALLOWLIST.some((a) => a.hostRe.test(o.split('|')[0] ?? '')))) {
+        await settle(page)
+        offenders = await page.evaluate(SWEEP_FN)
+      }
       const unexpected = offenders.filter((o) => {
         const host = o.split('|')[0] ?? ''
         const targetTag = (o.split('|')[1] ?? '').split('.')[0] ?? ''
