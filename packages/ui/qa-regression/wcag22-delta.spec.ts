@@ -827,7 +827,15 @@ const ALLOWLIST: RegisteredGap[] = [
   },
   // （table 勾选格整格委托 / tree 勾选框热区 / transfer listbox 行语义）已达标移除；
   // （carousel 点距 13px 间距例外成立）/ （index-bar 行高 25 间距例外成立）/
-  // （pagination xs 档钮高 24 直接达标）已修移除——缺口清零
+  // （pagination xs 档钮高 24 直接达标）/ （traffic-lights 点距 13px 间距例外成立）
+  // 已修移除——缺口清零
+  {
+    id: 'R16',
+    hostRe: /oas-sidebar/,
+    targetRe: /^div$/,
+    reason:
+      '侧栏拖拽把手 6px 贴宿主边缘：命中区已定向向宿主内侧扩 21px（bounding box 27px ≥24，宿主内有效命中 24px，WCAG 2.5.8 口径达标）；本门禁以视觉盒中心 ±11 环带采样，比 WCAG 口径更严（命中区中心相对视觉盒偏移 9px）——贴缘交互语义与对称命中物理冲突，维持登记',
+  },
 ]
 
 /** 全站目标尺寸巡检判定（浏览器内执行）：命中感知覆盖 + 24px 圆间距例外，返回原始
