@@ -506,12 +506,6 @@
       "reason": "分裂按钮箭头 -1px 左移：与主按钮接缝侧边框抵消成一条线（见同规则注释）"
     },
     {
-      "file": "packages/ui/src/navigation/index-bar/oas-index-bar.ts",
-      "property": "padding",
-      "value": "1px var(--oas-space-1)",
-      "reason": "字母索引：垂直 1px 贴合 1.75em 行高、水平走 --oas-space-1"
-    },
-    {
       "file": "packages/ui/src/navigation/menubar/oas-menubar.ts",
       "property": "margin-left",
       "value": "-5px",
@@ -624,6 +618,36 @@
       "property": "margin-inline-end",
       "value": "-3px",
       "reason": "chevron 视觉留白补偿（与 oas-select 的 .chevron 同一几何推导、同源 chevronDownPath）：V 形笔画横跨 4→12（viewBox 16 渲染 12px）两侧各 3px 空白，负外边距使笔画到触发器右缘与左侧文字内距对称；级联下拉与 oas-select 箭头位置逐值对齐（issue #2 复核）"
+    },
+    {
+      "file": "packages/ui/src/navigation/index-bar/oas-index-bar.ts",
+      "property": "padding",
+      "value": "3px var(--oas-space-1)",
+      "reason": "字母索引 WCAG 2.5.8 收口：垂直 3px 使行高 25.2（≥24 间距例外成立），水平走 --oas-space-1"
+    },
+    {
+      "file": "packages/ui/src/data/table/style/features.ts",
+      "property": "gap",
+      "value": "2px",
+      "reason": "行重排单指针按钮组（2.5.7）：两个 24px 按钮间的 2px 光学间隙，属成对按钮自有几何"
+    },
+    {
+      "file": "packages/ui/src/form/input-number/oas-input-number.ts",
+      "property": "gap",
+      "value": "2px",
+      "reason": "右侧横排步进双钮（2.5.8）：两个 24px 按钮间的 2px 光学间隙，属成对按钮自有几何"
+    },
+    {
+      "file": "packages/ui/src/form/input-number/oas-input-number.ts",
+      "property": "padding-inline-end",
+      "value": "28px",
+      "reason": "right-stacked 兼容形态的旧让位值：20px 堆叠钮区 + 4px 偏移 + 4px 间隙（与 --oas-input-number-controls-w: 20px 配对）"
+    },
+    {
+      "file": "packages/ui/src/form/slider/oas-slider.ts",
+      "property": "margin-block",
+      "value": "-2px",
+      "reason": "WCAG 2.5.8 命中盒补偿：原生 input 24px 高对 20px 轨道上下各 2px 负偏移（成对 padding/margin 抵消，布局占位不变）"
     }
   ]
 }

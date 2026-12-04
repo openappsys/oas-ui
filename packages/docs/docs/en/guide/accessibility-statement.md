@@ -26,8 +26,8 @@ This statement is assessed against the following standards (WCAG 2.2 spec: <http
 
 | Standard | Conformance |
 | --- | --- |
-| WCAG 2.1 Level AA | **Partially conformant** (unmet items in 1.3.1 / 1.4.3 — [known issues](#known-issues) 1, 2) |
-| WCAG 2.2 Level AA | **Partially conformant** (unmet / to-be-verified items in 2.4.11 / 2.5.7 / 2.5.8 — [known issues](#known-issues) 3–6; 3.3.8 assessed as not applicable — the library contains no authentication flow) |
+| WCAG 2.1 Level AA | **Partially conformant** (unmet item in 1.4.3 — [known issues](#known-issues) 2) |
+| WCAG 2.2 Level AA | **Partially conformant** (unmet / to-be-verified items in 2.4.11 / 2.5.8 — [known issues](#known-issues) 3, 5, 6; 3.3.8 assessed as not applicable — the library contains no authentication flow) |
 | EN 301 549 v4.1.1 (EU, ICT accessibility requirements) | The accessibility requirement chapters reference WCAG 2.2 AA; conformance follows as partially conformant |
 | GB/T 37668-2019 (Chinese national standard) | Technical requirements reference WCAG levels |
 
@@ -39,10 +39,10 @@ Background: the European Accessibility Act (EAA) has enforced accessibility requ
 
 | SC | Level | Status | Notes |
 | --- | --- | --- | --- |
-| 1.3.1 Info and Relationships | A | Partially conformant | Table semantics from rendered components are complete; programmatic captions of hand-written tables are the author's responsibility ([known issues](#known-issues) 1) |
+| 1.3.1 Info and Relationships | A | Conformant | Table semantics are complete; a programmatic caption channel is provided (caption attribute / caption slot) |
 | 1.4.3 Contrast (Minimum) | AA | Partially conformant | Perceptual-contrast three-tier hard gates are fully green; axe ratio-method has legacy violations being paid down under a ratchet baseline ([known issues](#known-issues) 2) |
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Partially conformant | Sticky-header scroll reserve is closed and machine-verified; the manual-scroll path of keyboard grid navigation awaits on-device review ([known issues](#known-issues) 3) |
-| 2.5.7 Dragging Movements | AA | Partially conformant | Keyboard alternatives are fully in place (a 2.1.1 matter); single-pointer path: column reorder is conformant (hover-revealed, clickable buttons), row reorder and column resize pending ([known issues](#known-issues) 4) |
+| 2.5.7 Dragging Movements | AA | Conformant | All three drag interactions (column reorder / row reorder / column resize) have single-pointer non-dragging alternatives plus keyboard channels, verified in real browsers ([known issues](#known-issues) 4) |
 | 2.5.8 Target Size (Minimum) | AA | Partially conformant | Site-wide sweep is conformant; declared exemptions under [known issues](#known-issues) 5 |
 | 3.3.8 Accessible Authentication (Minimum) | AA | Not applicable | The library contains no login / authentication flow |
 
@@ -52,10 +52,10 @@ All other AA-level success criteria are met (maintained by the gates described u
 
 The following known issues are declared as-is, each mapped to its success criterion:
 
-1. **1.3.1 (A) — programmatic captions of hand-written tables are the author's responsibility**. `oas-table` expresses data relationships through row/column structure and header associations; it does not provide a caption element or slot — a programmatic table name must be supplied by the consumer via `aria-label` (documented) — without one, screen-reader users need to rely on the surrounding context and cell text to understand the table's purpose. For hand-written `<table>`, the caption is the author's to provide.
+1. **1.3.1 (A) — caption content is supplied by the consumer (the component channel is provided; not a defect)**. `oas-table` provides both a `caption` attribute (plain text) and a `caption` slot (rich content, takes precedence), rendered by the component as the inner `<table>`'s `<caption>` (structural programmatic caption, which takes precedence over aria-label as the accessible-name source per HTML-AAM); the caption content is supplied by the consumer (`aria-label` remains an explicit override). For hand-written `<table>`, the caption is the author's to provide.
 2. **1.4.3 (AA) — axe ratio-method contrast has legacy violations**. Perceptual-contrast (APCA-based) per-node three-tier hard gates are fully green (zero violations on scoreable nodes); the axe ratio-method has 576 legacy violations, guarded by a "only down, never up" ratchet baseline with batch-by-batch paydown (zero tolerance for newly introduced violations). The rationale for running both methods is on the accessibility page.
 3. **2.4.11 (AA) — manual-scroll path of table keyboard navigation awaits on-device review**. Under a sticky header, UA focus scrolling reserves the header height via scroll-padding (machine-verified); the manual scroll positioning of keyboard grid navigation uses separate anchor-row compensation, whose real "focused row not obscured" behavior needs on-device review (happy-dom / scripted environments cannot cover it).
-4. **2.5.7 (AA) — single-pointer, non-dragging paths for row reorder and column resize pending**. Keyboard alternatives (2.1.1) are fully in place (column reorder via Enter, row reorder via an Enter-activated mode, column resize via Ctrl+←/→); single-pointer path: **column reorder is conformant** (hovering a column header reveals the reorder buttons — mouse clicks share the keyboard / touch contract) — **row reorder and column resize** have no single-pointer path yet (inline button groups / edge-double-click auto-fit are the two candidate designs under review); until then these two interactions are partially conformant for 2.5.7.
+4. **2.5.7 (AA) — single-pointer alternatives for dragging are all in place**. Besides the keyboard channels (2.1.1), all three drag interactions have single-pointer non-dragging paths: column reorder (hovering a column header reveals reorder buttons; clicks share the contract), row reorder (hovering a row reveals move-up/move-down buttons, always visible on touch, dispatching the same `oas-row-reorder` contract), and column resize (double-clicking a column edge auto-fits to content, dispatching the same `oas-column-resize` contract). All three are verified in real browsers.
 5. **2.5.8 (AA) — target-size exemption (explicit compatibility option only)**. The site-wide sweep is conformant; all component **default forms meet the requirement**. The only non-conforming item is the optional `controls-position="right-stacked"` (stacked up/down arrows on the number input — the legacy visual from 2.1 and earlier): the stacked buttons share the 32px control height, capping each hit area at 16px. This is an **explicit compatibility option** for existing hosts (documented as not meeting 2.5.8); the default form (side-by-side `[-] [+]` 24×24) and `controls-position="both"` (larger buttons on both sides, 32 × control height) both conform. Keyboard ↑/↓ stepping is fully available in all forms.
 6. **Screen-reader coverage**: automated and scripted testing covers NVDA (Windows + Chrome); the on-device matrix for VoiceOver (macOS / iOS), TalkBack (Android), and JAWS is not yet covered (no device environment currently available). Affected scenarios use NVDA results as the proxy, see [Evaluation methods](#evaluation-methods).
 

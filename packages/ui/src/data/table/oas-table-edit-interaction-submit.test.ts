@@ -97,7 +97,7 @@ describe('table 编辑：同屏交互触发提交（settle 静默拆残余 ×2�
     const codeTd = cellOf(el, 'code')
     dblclick(codeTd)
     const input = codeTd.querySelector<HTMLInputElement>('input.cell-editor')!
-    expect(input, '前置：编辑器已挂载').not.toBeNull()
+    expect(input, '前置：编辑器已挂载').toBeInstanceOf(HTMLElement)
     input.value = 'zzz'
     // 真实浏览器时序：mousedown 先把焦点移到 body（非可编辑 td 不可聚焦）→ 编辑器失焦
     // 先行提交 → 校验拦截（留编辑态 + invalid）。合成等价：直派 focusout 走同一处理器
@@ -236,7 +236,7 @@ describe('table 编辑：row-key 列改值后的切格与焦点（缺陷 B）', 
     // 进 name（行键列）编辑并改值（不提交）
     dblclick(cellOf(el, 'name'))
     const input = cellOf(el, 'name').querySelector<HTMLInputElement>('input.cell-editor')!
-    expect(input, '前置：编辑器已挂载').not.toBeNull()
+    expect(input, '前置：编辑器已挂载').toBeInstanceOf(HTMLElement)
     input.value = '李四'
     // 单发 dblclick 切格 = 原生 dblclick 通道（onTableDblClick）：真实慢速双击（超过 500ms
     // 手工判定窗口）/ 无 click 前缀的 dblclick 都走此路径——切格先提交 name（行键改值，
@@ -248,7 +248,7 @@ describe('table 编辑：row-key 列改值后的切格与焦点（缺陷 B）', 
     expect(
       el.shadowRoot!.querySelector('tr[data-key="李四"]'),
       '重建行挂新键（提交回写半程已恢复的口径）',
-    ).not.toBeNull()
+    ).toBeInstanceOf(HTMLTableRowElement)
     const codeTd = cellOf(el, 'code')
     expect(codeTd.getAttribute('data-editing'), '自动开编辑半程：目标格进入编辑').toBe('true')
     const editor = codeTd.querySelector<HTMLInputElement>('input.cell-editor')

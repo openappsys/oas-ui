@@ -150,7 +150,7 @@ describe('table 行内编辑焦点交还（切格 / 提交拦截 → 统一 focu
     expect(srcTd.getAttribute('data-editing'), '旧格保持编辑态').toBe('true')
     expect(cellOf(el, 'name').getAttribute('data-editing'), '目标格未进入编辑').toBeNull()
     expect(cellOf(el, 'dept').querySelector('oas-select.cell-editor-component'), '编辑器仍在原格').toBe(comp)
-    expect(srcTd.querySelector('.edit-error'), '错误条仍在').not.toBeNull()
+    expect(srcTd.querySelector('.edit-error'), '错误条仍在').toBeInstanceOf(HTMLElement)
     expect(el.shadowRoot!.activeElement, '焦点交还原格编辑器（host retarget 口径）').toBe(comp)
     expect(comp.shadowRoot!.activeElement, '焦点落在浮层触发器').toBe(trigger)
     expect(JSON.parse(el.getAttribute('data')!)[0].dept, '拦截不写数据').toBe('fe')

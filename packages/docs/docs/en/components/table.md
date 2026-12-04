@@ -20,7 +20,16 @@ Displays structured data in a row-and-column grid with sorting, row selection, m
 
 Click a sortable column header to cycle through ascending / descending / no sort. The sort control is **keyboard accessible**: Tab to the header sort button and press Enter / Space to activate (same behavior as clicking; focus stays on the button after activation, so you can keep toggling). The header keeps `aria-sort` in sync (ascending / descending / none) so screen readers announce the current sort direction, and the direction glyph (↑ / ↓ / ↕) is hidden from assistive technology (the column name is no longer read as "Name ↑").
 
-Tables support `aria-label` naming and `scope` column-header association (WCAG 1.3.1): the host `aria-label` is forwarded by the component as the accessible name of the shadow `<table>` (every demo table on this page carries a semantic `aria-label`); header cells of markdown tables across the docs site get `scope="col"` injected by the rendering pipeline.
+Tables support a `caption` channel, `aria-label` naming, and `scope` column-header association (WCAG 1.3.1): the `caption` attribute (plain text) or the `caption` slot (rich content, takes precedence) is rendered by the component as the `<caption>` of the shadow `<table>` (shown above the table by default, styleable via `part="caption"`; not rendered when absent); `aria-label` is forwarded as the accessible name (explicit override over caption); header cells of markdown tables across the docs site get `scope="col"` injected by the rendering pipeline.
+
+<DemoBlock title="Table caption (caption attribute / caption slot)">
+  <div style="width: 100%">
+    <oas-table caption="Q2 2026 sales breakdown" aria-label="Sales breakdown table" row-key="name" data='[{"name":"Alice","revenue":"1,280"},{"name":"Bob","revenue":"960"}]' columns='[{"key":"name","title":"Name"},{"key":"revenue","title":"Revenue"}]'></oas-table>
+    <oas-table row-key="name" data='[{"name":"Carol","revenue":"720"}]' columns='[{"key":"name","title":"Name"},{"key":"revenue","title":"Revenue"}]'>
+      <strong slot="caption">Rich caption (caption slot, takes precedence over the attribute)</strong>
+    </oas-table>
+  </div>
+</DemoBlock>
 
 ## Declarative child-element channel
 
@@ -3520,6 +3529,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | --- | --- | --- | --- |
 | `aria-label` | Accessible name of the table (forwarded to the inner table element; `role="grid"` when grid-navigation is on; unset by default) | — | — |
 | `bordered` | Full border: draws a grid outline around cells (the outer frame is built in) | — | — |
+| `caption` | Table caption (programmatic, WCAG 1.3.1): rendered as the inner table's caption (shown above the table by default, styleable via part="caption"); the caption slot takes precedence over this attribute | — | — |
 | `cell-tooltip` | Cell overflow tooltip (on by default, `"false"` to disable): when a plain-text cell overflows (scrollWidth > clientWidth), hover shows the full text in a floating layer — one table-level singleton tooltip (token inverse colors, readable in dark mode), auto-hidden on scroll/re-render; rich-content cells and ellipsis columns with a native title are exempt (no double tooltip) | `string` | `true` |
 | `checkable` | Row selection: present = multi-select (checkboxes + select-all header); `="radio"` = single-select (mutually exclusive, click again to deselect, no select-all), oas-check detail.keys ≤1 | `string` | — |
 | `column-keys` | Controlled column visibility and order (key array or comma list): header tree and data columns re-order to the effective leaf order (same-ancestor leaves grouped) | `string[] \| string` | `[]` |
@@ -3629,6 +3639,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 
 | Name | Description |
 | --- | --- |
+| `caption` | — |
 | `template[slot="empty"]` | Rich empty-state content (takes precedence over empty-text and the default empty text) |
 | `template[slot="filter-icon"]` | Custom filter trigger icon in filterable column headers |
 
