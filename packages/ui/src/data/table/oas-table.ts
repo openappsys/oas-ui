@@ -7379,6 +7379,8 @@ export class OASTableBase extends OASElement {
     const scroller = this.shadow.querySelector<HTMLElement>('.table-scroll')
     const stickyHead = this.shadow.querySelector('thead')
     if (scroller && stickyHead) scroller.style.scrollPaddingBlockStart = `${stickyHead.offsetHeight}px`
+    else if (scroller && !stickyHead) scroller.style.scrollPaddingBlockStart = ''
+    // show-header 关闭后 thead 不存在：清除残留预留值，避免旧表头高度持续生效
     const count = this.stickyRowCount()
     if (count === 0) return
     const body = this.shadow.querySelector('tbody')

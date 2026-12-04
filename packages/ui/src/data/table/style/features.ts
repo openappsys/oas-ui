@@ -489,6 +489,16 @@ tr.row.drop-after td {
     background: var(--oas-color-bg);
     box-shadow: var(--oas-focus-ring);
   }
+  /* WCAG 2.5.7 单指针非拖拽替代：hover 列头即显形重排钮——鼠标用户可见可点（点击与
+     键盘 Enter / 触屏点击同契约）。此前仅键盘聚焦显形（鼠标路径缺失，2.5.7 部分符合）。
+     pointer-events 在显形态放开，隐形态仍为 none 不截获指针 */
+  th:has(.col-move):hover .col-move {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  th:has(.col-move):hover .col-move:disabled {
+    opacity: 0;
+  }
 }
 /* 触屏（coarse）：小触控点群命中区抬到 44px 触控目标（--oas-touch-target-min），
    视觉尺寸不变——::before 透明热区外扩；列宽拖拽手柄 coarse 加宽到 44px（JS 热区判定同步） */
