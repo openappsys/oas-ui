@@ -83,6 +83,8 @@ export class TableColumnSettingsController implements ReactiveController {
     this.thead.addEventListener('pointermove', this.onPointerMove)
     this.thead.addEventListener('pointerup', this.onPointerUp)
     this.thead.addEventListener('keydown', this.onTheadKeydown)
+    // 双击列缘 → 内容自适应列宽（2.5.7 单指针非拖拽替代）
+    this.thead.addEventListener('dblclick', this.onTheadDblClick)
     this.hostUpdated()
   }
 
@@ -96,6 +98,7 @@ export class TableColumnSettingsController implements ReactiveController {
     this.thead.removeEventListener('pointermove', this.onPointerMove)
     this.thead.removeEventListener('pointerup', this.onPointerUp)
     this.thead.removeEventListener('keydown', this.onTheadKeydown)
+    this.thead.removeEventListener('dblclick', this.onTheadDblClick)
     if (this.resizeRefocusRaf) {
       cancelAnimationFrame(this.resizeRefocusRaf)
       this.resizeRefocusRaf = 0
@@ -259,7 +262,7 @@ export class TableColumnSettingsController implements ReactiveController {
   }
 
   /** 判断事件目标是否落在列头右缘 resize 热区内（fine 8px / coarse 44px，见 resizeZone()） */
-  private inResizeZone(e: PointerEvent): HTMLElement | null {
+  private inResizeZone(e: PointerEvent | MouseEvent): HTMLElement | null {
     const target = e.target as HTMLElement | null
     // 触屏重排按钮在列头右缘命中区内：点按钮走重排，不进入列宽拖拽
     if (target?.closest('.col-move')) return null
@@ -285,6 +288,31 @@ export class TableColumnSettingsController implements ReactiveController {
     this.resizeState = { key: th.dataset.key ?? '', startX: e.clientX, startWidth: width }
     this.hostEl.setAttribute('data-col-resizing', '')
     th.setPointerCapture?.(e.pointerId)
+  }
+
+  /** 双击列缘（resize 热区）→ 按内容自适应列宽（WCAG 2.5.7 单指针非拖拽替代）。
+      采样口径：该列全部已渲染数据行的 scrollWidth 与表头 scrollWidth 取最大（虚拟/窗口模式
+      只覆盖已渲染行，文档说明）；结果夹取 [MIN_WIDTH, 800]，走 setColumnWidth 同契约。 */
+  private onTheadDblClick = (e: MouseEvent): void => {
+    const th = this.inResizeZone(e)
+    if (!th) return
+    e.preventDefault()
+    const key = th.dataset.key ?? ''
+    if (!key) return
+    this.autoFitColumn(key, th)
+  }
+
+  private autoFitColumn(key: string, th: HTMLElement): void {
+    // th.cellIndex 与数据行 td 同位序（aux 列——行拖拽/勾选——在 thead 与 tbody 同位置）
+    const cellIndex = (th as HTMLTableCellElement).cellIndex
+    let maxW = th.scrollWidth
+    const body = this.hostEl.shadowRoot?.querySelector('tbody')
+    for (const tr of body?.querySelectorAll<HTMLTableRowElement>('tr.row') ?? []) {
+      const td = tr.children[cellIndex] as HTMLElement | undefined
+      if (td) maxW = Math.max(maxW, td.scrollWidth)
+    }
+    const width = Math.min(800, Math.max(MIN_WIDTH, Math.ceil(maxW) + 2))
+    this.hostEl.setColumnWidth(key, width)
   }
 
   private onPointerMove = (e: PointerEvent): void => {

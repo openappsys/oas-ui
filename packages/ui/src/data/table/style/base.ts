@@ -327,6 +327,17 @@ td.check-cell {
 .check-cell input {
   accent-color: var(--oas-color-primary);
 }
+/* 表题（WCAG 1.3.1）：caption 属性 / caption 插槽的程序化表题，默认显示在表格上方 */
+.table-caption {
+  caption-side: top;
+  text-align: start;
+  font-size: var(--oas-font-size-sm);
+  color: var(--oas-color-text-secondary);
+  padding-block-end: var(--oas-space-2);
+}
+.table-caption[hidden] {
+  display: none;
+}
 th.align-left { text-align: start; }
 th.align-center, td.align-center { text-align: center; }
 th.align-right, td.align-right { text-align: end; }

@@ -301,6 +301,56 @@ tr[data-sticky='true'] td.editable-cell:not([data-editing='true']):focus-visible
   outline: none;
   box-shadow: var(--oas-focus-ring);
 }
+/* 行重排单指针替代（WCAG 2.5.7）：行尾浮出的上移/下移按钮——hover 行显形（触屏常显），
+   点击派发同契约 oas-row-reorder。常态隐身不占位、不截获指针。
+   定位上下文用最后数据 td（.row-move-host）——tr{position:relative}+absolute 子元素会触发
+   Chromium 表格行布局死循环（真实浏览器实测页面挂起），td 定位上下文安全 */
+.row-move-host {
+  position: relative;
+}
+.row-move-group {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+tr.row:hover .row-move-group {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (pointer: coarse) {
+  .row-move-group {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.row-move {
+  appearance: none;
+  border: 1px solid var(--oas-color-border);
+  background: var(--oas-color-bg);
+  color: var(--oas-color-text-secondary);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--oas-radius-sm, 6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.row-move:hover {
+  color: var(--oas-color-primary);
+  border-color: var(--oas-color-primary);
+}
+.row-move svg {
+  width: 12px;
+  height: 12px;
+}
 /* 键盘重排模式（R8）进行中的可感知态：仅手柄聚焦 + Enter 进入后出现（data-kb-reorder
    由 JS 标记），鼠标路径永不触发——常态外观零变化 */
 .row-drag-handle[data-kb-reorder] {

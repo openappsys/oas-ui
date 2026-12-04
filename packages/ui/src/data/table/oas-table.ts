@@ -16,6 +16,7 @@ import { computePosition, getViewport } from '../../overlay/floating/index.js'
 import { registeredTableCapabilities, onTableCapabilityRegistered, hasTableCapability } from './oas-table-capability.js'
 // 行内交互宿主排除清单（行点击/双击编辑共用的单一事实来源，含维护纪律注释）
 import { ROW_INTERACTIVE_EXCLUSION } from './oas-table-interactive.js'
+import { syncTableCaption } from './caption.js'
 // D8 导出：CSV / Excel 纯序列化 + 下载通道（与渲染解耦，见 oas-table-export.ts）
 import {
   downloadText,
@@ -817,6 +818,12 @@ const EXPORT_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"
 const DRAG_HANDLE_ICON =
   '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></g></svg>'
 
+/** 行重排上移/下移按钮图标（原创内联 SVG，与列重排钮同风格） */
+const ROW_MOVE_UP_ICON =
+  '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 10 L8 5.5 L12 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const ROW_MOVE_DOWN_ICON =
+  '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6 L8 10.5 L12 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
 /**
  * 新文案 key 的临时兜底（本批不改 i18n 包）：`t()` 未注册该 key 时回落英文。
  * i18n 注册对应 key（table.exportCsv / table.exportExcel / table.rowDragHandle）后自动走翻译，
@@ -1026,8 +1033,10 @@ export class OASTableBase extends OASElement {
       // 拖拽填充柄开关（区域选择激活区右下角的菱形角标；"false" 关闭——渲染与拖拽均停用）。
       // 读取与消费在 range 能力（data/table/range，未 import 该能力时本属性无任何效果）
       'fill-handle',
-      // 宿主 aria-label：命名内部 table（无 caption 机制，宿主命名是唯一通道；见 syncHostAriaLabel）
+      // 宿主 aria-label：命名内部 table（caption 通道独立提供——见 caption.ts/syncHostAriaLabel）
       'aria-label',
+      // 表题：字符串属性（slot name="caption" 优先，属性作文本兜底）——程序化表题通道（WCAG 1.3.1）
+      'caption',
       // 分批渲染（时间切片）：合法正整数 N 时每帧最多渲染 N 行——首帧前 N 行同步落位，
       // 其余行经 rAF 逐帧追加直至完整。缺省/0/非法 = 现有全量同步渲染（零行为漂移）；
       // 虚拟滚动（height）下不适用（虚拟即窗口渲染）——同开告警一次并忽略
@@ -1664,6 +1673,11 @@ export class OASTableBase extends OASElement {
       this.syncHostAriaLabel()
       return
     }
+    if (name === 'caption' && this.hasRendered) {
+      // 表题不参与渲染：轻量直写（同 aria-label 通道——不整表重建、不打断编辑）
+      syncTableCaption(this)
+      return
+    }
     if (name === 'data' && newValue !== this.dataAttrRef) {
       // data 真变更（含空值/removeAttribute 的 null）：置脏并更新常驻引用。同值重写不进
       // 此分支——渲染输入零变化，update 快路径 no-op 即可（data 属性值可达 24.3M 码元级，
@@ -1764,6 +1778,9 @@ export class OASTableBase extends OASElement {
       </div>
       <div class="table-scroll" part="scroll" tabindex="0">
         <table part="table">
+          <caption part="caption" class="table-caption" hidden>
+            <slot name="caption"></slot>
+          </caption>
           <thead part="head"></thead>
           <tbody part="body"></tbody>
         </table>
@@ -1936,6 +1953,10 @@ export class OASTableBase extends OASElement {
     this.wrap = this.shadow.querySelector('.table-scroll')
     this.ensureChildColumnsObserver()
     this.shadow.querySelector('thead')?.addEventListener('click', this.onTheadSortClick)
+    // 表题插槽内容变化（宿主加/删/改 slot="caption" 子节点）→ 同步 caption 可见性与文本
+    this.shadow
+      .querySelector<HTMLSlotElement>('[part="caption"] slot')
+      ?.addEventListener('slotchange', this.onCaptionSlotChange)
     this.wrap?.addEventListener('scroll', this.handleScroll, { passive: true })
     // 用户手势取消主动写入守卫（滚轮 / 触摸 / 按下滚动条 / 键盘滚动永远优先于组件写入）
     this.wrap?.addEventListener('wheel', this.cancelScrollIntent, { passive: true })
@@ -2025,6 +2046,10 @@ export class OASTableBase extends OASElement {
       this.wrap?.removeEventListener('mouseout', this.handleCellMouseOut)
       // server 失败条重试按钮监听随 cleanup 摘（重连由 onReconnect→bind 重挂）
       this.shadow.querySelector('.rows-error-retry')?.removeEventListener('click', this.onRowsErrorRetryClick)
+      // 表题槽监听同批摘除（重连 bind 重挂）
+      this.shadow
+        .querySelector<HTMLSlotElement>('[part="caption"] slot')
+        ?.removeEventListener('slotchange', this.onCaptionSlotChange)
       if (this.scrollRaf) cancelAnimationFrame(this.scrollRaf)
       this.scrollRaf = 0
       // infinite 触底检测的 rAF 同批清理（断连后不再派发 load-more）
@@ -2043,6 +2068,8 @@ export class OASTableBase extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.runUpdateAndNotify()
+    // 首渲染后同步表题（caption 属性在 appendChild 前设置时 attributeChangedCallback 早退）
+    syncTableCaption(this)
   }
 
   /** 真水合：校验 SSR 快照结构（关键节点存在）后直接接管，跳过 shadow 重建 */
@@ -2050,6 +2077,8 @@ export class OASTableBase extends OASElement {
     if (!this.shadow.querySelector('.table-scroll')) return false
     if (!this.shadow.querySelector('thead') || !this.shadow.querySelector('tbody')) return false
     this.bind()
+    // 水合接管后同步表题（SSR 快照的 caption 元素已由模板渲染）
+    syncTableCaption(this)
     return true
   }
 
@@ -2307,14 +2336,20 @@ export class OASTableBase extends OASElement {
   }
 
   /** 宿主 aria-label → 内部 table 可访问名（grid 语义与原生 table 均支持命名）。
-      表格没有 caption 机制（内部 table 由组件渲染，宿主无法写 caption 子元素），宿主命名是
-      唯一通道；缺省不写（不伪造内置文案）。只写 table，表头/单元格 role 链不受影响。 */
+      表题请用 caption 属性 / caption 插槽（见 caption.ts）——caption 提供结构化的程序化
+      表题（HTML-AAM 优先于 aria-label 作为 accessible name 来源）；aria-label 作显式覆盖兜底。
+      缺省不写（不伪造内置文案）。只写 table，表头/单元格 role 链不受影响。 */
   private syncHostAriaLabel(): void {
     const table = this.shadow.querySelector('table')
     if (!table) return
     const label = this.getAttribute('aria-label')?.trim()
     if (label) table.setAttribute('aria-label', label)
     else table.removeAttribute('aria-label')
+  }
+
+  /** 表题槽内容变化 → 同步 caption 可见性（bind 时的具名监听，断连重绑幂等） */
+  private onCaptionSlotChange = (): void => {
+    syncTableCaption(this)
   }
 
   protected override update(): void {
@@ -2328,6 +2363,8 @@ export class OASTableBase extends OASElement {
     }
     // 可访问名独立于渲染输入：必须在增量快路径之前同步（否则仅改 aria-label 会被快路径吞掉）。
     this.syncHostAriaLabel()
+    // 表题同步走独立通道（attributeChangedCallback('caption') + 首渲染一次）——不挂在 update
+    // 高频路径：syncTableCaption 有 shadow DOM 写入（slot fallback），高频繁写会与渲染管线互相驱动
     // 增量渲染快路径：渲染签名一致（除 selected / aria-label 外的输入零变化）时免 O(总量) 扁平化/
     // 汇总重算与整表 DOM 重建——仅 selected 变化走行级局部补丁，完全无变化直接 no-op。
     // 万级数据下「切换选择」从 O(总量) 扁平化 + 全表重建降为 O(渲染行数) 补丁。
@@ -3081,6 +3118,7 @@ export class OASTableBase extends OASElement {
       td.appendChild(this.buildDragHandle())
       tr.appendChild(td)
     }
+
     if (this.hasAttr('checkable')) {
       const single = this.selectionSingle()
       const td = document.createElement('td')
@@ -3347,6 +3385,17 @@ export class OASTableBase extends OASElement {
       if (target && target.closest(ROW_INTERACTIVE_EXCLUSION)) return
       this.emit('row-dblclick', { row, rowIndex: dataIndex })
     })
+    if (this.rowDragEnabled()) {
+      // 行重排单指针替代（WCAG 2.5.7）：行尾浮出的上移/下移按钮（hover 显形、触屏常显）。
+      // 挂到最后一个数据 td 内（td 定位上下文安全——tr{position:relative}+absolute 子元素
+      // 会触发 Chromium 表格行布局死循环/渲染毒化，真浏览器实测页面挂起）；
+      // tabindex=-1——键盘通道走 Alt+↑/↓（不膨胀 Tab 序）；点击派发同契约 oas-row-reorder
+      const hostTd = tr.lastElementChild as HTMLElement | null
+      if (hostTd && hostTd.tagName === 'TD') {
+        hostTd.classList.add('row-move-host')
+        hostTd.appendChild(this.buildRowMoveButtons(key))
+      }
+    }
     return tr
   }
 
@@ -5416,6 +5465,42 @@ export class OASTableBase extends OASElement {
     handle.setAttribute('aria-label', tableText(this, 'table.rowDragHandle', 'Drag to reorder'))
     handle.innerHTML = DRAG_HANDLE_ICON
     return handle
+  }
+
+  /** 行重排单指针替代（WCAG 2.5.7）：行尾浮出的上移/下移按钮（hover 显形、触屏常显）。
+      tabindex=-1——键盘通道走 Alt+↑/↓（不膨胀 Tab 序）；点击每次移动一格，派发同契约
+      oas-row-reorder { from, to, row }（越界不派发；windowed 越界走宿主回填通道）。 */
+  private buildRowMoveButtons(key: string): HTMLElement {
+    const group = document.createElement('div')
+    group.className = 'row-move-group'
+    group.setAttribute('part', 'row-move-group')
+    for (const up of [true, false]) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = `row-move ${up ? 'up' : 'down'}`
+      btn.setAttribute('part', `row-move-${up ? 'up' : 'down'}`)
+      btn.setAttribute('tabindex', '-1')
+      btn.setAttribute('aria-label', this.t(up ? 'dynamicInput.moveUp' : 'dynamicInput.moveDown'))
+      btn.innerHTML = up ? ROW_MOVE_UP_ICON : ROW_MOVE_DOWN_ICON
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const rows = this.dragRows()
+        const tr = btn.closest('tr.row') as HTMLTableRowElement | null
+        const index = tr ? rows.indexOf(tr) : -1
+        if (tr === null || index < 0) return
+        const to = up ? index - 1 : index + 1
+        if (to < 0 || to >= rows.length) {
+          // windowed：切片末端越界 → 请求宿主回填邻近行（与键盘通道同口径）
+          if (this.windowedOn()) this.requestWindowForRow(this.absRowIndexOf(tr) + (up ? -1 : 1))
+          return
+        }
+        const rowKey = tr.getAttribute('data-key') ?? key
+        const row = this.findDataRowByKey(rowKey) ?? {}
+        this.emit('row-reorder', { from: index, to, row })
+      })
+      group.appendChild(btn)
+    }
+    return group
   }
 
   /** 拖拽手柄列的表头单元格（占位，含固定列 sticky 偏移） */

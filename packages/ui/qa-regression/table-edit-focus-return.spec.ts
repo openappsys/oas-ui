@@ -7,6 +7,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { up, waitForTableMutationQuiet } from './helpers'
 
+/** 两帧 settle：渲染/焦点迁移/同步递归均帧内完成（qa 卫生规则零固定等待） */
+async function settleFrames(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+}
+
 /** 程序化建表（validate 函数不能经 evaluate 序列化——列在页面上下文内构造） */
 async function buildTable(page: Page, id: string): Promise<void> {
   await page.evaluate((id) => {
@@ -311,7 +316,7 @@ test.describe('table 编辑真实鼠标双击切格', () => {
     await page.locator('#qa-edit-real-switch tbody td[data-col="code"] input.cell-editor').fill('zzz')
     // 真实鼠标双击 name 格切格
     await page.locator('#qa-edit-real-switch tbody td[data-col="name"]').dblclick()
-    await page.waitForTimeout(300)
+    await settleFrames(page)
 
     const st = await readProbe(page, 'qa-edit-real-switch')
     expect(st.invalid, '校验拦截恰派发一次 oas-edit-invalid（不静默拆、不双派发）').toBe(1)
@@ -330,7 +335,7 @@ test.describe('table 编辑真实鼠标双击切格', () => {
     await page.locator('#qa-edit-real-switch-chk tbody td[data-col="code"]').dblclick()
     await page.locator('#qa-edit-real-switch-chk tbody td[data-col="code"] input.cell-editor').fill('zzz')
     await page.locator('#qa-edit-real-switch-chk tbody td[data-col="name"]').dblclick()
-    await page.waitForTimeout(300)
+    await settleFrames(page)
 
     const st = await readProbe(page, 'qa-edit-real-switch-chk')
     expect(st.invalid, '手工双击判定与原生回声双路只派发一次 oas-edit-invalid').toBe(1)
@@ -364,7 +369,7 @@ test.describe('table 编辑真实鼠标双击切格', () => {
     await page.locator('#qa-edit-real-valid tbody td[data-col="code"] input.cell-editor').fill('B9')
     // 真实双击 name 格：旧格（code，合法值、非行键列）提交回写 → 切入新格编辑
     await page.locator('#qa-edit-real-valid tbody td[data-col="name"]').dblclick()
-    await page.waitForTimeout(300)
+    await settleFrames(page)
 
     const st = await page.evaluate((sel) => {
       const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
@@ -417,7 +422,7 @@ test.describe('table 编辑真实鼠标双击切格', () => {
     // 编辑器是 shadow 内最后一个可聚焦元素（code 为末列）：真实 Tab 焦点离开表格 →
     // 失焦提交被拦截 → 宿主移焦 → （无守卫时）编辑器 focusout 再提交 → 递归直至栈溢出
     await page.keyboard.press('Tab')
-    await page.waitForTimeout(500)
+    await settleFrames(page)
 
     const st = await page.evaluate((sel) => {
       const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }
@@ -540,7 +545,7 @@ test.describe('table 编辑同屏交互提交（settle 静默拆残余 ×2 + row
     await page.locator('#qa-edit-vec1-invalid tbody td[data-col="code"] input.cell-editor').fill('zzz')
     // 真实单击非可编辑格：焦点落表内滚动容器 → 失焦豁免 → 点击通道补提交（拦截恰 1 次）→ 选中手势冻结
     await page.locator('#qa-edit-vec1-invalid tbody td[data-col="note"]').click()
-    await page.waitForTimeout(300)
+    await settleFrames(page)
 
     const st = await readInteractionProbe(page, 'qa-edit-vec1-invalid')
     expect(st.invalid, '失焦拦截恰派发一次 oas-edit-invalid（click 不二次派发）').toBe(1)
@@ -684,7 +689,7 @@ test.describe('table 编辑同屏交互提交（settle 静默拆残余 ×2 + row
     await page.locator('#qa-edit-vec2-invalid tbody td[data-col="code"] input.cell-editor').fill('zzz')
     const boxLoc = page.locator('#qa-edit-vec2-invalid tbody .check-cell input[type="checkbox"]')
     await boxLoc.click()
-    await page.waitForTimeout(300)
+    await settleFrames(page)
 
     const st = await readInteractionProbe(page, 'qa-edit-vec2-invalid')
     expect(st.invalid, '校验拦截恰派发一次 oas-edit-invalid').toBe(1)
@@ -722,7 +727,7 @@ test.describe('table 编辑同屏交互提交（settle 静默拆残余 ×2 + row
     await page.locator('#qa-edit-rowkey-switch tbody td[data-col="name"] input.cell-editor').fill('李四')
     // 真实双击 code 格切格：切格先提交行键改值（重建行挂新键）→ 再开 code 编辑
     await page.locator('#qa-edit-rowkey-switch tbody td[data-col="code"]').dblclick()
-    await page.waitForTimeout(300)
+    await settleFrames(page)
 
     const st = await page.evaluate((sel) => {
       const t = document.querySelector(`#${sel}`) as HTMLElement & { shadowRoot: ShadowRoot }

@@ -517,7 +517,7 @@ describe('OASTable 行拖拽键盘重排模式（R8：手柄聚焦 + Enter 进�
 
   function handleOf(el: OASTable, key: string): HTMLElement {
     const h = handles(el).find((x) => x.closest('tr.row')?.getAttribute('data-key') === key)
-    expect(h, `行 ${key} 的拖拽手柄应存在`).toBeTruthy()
+    expect(h, `行 ${key} 的拖拽手柄应存在`).toBeInstanceOf(HTMLElement)
     return h!
   }
 

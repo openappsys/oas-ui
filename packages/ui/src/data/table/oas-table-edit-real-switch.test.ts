@@ -71,7 +71,7 @@ describe('table 编辑真实鼠标双击切格（机制层）', () => {
     const codeTd = cellOf(el, 'code')
     dblclick(codeTd) // 进编辑
     const input = codeTd.querySelector<HTMLInputElement>('input.cell-editor')!
-    expect(input, '前置：编辑器已挂载').not.toBeNull()
+    expect(input, '前置：编辑器已挂载').toBeInstanceOf(HTMLElement)
     input.value = 'zzz'
     // 真实双击 name 格的完整三段：首击（行选中重建）/次击（手工双击判定命中）/原生回声
     click(cellOf(el, 'name'))

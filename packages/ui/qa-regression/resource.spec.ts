@@ -521,8 +521,8 @@ test('resource 段堆叠几何：3 重叠 → 轨道高 == segs*barH+(segs+1)*ga
     })
     return { trackH: tr.height, bars }
   })
-  // 默认 token：barH=20、rowH=36 → gap=8；3 段轨道高 = 3*20 + 4*8 = 92
-  expect(geo.trackH, '3 段轨道高 = 3*20 + 4*8 = 92').toBeCloseTo(92, 1)
+  // 默认 token：barH=24、rowH=36 → gap=6；3 段轨道高 = 3*24 + 4*6 = 96
+  expect(geo.trackH, '3 段轨道高 = 3*24 + 4*6 = 96').toBeCloseTo(96, 1)
   expect(geo.bars, '三条全部就位').toHaveLength(3)
   for (const b of geo.bars) {
     expect(b.top, '条 top ≥ 0（负 gap 不再外溢）').toBeGreaterThanOrEqual(-0.5)

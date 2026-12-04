@@ -210,6 +210,10 @@
     {
       "name": "--oas-input-number-font",
       "default": "var(--oas-font-size-md)"
+    },
+    {
+      "name": "--oas-input-number-controls-w",
+      "default": "50px"
     }
   ],
   "unresolved": []
