@@ -9,15 +9,15 @@ description: "role=\"switch\" 的开关按钮。"
 ## 基础用法
 
 <DemoBlock title="基础用法">
-  <oas-switch></oas-switch>
-  <oas-switch checked></oas-switch>
+  <oas-switch aria-label="基础用法示例 1"></oas-switch>
+  <oas-switch aria-label="基础用法示例 2" checked></oas-switch>
 </DemoBlock>
 
 ## 禁用与加载
 
 <DemoBlock title="disabled / loading">
-  <oas-switch disabled checked></oas-switch>
-  <oas-switch loading checked></oas-switch>
+  <oas-switch aria-label="disabled / loading示例 3" disabled checked></oas-switch>
+  <oas-switch aria-label="disabled / loading示例 4" loading checked></oas-switch>
 </DemoBlock>
 
 `loading` 显示加载动画并阻止切换，用于异步提交场景。
@@ -48,10 +48,10 @@ description: "role=\"switch\" 的开关按钮。"
 `checked-text` / `unchecked-text` 在开关上显示对应文案：medium/large/xl 尺寸显示在轨道内滑块对侧，`size="xs"` / `size="small"` 时文案放到开关外侧。
 
 <DemoBlock title="开关文案">
-  <oas-switch checked-text="开" unchecked-text="关"></oas-switch>
-  <oas-switch checked checked-text="已开启" unchecked-text="已关闭"></oas-switch>
-  <oas-switch size="xs" checked-text="开" unchecked-text="关"></oas-switch>
-  <oas-switch size="small" checked-text="开" unchecked-text="关"></oas-switch>
+  <oas-switch aria-label="开关文案示例 5" checked-text="开" unchecked-text="关"></oas-switch>
+  <oas-switch aria-label="开关文案示例 6" checked checked-text="已开启" unchecked-text="已关闭"></oas-switch>
+  <oas-switch aria-label="开关文案示例 7" size="xs" checked-text="开" unchecked-text="关"></oas-switch>
+  <oas-switch aria-label="开关文案示例 8" size="small" checked-text="开" unchecked-text="关"></oas-switch>
 </DemoBlock>
 
 ## 尺寸
@@ -59,11 +59,11 @@ description: "role=\"switch\" 的开关按钮。"
 `size` 支持 `xs` / `small` / `medium`（默认）/ `large` / `xl` 五档；非法值回落 `medium` 并提示告警。
 
 <DemoBlock title="五种尺寸">
-  <oas-switch size="xs" checked></oas-switch>
-  <oas-switch size="small" checked></oas-switch>
-  <oas-switch size="medium" checked></oas-switch>
-  <oas-switch size="large" checked></oas-switch>
-  <oas-switch size="xl" checked></oas-switch>
+  <oas-switch aria-label="五种尺寸示例 9" size="xs" checked></oas-switch>
+  <oas-switch aria-label="五种尺寸示例 10" size="small" checked></oas-switch>
+  <oas-switch aria-label="五种尺寸示例 11" size="medium" checked></oas-switch>
+  <oas-switch aria-label="五种尺寸示例 12" size="large" checked></oas-switch>
+  <oas-switch aria-label="五种尺寸示例 13" size="xl" checked></oas-switch>
 </DemoBlock>
 
 ## 自定义颜色
@@ -71,8 +71,8 @@ description: "role=\"switch\" 的开关按钮。"
 `color` 覆盖开启态主色（默认走 `--oas-color-primary`）。玻璃层下自定义色会把 `--oas-glass-switch-track-mix` 钉为 100%，保持原轨道色，并继续按原色用 `pickOnColor` 择轨道内 on 文字色（不参与默认玻璃档的 88% 加深混合）。
 
 <DemoBlock title="自定义颜色">
-  <oas-switch checked color="#16a34a"></oas-switch>
-  <oas-switch checked color="#dc2626" checked-text="危险开" unchecked-text="危险关"></oas-switch>
+  <oas-switch aria-label="自定义颜色示例 14" checked color="#16a34a"></oas-switch>
+  <oas-switch aria-label="自定义颜色示例 15" checked color="#dc2626" checked-text="危险开" unchecked-text="危险关"></oas-switch>
   <oas-switch id="sw-color-named" checked color="gold" aria-label="命名色 gold"></oas-switch>
 </DemoBlock>
 
@@ -81,8 +81,8 @@ description: "role=\"switch\" 的开关按钮。"
 `checked-icon` / `unchecked-icon` 在滑块上渲染图标（oas-icons 图标名），开启/关闭切换图标随之切换，适合星标收藏、昼夜模式等场景：
 
 <DemoBlock title="滑块图标">
-  <oas-switch checked-icon="star-filled" unchecked-icon="star"></oas-switch>
-  <oas-switch checked-icon="check" unchecked-icon="close" size="large"></oas-switch>
+  <oas-switch aria-label="滑块图标示例 16" checked-icon="star-filled" unchecked-icon="star"></oas-switch>
+  <oas-switch aria-label="滑块图标示例 17" checked-icon="check" unchecked-icon="close" size="large"></oas-switch>
 </DemoBlock>
 
 ## 值映射
@@ -112,9 +112,9 @@ description: "role=\"switch\" 的开关按钮。"
 `status="success" | "warning" | "error"` 校验态着色（`error` 自动联动 `aria-invalid`，宿主自设 `aria-invalid` 等效 error 视觉）：
 
 <DemoBlock title="status 校验态">
-  <oas-switch status="success" checked></oas-switch>
-  <oas-switch status="warning"></oas-switch>
-  <oas-switch status="error"></oas-switch>
+  <oas-switch aria-label="status 校验态示例 18" status="success" checked></oas-switch>
+  <oas-switch aria-label="status 校验态示例 19" status="warning"></oas-switch>
+  <oas-switch aria-label="status 校验态示例 20" status="error"></oas-switch>
 </DemoBlock>
 
 ## 描述（description）
@@ -151,9 +151,9 @@ description: "role=\"switch\" 的开关按钮。"
 `--oas-switch-width` / `--oas-switch-height` / `--oas-switch-thumb-size` CSS 变量覆盖尺寸档的轨道宽 / 高 / 滑块大小（跨尺寸档生效）：
 
 <DemoBlock title="CSS 变量尺寸">
-  <oas-switch checked style="--oas-switch-width: 64px"></oas-switch>
-  <oas-switch checked size="large" style="--oas-switch-width: 80px; --oas-switch-height: 34px"></oas-switch>
-  <oas-switch checked style="--oas-switch-thumb-size: 14px"></oas-switch>
+  <oas-switch aria-label="CSS 变量尺寸示例 21" checked style="--oas-switch-width: 64px"></oas-switch>
+  <oas-switch aria-label="CSS 变量尺寸示例 22" checked size="large" style="--oas-switch-width: 80px; --oas-switch-height: 34px"></oas-switch>
+  <oas-switch aria-label="CSS 变量尺寸示例 23" checked style="--oas-switch-thumb-size: 14px"></oas-switch>
 </DemoBlock>
 
 ## 事件
@@ -223,7 +223,7 @@ onMounted(() => {
 ## required 必填
 
 <DemoBlock title="required 必填（原生校验链）">
-  <oas-switch required name="notify"></oas-switch>
+  <oas-switch aria-label="required 必填（原生校验链）示例 24" required name="notify"></oas-switch>
 </DemoBlock>
 
 `required` 驱动原生校验链（form-associated）：未填时 `checkValidity()` 为 false（`valueMissing`），原生表单提交被阻止；填写后自动恢复 `:valid`。

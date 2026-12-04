@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
   <div class="gg-controls">
     <oas-button type="primary">主按钮</oas-button>
     <oas-button>次按钮</oas-button>
-    <oas-switch checked></oas-switch>
+    <oas-switch checked aria-label="开关"></oas-switch>
     <oas-slider value="45" style="width: 200px"></oas-slider>
     <span class="gg-note">半透明 + 模糊 + 折光边跨浏览器一致；控件尺寸不随浏览器变化</span>
   </div>

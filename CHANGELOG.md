@@ -4,6 +4,8 @@
 
 ### 新增
 
+- **a11y：AX 树快照审计通道（T42 一期，AT 消费视角）**：`pnpm test:ax`（opt-in，不占 CI 时长）——`ariaSnapshot` 读浏览器实际吐给辅助技术的 AX 树，专抓「DOM/aria 正确但映射失真」缺口（T27 同族）：① 全站约 400 页交互角色可访问名逐页 ratchet（只许降不许升）；② 10 个关键组件角色契约（table/tree/tablist/combobox 等映射必须出现）；③ 组件升级等待前置（DCL 时自定义元素未注册的失真快照规避）。首扫实抓 switch 页 demo 开关全无可访问名（axe 静态全绿、AX 树暴露）——48 个 demo（zh/en 各 24）已补 `aria-label`
+
 - **feat(table)：caption 表题通道（WCAG 1.3.1 收口）**：`caption` 属性（纯文本）与 `caption` 插槽（富内容，优先）双通道——渲染为内部 `<table>` 的 `<caption>`（结构化程序化表题，HTML-AAM 中优先于 aria-label 作为可访问名来源；`part="caption"` 可定制样式，不设置时不渲染）。运行时更新不整表重建（独立同步通道）；**修复排查中发现的 slot fallback 自驱动无限循环**：`assignedNodes({flatten:true})` 会把 slot 自身 fallback 算作 slotted，与「无 slotted 时插 fallback」互相驱动（实测 5s 内 5.5 万次调用、页面主线程卡死）——改为宿主 children 直接判定 + 快速意图短路 + 同值不写
 - **feat(table)：行重排单指针按钮组（SC 2.5.7 收口）**：hover 行尾浮出上移/下移 24×24 按钮（触屏常显），点击每次移动一格并派发同契约 `oas-row-reorder`（`tabindex=-1`——键盘走 Alt+↑/↓ 不膨胀 Tab 序）。**定位在最后数据 td 内**（`tr{position:relative}` + absolute 子元素会触发 Chromium 表格行布局死循环/页面挂起——真浏览器实测定位并规避）
 - **feat(table)：列宽双击自适应（SC 2.5.7 收口）**：双击列缘 resize 热区按该列内容与表头实测最大宽自适应（采样 `th.cellIndex` 对齐数据 td，夹取 [40, 800]），派发同契约 `oas-column-resize`——三类拖拽交互（列重排 / 行重排 / 列宽）至此全部具备单指针非拖拽替代（2.5.7 → 符合）
