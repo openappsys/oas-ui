@@ -12,7 +12,9 @@ for (const p of PACKAGES) {
   const { name, version } = j
   let exists = false
   try {
-    execSync(`npm view ${name}@${version} version`, { stdio: 'pipe' })
+    // 存在性检查必须以发布目标（官方源）为准：安装源可能在 runner/本地配置为加速镜像，
+    // 镜像元数据可能滞后——用安装源判断会漏判已发布版本 → 二次发布 403
+    execSync(`npm view ${name}@${version} version --registry https://registry.npmjs.org`, { stdio: 'pipe' })
     exists = true
   } catch {
     // 未发布或网络异常 → 尝试发布
