@@ -317,10 +317,11 @@ tr.lazy-row td.lazy-loading {
   color: var(--oas-color-text-secondary);
   font-size: var(--oas-font-size-sm);
 }
-.check-cell {
+td.check-cell {
   width: 40px;
   text-align: center;
-  /* 勾选格整格可点（2.5.8 R2 整格委托：点空白等效点击选择框，有效命中=整格 ≥24） */
+  /* 勾选格整格可点（2.5.8 R2 整格委托：点空白等效点击选择框，有效命中=整格 ≥24）——
+     限数据行 td：表头 th 与合计行空格不可点，不得出现无动作的指针光标 */
   cursor: pointer;
 }
 .check-cell input {

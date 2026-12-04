@@ -209,7 +209,7 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     const css = src('navigation/pagination/oas-pagination.ts')
     // xs 档 --oas-pagination-height 覆盖为 24px（原 20px 钮 + 4px gap 紧排属 R15 登记，
     // 已按档内高度提升修掉）；不得再出现 ::before 假热区
-    expect(css).toMatch(/data-size='xs'\]\)\s*\{[^}]*--oas-pagination-height:\s*24px/)
+    expect(css).toMatch(/data-size='xs'\]\)\s*\{[^}]*--oas-pagination-height:\s*max\(24px/)
     expect(css).not.toMatch(/\.btn::before\s*\{/)
   })
 
@@ -224,11 +224,11 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
 
   it('table 勾选格整格委托 + tree 勾选框 label 热区（R2 闭环）', () => {
     const base = src('data/table/style/base.ts')
-    // 整格委托的可发现性配套：勾选格 pointer 指针提示
-    expect(base).toMatch(/\.check-cell\s*\{[^}]*cursor:\s*pointer/)
+    // 整格委托的可发现性配套：勾选格 pointer 指针提示（限数据行 td——表头/合计行不可点）
+    expect(base).toMatch(/td\.check-cell\s*\{[^}]*cursor:\s*pointer/)
     const tree = src('data/tree/oas-tree.ts')
-    // 原生 input 不渲染伪元素——热区挂 label 包裹（点击原生转发激活 input）
-    expectRule(tree, '.check-wrap::before', ['inset: -5px'], 'tree-check-wrap')
+    // 原生 input 不渲染伪元素——热区挂 label 包裹；13px checkbox + 2×6px 外扩 = 25px ≥24
+    expectRule(tree, '.check-wrap::before', ['inset: -6px'], 'tree-check-wrap')
   })
 
   it('oas-table：排序钮/展开钮/筛选钮/行拖拽手柄命中区 ≥24', () => {

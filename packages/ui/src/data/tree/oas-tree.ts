@@ -235,9 +235,9 @@ const ROW_STYLE = `
   margin: 0;
   flex-shrink: 0;
 }
-/* WCAG 2.5.8 目标尺寸（审计 R2）：原生 checkbox 13×13 → 命中区 ≥24×24。热区挂 label
-   （原生 input 不渲染伪元素），点击经 label 原生转发激活 input；热区点击即勾选，
-   input click 的 stopPropagation 保证不误触发行选中语义 */
+/* WCAG 2.5.8 目标尺寸（审计 R2）：原生 checkbox 13×13 → 命中区 ≥24×24（inset -6px =
+   25×25）。热区挂 label（原生 input 不渲染伪元素），点击经委托直调勾选状态通道；
+   stopPropagation 保证热区点击不连带行选中/展开（命中区内外圈行为一致） */
 .check-wrap {
   position: relative;
   display: inline-flex;
@@ -247,10 +247,14 @@ const ROW_STYLE = `
 .check-wrap::before {
   content: '';
   position: absolute;
-  inset: -5px;
+  inset: -6px;
   /* 提层保证热区命中归属 check-wrap：checkbox 右缘紧邻节点文字（后绘制兄弟会盖住
      外扩热区——命中归属文字=点击勾选失效） */
   z-index: 1;
+}
+/* disabled 节点勾选框不可点：不显示手型指针（可发现性诚实） */
+.check-wrap:has(input:disabled) {
+  cursor: default;
 }
 .node-icon {
   display: inline-flex;
@@ -694,10 +698,11 @@ export class OASTree extends OASElement {
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <div class="check-all" part="check-all" hidden>
+      <!-- label 包裹：点击文字等效点击全选框（2.5.8 命中委托 + 文案可点性配套） -->
+      <label class="check-all" part="check-all" hidden>
         <input type="checkbox" class="check-all-check" part="check-all-check" />
         <span class="check-all-label" part="check-all-label"></span>
-      </div>
+      </label>
       <div class="tree" part="tree" role="tree" tabindex="-1"></div>
       <oas-virtual-list part="virtual" hidden></oas-virtual-list>
       <div class="empty" part="empty" hidden></div>
@@ -1662,10 +1667,13 @@ export class OASTree extends OASElement {
       })
       // 热区委托：点 label 热区（::before 外扩区域，target=wrap）直接走勾选状态变更通道
       // （toggleCheckByKey 与 input change 同一逻辑入口）。preventDefault 阻断 label 默认
-      // 激活转发（转发会再次激活 input，与委托双重翻转互相抵消——Chromium/happy-dom 双实证）
+      // 激活转发（转发会再次激活 input，与委托双重翻转互相抵消——Chromium/happy-dom 双实证）；
+      // stopPropagation 阻断冒泡到行——热区外圈点击的语义是「勾选」，不得连带行选中/展开
+      // （同一命中区内外圈勾选+内圈勾选，行为必须一致）
       wrap.addEventListener('click', (e: MouseEvent) => {
         if (e.target !== wrap) return
         e.preventDefault()
+        e.stopPropagation()
         wrapToggledAt = Date.now()
         this.toggleCheckByKey(id)
       })
