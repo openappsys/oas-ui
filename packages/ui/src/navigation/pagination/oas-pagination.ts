@@ -80,9 +80,9 @@ const STYLE = `
   display: none;
 }
 :host([data-size='xs']) {
-  /* WCAG 2.5.8：xs 档钮 20px 高 <24 且 4px gap 紧排，外扩热区角落点落组件盒外无效
-     （审计）——档内高度提升到 24 直接达标（紧凑分页 24px 高为通行形态） */
-  --oas-pagination-height: 24px;
+  /* WCAG 2.5.8：xs 档钮直接达标 ≥24（max 保底 24、theme-editor 调 --oas-control-height-xs
+     时仍跟随全局密度；若全局 xs 被调大则跟随更大值） */
+  --oas-pagination-height: max(24px, var(--oas-control-height-xs));
   --oas-pagination-font: var(--oas-font-size-xs);
 }
 :host([data-size='small']) {
@@ -119,9 +119,8 @@ const STYLE = `
   justify-content: center;
   box-sizing: border-box;
   text-decoration: none;
-  /* WCAG 2.5.8 注记：xs/small 档钮 20/24px 高 + 4px gap 紧排——::before 外扩热区在此
-     无效（角落采样点落在组件盒外的布局元素上，外扩部分物理不可达），登记全组件审计
-      密集组例外（达标需间距/控制高度规格变更），不以假热区冒充修复 */
+  /* WCAG 2.5.8 达标口径：xs 档钮经档内高度提升 ≥24（见上方 --oas-pagination-height），
+     其余档天然 ≥24——无外扩热区（紧排下外扩角落点落组件盒外，属无效热区不用） */
 }
 .btn:hover:not(:disabled):not([aria-disabled='true']):not([aria-current='true']) {
   border-color: var(--oas-color-primary);

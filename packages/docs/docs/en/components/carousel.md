@@ -411,6 +411,7 @@ Besides the automatic hover/focus pause, `pause-button` renders an explicit paus
 | `--oas-carousel-card-width` | `60%` |
 | `--oas-carousel-dot-active-bg` | `#ffffff` |
 | `--oas-carousel-dot-bg` | `rgba(255, 255, 255, 0.5)` |
+| `--oas-carousel-dot-gap` | `13px` |
 | `--oas-carousel-height` | `200px` |
 
 ### Parts (::part())

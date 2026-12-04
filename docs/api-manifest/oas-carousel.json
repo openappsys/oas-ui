@@ -152,6 +152,10 @@
       "default": "60%"
     },
     {
+      "name": "--oas-carousel-dot-gap",
+      "default": "13px"
+    },
+    {
       "name": "--oas-carousel-dot-bg",
       "default": "rgba(255, 255, 255, 0.5)"
     },
