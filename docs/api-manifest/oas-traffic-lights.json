@@ -20,7 +20,7 @@
   "cssVars": [
     {
       "name": "--oas-traffic-lights-gap",
-      "default": "8px"
+      "default": "13px"
     },
     {
       "name": "--oas-traffic-lights-size",

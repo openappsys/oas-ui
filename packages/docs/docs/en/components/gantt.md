@@ -1213,7 +1213,7 @@ Enabled by default: hovering a name row in the left column highlights the matchi
 | CSS Variable | Description | Default |
 | --- | --- | --- |
 | `--oas-gantt-bar-bg` | — | `color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))` |
-| `--oas-gantt-bar-height` | — | `22px` |
+| `--oas-gantt-bar-height` | — | `24px` |
 | `--oas-gantt-bar-progress-bg` | — | `var(--oas-gantt-bar-color, var(--oas-color-primary))` |
 | `--oas-gantt-baseline-color` | Baseline bar color (default translucent secondary text) | `color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)` |
 | `--oas-gantt-baseline-progress-color` | — | `var(--oas-color-text-secondary-strong)` |

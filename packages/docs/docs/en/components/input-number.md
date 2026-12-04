@@ -46,11 +46,13 @@ The corresponding stepper button is automatically disabled when a boundary is re
   <oas-input-number value="5" controls="false" placeholder="No steppers (↑↓ still work)" style="width: 220px"></oas-input-number>
   <oas-input-number value="5" style="width: 160px"></oas-input-number>
   <oas-input-number value="5" controls-position="both" style="width: 200px"></oas-input-number>
+  <oas-input-number value="5" controls-position="right-stacked" style="width: 200px"></oas-input-number>
 </DemoBlock>
 
 - `controls` shows stepper buttons by default; `controls="false"` hides them (keyboard ↑↓ stepping still works)
-- `controls-position="right"` (default): stacked arrows on the right side
-- `controls-position="both"`: `- / +` buttons on both sides — friendlier for touch counter scenarios
+- `controls-position="right"` (default): two 24×24 `[-] [+]` buttons side by side on the right — meets WCAG 2.5.8 target size
+- `controls-position="both"`: larger `- / +` buttons on both sides (32 × control height) — friendlier for touch counter scenarios; meets WCAG 2.5.8
+- `controls-position="right-stacked"`: stacked up/down arrows on the right (legacy visual for existing hosts) — **does not meet WCAG 2.5.8** (stacked buttons share the control height vertically, capping each hit area at 16px); new projects should use the default form
 
 Press and hold a stepper button for 800ms to enter auto-repeat: it steps every 100ms until release (built-in behavior, no configuration needed).
 
@@ -336,7 +338,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `autofocus` | Focus the inner input after mount | `boolean` | — |
 | `clearable` | Clear button when a value is present (returns to the empty-value state) | `boolean` | — |
 | `controls` | Stepper buttons visibility (shown by default; `controls="false"` hides them, keyboard ↑↓ still steps) | — | — |
-| `controls-position` | Button layout: `right` (default, stacked up/down on the right) / `both` (−/+ on both sides, stepper-counter form) | — | — |
+| `controls-position` | Button layout: `right` (default, two 24×24 [-] [+] buttons side by side on the right, meets WCAG 2.5.8) / `both` (−/+ large buttons on both sides, meets 2.5.8) / `right-stacked` (legacy stacked arrows, does not meet 2.5.8 — compatibility option, declared in docs) | — | — |
 | `decimal-separator` | Decimal point character for display and typed parsing (locale-aware default; submitted value stays canonical) | `string` | — |
 | `disabled` | Disabled | `boolean` | — |
 | `format` | Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the host locale | `string` | — |
@@ -393,6 +395,6 @@ Programmatic read/write of the current value goes through the public `value` pro
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-button-group-radius` | `var(--oas-radius-md)` |
-| `--oas-input-number-controls-pad` | `28px` |
+| `--oas-input-number-controls-pad` | `54px` |
 | `--oas-input-number-font` | `var(--oas-font-size-md)` |
 | `--oas-input-number-height` | `var(--oas-control-height-md)` |

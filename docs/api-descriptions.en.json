@@ -2411,7 +2411,7 @@
       "step": "Step",
       "value": "Current value (controlled)",
       "controls": "Stepper buttons visibility (shown by default; `controls=\"false\"` hides them, keyboard ↑↓ still steps)",
-      "controls-position": "Button layout: `right` (default, stacked up/down on the right) / `both` (−/+ on both sides, stepper-counter form)",
+      "controls-position": "Button layout: `right` (default, two 24×24 [-] [+] buttons side by side on the right, meets WCAG 2.5.8) / `both` (−/+ large buttons on both sides, meets 2.5.8) / `right-stacked` (legacy stacked arrows, does not meet 2.5.8 — compatibility option, declared in docs)",
       "format": "Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the host locale",
       "grouping": "Thousands grouping display (group separators stripped on parse)",
       "size": "Size preset `sm` / `md` (default) / `lg`: control height and font scale",
