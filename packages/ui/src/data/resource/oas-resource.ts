@@ -75,7 +75,7 @@ const STYLE = `
      声明在 :host 上才可被宿主内联/token 覆盖（元素自身声明会压过继承值）；段数/段序为内部量不落变量 */
   --oas-resource-lane-gap: max(
     0px,
-    (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 20px)) / 2
+    (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 24px)) / 2
   );
 }
 :host([hidden]) {
@@ -240,7 +240,7 @@ const STYLE = `
 .bar {
   position: absolute;
   /* top 按段序内联写入（见 renderLanes）：gap + 段序 ×（条高 + gap） */
-  height: var(--oas-resource-bar-height, 20px);
+  height: var(--oas-resource-bar-height, 24px);
   border-radius: var(--oas-radius-sm);
   background: var(--oas-resource-bar-bg, color-mix(in srgb, var(--oas-color-primary) 22%, var(--oas-color-bg)));
   box-sizing: border-box;
@@ -433,7 +433,7 @@ const STYLE = `
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  line-height: var(--oas-resource-bar-height, 20px);
+  line-height: var(--oas-resource-bar-height, 24px);
   padding-inline: var(--oas-space-1);
   font-size: 11px;
   color: var(--oas-color-text-primary);
@@ -1137,9 +1137,9 @@ export class OASResource extends OASElement {
     return /^[\d.]+(px)?$/i.test(raw) ? n : fallback
   }
 
-  /** 泳道条高（--oas-resource-bar-height，缺省 20）/ 行高（--oas-resource-row-height，缺省 36）：缺省与 CSS 一致 */
+  /** 泳道条高（--oas-resource-bar-height，缺省 24）/ 行高（--oas-resource-row-height，缺省 36）：缺省与 CSS 一致 */
   private barHeightPx(): number {
-    return this.tokenPx('--oas-resource-bar-height', 20)
+    return this.tokenPx('--oas-resource-bar-height', 24)
   }
   private rowHeightPx(): number {
     return this.tokenPx('--oas-resource-row-height', 36)
@@ -2146,7 +2146,7 @@ export class OASResource extends OASElement {
       // 轨道高度按段数内联写算式（段数是内部量，不落 CSS 变量）；gap/条高仍走 token
       // gap 由 :host 声明（恒有值），消费点不再挂不可达 fallback
       const segs = layout?.segs ?? 1
-      track.style.height = `calc(${segs} * var(--oas-resource-bar-height, 20px) + ${segs + 1} * var(--oas-resource-lane-gap))`
+      track.style.height = `calc(${segs} * var(--oas-resource-bar-height, 24px) + ${segs + 1} * var(--oas-resource-lane-gap))`
       // 既有条按稳定 key 建索引（复用不重建）；无 key / 重复 key（旧快照）不可复用，先移除
       const existingBars = new Map<string, HTMLElement>()
       for (const bar of [...track.querySelectorAll<HTMLElement>('.bar')]) {
@@ -2274,7 +2274,7 @@ export class OASResource extends OASElement {
     bar.style.width = `${e.w}px`
     bar.style.top = `calc(var(--oas-resource-lane-gap) + ${
       e.segIndex
-    } * (var(--oas-resource-bar-height, 20px) + var(--oas-resource-lane-gap)))`
+    } * (var(--oas-resource-bar-height, 24px) + var(--oas-resource-lane-gap)))`
     bar.setAttribute(ATTR_TASK_ID, e.taskId)
     bar.setAttribute(ATTR_RESOURCE_ID, r.id)
     const t = this._tasks[e.index]!

@@ -804,22 +804,6 @@ const ALLOWLIST: RegisteredGap[] = [
     reason: '右侧堆叠步进钮 20×12：间距例外结构性不成立（两钮 24px 圆必相交），需控件高度 ≥52px 的设计变更',
   },
   {
-    id: 'R3',
-    hostRe: /oas-scheduler/,
-    reason: '日历格/chip/时段条 16–20px 高：日历密度规格，需设计层决策（如紧凑态与达标态切换）',
-  },
-  {
-    id: 'R4',
-    hostRe: /oas-resource/,
-    targetRe: /^div$/,
-    reason: '资源分配条 20px 高（可视化比例承载）：拖拽调拨需替代编辑通道设计',
-  },
-  {
-    id: 'R5',
-    hostRe: /oas-gantt/,
-    reason: '甘特条 22px 高 / 连接线拖拽柄 path 14×36：可视化比例承载，需键盘编辑通道设计',
-  },
-  {
     id: 'R6',
     hostRe: /oas-virtual-list|oas-tabs/,
     targetRe: /^(div)$/,
@@ -828,7 +812,9 @@ const ALLOWLIST: RegisteredGap[] = [
   // （table 勾选格整格委托 / tree 勾选框热区 / transfer listbox 行语义）已达标移除；
   // （carousel 点距 13px 间距例外成立）/ （index-bar 行高 25 间距例外成立）/
   // （pagination xs 档钮高 24 直接达标）/ （traffic-lights 点距 13px 间距例外成立）
-  // 已修移除——缺口清零
+  // 已修移除；（scheduler 日期钮/事件芯片/更多/跨日条/时间线资源条全部 ≥24）/
+  // （resource 条高 token 缺省 24，CSS+JS 同源）/ （gantt 条高 token 缺省 24、
+  // 里程碑 ::before 横扩 24、连线命中带 24、展开钮热区）已修移除
   {
     id: 'R16',
     hostRe: /oas-sidebar/,
