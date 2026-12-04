@@ -205,12 +205,30 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     expectRule(css, "[part='rail']::before", ['inset-inline: -9px'], 'sidebar-rail')
   })
 
-  it('oas-pagination：分页钮命中区 ≥24（xs 档 20px 高，::before 全向外扩 + 密集组相触整组评估）', () => {
+  it('oas-pagination：xs 档钮高 24 直接达标（密集组例外已不再需要——R15 闭环）', () => {
     const css = src('navigation/pagination/oas-pagination.ts')
-    // R15 密集组例外（登记不修）：xs 档 20px 高 + 4px gap 紧排，外扩热区角落点落在组件盒外
-    // 物理不可达——达标需间距/控制高度规格变更。此处只锁「不得以假热区冒充修复」：
-    // 不存在 .btn::before 热区规则
+    // xs 档 --oas-pagination-height 覆盖为 24px（原 20px 钮 + 4px gap 紧排属 R15 登记，
+    // 已按档内高度提升修掉）；不得再出现 ::before 假热区
+    expect(css).toMatch(/data-size='xs'\]\)\s*\{[^}]*--oas-pagination-height:\s*24px/)
     expect(css).not.toMatch(/\.btn::before\s*\{/)
+  })
+
+  it('carousel/index-bar：密集组间距例外成立（R11/R13 闭环——中心距 ≥25）', () => {
+    const carousel = src('data/carousel/oas-carousel.ts')
+    // 点 12px + gap 13 → 中心距 25 > 24 → 相邻 24px 圆不相交 → Spacing 例外成立
+    expect(carousel).toMatch(/\.dots\s*\{[^}]*gap:\s*var\(--oas-carousel-dot-gap,\s*13px\)/)
+    const indexBar = src('navigation/index-bar/oas-index-bar.ts')
+    // 行框 19.2 + 纵向 6px padding = 25.2 → 中心距 ≥25 → 间距例外成立
+    expect(indexBar).toMatch(/\.letter\s*\{[^}]*padding:\s*3px/)
+  })
+
+  it('table 勾选格整格委托 + tree 勾选框 label 热区（R2 闭环）', () => {
+    const base = src('data/table/style/base.ts')
+    // 整格委托的可发现性配套：勾选格 pointer 指针提示
+    expect(base).toMatch(/\.check-cell\s*\{[^}]*cursor:\s*pointer/)
+    const tree = src('data/tree/oas-tree.ts')
+    // 原生 input 不渲染伪元素——热区挂 label 包裹（点击原生转发激活 input）
+    expectRule(tree, '.check-wrap::before', ['inset: -5px'], 'tree-check-wrap')
   })
 
   it('oas-table：排序钮/展开钮/筛选钮/行拖拽手柄命中区 ≥24', () => {

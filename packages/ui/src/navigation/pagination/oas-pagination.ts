@@ -80,7 +80,9 @@ const STYLE = `
   display: none;
 }
 :host([data-size='xs']) {
-  --oas-pagination-height: var(--oas-control-height-xs);
+  /* WCAG 2.5.8：xs 档钮 20px 高 <24 且 4px gap 紧排，外扩热区角落点落组件盒外无效
+     （审计 R15）——档内高度提升到 24 直接达标（紧凑分页 24px 高为通行形态） */
+  --oas-pagination-height: 24px;
   --oas-pagination-font: var(--oas-font-size-xs);
 }
 :host([data-size='small']) {

@@ -320,6 +320,8 @@ tr.lazy-row td.lazy-loading {
 .check-cell {
   width: 40px;
   text-align: center;
+  /* 勾选格整格可点（2.5.8 R2 整格委托：点空白等效点击选择框，有效命中=整格 ≥24） */
+  cursor: pointer;
 }
 .check-cell input {
   accent-color: var(--oas-color-primary);

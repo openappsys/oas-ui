@@ -136,7 +136,10 @@ const STYLE = `
   right: 0;
   display: flex;
   justify-content: center;
-  gap: var(--oas-space-2);
+  /* WCAG 2.5.8 Spacing 间距例外：点 12px + 中心距 ≥25（gap 13）→ 相邻目标 24px 圆不相交
+     → 例外成立（原 gap 8 中心距 20，例外不成立且热区相触互相覆盖——审计 R11）。组件级
+     token 可接管 */
+  gap: var(--oas-carousel-dot-gap, 13px);
   z-index: 2;
 }
 .dots[hidden] {

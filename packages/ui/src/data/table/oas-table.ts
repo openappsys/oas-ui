@@ -3140,6 +3140,14 @@ export class OASTableBase extends OASElement {
           this.runUpdateAndNotify()
         })
       }
+      td.addEventListener('click', (e) => {
+        // WCAG 2.5.8 R2（审计登记项）：原生 checkbox/radio 视觉 13×13 <24——命中口径为
+        // 「整格委托」：点格内空白等效点击选择框（td 高=行高 ≥24、宽 40，有效命中达标）。
+        // e.target 已是选择框时走原生流程不重复触发；空白点击合成 click 复用上述既有监听
+        // （单选受控写回 / 多选 change 契约零变化）
+        if (e.target !== td) return
+        box.click()
+      })
       td.appendChild(box)
       tr.appendChild(td)
     }
