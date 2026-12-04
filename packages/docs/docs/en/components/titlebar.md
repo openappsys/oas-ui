@@ -189,7 +189,7 @@ onMounted(() => {
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-traffic-lights-close` | `#ff5f57` |
-| `--oas-traffic-lights-gap` | `8px` |
+| `--oas-traffic-lights-gap` | `13px` |
 | `--oas-traffic-lights-maximize` | `#28c840` |
 | `--oas-traffic-lights-minimize` | `#febc2e` |
 | `--oas-traffic-lights-size` | `12px` |

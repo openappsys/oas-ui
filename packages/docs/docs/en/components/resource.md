@@ -295,12 +295,12 @@ if (pool.version !== lastSeen) {
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-resource-bar-bg` | `color-mix(in srgb, var(--oas-color-primary) 22%, var(--oas-color-bg))` |
-| `--oas-resource-bar-height` | `20px` |
+| `--oas-resource-bar-height` | `24px` |
 | `--oas-resource-bar-hover-bg` | `color-mix(in srgb, var(--oas-color-primary) 34%, var(--oas-color-bg))` |
 | `--oas-resource-header-bg` | `var(--oas-color-bg)` |
 | `--oas-resource-header-height` | `32px` |
 | `--oas-resource-height` | `320px` |
-| `--oas-resource-lane-gap` | `max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 20px)) / 2 )` |
+| `--oas-resource-lane-gap` | `max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 24px)) / 2 )` |
 | `--oas-resource-load-bg` | `color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))` |
 | `--oas-resource-load-height` | `64px` |
 | `--oas-resource-load-over-bg` | `var(--oas-color-danger)` |

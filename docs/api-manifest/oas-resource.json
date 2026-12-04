@@ -166,7 +166,7 @@
     },
     {
       "name": "--oas-resource-bar-height",
-      "default": "20px"
+      "default": "24px"
     },
     {
       "name": "--oas-resource-header-bg",
@@ -210,7 +210,7 @@
     },
     {
       "name": "--oas-resource-lane-gap",
-      "default": "max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 20px)) / 2 )"
+      "default": "max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 24px)) / 2 )"
     }
   ],
   "unresolved": []
