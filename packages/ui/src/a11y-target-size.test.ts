@@ -231,6 +231,21 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     expectRule(tree, '.check-wrap::before', ['inset: -6px'], 'tree-check-wrap')
   })
 
+  it('table 列重排单指针替代（2.5.7 收口）：fine 下 hover 列头显形重排钮、disabled 保持隐身', () => {
+    const features = src('data/table/style/features.ts')
+    const fine = features.slice(features.indexOf('@media (pointer: fine)'))
+    // hover 列头显形（单指针非拖拽重排入口——鼠标可见可点）
+    expect(fine).toMatch(/th:has\(\.col-move\):hover \.col-move\s*\{[^}]*opacity:\s*1[^}]*pointer-events:\s*auto/)
+    // hover 显形特异性高于 disabled 隐身：必须显式保持 disabled 不显形
+    expect(fine).toMatch(/th:has\(\.col-move\):hover \.col-move:disabled\s*\{[^}]*opacity:\s*0/)
+  })
+
+  it('column-settings：列头定位全部走 data-key 属性比对（无模板串拼选择器）', () => {
+    const c = src('data/table/oas-table-column-settings.ts')
+    // th[data-key="${...}"] 模板串在宿主 columns 含 `"`/`\` 时抛 SyntaxError——必须全部为属性比对
+    expect(c).not.toMatch(/querySelector<HTMLElement>\(`th\[data-key="\$\{/)
+  })
+
   it('oas-table：排序钮/展开钮/筛选钮/行拖拽手柄命中区 ≥24', () => {
     const base = src('data/table/style/base.ts')
     const features = src('data/table/style/features.ts')
