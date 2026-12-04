@@ -181,8 +181,18 @@ export class TableColumnSettingsController implements ReactiveController {
     }
     this.lastDrop = target
     if (!target) return
-    const th = this.thead.querySelector<HTMLElement>(`th[data-key="${target.key}"]`)
+    const th = this.thByKey(target.key)
     th?.classList.add(target.pos === 'before' ? 'drop-before' : 'drop-after')
+  }
+
+  /** data-key 属性比对取列头（querySelectorAll+find 仓库惯例）：key 源自宿主 columns 数据，
+   *  拼进选择器在含 `"` / `\` 时抛 SyntaxError——与 scheduleColRefocus 同款防护 */
+  private thByKey(key: string): HTMLElement | null {
+    return (
+      [...(this.thead?.querySelectorAll<HTMLElement>('th[data-key]') ?? [])].find(
+        (el) => el.getAttribute('data-key') === key,
+      ) ?? null
+    )
   }
 
   /** 清空拖拽视觉标记 */
@@ -281,14 +291,14 @@ export class TableColumnSettingsController implements ReactiveController {
     if (!this.resizeState) return
     const delta = e.clientX - this.resizeState.startX
     const next = Math.max(MIN_WIDTH, this.resizeState.startWidth + delta)
-    const th = this.thead?.querySelector<HTMLElement>(`th[data-key="${this.resizeState.key}"]`)
+    const th = this.thByKey(this.resizeState.key)
     if (th) th.style.width = `${next}px`
   }
 
   private onPointerUp = (_e: PointerEvent): void => {
     if (!this.resizeState) return
     const { key } = this.resizeState
-    const th = this.thead?.querySelector<HTMLElement>(`th[data-key="${key}"]`)
+    const th = this.thByKey(key)
     const width = th ? this.parseWidth(th) : 0
     this.resizeState = null
     this.hostEl.removeAttribute('data-col-resizing')
@@ -351,9 +361,7 @@ export class TableColumnSettingsController implements ReactiveController {
       this.resizeRefocusRaf = 0
       // data-key 属性比对（querySelectorAll+find 仓库惯例）——key 来自宿主 columns 数据，
       // 拼进选择器在含 `"`/`\` 时抛 SyntaxError
-      const th = [...(this.hostEl.shadowRoot?.querySelectorAll<HTMLElement>('thead th') ?? [])].find(
-        (el) => el.getAttribute('data-key') === key,
-      )
+      const th = this.thByKey(key)
       const candidates = [
         th?.querySelector<HTMLElement>(primary),
         th?.querySelector<HTMLElement>('.col-move:not(:disabled)'),

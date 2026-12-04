@@ -306,6 +306,59 @@ test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
 })
 
 test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可用）', () => {
+  test('table 列重排单指针替代：hover 列头显形钮真实可点（2.5.7 鼠标路径收口）', async ({ page }) => {
+    await page.goto('/components/table', { waitUntil: 'load' })
+    await waitDefined(page, 'oas-table')
+    await page.waitForTimeout(300)
+    // 挂事件探针（同 R7 用例锚点）
+    const setup = await probeWithRetry(page, () =>
+      page.evaluate(() => {
+        const host = document.querySelector('#table-col-setting')
+        if (!host || !(host as Element & { shadowRoot?: ShadowRoot }).shadowRoot) return null
+        const sr = (host as Element & { shadowRoot?: ShadowRoot }).shadowRoot!
+        const down = sr.querySelector<HTMLElement>('thead th[data-key="age"] .col-move.down')
+        if (!down) return null
+        ;(window as unknown as { __uvColOrder: string[][] }).__uvColOrder = []
+        host.addEventListener('oas-column-order', (e) => {
+          ;(window as unknown as { __uvColOrder: string[][] }).__uvColOrder.push(
+            (e as CustomEvent<{ keys: string[] }>).detail.keys,
+          )
+        })
+        return true
+      }),
+    )
+    expect(setup, '列设置 demo 表可探测').not.toBeNull()
+    // 真鼠标 hover 列头（非键盘聚焦）→ 隐身钮显形 → 真鼠标点击 → 重排派发
+    const th = page.locator('#table-col-setting').locator('thead th[data-key="age"]').first()
+    await th.hover()
+    const revealed = await probeWithRetry(page, () =>
+      page.evaluate(() => {
+        const sr = (document.querySelector('#table-col-setting') as Element & { shadowRoot?: ShadowRoot }).shadowRoot!
+        const down = sr.querySelector<HTMLElement>('thead th[data-key="age"] .col-move.down')
+        if (!down) return null
+        return { opacity: getComputedStyle(down).opacity, pe: getComputedStyle(down).pointerEvents }
+      }),
+    )
+    expect(revealed, 'hover 后重排钮在场（重试后仍 null 才判失败）').not.toBeNull()
+    expect(revealed!.opacity, 'hover 列头后重排钮显形（单指针入口可见）').toBe('1')
+    expect(revealed!.pe, '显形态可点').toBe('auto')
+    // 用 locator 点击钮本体（hover 态下）
+    const btn = page.locator('#table-col-setting').locator('thead th[data-key="age"] .col-move.down').first()
+    await btn.click()
+    const orders = await page.evaluate(() => (window as unknown as { __uvColOrder: string[][] }).__uvColOrder)
+    expect(orders.length, '鼠标点击派发 oas-column-order（单指针重排真实生效）').toBeGreaterThan(0)
+    expect(orders[0], '相邻列交换契约（down：age 下移一格）').toEqual(['name', 'city', 'age', 'position'])
+    // disabled 保持隐身：hover 首列（name 的 up 钮 disabled）不显形
+    const disabledOp = await probeWithRetry(page, () =>
+      page.evaluate(() => {
+        const sr = (document.querySelector('#table-col-setting') as Element & { shadowRoot?: ShadowRoot }).shadowRoot
+        const up = sr?.querySelector<HTMLElement>('thead th[data-key="name"] .col-move.up')
+        if (!up) return null
+        return getComputedStyle(up).opacity
+      }),
+    )
+    expect(disabledOp, 'hover 列头 disabled 钮保持隐身').toBe('0')
+  })
   test('table 列重排：桌面键盘通道真实可用（重排钮隐身保留 Tab 序 → 聚焦显形 → Enter 派发 oas-column-order）', async ({
     page,
   }) => {
