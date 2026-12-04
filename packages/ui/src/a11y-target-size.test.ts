@@ -1,4 +1,4 @@
-/**
+﻿/**
  * WCAG 2.2 delta 修复守卫（vitest，源码级断言）。
  *
  * 背景（T41 全组件审计，SC 2.5.8 Target Size Minimum / 2.4.11 Focus Not Obscured）：
@@ -168,10 +168,11 @@ describe('WCAG 2.5.8 目标尺寸热区修复（::before 24×24，视觉零变�
 describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () => {
   it('oas-slider：原生 range 输入命中盒 ≥24（透明输入加高，负 margin 补偿布局）', () => {
     const css = src('form/slider/oas-slider.ts')
-    // 水平单值：20 → 24 高，负 margin 上下各 -2px 补偿
-    expectRule(css, 'input[type="range"] {', ['height: 24px', 'margin-block: -2px'], 'slider')
-    // 垂直单值：宽 24。vertical-lr 下块轴=物理横向，基础 margin-block:-2px 自动补横向占位差；
-    // 不得再加 margin-inline（inline 轴映射物理纵向，加会纵向双重偏移、命中盒上移 2px）
+    // 水平单值：20 → 24 高，负 margin 上下各 -2px 补偿；行轴显式归零——UA 对 range 有 margin:2px，
+    // 不归零会让输入整体右移 2px，叠层后自定义滑块与原生拇指错位 2px（真浏览器实测回归）
+    expectRule(css, 'input[type="range"] {', ['height: 24px', 'margin: -2px 0'], 'slider')
+    // 垂直单值：宽 24。vertical-lr 下块轴=物理横向，基础块的 -2px 自动补横向占位差；
+    // 不得再加行轴负 margin（inline 轴映射物理纵向，加会纵向双重偏移、命中盒上移 2px）
     expectRule(css, ':host([data-vertical]) input[type="range"] {', ['width: 24px'], 'slider-v')
     {
       const m = css.match(/\[data-vertical\]\) input\[type="range"\]\s*\{([^}]*)\}/)!
@@ -179,12 +180,12 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
       expect(m[1]).not.toMatch(/margin-inline\s*:/)
     }
     // range/multi 叠层输入：inset 拉伸出 2px，共享 24px 命中盒。
-    // ⚠️ absolute 叠层态必须显式归零 margin（基础规则的负 margin 与 inset 双算 →
-    // used top = -4，命中盒整体上移 2px、原生拇指偏离轨道）
-    expect(css).toMatch(/\[data-range\]\) input\[data-role='range-min'\][^}]*inset:\s*-2px 0;?\s*margin-block:\s*0/)
-    expect(css).toMatch(/\[data-multi\]\) input\[type='range'\]\s*\{[^}]*inset:\s*-2px 0;?\s*margin-block:\s*0/)
-    expect(css).toMatch(/\[data-vertical\]\[data-range\]\)[^}]*inset:\s*0 -2px;?\s*margin-inline:\s*0/)
-    expect(css).toMatch(/\[data-vertical\]\[data-multi\]\)[^}]*inset:\s*0 -2px;?\s*margin-inline:\s*0/)
+    // ⚠️ absolute 叠层态必须显式归零全部 margin（基础规则的负 margin 与 inset 双算 →
+    // used top = -4，命中盒整体上移 2px、原生拇指偏离轨道；行轴不归零则 UA margin 让输入右移）
+    expect(css).toMatch(/\[data-range\]\) input\[data-role='range-min'\][^}]*inset:\s*-2px 0;?\s*margin:\s*0/)
+    expect(css).toMatch(/\[data-multi\]\) input\[type='range'\]\s*\{[^}]*inset:\s*-2px 0;?\s*margin:\s*0/)
+    expect(css).toMatch(/\[data-vertical\]\[data-range\]\)[^}]*inset:\s*0 -2px;?\s*margin:\s*0/)
+    expect(css).toMatch(/\[data-vertical\]\[data-multi\]\)[^}]*inset:\s*0 -2px;?\s*margin:\s*0/)
   })
 
   it('oas-table col-move：fine 隐身策略下 disabled 钮同样隐身（特异性覆盖防淡箭头常驻）', () => {
@@ -268,13 +269,18 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
     expectRule(g, '.bar.milestone::before', ['inset-inline: -4px'], 'gantt-milestone')
   })
 
-  it('table 列重排单指针替代（2.5.7 收口）：fine 下 hover 列头显形重排钮、disabled 保持隐身', () => {
+  it('table 列重排单指针替代（2.5.7 收口）：fine 下 hover 列头空白/右缘显形重排钮、标签上保持隐身、disabled 保持隐身', () => {
     const features = src('data/table/style/features.ts')
     const fine = features.slice(features.indexOf('@media (pointer: fine)'))
-    // hover 列头显形（单指针非拖拽重排入口——鼠标可见可点）
-    expect(fine).toMatch(/th:has\(\.col-move\):hover \.col-move\s*\{[^}]*opacity:\s*1[^}]*pointer-events:\s*auto/)
+    // hover 列头空白/右缘显形（单指针非拖拽重排入口——鼠标可见可点）
+    expect(fine).toMatch(
+      /th:has\(\.col-move\):hover:not\(:has\(\.sort-btn:hover\)\) \.col-move\s*\{[^}]*opacity:\s*1[^}]*pointer-events:\s*auto/,
+    )
+    // 指针在排序钮（标签）上必须保持隐身：窄列下重排钮会盖住标签，若标签 hover 也显形，
+    // 点击标签会被钮劫持 → 排序失灵（demo-coverage 通用探针实测回归）
+    expect(fine, '标签上 hover 不显形（点击标签照常排序）').toContain(':not(:has(.sort-btn:hover))')
     // hover 显形特异性高于 disabled 隐身：必须显式保持 disabled 不显形
-    expect(fine).toMatch(/th:has\(\.col-move\):hover \.col-move:disabled\s*\{[^}]*opacity:\s*0/)
+    expect(fine).toMatch(/th:has\(\.col-move\):hover[^{]*\.col-move:disabled\s*\{[^}]*opacity:\s*0/)
   })
 
   it('column-settings：列头定位全部走 data-key 属性比对（无模板串拼选择器）', () => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+﻿import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -504,21 +504,22 @@ function scan(page: Page) {
 }
 
 test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三档硬闸）', () => {
-  // 全 describe 基线 180s：全量 e2e 8 worker 满载下（与本 spec 同跑的还有静态 a11y/视觉等重页）
-  // axe/稳定等待实测逼近 120s（4 页超时实抓）；重页（table/calendar/gantt/…/select）另有 180/240s 覆盖
-  test.setTimeout(180_000)
+  // 全 describe 基线 240s：全量 e2e 满载下（与本 spec 同跑的还有静态 a11y/视觉等重页）
+  // axe/稳定等待实测逼近 120s（4 页超时实抓）；run 2144 实测 gantt 单跑 81s / select 179s，
+  // 2 核 runner 6 并发下均触旧上限（180/240s）——按 2x 余量放宽
+  test.setTimeout(240_000)
   for (const page of PAGES) {
     test(`交互态无严重违规：${page}`, async ({ page: p }) => {
       test.skip(UPDATE_BASELINE, 'CONTRAST_BASELINE=update：仅生成静态基线，跳过交互态断言')
       await p.emulateMedia({ reducedMotion: 'reduce' })
       const name = basename(page)
-      if (name === 'table.html') test.setTimeout(180_000)
+      if (name === 'table.html') test.setTimeout(240_000)
       // calendar 交互重（月/年切换重建大网格），并行负载下默认 60s 不够（实测 6 worker 假超时、单跑 1.3min 绿）
-      if (name === 'calendar.html') test.setTimeout(180_000)
+      if (name === 'calendar.html') test.setTimeout(240_000)
       // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
-      if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(180_000)
+      if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(300_000)
       // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s
-      if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(240_000)
+      if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(360_000)
       // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）
       p.on('dialog', (d) => void d.dismiss().catch(() => {}))
       p.on('filechooser', (fc) => void fc.setFiles([]).catch(() => {}))
