@@ -145,11 +145,12 @@ for (const c of CASES) {
     await expect(trigger, '前置：面板已展开').toHaveAttribute('aria-expanded', 'true')
 
     if (browserName === 'webkit' && c.webkitBodyProbe) {
+      // 「WebKit 点击按钮不聚焦」是 macOS/Safari 的平台惯例；Linux WebKit（CI runner）点击
+      // 会给按钮焦点。本用例覆盖的是「焦点在 body 时按 Tab 收面板」兜底通道——统一 blur 把
+      // 焦点送回 body，让该形态在任意 WebKit 平台都可确定复现（不再依赖平台焦点惯例）。
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       const focusOnBody = await page.evaluate(() => document.activeElement === document.body)
-      expect(
-        focusOnBody,
-        'WebKit 点击按钮不聚焦（平台惯例）：面板开着时焦点仍在 body——本用例的目标形态，探针失效说明注入形态变了',
-      ).toBe(true)
+      expect(focusOnBody, '前置：焦点已归 body（WebKit 兜底通道的目标形态）').toBe(true)
     }
 
     await page.keyboard.press('Tab')

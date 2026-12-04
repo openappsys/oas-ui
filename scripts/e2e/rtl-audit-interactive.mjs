@@ -145,11 +145,13 @@ async function runPass(browser, dir) {
         }, comp.name)
         await page.mouse.move(box.x, box.y)
       } else {
-        // demo-button：demo 块内第一个按钮（打开抽屉/对话框/右键菜单的演示按钮）
+        // demo-button：demo 块**正文**内第一个按钮（打开抽屉/对话框的演示按钮）。
+        // 必须限定 .demo-block__body：卡片的「查看代码」折叠钮也是 oas-button，且在头部
+        // extra 槽（DOM 序在正文之前）——按整块取首个会点到折叠钮，面板永不开。
         await page.evaluate((n) => {
           const el = document.querySelector(`oas-${n}`)
           const blk = el.closest('.demo-block')
-          const btn = blk?.querySelector('oas-button') ?? el
+          const btn = blk?.querySelector('.demo-block__body oas-button') ?? blk?.querySelector('oas-button') ?? el
           btn.click()
         }, comp.name)
       }
