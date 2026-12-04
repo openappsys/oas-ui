@@ -119,7 +119,10 @@ const STYLE = `
 .letter {
   display: block;
   min-width: 1.75em;
-  padding: 1px var(--oas-space-1);
+  /* WCAG 2.5.8 Spacing 间距例外：行高 ≥25（19.2 行框 + 6px 纵向 padding）→ 相邻字母 24px 圆
+     不相交 → 例外成立（原 21px 紧行距热区相触、底部命中归属下一字母——审计）。视觉为
+     字母行距 +4px，索引条总高随字母数线性增加 */
+  padding: 3px var(--oas-space-1);
   border: none;
   border-radius: var(--oas-radius-xs);
   background: transparent;

@@ -235,6 +235,23 @@ const ROW_STYLE = `
   margin: 0;
   flex-shrink: 0;
 }
+/* WCAG 2.5.8 目标尺寸（审计）：原生 checkbox 13×13 → 命中区 ≥24×24。热区挂 label
+   （原生 input 不渲染伪元素），点击经 label 原生转发激活 input；热区点击即勾选，
+   input click 的 stopPropagation 保证不误触发行选中语义 */
+.check-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.check-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  /* 提层保证热区命中归属 check-wrap：checkbox 右缘紧邻节点文字（后绘制兄弟会盖住
+     外扩热区——命中归属文字=点击勾选失效） */
+  z-index: 1;
+}
 .node-icon {
   display: inline-flex;
   align-items: center;
@@ -1612,6 +1629,12 @@ export class OASTree extends OASElement {
 
     if (this.hasAttr('directory')) this.appendNodeIcon(row, node, expanded)
     if (checkable) {
+      // WCAG 2.5.8 （审计登记项）：原生 checkbox 13×13 <24，且原生 input 不渲染伪元素
+      // （::before 热区手法对 input 无效）——label 包裹：伪元素热区挂 label（可渲染），
+      // 点击经 label 原生转发激活 input（click/change 监听与 stopPropagation 语义完整复用，
+      // 不误触发行选中）
+      const wrap = document.createElement('label')
+      wrap.className = 'check-wrap'
       const box = document.createElement('input')
       box.type = 'checkbox'
       box.className = 'check'
@@ -1626,10 +1649,28 @@ export class OASTree extends OASElement {
       box.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation()
       })
+      // 委托去重窗：wrap 热区委托已切换勾选后的短窗内，吞掉 label 默认激活转发引发的
+      // 重复 change（引擎实现差异——转发可能无视 preventDefault），防双重翻转互相抵消
+      // （label 默认激活在事件流完成后再次激活 input，与委托切换叠加为净零——双实证）
+      let wrapToggledAt = 0
       box.addEventListener('change', () => {
+        if (Date.now() - wrapToggledAt < 100) {
+          wrapToggledAt = 0
+          return
+        }
         this.toggleCheckByKey(id)
       })
-      row.appendChild(box)
+      // 热区委托：点 label 热区（::before 外扩区域，target=wrap）直接走勾选状态变更通道
+      // （toggleCheckByKey 与 input change 同一逻辑入口）。preventDefault 阻断 label 默认
+      // 激活转发（转发会再次激活 input，与委托双重翻转互相抵消——Chromium/happy-dom 双实证）
+      wrap.addEventListener('click', (e: MouseEvent) => {
+        if (e.target !== wrap) return
+        e.preventDefault()
+        wrapToggledAt = Date.now()
+        this.toggleCheckByKey(id)
+      })
+      wrap.appendChild(box)
+      row.appendChild(wrap)
     }
 
     const renaming = this.rename?.key === id

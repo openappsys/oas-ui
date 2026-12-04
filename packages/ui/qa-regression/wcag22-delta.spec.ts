@@ -751,12 +751,6 @@ const ALLOWLIST: RegisteredGap[] = [
     reason: '右侧堆叠步进钮 20×12：间距例外结构性不成立（两钮 24px 圆必相交），需控件高度 ≥52px 的设计变更',
   },
   {
-    id: 'R2',
-    hostRe: /oas-table|oas-tree|oas-transfer/,
-    targetRe: /^input$/,
-    reason: '原生 checkbox/radio 13×13（UA 默认尺寸）：修复需自定义绘制或盒模型重设计，非 CSS 机械可修',
-  },
-  {
     id: 'R3',
     hostRe: /oas-scheduler/,
     reason: '日历格/chip/时段条 16–20px 高：日历密度规格，需设计层决策（如紧凑态与达标态切换）',
@@ -778,13 +772,9 @@ const ALLOWLIST: RegisteredGap[] = [
     targetRe: /^(div)$/,
     reason: '滚动容器 tabindex=0（axe scrollable-region-focusable）：滚动非指针操作目标，不在 2.5.8 范围',
   },
-  {
-    id: 'R15',
-    hostRe: /oas-pagination/,
-    targetRe: /^button$/,
-    reason:
-      'xs/small 档分页钮 20/24px 高 + 4px gap 紧排：24px 环带角落点落在组件盒外物理不可达（外扩热区无效已撤），达标需间距/控制高度规格变更',
-  },
+  // （table 勾选格整格委托 / tree 勾选框热区 / transfer listbox 行语义）已达标移除；
+  // （carousel 点距 13px 间距例外成立）/ （index-bar 行高 25 间距例外成立）/
+  // （pagination xs 档钮高 24 直接达标）已修移除——缺口清零
 ]
 
 /** 全站目标尺寸巡检判定（浏览器内执行）：命中感知覆盖 + 24px 圆间距例外，返回原始
