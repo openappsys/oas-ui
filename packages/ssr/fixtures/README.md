@@ -1,4 +1,4 @@
-# SSR 验收 fixture（Next / Nuxt）
+# SSR 验收 fixture（Next / Nuxt / Astro）
 
 > 这些目录是仓库内的**生产构建 + 真实浏览器验收 fixture**，不是 `@oas-ui/ui` / `@oas-ui/ssr` 等发布包的一部分：
 > 不在根 `pnpm-workspace.yaml`（`packages/*`）中，不会被根 `pnpm install` / `pnpm build` 安装或构建，
@@ -12,6 +12,7 @@ fixture 与根仓库共享同一 Node 支持范围：`^22.18.0 || ^24.0.0 || >=2
 | --- | --- | --- | --- |
 | `next/` | Next.js 16 App Router + React 19 | 4301 | `app/[locale]/page.tsx`（RSC + DSD） |
 | `nuxt/` | Nuxt 4 + Vue 3 | 4302 | Nitro 原样 HTML DSD 页 + `app/pages/vue.vue`（isCustomElement） |
+| `astro/` | Astro 5 + @astrojs/node（SSR） | 4303 | `.astro` 页 frontmatter 调 `@oas-ui/ssr` 渲染 helper + `set:html`（DSD） |
 
 ## 安装 / 构建 / e2e
 
@@ -34,6 +35,12 @@ cd packages/ssr/fixtures/nuxt
 pnpm install --frozen-lockfile
 pnpm build
 pnpm start                       # http://127.0.0.1:4302/?locale=zh-CN
+
+# Astro fixture（另开终端）
+cd packages/ssr/fixtures/astro
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start                       # http://127.0.0.1:4303/
 ```
 
 e2e 由根 `playwright.ssr.config.ts` 收集（`*.e2e.ts`，`retries: 0`）：
