@@ -251,7 +251,9 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
     expect(reads, '盒高重读收敛有界（至多两轮）').toBeLessThanOrEqual(3)
   })
 
-  it('viewport-height 与盒高同源：属性写进内联 max-height；overscan 扩窗有确定规模', () => {
+  // 重虚拟渲染用例在 node22 慢 runner 上超默认 20s（本地整文件 19.56s 贴线、node24 同代码
+  // 通过）——仅放宽预算不改断言
+  it('viewport-height 与盒高同源：属性写进内联 max-height；overscan 扩窗有确定规模', { timeout: 60_000 }, () => {
     // 属性在场 → 内联 max-height 同步（盒高不再停留 CSS 缺省 320px——尾部行不可达的根因）
     const narrow = makeBig(200, { virtual: '', 'viewport-height': '100', 'estimated-row-height': '50', overscan: '0' })
     stubViewport(narrow, 100)
@@ -266,7 +268,7 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
     // 属性移除 → 清内联（回落 CSS 缺省 / 宿主 CSS 变量覆盖）
     narrow.removeAttribute('viewport-height')
     expect(scroller(narrow).style.maxHeight).toBe('')
-  }, 20000)
+  })
 
   it('虚拟态添加行：新行滚入视口、窗口重算挂载新帧、焦点落新行首字段（用户可见反馈）', () => {
     const table = makeBig(30, { virtual: '', 'estimated-row-height': '50', overscan: '0' })
