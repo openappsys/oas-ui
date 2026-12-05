@@ -48,7 +48,9 @@
       "types": "./dist/types/*/index.d.ts",
       "default": "./dist/*/index.js"
     },
-    "./tag-names": "./tag-names.d.ts"
+    "./tag-names": {
+      "types": "./dist/types/tag-names.d.ts"
+    }
   },
   "sideEffects": [
     "**/*.css",
@@ -59,8 +61,7 @@
     "dist",
     "custom-elements.json",
     "LICENSE-APACHE",
-    "LICENSE-MIT",
-    "tag-names.d.ts"
+    "LICENSE-MIT"
   ],
   "scripts": {
     "build": "vite build && vite build --config vite.cdn.config.ts && node scripts/build-cdn.mjs && tsc -p tsconfig.build.json && node ../../scripts/ide/generate.mjs",
