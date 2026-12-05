@@ -10,7 +10,7 @@ in SSR / static-generation environments.
 
 ## Core rule
 
-::: danger Do not run side-effect imports of the component library during server-side rendering
+::: danger Do not import the component library entry during server-side rendering
 The library entry `@oas-ui/ui` calls `customElements.define` and DOM APIs,
 which throw in Node (no DOM), e.g. `HTMLElement is not defined`.
 :::
@@ -550,7 +550,7 @@ export default function SsrDemoPage() {
 ```
 
 Client registration bootstrap: mount `<OasRegistry>` in the layout ("use client",
-side-effect `import '@oas-ui/ui'` registers all `oas-*` elements globally),
+a registration-only `import '@oas-ui/ui'` registers all `oas-*` elements globally),
 so every `oas-*` element in the app upgrades and the components take over
 interactivity. **Next 16 server rendering is safe** — see the note below:
 
