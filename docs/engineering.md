@@ -221,7 +221,8 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 17. `pnpm deprecations:test`
 18. `pnpm deprecations:check`
 19. `pnpm ssr:check`
-20. `pnpm llms:check`
+20. `node scripts/ide/generate.mjs --check`（IDE 三件套防漂移：custom-elements.json / tag-names.d.ts / index.d.ts 引用行——build 末尾已生成，此处逐字节比对）
+21. `pnpm llms:check`
 
 本地加严（不在 ci.yml 但发布前必查，`pnpm release:rehearse` 已包含）：
 

@@ -1,0 +1,99 @@
+{
+  // OAS-UI 常用组件片段（编辑器 snippets，仓库共享）。光标位 $1/$2 为常用属性占位。
+  "OAS-UI Button 按钮": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-button",
+    "body": ["<oas-button type=\"$1\" size=\"medium\" ${2|loading,disabled,block,|}>$3</oas-button>"],
+    "description": "oas-button：type=primary/default/danger…、loading/disabled/block"
+  },
+  "OAS-UI Input 输入框": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-input",
+    "body": [
+      "<oas-input id=\"$1\" value=\"$2\" placeholder=\"$3\" clearable></oas-input>"
+    ],
+    "description": "oas-input：clearable / show-password / prefix-icon / suffix-icon"
+  },
+  "OAS-UI Select 选择器": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-select",
+    "body": [
+      "<oas-select id=\"$1\" value=\"$2\" placeholder=\"请选择\" clearable>",
+      "  <oas-option value=\"a\">选项 A</oas-option>",
+      "  <oas-option value=\"b\">选项 B</oas-option>",
+      "</oas-select>"
+    ],
+    "description": "oas-select + oas-option 子件（value / multiple / filterable）"
+  },
+  "OAS-UI Checkbox 复选框": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-checkbox",
+    "body": ["<oas-checkbox checked=\"$1\" ${2|indeterminate,disabled,|}>$3</oas-checkbox>"],
+    "description": "oas-checkbox：checked（受控态）/ indeterminate / disabled"
+  },
+  "OAS-UI Switch 开关": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-switch",
+    "body": ["<oas-switch checked=\"$1\" ${2|disabled,loading,|}></oas-switch>"],
+    "description": "oas-switch：checked（受控态）/ disabled / loading"
+  },
+  "OAS-UI Rate 评分": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-rate",
+    "body": ["<oas-rate value=\"$1\" ${2|allow-half,disabled,readonly,|}></oas-rate>"],
+    "description": "oas-rate：value 0–5、allow-half 半星"
+  },
+  "OAS-UI DatePicker 日期选择": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-date-picker",
+    "body": ["<oas-date-picker value=\"$1\" type=\"$2\" placeholder=\"请选择日期\"></oas-date-picker>"],
+    "description": "oas-date-picker：type=day/month/range/datetime…"
+  },
+  "OAS-UI Modal 对话框": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-modal",
+    "body": [
+      "<oas-modal id=\"$1\" title=\"$2\" visible=\"$3\">",
+      "  <p>内容</p>",
+      "</oas-modal>"
+    ],
+    "description": "oas-modal：visible（受控显隐）/ title / footer 插槽"
+  },
+  "OAS-UI Drawer 抽屉": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-drawer",
+    "body": ["<oas-drawer id=\"$1\" title=\"$2\" visible=\"$3\" placement=\"$4\">", "  <p>内容</p>", "</oas-drawer>"],
+    "description": "oas-drawer：visible（受控显隐）/ placement=left|right|top|bottom"
+  },
+  "OAS-UI Tooltip 文字提示": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-tooltip",
+    "body": ["<oas-tooltip content=\"$1\" placement=\"$2\">", "  <oas-button>触发</oas-button>", "</oas-tooltip>"],
+    "description": "oas-tooltip：content / placement=top|bottom|left|right"
+  },
+  "OAS-UI Table 表格": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-table",
+    "body": [
+      "<oas-table id=\"$1\" columns='$2' data='$3' pagination></oas-table>"
+    ],
+    "description": "oas-table：columns/data JSON 通道（[{key,title}]），pagination/loading…"
+  },
+  "OAS-UI Tabs 标签页": {
+    "scope": "html,vue,markdown",
+    "prefix": "oas-tabs",
+    "body": [
+      "<oas-tabs active=\"$1\">",
+      "  <oas-tab-panel value=\"a\" label=\"标签 A\">内容 A</oas-tab-panel>",
+      "  <oas-tab-panel value=\"b\" label=\"标签 B\">内容 B</oas-tab-panel>",
+      "</oas-tabs>"
+    ],
+    "description": "oas-tabs：active（受控激活项）+ oas-tab-panel（value / label）"
+  },
+  "OAS-UI Message 消息提示": {
+    "scope": "javascript,typescript,vue",
+    "prefix": "oas-message",
+    "body": ["import { message } from '@oas-ui/ui'", "message.$1('$2')"],
+    "description": "message.success/error/warning/info(info 命令式 API)"
+  }
+}

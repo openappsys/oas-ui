@@ -23,6 +23,7 @@
 | [**场景映射扩容**](./CHANGELOG.md) | 场景→组件映射 12 → 20 场景（zh/en，锚点全量校验） | ✅ |
 | [**table 三件套 + 读屏通道**](./PRD.md#未发布table-对齐三件套--虚拟列表读屏通道) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道 | ✅ |
 | [**notice-bar 公告条三特性**](./PRD.md#未发布notice-bar-站点公告条三特性) | variant solid 实心 + size sm 密度 + link 整条链接 | ✅ |
+| [**IDE 支持三件套**](./PRD.md#未发布ide-支持三件套cem--类型增强--编辑器片段) | CEM 清单随包发布 + HTMLElementTagNameMap 全量增强 + 编辑器片段与接入指南 | 🚧 |
 
 ## v2.6.9（2026-11-26）
 
