@@ -5810,6 +5810,14 @@ export class OASTableBase extends OASElement {
   // ==================== R8 手柄 roving Tab 停靠（非 grid 形态单停靠点） ====================
 
   /**
+   * R8 roving 参与条件（单点判定，收敛/跟随两处共用）：row-draggable 在场且非
+   * grid-navigation 形态——grid 形态手柄由 applyGridSemantics 收归 -1，roving 不参与。
+   */
+  private handleRovingActive(): boolean {
+    return this.hasAttr('row-draggable') && !this.hasAttr('grid-navigation')
+  }
+
+  /**
    * 行拖拽手柄 roving tabindex：非 grid 形态同一时刻只有一个手柄可 Tab（初始首行，
    * 焦点移动后跟随；其余 -1 不进 Tab 序）——大表键盘穿行成本 O(n)→O(1)。
    * grid-navigation 形态不参与（手柄由 applyGridSemantics 收归 -1，重排走 Alt+↑/↓）。
@@ -5819,7 +5827,7 @@ export class OASTableBase extends OASElement {
    * windowed 切片重渲染同规则（切片重建后回落首行，与焦点随切片丢失的现状一致）。
    */
   private applyHandleRovingTabindex(): void {
-    if (!this.hasAttr('row-draggable') || this.hasAttr('grid-navigation')) return
+    if (!this.handleRovingActive()) return
     const handles = [...this.shadow.querySelectorAll<HTMLElement>('.row-drag-handle')]
     if (handles.length === 0) return
     const active = this.shadow.activeElement as HTMLElement | null
@@ -5829,7 +5837,7 @@ export class OASTableBase extends OASElement {
 
   /** focusin 跟随：焦点落在任一手柄（Tab / ↑/↓ 移焦 / 指针点击）→ 该手柄成为唯一停靠点 */
   private handleHandleFocusin = (e: FocusEvent): void => {
-    if (!this.hasAttr('row-draggable') || this.hasAttr('grid-navigation')) return
+    if (!this.handleRovingActive()) return
     const handle = (e.target as HTMLElement | null)?.closest?.('.row-drag-handle') as HTMLElement | null
     if (!handle) return
     for (const h of this.shadow.querySelectorAll<HTMLElement>('.row-drag-handle')) {
