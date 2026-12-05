@@ -10,9 +10,13 @@
  *    members/cssProperties——type 一律 `{ text }` 包装；events 恒 `CustomEvent`（manifest
  *    detail 进 description）；cssVars 映射为标准 cssProperties（不拼 description、不发明
  *    私有字段）；exports 每类一对（custom-element-definition + js）。
- * 2. packages/ui/tag-names.d.ts —— 全量 HTMLElementTagNameMap 增强（**opt-in 独立入口**：
+ * 2. packages/ui/dist/types/tag-names.d.ts —— 全量 HTMLElementTagNameMap 增强（**opt-in 独立入口**：
  *    class 直引；const-only 导出用 InstanceType<typeof …>；import 路径按 manifest
  *    sourceFile 的 src/ 后相对路径映射到 dist/types 镜像布局，错位时以 dist/types 实体自愈）。
+ *    落 dist/types 而非包根：内容里的相对导入（./basic/…）以产物所在目录为基准解析，
+ *    只有落在 dist/types 才解析得到真实 .d.ts；且包根文件会被仓库根 tsconfig 的
+ *    packages/** glob include 扫入（声明失真即全仓 DOM 类型退化），不进仓库 tsconfig
+ *    作用域才是真正的 opt-in。
  *    不默认并入 types/index.d.ts 自动链——全局 tag 映射与 monorepo src/dist 双声明、
  *    用户侧其他 WC 库的全局增强存在冲突面（本仓实测：组件自查询 closest('oas-icon')
  *    在 src/dist 双声明下 reduced to never）；消费方在自己的 d.ts 写一行
@@ -259,19 +263,25 @@ export function computeArtifacts({ manifestDir, distDir }) {
   return {
     // 清单落包根（package.json customElements 字段指向 ./custom-elements.json）
     'custom-elements.json': `${JSON.stringify(cem, null, 2)}\n`,
-    // 类型增强为 opt-in 独立入口（不并入 types/index.d.ts 自动链）：全局 tag 映射与
-    // monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面——显式一行引用
-    // 才生效，是 WC 生态通行做法（主流库亦不默认全局增强）。
+    // 类型增强为 opt-in 独立入口（落 dist/types，与 buildTagNames 的导入基准目录一致；
+    // 不并入 types/index.d.ts 自动链）：全局 tag 映射与 monorepo src/dist 双声明、
+    // 用户侧其他 WC 库的全局增强存在冲突面——显式一行引用才生效，是 WC 生态通行做法。
     'tag-names.d.ts': buildTagNames(index, loadManifest, path.join(distDir, 'types')),
   }
 }
 
-/** 三产物的落盘路径（CEM 与 opt-in 类型增强在包根/固定名，不写入自动类型链） */
+/**
+ * 产物落盘路径。tag-names.d.ts 必须落 dist/types：内容里的相对导入（./basic/…）以产物
+ * 所在目录为基准，落 dist/types 才解析得到真实 .d.ts（落包根全部解析失败 → 增强空转退化为
+ * any）；同时避开仓库根 tsconfig 的 packages/** glob include（包根声明失真会扫进仓库
+ * typecheck，致全仓 DOM 查询退化为 any）。custom-elements.json 保持包根
+ * （package.json customElements 字段指向）。
+ */
 function artifactPaths(distDir) {
   const packageRoot = path.resolve(distDir, '..')
   return [
     { rel: 'custom-elements.json', abs: path.join(packageRoot, 'custom-elements.json') },
-    { rel: 'tag-names.d.ts', abs: path.join(packageRoot, 'tag-names.d.ts') },
+    { rel: 'tag-names.d.ts', abs: path.join(distDir, 'types', 'tag-names.d.ts') },
   ]
 }
 
@@ -291,6 +301,26 @@ export function generateArtifacts({ manifestDir, distDir }) {
   return artifacts
 }
 
+/**
+ * tag-names.d.ts 导入可解析守卫：内容里每个 `import('./x/y.js')` 说明符从产物所在目录
+ * 必须解析到实际存在的 .d.ts（`./x/y.js` → `<dir>/x/y.d.ts`）。返回缺失说明符列表
+ * （空 = 通过）。纯函数（内容 + 目录 → 缺失清单），--check 与单测共用。
+ */
+export function unresolvedImportSpecifiers(content, artifactDir) {
+  const missing = []
+  for (const m of content.matchAll(/import\('(\.[^']+)'\)/g)) {
+    const dts = path.join(artifactDir, m[1].replace(/\.js$/, '.d.ts'))
+    if (!fs.existsSync(dts)) missing.push(m[1])
+  }
+  return missing
+}
+
+/** 包根历史落点守卫：packages/ui/tag-names.d.ts 残留（旧版产物落点）会误导消费方解析，存在即报路径 */
+export function staleRootTagNames(distDir) {
+  const legacy = path.join(path.resolve(distDir, '..'), 'tag-names.d.ts')
+  return fs.existsSync(legacy) ? legacy : null
+}
+
 /** 内存重算 vs 磁盘逐字节比对 → { ok, drift: [路径] }（--check 模式核心；产物缺失 = 漂移，一次性列全） */
 export function checkArtifacts({ manifestDir, distDir }) {
   const typesDir = path.join(distDir, 'types')
@@ -299,6 +329,16 @@ export function checkArtifacts({ manifestDir, distDir }) {
   for (const { rel, abs } of artifactPaths(distDir)) {
     const actual = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null
     if (actual !== artifacts[rel]) drift.push(rel)
+  }
+  // 守卫 a：导入说明符必须从产物目录解析到真实 .d.ts（相对导入可解析 = 类型增强真正生效）
+  const missingImports = unresolvedImportSpecifiers(artifacts['tag-names.d.ts'], typesDir)
+  if (missingImports.length > 0) {
+    drift.push(`tag-names.d.ts 导入不可解析（产物目录下找不到 .d.ts）：${missingImports.join(', ')}`)
+  }
+  // 守卫 b：包根历史落点不得残留（存在即提示删除）
+  const staleRoot = staleRootTagNames(distDir)
+  if (staleRoot) {
+    drift.push(`包根残留 tag-names.d.ts（历史落点，请删除）：${staleRoot}`)
   }
   return { ok: drift.length === 0, drift }
 }

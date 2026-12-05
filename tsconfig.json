@@ -1,8 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "composite": true
-  },
   "include": ["packages/**/src", "packages/**/*.ts", "packages/docs/docs/.vitepress/*.ts"],
   "exclude": ["node_modules", "dist", "packages/**/dist", "packages/playground", "packages/ssr/fixtures"]
 }

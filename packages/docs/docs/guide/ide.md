@@ -11,7 +11,7 @@ OAS-UI 的编辑器支持走开放标准：构建期从 api-manifest（组件 AP
 构建 `@oas-ui/ui` 时自动产出（`custom-elements.json` 在包根、其余在 `dist` 内，均随 npm 包发布）：
 
 - **`custom-elements.json`**（CEM 2.1，包根）：全部组件的 tag 名、属性（含类型与默认值）、事件（`CustomEvent`，detail 进 description）、插槽、公开 property / 方法、CSS 自定义属性（标准 `cssProperties` 字段）。包内 `package.json` 的 `customElements` 字段指向该文件，支持 CEM 的工具按此定位。
-- **`tag-names.d.ts`**（包根，opt-in）：`HTMLElementTagNameMap` 全量增强——TS 代码里 DOM API（`createElement` / `querySelector`）直取组件类、类 property 获得类型检查与补全。默认不并入类型入口（全局 tag 映射与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面），启用只需一行引用，见下方「类型增强（opt-in）」。
+- **`tag-names.d.ts`**（`dist/types/` 内，opt-in）：`HTMLElementTagNameMap` 全量增强——TS 代码里 DOM API（`createElement` / `querySelector`）直取组件类、类 property 获得类型检查与补全。默认不并入类型入口（全局 tag 映射与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面），启用只需一行引用，见下方「类型增强（opt-in）」。
 - **`.vscode/oas-ui.code-snippets`**（仓库根）：常用组件的代码片段（见下「编辑器片段」）。
 
 数据源与产物同源：`scripts/ide/generate.mjs` 在 `@oas-ui/ui` build 末尾自动执行，读取 `docs/api-manifest/*.json`（与文档站 API 表同一份数据），CI 以 `--check` 逐字节防漂移——组件 API 变更后重新 build 即同步，不存在「文档与编辑器两套口径」。
