@@ -29,6 +29,7 @@
   },
   "main": "./dist/index.js",
   "types": "./dist/types/index.d.ts",
+  "customElements": "./custom-elements.json",
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
@@ -42,6 +43,7 @@
       "types": "./dist/types/families/*.d.ts",
       "default": "./dist/cdn/*.js"
     },
+    "./custom-elements.json": "./custom-elements.json",
     "./*": {
       "types": "./dist/types/*/index.d.ts",
       "default": "./dist/*/index.js"
@@ -54,11 +56,12 @@
   ],
   "files": [
     "dist",
+    "custom-elements.json",
     "LICENSE-APACHE",
     "LICENSE-MIT"
   ],
   "scripts": {
-    "build": "vite build && vite build --config vite.cdn.config.ts && node scripts/build-cdn.mjs && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --config vite.cdn.config.ts && node scripts/build-cdn.mjs && tsc -p tsconfig.build.json && node ../../scripts/ide/generate.mjs",
     "build:cdn": "node scripts/build-cdn.mjs",
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"

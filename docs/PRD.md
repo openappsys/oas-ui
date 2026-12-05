@@ -25,6 +25,15 @@
 
 ---
 
+## 未发布：IDE 支持三件套（CEM + 类型增强 + 编辑器片段）
+
+- 形态：三件套——① `custom-elements.json`（CEM 2.1）落包根 `packages/ui/custom-elements.json`（不入 dist）+ package.json `customElements` 字段；② `dist/types/tag-names.d.ts` 全量 `HTMLElementTagNameMap` 增强（types 入口追加引用）；③ `.vscode/oas-ui.code-snippets` + `/guide/ide` 编辑器接入指南（zh/en）。
+- 数据源与边界：生成器 `scripts/ide/generate.mjs`（读 `docs/api-manifest/*.json`，支持 `--check`，ui build 末尾自动执行）；**不做**：自研编辑器插件（CEM 通道已覆盖，WC 生态无自研先例）、DevTools 检查器（记备选等真实调试痛点）、CEM 私有扩展字段（parts 暂不产出：api-manifest 数据源未含 parts，CEM schema 有标准字段，数据到位后无结构变更接入）。
+- 编辑器覆盖：主流代码编辑器（Web Components 插件 + types 双通道）、WebStorm（原生走 web-types；CEM 需 custom-elements-language-server 插件）、Volar/任意 TS 项目（DOM API 返回组件类型 + 类 property 类型检查随依赖生效；模板属性校验需语言服务器插件）。
+- 验收：生成器单测（结构/幂等/--check 漂移）；ci.yml `--check` 步进；typecheck + build 全绿；docs:check / docs:zh-en / llms:check 绿；新 guide 页触发全量 e2e。
+
+---
+
 ## 未发布：table 三段计时测量台（设计稿 v2 · 评审定稿）
 
 > 目标：同数据集（10 万行 × 12 列）对 table 四种数据模式跑分段实测（传输 / 序列化 / 组件处理 /

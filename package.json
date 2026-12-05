@@ -59,7 +59,7 @@
     "docs:zh-en:test": "node --test scripts/docs-sync/zh-en-diff.test.mjs",
     "a11y:nvda": "node scripts/a11y/nvda-check.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "release:check:test": "node --test scripts/release-check.test.mjs scripts/release/*.test.mjs scripts/qa/assert-audit.test.mjs scripts/qa/hygiene-guards.test.mjs scripts/qa/dead-exports.test.mjs",
+    "release:check:test": "node --test scripts/release-check.test.mjs scripts/release/*.test.mjs scripts/qa/assert-audit.test.mjs scripts/qa/hygiene-guards.test.mjs scripts/qa/dead-exports.test.mjs scripts/ide/generate.test.mjs",
     "release:rehearse": "node scripts/release/rehearse.mjs",
     "release:rehearse:wsl": "node scripts/release/rehearse-wsl.mjs",
     "release": "pnpm test && pnpm typecheck && pnpm build && node scripts/publish-skip-existing.mjs",
