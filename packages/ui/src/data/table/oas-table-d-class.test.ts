@@ -496,9 +496,10 @@ describe('OASTable row-draggable', () => {
 // ==================== 行拖拽键盘重排模式（WCAG 2.5.7 / 2.1.1） ====================
 //
 // 与网格导航 Alt+↑/↓（上方用例）同契约的第二个键盘通道：焦点落在拖拽手柄上
-// （非 grid 形态手柄 tabindex=0 可 Tab 聚焦）→ Enter/Space 进入重排模式 → ↑/↓ 逐次
-// 与相邻行交换（每次派发同契约 oas-row-reorder，宿主逐次回写）→ Enter/Esc/Tab 结束。
-// grid-navigation 下手柄收归 -1（单停靠点不被破坏），该形态走既有 Alt+↑/↓ 路径。
+// （非 grid 形态 roving 唯一 Tab 停靠点，↑/↓ 未进会话时在手柄间移焦）→ Enter/Space
+// 进入重排模式 → ↑/↓ 逐次与相邻行交换（每次派发同契约 oas-row-reorder，宿主逐次回写）
+// → Enter/Esc/Tab 结束。grid-navigation 下手柄收归 -1 不参与 roving（单停靠点不被
+// 破坏），该形态走既有 Alt+↑/↓ 路径。
 describe('OASTable 行拖拽键盘重排模式（手柄聚焦 + Enter 进入 + ↑/↓ 移动）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -542,11 +543,54 @@ describe('OASTable 行拖拽键盘重排模式（手柄聚焦 + Enter 进入 + �
     })
   }
 
-  it('手柄可键盘聚焦：非 grid 下 tabindex=0；grid-navigation 下收归 -1（单停靠点不破坏）', () => {
+  it('roving 单停靠点：非 grid 下仅锚点手柄 tabindex=0（初始首行，焦点跟随），grid 下全部 -1', () => {
     const el = mount({ 'row-draggable': '' })
-    expect(handles(el)[0]!.getAttribute('tabindex')).toBe('0')
+    // 大表 Tab 成本 O(n)→O(1)：任意时刻只有一个手柄进 Tab 序（初始 = 首行）
+    expect(handles(el).map((h) => h.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1', '-1'])
+    // focusin 跟随：焦点落在任一手柄（Tab / ↑↓ 移焦 / 指针点击同通道）即成为唯一停靠点
+    handles(el)[2]!.focus()
+    expect(handles(el).map((h) => h.getAttribute('tabindex'))).toEqual(['-1', '-1', '0', '-1', '-1', '-1'])
+    // grid-navigation 形态不参与 roving：手柄全部 -1（单停靠点归滚动容器）
     const grid = mount({ 'row-draggable': '', 'grid-navigation': '' })
-    expect(handles(grid)[0]!.getAttribute('tabindex')).toBe('-1')
+    expect(
+      handles(grid).every((h) => h.getAttribute('tabindex') === '-1'),
+      'grid 形态手柄全部 -1',
+    ).toBe(true)
+  })
+
+  it('roving ↑/↓：手柄间移焦（未进入模式不派发重排、不进模式），首末行夹取不环绕', () => {
+    const el = mount({ 'row-draggable': '' })
+    const events: unknown[] = []
+    el.addEventListener('oas-row-reorder', (e: Event) => events.push((e as CustomEvent).detail))
+    const hs = handles(el)
+    hs[0]!.focus()
+    pressActive(el, 'ArrowDown')
+    expect(shadow(el).activeElement).toBe(hs[1])
+    expect(hs[1]!.hasAttribute('data-kb-reorder'), '移焦不进入重排模式').toBe(false)
+    expect(events, '移焦不派发重排').toEqual([])
+    expect(handles(el).map((h) => h.getAttribute('tabindex'))).toEqual(['-1', '0', '-1', '-1', '-1', '-1'])
+    // ↑ 回移
+    pressActive(el, 'ArrowUp')
+    expect(shadow(el).activeElement).toBe(hs[0])
+    // 首行 ↑ 夹取不动（不环绕）
+    pressActive(el, 'ArrowUp')
+    expect(shadow(el).activeElement).toBe(hs[0])
+    // 末行 ↓ 夹取不动
+    hs[5]!.focus()
+    pressActive(el, 'ArrowDown')
+    expect(shadow(el).activeElement).toBe(hs[5])
+    expect(events).toEqual([])
+  })
+
+  it('roving 停靠点上 Enter 契约不变：↑/↓ 移焦到目标行后 Enter 进入重排模式', () => {
+    const el = mount({ 'row-draggable': '' })
+    const hs = handles(el)
+    hs[0]!.focus()
+    pressActive(el, 'ArrowDown')
+    pressActive(el, 'ArrowDown')
+    expect(shadow(el).activeElement).toBe(hs[2])
+    pressActive(el, 'Enter')
+    expect(hs[2]!.hasAttribute('data-kb-reorder'), '任意停靠点上进模式契约不变').toBe(true)
   })
 
   it('Enter 进入重排模式（data-kb-reorder 标记 + aria-label 切换为模式指引），再按 Enter 结束', () => {
@@ -689,5 +733,80 @@ describe('OASTable 行拖拽键盘重排模式（手柄聚焦 + Enter 进入 + �
     el.setAttribute('data', JSON.stringify(rows))
     await settleFrames(14)
     expect(shadow(el).querySelector('.row-drag-handle[data-kb-reorder]'), '归还放弃后会话标记全部清除').toBeNull()
+  })
+})
+
+// ==================== 列设置：宿主 columns 含引号/反斜杠 key（守卫补交付） ====================
+//
+// b9f33b6b 已把列头定位全部改为 data-key 属性比对（thByKey，querySelectorAll+find 仓库
+// 惯例）；本组用例补交付其声称的「守卫断言防回潮」——旧实现把 key 拼进 CSS 属性选择器
+// （`th[data-key="${key}"]`），key 含 `"` / `\` 时抛 SyntaxError。属性比对路径必须无抛错
+// 且落点/写回正确；拖拽与列宽 pointer 两条路径都锁。
+describe('OASTable 列设置：特殊字符 key 走属性比对（不抛选择器异常）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('thead 列拖拽（dragstart/dragover/drop）不抛错：drop 标记与重排派发按属性比对落位', () => {
+    const key = 'a"b\\c' // 字面值 a"b\c：旧拼接选择器的崩溃输入
+    const el = mount({
+      columns: JSON.stringify([
+        { key, title: '怪名' },
+        { key: 'plain', title: '普通' },
+      ]),
+      data: JSON.stringify([{ id: 1, [key]: '怪', plain: '普' }]),
+      'row-key': 'id',
+    })
+    const thOf = (k: string): HTMLElement =>
+      [...shadow(el).querySelectorAll<HTMLElement>('thead th[data-key]')].find(
+        (th) => th.getAttribute('data-key') === k,
+      )!
+    const weird = thOf(key)
+    const plain = thOf('plain')
+    expect(weird).toBeInstanceOf(HTMLTableCellElement)
+    // 拖「普通」列到「怪名」列上半区（happy-dom 矩形全 0 → 负 clientX = 插前）
+    expect(() => plain.dispatchEvent(dragEvent('dragstart'))).not.toThrow()
+    expect(plain.classList.contains('drag-source')).toBe(true)
+    expect(() => weird.dispatchEvent(dragEvent('dragover', { clientX: -10 }))).not.toThrow()
+    expect(weird.classList.contains('drop-before')).toBe(true)
+    // dragend 清全部标记（在 drop 前验证，节点尚在文档中）
+    shadow(el).querySelector('thead')!.dispatchEvent(dragEvent('dragend'))
+    expect(weird.classList.contains('drop-before')).toBe(false)
+    expect(plain.classList.contains('drag-source')).toBe(false)
+    // drop：写回派发 oas-column-order，怪名 key 原样参与重排（选择器不崩、值不损）
+    let detail: { keys: string[] } | null = null
+    el.addEventListener('oas-column-order', (e: Event) => (detail = (e as CustomEvent).detail))
+    expect(() => plain.dispatchEvent(dragEvent('dragstart'))).not.toThrow()
+    expect(() => weird.dispatchEvent(dragEvent('dragover', { clientX: -10 }))).not.toThrow()
+    expect(() => weird.dispatchEvent(dragEvent('drop'))).not.toThrow()
+    expect(detail!.keys, '重排结果含原样怪名 key').toEqual(['plain', key])
+  })
+
+  it('列宽 pointer 拖拽路径不抛错：写回 oas-column-resize 原样携带怪名 key', () => {
+    const key = 'x"y\\z' // 字面值 x"y\z
+    const el = mount({
+      columns: JSON.stringify([{ key, title: '怪名' }]),
+      data: JSON.stringify([{ id: 1, [key]: 1 }]),
+      'row-key': 'id',
+    })
+    const th = [...shadow(el).querySelectorAll<HTMLElement>('thead th[data-key]')][0]!
+    const details: Array<{ key: string; width: number }> = []
+    el.addEventListener('oas-column-resize', (e: Event) => details.push((e as CustomEvent).detail))
+    // happy-dom 矩形全 0：热区命中条件 clientX ∈ [right-8, right] = [-8, 0]
+    const pe = (type: string, clientX: number): PointerEvent =>
+      new PointerEvent(type, { bubbles: true, composed: true, pointerId: 1, clientX })
+    expect(() => th.dispatchEvent(pe('pointerdown', 0))).not.toThrow()
+    expect(() => th.dispatchEvent(pe('pointermove', 8))).not.toThrow()
+    // move 写宽走 thByKey（min 40px）；happy-dom 无排版测量，起始宽度 0 → 夹到 40
+    expect(th.style.width, 'pointermove 经属性比对命中怪名列并写宽').toBe('40px')
+    expect(() => th.dispatchEvent(pe('pointerup', 8))).not.toThrow()
+    expect(details, 'oas-column-resize 原样携带含引号/反斜杠的 key').toEqual([{ key, width: 40 }])
+    expect(el.hasAttribute('data-col-resizing'), '结束后 resizing 标记清除').toBe(false)
   })
 })

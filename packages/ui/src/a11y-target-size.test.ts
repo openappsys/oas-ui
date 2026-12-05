@@ -319,13 +319,17 @@ describe('WCAG 2.5.8 目标尺寸修复（盒模型档，非 ::before）', () =>
 })
 
 describe('WCAG 2.4.11 焦点不被遮挡（table 吸顶表头）', () => {
-  it('oas-table：滚动容器按表头实测高度写 scroll-padding-block-start（键盘导航滚入行时预留表头）', async () => {
+  /** 挂一张最小表并把 thead 高度 stub 成 40px（happy-dom 无排版测量），再触发一次重渲染 */
+  async function mountWithStubbedHead(): Promise<HTMLElement & { shadowRoot: ShadowRoot }> {
     const { OASTable } = await import('./data/table/index.js')
-    const css = src('data/table/oas-table.ts')
-    // 机制存在性：吸顶同步函数内写 scroll-padding（源码级守卫，防误删）
-    expect(css).toContain('scrollPaddingBlockStart')
-    // 行为：stub 表头高度后重渲染，滚动容器应带表头高度的 scroll-padding
     const el = document.createElement('oas-table') as unknown as HTMLElement & { shadowRoot: ShadowRoot }
+    el.setAttribute(
+      'columns',
+      JSON.stringify([
+        { key: 'name', title: '姓名' },
+        { key: 'age', title: '年龄' },
+      ]),
+    )
     el.setAttribute(
       'data',
       JSON.stringify([
@@ -345,7 +349,68 @@ describe('WCAG 2.4.11 焦点不被遮挡（table 吸顶表头）', () => {
         { name: '李四', age: 25 },
       ]),
     )
+    return el
+  }
+
+  it('oas-table：滚动容器按表头实测高度写 --oas-table-sticky-scroll-pad（键盘导航滚入行时预留表头）', async () => {
+    const css = src('data/table/oas-table.ts')
+    // 机制存在性：吸顶同步函数内写自定义属性（源码级守卫，防误删）
+    expect(css).toContain('--oas-table-sticky-scroll-pad')
+    // shade CSS 消费变量（缺省 0）——内联 scroll-padding 通道已废弃（内联会盖宿主 ::part 覆盖）
+    expectRule(
+      src('data/table/style/base.ts'),
+      '.table-scroll {',
+      ['scroll-padding-block-start: var(--oas-table-sticky-scroll-pad, 0px)'],
+      'table-scroll-pad',
+    )
+    // 行为：stub 表头高度后重渲染，滚动容器应带表头高度的自定义属性
+    const el = await mountWithStubbedHead()
     const scroller = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
-    expect(scroller.style.scrollPaddingBlockStart).toBe('40px')
+    expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('40px')
+    // 内联 scroll-padding 不再写入（宿主 ::part(scroll) 覆盖通道保持可用）
+    expect(scroller.style.scrollPaddingBlockStart).toBe('')
+  })
+
+  it('show-header 关闭后清除变量（旧表头高度不残留）', async () => {
+    const el = await mountWithStubbedHead()
+    const scroller = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
+    expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('40px')
+    el.setAttribute('show-header', 'false')
+    // thead 空壳仍在但表头行不铺（无 th）→ 变量清除回缺省 0
+    expect(el.shadowRoot.querySelector('thead th')).toBeNull()
+    expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('')
+  })
+
+  it('测量为 0（无排版 / 隐藏容器）不写入 0 值', async () => {
+    const { OASTable } = await import('./data/table/index.js')
+    const el = document.createElement('oas-table') as unknown as HTMLElement & { shadowRoot: ShadowRoot }
+    el.setAttribute(
+      'columns',
+      JSON.stringify([
+        { key: 'name', title: '姓名' },
+        { key: 'age', title: '年龄' },
+      ]),
+    )
+    el.setAttribute('data', JSON.stringify([{ name: '张三', age: 30 }]))
+    el.setAttribute('row-key', 'name')
+    document.body.appendChild(el)
+    const scroller = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
+    // happy-dom offsetHeight 恒 0：不写 0（更不覆盖既有有效值），变量保持缺省
+    expect(el.shadowRoot.querySelectorAll('thead th').length).toBeGreaterThan(0)
+    expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('')
+  })
+
+  it('容器尺寸恢复后经 ResizeObserver 路径（onWrapResize）补写', async () => {
+    const el = await mountWithStubbedHead()
+    const scroller = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
+    // 模拟隐藏期间重测：高度回到 0 → 既有值不被动 0 覆盖
+    const thead = el.shadowRoot.querySelector('thead')!
+    Object.defineProperty(thead, 'offsetHeight', { configurable: true, value: 0 })
+    ;(el as unknown as { onWrapResize(): void }).onWrapResize()
+    expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('40px')
+    // 恢复可见（高度回真实值）→ ResizeObserver 触发的 onWrapResize 补写新测量值
+    Object.defineProperty(thead, 'offsetHeight', { configurable: true, value: 56 })
+    ;(el as unknown as { onWrapResize(): void }).onWrapResize()
+    expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('56px')
   })
 })

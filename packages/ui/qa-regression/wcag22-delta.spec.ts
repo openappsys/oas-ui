@@ -430,7 +430,9 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     expect(after[0]).toEqual(['age', 'name', 'city', 'position'])
   })
 
-  test('table 行重排：手柄键盘模式真实可用（Enter 进入 → ↓ 移动派发 oas-row-reorder → Esc 结束）', async ({ page }) => {
+  test('table 行重排：手柄 roving 单停靠 + 键盘模式真实可用（Tab→首手柄、↑/↓ 移焦、Enter 进入 → ↓ 移动派发 → Esc 结束）', async ({
+    page,
+  }) => {
     await page.goto('/components/table', { waitUntil: 'load' })
     await settle(page)
     await page.evaluate(() => {
@@ -458,23 +460,67 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     })
     await settle(page)
     // ⚠️ 必须 id 锚定：document.querySelector('oas-table') 命中的是页面 demo 区第一个表
+    // roving 单停靠点：初始锚点 = 首行手柄（tabindex=0），其余手柄 -1 不进 Tab 序
     const focused = await probeWithRetry(page, () =>
       page.evaluate(() => {
         const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
         const handle = h?.shadowRoot?.querySelector<HTMLElement>('.row-drag-handle')
         if (!handle) return null
-        handle.focus()
         return { tabindex: handle.tabIndex, label: handle.getAttribute('aria-label') }
       }),
     )
-    expect(focused?.tabindex, '手柄可键盘聚焦（tabindex=0）').toBe(0)
-    // Enter 进入重排模式
+    expect(focused?.tabindex, '首行手柄 roving 锚点（tabindex=0）').toBe(0)
+    const stops = await page.evaluate(() => {
+      const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
+      return [...h.shadowRoot!.querySelectorAll<HTMLElement>('.row-drag-handle')].map((x) => x.tabIndex)
+    })
+    expect(stops, 'roving 单停靠：仅首行手柄 0，其余 -1（大表 Tab 成本不随行数增长）').toEqual([0, -1, -1])
+    // 真实 Tab 穿行到唯一停靠点：滚动容器 → thead 重排钮（列头键盘通道保留）… → 首行手柄。
+    // thead 控件数随列数变化，循环按 Tab 探测（上限 8 次），首个命中的手柄必须是首行。
+    await page.evaluate(() => {
+      const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
+      h.shadowRoot!.querySelector<HTMLElement>('.table-scroll')!.focus()
+    })
+    let landed = -1
+    for (let i = 0; i < 8 && landed < 0; i++) {
+      await page.keyboard.press('Tab')
+      landed = await page.evaluate(() => {
+        const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
+        const handles = [...h.shadowRoot!.querySelectorAll<HTMLElement>('.row-drag-handle')]
+        return handles.indexOf(h.shadowRoot!.activeElement as HTMLElement)
+      })
+    }
+    expect(landed, 'Tab 到唯一手柄停靠点（首行；其余手柄 -1 不逐行穿行）').toBe(0)
+    // roving ↑/↓（未进入模式）：在手柄间移焦、停靠点跟随；不派发重排、不进模式
+    await page.keyboard.press('ArrowDown')
+    const roved = await page.evaluate(() => {
+      const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
+      const handles = [...h.shadowRoot!.querySelectorAll<HTMLElement>('.row-drag-handle')]
+      const active = h.shadowRoot!.activeElement as HTMLElement | null
+      return {
+        index: handles.indexOf(active!),
+        stops: handles.map((x) => x.tabIndex),
+        marked: active?.hasAttribute('data-kb-reorder') ?? false,
+        reorders: (window as unknown as { __rowReorders: unknown[] }).__rowReorders.length,
+      }
+    })
+    expect(roved.index, '未进模式 ↓ 在手柄间移焦（到第 2 行手柄）').toBe(1)
+    expect(roved.stops, '停靠点跟随焦点（第 2 行手柄 0，其余 -1）').toEqual([-1, 0, -1])
+    expect(roved.marked, '移焦不进入重排模式').toBe(false)
+    expect(roved.reorders, '移焦不派发 oas-row-reorder').toBe(0)
+    // ↑ 回到首行手柄 → Enter 进入重排模式（契约不变）
+    await page.keyboard.press('ArrowUp')
     await page.keyboard.press('Enter')
     const mode = await page.evaluate(() => {
       const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
-      const handle = h.shadowRoot!.querySelector<HTMLElement>('.row-drag-handle')!
-      return { marked: handle.hasAttribute('data-kb-reorder'), label: handle.getAttribute('aria-label') }
+      const el = h.shadowRoot!.activeElement as HTMLElement | null
+      return {
+        isHandle: el?.classList?.contains('row-drag-handle') ?? false,
+        marked: el?.hasAttribute('data-kb-reorder') ?? false,
+        label: el?.getAttribute('aria-label') ?? '',
+      }
     })
+    expect(mode.isHandle, 'Enter 后焦点仍在手柄').toBe(true)
     expect(mode.marked, 'Enter 进入重排模式（模式标记在场）').toBe(true)
     expect(mode.label, 'aria-label 切换为模式指引（读屏可感知）').not.toBe(focused?.label)
     // 连按 ↓×3：同步回写宿主下逐次移动（focusout-on-removal 不误清会话）+ 焦点跟随到行尾
@@ -502,13 +548,20 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
     expect(moved.rows, '宿主回写落盘：A 连移到行尾').toEqual(['B', 'C', 'A'])
     expect(moved.stillFocused, '移动后焦点保持在手柄（模式连续可用）').toBe(true)
     expect(moved.stillMarked, '会话标记随归还迁移（不残留也不丢失）').toBe(true)
-    // Esc 结束模式
+    // Esc 结束模式（焦点保持在手柄；roving 停靠点不受会话收尾影响）
     await page.keyboard.press('Escape')
     const exited = await page.evaluate(() => {
       const h = document.querySelector('#wcag22-r8 oas-table') as Element & { shadowRoot?: ShadowRoot }
-      return h.shadowRoot!.querySelector<HTMLElement>('.row-drag-handle')!.hasAttribute('data-kb-reorder')
+      const el = h.shadowRoot!.activeElement as HTMLElement | null
+      return {
+        stillHandle: el?.classList?.contains('row-drag-handle') ?? false,
+        marked: el?.hasAttribute('data-kb-reorder') ?? false,
+        stops: [...h.shadowRoot!.querySelectorAll<HTMLElement>('.row-drag-handle')].map((x) => x.tabIndex),
+      }
     })
-    expect(exited, 'Esc 结束重排模式').toBe(false)
+    expect(exited.marked, 'Esc 结束重排模式').toBe(false)
+    expect(exited.stillHandle, 'Esc 后焦点保持在手柄').toBe(true)
+    expect(exited.stops.filter((t) => t === 0).length, '会话收尾后仍为单一 Tab 停靠点').toBe(1)
   })
 
   test('table 列宽：Ctrl+←/→ 键盘步进调宽真实可用（列头控件聚焦态）', async ({ page }) => {
@@ -789,7 +842,9 @@ test.describe('Part 3 · SC 2.4.11 焦点不被遮挡（table 吸顶表头 scrol
         if (!h) return null
         const sc = h.shadowRoot!.querySelector<HTMLElement>('.table-scroll')!
         const thead = h.shadowRoot!.querySelector('thead')!
-        const pad = Number.parseFloat(sc.style.scrollPaddingBlockStart || '0')
+        // 值走 CSS 变量通道（shade CSS var() 消费，宿主 ::part 可覆盖）：读 computed
+        // 而非内联——真浏览器解析 var(--oas-table-sticky-scroll-pad) 为表头实测 px
+        const pad = Number.parseFloat(getComputedStyle(sc).scrollPaddingBlockStart || '0')
         return { pad, headerH: thead.getBoundingClientRect().height }
       }),
     )
