@@ -931,4 +931,53 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
     expect(listbox.getAttribute('aria-label'), '列名镜像触发器可访问名').toBe(trigger.getAttribute('aria-label'))
     expect(trigger.getAttribute('aria-controls')).toBe(listbox.getAttribute('id'))
   })
+
+  it('boolean 字段 title 与 switch 可访问名关联（宿主 aria-label 镜像进内部 button）', () => {
+    const el = mount(basicSchema)
+    const vip = widgetOf(el, 'vip') as HTMLElement & { shadowRoot: ShadowRoot }
+    expect(vip.tagName.toLowerCase()).toBe('oas-switch')
+    expect(vip.getAttribute('aria-label'), '字段 title 注入宿主 aria-label').toBe('会员')
+    const button = vip.shadowRoot.querySelector<HTMLElement>('button[role="switch"]')!
+    expect(button.getAttribute('aria-label'), '跨 shadow 镜像后内部 button 承载可访问名（真实 AX 名通道）').toBe('会员')
+  })
+
+  it('array-table 行内 boolean 字段 title 同样关联 switch 可访问名', () => {
+    const el = mount(
+      {
+        type: 'object',
+        properties: {
+          users: {
+            type: 'array',
+            title: '成员',
+            items: {
+              type: 'object',
+              properties: {
+                nick: { type: 'string', title: '昵称' },
+                vip: { type: 'boolean', title: 'VIP' },
+              },
+            },
+          },
+        },
+      },
+      { uiSchema: { users: { widget: 'array-table' } }, initialValues: { users: [{ nick: 'A', vip: true }] } },
+    )
+    const vip = widgetOf(el, 'users.0.vip') as HTMLElement & { shadowRoot: ShadowRoot }
+    expect(vip, '表格行内字段按全名可查').not.toBeNull()
+    expect(vip.tagName.toLowerCase()).toBe('oas-switch')
+    expect(vip.getAttribute('aria-label'), '列头承载视觉标签，单元格 switch 名走 title 注入').toBe('VIP')
+    const button = vip.shadowRoot.querySelector<HTMLElement>('button[role="switch"]')!
+    expect(button.getAttribute('aria-label'), '内部 button 镜像成立').toBe('VIP')
+  })
+
+  it('无 title 的 boolean 字段：switch 可访问名回落字段键（与 form-item 可见标签同源）', () => {
+    const el = mount({
+      type: 'object',
+      properties: { flag: { type: 'boolean' } },
+    })
+    const flag = widgetOf(el, 'flag') as HTMLElement & { shadowRoot: ShadowRoot }
+    expect(flag.tagName.toLowerCase()).toBe('oas-switch')
+    const item = flag.closest('oas-form-item')!
+    expect(item.getAttribute('label'), '编译层 label 缺省回落字段键').toBe('flag')
+    expect(flag.getAttribute('aria-label'), '可访问名与可见标签同源（Label in Name）').toBe('flag')
+  })
 })

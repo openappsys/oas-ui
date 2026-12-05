@@ -633,6 +633,15 @@ export class OASSchemaForm extends OASElement {
       widget.setAttribute('data-suppress-empty', '')
     }
     for (const [key, value] of Object.entries(node.widget.props)) widget.setAttribute(key, value)
+    // switch 无自带可见标签机制（ext-label 由 label 属性驱动，schema-form 不传）：字段 label（title
+    // 优先、缺省回落字段键，见编译层 labelOf）经宿主 aria-label 镜像通道成为控件可访问名
+    // （oas-switch update → syncCrossRootAccessibleName 写进内部 button）。普通形态 label 文本在
+    // form-item shadow 内、跨 shadow 无原生关联；表格形态单元格无标签（列头只承载视觉）——两形态
+    // 都靠这条通道在 AX 树中成组播报，且可访问名与 form-item 可见标签同源（Label in Name）。非空
+    // 守卫仅防御未来 label 推导出现空值（空 aria-label 是「显式空名」，比无名字更劣化 AX 语义）。
+    if (node.widget.tag === 'oas-switch' && node.label !== '') {
+      widget.setAttribute('aria-label', node.label)
+    }
     item.appendChild(widget)
     return item
   }

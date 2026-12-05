@@ -40,15 +40,9 @@ const INTERACTIVE_ROLE =
 const BASELINE_FILE = resolve(import.meta.dirname, 'ax-snapshot-nameless.json')
 const HAS_BASELINE = existsSync(BASELINE_FILE)
 
-/** 明确豁免：合法无名的交互角色（逐条带理由，防陈旧豁免靠复核清理） */
-const NAMELESS_ALLOW: { page: RegExp; role: string; reason: string }[] = [
-  {
-    page: /schema-form\.html$/,
-    role: 'switch',
-    reason:
-      'schema-form boolean 字段 title 渲染为独立文本未与开关关联——组件级改进登记下批（demands T44），基线如实保留',
-  },
-]
+/** 明确豁免：合法无名的交互角色（逐条带理由，防陈旧豁免靠复核清理）。当前为空——
+ * schema-form boolean 字段标题关联已由 T44 修复（aria-label 注入），首条豁免（2 处）随之移除 */
+const NAMELESS_ALLOW: { page: RegExp; role: string; reason: string }[] = []
 
 /** 等组件升级：DCL 时自定义元素尚未注册（bundle 晚于解析），未升级就快照会得到失真 AX 树 */
 async function waitForUpgrade(p: Page, scopeSel: string): Promise<void> {
