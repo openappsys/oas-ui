@@ -8,7 +8,7 @@ OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素
 
 ## 核心规则
 
-::: danger 不要在服务端渲染期间执行组件库的副作用导入
+::: danger 不要在服务端渲染期间导入组件库入口
 组件库入口 `@oas-ui/ui` 会调用 `customElements.define` 与 DOM API，在 Node（无 DOM）环境下会抛错（如 `HTMLElement is not defined`）。
 :::
 
@@ -375,7 +375,7 @@ export default function SsrDemoPage() {
 }
 ```
 
-客户端注册引导：`<OasRegistry>`（"use client"，副作用 `import '@oas-ui/ui'` 完成全局注册）——整个应用的 `oas-*` 元素 upgrade 后由组件接管交互。**Next 16 请先看下方警告**（服务端求值限制与临时 `useEffect` 写法）：
+客户端注册引导：`<OasRegistry>`（"use client"，以仅用于注册的 `import '@oas-ui/ui'` 完成全局注册）——整个应用的 `oas-*` 元素 upgrade 后由组件接管交互。**Next 16 请先看下方警告**（服务端求值限制与临时 `useEffect` 写法）：
 
 ```tsx
 // app/layout.tsx
