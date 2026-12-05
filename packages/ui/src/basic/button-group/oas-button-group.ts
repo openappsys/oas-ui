@@ -312,7 +312,7 @@ export class OASButtonGroup extends OASElement {
     const btn = e.target as OASButton
     if (!this.contains(btn) || !btn.hasAttribute('value')) return
     // 嵌套组内的按钮由嵌套组自行处理（嵌套组作为整体一项，外层不透传选值）
-    if (btn.closest('oas-button-group') !== this) return
+    if ((btn.closest('oas-button-group') as Element | null) !== this) return
     if (this.hasAttr('disabled')) return
     const val = btn.getAttribute('value') ?? ''
     const current = this.selectedValues

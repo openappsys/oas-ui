@@ -148,9 +148,9 @@ test('toggle-group disabled 项：aria-disabled + tabindex -1 + 点击不选中�
     const el = [...document.querySelectorAll('oas-toggle-group')].find((g) =>
       (g.getAttribute('items') ?? '').includes('"disabled":true'),
     )!
-    ;(el as HTMLElement & { __log?: TgLog[] }).__log = []
+    ;(el as unknown as { __log?: TgLog[] }).__log = []
     el.addEventListener('oas-change', (e) =>
-      (el as HTMLElement & { __log: TgLog[] }).__log.push({ type: 'oas-change', detail: (e as CustomEvent).detail }),
+      (el as unknown as { __log: TgLog[] }).__log.push({ type: 'oas-change', detail: (e as CustomEvent).detail }),
     )
     const btns = [...el.shadowRoot!.querySelectorAll('[part="item"]')]
     return {

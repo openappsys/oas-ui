@@ -10,12 +10,14 @@
  *    members/cssProperties——type 一律 `{ text }` 包装；events 恒 `CustomEvent`（manifest
  *    detail 进 description）；cssVars 映射为标准 cssProperties（不拼 description、不发明
  *    私有字段）；exports 每类一对（custom-element-definition + js）。
- * 2. packages/ui/dist/types/tag-names.d.ts —— 全量 HTMLElementTagNameMap 增强
- *    （class 直引；const-only 导出用 InstanceType<typeof …>；import 路径按 manifest
+ * 2. packages/ui/tag-names.d.ts —— 全量 HTMLElementTagNameMap 增强（**opt-in 独立入口**：
+ *    class 直引；const-only 导出用 InstanceType<typeof …>；import 路径按 manifest
  *    sourceFile 的 src/ 后相对路径映射到 dist/types 镜像布局，错位时以 dist/types 实体自愈）。
- * 3. packages/ui/dist/types/index.d.ts —— 首行插入
- *    `/// <reference path="./tag-names.d.ts" />`（幂等；三斜线指令置于末尾会被 tsc
- *    当普通注释忽略——探针实证，必须置顶才生效）。
+ *    不默认并入 types/index.d.ts 自动链——全局 tag 映射与 monorepo src/dist 双声明、
+ *    用户侧其他 WC 库的全局增强存在冲突面（本仓实测：组件自查询 closest('oas-icon')
+ *    在 src/dist 双声明下 reduced to never）；消费方在自己的 d.ts 写一行
+ *    `/// <reference types="@oas-ui/ui/tag-names" />` 显式启用。
+ * 3. package.json 增加 `customElements` / `exports['./tag-names']` / files 三处接线。
  *
  * 用法：
  *   node scripts/ide/generate.mjs                 # 生成 / 覆盖（@oas-ui/ui build 末尾自动执行）
@@ -37,7 +39,6 @@ const REPO_ROOT = path.resolve(HERE, '..', '..')
 const DEFAULT_MANIFEST_DIR = path.join(REPO_ROOT, 'docs', 'api-manifest')
 const DEFAULT_DIST_DIR = path.join(REPO_ROOT, 'packages', 'ui', 'dist')
 
-const REFERENCE_LINE = '/// <reference path="./tag-names.d.ts" />'
 const BUILD_HINT = '先跑 pnpm --filter @oas-ui/ui build 产出 dist/types'
 
 /** manifest sourceFile → CEM module path（packages/ui/src/x/y.ts → ./dist/x/y.js，包根相对） */
@@ -250,53 +251,39 @@ export function buildTagNames(index, loadManifest, typesDir) {
   ].join('\n')
 }
 
-/**
- * index.d.ts 接入 tag-names 引用（幂等）。
- * 三斜线引用指令必须是文件顶部的第一个语句（置于末尾会被 tsc 当普通注释忽略，
- * 全局增强不生效——探针实证过），故插入到首行而非「末尾追加」；文件带 BOM 时插到 BOM 之后。
- */
-export function insertReference(content) {
-  if (content.includes(REFERENCE_LINE)) return content
-  if (content.startsWith('\uFEFF')) return `\uFEFF${REFERENCE_LINE}\n${content.slice(1)}`
-  return `${REFERENCE_LINE}\n${content}`
-}
-
-/** 读 manifest 目录 + 当前 index.d.ts 内容 + dist/types 校验目录 → 三产物内容（确定性） */
-export function computeArtifacts({ manifestDir, currentIndexDts, typesDir }) {
+/** 读 manifest 目录 + dist/types 校验目录 → 两产物内容（确定性） */
+export function computeArtifacts({ manifestDir, distDir }) {
   const index = JSON.parse(fs.readFileSync(path.join(manifestDir, 'index.json'), 'utf8'))
   const loadManifest = (tag) => JSON.parse(fs.readFileSync(path.join(manifestDir, `${tag}.json`), 'utf8'))
-  const cem = buildCem(index, loadManifest, typesDir)
+  const cem = buildCem(index, loadManifest, path.join(distDir, 'types'))
   return {
     // 清单落包根（package.json customElements 字段指向 ./custom-elements.json）
     'custom-elements.json': `${JSON.stringify(cem, null, 2)}\n`,
-    'types/tag-names.d.ts': buildTagNames(index, loadManifest, typesDir),
-    'types/index.d.ts': insertReference(currentIndexDts),
+    // 类型增强为 opt-in 独立入口（不并入 types/index.d.ts 自动链）：全局 tag 映射与
+    // monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面——显式一行引用
+    // 才生效，是 WC 生态通行做法（主流库亦不默认全局增强）。
+    'tag-names.d.ts': buildTagNames(index, loadManifest, path.join(distDir, 'types')),
   }
 }
 
-/** 三产物的落盘路径（CEM 在包根，两件类型在 dist/types） */
+/** 三产物的落盘路径（CEM 与 opt-in 类型增强在包根/固定名，不写入自动类型链） */
 function artifactPaths(distDir) {
   const packageRoot = path.resolve(distDir, '..')
   return [
     { rel: 'custom-elements.json', abs: path.join(packageRoot, 'custom-elements.json') },
-    { rel: 'types/tag-names.d.ts', abs: path.join(distDir, 'types/tag-names.d.ts') },
-    { rel: 'types/index.d.ts', abs: path.join(distDir, 'types/index.d.ts') },
+    { rel: 'tag-names.d.ts', abs: path.join(packageRoot, 'tag-names.d.ts') },
   ]
 }
 
-const readIndexDts = (distDir) => {
-  const target = path.join(distDir, 'types/index.d.ts')
-  if (!fs.existsSync(target)) return null
-  return fs.readFileSync(target, 'utf8')
-}
+const readIndexDts = () => null
 
-/** 写盘三产物（generate 模式；index.d.ts 缺失时拒绝写入——先 build 产出 types 基底） */
+/** 写盘产物（generate 模式；dist/types 缺失时拒绝写入——先 build 产出类型基底） */
 export function generateArtifacts({ manifestDir, distDir }) {
-  const currentIndexDts = readIndexDts(distDir)
-  if (currentIndexDts === null) {
-    throw new Error(`[ide:generate] ${path.join(distDir, 'types/index.d.ts')} 不存在——${BUILD_HINT}`)
+  const typesDir = path.join(distDir, 'types')
+  if (!fs.existsSync(typesDir)) {
+    throw new Error(`[ide:generate] ${typesDir} 不存在——${BUILD_HINT}`)
   }
-  const artifacts = computeArtifacts({ manifestDir, currentIndexDts, typesDir: path.join(distDir, 'types') })
+  const artifacts = computeArtifacts({ manifestDir, distDir })
   for (const { rel, abs } of artifactPaths(distDir)) {
     fs.mkdirSync(path.dirname(abs), { recursive: true })
     fs.writeFileSync(abs, artifacts[rel])
@@ -306,19 +293,10 @@ export function generateArtifacts({ manifestDir, distDir }) {
 
 /** 内存重算 vs 磁盘逐字节比对 → { ok, drift: [路径] }（--check 模式核心；产物缺失 = 漂移，一次性列全） */
 export function checkArtifacts({ manifestDir, distDir }) {
-  const currentIndexDts = readIndexDts(distDir)
+  const typesDir = path.join(distDir, 'types')
   const drift = []
-  const artifacts = computeArtifacts({
-    manifestDir,
-    // index.d.ts 缺失时跳过该项期望计算，但继续比对另外两个产物（一次性列全漂移面）
-    currentIndexDts: currentIndexDts ?? '',
-    typesDir: path.join(distDir, 'types'),
-  })
+  const artifacts = computeArtifacts({ manifestDir, distDir })
   for (const { rel, abs } of artifactPaths(distDir)) {
-    if (rel === 'types/index.d.ts' && currentIndexDts === null) {
-      drift.push(rel)
-      continue
-    }
     const actual = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null
     if (actual !== artifacts[rel]) drift.push(rel)
   }
@@ -360,7 +338,7 @@ function main() {
       )
       process.exit(1)
     }
-    console.log('[ide:generate] IDE 产物校验通过（custom-elements.json / tag-names.d.ts / index.d.ts 引用）')
+    console.log('[ide:generate] IDE 产物校验通过（custom-elements.json / tag-names.d.ts）')
     return
   }
   const artifacts = generateArtifacts(args)
