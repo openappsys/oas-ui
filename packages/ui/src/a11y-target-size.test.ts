@@ -396,7 +396,7 @@ describe('WCAG 2.4.11 焦点不被遮挡（table 吸顶表头）', () => {
     document.body.appendChild(el)
     const scroller = el.shadowRoot.querySelector<HTMLElement>('.table-scroll')!
     // happy-dom offsetHeight 恒 0：不写 0（更不覆盖既有有效值），变量保持缺省
-    expect(el.shadowRoot.querySelectorAll('thead th').length).toBeGreaterThan(0)
+    expect(el.shadowRoot.querySelectorAll('thead th').length).toBe(2)
     expect(scroller.style.getPropertyValue('--oas-table-sticky-scroll-pad')).toBe('')
   })
 
