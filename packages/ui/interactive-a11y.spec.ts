@@ -525,8 +525,8 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
         await p.emulateMedia({ reducedMotion: 'reduce' })
         const name = basename(page)
         if (name === 'table.html') test.setTimeout(240_000)
-        // calendar 交互重（月/年切换重建大网格），并行负载下默认 60s 不够（实测 6 worker 假超时、单跑 1.3min 绿）
-        if (name === 'calendar.html') test.setTimeout(480_000)
+        // calendar 交互重（月切换重建大网格）、date-picker 打开态面板逐 demo axe（并行负载下 date-picker 实测 >240s）
+        if (name === 'calendar.html' || name === 'date-picker.html') test.setTimeout(480_000)
         // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
         if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(360_000)
         // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s

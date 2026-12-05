@@ -459,12 +459,16 @@ onMounted(async () => {
       visible.appendChild(aRow)
       seqV++
     }
+    let touched = false
     visible.addEventListener('oas-visible-change', (e) => {
       const d = e.detail
+      touched = true
       if (visibleOut)
         visibleOut.textContent = `oas-visible-change → visible: ${d.visibleMessageIds.join(', ') || '(none)'}; current anchor: ${d.currentAnchorId ?? '(none)'}`
     })
     requestAnimationFrame(() => {
+      // Once event feedback is written, the initial snapshot must not overwrite it: delayed frames on loaded runners can execute rAF after the event
+      if (touched || !visibleOut) return
       const ids = visible.visibleMessageIds ?? []
       if (visibleOut)
         visibleOut.textContent = `Visible: ${ids.join(', ') || '(none)'}; current anchor: ${visible.currentAnchorId ?? '(none)'}`
