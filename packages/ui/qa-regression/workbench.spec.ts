@@ -494,7 +494,9 @@ test('inspector-row striped/align-top：斑马底可见（背景非透明且异�
   })
   expect(probe.stripedBg, 'striped 行有背景色（非 transparent）').not.toBe('rgba(0, 0, 0, 0)')
   expect(probe.stripedBg, 'striped 与普通行底色不同（用户可见）').not.toBe(probe.plainBg)
-  expect(probe.alignTop, 'align-top 行 align-items 顶对齐').toBe('flex-start')
+  expect(probe.alignTop, 'align-top 行 align-items 顶对齐（flex-start / Chromium 159 起 flow-start）').toMatch(
+    /^(flex|flow)-start$/,
+  )
 })
 
 test('action-bar 任务进度井：取消派发 oas-cancel、进度受控推进、100% 保留完成态', async ({ page }) => {

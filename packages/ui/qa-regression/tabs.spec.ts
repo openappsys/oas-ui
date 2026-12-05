@@ -18,7 +18,7 @@ test('tabs tab-position=right：tab 内容右对齐（justify-content: flex-end�
     }
   })
   expect(r.hostRightClass).toBe(true)
-  expect(r.justifyContent).toBe('flex-end')
+  expect(r.justifyContent, '末端对齐（Chromium 159 起序列化为 flow-end）').toMatch(/^(flex|flow)-end$/)
 })
 
 test('tabs 动态增删：+ 新增默认标签（locale 文案、选中、roving tabindex），× 关闭可见反馈', async ({ page }) => {

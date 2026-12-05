@@ -24,7 +24,8 @@ test('flex 属性落点：justify/align 简写映射、wrap、vertical、gap 全
   })
   expect(r.between, 'justify="between" 简写 → space-between').toBe('space-between')
   expect(r.evenly, 'justify="evenly" 简写 → space-evenly').toBe('space-evenly')
-  expect(r.alignEnd, 'align="end" → flex-end').toBe('flex-end')
+  // Chromium 159 起 flex 容器对齐值的计算序列化由 flex-* 变为 flow-*（Box Alignment 序列化）
+  expect(r.alignEnd, 'align="end" → 末端对齐（flex-end / flow-end）').toMatch(/^(flex|flow)-end$/)
   expect(r.vertical, 'vertical 布尔 → column').toBe('column')
   expect(r.wrapped, 'wrap 布尔 → flex-wrap: wrap').toBe('wrap')
   expect(r.gap, 'gap="12px" → 12px 间距').toBe('12px')
