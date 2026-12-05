@@ -3616,6 +3616,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `--oas-table-cell-padding-block` | `var(--oas-space-3)` |
 | `--oas-table-cell-padding-inline` | `var(--oas-space-4)` |
 | `--oas-table-font-size` | `var(--oas-font-size-md)` |
+| `--oas-table-sticky-scroll-pad` | `0px` |
 | `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
 | `--oas-tooltip-color` | `var(--oas-color-bg)` |
 
