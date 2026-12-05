@@ -6,6 +6,7 @@
 - **fix(table)：吸顶表头 scroll-padding 改走 CSS 变量通道（`--oas-table-sticky-scroll-pad`）**：宿主 `::part(scroll)` 覆盖可生效（此前内联样式压制）；容器隐藏期间测量 0 不写入、尺寸恢复后经 ResizeObserver 路径重测补写（SC 2.4.11 隐藏-显示循环后焦点预留不再静默失效）；show-header 关闭判定修正为「无表头行」（thead 空壳恒在，原判定不可达）
 - **feat(table)：行拖拽手柄改 roving Tab 停靠**：非 grid 形态单一 Tab 停靠点（初始首行、焦点跟随、其余 `-1`）+ ↑/↓ 在手柄间移焦（首末夹取不环绕、焦点行随移焦滚入视口）；Enter/Space 进重排模式契约不变；grid-navigation 形态维持 `-1` + Alt+↑/↓——大表键盘穿行成本 O(n)→O(1)
 - **test(table)：补 column-settings data-key 属性比对守卫单测**：宿主 columns 含引号/反斜杠 key 时列拖拽与列宽 pointer 路径不抛选择器异常、写回原样无损（此前提及该守卫的提交信息补交付）；顺带修复 a11y 测试 table 夹具未设 columns 的退化态
+- **test(e2e)：满载时序竞态条件等待修复（目标命中区族 + image-cropper 键盘探针，CI shard 实挂）**：wcag22-delta 命中区族探测前先 `waitDefined` 等宿主组件注册（15s 预算，把满载下模块脚本晚载的主要时延变成确定性等待），调用点对就绪哨兵（`host/target not found` / `target not visible`）做 3 次条件重试（`settle` 间隔）；**语义修正**：重试只认就绪哨兵（原实现键在 `!r.ok` 上，真实命中区测量缺口也会被重试）——`9/9`/`2/9` 等真实采样结果立即返回不重试、判定标准零放宽，耗尽仍按失败处理；image-cropper 方向键用例同款三层加固：`waitDefined` 注册等待 + 实例就绪确定性等待（宿主已升级 + 裁剪框 `[tabindex="0"]` 存在且可见）前置，`find` 落空返回 `null` 走 `probeWithRetry` 兜底渲染时序，键击真实失败照常即败
 
 ### 新增
 

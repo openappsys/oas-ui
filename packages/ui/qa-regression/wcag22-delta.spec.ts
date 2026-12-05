@@ -133,15 +133,9 @@ async function checkTarget(page: Page, args: { host: string; target: string; pag
   await page.goto(args.page, { waitUntil: 'load' })
   // 组件渲染 settle（shadow root 建立 + 首帧布局）
   await settle(page)
-  let r = await page.evaluate(FIND_VISIBLE_HOST, args)
-  // 「host/target not found / target not visible」= 页面尚未 settle（高并发下自定义元素脚本
-  // 晚于固定等待执行，Firefox/WebKit 全并行实测偶发），与「缺口」语义无关——补等待重试，
-  // 断言标准不放宽（重试后仍不 ok 即按失败处理）
-  for (let i = 0; i < 3 && !r.ok; i++) {
-    await settle(page)
-    r = await page.evaluate(FIND_VISIBLE_HOST, args)
-  }
-  return r
+  // 单次探测；就绪哨兵（'host/target not found' / 'target not visible' = 页面尚未 settle，
+  // 与「缺口」语义无关）的重试在唯一调用点按哨兵判定做——真实测量结果不重试（见 cases 循环处注释）
+  return page.evaluate(FIND_VISIBLE_HOST, args)
 }
 
 test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
@@ -280,12 +274,39 @@ test.describe('Part 1 · SC 2.5.8 修复后目标命中区 ≥24×24', () => {
   ]
   for (const c of cases) {
     test(c.name, async ({ page }) => {
-      const r = await checkTarget(page, {
-        host: c.host,
-        target: c.target,
-        page: c.path,
-        synth: c.synth,
-      })
+      // 就绪哨兵重试（参照 probeWithRetry 风格，共 3 次、就绪等待 + settle 间隔）：满载下页面 demo
+      // chunk/自定义元素升级晚于探针执行，'host/target not found' / 'target not visible' =
+      // 页面尚未 settle 的就绪哨兵，与「缺口」语义无关——仅哨兵重试；其余 why（'9/9 …'、
+      // '2/9 …'）是真实测量结果，立即返回不重试。判定不放宽：耗尽仍是哨兵就把该值送进
+      // 断言按失败处理。重试会重复挂载 synth holder（每次新建独立 holder，采样在各自
+      // holder 内进行），对采样无影响。
+      const probe = (): Promise<HitCheckResult> =>
+        checkTarget(page, { host: c.host, target: c.target, page: c.path, synth: c.synth })
+      const isNotReady = (why: string): boolean => why === 'host/target not found' || why === 'target not visible'
+      let r = await probe()
+      for (let i = 1; i < 3 && isNotReady(r.why); i++) {
+        // 确定性等待就绪（15s 预算、250ms 轮询、就绪即提前解除）：满载下主要时延是 VitePress
+        // 异步 demo chunk 晚载——DOM 中尚无组件实例或目标不可见（注册随入口包早至，等注册
+        // 无用）；synth 用例免等待（探针自带合成挂载）。等待与复测都在同一文档上进行、不再
+        // goto：重导航会取消在途 chunk、从零重排队，满载下反而加剧饥饿
+        await page
+          .waitForFunction(
+            (a: { host: string; target: string; synth?: string }) => {
+              if (a.synth) return true
+              const el = document.querySelector(a.host)?.shadowRoot?.querySelector(a.target)
+              if (!el) return false
+              const r = el.getBoundingClientRect()
+              return r.width > 0 && r.height > 0
+            },
+            { host: c.host, target: c.target, synth: c.synth },
+            { polling: 250, timeout: 15000 },
+          )
+          .catch(() => {})
+        // 就绪后同文档复测一次（不再 goto）；复测得到的即真实测量结果，若仍是哨兵则进下一轮，
+        // 耗尽后把哨兵值送进断言按失败处理（判定不放宽）
+        await settle(page)
+        r = await page.evaluate(FIND_VISIBLE_HOST, { host: c.host, target: c.target, synth: c.synth })
+      }
       expect(r.why, `visual ${r.size ?? '?'}`).toBe('9/9 sample points hit target')
     })
   }
@@ -782,38 +803,66 @@ test.describe('Part 2 · SC 2.5.7 拖拽替代（键盘/单指针路径真实可
   test('image-cropper：方向键移动裁剪框（裁剪拖拽的替代通道）', async ({ page }) => {
     await page.goto('/components/image-cropper', { waitUntil: 'load' })
     await settle(page)
-    const r = await page.evaluate(() => {
-      const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
-        if (depth > 12) return null
-        for (const h of [...root.querySelectorAll('oas-image-cropper')] as HTMLElement[]) {
-          if (h.shadowRoot?.querySelector('[tabindex="0"]')) return h
-        }
-        for (const el of root.querySelectorAll('*')) {
-          if (el.shadowRoot) {
-            const hit = find(el.shadowRoot, depth + 1)
-            if (hit) return hit
-          }
-        }
-        return null
-      }
-      const h = find(document, 0)
-      if (!h) return null
-      const frame = h.shadowRoot!.querySelector<HTMLElement>('[tabindex="0"]')!
-      frame.scrollIntoView({ block: 'center', behavior: 'instant' })
-      let fired = false
-      h.addEventListener('oas-change', () => {
-        fired = true
-      })
-      frame.focus()
-      frame.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ArrowLeft',
-          bubbles: true,
-          cancelable: true,
-        }),
+    // 注册等待先行（15s 预算，就绪即提前解除）：满载下模块脚本晚载是主要时延，
+    // 确定性等 oas-image-cropper 注册；null 哨兵重试只兜渲染时序残余
+    await waitDefined(page, 'oas-image-cropper')
+    // 实例就绪确定性等待（15s 预算、250ms 轮询、提前解除，与命中区族同机制）：满载下
+    // 主要时延是异步 demo chunk 晚载（实例未挂载），注册等待覆盖不了它；就绪谓词 =
+    // 宿主已升级 + 裁剪框（[tabindex="0"]）存在且可见。超时静默——后续 probeWithRetry
+    // 的 {fired}/null 语义照旧（判定不放宽）。
+    await page
+      .waitForFunction(
+        () => {
+          const el = document.querySelector('oas-image-cropper')
+          const frame = el?.shadowRoot?.querySelector('[tabindex="0"]')
+          if (!frame) return false
+          const r = frame.getBoundingClientRect()
+          return r.width > 0 && r.height > 0
+        },
+        undefined,
+        { polling: 250, timeout: 15000 },
       )
-      return { fired }
-    })
+      .catch(() => {})
+    // 就绪哨兵重试（复用 probeWithRetry，共 3 次、settle 间隔）：find() 返回 null = 组件
+    // 未升级/未就绪（满载下页面 demo chunk/自定义元素升级晚于探针，页面尚未 settle），
+    // 触发重试；找到组件后返回的 { fired } 是真实键击测量结果——无论 fired 真假都立即
+    // 返回不重试（真实键击失败重试无意义，且会掩盖回归）。判定不放宽：耗尽仍 null 时
+    // r 为 null，r?.fired 为 undefined，断言照常红。
+    const r = await probeWithRetry<{ fired: boolean }>(page, () =>
+      page.evaluate((): { fired: boolean } | null => {
+        const find = (root: Document | ShadowRoot, depth: number): HTMLElement | null => {
+          if (depth > 12) return null
+          for (const h of [...root.querySelectorAll('oas-image-cropper')] as HTMLElement[]) {
+            if (h.shadowRoot?.querySelector('[tabindex="0"]')) return h
+          }
+          for (const el of root.querySelectorAll('*')) {
+            if (el.shadowRoot) {
+              const hit = find(el.shadowRoot, depth + 1)
+              if (hit) return hit
+            }
+          }
+          return null
+        }
+        const h = find(document, 0)
+        // null = 就绪哨兵（组件未就绪），probeWithRetry 据此重试
+        if (!h) return null
+        const frame = h.shadowRoot!.querySelector<HTMLElement>('[tabindex="0"]')!
+        frame.scrollIntoView({ block: 'center', behavior: 'instant' })
+        let fired = false
+        h.addEventListener('oas-change', () => {
+          fired = true
+        })
+        frame.focus()
+        frame.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'ArrowLeft',
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+        return { fired }
+      }),
+    )
     expect(r?.fired, 'ArrowLeft 派发 oas-change（裁剪框位移）').toBe(true)
   })
 })
