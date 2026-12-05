@@ -318,7 +318,7 @@ test('tag-names.d.ts：map 全量 + class 直引 / const-only InstanceType 形�
   }
 })
 
-test('generateArtifacts：清单落包根 + tag-names 随包根，重复运行字节级幂等', async () => {
+test('generateArtifacts：清单落包根 + tag-names 落 dist/types，重复运行字节级幂等', async () => {
   const dir = (() => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oas-ide-gen-'))
     writeFixture(d)
@@ -329,13 +329,61 @@ test('generateArtifacts：清单落包根 + tag-names 随包根，重复运行�
     const o = optsOf(dir)
     gen.generateArtifacts(o)
     const cemPath = path.join(dir, 'packages/ui/custom-elements.json')
-    const tagNamesPath = path.join(dir, 'packages/ui/tag-names.d.ts')
+    // tag-names 落 dist/types（与生成内容的相对导入基准目录一致），包根不得残留
+    const tagNamesPath = path.join(dir, 'packages/ui/dist/types/tag-names.d.ts')
     const cem1 = fs.readFileSync(cemPath, 'utf8')
     const tags1 = fs.readFileSync(tagNamesPath, 'utf8')
     gen.generateArtifacts(o)
     assert.equal(fs.readFileSync(cemPath, 'utf8'), cem1, 'custom-elements.json 幂等')
     assert.equal(fs.readFileSync(tagNamesPath, 'utf8'), tags1, 'tag-names.d.ts 幂等')
+    assert.equal(fs.existsSync(path.join(dir, 'packages/ui/tag-names.d.ts')), false, '包根不得生成 tag-names.d.ts')
     assert.deepEqual(gen.checkArtifacts(o).drift, [])
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('导入说明符守卫：生成内容从产物目录全部可解析；缺文件 → 缺失清单非空（负向）', async () => {
+  const dir = (() => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oas-ide-gen-'))
+    writeFixture(d)
+    return d
+  })()
+  try {
+    const gen = await import('./generate.mjs')
+    const o = optsOf(dir)
+    const typesDir = path.join(dir, 'packages/ui/dist/types')
+    const artifacts = gen.computeArtifacts({ manifestDir: o.manifestDir, distDir: o.distDir })
+    const dts = artifacts['tag-names.d.ts']
+    // 正向：fixture 生成的全部 import('./x/y.js') 从 dist/types 解析到真实 .d.ts
+    assert.deepEqual(gen.unresolvedImportSpecifiers(dts, typesDir), [], '生成内容的导入必须全部可解析')
+    // 负向：构造指向缺失文件的说明符 → 列出缺失项（不抛错，交由调用方判失败）
+    const missing = gen.unresolvedImportSpecifiers("'oas-ghost': import('./nope/ghost.js').OASGhost", typesDir)
+    assert.deepEqual(missing, ['./nope/ghost.js'])
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('包根残留守卫：历史落点 tag-names.d.ts 存在 → checkArtifacts 失败并提示删除', async () => {
+  const dir = (() => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oas-ide-gen-'))
+    writeFixture(d)
+    return d
+  })()
+  try {
+    const gen = await import('./generate.mjs')
+    const o = optsOf(dir)
+    gen.generateArtifacts(o)
+    assert.equal(gen.checkArtifacts(o).ok, true)
+    // 构造历史落点残留（旧版产物路径）→ --check 必须红
+    fs.writeFileSync(path.join(dir, 'packages/ui/tag-names.d.ts'), '/** stale */\n')
+    const { ok, drift } = gen.checkArtifacts(o)
+    assert.equal(ok, false)
+    assert.ok(
+      drift.some((d) => d.includes('包根残留 tag-names.d.ts')),
+      `drift 须含包根残留提示：${drift.join(' | ')}`,
+    )
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -379,7 +427,7 @@ test('守卫：tagName 重复 → 抛错；module path 重复不可达（同 sou
   )
 })
 
-test('--check 真实 CLI：一致 exit 0，篡改（包根 CEM / tag-names）exit 1', async () => {
+test('--check 真实 CLI：一致 exit 0，篡改（包根 CEM / dist/types tag-names）exit 1，包根残留 exit 1', async () => {
   const dir = (() => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oas-ide-gen-'))
     writeFixture(d)
@@ -396,9 +444,15 @@ test('--check 真实 CLI：一致 exit 0，篡改（包根 CEM / tag-names）exi
     fs.writeFileSync(path.join(dir, 'packages/ui/custom-elements.json'), '{"schemaVersion":"2.1.0","modules":[]}')
     runCli(['node', GENERATOR, ...opts, '--check'], 1)
     runCli(['node', GENERATOR, ...opts], 0)
-    fs.appendFileSync(path.join(dir, 'packages/ui/tag-names.d.ts'), '\n// drift\n')
+    const tagNamesPath = path.join(dir, 'packages/ui/dist/types/tag-names.d.ts')
+    fs.appendFileSync(tagNamesPath, '\n// drift\n')
     runCli(['node', GENERATOR, ...opts, '--check'], 1)
     runCli(['node', GENERATOR, ...opts], 0)
+    // 包根历史落点残留 → --check 红并提示删除；删除后恢复绿
+    fs.writeFileSync(path.join(dir, 'packages/ui/tag-names.d.ts'), '/** stale */\n')
+    runCli(['node', GENERATOR, ...opts, '--check'], 1)
+    fs.rmSync(path.join(dir, 'packages/ui/tag-names.d.ts'))
+    runCli(['node', GENERATOR, ...opts, '--check'], 0)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
