@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  # 标签推送曾误触发本 workflow（标签强推重写历史后，act 对 tag push 事件的分支过滤不生效）——
+  # 各 job 以 if 守卫：仅 main 的 push 与 pull_request 运行
   push:
     branches: [main]
   pull_request:
@@ -11,6 +13,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +78,7 @@ jobs:
   # 兼容窗口：engines 声明 22.18 / 24 / 26，CI 除最新 LTS 外再跑最低支持线与上一 LTS，
   # 防「只在 26 上验证、却在 22 上用了新 API/语法」的静默漂移。不跑 e2e（成本），保留单测 + build。
   node-compat:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -92,6 +96,7 @@ jobs:
       - run: pnpm build
 
   ssr-fixtures:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     # Next / Nuxt / Astro 生产构建 fixture：独立 job，不并入 e2e 分片（fixture 不在根 workspace，
     # 需要单独 install/build；E2E 端口 4301/4302/4303 与文档站 4173 隔离）。
     runs-on: ubuntu-latest
@@ -209,6 +214,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       OAS_DOCS_ANALYTICS: 0
@@ -288,6 +294,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e-webkit:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     # Playwright WebKit 依赖 libicu74；ubuntu-26.04 尚未提供兼容包，先固定已验证的 24.04 LTS
     runs-on: ubuntu-24.04
     env:
