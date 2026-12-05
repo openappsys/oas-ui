@@ -4,6 +4,7 @@
 
 ### 新增
 
+- **a11y：schema-form boolean 字段标题关联 switch 可访问名（T44，AX 快照通道首扫实抓）**：boolean 字段（`type: boolean` → `oas-switch`）的 title 此前渲染为独立文本、未与控件关联（AX 树中开关无名，axe 静态全绿——AX 快照通道首扫实抓）——渲染层对 oas-switch 控件注入 `aria-label`（字段 title 优先、缺省回落字段键，与 form-item 可见标签同源 Label in Name），普通形态与 array-table 行内形态共用同一路径；AX 通道豁免清零、基线重跑 420 页无名交互角色 0 处- **test(ssr)：Astro SSR fixture（T45）**：`packages/ssr/fixtures/astro` 真实工程（Astro 5 + @astrojs/node standalone SSR，端口 4303）——服务端按请求调 `@oas-ui/ssr` 的 `renderToString` 输出 DSD（`set:html` 注入），客户端 polyfill → 语言包 → 组件注册水合；e2e 5 用例（冷/热混合 locale 逐 ID 语言正确且互不串扰 / 禁 JS 时 DSD 快照可见 / 水合复用 shadow root 不重建 / tool-call 交互事件恰好一次 / console 与 pageerror 零）+ 暗色 RTL 截图核对；`ci.yml` ssr-fixtures job 扩展 astro 段；实测确认 Astro 服务端与 `@oas-ui/ssr` 同进程可用（无需 nuxt 式 worker 隔离）——「框架无关 SSR」补上第三点实证
 - **a11y：AX 树快照审计通道（T42 一期，AT 消费视角）**：`pnpm test:ax`（opt-in，不占 CI 时长）——`ariaSnapshot` 读浏览器实际吐给辅助技术的 AX 树，专抓「DOM/aria 正确但映射失真」缺口（T27 同族）：① 全站约 400 页交互角色可访问名逐页 ratchet（只许降不许升）；② 10 个关键组件角色契约（table/tree/tablist/combobox 等映射必须出现）；③ 组件升级等待前置（DCL 时自定义元素未注册的失真快照规避）。首扫实抓 switch 页 demo 开关全无可访问名（axe 静态全绿、AX 树暴露）——48 个 demo（zh/en 各 24）已补 `aria-label`
 
 - **feat(table)：caption 表题通道（WCAG 1.3.1 收口）**：`caption` 属性（纯文本）与 `caption` 插槽（富内容，优先）双通道——渲染为内部 `<table>` 的 `<caption>`（结构化程序化表题，HTML-AAM 中优先于 aria-label 作为可访问名来源；`part="caption"` 可定制样式，不设置时不渲染）。运行时更新不整表重建（独立同步通道）；**修复排查中发现的 slot fallback 自驱动无限循环**：`assignedNodes({flatten:true})` 会把 slot 自身 fallback 算作 slotted，与「无 slotted 时插 fallback」互相驱动（实测 5s 内 5.5 万次调用、页面主线程卡死）——改为宿主 children 直接判定 + 快速意图短路 + 同值不写
