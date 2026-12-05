@@ -3,6 +3,9 @@
 ## [未发布]
 
 - **docs(ci)：zh/en 结构对齐门禁进 CI**：`pnpm docs:zh-en`——双语页形状三指标（##/### 标题层级序列 / DemoBlock 数 / `## API` 节表格数据行数）逐对比对，任一侧单方面增删章节/示例/API 行即红；现存漂移登记 `scripts/docs-sync/zh-en-baseline.json`（带 reason，双向锁死：未登记漂移红、修复后陈旧条目红）。自测 `pnpm docs:zh-en:test` 8 用例。首扫 211 对抓出 resource.md 真漂移（「容量日历」### 误挂「泳道成本合计」节 + 泳道成本节位置与 en 错位）已修复归零、零基线；语义等价（措辞）归抽样语义审，不在此门禁
+- **fix(table)：吸顶表头 scroll-padding 改走 CSS 变量通道（`--oas-table-sticky-scroll-pad`）**：宿主 `::part(scroll)` 覆盖可生效（此前内联样式压制）；容器隐藏期间测量 0 不写入、尺寸恢复后经 ResizeObserver 路径重测补写（SC 2.4.11 隐藏-显示循环后焦点预留不再静默失效）；show-header 关闭判定修正为「无表头行」（thead 空壳恒在，原判定不可达）
+- **feat(table)：行拖拽手柄改 roving Tab 停靠**：非 grid 形态单一 Tab 停靠点（初始首行、焦点跟随、其余 `-1`）+ ↑/↓ 在手柄间移焦（首末夹取不环绕、焦点行随移焦滚入视口）；Enter/Space 进重排模式契约不变；grid-navigation 形态维持 `-1` + Alt+↑/↓——大表键盘穿行成本 O(n)→O(1)
+- **test(table)：补 column-settings data-key 属性比对守卫单测**：宿主 columns 含引号/反斜杠 key 时列拖拽与列宽 pointer 路径不抛选择器异常、写回原样无损（此前提及该守卫的提交信息补交付）；顺带修复 a11y 测试 table 夹具未设 columns 的退化态
 ### 新增
 
 - **a11y：schema-form boolean 字段标题关联 switch 可访问名（AX 快照通道首扫实抓）**：boolean 字段（`type: boolean` → `oas-switch`）的 title 此前渲染为独立文本、未与控件关联（AX 树中开关无名，axe 静态全绿——AX 快照通道首扫实抓）——渲染层对 oas-switch 控件注入 `aria-label`（字段 title 优先、缺省回落字段键，与 form-item 可见标签同源 Label in Name），普通形态与 array-table 行内形态共用同一路径；AX 通道豁免清零、基线重跑 420 页无名交互角色 0 处

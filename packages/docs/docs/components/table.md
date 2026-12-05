@@ -2649,7 +2649,7 @@ input.addEventListener('change', async () => {
 
 `grid-navigation` 给表格 `role="grid"` 语义（表头 `columnheader`、行 `row`、单元格 `gridcell`），数据区为单停靠点 Tab 序：Tab 聚焦滚动容器，随后方向键在单元格间漫游——左右跨行换行、上下保持同列、Home/End 到行首末、Ctrl+Home/End 到网格首末格、PageUp/PageDown 按可视区（分页时为 `page-size`）翻屏。Enter/Space 激活聚焦格内的控件（行展开钮、行勾选框），可编辑单元格在编辑态把键盘让给输入框。表头控件（全选、列筛选）保留各自 Tab 停靠。配合 `row-draggable` 时，`Alt+↑/↓` 在焦点所在行上派发 `oas-row-reorder`（键盘重排，见「行拖拽排序」）。
 
-**行数较多的表建议启用本模式**：`grid-navigation` 下行拖拽手柄自动收为 `tabindex=-1`，数据区只有滚动容器一个 Tab 停靠点（不随行数增加）；键盘重排走 `Alt+↑/↓`，不再需要逐行 Tab 穿越手柄。
+**行数较多的表建议启用本模式**：数据区保持单一 Tab 停靠点——`grid-navigation` 下方向键漫游单元格，行拖拽手柄自动收为 `tabindex=-1`、键盘重排走 `Alt+↑/↓`；非 grid 形态的手柄也是 roving 单一停靠点（见「行拖拽排序」），两种形态的 Tab 成本都不随行数增加。
 
 <DemoBlock title="方向键漫游（点击表格后按方向键）">
   <div style="width: 100%">
@@ -2662,7 +2662,7 @@ input.addEventListener('change', async () => {
 
 `row-draggable` 增加拖拽手柄列；把某行手柄拖到另一行上派发 `oas-row-reorder`，detail `{ from, to, row }`（`from`/`to` 为当前可见数据行序中的索引；`to` 为移除被拖行后的插入位，宿主可 `const [moved] = rows.splice(from, 1); rows.splice(to, 0, moved)` 直接复现）。组件自身不改 `data`（受控/事件驱动，与 sortable tabs、tree 拖拽同契约）。虚拟滚动（`height`）下禁用并 dev 告警一次。
 
-键盘重排（无鼠标路径，WCAG 2.5.7 / 2.1.1）：拖拽手柄可 Tab 聚焦，按 Enter / Space 进入重排模式（手柄显色 + aria-label 切换为模式指引，读屏可感知），↑ / ↓ 逐次与相邻行交换——每次派发同契约 `oas-row-reorder`，宿主逐次回写即可（已执行的移动即时提交，Esc 不回退）；Enter / Esc / Tab 结束模式，移动后焦点自动跟到被移动行的手柄上（连续操作不断焦点）。`grid-navigation` 下手柄收归 -1（数据区单停靠点不破坏），行重排改走 `Alt+↑/↓`（见「网格导航」）。
+键盘重排（无鼠标路径，WCAG 2.5.7 / 2.1.1）：手柄为 **roving 单一 Tab 停靠点**——任意时刻只有一个手柄可 Tab（初始为首行手柄，焦点移动后跟随；其余手柄 `-1` 不进 Tab 序，大表 Tab 成本不随行数增长），`Tab` 到首手柄后 `↑ / ↓` 在手柄间切换目标行（首末行夹取、不环绕，焦点行随移焦滚入视口）。按 Enter / Space 进入重排模式（手柄显色 + aria-label 切换为模式指引，读屏可感知），模式内 `↑ / ↓` 逐次与相邻行交换——每次派发同契约 `oas-row-reorder`，宿主逐次回写即可（已执行的移动即时提交，Esc 不回退）；Enter / Esc / Tab 结束模式，移动后焦点自动跟到被移动行的手柄上（连续操作不断焦点）。`grid-navigation` 下手柄收归 `-1` 不参与 roving（数据区单停靠点不破坏），行重排改走 `Alt+↑/↓`（见「网格导航」）。
 
 <DemoBlock title="拖手柄换位（宿主复现 oas-row-reorder）">
   <div style="width: 100%">

@@ -1999,6 +1999,8 @@ export class OASTableBase extends OASElement {
     tbody?.addEventListener('keydown', this.handleRowReorderKeydown)
     // R8 会话 focusout 兜底（指针/程序聚焦离场即收尾，防模式标记常驻与静默重排）
     tbody?.addEventListener('focusout', this.handleRowReorderFocusout)
+    // R8 roving 停靠点跟随：焦点落在任一手柄即收归为唯一 Tab 停靠（其余 -1）
+    tbody?.addEventListener('focusin', this.handleHandleFocusin)
     // 单元格溢出提示：mouseover/mouseout 委托到滚动容器（表格级单例浮层复用定位，不为每格建实例）
     this.wrap?.addEventListener('mouseover', this.handleCellMouseOver)
     this.wrap?.addEventListener('mouseout', this.handleCellMouseOut)
@@ -2041,6 +2043,7 @@ export class OASTableBase extends OASElement {
       // R8 键盘重排会话随断连清理（挂起的 rAF 焦点归还一并作废）
       tbody?.removeEventListener('keydown', this.handleRowReorderKeydown)
       tbody?.removeEventListener('focusout', this.handleRowReorderFocusout)
+      tbody?.removeEventListener('focusin', this.handleHandleFocusin)
       this.clearKbReorderMarks()
       this.wrap?.removeEventListener('mouseover', this.handleCellMouseOver)
       this.wrap?.removeEventListener('mouseout', this.handleCellMouseOut)
@@ -2886,6 +2889,8 @@ export class OASTableBase extends OASElement {
     // D9 网格导航语义与 tabindex（须在行渲染后应用：editable 单元格的 tabindex=0 在此收归 -1，
     // 保证「表格单停靠点 + 方向键漫游」；重渲染后角色/tabindex 随新 DOM 重建）
     this.applyGridSemantics()
+    // R8 roving：非 grid 形态手柄收敛为单一 Tab 停靠点（重渲染重建手柄后重收敛）
+    this.applyHandleRovingTabindex()
     // aria-rowcount / aria-rowindex（windowed 全量口径；与行渲染后的绝对数据行号同步）
     this.applyRowAriaSemantics()
     // 吸顶行：为前 N 行写入 data-sticky 与 top 偏移（依赖已铺好的表头/行测量高度）
@@ -3639,6 +3644,7 @@ export class OASTableBase extends OASElement {
       // 分批追行期间不变 → scrollPadding 无需逐帧重测重写（首帧落位 + 末帧复核 + sticky-rows>0
       // 时新增 sticky 行仍需逐帧）
       this.applyGridSemantics()
+      this.applyHandleRovingTabindex()
       this.applyRowAriaSemantics()
       if (first || done || this.stickyRowCount() > 0) this.applyStickyRows()
       if (done) restoreScroll()
@@ -5451,9 +5457,10 @@ export class OASTableBase extends OASElement {
   }
 
   /** 拖拽手柄：draggable 的抓手元素（仅手柄发起拖拽，避免与文本选择/行点击抢手势）。
-   *  tabindex=0：非 grid 形态下可 Tab 聚焦，承载键盘重排模式（R8，WCAG 2.5.7/2.1.1）；
-   *  grid-navigation 形态由 applyGridSemantics 收归 -1（数据区单停靠点不被破坏，
-   *  该形态行重排走 Alt+↑/↓——见 handleGridKeydown）。 */
+   *  roving 单停靠点：非 grid 形态同一时刻只有一个手柄 tabindex=0（创建默认 0，渲染尾
+   *  applyHandleRovingTabindex 收敛为「焦点所在手柄，缺省首行」），承载键盘重排模式
+   *  （R8，WCAG 2.5.7/2.1.1）；grid-navigation 形态由 applyGridSemantics 收归 -1
+   *  （数据区单停靠点不被破坏，该形态行重排走 Alt+↑/↓——见 handleGridKeydown）。 */
   private buildDragHandle(): HTMLElement {
     const handle = document.createElement('span')
     handle.className = 'row-drag-handle'
@@ -5650,9 +5657,10 @@ export class OASTableBase extends OASElement {
   // ==================== R8 行拖拽键盘重排模式（手柄聚焦通道） ====================
 
   /**
-   * 键盘重排会话（WCAG 2.5.7 / 2.1.1 拖拽替代）：焦点在拖拽手柄上（非 grid 形态
-   * tabindex=0 可 Tab 到）→ Enter/Space 进入重排模式（data-kb-reorder 标记 + aria-label
-   * 切换为模式指引）→ ↑/↓ 与相邻行交换（复用 handleGridReorder——activeElement 即手柄
+   * 键盘重排会话（WCAG 2.5.7 / 2.1.1 拖拽替代）：焦点在拖拽手柄上（非 grid 形态 roving
+   * 唯一 Tab 停靠点可 Tab 到，↑/↓ 未进会话时在手柄间移焦）→ Enter/Space 进入重排模式
+   * （data-kb-reorder 标记 + aria-label 切换为模式指引）→ ↑/↓ 与相邻行交换（复用
+   * handleGridReorder——activeElement 即手柄
    * 所在行，每次派发同契约 oas-row-reorder，与网格导航 Alt+↑/↓ 同语义）→ Enter/Esc/Tab
    * 结束。每次移动即时提交（组件事件驱动不改 data，已执行的移动不回退），宿主回写 data
    * 触发重渲染后由 rAF 把焦点/会话标记迁回被移动行的新手柄（模式连续可用）。
@@ -5676,6 +5684,19 @@ export class OASTableBase extends OASElement {
       e.stopPropagation()
       if (this.kbReorderKey !== null && this.kbReorderKey === key) this.clearKbReorderMarks()
       else this.enterKbReorder(handle, key)
+      return
+    }
+    // roving 移焦（未进入重排会话）：↑/↓ 在手柄间移动停靠点，边界夹取不环绕。
+    // grid 形态手柄 -1 不参与——方向键继续让位网格漫游；会话中（kbReorderKey === key）
+    // 不走此分支，↑/↓ 保持重排语义。不 stopPropagation：让位滚动容器上的键盘滚动
+    // 取消守卫（用户键盘意图优先于在途组件滚动写入，与网格形态方向键同口径）。
+    if (
+      (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+      this.kbReorderKey === null &&
+      !this.hasAttr('grid-navigation')
+    ) {
+      e.preventDefault()
+      this.moveHandleFocus(handle, e.key === 'ArrowUp' ? -1 : 1)
       return
     }
     if (this.kbReorderKey === null || this.kbReorderKey !== key) return
@@ -5784,6 +5805,46 @@ export class OASTableBase extends OASElement {
       if (active?.closest?.('.row-drag-handle')) return
       this.clearKbReorderMarks()
     })
+  }
+
+  // ==================== R8 手柄 roving Tab 停靠（非 grid 形态单停靠点） ====================
+
+  /**
+   * 行拖拽手柄 roving tabindex：非 grid 形态同一时刻只有一个手柄可 Tab（初始首行，
+   * 焦点移动后跟随；其余 -1 不进 Tab 序）——大表键盘穿行成本 O(n)→O(1)。
+   * grid-navigation 形态不参与（手柄由 applyGridSemantics 收归 -1，重排走 Alt+↑/↓）。
+   * 重渲染重建手柄后由渲染尾同步收敛：activeElement 在手柄上则跟随，否则回落首行；
+   * 会话 rAF 焦点迁移（scheduleKbReorderRefocus）显式 focus() 不依赖 tabindex，
+   * focusin 随后把停靠点跟到被移动行——两条时序天然衔接。
+   * windowed 切片重渲染同规则（切片重建后回落首行，与焦点随切片丢失的现状一致）。
+   */
+  private applyHandleRovingTabindex(): void {
+    if (!this.hasAttr('row-draggable') || this.hasAttr('grid-navigation')) return
+    const handles = [...this.shadow.querySelectorAll<HTMLElement>('.row-drag-handle')]
+    if (handles.length === 0) return
+    const active = this.shadow.activeElement as HTMLElement | null
+    const anchor = (active && handles.find((h) => h === active || h.contains(active))) || handles[0]!
+    for (const h of handles) h.setAttribute('tabindex', h === anchor ? '0' : '-1')
+  }
+
+  /** focusin 跟随：焦点落在任一手柄（Tab / ↑/↓ 移焦 / 指针点击）→ 该手柄成为唯一停靠点 */
+  private handleHandleFocusin = (e: FocusEvent): void => {
+    if (!this.hasAttr('row-draggable') || this.hasAttr('grid-navigation')) return
+    const handle = (e.target as HTMLElement | null)?.closest?.('.row-drag-handle') as HTMLElement | null
+    if (!handle) return
+    for (const h of this.shadow.querySelectorAll<HTMLElement>('.row-drag-handle')) {
+      h.setAttribute('tabindex', h === handle ? '0' : '-1')
+    }
+  }
+
+  /** 手柄间移焦（roving ↑/↓，未进入重排会话时）：dir=-1 上移 / 1 下移，首末行夹取不环绕 */
+  private moveHandleFocus(handle: HTMLElement, dir: -1 | 1): void {
+    const handles = [...this.shadow.querySelectorAll<HTMLElement>('.row-drag-handle')]
+    const i = handles.indexOf(handle)
+    if (i < 0) return
+    const next = handles[Math.min(handles.length - 1, Math.max(0, i + dir))]
+    // 默认滚动行为保留：焦点行随移焦滚入视口（大表 ↑/↓ 巡行的可见性反馈）
+    next?.focus()
   }
 
   // ==================== D9 网格导航（grid-navigation） ====================
@@ -7196,6 +7257,7 @@ export class OASTableBase extends OASElement {
       }
       body.style.minHeight = ''
       this.applyGridSemantics()
+      this.applyHandleRovingTabindex()
       this.applyRowAriaSemantics()
       this.applyStickyRows()
       // I3：windowed 重渲染后按锚点恢复焦点（行仍在窗口内才恢复）；滚动帧路径用
@@ -7373,7 +7435,12 @@ export class OASTableBase extends OASElement {
     if (this.autoHeightOn()) {
       this.markRenderDirty()
       this.update()
+      return
     }
+    // 普通表（无列/行窗口、非动态行高）：容器隐藏→可见等尺寸变化不触发重渲染，这里补一次
+    // 吸顶 scroll-padding 重测——隐藏期间测量 0 跳写，恢复可见后在此补写（SC 2.4.11）。
+    // 窗口类形态上方分支已随 update() 重渲染走 applyStickyRows → syncStickyScrollPad，不重复。
+    this.syncStickyScrollPad()
   }
 
   // ==================== 单元格展示辅助（core 渲染；编辑能力退出时也经 paintCell 复用 cellNode） ====================
@@ -7456,15 +7523,37 @@ export class OASTableBase extends OASElement {
    * top 基准 = 表头高度（表头本身已 sticky top:0），逐行累加行高；
    * happy-dom 无排版测量（offsetHeight 为 0），真实偏移由浏览器排版决定。
    */
+  /**
+   * 吸顶表头 scroll-padding 同步（WCAG 2.4.11 焦点不被遮挡）：
+   * - 值写 CSS 自定义属性 --oas-table-sticky-scroll-pad，由 shade CSS 的
+   *   `.table-scroll { scroll-padding-block-start: var(…) }` 消费——不走内联
+   *   scroll-padding：内联样式会盖宿主 ::part(scroll) 的同名覆盖（内联 > 外层 part 规则）；
+   *   变量通道下宿主可直接 `::part(scroll) { scroll-padding-block-start: … }` 优先接管；
+   * - show-header 关闭（thead 不铺表头行；thead 元素本身恒在）→ 清变量回缺省 0，
+   *   旧表头高度不残留；
+   * - 测量 ≤0（容器 display:none / 无排版环境）：不写——0 会盖掉已写入的有效值；
+   *   尺寸恢复由 onWrapResize（ResizeObserver 路径）重测补写。
+   */
+  private syncStickyScrollPad(): void {
+    const scroller = this.shadow.querySelector<HTMLElement>('.table-scroll')
+    if (!scroller) return
+    // 表头有效性看「thead 里有 th」（show-header=false 只是不铺行，thead 空壳仍在）；
+    // 高度仍测 thead 整体（多级表头多行累加）
+    const stickyHead = this.shadow.querySelector('thead')
+    if (!stickyHead || !stickyHead.querySelector('th')) {
+      scroller.style.setProperty('--oas-table-sticky-scroll-pad', '')
+      return
+    }
+    const h = stickyHead.offsetHeight
+    if (h <= 0) return
+    scroller.style.setProperty('--oas-table-sticky-scroll-pad', `${h}px`)
+  }
+
   private applyStickyRows(): void {
     // WCAG 2.4.11 焦点不被遮挡（Minimum）：表头 sticky top:0 吸顶，键盘 Tab/网格导航把行滚入
     // 视口时浏览器按 scroll-padding 预留吸顶表头高度，焦点行不再被表头盖住。
-    // 表头高度依赖排版测量（happy-dom 为 0 → 0px 无操作），随本函数在全部渲染路径同步。
-    const scroller = this.shadow.querySelector<HTMLElement>('.table-scroll')
-    const stickyHead = this.shadow.querySelector('thead')
-    if (scroller && stickyHead) scroller.style.scrollPaddingBlockStart = `${stickyHead.offsetHeight}px`
-    else if (scroller && !stickyHead) scroller.style.scrollPaddingBlockStart = ''
-    // show-header 关闭后 thead 不存在：清除残留预留值，避免旧表头高度持续生效
+    // 表头高度依赖排版测量（happy-dom 为 0 → 不写入），随本函数在全部渲染路径同步。
+    this.syncStickyScrollPad()
     const count = this.stickyRowCount()
     if (count === 0) return
     const body = this.shadow.querySelector('tbody')
