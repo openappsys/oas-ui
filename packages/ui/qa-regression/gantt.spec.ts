@@ -708,7 +708,7 @@ test('gantt 长跨度列虚拟化：表头格数有上界 + 滚动后窗口平�
   await waitGantt(page, 'gantt-basic')
   const res = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-    const el = document.createElement('oas-gantt') as HTMLElement & {
+    const el = document.createElement('oas-gantt') as unknown as HTMLElement & {
       tasks: unknown
       units: Array<{ startMs: number }>
       scrollToDate(d: string): void

@@ -224,11 +224,7 @@ test('CEM 结构：javascript-module / type 包装 / CustomEvent / customElement
   try {
     const gen = await import('./generate.mjs')
     const o = optsOf(dir)
-    const artifacts = gen.computeArtifacts({
-      manifestDir: o.manifestDir,
-      currentIndexDts: 'export {}\n',
-      typesDir: path.join(o.distDir, 'types'),
-    })
+    const artifacts = gen.computeArtifacts({ manifestDir: o.manifestDir, distDir: o.distDir })
     const cem = JSON.parse(artifacts['custom-elements.json'])
     // fixture：5 tag 分 4 模块（demo-group 两 tag 合并；demo-ghost 未入 fixture）
     assertCemInvariants(cem, 4, 5)
@@ -302,12 +298,8 @@ test('tag-names.d.ts：map 全量 + class 直引 / const-only InstanceType 形�
   try {
     const gen = await import('./generate.mjs')
     const o = optsOf(dir)
-    const artifacts = gen.computeArtifacts({
-      manifestDir: o.manifestDir,
-      currentIndexDts: 'export {}\n',
-      typesDir: path.join(o.distDir, 'types'),
-    })
-    const dts = artifacts['types/tag-names.d.ts']
+    const artifacts = gen.computeArtifacts({ manifestDir: o.manifestDir, distDir: o.distDir })
+    const dts = artifacts['tag-names.d.ts']
     assert.ok(dts.includes('declare global'))
     assert.ok(dts.includes('interface HTMLElementTagNameMap'))
     assert.ok(dts.includes("'oas-demo-card': import('./basic/demo-card/oas-demo-card.js').OASDemoCard"))
@@ -326,21 +318,7 @@ test('tag-names.d.ts：map 全量 + class 直引 / const-only InstanceType 形�
   }
 })
 
-test('reference 顶部插入幂等（三斜线指令置于末尾会被 tsc 忽略）', async () => {
-  const gen = await import('./generate.mjs')
-  const once = gen.insertReference('import "./a.js"\nexport { A }\n')
-  assert.ok(once.startsWith('/// <reference path="./tag-names.d.ts" />\nimport "./a.js"'))
-  const twice = gen.insertReference(once)
-  assert.equal(twice, once)
-  assert.equal(twice.split('tag-names.d.ts').length - 1, 1)
-  const already = '/// <reference path="./tag-names.d.ts" />\nexport { C }\n'
-  assert.equal(gen.insertReference(already), already)
-  // BOM 防御：插入到 BOM 之后
-  const bom = gen.insertReference('\uFEFFexport { D }\n')
-  assert.ok(bom.startsWith('\uFEFF/// <reference path="./tag-names.d.ts" />\nexport { D }\n'))
-})
-
-test('generateArtifacts：清单落包根 + dist/types 两产物，重复运行字节级幂等', async () => {
+test('generateArtifacts：清单落包根 + tag-names 随包根，重复运行字节级幂等', async () => {
   const dir = (() => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oas-ide-gen-'))
     writeFixture(d)
@@ -351,16 +329,12 @@ test('generateArtifacts：清单落包根 + dist/types 两产物，重复运行�
     const o = optsOf(dir)
     gen.generateArtifacts(o)
     const cemPath = path.join(dir, 'packages/ui/custom-elements.json')
-    const tagNamesPath = path.join(o.distDir, 'types/tag-names.d.ts')
-    const indexPath = path.join(o.distDir, 'types/index.d.ts')
+    const tagNamesPath = path.join(dir, 'packages/ui/tag-names.d.ts')
     const cem1 = fs.readFileSync(cemPath, 'utf8')
     const tags1 = fs.readFileSync(tagNamesPath, 'utf8')
-    const index1 = fs.readFileSync(indexPath, 'utf8')
-    assert.ok(index1.startsWith('/// <reference path="./tag-names.d.ts" />\n'))
     gen.generateArtifacts(o)
     assert.equal(fs.readFileSync(cemPath, 'utf8'), cem1, 'custom-elements.json 幂等')
     assert.equal(fs.readFileSync(tagNamesPath, 'utf8'), tags1, 'tag-names.d.ts 幂等')
-    assert.equal(fs.readFileSync(indexPath, 'utf8'), index1, 'index.d.ts 幂等')
     assert.deepEqual(gen.checkArtifacts(o).drift, [])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -374,12 +348,7 @@ test('fail closed：类找不到 → 抛错（不产出残缺产物）', async (
     const gen = await import('./generate.mjs')
     const o = optsOf(dir)
     assert.throws(
-      () =>
-        gen.computeArtifacts({
-          manifestDir: o.manifestDir,
-          currentIndexDts: 'export {}\n',
-          typesDir: path.join(o.distDir, 'types'),
-        }),
+      () => gen.computeArtifacts({ manifestDir: o.manifestDir, distDir: o.distDir }),
       /OASDemoGhost/,
       '缺类必须抛错（fail closed），错误信息含类名',
     )
@@ -410,7 +379,7 @@ test('守卫：tagName 重复 → 抛错；module path 重复不可达（同 sou
   )
 })
 
-test('--check 真实 CLI：一致 exit 0，篡改（包根 CEM / tag-names / index.d.ts）exit 1', async () => {
+test('--check 真实 CLI：一致 exit 0，篡改（包根 CEM / tag-names）exit 1', async () => {
   const dir = (() => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'oas-ide-gen-'))
     writeFixture(d)
@@ -427,11 +396,9 @@ test('--check 真实 CLI：一致 exit 0，篡改（包根 CEM / tag-names / ind
     fs.writeFileSync(path.join(dir, 'packages/ui/custom-elements.json'), '{"schemaVersion":"2.1.0","modules":[]}')
     runCli(['node', GENERATOR, ...opts, '--check'], 1)
     runCli(['node', GENERATOR, ...opts], 0)
-    fs.appendFileSync(path.join(dir, 'packages/ui/dist/types/tag-names.d.ts'), '\n// drift\n')
+    fs.appendFileSync(path.join(dir, 'packages/ui/tag-names.d.ts'), '\n// drift\n')
     runCli(['node', GENERATOR, ...opts, '--check'], 1)
     runCli(['node', GENERATOR, ...opts], 0)
-    fs.writeFileSync(path.join(dir, 'packages/ui/dist/types/index.d.ts'), 'export {}\n')
-    runCli(['node', GENERATOR, ...opts, '--check'], 1)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

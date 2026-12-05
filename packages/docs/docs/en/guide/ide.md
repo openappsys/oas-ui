@@ -11,7 +11,7 @@ OAS-UI editor support is built on open standards: at build time the [Custom Elem
 Produced automatically when building `@oas-ui/ui` (`custom-elements.json` at the package root, the rest inside `dist`; all shipped with the npm package):
 
 - **`custom-elements.json`** (CEM 2.1, package root): every component's tag name, attributes (with types and defaults), events (`CustomEvent`, detail in the description), slots, public properties / methods, and CSS custom properties (standard `cssProperties` field). The package's `customElements` field in `package.json` points to this file so CEM-aware tools can locate it.
-- **`dist/types/tag-names.d.ts`**: full `HTMLElementTagNameMap` augmentation — in TS code, DOM APIs (`createElement` / `querySelector`) return the component classes directly, and class properties (like `el.value`, `el.focus()`) get type checking and completion; wired into the types entry via the triple-slash reference at the top of `dist/types/index.d.ts`.
+- **`tag-names.d.ts`** (package root, opt-in): full `HTMLElementTagNameMap` augmentation — in TS code, DOM APIs (`createElement` / `querySelector`) return the component classes directly, and class properties (like `el.value`, `el.focus()`) get type checking and completion. It is NOT wired into the types entry by default: a global tag map conflicts with monorepo src/dist dual declarations and with global augmentations from other WC libraries in consumer projects — enabling it takes one reference line, see "Type augmentation (opt-in)" below.
 - **`.vscode/oas-ui.code-snippets`** (repo root): snippets for common components (see "Editor snippets" below).
 
 Source and artifacts share one origin: `scripts/ide/generate.mjs` runs automatically at the end of the `@oas-ui/ui` build, reading `docs/api-manifest/*.json` (the same data behind the docs API tables), and CI guards drift byte-for-byte with `--check` — after a component API change just rebuild; there is never a second source of truth between docs and editors.
@@ -24,7 +24,8 @@ Install a language-server extension that reads CEM listings (such as custom-elem
 
 ### Type augmentation channel (DOM API return types)
 
-The types entry of `@oas-ui/ui` already references `tag-names.d.ts` — in TypeScript projects, `document.createElement('oas-button')` and `querySelector('oas-button')` return the `OASButton` component type directly, and class properties (like `el.value`, `el.focus()`) get type checking and completion. Zero config, active with the dependency — the recommended primary channel.
+## Type augmentation (opt-in, TS / Vue)
+Add one line `/// <reference types="@oas-ui/ui/tag-names" />` to a d.ts in your project (or include it via tsconfig `files`) to enable — then `document.createElement('oas-button')` and `querySelector('oas-button')` return the `OASButton` component type directly, and class properties (like `el.value`, `el.focus()`) get type checking and completion. **Not active with the dependency by default**: a global tag map conflicts with monorepo src/dist dual declarations and with global augmentations from other WC libraries in consumer projects — explicit opt-in is the common WC practice. Verified boundary: DOM API return types + class property type checking; template attribute-name checking requires a language-server plugin (the two channels complement each other).
 
 **Boundary**: the `HTMLElementTagNameMap` augmentation does not reach attribute-name validation inside HTML / Vue templates (in-template attribute spelling checks require a language-server extension — that is the previous channel's job); the two channels complement each other.
 

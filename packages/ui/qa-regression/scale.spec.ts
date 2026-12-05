@@ -62,7 +62,7 @@ test('gantt 规模回归：10 年 day 档（≈3660 列）× 1 万行，表头/�
     const raf2 = (): Promise<void> =>
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))))
     const t0 = performance.now()
-    const el = document.createElement('oas-gantt') as GanttProbeLike
+    const el = document.createElement('oas-gantt') as unknown as GanttProbeLike
     el.style.cssText = 'position:fixed;top:-9999px;left:0;width:600px' // 离屏：有真实布局测量
     el.setAttribute('scale', 'day')
     document.body.appendChild(el)
@@ -345,7 +345,7 @@ test('gantt 规模对照：跨度不变、数据量翻倍（1 万→2 万）渲�
     const raf2 = (): Promise<void> =>
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))))
     const mk = (id: string, rows: number): GanttProbeLike => {
-      const el = document.createElement('oas-gantt') as GanttProbeLike
+      const el = document.createElement('oas-gantt') as unknown as GanttProbeLike
       el.id = id
       el.style.cssText = 'position:fixed;top:-9999px;left:0;width:600px'
       el.setAttribute('scale', 'day')

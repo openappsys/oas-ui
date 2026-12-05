@@ -11,7 +11,7 @@ OAS-UI 的编辑器支持走开放标准：构建期从 api-manifest（组件 AP
 构建 `@oas-ui/ui` 时自动产出（`custom-elements.json` 在包根、其余在 `dist` 内，均随 npm 包发布）：
 
 - **`custom-elements.json`**（CEM 2.1，包根）：全部组件的 tag 名、属性（含类型与默认值）、事件（`CustomEvent`，detail 进 description）、插槽、公开 property / 方法、CSS 自定义属性（标准 `cssProperties` 字段）。包内 `package.json` 的 `customElements` 字段指向该文件，支持 CEM 的工具按此定位。
-- **`dist/types/tag-names.d.ts`**：`HTMLElementTagNameMap` 全量增强——TS 代码里 DOM API（`createElement` / `querySelector`）直取组件类、类 property 类型检查随依赖生效；经 `dist/types/index.d.ts` 首行的三斜线引用随类型入口生效。
+- **`tag-names.d.ts`**（包根，opt-in）：`HTMLElementTagNameMap` 全量增强——TS 代码里 DOM API（`createElement` / `querySelector`）直取组件类、类 property 获得类型检查与补全。默认不并入类型入口（全局 tag 映射与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面），启用只需一行引用，见下方「类型增强（opt-in）」。
 - **`.vscode/oas-ui.code-snippets`**（仓库根）：常用组件的代码片段（见下「编辑器片段」）。
 
 数据源与产物同源：`scripts/ide/generate.mjs` 在 `@oas-ui/ui` build 末尾自动执行，读取 `docs/api-manifest/*.json`（与文档站 API 表同一份数据），CI 以 `--check` 逐字节防漂移——组件 API 变更后重新 build 即同步，不存在「文档与编辑器两套口径」。
@@ -24,7 +24,8 @@ OAS-UI 的编辑器支持走开放标准：构建期从 api-manifest（组件 AP
 
 ### 类型增强通道（DOM API 返回类型）
 
-`@oas-ui/ui` 的类型入口已引用 `tag-names.d.ts`——TypeScript 项目里 `document.createElement('oas-button')`、`querySelector('oas-button')` 直接返回 `OASButton` 组件类型，类 property（如 `el.value`、`el.focus()`）获得类型检查与补全。0 配置随依赖生效，推荐作为主通道。
+## 类型增强（opt-in，TS / Vue）
+在自己项目的 d.ts（或 tsconfig `files` 引用的声明文件）加一行 `/// <reference types="@oas-ui/ui/tag-names" />` 显式启用——之后 TypeScript 里 `document.createElement('oas-button')`、`querySelector('oas-button')` 直取 `OASButton` 组件类型，类 property（如 `el.value`、`el.focus()`）获得类型检查与补全。**默认不随依赖自动生效**：全局 tag 映射与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面，显式 opt-in 是 WC 生态通行做法；DOM API 返回类型 + 类 property 类型检查是已实测的边界，模板属性名校验需语言服务器插件（两通道互补）。
 
 **边界**：`HTMLElementTagNameMap` 增强不进 HTML / Vue 模板的属性名校验（模板内属性拼写检查需要语言服务器插件，即上一通道的职责）——两通道互补。
 
