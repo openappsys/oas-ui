@@ -525,6 +525,10 @@
       "default": "var(--oas-space-4)"
     },
     {
+      "name": "--oas-table-sticky-scroll-pad",
+      "default": "0px"
+    },
+    {
       "name": "--oas-tooltip-bg",
       "default": "var(--oas-color-text-primary)"
     },
