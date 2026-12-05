@@ -9,7 +9,7 @@ import '@oas-ui/i18n'
 import { OASTree } from './index.js'
 
 /**
- * height="fill" 容器自适应高度（T10）。
+ * height="fill" 容器自适应高度。
  *
  * 真实痛点：宿主手工读容器高度写回 px height 属性 → ① 漏减 padding 导致错位；
  * ② 写回属性触发重渲染再测量，形成 +8px/s 的生长反馈循环。

@@ -1,4 +1,4 @@
-# Astro fixture（T45）
+# Astro fixture
 
 > 仓库内的**生产构建 + 真实浏览器验收 fixture**，不是任何 npm 包的一部分：不在根 `pnpm-workspace.yaml`
 > （`packages/*`）中，不会被根 `pnpm install` / `pnpm build` 安装或构建，也不进入包 `files` 清单。

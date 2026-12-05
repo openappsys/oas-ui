@@ -274,7 +274,7 @@ export class OASBottomSheet extends OASElement {
   /**
    * 同组件兄弟控件持有焦点：让位，不抢焦点。
    * 场景：本组件嵌在宿主组件 shadow 内（如 combobox 移动形态——输入框与底部抽屉是同辈）。
-   * 宿主组件的输入框持焦时打开抽屉，抢焦点会触发输入框 blur → 宿主收起面板（T12 回归实证）。
+   * 宿主组件的输入框持焦时打开抽屉，抢焦点会触发输入框 blur → 宿主收起面板（回归实证）。
    * 抽屉自身成为最外层（root = document）时不触发让位，聚焦行为照旧。
    */
   private focusOwnedBySibling(): boolean {

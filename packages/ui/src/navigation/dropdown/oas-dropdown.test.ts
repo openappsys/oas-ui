@@ -1384,7 +1384,7 @@ describe('OASDropdown 触发器语义与键盘焦点', () => {
   })
 })
 
-// ===== T40（WCAG 4.1.2）：dropdown 动作菜单语义修正 =====
+// ===== dropdown 动作菜单语义修正（WCAG 4.1.2） =====
 // 审计实抓：dropdown 的动作菜单（编辑/删除等命令项）曾缺省暴露为 menuitemradio +
 // aria-checked=false——menuitemradio 只适用真正的选项组（单选互斥）；且 ul[role=menu]
 // 的可访问名误用导航组件文案「导航」。契约：
@@ -1393,7 +1393,7 @@ describe('OASDropdown 触发器语义与键盘焦点', () => {
 // 3) 勾选项（kind: "checkbox"）→ role=menuitemcheckbox + aria-checked 如实；
 // 4) 菜单可访问名 = 宿主 aria-label > 触发器可访问名（APG menu button：菜单由触发
 //    按钮命名）> locale 缺省「打开菜单」；不再回落导航文案。
-describe('OASDropdown ARIA 语义（T40：动作项 menuitem / 选项组 menuitemradio / 菜单可访问名）', () => {
+describe('OASDropdown ARIA 语义（动作项 menuitem / 选项组 menuitemradio / 菜单可访问名）', () => {
   /** 内层 ul[role=menu]（两层 shadow：dropdown.shadowRoot → oas-menu.shadowRoot） */
   function menuList(el: OASDropdown): HTMLElement {
     return innerMenuRoot(el).querySelector('.menu')!
@@ -1447,7 +1447,7 @@ describe('OASDropdown ARIA 语义（T40：动作项 menuitem / 选项组 menuite
     expect(grid.getAttribute('aria-checked')).toBe('false')
     expect(grid.querySelector('.check--box')).toBeInstanceOf(HTMLElement)
     // checkbox 勾选集经 dropdown value 转发的存留已由 value 矩阵修复锁定（本文件
-    // 「ARIA 语义（T40）」describe 的 checkbox 往返用例：数组串形态保住、勾选集不清空）
+    // 「ARIA 语义」describe 的 checkbox 往返用例：数组串形态保住、勾选集不清空）
   })
 
   it('ul[role=menu] 可访问名随触发器文本（APG menu button），不再是导航文案「导航」', async () => {

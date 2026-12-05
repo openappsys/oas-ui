@@ -530,7 +530,7 @@ test('table server helper：竞态丢弃——慢响应晚到不覆盖快响应�
 })
 
 /**
- * server 分组协议（批 B）真实浏览器回归：混合行渲染、聚合值列对齐、折叠本地过滤
+ * server 分组协议真实浏览器回归：混合行渲染、聚合值列对齐、折叠本地过滤
  * （不重取）、虚拟滚动窗口切片下组行照常、dark 主题组行可读、console 零告警。
  */
 test('table server 分组：混合行渲染 + 聚合值按列 + 折叠本地过滤 + 滚动窗口组行 + dark 可读 + console 零告警', async ({
@@ -1224,7 +1224,7 @@ test('table server 分组修复批：按列聚合 × 可展开行列位几何 + 
 })
 
 /**
- * 数据层缓存（批 C S4）真实浏览器回归：createServerSource 默认缓存下翻页往返命中
+ * 数据层缓存真实浏览器回归：createServerSource 默认缓存下翻页往返命中
  * 不重调 fetchRows（调用计数不增 + 渲染层回填的是缓存内容——代次标记区分）、
  * refresh({ purge: true }) 清空全部缓存后各键全重取、console 零告警。
  *
@@ -1317,9 +1317,9 @@ test('table server helper 缓存：翻页往返命中不重调 fetchRows + purge
 })
 
 /**
- * 缓存键分组维度（批 C 修复批 R1）：createServerSource 的缓存键含 `groupBy`——
+ * 缓存键分组维度（修复批 R1）：createServerSource 的缓存键含 `groupBy`——
  * 同区间/排序/过滤不同分组各自取数（不会拿 A 分组缓存顶 B 分组的页），回切原分组命中
- * 缓存不重调 fetchRows；fetchRows 收到 detail.groupBy 透传（批 B 契约在 helper 侧补齐）。
+ * 缓存不重调 fetchRows；fetchRows 收到 detail.groupBy 透传（契约在 helper 侧补齐）。
  * 走真实构建产物（同上方 helper 用例）；每次取数内容带代次标记，渲染层代次即可区分
  * 「缓存命中」与「重新取数」。
  */
@@ -1639,7 +1639,7 @@ test('table server 分组 × column-virtual：组行参与列窗口（滚动重�
   expect(issues, `console 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
 })
 
-test('table server 分组空值组（批 H）：宿主返回空值组行 → 「（空）」组头渲染 + 聚合照常 + 折叠可用 + console 零告警', async ({
+test('table server 分组空值组：宿主返回空值组行 → 「（空）」组头渲染 + 聚合照常 + 折叠可用 + console 零告警', async ({
   page,
 }) => {
   const issues = collectConsoleIssues(page)
@@ -1708,7 +1708,7 @@ test('table server 分组空值组（批 H）：宿主返回空值组行 → 「
   expect(issues, `console 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
 })
 
-test('table server 全表合计（批 I）：summary-scope="all" + summary-values 宿主合计值 → 合计行按宿主值渲染（列布局一致/无值列留空）+ console 零告警', async ({
+test('table server 全表合计：summary-scope="all" + summary-values 宿主合计值 → 合计行按宿主值渲染（列布局一致/无值列留空）+ console 零告警', async ({
   page,
 }) => {
   const issues = collectConsoleIssues(page)

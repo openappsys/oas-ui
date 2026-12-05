@@ -15,7 +15,7 @@ import { rowKeyValue } from './model-core/row-key.js'
 export type RuleTextFn = (key: string, params?: Record<string, string | number>) => string
 
 /**
- * 声明式校验求值（T24 rules 纯函数面）：按数组顺序求值，返回首个失败规则的文案
+ * 声明式校验求值（rules 纯函数面）：按数组顺序求值，返回首个失败规则的文案
  * （rule.message 优先，缺省走 i18n：required → form.valueMissing、minLength/maxLength/
  * pattern → schemaForm 同名文案）；全部通过返回 undefined。
  *
@@ -530,7 +530,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     // 关联 label 守卫（shadowRoot 级 capture）：编辑期间点击指向编辑器的 label 是
     // 控件的关联激活区域（a11y 通行语义），不得按「外部点击」提交/拆除编辑
     this.setupLabelGuards()
-    // T24 rules：trigger='change' 的声明式规则即时校验（值变化即验，错误即时显示/清除）
+    // 声明式 rules：trigger='change' 的即时校验（值变化即验，错误即时显示/清除）
     this.setupLiveRulesValidation(col, editor)
     // 浮层编辑器：进入编辑自动展开面板 + 挂 document 级守卫（Esc 双层级 / 失焦抑制）
     if (kind === 'overlay') {
@@ -541,7 +541,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
   }
 
   /**
-   * trigger='change' 规则的即时校验挂接（T24 rules）：监听编辑器的原生 input 事件
+   * trigger='change' 规则的即时校验挂接（声明式 rules）：监听编辑器的原生 input 事件
    * （composed——oas-input 等组件编辑器内部输入会冒泡到宿主）；select 通道 change 即提交
    * （提交全量校验覆盖，不重复挂接）。视觉反馈与提交通道**同强度**（I2）：错误条 +
    * td data-invalid（danger 底色 + 内环）同步增删——change 校验失败也整格红底，修正即
@@ -698,7 +698,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     const isMulti = Array.isArray(raw)
     const value = isMulti ? raw.join(',') : raw
     const col = this.hostEl.effectiveColumns().find((c) => c.key === st.colKey)
-    // 校验：自定义 validate 优先；其次声明式 rules（T24，按数组顺序首个失败胜出）；
+    // 校验：自定义 validate 优先；其次声明式 rules（按数组顺序首个失败胜出）；
     // type=date 且两者都未自定义时内置 YYYY-MM-DD 形态校验（失败无自定义文案，
     // 保持编辑态 + data-invalid 红框提示）
     let err: string | boolean | undefined

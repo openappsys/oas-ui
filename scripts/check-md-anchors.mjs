@@ -100,7 +100,7 @@ for (const md of mdFiles) {
     const refs = []
     for (const m of line.matchAll(/\]\(#([^)\s]+)\)/g)) refs.push({ frag: m[1], target: html })
     for (const m of line.matchAll(/href="#([^"]+)"/g)) refs.push({ frag: m[1], target: html })
-    // 跨页锚点：](/path#frag) 与 href="/path#frag"（T11 新 guide 的重灾区——标题改名静默断链）
+    // 跨页锚点：](/path#frag) 与 href="/path#frag"（新 guide 的重灾区——标题改名静默断链）
     for (const m of line.matchAll(/\]\((\/[^)\s]*?)#([^)\s]+)\)/g)) {
       const target = distHtmlForSitePath(m[1])
       if (target) refs.push({ frag: m[2], target, crossPage: m[1] })

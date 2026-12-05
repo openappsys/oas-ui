@@ -10,7 +10,7 @@ import type { RowsRequestDetail } from './row-model.js'
  * totalKnown 放宽）、appendRows 追加通道、滚动触底触发、底部 loading/到底态、
  * A11y 与能力闸门矩阵。
  *
- * 冻结契约（PRD 批 A + 设计定稿约束）：
+ * 冻结契约（PRD + 设计定稿约束）：
  * - `infinite` 生效 = 属性在场 + 非 pagination（pagination 优先）+ 非 windowed（windowed 优先），互斥各 devWarn 一次；
  * - `total` 可选：未知总数场景 totalKnown=false，到底以宿主 appendRows 空数组信号为准；
  * - 请求 reason 增加 'load-more'（触底追加），detail.cursor 原样回传组件记录的游标；
@@ -761,7 +761,7 @@ describe('OASTable infinite：能力闸门矩阵（与 server 同口径逐项声
     expect(summaryText).toContain('3') // 1+2
   })
 
-  it('合计 scope=all + summary-values（批 I）：宿主提供全量合计 → 合计行渲染（无 devWarn），取宿主值而非已装载聚合', () => {
+  it('合计 scope=all + summary-values：宿主提供全量合计 → 合计行渲染（无 devWarn），取宿主值而非已装载聚合', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { el } = mountInfinite({
       summary: '[{"key":"age","type":"sum"}]',
@@ -815,7 +815,7 @@ describe('OASTable infinite：能力闸门矩阵（与 server 同口径逐项声
     warn.mockRestore()
   })
 
-  it('列序放行（批 F 契约）：setColumnOrder 写回 + 派发事件，列设置面板闸门恒 false（按钮可用性只由边界位决定）', () => {
+  it('列序放行：setColumnOrder 写回 + 派发事件，列设置面板闸门恒 false（按钮可用性只由边界位决定）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { el } = mountInfinite()
     let detail: unknown
@@ -851,7 +851,7 @@ describe('OASTable infinite：能力闸门矩阵（与 server 同口径逐项声
   })
 })
 
-describe('OASTable infinite：批 G 缓冲上界与淘汰（max-loaded-rows）', () => {
+describe('OASTable infinite：缓冲上界与淘汰（max-loaded-rows）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     setLocale('zh-CN')

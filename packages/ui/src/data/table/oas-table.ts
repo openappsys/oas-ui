@@ -135,7 +135,7 @@ function columnsHaveStringSorter(cols: TableColumn[]): boolean {
 }
 
 /**
- * 声明式校验规则（T24，列 `rules` 数组的单项）：纯配置对象——不含函数字段，
+ * 声明式校验规则（列 `rules` 数组的单项）：纯配置对象——不含函数字段，
  * property 与 attribute JSON 双通道皆可表达（与 validate 函数通道互补）。
  * 求值顺序 = 数组顺序，首个失败规则胜出；`message` 缺省走 i18n 文案
  * （required → form.valueMissing，minLength/maxLength/pattern → schemaForm 同名文案）。
@@ -648,10 +648,10 @@ const SERVER_WINDOWED_HINT =
  * |-------------------|---------------------------------------------------------------------|--------|
  * | 导出              | 仅当前页切片 + devWarn 一次（不阻断，防静默部分导出）；全量导出经宿主取数后调 exportRows | exportData / exportRows |
  * | 打印              | 仅当前页切片 + devWarn 一次（不阻断）                                | update × printModeOn |
- * | 合计 scope=all    | 禁用 + devWarn（全量口径未知；批 I 起宿主提供 summary-values 时放行——按宿主全量合计渲染；scope=page 页内合计照常） | buildSummaryConfigs |
- * | 分组 group-by     | 宿主分组协议（批 B）：请求 detail.groupBy + 宿主返回分组行（kind='group'）按序渲染；本地分组变换不执行；折叠在当前页行内本地过滤 | groupByEffective / serverGroupBy / flatWithCache |
+ * | 合计 scope=all    | 禁用 + devWarn（全量口径未知；宿主提供 summary-values 时放行——按宿主全量合计渲染；scope=page 页内合计照常） | buildSummaryConfigs |
+ * | 分组 group-by     | 宿主分组协议：请求 detail.groupBy + 宿主返回分组行（kind='group'）按序渲染；本地分组变换不执行；折叠在当前页行内本地过滤 | groupByEffective / serverGroupBy / flatWithCache |
  * | 行拖拽            | 禁用 + devWarn（行序语义服务端持有）                                  | rowDragEnabled |
- * | 列拖拽            | 支持（批 F 契约：列序是展示态，与服务端行序无关）——写回 column-keys + 派 oas-column-order，与 client 同语义 | setColumnOrder（无闸门） |
+ * | 列拖拽            | 支持（契约：列序是展示态，与服务端行序无关）——写回 column-keys + 派 oas-column-order，与 client 同语义 | setColumnOrder（无闸门） |
  * | merge/span-method | 禁用 + devWarn（与 windowed 同口径跳过本地合并）                      | update / buildRow useSpan |
  * | 填充柄/区域选择   | 页内相对行号语义（data-row-index 为页内 0 起序）——文档声明批落地      | range 能力 |
  * | 过滤面板候选值    | 来自当前页数据（页内语义，面板照常打开）——文档声明批落地              | openFilterPanel / filterOptions |
@@ -713,10 +713,10 @@ const SERVER_SPAN_HINT =
  * |-------------------|----------------------------------------------------------------|--------|
  * | 导出              | 仅已装载数据 + devWarn 一次；全量导出经宿主取数后调 exportRows       | exportData / exportRows |
  * | 打印              | 仅已装载数据 + devWarn 一次                                     | update × printModeOn |
- * | 合计 scope=all    | 禁用 + devWarn（全量口径未知；批 I 起宿主提供 summary-values 时放行）；scope=page 对已装载数据合计照常 | buildSummaryConfigs |
+ * | 合计 scope=all    | 禁用 + devWarn（全量口径未知；宿主提供 summary-values 时放行）；scope=page 对已装载数据合计照常 | buildSummaryConfigs |
  * | 分组 group-by     | 禁用 + devWarn（已装载数据上分组是错误结果；server 分组协议仅限 row-model="server" 形态） | groupByEffective |
  * | 行拖拽            | 禁用 + devWarn（装载顺序语义由服务端游标持有）                   | rowDragEnabled |
- * | 列拖拽            | 支持（批 F 契约：列序是展示态）——与 client 同语义，无闸门        | setColumnOrder（无闸门） |
+ * | 列拖拽            | 支持（契约：列序是展示态）——与 client 同语义，无闸门        | setColumnOrder（无闸门） |
  * | merge/span-method | 禁用 + devWarn（已装载缓冲跨界合并语义不确定，同 server 口径）    | update / buildRow useSpan |
  * | 填充柄/区域选择   | 已装载行累计装载坐标（data-row-index 为装载序累计值，淘汰不重新编号）——文档声明 | range 能力 |
  * | 过滤面板候选值    | 来自已装载数据（面板照常打开）——文档声明                         | openFilterPanel |
@@ -997,7 +997,7 @@ export class OASTableBase extends OASElement {
       // 与 windowed 同开 windowed 优先（均互斥告警一次）；total 可选（未知总数场景
       // totalKnown=false，到底以宿主空块信号为准）。生效判定与能力闸门见 infiniteOn() / rowsGatedOn()
       'infinite',
-      // infinite 缓冲上界（批 G，可选）：合法正整数 N = 已装载缓冲的行数上界——追加超界时
+      // infinite 缓冲上界（可选）：合法正整数 N = 已装载缓冲的行数上界——追加超界时
       // 淘汰最旧行（保留最近 N 行），滚动锚定相应回拉；缺省/非法 = 无上界（现状行为，
       // 非法值一次性 devWarn）。detail.start/hasMore 用累计装载数（淘汰不影响游标链与到底判定）
       'max-loaded-rows',
@@ -1008,7 +1008,7 @@ export class OASTableBase extends OASElement {
       'visual-start',
       'filter-values',
       'summary-scope',
-      // server / infinite 形态的全表合计值（批 I，JSON 对象：列 key → 宿主计算好的合计值）——
+      // server / infinite 形态的全表合计值（JSON 对象：列 key → 宿主计算好的合计值）——
       // summary-scope="all" 在场且本属性提供合法对象时，合计行按宿主值渲染（不再禁用）；
       // 未提供/非法时行为 = 现状（scope=all 禁用 + devWarn 一次）。client 形态忽略本属性
       'summary-values',
@@ -1249,7 +1249,7 @@ export class OASTableBase extends OASElement {
   private serverExportWarned = false
   private serverPrintWarned = false
   private serverSummaryWarned = false
-  /** 批 I：summary-values 非法 JSON 的一次性可诊断提示 flag（实例级去重） */
+  /** summary-values 非法 JSON 的一次性可诊断提示 flag（实例级去重） */
   private summaryValuesInvalidWarned = false
   /** server 分组协议：无效组行（groupKey 校验失败）剔除降级的告警去重（实例级一次） */
   private serverGroupInvalidWarned = false
@@ -1278,7 +1278,7 @@ export class OASTableBase extends OASElement {
   // ==================== infinite（无限滚动 + cursor 分页）状态 ====================
   /** 已装载行缓冲（渲染数据源）：data 属性写 = 替换（重置缓冲）；appendRows = 追加 */
   private infiniteRows: Array<Record<string, unknown>> = []
-  /** 累计装载行数（批 G）：自上次重置起宿主经 appendRows/data 替换交付的总行数——淘汰只缩缓冲
+  /** 累计装载行数：自上次重置起宿主经 appendRows/data 替换交付的总行数——淘汰只缩缓冲
    *  不减计数：detail.start（游标链定位）与 hasMore 判定（装满 total）以累计口径参与，淘汰不影响 */
   private infiniteLoadedCount = 0
   /** 组件内记录的游标：appendRows(options.cursor) 原样记录，load-more 请求 detail.cursor 回传（undefined = 尚无游标） */
@@ -1323,7 +1323,7 @@ export class OASTableBase extends OASElement {
   private infiniteAppendInactiveWarned = false
   private infiniteLateAppendWarned = false
   private infiniteDuplicateAppendWarned = false
-  /** 批 G：max-loaded-rows 非法值的一次性可诊断提示 flag（实例级去重） */
+  /** max-loaded-rows 非法值的一次性可诊断提示 flag（实例级去重） */
   private maxBufferRowsWarned = false
   /** 打印媒体查询（connectedCallback 捕获；null = 环境不支持 / 已断开） */
   private printMql: MediaQueryList | null = null
@@ -2443,7 +2443,7 @@ export class OASTableBase extends OASElement {
     // 合计范围：all（默认）= 分页切片前的完整筛选结果总计；page = 当前页小计（原行为）。
     // 非法值回落默认 all（与表意一致）。
     const summaryScopePage = this.getAttr('summary-scope', 'all') === 'page'
-    // 批 I：server / infinite 形态 scope=all 且宿主提供 summary-values → 宿主全量合计值权威，
+    // server / infinite 形态 scope=all 且宿主提供 summary-values → 宿主全量合计值权威，
     // 跳过本地全量扁平化与聚合（对切片/已装载数据聚合是错误结果——这正是原禁用闸门的理由）
     const hostSummaryAll = !summaryScopePage && this.rowsGatedOn() ? this.parseSummaryValues() : null
     // scope=all 的全量 flat 缓存：data/筛选/排序未变时复用，避免选中/翻页/hover 等非数据变化的渲染
@@ -2475,7 +2475,7 @@ export class OASTableBase extends OASElement {
     }
     // 汇总值缓存：数据/筛选/分组/分页切片未变（flat 来源键一致）且聚合配置未变时复用 computeSummary
     // 结果——选择不参与 sum/avg/count 聚合，仅切换 selected 不重算（scope=all/page 同理）。
-    // 批 I：宿主 summary-values 通道不经聚合缓存——宿主值属性变化经渲染签名天然失效，直接装配。
+    // 宿主 summary-values 通道不经聚合缓存——宿主值属性变化经渲染签名天然失效，直接装配。
     const configsSig = summaryConfigs.map((c) => `${c.key}:${c.type}:${c.label ?? ''}`).join(',')
     let summaryValues: Map<string, string> | null = null
     if (summaryConfigs.length > 0 && (hostSummaryAll || summaryFlat.length > 0)) {
@@ -2496,7 +2496,7 @@ export class OASTableBase extends OASElement {
     }
 
     // 合计行装配数据：条件与下方消费点同口径（同步渲染与分批渲染末帧共用一份，防孪生条件漂移）。
-    // 批 I：宿主合计值通道不要求 summaryFlat 非空（宿主值权威，数据行为空也可渲染合计行）。
+    // 宿主合计值通道不要求 summaryFlat 非空（宿主值权威，数据行为空也可渲染合计行）。
     const summaryRowData =
       summaryConfigs.length > 0 && summaryValues && (hostSummaryAll || summaryFlat.length > 0)
         ? { configs: summaryConfigs, values: summaryValues }
@@ -3233,7 +3233,7 @@ export class OASTableBase extends OASElement {
     const children = row.children
     // windowed：嵌套 children 属跨全量操作（子行可能不在已装载切片内）→ legacy 忽略不渲染展开钮；
     // windowed × 树形懒装载（切片行带 hasChildren 元数据）：按元数据渲染展开钮，展开交互由宿主控制；
-    // client 树形懒加载（T24）：行带 hasChildren: true 且 children 未装载 → 同样渲染展开钮
+    // client 树形懒加载：行带 hasChildren: true 且 children 未装载 → 同样渲染展开钮
     //（点击展开派发 oas-expand（detail.lazy: true）+ 渲染加载占位行，宿主取数回填 children）
     const hasChildren = this.windowedOn()
       ? row['hasChildren'] === true
@@ -4176,8 +4176,7 @@ export class OASTableBase extends OASElement {
     return true
   }
 
-  /** 派发编辑结果事件（提交/取消/校验拒绝；detail 由 edit 能力组好）。事件名以字面量书写在此，
-      供 api 扫描静态识别事件清单；未 import 编辑能力时不会有任何调用 */
+  /** 派发编辑结果事件（提交 / 取消 / 校验拒绝；detail 由 edit 能力组好）。事件名在此以字面量书写，供 api 扫描静态识别事件清单；未 import 编辑能力时不会有任何调用 */
   notifyEdit(kind: 'edit' | 'edit-cancel' | 'edit-invalid', detail: TableEditDetail): void {
     if (kind === 'edit') this.emit('edit', detail)
     else if (kind === 'edit-cancel') this.emit('edit-cancel', detail)
@@ -4185,7 +4184,7 @@ export class OASTableBase extends OASElement {
   }
 
   /** 更新列显示顺序（写回 column-keys 并重渲染；派发 oas-column-order，宿主可做持久化）。
-   *  批 F 契约：列序是展示态（与服务端行序无关）——server 行模型 / infinite 下一律放行，
+   *  契约：列序是展示态（与服务端行序无关）——server 行模型 / infinite 下一律放行，
    *  与 client 同语义（无闸门、无告警）；仅行拖拽（行顺序）保持禁用 */
   setColumnOrder(keys: string[]): void {
     const leaves = this.flattenLeaves(this._columns)
@@ -4653,7 +4652,7 @@ export class OASTableBase extends OASElement {
       不受 _winTree 宿主控制通道影响（该通道只接管树形 toggle）。
       M1：detail 恒写字面量（scan 发布 manifest 的是调用点文本，不发布内部变量名）。 */
   private toggleExpand(key: string, expanded: boolean, opts?: { embedded?: boolean }): void {
-    // 行懒加载标识（T24 树形懒加载）：hasChildren 元数据在场且 children 未装载 →
+    // 行懒加载标识（树形懒加载）：hasChildren 元数据在场且 children 未装载 →
     // detail.lazy = true（宿主据此按需取数回填 children）；已装载行事件不带该字段
     const lazy = this.lazyPendingOf(key)
     // 宿主控制展开的两条通道（视觉协议 / windowed 树形懒装载）：
@@ -5014,7 +5013,7 @@ export class OASTableBase extends OASElement {
         }
         return ''
       }
-      // server 生效（rowsGatedOn 且非 infinite → serverOn）：批 B 宿主分组协议放行
+      // server 生效（rowsGatedOn 且非 infinite → serverOn）：宿主分组协议放行
       return groupByAttr
     }
     const groupBy = groupByAttr
@@ -5141,7 +5140,7 @@ export class OASTableBase extends OASElement {
     }
     // server 行模型 / infinite：scope=all 的全量合计是对切片/已装载数据的错误聚合 → 禁用
     // （告警一次）；scope=page 是切片内小计的显式声明（对当前数据聚合恰好正确），照常生效。
-    // 批 I：宿主经 summary-values 提供全量合计值（宿主口径权威）→ 禁用闸门放行，合计行按
+    // 宿主经 summary-values 提供全量合计值（宿主口径权威）→ 禁用闸门放行，合计行按
     // 宿主值渲染（列布局与本地合计行一致、无值列留空）；未提供/非法时行为 = 现状（禁用）。
     if (this.rowsGatedOn() && this.getAttr('summary-scope', 'all') !== 'page') {
       if (this.getAttr('summary', '') || this.effectiveColumns().some((c) => isSummaryType(c.summary))) {
@@ -5188,7 +5187,7 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 解析 summary-values 属性（批 I，server / infinite 形态的全表合计值）：JSON 对象
+   * 解析 summary-values 属性（server / infinite 形态的全表合计值）：JSON 对象
    * （列 key → 宿主计算好的合计值，数值/字符串原样字符串化；其他形态的值忽略降级）。
    * 缺席 → null；非法（非 JSON / 非对象）→ null + 一次性 devWarn（视同未提供——
    * scope=all 保持现状禁用）。client 形态不消费本属性（本地聚合权威，零漂移）。
@@ -5306,7 +5305,7 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 导出矩阵：表头（列 title / headerTemplate 文本）+ 数据行。
+   * 导出矩阵：表头（列 title / headerTemplate 文本）+ 当前展示集数据行（windowed / infinite 下为已装载切片）。
    * - 数据范围 = 当前展示的数据行（过滤 + 排序 + 分页切片后；虚拟滚动取完整展示集合）；
    * - 字段映射按列 key 取单元格展示文本（select 编辑器输出 label、serialNumber 输出行号；
    *   render 返回字符串时优先，Node/模板富内容回退原文）；
@@ -5335,7 +5334,7 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 导出宿主传入的数据集（批 F：server / infinite 模式导出全量通道）：
+   * 导出宿主传入的数据集（server / infinite 模式导出全量通道）：
    * 宿主经 `oas-rows-request` 自行取回全量数据后调用——列取当前有效列（与页面导出口径一致），
    * 行集 = 传入 `rows`（行序 = 数组序），与「导出当前展示集」（exportData）互不干扰。
    * - `format` 缺省 `'csv'`；`'excel'` 走 SpreadsheetML 下载；`'clipboard'` 生成 TSV 写系统剪贴板
@@ -6398,7 +6397,7 @@ export class OASTableBase extends OASElement {
   /**
    * 外部取数形态（server 行模型或 infinite）——能力闸门的统一判定源。两形态互斥
    * （infinite 生效时 serverOn() 让位返回 false），生效结论唯一；闸门点据此逐项声明
-   * （导出/打印/合计/行拖拽/merge，文案按 infiniteOn() 分流；列序批 F 起无闸门）。分组在两形态
+   * （导出/打印/合计/行拖拽/merge，文案按 infiniteOn() 分流；列序无闸门）。分组在两形态
    * 分流：server 形态 = 宿主分组协议（groupByEffective 放行分组键）；infinite = 禁用
    * + devWarn（对已装载数据分组是错误结果）。
    */
@@ -6455,7 +6454,7 @@ export class OASTableBase extends OASElement {
    * detail 按形态分流：
    * - server：start/end = 当前页半开区间，totalKnown 恒 true（生效前提即 total 在场）；
    *   group-by 在场时 detail.groupBy 携带当前分组键（宿主分组协议——宿主返回分组行）；
-   * - infinite：start/end = 累计已装载行数（区间语义不适用，无固定终点；批 G 起淘汰只缩
+   * - infinite：start/end = 累计已装载行数（区间语义不适用，无固定终点；启用上界后淘汰只缩
    *   缓冲不减计数——游标链连续不受 max-loaded-rows 影响），totalKnown 随 total
    *   属性在场性（未知总数场景 false），detail.cursor 回传组件记录的游标（无游标时省略键）。
    */
@@ -6517,7 +6516,7 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 批 G：缓冲上界（max-loaded-rows 属性）——合法正整数 N 生效，缺省/非法无上界（现状）。
+   * 缓冲上界（max-loaded-rows 属性）——合法正整数 N 生效，缺省/非法无上界（现状）。
    * 属性在场但非法时一次性 devWarn（可诊断），按无上界处理。
    */
   private maxBufferRows(): number | null {
@@ -6532,7 +6531,7 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 批 G：缓冲上界裁剪——缓冲超长时淘汰最旧行（保留最近 N 行），渲染窗口随缓冲收敛。
+   * 缓冲上界裁剪——缓冲超长时淘汰最旧行（保留最近 N 行），渲染窗口随缓冲收敛。
    * `anchor` 为真时同步回拉滚动位（淘汰把内容上移，视口回拉淘汰行数 × 行高——当前视口
    * 行不跳；不足一行高钳到 0 不为负）——data 替换的渲染路径不做锚定（内容整体重置，
    * 锚定由后续追加承担）。累计装载数不减：detail.start / hasMore 的游标链与到底判定
@@ -6663,7 +6662,7 @@ export class OASTableBase extends OASElement {
     if (list.length > 0) {
       this.infiniteRows.push(...list)
       this.infiniteLoadedCount += list.length
-      // 批 G：上界在场时淘汰最旧行（保留最近 N 行）+ 滚动锚定——渲染窗口与已装载集合收敛
+      // 上界在场时淘汰最旧行（保留最近 N 行）+ 滚动锚定——渲染窗口与已装载集合收敛
       this.trimInfiniteBuffer(true)
     } else this.infiniteHostEnded = true
     // 回填即响应到达：清在途 loading 与失败条（server 形态经 ACC 属性写清态，本方法通道
@@ -6750,7 +6749,7 @@ export class OASTableBase extends OASElement {
 
   /**
    * 强制重发当前状态请求（server 行模型与 infinite）：reason='refresh'，绕过同值去重签名。
-   * `{ purge: true }` 预留清缓存语义——组件侧无缓存（缓存层在 helper，批 C），等价 refresh
+   * `{ purge: true }` 预留清缓存语义——组件侧无缓存（缓存层在 helper），等价 refresh
    * （参数仅收下不分支）。infinite 形态下 refresh = 重置装载缓冲（清 cursor/已装载/到底
    * 信号，hasMore 复位）+ 重发首块请求。client 模式 no-op（无取数协议可刷）。
    */
@@ -7558,7 +7557,7 @@ export class OASTableBase extends OASElement {
         /* 非法 filters 忽略 */
       }
     }
-    // 声明式校验规则（T24 / M3）：纯配置对象，attribute JSON 可表达（pattern 用字符串形态；
+    // 声明式校验规则（M3）：纯配置对象，attribute JSON 可表达（pattern 用字符串形态；
     // RegExp 只能走 property 通道——M5 的 fail-closed 语义在规则求值处生效）
     const rulesRaw = el.getAttribute('rules')
     if (rulesRaw) {

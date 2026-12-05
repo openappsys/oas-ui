@@ -6416,7 +6416,7 @@ test('table 打印视图：emulateMedia print → 虚拟表全量行进 DOM + �
   // 打印媒体：matchMedia('print') change → 重渲染全量（Playwright emulateMedia 不派发 beforeprint，
   // 断言的是 matchMedia change 通道——与真实浏览器打印预览的感知通道一致）
   await page.emulateMedia({ media: 'print' })
-  // 满载 runner 上 print 重渲染（100 行全量进 DOM）可能超默认 5s（CI run 1774 实发）——放宽等待
+  // 满载 runner 上 print 重渲染（100 行全量进 DOM）可能超默认 5s（CI 满载实发）——放宽等待
   await expect(t.locator('tbody tr[part="row"]')).toHaveCount(100, {
     timeout: 20000,
   })
@@ -6468,7 +6468,7 @@ test('table 打印视图 × column-virtual：print 下窗口外列真实渲染�
   // 屏显：列窗口外归并为占位格（print=0 的对比即精确锁，此处只断「存在」下界）
   expect(await t.locator('.col-virtual-placeholder').count(), '屏显有占位归并格').toBeGreaterThanOrEqual(1)
   await page.emulateMedia({ media: 'print' })
-  // 列占位归并的清除同为 print 重渲染通道，满载下放宽等待（同 run 1774 实发）
+  // 列占位归并的清除同为 print 重渲染通道，满载下放宽等待（同批满载实发）
   await expect(t.locator('.col-virtual-placeholder')).toHaveCount(0, {
     timeout: 20000,
   })
@@ -6553,7 +6553,7 @@ test('table 打印视图 × render-chunk：print 下全量行进 DOM（不分批
   await expect(t.locator('tbody tr[part="row"]').last()).toContainText('行99')
   // print 媒体：matchMedia change → 重渲染全量同步（分批旁路）——300 行一次性进 DOM
   await page.emulateMedia({ media: 'print' })
-  // 满载 runner 上 300 行全量进 DOM 可能超默认 5s（CI run 1774 实发）——放宽等待
+  // 满载 runner 上 300 行全量进 DOM 可能超默认 5s（CI 满载实发）——放宽等待
   await expect(t.locator('tbody tr[part="row"]')).toHaveCount(300, {
     timeout: 20000,
   })
@@ -6598,7 +6598,7 @@ test('table 数据导入 demo：上传 CSV 文件 → 表格渲染导入数据 +
   expect(errors, 'console 零 error').toEqual([])
 })
 
-// ==================== T24 对齐小批（列级 sorter / 树形懒加载 / 声明式 rules） ====================
+// ==================== 对齐小批（列级 sorter / 树形懒加载 / 声明式 rules） ====================
 test('table 列级 sorter demo：点击姓名表头按 sorter（长度序）排行，非码点序', async ({ page }) => {
   await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#table-sorter')

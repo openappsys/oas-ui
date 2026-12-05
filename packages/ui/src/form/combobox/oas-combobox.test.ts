@@ -221,7 +221,7 @@ describe('OASCombobox', () => {
     expect(el.hasAttribute('open'), 'IME 组合期不收面板（Tab 交还输入法）').toBe(true)
   })
 
-  // T34 Safari/WebKit 键盘可达兜底：面板打开后焦点仍在 body（点击 trigger 是 input 时
+  // Safari/WebKit 键盘可达兜底：面板打开后焦点仍在 body（点击 trigger 是 input 时
   // Safari 会聚焦，但宿主编程开面板/焦点被移走后同样会出现「面板开 + 焦点在 body」形态）
   // ——input keydown 通道收不到，Tab 后面板悬空不收。document 级 keydown capture 补听：
   // target 在组件外的 Tab → 收面板、放行原生导航（草稿回退仍走 blur→revert 既有链路）。
@@ -235,7 +235,7 @@ describe('OASCombobox', () => {
     expect(el.hasAttribute('open'), '面板收起，不悬空').toBe(false)
   })
 
-  it('Safari 兜底：IME 组合期 document 层 Tab 不收面板（与 input 通道 T33 口径一致）', () => {
+  it('Safari 兜底：IME 组合期 document 层 Tab 不收面板（与 input 通道同口径）', () => {
     const el = mount({ value: 'apple' })
     open(el)
     input(el).dispatchEvent(new Event('compositionstart', { bubbles: true }))
@@ -690,7 +690,7 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     expect(sel?.getAttribute('data-index')).toBe('40')
   })
 
-  // ===== T27：虚拟模式活动项跨 shadow 的读屏通道（焦点必须留在输入框，走 live region） =====
+  // ===== 虚拟模式活动项跨 shadow 的读屏通道（焦点必须留在输入框，走 live region） =====
 
   it('virtual：键盘移动活动项写入 shadow 内 live region（role=status + 选项文本 + N 之 M）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })

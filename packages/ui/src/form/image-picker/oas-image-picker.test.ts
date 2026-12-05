@@ -227,7 +227,7 @@ describe('OASImagePicker', () => {
   })
 })
 
-describe('OASImagePicker compress 自动压缩（v2.6.9 批 A）', () => {
+describe('OASImagePicker compress 自动压缩（v2.6.9）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
   })

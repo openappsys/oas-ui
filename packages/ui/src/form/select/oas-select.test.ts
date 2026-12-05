@@ -106,7 +106,7 @@ describe('OASSelect', () => {
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
   })
 
-  // T34 Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
+  // Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
   // 焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收（Esc 同样）。
   // document 级 keydown capture 补听：面板开着时收到 target 在组件外的 Tab → 收面板、
   // 放行原生导航（不 preventDefault）。
@@ -395,7 +395,7 @@ describe('OASSelect', () => {
     expect(el.getAttribute('value')).toBe('banana')
   })
 
-  it('键盘：展开态 trigger 上 Tab 先收面板且不拦截 Tab（原生顺序导航放行，T25）', () => {
+  it('键盘：展开态 trigger 上 Tab 先收面板且不拦截 Tab（原生顺序导航放行）', () => {
     const el = mount()
     open(el)
     expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
@@ -888,7 +888,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(vlistOf(el).hidden).toBe(true)
   })
 
-  // ===== T27：虚拟模式活动项跨 shadow 的读屏通道（activedescendant 不被 AT 跨树解析） =====
+  // ===== 虚拟模式活动项跨 shadow 的读屏通道（activedescendant 不被 AT 跨树解析） =====
 
   it('virtual：键盘导航把真实焦点移入 vlist 选项行（跨 shadow roving focus），关闭后焦点回触发器', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
@@ -1022,7 +1022,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(el.shadowRoot!.activeElement).toBe(trigger(el))
   })
 
-  it('virtual：行上 Space 选中当前活动行并收起（与 Enter 同义，T25 契约统一）', () => {
+  it('virtual：行上 Space 选中当前活动行并收起（与 Enter 同义，契约统一）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     // ↓ 高亮到第 2 项（焦点随高亮入行）
@@ -1053,7 +1053,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(btn.getAttribute('aria-expanded'), '取消选中后面板仍展开').toBe('true')
   })
 
-  // ---- T27 交叉审回归：I1 / I2 / I3 / M1 / M2 ----
+  // ---- 交叉审回归：I1 / I2 / I3 / M1 / M2 ----
 
   it('virtual：展开即把焦点移入当前高亮行，且不写 live region（I3 焦点通道）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
@@ -1129,7 +1129,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(deepActive(), '焦点跟随指针高亮行').toBe(row3)
   })
 
-  it('virtual：行上 Home / End / PageUp / PageDown 拦默认滚动（不改变活动项，M2；Space 已改选中语义 T25）', () => {
+  it('virtual：行上 Home / End / PageUp / PageDown 拦默认滚动（不改变活动项，M2；Space 已改选中语义）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     const row0 = rowByIndex(el, 0)!

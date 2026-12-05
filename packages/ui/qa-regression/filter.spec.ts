@@ -310,7 +310,7 @@ test('filter：drawer 真键盘焦点陷阱——Tab 循环限制在面板内（
   await expect(firstOption).toBeFocused()
 })
 
-// —— T19 L3：persist 能力子路径 demo（条件持久化章节）——
+// —— persist 能力子路径 demo（条件持久化章节）——
 // 「保存」→ 编码串与 localStorage 直存反馈可见；「还原」→ conditions 回写可见。
 test('filter：持久化 demo——保存出编码串与 localStorage 反馈、还原回写 conditions', async ({ page }) => {
   await page.goto('/components/filter.html', { waitUntil: 'domcontentloaded' })

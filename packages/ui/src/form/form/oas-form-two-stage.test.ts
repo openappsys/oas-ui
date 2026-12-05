@@ -1,4 +1,4 @@
-// 复现：oas-form 两段式提交——校验失败 → 修正 → 再提交，oas-submit 应派发（demands 登记回归）
+// 复现：oas-form 两段式提交——校验失败 → 修正 → 再提交，oas-submit 应派发（需求单登记回归）
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { OASForm } from './index.js'

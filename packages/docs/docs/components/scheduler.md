@@ -81,7 +81,7 @@ description: 月视图日程组件：日格内渲染事件芯片（标题 + 色�
   <oas-scheduler page-show-date="2026-08-10" timezone="Asia/Shanghai" events='[{"date":"2026-08-10","title":"上海例会","start":"09:00","end":"10:00"}]'></oas-scheduler>
 </DemoBlock>
 
-`timezone` 接受 IANA 时区名（如 `Asia/Shanghai` / `America/New_York` / `UTC`），当前只影响「今天」标记与 now 线的判定（经 `Intl` timeZone）；标题/列头的日期格式化始终按宿主本地时区。非法时区回落本地。需要全量时区格式化（列头/事件时间换算到目标时区）时先评估需求，再立项实现。
+`timezone` 接受 IANA 时区名（如 `Asia/Shanghai` / `America/New_York` / `UTC`），当前只影响「今天」标记与 now 线的判定（经 `Intl` timeZone）；未受控（无 `page-show-date`）时的默认锚点日随目标时区「今天」变化，标题/列头显示的日期随之平移，但格式化始终按宿主本地时区。非法时区回落本地。需要全量时区格式化（列头/事件时间换算到目标时区）时先评估需求，再立项实现。
 
 ## 资源视图与拖拽创建
 
@@ -211,21 +211,6 @@ onMounted(async () => {
       create.addEvent({ date, title: '新建（拖拽）', start, end, resource })
       crout.textContent = `oas-create：${date} ${start}–${end}${resource ? `（${resource}）` : ''} → 已 addEvent`
     })
-  }
-
-  // windowed 资源行：演示宿主按 oas-window-request 回填切片（20 行，每次 5 行）
-  const win = document.getElementById('scheduler-windowed-demo')
-  if (win) {
-    const total = 20
-    const size = 5
-    const all = Array.from({ length: total }, (_, i) => ({ id: `wr${i}`, title: `资源 ${i + 1}` }))
-    const apply = (start) => {
-      const s = Math.max(0, Math.min(total - size, start))
-      win.setAttribute('window-start', String(s))
-      win.setAttribute('resources', JSON.stringify(all.slice(s, s + size)))
-    }
-    win.addEventListener('oas-window-request', (e) => apply(e.detail.start))
-    apply(0)
   }
 })
 </script>
@@ -358,7 +343,7 @@ el.downloadIcs('my.ics', { timeMode: 'utc', timezone: 'Asia/Shanghai' })
 | `secondary-timezone` | 第二时区（IANA）：在 day/week/资源单日时间刻度追加第二时区标签；非法值忽略并 devWarn | `string` | — |
 | `show-now` | 当前时间线（默认开；false 关闭）：week/day 视图与资源单日视图在今天的时间区渲染 now 线 | `string` | `true` |
 | `start-hour` | 时间轴起始小时（0-23，默认 8） | `string` | `8` |
-| `timezone` | 时区（IANA，如 Asia/Shanghai；空串=本地）：影响标题/列头日期格式化与「今天」标记（经 Intl timeZone）；非法时区回落本地 | `string` | — |
+| `timezone` | 时区（IANA，如 Asia/Shanghai；空串=本地）：影响「今天」标记与 now 线判定（经 Intl timeZone）；未受控（无 page-show-date）时默认锚点日随目标时区「今天」变化、标题/列头显示的日期随之改变（格式化始终按宿主本地时区）；非法时区回落本地 | `string` | — |
 | `total` | windowed 模式下的资源行总数（正数才生效）；用于 aria-rowcount 与绝对行号 | `string` | — |
 | `view` | 视图：month（默认）/ week / day / agenda / resource / resource-week；周/日视图为时刻表 + 事件块定位，无 start 的事件进全天行；agenda 为 28 天时序清单；resource 为单日资源横向时间轴、resource-week 为周 × 资源矩阵；`'resource-timeline'` 资源时间轴（行 = 资源、横向连续日轴跨多天、事件 = 跨列连续横条；轴 = 当前周或 range 托管跨度） | `SchedulerView` | `month` |
 | `window-start` | windowed 模式下切片首行的绝对行号（相对全量） | `string` | `0` |

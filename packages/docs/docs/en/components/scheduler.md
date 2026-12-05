@@ -81,7 +81,7 @@ For events with `remind` (minutes), the component dispatches `oas-remind` (`deta
   <oas-scheduler page-show-date="2026-08-10" timezone="Asia/Shanghai" events='[{"date":"2026-08-10","title":"Shanghai standup","start":"09:00","end":"10:00"}]'></oas-scheduler>
 </DemoBlock>
 
-`timezone` accepts an IANA name (e.g. `Asia/Shanghai` / `America/New_York` / `UTC`) and currently only affects the today marker and the now-line position (via `Intl` timeZone); title/column-header formatting always follows the host's local timezone. Invalid values fall back to local. Full timezone-aware formatting (translating column headers and event times into the target zone) requires a dedicated proposal before implementation.
+`timezone` accepts an IANA name (e.g. `Asia/Shanghai` / `America/New_York` / `UTC`) and currently only affects the today marker and the now-line position (via `Intl` timeZone); when uncontrolled (no `page-show-date`) the default anchor day follows the target timezone's today, so the dates shown in titles / column headers shift, though formatting always follows the host's local timezone. Invalid values fall back to local. Full timezone-aware formatting (translating column headers and event times into the target zone) requires a dedicated proposal before implementation.
 
 ## Resource Views & Drag-to-Create
 
@@ -344,7 +344,7 @@ el.downloadIcs('my.ics', { timeMode: 'utc', timezone: 'Asia/Shanghai' })
 | `secondary-timezone` | Secondary timezone (IANA): appends a second timezone label to day/week/resource-day time gutters; invalid values are ignored with a devWarn | `string` | — |
 | `show-now` | Current-time line (on by default; false disables): renders a now line for today in week/day and single-day resource views | `string` | `true` |
 | `start-hour` | Time axis start hour (0-23, default 8) | `string` | `8` |
-| `timezone` | Timezone (IANA, e.g. Asia/Shanghai; empty = local): affects title/column date formatting and the today marker (via Intl timeZone); invalid values fall back to local | `string` | — |
+| `timezone` | Timezone (IANA, e.g. Asia/Shanghai; empty = local): affects the today marker and the now-line determination (via Intl timeZone); when uncontrolled (no page-show-date) the default anchor day follows the target timezone's today, so the dates shown in titles / column headers shift (formatting always uses the host-local timezone); invalid values fall back to local | `string` | — |
 | `total` | Total resource row count in windowed mode (must be positive); used for aria-rowcount and absolute row indices. | `string` | — |
 | `view` | View: month (default) / week / day / agenda / resource / resource-week; week/day views show a time axis with positioned event blocks (untimed events go to the all-day row); agenda shows a 28-day chronological list; resource is a single-day horizontal resource timeline, resource-week a week x resource matrix; 'resource-timeline' resource timeline (rows = resources, horizontal continuous day axis spanning multiple days, events as continuous cross-column bars; axis = current week or the range-managed span) | `SchedulerView` | `month` |
 | `window-start` | Absolute row index of the first loaded row in windowed mode. | `string` | `0` |

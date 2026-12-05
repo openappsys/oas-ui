@@ -441,7 +441,7 @@ test.describe('table 编辑真实鼠标双击切格', () => {
   })
 })
 
-// T32 同缺陷类残余回归（真实输入管线）：settle 管线静默拆编辑的两个「同屏交互」向量
+// 同缺陷类残余回归（真实输入管线）：settle 管线静默拆编辑的两个「同屏交互」向量
 // + row-key 列切格中断。机制层由 packages/ui/src/data/table/oas-table-edit-interaction-submit.test.ts
 // 锁定；此处用真实鼠标/键盘输入锁定真实浏览器时序——向量①的关键差异在 mousedown 先行
 // 失焦（非可编辑 td 不可聚焦，焦点落 body → 失焦通道先行提交/拦截，click 只让位中止），

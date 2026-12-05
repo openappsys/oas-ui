@@ -826,7 +826,7 @@ The insertion line and inner-drop highlight can be themed with CSS variables (th
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `accordion` | Accordion (only one sibling branch open at a time) | `boolean` | — |
-| `auto-expand-parent` | Auto-expand parents when a child is checked | `boolean` | — |
+| `auto-expand-parent` | Auto-fills ancestor expansion when the host injects deep keys into `expanded` (not triggered by checking / selecting) | `boolean` | — |
 | `block-node` | Full-row block selection/hover zone (rows one tier taller) | `boolean` | — |
 | `can-rename` | Master switch for node renaming: when on, double-click a node label or press F2 to enter inline editing; Enter commits / Esc cancels / blur commits; committing emits `oas-node-rename` (mark a node `renamable: false` in the data to exclude it individually) | `boolean` | — |
 | `check-all` | Renders a select-all row above the tree with a tri-state checkbox (requires checkable) | `boolean` | — |

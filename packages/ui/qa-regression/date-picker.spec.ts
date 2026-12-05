@@ -553,7 +553,7 @@ test('date-picker caption 下拉：月/年 select 渲染 + 真实选年跳远年
   expect(after.focusedPart, '面板重建后焦点回落年下拉（键盘连续跳转不断链）').toBe('caption-year')
 })
 
-// T31 定性记录（本族 Tab 契约经实测定性为「不套收面板契约」，本用例固化不可丢失的无障碍能力）：
+// 定性记录（本族 Tab 契约经实测定性为「不套收面板契约」，本用例固化不可丢失的无障碍能力）：
 // date-picker 面板是真实焦点网格（roving），Tab 原生遍历面板内控件后穿出（面板保持打开）；
 // 其中 datetime/datetimerange 的确认按钮 [part=confirm] 是键盘完成值的唯一通道（Enter 只落
 // pendingDate 不提交），caption-layout="dropdown" 的月/年下拉也仅经 Tab 可达。若后续统一

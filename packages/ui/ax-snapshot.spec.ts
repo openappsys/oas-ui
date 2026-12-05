@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve, basename } from 'node:path'
 
-// T42 一期：AX 树快照审计通道（opt-in：pnpm test:ax，默认 e2e 不跑——不与既有四层门禁争 CI 时长）。
+// AX 树快照审计通道一期（opt-in：pnpm test:ax，默认 e2e 不跑——不与既有四层门禁争 CI 时长）。
 // 价值定位：静态 axe / 交互态 axe 都以 DOM+aria 为输入；本通道读浏览器**实际吐给辅助技术**的
-// AX 树（ariaSnapshot = AT 消费视角），专抓「DOM/aria 正确但映射失真」类缺口（T27 同族）。
+// AX 树（ariaSnapshot = AT 消费视角），专抓「DOM/aria 正确但映射失真」类缺口。
 // ① 可访问名缺口：AX 树交互角色无名称（AT 读不出「这是什么」）——逐页 ratchet（只许降不许升）；
 // ② 角色契约：关键组件 AX 树必须出现承诺的 ARIA 角色（table/tree/tablist/combobox…）。
 // findings 落 test-results/ 供分诊。
@@ -41,7 +41,7 @@ const BASELINE_FILE = resolve(import.meta.dirname, 'ax-snapshot-nameless.json')
 const HAS_BASELINE = existsSync(BASELINE_FILE)
 
 /** 明确豁免：合法无名的交互角色（逐条带理由，防陈旧豁免靠复核清理）。当前为空——
- * schema-form boolean 字段标题关联已由 T44 修复（aria-label 注入），首条豁免（2 处）随之移除 */
+ * schema-form boolean 字段标题关联已修复（aria-label 注入），首条豁免（2 处）随之移除 */
 const NAMELESS_ALLOW: { page: RegExp; role: string; reason: string }[] = []
 
 /** 等组件升级：DCL 时自定义元素尚未注册（bundle 晚于解析），未升级就快照会得到失真 AX 树 */
@@ -83,7 +83,7 @@ async function namelessInPage(p: Page, pagePath: string): Promise<string[]> {
   return nameless
 }
 
-test.describe('T42 一期 · AX 树快照审计（AT 消费视角，opt-in）', () => {
+test.describe('AX 树快照审计（AT 消费视角，opt-in）', () => {
   test('可访问名基线（首跑建基线；有基线后逐页 ratchet 只许降）', async ({ page: p }, testInfo) => {
     test.setTimeout(900_000)
     const prev = HAS_BASELINE ? (JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as Record<string, number>) : null

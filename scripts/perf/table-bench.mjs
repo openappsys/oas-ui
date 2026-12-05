@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * table 分段计时测量台（T14）：同数据集（10 万行 × 12 列）对 table 五种数据形态跑
+ * table 分段计时测量台：同数据集（10 万行 × 12 列）对 table 五种数据形态跑
  * 「传输 / 序列化 / 组件处理 / 首窗可达 / 稳定」分段实测，含 CDP 弱网 + CPU 降频档位。
  *
- * 设计规格唯一权威：`docs/PRD.md`「未发布：table 三段计时测量台（T14，设计稿 v2 · 评审定稿）」。
+ * 设计规格唯一权威：`docs/PRD.md`「未发布：table 三段计时测量台（设计稿 v2 · 评审定稿）」。
  *
  * 测量协议要点（改前先读 PRD）：
  * - `data` property setter 内部即 `JSON.stringify` + `setAttribute`（oas-table.ts:1313），

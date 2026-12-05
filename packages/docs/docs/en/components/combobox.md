@@ -1,5 +1,5 @@
 ---
-description: "A filterable combobox whose input is the control: an always-visible editable input shows the selected label, typing filters options in real time, and value takes option.value on selection."
+description: "A filterable combobox whose input is the control: an always-visible editable input shows the selected label, typing filters options in real time, and value takes option.value on selection. Multi-select is built in via `multiple`."
 ---
 
 # Combobox
@@ -77,7 +77,7 @@ Options with a `group` field render group titles (not selectable) with indented 
   </oas-space>
 </DemoBlock>
 
-`size` supports `small / medium / large` (follows the nearest config-provider injection); `status` supports `success / warning / error` (`error` syncs `aria-invalid`, drivable by `oas-form-item` validation).
+`size` supports `small / medium / large` (follows the nearest `oas-config-provider` injection); `status` supports `success / warning / error` (`error` syncs `aria-invalid`, drivable by `oas-form-item` validation).
 
 ## Readonly
 

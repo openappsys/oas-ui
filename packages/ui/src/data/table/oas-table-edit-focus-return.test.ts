@@ -45,7 +45,7 @@ customElements.define('light-dom-cell-editor', LightDomCellEditor)
 /**
  * 编辑焦点交还回归：切格 / 失焦提交被校验拦截时，焦点必须回到原格编辑器。
  *
- * 缺陷史（T24 复审 Minor-1 → 实证修正）：切格拦截路径残存一份
+ * 缺陷史（复审 Minor-1 → 实证修正）：切格拦截路径残存一份
  * td.querySelector('input, select') 交还实现——只覆盖原生编辑器，组件/浮层编辑器
  * （控件在各自 shadow 内）恒查 null。运行时焦点交还实际由 submitEdit 失败分支的
  * componentEl.focus() 兜住（库内组件经 OASFormElement 基类 override 委托内部控件），

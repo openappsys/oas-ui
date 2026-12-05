@@ -8,21 +8,21 @@
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**table 插件机制（T18）**](./PRD.md#未发布table-插件机制t18轨二-plugins-实例注入) | `.plugins` 实例注入（Host API 12 成员）+ 示范插件 | ✅ |
-| [**table 三段计时测量台（T14）**](./PRD.md#未发布table-三段计时测量台t14设计稿-v2--评审定稿) | 五模式 × 五段实测（弱网 / CPU 降频）+ 公开实测表 | ✅ |
-| [**table 单元格右键菜单（T15）**](./PRD.md#未发布table-单元格右键菜单协议t15组合制) | `oas-cell-context` 协议：指针 + 键盘双通道，菜单宿主渲染 | ✅ |
-| [**table 渲染签名税（T19）**](./PRD.md#未发布table-渲染签名税修复t19含行为变更) | `renderSignature()` 排除 `data` + 属性边界脏判定 | ✅ |
-| [**Excel 导入配方（T16）**](./CHANGELOG.md) | SheetJS 宿主侧解析（xlsx → 列映射 → 灌入 → 校验回显） | ✅ |
-| [**边角用例加固（T17）**](./CHANGELOG.md) | 11 条高风险边角回归（虚拟 × 排序 / 编辑 / 树 / 分组） | ✅ |
-| [**文档叙事补缺（T11）**](./CHANGELOG.md) | 《状态管理配方》《数据获取配方》两篇 guide | ✅ |
+| [**table 插件机制**](./PRD.md#未发布table-插件机制轨二-plugins-实例注入) | `.plugins` 实例注入（Host API 12 成员）+ 示范插件 | ✅ |
+| [**table 三段计时测量台**](./PRD.md#未发布table-三段计时测量台设计稿-v2--评审定稿) | 五模式 × 五段实测（弱网 / CPU 降频）+ 公开实测表 | ✅ |
+| [**table 单元格右键菜单**](./PRD.md#未发布table-单元格右键菜单协议组合制) | `oas-cell-context` 协议：指针 + 键盘双通道，菜单宿主渲染 | ✅ |
+| [**table 渲染签名税**](./PRD.md#未发布table-渲染签名税修复含行为变更) | `renderSignature()` 排除 `data` + 属性边界脏判定 | ✅ |
+| [**Excel 导入配方**](./CHANGELOG.md) | SheetJS 宿主侧解析（xlsx → 列映射 → 灌入 → 校验回显） | ✅ |
+| [**边角用例加固**](./CHANGELOG.md) | 11 条高风险边角回归（虚拟 × 排序 / 编辑 / 树 / 分组） | ✅ |
+| [**文档叙事补缺**](./CHANGELOG.md) | 《状态管理配方》《数据获取配方》两篇 guide | ✅ |
 | [**card 语义变体**](./PRD.md#未发布card-语义状态变体issue-2-用户反馈) | `type` = success / warning / danger / info（tint 单档） | ✅ |
 | [**address 区划 N 级**](./PRD.md#未发布oas-address-区划-n-级issue-2-b4-延伸) | 1~10 级自适应 + `regionPath` 全路径（旧三 key 零漂移） | ✅ |
 | [**基础表单三件**](./PRD.md#未发布基础表单能力三件issue-2v270) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
 | [**无障碍双通道**](./PRD.md#未发布无障碍双通道issue-2-无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + 交互态 axe 187 页 + NVDA 41 场景 + 交互态/读屏真缺陷清零 | ✅ |
 | [**文档站骨架自产自用**](./PRD.md#未发布文档站骨架自产自用--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
 | [**场景映射扩容**](./CHANGELOG.md) | 场景→组件映射 12 → 20 场景（zh/en，锚点全量校验） | ✅ |
-| [**table 三件套 + 读屏通道**](./PRD.md#未发布table-对齐三件套--虚拟列表读屏通道t24t27) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道（T24/T27） | ✅ |
-| [**notice-bar 公告条三特性**](./PRD.md#未发布notice-bar-站点公告条三特性t30) | variant solid 实心 + size sm 密度 + link 整条链接（T30） | ✅ |
+| [**table 三件套 + 读屏通道**](./PRD.md#未发布table-对齐三件套--虚拟列表读屏通道) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道 | ✅ |
+| [**notice-bar 公告条三特性**](./PRD.md#未发布notice-bar-站点公告条三特性) | variant solid 实心 + size sm 密度 + link 整条链接 | ✅ |
 
 ## v2.6.9（2026-11-26）
 
@@ -54,10 +54,10 @@
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**批 A：大数组虚拟化 + 上传体验**](./CHANGELOG.md#269---2026-11-26) | form-list/array-table 虚拟滚动 / image-picker 压缩+EXIF… | ✅ 已完成（v2.6.9） |
-| [**批 B：交易链路闭环**](./CHANGELOG.md#269---2026-11-26) | oas-cart 购物车 / oas-order-card 订单卡片… | ✅ 已完成（v2.6.9） |
-| [**批 C：问卷引擎**](./CHANGELOG.md#269---2026-11-26) | questionnaire 逻辑跳转谓词（复用 expr 引擎）/ 评分汇总（score-rules + oas-）… | ✅ 已完成（v2.6.9） |
-| [**批 D：交互长尾**](./CHANGELOG.md#269---2026-11-26) | coupon 多券叠加 / barrage 点赞·屏蔽 / drag 吸附点 / Z1·Z2 测试长尾 | ✅ 已完成（v2.6.9） |
+| [**大数组虚拟化 + 上传体验**](./CHANGELOG.md#269---2026-11-26) | form-list/array-table 虚拟滚动 / image-picker 压缩+EXIF… | ✅ 已完成（v2.6.9） |
+| [**交易链路闭环**](./CHANGELOG.md#269---2026-11-26) | oas-cart 购物车 / oas-order-card 订单卡片… | ✅ 已完成（v2.6.9） |
+| [**问卷引擎**](./CHANGELOG.md#269---2026-11-26) | questionnaire 逻辑跳转谓词（复用 expr 引擎）/ 评分汇总（score-rules + oas-）… | ✅ 已完成（v2.6.9） |
+| [**交互长尾**](./CHANGELOG.md#269---2026-11-26) | coupon 多券叠加 / barrage 点赞·屏蔽 / drag 吸附点 / Z1·Z2 测试长尾 | ✅ 已完成（v2.6.9） |
 
 ### 电商扩容与包体分级批
 
@@ -124,20 +124,20 @@
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**批 A：无限滚动 + cursor 分页**](./CHANGELOG.md#268---2026-11-18) | `infinite` 属性（scroll 底部自动 `load-more`）+ `appendRows()` 追加通道… | ✅ 已完成（v2.6.8） |
-| [**批 B：服务端分组/聚合**](./CHANGELOG.md#268---2026-11-18) | server 行模型下 `groupBy` 协议 + 服务端聚合值 + 混合行渲染 + 层级折叠 | ✅ 已完成（v2.6.8） |
-| [**批 C：数据层缓存**](./CHANGELOG.md#268---2026-11-18) | helper TTL/去重/后台刷新/purge/LRU 上界 + groupBy/cursor 键维度 | ✅ 已完成（v2.6.8） |
-| [**批 D：渲染组织**](./CHANGELOG.md#268---2026-11-18) | `render-chunk` 时间切片（首帧 N 行 + rAF 逐帧追加 + 代次守卫） | ✅ 已完成（v2.6.8） |
-| [**批 E：CSS 抽取**](./CHANGELOG.md#268---2026-11-18) | 内联样式分层拆分（style/base + features），逐字节等价、零视觉变化 | ✅ 已完成（v2.6.8） |
-| [**批 F：server 导出全量 + 列序持久化**](./CHANGELOG.md#268---2026-11-18) | `exportRows()` 全量导出（宿主取数）+ 列序放行（行序仍禁用） | ✅ 已完成（v2.6.8） |
+| [**无限滚动 + cursor 分页**](./CHANGELOG.md#268---2026-11-18) | `infinite` 属性（scroll 底部自动 `load-more`）+ `appendRows()` 追加通道… | ✅ 已完成（v2.6.8） |
+| [**服务端分组/聚合**](./CHANGELOG.md#268---2026-11-18) | server 行模型下 `groupBy` 协议 + 服务端聚合值 + 混合行渲染 + 层级折叠 | ✅ 已完成（v2.6.8） |
+| [**数据层缓存**](./CHANGELOG.md#268---2026-11-18) | helper TTL/去重/后台刷新/purge/LRU 上界 + groupBy/cursor 键维度 | ✅ 已完成（v2.6.8） |
+| [**渲染组织**](./CHANGELOG.md#268---2026-11-18) | `render-chunk` 时间切片（首帧 N 行 + rAF 逐帧追加 + 代次守卫） | ✅ 已完成（v2.6.8） |
+| [**CSS 抽取**](./CHANGELOG.md#268---2026-11-18) | 内联样式分层拆分（style/base + features），逐字节等价、零视觉变化 | ✅ 已完成（v2.6.8） |
+| [**server 导出全量 + 列序持久化**](./CHANGELOG.md#268---2026-11-18) | `exportRows()` 全量导出（宿主取数）+ 列序放行（行序仍禁用） | ✅ 已完成（v2.6.8） |
 
 ### table 缺口补齐续批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**批 G：infinite 缓冲上界与淘汰**](./CHANGELOG.md#268---2026-11-18) | 缓冲上界 `max-loaded-rows`（超界淘汰最旧行），防长会话内存线性增长 | ✅ 已完成（v2.6.8） |
-| [**批 H：server 分组空值组表达**](./CHANGELOG.md#268---2026-11-18) | `groupKey` 空串/空值 = 空值组（渲染走既有「（空）」文案），不再剔除；测试 + 文档 | ✅ 已完成（v2.6.8） |
-| [**批 I：server 全表合计行**](./CHANGELOG.md#268---2026-11-18) | `summary-scope="all"` 在 server 模式由宿主提供合计值（`summary-values`）… | ✅ 已完成（v2.6.8） |
+| [**infinite 缓冲上界与淘汰**](./CHANGELOG.md#268---2026-11-18) | 缓冲上界 `max-loaded-rows`（超界淘汰最旧行），防长会话内存线性增长 | ✅ 已完成（v2.6.8） |
+| [**server 分组空值组表达**](./CHANGELOG.md#268---2026-11-18) | `groupKey` 空串/空值 = 空值组（渲染走既有「（空）」文案），不再剔除；测试 + 文档 | ✅ 已完成（v2.6.8） |
+| [**server 全表合计行**](./CHANGELOG.md#268---2026-11-18) | `summary-scope="all"` 在 server 模式由宿主提供合计值（`summary-values`）… | ✅ 已完成（v2.6.8） |
 
 ### table 组合边界收口
 
@@ -214,22 +214,22 @@
 | [**开发/CI 运行时升级到 Node 26 LTS**](./CHANGELOG.md#267---2026-11-08) | `.nvmrc` 24.22.2 → **26.13.0**（Active LTS，2026-10-28 起…） | ✅ 已完成（v2.6.7） |
 | [**依赖升级到当前最新（无 major）**](./CHANGELOG.md#267---2026-11-08) | `pnpm outdated -r` 清零：biome 2.6.4 / vitest 5.1.0… | ✅ 已完成（v2.6.7） |
 
-### T 批：demands 编号立项
+### 需求单立项批
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**T5 tree 虚拟滚动**](./CHANGELOG.md#267---2026-11-08) | `virtual`/`item-height` + 1 万节点验证… | ✅ 已完成（v2.6.7） |
-| [**T6 upload 三件套**](./CHANGELOG.md#267---2026-11-08) | `storage-key` 持久化 + form 一等公民 + 错误摘要条（4 key ×10 语言） | ✅ 已完成（v2.6.7） |
-| [**T8+T12 范围预设与技能**](./CHANGELOG.md#267---2026-11-08) | date-picker `ranges` + 倒置交换 + confirm start/end… | ✅ 已完成（v2.6.7） |
-| [**T10 gantt 资源池**](./CHANGELOG.md#267---2026-11-08) | `pool` 超配检测 + `oas-resource-conflict` 幂等事件… | ✅ 已完成（v2.6.7） |
-| [**T11 table 三 L3**](./CHANGELOG.md#267---2026-11-08) | pivot/value-format/query 按需子路径（61 单测 + 3 预算档） | ✅ 已完成（v2.6.7） |
-| [**T15 组合配方**](./CHANGELOG.md#267---2026-11-08) | recipes：Action Sheet / 终端 / JSON 对照（零组件改动） | ✅ 已完成（v2.6.7） |
-| [**T4 command 多级导航**](./CHANGELOG.md#267---2026-11-08) | `children` + `levelLoader`、面包屑、Esc/→/← 逐级、`oas-navigate` | ✅ 已完成（v2.6.7） |
-| [**T10 负荷视图**](./CHANGELOG.md#267---2026-11-08) | `show-resource-load` 面板 + `computeResourceLoad` L3（19 单测）… | ✅ 已完成（v2.6.7） |
-| [**T11 values-change**](./CHANGELOG.md#267---2026-11-08) | upload detail 加 value 键 + NO_WRITEBACK 防回环（9 单测含无回环证据） | ✅ 已完成（v2.6.7） |
-| [**T12 axe 扩 guide**](./CHANGELOG.md#267---2026-11-08) | 26 页全扫 9 组修复（含 checkbox 组件级 aria-label 镜像）；baselineKey 消歧 | ✅ 已完成（v2.6.7） |
-| [**T13 form 链审计**](./CHANGELOG.md#267---2026-11-08) | 无安全冗余；core 子路径导出=架构级候选；form 行文案待版本刷新 | ✅ 已完成（v2.6.7） |
-| [**T14 WSL 容器模式**](./CHANGELOG.md#267---2026-11-08) | `--container` wslc 模式（.nvmrc 推导镜像…） | ✅ 已完成（v2.6.7） |
+| [**tree 虚拟滚动**](./CHANGELOG.md#267---2026-11-08) | `virtual`/`item-height` + 1 万节点验证… | ✅ 已完成（v2.6.7） |
+| [**upload 三件套**](./CHANGELOG.md#267---2026-11-08) | `storage-key` 持久化 + form 一等公民 + 错误摘要条（4 key ×10 语言） | ✅ 已完成（v2.6.7） |
+| [**范围预设与技能**](./CHANGELOG.md#267---2026-11-08) | date-picker `ranges` + 倒置交换 + confirm start/end… | ✅ 已完成（v2.6.7） |
+| [**gantt 资源池**](./CHANGELOG.md#267---2026-11-08) | `pool` 超配检测 + `oas-resource-conflict` 幂等事件… | ✅ 已完成（v2.6.7） |
+| [**table 三 L3**](./CHANGELOG.md#267---2026-11-08) | pivot/value-format/query 按需子路径（61 单测 + 3 预算档） | ✅ 已完成（v2.6.7） |
+| [**组合配方**](./CHANGELOG.md#267---2026-11-08) | recipes：Action Sheet / 终端 / JSON 对照（零组件改动） | ✅ 已完成（v2.6.7） |
+| [**command 多级导航**](./CHANGELOG.md#267---2026-11-08) | `children` + `levelLoader`、面包屑、Esc/→/← 逐级、`oas-navigate` | ✅ 已完成（v2.6.7） |
+| [**负荷视图**](./CHANGELOG.md#267---2026-11-08) | `show-resource-load` 面板 + `computeResourceLoad` L3（19 单测）… | ✅ 已完成（v2.6.7） |
+| [**values-change**](./CHANGELOG.md#267---2026-11-08) | upload detail 加 value 键 + NO_WRITEBACK 防回环（9 单测含无回环证据） | ✅ 已完成（v2.6.7） |
+| [**axe 扩 guide**](./CHANGELOG.md#267---2026-11-08) | 26 页全扫 9 组修复（含 checkbox 组件级 aria-label 镜像）；baselineKey 消歧 | ✅ 已完成（v2.6.7） |
+| [**form 链审计**](./CHANGELOG.md#267---2026-11-08) | 无安全冗余；core 子路径导出=架构级候选；form 行文案待版本刷新 | ✅ 已完成（v2.6.7） |
+| [**WSL 容器模式**](./CHANGELOG.md#267---2026-11-08) | `--container` wslc 模式（.nvmrc 推导镜像…） | ✅ 已完成（v2.6.7） |
 | [**fill-handle 批**](./CHANGELOG.md#267---2026-11-08) | table 拖拽填充柄（auto 语义序列推导 + 真浏览器两层根因修复 + 三引擎 e2e 8 条；默认链零增量…） | ✅ 已完成（v2.6.7） |
 | [**Z3/Z6 批（gantt 性能债）**](./CHANGELOG.md#267---2026-11-08) | 超配检测扫描线化（等价性对拍实证）+ 负荷面板桶条列虚拟化（列窗口同源数学）；gantt 链持平 | ✅ 已完成（v2.6.7） |
 | [**Z2 gantt 超配自动排程避让（B 路线）**](./CHANGELOG.md#267---2026-11-08) | `levelConflicts()` 方法 + 纯引擎 gantt-level.ts（判据同源）… | ✅ 已完成（v2.6.7） |
@@ -238,7 +238,7 @@
 | [**gantt 资源增强批**](./CHANGELOG.md#267---2026-11-08) | 分配编辑（编辑弹窗配方+未登记只读 chip）+ `levelConflicts` reassign 改派模式（日期不） | ✅ 已完成（v2.6.7） |
 | [**scheduler 视图批**](./CHANGELOG.md#267---2026-11-08) | `view="resource-timeline"` 第 7 档：行=资源/连续日轴跨多天/事件跨列横条… | ✅ 已完成（v2.6.7） |
 | [**gantt 模块化批**](./CHANGELOG.md#267---2026-11-08) | 7390→5161 行四模块拆分（style/types/utils/helpers；API 零漂移…） | ✅ 已完成（v2.6.7） |
-| [**oas-mdca 消费反馈批（T8-T12）**](./CHANGELOG.md#267---2026-11-08) | menubar action 收起 + keep-open 例外 + shortcuts-in-editable… | ✅ 已完成（v2.6.7） |
+| [**oas-mdca 消费反馈批**](./CHANGELOG.md#267---2026-11-08) | menubar action 收起 + keep-open 例外 + shortcuts-in-editable… | ✅ 已完成（v2.6.7） |
 | [**Z12-Z15 长尾收口批**](./CHANGELOG.md#267---2026-11-08) | reassign 候选日历过滤 + 冲突检测入口去重 + SSR/引用相等文档… | ✅ 已完成（v2.6.7） |
 | [**审查修复批（v2.6.6 后 review 收口）**](./CHANGELOG.md#267---2026-11-08) | 跨根可访问名实质修复（Z8 二次修正）+ row-auto-height 三缺陷（C1 回填跳/I1 隐藏可见/I2）… | ✅ 已完成（v2.6.7） |
 | [**table 补齐小批**](./CHANGELOG.md#267---2026-11-08) | TSV/CSV 导入 L3 helper（`data/table/import`：嗅探 + RFC 4180 状态机）… | ✅ 已完成（v2.6.7） |
@@ -487,7 +487,7 @@
 | [**v2.5.7**](./CHANGELOG.md#257---2026-09-27) | **qrcode 形状化体积压缩**：rounded/dots 数据区由逐模块 `<use>` 改「合并路径 + 1×」 | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **table 字段类型系统 + 分组视图 + kanban + 单元格性能专项**（多维表格类场景评估立项…） | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **编辑器完成度 + kanban 二期 + core 重连架构 + 文档批**（评估立项续批）：table 浮层编辑… | ✅ 已完成 |
-| [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | demands 修复 + onReconnect 受益者接线 + kanban RTL/键盘长尾 + token… | ✅ 已完成 |
+| [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | 需求单修复 + onReconnect 受益者接线 + kanban RTL/键盘长尾 + token… | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **全仓监听复核 + 画册/日历 recipe**：51 文件 document/window 监听重连甄别台账（A）… | ✅ 已完成 |
 | [**v2.5.8**](./CHANGELOG.md#258---2026-10-03) | **宿主属性撞名遮蔽 + 文档批修复 + 宿主/CDN 验证**：`prefix`/`suffix`/`blur`… | ✅ 已完成 |
 | [**v2.5.9**](./CHANGELOG.md#259---2026-10-05) | **表单读值通道 + 默认校验时机根治**：oas-input 及「字符串输入系」（textarea…） | ✅ 已完成 |

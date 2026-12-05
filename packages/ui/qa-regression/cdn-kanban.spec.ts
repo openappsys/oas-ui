@@ -1,5 +1,5 @@
 // CDN 打包版与 ESM 一致性：oas-kanban 在 dist/cdn.js 下真注册、真渲染、renderCard property 通道可用。
-// 动机：demands 里 swatch 曾出现「CDN 渲染即报错、ESM 正常」的打包路径分叉——data 族新组件应专门覆盖。
+// 动机：需求单里 swatch 曾出现「CDN 渲染即报错、ESM 正常」的打包路径分叉——data 族新组件应专门覆盖。
 import { test, expect } from '@playwright/test'
 import { join } from 'node:path'
 

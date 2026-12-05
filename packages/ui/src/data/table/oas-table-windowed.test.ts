@@ -1263,7 +1263,7 @@ describe('OASTable windowed × 可选视觉协议（visual-total / visual-start�
 // 展开点击只派发 oas-expand（宿主控制 expanded/total/数据回填），坐标口径 = 拍平数据行序（与非树形 windowed 同）。
 
 describe('windowed × 树形懒加载（hasChildren 契约）', () => {
-  it('T1 hasChildren 行渲染展开钮 + depth 缩进 + aria-expanded（懒装载：无 children 数据）', () => {
+  it('用例 1 hasChildren 行渲染展开钮 + depth 缩进 + aria-expanded（懒装载：无 children 数据）', () => {
     const { el } = mountWindowed({
       windowed: '',
       total: '4',
@@ -1286,7 +1286,7 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     expect(firstTds[3]!.style.paddingInlineStart, 'depth0 无子孙 → 不设内联').toBe('')
   })
 
-  it('T2 点击展开钮：只派发 oas-expand，不改 expanded 属性、不本地展开（宿主控制）', () => {
+  it('用例 2 点击展开钮：只派发 oas-expand，不改 expanded 属性、不本地展开（宿主控制）', () => {
     const { el } = mountWindowed({
       windowed: '',
       total: '4',
@@ -1299,14 +1299,14 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     const events: Array<{ key: string; expanded: boolean; lazy?: boolean }> = []
     el.addEventListener('oas-expand', (e) => events.push((e as CustomEvent).detail))
     el.shadowRoot!.querySelector<HTMLElement>('button.toggle')!.click()
-    // T24 树形懒加载起 detail 增加 lazy 标识（hasChildren 行未装载 → lazy: true）；
+    // 树形懒加载起 detail 增加 lazy 标识（hasChildren 行未装载 → lazy: true）；
     // 宿主控制通道语义不变：只上报意图，本地不写 expanded
     expect(events).toEqual([{ key: '父', expanded: true, lazy: true }])
     expect(el.getAttribute('expanded'), 'windowed 树形下本地不改 expanded').toBeNull()
     expect(rowsOf(el).length, '行数不变（等宿主回填）').toBe(2)
   })
 
-  it('T3 宿主回写 expanded 后 aria-expanded 翻转；行号口径 = 拍平数据行序（data-row-index 连续）', () => {
+  it('用例 3 宿主回写 expanded 后 aria-expanded 翻转；行号口径 = 拍平数据行序（data-row-index 连续）', () => {
     const { el } = mountWindowed({
       windowed: '',
       total: '4',
@@ -1325,7 +1325,7 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     expect(idx, '拍平序连续（windowStart=0）').toEqual(['0', '1', '2', '3'])
   })
 
-  it('T4 非树形 windowed 零变化：无 hasChildren 行不渲染展开钮、oas-window-request 口径不变', () => {
+  it('用例 4 非树形 windowed 零变化：无 hasChildren 行不渲染展开钮、oas-window-request 口径不变', () => {
     // 与既有 init 请求测试同口径（height/row-height 在场，同步派发可断言）：
     // 改动前后 detail 形状逐值一致 = 纯 windowed 请求语义零变化锁
     const { el, reqs } = mountWindowed({
@@ -1341,7 +1341,7 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     expect(reqs).toEqual([{ start: 0, end: 17, reason: 'init' }])
   })
 
-  it('T5 嵌套 children（无 hasChildren，legacy 形态）在 windowed 下维持旧行为：不渲染展开钮 + 告警提示', () => {
+  it('用例 5 嵌套 children（无 hasChildren，legacy 形态）在 windowed 下维持旧行为：不渲染展开钮 + 告警提示', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { el } = mountWindowed({
       windowed: '',
@@ -1358,7 +1358,7 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     warn.mockRestore()
   })
 
-  it('T6 scrollToRow(key)：虚拟/窗口化下滚动到目标行（收起锚定的宿主配方底座）', () => {
+  it('用例 6 scrollToRow(key)：虚拟/窗口化下滚动到目标行（收起锚定的宿主配方底座）', () => {
     const { el } = mountWindowed({
       windowed: '',
       total: '100',
@@ -1371,7 +1371,7 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     expect(wrap.scrollTop).toBe(0)
     const ok = (el as unknown as { scrollToRow(key: string): boolean }).scrollToRow('行4')
     expect(ok).toBe(true)
-    // 与 T6b 同口径：scrollTop = absIndex × row-height = 4 × 32 = 128
+    // 与用例 6b 同口径：scrollTop = absIndex × row-height = 4 × 32 = 128
     expect(wrap.scrollTop).toBe(4 * 32)
     expect(
       (el as unknown as { scrollToRow(key: string): boolean }).scrollToRow('不存在'),
@@ -1379,7 +1379,7 @@ describe('windowed × 树形懒加载（hasChildren 契约）', () => {
     ).toBe(false)
   })
 
-  it('T6b scrollToRow 非视口表格返回 false；windowStart 偏移计入绝对行号', () => {
+  it('用例 6b scrollToRow 非视口表格返回 false；windowStart 偏移计入绝对行号', () => {
     // 非 virtual / 非 windowed：无滚动语义 → false
     const plain = new OASTable()
     plain.setAttribute('columns', JSON.stringify([{ key: 'name', title: '名称' }]))

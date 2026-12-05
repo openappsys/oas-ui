@@ -301,7 +301,7 @@ test('combobox 多选：点 chip × 移除已选项后面板保持展开（防�
   expect(stillOpen, '移除 chip 后面板保持展开（blur 不收面板）').toBe(true)
 })
 
-// T25 回归：打开态正向 Tab 曾把焦点丢到 body——keydown 无 Tab 分支时，浏览器原生迁移
+// 打开态正向 Tab 曾把焦点丢到 body——keydown 无 Tab 分支时，浏览器原生迁移
 // 目标落在面板内可聚焦区（vlist 视口等），随后 blur 链路同步隐藏面板使目标失效，迁移
 // 中断焦点落 body。契约：input 上 Tab → 先同步收面板再放行原生顺序导航（不 preventDefault），
 // 焦点落在面板外下一可聚焦元素。happy-dom 不实现 Tab 默认迁移，焦点落点必须真实浏览器断言。

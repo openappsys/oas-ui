@@ -962,7 +962,7 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
       { uiSchema: { users: { widget: 'array-table' } }, initialValues: { users: [{ nick: 'A', vip: true }] } },
     )
     const vip = widgetOf(el, 'users.0.vip') as HTMLElement & { shadowRoot: ShadowRoot }
-    expect(vip, '表格行内字段按全名可查').not.toBeNull()
+    if (!vip) throw new Error('表格行内字段按全名可查：widgetOf(el, users.0.vip) 未命中')
     expect(vip.tagName.toLowerCase()).toBe('oas-switch')
     expect(vip.getAttribute('aria-label'), '列头承载视觉标签，单元格 switch 名走 title 注入').toBe('VIP')
     const button = vip.shadowRoot.querySelector<HTMLElement>('button[role="switch"]')!

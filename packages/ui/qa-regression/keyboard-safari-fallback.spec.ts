@@ -1,4 +1,4 @@
-// T34 WebKit/Safari 键盘可达兜底回归：Safari/WebKit 点击按钮不移动焦点（macOS 平台惯例，
+// WebKit/Safari 键盘可达兜底回归：Safari/WebKit 点击按钮不移动焦点（macOS 平台惯例，
 // Playwright webkit 同样表现）——点击 trigger 打开面板后焦点仍在 body，Tab 的 keydown 落在
 // body，trigger/面板通道全部收不到 → 面板悬空不收（修复前 webkit 本文件全挂：面板保持展开
 // 且 activeElement 卡死 body）。修复：六族面板打开时挂 document 级 keydown capture，收到
@@ -39,7 +39,7 @@ const CASES: PickerCase[] = [
     tag: 'oas-select',
     pagePath: '/components/select.html',
     attrs: {
-      placeholder: 'T34 兜底',
+      placeholder: '兜底',
       options: '[{"label":"苹果","value":"apple"},{"label":"香蕉","value":"banana"},{"label":"橙子","value":"orange"}]',
     },
     triggerSel: 'button[part="trigger"]',
@@ -50,7 +50,7 @@ const CASES: PickerCase[] = [
     tag: 'oas-combobox',
     pagePath: '/components/combobox.html',
     attrs: {
-      placeholder: 'T34 兜底',
+      placeholder: '兜底',
       options: '[{"label":"苹果","value":"apple"},{"label":"香蕉","value":"banana"}]',
     },
     triggerSel: 'input[part="input"]',
@@ -61,7 +61,7 @@ const CASES: PickerCase[] = [
     tag: 'oas-auto-complete',
     pagePath: '/components/auto-complete.html',
     attrs: {
-      placeholder: 'T34 兜底',
+      placeholder: '兜底',
       // trigger-on-focus：聚焦即展开（auto-complete 语义是「输入优先」，点击不展开）——
       // 让「真实点击打开面板」成立，其余形态保持基础
       'trigger-on-focus': '',
@@ -75,7 +75,7 @@ const CASES: PickerCase[] = [
     tag: 'oas-cascader',
     pagePath: '/components/cascader.html',
     attrs: {
-      placeholder: 'T34 兜底',
+      placeholder: '兜底',
       options:
         '[{"label":"浙江","value":"zj","children":[{"label":"杭州","value":"hz"},{"label":"宁波","value":"nb"}]},{"label":"江苏","value":"js","children":[{"label":"南京","value":"nj"}]}]',
     },
@@ -87,7 +87,7 @@ const CASES: PickerCase[] = [
     tag: 'oas-tree-select',
     pagePath: '/components/tree-select.html',
     attrs: {
-      placeholder: 'T34 兜底',
+      placeholder: '兜底',
       options:
         '[{"label":"前端","value":"fe","children":[{"label":"框架","value":"framework","children":[{"label":"React","value":"react"},{"label":"Vue","value":"vue"}]},{"label":"样式","value":"css"}]},{"label":"后端","value":"be","children":[{"label":"Node","value":"node"}]}]',
     },
@@ -98,7 +98,7 @@ const CASES: PickerCase[] = [
     name: 'time-picker',
     tag: 'oas-time-picker',
     pagePath: '/components/time-picker.html',
-    attrs: { value: '09:00:00', placeholder: 'T34 兜底' },
+    attrs: { value: '09:00:00', placeholder: '兜底' },
     triggerSel: 'input[part="trigger"]',
     webkitBodyProbe: false, // trigger 是 input，点击聚焦（组件内通道）
     // Safari 兜底口径：焦点在 body 时纯收面板不 commit——e2e 形态焦点在组件内走既有
@@ -130,7 +130,7 @@ for (const c of CASES) {
         const anchor = document.createElement('button')
         anchor.id = `${id}-anchor`
         anchor.type = 'button'
-        anchor.textContent = 'T34 锚点'
+        anchor.textContent = '锚点'
         wrap.appendChild(anchor)
         document.body.appendChild(wrap)
       },

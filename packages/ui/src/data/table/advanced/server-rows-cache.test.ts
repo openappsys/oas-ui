@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createServerRowsCache, serverCacheKey, type ServerCacheQuery } from './server-rows-cache.js'
 
 /**
- * server 数据源缓存核心纯逻辑单测（批 C S1）。
+ * server 数据源缓存核心纯逻辑单测。
  *
  * 模块零 DOM 依赖：签名（完整查询序列化）、条目（TTL 过期）、在途登记（合并/解除）
  * 三块可独立单测；TTL 推进用 fake timers（Date.now 被 mock）。

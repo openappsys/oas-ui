@@ -192,7 +192,7 @@ describe('OASChipsInput 粘贴拆分', () => {
     expect(el.value).toEqual(['a@b.co', 'c@d.co', 'e@f.co', 'g@h.co', 'i@j.co'])
   })
 
-  it('全角分号 / 全角逗号（中文 IME）同样拆分与成 chip（T15）', () => {
+  it('全角分号 / 全角逗号（中文 IME）同样拆分与成 chip', () => {
     const el = mount()
     paste(el, 'a@b.co；c@d.co，e@f.co')
     expect(el.value).toEqual(['a@b.co', 'c@d.co', 'e@f.co'])

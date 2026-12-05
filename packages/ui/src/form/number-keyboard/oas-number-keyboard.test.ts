@@ -216,7 +216,7 @@ describe('OASNumberKeyboard', () => {
   })
 })
 
-describe('OASNumberKeyboard 长按连删（v2.6.9 批 A）', () => {
+describe('OASNumberKeyboard 长按连删（v2.6.9）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     vi.useFakeTimers()

@@ -246,7 +246,7 @@ test('dropdown loading 菜单项：spinner 视觉 + 禁点，异步恢复后还�
     timeout: 10000,
   })
   // 打开异步 demo 菜单并选「保存」→ 该项转圈禁点（demo 1.5s 后恢复）
-  // T40：异步 demo 是动作菜单（kind:"action"）→ 叶子 role=menuitem（曾是缺省 menuitemradio）
+  // 异步 demo 是动作菜单（kind:"action"）→ 叶子 role=menuitem（曾是缺省 menuitemradio）
   await page.evaluate(() => document.querySelector('#dd-async')!.setAttribute('open', ''))
   await page.waitForSelector('#dd-async [role="menuitem"]', { timeout: 5000 })
   await page.locator('#dd-async [role="menuitem"]', { hasText: '保存' }).first().click()
@@ -723,10 +723,10 @@ test('dropdown 非 split 触发器：hover 展开不移动键盘焦点', async (
   expect(activeId, 'hover 展开不抢焦点').toBe('e2e-outside')
 })
 
-// ===== T40（WCAG 4.1.2）AX 树审计回归：动作菜单语义 =====
+// ===== AX 树审计回归（WCAG 4.1.2）：动作菜单语义 =====
 // 曾现缺陷：dropdown 的动作菜单（命令项）缺省暴露为 menuitemradio + aria-checked=false
 // （menuitemradio 只适用真正的单选互斥选项组）；且 ul[role=menu] 可访问名误用导航文案「导航」。
-test('dropdown ARIA 语义（T40）：动作项=menuitem 无 aria-checked，选项组=menuitemradio + aria-checked 如实，菜单名随触发器', async ({
+test('dropdown ARIA 语义：动作项=menuitem 无 aria-checked，选项组=menuitemradio + aria-checked 如实，菜单名随触发器', async ({
   page,
 }) => {
   await page.goto('/components/dropdown.html', { waitUntil: 'domcontentloaded' })

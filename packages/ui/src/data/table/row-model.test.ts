@@ -11,7 +11,7 @@ import {
 
 /**
  * row-model.ts 纯函数单测：请求原因推导（含页码重置规则）、同值去重签名与
- * infinite 判定（触底 / append 去重 / 到底 / 批 G 缓冲上界解析）。
+ * infinite 判定（触底 / append 去重 / 到底 / 缓冲上界解析）。
  */
 
 const state = (
@@ -245,7 +245,7 @@ describe('infiniteHasMore（到底判定）', () => {
   })
 })
 
-describe('parseMaxLoadedRows（批 G：infinite 缓冲上界解析）', () => {
+describe('parseMaxLoadedRows（infinite 缓冲上界解析）', () => {
   it('合法正整数（含前导空白）→ 上界值', () => {
     expect(parseMaxLoadedRows('1')).toBe(1)
     expect(parseMaxLoadedRows('50')).toBe(50)

@@ -7,10 +7,10 @@ import { OASTable } from './index.js'
 import './edit/index.js'
 
 /**
- * T32 同缺陷类残余（settle 管线静默拆编辑的「同屏交互」向量 ×2）+ row-key 列切格中断：
+ * 同缺陷类残余（settle 管线静默拆编辑的「同屏交互」向量 ×2）+ row-key 列切格中断：
  *
  * settleEdit 三条调用路径（update 增量快路径 / update 全量 / 虚拟滚动帧）对进行中编辑
- * 无差别静默 exitEdit。同屏交互触发的两条路径此前绕过了 T32#1 的「可编辑格点击让位」
+ * 无差别静默 exitEdit。同屏交互触发的两条路径此前绕过了既有的「可编辑格点击让位」
  * 守卫：
  * - 向量①：编辑被校验拦截后单击非可编辑格 → 行点击选中重建 → settleEdit 静默拆编辑
  *   （零事件、已输内容丢弃、invalid 标记同被抹掉）；

@@ -380,7 +380,7 @@ const EXPECTED_CROSS: Record<string, string[]> = {
   'command.recent': ['form', 'navigation'],
   'dynamicInput.moveUp': ['data', 'form'],
   'dynamicInput.moveDown': ['data', 'form'],
-  // T24 table 声明式校验 rules 的缺省文案复用（table 属 data 家族，复用 form/schemaForm 键）
+  // table 声明式校验 rules 的缺省文案复用（table 属 data 家族，复用 form/schemaForm 键）
   'form.valueMissing': ['data', 'form'],
   'schemaForm.minLength': ['data', 'form'],
   'schemaForm.maxLength': ['data', 'form'],

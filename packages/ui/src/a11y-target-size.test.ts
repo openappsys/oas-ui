@@ -1,7 +1,7 @@
 ﻿/**
  * WCAG 2.2 delta 修复守卫（vitest，源码级断言）。
  *
- * 背景（T41 全组件审计，SC 2.5.8 Target Size Minimum / 2.4.11 Focus Not Obscured）：
+ * 背景（全组件审计，SC 2.5.8 Target Size Minimum / 2.4.11 Focus Not Obscured）：
  * 4206 站点全量探针（187 组件页，穿透 shadow 量 getBoundingClientRect + 24px 圆间距例外
  * 自动判定）测得一批 <24×24 的交互目标。凡「视觉规格不变即可修」的（透明 ::before 热区
  * 外扩 / 轨道盒加高负 margin 补偿 / 滚动容器 scroll-padding），本轮以纯 CSS/属性级修复；

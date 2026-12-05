@@ -135,7 +135,7 @@ const OPTION_STYLE = `
   cursor: not-allowed;
   opacity: 0.5;
 }
-/* T27 焦点委托（虚拟模式活动行承载真实焦点）：视觉指示由 .active 高亮承担，
+/* 焦点委托（虚拟模式活动行承载真实焦点）：视觉指示由 .active 高亮承担，
    UA 默认焦点环会在行内再画一圈与高亮重复；强制色下高亮底色被系统覆盖，
   改回系统色实线焦点环（WCAG 2.4.7） */
 .option:focus-visible {
@@ -731,7 +731,7 @@ ${OPTION_STYLE}
    不在 vlist 注入，避免行高与定位数学打架 */
 ${TOUCH_TARGET_CSS}
 
-/* T27 虚拟模式活动项播报器：与输入框/触发器同树的常驻 live region（视觉隐藏但读屏可达，
+/* 虚拟模式活动项播报器：与输入框/触发器同树的常驻 live region（视觉隐藏但读屏可达，
    不用 display:none——那会把 live region 一并隐藏）。activedescendant 跨 shadow 的 IDREF
    不被 AT 解析，活动项文本经此通道播报 */
 .a11y-live {
@@ -860,7 +860,7 @@ export class OASSelect extends OASFormElement {
 
   private activeIndex = 0
   private openState = false
-  /** 常驻 live region（T27：虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
+  /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
   private announcerEl: HTMLElement | null = null
   /** 焦点委托标记：真实焦点落在 vlist 选项行（跨 shadow roving focus） */
   private rowFocusActive = false
@@ -960,7 +960,7 @@ export class OASSelect extends OASFormElement {
     // 列表可达性锚点（幂等补齐）：水合接管旧快照时模板不重建，id/aria-controls 由这里兜底
     this.listbox?.setAttribute('id', LISTBOX_ID)
     this.triggerEl?.setAttribute('aria-controls', LISTBOX_ID)
-    // T27 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
+    // 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
     this.ensureAnnouncer()
     this.watchTriggerName()
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
@@ -1011,11 +1011,11 @@ export class OASSelect extends OASFormElement {
 
     this.triggerEl?.addEventListener('click', () => this.toggle())
     this.triggerEl?.addEventListener('keydown', (e: KeyboardEvent) => this.handleTriggerKey(e))
-    // T27 焦点委托：焦点进入 vlist 选项行后，键盘事件从行内冒泡到 vlist（trigger 收不到）
+    // 焦点委托：焦点进入 vlist 选项行后，键盘事件从行内冒泡到 vlist（trigger 收不到）
     this.vlist?.addEventListener('keydown', (e: KeyboardEvent) => this.handleRowKey(e))
     // 焦点落在 vlist 选项行内即记为「持有列表焦点」，窗口重建/关闭时据此回填。
     // searchable 例外：焦点通道是搜索框（打字语义），行拿到焦点一律是误入——指针按下
-    // tabindex=-1 的行会触发浏览器默认聚焦、抢走搜索框焦点，此后按键全落行上（T27 交叉审 I1）。
+    // tabindex=-1 的行会触发浏览器默认聚焦、抢走搜索框焦点，此后按键全落行上（交叉审 I1）。
     // 这里把焦点还给搜索框且不建立委托态（行 mousedown 已 preventDefault，此处是兜底）。
     this.vlist?.addEventListener('focusin', (e: FocusEvent) => {
       if (this.hasAttr('searchable')) {
@@ -1031,7 +1031,7 @@ export class OASSelect extends OASFormElement {
       }
       this.rowFocusActive = true
     })
-    // T27 窗口重建会销毁聚焦行：滚动重算后把焦点还给活动行
+    // 窗口重建会销毁聚焦行：滚动重算后把焦点还给活动行
     this.vlist?.addEventListener('oas-scroll', () => this.restoreRowFocusSoon())
     // autofocus：原生 autofocus 不穿透 shadow，挂载后手动聚焦 trigger 一次（对齐 oas-input 转接 pattern）
     if (this.hasAttr('autofocus')) {
@@ -1337,7 +1337,7 @@ export class OASSelect extends OASFormElement {
     const mobile = this.isMobileSheet()
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
-      // T34 Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
+      // Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
       // 焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收（Esc 同样）。
       // document 级 capture 补听 Tab（body 上的 keydown 不冒泡到组件，capture 才能在
       // document 层先看到）；摘除与外点关闭同生命周期（见下方 else 分支）。
@@ -1370,7 +1370,7 @@ export class OASSelect extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
-      // T34 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.syncAriaActiveDescendant()
       // 焦点委托在虚拟选项行时关闭面板：行随窗口/面板销毁，焦点必须回触发器（否则掉到 body）
@@ -1389,7 +1389,7 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
    * Safari 点击按钮不聚焦（平台惯例），面板打开后焦点仍在 body，trigger/面板的 keydown
    * 通道全部收不到——面板悬空不收、Tab 契约断裂。本监听只兜「事件源在组件外」的形态：
    * - target 在组件外（Safari 的 body 形态）→ 收面板、放行导航（不 preventDefault，原生
@@ -1500,7 +1500,7 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * 虚拟列表行键盘（T27 焦点委托）：焦点在 vlist 选项行时，事件经 vlist 冒泡到这里
+   * 虚拟列表行键盘（焦点委托）：焦点在 vlist 选项行时，事件经 vlist 冒泡到这里
    * （trigger 的 keydown 收不到）。语义与 handleTriggerKey 展开态分支一致，
    * 另补 Esc/Tab 的「关闭 + 焦点回触发器」——行会随面板/窗口销毁，不能把焦点留死在里面。
    */
@@ -1520,7 +1520,7 @@ export class OASSelect extends OASFormElement {
       this.triggerEl?.focus()
     } else if (e.key === ' ') {
       // 行上 Space 与 Enter 同义：选中当前活动行（单选选中后收起，多选 toggle 保持
-      // 展开连续挑选，行为完全对齐行上 Enter）——T25 契约统一。此前仅拦默认滚动
+      // 展开连续挑选，行为完全对齐行上 Enter）——契约统一。此前仅拦默认滚动
       // 不选中（M2），行上选中语义统一收敛到 Enter/Space 两键。
       e.preventDefault()
       this.selectActive()
@@ -1558,7 +1558,7 @@ export class OASSelect extends OASFormElement {
     this.syncActiveSpeech()
   }
 
-  // ===== T27：虚拟模式活动项读屏通道（activedescendant 跨 shadow 不被 AT 解析） =====
+  // ===== 虚拟模式活动项读屏通道（activedescendant 跨 shadow 不被 AT 解析） =====
 
   /** 虚拟列表是否正在承载可见选项（loading/空态/分组回退时 vlist 隐藏，不需要跨树通道） */
   private virtualActive(): boolean {
@@ -1625,7 +1625,7 @@ export class OASSelect extends OASFormElement {
       if (this.focusActiveRow()) return
       // 活动行被滚出窗口（鼠标滚轮等）时行已不存在：焦点回触发器——面板保持展开、
       // Esc 仍可关闭。下一次方向键经 scrollActiveIntoView（vlist.scrollToIndex，窗口同步重建）
-      // 先把活动行带回窗口再聚焦，不会出现「按键静默无反应」的死键（T27 交叉审 I2）
+      // 先把活动行带回窗口再聚焦，不会出现「按键静默无反应」的死键（交叉审 I2）
       this.rowFocusActive = false
       this.triggerEl?.focus()
     })
@@ -1892,7 +1892,7 @@ export class OASSelect extends OASFormElement {
     row.setAttribute('aria-disabled', String(option.disabled === true || disabledByLimit))
     row.id = `opt-${optionIdx}` // aria-activedescendant 锚点（shadow 内 id 作用域隔离，无宿主冲突）
     row.setAttribute('data-index', String(optionIdx))
-    // T27 焦点委托：虚拟行在 vlist shadow 内，可被程序聚焦（-1 不进 Tab 序）——
+    // 焦点委托：虚拟行在 vlist shadow 内，可被程序聚焦（-1 不进 Tab 序）——
     // 无文本输入的虚拟模式把真实焦点移入活动行，AT 对焦点元素必可读
     if (this.isVirtualContainer(container)) row.tabIndex = -1
     if (optionIdx === this.activeIndex) row.classList.add('active')
@@ -1912,7 +1912,7 @@ export class OASSelect extends OASFormElement {
       this.selectValue(option.value)
     })
     // searchable：行不接收指针焦点——虚拟行 tabindex=-1，mousedown 默认会聚焦行并从搜索框
-    // 抢走焦点（打字中断，T27 交叉审 I1）；阻止默认聚焦后 click/选择链路不受影响
+    // 抢走焦点（打字中断，交叉审 I1）；阻止默认聚焦后 click/选择链路不受影响
     if (this.hasAttr('searchable')) {
       row.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault())
     }
@@ -2046,7 +2046,7 @@ export class OASSelect extends OASFormElement {
    * 虚拟滚动：让 activeIndex 所在项进入视口。走 vlist.scrollToIndex 公共契约而非直写
    * scrollTop——即时模式下它同步重建窗口，调用后目标行 DOM 必已存在（直写 scrollTop 要等
    * scroll 事件/rAF 才重算，期间的 focusActiveRow 会扑空，委托态回退后下一次方向键静默
-   * 失效，T27 交叉审 I2）。
+   * 失效，交叉审 I2）。
    */
   private scrollActiveIntoView(): void {
     const vlist = this.vlist
@@ -2068,7 +2068,7 @@ export class OASSelect extends OASFormElement {
     this.syncAriaActiveDescendant()
   }
 
-  /** 行容器是否为虚拟列表（vlist 的 item 元素）：虚拟行需额外可程序聚焦（T27 焦点委托） */
+  /** 行容器是否为虚拟列表（vlist 的 item 元素）：虚拟行需额外可程序聚焦（焦点委托） */
   private isVirtualContainer(container: HTMLElement): boolean {
     return container !== this.listbox
   }

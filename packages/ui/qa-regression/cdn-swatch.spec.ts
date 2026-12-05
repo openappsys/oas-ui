@@ -1,8 +1,8 @@
-// CDN swatch-group syncSelected 诊断：静态 HTML 带 value（demands 同款——首帧 update 时子项未升级）
+// CDN swatch-group syncSelected 诊断：静态 HTML 带 value（需求单同款——首帧 update 时子项未升级）
 import { test, expect } from '@playwright/test'
 import { join } from 'node:path'
 
-test('cdn swatch-group 静态 value 首帧（demands 复现）', async ({ page }) => {
+test('cdn swatch-group 静态 value 首帧（需求单复现）', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setContent(`<!doctype html><html><body>

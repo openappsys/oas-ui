@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
 /**
- * T11 Next fixture 验收（生产构建 + `next start`）：
+ * Next fixture 验收（生产构建 + `next start`）：
  * 1. 冷/热混合 locale 请求：同一进程连续请求 zh-CN / en-US / ar，再回到 zh-CN（热），逐 ID 校验文案；
  * 2. 禁 JS：DSD 快照必须自带全部文本与结构（区分服务端渲染 vs 客户端补渲染）；
  * 3. 水合：延迟客户端 chunk 后给快照 shadow 内的 style 打标，客户端注册完成后标记必须仍在

@@ -401,7 +401,7 @@ ${OPTION_STYLE}
   color: var(--oas-color-text-secondary);
   font-size: var(--oas-font-size-sm);
 }
-/* T27 虚拟模式活动项播报器：与输入框同树的常驻 live region（视觉隐藏但读屏可达，
+/* 虚拟模式活动项播报器：与输入框同树的常驻 live region（视觉隐藏但读屏可达，
    不用 display:none——那会把 live region 一并隐藏） */
 .a11y-live {
   position: absolute;
@@ -540,7 +540,7 @@ export class OASCombobox extends OASFormElement {
   private query = ''
   /** IME 组合中（compositionstart → compositionend）：键盘整段交还输入法（与 auto-complete 同口径） */
   private composing = false
-  /** 常驻 live region（T27：虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
+  /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
   private announcerEl: HTMLElement | null = null
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
@@ -576,7 +576,7 @@ export class OASCombobox extends OASFormElement {
     this.clearBtn = this.shadow.querySelector('.clear-btn')
     this.controlEl = this.shadow.querySelector('.control')
     this.vlist = this.shadow.querySelector<OASVirtualList>('oas-virtual-list')
-    // T27 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
+    // 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
     this.ensureAnnouncer()
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
@@ -736,7 +736,7 @@ export class OASCombobox extends OASFormElement {
       // 已播报」标记补播一次（每周期只播一次；过滤重渲染不重复播报）
       if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
       addOutsideDismiss(this.handleOutsideClick)
-      // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
       // 「面板开 + 焦点在 body」形态（宿主编程开面板/焦点被移走）下 input keydown 通道
       // 收不到，Tab 后面板悬空不收。capture 才能在 document 层先看到 body 上的 keydown。
       document.addEventListener('keydown', this.handleDocTabKey, true)
@@ -750,7 +750,7 @@ export class OASCombobox extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
-      // T34 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       i.removeAttribute('aria-activedescendant')
       this.openAnnounced = false
@@ -979,7 +979,7 @@ export class OASCombobox extends OASFormElement {
   /** 失焦/Esc/点击外部时回退：单选恢复为当前选中项 label（默认非破坏）；多选仅丢弃过滤词（输入框清空） */
   private handleBlur(): void {
     // 组合态兜底复位：个别环境可能丢发 compositionend，残留 true 会把后续按键全部吞掉
-    //（含 Tab——T25 的焦点掉落修复会失效）。blur 即组合必然中断，复位安全。
+    //（含 Tab——焦点掉落修复会失效）。blur 即组合必然中断，复位安全。
     this.composing = false
     if (this.injectDisabled()) return
     this.revert()
@@ -1057,12 +1057,12 @@ export class OASCombobox extends OASFormElement {
     this.activeIndex = (this.activeIndex + dir + n) % n
     this.syncActive()
     this.scrollActiveIntoView()
-    // T27：虚拟模式 activedescendant 跨 shadow 不被 AT 解析——焦点必须留在输入框（打字语义），
+    // 虚拟模式 activedescendant 跨 shadow 不被 AT 解析——焦点必须留在输入框（打字语义），
     // 活动项文本改走 live region 播报
     this.announceActiveInVirtual()
   }
 
-  // ===== T27：虚拟模式活动项读屏通道（combobox 需打字，焦点留在输入框 → live region） =====
+  // ===== 虚拟模式活动项读屏通道（combobox 需打字，焦点留在输入框 → live region） =====
 
   /** 虚拟列表是否正在承载可见选项（loading/空态/分组回退时 vlist 隐藏，同树 listbox 可读） */
   private virtualListActive(): boolean {
@@ -1208,12 +1208,12 @@ export class OASCombobox extends OASFormElement {
   }
 
   /**
-   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
    * 「面板开 + 焦点在 body」形态下 input keydown 通道收不到——Tab 后面板悬空不收。
    * - target 在组件外 → 收面板（closePanel，与 input 既有 Tab 分支同口径：草稿回退仍由
    *   blur → revert 链路承担）、放行导航（不 preventDefault）；
    * - target 在组件内 → 不拦，既有 input 通道处置。
-   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey T33 口径一致）。
+   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey 同口径）。
    */
   private handleDocTabKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab') return

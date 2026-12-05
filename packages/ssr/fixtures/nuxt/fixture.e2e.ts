@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
 /**
- * T11 Nuxt fixture 验收（`nuxt build` + `node .output/server/index.mjs`）：
+ * Nuxt fixture 验收（`nuxt build` + `node .output/server/index.mjs`）：
  * DSD 页由 Nitro 原样 HTML 输出；Vue 模板页覆盖 @oas-ui/nuxt 的 isCustomElement 配置。
  */
 

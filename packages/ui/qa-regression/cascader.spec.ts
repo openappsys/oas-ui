@@ -314,7 +314,7 @@ test('cascader virtual（D4）：千级长列窗口渲染 + 面板高度恒定 +
   await expect(page.locator('#cs-virtual-output')).toContainText('v999 / c999')
 })
 
-// T31 回归：展开态面板容器上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
+// 展开态面板容器上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
 // 契约：面板内 Tab（含 Shift+Tab）先收面板 + 焦点还 trigger，再放行原生顺序导航（不 preventDefault），
 // 焦点落在面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。
 test('cascader 展开态面板容器上 Tab：面板收起且焦点落面板外锚 button（不落 body）', async ({ page }) => {
@@ -369,7 +369,7 @@ test('cascader 展开态面板容器上 Tab：面板收起且焦点落面板外�
   expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
 })
 
-// T31 回归：filterable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板 display:none 隐藏，
+// filterable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板 display:none 隐藏，
 // 浏览器以隐藏内节点为起点算 Tab 目标落 body，面板悬着。契约：搜索框上 Tab 先收面板 + 还焦
 // trigger（不 preventDefault），顺序导航从 trigger 起算落面板外。
 test('cascader filterable 搜索框上 Tab：面板收起 + 焦点还 trigger 后顺序导航落锚 button', async ({ page }) => {
