@@ -70,8 +70,8 @@ function spyCapture(el: OASSwipeCell): { captures: number[]; releases: number[] 
   return { captures, releases }
 }
 
-function pointer(type: string, x: number, y = 0, pointerId = 1, button = 0): PointerEvent {
-  return new PointerEvent(type, {
+function pointer(type: string, x: number, y = 0, pointerId = 1, button = 0, timeStamp?: number): PointerEvent {
+  const ev = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
     composed: true,
@@ -80,14 +80,22 @@ function pointer(type: string, x: number, y = 0, pointerId = 1, button = 0): Poi
     clientX: x,
     clientY: y,
   })
+  // 引擎真实时间戳由「事件构造间隔」决定：慢机/满载下 move→up 间隔可 ≥8ms 且速度过 flick
+  // 阈值，合成滑动会意外走速度分支绕过位移 threshold（Node 22.18 node-compat 实抓）。
+  // 显式定义实例 timeStamp 覆盖只读原型 getter，让速度窗口确定可控。
+  if (timeStamp !== undefined) Object.defineProperty(ev, 'timeStamp', { value: timeStamp })
+  return ev
 }
 
 /** 完整横滑：down → move → up，返回 up 时 dispatchEvent 是否被 preventDefault 拦截 */
 function swipe(el: OASSwipeCell, fromX: number, toX: number, y = 10): void {
+  // 受控时间戳：每步 dt=300ms、速度 0.2px/ms < flick 0.5——稳定走「位移阈值」路径（本文件
+  // 绝大多数用例的语义）；flick 速度吸附有专属用例（显式 timeStamp 驱动，见独立 it）。
   const c = content(el)
-  c.dispatchEvent(pointer('pointerdown', fromX, y))
-  c.dispatchEvent(pointer('pointermove', toX, y))
-  c.dispatchEvent(pointer('pointerup', toX, y))
+  const dt = 300
+  c.dispatchEvent(pointer('pointerdown', fromX, y, 1, 0, 0))
+  c.dispatchEvent(pointer('pointermove', toX, y, 1, 0, dt))
+  c.dispatchEvent(pointer('pointerup', toX, y, 1, 0, dt * 2))
 }
 
 /** inline CSS 变量偏移（happy-dom 可靠反映 setProperty） */
