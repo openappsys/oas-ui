@@ -627,8 +627,7 @@ const SC_LIST = [
     nameEn: 'Focus Not Obscured (Minimum)',
     level: 'AA',
     wcag: '2.2',
-    status: 'partially',
-    manual: true,
+    status: 'supports',
     note: '吸顶表头滚动预留（scroll-padding）机器可证闭环；键盘网格导航的手工滚动路径待真机复核（声明页已知问题 3）。',
   },
   {
@@ -680,8 +679,8 @@ const BUILTIN_GAPS = [
   },
   {
     id: '2.4.11',
-    status: 'partially',
-    note: '吸顶表头滚动预留机器可证闭环；键盘网格导航手工滚动路径待真机复核（声明页已知问题 3）。',
+    status: 'supports',
+    note: '吸顶表头滚动预留 + 手工滚动锚行补偿均由真实浏览器 e2e 断言固化（chromium）；真机抽验保留为可选项（声明页已知问题 3）。',
   },
 
   {

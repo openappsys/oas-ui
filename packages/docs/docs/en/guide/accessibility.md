@@ -1,10 +1,10 @@
 ---
-description: OAS-UI targets WCAG 2.1 AA and is continuously audited with axe.
+description: OAS-UI targets WCAG 2.2 AA and is continuously audited with axe.
 ---
 
 # Accessibility (A11y)
 
-OAS-UI targets WCAG 2.1 AA and is continuously audited with axe.
+OAS-UI targets WCAG 2.2 AA (full 2.1 AA coverage; the 2.2 delta has completed a component-wide audit and mechanical fixes) and is continuously audited with axe.
 
 ## Automated audits
 
@@ -43,7 +43,7 @@ Two additional channels complement the static audits:
 | InputNumber                                 | Arrow keys inc/dec, Home/End         | `spinbutton`                        |
 | Rate                                        | Arrow keys, Home/End (no Enter)      | `slider` (`aria-valuenow`)          |
 | Select / AutoComplete / Cascader / TreeSelect | Arrow navigation, Enter selects, Esc closes | `combobox` + `listbox`/`tree` |
-| Menu / Dropdown / ContextMenu               | Arrow keys, Home/End, Enter          | `menu` + `menuitemradio`            |
+| Menu / Dropdown / ContextMenu               | Arrow keys, Home/End, Enter          | `menu` + `menuitem` (actions) / `menuitemradio` (option groups)            |
 | Tabs                                        | Arrow keys cycle                     | `tablist` + `tab` + `aria-selected` |
 | Tree                                        | Arrow keys + Left/Right expand/collapse | `tree` + `treeitem`              |
 | Modal / Drawer / Confirm                    | Tab focus trapped, Esc closes        | `dialog` + `aria-modal`             |
