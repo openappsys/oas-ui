@@ -24,7 +24,7 @@ describe('i18n 家族切片边界（仅导入 data/json-viewer 单入口）', ()
 
   it('form 族专属 key（cascader.placeholder，不在 data 切片）回退 raw key——切片边界真实生效', () => {
     // dev 下 registry 会因未命中打一条去重 console.warn（漏切片的最后提示），属预期行为
-    // 注：原探针 form.valueMissing 自起被 table（data 家族）合法复用进入 data 切片，
+    // 注：原探针 form.valueMissing 已被 table（data 家族）合法复用进入 data 切片，
     // 改用 form 族独占的 cascader.placeholder（data 切片实测不含）
     expect(t('cascader.placeholder')).toBe('cascader.placeholder')
   })

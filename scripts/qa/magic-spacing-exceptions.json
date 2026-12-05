@@ -599,19 +599,19 @@
       "file": "packages/ui/src/form/select/oas-select.ts",
       "property": "margin",
       "value": "-1px",
-      "reason": "视觉隐藏 live region 的标准 sr-only 几何（读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
+      "reason": "视觉隐藏 live region 的标准 sr-only 几何（虚拟列表读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
     },
     {
       "file": "packages/ui/src/form/combobox/oas-combobox.ts",
       "property": "margin",
       "value": "-1px",
-      "reason": "视觉隐藏 live region 的标准 sr-only 几何（读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
+      "reason": "视觉隐藏 live region 的标准 sr-only 几何（虚拟列表读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
     },
     {
       "file": "packages/ui/src/form/auto-complete/oas-auto-complete.ts",
       "property": "margin",
       "value": "-1px",
-      "reason": "视觉隐藏 live region 的标准 sr-only 几何（读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
+      "reason": "视觉隐藏 live region 的标准 sr-only 几何（虚拟列表读屏播报通道）：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度"
     },
     {
       "file": "packages/ui/src/commerce/address/oas-address.ts",

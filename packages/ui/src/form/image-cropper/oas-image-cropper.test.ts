@@ -665,7 +665,7 @@ describe('OASImageCropper', () => {
   })
 })
 
-describe('OASImageCropper 触控板像素级缩放（deltaMode，v2.6.9 批 A）', () => {
+describe('OASImageCropper 触控板像素级缩放（deltaMode，v2.6.9）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
   })

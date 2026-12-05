@@ -2311,7 +2311,7 @@ async function main() {
 
     // ㊴ select 虚拟模式（无文本输入）：焦点委托入 vlist 选项行——
     // 背景：activedescendant 指向 vlist shadow 内的真实 option，DOM 契约正确，但 NVDA 不解析
-    // 跨 shadow 的 IDREF，播报停在触发器（缺口）。修法：select 无打字需求，活动项变更时
+    // 跨 shadow 的 IDREF，播报停在触发器（虚拟列表读屏缺口）。修法：select 无打字需求，活动项变更时
     // 把**真实焦点**移入 vlist 选项行（跨 shadow roving focus）——AT 对焦点元素 100% 可读，
     // 不经 IDREF 解析。用非 searchable 的虚拟 demo（#select-height-virtual）。
     await open('/en/components/select.html')

@@ -2114,7 +2114,7 @@ describe('外部 label 命名优先级（update 直调路径）', () => {
   })
 })
 
-// ---- ：ranges 快捷区间预设 + 范围联动细节 ----
+// ---- ranges 快捷区间预设 + 范围联动细节 ----
 
 describe('OASDatePicker ranges 快捷区间预设（声明式 JSON 通道）', () => {
   beforeEach(() => {

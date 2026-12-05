@@ -29,6 +29,8 @@ jobs:
       - run: pnpm release:check:test
       # 三层文档边界门禁自测（索引行长度 / 状态三值 / 必带链接 / PRD 重名标题 / 版本段双向）
       - run: pnpm docs:test
+      # zh/en 结构对齐自测（标题序列 / DemoBlock 数 / API 行数的提取与基线双向锁死）
+      - run: pnpm docs:zh-en:test
       # 新组件脚手架自测（spec 解析 + 骨架生成判定的红绿两侧）；秒级，防开发期工具静默损坏
       - run: pnpm scaffold:check
       - run: pnpm test
@@ -51,6 +53,9 @@ jobs:
       # PRD 是需求层（二级标题不得重名），CHANGELOG 是事实层（版本段双向）。
       # 历史上 ROADMAP 单元格涨到 3243 字、PRD 三条同名标题堆叠，都是人记不住才发生的。
       - run: pnpm docs:check
+      # zh/en 双语页结构对齐（标题层级序列 / DemoBlock 数 / API 数据行数）——
+      # 一侧单方面增删章节/示例/API 行即红；现存漂移走 zh-en-baseline.json 双向锁死
+      - run: pnpm docs:zh-en
       - run: pnpm typecheck
       # 官网首页统计数字防漂移（与 api:check 同机制：重新生成 + git diff）。
       # ⚠️ 必须排在 perf:size 之前：perf:size 会用当前环境实测的 gzip 字节改写
@@ -186,7 +191,7 @@ jobs:
         run: SSR_FIXTURE=astro pnpm test:e2e:ssr --project=astro
       # Firefox DSD 验证（nuxt-firefox project：原生 DSD 水合 / 运行期注入 + polyfill / 无 polyfill 降级）。
       # Firefox 需要 apt 系统依赖（libgtk-3 等 XPCOM 加载库）——GitHub 官方镜像预装故此前裸装可过，
-      # Gitea 等精简 runner 镜像缺库必崩（Couldn't load XPCOM）；与其它 job 同款重试循环装依赖。
+      # 精简 CI runner 镜像缺库必崩（Couldn't load XPCOM）；与其它 job 同款重试循环装依赖。
       - name: Install Playwright Firefox (fixture DSD)
         run: |
           for attempt in 1 2 3; do

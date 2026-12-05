@@ -209,7 +209,7 @@ export class TableColumnSettingsController implements ReactiveController {
   /* ---------------- 触屏列重排按钮（HTML5 DnD 触屏不可用的替代路径） ---------------- */
 
   /** 为每个列头确保上移/下移按钮存在并同步禁用态（th 重渲染后由 hostUpdated 重建）。
-   *  可用性只由边界位决定（批 F 契约：列序是展示态，server / infinite 一律放行，
+   *  可用性只由边界位决定（契约：列序是展示态，server / infinite 一律放行，
    *  无能力闸门——历史上存在过写回拦截 + 按钮禁用的闸门组合，已移除） */
   private syncMoveButtons(ths: HTMLElement[]): void {
     const leaves = this.hostEl.effectiveColumns().map((c) => c.key)

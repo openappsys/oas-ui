@@ -470,7 +470,7 @@ table.addEventListener('oas-edit', (e) => {
 
 上面第一张表 `summary-scope` 缺省（`all`），第 1 页合计为全部 6 行的年龄和 177；第二张表 `summary-scope="page"`，第 1 页小计为当前页 3 行（30+25+35=90），翻页后小计随页变化。
 
-> **server / infinite 形态的全表合计（批 I）**：`row-model="server"` / `infinite` 下全量数据在服务端，`scope="all"` 缺省禁用（对当前页切片/已装载数据聚合会得到错误的「全量合计」）。宿主可经 **`summary-values`** 属性（JSON 对象：列 key → 宿主计算好的合计值，数值/字符串）提供全量合计——在场且合法时合计行按宿主值渲染（列布局与本地合计行一致、无值列留空）；未提供/非法时行为不变（禁用 + 一次性提示）。`scope="page"` 页内小计不受影响（仍走本地聚合），client 形态忽略该属性。
+> **server / infinite 形态的全表合计**：`row-model="server"` / `infinite` 下全量数据在服务端，`scope="all"` 缺省禁用（对当前页切片/已装载数据聚合会得到错误的「全量合计」）。宿主可经 **`summary-values`** 属性（JSON 对象：列 key → 宿主计算好的合计值，数值/字符串）提供全量合计——在场且合法时合计行按宿主值渲染（列布局与本地合计行一致、无值列留空）；未提供/非法时行为不变（禁用 + 一次性提示）。`scope="page"` 页内小计不受影响（仍走本地聚合），client 形态忽略该属性。
 
 ## 可展开行
 
@@ -918,10 +918,10 @@ fetchRows: async ({ signal, ...rest }) => {
 | 能力 | server 模式语义 | 与 windowed 对照 |
 | --- | --- | --- |
 | 导出 / 打印 | 仅当前页切片 + devWarn 一次（不阻断，防静默部分导出）；**导出全量**经宿主取数后调 `exportRows`（见「导出 CSV / Excel」节配方） | 同口径（windowed 输出已装载切片、server 输出当前页切片——切片口径不同，机制同型） |
-| 合计 `summary-scope="all"` | 禁用 + devWarn（全量口径未知）；**批 I 起宿主提供 `summary-values`（全量合计值）时放行**——合计行按宿主值渲染；`scope="page"` 页内合计照常 | windowed 下合计同为交宿主（本地跳过 + devWarn） |
+| 合计 `summary-scope="all"` | 禁用 + devWarn（全量口径未知）；**宿主提供 `summary-values`（全量合计值）时放行**——合计行按宿主值渲染；`scope="page"` 页内合计照常 | windowed 下合计同为交宿主（本地跳过 + devWarn） |
 | 分组 `group-by` | 宿主分组协议（请求 `detail.groupBy` + 宿主返回分组行按序渲染；本地分组不执行，折叠在当前页行内本地过滤）——见「服务端分组」小节 | windowed 同为交宿主（本地跳过 + devWarn） |
 | 行拖拽 | 禁用 + devWarn（行序语义服务端持有） | windowed 虚拟形态同样不可用（虚拟窗口行序不稳定，虚拟不兼容守卫） |
-| 列拖拽 / `setColumnOrder` | **支持（展示态）**：写回 column-keys + 派发 oas-column-order，与 client 同语义（列序是显示层语义，与服务端行序无关——批 F 契约）；列设置面板移动按钮照常可用 | windowed 同口径（本就无此闸门） |
+| 列拖拽 / `setColumnOrder` | **支持（展示态）**：写回 column-keys + 派发 oas-column-order，与 client 同语义（列序是显示层语义，与服务端行序无关——契约）；列设置面板移动按钮照常可用 | windowed 同口径（本就无此闸门） |
 | merge / span-method | 禁用 + devWarn | **同口径**（两边都跳过本地合并——占位行/切片边界与跨行合并相互腐蚀） |
 | 填充柄 / 区域选择 | 页内相对行号语义（`data-row-index` 为页内 0 起序）；只写当前已装载行、不静默扩行 | 同口径（windowed 同为只写已装载行、不静默扩行）。infinite 下同一列语义为**仅已装载行可操作 + 累计装载坐标**（`data-row-index` 与 `aria-rowindex` 同坐标，淘汰不重编号） |
 | 过滤面板候选值 | 来自当前页数据（页内语义，面板照常打开） | 不同口径：windowed 下面板不打开（宿主监听 `oas-filter-change` 自行实现全量过滤） |
@@ -932,7 +932,7 @@ fetchRows: async ({ signal, ...rest }) => {
 
 ### 边界：列序与编辑持久化
 
-- **列序持久化**：server / infinite 下列序**一律放行**（批 F 契约：列序是展示态，与服务端行序无关）——`setColumnOrder()` 写回 column-keys 并派发 `oas-column-order`，列设置面板的移动按钮照常可用；宿主初始化恢复持久化列序的程序化调用同样生效。推荐配方：监听 `oas-column-order` 存储列序 → 初始化时程序化 `setColumnOrder(savedKeys)` 恢复。
+- **列序持久化**：server / infinite 下列序**一律放行**（契约：列序是展示态，与服务端行序无关）——`setColumnOrder()` 写回 column-keys 并派发 `oas-column-order`，列设置面板的移动按钮照常可用；宿主初始化恢复持久化列序的程序化调用同样生效。推荐配方：监听 `oas-column-order` 存储列序 → 初始化时程序化 `setColumnOrder(savedKeys)` 恢复。
 - **页内编辑**：编辑仅本地生效，翻页回填新切片后草稿即丢失——v1 不提供服务端编辑回写契约；需要持久化编辑请在 `oas-edit` 监听中自行提交服务端，且不要依赖跨页草稿。
 
 ## 无限滚动（infinite + cursor 分页）
@@ -945,7 +945,6 @@ fetchRows: async ({ signal, ...rest }) => {
 <oas-table id="table" infinite columns='...' row-key="id"></oas-table>
 <script type="module">
   const table = document.getElementById('table')
-  let cursor // 组件在 detail.cursor 回传上次 appendRows 记录的游标
   table.addEventListener('oas-rows-request', async (e) => {
     const { requestId, cursor: prev, sortModel, filterValues, reason } = e.detail
     const res = await fetchNextChunk({ cursor: prev, sortModel, filterValues, reason }) // 宿主取数
@@ -977,7 +976,7 @@ A11y：`aria-rowcount` 用已知 total（未知时省略不写——读屏不作
 
 **与虚拟滚动（`height`）可叠加**：已装载缓冲整体走既有虚拟化窗口切片（大数据量推荐组合；触底检测基于滚动容器几何，虚拟与非虚拟同阈值）。
 
-**缓冲上界与淘汰（`max-loaded-rows`，批 G）**：缺省无上界（已装载缓冲随滚动线性增长，超长会话由宿主经到底信号 / `refreshRows()` 收敛）。配置合法正整数 N 后，缓冲收敛到**最近 N 行**——`appendRows` 追加超界时淘汰最旧行，滚动位按淘汰行数 × 行高自动回拉（当前视口行不跳）。淘汰只缩缓冲不减计数：`detail.start`（游标链定位）与「装满 total 即到底」判定按**累计装载数**参与，宿主游标与到底信号不受上界影响；`data` 属性替换写重置缓冲与计数并按上界裁剪。非法值一次性提示并按无上界处理。infinite 与 windowed 互斥（同开 windowed 优先并告警一次），需要窗口化数据缓冲的场景直接采用 windowed 形态。
+**缓冲上界与淘汰（`max-loaded-rows`）**：缺省无上界（已装载缓冲随滚动线性增长，超长会话由宿主经到底信号 / `refreshRows()` 收敛）。配置合法正整数 N 后，缓冲收敛到**最近 N 行**——`appendRows` 追加超界时淘汰最旧行，滚动位按淘汰行数 × 行高自动回拉（当前视口行不跳）。淘汰只缩缓冲不减计数：`detail.start`（游标链定位）与「装满 total 即到底」判定按**累计装载数**参与，宿主游标与到底信号不受上界影响；`data` 属性替换写重置缓冲与计数并按上界裁剪。非法值一次性提示并按无上界处理。infinite 与 windowed 互斥（同开 windowed 优先并告警一次），需要窗口化数据缓冲的场景直接采用 windowed 形态。
 
 填充柄 / 区域选择 / 过滤面板 / 历史 / 编辑在 infinite 下均为**已装载行语义**：**仅已装载行可操作**（不静默扩展未装载区域）；行号是**累计装载坐标**（`data-row-index` 与 `aria-rowindex` 同坐标，淘汰不使保留行重新编号——缓冲收敛到最近 N 行后，保留行的行号仍是其装载序）——与 server 模式页内语义同型，详见上方能力闸门表。
 
@@ -3073,7 +3072,7 @@ api 边界速查：`isSelected('')` 恒 false；`isEditing('')` 恒 false（编�
 
 **覆盖边界（负面清单）**：`bodyRow` 只作用于数据行——分节头（group-by）、展开内容、合计、空态/loading/占位行不调；`bodyCell` 只作用于数据列 td——勾选列、拖拽列、行尾展开钮列、列虚拟化占位格、被 span-method 声明覆盖的格不调（序号列/操作列/树形 toggle 首列/合并格照调）；`headerCell` 只叶子列（多级组列、拖拽/全选/展开 th 不调）；`headerRow` 为 thead 每一行；`empty` 只在真空态出口调（windowed 未装载不属空态、loading 在途不属空态）；`loading` 只在 loading 早退出口调（宿主 `loading` 属性或 server 在途态）；`pagination` 只在分页开启时调，未开启连默认分页器都不渲染。
 
-**交互注意**：① 合并列——bodyCell 在合并删格前调用，被吞 td 上的包裹白做；同值合并判定用钩子改写前的原始显示值（宿主把合并列渲染成图标/加包裹不影响合并分组）；② 编辑——进编辑清空 td、提交未变更/取消走 paintCell 局部恢复，恢复默认内容后 bodyCell 自动重跑（结构装饰自动回来）；③ 选择补丁——patchSelection 只就地更新 `data-selected` 不重跑钩子（从 `el` 读状态是最新的；把选中态烘进自建 DOM 的状态补丁路径不刷新）；④ 表头排序委托——thead 点击直通内置排序，钩子注入可点控件会与内置排序同发，自建排序 UI 需自行 `stopPropagation`；⑤ 异常策略——钩子抛错被守卫捕获、devWarn 一次（同槽同错去重）并跳过该槽，表格渲染继续不白屏，修复后下一轮自动恢复。形态取舍：依赖框架协调器的「组件整体替换」方案不可直译为命令式 DOM；headless 表格「渲染全权归宿主」是趋势方向；渲染器实例生命周期是重 DOM 复用时代的细粒度优化——本库 tr/td 随窗口重建，「默认装配后调用 + 每轮现读」的粗粒度模型等价覆盖。
+**交互注意**：① 合并列——bodyCell 在合并删格前调用，被吞 td 上的包裹白做；同值合并判定用钩子改写前的原始显示值（宿主把合并列渲染成图标/加包裹不影响合并分组）；② 编辑——进编辑清空 td、提交未变更/取消走 paintCell 局部恢复，恢复默认内容后 bodyCell 自动重跑（结构装饰自动回来）；③ 选择补丁——patchSelection 只就地更新 `data-selected` 不重跑钩子（从 `el` 读状态是最新的；把选中态烘进自建 DOM 的状态补丁路径不刷新）；④ 表头排序委托——thead 点击直通内置排序，钩子注入可点控件会与内置排序同发，自建排序 UI 需自行 `stopPropagation`；⑤ 异常策略——钩子抛错被守卫捕获、devWarn 一次（同槽同错去重）并跳过该槽，表格渲染继续不白屏，修复后下一轮自动恢复。形态取舍：依赖框架协调器的「组件整体替换」方案不可直译为命令式 DOM；headless 表格即「渲染全权归宿主」；渲染器实例生命周期是重 DOM 复用时代的细粒度优化——本库 tr/td 随窗口重建，「默认装配后调用 + 每轮现读」的粗粒度模型等价覆盖。
 
 <DemoBlock title="结构级渲染：状态列包色点 + 表头追加提示 + 行点击徽标（先 import structural-render 注册能力）">
   <oas-table aria-label="结构级渲染示例" id="table-structural" height="220" row-height="32" bordered></oas-table>
@@ -3519,7 +3518,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `height` | 虚拟滚动视口高度（px）；设置后仅渲染可见窗口行 + 首尾占位行 | `string` | `320` |
 | `hover` | 行 hover 底色开关（仅视觉，不影响选中行为），`"false"` 关闭 | — | — |
 | `indent-size` | 树形数据每级缩进量（px） | `string` | `24` |
-| `infinite` | 无限滚动 + cursor 分页（服务端取数形态）：滚动接近底部自动经 oas-rows-request（reason=load-more，detail.cursor 回传游标）请求下一块，宿主经 appendRows 回填（空数组 = 到底信号）；与 pagination 同开 pagination 优先、与 windowed 同开 windowed 优先（均互斥告警一次）；total 可选（未知总数场景 totalKnown=false，到底以宿主空块信号为准）；能力闸门与 row-model="server" 同口径（导出/打印仅已装载数据、合计 scope=all 缺省禁用（宿主提供 summary-values 时放行——批 I）、分组/行拖拽/merge 禁用（列序批 F 起无闸门——列序是展示态，与服务端装载序无关））；可选 max-loaded-rows 缓冲上界（批 G：超界淘汰最旧行，游标链与到底信号不受上界影响） | `boolean` | — |
+| `infinite` | 无限滚动 + cursor 分页（服务端取数形态）：滚动接近底部自动经 oas-rows-request（reason=load-more，detail.cursor 回传游标）请求下一块，宿主经 appendRows 回填（空数组 = 到底信号）；与 pagination 同开 pagination 优先、与 windowed 同开 windowed 优先（均互斥告警一次）；total 可选（未知总数场景 totalKnown=false，到底以宿主空块信号为准）；能力闸门与 row-model="server" 同口径（导出/打印仅已装载数据、合计 scope=all 缺省禁用（宿主提供 summary-values 时放行）、分组/行拖拽/merge 禁用（列序无闸门——列序是展示态，与服务端装载序无关））；可选 max-loaded-rows 缓冲上界（超界淘汰最旧行，游标链与到底信号不受上界影响） | `boolean` | — |
 | `loading` | 加载态：数据区显示加载占位行（表头保留） | `boolean` | — |
 | `max-height` | 表体限高滚动 + 表头吸顶（虚拟 height 同设时优先） | `string` | — |
 | `max-loaded-rows` | infinite 已装载缓冲的行数上界（合法正整数 N）：追加超界时淘汰最旧行（保留最近 N 行），滚动位按淘汰行数×行高回拉（视口不跳）；detail.start 与装满 total 判定按累计装载数参与（淘汰不影响游标链与到底信号）；缺省/非法 = 无上界（现状，非法值一次性提示） | — | — |
@@ -3566,11 +3565,11 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `translateText` | `translateText(key: string, params?: Record<string, string \| number>): string` | 翻译内置文案（就近 config-provider / locale；能力 controller 与外部自定义模板经此取词）。 |
 | `paintCell` | `paintCell(td: HTMLTableCellElement, col: TableColumn, row: Record<string, unknown>): void` | 重绘单元格为常规展示内容：清空后按 cellNode 挂载（尊重 render/cellTemplate 富内容）。 |
 | `scrollToRow` | `scrollToRow(key: string): boolean` | `scrollToRow(key: string): boolean`：滚动到指定行（virtual / windowed 视口生效，其余形态返回 false；virtual 非 windowed 仅支持扁平数据）。windowed 树形懒装载收起锚定的宿主配方底座：回填 total 突变后调它复位视口（锚定滚动走 scroll 通道，可能派发 reason=scroll 的 oas-window-request——与滚动驱动的窗口回填同语义） |
-| `notifyEdit` | `notifyEdit(kind: 'edit' \| 'edit-cancel' \| 'edit-invalid', detail: TableEditDetail): void` | 派发编辑结果事件（提交/取消/校验拒绝；detail 由 edit 能力组好）。事件名以字面量书写在此， |
-| `setColumnOrder` | `setColumnOrder(keys: string[]): void` | `setColumnOrder(keys: string[])`：更新列显示顺序（写回 column-keys 并重渲染，派发 oas-column-order，宿主可做持久化——如监听事件存储、初始化时程序化调用恢复）。批 F 契约：列序是展示态（与服务端行序无关），server 行模型 / infinite 下一律放行，与 client 同语义（无闸门、无告警）；仅行拖拽（行顺序）在服务端取数形态下保持禁用 |
+| `notifyEdit` | `notifyEdit(kind: 'edit' \| 'edit-cancel' \| 'edit-invalid', detail: TableEditDetail): void` | 派发编辑结果事件（提交 / 取消 / 校验拒绝；detail 由 edit 能力组好）。事件名在此以字面量书写，供 api 扫描静态识别事件清单；未 import 编辑能力时不会有任何调用 |
+| `setColumnOrder` | `setColumnOrder(keys: string[]): void` | `setColumnOrder(keys: string[])`：更新列显示顺序（写回 column-keys 并重渲染，派发 oas-column-order，宿主可做持久化——如监听事件存储、初始化时程序化调用恢复）。契约：列序是展示态（与服务端行序无关），server 行模型 / infinite 下一律放行，与 client 同语义（无闸门、无告警）；仅行拖拽（行顺序）在服务端取数形态下保持禁用 |
 | `setColumnWidth` | `setColumnWidth(key: string, width: number): void` | 更新指定列宽（写回 columns 对应列 width 并重渲染；派发 oas-column-resize）。property 列定义含函数时改内存 |
-| `exportMatrix` | `exportMatrix(): { headers: string[]; rows: string[][] }` | 导出矩阵：表头（列 title / headerTemplate 文本）+ 数据行。 |
-| `exportRows` | `exportRows(rows: Array<Record<string, unknown>>, options: { format?: 'csv' \| 'excel' \| 'clipboard'; filename?: string }): string` | `exportRows(rows, options?): string`：导出宿主传入的数据集（批 F：server / infinite 模式导出全量通道——宿主经 oas-rows-request 自行取回全量数据后调用，与导出当前展示集的 exportData 互不干扰）。列取当前有效列（与页面导出口径一致），行序 = 传入数组序；options.format 缺省 'csv'（'excel' 走 SpreadsheetML 下载，'clipboard' 生成 TSV 写系统剪贴板——剪贴板不可用时静默降级、仍返回文本由宿主自行处理）；options.filename 配文件名（csv / excel 通道，缺省取 export-file-name / export）；派发 oas-export（clipboard 通道 fileName 为空串） |
+| `exportMatrix` | `exportMatrix(): { headers: string[]; rows: string[][] }` | 导出矩阵：表头（列 title / headerTemplate 文本）+ 当前展示集数据行（windowed / infinite 下为已装载切片）。 |
+| `exportRows` | `exportRows(rows: Array<Record<string, unknown>>, options: { format?: 'csv' \| 'excel' \| 'clipboard'; filename?: string }): string` | `exportRows(rows, options?): string`：导出宿主传入的数据集（server / infinite 模式导出全量通道——宿主经 oas-rows-request 自行取回全量数据后调用，与导出当前展示集的 exportData 互不干扰）。列取当前有效列（与页面导出口径一致），行序 = 传入数组序；options.format 缺省 'csv'（'excel' 走 SpreadsheetML 下载，'clipboard' 生成 TSV 写系统剪贴板——剪贴板不可用时静默降级、仍返回文本由宿主自行处理）；options.filename 配文件名（csv / excel 通道，缺省取 export-file-name / export）；派发 oas-export（clipboard 通道 fileName 为空串） |
 | `exportData` | `exportData(format: ExportFormat, options: { fileName?: string }): string` | 导出并触发下载：生成内容 → Blob 下载 → 派发 `oas-export` |
 | `requestAutoHeightSync` | `requestAutoHeightSync(): void` | auto-height 能力回调：测量回填改变前缀和后，身份锚定 + 常规 update 渲染。 |
 | `appendRows` | `appendRows(rows: Array<Record<string, unknown>>, options?: { cursor?: string; total?: number; requestId?: number }): void` | `appendRows(rows, options?: { cursor?, total?, requestId? })`：追加已装载行（与 `data` 属性的替换语义区分——`data` 值变化写 = 重置装载缓冲，同值写为 no-op 不清缓冲）；`cursor` 记录为当前游标并在下次 load-more 请求 detail.cursor 原样回传；`total` 提供时同步 total 属性与 aria-rowcount；**空数组 = 「没有更多」到底信号**（停止触底触发并显示「已到底」提示行）；`requestId` 透传时组件做序号守卫（晚到旧响应静默丢弃 + 同序号重复回填幂等忽略，各一次性提示）；仅 infinite 生效形态可用，其余形态调用静默忽略并一次性提示 |
@@ -3597,7 +3596,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `oas-row-dblclick` | 双击数据行派发，`detail: { row, rowIndex }` |
 | `oas-row-reorder` | 行拖拽/Alt+↑↓ 重排，`detail: { from, to, row }`（to 为移除被拖行后的插入位；组件不改 data） |
 | `oas-rows-error` | 服务端取数失败（宿主经 reportRowsError 通知；server 行模型与 infinite 形态共用），`detail: { requestId, reason, error }`；组件同时显示内建错误条（role=alert，重试按钮调 refreshRows） |
-| `oas-rows-request` | 服务端取数请求（server 行模型与 infinite 形态共用；reason：init=挂载首载 / paginate=翻页或页大小变更 / sort=排序变更 / filter=过滤变更 / group=分组键变更 / refresh=refreshRows 强刷 / load-more=infinite 触底追加下一块），`detail: { requestId, start, end, sortModel, filterValues, reason, totalKnown, cursor?, groupBy? }`（server：start/end 为当前页半开区间 `(current-1)*pageSize ~ current*pageSize`、totalKnown 恒 true、group-by 在场时 groupBy 携带当前分组键（宿主据此返回分组行）；infinite：start/end 为累计已装载行数（区间语义不适用；批 G 起淘汰只缩缓冲不减计数——上界不影响游标链）、totalKnown 随 total 属性在场性、cursor 为上次 appendRows 记录的游标（首次 = 缺省）；requestId 组件内单调递增，宿主据此丢弃晚到旧响应；同值属性写不重发，data 写是回填不是新请求） |
+| `oas-rows-request` | 服务端取数请求（server 行模型与 infinite 形态共用；reason：init=挂载首载 / paginate=翻页或页大小变更 / sort=排序变更 / filter=过滤变更 / group=分组键变更 / refresh=refreshRows 强刷 / load-more=infinite 触底追加下一块），`detail: { requestId, start, end, sortModel, filterValues, reason, totalKnown, cursor?, groupBy? }`（server：start/end 为当前页半开区间 `(current-1)*pageSize ~ current*pageSize`、totalKnown 恒 true、group-by 在场时 groupBy 携带当前分组键（宿主据此返回分组行）；infinite：start/end 为累计已装载行数（区间语义不适用；启用上界后淘汰只缩缓冲不减计数——上界不影响游标链）、totalKnown 随 total 属性在场性、cursor 为上次 appendRows 记录的游标（首次 = 缺省）；requestId 组件内单调递增，宿主据此丢弃晚到旧响应；同值属性写不重发，data 写是回填不是新请求） |
 | `oas-scroll` | 虚拟滚动滚动事件（rAF 节流），`detail: { scrollTop, start, end }` |
 | `oas-sort-change` | 排序变化，`detail: { key, order: 'asc' \| 'desc' \| '' }` |
 | `oas-window-request` | windowed 模式下期望的行窗口未被已装载区间覆盖时派发，detail: { start, end, reason, visualStart?, visualEnd }（start/end 半开区间、绝对数据行下标，永远是数据坐标；reason 为 init / scroll / resize / data）。切片内含展开行或视觉协议生效时，期望区间按视觉槽位映射覆盖真实可见数据行（含展开属主行），并附带 visualStart / visualEnd（当前可视窗口的视觉坐标，供宿主视觉取数；不是切片 visual-start）。同一期望区间（含视觉字段）不重复派发 |

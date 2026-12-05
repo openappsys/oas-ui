@@ -4,7 +4,7 @@ import '@oas-ui/i18n'
 import { OASTable } from './index.js'
 
 /**
- * 树形懒加载（T24-②，client 形态）组件层单测：
+ * 树形懒加载（client 形态）组件层单测：
  *
  * 行元数据 `hasChildren: true`（无 children 数组）= 子节点未装载的懒加载父行：
  * - 渲染展开钮（此前仅 windowed 切片认 hasChildren，client 忽略）；

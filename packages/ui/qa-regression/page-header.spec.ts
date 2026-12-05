@@ -40,7 +40,7 @@ test('page-header responsive 紧凑：组件宽 <768px 时 data-compact 生效�
 }) => {
   // headless WebKit 的 ResizeObserver 派发缺陷：初始通知后永久静默（实测 contentRect 持续
   // 变化但 observer 不再回调，chromium/firefox 正常）——RO 驱动行为由 chromium/firefox 覆盖，
-  // 真实 Safari 归真机终验
+  // 真实 Safari 留待真机终验
   test.skip(browserName === 'webkit', 'headless WebKit RO 停止派发（环境怪癖，非组件缺陷）')
   await page.goto('/components/page-header.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-page-header[responsive]')

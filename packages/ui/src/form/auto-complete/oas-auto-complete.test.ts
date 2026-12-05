@@ -125,7 +125,7 @@ describe('OASAutoComplete', () => {
     expect(i.getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
   })
 
-  // T34 Safari/WebKit 键盘可达兜底：宿主编程开面板/焦点被移走后「面板开 + 焦点在 body」
+  // Safari/WebKit 键盘可达兜底：宿主编程开面板/焦点被移走后「面板开 + 焦点在 body」
   // 形态下 input keydown 通道收不到，Tab 后面板悬空不收。document 级 keydown capture
   // 补听：target 在组件外的 Tab → 收面板、放行原生导航（自由文本组件无草稿回退）。
   it('Safari 兜底：面板开着且焦点在 body → document 层 Tab 收面板（不拦截导航）', () => {
@@ -140,7 +140,7 @@ describe('OASAutoComplete', () => {
     expect(i.getAttribute('aria-expanded'), '面板收起，不悬空').toBe('false')
   })
 
-  it('Safari 兜底：IME 组合期 document 层 Tab 不收面板（交还输入法，与 input 通道口径一致）', () => {
+  it('Safari 兜底：IME 组合期 document 层 Tab 不收面板（交还输入法，与 input 通道同口径）', () => {
     const el = mount()
     const i = input(el)
     i.dispatchEvent(new Event('compositionstart'))
@@ -889,7 +889,7 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
     expect(vlistOf(el).getAttribute('height')).toBe('300')
   })
 
-  // ===== ：虚拟模式活动项跨 shadow 的读屏通道（焦点必须留在输入框，走 live region） =====
+  // ===== 虚拟模式活动项跨 shadow 的读屏通道（焦点必须留在输入框，走 live region） =====
 
   it('virtual：键盘移动活动项写入 shadow 内 live region（role=status + 选项文本 + N 之 M）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })

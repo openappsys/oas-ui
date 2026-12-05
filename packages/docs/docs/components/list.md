@@ -762,7 +762,7 @@ windowed 下行 `aria-setsize = total`、`aria-posinset = 绝对行号 + 1`。�
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
-| `setData` | `setData(value: unknown[]): void` | 数据写入（property 通道）。公开类型保持 `unknown[]`（API 文档类型准确），运行时经 |
+| `setData` | `setData(value: unknown[]): void` | 数据写入（property 通道）。公开类型保持 `unknown[]`（API 文档类型准确），运行时经 `parseJsonArray` 容忍 JSON 字符串 |
 
 #### 事件
 

@@ -145,7 +145,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 - 同机两次 full run 的 median 偏差声明写进 md 脚注
 - 现有 perf 门禁（perf:size / perf:browser:check / perf:browser:selftest）全绿不漂移
 
-### 边界外发现（评审实测附带，不在范围，已另行登记）
+### 边界外发现（评审实测附带，不在上节测量台范围，已另行登记）
 
 `renderSignature()` 每次 update 全量读取 `data` 属性（24.3M UTF-16 码元，堆驻留 ≈48.6 MB）并常驻两份字符串：仅切换 selected
 单次交互 9.7ms@1× / 79.4ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
@@ -247,11 +247,11 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：4 档语义双主题截图核对；缺省零漂移（既有 100 单测全绿）；type 与 selectable/selected 叠加不冲突；api:scan 收录；zh/en 文档 + demo。
 
-## 未发布：table 插件机制（轨二`.plugins` 实例注入）
+## 未发布：table 插件机制（轨二 `.plugins` 实例注入）
 
 > 正名：capability registry（`registerTableCapability`）= 官方能力包分发机制（已注册 auto-height / edit /
 > format / range / structural-render 五能力），**第三方插件机制此前不存在**。两轨制：轨一 = 能力包 import
-> 即注册（官方、进程内全局、非第三方契约；registry @internal 化另立专项，不与捆绑）；轨二 =
+> 即注册（官方、进程内全局、非第三方契约；registry @internal 化另立专项，不与本批捆绑）；轨二 =
 > `.plugins` 实例注入（**对外承诺的唯一第三方形态**）。本批交付轨二 + 示范插件（localStorage 视图状态
 > 持久化）。
 
@@ -277,7 +277,7 @@ cleanup 先 onCleanup LIFO 再 setup 返回值，抛错吞掉 devWarn 一次；�
 
 ### 预算与守卫
 
-- 接线增量**+1.37 KB gzip**（相对本批开工基线，≤ +1.5 KB 达标；绝对基线 79.00 KB 含同值写批
+- 接线增量 **+1.37 KB gzip**（相对本批开工基线，≤ +1.5 KB 达标；绝对基线 79.00 KB 含渲染签名税修复批
   +0.3 KB 先行）→ table 链 80.4 KB / 88 KB 档内（首次触预警线 79.2）；edit 链 113.3 / 120 KB 档内；
   cdn.js 827.8 / 830 KB（**余量 2.2 KB**，随下批增长评估重定档）——三条链 WARN 归因已写入 size.mjs
 - `update()` 首渲染前守卫：核心节点未绑定时保留脏标记早退（区别于旧实现的清标记早退），首渲染前写入
@@ -299,7 +299,7 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 
 ## 未发布：notice-bar 站点公告条三特性
 
-**起因**：站点顶部公告条场景（语言提示、维护通知）实测三缺口——无实心变体、无 slim 密度、无整条链接；评估确认补进 notice-bar 而非宿主各自手绘。
+**起因**：站点顶部公告条场景（语言提示、维护通知）实测三缺口——无实心变体、无 slim 密度、无整条链接；评估确认补进 notice-bar 而非宿主各自手绘（需求单登记）。
 
 - **`variant`**：`'tint'`（默认，既有视觉零变化）| `'solid'`（四档 type 各自语义色实心底 + `--oas-color-text-on-*` 反白文字/图标/action/关闭钮；暗色 token 变体；非法值回落 tint + devWarn 一次/值）。
 - **`size`**：`'md'`（默认）| `'sm'`（slim：padding 收紧、字号降一档、关闭/动作钮同步缩小；走马灯与 items 轮播同生效；`medium`/`small` 全称别名等价，经 normalizeSizeStrict 归一）。
@@ -308,14 +308,14 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 
 ## 未发布：table 对齐三件套 + 虚拟列表读屏通道
 
-**（需求单 2026-12-01 立项，行为形态参照仅对齐语义、实现原创）**：
+**table 对齐三件套（需求单 2026-12-01 立项，行为形态参照仅对齐语义、实现原创）**：
 
 - **列级 sorter**：`TableColumn.sorter?: (a, b) => number` 整行签名——列级比较函数完全接管该列（含 multi-sort 主/次级键），抛错整列降级内建比较器并整体重排序（严格弱序、跨引擎确定）+ 去重告警、NaN 归零；server/windowed/infinite 远端排序不执行（文档声明）；setter 检测递归 children + 识别 rules RegExp。
 - **树形懒加载**：行元数据 `hasChildren: true`（无 children）→ client 懒加载父行；`oas-expand` detail 增 `lazy?: true`（不加新事件）；占位行（`::part(lazy-row)` + `aria-busy` + spin + i18n 文案）；宿主回填 children 重喂 data 替换；windowed 不写本地 expanded/不渲染本地占位（守卫契约不变）；虚拟窗口路径不注入占位行（定高几何契约边界）。
 - **声明式 rules**：`TableColumn.rules?: TableValidationRule[]`（required/minLength/maxLength/pattern/message/trigger，纯配置双通道）；优先级 validate > rules > date 内置；trigger 缺省 blur、change 即时校验不派发事件；错误复用编辑态通道；required 管空值、格式类跳过空值；缺省文案复用 form.valueMissing/schemaForm.*（跨家族切片登记）。
 - **验收**：模型层纯函数单测 + 组件单测 30 用例 + e2e 3 条三浏览器 + demo zh/en 各三节 + API 表；语义点（sorter×multi-sort 优先级、lazy×windowed 守卫、rules 触发时机）交叉审。
 
-**（NVDA ㊴ 实测缺口修复）**：虚拟模式 activedescendant 跨 shadow 的 AT 播报——select 虚拟非 searchable 走真实焦点入 vlist 行（roving focus 跨 shadow），select 虚拟 searchable / combobox / auto-complete 虚拟走宿主 shadow 内 live region（`option.announce` i18n 16 语言，「选项文本，N 之 M」）；非虚拟不写；activedescendant 保留。展开即播报/聚焦当前高亮项（每展开周期一次，异步数据到达补播）；回填尊重面板插槽内用户焦点。验收：三组件单测 + NVDA ㊴/㊴b/㊵ 场景 + 焦点指示视觉复核（light/dark 主色实底）+ 两轮交叉审（一轮 3 Important 修复后复审可收口）。
+**虚拟列表读屏通道（NVDA ㊴ 实测缺口修复）**：虚拟模式 activedescendant 跨 shadow 的 AT 播报——select 虚拟非 searchable 走真实焦点入 vlist 行（roving focus 跨 shadow），select 虚拟 searchable / combobox / auto-complete 虚拟走宿主 shadow 内 live region（`option.announce` i18n 16 语言，「选项文本，N 之 M」）；非虚拟不写；activedescendant 保留。展开即播报/聚焦当前高亮项（每展开周期一次，异步数据到达补播）；回填尊重面板插槽内用户焦点。验收：三组件单测 + NVDA ㊴/㊴b/㊵ 场景 + 焦点指示视觉复核（light/dark 主色实底）+ 两轮交叉审（一轮 3 Important 修复后复审可收口）。
 
 ## v2.6.9：schema-form V2 与组件完善批（用户批 2026-11-23：①+② 全做、分三批）
 
@@ -459,30 +459,30 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 
 > ✅ 已完成（v2.6.9）
 
-### 批 A：大数组虚拟化 + 上传体验（form 族增强）
+### 大数组虚拟化 + 上传体验（form 族增强）
 
 - **form-list / array-table 虚拟滚动** ✅ 已完成（v2.6.9）：大数据集窗口化渲染（千行级数组表单），只渲染可视窗口 + overscan；行高动态测量；受控/校验/快照/name 重编号语义不变；与既有 `rows`/`min`/行操作共存。
 - **image-picker 自动压缩 + EXIF 方向** ✅ 已完成（v2.6.9）：`compress`（quality / max-dimension），输出 File 通道不变；浏览器解码已按 EXIF 正立渲染，压缩重编码不做二次转正（避免方向写坏），EXIF 方向作为元信息进 detail。
 - **image-cropper 触控板细粒度缩放** ✅ 已完成（v2.6.9）：deltaMode 像素级缩放 + Ctrl/Cmd+滚轮步进保留（修复触控板跳变）。
 - **number-keyboard 长按连删** ✅ 已完成（v2.6.9）：删除键长按 400ms 起连删（间隔递减），pointerup 释放停止。
 
-### 批 B：交易链路闭环（commerce 族新组件 ×3）
+### 交易链路闭环（commerce 族新组件 ×3）
 
 - **oas-cart（购物车列表）** ✅ 已完成（v2.6.9）：条目勾选 / 数量步进（步进器内建）/ 删除（滑动或按钮）/ 小计与全选联动 / 结算栏组合配方（与 goods-action / submit-bar）；`items` JSON 双通道 + `oas-change`（detail 含合计）。
 - **oas-order-card（订单卡片）** ✅ 已完成（v2.6.9）：状态徽标（待付款/待发货/已完成…可配置语义映射）/ 条目摘要（图+名+规格×数量）/ 金额区 / 操作按钮区（插槽化）/ 展开明细。
 - **oas-product-card（商品卡片）** ✅ 已完成（v2.6.9）：图（比例可选）/ 标题（两行截断）/ 价格（划线价+现价）/ 标签与促销位插槽 / 按钮区（插槽化）；横向/纵向两形态。
 
-### 批 C：问卷引擎（questionnaire 增强）
+### 问卷引擎（questionnaire 增强）
 
 - **逻辑跳转谓词引擎** ✅ 已完成（v2.6.9）：steps 增加 `when` 表达式（复用 schema-form expr 引擎与依赖图），驱动步骤显隐 / 跳转目标 / 自动跳过；与宿主手动控制正交（可关闭）。
 - **评分汇总** ✅ 已完成（v2.6.9）：`score-rules`（表达式 + 分值映射）+ 只读 `score` property + `oas-score` 事件（作答变化时重算）；评分题型由宿主组合（rate/scale 等既有件），引擎只做汇总。
 
-### 批 D：交互长尾与测试补齐
+### 交互长尾与测试补齐
 
 - **coupon 多券叠加规则** ✅ 已完成（v2.6.9）：`max-select` / 列表条目互斥组标记（`exclusiveGroup`）+ 组合校验事件。
 - **barrage 弹幕交互** ✅ 已完成（v2.6.9）：per-item 点赞（`oas-like`）/ 屏蔽（关键字过滤 `banned-words`）。
 - **oas-drag 吸附点/网格** ✅ 已完成（v2.6.9）：`snap`（targets 数组或 grid 尺寸）+ 吸附阈值与视觉提示。
-- **测试长尾** ✅ 已完成（v2.6.9）：drag-start 真实拖拽 e2e / 模式组 RTL 键盘 e2e（随批 D time-select/drag 触达后自然覆盖，不足则补）。
+- **测试长尾** ✅ 已完成（v2.6.9）：drag-start 真实拖拽 e2e / 模式组 RTL 键盘 e2e（time-select/drag 触达后自然覆盖，不足则补）。
 - ** a11y 生成器断言结构化** ✅ 已完成（v2.6.9）：页数硬编码改结构断言（随 V2 批已完成项核对，未完成则本批补）。
 
 ---
@@ -572,7 +572,7 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 
 ## v2.6.9：schema-form（JSON 声明式表单）
 
-**前置依赖**：DSL 全景调研（design 输入）已完成——设计输入结论：分层清单 + 表达式双轨设计建议 + 薄渲染层架构）；DSL 设计稿评审通过后再实现。
+**前置依赖**：DSL 全景调研（design 输入）已完成——设计输入结论：分层清单 + 表达式双轨设计建议 + 薄渲染层架构；DSL 设计稿评审通过后再实现。
 
 ### 设计稿（评审稿 v2，2026-11-23，经评审修订）
 
@@ -664,7 +664,7 @@ Shadow DOM 渲染（复用全部现有组件与 token；定向刷新 keyed 复�
 
 ---
 
-## v2.6.8：table 缺口补齐续批（批 G/H/I）
+## v2.6.8：table 缺口补齐续批
 
 ### 功能定义
 
@@ -672,7 +672,7 @@ table 服务端取数形态（server 行模型 / infinite）的三项公共能�
 
 ### 细粒度需求（按实施批次）
 
-**批 G：infinite 缓冲上界与淘汰**
+**infinite 缓冲上界与淘汰**
 
 - `infinite` 形态新增 `max-loaded-rows` 属性（合法正整数 N）：已装载缓冲的行数上界——`appendRows` 追加超界时淘汰最旧行（保留最近 N 行），渲染窗口随缓冲收敛
 - 滚动锚定：已装载区开头的淘汰把内容上移，视口按淘汰行数 × 行高回拉（不足钳 0 不为负）——当前视口行不跳
@@ -680,13 +680,13 @@ table 服务端取数形态（server 行模型 / infinite）的三项公共能�
 - 淘汰不影响游标链与到底判定：`detail.start` 与 hasMore（装满 total）用**累计装载数**（淘汰只缩缓冲不减计数）；宿主空块到底信号与淘汰正交
 - `data` 属性替换写 = 重置缓冲与计数 + 按上界裁剪（预填超界场景）
 
-**批 H：server 分组空值组表达**
+**server 分组空值组表达**
 
 - `groupKey` 空串 / `null` / `undefined` = **合法空值组**（不再剔除/降级为数据行）：渲染走既有「（空）」组文案（`table.groupEmpty` i18n，与本地分组同一份）；聚合（aggregates）照常
 - 区分：`kind:'group'` + 空值 groupKey → 空值组；缺 `kind` / `kind:'data'` 的数据行不受影响；无效 `kind` 值仍按数据行；非字符串且非空值的 groupKey（数值/布尔/对象）仍降级按数据行 + 一次性 devWarn（数据不丢）
 - 折叠语义：空值组键（归一 ''）参与折叠态标识，与普通组互不影响
 
-**批 I：server 全表合计行（宿主提供合计值）**
+**server 全表合计行（宿主提供合计值）**
 
 - `summary-scope="all"` 在 server / infinite 形态**不再禁用**——新增 `summary-values` 属性（JSON 对象：列 key → 宿主计算好的合计值，数值/字符串）：在场且合法时合计行按宿主值渲染（列布局与本地合计行一致、无值列留空、非法形态的值忽略）
 - 未提供 / 非法 JSON 时行为 = 现状（scope=all 禁用 + devWarn 一次；非法值另一次性提示）
@@ -725,30 +725,30 @@ table 服务端取数形态（server 行模型 / infinite）的三项公共能�
 
 ### 详细需求（按实施批次）
 
-**批 A：无限滚动 + cursor 分页**
+**无限滚动 + cursor 分页**
 
 - `infinite` 布尔属性（与 `pagination` / `windowed` 互斥，互斥告警一次）：滚动接近底部自动请求下一块（`oas-rows-request` 的 reason 增加 `'load-more'`；detail 增加 `cursor?: string`——上次响应游标，宿主回填时提供）
 - `appendRows(rows, options?: { cursor?: string; total?: number })` 公开方法：追加装载行（区别于 `data` 属性的替换语义），组件内维护已装载行与游标；`total`/`cursor` 可选（未知总数场景渲染不依赖总数）
 - 底部 loading 行与「已到底」态；A11y：`aria-rowcount` 用已知 total（未知时省略）+ `aria-busy`；能力闸门（导出/合计/分组仅已装载数据，告警或禁用与 server 模式同口径）
 
-**批 B：服务端分组/聚合**
+**服务端分组/聚合**
 
 - `row-model="server"` 下允许分组：`group-by` 生效时请求 detail 增加 `groupBy`，宿主返回含分组行的结果（或组件按服务端给出的分组行渲染——协议按服务端分块/分组的通行心智设计）；聚合值由宿主提供（组行行内字段 `aggregates`，以列 key 为键），不再本地计算；列级 `aggregate: true` 指定该列显示组行聚合（组行按列布局，无值的聚合格留空）
 - 与 client 分组、windowed、infinite 的互斥/组合矩阵写清
 
-**批 C：数据层缓存（helper 层）**
+**数据层缓存（helper 层）**
 
 - `createServerSource` 增加缓存：键 = 完整查询（页码/排序/过滤/分组/游标），TTL 可配（默认合理值，`0` = 不缓存）、条目上界 LRU 淘汰、`refresh({ purge })` 清缓存、去重（同键在途合并）、后台刷新（stale-while-revalidate）选项；缓存层在 helper 内，不影响组件协议；helper 仅服务「服务端分页/分组」形态（与 infinite 组合不适用——整页覆盖回填与追加语义冲突）
 
-**批 D：渲染组织 / worker 渲染**
+**渲染组织 / worker 渲染**
 
 - 超大表格（非虚拟或虚拟下主线程压力）的渲染组织：paintCell/行构建可下沉 worker 或分批调度（chunked rendering），保持现有行为零漂移；先做「分批渲染/时间切片」，worker 作为后续增量
 
-**批 E：CSS 抽取**
+**CSS 抽取**
 
 - 组件内联 STYLE 模板按层拆分（base/table/features），构建期合并；零视觉变化、构建产物体积不增
 
-**批 F：server 模式导出全量 + 列序持久化契约**
+**server 模式导出全量 + 列序持久化契约**
 
 - server 模式导出：提供「导出全部（经宿主取数）」（`export-all` 请求协议或回调）；列序持久化：server 模式下允许 `setColumnOrder`（列序属展示态，服务端行序无关），仅行顺序操作保持禁用
 
@@ -884,7 +884,7 @@ table 服务端取数形态（server 行模型 / infinite）的三项公共能�
 
 ### 功能定义
 
-P1 中优先增强四项 + P2 顺手小项四件一批，来源为 应用场景差距梳理 §三 能力缺口清单（「做组件能力不做产品」原则下的高复用件）。全部落在既有组件能力增强，无新重型组件。
+P1 中优先增强四项 + P2 顺手小项四件一批，来源为应用场景差距梳理 §三 能力缺口清单（「做组件能力不做产品」原则下的高复用件）。全部落在既有组件能力增强，无新重型组件。
 
 ### 详细需求
 
@@ -928,7 +928,7 @@ P1 中优先增强四项 + P2 顺手小项四件一批，来源为 应用场景�
 
 ### 功能定义
 
-四项组件能力一批，来源为 全量应用场景差距梳理的立项决策（原则：做组件能力，不做产品）。scheduler 补冲突校验与键盘可达；chart 补横向条与 opt-in 自定义 tooltip；新增 oas-scanner（相机扫码）与 oas-signature（签名板）两个通用件。
+四项组件能力一批，来源为全量应用场景差距梳理的立项决策（原则：做组件能力，不做产品）。scheduler 补冲突校验与键盘可达；chart 补横向条与 opt-in 自定义 tooltip；新增 oas-scanner（相机扫码）与 oas-signature（签名板）两个通用件。
 
 ### 详细需求
 
@@ -1064,25 +1064,25 @@ pool 超配检测只做检测与视觉标注；本批补齐**手动触发的自�
 
 ---
 
-## v2.6.7：（立项交付）
+## v2.6.7（多项立项交付）
 
 ### 功能定义
 
-按编号立项的八项，共用「全部落地、单测 + 三引擎实测实证」收口标准：
+按需求单立项的八项，共用「全部落地、单测 + 三引擎实测实证」收口标准：
 
-1. ** tree 虚拟滚动**：`virtual` / `item-height`（`--oas-tree-row-height` token）——1 万节点渲染行数有界，键盘/ARIA 全量序不破；连带修 checked 闭包 O(n²) 与 vlist 尾随帧重建销毁聚焦行。
-2. ** upload 三件套**：`storage-key` 元数据持久化（不含内容）+ `oas-form` 一等公民注册 + 错误摘要条（retryAll/clearErrors），i18n 4 key ×10 语言。
-3. ** date-picker 范围完备**：`ranges` 快捷预设（置灰/交换/缓存随 type）+ 倒置自动交换 + confirm 带 start/end。
-4. ** gantt 资源池**：`pool` 联动共享池 + `computeResourceConflicts` 超配检测 + `oas-resource-conflict` 幂等事件。
-5. **T11 table 三 L3**：`pivot`（pivotMatrix）/ `value-format`（createFormatter）/ `query`（applyQuery + createQueryState），按需子路径 + 独立预算档。
-6. ** resource 技能**：`skills` 字段 + `show-skills` chips（显式 false 口径，真省略号）。
+1. **tree 虚拟滚动**：`virtual` / `item-height`（`--oas-tree-row-height` token）——1 万节点渲染行数有界，键盘/ARIA 全量序不破；连带修 checked 闭包 O(n²) 与 vlist 尾随帧重建销毁聚焦行。
+2. **upload 三件套**：`storage-key` 元数据持久化（不含内容）+ `oas-form` 一等公民注册 + 错误摘要条（retryAll/clearErrors），i18n 4 key ×10 语言。
+3. **date-picker 范围完备**：`ranges` 快捷预设（置灰/交换/缓存随 type）+ 倒置自动交换 + confirm 带 start/end。
+4. **gantt 资源池**：`pool` 联动共享池 + `computeResourceConflicts` 超配检测 + `oas-resource-conflict` 幂等事件。
+5. **table 三 L3**：`pivot`（pivotMatrix）/ `value-format`（createFormatter）/ `query`（applyQuery + createQueryState），按需子路径 + 独立预算档。
+6. **resource 技能**：`skills` 字段 + `show-skills` chips（显式 false 口径，真省略号）。
 7. **组合配方**：recipes 页 Action Sheet / 终端 / JSON 对照三配方（不加组件）。
-8. ** command 多级导航**：`children` 声明式 + `levelLoader` 动态子级，面包屑/Esc 逐级/每级过滤，`oas-navigate` 事件。
-9. **T10 资源负荷视图**：`show-resource-load` 面板（轴对齐桶条、>100% danger、aria 摘要 + 可聚焦滚动区、max-height token）+ `computeResourceLoad` L3 helper；gantt 链再定档 80 KB。review 修复：滚动路径 forced reflow（读 82→3）+ 高度上限。
-10. ** values-change 补齐**：upload `oas-change` detail 加`value` 键（与 form 读取器同串），NO_WRITEBACK 防回环。
-11. ** axe 扩 guide**：26 页全扫，9 组违规全修（暗色代码主题/5 段对比度/checkbox aria-label 镜像组件级修复/终端配方），baselineKey 目录段消歧。
-12. ** form 链审计**：无安全冗余可清；「余量 4 B」系过时数据（实际 80.7%）；core 子路径导出列为架构级候选项。
-13. ** WSL 容器模式**：`--container`（wslc）镜像按 .nvmrc 推导、证据协议兼容；发行版模式 Ubuntu Node 版本由`.nvmrc` 决定（26.13.0）+ pnpm 12.5.1；首次真跑实证 /mnt/d 全量 Wall-clock 伪影形态。
+8. **command 多级导航**：`children` 声明式 + `levelLoader` 动态子级，面包屑/Esc 逐级/每级过滤，`oas-navigate` 事件。
+9. **资源负荷视图**：`show-resource-load` 面板（轴对齐桶条、>100% danger、aria 摘要 + 可聚焦滚动区、max-height token）+ `computeResourceLoad` L3 helper；gantt 链再定档 80 KB。review 修复：滚动路径 forced reflow（读 82→3）+ 高度上限。
+10. **values-change 补齐**：upload `oas-change` detail 加 `value` 键（与 form 读取器同串），NO_WRITEBACK 防回环。
+11. **axe 扩 guide**：26 页全扫，9 组违规全修（暗色代码主题/5 段对比度/checkbox aria-label 镜像组件级修复/终端配方），baselineKey 目录段消歧。
+12. **form 链审计**：无安全冗余可清；「余量 4 B」系过时数据（实际 80.7%）；core 子路径导出列为架构级候选项。
+13. **WSL 容器模式**：`--container`（wslc）镜像按 .nvmrc 推导、证据协议兼容；发行版模式 Ubuntu Node 版本由 `.nvmrc` 决定（26.13.0）+ pnpm 12.5.1；首次真跑实证 /mnt/d 全量 Wall-clock 伪影形态。
 
 ### 验收标准
 
@@ -1142,7 +1142,7 @@ pool 超配检测只做检测与视觉标注；本批补齐**手动触发的自�
 
 ### 详细需求
 
-- 遍历规则与 `scripts/perf/size.mjs` 一致（静态 import 闭包，不跟动态 import）；审计报告存档 `.opencode/tmp/archive-2026-11-04/`。
+- 遍历规则与 `scripts/perf/size.mjs` 一致（静态 import 闭包，不跟动态 import）；审计报告内部归档。
 - 死文件扫描核实「不在全量入口闭包」的 34 个文件全部按设计（24 helper 型 L3 + 4 纯核入口 + ssr 子路径 + 5 仅 barrel 无消费者），零真死文件。
 - 双实现逐字比对：`normalizeChoice` ×17（15 个 3-arg 逐字相同 + 2 个 2-arg 等价变体）收敛为 `packages/ui/src/shared/choice.ts` 单一实现；input/input-number 的 4-arg warn 集成变体保留本地（告警策略与清洗耦合）。其余命中为同名撞车（`valueOf`/`warnOnce`）或 <120B 低于阈值，记录不修。
 - 未用导出扫描的 barrel 命中（icons/i18n/core）为 re-export 链误报，记录为扫描器限制。
@@ -1194,7 +1194,7 @@ pool 超配检测只做检测与视觉标注；本批补齐**手动触发的自�
 5. 前缀按**展示条目**记账（expand/group 行计入 display——第一版就覆盖，不是禁区）；
 6. 动态路径视口高用真实 `clientHeight`（`tableHeight()` 不含横滚条、表头覆盖——定高路径保持零变化）；
 7. `rowHeightPx()` 14 处调用点加判空钩子走动态几何（`computeVirtualWindow` 原函数不动）；「零增量」措辞改为「**零行为变化 + 亚 KB 常数**」，perf:size 如实断言；
-8. windowed flow 坐标改造（`windowedFlowItems` 前缀和化、像素相交请求映射`mapVisualWindowToDataDynamic`、expand 行维持定高、滚动帧「请求先于清空 + st 直传 + stableClearBody 垫高」）——**auto-height 关闭时这些路径逐字节不变**（式快照锁 + 既有 windowed 全套回归绿）。
+8. windowed flow 坐标改造（`windowedFlowItems` 前缀和化、像素相交请求映射 `mapVisualWindowToDataDynamic`、expand 行维持定高、滚动帧「请求先于清空 + st 直传 + stableClearBody 垫高」）——**auto-height 关闭时这些路径逐字节不变**（用例 4 式快照锁 + 既有 windowed 全套回归绿）。
 
 **雪崩修复的附带收益**：滚动帧请求时序修正（先于清空派发 + 权威位直传）修复了**定高 windowed 同样存在**的真实浏览器缺陷——清空 tbody 后 scrollTop 被钳回 0、请求按 0 位计算把宿主回填 ping 回起点（此前无一真实浏览器 e2e 覆盖 windowed 滚动回填，故潜伏）。
 
@@ -1208,7 +1208,7 @@ pool 超配检测只做检测与视觉标注；本批补齐**手动触发的自�
 
 ## v2.6.7：table windowed × 树形懒加载（已交付）
 
-> 设计稿（2026-11-04 批准）→ 已交付（同日）：坐标口径按拍平模型自然消解的判断经实现验证成立（data-row-index/事件行号/ARIA 与纯 windowed 同口径）；scrollToRow 收起锚定守卫修复（ignoreNextScroll 吞事件）与 e2e 锚定复位断言为交付后两轮交叉审的增量。验收全绿（单测 T1-T6b、demo e2e、全量回归）。
+> 设计稿（2026-11-04 批准）→ 已交付（同日）：坐标口径按拍平模型自然消解的判断经实现验证成立（data-row-index/事件行号/ARIA 与纯 windowed 同口径）；scrollToRow 收起锚定守卫修复（ignoreNextScroll 吞事件）与 e2e 锚定复位断言为交付后两轮交叉审的增量。验收全绿（单测用例 1–6b、demo e2e、全量回归）。
 
 ### 背景与目标
 
@@ -3661,7 +3661,7 @@ table 组件按能力补齐补齐（列设置/多列排序/多级表头/内置�
 
 ### 立项依据
 
-- **oas-sidebar 折叠态 × 树形子菜单不可达**（收件箱登记）：collapsed 下图标条内树形父项只渲染父节点，叶子项不渲染，hover 无子菜单弹层，点击父项派发父项 select（父项不是可导航页面——死交互的伪修复）。
+- **oas-sidebar 折叠态 × 树形子菜单不可达**（需求单登记）：collapsed 下图标条内树形父项只渲染父节点，叶子项不渲染，hover 无子菜单弹层，点击父项派发父项 select（父项不是可导航页面——死交互的伪修复）。
 - **oas-tabs 标签级右键无原生事件**（下游 oas-md-ka 登记）：shadow DOM 下 contextmenu 的 e.target 重定向到 host，宿主无法得知右键了哪个 tab，只能对 shadow 内部约定做几何匹配（三段绕过，脆弱）。
 - **oas-tab-panel 悬停完整标题**（同下游登记）：tab 长标题截断时无全文提示通道，宿主直写 shadow `[role="tab"].title`（同族内部约定问题）。
 
@@ -4772,7 +4772,7 @@ group 子钮此前为宿主自填 light DOM（`slot="action"`），组件用 `::
 
 - **范围**：v2.6.0 之后的全部能力批与修复——新组件 `oas-knob` / conversation 会话族五件 / `oas-questionnaire`（+ `oas-form` `validate()`/`getValues()`）/ `oas-collapsible` / workbench 工作台族（titlebar/statusbar/inspector/action-bar 及子件）；液态玻璃「动态流动感」v1；**破坏性变更**：内置图标集改 opt-in；float-button group 自渲染子钮（`actions` 通道）；专业密度 A/C 批；能力补全批（scope-bar / transport-well / music-well / attachment-group / swipe-cell 双向滑动 等）。
 - **测试与门禁**：全量单测 9767 passed；全量 e2e 3301 passed；`typecheck` / `build` / `api:check` / `llms:check` / `stats:check` / `perf:size` / `perf:bench` / `trace --all` 全绿。
-- **发布通道**：源码托管于 Gitea（非 GitHub）→ 本地通道 `pnpm release`；tag `v2.6.1` 仅作版本标记。
+- **发布通道**：本地通道 `pnpm release`；tag `v2.6.1` 仅作版本标记。
 
 ## v2.6.2 — 发布汇总 ✅
 
@@ -4781,7 +4781,7 @@ group 子钮此前为宿主自填 light DOM（`slot="action"`），组件用 `::
 - **范围**：服务端窗口协议与 table/tree/list/gantt/resource/kanban/scheduler 虚拟化、gantt 任务管理与约束/日历、resource/scheduler 资源视图、chart 抽稀/旋转、数据属性双通道与撞名治理；磨砂玻璃跨浏览器一致性（移除静态边缘折射）、Frosted 命名与 `prefers-reduced-transparency`、`glass-fluid.js` 跨模块单例；框架接入指南。
 - **破坏性变更**：`--oas-glass-refraction` 移除，依赖 Chromium 独有边缘折射的覆盖需删除；文档“液态玻璃”改称“磨砂玻璃（Frosted Glass）”，文件名/组件 API 不变。
 - **测试与门禁**：全量单测 10497 passed；Chromium e2e 2199 passed / 37 skipped；Firefox e2e 1313 passed / 7 skipped；`typecheck` / `build` / `api:check` / `llms:check` / `stats:check` / `perf:size` / `perf:bench` / `trace --all` 全绿。
-- **发布通道**：源码托管于 Gitea（非 GitHub）→ 本地通道 `pnpm release`；tag `v2.6.2` 仅作版本标记。
+- **发布通道**：本地通道 `pnpm release`；tag `v2.6.2` 仅作版本标记。
 
 ## v2.6.3：resource 容量日历、技能与优先级均载
 

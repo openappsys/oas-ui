@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
 /**
- * T45 Astro fixture 验收（`astro build` + `astro preview`，Node standalone SSR）。
+ * Astro fixture 验收（`astro build` + `astro preview`，Node standalone SSR）。
  *
  * 验收面与 next / nuxt fixture 对齐，但宿主是 Astro 的 .astro 页面：
  * 1. 冷/热混合 locale 请求：同一 Node 进程连续请求 zh-CN / en-US / ar，再回到 zh-CN（热），

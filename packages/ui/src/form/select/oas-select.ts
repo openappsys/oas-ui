@@ -1337,7 +1337,7 @@ export class OASSelect extends OASFormElement {
     const mobile = this.isMobileSheet()
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
-      // T34 Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
+      // Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
       // 焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收（Esc 同样）。
       // document 级 capture 补听 Tab（body 上的 keydown 不冒泡到组件，capture 才能在
       // document 层先看到）；摘除与外点关闭同生命周期（见下方 else 分支）。
@@ -1389,7 +1389,7 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
    * Safari 点击按钮不聚焦（平台惯例），面板打开后焦点仍在 body，trigger/面板的 keydown
    * 通道全部收不到——面板悬空不收、Tab 契约断裂。本监听只兜「事件源在组件外」的形态：
    * - target 在组件外（Safari 的 body 形态）→ 收面板、放行导航（不 preventDefault，原生
@@ -1520,7 +1520,7 @@ export class OASSelect extends OASFormElement {
       this.triggerEl?.focus()
     } else if (e.key === ' ') {
       // 行上 Space 与 Enter 同义：选中当前活动行（单选选中后收起，多选 toggle 保持
-      // 展开连续挑选，行为完全对齐行上 Enter）—— 契约统一。此前仅拦默认滚动
+      // 展开连续挑选，行为完全对齐行上 Enter）——契约统一。此前仅拦默认滚动
       // 不选中，行上选中语义统一收敛到 Enter/Space 两键。
       e.preventDefault()
       this.selectActive()
@@ -1558,7 +1558,7 @@ export class OASSelect extends OASFormElement {
     this.syncActiveSpeech()
   }
 
-  // ===== ：虚拟模式活动项读屏通道（activedescendant 跨 shadow 不被 AT 解析） =====
+  // ===== 虚拟模式活动项读屏通道（activedescendant 跨 shadow 不被 AT 解析） =====
 
   /** 虚拟列表是否正在承载可见选项（loading/空态/分组回退时 vlist 隐藏，不需要跨树通道） */
   private virtualActive(): boolean {
@@ -1912,7 +1912,7 @@ export class OASSelect extends OASFormElement {
       this.selectValue(option.value)
     })
     // searchable：行不接收指针焦点——虚拟行 tabindex=-1，mousedown 默认会聚焦行并从搜索框
-    // 抢走焦点（打字中断， 交叉审）；阻止默认聚焦后 click/选择链路不受影响
+    // 抢走焦点（打字中断，交叉审）；阻止默认聚焦后 click/选择链路不受影响
     if (this.hasAttr('searchable')) {
       row.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault())
     }
@@ -2046,7 +2046,7 @@ export class OASSelect extends OASFormElement {
    * 虚拟滚动：让 activeIndex 所在项进入视口。走 vlist.scrollToIndex 公共契约而非直写
    * scrollTop——即时模式下它同步重建窗口，调用后目标行 DOM 必已存在（直写 scrollTop 要等
    * scroll 事件/rAF 才重算，期间的 focusActiveRow 会扑空，委托态回退后下一次方向键静默
-   * 失效， 交叉审 ）。
+   * 失效，交叉审 ）。
    */
   private scrollActiveIntoView(): void {
     const vlist = this.vlist

@@ -63,7 +63,7 @@ function stubViewport(table: OASArrayTable, height: number): void {
 
 // 套件级超时放宽：虚拟滚动用例涉及大表渲染与滚动重算，node 22/24（旧 V8）单测可超 5s 默认上限
 //（node-compat CI 实抓 L145/L252/L300 超时；node 26 主 job 无此问题）——与 resource ⑦ 同款处理
-describe('OASArrayTable 虚拟滚动（virtual，v2.6.9 批 A）', { timeout: 30000 }, () => {
+describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 }, () => {
   beforeEach(() => {
     document.body.innerHTML = ''
   })

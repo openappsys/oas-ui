@@ -1139,7 +1139,7 @@ export class OASTreeSelect extends OASFormElement {
     }
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
-      // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
       // 点击 trigger 不移动焦点（Safari/WebKit 平台惯例），面板打开后焦点仍在 body——
       // trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收。capture 才能在 document
       // 层先看到 body 上的 keydown。
@@ -1214,7 +1214,7 @@ export class OASTreeSelect extends OASFormElement {
   }
 
   /**
-   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
    * Safari 点击按钮不聚焦（平台惯例），面板打开后焦点仍在 body，trigger/面板的 keydown
    * 通道全部收不到——面板悬空不收、Tab 契约断裂。本监听只兜「事件源在组件外」的形态：
    * - target 在组件外（Safari 的 body 形态）→ 收面板、放行导航（不 preventDefault）；

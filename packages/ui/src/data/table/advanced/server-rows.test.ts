@@ -367,7 +367,7 @@ describe('createServerSource', () => {
 })
 
 /**
- * 数据层缓存（批 C S2 + 交叉审修复批）：createServerSource 集成行为。
+ * 数据层缓存（交叉审修复批）：createServerSource 集成行为。
  *
  * 语义定稿：缓存键 = 完整查询签名（start/end/sortModel/filterValues/groupBy/cursor，与
  * reason 无关）；命中（未过期）直接回填不调 fetchRows；过期默认重取（SWR 开启时先回填陈旧值
@@ -384,7 +384,7 @@ describe('createServerSource', () => {
  * 轮询推进侵蚀。TTL 判定边界（含等号过期 / ttl 0 / 非法值）已在 server-rows-cache.test.ts
  * 用全量 fake timers 精确固化，此处只测集成行为。
  */
-describe('createServerSource 数据层缓存（批 C）', () => {
+describe('createServerSource 数据层缓存', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     setLocale('zh-CN')
@@ -671,7 +671,7 @@ describe('createServerSource 数据层缓存（批 C）', () => {
     source2.destroy()
   })
 
-  it('groupBy 进缓存键 + fetcher 透传（批 B 契约补齐）：同区间不同分组各自取数，回切命中原分组缓存', async () => {
+  it('groupBy 进缓存键 + fetcher 透传（契约补齐）：同区间不同分组各自取数，回切命中原分组缓存', async () => {
     const el = mount()
     el.setAttribute('group-by', 'dept')
     let calls = 0

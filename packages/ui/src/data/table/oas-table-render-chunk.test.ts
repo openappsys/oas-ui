@@ -11,7 +11,7 @@ import './structural-render/index.js'
  * 首帧 chunk 数 / 逐帧追加 / 最终完整 / 代次取消 / 断连取消 / 缺省零漂移 /
  * 虚拟同开告警 / 分批期间选择变更 / 分组与结构槽同口径 / merge 末帧归并 / 合计末帧落位。
  *
- * 对应 PRD「未发布：table 公共能力补齐批」批 D（渲染组织 / 时间切片）。
+ * 对应 PRD「未发布：table 公共能力补齐批」（渲染组织 / 时间切片）。
  */
 
 type RafCb = () => void

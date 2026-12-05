@@ -555,7 +555,7 @@ describe('OASTreeSelect 打开态 Tab 契约', () => {
     expect(trigger(el).getAttribute('aria-expanded'), '面板先于焦点迁移收起（目标计算时面板区已不可见）').toBe('false')
   })
 
-  // T34 Safari/WebKit 键盘可达兜底：点击 trigger 不移动焦点（macOS 平台惯例），面板打开
+  // Safari/WebKit 键盘可达兜底：点击 trigger 不移动焦点（macOS 平台惯例），面板打开
   // 后焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收。
   // document 级 keydown capture 补听：target 在组件外的 Tab → 收面板、放行原生导航。
   it('Safari 兜底：面板开着且焦点在 body → document 层 Tab 收面板（不拦截导航）', () => {

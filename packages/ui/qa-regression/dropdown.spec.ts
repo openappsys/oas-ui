@@ -723,7 +723,7 @@ test('dropdown 非 split 触发器：hover 展开不移动键盘焦点', async (
   expect(activeId, 'hover 展开不抢焦点').toBe('e2e-outside')
 })
 
-// ===== （WCAG 4.1.2）AX 树审计回归：动作菜单语义 =====
+// ===== AX 树审计回归（WCAG 4.1.2）：动作菜单语义 =====
 // 曾现缺陷：dropdown 的动作菜单（命令项）缺省暴露为 menuitemradio + aria-checked=false
 // （menuitemradio 只适用真正的单选互斥选项组）；且 ul[role=menu] 可访问名误用导航文案「导航」。
 test('dropdown ARIA 语义：动作项=menuitem 无 aria-checked，选项组=menuitemradio + aria-checked 如实，菜单名随触发器', async ({

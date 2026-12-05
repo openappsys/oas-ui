@@ -428,7 +428,7 @@ test('table infinite：挂载带 current="3" 仅 1 次 init，回填与属性写
   expect(issues, `console 告警：\n${issues.join('\n')}`).toEqual([])
 })
 
-test('table infinite：批 G 缓冲上界（max-loaded-rows）——长列表滚动超界后缓冲有界、视口不丢、游标链连续 + console 零告警', async ({
+test('table infinite：缓冲上界（max-loaded-rows）——长列表滚动超界后缓冲有界、视口不丢、游标链连续 + console 零告警', async ({
   page,
 }) => {
   const issues = collectConsoleIssues(page)

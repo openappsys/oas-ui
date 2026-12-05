@@ -277,7 +277,7 @@ Range types emit `oas-calendar-change` (`detail.value` is `[start, end|null]`) o
   <oas-date-picker placement="top-end" value="2026-08-09" placeholder="placement=top-end"></oas-date-picker>
 </DemoBlock>
 
-`placement` supports 12 directions (`top/bottom/left/right` × `-start/-end`, default `bottom-start`) with auto right-align flipping near the viewport edge, upward flipping, and viewport clamping.
+`placement` supports 12 directions (`top/bottom/left/right` × `-start/-end`, default `bottom-start` — the panel's left edge aligns with the trigger's left edge) with auto right-align flipping near the viewport edge (`bottom-end`), upward flipping (`top-start`/`top-end`) when space below is insufficient, and viewport clamping.
 
 ## Picker vs Calendar
 

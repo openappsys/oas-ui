@@ -791,7 +791,7 @@ test.describe('玻璃材质与动态高光（跨浏览器一致）', () => {
         expect(score, `${theme}/${item.tag} hover 高光叠底后感知分 ${score.toFixed(1)} 应 ≥60`).toBeGreaterThanOrEqual(
           60,
         )
-        // 按压态用更强高光色：瞬态、指针局部峰值、按钮/标签属大字号档——按 APCA 大字档 ≥45 设门限
+        // 按压态用更强高光色：瞬态、指针局部峰值、按钮/标签属大字号档——按大字号档感知对比度 ≥45 设门限
         const [pr, pg, pb, pa] = item.sheenPress as [number, number, number, number]
         const litBgPress: [number, number, number] = [
           pr * pa + eff[0] * (1 - pa),

@@ -4,7 +4,7 @@ import '@oas-ui/i18n'
 import { OASTable } from './index.js'
 
 /**
- * server 分组协议批（批 B：服务端分组/聚合）。
+ * server 分组协议批（服务端分组/聚合）。
  *
  * 协议：`row-model="server"` 形态下 `group-by` 在场 = 宿主分组——
  * - 请求 detail 增加 `groupBy`（当前分组键）；分组键变更派 reason='group' 请求 + 页码重置；
@@ -63,7 +63,7 @@ function mountGroup(attrs: Record<string, string>, data: string, columns = COLUM
   return r
 }
 
-describe('OASTable server 分组协议（批 B）', () => {
+describe('OASTable server 分组协议', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     setLocale('zh-CN')
@@ -273,7 +273,7 @@ describe('OASTable server 分组协议（批 B）', () => {
     expect(dataRowsOf(el)[0]!.textContent).toContain('B-数据')
   })
 
-  it('空值组（批 H）：groupKey 空串 / null / 缺失的 kind:"group" 行 = 合法空值组——渲染「（空）」组头（无告警）+ 聚合照常', () => {
+  it('空值组：groupKey 空串 / null / 缺失的 kind:"group" 行 = 合法空值组——渲染「（空）」组头（无告警）+ 聚合照常', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const cols = JSON.stringify([
       { key: 'name', title: '名称' },
@@ -331,7 +331,7 @@ describe('OASTable server 分组协议（批 B）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const rows = JSON.stringify([
       { kind: 'group', groupKey: 42 }, // 数值 = 无效键
-      { kind: 'group', groupCount: 1 }, // 缺失 = 空值组（批 H，合法）
+      { kind: 'group', groupCount: 1 }, // 缺失 = 空值组（合法）
       { kind: 'data', key: 'a', name: '张三' },
       { kind: 'group', groupKey: '研发', groupCount: 1 },
       { kind: 'data', key: 'b', name: '李四' },

@@ -374,7 +374,7 @@
     {
       "name": "notifyEdit",
       "signature": "notifyEdit(kind: 'edit' | 'edit-cancel' | 'edit-invalid', detail: TableEditDetail): void",
-      "description": "派发编辑结果事件（提交/取消/校验拒绝；detail 由 edit 能力组好）。事件名以字面量书写在此，"
+      "description": "派发编辑结果事件（提交 / 取消 / 校验拒绝；detail 由 edit 能力组好）。事件名在此以字面量书写，供 api 扫描静态识别事件清单；未 import 编辑能力时不会有任何调用"
     },
     {
       "name": "setColumnOrder",
@@ -389,12 +389,12 @@
     {
       "name": "exportMatrix",
       "signature": "exportMatrix(): { headers: string[]; rows: string[][] }",
-      "description": "导出矩阵：表头（列 title / headerTemplate 文本）+ 数据行。"
+      "description": "导出矩阵：表头（列 title / headerTemplate 文本）+ 当前展示集数据行（windowed / infinite 下为已装载切片）。"
     },
     {
       "name": "exportRows",
       "signature": "exportRows(rows: Array<Record<string, unknown>>, options: { format?: 'csv' | 'excel' | 'clipboard'; filename?: string }): string",
-      "description": "导出宿主传入的数据集（批 F：server / infinite 模式导出全量通道）："
+      "description": "导出宿主传入的数据集（server / infinite 模式导出全量通道）："
     },
     {
       "name": "exportData",

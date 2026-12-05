@@ -783,7 +783,7 @@ export class OASTimePicker extends OASFormElement {
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
-      // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
       // 「面板开 + 焦点在 body」形态（宿主编程开面板/焦点被移走）下 trigger/面板 keydown
       // 通道全部收不到，Tab 后面板悬空不收。capture 才能在 document 层先看到 body 上的 keydown。
       document.addEventListener('keydown', this.handleDocTabKey, true)
@@ -836,7 +836,7 @@ export class OASTimePicker extends OASFormElement {
   }
 
   /**
-   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
    * 「面板开 + 焦点在 body」形态下 trigger/面板 keydown 通道收不到——Tab 后面板悬空不收。
    * - target 在组件外 → **纯收面板不 commit**（requestOpen(false)，只 closeSync + 派发
    *   oas-open-change）：焦点在 body 时没有「面板内确认」意图可谈——列内调整从未发生，
