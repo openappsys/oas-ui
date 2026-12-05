@@ -72,7 +72,7 @@ Two honest notes:
 
 ## Evaluation methods
 
-The conformance status is based on five layers of evidence; layers 1–2 run continuously in CI:
+The conformance status is based on six layers of evidence; layers 1–2 run continuously in CI:
 
 | Layer | Channel | Scope | Criteria |
 | --- | --- | --- | --- |
@@ -81,6 +81,7 @@ The conformance status is based on five layers of evidence; layers 1–2 run con
 | 3 | Interactive-state axe audit | 187 zh component pages: first 12 demos per page really clicked (overlays / selection / validation errors; select pages in full, table and others with anchor supplements), post-click DOM re-scanned | Light and dark themes; serious zero-tolerance + perceptual-contrast three-tier gates |
 | 4 | NVDA screen-reader scripts (NVDA + Guidepup) | 41 scripted scenario assertions: name/role/state announcements, dialog focus trap and return, live regions, form invalid-state announcements, table semantics, virtual-list activedescendant, etc. | Windows + Chrome; local channel (CI runners have no screen reader, so this does not run in CI) |
 | 5 | WCAG 2.2 delta gates | Target-size site-wide sweep (187 zh component pages' demo areas, shadow-piercing sampling) + source guards + full-component manual audit | 2.5.8 sweep verdicts (exemptions under known issues); 2.5.7 / 2.4.11 keyboard-behavior assertions and on-device review items under known issues |
+| 6 | AX tree snapshot audit (AT-consumption view) | ~400 component & guide pages: per-page ratchet on unnamed interactive roles in the AX tree (shrink-only) + role contracts for 10 key components | opt-in local channel (`pnpm test:ax`, chromium; snapshots after component upgrade — first sweep found and fixed 52 unnamed demo controls) |
 
 Additional notes:
 
@@ -99,7 +100,7 @@ When reporting, please include where possible: the page or component involved, t
 
 ## Statement date and review plan
 
-- This statement was published on: **2026-12-03**, last updated: **2026-12-04** (conforming standards, conformance status, and known issues updated upon completion of the WCAG 2.2 delta audit)
+- This statement was published on: **2026-12-03**, last updated: **2026-12-05** (AX tree snapshot audit channel added as layer 6, opt-in; conforming standards, conformance status, and known issues updated upon completion of the WCAG 2.2 delta audit)
 - Review plan:
   - Layers 1–2 run continuously in CI; the gate results of each release automatically constitute review evidence;
   - The WCAG 2.2 delta audit was completed (2026-12-04); this statement has been updated accordingly;
