@@ -945,16 +945,16 @@ test('select chip：滚动容器底部展开自动翻转不被裁切 + 外点/Es
   expect(dotStyle, '选中项 dot 色点内联进 chip 触发器').toContain('--oas-preset-green')
 })
 
-// 回归：展开态 trigger 上 Tab 曾无处理——面板保持打开（焦点落进面板内可聚焦视口或
+// 展开态 trigger 上 Tab 曾无处理——面板保持打开（焦点落进面板内可聚焦视口或
 // 悬在组件外）。契约：trigger 上 Tab → 先收面板再放行原生顺序导航（不 preventDefault），
 // 焦点落在面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。
 // WebKit/Safari 平台惯例：点击按钮不移动焦点（聚焦留在 body）→ 触发器 keydown 通道
-// 整体失效，document 级收面板加固另立批次（查漏台账）；chromium/firefox 为主要
+// 整体失效，document 级收面板加固另立批次；chromium/firefox 为主要
 // 目标引擎，本契约在两者上已锁定
 test('select 展开态 trigger 上 Tab：面板收起且焦点交给下一可聚焦元素（不落 body）', async ({ page }) => {
   test.skip(
     test.info().project.name === 'webkit',
-    'WebKit/Safari 点击按钮不聚焦（平台惯例）触发器 keydown 通道失效—— document 级收面板加固后启用',
+    'WebKit/Safari 点击按钮不聚焦（平台惯例）触发器 keydown 通道失效——document 级收面板加固后启用',
   )
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   // 独立夹具：select 后随一个 button 作为 Tab 落点锚（不依赖 demo 页结构）。
@@ -1008,7 +1008,7 @@ test('select 展开态 trigger 上 Tab：面板收起且焦点交给下一可聚
   expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
 })
 
-// 交叉审补充：searchable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板
+// 交叉审补充（I-1）：searchable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板
 // display:none 隐藏，浏览器以 display:none 内节点为起点算 Tab 目标直接落 body，面板悬着。
 // 契约：搜索框上 Tab → 先收面板 + 焦点还 trigger（不 preventDefault），顺序导航从 trigger
 // 起算落到面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。

@@ -15,7 +15,7 @@ description: 资源负载 / 泳道视图（新组件，data 族）：给定资�
   <div id="res-basic-output" style="color:var(--oas-color-text-secondary);font-size:var(--oas-font-size-sm);margin-top:var(--oas-space-2)"></div>
 </DemoBlock>
 
-- `resources`：`[{ id, name, capacity?, workdays?, holidays?, capacityOverrides?, skills?, costRate? }]`。未声明 `workdays` 且 `holidays` / `capacityOverrides` 为空时，`capacity` = 该资源**每档（period）**可并行任务数（兼容旧语义）；声明 `workdays`（`0=周日…6=周六`，`[]` 表示全部不可用）、非空 `holidays` 或非空 `capacityOverrides` 后切换为**逐日容量**，周期容量 = 周期内逐日容量求和。`capacityOverrides`（YYYY-MM-DD → 容量）优先于 `workdays` / `holidays`，可写小数（如 `0.5`）；当前任务负载按整日计数，0.5 日无法容纳整日任务，为后续 effort 模型预留。`skills` 为技能标签数组。`costRate` 为小时费率（纯展示，配合 `show-cost` 显示泳道成本合计，见下文）。
+- `resources`：`[{ id, name, capacity?, workdays?, holidays?, capacityOverrides?, skills?, costRate? }]`。未声明 `workdays` 且 `holidays` / `capacityOverrides` 为空时，`capacity` = 该资源**每档（period）**可并行任务数（兼容旧语义；资源未声明 `capacity` 时回落组件 `capacity` 属性，最终 1）；声明 `workdays`（`0=周日…6=周六`，`[]` 表示全部不可用）、非空 `holidays` 或非空 `capacityOverrides` 后切换为**逐日容量**，周期容量 = 周期内逐日容量求和。`capacityOverrides`（YYYY-MM-DD → 容量）优先于 `workdays` / `holidays`，可写小数（如 `0.5`）；当前任务负载按整日计数，0.5 日无法容纳整日任务，为后续 effort 模型预留。`skills` 为技能标签数组。`costRate` 为小时费率（纯展示，配合 `show-cost` 显示泳道成本合计，见下文）。
 - `tasks`：`[{ id, name, start, end, resources?: string[], priority?, requiredSkills?, project? }]`，`start/end` 为 `YYYY-MM-DD`（**仅日精度**，`end` 含当日；带时刻的输入按当日处理），`resources` 为分配的资源 id 数组；指向不存在资源的分配被忽略。`priority` 数值越小越优先；`requiredSkills` 在 reassign 时要求目标资源全部具备；`project` 配合 `levelResources({ projectOrder })` 做跨项目优先级。
 - `scale`：`day`（默认）/ `week` / `month`——决定直方图 period 粒度与刻度文案。
 - 泳道与直方图**共享列宽与横向滚动**；超载柱加 `.over`（颜色走 `--oas-color-danger`）；同一资源内**互相重叠的任务条按段堆叠**显示（互不遮挡，点哪条命中哪条）。
@@ -61,21 +61,6 @@ el.tasks = tasks.map((t) => [...moved, ...reassigned].find((m) => m.id === t.id)
 ```
 
 `levelResources` 保证：确定性（同输入同输出）、迭代至无超载或达 `maxIter`；**不改入参**。组件不自动调用。
-
-## 泳道成本合计（show-cost）
-
-<DemoBlock title="show-cost 开启：有 costRate 的资源行头显示已装载周期内成本合计（两位小数，无货币符号）">
-  <oas-resource id="res-cost" show-cost scale="day" height="300" capacity="1" range-start="2026-03-01" range-end="2026-03-31"
-    resources='[{"id":"senior","name":"资深（200/h）","capacity":1,"costRate":200},{"id":"junior","name":"初级（80/h）","capacity":1,"costRate":80},{"id":"vendor","name":"外聘（未填费率）","capacity":1}]'
-    tasks='[{"id":"c1","name":"架构设计","start":"2026-03-02","end":"2026-03-04","resources":["senior"]},{"id":"c2","name":"功能开发","start":"2026-03-03","end":"2026-03-10","resources":["junior"]},{"id":"c3","name":"验收支持","start":"2026-03-09","end":"2026-03-11","resources":["vendor"]}]'></oas-resource>
-</DemoBlock>
-
-`show-cost`（默认关）开启后，**有费率**的资源行头显示成本合计：Σ(已装载周期内任务天数 × 8h × `ResourceItem.costRate`)。
-
-- `costRate` 为小时费率（纯展示数据，不参与负载/排程计算）；缺失/非法（负数、非有限）→ 该 lane 不显示成本。
-- 「已装载周期」= 时间轴全域（`range-start`/`range-end` 托管优先，否则按已装载任务日期推导）；与轴相交的任务按相交的**日历日数**计（含端），跨轴任务只计轴内天数。
-- 格式化固定两位小数、**无货币符号**（上面资源名里的「200/h」是宿主文案，非组件输出）；标签文案走 i18n（`resource.cost`），数字样式走次级文本 token（暗色自动切换）。
-- 合计在 `update()` 时随**数据/日期窗口**变化重算；横向滚动可视列窗口不触发（成本是数据窗口量，不是滚动视口量）。
 
 ### 容量日历、技能与优先级
 
@@ -142,6 +127,21 @@ levelResources(resources, tasks, { scale: 'week', projectOrder: ['portal'] })
 - **渲染上限 8 个**（防超长技能列表挤占行头），超出部分经 chips 容器 `title` 悬浮可见（数据层保全量，`levelResources` reassign 的 `requiredSkills` 硬匹配不受截断影响）；
 - 单行省略（不换行）——行高不因 chips 数量变化；与「超载徽标」「成本合计」同开时按 名字 → chips → 徽标 → 成本 排布；
 - RTL 下 DOM 顺序不变，视觉镜像由 flex 行向随 `direction` 自动翻转。
+
+## 泳道成本合计（show-cost）
+
+<DemoBlock title="show-cost 开启：有 costRate 的资源行头显示已装载周期内成本合计（两位小数，无货币符号）">
+  <oas-resource id="res-cost" show-cost scale="day" height="300" capacity="1" range-start="2026-03-01" range-end="2026-03-31"
+    resources='[{"id":"senior","name":"资深（200/h）","capacity":1,"costRate":200},{"id":"junior","name":"初级（80/h）","capacity":1,"costRate":80},{"id":"vendor","name":"外聘（未填费率）","capacity":1}]'
+    tasks='[{"id":"c1","name":"架构设计","start":"2026-03-02","end":"2026-03-04","resources":["senior"]},{"id":"c2","name":"功能开发","start":"2026-03-03","end":"2026-03-10","resources":["junior"]},{"id":"c3","name":"验收支持","start":"2026-03-09","end":"2026-03-11","resources":["vendor"]}]'></oas-resource>
+</DemoBlock>
+
+`show-cost`（默认关）开启后，**有费率**的资源行头显示成本合计：Σ(已装载周期内任务天数 × 8h × `ResourceItem.costRate`)。
+
+- `costRate` 为小时费率（纯展示数据，不参与负载/排程计算）；缺失/非法（负数、非有限）→ 该 lane 不显示成本。
+- 「已装载周期」= 时间轴全域（`range-start`/`range-end` 托管优先，否则按已装载任务日期推导）；与轴相交的任务按相交的**日历日数**计（含端），跨轴任务只计轴内天数。
+- 格式化固定两位小数、**无货币符号**（上面资源名里的「200/h」是宿主文案，非组件输出）；标签文案走 i18n（`resource.cost`），数字样式走次级文本 token（暗色自动切换）。
+- 合计在 `update()` 时随**数据/日期窗口**变化重算；横向滚动可视列窗口不触发（成本是数据窗口量，不是滚动视口量）。
 
 ## 本地化与时间定位
 

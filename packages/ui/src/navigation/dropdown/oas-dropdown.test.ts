@@ -1384,7 +1384,7 @@ describe('OASDropdown 触发器语义与键盘焦点', () => {
   })
 })
 
-// ===== （WCAG 4.1.2）：dropdown 动作菜单语义修正 =====
+// ===== dropdown 动作菜单语义修正（WCAG 4.1.2） =====
 // 审计实抓：dropdown 的动作菜单（编辑/删除等命令项）曾缺省暴露为 menuitemradio +
 // aria-checked=false——menuitemradio 只适用真正的选项组（单选互斥）；且 ul[role=menu]
 // 的可访问名误用导航组件文案「导航」。契约：

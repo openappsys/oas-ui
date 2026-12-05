@@ -130,7 +130,7 @@ test('notice-bar scrollable：内嵌 marquee 存在、内容物化、滚动动�
   expect(Number(r.animDuration)).toBeCloseTo(20131, -2)
 })
 
-// —— 三特性（variant solid / size slim / link 整条链接）——
+// —— notice-bar 三特性（variant solid / size slim / link 整条链接）——
 
 test('notice-bar variant solid：实心底真实解析（不透明、与 tint 不同、文字反白、dark 随 token 变化）', async ({
   page,

@@ -25,7 +25,7 @@
  * 追加语义冲突，不阻断、不 throw——devWarn 惯例）；infinite 形态请宿主自管
  * `oas-rows-request` 监听取数。
  *
- * 数据层缓存（批 C，层在 helper 内、不影响组件协议）：默认启用（TTL 5 分钟、不启用
+ * 数据层缓存（层在 helper 内、不影响组件协议）：默认启用（TTL 5 分钟、不启用
  * 后台刷新；`cache: false` 完全关闭——关闭档与既有行为逐值一致）。缓存键 = 完整查询
  * 签名（start / end / sortModel / filterValues / groupBy / cursor，与 reason 无关——init /
  * sort / filter / paginate / group 同属查询态，翻页往返命中同一条目）。命中（未过期）直接
@@ -279,7 +279,7 @@ export function createServerSource(table: HTMLElement, options: ServerSourceOpti
     const reason = detail.reason ?? 'init'
     const cursor = typeof detail.cursor === 'string' ? detail.cursor : undefined
     const groupBy = typeof detail.groupBy === 'string' ? detail.groupBy : undefined
-    // fetcher 入参 = detail 查询态原样（batch B/A 契约补齐：groupBy / cursor 原样透传；
+    // fetcher 入参 = detail 查询态原样（契约补齐：groupBy / cursor 原样透传；
     // 缺省不带键——「无分组 / 无游标」与「值为 undefined」在 fetcher 侧形状一致）
     const q: {
       start: number

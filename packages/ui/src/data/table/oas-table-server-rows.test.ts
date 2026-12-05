@@ -6,7 +6,7 @@ import { OASTable } from './index.js'
 import './edit/index.js'
 // 历史闸门断言：撤销栈「翻页即失效」语义的可测面
 import { canUndo, clearHistory, enableHistory, undo } from './history/index.js'
-// 列设置能力宿主契约（批 F 移除 columnReorderGate 闸门契约）的类型面 + 行为面断言
+// 列设置能力宿主契约（columnReorderGate 闸门契约已移除）的类型面 + 行为面断言
 import { TableColumnSettingsController, type TableColumnSettingsHost } from './oas-table-column-settings.js'
 
 /**
@@ -828,7 +828,7 @@ describe('OASTable server 行模型 a8：能力闸门矩阵', () => {
     expect(page.shadowRoot!.querySelector('tr.summary')!.textContent).toContain('3')
   })
 
-  it('server 分组协议（批 B）：group-by 在场 = 宿主分组——平铺数据零本地分组（无分节头）、无禁用告警；infinite 同开才告警', () => {
+  it('server 分组协议：group-by 在场 = 宿主分组——平铺数据零本地分组（无分节头）、无禁用告警；infinite 同开才告警', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mountServer(
       { 'row-model': 'server', total: '100', 'group-by': 'name' },
@@ -859,7 +859,7 @@ describe('OASTable server 行模型 a8：能力闸门矩阵', () => {
     warn.mockRestore()
   })
 
-  it('列序放行（批 F 契约）：setColumnOrder 写回 column-keys + 派发 oas-column-order，零告警', () => {
+  it('列序放行（契约）：setColumnOrder 写回 column-keys + 派发 oas-column-order，零告警', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mountServer({ 'row-model': 'server', total: '100' }, JSON.stringify([{ name: '甲', age: 1 }]))
     let detail: unknown
@@ -989,7 +989,7 @@ describe('OASTable server 行模型 a8：能力闸门矩阵', () => {
   })
 })
 
-describe('OASTable server 行模型批 I：全表合计行（summary-values）', () => {
+describe('OASTable server 行模型：全表合计行（summary-values）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     setLocale('zh-CN')
@@ -1249,11 +1249,11 @@ describe('OASTable server 行模型修复批（交叉审回归）', () => {
     expect(hover![0]).not.toContain('danger-text')
   })
 
-  /** 回归：错误条正文文字用 text-primary（原 danger-text 压 danger 12% 混合底在
+  /** 错误条正文文字对比度回归：正文用 text-primary（原 danger-text 压 danger 12% 混合底在
       light 下对比 4.14:1，不达 13px 正常文本 AA 门 4.5）。语义色由底色/边框/图标承担，
       文字不重复承载；暗色正文 token 为浅色系，压暗红 12% 底对比只会更高。happy-dom
       测不了真渲染对比度，断言样式源规则；视觉层由 qa-regression/table-server.spec.ts 覆盖 */
-  it('：.rows-error-text 文字色走 --oas-color-text-primary（不再用 danger-text）', () => {
+  it('错误条正文文字色走 --oas-color-text-primary（不再用 danger-text）', () => {
     const el = new OASTable()
     el.setAttribute('columns', JSON.stringify([{ key: 'name', title: '名称' }]))
     el.setAttribute('row-model', 'server')
@@ -1604,10 +1604,10 @@ describe('OASTable server 行模型修复批（交叉审回归）', () => {
     expect(rowsOf(client)[0]!.getAttribute('aria-rowindex')).toBe('1')
   })
 
-  /** 批 F 契约回归（原闸门口径已反转）：列序是展示态，server 下行列重排放行——
+  /** 列序契约回归（原闸门口径已反转）：列序是展示态，server 下行列重排放行——
       触屏列移动按钮可用（非边界位），点击写回 column-keys + 派发 oas-column-order；
       行拖拽仍禁用（行序语义服务端持有，见上方 row-draggable 用例）。client 对照行为不变 */
-  it('批 F：server 下列移动按钮可用且点击写回（client 对照可用）', () => {
+  it('server 下列移动按钮可用且点击写回（client 对照可用）', () => {
     const el = new OASTable()
     el.setAttribute(
       'columns',
@@ -1670,9 +1670,9 @@ describe('OASTable server 行模型修复批（交叉审回归）', () => {
     void clientUp
   })
 
-  /** 批 F 契约：宿主初始化恢复持久化列序（程序化 setColumnOrder）在 server 下同样生效——
+  /** 契约：宿主初始化恢复持久化列序（程序化 setColumnOrder）在 server 下同样生效——
       列序是展示态，与服务端行序无关；此处固化放行星以防回退到拦截语义 */
-  it('批 F：server 下程序化 setColumnOrder（恢复持久化列序）生效', () => {
+  it('server 下程序化 setColumnOrder（恢复持久化列序）生效', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = new OASTable()
     el.setAttribute(
@@ -2027,10 +2027,10 @@ describe('OASTable server 行模型第二轮修复批（R 轮回归）', () => {
     warn.mockRestore()
   })
 
-  // ==================== ：列重排闸门契约移除（批 F） ====================
+  // ==================== ：列重排闸门契约移除 ====================
 
   it('：第三方宿主无需实现任何列重排闸门（契约已移除，移动按钮可用性只由边界位决定）', () => {
-    // 类型面：本对象字面量不含 columnReorderGate——批 F 移除该可选契约后编译通过
+    // 类型面：本对象字面量不含 columnReorderGate——该可选契约移除后编译通过
     const hostStub: TableColumnSettingsHost = {
       getColumns: () => [
         { key: 'name', title: '名称' },

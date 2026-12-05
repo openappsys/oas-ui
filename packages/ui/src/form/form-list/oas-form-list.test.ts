@@ -440,7 +440,7 @@ describe('OASFormList rows / min 拆分与行操作（V2 批 1）', () => {
   })
 })
 
-describe('OASFormList 虚拟滚动（virtual，v2.6.9 批 A）', () => {
+describe('OASFormList 虚拟滚动（virtual，v2.6.9）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
   })

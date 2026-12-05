@@ -1,5 +1,5 @@
 /**
- * server 数据源缓存核心（批 C S1）：纯逻辑，零 DOM 依赖。
+ * server 数据源缓存核心：纯逻辑，零 DOM 依赖。
  *
  * 职责四块（与 createServerSource 的集成在 server-rows.ts）：
  * - `serverCacheKey`：缓存键 = 完整查询签名——区间 / 排序组 / 过滤组 / 分组键 / 游标序列化

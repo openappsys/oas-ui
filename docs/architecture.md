@@ -196,7 +196,7 @@ oas-ui/
 
 **效果层扩展点（预留锚点）**：新增"效果/材质运行时"（如指针高光、实时材质）一律按**既有运行时注册表机制**挂接——单文档命中（`composedPath`）+ surface 注册表 + 按注册表注入/降级，`glass-fluid.js` 即首个实例。**不预设抽象层**：等第二个运行时真实出现再按 §3.1「JS 运行时的包归属」的触发条件收敛，避免为不存在的第二实现投机泛化。
 
-**JS 运行时的包归属（决策记录 2026-10-08）**：可选 JS 运行时（当前仅`glass-fluid.js`）**暂留`@oas-ui/theme` 子路径，不为单文件新建发布包**——拆包只有语义纯度收益、**零体积收益**（本就不进 union），却带来发布拓扑成本（`release-check` 包清单、OIDC Trusted Publisher、构建/dev 链路接线）。**拆包触发条件**（任一命中即报批拆分）：****效果运行时族出现第二个 JS 成员（族外首个 runtime 立项即算）；**** `glass-fluid.js` 需拆多文件或实测超其独立预算档 2 倍；****出现「只要效果层、不要 token」的真实解耦消费需求。**硬规则**：届时若拆，**必须保留`@oas-ui/theme/glass-fluid.js` 为 re-export shim**（`export * from '@oas-ui/<新包>'`），不得硬删——把可避免的 breaking 消解掉。
+**JS 运行时的包归属（决策记录 2026-10-08）**：可选 JS 运行时（当前仅 `glass-fluid.js`）**暂留 `@oas-ui/theme` 子路径，不为单文件新建发布包**——拆包只有语义纯度收益、**零体积收益**（本就不进 union），却带来发布拓扑成本（`release-check` 包清单、OIDC Trusted Publisher、构建/dev 链路接线）。**拆包触发条件**（任一命中即报批拆分）：**条件一** 效果运行时族出现第二个 JS 成员（族外首个 runtime 立项即算）；**条件二** `glass-fluid.js` 需拆多文件或实测超其独立预算档 2 倍；**条件三** 出现「只要效果层、不要 token」的真实解耦消费需求。**硬规则**：届时若拆，**必须保留 `@oas-ui/theme/glass-fluid.js` 为 re-export shim**（`export * from '@oas-ui/<新包>'`），不得硬删——把可避免的 breaking 消解掉。
 
 ### 3.2 SSR 验收 fixture 与真实浏览器基线（独立依赖图）
 

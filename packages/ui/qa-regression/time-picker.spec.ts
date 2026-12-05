@@ -164,7 +164,7 @@ test('time-picker timezone：此刻按钮按指定时区墙钟取值', async ({ 
   expect(Math.min(diff, 86400 - diff), '此刻应取 UTC 墙钟（允许跨秒 ±1）').toBeLessThanOrEqual(1)
 })
 
-// 回归：展开态列选项/面板上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
+// 展开态列选项/面板上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
 // 契约：面板内 Tab 先确认提交（与外点关闭同口径，Esc 才是取消）+ 焦点还 trigger，再放行原生
 // 顺序导航（不 preventDefault），焦点落在面板外下一可聚焦元素。真实键盘事件断言。
 test('time-picker 展开态面板上 Tab：确认提交收面板且焦点落面板外锚 button（不落 body）', async ({ page }) => {
@@ -227,7 +227,7 @@ test('time-picker 展开态面板上 Tab：确认提交收面板且焦点落面�
   expect(r.value, '未调整时提交不改变值').toBe('09:05:30')
 })
 
-// 回归：展开态 trigger 输入框上 Tab 曾无处理——面板保持打开。契约：先收面板再放行，
+// 展开态 trigger 输入框上 Tab 曾无处理——面板保持打开。契约：先收面板再放行，
 // 手输的提交仍由 blur 的 commitTyped 负责。
 test('time-picker 展开态 trigger 上 Tab：面板收起且焦点顺序导航落锚 button', async ({ page }) => {
   await page.goto('/components/time-picker.html', { waitUntil: 'domcontentloaded' })

@@ -78,6 +78,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - **裸导入门禁**：`pnpm exports:check` 扫描 `packages/*/src` 里的 `@oas-ui/*` 导入，按各包 `package.json#exports` 精确/通配映射到构建产物并校验目标存在；新增公开入口或改 exports 映射后必须通过。`pnpm build` 已串联该检查，CI/发布不会漏检。
 - 演示：`pnpm dev`（predev 先跑 ui build 保证 dist 完整，再并行起 core/i18n/icons/ui 的 watch 构建 + Vitepress dev，固定 5175 端口 strictPort，被占即报错不自增；dev 与生产共用 `packages/*/dist`，改组件源码 → watch 构建更新 dist → dev server 自动 full reload，无需重启/清缓存）
 - **文档边界**：`pnpm docs:check`（ROADMAP 索引行长度/状态三值/必带链接/锚点可解析 + PRD 二级标题不重名 + 版本段与 CHANGELOG 对齐），见下方「三层文档边界门禁」
+- **zh/en 结构对齐**：`pnpm docs:zh-en`（自测 `pnpm docs:zh-en:test`，脚本 `scripts/docs-sync/zh-en-diff.mjs`）——双语页形状三指标逐对比对：##/### 标题层级序列（fence 感知）、DemoBlock 数、`## API` 节表格数据行数，任一侧单方面增删章节/示例/API 行即红。语义等价（措辞差异）不归它管——抽样语义审负责那半。现存漂移登记 `scripts/docs-sync/zh-en-baseline.json`（带 reason，双向锁死：未登记新漂移红、页面修复后陈旧条目红——防台账腐化成常驻逃生舱）
 - **提交纪律**：涉及组件/样式/Shadow DOM 的改动，提交前必跑 `pnpm build`（happy-dom 与 vue-tsc 均抓不到 scoped CSS 语法错误，只有真实构建能抓）
 
 ### 未引用内部导出报告（报告型，不阻断）
@@ -85,7 +86,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - **命令**：`pnpm qa:dead-exports` 输出文本报告（扫描文件数 / 入口数 / 候选总数 / kind 分布 / 逐条 `file:line name (kind)`）；`pnpm qa:dead-exports --json` 输出结构化数组（stdout 只有 JSON，便于脚本消费）；`pnpm qa:dead-exports --only-runtime` 排除 `type` / `interface`，只看运行时导出。
 - **定位**：只报告「非公共入口可达 + 仓库内零引用」的内部导出候选，**不接 CI、不接 `qa:audit:check`、不进发布门禁**。候选数量不是错误指标，不设失败阈值、不自动删代码；单测随 `pnpm release:check:test` 执行，只保证报告器本身行为正确。
 - **公共入口排除规则**（命中任一即不算候选）：包内全部 `index.ts` / `ssr.ts`；各包 `package.json#exports` 指向的源文件（如 `./dist/format-byte.js` → `src/format-byte.ts`，通配子路径无法静态枚举、跳过）。入口沿相对 `from './x.js'` 递归收集导出名，覆盖 `export *`、`export * as ns`、`export { A as B }`、`export type { ... }`。
-- **引用口径**：全仓 TS（含单测 / qa-regression / docs / fixtures）与构建脚本 JS（`.mjs/.cjs/.js`）；注释、字符串、模板内容、正则内容不算引用；声明所在文件自身不计引用（同文件内部使用不能证明 `export` 必要）。排除 `node_modules` / `dist` / `.opencode` / `test-results` / VitePress 缓存等生成物目录。
+- **引用口径**：全仓 TS（含单测 / qa-regression / docs / fixtures）与构建脚本 JS（`.mjs/.cjs/.js`）；注释、字符串、模板内容、正则内容不算引用；声明所在文件自身不计引用（同文件内部使用不能证明 `export` 必要）。排除 `node_modules` / `dist` / 内部协作目录 / `test-results` / VitePress 缓存等生成物目录。
 - **候选来源**：非入口实现文件的顶层 `const/let/var/function/class/interface/type/enum`；单测 / e2e / fixture / `.d.ts` 的导出不作为候选（不是发布实现）。
 - **不据零引用直接删公共 API**：仓库内零引用不等于外部消费者不引用——公开入口之外的实现也可能被宿主直接 import，或经文档示例、SSR 快照、动态属性名等非静态方式使用。候选只说明「这个 `export` 可能不必要」，不是删除许可。
 - **候选清理原则**：
@@ -128,7 +129,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 
 ### md 代码块编译门禁（CI 强制）
 
-`pnpm check:md-code`（自测`pnpm check:md-code --self-test`，脚本`scripts/check-md-code.mjs`，`ci.yml` 紧接`check:md-anchors` 之后）把`packages/docs/docs/**/*.md` 里的 ts 代码块真编译一遍。**为什么**：配方代码从不参与构建，写错的类型、拼错的导出名、strict 模式下的空值疏漏都能长期潜伏（评审实证：一段配方类型写错，两轮评审都没人发现，读者复制即踩坑）。**编译模型**：① **一块一编译单元**——同页相邻片段经常各自`const source = …`、各自`import type { TablePlugin }`，拼成一页只会互撞出 Duplicate identifier 噪声，淹没真错误；② **跨块引用靠补前置声明**——同页别处 import 进来的名字按原 import 语句补到本块顶部（保留真类型，不降级 any），同页别处的局部声明补`declare let X: any`，且只补「本块真的引用了」的名字（否则同页一处坏 import 会污染整页报错）；③ 每单元补`export {}` 成独立模块（片段里的顶层 await 才合法）。**严格度**：直接读`tsconfig.base.json`（strict + noUncheckedIndexedAccess + DOM lib + Bundler resolution；不复制一份会漂移的配置），唯一放宽项是`noImplicitAny: false`——片段的回调参数类型来自宿主上下文（demo 元素、宿主数组一律 any），保留它只会逼所有片段补注解或整块 opt-out，性价比为负。**宿主上下文**：`scripts/md-code-stubs/host-context.d.ts` 集中声明宿主自备的名字（demo 元素引用、宿主数据与业务 helper、框架 helper），**本库自己的 API 一律靠 import 解析真类型，不许塞进去**（塞进去等于关掉对该 API 的检查）；第三方运行时依赖按需补`declare module` stub（当前只有`xlsx`；`@oas-ui/theme` 是 CSS 入口，补空模块声明解 TS2882）；workspace 内的真包（`@oas-ui/ssr`，docs 站没安装）用`paths` 指到 dist 声明，而不是写 stub 假装。**opt-out**：围栏 meta 加`no-check`（即 info 行写`ts no-check`）只跳过本块，且必须在块上方用 HTML 注释写明原因。选这个写法而不是`ts:no-check` 或 HTML 注释标记整块：VitePress 的 lang 正则只取到第一个空白，meta 不参与语法高亮（块仍是 TS 高亮）；令牌写错（`no-chek`）会退回「照常编译」→ 门禁变红，错误方向是更严格而不是静默放过；`ts:xxx` 这类写法会因 lang 不匹配被静默漏检，脚本显式报错并给指引。**报错格式**：`<md 路径>:<行号> 块 #<页内 ts 块序号>（单元第 N 行）→ TSxxxx: 明细`；`--list-opt-out` 列出全部豁免块（审「这些豁免该不该回头修」用）。**边界**：`tsx` 块不编译（需要独立 jsx 配置与 React 类型）；workspace 包的 d.ts 来自`pnpm build`，本门禁必须排在 build 之后；tsc 非零退出却无可解析诊断（配置错/崩溃）按失败处理（fail closed）。
+`pnpm check:md-code`（自测 `pnpm check:md-code --self-test`，脚本 `scripts/check-md-code.mjs`，`ci.yml` 紧接 `check:md-anchors` 之后）把 `packages/docs/docs/**/*.md` 里的 ts 代码块真编译一遍。**为什么**：配方代码从不参与构建，写错的类型、拼错的导出名、strict 模式下的空值疏漏都能长期潜伏（评审实证：一段配方类型写错，两轮评审都没人发现，读者复制即踩坑）。**编译模型**：① **一块一编译单元**——同页相邻片段经常各自 `const source = …`、各自 `import type { TablePlugin }`，拼成一页只会互撞出 Duplicate identifier 噪声，淹没真错误；② **跨块引用靠补前置声明**——同页别处 import 进来的名字按原 import 语句补到本块顶部（保留真类型，不降级 any），同页别处的局部声明补 `declare let X: any`，且只补「本块真的引用了」的名字（否则同页一处坏 import 会污染整页报错）；③ 每单元补 `export {}` 成独立模块（片段里的顶层 await 才合法）。**严格度**：直接读 `tsconfig.base.json`（strict + noUncheckedIndexedAccess + DOM lib + Bundler resolution；不复制一份会漂移的配置），唯一放宽项是 `noImplicitAny: false`——片段的回调参数类型来自宿主上下文（demo 元素、宿主数组一律 any），保留它只会逼所有片段补注解或整块 opt-out，性价比为负。**宿主上下文**：`scripts/md-code-stubs/host-context.d.ts` 集中声明宿主自备的名字（demo 元素引用、宿主数据与业务 helper、框架 helper），**本库自己的 API 一律靠 import 解析真类型，不许塞进去**（塞进去等于关掉对该 API 的检查）；第三方运行时依赖按需补 `declare module` stub（当前只有 `xlsx`；`@oas-ui/theme` 是 CSS 入口，补空模块声明解 TS2882）；workspace 内的真包（`@oas-ui/ssr`，docs 站没安装）用 `paths` 指到 dist 声明，而不是写 stub 假装。**opt-out**：围栏 meta 加 `no-check`（即 info 行写 `ts no-check`）只跳过本块，且必须在块上方用 HTML 注释写明原因。选这个写法而不是 `ts:no-check` 或 HTML 注释标记整块：VitePress 的 lang 正则只取到第一个空白，meta 不参与语法高亮（块仍是 TS 高亮）；令牌写错（`no-chek`）会退回「照常编译」→ 门禁变红，错误方向是更严格而不是静默放过；`ts:xxx` 这类写法会因 lang 不匹配被静默漏检，脚本显式报错并给指引。**报错格式**：`<md 路径>:<行号> 块 #<页内 ts 块序号>（单元第 N 行）→ TSxxxx: 明细`；`--list-opt-out` 列出全部豁免块（审「这些豁免该不该回头修」用）。**边界**：`tsx` 块不编译（需要独立 jsx 配置与 React 类型）；workspace 包的 d.ts 来自 `pnpm build`，本门禁必须排在 build 之后；tsc 非零退出却无可解析诊断（配置错/崩溃）按失败处理（fail closed）。
 
 ### 三层文档边界门禁（CI 强制）
 
@@ -176,8 +177,8 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 
 - 版本号**用户确认**（不得擅自发明；minor 例外删除须带批准记录）
 - 本批发布内容清单过目：CHANGELOG `[未发布]` 段逐条核对 = 本批实际完成项
-- 需求收件箱（`.opencode/.md`）清零或确认「不在本批」
-- **lessons 体检（2026-11-05 立，本意=纠正经验库）**：逐条过`.opencode/lessons.md`——核对每条经验的前提是否仍成立（工具版本/脚本路径/端口/规则现状），**过时条目就地修正或标注失效原因**（不是检查代码有没有问题，是防止错误经验继续指导新批次）；环境类条目（OS/工具链细节）最易烂，重点核
+- 需求收件箱（内部跟踪）清零或确认「不在本批」
+- **lessons 体检（2026-11-05 立，本意=纠正经验库）**：逐条过内部经验库——核对每条经验的前提是否仍成立（工具版本/脚本路径/端口/规则现状），**过时条目就地修正或标注失效原因**（不是检查代码有没有问题，是防止错误经验继续指导新批次）；环境类条目（OS/工具链细节）最易烂，重点核
 
 ### 第 1 层：发布内容定版（一个提交完成，必须在 tag 之前）
 
@@ -187,7 +188,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 | ROADMAP 状态同步 | `## 未发布` 分组标题 → `## v版本号`；状态列「（未发布）」→「（v版本号）」；正文跨批引用同步 |
 | PRD 状态同步 | `## 未发布：` 分组标题 → `## v版本号：`；正文跨批引用（「已由未发布XX批收口」等）同步 |
 | deprecations.json `currentVersion` | 同步为新版本（removed 历史条目有发布后豁免，见 deprecations-core.mjs） |
-| .md 状态 | 发布状态行更新 |
+| 需求收件箱状态 | 发布状态行更新 |
 | 6 主包 bump | core / icons / theme / i18n / ssr / ui → 新版本 |
 | 适配层 bump | next / nuxt **有源码改动则 bump 其独立版本线**（不 bump 则 publish-skip-existing 永久跳过，改动发不出去） |
 | 生成物刷新 | `pnpm api:gen`（0 漂移）、`pnpm llms:gen` + `llms:check`、`pnpm stats:gen`、`pnpm deprecations:gen` |
@@ -225,7 +226,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 本地加严（不在 ci.yml 但发布前必查，`pnpm release:rehearse` 已包含）：
 
 - `pnpm lint:md`（文档有改动时；`qa:audit` 的阈值模式已在上方第 5 步）
-- `node .opencode/check-trace.mjs --all`（全历史 message 扫描，0 命中）
+- 内部词表门禁全历史消息扫描（0 命中）
 
 ### 第 2 层补充：WSL Linux 通道（可选增强层）
 
@@ -253,7 +254,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 ### 第 4 层：发布前置核对
 
 - `pnpm perf:bench`（本地核对；退化/超预算时在发布说明中给原因与后续优化计划）
-- `pnpm perf:table`（测量台：大数场景三段计时实测，数字记入发布说明；退化时给原因与计划）
+- `pnpm perf:table`（table 测量台：大数场景三段计时实测，数字记入发布说明；退化时给原因与计划）
 - `pnpm a11y:nvda`（NVDA 读屏实测通道，本地 opt-in；本批含 a11y 交付时必跑，异常场景先进回归再发布）
 - `node scripts/release-check.mjs <版本号>`（版本一致性硬校验：6 主包版本 == 目标 + CHANGELOG 段齐全 + tag 若存在指向一致 + workflow pnpm 版本一致 + 适配层改动未 bump 提醒）
 - `pnpm perf:browser:check`（真实浏览器基线完整性）
@@ -282,7 +283,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - **同 SHA 质量门禁（verify-quality → publish 两 job 串行）**：`verify-quality` 先查 GitHub API——只接受 `github.sha` 对应、**同仓库**、`ci.yml` 完整 run `completed + success`；其他 SHA / pending / queued / failure / 空结果 / 非 CI workflow 一律 fail closed（无等待、无重试、无跳过通道；判定矩阵在 `scripts/release-gate.mjs`，CLI 入口 `node scripts/release-check.mjs --verify-ci`）。`publish` 依赖 verify，checkout **固定在验证通过的 `github.sha`**（非 tag ref）且 `fetch-depth: 0`，发布前置 `pnpm release:check <去掉 v 的版本> --require-tag-head`（CI 严格模式：tag v<版本> 必须已存在且解析——lightweight/annotated 均可——到 HEAD；HEAD 还须等于 `GITHUB_SHA`（checkout 漂移防护）；任何不一致直接失败），再 build → api:check → publish-skip-existing（幂等保留）→ GitHub Release；非 semver tag 直接失败。**权限最小化**：顶层 `permissions: {}`，verify 仅 `contents: read` + `actions: read`，publish 仅 `contents: write` + `id-token: write`（verify 不给 publish 任何额外权限）
 - **门禁自测**：`pnpm release:check:test`（node:test，fixture git 仓库跑真实脚本）覆盖 CI run 判定矩阵、两种 tag 类型、tag 验证后移动阻断、HEAD≠GITHUB_SHA 阻断、版本/CHANGELOG/非 semver 阻断，并对 release.yml 做静态断言（needs 依赖、固定验证 SHA + 完整 checkout、严格 release:check 顺序、最小权限）；已接入 CI test job 防漂移
 - 硬性要求（npm 官方）：**仓库托管在 GitHub**（GitHub-hosted runner）；Node ≥ 22.18 + npm CLI ≥ 11.5.1（`release.yml` 现固定 npm@12，Node 26.13.0 满足）；各包 `package.json` 的 `repository.url` 必须与 GitHub 仓库精确一致。
-- ⚠️ **适用范围**：本通道仅适用于**仓库托管在 GitHub** 的场景。若源码托管在**非 GitHub 的私有 / 内网仓库**（如自托管 Gitea），此通道不适用（无 GitHub-hosted runner、无 GitHub Actions），应走下方「**本地**」通道发布。
+- ⚠️ **适用范围**：本通道仅适用于**仓库托管在 GitHub** 的场景。若源码托管在**非 GitHub 的私有 / 内网仓库**（如自托管代码托管服务），此通道不适用（无 GitHub-hosted runner、无 GitHub Actions），应走下方「**本地**」通道发布。
 - 一次性配置（npm 网页操作）：每个可发布包（core/i18n/icons/ssr/theme/ui）→ Settings → Trusted Publisher → GitHub Actions → 填 GitHub org/user + 仓库名 + `release.yml`；**全新包首版可能需先手动发布一次**才能配置
 - 无长期凭证（npm 已废 Classic Token，发布权限 token 最长 90 天），OIDC 每次交换一次性凭证
 

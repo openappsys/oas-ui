@@ -443,7 +443,7 @@ test('cart：滑开第二行时收起第一行（同屏至多一行露删除钮�
   await expect.poll(() => transformOf(innerA), { message: '旧展开行必须同时收起（不得两行同时露删除钮）' }).toBe('')
 })
 
-// —— T19 L3：batch 能力子路径 demo（能力子路径章节）——
+// —— batch 能力子路径 demo（能力子路径章节）——
 // 勾选 → 点「删除所选」→ executeBatch 编排回写 + oas-batch 反馈可见（条目减少 + 输出行）；
 // 禁用条目（勾不中）不被编排误删。
 test('cart：批量操作 demo——勾选后删除所选，oas-batch 反馈可见、禁用卡保留', async ({ page }) => {

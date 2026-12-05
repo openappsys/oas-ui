@@ -9,7 +9,7 @@ import './edit/index.js'
 import { runValidationRules, resetInvalidPatternWarnDedup, type RuleTextFn } from './oas-table-edit.js'
 
 /**
- * 声明式校验 rules（T24-③）单测：
+ * 声明式校验 rules 单测：
  *
  * 列定义 `rules: TableValidationRule[]`（声明式配置对象，property / attribute JSON
  * 双通道皆可表达——不含函数字段）：

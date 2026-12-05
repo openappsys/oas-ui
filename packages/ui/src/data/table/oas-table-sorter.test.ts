@@ -4,7 +4,7 @@ import '@oas-ui/i18n'
 import { OASTable } from './index.js'
 
 /**
- * 列级自定义排序 sorter（T24-①）组件层单测：
+ * 列级自定义排序 sorter 组件层单测：
  * 列定义 `sorter`（property 通道，整行签名 (a, b) => number）在场时完全接管该列比较，
  * 内建类型感知比较器不参与；multi-sort（multi-sort 属性 JSON）同样生效。
  * headless 模型层的纯函数面见 model-core.test.ts（columnSorterMap / compareRows）。

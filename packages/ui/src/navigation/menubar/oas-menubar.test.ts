@@ -1834,7 +1834,7 @@ describe('OASMenubar 输入上下文守卫', () => {
   })
 })
 
-// ===== ：选择收起策略（action 缺省收起整条级联 / checkbox+radio 组选择保持展开 / keep-open item 级例外） =====
+// ===== 选择收起策略（action 缺省收起整条级联 / checkbox+radio 组选择保持展开 / keep-open item 级例外） =====
 
 describe('OASMenubar 选择收起策略（kind 语义 + keep-open）', () => {
   const MIX_ITEMS = JSON.stringify([
@@ -1966,7 +1966,7 @@ describe('OASMenubar 选择收起策略（kind 语义 + keep-open）', () => {
   })
 })
 
-// ===== ：shortcuts-in-editable（可编辑焦点内 shortcut 放行总开关） =====
+// ===== shortcuts-in-editable（可编辑焦点内 shortcut 放行总开关） =====
 
 describe('OASMenubar shortcuts-in-editable', () => {
   const EDIT_S_ITEMS = JSON.stringify([

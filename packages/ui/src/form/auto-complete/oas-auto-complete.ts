@@ -704,7 +704,7 @@ export class OASAutoComplete extends OASFormElement {
     this.announceActiveInVirtual()
   }
 
-  // ===== ：虚拟模式活动项读屏通道（对齐 select/combobox：焦点留输入框 → live region） =====
+  // ===== 虚拟模式活动项读屏通道（对齐 select/combobox：焦点留输入框 → live region） =====
 
   /** 虚拟列表是否正在承载可见建议（loading/空态/分组回退时 vlist 隐藏，同树 listbox 可读） */
   private virtualListActive(): boolean {
@@ -947,7 +947,7 @@ export class OASAutoComplete extends OASFormElement {
     if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
     this.positionDropdown()
     addOutsideDismiss(this.handleOutsideClick)
-    // T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+    // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
     // 「面板开 + 焦点在 body」形态（宿主编程开面板/焦点被移走）下 input keydown 通道
     // 收不到，Tab 后面板悬空不收。capture 才能在 document 层先看到 body 上的 keydown。
     document.addEventListener('keydown', this.handleDocTabKey, true)
@@ -1052,12 +1052,12 @@ export class OASAutoComplete extends OASFormElement {
   }
 
   /**
-   * T34 Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+   * Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
    * 「面板开 + 焦点在 body」形态下 input keydown 通道收不到——Tab 后面板悬空不收。
    * - target 在组件外 → 收面板（renderDropdown(false)，与 blur/外点同口径：自由文本组件
    *   无草稿回退）、放行导航（不 preventDefault）；
    * - target 在组件内 → 不拦，既有 input 通道处置（Tab=收面板放行，语义不回退）。
-   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey 口径一致）。
+   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey 同口径）。
    */
   private handleDocTabKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab') return

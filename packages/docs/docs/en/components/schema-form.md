@@ -15,10 +15,12 @@ evaluation and compilation** are owned by this component.
 > by the schema `type` **read-only** (`"42"` → 42), while **submitted values are unchanged**.
 > Type-preserving output is planned for a later version.
 
-> Scope: V1 covers declarative compilation, rendering, validation, `whenSchema`-only reactions and
-> array add/remove. Expression reactions, controlled `values` / `setValues`, custom widget registration
-> and array tables come later (calling them raises a dev warning, never a silent failure). Use
-> `oas-questionnaire` for multi-step flows.
+> Scope: declarative compilation, rendering, validation, reactions (`whenSchema` and the limited
+> expression track), array add/remove, controlled `values` / `setValues`, custom widget registration,
+> array tables, value transforms (convert / transform), async options (options.source), and matrix /
+> rank question controls (see sections below). Not supported: multi-step flows (use
+> `oas-questionnaire`), plain JS expression evaluation, remote `$ref`, and drag-and-drop builders.
+> Calling an unregistered widget raises a dev warning, never a silent failure.
 
 ## Basic usage
 
@@ -336,7 +338,7 @@ function:
   when several channels are declared the higher one wins with a one-time dev warning (the other channel is not
   silently dropped).
 - **Races**: a per-field request sequence guard discards stale responses, identical requests during a rebuild are
-  de-duplicated, and responses landing after unmount are dropped. Failure shows a status block below the widget
+  de-duplicated, and responses landing after unmount or disconnect are dropped. Failure shows a status block below the widget
   (message + retry button, i18n); an empty result shows an empty-state text; loading is carried by the widgets'
   `loading` state (`oas-select` reuses its existing `loading`, `oas-radio-group` / `oas-checkbox-group` gained a
   `loading` boolean attribute that renders a spinner). `reloadOptions(path?)` lets the host refresh manually.

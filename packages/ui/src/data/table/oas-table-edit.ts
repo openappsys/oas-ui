@@ -530,7 +530,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     // 关联 label 守卫（shadowRoot 级 capture）：编辑期间点击指向编辑器的 label 是
     // 控件的关联激活区域（a11y 通行语义），不得按「外部点击」提交/拆除编辑
     this.setupLabelGuards()
-    // rules：trigger='change' 的声明式规则即时校验（值变化即验，错误即时显示/清除）
+    // 声明式 rules：trigger='change' 的即时校验（值变化即验，错误即时显示/清除）
     this.setupLiveRulesValidation(col, editor)
     // 浮层编辑器：进入编辑自动展开面板 + 挂 document 级守卫（Esc 双层级 / 失焦抑制）
     if (kind === 'overlay') {
@@ -541,7 +541,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
   }
 
   /**
-   * trigger='change' 规则的即时校验挂接（rules）：监听编辑器的原生 input 事件
+   * trigger='change' 规则的即时校验挂接（声明式 rules）：监听编辑器的原生 input 事件
    * （composed——oas-input 等组件编辑器内部输入会冒泡到宿主）；select 通道 change 即提交
    * （提交全量校验覆盖，不重复挂接）。视觉反馈与提交通道**同强度**：错误条 +
    * td data-invalid（danger 底色 + 内环）同步增删——change 校验失败也整格红底，修正即

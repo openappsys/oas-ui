@@ -106,7 +106,7 @@ function extractCssVars(source, tag) {
 
 /**
  * 组件源闭包：类文件 + 其同目录相对导入的 `*-style.ts` 样式模块（样式拆分约定）+
- * 样式目录模块（批 E 约定：`style/` 目录 + `index.ts` 聚合再导出 base/features 等，
+ * 样式目录模块（约定：`style/` 目录 + `index.ts` 聚合再导出 base/features 等，
  * 如 table 的 style/index.ts——CSS 出口 var(--oas-*) 随之迁移，收割须覆盖目录内全部
  * .ts）。背景：组件样式可拆分到兄弟模块（命名约定 `<stem>-style.ts`，如 gantt 的
  * gantt-style.ts），CSS 出口（var(--oas-*)）随之迁移——收割须覆盖样式模块；

@@ -5,7 +5,7 @@ import { visibleFlat } from './index.js'
 import type { FlatRow } from './types.js'
 
 /**
- * server 分组协议纯函数单测（批 B：服务端分组/聚合）。
+ * server 分组协议纯函数单测（服务端分组/聚合）。
  *
  * 协议：row-model="server" 形态下 group-by 在场 = 宿主分组——宿主返回的行可为两类，
  * 以行内保留字段 kind 标记：
@@ -96,7 +96,7 @@ describe('partitionServerGroupRows（混合行分区）', () => {
     expect(r.flat.map((f) => f.groupCount)).toEqual([undefined, undefined, undefined, 0, 5])
   })
 
-  it('groupKey 空值组（批 H）：空串 / null / undefined 的 kind:"group" 行 = 合法空值组（groupKey 归一为空串，文案走空值组 label），不再降级/剔除', () => {
+  it('groupKey 空值组：空串 / null / undefined 的 kind:"group" 行 = 合法空值组（groupKey 归一为空串，文案走空值组 label），不再降级/剔除', () => {
     const rows: Row[] = [
       { kind: 'group', groupKey: '' }, // 空串
       { kind: 'group', groupKey: null }, // null

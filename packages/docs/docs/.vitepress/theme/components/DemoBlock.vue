@@ -3,7 +3,7 @@
     <h3 v-if="title" slot="title">{{ title }}</h3>
     <!-- 切换/复制钮用自有组件 oas-button（应用尽用复审）；fallback.css 已补 oas-button 未升级壳。
          契约：chrome 按钮（toggle/copy）在卡片 header/footer 插槽，demo 内容按钮必在 .demo-block__body 内——
-         测试取 demo 内容按钮必须显式作用域 .demo-block__body，不得靠 DOM 序 first-match（run 2082 教训） -->
+         测试取 demo 内容按钮必须显式作用域 .demo-block__body，不得靠 DOM 序 first-match（历史教训） -->
     <oas-button
       ref="toggleBtn"
       slot="extra"

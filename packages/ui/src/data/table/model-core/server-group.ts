@@ -11,7 +11,7 @@
  * `kind` 在协议激活时为**保留字段**：`kind:'group'` 但 groupKey 非法（非字符串且非空值）
  * 的行降级按数据行渲染（数据不丢），宿主数据若以 kind 承载业务字段建议改列名。
  *
- * 空值组（批 H）：`groupKey` 为 `''` / `null` / `undefined` = **合法空值组**——组行形态
+ * 空值组：`groupKey` 为 `''` / `null` / `undefined` = **合法空值组**——组行形态
  * 保留（groupKey 归一为空串），渲染走既有空值组文案（`emptyGroupLabel` 注入，与本地
  * 分组 `table.groupEmpty` 同一份 i18n 文案）；聚合照常。仅非字符串且非空值的键
  * （数值/布尔/对象等）视为无效键降级按数据行。
@@ -71,7 +71,7 @@ const validGroupCount = (v: unknown): number | undefined =>
  * （kind='group'），数据行原样透传（depth 恒 0、不递归 children——树形子行展平是宿主
  * 责任，组件不做本地变换）。数组顺序 = 渲染顺序（宿主权威）。
  *
- * 契约（kind 保留字段 + 批 H 空值组）：
+ * 契约（kind 保留字段 + 空值组）：
  * - `kind:'group'` + 有效非空字符串 groupKey → 组行；
  * - `kind:'group'` + groupKey 为 `''` / `null` / `undefined` → **合法空值组**（groupKey
  *   归一为空串，分节头文案走 `emptyGroupLabel` 注入值——与本地分组空值组同一份 i18n）；
@@ -95,7 +95,7 @@ export function partitionServerGroupRows<T extends Record<string, unknown>>(
       const g = row as unknown as ServerGroupRowInput
       const key = g.groupKey
       if (key === '' || key === null || key === undefined) {
-        // 空值组（批 H）：''/null/undefined = 合法空值组——组行形态保留（groupKey 归一 ''），
+        // 空值组：''/null/undefined = 合法空值组——组行形态保留（groupKey 归一 ''），
         // 分节头文案走空值组 label（与本地分组「（空）」同一份 i18n），聚合照常
         flat.push({
           row: {},

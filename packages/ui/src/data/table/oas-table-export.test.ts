@@ -295,7 +295,7 @@ describe('OASTable exportable 集成', () => {
   })
 })
 
-// 批 F（server 模式导出全量）：exportRows 由宿主传入全量数据集（宿主自取数），
+// server 模式导出全量：exportRows 由宿主传入全量数据集（宿主自取数），
 // 复用 CSV / Excel / 剪贴板生成与下载/复制通道导出——与「导出当前展示集」（exportData）互不干扰。
 describe('exportRows：宿主传入数据集导出（server / infinite 全量导出通道）', () => {
   beforeEach(() => {

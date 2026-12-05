@@ -33,10 +33,7 @@ const rules = (res) => res.errors.map((e) => e.rule)
 test('slug：中文保留、标点剥离、空格转连字符', () => {
   assert.equal(slugify('未发布：批 A'), '未发布批-a')
   assert.equal(slugify('[2.6.9] - 2026-11-26'), '269---2026-11-26')
-  assert.equal(
-    slugify('table 三段计时测量台（T14，设计稿 v2 · 评审定稿）'),
-    'table-三段计时测量台t14设计稿-v2--评审定稿',
-  )
+  assert.equal(slugify('table 三段计时测量台（设计稿 v2 · 评审定稿）'), 'table-三段计时测量台设计稿-v2--评审定稿')
 })
 
 test('slug：同名标题按出现顺序加后缀', () => {

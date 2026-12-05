@@ -212,7 +212,7 @@ test('image-cropper：Alt+方向键平移图片，普通方向键仍移动裁剪
   expect(afterPlain.offset, '普通方向键不得平移图片').toEqual(afterAlt.offset)
 })
 
-// 触控板像素级缩放（v2.6.9 批 A）：page.mouse.wheel 派发像素增量（deltaMode=0），
+// 触控板像素级缩放（v2.6.9）：page.mouse.wheel 派发像素增量（deltaMode=0），
 // 真实浏览器断言小位移细粒度（±40px → ±0.1，不再整档 0.25 跳变）、锚点缩放照常派发 oas-change。
 test('image-cropper：触控板像素级滚轮细粒度缩放（40px → 0.1），oas-change 跟随', async ({ page }) => {
   await page.goto('/components/image-cropper.html', { waitUntil: 'domcontentloaded' })

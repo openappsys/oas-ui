@@ -183,7 +183,7 @@ export const L3_REGISTRY = [
   { id: 'ganttAlap', entry: 'data/gantt/alap', family: 'data', kind: 'helper', measured: true },
   { id: 'ganttRecurring', entry: 'data/gantt/recurring', family: 'data', kind: 'helper', measured: true },
   { id: 'resourceCost', entry: 'data/resource/cost', family: 'data', kind: 'helper', measured: true },
-  // 2026-11-03 批起 gantt `pool` 属性静态依赖本模块（运行时随 gantt 进链/进族包，缺失即 gantt 运行时 import 断链）——
+  // 2026-11-03 gantt 资源池批起 gantt `pool` 属性静态依赖本模块（运行时随 gantt 进链/进族包，缺失即 gantt 运行时 import 断链）——
   // 不再符合 helper 型「无 HTML/属性触发面、进 L1/CDN 即死重」的判定前提，改归 capability 口径（族包必填）。
   // 无能力注册动作，纯数据模块；独立按需链计量仍保留（宿主仍可显式按需 import）。
   { id: 'resourcePool', entry: 'data/resource/pool', family: 'data', kind: 'capability', measured: true },

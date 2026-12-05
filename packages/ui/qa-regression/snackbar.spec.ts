@@ -219,7 +219,7 @@ test('snackbar 插槽链接色由组件接管（暗色对比度修复）：真�
     return m2 ? [+m2[1]! * 255, +m2[2]! * 255, +m2[3]! * 255] : []
   }
   const lv = parse(link)
-  expect(lv.length, '链接色可解析').toBe(3)
+  expect(lv, '链接色可解析（rgb 三元组）').toEqual([expect.any(Number), expect.any(Number), expect.any(Number)])
   // 主色 token 可能是 color-mix 定义：解析 computed（读一个探针元素的 color）
   const primaryRgb = await page.evaluate((token) => {
     const probe = document.createElement('span')
@@ -230,7 +230,7 @@ test('snackbar 插槽链接色由组件接管（暗色对比度修复）：真�
     return c
   }, '--oas-color-primary')
   const pv = parse(primaryRgb)
-  expect(pv.length, '主色可解析').toBe(3)
+  expect(pv, '主色可解析（rgb 三元组）').toEqual([expect.any(Number), expect.any(Number), expect.any(Number)])
   const close = lv.every((v, i) => Math.abs(v - pv[i]!) < 4)
   expect(close, `暗色链接色 = 主色 token（link=${link} primary=${primaryRgb}）`).toBe(true)
 })

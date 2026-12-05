@@ -821,7 +821,7 @@ windowed 的本地能力边界：**本地 `filter` 与顶部全选（`check-all`
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `accordion` | 手风琴（同级同时只展开一支） | `boolean` | — |
-| `auto-expand-parent` | 勾选子节点时自动展开其父级 | `boolean` | — |
+| `auto-expand-parent` | 宿主注入深层 expanded key 时自动补全祖先展开（勾选/点选不触发） | `boolean` | — |
 | `block-node` | 整行块级选中/hover 区（行块加高一档） | `boolean` | — |
 | `can-rename` | 节点重命名总开关：开启后双击节点 label 或按 F2 进入内联编辑，Enter 提交 / Esc 取消 / 失焦提交；提交派发 `oas-node-rename`（节点数据可加 `renamable: false` 细粒度禁单个节点） | `boolean` | — |
 | `check-all` | 顶部整树全选项行（三态 indeterminate；需 checkable） | `boolean` | — |

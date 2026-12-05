@@ -382,7 +382,7 @@ The list does not build in pagination — data is host-controlled, so pagination
 
 ## Composition: Card Wall (oas-grid + oas-card)
 
-A grid card wall is composed from `oas-grid` + `oas-card` (the industry is also splitting grid out of list components: card styling is content, and the list only renders data):
+A grid card wall is composed from `oas-grid` + `oas-card` (card styling is content, and the list only renders data; the grid layout belongs to the grid component):
 
 <DemoBlock title="Card wall composition">
   <div style="width: 100%">
@@ -802,7 +802,7 @@ ARIA in windowed mode: rows report `aria-setsize = total` and `aria-posinset = a
 | `href` | Whole-row link: an `<a>` stretched over the row is rendered inside (accessible name taken from the row title); clicking anywhere on the row navigates; link rows no longer emit oas-click (separated from the clickable semantics) | `string` | — |
 | `rel` | Link rel (with href); when set explicitly the default is not auto-filled | `string` | — |
 | `selected` | Selected row highlight (visual state; selection is host-controlled) | — | — |
-| `size` | Row density: sm / md (default) / lg | — | — |
+| `size` | Row density: sm / md (default) / lg (a data-size pushed down by oas-list takes precedence over the default) | — | — |
 | `target` | Link open mode (with href); once set, rel="noopener noreferrer" is added automatically, an explicit rel is never overridden | `string` | — |
 | `title` | Item title (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot="title" for rich content | `string` | — |
 

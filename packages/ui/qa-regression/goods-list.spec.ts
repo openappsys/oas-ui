@@ -427,7 +427,7 @@ test('goods-list：插槽卡 replaceChildren 单调用等价追加（搬运后 l
   expect(state.after.sort()).toEqual(['卡一', '卡二', '卡三'].sort())
 })
 
-// —— T19 L3：paged 能力子路径 demo（服务端分页协议章节）——
+// —— paged 能力子路径 demo（服务端分页协议章节）——
 // 触底 → oas-load-more → loading → loadPage → 追加 → cursor 推进 → 末页 no-more 到底。
 test('goods-list：分页 demo——触底加载推进 cursor、末页出现到底态', async ({ page }) => {
   await page.goto('/components/goods-list.html', {

@@ -210,7 +210,7 @@ describe('OASTimePicker', () => {
     expect(expanded(el)).toBe('false')
   })
 
-  // T34 Safari/WebKit 键盘可达兜底：点击 trigger 是 input 时 Safari 会聚焦，但宿主编程
+  // Safari/WebKit 键盘可达兜底：点击 trigger 是 input 时 Safari 会聚焦，但宿主编程
   // 开面板/焦点被移走后「面板开 + 焦点在 body」形态下 trigger/面板 keydown 通道全部收不到，
   // Tab 后面板悬空不收。document 级 keydown capture 补听：target 在组件外的 Tab →
   // **纯收面板不 commit**——焦点在 body 时没有「面板内确认」意图可谈（列内调整从未发生，

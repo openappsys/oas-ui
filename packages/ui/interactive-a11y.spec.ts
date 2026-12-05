@@ -50,7 +50,7 @@ const EXTRA_ANCHOR_DEMOS: Record<
   string,
   readonly { anchor: string; triggerSel: string; gesture?: 'click' | 'dblclick' }[]
 > = {
-  // 三件套 demo（位于第 17/32/40 个 demo，超出 cap 12 抽样窗口）
+  // table 三件套 demo（位于第 17/32/40 个 demo，超出 cap 12 抽样窗口）
   'table.html': [
     { anchor: '#table-sorter', triggerSel: 'oas-table thead th[part="header"]' },
     { anchor: '#table-tree-lazy', triggerSel: 'oas-table tbody tr.row button.toggle' },
@@ -351,7 +351,7 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     // 万级选项虚拟滚动 demo（非 cap 窗口内的深页 demo）：分片扫描时由包含它的那片负责活性断言
     demoMarker: '#select-virtual',
     reason:
-      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
+      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析，需求单登记）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
   },
   {
     rule: 'aria-valid-attr-value',
@@ -363,7 +363,7 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     refHostTag: 'oas-combobox',
     targetHostTag: 'oas-virtual-list',
     reason:
-      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
+      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析，需求单登记）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
   },
   {
     rule: 'aria-valid-attr-value',
@@ -509,14 +509,15 @@ function scan(page: Page) {
 
 test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三档硬闸）', () => {
   // 全 describe 基线 240s：全量 e2e 满载下（与本 spec 同跑的还有静态 a11y/视觉等重页）
-  // axe/稳定等待实测逼近 120s（4 页超时实抓）；run 2144/2146 实测 calendar 单跑 100s、gantt 81s、
-  // select 179s，2 核 runner 6 并发下是单跑 2~2.5 倍——重页按 3x 余量放宽（calendar/gantt 360s、
-  // 全扫页 480s），避免负载抖动把审计拖成红。
+  // axe/稳定等待实测逼近 120s（4 页超时实抓）；满载实测 calendar 单跑 100s、gantt 81s、
+  // select 179s，2 核 runner 6 并发下是单跑 2~2.5 倍——重页按 3x 余量放宽（calendar/date-picker 480s、
+  // 全扫页 480s），避免负载抖动把审计拖成红。满载（同机多 job）下 gantt 360s 档触限两次
+  // （evaluate 超 360s/384s+，本地同分片全绿）→ gantt/loading-bar/scheduler 与重页同提 480s。
   test.setTimeout(240_000)
   for (const page of PAGES) {
     const chunkName = basename(page)
     // UNLIMITED 页（select 45 demo 全扫）切成 3 段：覆盖不变、单测时长压到 1/3，避免在
-    // 2 核满载 runner 上单测撞超时（run 2147 实测 6 分钟级仍被慢机顶穿）
+    // 2 核满载 runner 上单测撞超时（满载实测 6 分钟级仍被慢机顶穿）
     const chunks = UNLIMITED_DEMO_PAGES.has(chunkName) ? 3 : 1
     for (let chunk = 0; chunk < chunks; chunk++) {
       const suffix = chunks > 1 ? `（分片 ${chunk + 1}/${chunks}）` : ''
@@ -528,7 +529,9 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
         // calendar 交互重（月切换重建大网格）、date-picker 打开态面板逐 demo axe（并行负载下 date-picker 实测 >240s）
         if (name === 'calendar.html' || name === 'date-picker.html') test.setTimeout(480_000)
         // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
-        if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(360_000)
+        // gantt/loading-bar/scheduler：360s 档在满载（同机多 job 并行）下触限两次
+        //（gantt 交互态审计 evaluate 超 360s/384s+，本地同分片全绿）→ 与 calendar/date-picker 同提 480s
+        if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(480_000)
         // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s
         if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(480_000)
         // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）

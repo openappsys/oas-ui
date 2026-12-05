@@ -12,9 +12,11 @@ description: 一份 JSON schema + uiSchema 声明式描述表单：运行时编�
 > 字符串（`number` 出 `"42"`、`boolean` 出 `"true"`、数组出 JSON 串）。求值与校验前组件按 schema `type`
 > 做只读投影归一（`"42"` → 42 参与比较/校验），**提交值不变**；类型保真输出为后续版本能力。
 
-> 边界：V1 只做「JSON 声明式编译 + 渲染 + 校验 + 联动（`whenSchema` 单轨）+ 数组增删」；表达式轨、
-> 受控 `values` / `setValues`、自定义 widget 注册、array-table 行内编辑表格在后续版本（命中即开发期告警，
-> 不静默失效）。分步 / 问卷编排请用 `oas-questionnaire` 组合。
+> 边界：当前能力——声明式编译 / 渲染 / 校验 / 联动（`whenSchema` 与受限表达式轨）/ 数组增删 /
+> 受控 `values` / `setValues` / 自定义 widget 注册 / array-table 行内编辑 / 值变换（convert /
+> transform）/ 异步选项（options.source）/ 题型控件（matrix / rank）（见下方各节）；未注册 widget
+> 命中即开发期告警，不静默失效。不做：分步 / 问卷编排（请用 `oas-questionnaire` 组合）、纯 JS
+> 表达式求值、远程 `$ref`、拖拽设计器。
 
 ## 基础用法
 
