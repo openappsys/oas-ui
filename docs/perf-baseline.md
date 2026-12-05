@@ -24,10 +24,10 @@
 <!-- BEGIN:generated:perf-baseline:packages -->
 | 包 | 文件数 | raw | gzip | brotli |
 | --- | --- | --- | --- | --- |
-| @oas-ui/ui（dist 总大小，含 map/d.ts） | — | 50.52 MB | — | — |
-| @oas-ui/ui（浏览器可加载 JS） | 616 | 12636.4 KB | 3164.9 KB | — |
-| @oas-ui/ui（全量入口链 `import '@oas-ui/ui'`） | 636 | 4495.8 KB | 1279.2 KB | — |
-| @oas-ui/ui（dist/cdn.js 单文件全量 bundle） | 1 | 3687.8 KB | 842.5 KB | 580.7 KB |
+| @oas-ui/ui（dist 总大小，含 map/d.ts） | — | 50.66 MB | — | — |
+| @oas-ui/ui（浏览器可加载 JS） | 616 | 12640.2 KB | 3165.5 KB | — |
+| @oas-ui/ui（全量入口链 `import '@oas-ui/ui'`） | 636 | 4497.2 KB | 1278.7 KB | — |
+| @oas-ui/ui（dist/cdn.js 单文件全量 bundle） | 1 | 3689.0 KB | 842.8 KB | 581.1 KB |
 | @oas-ui/theme（index.css） | 1 | 8.1 KB | 1.9 KB | — |
 | @oas-ui/core | 8 | 46.0 KB | 19.0 KB | — |
 | @oas-ui/i18n | 50 | 643.3 KB | 172.2 KB | — |
@@ -41,13 +41,13 @@
 | 组件链 | 入口 | 文件数 | raw | gzip |
 | --- | --- | --- | --- | --- |
 | button | `@oas-ui/ui/basic/button` | 13 | 63.9 KB | 20.6 KB |
-| table | `@oas-ui/ui/data/table` | 45 | 280.9 KB | 85.4 KB |
-| tableEdit | `@oas-ui/ui/data/table/edit` | 65 | 399.3 KB | 120.0 KB |
+| table | `@oas-ui/ui/data/table` | 45 | 282.4 KB | 85.7 KB |
+| tableEdit | `@oas-ui/ui/data/table/edit` | 65 | 400.8 KB | 120.2 KB |
 | tableStructuralRender | `@oas-ui/ui/data/table/structural-render` | 2 | 1.4 KB | 0.7 KB |
 | tableAdvanced | `@oas-ui/ui/data/table/advanced` | 11 | 26.0 KB | 10.9 KB |
 | tableFormat | `@oas-ui/ui/data/table/format` | 5 | 11.6 KB | 4.6 KB |
 | tableView | `@oas-ui/ui/data/table/view` | 1 | 2.4 KB | 1.0 KB |
-| tableRange | `@oas-ui/ui/data/table/range` | 8 | 46.1 KB | 13.7 KB |
+| tableRange | `@oas-ui/ui/data/table/range` | 8 | 46.0 KB | 13.7 KB |
 | tableHistory | `@oas-ui/ui/data/table/history` | 4 | 7.9 KB | 3.5 KB |
 | tableDetail | `@oas-ui/ui/data/table/detail` | 3 | 9.3 KB | 3.7 KB |
 | tablePivot | `@oas-ui/ui/data/table/pivot` | 1 | 3.4 KB | 1.2 KB |
@@ -60,18 +60,18 @@
 | infiniteScroll | `@oas-ui/ui/layout/scroll-area/infinite` | 3 | 14.4 KB | 4.1 KB |
 | ganttExport | `@oas-ui/ui/data/gantt/export` | 2 | 2.6 KB | 1.1 KB |
 | ganttEvm | `@oas-ui/ui/data/gantt/evm` | 1 | 3.1 KB | 1.3 KB |
-| ganttAlap | `@oas-ui/ui/data/gantt/alap` | 1 | 4.2 KB | 1.6 KB |
+| ganttAlap | `@oas-ui/ui/data/gantt/alap` | 1 | 4.1 KB | 1.6 KB |
 | ganttRecurring | `@oas-ui/ui/data/gantt/recurring` | 1 | 3.5 KB | 1.5 KB |
 | resourceCost | `@oas-ui/ui/data/resource/cost` | 1 | 2.0 KB | 0.9 KB |
 | resourcePool | `@oas-ui/ui/data/resource/pool` | 1 | 1.4 KB | 0.6 KB |
 | resourceLoad | `@oas-ui/ui/data/resource/load` | 2 | 4.4 KB | 1.8 KB |
-| resourceLevel | `@oas-ui/ui/data/resource/level` | 11 | 41.1 KB | 15.9 KB |
+| resourceLevel | `@oas-ui/ui/data/resource/level` | 11 | 41.0 KB | 15.9 KB |
 | cartBatch | `@oas-ui/ui/commerce/cart/batch` | 3 | 7.0 KB | 3.2 KB |
 | filterPersist | `@oas-ui/ui/commerce/filter/persist` | 1 | 1.7 KB | 0.7 KB |
 | goodsListPaged | `@oas-ui/ui/commerce/goods-list/paged` | 1 | 1.4 KB | 0.6 KB |
 | form | `@oas-ui/ui/form/form` | 10 | 66.1 KB | 22.5 KB |
 | schemaFormExpr | `@oas-ui/ui/form/schema-form/expr` | 2 | 10.4 KB | 4.2 KB |
-| gantt | `@oas-ui/ui/data/gantt` | 24 | 253.5 KB | 74.7 KB |
+| gantt | `@oas-ui/ui/data/gantt` | 24 | 253.4 KB | 74.7 KB |
 | jsonViewer | `@oas-ui/ui/data/json-viewer` | 13 | 77.7 KB | 26.2 KB |
 | diffViewer | `@oas-ui/ui/data/diff-viewer` | 10 | 71.0 KB | 24.4 KB |
 | commercePrice | `@oas-ui/ui/commerce/price` | 11 | 44.8 KB | 17.2 KB |
@@ -81,8 +81,8 @@
 | commerceSku | `@oas-ui/ui/commerce/sku` | 20 | 79.1 KB | 27.8 KB |
 | commerceAddress | `@oas-ui/ui/commerce/address` | 13 | 70.9 KB | 23.4 KB |
 | commerceInvoice | `@oas-ui/ui/commerce/invoice` | 16 | 62.5 KB | 21.7 KB |
-| commerceECard | `@oas-ui/ui/commerce/ecard` | 11 | 52.6 KB | 18.6 KB |
-| commerceCategory | `@oas-ui/ui/commerce/category` | 11 | 52.3 KB | 18.9 KB |
+| commerceECard | `@oas-ui/ui/commerce/ecard` | 11 | 52.6 KB | 18.5 KB |
+| commerceCategory | `@oas-ui/ui/commerce/category` | 11 | 52.3 KB | 18.8 KB |
 | commerceTimeSelect | `@oas-ui/ui/commerce/time-select` | 14 | 63.2 KB | 21.9 KB |
 | commerceCart | `@oas-ui/ui/commerce/cart` | 20 | 73.4 KB | 25.7 KB |
 | commerceOrderCard | `@oas-ui/ui/commerce/order-card` | 17 | 62.0 KB | 22.3 KB |
@@ -165,12 +165,12 @@
 <!-- BEGIN:generated:perf-baseline:budgets -->
 | 预算项 | 实测 gzip | 预算（制式） | 依据 |
 | --- | --- | --- | --- |
-| dist/cdn.js gzip | 842.5 KB | 850.0 KB（天花板） | 天花板制：v2.6.9 批（26 新组件 + schema-form V1a/V1b 全家）实测 775.4 KB 触前档 770 KB（schema-form 链 23.5KB + matrix/rank + commerce 10 件/time-select/drag 等累计增量真实；表达式轨已分离独立预算档——实测 2.9KB / 档 3.4KB）；交易链路 3 组件批（cart/order-card/product-card）+19.0KB 实测触 800 档，微调 810 KB（2026-11-24）；大数组虚拟化 + 上传体验批（form-list/array-table 虚拟滚动内核 + image-picker compress/EXIF 管线 + cropper 触控板缩放 + number-keyboard 长按连删）+9.3KB 实测 811.9 触 810 档，归因后微调 820 KB（2026-11-25）；电商扩容（oas-filter + oas-goods-list 两组件本体与复核修复 + commerce 增强子批交互收口叠加）+8.3KB 实测 820.2 触 820 档，归因后微调 830 KB（2026-11-25）；同日电商扩容二波（search-bar / logistics / order-list / member-card 轻量四件本体与 i18n 文案，union 基座共享不重计）实测 825.4 KB，仍在 830 KB 天花板内（90% 预警线已越过，随下批增长再评估重定档）。前档 800 KB 定档于 2026-11-23；再前档 770 KB 定档于 2026-10-08（665.4 KB 实测），再前档 730 KB（2026-10-07 / 628.7 KB 实测）；2026-12-01 重定档 840 KB：issue #2 批（table 插件机制 12 成员 Host API + oas-cell-context 九键协议 / address 1~10 级 + regionPath 双 key / form 内置 phone·email 规则 / input credit-card 预设 + 6 品牌图标 / card 语义 type）实测 831.7 KB 越 830 档——归因：本批 src 净增约 3.5k 行（data 1.9k / form 1.2k / commerce 0.3k）且 i18n 16 语言新增键，属真实能力增量而非重复代码；按「触档 → 归因 → 微调」节奏上调至 840 KB（约 1% 余量）；2026-12-04 无障碍收口批（table caption 表题通道 + 行重排单指针按钮组 + 列宽双击自适应，另含滚动锚行补偿与目标尺寸修正）实测 842.5 KB 越 840 档——归因：三通道均为新增交互能力（caption 独立同步通道与重入守卫、行按钮组与键盘同契约、列宽采样自适应）而非重复代码，属真实能力增量；按同节奏上调至 850 KB（约 0.9% 余量） |
-| @oas-ui/ui 全量入口链 gzip | 1279.2 KB | 1285.0 KB（天花板） | 天花板制：实测 gzip 984.6 KB（并入 workbench 构件族后），上浮约 15% 定档 1140 KB；前档 1080 KB 定档于 2026-10-07（917.7 KB 实测），再前档 1024 KB 定档于 2026-10-05（890.9 KB 实测）；2026-11-03 core 子路径导入批后实测 1015.4 KB（逐文件上界口径随子路径拆分的文件数微涨 +0.7 KB 属求和特性；真实 bundler 打包下非表单链普遍 -5.9~-6.7 KB）；2026-11-06 gantt 资源增强批（reassign/泳道缩略）+1.2 KB 与 scheduler resource-timeline 视图批 +2.7 KB 后实测 1027.9 KB，触前档预警线（1024）——双批增量均为新视图/新引擎的合理增长，上浮定档 1180 KB（余量约 15%）；2026-11-24 schema-form V2 批 1（array-table 容器 + 行操作共用机制 + 行数快照/受控缩容）后实测 1188.5 KB，顶穿前档 1180——增量为真实新组件与新契约（共享行操作实现只计一次），按实测上浮约 4% 重定档 1240 KB；2026-11-25 电商扩容首波（oas-filter 筛选栏 + oas-goods-list 商品列表容器）后实测 1244.0 KB 顶穿前档 1240——边际增量 ≈ +11 KB（两组件本体与 i18n 文案，core/i18n 基座共享不重计），按实测微调 1255 KB；同日电商扩容二波（search-bar / logistics / order-list / member-card 轻量四件）后实测 1257.4 KB 顶穿前档 1255——边际增量 ≈ +12.0 KB（1257.4−1245.4，四组件本体与 i18n 文案，基座共享不重计），按实测微调 1270 KB；2026-12-02 table 对齐三件套（列级 sorter/树形懒加载/声明式 rules）+ 虚拟列表读屏通道批（select 族 live region/焦点委托 + option.announce 16 语言）后实测 1272.3 KB 顶穿前档 1270——边际增量 ≈ +14.9 KB（1272.3−1257.4，三件套模型/校验/占位行与读屏通道本体及 i18n 文案，core/i18n 基座共享不重计），按实测微调 1285 KB；commerce 逐链预算已独立建立（commerce* 档位） |
+| dist/cdn.js gzip | 842.8 KB | 850.0 KB（天花板） | 天花板制：v2.6.9 批（26 新组件 + schema-form V1a/V1b 全家）实测 775.4 KB 触前档 770 KB（schema-form 链 23.5KB + matrix/rank + commerce 10 件/time-select/drag 等累计增量真实；表达式轨已分离独立预算档——实测 2.9KB / 档 3.4KB）；交易链路 3 组件批（cart/order-card/product-card）+19.0KB 实测触 800 档，微调 810 KB（2026-11-24）；大数组虚拟化 + 上传体验批（form-list/array-table 虚拟滚动内核 + image-picker compress/EXIF 管线 + cropper 触控板缩放 + number-keyboard 长按连删）+9.3KB 实测 811.9 触 810 档，归因后微调 820 KB（2026-11-25）；电商扩容（oas-filter + oas-goods-list 两组件本体与复核修复 + commerce 增强子批交互收口叠加）+8.3KB 实测 820.2 触 820 档，归因后微调 830 KB（2026-11-25）；同日电商扩容二波（search-bar / logistics / order-list / member-card 轻量四件本体与 i18n 文案，union 基座共享不重计）实测 825.4 KB，仍在 830 KB 天花板内（90% 预警线已越过，随下批增长再评估重定档）。前档 800 KB 定档于 2026-11-23；再前档 770 KB 定档于 2026-10-08（665.4 KB 实测），再前档 730 KB（2026-10-07 / 628.7 KB 实测）；2026-12-01 重定档 840 KB：issue #2 批（table 插件机制 12 成员 Host API + oas-cell-context 九键协议 / address 1~10 级 + regionPath 双 key / form 内置 phone·email 规则 / input credit-card 预设 + 6 品牌图标 / card 语义 type）实测 831.7 KB 越 830 档——归因：本批 src 净增约 3.5k 行（data 1.9k / form 1.2k / commerce 0.3k）且 i18n 16 语言新增键，属真实能力增量而非重复代码；按「触档 → 归因 → 微调」节奏上调至 840 KB（约 1% 余量）；2026-12-04 无障碍收口批（table caption 表题通道 + 行重排单指针按钮组 + 列宽双击自适应，另含滚动锚行补偿与目标尺寸修正）实测 842.5 KB 越 840 档——归因：三通道均为新增交互能力（caption 独立同步通道与重入守卫、行按钮组与键盘同契约、列宽采样自适应）而非重复代码，属真实能力增量；按同节奏上调至 850 KB（约 0.9% 余量） |
+| @oas-ui/ui 全量入口链 gzip | 1278.7 KB | 1285.0 KB（天花板） | 天花板制：实测 gzip 984.6 KB（并入 workbench 构件族后），上浮约 15% 定档 1140 KB；前档 1080 KB 定档于 2026-10-07（917.7 KB 实测），再前档 1024 KB 定档于 2026-10-05（890.9 KB 实测）；2026-11-03 core 子路径导入批后实测 1015.4 KB（逐文件上界口径随子路径拆分的文件数微涨 +0.7 KB 属求和特性；真实 bundler 打包下非表单链普遍 -5.9~-6.7 KB）；2026-11-06 gantt 资源增强批（reassign/泳道缩略）+1.2 KB 与 scheduler resource-timeline 视图批 +2.7 KB 后实测 1027.9 KB，触前档预警线（1024）——双批增量均为新视图/新引擎的合理增长，上浮定档 1180 KB（余量约 15%）；2026-11-24 schema-form V2 批 1（array-table 容器 + 行操作共用机制 + 行数快照/受控缩容）后实测 1188.5 KB，顶穿前档 1180——增量为真实新组件与新契约（共享行操作实现只计一次），按实测上浮约 4% 重定档 1240 KB；2026-11-25 电商扩容首波（oas-filter 筛选栏 + oas-goods-list 商品列表容器）后实测 1244.0 KB 顶穿前档 1240——边际增量 ≈ +11 KB（两组件本体与 i18n 文案，core/i18n 基座共享不重计），按实测微调 1255 KB；同日电商扩容二波（search-bar / logistics / order-list / member-card 轻量四件）后实测 1257.4 KB 顶穿前档 1255——边际增量 ≈ +12.0 KB（1257.4−1245.4，四组件本体与 i18n 文案，基座共享不重计），按实测微调 1270 KB；2026-12-02 table 对齐三件套（列级 sorter/树形懒加载/声明式 rules）+ 虚拟列表读屏通道批（select 族 live region/焦点委托 + option.announce 16 语言）后实测 1272.3 KB 顶穿前档 1270——边际增量 ≈ +14.9 KB（1272.3−1257.4，三件套模型/校验/占位行与读屏通道本体及 i18n 文案，core/i18n 基座共享不重计），按实测微调 1285 KB；commerce 逐链预算已独立建立（commerce* 档位） |
 | @oas-ui/ui/basic/button 链 gzip | 20.6 KB | 30.0 KB（绝对值） | 实测 gzip 26.7 KB（2026-10-12：dev-warn 统一告警通道（101 处 console.warn 迁移，含模块本体）+ 当批行为修复增量；此前 25.0 KB 为图标库 opt-in 后口径），上浮约 12% 定档 30 KB；前档 29 KB 定档于 2026-10-08（25.0 KB 实测），再前档 39 KB 定档于 2026-10-05（33.5 KB 实测，含全量图标注册表）；2026-11-03 core 子路径导入批后实测 19.5 KB（内部源码改走 core 模块子路径绕开 barrel，button 值链只携带 oas-element/escape/config-context） |
-| @oas-ui/ui/data/table 链 gzip | 85.4 KB | 88.0 KB（绝对值） | 实测 gzip 66.2 KB（v2.6.4 默认入口 = 基础表格，不含 edit；链含 core 骨架 + virtual-list + i18n + pagination + 列设置/导出/移动降级与展示集快照，不含编辑器族），上浮约 12% 定档 74 KB；前档 108 KB 为默认入口含 edit 口径；2026-11-03 core 子路径导入批后实测 60.7 KB（绕开 barrel 不再连带 form-element+escape 虚重，回落至预警线以下）；2026-11-14 行模型数据层接线批后实测 73.0 KB（前测 70.7 KB，+2.3 KB / +5 文件），触前档预警线——增量为 preserveModules 拆分税（headless 公开面与组件同源接线，model-core 实现文件随组件链拆分入链；真实 bundler 单 bundle 打包下为中性或更小，同 2026-11-03 core 子路径批先例），同源搬迁无真实代码增量，上浮约 15% 重定档 84 KB；2026-11-15 server 分组批后实测 76.1 KB（前档 75.0，+1.1 KB：请求协议 groupBy/分组行分区接线/组行双形态渲染与层级折叠），顶穿前预警线 75.6，按实测上浮约 12% 重定档 85 KB（预警线恢复有效）；2026-11-15 渲染组织批后实测 77.1 KB（前档 76.1，+1.0 KB：render-chunk 分批渲染接线——首帧 chunk + rAF 追加 + 代次守卫），顶穿前预警线 76.5，按实测上浮约 12% 重定档 87 KB（预警线恢复有效）；2026-11-16 缺口补齐续批 + 列虚拟×server 分组兼容后实测 78.6 KB（前档 77.9，+1.5 KB：缓冲上界淘汰/空值组/宿主合计行 + 组行列窗口兼容），按实测上浮约 12% 重定档 88 KB（预警线恢复有效）；2026-11-27 插件机制接线批（.plugins 实例注入运行时 + 宿主 API 懒构造）后实测 80.4 KB（预警线 79.2 首次越过：+1.4 KB 为插件运行时接线与契约实现；按「接线相对增量 ≤ +1.5 KB」的预算口径达标，绝对基线含渲染签名税修复批同值写入 +0.3 KB 先行），触预警线归因在此记录、暂不重定档（档内余量 7.6 KB）；2026-11-29 单元格右键菜单协议（oas-cell-context 派发 + 委托监听 + 占位行 payload，随 oas-table 本体入链）后实测 80.8 KB（+0.4 KB；预警线 79.2 仍在预警区，档内余量 7.2 KB，暂不重定档） |
+| @oas-ui/ui/data/table 链 gzip | 85.7 KB | 88.0 KB（绝对值） | 实测 gzip 66.2 KB（v2.6.4 默认入口 = 基础表格，不含 edit；链含 core 骨架 + virtual-list + i18n + pagination + 列设置/导出/移动降级与展示集快照，不含编辑器族），上浮约 12% 定档 74 KB；前档 108 KB 为默认入口含 edit 口径；2026-11-03 core 子路径导入批后实测 60.7 KB（绕开 barrel 不再连带 form-element+escape 虚重，回落至预警线以下）；2026-11-14 行模型数据层接线批后实测 73.0 KB（前测 70.7 KB，+2.3 KB / +5 文件），触前档预警线——增量为 preserveModules 拆分税（headless 公开面与组件同源接线，model-core 实现文件随组件链拆分入链；真实 bundler 单 bundle 打包下为中性或更小，同 2026-11-03 core 子路径批先例），同源搬迁无真实代码增量，上浮约 15% 重定档 84 KB；2026-11-15 server 分组批后实测 76.1 KB（前档 75.0，+1.1 KB：请求协议 groupBy/分组行分区接线/组行双形态渲染与层级折叠），顶穿前预警线 75.6，按实测上浮约 12% 重定档 85 KB（预警线恢复有效）；2026-11-15 渲染组织批后实测 77.1 KB（前档 76.1，+1.0 KB：render-chunk 分批渲染接线——首帧 chunk + rAF 追加 + 代次守卫），顶穿前预警线 76.5，按实测上浮约 12% 重定档 87 KB（预警线恢复有效）；2026-11-16 缺口补齐续批 + 列虚拟×server 分组兼容后实测 78.6 KB（前档 77.9，+1.5 KB：缓冲上界淘汰/空值组/宿主合计行 + 组行列窗口兼容），按实测上浮约 12% 重定档 88 KB（预警线恢复有效）；2026-11-27 插件机制接线批（.plugins 实例注入运行时 + 宿主 API 懒构造）后实测 80.4 KB（预警线 79.2 首次越过：+1.4 KB 为插件运行时接线与契约实现；按「接线相对增量 ≤ +1.5 KB」的预算口径达标，绝对基线含渲染签名税修复批同值写入 +0.3 KB 先行），触预警线归因在此记录、暂不重定档（档内余量 7.6 KB）；2026-11-29 单元格右键菜单协议（oas-cell-context 派发 + 委托监听 + 占位行 payload，随 oas-table 本体入链）后实测 80.8 KB（+0.4 KB；预警线 79.2 仍在预警区，档内余量 7.2 KB，暂不重定档） |
 | @oas-ui/ui/data/table/model 链 gzip | 5.7 KB | 6.0 KB（绝对值） | helper 纯函数子路径，按需引入；首档 2026-11-14：实测 gzip 4.3 KB / 8 文件（入口壳转发 1 + 行模型管道实现 7：过滤解析/匹配 + 排序状态解析与类型感知比较器 + 分页切片三态 + 分组展平 + 可见集 + 管道入口 computeRowModel；oas-table 组件同源 import 同一份实现，组件侧消费不重复计体积），上浮约 16% 定档 5 KB；2026-11-15 server 分组批后实测 5.0 KB（前档 4.3，+0.8 KB / +1 文件：server-group.ts 分区纯函数 partitionServerGroupRows/groupAggregateValue + visible 层级折叠增强 + FlatRow.aggregates 类型），上浮约 20% 定档 6 KB |
-| @oas-ui/ui/data/table/edit 链 gzip | 120.0 KB | 120.0 KB（绝对值） | 实测 gzip 89.7 KB / 43 文件（首次独立计量：链含 edit 控制器 + 编辑器族 + select/switch 浮层编辑通道 + i18n；edit 链大于默认 table 链是「编辑器族依赖浮层组件」的合理结果，也正是默认入口不含 edit 的原因）；2026-11-06 重定档 105 KB（实测 94.0×1.12≈105）：首档后多批增量已把实测推到 94.0，原预警线 93.6 被日常增量常态化顶穿、WARN 失焦，按实测上浮 12% 重定；2026-11-15 server 分组批后实测 106.0 KB（前档 105，+1.0 KB：oas-table 本体 server 分组协议接线——detail.groupBy/buildGroupRow 双形态/层级折叠判定），前预警线 94.5 已被日常增量常态化顶穿（WARN 失焦），按实测上浮约 12% 重定档 120 KB（预警线恢复有效 108 KB）。首档→现档主要增量来源（已归因汇总，均为 oas-table 本体随链进入 edit 链的合理增长）：行高批（多行单元格三件套 + 虚拟截断/wrap 三态）、结构渲染批（structural-render 七槽壳接线）、print 感知（打印媒体口径）、无限滚动 + cursor 分页接线（appendRows/装载缓冲/load-more 协议）、server 分组批接线（groupBy/组行双形态渲染） |
+| @oas-ui/ui/data/table/edit 链 gzip | 120.2 KB | 122.0 KB（绝对值） | 实测 gzip 89.7 KB / 43 文件（首次独立计量：链含 edit 控制器 + 编辑器族 + select/switch 浮层编辑通道 + i18n；edit 链大于默认 table 链是「编辑器族依赖浮层组件」的合理结果，也正是默认入口不含 edit 的原因）；2026-11-06 重定档 105 KB（实测 94.0×1.12≈105）：首档后多批增量已把实测推到 94.0，原预警线 93.6 被日常增量常态化顶穿、WARN 失焦，按实测上浮 12% 重定；2026-11-15 server 分组批后实测 106.0 KB（前档 105，+1.0 KB：oas-table 本体 server 分组协议接线——detail.groupBy/buildGroupRow 双形态/层级折叠判定），前预警线 94.5 已被日常增量常态化顶穿（WARN 失焦），按实测上浮约 12% 重定档 120 KB（预警线恢复有效 108 KB）。首档→现档主要增量来源（已归因汇总，均为 oas-table 本体随链进入 edit 链的合理增长）：行高批（多行单元格三件套 + 虚拟截断/wrap 三态）、结构渲染批（structural-render 七槽壳接线）、print 感知（打印媒体口径）、无限滚动 + cursor 分页接线（appendRows/装载缓冲/load-more 协议）、server 分组批接线（groupBy/组行双形态渲染）；2026-12-05 a11y 备案三项批后实测 120.2 KB（前档 120，+0.2 KB：行拖拽手柄 roving 单停靠——渲染尾收敛/focusin 跟随/↑/↓ 移焦/键盘分支 + handleRovingActive 单点判定；scroll-padding 改 CSS 变量通道 syncStickyScrollPad + 三条渲染尾接线 + onWrapResize 重测），贴近预算上限且新档预警线（109.8）随即被顶穿（WARN 失焦，沿 2026-11-15 先例口径如实记入），重定档 122 KB（增量与渲染管线紧耦合、外置有跨模块时序风险，守卫测试已锁行为） |
 | @oas-ui/ui/data/table/auto-height 链 gzip | 2.0 KB | 2.8 KB（绝对值） | 注册型 L3（逐行动态行高：HeightCache 前缀和几何 + RO 生命周期 + 收缩轮询），按需引入；首档 2026-11-04：实测 gzip 2.0 KB / 1.8 KB brotli / 3 文件（能力注册表 + dynamic-height 几何 + 本模块；core/oas-table 为类型导入编译期擦除——table 本体消费方自带），上浮约 40% 定档 2.8 KB；核心判空钩子（row-geometry 锚定数学 + 几何接缝）随默认 table 链计亚 KB 常数 |
 | @oas-ui/ui/data/table/structural-render 链 gzip | 0.7 KB | 1.2 KB（绝对值） | 注册型 L3（结构级渲染四槽委托：headerRow/headerCell/bodyRow/bodyCell），按需引入；首档 2026-11-04：实测 gzip 649 B / 2 文件（能力注册表 + 委托控制器，零生命周期、零组件依赖——table 本体由消费方自带），上浮约 40% 取整定档 1.2 KB |
 | @oas-ui/ui/form/form 链 gzip | 22.5 KB | 29.0 KB（绝对值） | 实测 gzip 29692 B / 预算 29696 B（余量仅 4 B，全库最危险档；链含 core + i18n；四批合并后 25.6 KB 上浮约 15% 定档 29 KB，前档 28 KB 定档于 2026-10-05 24.8 KB 实测）。预算上限不抬高：2026-10-29 新增外部 label 动态 observer 后已饱和，后续 form 链任何扩展前必须先评估/瘦身或按流程重新定档，禁止把余量当常量；2026-11-03 core 子路径导入批后实测 16.8 KB（绕开 barrel，余量恢复充裕，但预算上限仍按上述纪律不自行抬高） |
@@ -209,8 +209,8 @@
 | @oas-ui/ui/commerce/sku 链 gzip | 27.8 KB | 32.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB |
 | @oas-ui/ui/commerce/address 链 gzip | 23.4 KB | 25.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 21.7 KB / 21 文件（编辑表单 + 列表 + 三级联动），上浮 ~15% 取整定档 25 KB |
 | @oas-ui/ui/commerce/invoice 链 gzip | 21.7 KB | 23.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 19.8 KB（55508723 实测），上浮 ~15% 取整定档 23 KB（首档记录 21 文件与后续实测不可对齐；基线 28ee1fdf 复测 20.0 KB，链实况即 11 文件轻链：core + i18n + dev-warn + json-array）；2026-11-26 chevron 同源批（内联 path 迁 icons 包 chevronDownPath）+1 文件（icons/icons/chevron-down）→ 实测 20.4 KB / 12 文件，仍在 23 KB 档内（--update-baseline 刷新） |
-| @oas-ui/ui/commerce/ecard 链 gzip | 18.6 KB | 21.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 18.3 KB / 21 文件（卡面列表 + 自定义面额 + 协议确认），上浮 ~15% 取整定档 21 KB |
-| @oas-ui/ui/commerce/category 链 gzip | 18.9 KB | 22.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 18.6 KB / 21 文件（左类右品双栏联动），上浮 ~15% 取整定档 22 KB |
+| @oas-ui/ui/commerce/ecard 链 gzip | 18.5 KB | 21.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 18.3 KB / 21 文件（卡面列表 + 自定义面额 + 协议确认），上浮 ~15% 取整定档 21 KB |
+| @oas-ui/ui/commerce/category 链 gzip | 18.8 KB | 22.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 18.6 KB / 21 文件（左类右品双栏联动），上浮 ~15% 取整定档 22 KB |
 | @oas-ui/ui/commerce/time-select 链 gzip | 21.9 KB | 25.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 21.0 KB / 22 文件（日期列 + 时段网格 + roving 键盘），上浮 ~15% 取整定档 25 KB |
 | @oas-ui/ui/commerce/cart 链 gzip | 25.7 KB | 29.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 24.7 KB / 28 文件（条目勾选/步进/滑动删除 + 全选联动 + 增量同步），上浮 ~15% 取整定档 29 KB |
 | @oas-ui/ui/commerce/order-card 链 gzip | 22.3 KB | 26.0 KB（绝对值） | 首档 2026-11-25（commerce 逐链初建）：实测 gzip 22.1 KB / 17 文件（状态徽标映射 + 金额区 + 折叠明细），上浮 ~15% 取整定档 26 KB |
@@ -228,15 +228,15 @@
 | @oas-ui/ui/form/input 链 gzip | 33.8 KB | 37.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 31.4 KB / 14 文件（输入基座：core + i18n + icons eye 精确 path + dev-warn/direction；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，input 为表单共享内核下沉的主要候选宿主）），上浮 ~15% 取整定档 37 KB |
 | @oas-ui/ui/form/picker 链 gzip | 25.2 KB | 30.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 25.1 KB / 11 文件（滚轮选择器：core + i18n + stable-id，无浮层/虚拟滚动依赖；复用决策基线同 select 档——2026-11-25 复用权衡框架 review 补齐的宿主链计量），上浮 ~15% 取整定档 30 KB |
 | @oas-ui/ui/feedback/bottom-sheet 链 gzip | 13.2 KB | 16.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB |
-| CDN 族包 dist/cdn/basic.js gzip | 41.1 KB | 48.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 40.8 KB，上浮 ~15% 取整定档 48 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
-| CDN 族包 dist/cdn/commerce.js gzip | 72.9 KB | 83.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 71.4 KB，上浮 ~15% 取整定档 83 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警——本档即该推演的看守） |
+| CDN 族包 dist/cdn/basic.js gzip | 41.2 KB | 48.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 40.8 KB，上浮 ~15% 取整定档 48 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
+| CDN 族包 dist/cdn/commerce.js gzip | 73.0 KB | 83.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 71.4 KB，上浮 ~15% 取整定档 83 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警——本档即该推演的看守） |
 | CDN 族包 dist/cdn/conversation.js gzip | 26.3 KB | 30.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 26.0 KB，上浮 ~15% 取整定档 30 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
-| CDN 族包 dist/cdn/data.js gzip | 307.4 KB | 344.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 298.7 KB（全库最重族——table/gantt/scheduler 大件所在），上浮 ~15% 取整定档 344 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
-| CDN 族包 dist/cdn/feedback.js gzip | 85.7 KB | 97.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
-| CDN 族包 dist/cdn/form.js gzip | 264.3 KB | 297.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 258.2 KB（第二重组件族——date-picker/upload/table-select 等表单大件所在），上浮 ~15% 取整定档 297 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
-| CDN 族包 dist/cdn/framework.js gzip | 13.2 KB | 16.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 13.1 KB（全库最轻族——app/config-provider/theme-editor），上浮 ~15% 取整定档 16 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
+| CDN 族包 dist/cdn/data.js gzip | 307.7 KB | 344.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 298.7 KB（全库最重族——table/gantt/scheduler 大件所在），上浮 ~15% 取整定档 344 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
+| CDN 族包 dist/cdn/feedback.js gzip | 85.8 KB | 97.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
+| CDN 族包 dist/cdn/form.js gzip | 264.2 KB | 297.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 258.2 KB（第二重组件族——date-picker/upload/table-select 等表单大件所在），上浮 ~15% 取整定档 297 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
+| CDN 族包 dist/cdn/framework.js gzip | 13.3 KB | 16.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 13.1 KB（全库最轻族——app/config-provider/theme-editor），上浮 ~15% 取整定档 16 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
 | CDN 族包 dist/cdn/layout.js gzip | 39.6 KB | 46.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 39.1 KB，上浮 ~15% 取整定档 46 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
-| CDN 族包 dist/cdn/navigation.js gzip | 129.1 KB | 148.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 128.5 KB（menubar/menu/navigation-menu 大件所在），上浮 ~15% 取整定档 148 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
+| CDN 族包 dist/cdn/navigation.js gzip | 129.2 KB | 148.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 128.5 KB（menubar/menu/navigation-menu 大件所在），上浮 ~15% 取整定档 148 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
 | CDN 族包 dist/cdn/overlay.js gzip | 23.3 KB | 27.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 23.1 KB，上浮 ~15% 取整定档 27 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
 | CDN 族包 dist/cdn/workbench.js gzip | 30.9 KB | 36.0 KB（绝对值） | 首档 2026-11-25（复用基建配套批）：实测 gzip 30.5 KB，上浮 ~15% 取整定档 36 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警） |
 <!-- END:generated:perf-baseline:budgets -->
