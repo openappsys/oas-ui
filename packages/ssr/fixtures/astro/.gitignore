@@ -1,0 +1,2 @@
+# Astro 构建/同步产物（`dist/` 由根 .gitignore 统一忽略）
+.astro/

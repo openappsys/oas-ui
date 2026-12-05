@@ -92,13 +92,14 @@ jobs:
       - run: pnpm build
 
   ssr-fixtures:
-    # Next / Nuxt 生产构建 fixture：独立 job，不并入 e2e 分片（fixture 不在根 workspace，
-    # 需要单独 install/build；E2E 端口 4301/4302 与文档站 4173 隔离）。
+    # Next / Nuxt / Astro 生产构建 fixture：独立 job，不并入 e2e 分片（fixture 不在根 workspace，
+    # 需要单独 install/build；E2E 端口 4301/4302/4303 与文档站 4173 隔离）。
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       NEXT_TELEMETRY_DISABLED: 1
       NUXT_TELEMETRY_DISABLED: 1
+      ASTRO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -120,6 +121,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build Nuxt fixture
         working-directory: packages/ssr/fixtures/nuxt
+        run: pnpm build
+      - name: Install Astro fixture
+        working-directory: packages/ssr/fixtures/astro
+        run: pnpm install --frozen-lockfile
+      - name: Build Astro fixture
+        working-directory: packages/ssr/fixtures/astro
         run: pnpm build
       # fixture 独立 typecheck：不并入根 typecheck（fixture 不在根 workspace）
       - name: Typecheck Next fixture
@@ -170,6 +177,8 @@ jobs:
         run: SSR_FIXTURE=next pnpm test:e2e:ssr --project=next
       - name: Fixture e2e (Nuxt)
         run: SSR_FIXTURE=nuxt pnpm test:e2e:ssr --project=nuxt
+      - name: Fixture e2e (Astro)
+        run: SSR_FIXTURE=astro pnpm test:e2e:ssr --project=astro
       # Firefox DSD 验证（nuxt-firefox project：原生 DSD 水合 / 运行期注入 + polyfill / 无 polyfill 降级）。
       # Firefox 需要 apt 系统依赖（libgtk-3 等 XPCOM 加载库）——GitHub 官方镜像预装故此前裸装可过，
       # Gitea 等精简 runner 镜像缺库必崩（Couldn't load XPCOM）；与其它 job 同款重试循环装依赖。

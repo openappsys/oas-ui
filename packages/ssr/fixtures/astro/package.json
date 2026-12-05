@@ -1,0 +1,26 @@
+{
+  "name": "oas-ui-ssr-fixture-astro",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || ^24.0.0 || >=26.0.0"
+  },
+  "description": "T45 fixture：Astro 5 生产构建（Node standalone SSR）下的 @oas-ui/ssr DSD 验收（不随 npm 包分发）",
+  "scripts": {
+    "build": "astro build",
+    "start": "astro preview --host 127.0.0.1 --port 4303",
+    "dev": "astro dev --host 127.0.0.1 --port 4303"
+  },
+  "dependencies": {
+    "@astrojs/node": "9.5.5",
+    "@oas-ui/i18n": "link:../../../i18n",
+    "@oas-ui/ssr": "link:../..",
+    "@oas-ui/theme": "link:../../../theme",
+    "@oas-ui/ui": "link:../../../ui",
+    "astro": "5.18.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
