@@ -465,15 +465,19 @@ onMounted(async () => {
       visible.appendChild(aRow)
       seqV++
     }
+    let touched = false
     visible.addEventListener('oas-visible-change', (e) => {
       const d = e.detail
+      touched = true
       if (visibleOut)
         visibleOut.textContent = `oas-visible-change → 可见：${d.visibleMessageIds.join(', ') || '（无）'}；当前锚点：${d.currentAnchorId ?? '（无）'}`
     })
     requestAnimationFrame(() => {
+      // 事件反馈一旦写入就不再被初始快照覆盖：慢机帧延迟下 rAF 可能在事件之后才执行，
+      // 覆盖会吞掉 oas-visible-change 反馈（CI 满载实抓，conversation e2e 同步实锚）
+      if (touched || !visibleOut) return
       const ids = visible.visibleMessageIds ?? []
-      if (visibleOut)
-        visibleOut.textContent = `可见消息：${ids.join(', ') || '（无）'}；当前锚点：${visible.currentAnchorId ?? '（无）'}`
+      visibleOut.textContent = `可见消息：${ids.join(', ') || '（无）'}；当前锚点：${visible.currentAnchorId ?? '（无）'}`
     })
   }
 
