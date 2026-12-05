@@ -31,6 +31,11 @@ export const BASE_STYLE = `
 }
 .table-scroll {
   overflow: auto;
+  /* 键盘焦点滚入视口时预留吸顶表头高度（SC 2.4.11 焦点不被遮挡）：值由 applyStickyRows
+     按表头实测高度写入自定义属性 --oas-table-sticky-scroll-pad，缺省 0。
+     走自定义属性而非内联 scroll-padding——内联样式会盖宿主 part(scroll) 规则的同名覆盖；
+     变量通道下宿主可直接在 part(scroll) 规则里写 scroll-padding-block-start 优先接管 */
+  scroll-padding-block-start: var(--oas-table-sticky-scroll-pad, 0px);
   /* 动态行高（row-auto-height）下 spacer 高度与内容变化频繁：禁浏览器滚动锚定——
      它会与组件自身的身份锚定补偿（auto-height 模块）双重补偿、视口抖动（virtual-list
      同款事故有注释记载） */
