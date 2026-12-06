@@ -248,49 +248,58 @@ test('navigation-menu 垂直方向指示条对准活动触发器（bottom 锚点
 }) => {
   await page.goto('/components/navigation-menu.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-navigation-menu')
-  // 找垂直形态的 nav（bar.vertical），真实 hover 第一个带子项的触发器
+  // 找垂直形态的 nav（bar.vertical），真实 hover 第一个带子项的触发器。
+  // scrollIntoView 用 behavior:'instant' 同步滚动后立即读 rect（坐标不落在滚动半途，同 helpers
+  // centerOf 的理由）；并返回触发器 data-value——轮询与末段断言都按它唯一定位，不再每轮用
+  // 「aria-expanded || chevron」重找（hover 未生效时该谓词会退化为首个带箭头项，与被 hover 项
+  // 可能是两个元素，几何对齐关系随之错位）。
   const target = await page.evaluate(async () => {
     const navs = [...document.querySelectorAll('oas-navigation-menu')]
     const nav = navs.find((n) => n.shadowRoot?.querySelector('.bar.vertical'))!
     const root = nav.shadowRoot!
-    const triggers = [...root.querySelectorAll('[part="top-item"]')]
-    const trigger = triggers.find((t) => t.querySelector('.chevron')) as HTMLElement
-    trigger.scrollIntoView({ block: 'center' })
+    const trigger = [...root.querySelectorAll<HTMLElement>('[part="top-item"]')].find((t) =>
+      t.querySelector('.chevron'),
+    )!
+    trigger.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
     await new Promise((r) => setTimeout(r, 150))
     const tr = trigger.getBoundingClientRect()
-    return { x: tr.x + tr.width / 2, y: tr.y + tr.height / 2 }
+    return { value: trigger.getAttribute('data-value') ?? '', x: tr.x + tr.width / 2, y: tr.y + tr.height / 2 }
   })
   await page.mouse.move(target.x, target.y)
-  // 等指示条过渡落定的真实信号：可见且与触发器 top/高度对齐（查找逻辑与末段断言读取一致）
+  // 语义收敛等待（不等固定时间点）：轮询到「指示条可见 + 几何与被 hover 触发器满足对齐关系」——
+  // 指示条 Y 中心与触发器 Y 中心差 ≤2px、高度差 ≤2px，期望值由 DOM 每轮现算。
+  // 组件垂直分支在 rAF 里写 --ind-y/--ind-h（syncIndicator 垂直分支），webkit 满载下 rAF 落帧
+  // 被推迟时几何写入晚于默认 5s 谓词窗（flake 登记：predicate 5s 超时）——这里显式 15s 收敛窗，
+  // 真错位照样红、慢落帧不再误报（测试侧收敛等待，不改组件源码）。容差 2px：终态是整数 offset
+  // 写入 vs 浮点 rect 读数，本地实测差 <0.5px（webkit/chromium 单跑 1.8~1.9s 全绿），2px 只吸收
+  // 亚像素与取整，不掩盖「贴错项/未对齐」类真缺陷。
   await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const nav = [...document.querySelectorAll('oas-navigation-menu')].find((n) =>
-          n.shadowRoot?.querySelector('.bar.vertical'),
-        )!
-        const root = nav.shadowRoot!
-        const trigger = [...root.querySelectorAll('[part="top-item"]')].find(
-          (t) => t.getAttribute('aria-expanded') === 'true' || t.querySelector('.chevron'),
-        ) as HTMLElement
-        const ind = root.querySelector('.indicator') as HTMLElement
-        const tr = trigger.getBoundingClientRect()
-        const ir = ind.getBoundingClientRect()
-        return (
-          getComputedStyle(ind).opacity === '1' && Math.abs(ir.top - tr.top) < 4 && Math.abs(ir.height - tr.height) < 4
-        )
-      }),
+    .poll(
+      () =>
+        page.evaluate((v) => {
+          const nav = [...document.querySelectorAll('oas-navigation-menu')].find((n) =>
+            n.shadowRoot?.querySelector('.bar.vertical'),
+          )
+          const trigger = nav?.shadowRoot?.querySelector<HTMLElement>(`[part="top-item"][data-value="${v}"]`)
+          const ind = nav?.shadowRoot?.querySelector<HTMLElement>('.indicator')
+          if (!trigger || !ind) return false
+          const tr = trigger.getBoundingClientRect()
+          const ir = ind.getBoundingClientRect()
+          const centerDiff = Math.abs((ir.top + ir.height) / 2 - (tr.top + tr.height) / 2)
+          const heightDiff = Math.abs(ir.height - tr.height)
+          return getComputedStyle(ind).opacity === '1' && centerDiff <= 2 && heightDiff <= 2
+        }, target.value),
+      { message: '垂直指示条应对准活动触发器（可见 + 中心差≤2px + 高度差≤2px）', timeout: 15_000 },
     )
     .toBe(true)
-  const r = await page.evaluate(() => {
+  // 末段断言读同一触发器（按 data-value，与轮询定位一致）：可见 + top/高度对齐（原口径 <4px）
+  const r = await page.evaluate((v) => {
     const nav = [...document.querySelectorAll('oas-navigation-menu')].find((n) =>
       n.shadowRoot?.querySelector('.bar.vertical'),
     )!
     const root = nav.shadowRoot!
-    const open = nav.getAttribute('value') || root.querySelector('.indicator')?.getAttribute('data-state')
-    const trigger = [...root.querySelectorAll('[part="top-item"]')].find(
-      (t) => t.getAttribute('aria-expanded') === 'true' || t.querySelector('.chevron'),
-    ) as HTMLElement
-    const ind = root.querySelector('.indicator') as HTMLElement
+    const trigger = root.querySelector<HTMLElement>(`[part="top-item"][data-value="${v}"]`)!
+    const ind = root.querySelector<HTMLElement>('.indicator')!
     const tr = trigger.getBoundingClientRect()
     const ir = ind.getBoundingClientRect()
     return {
@@ -298,7 +307,7 @@ test('navigation-menu 垂直方向指示条对准活动触发器（bottom 锚点
       topDiff: Math.abs(ir.top - tr.top),
       hDiff: Math.abs(ir.height - tr.height),
     }
-  })
+  }, target.value)
   expect(r.indVisible, '指示条应可见').toBe(true)
   expect(r.topDiff, '指示条 top 应对准触发器 top').toBeLessThan(4)
   expect(r.hDiff, '指示条高度应等于触发器高度').toBeLessThan(4)
@@ -325,7 +334,11 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
       },
       { label: '系统设置', value: 'sys', children: [{ label: '基础设置', value: 'settings', href: '#' }] },
     ])
-    const raf = () => new Promise((res) => requestAnimationFrame(res))
+    // rAF 在 headless firefox 停帧/长节流时不 resolve，等待必须 timer 驱动：rAF 与 50ms 定时器
+    // 竞速——渲染健康时 rAF 先到（保持「等一帧」原语义），停帧时定时器兜底放行，await 不再
+    // 无限悬挂（本用例 k<120 / k<90 循环上界挡不住体内 await，与 tooltip merge 用例同族 flake）。
+    const frame = () =>
+      Promise.race([new Promise((res) => requestAnimationFrame(res)), new Promise((res) => setTimeout(res, 50))])
 
     const build = async (hidden: boolean) => {
       const wrap = document.createElement('div')
@@ -340,7 +353,7 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
       wrap.appendChild(nav)
       // 等首帧渲染完成（shadow + viewport 出现）再翻可见——必须在 hidden 态完成首帧才
       // 是「不可测帧挂载」复现路径（条件门替代固定 tick(60)）
-      for (let k = 0; k < 120 && !nav.shadowRoot?.querySelector('[part="viewport"]'); k++) await raf()
+      for (let k = 0; k < 120 && !nav.shadowRoot?.querySelector('[part="viewport"]'); k++) await frame()
       if (hidden) {
         wrap.style.display = ''
       }
@@ -351,12 +364,12 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
         const vp0 = nav.shadowRoot?.querySelector('[part="viewport"]') as HTMLElement | null
         if (!vp0 || vp0.style.getPropertyValue('--vp-w') === '') return false
         const ra = vp0.getBoundingClientRect()
-        await raf()
-        await raf()
+        await frame()
+        await frame()
         const rb = vp0.getBoundingClientRect()
         return ra.x === rb.x && ra.y === rb.y && ra.width === rb.width && ra.height === rb.height
       }
-      for (let k = 0; k < 90 && !(await settled()); k++) await raf()
+      for (let k = 0; k < 90 && !(await settled()); k++) await frame()
       const sr = nav.shadowRoot!
       const vp = sr.querySelector('[part="viewport"]') as HTMLElement
       const panel = sr.querySelector('[part="panel"]') as HTMLElement
@@ -382,7 +395,7 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
       }
       nav.addEventListener('oas-select', onSelect)
       ;(panel.querySelector('[part="card-link"]') as HTMLElement | null)?.click()
-      await raf()
+      await frame()
       nav.removeEventListener('oas-select', onSelect)
       nav.remove()
       wrap.remove()

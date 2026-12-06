@@ -18,7 +18,9 @@ async function openBars(page: import('@playwright/test').Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/components/snackbar.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-button')
+  // 30s（非默认 15s）：WebKit 在 Windows 上偶发首载管线饥饿（静态 HTML 里就有 oas-button，
+  // 却 15s 等不到 attached；retry 恒过）——加载等待加厚吸收该环境抖动，项目 timeout 120s 兜底
+  await up(page, 'oas-button', 30000)
   await page.waitForFunction(() => typeof (window as any).sbShow === 'function', null, {
     timeout: 10000,
   })
@@ -193,22 +195,37 @@ test('计时进度条：progress 开启时可见且随时间推进（scaleX 动�
 })
 
 test('snackbar 插槽链接色由组件接管（暗色对比度修复）：真机 computed = 主色（非文档站继承色）', async ({ page }) => {
-  await page.goto('/components/snackbar.html', { waitUntil: 'domcontentloaded' })
   // 暗色下触发含链接的 demo（富内容插槽），断言链接 computed 色与 --oas-color-primary 同源——
   // 回归：修复前链接继承文档站品牌色（压 elevated 底感知分 53.55 <60 硬闸）
+  // flake 诊断（家族，waitForFunction 5s 超时）：本用例曾在 beforeEach 之外二次 goto
+  // 同一页——全新 document 里 window.sbOpen/sbShow 要等 demo <script setup> onMounted 的
+  // async 回调（内部 await import）跑完才定义，且二次 goto 后无任何等待；此时点击
+  // 「打开富内容」，inline onclick 调 sbOpen 直接 ReferenceError，open 属性没设上，
+  // oas-open 永不出现 → 5s 超时（负载下 import 时长波动 → 偶发）。组件打开链路本身是
+  // 同步的（setAttribute('open') → startOpen → enterVisual 同步加 oas-open），不存在
+  // 「打开慢」。修复：删掉冗余二次 goto（beforeEach 已 goto + 等 sbShow 就绪；sbOpen
+  // 与 sbShow 同在 await import 之后定义，就绪信号可传递），并按 demo 锚定触发与等待。
   await page.evaluate(() => document.documentElement.classList.add('dark'))
-  const demo = page.locator('.demo-block', { has: page.locator('a[href]') }).first()
-  await demo.locator('.demo-block__body oas-button, .demo-block__body button').first().click()
-  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length >= 1, null, {
-    timeout: 5000,
-  })
-  const { link, primary } = await page.evaluate(() => {
-    const bar = [...document.querySelectorAll('oas-snackbar')].find((el) => el.classList.contains('oas-open'))!
+  // 按 demo 标题锚定 + 按钮文本锚定（DemoBlock 契约：demo 内容按钮显式作用域
+  // .demo-block__body，不靠 DOM 序 first-match）
+  const trigger = page
+    .locator('.demo-block', { hasText: '默认插槽覆盖' })
+    .locator('.demo-block__body oas-button', { hasText: '打开富内容' })
+  await trigger.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }))
+  await trigger.click() // playwright actionability 检查即「等按钮可点」（可见/稳定/可接收事件）
+  // 等该 demo 对应的 snackbar（#sb-slot）出现视觉打开态——按 demo 锚定而非全局 count：
+  // 若超时，意味着触发端失效（sbOpen 未就绪 / 点击未落点），而非打开链路慢
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => document.getElementById('sb-slot')?.classList.contains('oas-open') === true),
+      { message: '富内容 demo 的 snackbar（#sb-slot）应出现 oas-open（触发端失效时此信号恒 false）', timeout: 5000 },
+    )
+    .toBe(true)
+  const { link } = await page.evaluate(() => {
+    const bar = document.getElementById('sb-slot')!
     const a = bar.querySelector('a')
-    return {
-      link: a ? getComputedStyle(a).color : '',
-      primary: getComputedStyle(document.documentElement).getPropertyValue('--oas-color-primary').trim(),
-    }
+    return { link: a ? getComputedStyle(a).color : '' }
   })
   expect(link, '链接有 computed 色').not.toBe('')
   // color(srgb …) 与 rgb() 两种序列化统一解析到 255 通道再比较（主色可能经 color-mix 定义）
@@ -231,6 +248,25 @@ test('snackbar 插槽链接色由组件接管（暗色对比度修复）：真�
   }, '--oas-color-primary')
   const pv = parse(primaryRgb)
   expect(pv, '主色可解析（rgb 三元组）').toEqual([expect.any(Number), expect.any(Number), expect.any(Number)])
-  const close = lv.every((v, i) => Math.abs(v - pv[i]!) < 4)
-  expect(close, `暗色链接色 = 主色 token（link=${link} primary=${primaryRgb}）`).toBe(true)
+  // 链接色断言必须等收敛：dark 类切换后，文档站全局样式给 a 挂的 color 过渡会让链接色
+  // 从 light primary 插值到 dark primary——WebKit 实测 ~120ms 窗口（t=0 读 rgb(121,180,255)、
+  // t≈121ms 收敛 rgb(158,205,255)=dark primary）。组件链路同步（oas-open 出现即读），
+  // 单次读取恰好落在插值窗口里（曾按首读值断言，WebKit 稳定翻车）。此处 poll 至
+  // 「逐通道 = 主色」；若过渡后仍不等，才是组件接管失效。
+  await expect
+    .poll(
+      async () => {
+        const cur = await page.evaluate(() => {
+          const a = document.getElementById('sb-slot')?.querySelector('a')
+          return a ? getComputedStyle(a).color : ''
+        })
+        const cv = parse(cur)
+        return cv && pv ? cv.every((v, i) => Math.abs(v - pv[i]!) < 4) : false
+      },
+      {
+        message: `暗色链接色应收敛为 = 主色 token（首读 link=${link}，primary=${primaryRgb}；过渡插值期间不等）`,
+        timeout: 5000,
+      },
+    )
+    .toBe(true)
 })
