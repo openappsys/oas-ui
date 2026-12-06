@@ -76,6 +76,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - 长稳 soak：`pnpm test:soak`（flake 高发 spec N 轮重复，flaky 矩阵报告，详见 §2）
 - WSL 重放：`pnpm release:rehearse:wsl [--with-e2e --with-ssr-e2e]`（发布门禁的 Linux 重放通道，详见 §5 第 2 层补充）
 - **裸导入门禁**：`pnpm exports:check` 扫描 `packages/*/src` 里的 `@oas-ui/*` 导入，按各包 `package.json#exports` 精确/通配映射到构建产物并校验目标存在；新增公开入口或改 exports 映射后必须通过。`pnpm build` 已串联该检查，CI/发布不会漏检。
+- **发布包内容门禁**：`pnpm pack:check`（自测 `scripts/pack-check.test.mjs`，随 `pnpm release:check:test` 执行）对各可发布包跑 `npm pack --dry-run --json`（只读、不产 tarball）校验 tarball 清单：`exports` 每个条件值全覆盖、`files` 声明兑现、包级必需清单（ui 的 custom-elements.json / tag-names.d.ts / CDN 产物）、`src/` 与测试文件零泄漏；CI 在 build 之后强制。
 - 演示：`pnpm dev`（predev 先跑 ui build 保证 dist 完整，再并行起 core/i18n/icons/ui 的 watch 构建 + Vitepress dev，固定 5175 端口 strictPort，被占即报错不自增；dev 与生产共用 `packages/*/dist`，改组件源码 → watch 构建更新 dist → dev server 自动 full reload，无需重启/清缓存）
 - **文档边界**：`pnpm docs:check`（ROADMAP 索引行长度/状态三值/必带链接/锚点可解析 + PRD 二级标题不重名 + 版本段与 CHANGELOG 对齐），见下方「三层文档边界门禁」
 - **zh/en 结构对齐**：`pnpm docs:zh-en`（自测 `pnpm docs:zh-en:test`，脚本 `scripts/docs-sync/zh-en-diff.mjs`）——双语页形状三指标逐对比对：##/### 标题层级序列（fence 感知）、DemoBlock 数、`## API` 节表格数据行数，任一侧单方面增删章节/示例/API 行即红。语义等价（措辞差异）不归它管——抽样语义审负责那半。现存漂移登记 `scripts/docs-sync/zh-en-baseline.json`（带 reason，双向锁死：未登记新漂移红、页面修复后陈旧条目红——防台账腐化成常驻逃生舱）

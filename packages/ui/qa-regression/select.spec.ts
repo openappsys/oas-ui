@@ -948,14 +948,12 @@ test('select chip：滚动容器底部展开自动翻转不被裁切 + 外点/Es
 // 展开态 trigger 上 Tab 曾无处理——面板保持打开（焦点落进面板内可聚焦视口或
 // 悬在组件外）。契约：trigger 上 Tab → 先收面板再放行原生顺序导航（不 preventDefault），
 // 焦点落在面板外下一可聚焦元素。真实键盘事件断言（happy-dom 无 Tab 默认迁移）。
-// WebKit/Safari 平台惯例：点击按钮不移动焦点（聚焦留在 body）→ 触发器 keydown 通道
-// 整体失效，document 级收面板加固另立批次；chromium/firefox 为主要
-// 目标引擎，本契约在两者上已锁定
+// 三引擎口径差异：chromium/firefox 点击 trigger 即聚焦（平台惯例），Tab 由组件内
+// trigger 通道收面板；WebKit/Safari 点击按钮不移动焦点（macOS 平台惯例，焦点留在
+// body）→ 组件内通道收不到该 keydown，收面板由 document 级 keydown 兜底负责
+// （机制回归见 keyboard-safari-fallback.spec.ts），Tab 后焦点移交由浏览器原生顺序
+// 导航决定——WebKit 断言口径为「面板收起 + 焦点不落 body / 不卡组件内部死角」。
 test('select 展开态 trigger 上 Tab：面板收起且焦点交给下一可聚焦元素（不落 body）', async ({ page }) => {
-  test.skip(
-    test.info().project.name === 'webkit',
-    'WebKit/Safari 点击按钮不聚焦（平台惯例）触发器 keydown 通道失效——document 级收面板加固后启用',
-  )
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   // 独立夹具：select 后随一个 button 作为 Tab 落点锚（不依赖 demo 页结构）。
   // 固定定位到视口左上 + 高 z-index：demo 页正文/悬浮卡片会遮挡 body 末尾的普通夹具
@@ -998,14 +996,27 @@ test('select 展开态 trigger 上 Tab：面板收起且焦点交给下一可聚
     return {
       anchorFocused: ae === document.querySelector('#select-tab-anchor'),
       activeIsBody: ae === document.body || ae === null,
+      // 焦点落 shadow 内节点（trigger 自身/面板内）时 activeElement 会 retarget 为宿主元素
+      insideComponent: ae === document.querySelector('#select-tab-fixture oas-select'),
       open: root.querySelector('.dropdown')!.classList.contains('open'),
       expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
     }
   })
   expect(r.open, 'Tab 后面板已收起').toBe(false)
   expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
-  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
-  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+  if (test.info().project.name === 'webkit') {
+    // WebKit 真实语义：点击 trigger 不聚焦（平台惯例，实测打开态 activeElement 为 body）
+    // 时面板收起由 document 级兜底完成，焦点走向由浏览器原生 Tab 行为决定——不得落
+    // body / 卡回组件内部（trigger 自身或面板内节点，经宿主 retarget 体现）。实测
+    // Playwright WebKit 从 body 起原生 Tab 移交到文档顺序下一可聚焦元素 = 夹具锚
+    // button；CI Linux WebKit 点击会聚焦 trigger（走组件内通道），两种形态终点一致。
+    expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+    expect(r.insideComponent, '焦点不卡组件内部（trigger 自身/面板内节点）').toBe(false)
+    expect(r.anchorFocused, '浏览器移交焦点时落到下一可聚焦元素（夹具锚 button）').toBe(true)
+  } else {
+    expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+    expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+  }
 })
 
 // 交叉审补充（I-1）：searchable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板

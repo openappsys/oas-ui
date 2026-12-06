@@ -71,6 +71,12 @@ describe('OASSwatch 色块件', () => {
     expect(el.getAttribute('data-shape')).toBe('circle')
   })
 
+  it('shape=circle 圆角带兜底：--oas-radius-full 全仓未定义（依赖 999px 回退），无回退圆角声明整条失效', () => {
+    const el = mountSwatch({ shape: 'circle' })
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toContain(":host([data-shape='circle']) .swatch { border-radius: var(--oas-radius-full, 999px); }")
+  })
+
   it('nothing 态：无色指示（棋盘格底 class），不依赖 color', () => {
     const el = mountSwatch({ nothing: '' })
     expect(btn(el).classList.contains('nothing')).toBe(true)

@@ -2,6 +2,14 @@
 
 ## [未发布]
 
+- **ci：新增 `pack:check` 发布包内容门禁**：对 8 个可发布包跑 `npm pack --dry-run --json`（只读、不产 tarball）校验 tarball 清单——`exports` 每个条件值全覆盖、`files` 声明兑现、包级必需清单（ui 的 `custom-elements.json` / `dist/types/tag-names.d.ts` / CDN 产物）、`src/` 与测试文件零泄漏；自测随 `release:check:test` 执行，CI 在 build 之后强制（防「exports/files 指到没进包的文件」）
+- **test(e2e)：conversation `track-visible` 断言改几何现算期望**：原断言以「滚动前可见集快照」为对照基线，视口容得下全部行时按构造必假红（CI 实挂）；改为现场按「与视口正面积相交」现算期望集并与 `visibleMessageIds` deep-equals，「滚动改变可见集」与 `oas-visible-change` 文案改为几何期望确实变化时的条件断言
+- **test(e2e)：interactive-a11y calendar 页分片**：23 个 demo 从「cap 12 抽样」改为 3 片全扫（复用 select 的分片机制），单片本地实测 64–69s、按 CI/本地 ≥5× 投影定 480s 档——修 CI 满载下两次撞满 480s；date-picker 实测 39.3s 不分片
+- **test(e2e)：select / tree-select 的 WebKit Tab 契约启用**：document 级收面板兜底落地后，原「加固后启用」的跳过理由已过期；两条用例移除 WebKit 跳过，按引擎分支断言（WebKit 口径：面板收起 + 焦点不落 body / 不卡组件内部）
+- **fix(navigation-menu)：补 `prefers-reduced-motion`**：面板方向位移（`from-start`/`from-end`）与二级面板滑入动画在减少动效偏好下置 `animation: none`（含 RTL 镜像选择器，同特异性靠源顺序压住）
+- **fix(swatch)：`shape="circle"` 圆角补兜底**：`--oas-radius-full` 全仓未定义，原 `var(--oas-radius-full)` 无兜底导致 `border-radius` 声明整条失效（圆形渲染成 rounded）；补 `999px` 回退并加样式断言
+- **docs：anchor 页假 token 修正**：`--oas-text-secondary` 全仓未定义（正确名 `--oas-color-text-secondary`），照抄会拿到空变量
+- **chore：包级 tsconfig 去增量缓存**：8 个包移除 `composite: true`（根 tsconfig 已先行移除）——增量缓存会让 `tsc --noEmit` 假绿（干净树 50 错、带缓存仅 1 错）
 - **fix(ide)：opt-in 类型增强产物落 `dist/types`，修「增强空转 + 仓库 typecheck 假绿」**：tag-names.d.ts 生成内容按 dist/types 镜像布局写相对导入，此前却落包根——导入从包根解析不到任何 .d.ts（全部退化为 any）：消费方 `/// <reference types="@oas-ui/ui/tag-names" />` 空转，且包根文件被仓库根 tsconfig 的 `packages/**` include 扫入、全仓 DOM 查询/创建类型退化（干净树 `pnpm typecheck` 50 错、本地增量缓存下假绿 1 错）。现改落 `dist/types/tag-names.d.ts`（相对导入可解析、不进仓库 tsconfig 作用域，真正 opt-in），`exports["./tag-names"]` 指向随动、`files` 移除包根文件；根 tsconfig 移除 `composite`（不再产出/复用 tsconfig.tsbuildinfo，typecheck 每次全量真校验）；`generate.mjs --check` 增两条守卫：导入说明符必须从产物目录解析到真实 .d.ts、包根残留 tag-names.d.ts 即红并提示删除
 - **docs(ci)：zh/en 结构对齐门禁进 CI**：`pnpm docs:zh-en`——双语页形状三指标（##/### 标题层级序列 / DemoBlock 数 / `## API` 节表格数据行数）逐对比对，任一侧单方面增删章节/示例/API 行即红；现存漂移登记 `scripts/docs-sync/zh-en-baseline.json`（带 reason，双向锁死：未登记漂移红、修复后陈旧条目红）。自测 `pnpm docs:zh-en:test` 8 用例。首扫 211 对抓出 resource.md 真漂移（「容量日历」### 误挂「泳道成本合计」节 + 泳道成本节位置与 en 错位）已修复归零、零基线；语义等价（措辞）归抽样语义审，不在此门禁
 - **fix(table)：吸顶表头 scroll-padding 改走 CSS 变量通道（`--oas-table-sticky-scroll-pad`）**：宿主 `::part(scroll)` 覆盖可生效（此前内联样式压制）；容器隐藏期间测量 0 不写入、尺寸恢复后经 ResizeObserver 路径重测补写（SC 2.4.11 隐藏-显示循环后焦点预留不再静默失效）；show-header 关闭判定修正为「无表头行」（thead 空壳恒在，原判定不可达）

@@ -322,7 +322,7 @@ description: 滚动监听当前章节并自动高亮，点击锚点平滑滚动�
       <oas-anchor-target id="anchor-child2-1-1"><h5 style="margin-top: var(--oas-space-4)">1.1 小节</h5></oas-anchor-target>
       <oas-anchor-target id="anchor-child2-1-2"><h5 style="margin-top: var(--oas-space-4)">1.2 小节</h5></oas-anchor-target>
       <oas-anchor-target id="anchor-child2-2"><h4 style="margin-top: var(--oas-space-4)">第二章</h4></oas-anchor-target>
-      <p style="color: var(--oas-text-secondary, var(--oas-color-text-secondary))">项级 `target-offset` 覆盖全局落点偏移；子项同样参与滚动高亮。</p>
+      <p style="color: var(--oas-color-text-secondary)">项级 `target-offset` 覆盖全局落点偏移；子项同样参与滚动高亮。</p>
       <p style="color: var(--oas-color-text-secondary)">滚动到本节底部，左侧高亮会随滚动联动迁移。</p>
       <p style="color: var(--oas-color-text-secondary)">点击左侧「第二章」可平滑滚动定位到本节。</p>
       <p style="color: var(--oas-color-text-secondary)">内容撑高以演示滚动联动（容器 240px 高）。</p>

@@ -302,11 +302,12 @@ test('tree-select label-in-value：选中后 value 携 { value, label } 对象�
 
 // 展开态 trigger 上 Tab 曾无处理——面板保持打开（焦点跳出组件后面板悬空）。
 // 契约：trigger 上 Tab 先收面板再放行原生顺序导航（不 preventDefault），焦点落面板外下一可聚焦元素。
+// 三引擎口径差异：chromium/firefox 点击 trigger 即聚焦（平台惯例），Tab 由组件内
+// trigger 通道收面板；WebKit/Safari 点击按钮不移动焦点（macOS 平台惯例，焦点留在
+// body）→ 组件内通道收不到该 keydown，收面板由 document 级 keydown 兜底负责
+// （机制回归见 keyboard-safari-fallback.spec.ts），Tab 后焦点移交由浏览器原生顺序
+// 导航决定——WebKit 断言口径为「面板收起 + 焦点不落 body / 不卡组件内部死角」。
 test('tree-select 展开态 trigger 上 Tab：面板收起且焦点落面板外锚 button（不落 body）', async ({ page }) => {
-  test.skip(
-    test.info().project.name === 'webkit',
-    'WebKit/Safari 点击按钮不聚焦（平台惯例）触发器 keydown 通道失效——document 级收面板加固后启用',
-  )
   await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
   await page.evaluate(() => {
     const fixture = document.createElement('div')
@@ -347,14 +348,27 @@ test('tree-select 展开态 trigger 上 Tab：面板收起且焦点落面板外�
     return {
       anchorFocused: ae === document.querySelector('#ts-tab-anchor'),
       activeIsBody: ae === document.body || ae === null,
+      // 焦点落 shadow 内节点（trigger 自身/面板内）时 activeElement 会 retarget 为宿主元素
+      insideComponent: ae === document.querySelector('#ts-tab-fixture oas-tree-select'),
       open: root.querySelector('.dropdown')!.classList.contains('open'),
       expanded: root.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
     }
   })
   expect(r.open, 'Tab 后面板已收起').toBe(false)
   expect(r.expanded, 'aria-expanded 同步收起').toBe('false')
-  expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
-  expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+  if (test.info().project.name === 'webkit') {
+    // WebKit 真实语义：点击 trigger 不聚焦（平台惯例，实测打开态 activeElement 为 body）
+    // 时面板收起由 document 级兜底完成，焦点走向由浏览器原生 Tab 行为决定——不得落
+    // body / 卡回组件内部（trigger 自身或面板内节点，经宿主 retarget 体现）。实测
+    // Playwright WebKit 从 body 起原生 Tab 移交到文档顺序下一可聚焦元素 = 夹具锚
+    // button；CI Linux WebKit 点击会聚焦 trigger（走组件内通道），两种形态终点一致。
+    expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+    expect(r.insideComponent, '焦点不卡组件内部（trigger 自身/面板内节点）').toBe(false)
+    expect(r.anchorFocused, '浏览器移交焦点时落到下一可聚焦元素（夹具锚 button）').toBe(true)
+  } else {
+    expect(r.activeIsBody, '焦点不落 body（掉焦点回归）').toBe(false)
+    expect(r.anchorFocused, '焦点落在面板外下一可聚焦元素（夹具锚 button）').toBe(true)
+  }
 })
 
 // filterable 展开态焦点在搜索框上，Tab 曾无处理——搜索框随面板 display:none 隐藏，

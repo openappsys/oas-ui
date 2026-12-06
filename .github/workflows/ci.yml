@@ -57,6 +57,11 @@ jobs:
       # 一侧单方面增删章节/示例/API 行即红；现存漂移走 zh-en-baseline.json 双向锁死
       - run: pnpm docs:zh-en
       - run: pnpm typecheck
+      # 发布包内容门禁（npm pack --dry-run --json 只读校验 tarball 清单，不产 tarball）：
+      # exports 每个条件值 / files 声明 / 包级必需清单（ui 的 custom-elements.json、
+      # tag-names.d.ts、CDN 产物）真实在包里，且 src 与测试文件零泄漏——
+      # 防「exports/files 指到没进包的文件」（声明文件落包根事故：下游 typecheck 50 错）
+      - run: pnpm pack:check
       # 官网首页统计数字防漂移（与 api:check 同机制：重新生成 + git diff）。
       # ⚠️ 必须排在 perf:size 之前：perf:size 会用当前环境实测的 gzip 字节改写
       # docs/perf-baseline.json，而 stats:gen 的三个 perf 字段正是读这份基线 →

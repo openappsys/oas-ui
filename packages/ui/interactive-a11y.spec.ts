@@ -32,9 +32,16 @@ const PAGES = readdirSync(resolve(import.meta.dirname, '../docs/docs/components'
 const UPDATE_BASELINE = process.env.CONTRAST_BASELINE === 'update'
 // 每页 demo 扫描上限：首轮 6 时全扫页面仅 24%（review 实抓虚拟 select 缺陷藏在第 34 个
 // demo）；cap 12 全扫页面 56%——仍是抽样（100% 全扫时长不可接受），深页漏扫的补偿是
-// UNLIMITED_DEMO_PAGES：已知高危页（demo 数 >30）全量扫描
+// CHUNKED_DEMO_PAGES：高危页全量扫描 + 按片拆分单测时长（覆盖不变，单测不再撞超时）
 const MAX_DEMOS_PER_PAGE = 12
-const UNLIMITED_DEMO_PAGES = new Set(['select.html'])
+// 分片页 → 片数：覆盖不变（每片各扫一段，合起来 = 全量），只把单测时长按片数均摊。
+// select 45 demo 全扫切 3 片（满载单测 6 分钟级被慢机顶穿）；calendar 23 demo 交互态
+// 单测在 2 核满载 runner 上以 480s 预算仍触限两次（CI run 2230 分片 2，page.evaluate
+// 撞满）——拆片降单片负载，而不是再抬预算
+const CHUNKED_DEMO_PAGES = new Map<string, number>([
+  ['select.html', 3],
+  ['calendar.html', 3],
+])
 
 /**
  * 每页「指定锚点」demo 追加扫描（M-缺口5）：cap 抽样按 demo 索引取前 N 个——深页
@@ -510,15 +517,16 @@ function scan(page: Page) {
 test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三档硬闸）', () => {
   // 全 describe 基线 240s：全量 e2e 满载下（与本 spec 同跑的还有静态 a11y/视觉等重页）
   // axe/稳定等待实测逼近 120s（4 页超时实抓）；满载实测 calendar 单跑 100s、gantt 81s、
-  // select 179s，2 核 runner 6 并发下是单跑 2~2.5 倍——重页按 3x 余量放宽（calendar/date-picker 480s、
-  // 全扫页 480s），避免负载抖动把审计拖成红。满载（同机多 job）下 gantt 360s 档触限两次
-  // （evaluate 超 360s/384s+，本地同分片全绿）→ gantt/loading-bar/scheduler 与重页同提 480s。
+  // select 179s，2 核 runner 6 并发下是单跑 2~2.5 倍——重页按 3x 余量放宽（calendar 分片后
+  // 单片 480s、date-picker/gantt 等重页 480s、全扫页 480s），避免负载抖动把审计拖成红。
+  // 满载（同机多 job）下 gantt 360s 档触限两次（evaluate 超 360s/384s+，本地同分片全绿）
+  // → gantt/loading-bar/scheduler 与重页同提 480s。
   test.setTimeout(240_000)
   for (const page of PAGES) {
     const chunkName = basename(page)
-    // UNLIMITED 页（select 45 demo 全扫）切成 3 段：覆盖不变、单测时长压到 1/3，避免在
+    // 分片页（CHUNKED_DEMO_PAGES）按登记片数拆分：覆盖不变、单测时长按片数均摊，避免在
     // 2 核满载 runner 上单测撞超时（满载实测 6 分钟级仍被慢机顶穿）
-    const chunks = UNLIMITED_DEMO_PAGES.has(chunkName) ? 3 : 1
+    const chunks = CHUNKED_DEMO_PAGES.get(chunkName) ?? 1
     for (let chunk = 0; chunk < chunks; chunk++) {
       const suffix = chunks > 1 ? `（分片 ${chunk + 1}/${chunks}）` : ''
       test(`交互态无严重违规：${page}${suffix}`, async ({ page: p }) => {
@@ -526,14 +534,21 @@ test.describe('交互态无障碍审计（axe，serious=0 + 感知对比度三�
         await p.emulateMedia({ reducedMotion: 'reduce' })
         const name = basename(page)
         if (name === 'table.html') test.setTimeout(240_000)
-        // calendar 交互重（月切换重建大网格）、date-picker 打开态面板逐 demo axe（并行负载下 date-picker 实测 >240s）
-        if (name === 'calendar.html' || name === 'date-picker.html') test.setTimeout(480_000)
+        // calendar 分片（3 片 × ~8 demo，覆盖 23 demo 全量）：单片负载 = 原 12-demo 单测的 2/3。
+        // 单片预算实测依据（L513 口径）：本地单跑实测 63.9/68.2/68.8s/片（3 片并行、chromium），
+        // × 3 余量 ≈ 200s——但 run 2230 满载实测 CI/本地 ≥ 5×（12-demo 单测撞满 480s、本地 90s），
+        // 按分片后单片负载 CI 投影 ≈ 320s，× 3 余量后封顶到本文件 480s 档（与 gantt 触限提档同口径）
+        if (name === 'calendar.html') test.setTimeout(480_000)
+        // date-picker 打开态面板逐 demo axe（并行负载下 date-picker 实测 >240s）；本地隔离
+        // 单跑实测 39.9s（< 360s），保持整页单测不分片
+        if (name === 'date-picker.html') test.setTimeout(480_000)
         // cap 12 后单页交互数翻倍的重页（review 实抓：gantt/loading-bar/scheduler 单跑即 >60s）
         // gantt/loading-bar/scheduler：360s 档在满载（同机多 job 并行）下触限两次
-        //（gantt 交互态审计 evaluate 超 360s/384s+，本地同分片全绿）→ 与 calendar/date-picker 同提 480s
+        //（gantt 交互态审计 evaluate 超 360s/384s+，本地同分片全绿）→ 与 date-picker 同提 480s
         if (['gantt.html', 'loading-bar.html', 'scheduler.html'].includes(name)) test.setTimeout(480_000)
-        // UNLIMITED 页（select 45 demo 全扫）与 carousel（12 demo + 定时冻结等待）同样远超 60s
-        if (UNLIMITED_DEMO_PAGES.has(name) || name === 'carousel.html') test.setTimeout(480_000)
+        // select（45 demo 全扫分片）与 carousel（12 demo + 定时冻结等待）同样远超 60s
+        //（calendar 的单片预算走上方独立行，带实测依据注释）
+        if (name === 'select.html' || name === 'carousel.html') test.setTimeout(480_000)
         // 原生对话框/文件选择兜底：demo 点击可能触发（upload 的 filechooser 会阻塞后续交互）
         p.on('dialog', (d) => void d.dismiss().catch(() => {}))
         p.on('filechooser', (fc) => void fc.setFiles([]).catch(() => {}))
