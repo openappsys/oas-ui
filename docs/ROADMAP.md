@@ -2,28 +2,28 @@
 
 版本遵循 SemVer。v1.0.0 为首个正式发布。每个版本 = 一个可独立交付/可试用的里程碑。
 
-## 未发布
+## v2.7.0（2026-12-06）
 
 > 状态 = 实现进度（✅ 已实现待发布 / 🚧 进行中 / 📋 待开发）。每行「范围」链到需求段（PRD）或交付记录（CHANGELOG）；内容列只写一句范围，契约与验收见链接。
 
 | 范围 | 内容 | 状态 |
 | --- | --- | --- |
-| [**table 插件机制**](./PRD.md#未发布table-插件机制轨二-plugins-实例注入) | `.plugins` 实例注入（Host API 12 成员）+ 示范插件 | ✅ |
-| [**table 三段计时测量台**](./PRD.md#未发布table-三段计时测量台设计稿-v2--评审定稿) | 五模式 × 五段实测（弱网 / CPU 降频）+ 公开实测表 | ✅ |
-| [**table 单元格右键菜单**](./PRD.md#未发布table-单元格右键菜单协议组合制) | `oas-cell-context` 协议：指针 + 键盘双通道，菜单宿主渲染 | ✅ |
-| [**table 渲染签名税**](./PRD.md#未发布table-渲染签名税修复含行为变更) | `renderSignature()` 排除 `data` + 属性边界脏判定 | ✅ |
+| [**table 插件机制**](./PRD.md#v270table-插件机制轨二-plugins-实例注入) | `.plugins` 实例注入（Host API 12 成员）+ 示范插件 | ✅ |
+| [**table 三段计时测量台**](./PRD.md#v270table-三段计时测量台设计稿-v2--评审定稿) | 五模式 × 五段实测（弱网 / CPU 降频）+ 公开实测表 | ✅ |
+| [**table 单元格右键菜单**](./PRD.md#v270table-单元格右键菜单协议组合制) | `oas-cell-context` 协议：指针 + 键盘双通道，菜单宿主渲染 | ✅ |
+| [**table 渲染签名税**](./PRD.md#v270table-渲染签名税修复含行为变更) | `renderSignature()` 排除 `data` + 属性边界脏判定 | ✅ |
 | [**Excel 导入配方**](./CHANGELOG.md) | SheetJS 宿主侧解析（xlsx → 列映射 → 灌入 → 校验回显） | ✅ |
 | [**边角用例加固**](./CHANGELOG.md) | 11 条高风险边角回归（虚拟 × 排序 / 编辑 / 树 / 分组） | ✅ |
 | [**文档叙事补缺**](./CHANGELOG.md) | 《状态管理配方》《数据获取配方》两篇 guide | ✅ |
-| [**card 语义变体**](./PRD.md#未发布card-语义状态变体issue-2-用户反馈) | `type` = success / warning / danger / info（tint 单档） | ✅ |
-| [**address 区划 N 级**](./PRD.md#未发布oas-address-区划-n-级issue-2-延伸) | 1~10 级自适应 + `regionPath` 全路径（旧三 key 零漂移） | ✅ |
-| [**基础表单三件**](./PRD.md#未发布基础表单能力三件issue-2v270) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
-| [**无障碍双通道**](./PRD.md#未发布无障碍双通道issue-2-无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + 交互态 axe 187 页 + NVDA 41 场景 + 交互态/读屏真缺陷清零 | ✅ |
-| [**文档站骨架自产自用**](./PRD.md#未发布文档站骨架自产自用--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
+| [**card 语义变体**](./PRD.md#v270card-语义状态变体issue-2-用户反馈) | `type` = success / warning / danger / info（tint 单档） | ✅ |
+| [**address 区划 N 级**](./PRD.md#v270oas-address-区划-n-级issue-2-延伸) | 1~10 级自适应 + `regionPath` 全路径（旧三 key 零漂移） | ✅ |
+| [**基础表单三件**](./PRD.md#v270基础表单能力三件issue-2v270) | form phone/email 规则 + input 信用卡格式化 + 国家选择配方 | ✅ |
+| [**无障碍双通道**](./PRD.md#v270无障碍双通道issue-2-无障碍承诺axe-全量--真实读屏) | axe 418 页双语言 + 交互态 axe 187 页 + NVDA 41 场景 + 交互态/读屏真缺陷清零 | ✅ |
+| [**文档站骨架自产自用**](./PRD.md#v270文档站骨架自产自用--静态站点未升级态退化壳issue-2-发现性自用承诺) | DemoBlock 改用 `oas-card` + `theme/fallback.css` + 卡片背景通道 | ✅ |
 | [**场景映射扩容**](./CHANGELOG.md) | 场景→组件映射 12 → 20 场景（zh/en，锚点全量校验） | ✅ |
-| [**table 三件套 + 读屏通道**](./PRD.md#未发布table-对齐三件套--虚拟列表读屏通道) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道 | ✅ |
-| [**notice-bar 公告条三特性**](./PRD.md#未发布notice-bar-站点公告条三特性) | variant solid 实心 + size sm 密度 + link 整条链接 | ✅ |
-| [**IDE 支持三件套**](./PRD.md#未发布ide-支持三件套cem--类型增强--编辑器片段) | CEM 清单随包发布 + HTMLElementTagNameMap 全量增强 + 编辑器片段与接入指南 | 🚧 |
+| [**table 三件套 + 读屏通道**](./PRD.md#v270table-对齐三件套--虚拟列表读屏通道) | table sorter/树懒加载/rules + 虚拟列表 NVDA 播报双通道 | ✅ |
+| [**notice-bar 公告条三特性**](./PRD.md#v270notice-bar-站点公告条三特性) | variant solid 实心 + size sm 密度 + link 整条链接 | ✅ |
+| [**IDE 支持三件套**](./PRD.md#v270ide-支持三件套cem--类型增强--编辑器片段) | CEM 清单随包发布 + HTMLElementTagNameMap 全量增强 + 编辑器片段与接入指南 | ✅ |
 
 ## v2.6.9（2026-11-26）
 

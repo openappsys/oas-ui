@@ -1,6 +1,6 @@
 {
   "name": "@oas-ui/nuxt",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "description": "OAS-UI Nuxt 3/4 module——Vue isCustomElement 配置 + theme CSS 注入 + server-only SSR helper + 客户端组件自动注册",
   "keywords": [
     "nuxt",

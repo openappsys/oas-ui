@@ -1,6 +1,6 @@
 # Changelog
 
-## [未发布]
+## [2.7.0] - 2026-12-06
 
 - **fix(switch,slider)：高对比模式兜底**：`forced-colors: active` 下两组件形态全凭底色 + 阴影，系统强制背景后整体消失（真机走查实测：白轨道白滑块不可辨）——回系统色找回形态：switch 轨道 `CanvasText` 描边、滑块 unchecked=`CanvasText`/checked=`Highlight`；slider 轨道 `CanvasText`、选中段与拇指 `Highlight` + 2px `Canvas` 环；qa-regression 固化 2 例锁可计算系统色（原生 range 拇指被 UA 钉透明为硬限制，值位置由选中段边界色表达，已在 spec 注记）
 

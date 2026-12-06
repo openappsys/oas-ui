@@ -25,7 +25,7 @@
 
 ---
 
-## 未发布：IDE 支持三件套（CEM + 类型增强 + 编辑器片段）
+## v2.7.0：IDE 支持三件套（CEM + 类型增强 + 编辑器片段）
 
 - 形态：三件套——① `custom-elements.json`（CEM 2.1）落 `packages/ui/custom-elements.json`（包根，不入 dist）+ package.json `customElements` 字段 + exports/files 接线；② opt-in 类型增强 `tag-names.d.ts`（包根；全量 `HTMLElementTagNameMap` 增强，消费方一行引用显式启用——默认不并入类型入口，避免与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强冲突）；③ `.vscode/oas-ui.code-snippets` + `/guide/ide` 编辑器接入指南（zh/en）。
 - 数据源与边界：生成器 `scripts/ide/generate.mjs`（读 `docs/api-manifest/*.json`，支持 `--check`，ui build 末尾自动执行）；**不做**：自研编辑器插件（CEM 通道已覆盖，WC 生态无自研先例）、DevTools 检查器（记备选等真实调试痛点）、CEM 私有扩展字段（parts 暂不产出：api-manifest 数据源未含 parts，CEM schema 有标准字段，数据到位后无结构变更接入）。
@@ -34,7 +34,7 @@
 
 ---
 
-## 未发布：table 三段计时测量台（设计稿 v2 · 评审定稿）
+## v2.7.0：table 三段计时测量台（设计稿 v2 · 评审定稿）
 
 > 目标：同数据集（10 万行 × 12 列）对 table 四种数据模式跑分段实测（传输 / 序列化 / 组件处理 /
 > 首窗可达 / 稳定），含弱网限速 + CPU 降频档位；产出可公开实测表与防退化检查。chromium 单引擎
@@ -159,7 +159,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 `renderSignature()` 每次 update 全量读取 `data` 属性（24.3M UTF-16 码元，堆驻留 ≈48.6 MB）并常驻两份字符串：仅切换 selected
 单次交互 9.7ms@1× / 79.4ms@8×（用户可感知）。潜在组件优化点，是否立项优化由用户另行决定。
 
-## 未发布：table 单元格右键菜单协议（组合制）
+## v2.7.0：table 单元格右键菜单协议（组合制）
 
 **定位**：不做内置菜单，只**派发协议**——菜单项是业务定制重灾区（增删改查 / 权限 / 批量操作组合千变万化），内置必然被绕过。
 
@@ -174,7 +174,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：鼠标与键盘两通道 e2e 均可触发；detail 九键断言（含 `placeholder` 占位行语义）；`cancelable` 语义（默认不阻止原生菜单）；windowed / 虚拟滚动下 `rowKey` 与行列索引正确。
 
-## 未发布：table 渲染签名税修复（含行为变更）
+## v2.7.0：table 渲染签名税修复（含行为变更）
 
 **背景**：`renderSignature()` 每轮 update 全量读取 `data` 属性并拼接（十万行场景 24.3M UTF-16 码元、常驻两份字符串）；仅切换 selected 单次 9.7ms@1× / 79.4ms@8×，属用户可感知卡顿。
 
@@ -186,7 +186,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：selected 切换 9.7ms → 0.1ms @1×（≈97×）；同值写 no-op 单测；table 全量测试零回归；`perf:size` 与 `perf:browser:check` 不漂移。
 
-## 未发布：oas-address 区划 N 级（issue #2 延伸）
+## v2.7.0：oas-address 区划 N 级（issue #2 延伸）
 
 **背景**：用户裁决「区划支持 N 级不固定，或最多 10 级；有 breaking 就兼容或走 deprecation」。原实现硬上限 3 级（多余 children 静默裁掉）。
 
@@ -201,7 +201,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：≤3 级零漂移（既有 27 测试全绿）+ 4 级真实逐级选择 e2e + 10 级截断/环守卫单测（`regionDepthOf` 纯函数 5 例：自引用/互指/菱形/多分支/空数组）+ 双 key 一致性；zh/en 文档口径同步。
 
-## 未发布：基础表单能力三件（issue #2，v2.7.0）
+## v2.7.0：基础表单能力三件（issue #2，v2.7.0）
 
 **背景**：issue #2 指出基础件缺口（国家选择/手机号校验/信用卡输入）。决策三件全做，形态各得其所（三者在一等公民组件库中均无独立组件先例，正确形态是规则/配方/表现层预设）。
 
@@ -213,7 +213,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：①② 组件级（单测 + e2e + i18n + api:scan + zh/en 文档 demo）；③ 文档级（配方页 + 可交互 demo + check:md-code）。
 
-## 未发布：无障碍双通道（issue #2 无障碍承诺：axe 全量 + 真实读屏）
+## v2.7.0：无障碍双通道（issue #2 无障碍承诺：axe 全量 + 真实读屏）
 
 **背景**：issue #2 要求无障碍「后续做到位」。本批补齐自动化覆盖（静态规则 + 感知对比度）并以真实读屏实证补自动化盲区。
 
@@ -229,7 +229,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：axe 418/418 页面通过 + 基线重生成零新增违规；对比度硬闸零命中；NVDA 41/41 场景通过；交互态 axe 187 页全绿（serious=0 + 三档硬闸）；zh/en 无障碍说明页同步。
 
-## 未发布：文档站骨架自产自用 + 静态站点未升级态退化壳（issue #2 发现性/自用承诺）
+## v2.7.0：文档站骨架自产自用 + 静态站点未升级态退化壳（issue #2 发现性/自用承诺）
 
 **背景**：issue #2 要求「能用自己组件的就尽可能用」。文档站演示块 `DemoBlock` 一直是手写 div + CSS，属平行实现；直接换成 `oas-card` 又暴露两个真实产品缺口——① 静态产物首屏的自定义元素处于 `:not(:defined)`，没有外壳样式；② 卡片 body 的默认内边距/字号会与演示块自己的分区叠加。
 
@@ -244,7 +244,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：浅色/暗色 × 展开/收起 四态截图核对；`fallback.test.ts` 3 项通过；全站视觉基线对比无意外差异；zh/en 卡片文档补「静态站点首屏」小节。
 
-## 未发布：card 语义状态变体（issue #2 用户反馈）
+## v2.7.0：card 语义状态变体（issue #2 用户反馈）
 
 **背景**：基础容器缺 success/warning/danger 语义变体（用户眼中「basic」能力）；alert/button/tag 均有语义 `type`，card 只有 `variant="borderless"` 结构变体。
 
@@ -256,7 +256,7 @@ GPU/合成帧（headless 无 GPU）、TTFB 细分（本地自起 server 无意�
 
 **验收**：4 档语义双主题截图核对；缺省零漂移（既有 100 单测全绿）；type 与 selectable/selected 叠加不冲突；api:scan 收录；zh/en 文档 + demo。
 
-## 未发布：table 插件机制（轨二 `.plugins` 实例注入）
+## v2.7.0：table 插件机制（轨二 `.plugins` 实例注入）
 
 > 正名：capability registry（`registerTableCapability`）= 官方能力包分发机制（已注册 auto-height / edit /
 > format / range / structural-render 五能力），**第三方插件机制此前不存在**。两轨制：轨一 = 能力包 import
@@ -306,7 +306,7 @@ table.md「示范插件」节 ~30 行教学代码）。测试：单测 17 用例
 SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例三浏览器（晚 set diff / 隔离 / 清理
 逆序 / 断开重连 / 仲裁 / SSR 水合）+ RED 回退验证（16/17 失败）。
 
-## 未发布：notice-bar 站点公告条三特性
+## v2.7.0：notice-bar 站点公告条三特性
 
 **起因**：站点顶部公告条场景（语言提示、维护通知）实测三缺口——无实心变体、无 slim 密度、无整条链接；评估确认补进 notice-bar 而非宿主各自手绘（需求单登记）。
 
@@ -315,7 +315,7 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 - **`link` + `href`**：整条 bar 成为链接（`role="link"` + `tabindex="0"`，任意位置点击或 Enter 激活；隐藏原生 `<a>` 承载导航防 click 自激循环，`target` 透传）；关闭钮排除在链接激活外（preventDefault + stopPropagation）；侧边 action 区隐藏；焦点环落整条（双层：bg 隔缝 + accent 外环，forced-colors 回退 CanvasText）；aria-label 取插槽正文 → items 当前条目 → region 标签兜底；无 href（含 `javascript:` 被 safeUrl 过滤）时无效 + devWarn 每实例一次。
 - **验收**：单测 15 条（属性反射/非法回落/token 非硬编码/链接语义与关闭排除/键盘/去重告警）+ e2e 3 条真实点击（solid 计算色/slim 实测高度/link 整条可点 + 关闭不跳转）+ 文档 zh/en 各三节 + 浏览器视觉复核（solid 四档双主题/slim/link 焦点环）。
 
-## 未发布：table 对齐三件套 + 虚拟列表读屏通道
+## v2.7.0：table 对齐三件套 + 虚拟列表读屏通道
 
 **table 对齐三件套（需求单 2026-12-01 立项，行为形态参照仅对齐语义、实现原创）**：
 
