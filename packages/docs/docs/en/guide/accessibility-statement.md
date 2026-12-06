@@ -1,5 +1,4 @@
 ---
-title: Accessibility Statement
 description: OAS-UI accessibility statement — WCAG 2.1 / 2.2 AA partially conformant status, per-SC mapping, known issues, evaluation methods, and feedback channels.
 ---
 

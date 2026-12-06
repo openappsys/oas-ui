@@ -492,7 +492,7 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 - **barrage 弹幕交互** ✅ 已完成（v2.6.9）：per-item 点赞（`oas-like`）/ 屏蔽（关键字过滤 `banned-words`）。
 - **oas-drag 吸附点/网格** ✅ 已完成（v2.6.9）：`snap`（targets 数组或 grid 尺寸）+ 吸附阈值与视觉提示。
 - **测试长尾** ✅ 已完成（v2.6.9）：drag-start 真实拖拽 e2e / 模式组 RTL 键盘 e2e（time-select/drag 触达后自然覆盖，不足则补）。
-- ** a11y 生成器断言结构化** ✅ 已完成（v2.6.9）：页数硬编码改结构断言（随 V2 批已完成项核对，未完成则本批补）。
+- **a11y 生成器断言结构化** ✅ 已完成（v2.6.9）：页数硬编码改结构断言（随 V2 批已完成项核对，未完成则本批补）。
 
 ---
 
@@ -541,7 +541,7 @@ SSR 结构 + 升级前 expando + 首渲染前 property 写入）+ e2e 2 用例�
 - **移除自动跳转**：删除`navigator.language` 首页自动跳转（原 v2.6.7「Landing 语言适配」行为下线）；显式`oas-lang` 偏好深链跳转保留（爬虫无 localStorage 永不命中）。
 - **语言提示条**：语言明显不匹配时提示另一语言版本（zh 页无 zh / en 页含 zh 才提示，第三语言用户收敛到英文版后不再提示）；可关闭持久；点击 = 显式切换写偏好；绘制前预布局让位零 CLS；暗色固定品牌蓝。
 - **分段切换器**：桌面导航栏「中 / EN」分段控件替换默认语言下拉（永久可见、深链互指、点击写偏好）；移动端常驻（紧凑 22px 高，位于汉堡按钮前），汉堡菜单语言入口保留为补充路径。
-- ** sitemap lastmod + x-default 修复**：git 提交时间注入`<lastmod>`（浅克隆宁缺勿假）；修复同组共享 links 数组导致第二语言缺 x-default。
+- **sitemap lastmod + x-default 修复**：git 提交时间注入`<lastmod>`（浅克隆宁缺勿假）；修复同组共享 links 数组导致第二语言缺 x-default。
 - **页面级 description**：170×2 文档页 frontmatter `description` 全量覆盖；llms-full 拼接剥离 frontmatter。
 - **结构化数据**：全站`BreadcrumbList`（侧栏层级映射）；组件页独立`SoftwareApplication`；OG alt 随语言、`max-image-preview:large`。
 
@@ -1351,7 +1351,7 @@ windowed（服务端行窗口）模式现行明确跳过树形（本地不展开
 - **G1 `show-effort`（oas-gantt）**：`GanttTask.effort?: number`（工时估算，单位天可为小数；**纯展示**，不参与排程/依赖/布局；清洗层保留有限**非负**数值、丢弃 NaN/±Infinity/负数/非数值，与 costRate 同口径）。开启后行标签区两列（名称 | 工时）：工时右对齐、最多两位小数去尾零（超大值转科学计数防超长数字），缺失显示空；列头 i18n `gantt.effort`（zh「工时」/en「Effort」，其余 8 语言英文兜底），单元格可读名 i18n `gantt.effortValue`（zh「工时 N 天」，与 resource 行头「成本 N」前缀方案对齐）；列宽 token `--oas-gantt-effort-width`（缺省 56px）表头/行共用。关闭时不出任何节点。
 - **G2 `show-status-line` + `status-date`（oas-gantt）**：状态竖线照 today-line 渲染路径（xOf/mirrorX/行高同算式），独立 token `--oas-gantt-status-line-color`（缺省 `--oas-color-warning`），`status-date` 非法/缺省回落当天（SSR 口径写明：服务器当天，需确定性请显式传值；开关关闭时不解析该属性——默认路径零新增开销）；条内计划进度刻度 = **含端日粒度**口径（status 日与 start 的日历日差含当日，clamp 工期；与 `computeEvm` planned 同构），2px 窄刻度（min() 钳右缘防溢出），并写 `data-plan-ratio`（0-1 两位精度）供宿主消费；里程碑按二值（0/1），summary 不画；只画刻度——不染色、不告警、不参与交互。
 - **G3 多基线（oas-gantt）**：新导出接口 `GanttBaseline { id, start, end?, progress? }`；`GanttTask.baselines?: GanttBaseline[]` 清洗层逐条校验（id 唯一非空、start 合法、end/progress 非法降级），全无效整组不落；既有单 `baseline` 字段归一为 `[{ id: 'default', ... }]`（**不 deprecate**，两通道并存时 baselines 优先）；`baseline-id` 属性选择展示基线（缺省第一条，未命中回落第一条并实例级 devWarn 一次）；渲染路径（基线条/偏差徽标/tooltip）参数化取数；`computeVariance(tasks, baselineId?)` 可选第二参数（未命中回落第一条、模块级告警一次；既有单参调用行为不变）。
-- ** `show-cost`（oas-resource）**：`ResourceItem.costRate?: number` 小时费率（纯展示）；开启后每个有费率 lane 行头显示 Σ(已装载周期内任务天数 × 8h × costRate)，固定两位小数、无货币符号（单位由宿主 CSS/文案自定）；「已装载周期」= 时间轴全域（range-* 托管优先，否则按已装载任务推导），跨轴任务按相交日历日数计；费率缺失/非法 lane 不显示；合计随数据/日期窗口在 update() 重算，滚动可视列窗口不触发；i18n `resource.cost`（zh「成本」/en「Cost」×10）。
+- **`show-cost`（oas-resource）**：`ResourceItem.costRate?: number` 小时费率（纯展示）；开启后每个有费率 lane 行头显示 Σ(已装载周期内任务天数 × 8h × costRate)，固定两位小数、无货币符号（单位由宿主 CSS/文案自定）；「已装载周期」= 时间轴全域（range-* 托管优先，否则按已装载任务推导），跨轴任务按相交日历日数计；费率缺失/非法 lane 不显示；合计随数据/日期窗口在 update() 重算，滚动可视列窗口不触发；i18n `resource.cost`（zh「成本」/en「Cost」×10）。
 
 ### 边界与非目标
 

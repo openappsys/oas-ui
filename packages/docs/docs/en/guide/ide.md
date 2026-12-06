@@ -25,6 +25,7 @@ Install a language-server extension that reads CEM listings (such as custom-elem
 ### Type augmentation channel (DOM API return types)
 
 ## Type augmentation (opt-in, TS / Vue)
+
 Add one line `/// <reference types="@oas-ui/ui/tag-names" />` to a d.ts in your project (or include it via tsconfig `files`) to enable — then `document.createElement('oas-button')` and `querySelector('oas-button')` return the `OASButton` component type directly, and class properties (like `el.value`, `el.focus()`) get type checking and completion. **Not active with the dependency by default**: a global tag map conflicts with monorepo src/dist dual declarations and with global augmentations from other WC libraries in consumer projects — explicit opt-in is the common WC practice. Verified boundary: DOM API return types + class property type checking; template attribute-name checking requires a language-server plugin (the two channels complement each other).
 
 **Boundary**: the `HTMLElementTagNameMap` augmentation does not reach attribute-name validation inside HTML / Vue templates (in-template attribute spelling checks require a language-server extension — that is the previous channel's job); the two channels complement each other.
