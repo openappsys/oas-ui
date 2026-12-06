@@ -197,7 +197,7 @@ test('计时进度条：progress 开启时可见且随时间推进（scaleX 动�
 test('snackbar 插槽链接色由组件接管（暗色对比度修复）：真机 computed = 主色（非文档站继承色）', async ({ page }) => {
   // 暗色下触发含链接的 demo（富内容插槽），断言链接 computed 色与 --oas-color-primary 同源——
   // 回归：修复前链接继承文档站品牌色（压 elevated 底感知分 53.55 <60 硬闸）
-  // flake 诊断（家族，waitForFunction 5s 超时）：本用例曾在 beforeEach 之外二次 goto
+  // flake 诊断（waitForFunction 5s 超时）：本用例曾在 beforeEach 之外二次 goto
   // 同一页——全新 document 里 window.sbOpen/sbShow 要等 demo <script setup> onMounted 的
   // async 回调（内部 await import）跑完才定义，且二次 goto 后无任何等待；此时点击
   // 「打开富内容」，inline onclick 调 sbOpen 直接 ReferenceError，open 属性没设上，
