@@ -147,6 +147,21 @@ button[aria-checked='true'] .thumb {
 :host([data-rtl]) button[aria-checked='true'] .thumb {
   left: var(--thumb-offset);
 }
+/* 高对比模式（forced-colors: active）兜底：轨道只凭底色（border:none）、滑块只凭底色 +
+   阴影——系统强制 background 后白轨道上白滑块整体消失。轨道加 CanvasText 描边找回轮廓，
+   滑块回 CanvasText 实心（checked 回系统 Highlight）、阴影弃用 */
+@media (forced-colors: active) {
+  button[part='switch'] {
+    border: 1px solid CanvasText;
+  }
+  .thumb {
+    background-color: CanvasText;
+    box-shadow: none;
+  }
+  button[aria-checked='true'] .thumb {
+    background-color: Highlight;
+  }
+}
 /* 滑块图标：checked-icon / unchecked-icon 渲染 <oas-icon>，铺满滑块居中（尺寸跟随滑块） */
 .thumb-icon {
   position: absolute;

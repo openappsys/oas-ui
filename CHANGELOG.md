@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(switch,slider)：高对比模式兜底**：`forced-colors: active` 下两组件形态全凭底色 + 阴影，系统强制背景后整体消失（真机走查实测：白轨道白滑块不可辨）——回系统色找回形态：switch 轨道 `CanvasText` 描边、滑块 unchecked=`CanvasText`/checked=`Highlight`；slider 轨道 `CanvasText`、选中段与拇指 `Highlight` + 2px `Canvas` 环；qa-regression 固化 2 例锁可计算系统色（原生 range 拇指被 UA 钉透明为硬限制，值位置由选中段边界色表达，已在 spec 注记）
+
 - **test(e2e)：toolbar-toggle 透明色断言改按 alpha 判定**：原按序列化字符串比 `rgba(0, 0, 0, 0)`——`transparent` 的计算值序列化跨引擎/主题不同（`rgba(127,185,255,0)` 同样全透明），字符串比对是误报源；改为解析 alpha（`transparent` / `rgba()` / `color(srgb … / a)` 三形态），未选中断言 `alpha === 0`、可区分断言选中 `alpha === 1`
 - **test(e2e)：snackbar 链接色用例 flake 修复**：根因是该用例在 beforeEach 之外二次 `goto` 同一页——全新 document 里 `window.sbOpen` 要等 demo `<script setup>` 的 async import 回调跑完才定义，点击 inline `onclick` 抛 ReferenceError、`open` 没设上（组件打开链路本身同步，不存在「打开慢」）；删冗余 goto、按 demo 标题+按钮文本锚定、等待改 `expect.poll` 定向 `#sb-slot.oas-open`。修好后暴露第二层：WebKit 下链接色读取落在文档站 `a` 颜色过渡的 ~120ms 插值窗口（实测逐帧采样），断言改为 poll 收敛到主色
 - **test(e2e)：navigation-menu / tooltip 三条 rAF 悬挂 flake 修复**：`tooltip merge 8 向`（firefox 120s 整测超时）与 `navigation-menu 垂直指示条`（webkit predicate 5s 超时）均为 headless 停帧时页面内 `rAF` 链不 resolve——前者改 Node 侧 `expect.poll` 几何/状态收敛（与渲染帧解耦），后者改按 `data-value` 唯一定位 + 几何对齐收敛（15s 窗）；同族隐患 `navigation-menu` 浮层 hidden→visible 用例的 5 处 `await raf()` 改 rAF 与 50ms 定时器竞速（渲染健康时 rAF 先到，停帧时定时器兜底）
