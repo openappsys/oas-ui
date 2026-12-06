@@ -29,6 +29,12 @@ const STYLE = `
 .track.no-transition {
   transition: none;
 }
+/* prefers-reduced-motion：切页滑动位移停用（切页瞬时落定，无位移动画；指示点/箭头的 opacity/color 过渡保留） */
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+}
 ::slotted(*) {
   flex: 0 0 100%;
   width: 100%;

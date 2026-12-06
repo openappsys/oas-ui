@@ -843,6 +843,14 @@ describe('OASCarousel', () => {
       expect(dots[0]!.getAttribute('aria-current')).toBe('false')
       expect(dots[1]!.getAttribute('aria-current')).toBe('true')
     })
+
+    it('prefers-reduced-motion：切页滑动位移停用（媒体查询块内 .track 过渡置 none）', () => {
+      const el = mount()
+      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+      const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion'))
+      expect(reduced).toMatch(/\.track\s*\{[^}]*transition:\s*none/)
+    })
   })
 
   describe('触屏命中区（pointer: coarse）', () => {

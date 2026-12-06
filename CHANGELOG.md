@@ -2,6 +2,11 @@
 
 ## [未发布]
 
+- **test(e2e)：toolbar-toggle 透明色断言改按 alpha 判定**：原按序列化字符串比 `rgba(0, 0, 0, 0)`——`transparent` 的计算值序列化跨引擎/主题不同（`rgba(127,185,255,0)` 同样全透明），字符串比对是误报源；改为解析 alpha（`transparent` / `rgba()` / `color(srgb … / a)` 三形态），未选中断言 `alpha === 0`、可区分断言选中 `alpha === 1`
+- **test(e2e)：snackbar 链接色用例 flake 修复**：根因是该用例在 beforeEach 之外二次 `goto` 同一页——全新 document 里 `window.sbOpen` 要等 demo `<script setup>` 的 async import 回调跑完才定义，点击 inline `onclick` 抛 ReferenceError、`open` 没设上（组件打开链路本身同步，不存在「打开慢」）；删冗余 goto、按 demo 标题+按钮文本锚定、等待改 `expect.poll` 定向 `#sb-slot.oas-open`。修好后暴露第二层：WebKit 下链接色读取落在文档站 `a` 颜色过渡的 ~120ms 插值窗口（实测逐帧采样），断言改为 poll 收敛到主色
+- **test(e2e)：navigation-menu / tooltip 三条 rAF 悬挂 flake 修复**：`tooltip merge 8 向`（firefox 120s 整测超时）与 `navigation-menu 垂直指示条`（webkit predicate 5s 超时）均为 headless 停帧时页面内 `rAF` 链不 resolve——前者改 Node 侧 `expect.poll` 几何/状态收敛（与渲染帧解耦），后者改按 `data-value` 唯一定位 + 几何对齐收敛（15s 窗）；同族隐患 `navigation-menu` 浮层 hidden→visible 用例的 5 处 `await raf()` 改 rAF 与 50ms 定时器竞速（渲染健康时 rAF 先到，停帧时定时器兜底）
+- **fix(carousel)：补 `prefers-reduced-motion`**：切页滑动位移（`.track` transform 过渡）在减少动效偏好下置 `transition: none`（瞬时落定）；autoplay 与暂停按钮逻辑不动（WCAG 2.2.2 已由显式暂停钮满足）
+- **docs：无障碍页双语对齐**：en 补「AX 树快照审计（本地 opt-in）」条目（zh 有 en 缺）与无障碍声明页正文链接；zh/en 引导句去掉写死的条数（「两条补充通道」实际列 4 条）
 - **ci：新增 `pack:check` 发布包内容门禁**：对 8 个可发布包跑 `npm pack --dry-run --json`（只读、不产 tarball）校验 tarball 清单——`exports` 每个条件值全覆盖、`files` 声明兑现、包级必需清单（ui 的 `custom-elements.json` / `dist/types/tag-names.d.ts` / CDN 产物）、`src/` 与测试文件零泄漏；自测随 `release:check:test` 执行，CI 在 build 之后强制（防「exports/files 指到没进包的文件」）
 - **test(e2e)：conversation `track-visible` 断言改几何现算期望**：原断言以「滚动前可见集快照」为对照基线，视口容得下全部行时按构造必假红（CI 实挂）；改为现场按「与视口正面积相交」现算期望集并与 `visibleMessageIds` deep-equals，「滚动改变可见集」与 `oas-visible-change` 文案改为几何期望确实变化时的条件断言
 - **test(e2e)：interactive-a11y calendar 页分片**：23 个 demo 从「cap 12 抽样」改为 3 片全扫（复用 select 的分片机制），单片本地实测 64–69s、按 CI/本地 ≥5× 投影定 480s 档——修 CI 满载下两次撞满 480s；date-picker 实测 39.3s 不分片

@@ -466,116 +466,111 @@ test('tooltip merge 直角三角贴角共边 8 向：直角点贴面板角点、
     btn.style.left = '560px'
     btn.style.top = '380px'
   })
-  const results = await page.evaluate(async () => {
-    const host = document.querySelector('#tt-arrow-default')!
-    // 每向几何契约：cornerEdges 面板角点（tip rect 边）、edge 贴边腿位移（沿面板边向内 8px）、
-    // tip 尖端位移（角点正交外探 8px 指向锚点侧）、flush 盒贴角（[箭头边, 面板边]）、
-    // cornerProp 应置零的角 radius
-    const cases: Array<{
-      p: string
-      cornerEdges: ['left' | 'right', 'top' | 'bottom']
-      edge: [number, number]
-      tip: [number, number]
-      flush: Array<['left' | 'right' | 'top' | 'bottom', 'left' | 'right' | 'top' | 'bottom']>
-      cornerProp: string
-    }> = [
-      {
-        p: 'bottom-start',
-        cornerEdges: ['left', 'top'],
-        edge: [8, 0],
-        tip: [0, -8],
-        flush: [
-          ['left', 'left'],
-          ['bottom', 'top'],
-        ],
-        cornerProp: 'borderTopLeftRadius',
-      },
-      {
-        p: 'bottom-end',
-        cornerEdges: ['right', 'top'],
-        edge: [-8, 0],
-        tip: [0, -8],
-        flush: [
-          ['right', 'right'],
-          ['bottom', 'top'],
-        ],
-        cornerProp: 'borderTopRightRadius',
-      },
-      {
-        p: 'top-start',
-        cornerEdges: ['left', 'bottom'],
-        edge: [8, 0],
-        tip: [0, 8],
-        flush: [
-          ['left', 'left'],
-          ['top', 'bottom'],
-        ],
-        cornerProp: 'borderBottomLeftRadius',
-      },
-      {
-        p: 'top-end',
-        cornerEdges: ['right', 'bottom'],
-        edge: [-8, 0],
-        tip: [0, 8],
-        flush: [
-          ['right', 'right'],
-          ['top', 'bottom'],
-        ],
-        cornerProp: 'borderBottomRightRadius',
-      },
-      {
-        p: 'left-start',
-        cornerEdges: ['right', 'top'],
-        edge: [0, 8],
-        tip: [8, 0],
-        flush: [
-          ['left', 'right'],
-          ['top', 'top'],
-        ],
-        cornerProp: 'borderTopRightRadius',
-      },
-      {
-        p: 'left-end',
-        cornerEdges: ['right', 'bottom'],
-        edge: [0, -8],
-        tip: [8, 0],
-        flush: [
-          ['left', 'right'],
-          ['bottom', 'bottom'],
-        ],
-        cornerProp: 'borderBottomRightRadius',
-      },
-      {
-        p: 'right-start',
-        cornerEdges: ['left', 'top'],
-        edge: [0, 8],
-        tip: [-8, 0],
-        flush: [
-          ['right', 'left'],
-          ['top', 'top'],
-        ],
-        cornerProp: 'borderTopLeftRadius',
-      },
-      {
-        p: 'right-end',
-        cornerEdges: ['left', 'bottom'],
-        edge: [0, -8],
-        tip: [-8, 0],
-        flush: [
-          ['right', 'left'],
-          ['bottom', 'bottom'],
-        ],
-        cornerProp: 'borderBottomLeftRadius',
-      },
-    ]
-    const out: Array<Record<string, string | number | boolean>> = []
-    for (const c of cases) {
-      host.setAttribute('placement', c.p)
-      host.setAttribute('arrow-position', 'merge')
-      host.setAttribute('open', '')
-      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
-      await new Promise((res) => setTimeout(res, 60))
-      const t = host.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
+  // 每向几何契约：cornerEdges 面板角点（tip rect 边）、edge 贴边腿位移（沿面板边向内 8px）、
+  // tip 尖端位移（角点正交外探 8px 指向锚点侧）、flush 盒贴角（[箭头边, 面板边]）、
+  // cornerProp 应置零的角 radius
+  const cases: Array<{
+    p: string
+    cornerEdges: ['left' | 'right', 'top' | 'bottom']
+    edge: [number, number]
+    tip: [number, number]
+    flush: Array<['left' | 'right' | 'top' | 'bottom', 'left' | 'right' | 'top' | 'bottom']>
+    cornerProp: string
+  }> = [
+    {
+      p: 'bottom-start',
+      cornerEdges: ['left', 'top'],
+      edge: [8, 0],
+      tip: [0, -8],
+      flush: [
+        ['left', 'left'],
+        ['bottom', 'top'],
+      ],
+      cornerProp: 'borderTopLeftRadius',
+    },
+    {
+      p: 'bottom-end',
+      cornerEdges: ['right', 'top'],
+      edge: [-8, 0],
+      tip: [0, -8],
+      flush: [
+        ['right', 'right'],
+        ['bottom', 'top'],
+      ],
+      cornerProp: 'borderTopRightRadius',
+    },
+    {
+      p: 'top-start',
+      cornerEdges: ['left', 'bottom'],
+      edge: [8, 0],
+      tip: [0, 8],
+      flush: [
+        ['left', 'left'],
+        ['top', 'bottom'],
+      ],
+      cornerProp: 'borderBottomLeftRadius',
+    },
+    {
+      p: 'top-end',
+      cornerEdges: ['right', 'bottom'],
+      edge: [-8, 0],
+      tip: [0, 8],
+      flush: [
+        ['right', 'right'],
+        ['top', 'bottom'],
+      ],
+      cornerProp: 'borderBottomRightRadius',
+    },
+    {
+      p: 'left-start',
+      cornerEdges: ['right', 'top'],
+      edge: [0, 8],
+      tip: [8, 0],
+      flush: [
+        ['left', 'right'],
+        ['top', 'top'],
+      ],
+      cornerProp: 'borderTopRightRadius',
+    },
+    {
+      p: 'left-end',
+      cornerEdges: ['right', 'bottom'],
+      edge: [0, -8],
+      tip: [8, 0],
+      flush: [
+        ['left', 'right'],
+        ['bottom', 'bottom'],
+      ],
+      cornerProp: 'borderBottomRightRadius',
+    },
+    {
+      p: 'right-start',
+      cornerEdges: ['left', 'top'],
+      edge: [0, 8],
+      tip: [-8, 0],
+      flush: [
+        ['right', 'left'],
+        ['top', 'top'],
+      ],
+      cornerProp: 'borderTopLeftRadius',
+    },
+    {
+      p: 'right-end',
+      cornerEdges: ['left', 'bottom'],
+      edge: [0, -8],
+      tip: [-8, 0],
+      flush: [
+        ['right', 'left'],
+        ['bottom', 'bottom'],
+      ],
+      cornerProp: 'borderBottomLeftRadius',
+    },
+  ]
+  // 每向量测：与旧实现逐字段一致（clip-path 顶点 → 页面坐标、直角顶点内积判定、盒贴角偏差、
+  // 角 radius 置零），只把「等待」从页面内搬出——见下方收敛轮询注释。
+  const measure = (c: (typeof cases)[number]) =>
+    host.evaluate((el, c) => {
+      const t = el.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
       const arrow = t.querySelector<HTMLElement>('[data-popper-arrow]')!
       const tb = t.getBoundingClientRect()
       const ab = arrow.getBoundingClientRect()
@@ -608,7 +603,7 @@ test('tooltip merge 直角三角贴角共边 8 向：直角点贴面板角点、
       }
       const near = (v: number[], exp: [number, number]) =>
         Math.abs(v[0]! - (rv![0]! + exp[0])) <= 0.5 && Math.abs(v[1]! - (rv![1]! + exp[1])) <= 0.5
-      out.push({
+      return {
         p: c.p,
         actual: t.getAttribute('data-placement') ?? '',
         transformNone: cs.transform === 'none',
@@ -625,14 +620,57 @@ test('tooltip merge 直角三角贴角共边 8 向：直角点贴面板角点、
           ((near(others[0]!, c.edge) && near(others[1]!, c.tip)) ||
             (near(others[0]!, c.tip) && near(others[1]!, c.edge))),
         cornerZero: getComputedStyle(t)[c.cornerProp as 'borderTopLeftRadius'] === '0px',
-      })
-      host.removeAttribute('open')
-      await new Promise((res) => setTimeout(res, 40))
-    }
-    // 还原 demo 现场属性
-    host.removeAttribute('arrow-position')
-    host.setAttribute('placement', 'top')
-    return out
+      }
+    }, c)
+  const host = page.locator('#tt-arrow-default')
+  const results: Array<Awaited<ReturnType<typeof measure>>> = []
+  for (const c of cases) {
+    // 逐向换向 + 打开：aria-hidden / data-placement / data-arrow-position 均为组件 update() 的同步
+    // attribute 写、定位同样是同步写——收敛不依赖任何渲染帧。
+    await host.evaluate((el, p) => {
+      el.setAttribute('placement', p)
+      el.setAttribute('arrow-position', 'merge')
+      el.setAttribute('open', '')
+    }, c.p)
+    // 语义收敛等待（替代旧「rAF×2 + 固定 60ms sleep」）：placement 已生效 + tip 打开 + tip/箭头
+    // 矩形连续两次一致（定位落定）。旧等待在 firefox headless 满载下被引擎停帧/长节流时 rAF×2 链
+    // 长时间不 resolve（页面内 await 悬挂），单测撞满 120s（flake 登记）；expect.poll 由测试进程
+    // timer 驱动、逐轮读页面状态，与页面渲染帧解耦——满载只是多轮询几拍，不再有悬挂点。
+    let prevKey: string | null = null
+    await expect
+      .poll(
+        async () => {
+          const key = await host.evaluate((el, p) => {
+            const t = el.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
+            const a = t.querySelector<HTMLElement>('[data-popper-arrow]')
+            if (!a || t.getAttribute('aria-hidden') !== 'false') return null
+            if ((t.getAttribute('data-placement') ?? '') !== p) return null
+            const tb = t.getBoundingClientRect()
+            const ab = a.getBoundingClientRect()
+            return `${p}|${[tb.left, tb.top, tb.width, tb.height, ab.left, ab.top, ab.width, ab.height]
+              .map((v) => Math.round(v * 10))
+              .join(',')}`
+          }, c.p)
+          const stable = key !== null && key === prevKey
+          prevKey = key
+          return stable
+        },
+        { message: `${c.p} 打开后几何应收敛（aria-hidden=false + data-placement 生效 + tip/箭头矩形两读一致）` },
+      )
+      .toBe(true)
+    results.push(await measure(c))
+    // 真级联逐向：先关闭再开下一向（收敛到 aria-hidden=true，替代旧固定 40ms sleep）
+    await host.evaluate((el) => el.removeAttribute('open'))
+    await expect
+      .poll(() =>
+        host.evaluate((el) => el.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!.getAttribute('aria-hidden')),
+      )
+      .toBe('true')
+  }
+  // 还原 demo 现场属性
+  await host.evaluate((el) => {
+    el.removeAttribute('arrow-position')
+    el.setAttribute('placement', 'top')
   })
   for (const r of results) {
     expect(r.actual, `${r.p} 中置视口不应翻转`).toBe(r.p)

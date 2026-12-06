@@ -19,7 +19,7 @@ The audits cover the `wcag2a` / `wcag2aa` / `wcag21aa` rule sets: component page
 check the demo area (`.demo-block`), guide pages check the page body (`.vp-doc`,
 including prose, code blocks, and recipe demos).
 
-Two additional channels complement the static audits:
+Additional channels complement the static audits:
 
 - **Interactive-state audits**: static scans only see the default page state —
   `interactive-a11y.spec` really clicks each demo (opening overlays, selecting,
@@ -31,6 +31,14 @@ Two additional channels complement the static audits:
   focus trap and return, live regions, virtual-list activedescendant, etc.),
   including zh-page spot checks of Chinese i18n aria-labels. CI runners have no
   screen reader, so this channel does not run in CI.
+- **WCAG 2.2 delta gate**: site-wide target-size patrol (187 pages, with
+  shadow-piercing sampling) + source guard + per-component manual audit (see the
+  [accessibility statement](/en/guide/accessibility-statement) for details).
+- **AX-tree snapshot audit (local opt-in)**: `pnpm test:ax` reads the AX tree
+  the browser actually emits to assistive technology — an accessible-name
+  ratchet over interactive roles across ~400 pages plus aria-label spot checks
+  of key components' role contracts. CI runners have no screen reader, so this
+  channel does not run in CI.
 
 ## Keyboard flow regression matrix
 
