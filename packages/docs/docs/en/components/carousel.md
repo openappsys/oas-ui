@@ -12,8 +12,8 @@ Cycles through multiple screens of content in the same viewport, with manual swi
   <div style="width: 100%">
     <oas-carousel>
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 200px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 200px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 200px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 200px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 200px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -28,7 +28,7 @@ Touch adaptation: under coarse pointers the arrow / pause buttons grow to the 44
   <div style="width: 100%">
     <oas-carousel index="1">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
@@ -42,8 +42,8 @@ Touch adaptation: under coarse pointers the arrow / pause buttons grow to the 44
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Auto 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Auto 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Auto 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Auto 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Auto 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -58,8 +58,8 @@ The left/right arrows support three display modes, controlled by the `arrows` at
   <div style="width: 100%">
     <oas-carousel arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -68,8 +68,8 @@ The left/right arrows support three display modes, controlled by the `arrows` at
   <div style="width: 100%">
     <oas-carousel arrows="hover">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -78,8 +78,8 @@ The left/right arrows support three display modes, controlled by the `arrows` at
   <div style="width: 100%">
     <oas-carousel arrows="never">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -116,7 +116,7 @@ Carousel items are not limited to color blocks — putting in an `<img>` or SVG 
   <div style="width: 100%">
     <oas-carousel id="carousel-event">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 160px">Slide 3</div>
     </oas-carousel>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
@@ -146,8 +146,8 @@ Indicators support hiding, outside placement, and a line shape via `indicators` 
   <div style="width: 100%">
     <oas-carousel indicators="false" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -156,8 +156,8 @@ Indicators support hiding, outside placement, and a line shape via `indicators` 
   <div style="width: 100%">
     <oas-carousel indicator-position="outside" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -166,8 +166,8 @@ Indicators support hiding, outside placement, and a line shape via `indicators` 
   <div style="width: 100%">
     <oas-carousel indicator-type="line" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -194,8 +194,8 @@ The component exposes imperative methods `next()` / `prev()` / `goTo(index)`, an
   <div style="width: 100%">
     <oas-carousel id="carousel-methods" arrows="never">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
     </oas-carousel>
     <oas-button size="small" style="margin-top: var(--oas-space-3)" onclick="document.getElementById('carousel-methods').prev()">Previous</oas-button>
     <oas-button size="small" type="primary" style="margin-top: var(--oas-space-3)" onclick="document.getElementById('carousel-methods').next()">Next</oas-button>
@@ -211,8 +211,8 @@ Looping is on by default; with `loop="false"` the carousel stops at the ends (th
   <div style="width: 100%">
     <oas-carousel loop="false" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Step 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Step 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Step 3 (last)</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Step 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Step 3 (last)</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -225,8 +225,8 @@ While autoplaying, hovering or keyboard-focusing the carousel pauses it, and it 
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Hover me 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Hover me 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Hover me 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Hover me 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Hover me 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -237,8 +237,8 @@ Hover (or Tab-focus) the carousel area above and autoplay pauses on the current 
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000" pause-on-hover="false" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Won't pause on hover 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Won't pause on hover 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Won't pause on hover 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Won't pause on hover 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Won't pause on hover 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -251,8 +251,8 @@ Set `direction="vertical"` to switch along the vertical axis. The vertical viewp
   <div style="width: 100%">
     <oas-carousel direction="vertical" arrows="always" style="--oas-carousel-height: 160px">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 100%">Slide 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 100%">Slide 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 100%">Slide 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 100%">Slide 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 100%">Slide 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -265,8 +265,8 @@ Set `direction="vertical"` to switch along the vertical axis. The vertical viewp
   <div style="width: 100%">
     <oas-carousel slides-per-view="2" gap="16" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Pic 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Pic 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Pic 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Pic 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Pic 3</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 160px">Pic 4</div>
     </oas-carousel>
   </div>
@@ -282,8 +282,8 @@ Dragging is **enabled per device by default**: touch devices (`pointer: coarse`)
   <div style="width: 100%">
     <oas-carousel id="carousel-drag" draggable arrows="never">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Drag me left 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Drag me left 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Drag me left 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Drag me left 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Drag me left 3</div>
     </oas-carousel>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       Current slide: <span id="carousel-drag-index">1</span> (the track follows your drag; release to switch or spring back)
@@ -299,8 +299,8 @@ Set `type="card"` for a card-style carousel: the current card is centered as the
   <div style="width: 100%">
     <oas-carousel type="card" autoplay interval="3000">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 200px; border-radius: var(--oas-radius-lg)">Card 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 200px; border-radius: var(--oas-radius-lg)">Card 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 200px; border-radius: var(--oas-radius-lg)">Card 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 200px; border-radius: var(--oas-radius-lg)">Card 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 200px; border-radius: var(--oas-radius-lg)">Card 3</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 200px; border-radius: var(--oas-radius-lg)">Card 4</div>
       <div style="background: linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-success)); color: var(--oas-color-text-on-primary); height: 200px; border-radius: var(--oas-radius-lg)">Card 5</div>
     </oas-carousel>
@@ -315,8 +315,8 @@ Besides the automatic hover/focus pause, `pause-button` renders an explicit paus
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000" pause-button>
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Click the corner button to pause 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Click the corner button to pause 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Click the corner button to pause 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Click the corner button to pause 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Click the corner button to pause 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -328,8 +328,8 @@ Besides the automatic hover/focus pause, `pause-button` renders an explicit paus
 <DemoBlock title="trigger=hover">
   <oas-carousel trigger="hover" style="max-width: 480px">
     <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary)">Slide 1 (hover the dots)</div>
-    <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success)">Slide 2</div>
-    <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning)">Slide 3</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success)">Slide 2</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning)">Slide 3</div>
   </oas-carousel>
 </DemoBlock>
 
@@ -350,8 +350,8 @@ Besides the automatic hover/focus pause, `pause-button` renders an explicit paus
 <DemoBlock title="Thumbnail source (thumbs JSON array)">
   <oas-carousel thumbs='["/assets/demo-wide-3.svg","/assets/demo-wide-4.svg","/assets/demo-wide-5.svg"]' style="max-width: 480px">
     <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">Slide 1</div>
-    <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
-    <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">Slide 2</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">Slide 3</div>
   </oas-carousel>
 </DemoBlock>
 

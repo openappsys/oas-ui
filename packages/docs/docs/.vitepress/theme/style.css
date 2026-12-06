@@ -174,9 +174,21 @@ html.dark {
 /* 缺陷：Vitepress 默认 --vp-code-color = var(--vp-c-brand-1)，dark 下是 #a8b1ff——
    压代码底 --vp-c-default-soft（#24272c）感知分恰好 59.95 不足 60，全站 demo 正文内联
    <code> 大面积踩线。覆盖为 geekblue 文字安全档 token（dark 值随 §1.2 派生规则更新，
-   压 #24272c 感知分 64.3 ≥60；light 侧 Vitepress 默认已达标，不动）。 */
+   压 #24272c 感知分 64.3 ≥60；light 侧 Vitepress 默认已达标，不动）。
+   比值法欠账：geekblue 档压半透明代码底合成档（表格斑马纹等容器底）axe 比值 3.8-4.33
+   不足 4.5——代码底同步压深为恒深表面 token --oas-color-ink（#26262b，主题无关），
+   合成底变实色深灰后感知分与比值双达标，前景 token 不动保持色板。 */
 html.dark {
   --vp-code-color: var(--oas-preset-geekblue-text);
+  --vp-code-bg: var(--oas-color-ink);
+}
+
+/* ===== 暗色正文链接色（Vitepress 默认 --vp-c-brand-1 不达标） ===== */
+/* 缺陷：Vitepress 默认 dark --vp-c-brand-1 = #a8b1ff，压正文各容器底（表格/卡片合成档
+   #4a4b50~#56595f）axe 比值 3.8-4.3 不足 4.5。覆盖为 primary 文字安全档 token
+   （dark ≈#b3d8ff，压最深容器底 ≥4.7；链接 hover 走 brand-2 不受影响）。 */
+html.dark {
+  --vp-c-brand-1: var(--oas-color-primary-text);
 }
 
 /* ===== 暗色正文引用块（demo 里的原生 blockquote）===== */

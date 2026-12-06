@@ -16,7 +16,7 @@
   --oas-color-text-on-warning: #ffffff;
   --oas-color-text-on-danger: #ffffff;
   --oas-color-text-primary: #18181b;
-  --oas-color-text-secondary: #71717a;
+  --oas-color-text-secondary: #6e6e77;
   --oas-color-text-secondary-strong: color-mix(
     in srgb,
     var(--oas-color-text-secondary) 88%,
@@ -44,20 +44,20 @@
   --oas-preset-blue: #1677ff;
   --oas-preset-geekblue: #2f54eb;
   --oas-preset-purple: #722ed1;
-  --oas-preset-magenta-text: #cc2983;
-  --oas-preset-red-text: #da1e28;
-  --oas-preset-volcano-text: #c64216;
+  --oas-preset-magenta-text: #c4277e;
+  --oas-preset-red-text: #cf1d26;
+  --oas-preset-volcano-text: #c14015;
   --oas-preset-orange-text: #a55c0f;
   --oas-preset-gold-text: #6a4c00;
   --oas-preset-lime-text: #5a7a0a;
   --oas-preset-green-text: #256800;
   --oas-preset-cyan-text: #0c7c7c;
-  --oas-preset-blue-text: #146ae3;
-  --oas-preset-geekblue-text: #2544db;
+  --oas-preset-blue-text: #0065e4;
+  --oas-preset-geekblue-text: #223fd6;
   --oas-preset-purple-text: #722ed1;
-  --oas-color-success-text: #11813a;
-  --oas-color-warning-text: #a75c05;
-  --oas-color-danger-text: #d82525;
+  --oas-color-success-text: #117e39;
+  --oas-color-warning-text: #9f5705;
+  --oas-color-danger-text: #cd2323;
   --oas-color-info-text: #0e7490;
   --oas-color-danger-soft: color-mix(in srgb, var(--oas-color-danger) 12%, transparent);
   --oas-color-diff-add-bg: #e8f6ec;

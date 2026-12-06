@@ -12,8 +12,8 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel>
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 200px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 200px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 200px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 200px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 200px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -28,7 +28,7 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel index="1">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
@@ -42,8 +42,8 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">自动 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">自动 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">自动 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">自动 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">自动 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -58,8 +58,8 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -68,8 +68,8 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel arrows="hover">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -78,8 +78,8 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel arrows="never">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -116,7 +116,7 @@ description: 用于在同一可视区域循环展示多屏内容，支持手动�
   <div style="width: 100%">
     <oas-carousel id="carousel-event">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 160px">第三屏</div>
     </oas-carousel>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
@@ -146,8 +146,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel indicators="false" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -156,8 +156,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel indicator-position="outside" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -166,8 +166,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel indicator-type="line" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -194,8 +194,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel id="carousel-methods" arrows="never">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
     </oas-carousel>
     <oas-button size="small" style="margin-top: var(--oas-space-3)" onclick="document.getElementById('carousel-methods').prev()">上一屏</oas-button>
     <oas-button size="small" type="primary" style="margin-top: var(--oas-space-3)" onclick="document.getElementById('carousel-methods').next()">下一屏</oas-button>
@@ -211,8 +211,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel loop="false" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一步</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二步</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三步（最后）</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二步</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三步（最后）</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -225,8 +225,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">悬停我试试 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">悬停我试试 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">悬停我试试 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">悬停我试试 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">悬停我试试 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -237,8 +237,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000" pause-on-hover="false" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">悬停也不停 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">悬停也不停 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">悬停也不停 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">悬停也不停 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">悬停也不停 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -251,8 +251,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel direction="vertical" arrows="always" style="--oas-carousel-height: 160px">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 100%">第一屏</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 100%">第二屏</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 100%">第三屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 100%">第二屏</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 100%">第三屏</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -265,8 +265,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel slides-per-view="2" gap="16" arrows="always">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">图 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">图 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">图 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">图 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">图 3</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 160px">图 4</div>
     </oas-carousel>
   </div>
@@ -282,8 +282,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel id="carousel-drag" draggable arrows="never">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">拖我到左边 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">拖我到左边 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">拖我到左边 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">拖我到左边 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">拖我到左边 3</div>
     </oas-carousel>
     <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: 0">
       当前屏：<span id="carousel-drag-index">1</span>（拖动跟手，松手切屏或回弹）
@@ -299,8 +299,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel type="card" autoplay interval="3000">
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 200px; border-radius: var(--oas-radius-lg)">卡片 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 200px; border-radius: var(--oas-radius-lg)">卡片 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 200px; border-radius: var(--oas-radius-lg)">卡片 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 200px; border-radius: var(--oas-radius-lg)">卡片 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 200px; border-radius: var(--oas-radius-lg)">卡片 3</div>
       <div style="background: var(--oas-color-danger); color: var(--oas-color-text-on-danger); height: 200px; border-radius: var(--oas-radius-lg)">卡片 4</div>
       <div style="background: linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-success)); color: var(--oas-color-text-on-primary); height: 200px; border-radius: var(--oas-radius-lg)">卡片 5</div>
     </oas-carousel>
@@ -315,8 +315,8 @@ onMounted(() => {
   <div style="width: 100%">
     <oas-carousel autoplay interval="2000" pause-button>
       <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">点右上角按钮暂停 1</div>
-      <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">点右上角按钮暂停 2</div>
-      <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">点右上角按钮暂停 3</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">点右上角按钮暂停 2</div>
+      <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">点右上角按钮暂停 3</div>
     </oas-carousel>
   </div>
 </DemoBlock>
@@ -328,8 +328,8 @@ onMounted(() => {
 <DemoBlock title="trigger=hover 悬停切页">
   <oas-carousel trigger="hover" style="max-width: 480px">
     <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary)">第 1 屏（悬停指示器试试）</div>
-    <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success)">第 2 屏</div>
-    <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning)">第 3 屏</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success)">第 2 屏</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning)">第 3 屏</div>
   </oas-carousel>
 </DemoBlock>
 
@@ -350,8 +350,8 @@ onMounted(() => {
 <DemoBlock title="缩略图数据源（thumbs JSON 数组）">
   <oas-carousel thumbs='["/assets/demo-wide-3.svg","/assets/demo-wide-4.svg","/assets/demo-wide-5.svg"]' style="max-width: 480px">
     <div style="background: var(--oas-color-primary); color: var(--oas-color-text-on-primary); height: 160px">第一屏</div>
-    <div style="background: var(--oas-color-success); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
-    <div style="background: var(--oas-color-warning); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-success); height: 160px">第二屏</div>
+    <div style="background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)); color: var(--oas-color-text-on-warning); height: 160px">第三屏</div>
   </oas-carousel>
 </DemoBlock>
 

@@ -161,10 +161,21 @@ function pickOnColor(color: string): string {
  *   outline 档走 -text token（primary/danger 基色已达标，保持本色不追加视觉变化）。
  */
 function resolveBadgeColor(color: string): { bg: string; on: string; outline: string } {
+  /* 实底 bg：success/warning 基色对白字 3.18-3.29 不足 4.5（axe 比值法）——
+     与 button 实底同配方掺 text-primary 压深（dark 掺 text-primary 自动变亮 + on-* 深字达标）；
+     outline 描边/文字档走 -text token，不变 */
   const semantic: Record<string, [string, string, string?]> = {
     primary: ['var(--oas-color-primary)', 'var(--oas-color-text-on-primary)'],
-    success: ['var(--oas-color-success)', 'var(--oas-color-text-on-success)', 'var(--oas-color-success-text)'],
-    warning: ['var(--oas-color-warning)', 'var(--oas-color-text-on-warning)', 'var(--oas-color-warning-text)'],
+    success: [
+      'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))',
+      'var(--oas-color-text-on-success)',
+      'var(--oas-color-success-text)',
+    ],
+    warning: [
+      'color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))',
+      'var(--oas-color-text-on-warning)',
+      'var(--oas-color-warning-text)',
+    ],
     danger: ['var(--oas-color-danger)', 'var(--oas-color-text-on-danger)'],
   }
   const s = semantic[color]
@@ -446,14 +457,16 @@ const STYLE = `
 }
 .ribbon.color-success {
   color: var(--oas-color-success);
-  background-color: var(--oas-color-success);
+  /* 实底掺 text-primary 压深：success/warning 基色对白字 3.18-3.29 不足 4.5（axe 比值法）；
+     color（折叠角 currentColor 阴影源）保持基色不变 */
+  background-color: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary));
 }
 .ribbon.color-success .ribbon-text {
   color: var(--oas-color-text-on-success);
 }
 .ribbon.color-warning {
   color: var(--oas-color-warning);
-  background-color: var(--oas-color-warning);
+  background-color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
 }
 .ribbon.color-warning .ribbon-text {
   color: var(--oas-color-text-on-warning);

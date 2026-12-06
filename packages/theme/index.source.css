@@ -21,7 +21,9 @@
   --oas-color-text-on-warning: #ffffff;
   --oas-color-text-on-danger: #ffffff;
   --oas-color-text-primary: #18181b;
-  --oas-color-text-secondary: #71717a;
+  /* #71717a → #6e6e77：on bg-hover #f4f4f5 与 warning tint #fbf1e6 等 tint 底差 0.1 不到 4.5
+     （axe 比值法存量清偿），保 hue 向黑微调 2.4%，全 tint 底 ≥4.5 */
+  --oas-color-text-secondary: #6e6e77;
   /* 次级文字安全档（弱化背景专用）：secondary 混主文字色加深——secondary on bg-hover 仅 4.39
      不达 WCAG AA 4.5（本档实测 5.15）；dark/高对比下 secondary 原值已达标（保持引用）。
      适用：弱化底色（bg-hover/禁用行/空态占位）上的次级文字——普通底色仍用 secondary。 */
@@ -60,9 +62,9 @@
 
   /* 预设 -text：文字/实底安全档。派生规则与阈值见 docs/ui-spec.md §1.2；
      复算 / 合规审计：node scripts/theme/derive-presets.mjs（守卫见 ui/src/style-conventions.test.ts） */
-  --oas-preset-magenta-text: #cc2983;
-  --oas-preset-red-text: #da1e28;
-  --oas-preset-volcano-text: #c64216;
+  --oas-preset-magenta-text: #c4277e;
+  --oas-preset-red-text: #cf1d26;
+  --oas-preset-volcano-text: #c14015;
   --oas-preset-orange-text: #a55c0f;
   /* gold 深金棕档：与 orange-text 色距 12.4（ΔE_OK），保持金棕色相（漂移 6.4°） */
   --oas-preset-gold-text: #6a4c00;
@@ -70,16 +72,18 @@
   /* green 深绿档：与 lime-text 同族，双底达标下沿 L 轴压深拉开色距（原 #357f11 仅 3.9） */
   --oas-preset-green-text: #256800;
   --oas-preset-cyan-text: #0c7c7c;
-  --oas-preset-blue-text: #146ae3;
-  /* geekblue 深蓝档：与 blue-text 拉开色距（原 #2f54eb 仅 5.1） */
-  --oas-preset-geekblue-text: #2544db;
+  --oas-preset-blue-text: #0065e4;
+  /* geekblue 深蓝档：与 blue-text 拉开色距（原 #2f54eb 仅 5.1；blue 为 tint 底 axe 4.5 压深后 7.7<8，双值联动退让 8.5） */
+  --oas-preset-geekblue-text: #223fd6;
   --oas-preset-purple-text: #722ed1;
 
-  /* 语义色 -text：文字承载面达标档（与预设同一规则：目标底 ≥65 / bg-elevated ≥60 / 锁色相；
-     规则与守卫见 docs/ui-spec.md §1.2、packages/theme/oklab.ts；填充面用本色） */
-  --oas-color-success-text: #11813a;
-  --oas-color-warning-text: #a75c05;
-  --oas-color-danger-text: #d82525;
+  /* 语义色 -text：文字/描边安全档（徽章 tint 底文字、预警实底文字、预设同档：色相不动、亮度精算微调，
+     tint 最差底 ≥4.5（axe 比值法），精算口径见 docs/ui-spec.md §1.2、packages/theme/oklab.ts）
+     —— success on tag/alert tint #e3f4e9/#e8f6ed、warning on tag/log/alert tint #faefe1/#f8e7d2/#fbf1e6、
+        danger on tag/alert tint #fbe5e5/#fce9e9 */
+  --oas-color-success-text: #117e39;
+  --oas-color-warning-text: #9f5705;
+  --oas-color-danger-text: #cd2323;
   --oas-color-info-text: #0e7490;
 
   /* 语义色 -soft：弱化语义底（danger 12% 透明混合，叠于任意底色上自适应）。

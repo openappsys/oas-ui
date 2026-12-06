@@ -88,11 +88,15 @@ const STYLE = `
 }
 .box[data-type='success'] {
   --alert-type: var(--oas-color-success);
+  /* 实底档：success/warning 基色对白字 3.2-3.3 不足 4.5（axe 比值法）——
+     与 button 实底同配方掺 text-primary 压深（dark 掺 text-primary 自动变亮 + 深字达标） */
+  --alert-type-solid: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary));
   --alert-text: var(--oas-color-success-text);
   --alert-on: var(--oas-color-text-on-success);
 }
 .box[data-type='warning'] {
   --alert-type: var(--oas-color-warning);
+  --alert-type-solid: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
   --alert-text: var(--oas-color-warning-text);
   --alert-on: var(--oas-color-text-on-warning);
 }
@@ -103,7 +107,7 @@ const STYLE = `
 }
 /* P4 变体：tint（默认=现状，type 色浅底+描边）/ filled（type 色实心+对底文字）/ outlined（透明底+type 色描边） */
 .box[data-variant='filled'] {
-  background: var(--alert-type);
+  background: var(--alert-type-solid, var(--alert-type));
   border-color: transparent;
   color: var(--alert-on);
   --alert-accent: var(--alert-on);
@@ -240,7 +244,9 @@ const STYLE = `
   font-family: inherit;
   font-size: var(--oas-font-size-sm);
   line-height: inherit;
-  color: var(--alert-type);
+  /* 文字安全档而非 accent 原色：primary 原色压 tint 底 3.97 不足 4.5（axe 比值法），
+     -text 档本就是「语义色做文字」的达标通道（filled 变体仍由下方 on 色规则覆盖） */
+  color: var(--alert-text);
   cursor: pointer;
   border-radius: var(--oas-radius-sm);
 }

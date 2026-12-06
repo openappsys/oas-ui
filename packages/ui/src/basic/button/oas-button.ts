@@ -245,13 +245,13 @@ button.success:hover {
   filter: brightness(0.94);
 }
 button.warning {
-  background: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
-  border-color: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
+  background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
+  border-color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
   color: var(--oas-color-text-on-warning);
 }
 a[part='button'].warning {
-  background: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
-  border-color: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
+  background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
+  border-color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
   color: var(--oas-color-text-on-warning);
 }
 button.warning:hover {
@@ -423,13 +423,13 @@ button.ghost.success:hover {
 }
 button.ghost.warning {
   background: transparent;
-  border-color: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
-  color: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
+  border-color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
+  color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
 }
 a[part='button'].ghost.warning {
   background: transparent;
-  border-color: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
-  color: color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary));
+  border-color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
+  color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
 }
 button.ghost.warning:hover {
   background: color-mix(in srgb, var(--oas-color-warning) 10%, transparent);
@@ -476,7 +476,7 @@ a[part='button'].success {
 }
 button.warning,
 a[part='button'].warning {
-  --btn-color: var(--oas-button-color, color-mix(in srgb, var(--oas-color-warning) 80%, var(--oas-color-text-primary)));
+  --btn-color: var(--oas-button-color, color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary)));
 }
 button.danger,
 a[part='button'].danger {
@@ -737,26 +737,27 @@ button.loading-with-text .spinner {
   display: block;
 }
 /* 实底形态副文本：次要色在实底上对比度不达标（a11y 门禁实抓 #71717a on #0b6cff）——
-   改用各形态 on 色的淡化档（92% 混合，保持「副文本弱一级」的视觉层级且对比达标） */
+   直接用各形态 on 色纯档：带透明的淡化档（92%/96% 混 transparent）经 axe 合成后比值
+   4.08/4.31 双踩线，alpha 混合在实底上永远差一截；副文本的弱化层级由字号档（xs）承担 */
 button.primary [part='description'],
 a[part='button'].primary [part='description'] {
-  color: color-mix(in srgb, var(--oas-color-text-on-primary) 92%, transparent);
+  color: var(--oas-color-text-on-primary);
 }
 button.success [part='description'],
 a[part='button'].success [part='description'] {
-  color: color-mix(in srgb, var(--oas-color-text-on-success) 92%, transparent);
+  color: var(--oas-color-text-on-success);
 }
 button.warning [part='description'],
 a[part='button'].warning [part='description'] {
-  color: color-mix(in srgb, var(--oas-color-text-on-warning) 92%, transparent);
+  color: var(--oas-color-text-on-warning);
 }
 button.danger [part='description'],
 a[part='button'].danger [part='description'] {
-  color: color-mix(in srgb, var(--oas-color-text-on-danger) 92%, transparent);
+  color: var(--oas-color-text-on-danger);
 }
 button.has-color:where(:not(.filled):not(.outlined):not(.dashed):not(.text):not(.link)) [part='description'],
 a[part='button'].has-color:where(:not(.filled):not(.outlined):not(.dashed):not(.text):not(.link)) [part='description'] {
-  color: color-mix(in srgb, var(--oas-button-on-color, var(--oas-color-text-on-primary)) 92%, transparent);
+  color: var(--oas-button-on-color, var(--oas-color-text-on-primary));
 }
 :host([data-compound]) [part='description'][hidden] {
   display: none;

@@ -964,8 +964,12 @@ test('a11y 基线不变量自检：篡改 totals 必须被判红（checker 反�
     '抬高 totals.below60 必须产生 below60 不一致',
   ).toBe(true)
   // ② 删除一个有计数的页（模拟残留清理后忘了同步 totals）→ 求和变小必须被发现
-  const withCount = Object.entries(baseline.pages).find(([, c]) => (c.ratio ?? 0) > 0)
-  expect(withCount![0], '基线里应存在 ratio>0 的页（否则本反证选样失效）').toBe('affix.html')
+  //    选样不能锁定 ratio>0：存量清零后全站 ratio=0 是达标态，改选任一非零计数字段（exempt 优先），
+  //    全零页删除后求和不变、无法触发不一致，不构成有效选样
+  const withCount = Object.entries(baseline.pages).find(
+    ([, c]) => (c.ratio ?? 0) > 0 || (c.exempt ?? 0) > 0 || (c.below30 ?? 0) > 0,
+  )
+  expect(withCount, '基线里应存在非零计数页（否则本反证选样失效）').toBeTruthy()
   const removed: Record<string, BaselineCounts> = { ...baseline.pages }
   delete removed[withCount![0]!]
   const m2 = totalsMismatch({ totals: baseline.totals, pages: removed })

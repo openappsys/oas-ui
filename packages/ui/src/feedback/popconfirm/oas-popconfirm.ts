@@ -187,15 +187,17 @@ const STYLE = `
   border-color: var(--oas-color-primary-hover);
   background: var(--oas-color-primary-hover);
 }
-/* theme 色阶联动：warning/danger 时确定按钮转对应语义色（token 含 dark 变体） */
+/* theme 色阶联动：warning/danger 时确定按钮转对应语义色（token 含 dark 变体）。
+   warning 基色对白字 3.18 不足 4.5（axe 比值法）——实底掺 text-primary 压深（与 button 实底同配方），
+   hover 再压深一档保持「hover 加深」层级 */
 .btn[part='ok'][data-tone='warning'] {
   border-color: var(--oas-color-warning);
-  background: var(--oas-color-warning);
+  background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
   color: var(--oas-color-text-on-warning);
 }
 .btn[part='ok'][data-tone='warning']:hover:not([disabled]) {
-  border-color: color-mix(in srgb, var(--oas-color-warning) 85%, var(--oas-color-text-primary));
-  background: color-mix(in srgb, var(--oas-color-warning) 85%, var(--oas-color-text-primary));
+  border-color: color-mix(in srgb, var(--oas-color-warning) 74%, var(--oas-color-text-primary));
+  background: color-mix(in srgb, var(--oas-color-warning) 74%, var(--oas-color-text-primary));
 }
 .btn[part='ok'][data-tone='danger'] {
   border-color: var(--oas-color-danger);

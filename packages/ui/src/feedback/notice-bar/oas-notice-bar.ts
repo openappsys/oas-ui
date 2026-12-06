@@ -185,11 +185,15 @@ const STYLE = `
 }
 .bar[data-type='success'] {
   --nb-accent: var(--oas-color-success);
+  /* solid 实底档：success/warning 基色对白字 3.18-3.29 不足 4.5（axe 比值法）——
+     与 button 实底同配方掺 text-primary 压深（dark 掺 text-primary 自动变亮 + 深字达标） */
+  --nb-accent-solid: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary));
   --nb-text: var(--oas-color-success-text);
   --nb-on: var(--oas-color-text-on-success);
 }
 .bar[data-type='warning'] {
   --nb-accent: var(--oas-color-warning);
+  --nb-accent-solid: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
   --nb-text: var(--oas-color-warning-text);
   --nb-on: var(--oas-color-text-on-warning);
 }
@@ -201,7 +205,7 @@ const STYLE = `
 /* solid 实心变体：语义色实心底 + on-color 反白（四档 type 各自取 on token，暗色自适应）；
    图标/action/关闭钮在实心底统一走 on 色，关闭钮 hover 用 on 色薄雾替代浅底 hover token */
 .bar[data-variant='solid'] {
-  background: var(--nb-accent);
+  background: var(--nb-accent-solid, var(--nb-accent));
   color: var(--nb-on);
 }
 .bar[data-variant='solid'] .icon {

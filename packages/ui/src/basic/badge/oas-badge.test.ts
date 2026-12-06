@@ -258,14 +258,18 @@ describe('OASBadge 颜色全模式', () => {
   it('color 语义色应用于 count 徽标（token + on-color 变量）', () => {
     const el = mount({ value: '5', color: 'success' })
     const b = badge(el)!
-    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe('var(--oas-color-success)')
+    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe(
+      'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))',
+    )
     expect(b.style.getPropertyValue('--oas-badge-on-color')).toBe('var(--oas-color-text-on-success)')
   })
 
   it('color 语义色应用于 dot 徽标', () => {
     const el = mount({ dot: '', color: 'warning' })
     const b = badge(el)!
-    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe('var(--oas-color-warning)')
+    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe(
+      'color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))',
+    )
     expect(b.style.getPropertyValue('--oas-badge-on-color')).toBe('var(--oas-color-text-on-warning)')
   })
 
@@ -323,7 +327,9 @@ describe('OASBadge 颜色全模式', () => {
     el.setAttribute('color', 'success')
     expect(r.classList.contains('color-success')).toBe(true)
     expect(r.classList.contains('color-danger')).toBe(false)
-    expect(r.style.getPropertyValue('--oas-badge-bg')).toBe('var(--oas-color-success)')
+    expect(r.style.getPropertyValue('--oas-badge-bg')).toBe(
+      'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))',
+    )
   })
 })
 
@@ -1550,7 +1556,9 @@ describe('OASBadge variant outline 描边形态', () => {
     const el = mount({ value: '5', variant: 'outline', color: 'success' })
     const b = badge(el)!
     expect(b.style.getPropertyValue('--oas-badge-outline')).toBe('var(--oas-color-success-text)')
-    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe('var(--oas-color-success)')
+    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe(
+      'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))',
+    )
     el.setAttribute('color', 'warning')
     expect(b.style.getPropertyValue('--oas-badge-outline')).toBe('var(--oas-color-warning-text)')
   })
@@ -1560,7 +1568,9 @@ describe('OASBadge variant outline 描边形态', () => {
     const b = badge(el)!
     expect(b.classList.contains('variant-outline')).toBe(true)
     expect(b.classList.contains('dot')).toBe(true)
-    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe('var(--oas-color-success)')
+    expect(b.style.getPropertyValue('--oas-badge-bg')).toBe(
+      'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))',
+    )
   })
 })
 
