@@ -285,14 +285,18 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
 
 <style>
   .demo-grid-box {
-    /* min-height + auto：长标签（span 6 offset 6 pull 6…）折行时不溢出、上下有呼吸 */
+    /* height:100%：随栅格项（默认 align-items:stretch）拉满行高，同行折行盒与短盒底边齐；
+       align="start/center/baseline" 等非 stretch 场景栅格项塌回内容高，行为不变。
+       min-height 40px 兜底无显式高度的普通块 */
     min-height: 40px;
-    height: auto;
+    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0 12px;
     overflow-wrap: anywhere;
+    /* 长标签折行时均衡两行长度，避免「拉回本行 / 首」类单字尾行 */
+    text-wrap: balance;
     background: var(--oas-color-bg-hover);
     border-radius: var(--oas-radius-md);
     font-size: var(--oas-font-size-md);
@@ -348,7 +352,7 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
   }
   .demo-grid-box.short {
     height: 28px;
-    /* 覆盖基类的 min-height:40px——矮块设计意图保持 28px（基类 height 已 auto） */
+    /* 显式高度覆盖基类 min-height:40px——矮块设计意图保持 28px（基类 height:100% 同被覆盖） */
     min-height: 28px;
   }
   .demo-grid-box.tall {

@@ -285,14 +285,19 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
 
 <style>
   .demo-grid-box {
-    /* min-height + auto: long labels (span 6 offset 6 pull 6…) wrap without overflow and keep breathing room */
+    /* height:100%: stretch with the grid item (default align-items:stretch) to fill the row height,
+       so a wrapped tall box and short siblings in the same row share a bottom edge;
+       non-stretch scenes (align="start/center/baseline") collapse back to content height, unchanged.
+       min-height 40px floors plain boxes without explicit heights */
     min-height: 40px;
-    height: auto;
+    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0 12px;
     overflow-wrap: anywhere;
+    /* Balances line lengths on wrap, avoiding single-character orphan tails like “pull 6 / (pull to row start)” */
+    text-wrap: balance;
     background: var(--oas-color-bg-hover);
     border-radius: var(--oas-radius-md);
     font-size: var(--oas-font-size-md);
@@ -348,7 +353,7 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
   }
   .demo-grid-box.short {
     height: 28px;
-    /* Overrides the base min-height:40px — keeps the short-block intent at 28px (base height is auto) */
+    /* Explicit height overrides the base min-height:40px — keeps the short-block intent at 28px (base height:100% is overridden too) */
     min-height: 28px;
   }
   .demo-grid-box.tall {
