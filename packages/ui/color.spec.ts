@@ -83,9 +83,10 @@ test('tag 预设色：color 预设名解析到 --oas-preset-* token（filled/sol
       purpleSolid: pick('purple', 'solid'),
     }
   })
-  // 预设 token（light）：magenta #eb2f96 / red-text #da1e28 / purple-text #722ed1
+  // 预设 token（light）：magenta #eb2f96 / red-text #cf1d26 / purple-text #722ed1
+  // （red-text 旧 #da1e28 → #cf1d26：a11y 比值法清零批 tint 最差底精算压深，保 hue 亮度微调）
   expect(r.magentaFilled.bg, 'magenta 浅底（12% tint）').toContain('0.12')
-  expect(r.redSolid.bg, 'red 实心 = 预设文字安全档 token 值').toBe('rgb(218, 30, 40)')
+  expect(r.redSolid.bg, 'red 实心 = 预设文字安全档 token 值').toBe('rgb(207, 29, 38)')
   expect(r.purpleSolid.bg, 'purple 实心 = 预设 token 值').toBe('rgb(114, 46, 209)')
 })
 

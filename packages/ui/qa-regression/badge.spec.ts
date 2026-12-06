@@ -55,9 +55,21 @@ test('badge ribbon：缎带可见、折叠角生效、语义色与 placement 渲
   expect(r.start!.placementStart).toBe(true)
   expect(r.start!.hidden).toBe(false)
   expect(r.start!.placementStart).toBe(true)
-  // color=success：语义色生效（非 danger）
-  expect(r.success!.bg).toBe('rgb(22, 163, 74)')
-  expect(r.success!.bg).toBe('rgb(22, 163, 74)')
+  // color=success：语义色生效（非 danger）。success 实底已由本色 rgb(22,163,74) 改为
+  // mix(success 80%, text-primary) 掺深（a11y 比值法清零批：本色白字 3.29 不达 4.5），
+  // computed 序列化为 color(srgb …)（0-1 浮点）——按 goods-action 同款解析到 255 通道
+  // 容差比较（±1），浮点精度位跨引擎（Firefox/WebKit）可能不同，不锁精确串
+  const parse255 = (v: string): [number, number, number] => {
+    const nums = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0]
+    if (v.startsWith('color(')) return [nums[0]! * 255, nums[1]! * 255, nums[2]! * 255]
+    return [nums[0]!, nums[1]!, nums[2]!]
+  }
+  const closeTo = (a: [number, number, number], b: [number, number, number]) =>
+    a.every((v, i) => Math.abs(v - b[i]!) <= 1)
+  expect(
+    closeTo(parse255(r.success!.bg), [22, 135, 65]),
+    `success 缎带实底 = mix(success 80%, text-primary) ≈ rgb(22,135,65)，实收 ${r.success!.bg}`,
+  ).toBe(true)
   // count 数字徽标与 ribbon 并存正常
   expect(r.count).toBe('5')
 })
