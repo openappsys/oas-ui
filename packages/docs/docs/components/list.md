@@ -663,8 +663,9 @@ onMounted(() => {
   if (wall) {
     const cards = [
       { title: '数据看板', desc: '12 个图表', color: 'var(--oas-color-primary)' },
-      { title: '消息中心', desc: '3 条未读', color: 'var(--oas-color-success)' },
-      { title: '发布管道', desc: 'v2.4.0 进行中', color: 'var(--oas-color-warning)' },
+      /* success/warning 基色对白字 3.18-3.29 不足 4.5（axe 比值法）：实底与 button 同配方掺 text-primary 压深 */
+      { title: '消息中心', desc: '3 条未读', color: 'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))' },
+      { title: '发布管道', desc: 'v2.4.0 进行中', color: 'color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))' },
     ]
     wall.innerHTML = cards
       .map(

@@ -95,7 +95,8 @@ const STYLE = `
 }
 .node[aria-selected='true'] {
   background: color-mix(in srgb, var(--oas-color-primary) 10%, var(--oas-color-bg));
-  color: var(--oas-color-primary);
+  /* 文字安全档：primary 原色压 tint 底 3.97 不足 4.5（axe 比值法） */
+  color: var(--oas-color-primary-text);
   font-weight: 600;
 }
 .node:focus-visible {

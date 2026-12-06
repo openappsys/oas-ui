@@ -146,7 +146,9 @@ button.icon-only {
   border-color: var(--oas-color-border);
   color: var(--oas-color-text-disabled);
 }
-/* ---- status 校验态：success / warning / error（宿主自设 aria-invalid 等效 error，置于最后统一胜出） ---- */
+/* ---- status 校验态：success / warning / error（宿主自设 aria-invalid 等效 error，置于最后统一胜出） ----
+   pressed 实底：success/warning 基色对白字 3.18-3.29 不足 4.5（axe 比值法）——
+   与 button 实底同配方掺 text-primary 压深（dark 掺 text-primary 自动变亮 + on-* 深字达标） */
 :host([data-status='success']) button {
   border-color: var(--oas-color-success);
 }
@@ -154,7 +156,7 @@ button.icon-only {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--oas-color-success) 30%, transparent);
 }
 :host([data-status='success']) button[aria-pressed='true'] {
-  background: var(--oas-color-success);
+  background: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary));
   border-color: var(--oas-color-success);
   color: var(--oas-color-text-on-success);
 }
@@ -165,7 +167,7 @@ button.icon-only {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--oas-color-warning) 30%, transparent);
 }
 :host([data-status='warning']) button[aria-pressed='true'] {
-  background: var(--oas-color-warning);
+  background: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
   border-color: var(--oas-color-warning);
   color: var(--oas-color-text-on-warning);
 }

@@ -40,13 +40,15 @@ const STYLE = `
   display: none;
 }
 /* 状态色统一走 --oas-progress-color（host 层定义，bar/环/分段/缓冲/图标全继承）；
-   color 属性注入 host 内联变量，具体度更高，优先于状态规则 */
+   color 属性注入 host 内联变量，具体度更高，优先于状态规则。
+   success/warning 基色做 text-inside 实底时对白字 3.18-3.29 不足 4.5（axe 比值法）——
+   与 button 实底同配方掺 text-primary 压深（danger 基色已达标保持本色） */
 :host([data-status='success']),
 :host(.done) {
-  --oas-progress-color: var(--oas-color-success);
+  --oas-progress-color: color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary));
 }
 :host([data-status='warning']) {
-  --oas-progress-color: var(--oas-color-warning);
+  --oas-progress-color: color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary));
 }
 :host([data-status='error']) {
   --oas-progress-color: var(--oas-color-danger);

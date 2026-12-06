@@ -595,7 +595,8 @@ pre.code {
   padding: 0;
   font-family: inherit;
   font-size: inherit;
-  color: var(--oas-color-primary);
+  /* 文字安全档：primary 原色压 bg-hover 底 4.15 不足 4.5（axe 比值法） */
+  color: var(--oas-color-primary-text);
   cursor: pointer;
 }
 .more-btn:hover {

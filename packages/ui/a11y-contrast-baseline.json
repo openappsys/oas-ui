@@ -1,15 +1,15 @@
 {
   "note": "感知对比度 ratchet 基线（只许降不许升）：逐页记录 <30/<45/<60 档节点数、axe 比值违规数、禁用态豁免数（exempt）与无法评分数（skipped，非纯色 fg/bg，双环境 {local, ci}：CI 取 ci 侧、本地取 local 侧）。scannedPages 是本次生成时的扫描页快照，pages ∪ zeroPages 必须恰好覆盖它（zeroPages = 两项全零的页）；当前 docs 新增页按零基线参与门禁，删页/改名须重生成。更新方式见 a11y.spec.ts 顶部说明。",
   "totals": {
-    "sampled": 118208,
+    "sampled": 118562,
     "below30": 0,
     "below45": 0,
     "below60": 0,
-    "ratio": 576,
-    "exempt": 1362,
+    "ratio": 0,
+    "exempt": 1342,
     "skipped": {
-      "local": 7962,
-      "ci": 8440
+      "local": 7996,
+      "ci": 8480
     }
   },
   "topPairs": [],
@@ -36,22 +36,11 @@
         "ci": 3
       }
     },
-    "affix.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "alert.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 26,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 10,
@@ -73,7 +62,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 23,
@@ -87,48 +76,15 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 23,
+        "local": 22,
         "ci": 26
-      }
-    },
-    "app-bar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "app.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "aspect-ratio.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 15,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "back-top.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 6,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -150,7 +106,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 30,
@@ -172,7 +128,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 40,
@@ -234,17 +190,6 @@
         "ci": 3
       }
     },
-    "button.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "calendar.html": {
       "below30": 0,
       "below45": 0,
@@ -271,7 +216,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -293,7 +238,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -337,7 +282,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 38,
@@ -355,22 +300,11 @@
         "ci": 38
       }
     },
-    "category.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "chart.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 154,
@@ -392,7 +326,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 1,
       "skipped": {
         "local": 2,
@@ -432,17 +366,6 @@
         "ci": 1
       }
     },
-    "code.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "color-picker.html": {
       "below30": 0,
       "below45": 0,
@@ -469,7 +392,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 22,
@@ -597,17 +520,6 @@
         "ci": 0
       }
     },
-    "descriptions.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "diff-viewer.html": {
       "below30": 0,
       "below45": 0,
@@ -678,7 +590,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -740,17 +652,6 @@
         "ci": 20
       }
     },
-    "empty.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "equation.html": {
       "below30": 0,
       "below45": 0,
@@ -793,17 +694,6 @@
       "skipped": {
         "local": 2,
         "ci": 2
-      }
-    },
-    "flex.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 4,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "float-button.html": {
@@ -894,17 +784,6 @@
         "ci": 19
       }
     },
-    "goods-list.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "gradient-text.html": {
       "below30": 0,
       "below45": 0,
@@ -931,11 +810,22 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 18,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 0,
-        "ci": 0
+        "local": 8,
+        "ci": 8
+      }
+    },
+    "grid.html::dark": {
+      "below30": 0,
+      "below45": 0,
+      "below60": 0,
+      "ratio": 0,
+      "exempt": 0,
+      "skipped": {
+        "local": 8,
+        "ci": 8
       }
     },
     "image-picker.html": {
@@ -960,22 +850,11 @@
         "ci": 4
       }
     },
-    "image.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 16,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "input.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 4,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -1019,7 +898,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 3,
@@ -1063,7 +942,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -1151,7 +1030,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 15,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 4,
@@ -1173,7 +1052,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 6,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 179,
@@ -1195,7 +1074,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 12,
@@ -1305,7 +1184,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 4,
@@ -1327,7 +1206,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -1367,39 +1246,6 @@
         "ci": 2
       }
     },
-    "notice-bar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "notification.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "page-header.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "pagination.html": {
       "below30": 0,
       "below45": 0,
@@ -1422,33 +1268,11 @@
         "ci": 2
       }
     },
-    "pin-input.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "popconfirm.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "popover.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 4,
@@ -1470,7 +1294,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 18,
@@ -1508,17 +1332,6 @@
       "skipped": {
         "local": 9,
         "ci": 9
-      }
-    },
-    "qrcode.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "questionnaire.html": {
@@ -1609,17 +1422,6 @@
         "ci": 2
       }
     },
-    "scanner.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "scheduler.html": {
       "below30": 0,
       "below45": 0,
@@ -1690,7 +1492,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 70,
@@ -1712,7 +1514,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 8,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 7,
@@ -1800,7 +1602,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -1840,17 +1642,6 @@
         "ci": 4
       }
     },
-    "statusbar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "stepper.html": {
       "below30": 0,
       "below45": 0,
@@ -1877,8 +1668,8 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 12,
-      "exempt": 5,
+      "ratio": 0,
+      "exempt": 0,
       "skipped": {
         "local": 81,
         "ci": 81
@@ -1889,7 +1680,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 5,
+      "exempt": 0,
       "skipped": {
         "local": 81,
         "ci": 81
@@ -1946,8 +1737,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 29,
-        "ci": 29
+        "local": 30,
+        "ci": 30
       }
     },
     "table.html::dark": {
@@ -1957,15 +1748,15 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 29,
-        "ci": 29
+        "local": 30,
+        "ci": 30
       }
     },
     "tabs.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 75,
@@ -1987,7 +1778,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 31,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -2053,7 +1844,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -2069,17 +1860,6 @@
       "skipped": {
         "local": 1,
         "ci": 1
-      }
-    },
-    "toggle-button.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "tool-call.html": {
@@ -2102,17 +1882,6 @@
       "skipped": {
         "local": 5,
         "ci": 5
-      }
-    },
-    "tooltip.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "tour.html": {
@@ -2141,7 +1910,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 48,
+      "ratio": 0,
       "exempt": 4,
       "skipped": {
         "local": 24,
@@ -2207,7 +1976,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 2,
       "skipped": {
         "local": 2,
@@ -2313,22 +2082,11 @@
         "ci": 5
       }
     },
-    "en/affix.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/alert.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 27,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 10,
@@ -2350,7 +2108,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 27,
@@ -2364,48 +2122,15 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 27,
+        "local": 26,
         "ci": 30
-      }
-    },
-    "en/app-bar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/app.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/aspect-ratio.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 15,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/back-top.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 6,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -2427,7 +2152,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 35,
@@ -2449,7 +2174,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 40,
@@ -2511,17 +2236,6 @@
         "ci": 3
       }
     },
-    "en/button.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/calendar.html": {
       "below30": 0,
       "below45": 0,
@@ -2548,7 +2262,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -2570,7 +2284,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -2614,7 +2328,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 38,
@@ -2632,22 +2346,11 @@
         "ci": 38
       }
     },
-    "en/category.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/chart.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 154,
@@ -2669,7 +2372,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 1,
       "skipped": {
         "local": 1,
@@ -2709,17 +2412,6 @@
         "ci": 1
       }
     },
-    "en/code.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/color-picker.html": {
       "below30": 0,
       "below45": 0,
@@ -2746,7 +2438,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 23,
@@ -2878,7 +2570,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -2966,7 +2658,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -3028,17 +2720,6 @@
         "ci": 20
       }
     },
-    "en/empty.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/equation.html": {
       "below30": 0,
       "below45": 0,
@@ -3081,17 +2762,6 @@
       "skipped": {
         "local": 2,
         "ci": 2
-      }
-    },
-    "en/flex.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 4,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/float-button.html": {
@@ -3167,7 +2837,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 19,
+        "local": 17,
         "ci": 19
       }
     },
@@ -3178,19 +2848,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 19,
+        "local": 17,
         "ci": 19
-      }
-    },
-    "en/goods-list.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/gradient-text.html": {
@@ -3219,11 +2878,11 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 18,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 1,
-        "ci": 1
+        "local": 11,
+        "ci": 11
       }
     },
     "en/grid.html::dark": {
@@ -3233,8 +2892,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 1,
-        "ci": 1
+        "local": 11,
+        "ci": 11
       }
     },
     "en/image-picker.html": {
@@ -3257,17 +2916,6 @@
       "skipped": {
         "local": 4,
         "ci": 4
-      }
-    },
-    "en/image.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 16,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/input-number.html": {
@@ -3296,7 +2944,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 5,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -3340,7 +2988,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 3,
@@ -3384,7 +3032,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -3472,7 +3120,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 15,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 4,
@@ -3494,7 +3142,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 6,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 179,
@@ -3516,7 +3164,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 12,
@@ -3626,7 +3274,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 4,
@@ -3648,7 +3296,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 2,
@@ -3688,39 +3336,6 @@
         "ci": 6
       }
     },
-    "en/notice-bar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/notification.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/page-header.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/pagination.html": {
       "below30": 0,
       "below45": 0,
@@ -3743,33 +3358,11 @@
         "ci": 3
       }
     },
-    "en/pin-input.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/popconfirm.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 2,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/popover.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 4,
@@ -3791,7 +3384,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 18,
@@ -3829,17 +3422,6 @@
       "skipped": {
         "local": 9,
         "ci": 9
-      }
-    },
-    "en/qrcode.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/questionnaire.html": {
@@ -3930,17 +3512,6 @@
         "ci": 1
       }
     },
-    "en/scanner.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 3,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/scheduler.html": {
       "below30": 0,
       "below45": 0,
@@ -4011,7 +3582,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 2,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 70,
@@ -4033,7 +3604,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 8,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 7,
@@ -4121,7 +3692,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 3,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -4183,17 +3754,6 @@
         "ci": 1
       }
     },
-    "en/statusbar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/stepper.html": {
       "below30": 0,
       "below45": 0,
@@ -4220,8 +3780,8 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 12,
-      "exempt": 5,
+      "ratio": 0,
+      "exempt": 0,
       "skipped": {
         "local": 78,
         "ci": 78
@@ -4232,7 +3792,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 5,
+      "exempt": 0,
       "skipped": {
         "local": 78,
         "ci": 78
@@ -4289,8 +3849,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 18,
-        "ci": 18
+        "local": 19,
+        "ci": 19
       }
     },
     "en/table.html::dark": {
@@ -4300,15 +3860,15 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 18,
-        "ci": 18
+        "local": 19,
+        "ci": 19
       }
     },
     "en/tabs.html": {
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 76,
@@ -4330,7 +3890,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 31,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -4396,7 +3956,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 0,
       "skipped": {
         "local": 1,
@@ -4412,17 +3972,6 @@
       "skipped": {
         "local": 1,
         "ci": 1
-      }
-    },
-    "en/toggle-button.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/tool-call.html": {
@@ -4445,17 +3994,6 @@
       "skipped": {
         "local": 5,
         "ci": 5
-      }
-    },
-    "en/tooltip.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 1,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/tour.html": {
@@ -4484,7 +4022,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 48,
+      "ratio": 0,
       "exempt": 4,
       "skipped": {
         "local": 24,
@@ -4550,7 +4088,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 1,
+      "ratio": 0,
       "exempt": 2,
       "skipped": {
         "local": 3,
@@ -4836,7 +4374,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 4,
+      "ratio": 0,
       "exempt": 11,
       "skipped": {
         "local": 39,
@@ -4940,17 +4478,6 @@
       "skipped": {
         "local": 31,
         "ci": 44
-      }
-    },
-    "guide/tokens.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 5,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "guide/windowed-data.html": {
@@ -5199,7 +4726,7 @@
       "below30": 0,
       "below45": 0,
       "below60": 0,
-      "ratio": 4,
+      "ratio": 0,
       "exempt": 11,
       "skipped": {
         "local": 40,
@@ -5327,17 +4854,6 @@
         "ci": 46
       }
     },
-    "en/tokens.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 5,
-      "exempt": 0,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/windowed-data.html": {
       "below30": 0,
       "below45": 0,
@@ -5363,6 +4879,10 @@
   },
   "zeroPages": [
     "address.html",
+    "affix.html",
+    "app-bar.html",
+    "app.html",
+    "aspect-ratio.html",
     "attachment.html",
     "auto-complete.html",
     "avatar.html",
@@ -5371,7 +4891,10 @@
     "bottom-navigation.html",
     "bottom-sheet.html",
     "bubble.html",
+    "button.html",
+    "category.html",
     "code-button.html",
+    "code.html",
     "collapse.html",
     "collapsible.html",
     "combobox.html",
@@ -5379,13 +4902,19 @@
     "countdown.html",
     "curtain.html",
     "date-picker.html",
+    "descriptions.html",
     "divider.html",
     "drag.html",
     "dynamic-input.html",
     "ellipsis.html",
+    "empty.html",
     "en/accessibility-statement.html",
     "en/accessibility.html",
     "en/address.html",
+    "en/affix.html",
+    "en/app-bar.html",
+    "en/app.html",
+    "en/aspect-ratio.html",
     "en/attachment.html",
     "en/auto-complete.html",
     "en/avatar.html",
@@ -5394,7 +4923,10 @@
     "en/bottom-navigation.html",
     "en/bottom-sheet.html",
     "en/bubble.html",
+    "en/button.html",
+    "en/category.html",
     "en/code-button.html",
+    "en/code.html",
     "en/collapse.html",
     "en/collapsible.html",
     "en/combobox.html",
@@ -5406,11 +4938,16 @@
     "en/drag.html",
     "en/dynamic-input.html",
     "en/ellipsis.html",
+    "en/empty.html",
+    "en/flex.html",
     "en/goods-action.html",
+    "en/goods-list.html",
     "en/highlight.html",
     "en/hover-card.html",
     "en/icon.html",
+    "en/ide.html",
     "en/image-cropper.html",
+    "en/image.html",
     "en/index-bar.html",
     "en/knob.html",
     "en/link.html",
@@ -5422,22 +4959,29 @@
     "en/mentions.html",
     "en/message-actions.html",
     "en/message-row.html",
+    "en/notice-bar.html",
+    "en/notification.html",
     "en/number-animation.html",
     "en/number-keyboard.html",
     "en/offline.html",
     "en/order-card.html",
     "en/order-list.html",
+    "en/page-header.html",
     "en/page-loading.html",
     "en/password-strength.html",
     "en/picker.html",
+    "en/pin-input.html",
+    "en/popconfirm.html",
     "en/price.html",
     "en/product-card.html",
     "en/prompt-input.html",
+    "en/qrcode.html",
     "en/rank.html",
     "en/relative-time.html",
     "en/resource.html",
     "en/result.html",
     "en/safe-area.html",
+    "en/scanner.html",
     "en/scenarios.html",
     "en/search-bar.html",
     "en/segmented.html",
@@ -5448,28 +4992,37 @@
     "en/speed-dial.html",
     "en/statistic.html",
     "en/status-bar.html",
+    "en/statusbar.html",
     "en/swatch.html",
     "en/switch.html",
     "en/textarea.html",
     "en/theme-editor.html",
     "en/time-picker.html",
     "en/time-select.html",
+    "en/toggle-button.html",
     "en/toggle-group.html",
+    "en/tokens.html",
     "en/toolbar.html",
+    "en/tooltip.html",
     "en/vision.html",
     "en/visually-hidden.html",
+    "flex.html",
     "goods-action.html",
+    "goods-list.html",
     "guide/accessibility-statement.html",
     "guide/accessibility.html",
     "guide/faq.html",
+    "guide/ide.html",
     "guide/resource-management.html",
     "guide/scenarios.html",
     "guide/skins.html",
+    "guide/tokens.html",
     "guide/vision.html",
     "highlight.html",
     "hover-card.html",
     "icon.html",
     "image-cropper.html",
+    "image.html",
     "index-bar.html",
     "input-number.html",
     "knob.html",
@@ -5482,22 +5035,29 @@
     "mentions.html",
     "message-actions.html",
     "message-row.html",
+    "notice-bar.html",
+    "notification.html",
     "number-animation.html",
     "number-keyboard.html",
     "offline.html",
     "order-card.html",
     "order-list.html",
+    "page-header.html",
     "page-loading.html",
     "password-strength.html",
     "picker.html",
+    "pin-input.html",
+    "popconfirm.html",
     "price.html",
     "product-card.html",
     "prompt-input.html",
+    "qrcode.html",
     "rank.html",
     "relative-time.html",
     "resource.html",
     "result.html",
     "safe-area.html",
+    "scanner.html",
     "search-bar.html",
     "segmented.html",
     "share-sheet.html",
@@ -5507,14 +5067,17 @@
     "splitter.html",
     "statistic.html",
     "status-bar.html",
+    "statusbar.html",
     "swatch.html",
     "switch.html",
     "textarea.html",
     "theme-editor.html",
     "time-picker.html",
     "time-select.html",
+    "toggle-button.html",
     "toggle-group.html",
     "toolbar.html",
+    "tooltip.html",
     "visually-hidden.html"
   ],
   "scannedPages": [
@@ -5660,6 +5223,7 @@
     "en/highlight.html",
     "en/hover-card.html",
     "en/icon.html",
+    "en/ide.html",
     "en/image-cropper.html",
     "en/image-picker.html",
     "en/image.html",
@@ -5808,6 +5372,7 @@
     "guide/frameworks.html",
     "guide/getting-started.html",
     "guide/glass.html",
+    "guide/ide.html",
     "guide/navigation-patterns.html",
     "guide/product-detail.html",
     "guide/recipes.html",

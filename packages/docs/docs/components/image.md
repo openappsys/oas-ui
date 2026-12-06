@@ -231,7 +231,7 @@ el.addEventListener('oas-toolbar-render', (e) => {
     <div>
       <p class="image-cap">slot="error"</p>
       <oas-image class="fit-demo" src="https://invalid.example.com/slot-missing.png" alt="自定义失败插槽">
-        <template slot="error"><span style="color: var(--oas-color-danger)">自定义失败内容（可放图标/按钮）</span></template>
+        <template slot="error"><span style="color: var(--oas-color-danger-text)">自定义失败内容（可放图标/按钮）</span></template>
       </oas-image>
     </div>
   </div>

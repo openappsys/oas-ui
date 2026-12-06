@@ -75,11 +75,16 @@ button.item:focus-visible {
   color: var(--oas-statusbar-info-color, color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary)));
 }
 :host([data-status='warning']) .item {
-  background: var(--oas-statusbar-warning-bg, var(--oas-color-warning));
+  /* warning 基色对白字 3.18 不足 4.5（axe 比值法）——实底掺 text-primary 压深（与 button 实底同配方，
+     dark 掺 text-primary 自动变亮 + on-warning 深字达标）；宿主可用 --oas-statusbar-warning-bg 覆盖 */
+  background: var(
+    --oas-statusbar-warning-bg,
+    color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))
+  );
   color: var(--oas-color-text-on-warning);
 }
 :host([data-status='warning']) button.item:hover {
-  background: var(--oas-color-warning-hover, var(--oas-color-warning));
+  background: var(--oas-color-warning-hover, color-mix(in srgb, var(--oas-color-warning) 74%, var(--oas-color-text-primary)));
 }
 :host([data-status='error']) .item {
   background: var(--oas-statusbar-error-bg, var(--oas-color-danger));

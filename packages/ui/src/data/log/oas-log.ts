@@ -292,14 +292,22 @@ function perceptualScore(fg: [number, number, number], bg: [number, number, numb
   return Math.abs(raw > -0.1 ? 0 : raw + 0.027) * 100
 }
 
-/** 把任意 RGB 调整为在给定底色上感知对比度 ≥62 的可读色（保持色相，向黑/白混合） */
+/** 把任意 RGB 调整为在给定底色上感知对比度 ≥62 且 WCAG 比值 ≥minWcag 的可读色（保持色相，向黑/白混合） */
 function adjustForBackground(
   rgb: [number, number, number],
   background: [number, number, number],
+  minWcag = 0,
 ): [number, number, number] {
   const lightBg = luminanceRgb(background) > 0.5
   let out = [...rgb] as [number, number, number]
-  for (let i = 0; i < 40 && perceptualScore(out, background) < 62; i++) {
+  const wcagOk = (c: [number, number, number]): boolean => {
+    if (minWcag <= 0) return true
+    const ly = luminanceRgb(c)
+    const by = luminanceRgb(background)
+    const [hi, lo] = ly >= by ? [ly, by] : [by, ly]
+    return (hi + 0.05) / (lo + 0.05) >= minWcag
+  }
+  for (let i = 0; i < 40 && (perceptualScore(out, background) < 62 || !wcagOk(out)); i++) {
     out = out.map((v) => (lightBg ? v * 0.86 : v + (255 - v) * 0.14)) as [number, number, number]
   }
   return out
@@ -309,12 +317,15 @@ function adjustForBackground(
  * 256 / truecolor 前景：ANSI 允许任意颜色，浅色主题下 #00afff 这类亮色会低于感知对比度门禁。
  * 用 `light-dark(浅色主题校正值, 暗色主题校正值)` 交给浏览器按 color-scheme 切换；
  * 校正值走 CSS 自定义属性，避免不支持 light-dark() 的解析环境丢弃整条 style。
+ * 校正目标除感知分 ≥62 外加 WCAG 比值 ≥4.5（axe color-contrast 门禁）：
+ * ANSI truecolor 是内容数据但渲染端已有感知校正先例（可读性优先于保真），
+ * 双门禁同向收紧只是继续向黑/白混合，ANSI 语义色相不变。
  */
 function themedRgbColor(value: string): { light: string; dark: string } | null {
   const rgb = parseRgbColor(value)
   if (!rgb) return null
-  const light = adjustForBackground(rgb, [255, 255, 255])
-  const dark = adjustForBackground(rgb, [24, 24, 27])
+  const light = adjustForBackground(rgb, [255, 255, 255], 4.5)
+  const dark = adjustForBackground(rgb, [24, 24, 27], 4.5)
   return { light: rgbString(light), dark: rgbString(dark) }
 }
 

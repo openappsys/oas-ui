@@ -231,7 +231,7 @@ The shared preview of <code>oas-image-group</code> supports this as well: place 
     <div>
       <p class="image-cap">slot="error"</p>
       <oas-image class="fit-demo" src="https://invalid.example.com/slot-missing.png" alt="Custom error slot">
-        <template slot="error"><span style="color: var(--oas-color-danger)">Custom error content (icons/buttons allowed)</span></template>
+        <template slot="error"><span style="color: var(--oas-color-danger-text)">Custom error content (icons/buttons allowed)</span></template>
       </oas-image>
     </div>
   </div>

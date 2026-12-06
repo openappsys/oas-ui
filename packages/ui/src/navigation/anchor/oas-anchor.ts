@@ -91,7 +91,8 @@ nav.horizontal .anchor-children {
   outline-offset: 2px;
 }
 [part='link'][aria-current='true'] {
-  color: var(--oas-color-primary);
+  /* 文字安全档：primary 原色压 tint/白底 3.97-4.15 不足 4.5（axe 比值法） */
+  color: var(--oas-color-primary-text);
   font-weight: 500;
 }
 /* 轨道（rail）：default 变体左侧竖线 / 横向模式顶部横线 */
@@ -141,7 +142,7 @@ nav.variant-block .ink {
 /* lineless：仅颜色/背景区分当前项 */
 nav.variant-lineless [part='link'][aria-current='true'] {
   background: var(--oas-color-bg-hover);
-  color: var(--oas-color-primary);
+  color: var(--oas-color-primary-text);
 }
 /* block：当前项块状背景 */
 nav.variant-block [part='link'][aria-current='true'] {

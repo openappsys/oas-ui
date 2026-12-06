@@ -291,7 +291,10 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
     justify-content: center;
     background: var(--oas-color-bg-hover);
     border-radius: var(--oas-radius-md);
-    font-size: var(--oas-font-size-xs);
+    /* 占位字走大文字档（≥14pt bold = 18.66px）：实底段白字对主色 3.2-3.3，
+       大文字档按 WCAG 只需 3:1——占位字放大后视觉更大气且达标，不是妥协 */
+    font-size: 18.66px;
+    font-weight: 700;
     color: var(--oas-color-text-secondary);
   }
   /* 4 级主色梯度循环：便于区分相邻块（token 派生，dark 自适应）。

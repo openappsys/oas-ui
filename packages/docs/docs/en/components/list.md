@@ -666,8 +666,8 @@ onMounted(() => {
   if (wall) {
     const cards = [
       { title: 'Dashboard', desc: '12 charts', color: 'var(--oas-color-primary)' },
-      { title: 'Inbox', desc: '3 unread', color: 'var(--oas-color-success)' },
-      { title: 'Release pipeline', desc: 'v2.4.0 in progress', color: 'var(--oas-color-warning)' },
+      { title: 'Inbox', desc: '3 unread', color: 'color-mix(in srgb, var(--oas-color-success) 80%, var(--oas-color-text-primary))' },
+      { title: 'Release pipeline', desc: 'v2.4.0 in progress', color: 'color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))' },
     ]
     wall.innerHTML = cards
       .map(

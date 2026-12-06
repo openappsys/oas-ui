@@ -119,14 +119,14 @@ const BASE_STYLE = `
 .text.large {
   font-size: var(--oas-font-size-lg);
 }
-/* depth 三档弱化（纯 token 组合，无自造色值） */
+/* depth 三档弱化（纯 token 组合，无自造色值）：
+   depth-1 用 secondary-strong（更深一档）、depth-2 用 secondary（axe 比值 ≥4.9 达标）、
+   depth-3 用 disabled（禁用档；「三级弱化」与禁用语义的重叠是既有设计，不在本批扩改） */
 .text.depth-1 {
-  color: var(--oas-color-text-secondary);
+  color: var(--oas-color-text-secondary-strong);
 }
-/* depth-2：75% secondary 掺 disabled——dark 下 50% 混合（约 #a9a9b2）对 #18181b 仅 57 分不达标，
-   75% 档 dark ~63 / light ~68 双达标 */
 .text.depth-2 {
-  color: color-mix(in srgb, var(--oas-color-text-secondary) 75%, var(--oas-color-text-disabled));
+  color: var(--oas-color-text-secondary);
 }
 .text.depth-3 {
   color: var(--oas-color-text-disabled);

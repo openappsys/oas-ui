@@ -305,9 +305,11 @@ const STYLE = `
 }
 
 /* —— extra 操作提示行（描述下方弱化小字，textContent 渲染）—— */
+/* 弱化说明文字走 secondary（可读弱化）而非 disabled——disabled 档是禁用语义，
+   非禁用说明用它是语义误用（axe 比值 2.56 实抓），secondary on 白底 ≥5 达标 */
 .extra {
   font-size: var(--oas-font-size-xs);
-  color: var(--oas-color-text-disabled);
+  color: var(--oas-color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -318,7 +320,7 @@ const STYLE = `
 .optional {
   margin-inline-start: var(--oas-space-1);
   font-size: var(--oas-font-size-xs);
-  color: var(--oas-color-text-disabled);
+  color: var(--oas-color-text-secondary);
   font-weight: 400;
 }
 
@@ -669,7 +671,8 @@ const STYLE = `
 .steps[data-arrow='true'] .item:nth-child(8) {
   background: var(--oas-steps-arrow-item-bg-8, var(--oas-steps-item-bg, var(--oas-color-bg-hover)));
 }
-/* 文字对比：process 填充格 on-primary / error 填充格 on-danger / finish 浅主色格 primary */
+/* 文字对比：process 填充格 on-primary / error 填充格 on-danger / finish 浅主色格 primary-text
+   （finish 格是 tint 实底，primary 原值压 tint 底 3.97 不达标——走文字安全档 primary-text） */
 .steps[data-arrow='true'] .item[data-status='process'] .icon,
 .steps[data-arrow='true'] .item[data-status='process'] .text,
 .steps[data-arrow='true'] .item[data-status='process'] .desc {
@@ -683,7 +686,7 @@ const STYLE = `
 .steps[data-arrow='true'] .item[data-status='finish'] .icon,
 .steps[data-arrow='true'] .item[data-status='finish'] .text,
 .steps[data-arrow='true'] .item[data-status='finish'] .desc {
-  color: var(--oas-color-primary);
+  color: var(--oas-color-primary-text);
 }
 /* 指示器透明化：无圆形边框/底色，序号直读格子填充色。
    文字用主文本色：浅色 tint 底（含宿主 per-index 20% 开口）上 text-secondary 感知分不达标，

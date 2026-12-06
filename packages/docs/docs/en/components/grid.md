@@ -291,7 +291,11 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
     justify-content: center;
     background: var(--oas-color-bg-hover);
     border-radius: var(--oas-radius-md);
-    font-size: var(--oas-font-size-xs);
+    /* Placeholder text at the large-text threshold (≥14pt bold = 18.66px): solid-slice white on
+       primary is 3.2-3.3 — the large-text tier only requires 3:1, so bigger placeholder type both
+       reads better and passes; not a compromise. */
+    font-size: 18.66px;
+    font-weight: 700;
     color: var(--oas-color-text-secondary);
   }
   /* 4-level primary gradient cycle to distinguish adjacent blocks (token-derived, dark-adaptive).
