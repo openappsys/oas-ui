@@ -285,21 +285,24 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
 
 <style>
   .demo-grid-box {
-    height: 40px;
+    /* min-height + auto: long labels (span 6 offset 6 pull 6…) wrap without overflow and keep breathing room */
+    min-height: 40px;
+    height: auto;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 0 12px;
+    overflow-wrap: anywhere;
     background: var(--oas-color-bg-hover);
     border-radius: var(--oas-radius-md);
-    /* Placeholder text at the large-text threshold (≥14pt bold = 18.66px): solid-slice white on
-       primary is 3.2-3.3 — the large-text tier only requires 3:1, so bigger placeholder type both
-       reads better and passes; not a compromise. */
-    font-size: 18.66px;
-    font-weight: 700;
+    font-size: var(--oas-font-size-md);
     color: var(--oas-color-text-secondary);
   }
   /* 4-level primary gradient cycle to distinguish adjacent blocks (token-derived, dark-adaptive).
-     Stops are picked at the two ranges where "light bg + dark text" and "solid bg + light text" each pass contrast; the middle range (neither works) is skipped */
+     Two light-bg tiers (10%/22%) with -text dark text; two solid tiers with white text precision-fit
+     for 14px normal ≥4.5: tier 4n+3 mixes toward text-primary (#18181b) — N=85 → rgb(13,95,219),
+     Y=0.1355, WCAG white 5.66 (axe reads ~0.2 higher; both measures clear 4.5), while keeping a
+     visible gradient against tier 4n+4 (pure primary). The old 78%-of-bg tier (#418cff, white 3.27) is gone. */
   oas-grid > *:nth-child(4n+1) .demo-grid-box,
   oas-grid > .demo-grid-box:nth-child(4n+1) {
     background: color-mix(in srgb, var(--oas-color-primary) 10%, var(--oas-color-bg));
@@ -312,7 +315,7 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
   }
   oas-grid > *:nth-child(4n+3) .demo-grid-box,
   oas-grid > .demo-grid-box:nth-child(4n+3) {
-    background: color-mix(in srgb, var(--oas-color-primary) 78%, var(--oas-color-bg));
+    background: color-mix(in srgb, var(--oas-color-primary) 85%, var(--oas-color-text-primary));
     color: var(--oas-color-text-on-primary);
   }
   oas-grid > *:nth-child(4n+4) .demo-grid-box,
@@ -345,6 +348,8 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
   }
   .demo-grid-box.short {
     height: 28px;
+    /* Overrides the base min-height:40px — keeps the short-block intent at 28px (base height is auto) */
+    min-height: 28px;
   }
   .demo-grid-box.tall {
     height: 64px;

@@ -285,20 +285,24 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
 
 <style>
   .demo-grid-box {
-    height: 40px;
+    /* min-height + auto：长标签（span 6 offset 6 pull 6…）折行时不溢出、上下有呼吸 */
+    min-height: 40px;
+    height: auto;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 0 12px;
+    overflow-wrap: anywhere;
     background: var(--oas-color-bg-hover);
     border-radius: var(--oas-radius-md);
-    /* 占位字走大文字档（≥14pt bold = 18.66px）：实底段白字对主色 3.2-3.3，
-       大文字档按 WCAG 只需 3:1——占位字放大后视觉更大气且达标，不是妥协 */
-    font-size: 18.66px;
-    font-weight: 700;
+    font-size: var(--oas-font-size-md);
     color: var(--oas-color-text-secondary);
   }
   /* 4 级主色梯度循环：便于区分相邻块（token 派生，dark 自适应）。
-     渐变点选在「浅底深字」与「实底浅字」各自达标的两段，中段（浅底与白字都不够）不出现 */
+     浅底两段（10%/22%）配 -text 深字；实底两段白字按 14px normal ≥4.5 精算：
+     4n+3 掺 text-primary（#18181b）压深——N=85 → 底 rgb(13,95,219) Y=0.1355、
+     白字 WCAG 5.66（axe 实测口径偏高 ~0.2，双口径稳过 4.5），且与 4n+4 纯主色保持梯度可辨；
+     掺 bg（白）的旧 78% 档（#418cff）白字仅 3.27 已废 */
   oas-grid > *:nth-child(4n+1) .demo-grid-box,
   oas-grid > .demo-grid-box:nth-child(4n+1) {
     background: color-mix(in srgb, var(--oas-color-primary) 10%, var(--oas-color-bg));
@@ -311,7 +315,7 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
   }
   oas-grid > *:nth-child(4n+3) .demo-grid-box,
   oas-grid > .demo-grid-box:nth-child(4n+3) {
-    background: color-mix(in srgb, var(--oas-color-primary) 78%, var(--oas-color-bg));
+    background: color-mix(in srgb, var(--oas-color-primary) 85%, var(--oas-color-text-primary));
     color: var(--oas-color-text-on-primary);
   }
   oas-grid > *:nth-child(4n+4) .demo-grid-box,
@@ -344,6 +348,8 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
   }
   .demo-grid-box.short {
     height: 28px;
+    /* 覆盖基类的 min-height:40px——矮块设计意图保持 28px（基类 height 已 auto） */
+    min-height: 28px;
   }
   .demo-grid-box.tall {
     height: 64px;

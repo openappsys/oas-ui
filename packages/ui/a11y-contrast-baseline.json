@@ -1,14 +1,14 @@
 {
   "note": "感知对比度 ratchet 基线（只许降不许升）：逐页记录 <30/<45/<60 档节点数、axe 比值违规数、禁用态豁免数（exempt）与无法评分数（skipped，非纯色 fg/bg，双环境 {local, ci}：CI 取 ci 侧、本地取 local 侧）。scannedPages 是本次生成时的扫描页快照，pages ∪ zeroPages 必须恰好覆盖它（zeroPages = 两项全零的页）；当前 docs 新增页按零基线参与门禁，删页/改名须重生成。更新方式见 a11y.spec.ts 顶部说明。",
   "totals": {
-    "sampled": 118562,
+    "sampled": 118596,
     "below30": 0,
     "below45": 0,
     "below60": 0,
     "ratio": 0,
     "exempt": 1342,
     "skipped": {
-      "local": 7996,
+      "local": 7962,
       "ci": 8480
     }
   },
@@ -813,7 +813,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 8,
+        "local": 1,
         "ci": 8
       }
     },
@@ -824,7 +824,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 8,
+        "local": 1,
         "ci": 8
       }
     },
@@ -2881,7 +2881,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 11,
+        "local": 1,
         "ci": 11
       }
     },
@@ -2892,7 +2892,7 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 11,
+        "local": 1,
         "ci": 11
       }
     },
