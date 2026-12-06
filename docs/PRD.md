@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：对比度存量清偿（axe 比值法 ratchet 清零）
+
+- 形态：axe color-contrast 比值法存量 576→0——① 8 个文字色 token 保 hue 精算微调（text-secondary / success / warning / danger-text、magenta / red / volcano / blue / geekblue-text，tint 最差底 ≥4.5）；② 语义文字误用禁用色修正（steps 的 extra/optional → secondary）；③ primary 做文字场景归位 -text 安全档（steps finish、anchor current、category 选中、code 与 alert 展开钮）；④ success/warning 实底统一掺深配方（button 既有 color-mix 模式推广至 badge、notice-bar solid、progress、statusbar、toggle-button pressed、alert filled、popconfirm；danger/primary 实底实测达标保持本色）；⑤ button 实底副文本去 alpha 混合直接用 on 档；⑥ typography 深度档 token 化；⑦ log ANSI 映射加 WCAG 4.5 双门禁（保 hue 向底色混合）；⑧ docs 暗色内联代码底与正文链接色归位 token；⑨ grid 占位格回常规字号、实底 sink 换 text-primary 压深（14px 白字真 4.5，不依赖大文字档）+ 折行均衡与同行等高。
+- 边界与不做项：感知对比度三档硬闸（below30/45/60）机制不动；exempt 存量的语义复核（typography depth-3 与禁用同色等候选）、category .back:hover 文字档、dark 相邻蓝档差——记录不改；不新增 token 层级（复用既有 -text 档 / on 档 / color-mix 配方）；doc 站翻译横幅遮挡版本选择器等既有布局问题不在本批。
+- 验收：基线 totals.ratio = 0 且三档硬闸保持 0；明暗双主题全站 a11y.spec 427 用例绿；token 视觉走查（明暗截图对照：肉眼无感、层级成立、blue/geekblue 可辨）；全量单测 + typecheck + build + format 绿；derive-presets --check 无违例（blue/geekblue 色距 ΔE ≥8 守卫）。
+
+---
+
 ## v2.7.0：IDE 支持三件套（CEM + 类型增强 + 编辑器片段）
 
 - 形态：三件套——① `custom-elements.json`（CEM 2.1）落 `packages/ui/custom-elements.json`（包根，不入 dist）+ package.json `customElements` 字段 + exports/files 接线；② opt-in 类型增强 `tag-names.d.ts`（包根；全量 `HTMLElementTagNameMap` 增强，消费方一行引用显式启用——默认不并入类型入口，避免与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强冲突）；③ `.vscode/oas-ui.code-snippets` + `/guide/ide` 编辑器接入指南（zh/en）。

@@ -1,5 +1,8 @@
 # Changelog
 
+## [未发布]
+
+- **fix(a11y)：axe 比值法对比度存量清偿（576→0）**：① 8 个文字色 token 保 hue 精算微调——text-secondary `#71717a→#6e6e77`、success-text `#11813a→#117e39`、warning-text `#a75c05→#9f5705`、danger-text `#d82525→#cd2323`、magenta/red/volcano/blue/geekblue-text 同法（blue 压深后与 geekblue 色距 7.7<8 触发派生守卫，双值联动退让 ΔE≥8）；② steps 的 extra/optional 弱化说明文字误用禁用色（2.56:1）→ 修正为 secondary；③ primary 本色做文字的场景（steps finish 箭头格、anchor current、category 选中、code/alert 展开钮，3.97-3.98:1）→ 归位 `--oas-color-primary-text` 安全档；④ success/warning 实底白字 3.18-3.29:1 → 统一 button 既有掺深配方（color-mix 掺 text-primary 80%/78%）推广至 badge、notice-bar solid、progress、statusbar、toggle-button pressed、alert filled、popconfirm（dark 掺亮变深字），danger/primary 实底 axe 实测达标保持本色；⑤ button 实底副文本 alpha 混合 axe 合成后 4.08/4.31 双踩线 → 直接用 on 档不透明；⑥ typography 深度档硬编码 mix 4.07/4.49 踩线 → token 化（secondary-strong/secondary/disabled）；⑦ log ANSI 映射加 WCAG 4.5 双门禁（保 hue 向底色混合，可读性优先于内容保真的既有立场延续）；⑧ docs 暗色内联代码底归位 `--oas-color-ink`、正文链接色归位 `--oas-color-primary-text`；⑨ grid 占位格 18.66px 大文字档蹭豁免（复核驳回）→ 回常规字号 + 实底 sink 换 text-primary 压深（14px 白字手算 5.68 真达标）+ `text-wrap: balance` 折行均衡 + 栅格 stretch 同行等高；感知对比度三档硬闸保持全绿，基线 `a11y-contrast-baseline.json` totals.ratio 576→0（明暗双主题 427 用例绿）
 ## [2.7.0] - 2026-12-06
 
 - **fix(switch,slider)：高对比模式兜底**：`forced-colors: active` 下两组件形态全凭底色 + 阴影，系统强制背景后整体消失（真机走查实测：白轨道白滑块不可辨）——回系统色找回形态：switch 轨道 `CanvasText` 描边、滑块 unchecked=`CanvasText`/checked=`Highlight`；slider 轨道 `CanvasText`、选中段与拇指 `Highlight` + 2px `Canvas` 环；qa-regression 固化 2 例锁可计算系统色（原生 range 拇指被 UA 钉透明为硬限制，值位置由选中段边界色表达，已在 spec 注记）
