@@ -602,6 +602,25 @@ input:disabled {
     outline-offset: 1px;
     box-shadow: none;
   }
+  /* 高对比兜底（组件本体）：灰轨道/选中填充/拇指全凭底色（拇指底色环走 box-shadow，
+     强制色下失效）——系统强制 background 后整体消失。回系统色找回形态：轨道 CanvasText、
+     选中段与拇指 Highlight（拇指 2px Canvas 环防与填充同色融入）；自定义拇指（color-track/
+     垂直模式）加 CanvasText 描边找回轮廓 */
+  .track-wrap::before {
+    background-color: CanvasText;
+  }
+  .fill {
+    background-color: Highlight;
+  }
+  input[type='range']::-webkit-slider-thumb,
+  input[type='range']::-moz-range-thumb {
+    background-color: Highlight;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+  .custom-thumb {
+    outline: 1px solid CanvasText;
+  }
+}
 }
 `
 

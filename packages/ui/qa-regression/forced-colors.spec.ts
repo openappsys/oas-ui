@@ -480,3 +480,42 @@ test('password-strength：forced-colors 下点亮段回退系统 Highlight 保�
   )
   expect(color, 'forced-colors 下点亮段不得透明（Highlight 回退生效）').not.toContain('rgba(0, 0, 0, 0)')
 })
+
+test('switch：轨道与滑块在强制色下不消失（白轨道白滑块 → 描边 + 系统色兜底）', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await page.goto('/components/switch.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-switch')
+  // 轨道（button[part=switch]）：forced-colors 媒体块内 1px CanvasText 描边找回轮廓
+  const trackEdge = await shadowEdge(page, 'oas-switch', 'button[part="switch"]')
+  expect(Number.parseFloat(trackEdge!.borderTopWidth), '轨道描边宽度（got ' + trackEdge!.borderTopWidth + '）').toBe(1)
+  expect(trackEdge!.borderColor, '轨道描边颜色非透明').not.toContain('rgba(0, 0, 0, 0)')
+  // 滑块（span.thumb）：背景回系统文字色（light 强制色 CanvasText = 纯黑；原底色是被
+  // 强制成的白，与白轨道不可辨——黑滑块才算兜底生效）
+  const thumbBg = await page.evaluate(() => {
+    const el = document.querySelector('oas-switch')?.shadowRoot?.querySelector<HTMLElement>('.thumb')
+    return el ? getComputedStyle(el).backgroundColor : null
+  })
+  expect(thumbBg, '滑块兜底应为 CanvasText（rgb(0, 0, 0)）').toBe('rgb(0, 0, 0)')
+})
+
+test('slider：轨道 / 选中段 / 拇指在强制色下不消失（底色 + 阴影全废 → 系统色兜底）', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await page.goto('/components/slider.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-slider')
+  // 灰轨道（.track-wrap::before 伪元素）回 CanvasText（纯黑）
+  const trackBg = await page.evaluate(() => {
+    const el = document.querySelector('oas-slider')?.shadowRoot?.querySelector<HTMLElement>('.track-wrap')
+    return el ? getComputedStyle(el, '::before').backgroundColor : null
+  })
+  expect(trackBg, '轨道兜底应为 CanvasText（rgb(0, 0, 0)）').toBe('rgb(0, 0, 0)')
+  // 选中段回 Highlight（纯蓝）
+  const fillBg = await page.evaluate(() => {
+    const el = document.querySelector('oas-slider')?.shadowRoot?.querySelector<HTMLElement>('.fill')
+    return el ? getComputedStyle(el).backgroundColor : null
+  })
+  expect(fillBg, '选中段兜底应为 Highlight（rgb(55, 0, 110)）').toBe('rgb(55, 0, 110)')
+  // 注：原生 thumb（::-webkit-slider-thumb）在 Chromium 强制色下被 UA 钉为透明
+  // （rgba(0,0,255,0)，hue 保留但全透明），作者侧 bg/border/outline/!important 均无法
+  // 覆盖（实验台实测）——值位置由「选中段 vs 轨道」的边界色表达，键盘焦点环走 outline
+  // 系统色兜底，不对本 UA 硬限制做断言。
+})
