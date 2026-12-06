@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-10-29",
-  "gitSha": "77ab5541a3cddcf4f0e9c3c1235e4671d352c8fa",
+  "gitSha": "5b130e832609f2e8941f691fe00025b57d767687",
   "gitDirty": false,
   "versions": {
     "@oas-ui/core": "2.6.4",
@@ -1732,8 +1732,8 @@
   },
   "sameShaNoise": {
     "compared": false,
-    "baselineSha": "2d306c35f6789bb0d3cee90ed85d79105ec0471a",
-    "currentSha": "77ab5541a3cddcf4f0e9c3c1235e4671d352c8fa",
+    "baselineSha": "bc776536f71b0e72840d2149b788f21c0c937660",
+    "currentSha": "5b130e832609f2e8941f691fe00025b57d767687",
     "reason": "工作树不干净（参照 gitDirty=true，本次 gitDirty=false）：同 SHA 差异混入未提交改动，不计入机器噪声；请在干净工作树重测"
   }
 }
