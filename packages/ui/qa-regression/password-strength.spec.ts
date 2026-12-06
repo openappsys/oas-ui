@@ -20,10 +20,11 @@ const WEAK_TYPED = 'abcde1'
 const STRONG = 'MyStr0ng!Pass'
 
 // token 解析实色（theme/index.css）——主题分支翻转的确定性锚点：
-// 分段填充 = 状态实色（light #16a34a / dark #4ade80）；档位文案 = -text 文字安全色（light #11813a / dark 同 #4ade80）
+// 分段填充 = 状态实色（light #16a34a / dark #4ade80）；档位文案 = -text 文字安全色
+// （light #117e39，旧 #11813a，a11y 比值法清零批 tint 底精算压深 / dark 同 #4ade80）
 const LIGHT_SUCCESS_RGB = 'rgb(22, 163, 74)'
 const DARK_SUCCESS_RGB = 'rgb(74, 222, 128)'
-const LIGHT_SUCCESS_TEXT_RGB = 'rgb(17, 129, 58)'
+const LIGHT_SUCCESS_TEXT_RGB = 'rgb(17, 126, 57)'
 const DARK_SUCCESS_TEXT_RGB = 'rgb(74, 222, 128)'
 
 // console 告警收集（workbench 同口径）：error/warning 都算；

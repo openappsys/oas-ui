@@ -114,12 +114,13 @@ test('link 色板达标：预设名映射 -text 达标 token、自定义色原�
   })
   // light 下预设亮色取 -text 深色变体（gold 本色 #faad14 白底 1.9:1，text 变体 #6a4c00）
   expect(r.gold).toBe('rgb(106, 76, 0)')
-  // 本色达标者保本色
-  expect(r.geekblue).toBe('rgb(37, 68, 219)')
+  // 本色达标者保本色（geekblue-text 旧 #2544db → #223fd6：blue-text 压深后色距 7.7<8，派生工具双值联动退让）
+  expect(r.geekblue).toBe('rgb(34, 63, 214)')
   expect(r.purple).toBe('rgb(114, 46, 209)')
-  // type 语义色改 -text 变体
-  expect(r.success).toBe('rgb(17, 129, 58)')
-  expect(r.warning).toBe('rgb(167, 92, 5)')
+  // type 语义色改 -text 变体（success #11813a→#117e39 / warning #a75c05→#9f5705：
+  // a11y 比值法清零批 tint 最差底精算压深）
+  expect(r.success).toBe('rgb(17, 126, 57)')
+  expect(r.warning).toBe('rgb(159, 87, 5)')
   // 自定义色原值渲染：--oas-color-info-text（#0e7490）与 --oas-preset-purple-text（#722ed1）各自解析为本色
   expect(r.custom).toBe('rgb(14, 116, 144)')
   expect(r.customOverride).toBe('rgb(114, 46, 209)')
