@@ -25,6 +25,7 @@ OAS-UI 的编辑器支持走开放标准：构建期从 api-manifest（组件 AP
 ### 类型增强通道（DOM API 返回类型）
 
 ## 类型增强（opt-in，TS / Vue）
+
 在自己项目的 d.ts（或 tsconfig `files` 引用的声明文件）加一行 `/// <reference types="@oas-ui/ui/tag-names" />` 显式启用——之后 TypeScript 里 `document.createElement('oas-button')`、`querySelector('oas-button')` 直取 `OASButton` 组件类型，类 property（如 `el.value`、`el.focus()`）获得类型检查与补全。**默认不随依赖自动生效**：全局 tag 映射与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强存在冲突面，显式 opt-in 是 WC 生态通行做法；DOM API 返回类型 + 类 property 类型检查是已实测的边界，模板属性名校验需语言服务器插件（两通道互补）。
 
 **边界**：`HTMLElementTagNameMap` 增强不进 HTML / Vue 模板的属性名校验（模板内属性拼写检查需要语言服务器插件，即上一通道的职责）——两通道互补。
