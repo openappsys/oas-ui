@@ -320,7 +320,7 @@ windowed、infinite）在同一数据集上的分段耗时。分段边界由组�
 - 环境：AMD Ryzen 9 9950X 16-Core Processor（32 核 / 126 GB）· win32 10.0.26300 (x64) · Chromium 156.0.8078.4（headless，Playwright 1.64.1）· Node v26.9.0。
 - 测量协议：表格定位于视口外（`position:fixed;left:-10000px`，与 scale-perf 同款），尺寸 900×320、行高 36，一轮一 page；CPU 降频在数据生成与空表挂载之后施加（只覆盖被计时操作）；网络档位在组件注册完成后施加并禁用缓存。视口外定位意味着数值是 JS + layout 成本，不含 paint（paint 对虚拟模式恒为一个可视窗口，不改变横向对比）。
 - 降频语义：CPU 工作 ×6.9–9.9 @8×（stringify/parse 实测倍增）、rAF 节奏不变；不做「降频档 ≈ 手机型号」映射（layout/paint 倍率未逐项验证）。
-- 产物：`docs/perf-table-bench.json`（schema v1）· 2026-11-30。
+- 产物：`docs/perf-table-bench.json`（schema v1）· gitSha b2152bf24475b681f35b8133e712d44a74b2c3e1 · 2026-11-30。
 - 同机两次 full run 偏差：本次未采集（`--print-md --deviation <上一份 JSON>` 可补）。
 - 跨机器复跑请以本机 `--update-baseline` 为基线，不要沿用本文档绝对数值；纵向对比只看同一份 JSON 内的相对关系。
 
@@ -352,7 +352,7 @@ windowed、infinite）在同一数据集上的分段耗时。分段边界由组�
   不是主因；未逐项拆解，不做单因归因）。
 - **硬超时例外**：`renderChunk@4×` 单轮实测 120.7 s，超出默认 90 s 硬超时，该组合单独放宽到 180 s
   （JSON `settings.timeoutOverrides` 记录）。
-- **可溯源性**：JSON 的 `gitSha` 记录测量完成后落盘时的 HEAD（落盘时刻树无未提交改动）；
+- **可溯源性**：JSON 的 `gitSha` 记录测量完成后落盘时的 HEAD（b2152bf24，落盘时刻树无未提交改动）；
   `--deep` 数据来自 2026-11-27 探索（render-chunk 实现未变，数据仍有效）。
 
 ## 6. 文件清单
