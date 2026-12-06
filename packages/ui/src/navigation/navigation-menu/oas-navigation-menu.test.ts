@@ -521,6 +521,21 @@ describe('OASNavigationMenu', () => {
     expect(css).toContain('min-height: var(--oas-control-height-xl)')
   })
 
+  it('prefers-reduced-motion：方向位移与二级面板滑入动画停用（媒体查询块内 animation: none）', () => {
+    const el = mount()
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+    // 媒体查询块内：面板方向动画（from-start/from-end，含 RTL 镜像）与二级面板滑入全置 none
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion'))
+    expect(reduced).toContain('animation: none')
+    expect(reduced).toContain(".panel[data-motion='from-start']")
+    expect(reduced).toContain(".panel[data-motion='from-end']")
+    expect(reduced).toContain('.sub-panel.open')
+    // RTL 镜像规则特异性更高（+:host([data-rtl])），reduced-motion 分支须同特异性才能压住
+    expect(reduced).toContain(":host([data-rtl]) .panel[data-motion='from-start']")
+    expect(reduced).toContain(':host([data-rtl]) .sub-panel.open')
+  })
+
   // ============ 键盘导航 ============
 
   it('ArrowDown 打开面板并聚焦第一面板项', () => {

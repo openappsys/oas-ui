@@ -46,7 +46,7 @@ const STYLE = `
 :host([data-size='xl']) .swatch { width: var(--oas-control-height-xl); height: var(--oas-control-height-xl); }
 /* 形状三态 */
 :host([data-shape='square']) .swatch { border-radius: 0; }
-:host([data-shape='circle']) .swatch { border-radius: var(--oas-radius-full); }
+:host([data-shape='circle']) .swatch { border-radius: var(--oas-radius-full, 999px); }
 /* 无色/透明：棋盘格底 */
 .swatch.nothing {
   background-image: linear-gradient(45deg, var(--oas-color-bg-disabled) 25%, transparent 25%, transparent 75%, var(--oas-color-bg-disabled) 75%),

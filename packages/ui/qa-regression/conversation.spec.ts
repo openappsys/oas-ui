@@ -555,41 +555,100 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
     timeout: 15000,
   })
 
-  const readVisibleIds = () =>
-    page.evaluate(
-      () =>
-        (
-          document.querySelector('#msc-visible') as HTMLElement & {
-            visibleMessageIds: string[]
-          }
-        ).visibleMessageIds,
-    )
-  // 底部（初始自动滚到底）可见集快照：作为「滚动改变可见集」的对照基线。
-  // 可见集条数 = 视口能容纳多少行（字体度量敏感），不得断言固定条数——
-  // 语义不变量：滚动前后可见集不同，且可见 id 都对应真实渲染行。
-  const bottomIds = await readVisibleIds()
-  expect(Array.isArray(bottomIds)).toBe(true)
+  // 几何现算期望（语义不变量；CI run 2230 实挂教训）：可见集条数 = 视口能容纳多少行
+  // （字体度量/视口高度敏感），不得拿「滚动前快照」当对照基线——一旦视口容得下全部行，
+  // 滚动前后可见集按构造相同，「not.toEqual 基线」必假红。改为现场按几何现算期望集并与
+  // visibleMessageIds deep-equals，口径对齐组件实现（oas-message-scroller.ts
+  // observeVisibility：IntersectionObserver root=viewport、threshold 0，正面积相交即算；
+  // 无 IO 环境的 computeVisible 回退同口径：bottom > vpTop && top < vpBottom）。
+  const readVisible = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('#msc-visible') as HTMLElement & {
+        visibleMessageIds: string[]
+      }
+      const vp = host.shadowRoot!.querySelector('.viewport') as HTMLElement
+      const vpRect = vp.getBoundingClientRect()
+      // 正面积相交（threshold 0 口径：边贴边零面积不算相交），与 IO 判定一致
+      const hitsViewport = (r: DOMRect) =>
+        r.bottom > vpRect.top && r.top < vpRect.bottom && r.right > vpRect.left && r.left < vpRect.right
+      const expected = [...document.querySelectorAll('#msc-visible oas-message-row')]
+        .map((row) => ({ id: row.getAttribute('message-id') ?? '', rect: row.getBoundingClientRect() }))
+        .filter(({ id, rect }) => id !== '' && hitsViewport(rect))
+        .map(({ id }) => id)
+      return { actual: [...host.visibleMessageIds], expected }
+    })
+  const sameSet = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b)
+  const pollVisibleMatchesGeometry = () =>
+    expect
+      .poll(
+        async () => {
+          const { actual, expected } = await readVisible()
+          return sameSet(actual, expected)
+        },
+        { timeout: 5000 },
+      )
+      .toBe(true)
 
-  // 滚到顶部 → 可见集变化 → 事件反馈（demo 文案切到 oas-visible-change）
-  // 注：scroller 初始自动滚到底（可见集=尾部），故必须向上滚才产生可见集变化。
+  // 底部（初始自动滚到底落定：可滚时贴底；视口容得下全部行时本就在底）
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const host = document.querySelector('#msc-visible') as HTMLElement
+          const vp = host.shadowRoot!.querySelector('.viewport') as HTMLElement
+          return vp.scrollHeight - vp.clientHeight - vp.scrollTop
+        }),
+      { timeout: 5000 },
+    )
+    .toBeLessThanOrEqual(8)
+  // 底部可见集 deep-equals 该滚动位置的几何现算集（IO 回调异步落定 → 轮询收敛）
+  await pollVisibleMatchesGeometry()
+  const bottom = await readVisible()
+  expect(Array.isArray(bottom.actual)).toBe(true)
+  // 视口内必有行：几何期望非空，可见集与其逐项一致
+  expect(bottom.expected.length, '几何现算集非空（视口内必有行）').toBeGreaterThanOrEqual(1)
+  expect(bottom.actual, '可见集与几何现算集逐项一致').toEqual(bottom.expected)
+
+  // 滚到顶部（确定性程序滚动 + 显式 scroll 事件）→ 滚动确实生效
   await page.evaluate(() => {
     const host = document.querySelector('#msc-visible') as HTMLElement
     const vp = host.shadowRoot!.querySelector('.viewport') as HTMLElement
     vp.scrollTop = 0
     vp.dispatchEvent(new Event('scroll'))
   })
-  await expect(page.locator('#msc-visible-out')).toHaveText(/oas-visible-change/, { timeout: 5000 })
-  // 事件文案先于属性落定（demo 监听同步写文案，属性经渲染帧刷新）——轮询到与底部不同的稳定可见集
-  await expect.poll(readVisibleIds, { timeout: 5000 }).not.toEqual(bottomIds)
-  const ids = await readVisibleIds()
-  expect(Array.isArray(ids)).toBe(true)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const vp = (document.querySelector('#msc-visible') as HTMLElement).shadowRoot!.querySelector(
+            '.viewport',
+          ) as HTMLElement
+          return vp.scrollTop
+        }),
+      { timeout: 5000 },
+    )
+    .toBe(0)
+  // 顶部可见集 deep-equals 顶部几何现算集
+  await pollVisibleMatchesGeometry()
+  const top = await readVisible()
+  // 视口内必有行：几何期望非空，可见集与其逐项一致
+  expect(top.expected.length, '几何现算集非空（视口内必有行）').toBeGreaterThanOrEqual(1)
+  expect(top.actual, '可见集与几何现算集逐项一致').toEqual(top.expected)
   const rowIds = await page.evaluate(() =>
     [...document.querySelectorAll('#msc-visible oas-message-row')].map((row) => row.getAttribute('message-id') ?? ''),
   )
   expect(
-    ids.every((id) => rowIds.includes(id)),
+    top.actual.every((id) => rowIds.includes(id)),
     '可见集每个 id 都对应真实渲染行（无伪 id）',
   ).toBe(true)
+
+  // 「滚动改变可见集」是条件断言：仅当几何现算集在顶/底确实不同时才断言可见集变化，
+  // 并要求 oas-visible-change 事件文案出现（demo 监听同步写文案）；视口容得下全部行时
+  // 两集合按构造相同，不变量退化为「两次集合都等于各自几何期望」（上方已断言）。
+  if (!sameSet(bottom.expected, top.expected)) {
+    expect(sameSet(top.actual, bottom.actual), '滚动改变了可见集').toBe(false)
+    await expect(page.locator('#msc-visible-out')).toHaveText(/oas-visible-change/, { timeout: 5000 })
+  }
 })
 
 test('attachment-group：横向溢出反射边缘可滚 + 滚动到端改变 data-scrollable', async ({ page }) => {

@@ -490,6 +490,18 @@ const STYLE = `
     transform: none;
   }
 }
+/* 减少动效偏好：停用方向位移与二级面板滑入动画（面板直接出现，无位移）。
+   选择器须与上方动画规则同特异性（含 RTL 镜像），同特异性下靠源顺序压住 animation */
+@media (prefers-reduced-motion: reduce) {
+  .panel[data-motion='from-start'],
+  .panel[data-motion='from-end'],
+  :host([data-rtl]) .panel[data-motion='from-start'],
+  :host([data-rtl]) .panel[data-motion='from-end'],
+  .sub-panel.open,
+  :host([data-rtl]) .sub-panel.open {
+    animation: none;
+  }
+}
 :host([data-rtl]) .sub-trigger .sub-chevron svg {
   transform: scaleX(-1);
 }
