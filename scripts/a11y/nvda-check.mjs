@@ -5,6 +5,9 @@
  * 用法：
  *   1. 构建文档站并起静态服务：pnpm build && node scripts/e2e/serve-dist.mjs packages/docs/docs/.vitepress/dist 4204
  *   2. pnpm a11y:nvda（默认 http://localhost:4204，可用 --base 覆盖）
+ *   3. --browser <chromium|firefox>（默认 chromium）：NVDA+Firefox 组合走查（T42 读屏矩阵组合之一）。
+ *      Firefox 下 NVDA 走 IA2 桥接；断言容错遇到两浏览器措辞差异时在对应正则旁注明「Chromium 词 → Firefox 词」。
+ *      Firefox 启动不带 --force-renderer-accessibility（chromium 专有 flag；Firefox 检测到 NVDA 自动启用 IA2）。
  *
  * 机制：Guidepup 驱动本机真实 NVDA（带 UI Access 的 guidepup 发行版），Playwright 有头
  * 浏览器制造焦点/交互，Win32 SetForegroundWindow 把浏览器拉到 OS 前台（Playwright 的
@@ -72,12 +75,21 @@ import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
 
 const require = createRequire(import.meta.url)
-const { chromium } = require('@playwright/test')
+const { chromium, firefox } = require('@playwright/test')
 const { nvda, NVDAKeyCodeCommands } = require('@guidepup/guidepup')
 
 const args = process.argv.slice(2)
 const baseIdx = args.indexOf('--base')
 const BASE = baseIdx >= 0 ? args[baseIdx + 1] : 'http://localhost:4204'
+// --browser <chromium|firefox>（默认 chromium，零破坏）：T42 读屏矩阵要 NVDA+Firefox
+// 组合实测。NVDA 对 Firefox 走 IA2（NVDA 的老本行），Guidepup 驱动 NVDA 本身、与浏览器
+// 无关——换浏览器只影响 Playwright 侧。
+const browserIdx = args.indexOf('--browser')
+const BROWSER = browserIdx >= 0 ? args[browserIdx + 1] : 'chromium'
+if (BROWSER !== 'chromium' && BROWSER !== 'firefox') {
+  console.error(`[a11y:nvda] --browser 仅支持 chromium | firefox，收到「${BROWSER}」`)
+  process.exit(1)
+}
 
 /**
  * 用 Win32 API 把目标标题的浏览器窗口拉到 OS 前台，并**回读前台窗口标题**做校验。
@@ -200,8 +212,14 @@ async function main() {
     process.exit(1)
   }
 
+  console.log(`[a11y:nvda] 浏览器=${BROWSER}，页面源 ${BASE}`)
   await nvda.start()
-  const browser = await chromium.launch({ headless: false, args: ['--force-renderer-accessibility'] })
+  // chromium：--force-renderer-accessibility 强制开可访问性树（Chromium 默认按需开启，
+  // 对读屏器场景有开启延迟）；firefox：检测到 NVDA 时自动启用 IA2，无需也不接受该 flag
+  const browser =
+    BROWSER === 'firefox'
+      ? await firefox.launch({ headless: false })
+      : await chromium.launch({ headless: false, args: ['--force-renderer-accessibility'] })
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
 
   const command = async (name, settleMs = 600) => {
@@ -2461,7 +2479,7 @@ async function main() {
   }
 
   const failed = results.filter((r) => !r.ok)
-  console.log(`\n[a11y:nvda] ${results.length - failed.length}/${results.length} 通过`)
+  console.log(`\n[a11y:nvda][${BROWSER}] ${results.length - failed.length}/${results.length} 通过`)
   if (failed.length > 0) {
     console.error(`失败场景：${failed.map((r) => r.name).join('、')}`)
     process.exit(1)
