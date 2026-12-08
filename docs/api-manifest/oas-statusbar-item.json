@@ -61,7 +61,7 @@
     },
     {
       "name": "--oas-statusbar-warning-bg",
-      "default": "var(--oas-color-warning)"
+      "default": "color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))"
     },
     {
       "name": "--oas-statusbar-error-bg",

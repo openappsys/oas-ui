@@ -143,4 +143,4 @@ onMounted(() => {
 | `--oas-statusbar-item-height` | `22px` |
 | `--oas-statusbar-item-hover-bg` | `var(--oas-color-bg-hover)` |
 | `--oas-statusbar-progress-color` | `var(--oas-color-primary-text)` |
-| `--oas-statusbar-warning-bg` | `var(--oas-color-warning)` |
+| `--oas-statusbar-warning-bg` | `color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))` |
