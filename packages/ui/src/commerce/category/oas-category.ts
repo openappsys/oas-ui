@@ -168,7 +168,10 @@ const STYLE = `
 }
 .back:hover {
   border-color: var(--oas-color-primary);
-  color: var(--oas-color-primary);
+  /* hover 文字走 -text 安全档（primary 原色 on 白手算 4.29 压线——axe 不扫 hover，
+     属隐藏债；-text ≈5.4:1，与 A1「primary 做文字归位 -text 档」同模式；边框保持 primary，
+     非文字 3:1 达标且「变蓝」视觉语义不变） */
+  color: var(--oas-color-primary-text);
 }
 .back:focus-visible {
   outline: none;
