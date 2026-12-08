@@ -272,7 +272,9 @@ const STYLE = `
   cursor: not-allowed;
 }
 [part='grid'] .day.outside {
-  color: var(--oas-color-text-disabled);
+  /* 非当月日期：可点击选中（非 disabled 格），走弱化可读通道而非禁用色（禁用色语义修正，
+     修正前 exempt 依赖 axe 禁用豁免跳过对比度评估——secondary on 面板底 ≥4.5 真实达标） */
+  color: var(--oas-color-text-secondary);
 }
 [part='grid'] .months {
   display: grid;

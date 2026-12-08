@@ -173,7 +173,11 @@ const STYLE = `
 }
 .coupon[data-status='expired'] .amount,
 .coupon[data-status='used'] .amount {
-  color: var(--oas-color-text-disabled);
+  /* 面额是用户必须读的信息（知道券面额与失效原因），禁用色语义修正为弱化安全档
+     （修正前依赖 axe 禁用豁免跳过对比度评估；secondary-strong on bg-disabled 底
+     light ≈5.1 / dark ≈8.8 真实达标。accent 色条与 bg-disabled 弱化底保留——
+     「整卡灰化」的状态观感不变，只把文字从不可读档归位） */
+  color: var(--oas-color-text-secondary-strong);
 }
 .meta {
   display: flex;
