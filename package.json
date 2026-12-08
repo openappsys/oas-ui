@@ -47,7 +47,7 @@
     "stats:check": "node scripts/stats/gen.mjs && git diff --exit-code -- packages/docs/docs/.vitepress/generated/stats.json",
     "perf:size": "node scripts/perf/size.mjs --self-test && node scripts/perf/size.mjs",
     "perf:docs": "node scripts/perf/gen-baseline-docs.mjs",
-    "perf:bench": "node scripts/perf/render-bench.mjs",
+    "perf:bench": "node --max-old-space-size=8192 scripts/perf/render-bench.mjs",
     "perf:browser": "node scripts/perf/browser-bench.mjs",
     "perf:browser:check": "node scripts/perf/browser-bench.mjs --check",
     "perf:browser:selftest": "node --test scripts/perf/browser-bench.test.mjs",
