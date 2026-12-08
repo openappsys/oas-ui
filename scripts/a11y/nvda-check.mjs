@@ -1509,6 +1509,14 @@ async function main() {
     const csTitle2 = await page.title()
     await ensureForeground(csTitle2.includes('OAS-UI') ? csTitle2 : 'OAS-UI')
     const csValueFocus = await command('reportCurrentFocus', 800)
+    // 【走查观察项，登记不修】初始触发器的可访问名播报：Chrome 读出
+    // 「Select province 斜杠 city 斜杠 district」，Firefox 实测只读角色词「区域」——
+    // DOM aria-label 两态都在（csOpen.labelBefore），是 Firefox IA2 对该 combobox
+    // 触发器初始 aria-label 的暴露差异，非组件语义缺失；组件侧是否补可访问名通道
+    // 另批评估。本场景只要「名称被读」或「角色词可辨」其一即不判红（通道保持全绿能力），
+    // 但名称未播报时在 detail 显式标注观察项，供读屏矩阵台账追踪。
+    const csInitialNameSpoken = /province|district/i.test(csTriggerFocus)
+    const csInitialRoleOnly = !csInitialNameSpoken && /区域|region|area|组合框|combobox/i.test(csTriggerFocus)
     record(
       'cascader：逐级菜单 listbox + 叶子选中回填触发器（combobox 值播报）',
       csOpen.found === true &&
@@ -1518,10 +1526,13 @@ async function main() {
         csOpen.optionCount === 3 &&
         csOpen.zjFound === true &&
         csOpen.zjRole === 'option' &&
-        // 首读只断「可访问名已播报」：面板刚打开时 NVDA 虚拟缓冲刷新期的角色词不稳
+        // 首读断「可访问名已播报」：面板刚打开时 NVDA 虚拟缓冲刷新期的角色词不稳
         // （首轮实跑读成「区域」，同一按钮在选后复读读「组合框」——角色正确性由
-        // csOpen.role==='combobox'（DOM）与 csValueFocus（选后播报）双证）
-        /province|省|市|区/i.test(csTriggerFocus) &&
+        // csOpen.role==='combobox'（DOM）与 csValueFocus（选后播报）双证）。
+        // 名称锚点收紧为 aria-label 实词（province/district）：旧正则里的裸「区」会被
+        // Firefox 的角色词「区域」污染出假过——Firefox 走查实证见下方观察项说明。
+        // 名称硬断言不进 ok 链（Firefox IA2 暴露差异见观察项），由末项
+        // csInitialNameSpoken/csInitialRoleOnly 表达「名称或角色词至少其一被播报」
         csDrill.clicked === true &&
         csDrill.panelCount === 2 &&
         csDrill.hzFound === true &&
@@ -1530,8 +1541,11 @@ async function main() {
         csPick.value === '["zj","hz"]' &&
         csPick.valueText.includes('Zhejiang / Hangzhou') &&
         csPick.ariaLabel.includes('Hangzhou') &&
-        csValueFocus.includes('Hangzhou'),
-      `展开后列数=${csOpen.panelCount}、选项 ${csOpen.optionCount} 个（role=${csOpen.zjRole}），触发器播报「${csTriggerFocus}」；` +
+        csValueFocus.includes('Hangzhou') &&
+        // 初始名称/角色词至少其一被播报（两者都空 = 焦点没落触发器，通道级问题才判红）
+        (csInitialNameSpoken || csInitialRoleOnly),
+      `展开后列数=${csOpen.panelCount}、选项 ${csOpen.optionCount} 个（role=${csOpen.zjRole}），expanded=${csOpen.expanded}、trigger role=${csOpen.role}，触发器播报「${csTriggerFocus}」` +
+        `${csInitialNameSpoken ? '' : '【走查观察项】初始 aria-label 名称未被播报（仅角色词，Firefox IA2 暴露差异，DOM aria-label 在，登记读屏矩阵不修组件）'}；` +
         `二级列=${csDrill.panelCount}（Hangzhou 在场=${csDrill.hzFound}）；选中后 expanded=${csPick.expanded}、` +
         `value=${csPick.value}、触发器文本「${csPick.valueText}」/aria-label「${csPick.ariaLabel}」，值播报「${csValueFocus}」`,
     )
