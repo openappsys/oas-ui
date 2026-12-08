@@ -62,7 +62,7 @@ If you encounter an accessibility barrier outside this list, please report it vi
 
 ## Evaluation boundaries and reliability
 
-The evaluation evidence decreases in reliability across four layers (see [Evaluation methods](#evaluation-methods)): machine-verifiable (automated scans and hard gates — repeatable, runs in CI) > semantics and keyboard (locked by tests and probes) > screen-reader verification (single-engine scripted) > on-device manual (not yet covered). The conformance status above uses these evidence tiers: **the machine-verifiable layer is fully green within its stated scope** (contrast legacy guarded by the ratchet); remaining items from the other layers are listed under [Known issues](#known-issues).
+The evaluation evidence decreases in reliability across four layers (see [Evaluation methods](#evaluation-methods)): machine-verifiable (automated scans and hard gates — repeatable, runs in CI) > semantics and keyboard (locked by tests and probes) > screen-reader verification (NVDA / TalkBack scripted) > on-device manual (not yet covered). The conformance status above uses these evidence tiers: **the machine-verifiable layer is fully green within its stated scope** (contrast legacy guarded by the ratchet); remaining items from the other layers are listed under [Known issues](#known-issues).
 
 Two honest notes:
 
