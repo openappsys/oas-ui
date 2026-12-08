@@ -65,7 +65,7 @@ Typography components for text, titles, and paragraphs.
 <DemoBlock title="Text depth">
   <oas-text depth="1">Depth 1 (secondary)</oas-text>
   <oas-text depth="2">Depth 2 (tertiary)</oas-text>
-  <oas-text depth="3">Depth 3 (weakest)</oas-text>
+  <oas-text depth="3">Depth 3 (same color as tier 2; semantic marker)</oas-text>
 </DemoBlock>
 
 <DemoBlock title="Custom tag">
@@ -224,7 +224,7 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | `copy-text` | Custom content to copy (defaults to the current text) | `string` | — |
 | `copyable` | Show a copy button that copies the text content on click | `boolean` | — |
 | `delete` | Strikethrough (`<del>` semantics) | `boolean` | — |
-| `depth` | Text softening tier: `1` / `2` / `3` (progressively lighter); only effective with `type="default"` | `string` | — |
+| `depth` | Text softening tier: `1` (darkest) / `2` / `3` (2 and 3 share the same muted text color — softened text never reuses the disabled color; use `type="disabled"` for true disabled semantics); only effective with `type="default"` | `string` | — |
 | `ellipsis` | Single-line ellipsis when the text overflows its container | `boolean` | — |
 | `ellipsis-suffix` | Suffix preserved when ellipsized (e.g. an expand link); works with `ellipsis` / `line-clamp` | `string` | — |
 | `italic` | Italic (`<em>` semantics) | — | — |
@@ -272,7 +272,7 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | `copy-text` | Custom content to copy (defaults to the current text) | `string` | — |
 | `copyable` | Show a copy button that copies the text content on click | `boolean` | — |
 | `delete` | Strikethrough (`<del>` semantics) | `boolean` | — |
-| `depth` | Text softening tier: `1` / `2` / `3` (progressively lighter); only effective with `type="default"` | `string` | — |
+| `depth` | Text softening tier: `1` (darkest) / `2` / `3` (2 and 3 share the same muted text color — softened text never reuses the disabled color; use `type="disabled"` for true disabled semantics); only effective with `type="default"` | `string` | — |
 | `ellipsis` | Single-line ellipsis when the text overflows its container | `boolean` | — |
 | `ellipsis-suffix` | Suffix preserved when ellipsized (e.g. an expand link); works with `ellipsis` / `line-clamp` | `string` | — |
 | `italic` | Italic (`<em>` semantics) | — | — |
@@ -319,7 +319,7 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | `copy-text` | Custom content to copy (defaults to the current text) | `string` | — |
 | `copyable` | Show a copy button that copies the text content on click | `boolean` | — |
 | `delete` | Strikethrough (`<del>` semantics) | `boolean` | — |
-| `depth` | Text softening tier: `1` / `2` / `3` (progressively lighter); only effective with `type="default"` | `string` | — |
+| `depth` | Text softening tier: `1` (darkest) / `2` / `3` (2 and 3 share the same muted text color — softened text never reuses the disabled color; use `type="disabled"` for true disabled semantics); only effective with `type="default"` | `string` | — |
 | `ellipsis` | Single-line ellipsis when the text overflows its container | `boolean` | — |
 | `ellipsis-suffix` | Suffix preserved when ellipsized (e.g. an expand link); works with `ellipsis` / `line-clamp` | `string` | — |
 | `italic` | Italic (`<em>` semantics) | — | — |

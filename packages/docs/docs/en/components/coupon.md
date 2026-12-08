@@ -20,7 +20,7 @@ Both forms share the same card rendering:
 
 ## Status semantics
 
-`status="expired|used"` uses a muted surface and disabled text; `status="unavailable"` pairs with `reason` to explain why (minimum spend unmet etc.):
+`status="expired|used"` uses a muted surface with muted-but-readable text (the amount stays readable and no longer reuses the disabled color); `status="unavailable"` pairs with `reason` to explain why (minimum spend unmet etc.):
 
 <DemoBlock title="Expired / used / not eligible">
   <oas-coupon amount="20" threshold="99" status="expired"></oas-coupon>
