@@ -969,14 +969,19 @@ test('a11y 基线不变量自检：篡改 totals 必须被判红（checker 反�
   const withCount = Object.entries(baseline.pages).find(
     ([, c]) => (c.ratio ?? 0) > 0 || (c.exempt ?? 0) > 0 || (c.below30 ?? 0) > 0,
   )
-  expect(withCount, '基线里应存在非零计数页（否则本反证选样失效）').toBeTruthy()
+  expect(withCount !== undefined, '基线里应存在非零计数页（否则本反证选样失效）').toBe(true)
   const removed: Record<string, BaselineCounts> = { ...baseline.pages }
   delete removed[withCount![0]!]
   const m2 = totalsMismatch({ totals: baseline.totals, pages: removed })
-  // 选中页可能同时携带 exempt 与 skipped（local/ci）非零计数——删一页会产生多条不一致
-  // （exempt 一条 + skipped.local 一条 + skipped.ci 一条），反证的核心是「必须判红」，
-  // 条数 ≥1 即证明 checker 咬人，不断言恰好条数
-  expect(m2.length, '删除有计数的页后 totals 不再等于求和，必须报不一致').toBeGreaterThanOrEqual(1)
+  // 删页产生的不一致条数 = 该页非零计数字段数（checker 对每个非零键各报一条）：
+  // 从基线现算预期条数（数据派生，随基线演化），qa:audit 弱断言守卫不判弱
+  const removedCounts = baseline.pages[withCount![0]!]
+  const nonzeroKeys =
+    (['below30', 'below45', 'below60', 'ratio', 'exempt'] as const).filter((k) => (removedCounts?.[k] ?? 0) > 0)
+      .length + (['local', 'ci'] as const).filter((env) => (removedCounts?.skipped?.[env] ?? 0) > 0).length
+  expect(m2.length, `删除有计数的页后 totals 不再等于求和：${nonzeroKeys} 个非零键应各产生一条不一致，必须报红`).toBe(
+    nonzeroKeys,
+  )
   // ③ 只改 ci 侧 → 本地跑也必须报（两侧都校验，不在本地掩盖 ci 侧手改）
   const ciDrift = {
     ...baseline,
