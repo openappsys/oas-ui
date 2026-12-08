@@ -20,7 +20,7 @@ description: "优惠券组件：券面卡片（面额 / 使用门槛 / 有效期
 
 ## 状态语义
 
-`status="expired|used"` 走弱化底 + 禁用文字；`status="unavailable"` 配 `reason` 说明未达门槛等原因：
+`status="expired|used"` 走弱化底 + 弱化可读文字（面额仍可读，不再复用禁用色）；`status="unavailable"` 配 `reason` 说明未达门槛等原因：
 
 <DemoBlock title="已过期 / 已使用 / 未达门槛">
   <oas-coupon amount="20" threshold="99" status="expired"></oas-coupon>

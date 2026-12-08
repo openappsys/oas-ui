@@ -65,7 +65,7 @@ description: 文本、标题、段落排版组件。
 <DemoBlock title="文字深度（depth）">
   <oas-text depth="1">一档弱化（说明文字）</oas-text>
   <oas-text depth="2">二档弱化（次要说明）</oas-text>
-  <oas-text depth="3">三档弱化（最次要）</oas-text>
+  <oas-text depth="3">三档弱化（与二档同色，语义标记用）</oas-text>
 </DemoBlock>
 
 <DemoBlock title="换标签（tag）">
@@ -224,7 +224,7 @@ description: 文本、标题、段落排版组件。
 | `copy-text` | 自定义复制内容（缺省复制当前文本） | `string` | — |
 | `copyable` | 显示复制按钮，点击复制文本内容 | `boolean` | — |
 | `delete` | 删除线（`<del>` 语义） | `boolean` | — |
-| `depth` | 文字弱化档位：`1` / `2` / `3`（主色渐淡）；仅 `type="default"` 时生效 | `string` | — |
+| `depth` | 文字弱化档位：`1`（最深）/ `2` / `3`（2 与 3 同色，均为次要说明色——弱化文本不复用禁用色，需真禁用语义用 `type="disabled"`）；仅 `type="default"` 时生效 | `string` | — |
 | `ellipsis` | 超出容器宽度后单行省略（nowrap + ellipsis） | `boolean` | — |
 | `ellipsis-suffix` | 省略时保留的后缀（如展开链接），与 `ellipsis` / `line-clamp` 同用 | `string` | — |
 | `italic` | 斜体（`<em>` 语义） | — | — |
@@ -272,7 +272,7 @@ description: 文本、标题、段落排版组件。
 | `copy-text` | 自定义复制内容（缺省复制当前文本） | `string` | — |
 | `copyable` | 显示复制按钮，点击复制文本内容 | `boolean` | — |
 | `delete` | 删除线（`<del>` 语义） | `boolean` | — |
-| `depth` | 文字弱化档位：`1` / `2` / `3`（主色渐淡）；仅 `type="default"` 时生效 | `string` | — |
+| `depth` | 文字弱化档位：`1`（最深）/ `2` / `3`（2 与 3 同色，均为次要说明色——弱化文本不复用禁用色，需真禁用语义用 `type="disabled"`）；仅 `type="default"` 时生效 | `string` | — |
 | `ellipsis` | 超出容器宽度后单行省略（nowrap + ellipsis） | `boolean` | — |
 | `ellipsis-suffix` | 省略时保留的后缀（如展开链接），与 `ellipsis` / `line-clamp` 同用 | `string` | — |
 | `italic` | 斜体（`<em>` 语义） | — | — |
@@ -319,7 +319,7 @@ description: 文本、标题、段落排版组件。
 | `copy-text` | 自定义复制内容（缺省复制当前文本） | `string` | — |
 | `copyable` | 显示复制按钮，点击复制文本内容 | `boolean` | — |
 | `delete` | 删除线（`<del>` 语义） | `boolean` | — |
-| `depth` | 文字弱化档位：`1` / `2` / `3`（主色渐淡）；仅 `type="default"` 时生效 | `string` | — |
+| `depth` | 文字弱化档位：`1`（最深）/ `2` / `3`（2 与 3 同色，均为次要说明色——弱化文本不复用禁用色，需真禁用语义用 `type="disabled"`）；仅 `type="default"` 时生效 | `string` | — |
 | `ellipsis` | 超出容器宽度后单行省略（nowrap + ellipsis） | `boolean` | — |
 | `ellipsis-suffix` | 省略时保留的后缀（如展开链接），与 `ellipsis` / `line-clamp` 同用 | `string` | — |
 | `italic` | 斜体（`<em>` 语义） | — | — |
