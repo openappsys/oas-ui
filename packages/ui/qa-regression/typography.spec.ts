@@ -63,9 +63,13 @@ test('typography 补齐：修饰六布尔原生标签语义、line-clamp 两行�
   expect(Math.abs(r.clampRatio - 2)).toBeLessThanOrEqual(0.5)
   // copy-text 覆盖
   expect(r.copied).toBe('CUSTOM-TEXT')
-  // depth 三档颜色不同（逐档弱化）
+  // depth 弱化档：depth-1（secondary-strong，最深）≠ depth-2/3（secondary）；depth-2 与
+  // depth-3 视觉合并同色（三档弱化的最弱档不再复用禁用色——弱化文本仍需可读，
+  // 需真禁用语义显式用 type="disabled"，其映射保留禁用色）；各档均不复用禁用色与主色
   expect(r.d1).not.toBe(r.d2)
-  expect(r.d2).not.toBe(r.d3)
+  expect(r.d2).toBe(r.d3)
+  expect(r.d3).not.toBe('rgb(161, 161, 170)') // 非 disabled 色（修正前 depth-3 走禁用色）
+  expect(r.d3).not.toBe('rgb(11, 108, 255)') // 非 primary 本色（弱化档不走实底主色）
 })
 
 test('typography 省略约束链：ellipsis/ellipsis-suffix/line-clamp 均不溢出父容器（wrap 层 max-width 回归）', async ({

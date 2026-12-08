@@ -271,9 +271,12 @@ const STYLE = `
   color: var(--oas-color-text-disabled);
   cursor: not-allowed;
 }
-[part='grid'] .day.outside {
+[part='grid'] .day.outside:not(.selected):not(.range-start):not(.range-end) {
   /* 非当月日期：可点击选中（非 disabled 格），走弱化可读通道而非禁用色（禁用色语义修正，
-     修正前 exempt 依赖 axe 禁用豁免跳过对比度评估——secondary on 面板底 ≥4.5 真实达标） */
+     修正前 exempt 依赖 axe 禁用豁免跳过对比度评估——secondary on 面板底 ≥4.5 真实达标）。
+     :not(...) 排除选中/范围端点：跨月选中格或跨月范围端点（翻月后落在视图外周）与本规则
+     同特异性、且源顺序在 .selected/.range-* 之后——不排除会被弱化色覆盖主色实底上的
+     on 档文字（交互态 axe 实证 #6e6e77 on #0b6cff），实底文字必须保持 on 档对比 */
   color: var(--oas-color-text-secondary);
 }
 [part='grid'] .months {
