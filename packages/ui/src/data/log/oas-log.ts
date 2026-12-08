@@ -292,6 +292,14 @@ function perceptualScore(fg: [number, number, number], bg: [number, number, numb
   return Math.abs(raw > -0.1 ? 0 : raw + 0.027) * 100
 }
 
+/** WCAG 比值 ≥min 达标判定（fg/bg 各为 RGB 数组） */
+function wcagRatioOk(fg: [number, number, number], bg: [number, number, number], min: number): boolean {
+  const ly = luminanceRgb(fg)
+  const by = luminanceRgb(bg)
+  const [hi, lo] = ly >= by ? [ly, by] : [by, ly]
+  return (hi + 0.05) / (lo + 0.05) >= min
+}
+
 /** 把任意 RGB 调整为在给定底色上感知对比度 ≥62 且 WCAG 比值 ≥minWcag 的可读色（保持色相，向黑/白混合） */
 function adjustForBackground(
   rgb: [number, number, number],
@@ -300,14 +308,7 @@ function adjustForBackground(
 ): [number, number, number] {
   const lightBg = luminanceRgb(background) > 0.5
   let out = [...rgb] as [number, number, number]
-  const wcagOk = (c: [number, number, number]): boolean => {
-    if (minWcag <= 0) return true
-    const ly = luminanceRgb(c)
-    const by = luminanceRgb(background)
-    const [hi, lo] = ly >= by ? [ly, by] : [by, ly]
-    return (hi + 0.05) / (lo + 0.05) >= minWcag
-  }
-  for (let i = 0; i < 40 && (perceptualScore(out, background) < 62 || !wcagOk(out)); i++) {
+  for (let i = 0; i < 40 && (perceptualScore(out, background) < 62 || !wcagRatioOk(out, background, minWcag)); i++) {
     out = out.map((v) => (lightBg ? v * 0.86 : v + (255 - v) * 0.14)) as [number, number, number]
   }
   return out
@@ -329,12 +330,23 @@ function themedRgbColor(value: string): { light: string; dark: string } | null {
   return { light: rgbString(light), dark: rgbString(dark) }
 }
 
-/** 彩色背景上的前景兜底：显式前景达标则保留，否则自动选黑/白中对比更高者 */
+/**
+ * 彩色背景上的前景兜底：
+ * - fg 为 null → 黑白中选对比更高者（无从校正，保底可读）
+ * - fg 双达标（感知 ≥62 且 WCAG ≥4.5）→ 原样保留（内容保真）
+ * - 否则 → adjustForBackground 保 hue 校正到双达标（与 themedRgbColor 同口径；
+ *   部分 ANSI 前景会被校正得更深，属可读性提升——彩色底文字此前只过感知门禁、
+ *   WCAG 比值可能不达 axe color-contrast 门禁）
+ * 黑白兜底不再用于「有 fg 但不达标」场景：直接丢弃用户指定色改黑/白会丢失 ANSI 色彩语义。
+ */
 function readableOnBackground(fgRgb: [number, number, number] | null, bgRgb: [number, number, number]): string {
-  if (fgRgb && perceptualScore(fgRgb, bgRgb) >= 62) return rgbString(fgRgb)
-  const dark: [number, number, number] = [0, 0, 0]
-  const light: [number, number, number] = [255, 255, 255]
-  return rgbString(perceptualScore(dark, bgRgb) >= perceptualScore(light, bgRgb) ? dark : light)
+  if (!fgRgb) {
+    const dark: [number, number, number] = [0, 0, 0]
+    const light: [number, number, number] = [255, 255, 255]
+    return rgbString(perceptualScore(dark, bgRgb) >= perceptualScore(light, bgRgb) ? dark : light)
+  }
+  if (perceptualScore(fgRgb, bgRgb) >= 62 && wcagRatioOk(fgRgb, bgRgb, 4.5)) return rgbString(fgRgb)
+  return rgbString(adjustForBackground(fgRgb, bgRgb, 4.5))
 }
 
 /** 16 色背景上的前景兜底：显式前景按标准 ANSI RGB 渲染；不达标或未给前景时自动选黑/白 */

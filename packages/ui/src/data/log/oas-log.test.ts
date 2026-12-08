@@ -518,9 +518,10 @@ describe('OASLog ANSI 着色（ansi 属性）', () => {
     const spans = lineAt(el).querySelectorAll('span')
     expect(spans[0]!.classList.contains('ansi-bg-red')).toBe(true)
     expect(spans[0]!.style.color).toMatch(/255, 255, 255|#fff/i)
-    // 黑字在 ANSI 红底上对比不足 → 自动改用白字
+    // 黑字在 ANSI 红底上感知不达标 → 不再丢弃 fg 改黑白兜底（丢色失 ANSI 语义），
+    // 而是保 hue 向白校正到双达标（感知 ≥62 且 WCAG ≥4.5）——产物为近白浅灰
     expect(spans[1]!.classList.contains('ansi-bg-red')).toBe(true)
-    expect(spans[1]!.style.color).toMatch(/255, 255, 255|#fff/i)
+    expect(spans[1]!.style.color).toBe('rgb(240, 240, 240)')
     // 亮黄底 → 深色字
     expect(spans[2]!.classList.contains('ansi-bg-bright-yellow')).toBe(true)
     expect(spans[2]!.style.color).toMatch(/0, 0, 0|#000/i)
