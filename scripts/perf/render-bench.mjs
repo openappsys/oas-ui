@@ -4,6 +4,9 @@
  *
  * 环境：happy-dom（与 packages/ssr/src/shim.ts 同思路的最小 DOM shim）——
  * 组件类求值需要全局 HTMLElement/customElements，先装 shim 再动态 import 组件 dist。
+ * 需要大堆运行（`pnpm perf:bench` 已带 --max-old-space-size=8192）：
+ * happy-dom 的 DOM retained 内存随组件面增长，100 迭代的 table/select/form 用例
+ * 会超 Node 默认 4GB 堆上限（实测 OOM），8GB 一次通过。
  *
  * 测量对象（基于 `pnpm build` 之后的发布产物 dist）：
  *   - 首渲染：button、input、table（100 行）、select（100 选项）、tabs（10 面板）、form（10 字段）
