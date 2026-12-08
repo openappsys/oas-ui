@@ -520,6 +520,96 @@
       "file": "packages/ui/src/workbench/titlebar/oas-traffic-lights.ts",
       "snippet": "--oas-traffic-lights-symbol: rgba(0, 0, 0, 0.55);",
       "reason": "窗口红绿灯平台固有颜色（macOS 窗口控件标准色，非设计 token 配色）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-black: light-dark(#43484f",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-red: light-dark(#c22f2f",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-green: light-dark(#177a37",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-yellow: light-dark(#96690a",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-blue: light-dark(#0f5cb8",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-magenta: light-dark(#a11da1",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-cyan: light-dark(#0d7a8a",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-white: light-dark(#5c616c",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-black: light-dark(#676d7a",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-red: light-dark(#e04b44",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-green: light-dark(#2c9548",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-yellow: light-dark(#b07c11",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-blue: light-dark(#2f7fe0",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-magenta: light-dark(#c23cc2",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-cyan: light-dark(#2596a8",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/data/log/oas-log.ts",
+      "snippet": "--ansi-bright-white: light-dark(#7e8490",
+      "reason": "ANSI 16 色固有调色板定义（terminal 语义色，light-dark 明暗双值；非主题 token 体系，色值经感知对比度微调）"
+    },
+    {
+      "file": "packages/ui/src/basic/badge/oas-badge.ts",
+      "snippet": "color: #1a1a1a;",
+      "reason": "premium 缎带金属刻字（近黑凹刻效果，金底派生皮肤固定装饰色，明暗通用，通行金属徽章做法）"
+    },
+    {
+      "file": "packages/ui/src/basic/badge/oas-badge.ts",
+      "snippet": "text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);",
+      "reason": "premium 缎带金属刻字顶部 1px 高光（遮罩阴影语义色，明暗通用）"
     }
   ]
 }
