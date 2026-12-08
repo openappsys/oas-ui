@@ -422,7 +422,9 @@ const STYLE = `
   border-radius: var(--oas-radius-xs);
 }
 .day.outside {
-  color: var(--oas-color-text-disabled);
+  /* 非当月日格：内部日期数字按钮可点击（emit day-click），走弱化可读通道而非禁用色
+     （禁用色语义修正——可交互元素不占用禁用豁免，secondary on 面板底 ≥4.5 真实达标） */
+  color: var(--oas-color-text-secondary);
 }
 .day.today .num {
   color: var(--oas-color-primary);

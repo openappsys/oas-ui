@@ -1,12 +1,12 @@
 {
   "note": "感知对比度 ratchet 基线（只许降不许升）：逐页记录 <30/<45/<60 档节点数、axe 比值违规数、禁用态豁免数（exempt）与无法评分数（skipped，非纯色 fg/bg，双环境 {local, ci}：CI 取 ci 侧、本地取 local 侧）。scannedPages 是本次生成时的扫描页快照，pages ∪ zeroPages 必须恰好覆盖它（zeroPages = 两项全零的页）；当前 docs 新增页按零基线参与门禁，删页/改名须重生成。更新方式见 a11y.spec.ts 顶部说明。",
   "totals": {
-    "sampled": 118596,
+    "sampled": 119886,
     "below30": 0,
     "below45": 0,
     "below60": 0,
     "ratio": 0,
-    "exempt": 1342,
+    "exempt": 52,
     "skipped": {
       "local": 7962,
       "ci": 8480
@@ -188,28 +188,6 @@
       "skipped": {
         "local": 3,
         "ci": 3
-      }
-    },
-    "calendar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 217,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "calendar.html::dark": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 217,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "card.html": {
@@ -415,7 +393,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 9,
         "ci": 9
@@ -426,7 +404,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 9,
         "ci": 9
@@ -496,28 +474,6 @@
       "skipped": {
         "local": 12,
         "ci": 12
-      }
-    },
-    "coupon.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 2,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "coupon.html::dark": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 2,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "diff-viewer.html": {
@@ -1427,7 +1383,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 88,
+      "exempt": 0,
       "skipped": {
         "local": 12,
         "ci": 12
@@ -1438,7 +1394,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 88,
+      "exempt": 0,
       "skipped": {
         "local": 12,
         "ci": 12
@@ -1977,7 +1933,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 1,
       "skipped": {
         "local": 2,
         "ci": 2
@@ -1988,7 +1944,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 1,
       "skipped": {
         "local": 2,
         "ci": 2
@@ -2236,28 +2192,6 @@
         "ci": 3
       }
     },
-    "en/calendar.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 216,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/calendar.html::dark": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 216,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
     "en/card.html": {
       "below30": 0,
       "below45": 0,
@@ -2461,7 +2395,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 9,
         "ci": 9
@@ -2472,7 +2406,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 9,
         "ci": 9
@@ -2542,28 +2476,6 @@
       "skipped": {
         "local": 12,
         "ci": 12
-      }
-    },
-    "en/coupon.html": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 2,
-      "skipped": {
-        "local": 0,
-        "ci": 0
-      }
-    },
-    "en/coupon.html::dark": {
-      "below30": 0,
-      "below45": 0,
-      "below60": 0,
-      "ratio": 0,
-      "exempt": 2,
-      "skipped": {
-        "local": 0,
-        "ci": 0
       }
     },
     "en/descriptions.html": {
@@ -3517,7 +3429,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 88,
+      "exempt": 0,
       "skipped": {
         "local": 54,
         "ci": 54
@@ -3528,7 +3440,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 88,
+      "exempt": 0,
       "skipped": {
         "local": 54,
         "ci": 54
@@ -4089,7 +4001,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 1,
       "skipped": {
         "local": 3,
         "ci": 3
@@ -4100,7 +4012,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 1,
       "skipped": {
         "local": 3,
         "ci": 3
@@ -4199,7 +4111,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 4,
         "ci": 4
@@ -4210,7 +4122,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 4,
         "ci": 4
@@ -4375,7 +4287,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 11,
+      "exempt": 0,
       "skipped": {
         "local": 39,
         "ci": 44
@@ -4386,7 +4298,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 11,
+      "exempt": 0,
       "skipped": {
         "local": 39,
         "ci": 44
@@ -4529,7 +4441,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 8,
         "ci": 8
@@ -4540,7 +4452,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 2,
+      "exempt": 0,
       "skipped": {
         "local": 8,
         "ci": 8
@@ -4727,7 +4639,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 11,
+      "exempt": 0,
       "skipped": {
         "local": 40,
         "ci": 47
@@ -4738,7 +4650,7 @@
       "below45": 0,
       "below60": 0,
       "ratio": 0,
-      "exempt": 11,
+      "exempt": 0,
       "skipped": {
         "local": 40,
         "ci": 47
@@ -4892,6 +4804,7 @@
     "bottom-sheet.html",
     "bubble.html",
     "button.html",
+    "calendar.html",
     "category.html",
     "code-button.html",
     "code.html",
@@ -4900,6 +4813,7 @@
     "combobox.html",
     "confirm.html",
     "countdown.html",
+    "coupon.html",
     "curtain.html",
     "date-picker.html",
     "descriptions.html",
@@ -4924,6 +4838,7 @@
     "en/bottom-sheet.html",
     "en/bubble.html",
     "en/button.html",
+    "en/calendar.html",
     "en/category.html",
     "en/code-button.html",
     "en/code.html",
@@ -4932,6 +4847,7 @@
     "en/combobox.html",
     "en/confirm.html",
     "en/countdown.html",
+    "en/coupon.html",
     "en/curtain.html",
     "en/date-picker.html",
     "en/divider.html",

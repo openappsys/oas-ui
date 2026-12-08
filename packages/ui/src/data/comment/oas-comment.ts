@@ -92,12 +92,16 @@ const STYLE = `
 .children ::slotted(oas-comment:first-child) {
   margin-block-start: 0;
 }
-/* 已解决条目（resolved 在场）：弱色 + 正文划线，全部 token 化（暗色跟随 token 变体） */
+/* 已解决条目（resolved 在场）：弱色 + 正文划线，全部 token 化（暗色跟随 token 变体）。
+   author/time/reply/quote 为弱化可读通道（secondary）而非禁用色——已解决评论的
+   作者/时间/引用是用户回看解决过程必须读的信息，禁用色语义修正
+   （修正前依赖 axe 禁用豁免跳过对比度评估；secondary on 白底 ≈4.96 真实达标）。
+   content 划线色保留 disabled——删除线是装饰线（非文字前景），延续「已解决」的视觉语言 */
 :host([resolved]) .author,
 :host([resolved]) .time,
 :host([resolved]) .reply,
 :host([resolved]) .quote {
-  color: var(--oas-color-text-disabled);
+  color: var(--oas-color-text-secondary);
 }
 :host([resolved]) .content {
   color: var(--oas-color-text-secondary);

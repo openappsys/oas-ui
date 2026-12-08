@@ -120,16 +120,19 @@ const BASE_STYLE = `
   font-size: var(--oas-font-size-lg);
 }
 /* depth 三档弱化（纯 token 组合，无自造色值）：
-   depth-1 用 secondary-strong（更深一档）、depth-2 用 secondary（axe 比值 ≥4.9 达标）、
-   depth-3 用 disabled（禁用档；「三级弱化」与禁用语义的重叠是既有设计，不在本批扩改） */
+   depth-1 用 secondary-strong（更深一档）、depth-2/depth-3 用 secondary
+   （三档弱化的最弱档不再复用禁用色——弱化文本仍需可读，见 depth-3 注释） */
 .text.depth-1 {
   color: var(--oas-color-text-secondary-strong);
 }
 .text.depth-2 {
   color: var(--oas-color-text-secondary);
 }
+/* depth-3：三档弱化的最弱档不再复用禁用色——弱化文本仍需可读（axe 比值法门禁），
+   视觉与 depth-2 合并到 secondary 档；需要「真禁用」语义请显式用 type="disabled"
+   （该映射保留禁用色，为对照组性质）。depth-3 属性 API 不变，存量用法零破坏 */
 .text.depth-3 {
-  color: var(--oas-color-text-disabled);
+  color: var(--oas-color-text-secondary);
 }
 /* 组合：delete + underline 同设时删除线优先（text-decoration 单值，delete 后写覆盖 underline） */
 .text.delete.underline {
