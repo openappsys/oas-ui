@@ -973,7 +973,10 @@ test('a11y 基线不变量自检：篡改 totals 必须被判红（checker 反�
   const removed: Record<string, BaselineCounts> = { ...baseline.pages }
   delete removed[withCount![0]!]
   const m2 = totalsMismatch({ totals: baseline.totals, pages: removed })
-  expect(m2.length, '删除有计数的页后 totals 不再等于求和，必须报不一致').toBe(1)
+  // 选中页可能同时携带 exempt 与 skipped（local/ci）非零计数——删一页会产生多条不一致
+  // （exempt 一条 + skipped.local 一条 + skipped.ci 一条），反证的核心是「必须判红」，
+  // 条数 ≥1 即证明 checker 咬人，不断言恰好条数
+  expect(m2.length, '删除有计数的页后 totals 不再等于求和，必须报不一致').toBeGreaterThanOrEqual(1)
   // ③ 只改 ci 侧 → 本地跑也必须报（两侧都校验，不在本地掩盖 ci 侧手改）
   const ciDrift = {
     ...baseline,
