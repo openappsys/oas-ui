@@ -33,6 +33,16 @@
 
 ---
 
+## 未发布：导航重组（文档层）
+
+- 形态：文档站组件导航按「用户要做什么」重排——① 原「表单组件（41）」拆为「录入组件（24）/ 选中与调节（12）/ 表单编排（5）」，组内保持 slug 字母序（延续 v2.6.6 决策）；② 新增「浮层组件（6）」（tooltip / popover / hover-card / popconfirm / dropdown / context-menu），从反馈与导航两侧收拢「需要锚点定位的浮层原语」；③ 反馈组更名「反馈组件」（27→23）、导航组移出 dropdown / context-menu 后 22→20；④ 侧栏末尾加「动效」入口（非组件组，单链接指向 tokens 页 `#动效` 锚点；tokens 页补 `## 动效` 节，原「减弱动效」降为 `###`，zh/en 结构对齐）；⑤ `status-bar` 与 `statusbar` 两页各补「与 X 的分工」辨析行 + **空格分隔的「检索词」行**（本地搜索按空白分词：中文句内的词不单独建索引，实测「底栏」只在分词行生效后命中桌面版、「刘海」命中占位版；「移动端状态栏」这类连写长词仍查不到，属分词口径限制，记录不改）。
+- 边界：**仅文档层**——`packages/ui/src/` 零改动、组件零增删（187 页不变，纯归位）；`sidebar.ts` 仍是分组单一数据源，zh/en 侧栏、zh/en 总览页、`llms.txt` 五处随源派生。
+- **文档分组 ≠ 源码目录（口径记录）**：文档导航分组按用户心智划分，源码 `packages/ui/src/<族>/` 按工程边界（CDN 族包、体量预算、依赖方向）划分，两者独立演化、不互为映射。特别注意源码 `overlay/`（curtain / drag / floating / share-sheet）与文档「浮层组件」（带锚点的浮层原语）语义不同，勿按同名互推。
+- 不做项：源码目录重组（import 路径 / CDN 族包 / 体积预算联动，用户可见收益为零）；组件增删与页面合并；其余分组不动（组名与成员已对齐）；机器可读目录（catalog 元数据）单独立项；英文侧栏条目名（两条 StatusBar 仍同文，改条目名属命名契约变更，另议）；本地搜索分词器调优（CJK 分词口径影响全站，另议）。
+- 验收：`docs:check` / `docs:zh-en` / `llms:check` / `format:check` / `typecheck` 全绿；`sidebar-order.test.ts` 新增四条守卫（每页恰在一组 / 浮层收拢 / 表单三段并集守恒 / 动效锚点与真实标题一致）；全量 e2e 绿；用户视角核对（分组展开折叠、浮层组可点、StatusBar 两页搜索可区分、动效链接可达、明暗双主题截图）。
+
+---
+
 ## v2.7.0：IDE 支持三件套（CEM + 类型增强 + 编辑器片段）
 
 - 形态：三件套——① `custom-elements.json`（CEM 2.1）落 `packages/ui/custom-elements.json`（包根，不入 dist）+ package.json `customElements` 字段 + exports/files 接线；② opt-in 类型增强 `tag-names.d.ts`（包根；全量 `HTMLElementTagNameMap` 增强，消费方一行引用显式启用——默认不并入类型入口，避免与 monorepo src/dist 双声明、用户侧其他 WC 库的全局增强冲突）；③ `.vscode/oas-ui.code-snippets` + `/guide/ide` 编辑器接入指南（zh/en）。
