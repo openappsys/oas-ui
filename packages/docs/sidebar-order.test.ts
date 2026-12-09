@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { componentSidebar, enComponentSidebar } from './docs/.vitepress/sidebar.js'
+import { componentSidebar, enComponentSidebar, motionNavItemEn, motionNavItemZh } from './docs/.vitepress/sidebar.js'
 import type { DefaultTheme } from 'vitepress'
 
 /** 组件查找口径：统一用 URL slug（英文组件名），不随中文 label 改写 */
@@ -75,6 +75,60 @@ describe('docs 组件导航排序', () => {
       const actual = [...section.matchAll(/\]\(https:\/\/oas-ui\.dev(\/components\/[^)\s]+)\)/g)].map((m) => m[1])
       const expected = (group.items ?? []).map((item) => item.link!)
       expect(actual, `llms.txt「${group.text}」应与 sidebar 精确同序`).toEqual(expected)
+    }
+  })
+})
+
+describe('文档导航分组（心智分组）', () => {
+  it('每个组件页恰好出现在一个分组里（纯归位：不重复、不遗漏）', () => {
+    const pages = readdirSync(resolve(import.meta.dirname, './docs/components'))
+      .filter((f) => f.endsWith('.md') && f !== 'index.md')
+      .map((f) => `/components/${f.replace(/\.md$/, '')}`)
+      .sort()
+    const links = componentSidebar.flatMap((group) => (group.items ?? []).map((item) => item.link!))
+    expect(new Set(links).size, '同一组件不得同时出现在两个分组').toBe(links.length)
+    expect([...links].sort()).toEqual(pages)
+  })
+
+  it('浮层原语收拢在「浮层组件」，反馈 / 导航不再重复持有', () => {
+    const byGroup = new Map(componentSidebar.map((g) => [g.text, (g.items ?? []).map((i) => i.link!)]))
+    const overlayPrimitives = [
+      '/components/context-menu',
+      '/components/dropdown',
+      '/components/hover-card',
+      '/components/popconfirm',
+      '/components/popover',
+      '/components/tooltip',
+    ]
+    expect(byGroup.get('浮层组件')).toEqual(overlayPrimitives)
+    for (const group of ['反馈组件', '导航组件']) {
+      for (const link of overlayPrimitives) {
+        expect(byGroup.get(group), `「${group}」不应再含 ${link}`).not.toContain(link)
+      }
+    }
+  })
+
+  it('表单三段拆分：录入 / 选中与调节 / 表单编排之间无遗漏（并集 = 原表单组）', () => {
+    const formGroups = ['录入组件', '选中与调节', '表单编排']
+    const byGroup = new Map(componentSidebar.map((g) => [g.text, (g.items ?? []).map((i) => i.link!)]))
+    const union = formGroups.flatMap((g) => byGroup.get(g) ?? [])
+    expect(new Set(union).size).toBe(union.length)
+    expect(union).toContain('/components/input')
+    expect(union).toContain('/components/switch')
+    expect(union).toContain('/components/form')
+    // 旧「表单组件」组已不存在
+    expect(byGroup.has('表单组件')).toBe(false)
+  })
+
+  it('动效入口指向设计 Token 页的本语言锚点（非组件组，不占组件链接）', () => {
+    expect(motionNavItemZh.link).toBe('/guide/tokens#动效')
+    expect(motionNavItemEn.link).toBe('/en/guide/tokens#motion')
+    // 锚点必须与页面真实标题一致，否则侧栏是死链
+    expect(readFileSync(resolve(import.meta.dirname, './docs/guide/tokens.md'), 'utf8')).toMatch(/^## 动效$/m)
+    expect(readFileSync(resolve(import.meta.dirname, './docs/en/guide/tokens.md'), 'utf8')).toMatch(/^## Motion$/m)
+    // 组件分组只装组件（动效等资源入口不得混进来）
+    for (const group of componentSidebar) {
+      for (const item of group.items ?? []) expect(item.link).toMatch(/^\/components\//)
     }
   })
 })

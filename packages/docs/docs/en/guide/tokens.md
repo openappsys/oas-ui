@@ -58,7 +58,18 @@ document.documentElement.dataset.theme = 'high-contrast'
 | Z-index      | `--oas-z-dropdown/sticky/fixed/overlay/modal/message/toast/tooltip`                          |
 | Focus ring   | `--oas-focus-ring`                                                                           |
 
-## Reduced motion
+## Motion
+
+All motion is carried by CSS transitions (the library ships no JS animation runtime). Reuse these tokens in host-authored motion so it matches component timing:
+
+| token                   | value                     | use           |
+| ----------------------- | ------------------------- | ------------- |
+| `--oas-transition-fast` | `120ms`                   | hover/active  |
+| `--oas-transition-base` | `180ms`                   | state changes |
+| `--oas-ease-out`        | `cubic-bezier(.2,0,.2,1)` | enter         |
+| `--oas-ease-in-out`     | `cubic-bezier(.4,0,.2,1)` | transition    |
+
+### Reduced motion
 
 The library honors `prefers-reduced-motion` — transitions and animations shorten automatically when the OS prefers reduced motion.
 

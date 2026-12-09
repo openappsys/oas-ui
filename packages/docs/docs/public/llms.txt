@@ -91,51 +91,66 @@
 - [Splitter 分割面板](https://oas-ui.dev/components/splitter): 可调整面板尺寸的分割组件，支持鼠标拖拽、键盘方向键、双击复位、折叠、延迟渲染、多面板与自定义手柄。
 - [StatusBar 状态栏占位](https://oas-ui.dev/components/status-bar): 为嵌入移动宿主的页面预留顶部状态栏高度（env(safe-area-inset-top)），并提供高度与前景色覆盖。
 
-## 表单组件
+## 录入组件
 
 - [AutoComplete 自动完成](https://oas-ui.dev/components/auto-complete): 输入即推荐：值是自由文本（浏览器地址栏 / datalist 心智），建议列表只辅助输入，支持键盘选择、分组、防抖远程建议、自定义渲染。
 - [Calendar 日历](https://oas-ui.dev/components/calendar): 日历组件，月/年两种模式，支持选中、禁用日期、周号与键盘网格导航；日期描述走 Intl.DateTimeFormat（locale 感知）。
 - [Cascader 级联选择](https://oas-ui.dev/components/cascader): 多级联动选择：支持多选勾选、父子解绑、多选值策略、路径搜索、动态加载、受控开合与标签折叠，键盘可操作。
-- [Checkbox 复选框](https://oas-ui.dev/components/checkbox): 原生 <input type="checkbox"> 增强，支持半选、多选组、全选联动、数量限制与卡片形态。
 - [ChipsInput 收件人输入](https://oas-ui.dev/components/chips-input): 收件人 chips 输入：chip 与无边框输入同居一个控件盒。
 - [CodeButton 验证码按钮](https://oas-ui.dev/components/code-button): 「获取验证码」按钮的完整前端流程：点击 → 派发 oas-send → 进入倒计时冷却 → 冷却结束回到可重发。
-- [ColorPicker 颜色选择器](https://oas-ui.dev/components/color-picker): 触发色块弹出调色面板，支持 2D 饱和度-亮度色域 + hue 竖条选色、预设色、RGB 与 hex 输入、透明度通道、渐变模式（多 stop 编辑）、宽容格式解析、清空与受控开关；面板采用 fixed 视口定位，自动避让边缘翻转，也可 inline 就地渲染。
 - [Combobox 组合框](https://oas-ui.dev/components/combobox): 输入框即控件的可过滤组合框：常显可编辑的输入框显示选中项 label，输入实时过滤选项，选中后 value 取 option.value。
 - [DatePicker 日期选择器](https://oas-ui.dev/components/date-picker): 日期选择器，支持 date / daterange / month / monthrange / year / yearrange / datetime / datetimerange / week / quarter 十种类型，键盘可操作，Intl.DateTimeFormat 格式化；触发器为输入框，可直接键入日期或范围（失焦或回车提交，非法输入自动回退）。
 - [DynamicInput 动态列表](https://oas-ui.dev/components/dynamic-input): 数组字段的增删编辑，每行复用 oas-input 组件，支持受控/非受控双模式、键值对行、行内容自定义与按钮排序。
-- [DynamicTags 动态标签](https://oas-ui.dev/components/dynamic-tags): 常驻输入框 + 标签流形态：输入回车/分隔符提交生成标签，支持去重、校验、上限、失焦保存、排序、超量折叠与原位编辑。
 - [Editable 就地编辑](https://oas-ui.dev/components/editable): 点击/回车/空格进入编辑态，Enter 提交、Esc 取消，空值提交默认非破坏；支持多行、图标触发、受控编辑态与提交方式四态组合。
-- [Form 表单](https://oas-ui.dev/components/form): 原生 <form> 增强，支持按 rules 规则对内部字段做校验与提交。
 - [ImageCropper 图片裁剪](https://oas-ui.dev/components/image-cropper): 在舞台内移动 / 缩放裁剪框、拖拽平移图片取景、缩放与旋转图片，确认后拿到裁剪结果。
 - [ImagePicker 图片选择](https://oas-ui.dev/components/image-picker): 多图选择器：点击或拖拽选图 → 缩略图网格 → 排序 / 删除，带数量上限。
 - [Input 输入框](https://oas-ui.dev/components/input): 原生 <input> 增强的基础输入组件。
 - [InputNumber 数字输入框](https://oas-ui.dev/components/input-number): 数字输入组件：内层为文本输入 + 数字键盘（inputmode="decimal"），带步进按钮、范围约束与格式化显示，role="spinbutton" 提供完整的数值 aria 状态。
-- [Knob 旋钮](https://oas-ui.dev/components/knob): 把连续/离散数值编码为圆周角度的旋转输入控件，为参数密集面板（音频/工业/3D）而生：紧凑圆形 + 相对拖拽（无跳变）+ 双极零位。
-- [Matrix 矩阵题](https://oas-ui.dev/components/matrix): 行 = 子问题、列 = 选项的矩阵选择：mode="radio"（默认）行内单选，mode="checkbox" 行内多选。
 - [Mentions 提及](https://oas-ui.dev/components/mentions): 输入 @（或 # 等）触发建议浮层的提及输入组件，适合 @成员 / @任务 / 评论发布等场景。
 - [NumberKeyboard 数字键盘](https://oas-ui.dev/components/number-keyboard): 移动端数字输入辅助件：验证码、金额、车牌号等只需要数字与少量字母的场景。
 - [PasswordStrength 密码强度](https://oas-ui.dev/components/password-strength): 密码强度独立指示条：不包裹输入框，for 精确关联或 slot 自动发现密码输入，与 oas-input / 原生 input 均可组合；内置 0–4 五档评分（长度三档 + 字符类别多样性（含 CJK）− 常见弱口令 / 重复 / 连续字符惩罚）；level 受控、levels 文案覆盖、score-fn 自定义评分 property；4 段分段条全 token 配色（暗色自动正确），默认宽…
 - [Picker 滚轮选择器](https://oas-ui.dev/components/picker): 移动式滚轮列选择器：原生滚动 + 吸附提供惯性手感，滚动/键盘选中落停后回写 value 并派发 oas-change。
 - [PinInput 验证码](https://oas-ui.dev/components/pin-input): 分格验证码输入：字符约束过滤（type / pattern）、分隔符分组、尺寸与形态档位、OTP 短信自动填充、填满自动提交、loading / success 校验反馈；键盘方向键移动、Backspace 回退、粘贴自动分发（含过滤）。
-- [Questionnaire 多步问答](https://oas-ui.dev/components/questionnaire): 步骤驱动的表单流程编排组件：步骤头 + 进度（「第 n / m 步」）+ 每步内容面板 + 单步校验门控。
-- [Radio 单选框](https://oas-ui.dev/components/radio): 原生 <input type="radio"> 增强，支持单选组键盘导航（radiogroup 模式）、数据驱动与卡片形态。
-- [Rank 排序题](https://oas-ui.dev/components/rank): 按名次选择选项：点击（或键盘回车）把选项加入排名序列，已选项显示名次徽标；上移 / 下移 / 移除都是可见按钮，不依赖拖拽。
-- [Rate 评分](https://oas-ui.dev/components/rate): 星级评分，支持键盘方向键调节、半星交互、悬停预览、只读展示与触屏拖拽，默认点击已选中的同一颗星可清空。
-- [SchemaForm 声明式表单](https://oas-ui.dev/components/schema-form): 一份 schema（JSON Schema 子集）+ 可选 uiSchema（UI 注解层）声明式描述表单：运行时编译为渲染计划，
-- [Segmented 分段器](https://oas-ui.dev/components/segmented): 单选的线性分段选择器，用于轻度筛选 / 切换视图，role="radiogroup"，可禁用单项。
 - [Select 选择器](https://oas-ui.dev/components/select): 下拉选择器，支持单选、多选、分组、可清空、远程搜索与自定义创建，尺寸/校验态/受控展开/多选上限齐备，键盘可操作。
-- [Slider 滑块](https://oas-ui.dev/components/slider): 原生 <input type="range"> 增强的滑动条。
-- [Swatch 色板](https://oas-ui.dev/components/swatch): 内联预设色快选与展示的色块件：主题色/tag 色/收藏色等「不开面板直接选色」场景。oas-swatch 为色块件，oas-swatch-group 为选择组（单选 radio 语义 / 多选 checkbox 语义，roving 键盘导航）。
-- [Switch 开关](https://oas-ui.dev/components/switch): role="switch" 的开关按钮。
 - [Textarea 文本域](https://oas-ui.dev/components/textarea): 原生 <textarea> 增强：高度自适应（可封顶 / 无上限）、字数统计、一键清除、尺寸档位、形态与校验态。
 - [TimePicker 时间选择器](https://oas-ui.dev/components/time-picker): 时间选择器，下拉时分秒列选择（12 小时制时附上午/下午列），↑/↓ 调整、Home/End 跳首末、Enter 确认、Esc 取消，支持三元步进与禁用时刻；触发器为输入框，可直接键入时刻（失焦或回车提交，非法输入自动回退）。
-- [ToggleButton 切换按钮](https://oas-ui.dev/components/toggle-button): aria-pressed 二态切换按钮，按下态使用主色底。
-- [ToggleGroup 切换组](https://oas-ui.dev/components/toggle-group): 单选/多选互斥的按钮组：单选组用 radio 语义、多选组用 checkbox 语义，键盘方向键与 Home/End 导航，受控 value。
 - [Transfer 穿梭框](https://oas-ui.dev/components/transfer): 左右双面板 + 中间穿梭按钮，支持搜索过滤、键盘操作、目标侧拖拽排序与选中即移动模式。
 - [TreeSelect 树形选择器](https://oas-ui.dev/components/tree-select): 树形结构选择，支持父子级联多选、搜索过滤、懒加载与标签化回显。
 - [Upload 上传](https://oas-ui.dev/components/upload): 点击或拖拽选择文件，展示文件列表与上传进度。
 
-## 反馈与浮层组件
+## 选中与调节
+
+- [Checkbox 复选框](https://oas-ui.dev/components/checkbox): 原生 <input type="checkbox"> 增强，支持半选、多选组、全选联动、数量限制与卡片形态。
+- [ColorPicker 颜色选择器](https://oas-ui.dev/components/color-picker): 触发色块弹出调色面板，支持 2D 饱和度-亮度色域 + hue 竖条选色、预设色、RGB 与 hex 输入、透明度通道、渐变模式（多 stop 编辑）、宽容格式解析、清空与受控开关；面板采用 fixed 视口定位，自动避让边缘翻转，也可 inline 就地渲染。
+- [Knob 旋钮](https://oas-ui.dev/components/knob): 把连续/离散数值编码为圆周角度的旋转输入控件，为参数密集面板（音频/工业/3D）而生：紧凑圆形 + 相对拖拽（无跳变）+ 双极零位。
+- [Radio 单选框](https://oas-ui.dev/components/radio): 原生 <input type="radio"> 增强，支持单选组键盘导航（radiogroup 模式）、数据驱动与卡片形态。
+- [Rank 排序题](https://oas-ui.dev/components/rank): 按名次选择选项：点击（或键盘回车）把选项加入排名序列，已选项显示名次徽标；上移 / 下移 / 移除都是可见按钮，不依赖拖拽。
+- [Rate 评分](https://oas-ui.dev/components/rate): 星级评分，支持键盘方向键调节、半星交互、悬停预览、只读展示与触屏拖拽，默认点击已选中的同一颗星可清空。
+- [Segmented 分段器](https://oas-ui.dev/components/segmented): 单选的线性分段选择器，用于轻度筛选 / 切换视图，role="radiogroup"，可禁用单项。
+- [Slider 滑块](https://oas-ui.dev/components/slider): 原生 <input type="range"> 增强的滑动条。
+- [Swatch 色板](https://oas-ui.dev/components/swatch): 内联预设色快选与展示的色块件：主题色/tag 色/收藏色等「不开面板直接选色」场景。oas-swatch 为色块件，oas-swatch-group 为选择组（单选 radio 语义 / 多选 checkbox 语义，roving 键盘导航）。
+- [Switch 开关](https://oas-ui.dev/components/switch): role="switch" 的开关按钮。
+- [ToggleButton 切换按钮](https://oas-ui.dev/components/toggle-button): aria-pressed 二态切换按钮，按下态使用主色底。
+- [ToggleGroup 切换组](https://oas-ui.dev/components/toggle-group): 单选/多选互斥的按钮组：单选组用 radio 语义、多选组用 checkbox 语义，键盘方向键与 Home/End 导航，受控 value。
+
+## 表单编排
+
+- [DynamicTags 动态标签](https://oas-ui.dev/components/dynamic-tags): 常驻输入框 + 标签流形态：输入回车/分隔符提交生成标签，支持去重、校验、上限、失焦保存、排序、超量折叠与原位编辑。
+- [Form 表单](https://oas-ui.dev/components/form): 原生 <form> 增强，支持按 rules 规则对内部字段做校验与提交。
+- [Matrix 矩阵题](https://oas-ui.dev/components/matrix): 行 = 子问题、列 = 选项的矩阵选择：mode="radio"（默认）行内单选，mode="checkbox" 行内多选。
+- [Questionnaire 多步问答](https://oas-ui.dev/components/questionnaire): 步骤驱动的表单流程编排组件：步骤头 + 进度（「第 n / m 步」）+ 每步内容面板 + 单步校验门控。
+- [SchemaForm 声明式表单](https://oas-ui.dev/components/schema-form): 一份 schema（JSON Schema 子集）+ 可选 uiSchema（UI 注解层）声明式描述表单：运行时编译为渲染计划，
+
+## 浮层组件
+
+- [ContextMenu 右键菜单](https://oas-ui.dev/components/context-menu): 在包裹区域内右键弹出菜单，菜单定位在鼠标位置。
+- [Dropdown 下拉菜单](https://oas-ui.dev/components/dropdown): 点击触发器展开菜单，浮层定位到触发元素旁。
+- [HoverCard 悬停卡片](https://oas-ui.dev/components/hover-card): hover / 聚焦触发，浮层可悬停不闪关的富内容预览卡片。
+- [Popconfirm 气泡确认](https://oas-ui.dev/components/popconfirm): 在触发元素旁显示确认气泡，常用于删除等危险操作前的二次确认。
+- [Popover 气泡卡片](https://oas-ui.dev/components/popover): 点击 / 悬停 / 聚焦触发，可承载标题、正文与自定义内容的浮层面板。
+- [Tooltip 文字提示](https://oas-ui.dev/components/tooltip): 简单的文字提示气泡，hover 或键盘聚焦触发。
+
+## 反馈组件
 
 - [Alert 警告提示](https://oas-ui.dev/components/alert): 内嵌式提示条，用于展示成功、信息、警告或错误信息，支持标题、描述、图标、操作区、关闭动画与多种变体。
 - [Backdrop 遮罩](https://oas-ui.dev/components/backdrop): 全屏半透明遮罩，支持内容插槽、颜色/浓度/模糊定制、淡入淡出动画与生命周期事件；open=false 时播完退场动画后自动卸载节点，不留孤儿 DOM。
@@ -145,7 +160,6 @@
 - [Drag 自由拖拽浮块](https://oas-ui.dev/components/drag): 把任意子元素包成可拖拽的浮块：指针拖拽（鼠标 / 触屏 / 笔统一）、边界钳制、可选惯性与位置记忆；键盘方向键微调。
 - [Drawer 抽屉](https://oas-ui.dev/components/drawer): 从屏幕边缘滑出的浮层面板，常用于筛选条件、详情信息、表单编辑等场景。
 - [Empty 空状态](https://oas-ui.dev/components/empty): 空数据时的占位展示，支持标题、富内容描述、图标型媒体、两套内置插画、尺寸档位、横向布局与容器变体。
-- [HoverCard 悬停卡片](https://oas-ui.dev/components/hover-card): hover / 聚焦触发，浮层可悬停不闪关的富内容预览卡片。
 - [LoadingBar 顶部加载条](https://oas-ui.dev/components/loading-bar): 页面顶部（或底部）的全局加载进度条，命令式 API 驱动。
 - [Message 消息提示](https://oas-ui.dev/components/message): 命令式全局消息提示，支持类型图标、加载态、悬停暂停、倒计时进度条、位置偏移、数量上限、富内容与 promise 链。
 - [Modal 对话框](https://oas-ui.dev/components/modal): 模态对话框，用于需要用户确认或输入的中断场景。
@@ -153,8 +167,6 @@
 - [Notification 通知](https://oas-ui.dev/components/notification): 四角定位的通知卡片，支持标题、描述、时长、类型、悬停暂停、优先级抢占与栈治理（折叠计数/层叠悬停展开）。
 - [Offline 断网提示](https://oas-ui.dev/components/offline): 监听浏览器 online / offline 事件同步网络状态：断网时显示提示，恢复后自动消失。
 - [PageLoading 整页加载](https://oas-ui.dev/components/page-loading): 整页加载态：全屏遮罩盖住页面，内置三种形态——spinner 转菊花（默认）、skeleton 骨架行、progress 进度条。
-- [Popconfirm 气泡确认](https://oas-ui.dev/components/popconfirm): 在触发元素旁显示确认气泡，常用于删除等危险操作前的二次确认。
-- [Popover 气泡卡片](https://oas-ui.dev/components/popover): 点击 / 悬停 / 聚焦触发，可承载标题、正文与自定义内容的浮层面板。
 - [Progress 进度条](https://oas-ui.dev/components/progress): 显示任务执行进度，支持线形 / 圆环 / 仪表盘三种形态、状态色、不确定态、自定义颜色与文本、条纹、步进分段、缓冲段等能力。
 - [PullRefresh 下拉刷新](https://oas-ui.dev/components/pull-refresh): 移动端下拉刷新容器组件：默认插槽为滚动内容（列表等），容器自身为滚动盒（高度由宿主约束）。
 - [Result 结果页](https://oas-ui.dev/components/result): 操作结果反馈页，支持成功、失败、警告、信息与 403/404/500 错误页状态，标题/描述双通道、内容区、自定义图标与尺寸档位。
@@ -163,7 +175,6 @@
 - [Snackbar 消息条](https://oas-ui.dev/components/snackbar): 底部（或顶部）居中的轻量反馈条。open 属性受控，多条自动纵向堆叠（每方向最多 3 条）；悬停/聚焦/页面隐藏时暂停计时并按剩余时长续走；oas-close 事件以 detail.reason 区分关闭途径（timeout / escape / close / swipe / evict / group），由外部负责移除 open。
 - [Spin 加载中](https://oas-ui.dev/components/spin): 加载指示器，可单独使用，也可包裹内容并叠加遮罩；支持文案、进度、全屏与自定义指示器。
 - [Toast 轻提示](https://oas-ui.dev/components/toast): 命令式全局轻提示，支持成功/错误/警告/信息/加载态、操作按钮、promise 链、队列治理与键盘/读屏无障碍，默认 3 秒自动关闭。
-- [Tooltip 文字提示](https://oas-ui.dev/components/tooltip): 简单的文字提示气泡，hover 或键盘聚焦触发。
 
 ## 导航组件
 
@@ -174,8 +185,6 @@
 - [BottomNavigation 底部导航](https://oas-ui.dev/components/bottom-navigation): 移动端底部导航栏：role="navigation" + 当前项 aria-current="page" 同步（视图导航，不伪装成无 panel 的 tablist），全部可用项 Tab 可达、方向键/Home/End 为增强焦点移动、Enter/Space 选中，激活项主色 + 图标，顶部细分隔线。
 - [Breadcrumb 面包屑](https://oas-ui.dev/components/breadcrumb): 展示页面层级路径。
 - [Command 命令面板](https://oas-ui.dev/components/command): 命令面板（⌘K 唤起，快捷键可配置）——搜索过滤、匹配打分排序、键盘选择、Enter 执行、嵌套子页导航、children 多级导航（声明式子级 + levelLoader 动态子级）、最近使用、多选批量执行。open 受控：可由外部设置，也可用全局快捷键或 Esc 关闭（打开/关闭各派发一次 oas-open-change）。
-- [ContextMenu 右键菜单](https://oas-ui.dev/components/context-menu): 在包裹区域内右键弹出菜单，菜单定位在鼠标位置。
-- [Dropdown 下拉菜单](https://oas-ui.dev/components/dropdown): 点击触发器展开菜单，浮层定位到触发元素旁。
 - [FloatButton 悬浮按钮](https://oas-ui.dev/components/float-button): 默认固定于页面右下角的圆形操作按钮，常用于「新建」「反馈」等快捷操作，支持角标、自定义图标、扩展文字与链接化。
 - [IndexBar 索引栏](https://oas-ui.dev/components/index-bar): 移动端分节列表 + 右侧字母索引导航：点按或拖拽字母跳转分节，滚动时反向联动当前字母高亮（scrollspy）。
 - [Menu 菜单](https://oas-ui.dev/components/menu): 独立的菜单列表，支持选中态与键盘导航。

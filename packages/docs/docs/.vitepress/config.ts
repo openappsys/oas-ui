@@ -1,5 +1,10 @@
 import { defineConfig } from 'vitepress'
-import { componentSidebar, enComponentSidebar } from './sidebar.js'
+import {
+  componentSidebar,
+  enComponentSidebar,
+  motionNavItemEn,
+  motionNavItemZh,
+} from './sidebar.js'
 import { registerDemoBlockSource } from './demo-block-source.js'
 import type { DefaultTheme, HeadConfig } from 'vitepress'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -716,6 +721,8 @@ gtag('config', 'G-RXS142HBXF');`,
         items: guideItemsZh,
       },
       ...componentSidebar,
+      // 非组件资源入口（动效 token）：排在组件分组之后，作为独立可点项
+      motionNavItemZh,
     ],
   },
   locales: {
@@ -798,6 +805,7 @@ gtag('config', 'G-RXS142HBXF');`,
             items: guideItemsEn,
           },
           ...enComponentSidebar,
+          motionNavItemEn,
         ],
       },
     },
