@@ -6,6 +6,10 @@ description: "A bottom silent information strip: left/right segmented cells + cl
 
 A bottom silent information strip: left/right segmented cells + clickable items + background activity spinner + warning/progress semantic colors. Distinct from `oas-footer` (a content footer) — the statusbar carries status vocabulary (aggregate counts, current selection, sync state).
 
+> **Not the same as [StatusBar](/en/components/status-bar)**: this is the **desktop bottom strip** (a segmented information bar at the bottom of a workspace); for the **mobile top status-bar spacer** (reserves `env(safe-area-inset-top)` height only) use `oas-status-bar` from the layout group — same name, orthogonal jobs: pick by "bottom info strip or top spacer".
+>
+> Search terms: desktop · bottom bar · status bar · workspace · information strip
+
 ## Basic usage
 
 The default slot holds left-segment cells (workspace-wide aggregate state); `slot="end"` holds the right segment (secondary/context items, pushed to the far end, mirrored in RTL). Numeric cells combine `value` + `label` (`value` uses tabular numerals). Fully empty cells (no `label` / `value` / `icon` / `spinning`) render nothing (the host gets `data-empty` and drops out entirely — no layout footprint, no leftover gap).
