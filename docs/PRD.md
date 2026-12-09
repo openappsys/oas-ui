@@ -25,7 +25,7 @@
 
 ---
 
-## 未发布：对比度存量清偿（axe 比值法 ratchet 清零）
+## v2.7.1：对比度存量清偿（axe 比值法 ratchet 清零）
 
 - 形态：axe color-contrast 比值法存量 576→0——① 8 个文字色 token 保 hue 精算微调（text-secondary / success / warning / danger-text、magenta / red / volcano / blue / geekblue-text，tint 最差底 ≥4.5）；② 语义文字误用禁用色修正（steps 的 extra/optional → secondary）；③ primary 做文字场景归位 -text 安全档（steps finish、anchor current、category 选中、code 与 alert 展开钮）；④ success/warning 实底统一掺深配方（button 既有 color-mix 模式推广至 badge、notice-bar solid、progress、statusbar、toggle-button pressed、alert filled、popconfirm；danger/primary 实底实测达标保持本色）；⑤ button 实底副文本去 alpha 混合直接用 on 档；⑥ typography 深度档 token 化；⑦ log ANSI 映射加 WCAG 4.5 双门禁（保 hue 向底色混合）；⑧ docs 暗色内联代码底与正文链接色归位 token；⑨ grid 占位格回常规字号、实底 sink 换 text-primary 压深（14px 白字真 4.5，不依赖大文字档）+ 折行均衡与同行等高。
 - 边界与不做项：感知对比度三档硬闸（below30/45/60）机制不动；exempt 存量的语义复核（typography depth-3 与禁用同色等候选）、category .back:hover 文字档、dark 相邻蓝档差——记录不改；不新增 token 层级（复用既有 -text 档 / on 档 / color-mix 配方）；doc 站翻译横幅遮挡版本选择器等既有布局问题不在本批。
@@ -33,7 +33,7 @@
 
 ---
 
-## 未发布：导航重组（文档层）
+## v2.7.1：导航重组（文档层）
 
 - 形态：文档站组件导航按「用户要做什么」重排——① 原「表单组件（41）」拆为「录入组件（24）/ 选中与调节（12）/ 表单编排（5）」，组内保持 slug 字母序（延续 v2.6.6 决策）；② 新增「浮层组件（6）」（tooltip / popover / hover-card / popconfirm / dropdown / context-menu），从反馈与导航两侧收拢「需要锚点定位的浮层原语」；③ 反馈组更名「反馈组件」（27→23）、导航组移出 dropdown / context-menu 后 22→20；④ 新增独立指南页 `/guide/motion`（zh/en：设计原则 + 四个 token 详解 + 减弱动效适配 + 宿主复用示例），侧栏指南区与「设计 Token」并列；`tokens.md` 保持**索引形态**（动效行内链接到指南页，不再重复专题节；「索引层 vs 专题层」分工与「三套内置主题索引 vs 主题与自定义专题」同模式）；⑤ `status-bar` 与 `statusbar` 两页各补「与 X 的分工」辨析行 + **空格分隔的「检索词」行**（本地搜索按空白分词：中文句内的词不单独建索引，实测「底栏」只在分词行生效后命中桌面版、「刘海」命中占位版；「移动端状态栏」这类连写长词仍查不到，属分词口径限制，记录不改）。
 - 边界：**仅文档层**——`packages/ui/src/` 零改动、组件零增删（187 页不变，纯归位）；`sidebar.ts` 仍是分组单一数据源，zh/en 侧栏、zh/en 总览页、`llms.txt` 五处随源派生。
