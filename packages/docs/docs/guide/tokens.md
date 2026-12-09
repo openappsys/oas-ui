@@ -54,23 +54,10 @@ document.documentElement.dataset.theme = 'high-contrast'
 | 间距      | `--oas-space-1/1_5/2/2_5/3/4/4_5/5/6`（4px 基准，含半步档）                                 |
 | 圆角      | `--oas-radius-xs/sm/md/lg/xl`                                                                     |
 | 控件      | `--oas-control-height-xs/sm/md/lg/xl`                                                       |
-| 动效      | `--oas-transition-fast/base`、`--oas-ease-out/in-out`                                       |
+| 动效      | `--oas-transition-fast/base`、`--oas-ease-out/in-out`（用法见[动效指南](/guide/motion)）      |
 | 层级      | `--oas-z-dropdown/sticky/fixed/overlay/modal/message/toast/tooltip`                         |
 | 焦点环    | `--oas-focus-ring`                                                                          |
 
-## 动效
-
-动效全部由 CSS 过渡承载（库内无 JS 动画运行时）。宿主自定义动效时直接复用下列 token，即可与组件动画同节奏：
-
-| token                   | 值                        | 用途         |
-| ----------------------- | ------------------------- | ------------ |
-| `--oas-transition-fast` | `120ms`                   | hover/active |
-| `--oas-transition-base` | `180ms`                   | 状态切换     |
-| `--oas-ease-out`        | `cubic-bezier(.2,0,.2,1)` | 出场         |
-| `--oas-ease-in-out`     | `cubic-bezier(.4,0,.2,1)` | 过渡         |
-
-### 减弱动效
-
-库内置 `prefers-reduced-motion` 支持，系统开启"减弱动效"后所有过渡/动画自动缩短。
+动效的语义、四个 token 的取值用法与减弱动效适配见[动效指南](/guide/motion)。
 
 > 规范依据：`docs/ui-spec.md §1` 设计 token 体系。
