@@ -3,7 +3,7 @@
   "cdnGzipKB": 842.8,
   "locales": 16,
   "tests": 16568,
-  "version": "2.7.0",
+  "version": "2.7.1",
   "perf": {
     "cdnGzipKB": 842.8,
     "buttonChainKB": 20.6,
