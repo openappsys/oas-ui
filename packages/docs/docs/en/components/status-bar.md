@@ -6,6 +6,10 @@ description: A mobile status-bar spacer that reserves env(safe-area-inset-top) h
 
 Reserves the top status-bar height (`env(safe-area-inset-top)`) for pages embedded in a mobile host, with height and foreground-color overrides. The component does not emulate the system status bar — the host container (web view / native shell) owns it; this component only prevents content from being covered and lets the foreground color follow the page theme.
 
+> **Not the same as [StatusBar](/en/components/statusbar)**: this is the **mobile status-bar spacer** (reserves height at the top; carries no status information). For the desktop app's **bottom segmented information strip** (aggregate counts, current selection, sync state), use `oas-statusbar` from the workbench group — same name, orthogonal jobs: pick by "top spacer or bottom info strip".
+>
+> Search terms: mobile · top · status bar · spacer · notch · safe-area
+
 - Default height = `env(safe-area-inset-top)`; `0` on desktop — use `height` for an explicit value
 - `color` follows ui-spec §4.1: the 11 preset names resolve to `--oas-preset-*-text` (text-safe tier); any other CSS color is injected as-is
 - The default slot holds host-drawn time / battery content
