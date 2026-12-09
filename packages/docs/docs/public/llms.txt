@@ -27,6 +27,7 @@
 - [框架接入（React、Vue 等）](https://oas-ui.dev/guide/frameworks): OAS-UI 是 Web Components 组件库，不需要官方 wrapper 也能直接用。
 - [磨砂玻璃画廊](https://oas-ui.dev/guide/glass): 半透明 surface + backdrop 模糊 + 高光折光边的材质层（不依赖浏览器专属滤镜，Chromium / Firefox 同构；动态流动感由可选运行时 glass-fluid.js 提供——指针镜面高光 + 按压收紧，详见本页「动态流动感」）。
 - [IDE 支持与编辑器补全](https://oas-ui.dev/guide/ide): OAS-UI 的编辑器支持走开放标准：构建期从 api-manifest（组件 API 的单一事实源）生成 Custom Elements Manifest 2.1 清单随包发布 + 全量 HTMLElementTagNameMap 类型增强，编辑器生态直接消费，不自研 IDE 插件。
+- [动效（Motion）](https://oas-ui.dev/guide/motion): 动效统一由 CSS 过渡承载——库内没有动效框架或时间线 API。
 - [导航形态组合](https://oas-ui.dev/guide/navigation-patterns): 本页是「跨组件导航形态组合」的配方集：组件库不提供双轨侧栏这类单件组件——双轨是 oas-sidebar 等既有件的组合形态，尺度、分区与联动都由宿主拼装。
 - [商品详情页骨架（场景配方）](https://oas-ui.dev/guide/product-detail): 页面级组装示范：图集、信息、规格、操作栏、推荐位五个区块全部由既有件拼装——oas-carousel（图集）+ oas-price（价格）+ oas-sku（规格弹层）+ oas-goods-action（移动端操作栏）+ oas-submit-bar（结算变体）+ oas-product-card（推荐位）。
 - [场景方案](https://oas-ui.dev/guide/recipes): 以「完整可拷贝」为标准的组合模式集。

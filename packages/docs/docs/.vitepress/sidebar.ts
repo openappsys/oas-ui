@@ -315,21 +315,3 @@ export const enComponentSidebar: DefaultTheme.SidebarItem[] = componentSidebar.m
     link: `/en${item.link}`,
   })),
 }))
-
-/**
- * 非组件资源入口：动效（指向设计 Token 页的「动效」锚点）。
- *
- * - 刻意**不进 componentSidebar**：它不是组件，不参与组件总览与组件计数
- *   （总览页断言 `sections.length === componentSidebar.length` 依赖这一边界）。
- * - 中英页的标题锚点不同（中文 `#动效` / 英文 `#motion`），故两侧各给显式链接，
- *   不走 enComponentSidebar 的自动 `/en` 前缀派生（那会把中文锚点带进英文页）。
- */
-export const motionNavItemZh: DefaultTheme.SidebarItem = {
-  text: '动效（过渡 / 缓动 / 减弱动效）',
-  link: '/guide/tokens#动效',
-}
-
-export const motionNavItemEn: DefaultTheme.SidebarItem = {
-  text: 'Motion (transitions / easings / reduced motion)',
-  link: '/en/guide/tokens#motion',
-}

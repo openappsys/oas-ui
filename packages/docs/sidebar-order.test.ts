@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { componentSidebar, enComponentSidebar, motionNavItemEn, motionNavItemZh } from './docs/.vitepress/sidebar.js'
+import { componentSidebar, enComponentSidebar } from './docs/.vitepress/sidebar.js'
 import type { DefaultTheme } from 'vitepress'
 
 /** 组件查找口径：统一用 URL slug（英文组件名），不随中文 label 改写 */
@@ -120,15 +120,30 @@ describe('文档导航分组（心智分组）', () => {
     expect(byGroup.has('表单组件')).toBe(false)
   })
 
-  it('动效入口指向设计 Token 页的本语言锚点（非组件组，不占组件链接）', () => {
-    expect(motionNavItemZh.link).toBe('/guide/tokens#动效')
-    expect(motionNavItemEn.link).toBe('/en/guide/tokens#motion')
-    // 锚点必须与页面真实标题一致，否则侧栏是死链
-    expect(readFileSync(resolve(import.meta.dirname, './docs/guide/tokens.md'), 'utf8')).toMatch(/^## 动效$/m)
-    expect(readFileSync(resolve(import.meta.dirname, './docs/en/guide/tokens.md'), 'utf8')).toMatch(/^## Motion$/m)
-    // 组件分组只装组件（动效等资源入口不得混进来）
+  it('动效入口是独立指南页：指南区链接 /guide/motion，tokens 页只留索引', () => {
+    // 侧栏入口：指南区与「设计 Token」并列（config.ts 的指南条目是唯一来源）
+    const cfg = readFileSync(resolve(import.meta.dirname, './docs/.vitepress/config.ts'), 'utf8')
+    expect(cfg).toMatch(/text:\s*'动效',\s*link:\s*'\/guide\/motion'/)
+    expect(cfg).toMatch(/text:\s*'Motion',\s*link:\s*'\/en\/guide\/motion'/)
+    // 组件分组只装组件（资源入口不得混进来）
     for (const group of componentSidebar) {
       for (const item of group.items ?? []) expect(item.link).toMatch(/^\/components\//)
     }
+    // 专题页存在且承载四个 token + 减弱动效约定
+    const zh = readFileSync(resolve(import.meta.dirname, './docs/guide/motion.md'), 'utf8')
+    const en = readFileSync(resolve(import.meta.dirname, './docs/en/guide/motion.md'), 'utf8')
+    expect(zh).toMatch(/^## 减弱动效$/m)
+    expect(en).toMatch(/^## Reduced motion$/m)
+    for (const token of ['--oas-transition-fast', '--oas-transition-base', '--oas-ease-out', '--oas-ease-in-out']) {
+      expect(zh, `zh 动效页缺 ${token}`).toContain(token)
+      expect(en, `en 动效页缺 ${token}`).toContain(token)
+    }
+    // tokens 页回到索引形态：不再重复动效专题节，但索引行与页脚指向指南页
+    const tokensZh = readFileSync(resolve(import.meta.dirname, './docs/guide/tokens.md'), 'utf8')
+    const tokensEn = readFileSync(resolve(import.meta.dirname, './docs/en/guide/tokens.md'), 'utf8')
+    expect(tokensZh).not.toMatch(/^## 动效$/m)
+    expect(tokensEn).not.toMatch(/^## Motion$/m)
+    expect(tokensZh).toContain('/guide/motion')
+    expect(tokensEn).toContain('/en/guide/motion')
   })
 })

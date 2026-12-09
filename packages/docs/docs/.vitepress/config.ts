@@ -1,10 +1,5 @@
 import { defineConfig } from 'vitepress'
-import {
-  componentSidebar,
-  enComponentSidebar,
-  motionNavItemEn,
-  motionNavItemZh,
-} from './sidebar.js'
+import { componentSidebar, enComponentSidebar } from './sidebar.js'
 import { registerDemoBlockSource } from './demo-block-source.js'
 import type { DefaultTheme, HeadConfig } from 'vitepress'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -49,6 +44,7 @@ const guideItemsZh: DefaultTheme.SidebarItem[] = [
   { text: '皮肤画廊', link: '/guide/skins' },
   { text: '磨砂玻璃画廊', link: '/guide/glass' },
   { text: '设计 Token', link: '/guide/tokens' },
+  { text: '动效', link: '/guide/motion' },
   { text: '无障碍（A11y）', link: '/guide/accessibility' },
   { text: '无障碍声明', link: '/guide/accessibility-statement' },
   { text: '框架接入（React、Vue 等）', link: '/guide/frameworks' },
@@ -83,6 +79,7 @@ const guideItemsEn: DefaultTheme.SidebarItem[] = [
   { text: 'Skin Gallery', link: '/en/guide/skins' },
   { text: 'Frosted Glass Gallery', link: '/en/guide/glass' },
   { text: 'Design Tokens', link: '/en/guide/tokens' },
+  { text: 'Motion', link: '/en/guide/motion' },
   { text: 'Accessibility (A11y)', link: '/en/guide/accessibility' },
   { text: 'Accessibility Statement', link: '/en/guide/accessibility-statement' },
   { text: 'Framework Integration (React, Vue, etc.)', link: '/en/guide/frameworks' },
@@ -721,8 +718,6 @@ gtag('config', 'G-RXS142HBXF');`,
         items: guideItemsZh,
       },
       ...componentSidebar,
-      // 非组件资源入口（动效 token）：排在组件分组之后，作为独立可点项
-      motionNavItemZh,
     ],
   },
   locales: {
@@ -805,7 +800,6 @@ gtag('config', 'G-RXS142HBXF');`,
             items: guideItemsEn,
           },
           ...enComponentSidebar,
-          motionNavItemEn,
         ],
       },
     },
