@@ -1,10 +1,10 @@
 ---
-description: OAS-UI provides framework-agnostic Web Components organized into 10 groups by purpose; this page lists every component doc group by group (the total evolves with releases — the page listing and the sidebar are the source of truth). Click a component name to see its full documentation and examples.
+description: OAS-UI provides framework-agnostic Web Components organized into 13 groups by purpose; this page lists every component doc group by group (the total evolves with releases — the page listing and the sidebar are the source of truth). Click a component name to see its full documentation and examples.
 ---
 
 # Component Overview
 
-OAS-UI provides framework-agnostic Web Components organized into 10 groups by purpose; this page lists every component doc group by group (the total evolves with releases — the page listing and the sidebar are the source of truth). Click a component name to see its full documentation and examples.
+OAS-UI provides framework-agnostic Web Components organized into 13 groups by purpose; this page lists every component doc group by group (the total evolves with releases — the page listing and the sidebar are the source of truth). Click a component name to see its full documentation and examples.
 
 ## Basic
 
@@ -35,53 +35,68 @@ OAS-UI provides framework-agnostic Web Components organized into 10 groups by pu
 - [Splitter](/en/components/splitter) —— A split component that resizes the left/right panel widths, adjustable via mouse drag or arrow keys.
 - [StatusBar](/en/components/status-bar) —— reserves the top status-bar height with `height` / `color` overrides; the slot holds host-drawn status content.
 
-## Form
+## Field
 
 - [AutoComplete](/en/components/auto-complete) —— Type to get suggestions, with keyboard up/down selection, Enter to confirm, and Esc to close.
 - [Calendar](/en/components/calendar) —— A calendar component with month/year modes, supporting selection, disabled dates, week numbers, and keyboard grid navigation; date descriptions use `Intl.DateTimeFormat` (locale-aware).
 - [Cascader](/en/components/cascader) —— Multi-level linked selection supporting submission at any level and path display.
-- [Checkbox](/en/components/checkbox) —— An enhanced native `<input type="checkbox">` supporting indeterminate state and checkbox groups.
 - [ChipsInput](/en/components/chips-input) —— Recipient/tag-style input: paste auto-split, Enter to commit a chip, Backspace to edit the previous one, inline email validation (`oas-invalid` on invalid), `max` limit, duplicate dedup.
 - [CodeButton](/en/components/code-button) —— Verification-code send button: clicking emits `oas-send`, with built-in cooldown countdown and resend, plus a custom-content slot.
-- [ColorPicker](/en/components/color-picker) —— Click the trigger swatch to open a color panel, supporting preset colors, HSV, and RGB input.
 - [Combobox](/en/components/combobox) —— A filterable single-select combobox whose input is the control: **an always-visible editable input** shows the selected label, typing filters options in real time, and `value` takes `option.value` on selection.
 - [DatePicker](/en/components/date-picker) —— A date picker supporting four types — single date, date range, month, and datetime — with keyboard operation and `Intl.DateTimeFormat` formatting.
 - [DynamicInput](/en/components/dynamic-input) —— Add/remove/edit for array fields; each row reuses the `oas-input` component, supporting both controlled and uncontrolled modes.
-- [DynamicTags](/en/components/dynamic-tags) —— Type in the input and press Enter/comma to create tags; supports deduplication, a maximum limit, and keyboard deletion.
 - [Editable](/en/components/editable) —— Click/Enter/Space enters edit mode; Enter submits, Esc cancels, and empty-value submission is non-destructive by default.
-- [Form](/en/components/form) —— An enhanced native `<form>` supporting validation and submission of inner fields according to `rules`.
-- [FormItem](/en/components/form#grid-form-layout) —— `oas-form-item`: label + control container + error slot; spans grid columns via `span` inside a `layout="grid"` form.
-- [FormList](/en/components/form#dynamic-field-group-form-list) —— `oas-form-list`: an add/remove group of field rows inside a form; row templates are cloned with field `name` indexed automatically (nested values), validation/submit follow the host form.
 - [ImageCropper](/en/components/image-cropper) —— Image cropping: fixed/free-ratio crop frame, zoom, 90° rotation, exports a Blob / dataURL, usable as an upload pre-step.
 - [ImagePicker](/en/components/image-picker) —— Multi-image picking: click or drag to select, thumbnail grid, reorder and remove, count limit; `files` feeds the upload chain.
 - [Input](/en/components/input) —— An enhanced base input built on the native `<input>` element.
 - [InputNumber](/en/components/input-number) —— An enhanced native `<input type="number">` with stepper buttons and range constraints.
-- [Knob](/en/components/knob) —— A rotary control that maps continuous/discrete values to a circular angle, designed for parameter-dense panels (audio/industrial/3D); supports circular + linear drag interactions and double-click reset.
-- [Matrix](/en/components/matrix) —— A matrix question with rows (sub-questions) and columns (options): in-row radio or checkbox, row-level or table-level required validation, fieldset + legend row headers and in-row arrow-key navigation.
 - [Mentions](/en/components/mentions) —— A mention input component that pops a suggestion overlay when typing `@`, suited for @member / @task scenarios.
 - [NumberKeyboard](/en/components/number-keyboard) —— Numeric keyboard: randomized key order, delete/done keys, license-plate layout (province abbreviation + letters + digits), with physical-keyboard input inside the component.
 - [PasswordStrength](/en/components/password-strength) —— A standalone password-strength meter: `for` association or slot auto-discovery, built-in 0–4 scoring with weak-password penalties, controlled and custom-scorer modes.
 - [Picker](/en/components/picker) — Mobile-style scroll-wheel column selector: independent columns or cascading tree, native inertial scrolling with snap, keyboard accessible, form-associated.
 - [PinInput](/en/components/pin-input) —— A segmented code input supporting keyboard arrow navigation, Backspace fallback, and paste auto-distribution.
-- [Questionnaire](/en/components/questionnaire) —— A step-driven form flow orchestrator: step header + progress (Step n / m) + one panel per step + per-step validation gating; each step embeds one `<oas-form>`, reusing the `oas-form` kernel.
-- [Radio](/en/components/radio) —— An enhanced native `<input type="radio">` supporting radio groups and controlled values.
-- [Rank](/en/components/rank) —— Add options to a ranked sequence by click / keyboard (rank badges); ranked items can move up / down or be removed, with partial ranking, `min-ranks` validation and aria-live rank announcements.
-- [Rate](/en/components/rate) —— A star rating supporting keyboard arrow-key adjustment; clicking the currently selected star clears the value by default.
-- [SchemaForm](/en/components/schema-form) —— A declarative form described by one JSON schema plus uiSchema: compiled into a render plan mounted on the form family, with values and field validation handled by the form kernel while error injection, array-level checks and reactions live in the component.
-- [Segmented](/en/components/segmented) —— A single-select linear segmented control for light filtering / view switching, `role="radiogroup"`, with per-item disabling.
 - [Select](/en/components/select) —— A dropdown selector supporting single/multiple selection, groups, clearable, remote search, and custom creation, with full keyboard operation.
-- [Slider](/en/components/slider) —— A slider built on an enhanced native `<input type="range">`.
-- [Swatch](/en/components/swatch) — Inline preset color swatches for quick pick & display: theme/tag/favorite colors without opening a panel; swatch item + selection group (single/multi, roving keyboard).
-- [Switch](/en/components/switch) —— A switch button with `role="switch"`.
 - [Textarea](/en/components/textarea) —— An enhanced native `<textarea>` supporting auto-height and resize.
 - [TimePicker](/en/components/time-picker) —— A time picker with dropdown hour/minute/second columns; `↑`/`↓` adjusts, `Enter` confirms, `Esc` cancels, and stepping intervals are supported.
-- [ToggleButton](/en/components/toggle-button) —— An `aria-pressed` two-state toggle button; the pressed state uses the primary color background.
-- [ToggleGroup](/en/components/toggle-group) —— A mutually exclusive button group for single/multiple selection: single mode uses radio semantics, multiple mode uses checkbox semantics; keyboard arrow navigation and controlled `value`.
 - [Transfer](/en/components/transfer) —— Dual left/right panels with shuttle buttons in the middle, supporting search filtering and keyboard operation.
 - [TreeSelect](/en/components/tree-select) —— Tree-structure selection supporting parent-child cascaded multiple selection.
 - [Upload](/en/components/upload) —— Click or drag to select files; displays the file list and upload progress.
 
-## Feedback & Overlays
+## Choice & Adjustment
+
+- [Checkbox](/en/components/checkbox) —— An enhanced native `<input type="checkbox">` supporting indeterminate state and checkbox groups.
+- [ColorPicker](/en/components/color-picker) —— Click the trigger swatch to open a color panel, supporting preset colors, HSV, and RGB input.
+- [Knob](/en/components/knob) —— A rotary control that maps continuous/discrete values to a circular angle, designed for parameter-dense panels (audio/industrial/3D); supports circular + linear drag interactions and double-click reset.
+- [Radio](/en/components/radio) —— An enhanced native `<input type="radio">` supporting radio groups and controlled values.
+- [Rank](/en/components/rank) —— Add options to a ranked sequence by click / keyboard (rank badges); ranked items can move up / down or be removed, with partial ranking, `min-ranks` validation and aria-live rank announcements.
+- [Rate](/en/components/rate) —— A star rating supporting keyboard arrow-key adjustment; clicking the currently selected star clears the value by default.
+- [Segmented](/en/components/segmented) —— A single-select linear segmented control for light filtering / view switching, `role="radiogroup"`, with per-item disabling.
+- [Slider](/en/components/slider) —— A slider built on an enhanced native `<input type="range">`.
+- [Swatch](/en/components/swatch) — Inline preset color swatches for quick pick & display: theme/tag/favorite colors without opening a panel; swatch item + selection group (single/multi, roving keyboard).
+- [Switch](/en/components/switch) —— A switch button with `role="switch"`.
+- [ToggleButton](/en/components/toggle-button) —— An `aria-pressed` two-state toggle button; the pressed state uses the primary color background.
+- [ToggleGroup](/en/components/toggle-group) —— A mutually exclusive button group for single/multiple selection: single mode uses radio semantics, multiple mode uses checkbox semantics; keyboard arrow navigation and controlled `value`.
+
+## Form Composition
+
+- [DynamicTags](/en/components/dynamic-tags) —— Type in the input and press Enter/comma to create tags; supports deduplication, a maximum limit, and keyboard deletion.
+- [Form](/en/components/form) —— An enhanced native `<form>` supporting validation and submission of inner fields according to `rules`.
+- [FormItem](/en/components/form#grid-form-layout) —— `oas-form-item`: label + control container + error slot; spans grid columns via `span` inside a `layout="grid"` form.
+- [FormList](/en/components/form#dynamic-field-group-form-list) —— `oas-form-list`: an add/remove group of field rows inside a form; row templates are cloned with field `name` indexed automatically (nested values), validation/submit follow the host form.
+- [Matrix](/en/components/matrix) —— A matrix question with rows (sub-questions) and columns (options): in-row radio or checkbox, row-level or table-level required validation, fieldset + legend row headers and in-row arrow-key navigation.
+- [Questionnaire](/en/components/questionnaire) —— A step-driven form flow orchestrator: step header + progress (Step n / m) + one panel per step + per-step validation gating; each step embeds one `<oas-form>`, reusing the `oas-form` kernel.
+- [SchemaForm](/en/components/schema-form) —— A declarative form described by one JSON schema plus uiSchema: compiled into a render plan mounted on the form family, with values and field validation handled by the form kernel while error injection, array-level checks and reactions live in the component.
+
+## Overlay
+
+- [ContextMenu](/en/components/context-menu) —— A right-click menu that opens at the mouse position within its wrapped region.
+- [Dropdown](/en/components/dropdown) —— A click-triggered menu that opens anchored to the trigger element.
+- [HoverCard](/en/components/hover-card) —— A preview card triggered on hover/focus with configurable delay.
+- [Popconfirm](/en/components/popconfirm) —— Shows a confirmation bubble next to the trigger element, commonly used before destructive actions like deletion.
+- [Popover](/en/components/popover) —— A click-triggered popup panel that can hold a title, body text and arbitrary custom content.
+- [Tooltip](/en/components/tooltip) —— A simple text prompt bubble triggered on hover or keyboard focus.
+
+## Feedback
 
 - [Alert](/en/components/alert) —— An inline notice bar for success, info, warning, or error messages, with support for a custom title and a close button.
 - [Backdrop](/en/components/backdrop) —— A full-screen semi-transparent overlay with `transparent`/`blur` variants and body scroll locking; the node is automatically unmounted when `open=false`, leaving no orphan DOM.
@@ -91,7 +106,6 @@ OAS-UI provides framework-agnostic Web Components organized into 10 groups by pu
 - [Drag](/en/components/drag) — Wrap any children into a draggable block: unified pointer dragging (moves under 4px stay clicks), boundary clamping (viewport or selector), axis restriction, optional inertia and position memory, arrow-key nudging and aria-live position announcements.
 - [Drawer](/en/components/drawer) —— A panel that slides in from the side, often used for filters, details, and similar scenarios.
 - [Empty](/en/components/empty) —— A placeholder for empty data, supporting custom descriptions, custom illustrations with sizing, and hiding the illustration or action area.
-- [HoverCard](/en/components/hover-card) —— A preview card triggered on hover/focus with configurable delay.
 - [LoadingBar](/en/components/loading-bar) —— A global loading progress bar at the top of the page, driven by an imperative API.
 - [Message](/en/components/message) —— Imperative global message notifications with support for types, custom duration, and manual dismissal.
 - [Modal](/en/components/modal) —— A modal dialog for interrupting flows that require user confirmation or input.
@@ -99,8 +113,6 @@ OAS-UI provides framework-agnostic Web Components organized into 10 groups by pu
 - [Notification](/en/components/notification) —— Notification cards in the top-right corner, supporting title, description, duration, and type.
 - [Offline](/en/components/offline) — follows online/offline events, shows a bar/block while offline and disappears on reconnect, without a first-frame flash.
 - [PageLoading](/en/components/page-loading) — a full-screen mask with spinner/skeleton/progress modes and `show()` / `close()` programmatic control.
-- [Popconfirm](/en/components/popconfirm) —— Shows a confirmation bubble next to the trigger element, commonly used before destructive actions like deletion.
-- [Popover](/en/components/popover) —— A click-triggered popup panel that can hold a title, body text and arbitrary custom content.
 - [Progress](/en/components/progress) —— Shows task progress, supporting line and circle forms, status colors, and hidden text.
 - [PullRefresh](/en/components/pull-refresh) —— A mobile pull-to-refresh container: pull past the top of the list to reveal the indicator (finger-following resistance curve); releasing past the threshold dispatches oas-refresh and parks; when the host finishes it removes refreshing and the component plays the success copy before bouncing back.
 - [Result](/en/components/result) —— A result feedback page supporting four states: success, error, warning, and info.
@@ -109,7 +121,6 @@ OAS-UI provides framework-agnostic Web Components organized into 10 groups by pu
 - [Snackbar](/en/components/snackbar) —— A lightweight feedback bar that slides in from the bottom (or top). The `open` attribute is controlled; it can include an action button and dispatches `oas-close` after 4 seconds by default, leaving dismissal to the host.
 - [Spin](/en/components/spin) —— A loading indicator that can be used standalone or wrap content with an overlaid mask.
 - [Toast](/en/components/toast) —— Imperative global toasts supporting success/error/warning/info/loading states, action buttons, and promise chains; auto-dismisses after 3 seconds by default.
-- [Tooltip](/en/components/tooltip) —— A simple text prompt bubble triggered on hover or keyboard focus.
 
 ## Navigation
 
@@ -120,8 +131,6 @@ OAS-UI provides framework-agnostic Web Components organized into 10 groups by pu
 - [BottomNavigation](/en/components/bottom-navigation) —— A mobile bottom navigation bar: `role="navigation"` with the current item marked `aria-current="page"`; every enabled item is Tab-reachable, arrow keys move focus as an enhancement, Enter/Space selects; the active item uses the primary color plus an icon, with a thin top divider.
 - [Breadcrumb](/en/components/breadcrumb) —— Shows the page hierarchy path; the last item is the current page (not clickable).
 - [Command](/en/components/command) —— A command palette (⌘K / Ctrl+K) — search filtering, keyboard selection and Enter to execute. `open` is controlled: it can be set externally, and the global ⌘K shortcut or Esc closes it (closing fires `oas-select` / removes `open`).
-- [ContextMenu](/en/components/context-menu) —— A right-click menu that opens at the mouse position within its wrapped region.
-- [Dropdown](/en/components/dropdown) —— A click-triggered menu that opens anchored to the trigger element.
 - [FloatButton](/en/components/float-button) —— A circular action button fixed to the bottom-right corner of the page by default, for quick actions like "New" and "Feedback"; supports a badge and a custom icon.
 - [IndexBar](/en/components/index-bar) —— A mobile sectioned list with an alphabet index rail: tap/drag a letter to jump to a section, and scrolling highlights the current letter in reverse.
 - [Menu](/en/components/menu) —— A standalone menu list with selection state and keyboard navigation.
@@ -151,7 +160,6 @@ OAS-UI provides framework-agnostic Web Components organized into 10 groups by pu
 - [Barrage](/en/components/barrage) — streaming track-based comments with speed control, non-overlapping scheduling, a density cap and pause/clear APIs.
 - [Card](/en/components/card) —— An information container that groups a set of related content.
 - [Carousel](/en/components/carousel) —— Cycles through multiple screens of content in the same viewport, with manual switching and autoplay support.
-
 - [Chart](/en/components/chart) —— A self-developed SVG chart component (no third-party chart engine) supporting line / bar / pie / area / donut / stacked-bar / radar / polar-area / horizontal-bar plus combo and dual-axis. Data updates redraw automatically, and animations are disabled under `prefers-reduced-motion`.
 - [Code](/en/components/code) —— A code block component (self-developed regex token highlighting, no third-party highlighting engine) supporting basic coloring for common languages, line numbers, and a copy button.
 - [Collapse](/en/components/collapse) —— Stows content in collapsible panels to keep the focus on key information.

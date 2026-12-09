@@ -3,6 +3,13 @@ import type { DefaultTheme } from 'vitepress'
 /**
  * 组件导航单一数据源：中文/英文 sidebar 与总览页共用同一顺序。
  * 分组保留产品语义；组内按 URL slug 字母排序，新增组件后可稳定查找。
+ *
+ * 分组口径：**文档导航分组按「用户要做什么」划分（心智分组），与源码
+ * `packages/ui/src/<族>/` 的工程分组独立演化**——源码目录为打包/依赖边界服务
+ * （families 的 CDN 族包、体量预算按族计量），文档分组为检索服务，两者不必一一对应。
+ * 特别注意源码 `overlay/`（curtain / drag / floating / share-sheet）与文档「浮层组件」
+ * （tooltip / popover / hover-card / popconfirm / dropdown / context-menu 等带锚点的浮层原语）
+ * 语义不同，勿按同名互推。
  */
 
 /**
@@ -46,54 +53,85 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
-    text: '表单组件',
-    collapsed: false,
+    // 录入：把值送进表单的控件（文本框 / 拾取器 / 文件类），按「用户在填什么」聚合，
+    // 与「选中与调节」（在既有选项里选/调）分开——找开关不必再翻输入框。
+    text: '录入组件',
+    collapsed: true,
     items: [
       { text: 'AutoComplete 自动完成', link: '/components/auto-complete' },
       { text: 'Calendar 日历', link: '/components/calendar' },
       { text: 'Cascader 级联选择', link: '/components/cascader' },
-      { text: 'Checkbox 复选框', link: '/components/checkbox' },
       { text: 'ChipsInput 标签输入', link: '/components/chips-input' },
       { text: 'CodeButton 验证码按钮', link: '/components/code-button' },
-      { text: 'ColorPicker 颜色选择器', link: '/components/color-picker' },
       { text: 'Combobox 组合框', link: '/components/combobox' },
       { text: 'DatePicker 日期选择', link: '/components/date-picker' },
       { text: 'DynamicInput 动态列表', link: '/components/dynamic-input' },
-      { text: 'DynamicTags 动态标签', link: '/components/dynamic-tags' },
       { text: 'Editable 就地编辑', link: '/components/editable' },
-      { text: 'Form 表单', link: '/components/form' },
       { text: 'ImageCropper 图片裁剪', link: '/components/image-cropper' },
       { text: 'ImagePicker 图片选择', link: '/components/image-picker' },
       { text: 'Input 输入框', link: '/components/input' },
       { text: 'InputNumber 数字输入', link: '/components/input-number' },
-      { text: 'Knob 旋钮', link: '/components/knob' },
-      { text: 'Matrix 矩阵题', link: '/components/matrix' },
       { text: 'Mentions 提及', link: '/components/mentions' },
       { text: 'NumberKeyboard 数字键盘', link: '/components/number-keyboard' },
       { text: 'PasswordStrength 密码强度', link: '/components/password-strength' },
-              { text: 'Picker 滚轮选择器', link: '/components/picker' },
+      { text: 'Picker 滚轮选择器', link: '/components/picker' },
       { text: 'PinInput 验证码', link: '/components/pin-input' },
-      { text: 'Questionnaire 多步问答', link: '/components/questionnaire' },
-      { text: 'Radio 单选框', link: '/components/radio' },
-      { text: 'Rank 排序题', link: '/components/rank' },
-      { text: 'Rate 评分', link: '/components/rate' },
-      { text: 'SchemaForm 声明式表单', link: '/components/schema-form' },
-      { text: 'Segmented 分段器', link: '/components/segmented' },
       { text: 'Select 选择器', link: '/components/select' },
-        { text: 'Slider 滑块', link: '/components/slider' },
-      { text: 'Swatch 色板', link: '/components/swatch' },
-      { text: 'Switch 开关', link: '/components/switch' },
       { text: 'Textarea 文本域', link: '/components/textarea' },
       { text: 'TimePicker 时间选择', link: '/components/time-picker' },
-      { text: 'ToggleButton 切换按钮', link: '/components/toggle-button' },
-      { text: 'ToggleGroup 切换组', link: '/components/toggle-group' },
       { text: 'Transfer 穿梭框', link: '/components/transfer' },
       { text: 'TreeSelect 树选择', link: '/components/tree-select' },
       { text: 'Upload 上传', link: '/components/upload' },
     ],
   },
   {
-    text: '反馈与浮层组件',
+    // 选中与调节：在既有选项集合里选择（勾选 / 单选 / 开关）或调节连续值（滑杆 / 旋钮 / 评分）。
+    text: '选中与调节',
+    collapsed: true,
+    items: [
+      { text: 'Checkbox 复选框', link: '/components/checkbox' },
+      { text: 'ColorPicker 颜色选择器', link: '/components/color-picker' },
+      { text: 'Knob 旋钮', link: '/components/knob' },
+      { text: 'Radio 单选框', link: '/components/radio' },
+      { text: 'Rank 排序题', link: '/components/rank' },
+      { text: 'Rate 评分', link: '/components/rate' },
+      { text: 'Segmented 分段器', link: '/components/segmented' },
+      { text: 'Slider 滑块', link: '/components/slider' },
+      { text: 'Swatch 色板', link: '/components/swatch' },
+      { text: 'Switch 开关', link: '/components/switch' },
+      { text: 'ToggleButton 切换按钮', link: '/components/toggle-button' },
+      { text: 'ToggleGroup 切换组', link: '/components/toggle-group' },
+    ],
+  },
+  {
+    // 表单编排：组织多个字段的容器与流程件（校验 / 布局 / 步骤 / 声明式渲染）。
+    // form-item / form-list 内嵌在 Form 页，不单独占条目。
+    text: '表单编排',
+    collapsed: true,
+    items: [
+      { text: 'DynamicTags 动态标签', link: '/components/dynamic-tags' },
+      { text: 'Form 表单', link: '/components/form' },
+      { text: 'Matrix 矩阵题', link: '/components/matrix' },
+      { text: 'Questionnaire 多步问答', link: '/components/questionnaire' },
+      { text: 'SchemaForm 声明式表单', link: '/components/schema-form' },
+    ],
+  },
+  {
+    // 浮层：需要锚点定位或临时覆盖的「层」。判据是交互形态（锚点/遮罩 + 一次性关闭），
+    // 不是用途——所以从反馈与导航两侧收拢到一起，查浮层只翻一组。
+    text: '浮层组件',
+    collapsed: true,
+    items: [
+      { text: 'ContextMenu 右键菜单', link: '/components/context-menu' },
+      { text: 'Dropdown 下拉菜单', link: '/components/dropdown' },
+      { text: 'HoverCard 悬停卡片', link: '/components/hover-card' },
+      { text: 'Popconfirm 气泡确认', link: '/components/popconfirm' },
+      { text: 'Popover 气泡卡片', link: '/components/popover' },
+      { text: 'Tooltip 文字提示', link: '/components/tooltip' },
+    ],
+  },
+  {
+    text: '反馈组件',
     collapsed: true,
     items: [
       { text: 'Alert 警告提示', link: '/components/alert' },
@@ -104,7 +142,6 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Drag 自由拖拽', link: '/components/drag' },
       { text: 'Drawer 抽屉', link: '/components/drawer' },
       { text: 'Empty 空状态', link: '/components/empty' },
-      { text: 'HoverCard 悬停卡片', link: '/components/hover-card' },
       { text: 'LoadingBar 顶部加载', link: '/components/loading-bar' },
       { text: 'Message 消息提示', link: '/components/message' },
       { text: 'Modal 对话框', link: '/components/modal' },
@@ -112,8 +149,6 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Notification 通知', link: '/components/notification' },
       { text: 'Offline 断网提示', link: '/components/offline' },
       { text: 'PageLoading 整页加载', link: '/components/page-loading' },
-      { text: 'Popconfirm 气泡确认', link: '/components/popconfirm' },
-      { text: 'Popover 气泡卡片', link: '/components/popover' },
       { text: 'Progress 进度条', link: '/components/progress' },
       { text: 'PullRefresh 下拉刷新', link: '/components/pull-refresh' },
       { text: 'Result 结果页', link: '/components/result' },
@@ -122,7 +157,6 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Snackbar 消息条', link: '/components/snackbar' },
       { text: 'Spin 加载中', link: '/components/spin' },
       { text: 'Toast 轻提示', link: '/components/toast' },
-      { text: 'Tooltip 文字提示', link: '/components/tooltip' },
     ],
   },
   {
@@ -136,8 +170,6 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'BottomNavigation 底部导航', link: '/components/bottom-navigation' },
       { text: 'Breadcrumb 面包屑', link: '/components/breadcrumb' },
       { text: 'Command 命令面板', link: '/components/command' },
-      { text: 'ContextMenu 右键菜单', link: '/components/context-menu' },
-      { text: 'Dropdown 下拉菜单', link: '/components/dropdown' },
       { text: 'FloatButton 悬浮按钮', link: '/components/float-button' },
       { text: 'IndexBar 索引栏', link: '/components/index-bar' },
       { text: 'Menu 菜单', link: '/components/menu' },
@@ -262,8 +294,11 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
 const enGroupNames: Record<string, string> = {
   基础组件: 'Basic',
   布局组件: 'Layout',
-  表单组件: 'Form',
-  反馈与浮层组件: 'Feedback & Overlays',
+  录入组件: 'Field',
+  选中与调节: 'Choice & Adjustment',
+  表单编排: 'Form Composition',
+  浮层组件: 'Overlay',
+  反馈组件: 'Feedback',
   导航组件: 'Navigation',
   工作台构件: 'Workbench',
   数据展示组件: 'Data Display',
@@ -280,3 +315,21 @@ export const enComponentSidebar: DefaultTheme.SidebarItem[] = componentSidebar.m
     link: `/en${item.link}`,
   })),
 }))
+
+/**
+ * 非组件资源入口：动效（指向设计 Token 页的「动效」锚点）。
+ *
+ * - 刻意**不进 componentSidebar**：它不是组件，不参与组件总览与组件计数
+ *   （总览页断言 `sections.length === componentSidebar.length` 依赖这一边界）。
+ * - 中英页的标题锚点不同（中文 `#动效` / 英文 `#motion`），故两侧各给显式链接，
+ *   不走 enComponentSidebar 的自动 `/en` 前缀派生（那会把中文锚点带进英文页）。
+ */
+export const motionNavItemZh: DefaultTheme.SidebarItem = {
+  text: '动效（过渡 / 缓动 / 减弱动效）',
+  link: '/guide/tokens#动效',
+}
+
+export const motionNavItemEn: DefaultTheme.SidebarItem = {
+  text: 'Motion (transitions / easings / reduced motion)',
+  link: '/en/guide/tokens#motion',
+}

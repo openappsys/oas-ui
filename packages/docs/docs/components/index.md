@@ -1,10 +1,10 @@
 ---
-description: OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个分组；本页逐组列出全部组件文档（组件总数随版本演进，以页面清单与侧栏为准）。点击组件名可查看完整文档与示例。
+description: OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个分组；本页逐组列出全部组件文档（组件总数随版本演进，以页面清单与侧栏为准）。点击组件名可查看完整文档与示例。
 ---
 
 # 组件总览
 
-OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个分组；本页逐组列出全部组件文档（组件总数随版本演进，以页面清单与侧栏为准）。点击组件名可查看完整文档与示例。
+OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个分组；本页逐组列出全部组件文档（组件总数随版本演进，以页面清单与侧栏为准）。点击组件名可查看完整文档与示例。
 
 ## 基础组件
 
@@ -35,53 +35,68 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个�
 - [Splitter 分割面板](/components/splitter) —— 可调整左右面板宽度的分割组件，支持鼠标拖拽与键盘方向键调整。
 - [StatusBar 状态栏占位](/components/status-bar) —— 预留顶部状态栏高度，`height` / `color` 覆盖尺寸与前景色，插槽放宿主绘制的状态内容。
 
-## 表单组件
+## 录入组件
 
 - [AutoComplete 自动完成](/components/auto-complete) —— 输入即推荐，支持键盘上下选择、回车确认、Esc 关闭。
 - [Calendar 日历](/components/calendar) —— 日历组件，月/年两种模式，支持选中、禁用日期、周号与键盘网格导航；日期描述走 `Intl.DateTimeFormat`（locale 感知）。
 - [Cascader 级联选择](/components/cascader) —— 多级联动选择，支持任意层级提交与路径回显。
-- [Checkbox 复选框](/components/checkbox) —— 原生 `<input type="checkbox">` 增强，支持半选与多选组。
 - [ChipsInput 标签输入](/components/chips-input) —— 收件人/标签式输入：粘贴自动拆分、Enter 成 chip、Backspace 回编辑、邮箱内联校验（非法红描边 + oas-invalid）、max 上限、重复去重。
 - [CodeButton 验证码按钮](/components/code-button) —— 验证码发送按钮：点击派发 `oas-send`，内置倒计时冷却与重发，支持自定义内容插槽。
-- [ColorPicker 颜色选择器](/components/color-picker) —— 触发色块弹出调色面板，支持预设色、HSV 与 RGB 输入。
 - [Combobox 组合框](/components/combobox) —— 输入框即控件的可过滤单选组合框：**常显可编辑的输入框**显示选中项 label，输入实时过滤选项，选中后 `value` 取 `option.value`。
 - [DatePicker 日期选择](/components/date-picker) —— 日期选择器，支持单日期、日期范围、月份与日期时间四种类型，键盘可操作，`Intl.DateTimeFormat` 格式化。
 - [DynamicInput 动态列表](/components/dynamic-input) —— 数组字段的增删编辑，每行复用 `oas-input` 组件，支持受控/非受控双模式。
-- [DynamicTags 动态标签](/components/dynamic-tags) —— 输入框回车/逗号提交生成标签，支持去重、上限与键盘删除。
 - [Editable 就地编辑](/components/editable) —— 点击/回车/空格进入编辑态，Enter 提交、Esc 取消，空值提交默认非破坏。
-- [Form 表单](/components/form) —— 原生 `<form>` 增强，支持按 `rules` 规则对内部字段做校验与提交。
-- [FormItem 表单项](/components/form#栅格表单布局) —— `oas-form-item`：label + 控件容器 + 错误提示位，在 `layout="grid"` 的表单内按 `span` 栅格占列。
-- [FormList 动态字段组](/components/form#动态字段组-form-list) —— `oas-form-list`：表单内可增删的字段行组，行模板克隆 + 字段 `name` 自动索引化（嵌套 values），校验/提交随主表。
 - [ImageCropper 图片裁剪](/components/image-cropper) —— 图片裁剪：固定/自由比例裁剪框、缩放、90° 旋转，导出 Blob / dataURL，可作上传前处理。
 - [ImagePicker 图片选择](/components/image-picker) —— 多图选择：点击或拖拽选图、缩略图网格、排序与删除、数量上限，`files` 交给上传链路。
 - [Input 输入框](/components/input) —— 原生 `<input>` 增强的基础输入组件。
 - [InputNumber 数字输入](/components/input-number) —— 原生 `<input type="number">` 增强，带步进按钮并支持范围约束。
-- [Knob 旋钮](/components/knob) —— 把连续/离散值映射为圆周角度的旋钮控件，为参数密集面板（音频/工业/3D）设计；支持圆周 + 直线拖拽两种交互与双击复位。
-- [Matrix 矩阵题](/components/matrix) —— 行（子问题）× 列（选项）的矩阵选择：行内单选 / 多选、行级或全表级必答校验、fieldset + legend 行标题与方向键行内导航。
 - [Mentions 提及](/components/mentions) —— 输入 `@` 触发建议浮层的提及输入组件，适合 @成员 / @任务 等场景。
 - [NumberKeyboard 数字键盘](/components/number-keyboard) —— 数字键盘：随机乱序、完成/删除键、车牌号布局（省份简称 + 字母 + 数字），组件内支持物理键盘输入。
 - [PasswordStrength 密码强度](/components/password-strength) —— 密码强度独立指示条：`for` 关联或 slot 自动发现密码输入，内置 0–4 五档评分与弱口令惩罚，受控/自定义评分双模式。
 - [Picker 滚轮选择器](/components/picker) —— 移动式滚轮列选择：独立多列 / 级联树两形态，原生滚动惯性 + 吸附，键盘可达，form-associated 直接进原生表单。
 - [PinInput 验证码](/components/pin-input) —— 分格验证码输入，支持键盘方向键移动、Backspace 回退、粘贴自动分发。
-- [Questionnaire 多步问卷](/components/questionnaire) —— 步骤驱动的表单流程编排器：步骤头 + 进度（第 n / m 步）+ 每步独立面板 + 逐步校验门控；每个步骤内嵌一个 `<oas-form>`，复用 `oas-form` 内核。
-- [Radio 单选框](/components/radio) —— 原生 `<input type="radio">` 增强，支持单选组与受控 value。
-- [Rank 排序题](/components/rank) —— 点击 / 键盘把选项加入排名序列（名次徽标），已选项可上移 / 下移 / 取消；支持部分排名与 `min-ranks` 下限校验，名次变化经 aria-live 播报。
-- [Rate 评分](/components/rate) —— 星级评分，支持键盘方向键调节，默认点击已选中的同一颗星可清空。
-- [SchemaForm 声明式表单](/components/schema-form) —— 一份 JSON schema + uiSchema 声明式描述表单：编译为渲染计划挂载 form 族控件树，值管理与字段校验走 form 内核，错误注入、数组级校验、联动求值由组件承载。
-- [Segmented 分段器](/components/segmented) —— 单选的线性分段选择器，用于轻度筛选 / 切换视图，`role="radiogroup"`，可禁用单项。
 - [Select 选择器](/components/select) —— 下拉选择器，支持单选、多选、分组、可清空、远程搜索与自定义创建，键盘可操作。
-- [Slider 滑块](/components/slider) —— 原生 `<input type="range">` 增强的滑动条。
-- [Swatch 色板](/components/swatch) —— 内联预设色快选与展示的色块件：主题色/标签色/收藏色等不开面板直接选色场景；色块件 + 选择组（单选/多选，roving 键盘导航）。
-- [Switch 开关](/components/switch) —— `role="switch"` 的开关按钮。
 - [Textarea 文本域](/components/textarea) —— 原生 `<textarea>` 增强，支持高度自适应与尺寸调整。
 - [TimePicker 时间选择](/components/time-picker) —— 时间选择器，下拉时分列选择，`↑`/`↓` 调整、`Enter` 确认、`Esc` 取消，支持步进间隔。
-- [ToggleButton 切换按钮](/components/toggle-button) —— `aria-pressed` 二态切换按钮，按下态使用主色底。
-- [ToggleGroup 切换组](/components/toggle-group) —— 单选/多选互斥的按钮组：单选组用 radio 语义、多选组用 checkbox 语义，键盘方向键切换，受控 `value`。
 - [Transfer 穿梭框](/components/transfer) —— 左右双面板 + 中间穿梭按钮，支持搜索过滤与键盘操作。
 - [TreeSelect 树选择](/components/tree-select) —— 树形结构选择，支持父子级联多选。
 - [Upload 上传](/components/upload) —— 点击或拖拽选择文件，展示文件列表与上传进度。
 
-## 反馈与浮层组件
+## 选中与调节
+
+- [Checkbox 复选框](/components/checkbox) —— 原生 `<input type="checkbox">` 增强，支持半选与多选组。
+- [ColorPicker 颜色选择器](/components/color-picker) —— 触发色块弹出调色面板，支持预设色、HSV 与 RGB 输入。
+- [Knob 旋钮](/components/knob) —— 把连续/离散值映射为圆周角度的旋钮控件，为参数密集面板（音频/工业/3D）设计；支持圆周 + 直线拖拽两种交互与双击复位。
+- [Radio 单选框](/components/radio) —— 原生 `<input type="radio">` 增强，支持单选组与受控 value。
+- [Rank 排序题](/components/rank) —— 点击 / 键盘把选项加入排名序列（名次徽标），已选项可上移 / 下移 / 取消；支持部分排名与 `min-ranks` 下限校验，名次变化经 aria-live 播报。
+- [Rate 评分](/components/rate) —— 星级评分，支持键盘方向键调节，默认点击已选中的同一颗星可清空。
+- [Segmented 分段器](/components/segmented) —— 单选的线性分段选择器，用于轻度筛选 / 切换视图，`role="radiogroup"`，可禁用单项。
+- [Slider 滑块](/components/slider) —— 原生 `<input type="range">` 增强的滑动条。
+- [Swatch 色板](/components/swatch) —— 内联预设色快选与展示的色块件：主题色/标签色/收藏色等不开面板直接选色场景；色块件 + 选择组（单选/多选，roving 键盘导航）。
+- [Switch 开关](/components/switch) —— `role="switch"` 的开关按钮。
+- [ToggleButton 切换按钮](/components/toggle-button) —— `aria-pressed` 二态切换按钮，按下态使用主色底。
+- [ToggleGroup 切换组](/components/toggle-group) —— 单选/多选互斥的按钮组：单选组用 radio 语义、多选组用 checkbox 语义，键盘方向键切换，受控 `value`。
+
+## 表单编排
+
+- [DynamicTags 动态标签](/components/dynamic-tags) —— 输入框回车/逗号提交生成标签，支持去重、上限与键盘删除。
+- [Form 表单](/components/form) —— 原生 `<form>` 增强，支持按 `rules` 规则对内部字段做校验与提交。
+- [FormItem 表单项](/components/form#栅格表单布局) —— `oas-form-item`：label + 控件容器 + 错误提示位，在 `layout="grid"` 的表单内按 `span` 栅格占列。
+- [FormList 动态字段组](/components/form#动态字段组-form-list) —— `oas-form-list`：表单内可增删的字段行组，行模板克隆 + 字段 `name` 自动索引化（嵌套 values），校验/提交随主表。
+- [Matrix 矩阵题](/components/matrix) —— 行（子问题）× 列（选项）的矩阵选择：行内单选 / 多选、行级或全表级必答校验、fieldset + legend 行标题与方向键行内导航。
+- [Questionnaire 多步问卷](/components/questionnaire) —— 步骤驱动的表单流程编排器：步骤头 + 进度（第 n / m 步）+ 每步独立面板 + 逐步校验门控；每个步骤内嵌一个 `<oas-form>`，复用 `oas-form` 内核。
+- [SchemaForm 声明式表单](/components/schema-form) —— 一份 JSON schema + uiSchema 声明式描述表单：编译为渲染计划挂载 form 族控件树，值管理与字段校验走 form 内核，错误注入、数组级校验、联动求值由组件承载。
+
+## 浮层组件
+
+- [ContextMenu 右键菜单](/components/context-menu) —— 在包裹区域内右键弹出菜单，菜单定位在鼠标位置。
+- [Dropdown 下拉菜单](/components/dropdown) —— 点击触发器展开菜单，浮层定位到触发元素旁。
+- [HoverCard 悬停卡片](/components/hover-card) —— hover / 聚焦触发，可配置延迟的预览卡片。
+- [Popconfirm 气泡确认](/components/popconfirm) —— 在触发元素旁显示确认气泡，常用于删除等危险操作前的二次确认。
+- [Popover 气泡卡片](/components/popover) —— 点击触发，可承载标题、正文与自定义内容的浮层面板。
+- [Tooltip 文字提示](/components/tooltip) —— 简单的文字提示气泡，hover 或键盘聚焦触发。
+
+## 反馈组件
 
 - [Alert 警告提示](/components/alert) —— 内嵌式提示条，用于展示成功、信息、警告或错误信息，支持自定义标题与关闭按钮。
 - [Backdrop 遮罩](/components/backdrop) —— 全屏半透明遮罩，支持 `transparent`/`blur` 变体与 body 滚动锁定；`open=false` 时自动卸载节点，不留孤儿 DOM。
@@ -91,7 +106,6 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个�
 - [Drag 自由拖拽](/components/drag) —— 任意子元素包装成可拖拽浮块：指针统一拖拽（4px 阈值内视为点击）、边界钳制（视口或选择器）、方向轴限制、可选惯性与位置记忆、键盘方向键微调与 aria-live 位置播报。
 - [Drawer 抽屉](/components/drawer) —— 从侧边滑出的面板，常用于筛选条件、详情信息等场景。
 - [Empty 空状态](/components/empty) —— 空数据时的占位展示，支持自定义描述、自定义插画与尺寸、隐藏插画与操作区。
-- [HoverCard 悬停卡片](/components/hover-card) —— hover / 聚焦触发，可配置延迟的预览卡片。
 - [LoadingBar 顶部加载](/components/loading-bar) —— 页面顶部的全局加载进度条，命令式 API 驱动。
 - [Message 消息提示](/components/message) —— 命令式全局消息提示，支持类型、自定义时长与手动关闭。
 - [Modal 对话框](/components/modal) —— 模态对话框，用于需要用户确认或输入的中断场景。
@@ -99,8 +113,6 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个�
 - [Notification 通知](/components/notification) —— 右上角通知卡片，支持标题、描述、时长与类型。
 - [Offline 断网提示](/components/offline) —— 监听 online/offline 事件，断网显示提示条/块、恢复自动消失，首帧按 `navigator.onLine` 判定不闪。
 - [PageLoading 整页加载](/components/page-loading) —— 全屏遮罩 + 转菊花/骨架/进度三形态，`show()` / `close()` 编程控制并派发 `oas-close`。
-- [Popconfirm 气泡确认](/components/popconfirm) —— 在触发元素旁显示确认气泡，常用于删除等危险操作前的二次确认。
-- [Popover 气泡卡片](/components/popover) —— 点击触发，可承载标题、正文与自定义内容的浮层面板。
 - [Progress 进度条](/components/progress) —— 显示任务执行进度，支持线形与圆环两种形态、状态色与隐藏文字。
 - [PullRefresh 下拉刷新](/components/pull-refresh) —— 移动端下拉刷新容器：列表滚到顶部继续下拉露出指示区（阻力曲线跟手），过阈值释放派发 oas-refresh 并停驻；宿主完成后移除 refreshing，组件播成功文案回弹复位。
 - [Result 结果页](/components/result) —— 操作结果反馈页，支持成功、失败、警告、信息四种状态。
@@ -109,7 +121,6 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个�
 - [Snackbar 消息条](/components/snackbar) —— 底部（或顶部）弹出的轻量反馈条，`open` 属性受控，可带操作按钮，默认 4 秒后派发 `oas-close` 由外部负责关闭。
 - [Spin 加载中](/components/spin) —— 加载指示器，可单独使用，也可包裹内容并叠加遮罩。
 - [Toast 轻提示](/components/toast) —— 命令式全局轻提示，支持成功/错误/警告/信息/加载态、操作按钮与 promise 链，默认 3 秒自动关闭。
-- [Tooltip 文字提示](/components/tooltip) —— 简单的文字提示气泡，hover 或键盘聚焦触发。
 
 ## 导航组件
 
@@ -120,8 +131,6 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个�
 - [BottomNavigation 底部导航](/components/bottom-navigation) —— 移动端底部导航栏：`role="navigation"` + 当前项 `aria-current="page"` 同步，全部可用项 Tab 可达、方向键增强移动焦点、Enter/Space 选中，激活项主色 + 图标，顶部细分隔线。
 - [Breadcrumb 面包屑](/components/breadcrumb) —— 展示页面层级路径，末项为当前页（不可点击）。
 - [Command 命令面板](/components/command) —— 命令面板（⌘K / Ctrl+K）——搜索过滤、键盘选择、Enter 执行。`open` 受控：可由外部设置，也可用 ⌘K 全局快捷键或 Esc 关闭（关闭时派发 `oas-select` / 移除 `open`）。
-- [ContextMenu 右键菜单](/components/context-menu) —— 在包裹区域内右键弹出菜单，菜单定位在鼠标位置。
-- [Dropdown 下拉菜单](/components/dropdown) —— 点击触发器展开菜单，浮层定位到触发元素旁。
 - [FloatButton 悬浮按钮](/components/float-button) —— 默认固定于页面右下角的圆形操作按钮，常用于「新建」「反馈」等快捷操作，支持角标与自定义图标。
 - [IndexBar 索引栏](/components/index-bar) —— 移动端分节列表 + 字母索引导航：点按/拖拽字母跳转分节，滚动反向联动当前字母高亮。
 - [Menu 菜单](/components/menu) —— 独立的菜单列表，支持选中态与键盘导航。
@@ -151,7 +160,6 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 10 个�
 - [Barrage 弹幕](/components/barrage) —— 流式轨道弹幕，按速度漂过、同轨道防重叠，`max-active` 控制密度，`pause()` / `clear()` 控制。
 - [Card 卡片](/components/card) —— 用于承载一组相关内容的信息容器。
 - [Carousel 轮播](/components/carousel) —— 用于在同一可视区域循环展示多屏内容，支持手动切换与自动播放。
-
 - [Chart 图表](/components/chart) —— 自研 SVG 图表组件（零第三方图表引擎），支持折线 / 柱状 / 饼图 / 面积 / 环形 / 堆叠柱状 / 雷达 / 极坐标面积 / 横向条形 + 组合图与双轴，数据更新自动重绘，`prefers-reduced-motion` 时关闭动画。
 - [Code 代码块](/components/code) —— 代码块组件（自研正则 token 高亮，零第三方高亮引擎），支持常见语言基础着色、行号与复制按钮。
 - [Collapse 折叠面板](/components/collapse) —— 用于将内容收纳在可折叠的面板中，聚焦关键信息。
