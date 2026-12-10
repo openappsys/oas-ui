@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, useRoute } from 'vitepress'
 
 // 语言提示丸（SEO 友好替代自动跳转）：浏览器语言与页面语言明显不匹配时，
@@ -15,6 +15,39 @@ const route = useRoute()
 
 const visible = ref(false)
 const isEn = computed(() => lang.value.startsWith('en'))
+
+// 提示丸垂直位置：默认 12px（浮在顶栏内部）；**只在居中位置会压到顶栏控件时才下移到顶栏正下方**。
+// 为什么不能固定 12px：顶栏高 64px，提示丸（约 343px 宽）居中时 y=12 落在顶栏带内——窄屏
+// （实测 ≤~1150）必然压住搜索框 / 导航项（1024 时盖住「设计 Token」左半段，看起来像文字被截断）。
+// 为什么也不固定下移：宽屏时顶栏中部是空白带，浮在栏内比压住正文标题更自然。
+// 判定用实测矩形（提示丸宽随文案/语言变化）+ 顶栏可交互控件集合，不写死断点。
+const offset = ref(12)
+let rafId = 0
+function syncOffset(retry = 0): void {
+  const bar = document.querySelector('.VPNavBar')
+  const navH = bar?.getBoundingClientRect().height ?? 0
+  if (navH <= 0) return
+  const pill = document.querySelector('oas-snackbar')?.shadowRoot?.querySelector<HTMLElement>('.box')
+  if (!pill || pill.getBoundingClientRect().width === 0) {
+    // 提示丸 shadow 内的 .box 可能晚于宿主渲染（组件 render 异步）——按帧重试，最多约 20 帧
+    if (retry < 20) {
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() => syncOffset(retry + 1))
+    }
+    return
+  }
+  const p = pill.getBoundingClientRect()
+  const targets = document.querySelectorAll<HTMLElement>(
+    '.VPNavBarSearch, .VPNavBarMenu .VPNavBarMenuLink, .VPNavBarTranslations, .VPNavBarAppearance, .VPNavBarHamburger, .VPNavBarSocialLinks',
+  )
+  const hitsNav = [...targets].some((el) => {
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) return false
+    // 顶栏带内相交（1px 余量吸收亚像素）
+    return p.left < r.right - 1 && p.right > r.left + 1 && p.top < r.bottom - 1
+  })
+  offset.value = hitsNav ? Math.round(navH + 8) : 12
+}
 
 /** 与 LocaleSwitch 同规则：当前页对应语言版本深链（含 base 归一与 404 回落，两处保持孪生） */
 function counterpart(toEn: boolean): string {
@@ -55,12 +88,25 @@ function onPrefChange(): void {
   evaluate()
 }
 
+const onResize = (): void => syncOffset()
+
 onMounted(() => {
   evaluate()
+  void nextTick(() => syncOffset())
   window.addEventListener('oas-lang-pref', onPrefChange)
+  window.addEventListener('resize', onResize)
 })
-onBeforeUnmount(() => window.removeEventListener('oas-lang-pref', onPrefChange))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(rafId)
+  window.removeEventListener('oas-lang-pref', onPrefChange)
+  window.removeEventListener('resize', onResize)
+})
 watch(lang, evaluate)
+// 提示丸出现后（宽度此时才可测）与文案变化（跨语言切换）时重算垂直位置
+watch(visible, (v) => {
+  if (v) void nextTick(() => syncOffset())
+})
+watch(message, () => void nextTick(() => syncOffset()))
 
 // 点「切换」= 显式选择目标语言：与 LocaleSwitch 同语义写偏好，随后跳对应语言深链
 function onAction(): void {
@@ -93,7 +139,7 @@ function onClose(): void {
     duration="0"
     group="lang-hint"
     closable
-    offset="12"
+    :offset="String(offset)"
     :message="message"
     :action-text="actionText"
     :lang="isEn ? 'zh-CN' : 'en'"

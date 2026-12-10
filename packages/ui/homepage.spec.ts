@@ -404,6 +404,41 @@ test.describe('官网首页（重设计版）', () => {
       await ctx.close()
     })
 
+    test('提示丸在窄宽度让开顶栏：1024 下不与搜索框/导航项相交，导航项不被截断', async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 }, locale: 'en-US' })
+      const p = await ctx.newPage()
+      await p.goto('/guide/tokens', { waitUntil: 'domcontentloaded' })
+      await expect(p.locator('oas-snackbar[group="lang-hint"]')).toBeAttached()
+      // 垂直位置是渲染后一帧内按实测矩形自适应决定的（提示丸宽度/顶栏控件位置都随视口变），轮询收敛后断言
+      await expect
+        .poll(
+          () =>
+            p.evaluate(() => {
+              const host = document.querySelector('oas-snackbar[group="lang-hint"]')
+              const pill = host?.shadowRoot?.querySelector('.box')
+              if (!pill) return null
+              const pr = pill.getBoundingClientRect()
+              const targets = [
+                ...document.querySelectorAll(
+                  '.VPNavBarSearch, .VPNavBarMenu .VPNavBarMenuLink, .VPNavBarTranslations, .VPNavBarAppearance',
+                ),
+              ]
+              const overlap = targets.some((el) => {
+                const r = el.getBoundingClientRect()
+                if (r.width === 0 || r.height === 0) return false
+                return pr.left < r.right - 1 && pr.right > r.left + 1 && pr.top < r.bottom - 1
+              })
+              const clipped = [...document.querySelectorAll('.VPNavBarMenu .VPNavBarMenuLink')].some(
+                (el) => el.scrollWidth > el.clientWidth + 1,
+              )
+              return { overlap, clipped }
+            }),
+          { timeout: 10000 },
+        )
+        .toEqual({ overlap: false, clipped: false })
+      await ctx.close()
+    })
+
     test('分段切换器：两段/当前态/深链互指（zh 深链）', async ({ page }) => {
       await page.goto('/components/button', { waitUntil: 'domcontentloaded' })
       const sw = page.locator('.oas-locale-switch')
