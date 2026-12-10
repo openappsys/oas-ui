@@ -37,7 +37,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync, execSync } from 'node:child_process'
-import { CI_WORKFLOW_PATH, evaluateCiRuns, parseReleaseVersion } from './release-gate.mjs'
+import { CI_WORKFLOW_PATH, evaluateCiRuns, normalizeGiteaRun, parseReleaseVersion } from './release-gate.mjs'
 
 const MAIN_PACKAGES = ['core', 'icons', 'theme', 'i18n', 'ssr', 'ui']
 const GIT_OPTS = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
@@ -64,7 +64,54 @@ const short = (sha) => (typeof sha === 'string' ? sha.slice(0, 9) : String(sha))
 
 // ---------- CI verify-quality：同 SHA 完整 CI 绿才放行 ----------
 
-function verifyCi() {
+/** Gitea Actions 会同时注入 GITHUB_* 兼容变量，必须用 GITEA_ACTIONS 显式认环境 */
+const isGiteaActions = () => String(process.env.GITEA_ACTIONS ?? '').toLowerCase() === 'true'
+
+/**
+ * GitHub 分支：经 gh CLI 查 run 列表（行为与历史一致，不做改动）。
+ * gh 解析分平台：Windows 上 gh 常以 gh.cmd shim 安装，无 shell 的 spawn 只找 gh.exe
+ * → 须经 shell 且用整条命令字符串（args 数组 + shell 在 Node ≥24 触发 DEP0190）、URL 加引号；
+ * 其余平台直接 spawn：无 shell、无手写引号。repo/sha 已过形状白名单，两种形态都无注入面。
+ */
+function fetchGithubRuns(repo, sha) {
+  const onWindows = process.platform === 'win32'
+  const url = `repos/${repo}/actions/runs?head_sha=${sha}&per_page=100`
+  const ghOpts = {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }
+  const out = onWindows
+    ? execFileSync(`gh api "${url}"`, { ...ghOpts, shell: true })
+    : execFileSync('gh', ['api', url], ghOpts)
+  return JSON.parse(out).workflow_runs
+}
+
+/**
+ * Gitea 分支：gitea runner 没有 gh CLI（且 gh 本身不支持 gitea API），改用 gitea 的
+ * GitHub 兼容 Actions API（`<GITHUB_API_URL>/repos/<repo>/actions/runs?head_sha=…`）。
+ * - API base：GITHUB_API_URL（Gitea Actions 注入为 `<host>/api/v1`），兜底 GITEA_API_URL
+ * - 鉴权：GITHUB_TOKEN / GITEA_TOKEN（缺省不带 Authorization，公开仓库可读）
+ * - 响应形状容错：`{ workflow_runs: [] }` / `{ runs: [] }` / 裸数组；随后逐条归一化
+ * - 任何失败都抛出 → 调用方 fail closed（与 GitHub 分支同一语义：查不到证据不放行）
+ */
+async function fetchGiteaRuns(repo, sha) {
+  const base = (process.env.GITHUB_API_URL || process.env.GITEA_API_URL || '').replace(/\/+$/, '')
+  if (!base) throw new Error('缺少 GITHUB_API_URL / GITEA_API_URL（Gitea Actions 会注入 GITHUB_API_URL）')
+  const token = process.env.GITHUB_TOKEN || process.env.GITEA_TOKEN || ''
+  const url = `${base}/repos/${repo}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=100`
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `token ${token}` } : {}) },
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}（${url}）`)
+  const body = await res.json()
+  const list = Array.isArray(body) ? body : (body.workflow_runs ?? body.runs)
+  if (!Array.isArray(list)) throw new Error(`响应缺少 workflow_runs / runs 数组（${url}）`)
+  return list.map((r) => normalizeGiteaRun(r, repo)).filter((r) => r !== null)
+}
+
+async function verifyCi() {
   const repo = process.env.GITHUB_REPOSITORY
   const sha = process.env.GITHUB_SHA
   if (!repo || !sha) {
@@ -81,26 +128,14 @@ function verifyCi() {
     process.exit(1)
   }
   let runs
+  const source = isGiteaActions() ? 'gitea api' : 'gh api'
   try {
-    // gh 解析分平台：Windows 上 gh 常以 gh.cmd shim 安装，无 shell 的 spawn 只找 gh.exe
-    // → 须经 shell 且用整条命令字符串（args 数组 + shell 在 Node ≥24 触发 DEP0190）、URL 加引号；
-    //   其余平台直接 spawn：无 shell、无手写引号。repo/sha 已过形状白名单，两种形态都无注入面。
-    const onWindows = process.platform === 'win32'
-    const url = `repos/${repo}/actions/runs?head_sha=${sha}&per_page=100`
-    const ghOpts = {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }
-    const out = onWindows
-      ? execFileSync(`gh api "${url}"`, { ...ghOpts, shell: true })
-      : execFileSync('gh', ['api', url], ghOpts)
-    runs = JSON.parse(out).workflow_runs
+    runs = isGiteaActions() ? await fetchGiteaRuns(repo, sha) : fetchGithubRuns(repo, sha)
   } catch (err) {
     const detail = String((err && err.stderr) || err.message || err)
       .split(/\r?\n/)[0]
       .slice(0, 300)
-    console.error(`✗ [verify-ci] 无法查询 CI run（gh api 失败）：${detail}\n  fail closed：查不到证据不放行`)
+    console.error(`✗ [verify-ci] 无法查询 CI run（${source} 失败）：${detail}\n  fail closed：查不到证据不放行`)
     process.exit(1)
   }
   const result = evaluateCiRuns({ runs, sha, repo, workflowPath: CI_WORKFLOW_PATH })
@@ -427,4 +462,7 @@ function main() {
   )
 }
 
-main()
+Promise.resolve(main()).catch((err) => {
+  console.error(`✗ [release-check] 未捕获异常：${String((err && err.message) || err)}`)
+  process.exit(1)
+})

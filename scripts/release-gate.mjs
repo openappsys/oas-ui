@@ -21,6 +21,43 @@ export function parseReleaseVersion(ref) {
 }
 
 /**
+ * Gitea Actions 的 run 归一化：把 Gitea 的 Actions run/task 记录映射成
+ * `evaluateCiRuns` 认识的 GitHub 形状（path / head_sha / head_repository / status+conclusion）。
+ *
+ * 为什么要映射：Gitea Actions 的字段口径与 GitHub 不同（状态是 success/failure/running/waiting
+ * 这类单值，没有 status+conclusion 两段式；head 仓库信息也可能缺省）。归一化放在纯函数里，
+ * 判定矩阵（fail closed）仍然只走 `evaluateCiRuns`，不出现第二套放行逻辑。
+ *
+ * 未知状态一律映射为 `completed` + 原状态当 conclusion（不会等于 success → 自然 fail closed）。
+ */
+export function normalizeGiteaRun(run, repo) {
+  if (!run || typeof run !== 'object') return null
+  const raw = String(run.status ?? run.state ?? '').toLowerCase()
+  let status = 'completed'
+  let conclusion = raw || null
+  if (raw === 'waiting' || raw === 'queued' || raw === 'pending') {
+    status = 'queued'
+    conclusion = null
+  } else if (raw === 'running' || raw === 'in_progress') {
+    status = 'in_progress'
+    conclusion = null
+  } else if (raw === 'success' || raw === 'failure' || raw === 'cancelled' || raw === 'skipped') {
+    status = 'completed'
+    conclusion = raw
+  }
+  return {
+    name: run.name ?? run.title ?? run.workflow_id ?? 'CI',
+    path: run.path ?? run.workflow?.path ?? '',
+    head_sha: run.head_sha ?? run.head_commit?.sha ?? run.sha ?? '',
+    head_repository: run.head_repository ?? { full_name: repo },
+    status,
+    conclusion,
+    html_url: run.html_url ?? run.url ?? '',
+    run_number: run.run_number ?? run.index ?? run.prettyindex ?? 0,
+  }
+}
+
+/**
  * verify-quality 的唯一放行条件：同仓库、目标 SHA、CI workflow 的 completed+success
  * run 至少一条。返回 `{ ok: true, run }` 或 `{ ok: false, reasons: [...] }`。
  *

@@ -17,12 +17,14 @@
  * 运行：`node --test scripts/release-check.test.mjs`（已接入 `pnpm release:check:test`）。
  */
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
+import http from 'node:http'
+import { normalizeGiteaRun } from './release-gate.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = join(ROOT, 'scripts', 'release-check.mjs')
@@ -79,17 +81,41 @@ function commitMore(dir) {
 /** 子进程跑真实脚本，捕获退出码与输出（绝不改真实仓库：cwd 恒为 fixture；spawnSync 同时拿 stdout/stderr）。
  * 默认剥离 GITHUB_SHA / GITHUB_REPOSITORY：GitHub Actions 会向所有步骤注入它们，
  * 泄漏进 fixture 子进程会让「移动前应放行」等用例在 CI 必红（显式传值的用例经 env 叠加不受影响）。 */
-function runScript(args, { dir, env = {} } = {}) {
+function scriptEnv(env = {}) {
   const inherited = { ...process.env }
   delete inherited.GITHUB_SHA
   delete inherited.GITHUB_REPOSITORY
+  delete inherited.GITEA_ACTIONS
+  return { ...inherited, ...env }
+}
+
+function runScript(args, { dir, env = {} } = {}) {
   const r = spawnSync(process.execPath, [SCRIPT, ...args], {
     cwd: dir ?? ROOT,
-    env: { ...inherited, ...env },
+    env: scriptEnv(env),
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' }
+}
+
+/**
+ * 异步版（本地 HTTP mock 专用）：mock server 跑在测试进程里，spawnSync 会阻塞事件循环
+ * → 子进程的 fetch 永远等不到响应（实测 30s 超时假失败）。必须让出事件循环。
+ */
+function runScriptAsync(args, { dir, env = {} } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], {
+      cwd: dir ?? ROOT,
+      env: scriptEnv(env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (d) => (stdout += String(d)))
+    child.stderr.on('data', (d) => (stderr += String(d)))
+    child.on('close', (code) => resolve({ status: code ?? 1, stdout, stderr }))
+  })
 }
 
 after(() => {
@@ -555,3 +581,115 @@ test('release.yml：权限最小——verify 只有读权限；publish 无 actio
 function readReleaseYml() {
   return readFileSync(RELEASE_YML, 'utf8')
 }
+
+// ---------- Gitea Actions 兼容：run 归一化 + CLI 分支（本地 HTTP mock，不触外网） ----------
+
+test('normalizeGiteaRun：Gitea 单值状态映射成 GitHub 的 status+conclusion', () => {
+  const run = (over) => ({ name: 'CI', path: WORKFLOW, head_sha: SHA, ...over })
+  const pair = (over) => {
+    const { status, conclusion } = normalizeGiteaRun(run(over), REPO)
+    return { status, conclusion }
+  }
+  assert.deepEqual(pair({ status: 'success' }), { status: 'completed', conclusion: 'success' })
+  for (const state of ['failure', 'cancelled', 'skipped']) {
+    assert.deepEqual(pair({ status: state }), { status: 'completed', conclusion: state })
+  }
+  assert.deepEqual(pair({ status: 'running' }), { status: 'in_progress', conclusion: null })
+  for (const state of ['waiting', 'queued', 'pending']) {
+    assert.deepEqual(pair({ status: state }), { status: 'queued', conclusion: null })
+  }
+  // 未知状态不会被误判成 success（fail closed 靠它兜底）
+  assert.deepEqual(pair({ status: 'weird' }), { status: 'completed', conclusion: 'weird' })
+  // 缺 head 仓库信息时按查询仓库补齐（API 本身按 repo 作用域）；path / head_sha 原样透传
+  const r = normalizeGiteaRun(run({}), REPO)
+  assert.equal(r.head_repository.full_name, REPO)
+  assert.equal(r.path, WORKFLOW)
+  assert.equal(r.head_sha, SHA)
+})
+
+/** 起一个只服务单次请求的本地 HTTP server（模拟 Gitea API），跑完即关 */
+async function withGiteaMock(handler, fn) {
+  const server = http.createServer(handler)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  try {
+    return await fn(`http://127.0.0.1:${port}`)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+}
+
+test('--verify-ci（Gitea Actions）：同 SHA 的 run 绿 → 放行，且请求打到 GITHUB_API_URL', async () => {
+  const dir = initRepo()
+  let seenUrl = ''
+  await withGiteaMock(
+    (req, res) => {
+      seenUrl = req.url ?? ''
+      res.setHeader('content-type', 'application/json')
+      res.end(
+        JSON.stringify({
+          workflow_runs: [
+            {
+              name: 'CI',
+              path: WORKFLOW,
+              head_sha: SHA,
+              status: 'success',
+              run_number: 3,
+              html_url: 'http://gitea.local/oas-ui/oas-ui/actions/runs/3',
+            },
+          ],
+        }),
+      )
+    },
+    async (api) => {
+      const r = await runScriptAsync(['--verify-ci'], {
+        dir,
+        env: { GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA, GITEA_ACTIONS: 'true', GITHUB_API_URL: api },
+      })
+      assert.equal(r.status, 0, `gitea 绿应该放行：\nstdout=${r.stdout}\nstderr=${r.stderr}`)
+      assert.match(r.stdout, /已跑绿/)
+    },
+  )
+  assert.ok(seenUrl.includes(`/repos/${REPO}/actions/runs`), `应查询本仓库 Actions runs：${seenUrl}`)
+  assert.ok(seenUrl.includes(`head_sha=${SHA}`), `查询串应带目标 SHA：${seenUrl}`)
+})
+
+test('--verify-ci（Gitea Actions）：run 未完成 / API 报错 / 响应形状异常 → fail closed', async () => {
+  const dir = initRepo()
+  const cases = [
+    {
+      label: 'run 仍在跑',
+      handler: (req, res) => {
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify({ workflow_runs: [{ name: 'CI', path: WORKFLOW, head_sha: SHA, status: 'running' }] }))
+      },
+      expect: /未到达 completed\+success|pending\/queued/,
+    },
+    {
+      label: 'API 500',
+      handler: (req, res) => {
+        res.statusCode = 500
+        res.end('boom')
+      },
+      expect: /gitea api 失败|HTTP 500/,
+    },
+    {
+      label: '形状异常',
+      handler: (req, res) => {
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify({ unexpected: true }))
+      },
+      expect: /workflow_runs/,
+    },
+  ]
+  for (const c of cases) {
+    await withGiteaMock(c.handler, async (api) => {
+      const r = await runScriptAsync(['--verify-ci'], {
+        dir,
+        env: { GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA, GITEA_ACTIONS: 'true', GITHUB_API_URL: api },
+      })
+      assert.notEqual(r.status, 0, `「${c.label}」应 fail closed：stdout=${r.stdout}`)
+      assert.match(r.stderr, c.expect, `「${c.label}」失败原因应对得上：${r.stderr.slice(0, 200)}`)
+    })
+  }
+})
