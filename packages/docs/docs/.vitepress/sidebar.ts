@@ -307,11 +307,21 @@ const enGroupNames: Record<string, string> = {
   框架级容器: 'Framework Containers',
 }
 
+/**
+ * 英文侧栏显示名覆盖：默认取中文条目名的英文单词（`text.split(' ')[0]`）；
+ * 少数中文条目前缀相同会在 en 侧栏撞名，按链接定向覆盖。
+ * 只影响侧栏显示名——组件英文名、页面标题与 API 契约均不变。
+ */
+const enItemNames: Record<string, string> = {
+  // status-bar（移动端顶部状态栏占位）与 statusbar（桌面底栏）都派生为 "StatusBar"，按形态区分
+  '/components/status-bar': 'StatusBar (Mobile)',
+}
+
 export const enComponentSidebar: DefaultTheme.SidebarItem[] = componentSidebar.map((group) => ({
   text: enGroupNames[group.text as string] ?? group.text,
   collapsed: group.collapsed,
   items: (group.items ?? []).map((item) => ({
-    text: (item.text as string).split(' ')[0],
+    text: enItemNames[item.link as string] ?? (item.text as string).split(' ')[0],
     link: `/en${item.link}`,
   })),
 }))

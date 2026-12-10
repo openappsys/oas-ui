@@ -146,4 +146,25 @@ describe('文档导航分组（心智分组）', () => {
     expect(tokensZh).toContain('/guide/motion')
     expect(tokensEn).toContain('/en/guide/motion')
   })
+
+  it('英文侧栏显示名唯一（同文撞名必须显式区分）', () => {
+    const labels = enComponentSidebar.flatMap((group) => (group.items ?? []).map((item) => item.text as string))
+    const dup = labels.filter((label, i) => labels.indexOf(label) !== i)
+    expect(dup, `英文侧栏出现同文条目：${[...new Set(dup)].join(' / ')}`).toEqual([])
+    // 已知撞名对：status-bar（移动端顶部占位）与 statusbar（桌面底栏）都派生为 "StatusBar"
+    const byHref = new Map(
+      enComponentSidebar.flatMap((g) => (g.items ?? []).map((i) => [i.link as string, i.text as string])),
+    )
+    expect(byHref.get('/en/components/status-bar')).toBe('StatusBar (Mobile)')
+    expect(byHref.get('/en/components/statusbar')).toBe('StatusBar')
+  })
+
+  it('顶栏含动效入口（zh/en 各两处：指南区侧栏 + 顶栏 nav）', () => {
+    const cfg = readFileSync(resolve(import.meta.dirname, './docs/.vitepress/config.ts'), 'utf8')
+    // 同一条目同时出现在 guideItems 与 nav；任一侧漏配即少一处（单行字面量，与既有守卫口径一致）
+    const zhCount = (cfg.match(/text:\s*'动效',\s*link:\s*'\/guide\/motion'/g) ?? []).length
+    const enCount = (cfg.match(/text:\s*'Motion',\s*link:\s*'\/en\/guide\/motion'/g) ?? []).length
+    expect(zhCount, '中文：指南区侧栏 + 顶栏 nav 各一处').toBe(2)
+    expect(enCount, '英文：指南区侧栏 + 顶栏 nav 各一处').toBe(2)
+  })
 })
