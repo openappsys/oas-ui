@@ -421,9 +421,12 @@ const STYLE = `
   outline-offset: -2px;
   border-radius: var(--oas-radius-xs);
 }
-.day.outside {
+.day.outside:not(.selected):not(.range-start):not(.range-end) {
   /* 非当月日格：内部日期数字按钮可点击（emit day-click），走弱化可读通道而非禁用色
-     （禁用色语义修正——可交互元素不占用禁用豁免，secondary on 面板底 ≥4.5 真实达标） */
+     （禁用色语义修正——可交互元素不占用禁用豁免，secondary on 面板底 ≥4.5 真实达标）。
+     预防性排除 .selected/.range-start/.range-end：与 calendar 同口径——若将来给 scheduler
+     加选中 / 范围视觉，选中态必须保留自己的实底与反色，不被 outside 弱化通道压掉。
+     当前 scheduler 尚无这些状态类，本规则为零行为变更的护栏（命中面不变）。 */
   color: var(--oas-color-text-secondary);
 }
 .day.today .num {
