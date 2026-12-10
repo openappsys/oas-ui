@@ -33,7 +33,7 @@ OAS-UI provides framework-agnostic Web Components organized into 13 groups by pu
 - [ScrollArea](/en/components/scroll-area) —— A container that wraps content and takes over the scrollbar appearance: a thin custom scrollbar that thickens on hover; with `auto-hide` it is only shown while scrolling or hovering, and scroll events are throttled.
 - [Sidebar](/en/components/sidebar) —— A collapsible side bar: on desktop, `collapsed` narrows it to an icon strip; on mobile (narrower than `mobile-breakpoint`, default 768px) it automatically becomes an overlay drawer with a backdrop. Clicking outside, the close button or Esc collapses it.
 - [Splitter](/en/components/splitter) —— A split component that resizes the left/right panel widths, adjustable via mouse drag or arrow keys.
-- [StatusBar](/en/components/status-bar) —— reserves the top status-bar height with `height` / `color` overrides; the slot holds host-drawn status content.
+- [StatusBar (Mobile)](/en/components/status-bar) —— reserves the top status-bar height with `height` / `color` overrides; the slot holds host-drawn status content.
 
 ## Field
 
