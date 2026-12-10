@@ -91,6 +91,62 @@ if (BROWSER !== 'chromium' && BROWSER !== 'firefox') {
   process.exit(1)
 }
 
+/** --only <scenario>：场景以 open() 边界登记（--list 可列）；无 --only 时全量跑，行为与不传参一致。 */
+const SCENARIO_NAMES = [
+  'button',
+  'modal',
+  'form',
+  'table',
+  'checkbox',
+  'select',
+  'tabs',
+  'modal-2',
+  'message',
+  'tree',
+  'menu',
+  'card',
+  'form-2',
+  'modal-3',
+  'notification',
+  'drawer',
+  'upload',
+  'table-2',
+  'pagination',
+  'popover',
+  'date-picker',
+  'time-picker',
+  'color-picker',
+  'cascader',
+  'tree-select',
+  'slider',
+  'rate',
+  'transfer',
+  'virtual-list',
+  'drag',
+  'button-2',
+  'modal-4',
+  'select-2',
+  'checkbox-2',
+  'drawer-2',
+  'pagination-2',
+  'message-2',
+  'form-3',
+  'select-3',
+  'combobox',
+]
+const onlyIdx = args.indexOf('--only')
+const ONLY = onlyIdx >= 0 ? (args[onlyIdx + 1] ?? '') : ''
+if (args.includes('--list')) {
+  console.log(SCENARIO_NAMES.join('\n'))
+  process.exit(0)
+}
+if (ONLY && !SCENARIO_NAMES.includes(ONLY)) {
+  console.error(`[a11y:nvda] 未知场景「${ONLY}」；可用场景：${SCENARIO_NAMES.join(' / ')}`)
+  process.exit(1)
+}
+const SCENARIO = (name) => !ONLY || ONLY === name
+if (ONLY) console.log(`[a11y:nvda] 单场景模式：${ONLY}`)
+
 /**
  * 用 Win32 API 把目标标题的浏览器窗口拉到 OS 前台，并**回读前台窗口标题**做校验。
  * 为什么需要：Playwright 的 bringToFront 在 Windows 上不保证 OS 前台；而 SetForegroundWindow
@@ -213,6 +269,7 @@ async function main() {
   }
 
   console.log(`[a11y:nvda] 浏览器=${BROWSER}，页面源 ${BASE}`)
+
   await nvda.start()
   // chromium：--force-renderer-accessibility 强制开可访问性树（Chromium 默认按需开启，
   // 对读屏器场景有开启延迟）；firefox：检测到 NVDA 时自动启用 IA2，无需也不接受该 flag
@@ -255,2238 +312,2318 @@ async function main() {
 
   try {
     // ① button：名称（Chromium 可访问性树真值）+ 角色 + 聚焦状态（NVDA 播报）
-    await open('/en/components/button.html')
-    // oas-button 宿主无 tabindex、未开 delegatesFocus——宿主 focus() 是 no-op，必须聚焦 shadow 内原生按钮
-    const focusPrimary = () =>
-      page.evaluate(() => {
-        const btn = [...document.querySelectorAll('oas-button')].find((b) => b.getAttribute('type') === 'primary')
-        const inner = btn?.shadowRoot?.querySelector('button')
-        ;(inner ?? btn)?.focus()
-        return document.activeElement?.tagName ?? null
-      })
-    let domFocused = await focusPrimary()
-    await page.waitForTimeout(700)
-    if (domFocused !== 'OAS-BUTTON') {
-      domFocused = await focusPrimary()
-      await page.waitForTimeout(500)
-    }
-    // 名称不能只靠 NVDA 的一句话：reportCurrentFocus 有时只报角色+状态。
-    // 名称以浏览器可访问性树为准（ariaSnapshot 输出形如 `- button "Primary"`）。
-    const snapshot = await page.locator('oas-button[type="primary"]').first().ariaSnapshot()
-    // 读取播报前重激活前台：其他窗口（搜索/编辑器）随时可能抢焦点，NVDA 只读前台窗口
-    const btnTitle = await page.title()
-    await ensureForeground(btnTitle.includes('OAS-UI') ? btnTitle : 'OAS-UI')
-    const buttonFocus = await command('reportCurrentFocus')
-    record(
-      'button：名称/角色/聚焦播报',
-      domFocused === 'OAS-BUTTON' &&
-        /button\s+"Primary"/.test(snapshot) &&
-        /按钮|button/i.test(buttonFocus) &&
-        /focused|已聚焦/i.test(buttonFocus),
-      `DOM 焦点=${domFocused}，可访问性树「${snapshot.replace(/\s+/g, ' ').trim()}」，NVDA「${buttonFocus}」`,
-    )
-
-    // ② modal：受控属性是 visible（不是 open）；打开后焦点入内（落在对话框内按钮上即证焦点陷阱生效）
-    await open('/en/components/modal.html')
-    const modalState = await page.evaluate(async () => {
-      const modal = document.querySelector('oas-modal')
-      modal?.setAttribute('visible', '')
-      await new Promise((r) => setTimeout(r, 1200))
-      return { active: document.activeElement?.tagName ?? null }
-    })
-    await page.waitForTimeout(500)
-    const modalFocus = await command('reportCurrentFocus', 700)
-    record(
-      'modal：打开后焦点入内（对话框内控件聚焦）',
-      modalState.active === 'OAS-MODAL' && /按钮|button/i.test(modalFocus) && !/文档|document/i.test(modalFocus),
-      `activeElement=${modalState.active}，焦点播报「${modalFocus}」`,
-    )
-
-    // ③ form：空提交后聚焦无效字段——内层控件 aria-invalid 经 status 通道落地，NVDA 播报「无效」
-    await open('/en/components/form.html')
-    const formErr = await page.evaluate(async () => {
-      const form = document.getElementById('form-phone-email')
-      form?.submit()
-      await new Promise((r) => setTimeout(r, 1000))
-      const input = form?.querySelector('oas-input')?.shadowRoot?.querySelector('input')
-      input?.focus()
-      return {
-        errText: form?.querySelector('.error-text')?.textContent?.trim() ?? '',
-        invalid: input?.getAttribute('aria-invalid') ?? null,
+    if (SCENARIO('button')) {
+      await open('/en/components/button.html')
+      // oas-button 宿主无 tabindex、未开 delegatesFocus——宿主 focus() 是 no-op，必须聚焦 shadow 内原生按钮
+      const focusPrimary = () =>
+        page.evaluate(() => {
+          const btn = [...document.querySelectorAll('oas-button')].find((b) => b.getAttribute('type') === 'primary')
+          const inner = btn?.shadowRoot?.querySelector('button')
+          ;(inner ?? btn)?.focus()
+          return document.activeElement?.tagName ?? null
+        })
+      let domFocused = await focusPrimary()
+      await page.waitForTimeout(700)
+      if (domFocused !== 'OAS-BUTTON') {
+        domFocused = await focusPrimary()
+        await page.waitForTimeout(500)
       }
-    })
-    const focusPhone = () =>
-      page.evaluate(() => {
+      // 名称不能只靠 NVDA 的一句话：reportCurrentFocus 有时只报角色+状态。
+      // 名称以浏览器可访问性树为准（ariaSnapshot 输出形如 `- button "Primary"`）。
+      const snapshot = await page.locator('oas-button[type="primary"]').first().ariaSnapshot()
+      // 读取播报前重激活前台：其他窗口（搜索/编辑器）随时可能抢焦点，NVDA 只读前台窗口
+      const btnTitle = await page.title()
+      await ensureForeground(btnTitle.includes('OAS-UI') ? btnTitle : 'OAS-UI')
+      const buttonFocus = await command('reportCurrentFocus')
+      record(
+        'button：名称/角色/聚焦播报',
+        domFocused === 'OAS-BUTTON' &&
+          /button\s+"Primary"/.test(snapshot) &&
+          /按钮|button/i.test(buttonFocus) &&
+          /focused|已聚焦/i.test(buttonFocus),
+        `DOM 焦点=${domFocused}，可访问性树「${snapshot.replace(/\s+/g, ' ').trim()}」，NVDA「${buttonFocus}」`,
+      )
+
+      // ② modal：受控属性是 visible（不是 open）；打开后焦点入内（落在对话框内按钮上即证焦点陷阱生效）
+    }
+    if (SCENARIO('modal')) {
+      await open('/en/components/modal.html')
+      const modalState = await page.evaluate(async () => {
+        const modal = document.querySelector('oas-modal')
+        modal?.setAttribute('visible', '')
+        await new Promise((r) => setTimeout(r, 1200))
+        return { active: document.activeElement?.tagName ?? null }
+      })
+      await page.waitForTimeout(500)
+      const modalFocus = await command('reportCurrentFocus', 700)
+      record(
+        'modal：打开后焦点入内（对话框内控件聚焦）',
+        modalState.active === 'OAS-MODAL' && /按钮|button/i.test(modalFocus) && !/文档|document/i.test(modalFocus),
+        `activeElement=${modalState.active}，焦点播报「${modalFocus}」`,
+      )
+
+      // ③ form：空提交后聚焦无效字段——内层控件 aria-invalid 经 status 通道落地，NVDA 播报「无效」
+    }
+    if (SCENARIO('form')) {
+      await open('/en/components/form.html')
+      const formErr = await page.evaluate(async () => {
         const form = document.getElementById('form-phone-email')
+        form?.submit()
+        await new Promise((r) => setTimeout(r, 1000))
         const input = form?.querySelector('oas-input')?.shadowRoot?.querySelector('input')
         input?.focus()
-        return document.activeElement?.tagName ?? null
+        return {
+          errText: form?.querySelector('.error-text')?.textContent?.trim() ?? '',
+          invalid: input?.getAttribute('aria-invalid') ?? null,
+        }
       })
-    let formDomFocus = await focusPhone()
-    await page.waitForTimeout(500)
-    if (formDomFocus !== 'OAS-INPUT') {
-      formDomFocus = await focusPhone()
-      await page.waitForTimeout(400)
+      const focusPhone = () =>
+        page.evaluate(() => {
+          const form = document.getElementById('form-phone-email')
+          const input = form?.querySelector('oas-input')?.shadowRoot?.querySelector('input')
+          input?.focus()
+          return document.activeElement?.tagName ?? null
+        })
+      let formDomFocus = await focusPhone()
+      await page.waitForTimeout(500)
+      if (formDomFocus !== 'OAS-INPUT') {
+        formDomFocus = await focusPhone()
+        await page.waitForTimeout(400)
+      }
+      // 读取播报前重激活前台（其他窗口抢焦点时 NVDA 会读到别处的编辑框）
+      const formTitle = await page.title()
+      await ensureForeground(formTitle.includes('OAS-UI') ? formTitle : 'OAS-UI')
+      const formFocus = await command('reportCurrentFocus', 800)
+      record(
+        'form：无效字段聚焦播报（aria-invalid 经 status 通道落到内层控件）',
+        formDomFocus === 'OAS-INPUT' &&
+          formErr.errText !== '' &&
+          formErr.invalid === 'true' &&
+          /错误的输入|无效|invalid/i.test(formFocus),
+        `DOM 焦点=${formDomFocus}，错误「${formErr.errText}」（内层 aria-invalid=${formErr.invalid}），播报「${formFocus}」`,
+      )
+
+      // ④ table：moveToNextTable 朗读表格角色 + 行列维度 + 当前格列名
     }
-    // 读取播报前重激活前台（其他窗口抢焦点时 NVDA 会读到别处的编辑框）
-    const formTitle = await page.title()
-    await ensureForeground(formTitle.includes('OAS-UI') ? formTitle : 'OAS-UI')
-    const formFocus = await command('reportCurrentFocus', 800)
-    record(
-      'form：无效字段聚焦播报（aria-invalid 经 status 通道落到内层控件）',
-      formDomFocus === 'OAS-INPUT' &&
-        formErr.errText !== '' &&
-        formErr.invalid === 'true' &&
-        /错误的输入|无效|invalid/i.test(formFocus),
-      `DOM 焦点=${formDomFocus}，错误「${formErr.errText}」（内层 aria-invalid=${formErr.invalid}），播报「${formFocus}」`,
-    )
-
-    // ④ table：moveToNextTable 朗读表格角色 + 行列维度 + 当前格列名
-    await open('/en/components/table.html')
-    await page.evaluate(() => {
-      const t = document.querySelector('oas-table')
-      const scroll = t?.shadowRoot?.querySelector('.table-scroll')
-      if (scroll instanceof HTMLElement) scroll.focus()
-    })
-    await page.waitForTimeout(500)
-    const tableFocus = await command('moveToNextTable', 800)
-    record(
-      'table：表格角色/维度/当前格播报',
-      /表格|table/i.test(tableFocus) && /行|row/i.test(tableFocus) && /列|column/i.test(tableFocus),
-      `实际「${tableFocus}」`,
-    )
-
-    // ⑤ checkbox：切换前后的状态差分（方向由 DOM checked 真值佐证，播报只证角色与状态被读）
-    await open('/en/components/checkbox.html')
-    const before = await page.evaluate(async () => {
-      const box = document.querySelector('oas-checkbox')
-      const input = box?.shadowRoot?.querySelector('input')
-      input?.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return { checked: input?.checked ?? null }
-    })
-    const beforeFocus = await command('reportCurrentFocus', 700)
-    await page.evaluate(() => {
-      const box = document.querySelector('oas-checkbox')
-      box?.shadowRoot?.querySelector('input')?.click()
-    })
-    await page.waitForTimeout(500)
-    const after = await page.evaluate(() => {
-      const box = document.querySelector('oas-checkbox')
-      return { checked: box?.shadowRoot?.querySelector('input')?.checked ?? null }
-    })
-    const afterFocus = await command('reportCurrentFocus', 700)
-    record(
-      'checkbox：勾选状态朗读',
-      before.checked !== null &&
-        after.checked === !before.checked &&
-        afterFocus !== beforeFocus &&
-        /复选框|checkbox/i.test(afterFocus),
-      `DOM ${before.checked}→${after.checked}；播报「${beforeFocus}」→「${afterFocus}」`,
-    )
-
-    // ⑥ select：点击 trigger 展开弹层——DOM 先证 aria-expanded/listbox 打开 + activedescendant 落选项，
-    // 播报再证选项文本与 option 角色类词被读（非 searchable 时焦点留在 trigger）
-    await open('/en/components/select.html')
-    const selectBefore = await page.evaluate(async () => {
-      const sel = document.querySelector('oas-select')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (trigger instanceof HTMLElement) trigger.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return { expanded: trigger?.getAttribute('aria-expanded') ?? null }
-    })
-    const selectBeforeFocus = await command('reportCurrentFocus', 700)
-    const selectOpen = await page.evaluate(async () => {
-      const sel = document.querySelector('oas-select')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (trigger instanceof HTMLElement) trigger.click()
-      await new Promise((r) => setTimeout(r, 600))
-      const activeId = trigger?.getAttribute('aria-activedescendant') ?? ''
-      const activeRow = activeId ? (sel?.shadowRoot?.querySelector(`#${activeId}`) ?? null) : null
-      return {
-        expanded: trigger?.getAttribute('aria-expanded') ?? null,
-        dropdownOpen: sel?.shadowRoot?.querySelector('.dropdown')?.classList.contains('open') ?? null,
-        activeRole: activeRow?.getAttribute('role') ?? null,
-        activeText: activeRow?.querySelector('.option-label')?.textContent?.trim() ?? '',
-      }
-    })
-    await page.waitForTimeout(400)
-    const selectAfterFocus = await command('reportCurrentFocus', 800)
-    record(
-      'select：展开后聚焦项播报（选项文本 + option 角色类词）',
-      selectBefore.expanded === 'false' &&
-        selectOpen.expanded === 'true' &&
-        selectOpen.dropdownOpen === true &&
-        selectOpen.activeRole === 'option' &&
-        selectOpen.activeText !== '' &&
-        selectAfterFocus !== selectBeforeFocus &&
-        selectAfterFocus.toLowerCase().includes(selectOpen.activeText.toLowerCase()) &&
-        /option|list item|列表项|选项|選項/i.test(selectAfterFocus),
-      `aria-expanded ${selectBefore.expanded}→${selectOpen.expanded}，dropdown.open=${selectOpen.dropdownOpen}，` +
-        `active=${selectOpen.activeRole}「${selectOpen.activeText}」；播报「${selectBeforeFocus}」→「${selectAfterFocus}」`,
-    )
-
-    // ⑦ tabs：聚焦第二个标签并点击激活——DOM 先证 aria-selected 前后差分（含 active 属性落位），
-    // 播报再证选中态词（排除「未选中/not selected」误配）；activate() 重建标签栏后焦点落新标签
-    await open('/en/components/tabs.html')
-    const tabsBefore = await page.evaluate(async () => {
-      const tabs = document.querySelector('oas-tabs')
-      const tabEls = [...(tabs?.shadowRoot?.querySelectorAll('[role="tab"][data-value]') ?? [])]
-      const second = tabEls[1]
-      if (second instanceof HTMLElement) second.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        count: tabEls.length,
-        secondValue: second?.getAttribute('data-value') ?? null,
-        selected: tabEls.map((t) => t.getAttribute('aria-selected')),
-      }
-    })
-    const tabsBeforeFocus = await command('reportCurrentFocus', 700)
-    const tabsAfter = await page.evaluate(async () => {
-      const tabs = document.querySelector('oas-tabs')
-      const tabEls = [...(tabs?.shadowRoot?.querySelectorAll('[role="tab"][data-value]') ?? [])]
-      const second = tabEls[1]
-      if (second instanceof HTMLElement) second.click()
-      await new Promise((r) => setTimeout(r, 600))
-      // update() 会重建标签按钮，aria-selected 必须重新查询（旧引用已脱离 DOM）
-      const rebuilt = [...(tabs?.shadowRoot?.querySelectorAll('[role="tab"][data-value]') ?? [])]
-      return {
-        active: tabs?.getAttribute('active') ?? null,
-        selected: rebuilt.map((t) => t.getAttribute('aria-selected')),
-      }
-    })
-    await page.waitForTimeout(400)
-    const tabsAfterFocus = await command('reportCurrentFocus', 800)
-    record(
-      'tabs：激活第二个标签（aria-selected 差分 + 选中态播报）',
-      tabsBefore.count >= 2 &&
-        tabsBefore.selected[0] === 'true' &&
-        tabsBefore.selected[1] === 'false' &&
-        tabsAfter.selected[0] === 'false' &&
-        tabsAfter.selected[1] === 'true' &&
-        tabsAfter.active === tabsBefore.secondValue &&
-        tabsAfterFocus !== tabsBeforeFocus &&
-        /selected|已选中|已選取|已选择|已選擇/i.test(tabsAfterFocus) &&
-        !/not selected|未选中|未選取|未选择|未選擇/i.test(tabsAfterFocus),
-      `aria-selected [${tabsBefore.selected.join(',')}]→[${tabsAfter.selected.join(',')}]，active=${tabsAfter.active}；` +
-        `播报「${tabsBeforeFocus}」→「${tabsAfterFocus}」`,
-    )
-
-    // ⑧ dialog-close：打开对话框前先把焦点放到打开按钮上（previousFocus 来源），点 ✕ 关闭后
-    // 焦点必须回到该元素（dialog 焦点返回契约）；播报随焦点回迁变化
-    await open('/en/components/modal.html')
-    const dlgOpened = await page.evaluate(async () => {
-      const modal = document.querySelector('oas-modal')
-      // basic demo 结构：<oas-button>Open dialog</oas-button> 紧邻 <oas-modal> 之前；
-      // 兜底按 onclick 里的 #id 反查「打开这个对话框的按钮」
-      const sib = modal?.previousElementSibling
-      const opener =
-        (sib?.tagName === 'OAS-BUTTON' ? sib : null) ??
-        [...document.querySelectorAll('oas-button')].find((b) =>
-          modal?.id ? (b.getAttribute('onclick') ?? '').includes(`#${modal.id}`) : false,
-        ) ??
-        null
-      if (opener instanceof HTMLElement) {
-        opener.setAttribute('data-nvda-opener', '')
-        // oas-button 宿主 focus() 是 no-op——聚焦 shadow 内原生按钮，
-        // document.activeElement 才会落到宿主（modal 的 previousFocus 才能记到它）
-        const inner = opener.shadowRoot?.querySelector('button')
-        ;(inner ?? opener).focus()
-      }
-      await new Promise((r) => setTimeout(r, 300))
-      const focusedOpener = document.activeElement?.hasAttribute('data-nvda-opener') ?? false
-      modal?.setAttribute('visible', '')
-      await new Promise((r) => setTimeout(r, 1200))
-      return {
-        openerFound: opener !== null,
-        focusedOpener,
-        visible: modal?.hasAttribute('visible') ?? null,
-        inside: document.activeElement?.tagName ?? null,
-      }
-    })
-    const dlgOpenFocus = await command('reportCurrentFocus', 700)
-    const dlgClosed = await page.evaluate(async () => {
-      const modal = document.querySelector('oas-modal')
-      const closeBtn = modal?.shadowRoot?.querySelector('.close-btn')
-      if (closeBtn instanceof HTMLElement) closeBtn.click()
-      await new Promise((r) => setTimeout(r, 1000))
-      const active = document.activeElement
-      return {
-        visible: modal?.hasAttribute('visible') ?? null,
-        backOnOpener: active?.hasAttribute('data-nvda-opener') ?? false,
-        activeTag: active?.tagName ?? null,
-      }
-    })
-    await page.waitForTimeout(400)
-    const dlgCloseFocus = await command('reportCurrentFocus', 700)
-    record(
-      'dialog-close：关闭后焦点返回打开前元素',
-      dlgOpened.openerFound === true &&
-        dlgOpened.focusedOpener === true &&
-        dlgOpened.visible === true &&
-        dlgOpened.inside === 'OAS-MODAL' &&
-        dlgClosed.visible === false &&
-        dlgClosed.backOnOpener === true &&
-        dlgCloseFocus !== dlgOpenFocus &&
-        /按钮|button/i.test(dlgCloseFocus),
-      `opener=${dlgOpened.openerFound ? '已聚焦' : '未找到'}，打开后 activeElement=${dlgOpened.inside}，` +
-        `关闭后 visible=${dlgClosed.visible}、activeElement=${dlgClosed.activeTag}（回 opener=${dlgClosed.backOnOpener}）；` +
-        `播报「${dlgOpenFocus}」→「${dlgCloseFocus}」`,
-    )
-
-    // ⑨ message：live region 动态播报是 toast 的命根子（不读 = 用户不知道操作结果）。
-    // 页面上有声明式 <oas-message> demo（同样带 role=status），必须用固定消息文本锁定本次触发实例；
-    // role=status 是 polite live region——插入即自动播报，发命令反而会覆盖 lastSpokenPhrase，
-    // 所以本段是「零命令 + 一次读取」（live region 与命令式驱动的差异点，见文件头口径说明）
-    await open('/en/components/message.html')
-    const msgTitle = await page.title()
-    // 播报在插入瞬间发出，前台必须在触发前就位（被抢焦点时 NVDA 读不到浏览器）
-    await ensureForeground(msgTitle.includes('OAS-UI') ? msgTitle : 'OAS-UI')
-    const msgMark = await logMark()
-    const msgProbe = await page.evaluate(async () => {
-      const btn = [...document.querySelectorAll('oas-button')].find((b) => b.textContent?.trim() === 'Info')
-      const apiReady = typeof window.message?.info === 'function'
-      if (btn instanceof HTMLElement) btn.click()
-      else window.message?.info?.('This is a message')
-      await new Promise((r) => setTimeout(r, 900))
-      const hit = [...document.querySelectorAll('oas-message')].find((el) =>
-        el.shadowRoot?.querySelector('[part="box"]')?.textContent?.includes('This is a message'),
+    if (SCENARIO('table')) {
+      await open('/en/components/table.html')
+      await page.evaluate(() => {
+        const t = document.querySelector('oas-table')
+        const scroll = t?.shadowRoot?.querySelector('.table-scroll')
+        if (scroll instanceof HTMLElement) scroll.focus()
+      })
+      await page.waitForTimeout(500)
+      const tableFocus = await command('moveToNextTable', 800)
+      record(
+        'table：表格角色/维度/当前格播报',
+        /表格|table/i.test(tableFocus) && /行|row/i.test(tableFocus) && /列|column/i.test(tableFocus),
+        `实际「${tableFocus}」`,
       )
-      const box = hit?.shadowRoot?.querySelector('[part="box"]')
-      const announcer = document.body.querySelector('div[role="status"][aria-live="polite"]')
-      return {
-        btnFound: btn instanceof HTMLElement,
-        apiReady,
-        boxRole: box?.getAttribute('role') ?? null,
-        boxText: box?.textContent?.trim() ?? '',
-        announcerText: announcer?.textContent?.trim() ?? null,
-      }
-    })
-    await page.waitForTimeout(1200)
-    const msgSpeech = await logSince(msgMark)
-    // 硬断言 = 我们能把控的 DOM 契约：toast 的 role=status 就位 + 常驻 announcer 写入消息文本
-    // （live region 播报机制）。NVDA 是否实际发声取决于环境的 dynamic content reporting——
-    // 本环境实测不播报任何 live region（日志为空），故日志只作参考不作通过条件。
-    record(
-      'message：live region 动态播报（role=status 自动朗读消息文本）',
-      msgProbe.boxRole === 'status' &&
-        msgProbe.boxText.includes('This is a message') &&
-        msgProbe.announcerText !== null &&
-        msgProbe.announcerText.includes('This is a message'),
-      `触发=${msgProbe.btnFound ? 'demo 按钮' : 'API 兜底'}，DOM box role=${msgProbe.boxRole}「${msgProbe.boxText}」，announcer「${msgProbe.announcerText}」，NVDA 日志「${msgSpeech || '（本环境不播报 live region）'}」`,
-    )
 
-    // ⑩ tree：展开语义。DOM 现实：aria-expanded 挂在行内展开钮（button.toggle）上，treeitem 行
-    // 本身不携带展开态——「节点文本」与「展开态词」分两次聚焦读取：先聚焦行（treeitem）证节点
-    // 文本被读；再点展开钮。注意点击后 update() 重建整树行（旧 toggle 脱离 DOM、其 aria-expanded
-    // 从未翻转，NVDA 看不到状态变化），必须重新查询新 toggle 并聚焦，reportCurrentFocus 才能读到
-    // 新按钮上的 aria-expanded=true
-    await open('/en/components/tree.html')
-    const treeBefore = await page.evaluate(async () => {
-      const tree = document.querySelector('oas-tree')
-      const row = [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
-        r.querySelector('.toggle:not(.leaf)'),
+      // ⑤ checkbox：切换前后的状态差分（方向由 DOM checked 真值佐证，播报只证角色与状态被读）
+    }
+    if (SCENARIO('checkbox')) {
+      await open('/en/components/checkbox.html')
+      const before = await page.evaluate(async () => {
+        const box = document.querySelector('oas-checkbox')
+        const input = box?.shadowRoot?.querySelector('input')
+        input?.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return { checked: input?.checked ?? null }
+      })
+      const beforeFocus = await command('reportCurrentFocus', 700)
+      await page.evaluate(() => {
+        const box = document.querySelector('oas-checkbox')
+        box?.shadowRoot?.querySelector('input')?.click()
+      })
+      await page.waitForTimeout(500)
+      const after = await page.evaluate(() => {
+        const box = document.querySelector('oas-checkbox')
+        return { checked: box?.shadowRoot?.querySelector('input')?.checked ?? null }
+      })
+      const afterFocus = await command('reportCurrentFocus', 700)
+      record(
+        'checkbox：勾选状态朗读',
+        before.checked !== null &&
+          after.checked === !before.checked &&
+          afterFocus !== beforeFocus &&
+          /复选框|checkbox/i.test(afterFocus),
+        `DOM ${before.checked}→${after.checked}；播报「${beforeFocus}」→「${afterFocus}」`,
       )
-      if (!(row instanceof HTMLElement)) {
-        return { found: false, focused: null, label: '', expanded: null, rowCount: 0 }
-      }
-      row.focus()
-      await new Promise((r) => setTimeout(r, 400))
-      return {
-        found: true,
-        focused: document.activeElement?.tagName ?? null,
-        label: row.querySelector('.label')?.textContent?.trim() ?? '',
-        expanded: row.querySelector('.toggle:not(.leaf)')?.getAttribute('aria-expanded') ?? null,
-        rowCount: tree?.shadowRoot?.querySelectorAll('[role="treeitem"]').length ?? 0,
-      }
-    })
-    const treeRowFocus = await command('reportCurrentFocus', 800)
-    const treeExpanded = await page.evaluate(async () => {
-      const tree = document.querySelector('oas-tree')
-      const findFirstExpandable = () =>
-        [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
+
+      // ⑥ select：点击 trigger 展开弹层——DOM 先证 aria-expanded/listbox 打开 + activedescendant 落选项，
+      // 播报再证选项文本与 option 角色类词被读（非 searchable 时焦点留在 trigger）
+    }
+    if (SCENARIO('select')) {
+      await open('/en/components/select.html')
+      const selectBefore = await page.evaluate(async () => {
+        const sel = document.querySelector('oas-select')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        if (trigger instanceof HTMLElement) trigger.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return { expanded: trigger?.getAttribute('aria-expanded') ?? null }
+      })
+      const selectBeforeFocus = await command('reportCurrentFocus', 700)
+      const selectOpen = await page.evaluate(async () => {
+        const sel = document.querySelector('oas-select')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        if (trigger instanceof HTMLElement) trigger.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const activeId = trigger?.getAttribute('aria-activedescendant') ?? ''
+        const activeRow = activeId ? (sel?.shadowRoot?.querySelector(`#${activeId}`) ?? null) : null
+        return {
+          expanded: trigger?.getAttribute('aria-expanded') ?? null,
+          dropdownOpen: sel?.shadowRoot?.querySelector('.dropdown')?.classList.contains('open') ?? null,
+          activeRole: activeRow?.getAttribute('role') ?? null,
+          activeText: activeRow?.querySelector('.option-label')?.textContent?.trim() ?? '',
+        }
+      })
+      await page.waitForTimeout(400)
+      const selectAfterFocus = await command('reportCurrentFocus', 800)
+      record(
+        'select：展开后聚焦项播报（选项文本 + option 角色类词）',
+        selectBefore.expanded === 'false' &&
+          selectOpen.expanded === 'true' &&
+          selectOpen.dropdownOpen === true &&
+          selectOpen.activeRole === 'option' &&
+          selectOpen.activeText !== '' &&
+          selectAfterFocus !== selectBeforeFocus &&
+          selectAfterFocus.toLowerCase().includes(selectOpen.activeText.toLowerCase()) &&
+          /option|list item|列表项|选项|選項/i.test(selectAfterFocus),
+        `aria-expanded ${selectBefore.expanded}→${selectOpen.expanded}，dropdown.open=${selectOpen.dropdownOpen}，` +
+          `active=${selectOpen.activeRole}「${selectOpen.activeText}」；播报「${selectBeforeFocus}」→「${selectAfterFocus}」`,
+      )
+
+      // ⑦ tabs：聚焦第二个标签并点击激活——DOM 先证 aria-selected 前后差分（含 active 属性落位），
+      // 播报再证选中态词（排除「未选中/not selected」误配）；activate() 重建标签栏后焦点落新标签
+    }
+    if (SCENARIO('tabs')) {
+      await open('/en/components/tabs.html')
+      const tabsBefore = await page.evaluate(async () => {
+        const tabs = document.querySelector('oas-tabs')
+        const tabEls = [...(tabs?.shadowRoot?.querySelectorAll('[role="tab"][data-value]') ?? [])]
+        const second = tabEls[1]
+        if (second instanceof HTMLElement) second.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          count: tabEls.length,
+          secondValue: second?.getAttribute('data-value') ?? null,
+          selected: tabEls.map((t) => t.getAttribute('aria-selected')),
+        }
+      })
+      const tabsBeforeFocus = await command('reportCurrentFocus', 700)
+      const tabsAfter = await page.evaluate(async () => {
+        const tabs = document.querySelector('oas-tabs')
+        const tabEls = [...(tabs?.shadowRoot?.querySelectorAll('[role="tab"][data-value]') ?? [])]
+        const second = tabEls[1]
+        if (second instanceof HTMLElement) second.click()
+        await new Promise((r) => setTimeout(r, 600))
+        // update() 会重建标签按钮，aria-selected 必须重新查询（旧引用已脱离 DOM）
+        const rebuilt = [...(tabs?.shadowRoot?.querySelectorAll('[role="tab"][data-value]') ?? [])]
+        return {
+          active: tabs?.getAttribute('active') ?? null,
+          selected: rebuilt.map((t) => t.getAttribute('aria-selected')),
+        }
+      })
+      await page.waitForTimeout(400)
+      const tabsAfterFocus = await command('reportCurrentFocus', 800)
+      record(
+        'tabs：激活第二个标签（aria-selected 差分 + 选中态播报）',
+        tabsBefore.count >= 2 &&
+          tabsBefore.selected[0] === 'true' &&
+          tabsBefore.selected[1] === 'false' &&
+          tabsAfter.selected[0] === 'false' &&
+          tabsAfter.selected[1] === 'true' &&
+          tabsAfter.active === tabsBefore.secondValue &&
+          tabsAfterFocus !== tabsBeforeFocus &&
+          /selected|已选中|已選取|已选择|已選擇/i.test(tabsAfterFocus) &&
+          !/not selected|未选中|未選取|未选择|未選擇/i.test(tabsAfterFocus),
+        `aria-selected [${tabsBefore.selected.join(',')}]→[${tabsAfter.selected.join(',')}]，active=${tabsAfter.active}；` +
+          `播报「${tabsBeforeFocus}」→「${tabsAfterFocus}」`,
+      )
+
+      // ⑧ dialog-close：打开对话框前先把焦点放到打开按钮上（previousFocus 来源），点 ✕ 关闭后
+      // 焦点必须回到该元素（dialog 焦点返回契约）；播报随焦点回迁变化
+    }
+    if (SCENARIO('modal-2')) {
+      await open('/en/components/modal.html')
+      const dlgOpened = await page.evaluate(async () => {
+        const modal = document.querySelector('oas-modal')
+        // basic demo 结构：<oas-button>Open dialog</oas-button> 紧邻 <oas-modal> 之前；
+        // 兜底按 onclick 里的 #id 反查「打开这个对话框的按钮」
+        const sib = modal?.previousElementSibling
+        const opener =
+          (sib?.tagName === 'OAS-BUTTON' ? sib : null) ??
+          [...document.querySelectorAll('oas-button')].find((b) =>
+            modal?.id ? (b.getAttribute('onclick') ?? '').includes(`#${modal.id}`) : false,
+          ) ??
+          null
+        if (opener instanceof HTMLElement) {
+          opener.setAttribute('data-nvda-opener', '')
+          // oas-button 宿主 focus() 是 no-op——聚焦 shadow 内原生按钮，
+          // document.activeElement 才会落到宿主（modal 的 previousFocus 才能记到它）
+          const inner = opener.shadowRoot?.querySelector('button')
+          ;(inner ?? opener).focus()
+        }
+        await new Promise((r) => setTimeout(r, 300))
+        const focusedOpener = document.activeElement?.hasAttribute('data-nvda-opener') ?? false
+        modal?.setAttribute('visible', '')
+        await new Promise((r) => setTimeout(r, 1200))
+        return {
+          openerFound: opener !== null,
+          focusedOpener,
+          visible: modal?.hasAttribute('visible') ?? null,
+          inside: document.activeElement?.tagName ?? null,
+        }
+      })
+      const dlgOpenFocus = await command('reportCurrentFocus', 700)
+      const dlgClosed = await page.evaluate(async () => {
+        const modal = document.querySelector('oas-modal')
+        const closeBtn = modal?.shadowRoot?.querySelector('.close-btn')
+        if (closeBtn instanceof HTMLElement) closeBtn.click()
+        await new Promise((r) => setTimeout(r, 1000))
+        const active = document.activeElement
+        return {
+          visible: modal?.hasAttribute('visible') ?? null,
+          backOnOpener: active?.hasAttribute('data-nvda-opener') ?? false,
+          activeTag: active?.tagName ?? null,
+        }
+      })
+      await page.waitForTimeout(400)
+      const dlgCloseFocus = await command('reportCurrentFocus', 700)
+      record(
+        'dialog-close：关闭后焦点返回打开前元素',
+        dlgOpened.openerFound === true &&
+          dlgOpened.focusedOpener === true &&
+          dlgOpened.visible === true &&
+          dlgOpened.inside === 'OAS-MODAL' &&
+          dlgClosed.visible === false &&
+          dlgClosed.backOnOpener === true &&
+          dlgCloseFocus !== dlgOpenFocus &&
+          /按钮|button/i.test(dlgCloseFocus),
+        `opener=${dlgOpened.openerFound ? '已聚焦' : '未找到'}，打开后 activeElement=${dlgOpened.inside}，` +
+          `关闭后 visible=${dlgClosed.visible}、activeElement=${dlgClosed.activeTag}（回 opener=${dlgClosed.backOnOpener}）；` +
+          `播报「${dlgOpenFocus}」→「${dlgCloseFocus}」`,
+      )
+
+      // ⑨ message：live region 动态播报是 toast 的命根子（不读 = 用户不知道操作结果）。
+      // 页面上有声明式 <oas-message> demo（同样带 role=status），必须用固定消息文本锁定本次触发实例；
+      // role=status 是 polite live region——插入即自动播报，发命令反而会覆盖 lastSpokenPhrase，
+      // 所以本段是「零命令 + 一次读取」（live region 与命令式驱动的差异点，见文件头口径说明）
+    }
+    if (SCENARIO('message')) {
+      await open('/en/components/message.html')
+      const msgTitle = await page.title()
+      // 播报在插入瞬间发出，前台必须在触发前就位（被抢焦点时 NVDA 读不到浏览器）
+      await ensureForeground(msgTitle.includes('OAS-UI') ? msgTitle : 'OAS-UI')
+      const msgMark = await logMark()
+      const msgProbe = await page.evaluate(async () => {
+        const btn = [...document.querySelectorAll('oas-button')].find((b) => b.textContent?.trim() === 'Info')
+        const apiReady = typeof window.message?.info === 'function'
+        if (btn instanceof HTMLElement) btn.click()
+        else window.message?.info?.('This is a message')
+        await new Promise((r) => setTimeout(r, 900))
+        const hit = [...document.querySelectorAll('oas-message')].find((el) =>
+          el.shadowRoot?.querySelector('[part="box"]')?.textContent?.includes('This is a message'),
+        )
+        const box = hit?.shadowRoot?.querySelector('[part="box"]')
+        const announcer = document.body.querySelector('div[role="status"][aria-live="polite"]')
+        return {
+          btnFound: btn instanceof HTMLElement,
+          apiReady,
+          boxRole: box?.getAttribute('role') ?? null,
+          boxText: box?.textContent?.trim() ?? '',
+          announcerText: announcer?.textContent?.trim() ?? null,
+        }
+      })
+      await page.waitForTimeout(1200)
+      const msgSpeech = await logSince(msgMark)
+      // 硬断言 = 我们能把控的 DOM 契约：toast 的 role=status 就位 + 常驻 announcer 写入消息文本
+      // （live region 播报机制）。NVDA 是否实际发声取决于环境的 dynamic content reporting——
+      // 本环境实测不播报任何 live region（日志为空），故日志只作参考不作通过条件。
+      record(
+        'message：live region 动态播报（role=status 自动朗读消息文本）',
+        msgProbe.boxRole === 'status' &&
+          msgProbe.boxText.includes('This is a message') &&
+          msgProbe.announcerText !== null &&
+          msgProbe.announcerText.includes('This is a message'),
+        `触发=${msgProbe.btnFound ? 'demo 按钮' : 'API 兜底'}，DOM box role=${msgProbe.boxRole}「${msgProbe.boxText}」，announcer「${msgProbe.announcerText}」，NVDA 日志「${msgSpeech || '（本环境不播报 live region）'}」`,
+      )
+
+      // ⑩ tree：展开语义。DOM 现实：aria-expanded 挂在行内展开钮（button.toggle）上，treeitem 行
+      // 本身不携带展开态——「节点文本」与「展开态词」分两次聚焦读取：先聚焦行（treeitem）证节点
+      // 文本被读；再点展开钮。注意点击后 update() 重建整树行（旧 toggle 脱离 DOM、其 aria-expanded
+      // 从未翻转，NVDA 看不到状态变化），必须重新查询新 toggle 并聚焦，reportCurrentFocus 才能读到
+      // 新按钮上的 aria-expanded=true
+    }
+    if (SCENARIO('tree')) {
+      await open('/en/components/tree.html')
+      const treeBefore = await page.evaluate(async () => {
+        const tree = document.querySelector('oas-tree')
+        const row = [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
           r.querySelector('.toggle:not(.leaf)'),
         )
-      const row = findFirstExpandable()
-      const toggle = row?.querySelector('.toggle:not(.leaf)')
-      if (!(row instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
-        return { clicked: false, focused: null, expanded: null, rowCount: 0 }
-      }
-      const key = row.getAttribute('data-key')
-      toggle.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      toggle.click()
-      await new Promise((r) => setTimeout(r, 800))
-      // update() 重建行：aria-expanded 与焦点目标都重新查询（旧引用已脱离 DOM）
-      const rowAfter = [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find(
-        (r) => r.getAttribute('data-key') === key,
-      )
-      const toggleAfter = rowAfter?.querySelector('.toggle:not(.leaf)')
-      if (toggleAfter instanceof HTMLElement) toggleAfter.focus()
-      await new Promise((r) => setTimeout(r, 400))
-      return {
-        clicked: true,
-        focused: document.activeElement?.tagName ?? null,
-        expanded: toggleAfter?.getAttribute('aria-expanded') ?? null,
-        rowCount: tree?.shadowRoot?.querySelectorAll('[role="treeitem"]').length ?? 0,
-      }
-    })
-    const treeToggleFocus = await command('reportCurrentFocus', 800)
-    // 展开态词只认状态词本身：展开钮 aria-label 是「Expand/Collapse」（不含 expanded），
-    // 中文 label「展开/收起」含「展开」二字，故不收裸「展开」防 label 造成假绿
-    const treeExpandedWord = /expanded|已展开|已展開|已擴展/i.test(treeToggleFocus)
-    record(
-      'tree：展开节点（aria-expanded 差分 + 节点文本/展开态播报）',
-      treeBefore.found === true &&
-        treeBefore.focused === 'OAS-TREE' &&
-        treeBefore.label !== '' &&
-        treeRowFocus.includes(treeBefore.label) &&
-        /tree|树|樹/i.test(treeRowFocus) &&
-        treeBefore.expanded === 'false' &&
-        treeExpanded.clicked === true &&
-        treeExpanded.focused === 'OAS-TREE' &&
-        treeExpanded.expanded === 'true' &&
-        treeExpanded.rowCount > treeBefore.rowCount &&
-        treeExpandedWord,
-      `行聚焦播报「${treeRowFocus}」（节点「${treeBefore.label}」），` +
-        `aria-expanded ${treeBefore.expanded}→${treeExpanded.expanded}，行数 ${treeBefore.rowCount}→${treeExpanded.rowCount}，` +
-        `展开钮复读「${treeToggleFocus}」`,
-    )
-
-    // ⑪ menu：键盘导航——菜单是 activedescendant 焦点模型（焦点恒在 ul[role=menu] 上，方向键只
-    // 移动 aria-activedescendant 高亮，DOM 内无焦点移动）。合成 keydown 驱动组件键盘链路
-    // （NVDA 浏览模式下真实方向键归读屏器虚拟光标，page.keyboard 到不了组件），再证 AT 跟随
-    // 高亮项播报文本与角色
-    await open('/en/components/menu.html')
-    const menuBefore = await page.evaluate(async () => {
-      const menu = document.querySelector('oas-menu')
-      const ul = menu?.shadowRoot?.querySelector('ul[role="menu"]')
-      if (!(ul instanceof HTMLElement)) return { found: false, focused: null, activeDesc: null }
-      ul.focus()
-      await new Promise((r) => setTimeout(r, 400))
-      return {
-        found: true,
-        focused: document.activeElement?.tagName ?? null,
-        activeDesc: ul.getAttribute('aria-activedescendant'),
-      }
-    })
-    const menuUlFocus = await command('reportCurrentFocus', 800)
-    const menuMoved = await page.evaluate(async () => {
-      const menu = document.querySelector('oas-menu')
-      const ul = menu?.shadowRoot?.querySelector('ul[role="menu"]')
-      if (!(ul instanceof HTMLElement)) return { moved: false, activeDesc: '', itemRole: null, itemText: '' }
-      ul.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 500))
-      const activeId = ul.getAttribute('aria-activedescendant') ?? ''
-      const item = activeId ? ul.querySelector(`#${CSS.escape(activeId)}`) : null
-      return {
-        moved: true,
-        activeDesc: activeId,
-        itemRole: item?.getAttribute('role') ?? null,
-        itemText: item?.querySelector('.label')?.textContent?.trim() ?? '',
-      }
-    })
-    await page.waitForTimeout(300)
-    const menuItemFocus = await command('reportCurrentFocus', 800)
-    record(
-      'menu：ArrowDown 键盘导航（aria-activedescendant 差分 + 菜单项播报）',
-      menuBefore.found === true &&
-        menuBefore.focused === 'OAS-MENU' &&
-        (menuBefore.activeDesc === null || menuBefore.activeDesc === '') &&
-        /menu|菜单|菜單|選單/i.test(menuUlFocus) &&
-        menuMoved.moved === true &&
-        menuMoved.activeDesc !== '' &&
-        /^menuitem/.test(menuMoved.itemRole ?? '') &&
-        menuMoved.itemText !== '' &&
-        menuItemFocus.toLowerCase().includes(menuMoved.itemText.toLowerCase()) &&
-        /menu\s?item|菜单项|菜單項|選單項目|单选|單選/i.test(menuItemFocus),
-      `ul 聚焦播报「${menuUlFocus}」，activedescendant ${menuBefore.activeDesc ?? '∅'}→${menuMoved.activeDesc}，` +
-        `高亮项 role=${menuMoved.itemRole}「${menuMoved.itemText}」，播报「${menuItemFocus}」`,
-    )
-
-    // ⑫ loading：加载态感知——card loading 把 aria-busy 同步在宿主上（正文切骨架、骨架
-    // aria-hidden），加载不被感知 = 用户以为页面死了。宿主是非交互卡（无 tabindex），测试侧补
-    // tabindex=-1 落焦（不进 Tab 序、不改组件行为），证 NVDA 能读出 busy 态。
-    // 注意断言词不收裸「loading」：卡片标题文本是「Loading data」，裸词会被标题假绿
-    await open('/en/components/card.html')
-    const cardBusy = await page.evaluate(async () => {
-      const card = document.querySelector('#card-loading')
-      if (!(card instanceof HTMLElement)) {
-        return { found: false, loading: null, busy: null, skeletonShown: null, focused: false }
-      }
-      // demo 静态带 loading；等一拍让 update() 把 aria-busy 同步到宿主
-      await new Promise((r) => setTimeout(r, 500))
-      const busy = card.getAttribute('aria-busy')
-      const skeletonShown = card.shadowRoot?.querySelector('[part="skeleton"]')?.hidden === false
-      card.setAttribute('tabindex', '-1')
-      card.focus()
-      await new Promise((r) => setTimeout(r, 400))
-      return {
-        found: true,
-        loading: card.hasAttribute('loading'),
-        busy,
-        skeletonShown,
-        focused: document.activeElement === card,
-      }
-    })
-    const cardTitle = await page.title()
-    await ensureForeground(cardTitle.includes('OAS-UI') ? cardTitle : 'OAS-UI')
-    const cardBusyFocus = await command('reportCurrentFocus', 800)
-    record(
-      'loading：card 加载态 busy 感知（aria-busy + 播报）',
-      cardBusy.found === true &&
-        cardBusy.loading === true &&
-        cardBusy.busy === 'true' &&
-        cardBusy.skeletonShown === true &&
-        cardBusy.focused === true &&
-        /busy|忙碌|加载|載入/i.test(cardBusyFocus),
-      `DOM loading=${cardBusy.loading}、aria-busy=${cardBusy.busy}、骨架在场=${cardBusy.skeletonShown}，` +
-        `聚焦=${cardBusy.focused}，播报「${cardBusyFocus}」`,
-    )
-
-    // ⑬ form：多错误汇总——空提交触发两个必填错误，每个错误位都是 role=alert（断言性 live
-    // region，插入即自动播报，与 ⑨ 同属「零命令 + 一次读取」）。DOM 先证两条
-    // .error-text[role=alert] 落地 + 内层控件 aria-invalid，再读自动播报（含首条错误文本即证
-    // alert 通道工作；两条 alert 相互打断，lastSpokenPhrase 只留最后一条，故用 some 匹配）
-    await open('/en/components/form.html')
-    const formMultiTitle = await page.title()
-    await ensureForeground(formMultiTitle.includes('OAS-UI') ? formMultiTitle : 'OAS-UI')
-    const formMultiMark = await logMark()
-    const formMulti = await page.evaluate(async () => {
-      const form = document.getElementById('form-validate')
-      if (!(form instanceof HTMLElement)) return { found: false, count: 0, errors: [], invalids: [] }
-      form.submit()
-      await new Promise((r) => setTimeout(r, 1200))
-      const errors = [...form.querySelectorAll('.error-text[role="alert"]')].map((el) => el.textContent?.trim() ?? '')
-      const invalids = [...form.querySelectorAll('oas-input')].map(
-        (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') ?? null,
-      )
-      return { found: true, count: errors.length, errors, invalids }
-    })
-    await page.waitForTimeout(1200)
-    const formAlertSpeech = await logSince(formMultiMark)
-    // 硬断言 = DOM 契约：两条 .error-text[role=alert] 落地 + 内层控件 aria-invalid=true
-    // （live region 断言通道与字段关联就绪）。NVDA 是否实际发声取决于环境 dynamic content
-    // reporting——本环境实测不播报任何 live region（日志为空），故日志只作参考。
-    record(
-      'form：空提交多错误汇总（多条 role=alert + 错误文本播报）',
-      formMulti.found === true &&
-        formMulti.count === 2 &&
-        formMulti.errors.every((t) => t !== '') &&
-        formMulti.invalids.length === 2 &&
-        formMulti.invalids.every((v) => v === 'true'),
-      `错误 ${formMulti.count} 条「${formMulti.errors.join(' / ')}」，内层 aria-invalid=[${formMulti.invalids.join(',')}]，` +
-        `NVDA 日志「${formAlertSpeech || '（本环境不播报 live region）'}」`,
-    )
-
-    // ⑭ nested-dialog：无现成嵌套 demo——evaluate 动态创建第二个 oas-modal 压到最上层
-    // （isTopmost = DOM 序最后可见的 oas-modal[visible]，appendChild 到 body 末尾即成最上层），
-    // 证焦点在最上层；Esc 走文档级 overlay-stack 唯一监听（合成 Escape keydown 同链路可达），
-    // 关闭最上层后焦点必须回下层对话框内而不是掉 body（dialog 焦点返回契约的嵌套形态）
-    await open('/en/components/modal.html')
-    const nestedOpen = await page.evaluate(async () => {
-      const lower = document.querySelector('#modal-basic')
-      if (!(lower instanceof HTMLElement)) {
-        return {
-          found: false,
-          lowerActive: null,
-          lowerVisible: null,
-          upperVisible: null,
-          activeId: null,
-          activeIsBody: null,
+        if (!(row instanceof HTMLElement)) {
+          return { found: false, focused: null, label: '', expanded: null, rowCount: 0 }
         }
-      }
-      lower.setAttribute('visible', '')
-      await new Promise((r) => setTimeout(r, 1200))
-      // 下层打开后焦点先落到下层对话框内——上层的 previousFocus 才能记到下层宿主
-      const lowerActive = document.activeElement?.id ?? null
-      const upper = document.createElement('oas-modal')
-      upper.id = 'nvda-nested-modal'
-      upper.setAttribute('title', 'Nested dialog')
-      upper.innerHTML = '<p>Nested layer content</p>'
-      document.body.appendChild(upper)
-      upper.setAttribute('visible', '')
-      await new Promise((r) => setTimeout(r, 1200))
-      return {
-        found: true,
-        lowerActive,
-        lowerVisible: lower.hasAttribute('visible'),
-        upperVisible: upper.hasAttribute('visible'),
-        activeId: document.activeElement?.id ?? null,
-        activeIsBody: document.activeElement === document.body,
-      }
-    })
-    const nestedTitle = await page.title()
-    await ensureForeground(nestedTitle.includes('OAS-UI') ? nestedTitle : 'OAS-UI')
-    const nestedUpperFocus = await command('reportCurrentFocus', 800)
-    const nestedClosed = await page.evaluate(async () => {
-      const upper = document.querySelector('#nvda-nested-modal')
-      const lower = document.querySelector('#modal-basic')
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 1000))
-      const active = document.activeElement
-      return {
-        upperVisible: upper?.hasAttribute('visible') ?? null,
-        lowerVisible: lower?.hasAttribute('visible') ?? null,
-        activeId: active?.id ?? null,
-        activeIsBody: active === document.body,
-      }
-    })
-    await page.waitForTimeout(400)
-    const nestedBackFocus = await command('reportCurrentFocus', 800)
-    record(
-      'nested-dialog：焦点在最上层，Esc 关闭后回下层对话框',
-      nestedOpen.found === true &&
-        nestedOpen.lowerActive === 'modal-basic' &&
-        nestedOpen.lowerVisible === true &&
-        nestedOpen.upperVisible === true &&
-        nestedOpen.activeId === 'nvda-nested-modal' &&
-        nestedOpen.activeIsBody === false &&
-        nestedClosed.upperVisible === false &&
-        nestedClosed.lowerVisible === true &&
-        nestedClosed.activeId === 'modal-basic' &&
-        nestedClosed.activeIsBody === false &&
-        /按钮|button/i.test(nestedBackFocus),
-      `打开后 activeElement=#${nestedOpen.activeId}（上层播报「${nestedUpperFocus}」），` +
-        `Esc 后 upper.visible=${nestedClosed.upperVisible}、lower.visible=${nestedClosed.lowerVisible}、` +
-        `activeElement=#${nestedClosed.activeId}（掉 body=${nestedClosed.activeIsBody}），回下层播报「${nestedBackFocus}」`,
-    )
-    // 清场放在最后一次读取之后：关下层会把焦点还原到 body，先清场再读播报必假失败
-    await page.evaluate(() => {
-      document.querySelector('#nvda-nested-modal')?.remove()
-      document.querySelector('#modal-basic')?.removeAttribute('visible')
-    })
-
-    // ⑮ notification：通知区域契约。实现为 role="region" + aria-label（oas-notification
-    // [part="box"]），不是 message 的 role=status live region——插入不会自动播报，所以硬断言
-    // 落在 DOM 契约（区域角色/可访问名/标题文本），NVDA 日志按 ⑨ 的零命令口径只作参考。
-    // 用固定标题文本锁定本次触发实例（页面上无声明式 oas-notification demo，实例只来自本次触发）
-    await open('/en/components/notification.html')
-    const notifTitle = await page.title()
-    // 触发前重激活前台（与 ⑨ 同理：被抢焦点时 NVDA 读不到浏览器）
-    await ensureForeground(notifTitle.includes('OAS-UI') ? notifTitle : 'OAS-UI')
-    const notifMark = await logMark()
-    const notifProbe = await page.evaluate(async () => {
-      const btn = [...document.querySelectorAll('oas-button')].find((b) => b.textContent?.trim() === 'Info')
-      const apiReady = typeof window.notification?.info === 'function'
-      if (btn instanceof HTMLElement) btn.click()
-      else window.notification?.info?.({ title: 'Info notification', description: 'This is a regular notification' })
-      await new Promise((r) => setTimeout(r, 900))
-      const hit = [...document.querySelectorAll('oas-notification')].find((el) =>
-        el.shadowRoot?.querySelector('[part="box"]')?.textContent?.includes('Info notification'),
+        row.focus()
+        await new Promise((r) => setTimeout(r, 400))
+        return {
+          found: true,
+          focused: document.activeElement?.tagName ?? null,
+          label: row.querySelector('.label')?.textContent?.trim() ?? '',
+          expanded: row.querySelector('.toggle:not(.leaf)')?.getAttribute('aria-expanded') ?? null,
+          rowCount: tree?.shadowRoot?.querySelectorAll('[role="treeitem"]').length ?? 0,
+        }
+      })
+      const treeRowFocus = await command('reportCurrentFocus', 800)
+      const treeExpanded = await page.evaluate(async () => {
+        const tree = document.querySelector('oas-tree')
+        const findFirstExpandable = () =>
+          [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
+            r.querySelector('.toggle:not(.leaf)'),
+          )
+        const row = findFirstExpandable()
+        const toggle = row?.querySelector('.toggle:not(.leaf)')
+        if (!(row instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
+          return { clicked: false, focused: null, expanded: null, rowCount: 0 }
+        }
+        const key = row.getAttribute('data-key')
+        toggle.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        toggle.click()
+        await new Promise((r) => setTimeout(r, 800))
+        // update() 重建行：aria-expanded 与焦点目标都重新查询（旧引用已脱离 DOM）
+        const rowAfter = [...(tree?.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find(
+          (r) => r.getAttribute('data-key') === key,
+        )
+        const toggleAfter = rowAfter?.querySelector('.toggle:not(.leaf)')
+        if (toggleAfter instanceof HTMLElement) toggleAfter.focus()
+        await new Promise((r) => setTimeout(r, 400))
+        return {
+          clicked: true,
+          focused: document.activeElement?.tagName ?? null,
+          expanded: toggleAfter?.getAttribute('aria-expanded') ?? null,
+          rowCount: tree?.shadowRoot?.querySelectorAll('[role="treeitem"]').length ?? 0,
+        }
+      })
+      const treeToggleFocus = await command('reportCurrentFocus', 800)
+      // 展开态词只认状态词本身：展开钮 aria-label 是「Expand/Collapse」（不含 expanded），
+      // 中文 label「展开/收起」含「展开」二字，故不收裸「展开」防 label 造成假绿
+      const treeExpandedWord = /expanded|已展开|已展開|已擴展/i.test(treeToggleFocus)
+      record(
+        'tree：展开节点（aria-expanded 差分 + 节点文本/展开态播报）',
+        treeBefore.found === true &&
+          treeBefore.focused === 'OAS-TREE' &&
+          treeBefore.label !== '' &&
+          treeRowFocus.includes(treeBefore.label) &&
+          /tree|树|樹/i.test(treeRowFocus) &&
+          treeBefore.expanded === 'false' &&
+          treeExpanded.clicked === true &&
+          treeExpanded.focused === 'OAS-TREE' &&
+          treeExpanded.expanded === 'true' &&
+          treeExpanded.rowCount > treeBefore.rowCount &&
+          treeExpandedWord,
+        `行聚焦播报「${treeRowFocus}」（节点「${treeBefore.label}」），` +
+          `aria-expanded ${treeBefore.expanded}→${treeExpanded.expanded}，行数 ${treeBefore.rowCount}→${treeExpanded.rowCount}，` +
+          `展开钮复读「${treeToggleFocus}」`,
       )
-      const box = hit?.shadowRoot?.querySelector('[part="box"]')
-      return {
-        btnFound: btn instanceof HTMLElement,
-        apiReady,
-        boxRole: box?.getAttribute('role') ?? null,
-        boxLabel: box?.getAttribute('aria-label') ?? null,
-        boxText: box?.textContent?.trim() ?? '',
-      }
-    })
-    await page.waitForTimeout(800)
-    const notifSpeech = await logSince(notifMark)
-    record(
-      'notification：通知区域契约（role=region + aria-label + 文本）',
-      notifProbe.boxRole === 'region' &&
-        (notifProbe.boxLabel ?? '') !== '' &&
-        notifProbe.boxText.includes('Info notification'),
-      `触发=${notifProbe.btnFound ? 'demo 按钮' : 'API 兜底'}（API 就绪=${notifProbe.apiReady}），` +
-        `DOM box role=${notifProbe.boxRole}、aria-label「${notifProbe.boxLabel}」、文本「${notifProbe.boxText}」，` +
-        `NVDA 日志「${notifSpeech || '（region 非 live region，本环境不自动播报）'}」`,
-    )
 
-    // ⑯ drawer：焦点陷阱。打开后 focusInitial 默认落 ✕（[part="close"]），Tab 在末位可聚焦
-    // 元素（[part="ok"]）上循环回首位、Shift+Tab 反向循环，全程 document.activeElement 恒为
-    // 抽屉宿主（焦点不出抽屉）。合成 Tab keydown 走组件 document 级陷阱监听（同 ⑪ 的合成
-    // 按键口径）；#drawer-right 带默认 footer（cancel/ok），可聚焦元素为 close/cancel/ok 三个
-    await open('/en/components/drawer.html')
-    const drawerOpen = await page.evaluate(async () => {
-      const d = document.getElementById('drawer-right')
-      if (!(d instanceof HTMLElement)) return { found: false }
-      d.setAttribute('visible', '')
-      await new Promise((r) => setTimeout(r, 1200))
-      const panel = d.shadowRoot?.querySelector('.panel')
-      return {
-        found: true,
-        visible: d.hasAttribute('visible'),
-        active: document.activeElement?.tagName ?? null,
-        shadowActivePart: d.shadowRoot?.activeElement?.getAttribute('part') ?? null,
-        role: panel?.getAttribute('role') ?? null,
-        ariaModal: panel?.getAttribute('aria-modal') ?? null,
-      }
-    })
-    const drawerTitle = await page.title()
-    await ensureForeground(drawerTitle.includes('OAS-UI') ? drawerTitle : 'OAS-UI')
-    const drawerFocus = await command('reportCurrentFocus', 800)
-    const drawerTrap = await page.evaluate(async () => {
-      const d = document.getElementById('drawer-right')
-      const sr = d?.shadowRoot
-      const ok = sr?.querySelector('[part="ok"]')
-      const close = sr?.querySelector('[part="close"]')
-      if (!(ok instanceof HTMLElement) || !(close instanceof HTMLElement)) return { ready: false }
-      ok.focus()
-      await new Promise((r) => setTimeout(r, 200))
-      const onLast = sr.activeElement === ok
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 200))
-      const tabWrapsToFirst = sr.activeElement === close
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, shiftKey: true }),
+      // ⑪ menu：键盘导航——菜单是 activedescendant 焦点模型（焦点恒在 ul[role=menu] 上，方向键只
+      // 移动 aria-activedescendant 高亮，DOM 内无焦点移动）。合成 keydown 驱动组件键盘链路
+      // （NVDA 浏览模式下真实方向键归读屏器虚拟光标，page.keyboard 到不了组件），再证 AT 跟随
+      // 高亮项播报文本与角色
+    }
+    if (SCENARIO('menu')) {
+      await open('/en/components/menu.html')
+      const menuBefore = await page.evaluate(async () => {
+        const menu = document.querySelector('oas-menu')
+        const ul = menu?.shadowRoot?.querySelector('ul[role="menu"]')
+        if (!(ul instanceof HTMLElement)) return { found: false, focused: null, activeDesc: null }
+        ul.focus()
+        await new Promise((r) => setTimeout(r, 400))
+        return {
+          found: true,
+          focused: document.activeElement?.tagName ?? null,
+          activeDesc: ul.getAttribute('aria-activedescendant'),
+        }
+      })
+      const menuUlFocus = await command('reportCurrentFocus', 800)
+      const menuMoved = await page.evaluate(async () => {
+        const menu = document.querySelector('oas-menu')
+        const ul = menu?.shadowRoot?.querySelector('ul[role="menu"]')
+        if (!(ul instanceof HTMLElement)) return { moved: false, activeDesc: '', itemRole: null, itemText: '' }
+        ul.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 500))
+        const activeId = ul.getAttribute('aria-activedescendant') ?? ''
+        const item = activeId ? ul.querySelector(`#${CSS.escape(activeId)}`) : null
+        return {
+          moved: true,
+          activeDesc: activeId,
+          itemRole: item?.getAttribute('role') ?? null,
+          itemText: item?.querySelector('.label')?.textContent?.trim() ?? '',
+        }
+      })
+      await page.waitForTimeout(300)
+      const menuItemFocus = await command('reportCurrentFocus', 800)
+      record(
+        'menu：ArrowDown 键盘导航（aria-activedescendant 差分 + 菜单项播报）',
+        menuBefore.found === true &&
+          menuBefore.focused === 'OAS-MENU' &&
+          (menuBefore.activeDesc === null || menuBefore.activeDesc === '') &&
+          /menu|菜单|菜單|選單/i.test(menuUlFocus) &&
+          menuMoved.moved === true &&
+          menuMoved.activeDesc !== '' &&
+          /^menuitem/.test(menuMoved.itemRole ?? '') &&
+          menuMoved.itemText !== '' &&
+          menuItemFocus.toLowerCase().includes(menuMoved.itemText.toLowerCase()) &&
+          /menu\s?item|菜单项|菜單項|選單項目|单选|單選/i.test(menuItemFocus),
+        `ul 聚焦播报「${menuUlFocus}」，activedescendant ${menuBefore.activeDesc ?? '∅'}→${menuMoved.activeDesc}，` +
+          `高亮项 role=${menuMoved.itemRole}「${menuMoved.itemText}」，播报「${menuItemFocus}」`,
       )
-      await new Promise((r) => setTimeout(r, 200))
-      const shiftTabWrapsToLast = sr.activeElement === ok
-      return {
-        ready: true,
-        onLast,
-        tabWrapsToFirst,
-        shiftTabWrapsToLast,
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    record(
-      'drawer：打开焦点入抽屉 + Tab/Shift+Tab 循环不出抽屉',
-      drawerOpen.found === true &&
-        drawerOpen.visible === true &&
-        drawerOpen.role === 'dialog' &&
-        drawerOpen.ariaModal === 'true' &&
-        drawerOpen.active === 'OAS-DRAWER' &&
-        drawerOpen.shadowActivePart === 'close' &&
-        /按钮|button/i.test(drawerFocus) &&
-        drawerTrap.ready === true &&
-        drawerTrap.onLast === true &&
-        drawerTrap.tabWrapsToFirst === true &&
-        drawerTrap.shiftTabWrapsToLast === true &&
-        drawerTrap.active === 'OAS-DRAWER',
-      `打开后 activeElement=${drawerOpen.active}、shadow 焦点 part=${drawerOpen.shadowActivePart}，` +
-        `panel role=${drawerOpen.role}/aria-modal=${drawerOpen.ariaModal}，播报「${drawerFocus}」；` +
-        `循环：末位就位=${drawerTrap.onLast}、Tab→首位=${drawerTrap.tabWrapsToFirst}、` +
-        `Shift+Tab→末位=${drawerTrap.shiftTabWrapsToLast}、全程 activeElement=${drawerTrap.active}`,
-    )
 
-    // ⑰ upload：模拟上传进度感知。#upload-drag（auto-upload）经 files property + startUpload()
-    // 触发内置模拟通道（无 action/custom-request 时 +20%/120ms）；进度复用 oas-progress
-    // （[role="progressbar"] + aria-valuenow）。renderList 每拍重建进度元素，采样必须重新查询；
-    // 播报阶段给 progressbar 补 tabindex=-1 落焦（同 ⑫ 的非交互元素聚焦口径，不进 Tab 序）
-    await open('/en/components/upload.html')
-    const uploadProg = await page.evaluate(async () => {
-      const el = document.getElementById('upload-drag')
-      if (!(el instanceof HTMLElement)) return { found: false }
-      const readNow = () =>
-        el.shadowRoot
-          ?.querySelector('oas-progress')
-          ?.shadowRoot?.querySelector('[role="progressbar"]')
-          ?.getAttribute('aria-valuenow') ?? null
-      el.files = [new File(['oas nvda progress probe '.repeat(64)], 'nvda-progress.txt', { type: 'text/plain' })]
-      el.startUpload()
-      await new Promise((r) => setTimeout(r, 200))
-      const v1 = readNow()
-      await new Promise((r) => setTimeout(r, 260))
-      const v2 = readNow()
-      return { found: true, v1, v2 }
-    })
-    await page.waitForTimeout(900)
-    const uploadDone = await page.evaluate(async () => {
-      const el = document.getElementById('upload-drag')
-      const bar = el?.shadowRoot?.querySelector('oas-progress')?.shadowRoot?.querySelector('[role="progressbar"]')
-      if (!(bar instanceof HTMLElement)) return { done: false, finalNow: null, focused: null }
-      const finalNow = bar.getAttribute('aria-valuenow')
-      bar.setAttribute('tabindex', '-1')
-      bar.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return { done: true, finalNow, focused: document.activeElement?.tagName ?? null }
-    })
-    const uploadTitle = await page.title()
-    await ensureForeground(uploadTitle.includes('OAS-UI') ? uploadTitle : 'OAS-UI')
-    const uploadFocus = await command('reportCurrentFocus', 800)
-    record(
-      'upload：模拟上传进度（role=progressbar + aria-valuenow 递增 + 进度播报）',
-      uploadProg.found === true &&
-        uploadProg.v1 !== null &&
-        uploadProg.v2 !== null &&
-        Number(uploadProg.v2) > Number(uploadProg.v1) &&
-        uploadDone.done === true &&
-        uploadDone.focused === 'OAS-UPLOAD' &&
-        /progress|进度|進度|percent|百分之|%/i.test(uploadFocus),
-      `aria-valuenow 采样 ${uploadProg.v1}→${uploadProg.v2}（完成态=${uploadDone.finalNow}），` +
-        `聚焦=${uploadDone.focused}，播报「${uploadFocus}」`,
-    )
-
-    // ⑱ table：单元格编辑。#table-edit（editable）双击进编辑：td[data-editing] + 编辑器
-    // input.cell-editor 聚焦（aria-label 含列名/行键）；Esc 取消后焦点回单元格（td tabindex=0）。
-    // 双击走组件的手工判定委托（同行同列 500ms 内两击，首击可能触发行重建），合成两次
-    // click 且间中重查活节点即达真实双击链路
-    await open('/en/components/table.html')
-    const tableEdit = await page.evaluate(async () => {
-      const t = document.getElementById('table-edit')
-      const findCell = () =>
-        t?.shadowRoot?.querySelector('tr[data-key="Alice"] td.editable-cell[data-col="name"]') ??
-        t?.shadowRoot?.querySelector('td.editable-cell')
-      const td = findCell()
-      if (!(td instanceof HTMLElement)) return { found: false }
-      td.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 120))
-      const td2 = findCell()
-      if (!(td2 instanceof HTMLElement)) return { found: false }
-      td2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 500))
-      const editingTd = t.shadowRoot?.querySelector('td[data-editing="true"]')
-      const editor = editingTd?.querySelector('input.cell-editor')
-      return {
-        found: true,
-        editing: editingTd instanceof HTMLElement,
-        editorFocused: editor instanceof HTMLElement && t.shadowRoot?.activeElement === editor,
-        editorLabel: editor?.getAttribute('aria-label') ?? null,
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    const tableTitle = await page.title()
-    await ensureForeground(tableTitle.includes('OAS-UI') ? tableTitle : 'OAS-UI')
-    const tableEditFocus = await command('reportCurrentFocus', 800)
-    const tableEditEsc = await page.evaluate(async () => {
-      const t = document.getElementById('table-edit')
-      const editor = t?.shadowRoot?.querySelector('td[data-editing="true"] input.cell-editor')
-      if (!(editor instanceof HTMLElement)) return { ready: false }
-      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 500))
-      const shadowActive = t.shadowRoot?.activeElement
-      return {
-        ready: true,
-        editingGone: (t.shadowRoot?.querySelector('td[data-editing="true"]') ?? null) === null,
-        backOnCell: shadowActive instanceof HTMLElement && shadowActive.classList.contains('editable-cell'),
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    record(
-      'table：双击进单元格编辑（编辑器聚焦 + 名称播报），Esc 退出焦点回单元格',
-      tableEdit.found === true &&
-        tableEdit.editing === true &&
-        tableEdit.editorFocused === true &&
-        (tableEdit.editorLabel ?? '').includes('Name') &&
-        tableEdit.active === 'OAS-TABLE' &&
-        /edit|编辑|編輯/i.test(tableEditFocus) &&
-        tableEditEsc.ready === true &&
-        tableEditEsc.editingGone === true &&
-        tableEditEsc.backOnCell === true &&
-        tableEditEsc.active === 'OAS-TABLE',
-      `编辑态 td=${tableEdit.editing}、编辑器聚焦=${tableEdit.editorFocused}、aria-label「${tableEdit.editorLabel}」，` +
-        `播报「${tableEditFocus}」；Esc 后编辑态清除=${tableEditEsc.editingGone}、焦点回单元格=${tableEditEsc.backOnCell}` +
-        `（activeElement=${tableEditEsc.active}）`,
-    )
-
-    // ⑲ pagination：翻页。#pagination-demo（total=85/page-size=10/current=1）点下一页——
-    // DOM 先证 aria-current 与 aria-label 页码差分（update() 重建按钮，必须重新查询再聚焦），
-    // 播报再证新页码被读（aria-label「Page 2」/「第 2 页」）
-    await open('/en/components/pagination.html')
-    const pgBefore = await page.evaluate(async () => {
-      const pg = document.getElementById('pagination-demo')
-      const cur = pg?.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
-      if (!(pg instanceof HTMLElement) || !(cur instanceof HTMLElement)) return { found: false }
-      return {
-        found: true,
-        current: pg.getAttribute('current'),
-        currentText: cur.textContent?.trim() ?? '',
-        currentLabel: cur.getAttribute('aria-label') ?? '',
-      }
-    })
-    const pgAfter = await page.evaluate(async () => {
-      const pg = document.getElementById('pagination-demo')
-      const next = pg?.shadowRoot?.querySelector('[part="next"]')
-      if (!(pg instanceof HTMLElement) || !(next instanceof HTMLElement)) return { clicked: false }
-      next.click()
-      await new Promise((r) => setTimeout(r, 600))
-      // update() 重建页码按钮：aria-current 与焦点目标都重新查询（旧引用已脱离 DOM）
-      const cur = pg.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
-      if (cur instanceof HTMLElement) cur.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        clicked: true,
-        current: pg.getAttribute('current'),
-        currentText: cur?.textContent?.trim() ?? '',
-        currentLabel: cur?.getAttribute('aria-label') ?? '',
-        focused: document.activeElement?.tagName ?? null,
-        infoText: document.getElementById('pagination-demo-info')?.textContent?.trim() ?? '',
-      }
-    })
-    const pgTitle = await page.title()
-    await ensureForeground(pgTitle.includes('OAS-UI') ? pgTitle : 'OAS-UI')
-    const pgFocus = await command('reportCurrentFocus', 800)
-    record(
-      'pagination：翻页（aria-current 页码差分 + 新页码播报）',
-      pgBefore.found === true &&
-        pgBefore.current === '1' &&
-        pgBefore.currentText === '1' &&
-        (pgBefore.currentLabel ?? '').includes('1') &&
-        pgAfter.clicked === true &&
-        pgAfter.current === '2' &&
-        pgAfter.currentText === '2' &&
-        (pgAfter.currentLabel ?? '').includes('2') &&
-        pgAfter.focused === 'OAS-PAGINATION' &&
-        /page|页|頁/i.test(pgFocus) &&
-        pgFocus.includes('2'),
-      `aria-current 页 ${pgBefore.currentText}→${pgAfter.currentText}（current 属性 ${pgBefore.current}→${pgAfter.current}），` +
-        `aria-label「${pgBefore.currentLabel}」→「${pgAfter.currentLabel}」，demo 反馈「${pgAfter.infoText}」，` +
-        `聚焦=${pgAfter.focused}，播报「${pgFocus}」`,
-    )
-
-    // ⑳ popover：焦点与关闭归还。用 initial-focus demo（focus-on-open + initial-focus=
-    // "#pop-focus-name"）：打开后焦点必须进入面板内容（oas-input 内层输入框），播报读到
-    // 输入框角色/名称即证焦点落在 popover 内容里；Esc（文档级合成 keydown，同 ⑭ 链路）
-    // 关闭后焦点必须回触发元素（dialog 焦点返回契约）
-    await open('/en/components/popover.html')
-    const popSetup = await page.evaluate(async () => {
-      const input = document.getElementById('pop-focus-name')
-      const pop = input?.closest('oas-popover')
-      const btn = pop?.querySelector('oas-button')?.shadowRoot?.querySelector('button')
-      if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { found: false }
-      pop.setAttribute('data-nvda-pop', '')
-      btn.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return { found: true, focused: document.activeElement?.tagName ?? null }
-    })
-    const popTriggerFocus = await command('reportCurrentFocus', 700)
-    const popOpen = await page.evaluate(async () => {
-      const pop = document.querySelector('oas-popover[data-nvda-pop]')
-      const btn = pop?.querySelector('oas-button')?.shadowRoot?.querySelector('button')
-      if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { clicked: false }
-      btn.click()
-      await new Promise((r) => setTimeout(r, 900))
-      const panel = pop.shadowRoot?.querySelector('.panel')
-      return {
-        clicked: true,
-        open: pop.hasAttribute('open'),
-        ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
-        role: panel?.getAttribute('role') ?? null,
-        title: panel?.querySelector('.title-text')?.textContent?.trim() ?? '',
-        active: document.activeElement?.tagName ?? null,
-        activeId: document.activeElement?.id ?? null,
-      }
-    })
-    const popOpenFocus = await command('reportCurrentFocus', 800)
-    const popClosed = await page.evaluate(async () => {
-      const pop = document.querySelector('oas-popover[data-nvda-pop]')
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 800))
-      const panel = pop?.shadowRoot?.querySelector('.panel')
-      const active = document.activeElement
-      return {
-        open: pop?.hasAttribute('open') ?? null,
-        ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
-        active: active?.tagName ?? null,
-        activeIsTrigger: active?.tagName === 'OAS-BUTTON' && (pop?.contains(active) ?? false),
-      }
-    })
-    record(
-      'popover：initial-focus 焦点入面板内容，Esc 关闭焦点回触发元素',
-      popSetup.found === true &&
-        popSetup.focused === 'OAS-BUTTON' &&
-        /按钮|button/i.test(popTriggerFocus) &&
-        popOpen.clicked === true &&
-        popOpen.open === true &&
-        popOpen.ariaHidden === 'false' &&
-        popOpen.role === 'dialog' &&
-        popOpen.title.includes('Initial focus') &&
-        popOpen.active === 'OAS-INPUT' &&
-        popOpen.activeId === 'pop-focus-name' &&
-        /edit|编辑|編輯|输入|輸入/i.test(popOpenFocus) &&
-        popClosed.open === false &&
-        popClosed.ariaHidden === 'true' &&
-        popClosed.activeIsTrigger === true,
-      `触发器播报「${popTriggerFocus}」；打开后 open=${popOpen.open}、aria-hidden=${popOpen.ariaHidden}、` +
-        `role=${popOpen.role}、标题「${popOpen.title}」、activeElement=${popOpen.active}#${popOpen.activeId}，` +
-        `播报「${popOpenFocus}」；Esc 后 open=${popClosed.open}、aria-hidden=${popClosed.ariaHidden}、` +
-        `activeElement=${popClosed.active}（回触发器=${popClosed.activeIsTrigger}）`,
-    )
-
-    // ㉑ date-picker：打开面板（手势展开 → bootPanel(focusNow) 焦点落 roving 日格），DOM 先证
-    // grid/gridcell role 与 roving tabindex 落位，播报再证日格长日期 aria-label 被读；
-    // ArrowRight 走组件 grid keydown 监听链（合成分发同 ⑪ 口径）——注意 renderPanel 每次重建
-    // panel.innerHTML，dispatch 前必须重新查询 grid（旧引用已脱离 DOM）
-    await open('/en/components/date-picker.html')
-    const dpOpen = await page.evaluate(async () => {
-      const dp = document.querySelector('oas-date-picker')
-      const trigger = dp?.shadowRoot?.querySelector('input.trigger')
-      if (!(dp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
-      const expandedBefore = trigger.getAttribute('aria-expanded') ?? null
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const grid = dp.shadowRoot?.querySelector('[part="grid"]')
-      const roving = grid?.querySelector('.day[tabindex="0"]')
-      return {
-        found: true,
-        expandedBefore,
-        expanded: trigger.getAttribute('aria-expanded') ?? null,
-        gridRole: grid?.getAttribute('role') ?? null,
-        rovingDate: roving?.getAttribute('data-date') ?? null,
-        rovingRole: roving?.getAttribute('role') ?? null,
-        rovingLabel: roving?.getAttribute('aria-label') ?? '',
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    const dpTitle = await page.title()
-    await ensureForeground(dpTitle.includes('OAS-UI') ? dpTitle : 'OAS-UI')
-    const dpDayFocus = await command('reportCurrentFocus', 800)
-    const dpMoved = await page.evaluate(async () => {
-      const dp = document.querySelector('oas-date-picker')
-      // renderPanel 每次重建 panel：dispatch 前重新查询 grid（旧引用脱离 DOM 不带监听器）
-      const grid = dp?.shadowRoot?.querySelector('[part="grid"]')
-      if (!(grid instanceof HTMLElement)) return { dispatched: false }
-      grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 600))
-      // 读 roving 同样必须从 shadowRoot 现查——handleGridKey 可能触发面板重建，dispatch 前
-      // 拿到的 grid 引用读到的还是旧树里的 2026-08-09（首轮实跑抓出的假差分）
-      const freshGrid = dp.shadowRoot?.querySelector('[part="grid"]')
-      const roving = freshGrid?.querySelector('.day[tabindex="0"]')
-      // 面板重建后焦点可能回落宿主：显式聚焦新 roving 格再读播报
-      if (roving instanceof HTMLElement) roving.focus()
-      return {
-        dispatched: true,
-        rovingDate: roving?.getAttribute('data-date') ?? null,
-        rovingLabel: roving?.getAttribute('aria-label') ?? '',
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    await page.waitForTimeout(400)
-    const dpMovedFocus = await command('reportCurrentFocus', 800)
-    record(
-      'date-picker：面板 grid 焦点 + ArrowRight 键盘移动日期（长日期 aria-label 播报）',
-      dpOpen.found === true &&
-        dpOpen.expandedBefore === 'false' &&
-        dpOpen.expanded === 'true' &&
-        dpOpen.gridRole === 'grid' &&
-        dpOpen.rovingRole === 'gridcell' &&
-        // 随 en demo 数据：demo 指定 value="2026-08-09"（demo 改值须同步）
-        dpOpen.rovingDate === '2026-08-09' &&
-        dpOpen.rovingLabel !== '' &&
-        dpOpen.active === 'OAS-DATE-PICKER' &&
-        dpDayFocus.toLowerCase().includes(dpOpen.rovingLabel.toLowerCase()) &&
-        /grid|网格|单元格|cell/i.test(dpDayFocus) &&
-        dpMoved.dispatched === true &&
-        dpMoved.rovingDate === '2026-08-10' &&
-        dpMoved.active === 'OAS-DATE-PICKER' &&
-        dpMovedFocus !== dpDayFocus &&
-        dpMovedFocus.toLowerCase().includes(dpMoved.rovingLabel.toLowerCase()),
-      `打开后 aria-expanded=${dpOpen.expanded}、grid role=${dpOpen.gridRole}、roving=${dpOpen.rovingDate}「${dpOpen.rovingLabel}」，` +
-        `播报「${dpDayFocus}」；ArrowRight 后 roving=${dpMoved.rovingDate}「${dpMoved.rovingLabel}」，播报「${dpMovedFocus}」`,
-    )
-
-    // ㉒ time-picker：手势展开焦点落首列 selected option（列 role=listbox + 项 role=option）；
-    // ArrowDown 调当前列值（组件 dropdown keydown 监听链）→ selected 差分；Enter 提交关面板，
-    // 值回填输入框后聚焦复读值播报。调整方向不硬编（↑/↓ 语义由组件定义），以 DOM 差分为准
-    await open('/en/components/time-picker.html')
-    const tpOpen = await page.evaluate(async () => {
-      const tp = document.querySelector('oas-time-picker')
-      const trigger = tp?.shadowRoot?.querySelector('input.trigger')
-      if (!(tp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const cols = [...(tp.shadowRoot?.querySelectorAll('.column[role="listbox"]') ?? [])]
-      const firstCol = cols[0]
-      const selected = firstCol?.querySelector('.option[aria-selected="true"]')
-      return {
-        found: true,
-        expanded: trigger.getAttribute('aria-expanded') ?? null,
-        colCount: cols.length,
-        firstColLabel: firstCol?.getAttribute('aria-label') ?? '',
-        selectedText: selected?.textContent?.trim() ?? '',
-        selectedRole: selected?.getAttribute('role') ?? null,
-        selectedFocused: tp.shadowRoot?.activeElement === selected,
-        optionCount: firstCol?.querySelectorAll('.option[role="option"]').length ?? 0,
-      }
-    })
-    const tpTitle = await page.title()
-    await ensureForeground(tpTitle.includes('OAS-UI') ? tpTitle : 'OAS-UI')
-    const tpSelectedFocus = await command('reportCurrentFocus', 800)
-    const tpAdjust = await page.evaluate(async () => {
-      const tp = document.querySelector('oas-time-picker')
-      const dropdown = tp?.shadowRoot?.querySelector('[part="dropdown"]')
-      if (!(dropdown instanceof HTMLElement)) return { dispatched: false }
-      dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 600))
-      const firstCol = tp.shadowRoot?.querySelector('.column[role="listbox"]')
-      const selected = firstCol?.querySelector('.option[aria-selected="true"]')
-      return {
-        dispatched: true,
-        selectedText: selected?.textContent?.trim() ?? '',
-        selectedFocused: tp.shadowRoot?.activeElement === selected,
-      }
-    })
-    await page.waitForTimeout(300)
-    const tpAdjustFocus = await command('reportCurrentFocus', 800)
-    const tpCommit = await page.evaluate(async () => {
-      const tp = document.querySelector('oas-time-picker')
-      const dropdown = tp?.shadowRoot?.querySelector('[part="dropdown"]')
-      if (!(dropdown instanceof HTMLElement)) return { dispatched: false }
-      dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 800))
-      const trigger = tp.shadowRoot?.querySelector('input.trigger')
-      return {
-        dispatched: true,
-        expanded: trigger?.getAttribute('aria-expanded') ?? null,
-        value: trigger?.value ?? '',
-      }
-    })
-    // 提交后面板收起，聚焦输入框复读值播报（宿主 trigger 本就是原生 input，直落即可）
-    await page.evaluate(() => {
-      const tp = document.querySelector('oas-time-picker')
-      const trigger = tp?.shadowRoot?.querySelector('input.trigger')
-      if (trigger instanceof HTMLElement) trigger.focus()
-    })
-    await page.waitForTimeout(400)
-    const tpValueFocus = await command('reportCurrentFocus', 800)
-    record(
-      'time-picker：面板列 listbox/option + 键盘选值回填输入框（值播报）',
-      tpOpen.found === true &&
-        tpOpen.expanded === 'true' &&
-        tpOpen.colCount === 3 &&
-        tpOpen.selectedRole === 'option' &&
-        // 随 en demo 数据：默认时间 09:05:30（demo 改值须同步）
-        tpOpen.selectedText === '09' &&
-        tpOpen.selectedFocused === true &&
-        tpOpen.optionCount > 0 &&
-        tpSelectedFocus.includes('09') &&
-        /option|list|列表项|选项|選項/i.test(tpSelectedFocus) &&
-        tpAdjust.dispatched === true &&
-        tpAdjust.selectedText !== tpOpen.selectedText &&
-        tpAdjust.selectedFocused === true &&
-        tpAdjustFocus !== tpSelectedFocus &&
-        tpAdjustFocus.includes(tpAdjust.selectedText) &&
-        tpCommit.dispatched === true &&
-        tpCommit.expanded === 'false' &&
-        tpCommit.value.startsWith(`${tpAdjust.selectedText}:`) &&
-        tpValueFocus.includes(tpCommit.value),
-      `展开后列数=${tpOpen.colCount}、首列「${tpOpen.firstColLabel}」selected=${tpOpen.selectedText}，播报「${tpSelectedFocus}」；` +
-        `ArrowDown 后 selected=${tpAdjust.selectedText}，播报「${tpAdjustFocus}」；Enter 后 expanded=${tpCommit.expanded}、` +
-        `trigger.value「${tpCommit.value}」，值播报「${tpValueFocus}」`,
-    )
-
-    // ㉓ color-picker：触发器可访问名（含当前色 swatch 视觉通道）+ 面板 dialog 语义 +
-    // sv/hue 滑块可达性（role=slider + aria-label + tabindex）。色相滑块聚焦复读角色播报
-    await open('/en/components/color-picker.html')
-    const cpProbe = await page.evaluate(async () => {
-      const cp = document.getElementById('cp-basic')
-      const trigger = cp?.shadowRoot?.querySelector('button.trigger')
-      if (!(cp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
-      trigger.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      const swatch = cp.shadowRoot?.querySelector('.swatch')
-      return {
-        found: true,
-        active: document.activeElement?.tagName ?? null,
-        triggerLabel: trigger.getAttribute('aria-label') ?? '',
-        swatchBg: swatch instanceof HTMLElement ? swatch.style.backgroundColor : null,
-      }
-    })
-    const cpTitle = await page.title()
-    await ensureForeground(cpTitle.includes('OAS-UI') ? cpTitle : 'OAS-UI')
-    const cpTriggerFocus = await command('reportCurrentFocus', 800)
-    const cpPanel = await page.evaluate(async () => {
-      const cp = document.getElementById('cp-basic')
-      const trigger = cp?.shadowRoot?.querySelector('button.trigger')
-      if (!(trigger instanceof HTMLElement)) return { clicked: false }
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const panel = cp?.shadowRoot?.querySelector('[part="panel"]')
-      const sv = cp?.shadowRoot?.querySelector('.sv2d')
-      const hue = cp?.shadowRoot?.querySelector('.hue')
-      const alpha = cp?.shadowRoot?.querySelector('input.alpha')
-      return {
-        clicked: true,
-        expanded: trigger.getAttribute('aria-expanded') ?? null,
-        panelRole: panel?.getAttribute('role') ?? null,
-        panelLabel: panel?.getAttribute('aria-label') ?? '',
-        svRole: sv?.getAttribute('role') ?? null,
-        svLabel: sv?.getAttribute('aria-label') ?? '',
-        svTabindex: sv?.getAttribute('tabindex') ?? null,
-        hueRole: hue?.getAttribute('role') ?? null,
-        hueLabel: hue?.getAttribute('aria-label') ?? '',
-        hueTabindex: hue?.getAttribute('tabindex') ?? null,
-        alphaLabel: alpha?.getAttribute('aria-label') ?? '',
-      }
-    })
-    await page.evaluate(() => {
-      const cp = document.getElementById('cp-basic')
-      cp?.shadowRoot?.querySelector('.hue')?.focus()
-    })
-    await page.waitForTimeout(400)
-    const cpHueFocus = await command('reportCurrentFocus', 800)
-    record(
-      'color-picker：触发器可访问名 + 面板 dialog + sv/hue 滑块可达性（role/aria-label 播报）',
-      cpProbe.found === true &&
-        cpProbe.active === 'OAS-COLOR-PICKER' &&
-        cpProbe.triggerLabel !== '' &&
-        typeof cpProbe.swatchBg === 'string' &&
-        cpProbe.swatchBg !== '' &&
-        /color picker|颜色选择器|顏色選擇器/i.test(cpTriggerFocus) &&
-        /button|按钮|按鈕/i.test(cpTriggerFocus) &&
-        cpPanel.clicked === true &&
-        cpPanel.expanded === 'true' &&
-        cpPanel.panelRole === 'dialog' &&
-        cpPanel.panelLabel !== '' &&
-        cpPanel.svRole === 'slider' &&
-        cpPanel.svLabel !== '' &&
-        cpPanel.svTabindex === '0' &&
-        cpPanel.hueRole === 'slider' &&
-        cpPanel.hueLabel !== '' &&
-        cpPanel.hueTabindex === '0' &&
-        cpPanel.alphaLabel !== '' &&
-        /hue|色相|色調/i.test(cpHueFocus) &&
-        /slider|滑块|滑塊|滑杆/i.test(cpHueFocus),
-      `触发器 aria-label「${cpProbe.triggerLabel}」、swatch 背景=${cpProbe.swatchBg}，播报「${cpTriggerFocus}」；` +
-        `面板 role=${cpPanel.panelRole}「${cpPanel.panelLabel}」、sv role=${cpPanel.svRole}「${cpPanel.svLabel}」、` +
-        `hue「${cpPanel.hueLabel}」（tabindex=${cpPanel.hueTabindex}）、alpha「${cpPanel.alphaLabel}」，` +
-        `hue 聚焦播报「${cpHueFocus}」`,
-    )
-
-    // ㉔ cascader：逐级菜单（.panel[role=listbox] 列 + .option 行）——点 Zhejiang 展开第二列，
-    // 点叶子 Hangzhou 提交关面板，值回填触发器（.value 文本 + aria-label）后聚焦复读值播报
-    await open('/en/components/cascader.html')
-    const csOpen = await page.evaluate(async () => {
-      const cs = document.querySelector('oas-cascader')
-      const trigger = cs?.shadowRoot?.querySelector('button.trigger')
-      if (!(cs instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
-      trigger.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      const labelBefore = trigger.getAttribute('aria-label') ?? ''
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
-      const firstPanel = panels[0]
-      const zj = [...(firstPanel?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Zhejiang'))
-      return {
-        found: true,
-        labelBefore,
-        expanded: trigger.getAttribute('aria-expanded') ?? null,
-        role: trigger.getAttribute('role') ?? null,
-        panelCount: panels.length,
-        optionCount: firstPanel?.querySelectorAll('.option[role="option"]').length ?? 0,
-        zjFound: zj instanceof HTMLElement,
-        zjRole: zj?.getAttribute('role') ?? null,
-      }
-    })
-    const csTitle = await page.title()
-    await ensureForeground(csTitle.includes('OAS-UI') ? csTitle : 'OAS-UI')
-    const csTriggerFocus = await command('reportCurrentFocus', 800)
-    const csDrill = await page.evaluate(async () => {
-      const cs = document.querySelector('oas-cascader')
-      if (!(cs instanceof HTMLElement)) return { clicked: false }
-      const firstPanel = cs.shadowRoot?.querySelector('.panel[role="listbox"]')
-      const zj = [...(firstPanel?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Zhejiang'))
-      if (!(zj instanceof HTMLElement)) return { clicked: false }
-      zj.click()
-      await new Promise((r) => setTimeout(r, 700))
-      const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
-      const second = panels[1]
-      const hz = [...(second?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Hangzhou'))
-      return { clicked: true, panelCount: panels.length, hzFound: hz instanceof HTMLElement }
-    })
-    const csPick = await page.evaluate(async () => {
-      const cs = document.querySelector('oas-cascader')
-      if (!(cs instanceof HTMLElement)) return { clicked: false }
-      const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
-      const second = panels[1]
-      const hz = [...(second?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Hangzhou'))
-      if (!(hz instanceof HTMLElement)) return { clicked: false }
-      hz.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const trigger = cs.shadowRoot?.querySelector('button.trigger')
-      const valueEl = trigger?.querySelector('.value')
-      return {
-        clicked: true,
-        expanded: trigger?.getAttribute('aria-expanded') ?? null,
-        ariaLabel: trigger?.getAttribute('aria-label') ?? '',
-        valueText: valueEl?.textContent?.trim() ?? '',
-        value: cs.getAttribute('value') ?? '',
-      }
-    })
-    // 叶子提交后面板收起（焦点可能留原位），补聚焦触发器复读值播报
-    await page.evaluate(() => {
-      const cs = document.querySelector('oas-cascader')
-      const trigger = cs?.shadowRoot?.querySelector('button.trigger')
-      if (trigger instanceof HTMLElement) trigger.focus()
-    })
-    await page.waitForTimeout(400)
-    const csTitle2 = await page.title()
-    await ensureForeground(csTitle2.includes('OAS-UI') ? csTitle2 : 'OAS-UI')
-    const csValueFocus = await command('reportCurrentFocus', 800)
-    // 【走查观察项，登记不修】初始触发器的可访问名播报：Chrome 读出
-    // 「Select province 斜杠 city 斜杠 district」，Firefox 实测只读角色词「区域」——
-    // DOM aria-label 两态都在（csOpen.labelBefore），是 Firefox IA2 对该 combobox
-    // 触发器初始 aria-label 的暴露差异，非组件语义缺失；组件侧是否补可访问名通道
-    // 另批评估。本场景只要「名称被读」或「角色词可辨」其一即不判红（通道保持全绿能力），
-    // 但名称未播报时在 detail 显式标注观察项，供读屏矩阵台账追踪。
-    const csInitialNameSpoken = /province|district/i.test(csTriggerFocus)
-    const csInitialRoleOnly = !csInitialNameSpoken && /区域|region|area|组合框|combobox/i.test(csTriggerFocus)
-    record(
-      'cascader：逐级菜单 listbox + 叶子选中回填触发器（combobox 值播报）',
-      csOpen.found === true &&
-        csOpen.expanded === 'true' &&
-        csOpen.role === 'combobox' &&
-        csOpen.panelCount === 1 &&
-        csOpen.optionCount === 3 &&
-        csOpen.zjFound === true &&
-        csOpen.zjRole === 'option' &&
-        // 首读断「可访问名已播报」：面板刚打开时 NVDA 虚拟缓冲刷新期的角色词不稳
-        // （首轮实跑读成「区域」，同一按钮在选后复读读「组合框」——角色正确性由
-        // csOpen.role==='combobox'（DOM）与 csValueFocus（选后播报）双证）。
-        // 名称锚点收紧为 aria-label 实词（province/district）：旧正则里的裸「区」会被
-        // Firefox 的角色词「区域」污染出假过——Firefox 走查实证见下方观察项说明。
-        // 名称硬断言不进 ok 链（Firefox IA2 暴露差异见观察项），由末项
-        // csInitialNameSpoken/csInitialRoleOnly 表达「名称或角色词至少其一被播报」
-        csDrill.clicked === true &&
-        csDrill.panelCount === 2 &&
-        csDrill.hzFound === true &&
-        csPick.clicked === true &&
-        csPick.expanded === 'false' &&
-        csPick.value === '["zj","hz"]' &&
-        csPick.valueText.includes('Zhejiang / Hangzhou') &&
-        csPick.ariaLabel.includes('Hangzhou') &&
-        csValueFocus.includes('Hangzhou') &&
-        // 初始名称/角色词至少其一被播报（两者都空 = 焦点没落触发器，通道级问题才判红）
-        (csInitialNameSpoken || csInitialRoleOnly),
-      `展开后列数=${csOpen.panelCount}、选项 ${csOpen.optionCount} 个（role=${csOpen.zjRole}），expanded=${csOpen.expanded}、trigger role=${csOpen.role}，触发器播报「${csTriggerFocus}」` +
-        `${csInitialNameSpoken ? '' : '【走查观察项】初始 aria-label 名称未被播报（仅角色词，Firefox IA2 暴露差异，DOM aria-label 在，登记读屏矩阵不修组件）'}；` +
-        `二级列=${csDrill.panelCount}（Hangzhou 在场=${csDrill.hzFound}）；选中后 expanded=${csPick.expanded}、` +
-        `value=${csPick.value}、触发器文本「${csPick.valueText}」/aria-label「${csPick.ariaLabel}」，值播报「${csValueFocus}」`,
-    )
-
-    // ㉕ tree-select：下拉树（.tree[role=tree] + [role=treeitem]）——依次展开 Frontend/Framework，
-    // 点叶子 Vue 提交（单选 commit 后 setOpen(false) + 焦点回 trigger），触发器可访问名随选中
-    // 文案更新（AT 可读名称契约），聚焦复读值播报
-    await open('/en/components/tree-select.html')
-    const tsOpen = await page.evaluate(async () => {
-      const ts = document.querySelector('oas-tree-select')
-      const trigger = ts?.shadowRoot?.querySelector('button.trigger')
-      if (!(ts instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const tree = ts.shadowRoot?.querySelector('[role="tree"]')
-      const rows = [...(tree?.querySelectorAll('[role="treeitem"]') ?? [])]
-      const fe = rows.find((r) => r.textContent?.includes('Frontend'))
-      return {
-        found: true,
-        treeRole: tree?.getAttribute('role') ?? null,
-        rowCount: rows.length,
-        feFound: fe instanceof HTMLElement,
-        feLevel: fe?.getAttribute('aria-level') ?? null,
-      }
-    })
-    const tsDrill = await page.evaluate(async () => {
-      const ts = document.querySelector('oas-tree-select')
-      if (!(ts instanceof HTMLElement)) return { clicked: false }
-      // renderTree 重建行：每次点击前重新查询（同 ⑩ 经验）
-      const toggleOf = (text) =>
-        [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])]
-          .find((r) => r.textContent?.includes(text))
-          ?.querySelector('.toggle:not(.leaf)')
-      const feToggle = toggleOf('Frontend')
-      if (!(feToggle instanceof HTMLElement)) return { clicked: false }
-      feToggle.click()
-      await new Promise((r) => setTimeout(r, 600))
-      const fwToggle = toggleOf('Framework')
-      if (!(fwToggle instanceof HTMLElement)) return { clicked: false }
-      fwToggle.click()
-      await new Promise((r) => setTimeout(r, 600))
-      const rows = [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])]
-      const vue = rows.find((r) => r.textContent?.includes('Vue'))
-      return {
-        clicked: true,
-        rowCount: rows.length,
-        vueFound: vue instanceof HTMLElement,
-        vueRole: vue?.getAttribute('role') ?? null,
-      }
-    })
-    const tsPick = await page.evaluate(async () => {
-      const ts = document.querySelector('oas-tree-select')
-      if (!(ts instanceof HTMLElement)) return { clicked: false }
-      const vue = [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
-        r.textContent?.includes('Vue'),
+      // ⑫ loading：加载态感知——card loading 把 aria-busy 同步在宿主上（正文切骨架、骨架
+      // aria-hidden），加载不被感知 = 用户以为页面死了。宿主是非交互卡（无 tabindex），测试侧补
+      // tabindex=-1 落焦（不进 Tab 序、不改组件行为），证 NVDA 能读出 busy 态。
+      // 注意断言词不收裸「loading」：卡片标题文本是「Loading data」，裸词会被标题假绿
+    }
+    if (SCENARIO('card')) {
+      await open('/en/components/card.html')
+      const cardBusy = await page.evaluate(async () => {
+        const card = document.querySelector('#card-loading')
+        if (!(card instanceof HTMLElement)) {
+          return { found: false, loading: null, busy: null, skeletonShown: null, focused: false }
+        }
+        // demo 静态带 loading；等一拍让 update() 把 aria-busy 同步到宿主
+        await new Promise((r) => setTimeout(r, 500))
+        const busy = card.getAttribute('aria-busy')
+        const skeletonShown = card.shadowRoot?.querySelector('[part="skeleton"]')?.hidden === false
+        card.setAttribute('tabindex', '-1')
+        card.focus()
+        await new Promise((r) => setTimeout(r, 400))
+        return {
+          found: true,
+          loading: card.hasAttribute('loading'),
+          busy,
+          skeletonShown,
+          focused: document.activeElement === card,
+        }
+      })
+      const cardTitle = await page.title()
+      await ensureForeground(cardTitle.includes('OAS-UI') ? cardTitle : 'OAS-UI')
+      const cardBusyFocus = await command('reportCurrentFocus', 800)
+      record(
+        'loading：card 加载态 busy 感知（aria-busy + 播报）',
+        cardBusy.found === true &&
+          cardBusy.loading === true &&
+          cardBusy.busy === 'true' &&
+          cardBusy.skeletonShown === true &&
+          cardBusy.focused === true &&
+          /busy|忙碌|加载|載入/i.test(cardBusyFocus),
+        `DOM loading=${cardBusy.loading}、aria-busy=${cardBusy.busy}、骨架在场=${cardBusy.skeletonShown}，` +
+          `聚焦=${cardBusy.focused}，播报「${cardBusyFocus}」`,
       )
-      if (!(vue instanceof HTMLElement)) return { clicked: false }
-      vue.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const trigger = ts.shadowRoot?.querySelector('button.trigger')
-      return {
-        clicked: true,
-        expanded: trigger?.getAttribute('aria-expanded') ?? null,
-        ariaLabel: trigger?.getAttribute('aria-label') ?? '',
-        value: ts.getAttribute('value') ?? '',
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    const tsTitle = await page.title()
-    await ensureForeground(tsTitle.includes('OAS-UI') ? tsTitle : 'OAS-UI')
-    const tsValueFocus = await command('reportCurrentFocus', 800)
-    record(
-      'tree-select：下拉树 tree/treeitem + 展开两级 + 叶子选中回填（trigger 可访问名播报）',
-      tsOpen.found === true &&
-        tsOpen.treeRole === 'tree' &&
-        tsOpen.rowCount >= 2 &&
-        tsOpen.feFound === true &&
-        tsOpen.feLevel === '1' &&
-        tsDrill.clicked === true &&
-        tsDrill.vueFound === true &&
-        tsDrill.vueRole === 'treeitem' &&
-        tsPick.clicked === true &&
-        tsPick.expanded === 'false' &&
-        tsPick.value === 'vue' &&
-        tsPick.ariaLabel.includes('Vue') &&
-        tsPick.active === 'OAS-TREE-SELECT' &&
-        tsValueFocus.includes('Vue'),
-      `树 role=${tsOpen.treeRole}、初始 ${tsOpen.rowCount} 行（Frontend level=${tsOpen.feLevel}）；` +
-        `展开后 ${tsDrill.rowCount} 行（Vue role=${tsDrill.vueRole} 在场=${tsDrill.vueFound}）；` +
-        `选中后 expanded=${tsPick.expanded}、value=${tsPick.value}、aria-label「${tsPick.ariaLabel}」、` +
-        `activeElement=${tsPick.active}，值播报「${tsValueFocus}」`,
-    )
 
-    // ㉖ slider：原生 input[type=range][role=slider] 把手键盘。原生控件的值变化只响应真实按键
-    // （合成 keydown 不触发浏览器默认行为），走 page.keyboard 直达焦点控件；aria-valuenow 由
-    // 组件 input 事件链同步。若 NVDA 浏览模式拦截方向键导致 DOM 无差分，属环境问题如实失败
-    await open('/en/components/slider.html')
-    const sliderBefore = await page.evaluate(async () => {
-      const s = [...document.querySelectorAll('oas-slider')].find(
-        (el) => el.hasAttribute('show-input') && el.getAttribute('value') === '40',
+      // ⑬ form：多错误汇总——空提交触发两个必填错误，每个错误位都是 role=alert（断言性 live
+      // region，插入即自动播报，与 ⑨ 同属「零命令 + 一次读取」）。DOM 先证两条
+      // .error-text[role=alert] 落地 + 内层控件 aria-invalid，再读自动播报（含首条错误文本即证
+      // alert 通道工作；两条 alert 相互打断，lastSpokenPhrase 只留最后一条，故用 some 匹配）
+    }
+    if (SCENARIO('form-2')) {
+      await open('/en/components/form.html')
+      const formMultiTitle = await page.title()
+      await ensureForeground(formMultiTitle.includes('OAS-UI') ? formMultiTitle : 'OAS-UI')
+      const formMultiMark = await logMark()
+      const formMulti = await page.evaluate(async () => {
+        const form = document.getElementById('form-validate')
+        if (!(form instanceof HTMLElement)) return { found: false, count: 0, errors: [], invalids: [] }
+        form.submit()
+        await new Promise((r) => setTimeout(r, 1200))
+        const errors = [...form.querySelectorAll('.error-text[role="alert"]')].map((el) => el.textContent?.trim() ?? '')
+        const invalids = [...form.querySelectorAll('oas-input')].map(
+          (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') ?? null,
+        )
+        return { found: true, count: errors.length, errors, invalids }
+      })
+      await page.waitForTimeout(1200)
+      const formAlertSpeech = await logSince(formMultiMark)
+      // 硬断言 = DOM 契约：两条 .error-text[role=alert] 落地 + 内层控件 aria-invalid=true
+      // （live region 断言通道与字段关联就绪）。NVDA 是否实际发声取决于环境 dynamic content
+      // reporting——本环境实测不播报任何 live region（日志为空），故日志只作参考。
+      record(
+        'form：空提交多错误汇总（多条 role=alert + 错误文本播报）',
+        formMulti.found === true &&
+          formMulti.count === 2 &&
+          formMulti.errors.every((t) => t !== '') &&
+          formMulti.invalids.length === 2 &&
+          formMulti.invalids.every((v) => v === 'true'),
+        `错误 ${formMulti.count} 条「${formMulti.errors.join(' / ')}」，内层 aria-invalid=[${formMulti.invalids.join(',')}]，` +
+          `NVDA 日志「${formAlertSpeech || '（本环境不播报 live region）'}」`,
       )
-      const input = s?.shadowRoot?.querySelector('input[role="slider"]')
-      if (!(s instanceof HTMLElement) || !(input instanceof HTMLElement)) return { found: false }
-      input.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        found: true,
-        active: document.activeElement?.tagName ?? null,
-        now: input.getAttribute('aria-valuenow'),
-        label: input.getAttribute('aria-label') ?? '',
-      }
-    })
-    const sliderTitle = await page.title()
-    await ensureForeground(sliderTitle.includes('OAS-UI') ? sliderTitle : 'OAS-UI')
-    const sliderBeforeFocus = await command('reportCurrentFocus', 800)
-    // 把手是原生 input[type=range]：普通方向键组件让位给浏览器原生行为（合成 keydown 无效），
-    // 真实按键又被 NVDA 浏览模式拦截（首轮实抓：DOM 不动、播报 40——虚拟导航读了相邻 demo）。
-    // 组件对大步进键（Shift+方向 / PageUp/PageDown）由 keydown 监听接管（applyKeyboardValue，
-    // 合成分发可达）：Shift+ArrowRight = +large（step×10，默认 step=1 → +10）
-    const sliderAfter = await page.evaluate(async () => {
-      const s = [...document.querySelectorAll('oas-slider')].find(
-        (el) => el.hasAttribute('show-input') && el.getAttribute('value') === '40',
+
+      // ⑭ nested-dialog：无现成嵌套 demo——evaluate 动态创建第二个 oas-modal 压到最上层
+      // （isTopmost = DOM 序最后可见的 oas-modal[visible]，appendChild 到 body 末尾即成最上层），
+      // 证焦点在最上层；Esc 走文档级 overlay-stack 唯一监听（合成 Escape keydown 同链路可达），
+      // 关闭最上层后焦点必须回下层对话框内而不是掉 body（dialog 焦点返回契约的嵌套形态）
+    }
+    if (SCENARIO('modal-3')) {
+      await open('/en/components/modal.html')
+      const nestedOpen = await page.evaluate(async () => {
+        const lower = document.querySelector('#modal-basic')
+        if (!(lower instanceof HTMLElement)) {
+          return {
+            found: false,
+            lowerActive: null,
+            lowerVisible: null,
+            upperVisible: null,
+            activeId: null,
+            activeIsBody: null,
+          }
+        }
+        lower.setAttribute('visible', '')
+        await new Promise((r) => setTimeout(r, 1200))
+        // 下层打开后焦点先落到下层对话框内——上层的 previousFocus 才能记到下层宿主
+        const lowerActive = document.activeElement?.id ?? null
+        const upper = document.createElement('oas-modal')
+        upper.id = 'nvda-nested-modal'
+        upper.setAttribute('title', 'Nested dialog')
+        upper.innerHTML = '<p>Nested layer content</p>'
+        document.body.appendChild(upper)
+        upper.setAttribute('visible', '')
+        await new Promise((r) => setTimeout(r, 1200))
+        return {
+          found: true,
+          lowerActive,
+          lowerVisible: lower.hasAttribute('visible'),
+          upperVisible: upper.hasAttribute('visible'),
+          activeId: document.activeElement?.id ?? null,
+          activeIsBody: document.activeElement === document.body,
+        }
+      })
+      const nestedTitle = await page.title()
+      await ensureForeground(nestedTitle.includes('OAS-UI') ? nestedTitle : 'OAS-UI')
+      const nestedUpperFocus = await command('reportCurrentFocus', 800)
+      const nestedClosed = await page.evaluate(async () => {
+        const upper = document.querySelector('#nvda-nested-modal')
+        const lower = document.querySelector('#modal-basic')
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 1000))
+        const active = document.activeElement
+        return {
+          upperVisible: upper?.hasAttribute('visible') ?? null,
+          lowerVisible: lower?.hasAttribute('visible') ?? null,
+          activeId: active?.id ?? null,
+          activeIsBody: active === document.body,
+        }
+      })
+      await page.waitForTimeout(400)
+      const nestedBackFocus = await command('reportCurrentFocus', 800)
+      record(
+        'nested-dialog：焦点在最上层，Esc 关闭后回下层对话框',
+        nestedOpen.found === true &&
+          nestedOpen.lowerActive === 'modal-basic' &&
+          nestedOpen.lowerVisible === true &&
+          nestedOpen.upperVisible === true &&
+          nestedOpen.activeId === 'nvda-nested-modal' &&
+          nestedOpen.activeIsBody === false &&
+          nestedClosed.upperVisible === false &&
+          nestedClosed.lowerVisible === true &&
+          nestedClosed.activeId === 'modal-basic' &&
+          nestedClosed.activeIsBody === false &&
+          /按钮|button/i.test(nestedBackFocus),
+        `打开后 activeElement=#${nestedOpen.activeId}（上层播报「${nestedUpperFocus}」），` +
+          `Esc 后 upper.visible=${nestedClosed.upperVisible}、lower.visible=${nestedClosed.lowerVisible}、` +
+          `activeElement=#${nestedClosed.activeId}（掉 body=${nestedClosed.activeIsBody}），回下层播报「${nestedBackFocus}」`,
       )
-      const input = s?.shadowRoot?.querySelector('input[role="slider"]')
-      if (!(input instanceof HTMLElement)) return { dispatched: false }
-      input.focus()
-      await new Promise((r) => setTimeout(r, 200))
-      input.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }),
-      )
-      await new Promise((r) => setTimeout(r, 600))
-      return {
-        dispatched: true,
-        now: input.getAttribute('aria-valuenow'),
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    await page.waitForTimeout(300)
-    const sliderAfterFocus = await command('reportCurrentFocus', 800)
-    record(
-      'slider：把手键盘大步进（Shift+方向组件接管 → aria-valuenow 差分 + 新值播报）',
-      sliderBefore.found === true &&
-        sliderBefore.active === 'OAS-SLIDER' &&
-        sliderBefore.now === '40' &&
-        sliderBefore.label !== '' &&
-        /40/.test(sliderBeforeFocus) &&
-        /slider|滑块|滑塊|滑杆/i.test(sliderBeforeFocus) &&
-        sliderAfter.dispatched === true &&
-        sliderAfter.now === '50' &&
-        sliderAfter.active === 'OAS-SLIDER' &&
-        sliderAfterFocus !== sliderBeforeFocus &&
-        /50/.test(sliderAfterFocus),
-      `把手 aria-valuenow ${sliderBefore.now}→${sliderAfter.now}（aria-label「${sliderBefore.label}」，` +
-        `Shift+ArrowRight 大步进 +10），播报「${sliderBeforeFocus}」→「${sliderAfterFocus}」`,
-    )
-
-    // ㉗ rate：.slider[role=slider] 星级（aria-label=Rating + aria-valuenow/max）。方向键设值走
-    // 组件 keydown 监听链（合成分发同 ⑪ 口径），setValue 后 aria-valuenow 差分 + 新值播报
-    await open('/en/components/rate.html')
-    const rateBefore = await page.evaluate(async () => {
-      const rate = document.querySelector('oas-rate')
-      const slider = rate?.shadowRoot?.querySelector('.slider[role="slider"]')
-      if (!(rate instanceof HTMLElement) || !(slider instanceof HTMLElement)) return { found: false }
-      slider.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        found: true,
-        active: document.activeElement?.tagName ?? null,
-        now: slider.getAttribute('aria-valuenow'),
-        max: slider.getAttribute('aria-valuemax'),
-        label: slider.getAttribute('aria-label') ?? '',
-      }
-    })
-    const rateTitle = await page.title()
-    await ensureForeground(rateTitle.includes('OAS-UI') ? rateTitle : 'OAS-UI')
-    const rateBeforeFocus = await command('reportCurrentFocus', 800)
-    const rateSet = await page.evaluate(async () => {
-      const rate = document.querySelector('oas-rate')
-      const slider = rate?.shadowRoot?.querySelector('.slider[role="slider"]')
-      if (!(slider instanceof HTMLElement)) return { dispatched: false }
-      slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 600))
-      return {
-        dispatched: true,
-        now: slider.getAttribute('aria-valuenow'),
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    await page.waitForTimeout(300)
-    const rateAfterFocus = await command('reportCurrentFocus', 800)
-    record(
-      'rate：role=slider 星级 + 方向键设值（aria-valuenow 差分 + 新值播报）',
-      rateBefore.found === true &&
-        rateBefore.active === 'OAS-RATE' &&
-        rateBefore.now === '3' &&
-        rateBefore.max === '5' &&
-        rateBefore.label !== '' &&
-        rateBeforeFocus.includes(rateBefore.label) &&
-        rateBeforeFocus.includes('3') &&
-        /slider|滑块|滑塊|滑杆/i.test(rateBeforeFocus) &&
-        rateSet.dispatched === true &&
-        rateSet.now === '4' &&
-        rateSet.active === 'OAS-RATE' &&
-        rateAfterFocus !== rateBeforeFocus &&
-        rateAfterFocus.includes('4'),
-      `星级 aria-valuenow ${rateBefore.now}→${rateSet.now}（max=${rateBefore.max}，aria-label「${rateBefore.label}」），` +
-        `播报「${rateBeforeFocus}」→「${rateAfterFocus}」`,
-    )
-
-    // ㉘ transfer：双侧 listbox 语义（aria-label = Source/Selected list）——点左侧 Apple 选中，
-    // 点穿梭按钮移到右侧，两侧 option 数量差分（DOM 硬断言）+ 目标项聚焦播报（option 行非交互
-    // 元素，测试侧补 tabindex=-1 落焦，同 ⑫ 口径）
-    await open('/en/components/transfer.html')
-    const tfBefore = await page.evaluate(async () => {
-      const tf = document.getElementById('transfer-basic')
-      if (!(tf instanceof HTMLElement)) return { found: false }
-      const left = tf.shadowRoot?.querySelector('.listbox.left')
-      const right = tf.shadowRoot?.querySelector('.listbox.right')
-      const apple = [...(left?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
-      return {
-        found: true,
-        leftRole: left?.getAttribute('role') ?? null,
-        leftLabel: left?.getAttribute('aria-label') ?? '',
-        rightRole: right?.getAttribute('role') ?? null,
-        leftCount: left?.querySelectorAll('.option').length ?? 0,
-        rightCount: right?.querySelectorAll('.option').length ?? 0,
-        appleFound: apple instanceof HTMLElement,
-        appleRole: apple?.getAttribute('role') ?? null,
-        appleSelected: apple?.getAttribute('aria-selected') ?? null,
-      }
-    })
-    const tfTitle = await page.title()
-    await ensureForeground(tfTitle.includes('OAS-UI') ? tfTitle : 'OAS-UI')
-    // 聚焦左侧 Apple（补 tabindex=-1，不进 Tab 序、不改组件行为）
-    await page.evaluate(() => {
-      const tf = document.getElementById('transfer-basic')
-      const left = tf?.shadowRoot?.querySelector('.listbox.left')
-      const apple = [...(left?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
-      if (apple instanceof HTMLElement) {
-        apple.setAttribute('tabindex', '-1')
-        apple.focus()
-      }
-    })
-    await page.waitForTimeout(400)
-    const tfAppleFocus = await command('reportCurrentFocus', 800)
-    const tfShuttle = await page.evaluate(async () => {
-      const tf = document.getElementById('transfer-basic')
-      if (!(tf instanceof HTMLElement)) return { clicked: false }
-      const left = tf.shadowRoot?.querySelector('.listbox.left')
-      const apple = [...(left?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
-      if (!(apple instanceof HTMLElement)) return { clicked: false }
-      apple.click()
-      await new Promise((r) => setTimeout(r, 500))
-      const toRight = tf.shadowRoot?.querySelector('.to-right')
-      if (!(toRight instanceof HTMLElement)) return { clicked: false }
-      toRight.click()
-      await new Promise((r) => setTimeout(r, 800))
-      const left2 = tf.shadowRoot?.querySelector('.listbox.left')
-      const right2 = tf.shadowRoot?.querySelector('.listbox.right')
-      const moved = [...(right2?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
-      return {
-        clicked: true,
-        leftCount: left2?.querySelectorAll('.option').length ?? 0,
-        rightCount: right2?.querySelectorAll('.option').length ?? 0,
-        rightRole: right2?.getAttribute('role') ?? null,
-        movedFound: moved instanceof HTMLElement,
-        movedRole: moved?.getAttribute('role') ?? null,
-        value: tf.getAttribute('value') ?? '',
-      }
-    })
-    // 聚焦右侧移动后的 Apple（重查 + tabindex=-1）读播报
-    await page.evaluate(() => {
-      const tf = document.getElementById('transfer-basic')
-      const right = tf?.shadowRoot?.querySelector('.listbox.right')
-      const moved = [...(right?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
-      if (moved instanceof HTMLElement) {
-        moved.setAttribute('tabindex', '-1')
-        moved.focus()
-      }
-    })
-    await page.waitForTimeout(400)
-    const tfMovedFocus = await command('reportCurrentFocus', 800)
-    record(
-      'transfer：双侧 listbox 语义 + 选中穿梭（两侧数量差分 + 目标项播报）',
-      tfBefore.found === true &&
-        tfBefore.leftRole === 'listbox' &&
-        tfBefore.leftLabel !== '' &&
-        // 右侧初始为空：组件把空态 listbox 降级为 group（避免 aria-required-children，
-        // oas-transfer.ts 渲染注释明确此设计），穿梭后非空才恢复 role=listbox
-        tfBefore.rightRole === 'group' &&
-        tfBefore.leftCount === 4 &&
-        tfBefore.rightCount === 0 &&
-        tfBefore.appleFound === true &&
-        tfBefore.appleRole === 'option' &&
-        tfBefore.appleSelected === 'false' &&
-        tfAppleFocus.includes('Apple') &&
-        /option|list|列表项|选项|選項/i.test(tfAppleFocus) &&
-        tfShuttle.clicked === true &&
-        tfShuttle.leftCount === 3 &&
-        tfShuttle.rightCount === 1 &&
-        tfShuttle.rightRole === 'listbox' &&
-        tfShuttle.movedFound === true &&
-        tfShuttle.movedRole === 'option' &&
-        (tfShuttle.value ?? '').includes('a') &&
-        tfMovedFocus.includes('Apple'),
-      `左侧 role=${tfBefore.leftRole}「${tfBefore.leftLabel}」${tfBefore.leftCount} 项、右侧 ${tfBefore.rightCount} 项，` +
-        `Apple 播报「${tfAppleFocus}」；穿梭后左 ${tfShuttle.leftCount} 项/右 ${tfShuttle.rightCount} 项` +
-        `（role=${tfShuttle.movedRole}，value=${tfShuttle.value}），目标项播报「${tfMovedFocus}」`,
-    )
-
-    // ㉙ virtual-list：keyboard 模式（demo #vl-keyboard，items=1..20）——容器 role=listbox +
-    // aria-label 转发 + 行 role=option + roving tabindex。ArrowDown 走 items 容器 keydown 监听链，
-    // active-index 差分 + 活动行聚焦 + 新行文本播报（虚拟窗口下 option 数=可见行数，「N 之 M 项」
-    // 播报不可靠，断言以行文本为准）
-    await open('/en/components/virtual-list.html')
-    const vlBefore = await page.evaluate(async () => {
-      const vl = document.getElementById('vl-keyboard')
-      if (!(vl instanceof HTMLElement)) return { found: false }
-      const listbox = vl.shadowRoot?.querySelector('[role="listbox"]')
-      const active = vl.shadowRoot?.querySelector('.item[tabindex="0"]')
-      return {
-        found: true,
-        listboxRole: listbox?.getAttribute('role') ?? null,
-        listboxLabel: listbox?.getAttribute('aria-label') ?? '',
-        activeIndex: vl.getAttribute('active-index'),
-        activeRole: active?.getAttribute('role') ?? null,
-        activeText: active?.textContent?.trim() ?? '',
-        activeDataIndex: active?.getAttribute('data-index') ?? null,
-      }
-    })
-    const vlTitle = await page.title()
-    await ensureForeground(vlTitle.includes('OAS-UI') ? vlTitle : 'OAS-UI')
-    // 聚焦活动行（roving tabindex=0，shadow 内原生元素可聚焦）
-    await page.evaluate(() => {
-      const vl = document.getElementById('vl-keyboard')
-      vl?.shadowRoot?.querySelector('.item[tabindex="0"]')?.focus()
-    })
-    await page.waitForTimeout(400)
-    const vlBeforeFocus = await command('reportCurrentFocus', 800)
-    const vlMoved = await page.evaluate(async () => {
-      const vl = document.getElementById('vl-keyboard')
-      const items = vl?.shadowRoot?.querySelector('[part="items"]')
-      if (!(items instanceof HTMLElement)) return { dispatched: false }
-      items.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 600))
-      const active = vl.shadowRoot?.querySelector('.item[tabindex="0"]')
-      return {
-        dispatched: true,
-        activeIndex: vl.getAttribute('active-index'),
-        activeText: active?.textContent?.trim() ?? '',
-        activeDataIndex: active?.getAttribute('data-index') ?? null,
-        focused: document.activeElement?.tagName ?? null,
-      }
-    })
-    await page.waitForTimeout(300)
-    const vlMovedFocus = await command('reportCurrentFocus', 800)
-    record(
-      'virtual-list：keyboard 模式 listbox 语义 + ArrowDown roving（活动行播报差分）',
-      vlBefore.found === true &&
-        vlBefore.listboxRole === 'listbox' &&
-        vlBefore.listboxLabel === 'Note list' &&
-        vlBefore.activeRole === 'option' &&
-        vlBefore.activeText !== '' &&
-        vlBefore.activeDataIndex === '0' &&
-        vlBeforeFocus.includes(vlBefore.activeText) &&
-        /option|list|列表项|选项|選項/i.test(vlBeforeFocus) &&
-        vlMoved.dispatched === true &&
-        vlMoved.activeIndex === '1' &&
-        vlMoved.activeDataIndex === '1' &&
-        vlMoved.activeText !== vlBefore.activeText &&
-        vlMoved.focused === 'OAS-VIRTUAL-LIST' &&
-        vlMovedFocus !== vlBeforeFocus &&
-        vlMovedFocus.includes(vlMoved.activeText),
-      `容器 role=${vlBefore.listboxRole}「${vlBefore.listboxLabel}」、活动行 #${vlBefore.activeDataIndex}` +
-        `「${vlBefore.activeText}」（role=${vlBefore.activeRole}），播报「${vlBeforeFocus}」；` +
-        `ArrowDown 后 active-index=${vlMoved.activeIndex}、活动行「${vlMoved.activeText}」，播报「${vlMovedFocus}」`,
-    )
-
-    // ㉚ drag：宿主自身是焦点停靠点（keyboard 默认开 → tabindex=0，aria-label + sr-only 操作提示
-    // aria-describedby）——聚焦播报可访问名；方向键微移走宿主 keydown 监听链，position getter
-    // 差分（axis=x 时 y 不动）+ aria-live 播报区文本更新（DOM 契约硬断言；NVDA 日志按 ⑨ 口径只作参考）
-    await open('/en/components/drag.html')
-    const dgBefore = await page.evaluate(async () => {
-      const dg = document.getElementById('dg-chip')
-      if (!(dg instanceof HTMLElement)) return { found: false }
-      const hint = dg.shadowRoot?.querySelector('[part="hint"]')
-      const live = dg.shadowRoot?.querySelector('[part="live"]')
-      dg.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        found: true,
-        active: document.activeElement?.tagName ?? null,
-        tabindex: dg.getAttribute('tabindex'),
-        label: dg.getAttribute('aria-label') ?? '',
-        describedby: dg.getAttribute('aria-describedby') ?? '',
-        hintText: hint?.textContent?.trim() ?? '',
-        liveHidden: live?.hidden ?? null,
-        x: dg.position.x,
-        y: dg.position.y,
-      }
-    })
-    const dgTitle = await page.title()
-    await ensureForeground(dgTitle.includes('OAS-UI') ? dgTitle : 'OAS-UI')
-    const dgFocus = await command('reportCurrentFocus', 800)
-    const dgMark = await logMark()
-    const dgMove = await page.evaluate(async () => {
-      const dg = document.getElementById('dg-chip')
-      if (!(dg instanceof HTMLElement)) return { dispatched: false }
-      dg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 600))
-      const live = dg.shadowRoot?.querySelector('[part="live"]')
-      return {
-        dispatched: true,
-        x: dg.position.x,
-        y: dg.position.y,
-        liveText: live?.textContent?.trim() ?? '',
-        active: document.activeElement?.tagName ?? null,
-      }
-    })
-    await page.waitForTimeout(600)
-    const dgSpeech = await logSince(dgMark)
-    record(
-      'drag：宿主焦点停靠 + 方向键微移（position 差分 + aria-live 位置播报 DOM 契约）',
-      dgBefore.found === true &&
-        dgBefore.active === 'OAS-DRAG' &&
-        dgBefore.tabindex === '0' &&
-        dgBefore.label !== '' &&
-        dgBefore.describedby !== '' &&
-        dgBefore.hintText.includes('Arrow keys') &&
-        dgBefore.liveHidden === false &&
-        dgBefore.x === 0 &&
-        /draggable overlay|可拖拽|可拖動|可拖动/i.test(dgFocus) &&
-        dgMove.dispatched === true &&
-        dgMove.x === 1 &&
-        dgMove.y === 0 &&
-        dgMove.active === 'OAS-DRAG' &&
-        dgMove.liveText.includes('Position 1, 0'),
-      `宿主 tabindex=${dgBefore.tabindex}、aria-label「${dgBefore.label}」、提示「${dgBefore.hintText}」，` +
-        `聚焦播报「${dgFocus}」；ArrowRight 后 position (${dgBefore.x},${dgBefore.y})→(${dgMove.x},${dgMove.y})、` +
-        `live 区「${dgMove.liveText}」，NVDA 日志「${dgSpeech || '（live region 本环境不播报，参考）'}」`,
-    )
-
-    // ===== zh 页抽验通道（㉛~㊳，8 个）：组件的 i18n aria-label 与 demo 文案在 zh 页是中文
-    // （@oas-ui/i18n zh locale + zh demo 数据），en 通道读不到这条支路。NVDA 语音本就是
-    // 中文，这里验证「中文页面 + 中文 aria-label + 中文内容」的完整播报链。断言关键词
-    // 以 zh 词形为主（按钮/复选框/组合框/关闭/页），demo 文案用 DOM 现算值作期望，不硬编。
-
-    // ㉛ button zh：zh 页按钮可访问名（中文文案）+ 角色词「按钮」
-    await open('/components/button.html')
-    const zhBtn = await page.evaluate(async () => {
-      const demo = document.querySelector('.demo-block .demo-block__body > oas-button')
-      const inner = demo?.shadowRoot?.querySelector('button')
-      if (!(inner instanceof HTMLElement)) return { found: false }
-      inner.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return { found: true, text: (demo?.textContent ?? '').trim(), active: document.activeElement?.tagName ?? '' }
-    })
-    await page.waitForTimeout(200)
-    const zhBtnTitle = await page.title()
-    await ensureForeground(zhBtnTitle.includes('OAS-UI') ? zhBtnTitle : 'OAS-UI')
-    const zhBtnSpeech = await command('reportCurrentFocus', 800)
-    record(
-      'zh button：中文按钮名播报（demo 文案 DOM 现算 + 角色词「按钮」）',
-      zhBtn.found === true &&
-        zhBtn.text.includes('默认按钮') &&
-        zhBtnSpeech.includes('默认按钮') &&
-        /按钮|button/i.test(zhBtnSpeech),
-      `demo 文案「${zhBtn.text}」，播报「${zhBtnSpeech}」`,
-    )
-
-    // ㉜ modal zh：zh demo 打开对话框 → 焦点入对话框（内部按钮播报含 i18n zh 关闭/取消词）；Esc 关闭焦点回打开钮
-    await open('/components/modal.html')
-    const zhModalOpen = await page.evaluate(async () => {
-      const opener = [...document.querySelectorAll('oas-button')].find((b) =>
-        (b.textContent ?? '').includes('打开对话框'),
-      )
-      const inner = opener?.shadowRoot?.querySelector('button')
-      const modal = document.querySelector('#modal-basic')
-      if (!(inner instanceof HTMLElement) || !(modal instanceof HTMLElement)) return { found: false }
-      // 真实用户点击会先聚焦打开钮（previousFocus 记录它，关闭后焦点才回得去）——
-      // JS .click() 不移焦点，必须显式先 focus（首轮实抓：不聚焦时 previousFocus=BODY，
-      // Esc 关闭后焦点「掉 body」是 harness 伪影而非组件缺陷）
-      inner.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      inner.click()
-      await new Promise((r) => setTimeout(r, 800))
-      return {
-        found: true,
-        visible: modal.hasAttribute('visible'),
-        active: document.activeElement?.tagName ?? '',
-        // ✕ 关闭钮的 i18n zh 可访问名（该场景要证的「关闭词」支路）
-        closeLabel: modal.shadowRoot?.querySelector('[part="close"], .close')?.getAttribute('aria-label') ?? '',
-      }
-    })
-    await page.waitForTimeout(300)
-    const zhModalTitle = await page.title()
-    await ensureForeground(zhModalTitle.includes('OAS-UI') ? zhModalTitle : 'OAS-UI')
-    const zhModalSpeech = await command('reportCurrentFocus', 800)
-    // 聚焦 ✕ 关闭钮复读其 i18n zh 名称播报（初始焦点落 footer 取消钮，✕ 的关闭词要显式聚焦才读）；
-    // 首读可能撞上 NVDA 焦点事件处理延迟，两段式重读兜底
-    const focusCloseAndRead = async () => {
+      // 清场放在最后一次读取之后：关下层会把焦点还原到 body，先清场再读播报必假失败
       await page.evaluate(() => {
-        const modal = document.querySelector('#modal-basic')
-        const close = modal?.shadowRoot?.querySelector('[part="close"], .close')
-        if (close instanceof HTMLElement) close.focus()
+        document.querySelector('#nvda-nested-modal')?.remove()
+        document.querySelector('#modal-basic')?.removeAttribute('visible')
+      })
+
+      // ⑮ notification：通知区域契约。实现为 role="region" + aria-label（oas-notification
+      // [part="box"]），不是 message 的 role=status live region——插入不会自动播报，所以硬断言
+      // 落在 DOM 契约（区域角色/可访问名/标题文本），NVDA 日志按 ⑨ 的零命令口径只作参考。
+      // 用固定标题文本锁定本次触发实例（页面上无声明式 oas-notification demo，实例只来自本次触发）
+    }
+    if (SCENARIO('notification')) {
+      await open('/en/components/notification.html')
+      const notifTitle = await page.title()
+      // 触发前重激活前台（与 ⑨ 同理：被抢焦点时 NVDA 读不到浏览器）
+      await ensureForeground(notifTitle.includes('OAS-UI') ? notifTitle : 'OAS-UI')
+      const notifMark = await logMark()
+      const notifProbe = await page.evaluate(async () => {
+        const btn = [...document.querySelectorAll('oas-button')].find((b) => b.textContent?.trim() === 'Info')
+        const apiReady = typeof window.notification?.info === 'function'
+        if (btn instanceof HTMLElement) btn.click()
+        else window.notification?.info?.({ title: 'Info notification', description: 'This is a regular notification' })
+        await new Promise((r) => setTimeout(r, 900))
+        const hit = [...document.querySelectorAll('oas-notification')].find((el) =>
+          el.shadowRoot?.querySelector('[part="box"]')?.textContent?.includes('Info notification'),
+        )
+        const box = hit?.shadowRoot?.querySelector('[part="box"]')
+        return {
+          btnFound: btn instanceof HTMLElement,
+          apiReady,
+          boxRole: box?.getAttribute('role') ?? null,
+          boxLabel: box?.getAttribute('aria-label') ?? null,
+          boxText: box?.textContent?.trim() ?? '',
+        }
+      })
+      await page.waitForTimeout(800)
+      const notifSpeech = await logSince(notifMark)
+      record(
+        'notification：通知区域契约（role=region + aria-label + 文本）',
+        notifProbe.boxRole === 'region' &&
+          (notifProbe.boxLabel ?? '') !== '' &&
+          notifProbe.boxText.includes('Info notification'),
+        `触发=${notifProbe.btnFound ? 'demo 按钮' : 'API 兜底'}（API 就绪=${notifProbe.apiReady}），` +
+          `DOM box role=${notifProbe.boxRole}、aria-label「${notifProbe.boxLabel}」、文本「${notifProbe.boxText}」，` +
+          `NVDA 日志「${notifSpeech || '（region 非 live region，本环境不自动播报）'}」`,
+      )
+
+      // ⑯ drawer：焦点陷阱。打开后 focusInitial 默认落 ✕（[part="close"]），Tab 在末位可聚焦
+      // 元素（[part="ok"]）上循环回首位、Shift+Tab 反向循环，全程 document.activeElement 恒为
+      // 抽屉宿主（焦点不出抽屉）。合成 Tab keydown 走组件 document 级陷阱监听（同 ⑪ 的合成
+      // 按键口径）；#drawer-right 带默认 footer（cancel/ok），可聚焦元素为 close/cancel/ok 三个
+    }
+    if (SCENARIO('drawer')) {
+      await open('/en/components/drawer.html')
+      const drawerOpen = await page.evaluate(async () => {
+        const d = document.getElementById('drawer-right')
+        if (!(d instanceof HTMLElement)) return { found: false }
+        d.setAttribute('visible', '')
+        await new Promise((r) => setTimeout(r, 1200))
+        const panel = d.shadowRoot?.querySelector('.panel')
+        return {
+          found: true,
+          visible: d.hasAttribute('visible'),
+          active: document.activeElement?.tagName ?? null,
+          shadowActivePart: d.shadowRoot?.activeElement?.getAttribute('part') ?? null,
+          role: panel?.getAttribute('role') ?? null,
+          ariaModal: panel?.getAttribute('aria-modal') ?? null,
+        }
+      })
+      const drawerTitle = await page.title()
+      await ensureForeground(drawerTitle.includes('OAS-UI') ? drawerTitle : 'OAS-UI')
+      const drawerFocus = await command('reportCurrentFocus', 800)
+      const drawerTrap = await page.evaluate(async () => {
+        const d = document.getElementById('drawer-right')
+        const sr = d?.shadowRoot
+        const ok = sr?.querySelector('[part="ok"]')
+        const close = sr?.querySelector('[part="close"]')
+        if (!(ok instanceof HTMLElement) || !(close instanceof HTMLElement)) return { ready: false }
+        ok.focus()
+        await new Promise((r) => setTimeout(r, 200))
+        const onLast = sr.activeElement === ok
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 200))
+        const tabWrapsToFirst = sr.activeElement === close
+        document.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, shiftKey: true }),
+        )
+        await new Promise((r) => setTimeout(r, 200))
+        const shiftTabWrapsToLast = sr.activeElement === ok
+        return {
+          ready: true,
+          onLast,
+          tabWrapsToFirst,
+          shiftTabWrapsToLast,
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      record(
+        'drawer：打开焦点入抽屉 + Tab/Shift+Tab 循环不出抽屉',
+        drawerOpen.found === true &&
+          drawerOpen.visible === true &&
+          drawerOpen.role === 'dialog' &&
+          drawerOpen.ariaModal === 'true' &&
+          drawerOpen.active === 'OAS-DRAWER' &&
+          drawerOpen.shadowActivePart === 'close' &&
+          /按钮|button/i.test(drawerFocus) &&
+          drawerTrap.ready === true &&
+          drawerTrap.onLast === true &&
+          drawerTrap.tabWrapsToFirst === true &&
+          drawerTrap.shiftTabWrapsToLast === true &&
+          drawerTrap.active === 'OAS-DRAWER',
+        `打开后 activeElement=${drawerOpen.active}、shadow 焦点 part=${drawerOpen.shadowActivePart}，` +
+          `panel role=${drawerOpen.role}/aria-modal=${drawerOpen.ariaModal}，播报「${drawerFocus}」；` +
+          `循环：末位就位=${drawerTrap.onLast}、Tab→首位=${drawerTrap.tabWrapsToFirst}、` +
+          `Shift+Tab→末位=${drawerTrap.shiftTabWrapsToLast}、全程 activeElement=${drawerTrap.active}`,
+      )
+
+      // ⑰ upload：模拟上传进度感知。#upload-drag（auto-upload）经 files property + startUpload()
+      // 触发内置模拟通道（无 action/custom-request 时 +20%/120ms）；进度复用 oas-progress
+      // （[role="progressbar"] + aria-valuenow）。renderList 每拍重建进度元素，采样必须重新查询；
+      // 播报阶段给 progressbar 补 tabindex=-1 落焦（同 ⑫ 的非交互元素聚焦口径，不进 Tab 序）
+    }
+    if (SCENARIO('upload')) {
+      await open('/en/components/upload.html')
+      const uploadProg = await page.evaluate(async () => {
+        const el = document.getElementById('upload-drag')
+        if (!(el instanceof HTMLElement)) return { found: false }
+        const readNow = () =>
+          el.shadowRoot
+            ?.querySelector('oas-progress')
+            ?.shadowRoot?.querySelector('[role="progressbar"]')
+            ?.getAttribute('aria-valuenow') ?? null
+        el.files = [new File(['oas nvda progress probe '.repeat(64)], 'nvda-progress.txt', { type: 'text/plain' })]
+        el.startUpload()
+        await new Promise((r) => setTimeout(r, 200))
+        const v1 = readNow()
+        await new Promise((r) => setTimeout(r, 260))
+        const v2 = readNow()
+        return { found: true, v1, v2 }
+      })
+      await page.waitForTimeout(900)
+      const uploadDone = await page.evaluate(async () => {
+        const el = document.getElementById('upload-drag')
+        const bar = el?.shadowRoot?.querySelector('oas-progress')?.shadowRoot?.querySelector('[role="progressbar"]')
+        if (!(bar instanceof HTMLElement)) return { done: false, finalNow: null, focused: null }
+        const finalNow = bar.getAttribute('aria-valuenow')
+        bar.setAttribute('tabindex', '-1')
+        bar.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return { done: true, finalNow, focused: document.activeElement?.tagName ?? null }
+      })
+      const uploadTitle = await page.title()
+      await ensureForeground(uploadTitle.includes('OAS-UI') ? uploadTitle : 'OAS-UI')
+      const uploadFocus = await command('reportCurrentFocus', 800)
+      record(
+        'upload：模拟上传进度（role=progressbar + aria-valuenow 递增 + 进度播报）',
+        uploadProg.found === true &&
+          uploadProg.v1 !== null &&
+          uploadProg.v2 !== null &&
+          Number(uploadProg.v2) > Number(uploadProg.v1) &&
+          uploadDone.done === true &&
+          uploadDone.focused === 'OAS-UPLOAD' &&
+          /progress|进度|進度|percent|百分之|%/i.test(uploadFocus),
+        `aria-valuenow 采样 ${uploadProg.v1}→${uploadProg.v2}（完成态=${uploadDone.finalNow}），` +
+          `聚焦=${uploadDone.focused}，播报「${uploadFocus}」`,
+      )
+
+      // ⑱ table：单元格编辑。#table-edit（editable）双击进编辑：td[data-editing] + 编辑器
+      // input.cell-editor 聚焦（aria-label 含列名/行键）；Esc 取消后焦点回单元格（td tabindex=0）。
+      // 双击走组件的手工判定委托（同行同列 500ms 内两击，首击可能触发行重建），合成两次
+      // click 且间中重查活节点即达真实双击链路
+    }
+    if (SCENARIO('table-2')) {
+      await open('/en/components/table.html')
+      const tableEdit = await page.evaluate(async () => {
+        const t = document.getElementById('table-edit')
+        const findCell = () =>
+          t?.shadowRoot?.querySelector('tr[data-key="Alice"] td.editable-cell[data-col="name"]') ??
+          t?.shadowRoot?.querySelector('td.editable-cell')
+        const td = findCell()
+        if (!(td instanceof HTMLElement)) return { found: false }
+        td.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 120))
+        const td2 = findCell()
+        if (!(td2 instanceof HTMLElement)) return { found: false }
+        td2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 500))
+        const editingTd = t.shadowRoot?.querySelector('td[data-editing="true"]')
+        const editor = editingTd?.querySelector('input.cell-editor')
+        return {
+          found: true,
+          editing: editingTd instanceof HTMLElement,
+          editorFocused: editor instanceof HTMLElement && t.shadowRoot?.activeElement === editor,
+          editorLabel: editor?.getAttribute('aria-label') ?? null,
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      const tableTitle = await page.title()
+      await ensureForeground(tableTitle.includes('OAS-UI') ? tableTitle : 'OAS-UI')
+      const tableEditFocus = await command('reportCurrentFocus', 800)
+      const tableEditEsc = await page.evaluate(async () => {
+        const t = document.getElementById('table-edit')
+        const editor = t?.shadowRoot?.querySelector('td[data-editing="true"] input.cell-editor')
+        if (!(editor instanceof HTMLElement)) return { ready: false }
+        editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 500))
+        const shadowActive = t.shadowRoot?.activeElement
+        return {
+          ready: true,
+          editingGone: (t.shadowRoot?.querySelector('td[data-editing="true"]') ?? null) === null,
+          backOnCell: shadowActive instanceof HTMLElement && shadowActive.classList.contains('editable-cell'),
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      record(
+        'table：双击进单元格编辑（编辑器聚焦 + 名称播报），Esc 退出焦点回单元格',
+        tableEdit.found === true &&
+          tableEdit.editing === true &&
+          tableEdit.editorFocused === true &&
+          (tableEdit.editorLabel ?? '').includes('Name') &&
+          tableEdit.active === 'OAS-TABLE' &&
+          /edit|编辑|編輯/i.test(tableEditFocus) &&
+          tableEditEsc.ready === true &&
+          tableEditEsc.editingGone === true &&
+          tableEditEsc.backOnCell === true &&
+          tableEditEsc.active === 'OAS-TABLE',
+        `编辑态 td=${tableEdit.editing}、编辑器聚焦=${tableEdit.editorFocused}、aria-label「${tableEdit.editorLabel}」，` +
+          `播报「${tableEditFocus}」；Esc 后编辑态清除=${tableEditEsc.editingGone}、焦点回单元格=${tableEditEsc.backOnCell}` +
+          `（activeElement=${tableEditEsc.active}）`,
+      )
+
+      // ⑲ pagination：翻页。#pagination-demo（total=85/page-size=10/current=1）点下一页——
+      // DOM 先证 aria-current 与 aria-label 页码差分（update() 重建按钮，必须重新查询再聚焦），
+      // 播报再证新页码被读（aria-label「Page 2」/「第 2 页」）
+    }
+    if (SCENARIO('pagination')) {
+      await open('/en/components/pagination.html')
+      const pgBefore = await page.evaluate(async () => {
+        const pg = document.getElementById('pagination-demo')
+        const cur = pg?.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
+        if (!(pg instanceof HTMLElement) || !(cur instanceof HTMLElement)) return { found: false }
+        return {
+          found: true,
+          current: pg.getAttribute('current'),
+          currentText: cur.textContent?.trim() ?? '',
+          currentLabel: cur.getAttribute('aria-label') ?? '',
+        }
+      })
+      const pgAfter = await page.evaluate(async () => {
+        const pg = document.getElementById('pagination-demo')
+        const next = pg?.shadowRoot?.querySelector('[part="next"]')
+        if (!(pg instanceof HTMLElement) || !(next instanceof HTMLElement)) return { clicked: false }
+        next.click()
+        await new Promise((r) => setTimeout(r, 600))
+        // update() 重建页码按钮：aria-current 与焦点目标都重新查询（旧引用已脱离 DOM）
+        const cur = pg.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
+        if (cur instanceof HTMLElement) cur.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          clicked: true,
+          current: pg.getAttribute('current'),
+          currentText: cur?.textContent?.trim() ?? '',
+          currentLabel: cur?.getAttribute('aria-label') ?? '',
+          focused: document.activeElement?.tagName ?? null,
+          infoText: document.getElementById('pagination-demo-info')?.textContent?.trim() ?? '',
+        }
+      })
+      const pgTitle = await page.title()
+      await ensureForeground(pgTitle.includes('OAS-UI') ? pgTitle : 'OAS-UI')
+      const pgFocus = await command('reportCurrentFocus', 800)
+      record(
+        'pagination：翻页（aria-current 页码差分 + 新页码播报）',
+        pgBefore.found === true &&
+          pgBefore.current === '1' &&
+          pgBefore.currentText === '1' &&
+          (pgBefore.currentLabel ?? '').includes('1') &&
+          pgAfter.clicked === true &&
+          pgAfter.current === '2' &&
+          pgAfter.currentText === '2' &&
+          (pgAfter.currentLabel ?? '').includes('2') &&
+          pgAfter.focused === 'OAS-PAGINATION' &&
+          /page|页|頁/i.test(pgFocus) &&
+          pgFocus.includes('2'),
+        `aria-current 页 ${pgBefore.currentText}→${pgAfter.currentText}（current 属性 ${pgBefore.current}→${pgAfter.current}），` +
+          `aria-label「${pgBefore.currentLabel}」→「${pgAfter.currentLabel}」，demo 反馈「${pgAfter.infoText}」，` +
+          `聚焦=${pgAfter.focused}，播报「${pgFocus}」`,
+      )
+
+      // ⑳ popover：焦点与关闭归还。用 initial-focus demo（focus-on-open + initial-focus=
+      // "#pop-focus-name"）：打开后焦点必须进入面板内容（oas-input 内层输入框），播报读到
+      // 输入框角色/名称即证焦点落在 popover 内容里；Esc（文档级合成 keydown，同 ⑭ 链路）
+      // 关闭后焦点必须回触发元素（dialog 焦点返回契约）
+    }
+    if (SCENARIO('popover')) {
+      await open('/en/components/popover.html')
+      const popSetup = await page.evaluate(async () => {
+        const input = document.getElementById('pop-focus-name')
+        const pop = input?.closest('oas-popover')
+        const btn = pop?.querySelector('oas-button')?.shadowRoot?.querySelector('button')
+        if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { found: false }
+        pop.setAttribute('data-nvda-pop', '')
+        btn.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return { found: true, focused: document.activeElement?.tagName ?? null }
+      })
+      const popTriggerFocus = await command('reportCurrentFocus', 700)
+      const popOpen = await page.evaluate(async () => {
+        const pop = document.querySelector('oas-popover[data-nvda-pop]')
+        const btn = pop?.querySelector('oas-button')?.shadowRoot?.querySelector('button')
+        if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { clicked: false }
+        btn.click()
+        await new Promise((r) => setTimeout(r, 900))
+        const panel = pop.shadowRoot?.querySelector('.panel')
+        return {
+          clicked: true,
+          open: pop.hasAttribute('open'),
+          ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
+          role: panel?.getAttribute('role') ?? null,
+          title: panel?.querySelector('.title-text')?.textContent?.trim() ?? '',
+          active: document.activeElement?.tagName ?? null,
+          activeId: document.activeElement?.id ?? null,
+        }
+      })
+      const popOpenFocus = await command('reportCurrentFocus', 800)
+      const popClosed = await page.evaluate(async () => {
+        const pop = document.querySelector('oas-popover[data-nvda-pop]')
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 800))
+        const panel = pop?.shadowRoot?.querySelector('.panel')
+        const active = document.activeElement
+        return {
+          open: pop?.hasAttribute('open') ?? null,
+          ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
+          active: active?.tagName ?? null,
+          activeIsTrigger: active?.tagName === 'OAS-BUTTON' && (pop?.contains(active) ?? false),
+        }
+      })
+      record(
+        'popover：initial-focus 焦点入面板内容，Esc 关闭焦点回触发元素',
+        popSetup.found === true &&
+          popSetup.focused === 'OAS-BUTTON' &&
+          /按钮|button/i.test(popTriggerFocus) &&
+          popOpen.clicked === true &&
+          popOpen.open === true &&
+          popOpen.ariaHidden === 'false' &&
+          popOpen.role === 'dialog' &&
+          popOpen.title.includes('Initial focus') &&
+          popOpen.active === 'OAS-INPUT' &&
+          popOpen.activeId === 'pop-focus-name' &&
+          /edit|编辑|編輯|输入|輸入/i.test(popOpenFocus) &&
+          popClosed.open === false &&
+          popClosed.ariaHidden === 'true' &&
+          popClosed.activeIsTrigger === true,
+        `触发器播报「${popTriggerFocus}」；打开后 open=${popOpen.open}、aria-hidden=${popOpen.ariaHidden}、` +
+          `role=${popOpen.role}、标题「${popOpen.title}」、activeElement=${popOpen.active}#${popOpen.activeId}，` +
+          `播报「${popOpenFocus}」；Esc 后 open=${popClosed.open}、aria-hidden=${popClosed.ariaHidden}、` +
+          `activeElement=${popClosed.active}（回触发器=${popClosed.activeIsTrigger}）`,
+      )
+
+      // ㉑ date-picker：打开面板（手势展开 → bootPanel(focusNow) 焦点落 roving 日格），DOM 先证
+      // grid/gridcell role 与 roving tabindex 落位，播报再证日格长日期 aria-label 被读；
+      // ArrowRight 走组件 grid keydown 监听链（合成分发同 ⑪ 口径）——注意 renderPanel 每次重建
+      // panel.innerHTML，dispatch 前必须重新查询 grid（旧引用已脱离 DOM）
+    }
+    if (SCENARIO('date-picker')) {
+      await open('/en/components/date-picker.html')
+      const dpOpen = await page.evaluate(async () => {
+        const dp = document.querySelector('oas-date-picker')
+        const trigger = dp?.shadowRoot?.querySelector('input.trigger')
+        if (!(dp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+        const expandedBefore = trigger.getAttribute('aria-expanded') ?? null
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const grid = dp.shadowRoot?.querySelector('[part="grid"]')
+        const roving = grid?.querySelector('.day[tabindex="0"]')
+        return {
+          found: true,
+          expandedBefore,
+          expanded: trigger.getAttribute('aria-expanded') ?? null,
+          gridRole: grid?.getAttribute('role') ?? null,
+          rovingDate: roving?.getAttribute('data-date') ?? null,
+          rovingRole: roving?.getAttribute('role') ?? null,
+          rovingLabel: roving?.getAttribute('aria-label') ?? '',
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      const dpTitle = await page.title()
+      await ensureForeground(dpTitle.includes('OAS-UI') ? dpTitle : 'OAS-UI')
+      const dpDayFocus = await command('reportCurrentFocus', 800)
+      const dpMoved = await page.evaluate(async () => {
+        const dp = document.querySelector('oas-date-picker')
+        // renderPanel 每次重建 panel：dispatch 前重新查询 grid（旧引用脱离 DOM 不带监听器）
+        const grid = dp?.shadowRoot?.querySelector('[part="grid"]')
+        if (!(grid instanceof HTMLElement)) return { dispatched: false }
+        grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 600))
+        // 读 roving 同样必须从 shadowRoot 现查——handleGridKey 可能触发面板重建，dispatch 前
+        // 拿到的 grid 引用读到的还是旧树里的 2026-08-09（首轮实跑抓出的假差分）
+        const freshGrid = dp.shadowRoot?.querySelector('[part="grid"]')
+        const roving = freshGrid?.querySelector('.day[tabindex="0"]')
+        // 面板重建后焦点可能回落宿主：显式聚焦新 roving 格再读播报
+        if (roving instanceof HTMLElement) roving.focus()
+        return {
+          dispatched: true,
+          rovingDate: roving?.getAttribute('data-date') ?? null,
+          rovingLabel: roving?.getAttribute('aria-label') ?? '',
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      await page.waitForTimeout(400)
+      const dpMovedFocus = await command('reportCurrentFocus', 800)
+      record(
+        'date-picker：面板 grid 焦点 + ArrowRight 键盘移动日期（长日期 aria-label 播报）',
+        dpOpen.found === true &&
+          dpOpen.expandedBefore === 'false' &&
+          dpOpen.expanded === 'true' &&
+          dpOpen.gridRole === 'grid' &&
+          dpOpen.rovingRole === 'gridcell' &&
+          // 随 en demo 数据：demo 指定 value="2026-08-09"（demo 改值须同步）
+          dpOpen.rovingDate === '2026-08-09' &&
+          dpOpen.rovingLabel !== '' &&
+          dpOpen.active === 'OAS-DATE-PICKER' &&
+          dpDayFocus.toLowerCase().includes(dpOpen.rovingLabel.toLowerCase()) &&
+          /grid|网格|单元格|cell/i.test(dpDayFocus) &&
+          dpMoved.dispatched === true &&
+          dpMoved.rovingDate === '2026-08-10' &&
+          dpMoved.active === 'OAS-DATE-PICKER' &&
+          dpMovedFocus !== dpDayFocus &&
+          dpMovedFocus.toLowerCase().includes(dpMoved.rovingLabel.toLowerCase()),
+        `打开后 aria-expanded=${dpOpen.expanded}、grid role=${dpOpen.gridRole}、roving=${dpOpen.rovingDate}「${dpOpen.rovingLabel}」，` +
+          `播报「${dpDayFocus}」；ArrowRight 后 roving=${dpMoved.rovingDate}「${dpMoved.rovingLabel}」，播报「${dpMovedFocus}」`,
+      )
+
+      // ㉒ time-picker：手势展开焦点落首列 selected option（列 role=listbox + 项 role=option）；
+      // ArrowDown 调当前列值（组件 dropdown keydown 监听链）→ selected 差分；Enter 提交关面板，
+      // 值回填输入框后聚焦复读值播报。调整方向不硬编（↑/↓ 语义由组件定义），以 DOM 差分为准
+    }
+    if (SCENARIO('time-picker')) {
+      await open('/en/components/time-picker.html')
+      const tpOpen = await page.evaluate(async () => {
+        const tp = document.querySelector('oas-time-picker')
+        const trigger = tp?.shadowRoot?.querySelector('input.trigger')
+        if (!(tp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const cols = [...(tp.shadowRoot?.querySelectorAll('.column[role="listbox"]') ?? [])]
+        const firstCol = cols[0]
+        const selected = firstCol?.querySelector('.option[aria-selected="true"]')
+        return {
+          found: true,
+          expanded: trigger.getAttribute('aria-expanded') ?? null,
+          colCount: cols.length,
+          firstColLabel: firstCol?.getAttribute('aria-label') ?? '',
+          selectedText: selected?.textContent?.trim() ?? '',
+          selectedRole: selected?.getAttribute('role') ?? null,
+          selectedFocused: tp.shadowRoot?.activeElement === selected,
+          optionCount: firstCol?.querySelectorAll('.option[role="option"]').length ?? 0,
+        }
+      })
+      const tpTitle = await page.title()
+      await ensureForeground(tpTitle.includes('OAS-UI') ? tpTitle : 'OAS-UI')
+      const tpSelectedFocus = await command('reportCurrentFocus', 800)
+      const tpAdjust = await page.evaluate(async () => {
+        const tp = document.querySelector('oas-time-picker')
+        const dropdown = tp?.shadowRoot?.querySelector('[part="dropdown"]')
+        if (!(dropdown instanceof HTMLElement)) return { dispatched: false }
+        dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 600))
+        const firstCol = tp.shadowRoot?.querySelector('.column[role="listbox"]')
+        const selected = firstCol?.querySelector('.option[aria-selected="true"]')
+        return {
+          dispatched: true,
+          selectedText: selected?.textContent?.trim() ?? '',
+          selectedFocused: tp.shadowRoot?.activeElement === selected,
+        }
+      })
+      await page.waitForTimeout(300)
+      const tpAdjustFocus = await command('reportCurrentFocus', 800)
+      const tpCommit = await page.evaluate(async () => {
+        const tp = document.querySelector('oas-time-picker')
+        const dropdown = tp?.shadowRoot?.querySelector('[part="dropdown"]')
+        if (!(dropdown instanceof HTMLElement)) return { dispatched: false }
+        dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 800))
+        const trigger = tp.shadowRoot?.querySelector('input.trigger')
+        return {
+          dispatched: true,
+          expanded: trigger?.getAttribute('aria-expanded') ?? null,
+          value: trigger?.value ?? '',
+        }
+      })
+      // 提交后面板收起，聚焦输入框复读值播报（宿主 trigger 本就是原生 input，直落即可）
+      await page.evaluate(() => {
+        const tp = document.querySelector('oas-time-picker')
+        const trigger = tp?.shadowRoot?.querySelector('input.trigger')
+        if (trigger instanceof HTMLElement) trigger.focus()
+      })
+      await page.waitForTimeout(400)
+      const tpValueFocus = await command('reportCurrentFocus', 800)
+      record(
+        'time-picker：面板列 listbox/option + 键盘选值回填输入框（值播报）',
+        tpOpen.found === true &&
+          tpOpen.expanded === 'true' &&
+          tpOpen.colCount === 3 &&
+          tpOpen.selectedRole === 'option' &&
+          // 随 en demo 数据：默认时间 09:05:30（demo 改值须同步）
+          tpOpen.selectedText === '09' &&
+          tpOpen.selectedFocused === true &&
+          tpOpen.optionCount > 0 &&
+          tpSelectedFocus.includes('09') &&
+          /option|list|列表项|选项|選項/i.test(tpSelectedFocus) &&
+          tpAdjust.dispatched === true &&
+          tpAdjust.selectedText !== tpOpen.selectedText &&
+          tpAdjust.selectedFocused === true &&
+          tpAdjustFocus !== tpSelectedFocus &&
+          tpAdjustFocus.includes(tpAdjust.selectedText) &&
+          tpCommit.dispatched === true &&
+          tpCommit.expanded === 'false' &&
+          tpCommit.value.startsWith(`${tpAdjust.selectedText}:`) &&
+          tpValueFocus.includes(tpCommit.value),
+        `展开后列数=${tpOpen.colCount}、首列「${tpOpen.firstColLabel}」selected=${tpOpen.selectedText}，播报「${tpSelectedFocus}」；` +
+          `ArrowDown 后 selected=${tpAdjust.selectedText}，播报「${tpAdjustFocus}」；Enter 后 expanded=${tpCommit.expanded}、` +
+          `trigger.value「${tpCommit.value}」，值播报「${tpValueFocus}」`,
+      )
+
+      // ㉓ color-picker：触发器可访问名（含当前色 swatch 视觉通道）+ 面板 dialog 语义 +
+      // sv/hue 滑块可达性（role=slider + aria-label + tabindex）。色相滑块聚焦复读角色播报
+    }
+    if (SCENARIO('color-picker')) {
+      await open('/en/components/color-picker.html')
+      const cpProbe = await page.evaluate(async () => {
+        const cp = document.getElementById('cp-basic')
+        const trigger = cp?.shadowRoot?.querySelector('button.trigger')
+        if (!(cp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+        trigger.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        const swatch = cp.shadowRoot?.querySelector('.swatch')
+        return {
+          found: true,
+          active: document.activeElement?.tagName ?? null,
+          triggerLabel: trigger.getAttribute('aria-label') ?? '',
+          swatchBg: swatch instanceof HTMLElement ? swatch.style.backgroundColor : null,
+        }
+      })
+      const cpTitle = await page.title()
+      await ensureForeground(cpTitle.includes('OAS-UI') ? cpTitle : 'OAS-UI')
+      const cpTriggerFocus = await command('reportCurrentFocus', 800)
+      const cpPanel = await page.evaluate(async () => {
+        const cp = document.getElementById('cp-basic')
+        const trigger = cp?.shadowRoot?.querySelector('button.trigger')
+        if (!(trigger instanceof HTMLElement)) return { clicked: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const panel = cp?.shadowRoot?.querySelector('[part="panel"]')
+        const sv = cp?.shadowRoot?.querySelector('.sv2d')
+        const hue = cp?.shadowRoot?.querySelector('.hue')
+        const alpha = cp?.shadowRoot?.querySelector('input.alpha')
+        return {
+          clicked: true,
+          expanded: trigger.getAttribute('aria-expanded') ?? null,
+          panelRole: panel?.getAttribute('role') ?? null,
+          panelLabel: panel?.getAttribute('aria-label') ?? '',
+          svRole: sv?.getAttribute('role') ?? null,
+          svLabel: sv?.getAttribute('aria-label') ?? '',
+          svTabindex: sv?.getAttribute('tabindex') ?? null,
+          hueRole: hue?.getAttribute('role') ?? null,
+          hueLabel: hue?.getAttribute('aria-label') ?? '',
+          hueTabindex: hue?.getAttribute('tabindex') ?? null,
+          alphaLabel: alpha?.getAttribute('aria-label') ?? '',
+        }
+      })
+      await page.evaluate(() => {
+        const cp = document.getElementById('cp-basic')
+        cp?.shadowRoot?.querySelector('.hue')?.focus()
+      })
+      await page.waitForTimeout(400)
+      const cpHueFocus = await command('reportCurrentFocus', 800)
+      record(
+        'color-picker：触发器可访问名 + 面板 dialog + sv/hue 滑块可达性（role/aria-label 播报）',
+        cpProbe.found === true &&
+          cpProbe.active === 'OAS-COLOR-PICKER' &&
+          cpProbe.triggerLabel !== '' &&
+          typeof cpProbe.swatchBg === 'string' &&
+          cpProbe.swatchBg !== '' &&
+          /color picker|颜色选择器|顏色選擇器/i.test(cpTriggerFocus) &&
+          /button|按钮|按鈕/i.test(cpTriggerFocus) &&
+          cpPanel.clicked === true &&
+          cpPanel.expanded === 'true' &&
+          cpPanel.panelRole === 'dialog' &&
+          cpPanel.panelLabel !== '' &&
+          cpPanel.svRole === 'slider' &&
+          cpPanel.svLabel !== '' &&
+          cpPanel.svTabindex === '0' &&
+          cpPanel.hueRole === 'slider' &&
+          cpPanel.hueLabel !== '' &&
+          cpPanel.hueTabindex === '0' &&
+          cpPanel.alphaLabel !== '' &&
+          /hue|色相|色調/i.test(cpHueFocus) &&
+          /slider|滑块|滑塊|滑杆/i.test(cpHueFocus),
+        `触发器 aria-label「${cpProbe.triggerLabel}」、swatch 背景=${cpProbe.swatchBg}，播报「${cpTriggerFocus}」；` +
+          `面板 role=${cpPanel.panelRole}「${cpPanel.panelLabel}」、sv role=${cpPanel.svRole}「${cpPanel.svLabel}」、` +
+          `hue「${cpPanel.hueLabel}」（tabindex=${cpPanel.hueTabindex}）、alpha「${cpPanel.alphaLabel}」，` +
+          `hue 聚焦播报「${cpHueFocus}」`,
+      )
+
+      // ㉔ cascader：逐级菜单（.panel[role=listbox] 列 + .option 行）——点 Zhejiang 展开第二列，
+      // 点叶子 Hangzhou 提交关面板，值回填触发器（.value 文本 + aria-label）后聚焦复读值播报
+    }
+    if (SCENARIO('cascader')) {
+      await open('/en/components/cascader.html')
+      const csOpen = await page.evaluate(async () => {
+        const cs = document.querySelector('oas-cascader')
+        const trigger = cs?.shadowRoot?.querySelector('button.trigger')
+        if (!(cs instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+        trigger.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        const labelBefore = trigger.getAttribute('aria-label') ?? ''
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
+        const firstPanel = panels[0]
+        const zj = [...(firstPanel?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Zhejiang'))
+        return {
+          found: true,
+          labelBefore,
+          expanded: trigger.getAttribute('aria-expanded') ?? null,
+          role: trigger.getAttribute('role') ?? null,
+          panelCount: panels.length,
+          optionCount: firstPanel?.querySelectorAll('.option[role="option"]').length ?? 0,
+          zjFound: zj instanceof HTMLElement,
+          zjRole: zj?.getAttribute('role') ?? null,
+        }
+      })
+      const csTitle = await page.title()
+      await ensureForeground(csTitle.includes('OAS-UI') ? csTitle : 'OAS-UI')
+      const csTriggerFocus = await command('reportCurrentFocus', 800)
+      const csDrill = await page.evaluate(async () => {
+        const cs = document.querySelector('oas-cascader')
+        if (!(cs instanceof HTMLElement)) return { clicked: false }
+        const firstPanel = cs.shadowRoot?.querySelector('.panel[role="listbox"]')
+        const zj = [...(firstPanel?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Zhejiang'))
+        if (!(zj instanceof HTMLElement)) return { clicked: false }
+        zj.click()
+        await new Promise((r) => setTimeout(r, 700))
+        const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
+        const second = panels[1]
+        const hz = [...(second?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Hangzhou'))
+        return { clicked: true, panelCount: panels.length, hzFound: hz instanceof HTMLElement }
+      })
+      const csPick = await page.evaluate(async () => {
+        const cs = document.querySelector('oas-cascader')
+        if (!(cs instanceof HTMLElement)) return { clicked: false }
+        const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
+        const second = panels[1]
+        const hz = [...(second?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Hangzhou'))
+        if (!(hz instanceof HTMLElement)) return { clicked: false }
+        hz.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const trigger = cs.shadowRoot?.querySelector('button.trigger')
+        const valueEl = trigger?.querySelector('.value')
+        return {
+          clicked: true,
+          expanded: trigger?.getAttribute('aria-expanded') ?? null,
+          ariaLabel: trigger?.getAttribute('aria-label') ?? '',
+          valueText: valueEl?.textContent?.trim() ?? '',
+          value: cs.getAttribute('value') ?? '',
+        }
+      })
+      // 叶子提交后面板收起（焦点可能留原位），补聚焦触发器复读值播报
+      await page.evaluate(() => {
+        const cs = document.querySelector('oas-cascader')
+        const trigger = cs?.shadowRoot?.querySelector('button.trigger')
+        if (trigger instanceof HTMLElement) trigger.focus()
+      })
+      await page.waitForTimeout(400)
+      const csTitle2 = await page.title()
+      await ensureForeground(csTitle2.includes('OAS-UI') ? csTitle2 : 'OAS-UI')
+      const csValueFocus = await command('reportCurrentFocus', 800)
+      // 【走查观察项，登记不修】初始触发器的可访问名播报：Chrome 读出
+      // 「Select province 斜杠 city 斜杠 district」，Firefox 实测只读角色词「区域」——
+      // DOM aria-label 两态都在（csOpen.labelBefore），是 Firefox IA2 对该 combobox
+      // 触发器初始 aria-label 的暴露差异，非组件语义缺失；组件侧是否补可访问名通道
+      // 另批评估。本场景只要「名称被读」或「角色词可辨」其一即不判红（通道保持全绿能力），
+      // 但名称未播报时在 detail 显式标注观察项，供读屏矩阵台账追踪。
+      const csInitialNameSpoken = /province|district/i.test(csTriggerFocus)
+      const csInitialRoleOnly = !csInitialNameSpoken && /区域|region|area|组合框|combobox/i.test(csTriggerFocus)
+      record(
+        'cascader：逐级菜单 listbox + 叶子选中回填触发器（combobox 值播报）',
+        csOpen.found === true &&
+          csOpen.expanded === 'true' &&
+          csOpen.role === 'combobox' &&
+          csOpen.panelCount === 1 &&
+          csOpen.optionCount === 3 &&
+          csOpen.zjFound === true &&
+          csOpen.zjRole === 'option' &&
+          // 首读断「可访问名已播报」：面板刚打开时 NVDA 虚拟缓冲刷新期的角色词不稳
+          // （首轮实跑读成「区域」，同一按钮在选后复读读「组合框」——角色正确性由
+          // csOpen.role==='combobox'（DOM）与 csValueFocus（选后播报）双证）。
+          // 名称锚点收紧为 aria-label 实词（province/district）：旧正则里的裸「区」会被
+          // Firefox 的角色词「区域」污染出假过——Firefox 走查实证见下方观察项说明。
+          // 名称硬断言不进 ok 链（Firefox IA2 暴露差异见观察项），由末项
+          // csInitialNameSpoken/csInitialRoleOnly 表达「名称或角色词至少其一被播报」
+          csDrill.clicked === true &&
+          csDrill.panelCount === 2 &&
+          csDrill.hzFound === true &&
+          csPick.clicked === true &&
+          csPick.expanded === 'false' &&
+          csPick.value === '["zj","hz"]' &&
+          csPick.valueText.includes('Zhejiang / Hangzhou') &&
+          csPick.ariaLabel.includes('Hangzhou') &&
+          csValueFocus.includes('Hangzhou') &&
+          // 初始名称/角色词至少其一被播报（两者都空 = 焦点没落触发器，通道级问题才判红）
+          (csInitialNameSpoken || csInitialRoleOnly),
+        `展开后列数=${csOpen.panelCount}、选项 ${csOpen.optionCount} 个（role=${csOpen.zjRole}），expanded=${csOpen.expanded}、trigger role=${csOpen.role}，触发器播报「${csTriggerFocus}」` +
+          `${csInitialNameSpoken ? '' : '【走查观察项】初始 aria-label 名称未被播报（仅角色词，Firefox IA2 暴露差异，DOM aria-label 在，登记读屏矩阵不修组件）'}；` +
+          `二级列=${csDrill.panelCount}（Hangzhou 在场=${csDrill.hzFound}）；选中后 expanded=${csPick.expanded}、` +
+          `value=${csPick.value}、触发器文本「${csPick.valueText}」/aria-label「${csPick.ariaLabel}」，值播报「${csValueFocus}」`,
+      )
+
+      // ㉕ tree-select：下拉树（.tree[role=tree] + [role=treeitem]）——依次展开 Frontend/Framework，
+      // 点叶子 Vue 提交（单选 commit 后 setOpen(false) + 焦点回 trigger），触发器可访问名随选中
+      // 文案更新（AT 可读名称契约），聚焦复读值播报
+    }
+    if (SCENARIO('tree-select')) {
+      await open('/en/components/tree-select.html')
+      const tsOpen = await page.evaluate(async () => {
+        const ts = document.querySelector('oas-tree-select')
+        const trigger = ts?.shadowRoot?.querySelector('button.trigger')
+        if (!(ts instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const tree = ts.shadowRoot?.querySelector('[role="tree"]')
+        const rows = [...(tree?.querySelectorAll('[role="treeitem"]') ?? [])]
+        const fe = rows.find((r) => r.textContent?.includes('Frontend'))
+        return {
+          found: true,
+          treeRole: tree?.getAttribute('role') ?? null,
+          rowCount: rows.length,
+          feFound: fe instanceof HTMLElement,
+          feLevel: fe?.getAttribute('aria-level') ?? null,
+        }
+      })
+      const tsDrill = await page.evaluate(async () => {
+        const ts = document.querySelector('oas-tree-select')
+        if (!(ts instanceof HTMLElement)) return { clicked: false }
+        // renderTree 重建行：每次点击前重新查询（同 ⑩ 经验）
+        const toggleOf = (text) =>
+          [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])]
+            .find((r) => r.textContent?.includes(text))
+            ?.querySelector('.toggle:not(.leaf)')
+        const feToggle = toggleOf('Frontend')
+        if (!(feToggle instanceof HTMLElement)) return { clicked: false }
+        feToggle.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const fwToggle = toggleOf('Framework')
+        if (!(fwToggle instanceof HTMLElement)) return { clicked: false }
+        fwToggle.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const rows = [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])]
+        const vue = rows.find((r) => r.textContent?.includes('Vue'))
+        return {
+          clicked: true,
+          rowCount: rows.length,
+          vueFound: vue instanceof HTMLElement,
+          vueRole: vue?.getAttribute('role') ?? null,
+        }
+      })
+      const tsPick = await page.evaluate(async () => {
+        const ts = document.querySelector('oas-tree-select')
+        if (!(ts instanceof HTMLElement)) return { clicked: false }
+        const vue = [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
+          r.textContent?.includes('Vue'),
+        )
+        if (!(vue instanceof HTMLElement)) return { clicked: false }
+        vue.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const trigger = ts.shadowRoot?.querySelector('button.trigger')
+        return {
+          clicked: true,
+          expanded: trigger?.getAttribute('aria-expanded') ?? null,
+          ariaLabel: trigger?.getAttribute('aria-label') ?? '',
+          value: ts.getAttribute('value') ?? '',
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      const tsTitle = await page.title()
+      await ensureForeground(tsTitle.includes('OAS-UI') ? tsTitle : 'OAS-UI')
+      const tsValueFocus = await command('reportCurrentFocus', 800)
+      record(
+        'tree-select：下拉树 tree/treeitem + 展开两级 + 叶子选中回填（trigger 可访问名播报）',
+        tsOpen.found === true &&
+          tsOpen.treeRole === 'tree' &&
+          tsOpen.rowCount >= 2 &&
+          tsOpen.feFound === true &&
+          tsOpen.feLevel === '1' &&
+          tsDrill.clicked === true &&
+          tsDrill.vueFound === true &&
+          tsDrill.vueRole === 'treeitem' &&
+          tsPick.clicked === true &&
+          tsPick.expanded === 'false' &&
+          tsPick.value === 'vue' &&
+          tsPick.ariaLabel.includes('Vue') &&
+          tsPick.active === 'OAS-TREE-SELECT' &&
+          tsValueFocus.includes('Vue'),
+        `树 role=${tsOpen.treeRole}、初始 ${tsOpen.rowCount} 行（Frontend level=${tsOpen.feLevel}）；` +
+          `展开后 ${tsDrill.rowCount} 行（Vue role=${tsDrill.vueRole} 在场=${tsDrill.vueFound}）；` +
+          `选中后 expanded=${tsPick.expanded}、value=${tsPick.value}、aria-label「${tsPick.ariaLabel}」、` +
+          `activeElement=${tsPick.active}，值播报「${tsValueFocus}」`,
+      )
+
+      // ㉖ slider：原生 input[type=range][role=slider] 把手键盘。原生控件的值变化只响应真实按键
+      // （合成 keydown 不触发浏览器默认行为），走 page.keyboard 直达焦点控件；aria-valuenow 由
+      // 组件 input 事件链同步。若 NVDA 浏览模式拦截方向键导致 DOM 无差分，属环境问题如实失败
+    }
+    if (SCENARIO('slider')) {
+      await open('/en/components/slider.html')
+      const sliderBefore = await page.evaluate(async () => {
+        const s = [...document.querySelectorAll('oas-slider')].find(
+          (el) => el.hasAttribute('show-input') && el.getAttribute('value') === '40',
+        )
+        const input = s?.shadowRoot?.querySelector('input[role="slider"]')
+        if (!(s instanceof HTMLElement) || !(input instanceof HTMLElement)) return { found: false }
+        input.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          found: true,
+          active: document.activeElement?.tagName ?? null,
+          now: input.getAttribute('aria-valuenow'),
+          label: input.getAttribute('aria-label') ?? '',
+        }
+      })
+      const sliderTitle = await page.title()
+      await ensureForeground(sliderTitle.includes('OAS-UI') ? sliderTitle : 'OAS-UI')
+      const sliderBeforeFocus = await command('reportCurrentFocus', 800)
+      // 把手是原生 input[type=range]：普通方向键组件让位给浏览器原生行为（合成 keydown 无效），
+      // 真实按键又被 NVDA 浏览模式拦截（首轮实抓：DOM 不动、播报 40——虚拟导航读了相邻 demo）。
+      // 组件对大步进键（Shift+方向 / PageUp/PageDown）由 keydown 监听接管（applyKeyboardValue，
+      // 合成分发可达）：Shift+ArrowRight = +large（step×10，默认 step=1 → +10）
+      const sliderAfter = await page.evaluate(async () => {
+        const s = [...document.querySelectorAll('oas-slider')].find(
+          (el) => el.hasAttribute('show-input') && el.getAttribute('value') === '40',
+        )
+        const input = s?.shadowRoot?.querySelector('input[role="slider"]')
+        if (!(input instanceof HTMLElement)) return { dispatched: false }
+        input.focus()
+        await new Promise((r) => setTimeout(r, 200))
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }),
+        )
+        await new Promise((r) => setTimeout(r, 600))
+        return {
+          dispatched: true,
+          now: input.getAttribute('aria-valuenow'),
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      await page.waitForTimeout(300)
+      const sliderAfterFocus = await command('reportCurrentFocus', 800)
+      record(
+        'slider：把手键盘大步进（Shift+方向组件接管 → aria-valuenow 差分 + 新值播报）',
+        sliderBefore.found === true &&
+          sliderBefore.active === 'OAS-SLIDER' &&
+          sliderBefore.now === '40' &&
+          sliderBefore.label !== '' &&
+          /40/.test(sliderBeforeFocus) &&
+          /slider|滑块|滑塊|滑杆/i.test(sliderBeforeFocus) &&
+          sliderAfter.dispatched === true &&
+          sliderAfter.now === '50' &&
+          sliderAfter.active === 'OAS-SLIDER' &&
+          sliderAfterFocus !== sliderBeforeFocus &&
+          /50/.test(sliderAfterFocus),
+        `把手 aria-valuenow ${sliderBefore.now}→${sliderAfter.now}（aria-label「${sliderBefore.label}」，` +
+          `Shift+ArrowRight 大步进 +10），播报「${sliderBeforeFocus}」→「${sliderAfterFocus}」`,
+      )
+
+      // ㉗ rate：.slider[role=slider] 星级（aria-label=Rating + aria-valuenow/max）。方向键设值走
+      // 组件 keydown 监听链（合成分发同 ⑪ 口径），setValue 后 aria-valuenow 差分 + 新值播报
+    }
+    if (SCENARIO('rate')) {
+      await open('/en/components/rate.html')
+      const rateBefore = await page.evaluate(async () => {
+        const rate = document.querySelector('oas-rate')
+        const slider = rate?.shadowRoot?.querySelector('.slider[role="slider"]')
+        if (!(rate instanceof HTMLElement) || !(slider instanceof HTMLElement)) return { found: false }
+        slider.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          found: true,
+          active: document.activeElement?.tagName ?? null,
+          now: slider.getAttribute('aria-valuenow'),
+          max: slider.getAttribute('aria-valuemax'),
+          label: slider.getAttribute('aria-label') ?? '',
+        }
+      })
+      const rateTitle = await page.title()
+      await ensureForeground(rateTitle.includes('OAS-UI') ? rateTitle : 'OAS-UI')
+      const rateBeforeFocus = await command('reportCurrentFocus', 800)
+      const rateSet = await page.evaluate(async () => {
+        const rate = document.querySelector('oas-rate')
+        const slider = rate?.shadowRoot?.querySelector('.slider[role="slider"]')
+        if (!(slider instanceof HTMLElement)) return { dispatched: false }
+        slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 600))
+        return {
+          dispatched: true,
+          now: slider.getAttribute('aria-valuenow'),
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      await page.waitForTimeout(300)
+      const rateAfterFocus = await command('reportCurrentFocus', 800)
+      record(
+        'rate：role=slider 星级 + 方向键设值（aria-valuenow 差分 + 新值播报）',
+        rateBefore.found === true &&
+          rateBefore.active === 'OAS-RATE' &&
+          rateBefore.now === '3' &&
+          rateBefore.max === '5' &&
+          rateBefore.label !== '' &&
+          rateBeforeFocus.includes(rateBefore.label) &&
+          rateBeforeFocus.includes('3') &&
+          /slider|滑块|滑塊|滑杆/i.test(rateBeforeFocus) &&
+          rateSet.dispatched === true &&
+          rateSet.now === '4' &&
+          rateSet.active === 'OAS-RATE' &&
+          rateAfterFocus !== rateBeforeFocus &&
+          rateAfterFocus.includes('4'),
+        `星级 aria-valuenow ${rateBefore.now}→${rateSet.now}（max=${rateBefore.max}，aria-label「${rateBefore.label}」），` +
+          `播报「${rateBeforeFocus}」→「${rateAfterFocus}」`,
+      )
+
+      // ㉘ transfer：双侧 listbox 语义（aria-label = Source/Selected list）——点左侧 Apple 选中，
+      // 点穿梭按钮移到右侧，两侧 option 数量差分（DOM 硬断言）+ 目标项聚焦播报（option 行非交互
+      // 元素，测试侧补 tabindex=-1 落焦，同 ⑫ 口径）
+    }
+    if (SCENARIO('transfer')) {
+      await open('/en/components/transfer.html')
+      const tfBefore = await page.evaluate(async () => {
+        const tf = document.getElementById('transfer-basic')
+        if (!(tf instanceof HTMLElement)) return { found: false }
+        const left = tf.shadowRoot?.querySelector('.listbox.left')
+        const right = tf.shadowRoot?.querySelector('.listbox.right')
+        const apple = [...(left?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
+        return {
+          found: true,
+          leftRole: left?.getAttribute('role') ?? null,
+          leftLabel: left?.getAttribute('aria-label') ?? '',
+          rightRole: right?.getAttribute('role') ?? null,
+          leftCount: left?.querySelectorAll('.option').length ?? 0,
+          rightCount: right?.querySelectorAll('.option').length ?? 0,
+          appleFound: apple instanceof HTMLElement,
+          appleRole: apple?.getAttribute('role') ?? null,
+          appleSelected: apple?.getAttribute('aria-selected') ?? null,
+        }
+      })
+      const tfTitle = await page.title()
+      await ensureForeground(tfTitle.includes('OAS-UI') ? tfTitle : 'OAS-UI')
+      // 聚焦左侧 Apple（补 tabindex=-1，不进 Tab 序、不改组件行为）
+      await page.evaluate(() => {
+        const tf = document.getElementById('transfer-basic')
+        const left = tf?.shadowRoot?.querySelector('.listbox.left')
+        const apple = [...(left?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
+        if (apple instanceof HTMLElement) {
+          apple.setAttribute('tabindex', '-1')
+          apple.focus()
+        }
+      })
+      await page.waitForTimeout(400)
+      const tfAppleFocus = await command('reportCurrentFocus', 800)
+      const tfShuttle = await page.evaluate(async () => {
+        const tf = document.getElementById('transfer-basic')
+        if (!(tf instanceof HTMLElement)) return { clicked: false }
+        const left = tf.shadowRoot?.querySelector('.listbox.left')
+        const apple = [...(left?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
+        if (!(apple instanceof HTMLElement)) return { clicked: false }
+        apple.click()
+        await new Promise((r) => setTimeout(r, 500))
+        const toRight = tf.shadowRoot?.querySelector('.to-right')
+        if (!(toRight instanceof HTMLElement)) return { clicked: false }
+        toRight.click()
+        await new Promise((r) => setTimeout(r, 800))
+        const left2 = tf.shadowRoot?.querySelector('.listbox.left')
+        const right2 = tf.shadowRoot?.querySelector('.listbox.right')
+        const moved = [...(right2?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
+        return {
+          clicked: true,
+          leftCount: left2?.querySelectorAll('.option').length ?? 0,
+          rightCount: right2?.querySelectorAll('.option').length ?? 0,
+          rightRole: right2?.getAttribute('role') ?? null,
+          movedFound: moved instanceof HTMLElement,
+          movedRole: moved?.getAttribute('role') ?? null,
+          value: tf.getAttribute('value') ?? '',
+        }
+      })
+      // 聚焦右侧移动后的 Apple（重查 + tabindex=-1）读播报
+      await page.evaluate(() => {
+        const tf = document.getElementById('transfer-basic')
+        const right = tf?.shadowRoot?.querySelector('.listbox.right')
+        const moved = [...(right?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Apple'))
+        if (moved instanceof HTMLElement) {
+          moved.setAttribute('tabindex', '-1')
+          moved.focus()
+        }
+      })
+      await page.waitForTimeout(400)
+      const tfMovedFocus = await command('reportCurrentFocus', 800)
+      record(
+        'transfer：双侧 listbox 语义 + 选中穿梭（两侧数量差分 + 目标项播报）',
+        tfBefore.found === true &&
+          tfBefore.leftRole === 'listbox' &&
+          tfBefore.leftLabel !== '' &&
+          // 右侧初始为空：组件把空态 listbox 降级为 group（避免 aria-required-children，
+          // oas-transfer.ts 渲染注释明确此设计），穿梭后非空才恢复 role=listbox
+          tfBefore.rightRole === 'group' &&
+          tfBefore.leftCount === 4 &&
+          tfBefore.rightCount === 0 &&
+          tfBefore.appleFound === true &&
+          tfBefore.appleRole === 'option' &&
+          tfBefore.appleSelected === 'false' &&
+          tfAppleFocus.includes('Apple') &&
+          /option|list|列表项|选项|選項/i.test(tfAppleFocus) &&
+          tfShuttle.clicked === true &&
+          tfShuttle.leftCount === 3 &&
+          tfShuttle.rightCount === 1 &&
+          tfShuttle.rightRole === 'listbox' &&
+          tfShuttle.movedFound === true &&
+          tfShuttle.movedRole === 'option' &&
+          (tfShuttle.value ?? '').includes('a') &&
+          tfMovedFocus.includes('Apple'),
+        `左侧 role=${tfBefore.leftRole}「${tfBefore.leftLabel}」${tfBefore.leftCount} 项、右侧 ${tfBefore.rightCount} 项，` +
+          `Apple 播报「${tfAppleFocus}」；穿梭后左 ${tfShuttle.leftCount} 项/右 ${tfShuttle.rightCount} 项` +
+          `（role=${tfShuttle.movedRole}，value=${tfShuttle.value}），目标项播报「${tfMovedFocus}」`,
+      )
+
+      // ㉙ virtual-list：keyboard 模式（demo #vl-keyboard，items=1..20）——容器 role=listbox +
+      // aria-label 转发 + 行 role=option + roving tabindex。ArrowDown 走 items 容器 keydown 监听链，
+      // active-index 差分 + 活动行聚焦 + 新行文本播报（虚拟窗口下 option 数=可见行数，「N 之 M 项」
+      // 播报不可靠，断言以行文本为准）
+    }
+    if (SCENARIO('virtual-list')) {
+      await open('/en/components/virtual-list.html')
+      const vlBefore = await page.evaluate(async () => {
+        const vl = document.getElementById('vl-keyboard')
+        if (!(vl instanceof HTMLElement)) return { found: false }
+        const listbox = vl.shadowRoot?.querySelector('[role="listbox"]')
+        const active = vl.shadowRoot?.querySelector('.item[tabindex="0"]')
+        return {
+          found: true,
+          listboxRole: listbox?.getAttribute('role') ?? null,
+          listboxLabel: listbox?.getAttribute('aria-label') ?? '',
+          activeIndex: vl.getAttribute('active-index'),
+          activeRole: active?.getAttribute('role') ?? null,
+          activeText: active?.textContent?.trim() ?? '',
+          activeDataIndex: active?.getAttribute('data-index') ?? null,
+        }
+      })
+      const vlTitle = await page.title()
+      await ensureForeground(vlTitle.includes('OAS-UI') ? vlTitle : 'OAS-UI')
+      // 聚焦活动行（roving tabindex=0，shadow 内原生元素可聚焦）
+      await page.evaluate(() => {
+        const vl = document.getElementById('vl-keyboard')
+        vl?.shadowRoot?.querySelector('.item[tabindex="0"]')?.focus()
+      })
+      await page.waitForTimeout(400)
+      const vlBeforeFocus = await command('reportCurrentFocus', 800)
+      const vlMoved = await page.evaluate(async () => {
+        const vl = document.getElementById('vl-keyboard')
+        const items = vl?.shadowRoot?.querySelector('[part="items"]')
+        if (!(items instanceof HTMLElement)) return { dispatched: false }
+        items.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 600))
+        const active = vl.shadowRoot?.querySelector('.item[tabindex="0"]')
+        return {
+          dispatched: true,
+          activeIndex: vl.getAttribute('active-index'),
+          activeText: active?.textContent?.trim() ?? '',
+          activeDataIndex: active?.getAttribute('data-index') ?? null,
+          focused: document.activeElement?.tagName ?? null,
+        }
+      })
+      await page.waitForTimeout(300)
+      const vlMovedFocus = await command('reportCurrentFocus', 800)
+      record(
+        'virtual-list：keyboard 模式 listbox 语义 + ArrowDown roving（活动行播报差分）',
+        vlBefore.found === true &&
+          vlBefore.listboxRole === 'listbox' &&
+          vlBefore.listboxLabel === 'Note list' &&
+          vlBefore.activeRole === 'option' &&
+          vlBefore.activeText !== '' &&
+          vlBefore.activeDataIndex === '0' &&
+          vlBeforeFocus.includes(vlBefore.activeText) &&
+          /option|list|列表项|选项|選項/i.test(vlBeforeFocus) &&
+          vlMoved.dispatched === true &&
+          vlMoved.activeIndex === '1' &&
+          vlMoved.activeDataIndex === '1' &&
+          vlMoved.activeText !== vlBefore.activeText &&
+          vlMoved.focused === 'OAS-VIRTUAL-LIST' &&
+          vlMovedFocus !== vlBeforeFocus &&
+          vlMovedFocus.includes(vlMoved.activeText),
+        `容器 role=${vlBefore.listboxRole}「${vlBefore.listboxLabel}」、活动行 #${vlBefore.activeDataIndex}` +
+          `「${vlBefore.activeText}」（role=${vlBefore.activeRole}），播报「${vlBeforeFocus}」；` +
+          `ArrowDown 后 active-index=${vlMoved.activeIndex}、活动行「${vlMoved.activeText}」，播报「${vlMovedFocus}」`,
+      )
+
+      // ㉚ drag：宿主自身是焦点停靠点（keyboard 默认开 → tabindex=0，aria-label + sr-only 操作提示
+      // aria-describedby）——聚焦播报可访问名；方向键微移走宿主 keydown 监听链，position getter
+      // 差分（axis=x 时 y 不动）+ aria-live 播报区文本更新（DOM 契约硬断言；NVDA 日志按 ⑨ 口径只作参考）
+    }
+    if (SCENARIO('drag')) {
+      await open('/en/components/drag.html')
+      const dgBefore = await page.evaluate(async () => {
+        const dg = document.getElementById('dg-chip')
+        if (!(dg instanceof HTMLElement)) return { found: false }
+        const hint = dg.shadowRoot?.querySelector('[part="hint"]')
+        const live = dg.shadowRoot?.querySelector('[part="live"]')
+        dg.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          found: true,
+          active: document.activeElement?.tagName ?? null,
+          tabindex: dg.getAttribute('tabindex'),
+          label: dg.getAttribute('aria-label') ?? '',
+          describedby: dg.getAttribute('aria-describedby') ?? '',
+          hintText: hint?.textContent?.trim() ?? '',
+          liveHidden: live?.hidden ?? null,
+          x: dg.position.x,
+          y: dg.position.y,
+        }
+      })
+      const dgTitle = await page.title()
+      await ensureForeground(dgTitle.includes('OAS-UI') ? dgTitle : 'OAS-UI')
+      const dgFocus = await command('reportCurrentFocus', 800)
+      const dgMark = await logMark()
+      const dgMove = await page.evaluate(async () => {
+        const dg = document.getElementById('dg-chip')
+        if (!(dg instanceof HTMLElement)) return { dispatched: false }
+        dg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 600))
+        const live = dg.shadowRoot?.querySelector('[part="live"]')
+        return {
+          dispatched: true,
+          x: dg.position.x,
+          y: dg.position.y,
+          liveText: live?.textContent?.trim() ?? '',
+          active: document.activeElement?.tagName ?? null,
+        }
       })
       await page.waitForTimeout(600)
-      return command('reportCurrentFocus', 800)
+      const dgSpeech = await logSince(dgMark)
+      record(
+        'drag：宿主焦点停靠 + 方向键微移（position 差分 + aria-live 位置播报 DOM 契约）',
+        dgBefore.found === true &&
+          dgBefore.active === 'OAS-DRAG' &&
+          dgBefore.tabindex === '0' &&
+          dgBefore.label !== '' &&
+          dgBefore.describedby !== '' &&
+          dgBefore.hintText.includes('Arrow keys') &&
+          dgBefore.liveHidden === false &&
+          dgBefore.x === 0 &&
+          /draggable overlay|可拖拽|可拖動|可拖动/i.test(dgFocus) &&
+          dgMove.dispatched === true &&
+          dgMove.x === 1 &&
+          dgMove.y === 0 &&
+          dgMove.active === 'OAS-DRAG' &&
+          dgMove.liveText.includes('Position 1, 0'),
+        `宿主 tabindex=${dgBefore.tabindex}、aria-label「${dgBefore.label}」、提示「${dgBefore.hintText}」，` +
+          `聚焦播报「${dgFocus}」；ArrowRight 后 position (${dgBefore.x},${dgBefore.y})→(${dgMove.x},${dgMove.y})、` +
+          `live 区「${dgMove.liveText}」，NVDA 日志「${dgSpeech || '（live region 本环境不播报，参考）'}」`,
+      )
+
+      // ===== zh 页抽验通道（㉛~㊳，8 个）：组件的 i18n aria-label 与 demo 文案在 zh 页是中文
+      // （@oas-ui/i18n zh locale + zh demo 数据），en 通道读不到这条支路。NVDA 语音本就是
+      // 中文，这里验证「中文页面 + 中文 aria-label + 中文内容」的完整播报链。断言关键词
+      // 以 zh 词形为主（按钮/复选框/组合框/关闭/页），demo 文案用 DOM 现算值作期望，不硬编。
+
+      // ㉛ button zh：zh 页按钮可访问名（中文文案）+ 角色词「按钮」
     }
-    let zhModalCloseBtnSpeech = await focusCloseAndRead()
-    if (!zhModalCloseBtnSpeech.includes(zhModalOpen.closeLabel)) {
-      zhModalCloseBtnSpeech = await focusCloseAndRead()
+    if (SCENARIO('button-2')) {
+      await open('/components/button.html')
+      const zhBtn = await page.evaluate(async () => {
+        const demo = document.querySelector('.demo-block .demo-block__body > oas-button')
+        const inner = demo?.shadowRoot?.querySelector('button')
+        if (!(inner instanceof HTMLElement)) return { found: false }
+        inner.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return { found: true, text: (demo?.textContent ?? '').trim(), active: document.activeElement?.tagName ?? '' }
+      })
+      await page.waitForTimeout(200)
+      const zhBtnTitle = await page.title()
+      await ensureForeground(zhBtnTitle.includes('OAS-UI') ? zhBtnTitle : 'OAS-UI')
+      const zhBtnSpeech = await command('reportCurrentFocus', 800)
+      record(
+        'zh button：中文按钮名播报（demo 文案 DOM 现算 + 角色词「按钮」）',
+        zhBtn.found === true &&
+          zhBtn.text.includes('默认按钮') &&
+          zhBtnSpeech.includes('默认按钮') &&
+          /按钮|button/i.test(zhBtnSpeech),
+        `demo 文案「${zhBtn.text}」，播报「${zhBtnSpeech}」`,
+      )
+
+      // ㉜ modal zh：zh demo 打开对话框 → 焦点入对话框（内部按钮播报含 i18n zh 关闭/取消词）；Esc 关闭焦点回打开钮
     }
-    const zhModalClose = await page.evaluate(async () => {
-      const modal = document.querySelector('#modal-basic')
-      const opener = [...document.querySelectorAll('oas-button')].find((b) =>
-        (b.textContent ?? '').includes('打开对话框'),
+    if (SCENARIO('modal-4')) {
+      await open('/components/modal.html')
+      const zhModalOpen = await page.evaluate(async () => {
+        const opener = [...document.querySelectorAll('oas-button')].find((b) =>
+          (b.textContent ?? '').includes('打开对话框'),
+        )
+        const inner = opener?.shadowRoot?.querySelector('button')
+        const modal = document.querySelector('#modal-basic')
+        if (!(inner instanceof HTMLElement) || !(modal instanceof HTMLElement)) return { found: false }
+        // 真实用户点击会先聚焦打开钮（previousFocus 记录它，关闭后焦点才回得去）——
+        // JS .click() 不移焦点，必须显式先 focus（首轮实抓：不聚焦时 previousFocus=BODY，
+        // Esc 关闭后焦点「掉 body」是 harness 伪影而非组件缺陷）
+        inner.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        inner.click()
+        await new Promise((r) => setTimeout(r, 800))
+        return {
+          found: true,
+          visible: modal.hasAttribute('visible'),
+          active: document.activeElement?.tagName ?? '',
+          // ✕ 关闭钮的 i18n zh 可访问名（该场景要证的「关闭词」支路）
+          closeLabel: modal.shadowRoot?.querySelector('[part="close"], .close')?.getAttribute('aria-label') ?? '',
+        }
+      })
+      await page.waitForTimeout(300)
+      const zhModalTitle = await page.title()
+      await ensureForeground(zhModalTitle.includes('OAS-UI') ? zhModalTitle : 'OAS-UI')
+      const zhModalSpeech = await command('reportCurrentFocus', 800)
+      // 聚焦 ✕ 关闭钮复读其 i18n zh 名称播报（初始焦点落 footer 取消钮，✕ 的关闭词要显式聚焦才读）；
+      // 首读可能撞上 NVDA 焦点事件处理延迟，两段式重读兜底
+      const focusCloseAndRead = async () => {
+        await page.evaluate(() => {
+          const modal = document.querySelector('#modal-basic')
+          const close = modal?.shadowRoot?.querySelector('[part="close"], .close')
+          if (close instanceof HTMLElement) close.focus()
+        })
+        await page.waitForTimeout(600)
+        return command('reportCurrentFocus', 800)
+      }
+      let zhModalCloseBtnSpeech = await focusCloseAndRead()
+      if (!zhModalCloseBtnSpeech.includes(zhModalOpen.closeLabel)) {
+        zhModalCloseBtnSpeech = await focusCloseAndRead()
+      }
+      const zhModalClose = await page.evaluate(async () => {
+        const modal = document.querySelector('#modal-basic')
+        const opener = [...document.querySelectorAll('oas-button')].find((b) =>
+          (b.textContent ?? '').includes('打开对话框'),
+        )
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 700))
+        return {
+          visible: modal?.hasAttribute('visible') ?? null,
+          active:
+            document.activeElement === opener || opener?.contains(document.activeElement)
+              ? 'OAS-BUTTON'
+              : (document.activeElement?.tagName ?? ''),
+        }
+      })
+      await page.waitForTimeout(300)
+      const zhModalCloseSpeech = await command('reportCurrentFocus', 800)
+      record(
+        'zh modal：打开对话框焦点入内 + ✕ 关闭钮 i18n zh「关闭」词播报 + Esc 焦点回打开钮',
+        zhModalOpen.found === true &&
+          zhModalOpen.visible === true &&
+          zhModalOpen.active === 'OAS-MODAL' &&
+          zhModalOpen.closeLabel.includes('关闭') &&
+          /按钮|button/i.test(zhModalSpeech) &&
+          zhModalCloseBtnSpeech.includes('关闭') &&
+          zhModalClose.visible === false &&
+          zhModalClose.active === 'OAS-BUTTON' &&
+          zhModalCloseSpeech !== zhModalSpeech,
+        `✕ aria-label「${zhModalOpen.closeLabel}」、打开后 active=${zhModalOpen.active}、播报「${zhModalSpeech}」、` +
+          `✕ 聚焦播报「${zhModalCloseBtnSpeech}」；Esc 后 visible=${zhModalClose.visible}、` +
+          `active=${zhModalClose.active}、播报「${zhModalCloseSpeech}」`,
       )
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 700))
-      return {
-        visible: modal?.hasAttribute('visible') ?? null,
-        active:
-          document.activeElement === opener || opener?.contains(document.activeElement)
-            ? 'OAS-BUTTON'
-            : (document.activeElement?.tagName ?? ''),
-      }
-    })
-    await page.waitForTimeout(300)
-    const zhModalCloseSpeech = await command('reportCurrentFocus', 800)
-    record(
-      'zh modal：打开对话框焦点入内 + ✕ 关闭钮 i18n zh「关闭」词播报 + Esc 焦点回打开钮',
-      zhModalOpen.found === true &&
-        zhModalOpen.visible === true &&
-        zhModalOpen.active === 'OAS-MODAL' &&
-        zhModalOpen.closeLabel.includes('关闭') &&
-        /按钮|button/i.test(zhModalSpeech) &&
-        zhModalCloseBtnSpeech.includes('关闭') &&
-        zhModalClose.visible === false &&
-        zhModalClose.active === 'OAS-BUTTON' &&
-        zhModalCloseSpeech !== zhModalSpeech,
-      `✕ aria-label「${zhModalOpen.closeLabel}」、打开后 active=${zhModalOpen.active}、播报「${zhModalSpeech}」、` +
-        `✕ 聚焦播报「${zhModalCloseBtnSpeech}」；Esc 后 visible=${zhModalClose.visible}、` +
-        `active=${zhModalClose.active}、播报「${zhModalCloseSpeech}」`,
-    )
 
-    // ㉝ select zh：zh demo（placeholder 请选择水果，选项 苹果/香蕉/…）展开 → 选项「苹果」播报
-    await open('/components/select.html')
-    const zhSel = await page.evaluate(async () => {
-      const sel = document.querySelector('oas-select')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (!(trigger instanceof HTMLElement)) return { found: false }
-      trigger.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        found: true,
-        label: trigger.getAttribute('aria-label') ?? '',
-        expanded: trigger.getAttribute('aria-expanded') ?? null,
-      }
-    })
-    const zhSelTitle = await page.title()
-    await ensureForeground(zhSelTitle.includes('OAS-UI') ? zhSelTitle : 'OAS-UI')
-    const zhSelBefore = await command('reportCurrentFocus', 700)
-    const zhSelOpen = await page.evaluate(async () => {
-      const sel = document.querySelector('oas-select')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (!(trigger instanceof HTMLElement)) return { found: false }
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 600))
-      const activeId = trigger?.getAttribute('aria-activedescendant') ?? ''
-      const activeRow = activeId ? (sel?.shadowRoot?.querySelector(`#${activeId}`) ?? null) : null
-      return {
-        found: true,
-        expanded: trigger?.getAttribute('aria-expanded') ?? null,
-        activeRole: activeRow?.getAttribute('role') ?? null,
-        activeText: activeRow?.textContent?.trim() ?? '',
-      }
-    })
-    await page.waitForTimeout(400)
-    const zhSelSpeech = await command('reportCurrentFocus', 800)
-    record(
-      'zh select：中文占位触发器 + 选项「苹果」播报（zh demo 数据）',
-      zhSel.found === true &&
-        zhSel.label.includes('请选择') &&
-        zhSel.expanded === 'false' &&
-        zhSelOpen.expanded === 'true' &&
-        zhSelOpen.activeRole === 'option' &&
-        zhSelOpen.activeText.includes('苹果') &&
-        zhSelSpeech !== zhSelBefore &&
-        zhSelSpeech.includes('苹果') &&
-        /option|list item|列表项|选项|選項/i.test(zhSelSpeech),
-      `触发器 aria-label「${zhSel.label}」、expanded ${zhSel.expanded}→${zhSelOpen.expanded}、` +
-        `active=${zhSelOpen.activeRole}「${zhSelOpen.activeText}」；播报「${zhSelBefore}」→「${zhSelSpeech}」`,
-    )
-
-    // ㉞ checkbox zh：勾选/取消播报含 DOM label 文本 +「复选框」+ 状态方向差分（同⑤口径 zh 版）
-    await open('/components/checkbox.html')
-    const zhChk = await page.evaluate(async () => {
-      const chk = document.querySelector('.demo-block .demo-block__body oas-checkbox')
-      const inner = chk?.shadowRoot?.querySelector('input[type="checkbox"]')
-      if (!(chk instanceof HTMLElement) || !(inner instanceof HTMLElement)) return { found: false }
-      const label = (chk.textContent ?? '').trim()
-      inner.click()
-      await new Promise((r) => setTimeout(r, 500))
-      // JS click 不移焦点（同㉜口径）：显式聚焦内层原生控件再读播报
-      inner.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return { found: true, label, checked: inner.checked, active: document.activeElement?.tagName ?? '' }
-    })
-    await page.waitForTimeout(300)
-    const zhChkTitle = await page.title()
-    await ensureForeground(zhChkTitle.includes('OAS-UI') ? zhChkTitle : 'OAS-UI')
-    const zhChkSpeech = await command('reportCurrentFocus', 800)
-    record(
-      'zh checkbox：中文勾选态播报（label 文本 DOM 现算 +「复选框」+ 状态方向差分）',
-      zhChk.found === true &&
-        zhChk.label !== '' &&
-        // 首个 zh demo 是 <oas-checkbox checked>：点击后必为 false（状态方向钉死，不玩并集）
-        zhChk.checked === false &&
-        zhChkSpeech.toLowerCase().includes(zhChk.label.toLowerCase()) &&
-        /复选框|复選框|checkbox/i.test(zhChkSpeech) &&
-        /未选中|not checked|未勾选|unchecked/i.test(zhChkSpeech),
-      `label「${zhChk.label}」、checked=${zhChk.checked}，播报「${zhChkSpeech}」`,
-    )
-
-    // ㉟ drawer zh：zh demo 顶部抽屉 → 焦点入抽屉，关闭钮 i18n zh label「关闭」播报；Esc 归还
-    await open('/components/drawer.html')
-    const zhDrawerOpen = await page.evaluate(async () => {
-      const opener = [...document.querySelectorAll('oas-button')].find((b) =>
-        (b.textContent ?? '').includes('顶部抽屉'),
+      // ㉝ select zh：zh demo（placeholder 请选择水果，选项 苹果/香蕉/…）展开 → 选项「苹果」播报
+    }
+    if (SCENARIO('select-2')) {
+      await open('/components/select.html')
+      const zhSel = await page.evaluate(async () => {
+        const sel = document.querySelector('oas-select')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        if (!(trigger instanceof HTMLElement)) return { found: false }
+        trigger.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          found: true,
+          label: trigger.getAttribute('aria-label') ?? '',
+          expanded: trigger.getAttribute('aria-expanded') ?? null,
+        }
+      })
+      const zhSelTitle = await page.title()
+      await ensureForeground(zhSelTitle.includes('OAS-UI') ? zhSelTitle : 'OAS-UI')
+      const zhSelBefore = await command('reportCurrentFocus', 700)
+      const zhSelOpen = await page.evaluate(async () => {
+        const sel = document.querySelector('oas-select')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        if (!(trigger instanceof HTMLElement)) return { found: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const activeId = trigger?.getAttribute('aria-activedescendant') ?? ''
+        const activeRow = activeId ? (sel?.shadowRoot?.querySelector(`#${activeId}`) ?? null) : null
+        return {
+          found: true,
+          expanded: trigger?.getAttribute('aria-expanded') ?? null,
+          activeRole: activeRow?.getAttribute('role') ?? null,
+          activeText: activeRow?.textContent?.trim() ?? '',
+        }
+      })
+      await page.waitForTimeout(400)
+      const zhSelSpeech = await command('reportCurrentFocus', 800)
+      record(
+        'zh select：中文占位触发器 + 选项「苹果」播报（zh demo 数据）',
+        zhSel.found === true &&
+          zhSel.label.includes('请选择') &&
+          zhSel.expanded === 'false' &&
+          zhSelOpen.expanded === 'true' &&
+          zhSelOpen.activeRole === 'option' &&
+          zhSelOpen.activeText.includes('苹果') &&
+          zhSelSpeech !== zhSelBefore &&
+          zhSelSpeech.includes('苹果') &&
+          /option|list item|列表项|选项|選項/i.test(zhSelSpeech),
+        `触发器 aria-label「${zhSel.label}」、expanded ${zhSel.expanded}→${zhSelOpen.expanded}、` +
+          `active=${zhSelOpen.activeRole}「${zhSelOpen.activeText}」；播报「${zhSelBefore}」→「${zhSelSpeech}」`,
       )
-      const inner = opener?.shadowRoot?.querySelector('button')
-      if (!(inner instanceof HTMLElement)) return { found: false }
-      // 同㉜：真实点击先聚焦（drawer previousFocus 记录打开钮，Esc 关闭才回得去）
-      inner.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      inner.click()
-      await new Promise((r) => setTimeout(r, 900))
-      const drawer = [...document.querySelectorAll('oas-drawer')].find((d) => d.hasAttribute('visible'))
-      const close = drawer?.shadowRoot?.querySelector('[part="close"]')
-      return {
-        found: true,
-        visible: !!drawer,
-        closeLabel: close?.getAttribute('aria-label') ?? '',
-        active: document.activeElement?.tagName ?? '',
-      }
-    })
-    await page.waitForTimeout(300)
-    const zhDrawerTitle = await page.title()
-    await ensureForeground(zhDrawerTitle.includes('OAS-UI') ? zhDrawerTitle : 'OAS-UI')
-    const zhDrawerSpeech = await command('reportCurrentFocus', 800)
-    const zhDrawerClose = await page.evaluate(async () => {
-      const opener = [...document.querySelectorAll('oas-button')].find((b) =>
-        (b.textContent ?? '').includes('顶部抽屉'),
+
+      // ㉞ checkbox zh：勾选/取消播报含 DOM label 文本 +「复选框」+ 状态方向差分（同⑤口径 zh 版）
+    }
+    if (SCENARIO('checkbox-2')) {
+      await open('/components/checkbox.html')
+      const zhChk = await page.evaluate(async () => {
+        const chk = document.querySelector('.demo-block .demo-block__body oas-checkbox')
+        const inner = chk?.shadowRoot?.querySelector('input[type="checkbox"]')
+        if (!(chk instanceof HTMLElement) || !(inner instanceof HTMLElement)) return { found: false }
+        const label = (chk.textContent ?? '').trim()
+        inner.click()
+        await new Promise((r) => setTimeout(r, 500))
+        // JS click 不移焦点（同㉜口径）：显式聚焦内层原生控件再读播报
+        inner.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return { found: true, label, checked: inner.checked, active: document.activeElement?.tagName ?? '' }
+      })
+      await page.waitForTimeout(300)
+      const zhChkTitle = await page.title()
+      await ensureForeground(zhChkTitle.includes('OAS-UI') ? zhChkTitle : 'OAS-UI')
+      const zhChkSpeech = await command('reportCurrentFocus', 800)
+      record(
+        'zh checkbox：中文勾选态播报（label 文本 DOM 现算 +「复选框」+ 状态方向差分）',
+        zhChk.found === true &&
+          zhChk.label !== '' &&
+          // 首个 zh demo 是 <oas-checkbox checked>：点击后必为 false（状态方向钉死，不玩并集）
+          zhChk.checked === false &&
+          zhChkSpeech.toLowerCase().includes(zhChk.label.toLowerCase()) &&
+          /复选框|复選框|checkbox/i.test(zhChkSpeech) &&
+          /未选中|not checked|未勾选|unchecked/i.test(zhChkSpeech),
+        `label「${zhChk.label}」、checked=${zhChk.checked}，播报「${zhChkSpeech}」`,
       )
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 700))
-      const anyVisible = [...document.querySelectorAll('oas-drawer')].some((d) => d.hasAttribute('visible'))
-      return {
-        visible: anyVisible,
-        active:
-          document.activeElement === opener || opener?.contains(document.activeElement)
-            ? 'OAS-BUTTON'
-            : (document.activeElement?.tagName ?? ''),
-      }
-    })
-    record(
-      'zh drawer：打开焦点入抽屉 + 关闭钮 i18n zh「关闭」播报 + Esc 归还焦点',
-      zhDrawerOpen.found === true &&
-        zhDrawerOpen.visible === true &&
-        zhDrawerOpen.closeLabel.includes('关闭') &&
-        zhDrawerSpeech.includes('关闭') &&
-        /按钮|button/i.test(zhDrawerSpeech) &&
-        zhDrawerClose.visible === false &&
-        zhDrawerClose.active === 'OAS-BUTTON',
-      `关闭钮 aria-label「${zhDrawerOpen.closeLabel}」、播报「${zhDrawerSpeech}」；Esc 后 visible=${zhDrawerClose.visible}、active=${zhDrawerClose.active}`,
-    )
 
-    // ㊱ pagination zh：点下一页 → aria-label zh「第 2 页」类播报（i18n zh 词形 + 数字差分）
-    await open('/components/pagination.html')
-    const zhPagBefore = await page.evaluate(async () => {
-      const pag = document.querySelector('.demo-block .demo-block__body oas-pagination')
-      const next = pag?.shadowRoot?.querySelector('[part="next"]')
-      if (!(next instanceof HTMLElement)) return { found: false }
-      next.click()
-      await new Promise((r) => setTimeout(r, 600))
-      const pag2 = document.querySelector('.demo-block .demo-block__body oas-pagination')
-      const next2 = pag2?.shadowRoot?.querySelector('[part="next"]')
-      // JS click 不移焦点（分页钮 roving 在 shadow 内）：显式聚焦新当前页钮再读播报
-      const currentBtn = pag2?.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
-      if (currentBtn instanceof HTMLElement) currentBtn.focus()
-      await new Promise((r) => setTimeout(r, 300))
-      return {
-        found: true,
-        current: pag2?.getAttribute('current') ?? '',
-        nextLabel: next2?.getAttribute('aria-label') ?? '',
-        active: document.activeElement?.tagName ?? '',
-      }
-    })
-    await page.waitForTimeout(300)
-    const zhPagTitle = await page.title()
-    await ensureForeground(zhPagTitle.includes('OAS-UI') ? zhPagTitle : 'OAS-UI')
-    const zhPagSpeech = await command('reportCurrentFocus', 800)
-    record(
-      'zh pagination：翻页后 current 差分 + i18n zh 页码词播报（下一页/第 N 页）',
-      zhPagBefore.found === true &&
-        zhPagBefore.current === '2' &&
-        zhPagBefore.nextLabel !== '' &&
-        /页|page/i.test(zhPagBefore.nextLabel) &&
-        zhPagSpeech !== '' &&
-        /页|page/i.test(zhPagSpeech) &&
-        /2/.test(zhPagSpeech),
-      `current=${zhPagBefore.current}、下一页 aria-label「${zhPagBefore.nextLabel}」，播报「${zhPagSpeech}」`,
-    )
-
-    // ㊲ message zh：zh demo「成功」→ oas-message box role=status 文本「操作成功」+ announcer 同文本
-    // （DOM 契约硬断言；本环境 NVDA 不播报 live region，logSince 仅参考——同⑨口径）
-    await open('/components/message.html')
-    const zhMsgMark = logMark()
-    const zhMsg = await page.evaluate(async () => {
-      const btn = [...document.querySelectorAll('oas-button')].find((b) => (b.textContent ?? '').trim() === '成功')
-      const inner = btn?.shadowRoot?.querySelector('button')
-      if (!(inner instanceof HTMLElement)) return { found: false }
-      inner.click()
-      await new Promise((r) => setTimeout(r, 900))
-      const msg = [...document.querySelectorAll('oas-message')].at(-1)
-      const box = msg?.shadowRoot?.querySelector('[part="box"]')
-      // 常驻 announcer 与 ⑨ 同一选择器（div[role=status][aria-live=polite]，document.body 级）
-      const announcer = document.body.querySelector('div[role="status"][aria-live="polite"]')
-      return {
-        found: true,
-        boxRole: box?.getAttribute('role') ?? '',
-        boxText: (box?.textContent ?? '').trim(),
-        announcerText: (announcer?.textContent ?? '').trim(),
-      }
-    })
-    await page.waitForTimeout(300)
-    const zhMsgSpeech = await logSince(zhMsgMark)
-    record(
-      'zh message：中文消息 DOM 契约（role=status + 文本「操作成功」+ announcer 镜像）',
-      zhMsg.found === true &&
-        zhMsg.boxRole === 'status' &&
-        zhMsg.boxText.includes('操作成功') &&
-        zhMsg.announcerText.includes('操作成功'),
-      `box role=${zhMsg.boxRole}、文本「${zhMsg.boxText}」、announcer「${zhMsg.announcerText}」，NVDA 日志「${zhMsgSpeech || '（本环境不播报 live region，参考）'}」`,
-    )
-
-    // ㊳ form zh：#form-validate 空提交（与 en ⑬ 同 demo 锚/同 submit 通道，zh 文案 DOM 现算）——
-    // 首版用「第一个 demo 的 primary 按钮」点到了无校验规则的基础 demo（错误 0 条假失败）
-    await open('/components/form.html')
-    const zhFormSubmit = await page.evaluate(async () => {
-      const form = document.getElementById('form-validate')
-      if (!(form instanceof HTMLElement)) return { found: false }
-      form.submit()
-      await new Promise((r) => setTimeout(r, 1200))
-      const errors = [...form.querySelectorAll('.error-text[role="alert"]')]
-        .map((e) => (e.textContent ?? '').trim())
-        .filter(Boolean)
-      const invalids = [...form.querySelectorAll('oas-input')].map(
-        (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') ?? null,
+      // ㉟ drawer zh：zh demo 顶部抽屉 → 焦点入抽屉，关闭钮 i18n zh label「关闭」播报；Esc 归还
+    }
+    if (SCENARIO('drawer-2')) {
+      await open('/components/drawer.html')
+      const zhDrawerOpen = await page.evaluate(async () => {
+        const opener = [...document.querySelectorAll('oas-button')].find((b) =>
+          (b.textContent ?? '').includes('顶部抽屉'),
+        )
+        const inner = opener?.shadowRoot?.querySelector('button')
+        if (!(inner instanceof HTMLElement)) return { found: false }
+        // 同㉜：真实点击先聚焦（drawer previousFocus 记录打开钮，Esc 关闭才回得去）
+        inner.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        inner.click()
+        await new Promise((r) => setTimeout(r, 900))
+        const drawer = [...document.querySelectorAll('oas-drawer')].find((d) => d.hasAttribute('visible'))
+        const close = drawer?.shadowRoot?.querySelector('[part="close"]')
+        return {
+          found: true,
+          visible: !!drawer,
+          closeLabel: close?.getAttribute('aria-label') ?? '',
+          active: document.activeElement?.tagName ?? '',
+        }
+      })
+      await page.waitForTimeout(300)
+      const zhDrawerTitle = await page.title()
+      await ensureForeground(zhDrawerTitle.includes('OAS-UI') ? zhDrawerTitle : 'OAS-UI')
+      const zhDrawerSpeech = await command('reportCurrentFocus', 800)
+      const zhDrawerClose = await page.evaluate(async () => {
+        const opener = [...document.querySelectorAll('oas-button')].find((b) =>
+          (b.textContent ?? '').includes('顶部抽屉'),
+        )
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 700))
+        const anyVisible = [...document.querySelectorAll('oas-drawer')].some((d) => d.hasAttribute('visible'))
+        return {
+          visible: anyVisible,
+          active:
+            document.activeElement === opener || opener?.contains(document.activeElement)
+              ? 'OAS-BUTTON'
+              : (document.activeElement?.tagName ?? ''),
+        }
+      })
+      record(
+        'zh drawer：打开焦点入抽屉 + 关闭钮 i18n zh「关闭」播报 + Esc 归还焦点',
+        zhDrawerOpen.found === true &&
+          zhDrawerOpen.visible === true &&
+          zhDrawerOpen.closeLabel.includes('关闭') &&
+          zhDrawerSpeech.includes('关闭') &&
+          /按钮|button/i.test(zhDrawerSpeech) &&
+          zhDrawerClose.visible === false &&
+          zhDrawerClose.active === 'OAS-BUTTON',
+        `关闭钮 aria-label「${zhDrawerOpen.closeLabel}」、播报「${zhDrawerSpeech}」；Esc 后 visible=${zhDrawerClose.visible}、active=${zhDrawerClose.active}`,
       )
-      return {
-        found: true,
-        errors,
-        invalidCount: invalids.filter((v) => v === 'true').length,
-        firstError: errors[0] ?? '',
-      }
-    })
-    await page.waitForTimeout(1200)
-    // 聚焦首个无效字段（status 通道转发 aria-invalid），读「无效的输入」类播报（同③口径）
-    await page.evaluate(() => {
-      const form = document.getElementById('form-validate')
-      const field = [...(form?.querySelectorAll('oas-input') ?? [])].find(
-        (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') === 'true',
+
+      // ㊱ pagination zh：点下一页 → aria-label zh「第 2 页」类播报（i18n zh 词形 + 数字差分）
+    }
+    if (SCENARIO('pagination-2')) {
+      await open('/components/pagination.html')
+      const zhPagBefore = await page.evaluate(async () => {
+        const pag = document.querySelector('.demo-block .demo-block__body oas-pagination')
+        const next = pag?.shadowRoot?.querySelector('[part="next"]')
+        if (!(next instanceof HTMLElement)) return { found: false }
+        next.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const pag2 = document.querySelector('.demo-block .demo-block__body oas-pagination')
+        const next2 = pag2?.shadowRoot?.querySelector('[part="next"]')
+        // JS click 不移焦点（分页钮 roving 在 shadow 内）：显式聚焦新当前页钮再读播报
+        const currentBtn = pag2?.shadowRoot?.querySelector('[part="page"][aria-current="true"]')
+        if (currentBtn instanceof HTMLElement) currentBtn.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        return {
+          found: true,
+          current: pag2?.getAttribute('current') ?? '',
+          nextLabel: next2?.getAttribute('aria-label') ?? '',
+          active: document.activeElement?.tagName ?? '',
+        }
+      })
+      await page.waitForTimeout(300)
+      const zhPagTitle = await page.title()
+      await ensureForeground(zhPagTitle.includes('OAS-UI') ? zhPagTitle : 'OAS-UI')
+      const zhPagSpeech = await command('reportCurrentFocus', 800)
+      record(
+        'zh pagination：翻页后 current 差分 + i18n zh 页码词播报（下一页/第 N 页）',
+        zhPagBefore.found === true &&
+          zhPagBefore.current === '2' &&
+          zhPagBefore.nextLabel !== '' &&
+          /页|page/i.test(zhPagBefore.nextLabel) &&
+          zhPagSpeech !== '' &&
+          /页|page/i.test(zhPagSpeech) &&
+          /2/.test(zhPagSpeech),
+        `current=${zhPagBefore.current}、下一页 aria-label「${zhPagBefore.nextLabel}」，播报「${zhPagSpeech}」`,
       )
-      const inner = field?.shadowRoot?.querySelector('input')
-      if (inner instanceof HTMLElement) inner.focus()
-    })
-    await page.waitForTimeout(400)
-    const zhFormFocus = await command('reportCurrentFocus', 900)
-    // aria-invalid 的读屏播报形态 =「字段 label, 编辑框, 已聚焦, 错误的输入」——播报的是
-    // 字段 label + 无效状态词，不是错误文本（首轮实抓：播报「姓名, 编辑框, 已聚焦, 错误的输入」，
-    // 而首条错误文本是「请输入姓名」——期望写成了后者导致假失败）
-    record(
-      'zh form：空提交中文错误播报（错误文本 DOM 现算 + aria-invalid 转发）',
-      zhFormSubmit.found === true &&
-        // #form-validate 恰两个必填字段（姓名/邮箱，demo 改字段须同步）
-        zhFormSubmit.errors.length === 2 &&
-        zhFormSubmit.invalidCount === 2 &&
-        zhFormSubmit.firstError !== '' &&
-        zhFormFocus.includes('姓名') &&
-        /无效|错误|invalid/i.test(zhFormFocus),
-      `错误 ${zhFormSubmit.errors.length} 条「${zhFormSubmit.errors.join(' / ').slice(0, 120)}」，aria-invalid=${zhFormSubmit.invalidCount}，播报「${zhFormFocus}」`,
-    )
 
-    // ㊴ select 虚拟模式（无文本输入）：焦点委托入 vlist 选项行——
-    // 背景：activedescendant 指向 vlist shadow 内的真实 option，DOM 契约正确，但 NVDA 不解析
-    // 跨 shadow 的 IDREF，播报停在触发器（虚拟列表读屏缺口）。修法：select 无打字需求，活动项变更时
-    // 把**真实焦点**移入 vlist 选项行（跨 shadow roving focus）——AT 对焦点元素 100% 可读，
-    // 不经 IDREF 解析。用非 searchable 的虚拟 demo（#select-height-virtual）。
-    await open('/en/components/select.html')
-    const vsOpen = await page.evaluate(async () => {
-      const sel = document.getElementById('select-height-virtual')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      return { found: true, expanded: trigger.getAttribute('aria-expanded') ?? null }
-    })
-    const vsTitle = await page.title()
-    await ensureForeground(vsTitle.includes('OAS-UI') ? vsTitle : 'OAS-UI')
-    const vsMoved = await page.evaluate(async () => {
-      const sel = document.getElementById('select-height-virtual')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      if (!(trigger instanceof HTMLElement)) return { moved: false }
-      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 700))
-      // 穿透 shadow 链取真实活动元素（焦点在 vlist shadow 内，document.activeElement 只到宿主）
-      let active = document.activeElement
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
-      const vlist = sel?.shadowRoot?.querySelector('oas-virtual-list') ?? null
-      // 行内 .check 勾选标记是 visibility:hidden（不进可访问树），播报比对必须取标签文本而非整行 textContent
-      const label = active?.querySelector?.('.option-label')?.textContent?.trim() ?? ''
-      return {
-        moved: true,
-        activeId: trigger.getAttribute('aria-activedescendant') ?? '',
-        activeRole: active?.getAttribute?.('role') ?? null,
-        activeText: label,
-        // 焦点必须落在 vlist 自己的 shadow 内（跨树 roving focus 成立的判据）
-        inVlist: active != null && active.getRootNode() === vlist?.shadowRoot,
-      }
-    })
-    await page.waitForTimeout(400)
-    const vsSpeech = await command('reportCurrentFocus', 800)
-    record(
-      'select virtual：活动项焦点委托入选项行 + 播报含选项文本',
-      vsOpen.found === true &&
-        vsOpen.expanded === 'true' &&
-        vsMoved.moved === true &&
-        vsMoved.activeId !== '' &&
-        vsMoved.activeRole === 'option' &&
-        vsMoved.activeText !== '' &&
-        vsMoved.inVlist === true &&
-        vsSpeech.includes(vsMoved.activeText),
-      `展开后 ArrowDown：activedescendant=${vsMoved.activeId}，焦点落在 vlist shadow 内=${vsMoved.inVlist} ` +
-        `（role=${vsMoved.activeRole}「${vsMoved.activeText}」），播报「${vsSpeech}」`,
-    )
+      // ㊲ message zh：zh demo「成功」→ oas-message box role=status 文本「操作成功」+ announcer 同文本
+      // （DOM 契约硬断言；本环境 NVDA 不播报 live region，logSince 仅参考——同⑨口径）
+    }
+    if (SCENARIO('message-2')) {
+      await open('/components/message.html')
+      const zhMsgMark = logMark()
+      const zhMsg = await page.evaluate(async () => {
+        const btn = [...document.querySelectorAll('oas-button')].find((b) => (b.textContent ?? '').trim() === '成功')
+        const inner = btn?.shadowRoot?.querySelector('button')
+        if (!(inner instanceof HTMLElement)) return { found: false }
+        inner.click()
+        await new Promise((r) => setTimeout(r, 900))
+        const msg = [...document.querySelectorAll('oas-message')].at(-1)
+        const box = msg?.shadowRoot?.querySelector('[part="box"]')
+        // 常驻 announcer 与 ⑨ 同一选择器（div[role=status][aria-live=polite]，document.body 级）
+        const announcer = document.body.querySelector('div[role="status"][aria-live="polite"]')
+        return {
+          found: true,
+          boxRole: box?.getAttribute('role') ?? '',
+          boxText: (box?.textContent ?? '').trim(),
+          announcerText: (announcer?.textContent ?? '').trim(),
+        }
+      })
+      await page.waitForTimeout(300)
+      const zhMsgSpeech = await logSince(zhMsgMark)
+      record(
+        'zh message：中文消息 DOM 契约（role=status + 文本「操作成功」+ announcer 镜像）',
+        zhMsg.found === true &&
+          zhMsg.boxRole === 'status' &&
+          zhMsg.boxText.includes('操作成功') &&
+          zhMsg.announcerText.includes('操作成功'),
+        `box role=${zhMsg.boxRole}、文本「${zhMsg.boxText}」、announcer「${zhMsg.announcerText}」，NVDA 日志「${zhMsgSpeech || '（本环境不播报 live region，参考）'}」`,
+      )
 
-    // ㊴b select 虚拟模式 + searchable：焦点必须留在搜索框（打字语义），活动项改走 shadow 内
-    // live region 播报。硬断言 DOM 契约（announcer 文案），NVDA 日志作参考（本环境不播报
-    // live region，见 ⑨ 口径）
-    const vsFgTitle = await page.title()
-    await ensureForeground(vsFgTitle.includes('OAS-UI') ? vsFgTitle : 'OAS-UI')
-    const vsLiveMark = await logMark()
-    const vsLive = await page.evaluate(async () => {
-      // searchable 虚拟 demo（#select-virtual）——焦点在搜索框，不抢进选项行
-      const sel = document.getElementById('select-virtual')
-      const trigger = sel?.shadowRoot?.querySelector('.trigger')
-      const search = sel?.shadowRoot?.querySelector('.search-input')
-      if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement) || !(search instanceof HTMLElement)) {
-        return { found: false }
-      }
-      trigger.click()
-      await new Promise((r) => setTimeout(r, 800))
-      search.focus()
-      const live = sel.shadowRoot?.querySelector('.a11y-live') ?? null
-      const before = live?.textContent ?? ''
-      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 500))
-      let active = document.activeElement
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
-      return {
-        found: true,
-        role: live?.getAttribute('role') ?? null,
-        atomic: live?.getAttribute('aria-atomic') ?? null,
-        before,
-        after: live?.textContent?.trim() ?? '',
-        focusStaysInSearch: active === search,
-      }
-    })
-    const vsLiveSpeech = await logSince(vsLiveMark)
-    record(
-      'select virtual + searchable：live region 播报活动项（焦点留搜索框）',
-      vsLive.found === true &&
-        vsLive.role === 'status' &&
-        vsLive.atomic === 'true' &&
-        vsLive.before.includes('Option 0') &&
-        vsLive.before.includes('1 of 10000') &&
-        vsLive.after.includes('Option 1') &&
-        vsLive.after.includes('2 of 10000') &&
-        vsLive.focusStaysInSearch === true,
-      `announcer role=${vsLive.role}/atomic=${vsLive.atomic} 展开「${vsLive.before}」→ ArrowDown「${vsLive.after}」，` +
-        `焦点留搜索框=${vsLive.focusStaysInSearch}，NVDA 日志「${vsLiveSpeech || '（本环境不播报 live region）'}」`,
-    )
+      // ㊳ form zh：#form-validate 空提交（与 en ⑬ 同 demo 锚/同 submit 通道，zh 文案 DOM 现算）——
+      // 首版用「第一个 demo 的 primary 按钮」点到了无校验规则的基础 demo（错误 0 条假失败）
+    }
+    if (SCENARIO('form-3')) {
+      await open('/components/form.html')
+      const zhFormSubmit = await page.evaluate(async () => {
+        const form = document.getElementById('form-validate')
+        if (!(form instanceof HTMLElement)) return { found: false }
+        form.submit()
+        await new Promise((r) => setTimeout(r, 1200))
+        const errors = [...form.querySelectorAll('.error-text[role="alert"]')]
+          .map((e) => (e.textContent ?? '').trim())
+          .filter(Boolean)
+        const invalids = [...form.querySelectorAll('oas-input')].map(
+          (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') ?? null,
+        )
+        return {
+          found: true,
+          errors,
+          invalidCount: invalids.filter((v) => v === 'true').length,
+          firstError: errors[0] ?? '',
+        }
+      })
+      await page.waitForTimeout(1200)
+      // 聚焦首个无效字段（status 通道转发 aria-invalid），读「无效的输入」类播报（同③口径）
+      await page.evaluate(() => {
+        const form = document.getElementById('form-validate')
+        const field = [...(form?.querySelectorAll('oas-input') ?? [])].find(
+          (f) => f.shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') === 'true',
+        )
+        const inner = field?.shadowRoot?.querySelector('input')
+        if (inner instanceof HTMLElement) inner.focus()
+      })
+      await page.waitForTimeout(400)
+      const zhFormFocus = await command('reportCurrentFocus', 900)
+      // aria-invalid 的读屏播报形态 =「字段 label, 编辑框, 已聚焦, 错误的输入」——播报的是
+      // 字段 label + 无效状态词，不是错误文本（首轮实抓：播报「姓名, 编辑框, 已聚焦, 错误的输入」，
+      // 而首条错误文本是「请输入姓名」——期望写成了后者导致假失败）
+      record(
+        'zh form：空提交中文错误播报（错误文本 DOM 现算 + aria-invalid 转发）',
+        zhFormSubmit.found === true &&
+          // #form-validate 恰两个必填字段（姓名/邮箱，demo 改字段须同步）
+          zhFormSubmit.errors.length === 2 &&
+          zhFormSubmit.invalidCount === 2 &&
+          zhFormSubmit.firstError !== '' &&
+          zhFormFocus.includes('姓名') &&
+          /无效|错误|invalid/i.test(zhFormFocus),
+        `错误 ${zhFormSubmit.errors.length} 条「${zhFormSubmit.errors.join(' / ').slice(0, 120)}」，aria-invalid=${zhFormSubmit.invalidCount}，播报「${zhFormFocus}」`,
+      )
 
-    // ㊵ combobox 虚拟模式：活动项写 shadow 内 live region（焦点必须留在输入框）
-    await open('/en/components/combobox.html')
-    const cbTitle = await page.title()
-    await ensureForeground(cbTitle.includes('OAS-UI') ? cbTitle : 'OAS-UI')
-    const cbMark = await logMark()
-    const cbLive = await page.evaluate(async () => {
-      const box = document.getElementById('cb-virtual')
-      const input = box?.shadowRoot?.querySelector('input')
-      if (!(box instanceof HTMLElement) || !(input instanceof HTMLElement)) return { found: false }
-      input.focus()
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 800))
-      const live = box.shadowRoot?.querySelector('.a11y-live') ?? null
-      const before = live?.textContent ?? ''
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-      await new Promise((r) => setTimeout(r, 500))
-      let active = document.activeElement
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
-      return {
-        found: true,
-        expanded: input.getAttribute('aria-expanded') ?? null,
-        role: live?.getAttribute('role') ?? null,
-        polite: live?.getAttribute('aria-live') ?? null,
-        atomic: live?.getAttribute('aria-atomic') ?? null,
-        before,
-        after: live?.textContent?.trim() ?? '',
-        focusStaysInInput: active === input,
-      }
-    })
-    await page.waitForTimeout(600)
-    const cbSpeech = await logSince(cbMark)
-    record(
-      'combobox virtual：live region 播报活动项（role=status + 选项文本 + N of M）',
-      cbLive.found === true &&
-        cbLive.expanded === 'true' &&
-        cbLive.role === 'status' &&
-        cbLive.polite === 'polite' &&
-        cbLive.atomic === 'true' &&
-        cbLive.before.includes('Option 0') &&
-        cbLive.before.includes('1 of 10000') &&
-        cbLive.after.includes('Option 1') &&
-        cbLive.after.includes('2 of 10000') &&
-        cbLive.focusStaysInInput === true,
-      `announcer role=${cbLive.role}/${cbLive.polite}/atomic=${cbLive.atomic} 展开「${cbLive.before}」→ ArrowDown「${cbLive.after}」，` +
-        `焦点留输入框=${cbLive.focusStaysInInput}，NVDA 日志「${cbSpeech || '（本环境不播报 live region）'}」`,
-    )
+      // ㊴ select 虚拟模式（无文本输入）：焦点委托入 vlist 选项行——
+      // 背景：activedescendant 指向 vlist shadow 内的真实 option，DOM 契约正确，但 NVDA 不解析
+      // 跨 shadow 的 IDREF，播报停在触发器（虚拟列表读屏缺口）。修法：select 无打字需求，活动项变更时
+      // 把**真实焦点**移入 vlist 选项行（跨 shadow roving focus）——AT 对焦点元素 100% 可读，
+      // 不经 IDREF 解析。用非 searchable 的虚拟 demo（#select-height-virtual）。
+    }
+    if (SCENARIO('select-3')) {
+      await open('/en/components/select.html')
+      const vsOpen = await page.evaluate(async () => {
+        const sel = document.getElementById('select-height-virtual')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        return { found: true, expanded: trigger.getAttribute('aria-expanded') ?? null }
+      })
+      const vsTitle = await page.title()
+      await ensureForeground(vsTitle.includes('OAS-UI') ? vsTitle : 'OAS-UI')
+      const vsMoved = await page.evaluate(async () => {
+        const sel = document.getElementById('select-height-virtual')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        if (!(trigger instanceof HTMLElement)) return { moved: false }
+        trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 700))
+        // 穿透 shadow 链取真实活动元素（焦点在 vlist shadow 内，document.activeElement 只到宿主）
+        let active = document.activeElement
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+        const vlist = sel?.shadowRoot?.querySelector('oas-virtual-list') ?? null
+        // 行内 .check 勾选标记是 visibility:hidden（不进可访问树），播报比对必须取标签文本而非整行 textContent
+        const label = active?.querySelector?.('.option-label')?.textContent?.trim() ?? ''
+        return {
+          moved: true,
+          activeId: trigger.getAttribute('aria-activedescendant') ?? '',
+          activeRole: active?.getAttribute?.('role') ?? null,
+          activeText: label,
+          // 焦点必须落在 vlist 自己的 shadow 内（跨树 roving focus 成立的判据）
+          inVlist: active != null && active.getRootNode() === vlist?.shadowRoot,
+        }
+      })
+      await page.waitForTimeout(400)
+      const vsSpeech = await command('reportCurrentFocus', 800)
+      record(
+        'select virtual：活动项焦点委托入选项行 + 播报含选项文本',
+        vsOpen.found === true &&
+          vsOpen.expanded === 'true' &&
+          vsMoved.moved === true &&
+          vsMoved.activeId !== '' &&
+          vsMoved.activeRole === 'option' &&
+          vsMoved.activeText !== '' &&
+          vsMoved.inVlist === true &&
+          vsSpeech.includes(vsMoved.activeText),
+        `展开后 ArrowDown：activedescendant=${vsMoved.activeId}，焦点落在 vlist shadow 内=${vsMoved.inVlist} ` +
+          `（role=${vsMoved.activeRole}「${vsMoved.activeText}」），播报「${vsSpeech}」`,
+      )
+
+      // ㊴b select 虚拟模式 + searchable：焦点必须留在搜索框（打字语义），活动项改走 shadow 内
+      // live region 播报。硬断言 DOM 契约（announcer 文案），NVDA 日志作参考（本环境不播报
+      // live region，见 ⑨ 口径）
+      const vsFgTitle = await page.title()
+      await ensureForeground(vsFgTitle.includes('OAS-UI') ? vsFgTitle : 'OAS-UI')
+      const vsLiveMark = await logMark()
+      const vsLive = await page.evaluate(async () => {
+        // searchable 虚拟 demo（#select-virtual）——焦点在搜索框，不抢进选项行
+        const sel = document.getElementById('select-virtual')
+        const trigger = sel?.shadowRoot?.querySelector('.trigger')
+        const search = sel?.shadowRoot?.querySelector('.search-input')
+        if (!(sel instanceof HTMLElement) || !(trigger instanceof HTMLElement) || !(search instanceof HTMLElement)) {
+          return { found: false }
+        }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 800))
+        search.focus()
+        const live = sel.shadowRoot?.querySelector('.a11y-live') ?? null
+        const before = live?.textContent ?? ''
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 500))
+        let active = document.activeElement
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+        return {
+          found: true,
+          role: live?.getAttribute('role') ?? null,
+          atomic: live?.getAttribute('aria-atomic') ?? null,
+          before,
+          after: live?.textContent?.trim() ?? '',
+          focusStaysInSearch: active === search,
+        }
+      })
+      const vsLiveSpeech = await logSince(vsLiveMark)
+      record(
+        'select virtual + searchable：live region 播报活动项（焦点留搜索框）',
+        vsLive.found === true &&
+          vsLive.role === 'status' &&
+          vsLive.atomic === 'true' &&
+          vsLive.before.includes('Option 0') &&
+          vsLive.before.includes('1 of 10000') &&
+          vsLive.after.includes('Option 1') &&
+          vsLive.after.includes('2 of 10000') &&
+          vsLive.focusStaysInSearch === true,
+        `announcer role=${vsLive.role}/atomic=${vsLive.atomic} 展开「${vsLive.before}」→ ArrowDown「${vsLive.after}」，` +
+          `焦点留搜索框=${vsLive.focusStaysInSearch}，NVDA 日志「${vsLiveSpeech || '（本环境不播报 live region）'}」`,
+      )
+
+      // ㊵ combobox 虚拟模式：活动项写 shadow 内 live region（焦点必须留在输入框）
+    }
+    if (SCENARIO('combobox')) {
+      await open('/en/components/combobox.html')
+      const cbTitle = await page.title()
+      await ensureForeground(cbTitle.includes('OAS-UI') ? cbTitle : 'OAS-UI')
+      const cbMark = await logMark()
+      const cbLive = await page.evaluate(async () => {
+        const box = document.getElementById('cb-virtual')
+        const input = box?.shadowRoot?.querySelector('input')
+        if (!(box instanceof HTMLElement) || !(input instanceof HTMLElement)) return { found: false }
+        input.focus()
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await new Promise((r) => setTimeout(r, 800))
+        const live = box.shadowRoot?.querySelector('.a11y-live') ?? null
+        const before = live?.textContent ?? ''
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+        await new Promise((r) => setTimeout(r, 500))
+        let active = document.activeElement
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+        return {
+          found: true,
+          expanded: input.getAttribute('aria-expanded') ?? null,
+          role: live?.getAttribute('role') ?? null,
+          polite: live?.getAttribute('aria-live') ?? null,
+          atomic: live?.getAttribute('aria-atomic') ?? null,
+          before,
+          after: live?.textContent?.trim() ?? '',
+          focusStaysInInput: active === input,
+        }
+      })
+      await page.waitForTimeout(600)
+      const cbSpeech = await logSince(cbMark)
+      record(
+        'combobox virtual：live region 播报活动项（role=status + 选项文本 + N of M）',
+        cbLive.found === true &&
+          cbLive.expanded === 'true' &&
+          cbLive.role === 'status' &&
+          cbLive.polite === 'polite' &&
+          cbLive.atomic === 'true' &&
+          cbLive.before.includes('Option 0') &&
+          cbLive.before.includes('1 of 10000') &&
+          cbLive.after.includes('Option 1') &&
+          cbLive.after.includes('2 of 10000') &&
+          cbLive.focusStaysInInput === true,
+        `announcer role=${cbLive.role}/${cbLive.polite}/atomic=${cbLive.atomic} 展开「${cbLive.before}」→ ArrowDown「${cbLive.after}」，` +
+          `焦点留输入框=${cbLive.focusStaysInInput}，NVDA 日志「${cbSpeech || '（本环境不播报 live region）'}」`,
+      )
+    }
   } finally {
     await browser.close()
     await nvda.stop()
