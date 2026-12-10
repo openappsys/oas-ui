@@ -1,5 +1,11 @@
 \n## [未发布]
 
+- **docs：英文总览页 StatusBar 显示名与侧栏对齐**：`status-bar` 条目显示名改 "StatusBar (Mobile)"（与 A 批侧栏 `enItemNames` 同一套显示名），`statusbar` 保持 "StatusBar"，描述行不动
+- **fix(scheduler)：`.day.outside` 排除选中/范围类（预防性护栏）**：与 calendar 跨月选中格修复同口径——`:not(.selected):not(.range-start):not(.range-end)`；当前 scheduler 无这些状态类，属零行为变更的护栏（防未来加选中视觉时被 outside 弱化覆盖）
+- **test(a11y)：NVDA 走查脚本支持 `--only` 单场景与 `--list`**：40 个场景以 open() 边界登记（重名加序号），`--only <scenario>` 单场景跑、`--list` 列场景、未知名早校验（早于网络与 NVDA 动作）；无 `--only` 时全量跑行为不变——单项验证成本从全量 40 场景降到单场景
+- **test(e2e)：tour typewriter 采样改为等增长**：固定 `150ms × 5` 采样改「循环采样直到出现增长（上限 5s）+ 收尾补采」——断言语义不变（首值 < 末值、单调不减），消除固定窗口的时序脆弱；本地 webkit + firefox × 4 重复稳定
+- **fix(release)：verify-quality 兼容 gitea Actions**：gitea runner 无 gh CLI（v2.7.1 发布时 verify-quality 因 `spawnSync gh ENOENT` fail closed）——环境判定（`GITEA_ACTIONS=true`，Gitea 会同时注入 `GITHUB_*` 故不能用它认环境）→ gitea 分支用 `GITHUB_API_URL` 的 actions/runs API 查同 SHA CI run（token 取 `GITHUB_TOKEN`/`GITEA_TOKEN`），`normalizeGiteaRun` 纯函数把 Gitea 单值状态归一化为 GitHub 的 status+conclusion 形状（未知状态 → completed + 原值，自然 fail closed）——**判定矩阵只走 `evaluateCiRuns`，不出现第二套放行逻辑**；GitHub 分支零改动（gh api 原样）；本地 mock 验证 38 passed（含 gitea 绿放行 + run 在跑/API 500/响应异常三态 fail closed）
+
 - **fix(docs)：语言提示丸按实测矩形让开顶栏**：窄宽度（≤1024）+ 语言提示条同现时，提示丸（fixed 覆盖层，y=12~52 落在 64px 顶栏带内）压住「指南」与「设计 Token」左端致视觉截断——根因是覆盖层遮挡而非布局挤压；`LangHint.vue` offset 改实测自适应（量提示丸矩形与顶栏可交互控件求交，相交则下移至顶栏实测高 + 8px，否则保持栏内浮放；不写死断点——提示丸宽度随文案/语言变化），resize/文案/可见性变化重算；homepage.spec 加提示丸让位回归守卫（1024 下不与搜索框/导航项相交、导航项不截断）
 - **test(e2e)：时序敏感断言改轮询收敛/快照断言（CI flake 根治）**：tour 滚动帧数（前置信号 ≥2→≥1，真不变量「每个中间帧都隐藏」保留）与 append-to=body（poll 成功后再读一次的竞态改轮询返回快照）、table-server hover/idle 颜色（过渡中途取色改 poll 收敛终态）、tree-select 移动端抽屉（5s waitForFunction 改 poll 10s 含形态标记）、marquee 速度通道（布局落定前轮询收敛再精确断言）、conversation track-visible（二次读取改收敛快照）——语义不变（验证目标原样），只消除时序竞态；本地 firefox+webkit 重复跑稳定（tour 36/36、目标用例各 4 passed、全文件 105 passed）
 
