@@ -1,4 +1,7 @@
-# Changelog
+\n## [未发布]
+
+- **docs(site)：英文侧栏 StatusBar 同名区分**：`status-bar`（移动端状态栏占位）与 `statusbar`（桌面底栏）在 en 侧栏同文（en 名派生 `text.split(' ')[0]` 缺陷）——新增 `enItemNames` 按链接定向覆盖表（`status-bar` → "StatusBar (Mobile)"，组件英文名/页面标题/API 契约不动）+ 侧栏显示名唯一性守卫（同文撞名必须显式区分）
+- **chore(deps)：测试工具链精确锁**：`@guidepup/guidepup` ^0.41.0→0.41.0、`@guidepup/playwright` ^0.21.0→0.21.0、`shiki` ^4.6.0→4.6.1（lock 实际解析版本）——测试/构建工具链补丁漂移防护（guidepup 补丁改 NVDA 驱动→走查漂移、shiki 补丁改高亮→e2e 漂移），lock 仅改 3 行 specifier（frozen-lockfile 复核零解析漂移）
 
 ## [2.7.1] - 2026-12-09
 
