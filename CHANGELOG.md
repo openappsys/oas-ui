@@ -1,5 +1,8 @@
 \n## [未发布]
 
+- **fix(docs)：语言提示丸按实测矩形让开顶栏**：窄宽度（≤1024）+ 语言提示条同现时，提示丸（fixed 覆盖层，y=12~52 落在 64px 顶栏带内）压住「指南」与「设计 Token」左端致视觉截断——根因是覆盖层遮挡而非布局挤压；`LangHint.vue` offset 改实测自适应（量提示丸矩形与顶栏可交互控件求交，相交则下移至顶栏实测高 + 8px，否则保持栏内浮放；不写死断点——提示丸宽度随文案/语言变化），resize/文案/可见性变化重算；homepage.spec 加提示丸让位回归守卫（1024 下不与搜索框/导航项相交、导航项不截断）
+- **test(e2e)：时序敏感断言改轮询收敛/快照断言（CI flake 根治）**：tour 滚动帧数（前置信号 ≥2→≥1，真不变量「每个中间帧都隐藏」保留）与 append-to=body（poll 成功后再读一次的竞态改轮询返回快照）、table-server hover/idle 颜色（过渡中途取色改 poll 收敛终态）、tree-select 移动端抽屉（5s waitForFunction 改 poll 10s 含形态标记）、marquee 速度通道（布局落定前轮询收敛再精确断言）、conversation track-visible（二次读取改收敛快照）——语义不变（验证目标原样），只消除时序竞态；本地 firefox+webkit 重复跑稳定（tour 36/36、目标用例各 4 passed、全文件 105 passed）
+
 - **docs(site)：英文侧栏 StatusBar 同名区分**：`status-bar`（移动端状态栏占位）与 `statusbar`（桌面底栏）在 en 侧栏同文（en 名派生 `text.split(' ')[0]` 缺陷）——新增 `enItemNames` 按链接定向覆盖表（`status-bar` → "StatusBar (Mobile)"，组件英文名/页面标题/API 契约不动）+ 侧栏显示名唯一性守卫（同文撞名必须显式区分）
 - **chore(deps)：测试工具链精确锁**：`@guidepup/guidepup` ^0.41.0→0.41.0、`@guidepup/playwright` ^0.21.0→0.21.0、`shiki` ^4.6.0→4.6.1（lock 实际解析版本）——测试/构建工具链补丁漂移防护（guidepup 补丁改 NVDA 驱动→走查漂移、shiki 补丁改高亮→e2e 漂移），lock 仅改 3 行 specifier（frozen-lockfile 复核零解析漂移）
 
