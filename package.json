@@ -76,8 +76,8 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.10",
-    "@guidepup/guidepup": "^0.41.0",
-    "@guidepup/playwright": "^0.21.0",
+    "@guidepup/guidepup": "0.41.0",
+    "@guidepup/playwright": "0.21.0",
     "@oas-ui/theme": "workspace:*",
     "@oas-ui/ui": "workspace:*",
     "@playwright/test": "1.65.2",

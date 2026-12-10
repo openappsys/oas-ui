@@ -173,10 +173,10 @@ importers:
         specifier: 2.6.10
         version: 2.6.10
       '@guidepup/guidepup':
-        specifier: ^0.41.0
+        specifier: 0.41.0
         version: 0.41.0
       '@guidepup/playwright':
-        specifier: ^0.21.0
+        specifier: 0.21.0
         version: 0.21.0(@guidepup/guidepup@0.41.0)(@playwright/test@1.65.2)
       '@oas-ui/theme':
         specifier: workspace:*
@@ -226,7 +226,7 @@ importers:
         specifier: workspace:*
         version: link:../ui
       shiki:
-        specifier: ^4.6.0
+        specifier: 4.6.1
         version: 4.6.1
       vitepress:
         specifier: 2.0.0-alpha.20
