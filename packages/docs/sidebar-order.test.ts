@@ -159,12 +159,21 @@ describe('文档导航分组（心智分组）', () => {
     expect(byHref.get('/en/components/statusbar')).toBe('StatusBar')
   })
 
-  it('顶栏含动效入口（zh/en 各两处：指南区侧栏 + 顶栏 nav）', () => {
+  it('顶栏只放一级分类：不含动效专题入口（动效仅在指南区侧栏）', () => {
     const cfg = readFileSync(resolve(import.meta.dirname, './docs/.vitepress/config.ts'), 'utf8')
-    // 同一条目同时出现在 guideItems 与 nav；任一侧漏配即少一处（单行字面量，与既有守卫口径一致）
+    // 指南区侧栏入口保留且唯一（专题页的正确位置）
     const zhCount = (cfg.match(/text:\s*'动效',\s*link:\s*'\/guide\/motion'/g) ?? []).length
     const enCount = (cfg.match(/text:\s*'Motion',\s*link:\s*'\/en\/guide\/motion'/g) ?? []).length
-    expect(zhCount, '中文：指南区侧栏 + 顶栏 nav 各一处').toBe(2)
-    expect(enCount, '英文：指南区侧栏 + 顶栏 nav 各一处').toBe(2)
+    expect(zhCount, '中文动效入口应只出现在指南区侧栏').toBe(1)
+    expect(enCount, '英文动效入口应只出现在指南区侧栏').toBe(1)
+    // 顶栏 nav（zh 顶层 + en locale 各一）：只放一级分类与外部链接，不放专题页
+    const navs = [...cfg.matchAll(/nav:\s*\[([\s\S]*?)\n\s*\],/g)].map((m) => m[1]!)
+    expect(navs.length, '应能解析出 zh/en 两个 nav 块').toBe(2)
+    const [zhNav, enNav] = navs
+    expect(zhNav, '中文顶栏不应含动效专题入口').not.toContain('/guide/motion')
+    expect(enNav, '英文顶栏不应含动效专题入口').not.toContain('/en/guide/motion')
+    // 一级分类入口仍在（撤销动效项不连带误删）
+    for (const text of ["text: '指南'", "text: '设计 Token'"]) expect(zhNav).toContain(text)
+    for (const text of ["text: 'Guide'", "text: 'Tokens'"]) expect(enNav).toContain(text)
   })
 })
