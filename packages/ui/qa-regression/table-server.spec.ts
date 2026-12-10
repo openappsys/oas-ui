@@ -284,12 +284,22 @@ test('table server：重试按钮 hover 前后可读（F1：hover 文字 text-on
   await expect(retry).toBeVisible()
 
   // 静置态：danger 描边 + danger 文字（描边按钮）
-  const idle = await retry.evaluate((el) => {
-    const cs = getComputedStyle(el)
-    return { color: cs.color, background: cs.backgroundColor }
-  })
-  expect(idle.color, '静置文字 = danger（#dc2626）').toBe('rgb(220, 38, 38)')
-  expect(idle.background, '静置底 = 页面底色（非 danger 实底）').not.toBe('rgb(220, 38, 38)')
+  const readColors = () =>
+    retry.evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return { color: cs.color, background: cs.backgroundColor }
+    })
+  // 颜色走 180ms 过渡：满负载下按钮出现后的首帧可能读到中间色，轮询收敛到终态再断言
+  //（断言目标不变，只把「立刻读」换成「等它到」）
+  await expect
+    .poll(
+      async () => {
+        const { color, background } = await readColors()
+        return color === 'rgb(220, 38, 38)' && background !== 'rgb(220, 38, 38)'
+      },
+      { timeout: 5000, message: '静置态颜色收敛（danger 文字、非 danger 实底）' },
+    )
+    .toBe(true)
 
   // hover 态（修复）：danger 实底 + text-on-danger 反色文字——light 下白字红底可读
   //（修复前 hover 用 danger-text：light 下 #d82525 文字压 #dc2626 底近乎不可读）
@@ -312,22 +322,29 @@ test('table server：重试按钮 hover 前后可读（F1：hover 文字 text-on
     }),
   )
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
-  const hoverLight = await retry.evaluate((el) => {
-    const cs = getComputedStyle(el)
-    return { color: cs.color, background: cs.backgroundColor }
-  })
-  expect(hoverLight.background, 'hover 底 = danger 实底').toBe('rgb(220, 38, 38)')
-  expect(hoverLight.color, 'hover 文字 = text-on-danger（light #fff）').toBe('rgb(255, 255, 255)')
+  // hover 颜色同样经过渡落地：轮询到终态再断言（终态值与原断言一致）
+  await expect
+    .poll(
+      async () => {
+        const cs = await readColors()
+        return `${cs.background}|${cs.color}`
+      },
+      { timeout: 5000, message: 'hover 态颜色收敛（light：danger 实底 + 白字）' },
+    )
+    .toBe('rgb(220, 38, 38)|rgb(255, 255, 255)')
 
   // dark 主题：text-on-danger=#18181b 深字压 #fbb2b2 亮红底（修复前 danger-text=#fbb2b2 与底同值全隐）
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
-  const hoverDark = await retry.evaluate((el) => {
-    const cs = getComputedStyle(el)
-    return { color: cs.color, background: cs.backgroundColor }
-  })
-  expect(hoverDark.background, 'dark hover 底 = danger（#fbb2b2）').toBe('rgb(251, 178, 178)')
-  expect(hoverDark.color, 'dark hover 文字 = text-on-danger（#18181b 深字）').toBe('rgb(24, 24, 27)')
+  await expect
+    .poll(
+      async () => {
+        const cs = await readColors()
+        return `${cs.background}|${cs.color}`
+      },
+      { timeout: 5000, message: 'hover 态颜色收敛（dark：亮红实底 + 深字）' },
+    )
+    .toBe('rgb(251, 178, 178)|rgb(24, 24, 27)')
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
 })
 

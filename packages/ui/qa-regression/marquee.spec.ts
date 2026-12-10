@@ -27,19 +27,31 @@ test('marquee 速度通道：测量退出 measuring、时长 = 内容宽 / speed
     null,
     { timeout: 10000 },
   )
-  const t = await page.evaluate(() => {
-    const track = document
-      .querySelector('oas-marquee[speed="96"]')!
-      .shadowRoot!.querySelector<HTMLElement>('[part="track"]')!
-    const group = document
-      .querySelector('oas-marquee[speed="96"]')!
-      .shadowRoot!.querySelector<HTMLElement>('.group:not(.clone)')!
-    return {
-      shift: parseFloat(track.style.getPropertyValue('--oas-marquee-shift')),
-      duration: parseFloat(track.style.getPropertyValue('--oas-marquee-duration')),
-      groupW: group.getBoundingClientRect().width,
-    }
-  })
+  const readMetrics = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('oas-marquee[speed="96"]')!
+      const track = host.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!
+      const group = host.shadowRoot!.querySelector<HTMLElement>('.group:not(.clone)')!
+      return {
+        shift: parseFloat(track.style.getPropertyValue('--oas-marquee-shift')),
+        duration: parseFloat(track.style.getPropertyValue('--oas-marquee-duration')),
+        groupW: group.getBoundingClientRect().width,
+      }
+    })
+  // 度量随字体/布局落定可能重跑（ResizeObserver）：等「位移 = 实测内容宽」与「时长 = 位移 ÷ 速度」
+  // 同时收敛再断言，避免读到上一轮布局的瞬时值（终态断言与容差不变）
+  await expect
+    .poll(
+      async () => {
+        const m = await readMetrics()
+        const shiftOk = Math.abs(m.shift - m.groupW) <= 0.05
+        const durationOk = Math.abs(m.duration - m.shift / 96) < Math.max(0.05, m.shift / 9600)
+        return shiftOk && durationOk
+      },
+      { timeout: 10000, message: '位移/时长与实测内容宽收敛' },
+    )
+    .toBe(true)
+  const t = await readMetrics()
   // 精确契约：位移距离 === 源组实测内容宽（无缝循环平移的距离就是「一组内容」的宽）
   expect(t.shift, '位移距离 = 源组实测内容宽').toBeCloseTo(t.groupW, 2)
   // 速度语义：像素/秒真实速度 → 时长 = 距离 / 速度（1% 容差）

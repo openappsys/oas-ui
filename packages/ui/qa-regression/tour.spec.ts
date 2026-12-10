@@ -121,52 +121,40 @@ test('tour append-to=body：portal host 显示 + 弹窗非零尺寸 + 高亮框�
     btn.scrollIntoView({ block: 'center' })
     btn.click()
   })
-  // portal 弹窗就绪的真实信号：portal host 显示、弹窗非零、高亮框住目标（即末段断言条件本身）
+  // portal 弹窗就绪的真实信号：portal host 显示、弹窗非零、高亮框住目标（即末段断言条件本身）。
+  // 断言直接吃「轮询成功那一轮的快照」——不再 poll 后再读一次：两次读取之间浮层仍在定位/滚动收敛，
+  // 旧写法给了终态断言一个竞态窗口（本地 webkit 实抓到 flaky）。
+  const holder: {
+    snap: { hostDisplay: string; popupW: number; popupH: number; hlOnTarget: boolean } | null
+  } = { snap: null }
   await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const ph = [...document.body.children].find((c) => c.shadowRoot && c.shadowRoot.querySelector('.popup'))
-        if (!ph) return false
-        const sr = ph.shadowRoot!
-        const popup = sr.querySelector('.popup') as HTMLElement
-        const hl = sr.querySelector('.highlight') as HTMLElement | null
-        const target = document.querySelector('#tour-pp1')
-        if (!popup || !target) return false
-        const pr = popup.getBoundingClientRect()
-        const hr = hl?.getBoundingClientRect()
-        const tr = target.getBoundingClientRect()
-        return (
-          getComputedStyle(ph).display !== 'none' &&
-          pr.width > 50 &&
-          pr.height > 20 &&
-          !!hr &&
-          Math.abs(hr.x - tr.x) < 12 &&
-          Math.abs(hr.y - tr.y) < 12
-        )
-      }),
+    .poll(
+      async () => {
+        const snap = await page.evaluate(() => {
+          const ph = [...document.body.children].find((c) => c.shadowRoot && c.shadowRoot.querySelector('.popup'))
+          if (!ph) return null
+          const sr = ph.shadowRoot!
+          const popup = sr.querySelector('.popup') as HTMLElement
+          const hl = sr.querySelector('.highlight') as HTMLElement | null
+          const target = document.querySelector('#tour-pp1')
+          if (!popup || !target) return null
+          const pr = popup.getBoundingClientRect()
+          const hr = hl?.getBoundingClientRect()
+          const tr = target.getBoundingClientRect()
+          return {
+            hostDisplay: getComputedStyle(ph).display,
+            popupW: pr.width,
+            popupH: pr.height,
+            hlOnTarget: !!hr && Math.abs(hr.x - tr.x) < 12 && Math.abs(hr.y - tr.y) < 12,
+          }
+        })
+        holder.snap = snap
+        return !!snap && snap.hostDisplay !== 'none' && snap.popupW > 50 && snap.popupH > 20 && snap.hlOnTarget
+      },
+      { timeout: 10000 },
     )
     .toBe(true)
-  const r = await page.evaluate(() => {
-    const ph = [...document.body.children].find((c) => c.shadowRoot && c.shadowRoot.querySelector('.popup'))
-    if (!ph) return { noPortal: true }
-    const sr = ph.shadowRoot!
-    const popup = sr.querySelector('.popup')!
-    const hl = sr.querySelector('.highlight')
-    const target = document.querySelector('#tour-pp1')!
-    const rect = (el: Element) => {
-      const r = el.getBoundingClientRect()
-      return { x: r.x, y: r.y, w: r.width, h: r.height }
-    }
-    const pr = rect(popup)
-    const hr = hl ? rect(hl) : null
-    const tr = rect(target)
-    return {
-      hostDisplay: getComputedStyle(ph).display,
-      popupW: pr.w,
-      popupH: pr.h,
-      hlOnTarget: hr ? Math.abs(hr.x - tr.x) < 12 && Math.abs(hr.y - tr.y) < 12 : false,
-    }
-  })
+  const r = holder.snap!
   expect(r.hostDisplay, 'portal host 应显示').not.toBe('none')
   expect(r.popupW, '弹窗应有宽度').toBeGreaterThan(50)
   expect(r.popupH, '弹窗应有高度').toBeGreaterThan(20)
@@ -264,10 +252,12 @@ test('tour 目标在视口外首次打开：滚动期间弹窗隐藏（不闪现
         s.scrollY !== prev.scrollY || (s.scrollY !== samples.at(-1)!.scrollY && s.scrollY !== samples[0]!.scrollY)
       return moving && s.scrollY !== samples.at(-1)!.scrollY
     })
+    // 中间帧数只作「确实观察到动画滚动」的前置信号：CI 满负载下 rAF 采样可能稀到只命中一个
+    // 中间位置（采样稀疏 ≠ 无动画）；真不变量是下方「每个被采到的中间帧都隐藏」。
     expect(
       new Set(midScroll.map((s) => s.scrollY)).size,
-      '平滑滚动期间应有多个中间滚动位置（帧数随浏览器滚动实现不同）',
-    ).toBeGreaterThanOrEqual(2)
+      '平滑滚动期间应至少观察到一个中间滚动位置（帧数随浏览器滚动实现与采样疏密不同）',
+    ).toBeGreaterThanOrEqual(1)
     for (const s of midScroll) {
       expect(s.pending || s.opacity < 0.1, `滚动途中帧（scrollY=${s.scrollY}）弹窗应隐藏（pending 或近透明）`).toBe(
         true,

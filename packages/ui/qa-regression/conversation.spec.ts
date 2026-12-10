@@ -578,16 +578,25 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
       return { actual: [...host.visibleMessageIds], expected }
     })
   const sameSet = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b)
-  const pollVisibleMatchesGeometry = () =>
-    expect
+  /**
+   * 轮询到「可见集 = 几何现算集」并返回**该轮**快照。不再「poll 成功后再读一次」：
+   * 两次读取之间 IO 仍可能落定新一帧，旧写法给快照断言制造了竞态窗口（CI 实挂面）。
+   */
+  const waitVisibleMatchesGeometry = async () => {
+    const holder: { snap: { actual: string[]; expected: string[] } | null } = { snap: null }
+    await expect
       .poll(
         async () => {
-          const { actual, expected } = await readVisible()
-          return sameSet(actual, expected)
+          const r = await readVisible()
+          holder.snap = r
+          return sameSet(r.actual, r.expected)
         },
         { timeout: 5000 },
       )
       .toBe(true)
+    if (!holder.snap) throw new Error('可见集快照缺失（轮询未产出）')
+    return holder.snap
+  }
 
   // 底部（初始自动滚到底落定：可滚时贴底；视口容得下全部行时本就在底）
   await expect
@@ -602,8 +611,7 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
     )
     .toBeLessThanOrEqual(8)
   // 底部可见集 deep-equals 该滚动位置的几何现算集（IO 回调异步落定 → 轮询收敛）
-  await pollVisibleMatchesGeometry()
-  const bottom = await readVisible()
+  const bottom = await waitVisibleMatchesGeometry()
   expect(Array.isArray(bottom.actual)).toBe(true)
   // 视口内必有行：几何期望非空，可见集与其逐项一致
   expect(bottom.expected.length, '几何现算集非空（视口内必有行）').toBeGreaterThanOrEqual(1)
@@ -629,8 +637,7 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
     )
     .toBe(0)
   // 顶部可见集 deep-equals 顶部几何现算集
-  await pollVisibleMatchesGeometry()
-  const top = await readVisible()
+  const top = await waitVisibleMatchesGeometry()
   // 视口内必有行：几何期望非空，可见集与其逐项一致
   expect(top.expected.length, '几何现算集非空（视口内必有行）').toBeGreaterThanOrEqual(1)
   expect(top.actual, '可见集与几何现算集逐项一致').toEqual(top.expected)

@@ -165,27 +165,32 @@ test('tree-select 移动端：底部抽屉贴视口底展开 + 搜索/树面板�
     await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
     await up(page, 'oas-tree-select')
     const host = page.locator('oas-tree-select').first()
-    await expect(host).toHaveAttribute('data-mobile-sheet', '')
+    // 移动形态判定（matchMedia + 首次布局）在满负载下可能晚于首帧，轮询到形态标记落地
+    await expect(host).toHaveAttribute('data-mobile-sheet', '', { timeout: 10000 })
     await host.locator('[part="trigger"]').click()
-    await page.waitForFunction(
-      () => {
-        const root = document.querySelector('oas-tree-select')!.shadowRoot!
-        return root.querySelector('[part="dropdown"]')!.classList.contains('open')
-      },
-      null,
-      { timeout: 5000 },
-    )
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const root = document.querySelector('oas-tree-select')!.shadowRoot!
+            return root.querySelector('[part="dropdown"]')!.classList.contains('open')
+          }),
+        { timeout: 10000, message: '底部抽屉展开（dropdown.open）' },
+      )
+      .toBe(true)
     // 等底部抽屉升起动画落定（transform 收敛、面板贴视口底）后再量几何，避免量到动画中途
-    await page.waitForFunction(
-      () => {
-        const root = document.querySelector('oas-tree-select')!.shadowRoot!
-        const sheet = root.querySelector('oas-bottom-sheet') as HTMLElement
-        const panel = sheet.shadowRoot!.querySelector('.sheet') as HTMLElement
-        return Math.abs(panel.getBoundingClientRect().bottom - window.innerHeight) < 1
-      },
-      null,
-      { timeout: 5000 },
-    )
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const root = document.querySelector('oas-tree-select')!.shadowRoot!
+            const sheet = root.querySelector('oas-bottom-sheet') as HTMLElement
+            const panel = sheet.shadowRoot!.querySelector('.sheet') as HTMLElement
+            return Math.abs(panel.getBoundingClientRect().bottom - window.innerHeight)
+          }),
+        { timeout: 10000, message: '抽屉升起动画收敛（面板贴视口底 ≤1px）' },
+      )
+      .toBeLessThanOrEqual(1)
     const info = await host.evaluate((el) => {
       const root = el.shadowRoot!
       const sheet = root.querySelector('oas-bottom-sheet')!
