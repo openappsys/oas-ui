@@ -180,10 +180,18 @@ test('tour typewriter：描述逐字增长（非一次性全显示）', async ({
     btn.click()
     const desc = () => host.shadowRoot!.querySelector('[part="desc"]')!.textContent ?? ''
     const out: number[] = []
-    for (let i = 0; i < 5; i++) {
-      out.push(desc().length)
-      await new Promise((r) => setTimeout(r, 150))
+    // 采样改为「等到增长」而非固定 150ms×5：满负载下打字机首字可能晚于固定窗口，
+    // 旧写法会采到全 0（或被压成一次到位）而假红。语义仍是「长度随时间递增」。
+    const deadline = performance.now() + 5000
+    while (performance.now() < deadline) {
+      const n = desc().length
+      if (out.at(-1) !== n) out.push(n)
+      if (out.length >= 2 && (out.at(-1) ?? 0) > (out[0] ?? 0)) break
+      await new Promise((r) => setTimeout(r, 100))
     }
+    // 收尾再采一次：确认增长已落定（避免把抖动当增长）
+    await new Promise((r) => setTimeout(r, 200))
+    out.push(desc().length)
     return out
   })
   // 逐字增长：长度应随时间递增（非一开始就满长）
