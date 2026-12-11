@@ -21,6 +21,10 @@ const srcRoot = resolve(import.meta.dirname, 'src')
 // collectEntries 只收集 index.ts；Node-safe 的 ssr.ts 是 src 根级入口，单独补上
 const entries = collectEntries(srcRoot, srcRoot)
 entries['ssr'] = resolve(srcRoot, 'ssr.ts')
+// shared/haptics 是宿主可配的公开入口（全局开关 setHapticsEnabled / isHapticsEnabled）：
+// 只被内部组件按需 import 时，未使用的导出会被 tree-shake 掉；列为入口才能完整保留全部导出。
+// 消费方式：`@oas-ui/ui/shared/haptics`。
+entries['shared/haptics'] = resolve(srcRoot, 'shared/haptics.ts')
 
 export default defineConfig({
   plugins: [
