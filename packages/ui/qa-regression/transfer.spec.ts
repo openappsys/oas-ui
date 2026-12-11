@@ -114,7 +114,7 @@ test('transfer virtual：万级数据窗口化渲染且滚动后窗口平移', a
 // 曾现缺口：notification 无自动关闭倒计时反馈（用户不知何时消失）、长内容撑破卡片。
 // 本次补 show-progress（进度动画时长=duration）+ progress-position + scrollable。
 
-// —— 移动端硬伤修复回归：窄屏堆叠不溢出 + 触屏按钮排序（HTML5 DnD 触屏不可用）——
+// —— 移动端硬伤修复回归：窄容器堆叠不溢出 + 触屏按钮排序（HTML5 DnD 触屏不可用）——
 test('transfer 375 窄屏：双面板纵向堆叠，无横向溢出', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('/components/transfer.html', { waitUntil: 'domcontentloaded' })
@@ -122,19 +122,22 @@ test('transfer 375 窄屏：双面板纵向堆叠，无横向溢出', async ({ p
   const r = await page.evaluate(() => {
     const el = document.querySelector('#transfer-basic')!
     const hostRect = el.getBoundingClientRect()
+    const panels = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.panel')]
     const actions = el.shadowRoot!.querySelector('.actions') as HTMLElement
-    const panel = el.shadowRoot!.querySelector('.panel') as HTMLElement
+    const rects = panels.map((p) => p.getBoundingClientRect())
     return {
       hostW: Math.round(hostRect.width),
       hostRight: Math.round(hostRect.right),
       vw: document.documentElement.clientWidth,
-      hostDir: getComputedStyle(el).flexDirection,
+      // 堆叠判定走几何（宿主本身不再是 column：窄容器下子项各占整行实现纵向堆叠）
+      firstBottom: Math.round(rects[0]!.bottom),
+      secondTop: Math.round(rects[1]!.top),
       actionsDir: getComputedStyle(actions).flexDirection,
-      panelW: Math.round(panel.getBoundingClientRect().width),
+      panelW: Math.round(rects[0]!.width),
     }
   })
   // 修复前 180px×2 + 34px + gap ≈ 430px 刚性宽度在 375 视口溢出
-  expect(r.hostDir).toBe('column')
+  expect(r.secondTop, '第二块面板应在第一块下方（纵向堆叠）').toBeGreaterThanOrEqual(r.firstBottom)
   expect(r.actionsDir).toBe('row')
   expect(r.hostW).toBeLessThanOrEqual(r.vw)
   expect(r.hostRight).toBeLessThanOrEqual(r.vw)
