@@ -39,6 +39,10 @@
       "types": "./dist/types/ssr.d.ts",
       "default": "./dist/ssr.js"
     },
+    "./shared/haptics": {
+      "types": "./dist/types/shared/haptics.d.ts",
+      "default": "./dist/shared/haptics.js"
+    },
     "./cdn/*": {
       "types": "./dist/types/families/*.d.ts",
       "default": "./dist/cdn/*.js"
