@@ -384,3 +384,93 @@ describe('OASNumberKeyboard 长按连删（v2.6.9）', () => {
     expect(el.getAttribute('value'), '重连后再断开：悬挂计时仍被摘除（不自续）').toBe('123')
   })
 })
+
+/**
+ * 触觉反馈（`haptics` 属性）——三态语义与设备门控的机制断言。
+ * happy-dom 默认细指针（matchMedia 恒 false），用例按需打开粗指针；真实触感不可在单测验证，
+ * 浏览器层由 qa-regression/haptics.spec.ts 用真实 vibrate 调用记录复核。
+ */
+describe('OASNumberKeyboard 触觉反馈', () => {
+  let vibrate: ReturnType<typeof vi.fn>
+
+  function stubCoarse(coarse: boolean): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('pointer: coarse') && coarse,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+      addListener: () => {},
+      removeListener: () => {},
+    }))
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    stubCoarse(true)
+    vibrate = vi.fn(() => true)
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    delete (navigator as { vibrate?: unknown }).vibrate
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('默认 auto（粗指针）：数字键产生输入时震一次 tap 档', () => {
+    const el = mount()
+    press(keyOf(el, '1'))
+    expect(vibrate).toHaveBeenCalledTimes(1)
+    expect(vibrate).toHaveBeenCalledWith(10)
+    press(keyOf(el, '2'))
+    expect(vibrate, '每次成功输入一次').toHaveBeenCalledTimes(2)
+  })
+
+  it('未产生结果不震：maxlength 已满 / 空值删除 / 完成键', () => {
+    const full = mount({ value: '12', maxlength: '2' })
+    press(keyOf(full, '3'))
+    expect(full.getAttribute('value')).toBe('12')
+    expect(vibrate).not.toHaveBeenCalled()
+
+    const empty = mount({ value: '' })
+    press(byAction(empty, 'delete'))
+    expect(vibrate).not.toHaveBeenCalled()
+
+    const done = mount()
+    press(byAction(done, 'done'))
+    expect(vibrate, '完成键不产生输入，不震').not.toHaveBeenCalled()
+  })
+
+  it('haptics="off" 关闭：输入与删除都不震', () => {
+    const el = mount({ haptics: 'off' })
+    press(keyOf(el, '1'))
+    press(byAction(el, 'delete'))
+    expect(el.getAttribute('value')).toBe('')
+    expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('haptics="on" 强制：细指针环境仍震（全局开关与 reduced-motion 之外不再分流）', () => {
+    stubCoarse(false)
+    const forced = mount({ haptics: 'on' })
+    press(keyOf(forced, '1'))
+    expect(vibrate).toHaveBeenCalledTimes(1)
+
+    const auto = mount()
+    press(keyOf(auto, '2'))
+    expect(vibrate, 'auto 在细指针下不震').toHaveBeenCalledTimes(1)
+  })
+
+  it('长按连删：同一手势只震首删一次（重复节拍不震）', () => {
+    vi.useFakeTimers()
+    const el = mount({ value: '12345' })
+    const del = byAction(el, 'delete')
+    del.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerId: 1, button: 0 }))
+    vi.advanceTimersByTime(1200) // 首删 + 多次连删节拍
+    expect(vibrate, '一次手势一次触觉反馈').toHaveBeenCalledTimes(1)
+    del.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerId: 1, button: 0 }))
+  })
+})

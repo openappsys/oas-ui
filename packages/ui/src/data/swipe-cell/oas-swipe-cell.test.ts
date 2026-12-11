@@ -811,3 +811,96 @@ describe('OASSwipeCell 双侧滑动', () => {
     expect(el.hasAttribute('open-side')).toBe(false)
   })
 })
+
+/**
+ * 触觉反馈（`haptics` 属性）——只在手势落定且开态变化时震一次。
+ * happy-dom 默认细指针，用例按需打开粗指针；真实触感由 qa-regression/haptics.spec.ts 复核。
+ */
+describe('OASSwipeCell 触觉反馈', () => {
+  let vibrate: ReturnType<typeof vi.fn>
+
+  function stubCoarse(coarse: boolean): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('pointer: coarse') && coarse,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+      addListener: () => {},
+      removeListener: () => {},
+    }))
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    stubCoarse(true)
+    vibrate = vi.fn(() => true)
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    delete (navigator as { vibrate?: unknown }).vibrate
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('默认 auto（粗指针）：越过阈值打开时震一次，关闭落定再震一次', () => {
+    const el = mount()
+    stubActionsWidth(el, 80)
+    swipe(el, 200, 100) // dx=-100 → 打开 end
+    expect(el.getAttribute('open-side')).toBe('end')
+    expect(vibrate).toHaveBeenCalledTimes(1)
+    expect(vibrate).toHaveBeenCalledWith(10)
+    swipe(el, 100, 200) // 反向滑回 → 关闭落定
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(vibrate, '关闭动作落定也震').toHaveBeenCalledTimes(2)
+  })
+
+  it('同一手势只震一次（多次 pointermove 不重复震）', () => {
+    const el = mount()
+    stubActionsWidth(el, 80)
+    const c = content(el)
+    c.dispatchEvent(pointer('pointerdown', 200, 10, 1, 0, 0))
+    for (const x of [170, 140, 110, 100]) c.dispatchEvent(pointer('pointermove', x, 10, 1, 0, 100))
+    expect(vibrate, '拖动过程不震').not.toHaveBeenCalled()
+    c.dispatchEvent(pointer('pointerup', 100, 10, 1, 0, 500))
+    expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+
+  it('未落定到新开态不震（已开侧再次滑向同侧 / 不足阈值回弹）', () => {
+    const el = mount()
+    stubActionsWidth(el, 80)
+    el.openSide = 'end'
+    expect(vibrate).not.toHaveBeenCalled() // 程序性开合不震
+    swipe(el, 300, 200) // 已开 end 再向同侧滑：落定同侧
+    expect(el.getAttribute('open-side')).toBe('end')
+    expect(vibrate).not.toHaveBeenCalled()
+
+    const fresh = mount()
+    stubActionsWidth(fresh, 80)
+    swipe(fresh, 200, 180) // 位移 20 < 阈值 40 → 回弹关（开态未变）
+    expect(fresh.hasAttribute('open')).toBe(false)
+    expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('haptics="off" 关闭：开合落定都不震', () => {
+    const el = mount({ haptics: 'off' })
+    stubActionsWidth(el, 80)
+    swipe(el, 200, 100)
+    expect(el.getAttribute('open-side')).toBe('end')
+    swipe(el, 100, 200)
+    expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('haptics="on" 强制：细指针环境仍震', () => {
+    stubCoarse(false)
+    const el = mount({ haptics: 'on' })
+    stubActionsWidth(el, 80)
+    swipe(el, 200, 100)
+    expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+})

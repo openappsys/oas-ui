@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
+import { hapticByMode, resolveHapticsMode, type HapticsLevel } from '../../shared/haptics.js'
 
 /**
  * oas-number-keyboard —— 数字键盘（form 族，移动端输入辅助件）。
@@ -23,6 +24,9 @@ import { devWarn } from '../../shared/dev-warn.js'
  *   可用本属性关闭。行为：按住 400ms 起连删，间隔 300ms 起每次递减 50ms、150ms 触底；
  *   pointerup / pointerleave / pointercancel 停止；连删期间抑制随后的 click（不多删一次）；
  *   删除键的 contextmenu 被阻止（长按弹菜单会打断连删），其余按键不受影响。
+ * - `haptics`：触觉反馈（`auto` 默认 / `on` 强制 / `off` 关闭；语义见 shared/haptics）。
+ *   `auto` 仅在粗指针设备（触屏）震动；`on` 绕过设备门控但仍受全局开关与 reduced-motion 约束；
+ *   `off` 永不震动。只在按键**真正产生输入或删除**时触发一次；长按连删只在首删震一次。
  *
  * 事件（bubbles + composed）：
  * - `oas-input`：追加一个字符，`detail: { value, key }`
@@ -249,7 +253,17 @@ const STYLE = `
 
 export class OASNumberKeyboard extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['value', 'maxlength', 'random', 'layout', 'disabled', 'readonly', 'extra-key', 'no-repeat-delete']
+    return [
+      'value',
+      'maxlength',
+      'random',
+      'layout',
+      'disabled',
+      'readonly',
+      'extra-key',
+      'no-repeat-delete',
+      'haptics',
+    ]
   }
 
   private kbEl: HTMLElement | null = null
@@ -572,7 +586,7 @@ export class OASNumberKeyboard extends OASElement {
 
   private scheduleRepeat(): void {
     this.repeatTimer = setTimeout(() => {
-      this.deleteLast()
+      this.deleteLast(false)
       this.longPressActive = true
       this.repeatDelay = Math.max(
         OASNumberKeyboard.REPEAT_DELAY_MIN,
@@ -638,16 +652,26 @@ export class OASNumberKeyboard extends OASElement {
     const next = current + char
     this.setAttribute('value', next)
     this.emit('input', { value: next, key: char })
+    this.haptic('tap')
   }
 
-  /** 删除末位（按码点删除，中文字符不会被截断） */
-  private deleteLast(): void {
+  /**
+   * 删除末位（按码点删除，中文字符不会被截断）。
+   * `feedback = false` 供长按连删的后续节拍使用——同一手势只在首删震一次。
+   */
+  private deleteLast(feedback = true): void {
     if (this.hasAttr('readonly')) return
     const current = this.getAttr('value')
     if (current === '') return
     const next = [...current].slice(0, -1).join('')
     this.setAttribute('value', next)
     this.emit('delete', { value: next })
+    if (feedback) this.haptic('tap')
+  }
+
+  /** 触觉反馈（三态属性统一口径，见 shared/haptics） */
+  private haptic(level: HapticsLevel): void {
+    hapticByMode(resolveHapticsMode(this.getAttr('haptics', 'auto')), level)
   }
 
   /** 长度上限（非法/缺省 = 0，不限） */

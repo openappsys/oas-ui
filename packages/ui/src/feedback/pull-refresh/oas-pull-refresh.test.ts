@@ -608,3 +608,77 @@ describe('OASPullRefresh', () => {
     expect(stateOf(el)).toBe('idle')
   })
 })
+
+/**
+ * 触觉反馈（`haptics` 属性）——只在越过阈值触发刷新时震一次（success 档）。
+ * happy-dom 默认细指针，用例按需打开粗指针；真实触感由 qa-regression/haptics.spec.ts 复核。
+ */
+describe('OASPullRefresh 触觉反馈', () => {
+  let vibrate: ReturnType<typeof vi.fn>
+
+  function stubCoarse(coarse: boolean): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('pointer: coarse') && coarse,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+      addListener: () => {},
+      removeListener: () => {},
+    }))
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    stubCoarse(true)
+    vibrate = vi.fn(() => true)
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    delete (navigator as { vibrate?: unknown }).vibrate
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('默认 auto（粗指针）：越过阈值派发刷新时震一次 success 档', () => {
+    const el = mount()
+    const events = recordRefresh(el)
+    drag(el, [40, 80, 120, 140])
+    expect(events, 'oas-refresh 已派发').toHaveLength(1)
+    expect(vibrate).toHaveBeenCalledTimes(1)
+    expect(vibrate.mock.calls[0]![0], 'success 档（多脉冲模式，非 tap 的单脉冲）').not.toBe(10)
+  })
+
+  it('同一手势只震一次（多次 pointermove + 连续下拉不重复）', () => {
+    const el = mount()
+    drag(el, [30, 60, 90, 120])
+    expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+
+  it('不足阈值释放不震（回弹零反馈）', () => {
+    const el = mount()
+    drag(el, [10, 20, 24])
+    expect(stateOf(el)).toBe('idle')
+    expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('haptics="off" 关闭：触发刷新也不震', () => {
+    const el = mount({ haptics: 'off' })
+    const events = recordRefresh(el)
+    drag(el, [40, 80, 120, 140])
+    expect(events).toHaveLength(1)
+    expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('haptics="on" 强制：细指针环境仍震', () => {
+    stubCoarse(false)
+    const el = mount({ haptics: 'on' })
+    drag(el, [40, 80, 120, 140])
+    expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+})

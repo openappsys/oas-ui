@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
+import { hapticByMode, resolveHapticsMode, type HapticsLevel } from '../../shared/haptics.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 /**
@@ -23,6 +24,10 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
  *
  * 手势方向门槛 8px：pointermove 仅当 |dx|>|dy| 且 |dx|>8 才接管（setPointerCapture + preventDefault），
  * 否则放行纵向滚动。CSS `touch-action: pan-y` 保证纵向原生滚动不受干扰。
+ *
+ * 触觉反馈（`haptics` 属性）：`auto`（默认）/ `on`（强制）/ `off`（关闭），语义见 shared/haptics——
+ * 仅在**手势落定且开态发生变化**时震一次（打开或关闭动作落定）；拖动过程与程序性开合（属性写入、
+ * 互斥广播、外点 / 滚动关闭）不震。
  *
  * 单开互斥：落定开态广播 `oas-swipe-cell-open`，同 document 其余开态 cell 自动关；开态时 document capture
  * 监听 pointerdown（外点关）与 scroll（滚动关）。监听随开/关增删并经 onCleanup 清理。
@@ -147,7 +152,7 @@ interface DragState {
 
 export class OASSwipeCell extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['disabled', 'open', 'open-side', 'threshold', 'side']
+    return ['disabled', 'open', 'open-side', 'threshold', 'side', 'haptics']
   }
 
   private contentEl: HTMLElement | null = null
@@ -503,7 +508,15 @@ export class OASSwipeCell extends OASElement {
     const FLICK = 0.5
     const dir =
       Math.abs(v) >= FLICK ? Math.sign(v) : Math.abs(physical) >= this.thresholdValue() ? Math.sign(physical) : 0
-    this.applyOpenSide(this.sideForSign(dir), true)
+    const target = this.sideForSign(dir)
+    // 触觉反馈只在开态真正变化时震一次（同一手势一次；回弹到原侧不震）
+    if (target !== this.currentSide) this.haptic('tap')
+    this.applyOpenSide(target, true)
+  }
+
+  /** 触觉反馈（三态属性统一口径，见 shared/haptics） */
+  private haptic(level: HapticsLevel): void {
+    hapticByMode(resolveHapticsMode(this.getAttr('haptics', 'auto')), level)
   }
 
   /** 物理位移符号 → 目标开侧（无该侧操作区则 null） */

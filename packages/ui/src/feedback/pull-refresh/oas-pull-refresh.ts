@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { hapticByMode, resolveHapticsMode, type HapticsLevel } from '../../shared/haptics.js'
 
 /**
  * oas-pull-refresh —— 下拉刷新（feedback 族，移动原生形态批）。
@@ -17,6 +18,9 @@ import { OASElement } from '@oas-ui/core/oas-element'
  * - `refreshing`：刷新中（宿主受控）——`oas-refresh` 派发后宿主开始异步刷新并置 true，
  *   完成后移除；组件播 success 文案约 600ms 后回弹复位。refreshing 期间再次下拉忽略；
  *   无手势直接置位（程序性刷新）同样停驻刷新中视觉、不派发事件
+ * - `haptics`：触觉反馈（`auto` 默认 / `on` 强制 / `off` 关闭；语义见 shared/haptics）。
+ *   `auto` 仅在粗指针设备震动；`on` 绕过设备门控但仍受全局开关与 reduced-motion 约束；
+ *   `off` 永不震动。只在**下拉越过阈值并触发刷新**时以 `success` 档震一次（拖拽过程不震）。
  *
  * 事件（bubbles + composed）：
  * - `oas-refresh`：下拉位移达到阈值后释放时派发一次；组件停驻阈值高度进刷新中视觉，
@@ -176,7 +180,7 @@ const STYLE = `
 
 export class OASPullRefresh extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['disabled', 'threshold', 'max-pull', 'refreshing']
+    return ['disabled', 'threshold', 'max-pull', 'refreshing', 'haptics']
   }
 
   private scrollEl: HTMLElement | null = null
@@ -355,6 +359,7 @@ export class OASPullRefresh extends OASElement {
       this.phase = 'refreshing'
       this.applyPull(this.thresholdValue())
       this.syncVisuals()
+      this.haptic('success')
       this.emit('refresh')
     } else {
       this.springBack()
@@ -480,6 +485,11 @@ export class OASPullRefresh extends OASElement {
   /** 滚动盒当前 scrollTop（0 = 顶部，下拉手势的前提条件） */
   private scrollTopValue(): number {
     return this.scrollEl?.scrollTop ?? 0
+  }
+
+  /** 触觉反馈（三态属性统一口径，见 shared/haptics） */
+  private haptic(level: HapticsLevel): void {
+    hapticByMode(resolveHapticsMode(this.getAttr('haptics', 'auto')), level)
   }
 
   private capture(pointerId: number): void {
