@@ -13745,6 +13745,13 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "haptics",
+              "type": {
+                "text": "string"
+              },
+              "default": "auto"
             }
           ],
           "events": [
@@ -16586,6 +16593,13 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "haptics",
+              "type": {
+                "text": "string"
+              },
+              "default": "auto"
             }
           ],
           "events": [
@@ -31343,6 +31357,13 @@
                 "text": "string"
               },
               "default": "end"
+            },
+            {
+              "name": "haptics",
+              "type": {
+                "text": "string"
+              },
+              "default": "auto"
             }
           ],
           "events": [
