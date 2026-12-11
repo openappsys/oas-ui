@@ -1,5 +1,7 @@
 \n## [未发布]
 
+- **feat(ui)：容器查询首批试点（transfer / upload / time-select / card）**：architecture「容器查询优先」原则落地（原仅 2/192 组件使用）——transfer 双面板 480px 视口堆叠改容器口径（嵌入窄侧栏/窄卡片时视口宽也正确堆叠）、upload 400/340px 两档与 time-select 480px 迁移容器口径、card 新增窄容器堆叠形态（`orientation="horizontal"` 横向卡在 ≤480px 容器自动退化封面在上内容在下，宽容器保持左图右文，默认纵向卡零变化）；命名容器规范（`container-name: oas-<name>` + 查询带名防嵌套误命中）+ 防塌缩三规（container-type 只挂定宽节点/高度查询需外部给高/卡片容器挂 shadow 最外层 wrapper）；单测命名成对守卫（有 container-name 必有同名查询）+ e2e 窄容器嵌入固化（桌面视口 1280 + 宿主 320px 定宽——真正区分容器口径与视口口径）；新增指南 `/guide/responsive`（容器口径 vs 视口口径选型 + 防塌缩约定 + 浏览器下限 Baseline Widely 2025-08 / iOS 16+）
+
 - **docs：英文总览页 StatusBar 显示名与侧栏对齐**：`status-bar` 条目显示名改 "StatusBar (Mobile)"（与 A 批侧栏 `enItemNames` 同一套显示名），`statusbar` 保持 "StatusBar"，描述行不动
 - **fix(scheduler)：`.day.outside` 排除选中/范围类（预防性护栏）**：与 calendar 跨月选中格修复同口径——`:not(.selected):not(.range-start):not(.range-end)`；当前 scheduler 无这些状态类，属零行为变更的护栏（防未来加选中视觉时被 outside 弱化覆盖）
 - **test(a11y)：NVDA 走查脚本支持 `--only` 单场景与 `--list`**：40 个场景以 open() 边界登记（重名加序号），`--only <scenario>` 单场景跑、`--list` 列场景、未知名早校验（早于网络与 NVDA 动作）；无 `--only` 时全量跑行为不变——单项验证成本从全量 40 场景降到单场景
