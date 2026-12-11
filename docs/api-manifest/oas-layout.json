@@ -34,7 +34,7 @@
   "cssVars": [
     {
       "name": "--oas-layout-height",
-      "default": "100dvh"
+      "default": "100vh"
     }
   ],
   "unresolved": []

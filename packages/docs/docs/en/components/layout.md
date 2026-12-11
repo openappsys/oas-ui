@@ -87,7 +87,7 @@ The `oas-sider` `width` attribute sets the track width explicitly (pure numbers 
 
 `viewport`: the admin-console mode — the layout locks to the viewport height, **header/footer stay fixed while the sider and content scroll independently** (the page itself never scrolls). Without the attribute, the default is the full-page scrolling model (the page grows as tall as its content).
 
-The height defaults to `100dvh` (mobile address-bar friendly, cascading back to `100vh` when unsupported) and can be changed via `--oas-layout-height` to `100%` / `calc(...)` etc. (locked to 320px below for demo purposes).
+The height baseline is `100vh`; engines that support `dvh` upgrade it to `100dvh` inside `@supports (height: 100dvh)` (mobile address-bar friendly). It can be changed via `--oas-layout-height` to `100%` / `calc(...)` etc. (locked to 320px below for demo purposes).
 
 <DemoBlock title="Viewport lock (viewport) + nested sidebar">
   <oas-layout id="layout-viewport" viewport style="--oas-layout-height: 320px; width: 100%">
@@ -150,7 +150,7 @@ Child components must carry the matching `slot` attribute (`header` / `sider` / 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `side` | Sidebar position: `left` (default) / `right` / `top`; invalid values fall back to `left`; with `top` the sider slot spans the full row width (fits horizontal navigation components) | `string` | `left` |
-| `viewport` | Viewport-locked mode: locks the layout to the viewport height (100dvh by default, cascading back to 100vh; overridable via `--oas-layout-height` to 100%/calc()), header/footer fixed while the sider and content scroll independently; default is the full-page scrolling model | `boolean` | — |
+| `viewport` | Viewport-locked mode: locks the layout to the viewport height (vh baseline, 100dvh in dvh-capable engines via an @supports gate; overridable via --oas-layout-height to 100%/calc()), header/footer fixed while the sider and content scroll independently; default is the full-page scrolling model | `boolean` | — |
 
 #### Slots
 
@@ -165,7 +165,7 @@ Child components must carry the matching `slot` attribute (`header` / `sider` / 
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-layout-height` | `100dvh` |
+| `--oas-layout-height` | `100vh` |
 
 ### oas-header
 

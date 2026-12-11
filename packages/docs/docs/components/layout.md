@@ -87,7 +87,7 @@ description: 经典的顶部 + 侧栏 + 内容 + 底部页面骨架，配合语�
 
 `viewport`：admin 后台模式——布局锁定视口高，**顶栏/底栏固定，侧栏与内容各自独立滚动**（页面整体不出滚动条）。默认不带此属性时是整页滚动模型（内容多高页面多高）。
 
-高度默认 `100dvh`（移动端地址栏友好，不支持时级联回退 `100vh`），可用 `--oas-layout-height` 改为 `100%` / `calc(...)` 等（下面 demo 为便于展示锁定为 320px）。
+高度基础值为 `100vh`，支持 `dvh` 的环境在 `@supports (height: 100dvh)` 内升级为 `100dvh`（移动端地址栏友好）；可用 `--oas-layout-height` 改为 `100%` / `calc(...)` 等（下面 demo 为便于展示锁定为 320px）。
 
 <DemoBlock title="视口锁定（viewport）+ 内嵌侧栏">
   <oas-layout id="layout-viewport" viewport style="--oas-layout-height: 320px; width: 100%">
@@ -150,7 +150,7 @@ description: 经典的顶部 + 侧栏 + 内容 + 底部页面骨架，配合语�
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `side` | 侧栏位置：`left`（默认）/ `right` / `top`；非法值回落 `left`；`top` 时侧栏槽占满整行宽（可复用水平导航组件） | `string` | `left` |
-| `viewport` | 视口锁定模式：布局锁定视口高（默认 100dvh，不支持级联回退 100vh；`--oas-layout-height` 可改 100%/calc()），顶栏/底栏固定，侧栏与内容各自独立滚动；默认为整页滚动模型 | `boolean` | — |
+| `viewport` | 视口锁定模式：布局锁定视口高（基础 vh + 支持 dvh 的环境为 100dvh（@supports 门控）；--oas-layout-height 可改 100%/calc()），顶栏/底栏固定，侧栏与内容各自独立滚动；默认为整页滚动模型 | `boolean` | — |
 
 #### 插槽
 
@@ -165,7 +165,7 @@ description: 经典的顶部 + 侧栏 + 内容 + 底部页面骨架，配合语�
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-layout-height` | `100dvh` |
+| `--oas-layout-height` | `100vh` |
 
 ### oas-header
 

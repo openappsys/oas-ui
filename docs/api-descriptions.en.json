@@ -2679,7 +2679,7 @@
   },
   "oas-layout": {
     "attrs": {
-      "viewport": "Viewport-locked mode: locks the layout to the viewport height (100dvh by default, cascading back to 100vh; overridable via `--oas-layout-height` to 100%/calc()), header/footer fixed while the sider and content scroll independently; default is the full-page scrolling model",
+      "viewport": "Viewport-locked mode: locks the layout to the viewport height (vh baseline, 100dvh in dvh-capable engines via an @supports gate; overridable via --oas-layout-height to 100%/calc()), header/footer fixed while the sider and content scroll independently; default is the full-page scrolling model",
       "side": "Sidebar position: `left` (default) / `right` / `top`; invalid values fall back to `left`; with `top` the sider slot spans the full row width (fits horizontal navigation components)"
     },
     "events": {},
