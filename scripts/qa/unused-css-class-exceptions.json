@@ -5,6 +5,21 @@
       "file": "packages/ui/src/navigation/menu/oas-menu.ts",
       "class": "arrow",
       "reason": "子菜单箭头类经 createIcon(arrowName, 'arrow') 第二参数应用（oas-menu.ts:1204、1298；createIcon 形参 className 见 :1322），守卫不追踪具名 helper 的调用点实参"
+    },
+    {
+      "file": "packages/ui/src/data/scheduler/oas-scheduler.ts",
+      "class": "selected",
+      "reason": "预防性护栏：与 calendar 同口径预留（.day.outside:not(.selected) 排除选中/范围类），待选中态视觉接入时生效；当前无产出点，规则本身为零行为变更"
+    },
+    {
+      "file": "packages/ui/src/data/scheduler/oas-scheduler.ts",
+      "class": "range-start",
+      "reason": "预防性护栏：与 calendar 同口径预留（.day.outside:not(.range-start) 排除范围起点），待范围选择视觉接入时生效；当前无产出点"
+    },
+    {
+      "file": "packages/ui/src/data/scheduler/oas-scheduler.ts",
+      "class": "range-end",
+      "reason": "预防性护栏：与 calendar 同口径预留（.day.outside:not(.range-end) 排除范围终点），待范围选择视觉接入时生效；当前无产出点"
     }
   ]
 }
