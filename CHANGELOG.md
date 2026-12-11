@@ -1,5 +1,8 @@
 \n## [未发布]
 
+- **feat(ui)：触觉反馈（haptics）跨组件能力**：新增 `shared/haptics`（Vibration API 封装）——档位 `tap` / `success` / `warning` / `error`；三态属性 `haptics`（`auto` 默认仅粗指针设备 / `on` 强制但只绕过设备门控 / `off` 关闭，非法值按 auto）；门控优先级「全局开关 → `prefers-reduced-motion: reduce` → 设备门控」，前两者任何属性都不能越过；SSR 与无 `navigator.vibrate`（iOS Safari / 桌面）静默降级，不抛错不改交互结果。试点接线：number-keyboard（按键真正产生输入/删除，长按连删只在首删）、swipe-cell（手势落定且开态真正变化）、pull-refresh（越过阈值触发刷新，`success` 档）。宿主经 `@oas-ui/ui/shared/haptics` 的 `setHapticsEnabled` 全站关闭（该入口进构建入口，避免全局开关被 tree-shake）；新增单测与真实浏览器 e2e（vibrate 调用记录 + off/on/reduced-motion 三态）；指南 `/guide/mobile` + 三组件文档 + ui-spec §2.2 登记 + CEM 同步
+- **fix(ui)：视口高度上限 vh → dvh 渐进增强**：bottom-sheet / modal / drawer / share-sheet / navigation-menu / upload / image / coupon / filter 与 layout 视口锁定模式的整屏高度上限改用动态视口单位——字面量用相邻双声明（`90vh` 后 `90dvh`），`var()` 形式用 `@supports (height: 100dvh)` 门控（变量替换后值非法属 computed-value 阶段失效，会回到初始值而**不是**上一条声明，故 var() 不能靠顺序回退）；宿主自定义属性覆盖通道两种形态都保留；移动浏览器地址栏/工具栏伸缩时底边与对话框不再被遮；源码守卫扫描两种形态并自测（字面量要求相邻同值 dvh，var() 要求 @supports 块内同变量 dvh）
+
 - **feat(ui)：容器查询首批试点（transfer / upload / time-select / card）**：architecture「容器查询优先」原则落地（原仅 2/192 组件使用）——transfer 双面板 480px 视口堆叠改容器口径（嵌入窄侧栏/窄卡片时视口宽也正确堆叠）、upload 400/340px 两档与 time-select 480px 迁移容器口径、card 新增窄容器堆叠形态（`orientation="horizontal"` 横向卡在 ≤480px 容器自动退化封面在上内容在下，宽容器保持左图右文，默认纵向卡零变化）；命名容器规范（`container-name: oas-<name>` + 查询带名防嵌套误命中）+ 防塌缩三规（container-type 只挂定宽节点/高度查询需外部给高/卡片容器挂 shadow 最外层 wrapper）；单测命名成对守卫（有 container-name 必有同名查询）+ e2e 窄容器嵌入固化（桌面视口 1280 + 宿主 320px 定宽——真正区分容器口径与视口口径）；新增指南 `/guide/responsive`（容器口径 vs 视口口径选型 + 防塌缩约定 + 浏览器下限 Baseline Widely 2025-08 / iOS 16+）
 
 - **docs：英文总览页 StatusBar 显示名与侧栏对齐**：`status-bar` 条目显示名改 "StatusBar (Mobile)"（与 A 批侧栏 `enItemNames` 同一套显示名），`statusbar` 保持 "StatusBar"，描述行不动
