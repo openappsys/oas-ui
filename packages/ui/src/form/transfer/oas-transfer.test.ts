@@ -783,14 +783,16 @@ describe('OASTransfer 触屏与按钮排序', () => {
     expect(el.getAttribute('value')).toBe('["k1","k0","k2"]')
   })
 
-  it('样式表包含 coarse 触控目标与窄屏堆叠规则', () => {
+  it('样式表包含 coarse 触控目标与窄容器堆叠规则（容器查询口径）', () => {
     const el = mount()
     const css = el.shadowRoot!.querySelector('style')!.textContent!
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
-    // 窄屏（移动竖屏）双面板堆叠，避免 180px×2+34px 刚性宽度溢出
-    expect(css).toContain('@media (max-width: 480px)')
-    expect(css).toContain('flex-direction: column')
+    // 窄容器（宿主容器 < 480px）双面板堆叠：带名容器查询，按容器宽度而非视口自适应
+    expect(css).toContain('container-type: inline-size')
+    expect(css).toContain('container-name: oas-transfer')
+    expect(css).toContain('@container oas-transfer (max-width: 480px)')
+    expect(css).not.toContain('@media (max-width: 480px)')
   })
 
   it('coarse 下虚拟列表默认 item-height 抬到 44（显式 item-height 优先）', () => {

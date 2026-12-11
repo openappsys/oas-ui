@@ -72,6 +72,10 @@ const STYLE = `
   display: block;
   font-family: inherit;
   width: 100%;
+  /* 组件内部自适配走容器口径：宿主是确定宽度的 block（width:100%），
+     container-type 不会塌缩内容；带名查询避免多层嵌套误命中最近的匿名容器。 */
+  container-type: inline-size;
+  container-name: oas-upload;
   color: var(--oas-color-text-primary);
   font-size: var(--oas-font-size-md);
 }
@@ -596,8 +600,9 @@ const STYLE = `
   background: var(--oas-color-bg);
   border-radius: var(--oas-radius-lg);
 }
-/* 窄屏整体缩放舞台（zoom 等比缩放布局与指针增量，320×240 模型坐标不走样） */
-@media (max-width: 400px) {
+/* 窄容器整体缩放舞台（zoom 等比缩放布局与指针增量，320×240 模型坐标不走样）。
+   按宿主容器宽度判定（容器查询口径）：嵌入窄栏时同样生效，不依赖视口宽度。 */
+@container oas-upload (max-width: 400px) {
   .crop-dialog {
     padding: var(--oas-space-2);
   }
@@ -605,7 +610,7 @@ const STYLE = `
     zoom: 0.85;
   }
 }
-@media (max-width: 340px) {
+@container oas-upload (max-width: 340px) {
   .crop-stage {
     zoom: 0.75;
   }

@@ -93,6 +93,10 @@ const STYLE = `
   display: block;
   box-sizing: border-box;
   inline-size: 100%;
+  /* 组件内部自适配走容器口径：宿主是确定宽度的 block，container-type 不塌缩内容；
+     带名查询防止被更近的匿名容器误命中。 */
+  container-type: inline-size;
+  container-name: oas-time-select;
   font-family: inherit;
   color: var(--oas-color-text-primary);
 }
@@ -303,7 +307,9 @@ const STYLE = `
   white-space: nowrap;
   border: 0;
 }
-@media (max-width: 480px) {
+/* 窄容器：日期列与时段区纵向改横向（日期一横排可横滚）。
+   容器查询口径：按宿主容器宽度判定，嵌入式窄栏同样生效。 */
+@container oas-time-select (max-width: 480px) {
   .picker {
     flex-direction: column;
   }

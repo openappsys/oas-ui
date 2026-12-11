@@ -347,3 +347,56 @@ describe('源码级守卫：:host 设 display 必须带 :host([hidden]) 兜底',
     expect(rel, `以下 ${rel.length} 个组件缺 :host([hidden]) 兜底（宿主写 hidden 失效）`).toEqual([])
   })
 })
+
+/**
+ * 容器查询口径守卫（组件内部适配）：容器型必须带名、查询必须同名成对——
+ * - 未命名查询会命中「最近的匿名容器」，多层嵌套时误命中（父组件容器接管子组件判定）；
+ * - 有 container-name 却无 @container、或有 @container 却无同名容器，都是静默失效的写法。
+ * 同时锁定首批试点：迁移后不得回退成视口媒体查询（视口口径只在页面骨架语义下正确）。
+ */
+describe('容器查询口径（组件内部适配）', () => {
+  const PILOTS = [
+    { file: 'form/transfer/oas-transfer.ts', name: 'oas-transfer' },
+    { file: 'form/upload/oas-upload.ts', name: 'oas-upload' },
+    { file: 'commerce/time-select/oas-time-select.ts', name: 'oas-time-select' },
+    { file: 'data/card/oas-card.ts', name: 'oas-card' },
+  ]
+
+  for (const pilot of PILOTS) {
+    it(`${pilot.name}：带名容器 + 同名 @container 规则（不依赖视口断点）`, () => {
+      const css = readFileSync(join(here, pilot.file), 'utf8')
+      expect(css, '需要 inline-size 容器型（组件按宿主容器宽度自适应）').toContain('container-type: inline-size')
+      expect(css).toContain(`container-name: ${pilot.name}`)
+      expect(css).toContain(`@container ${pilot.name} (`)
+    })
+  }
+
+  it('迁移后不残留视口断点的内部适配（transfer 480 / upload 400·340 / time-select 480）', () => {
+    const cases: Array<[string, string[]]> = [
+      ['form/transfer/oas-transfer.ts', ['480']],
+      ['form/upload/oas-upload.ts', ['400', '340']],
+      ['commerce/time-select/oas-time-select.ts', ['480']],
+    ]
+    for (const [file, widths] of cases) {
+      const css = readFileSync(join(here, file), 'utf8')
+      for (const w of widths) {
+        expect(css, `${file} 不应再有 @media (max-width: ${w}px) 的内部适配`).not.toContain(
+          `@media (max-width: ${w}px)`,
+        )
+      }
+    }
+  })
+
+  it('全库约定：container-name 与 @container 同名成对（防未命名查询与悬空命名）', () => {
+    for (const file of walk(here).filter((f) => /oas-[^/\\]+\.ts$/.test(f))) {
+      const text = readFileSync(file, 'utf8')
+      const rel = file.slice(here.length + 1)
+      for (const m of text.matchAll(/container-name:\s*([\w-]+)/g)) {
+        expect(text, `${rel} 声明了容器 ${m[1]} 但没有 @container ${m[1]} 查询`).toContain(`@container ${m[1]} (`)
+      }
+      for (const m of text.matchAll(/@container\s+([\w-]+)\s*\(/g)) {
+        expect(text, `${rel} 使用了 @container ${m[1]} 但没有同名 container-name`).toContain(`container-name: ${m[1]}`)
+      }
+    }
+  })
+})

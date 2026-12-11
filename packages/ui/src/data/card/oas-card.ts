@@ -49,12 +49,17 @@ const STYLE = `
 :host([type="info"]) .description {
   color: var(--oas-color-text-secondary-strong);
 }
-/* 链接卡：内部锚点做整卡包装，透明化锚点自身样式；有 href 时才呈现手型 */
+/* 链接卡：内部锚点做整卡包装，透明化锚点自身样式；有 href 时才呈现手型。
+   容器型挂在「最外层 wrapper」（卡片自身即内容，内容节点不做容器）：
+   .card-link 是 block（宽度由宿主给定），container-type 不会塌缩内容；
+   带名查询防止被外层更近的匿名容器误命中。 */
 .card-link {
   display: block;
   color: inherit;
   text-decoration: none;
   border-radius: inherit;
+  container-type: inline-size;
+  container-name: oas-card;
 }
 .card-link[href] {
   cursor: pointer;
@@ -370,6 +375,21 @@ const STYLE = `
 :host([orientation='horizontal']) .cover-img {
   height: 100%;
   aspect-ratio: auto;
+}
+/* 窄容器（卡片容器 < 480px）：横向卡自动退化为「封面在上、内容在下」的堆叠形态。
+   媒体查询做不到的容器级能力：卡片被放进窄栏 / 窄卡片列时按**容器宽度**自适应，
+   与视口宽度无关；默认（纵向）卡片不受影响，宽容器下仍是横向图文。 */
+@container oas-card (max-width: 480px) {
+  :host([orientation='horizontal']) .card {
+    flex-direction: column;
+  }
+  :host([orientation='horizontal']) .cover {
+    width: 100%;
+  }
+  :host([orientation='horizontal']) .cover-img {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
 }
 /* 选中态：primary 描边 + 浅 primary 底（6% 混底，dark 下同样可读）；
    描边用 inset 环——与既有 1px 边框重合不增厚，borderless 形态也能呈现 */

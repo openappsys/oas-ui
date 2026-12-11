@@ -122,7 +122,15 @@ ${OPTION_STYLE}
 
 const STYLE = `
 :host {
-  display: inline-flex;
+  /* 布局挂在宿主上（面板 + 穿梭按钮同一行）；容器查询需要「自身不是查询对象」的容器，
+     因此容器型（container-type/name）直接挂宿主：宿主有确定宽度（width:100%），
+     面板宽度不再反向决定宿主宽度，不会出现内容节点被 size containment 压塌的问题。
+     flex-wrap 让窄容器下子项各占整行，实现纵向堆叠（见下方 @container 分支）。 */
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  container-type: inline-size;
+  container-name: oas-transfer;
   font-family: inherit;
   gap: var(--oas-space-3);
   color: var(--oas-color-text-primary);
@@ -334,16 +342,16 @@ ${OPTION_STYLE}
   display: inline-block;
   transform: scaleX(-1);
 }
-/* 窄屏（移动竖屏）：双面板纵向堆叠，避免 180px×2 + 34px + gap 的刚性宽度溢出 */
-@media (max-width: 480px) {
-  :host {
-    flex-direction: column;
-    width: 100%;
-  }
+/* 窄容器（宿主容器 < 480px）：双面板纵向堆叠，避免 180px×2 + 34px + gap 的刚性宽度溢出。
+   用容器查询（带名）而非视口媒体查询：组件被嵌入窄栏 / 窄卡片时按**容器宽度**自适应，
+   视口宽而容器窄也能正确堆叠（这是容器口径的核心价值）。 */
+@container oas-transfer (max-width: 480px) {
   .panel {
+    flex: 1 1 100%;
     width: 100%;
   }
   .actions {
+    flex: 1 1 100%;
     flex-direction: row;
     justify-content: center;
   }
