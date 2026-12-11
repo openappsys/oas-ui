@@ -41,6 +41,12 @@
       "name": "no-repeat-delete",
       "type": "boolean",
       "observed": true
+    },
+    {
+      "name": "haptics",
+      "type": "string",
+      "default": "auto",
+      "observed": true
     }
   ],
   "props": [],

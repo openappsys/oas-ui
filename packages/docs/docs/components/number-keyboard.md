@@ -135,6 +135,10 @@ onMounted(() => {
 })
 </script>
 
+## 触觉反馈（haptics）
+
+`haptics` 三态：`auto`（默认，仅粗指针设备震动）/ `on`（强制，绕过设备门控但仍受全局开关与 reduced-motion 约束）/ `off`（关闭）。只在按键真正产生输入或删除时以 `tap` 档震一次（长按连删只在首删震一次）；iOS Safari 没有 Vibration API 时静默降级，不改变任何交互结果。宿主可用 `setHapticsEnabled(false)` 全站关闭，语义与档位见[移动端适配](/guide/mobile)。
+
 ## API
 
 ### oas-number-keyboard
@@ -145,6 +149,7 @@ onMounted(() => {
 | --- | --- | --- | --- |
 | `disabled` | 禁用：按键全部禁用且不派发事件 | `boolean` | — |
 | `extra-key` | 附加键（挂数字区右侧，如身份证 X 键）——单个字符或 JSON 字符串数组（最多 2 个，超出截断并 devWarn 一次）；0 键自动收窄让位；附加字符并入物理键盘白名单 | — | — |
+| `haptics` | 触觉反馈：`auto`（默认，仅粗指针设备震动）/ `on`（强制，绕过设备门控但仍受全局开关与 reduced-motion 约束）/ `off`（关闭）；按键真正产生输入或删除时震一次（长按连删只在首删震一次） | `string` | `auto` |
 | `layout` | 键盘布局：`number`（默认）/ `plate`（车牌号：省份简称 + 字母 + 数字） | `string` | `number` |
 | `maxlength` | 长度上限（按字符计数，支持中文省份简称）；缺省 0 = 不限 | `string` | `0` |
 | `no-repeat-delete` | 关闭删除键长按连删（缺省开：按住 400ms 起连删，间隔 300ms 递减至 150ms；pointerup/移出/取消停止）——严格单发场景（逐格验证的验证码框）关闭；物理键盘 Backspace 不受影响 | `boolean` | — |

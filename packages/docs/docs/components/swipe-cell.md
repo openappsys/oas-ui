@@ -120,6 +120,10 @@ actions 默认挂 inline-end 侧（LTR 右侧，左滑露出）；`side="start"`
 - 按 Esc 关闭打开项；`prefers-reduced-motion` 下吸附无过渡动画。
 - 组件不改动内容层的角色与语义，读屏按宿主提供的结构朗读。
 
+## 触觉反馈（haptics）
+
+`haptics` 三态：`auto`（默认，仅粗指针设备震动）/ `on`（强制，绕过设备门控但仍受全局开关与 reduced-motion 约束）/ `off`（关闭）。只在手势落定且开态真正变化时以 `tap` 档震一次（打开与关闭落定都算）；拖动过程、程序性开合、外点 / 滚动关闭均不震。宿主可用 `setHapticsEnabled(false)` 全站关闭，语义与档位见[移动端适配](/guide/mobile)。
+
 ## API
 
 ### oas-swipe-cell
@@ -129,6 +133,7 @@ actions 默认挂 inline-end 侧（LTR 右侧，左滑露出）；`side="start"`
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `disabled` | 全禁手势 | `boolean` | — |
+| `haptics` | 触觉反馈：`auto`（默认，仅粗指针设备震动）/ `on`（强制，绕过设备门控但仍受全局开关与 reduced-motion 约束）/ `off`（关闭）；手势落定且开态真正变化时震一次（拖动过程与程序性开合不震） | `string` | `auto` |
 | `open` | 打开态（可读写；任一侧开着即为真；程序性变化派发 oas-open / oas-close） | `boolean \| string` | — |
 | `open-side` | 当前/目标开侧：`start` / `end`；与 `open` 同设即开该侧，读取反映当前开侧 | `'' \| 'start' \| 'end'` | — |
 | `side` | actions 挂侧：`end`（默认，inline-end——LTR 右/RTL 左，向 inline-start 滑开）/ `start`（inline-start，向 inline-end 滑开——LTR 右滑）；与书写方向正交，RTL 自动镜像；同项有 `actions-start` 时忽略 | `string` | `end` |

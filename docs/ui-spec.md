@@ -120,6 +120,7 @@ hover/active 为 `color-mix()` 派生值（随 primary 联动，light 掺黑压�
 - **`loading` 语义约定**：布尔在场语义为主流（存在=加载中）；两处例外按组件语义读值——skeleton 的 `loading` 为值布尔默认真（`"false"` 渲染内容插槽）、sidebar 的 `loading` 值为骨架行数（默认 4）
 - 暴露样式点：组件根元素 `::part(host)`，交互元素 `::part(button)` / `::part(input)` 等；语义部件名全部小写连字符
 - 属性命名：kebab-case（HTML 属性 `type` `size` `disabled` `loading`），对齐主流组件库用户心智
+- **触觉反馈属性：`haptics`**（`auto` / `on` / `off`）——移动交互组件全库同名同义：`auto`（默认）跟随设备门控（仅粗指针设备震动）、`on` 强制（绕过设备门控，仍受全局开关与 `prefers-reduced-motion` 约束）、`off` 关闭；非法值按 `auto`。实现统一走 `shared/haptics`（`resolveHapticsMode` / `hapticByMode`），不得另起 `vibrate` / `feedback` 等别名；只绑离散落定事件，不绑手势过程
 - **值通道命名**：表单类组件的值属性统一 `value`（对齐原生表单控件与框架无关心智）。`model-value` 仅 `dynamic-input` / `dynamic-tags` 两个存量组件作为历史例外保留（不排期移除，宿主按组件 API 表使用）；新组件一律 `value`，不得再引入 `model-value`
 - **原生全局属性吸收**：`title` 等原生全局属性作组件 API 时，组件读取渲染进可见区域后**必须从宿主移除**（参照 `oas-card` 的吸收状态机：属性在场=宿主意图→更新缓存并移除；属性缺席=缓存驱动渲染幂等；SSR 白名单组件 hydrate 时从快照恢复缓存）——残留在宿主上会触发浏览器原生悬浮提示（与可见内容重复的视觉干扰，且原生 tooltip 不可控、可访问性无保证）。新组件 API 起名时优先避开原生全局属性名（`title` `label` `hidden` 等）
 

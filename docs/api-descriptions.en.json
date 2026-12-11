@@ -3340,7 +3340,8 @@
       "disabled": "Disabled: all keys disabled and no events are dispatched",
       "readonly": "Readonly: keys stay focusable but the value is locked; `oas-done` still fires",
       "extra-key": "Extra keys attached to the right side of the digit area (an ID-card X key and the like) — a single character or a JSON string array (at most 2, extras truncated with a devWarn); the 0 key narrows automatically; extra characters join the physical-keyboard whitelist",
-      "no-repeat-delete": "Disables long-press repeat delete on the delete key (on by default: hold 400ms to start repeating, interval 300ms decreasing to 150ms; pointerup / leaving / cancelling stops it) — turn off for strictly single-shot deletes (per-cell verified OTP inputs); physical Backspace is unaffected"
+      "no-repeat-delete": "Disables long-press repeat delete on the delete key (on by default: hold 400ms to start repeating, interval 300ms decreasing to 150ms; pointerup / leaving / cancelling stops it) — turn off for strictly single-shot deletes (per-cell verified OTP inputs); physical Backspace is unaffected",
+      "haptics": "Haptic feedback: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled); fires once when a key actually appends or deletes input (long-press repeat fires on the first delete only)"
     },
     "events": {
       "oas-input": "A character is appended, `detail: { value, key }`",
@@ -3766,7 +3767,8 @@
       "disabled": "Disables the pull gesture entirely (the config-provider global disabled injection behaves the same); setting it mid-drag cancels immediately and springs back without dispatching",
       "threshold": "Pull distance threshold to trigger a refresh (px, default 60): oas-refresh is dispatched on release only when the pulled distance reaches it; invalid/non-positive falls back to the default; the effective value is clamped to max-pull",
       "max-pull": "Pull distance cap (px, default 100): the resistance curve `pull = maxPull × (1 − e^(−dy/maxPull))` approaches the cap with diminishing gain",
-      "refreshing": "Refreshing (host-controlled): after oas-refresh the host sets it to start the async refresh and removes it when done; the component plays the success copy for about 600ms then bounces back; further pulls are ignored while refreshing; setting it without a gesture (programmatic refresh) parks at the refreshing visual too, without dispatching"
+      "refreshing": "Refreshing (host-controlled): after oas-refresh the host sets it to start the async refresh and removes it when done; the component plays the success copy for about 600ms then bounces back; further pulls are ignored while refreshing; setting it without a gesture (programmatic refresh) parks at the refreshing visual too, without dispatching",
+      "haptics": "Haptic feedback: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled); fires once when a pull passes the threshold and triggers a refresh (the success level); dragging never vibrates"
     },
     "events": {
       "oas-refresh": "Dispatched once when the pull is released past the threshold; the component parks at the threshold height in the refreshing visual and waits for the host to set refreshing (it stays parked otherwise)"
@@ -4802,7 +4804,8 @@
       "open": "Open state (read/write; true when either side is open; programmatic changes dispatch oas-open / oas-close)",
       "open-side": "Current/target open side: `start` / `end`; set together with `open` to open that side, read back to reflect the current side",
       "threshold": "Release snap threshold (px); a drag beyond it snaps open, otherwise it bounces closed",
-      "side": "Side the actions attach to: `end` (default, inline-end—right in LTR / left in RTL, swipe toward inline-start) / `start` (inline-start, swipe toward inline-end—rightward in LTR); orthogonal to text direction, mirrors automatically in RTL; ignored when the item also has `actions-start`"
+      "side": "Side the actions attach to: `end` (default, inline-end—right in LTR / left in RTL, swipe toward inline-start) / `start` (inline-start, swipe toward inline-end—rightward in LTR); orthogonal to text direction, mirrors automatically in RTL; ignored when the item also has `actions-start`",
+      "haptics": "Haptic feedback: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled); fires once when a gesture settles and the open side actually changes; dragging and programmatic open/close never vibrate"
     },
     "events": {
       "oas-open": "Dispatched when the open state settles (gesture or programmatic open change); `detail: { side }` reports the side",

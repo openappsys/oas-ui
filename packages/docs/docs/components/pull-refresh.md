@@ -100,6 +100,10 @@ onMounted(() => {
 })
 </script>
 
+## 触觉反馈（haptics）
+
+`haptics` 三态：`auto`（默认，仅粗指针设备震动）/ `on`（强制，绕过设备门控但仍受全局开关与 reduced-motion 约束）/ `off`（关闭）。只在下拉越过阈值触发刷新时以 `success` 档震一次——拖拽过程不震，不足阈值回弹不震。宿主可用 `setHapticsEnabled(false)` 全站关闭，语义与档位见[移动端适配](/guide/mobile)。
+
 ## API
 
 ### oas-pull-refresh
@@ -109,6 +113,7 @@ onMounted(() => {
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `disabled` | 全禁下拉手势（config-provider 全局禁用注入同效）；拖拽中途置位立即取消回弹，不派发事件 | `boolean` | — |
+| `haptics` | 触觉反馈：`auto`（默认，仅粗指针设备震动）/ `on`（强制，绕过设备门控但仍受全局开关与 reduced-motion 约束）/ `off`（关闭）；下拉越过阈值触发刷新时以 `success` 档震一次（拖拽过程不震） | `string` | `auto` |
 | `max-pull` | 拉动位移上限（px，默认 100）：阻力曲线 `pull = maxPull × (1 − e^(−dy/maxPull))` 渐近上限，增益递减 | — | — |
 | `refreshing` | 刷新中（宿主受控）：oas-refresh 派发后宿主置 true 开始异步刷新，完成后移除；组件播 success 文案约 600ms 后回弹复位；refreshing 期间再次下拉忽略；无手势直接置位（程序性刷新）同样停驻刷新中视觉、不派发事件 | `boolean` | — |
 | `threshold` | 触发刷新的下拉阈值（px，默认 60）：释放时拉动位移达到该值才派发 oas-refresh；非法/非正回落默认，生效值夹取不超过 max-pull | — | — |

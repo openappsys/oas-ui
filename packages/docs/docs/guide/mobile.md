@@ -1,0 +1,93 @@
+---
+description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）与视口高度单位（vh / svh / dvh 的差异、双声明回退写法与浏览器下限）。
+---
+
+# 移动端适配：触觉反馈与视口单位
+
+移动浏览器的两条「手感」差异值得单独说明：**能不能震**（触觉反馈通道，Android 有、iOS 没有）与**可视高度是多少**（地址栏 / 工具栏伸缩导致 `vh` 与真实可见高度不一致）。本页说明 OAS-UI 的两套约定。
+
+## 触觉反馈（haptics）
+
+组件只把触觉反馈用在**离散落定事件**上：按键、手势落定、刷新触发。拖拽过程不震——连续震动是干扰而不是反馈，且会掩盖真正需要用户注意的状态。
+
+能力来源是 Vibration API（`navigator.vibrate`）。它在 Android Chrome / Firefox 可用，iOS Safari 与桌面浏览器没有——这时一律**静默降级**：不抛错、不告警、不改变任何交互结果。信息本身永远留在视觉与读屏文案里，触觉只是补充。
+
+### 档位
+
+| 档位 | 模式（ms，数组为振动/停顿交替） | 用途 |
+| --- | --- | --- |
+| `tap` | `10` | 轻点确认（最克制） |
+| `success` | `[12, 60, 12]` | 操作完成（下拉刷新触发） |
+| `warning` | `[24, 80, 24]` | 需要留意 |
+| `error` | `[24, 60, 24, 60, 24]` | 失败 / 阻断 |
+
+档位靠「脉冲数量 + 单脉冲时长」区分，不依赖振幅控制（Vibration API 本身不提供振幅参数）。
+
+### 属性：`haptics`
+
+| 值 | 语义 |
+| --- | --- |
+| `auto`（默认） | 跟随设备门控：只有粗指针设备（触屏）震动 |
+| `on` | 强制：绕过设备门控（桌面调试 / 外接触屏），**仍受全局开关与 reduced-motion 约束** |
+| `off` | 关闭：永不震动 |
+
+非法值按 `auto` 处理。门控优先级从高到低：**全局开关 → `prefers-reduced-motion: reduce` → 设备门控（可被 `on` 绕过）**。全局开关与 reduced-motion 表达的是用户 / 系统意愿，任何属性都不能越过它们。
+
+### 全局开关
+
+宿主在「设置」页统一关掉触觉反馈，只需调用一次（同一模块实例，组件读取同一状态）：
+
+```ts
+import { setHapticsEnabled, isHapticsEnabled } from '@oas-ui/ui/shared/haptics'
+
+setHapticsEnabled(false) // 全站关闭
+isHapticsEnabled() // false
+```
+
+### 已接线的组件
+
+| 组件 | 触发时机 | 档位 |
+| --- | --- | --- |
+| `oas-number-keyboard` | 按键真正产生输入或删除（长按连删只在首删震一次） | `tap` |
+| `oas-swipe-cell` | 手势落定且开态真正变化（拖动过程与程序性开合不震） | `tap` |
+| `oas-pull-refresh` | 下拉越过阈值触发刷新 | `success` |
+
+自定义组件要接线时：离散落定事件里调用 `haptic(level, { force })`，属性三态用 `resolveHapticsMode()` + `hapticByMode()` 归一，不要在 `pointermove` 里调用。
+
+## 视口高度单位：vh / svh / dvh
+
+移动浏览器为地址栏 / 底部工具栏预留了伸缩空间，于是「视口高度」有三个口径：
+
+| 单位 | 含义 | 适用 |
+| --- | --- | --- |
+| `vh` | 大视口（工具栏收起时的最大高度） | 旧引擎的确定回退；不做移动适配的页面骨架 |
+| `svh` | 小视口（工具栏展开时的可见高度） | 首屏必须完整可见的内容 |
+| `dvh` | 动态视口（随工具栏伸缩实时变化） | 底部弹层、抽屉、全屏浮层的**高度上限** |
+
+组件里统一用**双声明**渐进增强：先写 `vh`，下一行写同值 `dvh`。旧引擎解析不了 `dvh`，忽略第二行、保留 `vh`；新引擎后者覆盖前者。顺序不能反——反了旧引擎会停在解析不了的声明上，丢掉高度上限。
+
+```css
+.sheet {
+  max-height: var(--oas-sheet-max-height, 85vh);
+  max-height: var(--oas-sheet-max-height, 85dvh);
+}
+```
+
+自定义属性通道不受影响：宿主写 `--oas-sheet-max-height: 600px` 时两条声明都解析成同一个值。
+
+### 浏览器下限
+
+`svh` / `dvh` / `lvh` 自 2022 年起进入 Baseline：Chrome 108、Safari 15.4、Firefox 101。更旧的环境走 `vh` 回退，不存在「完全没有高度上限」的裸奔状态。
+
+### 已治理的组件
+
+`oas-bottom-sheet`（含 `max-height` 数字值属性的 JS 双写）、`oas-modal`、`oas-drawer`、`oas-share-sheet`、`oas-navigation-menu`、`oas-upload`、`oas-image`、`oas-coupon`、`oas-filter`。源码级守卫在 `style-conventions.test.ts`：凡 `max-height` 含 `vh` 的声明，下一条必须是同值 `dvh`。
+
+### 何时仍然需要 JS
+
+`dvh` 跟随的是**浏览器工具栏**，不是软键盘——键盘弹出时 `dvh` 不变。输入聚焦可见性、底部操作栏让位仍要靠 `visualViewport` 的 `resize` 事件（浮层碰撞边界已按它计算；底栏让位属后续能力）。
+
+## 两条纪律
+
+- 触觉反馈是可关的补充通道：默认克制、只绑定落定事件、永不承载唯一信息。
+- 视口高度上限一律双声明：`vh` 在前给旧引擎确定回退，`dvh` 在后给新引擎动态跟随。

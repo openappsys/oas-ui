@@ -100,6 +100,10 @@ onMounted(() => {
 })
 </script>
 
+## Haptic feedback (haptics)
+
+Three states: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled). It fires once with the `success` level when a pull passes the threshold and triggers a refresh — dragging and sub-threshold bounce-backs never vibrate. Hosts can turn it off site-wide with `setHapticsEnabled(false)` — see [Mobile adaptation](/en/guide/mobile) for semantics and levels.
+
 ## API
 
 ### oas-pull-refresh
@@ -109,6 +113,7 @@ onMounted(() => {
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `disabled` | Disables the pull gesture entirely (the config-provider global disabled injection behaves the same); setting it mid-drag cancels immediately and springs back without dispatching | `boolean` | — |
+| `haptics` | Haptic feedback: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled); fires once when a pull passes the threshold and triggers a refresh (the success level); dragging never vibrates | `string` | `auto` |
 | `max-pull` | Pull distance cap (px, default 100): the resistance curve `pull = maxPull × (1 − e^(−dy/maxPull))` approaches the cap with diminishing gain | — | — |
 | `refreshing` | Refreshing (host-controlled): after oas-refresh the host sets it to start the async refresh and removes it when done; the component plays the success copy for about 600ms then bounces back; further pulls are ignored while refreshing; setting it without a gesture (programmatic refresh) parks at the refreshing visual too, without dispatching | `boolean` | — |
 | `threshold` | Pull distance threshold to trigger a refresh (px, default 60): oas-refresh is dispatched on release only when the pulled distance reaches it; invalid/non-positive falls back to the default; the effective value is clamped to max-pull | — | — |

@@ -120,6 +120,10 @@ At most one swipe item is open within the same document at a time: once an item 
 - Press Esc to close an open item; under `prefers-reduced-motion` the snap has no transition.
 - The component does not change the role or semantics of the content layer; screen readers read it using the structure provided by the host.
 
+## Haptic feedback (haptics)
+
+Three states: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled). It fires once with the `tap` level when a gesture settles and the open side actually changes (both opening and closing count); dragging, programmatic open/close and outside-click / scroll close never vibrate. Hosts can turn it off site-wide with `setHapticsEnabled(false)` — see [Mobile adaptation](/en/guide/mobile) for semantics and levels.
+
 ## API
 
 ### oas-swipe-cell
@@ -129,6 +133,7 @@ At most one swipe item is open within the same document at a time: once an item 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `disabled` | Disable all gestures | `boolean` | — |
+| `haptics` | Haptic feedback: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled); fires once when a gesture settles and the open side actually changes; dragging and programmatic open/close never vibrate | `string` | `auto` |
 | `open` | Open state (read/write; true when either side is open; programmatic changes dispatch oas-open / oas-close) | `boolean \| string` | — |
 | `open-side` | Current/target open side: `start` / `end`; set together with `open` to open that side, read back to reflect the current side | `'' \| 'start' \| 'end'` | — |
 | `side` | Side the actions attach to: `end` (default, inline-end—right in LTR / left in RTL, swipe toward inline-start) / `start` (inline-start, swipe toward inline-end—rightward in LTR); orthogonal to text direction, mirrors automatically in RTL; ignored when the item also has `actions-start` | `string` | `end` |

@@ -136,6 +136,10 @@ onMounted(() => {
 })
 </script>
 
+## Haptic feedback (haptics)
+
+Three states: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled). It fires once with the `tap` level when a key actually appends or deletes input (long-press repeat fires on the first delete only); on iOS Safari, which has no Vibration API, it degrades silently without changing any interaction result. Hosts can turn it off site-wide with `setHapticsEnabled(false)` — see [Mobile adaptation](/en/guide/mobile) for semantics and levels.
+
 ## API
 
 ### oas-number-keyboard
@@ -146,6 +150,7 @@ onMounted(() => {
 | --- | --- | --- | --- |
 | `disabled` | Disabled: all keys disabled and no events are dispatched | `boolean` | — |
 | `extra-key` | Extra keys attached to the right side of the digit area (an ID-card X key and the like) — a single character or a JSON string array (at most 2, extras truncated with a devWarn); the 0 key narrows automatically; extra characters join the physical-keyboard whitelist | — | — |
+| `haptics` | Haptic feedback: `auto` (default; vibrates on coarse-pointer devices only) / `on` (force, bypassing the device gate while the global switch and reduced-motion still apply) / `off` (disabled); fires once when a key actually appends or deletes input (long-press repeat fires on the first delete only) | `string` | `auto` |
 | `layout` | Keyboard layout: `number` (default) / `plate` (license plate: province + letters + digits) | `string` | `number` |
 | `maxlength` | Max length in characters (province abbreviations count as one); 0 or absent = unlimited | `string` | `0` |
 | `no-repeat-delete` | Disables long-press repeat delete on the delete key (on by default: hold 400ms to start repeating, interval 300ms decreasing to 150ms; pointerup / leaving / cancelling stops it) — turn off for strictly single-shot deletes (per-cell verified OTP inputs); physical Backspace is unaffected | `boolean` | — |

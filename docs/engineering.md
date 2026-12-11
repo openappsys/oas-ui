@@ -61,6 +61,8 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - [ ] 只走 JS property 的公开 API（回调/数组/对象）在源码加 `@apiProperty` 标记（见 §4 Property 通道），语料 `props` 分组补 zh/en 文案
 - [ ] 视觉基线 + dark 主题截图确认
 - [ ] **响应式选型口径**：组件内部适配（面板堆叠 / 紧凑密度 / 内嵌图文排布）是否该走容器查询 `@container`（按宿主容器宽度，而不是视口断点）？——凡「组件可被嵌入任意布局」的形态差异一律走容器查询：容器型挂**定宽容器节点**（block / 显式宽度，不挂 shrink-to-fit 内容节点，否则内容被 size containment 压塌）、必须 `container-name` 且查询带名（防多层嵌套误命中最近祖先）；视口断点只保留给页面骨架与用户偏好（暗色 / 打印 / reduced-motion）。命名容器与 `@container` 同名成对由 `style-conventions.test.ts` 守卫
+- [ ] **移动交互触觉接线**：移动形态的离散落定事件（按键真正产生输入 / 手势开合落定 / 下拉越过阈值触发刷新）是否该接 `shared/haptics`？属性统一 `haptics`（`auto` / `on` / `off`，见 ui-spec §2.2），只绑落定结果、不绑 `pointermove` 过程（连续震动是干扰），同一手势只震一次；视觉/读屏信息不得依赖触觉
+- [ ] **视口高度单位**：全屏承载 / 最大高度是否用 `vh` → `dvh` 双声明（`vh` 在前给旧引擎确定回退，`dvh` 在后跟随移动工具栏伸缩；`var()` 自定义属性通道同样双写）？`style-conventions.test.ts` 有「max-height 含 vh 必须紧跟同值 dvh」守卫，例外逐文件登记理由
 - [ ] axe 扫描 + 键盘流回归
 - [ ] demo 进文档站
 - [ ] 跑 `pnpm typecheck` `pnpm build` 全绿

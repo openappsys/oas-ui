@@ -25,6 +25,12 @@
       "type": "string",
       "default": "end",
       "observed": true
+    },
+    {
+      "name": "haptics",
+      "type": "string",
+      "default": "auto",
+      "observed": true
     }
   ],
   "props": [
