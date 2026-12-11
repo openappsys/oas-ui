@@ -15,7 +15,8 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
  *
  * 属性（kebab-case）：
  * - `open`：受控显隐（在场=展开、移除=收起；宿主手势只派发 oas-close，由宿主决定开合）
- * - `max-height`：面板最大高度（vh 数值或 px，默认 85vh）
+ * - `max-height`：面板最大高度（vh 数值或 px，默认 85vh；CSS 侧与数字值均按 vh → dvh
+ *   双声明渐进增强——移动浏览器工具栏伸缩时跟随动态视口，不支持 dvh 的引擎回退 vh）
  * - `passive`：被动透传模式（浮层组件 PC 形态的结构占位，无容器行为；移动端移除后
  *   变为底部抽屉容器——浮层组件模板恒包 bottom-sheet 保 SSR/客户端结构一致）
  *
@@ -89,6 +90,9 @@ const STYLE = `
   display: flex;
   flex-direction: column;
   max-height: var(--oas-bottom-sheet-max-height, 85vh);
+  /* 移动浏览器地址栏/工具栏伸缩会改变可用高度：dvh 跟随动态视口；不支持 dvh 的引擎忽略
+     本行、回退上一行 vh（双声明顺序即回退链，勿调换） */
+  max-height: var(--oas-bottom-sheet-max-height, 85dvh);
   /* 刘海屏底部手势区：safe-area-inset-bottom 留足 */
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -217,8 +221,11 @@ export class OASBottomSheet extends OASElement {
     // max-height：vh 数值（如 "85"）或带单位值（如 "600px"）
     const raw = this.getAttr('max-height', '')
     if (raw) {
-      const v = /^\d+$/.test(raw) ? `${raw}vh` : raw
-      sheet.style.maxHeight = v
+      // 数字值双写 vh → dvh：不支持 dvh 的引擎对第二条赋值直接忽略（样式对象保留上一值），
+      // 自然回退 vh——顺序即回退链，勿调换。带单位值（px/rem/dvh 等）原样使用。
+      const numeric = /^\d+$/.test(raw)
+      sheet.style.maxHeight = numeric ? `${raw}vh` : raw
+      sheet.style.maxHeight = numeric ? `${raw}dvh` : raw
     } else {
       sheet.style.maxHeight = ''
     }

@@ -67,6 +67,8 @@ img {
   flex-direction: column;
   max-width: 92vw;
   max-height: 92vh;
+  /* vh → dvh 双声明（移动全屏预览跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 92dvh;
 }
 .preview-stage {
   flex: 1;
@@ -80,6 +82,8 @@ img {
 .preview-img {
   max-width: 88vw;
   max-height: 78vh;
+  /* vh → dvh 双声明（移动全屏预览跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 78dvh;
   object-fit: contain;
   border-radius: var(--oas-radius-md);
   background: var(--oas-color-bg);

@@ -117,6 +117,8 @@ const STYLE = `
   top: 0;
   height: 320px;
   max-height: 90vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 90dvh;
   transform: translateY(-100%);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--oas-color-overlay) 25%, transparent);
 }
@@ -125,6 +127,8 @@ const STYLE = `
   bottom: 0;
   height: 320px;
   max-height: 90vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 90dvh;
   transform: translateY(100%);
   box-shadow: 0 -4px 16px color-mix(in srgb, var(--oas-color-overlay) 25%, transparent);
 }

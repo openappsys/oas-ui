@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { OASBottomSheet } from './index.js'
 
 function mount(attrs: Record<string, string> = {}, content = ''): OASBottomSheet {
@@ -42,11 +44,19 @@ describe('OASBottomSheet', () => {
     expect(style).toContain('translateY(0)')
   })
 
-  it('max-height 数字按 vh 处理，带单位值原样使用', () => {
+  it('max-height 数字按 vh → dvh 双写处理，带单位值原样使用', () => {
+    // 数字值先写 vh 再写 dvh：不支持 dvh 的引擎忽略第二条赋值（保留 70vh），支持者取 70dvh。
+    // happy-dom 不校验单位、照单全收，这里断言最终值 = dvh（真实浏览器回退由 e2e 复核）。
     const a = mount({ 'max-height': '70', open: '' })
-    expect(sheet(a).style.maxHeight).toBe('70vh')
+    expect(sheet(a).style.maxHeight).toBe('70dvh')
     const b = mount({ 'max-height': '600px', open: '' })
     expect(sheet(b).style.maxHeight).toBe('600px')
+    // 双写机制锁在源码：两条赋值必须同时存在且 vh 在前（顺序即回退链）
+    const src = readFileSync(join(__dirname, 'oas-bottom-sheet.ts'), 'utf8')
+    const vhAt = src.indexOf('`${raw}vh`')
+    const dvhAt = src.indexOf('`${raw}dvh`')
+    expect(vhAt, '数字值先写 vh 回退').toBeGreaterThan(-1)
+    expect(dvhAt, '再写 dvh 覆盖').toBeGreaterThan(vhAt)
   })
 
   it('点 backdrop 派发 oas-close（reason=backdrop）', () => {

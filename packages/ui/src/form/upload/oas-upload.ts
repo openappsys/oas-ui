@@ -520,6 +520,8 @@ const STYLE = `
   gap: var(--oas-space-3);
   max-width: 90vw;
   max-height: 90vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 90dvh;
   padding: var(--oas-space-4);
   background: var(--oas-color-bg);
   border-radius: var(--oas-radius-lg);
@@ -534,6 +536,8 @@ const STYLE = `
 .preview-body img {
   max-width: 80vw;
   max-height: 70vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 70dvh;
   object-fit: contain;
   border-radius: var(--oas-radius-md);
   display: block;
@@ -595,6 +599,9 @@ const STYLE = `
   /* 窄屏兜底：dialog 自身限宽限高 + 内部滚动（360/375px 手机不横向溢出页面） */
   max-width: calc(100vw - var(--oas-space-4));
   max-height: calc(100vh - var(--oas-space-4));
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh）——
+     calc 内同样只换单位，保留 --oas-space-4 的宿主覆盖通道 */
+  max-height: calc(100dvh - var(--oas-space-4));
   overflow: auto;
   padding: var(--oas-space-4);
   background: var(--oas-color-bg);

@@ -400,3 +400,75 @@ describe('容器查询口径（组件内部适配）', () => {
     }
   })
 })
+
+/**
+ * 视口高度单位守卫（移动端工具栏伸缩）。
+ *
+ * 背景：移动浏览器地址栏 / 底部工具栏伸缩会改变真正可见的高度——`vh` 按「大视口」算，
+ * 底部弹层、全屏浮层、抽屉用 `vh` 会在工具栏收起时虚高、露出时被遮住或抖动；`dvh` 跟随
+ * 动态视口。渐进增强的写法是**双声明**：先 `vh`（旧引擎的确定回退），再同值 `dvh`
+ * （新旧引擎都可解析时后者覆盖）。顺序不可反——反了旧引擎会停在无法解析的 dvh 上、丢掉
+ * 高度上限；只写 dvh 则旧引擎完全没有上限。
+ *
+ * 本守卫按「属性值」粒度检查：凡 `max-height` 含 `vh` 的声明，下一条声明必须是同值 `dvh`。
+ * 例外逐文件登记并写理由（不属「工具栏伸缩会抖」的场景）；豁免若不再命中会报陈旧，防台账腐化。
+ */
+const DVH_EXEMPT: Record<string, string> = {
+  'feedback/notification/notification.ts': '通知堆叠仅 hover 展开（桌面指针专属交互，移动端布局不依赖该上限）',
+  'layout/sidebar/oas-sidebar.ts': '侧栏折叠态 flyout（桌面 rail 交互，非移动承载面）',
+  'navigation/command/oas-command.ts': '命令面板列表上限（面板不贴底，工具栏伸缩不遮挡内容可达性）',
+}
+
+/** 找出「含 vh 的 max-height 声明」后面不是同值 dvh 的位置（纯函数，供守卫与自测共用） */
+function findMissingDvhPairs(rawText: string): string[] {
+  const problems: string[] = []
+  // 去注释：注释可插在双声明之间（说明回退链），不参与顺序判定
+  const text = rawText.replace(/\/\*[\s\S]*?\*\//g, '')
+  const decls = [...text.matchAll(/max-height:\s*([^;\n}]+);/g)].map((m) => m[1]!.trim())
+  decls.forEach((decl, i) => {
+    // 只认含「数字 + vh」的声明；dvh 的 vh 前面是字母 d，不命中
+    if (!/[0-9]vh\b/.test(decl)) return
+    const expected = decl.replace(/([0-9])vh\b/g, '$1dvh')
+    if (decls[i + 1] !== expected) problems.push(`max-height: ${decl} → 期望下一条为 max-height: ${expected}`)
+  })
+  return problems
+}
+
+describe('视口高度：max-height 的 vh 必须紧跟同值 dvh 双声明', () => {
+  it('全部组件源码遵守「vh 在前、dvh 在后」的回退链', () => {
+    const problems: string[] = []
+    const exemptHits = new Set<string>()
+    for (const file of walk(here)) {
+      const rel = file.slice(here.length + 1).replace(/\\/g, '/')
+      const hits = findMissingDvhPairs(readFileSync(file, 'utf8'))
+      if (hits.length === 0) continue
+      if (DVH_EXEMPT[rel]) {
+        exemptHits.add(rel)
+        continue
+      }
+      problems.push(...hits.map((h) => `${rel} → ${h}`))
+    }
+    expect(
+      problems,
+      `视口高度上限缺 dvh 双声明（移动工具栏伸缩会抖；顺序必须 vh 在前）：\n${problems.join('\n')}`,
+    ).toEqual([])
+    expect(
+      Object.keys(DVH_EXEMPT).filter((rel) => !exemptHits.has(rel)),
+      'DVH_EXEMPT 存在不再命中的陈旧条目（已补 dvh 就删掉，台账只减不增）',
+    ).toEqual([])
+  })
+
+  it('守卫自身有效：能抓只写 vh / 顺序反写 / 值不一致，不误报合规双声明', () => {
+    expect(findMissingDvhPairs('a { max-height: 90vh; }')).toHaveLength(1)
+    expect(findMissingDvhPairs('a { max-height: 90dvh; max-height: 90vh; }'), '顺序反写（dvh 在前）').toHaveLength(1)
+    expect(findMissingDvhPairs('a { max-height: 90vh; max-height: 80dvh; }'), '值不一致').toHaveLength(1)
+    // 合规：注释插在中间不算违规；calc(var()) 内只换单位同样成对
+    expect(findMissingDvhPairs('a { max-height: 90vh; /* 回退 */ max-height: 90dvh; }')).toEqual([])
+    expect(
+      findMissingDvhPairs(
+        'a { max-height: calc(100vh - var(--oas-space-4)); max-height: calc(100dvh - var(--oas-space-4)); }',
+      ),
+    ).toEqual([])
+    expect(findMissingDvhPairs('a { max-height: var(--x, 85vh); max-height: var(--x, 85dvh); }')).toEqual([])
+  })
+})

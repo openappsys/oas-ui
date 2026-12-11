@@ -277,6 +277,8 @@ const STYLE = `
   width: 100%;
   max-width: 520px;
   max-height: 70vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 70dvh;
   padding: var(--oas-space-3) var(--oas-space-4) var(--oas-space-4);
   border-start-start-radius: var(--oas-radius-xl);
   border-start-end-radius: var(--oas-radius-xl);

@@ -177,6 +177,8 @@ const STYLE = `
 .panel {
   padding: var(--oas-space-2);
   max-height: var(--oas-nav-panel-max-height, 60vh);
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: var(--oas-nav-panel-max-height, 60dvh);
   overflow: auto;
   /* 面板宽度下限 = 内容最小宽度：--vp-w 由 panel.scrollWidth 测得，而内容横向溢出内容盒时
      该值只含书写起点侧内边距（不含尾侧），面板会比内容所需窄一个 padding，末列卡片贴住面板边缘。
@@ -637,6 +639,8 @@ const STYLE = `
   min-width: 160px;
   max-width: calc(100vw - 2 * var(--oas-space-2, 8px));
   max-height: 60vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 60dvh;
   overflow-y: auto;
   padding: var(--oas-space-1);
   background: var(--oas-color-bg);

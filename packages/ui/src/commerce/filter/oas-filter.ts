@@ -278,6 +278,8 @@ const STYLE = `
   gap: var(--oas-space-3);
   box-sizing: border-box;
   max-height: 70vh;
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: 70dvh;
   overflow-y: auto;
   margin-block-start: var(--oas-space-1);
   padding: var(--oas-space-3);
@@ -303,6 +305,8 @@ const STYLE = `
   top: auto;
   z-index: 60;
   max-height: 70vh;
+  /* vh → dvh 双声明（移动抽屉形态在工具栏伸缩时跟随动态视口；旧引擎回退 vh） */
+  max-height: 70dvh;
   overflow-y: auto;
   margin: 0;
   border-block-end: none;

@@ -283,12 +283,12 @@
     },
     {
       "file": "packages/ui/src/feedback/modal/oas-modal.ts",
-      "line": 235,
+      "snippet": "radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.12), transparent)",
       "reason": "浮层边缘阴影渐变的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {
       "file": "packages/ui/src/feedback/modal/oas-modal.ts",
-      "line": 236,
+      "snippet": "radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.12), transparent)",
       "reason": "浮层边缘阴影渐变的语义色 rgba(0,0,0,.12)（投影深浅，无对应全局 token）"
     },
     {

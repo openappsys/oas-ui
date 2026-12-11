@@ -89,8 +89,10 @@ const STYLE = `
   width: 520px;
   min-width: 360px;
   max-width: 90vw;
-  /* 视口高度保护：小窗口下不溢出（标题/关闭钮始终可达），超出部分由 body 滚动承载 */
+  /* 视口高度保护：小窗口下不溢出（标题/关闭钮始终可达），超出部分由 body 滚动承载；
+     vh → dvh 双声明：移动浏览器工具栏伸缩时跟随动态视口，旧引擎忽略 dvh 行回退 vh */
   max-height: var(--oas-modal-max-height, 90vh);
+  max-height: var(--oas-modal-max-height, 90dvh);
   display: flex;
   flex-direction: column;
   background: var(--oas-color-bg);
@@ -247,6 +249,8 @@ const STYLE = `
    故 data-fullscreen 下不施加该限高。默认关闭——不设 sticky-footer 时无任何影响（非破坏） */
 :host([sticky-footer]) .dialog:not([data-fullscreen]) .body {
   max-height: var(--oas-modal-body-max-height, 60vh);
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎回退 vh） */
+  max-height: var(--oas-modal-body-max-height, 60dvh);
 }
 /* 描述区（P14：description 插槽承载内容，dialog aria-describedby 关联）；默认隐藏 */
 .description {

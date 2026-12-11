@@ -69,6 +69,8 @@ const STYLE = `
   flex-direction: column;
   box-sizing: border-box;
   max-height: var(--oas-share-sheet-max-height, 80vh);
+  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
+  max-height: var(--oas-share-sheet-max-height, 80dvh);
   padding-block-end: env(safe-area-inset-bottom, 0px);
   border-radius: var(--oas-radius-lg) var(--oas-radius-lg) 0 0;
   background: var(--oas-share-sheet-bg, var(--oas-color-bg));
