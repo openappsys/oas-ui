@@ -1,5 +1,5 @@
 ---
-description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）与视口高度单位（vh / svh / dvh 的差异、双声明回退写法与浏览器下限）。
+description: 移动端触觉反馈（haptics 属性、档位、全局开关、reduced-motion 与设备门控）与视口高度单位（vh / svh / dvh 的差异、字面量双声明与 @supports 门控两种回退写法、浏览器下限）。
 ---
 
 # 移动端适配：触觉反馈与视口单位
@@ -64,24 +64,41 @@ isHapticsEnabled() // false
 | `svh` | 小视口（工具栏展开时的可见高度） | 首屏必须完整可见的内容 |
 | `dvh` | 动态视口（随工具栏伸缩实时变化） | 底部弹层、抽屉、全屏浮层的**高度上限** |
 
-组件里统一用**双声明**渐进增强：先写 `vh`，下一行写同值 `dvh`。旧引擎解析不了 `dvh`，忽略第二行、保留 `vh`；新引擎后者覆盖前者。顺序不能反——反了旧引擎会停在解析不了的声明上，丢掉高度上限。
+组件里按**两种形态**做渐进增强（失效时机不同，不能混用）：
+
+**① 字面量：相邻双声明**。先写 `vh`，下一行写同值 `dvh`。旧引擎在解析期就丢弃不认识的 dvh 声明，保留 `vh`；新引擎后者覆盖前者。顺序不能反——反了旧引擎会停在解析不了的声明上，丢掉高度上限。
+
+```css
+.sheet {
+  max-height: 85vh;
+  max-height: 85dvh;
+}
+```
+
+**② 自定义属性通道：`@supports` 门控**。`var()` 的替换发生在计算值阶段，替换结果非法时声明在 computed-value 阶段失效、属性回到初始值（`max-height: none`），**不会**回退到上一条声明。因此 dvh 必须写进 `@supports (height: 100dvh)` 块，基础规则只留 vh 值：
 
 ```css
 .sheet {
   max-height: var(--oas-sheet-max-height, 85vh);
-  max-height: var(--oas-sheet-max-height, 85dvh);
+}
+
+/* dvh 支持时跟随动态视口；不支持的环境不进入本块，保留上面的 vh 值 */
+@supports (height: 100dvh) {
+  .sheet {
+    max-height: var(--oas-sheet-max-height, 85dvh);
+  }
 }
 ```
 
-自定义属性通道不受影响：宿主写 `--oas-sheet-max-height: 600px` 时两条声明都解析成同一个值。
+两种形态都保留宿主覆盖通道：写 `--oas-sheet-max-height: 600px` 时（字面量场景对应两条声明）都解析成同一个值。
 
 ### 浏览器下限
 
-`svh` / `dvh` / `lvh` 自 2022 年起进入 Baseline：Chrome 108、Safari 15.4、Firefox 101。更旧的环境走 `vh` 回退，不存在「完全没有高度上限」的裸奔状态。
+`svh` / `dvh` / `lvh` 自 2022 年起进入 Baseline：Chrome 108、Safari 15.4、Firefox 101。更旧的环境按上面的形态拿 vh 回退（字面量相邻双声明 / `@supports` 不命中），不存在「完全没有高度上限」的裸奔状态。
 
 ### 已治理的组件
 
-`oas-bottom-sheet`（含 `max-height` 数字值属性的 JS 双写）、`oas-modal`、`oas-drawer`、`oas-share-sheet`、`oas-navigation-menu`、`oas-upload`、`oas-image`、`oas-coupon`、`oas-filter`。源码级守卫在 `style-conventions.test.ts`：凡 `max-height` 含 `vh` 的声明，下一条必须是同值 `dvh`。
+`oas-bottom-sheet`（含 `max-height` 数字值属性的 JS 双写）、`oas-modal`、`oas-drawer`、`oas-share-sheet`、`oas-navigation-menu`、`oas-upload`、`oas-image`、`oas-coupon`、`oas-filter`、`oas-layout`（视口锁定高度）。源码级守卫在 `style-conventions.test.ts`：**字面量**要求相邻同值 dvh 声明；**`var()` 形式**要求 `@supports (height: 100dvh)` 块内出现同属性同变量的 dvh 值，且基础 vh 不得写在块内。
 
 ### 何时仍然需要 JS
 
@@ -90,4 +107,4 @@ isHapticsEnabled() // false
 ## 两条纪律
 
 - 触觉反馈是可关的补充通道：默认克制、只绑定落定事件、永不承载唯一信息。
-- 视口高度上限一律双声明：`vh` 在前给旧引擎确定回退，`dvh` 在后给新引擎动态跟随。
+- 视口高度上限一律带 vh 回退：字面量用相邻双声明（`vh` 在前），`var()` 形式用 `@supports (height: 100dvh)` 门控（基础规则只留 vh）。

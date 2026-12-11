@@ -177,14 +177,19 @@ const STYLE = `
 .panel {
   padding: var(--oas-space-2);
   max-height: var(--oas-nav-panel-max-height, 60vh);
-  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎忽略本行回退 vh） */
-  max-height: var(--oas-nav-panel-max-height, 60dvh);
   overflow: auto;
   /* 面板宽度下限 = 内容最小宽度：--vp-w 由 panel.scrollWidth 测得，而内容横向溢出内容盒时
      该值只含书写起点侧内边距（不含尾侧），面板会比内容所需窄一个 padding，末列卡片贴住面板边缘。
      用 min-content 兜底，让内容盒永远容得下内容（末列内边距与首列对称）。
      极端窄视口下（内容最小宽度 > max-width 上限）min-width 优先于 max-width，面板可超出视口。 */
   min-width: min-content;
+}
+/* dvh 支持时面板上限跟随动态视口（移动工具栏伸缩）；不支持的环境保留基础规则的 vh 上限。
+   var() 形式必须在 @supports 内覆盖：变量替换后值非法是 computed-value 阶段失效（回到初始值）。 */
+@supports (height: 100dvh) {
+  .panel {
+    max-height: var(--oas-nav-panel-max-height, 60dvh);
+  }
 }
 .grid {
   list-style: none;

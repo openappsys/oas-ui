@@ -1,5 +1,5 @@
 ---
-description: "Mobile haptics (the haptics attribute, levels, global switch, reduced-motion and device gating) and viewport height units (vh / svh / dvh differences, the double-declaration fallback and the browser floor)."
+description: "Mobile haptics (the haptics attribute, levels, global switch, reduced-motion and device gating) and viewport height units (vh / svh / dvh differences, the literal double declaration and the @supports gate as the two fallback forms, and the browser floor)."
 ---
 
 # Mobile adaptation: haptics and viewport units
@@ -64,24 +64,41 @@ Mobile browsers reserve collapsible space for the address bar and bottom toolbar
 | `svh` | Small viewport (the visible height when toolbars are expanded) | First-screen content that must stay fully visible |
 | `dvh` | Dynamic viewport (tracks toolbar collapse and expansion) | The **height cap** of bottom sheets, drawers and full-screen overlays |
 
-Components use **double declarations** as progressive enhancement: write `vh` first and the same value with `dvh` on the next line. Old engines cannot parse `dvh`, ignore the second line and keep `vh`; new engines let the second line win. The order cannot be reversed — reversed, an old engine stops at an unparsable declaration and loses the cap entirely.
+Components use **two forms** of progressive enhancement (they fail at different stages and are not interchangeable):
+
+**① Literals: adjacent double declarations.** Write `vh` first and the same value with `dvh` on the next line. Old engines discard the unparsable `dvh` declaration at parse time and keep `vh`; new engines let the second line win. The order cannot be reversed — reversed, an old engine stops at an unparsable declaration and loses the cap entirely.
+
+```css
+.sheet {
+  max-height: 85vh;
+  max-height: 85dvh;
+}
+```
+
+**② Custom property channel: `@supports` gate.** `var()` substitution happens at computed-value time; when the substituted value is invalid the declaration becomes invalid at computed-value time and the property falls back to its initial value (`max-height: none`) — it does **not** fall back to the previous declaration. So the dvh branch must live in an `@supports (height: 100dvh)` block and the base rule keeps the vh value:
 
 ```css
 .sheet {
   max-height: var(--oas-sheet-max-height, 85vh);
-  max-height: var(--oas-sheet-max-height, 85dvh);
+}
+
+/* dvh supported: follow the dynamic viewport; other engines skip this block and keep the vh value above */
+@supports (height: 100dvh) {
+  .sheet {
+    max-height: var(--oas-sheet-max-height, 85dvh);
+  }
 }
 ```
 
-Custom property channels are unaffected: when the host sets `--oas-sheet-max-height: 600px`, both declarations resolve to the same value.
+Both forms keep the host override channel: setting `--oas-sheet-max-height: 600px` (or the matching pair of literal declarations) resolves to the same value.
 
 ### Browser floor
 
-`svh` / `dvh` / `lvh` reached Baseline in 2022: Chrome 108, Safari 15.4, Firefox 101. Older environments take the `vh` fallback, so a cap is never missing outright.
+`svh` / `dvh` / `lvh` reached Baseline in 2022: Chrome 108, Safari 15.4, Firefox 101. Older environments get the `vh` fallback through the form above (adjacent literals, or an `@supports` block that never matches), so a cap is never missing outright.
 
 ### Components already covered
 
-`oas-bottom-sheet` (including the JS double write for the numeric `max-height` attribute), `oas-modal`, `oas-drawer`, `oas-share-sheet`, `oas-navigation-menu`, `oas-upload`, `oas-image`, `oas-coupon` and `oas-filter`. The source-level guard lives in `style-conventions.test.ts`: every `max-height` declaration containing `vh` must be followed by the same value with `dvh`.
+`oas-bottom-sheet` (including the JS double write for the numeric `max-height` attribute), `oas-modal`, `oas-drawer`, `oas-share-sheet`, `oas-navigation-menu`, `oas-upload`, `oas-image`, `oas-coupon`, `oas-filter` and `oas-layout` (viewport-locked height). The source-level guard lives in `style-conventions.test.ts`: **literals** require an adjacent same-value `dvh` declaration; **`var()` forms** require a same-property, same-variable `dvh` value inside an `@supports (height: 100dvh)` block, and the base vh declaration must not sit inside that block.
 
 ### When JS is still required
 
@@ -90,4 +107,4 @@ Custom property channels are unaffected: when the host sets `--oas-sheet-max-hei
 ## Two rules
 
 - Haptics is an optional channel: restrained by default, bound only to settled events, and never the sole carrier of information.
-- Viewport height caps always use double declarations: `vh` first as the deterministic old-engine fallback, `dvh` after it for dynamic tracking.
+- Viewport height caps always carry a vh fallback: adjacent double declarations for literals (`vh` first), an `@supports (height: 100dvh)` gate for `var()` forms (the base rule keeps only vh).

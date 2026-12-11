@@ -90,9 +90,9 @@ const STYLE = `
   min-width: 360px;
   max-width: 90vw;
   /* 视口高度保护：小窗口下不溢出（标题/关闭钮始终可达），超出部分由 body 滚动承载；
-     vh → dvh 双声明：移动浏览器工具栏伸缩时跟随动态视口，旧引擎忽略 dvh 行回退 vh */
+     dvh 跟随移动浏览器工具栏伸缩，由下方 @supports (height: 100dvh) 块接入（var() 形式
+     不能靠双声明顺序回退——computed-value 阶段失效会回到初始值，不是上一条声明） */
   max-height: var(--oas-modal-max-height, 90vh);
-  max-height: var(--oas-modal-max-height, 90dvh);
   display: flex;
   flex-direction: column;
   background: var(--oas-color-bg);
@@ -125,6 +125,12 @@ const STYLE = `
 /* 关闭态缩放起点：仅 data-closed 存在时写 transform（打开静息态无 transform） */
 .dialog[data-closed] {
   transform: scale(0.96);
+}
+/* dvh 支持时跟随动态视口（移动工具栏伸缩）；不支持的环境保留基础规则的 vh 上限 */
+@supports (height: 100dvh) {
+  .dialog {
+    max-height: var(--oas-modal-max-height, 90dvh);
+  }
 }
 .dialog[data-open] {
   opacity: 1;
@@ -249,8 +255,12 @@ const STYLE = `
    故 data-fullscreen 下不施加该限高。默认关闭——不设 sticky-footer 时无任何影响（非破坏） */
 :host([sticky-footer]) .dialog:not([data-fullscreen]) .body {
   max-height: var(--oas-modal-body-max-height, 60vh);
-  /* vh → dvh 双声明（移动工具栏伸缩跟随动态视口；旧引擎回退 vh） */
-  max-height: var(--oas-modal-body-max-height, 60dvh);
+}
+/* dvh 支持时正文区限高跟随动态视口；不支持的环境保留上面的 vh 上限 */
+@supports (height: 100dvh) {
+  :host([sticky-footer]) .dialog:not([data-fullscreen]) .body {
+    max-height: var(--oas-modal-body-max-height, 60dvh);
+  }
 }
 /* 描述区（P14：description 插槽承载内容，dialog aria-describedby 关联）；默认隐藏 */
 .description {

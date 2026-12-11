@@ -78,12 +78,19 @@ describe('OASLayout 视口锁定模式（实测缺陷回归）', () => {
     expect(stl, '默认宿主样式不得有高度锁定').not.toMatch(/:host\s*\{[^}]*[^\-]height:\s*[^-]/)
   })
 
-  it('viewport 属性：高度锁定视口（dvh 优先 vh 级联回退）+ 开口变量 --oas-layout-height', () => {
+  it('viewport 属性：高度锁定视口（基础 vh + @supports 内 dvh）+ 开口变量 --oas-layout-height', () => {
     const layout = new OASLayout()
     document.body.appendChild(layout)
     const stl = layout.shadowRoot!.querySelector('style')!.textContent!
-    expect(stl).toMatch(/:host\(\[viewport\]\)\s*\{[^}]*height:\s*var\(--oas-layout-height,\s*100dvh\)/)
-    expect(stl, 'dvh 不支持时需 100vh 级联回退').toMatch(/height:\s*100vh/)
+    // 基础规则给 vh 回退；var() 形式不能靠双声明顺序（computed-value 阶段失效会回到初始值）
+    expect(stl, '基础规则需 var() vh 回退').toMatch(
+      /:host\(\[viewport\]\)\s*\{[^@]*?height:\s*var\(--oas-layout-height,\s*100vh\)/,
+    )
+    // dvh 分支必须在 @supports (height: 100dvh) 块内，宿主变量通道同样保留
+    expect(stl, 'dvh 分支需 @supports 门控').toMatch(/@supports\s*\(height:\s*100dvh\)\s*\{/)
+    const supportsBlock = stl.slice(stl.indexOf('@supports (height: 100dvh)'))
+    expect(supportsBlock, '@supports 块内需 :host([viewport])').toMatch(/:host\(\[viewport\]\)/)
+    expect(supportsBlock, '@supports 块内需 dvh 高度').toMatch(/height:\s*var\(--oas-layout-height,\s*100dvh\)/)
   })
 
   it('viewport 模式下 sider/content 各自独立滚动 + main 不被内容撑高', () => {

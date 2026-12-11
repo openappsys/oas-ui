@@ -44,12 +44,17 @@ const STYLE = `
 }
 /* ===== viewport：视口锁定模式（admin 场景——顶栏固定 + 侧栏/内容各自独立滚动） =====
    默认仍是整页滚动模型（min-height 100%）；viewport 属性 opt-in 锁定高度：
-   100dvh 优先（移动端地址栏友好）、100vh 级联回退；--oas-layout-height 开口
-   供宿主改 100% / calc(100vh - 顶部条) 等 */
+   基础规则给 vh 回退，@supports (height: 100dvh) 内给 dvh（移动端地址栏友好）——
+   var() 形式不能靠双声明顺序回退（computed-value 阶段失效会回到初始值）；
+   --oas-layout-height 开口供宿主改 100% / calc(100vh - 顶部条) 等，两种引擎都生效 */
 :host([viewport]) {
-  height: 100vh;
-  height: var(--oas-layout-height, 100dvh);
+  height: var(--oas-layout-height, 100vh);
   min-height: 0;
+}
+@supports (height: 100dvh) {
+  :host([viewport]) {
+    height: var(--oas-layout-height, 100dvh);
+  }
 }
 .struct.is-viewport {
   height: 100%;

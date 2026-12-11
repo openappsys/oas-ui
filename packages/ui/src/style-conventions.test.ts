@@ -406,11 +406,15 @@ describe('容器查询口径（组件内部适配）', () => {
  *
  * 背景：移动浏览器地址栏 / 底部工具栏伸缩会改变真正可见的高度——`vh` 按「大视口」算，
  * 底部弹层、全屏浮层、抽屉用 `vh` 会在工具栏收起时虚高、露出时被遮住或抖动；`dvh` 跟随
- * 动态视口。渐进增强的写法是**双声明**：先 `vh`（旧引擎的确定回退），再同值 `dvh`
- * （新旧引擎都可解析时后者覆盖）。顺序不可反——反了旧引擎会停在无法解析的 dvh 上、丢掉
- * 高度上限；只写 dvh 则旧引擎完全没有上限。
+ * 动态视口。回退写法分两种形态，失效时机不同：
  *
- * 本守卫按「属性值」粒度检查：凡 `max-height` 含 `vh` 的声明，下一条声明必须是同值 `dvh`。
+ * 1. **字面量**（`90vh` / `calc(100vh - var(...))`）：旧引擎在解析期就丢弃不认识的 dvh 声明，
+ *    所以「先 vh、下一行同值 dvh」的双声明能正确回退（顺序不可反）。
+ * 2. **`var()` 形式**（`var(--x, 85vh)`）：自定义属性替换发生在计算值阶段，替换结果非法时
+ *    声明在 computed-value 阶段失效、属性回到初始值（如 `max-height: none`）——**不会**回退到
+ *    上一条声明。所以 dvh 必须写进 `@supports (height: 100dvh)` 块（基础规则保留 vh 值），
+ *    且基础 vh 不得写在同一块里。
+ *
  * 例外逐文件登记并写理由（不属「工具栏伸缩会抖」的场景）；豁免若不再命中会报陈旧，防台账腐化。
  */
 const DVH_EXEMPT: Record<string, string> = {
@@ -419,28 +423,79 @@ const DVH_EXEMPT: Record<string, string> = {
   'navigation/command/oas-command.ts': '命令面板列表上限（面板不贴底，工具栏伸缩不遮挡内容可达性）',
 }
 
-/** 找出「含 vh 的 max-height 声明」后面不是同值 dvh 的位置（纯函数，供守卫与自测共用） */
-function findMissingDvhPairs(rawText: string): string[] {
-  const problems: string[] = []
-  // 去注释：注释可插在双声明之间（说明回退链），不参与顺序判定
+/** 视口高度治理的属性面（height 用于布局锁定，max-height 用于浮层上限） */
+const DVH_PROPS = ['height', 'max-height'] as const
+
+/**
+ * 找出 dvh 回退不成立的位置（纯函数，供守卫与自测共用）：
+ * - 字面量 vh：下一条同属性声明必须是同值 dvh（parse-time 回退链）；
+ * - `var()` 形式 vh：必须在 `@supports (height: 100dvh)` 块内有同属性同值的 dvh 声明，
+ *   且基础 vh 声明本身不得位于该块内；
+ * - `var()` 形式 dvh：必须位于 `@supports (height: 100dvh)` 块内（否则 computed-value 失效丢上限）。
+ */
+function findDvhFallbackIssues(rawText: string): string[] {
+  const issues: string[] = []
+  // 去注释：注释可插在声明之间（说明回退链），不参与顺序判定
   const text = rawText.replace(/\/\*[\s\S]*?\*\//g, '')
-  const decls = [...text.matchAll(/max-height:\s*([^;\n}]+);/g)].map((m) => m[1]!.trim())
-  decls.forEach((decl, i) => {
-    // 只认含「数字 + vh」的声明；dvh 的 vh 前面是字母 d，不命中
-    if (!/[0-9]vh\b/.test(decl)) return
-    const expected = decl.replace(/([0-9])vh\b/g, '$1dvh')
-    if (decls[i + 1] !== expected) problems.push(`max-height: ${decl} → 期望下一条为 max-height: ${expected}`)
-  })
-  return problems
+  // @supports (height: 100dvh) 块范围：探测条件只认这一种写法
+  const supportsRanges: Array<[number, number]> = []
+  for (const m of text.matchAll(/@supports\s*\(\s*height:\s*100dvh\s*\)\s*\{/g)) {
+    const open = (m.index ?? 0) + m[0].length - 1
+    let depth = 0
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === '{') depth++
+      else if (text[i] === '}') {
+        depth--
+        if (depth === 0) {
+          supportsRanges.push([open, i])
+          break
+        }
+      }
+    }
+  }
+  const inSupports = (idx: number): boolean => supportsRanges.some(([s, e]) => idx > s && idx < e)
+  const decls: Array<{ prop: string; value: string; index: number }> = []
+  for (const m of text.matchAll(/(?<![-\w])(height|max-height):\s*([^;{}\n]+);/g)) {
+    decls.push({ prop: m[1]!, value: m[2]!.trim(), index: m.index ?? 0 })
+  }
+  for (const prop of DVH_PROPS) {
+    const own = decls.filter((d) => d.prop === prop)
+    own.forEach((decl, i) => {
+      // 只认含「数字 + vh」的声明；dvh 的 vh 前面是字母 d，不命中
+      if (!/[0-9]vh\b/.test(decl.value)) return
+      const expected = decl.value.replace(/([0-9])vh\b/g, '$1dvh')
+      if (/^var\(/.test(decl.value)) {
+        if (inSupports(decl.index)) {
+          issues.push(`${prop}: ${decl.value} → vh 基础值不能写在 @supports 内（不支持 dvh 的环境拿不到上限）`)
+          return
+        }
+        if (!own.some((d) => d.value === expected && inSupports(d.index))) {
+          issues.push(`${prop}: ${decl.value} → var() 形式需在 @supports (height: 100dvh) 块内声明 ${expected}`)
+        }
+        return
+      }
+      // 字面量（含 calc 内字面量单位）走 parse-time 回退：下一条同属性声明必须是同值 dvh
+      if (own[i + 1]?.value !== expected) {
+        issues.push(`${prop}: ${decl.value} → 期望下一条为 ${prop}: ${expected}`)
+      }
+    })
+    for (const decl of own) {
+      if (!/[0-9]dvh\b/.test(decl.value) || !/^var\(/.test(decl.value)) continue
+      if (!inSupports(decl.index)) {
+        issues.push(`${prop}: ${decl.value} → var() 形式的 dvh 必须写在 @supports (height: 100dvh) 内`)
+      }
+    }
+  }
+  return issues
 }
 
-describe('视口高度：max-height 的 vh 必须紧跟同值 dvh 双声明', () => {
-  it('全部组件源码遵守「vh 在前、dvh 在后」的回退链', () => {
+describe('视口高度：vh 回退必须成立（字面量相邻双声明 / var() 形式 @supports 门控）', () => {
+  it('全部组件源码遵守两种回退形态（字面量相邻 dvh；var() 形式走 @supports）', () => {
     const problems: string[] = []
     const exemptHits = new Set<string>()
     for (const file of walk(here)) {
       const rel = file.slice(here.length + 1).replace(/\\/g, '/')
-      const hits = findMissingDvhPairs(readFileSync(file, 'utf8'))
+      const hits = findDvhFallbackIssues(readFileSync(file, 'utf8'))
       if (hits.length === 0) continue
       if (DVH_EXEMPT[rel]) {
         exemptHits.add(rel)
@@ -450,7 +505,7 @@ describe('视口高度：max-height 的 vh 必须紧跟同值 dvh 双声明', ()
     }
     expect(
       problems,
-      `视口高度上限缺 dvh 双声明（移动工具栏伸缩会抖；顺序必须 vh 在前）：\n${problems.join('\n')}`,
+      `视口高度上限的 dvh 回退不成立（移动工具栏伸缩会抖；字面量要求相邻 dvh，var() 形式要求 @supports 块）：\n${problems.join('\n')}`,
     ).toEqual([])
     expect(
       Object.keys(DVH_EXEMPT).filter((rel) => !exemptHits.has(rel)),
@@ -458,17 +513,49 @@ describe('视口高度：max-height 的 vh 必须紧跟同值 dvh 双声明', ()
     ).toEqual([])
   })
 
-  it('守卫自身有效：能抓只写 vh / 顺序反写 / 值不一致，不误报合规双声明', () => {
-    expect(findMissingDvhPairs('a { max-height: 90vh; }')).toHaveLength(1)
-    expect(findMissingDvhPairs('a { max-height: 90dvh; max-height: 90vh; }'), '顺序反写（dvh 在前）').toHaveLength(1)
-    expect(findMissingDvhPairs('a { max-height: 90vh; max-height: 80dvh; }'), '值不一致').toHaveLength(1)
-    // 合规：注释插在中间不算违规；calc(var()) 内只换单位同样成对
-    expect(findMissingDvhPairs('a { max-height: 90vh; /* 回退 */ max-height: 90dvh; }')).toEqual([])
+  it('守卫自身有效：字面量能抓只写 vh / 顺序反写 / 值不一致，不误报合规双声明', () => {
+    expect(findDvhFallbackIssues('a { max-height: 90vh; }')).toHaveLength(1)
+    expect(findDvhFallbackIssues('a { max-height: 90dvh; max-height: 90vh; }'), '顺序反写（dvh 在前）').toHaveLength(1)
+    expect(findDvhFallbackIssues('a { max-height: 90vh; max-height: 80dvh; }'), '值不一致').toHaveLength(1)
+    // 合规：注释插在中间不算违规；calc 内只换单位同样成对
+    expect(findDvhFallbackIssues('a { max-height: 90vh; /* 回退 */ max-height: 90dvh; }')).toEqual([])
     expect(
-      findMissingDvhPairs(
+      findDvhFallbackIssues(
         'a { max-height: calc(100vh - var(--oas-space-4)); max-height: calc(100dvh - var(--oas-space-4)); }',
       ),
     ).toEqual([])
-    expect(findMissingDvhPairs('a { max-height: var(--x, 85vh); max-height: var(--x, 85dvh); }')).toEqual([])
+    // height 属性同口径（布局锁定高度）
+    expect(findDvhFallbackIssues('a { height: 100vh; height: 100dvh; }')).toEqual([])
+    expect(findDvhFallbackIssues('a { height: 100vh; }')).toHaveLength(1)
+  })
+
+  it('守卫自身有效：var() 形式缺 @supports 报错、写进 @supports 放行、基础值写进块内报错', () => {
+    // 旧写法（双声明顺序）对 var() 不成立 → 两条都报：基础 vh 缺 @supports 门控 + 裸 dvh 在块外
+    expect(
+      findDvhFallbackIssues('a { max-height: var(--x, 85vh); max-height: var(--x, 85dvh); }'),
+      'var() 形式的双声明顺序不构成回退',
+    ).toHaveLength(2)
+    // 合规：基础 vh + @supports 内 dvh
+    expect(
+      findDvhFallbackIssues(
+        'a { max-height: var(--x, 85vh); }\n@supports (height: 100dvh) { a { max-height: var(--x, 85dvh); } }',
+      ),
+    ).toEqual([])
+    // 基础 vh 写进 @supports → 无 dvh 的环境没有上限
+    expect(
+      findDvhFallbackIssues('@supports (height: 100dvh) { a { max-height: var(--x, 85vh); } }'),
+      '基础值不得写在 @supports 内',
+    ).toHaveLength(1)
+    // var() 形式 dvh 落在 @supports 外 → computed-value 失效丢上限（字面量基座自身合规）
+    expect(
+      findDvhFallbackIssues('a { max-height: 85vh; max-height: 85dvh; }\nb { max-height: var(--x, 85dvh); }'),
+      '@supports 外的 var() dvh 单独报错',
+    ).toEqual(['max-height: var(--x, 85dvh) → var() 形式的 dvh 必须写在 @supports (height: 100dvh) 内'])
+    // 值不一致不放行（vars 不同）
+    expect(
+      findDvhFallbackIssues(
+        'a { max-height: var(--x, 85vh); }\n@supports (height: 100dvh) { a { max-height: var(--y, 85dvh); } }',
+      ),
+    ).toHaveLength(1)
   })
 })
