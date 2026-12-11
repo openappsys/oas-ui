@@ -2751,7 +2751,7 @@
           "cssProperties": [
             {
               "name": "--oas-layout-height",
-              "description": "默认 100dvh"
+              "description": "默认 100vh"
             }
           ]
         }
