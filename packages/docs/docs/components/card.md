@@ -6,6 +6,8 @@ description: 用于承载一组相关内容的信息容器。
 
 用于承载一组相关内容的信息容器。
 
+> 横向卡（`orientation="horizontal"`）在窄容器（< 480px）自动堆叠为「封面在上、内容在下」（`@container oas-card`），宽容器保持左图右文；默认（纵向）卡片不受影响。依赖容器查询（Baseline Widely 2025-08 / iOS 16+）。
+
 ## 基础用法
 
 <DemoBlock title="基础卡片">

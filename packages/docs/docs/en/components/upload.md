@@ -6,6 +6,8 @@ description: Click or drag to select files; displays the file list and upload pr
 
 Click or drag to select files; displays the file list and upload progress. Supports a real upload channel (`action` XHR / `custom-request` escape hatch), before-upload validation & transform, failure retry and cancel.
 
+> The crop dialog steps down by host container width (`@container oas-upload`: tighter padding at ≤400px, smaller stage at ≤340px), independent of the viewport. Requires container queries (Baseline Widely 2025-08 / iOS 16+).
+
 ## Basic Usage
 
 <DemoBlock title="Basic (select files)">

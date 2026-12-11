@@ -6,6 +6,8 @@ description: Delivery time selection — a date column (N days starting today) p
 
 A checkout-grade time picker: a date column on the start (N days from today, set by `days`) next to a time-slot grid. `mode="express"` (as soon as possible) picks the first available slot automatically; `mode="schedule"` lets users pick a date and a slot. The value contract is a JSON object `{ date, slot }`.
 
+> In narrow containers (< 480px) the date column and slot grid stack, with the dates in a single scrollable row — judged by host container width (`@container oas-time-select`), independent of the viewport. Requires container queries (Baseline Widely 2025-08 / iOS 16+).
+
 ## Express (default)
 
 In express mode the component picks the first available slot, so the host can read `value` directly. Slot data is injected through `slots`.

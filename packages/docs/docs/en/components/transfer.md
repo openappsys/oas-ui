@@ -6,6 +6,8 @@ description: Dual left/right panels with shuttle buttons in the middle, supporti
 
 Dual left/right panels with shuttle buttons in the middle, supporting search filtering, keyboard operation, target-side drag sorting and the select-to-move mode.
 
+> Narrow-container adaptation uses a container query (`@container oas-transfer`): when the host container is under 480px the panels stack vertically, independent of the browser viewport (so embedding it in a narrow column works too). Requires container queries (Baseline Widely 2025-08 / iOS 16+); unsupported environments fall back to the side-by-side layout.
+
 ## Basic Usage
 
 <DemoBlock title="Basic">

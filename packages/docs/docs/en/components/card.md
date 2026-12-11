@@ -6,6 +6,8 @@ description: An information container that groups a set of related content.
 
 An information container that groups a set of related content.
 
+> Horizontal cards (`orientation="horizontal"`) stack to media-above-text when their container is narrow (< 480px, `@container oas-card`), and stay side-by-side in wide containers; default (vertical) cards are unaffected. Requires container queries (Baseline Widely 2025-08 / iOS 16+).
+
 ## Basic Usage
 
 <DemoBlock title="Basic card">

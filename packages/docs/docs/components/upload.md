@@ -6,6 +6,8 @@ description: 点击或拖拽选择文件，展示文件列表与上传进度。�
 
 点击或拖拽选择文件，展示文件列表与上传进度。支持真实上传通道（`action` XHR / `custom-request` 逃生舱）、上传前校验转换、失败重试与取消。
 
+> 裁剪对话框按宿主容器宽度降档（`@container oas-upload`：≤400px 整体收紧、≤340px 舞台再缩小），与视口宽度无关。依赖容器查询（Baseline Widely 2025-08 / iOS 16+）。
+
 ## 基础用法
 
 <DemoBlock title="基础（选择文件）">

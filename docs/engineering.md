@@ -60,6 +60,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - [ ] 属性/事件对照 ui-spec.md 的命名与 state 矩阵自查
 - [ ] 只走 JS property 的公开 API（回调/数组/对象）在源码加 `@apiProperty` 标记（见 §4 Property 通道），语料 `props` 分组补 zh/en 文案
 - [ ] 视觉基线 + dark 主题截图确认
+- [ ] **响应式选型口径**：组件内部适配（面板堆叠 / 紧凑密度 / 内嵌图文排布）是否该走容器查询 `@container`（按宿主容器宽度，而不是视口断点）？——凡「组件可被嵌入任意布局」的形态差异一律走容器查询：容器型挂**定宽容器节点**（block / 显式宽度，不挂 shrink-to-fit 内容节点，否则内容被 size containment 压塌）、必须 `container-name` 且查询带名（防多层嵌套误命中最近祖先）；视口断点只保留给页面骨架与用户偏好（暗色 / 打印 / reduced-motion）。命名容器与 `@container` 同名成对由 `style-conventions.test.ts` 守卫
 - [ ] axe 扫描 + 键盘流回归
 - [ ] demo 进文档站
 - [ ] 跑 `pnpm typecheck` `pnpm build` 全绿

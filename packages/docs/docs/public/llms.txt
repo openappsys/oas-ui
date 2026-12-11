@@ -32,6 +32,7 @@
 - [商品详情页骨架（场景配方）](https://oas-ui.dev/guide/product-detail): 页面级组装示范：图集、信息、规格、操作栏、推荐位五个区块全部由既有件拼装——oas-carousel（图集）+ oas-price（价格）+ oas-sku（规格弹层）+ oas-goods-action（移动端操作栏）+ oas-submit-bar（结算变体）+ oas-product-card（推荐位）。
 - [场景方案](https://oas-ui.dev/guide/recipes): 以「完整可拷贝」为标准的组合模式集。
 - [资源管理示例（组合示例）](https://oas-ui.dev/guide/resource-management): 本页不是新组件：演示如何用 oas-resource（泳道 + 负载直方图）+ oas-card（资源卡）+ oas-checkbox（任务分配表）加纯函数 levelResources() 组合出一个可交互的资源管理页。
+- [响应式布局：视口断点与容器查询](https://oas-ui.dev/guide/responsive): OAS-UI 的响应式分两套口径：页面骨架（栅格、侧栏、整页布局）按视口宽度切换，组件内部适配（面板堆叠、紧凑密度、内嵌图文排布）按宿主容器宽度切换。
 - [按场景找组件](https://oas-ui.dev/guide/scenarios): 组件分类菜单回答「X 是什么」，本页回答「我要做 Z，该用哪几件」。
 - [皮肤画廊](https://oas-ui.dev/guide/skins): 6 套品牌色皮肤 × 3 套内置主题，实时切换预览。
 - [SSR 边界策略](https://oas-ui.dev/guide/ssr): OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素、Shadow DOM 与事件。
