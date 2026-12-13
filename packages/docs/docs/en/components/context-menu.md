@@ -213,6 +213,7 @@ onMounted(() => {
 | `items` | Menu items JSON | `string` | `[]` |
 | `long-press-delay` | Long-press duration in ms for touch trigger (default 500) | `string` | `500` |
 | `open` | Controlled open state (writable externally) | `boolean` | — |
+| `portal` | Context menu mounting: default `on` — the menu is portaled with its anchor shell to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `value` | Checked set for kind="checkbox" items (JSON array); toggles write back to the host and persist across opens | `string` | — |
 
 #### Methods

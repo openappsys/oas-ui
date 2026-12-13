@@ -19864,6 +19864,13 @@
               }
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "long-press-delay",
               "type": {
                 "text": "string"

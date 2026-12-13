@@ -1199,7 +1199,8 @@
       "open": "受控展开态（外部可写）",
       "long-press-delay": "移动端长按触发时长毫秒数（默认 500）",
       "close-on-scroll": "页面滚动时关闭菜单（默认 true）",
-      "value": "勾选项（kind=\"checkbox\"）的勾选集（JSON 数组）；勾选切换写回宿主，跨开合保留"
+      "value": "勾选项（kind=\"checkbox\"）的勾选集（JSON 数组）；勾选切换写回宿主，跨开合保留",
+      "portal": "右键菜单挂载：默认 `on`——打开时菜单随锚点壳 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-select": "选择某项，`detail: { value }`",

@@ -1238,7 +1238,8 @@
       "open": "Controlled open state (writable externally)",
       "long-press-delay": "Long-press duration in ms for touch trigger (default 500)",
       "close-on-scroll": "Close the menu on page scroll (default true)",
-      "value": "Checked set for kind=\"checkbox\" items (JSON array); toggles write back to the host and persist across opens"
+      "value": "Checked set for kind=\"checkbox\" items (JSON array); toggles write back to the host and persist across opens",
+      "portal": "Context menu mounting: default `on` — the menu is portaled with its anchor shell to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-select": "An item was selected, `detail: { value }`",

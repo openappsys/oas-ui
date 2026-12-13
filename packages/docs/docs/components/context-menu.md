@@ -211,6 +211,7 @@ onMounted(() => {
 | `items` | 菜单项 JSON | `string` | `[]` |
 | `long-press-delay` | 移动端长按触发时长毫秒数（默认 500） | `string` | `500` |
 | `open` | 受控展开态（外部可写） | `boolean` | — |
+| `portal` | 右键菜单挂载：默认 `on`——打开时菜单随锚点壳 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `value` | 勾选项（kind="checkbox"）的勾选集（JSON 数组）；勾选切换写回宿主，跨开合保留 | `string` | — |
 
 #### 方法
