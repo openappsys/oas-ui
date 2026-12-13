@@ -171,6 +171,7 @@ export class OASPageLoading extends OASElement {
   }
 
   private panelEl: HTMLElement | null = null
+  private maskEl: HTMLElement | null = null
   /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
   private portalSession: OverlayPortalSession | null = null
   private labelEl: HTMLElement | null = null
@@ -199,6 +200,9 @@ export class OASPageLoading extends OASElement {
   }
 
   private bind(): void {
+    // portal 以 .mask 为搬运单元（全屏遮罩 + 居中面板一体）：只搬 .panel 会脱离遮罩、
+    // 丢全屏语义（面板贴宿主左上角）
+    this.maskEl = this.shadow.querySelector<HTMLElement>('.mask')
     this.panelEl = this.shadow.querySelector<HTMLElement>('.panel')
     this.labelEl = this.shadow.querySelector<HTMLElement>('.label')
     this.skeletonEl = this.shadow.querySelector<HTMLElement>('.skeleton')
@@ -290,24 +294,30 @@ export class OASPageLoading extends OASElement {
       this.portalSession = null
       return
     }
-    if (!this.panelEl) return
+    const moved = this.maskEl ?? this.panelEl
+    if (!moved) return
     if (this.portalSession) {
-      if (this.portalSession.host.shadowRoot?.contains(this.panelEl)) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
         this.portalSession.forwardVars()
         return
       }
       this.portalSession.destroy()
       this.portalSession = null
     }
-    this.portalSession = mountOverlayPortal({
+    const session = mountOverlayPortal({
       component: 'page-loading',
       style: STYLE,
-      panel: this.panelEl,
+      panel: moved,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1050))',
-      mirrorHostAttrs: ['dir'],
+      // open/hidden/data-mode 镜像：STYLE 的 `:host(:not([open]))` / `:host([hidden])` /
+      // `:host([data-mode='…'])` 规则在 portal shadow 以宿主 div 为 :host——无镜像则
+      // 宿主被 display:none，整页加载态不可见、形态切换失明
+      mirrorHostAttrs: ['dir', 'open', 'hidden', 'data-mode'],
       inheritContext: true,
     })
+    if (!session) return
+    this.portalSession = session
   }
 
   protected override update(): void {
