@@ -251,7 +251,9 @@ description: 水平/垂直等距布局容器。
 <oas-space breakpoint-scope="container" direction="column md:row" size="small md:large">…</oas-space>
 ```
 
-容器口径由 JS 观察组件自身宽度判定（`direction` / `size` 写在本组件宿主上，`@container` 无法查询容器自身），故**宿主必须有确定宽度**——缺省 `display:block` 由父级给定宽度；若宿主用内联 `display:inline-flex` 嵌入行内，自身宽度由内容决定，断点判定会跟随内容（不推荐）。无 `ResizeObserver` 的环境回落基础值。
+容器口径由 JS 观察组件自身宽度判定（`direction` / `size` 写在本组件宿主上，`@container` 无法查询容器自身），因此**容器口径必须给 space 确定宽度**（block 流或显式宽度）：
+
+> **警告**：宿主宽度由内容决定时（未定宽的 flex 行内 / `inline-flex` / `fit-content`），方向与间距的变化会反过来改变内容宽——宽度在断点两侧来回跨时判定与内容互为因果，可能出现反复横跳。组件在映射出的方向 / 间距与当前值一致时跳过重写（减振），但这是机制固有的反馈环，不做根治承诺；缺省 `display:block` 由父级给定宽度即安全。无 `ResizeObserver` 的环境回落基础值。
 
 ## 紧凑组合（oas-compact）
 

@@ -251,7 +251,9 @@ The scope is optional: by default breakpoints use the **viewport** width (above)
 <oas-space breakpoint-scope="container" direction="column md:row" size="small md:large">…</oas-space>
 ```
 
-Container scope is resolved in JS by observing the component's own width (`direction` / `size` are written on this host, and `@container` cannot query the container itself), so the host **must have a definite width** — the default `display:block` takes it from the parent. If a host embeds it inline with `display:inline-flex`, the width follows the content and so does the breakpoint (not recommended). Environments without `ResizeObserver` keep the base value.
+Container scope is resolved in JS by observing the component's own width (`direction` / `size` are written on this host, and `@container` cannot query the container itself), so **container scope requires a definite width** (block flow or an explicit width):
+
+> **Warning**: when the host width is content-driven (an undefinite flex row / `inline-flex` / `fit-content`), changing direction or spacing feeds back into the content width — if the width keeps crossing a breakpoint, the decision and the content become mutually causal and may flip back and forth. The component skips rewriting when the mapped direction / spacing already matches the current value (damping), but the feedback loop is inherent to the mechanism and is not claimed to be eliminated; the default `display:block` (width from the parent) is safe. Environments without `ResizeObserver` keep the base value.
 
 ## Compact group (oas-compact)
 

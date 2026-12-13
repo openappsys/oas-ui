@@ -450,7 +450,7 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
 | `collapsed-rows` | 折叠态显示行数：超出隐藏 + 展开/收起尾格（写回 collapsed 并派发 oas-collapse） | `string` | `1` |
 | `cols` | 总列数 | `string` | `24` |
 | `column-gap` | 列间距独立设置（同上） | `string` | — |
-| `columns` | 自动等分列数（simple-grid，有值时忽略子项 span）：支持断点简写（如 3 md:2 sm:1，断点 sm=640/md=768/lg=1024/xl=1280）；与 min-child-width 并存时优先 | `string` | — |
+| `columns` | 自动等分列数（simple-grid，有值时忽略子项 span）：支持断点简写（如 3 md:2 sm:1，断点 sm=640/md=768/lg=1024/xl=1280）；断点判定基准 = **视口宽度**（窗口宽），与本栅格宿主宽度无关——按宿主宽度判定的是子项 `span` / `offset`（`breakpoint-scope="container"`）；与 min-child-width 并存时优先 | `string` | — |
 | `gap` | 间距；单值两轴同值，两值空格分隔「行 列」（如 `8 16` 行 8 列 16）；三值以上非法静默回落 `0` | `string` | `0` |
 | `justify` | 行内轴对齐（justify-items）：`start` / `center` / `end` / `stretch`；非法值回落 `stretch` + dev 告警（同值去重） | `string` | — |
 | `min-child-width` | 子项最小宽度（如 180px，纯数字按 px）：auto-fit + minmax 依容器宽度自动计算列数（子项免断点流式重排）；与 columns 并存时 columns 优先，该模式下子项 span/offset 不生效 | `string` | — |

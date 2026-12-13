@@ -31,7 +31,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 - **带名查询**：容器统一 `container-name`（`oas-transfer` / `oas-upload` / `oas-time-select` / `oas-card` …），查询语句带名进行，避免多层嵌套时命中「最近的匿名容器」被父组件接管判定。
 - **卡片类组件**：容器挂 shadow 内最外层 wrapper（卡片自身即内容，内容节点一律不做容器）。
 - 已按容器口径适配：`oas-transfer`（窄容器双面板纵向堆叠）、`oas-upload`（窄容器裁剪舞台降档缩放）、`oas-time-select`（窄容器日期/时段纵向排布）、`oas-card`（横向卡在窄容器自动堆叠为上下图文）、`oas-masonry`（列数断点按自身宽度）、`oas-category`（窄容器单列）、`oas-matrix`（窄容器行标题移到单元格上方）。
-- 断点口径可切换（opt-in `breakpoint-scope="container"`）：`oas-grid`（子项 `span` / `offset` 断点）、`oas-flex`（`direction` / `gap` 断点）、`oas-space`（`direction` / `size` 断点）。缺省仍是视口口径，嵌入窄栏时按需切换。
+- 断点口径可切换（opt-in `breakpoint-scope="container"`）：`oas-grid`（子项 `span` / `offset` 断点）、`oas-flex`（`direction` / `gap` 断点）、`oas-space`（`direction` / `size` 断点）。缺省仍是视口口径，嵌入窄栏时按需切换。容器口径下组件必须有**确定宽度**（block 流或显式宽度）——宽度由内容决定时（未定宽 flex 行内 / `inline-flex` / `fit-content`），方向与间距变化会反过来改变内容宽，可能在断点两侧反复横跳（`oas-space` 页有详细说明）。
 
 ### 保留视口口径的组件与理由
 
