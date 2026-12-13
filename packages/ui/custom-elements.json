@@ -7879,6 +7879,13 @@
               }
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "max-tag-count",
               "type": {
                 "text": "number"

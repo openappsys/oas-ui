@@ -3,6 +3,18 @@
 import { test, expect } from '@playwright/test'
 import { panelGeometryAcrossOpens, up } from './helpers'
 
+// 遗留 select 流程套件统一走 portal="off" 原位路径：面板定位在组件 shadow 内，本文件的
+// shadow 穿透断言（chips / vlist / 选项行 / live region）继续成立。默认 portal 路径由
+// select-portal.spec.ts 在真实浏览器覆盖（锚定精确 / 回收 / 变量转发）。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = () => document.querySelectorAll('oas-select').forEach((el) => el.setAttribute('portal', 'off'))
+    patch()
+    // 观察挂 document（document-start 时 documentElement 尚为 null，observe(null) 会静默抛错）
+    new MutationObserver(patch).observe(document, { childList: true, subtree: true })
+  })
+})
+
 test('select Option.icon：下拉项、单选触发器与多选 chip 同步渲染装饰性 SVG，暗色仍可见', async ({ page }) => {
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#select-option-icon')

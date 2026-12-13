@@ -62,9 +62,16 @@ function triggerOf(comp: Element): HTMLElement {
   return comp.shadowRoot!.querySelector<HTMLElement>('.trigger')!
 }
 
+/** select 默认 portal：面板查询双位置（组件 shadow 落空查 body 级 portal 宿主） */
+function panelRootOf(comp: Element): ParentNode {
+  if (comp.shadowRoot!.querySelector('.dropdown, .listbox')) return comp.shadowRoot!
+  const host = document.querySelector('.oas-portal-select')
+  return host?.shadowRoot ?? comp.shadowRoot!
+}
+
 /** oas-select 非虚拟模式的选项行 */
 function optionRows(comp: Element): HTMLElement[] {
-  return [...comp.shadowRoot!.querySelectorAll<HTMLElement>('.listbox .option')]
+  return [...panelRootOf(comp).querySelectorAll<HTMLElement>('.listbox .option')]
 }
 
 /** 浮层面板内指针按下 + 编辑器失焦（模拟「点面板内非焦点元素」引发的焦点转移序列） */
@@ -101,7 +108,7 @@ describe('editComponent 浮层编辑器通道（oas-select / oas-date-picker）'
     // 自动展开：触发器 aria-expanded 镜像（组件非受控开合通道，未写 open 属性）
     expect(comp!.hasAttribute('open'), '不进入受控 open 模式').toBe(false)
     expect(triggerOf(comp!).getAttribute('aria-expanded')).toBe('true')
-    expect(comp!.shadowRoot!.querySelector('.dropdown')!.classList.contains('open')).toBe(true)
+    expect(panelRootOf(comp!).querySelector('.dropdown')!.classList.contains('open')).toBe(true)
   })
 
   it('oas-date-picker 编辑器挂载：初值注入 + 自动展开面板', () => {

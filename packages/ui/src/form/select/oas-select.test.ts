@@ -16,12 +16,34 @@ function mount(attrs: Record<string, string> = {}): OASSelect {
   const el = new OASSelect()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.options) el.setAttribute('options', OPTIONS)
+  // happy-dom 21.0.4 环境缺陷：焦点进入第二个 shadow 树后 activeElement 全线读 null
+  // （真实浏览器无此问题，portal 焦点流由真浏览器 e2e 覆盖）——遗留套件统一走
+  // portal="off" 原位路径（焦点流处理器与 DOM 位置无关）；默认 portal 行为单独 describe。
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
 
 function trigger(el: OASSelect): HTMLButtonElement {
   return el.shadowRoot!.querySelector('button[part="trigger"]')!
+}
+
+/** 焦点读取（portal 感知）：焦点在 portal 宿主 shadow 内时 document.activeElement retarget 到宿主，需下钻 */
+function activeOf(el: OASSelect): Element | null {
+  const session = (el as unknown as { portalSession?: { host: HTMLElement } | null }).portalSession
+  if (session && el.ownerDocument.activeElement === session.host) {
+    let e: Element | null = session.host.shadowRoot?.activeElement ?? null
+    while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement
+    return e
+  }
+  return el.shadowRoot!.activeElement
+}
+
+/** 面板查询根：默认 portal 后下拉在 body 级宿主 shadow；未 portal（off/关闭态/移动形态）在组件 shadow */
+function rootOf(el: OASSelect): ParentNode {
+  if (el.shadowRoot!.querySelector('.dropdown')) return el.shadowRoot!
+  const host = document.querySelector('.oas-portal-select')
+  return host?.shadowRoot ?? el.shadowRoot!
 }
 
 function open(el: OASSelect): void {
@@ -54,17 +76,17 @@ describe('OASSelect', () => {
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
     open(el)
     expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
-    const listbox = el.shadowRoot!.querySelector('[role="listbox"]')
+    const listbox = rootOf(el).querySelector('[role="listbox"]')
     expect(listbox!.querySelectorAll('[role="option"]').length).toBe(3)
   })
 
   it('下拉 fixed 定位：逃出祖先 overflow 容器，不再贡献溢出逼出滚动条（与 combobox 同思路）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     expect(css).toMatch(/\.dropdown\s*\{[^}]*position:\s*fixed/)
     open(el)
     // positionDropdown 锚定 trigger 写入定位（happy-dom 无布局、矩形为 0，仍应设置而不抛错）
-    const d = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    const d = rootOf(el).querySelector<HTMLElement>('.dropdown')!
     expect(typeof d.style.top).toBe('string')
     expect(typeof d.style.left).toBe('string')
     expect(d.style.minWidth).not.toBe('')
@@ -75,7 +97,7 @@ describe('OASSelect', () => {
     open(el)
     let detail: unknown
     el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
-    const options = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const options = rootOf(el).querySelectorAll('[role="option"]')
     ;(options[1] as HTMLElement).click()
     expect(el.getAttribute('value')).toBe('banana')
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
@@ -127,7 +149,7 @@ describe('OASSelect', () => {
     // 内时不拦，由 trigger 既有 Tab 分支处置（收面板 + 焦点还 trigger）
     trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
-    expect(el.shadowRoot!.activeElement, '焦点还到 trigger（既有通道语义）').toBe(trigger(el))
+    expect(activeOf(el), '焦点还到 trigger（既有通道语义）').toBe(trigger(el))
   })
 
   it('面板已关 → document 层监听已摘除，body Tab 不再触发任何收起动作', () => {
@@ -147,7 +169,7 @@ describe('OASSelect', () => {
   it('多选：multiple 时选择叠加，chip 显示选中项', () => {
     const el = mount({ multiple: '' })
     open(el)
-    const options = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const options = rootOf(el).querySelectorAll('[role="option"]')
     ;(options[0] as HTMLElement).click()
     ;(options[1] as HTMLElement).click()
     const value = JSON.parse(el.getAttribute('value') ?? '[]')
@@ -165,7 +187,7 @@ describe('OASSelect', () => {
     expect(label.textContent).toBe('苹果')
     expect(rm.textContent).toBe('×')
     expect(rm.getAttribute('aria-label')).toBe('移除 苹果')
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = rootOf(el).querySelector('style')!.textContent!
     const chipRule = style.match(/\.chip\s*\{[^}]*\}/)?.[0] ?? ''
     expect(chipRule).toContain('box-sizing: border-box')
     expect(chipRule).toContain('height: 20px')
@@ -195,11 +217,11 @@ describe('OASSelect', () => {
   it('searchable：显示搜索框，输入过滤选项', () => {
     const el = mount({ searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     expect(searchInput.hidden).toBe(false)
     searchInput.value = '香'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
-    const options = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const options = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(options.length).toBe(1)
     expect(options[0]!.textContent).toContain('香蕉')
   })
@@ -207,10 +229,10 @@ describe('OASSelect', () => {
   it('searchable：无匹配时显示空态', () => {
     const el = mount({ searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.value = '不存在的'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.textContent).toContain('无匹配选项')
+    expect(rootOf(el).textContent).toContain('无匹配选项')
   })
 
   it('分组：渲染组标题（不可选），组内选项缩进，键盘导航跨组连续', () => {
@@ -222,16 +244,16 @@ describe('OASSelect', () => {
     ])
     const el = mount({ options: grouped })
     open(el)
-    const headers = [...el.shadowRoot!.querySelectorAll('.option-group')].map((h) => h.textContent)
+    const headers = [...rootOf(el).querySelectorAll('.option-group')].map((h) => h.textContent)
     expect(headers).toEqual(['温带水果', '热带水果'])
     // 组标题不可选：仅可选项具备 role="option"，且组内选项有缩进标记
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(4)
-    expect(el.shadowRoot!.querySelectorAll('.option.grouped').length).toBe(4)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(4)
+    expect(rootOf(el).querySelectorAll('.option.grouped').length).toBe(4)
     // 从第一组最后一项跨到第二组第一项
     const btn = trigger(el)
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    const active = el.shadowRoot!.querySelector('.option.active')!
+    const active = rootOf(el).querySelector('.option.active')!
     expect(active.textContent).toContain('橙子')
   })
 
@@ -254,26 +276,26 @@ describe('OASSelect', () => {
     const el = mount({ clearable: '' })
     expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear"]')!.hidden).toBe(true)
     const el2 = mount({ clearable: '', disabled: '', value: 'apple' })
-    expect(el2.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear"]')!.hidden).toBe(true)
+    expect(rootOf(el2).querySelector<HTMLButtonElement>('[part="clear"]')!.hidden).toBe(true)
   })
 
   it('remote：loading 时下拉显示加载占位', () => {
     const el = mount({ remote: '', searchable: '' })
     open(el)
     el.setAttribute('loading', '')
-    expect(el.shadowRoot!.textContent).toContain('加载中…')
+    expect(rootOf(el).textContent).toContain('加载中…')
   })
 
   it('remote：本地不过滤选项，输入派发 oas-input 供宿主请求', () => {
     const el = mount({ remote: '', searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     let inputDetail: unknown
     el.addEventListener('oas-input', (e: Event) => (inputDetail = (e as CustomEvent).detail))
     // 关键词在本地下拉中不存在，但 remote 不做本地过滤，全部选项仍渲染
     searchInput.value = '不存在的'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(3)
     expect(inputDetail).toEqual({ value: '不存在的', source: 'search' })
   })
 
@@ -290,7 +312,7 @@ describe('OASSelect', () => {
 
   it('负值/非法值钳制：max-tag-count="-1" 视为未设置（不折叠，与 cascader/combobox 同口径）', () => {
     const el = mount({ multiple: '', 'max-tag-count': '-1', value: JSON.stringify(['apple', 'banana', 'orange']) })
-    expect(el.shadowRoot!.querySelectorAll('.chip-plus').length).toBe(0)
+    expect(rootOf(el).querySelectorAll('.chip-plus').length).toBe(0)
   })
 
   it('默认：无 max-tag-count 时多标签不折叠（value 容器 wrap、无 +N chip）', () => {
@@ -298,9 +320,9 @@ describe('OASSelect', () => {
     // 全部标签原样渲染，不出现折叠计数 chip
     const chips = [...el.shadowRoot!.querySelectorAll('.chip')]
     expect(chips.length).toBe(3)
-    expect(el.shadowRoot!.querySelectorAll('.chip-plus').length).toBe(0)
+    expect(rootOf(el).querySelectorAll('.chip-plus').length).toBe(0)
     // value 容器为换行模式，且没有单行 overflow 裁剪
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = rootOf(el).querySelector('style')!.textContent!
     const valueRule = style.match(/\.value\s*\{[^}]*\}/)?.[0] ?? ''
     expect(valueRule).toContain('flex-wrap: wrap')
     expect(valueRule).not.toContain('overflow: hidden')
@@ -312,7 +334,7 @@ describe('OASSelect', () => {
 
   it('动态加 max-tag-count：从换行模式切换为折叠模式，+N 出现', () => {
     const el = mount({ multiple: '', value: JSON.stringify(['apple', 'banana', 'orange']) })
-    expect(el.shadowRoot!.querySelectorAll('.chip-plus').length).toBe(0)
+    expect(rootOf(el).querySelectorAll('.chip-plus').length).toBe(0)
     el.setAttribute('max-tag-count', '2')
     const chips = [...el.shadowRoot!.querySelectorAll('.chip')]
     expect(chips.length).toBe(3)
@@ -322,10 +344,10 @@ describe('OASSelect', () => {
   it('allow-create：无匹配时显示「创建 xxx」项，点击创建并纳入选中', () => {
     const el = mount({ 'allow-create': '', searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.value = '火龙果'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
-    const createRow = el.shadowRoot!.querySelector<HTMLElement>('.create-option')!
+    const createRow = rootOf(el).querySelector<HTMLElement>('.create-option')!
     expect(createRow.textContent).toContain('创建 火龙果')
     let changeDetail: unknown
     el.addEventListener('oas-change', (e: Event) => (changeDetail = (e as CustomEvent).detail))
@@ -337,7 +359,7 @@ describe('OASSelect', () => {
   })
 
   it('空态/加载态容器降级 group、allow-create 保持 listbox、有选项恢复 listbox（角色往返，终审钉住）', () => {
-    const roleOf = (el: OASSelect) => el.shadowRoot!.querySelector('[part="listbox"]')!.getAttribute('role')
+    const roleOf = (el: OASSelect) => rootOf(el).querySelector('[part="listbox"]')!.getAttribute('role')
     // 真空态：无 option 子节点 → 容器 group（listbox 空触发 aria-required-children）
     const empty = mount({ options: '[]' })
     open(empty)
@@ -350,11 +372,11 @@ describe('OASSelect', () => {
     // 触 axe aria-required-parent critical）
     const create = mount({ 'allow-create': '', searchable: '' })
     open(create)
-    const si = create.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(create).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = 'x'
     si.dispatchEvent(new Event('input', { bubbles: true }))
     expect(roleOf(create), '创建行在场容器保持 listbox').toBe('listbox')
-    expect(create.shadowRoot!.querySelectorAll('.create-option[role="option"]').length).toBe(1)
+    expect(rootOf(create).querySelectorAll('.create-option[role="option"]').length).toBe(1)
     // 有选项恢复 listbox
     const withOptions = mount()
     open(withOptions)
@@ -364,7 +386,7 @@ describe('OASSelect', () => {
   it('allow-create：键盘 Enter 创建新选项', () => {
     const el = mount({ 'allow-create': '', searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.value = '奇异果'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -374,15 +396,15 @@ describe('OASSelect', () => {
   it('回归：allow-create 创建项持久（源数据每轮重解析不丢失，重开下拉仍可见）', () => {
     const el = mount({ 'allow-create': '', searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.value = '火龙果'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
-    el.shadowRoot!.querySelector<HTMLElement>('.create-option')!.click()
+    rootOf(el).querySelector<HTMLElement>('.create-option')!.click()
     expect(el.getAttribute('value')).toBe('火龙果')
     // 触发一轮源重解析（属性变化 → update → parseOptions），创建项不应被源数据抹掉
     el.setAttribute('placeholder', '再触发一轮更新')
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows.some((r) => r.textContent!.includes('火龙果'))).toBe(true)
     expect(trigger(el).textContent).toContain('火龙果')
   })
@@ -420,24 +442,23 @@ describe('OASSelect', () => {
   it('键盘：搜索框内 ↑/↓ 移动高亮', () => {
     const el = mount({ searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    const active = el.shadowRoot!.querySelector('.option.active')!
+    const active = rootOf(el).querySelector('.option.active')!
     expect(active.textContent).toContain('香蕉')
   })
 
   it('键盘：搜索框上 Tab 收面板并把焦点交还触发器（不拦截；IME 组合期放行输入法）', () => {
     const el = mount({ searchable: '' })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
     searchInput.dispatchEvent(ev)
     expect(ev.defaultPrevented, 'Tab 不被拦截，交由浏览器原生顺序导航').toBe(false)
     expect(trigger(el).getAttribute('aria-expanded'), '搜索框随面板 display:none 隐藏，Tab 前先收面板').toBe('false')
-    expect(
-      el.shadowRoot!.activeElement,
-      '焦点还到 trigger（不还焦则以 display:none 内节点为起点算 Tab 目标会落 body）',
-    ).toBe(trigger(el))
+    expect(activeOf(el), '焦点还到 trigger（不还焦则以 display:none 内节点为起点算 Tab 目标会落 body）').toBe(
+      trigger(el),
+    )
     // IME 组合期：Tab 交还输入法（不收面板、不移焦点）
     open(el)
     const composing = new KeyboardEvent('keydown', {
@@ -448,7 +469,7 @@ describe('OASSelect', () => {
     })
     searchInput.dispatchEvent(composing)
     expect(trigger(el).getAttribute('aria-expanded'), 'IME 组合期不收面板').toBe('true')
-    expect(el.shadowRoot!.activeElement, 'IME 组合期不移焦点').toBe(searchInput)
+    expect(activeOf(el), 'IME 组合期不移焦点').toBe(searchInput)
   })
 
   it('键盘：焦点在清空钮上 Tab 同样收面板（早退豁免只适用于 Enter/Space 原生按钮行为）', () => {
@@ -484,7 +505,7 @@ describe('OASSelect 声明式数据通道与真水合', () => {
     expect(el.options).toEqual(options)
     // 触发渲染：打开下拉可见选项
     open(el)
-    const optionRows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const optionRows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(optionRows.length).toBe(2)
     expect(optionRows[0]!.textContent).toContain('苹果')
   })
@@ -493,7 +514,7 @@ describe('OASSelect 声明式数据通道与真水合', () => {
     const el = mount()
     el.setAttribute('options', JSON.stringify([{ label: '葡萄', value: 'grape' }]))
     open(el)
-    const optionRows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const optionRows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(optionRows.length).toBe(1)
     expect(optionRows[0]!.textContent).toContain('葡萄')
   })
@@ -503,7 +524,7 @@ describe('OASSelect 声明式数据通道与真水合', () => {
     el.setAttribute('options', '[{bad json')
     document.body.appendChild(el)
     open(el)
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(0)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(0)
     expect(trigger(el).textContent).toContain('请选择')
   })
 
@@ -526,19 +547,19 @@ describe('OASSelect 声明式数据通道与真水合', () => {
           <oas-virtual-list class="vlist" part="virtual-list" hidden></oas-virtual-list>
         </div>
       </div>`
-    const styleSnap = snap.shadowRoot!.querySelector('style')!
+    const styleSnap = rootOf(snap).querySelector('style')!
     snap.setAttribute('options', OPTIONS)
     document.body.appendChild(snap) // connectedCallback → tryHydrate
     // hydrate 接管：style 引用保持同一对象（shadow 未重建）
-    expect(snap.shadowRoot!.querySelector('style')).toBe(styleSnap)
+    expect(rootOf(snap).querySelector('style')).toBe(styleSnap)
     // 指纹 meta 已移除
-    expect(snap.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
+    expect(rootOf(snap).querySelector('meta[data-oas-ssr]')).toBeNull()
     // 交互完整恢复：点击展开 + 选中选项派发 oas-change
     open(snap)
     expect(trigger(snap).getAttribute('aria-expanded')).toBe('true')
     let changeDetail: unknown
     snap.addEventListener('oas-change', (e: Event) => (changeDetail = (e as CustomEvent).detail))
-    const rows = snap.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(snap).querySelectorAll('[role="option"]')
     ;(rows[1] as HTMLElement).click()
     expect(snap.getAttribute('value')).toBe('banana')
     expect(changeDetail).toEqual({ value: 'banana', option: { label: '香蕉', value: 'banana' } })
@@ -550,10 +571,10 @@ describe('OASSelect 声明式数据通道与真水合', () => {
     snap.shadowRoot!.innerHTML = '<meta data-oas-ssr="oas-select" data-oas-ssr-v="1"><span>broken</span>'
     snap.setAttribute('options', OPTIONS)
     document.body.appendChild(snap)
-    expect(snap.shadowRoot!.querySelectorAll('.trigger').length).toBe(1)
-    expect(snap.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
+    expect(rootOf(snap).querySelectorAll('.trigger').length).toBe(1)
+    expect(rootOf(snap).querySelector('meta[data-oas-ssr]')).toBeNull()
     open(snap)
-    expect(snap.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(rootOf(snap).querySelectorAll('[role="option"]').length).toBe(3)
   })
 })
 
@@ -571,7 +592,7 @@ describe('OASSelect focus 委托', () => {
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
     el.focus()
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('button[part="trigger"]'))
+    expect(activeOf(el)).toBe(el.shadowRoot!.querySelector('button[part="trigger"]'))
   })
 })
 
@@ -594,7 +615,7 @@ describe('OASSelect Option.icon 数据通道', () => {
   it('options JSON 的 icon 渲染为下拉项 leading SVG 与单选触发器图标，装饰性不进可访问名', () => {
     const el = mount({ value: 'apple', options: ICON_OPTIONS })
     open(el)
-    const icon = el.shadowRoot!.querySelector<HTMLElement>('[role="option"] .option-icon')
+    const icon = rootOf(el).querySelector<HTMLElement>('[role="option"] .option-icon')
     expect(!!icon, '下拉项应渲染 Option.icon').toBe(true)
     expect(icon!.classList.contains('option-icon')).toBe(true)
     expect(icon!.getAttribute('aria-hidden')).toBe('true')
@@ -624,7 +645,7 @@ describe('OASSelect Option.icon 数据通道', () => {
     })
     open(el)
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
-    expect(el.shadowRoot!.querySelector('[role="option"] .option-icon')).toBeNull()
+    expect(rootOf(el).querySelector('[role="option"] .option-icon')).toBeNull()
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]![0]).toContain('select-option-icon-missing-e2e')
     warn.mockRestore()
@@ -649,7 +670,7 @@ describe('OASSelect 自定义选项渲染（template slot + 渲染事件）', ()
     el.appendChild(tpl)
     document.body.appendChild(el)
     open(el)
-    const first = el.shadowRoot!.querySelector('[role="option"]')!
+    const first = rootOf(el).querySelector('[role="option"]')!
     expect(first.querySelectorAll('.opt-icon').length).toBe(1)
     expect(first.querySelector('[data-option-label]')!.textContent).toBe('苹果')
   })
@@ -664,7 +685,7 @@ describe('OASSelect 自定义选项渲染（template slot + 渲染事件）', ()
     el.appendChild(tpl)
     document.body.appendChild(el)
     open(el)
-    const row = el.shadowRoot!.querySelector('[role="option"]')!
+    const row = rootOf(el).querySelector('[role="option"]')!
     expect(row.querySelector('.option-icon svg path')!.getAttribute('d')).toBe('M1 1 L15 15')
     expect(row.querySelector('.opt-custom')!.textContent).toBe('自定义：')
     expect(row.querySelector('[data-option-label]')!.textContent).toBe('苹果')
@@ -686,7 +707,7 @@ describe('OASSelect 自定义选项渲染（template slot + 渲染事件）', ()
     expect(seen.some((s) => s.index === 0 && s.value === 'apple')).toBe(true)
     expect(seen.some((s) => s.index === 1 && s.value === 'banana')).toBe(true)
     expect(seen.some((s) => s.index === 2 && s.value === 'orange')).toBe(true)
-    expect(el.shadowRoot!.querySelector('[role="option"]')!.textContent).toContain('⭐ 苹果')
+    expect(rootOf(el).querySelector('[role="option"]')!.textContent).toContain('⭐ 苹果')
   })
 
   it('template[slot="tag"] 克隆到多选 chip，data-tag-label 绑定 label', () => {
@@ -699,7 +720,7 @@ describe('OASSelect 自定义选项渲染（template slot + 渲染事件）', ()
     tpl.innerHTML = '<span class="tag-ic">#</span><span data-tag-label></span>'
     el.appendChild(tpl)
     document.body.appendChild(el)
-    const chip = el.shadowRoot!.querySelector('.chip')!
+    const chip = rootOf(el).querySelector('.chip')!
     expect(chip.querySelectorAll('.tag-ic').length).toBe(1)
     expect(chip.querySelector('[data-tag-label]')!.textContent).toBe('苹果')
   })
@@ -718,7 +739,7 @@ describe('OASSelect 自定义选项渲染（template slot + 渲染事件）', ()
     })
     document.body.appendChild(el)
     expect(seen[0]).toEqual({ value: 'apple', label: '苹果' })
-    expect(el.shadowRoot!.querySelector('.chip')!.textContent).toContain('🏷 苹果')
+    expect(rootOf(el).querySelector('.chip')!.textContent).toContain('🏷 苹果')
   })
 })
 
@@ -736,7 +757,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
   }
 
   function vlistOf(el: OASSelect): HTMLElement {
-    return el.shadowRoot!.querySelector('oas-virtual-list')!
+    return rootOf(el).querySelector('oas-virtual-list')!
   }
 
   function virtualRows(el: OASSelect): HTMLElement[] {
@@ -767,7 +788,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     // 非虚拟：全量渲染
     const el2 = mount({ options: manyOptions(100) })
     open(el2)
-    expect(el2.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(100)
+    expect(rootOf(el2).querySelectorAll('[role="option"]').length).toBe(100)
   })
 
   it('virtual：可见 role=listbox（vlist shadow 内 .items）有可访问名，镜像触发器名（axe aria-input-field-name 契约）', () => {
@@ -849,7 +870,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
   it('virtual：searchable 过滤后虚拟列表跟随过滤子集', () => {
     const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.value = '选项 5'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
     const rows = virtualRows(el)
@@ -866,11 +887,11 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
       options: manyOptions(100),
     })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.value = '不存在项'
     searchInput.dispatchEvent(new Event('input', { bubbles: true }))
     expect(vlistOf(el).hidden).toBe(true)
-    const createRow = el.shadowRoot!.querySelector<HTMLElement>('.create-option')!
+    const createRow = rootOf(el).querySelector<HTMLElement>('.create-option')!
     createRow.click()
     expect(el.getAttribute('value')).toBe('不存在项')
   })
@@ -883,8 +904,8 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     ])
     const el = mount({ virtual: '', options: grouped })
     open(el)
-    expect(el.shadowRoot!.querySelectorAll('.option-group').length).toBe(2)
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(rootOf(el).querySelectorAll('.option-group').length).toBe(2)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(3)
     expect(vlistOf(el).hidden).toBe(true)
   })
 
@@ -906,7 +927,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     // Esc 关闭：面板收起 + 焦点回触发器（行随面板销毁，焦点不掉 body）
     row2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
     expect(btn.getAttribute('aria-expanded')).toBe('false')
-    expect(el.shadowRoot!.activeElement, '关闭后焦点回触发器').toBe(btn)
+    expect(activeOf(el), '关闭后焦点回触发器').toBe(btn)
   })
 
   it('virtual：焦点委托通道不写 live region（避免与焦点播报重复）', () => {
@@ -926,7 +947,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(live.getAttribute('aria-live')).toBe('polite')
     expect(live.getAttribute('aria-atomic'), '整体替换 → 连按时可被打断重读').toBe('true')
     expect(live.textContent, '：展开即播报当前高亮项（虚拟通道下无其他可读来源）').toBe('选项 0，1 之 100')
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     expect(live.textContent, '选项文本 + N 之 M（i18n）').toBe('选项 1，2 之 100')
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
@@ -988,7 +1009,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     await flushRaf()
     await Promise.resolve()
     expect(rowByIndex(el, 5), '活动行已不在窗口内').toBeUndefined()
-    expect(el.shadowRoot!.activeElement, '焦点回触发器（不掉 body）').toBe(btn)
+    expect(activeOf(el), '焦点回触发器（不掉 body）').toBe(btn)
   })
 
   it('virtual：焦点在 footer 插槽元素时窗口重建不回填（尊重用户在面板内的焦点，复审 Minor 1）', async () => {
@@ -1019,7 +1040,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     const row = rowByIndex(el, 1)!
     row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
-    expect(el.shadowRoot!.activeElement).toBe(trigger(el))
+    expect(activeOf(el)).toBe(trigger(el))
   })
 
   it('virtual：行上 Space 选中当前活动行并收起（与 Enter 同义，契约统一）', () => {
@@ -1065,7 +1086,7 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
   it('virtual + searchable：行被指针聚焦时焦点还给搜索框，且行 mousedown 不抢焦点', () => {
     const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
     open(el)
-    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     const row3 = rowByIndex(el, 3)!
     // 指针按下 tabindex=-1 的行：mousedown 默认聚焦被拦下（真实浏览器路径的机制断言）
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
@@ -1170,7 +1191,7 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
   }
 
   function vlistOf(el: OASSelect): HTMLElement {
-    return el.shadowRoot!.querySelector('oas-virtual-list')!
+    return rootOf(el).querySelector('oas-virtual-list')!
   }
 
   it('基础：oas-option 混排（含 group 分组标题）解析渲染，打开下拉选项齐全', () => {
@@ -1181,11 +1202,11 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
       ['other', '其他'],
     ])
     open(el)
-    const headers = [...el.shadowRoot!.querySelectorAll('.option-group')].map((h) => h.textContent)
+    const headers = [...rootOf(el).querySelectorAll('.option-group')].map((h) => h.textContent)
     expect(headers).toEqual(['温带水果', '热带水果'])
     // 组标题不可选（无 role=option），组内选项缩进
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(4)
-    expect(el.shadowRoot!.querySelectorAll('.option.grouped').length).toBe(3)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(4)
+    expect(rootOf(el).querySelectorAll('.option.grouped').length).toBe(3)
     expect(trigger(el).textContent).toContain('请选择')
   })
 
@@ -1198,7 +1219,7 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
     el.appendChild(opt)
     document.body.appendChild(el)
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows.length).toBe(3)
     expect(rows.every((r) => !r.textContent!.includes('子元素独有'))).toBe(true)
   })
@@ -1209,7 +1230,7 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
       ['banana', '香蕉', { disabled: '' }],
     ])
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows[1]!.getAttribute('aria-disabled')).toBe('true')
     let fired = 0
     el.addEventListener('oas-change', () => fired++)
@@ -1223,25 +1244,25 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
     registerIcon('select-child-banana', '<path d="M2 2 L14 14"/>')
     const el = childSelect([['apple', '苹果', { icon: 'select-child-apple' }]])
     open(el)
-    expect(el.shadowRoot!.querySelector('[role="option"] .option-icon svg path')!.getAttribute('d')).toBe('M1 1 L15 15')
+    expect(rootOf(el).querySelector('[role="option"] .option-icon svg path')!.getAttribute('d')).toBe('M1 1 L15 15')
     const opt = el.querySelector('oas-option')!
     opt.setAttribute('icon', 'select-child-banana')
     await new Promise((r) => setTimeout(r, 0))
-    const icon = el.shadowRoot!.querySelector<HTMLElement>('[role="option"] .option-icon svg path')
+    const icon = rootOf(el).querySelector<HTMLElement>('[role="option"] .option-icon svg path')
     expect(icon!.getAttribute('d')).toBe('M2 2 L14 14')
   })
 
   it('MutationObserver：运行时 append oas-option 后下拉刷新', async () => {
     const el = childSelect([['apple', '苹果']])
     open(el)
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(1)
     const opt = document.createElement('oas-option')
     opt.setAttribute('value', 'grape')
     opt.textContent = '葡萄'
     el.appendChild(opt)
     await new Promise((r) => setTimeout(r, 0))
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(2)
-    expect(el.shadowRoot!.textContent).toContain('葡萄')
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(2)
+    expect(rootOf(el).textContent).toContain('葡萄')
   })
 
   it('选中/事件：点选子元素通道项派发 oas-change，detail 与 options 通道一致', () => {
@@ -1253,7 +1274,7 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
     open(el)
     let detail: unknown
     el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     ;(rows[1] as HTMLElement).click()
     expect(el.getAttribute('value')).toBe('banana')
     expect(trigger(el).textContent).toContain('香蕉')
@@ -1269,7 +1290,7 @@ describe('OASSelect 子元素声明式通道（oas-option）', () => {
     open(el2)
     let multiDetail: unknown
     el2.addEventListener('oas-change', (e: Event) => (multiDetail = (e as CustomEvent).detail))
-    const rows2 = [...el2.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows2 = [...rootOf(el2).querySelectorAll('[role="option"]')]
     ;(rows2[0] as HTMLElement).click()
     ;(rows2[1] as HTMLElement).click()
     expect(multiDetail).toEqual({
@@ -1340,7 +1361,7 @@ describe('OASSelect 全局禁用注入（config-provider disabled）', () => {
     document.body.appendChild(cp)
 
     open(el)
-    const dropdown = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    const dropdown = rootOf(el).querySelector<HTMLElement>('.dropdown')!
     expect(dropdown.classList.contains('open')).toBe(false)
   })
 })
@@ -1386,7 +1407,7 @@ describe('OASSelect 尺寸与校验态（size / status）', () => {
 
   it('size 样式规则存在（small/large 控高 token + chip 联动）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     expect(css).toContain("[data-size='small']")
     expect(css).toContain("[data-size='large']")
     expect(css).toContain('var(--oas-control-height-sm)')
@@ -1426,7 +1447,7 @@ describe('OASSelect 尺寸与校验态（size / status）', () => {
 
   it('status 样式规则存在（error/warning/success）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     expect(css).toContain("[data-status='error']")
     expect(css).toContain("[data-status='warning']")
     expect(css).toContain("[data-status='success']")
@@ -1451,12 +1472,12 @@ describe('OASSelect 下拉头尾与空态插槽（header / footer / empty）', (
     el.appendChild(tpl)
     document.body.appendChild(el)
     open(el)
-    const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!
+    const header = rootOf(el).querySelector<HTMLElement>('[part="header"]')!
     expect(header.hidden).toBe(false)
     expect(header.querySelectorAll('.hdr').length).toBe(1)
     // 位置：搜索框（searchable 时）与选项列表之间
     el.setAttribute('searchable', '')
-    const dropdown = el.shadowRoot!.querySelector('.dropdown')!
+    const dropdown = rootOf(el).querySelector('.dropdown')!
     const children = [...dropdown.children].map((c) => c.className || c.tagName)
     expect(children.indexOf('search-input')).toBeLessThan(children.indexOf('dropdown-header'))
     expect(children.indexOf('dropdown-header')).toBeLessThan(children.indexOf('listbox'))
@@ -1471,10 +1492,10 @@ describe('OASSelect 下拉头尾与空态插槽（header / footer / empty）', (
     el.appendChild(tpl)
     document.body.appendChild(el)
     open(el)
-    const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!
+    const footer = rootOf(el).querySelector<HTMLElement>('[part="footer"]')!
     expect(footer.hidden).toBe(false)
     expect(footer.querySelectorAll('.ftr-add').length).toBe(1)
-    const dropdown = el.shadowRoot!.querySelector('.dropdown')!
+    const dropdown = rootOf(el).querySelector('.dropdown')!
     const children = [...dropdown.children].map((c) => c.className || c.tagName)
     expect(children.indexOf('vlist')).toBeLessThan(children.indexOf('dropdown-footer'))
   })
@@ -1482,8 +1503,8 @@ describe('OASSelect 下拉头尾与空态插槽（header / footer / empty）', (
   it('无模板时 header/footer 容器隐藏（不占位）', () => {
     const el = mount()
     open(el)
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!.hidden).toBe(true)
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!.hidden).toBe(true)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="header"]')!.hidden).toBe(true)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="footer"]')!.hidden).toBe(true)
   })
 
   it('动态移除模板 → 头尾容器回到隐藏（MutationObserver 通道）', async () => {
@@ -1495,10 +1516,10 @@ describe('OASSelect 下拉头尾与空态插槽（header / footer / empty）', (
     el.appendChild(tpl)
     document.body.appendChild(el)
     open(el)
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!.hidden).toBe(false)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="header"]')!.hidden).toBe(false)
     tpl.remove()
     await new Promise((r) => setTimeout(r, 0))
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!.hidden).toBe(true)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="header"]')!.hidden).toBe(true)
   })
 
   it('template[slot="empty"] 覆盖默认空态与无匹配文案', () => {
@@ -1513,13 +1534,13 @@ describe('OASSelect 下拉头尾与空态插槽（header / footer / empty）', (
     open(el)
     // 空选项：自定义空态替代「暂无数据」
     el.setAttribute('options', '[]')
-    expect(el.shadowRoot!.querySelectorAll('.custom-empty').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('.custom-empty').length).toBe(1)
     // 搜索无匹配：自定义空态替代「无匹配选项」
     el.setAttribute('options', OPTIONS)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = '不存在的'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('.custom-empty').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('.custom-empty').length).toBe(1)
   })
 })
 
@@ -1546,7 +1567,7 @@ describe('OASSelect 受控展开（open + oas-open-change）', () => {
   it('设置 open 属性直接展开（受控声明式）', () => {
     const el = mount({ open: '' })
     expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!.classList.contains('open')).toBe(true)
+    expect(rootOf(el).querySelector<HTMLElement>('.dropdown')!.classList.contains('open')).toBe(true)
   })
 
   it('open property 通道反射 attribute（宿主框架 :open 绑定）', () => {
@@ -1631,7 +1652,7 @@ describe('OASSelect 受控展开（open + oas-open-change）', () => {
     open(el)
     const events: boolean[] = []
     el.addEventListener('oas-open-change', (e: Event) => events.push((e as CustomEvent).detail.open))
-    const rows = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(el).querySelectorAll('[role="option"]')
     ;(rows[0] as HTMLElement).click()
     expect(events).toEqual([false])
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
@@ -1654,7 +1675,7 @@ describe('OASSelect 多选上限（max-count + oas-exceed-limit）', () => {
       value: JSON.stringify(['apple', 'banana']),
     })
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows[0]!.getAttribute('aria-disabled')).toBe('false')
     expect(rows[1]!.getAttribute('aria-disabled')).toBe('false')
     expect(rows[2]!.getAttribute('aria-disabled')).toBe('true')
@@ -1669,7 +1690,7 @@ describe('OASSelect 多选上限（max-count + oas-exceed-limit）', () => {
     open(el)
     let detail: unknown
     el.addEventListener('oas-exceed-limit', (e: Event) => (detail = (e as CustomEvent).detail))
-    const rows = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(el).querySelectorAll('[role="option"]')
     ;(rows[2] as HTMLElement).click()
     expect(JSON.parse(el.getAttribute('value')!)).toEqual(['apple', 'banana'])
     expect(detail).toEqual({ value: 'orange', max: 2 })
@@ -1678,7 +1699,7 @@ describe('OASSelect 多选上限（max-count + oas-exceed-limit）', () => {
   it('上限内正常选择；取消一项后恢复可选（动态联动）', () => {
     const el = mount({ multiple: '', 'max-count': '1' })
     open(el)
-    const rows = () => [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = () => [...rootOf(el).querySelectorAll('[role="option"]')]
     ;(rows()[0] as HTMLElement).click()
     expect(JSON.parse(el.getAttribute('value')!)).toEqual(['apple'])
     // 达上限：其余禁用
@@ -1718,7 +1739,7 @@ describe('OASSelect 多选上限（max-count + oas-exceed-limit）', () => {
   it('单选模式 max-count 不生效（行为不变）', () => {
     const el = mount({ 'max-count': '1' })
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows.every((r) => r.getAttribute('aria-disabled') === 'false')).toBe(true)
     ;(rows[2] as HTMLElement).click()
     expect(el.getAttribute('value')).toBe('orange')
@@ -1735,10 +1756,10 @@ describe('OASSelect 多选上限（max-count + oas-exceed-limit）', () => {
     open(el)
     let fired = 0
     el.addEventListener('oas-exceed-limit', () => fired++)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = '火龙果'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    el.shadowRoot!.querySelector<HTMLElement>('.create-option')!.click()
+    rootOf(el).querySelector<HTMLElement>('.create-option')!.click()
     expect(fired).toBe(1)
     expect(JSON.parse(el.getAttribute('value')!)).toEqual(['apple'])
   })
@@ -1758,10 +1779,10 @@ describe('OASSelect 自定义过滤（filterMethod property 通道）', () => {
     el.filterMethod = (query: string, option: { label: string; value: string }) =>
       option.value.includes(query.toLowerCase())
     open(el)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = 'APP'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows.length).toBe(1)
     expect(rows[0]!.textContent).toContain('苹果')
   })
@@ -1774,7 +1795,7 @@ describe('OASSelect 自定义过滤（filterMethod property 通道）', () => {
       return true
     }
     open(el)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = 'APP'
     si.dispatchEvent(new Event('input', { bubbles: true }))
     // 每轮渲染会多次调用（renderListbox/syncActive 各一次）；契约是每个选项都被咨询且收到原始词
@@ -1787,11 +1808,11 @@ describe('OASSelect 自定义过滤（filterMethod property 通道）', () => {
     const el = mount({ searchable: '' })
     el.filterMethod = () => false
     open(el)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = '任意'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(0)
-    expect(el.shadowRoot!.textContent).toContain('无匹配选项')
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(0)
+    expect(rootOf(el).textContent).toContain('无匹配选项')
   })
 
   it('置 null 回落默认 label includes 过滤', () => {
@@ -1799,20 +1820,20 @@ describe('OASSelect 自定义过滤（filterMethod property 通道）', () => {
     el.filterMethod = () => false
     el.filterMethod = null
     open(el)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = '香'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(1)
   })
 
   it('remote 模式 filterMethod 不生效（数据面过滤交给宿主）', () => {
     const el = mount({ remote: '', searchable: '' })
     el.filterMethod = () => false
     open(el)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = '任意'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(3)
   })
 })
 
@@ -1827,7 +1848,7 @@ describe('OASSelect 展开方向（placement）', () => {
 
   /** happy-dom 无布局（矩形全 0）：top=锚点上缘-面板高-间距=-8px，bottom=锚点下缘+间距=8px */
   function dropdownTop(el: OASSelect): string {
-    return el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!.style.top
+    return rootOf(el).querySelector<HTMLElement>('.dropdown')!.style.top
   }
 
   it('placement=top 强制上方（不自动翻转）', () => {
@@ -1917,7 +1938,7 @@ describe('OASSelect change detail 携带完整 option', () => {
     open(el)
     let detail: any
     el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
-    const rows = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(el).querySelectorAll('[role="option"]')
     ;(rows[0] as HTMLElement).click()
     ;(rows[1] as HTMLElement).click()
     expect(detail.options).toEqual([
@@ -1971,7 +1992,7 @@ describe('OASSelect 焦点事件（oas-focus / oas-blur）', () => {
     el.addEventListener('oas-focus', () => events.push('focus'))
     el.addEventListener('oas-blur', () => events.push('blur'))
     const btn = trigger(el)
-    const si = el.shadowRoot!.querySelector<HTMLElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLElement>('[part="search-input"]')!
     // 组件内互转：trigger → 搜索框 → trigger（relatedTarget 始终在组件内）
     btn.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     btn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: si }))
@@ -2000,7 +2021,7 @@ describe('OASSelect 远程防抖（debounce）', () => {
     open(el)
     const inputs: string[] = []
     el.addEventListener('oas-input', (e: Event) => inputs.push((e as CustomEvent).detail.value))
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = 'a'
     si.dispatchEvent(new Event('input', { bubbles: true }))
     si.value = 'ap'
@@ -2017,7 +2038,7 @@ describe('OASSelect 远程防抖（debounce）', () => {
     open(el)
     const inputs: string[] = []
     el.addEventListener('oas-input', (e: Event) => inputs.push((e as CustomEvent).detail.value))
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = 'a'
     si.dispatchEvent(new Event('input', { bubbles: true }))
     expect(inputs).toEqual(['a'])
@@ -2026,10 +2047,10 @@ describe('OASSelect 远程防抖（debounce）', () => {
   it('本地搜索不受 debounce 影响（过滤即时）', () => {
     const el = mount({ searchable: '', debounce: '100' })
     open(el)
-    const si = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
     si.value = '香'
     si.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(1)
   })
 })
 
@@ -2044,7 +2065,7 @@ describe('OASSelect 下拉高度 CSS 变量', () => {
 
   it('CSS 变量开口：.listbox max-height 走 --oas-select-dropdown-height（默认 240px）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     const rule = css.match(/\.listbox\s*\{[^}]*\}/)?.[0] ?? ''
     expect(rule).toContain('max-height: var(--oas-select-dropdown-height, 240px)')
     expect(css).toContain('--oas-select-dropdown-height: 240px')
@@ -2055,7 +2076,7 @@ describe('OASSelect 下拉高度 CSS 变量', () => {
     const el = mount({ virtual: '', options: many })
     el.style.setProperty('--oas-select-dropdown-height', '300px')
     open(el)
-    const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
+    const vlist = rootOf(el).querySelector('oas-virtual-list')!
     expect(vlist.getAttribute('height')).toBe('300')
   })
 
@@ -2063,13 +2084,13 @@ describe('OASSelect 下拉高度 CSS 变量', () => {
     const many = JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ label: `选项 ${i}`, value: `v${i}` })))
     const el = mount({ virtual: '', options: many })
     open(el)
-    const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
+    const vlist = rootOf(el).querySelector('oas-virtual-list')!
     expect(vlist.getAttribute('height')).toBe('240')
   })
 
   it('触摸目标：coarse pointer 媒体查询进样式表，option 最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })
@@ -2115,7 +2136,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     const el = mount()
     const fake = fakeInternals(el)
     open(el)
-    const rows = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(el).querySelectorAll('[role="option"]')
     ;(rows[1] as HTMLElement).click()
     expect(fake.setFormValue).toHaveBeenLastCalledWith('banana')
   })
@@ -2169,7 +2190,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     const el = mount({ multiple: '', name: 'tags' })
     const fake = fakeInternals(el)
     open(el)
-    const rows = () => [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = () => [...rootOf(el).querySelectorAll('[role="option"]')]
     ;(rows()[0] as HTMLElement).click()
     let arg = fake.setFormValue.mock.calls.at(-1)?.[0] as FormData
     expect(arg).toBeInstanceOf(FormData)
@@ -2182,12 +2203,12 @@ describe('OASSelect form-associated（原生表单集成）', () => {
   it('清空按钮同步 null（单选）/ 空集（多选）', () => {
     const single = mount({ clearable: '', value: 'apple', name: 'fruit' })
     const fakeSingle = fakeInternals(single)
-    single.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear"]')!.click()
+    rootOf(single).querySelector<HTMLButtonElement>('[part="clear"]')!.click()
     expect(fakeSingle.setFormValue).toHaveBeenLastCalledWith(null)
 
     const multi = mount({ multiple: '', clearable: '', value: JSON.stringify(['apple']), name: 'tags' })
     const fakeMulti = fakeInternals(multi)
-    multi.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear"]')!.click()
+    rootOf(multi).querySelector<HTMLButtonElement>('[part="clear"]')!.click()
     expect(fakeMulti.setFormValue).toHaveBeenLastCalledWith(null)
   })
 
@@ -2197,7 +2218,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     let changes = 0
     el.addEventListener('oas-change', () => changes++)
     open(el)
-    ;(el.shadowRoot!.querySelectorAll('[role="option"]')[0] as HTMLElement).click()
+    ;(rootOf(el).querySelectorAll('[role="option"]')[0] as HTMLElement).click()
     expect(el.getAttribute('value')).toBe('apple')
     el.formResetCallback()
     expect(el.hasAttribute('value')).toBe(false)
@@ -2207,7 +2228,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     expect(changes, 'reset 不派发 oas-change').toBe(1)
     // reset 已清脏：行为可重复（再选 → 再 reset 回空基线）
     open(el)
-    ;(el.shadowRoot!.querySelectorAll('[role="option"]')[2] as HTMLElement).click()
+    ;(rootOf(el).querySelectorAll('[role="option"]')[2] as HTMLElement).click()
     expect(el.getAttribute('value')).toBe('orange')
     el.formResetCallback()
     expect(el.hasAttribute('value')).toBe(false)
@@ -2217,7 +2238,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     const el = mount({ name: 'fruit' })
     el.setAttribute('value', 'apple') // 受控写入建立新基线
     open(el)
-    ;(el.shadowRoot!.querySelectorAll('[role="option"]')[1] as HTMLElement).click() // 用户选 banana（置脏）
+    ;(rootOf(el).querySelectorAll('[role="option"]')[1] as HTMLElement).click() // 用户选 banana（置脏）
     expect(el.getAttribute('value')).toBe('banana')
     el.formResetCallback()
     expect(el.getAttribute('value')).toBe('apple')
@@ -2228,7 +2249,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     const el = mount({ multiple: '', value: JSON.stringify(['banana']), name: 'tags' })
     const fake = fakeInternals(el)
     open(el)
-    ;(el.shadowRoot!.querySelectorAll('[role="option"]')[0] as HTMLElement).click() // 用户加选 apple
+    ;(rootOf(el).querySelectorAll('[role="option"]')[0] as HTMLElement).click() // 用户加选 apple
     expect(JSON.parse(el.getAttribute('value')!)).toEqual(['banana', 'apple'])
     el.formResetCallback()
     expect(JSON.parse(el.getAttribute('value')!)).toEqual(['banana'])
@@ -2246,7 +2267,7 @@ describe('OASSelect form-associated（原生表单集成）', () => {
     expect(typeof missing?.[1]).toBe('string')
     expect(missing?.[1] as string).toMatch(/\S/)
     open(el)
-    ;(el.shadowRoot!.querySelectorAll('[role="option"]')[0] as HTMLElement).click()
+    ;(rootOf(el).querySelectorAll('[role="option"]')[0] as HTMLElement).click()
     expect(fake.setValidity).toHaveBeenLastCalledWith({})
   })
 
@@ -2289,7 +2310,7 @@ describe('OASSelect label / variant（能力缺口 P1）', () => {
   })
 
   function styleText(el: OASSelect): string {
-    return el.shadowRoot!.querySelector('style')?.textContent ?? ''
+    return rootOf(el).querySelector('style')?.textContent ?? ''
   }
 
   it('label/variant 进入 observedAttributes', () => {
@@ -2355,7 +2376,7 @@ describe('OASSelect 下拉面板可达性（axe aria-input-field-name / aria-req
   })
 
   function listbox(el: OASSelect): HTMLElement {
-    return el.shadowRoot!.querySelector<HTMLElement>('.listbox')!
+    return rootOf(el).querySelector<HTMLElement>('.listbox')!
   }
 
   it('aria-controls 常挂且指向 shadow 内存在的 listbox id（收起/展开态都保留）', () => {
@@ -2363,7 +2384,7 @@ describe('OASSelect 下拉面板可达性（axe aria-input-field-name / aria-req
     const id = trigger(el).getAttribute('aria-controls')
     expect(id, 'aria-controls 指向常驻 listbox').toBe('oas-select-listbox')
     // 引用不悬空：id 落在真实 listbox 上（axe aria-valid-attr-value）
-    expect(el.shadowRoot!.querySelector(`#${id}`)).toBe(listbox(el))
+    expect(rootOf(el).querySelector(`#${id}`)).toBe(listbox(el))
     open(el)
     expect(trigger(el).getAttribute('aria-controls')).toBe(id)
     open(el) // 再次点击收起
@@ -2440,11 +2461,11 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
   })
 
   function styleText(el: OASSelect): string {
-    return el.shadowRoot!.querySelector('style')?.textContent ?? ''
+    return rootOf(el).querySelector('style')?.textContent ?? ''
   }
 
   function searchInput(el: OASSelect): HTMLInputElement {
-    return el.shadowRoot!.querySelector<HTMLInputElement>('.search-input')!
+    return rootOf(el).querySelector<HTMLInputElement>('.search-input')!
   }
 
   function setSearchQuery(el: OASSelect, v: string): void {
@@ -2455,7 +2476,7 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
 
   /** 选项行 label 文本（排除行尾 ✓ 勾选符） */
   function optionLabels(el: OASSelect): string[] {
-    return [...el.shadowRoot!.querySelectorAll('[role="option"]')].map(
+    return [...rootOf(el).querySelectorAll('[role="option"]')].map(
       (o) => o.querySelector('.option-label')?.textContent ?? '',
     )
   }
@@ -2616,16 +2637,16 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
     const el = mount({ multiple: '', searchable: '' })
     open(el)
     setSearchQuery(el, '苹')
-    ;(el.shadowRoot!.querySelector('[role="option"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[role="option"]') as HTMLElement).click()
     expect(searchInput(el).value).toBe('')
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(3)
   })
 
   it('reserve-keyword：多选搜索选中后保留搜索词（列表保持过滤）', () => {
     const el = mount({ multiple: '', searchable: '', 'reserve-keyword': '' })
     open(el)
     setSearchQuery(el, '苹')
-    ;(el.shadowRoot!.querySelector('[role="option"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[role="option"]') as HTMLElement).click()
     expect(searchInput(el).value).toBe('苹')
     expect(optionLabels(el)).toEqual(['苹果'])
   })
@@ -2635,14 +2656,14 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
   it('default-active-first-option：展开高亮首项而非当前选中项', () => {
     const el = mount({ value: 'orange', 'default-active-first-option': '' })
     open(el)
-    const active = el.shadowRoot!.querySelector('[role="option"].active')
+    const active = rootOf(el).querySelector('[role="option"].active')
     expect(active?.textContent).toContain('苹果')
   })
 
   it('缺省行为不变：展开高亮当前选中项', () => {
     const el = mount({ value: 'orange' })
     open(el)
-    const active = el.shadowRoot!.querySelector('[role="option"].active')
+    const active = rootOf(el).querySelector('[role="option"].active')
     expect(active?.textContent).toContain('橙子')
   })
 
@@ -2651,7 +2672,7 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
   it('loading-text 覆盖默认加载文案', () => {
     const el = mount({ remote: '', loading: '', 'loading-text': '数据加载中…' })
     open(el)
-    expect(el.shadowRoot!.querySelector('.empty')!.textContent).toBe('数据加载中…')
+    expect(rootOf(el).querySelector('.empty')!.textContent).toBe('数据加载中…')
   })
 
   // ---- autofocus ----
@@ -2659,7 +2680,7 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
   it('autofocus：挂载后自动聚焦 trigger', async () => {
     const el = mount({ autofocus: '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.activeElement).toBe(trigger(el))
+    expect(activeOf(el)).toBe(trigger(el))
   })
 
   // ---- tabindex 透传 ----
@@ -2685,12 +2706,12 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
 
   it('hint 渲染触发器下方提示文案，aria-describedby 关联可读', () => {
     const el = mount({ hint: '选择常驻城市' })
-    const hint = el.shadowRoot!.querySelector<HTMLElement>('.hint')!
+    const hint = rootOf(el).querySelector<HTMLElement>('.hint')!
     expect(hint.hidden).toBe(false)
     expect(hint.textContent).toBe('选择常驻城市')
     expect(trigger(el).getAttribute('aria-describedby')).toBe(hint.id)
     el.removeAttribute('hint')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.hint')!.hidden).toBe(true)
+    expect(rootOf(el).querySelector<HTMLElement>('.hint')!.hidden).toBe(true)
     expect(trigger(el).hasAttribute('aria-describedby')).toBe(false)
   })
 
@@ -2702,7 +2723,7 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
     const events: unknown[] = []
     el.addEventListener('oas-create', (e: Event) => events.push((e as CustomEvent).detail))
     setSearchQuery(el, '榴莲')
-    ;(el.shadowRoot!.querySelector('.create-option') as HTMLElement).click()
+    ;(rootOf(el).querySelector('.create-option') as HTMLElement).click()
     expect(events).toEqual([{ value: '榴莲', label: '榴莲' }])
     expect(el.getAttribute('value')).toBe('榴莲')
   })
@@ -2728,7 +2749,7 @@ describe('OASSelect 清空按钮键盘可达', () => {
     clearBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     expect(el.getAttribute('value')).toBeNull()
     expect(el.shadowRoot!.querySelector<HTMLElement>('[part="clear"]')!.hidden).toBe(true)
-    expect(el.shadowRoot!.activeElement, '清空后焦点交还 trigger').toBe(trigger(el))
+    expect(activeOf(el), '清空后焦点交还 trigger').toBe(trigger(el))
   })
 
   it('clear-btn Space 同样清空，且不触发触发器展开', () => {
@@ -2759,11 +2780,11 @@ describe('OASSelect hide-selected（能力缺口）', () => {
   })
 
   function optionLabels(el: OASSelect): string[] {
-    return [...el.shadowRoot!.querySelectorAll('[role="option"] .option-label')].map((n) => n.textContent)
+    return [...rootOf(el).querySelectorAll('[role="option"] .option-label')].map((n) => n.textContent)
   }
 
   function setSearchQuery(el: OASSelect, v: string): void {
-    const input = el.shadowRoot!.querySelector<HTMLInputElement>('.search-input')!
+    const input = rootOf(el).querySelector<HTMLInputElement>('.search-input')!
     input.value = v
     input.dispatchEvent(new Event('input', { bubbles: true }))
   }
@@ -2776,7 +2797,7 @@ describe('OASSelect hide-selected（能力缺口）', () => {
     const el = mount({ multiple: '', 'hide-selected': '' })
     open(el)
     expect(optionLabels(el)).toEqual(['苹果', '香蕉', '橙子'])
-    const options = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const options = rootOf(el).querySelectorAll('[role="option"]')
     ;(options[0] as HTMLElement).click() // 选中苹果
     expect(optionLabels(el)).toEqual(['香蕉', '橙子'])
   })
@@ -2809,8 +2830,8 @@ describe('OASSelect hide-selected（能力缺口）', () => {
   it('全部隐藏后显示空态，取消后恢复', () => {
     const el = mount({ multiple: '', 'hide-selected': '', value: JSON.stringify(['apple', 'banana', 'orange']) })
     open(el)
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(0)
-    expect(el.shadowRoot!.querySelectorAll('.empty').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[role="option"]').length).toBe(0)
+    expect(rootOf(el).querySelectorAll('.empty').length).toBe(1)
     el.setAttribute('value', '["banana"]')
     expect(optionLabels(el)).toEqual(['苹果', '橙子'])
   })
@@ -2843,7 +2864,7 @@ describe('OASSelect value property（get/set）', () => {
     const el = mount({ value: 'apple' })
     expect(el.value).toBe('apple')
     open(el)
-    el.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')[1]!.click()
+    rootOf(el).querySelectorAll<HTMLElement>('[role="option"]')[1]!.click()
     expect(el.value).toBe('banana')
   })
 
@@ -2932,7 +2953,7 @@ describe('OASSelect reserve-width（触发器预留最宽选项，切值不抖�
   it('与 auto-width 组合：宿主宽度让位后由预留值锁定下限', () => {
     const el = mount({ 'reserve-width': '', 'auto-width': '' })
     expect(el.style.getPropertyValue('--oas-select-reserve')).toMatch(/^[\d.]+px$/)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     // 锁定走 :host 的 min-width 变量通道（默认 0px 无副作用），不写死宿主盒
     expect(css).toMatch(/:host\s*\{[^}]*min-width:\s*var\(--oas-select-reserve,\s*0px\)/)
   })
@@ -3001,7 +3022,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
 
   it('chip 形态样式规则存在：紧凑胶囊高度走 --oas-select-chip-height token、弱底、无边框框选感', () => {
     const el = chipMount({ variant: 'chip' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = rootOf(el).querySelector('style')!.textContent!
     expect(css).toContain("[data-variant='chip']")
     expect(css).toContain('var(--oas-select-chip-height, 24px)')
     const chipRule = css.match(/:host\(\[data-variant='chip'\]\)\s+\.trigger\s*\{[^}]*\}/)?.[0] ?? ''
@@ -3057,7 +3078,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
     open(el)
     let detail: unknown
     el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
-    const rows = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(el).querySelectorAll('[role="option"]')
     ;(rows[3] as HTMLElement).click()
     expect(el.getAttribute('value')).toBe('done')
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
@@ -3084,7 +3105,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
   it('下拉选项行渲染 dot / avatarText 首元素（与 chip 触发器同一优先级）', () => {
     const el = chipMount({ variant: 'chip' })
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     const dotRow = rows[0]!.querySelector<HTMLElement>('.chip-dot')
     expect(dotRow?.getAttribute('style') ?? '', '选项行首渲染 dot 并内联背景').toContain('var(--oas-preset-gold)')
     const avRow = rows[2]!.querySelector<HTMLElement>('.chip-avatar')
@@ -3105,7 +3126,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
     const el = chipMount({ variant: 'chip', value: 'bad', options: bad })
     expect(trigger(el).querySelector('.chip-dot')).toBeNull()
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows.every((r) => r.querySelector('.chip-dot') === null)).toBe(true)
     expect(rows.every((r) => r.querySelector('.chip-avatar') === null)).toBe(true)
     let detail: { option: Record<string, unknown> } | undefined
@@ -3122,7 +3143,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
     const el = chipMount({ variant: 'chip', value: 'assign', options: opts })
     expect(trigger(el).querySelector('.chip-avatar')!.textContent).toBe('王')
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(rows[1]!.querySelector('.chip-avatar')).toBeNull()
     expect(rows[1]!.querySelector('.option-icon')).toBeNull()
   })
@@ -3130,7 +3151,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
   it('chip 与 multiple 组合不冲突：多选标签走既有 chip 通道，触发器同步 chip 形态镜像', () => {
     const el = chipMount({ variant: 'chip', multiple: '' })
     open(el)
-    const rows = el.shadowRoot!.querySelectorAll('[role="option"]')
+    const rows = rootOf(el).querySelectorAll('[role="option"]')
     ;(rows[0] as HTMLElement).click()
     ;(rows[4] as HTMLElement).click()
     expect(JSON.parse(el.getAttribute('value')!)).toEqual(['todo', 'settings'])
@@ -3179,7 +3200,7 @@ describe('OASSelect Option.dot / avatarText 子元素通道（oas-option）', ()
   it('dot / avatar-text 属性映射进数据模型并渲染', () => {
     const el = childChipSelect()
     open(el)
-    const rows = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+    const rows = [...rootOf(el).querySelectorAll('[role="option"]')]
     expect(
       (rows[0]!.querySelector<HTMLElement>('.chip-dot')?.getAttribute('style') ?? '').toLowerCase(),
       'dot 属性映射并内联渲染',
@@ -3240,4 +3261,57 @@ describe('外部 label 命名优先级（update 直调路径）', () => {
     el.value = 'orange'
     expect(trigger(el).getAttribute('aria-label'), '外部 label 解除后恢复内建回退名').toBe('请选择')
   })
+})
+
+// —— portal 默认行为（策略翻转的结构断言；焦点流与捕获逃逸由真浏览器 e2e 覆盖，
+//    happy-dom 21.0.4 跨 shadow 焦点 activeElement 读 null，见 mount() 内注释）——
+describe('OASSelect portal 默认行为', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function portalHost(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('.oas-portal-select')
+  }
+
+  it('打开 → 下拉移入 body 级 portal 宿主（脱离组件 shadow），关闭 → 原位还原回 bottom-sheet light DOM', () => {
+    const el = mount({ portal: 'on' }) // 默认 portal=on
+    open(el)
+    const host = portalHost()
+    expect(host, 'portal 宿主在场').toBeInstanceOf(HTMLElement)
+    const dropdown = host!.shadowRoot!.querySelector('.dropdown')
+    expect(dropdown, '面板在宿主 shadow 内').toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('.dropdown'), '组件 shadow 内已无面板').toBeNull()
+    trigger(el).click()
+    expect(portalHost(), '关闭后宿主移除无孤儿').toBeNull()
+    // 原生父级是 oas-bottom-sheet light DOM（移动形态承载位）——还原须插回原处而非 shadow 根
+    const sheet = el.shadowRoot!.querySelector('oas-bottom-sheet')!
+    expect(sheet.contains(el.shadowRoot!.querySelector('.dropdown'))).toBe(true)
+  })
+
+  it('portal="off" 回退原位：面板留在组件 shadow、portal 宿主不出现', () => {
+    const el = mount({ portal: 'off' })
+    open(el)
+    expect(portalHost()).toBeNull()
+    expect(el.shadowRoot!.querySelector('.dropdown')).toBeInstanceOf(HTMLElement)
+    trigger(el).click()
+    expect(el.shadowRoot!.querySelector('.dropdown')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('portal 打开态点击面板不关闭（外点判定感知 portal 宿主），点击外部关闭', () => {
+    const el = mount({ portal: 'on' })
+    open(el)
+    const host = portalHost()!
+    const dropdown = host.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    dropdown.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(trigger(el).getAttribute('aria-expanded'), '面板内点击不关闭').toBe('true')
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(trigger(el).getAttribute('aria-expanded'), '外点关闭').toBe('false')
+  })
+
+  // 移动形态（matchMedia 粗指针）不 portal：面板静态内嵌 bottom-sheet——
+  // happy-dom 无真实 matchMedia 粗指针，该形态由组件移动形态既有测试与真浏览器覆盖。
 })

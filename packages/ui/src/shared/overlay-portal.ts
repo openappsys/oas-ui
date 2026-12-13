@@ -1,0 +1,188 @@
+/**
+ * 浮层 portal 共享设施。
+ *
+ * 解决的问题：shadow 内原位 `position: fixed` 的浮层，在含 transform / filter /
+ * backdrop-filter / will-change / contain(paint|layout|strict|content) 祖先处，
+ * fixed 包含块被改写为该祖先（CSS 规范行为）——面板锚定错位、全屏遮罩退化成祖先盒。
+ * 本库 modal / drawer / bottom-sheet 等组件自带 backdrop-filter（玻璃质感），组件互相
+ * 嵌套（modal 内放 select）即可触发，非「敌意宿主」才有的边角场景。
+ *
+ * 方案（浮层库通行的 portal-by-default 策略）：打开时把面板移入 body 级
+ * portal 宿主（`position: fixed; inset: 0; pointer-events: none` + 独立 open shadow
+ * 注入同一份 STYLE），fixed 坐标系不变、定位坐标照用、样式作用域保真；关闭时面板移回
+ * 组件 shadow（引用与监听随节点保留）。
+ *
+ * 配套消解（portal 的已知副作用）：
+ * - **CSS 变量 / 主题继承断裂**（面板脱离宿主 DOM 链后，宿主级 `--oas-*` 与 `.dark`
+ *   主题上下文丢失）：`forwardVars` 把组件 STYLE 引用到的全部自定义属性，按所属组件
+ *   元素的 computed 解析值复制到宿主 inline style——主题解析值随值带走。STYLE 外引用
+ *   的变量经 `extraVars` 补充。
+ * - **`::part` 定位迁移**：面板 part 在 portal 宿主 shadow 内，组件级
+ *   `oas-x::part(y)` 不再解析；宿主带稳定类名 `oas-portal-<component>` + `exportparts`
+ *   转发，宿主级 `.oas-portal-<component>::part(y)` 可用（`forwardVars` 的变量通道
+ *   仍是首选样式路径）。
+ * - **slot 桥接**：`slotSelector` 命中的宿主 light 节点移入 portal 宿主 light DOM，
+ *   经面板 shadow 的同名 slot 继续渲染；关闭时移回。
+ *
+ * 事件注意：面板移入 portal 宿主 shadow 后，事件 retarget 到宿主元素——消费方的
+ * 「外点/焦点判定」需按 composedPath / 宿主元素感知（popover / select 接入处有同款处理）。
+ *
+ * SSR 安全：模块顶层不触碰 window/document；`mountOverlayPortal` 在无 document 环境
+ * 返回 null（打开动作只发生在客户端交互后，SSR 首屏零影响）。
+ *
+ * top-layer 演进预留：native `<dialog>` / `[popover]` 的 top layer 从标准层面免疫
+ * 包含块捕获（Popover API 2025 Baseline、anchor positioning 2026 Baseline），是本
+ * 设施的下一代后端；接口在消费方保持「打开时挂载 / 关闭时回收」的会话形状，后端切换
+ * 时消费方无感（本批只实现 portal 后端）。
+ */
+
+/** portal 宿主标记属性前缀：`data-oas-<component>-portal` */
+const HOST_ATTR_PREFIX = 'data-oas-'
+/** portal 宿主类名前缀：`oas-portal-<component>`（宿主级 ::part 定位钩子） */
+const HOST_CLASS_PREFIX = 'oas-portal-'
+
+/** 从 STYLE 文本抽取引用到的自定义属性名（`var(--x` 形态，去重保序） */
+function collectStyleVars(style: string): string[] {
+  const names: string[] = []
+  const seen = new Set<string>()
+  for (const m of style.matchAll(/var\(\s*(--[\w-]+)/g)) {
+    const name = m[1]!
+    if (!seen.has(name)) {
+      seen.add(name)
+      names.push(name)
+    }
+  }
+  return names
+}
+
+/** portal 会话：消费方持有（挂载期间），destroy 完整回收 */
+export interface OverlayPortalSession {
+  /** body 级（或自定义目标内）的 portal 宿主元素 */
+  readonly host: HTMLElement
+  /** 变量转发：宿主链 computed 解析值复制到宿主 inline style（主题切换后由消费方触发刷新） */
+  forwardVars(): void
+  /** slot 桥接：宿主 light 节点中命中 slotSelector 的移入 portal 宿主（幂等） */
+  bridgeSlots(): void
+  /** 完整回收：面板移回组件 shadow、slot 节点移回宿主、portal 宿主移除（幂等） */
+  destroy(): void
+}
+export interface OverlayPortalOptions {
+  /** 组件标识：宿主标记 `data-oas-<component>-portal` + 类名 `oas-portal-<component>` */
+  component: string
+  /** 组件 STYLE 全文（注入 portal 宿主 open shadow 保样式作用域；变量抽取同源） */
+  style: string
+  /** 待搬移的面板/遮罩元素（须为 owner.shadow 内节点） */
+  panel: HTMLElement
+  /** 所属组件元素：变量转发源 + 面板/slot 节点回收目标 */
+  owner: HTMLElement
+  /** portal 目标容器（缺省 document.body；`append-to` 语义的显式目标也走这里） */
+  target?: HTMLElement
+  /** 宿主 z-index（CSS 值；面板自身 CSS 的 z-index 语义不变） */
+  zIndex?: string
+  /** 需桥接进宿主 light DOM 的 slot 节点选择器（如 popover 的命名 slot 集合）；不传不桥接 */
+  slotSelector?: string
+  /** STYLE 外需额外转发的自定义属性名 */
+  extraVars?: string[]
+  /** 变量转发开关（缺省开；迁移期需要与旧版逐字节对齐的消费方可关） */
+  forwardVars?: boolean
+  /**
+   * portal 宿主 light DOM 变化转发：消费方的子元素通道观察器只看自身 light DOM——桥接后
+   * slot 节点搬到宿主内，其后续增删（如用户动态移除 template[slot]）发生在宿主侧，观察器
+   * 收不到。设此回调后，宿主 childList/attributes/characterData 变化会触发它（消费方据此
+   * 重跑自身同步，如 update()），避免「桥接后动态变化失聪」。
+   */
+  onHostMutation?: () => void
+}
+
+/**
+ * 挂载 portal：面板移入宿主 shadow、变量转发、slot 桥接、part 导出。
+ * 无 document（SSR）返回 null；owner 未连接返回 null（断开瞬间的打开请求不落孤儿）。
+ */
+export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortalSession | null {
+  if (typeof document === 'undefined') return null
+  const {
+    component,
+    style,
+    panel,
+    owner,
+    target,
+    zIndex,
+    slotSelector,
+    extraVars,
+    forwardVars = true,
+    onHostMutation,
+  } = options
+  if (!panel || !owner) return null
+  if (!owner.isConnected) return null
+
+  const host = document.createElement('div')
+  host.setAttribute(`${HOST_ATTR_PREFIX}${component}-portal`, '')
+  host.className = `${HOST_CLASS_PREFIX}${component}`
+  host.style.cssText = 'position: fixed; inset: 0; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
+  const root = host.attachShadow({ mode: 'open' })
+  root.innerHTML = `<style>${style}</style>`
+  // 原位还原锚点：面板原生父级与位次（面板可能不是 shadow 根的直接子——如 select 的 dropdown
+  // 原生在 oas-bottom-sheet light DOM 内；destroy 必须插回原父原位，否则宿主结构被改写）
+  const originalParent = panel.parentNode
+  const originalNext = panel.nextSibling
+  root.appendChild(panel)
+  // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
+  // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。
+  panel.style.pointerEvents = 'auto'
+
+  // 宿主 light DOM 变化转发（桥接后 slot 节点的后续增删在宿主侧发生，消费方观察器看不到）
+  let hostObserver: MutationObserver | null = null
+
+  const session: OverlayPortalSession = {
+    host,
+    forwardVars() {
+      if (!forwardVars || typeof getComputedStyle !== 'function') return
+      for (const name of [...collectStyleVars(style), ...(extraVars ?? [])]) {
+        const value = getComputedStyle(owner).getPropertyValue(name).trim()
+        // 空值不写：happy-dom 等环境解析不出自定义属性时保持静默，不污染宿主
+        if (value) host.style.setProperty(name, value)
+      }
+    },
+    bridgeSlots() {
+      if (!slotSelector) return
+      for (const n of owner.querySelectorAll<HTMLElement>(slotSelector)) {
+        host.appendChild(n)
+      }
+    },
+    destroy() {
+      // 观察器随会话回收（先断，避免回收过程自身触发回调）
+      hostObserver?.disconnect()
+      hostObserver = null
+      // 还原 pointer-events inline（挂载时为穿过宿主 none 写入的 auto）
+      panel.style.removeProperty('pointer-events')
+      // 原位还原：插回原父原位次（原父已不存在时回落 shadow 根——宿主结构重排的防御路径）
+      const ownerRoot = owner.shadowRoot ?? (owner as HTMLElement & { shadow?: ShadowRoot }).shadow
+      if (host.shadowRoot?.contains(panel)) {
+        if (originalParent?.isConnected) originalParent.insertBefore(panel, originalNext)
+        else if (ownerRoot) ownerRoot.appendChild(panel)
+      }
+      if (slotSelector) {
+        for (const n of host.querySelectorAll<HTMLElement>(slotSelector)) {
+          owner.appendChild(n)
+        }
+      }
+      host.remove()
+    },
+  }
+
+  ;(target ?? document.body).appendChild(host)
+  if (onHostMutation) {
+    hostObserver = new MutationObserver(() => onHostMutation())
+    // 只观察宿主 light 子树的增删/文本——不含宿主自身 attributes：变量转发每次写宿主
+    // inline style（属性变异），若纳入观察会形成「转发 → 回调 → update → 转发」死循环
+    hostObserver.observe(host, { childList: true, subtree: true, characterData: true })
+  }
+  session.forwardVars()
+  session.bridgeSlots()
+  return session
+}
+
+/** portal 宿主类名：`oas-portal-<component>`（消费方组装文档/测试用） */
+export function portalHostClass(component: string): string {
+  return `${HOST_CLASS_PREFIX}${component}`
+}

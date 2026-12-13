@@ -1108,8 +1108,13 @@ export class TableEditController implements ReactiveController, TableEditCapabil
   /** document pointerdown/mousedown capture：维护「指针是否落在浮层编辑器子树内」窗口 */
   private onDocumentPointerdown = (e: Event): void => {
     const st = this.editState
-    if (!st || st.editor !== 'overlay') return
-    this.pointerInEditor = !!st.componentEl && e.composedPath().includes(st.componentEl)
+    if (!st || st.editor !== 'overlay' || !st.componentEl) return
+    // portal 感知：面板默认 portal 到 body 级宿主（data-<tag>-portal 标记），面板内按下时
+    // composedPath 含宿主而不含编辑器组件——按「指针仍在编辑器子树」判定
+    const portalAttr = 'data-' + st.componentEl.tagName.toLowerCase() + '-portal'
+    const path = e.composedPath()
+    this.pointerInEditor =
+      path.includes(st.componentEl) || path.some((n) => (n as HTMLElement).hasAttribute?.(portalAttr) === true)
   }
 
   // ==================== 关联 label 守卫（a11y：label 是控件的关联激活区域） ====================

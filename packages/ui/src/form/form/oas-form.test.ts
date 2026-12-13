@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASForm, registerFormControl, parseNamePath } from './index.js'
+
+/** select 默认 portal：面板查询双位置（组件 shadow 落空查 body 级 portal 宿主） */
+function panelRootOf(comp: Element): ParentNode {
+  if (comp.shadowRoot!.querySelector('.dropdown, .listbox')) return comp.shadowRoot!
+  const host = document.querySelector('.oas-portal-select')
+  return host?.shadowRoot ?? comp.shadowRoot!
+}
+
 import type { Rule } from './index.js'
 import { OASFormItem } from '../form-item/index.js'
 import { OASInput } from '../input/index.js'
@@ -2178,7 +2186,7 @@ describe('OASForm 搜索词 oas-input 不回写字段值', () => {
     let changes = 0
     el.addEventListener('oas-values-change', () => changes++)
     ;(select.shadowRoot!.querySelector('button[part="trigger"]') as HTMLElement).click()
-    const search = select.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const search = panelRootOf(select).querySelector<HTMLInputElement>('[part="search-input"]')!
     search.value = '香'
     search.dispatchEvent(new Event('input', { bubbles: true }))
     expect(detail, 'oas-input detail 带搜索词来源标记').toEqual({ value: '香', source: 'search' })

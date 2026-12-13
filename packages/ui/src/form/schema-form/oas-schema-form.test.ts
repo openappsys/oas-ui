@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASSchemaForm } from './index.js'
 
+/** select 默认 portal：面板查询双位置（组件 shadow 落空查 body 级 portal 宿主） */
+function panelRootOf(comp: Element): ParentNode {
+  if (comp.shadowRoot!.querySelector('.dropdown, .listbox')) return comp.shadowRoot!
+  const host = document.querySelector('.oas-portal-select')
+  return host?.shadowRoot ?? comp.shadowRoot!
+}
+
 function mount(
   schema: unknown,
   options: {
@@ -916,8 +923,8 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
     const trigger = select.shadowRoot.querySelector<HTMLElement>('button[part="trigger"]')!
     const id = trigger.getAttribute('aria-controls')
     expect(id, '内嵌 select 的 aria-controls 指向其常驻 listbox').toBe('oas-select-listbox')
-    const listbox = select.shadowRoot.querySelector<HTMLElement>('[role="listbox"]')!
-    expect(select.shadowRoot.querySelector(`#${id}`)).toBe(listbox)
+    const listbox = panelRootOf(select).querySelector<HTMLElement>('[role="listbox"]')!
+    expect(panelRootOf(select).querySelector(`#${id}`)).toBe(listbox)
     expect(listbox.getAttribute('aria-label'), '列名镜像触发器可访问名').toBe(trigger.getAttribute('aria-label'))
   })
 
@@ -927,7 +934,7 @@ describe('oas-schema-form 内嵌拾取器可达性（axe aria-input-field-name /
     const trigger = select.shadowRoot.querySelector<HTMLButtonElement>('button[part="trigger"]')!
     trigger.click()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    const listbox = select.shadowRoot.querySelector<HTMLElement>('[role="listbox"]')!
+    const listbox = panelRootOf(select).querySelector<HTMLElement>('[role="listbox"]')!
     expect(listbox.getAttribute('aria-label'), '列名镜像触发器可访问名').toBe(trigger.getAttribute('aria-label'))
     expect(trigger.getAttribute('aria-controls')).toBe(listbox.getAttribute('id'))
   })

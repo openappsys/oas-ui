@@ -4033,7 +4033,8 @@
       "auto-width": "触发器宽度随选中项收缩",
       "hint": "触发器下方提示文案（aria-describedby 关联）",
       "hide-selected": "多选时已选选项从下拉列表隐藏，清空/取消后回到列表（仅 multiple 生效）",
-      "reserve-width": "触发器预留最宽选项宽（opt-in）：量测全部选项 label 与 placeholder 的最大文本宽锁定触发器最小宽度，带 Option.icon / dot / avatarText 首元素的选项额外计入首元素宽与行 gap；切换选中值时尺寸不抖动，常与 auto-width 组合；options/子元素变化自动重测；移除属性解除锁定"
+      "reserve-width": "触发器预留最宽选项宽（opt-in）：量测全部选项 label 与 placeholder 的最大文本宽锁定触发器最小宽度，带 Option.icon / dot / avatarText 首元素的选项额外计入首元素宽与行 gap；切换选中值时尺寸不抖动，常与 auto-width 组合；options/子元素变化自动重测；移除属性解除锁定",
+      "portal": "下拉面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避 transform / filter / backdrop-filter / contain 祖先的 fixed 包含块捕获，玻璃质感容器内嵌套表单不再错位）；`off` 回退面板原位（宿主 shadow 内，行为与旧版一致）。变量/主题经设施转发，宿主样式不因 portal 失效"
     },
     "events": {
       "oas-change": "选择/清空变化，`detail: { value }`",

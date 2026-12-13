@@ -6,6 +6,7 @@ import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { resolveRovingMove } from '../../shared/listbox.js'
@@ -774,6 +775,7 @@ export class OASSelect extends OASFormElement {
       'clearable',
       'remote',
       'loading',
+      'portal',
       'max-tag-count',
       'allow-create',
       'virtual',
@@ -810,6 +812,8 @@ export class OASSelect extends OASFormElement {
 
   private triggerEl: HTMLButtonElement | null = null
   private dropdown: HTMLElement | null = null
+  /** 下拉面板 portal 会话（默认开启：打开时面板移入 body 级宿主，规避 transform/backdrop-filter/contain 祖先的 fixed 包含块捕获；`portal="off"` 回退原位） */
+  private portalSession: OverlayPortalSession | null = null
   private listbox: HTMLElement | null = null
   private vlist: OASVirtualList | null = null
   /** 移动端底部抽屉承载件（oas-bottom-sheet；PC 形态 passive 透传） */
@@ -1025,7 +1029,7 @@ export class OASSelect extends OASFormElement {
         const path = typeof e.composedPath === 'function' ? e.composedPath() : []
         const focused = (path[0] as Element | undefined) ?? (this.deepActiveElement() as Element | null)
         if (!focused?.classList?.contains('option')) return
-        const input = this.shadow.querySelector<HTMLInputElement>('.search-input')
+        const input = this.panelQuery<HTMLInputElement>('.search-input')
         if (input) input.focus()
         return
       }
@@ -1062,6 +1066,7 @@ export class OASSelect extends OASFormElement {
       }
     }) as EventListener)
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    this.onCleanup(() => this.portalSession?.destroy())
     this.onCleanup(() => document.removeEventListener('keydown', this.handleDocTabKey, true))
     this.onCleanup(() => {
       if (this.inputTimer !== null) window.clearTimeout(this.inputTimer)
@@ -1112,7 +1117,7 @@ export class OASSelect extends OASFormElement {
     // input-value 受控同步（先于列表渲染，预设查询词参与过滤）
     this.syncInputValue()
     // 内置文案走 locale registry（zh-CN 默认，setLocale 切换自动刷新）
-    this.shadow.querySelector<HTMLInputElement>('.search-input')?.setAttribute('aria-label', this.t('select.search'))
+    this.panelQuery<HTMLInputElement>('.search-input')?.setAttribute('aria-label', this.t('select.search'))
     this.renderListbox()
     this.syncTrigger()
     // 面板名跟随触发器名（label/placeholder/locale 变化随 update 刷新）
@@ -1153,7 +1158,7 @@ export class OASSelect extends OASFormElement {
   private syncInputValue(): void {
     if (!this.hasAttribute('input-value')) return
     const v = this.getAttr('input-value', '')
-    const input = this.shadow.querySelector<HTMLInputElement>('.search-input')
+    const input = this.panelQuery<HTMLInputElement>('.search-input')
     if (!input) return
     if (input.value !== v) input.value = v
     if (input.getAttribute('data-query') !== v) input.setAttribute('data-query', v)
@@ -1274,6 +1279,54 @@ export class OASSelect extends OASFormElement {
   }
 
   /** 移动形态判定：触屏（coarse pointer）或窄视口（<768px）→ 下拉由 bottom-sheet 底部抽屉承载 */
+  /**
+   * 面板内后代查询（双位置）：面板默认 portal 到 body 级宿主 shadow——运行期重查询面板后代
+   * （搜索框 / create 行 / listbox 等）须先查组件 shadow、落空再查 portal 宿主 shadow。
+   * 连接期一次性捕获的引用（dropdown/listbox/vlist）不受影响（节点身份随搬移保留）。
+   */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
+  /** portal 三态：缺省（含空/非法值）开启、`portal="off"`（大小写不敏感）回退原位——与 haptics/keyboard-aware 三态口径一致 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * portal 会话同步（open 分支末尾调用）：桌面形态 + portal 开 → 面板移入 body 级宿主
+   * （fixed 视口坐标系不变，positionDropdown 的坐标照用）；移动形态（bottom-sheet 静态承载）、
+   * portal 关、面板关闭 → 拆会话面板回 shadow。已挂会话时仅刷新变量转发（宿主变量/主题变化跟新）。
+   */
+  private syncPortalSession(): void {
+    const want = this.openState && !this.isMobileSheet() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.dropdown) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.dropdown)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'select',
+      style: STYLE,
+      panel: this.dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      // 桥接后 slot 节点在宿主侧的后续增删转发回组件同步（owner 观察器看不到宿主侧）
+      onHostMutation: () => this.update(),
+    })
+  }
+
   private isMobileSheet(): boolean {
     if (typeof window === 'undefined') return false
     if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) return true
@@ -1326,7 +1379,7 @@ export class OASSelect extends OASFormElement {
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
     // 开合切换重同步面板名：axe 交互态审计在展开后才扫 listbox
     this.syncListboxName()
-    const searchInput = this.shadow.querySelector<HTMLInputElement>('.search-input')
+    const searchInput = this.panelQuery<HTMLInputElement>('.search-input')
     if (searchInput) {
       searchInput.hidden = !this.hasAttr('searchable')
       // 仅「收起→展开」瞬间聚焦搜索框；展开中的属性变化重同步不抢焦点
@@ -1349,6 +1402,8 @@ export class OASSelect extends OASFormElement {
         this.sheetEl?.removeAttribute('open')
         this.positionDropdown()
       }
+      // portal 会话随开合同步（移动形态拆会话：面板静态内嵌 bottom-sheet，不 portal）
+      this.syncPortalSession()
       // 展开时重读下拉高度变量（宿主改 --oas-select-dropdown-height 后无需触发属性变化，重开即生效）
       this.vlist?.setAttribute('height', String(this.dropdownHeight()))
       if (!wasOpen) {
@@ -1370,6 +1425,7 @@ export class OASSelect extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      this.syncPortalSession()
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.syncAriaActiveDescendant()
@@ -1383,7 +1439,11 @@ export class OASSelect extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    // 面板 portal 到 body 级宿主后，面板/宿主在 path 中但不在 this 与 shadow 内——按「组件内」判定
+    const inPortal = this.portalSession
+      ? path.includes(this.portalSession.host) || path.includes(this.dropdown!)
+      : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.requestOpen(false)
     }
   }
@@ -1404,7 +1464,8 @@ export class OASSelect extends OASFormElement {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
     // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
-    if (e.composedPath().includes(this)) return
+    const path = e.composedPath()
+    if (path.includes(this) || (this.dropdown && path.includes(this.dropdown))) return
     this.requestOpen(false)
   }
 
@@ -1636,6 +1697,12 @@ export class OASSelect extends OASFormElement {
     try {
       let el: Element | null = this.shadow.activeElement
       while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+      // portal 链：焦点在 body 级 portal 宿主 shadow 内时 activeElement retarget 到宿主元素，
+      // 从宿主 shadow 继续下钻（面板移出本 shadow 后，本链够不到 portal 侧）
+      if (el === null && this.portalSession && this.ownerDocument.activeElement === this.portalSession.host) {
+        el = this.portalSession.host.shadowRoot?.activeElement ?? null
+        while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+      }
       return el
     } catch {
       return null
@@ -1736,7 +1803,7 @@ export class OASSelect extends OASFormElement {
 
   /** 搜索框原始查询词（trim 后，保留原始大小写供「创建」用） */
   private currentQuery(): string {
-    return (this.shadow.querySelector<HTMLInputElement>('.search-input')?.getAttribute('data-query') ?? '').trim()
+    return (this.panelQuery<HTMLInputElement>('.search-input')?.getAttribute('data-query') ?? '').trim()
   }
 
   /** 虚拟滚动定高：默认 36（与 oas-virtual-list 默认一致，匹配选项行视觉高度） */
@@ -1973,7 +2040,8 @@ export class OASSelect extends OASFormElement {
   }
 
   private syncSlotChrome(slot: string, selector: string): void {
-    const container = this.shadow.querySelector<HTMLElement>(selector)
+    // 容器在下拉面板内（默认 portal 后面板在宿主 shadow）——双位置查询
+    const container = this.panelQuery<HTMLElement>(selector)
     if (!container) return
     const tpl = this.querySelector(`template[slot="${slot}"]`)
     if (tpl instanceof HTMLTemplateElement) {
@@ -2061,7 +2129,7 @@ export class OASSelect extends OASFormElement {
       row.classList.toggle('active', idx === this.activeIndex)
     }
     const visibleLen = this.visibleOptions().length
-    const create = this.shadow.querySelector('.create-option')
+    const create = this.panelQuery('.create-option')
     if (create) {
       create.classList.toggle('active', this.createVisible && this.activeIndex >= visibleLen)
     }
@@ -2076,7 +2144,7 @@ export class OASSelect extends OASFormElement {
   /** 已渲染的选项行：非虚拟在 listbox、虚拟在 vlist shadow（open shadow 可跨根查询） */
   private renderedOptionRows(): HTMLElement[] {
     const out: HTMLElement[] = []
-    const listbox = this.shadow.querySelector('.listbox')
+    const listbox = this.panelQuery('.listbox')
     if (listbox) out.push(...listbox.querySelectorAll<HTMLElement>('.option[data-index]'))
     const vroot = this.vlist?.shadowRoot
     if (vroot) out.push(...vroot.querySelectorAll<HTMLElement>('.option[data-index]'))
@@ -2196,7 +2264,7 @@ export class OASSelect extends OASFormElement {
 
   /** 搜索词清空（选中后默认清空；reserve-keyword 保留）：搜索框值、查询镜像与 input-value 写回一并复位 */
   private clearSearchQuery(): void {
-    const input = this.shadow.querySelector<HTMLInputElement>('.search-input')
+    const input = this.panelQuery<HTMLInputElement>('.search-input')
     if (input) {
       input.value = ''
       input.setAttribute('data-query', '')
