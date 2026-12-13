@@ -245,6 +245,14 @@ description: 水平/垂直等距布局容器。
   </oas-space>
 </DemoBlock>
 
+断点口径可选：缺省按**视口**宽度（上一段）。组件被嵌入窄栏 / 窄卡片时，给 `breakpoint-scope="container"` 改为按**组件自身宽度**判定：
+
+```html
+<oas-space breakpoint-scope="container" direction="column md:row" size="small md:large">…</oas-space>
+```
+
+容器口径由 JS 观察组件自身宽度判定（`direction` / `size` 写在本组件宿主上，`@container` 无法查询容器自身），故**宿主必须有确定宽度**——缺省 `display:block` 由父级给定宽度；若宿主用内联 `display:inline-flex` 嵌入行内，自身宽度由内容决定，断点判定会跟随内容（不推荐）。无 `ResizeObserver` 的环境回落基础值。
+
 ## 紧凑组合（oas-compact）
 
 `oas-compact` 让相邻表单控件（`oas-button` / `oas-input` / `oas-input-number` / `oas-select`）贴边合并边框：相邻处 -1px 重叠、首尾圆角、中间直角；支持 `vertical`（纵向贴合）、`disabled`（全组禁用）、`block`（宽度 100%）。
@@ -291,6 +299,7 @@ description: 水平/垂直等距布局容器。
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `align` | 对齐 | `string` | — |
+| `breakpoint-scope` | 断点口径：缺省/`viewport` 按视口宽度判定；`container` 按组件自身宽度判定（JS 观察自身宽度，嵌入窄栏时生效；宿主需有确定宽度）。非法值告警一次并回落视口口径 | `string` | — |
 | `direction` | 方向；支持断点简写：空格分隔的基础值 + 若干 `断点:值`（如 `column md:row`），断点表 `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px（移动优先 min-width），低于断点用基础值 | `SpaceDirection` | `horizontal` |
 | `fill` | 子项等分填满容器（`flex: 1` 等价物） | `boolean` | — |
 | `fill-ratio` | 配合 `fill` 的分配比例（百分比，默认 100）：子项自身可设、容器级作缺省 | `string` | — |

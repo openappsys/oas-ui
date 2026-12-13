@@ -47,7 +47,7 @@
     },
     {
       "name": "--oas-masonry-columns",
-      "default": "${base}"
+      "default": "var(--oas-masonry-columns-cq, ${base})"
     }
   ],
   "unresolved": []

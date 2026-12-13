@@ -6,6 +6,8 @@ description: Matrix question with rows (sub-questions) and columns (options), ra
 
 A matrix choice with rows as sub-questions and columns as options: `mode="radio"` (default) selects one option per row, `mode="checkbox"` allows multiple. The value is a JSON object — `{ rowKey: columnKey }` for radio and `{ rowKey: [columnKey] }` for checkbox.
 
+In a narrow container (the component's own width ≤480px) the row labels move from the fixed left column to above their cells, so the option columns stop being squeezed. Measured against the component's own width, independent of the window.
+
 ## Basic usage (radio)
 
 Click any cell to select. Both row headers and column headers are part of each control's accessible name.

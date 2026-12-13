@@ -46,6 +46,12 @@
       "type": "string",
       "default": "",
       "observed": true
+    },
+    {
+      "name": "breakpoint-scope",
+      "type": "string",
+      "default": "",
+      "observed": true
     }
   ],
   "props": [],
@@ -59,11 +65,11 @@
   "cssVars": [
     {
       "name": "--oas-flex-direction",
-      "default": "${dirBase}"
+      "default": "var(--oas-flex-direction-cq, ${dirBase})"
     },
     {
       "name": "--oas-flex-gap",
-      "default": "${toLen(gapShorthand.base) || 'normal'}"
+      "default": "var(--oas-flex-gap-cq, ${gapBase})"
     }
   ],
   "unresolved": []

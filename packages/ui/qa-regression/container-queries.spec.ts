@@ -225,3 +225,235 @@ test('card：横向卡在 320px 容器内堆叠（封面在上），宽容器保
   expect(wide.ratio, '宽容器下封面列约占 40%').toBeGreaterThan(0.3)
   expect(wide.ratio).toBeLessThan(0.5)
 })
+
+// ===== 第二阶段：grid span 口径 / masonry·category·matrix 迁移 / flex·space opt-in =====
+//
+// 统一口径：桌面视口（1280）+ 宿主容器定宽——只有容器口径生效时才会呈现窄形态；
+// 视口口径在此场景下不会切换（这正是容器口径要解决的情形）。
+
+/** 在页面里新建一个定宽宿主盒并放一个组件进去（返回宿主 id） */
+async function mountInBox(
+  page: Page,
+  id: string,
+  tag: string,
+  width: number,
+  attrs: Record<string, string>,
+  innerHtml = '',
+): Promise<void> {
+  await page.evaluate(
+    ([boxId, tagName, w, attrEntries, html]) => {
+      const box = document.createElement('div')
+      box.id = `${boxId}-box`
+      box.style.cssText = `width:${w}px;`
+      const el = document.createElement(tagName as string)
+      el.id = boxId as string
+      for (const [k, v] of attrEntries as Array<[string, string]>) el.setAttribute(k, v)
+      if (html) el.innerHTML = html as string
+      box.appendChild(el)
+      document.body.appendChild(box)
+    },
+    [id, tag, width, Object.entries(attrs), innerHtml],
+  )
+  await up(page, `#${id}`)
+}
+
+test('grid：breakpoint-scope="container" 按宿主宽度切 span，视口口径不受容器宽度影响', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/grid.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-grid')
+
+  const itemsHtml = '<oas-grid-item span="24 md:12">A</oas-grid-item><oas-grid-item span="24 md:12">B</oas-grid-item>'
+  await mountInBox(
+    page,
+    'cq-grid-container',
+    'oas-grid',
+    320,
+    { 'breakpoint-scope': 'container', gap: '12px' },
+    itemsHtml,
+  )
+  await mountInBox(page, 'cq-grid-viewport', 'oas-grid', 320, { gap: '12px' }, itemsHtml)
+
+  const snapshot = (id: string) =>
+    page.evaluate((boxId) => {
+      const host = document.getElementById(boxId) as HTMLElement
+      const items = [...host.querySelectorAll('oas-grid-item')] as HTMLElement[]
+      const rects = items.map((i) => i.getBoundingClientRect())
+      return {
+        hostW: Math.round(host.getBoundingClientRect().width),
+        itemWs: rects.map((r) => Math.round(r.width)),
+        sameRow: Math.abs(rects[0]!.top - rects[1]!.top) <= 1,
+        containerType: getComputedStyle(host).containerType,
+        containerName: getComputedStyle(host).containerName,
+      }
+    }, id)
+
+  const narrowContainer = await snapshot('cq-grid-container')
+  const narrowViewport = await snapshot('cq-grid-viewport')
+  expect(narrowContainer.containerType, '容器口径宿主是 inline-size 容器').toBe('inline-size')
+  expect(narrowContainer.containerName, '容器命名为 oas-grid').toBe('oas-grid')
+  expect(narrowContainer.sameRow, '320px 宿主 → 基础值 24：两项各占一整行（上下堆叠）').toBe(false)
+  expect(narrowContainer.itemWs[0], '项宽约等于宿主宽').toBeGreaterThanOrEqual(narrowContainer.hostW - 2)
+  // 视口口径：容器同样 320px，但窗口 1280 命中 md → 两项半行并排
+  expect(narrowViewport.sameRow, '视口口径不随宿主宽度切换（仍并排）').toBe(true)
+  expect(narrowViewport.itemWs[0]).toBeLessThan(narrowContainer.itemWs[0]!)
+
+  // 容器放宽 → 容器口径回到 md（半行并排）
+  await page.evaluate(() => {
+    ;(document.getElementById('cq-grid-container-box') as HTMLElement).style.width = '900px'
+  })
+  await expect.poll(async () => (await snapshot('cq-grid-container')).sameRow).toBe(true)
+})
+
+test('masonry：列数断点跟随宿主宽度（320 → 基础 1 列，900 → md 2 列）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/masonry.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-masonry')
+
+  await mountInBox(
+    page,
+    'cq-masonry',
+    'oas-masonry',
+    320,
+    { columns: '1 md:2 lg:4' },
+    ['A', 'B', 'C'].map((t) => `<div class="card">卡片 ${t}</div>`).join(''),
+  )
+  const read = () =>
+    page.evaluate(() => {
+      const host = document.getElementById('cq-masonry') as HTMLElement
+      const root = host.shadowRoot!.querySelector<HTMLElement>('.masonry')!
+      return {
+        containerType: getComputedStyle(host).containerType,
+        containerName: getComputedStyle(host).containerName,
+        cols: getComputedStyle(root).columnCount,
+        hostW: Math.round(host.getBoundingClientRect().width),
+      }
+    })
+  const narrow = await read()
+  expect(narrow.containerType, 'masonry 宿主是 inline-size 容器').toBe('inline-size')
+  expect(narrow.containerName).toBe('oas-masonry')
+  expect(narrow.cols, '320px 宿主（<sm）→ 基础 1 列（窗口 1280 本会命中 lg=4）').toBe('1')
+
+  await page.evaluate(() => {
+    ;(document.getElementById('cq-masonry-box') as HTMLElement).style.width = '900px'
+  })
+  await expect.poll(async () => (await read()).cols).toBe('2')
+})
+
+test('category：窄容器改单列（类目树折到商品区上方），宽容器保持双栏', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/category.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-category')
+
+  const cats =
+    '[{"key":"a","label":"数码","children":[{"key":"b","label":"手机"}]},{"key":"c","label":"家居","items":[{"key":"p1","label":"收纳盒"}]}]'
+  await mountInBox(page, 'cq-category', 'oas-category', 320, { categories: cats })
+  const read = () =>
+    page.evaluate(() => {
+      const host = document.getElementById('cq-category') as HTMLElement
+      const layout = host.shadowRoot!.querySelector<HTMLElement>('.layout')!
+      return {
+        containerType: getComputedStyle(host).containerType,
+        columns: getComputedStyle(layout).gridTemplateColumns,
+      }
+    })
+  const narrow = await read()
+  expect(narrow.containerType, 'category 宿主是 inline-size 容器').toBe('inline-size')
+  // 单列：grid-template-columns 只有一段（宽容器下是两段）
+  expect(narrow.columns.split(' ').length, '320px 容器 → 单列').toBe(1)
+
+  await page.evaluate(() => {
+    ;(document.getElementById('cq-category-box') as HTMLElement).style.width = '900px'
+  })
+  await expect.poll(async () => (await read()).columns.split(' ').length).toBe(2)
+})
+
+test('matrix：窄容器行标题移到单元格上方（position 由 absolute 转 static）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/matrix.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-matrix')
+
+  await mountInBox(page, 'cq-matrix', 'oas-matrix', 320, {
+    rows: '[{"key":"a","label":"速度"},{"key":"b","label":"质量"}]',
+    columns: '[{"key":"x","label":"差"},{"key":"y","label":"好"}]',
+  })
+  const read = () =>
+    page.evaluate(() => {
+      const host = document.getElementById('cq-matrix') as HTMLElement
+      const label = host.shadowRoot!.querySelector<HTMLElement>('.row-label')!
+      return {
+        containerType: getComputedStyle(host).containerType,
+        position: getComputedStyle(label).position,
+      }
+    })
+  const narrow = await read()
+  expect(narrow.containerType, 'matrix 宿主是 inline-size 容器').toBe('inline-size')
+  expect(narrow.position, '320px 容器 → 行标题 static（在单元格上方）').toBe('static')
+
+  await page.evaluate(() => {
+    ;(document.getElementById('cq-matrix-box') as HTMLElement).style.width = '900px'
+  })
+  await expect.poll(async () => (await read()).position).toBe('absolute')
+})
+
+test('flex：breakpoint-scope="container" 按宿主宽度切 direction/gap（缺省不受宿主宽度影响）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/flex.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-flex')
+
+  const inner = '<span>1</span><span>2</span><span>3</span>'
+  await mountInBox(
+    page,
+    'cq-flex',
+    'oas-flex',
+    320,
+    { 'breakpoint-scope': 'container', direction: 'column md:row', gap: '8px md:24px' },
+    inner,
+  )
+  const read = () =>
+    page.evaluate(() => {
+      const host = document.getElementById('cq-flex') as HTMLElement
+      const wrap = host.shadowRoot!.querySelector<HTMLElement>('[part="wrap"]')!
+      return {
+        containerType: getComputedStyle(host).containerType,
+        dir: getComputedStyle(wrap).flexDirection,
+        gap: getComputedStyle(wrap).columnGap,
+      }
+    })
+  const narrow = await read()
+  expect(narrow.containerType, 'flex 宿主是 inline-size 容器').toBe('inline-size')
+  expect(narrow.dir, '320px 宿主 → 基础值 column').toBe('column')
+  expect(narrow.gap, '320px 宿主 → 基础间距 8px').toBe('8px')
+
+  await page.evaluate(() => {
+    ;(document.getElementById('cq-flex-box') as HTMLElement).style.width = '900px'
+  })
+  await expect.poll(async () => (await read()).dir).toBe('row')
+  await expect.poll(async () => (await read()).gap).toBe('24px')
+})
+
+test('space：breakpoint-scope="container" 按自身宽度切 direction（JS 观察 + 缺省不受影响）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/space.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-space')
+
+  const inner = '<oas-button>1</oas-button><oas-button>2</oas-button>'
+  await mountInBox(
+    page,
+    'cq-space',
+    'oas-space',
+    320,
+    { 'breakpoint-scope': 'container', direction: 'column md:row' },
+    inner,
+  )
+  const readDir = () =>
+    page.evaluate(() => {
+      const host = document.getElementById('cq-space') as HTMLElement
+      return getComputedStyle(host).flexDirection
+    })
+  expect(await readDir(), '320px 自身宽度 → 基础值 column').toBe('column')
+
+  await page.evaluate(() => {
+    ;(document.getElementById('cq-space-box') as HTMLElement).style.width = '900px'
+  })
+  await expect.poll(readDir).toBe('row')
+})

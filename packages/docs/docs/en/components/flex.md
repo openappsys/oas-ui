@@ -164,6 +164,15 @@ Breakpoints:
 
 > Narrow the browser window to watch direction switch from row back to column and the gap tighten.
 
+The scope is optional: by default breakpoints use the **viewport** width (above). When the component lives inside a narrow column or card, add `breakpoint-scope="container"` to measure the **component's own width** instead:
+
+```html
+<oas-flex breakpoint-scope="container" direction="column md:row" gap="8px md:16px">…</oas-flex>
+```
+
+- In container scope the host becomes a named container (`container-type: inline-size` + `container-name: oas-flex`) and declares `inline-size: 100%` — the width comes from the parent, so embedding it in a flex row or grid cell cannot collapse it to zero under size containment. If a host then switches it to a shrink-to-fit shape such as `display:inline-flex`, the width follows the content again — still not recommended.
+- The public custom properties `--oas-flex-direction` / `--oas-flex-gap` still win: when a host overrides them, the container-scoped breakpoint value steps aside.
+
 ## Empty container
 
 With no children the height is 0 — no error, no placeholder.
@@ -204,6 +213,7 @@ With no children the height is 0 — no error, no placeholder.
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `align` | Cross-axis alignment | `string` | `stretch` |
+| `breakpoint-scope` | Breakpoint scope: default / `viewport` measures the viewport width; `container` measures the component's own width (named container + `@container` rules, for embedding in narrow columns; the host needs a definite width). Invalid values warn once and fall back to viewport | `string` | — |
 | `direction` | Main-axis direction; supports breakpoint shorthand: space-separated base value + several `breakpoint:value` tokens (e.g. `column md:row`). Breakpoints `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px (mobile-first min-width); below a breakpoint the base value applies. Illegal breakpoint names/values fall back to the base value with a dev warning | `string` | `row` |
 | `fill` | Make items grow equally to fill the container (the `flex: 1` equivalent) | `boolean` | — |
 | `fill-ratio` | Distribution ratio for `fill` (percent, default 100): settable per item, container-level as the default | `string` | — |
@@ -222,5 +232,5 @@ With no children the height is 0 — no error, no placeholder.
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-flex-direction` | `${dirBase}` |
-| `--oas-flex-gap` | `${toLen(gapShorthand.base) \|\| 'normal'}` |
+| `--oas-flex-direction` | `var(--oas-flex-direction-cq, ${dirBase})` |
+| `--oas-flex-gap` | `var(--oas-flex-gap-cq, ${gapBase})` |

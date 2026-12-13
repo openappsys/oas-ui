@@ -6,6 +6,8 @@ description: "Category picker: linked two-pane layout with a multi-level categor
 
 A two-pane category navigation: a multi-level tree on the left (expand/collapse) and a grid of the active category's children on the right; leaf categories list product slots. Both panes stay in sync, with keyboard tree navigation.
 
+In a narrow container (the component's own width ≤480px) it switches to a single column: the tree moves above the product pane (capped height, scrollable) instead of staying side by side because the window happens to be wide — this is internal adaptation measured against the container.
+
 ## Basic usage
 
 `categories` injects the tree: `children` are subcategories, `items` are leaf product slots.

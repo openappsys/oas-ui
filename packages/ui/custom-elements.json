@@ -1139,6 +1139,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "breakpoint-scope",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
             }
           ],
           "events": [],
@@ -2534,6 +2541,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "breakpoint-scope",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
             }
           ],
           "events": [],
@@ -2546,11 +2560,11 @@
           "cssProperties": [
             {
               "name": "--oas-flex-direction",
-              "description": "默认 ${dirBase}"
+              "description": "默认 var(--oas-flex-direction-cq, ${dirBase})"
             },
             {
               "name": "--oas-flex-gap",
-              "description": "默认 ${toLen(gapShorthand.base) || 'normal'}"
+              "description": "默认 var(--oas-flex-gap-cq, ${gapBase})"
             }
           ]
         }
@@ -3016,6 +3030,13 @@
             },
             {
               "name": "collapsed"
+            },
+            {
+              "name": "breakpoint-scope",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
             }
           ],
           "events": [
@@ -3121,7 +3142,7 @@
           "cssProperties": [
             {
               "name": "--oas-grid-item-column",
-              "description": "默认 ${baseColumn}"
+              "description": "默认 ${column}"
             }
           ]
         }
@@ -3675,7 +3696,7 @@
             },
             {
               "name": "--oas-masonry-columns",
-              "description": "默认 ${base}"
+              "description": "默认 var(--oas-masonry-columns-cq, ${base})"
             }
           ]
         }

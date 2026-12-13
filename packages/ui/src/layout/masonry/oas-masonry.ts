@@ -1,4 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
+import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
 const DEFAULT_COLUMNS = 4
@@ -32,6 +34,16 @@ const STYLE = `
   display: block;
   font-family: inherit;
   color: var(--oas-color-text-primary);
+  /* 容器口径：列数断点按本组件**宿主宽度**判定（组件内部适配，非页面骨架）。
+     宿主是确定宽度的 block（display:block + inline-size:100%，宽度由父级给定），
+     inline-size 尺寸包含不塌缩内容；inline-size:100% 同时保证被放进 flex / grid 父级时
+     宽度仍由父级给定，而不是退化为内容尺寸（尺寸包含下会被算成 0——防塌缩第一规）。
+     带名查询防多层嵌套误命中最近的匿名容器。
+     容器自身无法被 @container 查询，故断点规则写在 shadow 内的 .masonry 上（见 applyColumns），
+     钉列/顺序重排所需的当前列数由 JS 观察宿主宽度得到（见 syncColumnWatcher）。 */
+  inline-size: 100%;
+  container-type: inline-size;
+  container-name: oas-masonry;
 }
 :host([hidden]) {
   display: none;
@@ -198,6 +210,10 @@ export class OASMasonry extends OASElement {
   private lastItemsRaw: string | null = null
   /** sequential 原始序缓存（重排幂等基准；非 sequential 态清空，重新开启时重新捕获） */
   private sequentialOrigin: Element[] | null = null
+  /** 容器口径宿主宽度观察（仅断点简写时挂；命中列数变化才重排） */
+  private columnWatcher: ObserveDisposer | null = null
+  /** 上次生效的列数（宽度观察回调据此判断是否需要重跑 DOM 重排） */
+  private lastResolvedColumns = ''
 
   /** property 通道：setter 反射到 attribute 统一解析链路（与 menu/sidebar/command 的 items 惯例一致） */
   get items(): MasonryItem[] {
@@ -249,10 +265,11 @@ export class OASMasonry extends OASElement {
       this.applyPinnedColumns(elements, container)
     }
     this.syncFresh()
+    this.syncColumnWatcher()
   }
 
   /**
-   * 断点 @media 规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
+   * 容器口径断点规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
    * 序列化 shadowRoot.innerHTML 同步产出，两段路径一致）。无断点时清空。
    */
   private syncBreakpointStyle(css: string): void {
@@ -261,20 +278,16 @@ export class OASMasonry extends OASElement {
     styleEl.textContent = css
   }
 
-  /** matchMedia 探测（Node/SSR 或缺失 matchMedia 时回落 false，保证确定性与 Node 安全） */
-  private mqMatches(query: string): boolean {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-    try {
-      return window.matchMedia(query).matches
-    } catch {
-      return false
-    }
-  }
-
   /**
    * 列数同步：
    * - 无断点简写：内联直写基础列数（零回归）；
-   * - 断点简写：宿主 var() 兜底基础值 + shadow @media 规则注入（space/flex/grid 断点协议同款路径）。
+   * - 断点简写：宿主 var() 兜底基础值 + shadow `@container oas-masonry` 规则注入。
+   *
+   * 容器口径（行为变化，v 未发布）：断点按本组件宿主宽度判定，不再按视口——
+   * 组件被嵌入窄栏时列数跟随实际可用宽度。规则挂在 `.masonry` 上而非 `:host`：
+   * `@container` 查询的是祖先容器，容器自身不可查询自己。
+   * 变量分两层：`--oas-masonry-columns`（宿主可覆盖的公开通道）优先，
+   * `--oas-masonry-columns-cq`（容器口径命中值）兜底——宿主改写公开通道时容器规则不夺权。
    */
   private applyColumns(): void {
     const raw = this.getAttr('columns', String(DEFAULT_COLUMNS))
@@ -285,19 +298,73 @@ export class OASMasonry extends OASElement {
       this.syncBreakpointStyle('')
       return
     }
-    this.rootEl!.style.columnCount = `var(--oas-masonry-columns, ${base})`
+    this.rootEl!.style.columnCount = `var(--oas-masonry-columns, var(--oas-masonry-columns-cq, ${base}))`
     const css = [...shorthand.rules]
       .sort((a, b) => BREAKPOINT_ORDER.indexOf(a.name) - BREAKPOINT_ORDER.indexOf(b.name))
       .map((r) => {
         const v = resolveColumnsValue(r.value)
         if (v === null) {
           warnBreakpointColumnValue(r.value)
-          return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-masonry-columns: ${base} } }`
+          return `@container oas-masonry (min-width: ${BREAKPOINTS[r.name]}) { .masonry { --oas-masonry-columns-cq: ${base} } }`
         }
-        return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-masonry-columns: ${v} } }`
+        return `@container oas-masonry (min-width: ${BREAKPOINTS[r.name]}) { .masonry { --oas-masonry-columns-cq: ${v} } }`
       })
       .join('\n')
     this.syncBreakpointStyle(css)
+  }
+
+  /**
+   * 当前生效列数（容器口径）：按宿主实际宽度命中 min-width 断点取最大命中值
+   * （级联语义：宽断点覆盖窄断点），无命中/无该断点规则回落基础列数。
+   * 断点简写时由 syncColumnWatcher 观察宿主宽度，命中列数变化才重跑钉列/顺序重排。
+   */
+  private effectiveColumns(raw: string, base: number): number {
+    const shorthand = parseBreakpointShorthand(raw)
+    if (!shorthand) return base
+    const width = elementInlineSize(this)
+    let current = base
+    for (const name of BREAKPOINT_ORDER) {
+      if (width < BREAKPOINT_MIN_WIDTH_PX[name as BreakpointName]) continue
+      const rule = shorthand.rules.find((r) => r.name === name)
+      if (rule) current = resolveColumnsValue(rule.value) ?? base
+    }
+    return current
+  }
+
+  /**
+   * 宿主宽度观察（仅断点简写时挂）：CSS 侧列数切换由 `@container` 规则即时完成，
+   * JS 侧只关心「命中列数是否变化」——变了才 update() 重跑钉列（column 指定列）与
+   * sequential 轮转的 DOM 重排，避免宿主高度变化（内容撑高/图片晚到）引发的无谓重排。
+   */
+  private syncColumnWatcher(): void {
+    const raw = this.getAttr('columns', String(DEFAULT_COLUMNS))
+    const shorthand = parseBreakpointShorthand(raw)
+    if (!shorthand) {
+      this.releaseColumnWatcher()
+      this.lastResolvedColumns = ''
+      return
+    }
+    const resolved = String(this.effectiveColumns(raw, resolveBaseColumns(shorthand, raw)))
+    this.lastResolvedColumns = resolved
+    if (this.columnWatcher) return
+    this.columnWatcher = observeInlineSize(this, () => {
+      const rawNow = this.getAttr('columns', String(DEFAULT_COLUMNS))
+      const nowShorthand = parseBreakpointShorthand(rawNow)
+      if (!nowShorthand) return
+      const next = String(this.effectiveColumns(rawNow, resolveBaseColumns(nowShorthand, rawNow)))
+      if (next === this.lastResolvedColumns) return
+      this.update()
+    })
+    this.onCleanup(() => {
+      this.columnWatcher?.()
+      this.columnWatcher = null
+    })
+  }
+
+  /** 释放宿主宽度观察（断点简写被移除时；断开连接走 onCleanup） */
+  private releaseColumnWatcher(): void {
+    this.columnWatcher?.()
+    this.columnWatcher = null
   }
 
   /**
@@ -324,22 +391,6 @@ export class OASMasonry extends OASElement {
       this.rootEl!.style.columnGap = `${DEFAULT_GAP}px`
       this.rootEl!.style.removeProperty('--oas-masonry-item-gap')
     }
-  }
-
-  /**
-   * 当前视口实际生效的列数：断点简写时按 min-width 命中取最大命中断点值
-   * （min-width 级联语义：后命中断点覆盖前命中，与 CSS @media 级联一致），无命中回落基础列数。
-   */
-  private effectiveColumns(raw: string, base: number): number {
-    const shorthand = parseBreakpointShorthand(raw)
-    if (!shorthand) return base
-    let current = base
-    for (const name of BREAKPOINT_ORDER) {
-      if (!this.mqMatches(`(min-width: ${BREAKPOINTS[name]})`)) continue
-      const rule = shorthand.rules.find((r) => r.name === name)
-      if (rule) current = resolveColumnsValue(rule.value) ?? base
-    }
-    return current
   }
 
   /**

@@ -36,6 +36,13 @@ const STYLE = `
   color: var(--oas-color-text-primary);
   --oas-category-side-width: 9rem;
   --oas-category-height: 24rem;
+  /* 组件内部适配走容器口径：宿主是确定宽度的 block，container-type 的 inline-size 尺寸包含
+     不塌缩内容；inline-size:100% 保证「被放进 flex / grid 父级」时宽度仍由父级给定，
+     而不是退化为内容尺寸（内容尺寸在尺寸包含下会被算成 0——防塌缩第一规）。
+     带名查询防多层嵌套误命中。 */
+  inline-size: 100%;
+  container-type: inline-size;
+  container-name: oas-category;
 }
 :host([hidden]) {
   display: none;
@@ -237,7 +244,9 @@ const STYLE = `
   font-size: var(--oas-font-size-sm);
   text-align: center;
 }
-@media (max-width: 480px) {
+/* 窄容器（≤480px）：左栏类目树折到商品区上方、单列纵向排布。
+   组件内部适配按容器宽度判定——被嵌入窄栏 / 窄卡片时视口媒体查询不会触发。 */
+@container oas-category (max-width: 480px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }

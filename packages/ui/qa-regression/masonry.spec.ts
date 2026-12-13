@@ -31,13 +31,14 @@ test('masonry 列数契约：columns=3 生效且子项分布 ≤3 列、断点�
     const lefts = new Set(
       [...three.querySelectorAll('oas-card')].map((c) => Math.round(c.getBoundingClientRect().left)),
     )
-    const bp = document.querySelector('oas-masonry[columns="1 md:2 lg:4"]')!
+    const bp = document.querySelector('oas-masonry[columns="2 md:3 lg:4"]')!
     const two = document.querySelector('oas-masonry[gap="12 24"]')!
     return {
       col3: getComputedStyle(rootOf(three)).columnCount,
       gap16: getComputedStyle(rootOf(three)).columnGap,
       leftGroups: lefts.size,
       bpCol: getComputedStyle(rootOf(bp)).columnCount,
+      bpWidth: bp.getBoundingClientRect().width,
       rowGapVar: rootOf(two).style.getPropertyValue('--oas-masonry-item-gap'),
       colGap24: getComputedStyle(rootOf(two)).columnGap,
     }
@@ -45,7 +46,10 @@ test('masonry 列数契约：columns=3 生效且子项分布 ≤3 列、断点�
   expect(r.col3, 'columns=3 → column-count 3').toBe('3')
   expect(r.gap16, 'gap=16 → 列距 16px（纯数字补 px）').toBe('16px')
   expect(r.leftGroups, '子项分布不超过 3 列（列 x 坐标分组）').toBeLessThanOrEqual(3)
-  expect(r.bpCol, '断点简写在宽视口命中 lg → 4 列（@media 变量注入生效）').toBe('4')
+  // 容器口径：列数断点按组件自身宽度判定（不再按视口）——期望值由实测宽度现算，
+  // 文档正文列宽（约 570px）命中基础值 2，不是窗口 1280 的 lg=4。
+  const expectedBpCol = r.bpWidth >= 1024 ? '4' : r.bpWidth >= 768 ? '3' : '2'
+  expect(r.bpCol, `断点简写按宿主宽度 ${Math.round(r.bpWidth)}px 命中 → ${expectedBpCol} 列`).toBe(expectedBpCol)
   expect(r.rowGapVar, '两值 gap「行 列」：行距 12px 写入子项 margin 变量').toBe('12px')
   expect(r.colGap24, '两值 gap：列距 24px').toBe('24px')
 })
@@ -103,12 +107,30 @@ test('masonry items 数据通道：shadow 渲染、slot 隐藏、property 赋值
   expect(back.first).toBe('热更新 A')
 
   // column 指定列：7 项 4 列 → 每列 2 槽；column=2 → 槽位 2、column=4 → 槽位 6（重排幂等稳定）
-  const pin = await page.evaluate(() =>
-    [...[...document.querySelectorAll('oas-masonry[items]')][1]!.shadowRoot!.querySelectorAll('.masonry-item')].map(
-      (i) => i.getAttribute('column'),
-    ),
-  )
-  expect(pin, 'column=2 重排到第 2 列头部槽位、column=4 到第 4 列').toEqual([null, null, '2', null, null, null, '4'])
+  // 容器口径下列数按宿主宽度判定：在 body 下新建 1100px 定宽宿主（lg → 4 列）复现同一份 items，
+  // 才能稳定断言 4 列槽位（文档正文列宽只命中 md=2 列；demo 块正文是 flex 容器，宽盒会被 max-width 夹住）。
+  await page.evaluate(() => {
+    const src = [...document.querySelectorAll('oas-masonry[items]')][1]!
+    const box = document.createElement('div')
+    box.id = 'masonry-pin-box'
+    box.style.cssText = 'width: 1100px;'
+    const el = document.createElement('oas-masonry')
+    el.id = 'cq-masonry-pin'
+    el.setAttribute('columns', '1 md:2 lg:4')
+    el.setAttribute('items', src.getAttribute('items')!)
+    box.appendChild(el)
+    document.body.appendChild(box)
+  })
+  await up(page, '#cq-masonry-pin')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.getElementById('cq-masonry-pin')!.shadowRoot!.querySelectorAll('.masonry-item')].map((i) =>
+          i.getAttribute('column'),
+        ),
+      ),
+    )
+    .toEqual([null, null, '2', null, null, null, '4'])
 })
 
 // —— PRD ：sequential 顺序瀑布流（按原始顺序逐列轮转，物理重排 DOM） ——

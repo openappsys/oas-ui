@@ -19,6 +19,45 @@ function root(el: OASMasonry): HTMLElement {
   return el.shadowRoot!.querySelector<HTMLElement>('.masonry')!
 }
 
+/** 尺寸桩：happy-dom 不布局，getBoundingClientRect 恒 0；容器口径判定需注入宿主宽度 */
+function stubWidth(el: Element, width: number): void {
+  el.getBoundingClientRect = () =>
+    ({
+      width,
+      height: 0,
+      top: 0,
+      left: 0,
+      right: width,
+      bottom: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect
+}
+
+/** ResizeObserver 替身：收集回调，手动 fire 模拟宿主宽度变化 */
+function stubResizeObserver(): { fire: () => void } {
+  const callbacks: Array<{ cb: () => void; disconnected: boolean }> = []
+  class FakeResizeObserver {
+    private record: { cb: () => void; disconnected: boolean }
+    constructor(cb: () => void) {
+      this.record = { cb, disconnected: false }
+      callbacks.push(this.record)
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {
+      this.record.disconnected = true
+    }
+  }
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+  return {
+    fire: () => {
+      for (const inst of callbacks) if (!inst.disconnected) inst.cb()
+    },
+  }
+}
+
 describe('OASMasonry', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -91,21 +130,26 @@ describe('OASMasonry', () => {
     return Array.from(el.children).map((c) => c.className)
   }
 
-  it('columns 断点简写：宿主 var() 兜底基础值 + shadow @media 规则注入', () => {
+  it('columns 断点简写：宿主 var() 兜底基础值 + shadow @container 规则注入（容器口径）', () => {
     const el = mount({ columns: '1 md:2 lg:4' })
-    expect(root(el).style.columnCount).toBe('var(--oas-masonry-columns, 1)')
+    // 两层变量：公开通道（宿主可覆盖）优先，容器口径命中值兜底
+    expect(root(el).style.columnCount).toBe('var(--oas-masonry-columns, var(--oas-masonry-columns-cq, 1))')
     const css = breakpointCss(el)
-    expect(css).toContain('@media (min-width: 768px) { :host { --oas-masonry-columns: 2 } }')
-    expect(css).toContain('@media (min-width: 1024px) { :host { --oas-masonry-columns: 4 } }')
+    expect(css).toContain('@container oas-masonry (min-width: 768px) { .masonry { --oas-masonry-columns-cq: 2 } }')
+    expect(css).toContain('@container oas-masonry (min-width: 1024px) { .masonry { --oas-masonry-columns-cq: 4 } }')
+    // 容器型挂在宿主（定宽 block）；带名查询防嵌套误命中
+    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(style).toContain('container-type: inline-size')
+    expect(style).toContain('container-name: oas-masonry')
   })
 
   it('columns 非法断点名：丢弃该断点 + dev 告警（同值去重）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ columns: '1 foo:3 md:2' })
-    expect(root(el).style.columnCount).toBe('var(--oas-masonry-columns, 1)')
+    expect(root(el).style.columnCount).toBe('var(--oas-masonry-columns, var(--oas-masonry-columns-cq, 1))')
     const css = breakpointCss(el)
     expect(css).not.toContain('foo')
-    expect(css).toContain('@media (min-width: 768px)')
+    expect(css).toContain('@container oas-masonry (min-width: 768px)')
     // 同值重复设置不再重复告警
     el.setAttribute('columns', '1 foo:3 md:2')
     expect(warn).toHaveBeenCalledTimes(1)
@@ -117,7 +161,7 @@ describe('OASMasonry', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ columns: '2 lg:abc' })
     const css = breakpointCss(el)
-    expect(css).toContain('@media (min-width: 1024px) { :host { --oas-masonry-columns: 2 } }')
+    expect(css).toContain('@container oas-masonry (min-width: 1024px) { .masonry { --oas-masonry-columns-cq: 2 } }')
     expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
     el.remove()
@@ -228,39 +272,18 @@ describe('OASMasonry', () => {
       <div class="d" column="2">D</div>
       <div class="e">E</div>
     `
+    // 容器口径按宿主宽度判定：注入 1024 → lg 命中 → 4 列、5 项 → 每列 ceil(5/4)=2 槽
+    stubWidth(el, 1024)
     document.body.appendChild(el)
-    // happy-dom 默认视口 1024 → lg 命中 → 4 列、5 项 → 每列 ceil(5/4)=2 槽
     expect(orderClasses(el)).toEqual(['a', 'b', 'd', 'c', 'e'])
     // 移除断点改纯 2 列 → 每列 ceil(5/2)=3 槽，重排重算
     el.setAttribute('columns', '2')
     expect(orderClasses(el)).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 
-  it('column 与断点共存：视口穿越后重排按当前生效列数重算', () => {
-    let roCallback: (() => void) | null = null
-    class FakeResizeObserver {
-      constructor(cb: () => void) {
-        roCallback = cb
-      }
-      observe() {}
-      disconnect() {}
-    }
-    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
-    // 可控视口：happy-dom 内置 matchMedia 不随 innerWidth 变化，这里 stub 以模拟视口穿越
-    let viewport = 1024
-    vi.stubGlobal('matchMedia', (query: string) => {
-      const m = query.match(/min-width:\s*(\d+)px/)
-      const min = m ? Number(m[1]) : 0
-      return {
-        matches: viewport >= min,
-        media: query,
-        addEventListener() {},
-        removeEventListener() {},
-      } as unknown as MediaQueryList
-    })
-
+  it('column 与断点共存：宿主宽度穿越后重排按当前生效列数重算', () => {
+    const ro = stubResizeObserver()
     const el = new OASMasonry()
-    el.setAttribute('fresh', '')
     el.setAttribute('columns', '2 lg:4')
     el.innerHTML = `
       <div class="a" column="1">A</div>
@@ -269,15 +292,32 @@ describe('OASMasonry', () => {
       <div class="d" column="2">D</div>
       <div class="e">E</div>
     `
+    stubWidth(el, 1024)
     document.body.appendChild(el)
-    // 1024 视口 → lg 命中 → 4 列、5 项 → 每列 ceil(5/4)=2 槽
+    // 1024 容器 → lg 命中 → 4 列、5 项 → 每列 ceil(5/4)=2 槽
     expect(orderClasses(el)).toEqual(['a', 'b', 'd', 'c', 'e'])
-    // 视口穿越到基础段（<640）→ 下一次 update（RO 回调）按 2 列重算
-    viewport = 500
-    roCallback!()
+    // 容器收窄到基础段（<640）→ 宽度观察回调按 2 列重算
+    stubWidth(el, 500)
+    ro.fire()
     expect(orderClasses(el)).toEqual(['a', 'b', 'c', 'd', 'e'])
     el.remove()
-    vi.unstubAllGlobals()
+  })
+
+  it('宿主宽度在同一断点区间内变化不重排（命中列数未变则跳过 DOM 重排）', () => {
+    const ro = stubResizeObserver()
+    const el = new OASMasonry()
+    el.setAttribute('columns', '1 md:2')
+    el.innerHTML = `<div class="a">A</div><div class="b">B</div><div class="c">C</div><div class="d">D</div>`
+    stubWidth(el, 800)
+    document.body.appendChild(el)
+    const before = orderClasses(el)
+    const spy = vi.spyOn(el as unknown as { update: () => void }, 'update')
+    stubWidth(el, 900) // 仍在 md 区间（768~1023）
+    ro.fire()
+    expect(spy, '命中列数未变：不触发重排').not.toHaveBeenCalled()
+    expect(orderClasses(el)).toEqual(before)
+    spy.mockRestore()
+    el.remove()
   })
 
   // ===== items 数据驱动通道 =====
@@ -365,15 +405,15 @@ describe('OASMasonry', () => {
     expect(heightItem.style.minHeight).toBe('120px')
   })
 
-  it('items 与断点列数共存：渲染项在 columns 容器内 + @media 规则注入', () => {
+  it('items 与断点列数共存：渲染项在 columns 容器内 + @container 规则注入', () => {
     const el = new OASMasonry()
     el.setAttribute('columns', '1 md:2 lg:4')
     el.items = [{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'D' }]
     document.body.appendChild(el)
-    expect(root(el).style.columnCount).toBe('var(--oas-masonry-columns, 1)')
+    expect(root(el).style.columnCount).toBe('var(--oas-masonry-columns, var(--oas-masonry-columns-cq, 1))')
     const css = breakpointCss(el)
-    expect(css).toContain('@media (min-width: 768px) { :host { --oas-masonry-columns: 2 } }')
-    expect(css).toContain('@media (min-width: 1024px) { :host { --oas-masonry-columns: 4 } }')
+    expect(css).toContain('@container oas-masonry (min-width: 768px) { .masonry { --oas-masonry-columns-cq: 2 } }')
+    expect(css).toContain('@container oas-masonry (min-width: 1024px) { .masonry { --oas-masonry-columns-cq: 4 } }')
     expect(root(el).querySelectorAll('.masonry-item').length).toBe(4)
   })
 
@@ -492,8 +532,10 @@ describe('OASMasonry sequential（顺序瀑布流，PRD）', () => {
 
   it('sequential 与断点共存：按当前生效列数重算', () => {
     const el = mountLight({ columns: '2 lg:4' }, ['a', 'b', 'c', 'd', 'e'])
+    // 容器口径按宿主宽度判定：注入 1024 → lg 命中
+    stubWidth(el, 1024)
     el.setAttribute('sequential', '')
-    // happy-dom 默认视口 1024 → lg 命中 → 4 列：列1: a,e；列2: b；列3: c；列4: d
+    // 4 列：列1: a,e；列2: b；列3: c；列4: d
     expect(orderOf(el)).toEqual(['a', 'e', 'b', 'c', 'd'])
     // 改纯 2 列 → 列1: a,c,e；列2: b,d
     el.setAttribute('columns', '2')

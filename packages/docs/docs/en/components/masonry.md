@@ -33,15 +33,20 @@ A masonry layout container based on CSS columns; child items are automatically d
 
 ## Responsive Columns
 
-<DemoBlock title="1 column at base, 2 at md, 4 at lg">
-  <oas-masonry columns="1 md:2 lg:4" style="width: 100%">
-    <oas-card><p>Narrow the browser window to watch the column count switch between 1 → 2 → 4.</p></oas-card>
+`columns` accepts breakpoint shorthand: a base value plus space-separated `breakpoint:value` pairs (breakpoints `sm`=640 / `md`=768 / `lg`=1024 / `xl`=1280, mobile-first). Breakpoints are measured against the **host's actual width** (container scope): inside a narrow column or narrow card the column count follows the space available, not the window — two narrow containers side by side each pick their own column count.
+
+<DemoBlock title="2 columns at base, 3 at md, 4 at lg">
+  <oas-masonry columns="2 md:3 lg:4" style="width: 100%">
+    <oas-card><p>The column count follows the width of the area this component sits in, not the window.</p></oas-card>
     <oas-card><p>Breakpoints: `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px (mobile-first min-width); below a breakpoint the base value applies.</p></oas-card>
     <oas-card><p>A third card, demonstrating the multi-column distribution.</p></oas-card>
     <oas-card><p>A fourth card.</p></oas-card>
-    <oas-card><p>A fifth card; children reflow automatically when the column count changes, no JS involved.</p></oas-card>
+    <oas-card><p>A fifth card; children reflow automatically when the column count changes.</p></oas-card>
     <oas-card><p>A sixth card.</p></oas-card>
   </oas-masonry>
+  <p style="width: 100%; margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">
+    Note: this demo lives inside the doc content column (~570px wide), so container scope resolves to the base value of 2. Only a wider host (≥768px / ≥1024px) switches to 3 / 4 columns — that is exactly how container scope differs from viewport scope.
+  </p>
 </DemoBlock>
 
 ## Row / Column Gap
@@ -124,10 +129,10 @@ By default items are distributed to balance column heights. With `sequential`, i
   </p>
 </DemoBlock>
 
-<DemoBlock title="Pin items to a column + responsive columns">
-  <oas-masonry style="width: 100%" columns="1 md:2 lg:4" items='[{"text":"This card has column=2 and is reordered into column 2.","column":2},{"text":"This card has column=4 and is reordered into column 4.","column":4},{"text":"Normal card A, auto-filled."},{"text":"Normal card B."},{"text":"Normal card C."},{"text":"Normal card D."},{"text":"Normal card E."}]'></oas-masonry>
+<DemoBlock title="Pin items to a column">
+  <oas-masonry style="width: 100%" columns="4" items='[{"text":"This card has column=2 and is reordered into column 2.","column":2},{"text":"This card has column=4 and is reordered into column 4.","column":4},{"text":"Normal card A, auto-filled."},{"text":"Normal card B."},{"text":"Normal card C."},{"text":"Normal card D."},{"text":"Normal card E."}]'></oas-masonry>
   <p style="width: 100%; margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">
-    The `column` field (1-based) pins an item to a column, reusing the same reorder logic as the child `column` attribute; combined with responsive columns (`1 md:2 lg:4`) the reorder follows the currently effective column count.
+    The `column` field (1-based) pins an item to a column, reusing the same reorder logic as the child `column` attribute. This demo uses a fixed 4 columns (`columns="4"`) so the placement is visible; with breakpoint columns the reorder follows the currently effective column count (a `column` value beyond it is ignored).
   </p>
 </DemoBlock>
 
@@ -153,10 +158,10 @@ By default items are distributed to balance column heights. With `sequential`, i
 
 #### CSS Variables
 
-| CSS Variable | Default |
-| --- | --- |
-| `--oas-masonry-columns` | `${base}` |
-| `--oas-masonry-item-gap` | `var(--oas-space-2)` |
+| CSS Variable | Description | Default |
+| --- | --- | --- |
+| `--oas-masonry-columns` | Column-count override channel (wins over the breakpoint-matched value). With breakpoint shorthand the default falls back to the internal `--oas-masonry-columns-cq`, written by `@container oas-masonry` from the host width | `var(--oas-masonry-columns-cq, ${base})` |
+| `--oas-masonry-item-gap` | Child row gap (written to children's margin-bottom by the two-value `gap` syntax; falls back to `--oas-space-2`) | `var(--oas-space-2)` |
 
 ### Child Attributes
 

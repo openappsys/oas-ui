@@ -16,6 +16,45 @@ function mountWith(attrs: Record<string, string>, html: string): OASSpace {
   return el
 }
 
+/** 尺寸桩：happy-dom 不布局，getBoundingClientRect 恒 0；容器口径判定需注入自身宽度 */
+function stubWidth(el: Element, width: number): void {
+  el.getBoundingClientRect = () =>
+    ({
+      width,
+      height: 0,
+      top: 0,
+      left: 0,
+      right: width,
+      bottom: 0,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect
+}
+
+/** ResizeObserver 替身：收集回调，手动 fire 模拟自身宽度变化 */
+function stubResizeObserver(): { fire: () => void } {
+  const callbacks: Array<{ cb: () => void; disconnected: boolean }> = []
+  class FakeResizeObserver {
+    private record: { cb: () => void; disconnected: boolean }
+    constructor(cb: () => void) {
+      this.record = { cb, disconnected: false }
+      callbacks.push(this.record)
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {
+      this.record.disconnected = true
+    }
+  }
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+  return {
+    fire: () => {
+      for (const inst of callbacks) if (!inst.disconnected) inst.cb()
+    },
+  }
+}
+
 describe('OASSpace', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -23,6 +62,7 @@ describe('OASSpace', () => {
 
   afterEach(() => {
     document.body.innerHTML = ''
+    vi.unstubAllGlobals()
   })
 
   it('默认水平等距布局：flex-row + medium 间距', async () => {
@@ -298,5 +338,80 @@ describe('OASSpace', () => {
     const css = el.shadowRoot!.querySelector('style')!.textContent!
     expect(css).not.toMatch(/margin-left|margin-right|padding-left|padding-right/)
     expect(el.shadowRoot!.querySelectorAll('slot:not([name])').length).toBe(1)
+  })
+
+  // ===== 断点口径 opt-in（breakpoint-scope="container"）=====
+  // 容器的响应式值写在宿主自身（flex-direction / gap 内联样式），@container 不能查询容器
+  // 自身，故容器口径由 JS 观察自身宽度后判定（不挂 container-type：space 允许被宿主改成
+  // inline-flex，尺寸包含会把行内盒压塌——见 /guide/responsive 的防塌缩三规）。
+  it('容器口径：direction 按自身宽度命中（窄 → 基础值，宽 → 断点值）', () => {
+    stubResizeObserver()
+    const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row' })
+    // 未布局（宽度 0）→ 基础值 column
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
+    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toBe('')
+    stubWidth(el, 900)
+    el.requestUpdate()
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, row)')
+  })
+
+  it('容器口径：size 断点按自身宽度命中（含逗号 pair）', () => {
+    stubResizeObserver()
+    const el = mount({ 'breakpoint-scope': 'container', size: 'small md:24,48' })
+    expect(el.style.columnGap).toBe('var(--oas-space-column-gap, var(--oas-space-2))')
+    expect(el.style.rowGap).toBe('var(--oas-space-row-gap, var(--oas-space-2))')
+    stubWidth(el, 800)
+    el.requestUpdate()
+    expect(el.style.columnGap).toBe('var(--oas-space-column-gap, 24px)')
+    expect(el.style.rowGap).toBe('var(--oas-space-row-gap, 48px)')
+    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toBe('')
+  })
+
+  it('容器口径：窄缩回时回落基础值（min-width 级联不残留）', () => {
+    const ro = stubResizeObserver()
+    const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row' })
+    stubWidth(el, 900)
+    el.requestUpdate()
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, row)')
+    // 自身宽度收窄 → 观察回调重跑 update → 回落基础值
+    stubWidth(el, 320)
+    ro.fire()
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
+  })
+
+  it('容器口径 + reverse：断点值同样应用 reverse', () => {
+    stubResizeObserver()
+    const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row', reverse: '' })
+    stubWidth(el, 800)
+    el.requestUpdate()
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, row-reverse)')
+  })
+
+  it('缺省视口口径不受自身宽度影响（零行为变化：仍生成 @media 规则）', () => {
+    stubResizeObserver()
+    const el = mount({ direction: 'column md:row' })
+    stubWidth(el, 320)
+    el.requestUpdate()
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
+    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toContain(
+      '@media (min-width: 768px) { :host { --oas-space-direction: row } }',
+    )
+  })
+
+  it('breakpoint-scope 非法值：dev 告警一次 + 回落视口口径', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const el = mount({ 'breakpoint-scope': 'page', direction: 'column md:row' })
+    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toContain(
+      '@media (min-width: 768px)',
+    )
+    expect(warn).toHaveBeenCalledTimes(1)
+    el.setAttribute('breakpoint-scope', 'page')
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+    el.remove()
+  })
+
+  it('breakpoint-scope 进入 observedAttributes（口径切换即时生效）', () => {
+    expect(OASSpace.observedAttributes).toContain('breakpoint-scope')
   })
 })

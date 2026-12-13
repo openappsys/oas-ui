@@ -33,15 +33,20 @@ description: 基于 CSS columns 的瀑布流布局容器，子项自动均分到
 
 ## 响应式列数
 
-<DemoBlock title="基础 1 列、md 2 列、lg 4 列">
-  <oas-masonry columns="1 md:2 lg:4" style="width: 100%">
-    <oas-card><p>拖窄浏览器窗口，列数会在 1 → 2 → 4 之间自动切换。</p></oas-card>
+`columns` 支持断点简写：基础值 + 空格分隔的若干 `断点:值`（断点 `sm`=640 / `md`=768 / `lg`=1024 / `xl`=1280，移动优先）。断点按**本组件宿主的实际宽度**判定（容器口径）：放进窄栏 / 窄卡片时列数跟随实际可用宽度，而不是跟着窗口宽度——同一页面里并排两列窄容器会各自按自己的宽度取列数。
+
+<DemoBlock title="基础 2 列、md 3 列、lg 4 列">
+  <oas-masonry columns="2 md:3 lg:4" style="width: 100%">
+    <oas-card><p>列数按本组件所在区域的宽度切换，与窗口宽度无关。</p></oas-card>
     <oas-card><p>断点表：`sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px（移动优先 min-width），低于断点用基础值。</p></oas-card>
     <oas-card><p>这是第三张卡片，用于演示多列分布。</p></oas-card>
     <oas-card><p>第四张卡片。</p></oas-card>
-    <oas-card><p>第五张卡片，列数变化时子项自动重排，无需任何 JS。</p></oas-card>
+    <oas-card><p>第五张卡片，列数变化时子项自动重排。</p></oas-card>
     <oas-card><p>第六张卡片。</p></oas-card>
   </oas-masonry>
+  <p style="width: 100%; margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">
+    注意：本演示位于文档正文列内（宽约 570px），按容器口径命中基础值 2 列；把组件放进更宽的宿主（≥768px / ≥1024px）才会切到 3 / 4 列——这正是容器口径与视口口径的区别。
+  </p>
 </DemoBlock>
 
 ## 行列间距分离
@@ -124,10 +129,10 @@ description: 基于 CSS columns 的瀑布流布局容器，子项自动均分到
   </p>
 </DemoBlock>
 
-<DemoBlock title="items 指定列 + 断点列数">
-  <oas-masonry style="width: 100%" columns="1 md:2 lg:4" items='[{"text":"这张卡片 column=2，被重排到第 2 列。","column":2},{"text":"这张卡片 column=4，被重排到第 4 列。","column":4},{"text":"普通卡片 A，自动填充。"},{"text":"普通卡片 B。"},{"text":"普通卡片 C。"},{"text":"普通卡片 D。"},{"text":"普通卡片 E。"}]'></oas-masonry>
+<DemoBlock title="items 指定列（column）">
+  <oas-masonry style="width: 100%" columns="4" items='[{"text":"这张卡片 column=2，被重排到第 2 列。","column":2},{"text":"这张卡片 column=4，被重排到第 4 列。","column":4},{"text":"普通卡片 A，自动填充。"},{"text":"普通卡片 B。"},{"text":"普通卡片 C。"},{"text":"普通卡片 D。"},{"text":"普通卡片 E。"}]'></oas-masonry>
   <p style="width: 100%; margin: var(--oas-space-2) 0 0; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">
-    `column` 字段（1-based）指定所属列，与子元素 `column` 属性共用同一套重排逻辑；配合响应式列数（`1 md:2 lg:4`）按当前生效列数重算。
+    `column` 字段（1-based）指定所属列，与子元素 `column` 属性共用同一套重排逻辑；本演示用固定 4 列（`columns="4"`）便于观察落位，断点列数下的重算按当前生效列数进行（超出当前列数的 `column` 值忽略）。
   </p>
 </DemoBlock>
 
@@ -153,10 +158,10 @@ description: 基于 CSS columns 的瀑布流布局容器，子项自动均分到
 
 #### CSS 变量
 
-| CSS 变量 | 默认值 |
-| --- | --- |
-| `--oas-masonry-columns` | `${base}` |
-| `--oas-masonry-item-gap` | `var(--oas-space-2)` |
+| CSS 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `--oas-masonry-columns` | 列数覆盖通道（优先于断点命中值）。断点简写时默认值回落内部变量 `--oas-masonry-columns-cq`：由 `@container oas-masonry` 按宿主宽度写入 | `var(--oas-masonry-columns-cq, ${base})` |
+| `--oas-masonry-item-gap` | 子项行距（`gap` 两值语法时写入子项 margin-bottom；未设置时回落 `--oas-space-2`） | `var(--oas-space-2)` |
 
 ### 子元素属性
 

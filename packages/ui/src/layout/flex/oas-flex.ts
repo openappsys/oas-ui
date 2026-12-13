@@ -9,6 +9,16 @@ const STYLE = `
 :host([hidden]) {
   display: none;
 }
+/* 断点口径 opt-in（breakpoint-scope="container"）：宿主成为命名容器，flex-direction /
+   gap 的断点按宿主宽度判定。宿主是 display:block + inline-size:100%（宽度由父级给定），
+   inline-size 尺寸包含不塌缩内容；inline-size:100% 保证被放进 flex / grid 父级时宽度
+   仍由父级给定（尺寸包含下内容尺寸贡献为 0——防塌缩第一规）。
+   容器自身不可被 @container 查询，故规则写在 shadow 内的 .wrap 上（.wrap 是容器的后代，可被查询）。 */
+:host([breakpoint-scope='container']) {
+  inline-size: 100%;
+  container-type: inline-size;
+  container-name: oas-flex;
+}
 .wrap {
   display: flex;
   height: 100%;
@@ -73,6 +83,15 @@ function warnDirectionValue(value: string): void {
   devWarn(`[oas-flex] 断点 direction 值 "${value}" 非法，已回落基础方向；合法值：row/column 或 horizontal/vertical`)
 }
 
+const warnedBreakpointScopes = new Set<string>()
+
+/** 非法 breakpoint-scope：dev 下 console.warn 一次（同值去重），回落视口口径 */
+function warnBreakpointScope(value: string): void {
+  if (warnedBreakpointScopes.has(value)) return
+  warnedBreakpointScopes.add(value)
+  devWarn(`[oas-flex] 非法 breakpoint-scope "${value}"，已回落视口口径；合法值：viewport / container`)
+}
+
 /**
  * 断点简写解析（与 oas-space 同一协议）：`"column md:row"`（空格分隔：基础值 + 若干 `断点:值`）。
  * - 无空格或无冒号视为纯基础值，返回 null（调用方走原内联直写路径，行为不变）；
@@ -124,7 +143,7 @@ function resolveDirectionValue(value: string, base: string): string {
 
 export class OASFlex extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['direction', 'justify', 'align', 'gap', 'wrap', 'vertical', 'fill', 'fill-ratio']
+    return ['direction', 'justify', 'align', 'gap', 'wrap', 'vertical', 'fill', 'fill-ratio', 'breakpoint-scope']
   }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
@@ -156,6 +175,11 @@ export class OASFlex extends OASElement {
     const wrap = this.shadow.querySelector<HTMLElement>('[part="wrap"]')
     if (!wrap) return
 
+    // 断点口径：缺省视口（shadow @media 规则，零行为变化）；container = 命名容器 + 宿主宽度判定
+    const containerScope = this.getAttr('breakpoint-scope', '').trim() === 'container'
+    const warnScope = this.getAttr('breakpoint-scope', '').trim()
+    if (warnScope !== '' && warnScope !== 'container' && warnScope !== 'viewport') warnBreakpointScope(warnScope)
+
     // vertical 简写 = 全宽 column，优先于 direction（含断点简写）
     const vertical = this.hasAttr('vertical')
     const direction = this.getAttr('direction', 'row')
@@ -163,30 +187,40 @@ export class OASFlex extends OASElement {
     const dirBase =
       directionToFlex(vertical ? 'column' : dirShorthand ? dirShorthand.base || 'row' : direction) || 'row'
 
-    // direction：断点简写 → var() 兜底基础值 + shadow @media 规则；纯基础值保持原内联直写
+    // direction：断点简写 → var() 兜底基础值 + shadow 规则；纯基础值保持原内联直写。
+    // 容器口径用第二层内部变量兜底（--oas-flex-direction-cq），公开变量 --oas-flex-direction
+    // 仍最优先——宿主改写公开变量时容器规则不夺权（与 masonry 同模式）。
     let directionCss = ''
     if (dirShorthand) {
-      wrap.style.flexDirection = `var(--oas-flex-direction, ${dirBase})`
-      directionCss = dirShorthand.rules
-        .map((r) => {
-          const v = resolveDirectionValue(r.value, dirBase)
-          return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-flex-direction: ${v} } }`
-        })
-        .join('\n')
+      wrap.style.flexDirection = containerScope
+        ? `var(--oas-flex-direction, var(--oas-flex-direction-cq, ${dirBase}))`
+        : `var(--oas-flex-direction, ${dirBase})`
+      const rule = (name: string, value: string): string =>
+        containerScope
+          ? `@container oas-flex (min-width: ${BREAKPOINTS[name]}) { .wrap { --oas-flex-direction-cq: ${value} } }`
+          : `@media (min-width: ${BREAKPOINTS[name]}) { :host { --oas-flex-direction: ${value} } }`
+      directionCss = dirShorthand.rules.map((r) => rule(r.name, resolveDirectionValue(r.value, dirBase))).join('\n')
     } else {
       wrap.style.flexDirection = dirBase
     }
 
-    // gap：断点简写 → var() 兜底（缺省基础值回落 normal=0）+ @media 规则
+    // gap：断点简写 → var() 兜底（缺省基础值回落 normal=0）+ shadow 规则
     // 纯数字值补 px（浏览器丢弃无单位 CSS 长度，与 grid applyGap 同款修复）
     const toLen = (v: string): string => (/^\d+$/.test(v) ? `${v}px` : v)
     const gap = this.getAttr('gap', '')
     const gapShorthand = parseBreakpointShorthand(gap)
     let gapCss = ''
     if (gapShorthand) {
-      wrap.style.gap = `var(--oas-flex-gap, ${toLen(gapShorthand.base) || 'normal'})`
+      const gapBase = toLen(gapShorthand.base) || 'normal'
+      wrap.style.gap = containerScope
+        ? `var(--oas-flex-gap, var(--oas-flex-gap-cq, ${gapBase}))`
+        : `var(--oas-flex-gap, ${gapBase})`
       gapCss = gapShorthand.rules
-        .map((r) => `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-flex-gap: ${toLen(r.value)} } }`)
+        .map((r) =>
+          containerScope
+            ? `@container oas-flex (min-width: ${BREAKPOINTS[r.name]}) { .wrap { --oas-flex-gap-cq: ${toLen(r.value)} } }`
+            : `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-flex-gap: ${toLen(r.value)} } }`,
+        )
         .join('\n')
     } else {
       wrap.style.gap = toLen(gap)

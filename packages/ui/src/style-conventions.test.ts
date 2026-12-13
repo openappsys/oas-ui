@@ -360,6 +360,12 @@ describe('容器查询口径（组件内部适配）', () => {
     { file: 'form/upload/oas-upload.ts', name: 'oas-upload' },
     { file: 'commerce/time-select/oas-time-select.ts', name: 'oas-time-select' },
     { file: 'data/card/oas-card.ts', name: 'oas-card' },
+    // 第二波：组件内部适配迁移（视口媒体查询 → 容器查询）
+    { file: 'layout/masonry/oas-masonry.ts', name: 'oas-masonry' },
+    { file: 'commerce/category/oas-category.ts', name: 'oas-category' },
+    { file: 'form/matrix/oas-matrix.ts', name: 'oas-matrix' },
+    // opt-in 断点口径：`breakpoint-scope="container"` 时命名容器生效
+    { file: 'layout/flex/oas-flex.ts', name: 'oas-flex' },
   ]
 
   /**
@@ -406,6 +412,30 @@ describe('容器查询口径（组件内部适配）', () => {
           `@media (max-width: ${w}px)`,
         )
       }
+    }
+  })
+
+  it('第二波迁移组件不再出现视口宽度媒体查询（masonry / category / matrix）', () => {
+    const files = ['layout/masonry/oas-masonry.ts', 'commerce/category/oas-category.ts', 'form/matrix/oas-matrix.ts']
+    for (const file of files) {
+      const css = readFileSync(join(here, file), 'utf8')
+      expect(css, `${file} 的组件内部适配应全部按容器口径`).not.toMatch(/@media \((min|max)-width:/)
+    }
+  })
+
+  it('容器型宿主必须有确定宽度（inline-size:100%）：防 flex / grid 父级里被尺寸包含压成 0 宽', () => {
+    // 实证：category 首版只加 container-type 未给宽度，文档站 demo 块是 flex 行 → 宿主宽度
+    // 退化为内容尺寸（尺寸包含下算 0），类目树被压成竖排单字。容器型节点必须自带定宽声明。
+    const files = [
+      'layout/masonry/oas-masonry.ts',
+      'commerce/category/oas-category.ts',
+      'form/matrix/oas-matrix.ts',
+      'layout/grid/oas-grid.ts',
+      'layout/flex/oas-flex.ts',
+    ]
+    for (const file of files) {
+      const css = readFileSync(join(here, file), 'utf8')
+      expect(css, `${file} 的容器型宿主需要 inline-size: 100%`).toContain('inline-size: 100%')
     }
   })
 

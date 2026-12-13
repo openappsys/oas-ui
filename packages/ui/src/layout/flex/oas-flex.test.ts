@@ -222,4 +222,46 @@ describe('OASFlex', () => {
     expect(shadowHtml).toContain('flex-direction: var(--oas-flex-direction, column)')
     expect(shadowHtml).toContain('gap: var(--oas-flex-gap, 8px)')
   })
+
+  // ===== 断点口径 opt-in（breakpoint-scope="container"）=====
+  // 容器口径把断点规则从 :host 的 @media 换到 .wrap 的 @container（.wrap 是容器后代，
+  // 可被查询；容器自身不可自查询）：宿主宽度是判定依据，与视口无关。
+  it('容器口径：direction/gap 规则换到 @container oas-flex，内联值走两层变量（公开通道优先）', () => {
+    const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row', gap: '8px md:16px' })
+    const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
+    expect(wrap.style.flexDirection).toBe('var(--oas-flex-direction, var(--oas-flex-direction-cq, column))')
+    expect(wrap.style.gap).toBe('var(--oas-flex-gap, var(--oas-flex-gap-cq, 8px))')
+    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    expect(css).toContain('@container oas-flex (min-width: 768px) { .wrap { --oas-flex-direction-cq: row } }')
+    expect(css).toContain('@container oas-flex (min-width: 768px) { .wrap { --oas-flex-gap-cq: 16px } }')
+    // 不再生成视口规则
+    expect(css).not.toContain('@media (min-width: 768px)')
+  })
+
+  it('容器口径：宿主挂命名容器型（定宽 block 不塌缩内容）', () => {
+    const el = mount({})
+    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(style).toContain(":host([breakpoint-scope='container'])")
+    expect(style).toContain('container-type: inline-size')
+    expect(style).toContain('container-name: oas-flex')
+  })
+
+  it('容器口径 + vertical：vertical 优先，不生成规则（与视口口径一致）', () => {
+    const el = mount({ 'breakpoint-scope': 'container', vertical: '', direction: 'column md:row' })
+    const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
+    expect(wrap.style.flexDirection).toBe('column')
+    expect(el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent).toBe('')
+  })
+
+  it('breakpoint-scope 非法值：dev 告警一次 + 回落视口口径（仍生成 @media）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const el = mount({ 'breakpoint-scope': 'page', direction: 'column md:row' })
+    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    expect(css).toContain('@media (min-width: 768px)')
+    expect(warn).toHaveBeenCalledTimes(1)
+    el.setAttribute('breakpoint-scope', 'page')
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+    el.remove()
+  })
 })

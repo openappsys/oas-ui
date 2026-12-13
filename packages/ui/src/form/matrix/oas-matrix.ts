@@ -68,6 +68,10 @@ const STYLE = `
   font-family: inherit;
   /* 行标题列宽（宿主可覆盖做细调） */
   --oas-matrix-label-width: 34%;
+  /* 组件内部适配走容器口径：宿主是确定宽度的 block（inline-size:100%），
+     container-type 的 inline-size 尺寸包含不塌缩内容；带名查询防嵌套误命中。 */
+  container-type: inline-size;
+  container-name: oas-matrix;
 }
 :host([hidden]) {
   display: none !important;
@@ -214,7 +218,9 @@ const STYLE = `
   white-space: nowrap;
   border: 0;
 }
-@media (max-width: 480px) {
+/* 窄容器（≤480px）：行标题从左侧绝对定位切到单元格上方（横排空间不足）。
+   组件内部适配按容器宽度判定——被嵌入窄栏 / 窄卡片时视口媒体查询不会触发。 */
+@container oas-matrix (max-width: 480px) {
   .head {
     padding-inline-start: 0;
   }

@@ -1,4 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
+import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
@@ -132,6 +134,17 @@ const ALIGN_MAP: Record<string, string> = {
   stretch: 'stretch',
 }
 
+const BREAKPOINT_ORDER: string[] = ['sm', 'md', 'lg', 'xl']
+
+const warnedBreakpointScopes = new Set<string>()
+
+/** 非法 breakpoint-scope：dev 下 console.warn 一次（同值去重），回落视口口径 */
+function warnBreakpointScope(value: string): void {
+  if (warnedBreakpointScopes.has(value)) return
+  warnedBreakpointScopes.add(value)
+  devWarn(`[oas-space] 非法 breakpoint-scope "${value}"，已回落视口口径；合法值：viewport / container`)
+}
+
 const JUSTIFY_MAP: Record<string, string> = {
   start: 'flex-start',
   center: 'center',
@@ -162,7 +175,65 @@ const SEPARATOR_STYLE = `
 
 export class OASSpace extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['direction', 'size', 'wrap', 'align', 'separator', 'justify', 'reverse', 'fill', 'fill-ratio']
+    return [
+      'direction',
+      'size',
+      'wrap',
+      'align',
+      'separator',
+      'justify',
+      'reverse',
+      'fill',
+      'fill-ratio',
+      'breakpoint-scope',
+    ]
+  }
+
+  /** 容器口径下的自身宽度观察（释放函数；null = 未观察） */
+  private widthObserver: ObserveDisposer | null = null
+
+  /** 断点口径：`breakpoint-scope="container"` = 按自身宽度判定；缺省/非法回落视口口径 */
+  private containerScope(): boolean {
+    const raw = this.getAttr('breakpoint-scope', '').trim()
+    if (raw === '') return false
+    if (raw === 'container') return true
+    if (raw !== 'viewport') warnBreakpointScope(raw)
+    return false
+  }
+
+  /**
+   * 断点规则在当前宽度下的命中值（容器口径，min-width 级联：宽断点覆盖窄断点）；
+   * 无命中/该断点无规则返回 null（调用方回落基础值）。
+   */
+  private ruleAtWidth<T>(rules: Array<{ name: string; value: string }>, resolve: (value: string) => T): T | null {
+    const width = elementInlineSize(this)
+    let hit: T | null = null
+    for (const name of BREAKPOINT_ORDER) {
+      if (width < BREAKPOINT_MIN_WIDTH_PX[name as BreakpointName]) continue
+      const rule = rules.find((r) => r.name === name)
+      if (!rule) continue
+      hit = resolve(rule.value)
+    }
+    return hit
+  }
+
+  /**
+   * 宿主宽度观察（仅容器口径 + 存在断点简写时挂）：
+   * 响应式值写在**宿主自身**（flex-direction / gap 内联样式），`@container` 无法查询容器
+   * 自身，故只能观察自身宽度后由 JS 改值。宽度变化即重跑 update（同值写入幂等）。
+   */
+  private syncContainerWatcher(active: boolean): void {
+    if (!active) {
+      this.widthObserver?.()
+      this.widthObserver = null
+      return
+    }
+    if (this.widthObserver) return
+    this.widthObserver = observeInlineSize(this, () => this.update())
+    this.onCleanup(() => {
+      this.widthObserver?.()
+      this.widthObserver = null
+    })
   }
 
   /**
@@ -200,35 +271,50 @@ export class OASSpace extends OASElement {
     // display 走 shadow :host 规则（见 SEPARATOR_STYLE 注释），update 不碰——
     // 宿主可一行 style="display:inline-flex" 覆盖为行内嵌入
 
-    // direction：断点简写 → 宿主 var() 兜底基础值 + shadow @media 规则；纯基础值保持原内联直写
+    // 断点口径：缺省视口（shadow @media 规则）；container = 按自身宽度判定（JS，见下方）
+    const containerScope = this.containerScope()
+
+    // direction：断点简写 → 宿主 var() 兜底基础值 + shadow 规则；纯基础值保持原内联直写
     const dirShorthand = parseBreakpointShorthand(direction)
-    const dirBase = directionToFlex(dirShorthand ? dirShorthand.base || 'horizontal' : direction) || 'row'
+    const dirBaseRaw = directionToFlex(dirShorthand ? dirShorthand.base || 'horizontal' : direction) || 'row'
+    const dirBase = reverse ? `${dirBaseRaw}-reverse` : dirBaseRaw
     let directionCss = ''
     if (dirShorthand) {
-      this.style.flexDirection = `var(--oas-space-direction, ${reverse ? `${dirBase}-reverse` : dirBase})`
-      directionCss = dirShorthand.rules
-        .map((r) => {
-          const v = resolveDirectionValue(r.value, dirBase, reverse)
-          return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-space-direction: ${v} } }`
-        })
-        .join('\n')
+      if (containerScope) {
+        const hit = this.ruleAtWidth(dirShorthand.rules, (v) => resolveDirectionValue(v, dirBaseRaw, reverse))
+        this.style.flexDirection = `var(--oas-space-direction, ${hit ?? dirBase})`
+      } else {
+        this.style.flexDirection = `var(--oas-space-direction, ${dirBase})`
+        directionCss = dirShorthand.rules
+          .map((r) => {
+            const v = resolveDirectionValue(r.value, dirBaseRaw, reverse)
+            return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-space-direction: ${v} } }`
+          })
+          .join('\n')
+      }
     } else {
-      this.style.flexDirection = reverse ? `${dirBase}-reverse` : dirBase
+      this.style.flexDirection = dirBase
     }
 
-    // size：断点简写 → var() 兜底 + @media 规则；纯基础值保持原内联直写（含逗号 pair）
+    // size：断点简写 → var() 兜底 + shadow 规则；纯基础值保持原内联直写（含逗号 pair）
     const sizeShorthand = parseBreakpointShorthand(size)
     let sizeCss = ''
     if (sizeShorthand) {
-      const [gapX, gapY] = normalizeSpaceSizePair(sizeShorthand.base || 'medium')
-      this.style.columnGap = `var(--oas-space-column-gap, ${gapX})`
-      this.style.rowGap = `var(--oas-space-row-gap, ${gapY})`
-      sizeCss = sizeShorthand.rules
-        .map((r) => {
-          const [x, y] = normalizeSpaceSizePair(r.value)
-          return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-space-column-gap: ${x}; --oas-space-row-gap: ${y} } }`
-        })
-        .join('\n')
+      const [baseX, baseY] = normalizeSpaceSizePair(sizeShorthand.base || 'medium')
+      if (containerScope) {
+        const hit = this.ruleAtWidth(sizeShorthand.rules, (v) => normalizeSpaceSizePair(v)) ?? [baseX, baseY]
+        this.style.columnGap = `var(--oas-space-column-gap, ${hit[0]})`
+        this.style.rowGap = `var(--oas-space-row-gap, ${hit[1]})`
+      } else {
+        this.style.columnGap = `var(--oas-space-column-gap, ${baseX})`
+        this.style.rowGap = `var(--oas-space-row-gap, ${baseY})`
+        sizeCss = sizeShorthand.rules
+          .map((r) => {
+            const [x, y] = normalizeSpaceSizePair(r.value)
+            return `@media (min-width: ${BREAKPOINTS[r.name]}) { :host { --oas-space-column-gap: ${x}; --oas-space-row-gap: ${y} } }`
+          })
+          .join('\n')
+      }
     } else {
       const [gapX, gapY] = normalizeSpaceSizePair(size)
       this.style.columnGap = gapX
@@ -240,6 +326,7 @@ export class OASSpace extends OASElement {
     this.style.justifyContent = justify ? (JUSTIFY_MAP[justify] ?? justify) : ''
 
     this.syncBreakpointStyle(directionCss, sizeCss)
+    this.syncContainerWatcher(containerScope && (dirShorthand !== null || sizeShorthand !== null))
     this.syncSeparators()
     this.syncFill()
   }

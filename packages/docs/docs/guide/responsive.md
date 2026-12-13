@@ -26,9 +26,22 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 组件内的容器查询按以下约定落地（`style-conventions.test.ts` 有同名成对守卫）：
 
 - **容器型挂定宽容器节点**：`container-type: inline-size` 只挂在 block 级或显式宽度的节点上。挂在 shrink-to-fit 内容节点（标题包裹、徽标、行内元素）会让内容被 size containment 压塌——宿主容器必须自己有确定宽度。
+- **容器型节点同时给宽度**：容器型组件在宿主上写 `inline-size: 100%`（或 `width: 100%`）。不放的话，一旦组件被放进 flex 行 / grid 单元格，宽度会退化为内容尺寸，而尺寸包含下内容尺寸贡献为 0 → 宿主被压成 0 宽（类目树竖排单字、面板挤成一条，都是这个症状）。
 - **带名查询**：容器统一 `container-name`（`oas-transfer` / `oas-upload` / `oas-time-select` / `oas-card` …），查询语句带名进行，避免多层嵌套时命中「最近的匿名容器」被父组件接管判定。
 - **卡片类组件**：容器挂 shadow 内最外层 wrapper（卡片自身即内容，内容节点一律不做容器）。
-- 已按容器口径适配：`oas-transfer`（窄容器双面板纵向堆叠）、`oas-upload`（窄容器裁剪舞台降档缩放）、`oas-time-select`（窄容器日期/时段纵向排布）、`oas-card`（横向卡在窄容器自动堆叠为上下图文）。
+- 已按容器口径适配：`oas-transfer`（窄容器双面板纵向堆叠）、`oas-upload`（窄容器裁剪舞台降档缩放）、`oas-time-select`（窄容器日期/时段纵向排布）、`oas-card`（横向卡在窄容器自动堆叠为上下图文）、`oas-masonry`（列数断点按自身宽度）、`oas-category`（窄容器单列）、`oas-matrix`（窄容器行标题移到单元格上方）。
+- 断点口径可切换（opt-in `breakpoint-scope="container"`）：`oas-grid`（子项 `span` / `offset` 断点）、`oas-flex`（`direction` / `gap` 断点）、`oas-space`（`direction` / `size` 断点）。缺省仍是视口口径，嵌入窄栏时按需切换。
+
+### 保留视口口径的组件与理由
+
+| 组件 / 能力 | 为何保留视口口径 |
+| --- | --- |
+| `oas-grid` 的 `columns` 断点（自动等分列数） | 这是**页面骨架**的列数决策（整页分几栏），不是组件内部形态；且容器自身不可被 `@container` 查询，按视口判定最直接 |
+| `oas-grid` / `oas-flex` / `oas-space` 的断点缺省口径 | 三者默认语义就是「页面级骨架」；嵌入场景用 `breakpoint-scope="container"` 显式切换，避免改变既有页面行为 |
+| 暗色 / 打印 / 减弱动效 / `pointer: coarse` / `forced-colors` | 用户偏好与设备能力，与「某个容器多宽」无关，媒体查询是正确口径 |
+| 文档站骨架（侧栏、页面分栏） | 整页布局随窗口变化，与任何单个组件的可用空间无关 |
+
+> 一句话判据：**这段排版为「整个页面」服务，还是为「这个组件在当前容器里」服务？** 前者视口，后者容器；两者都能表达时优先容器，但别把页面骨架改成容器口径。
 
 ```css
 /* 组件侧：宿主是确定宽度的 block，容器型不塌缩内容 */

@@ -26,9 +26,22 @@ The difference shows up when a component is embedded in a narrow column or narro
 Container queries inside components follow these rules (a naming-pair guard lives in `style-conventions.test.ts`):
 
 - **The container type goes on a sized container node**: `container-type: inline-size` only on block-level or explicitly sized nodes. Putting it on a shrink-to-fit content node (title wrapper, badge, inline element) collapses that content under size containment — the host container must have a definite width of its own.
+- **Container-type hosts also declare a width**: give the host `inline-size: 100%` (or `width: 100%`). Without it, once the component sits in a flex row or a grid cell its width falls back to content sizing, and under size containment that contribution is 0 → the host collapses to zero width (a category tree rendered one character per line, a panel squeezed into a sliver — both are this symptom).
 - **Named queries**: every container sets `container-name` (`oas-transfer` / `oas-upload` / `oas-time-select` / `oas-card` …) and every query names it, so nested components never resolve to the nearest anonymous container.
 - **Card-like components**: the container goes on the outermost wrapper inside the shadow root (a card is its own content; content nodes never become containers).
-- Already adapted: `oas-transfer` (panels stack vertically in narrow containers), `oas-upload` (crop stage steps down its zoom), `oas-time-select` (dates and slots stack), `oas-card` (horizontal cards stack to media-above-text in narrow containers).
+- Already adapted: `oas-transfer` (panels stack vertically in narrow containers), `oas-upload` (crop stage steps down its zoom), `oas-time-select` (dates and slots stack), `oas-card` (horizontal cards stack to media-above-text in narrow containers), `oas-masonry` (column breakpoints follow its own width), `oas-category` (single column in narrow containers), `oas-matrix` (row labels move above their cells in narrow containers).
+- Switchable scope (opt-in `breakpoint-scope="container"`): `oas-grid` (item `span` / `offset` breakpoints), `oas-flex` (`direction` / `gap`), `oas-space` (`direction` / `size`). The default stays viewport-based; switch it when embedding in a narrow column or card.
+
+### Components that keep viewport breakpoints, and why
+
+| Component / capability | Why it stays viewport-based |
+| --- | --- |
+| `oas-grid` `columns` breakpoints (auto-equal columns) | This is a **page-skeleton** column decision (how many columns the page has), not component-internal shape; and a container cannot query itself with `@container`, so the viewport is the direct signal |
+| Default scope of `oas-grid` / `oas-flex` / `oas-space` breakpoints | Their default semantics are page-level skeletons; embedded cases opt in with `breakpoint-scope="container"` so existing page behavior does not change |
+| Dark / print / reduced motion / `pointer: coarse` / `forced-colors` | User preferences and device capabilities — unrelated to how wide a container is; media queries are the right axis |
+| Docs-site skeleton (sidebar, page columns) | Whole-page layout follows the window, not any single component's available space |
+
+> One question decides it: **does this layout serve the page as a whole, or this component inside its current container?** The former is viewport, the latter container; when both could express it, prefer the container — but never convert a page skeleton to a container query.
 
 ```css
 /* Component side: the host is a sized block, so the container type does not collapse it */

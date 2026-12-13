@@ -245,6 +245,14 @@ Breakpoint table:
   </oas-space>
 </DemoBlock>
 
+The scope is optional: by default breakpoints use the **viewport** width (above). When the component lives inside a narrow column or card, add `breakpoint-scope="container"` to measure the **component's own width** instead:
+
+```html
+<oas-space breakpoint-scope="container" direction="column md:row" size="small md:large">…</oas-space>
+```
+
+Container scope is resolved in JS by observing the component's own width (`direction` / `size` are written on this host, and `@container` cannot query the container itself), so the host **must have a definite width** — the default `display:block` takes it from the parent. If a host embeds it inline with `display:inline-flex`, the width follows the content and so does the breakpoint (not recommended). Environments without `ResizeObserver` keep the base value.
+
 ## Compact group (oas-compact)
 
 `oas-compact` merges adjacent form controls (`oas-button` / `oas-input` / `oas-input-number` / `oas-select`): adjacent edges overlap by -1px to share borders, first/last items keep rounded corners while middle ones are squared; supports `vertical` (vertical grouping), `disabled` (disable the whole group) and `block` (width 100%).
@@ -291,6 +299,7 @@ Breakpoint table:
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `align` | Alignment | `string` | — |
+| `breakpoint-scope` | Breakpoint scope: default / `viewport` measures the viewport width; `container` measures the component's own width (observed in JS, for embedding in narrow columns; the host needs a definite width). Invalid values warn once and fall back to viewport | `string` | — |
 | `direction` | Direction; supports breakpoint shorthand: a space-separated base value plus any `breakpoint:value` pairs (e.g. `column md:row`), breakpoints `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px (mobile-first min-width), base value applies below the breakpoint | `SpaceDirection` | `horizontal` |
 | `fill` | Make items grow equally to fill the container (the `flex: 1` equivalent) | `boolean` | — |
 | `fill-ratio` | Ratio for `fill` distribution (percent, default 100): items can set it individually, container-level acts as default | `string` | — |
