@@ -256,13 +256,22 @@ export class OASCurtain extends OASElement {
   private getFocusables(): HTMLElement[] {
     const panel = this.panelEl
     if (!panel) return []
-    return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_RE), ...this.querySelectorAll<HTMLElement>(FOCUSABLE_RE)]
+    // 三处查询：面板内部 + portal 宿主 light（桥接态插槽）；portal 态不查宿主 light——
+    // 未桥接的迟到节点不渲染也不可聚焦，混入会污染 Tab 循环域端点
+    return [
+      ...panel.querySelectorAll<HTMLElement>(FOCUSABLE_RE),
+      ...(this.portalSession
+        ? [...this.portalSession.host.querySelectorAll<HTMLElement>(FOCUSABLE_RE)]
+        : [...this.querySelectorAll<HTMLElement>(FOCUSABLE_RE)]),
+    ]
   }
 
   /** 当前焦点元素：优先 shadow 内部（聚焦在 shadow 内时 document.activeElement 会重定向为宿主） */
   private activeElement(): HTMLElement | null {
     const inner = this.shadow.activeElement
     if (inner instanceof HTMLElement) return inner
+    const portalInner = this.portalSession?.host.shadowRoot?.activeElement
+    if (portalInner instanceof HTMLElement) return portalInner
     const outer = document.activeElement
     return outer instanceof HTMLElement ? outer : null
   }
@@ -301,20 +310,30 @@ export class OASCurtain extends OASElement {
     if (this.portalSession) {
       if (this.portalSession.host.shadowRoot?.contains(this.curtainEl)) {
         this.portalSession.forwardVars()
+        // open 期间宿主侧新增的插槽内容补桥接（幂等：已桥接节点原地不动）
+        this.portalSession.bridgeSlots()
         return
       }
       this.portalSession.destroy()
       this.portalSession = null
     }
-    this.portalSession = mountOverlayPortal({
+    const session = mountOverlayPortal({
       component: 'curtain',
       style: STYLE,
       panel: this.curtainEl,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 2)',
-      mirrorHostAttrs: ['dir'],
+      // open/hidden 镜像：STYLE 的 `:host(:not([open]))` / `:host([hidden])` 在 portal shadow
+      // 以宿主 div 为 :host——无镜像则宿主被 display:none，帷幕整体不可见
+      mirrorHostAttrs: ['dir', 'open', 'hidden'],
+      // 默认 slot 桥接：面板搬移后 slot 投影宿主 light 内容（不桥接则帷幕内容黑洞）
+      slotSelector: ':scope > *',
       inheritContext: true,
     })
+    if (!session) return
+    this.portalSession = session
+    // keydown 通道扩 portal 宿主：shadow 内监听在面板搬移后收不到 Esc/Tab（trap 失效）
+    session.host.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent))
   }
 
   /** 面板内后代查询（双位置） */
@@ -336,6 +355,8 @@ export class OASCurtain extends OASElement {
     if (this.closeEl) this.closeEl.setAttribute('aria-label', this.t('curtain.close'))
 
     const open = this.hasAttribute('open')
+    // 会话同步先行：聚焦动作必须在面板落位之后（跨 shadow 搬移会丢焦点）
+    this.syncPortalSession()
     if (open && !this.wasOpen) {
       const active = document.activeElement
       this.returnFocus = active instanceof HTMLElement && active !== this ? active : null
@@ -345,7 +366,6 @@ export class OASCurtain extends OASElement {
       this.returnFocus = null
       if (target && target.isConnected) target.focus()
     }
-    this.syncPortalSession()
     this.wasOpen = open
   }
 }
