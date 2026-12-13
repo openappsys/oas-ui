@@ -107,10 +107,7 @@ test('select searchable（filter demo）：portal 态展开即可键入过滤 + 
   await expect(page.locator(SELECT)).not.toHaveAttribute('aria-expanded', 'true')
 })
 
-// FIXME(下批接续)：本用例在 portal 宿主内查不到 search-input（宿主未挂或挂载时序）——
-// 疑点：size 属性经 config-provider injectValue 读取（L~2044），data-size 镜像由 update 写入，
-// 需先在真浏览器确认 size=small + portal 下 host data-size 与 portal 宿主镜像是否就位。
-test.fixme('select size=small：宿主状态镜像使 portal 面板字号跟随（I-2 回归）', async ({ page }) => {
+test('select size=small：宿主状态镜像使 portal 面板字号跟随（I-2 回归）', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   await up(page, SELECT)
@@ -121,9 +118,10 @@ test.fixme('select size=small：宿主状态镜像使 portal 面板字号跟随�
   }, SELECT)
   await page.click(SELECT)
   await page.waitForSelector('.oas-portal-select [part="search-input"]', { state: 'attached' })
-  const fontSize = await page.evaluate(
-    () => getComputedStyle(document.querySelector<HTMLElement>('.oas-portal-select [part="search-input"]')!).fontSize,
-  )
+  const fontSize = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-select')!
+    return getComputedStyle(host.shadowRoot!.querySelector('[part="search-input"]')!).fontSize
+  })
   // small 档搜索框字号（13px）——镜像失效时会退回 14px 基础档
   expect(fontSize, 'small 档字号镜像生效').toBe('13px')
 })
