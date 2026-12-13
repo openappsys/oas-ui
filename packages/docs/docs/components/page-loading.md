@@ -114,6 +114,7 @@ onMounted(() => {
 | --- | --- | --- | --- |
 | `mode` | 形态：`spinner`（默认转菊花）/ `skeleton`（骨架行）/ `progress`（进度条）；非法值回落 spinner | `string` | — |
 | `open` | 受控显隐（在场=显示全屏遮罩）；宿主直接移除属性静默，不派发事件 | — | — |
+| `portal` | 整页加载挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | — | — |
 | `rows` | 骨架行数（仅 skeleton 形态）：正整数，缺省 4，钳制在 1–12 | `string` | — |
 | `text` | 加载文案覆盖；缺省走 i18n `loading.loading` | `string` | — |
 | `value` | 进度百分比（仅 progress 形态）：0–100，越界钳制、非法回落 0 | `string` | — |

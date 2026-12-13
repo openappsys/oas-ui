@@ -4,6 +4,13 @@
   "attrs": [
     {
       "name": "open",
+      "type": "boolean",
+      "observed": true
+    },
+    {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
       "observed": true
     },
     {

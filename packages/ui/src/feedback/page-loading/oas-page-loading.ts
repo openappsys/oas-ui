@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { loadingPath } from '@oas-ui/icons/icons/loading'
 import { devWarn } from '../../shared/dev-warn.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * oas-page-loading —— 整页加载态（全屏遮罩 + 三种形态）。
@@ -166,10 +167,12 @@ const warnedRows = new Set<string>()
 
 export class OASPageLoading extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'mode', 'text', 'value', 'rows']
+    return ['open', 'portal', 'mode', 'text', 'value', 'rows']
   }
 
   private panelEl: HTMLElement | null = null
+  /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private labelEl: HTMLElement | null = null
   private skeletonEl: HTMLElement | null = null
   private trackEl: HTMLElement | null = null
@@ -274,6 +277,39 @@ export class OASPageLoading extends OASElement {
     }
   }
 
+  /** portal 开关：缺省开启；`portal="off"` 回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（open → 面板移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.panelEl) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.panelEl)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'page-loading',
+      style: STYLE,
+      panel: this.panelEl,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1050))',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+  }
+
   protected override update(): void {
     const mode = this.resolveMode()
     this.setAttribute('data-mode', mode)
@@ -293,5 +329,7 @@ export class OASPageLoading extends OASElement {
       if (this.percentEl) this.percentEl.textContent = pct
       if (this.trackEl) this.trackEl.setAttribute('aria-valuenow', String(value))
     }
+
+    this.syncPortalSession()
   }
 }

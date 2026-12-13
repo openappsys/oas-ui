@@ -3429,7 +3429,8 @@
       "mode": "Presentation: `spinner` (default) / `skeleton` / `progress`; invalid falls back to spinner",
       "text": "Copy override; defaults to i18n `loading.loading`",
       "value": "Progress percentage (progress mode only): 0–100, clamped; invalid falls back to 0",
-      "rows": "Skeleton row count (skeleton mode only): positive integer, default 4, clamped to 1–12"
+      "rows": "Skeleton row count (skeleton mode only): positive integer, default 4, clamped to 1–12",
+      "portal": "Page loading panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-close": "Dispatched when closed via `close()`"
