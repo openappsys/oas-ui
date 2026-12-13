@@ -155,6 +155,12 @@ test('checkbox-group max 达上限：未选项拦截 + oas-exceed-limit + demo �
       exceedDetail: (window as any).__exceeds[0],
       cChecked: (c.shadowRoot!.querySelector('input') as HTMLInputElement).checked,
       cBlocked: c.hasAttribute('data-limit-blocked'),
+      // 达限锁定项的读屏语义：内层 input 带 aria-disabled，且仍可聚焦（非原生 disabled）
+      cAria: (c.shadowRoot!.querySelector('input') as HTMLInputElement).getAttribute('aria-disabled'),
+      cNativeDisabled: (c.shadowRoot!.querySelector('input') as HTMLInputElement).disabled,
+      aAria: (
+        group.querySelector('oas-checkbox[value="a"]')!.shadowRoot!.querySelector('input') as HTMLInputElement
+      ).getAttribute('aria-disabled'),
       groupValue: JSON.parse(group.getAttribute('value') ?? '[]'),
       hint: document.getElementById('cbg-limit-out')!.textContent,
     }
@@ -162,6 +168,9 @@ test('checkbox-group max 达上限：未选项拦截 + oas-exceed-limit + demo �
   expect(r.exceedDetail).toEqual({ value: 'c', max: 2 })
   expect(r.cChecked, '越界项不得被选中').toBe(false)
   expect(r.cBlocked, '越界项应置灰标记 data-limit-blocked').toBe(true)
+  expect(r.cAria, '锁定项必须向读屏标 aria-disabled（视觉置灰 ≠ AT 可感知）').toBe('true')
+  expect(r.cNativeDisabled, '锁定不是原生 disabled（仍可聚焦）').toBe(false)
+  expect(r.aAria, '已选项不受限、不残留 aria-disabled').toBeNull()
   expect(r.groupValue).toEqual(['a', 'b'])
   expect(r.hint, 'demo 提示区应显示上限文案（用户可见反馈）').toContain('已达上限 2')
   // 已选项 b 可取消 → c 解锁
@@ -178,12 +187,15 @@ test('checkbox-group max 达上限：未选项拦截 + oas-exceed-limit + demo �
   r = await page.evaluate(() => {
     const group = document.getElementById('cbg-max')!
     const b = group.querySelector('oas-checkbox[value="b"]')!
+    const c = group.querySelector('oas-checkbox[value="c"]')!
     return {
       bChecked: (b.shadowRoot!.querySelector('input') as HTMLInputElement).checked,
+      cAria: (c.shadowRoot!.querySelector('input') as HTMLInputElement).getAttribute('aria-disabled'),
       groupValue: JSON.parse(group.getAttribute('value') ?? '[]'),
     }
   })
   expect(r.bChecked, '达上限后已选项仍可取消').toBe(false)
+  expect(r.cAria, '解锁后 aria-disabled 必须移除（不残留 "false"）').toBeNull()
   expect(r.groupValue).toEqual(['a'])
 })
 

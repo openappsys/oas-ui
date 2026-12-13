@@ -1069,3 +1069,61 @@ test('tree 展开态持久化 demo：oas-expand 落存储、刷新后 expanded �
     )
     .toBe(true)
 })
+
+// —— 视觉禁用必须同步辅助技术：禁用节点的 treeitem 带 aria-disabled，启用节点无残留 ——
+test('tree 禁用节点：treeitem 带 aria-disabled、启用节点为 null、整树 disabled 逐行传导', async ({ page }) => {
+  await page.goto('/components/tree.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => !!customElements.get('oas-tree'))
+  const r = await page.evaluate(() => {
+    const el = document.createElement('oas-tree') as HTMLElement & {
+      data: Array<Record<string, unknown>>
+    }
+    el.setAttribute('expanded', '["p"]')
+    el.setAttribute(
+      'data',
+      JSON.stringify([
+        {
+          key: 'p',
+          label: '父',
+          children: [
+            { key: 'ok', label: '可用' },
+            { key: 'dis', label: '禁用', disabled: true },
+          ],
+        },
+      ]),
+    )
+    document.body.appendChild(el)
+    // data-key → aria-disabled（null = 属性不在场）
+    const read = (): Record<string, string | null> =>
+      Object.fromEntries(
+        [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="row"]')].map((row) => [
+          row.getAttribute('data-key') ?? '',
+          row.getAttribute('aria-disabled'),
+        ]),
+      )
+    const initial = read()
+    el.setAttribute('disabled', '')
+    const wholeDisabled = read()
+    el.removeAttribute('disabled')
+    const restored = read()
+    el.data = [
+      {
+        key: 'p',
+        label: '父',
+        children: [
+          { key: 'ok', label: '可用' },
+          { key: 'dis', label: '禁用', disabled: false },
+        ],
+      },
+    ]
+    const unlocked = read()
+    el.remove()
+    return { initial, wholeDisabled, restored, unlocked }
+  })
+  expect(r.initial.dis, '禁用节点标 aria-disabled').toBe('true')
+  expect(r.initial.ok, '启用节点不得残留 aria-disabled').toBeNull()
+  expect(r.initial.p, '启用父节点不得残留 aria-disabled').toBeNull()
+  expect(Object.values(r.wholeDisabled), '整树 disabled 传导到每一行').toEqual(['true', 'true', 'true'])
+  expect(r.restored, '解除整树 disabled 后回到节点级口径').toEqual(r.initial)
+  expect(r.unlocked.dis, '节点解禁后移除属性').toBeNull()
+})
