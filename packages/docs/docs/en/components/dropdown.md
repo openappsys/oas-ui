@@ -533,6 +533,7 @@ onMounted(() => {
 | `offset` | Gap in px between popover and trigger (default 8) | — | — |
 | `open` | Controlled display (boolean attribute; expands when present) | `boolean` | — |
 | `placement` | Popup placement | `string` | `bottom` |
+| `portal` | Menu panel mounting: default `on` — the menu is portaled with its anchor shell to a body-level host when opened (escapes fixed containing-block capture by transform / filter / backdrop-filter / contain ancestors); `off` keeps it in place (host shadow). CSS variables and theme are forwarded by the facility | `string` | `on` |
 | `reserve-width` | Reserve the widest option width on the trigger (opt-in): measures the max text width of all menu item labels and writes it to the trigger min-width so switching values never jitters; re-measured automatically when items/children change; removing the attribute restores the trigger width | `boolean` | — |
 | `size` | Forwarded to the trigger oas-button size tiers (aliases normalized, invalid falls back to medium) | `string` | — |
 | `split` | Split button mode (boolean attribute): main button + arrow button; arrow opens the menu, main button fires oas-action | `boolean` | — |

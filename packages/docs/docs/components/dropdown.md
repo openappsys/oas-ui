@@ -532,6 +532,7 @@ onMounted(() => {
 | `offset` | 浮层与触发器的间距像素（默认 8） | — | — |
 | `open` | 受控显示（布尔属性，存在即展开） | `boolean` | — |
 | `placement` | 浮层位置 | `string` | `bottom` |
+| `portal` | 菜单面板挂载：默认 `on`——打开时菜单随锚点壳 portal 到 body 级宿主（规避 transform / filter / backdrop-filter / contain 祖先的 fixed 包含块捕获）；`off` 回退原位（宿主 shadow 内）。变量/主题经设施转发 | `string` | `on` |
 | `reserve-width` | 触发器预留最宽选项宽（opt-in）：量测全部菜单项 label 的最大文本宽写入触发器 min-width，切换选中值时触发器尺寸不抖动；items/子元素变化自动重测；移除属性恢复触发器原宽度 | `boolean` | — |
 | `size` | 透传触发器 oas-button 尺寸五档（别名归一，非法回落 medium） | `string` | — |
 | `split` | 拆分下拉按钮（布尔属性）：主按钮 + 箭头按钮，点箭头开菜单、主按钮派发 oas-action | `boolean` | — |
