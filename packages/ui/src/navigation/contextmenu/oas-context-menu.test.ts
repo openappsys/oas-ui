@@ -8,6 +8,7 @@ const ITEMS = JSON.stringify([
 
 function mount(): OASContextMenu {
   const el = new OASContextMenu()
+  el.setAttribute('portal', 'off')
   el.setAttribute('items', ITEMS)
   el.innerHTML = `<div style="width:200px;height:100px">右键区域</div>`
   document.body.appendChild(el)
@@ -16,12 +17,17 @@ function mount(): OASContextMenu {
 
 /** 内层 oas-menu 的影子根 */
 function innerMenuRoot(el: OASContextMenu): ShadowRoot {
-  const menu = el.shadowRoot!.querySelector('oas-menu')!
-  return menu.shadowRoot!
+  const menu =
+    (el.shadowRoot!.querySelector('oas-menu') as HTMLElement | null) ??
+    (document.querySelector('.oas-portal-contextmenu')?.shadowRoot?.querySelector('oas-menu') as HTMLElement | null)
+  return menu!.shadowRoot!
 }
 
 function anchor(el: OASContextMenu): HTMLElement {
-  return el.shadowRoot!.querySelector('.menu-anchor')!
+  return (
+    (el.shadowRoot!.querySelector('.menu-anchor') as HTMLElement | null) ??
+    (document.querySelector('.oas-portal-contextmenu')?.shadowRoot!.querySelector('.menu-anchor') as HTMLElement)
+  )
 }
 
 /** 构造带 touches 的 touch 事件（happy-dom 不完整支持 Touch，挂数组兜底） */
@@ -77,7 +83,11 @@ describe('OASContextMenu', () => {
     const el = mount()
     el.querySelector('div')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
     await Promise.resolve()
-    const menu = el.shadowRoot!.querySelector('oas-menu') as HTMLElement & { shadowRoot: ShadowRoot }
+    const menu =
+      (el.shadowRoot!.querySelector('oas-menu') as (HTMLElement & { shadowRoot: ShadowRoot }) | null) ??
+      (document.querySelector('.oas-portal-contextmenu')?.shadowRoot?.querySelector('oas-menu') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null)!
     const list = menu.shadowRoot.activeElement as HTMLElement | null
     expect(list!.getAttribute('role'), '打开后焦点应落入内层菜单').toBe('menu')
     list!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
@@ -227,6 +237,7 @@ describe('OASContextMenu', () => {
 
     it('初始 open 不派发 oas-open-change（仅变化时）', () => {
       const el = new OASContextMenu()
+      el.setAttribute('portal', 'off')
       el.setAttribute('open', '')
       el.setAttribute('items', ITEMS)
       document.body.appendChild(el)
@@ -484,6 +495,7 @@ describe('oas-context-menu kind=checkbox 勾选项链路（value 下传/写回/�
   ])
   function mountKind(value?: string): OASContextMenu {
     const el = new OASContextMenu()
+    el.setAttribute('portal', 'off')
     el.setAttribute('items', KIND_ITEMS)
     if (value) el.setAttribute('value', value)
     el.innerHTML = '<div style="width:200px;height:100px">右键区域</div>'
