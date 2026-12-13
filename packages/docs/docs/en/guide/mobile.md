@@ -102,7 +102,34 @@ The `var()` form keeps the host override channel regardless of the dvh branch: o
 
 ### When JS is still required
 
-`dvh` tracks the **browser toolbar**, not the software keyboard — `dvh` does not change when the keyboard opens. Keeping focused inputs visible and moving bottom bars out of the way still needs the `visualViewport` `resize` event (overlay collision bounds already use it; bottom-bar avoidance is a later capability).
+`dvh` tracks the **browser toolbar**, not the software keyboard — `dvh` does not change when the keyboard opens. The visible height the keyboard leaves behind can only be read from `visualViewport`, and OAS-UI funnels it into one module, `shared/soft-keyboard`, so components and host recipes share the same two-platform semantics:
+
+| Primitive | Semantics |
+| --- | --- |
+| `getKeyboardInset(win?)` | Keyboard inset (px) = `innerHeight - visualViewport.height`. **iOS (offset type)**: the keyboard leaves the layout viewport untouched, so the inset is the keyboard height. **Android (resize type)**: the layout viewport shrinks with the keyboard and the inset is 0 — the layout already made room, and lifting content again would double the offset |
+| `isSoftKeyboardVisible(win?, { minInset })` | An inset ≥ 120px (default) counts as a visible keyboard. Address-bar / toolbar collapse is about 60-100px and never triggers it; the threshold is configurable |
+| `subscribeSoftKeyboard(onChange, win?)` | Subscribes to `visualViewport` `resize` + `scroll` (opening the keyboard also pushes the visual viewport, so `resize` alone misses paths); no callback when the inset is unchanged; one immediate callback with the current value on subscribe; returns a cleanup function, and a no-op cleanup when `visualViewport` is missing (SSR / desktop) |
+
+Component-side default wiring: `oas-bottom-sheet` **follows the keyboard while open** — when the keyboard is visible the panel `max-height` tightens to `min(existing cap, visible height - 8px safe margin on both edges)` and restores on collapse; a text input inside the panel (slot content and inputs nested in custom elements included) is scrolled into the visible panel area via `scrollIntoView({ block: 'nearest' })` when focused. Use `keyboard-aware="off"` to opt out (on by default; invalid values fall back to on).
+
+Moving bottom bars (`oas-submit-bar` and friends) are a **host recipe**: how the bar is pinned is the host layout's decision, so the component never moves it — the recipe adds one subscription (use `transform` rather than `margin` so document flow is untouched, and clear it when the keyboard collapses):
+
+```ts
+import { subscribeSoftKeyboard } from '@oas-ui/ui/shared/soft-keyboard'
+
+const bar = document.querySelector<HTMLElement>('.checkout-bar')
+if (bar) {
+  // Lift the bottom bar onto the keyboard when it opens; reset on collapse. The second
+  // argument is already resolved against the 120px threshold.
+  const release = subscribeSoftKeyboard((inset, visible) => {
+    bar.style.transform = visible ? `translateY(-${inset}px)` : ''
+  })
+  // Detach the listener when the page unloads (or the component is destroyed)
+  window.addEventListener('pagehide', () => release(), { once: true })
+}
+```
+
+Do not write your own `visualViewport` listener in mobile pages: whenever you need to know whether the keyboard is visible or how far it pushed content, go through this module — it owns the two-platform semantics, deduplication and cleanup.
 
 ## Gesture parameter layer (shared/gesture)
 

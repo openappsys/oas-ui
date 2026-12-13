@@ -63,6 +63,7 @@ i18n 死键**不在此重复建设**：`packages/i18n/src/slices/completeness.te
 - [ ] **响应式选型口径**：组件内部适配（面板堆叠 / 紧凑密度 / 内嵌图文排布）是否该走容器查询 `@container`（按宿主容器宽度，而不是视口断点）？——凡「组件可被嵌入任意布局」的形态差异一律走容器查询：容器型挂**定宽容器节点**（block / 显式宽度，不挂 shrink-to-fit 内容节点，否则内容被 size containment 压塌）、必须 `container-name` 且查询带名（防多层嵌套误命中最近祖先）；视口断点只保留给页面骨架与用户偏好（暗色 / 打印 / reduced-motion）。命名容器与 `@container` 同名成对由 `style-conventions.test.ts` 守卫
 - [ ] **移动交互触觉接线**：移动形态的离散落定事件（按键真正产生输入 / 手势开合落定 / 下拉越过阈值触发刷新）是否该接 `shared/haptics`？属性统一 `haptics`（`auto` / `on` / `off`，见 ui-spec §2.2），只绑落定结果、不绑 `pointermove` 过程（连续震动是干扰），同一手势只震一次；视觉/读屏信息不得依赖触觉
 - [ ] **移动手势参数层**：接管 pointer 拖拽的组件（横滑 / 下拉 / 拖拽关断）一律走 `shared/gesture`——会话生命周期、方向锁（8px 门槛、45° 判纵向）、速度采样（dt 下限 8ms）与落定判定（flick 0.5px/ms 优先）单源实现，不得自写 `pointerdown/move/up` 会话与速度窗口；取消语义由组件自定（回弹 / 视同松手），手势须有键盘、按钮或程序化属性通道作为可见替代路径
+- [ ] **移动软键盘适配**：涉及输入聚焦或吸底（表单抽屉、吸底操作栏、键盘避让）时优先 `shared/soft-keyboard`（`getKeyboardInset` / `isSoftKeyboardVisible` / `subscribeSoftKeyboard`），**不自写 `visualViewport` 监听**——双平台口径（iOS 内插=键盘高、Android 内插=0 布局已让位）与去重由模块单点决定；阈值默认 120px（工具栏伸缩 ~60-100px 不误判）。订阅必须在关闭 / 断开 / opt-out 时清理；吸底栏让位属宿主配方（`transform` 抬升，不改 margin），组件只提供通道与默认跟随
 - [ ] **视口高度单位**：全屏承载 / 最大高度是否带 vh 回退接入 `dvh`？两种形态不可混用——**字面量**用相邻双声明（`vh` 在前）；**`var()` 自定义属性通道**必须把 dvh 写进 `@supports (height: 100dvh)` 块、基础规则只留 vh（var() 替换后值非法是 computed-value 阶段失效，不会回退上一条声明）。`style-conventions.test.ts` 对两种形态分别守卫（字面量要求相邻同值 dvh；var() 形式要求 `@supports` 块内同属性同变量的 dvh），例外逐文件登记理由
 - [ ] axe 扫描 + 键盘流回归
 - [ ] demo 进文档站

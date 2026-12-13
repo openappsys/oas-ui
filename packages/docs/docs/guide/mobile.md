@@ -102,7 +102,33 @@ isHapticsEnabled() // false
 
 ### 何时仍然需要 JS
 
-`dvh` 跟随的是**浏览器工具栏**，不是软键盘——键盘弹出时 `dvh` 不变。输入聚焦可见性、底部操作栏让位仍要靠 `visualViewport` 的 `resize` 事件（浮层碰撞边界已按它计算；底栏让位属后续能力）。
+`dvh` 跟随的是**浏览器工具栏**，不是软键盘——键盘弹出时 `dvh` 不变。软键盘推起的可见高度只能从 `visualViewport` 读，OAS-UI 把它收敛到 `shared/soft-keyboard` 一个模块里，组件与宿主配方共用同一套双平台口径：
+
+| 原语 | 语义 |
+| --- | --- |
+| `getKeyboardInset(win?)` | 键盘内插（px）= `innerHeight - visualViewport.height`。**iOS（offset 型）** 键盘弹出不改布局视口，内插即键盘高度；**Android（resize 型）** 布局视口同步缩小、内插为 0——布局本身已让位，再顶一次反而是二次偏移 |
+| `isSoftKeyboardVisible(win?, { minInset })` | 内插 ≥ 120px（默认）判为键盘可见。地址栏 / 工具栏伸缩量级约 60-100px，不会被误判；阈值可配 |
+| `subscribeSoftKeyboard(onChange, win?)` | 订阅 `visualViewport` 的 `resize` + `scroll`（键盘弹出会同时推可视视口，只监听 `resize` 会漏路径）；内插不变不回调；订阅即回调一次当前值；返回清理函数，无 `visualViewport`（SSR / 桌面）返回空函数 |
+
+组件侧的默认接线：`oas-bottom-sheet` **展开期间默认跟随键盘**——键盘可见时面板 `max-height` 收紧到 `min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，收起即恢复；面板内文本输入获得焦点（含 slot 内容、嵌套自定义元素的输入）时按 `scrollIntoView({ block: 'nearest' })` 滚入面板可见区。要退回旧行为用 `keyboard-aware="off"`（缺省开启，非法值回落开启）。
+
+吸底栏（`oas-submit-bar` 等）的让位属**宿主配方**：栏位怎么钉是宿主布局决定的，组件不擅自改，配方接一行订阅即可（不改 `margin`，避免影响文档流；`transform` 在键盘收起时清空）：
+
+```ts
+import { subscribeSoftKeyboard } from '@oas-ui/ui/shared/soft-keyboard'
+
+const bar = document.querySelector<HTMLElement>('.checkout-bar')
+if (bar) {
+  // 键盘弹出时把吸底栏抬到键盘上沿；收起复位。第二个参数 visible 已按 120px 阈值判定
+  const release = subscribeSoftKeyboard((inset, visible) => {
+    bar.style.transform = visible ? `translateY(-${inset}px)` : ''
+  })
+  // 页面卸载（或组件销毁）时摘除监听
+  window.addEventListener('pagehide', () => release(), { once: true })
+}
+```
+
+移动端页面不自己写 `visualViewport` 监听：需要「键盘是否可见 / 推起多少」时一律走这个模块，双平台口径、去重与清理由它统一处理。
 
 ## 手势参数层（shared/gesture）
 

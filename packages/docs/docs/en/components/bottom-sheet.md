@@ -44,6 +44,17 @@ Mobile bottom sheet container: a bottom-risen panel with drag handle and backdro
   </div>
 </DemoBlock>
 
+## Keyboard awareness (keyboard-aware)
+
+<DemoBlock title="Keyboard awareness (keyboard-aware)">
+  <oas-space>
+    <oas-button id="bs-open-form">Form sheet (follows the keyboard)</oas-button>
+    <oas-button id="bs-open-form-optout">No keyboard awareness (keyboard-aware="off")</oas-button>
+  </oas-space>
+  <p>While open the sheet subscribes to the software keyboard by default (iOS inset / Android already-resized layout — see <a href="/en/guide/mobile">Mobile adaptation</a>): when the keyboard is visible the panel cap tightens to <code>min(existing cap, visible height - 8px safe margin on both edges)</code> and restores on collapse; a text input inside the panel (slot content and inputs nested in custom elements included) scrolls into the visible panel area when focused.</p>
+  <p>Desktop has no software keyboard, so only the focus and scroll behavior is observable here; check the real keyboard behavior in a mobile browser. Unusual layouts (for example a panel that hosts its own full-page scroller) can turn the whole thing off with <code>keyboard-aware="off"</code> — on by default, invalid values fall back to on.</p>
+</DemoBlock>
+
 <script setup>
 import { onMounted } from 'vue'
 onMounted(async () => {
@@ -75,6 +86,34 @@ onMounted(async () => {
   document.getElementById('bs-open')?.addEventListener('click', () => window.openBs('bs-basic'))
   document.getElementById('bs-open-capped')?.addEventListener('click', () => window.openBs('bs-capped', '50vh'))
   document.getElementById('bs-open-detents')?.addEventListener('click', () => window.openBs('bs-detents', null, 'half'))
+  // Form sheet: keyboard-aware by default; the opt-out variant demonstrates keyboard-aware="off"
+  // Token-based field styles (the docs site has no base style for bare inputs — without a border
+  // only the placeholder would be visible)
+  const fieldStyle =
+    'height:var(--oas-control-height-md);padding:0 var(--oas-space-3);border:1px solid var(--oas-color-border);' +
+    'border-radius:var(--oas-radius-sm);background:var(--oas-color-bg);color:var(--oas-color-text-primary);' +
+    'font:inherit;width:100%;box-sizing:border-box'
+  window.openBsForm = (id, keyboardAware) => {
+    let el = document.getElementById(id)
+    if (el) el.remove()
+    el = document.createElement('oas-bottom-sheet')
+    el.id = id
+    if (keyboardAware) el.setAttribute('keyboard-aware', keyboardAware)
+    el.innerHTML =
+      '<div style="padding:4px 0;display:grid;gap:12px">' +
+      '<p style="margin:0;font-weight:600">Edit shipping details</p>' +
+      `<label style="display:grid;gap:4px">Recipient<input style="${fieldStyle}" placeholder="Full name" /></label>` +
+      `<label style="display:grid;gap:4px">Phone<input style="${fieldStyle}" type="tel" placeholder="Phone number" /></label>` +
+      `<label style="display:grid;gap:4px">Note<input style="${fieldStyle}" placeholder="Optional" /></label>` +
+      '</div>'
+    el.addEventListener('oas-close', () => el.removeAttribute('open'))
+    el.setAttribute('open', '')
+    document.body.appendChild(el)
+  }
+  document.getElementById('bs-open-form')?.addEventListener('click', () => window.openBsForm('bs-form'))
+  document
+    .getElementById('bs-open-form-optout')
+    ?.addEventListener('click', () => window.openBsForm('bs-form-optout', 'off'))
 })
 </script>
 
@@ -87,6 +126,7 @@ onMounted(async () => {
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `detents` | Multi-detent mode (opt-in): when the value contains `half`, enables a half detent — dragging down to half the panel snaps and rests there (host mirrors `data-detent="half"`; full is `"full"`); dragging down again past the decision point requests a close, dragging up returns to full. The handle becomes a keyboard-operable detent switch (Enter / Space toggles full and half) and detent changes are announced through a visually hidden status region. Disabled by default (single full-open state, no new behavior); invalid values are ignored | `string` | — |
+| `keyboard-aware` | Software-keyboard awareness switch (three states): on by default, `off` (case-insensitive) disables it, invalid values fall back to on. When enabled and not passive, the open panel subscribes to the software keyboard — while the keyboard is visible the panel `max-height` tightens to `min(existing cap, visible height - 8px safe margin on both edges)` and restores on collapse; a text input inside the panel (slot content and inputs nested in custom elements included) scrolls into the visible panel area when focused. Disabled = no subscription, no behavior | `string` | `on` |
 | `max-height` | Panel max height, default 85vh; overflowing content scrolls inside the panel | `string` | — |
 | `open` | Controlled open state (single source of truth). Shows the bottom panel and backdrop when open; gestures (drag handle / backdrop click / Esc) only emit oas-close requests — the host removes open to actually close (the component never mutates the controlled value) | `boolean` | — |
 | `passive` | Passive passthrough mode — hides backdrop and drag handle, disables overlay positioning and gestures; renders a static structure placeholder only (for overlay components PC-form reuse; SSR/client structure strictly identical) | `boolean` | — |
