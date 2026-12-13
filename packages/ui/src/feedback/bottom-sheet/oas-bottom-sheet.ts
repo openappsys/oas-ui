@@ -4,6 +4,7 @@ import {
   createVelocitySampler,
   DEFAULT_FLICK_VELOCITY,
   finishGesture,
+  gestureMatches,
   type GestureSession,
   trackGesture,
 } from '../../shared/gesture.js'
@@ -35,6 +36,8 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
  * 下滑手势判定（`oas-close` reason=drag）：
  * - **速度优先**：快速下滑（速度 ≥ 0.5px/ms，`shared/gesture` 采样器）无视位移即请求关闭；
  *   快速上推回全开。速度窗口 dt 低于 8ms（合成事件同刻连发）回退位移判定。
+ * - **单指会话**：拖拽进行中忽略新的 pointerdown（重入守卫），move/up/cancel 一律按
+ *   `pointerId` 过滤——第二指不重置起点、不驱动偏移、也不终结拖拽，第一指松手才落定。
  * - **慢速位移**：未启用 detents 时滑过面板高度一半（无布局环境兜底 80px）即请求关闭；
  *   启用 detents 时吸附到最近档位（全开 / 半开 / 关闭）。
  *
@@ -42,10 +45,11 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
  * - `oas-close`：请求关闭（下滑手势判定通过 / 点 backdrop / Esc），detail `{ reason }`
  *   （reason: 'drag' | 'backdrop' | 'esc'）；宿主监听后移除 open 属性关闭
  *
- * a11y：启用 detents 时拖拽把手升级为「档位切换」控件（`role="button"` + `aria-expanded`
- * 全开为 true / 半开为 false，Enter / Space 切换全开与半开——手势的键盘等价路径）；
- * 档位变化经面板内 `role="status"` 纯视觉隐藏区播报（文案走 i18n）。未启用 detents 时
- * 把手维持 `aria-hidden` 装饰语义，零行为变化。
+ * a11y：启用 detents 且面板展开时拖拽把手升级为「档位切换」控件（`role="button"` +
+ * `aria-expanded` 全开为 true / 半开为 false，Enter / Space 切换全开与半开——手势的键盘
+ * 等价路径，同时排进 Tab 焦点陷阱序列的首位）；档位变化经面板内 `role="status"` 纯视觉
+ * 隐藏区播报（文案走 i18n）。未启用 detents 或面板关闭时，把手维持 `aria-hidden`
+ * 装饰语义（不可聚焦、不进陷阱序列），零行为变化。
  */
 
 /** 速度判定阈值（px/ms）：与 swipe-cell 对齐——快速下滑无视位移即请求关闭 */
@@ -388,13 +392,13 @@ export class OASBottomSheet extends OASElement {
     return active.getRootNode() === root
   }
 
-  /** 打开态聚焦：先试首个可聚焦控件；焦点未落面板则 rAF 兜底重试一次，仍失败聚焦面板容器（tabindex=-1） */
+  /** 打开态聚焦：先试首个可聚焦控件（不含档位把手：首焦点落面板内容）；焦点未落面板则 rAF 兜底重试一次，仍失败聚焦面板容器（tabindex=-1） */
   private focusInitial(): void {
     if (this.focusOwnedBySibling()) {
       this.cancelFocusRetry()
       return
     }
-    const first = this.getFocusables()[0]
+    const first = this.getFocusables(false)[0]
     if (first instanceof HTMLElement) first.focus()
     if (this.isFocusInPanel()) {
       this.cancelFocusRetry()
@@ -421,7 +425,7 @@ export class OASBottomSheet extends OASElement {
       // 排程期间焦点已被宿主组件兄弟控件持有（如 combobox 输入框）：让位，不抢
       if (this.focusOwnedBySibling()) return
       if (this.isFocusInPanel()) return
-      const first = this.getFocusables()[0]
+      const first = this.getFocusables(false)[0]
       if (first instanceof HTMLElement) first.focus()
       if (this.isFocusInPanel()) return
       this.sheet?.focus()
@@ -439,6 +443,9 @@ export class OASBottomSheet extends OASElement {
   private startDrag(e: PointerEvent): void {
     if (!this.hasAttr('open')) return
     if (e.button !== 0 && e.pointerType !== 'touch') return
+    // 重入守卫：拖拽进行中忽略新的 pointerdown——第二指落下不得重置起点/高度快照
+    // （否则第一指的后续 move 会以第二指起点计算偏移，面板跳变；同 swipe-cell 口径）
+    if (this.drag) return
     e.preventDefault()
     const height = this.panelHeight()
     const startOffset = this.detent === 'half' ? height / 2 : 0
@@ -448,14 +455,20 @@ export class OASBottomSheet extends OASElement {
     this.velocity.push(e.clientY, e.timeStamp)
     this.sheet?.classList.add('dragging')
     document.addEventListener('pointermove', this.onDragMove, { passive: false })
-    document.addEventListener('pointerup', this.endDragGesture, { once: true })
-    document.addEventListener('pointercancel', this.endDragGesture, { once: true })
+    // up/cancel 用**持久**监听（不带 once）：多指场景下第二指先松手时，once 监听会被
+    // 提前摘除——第一指仍在拖、监听已没，拖拽卡死在 dragging 态。过滤器负责忽略非本会话
+    // 的 up，真正的结束（第一指 up/cancel）才统一移除全部监听。
+    document.addEventListener('pointerup', this.endDragGesture)
+    document.addEventListener('pointercancel', this.endDragGesture)
   }
 
   private onDragMove = (e: PointerEvent): void => {
     const drag = this.drag
     if (!drag || !this.sheet) return
-    e.preventDefault()
+    // 多指过滤：只有发起会话的那根手指驱动偏移与速度（第二指的 move 一律忽略，
+    // preventDefault 也一并让位——不能替第二指吞掉默认行为）
+    if (!gestureMatches(drag.session, e)) return
+    if (e.cancelable) e.preventDefault()
     trackGesture(drag.session, e)
     // 只跟下滑（上推钳到 0，半开态上推可回到全开），下沿钳到面板高度
     const offset = Math.max(0, Math.min(drag.height, drag.startOffset + drag.session.dy))
@@ -464,13 +477,17 @@ export class OASBottomSheet extends OASElement {
     this.velocity.push(e.clientY, e.timeStamp)
   }
 
-  private endDragGesture = (e?: Event): void => {
+  private endDragGesture = (e: PointerEvent): void => {
     const drag = this.drag
     if (!drag) return
+    // 多指过滤：第二指的 up/cancel 不终结拖拽（第一指松手才落定）
+    if (!gestureMatches(drag.session, e)) return
     this.drag = null
-    finishGesture(drag.session, e?.type === 'pointercancel' ? 'cancel' : 'up')
+    finishGesture(drag.session, e.type === 'pointercancel' ? 'cancel' : 'up')
     this.sheet?.classList.remove('dragging')
     document.removeEventListener('pointermove', this.onDragMove)
+    document.removeEventListener('pointerup', this.endDragGesture)
+    document.removeEventListener('pointercancel', this.endDragGesture)
     this.settleDrag(drag)
   }
 
@@ -535,7 +552,7 @@ export class OASBottomSheet extends OASElement {
     if (changed) this.announceDetent()
   }
 
-  /** 档位状态镜像：`data-detent` 供 CSS/宿主消费；把手解锁为档位切换控件 */
+  /** 档位状态镜像：`data-detent` 供 CSS/宿主消费；面板展开时把手解锁为档位切换控件 */
   private syncDetentUi(): void {
     const enabled = this.detentsEnabled() && !this.hasAttr('passive')
     const open = this.hasAttr('open')
@@ -543,12 +560,15 @@ export class OASBottomSheet extends OASElement {
     else this.removeAttribute('data-detent')
     const handle = this.handle
     if (!handle) return
-    if (enabled) {
+    // 把手只在「detents 启用 + 面板展开」时是控件：关闭态面板不可交互（translated 出视口），
+    // 控件语义若留着，读屏会把隐藏面板里的档位按钮报出来、Tab 序列也会多一个不可达停靠点。
+    // 关闭态一律回落 aria-hidden 装饰语义。
+    if (enabled && open) {
       handle.removeAttribute('aria-hidden')
       handle.setAttribute('role', 'button')
       handle.setAttribute('tabindex', '0')
       handle.setAttribute('aria-label', this.t('bottomSheet.detentLabel'))
-      handle.setAttribute('aria-expanded', open && this.detent === 'full' ? 'true' : 'false')
+      handle.setAttribute('aria-expanded', this.detent === 'full' ? 'true' : 'false')
     } else {
       handle.setAttribute('aria-hidden', 'true')
       handle.removeAttribute('role')
@@ -587,6 +607,7 @@ export class OASBottomSheet extends OASElement {
     document.removeEventListener('pointermove', this.onDragMove)
     document.removeEventListener('pointerup', this.endDragGesture)
     document.removeEventListener('pointercancel', this.endDragGesture)
+    this.sheet?.classList.remove('dragging')
     this.drag = null
     this.dragOffset = 0
     this.velocity.reset()
@@ -594,23 +615,41 @@ export class OASBottomSheet extends OASElement {
 
   // ---- 焦点陷阱（Tab 圈内循环，参照 drawer 先例） ----
 
-  private getFocusables(): HTMLElement[] {
+  /**
+   * 可聚焦元素序列。
+   * @param includeHandle 是否把 shadow 内的档位把手并入（陷阱序列为首位——flat tree 顺序里
+   *   把手先于 slot 内容）。打开态初始聚焦传 `false`：首焦点仍落面板内容，档位把手是辅助
+   *   控件，不抢内容焦点；陷阱用 `true`，让 Tab 在「把手 ↔ slot 内容」之间闭环。
+   */
+  private getFocusables(includeHandle = true): HTMLElement[] {
     const sel =
       'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
     const out: HTMLElement[] = []
+    // 状态判定（不读 aria 属性）：update() 里 focusInitial 早于 syncDetentUi，属性可能滞后一帧
+    const handle = this.handle
+    if (includeHandle && handle && this.detentsEnabled() && this.hasAttr('open') && !this.hasAttr('passive')) {
+      out.push(handle)
+    }
     for (const el of this.querySelectorAll<HTMLElement>(sel)) out.push(el)
     return out
   }
 
+  /** 当前焦点元素（解开本组件 shadow 一层：焦点在把手时 document.activeElement retarget 到宿主） */
+  private activeElementDeep(): HTMLElement | null {
+    const root = this.getRootNode()
+    let active: Element | null = root instanceof ShadowRoot ? root.activeElement : document.activeElement
+    if (active === this) active = this.shadow?.activeElement ?? null
+    return active instanceof HTMLElement ? active : null
+  }
+
   private trapFocus(e: KeyboardEvent): void {
+    // 陷阱序列含 shadow 把手（detents 启用 + open）：末元素 Tab 回把手、把手 Shift+Tab 回末元素。
+    // 中间的「把手 → 首个 slot 控件」「首个 slot 控件 → 把手」由浏览器原生 flat-tree 顺序完成。
     const focusables = this.getFocusables()
     if (focusables.length === 0) return
     const first = focusables[0]!
     const last = focusables[focusables.length - 1]!
-    const active =
-      this.getRootNode() instanceof ShadowRoot
-        ? (this.getRootNode() as ShadowRoot).activeElement
-        : document.activeElement
+    const active = this.activeElementDeep()
     if (e.shiftKey && active === first) {
       e.preventDefault()
       last.focus()

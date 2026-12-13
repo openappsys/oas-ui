@@ -267,13 +267,13 @@ function stubSheetHeight(el: OASBottomSheet, height: number): void {
   sheet(el).getBoundingClientRect = () => ({ height, width: 375, top: 0, left: 0 }) as DOMRect
 }
 
-function pointerAt(type: string, y: number, timeStamp: number): PointerEvent {
+function pointerAt(type: string, y: number, timeStamp: number, pointerId = 1): PointerEvent {
   const ev = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
     composed: true,
     button: 0,
-    pointerId: 1,
+    pointerId,
     clientX: 100,
     clientY: y,
   })
@@ -302,8 +302,8 @@ describe('OASBottomSheet 下滑判定升级', () => {
     setLocale('zh-CN')
   })
 
-  function mountOpen(attrs: Record<string, string> = {}, height = 400): OASBottomSheet {
-    const el = mount({ open: '', ...attrs }, '<p>内容</p>')
+  function mountOpen(attrs: Record<string, string> = {}, height = 400, content = '<p>内容</p>'): OASBottomSheet {
+    const el = mount({ open: '', ...attrs }, content)
     stubSheetHeight(el, height)
     return el
   }
@@ -424,9 +424,11 @@ describe('OASBottomSheet 下滑判定升级', () => {
     expect(statusOf(el).textContent).toBe('面板已全展开')
   })
 
-  it('detents=half：把手键盘等价路径 Enter / Space 切换档位', () => {
+  it('detents=half：把手键盘等价路径 Enter / Space 切换档位，且不派发 oas-close', () => {
     const el = mountOpen({ detents: 'half' })
     const handle = handleOf(el)
+    const closes: unknown[] = []
+    el.addEventListener('oas-close', (e) => closes.push((e as CustomEvent).detail))
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     expect(el.getAttribute('data-detent')).toBe('half')
     expect(handle.getAttribute('aria-expanded')).toBe('false')
@@ -434,6 +436,8 @@ describe('OASBottomSheet 下滑判定升级', () => {
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
     expect(el.getAttribute('data-detent')).toBe('full')
     expect(handle.getAttribute('aria-expanded')).toBe('true')
+    // 键盘路径只切档位：档位切换不得被误判为关闭请求（宿主删掉 open 的破坏性事件）
+    expect(closes, 'Enter / Space 切换档位不派发 oas-close').toEqual([])
   })
 
   it('detents 非法值不启用档位（不写 data-detent、把手保持装饰语义）', () => {
@@ -441,6 +445,79 @@ describe('OASBottomSheet 下滑判定升级', () => {
     expect(el.hasAttribute('data-detent')).toBe(false)
     expect(handleOf(el).getAttribute('aria-hidden')).toBe('true')
     expect(handleOf(el).hasAttribute('role')).toBe(false)
+  })
+
+  it('多指：第二指 down 不重入、move 不驱动偏移、up 不终结拖拽（第一指松手才落定）', () => {
+    const el = mountOpen()
+    const handle = handleOf(el)
+    const closes: unknown[] = []
+    el.addEventListener('oas-close', (e) => closes.push((e as CustomEvent).detail))
+    // 第一指落下 → 拖到 60px
+    handle.dispatchEvent(pointerAt('pointerdown', 100, 0, 1))
+    // 第二指落下：重入守卫忽略（不得重置起点/高度快照）
+    handle.dispatchEvent(pointerAt('pointerdown', 50, 0, 2))
+    document.dispatchEvent(pointerAt('pointermove', 160, 1000, 1))
+    expect(sheet(el).style.transform, '第一指 move 按第一指起点跟手').toBe('translateY(60px)')
+    // 第二指 move：会话过滤忽略，偏移不变
+    document.dispatchEvent(pointerAt('pointermove', 300, 1000, 2))
+    expect(sheet(el).style.transform, '第二指 move 不得驱动面板').toBe('translateY(60px)')
+    // 第二指 up：不得终结拖拽（监听是持久注册 + 会话守卫，不再被 once 提前摘除）
+    document.dispatchEvent(pointerAt('pointerup', 300, 1000, 2))
+    expect(sheet(el).classList.contains('dragging'), '第二指松手后拖拽仍在进行').toBe(true)
+    expect(closes, '第二指 up 不落定、不派发关闭').toEqual([])
+    // 第一指继续 move：会话仍存活
+    document.dispatchEvent(pointerAt('pointermove', 200, 2000, 1))
+    expect(sheet(el).style.transform, '第一指可继续拖动').toBe('translateY(100px)')
+    // 第一指 up 才落定：慢速 + 不足半高 → 回弹全开、零事件
+    document.dispatchEvent(pointerAt('pointerup', 200, 2000, 1))
+    expect(sheet(el).style.transform, '第一指松手落定回弹').toBe('')
+    expect(closes).toEqual([])
+  })
+
+  it('detents 启用但面板关闭：把手回落装饰语义（关闭态不留控件语义）', () => {
+    const el = mountOpen({ detents: 'half' })
+    const handle = handleOf(el)
+    expect(handle.getAttribute('role'), '展开态是控件').toBe('button')
+    el.removeAttribute('open')
+    expect(handle.getAttribute('aria-hidden'), '关闭态恢复装饰语义').toBe('true')
+    expect(handle.hasAttribute('role')).toBe(false)
+    expect(handle.hasAttribute('tabindex')).toBe(false)
+    expect(handle.hasAttribute('aria-label')).toBe(false)
+    expect(handle.hasAttribute('aria-expanded')).toBe(false)
+    // 再打开：控件语义恢复（档位复位为全开）
+    el.setAttribute('open', '')
+    expect(handle.hasAttribute('aria-hidden')).toBe(false)
+    expect(handle.getAttribute('role')).toBe('button')
+    expect(handle.getAttribute('tabindex')).toBe('0')
+    expect(handle.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('焦点陷阱含 shadow 把手：detents 启用 + open 时排在序列首位（含初始聚焦仍落内容）', () => {
+    const el = mountOpen({ detents: 'half' }, 400, '<button id="b1">a</button><button id="b2">b</button>')
+    const handle = handleOf(el)
+    const b2 = el.querySelector('#b2') as HTMLElement
+    // 初始聚焦不抢内容焦点：仍是面板内首个 light 控件（把手只是辅助控件）
+    expect(document.activeElement, '打开态初始聚焦落面板内容').toBe(el.querySelector('#b1'))
+    expect(el.shadowRoot!.activeElement, '初始聚焦不落把手').not.toBe(handle)
+    // 末元素 Tab → 把手（陷阱序列首位）：不逃出面板
+    b2.focus()
+    b2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(el.shadowRoot!.activeElement, 'Tab 从末元素循环到 shadow 把手').toBe(handle)
+    // 把手 Shift+Tab → 末元素：不逃出面板
+    handle.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, composed: true, cancelable: true }),
+    )
+    expect(document.activeElement, 'Shift+Tab 从把手循环到末元素').toBe(b2)
+  })
+
+  it('detents 关闭：陷阱序列不含把手（Tab 仍在 light 控件间循环）', () => {
+    const el = mountOpen({}, 400, '<button id="b1">a</button><button id="b2">b</button>')
+    const handle = handleOf(el)
+    const b2 = el.querySelector('#b2') as HTMLElement
+    b2.focus()
+    b2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(document.activeElement, 'Tab 从末元素回到首个 light 控件').toBe(el.querySelector('#b1'))
+    expect(el.shadowRoot!.activeElement, '把手不可聚焦').not.toBe(handle)
   })
 
   it('detents 关闭态不写档位镜像；关闭时清除内联位移', () => {

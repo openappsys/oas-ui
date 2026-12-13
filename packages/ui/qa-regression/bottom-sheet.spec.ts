@@ -235,15 +235,15 @@ test('bottom-sheet max-height 限高：50vh 封顶写入手柄且面板不超限
 // 下滑判定升级（速度关断 + 多段档位）——移动仿真（isMobile 仅 Chromium 支持）
 // ---------------------------------------------------------------------------
 
-/** 在页面内创建指定档位配置的抽屉（固定内容高度，几何可预测） */
-async function mountSheet(page: Page, id: string, detents?: string): Promise<void> {
+/** 在页面内创建指定档位配置的抽屉（固定内容高度，几何可预测；content 可覆盖默认内容） */
+async function mountSheet(page: Page, id: string, detents?: string, content?: string): Promise<void> {
   await page.evaluate(
-    ({ id, detents }) => {
+    ({ id, detents, content }) => {
       document.getElementById(id)?.remove()
       const el = document.createElement('oas-bottom-sheet')
       el.id = id
       if (detents) el.setAttribute('detents', detents)
-      el.innerHTML = '<div style="height:240px;margin:0">内容</div>'
+      el.innerHTML = content ?? '<div style="height:240px;margin:0">内容</div>'
       el.addEventListener('oas-close', (e: Event) => {
         ;(window as any).__bsCloseDetail = (e as CustomEvent).detail
         el.removeAttribute('open')
@@ -251,7 +251,7 @@ async function mountSheet(page: Page, id: string, detents?: string): Promise<voi
       el.setAttribute('open', '')
       document.body.appendChild(el)
     },
-    { id, detents },
+    { id, detents, content },
   )
   await page.waitForFunction(
     (sid) => {
@@ -279,6 +279,7 @@ async function sheetSnapshot(page: Page, id: string) {
       role: handle.getAttribute('role'),
       expanded: handle.getAttribute('aria-expanded'),
       label: handle.getAttribute('aria-label'),
+      ariaHidden: handle.getAttribute('aria-hidden'),
       status: status.textContent,
     }
   }, id)
@@ -315,6 +316,24 @@ async function dragSheet(page: Page, id: string, points: Array<[number, number]>
     { id, points },
   )
 }
+
+// detents 启用但面板关闭：把手回落装饰语义（关闭态不进 Tab 序列、读屏不报可聚焦按钮）。
+// 修复前 syncDetentUi 只看 detents 启用，关闭态仍留 role/tabindex/aria-expanded。
+test('bottom-sheet detents 关闭态：把手无 role/tabindex、aria-hidden 恢复', async ({ page }) => {
+  await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-bottom-sheet')
+  await mountSheet(page, 'bs-closed-handle', 'half')
+  const open = await sheetSnapshot(page, 'bs-closed-handle')
+  expect(open.role, '展开态是档位控件').toBe('button')
+  expect(open.ariaHidden).toBeNull()
+  await page.evaluate(() => document.getElementById('bs-closed-handle')!.removeAttribute('open'))
+  await page.waitForFunction(() => !document.getElementById('bs-closed-handle')?.hasAttribute('open'))
+  const closed = await sheetSnapshot(page, 'bs-closed-handle')
+  expect(closed.ariaHidden, '关闭态恢复装饰语义').toBe('true')
+  expect(closed.role).toBeNull()
+  expect(closed.expanded).toBeNull()
+  expect(closed.label).toBeNull()
+})
 
 test.describe('下滑判定升级（移动仿真）', () => {
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
@@ -422,5 +441,95 @@ test.describe('下滑判定升级（移动仿真）', () => {
     snap = await sheetSnapshot(page, 'bs-aria')
     expect(snap.expanded, '半开 aria-expanded=false').toBe('false')
     expect(snap.status).toBe('面板已半展开')
+  })
+
+  // 多指干扰修复回归：第二指落下不得重入、move 不得驱动面板、up 不得终结拖拽；
+  // 监听是持久注册 + 会话守卫（once 会被第二指 up 提前摘除，第一指卡死）。
+  test('多指：第二指 down/move/up 不干扰进行中的拖拽（第一指落定）', async ({ page }) => {
+    await mountSheet(page, 'bs-multi')
+    const h = (await sheetSnapshot(page, 'bs-multi')).height
+    const mid = await page.evaluate((height) => {
+      const el = document.getElementById('bs-multi')!
+      const root = el.shadowRoot!
+      const sheetEl = root.querySelector('[part="sheet"]') as HTMLElement
+      const handle = root.querySelector('[part="handle"]') as HTMLElement
+      const pe = (type: string, y: number, pointerId: number, ts: number): PointerEvent => {
+        const ev = new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          button: 0,
+          pointerId,
+          clientX: 100,
+          clientY: y,
+        })
+        Object.defineProperty(ev, 'timeStamp', { value: ts })
+        return ev
+      }
+      const top = 400
+      handle.dispatchEvent(pe('pointerdown', top, 1, 0))
+      // 第二指落下：重入守卫忽略（不得重置起点）
+      handle.dispatchEvent(pe('pointerdown', top - 200, 2, 0))
+      document.dispatchEvent(pe('pointermove', top + height * 0.1, 1, 500))
+      const afterFirst = sheetEl.style.transform
+      document.dispatchEvent(pe('pointermove', top + height * 0.6, 2, 500))
+      const afterSecondMove = sheetEl.style.transform
+      document.dispatchEvent(pe('pointerup', top + height * 0.6, 2, 500))
+      const draggingAfterSecondUp = sheetEl.classList.contains('dragging')
+      document.dispatchEvent(pe('pointermove', top + height * 0.12, 1, 1000))
+      const afterSecondUpMove = sheetEl.style.transform
+      return { afterFirst, afterSecondMove, draggingAfterSecondUp, afterSecondUpMove }
+    }, h)
+    const px = (transform: string): number => parseFloat(/translateY\(([-\d.]+)px\)/.exec(transform)?.[1] ?? 'NaN')
+    expect(px(mid.afterFirst), '第一指 move 按第一指起点跟手').toBeCloseTo(h * 0.1, 0)
+    expect(mid.afterSecondMove, '第二指 move 不得驱动面板').toBe(mid.afterFirst)
+    expect(mid.draggingAfterSecondUp, '第二指松手不得终结拖拽').toBe(true)
+    expect(px(mid.afterSecondUpMove), '第一指可继续拖动').toBeCloseTo(h * 0.12, 0)
+    // 第一指松手：慢速且不足半高 → 回弹全开、零 oas-close
+    await page.evaluate(() => {
+      const ev = new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        button: 0,
+        pointerId: 1,
+        clientX: 100,
+        clientY: 400,
+      })
+      Object.defineProperty(ev, 'timeStamp', { value: 1000 })
+      document.dispatchEvent(ev)
+    })
+    const settled = await sheetSnapshot(page, 'bs-multi')
+    expect(settled.open).toBe(true)
+    expect(settled.transform, '回弹归位').toBe('')
+    expect(await page.evaluate(() => (window as any).__bsCloseDetail)).toBeNull()
+  })
+
+  // 焦点陷阱修复回归：detents 启用时 shadow 把手进陷阱序列首位（末元素 Tab 回把手、
+  // 把手 Shift+Tab 回末元素），不逃出面板；打开态初始聚焦仍落面板内容。
+  test('detents 启用：Tab 陷阱含 shadow 把手（不逃出面板）', async ({ page }) => {
+    await mountSheet(page, 'bs-trap', 'half', '<button id="trap-a">a</button><button id="trap-b">b</button>')
+    const initial = await page.evaluate(() => {
+      const el = document.getElementById('bs-trap') as HTMLElement
+      return {
+        doc: (document.activeElement as HTMLElement)?.id ?? null,
+        handleFocused: el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="handle"]'),
+      }
+    })
+    expect(initial.doc, '打开态初始聚焦落面板内容').toBe('trap-a')
+    expect(initial.handleFocused, '初始聚焦不抢把手').toBe(false)
+    await page.evaluate(() => (document.getElementById('trap-b') as HTMLElement).focus())
+    await page.keyboard.press('Tab')
+    const afterTab = await page.evaluate(() => {
+      const el = document.getElementById('bs-trap') as HTMLElement
+      return {
+        handleFocused: el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="handle"]'),
+        docId: (document.activeElement as HTMLElement)?.id ?? null,
+      }
+    })
+    expect(afterTab.handleFocused, 'Tab 从末元素循环到把手（不逃出面板）').toBe(true)
+    await page.keyboard.press('Shift+Tab')
+    const afterShiftTab = await page.evaluate(() => (document.activeElement as HTMLElement)?.id ?? null)
+    expect(afterShiftTab, 'Shift+Tab 从把手循环回末元素').toBe('trap-b')
   })
 })
