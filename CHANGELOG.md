@@ -1,4 +1,6 @@
-\n## [未发布]
+# Changelog
+
+## [未发布]
 
 - **fix(a11y)：tree 禁用节点与 checkbox 达限锁定项补 `aria-disabled`（读屏可感知禁用）**：走查发现两组件「视觉禁用但辅助技术无感」——tree 节点的 `data-disabled`（节点级 `disabled`、`field-names` 别名、整树 `disabled` 传导三条路径同一渲染入口）与 checkbox-group 数量达限锁定的 `data-limit-blocked` 此前都只走视觉通道；现给 treeitem 与内层原生 checkbox 同步 `aria-disabled="true"`，启用/解锁时移除、不置 `"false"`（与 menu 现有禁用语义同口径；锁定项仍可聚焦、点击回传 `oas-limit-blocked`，不改成原生 disabled），项自身 disabled 已由原生属性承载语义不重复挂；单测覆盖禁用标记/启用无残留/整树传导/动态切换，qa-regression 固化；windowed 虚拟行路径由单测覆盖，tree / checkbox 双语文档无障碍段与 ui-spec §2.3 同步登记
 - **feat(ui)：触觉反馈（haptics）跨组件能力**：新增 `shared/haptics`（Vibration API 封装）——档位 `tap` / `success` / `warning` / `error`；三态属性 `haptics`（`auto` 默认仅粗指针设备 / `on` 强制但只绕过设备门控 / `off` 关闭，非法值按 auto）；门控优先级「全局开关 → `prefers-reduced-motion: reduce` → 设备门控」，前两者任何属性都不能越过；SSR 与无 `navigator.vibrate`（iOS Safari / 桌面）静默降级，不抛错不改交互结果。试点接线：number-keyboard（按键真正产生输入/删除，长按连删只在首删）、swipe-cell（手势落定且开态真正变化）、pull-refresh（越过阈值触发刷新，`success` 档）。宿主经 `@oas-ui/ui/shared/haptics` 的 `setHapticsEnabled` 全站关闭（该入口进构建入口，避免全局开关被 tree-shake）；新增单测与真实浏览器 e2e（vibrate 调用记录 + off/on/reduced-motion 三态）；指南 `/guide/mobile` + 三组件文档 + ui-spec §2.2 登记 + CEM 同步
