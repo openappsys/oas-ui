@@ -903,6 +903,9 @@ export class OASMentions extends OASFormElement {
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
       mirrorHostAttrs: ['data-size', 'dir'],
+      // 命名 slot 桥接：面板的 header/footer 走宿主 light 命名子节点，面板搬移后投影
+      // 断裂——不桥接则面板头尾内容黑洞（textarea 前后缀不走 slot，不受影响）
+      slotSelector: ':scope > [slot]',
       inheritContext: true,
     })
   }

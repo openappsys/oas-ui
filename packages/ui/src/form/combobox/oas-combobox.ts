@@ -1257,8 +1257,9 @@ export class OASCombobox extends OASFormElement {
       panel: this.dropdown,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
-      // 宿主状态镜像（data-size 等规则前提）
-      mirrorHostAttrs: ['data-size', 'data-status'],
+      // 宿主状态镜像（data-size 等规则前提；data-mobile-sheet 供 `:host([data-mobile-sheet])
+      // .dropdown/.option` 面板规则在 portal shadow 内消费）
+      mirrorHostAttrs: ['data-size', 'data-status', 'data-mobile-sheet'],
       inheritContext: true,
     })
   }
