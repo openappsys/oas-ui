@@ -309,6 +309,10 @@ onMounted(() => {
 
 用 Tab 键在三个选项间移动：中间项会被跳过；用鼠标/触屏点击它仍可正常勾选。
 
+## 无障碍
+
+数量限制（`max` / `min`）达限锁定的选项带 `aria-disabled="true"`（内层原生 checkbox 上，读屏可感知暂不可切换）；锁定项仍可聚焦、点击回传 `oas-limit-blocked`，解除锁定后属性移除。
+
 ## API
 
 ### oas-checkbox

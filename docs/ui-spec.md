@@ -131,6 +131,8 @@ hover/active 为 `color-mix()` 派生值（随 primary 联动，light 掺黑压�
 | 状态                   | 要求                                                        |
 | ---------------------- | ----------------------------------------------------------- |
 | disabled               | 不可聚焦、不可点、`aria-disabled`、视觉降饱和（opacity .6） |
+
+`aria-disabled` 覆盖「视觉禁用但元素仍可聚焦」的路径：tree 禁用节点（节点级 `disabled`、字段别名、整树 `disabled` 传导）与 checkbox-group 数量达限锁定项均同步该属性，启用/解锁时移除（不置 `"false"`）。
 | loading                | 显示内置 spinner、禁止重复触发、替换/保留 aria 标签         |
 | hover                  | 有 hover 反馈（非 touch 端）                                |
 | active / focus-visible | focus-visible 必须有可见焦点环（`--oas-focus-ring`）        |

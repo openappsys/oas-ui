@@ -812,6 +812,10 @@ windowed 的本地能力边界：**本地 `filter` 与顶部全选（`check-all`
 | `--oas-tree-drop-line-thickness` | `2px` | 插入线粗细 |
 | `--oas-tree-drop-inner-bg` | primary 12% 混合底 | inner 落点背景 |
 
+## 无障碍
+
+禁用节点的 `treeitem` 带 `aria-disabled="true"`（节点级 `disabled`、字段别名与整树 `disabled` 传导三条路径一致），读屏可感知禁用；启用节点不残留该属性。
+
 ## API
 
 ### oas-tree

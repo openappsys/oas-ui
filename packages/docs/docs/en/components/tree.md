@@ -817,6 +817,10 @@ The insertion line and inner-drop highlight can be themed with CSS variables (th
 | `--oas-tree-drop-line-thickness` | `2px` | Insertion line thickness |
 | `--oas-tree-drop-inner-bg` | primary 12% mix | Background for an inner drop |
 
+## Accessibility
+
+Disabled nodes carry `aria-disabled="true"` on their `treeitem` (node-level `disabled`, field aliases and whole-tree `disabled` propagation all resolve to the same marker), so screen readers can perceive the disabled state; enabled nodes never keep the attribute.
+
 ## API
 
 ### oas-tree

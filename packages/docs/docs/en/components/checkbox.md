@@ -310,6 +310,10 @@ onMounted(() => {
 
 Move focus with the Tab key: the middle item is skipped; clicking it with a mouse or touch still toggles normally.
 
+## Accessibility
+
+Options locked by a count limit (`max` / `min`) carry `aria-disabled="true"` on the inner native checkbox, so screen readers perceive that they cannot be toggled right now; locked options stay focusable and report `oas-limit-blocked` on click, and the attribute is removed once the lock is lifted.
+
 ## API
 
 ### oas-checkbox
