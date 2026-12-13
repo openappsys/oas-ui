@@ -242,6 +242,8 @@ export class OASBottomSheet extends OASElement {
   }
 
   private sheet: HTMLElement | null = null
+  /** portal 搬运单元：backdrop + sheet 的公共包裹（两者一体移入 portal，防 backdrop 在捕获祖先下被包含块改写） */
+  private overlayRoot: HTMLElement | null = null
   /** portal 会话：默认开启——sheet+backdrop 移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
   private portalSession: OverlayPortalSession | null = null
   private backdrop: HTMLElement | null = null
@@ -289,16 +291,19 @@ export class OASBottomSheet extends OASElement {
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <div class="backdrop" part="backdrop" aria-hidden="true"></div>
-      <div class="sheet" part="sheet" role="dialog" aria-modal="true" tabindex="-1">
-        <div class="handle" part="handle" aria-hidden="true"></div>
-        <span class="status" part="status" role="status" aria-live="polite"></span>
-        <div class="content" part="content"><slot></slot></div>
+      <div class="overlay-root">
+        <div class="backdrop" part="backdrop" aria-hidden="true"></div>
+        <div class="sheet" part="sheet" role="dialog" aria-modal="true" tabindex="-1">
+          <div class="handle" part="handle" aria-hidden="true"></div>
+          <span class="status" part="status" role="status" aria-live="polite"></span>
+          <div class="content" part="content"><slot></slot></div>
+        </div>
       </div>
     `
   }
 
   private bind(): void {
+    this.overlayRoot = this.shadow.querySelector<HTMLElement>('.overlay-root')
     this.backdrop = this.shadow.querySelector<HTMLElement>('.backdrop')
     this.sheet = this.shadow.querySelector<HTMLElement>('.sheet')
     this.handle = this.shadow.querySelector<HTMLElement>('.handle')
@@ -357,6 +362,8 @@ export class OASBottomSheet extends OASElement {
       this.syncDetentUi()
       return
     }
+    // portal 会话同步先行：面板落位后才做聚焦/手势定位（跨 shadow 搬移会丢焦点）
+    this.syncPortalSession()
     // 键盘订阅要在上限同步之前定态：关闭时退订会把内插清零，否则本节会按上一帧的键盘态收紧上限
     this.syncKeyboardAware()
     this.syncMaxHeight()
@@ -709,24 +716,36 @@ export class OASBottomSheet extends OASElement {
       this.portalSession = null
       return
     }
-    if (!this.sheet) return
+    const moved = this.overlayRoot ?? this.sheet
+    if (!moved) return
     if (this.portalSession) {
-      if (this.portalSession.host.shadowRoot?.contains(this.sheet)) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
         this.portalSession.forwardVars()
         return
       }
       this.portalSession.destroy()
       this.portalSession = null
     }
-    this.portalSession = mountOverlayPortal({
+    const session = mountOverlayPortal({
       component: 'bottom-sheet',
       style: STYLE,
-      panel: this.sheet,
+      panel: moved,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
-      mirrorHostAttrs: ['data-detent', 'dir'],
+      // open/hidden 镜像：STYLE 的 `:host([open]) .sheet` / `:host([hidden])` 规则在 portal
+      // shadow 以宿主 div 为 :host——无镜像则抽屉显隐失明（passive 态不 portal，其宿主规则
+      // 无需镜像）
+      mirrorHostAttrs: ['data-detent', 'dir', 'open', 'hidden'],
+      // 默认 slot 桥接：面板搬移后 slot 投影宿主 light 内容（不桥接则内容黑洞）
+      slotSelector: ':scope > *',
       inheritContext: true,
     })
+    if (!session) return
+    this.portalSession = session
+    // keydown 通道扩 portal 宿主：组件元素上的监听在面板搬移后收不到键盘事件
+    session.host.addEventListener('keydown', this.onHostKeydown)
+    // focusin 同理扩 portal 宿主：软键盘感知的输入滚入依赖组件元素上的 focusin
+    session.host.addEventListener('focusin', this.onFocusIn)
   }
 
   /** 面板内后代查询（双位置） */
