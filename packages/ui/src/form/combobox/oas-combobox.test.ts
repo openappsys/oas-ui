@@ -41,12 +41,16 @@ function type(el: OASCombobox, text: string): void {
 
 /** 面板查询根（多实例安全）：portal 后面板在 body 级宿主 shadow，按 owner 引用匹配 */
 function panelRootOf(el: OASCombobox): ParentNode {
+  // 原位：面板在组件 shadow
   if (el.shadowRoot!.querySelector('.dropdown')) return el.shadowRoot!
-  const hosts = document.querySelectorAll<HTMLElement>('.oas-portal-combobox')
-  for (const h of hosts) {
-    if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el) {
-      return h.shadowRoot ?? el.shadowRoot!
-    }
+  // 自身 portal：面板在宿主 shadow；移动端形态：dropdown 挂进内嵌 bottom-sheet，
+  // bottom-sheet portal 后再桥接进其宿主 light DOM——两类宿主都扫
+  const sheet = el.shadowRoot!.querySelector('oas-bottom-sheet')
+  for (const h of document.querySelectorAll<HTMLElement>('.oas-portal-combobox, .oas-portal-bottom-sheet')) {
+    const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
+    if (owner !== el && owner !== sheet) continue
+    if (h.querySelector('.dropdown')) return h
+    if (h.shadowRoot?.querySelector('.dropdown')) return h.shadowRoot!
   }
   return el.shadowRoot!
 }

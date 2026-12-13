@@ -130,6 +130,8 @@ describe('form 组件文案 locale 切换（i18n 集成）', () => {
   it('auto-complete：无匹配空态随 locale 切换', () => {
     const el = document.createElement('oas-auto-complete')
     el.setAttribute('options', SELECT_OPTIONS)
+    // 遗留集成套件原位路径（portal 流由 e2e 覆盖）
+    el.setAttribute('portal', 'off')
     document.body.appendChild(el)
     const i = el.shadowRoot!.querySelector<HTMLInputElement>('input')!
     i.value = '不存在'

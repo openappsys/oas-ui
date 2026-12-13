@@ -20,12 +20,42 @@ function mount(attrs: Record<string, string> = {}): OASSku {
   return el
 }
 
+function panelRoots(el: OASSku): ParentNode[] {
+  const roots: ParentNode[] = [el.shadowRoot!]
+  // popup+portal 态：面板随承载件搬入 body 级宿主（owner 反向引用匹配本实例的 sheet）
+  const sheet = el.shadowRoot!.querySelector('oas-bottom-sheet')
+  if (sheet) {
+    for (const h of document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')) {
+      if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === sheet) {
+        roots.push(h)
+        if (h.shadowRoot) roots.push(h.shadowRoot)
+      }
+    }
+  }
+  return roots
+}
+
 function part(el: OASSku, name: string): HTMLElement | null {
-  return el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)
+  for (const r of panelRoots(el)) {
+    const hit = r.querySelector<HTMLElement>(`[part="${name}"]`)
+    if (hit) return hit
+  }
+  return null
 }
 
 function groups(el: OASSku): HTMLElement[] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="group"]')]
+  for (const r of panelRoots(el)) {
+    const hit = [...r.querySelectorAll<HTMLElement>('[part="group"]')]
+    if (hit.length > 0) return hit
+  }
+  return []
+}
+
+/** 深层活跃元素：组件 shadow 内优先，portal 态面板内容在宿主 light DOM（document 层直查） */
+function activeEl(el: OASSku): HTMLElement | null {
+  const inner = el.shadowRoot!.activeElement as HTMLElement | null
+  if (inner) return inner
+  return document.activeElement as HTMLElement | null
 }
 
 function optionInput(el: OASSku, groupIndex: number, value: string): HTMLInputElement {
@@ -354,7 +384,8 @@ describe('oas-sku', () => {
     const el = mount({ specs: SPECS, skus: SKUS, layout: 'popup' })
     el.openOverlay()
     // bottom-sheet 打开即聚焦面板首个可聚焦控件，焦点落在面板内部
-    const active = el.shadowRoot!.activeElement as HTMLElement | null
+    // （portal 态面板在宿主 light DOM，document.activeElement 直达控件）
+    const active = activeEl(el)
     expect(part(el, 'panel')!.contains(active), '焦点必须进入面板（Tab 循环以面板为范围）').toBe(true)
   })
 
@@ -423,7 +454,10 @@ describe('oas-sku', () => {
 
   /** 模拟真实浏览器滑出过渡收尾：TransitionEvent 形态（composed 冒泡 + propertyName） */
   function dispatchSlideEnd(sheet: Element): void {
-    const inner = (sheet as HTMLElement).shadowRoot!.querySelector('.sheet')!
+    // 双位置：portal 态面板在宿主 shadow 内，过渡事件也从那里派发
+    const root =
+      document.querySelector<HTMLElement>('.oas-portal-bottom-sheet')?.shadowRoot ?? (sheet as HTMLElement).shadowRoot!
+    const inner = (root.querySelector('.sheet') ?? root) as Element
     const ev = new Event('transitionend', { bubbles: true, composed: true })
     Object.defineProperty(ev, 'propertyName', { value: 'transform' })
     inner.dispatchEvent(ev)
@@ -465,7 +499,8 @@ describe('oas-sku', () => {
     expect(document.activeElement).toBe(trigger)
     el.openOverlay()
     const panel = part(el, 'panel')!
-    const inPanel = el.shadowRoot!.activeElement ?? document.activeElement
+    // portal 态面板在宿主 light DOM，焦点控件 document 层直达
+    const inPanel = activeEl(el)
     expect(panel.contains(inPanel), '前置：打开后焦点移入面板').toBe(true)
     // 关闭：焦点回带打开前的触发器（display:none 前移回，不滞留屏外抽屉）
     el.closeOverlay()
@@ -583,14 +618,19 @@ describe('oas-sku 形态切换收口', () => {
     el.openOverlay()
     const radio = optionInput(el, 0, '红')
     radio.focus()
-    expect(el.shadowRoot!.querySelector('oas-bottom-sheet')!.contains(radio)).toBe(true)
-    // shadow 内焦点在 document 层面表现为 host，这里直接按 shadowRoot.activeElement 断言
-    expect(el.shadowRoot!.activeElement, '聚焦已落在该单选上').toBe(radio)
+    // portal 态面板（连带 radio）在宿主 light DOM：sheet.contains 不再成立，按 portal 宿主判
+    const sheetEl = el.shadowRoot!.querySelector('oas-bottom-sheet')!
+    const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === sheetEl,
+    )
+    expect(portal != null ? portal.contains(radio) : sheetEl.contains(radio)).toBe(true)
+    // shadow 内焦点在 document 层面表现为 host；portal 态面板在宿主 light DOM，document.activeElement 直达
+    expect(activeEl(el), '聚焦已落在该单选上').toBe(radio)
 
     // 切到内嵌（显式 layout 与视口越界走同一搬移路径）
     el.setAttribute('layout', 'embedded')
     expect(part(el, 'panel-host')!.contains(radio), '面板搬回内嵌容器').toBe(true)
-    expect(el.shadowRoot!.activeElement, '搬移前聚焦的单选在搬移后仍是活跃元素（焦点不掉到 body/host）').toBe(radio)
+    expect(activeEl(el), '搬移前聚焦的单选在搬移后仍是活跃元素（焦点不掉到 body/host）').toBe(radio)
   })
 
   it('popup→embedded 切换时 open 悬空真值收口：open 回写 false 并派发 oas-open-change', () => {

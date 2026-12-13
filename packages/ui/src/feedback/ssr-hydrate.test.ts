@@ -231,10 +231,11 @@ describe('feedback 组件 DSD 真水合批次 2', () => {
     expect(ok).toBe(1)
     expect(modal.hasAttribute('visible')).toBe(false)
 
-    // oas-popconfirm：点击 light DOM 触发按钮 → open 切换
+    // oas-popconfirm：点击 light DOM 触发按钮 → open 切换（原位路径：水合套件 portal=off）
     const pcSnap = captureSnapshot(OASPopconfirm, (e) => e.setAttribute('title', '确认'))
     const pc = upgradeFromSnapshot(OASPopconfirm, pcSnap, (e) => {
       e.setAttribute('title', '确认')
+      e.setAttribute('portal', 'off')
       e.innerHTML = '<button>删除</button>'
     }).el
     ;(pc.querySelector('button') as HTMLElement).click()

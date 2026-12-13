@@ -3,6 +3,7 @@ import { stableHash36 } from '../../shared/stable-id.js'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { safeUrl } from '../../shared/safe-url.js'
+import { portalHostClass } from '../../shared/overlay-portal.js'
 import '../price/index.js'
 import '../../feedback/bottom-sheet/index.js'
 
@@ -429,6 +430,15 @@ export class OASSku extends OASElement {
   private minusEl: HTMLButtonElement | null = null
   private plusEl: HTMLButtonElement | null = null
   private sheetEl: HTMLElement | null = null
+  /** sheet 的 portal 宿主（bottom-sheet 默认 portal：面板/插槽内容在其 light DOM；原位态 null） */
+  private sheetPortalHost(): HTMLElement | null {
+    const sheet = this.sheetEl
+    if (!sheet) return null
+    for (const h of document.querySelectorAll<HTMLElement>(`.${portalHostClass('bottom-sheet')}`)) {
+      if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === sheet) return h
+    }
+    return null
+  }
   /** 当前生效形态（每次 update 重判，视口越界即时切换） */
   private layoutValue: SkuLayout = 'embedded'
   /** 视口条件变化监听释放（onCleanup 兜底） */
@@ -622,7 +632,10 @@ export class OASSku extends OASElement {
     const host = this.panelHostEl
     if (!panel || !sheet || !host) return
     if (popup) {
-      if (panel.parentElement !== sheet) sheet.appendChild(panel)
+      // portal 态面板在宿主 light DOM（已桥接），视同已在承载件内——此刻 appendChild 会
+      // 跨 shadow 搬移丢焦点，且发生在关闭焦点快照之前（快照永远拿到 body）
+      const portalNow = this.sheetPortalHost()
+      if (panel.parentElement !== sheet && !(portalNow != null && portalNow.contains(panel))) sheet.appendChild(panel)
       if (this.hasAttribute('open')) {
         // 打开：取消待生效的隐藏收尾（快速关→开不闪断）。触发器在 sheet 挂 open
         // （内部随即聚焦面板首控件）之前记录。
@@ -638,9 +651,11 @@ export class OASSku extends OASElement {
           sheet.setAttribute('open', '')
         }
       } else if (sheet.hasAttribute('open')) {
-        // 开→关：焦点回带触发器（此刻面板仍可见可聚焦），滑出动画照播，收尾后隐藏
+        // 开→关：先快照关闭前焦点——portal 态拆会话在本 setAttribute 内同步搬移面板，
+        // 焦点会随跨 shadow 搬移丢到 body；回带与「不抢焦点」判定都用快照
+        const activeBeforeClose = this.deepActiveElement()
         sheet.removeAttribute('open')
-        this.restoreFocusToTrigger()
+        this.restoreFocusToTrigger(activeBeforeClose)
         this.scheduleSheetHide(sheet)
       } else {
         // 从未开过（初始 / 形态切回）：直接隐藏，不留可达窗口。
@@ -698,15 +713,20 @@ export class OASSku extends OASElement {
     return active instanceof HTMLElement ? active : null
   }
 
-  /** 焦点仍在承载件内时回带打开前触发器（触发器已移出文档则不回带） */
-  private restoreFocusToTrigger(): void {
+  /** 焦点仍在承载件内时回带打开前触发器（触发器已移出文档则不回带）。判定用关闭前焦点快照：
+   *  portal 拆会话会同步搬走面板并把焦点丢到 body，事后查询已失真 */
+  private restoreFocusToTrigger(preCloseActive?: HTMLElement | null): void {
     const trigger = this.openTriggerEl
     this.openTriggerEl = null
     if (!trigger || !trigger.isConnected) return
     const sheet = this.sheetEl
-    const active = this.deepActiveElement()
+    const active = preCloseActive ?? this.deepActiveElement()
     if (!sheet || !active) return
-    const inside = sheet.contains(active) || (sheet.shadowRoot != null && sheet.shadowRoot.contains(active))
+    const portal = this.sheetPortalHost()
+    const inside =
+      sheet.contains(active) ||
+      (sheet.shadowRoot != null && sheet.shadowRoot.contains(active)) ||
+      (portal != null && portal.contains(active))
     if (inside) trigger.focus({ preventScroll: true })
   }
 
@@ -724,19 +744,27 @@ export class OASSku extends OASElement {
       if (!this.hasAttribute('open')) sheet.setAttribute('hidden', '')
     }
     const onEnd = (e: Event): void => {
-      if (!(e.target instanceof Element) || sheet.shadowRoot?.contains(e.target) !== true) return
+      if (!(e.target instanceof Element)) return
+      // 双位置判定：原位过渡在承载件 shadow 内；portal 态过渡在宿主 shadow 内（面板已搬走）
+      const inPlace = sheet.shadowRoot?.contains(e.target) === true
+      const portaled = this.sheetPortalHost()?.shadowRoot?.contains(e.target) === true
+      if (!inPlace && !portaled) return
       const prop = (e as TransitionEvent).propertyName
       if (prop !== 'transform' && prop !== 'opacity') return
       finish()
     }
     const timer = setTimeout(finish, SHEET_HIDE_FALLBACK_MS)
     // transition 事件 composed: false（Chromium 实测不冒出 shadow root）——
-    // 监听必须挂在承载件自己的 shadowRoot 上才能收到内部 .sheet / .backdrop 的过渡收尾
+    // 监听必须挂在承载件自己的 shadowRoot 上才能收到内部 .sheet / .backdrop 的过渡收尾；
+    // portal 态再挂宿主 shadowRoot（面板搬移后过渡发生在那里）
     const listenTarget: EventTarget = sheet.shadowRoot ?? sheet
     listenTarget.addEventListener('transitionend', onEnd)
+    const portalRoot = this.sheetPortalHost()?.shadowRoot ?? null
+    portalRoot?.addEventListener('transitionend', onEnd)
     this.sheetHideCleanup = () => {
       clearTimeout(timer)
       listenTarget.removeEventListener('transitionend', onEnd)
+      portalRoot?.removeEventListener('transitionend', onEnd)
       this.sheetHideCleanup = null
       this.sheetHideSeq++ // 使排队中的旧收尾失效
     }

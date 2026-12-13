@@ -447,13 +447,15 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
     )
     expect(spDetail).toEqual({ percent: 51 })
 
-    // oas-dropdown：点击 light DOM 触发按钮 → open
+    // oas-dropdown：点击 light DOM 触发按钮 → open（原位路径：水合套件 portal=off）
     const ddSnap = captureSnapshot(OASDropdown, (e) => {
       e.setAttribute('items', MENU_ITEMS)
+      e.setAttribute('portal', 'off')
       e.innerHTML = '<button>更多</button>'
     })
     const dd = upgradeFromSnapshot(OASDropdown, ddSnap, (e) => {
       e.setAttribute('items', MENU_ITEMS)
+      e.setAttribute('portal', 'off')
       e.innerHTML = '<button>更多</button>'
     }).el
     ;(dd.querySelector('button') as HTMLElement).click()

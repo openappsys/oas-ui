@@ -163,6 +163,8 @@ describe('组件文案 locale 切换（i18n 集成）', () => {
   it('popconfirm：确定/取消 随 locale 切换为 OK/Cancel', () => {
     const el = document.createElement('oas-popconfirm')
     el.setAttribute('open', '')
+    // 遗留集成套件原位路径：portal 态气泡在宿主 light DOM，shadow 查询不适用（portal 流由 e2e 覆盖）
+    el.setAttribute('portal', 'off')
     document.body.appendChild(el)
     const ok = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
     const cancel = el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!
