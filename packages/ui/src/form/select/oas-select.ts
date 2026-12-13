@@ -1333,6 +1333,9 @@ export class OASSelect extends OASFormElement {
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
       // 桥接后 slot 节点在宿主侧的后续增删转发回组件同步（owner 观察器看不到宿主侧）
       onHostMutation: () => this.update(),
+      // 宿主状态镜像（:host([data-size]) 类规则前提）+ 继承排版上下文（direction/font/color）
+      mirrorHostAttrs: ['data-size', 'data-variant', 'data-invalid', 'data-mobile-sheet'],
+      inheritContext: true,
     })
   }
 

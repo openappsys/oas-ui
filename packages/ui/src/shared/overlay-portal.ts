@@ -92,6 +92,19 @@ export interface OverlayPortalOptions {
    * 重跑自身同步，如 update()），避免「桥接后动态变化失聪」。
    */
   onHostMutation?: () => void
+  /**
+   * 宿主状态属性镜像：列表中的宿主属性（如 `data-size` / `data-variant`）会同步到 portal
+   * 宿主元素上——组件 STYLE 里的 `:host([data-size='small']) .panel` 规则在 portal shadow
+   * 内以宿主 div 为 :host，无镜像则这些规则全部失明（size 字号失效的根因）。挂载与
+   * forwardVars 刷新时同步；宿主侧移除则镜像移除。
+   */
+  mirrorHostAttrs?: string[]
+  /**
+   * 继承排版上下文转发：direction / font-family / color / line-height 这类**继承型**属性
+   * 不走 var 通道，portal 后面板会退回浏览器默认（RTL 反转、字体/文字色断裂）。开启后
+   * forwardVars 按宿主 computed 解析值一并转发到宿主 inline style。
+   */
+  inheritContext?: boolean
 }
 
 /**
@@ -111,6 +124,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     extraVars,
     forwardVars = true,
     onHostMutation,
+    mirrorHostAttrs,
+    inheritContext,
   } = options
   if (!panel || !owner) return null
   if (!owner.isConnected) return null
@@ -132,8 +147,19 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   const session: OverlayPortalSession = {
     host,
     forwardVars() {
-      if (!forwardVars || typeof getComputedStyle !== 'function') return
-      for (const name of [...collectStyleVars(style), ...(extraVars ?? [])]) {
+      if (typeof getComputedStyle !== 'function') return
+      // 宿主状态属性镜像：`:host([data-size='small'])` 类规则在 portal shadow 以宿主 div
+      // 为 :host——无镜像则整批状态规则失明（size 字号失效根因）。宿主侧移除则镜像同步移除。
+      for (const attr of mirrorHostAttrs ?? []) {
+        const v = owner.getAttribute(attr)
+        if (v !== null) host.setAttribute(attr, v)
+        else host.removeAttribute(attr)
+      }
+      // 继承排版上下文：direction / font-family / color / line-height 不走 var 通道，
+      // portal 后面板会退回浏览器默认（RTL 反转、字体/文字色断裂）——按 computed 转发
+      const inheritNames = inheritContext ? ['direction', 'font-family', 'color', 'line-height'] : []
+      if (!forwardVars && !inheritContext && !mirrorHostAttrs?.length) return
+      for (const name of [...collectStyleVars(style), ...(extraVars ?? []), ...inheritNames]) {
         const value = getComputedStyle(owner).getPropertyValue(name).trim()
         // 空值不写：happy-dom 等环境解析不出自定义属性时保持静默，不污染宿主
         if (value) host.style.setProperty(name, value)

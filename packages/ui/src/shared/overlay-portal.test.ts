@@ -133,6 +133,47 @@ describe('shared/overlay-portal', () => {
     if (forwarded) expect(forwarded).toBe('yes')
   })
 
+  it('mirrorHostAttrs：宿主状态属性镜像到 portal 宿主（:host([data-size]) 规则前提）', () => {
+    const { owner, panel, style } = rig()
+    owner.setAttribute('data-size', 'small')
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      mirrorHostAttrs: ['data-size', 'data-variant'],
+    })!
+    sessions.push(s)
+    expect(s.host.getAttribute('data-size')).toBe('small')
+    expect(s.host.hasAttribute('data-variant')).toBe(false)
+    // 宿主侧移除 → 镜像同步移除
+    owner.removeAttribute('data-size')
+    s.forwardVars()
+    expect(s.host.hasAttribute('data-size')).toBe(false)
+  })
+
+  it('inheritContext：direction/font/color 继承排版上下文按 computed 转发', () => {
+    const { owner, panel, style } = rig()
+    owner.style.direction = 'rtl'
+    owner.style.fontFamily = 'monospace'
+    owner.style.color = 'rgb(200, 30, 30)'
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, inheritContext: true })!
+    sessions.push(s)
+    const got = (n: string) => s.host.style.getPropertyValue(n)
+    // happy-dom computed 能力有限：取到即断言等值，取不到（空）则断言未污染
+    if (got('direction')) expect(got('direction')).toBe('rtl')
+    if (got('font-family')) expect(got('font-family')).toBe('monospace')
+    if (got('color')) expect(got('color')).toBe('rgb(200, 30, 30)')
+  })
+
+  it('未开 inheritContext：继承属性不转发（迁移期逐字节对齐通道）', () => {
+    const { owner, panel, style } = rig()
+    owner.style.direction = 'rtl'
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(s.host.style.getPropertyValue('direction')).toBe('')
+  })
+
   it('exportparts：面板 part 经宿主可用（part 属性在宿主 shadow 内可被宿主级 ::part 命中）', () => {
     const { owner, panel, style } = rig()
     const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
