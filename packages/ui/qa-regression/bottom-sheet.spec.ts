@@ -653,6 +653,103 @@ test.describe('软键盘感知（keyboard-aware）', () => {
     expect(after.height, '键盘收起恢复展开高度').toBeGreaterThan(KEYBOARD_LIMIT)
   })
 
+  /** 半开档位几何快照：档位 / 面板高度 / 视口 top / 内联位移 / 内联上限 / 布局视口高 */
+  async function halfSnapshot(page: Page, id: string) {
+    return page.evaluate((sid) => {
+      const el = document.getElementById(sid)!
+      const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      const r = sheet.getBoundingClientRect()
+      return {
+        detent: el.getAttribute('data-detent'),
+        height: r.height,
+        top: r.top,
+        offset: Number.parseFloat(/translateY\(([-\d.]+)px\)/.exec(sheet.style.transform)?.[1] ?? 'NaN'),
+        cap: sheet.style.maxHeight,
+        vh: window.innerHeight,
+      }
+    }, id)
+  }
+
+  /** 等半开几何进最终态：内联位移 = 面板高一半，且面板顶边停在「可见区下方一半」处 */
+  async function waitHalfSettled(page: Page, id: string): Promise<void> {
+    await page.waitForFunction(
+      (sid) => {
+        const sheet = document.getElementById(sid)!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+        const r = sheet.getBoundingClientRect()
+        const offset = Number.parseFloat(/translateY\(([-\d.]+)px\)/.exec(sheet.style.transform)?.[1] ?? 'NaN')
+        return Math.abs(offset - r.height / 2) <= 1 && Math.abs(r.top - (window.innerHeight - r.height / 2)) <= 1
+      },
+      id,
+      { timeout: 5000 },
+    )
+  }
+
+  // 修复回归：detents=half + 键盘弹出——上限收紧后面板实测高度变小，半开内联位移必须按新面板高
+  // 重算。修复前保留 translateY(旧面板高/2)，键盘态旧偏移可能超过新面板高，整面板被推出视口。
+  test('detents=half：键盘弹出/收起时半开位移按新面板高重算（面板不被推出视口）', async ({ page }) => {
+    await page.evaluate(() => {
+      document.getElementById('bs-kb-half')?.remove()
+      const el = document.createElement('oas-bottom-sheet')
+      el.id = 'bs-kb-half'
+      el.setAttribute('detents', 'half')
+      el.innerHTML = '<div style="height:700px">内容</div>'
+      el.setAttribute('open', '')
+      document.body.appendChild(el)
+    })
+    await page.waitForFunction(
+      () => {
+        const el = document.getElementById('bs-kb-half') as HTMLElement | null
+        return el?.shadowRoot != null && el.hasAttribute('open')
+      },
+      null,
+      { timeout: 5000 },
+    )
+    // 档位切换走真实按键：焦点落把手 → Enter → 半开
+    await page.evaluate(() => {
+      const handle = document.getElementById('bs-kb-half')!.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+      handle.focus()
+    })
+    await page.keyboard.press('Enter')
+    await waitHalfSettled(page, 'bs-kb-half')
+    const half = await halfSnapshot(page, 'bs-kb-half')
+    expect(half.detent).toBe('half')
+    expect(half.offset, '全开态面板高的一半').toBeCloseTo(half.height / 2, 0)
+
+    // 键盘弹出（内插 500）：上限收到 844 - 500 - 16 = 328px
+    await page.evaluate(() => (window as any).__oasKeyboard(500))
+    await page.waitForFunction(
+      () => {
+        const sheet = document.getElementById('bs-kb-half')!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+        return sheet.style.maxHeight === '328px'
+      },
+      null,
+      { timeout: 5000 },
+    )
+    await waitHalfSettled(page, 'bs-kb-half')
+    const during = await halfSnapshot(page, 'bs-kb-half')
+    expect(during.cap).toBe('328px')
+    expect(during.height, '面板被键盘态上限压矮').toBeLessThan(half.height - 100)
+    expect(during.offset, '半开位移按新面板高重算（不得保留旧偏移）').toBeCloseTo(during.height / 2, 0)
+    expect(during.top, '半开面板仍有可见部分（未被整块推出视口）').toBeLessThan(during.vh - 1)
+    expect(during.top, '面板顶边不得跑到视口上方').toBeGreaterThanOrEqual(0)
+
+    // 键盘收起：面板恢复全高，位移回到原一半；档位不变
+    await page.evaluate(() => (window as any).__oasKeyboard(0))
+    await page.waitForFunction(
+      () => {
+        const sheet = document.getElementById('bs-kb-half')!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+        return sheet.style.maxHeight === ''
+      },
+      null,
+      { timeout: 5000 },
+    )
+    await waitHalfSettled(page, 'bs-kb-half')
+    const after = await halfSnapshot(page, 'bs-kb-half')
+    expect(after.detent, '键盘往返不改变档位').toBe('half')
+    expect(Math.abs(after.height - half.height), '面板恢复全高').toBeLessThanOrEqual(1)
+    expect(after.offset).toBeCloseTo(after.height / 2, 0)
+  })
+
   test('keyboard-aware="off"：键盘弹出零行为', async ({ page }) => {
     await mountKeyboardSheet(page, 'bs-kb-off', { 'keyboard-aware': 'off' })
     const before = await capSnapshot(page, 'bs-kb-off')

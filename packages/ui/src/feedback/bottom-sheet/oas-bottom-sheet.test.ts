@@ -61,6 +61,12 @@ describe('OASBottomSheet', () => {
     expect(dvhAt, '再写 dvh 覆盖').toBeGreaterThan(vhAt)
   })
 
+  it('小数 max-height 与整数同口径：基础态同样按 vh → dvh 双写（数值不被静默丢弃）', () => {
+    // 基础态写作裸 `85.5` 会被引擎按非法长度丢弃（面板退化为无上限），下限不该由值形态决定
+    const el = mount({ 'max-height': '85.5', open: '' })
+    expect(sheet(el).style.maxHeight).toBe('85.5dvh')
+  })
+
   it('点 backdrop 派发 oas-close（reason=backdrop）', () => {
     const el = mount({ open: '' })
     let detail: unknown = null
@@ -631,6 +637,29 @@ describe('软键盘感知（keyboard-aware）', () => {
     const el = mount({ open: '', 'max-height': '70' }) // 560px > 484
     vp.setInset(300)
     expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('小数 max-height 键盘态按小数百分比参与夹取（与整数同口径）', () => {
+    const el = mount({ open: '', 'max-height': '50.5' }) // 800 * 50.5% = 404px < 484
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight, '小数值换算成 px 后参与 min() 夹取').toBe('404px')
+  })
+
+  it('detents=half：键盘收紧面板后半开位移按新面板高重算；收起后恢复', () => {
+    const el = mount({ open: '', detents: 'half' }, HOST_CONTENT)
+    stubSheetHeight(el, 400)
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform, '全开下面板 400 → 半开位移 200').toBe('translateY(200px)')
+    // 键盘收紧上限后面板实测高度变小（浏览器重排后 rect 变小）
+    stubSheetHeight(el, 300)
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+    expect(sheet(el).style.transform, '半开位移按新面板高重算（300/2），不得保留旧偏移').toBe('translateY(150px)')
+    // 键盘收起：面板恢复原高，位移回到原一半
+    stubSheetHeight(el, 400)
+    vp.setInset(0)
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    expect(el.getAttribute('data-detent'), '键盘往返不改变档位').toBe('half')
   })
 
   it('keyboard-aware="off"：零行为、零订阅', () => {

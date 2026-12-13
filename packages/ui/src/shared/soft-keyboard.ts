@@ -58,10 +58,14 @@ export function getKeyboardInset(win?: Window): number {
  * 键盘是否可见（内插 ≥ `minInset`，默认 120）。
  *
  * 启发式判定，不是精确测量：阈值取工具栏伸缩量级之上，避免地址栏收起时误判。
+ * 判定额外要求**存在真实内插**（`inset > 0`）：`minInset: 0` 时 `inset >= 0` 恒真，
+ * 桌面（无 `visualViewport`）也会被判成键盘可见；0 内插的语义是「无额外让位需求」，
+ * 不是键盘高度为零的键盘。
  */
 export function isSoftKeyboardVisible(win?: Window, options: SoftKeyboardOptions = {}): boolean {
   const minInset = options.minInset ?? DEFAULT_MIN_INSET
-  return getKeyboardInset(win) >= minInset
+  const inset = getKeyboardInset(win)
+  return inset > 0 && inset >= minInset
 }
 
 /**

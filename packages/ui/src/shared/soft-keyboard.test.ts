@@ -117,6 +117,13 @@ describe('shared/soft-keyboard', () => {
     it('无 visualViewport → 恒 false（桌面不产生键盘态）', () => {
       expect(isSoftKeyboardVisible(fakeWindow(844, null).win)).toBe(false)
     })
+
+    it('minInset: 0 只要求存在真实内插：无 vv / 内插 0 → false，内插 50 → true', () => {
+      // `inset >= 0` 恒真会让桌面（无 vv）也被判成键盘可见——阈值 0 不能改变「0 = 无键盘」语义
+      expect(isSoftKeyboardVisible(fakeWindow(844, null).win, { minInset: 0 })).toBe(false)
+      expect(isSoftKeyboardVisible(fakeWindow(844, 844).win, { minInset: 0 }), '内插 0 → 无键盘').toBe(false)
+      expect(isSoftKeyboardVisible(fakeWindow(844, 794).win, { minInset: 0 }), '内插 50 → 键盘可见').toBe(true)
+    })
   })
 
   describe('subscribeSoftKeyboard：订阅（resize + scroll 双监听、去重、清理）', () => {

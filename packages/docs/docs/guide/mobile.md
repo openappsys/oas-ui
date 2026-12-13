@@ -120,11 +120,19 @@ import { subscribeSoftKeyboard } from '@oas-ui/ui/shared/soft-keyboard'
 const bar = document.querySelector<HTMLElement>('.checkout-bar')
 if (bar) {
   // 键盘弹出时把吸底栏抬到键盘上沿；收起复位。第二个参数 visible 已按 120px 阈值判定
-  const release = subscribeSoftKeyboard((inset, visible) => {
+  const onKeyboard = (inset: number, visible: boolean): void => {
     bar.style.transform = visible ? `translateY(-${inset}px)` : ''
+  }
+  let release: (() => void) | null = subscribeSoftKeyboard(onKeyboard)
+  // 进往返缓存（bfc）或卸载时摘监听；页面从缓存恢复时被复用但订阅已摘光，pageshow 重接一次
+  // （未摘时不重复订阅，幂等）。只写 pagehide 会让恢复后的页面彻底失去键盘感知。
+  window.addEventListener('pagehide', () => {
+    release?.()
+    release = null
   })
-  // 页面卸载（或组件销毁）时摘除监听
-  window.addEventListener('pagehide', () => release(), { once: true })
+  window.addEventListener('pageshow', () => {
+    if (!release) release = subscribeSoftKeyboard(onKeyboard)
+  })
 }
 ```
 

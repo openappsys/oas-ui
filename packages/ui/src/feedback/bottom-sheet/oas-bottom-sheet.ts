@@ -80,6 +80,13 @@ const KEYBOARD_SAFE_MARGIN = 8
 /** 会唤起软键盘的 input 类型：其余类型（checkbox/radio/range/color/file 等）不产生键盘，无需滚入 */
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'tel', 'url', 'password', 'number'])
 
+/**
+ * `max-height` 属性的纯数值形态（vh 百分比语义，含小数）：基础态双写 vh→dvh 与键盘态换算
+ * 共用同一份口径——两处各写一条正则时小数会在一边被当数值、另一边被当带单位原样输出，
+ * 导致基础态写入引擎丢弃的裸数值、键盘态却当真参与夹取。
+ */
+const NUMERIC_CAP_HEIGHT = /^\d+(\.\d+)?$/
+
 /** 档位状态（仅 `detents` 启用时有意义；缺省全开） */
 type Detent = 'full' | 'half'
 
@@ -267,6 +274,10 @@ export class OASBottomSheet extends OASElement {
     if (next === this.keyboardInset) return
     this.keyboardInset = next
     this.syncMaxHeight()
+    // 上限收紧/恢复都会改变面板实测高度：半开档位的内联位移必须跟着重算，否则旧的
+    // `translateY(旧面板高 / 2)` 会把整面板推出可见区（键盘态面板更矮，旧偏移可能超过新高度）。
+    // syncDetentOffset 自带拖动守卫（拖动中不干预）且幂等，弹出与收起两条路径共用。
+    this.syncDetentOffset()
     // 键盘占位后焦点所在的文本输入可能已被盖住：聚焦时键盘还没撑开，此处补一次滚入
     if (visible) this.revealTextInput(null)
   }
@@ -385,7 +396,7 @@ export class OASBottomSheet extends OASElement {
     if (!sheet) return
     const raw = this.getAttr('max-height', '')
     if (raw) {
-      const numeric = /^\d+$/.test(raw)
+      const numeric = NUMERIC_CAP_HEIGHT.test(raw)
       sheet.style.maxHeight = numeric ? `${raw}vh` : raw
       sheet.style.maxHeight = numeric ? `${raw}dvh` : raw
     } else {
@@ -424,7 +435,7 @@ export class OASBottomSheet extends OASElement {
     }
     // 无属性：上限来自 CSS 规则（含宿主 `--oas-bottom-sheet-max-height` 覆盖）→ computed 才是真源
     if (!raw) return computedPx() ?? layout * 0.85
-    if (/^\d+(\.\d+)?$/.test(raw)) return (layout * Number.parseFloat(raw)) / 100
+    if (NUMERIC_CAP_HEIGHT.test(raw)) return (layout * Number.parseFloat(raw)) / 100
     const unit = /^(\d+(?:\.\d+)?)(vh|dvh|svh|%|px)$/i.exec(raw)
     if (unit) {
       const value = Number.parseFloat(unit[1]!)

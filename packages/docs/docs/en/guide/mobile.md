@@ -121,11 +121,21 @@ const bar = document.querySelector<HTMLElement>('.checkout-bar')
 if (bar) {
   // Lift the bottom bar onto the keyboard when it opens; reset on collapse. The second
   // argument is already resolved against the 120px threshold.
-  const release = subscribeSoftKeyboard((inset, visible) => {
+  const onKeyboard = (inset: number, visible: boolean): void => {
     bar.style.transform = visible ? `translateY(-${inset}px)` : ''
+  }
+  let release: (() => void) | null = subscribeSoftKeyboard(onKeyboard)
+  // Detach on back/forward-cache entry or unload; the page is reused when restored from that
+  // cache but its subscriptions are already gone, so `pageshow` re-attaches once (idempotent:
+  // no double subscription while the listener is still attached). `pagehide` alone would leave
+  // the restored page without keyboard awareness entirely.
+  window.addEventListener('pagehide', () => {
+    release?.()
+    release = null
   })
-  // Detach the listener when the page unloads (or the component is destroyed)
-  window.addEventListener('pagehide', () => release(), { once: true })
+  window.addEventListener('pageshow', () => {
+    if (!release) release = subscribeSoftKeyboard(onKeyboard)
+  })
 }
 ```
 
