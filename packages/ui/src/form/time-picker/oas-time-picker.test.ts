@@ -15,6 +15,7 @@ const computePositionMock = vi.mocked(computePosition)
 
 function mount(attrs: Record<string, string> = {}): OASTimePicker {
   const el = new OASTimePicker()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el

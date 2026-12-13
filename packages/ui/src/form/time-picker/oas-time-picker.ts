@@ -7,6 +7,7 @@ import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -404,6 +405,7 @@ export class OASTimePicker extends OASFormElement {
       'clearable',
       'size',
       'status',
+      'portal',
       'readonly',
       'open',
       'use12-hours',
@@ -422,6 +424,8 @@ export class OASTimePicker extends OASFormElement {
 
   private triggerEl: HTMLInputElement | null = null
   private dropdown: HTMLElement | null = null
+  /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private columnsEl: HTMLElement | null = null
   /** 移动端底部抽屉承载件（oas-bottom-sheet；PC 形态 passive 透传） */
   private sheetEl: OASBottomSheet | null = null
@@ -777,10 +781,51 @@ export class OASTimePicker extends OASFormElement {
     return detail
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（桌面展开且非 off → 面板移入宿主；移动形态/off/收起 → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && !this.isMobileSheet() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.dropdown) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.dropdown)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'time-picker',
+      style: STYLE,
+      panel: this.dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['data-size', 'data-status', 'data-mobile-sheet', 'dir'],
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代查询（双位置） */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   private syncDropdown(): void {
     if (!this.dropdown || !this.triggerEl) return
     this.dropdown.classList.toggle('open', this.openState)
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
+    this.syncPortalSession()
     if (this.openState) {
       addOutsideDismiss(this.handleOutsideClick)
       // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
@@ -803,6 +848,7 @@ export class OASTimePicker extends OASFormElement {
       this.sheetEl?.removeAttribute('open')
       this.dropdownGrowObserver?.disconnect()
       removeOutsideDismiss(this.handleOutsideClick)
+      this.syncPortalSession()
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
     }
@@ -851,7 +897,8 @@ export class OASTimePicker extends OASFormElement {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
     // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
-    if (e.composedPath().includes(this)) return
+    const path = e.composedPath()
+    if (path.includes(this) || (this.portalSession && path.includes(this.portalSession.host))) return
     this.requestOpen(false)
   }
 

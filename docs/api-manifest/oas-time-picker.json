@@ -42,12 +42,19 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "readonly",
       "type": "boolean",
       "observed": true
     },
     {
       "name": "open",
+      "type": "boolean",
       "observed": true
     },
     {
