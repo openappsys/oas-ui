@@ -1439,9 +1439,9 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'bottomSheet',
     get: () => componentMeasures.bottomSheet.gzipBytes,
-    limit: 16 * 1024,
+    limit: 21 * 1024,
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB；2026-12-13 手势参数层批：接入 shared/gesture（速度关断 / 档位判定）并新增 detents 档位读屏文案（入口注册 feedbackMessages 切片，链文件 7 → 31），实测 gzip 18.1 KB / 31 文件，上浮 ~15% 重定档 21 KB',
   },
   // —— CDN 族包逐档预算（2026-11-25 复用基建配套批首建，实测 ×1.15 取整定档） ——
   // 背景（2026-11-25 复用权衡 review）：跨族边对族包膨胀无门禁——推演 commerce 族包
