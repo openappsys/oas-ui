@@ -580,12 +580,20 @@ export class OASBottomSheet extends OASElement {
     this.scheduleFocusRetry()
   }
 
-  /** 焦点是否已落在面板内（轻 DOM slot 控件 / 面板容器；shadow 内聚焦时 document.activeElement retarget 到 host） */
+  /** 焦点是否已落在面板内（轻 DOM slot 控件 / 面板容器；shadow 内聚焦时 document.activeElement retarget 到 host；
+   *  portal 态面板在宿主 light DOM，按宿主 contains 判） */
   private isFocusInPanel(): boolean {
+    const portal = this.portalSession?.host
     const root = this.getRootNode()
-    const active = root instanceof ShadowRoot ? root.activeElement : document.activeElement
+    let active: Element | null = root instanceof ShadowRoot ? root.activeElement : document.activeElement
+    if (portal && active === portal) active = portal.shadowRoot?.activeElement ?? null
     if (!active) return false
-    return active === this.sheet || (this.sheet?.contains(active) ?? false) || this.contains(active)
+    return (
+      active === this.sheet ||
+      (this.sheet?.contains(active) ?? false) ||
+      this.contains(active) ||
+      (portal != null && portal.contains(active))
+    )
   }
 
   /** rAF 兜底重试（幂等排程）：首帧 focus 被浏览器焦点时序吞掉时二次尝试；仍失败则聚焦面板容器 */
@@ -856,14 +864,21 @@ export class OASBottomSheet extends OASElement {
       out.push(handle)
     }
     for (const el of this.querySelectorAll<HTMLElement>(sel)) out.push(el)
+    // portal 态：slot 内容已桥接进宿主 light DOM，自身 light 查询为空——补宿主侧
+    const portal = this.portalSession?.host
+    if (portal) for (const el of portal.querySelectorAll<HTMLElement>(sel)) out.push(el)
     return out
   }
 
-  /** 当前焦点元素（解开本组件 shadow 一层：焦点在把手时 document.activeElement retarget 到宿主） */
+  /** 当前焦点元素（解开本组件 shadow 一层：焦点在把手时 document.activeElement retarget 到宿主；
+   *  portal 态焦点在宿主 shadow 内或宿主 light DOM，同样解一层） */
   private activeElementDeep(): HTMLElement | null {
     const root = this.getRootNode()
     let active: Element | null = root instanceof ShadowRoot ? root.activeElement : document.activeElement
     if (active === this) active = this.shadow?.activeElement ?? null
+    // portal 态：焦点落在宿主 shadow 内时 document.activeElement retarget 到宿主 div
+    const portal = this.portalSession?.host
+    if (portal && active === portal) active = portal.shadowRoot?.activeElement ?? null
     return active instanceof HTMLElement ? active : null
   }
 
