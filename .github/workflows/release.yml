@@ -11,7 +11,10 @@ permissions: {}
 jobs:
   # ── 第一道门禁：tag 指向的提交必须有同仓库完整 CI（ci.yml）completed+success 记录 ──
   # fail closed：无记录 / pending / failure / 其他 SHA / 非 CI workflow 一律不放行（无等待、无跳过通道）
+  # Release 只在 GitHub 执行（单一发布真源）：Gitea 侧整个 workflow 跳过（Gitea 不做 Release，不占 runner），
+  # 守卫条件与 publish 相同（原因见 publish 注释）。
   verify-quality:
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout 本仓库
@@ -29,7 +32,7 @@ jobs:
         run: node scripts/release-check.mjs --verify-ci
 
   # ── 发布：依赖 verify-quality；checkout 固定在「验证通过的那个提交」（非 tag ref）──
-  # 发布只在 GitHub 执行：Gitea 侧仅验证（verify-quality 通过即该 run 绿，publish 显示 skipped）。
+  # Release 只在 GitHub 执行（单一发布真源）：Gitea 侧整个 workflow 跳过（verify-quality 同守卫）。
   # 守卫原因：npm Trusted Publishing 的 OIDC（id-token scope）不被 Gitea 支持，
   # softprops/action-gh-release 也只调 api.github.com——Gitea 上跑必然失败，故按 server_url 跳过。
   publish:

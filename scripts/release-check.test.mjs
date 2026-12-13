@@ -12,7 +12,7 @@
  *   workflow_runs 形状异常 fail closed、gh 缺失 fail closed；
  * - `.github/workflows/release.yml` 静态断言：verify-quality → publish 依赖、
  *   checkout 固定验证 SHA + 完整历史、严格 release:check 先于 build/api:check/发布、
- *   两 job 权限各自最小（verify 不给 publish 额外权限）。
+ *   两 job 权限各自最小（verify 不给 publish 额外权限）、两 job 均带 server_url 守卫（Gitea 整体跳过）。
  *
  * 运行：`node --test scripts/release-check.test.mjs`（已接入 `pnpm release:check:test`）。
  */
@@ -579,7 +579,7 @@ test('release.yml：权限最小——verify 只有读权限；publish 无 actio
   assert.match(top, /^permissions: \{\}/m, '顶层默认零权限，各 job 自行声明')
 })
 
-test('release.yml：token 经 secrets.* 注入（跨平台）；publish 带 server_url 守卫（Gitea 仅验证不发布）', () => {
+test('release.yml：token 经 secrets.* 注入（跨平台）；两 job 均带 server_url 守卫（Gitea 整体跳过）', () => {
   const yml = readReleaseYml()
   const verify = jobBlock(yml, 'verify-quality')
   const publish = jobBlock(yml, 'publish')
@@ -597,7 +597,13 @@ test('release.yml：token 经 secrets.* 注入（跨平台）；publish 带 serv
     .filter((l) => !/^\s*#/.test(l))
     .join('\n')
   assert.doesNotMatch(verifyCode, /github\.token/, '不得用 github.token 上下文（Gitea 不支持）')
-  // 发布单一真源 = GitHub：Gitea 上 verify-quality 通过即该 run 绿，publish 显示 skipped
+  // 发布单一真源 = GitHub：Gitea 侧整个 workflow 跳过（不占 runner、不产生红），
+  // verify-quality 与 publish 必须带同一 server_url 守卫
+  assert.match(
+    verify,
+    /^ {4}if: github\.server_url == 'https:\/\/github\.com'$/m,
+    'verify-quality 必须带 server_url 跳过守卫',
+  )
   assert.match(
     publish,
     /^ {4}if: github\.server_url == 'https:\/\/github\.com'$/m,
