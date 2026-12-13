@@ -110,8 +110,8 @@ onMounted(() => {
 | `channels` | Channel JSON array `[{ key, name, icon? }]`: `icon` is an `oas-icon` name; missing icons fall back to the first character; invalid JSON is ignored with one dev warning | `ShareSheetChannel[] \| string` | — |
 | `description` | Descriptive line under the heading (share notes and the like; not rendered by default) | `string` | — |
 | `heading` | Panel heading; defaults to i18n `shareSheet.title` | `string` | — |
-| `open` | Controlled visibility (present = open; host writes are silent) | — | — |
-| `portal` | Share panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | — | — |
+| `open` | Controlled visibility (present = open; host writes are silent) | `boolean` | — |
+| `portal` | Share panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 
 #### Property (JS property; see each row for attribute reflection)
 
