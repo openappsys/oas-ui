@@ -6,6 +6,7 @@ import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
@@ -593,6 +594,7 @@ export class OASCascader extends OASElement {
       'loading',
       'field-names',
       'open',
+      'portal',
       'max-tag-count',
       // 能力缺口 P2：触发器可访问名称 / 面板 12 向弹出方向
       'label',
@@ -605,6 +607,8 @@ export class OASCascader extends OASElement {
 
   private triggerEl: HTMLButtonElement | null = null
   private dropdown: HTMLElement | null = null
+  /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private panelsEl: HTMLElement | null = null
   private searchInputEl: HTMLInputElement | null = null
   private spinnerEl: HTMLElement | null = null
@@ -1229,6 +1233,46 @@ export class OASCascader extends OASElement {
   }
 
   /** 展开态同步：面板显隐、aria、首帧渲染/聚焦、浮层定位、oas-open-change（仅状态翻转时派发） */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（桌面展开且非 off → 面板移入宿主；移动形态/off/收起 → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.isOpen() && !this.isMobileSheet() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.dropdown) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.dropdown)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'cascader',
+      style: STYLE,
+      panel: this.dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['data-size', 'data-status', 'data-mobile-sheet', 'dir'],
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代查询（双位置） */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   private syncDropdown(): void {
     const dropdown = this.dropdown
     const trigger = this.triggerEl
@@ -1241,6 +1285,7 @@ export class OASCascader extends OASElement {
     const transitioned = open !== this.lastOpenState
     dropdown.classList.toggle('open', open)
     trigger.setAttribute('aria-expanded', String(open))
+    this.syncPortalSession()
     if (this.searchInputEl) this.searchInputEl.hidden = !(open && this.isFilterable())
     if (transitioned && open) {
       this.initTrail()
@@ -1258,6 +1303,7 @@ export class OASCascader extends OASElement {
       this.ensureRootLazyLoad()
     } else {
       removeOutsideDismiss(this.handleOutsideClick)
+      this.syncPortalSession()
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.cancelHover()
@@ -1311,7 +1357,8 @@ export class OASCascader extends OASElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    const inPortal = this.portalSession ? path.includes(this.portalSession.host) : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.setOpen(false)
     }
   }

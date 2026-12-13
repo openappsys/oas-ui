@@ -784,7 +784,8 @@
       "label": "Accessible name of the trigger (aria-label), taking priority over value/placeholder",
       "placement": "Panel placement in 12 directions (invalid falls back to bottom; auto-flip kept)",
       "virtual": "Per-column virtual scrolling (columns above 50 items render via oas-virtual-list; short columns/search/loading keep normal rendering)",
-      "item-height": "Fixed virtual row height in px (with virtual, default 36)"
+      "item-height": "Fixed virtual row height in px (with virtual, default 36)",
+      "portal": "Cascader panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "Selection change, `detail: { value }` (path array)",

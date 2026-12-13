@@ -766,7 +766,8 @@
       "label": "触发器可访问名称（aria-label），优先于值/占位回退",
       "placement": "面板 12 向弹出方向（非法回落 bottom，保留自动翻转避让）",
       "virtual": "面板列虚拟滚动（超过 50 项的长列复用 oas-virtual-list 窗口渲染；短列/搜索/加载占位保持普通渲染）",
-      "item-height": "虚拟列定高（px，配合 virtual，默认 36）"
+      "item-height": "虚拟列定高（px，配合 virtual，默认 36）",
+      "portal": "级联面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-change": "选择变化，`detail: { value }`（路径数组）",

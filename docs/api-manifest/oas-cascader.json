@@ -99,6 +99,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "max-tag-count",
       "type": "number",
       "observed": true

@@ -395,6 +395,7 @@ On touch screens (coarse pointer) or narrow viewports (<768px), the multi-level 
 | `options` | Cascade options, JSON array, supports `children` / `disabled` | `CascaderOption[] \| string` | `[]` |
 | `placeholder` | Placeholder text | — | — |
 | `placement` | Panel placement in 12 directions (invalid falls back to bottom; auto-flip kept) | `string` | `bottom` |
+| `portal` | Cascader panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `separator` | Path separator (default ` / `) | `string` | ` / ` |
 | `show-all-levels` | Show the full path (default true); `false` shows only the leaf | `string` | `true` |
 | `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |

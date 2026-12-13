@@ -15,6 +15,7 @@ const OPTIONS = JSON.stringify([
 
 function mount(attrs: Record<string, string> = {}): OASCascader {
   const el = new OASCascader()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.options) el.setAttribute('options', OPTIONS)
   document.body.appendChild(el)
@@ -417,6 +418,7 @@ describe('OASCascader lazy 动态加载', () => {
 
   it('升级前赋的 load expando 在连接后被 property 通道回收', async () => {
     const el = new OASCascader()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', '[]')
     ;(el as unknown as Record<string, unknown>).load = () =>
       Promise.resolve([{ label: '根', value: 'r', isLeaf: true }])
@@ -834,6 +836,7 @@ describe('OASCascader focus 委托', () => {
 
   it('host.focus() 委托到 shadow 内 trigger', () => {
     const el = new OASCascader()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
     el.focus()
@@ -851,6 +854,7 @@ describe('OASCascader 触摸目标（coarse pointer 抬升）', () => {
 
   it('coarse pointer 媒体查询进样式表，option 最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = new OASCascader()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
     const css = el.shadowRoot!.querySelector('style')!.textContent!
@@ -1162,6 +1166,7 @@ describe('OASCascader 长尾组（能力缺口 P2）', () => {
 
   it('template[slot="suffix-icon"] 替换默认 chevron，loading 时让位 spinner', () => {
     const el = new OASCascader()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     appendSlot(el, 'suffix-icon', '<i class="my-ic">▣</i>')
     document.body.appendChild(el)
@@ -1187,6 +1192,7 @@ describe('OASCascader 长尾组（能力缺口 P2）', () => {
 
   it('template[slot="option"] 克隆到选项行与搜索结果行，data-option-label 绑定文本', () => {
     const el = new OASCascader()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     el.setAttribute('filterable', '')
     appendSlot(el, 'option', '<span class="opt-ic">📍</span><span data-option-label></span>')
