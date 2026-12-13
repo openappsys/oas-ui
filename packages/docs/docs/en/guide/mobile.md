@@ -104,6 +104,19 @@ The `var()` form keeps the host override channel regardless of the dvh branch: o
 
 `dvh` tracks the **browser toolbar**, not the software keyboard — `dvh` does not change when the keyboard opens. Keeping focused inputs visible and moving bottom bars out of the way still needs the `visualViewport` `resize` event (overlay collision bounds already use it; bottom-bar avoidance is a later capability).
 
+## Gesture parameter layer (shared/gesture)
+
+The shared parameters of mobile gestures live in one module, `shared/gesture`: direction lock, displacement session, velocity window and settle decision have a single implementation, while components keep their own policy (which side opens, how far it pulls, whether to close). This replaces the earlier situation where three components each inlined the same thresholds and velocity window, aligning parameters only through comments.
+
+| Primitive | Semantics | Used by |
+| --- | --- | --- |
+| Pointer session | Seals the down → move → up/cancel lifecycle, filters multi-touch by `pointerId`; pointer-capture failures and duplicate releases are silent | swipe-cell / pull-refresh / bottom-sheet |
+| Direction lock | `pending` → `x` / `y` (8px threshold, a 45° diagonal goes to the vertical axis and native scroll), locked after the first decision | swipe-cell |
+| Velocity sampler | Windowed velocity over the last N samples, `v = (last − first) / dt`; `dt` below 8ms (synthetic events arriving in the same tick) falls back to 0 | swipe-cell / bottom-sheet |
+| Settle decision | A qualifying flick (0.5px/ms by default) snaps by velocity direction, otherwise the distance threshold decides | swipe-cell / bottom-sheet |
+
+**When to use it**: any component that takes over pointer dragging (horizontal swipe, pull-down, drag-to-close) must go through `shared/gesture` instead of writing its own `pointerdown/move/up` session and velocity sampling. It only supplies parameters and decisions; **cancel semantics stay with the component** (pull-to-refresh springs back on `pointercancel` with no event, while the bottom sheet treats cancel like a release). Every gesture must have a visible alternative path: keyboard, button, or a programmatic attribute channel.
+
 ## Two rules
 
 - Haptics is an optional channel: restrained by default, bound only to settled events, and never the sole carrier of information.

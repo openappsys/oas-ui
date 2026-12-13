@@ -1,10 +1,10 @@
 ---
-description: 移动端底部抽屉承载件：底部升起面板 + 拖拽把手 + 遮罩，下滑把手/点遮罩/Esc 三种关闭手势，safe-area 刘海屏手势区与焦点陷阱内置；passive 被动透传模式可作浮层组件 PC 形态的结构占位。
+description: 移动端底部抽屉承载件：底部升起面板 + 拖拽把手 + 遮罩，快速甩下或慢速拖过面板一半/点遮罩/Esc 三种关闭手势，可选的半开档位（detents），safe-area 刘海屏手势区与焦点陷阱内置；passive 被动透传模式可作浮层组件 PC 形态的结构占位。
 ---
 
 # BottomSheet 底部抽屉
 
-移动端底部抽屉承载件：底部升起面板 + 拖拽把手 + 遮罩，下滑把手/点遮罩/Esc 三种关闭手势，safe-area 刘海屏手势区与焦点陷阱内置；`passive` 被动透传模式可作浮层组件 PC 形态的结构占位。
+移动端底部抽屉承载件：底部升起面板 + 拖拽把手 + 遮罩，快速甩下或慢速拖过面板一半 / 点遮罩 / Esc 三种关闭手势，可选的半开档位（`detents`），safe-area 刘海屏手势区与焦点陷阱内置；`passive` 被动透传模式可作浮层组件 PC 形态的结构占位。
 
 ## 基础用法
 
@@ -12,7 +12,8 @@ description: 移动端底部抽屉承载件：底部升起面板 + 拖拽把手 
   <oas-space>
     <oas-button type="primary" id="bs-open">打开抽屉</oas-button>
   </oas-space>
-  <p>面板从底部升起并带遮罩；下滑把手（超过阈值）、点击遮罩、按 <code>Esc</code> 均会请求关闭——<code>oas-close</code> 的 <code>detail.reason</code> 区分来源（<code>drag</code> / <code>backdrop</code> / <code>esc</code>）。组件不擅自改受控 <code>open</code>，收起由宿主移除属性完成。</p>
+  <p>面板从底部升起并带遮罩；下滑把手、点击遮罩、按 <code>Esc</code> 均会请求关闭——<code>oas-close</code> 的 <code>detail.reason</code> 区分来源（<code>drag</code> / <code>backdrop</code> / <code>esc</code>）。组件不擅自改受控 <code>open</code>，收起由宿主移除属性完成。</p>
+  <p>下滑判定默认按速度优先：<strong>快速甩下（速度 ≥ 0.5px/ms）无论位移多少都请求关闭</strong>；慢速拖拽需滑过面板高度一半才请求关闭（更接近原生抽屉手感；旧实现为固定 80px 位移阈值，属可见行为变化）。</p>
 </DemoBlock>
 
 ## max-height 与内容滚动
@@ -22,6 +23,15 @@ description: 移动端底部抽屉承载件：底部升起面板 + 拖拽把手 
     <oas-button id="bs-open-capped">限高抽屉（50vh）</oas-button>
   </oas-space>
   <p><code>max-height</code> 限制面板最大高度（默认 85vh），内容超出时在面板内部滚动，不撑破视口。</p>
+</DemoBlock>
+
+## 半开档位（detents）
+
+<DemoBlock title="半开档位（detents）">
+  <oas-space>
+    <oas-button id="bs-open-detents">半开档位抽屉</oas-button>
+  </oas-space>
+  <p><code>detents="half"</code> 开启半开档位：下滑到面板半高吸附停驻（<code>data-detent="half"</code>），再次下滑越过判定请求关闭，向上拖回全开。把手同时升级为键盘可操作的档位切换控件（<code>Enter</code> / <code>Space</code>），<code>aria-expanded</code> 与面板内状态区同步播报档位；缺省不启用，单一全开态行为不变。</p>
 </DemoBlock>
 
 ## passive 被动透传（结构占位）
@@ -41,12 +51,13 @@ onMounted(async () => {
   window.toast = toast
   const reasonLabel = (reason) =>
     reason === 'drag' ? '下滑把手' : reason === 'backdrop' ? '点击遮罩' : 'Esc 键'
-  window.openBs = (id, maxHeight) => {
+  window.openBs = (id, maxHeight, detents) => {
     let el = document.getElementById(id)
     if (el) el.remove()
     el = document.createElement('oas-bottom-sheet')
     el.id = id
     if (maxHeight) el.setAttribute('max-height', maxHeight)
+    if (detents) el.setAttribute('detents', detents)
     el.innerHTML =
       '<div style="padding:4px 0">' +
       '<p style="margin:0 0 12px;font-weight:600">操作面板</p>' +
@@ -63,6 +74,7 @@ onMounted(async () => {
   }
   document.getElementById('bs-open')?.addEventListener('click', () => window.openBs('bs-basic'))
   document.getElementById('bs-open-capped')?.addEventListener('click', () => window.openBs('bs-capped', '50vh'))
+  document.getElementById('bs-open-detents')?.addEventListener('click', () => window.openBs('bs-detents', null, 'half'))
 })
 </script>
 
@@ -74,6 +86,7 @@ onMounted(async () => {
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
+| `detents` | 多段档位（opt-in）：值含 `half` 时启用半开档位——下滑到面板半高吸附停驻（宿主镜像 `data-detent="half"`，全开为 `"full"`），再次下滑越过判定请求关闭，向上拖回全开；把手成为键盘可操作的档位切换控件（Enter / Space 切换全开与半开），档位变化经隐藏状态区读屏播报。缺省不启用（单一全开态、零新行为）；非法值忽略 | `string` | — |
 | `max-height` | 面板最大高度，默认 85vh；内容超出时在面板内部滚动 | `string` | — |
 | `open` | 受控展开态（唯一状态源）。抽屉打开时显示底部面板与遮罩；下滑把手/点遮罩/Esc 手势只派发 oas-close 请求，由宿主移除 open 完成收起（组件不擅自改受控值） | `boolean` | — |
 | `passive` | 被动透传模式——隐藏遮罩与拖拽把手、取消浮层定位与手势行为，仅渲染静态结构占位（供浮层组件 PC 形态结构复用；SSR/客户端结构严格一致） | `boolean` | — |
@@ -99,6 +112,7 @@ onMounted(async () => {
 | `--oas-glass-ring` | `transparent` |
 
 - `open` 为受控属性：组件手势（下滑/遮罩/Esc）只派发 `oas-close`，收起由宿主移除 `open` 完成。
+- 下滑关闭速度优先：快速甩下（速度 ≥ 0.5px/ms）无论位移多少都请求关闭；慢速拖拽需滑过面板高度一半（旧固定 80px 阈值已升级，属可见行为变化）。`detents="half"` 开启半开档位时，慢速拖动在「全开 / 半开 / 关闭」之间吸附，再次下拉越过判定即请求关闭。
 - Esc 走共享浮层 Esc 层栈（文档级监听）：不依赖焦点路由——点击面板空白、焦点落 body 后按 Esc 仍能关闭；多层浮层同开时后开者先关；`open` 态才压栈，关闭/断开连接即退栈。
 - 焦点陷阱内置：打开时焦点移到面板内首个可聚焦元素；浏览器首帧焦点时序异常（如 WebKit）时自动重试一次，仍失败则聚焦面板容器（`tabindex="-1"`）——焦点保证落在面板内并锁在面板内；safe-area-inset-bottom 自动适配刘海屏手势区。
 - `passive` 模式面向浮层组件的 PC 形态结构复用（select/date-picker 等移动形态的承载底座），单独使用时即静态面板。

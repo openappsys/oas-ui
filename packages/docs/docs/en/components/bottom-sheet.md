@@ -1,10 +1,10 @@
 ---
-description: "Mobile bottom sheet container: a bottom-risen panel with drag handle and backdrop, closable via drag-down / backdrop click / Esc, with safe-area inset and focus trap built in; the passive passthrough…"
+description: "Mobile bottom sheet container: a bottom-risen panel with drag handle and backdrop, closable via a fast flick / a slow drag past half the panel / backdrop click / Esc, with an opt-in half detent (detents), plus safe-area inset and focus trap built in; the passive passthrough mode doubles as a structural placeholder for overlay components' PC forms."
 ---
 
 # BottomSheet
 
-Mobile bottom sheet container: a bottom-risen panel with drag handle and backdrop, closable via drag-down / backdrop click / Esc, with safe-area inset and focus trap built in; the `passive` passthrough mode doubles as a structural placeholder for overlay components' PC forms.
+Mobile bottom sheet container: a bottom-risen panel with drag handle and backdrop, closable via a fast flick / a slow drag past half the panel / backdrop click / Esc, with an opt-in half detent (`detents`), plus safe-area inset and focus trap built in; the `passive` passthrough mode doubles as a structural placeholder for overlay components' PC forms.
 
 ## Basic usage
 
@@ -12,7 +12,8 @@ Mobile bottom sheet container: a bottom-risen panel with drag handle and backdro
   <oas-space>
     <oas-button type="primary" id="bs-open">Open sheet</oas-button>
   </oas-space>
-  <p>The panel rises from the bottom with a backdrop; drag the handle past the threshold, click the backdrop, or press <code>Esc</code> to request a close — <code>oas-close</code>'s <code>detail.reason</code> tells them apart (<code>drag</code> / <code>backdrop</code> / <code>esc</code>). The component never mutates the controlled <code>open</code>; the host closes it by removing the attribute.</p>
+  <p>The panel rises from the bottom with a backdrop; drag the handle, click the backdrop, or press <code>Esc</code> to request a close — <code>oas-close</code>'s <code>detail.reason</code> tells them apart (<code>drag</code> / <code>backdrop</code> / <code>esc</code>). The component never mutates the controlled <code>open</code>; the host closes it by removing the attribute.</p>
+  <p>Drag-to-close is velocity-first: <strong>a fast flick (≥ 0.5px/ms) requests a close regardless of distance</strong>, while a slow drag must pass half the panel height (closer to native drawer feel; the old fixed 80px distance threshold is a visible behavior change).</p>
 </DemoBlock>
 
 ## max-height and content scrolling
@@ -22,6 +23,15 @@ Mobile bottom sheet container: a bottom-risen panel with drag handle and backdro
     <oas-button id="bs-open-capped">Capped sheet (50vh)</oas-button>
   </oas-space>
   <p><code>max-height</code> caps the panel height (default 85vh); overflowing content scrolls inside the panel instead of breaking the viewport.</p>
+</DemoBlock>
+
+## Half detent (detents)
+
+<DemoBlock title="Half detent (detents)">
+  <oas-space>
+    <oas-button id="bs-open-detents">Sheet with half detent</oas-button>
+  </oas-space>
+  <p><code>detents="half"</code> enables a half detent: dragging down to half the panel snaps and rests there (<code>data-detent="half"</code>); dragging down again past the decision point requests a close, and dragging up returns to full. The handle also becomes a keyboard-operable detent switch (<code>Enter</code> / <code>Space</code>), with <code>aria-expanded</code> and an in-panel status region announcing the detent. It is off by default, so the single full-open behavior is unchanged.</p>
 </DemoBlock>
 
 ## Passive passthrough (structural placeholder)
@@ -41,12 +51,13 @@ onMounted(async () => {
   window.toast = toast
   const reasonLabel = (reason) =>
     reason === 'drag' ? 'drag handle' : reason === 'backdrop' ? 'backdrop click' : 'Esc key'
-  window.openBs = (id, maxHeight) => {
+  window.openBs = (id, maxHeight, detents) => {
     let el = document.getElementById(id)
     if (el) el.remove()
     el = document.createElement('oas-bottom-sheet')
     el.id = id
     if (maxHeight) el.setAttribute('max-height', maxHeight)
+    if (detents) el.setAttribute('detents', detents)
     el.innerHTML =
       '<div style="padding:4px 0">' +
       '<p style="margin:0 0 12px;font-weight:600">Actions</p>' +
@@ -63,6 +74,7 @@ onMounted(async () => {
   }
   document.getElementById('bs-open')?.addEventListener('click', () => window.openBs('bs-basic'))
   document.getElementById('bs-open-capped')?.addEventListener('click', () => window.openBs('bs-capped', '50vh'))
+  document.getElementById('bs-open-detents')?.addEventListener('click', () => window.openBs('bs-detents', null, 'half'))
 })
 </script>
 
@@ -74,6 +86,7 @@ onMounted(async () => {
 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
+| `detents` | Multi-detent mode (opt-in): when the value contains `half`, enables a half detent — dragging down to half the panel snaps and rests there (host mirrors `data-detent="half"`; full is `"full"`); dragging down again past the decision point requests a close, dragging up returns to full. The handle becomes a keyboard-operable detent switch (Enter / Space toggles full and half) and detent changes are announced through a visually hidden status region. Disabled by default (single full-open state, no new behavior); invalid values are ignored | `string` | — |
 | `max-height` | Panel max height, default 85vh; overflowing content scrolls inside the panel | `string` | — |
 | `open` | Controlled open state (single source of truth). Shows the bottom panel and backdrop when open; gestures (drag handle / backdrop click / Esc) only emit oas-close requests — the host removes open to actually close (the component never mutates the controlled value) | `boolean` | — |
 | `passive` | Passive passthrough mode — hides backdrop and drag handle, disables overlay positioning and gestures; renders a static structure placeholder only (for overlay components PC-form reuse; SSR/client structure strictly identical) | `boolean` | — |
@@ -99,6 +112,7 @@ onMounted(async () => {
 | `--oas-glass-ring` | `transparent` |
 
 - `open` is controlled: component gestures (drag / backdrop / Esc) only emit `oas-close`; the host completes closing by removing `open`.
+- Drag-to-close is velocity-first: a fast flick (≥ 0.5px/ms) requests a close regardless of distance, while a slow drag must pass half the panel height (the old fixed 80px threshold is a visible behavior change). With `detents="half"`, a slow drag snaps between full / half / closed, and dragging down again past the decision point requests a close.
 - Esc goes through the shared overlay escape-layer stack (document-level listener): it does not depend on focus routing — pressing Esc still closes the sheet after a blank-area click leaves focus on body; with multiple overlays open the last one opened closes first; the layer is pushed only while `open` and released on close/disconnect.
 - Focus trap built in: on open, focus moves to the first focusable element inside the panel; if the browser drops the first-frame focus (e.g., WebKit timing), it retries once and finally focuses the panel container (`tabindex="-1"`) — focus always ends up inside the panel and stays trapped there; `safe-area-inset-bottom` is honored for gesture-bar devices.
 - `passive` mode is meant for overlay components' PC-form structure reuse (the carrier behind select/date-picker mobile forms); standalone it is simply a static panel.

@@ -498,7 +498,8 @@
     "attrs": {
       "open": "Controlled open state (single source of truth). Shows the bottom panel and backdrop when open; gestures (drag handle / backdrop click / Esc) only emit oas-close requests — the host removes open to actually close (the component never mutates the controlled value)",
       "max-height": "Panel max height, default 85vh; overflowing content scrolls inside the panel",
-      "passive": "Passive passthrough mode — hides backdrop and drag handle, disables overlay positioning and gestures; renders a static structure placeholder only (for overlay components PC-form reuse; SSR/client structure strictly identical)"
+      "passive": "Passive passthrough mode — hides backdrop and drag handle, disables overlay positioning and gestures; renders a static structure placeholder only (for overlay components PC-form reuse; SSR/client structure strictly identical)",
+      "detents": "Multi-detent mode (opt-in): when the value contains `half`, enables a half detent — dragging down to half the panel snaps and rests there (host mirrors `data-detent=\"half\"`; full is `\"full\"`); dragging down again past the decision point requests a close, dragging up returns to full. The handle becomes a keyboard-operable detent switch (Enter / Space toggles full and half) and detent changes are announced through a visually hidden status region. Disabled by default (single full-open state, no new behavior); invalid values are ignored"
     },
     "events": {
       "oas-close": "Close request; detail.reason is drag (handle dragged past threshold) / backdrop (backdrop click) / esc (Escape key). The component only emits — the host decides to close by removing open"
