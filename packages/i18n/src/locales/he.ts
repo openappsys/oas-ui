@@ -532,6 +532,10 @@ export const he: LocaleMessages = {
   'pullRefresh.release': 'שחרר לרענון',
   'pullRefresh.refreshing': 'מרענן…',
   'pullRefresh.success': 'הרענון הצליח',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'מיקום החלונית',
+  'bottomSheet.detentHalf': 'החלונית פתוחה למחצה',
+  'bottomSheet.detentFull': 'החלונית פתוחה במלואה',
 
   // conversation（会话族：bubble/attachment/message-scroller/message-row）
   'bubble.loading': 'מקליד…',

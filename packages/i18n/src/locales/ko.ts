@@ -528,6 +528,10 @@ export const ko: LocaleMessages = {
   'pullRefresh.release': '놓으면 새로고침',
   'pullRefresh.refreshing': '새로고침 중…',
   'pullRefresh.success': '새로고침 완료',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': '시트 위치',
+  'bottomSheet.detentHalf': '시트가 반쯤 펼쳐졌습니다',
+  'bottomSheet.detentFull': '시트가 모두 펼쳐졌습니다',
   'datePicker.shortcutThisQuarter': '이번 분기',
 
   // conversation(대화 패밀리)

@@ -535,6 +535,10 @@ export const zhCN = {
   'pullRefresh.release': '松开立即刷新',
   'pullRefresh.refreshing': '刷新中…',
   'pullRefresh.success': '刷新成功',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': '面板档位',
+  'bottomSheet.detentHalf': '面板已半展开',
+  'bottomSheet.detentFull': '面板已全展开',
 
   // conversation（会话族：bubble/attachment/message-scroller/message-row）
   'bubble.loading': '正在输入…',

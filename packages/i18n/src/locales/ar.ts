@@ -528,6 +528,10 @@ export const ar: LocaleMessages = {
   'pullRefresh.release': 'أفلت للتحديث',
   'pullRefresh.refreshing': 'جارٍ التحديث…',
   'pullRefresh.success': 'تم التحديث',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'موضع اللوحة',
+  'bottomSheet.detentHalf': 'تم فتح اللوحة جزئيًا',
+  'bottomSheet.detentFull': 'تم فتح اللوحة بالكامل',
   'datePicker.shortcutThisQuarter': 'هذا الربع',
 
   // conversation (عائلة المحادثة)

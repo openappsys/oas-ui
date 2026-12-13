@@ -1,4 +1,12 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import {
+  beginGesture,
+  createVelocitySampler,
+  DEFAULT_FLICK_VELOCITY,
+  finishGesture,
+  type GestureSession,
+  trackGesture,
+} from '../../shared/gesture.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /**
@@ -20,11 +28,44 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
  *   不支持 dvh 的引擎保留 vh）
  * - `passive`：被动透传模式（浮层组件 PC 形态的结构占位，无容器行为；移动端移除后
  *   变为底部抽屉容器——浮层组件模板恒包 bottom-sheet 保 SSR/客户端结构一致）
+ * - `detents`：多段档位（opt-in）——值含 `half` 时启用半开档位：拖到面板半高吸附停驻
+ *   （`data-detent="half"`），再次下拉越过判定请求关闭，向上拖回全开。缺省不启用（单一全开态，
+ *   零新行为）；非法值忽略。
+ *
+ * 下滑手势判定（`oas-close` reason=drag）：
+ * - **速度优先**：快速下滑（速度 ≥ 0.5px/ms，`shared/gesture` 采样器）无视位移即请求关闭；
+ *   快速上推回全开。速度窗口 dt 低于 8ms（合成事件同刻连发）回退位移判定。
+ * - **慢速位移**：未启用 detents 时滑过面板高度一半（无布局环境兜底 80px）即请求关闭；
+ *   启用 detents 时吸附到最近档位（全开 / 半开 / 关闭）。
  *
  * 事件（bubbles + composed）：
- * - `oas-close`：请求关闭（下滑手势超阈值 / 点 backdrop / Esc），detail `{ reason }`
+ * - `oas-close`：请求关闭（下滑手势判定通过 / 点 backdrop / Esc），detail `{ reason }`
  *   （reason: 'drag' | 'backdrop' | 'esc'）；宿主监听后移除 open 属性关闭
+ *
+ * a11y：启用 detents 时拖拽把手升级为「档位切换」控件（`role="button"` + `aria-expanded`
+ * 全开为 true / 半开为 false，Enter / Space 切换全开与半开——手势的键盘等价路径）；
+ * 档位变化经面板内 `role="status"` 纯视觉隐藏区播报（文案走 i18n）。未启用 detents 时
+ * 把手维持 `aria-hidden` 装饰语义，零行为变化。
  */
+
+/** 速度判定阈值（px/ms）：与 swipe-cell 对齐——快速下滑无视位移即请求关闭 */
+const FLICK = DEFAULT_FLICK_VELOCITY
+
+/**
+ * 无布局环境（未排版 / 单测）下的面板高度兜底：160 令慢速阈值保持历史口径 80px。
+ * 真实浏览器一律按实测面板高度（一半）判定。
+ */
+const FALLBACK_SHEET_HEIGHT = 160
+
+/** 档位状态（仅 `detents` 启用时有意义；缺省全开） */
+type Detent = 'full' | 'half'
+
+/** 单次下滑手势：会话 + 起始偏移 + 面板高度快照 */
+interface DragState {
+  session: GestureSession
+  startOffset: number
+  height: number
+}
 
 const STYLE = `
 :host {
@@ -133,6 +174,27 @@ const STYLE = `
   border-radius: 2px;
   background: var(--oas-color-border);
 }
+/* 档位把手（detents 启用时解锁为 role="button"）：键盘等价路径的可见焦点环 */
+.handle:focus-visible {
+  box-shadow: var(--oas-focus-ring);
+  outline: none;
+  border-radius: var(--oas-radius-sm);
+}
+/* 档位播报区：纯视觉隐藏（读屏可见），档位变化时更新文案 */
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* 半开档位：面板下移自身高度一半（内联 px 优先，本规则兜底声明式/首帧状态） */
+:host([open][data-detent='half']) .sheet {
+  transform: translateY(50%);
+}
 .content {
   flex: 1;
   min-height: 0;
@@ -145,14 +207,21 @@ const STYLE = `
 
 export class OASBottomSheet extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'max-height', 'passive']
+    return ['open', 'max-height', 'passive', 'detents']
   }
 
   private sheet: HTMLElement | null = null
   private backdrop: HTMLElement | null = null
-  private dragStartY = 0
-  private dragDeltaY = 0
-  private dragging = false
+  private handle: HTMLElement | null = null
+  private statusEl: HTMLElement | null = null
+  /** 进行中的下滑手势（null = 无手势） */
+  private drag: DragState | null = null
+  /** 拖动中的面板偏移（px，0 = 全开） */
+  private dragOffset = 0
+  /** 手势速度采样（快速下滑关断用；每手势重置） */
+  private velocity = createVelocitySampler()
+  /** 当前档位（仅 detents 启用时离开 full） */
+  private detent: Detent = 'full'
   /** 共享 Esc 层释放句柄（open 时压栈、关闭/passive/断开退栈；幂等） */
   private releaseEscapeLayer: (() => void) | null = null
   /** 聚焦兜底重试的 rAF 句柄（null = 未排程） */
@@ -163,6 +232,7 @@ export class OASBottomSheet extends OASElement {
     if (this.hasAttr('open')) this.requestClose('backdrop')
   }
   private onHandlePointerDown = (e: PointerEvent): void => this.startDrag(e)
+  private onHandleKeydown = (e: Event): void => this.onHandleKey(e as KeyboardEvent)
   private onHostKeydown = (e: Event): void => this.onKey(e as KeyboardEvent)
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
@@ -172,6 +242,7 @@ export class OASBottomSheet extends OASElement {
       <div class="backdrop" part="backdrop" aria-hidden="true"></div>
       <div class="sheet" part="sheet" role="dialog" aria-modal="true" tabindex="-1">
         <div class="handle" part="handle" aria-hidden="true"></div>
+        <span class="status" part="status" role="status" aria-live="polite"></span>
         <div class="content" part="content"><slot></slot></div>
       </div>
     `
@@ -180,9 +251,12 @@ export class OASBottomSheet extends OASElement {
   private bind(): void {
     this.backdrop = this.shadow.querySelector<HTMLElement>('.backdrop')
     this.sheet = this.shadow.querySelector<HTMLElement>('.sheet')
-    const handle = this.shadow.querySelector<HTMLElement>('.handle')
+    this.handle = this.shadow.querySelector<HTMLElement>('.handle')
+    this.statusEl = this.shadow.querySelector<HTMLElement>('.status')
+    const handle = this.handle
     this.backdrop?.addEventListener('click', this.onBackdropClick)
     handle?.addEventListener('pointerdown', this.onHandlePointerDown)
+    handle?.addEventListener('keydown', this.onHandleKeydown)
     // 键盘监听挂宿主而非 shadowRoot：面板控件是 light DOM slot 内容，其 keydown 冒泡
     // 路径不经过本组件 shadowRoot——挂 shadowRoot 会漏掉全部真实焦点场景（与 Esc 焦点
     // 路由缺陷同源）。Esc 已移交 overlay-stack 文档级层栈，这里只承载 Tab 焦点陷阱。
@@ -192,6 +266,7 @@ export class OASBottomSheet extends OASElement {
     this.onCleanup(() => {
       this.cancelFocusRetry()
       this.releaseOverlay()
+      handle?.removeEventListener('keydown', this.onHandleKeydown)
     })
     this.onCleanup(() => this.endDrag())
   }
@@ -218,10 +293,13 @@ export class OASBottomSheet extends OASElement {
   protected override update(): void {
     const sheet = this.sheet
     if (!sheet) return
+    // detents 关闭（移除 / 非法值）时档位归全开：半开位移与镜像都不得残留
+    if (!this.detentsEnabled()) this.detent = 'full'
     // passive 被动透传：不做任何容器行为（max-height/聚焦/Esc 层均跳过）
     if (this.hasAttr('passive')) {
       this.releaseOverlay()
       this.cancelFocusRetry()
+      this.syncDetentUi()
       return
     }
     // max-height：vh 数值（如 "85"）或带单位值（如 "600px"）
@@ -244,7 +322,15 @@ export class OASBottomSheet extends OASElement {
     } else {
       this.releaseOverlay()
       this.cancelFocusRetry()
+      // 关闭即复位档位（下次打开从全开开始）；清掉手势残留的内联位移，
+      // 否则 data-detent/拖动写入的 translateY 会盖住收起动画
+      this.detent = 'full'
+      this.endDrag()
+      sheet.style.transform = ''
+      if (this.statusEl) this.statusEl.textContent = ''
     }
+    this.syncDetentUi()
+    this.syncDetentOffset()
   }
 
   /** 请求关闭：宿主监听 oas-close 后移除 open 属性（受控通道，组件不擅自改 open） */
@@ -348,15 +434,18 @@ export class OASBottomSheet extends OASElement {
     this.focusRetryFrame = null
   }
 
-  // ---- 下滑手势：pointerdown 起步，move 跟手，up 判定（超阈值关 / 未超回弹） ----
+  // ---- 下滑手势：pointerdown 起步，move 跟手，up 按速度 / 档位判定 ----
 
   private startDrag(e: PointerEvent): void {
     if (!this.hasAttr('open')) return
     if (e.button !== 0 && e.pointerType !== 'touch') return
     e.preventDefault()
-    this.dragging = true
-    this.dragStartY = e.clientY
-    this.dragDeltaY = 0
+    const height = this.panelHeight()
+    const startOffset = this.detent === 'half' ? height / 2 : 0
+    this.drag = { session: beginGesture(e), startOffset, height }
+    this.dragOffset = startOffset
+    this.velocity.reset()
+    this.velocity.push(e.clientY, e.timeStamp)
     this.sheet?.classList.add('dragging')
     document.addEventListener('pointermove', this.onDragMove, { passive: false })
     document.addEventListener('pointerup', this.endDragGesture, { once: true })
@@ -364,30 +453,143 @@ export class OASBottomSheet extends OASElement {
   }
 
   private onDragMove = (e: PointerEvent): void => {
-    if (!this.dragging || !this.sheet) return
+    const drag = this.drag
+    if (!drag || !this.sheet) return
     e.preventDefault()
-    const delta = Math.max(0, e.clientY - this.dragStartY) // 只跟下滑（不跟上升）
-    this.dragDeltaY = delta
-    this.sheet.style.transform = `translateY(${delta}px)`
+    trackGesture(drag.session, e)
+    // 只跟下滑（上推钳到 0，半开态上推可回到全开），下沿钳到面板高度
+    const offset = Math.max(0, Math.min(drag.height, drag.startOffset + drag.session.dy))
+    this.dragOffset = offset
+    this.sheet.style.transform = `translateY(${offset}px)`
+    this.velocity.push(e.clientY, e.timeStamp)
   }
 
-  private endDragGesture = (): void => {
-    if (!this.dragging) return
-    this.dragging = false
+  private endDragGesture = (e?: Event): void => {
+    const drag = this.drag
+    if (!drag) return
+    this.drag = null
+    finishGesture(drag.session, e?.type === 'pointercancel' ? 'cancel' : 'up')
     this.sheet?.classList.remove('dragging')
     document.removeEventListener('pointermove', this.onDragMove)
-    const threshold = 80 // 下滑超 80px 判定关闭，否则回弹归位
-    if (this.dragDeltaY > threshold) {
+    this.settleDrag(drag)
+  }
+
+  /**
+   * 落定判定：速度优先（快速下滑即关、快速上推回全开），否则吸附最近档位。
+   * 档位集合：未启用 detents = [全开 0, 关闭 height]（最近即「过面板一半关」）；
+   * 启用 detents = [全开 0, 半开 height/2, 关闭 height]。
+   */
+  private settleDrag(drag: DragState): void {
+    const offset = this.dragOffset
+    const velocity = this.velocity.velocity()
+    const detents = this.detentsEnabled()
+    let target: number
+    if (velocity >= FLICK) {
+      target = drag.height
+    } else if (velocity <= -FLICK) {
+      target = 0
+    } else {
+      const stops = detents ? [0, drag.height / 2, drag.height] : [0, drag.height]
+      target = 0
+      let best = Infinity
+      for (const stop of stops) {
+        const distance = Math.abs(offset - stop)
+        // 等距时先出现者优先（全开优先于关闭，与历史「严格大于阈值才关」一致）
+        if (distance < best) {
+          best = distance
+          target = stop
+        }
+      }
+    }
+    this.velocity.reset()
+    if (target >= drag.height) {
       if (this.sheet) this.sheet.style.transform = ''
       this.requestClose('drag')
-    } else if (this.sheet) {
-      this.sheet.style.transform = ''
+    } else if (target > 0) {
+      this.setDetent('half')
+    } else {
+      this.setDetent('full')
     }
-    this.dragDeltaY = 0
+  }
+
+  /** 面板高度（px）：未排版环境（happy-dom / 首帧）回落兜底值，保持历史慢速阈值 80px */
+  private panelHeight(): number {
+    const height = this.sheet?.getBoundingClientRect().height ?? 0
+    return Number.isFinite(height) && height > 0 ? height : FALLBACK_SHEET_HEIGHT
+  }
+
+  /** 是否启用半开档位（`detents` 值含 half） */
+  private detentsEnabled(): boolean {
+    return this.getAttr('detents', '')
+      .split(/[\s,]+/)
+      .some((token) => token === 'half')
+  }
+
+  /** 写入档位（全开 / 半开）并同步视觉、aria 与读屏播报 */
+  private setDetent(next: Detent): void {
+    const changed = next !== this.detent
+    this.detent = next
+    this.syncDetentUi()
+    this.syncDetentOffset()
+    // 只在档位真正变化时播报（回弹到原档位不重复打扰）
+    if (changed) this.announceDetent()
+  }
+
+  /** 档位状态镜像：`data-detent` 供 CSS/宿主消费；把手解锁为档位切换控件 */
+  private syncDetentUi(): void {
+    const enabled = this.detentsEnabled() && !this.hasAttr('passive')
+    const open = this.hasAttr('open')
+    if (enabled && open) this.setAttribute('data-detent', this.detent)
+    else this.removeAttribute('data-detent')
+    const handle = this.handle
+    if (!handle) return
+    if (enabled) {
+      handle.removeAttribute('aria-hidden')
+      handle.setAttribute('role', 'button')
+      handle.setAttribute('tabindex', '0')
+      handle.setAttribute('aria-label', this.t('bottomSheet.detentLabel'))
+      handle.setAttribute('aria-expanded', open && this.detent === 'full' ? 'true' : 'false')
+    } else {
+      handle.setAttribute('aria-hidden', 'true')
+      handle.removeAttribute('role')
+      handle.removeAttribute('tabindex')
+      handle.removeAttribute('aria-label')
+      handle.removeAttribute('aria-expanded')
+    }
+  }
+
+  /** 半开档位的位移（内联 px，与拖动同一单位保证过渡可插值）；拖动中不干预 */
+  private syncDetentOffset(): void {
+    const sheet = this.sheet
+    if (!sheet || this.drag) return
+    if (!this.hasAttr('open') || this.detent !== 'half') {
+      sheet.style.transform = ''
+      return
+    }
+    sheet.style.transform = `translateY(${this.panelHeight() / 2}px)`
+  }
+
+  /** 读屏播报档位变化（detents 启用时；纯视觉隐藏的 status 区） */
+  private announceDetent(): void {
+    if (!this.statusEl || !this.hasAttr('open') || !this.detentsEnabled()) return
+    this.statusEl.textContent = this.t(this.detent === 'half' ? 'bottomSheet.detentHalf' : 'bottomSheet.detentFull')
+  }
+
+  /** 把手的键盘等价路径：Enter / Space 在半开与全开之间切换 */
+  private onHandleKey(e: KeyboardEvent): void {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+    if (!this.hasAttr('open') || !this.detentsEnabled()) return
+    if (e.cancelable) e.preventDefault()
+    this.setDetent(this.detent === 'full' ? 'half' : 'full')
   }
 
   private endDrag(): void {
     document.removeEventListener('pointermove', this.onDragMove)
+    document.removeEventListener('pointerup', this.endDragGesture)
+    document.removeEventListener('pointercancel', this.endDragGesture)
+    this.drag = null
+    this.dragOffset = 0
+    this.velocity.reset()
   }
 
   // ---- 焦点陷阱（Tab 圈内循环，参照 drawer 先例） ----

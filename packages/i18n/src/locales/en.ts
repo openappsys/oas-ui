@@ -457,6 +457,10 @@ export const en: LocaleMessages = {
   'pullRefresh.release': 'Release to refresh',
   'pullRefresh.refreshing': 'Refreshing…',
   'pullRefresh.success': 'Refresh successful',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'Sheet detent',
+  'bottomSheet.detentHalf': 'Sheet half expanded',
+  'bottomSheet.detentFull': 'Sheet fully expanded',
 
   // conversation (chat family: bubble/attachment/message-scroller/message-row)
   'bubble.loading': 'Typing…',

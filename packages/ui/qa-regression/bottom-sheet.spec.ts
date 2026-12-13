@@ -230,3 +230,197 @@ test('bottom-sheet max-height 限高：50vh 封顶写入手柄且面板不超限
   expect(r.height).toBe(192)
   expect(r.height, '面板实际高度不得超过 50vh').toBeLessThanOrEqual(r.vh * 0.5 + 1)
 })
+
+// ---------------------------------------------------------------------------
+// 下滑判定升级（速度关断 + 多段档位）——移动仿真（isMobile 仅 Chromium 支持）
+// ---------------------------------------------------------------------------
+
+/** 在页面内创建指定档位配置的抽屉（固定内容高度，几何可预测） */
+async function mountSheet(page: Page, id: string, detents?: string): Promise<void> {
+  await page.evaluate(
+    ({ id, detents }) => {
+      document.getElementById(id)?.remove()
+      const el = document.createElement('oas-bottom-sheet')
+      el.id = id
+      if (detents) el.setAttribute('detents', detents)
+      el.innerHTML = '<div style="height:240px;margin:0">内容</div>'
+      el.addEventListener('oas-close', (e: Event) => {
+        ;(window as any).__bsCloseDetail = (e as CustomEvent).detail
+        el.removeAttribute('open')
+      })
+      el.setAttribute('open', '')
+      document.body.appendChild(el)
+    },
+    { id, detents },
+  )
+  await page.waitForFunction(
+    (sid) => {
+      const el = document.getElementById(sid) as HTMLElement | null
+      return el?.shadowRoot != null && el.hasAttribute('open')
+    },
+    id,
+    { timeout: 5000 },
+  )
+}
+
+/** 读面板几何 / 档位状态 / aria 快照 */
+async function sheetSnapshot(page: Page, id: string) {
+  return page.evaluate((sid) => {
+    const el = document.getElementById(sid) as HTMLElement
+    const root = el.shadowRoot!
+    const sheet = root.querySelector('[part="sheet"]') as HTMLElement
+    const handle = root.querySelector('[part="handle"]') as HTMLElement
+    const status = root.querySelector('[part="status"]') as HTMLElement
+    return {
+      height: sheet.getBoundingClientRect().height,
+      transform: sheet.style.transform,
+      detent: el.getAttribute('data-detent'),
+      open: el.hasAttribute('open'),
+      role: handle.getAttribute('role'),
+      expanded: handle.getAttribute('aria-expanded'),
+      label: handle.getAttribute('aria-label'),
+      status: status.textContent,
+    }
+  }, id)
+}
+
+/**
+ * 受控时间戳下发一次下滑手势（同单测手法：合成事件同刻构造时 timeStamp 不可控，
+ * 显式覆盖实例属性驱动速度窗口）。points = [[clientY, timeStamp], ...]：首点为 down，
+ * 其余点均为 move（末点位置即落定位置），组件在末点位置派发 up。
+ */
+async function dragSheet(page: Page, id: string, points: Array<[number, number]>): Promise<void> {
+  await page.evaluate(
+    ({ id, points }) => {
+      const el = document.getElementById(id)!
+      const handle = el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement
+      const pe = (type: string, y: number, timeStamp: number): PointerEvent => {
+        const ev = new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          button: 0,
+          pointerId: 9,
+          clientX: 100,
+          clientY: y,
+        })
+        Object.defineProperty(ev, 'timeStamp', { value: timeStamp })
+        return ev
+      }
+      handle.dispatchEvent(pe('pointerdown', points[0]![0], points[0]![1]))
+      for (let i = 1; i < points.length; i++) document.dispatchEvent(pe('pointermove', points[i]![0], points[i]![1]))
+      const last = points[points.length - 1]!
+      document.dispatchEvent(pe('pointerup', last[0], last[1]))
+    },
+    { id, points },
+  )
+}
+
+test.describe('下滑判定升级（移动仿真）', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
+  test.skip(({ browserName }) => browserName !== 'chromium', '移动触屏仿真仅 chromium')
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-bottom-sheet')
+    await page.evaluate(() => {
+      ;(window as any).__bsCloseDetail = null
+    })
+  })
+
+  test('快速下滑（位移未过半）按速度请求关闭：oas-close reason=drag 且宿主收起', async ({ page }) => {
+    await mountSheet(page, 'bs-fast')
+    // 15px / 20ms = 0.75px/ms ≥ 0.5（末段 7px/10ms）：位移远不足半高也关
+    await dragSheet(page, 'bs-fast', [
+      [400, 0],
+      [408, 10],
+      [415, 20],
+    ])
+    await page.waitForFunction(() => (window as any).__bsCloseDetail != null, null, { timeout: 5000 })
+    expect(await page.evaluate(() => (window as any).__bsCloseDetail)).toEqual({ reason: 'drag' })
+    await page.waitForFunction(() => !document.getElementById('bs-fast')?.hasAttribute('open'))
+  })
+
+  test('慢速拖拽：不足面板一半回弹全开；过一半请求关闭', async ({ page }) => {
+    await mountSheet(page, 'bs-slow')
+    const h = (await sheetSnapshot(page, 'bs-slow')).height
+    expect(h, '面板应有可测高度').toBeGreaterThan(200)
+    // 0.4h / 1000ms ≈ 0.12px/ms：速度不达标，按位移判定 → 回弹
+    await dragSheet(page, 'bs-slow', [
+      [400, 0],
+      [400 + h * 0.2, 500],
+      [400 + h * 0.4, 1000],
+    ])
+    let snap = await sheetSnapshot(page, 'bs-slow')
+    expect(snap.open).toBe(true)
+    expect(snap.transform, '回弹归位').toBe('')
+    expect(await page.evaluate(() => (window as any).__bsCloseDetail)).toBeNull()
+    // 0.6h → 过一半 → 请求关闭
+    await dragSheet(page, 'bs-slow', [
+      [400, 0],
+      [400 + h * 0.3, 1500],
+      [400 + h * 0.6, 2000],
+    ])
+    await page.waitForFunction(() => (window as any).__bsCloseDetail != null, null, { timeout: 5000 })
+    expect(await page.evaluate(() => (window as any).__bsCloseDetail)).toEqual({ reason: 'drag' })
+  })
+
+  test('detents 三态：全开 → 半开（吸附停驻）→ 关闭；向上拖回全开', async ({ page }) => {
+    await mountSheet(page, 'bs-detents', 'half')
+    const h = (await sheetSnapshot(page, 'bs-detents')).height
+    // 全开 → 半开（慢速下拉 0.3h）
+    await dragSheet(page, 'bs-detents', [
+      [400, 0],
+      [400 + h * 0.15, 500],
+      [400 + h * 0.3, 1000],
+    ])
+    let snap = await sheetSnapshot(page, 'bs-detents')
+    expect(snap.open).toBe(true)
+    expect(snap.detent).toBe('half')
+    expect(parseFloat(/translateY\(([-\d.]+)px\)/.exec(snap.transform)?.[1] ?? '0')).toBeCloseTo(h / 2, 0)
+    // 半开 → 关闭（再慢速下拉 0.4h → 0.9h，越过判定）
+    await dragSheet(page, 'bs-detents', [
+      [400, 0],
+      [400 + h * 0.2, 1500],
+      [400 + h * 0.4, 2000],
+    ])
+    await page.waitForFunction(() => (window as any).__bsCloseDetail != null, null, { timeout: 5000 })
+    expect(await page.evaluate(() => (window as any).__bsCloseDetail)).toEqual({ reason: 'drag' })
+    await page.waitForFunction(() => !document.getElementById('bs-detents')?.hasAttribute('open'))
+
+    // 重新打开：半开 → 向上拖回全开
+    await mountSheet(page, 'bs-detents', 'half')
+    await dragSheet(page, 'bs-detents', [
+      [400, 0],
+      [400 + h * 0.15, 2500],
+      [400 + h * 0.3, 3000],
+    ])
+    expect((await sheetSnapshot(page, 'bs-detents')).detent).toBe('half')
+    await dragSheet(page, 'bs-detents', [
+      [400, 0],
+      [400 - h * 0.15, 3500],
+      [400 - h * 0.3, 4000],
+    ])
+    snap = await sheetSnapshot(page, 'bs-detents')
+    expect(snap.open).toBe(true)
+    expect(snap.detent).toBe('full')
+    expect(snap.transform, '全开无内联位移').toBe('')
+  })
+
+  test('detents 档位 aria：把手 role=button + aria-expanded，档位变化读屏文案同步', async ({ page }) => {
+    await mountSheet(page, 'bs-aria', 'half')
+    const h = (await sheetSnapshot(page, 'bs-aria')).height
+    let snap = await sheetSnapshot(page, 'bs-aria')
+    expect(snap.role).toBe('button')
+    expect(snap.expanded, '全开 aria-expanded=true').toBe('true')
+    expect(snap.label).toBe('面板档位')
+    await dragSheet(page, 'bs-aria', [
+      [400, 0],
+      [400 + h * 0.15, 500],
+      [400 + h * 0.3, 1000],
+    ])
+    snap = await sheetSnapshot(page, 'bs-aria')
+    expect(snap.expanded, '半开 aria-expanded=false').toBe('false')
+    expect(snap.status).toBe('面板已半展开')
+  })
+})

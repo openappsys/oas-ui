@@ -528,6 +528,10 @@ export const de: LocaleMessages = {
   'pullRefresh.release': 'Loslassen zum Aktualisieren',
   'pullRefresh.refreshing': 'Aktualisieren…',
   'pullRefresh.success': 'Aktualisiert',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'Sheet-Position',
+  'bottomSheet.detentHalf': 'Sheet halb geöffnet',
+  'bottomSheet.detentFull': 'Sheet vollständig geöffnet',
   'datePicker.shortcutThisQuarter': 'Dieses Quartal',
 
   // conversation (Chat-Familie)

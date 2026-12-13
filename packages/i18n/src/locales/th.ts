@@ -441,6 +441,10 @@ export const th: LocaleMessages = {
   'pullRefresh.release': 'ปล่อยเพื่อรีเฟรช',
   'pullRefresh.refreshing': 'กำลังรีเฟรช…',
   'pullRefresh.success': 'รีเฟรชสำเร็จ',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'ตำแหน่งแผง',
+  'bottomSheet.detentHalf': 'แผงเปิดครึ่งหนึ่ง',
+  'bottomSheet.detentFull': 'แผงเปิดเต็มที่',
   'bubble.loading': 'กำลังพิมพ์…',
   'bubble.reactions': 'ปฏิกิริยา',
   'attachment.remove': 'นำ {name} ออก',

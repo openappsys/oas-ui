@@ -532,6 +532,10 @@ export const hi: LocaleMessages = {
   'pullRefresh.release': 'रीफ़्रेश के लिए छोड़ें',
   'pullRefresh.refreshing': 'रीफ़्रेश हो रहा है…',
   'pullRefresh.success': 'रीफ़्रेश सफल रहा',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'शीट स्थिति',
+  'bottomSheet.detentHalf': 'शीट आधी खुली है',
+  'bottomSheet.detentFull': 'शीट पूरी खुली है',
 
   // conversation (चैट फ़ैमिली: bubble/attachment/message-scroller/message-row)
   'bubble.loading': 'टाइप कर रहे हैं…',

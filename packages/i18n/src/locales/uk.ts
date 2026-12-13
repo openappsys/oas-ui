@@ -532,6 +532,10 @@ export const uk: LocaleMessages = {
   'pullRefresh.release': 'Відпустіть, щоб оновити',
   'pullRefresh.refreshing': 'Оновлення…',
   'pullRefresh.success': 'Оновлено',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'Положення панелі',
+  'bottomSheet.detentHalf': 'Панель відкрита наполовину',
+  'bottomSheet.detentFull': 'Панель повністю відкрита',
 
   // conversation (сімейство чату: bubble/attachment/message-scroller/message-row)
   'bubble.loading': 'Друкує…',

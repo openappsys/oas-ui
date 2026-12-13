@@ -528,6 +528,10 @@ export const ja: LocaleMessages = {
   'pullRefresh.release': '指を離して更新',
   'pullRefresh.refreshing': '更新中…',
   'pullRefresh.success': '更新しました',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'シートの位置',
+  'bottomSheet.detentHalf': 'シートを半開きにしました',
+  'bottomSheet.detentFull': 'シートを全開にしました',
   'datePicker.shortcutThisQuarter': '今四半期',
 
   // conversation（チャットファミリー）

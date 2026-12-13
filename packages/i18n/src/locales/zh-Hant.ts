@@ -535,6 +535,10 @@ export const zhHant: LocaleMessages = {
   'pullRefresh.release': '鬆開立即重新整理',
   'pullRefresh.refreshing': '重新整理中…',
   'pullRefresh.success': '重新整理成功',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': '面板檔位',
+  'bottomSheet.detentHalf': '面板已半展開',
+  'bottomSheet.detentFull': '面板已全展開',
 
   // conversation（會話族：bubble/attachment/message-scroller/message-row）
   'bubble.loading': '正在輸入…',

@@ -529,6 +529,10 @@ export const fr: LocaleMessages = {
   'pullRefresh.release': 'Relâcher pour actualiser',
   'pullRefresh.refreshing': 'Actualisation…',
   'pullRefresh.success': 'Actualisé',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'Position du panneau',
+  'bottomSheet.detentHalf': 'Panneau à moitié ouvert',
+  'bottomSheet.detentFull': 'Panneau entièrement ouvert',
   'datePicker.shortcutThisQuarter': 'Ce trimestre',
 
   // conversation (famille conversation)

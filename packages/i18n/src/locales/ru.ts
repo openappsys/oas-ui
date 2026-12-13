@@ -528,6 +528,10 @@ export const ru: LocaleMessages = {
   'pullRefresh.release': 'Отпустите для обновления',
   'pullRefresh.refreshing': 'Обновление…',
   'pullRefresh.success': 'Обновлено',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'Положение панели',
+  'bottomSheet.detentHalf': 'Панель наполовину открыта',
+  'bottomSheet.detentFull': 'Панель полностью открыта',
   'datePicker.shortcutThisQuarter': 'В этом квартале',
 
   // conversation (семейство диалогов)

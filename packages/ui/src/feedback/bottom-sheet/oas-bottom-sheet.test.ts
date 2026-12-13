@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { setLocale } from '@oas-ui/i18n'
+import '@oas-ui/i18n'
 import { OASBottomSheet } from './index.js'
 
 function mount(attrs: Record<string, string> = {}, content = ''): OASBottomSheet {
@@ -247,5 +249,206 @@ describe('OASBottomSheet', () => {
     // rAF 兜底同样让位
     await new Promise((r) => setTimeout(r, 80))
     expect(shadow.activeElement, 'rAF 兜底不得抢兄弟控件焦点').toBe(input)
+  })
+})
+
+// ---------- 下滑判定升级：速度关断 + 多段档位 ----------
+
+function handleOf(el: OASBottomSheet): HTMLElement {
+  return el.shadowRoot!.querySelector<HTMLElement>('.handle')!
+}
+
+function statusOf(el: OASBottomSheet): HTMLElement {
+  return el.shadowRoot!.querySelector<HTMLElement>('.status')!
+}
+
+/** 桩出面板高度（happy-dom 无布局，getBoundingClientRect 全 0） */
+function stubSheetHeight(el: OASBottomSheet, height: number): void {
+  sheet(el).getBoundingClientRect = () => ({ height, width: 375, top: 0, left: 0 }) as DOMRect
+}
+
+function pointerAt(type: string, y: number, timeStamp: number): PointerEvent {
+  const ev = new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    button: 0,
+    pointerId: 1,
+    clientX: 100,
+    clientY: y,
+  })
+  // 显式时间戳驱动速度窗口：合成事件同刻构造时 timeStamp 不可控（同 swipe-cell 手法）
+  Object.defineProperty(ev, 'timeStamp', { value: timeStamp })
+  return ev
+}
+
+/** 完整下滑手势：[clientY, timeStamp] 序列（首点为 down，末点为 up） */
+function dragGesture(el: OASBottomSheet, points: Array<[number, number]>): void {
+  const [down, ...rest] = points
+  handleOf(el).dispatchEvent(pointerAt('pointerdown', down![0], down![1]))
+  for (const [y, t] of rest) document.dispatchEvent(pointerAt('pointermove', y, t))
+  const last = points[points.length - 1]!
+  document.dispatchEvent(pointerAt('pointerup', last[0], last[1]))
+}
+
+describe('OASBottomSheet 下滑判定升级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  function mountOpen(attrs: Record<string, string> = {}, height = 400): OASBottomSheet {
+    const el = mount({ open: '', ...attrs }, '<p>内容</p>')
+    stubSheetHeight(el, height)
+    return el
+  }
+
+  it('快速下滑（位移未过半）按速度请求关闭：oas-close reason=drag', () => {
+    const el = mountOpen()
+    const reasons: unknown[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail))
+    // 10px / 10ms = 1px/ms ≥ 0.5：位移远不足半高也关
+    dragGesture(el, [
+      [100, 0],
+      [110, 10],
+    ])
+    expect(reasons).toEqual([{ reason: 'drag' }])
+  })
+
+  it('慢速下滑过面板高度一半关闭；不过半回弹全开', () => {
+    const el = mountOpen()
+    const reasons: unknown[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail))
+    // 慢速：250px / 1000ms = 0.25px/ms < flick；250 > 400/2
+    dragGesture(el, [
+      [100, 0],
+      [350, 1000],
+    ])
+    expect(reasons).toEqual([{ reason: 'drag' }])
+
+    const el2 = mountOpen()
+    const reasons2: unknown[] = []
+    el2.addEventListener('oas-close', (e) => reasons2.push((e as CustomEvent).detail))
+    // 150px < 200px：回弹全开、零事件
+    dragGesture(el2, [
+      [100, 0],
+      [250, 1000],
+    ])
+    expect(reasons2).toEqual([])
+    expect(sheet(el2).style.transform, '回弹归位').toBe('')
+    expect(el2.hasAttribute('data-detent'), '未启用 detents 不写档位镜像').toBe(false)
+  })
+
+  it('detents 关闭时零新行为：把手维持 aria-hidden 装饰语义', () => {
+    const el = mountOpen()
+    const handle = handleOf(el)
+    expect(handle.getAttribute('aria-hidden')).toBe('true')
+    expect(handle.hasAttribute('role')).toBe(false)
+    expect(handle.hasAttribute('tabindex')).toBe(false)
+    expect(el.hasAttribute('data-detent')).toBe(false)
+  })
+
+  it('detents=half：慢速拖动过一半吸附半开（data-detent=half、面板停半高、不派发关闭）', () => {
+    const el = mountOpen({ detents: 'half' })
+    const reasons: unknown[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail))
+    dragGesture(el, [
+      [100, 0],
+      [220, 1000],
+    ])
+    expect(reasons).toEqual([])
+    expect(el.getAttribute('data-detent')).toBe('half')
+    expect(sheet(el).style.transform, '面板停半高（400/2）').toBe('translateY(200px)')
+  })
+
+  it('detents=half：半开态再次慢速下拉越过判定请求关闭（不落到全开）', () => {
+    const el = mountOpen({ detents: 'half' })
+    dragGesture(el, [
+      [100, 0],
+      [220, 1000],
+    ])
+    expect(el.getAttribute('data-detent')).toBe('half')
+    const reasons: unknown[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail))
+    // 起始偏移 200，慢速再下拉 120 → 320，最近档位为关闭（400）
+    dragGesture(el, [
+      [100, 0],
+      [220, 1000],
+    ])
+    expect(reasons).toEqual([{ reason: 'drag' }])
+  })
+
+  it('detents=half：半开态向上拖回全开（data-detent=full、清除内联位移）', () => {
+    const el = mountOpen({ detents: 'half' })
+    dragGesture(el, [
+      [100, 0],
+      [220, 1000],
+    ])
+    expect(el.getAttribute('data-detent')).toBe('half')
+    // 起始偏移 200，慢速上推 120 → 80，最近档位全开（0）
+    dragGesture(el, [
+      [200, 0],
+      [80, 1000],
+    ])
+    expect(el.getAttribute('data-detent')).toBe('full')
+    expect(sheet(el).style.transform).toBe('')
+  })
+
+  it('detents=half：aria 同步（把手 role=button + aria-expanded；status 播报档位）', () => {
+    const el = mountOpen({ detents: 'half' })
+    const handle = handleOf(el)
+    expect(handle.getAttribute('role')).toBe('button')
+    expect(handle.getAttribute('tabindex')).toBe('0')
+    expect(handle.getAttribute('aria-label')).toBe('面板档位')
+    expect(handle.getAttribute('aria-expanded'), '全开为 true').toBe('true')
+    expect(handle.hasAttribute('aria-hidden')).toBe(false)
+
+    dragGesture(el, [
+      [100, 0],
+      [220, 1000],
+    ])
+    expect(handle.getAttribute('aria-expanded'), '半开为 false').toBe('false')
+    expect(statusOf(el).getAttribute('role')).toBe('status')
+    expect(statusOf(el).textContent).toBe('面板已半展开')
+
+    dragGesture(el, [
+      [200, 0],
+      [80, 1000],
+    ])
+    expect(handle.getAttribute('aria-expanded')).toBe('true')
+    expect(statusOf(el).textContent).toBe('面板已全展开')
+  })
+
+  it('detents=half：把手键盘等价路径 Enter / Space 切换档位', () => {
+    const el = mountOpen({ detents: 'half' })
+    const handle = handleOf(el)
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(el.getAttribute('data-detent')).toBe('half')
+    expect(handle.getAttribute('aria-expanded')).toBe('false')
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    expect(el.getAttribute('data-detent')).toBe('full')
+    expect(handle.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('detents 非法值不启用档位（不写 data-detent、把手保持装饰语义）', () => {
+    const el = mountOpen({ detents: 'foo' })
+    expect(el.hasAttribute('data-detent')).toBe(false)
+    expect(handleOf(el).getAttribute('aria-hidden')).toBe('true')
+    expect(handleOf(el).hasAttribute('role')).toBe(false)
+  })
+
+  it('detents 关闭态不写档位镜像；关闭时清除内联位移', () => {
+    const el = mountOpen({ detents: 'half' })
+    expect(el.getAttribute('data-detent')).toBe('full')
+    el.removeAttribute('open')
+    expect(el.hasAttribute('data-detent')).toBe(false)
+    expect(sheet(el).style.transform).toBe('')
+    expect(statusOf(el).textContent).toBe('')
   })
 })

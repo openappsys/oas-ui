@@ -15985,6 +15985,13 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "detents",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
             }
           ],
           "events": [

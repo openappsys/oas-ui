@@ -529,6 +529,10 @@ export const ptBR: LocaleMessages = {
   'pullRefresh.release': 'Solte para atualizar',
   'pullRefresh.refreshing': 'Atualizando…',
   'pullRefresh.success': 'Atualizado',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'Posição do painel',
+  'bottomSheet.detentHalf': 'Painel meio aberto',
+  'bottomSheet.detentFull': 'Painel totalmente aberto',
   'datePicker.shortcutThisQuarter': 'Este trimestre',
 
   // conversation (família de conversa)

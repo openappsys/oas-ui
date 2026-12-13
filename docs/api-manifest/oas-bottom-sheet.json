@@ -17,6 +17,12 @@
       "name": "passive",
       "type": "boolean",
       "observed": true
+    },
+    {
+      "name": "detents",
+      "type": "string",
+      "default": "",
+      "observed": true
     }
   ],
   "props": [],

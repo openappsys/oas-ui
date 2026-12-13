@@ -533,6 +533,10 @@ export const fa: LocaleMessages = {
   'pullRefresh.release': 'برای تازه‌سازی رها کنید',
   'pullRefresh.refreshing': 'در حال تازه‌سازی…',
   'pullRefresh.success': 'تازه‌سازی انجام شد',
+  // bottom-sheet（面板档位）
+  'bottomSheet.detentLabel': 'موقعیت پنل',
+  'bottomSheet.detentHalf': 'پنل نیمه‌باز است',
+  'bottomSheet.detentFull': 'پنل کاملاً باز است',
 
   // conversation (خانواده گفتگو: bubble/attachment/message-scroller/message-row)
   'bubble.loading': 'در حال نوشتن…',
