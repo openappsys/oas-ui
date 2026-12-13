@@ -23,6 +23,12 @@
       "type": "string",
       "default": "",
       "observed": true
+    },
+    {
+      "name": "keyboard-aware",
+      "type": "string",
+      "default": "on",
+      "observed": true
     }
   ],
   "props": [],

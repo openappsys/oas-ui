@@ -533,3 +533,187 @@ test.describe('下滑判定升级（移动仿真）', () => {
     expect(afterShiftTab, 'Shift+Tab 从把手循环回末元素').toBe('trap-b')
   })
 })
+
+// ---------------------------------------------------------------------------
+// 软键盘感知（keyboard-aware）：visualViewport 桩模拟 iOS offset 型键盘
+// ---------------------------------------------------------------------------
+
+/** 键盘可见时面板上限 = 可见视口高 - 上下各 8px 安全余量（844 - 300 - 16 = 528） */
+const KEYBOARD_LIMIT = 528
+
+test.describe('软键盘感知（keyboard-aware）', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'visualViewport 桩在 chromium 上验证（任务口径）')
+
+  test.beforeEach(async ({ page }) => {
+    // 桩：visualViewport 可编程（真实软键盘无法在自动化里唤起）；innerHeight 保持布局视口，
+    // vv.height 缩小 = iOS offset 型键盘内插。窗口自有属性遮蔽原型 getter。
+    await page.addInitScript(() => {
+      const listeners = new Map<string, Set<EventListener>>()
+      const viewport = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        offsetTop: 0,
+        offsetLeft: 0,
+        scale: 1,
+        addEventListener(type: string, fn: EventListener) {
+          let set = listeners.get(type)
+          if (!set) listeners.set(type, (set = new Set()))
+          set.add(fn)
+        },
+        removeEventListener(type: string, fn: EventListener) {
+          listeners.get(type)?.delete(fn)
+        },
+      }
+      Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => viewport })
+      ;(window as unknown as { __oasKeyboard: (inset: number, type?: 'resize' | 'scroll') => void }).__oasKeyboard = (
+        inset,
+        type = 'resize',
+      ) => {
+        viewport.height = window.innerHeight - inset
+        for (const fn of listeners.get(type) ?? []) fn(new Event(type))
+      }
+      // 监听计数探针：opt-out / 关闭态「零订阅」可被确定性断言（不靠 sleep）
+      ;(window as unknown as { __oasKeyboardListeners: () => number }).__oasKeyboardListeners = () => {
+        let total = 0
+        for (const set of listeners.values()) total += set.size
+        return total
+      }
+    })
+    await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+    await up(page, 'oas-bottom-sheet')
+  })
+
+  /** 挂一个带输入框的表单抽屉（内容 600px 高于键盘态上限，收紧可见） */
+  async function mountKeyboardSheet(page: Page, id: string, attrs: Record<string, string> = {}): Promise<void> {
+    await page.evaluate(
+      ({ id, attrs }) => {
+        document.getElementById(id)?.remove()
+        const el = document.createElement('oas-bottom-sheet')
+        el.id = id
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+        el.innerHTML = `<div style="height:600px">表单内容</div><input id="${id}-field" type="text">`
+        el.addEventListener('oas-close', () => el.removeAttribute('open'))
+        el.setAttribute('open', '')
+        document.body.appendChild(el)
+      },
+      { id, attrs },
+    )
+    await page.waitForFunction(
+      (sid) => {
+        const el = document.getElementById(sid) as HTMLElement | null
+        return el?.shadowRoot != null && el.hasAttribute('open')
+      },
+      id,
+      { timeout: 5000 },
+    )
+  }
+
+  /** 读面板内联上限与实测高度 */
+  async function capSnapshot(page: Page, id: string) {
+    return page.evaluate((sid) => {
+      const el = document.getElementById(sid) as HTMLElement
+      const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      return { inline: sheet.style.maxHeight, height: sheet.getBoundingClientRect().height }
+    }, id)
+  }
+
+  test('键盘弹出：面板上限收到可见视口；收起恢复', async ({ page }) => {
+    await mountKeyboardSheet(page, 'bs-kb')
+    const before = await capSnapshot(page, 'bs-kb')
+    expect(before.inline, '无键盘时不写内联上限（CSS 缺省 85vh）').toBe('')
+    expect(before.height, '内容 600px 抽屉在键盘弹出前完整展开').toBeGreaterThan(KEYBOARD_LIMIT)
+    expect(await page.evaluate(() => (window as any).__oasKeyboardListeners()), 'open 态订阅 resize + scroll').toBe(2)
+
+    await page.evaluate(() => (window as any).__oasKeyboard(300))
+    await page.waitForFunction(
+      ({ sid, limit }) => {
+        const el = document.getElementById(sid) as HTMLElement
+        const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+        return sheet.style.maxHeight === limit
+      },
+      { sid: 'bs-kb', limit: `${KEYBOARD_LIMIT}px` },
+      { timeout: 5000 },
+    )
+    const during = await capSnapshot(page, 'bs-kb')
+    expect(during.inline).toBe(`${KEYBOARD_LIMIT}px`)
+    expect(during.height, '面板实测高度跟着收到可见区上限内').toBeLessThanOrEqual(KEYBOARD_LIMIT + 1)
+
+    await page.evaluate(() => (window as any).__oasKeyboard(0))
+    await page.waitForFunction(
+      (sid) => {
+        const el = document.getElementById(sid) as HTMLElement
+        const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+        return sheet.style.maxHeight === ''
+      },
+      'bs-kb',
+      { timeout: 5000 },
+    )
+    const after = await capSnapshot(page, 'bs-kb')
+    expect(after.height, '键盘收起恢复展开高度').toBeGreaterThan(KEYBOARD_LIMIT)
+  })
+
+  test('keyboard-aware="off"：键盘弹出零行为', async ({ page }) => {
+    await mountKeyboardSheet(page, 'bs-kb-off', { 'keyboard-aware': 'off' })
+    const before = await capSnapshot(page, 'bs-kb-off')
+    expect(await page.evaluate(() => (window as any).__oasKeyboardListeners()), 'opt-out 不订阅').toBe(0)
+    await page.evaluate(() => (window as any).__oasKeyboard(300))
+    const during = await capSnapshot(page, 'bs-kb-off')
+    expect(during.inline, 'opt-out 不订阅、不写内联上限').toBe('')
+    expect(during.height).toBe(before.height)
+  })
+
+  test('聚焦面板内文本输入：scrollIntoView 传 block: nearest', async ({ page }) => {
+    // 包一层 scrollIntoView 观察调用（滚动本身在真实视口里不可靠断言，调用契约可断言）
+    await page.evaluate(() => {
+      const w = window as any
+      w.__scrollCalls = []
+      const orig = Element.prototype.scrollIntoView
+      Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+        w.__scrollCalls.push({ id: this.id, arg: arg ?? null })
+        return orig.apply(this, [arg] as never)
+      }
+    })
+    await mountKeyboardSheet(page, 'bs-kb-scroll')
+    const field = 'bs-kb-scroll-field'
+    await page.evaluate((id) => (document.getElementById(id) as HTMLElement | null)?.focus(), field)
+    await page.waitForFunction(
+      (id) => ((window as any).__scrollCalls as Array<{ id: string }>).some((c) => c.id === id),
+      field,
+      { timeout: 5000 },
+    )
+    const calls = await page.evaluate(() => (window as any).__scrollCalls as Array<{ id: string; arg: unknown }>)
+    const hit = calls.filter((c) => c.id === field)
+    expect(hit[0]?.arg, '滚入可见区用 nearest（已在可见区则不动）').toEqual({ block: 'nearest' })
+  })
+
+  test('键盘弹出后焦点所在输入再滚一次（聚焦时键盘尚未占位）', async ({ page }) => {
+    await page.evaluate(() => {
+      const w = window as any
+      w.__scrollCalls = []
+      const orig = Element.prototype.scrollIntoView
+      Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+        w.__scrollCalls.push({ id: this.id, arg: arg ?? null })
+        return orig.apply(this, [arg] as never)
+      }
+    })
+    await mountKeyboardSheet(page, 'bs-kb-reveal')
+    const field = 'bs-kb-reveal-field'
+    await page.evaluate((id) => (document.getElementById(id) as HTMLElement | null)?.focus(), field)
+    await page.waitForFunction(
+      (id) => ((window as any).__scrollCalls as Array<{ id: string }>).some((c) => c.id === id),
+      field,
+    )
+    const beforeCount = await page.evaluate(
+      (id) => ((window as any).__scrollCalls as Array<{ id: string }>).filter((c) => c.id === id).length,
+      field,
+    )
+    await page.evaluate(() => (window as any).__oasKeyboard(300))
+    await page.waitForFunction(
+      ({ id, count }) =>
+        ((window as any).__scrollCalls as Array<{ id: string }>).filter((c) => c.id === id).length > count,
+      { id: field, count: beforeCount },
+      { timeout: 5000 },
+    )
+  })
+})

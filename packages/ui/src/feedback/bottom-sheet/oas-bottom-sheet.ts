@@ -9,6 +9,7 @@ import {
   trackGesture,
 } from '../../shared/gesture.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
 
 /**
  * oas-bottom-sheet —— 移动端底部抽屉容器（浮层组件移动形态的统一承载件）。
@@ -32,6 +33,14 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
  * - `detents`：多段档位（opt-in）——值含 `half` 时启用半开档位：拖到面板半高吸附停驻
  *   （`data-detent="half"`），再次下拉越过判定请求关闭，向上拖回全开。缺省不启用（单一全开态，
  *   零新行为）；非法值忽略。
+ * - `keyboard-aware`：软键盘感知开关（三态）——**缺省开启**，仅显式 `"off"`（大小写不敏感）
+ *   关闭，其余值（含非法值）一律回落到开启。开启且非 `passive` 时：面板展开期间订阅软键盘
+ *   内插（`shared/soft-keyboard`），键盘可见时面板 `max-height` 有效值收紧到
+ *   `min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，键盘收起即恢复；面板内 `focusin`
+ *   （含 slot 内容，composed 冒泡）落在文本输入上时滚入面板可见区。关闭 = 完全不订阅、零行为。
+ *
+ * 软键盘内插的双平台口径（见 `shared/soft-keyboard`）：iOS 键盘弹出不改变布局视口，内插 =
+ * 键盘高度；Android 键盘弹出会同步压缩布局视口，内插为 0（布局本身已让位，无需二次收紧）。
  *
  * 下滑手势判定（`oas-close` reason=drag）：
  * - **速度优先**：快速下滑（速度 ≥ 0.5px/ms，`shared/gesture` 采样器）无视位移即请求关闭；
@@ -60,6 +69,16 @@ const FLICK = DEFAULT_FLICK_VELOCITY
  * 真实浏览器一律按实测面板高度（一半）判定。
  */
 const FALLBACK_SHEET_HEIGHT = 160
+
+/**
+ * 键盘可见时面板上限在可见视口上下各留的安全余量（px）。
+ * 取值与浮层碰撞避让（`collisionPadding`）同量级：面板带圆角与上投影，贴边会吃掉视觉留白；
+ * 上下各留一份，故有效上限 = 可见视口高 - 2 × 余量。
+ */
+const KEYBOARD_SAFE_MARGIN = 8
+
+/** 会唤起软键盘的 input 类型：其余类型（checkbox/radio/range/color/file 等）不产生键盘，无需滚入 */
+const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'tel', 'url', 'password', 'number'])
 
 /** 档位状态（仅 `detents` 启用时有意义；缺省全开） */
 type Detent = 'full' | 'half'
@@ -211,7 +230,7 @@ const STYLE = `
 
 export class OASBottomSheet extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'max-height', 'passive', 'detents']
+    return ['open', 'max-height', 'passive', 'detents', 'keyboard-aware']
   }
 
   private sheet: HTMLElement | null = null
@@ -230,6 +249,10 @@ export class OASBottomSheet extends OASElement {
   private releaseEscapeLayer: (() => void) | null = null
   /** 聚焦兜底重试的 rAF 句柄（null = 未排程） */
   private focusRetryFrame: number | null = null
+  /** 软键盘内插（px，0 = 键盘未生效）：>0 表示面板上限已被可见视口收紧 */
+  private keyboardInset = 0
+  /** 软键盘订阅清理句柄（open 且非 passive 且未 opt-out 时持有） */
+  private releaseKeyboard: (() => void) | null = null
 
   // 事件监听用稳定引用：断开重连时 bind() 重入，addEventListener 同引用自动去重
   private onBackdropClick = (): void => {
@@ -238,6 +261,15 @@ export class OASBottomSheet extends OASElement {
   private onHandlePointerDown = (e: PointerEvent): void => this.startDrag(e)
   private onHandleKeydown = (e: Event): void => this.onHandleKey(e as KeyboardEvent)
   private onHostKeydown = (e: Event): void => this.onKey(e as KeyboardEvent)
+  private onFocusIn = (e: Event): void => this.revealTextInput(e.target)
+  private onKeyboardChange = (inset: number, visible: boolean): void => {
+    const next = visible ? inset : 0
+    if (next === this.keyboardInset) return
+    this.keyboardInset = next
+    this.syncMaxHeight()
+    // 键盘占位后焦点所在的文本输入可能已被盖住：聚焦时键盘还没撑开，此处补一次滚入
+    if (visible) this.revealTextInput(null)
+  }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -265,11 +297,15 @@ export class OASBottomSheet extends OASElement {
     // 路径不经过本组件 shadowRoot——挂 shadowRoot 会漏掉全部真实焦点场景（与 Esc 焦点
     // 路由缺陷同源）。Esc 已移交 overlay-stack 文档级层栈，这里只承载 Tab 焦点陷阱。
     this.addEventListener('keydown', this.onHostKeydown)
-    // 断开连接必须退 Esc 层 + 弃挂起的聚焦重试（否则残留幽灵层吞掉后续 Esc）；
-    // 重连走 onReconnect() → bind() 重新注册，打开态由 update() 重新压栈
+    // focusin（bubbles + composed）挂宿主：面板控件是 light DOM slot 内容，键盘唤起后
+    // 需要把它们滚回可见区；关闭态与 passive 分支由 revealTextInput 自行守卫。
+    this.addEventListener('focusin', this.onFocusIn)
+    // 断开连接必须退 Esc 层 + 弃挂起的聚焦重试 + 退软键盘订阅（否则残留幽灵层吞掉后续 Esc、
+    // 键盘回调打到已断开的实例）；重连走 onReconnect() → bind() 重新注册，打开态由 update() 重新压栈
     this.onCleanup(() => {
       this.cancelFocusRetry()
       this.releaseOverlay()
+      this.releaseKeyboardAware()
       handle?.removeEventListener('keydown', this.onHandleKeydown)
     })
     this.onCleanup(() => this.endDrag())
@@ -299,24 +335,17 @@ export class OASBottomSheet extends OASElement {
     if (!sheet) return
     // detents 关闭（移除 / 非法值）时档位归全开：半开位移与镜像都不得残留
     if (!this.detentsEnabled()) this.detent = 'full'
-    // passive 被动透传：不做任何容器行为（max-height/聚焦/Esc 层均跳过）
+    // passive 被动透传：不做任何容器行为（max-height/聚焦/Esc 层/键盘感知均跳过）
     if (this.hasAttr('passive')) {
       this.releaseOverlay()
       this.cancelFocusRetry()
+      this.releaseKeyboardAware()
       this.syncDetentUi()
       return
     }
-    // max-height：vh 数值（如 "85"）或带单位值（如 "600px"）
-    const raw = this.getAttr('max-height', '')
-    if (raw) {
-      // 数字值双写 vh → dvh：不支持 dvh 的引擎对第二条赋值直接忽略（样式对象保留上一值），
-      // 自然回退 vh——顺序即回退链，勿调换。带单位值（px/rem/dvh 等）原样使用。
-      const numeric = /^\d+$/.test(raw)
-      sheet.style.maxHeight = numeric ? `${raw}vh` : raw
-      sheet.style.maxHeight = numeric ? `${raw}dvh` : raw
-    } else {
-      sheet.style.maxHeight = ''
-    }
+    // 键盘订阅要在上限同步之前定态：关闭时退订会把内插清零，否则本节会按上一帧的键盘态收紧上限
+    this.syncKeyboardAware()
+    this.syncMaxHeight()
     if (this.hasAttr('open')) {
       // open 才压 Esc 层（文档级监听，不依赖焦点路由）；关闭即退栈防幽灵层
       this.acquireOverlay()
@@ -340,6 +369,124 @@ export class OASBottomSheet extends OASElement {
   /** 请求关闭：宿主监听 oas-close 后移除 open 属性（受控通道，组件不擅自改 open） */
   private requestClose(reason: 'drag' | 'backdrop' | 'esc'): void {
     this.emit('close', { reason })
+  }
+
+  // ---- 软键盘感知（shared/soft-keyboard）：键盘可见时收紧上限 + 输入聚焦滚入可见区 ----
+
+  /**
+   * 同步 max-height 有效值：先按属性 / CSS 缺省写基础值，键盘可见时再夹一层可见视口上限。
+   *
+   * 基础值：数字按 vh 语义双写 vh → dvh（不支持 dvh 的引擎忽略第二条赋值，自然回退 vh——
+   * 顺序即回退链，勿调换）；带单位值（px/rem/dvh 等）原样使用。
+   * 键盘夹取：`min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，恢复时回到基础值。
+   */
+  private syncMaxHeight(): void {
+    const sheet = this.sheet
+    if (!sheet) return
+    const raw = this.getAttr('max-height', '')
+    if (raw) {
+      const numeric = /^\d+$/.test(raw)
+      sheet.style.maxHeight = numeric ? `${raw}vh` : raw
+      sheet.style.maxHeight = numeric ? `${raw}dvh` : raw
+    } else {
+      sheet.style.maxHeight = ''
+    }
+    if (this.keyboardInset <= 0) return
+    const limit = Math.max(0, this.visibleHeight() - KEYBOARD_SAFE_MARGIN * 2)
+    const declared = this.declaredCapPx()
+    sheet.style.maxHeight = `${Math.round(declared == null ? limit : Math.min(declared, limit))}px`
+  }
+
+  /** 可见视口高度（px）：优先 visualViewport（键盘/工具栏后的真实可见区），回退布局视口 */
+  private visibleHeight(): number {
+    const viewport = window.visualViewport
+    if (viewport && viewport.height > 0) return viewport.height
+    return window.innerHeight
+  }
+
+  /**
+   * 声明的上限换算成 px（无键盘时 CSS 侧仍是 vh/dvh 表达式，键盘夹取需要可比较的数值）。
+   *
+   * vh / dvh / svh / % 一律按布局视口高度换算：dvh 跟随的是浏览器工具栏、不随键盘变化，
+   * 键盘打开时它仍等于布局视口量级，用可见视口换算反而会重复收缩。无法识别的表达式
+   * （calc / rem 等）交给 computed style（真实浏览器已解析为 px）；仍不可得返回 null，
+   * 调用方退化为只看可见视口上限。
+   */
+  private declaredCapPx(): number | null {
+    const layout = window.innerHeight
+    const raw = this.getAttr('max-height', '').trim()
+    // 无属性 = CSS 缺省 85vh（@supports 下 85dvh，两者的差值远小于安全余量）
+    if (!raw) return layout * 0.85
+    if (/^\d+(\.\d+)?$/.test(raw)) return (layout * Number.parseFloat(raw)) / 100
+    const unit = /^(\d+(?:\.\d+)?)(vh|dvh|svh|%|px)$/i.exec(raw)
+    if (unit) {
+      const value = Number.parseFloat(unit[1]!)
+      return unit[2]!.toLowerCase() === 'px' ? value : (layout * value) / 100
+    }
+    const sheet = this.sheet
+    if (!sheet) return null
+    const computed = Number.parseFloat(getComputedStyle(sheet).maxHeight)
+    return Number.isFinite(computed) && computed > 0 ? computed : null
+  }
+
+  /**
+   * 键盘感知订阅定态（幂等）：open + 非 passive + 未 opt-out 才持有订阅。
+   * 订阅即回调一次当前内插——打开时键盘已在（从输入框直接唤起抽屉）也能立刻收紧。
+   */
+  private syncKeyboardAware(): void {
+    const should = this.hasAttr('open') && !this.hasAttr('passive') && this.keyboardAwareEnabled()
+    if (!should) {
+      this.releaseKeyboardAware()
+      return
+    }
+    if (this.releaseKeyboard) return
+    this.releaseKeyboard = subscribeSoftKeyboard(this.onKeyboardChange)
+  }
+
+  /** 退订并清内插（关闭 / passive / 断开 / opt-out 都走这里，幂等） */
+  private releaseKeyboardAware(): void {
+    this.releaseKeyboard?.()
+    this.releaseKeyboard = null
+    this.keyboardInset = 0
+  }
+
+  /** `keyboard-aware` 三态：缺省开启；`off`（大小写不敏感）关闭；非法值回落到开启 */
+  private keyboardAwareEnabled(): boolean {
+    return this.getAttr('keyboard-aware', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 把聚焦中的文本输入滚入面板可见区（`block: 'nearest'`：已在可见区则不动）。
+   * @param target `focusin` 的事件目标；`null` 表示读当前深层焦点（键盘占位后的二次滚入）
+   */
+  private revealTextInput(target: EventTarget | null): void {
+    if (!this.hasAttr('open') || this.hasAttr('passive')) return
+    const el = this.textInputElement(target)
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
+  }
+
+  /**
+   * 解出焦点位置上的文本输入。
+   * `focusin` 目标在自定义元素边界会 retarget 到宿主（如 `oas-input`），所以逐层穿透 shadow
+   * 取真正的控件；`scrollIntoView` 会沿 flat tree 逐级滚动祖先滚动容器（面板 `.content` 在内）。
+   */
+  private textInputElement(target: EventTarget | null): HTMLElement | null {
+    let el: Element | null
+    if (target instanceof Element) {
+      el = target
+    } else {
+      const root = this.getRootNode()
+      el = root instanceof ShadowRoot ? root.activeElement : document.activeElement
+    }
+    while (el instanceof HTMLElement && el.shadowRoot?.activeElement) {
+      el = el.shadowRoot.activeElement
+    }
+    if (!(el instanceof HTMLElement)) return null
+    if (el instanceof HTMLTextAreaElement) return el
+    if (el instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has((el.type || 'text').toLowerCase()) ? el : null
+    if (el.isContentEditable === true) return el
+    const editable = el.getAttribute('contenteditable')
+    return editable != null && editable.toLowerCase() !== 'false' ? el : null
   }
 
   private onKey(e: KeyboardEvent): void {

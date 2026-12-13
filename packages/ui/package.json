@@ -43,6 +43,10 @@
       "types": "./dist/types/shared/haptics.d.ts",
       "default": "./dist/shared/haptics.js"
     },
+    "./shared/soft-keyboard": {
+      "types": "./dist/types/shared/soft-keyboard.d.ts",
+      "default": "./dist/shared/soft-keyboard.js"
+    },
     "./cdn/*": {
       "types": "./dist/types/families/*.d.ts",
       "default": "./dist/cdn/*.js"

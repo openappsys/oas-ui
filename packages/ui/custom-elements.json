@@ -15992,6 +15992,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "keyboard-aware",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [

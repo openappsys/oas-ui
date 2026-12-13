@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setLocale } from '@oas-ui/i18n'
@@ -527,5 +527,212 @@ describe('OASBottomSheet 下滑判定升级', () => {
     expect(el.hasAttribute('data-detent')).toBe(false)
     expect(sheet(el).style.transform).toBe('')
     expect(statusOf(el).textContent).toBe('')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 软键盘感知（keyboard-aware）：可见视口收紧上限 + 输入聚焦滚入可见区
+// ---------------------------------------------------------------------------
+
+/** 键盘可见时上下各留的安全余量（与组件常量对齐）：800 - 300 的可见高扣掉两侧余量 = 484 */
+const KEYBOARD_LIMIT_PX = '484px'
+
+/**
+ * visualViewport 桩：只实现组件订阅所需的最小面（height + resize/scroll 监听）。
+ * 布局视口（innerHeight）固定 800 模拟 iOS offset 型键盘：vv.height 缩小即键盘内插。
+ */
+function stubVisualViewport() {
+  const innerHeight = 800
+  const originalInner = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    height: innerHeight,
+    width: 390,
+    offsetTop: 0,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight })
+  return {
+    /** 模拟键盘弹出（inset>0）/ 收起（inset=0）；type 切换 resize / scroll 两条触发路径 */
+    setInset(inset: number, type: 'resize' | 'scroll' = 'resize') {
+      viewport.height = innerHeight - inset
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      delete (window as { visualViewport?: unknown }).visualViewport
+      if (originalInner) Object.defineProperty(window, 'innerHeight', originalInner)
+    },
+  }
+}
+
+const HOST_CONTENT = '<input id="field" type="search"><button id="act">ok</button><input id="check" type="checkbox">'
+
+describe('软键盘感知（keyboard-aware）', () => {
+  const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  let vp: ReturnType<typeof stubVisualViewport>
+  let scrollSpy: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vp = stubVisualViewport()
+    scrollSpy = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollSpy })
+  })
+
+  afterEach(() => {
+    vp.restore()
+    if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView)
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('键盘弹出：面板上限收到「可见高 - 上下安全余量」；收起恢复原上限', () => {
+    const el = mount({ open: '' })
+    expect(sheet(el).style.maxHeight, '无键盘时保持 CSS 缺省（不写内联）').toBe('')
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight, '可视高 500 扣掉上下各 8px 余量').toBe(KEYBOARD_LIMIT_PX)
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight, '键盘收起恢复 CSS 缺省').toBe('')
+  })
+
+  it('键盘 vv 的 scroll 事件同样收紧（iOS 键盘弹出会推可视视口）', () => {
+    const el = mount({ open: '' })
+    vp.setInset(300, 'scroll')
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('既有 max-height 更小时保持原上限（只收紧不放大）', () => {
+    const el = mount({ open: '', 'max-height': '50vh' }) // 800 * 50% = 400px < 484
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe('400px')
+  })
+
+  it('既有 max-height 更大时被可见视口压下来', () => {
+    const el = mount({ open: '', 'max-height': '80vh' }) // 640px > 484
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('数值 max-height（vh 语义）同样参与收紧', () => {
+    const el = mount({ open: '', 'max-height': '70' }) // 560px > 484
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('keyboard-aware="off"：零行为、零订阅', () => {
+    const el = mount({ open: '', 'keyboard-aware': 'off' })
+    expect(vp.listenerCount()).toBe(0)
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe('')
+    expect(vp.listenerCount()).toBe(0)
+  })
+
+  it('非法值回落开启（三态：缺省/非法 = 开，仅 off 关）', () => {
+    const el = mount({ open: '', 'keyboard-aware': 'whatever' })
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('keyboard-aware 大小写不敏感（"OFF" 同样关闭）', () => {
+    const el = mount({ open: '', 'keyboard-aware': 'OFF' })
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('passive 模式不参与：不订阅、不收紧', () => {
+    const el = mount({ open: '', passive: '' })
+    expect(vp.listenerCount()).toBe(0)
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('关闭即退订并恢复上限（无残留监听）', () => {
+    const el = mount({ open: '' })
+    vp.setInset(300)
+    expect(vp.listenerCount(), 'open 态订阅 resize + scroll 两路').toBe(2)
+    el.removeAttribute('open')
+    expect(vp.listenerCount(), '关闭必须退订').toBe(0)
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('断开连接退订（不留 document 级残留监听）', () => {
+    const el = mount({ open: '' })
+    expect(vp.listenerCount()).toBe(2)
+    el.remove()
+    expect(vp.listenerCount()).toBe(0)
+  })
+
+  it('聚焦文本输入 → scrollIntoView（block: nearest）', () => {
+    const el = mount({ open: '' }, HOST_CONTENT)
+    const field = el.querySelector('#field') as HTMLElement
+    // 打开态自动聚焦首个控件（即 #field）已经滚过一次：清空后单看 focusin 这一次
+    scrollSpy.mockClear()
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }))
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+    expect(scrollSpy.mock.calls[0]![0]).toEqual({ block: 'nearest' })
+    expect(scrollSpy.mock.instances[0], '滚动目标是输入本身（由它向上带动滚动容器）').toBe(field)
+  })
+
+  it('非文本控件（按钮 / checkbox）聚焦不触发滚动', () => {
+    const el = mount({ open: '' }, HOST_CONTENT)
+    scrollSpy.mockClear()
+    ;(el.querySelector('#act') as HTMLElement).dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    )
+    ;(el.querySelector('#check') as HTMLElement).dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    )
+    expect(scrollSpy).not.toHaveBeenCalled()
+  })
+
+  it('textarea 与 contenteditable 同样视为文本输入', () => {
+    const el = mount({ open: '' }, '<textarea id="area"></textarea><div id="editable" contenteditable="true"></div>')
+    scrollSpy.mockClear()
+    ;(el.querySelector('#area') as HTMLElement).dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    )
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+    // happy-dom 不实现 isContentEditable 的判定语义，contenteditable 分支按属性名兜底
+    ;(el.querySelector('#editable') as HTMLElement).dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    )
+    expect(scrollSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('关闭态聚焦不滚动（面板不可交互时不打扰页面滚动）', () => {
+    const el = mount({}, HOST_CONTENT)
+    ;(el.querySelector('#field') as HTMLElement).dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    )
+    expect(scrollSpy).not.toHaveBeenCalled()
+  })
+
+  it('键盘弹出后把焦点所在的文本输入再滚一次（聚焦时键盘尚未占位）', () => {
+    const el = mount({ open: '' }, HOST_CONTENT)
+    const field = el.querySelector('#field') as HTMLElement
+    // 打开态的首个控件就是 #field：自动聚焦已滚过一次，清空后看键盘变化这一次
+    scrollSpy.mockClear()
+    field.focus()
+    expect(scrollSpy, '重复聚焦不再产生 focusin').not.toHaveBeenCalled()
+    vp.setInset(300)
+    expect(scrollSpy, '键盘占位后再次滚入可见区').toHaveBeenCalledTimes(1)
+    expect(scrollSpy.mock.instances[0]).toBe(field)
+    // 键盘收起不额外滚动
+    vp.setInset(0)
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
   })
 })

@@ -25,6 +25,10 @@ entries['ssr'] = resolve(srcRoot, 'ssr.ts')
 // 只被内部组件按需 import 时，未使用的导出会被 tree-shake 掉；列为入口才能完整保留全部导出。
 // 消费方式：`@oas-ui/ui/shared/haptics`。
 entries['shared/haptics'] = resolve(srcRoot, 'shared/haptics.ts')
+// shared/soft-keyboard 同样是宿主配方入口（吸底栏让位、自定义输入容器滚入可见区）：
+// guide/mobile 的宿主示例直接 import，未列为入口时无组件引用的导出会被摇掉。
+// 消费方式：`@oas-ui/ui/shared/soft-keyboard`。
+entries['shared/soft-keyboard'] = resolve(srcRoot, 'shared/soft-keyboard.ts')
 
 export default defineConfig({
   plugins: [
