@@ -307,6 +307,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `options` | Options, JSON array `[{ label, value }]` | `Option[] \| string` | `[]` |
 | `placeholder` | Placeholder text | `string` | — |
 | `placement` | Panel direction: `auto` (default) / `top` / `bottom` | `string` | `auto` |
+| `portal` | Mentions suggestion panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `readonly` | Read-only (focusable and readable, no suggestion panel) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
 | `size` | Size preset `small` / `medium` (default) / `large` | `string` | `medium` |

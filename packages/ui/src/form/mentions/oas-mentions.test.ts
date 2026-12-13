@@ -9,6 +9,7 @@ const OPTIONS = JSON.stringify([
 
 function mount(attrs: Record<string, string> = {}): OASMentions {
   const el = new OASMentions()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el

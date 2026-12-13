@@ -307,6 +307,7 @@ onMounted(() => {
 | `options` | 选项，JSON 数组 `[{ label, value }]` | `Option[] \| string` | `[]` |
 | `placeholder` | 占位提示 | `string` | — |
 | `placement` | 建议面板方向：`auto`（默认）/ `top` / `bottom` | `string` | `auto` |
+| `portal` | 提及建议面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `readonly` | 只读（可聚焦可读，不弹建议面板） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
 | `size` | 尺寸档位 `small` / `medium`（默认）/ `large` | `string` | `medium` |

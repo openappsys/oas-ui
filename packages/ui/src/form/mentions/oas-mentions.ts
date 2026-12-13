@@ -2,6 +2,7 @@ import { OASFormElement } from '@oas-ui/core/form-element'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 import { normalizeChoice } from '../../shared/choice.js'
 
@@ -304,6 +305,7 @@ export class OASMentions extends OASFormElement {
       'min-rows',
       'max-rows',
       'placement',
+      'portal',
       'size',
       'status',
       'variant',
@@ -336,6 +338,8 @@ export class OASMentions extends OASFormElement {
 
   private ta: HTMLTextAreaElement | null = null
   private panel: HTMLElement | null = null
+  /** portal 会话：默认开启——建议面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private listbox: HTMLElement | null = null
   private clearBtn: HTMLButtonElement | null = null
   private _options: Option[] = []
@@ -659,6 +663,7 @@ export class OASMentions extends OASFormElement {
     this.openState = false
     this.syncOpen()
     removeOutsideDismiss(this.handleOutsideClick)
+    this.syncPortalSession()
     this.activeTrigger = null
     this.queryStart = -1
     this.queryText = ''
@@ -668,7 +673,8 @@ export class OASMentions extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    const inPortal = this.portalSession ? path.includes(this.portalSession.host) : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.close()
     }
   }
@@ -868,8 +874,42 @@ export class OASMentions extends OASFormElement {
     this.finishOpen()
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（展开且非 off → 建议面板移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.openState && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.panel) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.panel)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'mentions',
+      style: STYLE,
+      panel: this.panel,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['data-size', 'dir'],
+      inheritContext: true,
+    })
+  }
+
   /** 展开收尾：面板显隐 / aria / 高亮 / 定位（open 分支共用） */
   private finishOpen(): void {
+    this.syncPortalSession()
     this.syncOpen()
     this.syncActive()
     this.positionPanel()

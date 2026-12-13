@@ -77,6 +77,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "size",
       "type": "string",
       "default": "medium",

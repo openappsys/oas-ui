@@ -2902,7 +2902,8 @@
       "type": "Variant: textarea (default) / input (single-line lock, Enter does not break line)",
       "whole": "Whole delete: when cursor is right after a mention, Backspace removes the whole prefix + label and fires oas-whole-remove",
       "trigger": "Trigger: default @, accepts a single string or a JSON array like [\"@\",\"#\"] for multiple triggers",
-      "required": "Required marker (drives the native valueMissing validation chain; not passed through to the inner control)"
+      "required": "Required marker (drives the native valueMissing validation chain; not passed through to the inner control)",
+      "portal": "Mentions suggestion panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "Text changed after insertion, `detail: { value }` (full text)",
@@ -5259,7 +5260,8 @@
       "name": "Form field name (key for native FormData submission; range mode derives name-start / name-end entries; the browser skips submission when name is absent)",
       "hide-disabled-options": "Hide disabled options instead of graying them out (keyboard navigation still skips them)",
       "label": "Accessible name (aria-label) for the trigger; an external label-for association takes precedence",
-      "timezone": "Timezone anchor: an IANA zone name or UTC; omitted/invalid falls back to local. The Now button and default-value derivation read this zone's wall clock; the value contract is unchanged"
+      "timezone": "Timezone anchor: an IANA zone name or UTC; omitted/invalid falls back to local. The Now button and default-value derivation read this zone's wall clock; the value contract is unchanged",
+      "portal": "Time picker panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "Confirmed value change, `detail: { value }` (string array for `is-range`)",
