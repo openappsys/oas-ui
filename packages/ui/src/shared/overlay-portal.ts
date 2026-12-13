@@ -133,6 +133,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   const host = document.createElement('div')
   host.setAttribute(`${HOST_ATTR_PREFIX}${component}-portal`, '')
   host.className = `${HOST_CLASS_PREFIX}${component}`
+  // owner 反向引用：多实例同开时，消费方/测试按 owner 匹配自己的 portal 宿主（类名会撞）
+  ;(host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
   host.style.cssText = 'position: fixed; inset: 0; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${style}</style>`
