@@ -29,6 +29,7 @@ import { resolveDirection, isRtl } from '../../shared/direction.js'
 import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { devWarn } from '../../shared/dev-warn.js'
 // slot 模板双形态克隆（静态 HTML 在 template.content；Vue 等 CSR 直插元素 childNodes）
@@ -785,6 +786,7 @@ export class OASDatePicker extends OASFormElement {
       'status',
       'readonly',
       'open',
+      'portal',
       'unlink-panels',
       'default-value',
       'shortcuts-position',
@@ -804,6 +806,8 @@ export class OASDatePicker extends OASFormElement {
 
   private triggerEl: HTMLInputElement | null = null
   private dropdown: HTMLElement | null = null
+  /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private panel: HTMLElement | null = null
   /** 移动端底部抽屉承载件（oas-bottom-sheet；PC 形态 passive 透传） */
   private sheetEl: OASBottomSheet | null = null
@@ -1176,11 +1180,56 @@ export class OASDatePicker extends OASFormElement {
     this.syncTrigger()
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * portal 会话同步：桌面展开且非 off → 面板移入 body 级宿主（fixed 视口坐标系不变，
+   * positionDropdown 坐标照用）；移动形态（bottom-sheet 静态承载）、off、收起 → 拆会话还原。
+   * 调用顺序在开合分支最前（面板先进入最终宿主，后续焦点/定位都落在最终位置）。
+   */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && !this.isMobileSheet() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.dropdown) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.dropdown)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'date-picker',
+      style: STYLE,
+      panel: this.dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['data-size', 'data-status', 'data-mobile-sheet', 'dir'],
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代查询（双位置）：面板 portal 后运行期重查询先查 shadow、落空查 portal 宿主 */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   private syncDropdown(): void {
     if (!this.dropdown || !this.triggerEl) return
     this.dropdown.classList.toggle('open', this.openState)
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
     if (this.openState) {
+      this.syncPortalSession()
       addOutsideDismiss(this.handleOutsideClick)
       // 移动形态：bottom-sheet 承载容器（设置 open 展开底部抽屉）；PC 形态：移除 open 回落自身 fixed 定位
       if (this.isMobileSheet()) {
@@ -1191,6 +1240,7 @@ export class OASDatePicker extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      this.syncPortalSession()
     }
   }
 
@@ -1656,7 +1706,11 @@ export class OASDatePicker extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    if (
+      !path.includes(this) ||
+      ((this.portalSession ? path.includes(this.portalSession.host) : false) &&
+        !path.some((n) => n instanceof Node && this.shadow.contains(n)))
+    ) {
       this.revertInput()
       this.requestOpen(false)
     }
