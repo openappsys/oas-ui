@@ -114,8 +114,8 @@ onMounted(() => {
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `mode` | Presentation: `spinner` (default) / `skeleton` / `progress`; invalid falls back to spinner | `string` | — |
-| `open` | Controlled visibility (present = full-screen mask). Removing it from the host is silent | — | — |
-| `portal` | Page loading panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | — | — |
+| `open` | Controlled visibility (present = full-screen mask). Removing it from the host is silent | `boolean` | — |
+| `portal` | Page loading panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `rows` | Skeleton row count (skeleton mode only): positive integer, default 4, clamped to 1–12 | `string` | — |
 | `text` | Copy override; defaults to i18n `loading.loading` | `string` | — |
 | `value` | Progress percentage (progress mode only): 0–100, clamped; invalid falls back to 0 | `string` | — |
