@@ -9482,6 +9482,13 @@
               "default": "auto"
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "size",
               "type": {
                 "text": "string"
@@ -11230,13 +11237,23 @@
               "default": ""
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "readonly",
               "type": {
                 "text": "boolean"
               }
             },
             {
-              "name": "open"
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              }
             },
             {
               "name": "use12-hours",
@@ -16123,6 +16140,13 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "title",
