@@ -252,6 +252,8 @@ export class OASShareSheet extends OASElement {
   }
 
   private sheetEl: HTMLElement | null = null
+  /** portal 搬运单元：backdrop + sheet 的公共包裹（两者一体移入 portal，防 backdrop 在捕获祖先下被包含块改写） */
+  private overlayRoot: HTMLElement | null = null
   /** portal 会话：默认开启——分享面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
   private portalSession: OverlayPortalSession | null = null
   private headingEl: HTMLElement | null = null
@@ -272,15 +274,17 @@ export class OASShareSheet extends OASElement {
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <div class="backdrop" part="backdrop" aria-hidden="true"></div>
-      <div class="sheet" part="sheet" role="dialog" aria-modal="true">
-        <div class="header">
-          <h2 class="heading" part="heading"></h2>
-          <button class="close-btn" part="close" type="button"><svg viewBox="0 0 16 16" aria-hidden="true">${closePath}</svg></button>
+      <div class="overlay-root">
+        <div class="backdrop" part="backdrop" aria-hidden="true"></div>
+        <div class="sheet" part="sheet" role="dialog" aria-modal="true">
+          <div class="header">
+            <h2 class="heading" part="heading"></h2>
+            <button class="close-btn" part="close" type="button"><svg viewBox="0 0 16 16" aria-hidden="true">${closePath}</svg></button>
+          </div>
+          <p class="desc" part="description" hidden></p>
+          <div class="grid" part="grid" role="group"></div>
+          <button class="cancel" part="cancel" type="button"></button>
         </div>
-        <p class="desc" part="description" hidden></p>
-        <div class="grid" part="grid" role="group"></div>
-        <button class="cancel" part="cancel" type="button"></button>
       </div>
     `
   }
@@ -303,6 +307,7 @@ export class OASShareSheet extends OASElement {
   }
 
   private bind(): void {
+    this.overlayRoot = this.shadow.querySelector<HTMLElement>('.overlay-root')
     this.sheetEl = this.shadow.querySelector<HTMLElement>('.sheet')
     this.headingEl = this.shadow.querySelector<HTMLElement>('.heading')
     this.descEl = this.shadow.querySelector<HTMLElement>('.desc')
@@ -485,24 +490,31 @@ export class OASShareSheet extends OASElement {
       this.portalSession = null
       return
     }
-    if (!this.sheetEl) return
+    const moved = this.overlayRoot ?? this.sheetEl
+    if (!moved) return
     if (this.portalSession) {
-      if (this.portalSession.host.shadowRoot?.contains(this.sheetEl)) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
         this.portalSession.forwardVars()
         return
       }
       this.portalSession.destroy()
       this.portalSession = null
     }
-    this.portalSession = mountOverlayPortal({
+    const session = mountOverlayPortal({
       component: 'share-sheet',
       style: STYLE,
-      panel: this.sheetEl,
+      panel: moved,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
-      mirrorHostAttrs: ['dir'],
+      // open 镜像：STYLE 的 `:host([open]) .sheet` / `:host([open]) .backdrop` 规则在
+      // portal shadow 以宿主 div 为 :host——无镜像则抽屉/遮罩显隐失明
+      mirrorHostAttrs: ['dir', 'open'],
       inheritContext: true,
     })
+    if (!session) return
+    this.portalSession = session
+    // keydown 通道扩 portal 宿主：shadow 内监听在面板搬移后收不到 Esc/Tab（trap 失效）
+    session.host.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent))
   }
   protected override update(): void {
     const heading = this.getAttr('heading', '').trim() || this.t('shareSheet.title')
