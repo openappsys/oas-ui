@@ -467,6 +467,11 @@ export class OASCheckbox extends OASFormElement {
 
     input.checked = checked
     input.disabled = disabled
+    // 数量限制锁定（组下发 data-limit-blocked）：锁定项仍可聚焦（不是原生 disabled，
+    // Tab 可达、点击回传 oas-limit-blocked），以 aria-disabled 向读屏传达「当前不可切换」；
+    // 解锁时移除、不残留 "false"。自身 disabled 已由原生属性承载语义，不重复挂（避免双口径）
+    if (this.hasAttr('data-limit-blocked') && !disabled) input.setAttribute('aria-disabled', 'true')
+    else input.removeAttribute('aria-disabled')
     input.indeterminate = indeterminate
     input.setAttribute('aria-checked', indeterminate ? 'mixed' : String(checked))
     if (readonly) input.setAttribute('aria-readonly', 'true')

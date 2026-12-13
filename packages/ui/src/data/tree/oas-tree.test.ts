@@ -420,6 +420,40 @@ describe('OASTree 节点级 disabled / selectable / disableCheckbox / 整树 dis
     expect(el.getAttribute('selected')).toBeNull()
   })
 
+  it('aria-disabled：禁用节点标记、启用节点无残留（移除而非置 false）', () => {
+    const el = mount({ data: MIXED })
+    const rowOf = (key: string) => rows(el).find((r) => r.getAttribute('data-key') === key)!
+    expect(rowOf('dis').getAttribute('data-disabled')).toBe('true')
+    expect(rowOf('dis').getAttribute('aria-disabled')).toBe('true')
+    // 启用节点不得残留该属性（置 "false" 会让读屏口径与 aria 属性在场性混淆）
+    expect(rowOf('ok').hasAttribute('aria-disabled')).toBe(false)
+    // selectable:false 不是禁用（勾选/展开仍可用），不得标 aria-disabled
+    expect(rowOf('no-sel').hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  it('aria-disabled：整树 disabled 传导到每个节点，解除后只保留节点级禁用', () => {
+    const el = mount({ data: MIXED })
+    el.setAttribute('disabled', '')
+    const all = rows(el)
+    expect(all.length).toBeGreaterThan(0)
+    for (const r of all) {
+      expect(r.getAttribute('aria-disabled'), `整树禁用传导到节点 ${r.getAttribute('data-key')}`).toBe('true')
+    }
+    el.removeAttribute('disabled')
+    const after = rows(el)
+    expect(after.find((r) => r.getAttribute('data-key') === 'ok')!.hasAttribute('aria-disabled')).toBe(false)
+    expect(after.find((r) => r.getAttribute('data-key') === 'dis')!.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('aria-disabled：数据切换启用↔禁用后属性同步', () => {
+    const el = mount({ data: JSON.stringify([{ key: 'a', label: 'A' }]) })
+    expect(rows(el)[0]!.hasAttribute('aria-disabled')).toBe(false)
+    el.data = [{ key: 'a', label: 'A', disabled: true }]
+    expect(rows(el)[0]!.getAttribute('aria-disabled')).toBe('true')
+    el.data = [{ key: 'a', label: 'A' }]
+    expect(rows(el)[0]!.hasAttribute('aria-disabled')).toBe(false)
+  })
+
   it('selectable=false：点击不选中（勾选/展开不受影响）', () => {
     const el = mount({ checkable: '', data: MIXED })
     rows(el)[3]!.click()
@@ -816,6 +850,9 @@ describe('OASTree field-names / tree-lines / empty', () => {
     toggles(el)[0]!.click()
     expect(labels(el)).toBe('部门|Alice|Bob')
     expect(rows(el)[2]!.getAttribute('data-disabled')).toBe('true')
+    // 字段别名通道同样传导禁用语义（acc.disabledOf 归一后与显式 disabled 同路径）
+    expect(rows(el)[2]!.getAttribute('aria-disabled')).toBe('true')
+    expect(rows(el)[1]!.hasAttribute('aria-disabled')).toBe(false)
     rows(el)[1]!.click()
     expect(el.getAttribute('selected')).toBe('alice')
   })

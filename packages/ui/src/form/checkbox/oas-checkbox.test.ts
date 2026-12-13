@@ -445,6 +445,32 @@ describe('OASCheckboxGroup 组级能力', () => {
     expect(c.hasAttribute('data-limit-blocked')).toBe(false)
   })
 
+  it('达限锁定项内层 input 带 aria-disabled（仍可聚焦、非原生 disabled），解锁后移除', () => {
+    const el = mountGroup({ value: '["a","b"]', max: '2' })
+    const c = itemInput(el, 'c')
+    expect(c.getAttribute('aria-disabled')).toBe('true')
+    // 锁定不是原生 disabled：Tab 仍可达，只是语义上不可切换（点击回传 oas-limit-blocked）
+    expect(c.disabled).toBe(false)
+    expect(c.tabIndex).toBe(0)
+    // 已选项不受限
+    expect(itemInput(el, 'a').hasAttribute('aria-disabled')).toBe(false)
+    // 取消一项 → 解锁后属性移除（不残留 "false"）
+    itemInput(el, 'b').click()
+    expect(itemInput(el, 'c').hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  it('项自身 disabled 与达限锁定并存：原生 disabled 承载语义，不重复挂 aria-disabled', () => {
+    const el = mountGroup({ value: '["a","b"]', max: '2' })
+    const d = el.querySelector('oas-checkbox[value="c"]')!
+    d.setAttribute('disabled', '')
+    expect(itemInput(el, 'c').disabled).toBe(true)
+    expect(itemInput(el, 'c').hasAttribute('aria-disabled')).toBe(false)
+    // 解除自身禁用：达限锁定语义回落到 aria-disabled
+    d.removeAttribute('disabled')
+    expect(itemInput(el, 'c').disabled).toBe(false)
+    expect(itemInput(el, 'c').getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('min 保底：≤min 时已选项拦截取消', () => {
     const el = mountGroup({ value: '["a"]', min: '1' })
     const a = el.querySelector('oas-checkbox[value="a"]')!

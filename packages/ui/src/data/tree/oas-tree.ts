@@ -1589,6 +1589,11 @@ export class OASTree extends OASElement {
     }
     row.setAttribute('data-key', id)
     row.setAttribute('data-disabled', String(this.nodeDisabled(node)))
+    // 禁用语义（节点级 disabled + 整树 disabled 传导）：aria-disabled 仅在禁用时在场，
+    // 启用态移除、不置 "false"（与 tag / list-item / toolbar 口径一致；data-disabled 只是
+    // 视觉选择器，读屏不可感知——视觉禁用必须同步给辅助技术）
+    if (disabled) row.setAttribute('aria-disabled', 'true')
+    else row.removeAttribute('aria-disabled')
     row.setAttribute('data-selected', String(isSelected))
     // 选择态 ARIA 与 data-selected 同步（role=treeitem 上 aria-selected 合法）
     row.setAttribute('aria-selected', String(isSelected))

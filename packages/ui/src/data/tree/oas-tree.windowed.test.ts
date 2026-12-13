@@ -110,6 +110,32 @@ describe('OASTree windowed：服务端根节点窗口协议', () => {
     expect(labels(el).length).toBeGreaterThanOrEqual(9)
   })
 
+  it('windowed 行 aria-disabled：禁用根标记、启用根无残留（虚拟路径同一渲染入口）', () => {
+    const el = new OASTree()
+    for (const [k, v] of Object.entries({
+      windowed: '',
+      total: '500',
+      'window-start': '0',
+      height: HEIGHT,
+      'row-height': ROW_HEIGHT,
+    }))
+      el.setAttribute(k, v)
+    const roots = mkRoots(0, 20)
+    roots[1]!.disabled = true
+    el.setAttribute('data', JSON.stringify(roots))
+    document.body.appendChild(el)
+    expect(rowByKey(el, 'k1')!.getAttribute('data-disabled')).toBe('true')
+    expect(rowByKey(el, 'k1')!.getAttribute('aria-disabled')).toBe('true')
+    expect(rowByKey(el, 'k0')!.hasAttribute('aria-disabled')).toBe(false)
+    // 整树 disabled 经同一渲染入口传导到虚拟行（vlist 窗口重建后仍须在场）
+    el.setAttribute('disabled', '')
+    expect(rowByKey(el, 'k0')!.getAttribute('aria-disabled')).toBe('true')
+    expect(rowByKey(el, 'k2')!.getAttribute('aria-disabled')).toBe('true')
+    el.removeAttribute('disabled')
+    expect(rowByKey(el, 'k0')!.hasAttribute('aria-disabled')).toBe(false)
+    expect(rowByKey(el, 'k1')!.getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('空切片 init 请求：按视口容量估算根数（ceil(height/row-height)+buffer4）+ margin，不按 1 根退化', () => {
     // 首帧未装载任何切片（无 data）：可见集为空、无从反推可视根。若按「1 个根」退化估算会得
     // [92,109)——宿主按此回填后视口仍不被覆盖，被迫链式多次收敛。正确语义：按视口容量
