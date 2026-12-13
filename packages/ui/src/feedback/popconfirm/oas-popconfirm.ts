@@ -3,6 +3,7 @@ import { resolveDirection } from '../../shared/direction.js'
 import { cssVarPx } from '../../shared/css-var.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { alertCirclePath } from '@oas-ui/icons/icons/alert-circle'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
@@ -326,6 +327,7 @@ export class OASPopconfirm extends OASElement {
   static override get observedAttributes(): string[] {
     return [
       'open',
+      'portal',
       'title',
       'description',
       'placement',
@@ -350,6 +352,8 @@ export class OASPopconfirm extends OASElement {
   }
 
   private popoverEl: HTMLElement | null = null
+  /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private anchor: Element | null = null
   /** 上一次 update() 的 open 状态，用于区分「打开瞬间」与「已打开后的属性微调」 */
   private wasOpen = false
@@ -757,6 +761,7 @@ export class OASPopconfirm extends OASElement {
     if (!this.hasAttr('open')) return
     const path = e.composedPath()
     if (path.includes(this) || path.includes(this.popoverEl as unknown as EventTarget)) return
+    if (this.portalSession && path.includes(this.portalSession.host)) return
     if (path.some((n) => n instanceof Node && this.shadow.contains(n))) return
     this.requestClose('outside')
   }
@@ -1031,6 +1036,39 @@ export class OASPopconfirm extends OASElement {
     a.setAttribute('aria-controls', this.panelId)
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位。virtual 模式不 portal（宿主已承载） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（弹出态且非 off 非 virtual → 面板移入宿主；收起/off/virtual → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && !this.isVirtual() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.popoverEl) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.popoverEl)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'popconfirm',
+      style: STYLE,
+      panel: this.popoverEl,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-popover, 1010))',
+      mirrorHostAttrs: ['data-theme', 'dir'],
+      inheritContext: true,
+    })
+  }
+
   protected override update(): void {
     if (!this.popoverEl) return
     const open = this.hasAttr('open')
@@ -1070,6 +1108,7 @@ export class OASPopconfirm extends OASElement {
       else removeOutsideDismiss(this.handleOutside)
       this.syncWidth()
       this.placePanel()
+      this.syncPortalSession()
       this.syncScrollFollow(true)
     } else {
       this.clearOpenTimer()
@@ -1079,6 +1118,8 @@ export class OASPopconfirm extends OASElement {
         this.restoreFocus()
       }
       this.popoverEl.setAttribute('aria-hidden', 'true')
+      this.portalSession?.destroy()
+      this.portalSession = null
       unregisterLayer(this)
       removeOutsideDismiss(this.handleOutside)
       this.syncScrollFollow(false)

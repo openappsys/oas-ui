@@ -3610,7 +3610,8 @@
       "virtual-anchor": "Virtual anchor element selector (effective when `virtual-x`/`virtual-y` are unset)",
       "virtual-x": "Virtual anchor x (viewport coordinate, px)",
       "virtual-y": "Virtual anchor y (viewport coordinate, px)",
-      "width": "Panel width: a number (px) / `\"trigger\"` (same width as the trigger) / any CSS value; default min-width 200px"
+      "width": "Panel width: a number (px) / `\"trigger\"` (same width as the trigger) / any CSS value; default min-width 200px",
+      "portal": "Confirm bubble mounting: default `on` — the bubble portals to a body-level host when opened (escapes containing-block capture; virtual mode skips portal); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-cancel": "Dispatched only when the Cancel button is clicked (Esc / outside click go through the `oas-open-change` reason), `detail: { source: this, event: e }`",

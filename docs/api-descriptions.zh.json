@@ -3466,7 +3466,8 @@
       "virtual-anchor": "虚拟锚点元素选择器（`virtual-x`/`virtual-y` 未设置时生效）",
       "virtual-x": "虚拟锚点 x（视口坐标，px）",
       "virtual-y": "虚拟锚点 y（视口坐标，px）",
-      "width": "面板宽度：数字（px）/ `\"trigger\"`（与触发元素同宽）/ 任意 CSS 值；默认 min-width 200px"
+      "width": "面板宽度：数字（px）/ `\"trigger\"`（与触发元素同宽）/ 任意 CSS 值；默认 min-width 200px",
+      "portal": "确认气泡挂载：默认 `on`——打开时气泡 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写；virtual 模式不 portal）；`off` 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-cancel": "仅点击「取消」按钮时派发（Esc / 外部点击走 `oas-open-change` 的 reason），`detail: { source: this, event: e }`",

@@ -293,6 +293,7 @@ onMounted(async () => {
 | `ok-text` | OK button text; falls back to locale `popconfirm.ok` | `string` | — |
 | `open` | Whether the bubble is shown | `boolean` | — |
 | `placement` | Bubble placement: 12 directions `top`/`bottom`/`left`/`right` with `-start`/`-end` (default `top`); falls back to the legacy `position` (4 base directions) when absent | `string` | — |
+| `portal` | Confirm bubble mounting: default `on` — the bubble portals to a body-level host when opened (escapes containing-block capture; virtual mode skips portal); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `position` | Bubble position | `string` | — |
 | `show-cancel` | Whether to show the cancel button (default true; `show-cancel="false"` gives a single-button confirm) | `string` | `true` |
 | `theme` | Semantic theme: `default` / `warning` / `danger` — panel tint background and border, icon and OK button color ramp linked (tokens include dark variants) | `string` | `default` |

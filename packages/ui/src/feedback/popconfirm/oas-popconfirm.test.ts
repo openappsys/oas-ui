@@ -3,6 +3,7 @@ import { OASPopconfirm } from './index.js'
 
 function mount(attrs: Record<string, string> = {}, inner = '<button>删除</button>'): OASPopconfirm {
   const el = new OASPopconfirm()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   el.innerHTML = inner
   document.body.appendChild(el)
@@ -714,12 +715,14 @@ describe('OASPopconfirm', () => {
 
     it('水合恢复：快照标题区有文本时恢复缓存，水合后标题不丢失', () => {
       const ref = new OASPopconfirm()
+      ref.setAttribute('portal', 'off')
       ref.setAttribute('title', '水合确认')
       document.body.appendChild(ref)
       const snap = ref.shadowRoot!.innerHTML
       ref.remove()
 
       const el = new OASPopconfirm()
+      el.setAttribute('portal', 'off')
       el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-popconfirm" data-oas-ssr-v="1">${snap}`
       document.body.appendChild(el)
       expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('水合确认')
@@ -733,6 +736,7 @@ describe('OASPopconfirm', () => {
   describe('title 双通道（slot 富内容覆盖属性文本）', () => {
     it('slot 有内容时覆盖属性文本', async () => {
       const el = new OASPopconfirm()
+      el.setAttribute('portal', 'off')
       el.setAttribute('open', '')
       el.setAttribute('title', '属性文案')
       el.innerHTML = '<button>删除</button><span slot="title">插槽文案</span>'
@@ -748,6 +752,7 @@ describe('OASPopconfirm', () => {
 
     it('仅 slot 无属性：标题区渲染 slot 内容且不隐藏', async () => {
       const el = new OASPopconfirm()
+      el.setAttribute('portal', 'off')
       el.setAttribute('open', '')
       el.innerHTML = '<button>删除</button><span slot="title">插槽文案</span>'
       document.body.appendChild(el)
@@ -761,6 +766,7 @@ describe('OASPopconfirm', () => {
 
     it('双空（无 title 无 slot）：标题区不渲染文本（兜底为空、不隐藏）', async () => {
       const el = new OASPopconfirm()
+      el.setAttribute('portal', 'off')
       el.setAttribute('open', '')
       el.innerHTML = '<button>删除</button>'
       document.body.appendChild(el)

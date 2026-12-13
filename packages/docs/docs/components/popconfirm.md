@@ -290,6 +290,7 @@ onMounted(async () => {
 | `ok-text` | 确定按钮文案；缺省走 locale `popconfirm.ok` | `string` | — |
 | `open` | 是否显示气泡 | `boolean` | — |
 | `placement` | 气泡位置：12 向 `top`/`bottom`/`left`/`right` × `-start`/`-end`（默认 `top`）；缺席回落旧 `position`（4 基向子集） | `string` | — |
+| `portal` | 确认气泡挂载：默认 `on`——打开时气泡 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写；virtual 模式不 portal）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `position` | 气泡位置 | `string` | — |
 | `show-cancel` | 是否显示取消按钮（默认 true；`show-cancel="false"` 单按钮确认） | `string` | `true` |
 | `theme` | 语义主题：`default` / `warning` / `danger`——面板 tint 底与描边、图标与确定按钮色阶联动（token 含 dark 变体） | `string` | `default` |
