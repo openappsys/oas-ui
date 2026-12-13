@@ -6,7 +6,7 @@ description: Dual left/right panels with shuttle buttons in the middle, supporti
 
 Dual left/right panels with shuttle buttons in the middle, supporting search filtering, keyboard operation, target-side drag sorting and the select-to-move mode.
 
-> Narrow-container adaptation uses a container query (`@container oas-transfer`): when the host container is under 480px the panels stack vertically, independent of the browser viewport (so embedding it in a narrow column works too). Requires container queries (Baseline Widely 2025-08 / iOS 16+); unsupported environments fall back to the side-by-side layout.
+> Narrow-container adaptation uses a container query (`@container oas-transfer`): when the host container is under 480px the panels stack vertically, independent of the browser viewport (so embedding it in a narrow column works too). Requires container queries (Baseline Widely 2025-08 / iOS 16+); unsupported environments fall back to the side-by-side layout. The host itself changed from shrinking to its content width to filling the container width — a necessary cost of container queries needing a definite width; hosts that need a shrink-to-fit layout should constrain the width themselves (a fixed-width wrapper, or `width` / `max-width` on the host).
 
 ## Basic Usage
 

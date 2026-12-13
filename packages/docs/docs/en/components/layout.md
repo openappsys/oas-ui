@@ -87,7 +87,7 @@ The `oas-sider` `width` attribute sets the track width explicitly (pure numbers 
 
 `viewport`: the admin-console mode — the layout locks to the viewport height, **header/footer stay fixed while the sider and content scroll independently** (the page itself never scrolls). Without the attribute, the default is the full-page scrolling model (the page grows as tall as its content).
 
-The height baseline is `100vh`; engines that support `dvh` upgrade it to `100dvh` inside `@supports (height: 100dvh)` (mobile address-bar friendly). It can be changed via `--oas-layout-height` to `100%` / `calc(...)` etc. (locked to 320px below for demo purposes).
+The height baseline is `100vh`; engines that support `dvh` upgrade it to `100dvh` inside `@supports (height: 100dvh)` (mobile address-bar friendly). It can be changed via `--oas-layout-height` to `100%` / `calc(...)` etc. (locked to 320px below for demo purposes). Give the override a unit old engines understand — `vh` / `px` / `%` / `calc(…vh…)`: a value carrying `dvh` (e.g. `calc(100dvh - 60px)`) leaves engines without dvh support with no valid height, so `height` falls back to `auto` and the viewport lock is lost.
 
 <DemoBlock title="Viewport lock (viewport) + nested sidebar">
   <oas-layout id="layout-viewport" viewport style="--oas-layout-height: 320px; width: 100%">

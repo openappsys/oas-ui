@@ -90,7 +90,7 @@ isHapticsEnabled() // false
 }
 ```
 
-两种形态都保留宿主覆盖通道：写 `--oas-sheet-max-height: 600px` 时（字面量场景对应两条声明）都解析成同一个值。
+`var()` 形态的宿主覆盖通道不受 dvh 分支影响：宿主写 `--oas-sheet-max-height: 600px` 后，基础规则与 `@supports` 块内的声明都解析成同一个值。纯字面量组件（drawer / coupon / filter / image / upload）没有变量通道，上限由组件内定。
 
 ### 浏览器下限
 

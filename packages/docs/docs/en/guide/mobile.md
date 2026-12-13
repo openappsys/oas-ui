@@ -90,7 +90,7 @@ Components use **two forms** of progressive enhancement (they fail at different 
 }
 ```
 
-Both forms keep the host override channel: setting `--oas-sheet-max-height: 600px` (or the matching pair of literal declarations) resolves to the same value.
+The `var()` form keeps the host override channel regardless of the dvh branch: once the host sets `--oas-sheet-max-height: 600px`, the base rule and the declaration inside `@supports` both resolve to the same value. Components using plain literals (drawer / coupon / filter / image / upload) have no variable channel — their cap is fixed inside the component.
 
 ### Browser floor
 
