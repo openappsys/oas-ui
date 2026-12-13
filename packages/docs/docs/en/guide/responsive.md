@@ -10,7 +10,7 @@ OAS-UI has two responsive axes: **page skeletons** (grid, sidebar, full-page lay
 
 | Axis | Measured against | Typical use | How |
 | --- | --- | --- | --- |
-| Viewport breakpoints | Browser window width | Page skeletons, grid column counts, sidebar collapse, dark / print / reduced motion | `@media`; on the TS side `breakpoints` (xs 0 / sm 576 / md 768 / lg 992 / xl 1200 / xxl 1600) and `matchBreakpoint()` |
+| Viewport breakpoints | Browser window width | Page skeletons, grid column counts, sidebar collapse, dark / print / reduced motion | `@media`; breakpoint values sm 640 / md 768 / lg 1024 / xl 1280 (mobile-first `min-width`), each layout component keeps its own `BREAKPOINTS` constant and JS checks go through `shared/container-breakpoint` |
 | Container queries | Width of the container the component sits in | Panel stacking, compact density, inline media layout | `container-type: inline-size` + `@container <name> (...)` |
 
 The difference shows up when a component is embedded in a narrow column or narrow card while the viewport is wide: viewport-based rules never fire (the window is wide), container-based rules adapt to the space actually available — the most common real-world situation once a component lives inside a layout.
