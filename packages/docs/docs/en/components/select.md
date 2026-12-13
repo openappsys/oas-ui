@@ -776,6 +776,7 @@ onMounted(() => {
 | `options` | Options, JSON array `[{ label, value, disabled?, group?, icon?, dot?, avatarText? }]` (group is the group title; icon is an @oas-ui/icons registry name; dot is an option color dot, avatarText is mini avatar text rendered by its first character; leading slot priority dot > avatarText > icon) | `Option[] \| string` | `[]` |
 | `placeholder` | Placeholder text | `string` | — |
 | `placement` | Dropdown direction: `auto` (default, bottom-first with flip) / `top` / `bottom` (forced, no flip) | `string` | `auto` |
+| `portal` | Dropdown panel mounting: default `on` — the panel portals to a body-level host when opened (avoids fixed containing-block capture by transform / filter / backdrop-filter / contain ancestors; nested forms inside glass-effect containers no longer misalign); `off` keeps the panel in place (host shadow, legacy behavior). CSS variables and theme are forwarded by the facility so host styling still applies | `string` | `on` |
 | `readonly` | Read-only: focusable and copyable, no dropdown, value immutable (clear/remove buttons hidden) | `boolean` | — |
 | `remote` | Remote search: no local filtering, typing dispatches `oas-input` for the host to request | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |

@@ -63,6 +63,19 @@ Container queries inside components follow these rules (a naming-pair guard live
 
 > Do not convert page skeletons to container queries: grid and sidebar switch on the whole page's available width, where media queries are direct and avoid confusing container semantics when skeletons nest.
 
+## Overlays and embedding: portal by default
+
+Anchored / fullscreen overlays rendered in-place with `position: fixed` get their containing block captured by transform / filter / backdrop-filter / contain ancestors (audit measurements: +17~670px offsets, fullscreen masks collapsing to the ancestor box) — our own modal ships backdrop-filter, so **a form nested in a glass container triggers it**; this is not a rare edge.
+
+Overlay panels therefore **portal to a body-level host by default** (`oas-select` and others; same portal-by-default strategy as mainstream overlay libraries): moved in on open, restored to the component shadow on close; CSS variables and theme are forwarded from the host computed values (host-level tokens keep working); `::part` targeting moves to the host-level selector (`.oas-portal-<component>::part(...)`) or keep using the variable channel.
+
+Three conventions for embedding:
+
+- Overlay components inside glass / animated containers: zero config, default portal already escapes capture;
+- Need the panel in-place (e.g. host tests relying on DOM structure): `portal="off"` / `append-to` fallback;
+
+- Viewport-anchored components (back-top / affix / app-bar etc.) are out of scope — viewport anchoring is their feature, see each component docs.
+
 ## Browser floor
 
 Container queries (size queries and `cqw/cqi` units) reached **Baseline Widely Available** in 2025-08, with full support in all three engines and iOS Safari 16+. Unsupported environments do not error: `@container` rules simply do not match and components fall back to their default (wide) form — the adaptive behavior degrades to "always wide", with no loss of content or usability.
