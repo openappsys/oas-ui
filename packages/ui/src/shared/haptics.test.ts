@@ -116,7 +116,11 @@ describe('shared/haptics', () => {
     expect(spy).toHaveBeenCalledTimes(4)
     const patterns = spy.mock.calls.map((c) => c[0])
     expect(new Set(patterns.map((p) => JSON.stringify(p))).size, '四档模式互不相同').toBe(4)
-    expect(patterns[0], 'tap 为最短单脉冲（约 10ms）').toBe(10)
+    // 逐档锁死具体数值（与指南档位表逐字对齐；只锁「互异 + 递增」的话，改 ms 值测试仍绿、文档表会失真）
+    expect(patterns[0], 'tap 为最短单脉冲（10ms）').toBe(10)
+    expect(patterns[1], 'success 两短脉冲').toEqual([12, 60, 12])
+    expect(patterns[2], 'warning 两长脉冲').toEqual([24, 80, 24])
+    expect(patterns[3], 'error 三连脉冲').toEqual([24, 60, 24, 60, 24])
 
     const length = (p: number | number[]): number => (Array.isArray(p) ? p.reduce((a, b) => a + b, 0) : p)
     const total = patterns.map((p) => length(p as number | number[]))

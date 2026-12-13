@@ -46,7 +46,7 @@ describe('OASBottomSheet', () => {
 
   it('max-height 数字按 vh → dvh 双写处理，带单位值原样使用', () => {
     // 数字值先写 vh 再写 dvh：不支持 dvh 的引擎忽略第二条赋值（保留 70vh），支持者取 70dvh。
-    // happy-dom 不校验单位、照单全收，这里断言最终值 = dvh（真实浏览器回退由 e2e 复核）。
+    // happy-dom 不校验单位、照单全收，这里断言最终值 = dvh（旧引擎回退无法在 e2e 模拟，由本文件源码断言 + style-conventions 守卫锁定）。
     const a = mount({ 'max-height': '70', open: '' })
     expect(sheet(a).style.maxHeight).toBe('70dvh')
     const b = mount({ 'max-height': '600px', open: '' })

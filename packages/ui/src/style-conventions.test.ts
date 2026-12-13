@@ -428,7 +428,7 @@ const DVH_PROPS = ['height', 'max-height'] as const
 
 /**
  * 找出 dvh 回退不成立的位置（纯函数，供守卫与自测共用）：
- * - 字面量 vh：下一条同属性声明必须是同值 dvh（parse-time 回退链）；
+ * - 字面量 vh：同一规则块内的下一条同属性声明必须是同值 dvh（parse-time 回退链，跨块不成立）；
  * - `var()` 形式 vh：必须在 `@supports (height: 100dvh)` 块内有同属性同值的 dvh 声明，
  *   且基础 vh 声明本身不得位于该块内；
  * - `var()` 形式 dvh：必须位于 `@supports (height: 100dvh)` 块内（否则 computed-value 失效丢上限）。
@@ -454,6 +454,16 @@ function findDvhFallbackIssues(rawText: string): string[] {
     }
   }
   const inSupports = (idx: number): boolean => supportsRanges.some(([s, e]) => idx > s && idx < e)
+  // 括号深度前缀表 + 「同一规则块」判定：字面量配对只对同一规则块内的相邻声明成立——
+  // `.a{max-height:90vh}` 后接 `.b{max-height:90dvh}` 是两条独立规则，旧引擎不会「丢弃第二条、
+  // 保留第一条」，配对跨块即回退链不成立（须报错，不能因文档顺序相邻而误判合规）。
+  const depths = new Array<number>(text.length + 1).fill(0)
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    depths[i + 1] = depths[i]! + (ch === '{' ? 1 : ch === '}' ? -1 : 0)
+  }
+  const sameRuleBlock = (from: number, to: number): boolean =>
+    depths[from] === depths[to] && !/[{}]/.test(text.slice(from, to))
   const decls: Array<{ prop: string; value: string; index: number }> = []
   for (const m of text.matchAll(/(?<![-\w])(height|max-height):\s*([^;{}\n]+);/g)) {
     decls.push({ prop: m[1]!, value: m[2]!.trim(), index: m.index ?? 0 })
@@ -474,9 +484,10 @@ function findDvhFallbackIssues(rawText: string): string[] {
         }
         return
       }
-      // 字面量（含 calc 内字面量单位）走 parse-time 回退：下一条同属性声明必须是同值 dvh
-      if (own[i + 1]?.value !== expected) {
-        issues.push(`${prop}: ${decl.value} → 期望下一条为 ${prop}: ${expected}`)
+      // 字面量（含 calc 内字面量单位）走 parse-time 回退：同一条规则块内的下一条同属性声明必须是同值 dvh
+      const next = own[i + 1]
+      if (!next || next.value !== expected || !sameRuleBlock(decl.index, next.index)) {
+        issues.push(`${prop}: ${decl.value} → 期望同一规则块内下一条为 ${prop}: ${expected}`)
       }
     })
     for (const decl of own) {
@@ -519,6 +530,16 @@ describe('视口高度：vh 回退必须成立（字面量相邻双声明 / var(
     expect(findDvhFallbackIssues('a { max-height: 90vh; max-height: 80dvh; }'), '值不一致').toHaveLength(1)
     // 合规：注释插在中间不算违规；calc 内只换单位同样成对
     expect(findDvhFallbackIssues('a { max-height: 90vh; /* 回退 */ max-height: 90dvh; }')).toEqual([])
+    // 同一规则块内相邻成对放行；跨规则块的「文档顺序相邻」不算 parse-time 回退链（旧引擎不会跨块保留）
+    expect(findDvhFallbackIssues('.a { max-height: 90vh; max-height: 90dvh; }'), '同块相邻成对').toEqual([])
+    expect(
+      findDvhFallbackIssues('.a { max-height: 90vh; }\n.b { max-height: 90dvh; }'),
+      '跨规则块配对必须报错',
+    ).toHaveLength(1)
+    expect(
+      findDvhFallbackIssues('@media (min-width: 600px) { .a { max-height: 90vh; } }\n.b { max-height: 90dvh; }'),
+      '嵌套块与块外不算同一规则块',
+    ).toHaveLength(1)
     expect(
       findDvhFallbackIssues(
         'a { max-height: calc(100vh - var(--oas-space-4)); max-height: calc(100dvh - var(--oas-space-4)); }',
