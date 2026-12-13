@@ -2162,6 +2162,10 @@ export class OASSelect extends OASFormElement {
       create.classList.toggle('active', this.createVisible && this.activeIndex >= visibleLen)
     }
     this.syncAriaActiveDescendant()
+    // portal 感知读屏：面板 portal 到宿主 shadow 后，`aria-activedescendant` 的跨 shadow
+    // 引用读屏不解析（NVDA 实测）——portal 态下活动项变更改走 live region 播报通道
+    //（与 searchable 同款文案）；原位态保持 activedescendant（同 shadow 可解析，不重复播报）
+    if (this.portalSession) this.announceActive()
   }
 
   /** 行容器是否为虚拟列表（vlist 的 item 元素）：虚拟行需额外可程序聚焦（焦点委托） */

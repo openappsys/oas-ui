@@ -3314,6 +3314,25 @@ describe('OASSelect portal 默认行为', () => {
     expect(trigger(el).getAttribute('aria-expanded'), '外点关闭').toBe('false')
   })
 
+  it('portal 态活动项变更写 live region 播报（跨 shadow activedescendant 读屏不解析的补偿通道）', () => {
+    const el = mount({ portal: 'on', placeholder: '请选择城市' })
+    open(el)
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
+    expect(live, 'live region 常驻组件 shadow（跨树对 AT 可达）').toBeInstanceOf(HTMLElement)
+    expect(live!.textContent).toContain('香蕉')
+  })
+
+  it('原位态保持 aria-activedescendant 通道（不重复播报）', () => {
+    const el = mount({ placeholder: '请选择城市' })
+    const triggerBtn = el.shadowRoot!.querySelector('[part="trigger"]')!
+    open(el)
+    triggerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
+    expect(live!.textContent, '原位态不写播报（activedescendant 同 shadow 可解析）').toBe('')
+    expect(triggerBtn.getAttribute('aria-activedescendant'), 'activedescendant 指向活动项').toBeTruthy()
+  })
+
   // 移动形态（matchMedia 粗指针）不 portal：面板静态内嵌 bottom-sheet——
   // happy-dom 无真实 matchMedia 粗指针，该形态由组件移动形态既有测试与真浏览器覆盖。
 })
