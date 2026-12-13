@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { cssVarPx } from '../../shared/css-var.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
@@ -260,6 +261,7 @@ export class OASDropdown extends OASElement {
       'hide-on-click',
       'close-on-scroll',
       'offset',
+      'portal',
       // 触发器透传：size（五档，归一化）/ type（button 类型词汇，原样转发）
       'size',
       'type',
@@ -310,6 +312,8 @@ export class OASDropdown extends OASElement {
   private openedByHover = false
   /** 本次打开是否应把焦点移入菜单（click/键盘/focus 触发；程序化 setAttribute 不移焦） */
   private focusOnOpen = false
+  /** portal 会话：默认开启——anchor 壳移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   /** 程序化归还焦点中：focus 触发模式下回焦会再次触发 focusin，必须抑制重开 */
   private restoringFocus = false
   /** 内部 writeOpenAttr 写入进行中：attributeChangedCallback 不得把本次变化误判为宿主受控写入 */
@@ -596,10 +600,42 @@ export class OASDropdown extends OASElement {
     }
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步：开启且非 off → anchor 壳移入宿主（定位坐标不变）；关闭/off → 拆会话还原 */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.anchorEl) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.anchorEl)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'dropdown',
+      style: STYLE,
+      panel: this.anchorEl,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+    })
+  }
+
   private handleOutside = (e: MouseEvent): void => {
     if (!this.hasAttr('open')) return
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    const inPortal = this.portalSession ? path.includes(this.portalSession.host) : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.writeOpenAttr(false)
     }
   }
@@ -898,6 +934,7 @@ export class OASDropdown extends OASElement {
       this.anchorEl.classList.remove('oas-closing')
       addOutsideDismiss(this.handleOutside)
       this.position()
+      this.syncPortalSession()
       this.syncScrollFollow(true)
       // 打开瞬间：压入共享 Esc 层（后进先出，避免一次 Esc 连带关闭其他浮层）
       if (!this.wasOpen) {
@@ -927,6 +964,7 @@ export class OASDropdown extends OASElement {
         this.menuEl.shadowRoot?.querySelector('.menu')?.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }))
       }
     }
+    this.syncPortalSession()
     this.wasOpen = open
   }
 

@@ -28,6 +28,7 @@ const NESTED_ITEMS = JSON.stringify([
 
 function mount(attrs: Record<string, string> = {}): OASDropdown {
   const el = new OASDropdown()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.items) el.setAttribute('items', ITEMS)
   el.innerHTML = `<button>操作</button>`
@@ -45,10 +46,12 @@ function anchorEl(el: OASDropdown): HTMLElement {
   return el.shadowRoot!.querySelector('.menu-anchor')!
 }
 
-/** 内层 oas-menu 的影子根 */
+/** 内层 oas-menu 的影子根（menu 可能随 anchor 被 portal 到 body 级宿主——双位置解析） */
 function innerMenuRoot(el: OASDropdown): ShadowRoot {
-  const menu = el.shadowRoot!.querySelector('oas-menu') as OASMenu
-  return menu.shadowRoot!
+  const menu =
+    (el.shadowRoot!.querySelector('oas-menu') as OASMenu | null) ??
+    (document.querySelector('.oas-portal-dropdown')?.shadowRoot?.querySelector('oas-menu') as OASMenu | null)
+  return menu!.shadowRoot!
 }
 
 describe('OASDropdown', () => {
@@ -844,6 +847,8 @@ describe('OASDropdown 开合动画与滚动重定位', () => {
 function mountDropdownChild(html: string, attrs: Record<string, string> = {}): OASDropdown {
   const el = document.createElement('oas-dropdown') as OASDropdown
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 遗留单测原位路径（portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   el.innerHTML = html
   document.body.appendChild(el)
   return el
@@ -1112,6 +1117,7 @@ describe('OASDropdown size / type / max-height（能力缺口 P2）', () => {
   /** 挂载 oas-button 触发器（未注册也能验证属性透传——透传只写属性，不依赖升级） */
   function mountWithButton(attrs: Record<string, string> = {}, buttonAttrs = ''): OASDropdown {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
     el.setAttribute('items', ITEMS)
     el.innerHTML = `<oas-button ${buttonAttrs}>操作</oas-button>`
@@ -1189,6 +1195,7 @@ describe('OASDropdown reserve-width（触发器预留最宽选项，切值不抖
 
   it('清除时恢复触发器自身原有的 inline min-width（不吞宿主样式）', () => {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     el.setAttribute('reserve-width', '')
     el.setAttribute('items', ITEMS)
     el.innerHTML = `<button style="min-width: 80px">操作</button>`
@@ -1224,6 +1231,7 @@ describe('OASDropdown reserve-width（触发器预留最宽选项，切值不抖
 
   it('无 items（空菜单）时不写 min-width', () => {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     el.setAttribute('reserve-width', '')
     el.setAttribute('items', '[]')
     el.innerHTML = `<button>操作</button>`
@@ -1233,6 +1241,7 @@ describe('OASDropdown reserve-width（触发器预留最宽选项，切值不抖
 
   it('子元素通道（oas-dropdown-item）同样计入重测', () => {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     el.setAttribute('reserve-width', '')
     el.innerHTML = `<button>操作</button><oas-dropdown-item value="a">选项甲</oas-dropdown-item>`
     document.body.appendChild(el)
@@ -1340,6 +1349,7 @@ describe('OASDropdown 触发器语义与键盘焦点', () => {
 
   it('不覆盖宿主显式 aria-haspopup / aria-expanded', () => {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     el.setAttribute('items', ITEMS)
     el.innerHTML = `<button aria-haspopup="dialog" aria-expanded="false">操作</button>`
     document.body.appendChild(el)
@@ -1461,6 +1471,7 @@ describe('OASDropdown ARIA 语义（动作项 menuitem / 选项组 menuitemradio
 
   it('触发器 aria-label 优先于可见文本', async () => {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     el.setAttribute('items', ITEMS)
     el.innerHTML = `<button aria-label="更多操作">操作</button>`
     document.body.appendChild(el)
@@ -1489,6 +1500,7 @@ describe('OASDropdown ARIA 语义（动作项 menuitem / 选项组 menuitemradio
 
   it('无文本触发器（图标按钮）回落 locale「打开菜单」', async () => {
     const el = new OASDropdown()
+    el.setAttribute('portal', 'off')
     el.setAttribute('items', ITEMS)
     el.innerHTML = `<button aria-label=" "></button>`
     document.body.appendChild(el)
