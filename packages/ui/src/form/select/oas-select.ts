@@ -1405,6 +1405,9 @@ export class OASSelect extends OASFormElement {
     const wasOpen = this.dropdown.classList.contains('open')
     this.dropdown.classList.toggle('open', this.openState)
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
+    // portal 会话先于聚焦：searchable 展开聚焦搜索框必须在面板进入最终宿主之后，
+    // 否则搬移跨 shadow 再次丢焦点（C-1 根因——聚焦被搬移作废）
+    this.syncPortalSession()
     // 开合切换重同步面板名：axe 交互态审计在展开后才扫 listbox
     this.syncListboxName()
     const searchInput = this.panelQuery<HTMLInputElement>('.search-input')
@@ -1430,8 +1433,6 @@ export class OASSelect extends OASFormElement {
         this.sheetEl?.removeAttribute('open')
         this.positionDropdown()
       }
-      // portal 会话随开合同步（移动形态拆会话：面板静态内嵌 bottom-sheet，不 portal）
-      this.syncPortalSession()
       // 展开时重读下拉高度变量（宿主改 --oas-select-dropdown-height 后无需触发属性变化，重开即生效）
       this.vlist?.setAttribute('height', String(this.dropdownHeight()))
       if (!wasOpen) {
