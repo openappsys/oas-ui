@@ -1058,15 +1058,20 @@ export class OASPopconfirm extends OASElement {
       this.portalSession.destroy()
       this.portalSession = null
     }
-    this.portalSession = mountOverlayPortal({
+    const session = mountOverlayPortal({
       component: 'popconfirm',
       style: STYLE,
       panel: this.popoverEl,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-popover, 1010))',
       mirrorHostAttrs: ['data-theme', 'dir'],
+      // 命名 slot 桥接：气泡的 icon/title/description/actions 走宿主 light 命名子节点，
+      // 面板搬移后 slot 投影断裂——不桥接则气泡内容黑洞；触发器（默认 slot，无 slot 属性）留原位
+      slotSelector: ':scope > [slot]',
       inheritContext: true,
     })
+    if (!session) return
+    this.portalSession = session
   }
 
   protected override update(): void {
