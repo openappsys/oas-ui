@@ -663,6 +663,42 @@ test.describe('软键盘感知（keyboard-aware）', () => {
     expect(during.height).toBe(before.height)
   })
 
+  // 既有上限的来源有两条：max-height 属性（组件写内联）与宿主变量覆盖（CSS 规则）。
+  // 键盘夹取必须取二者的较小者——变量通道只能经 computed 拿到（属性推算会漏掉）。
+  test('宿主 --oas-bottom-sheet-max-height 覆盖：键盘态仍以变量上限为准', async ({ page }) => {
+    await page.evaluate(() => {
+      document.getElementById('bs-kb-var')?.remove()
+      const el = document.createElement('oas-bottom-sheet')
+      el.id = 'bs-kb-var'
+      el.style.setProperty('--oas-bottom-sheet-max-height', '300px')
+      el.innerHTML = '<div style="height:600px">内容</div>'
+      el.setAttribute('open', '')
+      document.body.appendChild(el)
+    })
+    await page.waitForFunction(
+      () => {
+        const el = document.getElementById('bs-kb-var') as HTMLElement | null
+        return el?.shadowRoot != null && el.hasAttribute('open')
+      },
+      null,
+      { timeout: 5000 },
+    )
+    await page.evaluate(() => (window as any).__oasKeyboard(300))
+    await page.waitForFunction(
+      () => {
+        const sheet = document.getElementById('bs-kb-var')!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+        return sheet.style.maxHeight === '300px'
+      },
+      null,
+      { timeout: 5000 },
+    )
+    const capped = await page.evaluate(() => {
+      const sheet = document.getElementById('bs-kb-var')!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      return sheet.getBoundingClientRect().height
+    })
+    expect(capped, '变量上限小于键盘态可见区上限时取变量值').toBeLessThanOrEqual(301)
+  })
+
   test('聚焦面板内文本输入：scrollIntoView 传 block: nearest', async ({ page }) => {
     // 包一层 scrollIntoView 观察调用（滚动本身在真实视口里不可靠断言，调用契约可断言）
     await page.evaluate(() => {

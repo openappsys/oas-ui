@@ -407,26 +407,31 @@ export class OASBottomSheet extends OASElement {
   /**
    * 声明的上限换算成 px（无键盘时 CSS 侧仍是 vh/dvh 表达式，键盘夹取需要可比较的数值）。
    *
-   * vh / dvh / svh / % 一律按布局视口高度换算：dvh 跟随的是浏览器工具栏、不随键盘变化，
-   * 键盘打开时它仍等于布局视口量级，用可见视口换算反而会重复收缩。无法识别的表达式
-   * （calc / rem 等）交给 computed style（真实浏览器已解析为 px）；仍不可得返回 null，
-   * 调用方退化为只看可见视口上限。
+   * 优先读 computed style：浏览器把 vh / dvh / `var()` 全部解析成 px，宿主用
+   * `--oas-bottom-sheet-max-height` 覆盖时只有这条通道能拿到真实上限（属性推算会漏掉变量通道）。
+   * 无布局环境（单测 / 首帧）computed 拿不到 px，退化为按属性与布局视口推算；
+   * 无法识别的表达式（calc / rem 等）仍不可得则返回 null，调用方只看可见视口上限。
    */
   private declaredCapPx(): number | null {
+    const sheet = this.sheet
     const layout = window.innerHeight
     const raw = this.getAttr('max-height', '').trim()
-    // 无属性 = CSS 缺省 85vh（@supports 下 85dvh，两者的差值远小于安全余量）
-    if (!raw) return layout * 0.85
+    /** computed 通道：浏览器已把 vh/dvh/var() 解析成 px（无布局环境返回 null） */
+    const computedPx = (): number | null => {
+      if (!sheet) return null
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(getComputedStyle(sheet).maxHeight.trim())
+      return px ? Number.parseFloat(px[1]!) : null
+    }
+    // 无属性：上限来自 CSS 规则（含宿主 `--oas-bottom-sheet-max-height` 覆盖）→ computed 才是真源
+    if (!raw) return computedPx() ?? layout * 0.85
     if (/^\d+(\.\d+)?$/.test(raw)) return (layout * Number.parseFloat(raw)) / 100
     const unit = /^(\d+(?:\.\d+)?)(vh|dvh|svh|%|px)$/i.exec(raw)
     if (unit) {
       const value = Number.parseFloat(unit[1]!)
       return unit[2]!.toLowerCase() === 'px' ? value : (layout * value) / 100
     }
-    const sheet = this.sheet
-    if (!sheet) return null
-    const computed = Number.parseFloat(getComputedStyle(sheet).maxHeight)
-    return Number.isFinite(computed) && computed > 0 ? computed : null
+    // calc / rem 等无法在 JS 侧换算：交给 computed（已解析为 px），仍不可得返回 null
+    return computedPx()
   }
 
   /**
