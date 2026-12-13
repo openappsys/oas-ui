@@ -125,10 +125,6 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   // 原生在 oas-bottom-sheet light DOM 内；destroy 必须插回原父原位，否则宿主结构被改写）
   const originalParent = panel.parentNode
   const originalNext = panel.nextSibling
-  root.appendChild(panel)
-  // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
-  // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。
-  panel.style.pointerEvents = 'auto'
 
   // 宿主 light DOM 变化转发（桥接后 slot 节点的后续增删在宿主侧发生，消费方观察器看不到）
   let hostObserver: MutationObserver | null = null
@@ -155,22 +151,38 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       hostObserver = null
       // 还原 pointer-events inline（挂载时为穿过宿主 none 写入的 auto）
       panel.style.removeProperty('pointer-events')
-      // 原位还原：插回原父原位次（原父已不存在时回落 shadow 根——宿主结构重排的防御路径）
+      // 原位还原：插回原父原位次。原位锚点可能因面板挂载期间的宿主侧 DOM 变化而失效
+      //（originalNext 被移除时 insertBefore 抛 NotFoundError）——校验锚点有效性 + try/finally
+      // 保证任何异常下面板都还原、宿主都不残留。
       const ownerRoot = owner.shadowRoot ?? (owner as HTMLElement & { shadow?: ShadowRoot }).shadow
-      if (host.shadowRoot?.contains(panel)) {
-        if (originalParent?.isConnected) originalParent.insertBefore(panel, originalNext)
-        else if (ownerRoot) ownerRoot.appendChild(panel)
-      }
-      if (slotSelector) {
-        for (const n of host.querySelectorAll<HTMLElement>(slotSelector)) {
-          owner.appendChild(n)
+      try {
+        if (host.shadowRoot?.contains(panel)) {
+          if (originalParent?.isConnected && originalNext && originalNext.parentNode === originalParent) {
+            originalParent.insertBefore(panel, originalNext)
+          } else if (originalParent?.isConnected) {
+            originalParent.appendChild(panel)
+          } else if (ownerRoot) {
+            ownerRoot.appendChild(panel)
+          }
         }
+        if (slotSelector) {
+          for (const n of host.querySelectorAll<HTMLElement>(slotSelector)) {
+            owner.appendChild(n)
+          }
+        }
+      } finally {
+        host.remove()
       }
-      host.remove()
     },
   }
 
+  // 先挂宿主、后搬面板：面板不经历「脱离文档」窗口（跨 shadow 搬移会丢焦点/触发断开语义）
   ;(target ?? document.body).appendChild(host)
+  root.appendChild(panel)
+  // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
+  // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。
+  panel.style.pointerEvents = 'auto'
+
   if (onHostMutation) {
     hostObserver = new MutationObserver(() => onHostMutation())
     // 只观察宿主 light 子树的增删/文本——不含宿主自身 attributes：变量转发每次写宿主

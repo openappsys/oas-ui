@@ -63,18 +63,17 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 
 > 页面骨架不要跟着改成容器查询：栅格 / 侧栏的切换条件是整页可用宽度，用媒体查询更直接，也避免「骨架套骨架」时容器语义混乱。
 
-## 浮层与嵌入：默认 portal
+## 浮层与嵌入：portal（实验性 opt-in）
 
 下拉、弹层这类「锚定/全屏」浮层，原位 `position: fixed` 会被 transform / filter / backdrop-filter / contain 祖先捕获包含块（审计实测：偏移 +17~+670px、全屏遮罩退化成祖先盒）——本库 modal 自带 backdrop-filter，**玻璃容器里嵌表单即可触发**，不是罕见边角。
 
-因此浮层面板默认 **portal 到 body 级宿主**（`oas-select` 等已接入；与主流浮层方案 portal-by-default 策略一致）：打开时移入、关闭时还原回组件 shadow 原位；CSS 变量与主题由设施按宿主 computed 解析值转发（宿主级 token 不失效）；`::part` 需改用宿主级选择器（`.oas-portal-<组件>::part(...)`）或继续走变量通道。
+**当前状态（实验性）**：`oas-select` 已支持 `portal="on"` 显式启用（打开时面板 portal 到 body 级宿主、关闭还原原位；CSS 变量/主题由设施按宿主 computed 解析值转发）。**缺省保持原位不变**——portal 侧三类副作用尚未完全消解（宿主状态属性镜像、direction/font 继承上下文、`aria-activedescendant` 跨 shadow 读屏），收口前不对默认路径翻新；其余浮层组件将逐批接入。
 
-嵌入场景三个约定：
+三个约定：
 
-- 浮层组件嵌入玻璃 / 动画容器：零配置，默认 portal 已规避捕获；
-- 需要面板留在组件原位（如依赖 DOM 结构的宿主测试）：`portal="off"` / `append-to` 回退；
-
-- 视口锚定组件（back-top / affix / app-bar 等）不适用本节——视口锚定是它们的功能本身，嵌入语义见各组件文档。
+- 玻璃 / 动画容器内的下拉被捕获错位：可在该实例显式 `portal="on"`（接受上述已知边界）；
+- `::part` 定位在 portal 态迁移到宿主级选择器（`.oas-portal-select::part(...)`），变量通道不受影响；
+- 视口锚定组件（back-top / affix / app-bar 等）不适用本节——视口锚定是它们的功能本身。
 
 ## 浏览器下限
 

@@ -50,7 +50,7 @@
     {
       "name": "portal",
       "type": "string",
-      "default": "on",
+      "default": "off",
       "observed": true
     },
     {

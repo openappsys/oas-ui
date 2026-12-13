@@ -4219,7 +4219,7 @@
       "hint": "Hint line below the trigger, wired via aria-describedby",
       "hide-selected": "Hide selected options from the dropdown in multiple mode; they return after clearing or deselecting",
       "reserve-width": "Reserve the widest option width on the trigger (opt-in): measures the max text width of all option labels plus the placeholder to lock the trigger min-width, with an additional leading-element + row gap allowance for options carrying Option.icon / dot / avatarText; re-measured automatically when options/children change; removing the attribute releases the lock",
-      "portal": "Dropdown panel mounting: default `on` — the panel portals to a body-level host when opened (avoids fixed containing-block capture by transform / filter / backdrop-filter / contain ancestors; nested forms inside glass-effect containers no longer misalign); `off` keeps the panel in place (host shadow, legacy behavior). CSS variables and theme are forwarded by the facility so host styling still applies"
+      "portal": "Dropdown panel mounting (experimental opt-in, in-place by default): `on` portals the open panel to a body-level host (escapes fixed containing-block capture by transform / filter / backdrop-filter / contain ancestors); absent / other values keep the panel in place (host shadow, legacy behavior). Known edges: host `data-size` state mirroring, direction / font inheritance, and cross-shadow `aria-activedescendant` are still being refined (default path unaffected)"
     },
     "events": {
       "oas-change": "Selection/clear change, `detail: { value }`",

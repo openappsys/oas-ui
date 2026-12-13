@@ -63,18 +63,17 @@ Container queries inside components follow these rules (a naming-pair guard live
 
 > Do not convert page skeletons to container queries: grid and sidebar switch on the whole page's available width, where media queries are direct and avoid confusing container semantics when skeletons nest.
 
-## Overlays and embedding: portal by default
+## Overlays and embedding: portal (experimental opt-in)
 
 Anchored / fullscreen overlays rendered in-place with `position: fixed` get their containing block captured by transform / filter / backdrop-filter / contain ancestors (audit measurements: +17~670px offsets, fullscreen masks collapsing to the ancestor box) — our own modal ships backdrop-filter, so **a form nested in a glass container triggers it**; this is not a rare edge.
 
-Overlay panels therefore **portal to a body-level host by default** (`oas-select` and others; same portal-by-default strategy as mainstream overlay libraries): moved in on open, restored to the component shadow on close; CSS variables and theme are forwarded from the host computed values (host-level tokens keep working); `::part` targeting moves to the host-level selector (`.oas-portal-<component>::part(...)`) or keep using the variable channel.
+**Current status (experimental)**: `oas-select` supports explicit `portal="on"` (the open panel portals to a body-level host and is restored on close; CSS variables/theme are forwarded from host computed values). **The default stays in-place** — three portal-side side effects are not fully resolved yet (host state-attribute mirroring, direction/font inheritance context, cross-shadow `aria-activedescendant`); the default path will not flip until they are. Other overlay components will be onboarded batch by batch.
 
-Three conventions for embedding:
+Three conventions:
 
-- Overlay components inside glass / animated containers: zero config, default portal already escapes capture;
-- Need the panel in-place (e.g. host tests relying on DOM structure): `portal="off"` / `append-to` fallback;
-
-- Viewport-anchored components (back-top / affix / app-bar etc.) are out of scope — viewport anchoring is their feature, see each component docs.
+- Dropdown captured/misaligned inside glass / animated containers: set `portal="on"` on that instance (accepting the known edges above);
+- `::part` targeting in portal mode moves to the host-level selector (`.oas-portal-select::part(...)`); the variable channel is unaffected;
+- Viewport-anchored components (back-top / affix / app-bar etc.) are out of scope — viewport anchoring is their feature.
 
 ## Browser floor
 

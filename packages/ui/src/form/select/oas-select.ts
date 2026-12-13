@@ -1290,9 +1290,18 @@ export class OASSelect extends OASFormElement {
     )
   }
 
-  /** portal 三态：缺省（含空/非法值）开启、`portal="off"`（大小写不敏感）回退原位——与 haptics/keyboard-aware 三态口径一致 */
+  /**
+   * portal 开关（**实验性 opt-in，默认关闭**）：`portal="on"`（大小写不敏感）启用——打开时
+   * 面板 portal 到 body 级宿主，规避 transform / filter / backdrop-filter / contain 祖先的
+   * fixed 包含块捕获。缺省（含空/非法值）原位（与旧版行为一致）。
+   *
+   * 为什么默认不翻转：portal 侧尚有三类待消解副作用——① 宿主状态属性镜像（`:host([data-size])`
+   * 等规则在 portal shadow 不命中）；② direction / font / color 等继承排版上下文需快照转发；
+   * ③ `aria-activedescendant` 跨 shadow 断链（NVDA 不解析，读屏播报需改通道）。三项收口前
+   * 默认保持原位（见 demands T9 成熟清单）；现在启用 portal 的宿主接受这些已知边界。
+   */
   private portalOn(): boolean {
-    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+    return this.getAttr('portal', 'off').trim().toLowerCase() === 'on'
   }
 
   /**

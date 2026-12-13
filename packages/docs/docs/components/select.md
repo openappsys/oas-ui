@@ -771,7 +771,7 @@ onMounted(() => {
 | `options` | 选项，JSON 数组 `[{ label, value, disabled?, group?, icon?, dot?, avatarText? }]`（group 为分组标题；icon 为 @oas-ui/icons 图标名；dot 为选项色点颜色值，avatarText 为迷你头像文本取首字符；首元素槽优先级 dot > avatarText > icon） | `Option[] \| string` | `[]` |
 | `placeholder` | 占位提示 | `string` | — |
 | `placement` | 下拉方向：`auto`（默认，下方优先自动翻转）/ `top` / `bottom`（强制不翻转） | `string` | `auto` |
-| `portal` | 下拉面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避 transform / filter / backdrop-filter / contain 祖先的 fixed 包含块捕获，玻璃质感容器内嵌套表单不再错位）；`off` 回退面板原位（宿主 shadow 内，行为与旧版一致）。变量/主题经设施转发，宿主样式不因 portal 失效 | `string` | `on` |
+| `portal` | 下拉面板挂载（实验性 opt-in，缺省原位）：`on` 时打开面板 portal 到 body 级宿主（规避 transform / filter / backdrop-filter / contain 祖先的 fixed 包含块捕获）；缺省 / 其它值原位（宿主 shadow 内，行为与既往一致）。已知边界：宿主级 `data-size` 等状态镜像、direction / font 继承、`aria-activedescendant` 跨 shadow 读屏尚待完善（默认路径不受影响） | `string` | `off` |
 | `readonly` | 只读：可聚焦可复制、不弹层、值不可改（隐藏清空与移除按钮） | `boolean` | — |
 | `remote` | 远程搜索：不做本地过滤，输入派发 `oas-input` 供宿主请求 | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |

@@ -49,6 +49,8 @@ test('select 下拉默认 portal：transform 祖先内锚定精确 + 回收 + �
   await page.setViewportSize({ width: 1200, height: 900 })
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   await up(page, SELECT)
+  // 实验性 opt-in：显式启用 portal
+  await page.evaluate((sel) => document.querySelector(sel)!.setAttribute('portal', 'on'), SELECT)
   await wrapInTransform(page)
 
   // 默认 portal：打开后面板在宿主、锚定精确
@@ -83,7 +85,7 @@ test('select 下拉默认 portal：transform 祖先内锚定精确 + 回收 + �
   // portal="off" 对照：原位面板在 transform 祖先内复现包含块捕获（锚定显著偏移）
   await page.evaluate((sel) => document.querySelector(sel)!.setAttribute('portal', 'off'), SELECT)
   await page.click(SELECT)
-  await expect(page.locator(SELECT)).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator(`${SELECT} [part="trigger"]`)).toHaveAttribute('aria-expanded', 'true')
   const legacy = await panelState(page)
   expect(legacy.portaled, 'off 模式不走 portal').toBe(false)
   expect(legacy.offset, '原位面板被包含块捕获（对照面，偏差 = 容器原点偏移 ≥15px）').toBeGreaterThanOrEqual(15)
