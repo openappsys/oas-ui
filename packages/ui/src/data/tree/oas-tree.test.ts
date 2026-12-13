@@ -435,7 +435,8 @@ describe('OASTree 节点级 disabled / selectable / disableCheckbox / 整树 dis
     const el = mount({ data: MIXED })
     el.setAttribute('disabled', '')
     const all = rows(el)
-    expect(all.length).toBeGreaterThan(0)
+    // MIXED 顶层 4 节点、p 子节点折叠 → 可见 4 行（整树禁用以「全部可见行」为传导面）
+    expect(all.length).toBe(4)
     for (const r of all) {
       expect(r.getAttribute('aria-disabled'), `整树禁用传导到节点 ${r.getAttribute('data-key')}`).toBe('true')
     }
