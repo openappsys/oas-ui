@@ -59,6 +59,12 @@
     {
       "name": "collapsed",
       "observed": true
+    },
+    {
+      "name": "breakpoint-scope",
+      "type": "string",
+      "default": "",
+      "observed": true
     }
   ],
   "props": [],

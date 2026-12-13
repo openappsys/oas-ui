@@ -171,6 +171,49 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
   <p class="demo-grid-note">≥768px 右侧项从第 5 列起、占 4 列（offset 4 / span 4）。</p>
 </DemoBlock>
 
+## 容器口径的断点（breakpoint-scope）
+
+上面的断点按**视口**宽度判定。栅格被放进窄栏 / 窄卡片而窗口很宽时，视口口径不会切换——给 `oas-grid` 加 `breakpoint-scope="container"`，其子项的 `span` / `offset` 断点改按**本栅格宿主的实际宽度**判定。
+
+```html
+<oas-grid breakpoint-scope="container" gap="12px">
+  <oas-grid-item span="24 md:12">…</oas-grid-item>
+</oas-grid>
+```
+
+<DemoBlock title="同一 360px 容器内两种口径对照（窗口 1280）">
+  <div class="demo-grid-scope-row">
+    <div class="demo-grid-scope-box">
+      <span class="demo-grid-label">容器口径（breakpoint-scope="container"）</span>
+      <oas-grid breakpoint-scope="container" gap="12px">
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">A</div></oas-grid-item>
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">B</div></oas-grid-item>
+      </oas-grid>
+      <p class="demo-grid-note">宿主仅 360px：基础值 24 → 各占一整行。</p>
+    </div>
+    <div class="demo-grid-scope-box">
+      <span class="demo-grid-label">视口口径（缺省）</span>
+      <oas-grid gap="12px">
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">A</div></oas-grid-item>
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">B</div></oas-grid-item>
+      </oas-grid>
+      <p class="demo-grid-note">窗口 1280 命中 md → 各占半行（容器多窄都不变）。</p>
+    </div>
+  </div>
+</DemoBlock>
+
+两种口径怎么选：
+
+- **页面骨架**（整页 24 栅格、整页分栏）→ 视口口径（缺省）。切换条件是整页可用宽度，媒体查询最直接。
+- **嵌入布局**（卡片内 / 侧栏内 / 弹层内的子栅格）→ `breakpoint-scope="container"`。切换条件是这块地方实际有多宽。
+
+落地约定：
+
+- 容器口径下栅格宿主即容器（`container-type: inline-size` + `container-name: oas-grid`），宿主**必须有确定宽度**（block 级、宽度由父级给定）。不要把它放进 shrink-to-fit 容器（`inline-block` / 浮动 / 无宽度的 flex item）——inline-size 尺寸包含会把宽度压成 0。
+- 容器名对外暴露：宿主可直接写 `@container oas-grid (...)` 定制自己的后代样式。
+- `span` / `offset` 的容器口径判定由 JS 观察宿主宽度完成（`@container` 无法查询容器自身，而 `grid-column` 写在子项根上）：SSR / 未布局的首帧按基础值呈现，客户端观察后落定；无 `ResizeObserver` 的环境回落基础值。
+- `columns` 断点简写仍按视口（自动等分的骨架列数），与 `span` 互斥：设置 `columns` 后 `span` 不生效。
+
 ## 自宽列
 
 `span="auto"` 让子项按内容自然宽度排布（不展开占列），可与 `offset` 组合。
@@ -364,6 +407,24 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
     gap: 8px;
     width: 100%;
   }
+  /* 容器口径对照：两个定宽 360px 的宿主盒并排（窄文档视口自动换行） */
+  .demo-grid-scope-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .demo-grid-scope-box {
+    box-sizing: border-box;
+    width: 360px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    border: 1px dashed var(--oas-color-border);
+    border-radius: var(--oas-radius-md);
+  }
   .demo-grid-label {
     font-size: var(--oas-font-size-xs);
     color: var(--oas-color-text-secondary);
@@ -384,6 +445,7 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `align` | 块向轴对齐（align-items）：`start` / `center` / `end` / `stretch` / `baseline`；非法值回落 `stretch` + dev 告警（同值去重） | `string` | — |
+| `breakpoint-scope` | 子项 span/offset 的断点口径：缺省/`viewport` 按视口宽度判定；`container` 按本栅格宿主宽度判定（宿主成为命名容器 `oas-grid`，需有确定宽度）。非法值告警一次并回落视口口径 | `string` | — |
 | `collapsed` | 折叠行受控属性（collapsed-rows 配套；首帧缺省组件写入折叠态，宿主/尾格可切换） | — | — |
 | `collapsed-rows` | 折叠态显示行数：超出隐藏 + 展开/收起尾格（写回 collapsed 并派发 oas-collapse） | `string` | `1` |
 | `cols` | 总列数 | `string` | `24` |
@@ -433,8 +495,8 @@ description: 24 栅格布局系统，配合 oas-grid-item 划分列宽，支持�
 
 #### CSS 变量
 
-| CSS 变量 | 默认值 |
-| --- | --- |
-| `--oas-grid-item-column` | `${baseColumn}` |
+| CSS 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `--oas-grid-item-column` | 子项占列（`span N` / `起始线 / span N`）。默认值取当前断点口径命中的 span/offset：视口口径由 shadow `@media` 规则覆盖，容器口径（宿主 `breakpoint-scope="container"`）由 JS 按宿主宽度写入。宿主可覆盖该变量强制占列 | `${column}` |
 
 `oas-grid` 渲染为 CSS Grid，子项为 24 份中的一份；`oas-grid-item` 通过 `span` 声明占位。设置 `columns` 后自动等分、忽略 span，普通元素子项也可直接放入。

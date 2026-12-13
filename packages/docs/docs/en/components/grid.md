@@ -171,6 +171,49 @@ Setting `columns` divides the width equally with `repeat(n, 1fr)`; child `span` 
   <p class="demo-grid-note">From ≥768px the right item starts at column 5 and spans 4 columns (offset 4 / span 4).</p>
 </DemoBlock>
 
+## Container-scoped breakpoints (breakpoint-scope)
+
+The breakpoints above are measured against the **viewport**. When a grid sits in a narrow column or narrow card while the window is wide, viewport breakpoints never switch — add `breakpoint-scope="container"` to `oas-grid` and its items' `span` / `offset` breakpoints are measured against the **grid host's actual width** instead.
+
+```html
+<oas-grid breakpoint-scope="container" gap="12px">
+  <oas-grid-item span="24 md:12">…</oas-grid-item>
+</oas-grid>
+```
+
+<DemoBlock title="Same 360px container, two scopes (window is 1280)">
+  <div class="demo-grid-scope-row">
+    <div class="demo-grid-scope-box">
+      <span class="demo-grid-label">Container scope (breakpoint-scope="container")</span>
+      <oas-grid breakpoint-scope="container" gap="12px">
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">A</div></oas-grid-item>
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">B</div></oas-grid-item>
+      </oas-grid>
+      <p class="demo-grid-note">Host is only 360px wide: base 24 → each item takes a full row.</p>
+    </div>
+    <div class="demo-grid-scope-box">
+      <span class="demo-grid-label">Viewport scope (default)</span>
+      <oas-grid gap="12px">
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">A</div></oas-grid-item>
+        <oas-grid-item span="24 md:12"><div class="demo-grid-box">B</div></oas-grid-item>
+      </oas-grid>
+      <p class="demo-grid-note">Window is 1280 → md matches → half a row each, no matter how narrow the container is.</p>
+    </div>
+  </div>
+</DemoBlock>
+
+Which scope to pick:
+
+- **Page skeleton** (full-page 24-column grid, page-level columns) → viewport scope (default). The switch condition is the whole page's available width; media queries are the direct expression.
+- **Embedded layouts** (a sub-grid inside a card, sidebar or overlay) → `breakpoint-scope="container"`. The switch condition is how wide that spot actually is.
+
+Rules of the road:
+
+- In container scope the grid host is the container (`container-type: inline-size` + `container-name: oas-grid`), so the host **must have a definite width** (block-level, width given by its parent). Do not put it inside a shrink-to-fit context (`inline-block`, float, width-less flex item) — inline-size containment collapses it to zero width.
+- The container name is public: hosts can write their own `@container oas-grid (...)` rules for descendants.
+- `span` / `offset` are resolved in container scope by observing the host width in JS (`@container` cannot query the container itself, and `grid-column` lives on the item's root): the first frame (SSR / unlaid-out) shows base values and settles after observation; environments without `ResizeObserver` keep the base value.
+- The `columns` breakpoint shorthand stays viewport-based (skeleton column count) and is mutually exclusive with `span`: once `columns` is set, `span` is ignored.
+
 ## Auto-width columns
 
 `span="auto"` sizes an item to its natural content width (no column span); it can be combined with `offset`.
@@ -365,6 +408,24 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
     gap: 8px;
     width: 100%;
   }
+  /* Container-scope comparison: two 360px hosts side by side (wraps on narrow doc viewports) */
+  .demo-grid-scope-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .demo-grid-scope-box {
+    box-sizing: border-box;
+    width: 360px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    border: 1px dashed var(--oas-color-border);
+    border-radius: var(--oas-radius-md);
+  }
   .demo-grid-label {
     font-size: var(--oas-font-size-xs);
     color: var(--oas-color-text-secondary);
@@ -385,6 +446,7 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `align` | Block-axis alignment (align-items): `start` / `center` / `end` / `stretch` / `baseline`; invalid values fall back to `stretch` with a dev warning (deduped) | `string` | — |
+| `breakpoint-scope` | Breakpoint scope for child span/offset: default / `viewport` measures the viewport width; `container` measures this grid's own width (the host becomes the named container `oas-grid` and needs a definite width). Invalid values warn once and fall back to viewport | `string` | — |
 | `collapsed` | Controlled collapsed attr for collapsed-rows (bootstrapped collapsed by default; host/tail can toggle) | — | — |
 | `collapsed-rows` | Rows visible when collapsed; overflow hidden with an expand/collapse tail cell (writes back collapsed, emits oas-collapse) | `string` | `1` |
 | `cols` | Total column count | `string` | `24` |
@@ -434,8 +496,8 @@ The `oas-grid-item` `flex` attribute writes the CSS `flex` shorthand inline (not
 
 #### CSS Variables
 
-| CSS Variable | Default |
-| --- | --- |
-| `--oas-grid-item-column` | `${baseColumn}` |
+| CSS Variable | Description | Default |
+| --- | --- | --- |
+| `--oas-grid-item-column` | Column occupied by the item (`span N` / `start / span N`). The default is the span/offset matched by the current breakpoint scope: viewport scope overrides it from shadow `@media` rules, container scope (host `breakpoint-scope="container"`) is written by JS from the host width. Hosts may override this variable to force a span | `${column}` |
 
 `oas-grid` renders as CSS Grid where each child occupies a share of the 24 columns; `oas-grid-item` declares its footprint with `span`. Setting `columns` divides equally and ignores `span`, so plain elements can be placed directly.

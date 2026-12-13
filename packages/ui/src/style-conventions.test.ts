@@ -352,7 +352,7 @@ describe('源码级守卫：:host 设 display 必须带 :host([hidden]) 兜底',
  * 容器查询口径守卫（组件内部适配）：容器型必须带名、查询必须同名成对——
  * - 未命名查询会命中「最近的匿名容器」，多层嵌套时误命中（父组件容器接管子组件判定）；
  * - 有 container-name 却无 @container、或有 @container 却无同名容器，都是静默失效的写法。
- * 同时锁定首批试点：迁移后不得回退成视口媒体查询（视口口径只在页面骨架语义下正确）。
+ * 同时锁定容器口径的落地清单：迁移后不得回退成视口媒体查询（视口口径只在页面骨架语义下正确）。
  */
 describe('容器查询口径（组件内部适配）', () => {
   const PILOTS = [
@@ -360,6 +360,20 @@ describe('容器查询口径（组件内部适配）', () => {
     { file: 'form/upload/oas-upload.ts', name: 'oas-upload' },
     { file: 'commerce/time-select/oas-time-select.ts', name: 'oas-time-select' },
     { file: 'data/card/oas-card.ts', name: 'oas-card' },
+  ]
+
+  /**
+   * 例外台账：容器型只对外提供查询挂点、组件内部判定走 JS（无同名 @container）。
+   *
+   * 成因固定：`@container` 查询的是**祖先**容器，容器自身不可查询自己——响应式值若写在
+   * 组件根元素上（`oas-grid` 的 `grid-column` / `columns`），CSS 无法按容器宽度改写，
+   * 只能由 JS 观察宿主宽度（`shared/container-breakpoint` 的 `observeInlineSize`）落值。
+   * 容器名仍对外暴露，宿主可直接写 `@container oas-grid (...)` 定制自己的后代样式。
+   *
+   * 新增条目须写明成因；条目对应文件必须仍声明该容器名（防台账陈旧）。
+   */
+  const JS_RESOLVED_CONTAINERS: Array<{ name: string; file: string }> = [
+    { name: 'oas-grid', file: 'layout/grid/oas-grid.ts' },
   ]
 
   for (const pilot of PILOTS) {
@@ -370,6 +384,14 @@ describe('容器查询口径（组件内部适配）', () => {
       expect(css).toContain(`@container ${pilot.name} (`)
     })
   }
+
+  it('JS 判定的对外容器：容器名仍在源码声明（防台账陈旧）', () => {
+    for (const entry of JS_RESOLVED_CONTAINERS) {
+      const css = readFileSync(join(here, entry.file), 'utf8')
+      expect(css, `${entry.file} 应仍声明 ${entry.name} 容器型`).toContain('container-type: inline-size')
+      expect(css).toContain(`container-name: ${entry.name}`)
+    }
+  })
 
   it('迁移后不残留视口断点的内部适配（transfer 480 / upload 400·340 / time-select 480）', () => {
     const cases: Array<[string, string[]]> = [
@@ -388,10 +410,12 @@ describe('容器查询口径（组件内部适配）', () => {
   })
 
   it('全库约定：container-name 与 @container 同名成对（防未命名查询与悬空命名）', () => {
+    const jsResolved = new Set(JS_RESOLVED_CONTAINERS.map((c) => c.name))
     for (const file of walk(here).filter((f) => /oas-[^/\\]+\.ts$/.test(f))) {
       const text = readFileSync(file, 'utf8')
       const rel = file.slice(here.length + 1)
       for (const m of text.matchAll(/container-name:\s*([\w-]+)/g)) {
+        if (jsResolved.has(m[1]!)) continue
         expect(text, `${rel} 声明了容器 ${m[1]} 但没有 @container ${m[1]} 查询`).toContain(`@container ${m[1]} (`)
       }
       for (const m of text.matchAll(/@container\s+([\w-]+)\s*\(/g)) {

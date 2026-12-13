@@ -1805,6 +1805,7 @@
   },
   "oas-flex": {
     "attrs": {
+      "breakpoint-scope": "Breakpoint scope: default / `viewport` measures the viewport width; `container` measures the component's own width (named container + `@container` rules, for embedding in narrow columns; the host needs a definite width). Invalid values warn once and fall back to viewport",
       "align": "Cross-axis alignment",
       "direction": "Main-axis direction; supports breakpoint shorthand: space-separated base value + several `breakpoint:value` tokens (e.g. `column md:row`). Breakpoints `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px (mobile-first min-width); below a breakpoint the base value applies. Illegal breakpoint names/values fall back to the base value with a dev warning",
       "fill": "Make items grow equally to fill the container (the `flex: 1` equivalent)",
@@ -2104,6 +2105,7 @@
   },
   "oas-grid": {
     "attrs": {
+      "breakpoint-scope": "Breakpoint scope for child span/offset: default / `viewport` measures the viewport width; `container` measures this grid's own width (the host becomes the named container `oas-grid` and needs a definite width). Invalid values warn once and fall back to viewport",
       "align": "Block-axis alignment (align-items): `start` / `center` / `end` / `stretch` / `baseline`; invalid values fall back to `stretch` with a dev warning (deduped)",
       "cols": "Total column count",
       "columns": "Auto equal column count (simple-grid; child span ignored when set): supports breakpoint shorthand (e.g. 3 md:2 sm:1; breakpoints sm=640/md=768/lg=1024/xl=1280); takes precedence over min-child-width",
@@ -2130,6 +2132,9 @@
       "flex": "Writes the CSS flex shorthand inline (unused by grid; passthrough for flex contexts)",
       "push": "Shifts the start line right by N columns (net = push−pull on top of offset)",
       "pull": "Shifts the start line left by N columns (same rules)"
+    },
+    "cssVars": {
+      "--oas-grid-item-column": "Column occupied by the item (`span N` / `start / span N`). The default is the span/offset matched by the current breakpoint scope: viewport scope overrides it from shadow `@media` rules, container scope (host `breakpoint-scope=\"container\"`) is written by JS from the host width. Hosts may override this variable to force a span"
     },
     "events": {},
     "slots": {
@@ -2862,6 +2867,10 @@
       "fresh": "Keep listening for child size changes via ResizeObserver and trigger a recompute; under the CSS columns implementation the browser already reflows automatically, so `fresh` is a semantic hook aligned with a future JS-based layout",
       "items": "Masonry items JSON `[{text, height?, column?}]`; also assignable as an array property. When explicitly set and non-empty it takes precedence over slotted children (ignored); absent / empty array / invalid JSON fall back to the slot channel (invalid JSON logs a deduplicated dev warning). text is rendered safely as plain text; height is the item's minimum height (px, written to the rendered item's min-height); column pins the item to a column (1-based, same reorder logic as the child `column` attribute)",
       "sequential": "Sequential masonry: fill columns round-robin by original order instead of height balancing; mutually exclusive with a child column pin (sequential wins)"
+    },
+    "cssVars": {
+      "--oas-masonry-columns": "Column-count override channel (wins over the breakpoint-matched value). With breakpoint shorthand the default falls back to the internal `--oas-masonry-columns-cq`, written by `@container oas-masonry` from the host width",
+      "--oas-masonry-item-gap": "Child row gap (written to children's margin-bottom by the two-value `gap` syntax; falls back to `--oas-space-2`)"
     },
     "events": {},
     "slots": {
@@ -4518,6 +4527,7 @@
   },
   "oas-space": {
     "attrs": {
+      "breakpoint-scope": "Breakpoint scope: default / `viewport` measures the viewport width; `container` measures the component's own width (observed in JS, for embedding in narrow columns; the host needs a definite width). Invalid values warn once and fall back to viewport",
       "align": "Alignment",
       "direction": "Direction; supports breakpoint shorthand: a space-separated base value plus any `breakpoint:value` pairs (e.g. `column md:row`), breakpoints `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px (mobile-first min-width), base value applies below the breakpoint",
       "fill": "Make items grow equally to fill the container (the `flex: 1` equivalent)",

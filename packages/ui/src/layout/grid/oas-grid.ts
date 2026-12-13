@@ -11,6 +11,19 @@ const STYLE = `
 :host([hidden]) {
   display: none;
 }
+/* 容器口径（opt-in，breakpoint-scope="container"）：栅格宿主即容器。
+   宿主是确定宽度的 block（display:grid + inline-size:100%，宽度由父级给定），container-type 的
+   inline-size 尺寸包含不会塌缩内容；inline-size:100% 同时保证被放进 flex / grid 父级时宽度仍由
+   父级给定（尺寸包含下内容尺寸贡献为 0——防塌缩第一规）。容器名对外暴露，宿主可直接写
+   @container oas-grid (...) 定制自己的后代样式。
+   三规（见 /guide/responsive）：只挂定宽 block 节点 / 需要高度查询才用 size /
+   内容节点一律不做容器。容器自身无法被 @container 查询，故子项 span 的判定在
+   oas-grid-item 里用 ResizeObserver 观察本宿主宽度完成（见该组件 update）。 */
+:host([breakpoint-scope='container']) {
+  inline-size: 100%;
+  container-type: inline-size;
+  container-name: oas-grid;
+}
 /* collapsed-rows 折叠行尾格（展开/收起入口）：占满所在行的剩余列（JS 写 grid-column） */
 .collapse-tail {
   display: flex;
@@ -116,6 +129,15 @@ function warnMinChildWidth(value: string): void {
   devWarn(`[oas-grid] min-child-width 应为单个长度值（如 200px 或 180），非法值 "${value}" 已忽略（回落默认列数）`)
 }
 
+const warnedBreakpointScopes = new Set<string>()
+
+/** 非法 breakpoint-scope：dev 下 console.warn 一次（同值去重），回落视口口径 */
+function warnBreakpointScope(value: string): void {
+  if (warnedBreakpointScopes.has(value)) return
+  warnedBreakpointScopes.add(value)
+  devWarn(`[oas-grid] 非法 breakpoint-scope "${value}"，已回落视口口径；合法值：viewport / container`)
+}
+
 /**
  * 断点简写解析：`"3 md:2 sm:1"`（空格分隔：基础值 + 若干 `断点:值`）。
  * 与 space / oas-grid-item 的断点协议严格一致：
@@ -195,12 +217,15 @@ export class OASGrid extends OASElement {
       'column-gap',
       'collapsed-rows',
       'collapsed',
+      'breakpoint-scope',
     ]
   }
 
   /** 折叠行受控旗标：默认折叠语义已 bootstrap（collapsed 属性由组件写入一次）后不再自动改写 */
   private collapseBootstrapped = false
   private observer: MutationObserver | null = null
+  /** 上次生效的断点口径（切换口径时通知子项重算 span） */
+  private appliedScope: 'viewport' | 'container' = 'viewport'
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -321,6 +346,28 @@ export class OASGrid extends OASElement {
   }
 
   /**
+   * 断点口径（opt-in）：`breakpoint-scope="container"` 时本宿主挂 `container-type/name`
+   * （见 STYLE），子项 `span` / `offset` 断点改按本宿主宽度判定。
+   *
+   * 判定本身在 `oas-grid-item`：`@container` 不能查询容器自身，而 span 要写在本宿主
+   * 的直接子元素（`oas-grid-item`）的根上，故由子项用 ResizeObserver 观察本宿主宽度。
+   * 这里只负责两件事：
+   * 1. 非法值 dev 告警并回落视口口径（CSS 属性选择器只认 `container`，非法值天然不匹配）；
+   * 2. 口径切换时通知子项重算（`requestUpdate`，鸭子类型调用避免与 grid-item 互相 import）。
+   */
+  private applyBreakpointScope(): void {
+    const raw = this.getAttr('breakpoint-scope', '').trim()
+    const scope = raw === 'container' ? 'container' : 'viewport'
+    if (raw !== '' && raw !== 'container' && raw !== 'viewport') warnBreakpointScope(raw)
+    if (scope === this.appliedScope) return
+    this.appliedScope = scope
+    for (const child of Array.from(this.children)) {
+      const candidate = child as { requestUpdate?: () => void }
+      if (typeof candidate.requestUpdate === 'function') candidate.requestUpdate()
+    }
+  }
+
+  /**
    * columns 断点 @media 规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
    * 序列化 shadowRoot.innerHTML 同步产出，两段路径一致）。无断点时清空。
    */
@@ -381,6 +428,7 @@ export class OASGrid extends OASElement {
     this.applyGap()
     this.applyAxisGaps()
     this.applyAlignment()
+    this.applyBreakpointScope()
 
     let breakpointCss = ''
     if (columns !== '') {

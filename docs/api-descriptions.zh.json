@@ -1755,6 +1755,7 @@
   },
   "oas-flex": {
     "attrs": {
+      "breakpoint-scope": "断点口径：缺省/`viewport` 按视口宽度判定；`container` 按组件自身宽度判定（命名容器 + `@container` 规则，嵌入窄栏时生效；宿主需有确定宽度）。非法值告警一次并回落视口口径",
       "align": "交叉轴对齐",
       "direction": "主轴方向；支持断点简写：空格分隔的基础值 + 若干 `断点:值`（如 `column md:row`），断点表 `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px（移动优先 min-width），低于断点用基础值；非法断点名/值回落基础值并告警",
       "fill": "子项等分填满容器（`flex: 1` 等价物）",
@@ -2027,6 +2028,7 @@
   },
   "oas-grid": {
     "attrs": {
+      "breakpoint-scope": "子项 span/offset 的断点口径：缺省/`viewport` 按视口宽度判定；`container` 按本栅格宿主宽度判定（宿主成为命名容器 `oas-grid`，需有确定宽度）。非法值告警一次并回落视口口径",
       "align": "块向轴对齐（align-items）：`start` / `center` / `end` / `stretch` / `baseline`；非法值回落 `stretch` + dev 告警（同值去重）",
       "cols": "总列数",
       "columns": "自动等分列数（simple-grid，有值时忽略子项 span）：支持断点简写（如 3 md:2 sm:1，断点 sm=640/md=768/lg=1024/xl=1280）；与 min-child-width 并存时优先",
@@ -2053,6 +2055,9 @@
       "flex": "内联直写 CSS flex 简写（grid 下不参与布局，flex 容器场景透传）",
       "push": "起始线右移 N 列（净偏移 push−pull 叠加 offset）",
       "pull": "起始线左移 N 列（同上）"
+    },
+    "cssVars": {
+      "--oas-grid-item-column": "子项占列（`span N` / `起始线 / span N`）。默认值取当前断点口径命中的 span/offset：视口口径由 shadow `@media` 规则覆盖，容器口径（宿主 `breakpoint-scope=\"container\"`）由 JS 按宿主宽度写入。宿主可覆盖该变量强制占列"
     },
     "events": {},
     "slots": {
@@ -2756,6 +2761,10 @@
       "fresh": "持续监听子项尺寸变化（ResizeObserver），变化时触发一次重算机会；CSS columns 实现下浏览器本就自动重排，fresh 为语义对齐与未来切换 JS 实现的钩子",
       "items": "瀑布流项 JSON `[{text, height?, column?}]`，也可 property 赋数组；items 显式非空时优先于 slot 子元素（子元素忽略），缺省/空数组/非法 JSON 回落 slot 通道（非法 JSON dev 告警，同值去重）。text 纯文本安全渲染；height 子项最小高度（px，写入渲染项 min-height）；column 指定列（1-based，与子元素 column 属性同一套重排逻辑）",
       "sequential": "顺序瀑布流：按原始顺序逐列轮转填充而非最短列优先；与子项 column 互斥（sequential 优先）"
+    },
+    "cssVars": {
+      "--oas-masonry-columns": "列数覆盖通道（优先于断点命中值）。断点简写时默认值回落内部变量 `--oas-masonry-columns-cq`：由 `@container oas-masonry` 按宿主宽度写入",
+      "--oas-masonry-item-gap": "子项行距（`gap` 两值语法时写入子项 margin-bottom；未设置时回落 `--oas-space-2`）"
     },
     "events": {},
     "slots": {
@@ -4320,6 +4329,7 @@
   },
   "oas-space": {
     "attrs": {
+      "breakpoint-scope": "断点口径：缺省/`viewport` 按视口宽度判定；`container` 按组件自身宽度判定（JS 观察自身宽度，嵌入窄栏时生效；宿主需有确定宽度）。非法值告警一次并回落视口口径",
       "align": "对齐",
       "direction": "方向；支持断点简写：空格分隔的基础值 + 若干 `断点:值`（如 `column md:row`），断点表 `sm`=640px / `md`=768px / `lg`=1024px / `xl`=1280px（移动优先 min-width），低于断点用基础值",
       "fill": "子项等分填满容器（`flex: 1` 等价物）",

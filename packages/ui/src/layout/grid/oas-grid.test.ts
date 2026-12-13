@@ -530,3 +530,66 @@ describe('OASGrid 属性-方法撞名回归', () => {
     expect(grid.shadowRoot!.querySelector<HTMLElement>('[part="collapse-tail"]')!.hidden).toBe(false)
   })
 })
+
+// ===== 断点口径 opt-in（breakpoint-scope）=====
+//
+// 缺省（无属性 / viewport）零行为变化：子项 span 仍按视口断点（shadow @media 规则）。
+// `breakpoint-scope="container"` 时宿主成为命名容器（oas-grid），子项 span 改按宿主实际
+// 宽度判定（判定在 oas-grid-item，见其单测）；两口径并存的语义由组件文档说明。
+describe('OASGrid 断点口径（breakpoint-scope）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  function styleText(grid: OASGrid): string {
+    return grid.shadowRoot!.querySelector('style')!.textContent ?? ''
+  }
+
+  it('breakpoint-scope 进入 observedAttributes（口径切换即时生效）', () => {
+    expect(OASGrid.observedAttributes).toContain('breakpoint-scope')
+  })
+
+  it('容器型只挂在 opt-in 属性选择器上：container-type/name 与宿主同节点（不塌缩定宽 block）', () => {
+    const grid = new OASGrid()
+    document.body.appendChild(grid)
+    const css = styleText(grid)
+    expect(css).toContain(":host([breakpoint-scope='container'])")
+    expect(css).toContain('container-type: inline-size')
+    expect(css).toContain('container-name: oas-grid')
+    // 缺省（无属性）不命中该选择器：宿主 computed containerType 保持 normal（真实浏览器断言在 e2e）
+    expect(grid.hasAttribute('breakpoint-scope')).toBe(false)
+  })
+
+  it('非法 breakpoint-scope：dev 告警一次 + 回落视口口径（子项仍生成 @media 规则）', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const grid = new OASGrid()
+    grid.setAttribute('breakpoint-scope', 'page')
+    grid.innerHTML = '<oas-grid-item span="24 md:12">a</oas-grid-item>'
+    document.body.appendChild(grid)
+    expect(warn).toHaveBeenCalledTimes(1)
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    expect(item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent).toContain(
+      '@media (min-width: 768px)',
+    )
+    // 同值重复设置不再重复告警
+    grid.setAttribute('breakpoint-scope', 'page')
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('口径切换驱动子项重算（container → viewport 回视口规则）', () => {
+    const grid = new OASGrid()
+    grid.setAttribute('breakpoint-scope', 'container')
+    grid.innerHTML = '<oas-grid-item span="24 md:12">a</oas-grid-item>'
+    document.body.appendChild(grid)
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    const itemCss = () => item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent ?? ''
+    expect(itemCss(), '容器口径不生成视口 @media').toBe('')
+    grid.setAttribute('breakpoint-scope', 'viewport')
+    expect(itemCss()).toContain('@media (min-width: 768px)')
+  })
+})

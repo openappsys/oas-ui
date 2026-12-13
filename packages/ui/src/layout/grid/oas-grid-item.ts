@@ -1,4 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
+import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
 const STYLE = `
@@ -123,10 +125,37 @@ function resolveShiftValue(value: string): number {
   return Number.isFinite(n) ? n : 0
 }
 
+/**
+ * 容器口径取值：按当前宽度命中的断点（min-width 级联，宽断点覆盖窄断点）取 span/offset。
+ * 未命中任何断点或该断点无规则时回落基础值——与 CSS 层叠下 `@media` 规则的生效语义一致。
+ */
+function resolveAtWidth(
+  perBreakpoint: Map<string, { span: string; offset: number }>,
+  baseSpan: string,
+  baseOffset: number,
+  width: number,
+): { span: string; offset: number } {
+  let span = baseSpan
+  let offset = baseOffset
+  for (const name of BREAKPOINT_ORDER) {
+    if (width < BREAKPOINT_MIN_WIDTH_PX[name as BreakpointName]) continue
+    const rule = perBreakpoint.get(name)
+    if (!rule) continue
+    span = rule.span
+    offset = rule.offset
+  }
+  return { span, offset }
+}
+
 export class OASGridItem extends OASElement {
   static override get observedAttributes(): string[] {
     return ['span', 'offset', 'order', 'flex', 'push', 'pull']
   }
+
+  /** 容器口径下的宿主宽度观察（释放函数；null = 未观察） */
+  private gridObserver: ObserveDisposer | null = null
+  /** 当前被观察的 grid 宿主（口径切换/换父级时重挂） */
+  private observedGrid: Element | null = null
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -139,6 +168,28 @@ export class OASGridItem extends OASElement {
 
   /** 缓存节点引用（render 与水合路径共用；grid-item 无事件绑定） */
   private bind(): void {}
+
+  /**
+   * 容器口径的宿主宽度观察：宿主宽度变化时重算 span。
+   * 同宿主幂等（重复 update 不重挂）；多个 grid-item 共享宿主的同一个 ResizeObserver
+   * （见 shared/container-breakpoint）。
+   *
+   * 清理注册与订阅同点（每次重订阅挂一次；断连后 cleanup 队列清空，重连 update 再挂）——
+   * 与 masonry fresh 的观察器生命周期同模式。
+   */
+  private observeGridWidth(grid: Element | null): void {
+    if (this.observedGrid === grid) return
+    this.gridObserver?.()
+    this.gridObserver = null
+    this.observedGrid = grid
+    if (!grid) return
+    this.gridObserver = observeInlineSize(grid, () => this.update())
+    this.onCleanup(() => {
+      this.gridObserver?.()
+      this.gridObserver = null
+      this.observedGrid = null
+    })
+  }
 
   protected override render(): void {
     this.shadow.innerHTML = this.template()
@@ -182,6 +233,7 @@ export class OASGridItem extends OASElement {
     if (autoLayout) {
       this.style.gridColumn = ''
       this.syncBreakpointStyle('')
+      this.observeGridWidth(null)
       return
     }
 
@@ -224,21 +276,42 @@ export class OASGridItem extends OASElement {
     }
 
     const baseColumn = columnFrom(baseSpan, baseOffset, shift)
-    if (spanShorthand || offsetShorthand) {
-      // 宿主 var() 兜底基础值 + shadow @media 规则覆盖（space 断点协议的同款实现路径）
-      this.style.gridColumn = `var(--oas-grid-item-column, ${baseColumn})`
-      const css = [...perBreakpoint.entries()]
-        .sort((a, b) => BREAKPOINT_ORDER.indexOf(a[0]) - BREAKPOINT_ORDER.indexOf(b[0]))
-        .map(
-          ([name, { span, offset }]) =>
-            `@media (min-width: ${BREAKPOINTS[name]}) { :host { --oas-grid-item-column: ${columnFrom(span, offset, shift)} } }`,
-        )
-        .join('\n')
-      this.syncBreakpointStyle(css)
+    const containerScope = (grid?.getAttribute('breakpoint-scope') ?? '').trim() === 'container'
+    const usesBreakpoints = spanShorthand !== null || offsetShorthand !== null
+
+    // 容器口径（opt-in）：断点按所属 grid 宿主的**实际宽度**判定。
+    // @container 无法查询容器自身，而 span 要写在本元素（容器直接子元素）的根样式上，
+    // 故由本组件观察宿主宽度 + 断点映射（min-width 级联），JS 改写 fallback 值。
+    // 宿主宽度未布局（首帧 / SSR）时为 0 → 回落基础值，观察回调后落定。
+    let column = baseColumn
+    if (usesBreakpoints && containerScope && grid) {
+      this.observeGridWidth(grid)
+      const resolved = resolveAtWidth(perBreakpoint, baseSpan, baseOffset, elementInlineSize(grid))
+      column = columnFrom(resolved.span, resolved.offset, shift)
+    } else {
+      this.observeGridWidth(null)
+    }
+
+    if (usesBreakpoints) {
+      // 宿主 var() 外壳两种口径共用：--oas-grid-item-column 可覆盖（默认值 = 当前口径命中值）。
+      // 视口口径另有 shadow @media 规则覆盖该变量；容器口径已由 JS 解析，无 CSS 规则。
+      this.style.gridColumn = `var(--oas-grid-item-column, ${column})`
+      this.syncBreakpointStyle(containerScope ? '' : this.viewportRules(perBreakpoint, shift))
     } else {
       // 纯基础值：原内联直写（零回归）
       this.style.gridColumn = baseColumn
       this.syncBreakpointStyle('')
     }
+  }
+
+  /** 视口口径的断点规则：宿主 var() 兜底基础值 + shadow @media 覆盖（space 断点协议同款路径） */
+  private viewportRules(perBreakpoint: Map<string, { span: string; offset: number }>, shift: number): string {
+    return [...perBreakpoint.entries()]
+      .sort((a, b) => BREAKPOINT_ORDER.indexOf(a[0]) - BREAKPOINT_ORDER.indexOf(b[0]))
+      .map(
+        ([name, { span, offset }]) =>
+          `@media (min-width: ${BREAKPOINTS[name]}) { :host { --oas-grid-item-column: ${columnFrom(span, offset, shift)} } }`,
+      )
+      .join('\n')
   }
 }

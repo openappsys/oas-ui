@@ -273,3 +273,208 @@ describe('OASGridItem push/pull/flex（PRD P2）', () => {
     expect(item.style.flex).toBe('1 1 0%')
   })
 })
+
+/**
+ * 容器口径（opt-in `oas-grid[breakpoint-scope="container"]`）：
+ * span/offset 断点改按 **grid 宿主实际宽度** 判定（JS 观察宿主宽度 + min-width 级联），
+ * 缺省仍是视口口径（shadow 内 @media 规则，零行为变化）。
+ *
+ * happy-dom 不布局：宿主宽度用 getBoundingClientRect 桩注入，尺寸变化用 ResizeObserver
+ * 替身手动 fire 模拟（真实几何断言在 qa-regression/container-queries.spec.ts）。
+ */
+describe('OASGridItem 容器口径 span（breakpoint-scope="container"）', () => {
+  function mountGrid(attrs: Record<string, string>, itemsHtml: string): OASGrid {
+    const grid = new OASGrid()
+    for (const [k, v] of Object.entries(attrs)) grid.setAttribute(k, v)
+    grid.innerHTML = itemsHtml
+    document.body.appendChild(grid)
+    return grid
+  }
+
+  function breakpointCss(item: HTMLElement): string {
+    return item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent ?? ''
+  }
+
+  function stubWidth(el: Element, width: number): void {
+    el.getBoundingClientRect = () =>
+      ({
+        width,
+        height: 0,
+        top: 0,
+        left: 0,
+        right: width,
+        bottom: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+  }
+
+  /** ResizeObserver 替身：记录实例，手动 fire 模拟宿主宽度变化 */
+  function stubResizeObserver(): { fire: () => void; count: () => number } {
+    const instances: Array<{ cb: () => void; disconnected: boolean }> = []
+    class FakeResizeObserver {
+      private record: { cb: () => void; disconnected: boolean }
+      constructor(cb: () => void) {
+        this.record = { cb, disconnected: false }
+        instances.push(this.record)
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {
+        this.record.disconnected = true
+      }
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    return {
+      fire: () => {
+        for (const inst of instances) if (!inst.disconnected) inst.cb()
+      },
+      count: () => instances.filter((i) => !i.disconnected).length,
+    }
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('缺省视口口径：容器宽度（320/900）都不改变判定——仍是 @media 规则 + var() 兜底', () => {
+    const { fire } = stubResizeObserver()
+    const grid = mountGrid({}, '<oas-grid-item span="24 md:12">a</oas-grid-item>')
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    stubWidth(grid, 320)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+    expect(breakpointCss(item)).toContain('@media (min-width: 768px) { :host { --oas-grid-item-column: span 12 } }')
+    stubWidth(grid, 900)
+    fire()
+    // 视口口径下容器宽度与判定无关：规则不变、也不改内联值
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+    expect(breakpointCss(item)).toContain('@media (min-width: 768px)')
+  })
+
+  it('容器口径：四象限矩阵（容器 320/900 × 断点规则 命中/未命中）', () => {
+    const { fire } = stubResizeObserver()
+    const grid = mountGrid({ 'breakpoint-scope': 'container' }, '<oas-grid-item span="24 md:12 lg:8">a</oas-grid-item>')
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+
+    // 未布局（宽度 0）→ 基础值
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+    expect(breakpointCss(item), '容器口径不再生成视口 @media 规则').toBe('')
+
+    // 窄容器（320 < sm 640）→ 基础值
+    stubWidth(grid, 320)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+
+    // md 区间（768 ≤ 900 < 1024）→ md 规则
+    stubWidth(grid, 900)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 12)')
+
+    // lg 区间（≥1024）→ lg 规则
+    stubWidth(grid, 1100)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 8)')
+
+    // 收回窄容器 → 回落基础值（min-width 级联不残留）
+    stubWidth(grid, 320)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+  })
+
+  it('容器口径：span 与 offset 断点并集按宽度取（offset 参与 `起始线 / span`）', () => {
+    const { fire } = stubResizeObserver()
+    const grid = mountGrid(
+      { 'breakpoint-scope': 'container' },
+      '<oas-grid-item span="24 md:12" offset="0 md:4">a</oas-grid-item>',
+    )
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    stubWidth(grid, 320)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+    stubWidth(grid, 800)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, 5 / span 12)')
+  })
+
+  it('容器口径：push 平移叠加在断点取值之后', () => {
+    const { fire } = stubResizeObserver()
+    const grid = mountGrid(
+      { 'breakpoint-scope': 'container' },
+      '<oas-grid-item span="24 md:12" push="2">a</oas-grid-item>',
+    )
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    stubWidth(grid, 800)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, 3 / span 12)')
+  })
+
+  it('容器口径：移除断点简写后不再观察宿主宽度、回内联直写', () => {
+    const { fire } = stubResizeObserver()
+    const grid = mountGrid({ 'breakpoint-scope': 'container' }, '<oas-grid-item span="24 md:12">a</oas-grid-item>')
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    stubWidth(grid, 800)
+    fire()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 12)')
+    item.setAttribute('span', '8')
+    expect(item.style.gridColumn).toBe('span 8')
+    stubWidth(grid, 320)
+    fire()
+    expect(item.style.gridColumn, '纯值不再随宿主宽度变化').toBe('span 8')
+  })
+
+  it('口径切换即时生效：grid 改 breakpoint-scope 会驱动子项重算（无需改视口/容器）', () => {
+    stubResizeObserver()
+    const grid = mountGrid({ 'breakpoint-scope': 'container' }, '<oas-grid-item span="24 md:12">a</oas-grid-item>')
+    const item = grid.querySelector<OASGridItem>('oas-grid-item')!
+    stubWidth(grid, 800)
+    item.requestUpdate()
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 12)')
+    expect(breakpointCss(item)).toBe('')
+
+    grid.setAttribute('breakpoint-scope', 'viewport')
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+    expect(breakpointCss(item)).toContain('@media (min-width: 768px)')
+  })
+
+  it('无 oas-grid 祖先的孤立子项：按视口口径（容器口径不生效）', () => {
+    stubResizeObserver()
+    const item = new OASGridItem()
+    item.setAttribute('span', '24 md:12')
+    document.body.appendChild(item)
+    expect(item.style.gridColumn).toBe('var(--oas-grid-item-column, span 24)')
+    expect(breakpointCss(item)).toContain('@media (min-width: 768px)')
+  })
+
+  it('容器口径 + columns 自动布局：span 被忽略（与视口口径一致）', () => {
+    stubResizeObserver()
+    const grid = mountGrid(
+      { 'breakpoint-scope': 'container', columns: '3' },
+      '<oas-grid-item span="24 md:12">a</oas-grid-item>',
+    )
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    expect(item.style.gridColumn).toBe('')
+    expect(breakpointCss(item)).toBe('')
+  })
+
+  it('多个子项共享宿主的一个 ResizeObserver（逐项建观察器会放大回调）', () => {
+    const ro = stubResizeObserver()
+    const grid = mountGrid(
+      { 'breakpoint-scope': 'container' },
+      '<oas-grid-item span="24 md:12">a</oas-grid-item><oas-grid-item span="24 md:8">b</oas-grid-item>',
+    )
+    expect(ro.count()).toBe(1)
+    stubWidth(grid, 800)
+    ro.fire()
+    const els = grid.querySelectorAll<HTMLElement>('oas-grid-item')
+    expect(els[0]!.style.gridColumn).toBe('var(--oas-grid-item-column, span 12)')
+    expect(els[1]!.style.gridColumn).toBe('var(--oas-grid-item-column, span 8)')
+  })
+})
