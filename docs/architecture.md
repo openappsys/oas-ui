@@ -65,7 +65,7 @@ effect(() => {
 **B. 响应式布局（断点 + 容器查询）**
 
 - **断点表**：`sm 640 / md 768 / lg 1024 / xl 1280`（移动优先 `min-width`），各布局组件按同一套数字实现。`@media` / `@container` 条件不支持 CSS 变量，故断点值是「TS 常量 + CSS 字面量」双源：各组件自带 `BREAKPOINTS` 常量（生成 `@media` / `@container` 规则用），JS 判定侧统一走 `@oas-ui/ui` 的 `shared/container-breakpoint`（`BREAKPOINT_MIN_WIDTH_PX`）——改动断点需两处同步
-- **core 不提供断点公共 API**：`breakpoints` / `matchBreakpoint` / `useBreakpoint` / `observeResize` 均未实现（core 实际导出为 `OASElement`、signal、i18n / translator、escape、locale-tag、format-byte、form-element、config-context）；断点的 JS 消费方是各布局组件自身
+- **core 不提供断点公共 API**：`breakpoints` / `matchBreakpoint` / `useBreakpoint` / `observeResize` 均未实现（core 实际导出为 `OASElement`、i18n / translator、escape、locale-tag、format-byte、form-element、config-context）；断点的 JS 消费方是各布局组件自身
 - **容器查询优先**：组件自身布局响应一律 `@container`（组件感知宿主容器宽度而非视口，更符合"组件可被嵌入任意布局"的定位）；响应式值写在容器**后代**时纯 CSS 即可（零延迟、无 JS 抖动）
 - **自身不可查询时的 JS 兜底**：响应式值写在组件根元素自身（`grid-item` 的 `grid-column`、`space` 的 `flex-direction`）时，`@container` 无法查询容器自身——由 `shared/container-breakpoint` 的 `observeInlineSize`（`ResizeObserver`，同一元素多订阅者共享一个观察器，断开自动释放）+ `activeBreakpointName`（`min-width` 级联）映射断点后 JS 改写根元素样式。测量口径 = **content box**（优先 `entry.contentRect`，与 `@container` 判定一致），无 `ResizeObserver` 的环境回落基础值
 - **断点口径 opt-in**：`breakpoint-scope="container"` 切换为按组件自身 / 所属容器宽度判定，缺省与 `viewport` 保持原视口口径（页面骨架语义），非法值 dev 告警一次后回落
