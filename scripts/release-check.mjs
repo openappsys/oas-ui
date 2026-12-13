@@ -64,8 +64,32 @@ const short = (sha) => (typeof sha === 'string' ? sha.slice(0, 9) : String(sha))
 
 // ---------- CI verify-quality：同 SHA 完整 CI 绿才放行 ----------
 
-/** Gitea Actions 会同时注入 GITHUB_* 兼容变量，必须用 GITEA_ACTIONS 显式认环境 */
-const isGiteaActions = () => String(process.env.GITEA_ACTIONS ?? '').toLowerCase() === 'true'
+/**
+ * Gitea Actions 环境判定（多信号并行，任一成立即为 Gitea；纯同步、纯环境读取，便于单测）：
+ * 1. GITEA_ACTIONS === 'true'——Gitea 文档声称会自动注入，但 2026-12 在 Gitea 28.4.0 实测
+ *    部分场景未生效，仅靠它会让脚本误落 GitHub 分支 → runner 无 gh CLI → spawnSync gh ENOENT；
+ *    故并行用兼容变量的「实例指纹」判定（两个变量 GitHub 与 Gitea 都注入，但主机不同）：
+ * 2. GITHUB_SERVER_URL 的主机 ≠ github.com（GitHub 固定注入 https://github.com/<owner>/<repo>，
+ *    Gitea 注入实例 URL，如 https://gitea.example.com/<owner>/<repo>）
+ * 3. GITHUB_API_URL 的主机 ≠ api.github.com（GitHub 固定注入 api.github.com，
+ *    Gitea 注入 <host>/api/v1）
+ * URL 用 new URL() 解析；非法值（如占位文本）按该信号不成立处理（吞 TypeError，继续下一信号），
+ * 不抛错。三信号全不成立 → GitHub 分支（保持历史默认）。
+ */
+const isGiteaActions = () => {
+  if (String(process.env.GITEA_ACTIONS ?? '').toLowerCase() === 'true') return true
+  try {
+    if (process.env.GITHUB_SERVER_URL && new URL(process.env.GITHUB_SERVER_URL).hostname !== 'github.com') return true
+  } catch {
+    // 非法 URL：该信号不成立
+  }
+  try {
+    if (process.env.GITHUB_API_URL && new URL(process.env.GITHUB_API_URL).hostname !== 'api.github.com') return true
+  } catch {
+    // 同上
+  }
+  return false
+}
 
 /**
  * GitHub 分支：经 gh CLI 查 run 列表（行为与历史一致，不做改动）。
@@ -128,9 +152,10 @@ async function verifyCi() {
     process.exit(1)
   }
   let runs
-  const source = isGiteaActions() ? 'gitea api' : 'gh api'
+  const onGitea = isGiteaActions()
+  const source = onGitea ? 'gitea api' : 'gh api'
   try {
-    runs = isGiteaActions() ? await fetchGiteaRuns(repo, sha) : fetchGithubRuns(repo, sha)
+    runs = onGitea ? await fetchGiteaRuns(repo, sha) : fetchGithubRuns(repo, sha)
   } catch (err) {
     const detail = String((err && err.stderr) || err.message || err)
       .split(/\r?\n/)[0]

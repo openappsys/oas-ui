@@ -79,13 +79,14 @@ function commitMore(dir) {
 }
 
 /** 子进程跑真实脚本，捕获退出码与输出（绝不改真实仓库：cwd 恒为 fixture；spawnSync 同时拿 stdout/stderr）。
- * 默认剥离 GITHUB_SHA / GITHUB_REPOSITORY：GitHub Actions 会向所有步骤注入它们，
- * 泄漏进 fixture 子进程会让「移动前应放行」等用例在 CI 必红（显式传值的用例经 env 叠加不受影响）。 */
+ * 默认剥离 GITHUB_SHA / GITHUB_REPOSITORY 与 Gitea 判定的三个信号变量（GITEA_ACTIONS /
+ * GITHUB_SERVER_URL / GITHUB_API_URL）：GitHub Actions 与 Gitea runner 会向所有步骤注入它们，
+ * 泄漏进 fixture 子进程会让「应落哪个分支」等用例随宿主环境漂移（显式传值的用例经 env 叠加不受影响）。 */
 function scriptEnv(env = {}) {
   const inherited = { ...process.env }
-  delete inherited.GITHUB_SHA
-  delete inherited.GITHUB_REPOSITORY
-  delete inherited.GITEA_ACTIONS
+  for (const k of ['GITHUB_SHA', 'GITHUB_REPOSITORY', 'GITEA_ACTIONS', 'GITHUB_SERVER_URL', 'GITHUB_API_URL']) {
+    delete inherited[k]
+  }
   return { ...inherited, ...env }
 }
 
@@ -578,6 +579,32 @@ test('release.yml：权限最小——verify 只有读权限；publish 无 actio
   assert.match(top, /^permissions: \{\}/m, '顶层默认零权限，各 job 自行声明')
 })
 
+test('release.yml：token 经 secrets.* 注入（跨平台）；publish 带 server_url 守卫（Gitea 仅验证不发布）', () => {
+  const yml = readReleaseYml()
+  const verify = jobBlock(yml, 'verify-quality')
+  const publish = jobBlock(yml, 'publish')
+  // verify-quality 的 token 必须经 secrets.* 注入：github.token 上下文在 Gitea Actions 未实现；
+  // secrets.GITEA_TOKEN 在 GitHub 未配置时为空，两平台都安全（脚本侧 GITHUB_TOKEN || GITEA_TOKEN）
+  assert.match(verify, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/, 'verify 应用 secrets.GITHUB_TOKEN')
+  assert.match(
+    verify,
+    /GITEA_TOKEN: \$\{\{ secrets\.GITEA_TOKEN \}\}/,
+    'verify 应用 secrets.GITEA_TOKEN（Gitea 作业令牌）',
+  )
+  // 只查代码行（剥离 # 注释——注释里解释「为何不用该上下文」是合法的）
+  const verifyCode = verify
+    .split('\n')
+    .filter((l) => !/^\s*#/.test(l))
+    .join('\n')
+  assert.doesNotMatch(verifyCode, /github\.token/, '不得用 github.token 上下文（Gitea 不支持）')
+  // 发布单一真源 = GitHub：Gitea 上 verify-quality 通过即该 run 绿，publish 显示 skipped
+  assert.match(
+    publish,
+    /^ {4}if: github\.server_url == 'https:\/\/github\.com'$/m,
+    'publish 必须带 server_url 跳过守卫',
+  )
+})
+
 function readReleaseYml() {
   return readFileSync(RELEASE_YML, 'utf8')
 }
@@ -691,5 +718,90 @@ test('--verify-ci（Gitea Actions）：run 未完成 / API 报错 / 响应形状
       assert.notEqual(r.status, 0, `「${c.label}」应 fail closed：stdout=${r.stdout}`)
       assert.match(r.stderr, c.expect, `「${c.label}」失败原因应对得上：${r.stderr.slice(0, 200)}`)
     })
+  }
+})
+
+// ---------- Gitea 环境判定矩阵：GITEA_ACTIONS / GITHUB_SERVER_URL / GITHUB_API_URL 多信号 ----------
+
+/**
+ * 分支选择没有直接出口，用「失败前缀」当探针：脚本走哪个查询分支，错误信息里就是哪个来源
+ * （gh api 失败 / gitea api 失败）。每个用例的 env 经 scriptEnv 组装后一次性传给子进程
+ * （spawnSync env 是拷贝），不读写测试进程的 process.env——用例之间、与宿主环境之间天然无污染。
+ * PATH 置空保证「误落 gh 分支」必现 gh api 失败（判定正确性由此可观测）。
+ */
+const BRANCH_GITEA = /无法查询 CI run（gitea api 失败）/
+const BRANCH_GITHUB = /无法查询 CI run（gh api 失败）/
+const NO_GH_ENV = { GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA, PATH: '' }
+
+test('判定矩阵：仅 GITEA_ACTIONS=true → 落 gitea api 分支（不再误入 gh ENOENT）', () => {
+  const dir = initRepo()
+  const r = runScript(['--verify-ci'], { dir, env: { ...NO_GH_ENV, GITEA_ACTIONS: 'true' } })
+  assert.notEqual(r.status, 0, '缺 API base 应 fail closed')
+  assert.match(r.stderr, BRANCH_GITEA, `应落 gitea api 分支：${r.stderr}`)
+  assert.match(r.stderr, /缺少 GITHUB_API_URL/, 'gitea 分支失败原因应是缺 API base')
+  assert.doesNotMatch(r.stderr, /ENOENT/, '不得再出现 gh 分支的 spawnSync gh ENOENT')
+})
+
+test('判定矩阵：仅 GITHUB_SERVER_URL 主机非 github.com → 落 gitea api 分支', () => {
+  const dir = initRepo()
+  const r = runScript(['--verify-ci'], {
+    dir,
+    env: { ...NO_GH_ENV, GITHUB_SERVER_URL: 'https://gitea.example.com/zandy/oas-ui' },
+  })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, BRANCH_GITEA, `server_url 主机非 github.com 应判为 Gitea：${r.stderr}`)
+})
+
+test('判定矩阵：仅 GITHUB_API_URL 主机非 api.github.com → 落 gitea api 分支（本地 mock 401，不触外网）', async () => {
+  const dir = initRepo()
+  await withGiteaMock(
+    (req, res) => {
+      res.statusCode = 401
+      res.end('unauthorized')
+    },
+    async (api) => {
+      const r = await runScriptAsync(['--verify-ci'], {
+        dir,
+        env: { GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA, GITHUB_API_URL: api },
+      })
+      assert.notEqual(r.status, 0, 'mock 401 应 fail closed')
+      assert.match(r.stderr, BRANCH_GITEA, `api_url 主机非 api.github.com 应判为 Gitea：${r.stderr}`)
+      assert.match(r.stderr, /HTTP 401/, '失败详情应是 mock 返回的 HTTP 401')
+    },
+  )
+})
+
+test('判定矩阵：SERVER/API URL 均为 GitHub 官方主机且无 GITEA_ACTIONS → 落 gh api 分支', () => {
+  const dir = initRepo()
+  const r = runScript(['--verify-ci'], {
+    dir,
+    env: {
+      ...NO_GH_ENV,
+      GITHUB_SERVER_URL: 'https://github.com/zandy/oas-ui',
+      GITHUB_API_URL: 'https://api.github.com',
+    },
+  })
+  assert.notEqual(r.status, 0, 'PATH 空 → gh 不可用应 fail closed')
+  assert.match(r.stderr, BRANCH_GITHUB, `GitHub 官方主机不应误判为 Gitea：${r.stderr}`)
+})
+
+test('判定矩阵：三个信号变量全无 → 维持 GitHub 分支默认', () => {
+  const dir = initRepo()
+  const r = runScript(['--verify-ci'], { dir, env: { ...NO_GH_ENV } })
+  assert.notEqual(r.status, 0, 'PATH 空 → gh 不可用应 fail closed')
+  assert.match(r.stderr, BRANCH_GITHUB, `无信号默认应为 gh api 分支：${r.stderr}`)
+})
+
+test('判定矩阵：URL 信号为非法字符串 → 判定不抛错、继续下一信号，按 GitHub 分支 fail closed', () => {
+  const dir = initRepo()
+  for (const [label, env] of [
+    ['GITHUB_SERVER_URL 非法', { GITHUB_SERVER_URL: 'not-a-url' }],
+    ['GITHUB_API_URL 非法', { GITHUB_API_URL: 'not-a-url' }],
+    ['两个 URL 都非法', { GITHUB_SERVER_URL: 'not-a-url', GITHUB_API_URL: '::::' }],
+  ]) {
+    const r = runScript(['--verify-ci'], { dir, env: { ...NO_GH_ENV, ...env } })
+    assert.notEqual(r.status, 0, `「${label}」应 fail closed（gh 缺失）`)
+    assert.doesNotMatch(r.stderr, /未捕获异常/, `「${label}」不得因 URL 解析抛错崩溃：${r.stderr.slice(0, 160)}`)
+    assert.match(r.stderr, BRANCH_GITHUB, `「${label}」非法信号不成立 → gh api 分支`)
   }
 })
