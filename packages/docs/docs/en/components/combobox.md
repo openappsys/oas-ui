@@ -325,6 +325,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `open` | Controlled open state (internal open/close writes back to the attribute; every transition dispatches `oas-open-change`; forced closed under readonly/disabled); in the mobile form (touch / viewport <768px) the open panel is hosted by an oas-bottom-sheet bottom sheet (swipe-down/backdrop/Esc to close); desktop keeps the floating dropdown | `boolean` | — |
 | `options` | Options, JSON array `[{ label, value, disabled?, group? }]` (group is the group title, same contract as oas-select) | `Option[] \| string` | `[]` |
 | `placeholder` | Placeholder text | `string` | — |
+| `portal` | Dropdown panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture by capture ancestors); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `readonly` | Readonly (focusable & copyable, no value change; focus and keyboard never open the dropdown) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
 | `size` | Size tier: small / medium / large (default medium, follows the nearest config-provider injection) | `string` | `medium` |

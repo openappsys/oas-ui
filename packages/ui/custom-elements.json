@@ -8594,6 +8594,13 @@
               }
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "item-height",
               "type": {
                 "text": "string"
@@ -10950,7 +10957,17 @@
               }
             },
             {
-              "name": "open"
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "unlink-panels",
@@ -19510,6 +19527,13 @@
             },
             {
               "name": "offset"
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "size",

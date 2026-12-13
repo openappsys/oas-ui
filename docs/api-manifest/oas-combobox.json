@@ -62,6 +62,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "item-height",
       "type": "string",
       "default": "36",

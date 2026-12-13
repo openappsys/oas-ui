@@ -315,9 +315,10 @@ readonly 下面板可展开浏览、单元格可键盘导航，但点选 / 快�
 | `min` | 可选范围（ISO 日期）；翻页到界时导航按钮置灰 | `string` | — |
 | `multiple` | 多选（仅 `type=date`），值存 JSON 数组；该形态手输通道只读 | `boolean` | — |
 | `name` | 表单字段名（原生 FormData 提交的 key；范围模式派生 name-start / name-end 两条 entry；无 name 浏览器自动不提交） | `string` | — |
-| `open` | 受控开合：在场=展开、移除=收起；手势只派发 `oas-open-change` 由宿主回写；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉 | — | — |
+| `open` | 受控开合：在场=展开、移除=收起；手势只派发 `oas-open-change` 由宿主回写；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉 | `boolean` | — |
 | `placeholder` | 占位提示 | — | — |
 | `placement` | 浮层位置，12 向：`top`/`bottom`/`left`/`right` × `-start`/`-end`（默认 `bottom-start`）；触发器贴近视口右缘时自动右对齐翻转、下方空间不足时上翻，并夹取到视口内 | `string` | `bottom-start` |
+| `portal` | 日期面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `ranges` | 范围快捷区间预设（JSON [{ label, start, end }]，默认无；仅范围类型生效）：按钮渲染进快捷栏（shortcuts-position 控制横排/左侧栏），点击应用整个区间、派发 oas-change 并关闭；非法 JSON 整体忽略，缺 label 或 start/end 不可解析的项逐项丢弃并 devWarn 一次；起止倒置自动交换；端点命中 min/max/disabled-date 的预设置灰不可点（内置默认预设同口径）；在场时覆盖 shortcuts property 与内置预设 | `string` | — |
 | `readonly` | 只读：面板可展开浏览（单元格可键盘导航），点选/快捷/清除/手输均不提交 | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |

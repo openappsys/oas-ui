@@ -1087,7 +1087,8 @@
       "multiple": "Multi-select mode (mirrors oas-select multiple semantics: the value is a JSON array, selected options render as removable tags, the panel stays open after each pick for continuous selection; typing only filters, free-text semantics are off)",
       "max-count": "Multi-select limit (only with `multiple`): once reached, unselected options are greyed out and blocked with `oas-exceed-limit`; selected options can still be removed",
       "max-tag-count": "Tag collapse count (only with `multiple`): when explicitly set, tags are laid out on one line and the overflow collapses into `+N` (title lists the folded labels); without it tags wrap by default",
-      "name": "Form field name (key for native FormData submission; also the key of same-name multiple entries in multiple mode; the browser skips submission when name is absent)"
+      "name": "Form field name (key for native FormData submission; also the key of same-name multiple entries in multiple mode; the browser skips submission when name is absent)",
+      "portal": "Dropdown panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture by capture ancestors); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "Selection/clear/removal change; single `detail: { value }`; multiple `detail: { value: string[], options: Array<Option|null> }` (mirrors the oas-select multiple contract)",
@@ -1400,7 +1401,8 @@
       "separator": "Custom separator between start/end values in the trigger for range types; also splits typed ranges",
       "default-time": "Default start/end times for datetimerange (JSON array or single value); auto-filled when the value lacks a time part",
       "timezone": "Timezone anchor: an IANA zone name (e.g. America/New_York) or UTC; omitted/invalid falls back to the host local zone. Today highlight, shortcuts and default-time derivation read this zone's wall clock; the value contract is unchanged",
-      "caption-layout": "Panel caption style: buttons (default, caption button toggles the month panel) / dropdown (month/year dropdowns for quick jumps, date-of-birth style far-year navigation; applies to day-grid single-value panels only — date/datetime/week; picking navigates without changing the value)"
+      "caption-layout": "Panel caption style: buttons (default, caption button toggles the month panel) / dropdown (month/year dropdowns for quick jumps, date-of-birth style far-year navigation; applies to day-grid single-value panels only — date/datetime/week; picking navigates without changing the value)",
+      "portal": "Date panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture by capture ancestors); `off` keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-calendar-change": "Emitted on every range endpoint pick, `detail: { value: [start, end|null] }`",
