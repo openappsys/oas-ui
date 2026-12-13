@@ -6,12 +6,36 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：portal 属性缺省开启后，本套件维持原位路径覆盖（面板驻留组件 shadow）。
+// 默认 portal 路径由 <组件>-portal.spec.ts 在真实浏览器覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-popconfirm').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-popconfirm') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 /** 在 body 顶部构造原生 button 锚点的回归实例（anchor 可聚焦，焦点语义确定） */
 async function mountReg(page: import('@playwright/test').Page, id: string, attrs: string[] = []) {
   await page.evaluate(
     ({ id, attrs }) => {
       const el = document.createElement('oas-popconfirm')
       el.id = id
+      // 遗留套件原位路径：mountReg 常规测试（含自建 context 的 coarse 用例）都走这里，
+      // 显式 portal="off" 使 shadow 查询稳定（portal 流由 popconfirm-portal.spec.ts 覆盖）
+      el.setAttribute('portal', 'off')
       for (const a of attrs) {
         const eq = a.indexOf('=')
         if (eq === -1) el.setAttribute(a, '')

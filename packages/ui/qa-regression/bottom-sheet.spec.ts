@@ -5,6 +5,27 @@ import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：portal 属性缺省开启后，本套件维持原位路径覆盖（面板驻留组件 shadow）。
+// 默认 portal 路径由 bottom-sheet-portal.spec.ts 在真实浏览器覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-bottom-sheet').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-bottom-sheet') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 // 点 demo 按钮动态创建抽屉，等实例挂载 + shadow 就绪 + open 在场
 async function openByButton(page: Page, buttonId: string, sheetId: string) {
   await page.evaluate((id) => {
