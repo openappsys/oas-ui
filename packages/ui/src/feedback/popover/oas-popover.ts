@@ -8,6 +8,7 @@ import { registeredPopoverCapabilities, onPopoverCapabilityRegistered } from './
 import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /** 面板与触发器的默认间距（offset 主轴缺省值，与 computePosition 的 GAP 一致） */
 const GAP = 8
@@ -683,7 +684,7 @@ export class OASPopover extends OASElement {
   /** modal 滚动锁是否已挂（幂等守卫：open 期间多次 update 不重复加锁） */
   private modalLocked = false
   /** append-to：portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
-  private portalHost: HTMLElement | null = null
+  private portalSession: OverlayPortalSession | null = null
   /** 指针坐标（右键光标 / 触屏长按触点）锚点矩形——contextmenu 能力包注入后由 openAtPoint
    *  写入（打开期间按指针定位，关闭清除；滚动重定位回到锚点）。
    *  保持到关闭而非一次性消费：title 吸收（removeAttribute('title') → attributeChangedCallback）
@@ -1683,45 +1684,31 @@ export class OASPopover extends OASElement {
       this.destroyPortal()
       return
     }
-    if (this.portalHost && this.portalHost.parentElement === target) {
-      this.bridgeSlotContent(this.portalHost)
+    if (this.portalSession && this.portalSession.host.parentElement === target) {
+      this.portalSession.bridgeSlots()
       return
     }
     this.destroyPortal()
-    const host = document.createElement('div')
-    host.setAttribute('data-oas-popover-portal', '')
-    host.style.cssText = `position: fixed; inset: 0; pointer-events: none; z-index: ${
-      this.hasAttr('modal')
-        ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
-        : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))'
-    };`
-    target.appendChild(host)
-    const root = host.attachShadow({ mode: 'open' })
-    root.innerHTML = `<style>${STYLE}</style>`
-    root.appendChild(this.panel)
-    this.portalHost = host
-    this.bridgeSlotContent(host)
+    this.portalSession =
+      mountOverlayPortal({
+        component: 'popover',
+        style: STYLE,
+        panel: this.panel,
+        owner: this,
+        target: target as HTMLElement,
+        zIndex: this.hasAttr('modal')
+          ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
+          : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+        slotSelector: SLOT_SELECTOR,
+        // 旧版 portal 无变量转发——迁移期 forwardVars=false 保持行为逐字节一致
+        forwardVars: false,
+      }) ?? null
   }
 
-  /** slot 桥接：宿主 light DOM 的全部命名 slot 节点移入 portal host light DOM（幂等，已在内为 no-op） */
-  private bridgeSlotContent(host: HTMLElement): void {
-    for (const n of this.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
-      host.appendChild(n)
-    }
-  }
-
-  /** portal 拆除：面板移回原 shadow（引用与监听保留），slot 节点移回宿主，host 移除无孤儿 */
+  /** portal 拆除：面板移回原 shadow（引用与监听保留），slot 节点移回宿主，宿主移除无孤儿 */
   private destroyPortal(): void {
-    const host = this.portalHost
-    if (!host) return
-    this.portalHost = null
-    if (this.panel && host.shadowRoot?.contains(this.panel)) {
-      this.shadow.appendChild(this.panel)
-    }
-    for (const n of host.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
-      this.appendChild(n)
-    }
-    host.remove()
+    this.portalSession?.destroy()
+    this.portalSession = null
   }
 
   // —— modal——
