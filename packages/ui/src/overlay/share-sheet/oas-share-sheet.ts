@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { devWarn } from '../../shared/dev-warn.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * oas-share-sheet —— 分享面板（底部弹出宫格渠道 + 取消/关闭）。
@@ -247,10 +248,12 @@ const warnedChannels = new Set<string>()
 
 export class OASShareSheet extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'heading', 'description', 'cancel-text', 'channels']
+    return ['open', 'portal', 'heading', 'description', 'cancel-text', 'channels']
   }
 
   private sheetEl: HTMLElement | null = null
+  /** portal 会话：默认开启——分享面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private headingEl: HTMLElement | null = null
   private descEl: HTMLElement | null = null
   private gridEl: HTMLElement | null = null
@@ -471,6 +474,36 @@ export class OASShareSheet extends OASElement {
     })
   }
 
+  /** portal 开关 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.sheetEl) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.sheetEl)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'share-sheet',
+      style: STYLE,
+      panel: this.sheetEl,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+  }
   protected override update(): void {
     const heading = this.getAttr('heading', '').trim() || this.t('shareSheet.title')
     if (this.headingEl) this.headingEl.textContent = heading
@@ -500,6 +533,7 @@ export class OASShareSheet extends OASElement {
       this.returnFocus = null
       if (target && target.isConnected) target.focus()
     }
+    this.syncPortalSession()
     this.wasOpen = open
   }
 }

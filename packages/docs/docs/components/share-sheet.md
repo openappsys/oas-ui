@@ -111,6 +111,7 @@ onMounted(() => {
 | `description` | 标题下方描述文案（分享说明等；缺省不渲染） | `string` | — |
 | `heading` | 面板标题；缺省走 i18n `shareSheet.title` | `string` | — |
 | `open` | 受控显隐（在场=展开；宿主直接写入静默） | — | — |
+| `portal` | 分享面板挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | — | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
 

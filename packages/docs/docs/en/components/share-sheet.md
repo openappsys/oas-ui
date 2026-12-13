@@ -111,6 +111,7 @@ onMounted(() => {
 | `description` | Descriptive line under the heading (share notes and the like; not rendered by default) | `string` | — |
 | `heading` | Panel heading; defaults to i18n `shareSheet.title` | `string` | — |
 | `open` | Controlled visibility (present = open; host writes are silent) | — | — |
+| `portal` | Share panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | — | — |
 
 #### Property (JS property; see each row for attribute reflection)
 

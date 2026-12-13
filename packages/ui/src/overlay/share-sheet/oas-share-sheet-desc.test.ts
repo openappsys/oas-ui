@@ -3,6 +3,7 @@ import { OASShareSheet } from './index.js'
 
 function mount(attrs: Record<string, string> = {}): OASShareSheet {
   const el = new OASShareSheet()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el
