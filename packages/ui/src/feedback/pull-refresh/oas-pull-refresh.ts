@@ -1,4 +1,13 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import {
+  beginGesture,
+  capturePointer,
+  finishGesture,
+  gestureMatches,
+  type GestureSession,
+  releasePointer,
+  trackGesture,
+} from '../../shared/gesture.js'
 import { hapticByMode, resolveHapticsMode, type HapticsLevel } from '../../shared/haptics.js'
 
 /**
@@ -58,9 +67,7 @@ const SUCCESS_MS = 600
 type Phase = 'idle' | 'pulling' | 'refreshing' | 'success'
 
 /** 单次手势状态（接管前仅记录起点，dy > 0 且在顶部才接管） */
-interface PointerState {
-  pointerId: number
-  startY: number
+interface PointerState extends GestureSession {
   taken: boolean
 }
 
@@ -313,30 +320,32 @@ export class OASPullRefresh extends OASElement {
     if (this.injectDisabled()) return
     if (this.phase !== 'idle') return // refreshing/success 中再次下拉忽略
     if (this.scrollTopValue() > 0) return // 非顶部：放行原生滚动
-    this.pointerState = { pointerId: ev.pointerId, startY: ev.clientY, taken: false }
+    this.pointerState = { ...beginGesture(ev), taken: false }
   }
 
   private onPointerMove = (e: Event): void => {
     const ev = e as PointerEvent
     const st = this.pointerState
-    if (!st || ev.pointerId !== st.pointerId) return
+    if (!st || !gestureMatches(st, ev)) return
     if (this.injectDisabled()) {
       this.finishDrag()
       this.springBack()
       return
     }
-    const dy = ev.clientY - st.startY
+    trackGesture(st, ev)
+    const dy = st.dy
     if (!st.taken) {
       if (dy <= 0) return // 未下拉：放行原生滚动
       if (this.scrollTopValue() > 0) {
         // 防御守卫：起始于顶部但接管前列表被滚走（原生滚动未被阻断的场景）→ 放弃手势
+        finishGesture(st)
         this.pointerState = null
         return
       }
       st.taken = true
       this.phase = 'pulling'
       this.toggleAttribute('data-dragging', true)
-      this.capture(st.pointerId)
+      capturePointer(this.scrollEl, st.pointerId)
       this.applyPull(0)
       this.syncVisuals()
     }
@@ -348,11 +357,12 @@ export class OASPullRefresh extends OASElement {
   private onPointerUp = (e: Event): void => {
     const ev = e as PointerEvent
     const st = this.pointerState
-    if (!st || ev.pointerId !== st.pointerId) return
+    if (!st || !gestureMatches(st, ev)) return
     this.pointerState = null
+    finishGesture(st, e.type === 'pointercancel' ? 'cancel' : 'up')
     if (!st.taken) return
     this.toggleAttribute('data-dragging', false)
-    this.release(st.pointerId)
+    releasePointer(this.scrollEl, st.pointerId)
     // 释放判定：位移达阈值 → 派发 oas-refresh（一次）并停驻阈值高度进刷新中视觉；
     // 不足 → 回弹归零（零事件零残留）
     if (this.pull >= this.thresholdValue()) {
@@ -377,8 +387,9 @@ export class OASPullRefresh extends OASElement {
   private onPointerCancel = (e: Event): void => {
     const ev = e as PointerEvent
     const st = this.pointerState
-    if (!st || ev.pointerId !== st.pointerId) return
+    if (!st || !gestureMatches(st, ev)) return
     // 取消语义：强制回弹、不派发事件
+    finishGesture(st, 'cancel')
     this.finishDrag()
     this.springBack()
   }
@@ -387,9 +398,10 @@ export class OASPullRefresh extends OASElement {
   private finishDrag(): void {
     const st = this.pointerState
     this.pointerState = null
+    if (st) finishGesture(st)
     if (!st?.taken) return
     this.toggleAttribute('data-dragging', false)
-    this.release(st.pointerId)
+    releasePointer(this.scrollEl, st.pointerId)
   }
 
   /**
@@ -490,21 +502,5 @@ export class OASPullRefresh extends OASElement {
   /** 触觉反馈（三态属性统一口径，见 shared/haptics） */
   private haptic(level: HapticsLevel): void {
     hapticByMode(resolveHapticsMode(this.getAttr('haptics', 'auto')), level)
-  }
-
-  private capture(pointerId: number): void {
-    try {
-      this.scrollEl?.setPointerCapture(pointerId)
-    } catch {
-      /* 捕获失败（元素未连接/指针已释放）不阻断本次手势 */
-    }
-  }
-
-  private release(pointerId: number): void {
-    try {
-      this.scrollEl?.releasePointerCapture(pointerId)
-    } catch {
-      /* 已释放 */
-    }
   }
 }

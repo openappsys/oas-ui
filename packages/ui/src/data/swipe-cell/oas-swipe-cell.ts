@@ -1,5 +1,18 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
+import {
+  beginGesture,
+  capturePointer,
+  createVelocitySampler,
+  DEFAULT_FLICK_VELOCITY,
+  finishGesture,
+  gestureMatches,
+  type GestureSession,
+  lockGestureAxis,
+  releasePointer,
+  settleDirection,
+  trackGesture,
+} from '../../shared/gesture.js'
 import { hapticByMode, resolveHapticsMode, type HapticsLevel } from '../../shared/haptics.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
@@ -38,8 +51,6 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 /** 默认吸附阈值（px） */
 const DEFAULT_THRESHOLD = 40
-/** 方向判定门槛（px）：位移须超过才决定横/纵轴 */
-const DIRECTION_THRESHOLD = 8
 /** 跨实例单开互斥的 document 级广播事件名（内部协议，非公开 API） */
 const BROADCAST_EVENT = 'oas-swipe-cell-open'
 
@@ -136,18 +147,9 @@ const STYLE = `
 `
 
 /** 单次手势状态：方向未定时 axis='pending'；用**物理偏移**跟踪（end/start 对称） */
-interface DragState {
-  pointerId: number
-  startX: number
-  startY: number
+interface DragState extends GestureSession {
   /** 按下时的物理偏移 */
   startPhysical: number
-  axis: 'pending' | 'x' | 'y'
-  /** 最近两个 move 点（速度吸附用） */
-  lastX: number
-  lastT: number
-  prevX: number
-  prevT: number
 }
 
 export class OASSwipeCell extends OASElement {
@@ -172,6 +174,8 @@ export class OASSwipeCell extends OASElement {
   private drag: DragState | null = null
   /** 拖动中的物理偏移 */
   private dragPhysical = 0
+  /** 手势速度采样（flick 吸附用；每手势重置） */
+  private velocity = createVelocitySampler()
   private docPointerBound = false
   private docScrollBound = false
 
@@ -288,7 +292,8 @@ export class OASSwipeCell extends OASElement {
     const drag = this.drag
     this.drag = null
     this.dragPhysical = 0
-    if (drag) this.release(drag.pointerId)
+    this.velocity.reset()
+    if (drag) releasePointer(this.contentEl, drag.pointerId)
     this.removeAttribute('data-dragging')
   }
 
@@ -445,69 +450,56 @@ export class OASSwipeCell extends OASElement {
     this.layout()
     const startPhysical = this.currentPhysical()
     this.dragPhysical = startPhysical
-    this.drag = {
-      pointerId: ev.pointerId,
-      startX: ev.clientX,
-      startY: ev.clientY,
-      startPhysical,
-      axis: 'pending',
-      lastX: ev.clientX,
-      lastT: ev.timeStamp,
-      prevX: ev.clientX,
-      prevT: ev.timeStamp,
-    }
+    this.drag = { ...beginGesture(ev), startPhysical }
+    this.velocity.reset()
+    this.velocity.push(ev.clientX, ev.timeStamp)
   }
 
   private onPointerMove = (e: Event): void => {
     const ev = e as PointerEvent
     const drag = this.drag
-    if (!drag || ev.pointerId !== drag.pointerId) return
+    if (!drag || !gestureMatches(drag, ev)) return
     if (drag.axis === 'y') return
 
-    const dx = ev.clientX - drag.startX
-    const dy = ev.clientY - drag.startY
+    trackGesture(drag, ev)
 
     if (drag.axis === 'pending') {
-      if (Math.abs(dx) <= DIRECTION_THRESHOLD && Math.abs(dy) <= DIRECTION_THRESHOLD) return
-      if (Math.abs(dx) > Math.abs(dy)) {
-        drag.axis = 'x'
-        this.toggleAttribute('data-dragging', true)
-        this.capture(drag.pointerId)
-      } else {
+      const axis = lockGestureAxis(drag)
+      if (axis === 'pending') return
+      if (axis === 'y') {
         // 纵向意图：放行原生滚动，本手势不再接管
-        drag.axis = 'y'
         return
       }
+      this.toggleAttribute('data-dragging', true)
+      capturePointer(this.contentEl, drag.pointerId)
     }
 
     // 横向跟手（物理偏移按 dx 直接累加；两侧对称钳制）
     if (ev.cancelable) ev.preventDefault()
-    this.dragPhysical = this.clampPhysical(drag.startPhysical + dx)
+    this.dragPhysical = this.clampPhysical(drag.startPhysical + drag.dx)
     this.applyPhysical(this.dragPhysical)
     // 速度轨迹（flick 吸附用）
-    drag.prevX = drag.lastX
-    drag.prevT = drag.lastT
-    drag.lastX = ev.clientX
-    drag.lastT = ev.timeStamp
+    this.velocity.push(ev.clientX, ev.timeStamp)
   }
 
   private onPointerUp = (e: Event): void => {
     const ev = e as PointerEvent
     const drag = this.drag
-    if (!drag || ev.pointerId !== drag.pointerId) return
+    if (!drag || !gestureMatches(drag, ev)) return
     this.drag = null
+    finishGesture(drag, e.type === 'pointercancel' ? 'cancel' : 'up')
     if (drag.axis !== 'x') return
     this.toggleAttribute('data-dragging', false)
-    this.release(drag.pointerId)
+    releasePointer(this.contentEl, drag.pointerId)
     // 释放吸附：快速甩动（|v| ≥ 0.5px/ms）按方向直接开对应侧；慢速按位移阈值——
     // 位移达到阈值且该方向确有可露出内容 → 开该侧；否则回弹关。
-    // 速度窗口下限 8ms（一帧）：合成事件同刻连发 dt≈0 一律走位移阈值。
-    const physical = this.dragPhysical
-    const dt = drag.lastT - drag.prevT
-    const v = dt >= 8 ? (drag.lastX - drag.prevX) / dt : 0
-    const FLICK = 0.5
-    const dir =
-      Math.abs(v) >= FLICK ? Math.sign(v) : Math.abs(physical) >= this.thresholdValue() ? Math.sign(physical) : 0
+    // 速度窗口下限 8ms（一帧）：合成事件同刻连发 dt≈0 一律走位移阈值（shared/gesture 口径）。
+    const dir = settleDirection({
+      velocity: this.velocity.velocity(),
+      distance: this.dragPhysical,
+      threshold: this.thresholdValue(),
+      flick: DEFAULT_FLICK_VELOCITY,
+    })
     const target = this.sideForSign(dir)
     // 触觉反馈只在开态真正变化时震一次（同一手势一次；回弹到原侧不震）
     if (target !== this.currentSide) this.haptic('tap')
@@ -527,22 +519,6 @@ export class OASSwipeCell extends OASElement {
       if (p !== 0 && Math.sign(p) === sign) return side
     }
     return null
-  }
-
-  private capture(pointerId: number): void {
-    try {
-      this.contentEl?.setPointerCapture(pointerId)
-    } catch {
-      /* 捕获失败（元素未连接/指针已释放）不阻断本次手势 */
-    }
-  }
-
-  private release(pointerId: number): void {
-    try {
-      this.contentEl?.releasePointerCapture(pointerId)
-    } catch {
-      /* 已释放 */
-    }
   }
 
   // ---------- 开/关落定 ----------
