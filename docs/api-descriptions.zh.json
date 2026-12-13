@@ -5565,7 +5565,8 @@
       "required": "必填标记（驱动原生校验链 valueMissing；不透传内层控件）",
       "name": "表单字段名（原生 FormData 提交的 key；多选时作为同名多条 entry 的 key；无 name 浏览器自动不提交）",
       "input-value": "搜索词受控源（输入写回并派发 oas-input-value-change）",
-      "label-in-value": "value 与 oas-change detail 携 `{ value, label }` 对象（FormData 仍提交纯值）"
+      "label-in-value": "value 与 oas-change detail 携 `{ value, label }` 对象（FormData 仍提交纯值）",
+      "portal": "树选择下拉挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-change": "选择变化，`detail: { value }`",

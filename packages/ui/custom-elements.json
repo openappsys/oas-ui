@@ -9156,6 +9156,13 @@
               "default": ""
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "default-expand-all",
               "type": {
                 "text": "boolean"

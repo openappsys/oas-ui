@@ -22,6 +22,7 @@ const OPTIONS = JSON.stringify([
 
 function mount(attrs: Record<string, string> = {}): OASTreeSelect {
   const el = new OASTreeSelect()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.options) el.setAttribute('options', OPTIONS)
   document.body.appendChild(el)
@@ -787,6 +788,7 @@ describe('OASTreeSelect 回显增强（show-path / cache-data / prefix / suffix�
 
   it('prefix / suffix：同名插槽模板优先', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     el.innerHTML = '<template slot="prefix"><b>P</b></template>'
     document.body.appendChild(el)
@@ -839,6 +841,7 @@ describe('OASTreeSelect 面板增强（loading / empty / header / footer / node 
 
   it('template[slot=empty]：插槽空态优先', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', '[]')
     el.innerHTML = '<template slot="empty"><i class="custom-empty">无</i></template>'
     document.body.appendChild(el)
@@ -848,6 +851,7 @@ describe('OASTreeSelect 面板增强（loading / empty / header / footer / node 
 
   it('template[slot=header] / [slot=footer]：面板头尾内容', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     el.innerHTML = [
       '<template slot="header"><span class="hd">面板头</span></template>',
@@ -880,6 +884,7 @@ describe('OASTreeSelect 面板增强（loading / empty / header / footer / node 
 
   it('template[slot=node]：自定义节点模板 + data-node-label 绑定', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     el.innerHTML = '<template slot="node"><span class="node-custom"><b data-node-label></b></span></template>'
     document.body.appendChild(el)
@@ -1052,6 +1057,7 @@ describe('OASTreeSelect focus 委托', () => {
 
   it('host.focus() 委托到 shadow 内 trigger', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
     el.focus()
@@ -1069,6 +1075,7 @@ describe('OASTreeSelect 触摸目标（coarse pointer 抬升）', () => {
 
   it('coarse pointer 媒体查询进样式表，node 最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
     const css = el.shadowRoot!.querySelector('style')!.textContent!
@@ -1393,6 +1400,7 @@ describe('OASTreeSelect 长尾组（能力缺口 P2）', () => {
 
   it('template[slot="suffix-icon"] 替换默认 chevron', () => {
     const el = new OASTreeSelect()
+    el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     appendSlot(el, 'suffix-icon', '<i class="my-ic">?</i>')
     document.body.appendChild(el)

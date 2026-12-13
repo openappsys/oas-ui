@@ -7,6 +7,7 @@ import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { computePosition, getViewport } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
@@ -660,6 +661,7 @@ export class OASTreeSelect extends OASFormElement {
       'max-tag-count',
       'max',
       'open',
+      'portal',
       'default-expand-all',
       'tree-lines',
       'loading',
@@ -695,6 +697,8 @@ export class OASTreeSelect extends OASFormElement {
 
   private triggerEl: HTMLButtonElement | null = null
   private dropdown: HTMLElement | null = null
+  /** portal 会话：默认开启——面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private treeWrap: HTMLElement | null = null
   private vlist: OASVirtualList | null = null
   /** 初始选中基线（form.reset 恢复目标）：初始渲染/受控写入跟随 value 属性刷新 */
@@ -1123,11 +1127,52 @@ export class OASTreeSelect extends OASFormElement {
     this.setOpen(!this.openState)
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（桌面展开且非 off → 面板移入宿主；移动形态/off/收起 → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && !this.isMobileSheet() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.dropdown) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.dropdown)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'tree-select',
+      style: STYLE,
+      panel: this.dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['data-size', 'data-status', 'data-mobile-sheet', 'dir'],
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代查询（双位置） */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   private syncDropdown(): void {
     if (!this.dropdown || !this.triggerEl) return
     this.dropdown.classList.toggle('open', this.openState)
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
-    const searchInput = this.shadow.querySelector<HTMLInputElement>('.search-input')
+    this.syncPortalSession()
+    const searchInput = this.panelQuery<HTMLInputElement>('.search-input')
     if (searchInput) {
       if (this.openState && this.hasAttr('filterable')) {
         searchInput.focus()
@@ -1164,6 +1209,7 @@ export class OASTreeSelect extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      this.syncPortalSession()
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.syncAriaActiveDescendant()
@@ -1308,7 +1354,7 @@ export class OASTreeSelect extends OASFormElement {
   private handleDropdownKey(e: KeyboardEvent): void {
     if (this.injectDisabled()) return
     // 搜索框自有键盘流（见 handleSearchKey），不在此重复处理
-    if (e.target === this.shadow.querySelector('.search-input')) return
+    if (e.target === this.panelQuery('.search-input')) return
     if (e.key !== 'Tab') return
     // 展开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——面板随 display:none 隐藏，
     // 不还焦则浏览器以隐藏内节点为起点算 Tab 目标会落 body；还焦后顺序导航从 trigger 继续
@@ -1570,7 +1616,7 @@ export class OASTreeSelect extends OASFormElement {
     const v = this.getAttr('input-value', '')
     if (v === this.searchQuery) return
     this.searchQuery = v
-    const search = this.shadow.querySelector<HTMLInputElement>('.search-input')
+    const search = this.panelQuery<HTMLInputElement>('.search-input')
     if (search && search.value !== v) search.value = v
   }
 
@@ -1664,7 +1710,7 @@ export class OASTreeSelect extends OASFormElement {
     // filterable 默认选中后清空搜索词（reserve-keyword 保留）；input-value 受控镜像一并清空
     if (this.hasAttr('filterable') && !this.hasAttr('reserve-keyword')) {
       this.searchQuery = ''
-      const search = this.shadow.querySelector<HTMLInputElement>('.search-input')
+      const search = this.panelQuery<HTMLInputElement>('.search-input')
       if (search) search.value = ''
       if (this.getAttribute('input-value') !== '') this.setAttribute('input-value', '')
     }

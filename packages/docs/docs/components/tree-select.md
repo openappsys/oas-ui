@@ -520,6 +520,7 @@ onMounted(() => {
 | `open` | 受控开合（存在即受控；`"false"`=受控关），翻转派 oas-open-change；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉 | `string` | — |
 | `options` | 树形选项，JSON 数组，支持 `children` / `disabled` | `TreeOption[] \| string` | `[]` |
 | `placeholder` | 占位提示 | — | — |
+| `portal` | 树选择下拉挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `prefix-text` | 触发器前缀内容（slot="prefix" 可分发任意内容） | `string` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
 | `reserve-keyword` | 选中节点后保留搜索关键词（默认清空） | `boolean` | — |
