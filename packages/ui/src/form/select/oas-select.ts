@@ -1051,8 +1051,24 @@ export class OASSelect extends OASFormElement {
     })
     wrapper?.addEventListener('focusout', (e: FocusEvent) => {
       if (!this.focusWithin) return
+      // portal 感知：焦点移入 portaled 面板（宿主 shadow）时，真实浏览器把 relatedTarget
+      // retarget 为宿主元素——命中即组件内转移；relatedTarget 为 null 的环境（happy-dom 不
+      // retarget）用微任务复核 deepActiveElement（含 portal 爬链），仍在组件/面板内则不派发
       const related = e.relatedTarget
-      if (related instanceof Node && wrapper.contains(related)) return
+      if (
+        (related instanceof Node && (wrapper.contains(related) || this.portalSession?.host.contains(related))) ||
+        related === this.portalSession?.host
+      ) {
+        return
+      }
+      if (related === null) {
+        queueMicrotask(() => {
+          if (this.deepActiveElement()) return
+          this.focusWithin = false
+          this.emit('blur')
+        })
+        return
+      }
       this.focusWithin = false
       this.emit('blur')
     })

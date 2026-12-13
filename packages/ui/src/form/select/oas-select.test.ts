@@ -1973,7 +1973,7 @@ describe('OASSelect 焦点事件（oas-focus / oas-blur）', () => {
     document.body.innerHTML = ''
   })
 
-  it('trigger 聚焦派发 oas-focus，失焦派发 oas-blur', () => {
+  it('trigger 聚焦派发 oas-focus，失焦派发 oas-blur', async () => {
     const el = mount()
     const events: string[] = []
     el.addEventListener('oas-focus', () => events.push('focus'))
@@ -1982,6 +1982,8 @@ describe('OASSelect 焦点事件（oas-focus / oas-blur）', () => {
     btn.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     expect(events).toEqual(['focus'])
     btn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    // relatedTarget 为 null 时 blur 经微任务复核后派发（portal 感知：复核焦点是否真离开组件）
+    await Promise.resolve()
     expect(events).toEqual(['focus', 'blur'])
   })
 
