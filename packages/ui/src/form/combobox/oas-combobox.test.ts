@@ -27,7 +27,7 @@ function open(el: OASCombobox): void {
 }
 
 function optionRows(el: OASCombobox): HTMLElement[] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')]
+  return [...panelRootOf(el).querySelectorAll<HTMLElement>('[role="option"]')]
 }
 
 /** 模拟输入：设置值并派发 input 事件 */
@@ -37,6 +37,19 @@ function type(el: OASCombobox, text: string): void {
   i.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/** 面板查询根：portal 后面板在 body 级宿主 shadow；原位/关闭态在组件 shadow */
+
+/** 面板查询根（多实例安全）：portal 后面板在 body 级宿主 shadow，按 owner 引用匹配 */
+function panelRootOf(el: OASCombobox): ParentNode {
+  if (el.shadowRoot!.querySelector('.dropdown')) return el.shadowRoot!
+  const hosts = document.querySelectorAll<HTMLElement>('.oas-portal-combobox')
+  for (const h of hosts) {
+    if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el) {
+      return h.shadowRoot ?? el.shadowRoot!
+    }
+  }
+  return el.shadowRoot!
+}
 describe('OASCombobox', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -66,7 +79,7 @@ describe('OASCombobox', () => {
     const el = mount()
     open(el)
     expect(input(el).getAttribute('aria-expanded')).toBe('true')
-    expect(el.shadowRoot!.querySelector('.dropdown')!.classList.contains('open')).toBe(true)
+    expect(panelRootOf(el).querySelector('.dropdown')!.classList.contains('open')).toBe(true)
     expect(optionRows(el).length).toBe(3)
   })
 
@@ -90,7 +103,7 @@ describe('OASCombobox', () => {
       ]),
     })
     open(el)
-    expect(el.shadowRoot!.querySelectorAll('[aria-disabled="true"]').length).toBe(1)
+    expect(panelRootOf(el).querySelectorAll('[aria-disabled="true"]').length).toBe(1)
     optionRows(el)[1]!.click()
     expect(el.getAttribute('value')).toBeNull()
   })
@@ -120,14 +133,14 @@ describe('OASCombobox', () => {
     open(el)
     input(el).value = '不存在的'
     input(el).dispatchEvent(new Event('input', { bubbles: true }))
-    const status = el.shadowRoot!.querySelector('[role="status"]')!
+    const status = panelRootOf(el).querySelector('[role="status"]')!
     expect(status.textContent).toContain('无匹配选项')
   })
 
   it('options 为空时显示 combobox.empty 空态（role=status）', () => {
     const el = mount({ options: '[]' })
     open(el)
-    const status = el.shadowRoot!.querySelector('[role="status"]')!
+    const status = panelRootOf(el).querySelector('[role="status"]')!
     expect(status.textContent).toContain('暂无选项')
   })
 
@@ -136,15 +149,15 @@ describe('OASCombobox', () => {
     open(el)
     input(el).value = '任意输入'
     input(el).dispatchEvent(new Event('input', { bubbles: true }))
-    const status = el.shadowRoot!.querySelector('[role="status"]')!
+    const status = panelRootOf(el).querySelector('[role="status"]')!
     expect(status.textContent).toContain('暂无选项')
   })
 
   it('loading 时下拉显示 combobox.loading 加载占位', () => {
     const el = mount({ loading: '' })
     open(el)
-    expect(el.shadowRoot!.textContent).toContain('加载中…')
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(0)
+    expect(panelRootOf(el).textContent).toContain('加载中…')
+    expect(panelRootOf(el).querySelectorAll('[role="option"]').length).toBe(0)
   })
 
   it('键盘：↑↓ 移动高亮，aria-activedescendant 跟随，Enter 选中高亮项', () => {
@@ -153,7 +166,7 @@ describe('OASCombobox', () => {
     const i = input(el)
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    const active = el.shadowRoot!.querySelector('.option.active')!
+    const active = panelRootOf(el).querySelector('.option.active')!
     expect(active.textContent).toContain('橙子')
     expect(i.getAttribute('aria-activedescendant')).toBe(active.id)
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -173,7 +186,7 @@ describe('OASCombobox', () => {
     const i = input(el)
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     // 高亮可以移动到禁用项，但 Enter 不选中
-    expect(el.shadowRoot!.querySelector('.option.active')!.textContent).toContain('香蕉')
+    expect(panelRootOf(el).querySelector('.option.active')!.textContent).toContain('香蕉')
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(el.getAttribute('value')).toBeNull()
   })
@@ -265,9 +278,9 @@ describe('OASCombobox', () => {
     expect(el.getAttribute('value'), '组合期 Enter 不选中').toBeNull()
     expect(el.hasAttribute('open'), '组合期 Enter 不收面板').toBe(true)
     // 组合期 ArrowDown：输入法候选光标移动，不高亮列表项（首行高亮保持不动）
-    expect(el.shadowRoot!.querySelector('.option.active')!.textContent).toContain('苹果')
+    expect(panelRootOf(el).querySelector('.option.active')!.textContent).toContain('苹果')
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
-    expect(el.shadowRoot!.querySelector('.option.active')!.textContent, '组合期 Arrow 不移动高亮').toContain('苹果')
+    expect(panelRootOf(el).querySelector('.option.active')!.textContent, '组合期 Arrow 不移动高亮').toContain('苹果')
   })
 
   it('键盘：IME 组合期（isComposing 事件属性）Arrow/Enter 不选中，compositionend 后恢复', () => {
@@ -276,19 +289,19 @@ describe('OASCombobox', () => {
     const i = input(el)
     // 正常态先移一步：高亮第 2 项（香蕉）
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    expect(el.shadowRoot!.querySelector('.option.active')!.textContent).toContain('香蕉')
+    expect(panelRootOf(el).querySelector('.option.active')!.textContent).toContain('香蕉')
     // isComposing 路径（compositionstart 未派发、仅事件属性）：同样被整段守卫拦截
     i.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, isComposing: true }),
     )
-    expect(el.shadowRoot!.querySelector('.option.active')!.textContent, 'isComposing Arrow 不移动').toContain('香蕉')
+    expect(panelRootOf(el).querySelector('.option.active')!.textContent, 'isComposing Arrow 不移动').toContain('香蕉')
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }))
     expect(el.getAttribute('value'), 'isComposing Enter 不选中').toBeNull()
     // compositionend：组合结束补跑一次输入链路（用最终组合串过滤 + 高亮回第 0 项，
     // 与普通输入「每次输入重置高亮」同口径）→ Enter 恢复正常语义选中当前高亮项
     i.dispatchEvent(new Event('compositionend', { bubbles: true }))
     expect(
-      el.shadowRoot!.querySelector('.option.active')!.textContent,
+      panelRootOf(el).querySelector('.option.active')!.textContent,
       'compositionend 补跑后高亮回第 0 项（输入重置口径）',
     ).toContain('苹果')
     i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
@@ -428,7 +441,7 @@ describe('OASCombobox 能力补齐：group / size / status / filter / open / vir
   it('group：组标题渲染（不可选）、组内选项缩进类，键盘导航跨组连续', () => {
     const el = mount({ options: GROUPED })
     open(el)
-    const groups = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.option-group')]
+    const groups = [...panelRootOf(el).querySelectorAll<HTMLElement>('.option-group')]
     expect(groups.map((g) => g.textContent)).toEqual(['温带水果', '热带水果'])
     expect(groups.every((g) => g.getAttribute('role') !== 'option')).toBe(true)
     const list = optionRows(el)
@@ -484,7 +497,7 @@ describe('OASCombobox 能力补齐：group / size / status / filter / open / vir
     input(el).value = 'ba'
     input(el).dispatchEvent(new Event('input', { bubbles: true }))
     expect(optionRows(el).length).toBe(0) // label 无「ba」子串 → 无匹配
-    expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain('无匹配选项')
+    expect(panelRootOf(el).querySelector('[role="status"]')!.textContent).toContain('无匹配选项')
   })
 
   it('el.filter：filterable="false" 时忽略自定义过滤（不做本地过滤）', () => {
@@ -503,7 +516,7 @@ describe('OASCombobox 能力补齐：group / size / status / filter / open / vir
     expect(input(el).getAttribute('aria-expanded')).toBe('false')
     el.setAttribute('open', '')
     expect(input(el).getAttribute('aria-expanded')).toBe('true')
-    expect(el.shadowRoot!.querySelector('.dropdown')!.classList.contains('open')).toBe(true)
+    expect(panelRootOf(el).querySelector('.dropdown')!.classList.contains('open')).toBe(true)
     expect(optionRows(el).length).toBe(3)
     el.removeAttribute('open')
     expect(input(el).getAttribute('aria-expanded')).toBe('false')
@@ -534,7 +547,7 @@ describe('OASCombobox 能力补齐：group / size / status / filter / open / vir
     // 宿主写 open：面板展开、aria 同步，但不回派事件（状态已由宿主掌握）
     el.setAttribute('open', '')
     expect(input(el).getAttribute('aria-expanded')).toBe('true')
-    expect(el.shadowRoot!.querySelector('.dropdown')!.classList.contains('open')).toBe(true)
+    expect(panelRootOf(el).querySelector('.dropdown')!.classList.contains('open')).toBe(true)
     expect(optionRows(el).length).toBe(3)
     // 宿主删 open：收起，同样静默
     el.removeAttribute('open')
@@ -588,7 +601,18 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
   }
 
   function vlistOf(el: OASCombobox): HTMLElement {
-    return el.shadowRoot!.querySelector('oas-virtual-list')!
+    // 多实例安全：own shadow 落空时按 owner 反向引用匹配本实例的 portal 宿主（类名会撞）
+    const own = el.shadowRoot!.querySelector<HTMLElement>('oas-virtual-list')
+    if (own) return own
+    const hosts = document.querySelectorAll('.oas-portal-combobox')
+    for (const h of hosts) {
+      const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
+      if (owner === el) {
+        const v = h.shadowRoot!.querySelector<HTMLElement>('oas-virtual-list')
+        if (v) return v
+      }
+    }
+    return own!
   }
 
   function virtualRows(el: OASCombobox): HTMLElement[] {
@@ -613,7 +637,7 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     expect(vlistOf(el).hidden).toBe(false)
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.listbox')!.hidden).toBe(true)
+    expect(panelRootOf(el).querySelector<HTMLElement>('.listbox')!.hidden).toBe(true)
     const rows = virtualRows(el)
     // 视口 240 / item-height 36 ≈ 7 项 + buffer 4 → 11
     expect(rows.length).toBe(11)
@@ -621,7 +645,7 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     const el2 = mount({ options: manyOptions(100) })
     open(el2)
     expect(vlistOf(el2).hidden).toBe(true)
-    expect(el2.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(100)
+    expect(panelRootOf(el2).querySelectorAll('[role="option"]').length).toBe(100)
   })
 
   it('virtual：键盘导航窗口跟随，aria-activedescendant 保持指向', async () => {
@@ -675,8 +699,8 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     const el = mount({ virtual: '', options: grouped })
     open(el)
     expect(vlistOf(el).hidden).toBe(true)
-    expect(el.shadowRoot!.querySelectorAll('[role="option"]').length).toBe(20)
-    expect(el.shadowRoot!.querySelectorAll('.option-group').length).toBe(2)
+    expect(panelRootOf(el).querySelectorAll('[role="option"]').length).toBe(20)
+    expect(panelRootOf(el).querySelectorAll('.option-group').length).toBe(2)
   })
 
   it('virtual：受控 value 预选展开时窗口滚到选中项', async () => {
@@ -784,7 +808,7 @@ describe('OASCombobox 移动端底部抽屉（bottom-sheet 接入）', () => {
   }
 
   function dropdown(el: OASCombobox): HTMLElement {
-    return el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    return panelRootOf(el).querySelector<HTMLElement>('.dropdown')!
   }
 
   it('模板恒包 oas-bottom-sheet（SSR/客户端结构一致），PC 默认 passive 透传', () => {
@@ -1279,7 +1303,7 @@ describe('OASCombobox multiple 多选（对齐 oas-select 多选语义）', () =
     expect(el.getAttribute('value')).toBe('["apple"]')
     // 过滤词未被清空：ArrowDown 仍在过滤集内移动，渲染行保持高亮（不被清词后的全量索引错位）
     input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-    expect(el.shadowRoot!.querySelectorAll('.option.active').length).toBe(1)
+    expect(panelRootOf(el).querySelectorAll('.option.active').length).toBe(1)
   })
 
   it('FormData：运行时改 name 重同步同名多条 entry 的 key（对齐 select 观察 name）', () => {

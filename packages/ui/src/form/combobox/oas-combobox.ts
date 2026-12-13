@@ -6,6 +6,7 @@ import '../../feedback/bottom-sheet/index.js'
 import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { OASFormElement } from '@oas-ui/core/form-element'
@@ -445,6 +446,7 @@ export class OASCombobox extends OASFormElement {
       'status',
       'open',
       'virtual',
+      'portal',
       'item-height',
       'readonly',
       // multiple 多选（对齐 oas-select 多选语义：JSON 数组值 + chips + max-count/max-tag-count）
@@ -464,6 +466,8 @@ export class OASCombobox extends OASFormElement {
 
   private input: HTMLInputElement | null = null
   private dropdown: HTMLElement | null = null
+  /** portal 会话：默认开启——下拉面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private listbox: HTMLElement | null = null
   private clearBtn: HTMLButtonElement | null = null
   private controlEl: HTMLElement | null = null
@@ -747,9 +751,11 @@ export class OASCombobox extends OASFormElement {
         this.sheetEl?.removeAttribute('open')
         this.positionDropdown()
       }
+      this.syncPortalSession()
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      this.syncPortalSession()
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       i.removeAttribute('aria-activedescendant')
@@ -1201,7 +1207,11 @@ export class OASCombobox extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    // portal 感知：面板移入 body 级宿主后，面板内点击的 path 含宿主而不含组件——按「组件内」判定
+    const inPortal = this.portalSession
+      ? path.includes(this.portalSession.host) || path.includes(this.dropdown!)
+      : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.revert()
       this.closePanel()
     }
@@ -1215,6 +1225,59 @@ export class OASCombobox extends OASFormElement {
    * - target 在组件内 → 不拦，既有 input 通道处置。
    * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey 同口径）。
    */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * portal 会话同步：桌面展开且非 off → 下拉面板移入 body 级宿主（fixed 视口坐标系不变，
+   * positionDropdown 坐标照用）；移动形态（bottom-sheet 静态承载）、off、收起 → 拆会话还原。
+   * 过滤输入框在 wrapper（不随面板 portal），聚焦链无跨树问题。
+   */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && !this.isMobileSheet() && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.dropdown) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.dropdown)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'combobox',
+      style: STYLE,
+      panel: this.dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      // 宿主状态镜像（data-size 等规则前提）
+      mirrorHostAttrs: ['data-size', 'data-status'],
+      inheritContext: true,
+    })
+  }
+
+  /** portal 宿主解析（多实例安全）：按 owner 反向引用匹配本实例的 portal 宿主 */
+  private portalHostEl(): HTMLElement | null {
+    if (this.portalSession) return this.portalSession.host
+    const hosts = document.querySelectorAll<HTMLElement>('.oas-portal-combobox')
+    for (const h of hosts) {
+      if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === this) return h
+    }
+    return null
+  }
+
+  /** 面板内后代查询（双位置）：面板 portal 后运行期重查询先查 shadow、落空查 portal 宿主 */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return this.shadow.querySelector<T>(selector) ?? this.portalHostEl()?.shadowRoot?.querySelector<T>(selector) ?? null
+  }
+
   private handleDocTabKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab') return
     if (this.composing || e.isComposing) return
@@ -1222,7 +1285,8 @@ export class OASCombobox extends OASFormElement {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
     // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
-    if (e.composedPath().includes(this)) return
+    const path = e.composedPath()
+    if (path.includes(this) || (this.dropdown && path.includes(this.dropdown))) return
     this.closePanel()
   }
 
