@@ -10,6 +10,7 @@ import {
 } from '../../shared/gesture.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * oas-bottom-sheet —— 移动端底部抽屉容器（浮层组件移动形态的统一承载件）。
@@ -237,10 +238,12 @@ const STYLE = `
 
 export class OASBottomSheet extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'max-height', 'passive', 'detents', 'keyboard-aware']
+    return ['open', 'max-height', 'passive', 'detents', 'keyboard-aware', 'portal']
   }
 
   private sheet: HTMLElement | null = null
+  /** portal 会话：默认开启——sheet+backdrop 移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private backdrop: HTMLElement | null = null
   private handle: HTMLElement | null = null
   private statusEl: HTMLElement | null = null
@@ -693,6 +696,46 @@ export class OASBottomSheet extends OASElement {
   }
 
   /** 面板高度（px）：未排版环境（happy-dom / 首帧）回落兜底值，保持历史慢速阈值 80px */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位。passive 模式不 portal */
+  private portalOn(): boolean {
+    return this.hasAttr('passive') ? false : this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（open 且非 passive 非 off → sheet 移入宿主；收起/off/passive → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && !this.hasAttr('passive') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.sheet) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.sheet)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'bottom-sheet',
+      style: STYLE,
+      panel: this.sheet,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
+      mirrorHostAttrs: ['data-detent', 'dir'],
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代查询（双位置） */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   private panelHeight(): number {
     const height = this.sheet?.getBoundingClientRect().height ?? 0
     return Number.isFinite(height) && height > 0 ? height : FALLBACK_SHEET_HEIGHT
