@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { getViewport } from '../../overlay/floating/index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import '../menu/index.js' // 副作用：确保 oas-menu 已注册
 import { OASMenuItem } from '../menu/index.js'
 import type { OASMenu } from '../menu/index.js'
@@ -44,12 +45,14 @@ const STYLE = `:host {
 export class OASContextMenu extends OASElement {
   static override get observedAttributes(): string[] {
     // value 入观察：打开期间宿主受控改 value 时内层 menu 勾选集即时跟随（下传走 update 的 open 分支）
-    return ['items', 'open', 'long-press-delay', 'close-on-scroll', 'value']
+    return ['items', 'open', 'portal', 'long-press-delay', 'close-on-scroll', 'value']
   }
 
   private itemsList: MenuItem[] = []
   private menuEl: OASMenu | null = null
   private anchorEl: HTMLElement | null = null
+  /** portal 会话：默认开启——anchor 壳（承载 oas-menu）移入 body 级宿主，规避捕获祖先；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   /** 子元素通道观察器：light DOM 里 oas-context-menu-item/group/divider 增删或属性/文本变化 → 重解析渲染 */
   private childObserver: MutationObserver | null = null
 
@@ -173,12 +176,14 @@ export class OASContextMenu extends OASElement {
       this.positionAt(x, y)
     } else {
       this.setAttribute('open', '')
+      this.syncPortalSession()
     }
   }
 
   /** 编程式关闭：宿主 el.close() 调用（与右键别处关闭/Esc/外部点击/选中同路径） */
   close(): void {
     this.removeAttribute('open')
+    this.syncPortalSession()
   }
 
   /** 记录触发源（composedPath[0] 即实际右键/长按的元素，位于 light DOM 内） */
@@ -282,10 +287,44 @@ export class OASContextMenu extends OASElement {
   }
 
   /** 外部点击关闭：点击不在组件（含 shadow）内则关闭 */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（打开态且非 off → anchor 壳移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.anchorEl) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.anchorEl)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'contextmenu',
+      style: STYLE,
+      panel: this.anchorEl,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+  }
+
   private handleOutside = (e: MouseEvent): void => {
     if (!this.hasAttr('open')) return
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    const inPortal = this.portalSession ? path.includes(this.portalSession.host) : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.close()
     }
   }
@@ -297,7 +336,8 @@ export class OASContextMenu extends OASElement {
   private handleDocContext = (e: MouseEvent): void => {
     if (!this.hasAttr('open')) return
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    const inPortal = this.portalSession ? path.includes(this.portalSession.host) : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.close()
     }
   }
