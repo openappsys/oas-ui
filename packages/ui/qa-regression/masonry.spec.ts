@@ -133,6 +133,44 @@ test('masonry items 数据通道：shadow 渲染、slot 隐藏、property 赋值
     .toEqual([null, null, '2', null, null, null, '4'])
 })
 
+// —— 公开覆盖通道：宿主覆盖 --oas-masonry-columns 时 JS 列数须跟随实际渲染列数（否则钉列 / 顺序重排错列） ——
+test('masonry 覆盖通道：宿主覆盖 --oas-masonry-columns 后顺序重排按渲染列数（不是断点计算列数）', async ({ page }) => {
+  await page.goto('/components/masonry.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-masonry[sequential]')
+  await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.id = 'masonry-override-box'
+    box.style.cssText = 'width: 1100px;' // lg 命中 → 断点计算 4 列
+    const el = document.createElement('oas-masonry')
+    el.id = 'cq-masonry-override'
+    el.setAttribute('columns', '1 md:2 lg:4')
+    el.setAttribute('sequential', '')
+    el.style.setProperty('--oas-masonry-columns', '3') // 覆盖通道 → CSS 恒定 3 列
+    el.innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<div class="ov-${n}">${n}</div>`).join('')
+    box.appendChild(el)
+    document.body.appendChild(box)
+  })
+  await up(page, '#cq-masonry-override')
+  const r = await page.evaluate(() => {
+    const el = document.getElementById('cq-masonry-override')!
+    const root = el.shadowRoot!.querySelector<HTMLElement>('.masonry')!
+    return {
+      columnCount: getComputedStyle(root).columnCount,
+      order: [...el.children].map((c) => c.className),
+    }
+  })
+  expect(r.columnCount, 'CSS 端被公开覆盖通道钉成 3 列').toBe('3')
+  // 3 列轮转 → 列1: 1,4 / 列2: 2,5 / 列3: 3,6；4 列会得到 1,5,2,6,3,4
+  expect(r.order, 'JS 顺序重排跟随渲染列数 3（不是断点计算的 4 列）').toEqual([
+    'ov-1',
+    'ov-4',
+    'ov-2',
+    'ov-5',
+    'ov-3',
+    'ov-6',
+  ])
+})
+
 // —— PRD ：sequential 顺序瀑布流（按原始顺序逐列轮转，物理重排 DOM） ——
 test('masonry sequential：按原始顺序逐列轮转重排（DOM 序 1,4,2,5,3,6）（PRD）', async ({ page }) => {
   await page.goto('/components/masonry.html', { waitUntil: 'domcontentloaded' })

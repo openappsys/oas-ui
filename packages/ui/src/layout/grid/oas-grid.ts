@@ -354,6 +354,9 @@ export class OASGrid extends OASElement {
    * 这里只负责两件事：
    * 1. 非法值 dev 告警并回落视口口径（CSS 属性选择器只认 `container`，非法值天然不匹配）；
    * 2. 口径切换时通知子项重算（`requestUpdate`，鸭子类型调用避免与 grid-item 互相 import）。
+   *
+   * 口径切换通知只遍历直接子——`oas-grid-item` 必须是 `oas-grid` 的直接子元素
+   * （深层包裹时 span 写在外层包裹上，grid 布局本身不成立，组件不代为穿透）。
    */
   private applyBreakpointScope(): void {
     const raw = this.getAttr('breakpoint-scope', '').trim()

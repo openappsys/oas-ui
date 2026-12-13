@@ -154,6 +154,11 @@ const JUSTIFY_MAP: Record<string, string> = {
   'space-evenly': 'space-evenly',
 }
 
+/** 映射值比对键：`方向|列距,行距`（容器口径自反馈减振用；无断点简写的一侧为空串） */
+function mappingKey(dir: string | null, gap: [string, string] | null): string {
+  return `${dir ?? ''}|${gap ? `${gap[0]},${gap[1]}` : ''}`
+}
+
 /** 分隔符样式：分隔元素（字符串注入 span / 自定义 slot 元素）语义色次要、不参与缩放 */
 const SEPARATOR_STYLE = `
 /* 宿主 display 走 :host 规则而非内联——宿主想行内嵌入时一行 style="display:inline-flex"
@@ -191,6 +196,8 @@ export class OASSpace extends OASElement {
 
   /** 容器口径下的自身宽度观察（释放函数；null = 未观察） */
   private widthObserver: ObserveDisposer | null = null
+  /** 上次落地的容器口径映射值（`映射值比对键`；同值跳过 update，自反馈减振） */
+  private lastContainerMapping = ''
 
   /** 断点口径：`breakpoint-scope="container"` = 按自身宽度判定；缺省/非法回落视口口径 */
   private containerScope(): boolean {
@@ -218,18 +225,56 @@ export class OASSpace extends OASElement {
   }
 
   /**
+   * 容器口径的映射结果（方向 / 两轴间距），按当前自身宽度（content box，与 `@container` 同口径）
+   * 命中 min-width 级联断点；无断点简写的一侧返回 null（该侧不随宽度变，不参与比对）。
+   * update 与观察回调共用：回调里先比映射值，同值跳过 update（自反馈减振，见 syncContainerWatcher）。
+   */
+  private containerMapping(): { direction: string | null; gap: [string, string] | null } {
+    const direction = this.getAttr('direction', 'horizontal')
+    const size = this.getAttr('size', 'medium')
+    const reverse = this.hasAttr('reverse')
+
+    let mappedDirection: string | null = null
+    const dirShorthand = parseBreakpointShorthand(direction)
+    if (dirShorthand) {
+      const baseRaw = directionToFlex(dirShorthand.base || 'horizontal') || 'row'
+      const base = reverse ? `${baseRaw}-reverse` : baseRaw
+      mappedDirection = this.ruleAtWidth(dirShorthand.rules, (v) => resolveDirectionValue(v, baseRaw, reverse)) ?? base
+    }
+
+    let mappedGap: [string, string] | null = null
+    const sizeShorthand = parseBreakpointShorthand(size)
+    if (sizeShorthand) {
+      const [baseX, baseY] = normalizeSpaceSizePair(sizeShorthand.base || 'medium')
+      mappedGap = this.ruleAtWidth(sizeShorthand.rules, (v) => normalizeSpaceSizePair(v)) ?? [baseX, baseY]
+    }
+
+    return { direction: mappedDirection, gap: mappedGap }
+  }
+
+  /**
    * 宿主宽度观察（仅容器口径 + 存在断点简写时挂）：
    * 响应式值写在**宿主自身**（flex-direction / gap 内联样式），`@container` 无法查询容器
-   * 自身，故只能观察自身宽度后由 JS 改值。宽度变化即重跑 update（同值写入幂等）。
+   * 自身，故只能观察自身宽度后由 JS 改值。
+   *
+   * 减振：自身宽度变化 → 改方向 / 间距 → 内容宽变化 → 再次触发观察（自观察 + 尺寸自反馈
+   * 是机制固有的，见 space.md「容器口径必须给确定宽度」警告）。回调里先按新宽度算映射值，
+   * 与本轮已落地的值一致就跳过 update，不做无谓的样式重写（masonry「命中列数不变即跳过
+   * 重排」同款）。
    */
   private syncContainerWatcher(active: boolean): void {
     if (!active) {
       this.widthObserver?.()
       this.widthObserver = null
+      this.lastContainerMapping = ''
       return
     }
     if (this.widthObserver) return
-    this.widthObserver = observeInlineSize(this, () => this.update())
+    this.widthObserver = observeInlineSize(this, () => {
+      const mapping = this.containerMapping()
+      if (mappingKey(mapping.direction, mapping.gap) === this.lastContainerMapping) return
+      this.update()
+    })
     this.onCleanup(() => {
       this.widthObserver?.()
       this.widthObserver = null
@@ -273,6 +318,8 @@ export class OASSpace extends OASElement {
 
     // 断点口径：缺省视口（shadow @media 规则）；container = 按自身宽度判定（JS，见下方）
     const containerScope = this.containerScope()
+    // 容器口径映射（方向 / 两轴间距）只算一次：写入与观察回调共用同一份判定（减振比对基准）
+    const mapping = containerScope ? this.containerMapping() : null
 
     // direction：断点简写 → 宿主 var() 兜底基础值 + shadow 规则；纯基础值保持原内联直写
     const dirShorthand = parseBreakpointShorthand(direction)
@@ -281,8 +328,7 @@ export class OASSpace extends OASElement {
     let directionCss = ''
     if (dirShorthand) {
       if (containerScope) {
-        const hit = this.ruleAtWidth(dirShorthand.rules, (v) => resolveDirectionValue(v, dirBaseRaw, reverse))
-        this.style.flexDirection = `var(--oas-space-direction, ${hit ?? dirBase})`
+        this.style.flexDirection = `var(--oas-space-direction, ${mapping?.direction ?? dirBase})`
       } else {
         this.style.flexDirection = `var(--oas-space-direction, ${dirBase})`
         directionCss = dirShorthand.rules
@@ -302,7 +348,7 @@ export class OASSpace extends OASElement {
     if (sizeShorthand) {
       const [baseX, baseY] = normalizeSpaceSizePair(sizeShorthand.base || 'medium')
       if (containerScope) {
-        const hit = this.ruleAtWidth(sizeShorthand.rules, (v) => normalizeSpaceSizePair(v)) ?? [baseX, baseY]
+        const hit = mapping?.gap ?? [baseX, baseY]
         this.style.columnGap = `var(--oas-space-column-gap, ${hit[0]})`
         this.style.rowGap = `var(--oas-space-row-gap, ${hit[1]})`
       } else {
@@ -324,6 +370,9 @@ export class OASSpace extends OASElement {
     this.style.flexWrap = wrap ? 'wrap' : 'nowrap'
     this.style.alignItems = align ? (ALIGN_MAP[align] ?? align) : ''
     this.style.justifyContent = justify ? (JUSTIFY_MAP[justify] ?? justify) : ''
+
+    // 记录本轮落地的容器口径映射值：观察回调据此判断「映射值未变 → 跳过 update」
+    this.lastContainerMapping = mapping ? mappingKey(mapping.direction, mapping.gap) : ''
 
     this.syncBreakpointStyle(directionCss, sizeCss)
     this.syncContainerWatcher(containerScope && (dirShorthand !== null || sizeShorthand !== null))

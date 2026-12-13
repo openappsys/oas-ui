@@ -379,6 +379,25 @@ describe('OASSpace', () => {
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
   })
 
+  it('容器口径：映射值不变时不重复写 DOM（自反馈减振）', () => {
+    const ro = stubResizeObserver()
+    const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row' })
+    stubWidth(el, 900)
+    el.requestUpdate()
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, row)')
+    const spy = vi.spyOn(el as unknown as { update: () => void }, 'update')
+    // 同一断点区间内宽度变化：映射值不变 → 跳过 update（不重复写样式，不喂自反馈回路）
+    stubWidth(el, 950)
+    ro.fire()
+    expect(spy, '映射值未变：跳过 update').not.toHaveBeenCalled()
+    // 穿越断点：映射值变化 → 重跑 update 落新值
+    stubWidth(el, 320)
+    ro.fire()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
+    spy.mockRestore()
+  })
+
   it('容器口径 + reverse：断点值同样应用 reverse', () => {
     stubResizeObserver()
     const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row', reverse: '' })

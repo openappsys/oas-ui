@@ -35,16 +35,22 @@ function stubWidth(el: Element, width: number): void {
     }) as DOMRect
 }
 
-/** ResizeObserver 替身：收集回调，手动 fire 模拟宿主宽度变化 */
-function stubResizeObserver(): { fire: () => void } {
-  const callbacks: Array<{ cb: () => void; disconnected: boolean }> = []
+/** ResizeObserver 替身：收集回调，手动 fire 模拟宿主宽度变化（注入 contentRect = content box 宽） */
+function stubResizeObserver(): { fire: (contentWidth?: number) => void } {
+  const callbacks: Array<{
+    cb: (entries?: ResizeObserverEntry[]) => void
+    target: Element | null
+    disconnected: boolean
+  }> = []
   class FakeResizeObserver {
-    private record: { cb: () => void; disconnected: boolean }
-    constructor(cb: () => void) {
-      this.record = { cb, disconnected: false }
+    private record: { cb: (entries?: ResizeObserverEntry[]) => void; target: Element | null; disconnected: boolean }
+    constructor(cb: (entries?: ResizeObserverEntry[]) => void) {
+      this.record = { cb, target: null, disconnected: false }
       callbacks.push(this.record)
     }
-    observe(): void {}
+    observe(target: Element): void {
+      this.record.target = target
+    }
     unobserve(): void {}
     disconnect(): void {
       this.record.disconnected = true
@@ -52,8 +58,15 @@ function stubResizeObserver(): { fire: () => void } {
   }
   vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   return {
-    fire: () => {
-      for (const inst of callbacks) if (!inst.disconnected) inst.cb()
+    fire: (contentWidth) => {
+      for (const inst of callbacks) {
+        if (inst.disconnected) continue
+        const entries =
+          contentWidth === undefined || !inst.target
+            ? undefined
+            : [{ target: inst.target, contentRect: { width: contentWidth } }]
+        inst.cb(entries as ResizeObserverEntry[] | undefined)
+      }
     },
   }
 }
@@ -296,10 +309,30 @@ describe('OASMasonry', () => {
     document.body.appendChild(el)
     // 1024 容器 → lg 命中 → 4 列、5 项 → 每列 ceil(5/4)=2 槽
     expect(orderClasses(el)).toEqual(['a', 'b', 'd', 'c', 'e'])
-    // 容器收窄到基础段（<640）→ 宽度观察回调按 2 列重算
+    // 容器收窄到基础段（<640）→ 宽度观察回调按 2 列重算（contentRect 注入 content box 宽）
     stubWidth(el, 500)
-    ro.fire()
+    ro.fire(500)
     expect(orderClasses(el)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    el.remove()
+  })
+
+  it('宿主覆盖 --oas-masonry-columns 时钉列落位与渲染列数一致（JS 跟随 CSS 实际列数）', () => {
+    const el = new OASMasonry()
+    el.setAttribute('columns', '2 md:3 lg:4')
+    el.innerHTML = `
+      <div class="a">A</div>
+      <div class="b">B</div>
+      <div class="c" column="2">C</div>
+      <div class="d">D</div>
+    `
+    stubWidth(el, 1200) // lg 命中 → 4 列
+    document.body.appendChild(el)
+    // 无覆盖：每列 ceil(4/4)=1 槽，column="2" 的 c 落到第 2 列头
+    expect(orderClasses(el)).toEqual(['a', 'c', 'b', 'd'])
+    // 宿主覆盖公开通道 → CSS 端列数恒定 3；JS 必须跟随（每列 ceil(4/3)=2 槽，c 落第 2 列首位）
+    el.style.setProperty('--oas-masonry-columns', '3')
+    el.requestUpdate()
+    expect(orderClasses(el)).toEqual(['a', 'b', 'c', 'd'])
     el.remove()
   })
 
@@ -313,7 +346,7 @@ describe('OASMasonry', () => {
     const before = orderClasses(el)
     const spy = vi.spyOn(el as unknown as { update: () => void }, 'update')
     stubWidth(el, 900) // 仍在 md 区间（768~1023）
-    ro.fire()
+    ro.fire(900)
     expect(spy, '命中列数未变：不触发重排').not.toHaveBeenCalled()
     expect(orderClasses(el)).toEqual(before)
     spy.mockRestore()

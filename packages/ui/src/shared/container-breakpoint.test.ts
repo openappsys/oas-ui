@@ -22,15 +22,16 @@ function stubWidth(el: Element, width: number): void {
     }) as DOMRect
 }
 
-/** ResizeObserver 替身：记录实例与观察目标，手动 fire 模拟尺寸变化 */
+/** ResizeObserver 替身：记录实例与观察目标，手动 fire 模拟尺寸变化（可注入 contentRect 宽） */
 function stubResizeObserver(): {
-  instances: Array<{ cb: () => void; targets: Element[]; disconnected: boolean }>
-  fire: () => void
+  instances: Array<{ cb: (entries?: ResizeObserverEntry[]) => void; targets: Element[]; disconnected: boolean }>
+  fire: (entries?: Array<{ target: Element; contentRect: { width: number } }>) => void
 } {
-  const instances: Array<{ cb: () => void; targets: Element[]; disconnected: boolean }> = []
+  const instances: Array<{ cb: (entries?: ResizeObserverEntry[]) => void; targets: Element[]; disconnected: boolean }> =
+    []
   class FakeResizeObserver {
-    private record: { cb: () => void; targets: Element[]; disconnected: boolean }
-    constructor(cb: () => void) {
+    private record: { cb: (entries?: ResizeObserverEntry[]) => void; targets: Element[]; disconnected: boolean }
+    constructor(cb: (entries?: ResizeObserverEntry[]) => void) {
       this.record = { cb, targets: [], disconnected: false }
       instances.push(this.record)
     }
@@ -45,8 +46,10 @@ function stubResizeObserver(): {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   return {
     instances,
-    fire: () => {
-      for (const inst of instances) if (!inst.disconnected) inst.cb()
+    fire: (entries) => {
+      for (const inst of instances) {
+        if (!inst.disconnected) inst.cb(entries as ResizeObserverEntry[] | undefined)
+      }
     },
   }
 }
@@ -83,11 +86,39 @@ describe('container-breakpoint', () => {
     }
   })
 
-  it('elementInlineSize：读 border box 宽；未布局/无测量能力返回 0', () => {
+  it('elementInlineSize：读 content box 宽（gBCR 扣减 padding / border）；未布局/无测量能力返回 0', () => {
     const el = document.createElement('div')
     expect(elementInlineSize(el)).toBe(0)
     stubWidth(el, 412.5)
     expect(elementInlineSize(el)).toBe(412.5)
+
+    // 宿主带 padding / border 时扣减到 content box（@container 的判定口径）
+    vi.stubGlobal('getComputedStyle', () => ({
+      paddingLeft: '10px',
+      paddingRight: '6px',
+      borderLeftWidth: '1px',
+      borderRightWidth: '1px',
+    }))
+    expect(elementInlineSize(el)).toBe(394.5)
+  })
+
+  it('observeInlineSize：contentRect 宽（content box）进测量缓存，elementInlineSize 读它而非 gBCR', () => {
+    const { fire } = stubResizeObserver()
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    stubWidth(el, 500) // border box 桩
+    const cb = vi.fn()
+    observeInlineSize(el, cb)
+
+    // 回调注入 contentRect（content box 口径）→ 缓存生效，gBCR 被忽略
+    const contentRect = { width: 460 }
+    fire([{ target: el, contentRect }])
+    expect(cb).toHaveBeenCalledTimes(1)
+    expect(elementInlineSize(el)).toBe(460)
+
+    // 无 entry 的 fire（环境不给 entries）→ 回退 gBCR 测量，不读旧缓存
+    fire()
+    expect(elementInlineSize(el)).toBe(500)
   })
 
   it('observeInlineSize：同一元素多订阅者共享一个观察器，fire 后逐个回调', () => {

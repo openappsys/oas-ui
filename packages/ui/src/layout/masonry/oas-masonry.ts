@@ -288,6 +288,8 @@ export class OASMasonry extends OASElement {
    * `@container` 查询的是祖先容器，容器自身不可查询自己。
    * 变量分两层：`--oas-masonry-columns`（宿主可覆盖的公开通道）优先，
    * `--oas-masonry-columns-cq`（容器口径命中值）兜底——宿主改写公开通道时容器规则不夺权。
+   * JS 侧当前列数按同一条链读取（见 renderedColumns / effectiveColumns），钉列与顺序重排
+   * 跟随实际渲染列数，不与 CSS 错列。
    */
   private applyColumns(): void {
     const raw = this.getAttr('columns', String(DEFAULT_COLUMNS))
@@ -314,13 +316,49 @@ export class OASMasonry extends OASElement {
   }
 
   /**
-   * 当前生效列数（容器口径）：按宿主实际宽度命中 min-width 断点取最大命中值
+   * 实际渲染列数（CSS 是唯一真相的取值链）：
+   * `.masonry` 的 `column-count` 写成 `var(--oas-masonry-columns, var(--oas-masonry-columns-cq, 基础值))`，
+   * 故按同一链取：
+   * 1. 公开覆盖通道 `--oas-masonry-columns`（宿主 CSS 覆盖，CSS 侧最优先——覆盖后列数恒定，
+   *    不随断点变）；
+   * 2. 容器查询命中值 `--oas-masonry-columns-cq`（`@container oas-masonry` 规则写入 `.masonry`）；
+   * 3. 都读不到返回 null（容器查询未命中 / 首帧 / 环境不解析容器查询），调用方回落断点计算。
+   *
+   * 为什么不直接读 computed `column-count`：无容器查询支持的环境（happy-dom / 旧引擎）会把
+   * `var()` 链解析成最内层基础值——读到的是基础值而不是断点命中列数，当权威会在命中时倒退。
+   * 这两条自定义属性通道在真实引擎里与 computed `column-count` 同值，且在无容器查询环境
+   * 能正确回落断点计算。覆盖通道优先读 `.masonry`（CSS 里就是它生效），读不到再回读宿主
+   * （部分环境不模拟自定义属性跨 shadow 继承，宿主内联覆盖会漏读）。
+   */
+  private renderedColumns(): number | null {
+    if (typeof getComputedStyle !== 'function') return null
+    const read = (target: Element, name: string): number | null => {
+      const raw = getComputedStyle(target).getPropertyValue(name).trim()
+      if (!/^\d+$/.test(raw)) return null
+      const n = Number.parseInt(raw, 10)
+      return n >= 1 ? n : null
+    }
+    if (this.rootEl) {
+      const override = read(this.rootEl, '--oas-masonry-columns')
+      if (override !== null) return override
+      const hit = read(this.rootEl, '--oas-masonry-columns-cq')
+      if (hit !== null) return hit
+    }
+    return read(this, '--oas-masonry-columns')
+  }
+
+  /**
+   * 当前生效列数（容器口径）：以**实际渲染列数**为权威（见 renderedColumns），读不到时按宿主
+   * 实际宽度（content box，与 `@container` 同口径）命中 min-width 断点取最大命中值
    * （级联语义：宽断点覆盖窄断点），无命中/无该断点规则回落基础列数。
    * 断点简写时由 syncColumnWatcher 观察宿主宽度，命中列数变化才重跑钉列/顺序重排。
    */
   private effectiveColumns(raw: string, base: number): number {
     const shorthand = parseBreakpointShorthand(raw)
     if (!shorthand) return base
+    // 权威来源：CSS 端实际渲染的列数（宿主覆盖公开通道时列数恒定，JS 必须跟随，否则钉列错列）
+    const rendered = this.renderedColumns()
+    if (rendered !== null) return rendered
     const width = elementInlineSize(this)
     let current = base
     for (const name of BREAKPOINT_ORDER) {

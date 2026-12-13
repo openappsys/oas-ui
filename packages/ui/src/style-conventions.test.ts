@@ -354,6 +354,13 @@ describe('源码级守卫：:host 设 display 必须带 :host([hidden]) 兜底',
  * - 有 container-name 却无 @container、或有 @container 却无同名容器，都是静默失效的写法。
  * 同时锁定容器口径的落地清单：迁移后不得回退成视口媒体查询（视口口径只在页面骨架语义下正确）。
  */
+/**
+ * 视口宽度媒体查询的识别正则：`@media` 后允许任意修饰串（`screen and` / `only screen and` /
+ * `print and` …）再跟宽度条件。旧写法 `/@media \((min|max)-width:/` 要求左括号紧跟 `@media`，
+ * 会被 `@media screen and (min-width: …)` 绕过（守卫失效），故改为 `[^{]*` 吃掉前导修饰。
+ */
+const VIEWPORT_WIDTH_MEDIA_QUERY = /@media[^{]*\((min|max)-width:/
+
 describe('容器查询口径（组件内部适配）', () => {
   const PILOTS = [
     { file: 'form/transfer/oas-transfer.ts', name: 'oas-transfer' },
@@ -419,8 +426,28 @@ describe('容器查询口径（组件内部适配）', () => {
     const files = ['layout/masonry/oas-masonry.ts', 'commerce/category/oas-category.ts', 'form/matrix/oas-matrix.ts']
     for (const file of files) {
       const css = readFileSync(join(here, file), 'utf8')
-      expect(css, `${file} 的组件内部适配应全部按容器口径`).not.toMatch(/@media \((min|max)-width:/)
+      expect(css, `${file} 的组件内部适配应全部按容器口径`).not.toMatch(VIEWPORT_WIDTH_MEDIA_QUERY)
     }
+  })
+
+  it('守卫正则自测：带修饰串的 @media 宽度查询同样命中（`screen and (...)` 不能绕过）', () => {
+    const caught = [
+      '@media (min-width: 640px)',
+      '@media (max-width: 480px)',
+      '@media screen and (min-width: 640px)',
+      '@media only screen and (max-width: 480px)',
+      '@media print and (min-width: 40rem)',
+    ]
+    for (const sample of caught) expect(sample, sample).toMatch(VIEWPORT_WIDTH_MEDIA_QUERY)
+    // 非宽度条件与容器查询不误判（容器口径、用户偏好、forced-colors 都是合法写法）
+    const ignored = [
+      '@media (prefers-reduced-motion: reduce)',
+      '@media (forced-colors: active)',
+      '@media (prefers-color-scheme: dark)',
+      '@container oas-masonry (min-width: 640px)',
+      '@supports (display: grid)',
+    ]
+    for (const sample of ignored) expect(sample, sample).not.toMatch(VIEWPORT_WIDTH_MEDIA_QUERY)
   })
 
   it('容器型宿主必须有确定宽度（inline-size:100%）：防 flex / grid 父级里被尺寸包含压成 0 宽', () => {
