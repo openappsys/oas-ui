@@ -2,6 +2,7 @@ import type { ReactiveController } from '@oas-ui/core/oas-element'
 import type { OASTabPanel } from './oas-tab-panel.js'
 import type { TabsManagerCapability } from './oas-tabs.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * tabs manager 能力包（manager）：把「editable 双击重命名 + contextmenu 右键菜单 + sortable 拖拽排序」
@@ -139,6 +140,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
   private dragSource: string | null = null
   /** 右键菜单弹层（懒创建复用；随宿主存活） */
   private ctxMenuEl: HTMLElement | null = null
+  /** 右键菜单 portal 会话：菜单动态创建在 shadow 内——portal 到 body 级宿主规避捕获祖先；`portal="off"` 回退原位 */
+  private ctxPortalSession: OverlayPortalSession | null = null
   /** 右键菜单当前作用标签 value */
   private ctxMenuValue = ''
   /** 最近一次按下标签的指针类型：区分桌面右键（mouse）与触屏长按（touch/pen） */
@@ -167,6 +170,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
   hostDisconnected(): void {
     this.unbindTablist()
     if (this.ctxMenuEl) this.ctxMenuEl.hidden = true
+    this.ctxPortalSession?.destroy()
+    this.ctxPortalSession = null
   }
 
   private injectStyle(): void {
@@ -403,6 +408,15 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
       }
       root.appendChild(menu)
       this.ctxMenuEl = menu
+      // portal 到 body 级宿主（菜单样式依赖组件 STYLE——设施注入同份 STYLE 保作用域）
+      this.ctxPortalSession = mountOverlayPortal({
+        component: 'tabs-manager',
+        style: MANAGER_STYLE,
+        panel: menu,
+        owner: this.host,
+        zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000) + 1)',
+        inheritContext: true,
+      })
     }
     // locale 文案每次刷新（setLocale 切换自动更新）
     const btns = this.ctxMenuEl.querySelectorAll<HTMLElement>('.ctx-item')

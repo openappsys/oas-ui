@@ -18,6 +18,13 @@ function mount(attrs: Record<string, string> = {}): OASTabs {
   return el
 }
 
+/** ctx 菜单双位置解析：默认 portal 后菜单在 body 级宿主 shadow；off/关闭态在组件 shadow */
+function ctxMenuOf(el: OASTabs): HTMLElement | null {
+  const own = el.shadowRoot!.querySelector('.ctx-menu')
+  if (own) return own as HTMLElement
+  const host = document.querySelector('.oas-portal-tabs-manager')
+  return (host?.shadowRoot?.querySelector('.ctx-menu') as HTMLElement) ?? null
+}
 describe('OASTabs', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -53,7 +60,7 @@ describe('OASTabs', () => {
   it('context-menu：右键标签弹菜单（6 项：新建/关闭/关闭其他/关闭左侧所有/关闭右侧所有/关闭全部，新建与关闭族间有分隔线）；无属性不弹', () => {
     const el = mountMany(['a', 'b', 'c'], { 'context-menu': '' })
     rightClickTab(el, 'b')
-    const menu = el.shadowRoot!.querySelector('.ctx-menu') as HTMLElement
+    const menu = ctxMenuOf(el) as HTMLElement
     expect(menu.hidden).toBe(false)
     expect(menu.getAttribute('part')).toBe('context-menu')
     const items = [...menu.querySelectorAll<HTMLElement>('.ctx-item')]
@@ -76,7 +83,7 @@ describe('OASTabs', () => {
     ;(el.shadowRoot!.activeElement as HTMLElement | null)?.blur()
     const el2 = mountMany(['a', 'b'], {})
     rightClickTab(el2, 'b')
-    expect(el2.shadowRoot!.querySelector('.ctx-menu')).toBeNull()
+    expect(ctxMenuOf(el2)).toBeNull()
   })
 
   it('context-menu 关闭当前：仅对当前标签派发一次 oas-close', () => {
@@ -87,7 +94,7 @@ describe('OASTabs', () => {
     const items = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.ctx-item')]
     items[1]!.click() // 关闭
     expect(keys).toEqual(['b'])
-    expect(el.shadowRoot!.querySelector('.ctx-menu')!.hasAttribute('hidden')).toBe(true)
+    expect(ctxMenuOf(el)!.hasAttribute('hidden')).toBe(true)
   })
 
   it('context-menu 关闭其他/左侧所有/右侧所有/关闭全部：按目标集合逐个派发 oas-close', () => {
@@ -122,13 +129,13 @@ describe('OASTabs', () => {
     rightClickTab(el, 'b')
     ;[...el.shadowRoot!.querySelectorAll<HTMLElement>('.ctx-item')][0]!.click()
     expect(adds).toEqual([{ label: '新标签' }])
-    expect(el.shadowRoot!.querySelector('.ctx-menu')!.hasAttribute('hidden')).toBe(true)
+    expect(ctxMenuOf(el)!.hasAttribute('hidden')).toBe(true)
   })
 
   it('context-menu 键盘 roving：ArrowDown/ArrowUp/Home/End 在菜单项间移动焦点，循环回绕', () => {
     const el = mountMany(['a', 'b'], { 'context-menu': '' })
     rightClickTab(el, 'b')
-    const menu = el.shadowRoot!.querySelector('.ctx-menu')!
+    const menu = ctxMenuOf(el)!
     const items = [...menu.querySelectorAll<HTMLElement>('.ctx-item')]
     const active = (): string => el.shadowRoot!.activeElement?.textContent ?? ''
     expect(active()).toBe('新建') // 打开即聚焦首项
@@ -149,7 +156,7 @@ describe('OASTabs', () => {
   it('context-menu 外部点击/Escape 关闭弹层', () => {
     const el = mountMany(['a', 'b'], { 'context-menu': '' })
     rightClickTab(el, 'b')
-    const menu = el.shadowRoot!.querySelector('.ctx-menu') as HTMLElement
+    const menu = ctxMenuOf(el) as HTMLElement
     expect(menu.hidden).toBe(false)
     document.body.click()
     expect(menu.hasAttribute('hidden')).toBe(true)
@@ -165,7 +172,7 @@ describe('OASTabs', () => {
     // 触屏长按：pointerdown(touch) → contextmenu（手指未抬起）
     tab.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerType: 'touch' }))
     tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, clientX: 200, clientY: 100 }))
-    const menu = el.shadowRoot!.querySelector('.ctx-menu') as HTMLElement
+    const menu = ctxMenuOf(el) as HTMLElement
     expect(menu.hidden, '长按弹出菜单').toBe(false)
     // 同一次手势抬手：pointerup 落在标签上（composed 到 document），不得当成外点
     tab.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerType: 'touch' }))
@@ -196,14 +203,14 @@ describe('OASTabs', () => {
     const tab = el.shadowRoot!.querySelector<HTMLElement>('[role="tab"][data-value="a"]')!
     const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 })
     tab.dispatchEvent(ev)
-    expect(el.shadowRoot!.querySelector('.ctx-menu'), 'preventDefault 后内建菜单不应打开').toBeNull()
+    expect(ctxMenuOf(el), 'preventDefault 后内建菜单不应打开').toBeNull()
     expect(ev.defaultPrevented, '原生默认行为（浏览器菜单）也应被抑止').toBe(true)
   })
 
   it('不 preventDefault：内建菜单照常打开（既有契约零回归）', () => {
     const el = mountMany(['a', 'b'], { 'context-menu': '' })
     rightClickTab(el, 'a')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.ctx-menu')!.hidden).toBe(false)
+    expect(ctxMenuOf(el)!.hidden).toBe(false)
   })
 
   it('空白处右键（nav 背景，非任何标签）不派发事件', () => {
