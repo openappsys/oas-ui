@@ -16,9 +16,9 @@ function mount(attrs: Record<string, string> = {}): OASSelect {
   const el = new OASSelect()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.options) el.setAttribute('options', OPTIONS)
-  // happy-dom 21.0.4 环境缺陷：焦点进入第二个 shadow 树后 activeElement 全线读 null
-  // （真实浏览器无此问题，portal 焦点流由真浏览器 e2e 覆盖）——遗留套件统一走
-  // portal="off" 原位路径（焦点流处理器与 DOM 位置无关）；默认 portal 行为单独 describe。
+  // 遗留套件统一 portal="off"：① happy-dom 21.0.4 跨 shadow 焦点 activeElement 读 null
+  // （真浏览器由 select-portal e2e 覆盖）；② 这批断言按原位路径写（chips/live 区在组件
+  // shadow）。默认 portal 路径由 portal 默认行为 describe + e2e 覆盖。
   if (!attrs.portal) el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
@@ -3330,7 +3330,7 @@ describe('OASSelect portal 默认行为', () => {
     triggerBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
     expect(live!.textContent, '原位态不写播报（activedescendant 同 shadow 可解析）').toBe('')
-    expect(triggerBtn.getAttribute('aria-activedescendant'), 'activedescendant 指向活动项').toBeTruthy()
+    expect(triggerBtn.getAttribute('aria-activedescendant'), 'activedescendant 指向活动项').toBe('opt-1')
   })
 
   // 移动形态（matchMedia 粗指针）不 portal：面板静态内嵌 bottom-sheet——

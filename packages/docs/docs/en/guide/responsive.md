@@ -63,11 +63,11 @@ Container queries inside components follow these rules (a naming-pair guard live
 
 > Do not convert page skeletons to container queries: grid and sidebar switch on the whole page's available width, where media queries are direct and avoid confusing container semantics when skeletons nest.
 
-## Overlays and embedding: portal (experimental opt-in)
+## Overlays and embedding: portal by default
 
 Anchored / fullscreen overlays rendered in-place with `position: fixed` get their containing block captured by transform / filter / backdrop-filter / contain ancestors (audit measurements: +17~670px offsets, fullscreen masks collapsing to the ancestor box) — our own modal ships backdrop-filter, so **a form nested in a glass container triggers it**; this is not a rare edge.
 
-**Current status (experimental)**: `oas-select` supports explicit `portal="on"` (the open panel portals to a body-level host and is restored on close; CSS variables/theme are forwarded from host computed values). **The default stays in-place** — three portal-side side effects are not fully resolved yet (host state-attribute mirroring, direction/font inheritance context, cross-shadow `aria-activedescendant`); the default path will not flip until they are. Other overlay components will be onboarded batch by batch.
+**Current status**: the `oas-select` panel portals by default (moved into a body-level host on open, restored on close; CSS variables/theme/host state are forwarded by the facility); `portal="off"` keeps it in-place. Other overlay components are being onboarded batch by batch (popover-family may keep using `append-to`).
 
 Three conventions:
 

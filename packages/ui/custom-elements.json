@@ -7883,7 +7883,7 @@
               "type": {
                 "text": "string"
               },
-              "default": "off"
+              "default": "on"
             },
             {
               "name": "max-tag-count",

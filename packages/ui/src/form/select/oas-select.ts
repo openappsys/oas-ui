@@ -1307,7 +1307,7 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * portal 开关（**实验性 opt-in，默认关闭**）：`portal="on"`（大小写不敏感）启用——打开时
+   * portal 开关（**默认开启**）：`portal="off"`（大小写不敏感）回退原位——打开时
    * 面板 portal 到 body 级宿主，规避 transform / filter / backdrop-filter / contain 祖先的
    * fixed 包含块捕获。缺省（含空/非法值）原位（与旧版行为一致）。
    *
@@ -1317,7 +1317,7 @@ export class OASSelect extends OASFormElement {
    * 默认保持原位（见 demands T9 成熟清单）；现在启用 portal 的宿主接受这些已知边界。
    */
   private portalOn(): boolean {
-    return this.getAttr('portal', 'off').trim().toLowerCase() === 'on'
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
   }
 
   /**

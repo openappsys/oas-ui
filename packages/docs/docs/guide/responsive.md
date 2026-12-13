@@ -63,11 +63,11 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 
 > 页面骨架不要跟着改成容器查询：栅格 / 侧栏的切换条件是整页可用宽度，用媒体查询更直接，也避免「骨架套骨架」时容器语义混乱。
 
-## 浮层与嵌入：portal（实验性 opt-in）
+## 浮层与嵌入：默认 portal
 
 下拉、弹层这类「锚定/全屏」浮层，原位 `position: fixed` 会被 transform / filter / backdrop-filter / contain 祖先捕获包含块（审计实测：偏移 +17~+670px、全屏遮罩退化成祖先盒）——本库 modal 自带 backdrop-filter，**玻璃容器里嵌表单即可触发**，不是罕见边角。
 
-**当前状态（实验性）**：`oas-select` 已支持 `portal="on"` 显式启用（打开时面板 portal 到 body 级宿主、关闭还原原位；CSS 变量/主题由设施按宿主 computed 解析值转发）。**缺省保持原位不变**——portal 侧三类副作用尚未完全消解（宿主状态属性镜像、direction/font 继承上下文、`aria-activedescendant` 跨 shadow 读屏），收口前不对默认路径翻新；其余浮层组件将逐批接入。
+**当前状态**：`oas-select` 面板默认 portal（打开时移入 body 级宿主、关闭还原原位；CSS 变量/主题/宿主状态由设施转发）；`portal="off"` 回退原位。其余浮层组件逐批接入（popover 系可继续用 `append-to`）。
 
 三个约定：
 
