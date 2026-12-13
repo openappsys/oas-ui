@@ -1242,7 +1242,7 @@ const BUDGETS = [
     get: () => componentMeasures.commerceSku.gzipBytes,
     limit: 32 * 1024,
     basis:
-      '首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB',
+      '首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB；2026-12-13 手势参数层批后实测 30.4 KB（预警线 28.8 已越过）——sku 弹层的移动形态同样走 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随承载链进入本链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 32 KB 档内）',
   },
   {
     name: '@oas-ui/ui/commerce/address 链 gzip',
@@ -1414,7 +1414,7 @@ const BUDGETS = [
     get: () => componentMeasures.select.gzipBytes,
     limit: 53 * 1024,
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 46.0 KB / 30 文件（form 族最重组件链——列表浮层承载 bottom-sheet + 虚拟滚动 virtual-list + 浮层定位 floating + choice/measure-text/outside-dismiss 等共享件；复用决策基线：2026-11-25 复用权衡框架 review——select 链从未计量是估算错 3 倍的根因，共享内核下沉决策以宿主链真实体积为输入），上浮 ~15% 取整定档 53 KB；2026-11-26 chevron 同源批（内联 path 迁 icons 包 chevronDownPath）后链 +1 文件（icons/icons/chevron-down），实测 46.2 KB / 31 文件，仍在 53 KB 档内（--update-baseline 刷新）',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 46.0 KB / 30 文件（form 族最重组件链——列表浮层承载 bottom-sheet + 虚拟滚动 virtual-list + 浮层定位 floating + choice/measure-text/outside-dismiss 等共享件；复用决策基线：2026-11-25 复用权衡框架 review——select 链从未计量是估算错 3 倍的根因，共享内核下沉决策以宿主链真实体积为输入），上浮 ~15% 取整定档 53 KB；2026-11-26 chevron 同源批（内联 path 迁 icons 包 chevronDownPath）后链 +1 文件（icons/icons/chevron-down），实测 46.2 KB / 31 文件，仍在 53 KB 档内（--update-baseline 刷新）；2026-12-13 手势参数层批后实测 50.8 KB（前测 46.2，限额 53 KB，预警线 47.7 已越过）——bottom-sheet（shared/gesture 速度采样与落定判定 + detents 档位实现 + 16 语言档位播报文案）随 select 移动形态的列表浮层承载进链，属真实交互能力增量而非重复代码；按既有节奏仅归因、限额不变（实测仍在档内，余量约 2.3 KB）',
   },
   {
     name: '@oas-ui/ui/form/input 链 gzip',
@@ -1441,7 +1441,7 @@ const BUDGETS = [
     get: () => componentMeasures.bottomSheet.gzipBytes,
     limit: 21 * 1024,
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB；2026-12-13 手势参数层批：接入 shared/gesture（速度关断 / 档位判定）并新增 detents 档位读屏文案（入口注册 feedbackMessages 切片，链文件 7 → 31），实测 gzip 18.1 KB / 31 文件，上浮 ~15% 重定档 21 KB',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB；2026-12-13 手势参数层批：接入 shared/gesture（速度关断 / 档位判定）并新增 detents 档位读屏文案（入口注册 feedbackMessages 切片，链文件 7 → 11），实测 gzip 18.1 KB / 11 文件，上浮 ~15% 重定档 21 KB',
   },
   // —— CDN 族包逐档预算（2026-11-25 复用基建配套批首建，实测 ×1.15 取整定档） ——
   // 背景（2026-11-25 复用权衡 review）：跨族边对族包膨胀无门禁——推演 commerce 族包
@@ -1491,7 +1491,7 @@ const BUDGETS = [
     get: () => safeFamilyGzip(familyBundles, 'feedback'),
     limit: 97 * 1024,
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-13 手势参数层批后实测 87.6 KB（预警线 87.3 已越过）——feedback 组注册含 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随族包进链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 97 KB 档内）',
   },
   {
     name: 'CDN 族包 dist/cdn/form.js gzip',

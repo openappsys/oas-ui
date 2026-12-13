@@ -110,7 +110,7 @@ The shared parameters of mobile gestures live in one module, `shared/gesture`: d
 
 | Primitive | Semantics | Used by |
 | --- | --- | --- |
-| Pointer session | Seals the down → move → up/cancel lifecycle, filters multi-touch by `pointerId`; pointer-capture failures and duplicate releases are silent | swipe-cell / pull-refresh / bottom-sheet |
+| Pointer session | Seals the down → move → up/cancel lifecycle, filters multi-touch by `pointerId`; pointer-capture failures and duplicate releases are silent (bottom-sheet drags through document-level listeners and needs no pointer capture, the other two use it) | swipe-cell / pull-refresh / bottom-sheet |
 | Direction lock | `pending` → `x` / `y` (8px threshold, a 45° diagonal goes to the vertical axis and native scroll), locked after the first decision | swipe-cell |
 | Velocity sampler | Windowed velocity over the last N samples, `v = (last − first) / dt`; `dt` below 8ms (synthetic events arriving in the same tick) falls back to 0 | swipe-cell / bottom-sheet |
 | Settle decision | A qualifying flick (0.5px/ms by default) snaps by velocity direction, otherwise the distance threshold decides | swipe-cell / bottom-sheet |

@@ -110,7 +110,7 @@ isHapticsEnabled() // false
 
 | 原语 | 语义 | 已接入 |
 | --- | --- | --- |
-| 指针会话 | down → move → up/cancel 生命周期封账，按 `pointerId` 过滤多指；指针捕获失败/重复释放静默 | swipe-cell / pull-refresh / bottom-sheet |
+| 指针会话 | down → move → up/cancel 生命周期封账，按 `pointerId` 过滤多指；指针捕获失败/重复释放静默（bottom-sheet 拖拽走文档级监听，不需要指针捕获，其余两者用捕获） | swipe-cell / pull-refresh / bottom-sheet |
 | 方向锁 | `pending` → `x` / `y`（门槛 8px，斜向 45° 判给纵向交还原生滚动），锁定后不可改判 | swipe-cell |
 | 速度采样器 | 末 N 个采样点的窗口化速度 `v = (末点 − 首点) / dt`；`dt` 低于 8ms（合成事件同刻连发）一律回退 0 | swipe-cell / bottom-sheet |
 | 落定判定 | flick 达标（默认 0.5px/ms）按速度方向吸附，否则按位移阈值 | swipe-cell / bottom-sheet |
