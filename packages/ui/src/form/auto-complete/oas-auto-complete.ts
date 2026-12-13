@@ -2,6 +2,7 @@ import { OASFormElement } from '@oas-ui/core/form-element'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 // 注册 oas-virtual-list（OASVirtualList 仅作类型用，需裸 import 保住注册副作用）
 import '../../data/virtual-list/index.js'
@@ -326,6 +327,8 @@ export class OASAutoComplete extends OASFormElement {
       // 能力缺口 ：选项虚拟滚动（对齐 select 契约；virtual + item-height 定高）
       'virtual',
       'item-height',
+      // 建议面板挂载：portal（缺省 on，off 回退原位）
+      'portal',
     ]
   }
 
@@ -353,6 +356,8 @@ export class OASAutoComplete extends OASFormElement {
 
   private input: HTMLInputElement | null = null
   private dropdown: HTMLElement | null = null
+  /** portal 会话：默认开启——建议面板移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private listbox: HTMLElement | null = null
   private vlist: OASVirtualList | null = null
   private clearBtn: HTMLButtonElement | null = null
@@ -712,7 +717,9 @@ export class OASAutoComplete extends OASFormElement {
   }
 
   private announceActiveInVirtual(): boolean {
-    if (!this.virtualListActive()) return false
+    // portal 态面板与输入框异树——activedescendant IDREF 跨 shadow 断链，任何形态都改走
+    // live region 播报（原位态维持旧行为：仅虚拟模式需要）
+    if (!this.virtualListActive() && !this.portalSession) return false
     const list = this.filtered()
     const option = list[this.activeIndex]
     if (!option) return false
@@ -808,16 +815,67 @@ export class OASAutoComplete extends OASFormElement {
   // ---- 下拉渲染 ----
 
   /** header/footer 插槽可见性：light DOM 提供 [slot=...] 内容时显示（每次展开时同步） */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（面板开 → dropdown 移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.openState && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    const moved = this.dropdown
+    if (!moved) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    const session = mountOverlayPortal({
+      component: 'auto-complete',
+      style: STYLE,
+      panel: moved,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['dir'],
+      // 命名 slot 桥接：面板 header/footer/empty 走宿主 light 命名子节点，面板搬移后
+      // slot 投影断裂——不桥接则头尾/空态自定义内容黑洞（输入框本体不走 slot，不受影响）
+      slotSelector: ':scope > [slot]',
+      inheritContext: true,
+    })
+    if (!session) return
+    this.portalSession = session
+  }
+
+  /** 面板内后代查询（双位置）：面板原位在组件 shadow，portal 态在宿主 shadow */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   private syncPanelSlots(): void {
-    const header = this.shadow.querySelector<HTMLElement>('.panel-header')
-    const footer = this.shadow.querySelector<HTMLElement>('.panel-footer')
-    if (header) header.hidden = !this.querySelector('[slot="header"]')
-    if (footer) footer.hidden = !this.querySelector('[slot="footer"]')
+    const header = this.panelQuery<HTMLElement>('.panel-header')
+    const footer = this.panelQuery<HTMLElement>('.panel-footer')
+    // 命名子节点双位置：portal 态已被桥接进宿主 light DOM，宿主元素上查不到
+    const hasHeader = this.querySelector('[slot="header"]') ?? this.portalSession?.host.querySelector('[slot="header"]')
+    const hasFooter = this.querySelector('[slot="footer"]') ?? this.portalSession?.host.querySelector('[slot="footer"]')
+    if (header) header.hidden = !hasHeader
+    if (footer) footer.hidden = !hasFooter
   }
 
   private renderDropdown(open: boolean): void {
     if (!this.dropdown || !this.input || !this.listbox) return
     this.openState = open
+    // 会话同步先行：open → 面板落位 portal 宿主（后续定位/播报都按落位后坐标）；close → 拆会话还原
+    this.syncPortalSession()
     if (!open) {
       this.dropdown.classList.remove('open')
       this.input.setAttribute('aria-expanded', 'false')
@@ -861,7 +919,10 @@ export class OASAutoComplete extends OASFormElement {
       const def = document.createElement('span')
       def.className = 'empty-default'
       def.textContent = this.t('autoComplete.noMatch')
-      if (this.querySelector('[slot="empty"]')) def.hidden = true
+      // 命名子节点双位置：portal 态 [slot=empty] 已被桥接进宿主 light DOM
+      const emptyCustom =
+        this.querySelector('[slot="empty"]') ?? this.portalSession?.host.querySelector('[slot="empty"]')
+      if (emptyCustom) def.hidden = true
       empty.append(slot, def)
       this.listbox.appendChild(empty)
       this.finishOpen()
@@ -1009,7 +1070,9 @@ export class OASAutoComplete extends OASFormElement {
       row.classList.toggle('active', Number(row.getAttribute('data-index')) === this.activeIndex)
     }
     const n = this.filtered().length
-    if (this.openState && n > 0 && this.activeIndex < n) {
+    if (this.openState && n > 0 && this.activeIndex < n && !this.portalSession) {
+      // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT
+      // 解析（悬空引用）——活动项播报走 live region（announceActiveInVirtual 门槛已放宽）
       this.input?.setAttribute('aria-activedescendant', `opt-${this.activeIndex}`)
     } else {
       this.input?.removeAttribute('aria-activedescendant')
@@ -1046,7 +1109,13 @@ export class OASAutoComplete extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    // portal 态面板事件 retarget 到宿主——面板内点击也算「组件内」，不收
+    const portalHost = this.portalSession?.host
+    if (
+      !path.includes(this) &&
+      !path.some((n) => n instanceof Node && this.shadow.contains(n)) &&
+      !(portalHost && path.some((n) => n instanceof Node && portalHost.contains(n)))
+    ) {
       this.renderDropdown(false)
     }
   }
@@ -1065,8 +1134,12 @@ export class OASAutoComplete extends OASFormElement {
     // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
-    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
-    if (e.composedPath().includes(this)) return
+    // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法；portal 态面板在宿主内，
+    // 宿主路径也算「组件内」
+    const path = e.composedPath()
+    if (path.includes(this)) return
+    const portalHost = this.portalSession?.host
+    if (portalHost && path.some((n) => n instanceof Node && portalHost.contains(n))) return
     this.renderDropdown(false)
   }
 

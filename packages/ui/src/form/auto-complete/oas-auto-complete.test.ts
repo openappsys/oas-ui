@@ -17,6 +17,8 @@ function mount(attrs: Record<string, string> = {}): OASAutoComplete {
   const el = new OASAutoComplete()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.options) el.setAttribute('options', OPTIONS)
+  // 遗留单测原位路径（portal 流由真浏览器 e2e 覆盖；happy-dom 跨 shadow 焦点缺陷）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
