@@ -3,6 +3,7 @@ import { OASCurtain } from './index.js'
 
 function mount(attrs: Record<string, string> = {}, content = '幕帘内容'): OASCurtain {
   const el = new OASCurtain()
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (content) el.textContent = content
   document.body.appendChild(el)
@@ -185,6 +186,7 @@ describe('OASCurtain 无障碍与内容', () => {
   it('Tab 循环包含插槽内容：末尾前进回关闭按钮、首端倒退到末尾', () => {
     window.localStorage.setItem('curtain-slot', '1')
     const el = new OASCurtain()
+    el.setAttribute('portal', 'off')
     el.setAttribute('storage-key', 'curtain-slot')
     const link = document.createElement('a')
     link.href = '#ok'
@@ -211,6 +213,7 @@ describe('OASCurtain 无障碍与内容', () => {
   it('插槽内的可聚焦元素参与 Tab 域（数量与顺序自检）', () => {
     window.localStorage.setItem('curtain-slot2', '1')
     const el = new OASCurtain()
+    el.setAttribute('portal', 'off')
     el.setAttribute('storage-key', 'curtain-slot2')
     const link = document.createElement('a')
     link.href = '#more'

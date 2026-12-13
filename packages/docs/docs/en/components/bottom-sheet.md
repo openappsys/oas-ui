@@ -130,7 +130,7 @@ onMounted(async () => {
 | `max-height` | Panel max height, default 85vh; overflowing content scrolls inside the panel | `string` | — |
 | `open` | Controlled open state (single source of truth). Shows the bottom panel and backdrop when open; gestures (drag handle / backdrop click / Esc) only emit oas-close requests — the host removes open to actually close (the component never mutates the controlled value) | `boolean` | — |
 | `passive` | Passive passthrough mode — hides backdrop and drag handle, disables overlay positioning and gestures; renders a static structure placeholder only (for overlay components PC-form reuse; SSR/client structure strictly identical) | `boolean` | — |
-| `portal` | — | `string` | `on` |
+| `portal` | Bottom sheet mounting: default `on` — the sheet moves to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. Passive mode skips portal. CSS variables and theme are forwarded | `string` | `on` |
 
 #### Events
 

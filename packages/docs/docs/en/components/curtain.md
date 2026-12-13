@@ -104,8 +104,9 @@ onMounted(() => {
 | `auto` | Auto-open switch: absent = auto-detect; `"false"` disables auto-open (manual control in docs/embeds) | `string` | — |
 | `heading` | Heading; empty by default — use the default slot for custom content | `string` | — |
 | `mask-closable` | Boolean; when present, clicking the mask outside the panel closes it (by default only the close button / Esc) | — | — |
-| `open` | Controlled visibility (present = open; controlled overrides auto-detection) | — | — |
+| `open` | Controlled visibility (present = open; controlled overrides auto-detection) | `boolean` | — |
 | `persist` | Value boolean: absent/any non-`"false"` = remember dismissal; `"false"` = no local memory, opens every time | `string` | — |
+| `portal` | Curtain mounting: default `on` — the curtain portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `storage-key` | Local memory key (default `oas-curtain`); instances share the dismissed state per key | `string` | — |
 
 #### Methods

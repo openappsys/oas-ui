@@ -104,8 +104,9 @@ onMounted(() => {
 | `auto` | 自动弹出开关：缺省自动判定；`"false"` 关闭自动弹出（文档/嵌入手动控制） | `string` | — |
 | `heading` | 标题；缺省为空，使用默认插槽承载自定义内容 | `string` | — |
 | `mask-closable` | 布尔，存在时点击内容区外的遮罩可关闭（默认只能关闭按钮 / Esc） | — | — |
-| `open` | 受控显隐（在场=展开；受控优先于自动判定） | — | — |
+| `open` | 受控显隐（在场=展开；受控优先于自动判定） | `boolean` | — |
 | `persist` | 值布尔：缺省/任意非 `"false"` = 记住关闭；`"false"` = 不写本地记忆、每次进入都弹 | `string` | — |
+| `portal` | 帷幕挂载：默认 `on`——打开时帷幕 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `storage-key` | 本地记忆键（默认 `oas-curtain`）；同一 key 多实例共享已关闭状态 | `string` | — |
 
 #### 方法

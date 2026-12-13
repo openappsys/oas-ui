@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * oas-curtain —— 幕帘（进入后一次性全屏浮层）。
@@ -124,10 +125,12 @@ const FOCUSABLE_RE =
 
 export class OASCurtain extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'storage-key', 'persist', 'auto', 'heading', 'mask-closable']
+    return ['open', 'portal', 'storage-key', 'persist', 'auto', 'heading', 'mask-closable']
   }
 
   private curtainEl: HTMLElement | null = null
+  /** portal 会话：默认开启——帷幕移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   private panelEl: HTMLElement | null = null
   private headingEl: HTMLElement | null = null
   private closeEl: HTMLButtonElement | null = null
@@ -281,6 +284,46 @@ export class OASCurtain extends OASElement {
     }
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（open → 帷幕移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.curtainEl) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.curtainEl)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'curtain',
+      style: STYLE,
+      panel: this.curtainEl,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 2)',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代查询（双位置） */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
   protected override update(): void {
     this.evaluateAutoOpen()
 
@@ -302,6 +345,7 @@ export class OASCurtain extends OASElement {
       this.returnFocus = null
       if (target && target.isConnected) target.focus()
     }
+    this.syncPortalSession()
     this.wasOpen = open
   }
 }
