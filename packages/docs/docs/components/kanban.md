@@ -198,6 +198,7 @@ Ctrl/Cmd+点击逐枚切换选中，Shift+点击做范围选（锚点卡到被�
 | `collapsible` | 列折叠（布尔属性，默认关——默认外观零变化）：开启后普通模式列头出现折叠按钮，点击把列折叠为窄条（纵向列名 + 卡片数），点击窄条展开；折叠状态在数据变化时保留；折叠列不接受拖入；泳道模式下不提供列折叠（带矩阵无窄条形态） | `boolean` | — |
 | `columns` | 列定义（JSON 数组 [{ key, title, limit?, summary? }]；property 同名数组通道同效，setter 反射回 attribute）。limit 为 WIP 限制：列卡片数超限时列头计数转 warning 色 + data-over-limit 标记（提示语义非阻断，拖入照常落定），缺省/0/负数 = 不限制；列可带可选 `color`：仅作列头顶部 3px 强调条（不改变列宽/布局）；列可带可选 `summary`（数值）：列底渲染合计行（label 走 i18n kanban.total），缺席/非有限数值不渲染，数值随宿主数据更新重新渲染 | `KanbanColumn[] \| string` | `[]` |
 | `empty-column-text` | 空列/空泳道单元格占位文案覆盖（默认走 i18n kanban.emptyColumn，随 locale 翻译） | `string` | — |
+| `portal` | 移动菜单挂载：默认 on——打开时菜单 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写，不受列体 overflow 裁剪语义影响）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `swimlane-by` | 泳道字段 key：按该字段值把看板横向分带（带头 = 折叠箭头 + 字段值 + 计数，默认全展开，折叠状态在数据变化时保留）；字段值缺失/空归「（空）」带；跨带拖拽 = 改泳道字段值；不带属性 = 普通列结构 | `string` | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）
