@@ -5684,10 +5684,12 @@ test('table 过滤面板触屏：面板内 tap 不关，外部非交互区 tap�
     })
     await page.waitForFunction(() => customElements.get('oas-table') != null, null, { timeout: 15000 })
     await page.evaluate(() => {
-      const el = document.createElement('oas-table') as HTMLElement
+      const el = document.createElement('oas-table')
       el.id = 'qa-touch-filter'
       el.setAttribute('columns', JSON.stringify([{ key: 'name', title: '名称', filterable: true }]))
       el.setAttribute('row-key', 'id')
+      // 显式原位：本用例自建 context，beforeEach 的 observer patch 够不到这里（面板须驻留 shadow 供查询）
+      el.setAttribute('portal', 'off')
       el.setAttribute(
         'data',
         JSON.stringify([
@@ -6142,9 +6144,14 @@ test('table auto-height：测量回填行撑高 + 滚动几何收敛 + console �
       { timeout: 15_000 },
     )
     .toBe(true)
-  // 滚动总高收敛：> 60×40=2400（长行贡献真高）——滚动条长度反映前缀和
-  const scrollH = await t.evaluate((el) => el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight)
-  expect(scrollH).toBeGreaterThan(2400)
+  // 滚动总高收敛：> 60×40=2400（长行贡献真高）——滚动条长度反映前缀和。
+  // 前缀和落定是异步的（行高测量回填后下一拍才汇总），行高轮询放行时读一次会拿到旧总高——
+  // 改为同一语义的条件轮询（与上方行高双条件轮询同口径）
+  await expect
+    .poll(async () => t.evaluate((el) => el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(2400)
   // 滚动到中部再回顶：data-row-index 连续、不错位
   await t.evaluate((el) => {
     const wrap = el.shadowRoot!.querySelector('.table-scroll')!

@@ -1008,6 +1008,10 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     const el = document.createElement(tag) as HTMLElement
     el.className = 'cell-editor cell-editor-component cell-editor-overlay'
     el.setAttribute('part', 'cell-editor')
+    // 单元格微编辑器显式原位（portal="off"）：① 失焦抑制链以「面板在编辑器 shadow 内」为前提
+    // （面板内交互 retarget 链断裂会被误判为离开编辑器→未选完即提交）；② 消费方/测试经
+    // editor.shadowRoot 读选项列表的契约保持。捕获祖先场景的免疫由后续 portal 感知专项处理。
+    el.setAttribute('portal', 'off')
     const multi = tag === MULTI_SELECT_EDITOR_TAG && col.type === 'multi-select'
     if (tag === MULTI_SELECT_EDITOR_TAG) {
       // 选项同步：editOptions 优先，回落列 options（与展示侧同一份选项语义）；
