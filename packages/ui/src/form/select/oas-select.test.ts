@@ -3279,6 +3279,35 @@ describe('OASSelect portal 默认行为', () => {
     return document.querySelector<HTMLElement>('.oas-portal-select')
   }
 
+  it('开态移除元素：无孤儿 portal 宿主（断连回收回归）', () => {
+    const el = mount({ portal: 'on' })
+    open(el)
+    expect(portalHost(), '前置：open 态宿主在场').toBeInstanceOf(HTMLElement)
+    // open 态直接移除元素（路由切换 / v-if 场景）——曾：孤儿面板永久驻留页面
+    el.remove()
+    expect(portalHost(), 'open 态移除后宿主已回收').toBeNull()
+  })
+
+  it('重连 → 再断连：外点/Tab 监听净泄漏为零（onReconnect 重挂无登记位的回收回归）', () => {
+    const el = mount({ portal: 'on' })
+    const removed: string[] = []
+    const spy = vi.spyOn(document, 'removeEventListener').mockImplementation(((
+      t: string,
+      l: EventListenerOrEventListenerObject,
+      c?: boolean,
+    ) => {
+      removed.push(t)
+    }) as typeof document.removeEventListener)
+    open(el)
+    el.remove() // 第一次断连：基类 cleanup 摘首批 + 新 disconnectedCallback 幂等摘除
+    document.body.appendChild(el) // 重连：onReconnect 重挂外点/Tab
+    el.remove() // 第二次断连：曾净泄漏（重挂无登记位）
+    spy.mockRestore()
+    expect(removed.filter((t) => t === 'click').length, '外点 click 监听两次断连均有摘除').toBeGreaterThanOrEqual(2)
+    expect(removed.filter((t) => t === 'keydown').length, 'Tab 兜底 keydown 两次断连均有摘除').toBeGreaterThanOrEqual(2)
+    expect(portalHost(), '无孤儿 portal 宿主').toBeNull()
+  })
+
   it('打开 → 下拉移入 body 级 portal 宿主（脱离组件 shadow），关闭 → 原位还原回 bottom-sheet light DOM', () => {
     const el = mount({ portal: 'on' }) // 默认 portal=on
     open(el)

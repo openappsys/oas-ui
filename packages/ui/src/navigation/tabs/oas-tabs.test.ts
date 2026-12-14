@@ -2368,3 +2368,23 @@ describe('tabs 宿主 aria-label 转发', () => {
     expect(tablist.getAttribute('aria-label')).toBe('设置页标签')
   })
 })
+
+describe('OASTabs 断连回收（portal 程序回归）', () => {
+  it('重连 → 再断连：外点监听同引用摘除（onReconnect 重挂无登记位的净泄漏回归）', () => {
+    const removed: Array<[string, unknown]> = []
+    const spy = vi.spyOn(document, 'removeEventListener').mockImplementation(((
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+    ) => {
+      removed.push([type, listener])
+    }) as typeof document.removeEventListener)
+    const el = mount()
+    el.remove() // 第一次断连：disconnectedCallback → removeOutsideDismiss(handleMoreDocClick)
+    const firstWave = removed.length
+    expect(firstWave, '断连应有外点监听摘除').toBeGreaterThan(0)
+    document.body.appendChild(el) // 重连：onReconnect → addOutsideDismiss 重挂（曾无登记位）
+    el.remove() // 第二次断连（曾净泄漏 1 条 document click 监听）
+    expect(removed.length, '重连后再断连仍有同引用摘除（净泄漏回归）').toBeGreaterThan(firstWave)
+    spy.mockRestore()
+  })
+})

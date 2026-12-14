@@ -258,7 +258,7 @@ export class OASContextMenu extends OASElement {
         if (this.closeOnScrollOn()) window.addEventListener('scroll', this.handleScroll, true)
         this.armEscapeLayer()
         // 会话同步先行：面板落位 portal 宿主后再聚焦（先聚焦后搬移会跨 shadow 丢焦点到 body，
-        // 方向键导航/Enter 选中/typeahead 全部失效）；末尾的 sync 为幂等复用分支（forwardVars）
+        // 方向键导航、Enter 选中、typeahead 全部失效）；末尾的 sync 为幂等复用分支（forwardVars）
         this.syncPortalSession()
         this.focusMenu()
       }
