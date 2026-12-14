@@ -1,5 +1,51 @@
 import { test, expect } from '@playwright/test'
 
+// 交互/协议验真套件：浮层组件 portal 缺省开启后面板搬进 body 级宿主，组件内 shadow 作用域
+// 的 locator（如 oas-popconfirm [part="popover"]）会落空。本套件验证的是交互语义与 onoas
+// 协议（与挂载位置无关），统一 patch portal=off 维持原位路径；portal 流由 portal-regression
+// 与各组件 portal 专属回归覆盖（对齐遗留流程套件先例）。动态创建实例同纳入。
+const PORTAL_TAGS = [
+  'oas-select',
+  'oas-dropdown',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-cascader',
+  'oas-combobox',
+  'oas-auto-complete',
+  'oas-mentions',
+  'oas-popconfirm',
+  'oas-context-menu',
+  'oas-bottom-sheet',
+  'oas-curtain',
+  'oas-share-sheet',
+  'oas-page-loading',
+  'oas-backdrop',
+  'oas-coupon',
+  'oas-filter',
+  'oas-avatar-group',
+  'oas-chart',
+  'oas-kanban',
+  'oas-table',
+]
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((tags) => {
+    const patch = (root: ParentNode) => {
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && tags.includes(n.localName)) n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  }, PORTAL_TAGS)
+})
+
 // 交互验真（最新构建下运行）：
 // 1. modal：✕ / Esc / 遮罩关闭
 // 2. drawer：✕ / Esc / 遮罩关闭

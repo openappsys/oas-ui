@@ -143,11 +143,41 @@ const EXEMPT_EVENTS = new Set([
 // key = demo 页组件名，value = 豁免的属性名
 const EXEMPT_ATTRS: Record<string, string[]> = {
   collapse: ['open'], // oas-collapse-item 的 open 由容器按展开集合写回（API 表已注明「由容器托管」）
+  // portal：内部挂载开关（浮层默认 portal 程序的接线属性，非视觉/交互属性）——
+  // 静态 demo 不演示该属性（默认 on 即生效），机制由 portal-regression 与各组件 portal
+  // 专属回归在真实浏览器覆盖；豁免理由与「由容器托管」同型：属性由机制托管而非 demo 驱动
+  select: ['portal'],
+  dropdown: ['portal'],
+  'date-picker': ['portal'],
+  'time-picker': ['portal'],
+  'tree-select': ['portal'],
+  cascader: ['portal'],
+  combobox: ['portal'],
+  'auto-complete': ['portal'],
+  mentions: ['portal'],
+  popconfirm: ['portal'],
+  contextmenu: ['portal'],
+  'bottom-sheet': ['portal'],
+  'page-loading': ['portal'],
+  backdrop: ['portal'],
+  coupon: ['portal'],
+  filter: ['portal'],
+  'avatar-group': ['portal'],
+  chart: ['portal'],
+  // haptics：触觉反馈 opt-in 增强属性（默认关闭），demo 不单独演示；机制由单测与
+  // qa-regression/{number-keyboard,pull-refresh,swipe-cell}.spec 覆盖
+  'number-keyboard': ['haptics'],
+  'pull-refresh': ['haptics'],
+  'swipe-cell': ['haptics'],
+  // share-sheet/curtain 的 open 为受控显隐属性（宿主写入驱动，demo 演示 auto-open 交互路径）——
+  // 与 collapse 的 open 由容器托管同型：受控属性由宿主管理而非 demo 驱动
+  'share-sheet': ['portal', 'open'],
+  curtain: ['portal', 'open'],
   // windowed 要求宿主只喂可视窗口切片并回填（服务端行窗口协议），静态 demo 无法体现——
   // 静态演示会派无人应答的取数请求；机制由 oas-table-windowed 单测与 qa-regression/table.spec
   // 覆盖（API 表已注明属宿主集成模式）。row-model="server" 不豁免：配方代码块计入
   // attrDemoedInMd（静态文本匹配），机制由 oas-table-server-rows 单测与 qa-regression/table-server.spec 覆盖
-  table: ['windowed', 'window-start'],
+  table: ['windowed', 'window-start', 'portal'],
   // 同上：windowed + 宿主托管时间轴（range-start/range-end）为宿主集成模式，静态 demo 不可体现；
   // 机制由各自单测与 qa-regression/{gantt,resource}.spec 覆盖
   gantt: ['windowed', 'total', 'window-start', 'range-start', 'range-end'],
@@ -156,8 +186,9 @@ const EXEMPT_ATTRS: Record<string, string[]> = {
   // 机制由各自单测与 qa-regression/{tree,list}.spec 覆盖
   tree: ['windowed', 'total', 'window-start'],
   list: ['windowed', 'total', 'window-start'],
-  // kanban：预估步长为数值调优通道（默认 68 已覆盖常规场景），静态 demo 不单独演示
-  kanban: ['card-estimate'],
+  // kanban：预估步长为数值调优通道（默认 68 已覆盖常规场景），静态 demo 不单独演示；
+  // portal 为浮层挂载机制属性（默认 on 即生效），机制由 portal-regression 覆盖
+  kanban: ['card-estimate', 'portal'],
   // drag：aria-label 缺省走 i18n drag.label（demo 无需覆写，机制由单测与 qa-regression/drag.spec 覆盖可访问名）；
   // keyboard 缺省开启，demo 只演示开启路径（关闭路径由单测 keyboard="false" 固化）
   drag: ['aria-label', 'keyboard'],
@@ -1442,6 +1473,53 @@ function attrDemoedInMd(mdDemoRegion: string, attr: string): boolean {
   ]
   return pats.some((p) => p.test(mdDemoRegion))
 }
+
+// 事件探针配方选择器依赖面板驻留组件内（如 oas-select [part="search-input"]）；浮层组件
+// portal 缺省开启后面板搬进 body 级宿主，配方选择器落空（步骤 try/catch 静默吞错 → 事件
+// 漏触发）。本套件度量的是公开事件 API 面（与挂载位置无关），统一 patch portal=off 维持
+// 原位路径；portal 流由 portal-regression 与各组件 portal 专属回归在真实浏览器覆盖
+// （对齐遗留流程套件先例）。动态创建实例同纳入：document 级 MutationObserver 插入瞬间打标
+const PORTAL_TAGS = [
+  'oas-select',
+  'oas-dropdown',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-cascader',
+  'oas-combobox',
+  'oas-auto-complete',
+  'oas-mentions',
+  'oas-popconfirm',
+  'oas-context-menu',
+  'oas-bottom-sheet',
+  'oas-curtain',
+  'oas-share-sheet',
+  'oas-page-loading',
+  'oas-backdrop',
+  'oas-coupon',
+  'oas-filter',
+  'oas-avatar-group',
+  'oas-chart',
+  'oas-kanban',
+  'oas-table',
+]
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((tags) => {
+    const patch = (root: ParentNode) => {
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && tags.includes(n.localName)) n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  }, PORTAL_TAGS)
+})
 
 for (const [name, m] of Object.entries(manifest)) {
   if (!m.demo) continue
