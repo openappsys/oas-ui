@@ -323,7 +323,11 @@ test.beforeAll(async () => {
     renderToString('oas-result', { status: 'success', title: '操作成功', description: '你的请求已处理完成' }, '', {
       locale: 'zh-CN',
     }),
-    renderToString('oas-backdrop', { open: '', transparent: '' }, ''),
+    // backdrop 不带 open：open 遮罩是模态语义（全屏拦截点击），常驻混合组件页会挡住其他
+    // 组件的水合交互断言（portal 化后遮罩搬进 body 级宿主，页面级 pointer-events 防御 CSS
+    // 管不到宿主 shadow——历史防御手段失效）。「open 直出可见遮罩」的显隐直出覆盖由
+    // index.test.ts（renderToString open 断言）承担；transparent 属性直出保留
+    renderToString('oas-backdrop', { transparent: '' }, ''),
     renderToString('oas-modal', { title: '弹窗标题' }, '', { locale: 'zh-CN' }),
     renderToString('oas-drawer', { title: '筛选' }, '', { locale: 'zh-CN' }),
     renderToString('oas-popconfirm', { title: '确认删除？' }, '<button type="button">删除</button>', {
@@ -877,10 +881,6 @@ test.beforeAll(async () => {
   <meta charset="utf-8" />
   <title>OAS-UI DSD 静态快照验收页</title>
   <style>${themeCss}
-/* 反馈批次 2：backdrop 以 open+transparent 参与水合断言，页面级关闭其指针拦截（避免遮罩盖住全页点击） */
-oas-backdrop {
-  pointer-events: none;
-}
 </style>
 </head>
 <body style="font-family: system-ui, sans-serif; padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start;">
