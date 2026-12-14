@@ -323,14 +323,15 @@ test.beforeAll(async () => {
     renderToString('oas-result', { status: 'success', title: '操作成功', description: '你的请求已处理完成' }, '', {
       locale: 'zh-CN',
     }),
-    // backdrop 不带 open：open 遮罩是模态语义（全屏拦截点击），常驻混合组件页会挡住其他
-    // 组件的水合交互断言（portal 化后遮罩搬进 body 级宿主，页面级 pointer-events 防御 CSS
-    // 管不到宿主 shadow——历史防御手段失效）。「open 直出可见遮罩」的显隐直出覆盖由
-    // index.test.ts（renderToString open 断言）承担；transparent 属性直出保留
-    renderToString('oas-backdrop', { transparent: '' }, ''),
+    // backdrop 命令式契约：初始无 open 连接即自毁（oas-backdrop.ts 关闭分支 this.remove()），
+    // 故真水合样本必须带 open；portal 默认 on 下 open 遮罩搬进 body 级宿主会全屏拦截混合页点击
+    // （页面级防御 CSS 管不到宿主 shadow），本页只验 DSD 真水合 style 引用保持——样本显式
+    // portal="off" 留在组件 shadow 内，配合页面级 oas-backdrop{pointer-events:none} 不干扰点击；
+    // 默认 on 的 open 遮罩 portal 流由 qa-regression/backdrop-portal.spec.ts 覆盖
+    renderToString('oas-backdrop', { open: '', transparent: '', portal: 'off' }, ''),
     renderToString('oas-modal', { title: '弹窗标题' }, '', { locale: 'zh-CN' }),
     renderToString('oas-drawer', { title: '筛选' }, '', { locale: 'zh-CN' }),
-    renderToString('oas-popconfirm', { title: '确认删除？' }, '<button type="button">删除</button>', {
+    renderToString('oas-popconfirm', { title: '确认删除？', portal: 'off' }, '<button type="button">删除</button>', {
       locale: 'zh-CN',
     }),
   ])
@@ -881,6 +882,11 @@ test.beforeAll(async () => {
   <meta charset="utf-8" />
   <title>OAS-UI DSD 静态快照验收页</title>
   <style>${themeCss}
+/* 反馈批次 2：backdrop 样本以 open+transparent+portal=off 参与真水合断言，页面级关闭其指针拦截
+   （portal=off 时 mask 驻留组件 shadow，pointer-events 继承进 shadow 生效，避免遮罩盖住全页点击） */
+oas-backdrop {
+  pointer-events: none;
+}
 </style>
 </head>
 <body style="font-family: system-ui, sans-serif; padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start;">
