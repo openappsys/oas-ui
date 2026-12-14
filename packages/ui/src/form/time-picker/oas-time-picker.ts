@@ -551,6 +551,9 @@ export class OASTimePicker extends OASFormElement {
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
     // watchMobileSheetMode 重挂（同 date-picker 的漏挂实抓；onCleanup 注册幂等）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
+    // 开态断连重连：onCleanup 摘掉了外点监听并销毁 portal 会话，openState 仍为 true 时
+    // update 不重走 syncDropdown——这里显式恢复（外点/portal 重建）
+    if (this.openState) this.syncDropdown()
   }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */

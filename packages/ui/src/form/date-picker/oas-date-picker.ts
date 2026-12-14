@@ -986,6 +986,9 @@ export class OASDatePicker extends OASFormElement {
     // watchMobileSheetMode 重挂（bind 注册一次、cleanup dispose、update 路径不重挂——
     // 重连后移动断点切换失效（交叉审漏挂实抓）；onCleanup 注册幂等（dispose 重复调用无害）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
+    // 开态断连重连：onCleanup 摘掉了外点/Tab 兜底并销毁 portal 会话，openState 仍为 true 时
+    // update 只走 renderPanel(false) 不重走 syncDropdown——这里显式恢复（外点/Tab/portal 重建）
+    if (this.openState) this.syncDropdown()
   }
 
   private bind(): void {

@@ -1120,10 +1120,12 @@ export class OASTreeSelect extends OASFormElement {
   }
 
   /** 受控模式：open 属性变化驱动内部开合态 */
-  /** 重连重同步：非受控开态断连（会话已销毁、面板已还原 detached shadow）后重挂，
-   *  update 的 syncOpenControl 无 open 属性早退、portal 不重建——这里显式补一次 */
+  /** 重连重同步：非受控开态断连（onCleanup 摘掉了外点/Tab/形态监听并销毁会话）后重挂，
+   *  update 的 syncOpenControl 无 open 属性早退——resyncMobileMode 统一恢复外点/Tab/
+   *  形态监听与 portal（对齐 filter 的 onReconnect 先例）；形态断点观察器幂等重挂 */
   protected override onReconnect(): void {
-    this.syncPortalSession()
+    this.resyncMobileMode()
+    this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
   }
 
   private syncOpenControl(): void {

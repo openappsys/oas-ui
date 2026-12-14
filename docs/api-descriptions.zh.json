@@ -243,7 +243,7 @@
       "autofocus": "挂载后聚焦内部输入框",
       "virtual": "虚拟滚动（复用 oas-virtual-list 仅渲染可视窗口；带 group 的选项自动回退全量渲染）",
       "item-height": "虚拟滚动定高（px，配合 virtual，默认 36）",
-      "portal": "建议面板挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。header/footer 插槽经宿主桥接，变量/主题经设施转发"
+      "portal": "建议面板挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。header/footer/empty 插槽经宿主桥接，变量/主题经设施转发"
     },
     "events": {
       "oas-change": "选中或清空，`detail: { value, label }`",

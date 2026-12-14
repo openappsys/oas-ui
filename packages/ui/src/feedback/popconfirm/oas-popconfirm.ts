@@ -374,6 +374,8 @@ export class OASPopconfirm extends OASElement {
   private closeTimer: ReturnType<typeof setTimeout> | null = null
   /** 回焦豁免标志：restoreFocus 的程序性回焦触发的 focusin 不触发 focus 开层 */
   private refocusing = false
+  /** focusout 迁出触发的关闭标记：该路径不回焦（焦点已自然落到目标控件） */
+  private focusOutClose = false
   /** 滚动/尺寸变化重定位监听是否已挂 */
   private scrollFollow = false
   private scrollRaf = 0
@@ -765,6 +767,8 @@ export class OASPopconfirm extends OASElement {
     if (this.tapToggleOnCoarse()) return
     if (this.hoverTargetInside(e.relatedTarget)) return
     this.clearOpenTimer()
+    // 标记关闭原因：focusout 迁出的关闭不回焦（Tab 导航不被弹回触发器）
+    this.focusOutClose = true
     this.applyClose('trigger')
   }
 
@@ -1139,8 +1143,11 @@ export class OASPopconfirm extends OASElement {
       this.clearOpenTimer()
       this.clearCloseTimer()
       if (this.wasOpen) {
-        // 关闭瞬间：焦点回 trigger（恒定行为；virtual 无锚点跳过）
-        this.restoreFocus()
+        // 关闭瞬间：焦点回 trigger（恒定行为；virtual 无锚点跳过）。
+        // focusout 迁出触发的关闭不回焦：键盘 Tab 离开面板时焦点已自然落到目标控件，
+        // 无条件回焦会把焦点「弹回」触发器打断用户导航（dropdown 同款守卫）
+        if (!this.focusOutClose) this.restoreFocus()
+        this.focusOutClose = false
       }
       this.popoverEl.setAttribute('aria-hidden', 'true')
       this.portalSession?.destroy()

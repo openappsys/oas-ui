@@ -227,6 +227,9 @@ export class OASContextMenu extends OASElement {
     // 子元素通道观察器（重连后重建；items 属性显式时子元素被忽略，观察器空转无副作用）
     this.ensureChildObserver()
     const open = this.hasAttr('open')
+    // 会话同步先行（受控 open 写入 / 重连路径统一入口）：面板落位宿主后再做显隐（show/close
+    // 直呼路径各自的 sync 调用与本处幂等互备）
+    this.syncPortalSession()
     this.anchorEl.hidden = !open
     // open 状态迁移（受控 setAttribute 与右键/长按/show(x,y) 触发都会走到这里）→ oas-open-change
     if (this.prevOpen !== null && this.prevOpen !== open) {

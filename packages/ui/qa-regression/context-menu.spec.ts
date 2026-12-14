@@ -3,6 +3,28 @@
 import { test, expect } from '@playwright/test'
 import { up, visibleSubmenuRects } from './helpers'
 
+// 遗留流程套件：context-menu 菜单面板 portal 缺省开启后，本套件维持原位路径覆盖
+// （面板驻留组件 shadow，shadow 作用域查询才成立）。portal 流由 portal-regression.spec.ts
+// 与 context-menu 的 portal 断连回收回归覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-context-menu').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-context-menu') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('context-menu 多级子菜单贴近视口右缘：翻转后全部落在视口内', async ({ page }) => {
   await page.goto('/components/context-menu.html', {
     waitUntil: 'domcontentloaded',

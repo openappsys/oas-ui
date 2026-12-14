@@ -303,7 +303,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `options` | Options, JSON array `[{ label, value, disabled?, group? }]` (group is the group title) | `Option[] \| string` | `[]` |
 | `placeholder` | Placeholder text | `string` | — |
 | `placement` | 12-direction panel placement (engine flip/RTL result written to data-placement) | `string` | `bottom-start` |
-| `portal` | Suggestion panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. header/footer slots are bridged via the host; CSS variables and theme are forwarded | `string` | `on` |
+| `portal` | Suggestion panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. header/footer/empty slots are bridged via the host; CSS variables and theme are forwarded | `string` | `on` |
 | `readonly` | Readonly (focusable & copyable, not editable; focus and keyboard never open suggestions) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
 | `size` | Size tier: small / medium / large (default medium, follows the nearest config-provider injection) | `string` | `medium` |

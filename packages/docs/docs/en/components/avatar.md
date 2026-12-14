@@ -348,6 +348,7 @@ To show a name or description per avatar, compose with a wrapping `oas-tooltip` 
 | `max` | Max number of avatars shown; overflow shows a `+N` count badge | `string` | — |
 | `size` | Unified avatar size (px); the count badge adapts | `string` | — |
 | `spacing` | Member spacing in px (negative = overlapping; overrides the `--oas-avatar-group-overlap` variable) | `string` | — |
+| `portal` | Overflow panel mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` | — |
 
 #### Methods
 

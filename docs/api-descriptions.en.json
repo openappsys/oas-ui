@@ -249,7 +249,7 @@
       "autofocus": "Focuses the inner input after mounting",
       "virtual": "Virtual scrolling (renders only the visible window via oas-virtual-list; grouped options fall back to full rendering)",
       "item-height": "Fixed virtual row height in px (with virtual, default 36)",
-      "portal": "Suggestion panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. header/footer slots are bridged via the host; CSS variables and theme are forwarded"
+      "portal": "Suggestion panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. header/footer/empty slots are bridged via the host; CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "Selected or cleared, `detail: { value, label }`",

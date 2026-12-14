@@ -347,6 +347,7 @@ onMounted(() => {
 | `max` | 最大展示头像数，超出显示 `+N` 计数圆点 | `string` | — |
 | `size` | 统一头像尺寸（px），计数圆点同步适配 | `string` | — |
 | `spacing` | 成员间距（px，可为负 = 叠放；覆盖 `--oas-avatar-group-overlap` 变量） | `string` | — |
+| `portal` | 折叠弹层挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |
 
 #### 方法
 

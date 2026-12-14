@@ -236,17 +236,25 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       const z = Number.parseInt(getComputedStyle(h).zIndex, 10)
       if (Number.isFinite(z) && z > maxZ) maxZ = z
     }
-    // 非 portal 浮层纳入同一层级账本：modal / drawer 的遮罩与面板是 shadow 内 fixed 层
-    // （不走 mountOverlayPortal），名义 z 1050/1040/1051——不纳入则「modal 内嵌下拉」
-    // （responsive 指南承诺的首要场景）的下拉宿主被 modal 遮罩整个压住。新浮层组件
-    // 接入 portal 时把其显隐选择器加进本清单。
-    for (const overlaySel of ['oas-modal[visible]', 'oas-drawer[open]']) {
+    // 非 portal 浮层纳入同一层级账本：modal / drawer 的遮罩与面板是 fixed 层，两种栖身位置
+    // 都扫——① 原位：组件 shadow 内；② append-to：组件自建 portal 宿主（data-oas-modal-portal
+    // / data-oas-drawer-portal 标记）的 shadow 内。不纳入则「modal 内嵌下拉」（responsive
+    // 指南承诺的首要场景）的下拉宿主被 modal 遮罩整个压住。drawer 显隐属性是 visible 非 open。
+    // 新浮层组件接入 portal 时把其显隐选择器加进本清单。
+    for (const overlaySel of ['oas-modal[visible]', 'oas-drawer[visible]']) {
       for (const el of document.querySelectorAll(overlaySel)) {
         const root = (el as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot
         for (const layer of root?.querySelectorAll('.mask, .dialog, .panel') ?? []) {
           const z = Number.parseInt(getComputedStyle(layer).zIndex, 10)
           if (Number.isFinite(z) && z > maxZ) maxZ = z
         }
+      }
+    }
+    for (const portalHostEl of document.querySelectorAll('[data-oas-modal-portal], [data-oas-drawer-portal]')) {
+      const root = (portalHostEl as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot
+      for (const layer of root?.querySelectorAll('.mask, .dialog, .panel') ?? []) {
+        const z = Number.parseInt(getComputedStyle(layer).zIndex, 10)
+        if (Number.isFinite(z) && z > maxZ) maxZ = z
       }
     }
     const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)

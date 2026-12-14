@@ -222,3 +222,160 @@ test('modal 内嵌 select：层级账本纳入非 portal 浮层（responsive 指
   expect(r.selZ).toBeGreaterThan(r.maskZ ?? 0)
   expect(r.value).not.toBeNull()
 })
+test('context-menu open 态移除元素：无孤儿菜单宿主（断连回收回归）', async ({ page }) => {
+  await page.goto('/components/context-menu.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-context-menu')
+  await page.evaluate(() => {
+    const el = document.createElement('oas-context-menu') as HTMLElement & {
+      show?: (x: number, y: number) => void
+    }
+    el.id = 'cm-orphan'
+    el.setAttribute(
+      'items',
+      JSON.stringify([
+        { label: '动作一', value: 'a' },
+        { label: '动作二', value: 'b' },
+      ]),
+    )
+    document.body.appendChild(el)
+    const b = el.getBoundingClientRect()
+    el.show?.(b.x + 10, b.y + 10)
+  })
+  await up(page, '#cm-orphan')
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-contextmenu').length > 0, null, {
+    timeout: 5000,
+  })
+  // open 态直接移除元素（曾：菜单永久孤儿驻留，Esc/外点均无效）
+  await page.evaluate(() => document.querySelector('#cm-orphan')!.remove())
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-contextmenu').length === 0, null, {
+    timeout: 5000,
+  })
+})
+
+test('table 过滤面板：点面板内非选项区（标题）保持展开（composedPath 判定回归）', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-table')
+  await page.evaluate(() => {
+    const el = document.createElement('oas-table')
+    el.id = 'tb-title'
+    el.setAttribute('columns', JSON.stringify([{ key: 'name', title: '名称', filterable: true }]))
+    el.setAttribute('data', JSON.stringify([{ name: '甲' }]))
+    document.body.appendChild(el)
+  })
+  await up(page, '#tb-title')
+  await page.evaluate(() => {
+    const el = document.querySelector('#tb-title')!
+    ;(el.shadowRoot?.querySelector('th[data-key="name"] .filter-btn') as HTMLElement | null)?.click()
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-table-filter').length > 0, null, {
+    timeout: 5000,
+  })
+  // 点面板标题区（非选项）：曾 contains 判定在 portal 态恒 false → 一点即关
+  await page.evaluate(() => {
+    const el = document.querySelector('#tb-title')!
+    const ph = [...document.querySelectorAll('.oas-portal-table-filter')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    ;(ph?.shadowRoot?.querySelector('.filter-title') as HTMLElement | null)?.click()
+  })
+  await page.waitForTimeout(300)
+  const stillOpen = await page.evaluate(() => document.querySelectorAll('.oas-portal-table-filter').length > 0)
+  expect(stillOpen, '点面板标题区不得关闭').toBe(true)
+})
+
+test('date-picker document 级 Tab 兜底：焦点在 body 时 Tab 收面板（同通道回归）', async ({ page }) => {
+  await page.goto('/components/date-picker.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-date-picker')
+  // 非受控流：点击触发器展开（受控 open 直写时组件按契约只派发 oas-open-change 不擅自关闭，
+  // Tab 兜底无法断言「收面板」——受控宿主契约由受控通道测试覆盖）
+  await page.evaluate(() => {
+    const el = document.createElement('oas-date-picker')
+    el.id = 'dp-tab'
+    document.body.appendChild(el)
+  })
+  await up(page, '#dp-tab')
+  await page.evaluate(() => {
+    const el = document.querySelector('#dp-tab')!
+    ;(el.shadowRoot?.querySelector('.trigger') as HTMLElement | null)?.click()
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-date-picker').length > 0, null, {
+    timeout: 5000,
+  })
+  // 焦点落 body（Safari 点击不聚焦形态）→ document 级 Tab 兜底通道应收面板（曾无此通道悬空不收）。
+  // 直接派发 document keydown：确定性命中 handleDocTabKey 通道（真实 Tab 的焦点迁移跨引擎时序不稳）
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.evaluate(() =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true })),
+  )
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-date-picker').length === 0, null, {
+    timeout: 5000,
+  })
+})
+
+test('popconfirm focus 触发：Tab 迁出关闭且焦点不弹回触发器（focusout 通道回归）', async ({ page }) => {
+  await page.goto('/components/popconfirm.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-popconfirm')
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popconfirm')
+    el.id = 'pc-focus'
+    el.setAttribute('trigger', 'focus')
+    el.setAttribute('title', '确认操作')
+    el.innerHTML = '<button id="pc-focus-trig">触发</button>'
+    document.body.appendChild(el)
+    // 焦点迁移目标（Tab 的下一站）
+    const after = document.createElement('button')
+    after.id = 'pc-after'
+    after.textContent = '下一站'
+    document.body.appendChild(after)
+  })
+  await up(page, '#pc-focus')
+  await page.evaluate(() => (document.querySelector('#pc-focus-trig') as HTMLElement).focus())
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-popconfirm').length > 0, null, {
+    timeout: 5000,
+  })
+  // 焦点迁出面板 → focusout 通道关闭；焦点自然落到迁移目标（不弹回触发器）。
+  // 程序化焦点迁移（真实 Tab 的落点跨引擎不稳，语义等价：focusout + relatedTarget 在宿主外）
+  await page.evaluate(() => (document.querySelector('#pc-after') as HTMLElement).focus())
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-popconfirm').length === 0, null, {
+    timeout: 5000,
+  })
+  const focusId = await page.evaluate(() => document.activeElement?.id ?? '')
+  expect(focusId, '焦点应自然前进（不弹回触发器）').toBe('pc-after')
+})
+
+test('tree-select 开态断连重连：portal 重建 + 外点恢复（重连对称回归）', async ({ page }) => {
+  await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-tree-select')
+  await page.evaluate(() => {
+    const el = document.createElement('oas-tree-select')
+    el.id = 'ts-reconn'
+    el.setAttribute(
+      'options',
+      JSON.stringify([{ label: '节点一', value: 'n1', children: [{ label: '子节点', value: 'n1-1' }] }]),
+    )
+    document.body.appendChild(el)
+  })
+  await up(page, '#ts-reconn')
+  // 非受控展开（点击触发器）
+  await page.evaluate(() => {
+    const el = document.querySelector('#ts-reconn')!
+    ;(el.shadowRoot?.querySelector('[part="trigger"]') as HTMLElement | null)?.click()
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-tree-select').length > 0, null, {
+    timeout: 5000,
+  })
+  // open 态断连再重连（曾：portal 不重建 + 外点监听永久失效）
+  await page.evaluate(() => {
+    const el = document.querySelector('#ts-reconn')!
+    el.remove()
+    document.body.appendChild(el)
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-tree-select').length > 0, null, {
+    timeout: 5000,
+  })
+  // 外点点击 → 面板收起（外点监听恢复回归）
+  await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })))
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-tree-select').length === 0, null, {
+    timeout: 5000,
+  })
+})
