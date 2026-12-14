@@ -3,6 +3,7 @@ import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { computePosition, getViewport } from '../../overlay/floating/index.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /** 浮层与触发元素的默认间距（与 computePosition 的 GAP 一致） */
 const GAP = 8
@@ -160,11 +161,48 @@ function onDocumentKey(e: KeyboardEvent): void {
  */
 export class OASAvatarGroup extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['max', 'size', 'spacing']
+    return ['max', 'size', 'spacing', 'portal']
   }
 
   private countEl: HTMLElement | null = null
   private panelEl: HTMLElement | null = null
+  /** portal 会话：默认开启——折叠弹层移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（弹层开 → 移入宿主；合/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    if (!this.overflowOpen || !this.portalOn()) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    const moved = this.panelEl
+    if (!moved) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    const session = mountOverlayPortal({
+      component: 'avatar-group',
+      style: STYLE,
+      panel: moved,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+    if (!session) return
+    this.portalSession = session
+  }
   private slotEl: HTMLSlotElement | null = null
   /** 被折叠（display:none）的成员快照，弹层开启时克隆展示 */
   private folded: HTMLElement[] = []
@@ -329,6 +367,8 @@ export class OASAvatarGroup extends OASElement {
   openOverflow(): void {
     if (!this.countEl || this.countEl.hidden || this.overflowOpen) return
     this.overflowOpen = true
+    // 弹层落位 portal 宿主后再定位/聚焦（fixed 坐标在宿主内语义不变）
+    this.syncPortalSession()
     this.syncOverflowList()
     this.panelEl?.setAttribute('aria-hidden', 'false')
     this.syncCountAria()
@@ -343,6 +383,9 @@ export class OASAvatarGroup extends OASElement {
     if (!this.overflowOpen) return
     this.overflowOpen = false
     this.clearTimers()
+    // 拆会话还原面板（焦点归还经由节点引用，与位置无关）
+    this.portalSession?.destroy()
+    this.portalSession = null
     this.panelEl?.setAttribute('aria-hidden', 'true')
     this.syncCountAria()
     unregisterLayer(this)

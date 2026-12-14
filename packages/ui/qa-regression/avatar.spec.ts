@@ -3,6 +3,27 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：avatar-group 折叠弹层 portal 缺省开启后，本套件维持原位路径覆盖
+// （面板驻留组件 shadow，group 作用域 locator 才成立）。portal 流由 avatar-portal.spec.ts 覆盖。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-avatar-group').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-avatar-group') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('avatar 徽标角标：badge 文本可见且带底色、dot 圆点不渲染文本', async ({ page }) => {
   // 曾现缺口：avatar 无徽标能力，通知计数/在线状态需宿主自绘角标；
   // 本次补 badge/badge-dot/badge-color/badge-placement 叠加角标（视觉对齐 oas-badge）。

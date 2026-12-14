@@ -303,7 +303,8 @@
     "attrs": {
       "max": "Max number of avatars shown; overflow shows a `+N` count badge",
       "size": "Unified avatar size (px); the count badge adapts",
-      "spacing": "Member spacing in px (negative = overlapping; overrides the `--oas-avatar-group-overlap` variable)"
+      "spacing": "Member spacing in px (negative = overlapping; overrides the `--oas-avatar-group-overlap` variable)",
+      "portal": "Overflow panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {},
     "slots": {

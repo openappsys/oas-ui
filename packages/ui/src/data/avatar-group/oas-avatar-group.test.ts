@@ -10,6 +10,8 @@ function mount(count = 5): OASAvatarGroup {
     a.textContent = `成员${i}`
     el.appendChild(a)
   }
+  // 遗留单测原位路径（弹层 portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
