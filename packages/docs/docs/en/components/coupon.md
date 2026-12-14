@@ -151,6 +151,7 @@ Multiple selection can layer two combination rules, both with explicit feedback 
 | `max-select` | Upper bound on selected coupons in multiple mode (positive integer; 0 / invalid = unlimited with one warning): further picks do not take effect (checkbox reverts, selection unchanged, `oas-select-invalid` fires); the trigger shows `n of m selected`. Ignored in single-select mode | `string` | — |
 | `multiple` | Multiple mode: options become checkboxes; every toggle dispatches an array detail `{ codes, coupons }` and the sheet stays open; default single-select unchanged | `boolean` | — |
 | `open` | Sheet open state (controlled: host attribute / property writes are silent; user interaction and openOverlay() / closeOverlay() dispatch oas-open-change) | `boolean \| string` | — |
+| `portal` | Coupon sheet mounting: default on — the sheet (backdrop + panel as one unit) portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `reason` | Reason text shown when `status="unavailable"` | — | — |
 | `selected` | Selected marker for outer layout composition | `boolean` | — |
 | `show-count` | Adds a count pill to the available / unavailable group titles | `boolean` | — |

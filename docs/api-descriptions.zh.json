@@ -1290,7 +1290,8 @@
       "z-index": "浮层层级（数值叠加在 `--oas-z-index-base` 之上；缺省沿用 `--oas-z-modal` 层叠阶梯，与 modal / drawer 同形态）",
       "multiple": "多选模式：选项变 checkbox，每次勾选/取消派发数组 detail `{ codes, coupons }` 且弹层不自动关闭；缺省单选不变",
       "show-count": "可用 / 不可用分组标题带计数胶囊",
-      "max-select": "多选已选张数上限（正整数；0 / 非法 = 不限并告警一次）：到达上限后再勾选不生效（勾选态回滚、已选集合不变、派发 `oas-select-invalid`）；触发按钮显示 `已选 n/m 张`。单选模式忽略"
+      "max-select": "多选已选张数上限（正整数；0 / 非法 = 不限并告警一次）：到达上限后再勾选不生效（勾选态回滚、已选集合不变、派发 `oas-select-invalid`）；触发按钮显示 `已选 n/m 张`。单选模式忽略",
+      "portal": "券弹层挂载：默认 on——打开时弹层（遮罩+面板一体）portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-select": "选中可用券时派发。单选（默认）detail `{ code, coupon }` 并随后关闭弹层；multiple 模式 detail `{ codes, coupons }`（数组，弹层不关）；「不使用优惠券」出口派发空选——单选 `{ code: 空串, coupon: null }` / 多选 `{ codes: [], coupons: [] }`",

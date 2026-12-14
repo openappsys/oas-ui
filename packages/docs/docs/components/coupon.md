@@ -155,6 +155,7 @@ description: "优惠券组件：券面卡片（面额 / 使用门槛 / 有效期
 | `max-select` | 多选已选张数上限（正整数；0 / 非法 = 不限并告警一次）：到达上限后再勾选不生效（勾选态回滚、已选集合不变、派发 `oas-select-invalid`）；触发按钮显示 `已选 n/m 张`。单选模式忽略 | `string` | — |
 | `multiple` | 多选模式：选项变 checkbox，每次勾选/取消派发数组 detail `{ codes, coupons }` 且弹层不自动关闭；缺省单选不变 | `boolean` | — |
 | `open` | 弹层开合（受控：宿主写 attribute / property 静默生效；用户交互与 `openOverlay()` / `closeOverlay()` 改变开合时派发 `oas-open-change`） | `boolean \| string` | — |
+| `portal` | 券弹层挂载：默认 on——打开时弹层（遮罩+面板一体）portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `reason` | 不可用原因文案（`status="unavailable"` 时展示） | — | — |
 | `selected` | 选中态标记（供外层组合排版） | `boolean` | — |
 | `show-count` | 可用 / 不可用分组标题带计数胶囊 | `boolean` | — |

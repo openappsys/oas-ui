@@ -3,6 +3,27 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：portal 属性缺省开启后，本套件维持原位路径覆盖（面板驻留组件 shadow）。
+// 默认 portal 路径由 coupon-portal.spec.ts 在真实浏览器覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-coupon').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-coupon') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('coupon：选择弹层可用券可选、不可用券禁用、选中后派发 oas-select 并关闭', async ({ page }) => {
   await page.goto('/components/coupon.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-coupon')

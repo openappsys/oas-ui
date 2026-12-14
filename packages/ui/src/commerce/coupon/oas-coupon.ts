@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { chevronDownPath } from '@oas-ui/icons/icons/chevron-down'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { parseJsonArray } from '../../shared/json-array.js'
 import { normalizeChoice } from '../../shared/choice.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -513,6 +514,7 @@ export class OASCoupon extends OASElement {
       'multiple',
       'show-count',
       'max-select',
+      'portal',
     ]
   }
 
@@ -546,6 +548,44 @@ export class OASCoupon extends OASElement {
   private releaseEscapeLayer: (() => void) | null = null
   /** 打开态的 body 滚动锁释放函数（跨组件引用计数） */
   private releaseScrollLock: (() => void) | null = null
+  /** portal 会话：默认开启——弹层移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（open → 弹层移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttribute('open') && this.hasAttribute('list') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    const moved = this.overlayEl
+    if (!moved) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    const session = mountOverlayPortal({
+      component: 'coupon',
+      style: STYLE,
+      panel: moved,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+    if (!session) return
+    this.portalSession = session
+  }
 
   // -------------------------------------------------------------------------
   // property 通道（框架把模板静态属性写成 property 时的数据入口）
@@ -1086,6 +1126,8 @@ export class OASCoupon extends OASElement {
     if (!this.overlayEl || !this.triggerEl) return
     // 弹层只在列表形态下成立：卡片形态写 open 不应弹出空对话框
     const open = this.hasAttribute('open') && this.hasAttribute('list')
+    // 会话同步先行：面板落位后再做显隐与焦点迁移（跨 shadow 搬移会丢焦点）
+    this.syncPortalSession()
     this.overlayEl.hidden = !open
     this.triggerEl.setAttribute('aria-expanded', String(open))
     // 每次同步都过一遍持锁（幂等）：重连后 lastOpen 仍为 true 也须重新持锁
