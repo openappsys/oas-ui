@@ -1009,15 +1009,31 @@ test('popover P23 断点响应：placement="bottom md:right" 随视口宽度切�
     timeout: 15000,
   })
   const bp = page.locator('oas-popover[placement="bottom md:right"]').first()
-  await bp.scrollIntoViewIfNeeded()
+  // 断点解析断言须排除碰撞翻转干扰：smooth 滚动未稳定 + setViewportSize 重排会把锚点推到视口外
+  // （WebKit 实抓锚点 top=852 > innerH=800，bottom 空间为负被自动翻转成 top）——每次切宽度后
+  // 瞬时居中锚点并等其稳定在视口中部，保证 bottom 有足够空间
+  const centerAnchor = async () => {
+    await bp.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForFunction(
+      () => {
+        const r = document.querySelector('oas-popover[placement="bottom md:right"]')?.getBoundingClientRect()
+        return r != null && r.top > 0 && r.bottom < window.innerHeight
+      },
+      null,
+      { timeout: 5000 },
+    )
+  }
+  await centerAnchor()
 
   // 宽视口（≥768）：right
   await page.setViewportSize({ width: 1280, height: 800 })
+  await centerAnchor()
   await bp.evaluate((e) => e.setAttribute('open', ''))
   await expect(bp.locator('[part="panel"]')).toHaveAttribute('data-placement', 'right')
 
   // 缩到 <768：matchMedia change → update 重算 → bottom
   await page.setViewportSize({ width: 700, height: 800 })
+  await centerAnchor()
   await page.waitForFunction(
     () => {
       const e = document.querySelector('oas-popover[placement="bottom md:right"]')

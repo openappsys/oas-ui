@@ -45,7 +45,7 @@ async function settle(page: Page): Promise<void> {
 
 /** 探测重试：负载/引擎（尤其 webkit）时序差异下轮询重试（两帧一档）。
  *  判定标准不放宽——超时仍 null 即按失败处理。 */
-async function probeWithRetry<T>(page: Page, fn: () => Promise<T | null>, tries = 3): Promise<T | null> {
+async function probeWithRetry<T>(page: Page, fn: () => Promise<T | null>, tries = 24): Promise<T | null> {
   for (let i = 0; i < tries; i++) {
     const r = await fn()
     if (r !== null) return r

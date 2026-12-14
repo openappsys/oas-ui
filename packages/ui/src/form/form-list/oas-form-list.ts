@@ -732,7 +732,15 @@ export class OASFormList extends OASElement {
 
   /** 一次窗口布局：算窗 → 落 spacer → 挂载 → 实测校准 → 重算收敛（不循环——高度只细化，窗口单调收敛） */
   private layoutWindow(itemsEl: HTMLElement, viewport: number, overscan: number): VirtualWindow {
-    let win = windowFor(this.vmodel, itemsEl.scrollTop, viewport, overscan)
+    // 贴底意图捕获：spacer 更新 / 行高实测校准改变总高时，浏览器可能把 scrollTop 就地夹在旧总高处
+    // （WebKit 实抓：滚到底后总高随校准增长，窗口停在旧位置，末行不可达）——真实可滚（有布局且
+    // 内容超出视口）且 scrollTop > 0 时，调用前已贴底则回贴再收敛；happy-dom 无布局（scrollHeight=0）
+    // 与首同步空表（0/0）不介入，避免把测试桩 scrollTop 或填充前列表误抹/误滚
+    // 可滚判定复用传入的 viewport（即 clientHeight），不重复读盒高（保持盒高重读 ≤3 的有界收敛）
+    const scrollable = viewport > 0 && itemsEl.scrollHeight > viewport
+    const wasAtBottom = scrollable && itemsEl.scrollTop > 0 && itemsEl.scrollTop + viewport >= itemsEl.scrollHeight - 2
+    const desiredTop = itemsEl.scrollTop
+    let win = windowFor(this.vmodel, desiredTop, viewport, overscan)
     // spacer 必须先于窗口挂载落位：挂载会整窗换帧，若 spacer 仍按上一窗偏移，过渡态容器高
     // 少一行（measureMounted 的 offsetHeight 读完即强制布局坐实）。Firefox 会就地按这个更矮的
     // 内容高夹紧 scrollTop——滚到底后每次窗口重算都被拉回一行，新行永远差一行进不了视口
@@ -740,7 +748,13 @@ export class OASFormList extends OASElement {
     // 只可能偏高（旧窗帧还在），不触发夹紧。
     this.updateSpacers(itemsEl, win)
     this.mountWindow(itemsEl, win)
+    // mountWindow 换帧若被引擎滚动锚定/即时夹紧改小 scrollTop，恢复目标值后再实测与收敛
+    if (scrollable && desiredTop > 0 && itemsEl.scrollTop < desiredTop - 1) itemsEl.scrollTop = desiredTop
     this.measureMounted()
+    if (wasAtBottom) {
+      const maxTop = Math.max(0, itemsEl.scrollHeight - viewport)
+      if (Math.abs(itemsEl.scrollTop - maxTop) > 1) itemsEl.scrollTop = maxTop
+    }
     const recalculated = windowFor(this.vmodel, itemsEl.scrollTop, viewport, overscan)
     if (recalculated.start !== win.start || recalculated.end !== win.end) {
       win = recalculated
@@ -815,11 +829,14 @@ export class OASFormList extends OASElement {
       .join(',')
     if (key === this.frameKey) return
     this.frameKey = key
-    windowEl.textContent = ''
+    // 先挂新帧再移除旧帧：textContent = '' 清空窗口会让内容高度瞬降，WebKit 在过渡态就地
+    // 夹小 scrollTop（新帧插入后不再回弹，末行不可达，实抓）；先插后删使过渡态只偏高不偏低
+    const oldFrames = Array.from(windowEl.children)
     for (let i = win.start; i < win.end; i++) {
       const item = this.items[i]!
       windowEl.appendChild(this.createFrame(item.uid, i))
     }
+    for (const old of oldFrames) old.remove()
   }
 
   /** 窗口内实测行高（slotted wrapper 才有布局；量不到保持估高）+ 预估自校准 */
