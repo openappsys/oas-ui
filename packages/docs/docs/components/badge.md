@@ -351,11 +351,11 @@ oas-badge#badge-dyn.bump::part(badge) {
 `ribbon` 布尔属性或 `mode="ribbon"` 开启缎带角标。文本经 `text` 属性提供，默认位于右端（`placement="end"`），可用 `placement="start"` 切到左端。
 
 <DemoBlock title="普通缎带">
-  <oas-badge ribbon text="HOT" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>默认缎带（右上角）</p></oas-card>
+  <oas-badge ribbon text="HOT" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>默认缎带（右上角）</p></oas-card>
   </oas-badge>
-  <oas-badge mode="ribbon" text="限量" placement="start">
-    <oas-card><p>mode="ribbon"（左上角）</p></oas-card>
+  <oas-badge mode="ribbon" text="限量" placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>mode="ribbon"（左上角）</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -364,26 +364,26 @@ oas-badge#badge-dyn.bump::part(badge) {
 `ribbon-position` 控制缎带的纵向位置：`hang`（默认，挂沿下）/ `edge`（贴顶边）/ `cross`（骑跨顶边，压住卡片顶边框，包裹感最强）。三种位置与 `placement`（start / end 横向）正交，两侧均生效。
 
 <DemoBlock title="缎带位置">
-  <oas-badge ribbon text="HANG" ribbon-position="hang" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>hang（默认，挂沿下）</p></oas-card>
+  <oas-badge ribbon text="HANG" ribbon-position="hang" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>hang（默认，挂沿下）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="EDGE" ribbon-position="edge" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>edge（贴顶边）</p></oas-card>
+  <oas-badge ribbon text="EDGE" ribbon-position="edge" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>edge（贴顶边）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="CROSS" ribbon-position="cross">
-    <oas-card><p>cross（骑跨顶边）</p></oas-card>
+  <oas-badge ribbon text="CROSS" ribbon-position="cross" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>cross（骑跨顶边）</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
 <DemoBlock title="缎带位置（placement=start 左侧）">
-  <oas-badge ribbon text="HANG" ribbon-position="hang" placement="start" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>hang（挂沿下）</p></oas-card>
+  <oas-badge ribbon text="HANG" ribbon-position="hang" placement="start" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>hang（挂沿下）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="EDGE" ribbon-position="edge" placement="start" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>edge（贴顶边）</p></oas-card>
+  <oas-badge ribbon text="EDGE" ribbon-position="edge" placement="start" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>edge（贴顶边）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="CROSS" ribbon-position="cross" placement="start">
-    <oas-card><p>cross（骑跨顶边）</p></oas-card>
+  <oas-badge ribbon text="CROSS" ribbon-position="cross" placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>cross（骑跨顶边）</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -392,56 +392,56 @@ oas-badge#badge-dyn.bump::part(badge) {
 `ribbon-form` 切换缎带形态：`fold`（默认，直条 + 折叠）/ `diagonal`（45° 对角斜带，条身探出卡外，宿主需 `overflow: hidden` 裁切）/ `triangle`（角落纯三角形，内容为小图标或 `slot="ribbon"`）/ `bookmark`（顶边垂挂 + 底部燕尾缺口）/ `side`（侧边竖挂）/ `seal`（圆形锯齿印章，文字居中）/ `banner`（顶部横贯横幅，两端折角）/ `flag`（侧燕尾横旗，横条 + 内端燕尾 V 缺口，外端贴卡片边线不探出，缺口始终朝卡片内侧端）。非法值静默回落 `fold`。`ribbon-direction` 控制 `bookmark` 的燕尾尖头方向（`down` 默认顶边垂挂 / `left` 贴右缘尖头朝左 / `right` 贴左缘尖头朝右，物理方向 RTL 不翻转），仅 bookmark 生效；`ribbon-vertical` 控制侧挂（left/right）的纵向位置（`center` 默认垂直居中 / `top` 贴顶边 / `bottom` 贴底边）。`ribbon-size` 给 diagonal 提供 `sm`（默认）/ `md` / `lg` 三档（档位只改带宽/字号/钉点默认值，宿主 `--oas-badge-diagonal-*` 自定义属性优先级更高）。`ribbon-position` 纵向三选仅作用于 `fold` 形态，其余形态有各自的纵向定位。`offset` 给所有缎带形态做任意位置微调（`offset="x,y"` px 平移，支持负值）。`rolled` 布尔修饰给探出外端加卷边（端部大圆角 + 内侧渐暗模拟卷起圆柱），可叠加 `fold` / `flag` / `rounded` / `zigzag` / `arrow`（`banner` 保留自身双端折角、不叠卷边；`diagonal` / `triangle` / `bookmark` / `side` / `seal` 静默忽略）。
 
 <DemoBlock title="缎带形态">
-  <oas-badge ribbon text="HOT" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>fold</p></oas-card>
+  <oas-badge ribbon text="HOT" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>fold</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon ribbon-form="triangle" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon ribbon-form="triangle" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-icon slot="ribbon" name="star" size="18"></oas-icon>
-    <oas-card><p>triangle</p></oas-card>
+    <oas-card style="width: 160px"><p>triangle</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>bookmark</p></oas-card>
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>bookmark</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark direction=left（尖头朝左）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right" style="flex-shrink: 0">
     <oas-card style="width: 180px"><p>bookmark direction=right（尖头朝右）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" ribbon-vertical="top" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" ribbon-vertical="top" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark left + vertical=top</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right" ribbon-vertical="bottom" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right" ribbon-vertical="bottom" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark right + vertical=bottom</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="side" placement="start" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>side</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="side" placement="start" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>side</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="奖" ribbon-form="seal" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>seal</p></oas-card>
+  <oas-badge ribbon text="奖" ribbon-form="seal" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>seal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="限时特惠" ribbon-form="banner" placement="start">
-    <oas-card><p>banner</p></oas-card>
+  <oas-badge ribbon text="限时特惠" ribbon-form="banner" placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>banner</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="flag" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>flag（侧燕尾横旗）</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="flag" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>flag（侧燕尾横旗）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="rounded" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>rounded（圆头）</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="rounded" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>rounded（圆头）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="zigzag" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>zigzag（锯齿）</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="zigzag" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>zigzag（锯齿）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="arrow" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>arrow（箭头）</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="arrow" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>arrow（箭头）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" rolled style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>fold + rolled 卷边</p></oas-card>
+  <oas-badge ribbon text="HOT" rolled style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>fold + rolled 卷边</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 240px"><p>diagonal + ribbon-size=lg</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -449,13 +449,13 @@ oas-badge#badge-dyn.bump::part(badge) {
 `ribbon-size` 给 diagonal 提供三档（`sm` 默认 / `md` 中等 / `lg` 宽幅大字），档位只改带宽、字号与带中心钉点的默认值；宿主可直接覆盖 `--oas-badge-diagonal-height` / `--oas-badge-diagonal-font` / `--oas-badge-diagonal-pin` / `--oas-badge-diagonal-text-inset` 自定义属性，其优先级高于档位。
 
 <DemoBlock title="diagonal 尺寸档位 sm / md / lg">
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>ribbon-size=sm（默认）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="大促" ribbon-form="diagonal" ribbon-size="md" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="大促" ribbon-form="diagonal" ribbon-size="md" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>ribbon-size=md</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 200px"><p>ribbon-size=lg</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -463,13 +463,13 @@ oas-badge#badge-dyn.bump::part(badge) {
 `offset` 给所有缎带形态提供任意位置微调：`offset="x,y"` 在形态自身锚点基础上做 px 平移（x 正向右、y 正向下，支持负值），与 `placement` / `ribbon-position` / `ribbon-vertical` 等正交叠加。
 
 <DemoBlock title="缎带 offset 任意位置微调">
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" offset="0,20" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" offset="0,20" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark left + offset=0,20</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" offset="0,-8" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>fold + offset=0,-8</p></oas-card>
+  <oas-badge ribbon text="HOT" offset="0,-8" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>fold + offset=0,-8</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="限时" ribbon-form="diagonal" offset="-30,0" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="限时" ribbon-form="diagonal" offset="-30,0" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal + offset=-30,0</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -481,31 +481,31 @@ oas-badge#badge-dyn.bump::part(badge) {
 锚点预置贴边/贴角（底部锚点时折叠角自动翻转），任意位置再用 `offset` 微调兜底。
 
 <DemoBlock title="缎带锚点：斜形态四角">
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-left" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal top-left</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-right" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-right" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal top-right</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-left" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal bottom-left</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-right" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-right" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal bottom-right</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
 <DemoBlock title="缎带锚点：fold 位置（贴左/右，上下可调）">
-  <oas-badge ribbon text="HOT" ribbon-anchor="left" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="HOT" ribbon-anchor="left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 160px"><p>fold left（边中）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-anchor="right" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="HOT" ribbon-anchor="right" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 160px"><p>fold right（边中）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-left" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 160px"><p>fold bottom-left（折叠角翻转）</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-right">
+  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-right" style="flex-shrink: 0">
     <oas-card style="width: 160px"><p>fold bottom-right（折叠角翻转）</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -515,23 +515,23 @@ oas-badge#badge-dyn.bump::part(badge) {
 `premium` 给缎带叠加金色金属质感：多段亮金→暗金渐变底 + 深金细描边（clip-path 形态沿轮廓描边），文字色固定近黑 `#1a1a1a`。与 `color` 正交叠加，优先级 `premium` > `color` > 语义色默认；与 `ribbon-form` 各形态均可组合，dark 主题自动适配（走 `--oas-preset-gold` token 联动）。
 
 <DemoBlock title="premium 金属质感">
-  <oas-badge ribbon text="HOT" premium style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium fold</p></oas-card>
+  <oas-badge ribbon text="HOT" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium fold</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="限量" premium color="success" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium 覆盖 color</p></oas-card>
+  <oas-badge ribbon text="限量" premium color="success" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium 覆盖 color</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" premium style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium bookmark</p></oas-card>
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium bookmark</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="奖" ribbon-form="seal" premium style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium seal</p></oas-card>
+  <oas-badge ribbon text="奖" ribbon-form="seal" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium seal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" premium style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>premium diagonal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="限时" ribbon-form="banner" premium placement="start">
-    <oas-card><p>premium banner</p></oas-card>
+  <oas-badge ribbon text="限时" ribbon-form="banner" premium placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>premium banner</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -540,26 +540,26 @@ oas-badge#badge-dyn.bump::part(badge) {
 `color` 支持 `primary` / `success` / `warning` / `danger` 四种语义色，与主题 light/dark 联动；同样支持预设名与任意色值（走 `--oas-preset-*` token / 原色值注入）。
 
 <DemoBlock title="彩色缎带">
-  <oas-badge ribbon text="推荐" color="primary" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>primary</p></oas-card>
+  <oas-badge ribbon text="推荐" color="primary" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>primary</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="免费" color="success" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>success</p></oas-card>
+  <oas-badge ribbon text="免费" color="success" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>success</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="即将结束" color="warning" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>warning</p></oas-card>
+  <oas-badge ribbon text="即将结束" color="warning" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>warning</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="已售罄" color="danger">
-    <oas-card><p>danger</p></oas-card>
+  <oas-badge ribbon text="已售罄" color="danger" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>danger</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
 <DemoBlock title="缎带预设色与自定义色">
-  <oas-badge ribbon text="限时" color="geekblue" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>geekblue</p></oas-card>
+  <oas-badge ribbon text="限时" color="geekblue" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>geekblue</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="特惠" color="#7c3aed">
-    <oas-card><p>#7c3aed</p></oas-card>
+  <oas-badge ribbon text="特惠" color="#7c3aed" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>#7c3aed</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -568,9 +568,9 @@ oas-badge#badge-dyn.bump::part(badge) {
 除 `text` 属性外，也可用 `slot="ribbon"` 传入任意自定义内容（有插槽内容时优先）。
 
 <DemoBlock title="自定义内容">
-  <oas-badge ribbon>
+  <oas-badge ribbon style="flex-shrink: 0">
     <span slot="ribbon">新品 8 折起</span>
-    <oas-card><p>slot="ribbon" 自定义内容</p></oas-card>
+    <oas-card style="width: 160px"><p>slot="ribbon" 自定义内容</p></oas-card>
   </oas-badge>
 </DemoBlock>
 

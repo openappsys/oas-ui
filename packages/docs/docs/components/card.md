@@ -7,6 +7,8 @@ description: 用于承载一组相关内容的信息容器。
 用于承载一组相关内容的信息容器。
 
 > 横向卡（`orientation="horizontal"`）在窄容器（< 480px）自动堆叠为「封面在上、内容在下」（`@container oas-card`），宽容器保持左图右文；默认（纵向）卡片不受影响。依赖容器查询（Baseline Widely 2025-08 / iOS 16+）。
+>
+> 收缩上下文契约：容器查询节点的子树固有宽度贡献为 0——普通流满宽或显式宽度下正常；卡片作为 flex item / 被 `inline-block` 组件（如 `oas-badge`）包裹且无显式宽度时会坍缩为边框宽，此类场景必须显式给宽（如 `style="width: 160px"`）。
 
 ## 基础用法
 

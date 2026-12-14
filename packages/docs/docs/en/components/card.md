@@ -7,6 +7,8 @@ description: An information container that groups a set of related content.
 An information container that groups a set of related content.
 
 > Horizontal cards (`orientation="horizontal"`) stack to media-above-text when their container is narrow (< 480px, `@container oas-card`), and stay side-by-side in wide containers; default (vertical) cards are unaffected. Requires container queries (Baseline Widely 2025-08 / iOS 16+).
+>
+> Shrink-to-fit contract: a query container contributes zero intrinsic width from its subtree. Normal full-width flow or an explicit width works fine; when the card is a flex item or wrapped by an `inline-block` component (e.g. `oas-badge`) without an explicit width, it collapses to its border width — set an explicit width (e.g. `style="width: 160px"`) in those contexts.
 
 ## Basic Usage
 

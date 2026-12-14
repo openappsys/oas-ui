@@ -911,6 +911,8 @@ const STYLE = `
 }
 .ribbon.form-zigzag.placement-end {
   inset-inline-end: 0;
+  /* 左端锯齿深入 8px：文字右移避开锯齿，防首字母被切（border-box 不改外形） */
+  padding-inline-start: calc(var(--oas-space-2) + 8px);
   /* 徽标在右 → 锯齿在左端朝卡内 */
   clip-path: polygon(
     100% 0,
@@ -928,6 +930,7 @@ const STYLE = `
 }
 .ribbon.form-zigzag.placement-start {
   inset-inline-start: 0;
+  padding-inline-end: calc(var(--oas-space-2) + 8px);
   /* 徽标在左 → 锯齿在右端朝卡内 */
   clip-path: polygon(
     0 0,
@@ -1281,16 +1284,16 @@ const STYLE = `
   display: none;
 }
 
-/* ===== premium 金属质感：金色渐变 + 深金描边；与 color 正交叠加（优先级 premium > color），
-   规则置于全部 color 语义类之后保证覆盖；文字色固定深色（金底渐变不参与对比度择优），dark 下 preset-gold 自动调亮 */
+/* ===== premium 金属质感：实底金 + inset 高光/暗边刻感；与 color 正交叠加（优先级 premium > color），
+   规则置于全部 color 语义类之后保证覆盖；文字色固定深色（金底深字 11:1 达标），dark 下 preset-gold 自动调亮。
+   不用多色 linear-gradient：axe 对渐变背景按底层页面色合成（dark 下取 #18181b 误判 1.01:1，实抓），
+   且裁剪形态 drop-shadow 会进一步阻断背景读取——实底 + inset 阴影保留金属立体感且对比度可精确实测 */
 .ribbon.premium {
   color: var(--oas-preset-gold);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--oas-preset-gold) 82%, white) 0%,
-    var(--oas-preset-gold) 45%,
-    color-mix(in srgb, var(--oas-preset-gold) 55%, black) 100%
-  );
+  background-color: var(--oas-preset-gold);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -2px 0 color-mix(in srgb, var(--oas-preset-gold) 55%, black);
   border: 1px solid color-mix(in srgb, var(--oas-preset-gold) 50%, black);
 }
 .ribbon.premium .ribbon-text {
@@ -1299,19 +1302,15 @@ const STYLE = `
   font-weight: 600;
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
 }
-/* 裁剪形态：box border 会被 clip-path 裁掉，改用 0 偏移 0 模糊的 drop-shadow 沿
-   clip-path 轮廓描边（四向 1px，等效细描边，见 oas-badge 测试回归断言） */
+/* 裁剪形态：不用 filter: drop-shadow 描边——filter 挂在文字祖先上会使 axe 背景合成回退页面底色
+   （dark 下 #1a1a1a on #18181b 误判 1.01:1，实抓）。亮金实底在卡片底色上边界清晰，金属刻感由
+   文字 text-shadow 高光承担；banner 无 clip-path，保留基类 1px 描边与 inset 高光 */
 .ribbon.premium.form-triangle,
 .ribbon.premium.form-bookmark,
 .ribbon.premium.form-seal,
 .ribbon.premium.form-diagonal,
-.ribbon.premium.form-banner,
 .ribbon.premium.form-flag {
   border: none;
-  filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--oas-preset-gold) 45%, black))
-    drop-shadow(0 -1px 0 color-mix(in srgb, var(--oas-preset-gold) 45%, black))
-    drop-shadow(1px 0 0 color-mix(in srgb, var(--oas-preset-gold) 45%, black))
-    drop-shadow(-1px 0 0 color-mix(in srgb, var(--oas-preset-gold) 45%, black));
 }
 .ribbon[hidden] {
   display: none;

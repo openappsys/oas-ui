@@ -351,11 +351,11 @@ oas-badge#badge-dyn.bump::part(badge) {
 The `ribbon` boolean attribute (or `mode="ribbon"`) enables a ribbon corner — an angled folded ribbon on the top edge of the wrapped content. Text is provided via the `text` attribute; it sits at the inline-end (`placement="end"`) by default and can be moved to `placement="start"`.
 
 <DemoBlock title="Basic ribbon">
-  <oas-badge ribbon text="HOT" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>Default ribbon (top-end)</p></oas-card>
+  <oas-badge ribbon text="HOT" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>Default ribbon (top-end)</p></oas-card>
   </oas-badge>
-  <oas-badge mode="ribbon" text="LIMITED" placement="start">
-    <oas-card><p>mode="ribbon" (top-start)</p></oas-card>
+  <oas-badge mode="ribbon" text="LIMITED" placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>mode="ribbon" (top-start)</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -364,26 +364,26 @@ The `ribbon` boolean attribute (or `mode="ribbon"`) enables a ribbon corner — 
 `ribbon-position` controls the ribbon's vertical position: `hang` (default, hangs below the top edge) / `edge` (flush with the top edge) / `cross` (straddles the top edge, pressing against the card border for the strongest wrap-around feel). All three positions are orthogonal to `placement` (start / end) and work on both sides.
 
 <DemoBlock title="Ribbon position">
-  <oas-badge ribbon text="HANG" ribbon-position="hang" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>hang (default, hangs below)</p></oas-card>
+  <oas-badge ribbon text="HANG" ribbon-position="hang" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>hang (default, hangs below)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="EDGE" ribbon-position="edge" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>edge (flush with top edge)</p></oas-card>
+  <oas-badge ribbon text="EDGE" ribbon-position="edge" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>edge (flush with top edge)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="CROSS" ribbon-position="cross">
-    <oas-card><p>cross (straddling top edge)</p></oas-card>
+  <oas-badge ribbon text="CROSS" ribbon-position="cross" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>cross (straddling top edge)</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
 <DemoBlock title="Ribbon position (placement=start, left side)">
-  <oas-badge ribbon text="HANG" ribbon-position="hang" placement="start" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>hang (hangs below)</p></oas-card>
+  <oas-badge ribbon text="HANG" ribbon-position="hang" placement="start" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>hang (hangs below)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="EDGE" ribbon-position="edge" placement="start" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>edge (flush with top edge)</p></oas-card>
+  <oas-badge ribbon text="EDGE" ribbon-position="edge" placement="start" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>edge (flush with top edge)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="CROSS" ribbon-position="cross" placement="start">
-    <oas-card><p>cross (straddling top edge)</p></oas-card>
+  <oas-badge ribbon text="CROSS" ribbon-position="cross" placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>cross (straddling top edge)</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -392,56 +392,56 @@ The `ribbon` boolean attribute (or `mode="ribbon"`) enables a ribbon corner — 
 `ribbon-form` switches the ribbon shape: `fold` (default, straight band + folded corner) / `diagonal` (45° diagonal band sweeping from the top corner; the band extends outside the card, so the host needs `overflow: hidden` to clip it) / `triangle` (a pure corner triangle holding a small icon or `slot="ribbon"` content) / `bookmark` (a vertical tab hanging from the top edge with a swallow-tail notch) / `side` (a vertical strip hung at mid-height of the side edge) / `seal` (a circular serrated stamp with centered text) / `banner` (a full-width strip across the top edge with angled ends) / `flag` (a side swallow-tail banner: a horizontal band with a V notch at the card-facing end; the outer end stays flush with the card edge, and the notch always faces the card-inner end). Invalid values silently fall back to `fold`. `ribbon-direction` controls the notch direction of `bookmark` (`down` default, hanging from the top edge / `left`, tab on the right edge with the notch pointing left / `right`, tab on the left edge with the notch pointing right; physical-direction semantics, not flipped in RTL), and only takes effect for `bookmark`; `ribbon-vertical` controls the vertical position of the side-mount forms (`center` default, vertically centered / `top`, flush with the top edge / `bottom`, flush with the bottom edge). `ribbon-size` offers `sm` (default) / `md` / `lg` tiers for `diagonal` (a tier only changes the fallback band height / font size / pin depth; host `--oas-badge-diagonal-*` custom properties take precedence). The `ribbon-position` vertical trio only affects the `fold` shape; the other shapes have their own vertical placement. `offset` fine-tunes the position of every ribbon shape (`offset="x,y"` px shift, negative values allowed). `rolled` is a boolean modifier that adds an end roll (a large end radius + an inner gradient darkening that reads as a rolled cylinder); it composes with `fold` / `flag` / `rounded` / `zigzag` / `arrow` (`banner` keeps its own angled ends and gets no roll; `diagonal` / `triangle` / `bookmark` / `side` / `seal` silently ignore it).
 
 <DemoBlock title="Ribbon forms">
-  <oas-badge ribbon text="HOT" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>fold</p></oas-card>
+  <oas-badge ribbon text="HOT" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>fold</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon ribbon-form="triangle" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon ribbon-form="triangle" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-icon slot="ribbon" name="star" size="18"></oas-icon>
-    <oas-card><p>triangle</p></oas-card>
+    <oas-card style="width: 160px"><p>triangle</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>bookmark</p></oas-card>
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>bookmark</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark direction=left (notch left)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right" style="flex-shrink: 0">
     <oas-card style="width: 180px"><p>bookmark direction=right (notch right)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" ribbon-vertical="top" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" ribbon-vertical="top" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark left + vertical=top</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right" ribbon-vertical="bottom" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="right" ribbon-vertical="bottom" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark right + vertical=bottom</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="side" placement="start" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>side</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="side" placement="start" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>side</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="BEST" ribbon-form="seal" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>seal</p></oas-card>
+  <oas-badge ribbon text="BEST" ribbon-form="seal" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>seal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="LIMITED DEAL" ribbon-form="banner" placement="start">
-    <oas-card><p>banner</p></oas-card>
+  <oas-badge ribbon text="LIMITED DEAL" ribbon-form="banner" placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>banner</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="flag" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>flag (side swallow-tail)</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="flag" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>flag (side swallow-tail)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="rounded" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>rounded</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="rounded" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>rounded</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="zigzag" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>zigzag</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="zigzag" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>zigzag</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="arrow" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>arrow</p></oas-card>
+  <oas-badge ribbon text="HOT" ribbon-form="arrow" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>arrow</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" rolled style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>fold + rolled end</p></oas-card>
+  <oas-badge ribbon text="HOT" rolled style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>fold + rolled end</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 240px"><p>diagonal + ribbon-size=lg</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -449,13 +449,13 @@ The `ribbon` boolean attribute (or `mode="ribbon"`) enables a ribbon corner — 
 `ribbon-size` offers three tiers for `diagonal` (`sm` default / `md` / `lg`); a tier only changes the fallback band height, font size and pin depth. The host can override `--oas-badge-diagonal-height` / `--oas-badge-diagonal-font` / `--oas-badge-diagonal-pin` / `--oas-badge-diagonal-text-inset` custom properties, which take precedence over the tier.
 
 <DemoBlock title="diagonal size tiers sm / md / lg">
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>ribbon-size=sm (default)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="SALE" ribbon-form="diagonal" ribbon-size="md" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="SALE" ribbon-form="diagonal" ribbon-size="md" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>ribbon-size=md</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="50% OFF" ribbon-form="diagonal" ribbon-size="lg" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 200px"><p>ribbon-size=lg</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -463,13 +463,13 @@ The `ribbon` boolean attribute (or `mode="ribbon"`) enables a ribbon corner — 
 `offset` fine-tunes the position of every ribbon shape: `offset="x,y"` shifts by px on top of the shape's own anchor (x positive rightward, y positive downward, negative values allowed), composing orthogonally with `placement` / `ribbon-position` / `ribbon-vertical`.
 
 <DemoBlock title="Ribbon offset fine-tune">
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" offset="0,20" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" ribbon-direction="left" offset="0,20" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 180px"><p>bookmark left + offset=0,20</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" offset="0,-8" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>fold + offset=0,-8</p></oas-card>
+  <oas-badge ribbon text="HOT" offset="0,-8" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>fold + offset=0,-8</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="SALE" ribbon-form="diagonal" offset="-30,0" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="SALE" ribbon-form="diagonal" offset="-30,0" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal + offset=-30,0</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -481,31 +481,31 @@ The `ribbon` boolean attribute (or `mode="ribbon"`) enables a ribbon corner — 
 Anchors pin the ribbon to an edge/corner (the fold notch auto-flips on bottom anchors), and `offset` fine-tunes any arbitrary position.
 
 <DemoBlock title="Ribbon anchors: angular corners">
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-left" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal top-left</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-right" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="top-right" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal top-right</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-left" style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal bottom-left</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-right" style="overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" ribbon-anchor="bottom-right" style="flex-shrink: 0; overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>diagonal bottom-right</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
 <DemoBlock title="Ribbon anchors: fold positions (hug left/right)">
-  <oas-badge ribbon text="HOT" ribbon-anchor="left" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="HOT" ribbon-anchor="left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 160px"><p>fold left (edge center)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-anchor="right" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="HOT" ribbon-anchor="right" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 160px"><p>fold right (edge center)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-left" style="margin-inline-end: var(--oas-space-4)">
+  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-left" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
     <oas-card style="width: 160px"><p>fold bottom-left (notch flipped)</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-right">
+  <oas-badge ribbon text="HOT" ribbon-anchor="bottom-right" style="flex-shrink: 0">
     <oas-card style="width: 160px"><p>fold bottom-right (notch flipped)</p></oas-card>
   </oas-badge>
 </DemoBlock>
@@ -515,23 +515,23 @@ Anchors pin the ribbon to an edge/corner (the fold notch auto-flips on bottom an
 `premium` adds a metallic gold treatment to the ribbon: a multi-stop light-gold-to-dark-gold gradient with a deep-gold fine outline (clipped shapes get the outline traced along their clip-path silhouette), and the text color is fixed to near-black `#1a1a1a`. It composes orthogonally with `color` with the priority `premium` > `color` > semantic default, and works with every `ribbon-form`; dark theme adapts automatically (driven by the `--oas-preset-gold` token).
 
 <DemoBlock title="Premium metallic">
-  <oas-badge ribbon text="HOT" premium style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium fold</p></oas-card>
+  <oas-badge ribbon text="HOT" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium fold</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="LIMITED" premium color="success" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium overrides color</p></oas-card>
+  <oas-badge ribbon text="LIMITED" premium color="success" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium overrides color</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="NEW" ribbon-form="bookmark" premium style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium bookmark</p></oas-card>
+  <oas-badge ribbon text="NEW" ribbon-form="bookmark" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium bookmark</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="BEST" ribbon-form="seal" premium style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>premium seal</p></oas-card>
+  <oas-badge ribbon text="BEST" ribbon-form="seal" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>premium seal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="HOT" ribbon-form="diagonal" premium style="margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
+  <oas-badge ribbon text="HOT" ribbon-form="diagonal" premium style="flex-shrink: 0; margin-inline-end: var(--oas-space-4); overflow: hidden; border-radius: var(--oas-radius-lg)">
     <oas-card style="width: 160px"><p>premium diagonal</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="DEAL" ribbon-form="banner" premium placement="start">
-    <oas-card><p>premium banner</p></oas-card>
+  <oas-badge ribbon text="DEAL" ribbon-form="banner" premium placement="start" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>premium banner</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -540,26 +540,26 @@ Anchors pin the ribbon to an edge/corner (the fold notch auto-flips on bottom an
 `color` supports the four semantic colors `primary` / `success` / `warning` / `danger`, following the theme (light/dark); preset names and arbitrary color values are also supported (injected via `--oas-preset-*` tokens / the raw value).
 
 <DemoBlock title="Colored ribbon">
-  <oas-badge ribbon text="HOT" color="primary" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>primary</p></oas-card>
+  <oas-badge ribbon text="HOT" color="primary" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>primary</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="FREE" color="success" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>success</p></oas-card>
+  <oas-badge ribbon text="FREE" color="success" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>success</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="ENDING" color="warning" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>warning</p></oas-card>
+  <oas-badge ribbon text="ENDING" color="warning" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>warning</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="SOLD OUT" color="danger">
-    <oas-card><p>danger</p></oas-card>
+  <oas-badge ribbon text="SOLD OUT" color="danger" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>danger</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
 <DemoBlock title="Ribbon preset & custom colors">
-  <oas-badge ribbon text="LIMITED" color="geekblue" style="margin-inline-end: var(--oas-space-4)">
-    <oas-card><p>geekblue</p></oas-card>
+  <oas-badge ribbon text="LIMITED" color="geekblue" style="flex-shrink: 0; margin-inline-end: var(--oas-space-4)">
+    <oas-card style="width: 160px"><p>geekblue</p></oas-card>
   </oas-badge>
-  <oas-badge ribbon text="DEAL" color="#7c3aed">
-    <oas-card><p>#7c3aed</p></oas-card>
+  <oas-badge ribbon text="DEAL" color="#7c3aed" style="flex-shrink: 0">
+    <oas-card style="width: 160px"><p>#7c3aed</p></oas-card>
   </oas-badge>
 </DemoBlock>
 
@@ -568,9 +568,9 @@ Anchors pin the ribbon to an edge/corner (the fold notch auto-flips on bottom an
 Besides the `text` attribute, arbitrary content can be passed through `slot="ribbon"` (the slot takes precedence when present).
 
 <DemoBlock title="Custom content">
-  <oas-badge ribbon>
+  <oas-badge ribbon style="flex-shrink: 0">
     <span slot="ribbon">New - 20% off</span>
-    <oas-card><p>Custom content via slot="ribbon"</p></oas-card>
+    <oas-card style="width: 160px"><p>Custom content via slot="ribbon"</p></oas-card>
   </oas-badge>
 </DemoBlock>
 

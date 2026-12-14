@@ -1329,11 +1329,14 @@ describe('OASBadge premium 金属质感', () => {
     const style = el.shadowRoot!.querySelector('style')!.textContent!
     expect(style.indexOf('.ribbon.premium {')).toBeGreaterThan(style.indexOf('.ribbon.color-success {'))
     expect(style.indexOf('.ribbon.premium {')).toBeGreaterThan(style.indexOf('.ribbon.color-danger {'))
-    // premium 自带渐变/描边/文字色声明，不依赖 color 变量注入
+    // premium 自带实底金/inset 刻感/描边/文字色声明，不依赖 color 变量注入；
+    // 禁回退 linear-gradient：axe 对渐变背景按底层页面色合成（dark 下误判 1.01:1，实抓）
     const premiumRule = cssRule(style, '.ribbon.premium')
-    expect(premiumRule).toContain('background: linear-gradient')
+    expect(premiumRule).toContain('background-color: var(--oas-preset-gold)')
+    expect(premiumRule).toContain('inset')
     expect(premiumRule).toContain('color-mix')
     expect(premiumRule).toContain('border: 1px solid')
+    expect(premiumRule).not.toContain('linear-gradient')
     // 文字色：近黑 + 金属刻感 text-shadow（不再用 color-mix 棕金，可读性差）
     const textRule = cssRule(style, '.ribbon.premium .ribbon-text')
     expect(textRule).toContain('color: #1a1a1a')
@@ -1348,14 +1351,14 @@ describe('OASBadge premium 金属质感', () => {
     expect(rule).not.toContain('#faad14')
   })
 
-  it('裁剪形态 premium 用 drop-shadow 轮廓描边（box border 会被 clip-path 裁掉）', () => {
+  it('裁剪形态 premium 去 border（不用 drop-shadow：filter 在文字祖先上会使 axe 背景合成回退页面底色）', () => {
     const el = mount({ ribbon: '', text: 'HOT', premium: '' })
     const style = el.shadowRoot!.querySelector('style')!.textContent!
     // 多选择器合写规则：取首个选择器起的整段规则体（至首个 }）
     const m = style.match(/\.ribbon\.premium\.form-triangle[\s\S]*?\{([\s\S]*?)\}/)
     const rule = m![1]!
     expect(rule).toContain('border: none;')
-    expect(rule).toContain('filter: drop-shadow')
+    expect(rule).not.toContain('filter')
   })
 
   it('premium 与形态正交：form 与 premium class 并存', () => {

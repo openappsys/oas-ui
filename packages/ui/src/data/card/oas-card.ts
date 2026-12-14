@@ -51,7 +51,10 @@ const STYLE = `
 }
 /* 链接卡：内部锚点做整卡包装，透明化锚点自身样式；有 href 时才呈现手型。
    容器型挂在「最外层 wrapper」（卡片自身即内容，内容节点不做容器）：
-   .card-link 是 block（宽度由宿主给定），container-type 不会塌缩内容；
+   .card-link 是 block（宽度由宿主给定），普通流满宽下 container-type 不塌缩内容；
+   但 inline-size containment 使子树固有宽度贡献为 0——宿主处于 shrink-to-fit 上下文
+   （flex item / inline-block 包裹，如 oas-badge 内嵌）且无显式宽度时会坍缩为边框宽，
+   此类场景宿主必须显式给宽（如 style="width: 160px"）；
    带名查询防止被外层更近的匿名容器误命中。 */
 .card-link {
   display: block;
