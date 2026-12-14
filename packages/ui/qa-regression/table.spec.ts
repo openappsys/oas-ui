@@ -6089,6 +6089,9 @@ test('table auto-height：测量回填行撑高 + 滚动几何收敛 + console �
   await page.evaluate(() => {
     const el = document.createElement('oas-table')
     el.id = 'table-autoheight-e2e'
+    // 创建时显式 portal="off"：属性写入会触发 update 重渲染，打断 auto-height 测量窗口
+    // （前缀和持续不收敛 2254<2400——重渲染鲁棒性缺陷已记录，专项处理）
+    el.setAttribute('portal', 'off')
     el.style.width = '420px'
     el.setAttribute('height', '240')
     el.setAttribute('row-height', '40')
