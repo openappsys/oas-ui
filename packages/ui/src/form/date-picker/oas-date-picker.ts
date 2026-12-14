@@ -1091,6 +1091,9 @@ export class OASDatePicker extends OASFormElement {
     // open 态断连回收 portal 会话（不留孤儿宿主）
     this.portalSession?.destroy()
     this.portalSession = null
+    // onReconnect 重挂的外点/Tab 兜底监听无 cleanup 登记位（重连 → 再断连净泄漏）——幂等摘除
+    removeOutsideDismiss(this.handleOutsideClick)
+    document.removeEventListener('keydown', this.handleDocTabKey, true)
     super.disconnectedCallback()
   }
 

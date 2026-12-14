@@ -227,9 +227,6 @@ export class OASContextMenu extends OASElement {
     // 子元素通道观察器（重连后重建；items 属性显式时子元素被忽略，观察器空转无副作用）
     this.ensureChildObserver()
     const open = this.hasAttr('open')
-    // 会话同步先行（受控 open 写入 / 重连路径统一入口）：面板落位宿主后再做显隐（show/close
-    // 直呼路径各自的 sync 调用与本处幂等互备）
-    this.syncPortalSession()
     this.anchorEl.hidden = !open
     // open 状态迁移（受控 setAttribute 与右键/长按/show(x,y) 触发都会走到这里）→ oas-open-change
     if (this.prevOpen !== null && this.prevOpen !== open) {
@@ -278,6 +275,10 @@ export class OASContextMenu extends OASElement {
       this.contextTarget = null
     }
     this.wasOpen = open
+    // 会话同步放 update 末尾（dropdown 同款先例）：关闭路径的焦点回还在前——
+    // 若同步（destroy 搬回面板）先行，搬移丢焦点会让「焦点还在菜单内」判定失效、回焦被跳过；
+    // 放末尾仍覆盖受控 open 直写与重连路径的挂载
+    this.syncPortalSession()
   }
 
   /** 视口内锚定：超出右/下边界时向左/上回退 */

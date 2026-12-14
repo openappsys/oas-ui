@@ -379,3 +379,53 @@ test('tree-select 开态断连重连：portal 重建 + 外点恢复（重连对�
     timeout: 5000,
   })
 })
+test('context-menu 默认 portal：右键打开、菜单内焦点、关闭回焦触发源（焦点回原位回归）', async ({ page }) => {
+  await page.goto('/components/context-menu.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-context-menu')
+  // 组件设计：右键自身插槽内容打开 + 记录触发源（rememberTrigger 只认组件内目标）
+  await page.evaluate(() => {
+    const el = document.createElement('oas-context-menu')
+    el.id = 'cm-portal-def'
+    el.setAttribute(
+      'items',
+      JSON.stringify([
+        { label: '动作一', value: 'a' },
+        { label: '动作二', value: 'b' },
+      ]),
+    )
+    el.innerHTML = '<button id="cm-rightclick-target" style="padding:12px">右键目标</button>'
+    document.body.appendChild(el)
+  })
+  await up(page, '#cm-portal-def')
+  await page.evaluate(() => {
+    const el = document.querySelector('#cm-portal-def')!
+    const btn = el.querySelector('#cm-rightclick-target') as HTMLElement
+    btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))
+  })
+  // 菜单打开（portal 无关断言：宿主存在或锚显隐二选一，规避环境差异）
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('#cm-portal-def')
+      if (!el) return false
+      const anchor = el.shadowRoot?.querySelector('.menu-anchor')
+      const portalOpen = document.querySelectorAll('.oas-portal-contextmenu').length > 0
+      return portalOpen || (anchor != null && !anchor.hasAttribute('hidden'))
+    },
+    null,
+    { timeout: 5000 },
+  )
+  // 关闭（Esc 走共享层栈）→ 焦点回右键目标（曾：update 顶部 sync 先搬面板丢焦点 → 回焦被跳过 → 焦点丢 body）
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('#cm-portal-def')
+      const anchor = el?.shadowRoot?.querySelector('.menu-anchor')
+      const portalGone = document.querySelectorAll('.oas-portal-contextmenu').length === 0
+      return portalGone && (anchor == null || anchor.hasAttribute('hidden'))
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const focusId = await page.evaluate(() => document.activeElement?.id ?? '')
+  expect(focusId, '关闭后焦点回触发源（不丢 body）').toBe('cm-rightclick-target')
+})

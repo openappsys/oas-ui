@@ -659,6 +659,9 @@ export class OASPopconfirm extends OASElement {
 
   private applyOpen(reason: OpenChangeReason): void {
     this.pendingReason = reason
+    // 打开即复位 focusout 关闭标记（disabled 等路径的 focusout 会置位但无关闭跟随——
+    // 残留会让下一次真实关闭误跳过回焦）
+    this.focusOutClose = false
     this.writeOpenAttr(true)
   }
 
