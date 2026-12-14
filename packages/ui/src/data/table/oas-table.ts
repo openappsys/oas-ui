@@ -4550,7 +4550,9 @@ export class OASTableBase extends OASElement {
 
   private onFilterDocClick = (e: Event): void => {
     if (!this.filterPanel) return
-    if (this.filterPanel.contains(e.target as Node) || this.contains(e.target as Node)) return
+    // composedPath 判定（retarget 安全）：portal 态面板在宿主 shadow 内，e.target 已 retarget
+    // 到宿主 div，contains 恒 false → 点面板内非选项区被误判外点即关
+    if (e.composedPath().includes(this.filterPanel) || e.composedPath().includes(this)) return
     this.closeFilterPanel()
   }
 

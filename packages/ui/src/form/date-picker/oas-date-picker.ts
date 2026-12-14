@@ -1054,7 +1054,10 @@ export class OASDatePicker extends OASFormElement {
       this.focusWithin = false
       this.emit('blur')
     })
-    this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    this.onCleanup(() => {
+      removeOutsideDismiss(this.handleOutsideClick)
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
+    })
     // 视口 resize / 祖先滚动时重定位（仅展开态有意义）；capture 捕获滚动以覆盖任何可滚动祖先
     window.addEventListener('resize', this.repositionOnViewportChange)
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
@@ -1240,6 +1243,10 @@ export class OASDatePicker extends OASFormElement {
     if (this.openState) {
       this.syncPortalSession()
       addOutsideDismiss(this.handleOutsideClick)
+      // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
+      // 「面板开 + 焦点在 body」形态（Safari 点击不聚焦/程序化开面板）下 Tab 后面板悬空不收；
+      // 只兜事件源在组件外/宿主外的形态，组件内 Tab 交由既有通道处置（对齐 time-picker 同款通道）
+      document.addEventListener('keydown', this.handleDocTabKey, true)
       // 移动形态：bottom-sheet 承载容器（设置 open 展开底部抽屉）；PC 形态：移除 open 回落自身 fixed 定位
       if (this.isMobileSheet()) {
         this.sheetEl?.setAttribute('open', '')
@@ -1249,8 +1256,22 @@ export class OASDatePicker extends OASFormElement {
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
+      // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
+      document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.syncPortalSession()
     }
+  }
+
+  /** document 级 Tab 兜底（capture）：事件源在组件外/宿主外 → 收面板放行导航（组件内 Tab 走既有通道） */
+  private handleDocTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Tab') return
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const path = e.composedPath()
+    const inPortal = this.portalSession
+      ? path.includes(this.portalSession.host) || path.includes(this.dropdown!)
+      : false
+    if (path.includes(this) || inPortal) return
+    this.requestOpen(false)
   }
 
   /** 移动形态判定：触屏（coarse pointer）或窄视口（<768px）→ 面板由 bottom-sheet 底部抽屉承载 */

@@ -555,7 +555,6 @@ export class OASShareSheet extends OASElement {
       this.returnFocus = null
       if (target && target.isConnected) target.focus()
     }
-    this.syncPortalSession()
     this.wasOpen = open
   }
 }

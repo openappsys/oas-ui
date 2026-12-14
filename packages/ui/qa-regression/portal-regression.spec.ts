@@ -181,3 +181,44 @@ test('open 态移除元素：无孤儿 portal 宿主（断连回收回归）', a
     timeout: 5000,
   })
 })
+test('modal 内嵌 select：层级账本纳入非 portal 浮层（responsive 指南承诺场景回归）', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-modal')
+  await defined(page, 'oas-select')
+  await page.evaluate(() => {
+    const modal = document.createElement('oas-modal')
+    modal.id = 'modal-nested'
+    modal.setAttribute('visible', '')
+    modal.setAttribute('title', '内嵌下拉')
+    modal.innerHTML =
+      '<div style="padding:16px"><oas-select id="sel-in-modal"></oas-select></div><div slot="footer"></div>'
+    document.body.appendChild(modal)
+    const sel = modal.querySelector('oas-select')!
+    sel.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '选项甲', value: 'jia' },
+        { label: '选项乙', value: 'yi' },
+      ]),
+    )
+  })
+  await up(page, '#modal-nested')
+  await page.evaluate(() => {
+    const sel = document.querySelector('#sel-in-modal')!
+    ;(sel.shadowRoot?.querySelector('.trigger') as HTMLElement | null)?.click()
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-select').length > 0, null, { timeout: 5000 })
+  // 层级：select 宿主高于 modal 遮罩/面板（曾 1000 < 1050/1051 被压住不可见不可点）
+  const r = await page.evaluate(() => {
+    const selHost = document.querySelector('.oas-portal-select')!
+    const selZ = Number(getComputedStyle(selHost).zIndex)
+    const mask = document.querySelector('oas-modal[visible]')?.shadowRoot?.querySelector('.mask')
+    const maskZ = mask ? Number(getComputedStyle(mask).zIndex) : null
+    // 点击选项 → 值生效（可点性）
+    const opt = selHost.shadowRoot?.querySelector('[role="option"], .option') as HTMLElement | null
+    opt?.click()
+    return { selZ, maskZ, value: document.querySelector('#sel-in-modal')!.getAttribute('value') }
+  })
+  expect(r.selZ).toBeGreaterThan(r.maskZ ?? 0)
+  expect(r.value).not.toBeNull()
+})

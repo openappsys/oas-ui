@@ -1120,6 +1120,12 @@ export class OASTreeSelect extends OASFormElement {
   }
 
   /** 受控模式：open 属性变化驱动内部开合态 */
+  /** 重连重同步：非受控开态断连（会话已销毁、面板已还原 detached shadow）后重挂，
+   *  update 的 syncOpenControl 无 open 属性早退、portal 不重建——这里显式补一次 */
+  protected override onReconnect(): void {
+    this.syncPortalSession()
+  }
+
   private syncOpenControl(): void {
     if (!this.hasAttribute('open')) return
     const target = this.getAttr('open', '') !== 'false'

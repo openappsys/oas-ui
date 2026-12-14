@@ -625,13 +625,18 @@ export class OASDropdown extends OASElement {
       this.portalSession.destroy()
       this.portalSession = null
     }
-    this.portalSession = mountOverlayPortal({
+    const session = mountOverlayPortal({
       component: 'dropdown',
       style: STYLE,
       panel: this.anchorEl,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
     })
+    if (!session) return
+    this.portalSession = session
+    // focusout 通道扩 portal 宿主：面板搬移后焦点离开面板的事件不再冒泡到组件元素——
+    // 宿主上补挂同款监听（onFocusOut 已是宿主感知版，relatedTarget 留宿主内则忽略）
+    session.host.addEventListener('focusout', this.onFocusOut)
   }
 
   private handleOutside = (e: MouseEvent): void => {

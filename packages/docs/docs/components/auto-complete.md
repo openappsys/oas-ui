@@ -303,7 +303,7 @@ onMounted(() => {
 | `options` | 选项，JSON 数组 `[{ label, value, disabled?, group? }]`（group 为分组标题） | `Option[] \| string` | `[]` |
 | `placeholder` | 占位提示 | `string` | — |
 | `placement` | 面板 12 向放置（引擎翻转/RTL 镜像结果写 data-placement） | `string` | `bottom-start` |
-| `portal` | 建议面板挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。header/footer/empty 插槽经宿主桥接，变量/主题经设施转发 | `string` | `on` |
+| `portal` | 建议面板挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。header/footer 插槽经宿主桥接，变量/主题经设施转发 | `string` | `on` |
 | `readonly` | 只读（可聚焦可复制不可输入，聚焦与键盘不展开建议） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
 | `size` | 尺寸档位：small / medium / large（默认 medium，就近跟随 config-provider 注入） | `string` | `medium` |

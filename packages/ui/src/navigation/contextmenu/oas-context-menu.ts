@@ -92,6 +92,10 @@ export class OASContextMenu extends OASElement {
   }
 
   override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（菜单随面板还原 detached shadow 后由 update 关闭路径移除，
+    // 不留孤儿宿主——外点/Esc 监听已随断连摘除，无自愈路径，必须显式回收）
+    this.portalSession?.destroy()
+    this.portalSession = null
     // 基类 onCleanup 一次性执行后会清空；断开时主动释放 Esc 层，重连后由 open 边沿重压
     this.releaseEscapeLayer?.()
     this.releaseEscapeLayer = null
