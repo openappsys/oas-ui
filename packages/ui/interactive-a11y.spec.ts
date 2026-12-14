@@ -345,45 +345,6 @@ const NODE_EXEMPTIONS: NodeRuleExemption[] = [
     reason:
       'app-bar 菜单钮（shadow 内）的 aria-controls 指向 light DOM 的 oas-drawer#side-drawer，axe 的 shadow 作用域内解析不到跨树 IDREF（实测目标存在）',
   },
-  {
-    rule: 'aria-valid-attr-value',
-    // select 虚拟模式：activedescendant 指向 vlist shadow 内选项行（跨树 IDREF，同 stepper 族）；
-    // axe 实测 critical（10k 选项虚拟 demo，cap 外首扫）
-    target: /\.trigger/,
-    summary: /Invalid ARIA attribute value: aria-activedescendant="([^"]+)"/,
-    page: /^select\.html$/,
-    attr: 'aria-activedescendant',
-    refHostTag: 'oas-select',
-    targetHostTag: 'oas-virtual-list',
-    // 万级选项虚拟滚动 demo（非 cap 窗口内的深页 demo）：分片扫描时由包含它的那片负责活性断言
-    demoMarker: '#select-virtual',
-    reason:
-      'select 虚拟模式触发器的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析，需求单登记）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
-  },
-  {
-    rule: 'aria-valid-attr-value',
-    // combobox 虚拟模式：activedescendant 指向 vlist shadow 内选项行（跨树 IDREF，同 select 族）
-    target: /^input/,
-    summary: /Invalid ARIA attribute value: aria-activedescendant="([^"]+)"/,
-    page: /^combobox\.html$/,
-    attr: 'aria-activedescendant',
-    refHostTag: 'oas-combobox',
-    targetHostTag: 'oas-virtual-list',
-    reason:
-      'combobox 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）。AT 跨 shadow 播报为已知缺口（NVDA ㊴ 实测不解析，需求单登记）——豁免仅覆盖 axe 静态误报，不掩盖读屏缺口',
-  },
-  {
-    rule: 'aria-valid-attr-value',
-    // auto-complete 虚拟模式：同 select/combobox 族（终审实抓）
-    target: /^input/,
-    summary: /Invalid ARIA attribute value: aria-activedescendant="([^"]+)"/,
-    page: /^auto-complete\.html$/,
-    attr: 'aria-activedescendant',
-    refHostTag: 'oas-auto-complete',
-    targetHostTag: 'oas-virtual-list',
-    reason:
-      'auto-complete 虚拟模式输入框的 aria-activedescendant 指向 oas-virtual-list shadow 内选项行，axe 不跨树解析 IDREF（目标真实存在，选项随键盘流高亮）',
-  },
 ]
 
 interface AppliedNodeExemption {
@@ -465,6 +426,13 @@ async function verifyExemptedRefs(page: Page, applied: AppliedNodeExemption[]): 
       while ('host' in node && (node as ShadowRoot).host) {
         const host = (node as ShadowRoot).host
         chain.push(host.localName)
+        // portal 宿主（data-oas-<component>-portal，浮层程序缺省 on）视作 owner 组件 shadow
+        // 的延伸树：面板搬进 body 级宿主后 shadow host 链在此断开（vlist 的链变成
+        // [oas-virtual-list, div, body]，不再经过 oas-combobox）——按宿主标记属性还原 owner tag，
+        // 跨树 IDREF 校验的「目标在 <组件> shadow 内」判定才与挂载位置解耦
+        const portalAttr = [...host.attributes].find((a) => /^data-oas-[a-z-]+-portal$/.test(a.name))
+        const portalOwner = portalAttr ? /^data-oas-([a-z-]+)-portal$/.exec(portalAttr.name) : null
+        if (portalOwner) chain.push('oas-' + portalOwner[1])
         node = host.getRootNode()
       }
       return chain

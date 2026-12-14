@@ -14,6 +14,10 @@ function mount(attrs: Record<string, string> = {}): OASCombobox {
   const el = new OASCombobox()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.options) el.setAttribute('options', OPTIONS)
+  // 遗留套件统一 portal="off"：默认 on 后面板搬进 body 级宿主 shadow，activedescendant
+  // 跨 shadow 不写（悬空 IDREF）——键盘流语义断言需原位路径；portal 流由 portal 专属
+  // 回归覆盖（对齐 select 单测先例）
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -1421,5 +1425,29 @@ describe('外部 label 命名优先级（update 直调路径）', () => {
     await new Promise((r) => setTimeout(r, 0))
     el.value = 'banana'
     expect(input.getAttribute('aria-label'), '外部 label 解除后恢复内建回退名').toBe('请选择')
+  })
+})
+
+describe('portal 态 activedescendant 通道（防跨树悬空回归）', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  it('默认 portal=on：展开与键盘导航均不写 activedescendant（防搬移前写后悬空回归）；portal=off 正常写', () => {
+    const el = mount({ portal: 'on' })
+    open(el)
+    expect(input(el).getAttribute('aria-expanded'), '面板已展开（防空展开假绿）').toBe('true')
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(input(el).getAttribute('aria-activedescendant'), 'portal 态不写跨树悬空 IDREF').toBeNull()
+    el.remove()
+
+    const off = mount({ portal: 'off' })
+    open(off)
+    input(off).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(input(off).getAttribute('aria-activedescendant'), 'portal=off 原位路径正常写（防恒不写的反向回归）').toMatch(
+      /^combobox-option-\d+$/,
+    )
+    off.remove()
   })
 })

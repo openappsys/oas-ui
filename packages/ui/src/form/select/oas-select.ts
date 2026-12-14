@@ -2204,7 +2204,9 @@ export class OASSelect extends OASFormElement {
       this.triggerEl.removeAttribute('aria-activedescendant')
       return
     }
-    const n = this.navigableCount()
+    // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
+    // （悬空引用，axe aria-valid-attr-value 实抓）——活动项播报走 live region（对齐 auto-complete）
+    const n = this.portalSession ? 0 : this.navigableCount()
     if (n > 0 && this.activeIndex >= 0 && this.activeIndex < n) {
       this.triggerEl.setAttribute('aria-activedescendant', `opt-${this.activeIndex}`)
     } else {

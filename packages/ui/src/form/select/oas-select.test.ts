@@ -3370,3 +3370,28 @@ describe('OASSelect portal 默认行为', () => {
   // 移动形态（matchMedia 粗指针）不 portal：面板静态内嵌 bottom-sheet——
   // happy-dom 无真实 matchMedia 粗指针，该形态由组件移动形态既有测试与真浏览器覆盖。
 })
+
+describe('portal 态 activedescendant 通道（防跨树悬空回归）', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  it('默认 portal=on：展开与键盘导航均不写 activedescendant（防搬移前写后悬空回归）；portal=off 正常写', () => {
+    const el = mount({ portal: 'on' })
+    open(el)
+    expect(trigger(el).getAttribute('aria-expanded'), '面板已展开（防空展开假绿）').toBe('true')
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-activedescendant'), 'portal 态不写跨树悬空 IDREF').toBeNull()
+    el.remove()
+
+    const off = mount({ portal: 'off' })
+    open(off)
+    trigger(off).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(
+      trigger(off).getAttribute('aria-activedescendant'),
+      'portal=off 原位路径正常写（防恒不写的反向回归）',
+    ).toMatch(/^opt-\d+$/)
+    off.remove()
+  })
+})

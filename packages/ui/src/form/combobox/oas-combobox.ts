@@ -759,6 +759,10 @@ export class OASCombobox extends OASFormElement {
         this.positionDropdown()
       }
       this.syncPortalSession()
+      // 搬移后幂等补同步：renderListbox 末尾的 syncActive 跑在搬移前（portalSession 未建立
+      // 时写了 activedescendant），面板进宿主后该 IDREF 悬空（axe aria-valid-attr-value 实抓）
+      // ——对齐 context-menu「打开分支 sync 先行 + 末尾幂等 sync 双调」先例
+      this.syncActive()
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
@@ -1504,7 +1508,9 @@ export class OASCombobox extends OASFormElement {
     const i = this.input
     if (!i) return
     const n = this.visibleOptions().length
-    if (this.hasAttr('open') && n > 0 && this.activeIndex >= 0 && this.activeIndex < n) {
+    // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
+    // （悬空引用，axe aria-valid-attr-value 实抓）——活动项播报走 live region（对齐 auto-complete）
+    if (this.hasAttr('open') && !this.portalSession && n > 0 && this.activeIndex >= 0 && this.activeIndex < n) {
       i.setAttribute('aria-activedescendant', `combobox-option-${this.activeIndex}`)
     } else {
       i.removeAttribute('aria-activedescendant')

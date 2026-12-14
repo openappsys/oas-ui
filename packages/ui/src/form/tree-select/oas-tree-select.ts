@@ -2212,7 +2212,10 @@ export class OASTreeSelect extends OASFormElement {
   /** combobox 的 aria-activedescendant 指向高亮行（仅展开时） */
   private syncAriaActiveDescendant(): void {
     if (!this.triggerEl) return
-    if (!this.openState || this.visibleFlat().length === 0) {
+    // portal 态不写 activedescendant：节点行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
+    // （悬空引用，axe aria-valid-attr-value 实抓）——对齐 auto-complete/select/combobox 模式；
+    // 虚拟模式的 vlist 内层 shadow 跨树播报缺口与 portal 无关（NVDA ㊴ 需求单同族，记录）
+    if (!this.openState || this.portalSession || this.visibleFlat().length === 0) {
       this.triggerEl.removeAttribute('aria-activedescendant')
       return
     }
