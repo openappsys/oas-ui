@@ -588,6 +588,7 @@ These four behaviors are current by design (not pending fixes) — align expecta
 | `multiple` | Multiple selection | `boolean` | — |
 | `name` | Form field name for the file (default `file`) | `string` | — |
 | `paste` | Paste upload (off by default; clipboard files enter the list when on) | `boolean` | — |
+| `portal` | Preview/crop overlay mounting: default on — each overlay portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `replace` | Replace semantics at max-count=1 (new file replaces the old instead of being rejected) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
 | `show-file-list` | File list visibility (`"false"` hides it, keeping only the drop zone) | `string` | `true` |

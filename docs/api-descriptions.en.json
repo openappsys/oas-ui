@@ -5869,7 +5869,8 @@
       "required": "Required marker (drives the native valueMissing validation chain; not passed through to the inner control)",
       "crop": "Pre-upload image cropping (picture/picture-card + image accept): picked images open the built-in crop dialog first; the canvas crop result is queued on confirm",
       "crop-aspect": "Fixed crop aspect ratio (e.g. `1:1`, `16:9`); invalid/missing = free ratio",
-      "storage-key": "Persistence key for file list metadata (opt-in): stores name/size/type/status/url in localStorage (**no file content**); restores after reload — done entries come back completed (no re-upload, persisted hover hint), error/pending come back as pending with one `oas-change`; changing the key reloads immediately, removing it stops writing; broken JSON or a version mismatch is ignored"
+      "storage-key": "Persistence key for file list metadata (opt-in): stores name/size/type/status/url in localStorage (**no file content**); restores after reload — done entries come back completed (no re-upload, persisted hover hint), error/pending come back as pending with one `oas-change`; changing the key reloads immediately, removing it stops writing; broken JSON or a version mismatch is ignored",
+      "portal": "Preview/crop overlay mounting: default on — each overlay portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "File list change, `detail: { files, value }` (`files` is the entry snapshot; `value` is the submittable file metadata JSON `[{ name, size, type }]`, `''` for an empty list, from which oas-form derives oas-values-change)",

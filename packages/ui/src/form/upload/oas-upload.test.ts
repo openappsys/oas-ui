@@ -6,6 +6,8 @@ import '../form-item/index.js'
 function mount(attrs: Record<string, string> = {}): OASUpload {
   const el = new OASUpload()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 遗留单测原位路径（预览/裁剪浮层的 portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -1090,6 +1092,7 @@ describe('OASUpload form-associated（原生表单集成）', () => {
   } {
     const el = new OASUpload()
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.setAttribute('portal', 'off') // 原位路径（同 mount 守卫）
     const fake = { setFormValue: vi.fn(), setValidity: vi.fn(), labels: null, form: null }
     ;(el as unknown as { internals_: unknown }).internals_ = fake
     document.body.appendChild(el)

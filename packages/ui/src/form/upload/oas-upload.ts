@@ -3,6 +3,7 @@ import { formatByte } from '@oas-ui/core/format-byte'
 import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * 上传条目：本地新选文件（File），或已上传回显记录（{name, url}，初值语义、状态 done）。
@@ -879,6 +880,8 @@ export class OASUpload extends OASFormElement {
       'required',
       // 文件列表元数据持久化（opt-in；localStorage）
       'storage-key',
+      // 预览/裁剪浮层挂载：portal（缺省 on，off 回退原位）
+      'portal',
     ]
   }
 
@@ -892,6 +895,42 @@ export class OASUpload extends OASFormElement {
   private previewMask: HTMLElement | null = null
   private previewBody: HTMLElement | null = null
   private previewCloseBtn: HTMLButtonElement | null = null
+  /** 预览浮层 portal 会话（默认 on；`portal="off"` 回退原位） */
+  private previewSession: OverlayPortalSession | null = null
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** 挂载/刷新单个浮层 portal（预览与裁剪共用：mask 自包含即搬运单元）；el 为 null 时回收 */
+  private mountOverlay(
+    name: 'upload-preview' | 'upload-crop',
+    el: HTMLElement | null,
+    existing: OverlayPortalSession | null,
+  ): OverlayPortalSession | null {
+    if (!el || !this.portalOn()) {
+      existing?.destroy()
+      return null
+    }
+    if (existing) {
+      if (existing.host.shadowRoot?.contains(el)) {
+        existing.forwardVars()
+        return existing
+      }
+      existing.destroy()
+    }
+    return (
+      mountOverlayPortal({
+        component: name,
+        style: STYLE,
+        panel: el,
+        owner: this,
+        zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+        mirrorHostAttrs: ['dir'],
+        inheritContext: true,
+      }) ?? null
+    )
+  }
   private _files: UploadEntry[] = []
   private statusMap = new Map<UploadEntry, FileStatus>()
   private urlMap = new Map<UploadEntry, string>()
@@ -919,6 +958,8 @@ export class OASUpload extends OASFormElement {
 
   // ---- 裁剪（crop）通道状态 ----
   private cropMask: HTMLElement | null = null
+  /** 裁剪对话框 portal 会话（默认 on；`portal="off"` 回退原位） */
+  private cropSession: OverlayPortalSession | null = null
   private cropDialogEl: HTMLElement | null = null
   private cropStage: HTMLElement | null = null
   private cropCanvas: HTMLCanvasElement | null = null
@@ -1168,6 +1209,7 @@ export class OASUpload extends OASFormElement {
       this.cropping = null
       this.releaseCropImage()
       document.removeEventListener('keydown', this.handleCropEsc)
+      this.cropSession = this.mountOverlay('upload-crop', null, this.cropSession)
       this.cropMask?.setAttribute('hidden', '')
     })
   }
@@ -1519,6 +1561,7 @@ export class OASUpload extends OASFormElement {
     this.cropDialogEl.setAttribute('aria-label', nameOf(file))
     this.cropOkBtn.textContent = this.t('modal.ok')
     if (this.cropCancelBtn) this.cropCancelBtn.textContent = this.t('modal.cancel')
+    this.cropSession = this.mountOverlay('upload-crop', this.cropMask, this.cropSession)
     this.cropMask.removeAttribute('hidden')
     this.loadCropImage(file)
     this.renderCropStage()
@@ -1733,6 +1776,7 @@ export class OASUpload extends OASFormElement {
 
   /** 关闭对话框：隐藏 + 释放图像资源 + 摘全局 Esc 监听 + 还原焦点（不动队列） */
   private closeCropDialog(): void {
+    this.cropSession = this.mountOverlay('upload-crop', null, this.cropSession)
     this.cropMask?.setAttribute('hidden', '')
     this.releaseCropImage()
     document.removeEventListener('keydown', this.handleCropEsc)
@@ -2359,6 +2403,8 @@ export class OASUpload extends OASFormElement {
       size.textContent = formatByte(sizeOf(entry))
       this.previewBody.append(name, size)
     }
+    // 预览浮层落位 portal 宿主后再显示/聚焦（跨 shadow 搬移会丢焦点）
+    this.previewSession = this.mountOverlay('upload-preview', this.previewMask, this.previewSession)
     this.previewMask.removeAttribute('hidden')
     this.previewCloseBtn?.focus()
     document.addEventListener('keydown', this.handleKeydown)
@@ -2367,6 +2413,7 @@ export class OASUpload extends OASFormElement {
 
   private closePreview(): void {
     if (!this.previewMask || this.previewMask.hasAttribute('hidden')) return
+    this.previewSession = this.mountOverlay('upload-preview', null, this.previewSession)
     this.previewMask.setAttribute('hidden', '')
     this.previousFocus?.focus()
     this.previousFocus = null

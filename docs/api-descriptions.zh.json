@@ -5622,7 +5622,8 @@
       "required": "必填标记（驱动原生校验链 valueMissing；不透传内层控件）",
       "crop": "图片上传前裁剪（picture/picture-card + accept 含图片时生效）：选择后弹内建裁剪对话框，确认以 canvas 裁剪结果入列",
       "crop-aspect": "裁剪固定宽高比（如 `1:1`、`16:9`）；非法/缺省为自由比例",
-      "storage-key": "文件列表元数据持久化键（opt-in）：写入 localStorage（`{ name, size, type, status, url? }`，**不含文件内容**）；刷新后回显——done 恢复为已完成（不可重传、hover 提示已持久化），error/待处理恢复为待处理并派发一次 oas-change；改键即时重载、移除即停止写入；坏 JSON/版本不符静默忽略"
+      "storage-key": "文件列表元数据持久化键（opt-in）：写入 localStorage（`{ name, size, type, status, url? }`，**不含文件内容**）；刷新后回显——done 恢复为已完成（不可重传、hover 提示已持久化），error/待处理恢复为待处理并派发一次 oas-change；改键即时重载、移除即停止写入；坏 JSON/版本不符静默忽略",
+      "portal": "预览/裁剪浮层挂载：默认 on——打开时浮层各自 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-change": "文件列表变化，`detail: { files, value }`（`files` 为条目快照；`value` 为可提交文件元数据 JSON `[{ name, size, type }]`，空列表为 `''`，供 oas-form 派生 oas-values-change）",
