@@ -454,6 +454,13 @@ export class OASAvatarGroup extends OASElement {
     })
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     const avatars = Array.from(this.querySelectorAll('oas-avatar')) as HTMLElement[]
     const size = this.getAttr('size', '')

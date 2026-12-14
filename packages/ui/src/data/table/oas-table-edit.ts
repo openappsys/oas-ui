@@ -952,6 +952,11 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     const el = document.createElement(col.editComponent!) as HTMLElement
     el.className = 'cell-editor cell-editor-component'
     el.setAttribute('part', 'cell-editor')
+    // 单元格微编辑器显式原位（portal="off"）：通用通道同样成立——面板搬移会破坏
+    // 「面板内交互 ≠ 离开编辑器」的失焦抑制前提（editComponent 允许任意库内浮层编辑器：
+    // combobox / time-picker / cascader / tree-select / auto-complete / mentions）。
+    // 捕获祖先场景的免疫由后续 portal 感知专项处理。
+    el.setAttribute('portal', 'off')
     // 初值双注入：attribute（attribute-only 契约组件）+ property（仅当元素真拥有 value
     // property——含原型链与 class field；无条件赋值会给无 property 元素建 expando，读值时
     // expando 先于 attribute 命中，attribute-only 组件的用户新值被静默吞掉——实抓）

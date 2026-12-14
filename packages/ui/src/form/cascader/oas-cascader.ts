@@ -862,6 +862,13 @@ export class OASCascader extends OASElement {
     return true
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     // 移动形态同步：coarse pointer（触屏）或窄视口（<768px）→ bottom-sheet 底部抽屉承载
     this.syncMobileMode()
@@ -1378,7 +1385,9 @@ export class OASCascader extends OASElement {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
     // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
-    if (e.composedPath().includes(this)) return
+    // portal 态：面板/宿主在 path 中但不在 this 内——按「组件内」判定
+    const path = e.composedPath()
+    if (path.includes(this) || (this.portalSession && path.includes(this.portalSession.host))) return
     this.setOpen(false)
   }
 

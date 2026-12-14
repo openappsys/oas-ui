@@ -884,6 +884,13 @@ export class OASTreeSelect extends OASFormElement {
     }
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     // 移动形态同步：coarse pointer（触屏）或窄视口（<768px）→ bottom-sheet 底部抽屉承载
     this.syncMobileMode()
@@ -1134,7 +1141,9 @@ export class OASTreeSelect extends OASFormElement {
 
   /** portal 会话同步（桌面展开且非 off → 面板移入宿主；移动形态/off/收起 → 拆会话还原） */
   private syncPortalSession(): void {
-    const want = this.hasAttr('open') && !this.isMobileSheet() && this.portalOn()
+    // 非受控开合（setOpen）只写内部开态不反射 open 属性——want 须读 openState，
+    // 否则默认用法下 portal 永不挂载（死代码）
+    const want = this.openState && !this.isMobileSheet() && this.portalOn()
     if (!want) {
       this.portalSession?.destroy()
       this.portalSession = null
@@ -1252,7 +1261,11 @@ export class OASTreeSelect extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    // 面板 portal 到 body 级宿主后，面板/宿主在 path 中但不在 this 与 shadow 内——按「组件内」判定
+    const inPortal = this.portalSession
+      ? path.includes(this.portalSession.host) || path.includes(this.dropdown!)
+      : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.setOpen(false)
       return
     }
@@ -1274,7 +1287,9 @@ export class OASTreeSelect extends OASFormElement {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget
     // 到外层宿主导致误判「组件外」，与 handleOutsideClick 同款写法
-    if (e.composedPath().includes(this)) return
+    // portal 态：面板/宿主在 path 中但不在 this 内——按「组件内」判定（搜索框/展开箭头在宿主侧）
+    const path = e.composedPath()
+    if (path.includes(this) || (this.portalSession && path.includes(this.portalSession.host))) return
     this.setOpen(false)
   }
 

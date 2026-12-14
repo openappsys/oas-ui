@@ -116,10 +116,11 @@ describe('form 组件文案 locale 切换（i18n 集成）', () => {
     expect(trigger.querySelectorAll('.chip').length).toBe(3)
     expect(trigger.querySelector('.chip-plus')!.textContent).toBe('+2')
 
-    // 空态
+    // 空态（portal="off"：portal 流由真浏览器 e2e 覆盖，此处 shadow 直查空态文案）
     setLocale('zh-CN')
     const emptyEl = document.createElement('oas-tree-select')
     emptyEl.setAttribute('options', '[]')
+    emptyEl.setAttribute('portal', 'off')
     document.body.appendChild(emptyEl)
     emptyEl.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.click()
     expect(emptyEl.shadowRoot!.querySelector<HTMLElement>('.empty')!.textContent).toBe('暂无数据')

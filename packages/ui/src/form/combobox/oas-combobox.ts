@@ -659,6 +659,13 @@ export class OASCombobox extends OASFormElement {
     }
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     // 消费宿主写入标记（同步复位：属性写入无 open 迁移时也不留脏标志）
     const openFromHost = this.openFromHost

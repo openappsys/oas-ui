@@ -43,6 +43,8 @@ import { isSsrRuntime } from './ssr-runtime.js'
 const HOST_ATTR_PREFIX = 'data-oas-'
 /** portal 宿主类名前缀：`oas-portal-<component>`（宿主级 ::part 定位钩子） */
 const HOST_CLASS_PREFIX = 'oas-portal-'
+/** 活跃 portal 宿主集合（层级协调用；destroy 时移除） */
+const activeHosts = new Set<HTMLElement>()
 
 /** 从 STYLE 文本抽取引用到的自定义属性名（`var(--x` 形态，去重保序） */
 function collectStyleVars(style: string): string[] {
@@ -189,12 +191,21 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       //（originalNext 被移除时 insertBefore 抛 NotFoundError）——校验锚点有效性 + try/finally
       // 保证任何异常下面板都还原、宿主都不残留。
       const ownerRoot = owner.shadowRoot ?? (owner as HTMLElement & { shadow?: ShadowRoot }).shadow
+      // 原父有效性：连接中，或仍是 owner 子树的一员（open 态 owner.remove() 后 destroy 时
+      // originalParent 已断连但仍属 owner 子树——按子树归属还原原位次，重连后结构不变；
+      // 旧判定要求 isConnected 会把 select 的 .dropdown（原生父是嵌套的 oas-bottom-sheet
+      // light 节点）错塞到 ownerRoot 末尾，重连后移动形态找不到 dropdown）
+      const parentInOwnerSubtree =
+        originalParent != null &&
+        (originalParent === ownerRoot || (ownerRoot != null && ownerRoot.contains(originalParent)))
       try {
         if (host.shadowRoot?.contains(panel)) {
-          if (originalParent?.isConnected && originalNext && originalNext.parentNode === originalParent) {
-            originalParent.insertBefore(panel, originalNext)
-          } else if (originalParent?.isConnected) {
-            originalParent.appendChild(panel)
+          if (originalParent && (originalParent.isConnected || parentInOwnerSubtree)) {
+            if (originalNext && originalNext.parentNode === originalParent) {
+              originalParent.insertBefore(panel, originalNext)
+            } else {
+              originalParent.appendChild(panel)
+            }
           } else if (ownerRoot) {
             ownerRoot.appendChild(panel)
           }
@@ -206,12 +217,31 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         }
       } finally {
         host.remove()
+        activeHosts.delete(host)
       }
     },
   }
 
   // 先挂宿主、后搬面板：面板不经历「脱离文档」窗口（跨 shadow 搬移会丢焦点/触发断开语义）
   ;(target ?? document.body).appendChild(host)
+  // 跨组件层级协调：全部宿主平铺 body，名义 z（calc 表达式）在各组件间不可比——
+  // 高层级浮层（遮罩/抽屉 z≥1040）内嵌套低层级下拉（z=1000）时，下拉宿主会被外层
+  // 遮罩整个盖住（不可见不可点）。挂载时按既有宿主的实际计算层级取 max：新宿主名义值
+  // 不高于既有 max 时抬到 max+1（新开浮层恒在既有浮层之上，LIFO 语义；成对组件
+  // [遮罩 z低 / 面板 z高] 顺序挂载时名义相对序保留——后挂面板名义更高、不被抬升）。
+  // happy-dom 等环境 computed z-index 解析不出数值时跳过协调（NaN 守卫）。
+  if (typeof getComputedStyle === 'function') {
+    let maxZ = 0
+    for (const h of activeHosts) {
+      const z = Number.parseInt(getComputedStyle(h).zIndex, 10)
+      if (Number.isFinite(z) && z > maxZ) maxZ = z
+    }
+    const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)
+    if (Number.isFinite(nominal) && Number.isFinite(maxZ) && maxZ >= nominal) {
+      host.style.zIndex = String(maxZ + 1)
+    }
+  }
+  activeHosts.add(host)
   root.appendChild(panel)
   // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
   // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。

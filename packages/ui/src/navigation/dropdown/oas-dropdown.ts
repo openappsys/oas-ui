@@ -456,6 +456,9 @@ export class OASDropdown extends OASElement {
    * 在二次断开时不再有 cleanup 兜底，必须在组件自身再摘一次）。
    */
   override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
     // Esc 层在基类 cleanup 一次性执行后不会重挂——断开时主动释放，重连后由 update/open 边沿重压
     this.releaseEscapeLayer?.()
     this.releaseEscapeLayer = null
@@ -727,7 +730,13 @@ export class OASDropdown extends OASElement {
 
   /** 指针/焦点移到的目标是否仍在「宿主 + 浮层面板」区域内（跨 shadow 时 relatedTarget 已 retarget 到 shadow host） */
   private hoverTargetInside(rel: EventTarget | null): boolean {
-    return !!rel && rel instanceof Node && (this.contains(rel) || this.shadow.contains(rel))
+    // portal 态：面板/宿主子树按「组件内」判定（focus/hover 通道不得因面板搬移自闭合）
+    const host = this.portalSession?.host
+    return (
+      !!rel &&
+      rel instanceof Node &&
+      (this.contains(rel) || this.shadow.contains(rel) || (host != null && (host === rel || host.contains(rel))))
+    )
   }
 
   private onFocusIn = (): void => {

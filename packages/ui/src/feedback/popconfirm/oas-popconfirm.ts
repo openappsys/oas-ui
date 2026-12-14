@@ -506,6 +506,9 @@ export class OASPopconfirm extends OASElement {
 
   /** 断开连接：基类 cleanup 摘除文档级监听后复位连接期状态，供重连幂等重挂 */
   override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
     super.disconnectedCallback()
     this.lifecycleBound = false
     this.scrollFollow = false
@@ -732,7 +735,17 @@ export class OASPopconfirm extends OASElement {
 
   /** 指针/焦点移到的目标是否仍在「宿主 + 面板」区域内（跨 shadow 时 relatedTarget 已 retarget） */
   private hoverTargetInside(rel: EventTarget | null): boolean {
-    return !!rel && rel instanceof Node && (this.contains(rel) || this.shadow.contains(rel) || rel === this)
+    // portal 态：面板/宿主在 path 与宿主子树内——焦点/悬停落面板按「组件内」判定
+    // （focus 触发通道：焦点从触发器移入 portaled 面板不得被误判为离开组件而自闭合）
+    const host = this.portalSession?.host
+    return (
+      !!rel &&
+      rel instanceof Node &&
+      (this.contains(rel) ||
+        this.shadow.contains(rel) ||
+        rel === this ||
+        (host != null && (host === rel || host.contains(rel))))
+    )
   }
 
   private onFocusIn = (): void => {
@@ -1053,6 +1066,8 @@ export class OASPopconfirm extends OASElement {
     if (this.portalSession) {
       if (this.portalSession.host.shadowRoot?.contains(this.popoverEl)) {
         this.portalSession.forwardVars()
+        // open 期间宿主侧新增的插槽内容补桥接（幂等：已桥接节点原地不动）
+        this.portalSession.bridgeSlots()
         return
       }
       this.portalSession.destroy()
@@ -1100,6 +1115,9 @@ export class OASPopconfirm extends OASElement {
     const arrowEl = this.popoverEl.querySelector<HTMLElement>('[data-popper-arrow]')
     if (arrowEl) arrowEl.hidden = !this.showArrow()
     if (open) {
+      // 会话同步先行：面板落位 portal 宿主后再移焦（跨 shadow 搬移会丢焦点——
+      // 先聚焦后搬移的顺序会把焦点丢到 body，键盘/读屏用户打开即失焦）
+      this.syncPortalSession()
       // 先解除隐藏再移焦：aria-hidden=true 时面板 display:none，其中的 ok 按钮
       // 不可聚焦，applyInitialFocus 会静默失败（焦点仍停在 trigger）——顺序必须先显示后聚焦
       this.popoverEl.setAttribute('aria-hidden', 'false')
@@ -1113,7 +1131,6 @@ export class OASPopconfirm extends OASElement {
       else removeOutsideDismiss(this.handleOutside)
       this.syncWidth()
       this.placePanel()
-      this.syncPortalSession()
       this.syncScrollFollow(true)
     } else {
       this.clearOpenTimer()

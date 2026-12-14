@@ -978,6 +978,13 @@ export class OASCoupon extends OASElement {
     return label
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     if (!this.cardHostEl || !this.triggerEl) return
     this.applyZ()

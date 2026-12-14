@@ -470,6 +470,13 @@ export class OASMentions extends OASFormElement {
     })
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     // 遗留属性名规范：旧 prefix（与 DOM 内建只读冲突，Vue 走 property 会吞数组值）迁移到 trigger
     this.normalizeLegacyAlias('trigger', 'prefix')
@@ -891,6 +898,8 @@ export class OASMentions extends OASFormElement {
     if (this.portalSession) {
       if (this.portalSession.host.shadowRoot?.contains(this.panel)) {
         this.portalSession.forwardVars()
+        // open 期间宿主侧新增的插槽内容补桥接（幂等：已桥接节点原地不动）
+        this.portalSession.bridgeSlots()
         return
       }
       this.portalSession.destroy()

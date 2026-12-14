@@ -1377,6 +1377,15 @@ export class OASUpload extends OASFormElement {
     return true
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.previewSession?.destroy()
+    this.previewSession = null
+    this.cropSession?.destroy()
+    this.cropSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     const input = this.input
     const zone = this.zone

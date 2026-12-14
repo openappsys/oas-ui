@@ -540,10 +540,12 @@ export class OASFilter extends OASElement {
   /** 打开前的焦点元素（关闭时焦点回带） */
   private openTriggerFocus: HTMLElement | null = null
 
-  /** 外点关闭 handler（openListeners 生命周期内挂 / 摘） */
+  /** 外点关闭 handler（openListeners 生命周期内挂 / 摘）。
+   *  portal 态面板在宿主内：面板/宿主点击按「组件内」判定（面板内点选不得误关抽屉） */
   private readonly onOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
     if (path.includes(this)) return
+    if (this.panelSession && path.includes(this.panelSession.host)) return
     this.setOpen(false)
   }
 
@@ -692,6 +694,13 @@ export class OASFilter extends OASElement {
   }
 
   override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.maskSession?.destroy()
+    this.maskSession = null
+    this.panelSession?.destroy()
+    this.panelSession = null
+    // 清理注册位复位：重连后 bindOpenListeners 重新注册（否则二次断连泄漏后续清理）
+    this.openCleanupRegistered = false
     super.disconnectedCallback()
     this.unbindOpenListeners()
   }

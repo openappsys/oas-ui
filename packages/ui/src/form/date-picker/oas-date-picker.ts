@@ -1081,6 +1081,13 @@ export class OASDatePicker extends OASFormElement {
     return true
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     // 移动形态同步：coarse pointer（触屏）或窄视口（<768px）→ bottom-sheet 底部抽屉承载
     this.syncMobileMode()
@@ -1191,7 +1198,9 @@ export class OASDatePicker extends OASFormElement {
    * 调用顺序在开合分支最前（面板先进入最终宿主，后续焦点/定位都落在最终位置）。
    */
   private syncPortalSession(): void {
-    const want = this.hasAttr('open') && !this.isMobileSheet() && this.portalOn()
+    // 非受控开合（bootPanel/requestOpen）只写内部开态不反射 open 属性——want 须读 openState，
+    // 否则默认用法下 portal 永不挂载（死代码）
+    const want = this.openState && !this.isMobileSheet() && this.portalOn()
     if (!want) {
       this.portalSession?.destroy()
       this.portalSession = null
@@ -1706,11 +1715,11 @@ export class OASDatePicker extends OASFormElement {
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (
-      !path.includes(this) ||
-      ((this.portalSession ? path.includes(this.portalSession.host) : false) &&
-        !path.some((n) => n instanceof Node && this.shadow.contains(n)))
-    ) {
+    // 面板 portal 到 body 级宿主后，面板/宿主在 path 中但不在 this 与 shadow 内——按「组件内」判定
+    const inPortal = this.portalSession
+      ? path.includes(this.portalSession.host) || path.includes(this.dropdown!)
+      : false
+    if (!path.includes(this) && !inPortal && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
       this.revertInput()
       this.requestOpen(false)
     }

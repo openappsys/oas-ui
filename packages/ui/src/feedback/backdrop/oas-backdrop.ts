@@ -458,6 +458,8 @@ export class OASBackdrop extends OASElement {
     if (this.portalSession) {
       if (this.portalSession.host.shadowRoot?.contains(moved)) {
         this.portalSession.forwardVars()
+        // open 期间宿主侧新增的插槽内容补桥接（幂等：已桥接节点原地不动）
+        this.portalSession.bridgeSlots()
         return
       }
       this.portalSession.destroy()

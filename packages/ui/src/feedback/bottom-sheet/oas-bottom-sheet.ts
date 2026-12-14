@@ -349,6 +349,13 @@ export class OASBottomSheet extends OASElement {
     return true
   }
 
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     const sheet = this.sheet
     if (!sheet) return
@@ -729,6 +736,8 @@ export class OASBottomSheet extends OASElement {
     if (this.portalSession) {
       if (this.portalSession.host.shadowRoot?.contains(moved)) {
         this.portalSession.forwardVars()
+        // open 期间宿主侧新增的插槽内容补桥接（幂等：已桥接节点原地不动）
+        this.portalSession.bridgeSlots()
         return
       }
       this.portalSession.destroy()

@@ -516,6 +516,13 @@ export class OASShareSheet extends OASElement {
     // keydown 通道扩 portal 宿主：shadow 内监听在面板搬移后收不到 Esc/Tab（trap 失效）
     session.host.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent))
   }
+  override disconnectedCallback(): void {
+    // open 态断连回收 portal 会话（不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     const heading = this.getAttr('heading', '').trim() || this.t('shareSheet.title')
     if (this.headingEl) this.headingEl.textContent = heading
@@ -535,6 +542,9 @@ export class OASShareSheet extends OASElement {
     this.renderChannels()
 
     const open = this.hasAttribute('open')
+    // 会话同步先行：面板落位 portal 宿主后再移焦（跨 shadow 搬移会丢焦点——
+    // 先聚焦后搬移的顺序会把焦点丢到 body，键盘/读屏用户打开即失焦）
+    this.syncPortalSession()
     if (open && !this.wasOpen) {
       const active = document.activeElement
       this.returnFocus = active instanceof HTMLElement && active !== this ? active : null
