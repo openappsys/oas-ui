@@ -242,7 +242,8 @@
       "placement": "面板 12 向放置（引擎翻转/RTL 镜像结果写 data-placement）",
       "autofocus": "挂载后聚焦内部输入框",
       "virtual": "虚拟滚动（复用 oas-virtual-list 仅渲染可视窗口；带 group 的选项自动回退全量渲染）",
-      "item-height": "虚拟滚动定高（px，配合 virtual，默认 36）"
+      "item-height": "虚拟滚动定高（px，配合 virtual，默认 36）",
+      "portal": "建议面板挂载：默认 on——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。header/footer/empty 插槽经宿主桥接，变量/主题经设施转发"
     },
     "events": {
       "oas-change": "选中或清空，`detail: { value, label }`",
@@ -339,7 +340,8 @@
       "color": "遮罩底色：任意 CSS 色值，或 11 预设名（`magenta`/`red`/`volcano`/`orange`/`gold`/`lime`/`green`/`cyan`/`blue`/`geekblue`/`purple`，映射 `--oas-preset-*` token）；未设置回落 `--oas-backdrop-bg`",
       "opacity": "遮罩浓度：档位 `thin`(0.35) / `default`(0.55) / `thick`(0.75) 或 0–1 数字；只作用于底色层（不压暗遮罩内容）；非法值回落 `--oas-backdrop-opacity`",
       "persistent": "持久遮罩：点击遮罩不派发 `oas-click`（宿主事件驱动关闭失效），改为内容 shake 反馈提示不可关闭",
-      "stop-propagation": "点击遮罩阻断事件穿透到宿主文档（默认 true；`\"false\"` 允许冒泡）"
+      "stop-propagation": "点击遮罩阻断事件穿透到宿主文档（默认 true；`\"false\"` 允许冒泡）",
+      "portal": "遮罩挂载：默认 on——打开时遮罩 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发"
     },
     "events": {
       "oas-click": "点击遮罩，`detail.originalEvent` 为原始点击事件",

@@ -8406,6 +8406,13 @@
                 "text": "string"
               },
               "default": "36"
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [
@@ -15284,6 +15291,13 @@
               }
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "transparent"
             },
             {
@@ -16071,6 +16085,13 @@
             },
             {
               "name": "keyboard-aware",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
+              "name": "portal",
               "type": {
                 "text": "string"
               },
@@ -18643,7 +18664,17 @@
           "customElement": true,
           "attributes": [
             {
-              "name": "open"
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "mode",
@@ -18778,7 +18809,17 @@
           "customElement": true,
           "attributes": [
             {
-              "name": "open"
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "heading",
@@ -18901,7 +18942,17 @@
           "customElement": true,
           "attributes": [
             {
-              "name": "open"
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "storage-key",

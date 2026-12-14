@@ -248,7 +248,8 @@
       "placement": "12-direction panel placement (engine flip/RTL result written to data-placement)",
       "autofocus": "Focuses the inner input after mounting",
       "virtual": "Virtual scrolling (renders only the visible window via oas-virtual-list; grouped options fall back to full rendering)",
-      "item-height": "Fixed virtual row height in px (with virtual, default 36)"
+      "item-height": "Fixed virtual row height in px (with virtual, default 36)",
+      "portal": "Suggestion panel mounting: default on — the panel portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. header/footer/empty slots are bridged via the host; CSS variables and theme are forwarded"
     },
     "events": {
       "oas-change": "Selected or cleared, `detail: { value, label }`",
@@ -349,7 +350,8 @@
       "color": "Overlay background color: any CSS color value, or one of the 11 preset names (`magenta`/`red`/`volcano`/`orange`/`gold`/`lime`/`green`/`cyan`/`blue`/`geekblue`/`purple`, mapped to `--oas-preset-*` tokens); falls back to `--oas-backdrop-bg` when unset",
       "opacity": "Overlay opacity: levels `thin` (0.35) / `default` (0.55) / `thick` (0.75) or a 0–1 number; applies to the scrim layer only (does not dim overlay content); invalid values fall back to `--oas-backdrop-opacity`",
       "persistent": "Persistent overlay: mask clicks do not emit `oas-click` (host-driven closing stops working); the content shakes instead as a not-closable hint",
-      "stop-propagation": "Stop mask clicks from propagating into the host document (default true; `\"false\"` allows bubbling)"
+      "stop-propagation": "Stop mask clicks from propagating into the host document (default true; `\"false\"` allows bubbling)",
+      "portal": "Backdrop mounting: default on — the mask portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded"
     },
     "events": {
       "oas-click": "Backdrop clicked, `detail.originalEvent` is the original click event",
