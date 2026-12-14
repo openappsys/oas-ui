@@ -4,6 +4,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { getLocaleName } from '@oas-ui/i18n/registry'
 import { computePosition, getViewport } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { formatTick, niceTicks, type ChartTicks } from './ticks.js'
 
 export type ChartType =
@@ -338,11 +339,47 @@ const HB_TICK_DY = 16
  */
 export class OASChart extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['type', 'data', 'options', 'aria-label']
+    return ['type', 'data', 'options', 'aria-label', 'portal']
   }
 
   private dataProp: ChartData | null = null
   private optionsProp: ChartOptions | null = null
+  /** portal 会话：默认开启——浮层移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private tooltipSession: OverlayPortalSession | null = null
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步（浮层可见 → 移入宿主；隐藏 → 拆会话还原） */
+  private syncTooltipPortal(): void {
+    const moved = this.tooltipEl
+    if (!moved || moved.getAttribute('data-visible') !== 'true' || !this.portalOn()) {
+      this.tooltipSession?.destroy()
+      this.tooltipSession = null
+      return
+    }
+    if (this.tooltipSession) {
+      if (this.tooltipSession.host.shadowRoot?.contains(moved)) {
+        this.tooltipSession.forwardVars()
+        return
+      }
+      this.tooltipSession.destroy()
+      this.tooltipSession = null
+    }
+    const session = mountOverlayPortal({
+      component: 'chart',
+      style: STYLE,
+      panel: moved,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + 1000)',
+      mirrorHostAttrs: ['dir'],
+      inheritContext: true,
+    })
+    if (!session) return
+    this.tooltipSession = session
+  }
 
   /** 当前渲染是否开启内置浮层（update 时随 options 同步，hover 判定直接读） */
   private tooltipOn = false
@@ -1320,6 +1357,8 @@ export class OASChart extends OASElement {
     // 纯文本写入（formatter 返回值不解析 HTML）
     el.textContent = this.tooltipText(ctx)
     el.setAttribute('data-visible', 'true')
+    // 浮层落位 portal 宿主后再定位（fixed 坐标在宿主内语义不变）
+    this.syncTooltipPortal()
     const pos = computePosition(
       shape.getBoundingClientRect(),
       el.getBoundingClientRect(),
@@ -1335,13 +1374,17 @@ export class OASChart extends OASElement {
     el.style.top = `${pos.top}px`
   }
 
-  /** 隐藏浮层（保留单例节点复用，只切可见态） */
+  /** 隐藏浮层（拆 portal 会话还原面板；单例节点保留复用） */
   private hideTooltip(): void {
     this.tooltipEl?.setAttribute('data-visible', 'false')
+    this.tooltipSession?.destroy()
+    this.tooltipSession = null
   }
 
   /** 销毁浮层节点（tooltip 关闭 / 断开连接清理用；默认零孤儿浮层） */
   private destroyTooltip(): void {
+    this.tooltipSession?.destroy()
+    this.tooltipSession = null
     this.tooltipEl?.remove()
     this.tooltipEl = null
     // DSD 快照可能带出未登记的浮层节点：一并清掉（关闭即销毁，不留残余）

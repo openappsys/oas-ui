@@ -4,6 +4,27 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：chart 自定义 tooltip portal 缺省开启后，本套件维持原位路径覆盖
+// （浮层驻留组件 shadow，tooltip-柱体几何对照断言才成立）。portal 流由 chart-portal.spec.ts 覆盖。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-chart').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-chart') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('chart 渲染产出与 aria：图形节点随类型渲染、role=img 可命名；空数据空态占位可见', async ({ page }) => {
   await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-chart')

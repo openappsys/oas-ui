@@ -1,0 +1,51 @@
+// portal 语义回归：chart 自定义 tooltip（options.tooltip）默认 portal（缺省 on）——
+// 浮层搬入 body 级宿主；pointerout 隐藏后回收还原。自建确定性实例（demo 页懒渲染不可依赖）。
+import { test, expect } from '@playwright/test'
+import { up } from './helpers'
+
+test('chart tooltip 默认 portal：hover 落位宿主、移出回收还原', async ({ page }) => {
+  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => customElements.get('oas-chart') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-chart')
+    el.id = 'chart-portal'
+    el.setAttribute('type', 'bar')
+    el.setAttribute('options', '{"tooltip":true}')
+    el.setAttribute('data', '{"labels":["一季度","二季度","三季度"],"series":[{"name":"销售额","data":[120,200,90]}]}')
+    document.body.appendChild(el)
+  })
+  await up(page, '#chart-portal')
+  // 真实鼠标悬停第一个数据图元（pointerover 委托按 [data-chart-datum] 命中 → 浮层显示 + portal）。
+  // 先滚到位：组件「滚动即收浮层」，hover 引发的滚动会在挂载后立刻隐藏（时序竞态）
+  const bar = page.locator('#chart-portal svg [data-chart-datum]').first()
+  await bar.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(150)
+  await bar.hover()
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-chart').length > 0, null, { timeout: 5000 })
+  const shown = await page.evaluate(() => {
+    const el = document.querySelector('#chart-portal')!
+    const ph = [...document.querySelectorAll('.oas-portal-chart')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    if (!ph) return { error: 'no tooltip portal host' }
+    const tip = ph.shadowRoot?.querySelector('[part="tooltip"]')
+    return {
+      visible: tip?.getAttribute('data-visible') === 'true',
+      text: tip?.textContent?.slice(0, 30) ?? '',
+      detached: el.shadowRoot?.querySelector('[part="tooltip"]') == null,
+    }
+  })
+  expect(shown.error).toBeUndefined()
+  expect(shown.visible).toBe(true)
+  expect(shown.text?.length ?? 0).toBeGreaterThan(0)
+  // 浮层已离开组件 shadow（宿主 shadow 内渲染）
+  expect(shown.detached).toBe(true)
+
+  // 移出数据图元 → pointerout → 隐藏 + 宿主回收 + 节点还原
+  await page.mouse.move(5, 5)
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-chart').length === 0, null, { timeout: 5000 })
+  const restored = await page.evaluate(
+    () => document.querySelector('#chart-portal')?.shadowRoot?.querySelector('[part="tooltip"]') != null,
+  )
+  expect(restored).toBe(true)
+})

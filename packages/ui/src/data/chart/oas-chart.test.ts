@@ -22,6 +22,8 @@ const MULTI = JSON.stringify({
 function mount(attrs: Record<string, string> = {}): OASChart {
   const el = new OASChart()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 遗留单测原位路径（tooltip portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
