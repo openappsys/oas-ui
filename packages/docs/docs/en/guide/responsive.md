@@ -67,7 +67,7 @@ Container queries inside components follow these rules (a naming-pair guard live
 
 Anchored / fullscreen overlays rendered in-place with `position: fixed` get their containing block captured by transform / filter / backdrop-filter / contain ancestors (audit measurements: +17~670px offsets, fullscreen masks collapsing to the ancestor box) — our own modal ships backdrop-filter, so **a form nested in a glass container triggers it**; this is not a rare edge.
 
-**Current status**: the `oas-select` panel portals by default (moved into a body-level host on open, restored on close; CSS variables/theme/host state are forwarded by the facility); `portal="off"` keeps it in-place. Other overlay components are being onboarded batch by batch (popover-family may keep using `append-to`).
+**Current status**: overlay panels **portal by default** (moved into a body-level host on open, restored on close; CSS variables/theme/host state are forwarded by the facility); `portal="off"` keeps it in-place. Covered: the form dropdown family (select / combobox / auto-complete / date-picker / time-picker / tree-select / cascader / mentions), dropdown / popconfirm / contextmenu, table filter panel & cell tooltip, avatar-group overflow panel, chart hover tooltip, kanban move menu, commerce coupon / filter drawer, upload preview & crop, and the feedback fullscreen family (page-loading / backdrop / bottom-sheet / curtain / share-sheet). Anchored exceptions: the navigation-menu panel is absolutely anchored (unaffected by containing-block capture, no portal); viewport-anchored components (back-top / affix / app-bar etc.) are out of scope.
 
 Three conventions:
 

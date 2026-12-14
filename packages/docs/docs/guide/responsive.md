@@ -67,7 +67,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 
 下拉、弹层这类「锚定/全屏」浮层，原位 `position: fixed` 会被 transform / filter / backdrop-filter / contain 祖先捕获包含块（审计实测：偏移 +17~+670px、全屏遮罩退化成祖先盒）——本库 modal 自带 backdrop-filter，**玻璃容器里嵌表单即可触发**，不是罕见边角。
 
-**当前状态**：`oas-select` 面板默认 portal（打开时移入 body 级宿主、关闭还原原位；CSS 变量/主题/宿主状态由设施转发）；`portal="off"` 回退原位。其余浮层组件逐批接入（popover 系可继续用 `append-to`）。
+**当前状态**：浮层组件面板**默认 portal**（打开时移入 body 级宿主、关闭还原原位；CSS 变量/主题/宿主状态由设施转发）；`portal="off"` 回退原位。已覆盖：form 下拉族（select / combobox / auto-complete / date-picker / time-picker / tree-select / cascader / mentions）、dropdown / popconfirm / contextmenu / table 过滤面板与单元格浮层、avatar-group 折叠弹层、chart 悬停浮层、kanban 移动菜单、commerce coupon / filter 抽屉、upload 预览与裁剪、feedback 全屏遮罩族（page-loading / backdrop / bottom-sheet / curtain / share-sheet）。锚定例外：navigation-menu 面板为 absolute 锚定（不受包含块捕获影响，不 portal）；视口锚定组件（back-top / affix / app-bar 等）不适用本节。
 
 三个约定：
 
