@@ -3,9 +3,10 @@
 import { test, expect } from '@playwright/test'
 import { panelGeometryAcrossOpens, up } from './helpers'
 
-// 本文件为遗留 select 流程套件：select 的 portal 属性缺省关闭（实验性 opt-in），面板驻留组件
-// shadow——本文件的 shadow 穿透断言（chips / vlist / 选项行 / live region）按缺省路径成立。
-// 默认 portal 路径（portal="on"）由 select-portal.spec.ts 在真实浏览器覆盖。
+// 本文件为遗留 select 流程套件：select 的 portal 属性缺省开启后，本套件维持原位路径覆盖
+// （面板驻留组件 shadow）——本文件的 shadow 穿透断言（chips / vlist / 选项行 / live region）
+// 按 portal="off" 注入路径成立。默认 portal 路径（portal="on"）由 select-portal.spec.ts 与
+// portal-regression.spec.ts 在真实浏览器覆盖。
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const patch = () => document.querySelectorAll('oas-select').forEach((el) => el.setAttribute('portal', 'off'))

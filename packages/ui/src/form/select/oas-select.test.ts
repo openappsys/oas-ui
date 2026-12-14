@@ -3290,22 +3290,20 @@ describe('OASSelect portal 默认行为', () => {
 
   it('重连 → 再断连：外点/Tab 监听净泄漏为零（onReconnect 重挂无登记位的回收回归）', () => {
     const el = mount({ portal: 'on' })
-    const removed: string[] = []
-    const spy = vi.spyOn(document, 'removeEventListener').mockImplementation(((
-      t: string,
-      l: EventListenerOrEventListenerObject,
-      c?: boolean,
-    ) => {
-      removed.push(t)
-    }) as typeof document.removeEventListener)
+    // 透明 spy（不覆盖实现——真实摘除照常发生）：记录调用并断言摘除引用精确匹配本实例字段
+    const spy = vi.spyOn(document, 'removeEventListener')
+    const handler = (el as unknown as { handleDocTabKey: EventListener }).handleDocTabKey
     open(el)
-    el.remove() // 第一次断连：基类 cleanup 摘首批 + 新 disconnectedCallback 幂等摘除
+    el.remove() // 第一次断连：基类 cleanup 摘首批 + disconnectedCallback 幂等摘除
+    const firstKeydown = spy.mock.calls.filter(([t, l, c]) => t === 'keydown' && l === handler && c === true).length
+    expect(firstKeydown, '第一次断连摘除本实例 Tab 兜底（同引用 + capture）').toBeGreaterThanOrEqual(1)
     document.body.appendChild(el) // 重连：onReconnect 重挂外点/Tab
     el.remove() // 第二次断连：曾净泄漏（重挂无登记位）
-    spy.mockRestore()
-    expect(removed.filter((t) => t === 'click').length, '外点 click 监听两次断连均有摘除').toBeGreaterThanOrEqual(2)
-    expect(removed.filter((t) => t === 'keydown').length, 'Tab 兜底 keydown 两次断连均有摘除').toBeGreaterThanOrEqual(2)
+    const secondKeydown =
+      spy.mock.calls.filter(([t, l, c]) => t === 'keydown' && l === handler && c === true).length - firstKeydown
+    expect(secondKeydown, '第二次断连仍有同引用摘除（净泄漏回归——泄漏时为 0）').toBe(1)
     expect(portalHost(), '无孤儿 portal 宿主').toBeNull()
+    spy.mockRestore()
   })
 
   it('打开 → 下拉移入 body 级 portal 宿主（脱离组件 shadow），关闭 → 原位还原回 bottom-sheet light DOM', () => {

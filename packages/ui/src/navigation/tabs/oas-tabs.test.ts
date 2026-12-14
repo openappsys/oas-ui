@@ -2388,3 +2388,23 @@ describe('OASTabs 断连回收（portal 程序回归）', () => {
     spy.mockRestore()
   })
 })
+
+describe('OASTabs 断连回收（portal 程序回归）', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('重连 → 再断连：外点监听分段净摘除（onReconnect 重挂无登记位的净泄漏回归）', () => {
+    // 透明 spy（不覆盖实现——真实摘除照常发生）：外点桥接监听为 outside-dismiss 内部
+    // 包装器（非 handleMoreDocClick 原引用），断言按 click 类型分段计数
+    const spy = vi.spyOn(document, 'removeEventListener')
+    const el = mount()
+    el.remove() // 第一次断连：disconnectedCallback → removeOutsideDismiss(handleMoreDocClick)
+    const firstClick = spy.mock.calls.filter(([t]) => t === 'click').length
+    expect(firstClick, '第一次断连应有外点监听摘除').toBeGreaterThanOrEqual(1)
+    document.body.appendChild(el) // 重连：onReconnect → addOutsideDismiss 重挂（曾无登记位）
+    el.remove() // 第二次断连（曾净泄漏 1 条 document click 监听——重挂无登记位）
+    const secondClick = spy.mock.calls.filter(([t]) => t === 'click').length - firstClick
+    expect(secondClick, '重连后再断连仍有外点监听摘除（净泄漏时为 0）').toBeGreaterThanOrEqual(1)
+  })
+})
