@@ -30,6 +30,8 @@ function mount(attrs: Record<string, string> = {}): OASKanban {
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!('columns' in attrs)) el.setAttribute('columns', JSON.stringify(COLUMNS))
   if (!('cards' in attrs)) el.setAttribute('cards', JSON.stringify(CARDS))
+  // 遗留单测原位路径（移动菜单 portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }

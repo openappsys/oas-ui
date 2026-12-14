@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { HeightCache, computeDynamicWindow } from '../virtual-list/dynamic-height.js'
 
 /** 列定义：`columns` 属性（JSON）元素结构 */
@@ -733,6 +734,7 @@ export class OASKanban extends OASElement {
       'card-estimate',
       'collapsible',
       'collapsed-columns',
+      'portal',
     ]
   }
 
@@ -772,6 +774,13 @@ export class OASKanban extends OASElement {
   /** 触屏移动菜单：当前打开的卡片 id 与锚点按钮（同一时刻至多一个） */
   private menuCardId = ''
   private menuAnchor: HTMLButtonElement | null = null
+  /** portal 会话：默认开启——移动菜单移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private menuSession: OverlayPortalSession | null = null
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
 
   // ==================== 列体虚拟化（大列只渲染可视窗口） ====================
 
@@ -2378,6 +2387,20 @@ export class OASKanban extends OASElement {
 
     // fixed 定位锚在按钮下方（右缘对齐；happy-dom 无布局全 0 不影响断言路径）
     this.shadow.appendChild(menu)
+    // 菜单落位 portal 宿主后再定位（fixed 坐标在宿主内语义不变；portal="off" 不搬）
+    if (this.portalOn()) {
+      this.menuSession?.destroy()
+      this.menuSession =
+        mountOverlayPortal({
+          component: 'kanban',
+          style: STYLE,
+          panel: menu,
+          owner: this,
+          zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+          mirrorHostAttrs: ['dir'],
+          inheritContext: true,
+        }) ?? null
+    }
     const rect = anchor.getBoundingClientRect()
     const menuRect = menu.getBoundingClientRect()
     const top = rect.bottom + 4
@@ -2427,6 +2450,9 @@ export class OASKanban extends OASElement {
 
   private closeMenu = (): void => {
     this.unbindMenuDocument()
+    // 拆 portal 会话（面板还原组件 shadow 后由下方 remove 移除）
+    this.menuSession?.destroy()
+    this.menuSession = null
     if (!this.menuCardId) return
     this.shadow.querySelector('.move-menu')?.remove()
     this.menuAnchor?.setAttribute('aria-expanded', 'false')

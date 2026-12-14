@@ -3,6 +3,27 @@
 import { test, expect } from '@playwright/test'
 import { realClick, up } from './helpers'
 
+// 遗留流程套件：kanban 移动菜单 portal 缺省开启后，本套件维持原位路径覆盖
+// （菜单驻留组件 shadow，shadow 作用域查询才成立）。portal 流由 kanban-portal.spec.ts 覆盖。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-kanban').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-kanban') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('kanban 触屏「下移」：菜单下移换序并派发 oas-change（回归：idx+1 曾被原位判定静默吞掉恒为死按钮）', async ({
   page,
 }) => {

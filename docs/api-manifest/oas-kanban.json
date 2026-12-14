@@ -34,6 +34,12 @@
     {
       "name": "collapsed-columns",
       "observed": true
+    },
+    {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
     }
   ],
   "props": [
