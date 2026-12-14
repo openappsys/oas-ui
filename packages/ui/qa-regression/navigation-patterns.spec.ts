@@ -26,19 +26,37 @@ const PORTAL_TAGS = [
 ]
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((tags) => {
-    const patch = (root: ParentNode) => {
-      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
-    }
     const obs = new MutationObserver((muts) => {
       for (const m of muts) {
         for (const n of m.addedNodes) {
-          if (n instanceof Element && tags.includes(n.localName)) n.setAttribute('portal', 'off')
-          if (n instanceof Element) patch(n)
+          if (n instanceof Element) patchTree(n)
         }
       }
     })
+    // 穿透 open shadow：字段在宿主组件 shadow 内动态创建时（如 schema-form），document 级
+    // MutationObserver 够不到 shadow 边界——attachShadow hook + 递归穿透给所有 open shadow 挂观察
+    const patchTree = (root: ParentNode) => {
+      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
+      for (const node of nodes) {
+        if (node instanceof Element && node.shadowRoot) {
+          patchTree(node.shadowRoot)
+          obs.observe(node.shadowRoot, { childList: true, subtree: true })
+        }
+      }
+    }
+    const origAttach = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const root = origAttach.call(this, init)
+      if (init.mode === 'open') {
+        obs.observe(root, { childList: true, subtree: true })
+        queueMicrotask(() => patchTree(root))
+      }
+      return root
+    }
     obs.observe(document, { childList: true, subtree: true })
-    patch(document)
+    patchTree(document)
   }, PORTAL_TAGS)
 })
 
