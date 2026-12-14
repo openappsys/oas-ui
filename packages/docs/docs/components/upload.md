@@ -587,7 +587,6 @@ form.rules = {
 | `multiple` | 多选 | `boolean` | — |
 | `name` | 上传文件的表单字段名（默认 `file`） | `string` | — |
 | `paste` | 粘贴上传（默认关；开启后粘贴剪贴板文件入列） | `boolean` | — |
-| `portal` | 预览/裁剪浮层挂载：默认 on——打开时浮层各自 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `replace` | max-count=1 时替换语义（新文件替换旧文件而非拒绝） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
 | `show-file-list` | 文件列表显隐（`"false"` 隐藏，仅保留拖拽区） | `string` | `true` |

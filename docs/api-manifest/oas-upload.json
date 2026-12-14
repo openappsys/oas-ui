@@ -126,12 +126,6 @@
       "type": "string",
       "default": "",
       "observed": true
-    },
-    {
-      "name": "portal",
-      "type": "string",
-      "default": "on",
-      "observed": true
     }
   ],
   "props": [
