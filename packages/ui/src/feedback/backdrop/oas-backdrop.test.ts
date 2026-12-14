@@ -5,6 +5,8 @@ function mount(attrs: Record<string, string> = {}, inner = ''): OASBackdrop {
   const el = new OASBackdrop()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (inner) el.innerHTML = inner
+  // 遗留单测原位路径（portal 流由真浏览器 e2e 覆盖；happy-dom 跨 shadow 焦点/几何缺陷）
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -248,6 +250,7 @@ describe('OASBackdrop', () => {
       // 先挂监听再 mount：reduced-motion 下 after-show 在连接时同步派发，不能漏听
       const el = new OASBackdrop()
       el.setAttribute('open', '')
+      el.setAttribute('portal', 'off') // 原位路径（同 mount 守卫）
       const events: string[] = []
       el.addEventListener('oas-after-open', () => events.push('after-open'))
       el.addEventListener('oas-after-show', () => events.push('after-show'))

@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 const STYLE = `
 :host {
@@ -201,6 +202,7 @@ export class OASBackdrop extends OASElement {
   static override get observedAttributes(): string[] {
     return [
       'open',
+      'portal',
       'transparent',
       'blur',
       'lock-scroll',
@@ -213,6 +215,8 @@ export class OASBackdrop extends OASElement {
   }
 
   private locked = false
+  /** portal 会话：默认开启——遮罩移入 body 级宿主，规避捕获祖先的 fixed 包含块改写；`portal="off"` 回退原位 */
+  private portalSession: OverlayPortalSession | null = null
   /** 上一帧 open 属性在场信号：区分「首次打开/重开」与「持续打开」，并驱动退场分支 */
   private wasOpen = false
   /** 退场过渡进行中（防重复触发 close） */
@@ -323,6 +327,7 @@ export class OASBackdrop extends OASElement {
       this.hideTimer = null
     }
     this.removeAttribute('data-shown')
+    this.portalSession?.forwardVars() // 宿主状态镜像随 data-closing 移除刷新
     if (this.showTimer) {
       clearTimeout(this.showTimer)
       this.showTimer = null
@@ -333,12 +338,14 @@ export class OASBackdrop extends OASElement {
     }
     if (prefersReducedMotion()) {
       this.setAttribute('data-shown', '')
+      this.portalSession?.forwardVars()
       this.emitAfterOpen()
       return
     }
     this.showTimer = setTimeout(() => {
       if (this.closing || !this.hasAttr('open')) return
       this.setAttribute('data-shown', '')
+      this.portalSession?.forwardVars() // 异步帧切 data-shown：宿主侧同步（淡入规则消费）
       this.afterShowTimer = setTimeout(() => {
         if (!this.closing && this.hasAttr('open')) this.emitAfterOpen()
       }, BACKDROP_ANIM_MS)
@@ -351,6 +358,7 @@ export class OASBackdrop extends OASElement {
     this.closing = true
     this.removeAttribute('data-shown')
     this.setAttribute('data-closing', '')
+    this.portalSession?.forwardVars() // 退场态镜像同步（淡出规则在宿主侧消费）
     if (this.showTimer) {
       clearTimeout(this.showTimer)
       this.showTimer = null
@@ -371,6 +379,7 @@ export class OASBackdrop extends OASElement {
     this.closing = false
     this.removeAttribute('data-closing')
     this.removeAttribute('data-shown')
+    this.portalSession?.forwardVars()
     if (this.hideTimer) {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
@@ -424,9 +433,58 @@ export class OASBackdrop extends OASElement {
     })
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** 面板内后代查询（双位置）：原位在组件 shadow，portal 态在宿主 shadow */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
+  /** portal 会话同步（open → 遮罩移入宿主；收起/off → 拆会话还原） */
+  private syncPortalSession(): void {
+    const want = this.hasAttr('open') && this.portalOn()
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    const moved = this.panelQuery<HTMLElement>('.mask')
+    if (!moved) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(moved)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    const session = mountOverlayPortal({
+      component: 'backdrop',
+      style: STYLE,
+      panel: moved,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
+      // 宿主状态镜像：STYLE 的 `:host([open])`/`:host([data-closing])` 显隐、
+      // `:host([data-shown]) .mask`/`:host([data-closing]) .mask` 淡入淡出、
+      // `:host([transparent]) .mask/.scrim` 透明规则在 portal shadow 以宿主 div 为 :host
+      // ——无镜像则遮罩不可见/动画与透明失明
+      mirrorHostAttrs: ['dir', 'open', 'hidden', 'transparent', 'data-shown', 'data-closing'],
+      // 默认 slot 桥接：content 层走宿主 light 子节点（全屏 loading/提示/引导内容），不桥接则内容黑洞
+      slotSelector: ':scope > *',
+      inheritContext: true,
+    })
+    if (!session) return
+    this.portalSession = session
+  }
+
   protected override update(): void {
-    const mask = this.shadow.querySelector<HTMLElement>('.mask')
-    const scrim = this.shadow.querySelector<HTMLElement>('.scrim')
+    const mask = this.panelQuery<HTMLElement>('.mask')
+    const scrim = this.panelQuery<HTMLElement>('.scrim')
     if (!mask || !scrim) return
 
     // P2/P3：样式增量同步（'' = 回落 CSS 变量通道）
@@ -440,11 +498,14 @@ export class OASBackdrop extends OASElement {
     else scrim.style.removeProperty('--oas-backdrop-blur')
 
     // P8：读屏关闭通道文案（close-label 属性 > locale 兜底）
-    this.shadow
-      .querySelector<HTMLElement>('.sr-close')
-      ?.setAttribute('aria-label', this.getAttr('close-label') || this.t('modal.close'))
+    this.panelQuery<HTMLElement>('.sr-close')?.setAttribute(
+      'aria-label',
+      this.getAttr('close-label') || this.t('modal.close'),
+    )
 
     const open = this.hasAttr('open')
+    // 会话同步先行：开→遮罩落位宿主后播进入动画；关→拆会话还原后播退场
+    this.syncPortalSession()
     if (open) {
       // 进入 / 退场期间重开：取消退场、播放淡入
       if (this.closing || !this.wasOpen) this.playEnter()

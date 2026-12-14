@@ -156,6 +156,7 @@ onMounted(async () => {
 | `opacity` | 遮罩浓度：档位 `thin`(0.35) / `default`(0.55) / `thick`(0.75) 或 0–1 数字；只作用于底色层（不压暗遮罩内容）；非法值回落 `--oas-backdrop-opacity` | — | — |
 | `open` | 是否显示 | `boolean` | — |
 | `persistent` | 持久遮罩：点击遮罩不派发 `oas-click`（宿主事件驱动关闭失效），改为内容 shake 反馈提示不可关闭 | `boolean` | — |
+| `portal` | 遮罩挂载：默认 on——打开时遮罩 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `stop-propagation` | 点击遮罩阻断事件穿透到宿主文档（默认 true；`"false"` 允许冒泡） | `string` | `true` |
 | `transparent` | 遮罩透明（无底色） | — | — |
 

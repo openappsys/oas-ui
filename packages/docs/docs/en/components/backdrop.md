@@ -156,6 +156,7 @@ onMounted(async () => {
 | `opacity` | Overlay opacity: levels `thin` (0.35) / `default` (0.55) / `thick` (0.75) or a 0–1 number; applies to the scrim layer only (does not dim overlay content); invalid values fall back to `--oas-backdrop-opacity` | — | — |
 | `open` | Whether shown | `boolean` | — |
 | `persistent` | Persistent overlay: mask clicks do not emit `oas-click` (host-driven closing stops working); the content shakes instead as a not-closable hint | `boolean` | — |
+| `portal` | Backdrop mounting: default on — the mask portals to a body-level host when opened (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded | `string` | `on` |
 | `stop-propagation` | Stop mask clicks from propagating into the host document (default true; `"false"` allows bubbling) | `string` | `true` |
 | `transparent` | Transparent overlay (no background) | — | — |
 
