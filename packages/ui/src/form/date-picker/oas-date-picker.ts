@@ -960,7 +960,7 @@ export class OASDatePicker extends OASFormElement {
           <path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <span class="affix-icon suffix-icon" part="suffix-icon" hidden><slot name="suffix-icon"></slot></span>
-        <oas-bottom-sheet part="sheet" passive>
+        <oas-bottom-sheet part="sheet" passive portal="off">
           <div class="dropdown" part="dropdown">
             <div class="panel" part="panel" id="${PANEL_ID}"></div>
           </div>

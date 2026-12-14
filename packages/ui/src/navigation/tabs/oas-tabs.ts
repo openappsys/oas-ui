@@ -790,6 +790,8 @@ export class OASTabs extends OASElement {
   }
 
   override disconnectedCallback(): void {
+    // onReconnect 重挂的外点监听无 cleanup 登记位（重连 → 再断连净泄漏）——幂等摘除
+    removeOutsideDismiss(this.handleMoreDocClick)
     this.unsubCaps?.()
     this.unsubCaps = undefined
     super.disconnectedCallback()

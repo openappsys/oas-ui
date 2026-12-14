@@ -3,6 +3,30 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：date-picker 面板 portal 缺省开启后，本套件维持原位路径覆盖
+// （面板驻留组件 shadow，shadow 作用域几何断言才成立）。portal 流由 portal-regression.spec.ts
+// 的 date-picker 用例与各组件 portal 专属 spec 覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-date-picker').forEach((el) => el.setAttribute('portal', 'off'))
+      root.querySelectorAll?.('oas-time-picker').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && (n.localName === 'oas-date-picker' || n.localName === 'oas-time-picker'))
+            n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('date-picker / time-picker 面板贴输入框下方（:host 为定位祖先）', async ({ page }) => {
   // 曾现 bug：:host 缺 position: relative，[part=dropdown] 的 absolute 定位基准逃逸出 shadow，
   // top: calc(100% + 4px) 相对页面底部定位，面板掉到页面底部。

@@ -414,8 +414,30 @@ test('context-menu 默认 portal：右键打开、菜单内焦点、关闭回焦
     null,
     { timeout: 5000 },
   )
-  // 关闭（Esc 走共享层栈）→ 焦点回右键目标（曾：update 顶部 sync 先搬面板丢焦点 → 回焦被跳过 → 焦点丢 body）
-  await page.keyboard.press('Escape')
+  // 打开焦点断言：portal 宿主 shadow 内 oas-menu 持焦 + 方向键产生活动项
+  // （曾：打开即丢焦点到 body 且用例未断言焦点——C 级回归全绿漏检）
+  const focusOk = await page.evaluate(() => {
+    const el = document.querySelector('#cm-portal-def')!
+    const ph = [...document.querySelectorAll('.oas-portal-contextmenu')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    const menuRoot = ph?.shadowRoot?.querySelector('oas-menu')
+    const innerFocused = menuRoot ? menuRoot.shadowRoot?.activeElement != null : false
+    return { innerFocused, portal: !!ph }
+  })
+  expect(focusOk.portal, '菜单已落位 portal 宿主').toBe(true)
+  expect(focusOk.innerFocused, '焦点在菜单内（不丢 body）').toBe(true)
+  await page.keyboard.press('ArrowDown')
+  const activeItem = await page.evaluate(() => {
+    const el = document.querySelector('#cm-portal-def')!
+    const ph = [...document.querySelectorAll('.oas-portal-contextmenu')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    return ph?.shadowRoot?.querySelector('oas-menu')?.shadowRoot?.querySelector('[part="item"].active, .active') != null
+  })
+  expect(activeItem, '方向键导航产生活动项（键盘可达）').toBe(true)
+  // 关闭走 el.close()（宿主公开 API，经 update 关闭分支的焦点回还判定——Esc 共享层栈路径不经此分支）
+  await page.evaluate(() => (document.querySelector('#cm-portal-def') as unknown as { close: () => void }).close())
   await page.waitForFunction(
     () => {
       const el = document.querySelector('#cm-portal-def')

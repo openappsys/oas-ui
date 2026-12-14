@@ -1091,6 +1091,16 @@ export class OASSelect extends OASFormElement {
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
   }
 
+  override disconnectedCallback(): void {
+    // onReconnect 重挂的外点/Tab 监听无 cleanup 登记位（重连 → 再断连净泄漏：孤儿面板驻留 +
+    // document 监听残留，detached 组件仍响应 Tab/点击）——幂等摘除（对齐 date-picker 同款）
+    removeOutsideDismiss(this.handleOutsideClick)
+    document.removeEventListener('keydown', this.handleDocTabKey, true)
+    this.portalSession?.destroy()
+    this.portalSession = null
+    super.disconnectedCallback()
+  }
+
   protected override render(): void {
     this.shadow.innerHTML = this.template()
     this.bind()

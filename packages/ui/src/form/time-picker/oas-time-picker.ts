@@ -571,7 +571,7 @@ export class OASTimePicker extends OASFormElement {
         <svg class="chevron" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <oas-bottom-sheet part="sheet" passive>
+        <oas-bottom-sheet part="sheet" passive portal="off">
           <div class="dropdown" part="dropdown" id="${DROPDOWN_ID}">
             <div class="presets" part="presets" hidden></div>
             <div class="columns" part="columns"></div>
