@@ -41,6 +41,7 @@ function mount(attrs: Record<string, string> = {}): OASTable {
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.columns) el.setAttribute('columns', COLUMNS)
   if (!attrs.data) el.setAttribute('data', DATA)
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -3233,6 +3234,7 @@ describe('OASTable 列设置键盘替代通道（WCAG 2.5.7： 桌面列重排 /
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
     if (!('columns' in attrs)) el.setAttribute('columns', KB_COLS)
     if (!('data' in attrs)) el.setAttribute('data', KB_DATA)
+    el.setAttribute('portal', 'off')
     document.body.appendChild(el)
     return el
   }

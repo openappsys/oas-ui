@@ -28,6 +28,7 @@ function mount(attrs: Record<string, string>): OASTable {
   const el = new OASTable()
   el.setAttribute('columns', COLUMNS)
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -741,6 +742,8 @@ describe('OASTable server 行模型 a8：能力闸门矩阵', () => {
     )
     el.setAttribute('data', data)
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    // 遗留单测原位路径（过滤面板 portal 流由真浏览器 e2e 覆盖）
+    el.setAttribute('portal', 'off')
     document.body.appendChild(el)
     el.setAttribute('data', data)
     return el

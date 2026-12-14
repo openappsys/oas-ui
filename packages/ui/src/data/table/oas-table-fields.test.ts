@@ -14,6 +14,8 @@ function mount(attrs: Record<string, string> = {}): OASTable {
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   if (!attrs.columns) el.setAttribute('columns', JSON.stringify([{ key: 'name', title: '姓名' }]))
   if (!attrs.data) el.setAttribute('data', JSON.stringify([{ name: '张三' }]))
+  // 遗留单测原位路径（浮层 portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }

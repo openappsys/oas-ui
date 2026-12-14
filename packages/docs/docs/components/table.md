@@ -3525,6 +3525,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `multi-sort` | 多列排序（JSON 数组：[{ key, order }]，按数组序依次排序） | `string` | — |
 | `page-size` | 每页条数（内置分页，默认 10） | `string` | `10` |
 | `pagination` | 内置分页开关（页脚分页条；宿主自管分页时不设） | `boolean` | — |
+| `portal` | 过滤面板/单元格浮层挂载：默认 on——打开/悬停时各自 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `render-chunk` | 分批渲染（时间切片）：每帧最多渲染 N 行——首帧前 N 行同步落位，其余行经 rAF 逐帧追加直至完整；缺省/0/非法 = 全量同步渲染（零行为漂移）；虚拟滚动（height）下不适用（同开告警一次并忽略） | `string` | — |
 | `row-auto-height` | 逐行动态行高（布尔，默认关，虚拟滚动生效）：行随内容自动撑高——RO 逐行测量、未测行按 row-height 预估（滚动条长度先估计后收敛），高度修正按（行身份, 行内偏移）锚定视口不跳。需 import `@oas-ui/ui/data/table/auto-height` 注册能力；列 `wrap: true` 参与多行测量。windowed 下为混合模型：切片内实测、切片外预估 | `boolean` | — |
 | `row-draggable` | 行拖拽排序：渲染拖拽手柄列，拖放派发 oas-row-reorder；虚拟滚动（height）下禁用并告警一次 | `boolean` | — |

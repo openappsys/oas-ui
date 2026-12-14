@@ -6,6 +6,27 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { up, waitForTableMutationQuiet } from './helpers'
 
+// 遗留流程套件：table 过滤面板/单元格浮层 portal 缺省开启后，本套件维持原位路径覆盖
+// （浮层驻留组件 shadow，shadow 作用域几何断言才成立）。portal 流由 table-portal.spec.ts 覆盖。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-table').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-table') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 /** packages/ui/dist 真实路径：按本文件位置（packages/ui/qa-regression）解析，从任意 cwd 运行都指向同一份产物 */
 const builtUiDist = fileURLToPath(new URL('../dist', import.meta.url))
 
