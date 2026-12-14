@@ -1,3 +1,5 @@
+import { isSsrRuntime } from './ssr-runtime.js'
+
 /**
  * 浮层 portal 共享设施。
  *
@@ -28,7 +30,8 @@
  * 「外点/焦点判定」需按 composedPath / 宿主元素感知（popover / select 接入处有同款处理）。
  *
  * SSR 安全：模块顶层不触碰 window/document；`mountOverlayPortal` 在无 document 环境
- * 返回 null（打开动作只发生在客户端交互后，SSR 首屏零影响）。
+ * 或 SSR 渲染段（shim 提供 window/document 但标记 `__OAS_SSR__`）返回 null——宿主以
+ * open 直出时 update 会走到挂载入口，不设守卫会把面板搬出元素 shadow、DSD 快照缺面板。
  *
  * top-layer 演进预留：native `<dialog>` / `[popover]` 的 top layer 从标准层面免疫
  * 包含块捕获（Popover API 2025 Baseline、anchor positioning 2026 Baseline），是本
@@ -113,6 +116,9 @@ export interface OverlayPortalOptions {
  */
 export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortalSession | null {
   if (typeof document === 'undefined') return null
+  // SSR 渲染段不挂载：渲染 shim 同样提供 window/document（仅标记 __OAS_SSR__），
+  // 宿主以 open 直出时 update 会走到这里——挂载会把面板搬出元素 shadow，DSD 快照缺面板结构
+  if (isSsrRuntime()) return null
   const {
     component,
     style,

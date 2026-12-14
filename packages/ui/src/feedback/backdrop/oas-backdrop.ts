@@ -531,6 +531,9 @@ export class OASBackdrop extends OASElement {
       unlockScroll()
       this.locked = false
     }
+    // open 态断连回收 portal 会话（面板还原 detached shadow，宿主移除——不留孤儿宿主）
+    this.portalSession?.destroy()
+    this.portalSession = null
     super.disconnectedCallback()
   }
 }

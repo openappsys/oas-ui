@@ -77,8 +77,17 @@ const FIXTURES: Fixture[] = [
     },
     probe: '[part="title"]',
   },
-  // backdrop 默认关闭态会 self-remove，快照/水合场景统一用 open（服务端直出可见遮罩）
-  { name: 'backdrop', cls: OASBackdrop, setup: (e) => e.setAttribute('open', ''), probe: '.mask' },
+  // backdrop 默认关闭态会 self-remove，快照/水合场景统一用 open（服务端直出可见遮罩）。
+  // portal="off" 忠实于真实 SSR：渲染段设施守卫不挂载，直出快照面板恒在原位
+  {
+    name: 'backdrop',
+    cls: OASBackdrop,
+    setup: (e) => {
+      e.setAttribute('open', '')
+      e.setAttribute('portal', 'off')
+    },
+    probe: '.mask',
+  },
   {
     name: 'modal',
     cls: OASModal,
@@ -209,9 +218,15 @@ describe('feedback 组件 DSD 真水合批次 2', () => {
     expect(alertClose).toBe(1)
     expect(alert.hidden).toBe(true)
 
-    // oas-backdrop
-    const bdSnap = captureSnapshot(OASBackdrop, (e) => e.setAttribute('open', ''))
-    const bd = upgradeFromSnapshot(OASBackdrop, bdSnap, (e) => e.setAttribute('open', '')).el
+    // oas-backdrop（portal="off" 忠实 SSR 直出形态：happy-dom 采集若不关 portal，面板会被搬出快照）
+    const bdSnap = captureSnapshot(OASBackdrop, (e) => {
+      e.setAttribute('open', '')
+      e.setAttribute('portal', 'off')
+    })
+    const bd = upgradeFromSnapshot(OASBackdrop, bdSnap, (e) => {
+      e.setAttribute('open', '')
+      e.setAttribute('portal', 'off')
+    }).el
     let clickDetail: { originalEvent?: Event } | undefined
     bd.addEventListener('oas-click', (e) => {
       clickDetail = (e as CustomEvent).detail
