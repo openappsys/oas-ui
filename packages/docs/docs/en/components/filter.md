@@ -260,6 +260,7 @@ onMounted(() => {
 | `groups` | Filter groups as a JSON array `[{ key, label, multiple?, options: [{ value, label, disabled? }] }]`; entries without `options` are ignored, invalid JSON warns once and clears (the trigger hides when no groups remain) | `FilterGroup[] \| string` | — |
 | `open` | Panel expanded state: user interaction / `setOpen()` writes it back and emits oas-open-change; host writes only sync the view | `boolean` | — |
 | `panel` | Panel form: `dropdown` (default, anchored under the bar, dismisses on outside click) / `drawer` (half-screen sheet with a mask; recommended on narrow screens); invalid values fall back to `dropdown` and warn once | — | — |
+| `portal` | Drawer-form mounting: default on — when opened, the mask and panel each portal to a body-level host (z 50/60 preserved, escapes containing-block capture); off keeps them in place. The dropdown (anchored) form does not portal | `string` | `on` |
 | `sorts` | Sort options as a JSON array `[{ key, label, toggled? }]`; defaults to the featured/sales/price trio (price toggled), invalid JSON warns once and falls back; `toggled` items flip descending on first click, ascending on the next | `FilterSortOption[] \| string` | — |
 
 #### Property (JS property; see each row for attribute reflection)

@@ -261,6 +261,7 @@ onMounted(() => {
 | `groups` | 条件组配置 JSON 数组 `[{ key, label, multiple?, options: [{ value, label, disabled? }] }]`；缺 `options` 或非法条目被忽略，非法 JSON 告警一次按空处理（无可筛组时触发器隐藏） | `FilterGroup[] \| string` | — |
 | `open` | 面板展开态：用户 / `setOpen()` 开合回写并派发 oas-open-change；宿主直写只同步视图不派发 | `boolean` | — |
 | `panel` | 面板形态：`dropdown`（缺省，贴底下拉，点面板外收起）/ `drawer`（半屏抽屉 + 遮罩，窄屏建议）；非法值回落 dropdown 并告警一次 | — | — |
+| `portal` | drawer 抽屉形态挂载：默认 on——打开时遮罩与面板各 portal 到 body 级宿主（z 50/60 保序，规避捕获祖先的 fixed 包含块改写）；off 回退原位。dropdown 锚定形态不 portal | `string` | `on` |
 | `sorts` | 排序项配置 JSON 数组 `[{ key, label, toggled? }]`；缺省三件套（综合 / 销量 / 价格，价格 toggled），非法 JSON 告警一次回落缺省；`toggled` 项首次点击降序、再点升序 | `FilterSortOption[] \| string` | — |
 
 #### Property（JS property；是否写回 attribute 见各行说明）

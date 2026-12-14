@@ -26,6 +26,8 @@ const GROUPS = JSON.stringify([
 function mount(attrs: Record<string, string> = {}): OASFilter {
   const el = new OASFilter()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 遗留单测原位路径（drawer 的 portal 流由真浏览器 e2e 覆盖）
+  el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }

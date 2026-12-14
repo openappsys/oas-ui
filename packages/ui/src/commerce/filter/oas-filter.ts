@@ -5,6 +5,7 @@ import { shouldFlipUp } from '../../shared/flip-up.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { parseJsonArray } from '../../shared/json-array.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { resolveRovingMove } from '../../shared/listbox.js'
 
 /**
@@ -455,7 +456,7 @@ const CARET_PATH =
 
 export class OASFilter extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['sorts', 'groups', 'conditions', 'panel', 'open']
+    return ['sorts', 'groups', 'conditions', 'panel', 'open', 'portal']
   }
 
   private barEl: HTMLElement | null = null
@@ -485,6 +486,55 @@ export class OASFilter extends OASElement {
   private chipsSignature = ''
   /** open 状态监听是否已挂（外点 + Esc） */
   private openListenersBound = false
+  /** portal 会话（drawer 形态专用）：遮罩与面板各一个宿主（z 50/60 保序），dropdown 形态不 portal */
+  private maskSession: OverlayPortalSession | null = null
+  private panelSession: OverlayPortalSession | null = null
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** portal 会话同步：仅 drawer（fixed 定位）形态搬移——遮罩 z 50、面板 z 60 各占一个宿主，
+   *  宿主 zIndex 与原层级一致保序；dropdown 形态锚定工具栏（absolute top:100%），不搬 */
+  private syncPortalSession(): void {
+    const drawerOpen = this.isOpen && this.resolvePanel() === 'drawer' && this.portalOn()
+    if (!drawerOpen) {
+      this.maskSession?.destroy()
+      this.maskSession = null
+      this.panelSession?.destroy()
+      this.panelSession = null
+      return
+    }
+    const mount = (
+      name: 'filter-mask' | 'filter-panel',
+      el: HTMLElement | null,
+      z: string,
+      existing: OverlayPortalSession | null,
+    ): OverlayPortalSession | null => {
+      if (!el) return existing
+      if (existing) {
+        if (existing.host.shadowRoot?.contains(el)) {
+          existing.forwardVars()
+          return existing
+        }
+        existing.destroy()
+      }
+      return (
+        mountOverlayPortal({
+          component: name,
+          style: STYLE,
+          panel: el,
+          owner: this,
+          zIndex: z,
+          mirrorHostAttrs: ['dir'],
+          inheritContext: true,
+        }) ?? null
+      )
+    }
+    this.maskSession = mount('filter-mask', this.maskEl, '50', this.maskSession)
+    this.panelSession = mount('filter-panel', this.panelEl, '60', this.panelSession)
+  }
   /** 断连清理是否已注册（防开合循环重复注册 onCleanup） */
   private openCleanupRegistered = false
   /** 打开前的焦点元素（关闭时焦点回带） */
@@ -972,6 +1022,8 @@ export class OASFilter extends OASElement {
     const form = this.resolvePanel()
     panel.setAttribute('data-form', form)
     const open = this.isOpen
+    // 会话同步先行（仅 drawer 形态搬移）：面板落位后再做显隐与锚定
+    this.syncPortalSession()
     panel.hidden = !open
     // drawer 是模态对话框（半屏遮罩交互面）；dropdown 非模态不挂 dialog 语义
     if (form === 'drawer') {
@@ -1083,7 +1135,14 @@ export class OASFilter extends OASElement {
     // 断连清理只注册一次（开合循环反复 bind/unbind 不得使 cleanup 单调增长）
     if (!this.openCleanupRegistered) {
       this.openCleanupRegistered = true
-      this.onCleanup(() => this.unbindOpenListeners())
+      this.onCleanup(() => {
+        this.unbindOpenListeners()
+        // open 态断连不留孤儿 portal 宿主
+        this.maskSession?.destroy()
+        this.maskSession = null
+        this.panelSession?.destroy()
+        this.panelSession = null
+      })
     }
   }
 

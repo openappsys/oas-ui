@@ -5934,7 +5934,8 @@
       "groups": "条件组配置 JSON 数组 `[{ key, label, multiple?, options: [{ value, label, disabled? }] }]`；缺 `options` 或非法条目被忽略，非法 JSON 告警一次按空处理（无可筛组时触发器隐藏）",
       "conditions": "当前值 JSON `{ sort?, order?, groups? }`（`order` 仅 toggled 排序项有意义：`asc` / `desc`；`groups` 为 `组key: [值…]`，单选组 ≤1 项）。用户交互后组件回写并派发 oas-change；宿主写入只同步视图不派发",
       "panel": "面板形态：`dropdown`（缺省，贴底下拉，点面板外收起）/ `drawer`（半屏抽屉 + 遮罩，窄屏建议）；非法值回落 dropdown 并告警一次",
-      "open": "面板展开态：用户 / `setOpen()` 开合回写并派发 oas-open-change；宿主直写只同步视图不派发"
+      "open": "面板展开态：用户 / `setOpen()` 开合回写并派发 oas-open-change；宿主直写只同步视图不派发",
+      "portal": "drawer 抽屉形态挂载：默认 on——打开时遮罩与面板各 portal 到 body 级宿主（z 50/60 保序，规避捕获祖先的 fixed 包含块改写）；off 回退原位。dropdown 锚定形态不 portal"
     },
     "events": {
       "oas-change": "排序 / 选条件 / 撤 chip / 重置后派发，`detail: { sort, order, groups, summary }`（summary 为汇总摘要文本，供宿主 aria-live 播报）；宿主写 `conditions` attribute 不派发",
