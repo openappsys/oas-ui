@@ -75,6 +75,10 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 - `::part` 定位在 portal 态迁移到宿主级选择器（`.oas-portal-select::part(...)`），变量通道不受影响；
 - 视口锚定组件（back-top / affix / app-bar 等）不适用本节——视口锚定是它们的功能本身。
 
+已知边界（两害相权的取舍）：
+
+- **移动端内嵌承载件恒原位**：date-picker / time-picker / select / cascader / tree-select / combobox 的移动端底部抽屉是内部实现容器（内嵌于组件 shadow 的 `oas-bottom-sheet`），恒不 portal——搬移会把消费方面板物理搬出其 shadow（样式全丢）。代价：glass 主题下若抽屉的外层容器带 `backdrop-filter`（如 modal 内嵌 date-picker 的移动形态），抽屉会锚定到该容器而非视口（默认主题 `--oas-glass-blur: none` 不受影响）。
+
 ## 浏览器下限
 
 容器查询（size queries + `cqw/cqi` 等单位）自 2025-08 起进入 **Baseline Widely Available**，三大引擎及 iOS Safari 16+ 全量支持。不支持的环境不会报错：`@container` 规则不匹配，组件回落为默认（宽容器）形态——即「按容器自适应」退化为「始终宽形态」，可用性与信息完整度不受影响。

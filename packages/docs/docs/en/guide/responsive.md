@@ -75,6 +75,10 @@ Three conventions:
 - `::part` targeting in portal mode moves to the host-level selector (`.oas-portal-select::part(...)`); the variable channel is unaffected;
 - Viewport-anchored components (back-top / affix / app-bar etc.) are out of scope — viewport anchoring is their feature.
 
+Known boundaries (trade-off):
+
+- **Mobile embedded carriers stay in-place**: the mobile bottom drawers of date-picker / time-picker / select / cascader / tree-select / combobox are internal implementation containers (an `oas-bottom-sheet` nested in the component shadow) and never portal — moving them would physically relocate the consumer's panel out of its shadow (losing all styles). The cost: under the glass theme, a drawer nested inside a `backdrop-filter` container (e.g. a date-picker inside a modal in mobile form) anchors to that container instead of the viewport (the default theme's `--oas-glass-blur: none` is unaffected).
+
 ## Browser floor
 
 Container queries (size queries and `cqw/cqi` units) reached **Baseline Widely Available** in 2025-08, with full support in all three engines and iOS Safari 16+. Unsupported environments do not error: `@container` rules simply do not match and components fall back to their default (wide) form — the adaptive behavior degrades to "always wide", with no loss of content or usability.

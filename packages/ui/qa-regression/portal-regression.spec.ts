@@ -436,7 +436,7 @@ test('context-menu 默认 portal：右键打开、菜单内焦点、关闭回焦
     return ph?.shadowRoot?.querySelector('oas-menu')?.shadowRoot?.querySelector('[part="item"].active, .active') != null
   })
   expect(activeItem, '方向键导航产生活动项（键盘可达）').toBe(true)
-  // 关闭走 el.close()（宿主公开 API，经 update 关闭分支的焦点回还判定——Esc 共享层栈路径不经此分支）
+  // 关闭走 el.close()（宿主公开 API，经 update 关闭分支的焦点回还判定；Esc 层 handler 亦调 close() 进同分支，其额外 target.focus() 与分支回焦双保险）
   await page.evaluate(() => (document.querySelector('#cm-portal-def') as unknown as { close: () => void }).close())
   await page.waitForFunction(
     () => {

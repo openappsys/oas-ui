@@ -1082,7 +1082,12 @@ export class OASDatePicker extends OASFormElement {
     if (!this.shadow.querySelector('[part="trigger"]')) return false
     if (!this.shadow.querySelector('[part="dropdown"]')) return false
     if (!this.shadow.querySelector('[part="panel"]')) return false
-    if (!this.shadow.querySelector('oas-bottom-sheet')) return false
+    const sheet = this.shadow.querySelector('oas-bottom-sheet')
+    if (!sheet) return false
+    // M-3 加固：旧版 @oas-ui/ssr 预生成的快照内嵌 sheet 无 portal="off"（旧模板形态）——
+    // 新 runtime 接管会把移动承载件 portal 化（slot 桥接把 dropdown 物理搬出 shadow）。
+    // 不符即回退全量 render（SSR/SSG 随包升级重生成，一次性成本）
+    if (sheet.getAttribute('portal') !== 'off') return false
     this.bind()
     return true
   }

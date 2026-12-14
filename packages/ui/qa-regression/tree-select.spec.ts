@@ -3,6 +3,28 @@
 import { test, expect } from '@playwright/test'
 import { panelGeometryAcrossOpens, up } from './helpers'
 
+// 遗留流程套件：面板 portal 缺省开启后，本套件维持原位路径覆盖
+// （面板驻留组件 shadow，shadow 作用域查询才成立）。portal 流由 portal-regression.spec.ts
+// 与各组件 portal 专属回归覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-tree-select').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-tree-select') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('tree-select check-strategy：parent/child 勾选父级后值按策略过滤并可见回显', async ({ page }) => {
   await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#ts-strategy-parent')

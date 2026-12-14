@@ -3,6 +3,28 @@
 import { test, expect } from '@playwright/test'
 import { panelGeometryAcrossOpens, up } from './helpers'
 
+// 遗留流程套件：面板 portal 缺省开启后，本套件维持原位路径覆盖
+// （面板驻留组件 shadow，shadow 作用域查询才成立）。portal 流由 portal-regression.spec.ts
+// 与各组件 portal 专属回归覆盖（对齐 select / select-portal 先例）。
+// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const patch = (root: ParentNode) => {
+      root.querySelectorAll?.('oas-combobox').forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.localName === 'oas-combobox') n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  })
+})
+
 test('combobox 浮层定位：首开左缘对齐输入框且与再开一致', async ({ page }) => {
   // 曾现 bug：与 select 同根因——positionDropdown 先用面板固有宽度（未撑开）算 left，
   // 之后才把 style.width 设成输入框宽度 → 首开左缘偏右（实测 +89px），再开才对齐。

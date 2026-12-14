@@ -718,9 +718,15 @@ export class OASBottomSheet extends OASElement {
   }
 
   /** 面板高度（px）：未排版环境（happy-dom / 首帧）回落兜底值，保持历史慢速阈值 80px */
-  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位。passive 模式不 portal */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位。passive 模式不 portal。
+   *  内嵌承载件不 portal：sheet 位于其他组件 shadow root 内（date-picker/time-picker/
+   *  select/cascader/tree-select/combobox 的移动抽屉承载容器）时，搬移 + slot 桥接会把
+   *  消费方的面板物理搬出其 shadow（样式全丢）——内嵌容器是内部实现件，恒原位。
+   *  独立使用（宿主根 = document）才启用 portal。 */
   private portalOn(): boolean {
-    return this.hasAttr('passive') ? false : this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+    if (this.hasAttr('passive')) return false
+    if (this.getRootNode() !== document) return false
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
   }
 
   /** portal 会话同步（open 且非 passive 非 off → sheet 移入宿主；收起/off/passive → 拆会话还原） */

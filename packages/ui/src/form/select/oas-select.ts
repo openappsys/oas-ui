@@ -1123,6 +1123,9 @@ export class OASSelect extends OASFormElement {
    */
   protected override onReconnect(): void {
     this.watchTriggerName()
+    // M-4 对齐：移动断点观察器重挂（bind 注册一次、cleanup dispose、重连不重挂——
+    // 重连后缩放/横竖屏不再重判定形态；date-picker 同款先例；onCleanup 注册幂等）
+    this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
   }
 
   protected override update(): void {
