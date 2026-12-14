@@ -3290,18 +3290,25 @@ describe('OASSelect portal 默认行为', () => {
 
   it('重连 → 再断连：外点/Tab 监听净泄漏为零（onReconnect 重挂无登记位的回收回归）', () => {
     const el = mount({ portal: 'on' })
-    // 透明 spy（不覆盖实现——真实摘除照常发生）：记录调用并断言摘除引用精确匹配本实例字段
+    // 透明 spy（不覆盖实现——真实摘除照常发生）：记录调用并断言摘除引用精确匹配本实例字段。
+    // 双通道各一段（Tab 兜底 keydown + 外点 click）——回滚任一通道的回收，对应分段必红
     const spy = vi.spyOn(document, 'removeEventListener')
-    const handler = (el as unknown as { handleDocTabKey: EventListener }).handleDocTabKey
+    const tabHandler = (el as unknown as { handleDocTabKey: EventListener }).handleDocTabKey
+    const outsideHandler = (el as unknown as { handleOutsideClick: EventListener }).handleOutsideClick
     open(el)
     el.remove() // 第一次断连：基类 cleanup 摘首批 + disconnectedCallback 幂等摘除
-    const firstKeydown = spy.mock.calls.filter(([t, l, c]) => t === 'keydown' && l === handler && c === true).length
+    const count = (type: string, handler: EventListener) =>
+      spy.mock.calls.filter(([t, l, c]) => t === type && l === handler && c === true).length
+    const firstKeydown = count('keydown', tabHandler)
+    const firstClick = count('click', outsideHandler)
     expect(firstKeydown, '第一次断连摘除本实例 Tab 兜底（同引用 + capture）').toBeGreaterThanOrEqual(1)
+    expect(firstClick, '第一次断连摘除本实例外点（同引用 + capture）').toBeGreaterThanOrEqual(1)
     document.body.appendChild(el) // 重连：onReconnect 重挂外点/Tab
     el.remove() // 第二次断连：曾净泄漏（重挂无登记位）
-    const secondKeydown =
-      spy.mock.calls.filter(([t, l, c]) => t === 'keydown' && l === handler && c === true).length - firstKeydown
-    expect(secondKeydown, '第二次断连仍有同引用摘除（净泄漏回归——泄漏时为 0）').toBe(1)
+    const secondKeydown = count('keydown', tabHandler) - firstKeydown
+    const secondClick = count('click', outsideHandler) - firstClick
+    expect(secondKeydown, '第二次断连仍有 Tab 兜底摘除（净泄漏回归——泄漏时为 0）').toBeGreaterThanOrEqual(1)
+    expect(secondClick, '第二次断连仍有外点摘除（净泄漏回归——泄漏时为 0）').toBeGreaterThanOrEqual(1)
     expect(portalHost(), '无孤儿 portal 宿主').toBeNull()
     spy.mockRestore()
   })

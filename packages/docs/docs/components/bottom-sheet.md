@@ -129,7 +129,7 @@ onMounted(async () => {
 | `max-height` | 面板最大高度，默认 85vh；内容超出时在面板内部滚动 | `string` | — |
 | `open` | 受控展开态（唯一状态源）。抽屉打开时显示底部面板与遮罩；下滑把手/点遮罩/Esc 手势只派发 oas-close 请求，由宿主移除 open 完成收起（组件不擅自改受控值） | `boolean` | — |
 | `passive` | 被动透传模式——隐藏遮罩与拖拽把手、取消浮层定位与手势行为，仅渲染静态结构占位（供浮层组件 PC 形态结构复用；SSR/客户端结构严格一致） | `boolean` | — |
-| `portal` | 底部抽屉挂载：默认 `on`——打开时抽屉移入 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。passive 模式不 portal。变量/主题经设施转发 | `string` | `on` |
+| `portal` | 底部抽屉挂载：默认 `on`——打开时抽屉移入 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。passive 模式与内嵌于其他组件 shadow 内（作为移动端承载容器）时不 portal——内嵌搬移会把消费方面板物理搬出其 shadow。变量/主题经设施转发 | `string` | `on` |
 
 #### 事件
 
