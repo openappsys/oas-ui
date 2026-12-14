@@ -1,6 +1,52 @@
 import { test, expect, type Page } from '@playwright/test'
 import { up } from './helpers'
 
+// 遗留流程套件：浮层组件 portal 缺省开启后，本套件维持原位路径覆盖（面板驻留组件
+// shadow，shadow 作用域查询/几何断言才成立）。默认 portal 流由各组件 portal 专属回归覆盖
+// （对齐 select / select-portal 先例）。全部已接线标签统一 patch；动态创建的实例也纳入：
+// document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+const PORTAL_TAGS = [
+  'oas-select',
+  'oas-dropdown',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-cascader',
+  'oas-combobox',
+  'oas-auto-complete',
+  'oas-mentions',
+  'oas-popconfirm',
+  'oas-context-menu',
+  'oas-bottom-sheet',
+  'oas-curtain',
+  'oas-share-sheet',
+  'oas-page-loading',
+  'oas-backdrop',
+  'oas-coupon',
+  'oas-filter',
+  'oas-avatar-group',
+  'oas-chart',
+  'oas-kanban',
+  'oas-table',
+]
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((tags) => {
+    const patch = (root: ParentNode) => {
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && tags.includes(n.localName)) n.setAttribute('portal', 'off')
+          if (n instanceof Element) patch(n)
+        }
+      }
+    })
+    obs.observe(document, { childList: true, subtree: true })
+    patch(document)
+  }, PORTAL_TAGS)
+})
+
 // 场景食谱页回归：曾经 guide 页零 e2e 覆盖，导致 recipes 的 <script setup> 被误放进
 // DemoBlock 槽内（Vue 模板不执行）→ 三个 demo 全是死的、且用了不存在的 API
 // （oas-dialog / form.validate）均未被发现。这里固化「demo 真可交互 + 零 console 报错」。
