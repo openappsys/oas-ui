@@ -1451,14 +1451,16 @@ test('折叠 flyout portal：指针移入面板再移出空白 → 关闭计时�
   await page.mouse.move(900, 800)
   // audit-exception: 被测语义是「移出空白超 CLOSE_DELAY(300ms) + 收回过渡(180ms) 后关闭」，时间流逝即被测行为
   await page.waitForTimeout(650)
+  // M-2：回归复发时旧写法 sb.shadowRoot!.querySelector(...)! 直接抛 TypeError 掩盖断言
+  // 差异——防空引用 + 有意义的断言（宿主回收/开态清除/收回折叠宽）前置
   const after = await page.evaluate(() => {
-    const sb = document.querySelector('oas-sidebar#qa-flyout-blank-leave')!
-    const flyout = sb.shadowRoot!.querySelector<HTMLElement>('[part="flyout"][data-parent="biz"]')!
+    const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-blank-leave')
+    const flyout = sb?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"][data-parent="biz"]') ?? null
     return {
       hosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
-      open: sb.hasAttribute('data-flyout-open'),
-      width: Math.round(sb.getBoundingClientRect().width),
-      restoredHidden: flyout.hidden,
+      open: sb?.hasAttribute('data-flyout-open') ?? false,
+      width: Math.round(sb?.getBoundingClientRect().width ?? 0),
+      restoredHidden: flyout?.hidden ?? null,
     }
   })
   expect(after.hosts, '移出空白到点关闭（宿主回收）').toBe(0)
@@ -1466,4 +1468,160 @@ test('折叠 flyout portal：指针移入面板再移出空白 → 关闭计时�
   expect(after.width, '侧栏收回折叠宽 64px').toBe(64)
   expect(after.restoredHidden, '面板还原回组件 shadow 且收起').toBe(true)
   await page.evaluate(() => document.querySelector('#qa-flyout-blank-leave')?.remove())
+})
+
+// —— 四轮复审 I-1 回归：真实 Shift+Tab 回父项在 Chromium/WebKit 误关 flyout——键盘顺序
+//    导航在 focusout 与 focusin 之间插入微任务检查点，收口微任务恰在空窗读到暂态 body
+//    （新落点尚未 focusin）→ 误判离开。编程 .focus() 无空窗，必须真实键盘轨迹复现。 ——
+
+/** 折叠 flyout 真实键盘 Shift+Tab 固定装置：hover 打开 + ↓ 入焦面板首项 */
+async function mountShiftTabFixture(
+  page: import('@playwright/test').Page,
+  id: string,
+  items: unknown,
+  hideToggle: boolean,
+) {
+  await page.evaluate(
+    ({ fid, list, ht }) => {
+      document.querySelector(`#${fid}`)?.remove()
+      const el = document.createElement('oas-sidebar')
+      el.id = fid
+      el.setAttribute('collapsed', '')
+      if (ht) el.setAttribute('hide-toggle', '')
+      el.setAttribute('items', list)
+      el.style.cssText = 'position: fixed; top: 80px; left: 20px; height: 400px; z-index: 5000'
+      document.body.appendChild(el)
+      const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      btn.focus()
+    },
+    { fid: id, list: JSON.stringify(items), ht: hideToggle },
+  )
+  // 真实键盘 Enter 激活（原生 click detail=0）→ 键盘打开语义，焦点入面板首项
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-flyout'))
+  await expect.poll(() => flyoutFocusValue(page, `#${id}`), '前置：键盘焦点驻留面板首项').toBe('ord')
+}
+
+test('折叠 flyout portal：真实 Shift+Tab 回父项（biz 为面板外最后可聚焦项）保持打开', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  // 仅一个父项（含 children）+ hide-toggle：面板外唯一可聚焦项是父项 biz——
+  // 真实 Shift+Tab 从面板首项回跳的自然落点即父项（focusout relatedTarget 跨 shadow
+  // retarget 为组件自身，键盘导航在 focusout 与 focusin 之间有空窗）
+  await mountShiftTabFixture(
+    page,
+    'qa-flyout-shiftab-parent',
+    [
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+    ],
+    true,
+  )
+  await page.keyboard.press('Shift+Tab')
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length),
+      '回父项：flyout 宿主保持（不误关）',
+    )
+    .toBe(1)
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-shiftab-parent'), '焦点停在父项 biz').toBe('biz')
+  const r = await page.evaluate(() => {
+    const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-shiftab-parent')
+    const flyout = document
+      .querySelector<HTMLElement>('.oas-portal-sidebar-flyout')
+      ?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"]')
+    return { open: sb?.hasAttribute('data-flyout-open') ?? false, flyoutHidden: flyout?.hidden ?? null }
+  })
+  expect(r.open, '开态标记维持').toBe(true)
+  expect(r.flyoutHidden, '面板保持打开').toBe(false)
+  // Esc 收尾归还父项
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
+  await page.evaluate(() => document.querySelector('#qa-flyout-shiftab-parent')?.remove())
+})
+
+test('折叠 flyout portal：真实 Shift+Tab 落 toggle/其它导航项 → 正常关闭且不抢焦', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  // 场景一：无 hide-toggle，折叠切换钮是面板外最后可聚焦项——Shift+Tab 落 toggle，正常关闭
+  await mountShiftTabFixture(
+    page,
+    'qa-flyout-shiftab-toggle',
+    [
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+    ],
+    false,
+  )
+  await page.keyboard.press('Shift+Tab')
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length),
+      '落 toggle：到点收口、宿主回收',
+    )
+    .toBe(0)
+  const toggleLanding = await page.evaluate(() => {
+    const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-shiftab-toggle')
+    const deep = sb?.shadowRoot?.activeElement as HTMLElement | null
+    return {
+      open: sb?.hasAttribute('data-flyout-open') ?? false,
+      focusPart: deep?.getAttribute('part') ?? null,
+      focusValue: deep?.dataset?.value ?? null,
+    }
+  })
+  expect(toggleLanding.open, '开态标记清除').toBe(false)
+  expect(toggleLanding.focusPart, '焦点停在折叠切换钮').toBe('toggle')
+  expect(toggleLanding.focusValue, '焦点不被抢回父项（toggle 无 data-value）').toBeNull()
+  await page.evaluate(() => document.querySelector('#qa-flyout-shiftab-toggle')?.remove())
+
+  // 场景二：hide-toggle + 后续普通项 sys——Shift+Tab 落其它导航项，正常关闭且不抢焦
+  await mountShiftTabFixture(
+    page,
+    'qa-flyout-shiftab-sys',
+    [
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+      { label: '系统设置', value: 'sys', icon: 'gear' },
+    ],
+    true,
+  )
+  await page.keyboard.press('Shift+Tab')
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length),
+      '落其它导航项：宿主回收',
+    )
+    .toBe(0)
+  await expect
+    .poll(() => flyoutFocusValue(page, '#qa-flyout-shiftab-sys'), '焦点停留在落点 sys（不抢回父项）')
+    .toBe('sys')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.querySelector('oas-sidebar#qa-flyout-shiftab-sys')?.hasAttribute('data-flyout-open') ?? null,
+      ),
+    )
+    .toBe(false)
+  await page.evaluate(() => document.querySelector('#qa-flyout-shiftab-sys')?.remove())
 })

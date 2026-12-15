@@ -1990,6 +1990,8 @@ export class OASSidebar extends OASElement {
   /** hover 延迟开合阈值（ms）：开 150 防掠过误开、关 300 留移向面板的宽限 */
   private static readonly FLYOUT_OPEN_DELAY = 150
   private static readonly FLYOUT_CLOSE_DELAY = 300
+  /** focusout 收口暂态空窗的宏任务重试封顶（次）：防合成事件无真实焦点迁移时无限重排 */
+  private static readonly FLYOUT_FOCUS_DEFER_LIMIT = 5
 
   /** 构建 flyout 面板：子项按展开态渲染（嵌套子树内联可展开），叶子子项点击派发 select 后关面板 */
   private buildFlyout(item: SidebarItem, active: string, byGroup: SidebarActiveByGroup = {}): HTMLElement {
@@ -2164,28 +2166,45 @@ export class OASSidebar extends OASElement {
    * 按归属幂等返回。
    *
    * 例外：portal 态焦点落点在本组件 shadow 内时（回父项 / 移其它导航项），relatedTarget
-   * 跨 shadow retarget 为组件自身（真浏览器实测），原始落点元素拿不到——走微任务分支，
-   * 焦点落地后按 deepActiveElement 实测分流。该分支落点全在 this.shadow 内，微任务延迟
-   * 不会把外部 Tab 落点从树里摘掉；外部落点（relatedTarget 为外部元素或 null）不走此分支，
-   * 保持同步关闭。
+   * 跨 shadow retarget 为共同边界宿主——组件顶层时即组件自身；组件嵌在消费方自定义元素
+   * shadow 内时是外层宿主（isComposedAncestor 跨 shadow 祖先判定），原始落点元素拿不到
+   * （真浏览器实测）——走微任务分支，焦点落地后按 deepActiveElement 实测分流。该分支落点
+   * 全在 this.shadow 内，微任务延迟不会把外部 Tab 落点从树里摘掉；外部落点（relatedTarget
+   * 为外部元素或 null）不走此分支，保持同步关闭。
+   *
+   * 空窗兜底：Chromium/WebKit 键盘顺序导航在 focusout 与 focusin 之间插入微任务检查点，
+   * 收口微任务恰在空窗执行时 deepActiveElement 读到暂态 body（新落点尚未 focusin）——
+   * 不能据此判离开，改排宏任务 setTimeout 待焦点落地再执行同一套幂等分流（编程 .focus()
+   * 无空窗，微任务直接命中落点）。重试封顶：合成事件无真实焦点迁移/焦点永久悬空时不得
+   * 无限重排成常驻计时器，封顶后按「已离开」收口且不抢焦；落点在本组件树内时
+   * closeAllFlyouts 只拆 portal 宿主，不摘组件 shadow 内导航落点。
    */
   private handleFlyoutFocusOut(flyout: HTMLElement, e: Event): void {
     if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
     const next = (e as FocusEvent).relatedTarget as Node | null
     if (next && flyout.contains(next)) return
     if (next && this.flyoutPortal?.host.contains(next)) return
-    if (next === this) {
+    if (next === this || this.isComposedAncestor(next)) {
       // 事件与微任务之间面板可能已被其它路径（Esc/外点/重绘/第二次同事件触发）收口：幂等返回
-      queueMicrotask(() => {
+      let deferred = 0
+      const check = (): void => {
         if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
         const deep = this.deepActiveElement()
+        if (!deep || deep === this.ownerDocument.body) {
+          // 键盘导航空窗：焦点暂态落 body（新落点尚未 focusin），改排宏任务待落地再分流
+          if (deferred++ < OASSidebar.FLYOUT_FOCUS_DEFER_LIMIT) {
+            setTimeout(check, 0)
+            return
+          }
+        }
         const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
           (b) => b.dataset.value === flyout.dataset.parent,
         )
         if (parent && deep && (parent === deep || parent.contains(deep))) return
         // 落侧栏其它导航项（如 Shift+Tab 到上一项）或焦点已出文档：关闭且不抢焦
         this.closeAllFlyouts(false)
-      })
+      }
+      queueMicrotask(check)
       return
     }
     if (next) {
@@ -2195,6 +2214,22 @@ export class OASSidebar extends OASElement {
       if (parent && (parent === next || parent.contains(next))) return
     }
     this.closeAllFlyouts(false)
+  }
+
+  /**
+   * next 是否为 this 的跨 shadow 祖先（沿 parentNode / ShadowRoot.host 上溯）：组件嵌在
+   * 消费方自定义元素 shadow 内时，portal 态 focusout 的 relatedTarget retarget 共同边界是
+   * 外层宿主而非组件自身——只判 `next === this` 会让「回父项/移导航项」落进同步关闭路径
+   * 误关面板。
+   */
+  private isComposedAncestor(next: Node | null): boolean {
+    if (!next) return false
+    let cur: Node | null = this
+    while (cur) {
+      if (cur === next) return true
+      cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null)
+    }
+    return false
   }
 
   /** 深层焦点是否驻留在给定 flyout（含其 portal 宿主）内——焦点 retarget 后须下钻判定 */

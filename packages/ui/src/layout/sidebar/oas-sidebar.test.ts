@@ -3120,6 +3120,113 @@ describe('OASSidebar 四轮复审修复批', () => {
     expect(deepFocusValue(el), '焦点不被抢回父项（停留 sys）').toBe('sys')
   })
 
+  // —— 四轮复审 I-1：真实 Shift+Tab 回父项在 Chromium/WebKit 下误关 flyout ——
+  //
+  // 病因：键盘顺序导航在 focusout 与 focusin 之间插入微任务检查点，收口微任务恰在空窗
+  // 执行，deepActiveElement 读到暂态 body（新落点尚未 focusin）→ 误判离开。编程 .focus()
+  // 无空窗，上方 retarget 单测漏检。
+  // happy-dom 的真实焦点迁移恒同步携带 relatedTarget（HTMLElementUtility），复现不了空窗；
+  // 用「已聚焦元素移除后 activeElement 归 body」构造同款瞬态（真浏览器移除焦点元素同样
+  // 静默归 body 且不派发 focusout）——分流判定与真浏览器空窗期同态。
+
+  it('flyout focusout retarget（portal 态）：微任务空窗期深层焦点暂态 body 不误判离开——宏任务待焦点落地回父项后保持打开', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(portalHost('flyout'), '前置：portal 宿主在场').toBeInstanceOf(HTMLElement)
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 构造空窗同态：移除已聚焦的面板首项（无 focusout，activeElement 归 body）
+    anyFlyoutItem(el)!.remove()
+    expect(document.activeElement, '前置：深层焦点暂态 body（空窗同态）').toBe(document.body)
+    // retarget 形态 focusout（真浏览器 Shift+Tab 回父项时 relatedTarget 跨 shadow retarget
+    // 为组件自身）；面板内还剩 mem 项，事件经面板/宿主冒泡进收口
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    await Promise.resolve() // 微任务检查点：此刻焦点尚未落地（真浏览器即空窗）——旧实现在此误关
+    // 焦点落地父项（模拟 focusin；编程聚焦无空窗，故置于微任务检查点之后）
+    parents[0]!.focus()
+    await new Promise((r) => setTimeout(r, 0)) // 宏任务兜底检查在焦点落地后执行
+    expect(portalHost('flyout'), '空窗期不误关：焦点落地父项后宿主保持').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点停在父项 biz').toBe('biz')
+  })
+
+  it('flyout focusout retarget（portal 态）：空窗期暂态 body + 焦点未回父项（悬空）→ 重试封顶后按已离开收口', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 空窗同态构造同上：移除已聚焦首项后 activeElement 归 body，且后续焦点永不落地
+    anyFlyoutItem(el)!.remove()
+    expect(document.activeElement, '前置：深层焦点暂态 body').toBe(document.body)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 连续多个宏任务边界：封顶重试用尽后按「已离开」收口（不抢焦、宿主回收、面板还原）
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(portalHost('flyout'), '焦点永久悬空：重试封顶后宿主回收（不残留常驻计时器）').toBeNull()
+    expect(bizFlyout(el)!.hidden, '面板还原且收起').toBe(true)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    expect(document.activeElement, '焦点不被抢回父项（保持悬空 body）').toBe(document.body)
+  })
+
+  // —— 四轮复审 M-1：组件嵌在消费方自定义元素 shadow 内时，relatedTarget retarget 的
+  //    共同边界是外层宿主而非组件自身——`next === this` 判不中会同步误关。 ——
+
+  it('flyout focusout retarget（portal 态）：组件嵌在消费方自定义元素 shadow 内——relatedTarget 为外层宿主（跨 shadow 祖先）回父项保持打开', async () => {
+    stubMatchMedia(false)
+    if (!customElements.get('qa-sidebar-consumer')) {
+      customElements.define('qa-sidebar-consumer', class extends HTMLElement {})
+    }
+    const wrap = document.createElement('qa-sidebar-consumer')
+    document.body.appendChild(wrap)
+    const sr = wrap.attachShadow({ mode: 'open' })
+    const el = new OASSidebar()
+    el.setAttribute('collapsed', '')
+    el.setAttribute('portal', 'on')
+    el.setAttribute('items', TREE)
+    sr.appendChild(el)
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(portalHost('flyout'), '前置：portal 宿主在场').toBeInstanceOf(HTMLElement)
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 焦点先落地父项（编程聚焦无空窗，微任务按落点分流）；relatedTarget 取真浏览器
+    // retarget 形态（共同边界 = 消费方宿主）
+    parents[0]!.focus()
+    anyFlyoutItem(el)!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: wrap, bubbles: true, composed: true }))
+    await Promise.resolve()
+    expect(portalHost('flyout'), '回父项：宿主保持（跨 shadow 祖先 retarget 不误关）').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点停在父项 biz').toBe('biz')
+  })
+
+  it('flyout focusout retarget（portal 态）：嵌消费方 shadow 内且深层焦点落其它导航项 → 关闭、宿主回收、不抢焦（宽化不改变收口语义）', async () => {
+    stubMatchMedia(false)
+    if (!customElements.get('qa-sidebar-consumer')) {
+      customElements.define('qa-sidebar-consumer', class extends HTMLElement {})
+    }
+    const wrap = document.createElement('qa-sidebar-consumer')
+    document.body.appendChild(wrap)
+    const sr = wrap.attachShadow({ mode: 'open' })
+    const el = new OASSidebar()
+    el.setAttribute('collapsed', '')
+    el.setAttribute('portal', 'on')
+    el.setAttribute('items', TREE)
+    sr.appendChild(el)
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(portalHost('flyout'), '前置：portal 宿主在场').toBeInstanceOf(HTMLElement)
+    // 宽化判定不得变成「一律保持打开」：retarget 为外层宿主且落点在其它导航项时仍收口
+    parents[1]!.focus()
+    anyFlyoutItem(el)!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: wrap, bubbles: true, composed: true }))
+    await Promise.resolve()
+    expect(portalHost('flyout'), '落其它导航项：宿主回收').toBeNull()
+    expect(bizFlyout(el)!.hidden, '面板还原且收起').toBe(true)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    expect(deepFocusValue(el), '焦点不被抢回父项（停留 sys）').toBe('sys')
+  })
+
   it('flyout focusout 同步收口不被延迟路径吞：relatedTarget=null（焦点出文档）portal on/off 双路立即关闭', async () => {
     for (const portal of ['off', 'on'] as const) {
       stubMatchMedia(false)
