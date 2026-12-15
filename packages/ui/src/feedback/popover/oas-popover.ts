@@ -1723,8 +1723,11 @@ export class OASPopover extends OASElement {
 
   // —— portal（append-to）——
 
+  /** 重入标脏：syncPortalInner 执行期间（挂载/拆除）再入的 syncPortal 请求不丢弃，外层循环重放 */
+  private pendingPortalSync = false
+
   /**
-   * portal 挂载（样式作用域保真 + slot 内容桥接）：
+   * portal 同步（重入安全）。portal 挂载（样式作用域保真 + slot 内容桥接）：
    * 打开且设置 append-to 时，面板移入目标容器内的 portal host（div + 独立 open shadow，
    * STYLE 注入其中）。曾缺陷：裸 appendChild 到 body——面板脱离 shadow 树后 scoped CSS
    * 全部失效（position:fixed / 背景 / 边框 / 圆角丢失），以 static 掉到文档流末尾、
@@ -1735,14 +1738,29 @@ export class OASPopover extends OASElement {
    * slot 桥接：面板内 <slot name="content"> 的分配只看「直接 host」——面板搬进新 shadow 后
    * 原宿主 light DOM 的 [slot=content] 节点分配不到。桥接做法：把这些节点同步移入 portal
    * host 的 light DOM（物理同 host，分配恢复），关闭时移回宿主。
+   *
+   * 重入语义：挂载/拆除期间（mountOverlayPortal 桥接 slot 同步触发 slotchange → update →
+   * syncPortal）的再入请求不丢弃——标脏后由外层循环按「当前最新 open / append-to」重算
+   * 目标态重放，直至无新重入稳定。曾：直接 return 丢弃重入 → 挂载中收到的关闭/换目标
+   * 请求丢失（孤儿宿主滞留 / 宿主滞留旧目标）、拆除中收到的打开请求丢失（会话为空 +
+   * wasOpen 与 open 失配 + Esc 层栈失衡失效）。
    */
   private syncPortal(open: boolean): void {
-    // 重入守卫：挂载/拆除期间（mountOverlayPortal 桥接 slot 同步触发 slotchange → update）
-    // 再入直接跳过——外层完成后状态已就位，重入只会重复挂载并覆盖会话句柄
-    if (this.syncingPortal) return
+    if (this.syncingPortal) {
+      this.pendingPortalSync = true
+      return
+    }
     this.syncingPortal = true
     try {
-      this.syncPortalInner(open)
+      let pass = open
+      for (;;) {
+        this.pendingPortalSync = false
+        this.syncPortalInner(pass)
+        if (!this.pendingPortalSync) break
+        // 有重入发生：按当前最新属性重算目标态再跑一轮（挂载/拆除的副作用可能再次触发
+        // 重入，循环直至稳定；每轮都按最新态幂等同步，与 update 的 showPanel 口径一致）
+        pass = this.hasAttr('open') && !(this.hasAttr('hide-empty') && this.isEmptyPopup())
+      }
     } finally {
       this.syncingPortal = false
     }
@@ -2215,9 +2233,36 @@ export class OASPopover extends OASElement {
       this.syncModal(false)
       this.syncScrollFollow(false)
     }
-    this.wasOpen = open
-    // 全部 DOM 状态提交后再派发：监听器内同步反向写 open 会触发嵌套 update，
-    // 外层不得在事件后继续用旧 open 覆盖，避免受控回写时序失配。
-    if (openChanged) this.emit('open-change', { open })
+    // 重入校准：syncPortal 挂载/拆除进行中同步改 open/append-to 时，嵌套 update 已按最终
+    // 属性态跑完对应分支（open-change 亦由嵌套派发或按宿主写属性口径吸收），外层收尾不得
+    // 用过期的 open 捕获覆盖 wasOpen——曾滞留失配（属性已关 wasOpen=true → 重开跳过压层
+    // Esc 永久失效；属性已开 wasOpen=false + 层栈已拆 → 视觉展开 Esc 失效）。层栈/外点
+    // 监听/模态态按最终 open 属性配平（arm/disarm/register/unregister/bindOutside 均幂等）。
+    const finalOpen = this.hasAttr('open')
+    if (finalOpen !== open) {
+      this.wasOpen = finalOpen
+      if (finalOpen) {
+        this.armEscapeLayer()
+        registerLayer(this)
+        if (!this.hasAttr('virtual')) this.bindOutside()
+        this.syncModal(true)
+        this.syncScrollFollow(true)
+        this.syncAutoClose(true)
+        this.position()
+      } else {
+        this.panel.setAttribute('aria-hidden', 'true')
+        this.disarmEscapeLayer()
+        unregisterLayer(this)
+        this.unbindOutside()
+        this.syncModal(false)
+        this.syncScrollFollow(false)
+        this.syncAutoClose(false)
+      }
+    } else {
+      this.wasOpen = open
+      // 全部 DOM 状态提交后再派发：监听器内同步反向写 open 会触发嵌套 update，
+      // 外层不得在事件后继续用旧 open 覆盖，避免受控回写时序失配。
+      if (openChanged) this.emit('open-change', { open })
+    }
   }
 }

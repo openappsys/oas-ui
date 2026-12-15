@@ -379,6 +379,9 @@ export class OASAutoComplete extends OASFormElement {
   private query = ''
   /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
   private announcerEl: HTMLElement | null = null
+  /** 播报代次：写入/清空/收起递增——同文案重写的写回微任务校验代次未变且开态才写回，
+   * 防旧文案在「更新播报之后 / 面板收起之后」写回（幽灵播报，对齐 tree-select 同名守卫） */
+  private announceSeq = 0
   private openState = false
   /** IME 组合态：composition 期间不触发过滤与键盘选中（中文输入刚需） */
   private composing = false
@@ -765,12 +768,17 @@ export class OASAutoComplete extends OASFormElement {
   /**
    * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
    * AT 可打断重读；同文案重复先清空再下一拍写入，保证“变化”真实发生。
+   * 写回微任务带代次守卫：期间发生更新播报或面板收起（代次递增）即作废，
+   * 防旧文案在「更新文案之后 / 面板收起之后」写回（旧微任务覆盖新文案 / 幽灵播报，
+   * 对齐 tree-select/select 同名守卫）。
    */
   private writeAnnouncement(text: string): void {
     const live = this.ensureAnnouncer()
+    const seq = ++this.announceSeq
     if (live.textContent === text) {
       live.textContent = ''
       queueMicrotask(() => {
+        if (seq !== this.announceSeq || !this.openState) return
         live.textContent = text
       })
       return
@@ -922,6 +930,8 @@ export class OASAutoComplete extends OASFormElement {
       // syncOpenAnnouncement 被同文案早退拦下（清空重写不触发、MutationObserver 零变更、
       // 读屏对重开静默）。清空后重开首播是真实 DOM 变更；异步建议晚到的补播仍由 finishOpen
       // 的 syncOpenAnnouncement 承担（openState 才刷），不受此清空影响。
+      // 清空同时递增代次：作废在途的同文案写回微任务——面板已收起，任何写回都是幽灵播报
+      this.announceSeq++
       const live = this.shadow.querySelector<HTMLElement>('.a11y-live')
       if (live) live.textContent = ''
       return

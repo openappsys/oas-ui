@@ -1107,6 +1107,26 @@ describe('OASAutoComplete 读屏通道回归（播报刷新 / loading IDREF 门�
     el.removeAttribute('loading')
     expect(i.getAttribute('aria-activedescendant'), 'loading 结束选项行恢复，IDREF 恢复').toBe('opt-0')
   })
+
+  it('virtual：单建议回绕同拍 Esc 收起后，写回微任务不幽灵复活；重开同项正常播报（代次守卫）', async () => {
+    const el = mount({ virtual: '', options: JSON.stringify([{ label: '苹果', value: 'apple' }]) })
+    const i = input(el)
+    i.focus()
+    type(el, '')
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报唯一项').toBe('苹果，1 之 1')
+    // 仅 1 条按 ArrowDown：回绕同项 → 同文案 → 清空 + 重写微任务入队
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '同文案重写先清空').toBe('')
+    // 同拍 Esc 收起：收起清空 live（既有）+ 作废在途微任务代次（新增）
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(i.getAttribute('aria-expanded'), '前置：Esc 已收起').toBe('false')
+    await Promise.resolve()
+    expect(live.textContent, '收起后微任务不得幽灵写回旧文案').toBe('')
+    // 重开同项：live 为空 → 首播真实写入（防「同文案早退静默」回归）
+    type(el, '')
+    expect(live.textContent, '重开同项正常播报').toBe('苹果，1 之 1')
+  })
 })
 
 describe('OASAutoComplete value property（公开读/写通道）', () => {

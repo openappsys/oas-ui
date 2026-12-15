@@ -289,6 +289,46 @@ test('select 非虚拟 + portal=on：展开即播报 + 方向键播报（不写�
   expect(restored.activedescendant, 'loading 结束重渲染后自动恢复指向').toMatch(/^opt-\d+$/)
 })
 
+test('select virtual + portal=on（默认，非 searchable）：焦点委托在行上时开态属性 update 不写 live（防「焦点朗读 + live」双播）', async ({
+  page,
+}) => {
+  await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-select', 'e2e-sel-v-on', { virtual: '' }, OPTIONS_120, 150)
+  await openPanel(page, 'e2e-sel-v-on')
+  // 展开即焦点委托进活动行（portal 下 roving focus 照常生效）：非 searchable 由 AT 读焦点
+  // 承担朗读，live region 必须保持空——曾按 portalSession 误判形态，开态任意属性 update
+  // （renderListbox 收尾）写入 live 造成「焦点朗读 + live」双播
+  await page.waitForFunction(
+    (i) => (document.querySelector(`#${i}`) as HTMLElement & { rowFocusActive?: boolean }).rowFocusActive === true,
+    'e2e-sel-v-on',
+    { timeout: 5000 },
+  )
+  const opened = await readA11yState(page, 'oas-select', 'e2e-sel-v-on')
+  expect(opened.activedescendant, '虚拟承载不写悬空 IDREF').toBeNull()
+  expect(opened.liveText, '前置：焦点通道承担朗读，live 保持空').toBe('')
+  // 开态任意属性 update（size / value / 异步 options）走 renderListbox 收尾——live 仍须保持空
+  await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`) as HTMLElement
+    el.setAttribute('size', 'small')
+    el.setAttribute('value', 'v3')
+    el.setAttribute(
+      'options',
+      JSON.stringify(Array.from({ length: 120 }, (_, k) => ({ label: `城市 ${k}`, value: `c${k}` }))),
+    )
+  }, 'e2e-sel-v-on')
+  await page.waitForFunction(
+    (i) => {
+      const el = document.querySelector(`#${i}`)!
+      return (el.shadowRoot!.querySelector('.a11y-live')?.textContent ?? '') === ''
+    },
+    'e2e-sel-v-on',
+    { timeout: 5000 },
+  )
+  const after = await readA11yState(page, 'oas-select', 'e2e-sel-v-on')
+  expect(after.liveText, '开态 update 后 live 仍空（写 live 即与焦点朗读双播）').toBe('')
+  expect(after.activedescendant, '仍不写悬空 IDREF').toBeNull()
+})
+
 test('tree-select 非虚拟 + portal=on（默认）：展开即播报 + 方向键播报（不写跨树 IDREF）', async ({ page }) => {
   await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
   await mountInstance(page, 'oas-tree-select', 'e2e-ts-plain-on', { portal: 'on' }, TREE_SMALL, 150)

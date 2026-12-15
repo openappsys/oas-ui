@@ -13,15 +13,28 @@ import './contextmenu/index.js'
 // 保证派发 slotchange，测试经 beforePortalMount 在挂载进行中同步触发一次宿主属性 update，
 // 等价复现重入窗口（默认 null 时包装直接透传真实现，其余用例行为不变）。
 const beforePortalMount = vi.hoisted(() => ({ fn: null as (() => void) | null }))
+// 拆除期重入钩子：destroyPortal → session.destroy() 进行中同步改宿主属性（真实浏览器中
+// slot 节点移回宿主触发 slotchange 的等价复现窗口），覆盖「拆除中重入写 open」形态。
+const beforePortalDestroy = vi.hoisted(() => ({ fn: null as (() => void) | null }))
 vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../shared/overlay-portal.js')>()
   return {
     ...mod,
     mountOverlayPortal: (options: Parameters<typeof mod.mountOverlayPortal>[0]) => {
-      const fn = beforePortalMount.fn
+      const before = beforePortalMount.fn
       beforePortalMount.fn = null
-      fn?.()
-      return mod.mountOverlayPortal(options)
+      before?.()
+      const session = mod.mountOverlayPortal(options)
+      if (session) {
+        const origDestroy = session.destroy.bind(session)
+        session.destroy = () => {
+          const fn = beforePortalDestroy.fn
+          beforePortalDestroy.fn = null
+          fn?.()
+          origDestroy()
+        }
+      }
+      return session
     },
   }
 })
@@ -1432,6 +1445,78 @@ describe('OASPopover portal（append-to）', () => {
     expect(hosts().length, '重开正常挂载（单宿主）').toBe(1)
     el.removeAttribute('open')
     expect(hosts().length, '重开后关闭仍无孤儿').toBe(0)
+  })
+
+  it('portal 挂载中同步重入 removeAttribute(open)：重入的关闭请求不丢弃（无孤儿宿主、wasOpen 配平、重开 Esc 正常）', () => {
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button><div slot="content">内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    const hosts = () => document.querySelectorAll('[data-oas-popover-portal]')
+    // 挂载进行中（portalSession 赋值前）同步移除 open：重入 update 的关闭请求曾被守卫直接
+    // 丢弃——最终 hasOpen=false 但 wasOpen 滞留 true、portalSession 残留孤儿宿主，且重开
+    // 时 wasOpen===true 跳过压层分支 → Esc 永久失效
+    beforePortalMount.fn = () => el.removeAttribute('open')
+    el.setAttribute('open', '')
+    expect(hosts().length, '重入的关闭请求已重放：无孤儿 portal 宿主').toBe(0)
+    expect(el.shadowRoot!.contains(panelAnywhere(el)), '面板移回组件 shadow').toBe(true)
+    expect(
+      (el as unknown as { wasOpen: boolean }).wasOpen,
+      'wasOpen 按最终 open 属性配平（曾滞留 true → 重开跳过压层）',
+    ).toBe(false)
+    // 重开：层栈按最终态重新压入，Esc 正常关闭
+    el.setAttribute('open', '')
+    expect(hosts().length, '重开正常挂载（单宿主）').toBe(1)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(el.hasAttribute('open'), '重开后 Esc 正常关闭（曾层栈失衡永久失效）').toBe(false)
+    expect(hosts().length, 'Esc 关闭后无孤儿宿主').toBe(0)
+  })
+
+  it('portal 挂载中同步重入改 append-to：宿主按最新目标落位（重入请求不丢弃）', () => {
+    const other = document.createElement('div')
+    other.id = 'portal-reentry-target'
+    document.body.appendChild(other)
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button><div slot="content">内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    const hostIn = (root: ParentNode): HTMLElement | null =>
+      root.querySelector<HTMLElement>('[data-oas-popover-portal]')
+    // 挂载进行中同步改 append-to：重入的换目标请求曾被丢弃，宿主滞留旧目标
+    beforePortalMount.fn = () => el.setAttribute('append-to', '#portal-reentry-target')
+    el.setAttribute('open', '')
+    expect(hostIn(other), '重入的 append-to 变更已重放：宿主迁到新目标').toBeInstanceOf(HTMLElement)
+    let bodyDirectHosts = 0
+    for (const child of Array.from(document.body.children)) {
+      if (child.hasAttribute('data-oas-popover-portal')) bodyDirectHosts++
+    }
+    expect(bodyDirectHosts, '旧目标（body 直挂宿主）不残留').toBe(0)
+    expect(document.querySelectorAll('[data-oas-popover-portal]').length, '全文档仅新目标 1 个宿主').toBe(1)
+    // 关闭回收无孤儿
+    el.removeAttribute('open')
+    expect(document.querySelectorAll('[data-oas-popover-portal]').length, '关闭后宿主全部回收').toBe(0)
+  })
+
+  it('portal 拆除中同步重入 setAttribute(open)：重开的打开请求不丢弃（会话重放 + Esc 层栈配平）', () => {
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button><div slot="content">内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    const hosts = () => document.querySelectorAll('[data-oas-popover-portal]')
+    el.setAttribute('open', '')
+    expect(hosts().length, '前置：正常打开单宿主').toBe(1)
+    // 拆除进行中同步置 open：外层 close 分支已解除 Esc 层，重入的打开请求曾被整体丢弃——
+    // 视觉展开但 portalSession 为空、wasOpen=false、层栈空 → Esc 失效
+    beforePortalDestroy.fn = () => el.setAttribute('open', '')
+    el.removeAttribute('open')
+    expect(hosts().length, '重入的打开请求已重放：会话按最终 open 态重建').toBe(1)
+    expect((el as unknown as { wasOpen: boolean }).wasOpen, 'wasOpen 按最终 open 属性配平（曾滞留 false）').toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(el.hasAttribute('open'), 'Esc 正常关闭（曾视觉展开但层栈已拆失效）').toBe(false)
+    expect(hosts().length, '关闭后无孤儿宿主').toBe(0)
   })
 })
 

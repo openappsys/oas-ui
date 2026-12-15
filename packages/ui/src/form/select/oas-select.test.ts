@@ -1003,6 +1003,40 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect(live!.textContent, '焦点已真实落在选项行（AT 对焦点元素必朗读），再写 polite live region 会读两遍').toBe('')
   })
 
+  it('virtual + searchable：单选项回绕同拍 Esc 收起后，写回微任务不幽灵复活；重开同项正常播报（代次守卫）', async () => {
+    const el = mount({
+      virtual: '',
+      searchable: '',
+      options: JSON.stringify([{ label: '苹果', value: 'apple' }]),
+    })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报唯一项').toBe('苹果，1 之 1')
+    // MutationObserver 在 live 非空时布防：观察窗口覆盖本周期「清空 + 写入」两笔 childList——
+    // 1) ArrowDown 回绕同项的同文案清空（'苹果，1 之 1' → ''，1 次）；2) Esc 收起分支再清空
+    //（此时已是 ''，同值赋值无变更、0 次）；3) 在途写回微任务被代次作废（0 次，守卫生效的
+    // 反向证据）；4) 重开同项时 live 已空，走直接写入分支写入新文案（1 次）。合计恰 2 次；
+    // 少于 2 说明清空或写入被吞（同文案早退静默 / 代次守卫误杀正常写入）。
+    const mutations: MutationRecord[] = []
+    const mo = new MutationObserver((records) => mutations.push(...records))
+    mo.observe(live, { childList: true, subtree: true })
+    // 仅 1 项按 ArrowDown：回绕同项 → 同文案 → 清空 + 重写微任务入队
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
+    si.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '同文案重写先清空（「变化」真实性）').toBe('')
+    // 同拍 Esc 收起：收起清空 live + 作废在途微任务代次
+    si.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-expanded'), '前置：Esc 已收起').toBe('false')
+    await Promise.resolve() // 放跑在途写回微任务
+    expect(live.textContent, '收起后微任务不得幽灵写回旧文案（写回时代次已作废）').toBe('')
+    // 重开同项：live 为空 → 首播是真实 DOM 变更（MutationObserver 证实非「同文案早退」静默）
+    open(el)
+    expect(live.textContent, '重开同项正常播报').toBe('苹果，1 之 1')
+    await Promise.resolve() // MutationObserver 记录异步送达
+    expect(mutations.length, '清空 + 重开写入均真实落 DOM（防同文案早退静默/守卫误杀回归）').toBe(2)
+    mo.disconnect()
+  })
+
   it('virtual + searchable：焦点留在搜索框，活动项变更写入 shadow 内 live region（role=status 播报）', () => {
     const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
     open(el)
@@ -3574,6 +3608,68 @@ describe('OASSelect portal 默认行为', () => {
 
   // 移动形态（matchMedia 粗指针）不 portal：面板静态内嵌 bottom-sheet——
   // happy-dom 无真实 matchMedia 粗指针，该形态由组件移动形态既有测试与真浏览器覆盖。
+
+  it('virtual + 默认 portal=on（非 searchable）：焦点委托在行上时开态 update 不写 live（防「焦点朗读 + live」双播）', () => {
+    const many = (n: number): string =>
+      JSON.stringify(Array.from({ length: n }, (_, i) => ({ label: `选项 ${i}`, value: `v${i}` })))
+    const el = mount({ virtual: '', portal: 'on', options: many(100) })
+    open(el)
+    const state = el as unknown as { rowFocusActive: boolean }
+    expect((el as unknown as { portalSession?: unknown }).portalSession, '前置：portal 会话已建立').toBeInstanceOf(
+      Object,
+    )
+    expect(
+      state.rowFocusActive,
+      '前置：展开即把真实焦点委托进选项行（portal 下 focusActiveRow 照常把焦点移入 vlist 行）',
+    ).toBe(true)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：焦点通道承担朗读，live 保持空').toBe('')
+    // 开态任意属性 update（size / value / 异步 options）走 renderListbox 收尾——焦点委托
+    // 生效时写 live 即「焦点朗读 + live」双播（曾按 portalSession 误判形态写入）
+    el.setAttribute('size', 'small')
+    expect(live.textContent, '改 size 后 live 保持空').toBe('')
+    el.setAttribute('value', 'v5')
+    expect(live.textContent, '改 value 后 live 保持空').toBe('')
+    el.setAttribute('options', many(120))
+    expect(live.textContent, '异步 options 更新后 live 保持空').toBe('')
+    expect(state.rowFocusActive, 'update 后焦点委托仍生效（委托态不被属性更新打断）').toBe(true)
+  })
+
+  it('searchable + allow-create（默认 portal=on）：创建行高亮即播报、方向键移到创建行播报（读屏不静默）', async () => {
+    const el = mount({ 'allow-create': '', searchable: '', portal: 'on', placeholder: '请选择或输入' })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报当前高亮项').toContain('苹果')
+    // 输入无匹配词：创建行出现且高亮（activeIndex 落在创建行 = 可见序末行），播报创建项文案
+    const si = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
+    si.value = '火龙果'
+    si.dispatchEvent(new Event('input', { bubbles: true }))
+    const createRow = rootOf(el).querySelector<HTMLElement>('.create-option')!
+    expect(createRow.classList.contains('active'), '前置：创建行高亮').toBe(true)
+    expect(live.textContent, '创建行高亮即播报创建文案（曾读 visibleOptions 越界静默）').toBe('创建 火龙果，1 之 1')
+    // 方向键（回绕同项）：moveActive 播报通道同样播报创建文案（同文案重写先清空再下一拍写入）
+    si.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await Promise.resolve()
+    expect(live.textContent, '方向键通道播报创建文案').toBe('创建 火龙果，1 之 1')
+  })
+
+  it('开态动态切 portal（off ↔ on）：IDREF 与播报随面板迁移刷新（不滞留旧形态）', () => {
+    const el = mount({ portal: 'off', placeholder: '请选择城市' })
+    open(el)
+    const btn = trigger(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(btn.getAttribute('aria-activedescendant'), '前置：原位同树 IDREF').toBe('opt-0')
+    expect(live.textContent, '前置：原位形态不写 live').toBe('')
+    // 开态切 on：面板迁入宿主 shadow——悬空 IDREF 移除 + live 播报补位（同树通道失效）
+    el.setAttribute('portal', 'on')
+    expect((el as unknown as { portalSession?: unknown }).portalSession, '切 on 会话建立').toBeInstanceOf(Object)
+    expect(btn.getAttribute('aria-activedescendant'), '面板跨树后悬空 IDREF 移除').toBeNull()
+    expect(live.textContent, '跨树后 live 播报补位').toContain('苹果')
+    // 切回 off：面板迁回 shadow——同树 IDREF 恢复
+    el.setAttribute('portal', 'off')
+    expect((el as unknown as { portalSession?: unknown }).portalSession ?? null, '切回 off 会话拆除').toBeNull()
+    expect(btn.getAttribute('aria-activedescendant'), '迁回后同树 IDREF 恢复').toBe('opt-0')
+  })
 })
 
 describe('portal 态 activedescendant 通道（防跨树悬空回归）', () => {

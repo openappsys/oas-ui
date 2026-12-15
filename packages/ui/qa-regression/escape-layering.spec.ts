@@ -243,6 +243,41 @@ test('modal 内 popover：Esc 逐层退出（先关面板再关 modal）', async
   await page.waitForFunction((expr) => !eval(expr), modalOpen(), { timeout: 5000 })
 })
 
+test('modal 内 popover（append-to=body）：开→Esc 关→立即重开→Esc 再关（portal 挂拆往复后 Esc 层栈配平）', async ({
+  page,
+}) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await mountModalWith(page, 'oas-popover', { title: '浮层', placement: 'bottom', 'append-to': 'body' })
+  const openPopover = async (): Promise<void> => {
+    await page.evaluate(
+      ({ scope, tag }) => {
+        const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+        el.querySelector<HTMLElement>('button')!.click()
+      },
+      { scope: POPOVER_SCOPE, tag: 'oas-popover' },
+    )
+    await page.waitForFunction((expr) => eval(expr) === true, innerOpenAttr(POPOVER_SCOPE, 'oas-popover'), {
+      timeout: 5000,
+    })
+  }
+  const escClose = async (): Promise<void> => {
+    await page.keyboard.press('Escape')
+    await page.waitForFunction((expr) => eval(expr) === false, innerOpenAttr(POPOVER_SCOPE, 'oas-popover'), {
+      timeout: 5000,
+    })
+  }
+  // portal 挂载/拆除各跑两轮：wasOpen 与 Esc 层栈按最终 open 态配平（曾失配后重开跳过压层）
+  await openPopover()
+  await escClose()
+  await openPopover()
+  await escClose()
+  expect(await page.evaluate(modalOpen()), 'popover 往复后 modal 保持打开（Esc 未被吞）').toBe(true)
+  await page.waitForFunction(() => document.querySelectorAll('[data-oas-popover-portal]').length === 0, undefined, {
+    timeout: 5000,
+  })
+})
+
 test('modal 内 date-picker：Esc 逐层退出（先关日历面板再关 modal）', async ({ page }) => {
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-modal')

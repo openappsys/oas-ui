@@ -918,6 +918,25 @@ describe('OASCombobox 读屏通道回归（展开播报时序 / 播报刷新 / l
     expect(panelRootOf(el).querySelector('[role="option"]'), '前置：空态无选项行').toBeNull()
     expect(i.getAttribute('aria-activedescendant'), '空态同样不写 IDREF').toBeNull()
   })
+
+  it('virtual：单选项回绕同拍 Esc 收起后，写回微任务不幽灵复活；重开同项正常播报（代次守卫）', async () => {
+    const el = mount({ virtual: '', options: JSON.stringify([{ label: '苹果', value: 'apple' }]) })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报唯一项').toBe('苹果，1 之 1')
+    // 仅 1 项按 ArrowDown：回绕同项 → 同文案 → 清空 + 重写微任务入队
+    const i = input(el)
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '同文案重写先清空').toBe('')
+    // 同拍 Esc 收起：收起清空 live（新增，对齐 tree-select/auto-complete 收尾）+ 作废代次
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(el.hasAttribute('open'), '前置：Esc 已收起').toBe(false)
+    await Promise.resolve()
+    expect(live.textContent, '收起后微任务不得幽灵写回旧文案').toBe('')
+    // 重开同项：live 为空 → 首播真实写入（防「同文案早退静默」回归）
+    open(el)
+    expect(live.textContent, '重开同项正常播报').toBe('苹果，1 之 1')
+  })
 })
 
 describe('OASCombobox 移动端底部抽屉（bottom-sheet 接入）', () => {

@@ -480,6 +480,9 @@ export class OASCombobox extends OASFormElement {
   private prevOpen: boolean | null = null
   /** 本展开周期是否已做过「展开即播报」（异步选项晚于展开到达时补播一次；关闭时重置） */
   private openAnnounced = false
+  /** 播报代次：写入/清空/收起递增——同文案重写的写回微任务校验代次未变且开态才写回，
+   * 防旧文案在「更新播报之后 / 面板收起之后」写回（幽灵播报，对齐 tree-select 同名守卫） */
+  private announceSeq = 0
   /** 本次 update 的 open 变化是否来自宿主直接写属性（宿主已知状态，不回派事件） */
   private openFromHost = false
   /** 组件内部正在写宿主 open 属性（attributeChangedCallback 据此不视作宿主写入） */
@@ -540,8 +543,7 @@ export class OASCombobox extends OASFormElement {
     this.revert()
   }
 
-  private activeIndex = 0
-  /** 用户正在输入的过滤词（未选中前不覆盖受控 value，失焦/Esc 回退为选中项 label） */
+  private activeIndex = 0 /** 用户正在输入的过滤词（未选中前不覆盖受控 value，失焦/Esc 回退为选中项 label） */
   private query = ''
   /** IME 组合中（compositionstart → compositionend）：键盘整段交还输入法（与 auto-complete 同口径） */
   private composing = false
@@ -776,6 +778,10 @@ export class OASCombobox extends OASFormElement {
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       i.removeAttribute('aria-activedescendant')
+      // 播报周期随面板收起结束：作废在途写回微任务 + 同步清空播报器——面板已关，任何写回
+      // 都是幽灵播报（openAnnounced 重置保持既有语义：下次展开重新计数）
+      this.announceSeq++
+      if (this.announcerEl) this.announcerEl.textContent = ''
       this.openAnnounced = false
     }
 
@@ -1139,12 +1145,17 @@ export class OASCombobox extends OASFormElement {
   /**
    * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
    * AT 可打断重读；同文案重复先清空再下一拍写入，保证“变化”真实发生。
+   * 写回微任务带代次守卫：期间发生更新播报或面板收起（代次递增）即作废，
+   * 防旧文案在「更新文案之后 / 面板收起之后」写回（旧微任务覆盖新文案 / 幽灵播报，
+   * 对齐 tree-select/select 同名守卫）。
    */
   private writeAnnouncement(text: string): void {
     const live = this.ensureAnnouncer()
+    const seq = ++this.announceSeq
     if (live.textContent === text) {
       live.textContent = ''
       queueMicrotask(() => {
+        if (seq !== this.announceSeq || !this.hasAttr('open')) return
         live.textContent = text
       })
       return

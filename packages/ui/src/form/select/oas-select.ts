@@ -867,6 +867,9 @@ export class OASSelect extends OASFormElement {
   private openState = false
   /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
   private announcerEl: HTMLElement | null = null
+  /** 播报代次：写入/清空/收起递增——同文案重写的写回微任务校验代次未变且开态才写回，
+   * 防旧文案在「更新播报之后 / 面板收起之后」写回（幽灵播报，对齐 tree-select 同名守卫） */
+  private announceSeq = 0
   /** 焦点委托标记：真实焦点落在 vlist 选项行（跨 shadow roving focus） */
   private rowFocusActive = false
   /** 窗口重建后的焦点回填排队标记（防同帧多次排队） */
@@ -1338,12 +1341,18 @@ export class OASSelect extends OASFormElement {
    * portal 会话同步（open 分支末尾调用）：桌面形态 + portal 开 → 面板移入 body 级宿主
    * （fixed 视口坐标系不变，positionDropdown 的坐标照用）；移动形态（bottom-sheet 静态承载）、
    * portal 关、面板关闭 → 拆会话面板回 shadow。已挂会话时仅刷新变量转发（宿主变量/主题变化跟新）。
+   * alreadyOpen：调用时面板是否已处于展开态（syncDropdown 的 wasOpen）——开态中途动态切
+   * portal（属性翻转）会在此迁移承载形态，跨 shadow 后 activedescendant IDREF 悬空、播报
+   * 形态改变，需按最终形态补同步（首次展开的通道裁决仍由开分支 wasOpen 门控统一收口，
+   * 这里不抢跑——activeIndex 尚未由开分支重算，抢跑会用旧高亮项抢播）。
    */
-  private syncPortalSession(): void {
+  private syncPortalSession(alreadyOpen = false): void {
     const want = this.openState && !this.isMobileSheet() && this.portalOn()
     if (!want) {
-      this.portalSession?.destroy()
+      if (!this.portalSession) return
+      this.portalSession.destroy()
       this.portalSession = null
+      this.resyncCrossShadowA11y(alreadyOpen)
       return
     }
     if (!this.dropdown) return
@@ -1367,6 +1376,18 @@ export class OASSelect extends OASFormElement {
       mirrorHostAttrs: ['data-size', 'data-variant', 'data-invalid', 'data-mobile-sheet'],
       inheritContext: true,
     })
+    this.resyncCrossShadowA11y(alreadyOpen)
+  }
+
+  /**
+   * 开态中途跨 shadow 迁移后的读屏通道补同步（仅面板已展开的迁移会跑；首开/收起由
+   * syncDropdown 分支收尾统一裁决）：面板跨树后 IDREF 悬空须移除、回同树后恢复；
+   * live 播报形态随迁移重算（跨树补播、回同树由同文案早退保持稳定）。
+   */
+  private resyncCrossShadowA11y(alreadyOpen: boolean): void {
+    if (!alreadyOpen || !this.openState) return
+    this.syncAriaActiveDescendant()
+    this.syncOpenAnnouncement()
   }
 
   private isMobileSheet(): boolean {
@@ -1421,7 +1442,7 @@ export class OASSelect extends OASFormElement {
     this.triggerEl.setAttribute('aria-expanded', String(this.openState))
     // portal 会话先于聚焦：searchable 展开聚焦搜索框必须在面板进入最终宿主之后，
     // 否则搬移跨 shadow 再次丢焦点（C-1 根因——聚焦被搬移作废）
-    this.syncPortalSession()
+    this.syncPortalSession(wasOpen)
     // 开合切换重同步面板名：axe 交互态审计在展开后才扫 listbox
     this.syncListboxName()
     const searchInput = this.panelQuery<HTMLInputElement>('.search-input')
@@ -1480,6 +1501,10 @@ export class OASSelect extends OASFormElement {
         this.rowFocusActive = false
         if (this.focusInsideRows()) this.triggerEl?.focus()
       }
+      // 播报周期随面板收起结束：作废在途写回微任务 + 同步清空播报器——面板已关，任何写回
+      // 都是幽灵播报（对齐 tree-select 同名收尾）
+      this.announceSeq++
+      if (this.announcerEl) this.announcerEl.textContent = ''
     }
   }
 
@@ -1810,48 +1835,66 @@ export class OASSelect extends OASFormElement {
    */
   private announceActiveInVirtual(): boolean {
     if (!this.virtualActive() && !this.portalSession) return false
-    const option = this.visibleOptions()[this.activeIndex]
-    if (!option) return false
-    this.writeAnnouncement(
-      this.t('option.announce', {
-        label: option.label,
-        index: this.activeIndex + 1,
-        total: this.visibleOptions().length,
-      }),
-    )
+    const next = this.activeAnnounceText()
+    if (!next) return false
+    this.writeAnnouncement(next)
     return true
+  }
+
+  /**
+   * 当前活动项的播报文案（含创建行）：allow-create 无匹配时活动项可指向「创建 xxx」行——
+   * 该行不在 visibleOptions 里（按 label 生成文案需读 i18n select.create），缺失分支曾静默
+   * （visibleOptions[activeIndex] 越界 → 不播/清空，读屏不知道高亮落在创建行）。
+   * 计数口径含创建行（与 navigableCount 一致）；index 按创建行的实际行位（可见序末行）取值，
+   * 不直接用 activeIndex（过滤收缩后残留的越界 activeIndex 不落进播报口径）。
+   */
+  private activeAnnounceText(): string {
+    const visible = this.visibleOptions()
+    if (this.createVisible && this.activeIndex >= visible.length) {
+      const label = this.t('select.create', { label: this.createLabel })
+      return this.t('option.announce', { label, index: visible.length + 1, total: visible.length + 1 })
+    }
+    const option = visible[this.activeIndex]
+    return option
+      ? this.t('option.announce', { label: option.label, index: this.activeIndex + 1, total: visible.length })
+      : ''
   }
 
   /**
    * 开态播报刷新：过滤重置 / 选项收缩 / 列表重渲染导致当前高亮项口径变化时，同步刷新
    * live region（残留旧项文案会让读屏用户听到已不存在的选项）；列表清空（过滤无匹配 /
    * loading / 异步清空）时清空播报防残留。仅在 live region 播报形态生效——非 searchable
-   * 虚拟原位由 roving focus 承担朗读（AT 读焦点元素），整个形态跳过防双播；原位非虚拟走
-   * activedescendant 同树可读。高亮项口径未变（文案相同）时跳过，避免无关属性 update
-   * 引发重复播报。
+   * 虚拟由 roving focus 承担朗读（AT 读焦点元素，portal 与否都成立：portal 下
+   * focusActiveRow 照样把真实焦点委托进 vlist 行），焦点委托生效（rowFocusActive）时
+   * 整个形态跳过防双播并顺手清掉残留 live 文案；仅委托失败（活动行不在窗口等）才落到
+   * live 兜底。高亮项口径未变（文案相同）时跳过，避免无关属性 update 引发重复播报。
    */
   private syncOpenAnnouncement(): void {
     if (!this.openState) return
-    if (!this.hasAttr('searchable') && this.virtualActive() && !this.portalSession) return
+    if (!this.hasAttr('searchable') && this.virtualActive() && this.rowFocusActive) {
+      if (this.announcerEl && this.announcerEl.textContent !== '') this.announcerEl.textContent = ''
+      return
+    }
     const live = this.ensureAnnouncer()
     if (!this.virtualActive() && !this.portalSession && live.textContent === '') return
-    const option = this.visibleOptions()[this.activeIndex]
-    const next = option
-      ? this.t('option.announce', {
-          label: option.label,
-          index: this.activeIndex + 1,
-          total: this.visibleOptions().length,
-        })
-      : ''
+    const next = this.activeAnnounceText()
     if (live.textContent === next) return
     this.writeAnnouncement(next)
   }
 
+  /**
+   * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
+   * AT 可打断重读；同文案重复先清空再下一拍写入，保证「变化」真实发生。
+   * 写回微任务带代次守卫：期间发生更新播报或面板收起（代次递增）即作废，
+   * 防旧文案在「更新文案之后 / 面板收起之后」写回（旧微任务覆盖新文案 / 幽灵播报）。
+   */
   private writeAnnouncement(text: string): void {
     const live = this.ensureAnnouncer()
+    const seq = ++this.announceSeq
     if (live.textContent === text) {
       live.textContent = ''
       queueMicrotask(() => {
+        if (seq !== this.announceSeq || !this.openState) return
         live.textContent = text
       })
       return
