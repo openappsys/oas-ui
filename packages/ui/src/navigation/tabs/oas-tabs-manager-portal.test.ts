@@ -22,9 +22,9 @@ function mount(attrs: Record<string, string> = {}): OASTabs {
   return el
 }
 
-function rightClickTab(el: OASTabs, value: string): void {
+function rightClickTab(el: OASTabs, value: string, at: { x: number; y: number } = { x: 200, y: 100 }): void {
   const tab = el.shadowRoot!.querySelector(`[role="tab"][data-value="${value}"]`) as HTMLElement
-  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 100 }))
+  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: at.x, clientY: at.y }))
 }
 
 /** 全部 portal 宿主（body 直子级；component 标识 tabs-context-menu） */
@@ -235,6 +235,37 @@ describe('OASTabs manager 右键菜单 portal 接线', () => {
     ;[...menu.querySelectorAll<HTMLElement>('.ctx-item')][1]!.click()
     expect(keys).toEqual(['b'])
     expect(el.shadowRoot!.querySelector('.ctx-menu')).toBe(menu)
+    expect(menu.hasAttribute('hidden')).toBe(true)
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('portal="on"：开态重复右键换目标——复用同一会话（同宿主同节点、落位更新、焦点回首项、操作指向新目标）', () => {
+    const el = mount({ 'context-menu': '', portal: 'on' })
+    rightClickTab(el, 'a')
+    const firstMenu = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.ctx-menu')!
+    // happy-dom 无布局引擎：offsetWidth/Height 为 0 走 160/180 兜底，200/100/500/300
+    // 均远小于夹取上限（innerWidth - 宽 - 4），落位即光标坐标原值
+    expect(firstMenu.style.left).toBe('200px')
+    expect(firstMenu.style.top).toBe('100px')
+    // 模拟用户已开始键盘漫游（焦点在第二项），换目标后应回首项
+    firstMenu
+      .querySelector<HTMLElement>('.ctx-item')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(activeInPortal()).toBe(firstMenu.querySelectorAll<HTMLElement>('.ctx-item')[1])
+    // 新坐标右键另一标签：面板已在 portal 宿主内 → 复用分支（不拆会话重建）
+    rightClickTab(el, 'b', { x: 500, y: 300 })
+    expect(portalHosts().length, '复用会话不新建宿主').toBe(1)
+    const menu = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.ctx-menu')!
+    expect(menu, '同一菜单节点（懒创建复用）').toBe(firstMenu)
+    expect(menu.hidden).toBe(false)
+    expect(menu.style.left, '落位随新光标坐标刷新').toBe('500px')
+    expect(menu.style.top).toBe('300px')
+    expect(activeInPortal(), '换目标后焦点回首项').toBe(menu.querySelector<HTMLElement>('.ctx-item'))
+    // 操作目标已换：关闭当前作用于新目标 b
+    const keys: string[] = []
+    el.addEventListener('oas-close', (e) => keys.push((e as CustomEvent).detail.key))
+    ;[...menu.querySelectorAll<HTMLElement>('.ctx-item')][1]!.click()
+    expect(keys, 'oas-close 指向换目标后的 b').toEqual(['b'])
     expect(menu.hasAttribute('hidden')).toBe(true)
     expect(portalHosts().length).toBe(0)
   })

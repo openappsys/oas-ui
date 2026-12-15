@@ -53,6 +53,28 @@ async function rightClickTab(page: import('@playwright/test').Page, value: strin
   return box
 }
 
+/**
+ * 把注入实例钉到视口右下缘并真实右键末位标签（用户级手势），返回点击视口坐标。
+ * fixed 钉位绕开滚动几何：盒贴视口右下角 2px，末位标签随之落到视口下部偏右，
+ * 光标坐标必然越过未夹取落点上限（Math.min 分支必经），触发视口夹取的确定几何。
+ */
+async function rightClickBottomRight(page: import('@playwright/test').Page): Promise<{ x: number; y: number }> {
+  const box = await page.evaluate(() => {
+    document.getElementById('ctx-portal-capture')!.style.cssText = 'position: fixed; right: 2px; bottom: 2px;'
+    const el = document.querySelector('oas-tabs#tabs-ctx-portal')!
+    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const tab = tabs[tabs.length - 1]!
+    const r = tab.getBoundingClientRect()
+    // 点击点取标签 bbox 右下角内缩 2px：既命中元素（委托判目标需要）又贴近视口右下缘
+    return {
+      x: Math.min(r.right - 2, window.innerWidth - 2),
+      y: Math.min(r.bottom - 2, window.innerHeight - 2),
+    }
+  })
+  await page.mouse.click(box.x, box.y, { button: 'right' })
+  return box
+}
+
 /** 等待 portal 宿主出现并返回菜单探测结果 */
 async function probeMenu(page: import('@playwright/test').Page) {
   await page.waitForFunction(() => document.querySelectorAll('.oas-portal-tabs-context-menu').length > 0, null, {
@@ -82,6 +104,9 @@ test('manager 右键菜单 portal="on"：transform 捕获祖先下定位精确 +
 }) => {
   const consoleIssues: string[] = []
   page.on('console', (m) => {
+    // Firefox 对滚动联动定位的引擎级性能提示是浏览器噪声（非组件缺陷），
+    // 与 workbench / table 等 spec 同口径过滤；其余 warning 仍全部计入
+    if (/scroll-linked positioning effect/i.test(m.text())) return
     if (m.type() === 'error' || m.type() === 'warning') consoleIssues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => consoleIssues.push(`pageerror: ${e.message}`))
@@ -140,6 +165,9 @@ test('manager 右键菜单 portal="on"：transform 捕获祖先下定位精确 +
 test('manager 右键菜单 portal="on"：宿主点击不误关（外点判定含宿主）+ 菜单项操作后还原', async ({ page }) => {
   const consoleIssues: string[] = []
   page.on('console', (m) => {
+    // Firefox 对滚动联动定位的引擎级性能提示是浏览器噪声（非组件缺陷），
+    // 与 workbench / table 等 spec 同口径过滤；其余 warning 仍全部计入
+    if (/scroll-linked positioning effect/i.test(m.text())) return
     if (m.type() === 'error' || m.type() === 'warning') consoleIssues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => consoleIssues.push(`pageerror: ${e.message}`))
@@ -180,5 +208,36 @@ test('manager 右键菜单 portal="on"：宿主点击不误关（外点判定含
   expect(closed.key, '关闭当前派发 oas-close{key}').toBe('b')
   expect(closed.hostGone, '会话随关闭拆解（宿主移除）').toBe(true)
   expect(closed.restoredHidden, '面板还原组件 shadow 隐藏常驻').toBe(true)
+  expect(consoleIssues, '全程 console 零 error/warning').toEqual([])
+})
+
+test('manager 右键菜单 portal="on"：视口右下缘右键触发夹取分支（left/top ≥ 4px 下限、右下缘不溢出）+ console 零告警', async ({
+  page,
+}) => {
+  const consoleIssues: string[] = []
+  page.on('console', (m) => {
+    // Firefox 对滚动联动定位的引擎级性能提示是浏览器噪声（非组件缺陷），
+    // 与 workbench / table 等 spec 同口径过滤；其余 warning 仍全部计入
+    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (m.type() === 'error' || m.type() === 'warning') consoleIssues.push(`${m.type()}: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => consoleIssues.push(`pageerror: ${e.message}`))
+
+  await mountCaptured(page)
+  // 既有用例把标签滚到视口正中（夹取不触发）；此处钉到右下缘真实右键，光标贴
+  // innerWidth/innerHeight - 2，菜单尺寸远小于到右缘余量 → Math.min 上限分支必经
+  const click = await rightClickBottomRight(page)
+  const m = await probeMenu(page)
+  const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }))
+
+  // 前哨：点击坐标本身越界，确保走的是夹取分支（否则下方不溢出断言恒真）
+  expect(click.x, '光标 x 已越过未夹取落点上限').toBeGreaterThan(vp.w - m.width - 4)
+  expect(click.y, '光标 y 已越过未夹取落点上限').toBeGreaterThan(vp.h - m.height - 4)
+
+  expect(m.left, 'left 不小于 4px 视口边距下限').toBeGreaterThanOrEqual(4)
+  expect(m.top, 'top 不小于 4px 视口边距下限').toBeGreaterThanOrEqual(4)
+  expect(m.left + m.width, '右缘不溢出（4px 边距 + 2px 容差）').toBeLessThanOrEqual(vp.w - 4 + 2)
+  expect(m.top + m.height, '下缘不溢出（4px 边距 + 2px 容差）').toBeLessThanOrEqual(vp.h - 4 + 2)
+  expect(m.hostCount, '单个 portal 宿主').toBe(1)
   expect(consoleIssues, '全程 console 零 error/warning').toEqual([])
 })
