@@ -2,6 +2,7 @@ import { escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 // 图标渲染走 @oas-ui/icons 运行时查表（registerIcon 自定义优先、内置集兜底，与 oas-icon 同源），
 // 不经 oas-icon 组件模块——避免把整个 <oas-icon> 拉进 sidebar 按需链
 import { lookupIcon } from '@oas-ui/icons/runtime'
@@ -587,30 +588,39 @@ aside {
     opacity: 0.45;
   }
 }
-/* expand-on-hover：折叠图标条悬停临时展开（视觉态，不改 collapsed 受控） */
-:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) {
+/* expand-on-hover：折叠图标条悬停临时展开（视觉态，不改 collapsed 受控）。
+   data-flyout-open：flyout 开态宿主标记——指针移入 portal 面板后宿主不再 :hover，
+   无此状态则侧栏收回 64px、面板悬空在原展开位；规则与 :hover 完全同构 */
+:host(:not([data-mobile])[collapsed][expand-on-hover]:hover),
+:host(:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) {
   width: var(--oas-sidebar-width, 220px);
   position: relative;
   z-index: calc(var(--oas-z-dropdown, 1000) + 1);
   /* 方向性投影：投影侧随停靠侧（placement 物理语义） */
   box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
 }
-:host([data-rtl]:not([data-mobile])[collapsed][expand-on-hover]:hover) {
+:host([data-rtl]:not([data-mobile])[collapsed][expand-on-hover]:hover),
+:host([data-rtl]:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) {
   /* 方向性投影：投影侧随停靠侧（placement 物理语义） */
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
 }
 :host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .item .label,
-:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .group-title {
+:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .group-title,
+:host(:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) .item .label,
+:host(:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) .group-title {
   display: inline;
 }
-:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .group-title {
+:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .group-title,
+:host(:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) .group-title {
   display: block;
 }
-:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .item {
+:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .item,
+:host(:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) .item {
   justify-content: flex-start;
   padding-inline: var(--oas-space-3, 12px);
 }
-:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .item[hidden] {
+:host(:not([data-mobile])[collapsed][expand-on-hover]:hover) .item[hidden],
+:host(:not([data-mobile])[collapsed][expand-on-hover][data-flyout-open]) .item[hidden] {
   display: flex;
 }
 /* side=right：移动抽屉从行内末端滑入、触发按钮在行内末端（逻辑映射，RTL 自动换边） */
@@ -755,6 +765,11 @@ aside {
  * Up/Down 为纵向语义，RTL 不影响。
  *
  * 移动端抽屉：遮罩 + 点击外部/关闭按钮/Esc 收起；断点回桌面自动关抽屉，无孤儿浮层。
+ *
+ * 折叠 flyout 键盘：Enter/Space/ArrowDown 在父项上打开面板并把焦点送入首项（portal 态
+ * 面板不在自然 Tab 序内），↑/↓/Home/End 在面板内移动焦点，Esc 关闭回焦父项。flyout 开态
+ * 期间宿主带 `data-flyout-open` 状态属性（expand-on-hover 悬停展开规则以它维持展开，
+ * 指针移入 portal 面板后侧栏不收回）。
  */
 export class OASSidebar extends OASElement {
   static override get observedAttributes(): string[] {
@@ -850,14 +865,18 @@ export class OASSidebar extends OASElement {
   }
 
   /**
-   * 深层活动元素（portal 感知）：面板搬入宿主后焦点 retarget——shadow.activeElement 为空且
-   * document.activeElement 落在宿主 div 时下钻宿主 shadow 取真实焦点（Tab 陷阱位次/打开
-   * 入焦幂等判定的前提，否则「焦点在面板内」被误判为「焦点在面板外」）。
+   * 深层活动元素（portal 感知）：面板搬入宿主后焦点 retarget——从 document.activeElement
+   * （焦点所在 shadow 链的顶层宿主）逐层下钻 open shadow 取真实焦点（Tab 陷阱位次/打开
+   * 入焦幂等判定/键盘导航位次的前提，否则「焦点在面板内」被误判为「焦点在面板外」，
+   * ↑/↓ 会永远卡在首/末项）。不先读组件 shadow.activeElement：焦点在其它 shadow 树
+   * （portal 宿主 / slotted 自定义元素内部）时跨树查询会直接抛错。
    */
   private deepActiveElement(): HTMLElement | null {
-    const active = (this.shadow.activeElement ?? this.ownerDocument.activeElement) as HTMLElement | null
-    if (active && this.drawerPortal && active === this.drawerPortal.host) {
-      return (this.drawerPortal.host.shadowRoot?.activeElement as HTMLElement | null) ?? active
+    let active = this.ownerDocument.activeElement as HTMLElement | null
+    for (let depth = 0; active?.isConnected && (active as HTMLElement).shadowRoot && depth < 8; depth++) {
+      const inner = (active as HTMLElement).shadowRoot!.activeElement as HTMLElement | null
+      if (!inner || inner === active) break
+      active = inner
     }
     return active
   }
@@ -877,10 +896,15 @@ export class OASSidebar extends OASElement {
       this.destroyDrawerPortal()
       return
     }
+    // 拒挂场景（SSR 渲染段 / 断连瞬间）不建层容器直接返回：挂载必被拒，先建的层容器只会
+    // 残留在组件 shadow（面板脱位到 aside 外），重连水合后还会嵌套出第二层
+    if (!this.isConnected || isSsrRuntime()) return
     if (this.drawerPortal) {
       // 会话复用判定按「层容器是否仍在宿主 shadow 内」：渲染路径重建 shadow 后重挂防孤儿宿主
       if (this.drawerPortal.host.shadowRoot?.querySelector('.drawer-layer')) {
         this.drawerPortal.forwardVars()
+        // open 期间宿主侧新增的插槽内容补桥接（幂等：已桥接节点原地不动）
+        this.drawerPortal.bridgeSlots()
         return
       }
       this.destroyDrawerPortal()
@@ -900,6 +924,14 @@ export class OASSidebar extends OASElement {
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
       mirrorHostAttrs: ['data-mobile', 'data-rtl', 'side'],
       inheritContext: true,
+      // slot 桥接：面板搬入宿主 shadow 后 header/默认/footer 三个 <slot> 的投影前提是
+      // light 内容同在宿主 light DOM——不桥接则抽屉 header/正文/页脚全黑洞。trigger/toggle/
+      // rail 均在 shadow 内，light 子节点全属 panel 插槽内容或子元素通道数据载体
+      // （载体自身 display:none 不渲染，搬移无视觉副作用）
+      slotSelector: ':scope > *',
+      // 桥接后 slot 节点的后续增删发生在宿主侧（子元素通道观察器只看组件 light DOM，
+      // 收不到）——宿主变化回灌 update 重解析，子元素通道增删不失聪
+      onHostMutation: () => this.update(),
     })
     if (!session) {
       // SSR 渲染段 / 断连瞬间的打开请求：层容器立即拆解还原，不留结构性偏差
@@ -912,12 +944,14 @@ export class OASSidebar extends OASElement {
   /**
    * 拆解抽屉 portal 会话：会话还原层容器（含遮罩+面板）回组件 shadow，再把两者拆回模板
    * 原位（panel 回 aside 的 toggle 之前、mask 回 shadow 根末位）并移除空容器——幂等。
+   * 无会话可拆时（拒挂路径残留的层容器）同样兜底拆解还原。
    */
   private destroyDrawerPortal(): void {
     const session = this.drawerPortal
-    if (!session) return
     this.drawerPortal = null
-    session.destroy()
+    session?.destroy()
+    // 双保险兜底：拒挂路径没有会话，但层容器可能已建——同样拆解还原，
+    // 防「重连嵌套 2 层 / 面板落到 aside 外」的结构性偏差
     const layer = this.shadow.querySelector<HTMLElement>('.drawer-layer')
     if (!layer) return
     const panel = layer.querySelector<HTMLElement>('.panel')
@@ -1137,8 +1171,16 @@ export class OASSidebar extends OASElement {
     if (!this.isConnected || !this.mq?.matches || !this.hasAttr('drawer-open')) return
     const panel = this.panelQuery<HTMLElement>('.panel')
     const active = this.deepActiveElement()
-    // slotted 节点的 DOM 父级是宿主而非 panel；自定义输入宿主被 retarget 时也应视为抽屉内焦点
-    if (active && (panel?.contains(active) || (active !== this && this.contains(active)))) return
+    // 焦点在 slotted 复合组件（oas-input 等）内部控件上时：深层活动元素是组件 shadow 内的
+    // 真实控件（contains 穿不过 shadow 边界），document.activeElement 是组件宿主本身
+    // （light DOM 层可判）——两层任一命中「抽屉内」即不抢焦；portal 态宿主链同理
+    const insideDrawer = (el: HTMLElement | null): boolean =>
+      !!el &&
+      (panel?.contains(el) === true ||
+        (el !== this && this.contains(el)) ||
+        this.drawerPortal?.host.contains(el) === true)
+    const shallow = this.ownerDocument.activeElement as HTMLElement | null
+    if (insideDrawer(active) || insideDrawer(shallow)) return
     this.focusDrawerInitial()
   }
 
@@ -1328,6 +1370,9 @@ export class OASSidebar extends OASElement {
   private onNavKey(e: Event): void {
     const ke = e as KeyboardEvent
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ke.key)) return
+    // flyout 内的按键由面板级处理器（onFlyoutKey）接管——原位时 flyout 在 nav 内，
+    // 事件两级都会收到，这里让位避免双重位移；portal 态事件根本到不了 nav
+    if ((e.target as HTMLElement).closest?.('[part="flyout"]')) return
     // 键盘重排：Alt+↑/↓ 逐条交换（焦点跟随被移项）；不命中重排时落回原焦点导航
     if (ke.altKey && !ke.ctrlKey && !ke.metaKey && !ke.shiftKey) {
       const btn = e
@@ -1340,7 +1385,9 @@ export class OASSidebar extends OASElement {
     )
     if (!items.length) return
     e.preventDefault()
-    const activeEl = this.shadow.activeElement as HTMLElement | null
+    // 深层活动元素：portal 态焦点在宿主 shadow 内（retarget 到宿主 div），读组件 shadow
+    // 的 activeElement 恒为空 → 位次误判 -1 → ↑/↓ 永远卡在末/首项
+    const activeEl = this.deepActiveElement()
     const idx = activeEl ? items.indexOf(activeEl) : -1
     let next = 0
     if (ke.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % items.length
@@ -1370,7 +1417,7 @@ export class OASSidebar extends OASElement {
 
   /** 子元素通道：按同级位次物理交换 light DOM 数据载体元素（update 重解析后渲染新序） */
   private swapChildEntries(value: string, from: number, to: number): void {
-    const itemEl = [...this.querySelectorAll('oas-sidebar-item')].find((el) => el.getAttribute('value') === value)
+    const itemEl = this.queryChildCarriers().find((el) => el.getAttribute('value') === value)
     const container = itemEl?.parentElement
     if (!container) return
     const els = [...container.children].filter(
@@ -1417,8 +1464,10 @@ export class OASSidebar extends OASElement {
       this.swapChildEntries(value, from, to)
       this.update()
     }
-    // 焦点跟随被移项（重绘后按 value 找回按钮；抽屉打开时面板在 portal 宿主 shadow 内）
-    const moved = this.overlayQueryAll<HTMLElement>(`[part="item"][data-value="${value}"]`)[0]
+    // 焦点跟随被移项（重绘后按 value 找回按钮；抽屉打开时面板在 portal 宿主 shadow 内）。
+    // 按 dataset.value 遍历查找：值含引号/反斜杠时拼属性选择器会抛 SyntaxError，
+    // 焦点跟随与 reorder/change 事件全断
+    const moved = this.overlayQueryAll<HTMLElement>('[part="item"]').find((b) => b.dataset.value === value)
     moved?.focus()
     this.emit('reorder', { index: to, from, to, key: a.value })
     this.emit('change', { value: list.slice() })
@@ -1457,10 +1506,17 @@ export class OASSidebar extends OASElement {
     const drawerJustClosed = !drawerOpen && this.drawerPrevOpen
     // 关闭回焦必须在 aria-hidden 落地之前（否则焦点被 aria-hidden 面板吞掉丢到 body）
     if (drawerJustClosed) this.restoreDrawerFocus()
+    // width 属性 → 覆盖展开宽度 token。必须先于 portal 会话同步：打开态改宽经复用分支的
+    // forwardVars 按组件 computed 解析值刷新宿主，后写会转发旧值、面板宽度停在旧值
+    const width = this.getAttr('width')
+    if (width) this.style.setProperty('--oas-sidebar-width', width)
+    else this.style.removeProperty('--oas-sidebar-width')
     // portal 会话同步先行（dropdown/contextmenu 先例；会话同步在焦点归还之后——关闭回焦目标
     // 是组件 shadow 内的触发钮/打开前元素，不依赖面板位置）：开→遮罩+面板落位宿主后再聚焦/
     // 播进入过渡（先聚焦后搬移会跨 shadow 丢焦点）；关→还原原位后再落关闭态（过渡原位播完）
     this.syncDrawerPortal(drawerOpen)
+    // flyout 开态宿主标记（expand-on-hover 展开规则的联动前提）随 update 兜底同步
+    this.syncFlyoutOpenAttr()
 
     const panel = this.panelQuery<HTMLElement>('.panel')
     if (panel) {
@@ -1523,18 +1579,13 @@ export class OASSidebar extends OASElement {
       if (showRail) rail.setAttribute('aria-label', this.t('sidebar.resize'))
     }
 
-    // width 属性 → 覆盖展开宽度 token
-    const width = this.getAttr('width')
-    if (width) this.style.setProperty('--oas-sidebar-width', width)
-    else this.style.removeProperty('--oas-sidebar-width')
-
     // 移动端抽屉始终展示完整项；桌面折叠态只保留图标项
     this.renderItems(this.hasAttr('collapsed') && !mobile)
 
-    // 打开边沿（nav 已渲染）：记录归还焦点 + 聚焦面板内首项 + 压入 Esc 层
+    // 打开边沿（nav 已渲染）：记录归还焦点 + 聚焦面板内首项 + 压入 Esc 层。
+    // 归还焦点取深层活动元素（焦点在 slotted 自定义元素内部/portal 宿主时也能拿到真实目标）
     if (drawerJustOpened) {
-      this.drawerReturnFocus =
-        (this.shadow.activeElement as HTMLElement | null) ?? (document.activeElement as HTMLElement | null)
+      this.drawerReturnFocus = this.deepActiveElement()
       this.armDrawerEscape()
       this.focusDrawerInitial()
       queueMicrotask(() => this.ensureDrawerFocus())
@@ -1554,6 +1605,8 @@ export class OASSidebar extends OASElement {
     // （否则宿主改 active/items 后，同一父项首次点击被判「再点关闭」空转一次）；
     // portal 会话一并回收——旧面板已随重建作废，不拆会话会留孤儿宿主
     this.flyoutOpen = null
+    this.flyoutKeyboardOpen = false
+    this.syncFlyoutOpenAttr()
     this.clearFlyoutTimers()
     this.detachFlyoutPortal()
     // 双通道：items 属性显式设置时数据驱动优先；否则解析子元素收敛到同一 items 模型渲染
@@ -1807,6 +1860,24 @@ export class OASSidebar extends OASElement {
       btn.setAttribute('aria-haspopup', 'true')
       btn.setAttribute('aria-expanded', 'false')
       btn.addEventListener('click', () => this.toggleFlyout(item.value, btn, flyout))
+      // 键盘打开通道：Enter/Space 走原生 click（只登记键盘开标记，toggleFlyout 消费后
+      // 焦点入面板首项）；ArrowDown 直开面板 + 入焦首项（父项按 Tab/方向键可入面板，
+      // portal 态面板不在自然 Tab 序内）。hover 打开不设标记，焦点不被劫持
+      btn.addEventListener('keydown', (e) => {
+        const ke = e as KeyboardEvent
+        if (ke.key === 'Enter' || ke.key === ' ') {
+          this.flyoutKeyboardOpen = true
+          return
+        }
+        if (ke.key === 'ArrowDown') {
+          ke.preventDefault()
+          if (this.flyoutOpen !== item.value) this.toggleFlyout(item.value, btn, flyout)
+          if (this.flyoutOpen === item.value) this.focusFlyoutFirst(flyout)
+          // 面板级处理已完整接管该键（含焦点迁移），阻断 nav 级处理器二次位移
+          // （原位时事件会继续冒泡进 nav，portal 态 nav 本就不在事件路径上）
+          e.stopPropagation()
+        }
+      })
       // hover 延迟开合（宽限防掠过抖动）
       btn.addEventListener('pointerenter', () => this.scheduleFlyoutOpen(item.value, btn, flyout))
       block.addEventListener('pointerleave', () => this.scheduleFlyoutClose(flyout))
@@ -1851,6 +1922,9 @@ export class OASSidebar extends OASElement {
 
   /** 当前打开的 flyout 父项 value（单开互斥） */
   private flyoutOpen: string | null = null
+  /** 键盘打开标记：Enter/Space 经原生 click 开面板，toggleFlyout 消费后焦点入面板首项
+   *  （portal 态 Tab 的自然 DOM 序不经过面板——键盘打开必须主动把焦点送进去） */
+  private flyoutKeyboardOpen = false
   private flyoutHoverTimer: ReturnType<typeof setTimeout> | null = null
   private flyoutLeaveTimer: ReturnType<typeof setTimeout> | null = null
   /** hover 延迟开合阈值（ms）：开 150 防掠过误开、关 300 留移向面板的宽限 */
@@ -1891,11 +1965,54 @@ export class OASSidebar extends OASElement {
     // 穿越 gap 会触发 block 的 pointerleave（关闭计时已启动），flyout 自身若无 pointerenter
     // 处理器，面板会在指针已在面板内悬停时仍于 300ms 后被关闭（实抓 hover 链路断裂）
     flyout.addEventListener('pointerenter', () => this.clearFlyoutTimers())
+    // 键盘导航（监听随节点走，原位/portal 宿主双位置同源）：↑/↓/Home/End 在面板内
+    // 可见项间移动焦点——portal 态 nav 级监听收不到面板内事件，不补则面板内 ↑/↓ 失效
+    flyout.addEventListener('keydown', (e) => this.onFlyoutKey(e))
     return flyout
+  }
+
+  /** flyout 面板内可聚焦的菜单项（排除 hidden 子树与禁用项，按 DOM 序） */
+  private flyoutItems(flyout: HTMLElement): HTMLElement[] {
+    return [...flyout.querySelectorAll<HTMLElement>('[part="item"]')].filter(
+      (b) => !b.hidden && !b.closest('[hidden]') && !b.hasAttribute('disabled'),
+    )
+  }
+
+  /** 键盘打开的入焦：面板首项（焦点从父项进入面板，Tab 不再跳过面板内容） */
+  private focusFlyoutFirst(flyout: HTMLElement): void {
+    this.flyoutItems(flyout)[0]?.focus()
+  }
+
+  /** flyout 面板级键盘导航：↑/↓ 循环移动、Home/End 跳首末（面板外焦点 ↓ 从首项、↑ 从末项进入） */
+  private onFlyoutKey(e: Event): void {
+    const ke = e as KeyboardEvent
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ke.key)) return
+    const flyout = e.currentTarget as HTMLElement
+    const items = this.flyoutItems(flyout)
+    if (!items.length) return
+    e.preventDefault()
+    const activeEl = this.deepActiveElement()
+    const idx = activeEl ? items.indexOf(activeEl) : -1
+    let next = 0
+    if (ke.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % items.length
+    else if (ke.key === 'ArrowUp') next = idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length
+    else if (ke.key === 'Home') next = 0
+    else next = items.length - 1
+    items[next]?.focus()
+  }
+
+  /** flyout 开态宿主标记：expand-on-hover 的悬停展开规则以它维持展开——指针移入 portal
+   *  面板后宿主不再 :hover，无标记则侧栏收回 64px、面板悬空在原展开位（视觉断裂） */
+  private syncFlyoutOpenAttr(): void {
+    this.toggleAttribute('data-flyout-open', this.flyoutOpen !== null)
   }
 
   /** 开合 flyout：单开互斥 + 定位引擎锚定父项 inline-end（RTL 镜像）+ 碰撞避让 */
   private toggleFlyout(value: string, btn: HTMLElement, flyout: HTMLElement): void {
+    // 键盘开标记先取后清：互斥路径先走 closeAllFlyouts（会重置标记），后取会把
+    // Enter/Space 原生 click 开面板的入焦吞掉（实测焦点停留父项）
+    const keyboardOpen = this.flyoutKeyboardOpen
+    this.flyoutKeyboardOpen = false
     if (this.flyoutOpen === value) {
       this.closeAllFlyouts(true)
       return
@@ -1904,10 +2021,14 @@ export class OASSidebar extends OASElement {
     flyout.hidden = false
     btn.setAttribute('aria-expanded', 'true')
     this.flyoutOpen = value
+    this.syncFlyoutOpenAttr()
     // portal 会话先行于定位：面板落位宿主后再量测/定位（fixed 视口坐标系不变；
     // 先定位后搬移会按旧包含块算坐标，捕获祖先下面板落点错位）
     this.syncFlyoutPortal(flyout)
     this.positionFlyout(btn, flyout)
+    // 键盘打开：焦点移入面板首项（Enter/Space 的原生 click 路径与 ArrowDown 直开路径共用）；
+    // 指针/hover 打开不移动焦点
+    if (keyboardOpen) this.focusFlyoutFirst(flyout)
   }
 
   private positionFlyout(btn: HTMLElement, flyout: HTMLElement): void {
@@ -1926,6 +2047,8 @@ export class OASSidebar extends OASElement {
   private closeAllFlyouts(refocus: boolean): void {
     const openValue = this.flyoutOpen
     this.flyoutOpen = null
+    this.flyoutKeyboardOpen = false
+    this.syncFlyoutOpenAttr()
     this.clearFlyoutTimers()
     // 会话先行拆解（面板还原回组件 shadow）再统一落关闭态——原位 hidden 切换与原实现一致
     this.detachFlyoutPortal()
@@ -1957,6 +2080,8 @@ export class OASSidebar extends OASElement {
     this.flyoutLeaveTimer = setTimeout(() => {
       flyout.hidden = true
       this.flyoutOpen = null
+      this.flyoutKeyboardOpen = false
+      this.syncFlyoutOpenAttr()
       // portal 会话随关闭回收（面板还原回 item-block，宿主移除无孤儿）
       this.detachFlyoutPortal()
       const parent = flyout.parentElement?.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')
@@ -2085,11 +2210,23 @@ export class OASSidebar extends OASElement {
   // ===== 子元素声明式通道 =====
 
   /**
-   * 子元素通道解析层：把 light DOM 的 `<oas-sidebar-item>` / `<oas-sidebar-divider>`
-   * 收敛为内部 _items 模型（与 parseItems 单一渲染路径，renderItems 无感）。
+   * 子元素通道数据载体查询：portal 抽屉打开期间载体已随 slot 桥接迁入宿主 light DOM，
+   * 查询源跟着载体走（键盘重排的物理交换等自省路径同源，不因搬移失明）。
    */
+  private queryChildCarriers(): HTMLElement[] {
+    const bridged = this.drawerPortal?.host
+    const root = bridged?.isConnected ? bridged : this
+    return [...root.querySelectorAll<HTMLElement>('oas-sidebar-item')]
+  }
+
+  /** 子元素通道解析层：把 light DOM 的 `<oas-sidebar-item>` / `<oas-sidebar-divider>`
+   *  收敛为内部 _items 模型（与 parseItems 单一渲染路径，renderItems 无感）。 */
   private parseChildItems(): void {
-    this._items = this.parseChildLevel(this.children)
+    // portal 抽屉打开期间数据载体已桥接进宿主 light DOM——解析源必须跟着载体走，
+    // 否则重解析读到空 children 把菜单清空；关抽屉后会话拆解已还原载体，源自动切回
+    const bridged = this.drawerPortal?.host
+    const source = bridged?.isConnected ? Array.from(bridged.children) : Array.from(this.children)
+    this._items = this.parseChildLevel(source)
   }
 
   /** 解析一层子元素为 SidebarEntry[]（仅识别数据载体元素，其余 light DOM 内容忽略） */

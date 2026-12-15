@@ -2246,6 +2246,29 @@ describe('OASSidebar 键盘重排（Alt+↑/↓）', () => {
       expect(b.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown')
     }
   })
+
+  // —— 回归：焦点回寻不得拼属性选择器——值含引号/反斜杠时 `[data-value="${value}"]`
+  //    是非法选择器，querySelectorAll 抛 SyntaxError，焦点跟随与 oas-reorder/oas-change 全断
+  it('value 含引号/反斜杠：Alt+↓ 交换不抛错、焦点跟随被移项、事件照常派发', () => {
+    const el = mount({
+      items: JSON.stringify([
+        { label: '引用', value: 'he said "hi"' },
+        { label: '反斜杠', value: 'path\\to' },
+      ]),
+    })
+    let reorder: Record<string, unknown> | undefined
+    el.addEventListener('oas-reorder', (e) => (reorder = (e as CustomEvent).detail))
+    const btns = itemBtns(el)
+    expect(btns[0]!.dataset.value, '前置：含引号 value 正常渲染到 dataset').toBe('he said "hi"')
+    btns[0]!.focus()
+    btns[0]!.dispatchEvent(altKey('ArrowDown'))
+    expect(values(el), '含引号 value 重排照常交换').toEqual(['path\\to', 'he said "hi"'])
+    expect(reorder, '含引号 value 重排事件照常派发').toEqual({ index: 1, from: 0, to: 1, key: 'he said "hi"' })
+    expect(
+      (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset?.value,
+      '焦点跟随被移项（回寻按 dataset.value 遍历，不抛错不丢焦）',
+    ).toBe('he said "hi"')
+  })
 })
 
 // —— portal 默认行为（策略翻转的结构断言；定位精度与焦点流由真浏览器 e2e 覆盖，
@@ -2430,5 +2453,137 @@ describe('OASSidebar portal 默认行为', () => {
     expect(tab.defaultPrevented, 'portal 态 Tab 仍被陷阱拦截').toBe(true)
     el.closeDrawer()
     expect(portalHost('drawer')).toBeNull()
+  })
+
+  // —— C1 回归：面板搬入宿主后 header/默认/footer 三个 <slot> 在宿主 shadow 内，宿主 light
+  //    内容不随迁则投影落空（抽屉内容黑洞）。slot 桥接把 light 子节点移入宿主 light DOM，
+  //    关闭随会话拆解还原；open 期间宿主侧新增内容由复用分支补桥接。 ——
+  it('抽屉 portal 态 slot 投影不断链：slotted 内容随桥接迁入宿主且插槽照常分配，关闭还原', async () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: JSON.stringify([{ label: '首页', value: 'home' }]) })
+    const header = document.createElement('div')
+    header.slot = 'header'
+    header.textContent = '工作区'
+    const footer = document.createElement('button')
+    footer.slot = 'footer'
+    footer.textContent = '页脚按钮'
+    const body = document.createElement('p')
+    body.textContent = '默认插槽说明文字'
+    el.append(header, footer, body)
+    el.openDrawer()
+    const host = portalHost('drawer')!
+    expect(host.contains(header), 'header 槽内容已桥接进宿主 light DOM').toBe(true)
+    expect(host.contains(footer), 'footer 槽内容已桥接进宿主 light DOM').toBe(true)
+    expect(host.contains(body), '默认插槽内容已桥接进宿主 light DOM').toBe(true)
+    const footSlot = host.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="footer"]')!
+    expect(
+      footSlot.assignedNodes().some((n) => n.textContent === '页脚按钮'),
+      '面板 shadow 内 footer 插槽照常分配（投影不断链）',
+    ).toBe(true)
+    expect(
+      host.shadowRoot!.querySelector<HTMLElement>('[part="foot"]')!.hidden,
+      'footer 有内容不塌陷（hasSlotContent 走双位置查询）',
+    ).toBe(false)
+    // open 期间宿主侧新增内容补桥接（childObserver → update → 复用分支 bridgeSlots）
+    const late = document.createElement('span')
+    late.slot = 'footer'
+    late.textContent = '迟到的页脚'
+    el.appendChild(late)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(host.contains(late), 'open 期间新增槽内容补桥接').toBe(true)
+    el.closeDrawer()
+    expect(
+      el.contains(header) && el.contains(footer) && el.contains(body) && el.contains(late),
+      '关闭后桥接节点还原回组件',
+    ).toBe(true)
+    expect(portalHost('drawer'), '关闭后宿主移除').toBeNull()
+  })
+
+  it('抽屉 portal 态子元素通道：数据载体随桥接迁入宿主后菜单解析不空转、宿主侧增删不失聪', async () => {
+    stubMatchMedia(true)
+    const el = new OASSidebar()
+    el.setAttribute('portal', 'on')
+    document.body.appendChild(el)
+    const item = document.createElement('oas-sidebar-item')
+    item.setAttribute('value', 'home')
+    item.textContent = '首页'
+    el.appendChild(item)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      el.shadowRoot!.querySelector('[data-value="home"]'),
+      '前置：子元素通道已渲染（portal 未挂载时解析源为组件 light DOM）',
+    ).not.toBeNull()
+    el.openDrawer()
+    const host = portalHost('drawer')!
+    expect(host.contains(item), '数据载体已随桥接迁入宿主（载体 display:none 无视觉副作用）').toBe(true)
+    // 关键回归：载体迁走后 update 重解析不得把菜单清空——解析源必须跟着载体走
+    expect(
+      host.shadowRoot!.querySelector('[data-value="home"]'),
+      '抽屉菜单照常渲染（解析源随载体切到宿主）',
+    ).not.toBeNull()
+    expect(el.shadowRoot!.querySelector('.nav [data-value]'), '组件 shadow 内不再有菜单（面板已迁出）').toBeNull()
+    // 宿主侧新增（用户向组件 append → 桥接 → 重解析）不失聪
+    const added = document.createElement('oas-sidebar-item')
+    added.setAttribute('value', 'settings')
+    added.textContent = '设置'
+    el.appendChild(added)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      host.shadowRoot!.querySelector('[data-value="settings"]'),
+      'open 期间新增数据载体刷新进抽屉菜单',
+    ).not.toBeNull()
+    // 宿主侧移除不失聪（onHostMutation 回灌 update）
+    item.remove()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(host.shadowRoot!.querySelector('[data-value="home"]'), '宿主侧移除数据载体后菜单刷新').toBeNull()
+    el.closeDrawer()
+    expect(el.contains(added), '关闭后数据载体还原回组件 light DOM').toBe(true)
+  })
+
+  // —— I2 回归：拒挂路径（SSR 渲染段 / 断连瞬间）不建层容器；destroy 对无会话残留层容器兜底拆解。
+  //    层容器残留会让重连水合后嵌套 2 层、面板还原落点错到 aside 外（结构性偏差）。 ——
+  it('SSR 渲染段移动开态：不建层容器、面板留在 aside 内（快照纯度）', () => {
+    stubMatchMedia(true)
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    try {
+      const el = new OASSidebar()
+      el.setAttribute('drawer-open', '')
+      document.body.appendChild(el)
+      const root = el.shadowRoot!
+      expect(root.querySelector('.drawer-layer'), 'SSR 拒挂不建层容器').toBeNull()
+      expect(
+        root.querySelector('aside')!.contains(root.querySelector('.panel')),
+        '面板留在模板原位 aside 内（DSD 快照结构与模板一致）',
+      ).toBe(true)
+      expect(root.lastElementChild, '遮罩回到模板末位').toBe(root.querySelector('.mask'))
+      expect(document.querySelector('.oas-portal-sidebar-drawer'), '无 portal 宿主').toBeNull()
+      el.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
+  })
+
+  it('断连态 openDrawer：不建层容器；重连后正常开抽屉且关闭还原原位', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: JSON.stringify([{ label: '首页', value: 'home' }]) })
+    el.remove()
+    el.openDrawer()
+    expect(el.shadowRoot!.querySelector('.drawer-layer'), '断连打开请求不建层容器').toBeNull()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '断连打开无宿主').toBeNull()
+    document.body.appendChild(el)
+    expect(el.hasAttribute('drawer-open'), '重连后抽屉仍为打开态').toBe(true)
+    expect(portalHost('drawer'), '重连恢复宿主（打开边沿重挂）').toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('.drawer-layer'), '重连挂载后组件 shadow 不残留旧层容器').toBeNull()
+    expect(
+      portalHost('drawer')!.shadowRoot!.querySelectorAll('.drawer-layer').length,
+      '宿主 shadow 内恰一层容器（不嵌套）',
+    ).toBe(1)
+    el.closeDrawer()
+    expect(
+      el.shadowRoot!.querySelector('aside')!.contains(el.shadowRoot!.querySelector('.panel')),
+      '关闭后面板还原 aside（不落到 aside 外）',
+    ).toBe(true)
+    expect(el.shadowRoot!.querySelector('.drawer-layer'), '关闭后无残留层容器').toBeNull()
   })
 })
