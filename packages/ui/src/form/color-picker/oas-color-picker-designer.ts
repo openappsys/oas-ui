@@ -131,6 +131,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     document.removeEventListener('pointermove', this.onDragMove)
     document.removeEventListener('pointerup', this.endDrag)
     document.removeEventListener('pointercancel', this.endDrag)
+    window.removeEventListener('blur', this.endDrag)
     this.hostEl.suspendPanelReposition(false)
   }
 
@@ -465,7 +466,11 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
         const grabPos = this.gradStops[index]?.pos ?? clampPos
         this.gradGrabOffsetX = rect.width ? e.clientX - (rect.left + grabPos * rect.width) : 0
         this.hostEl.suspendPanelReposition(true)
-        this.applyGradPos(rect.width ? clampPos - this.gradGrabOffsetX / rect.width : clampPos)
+        // 按下瞬间落点用未夹取 pos 扣抓取偏移：pos - offsetX/width 恒等于 grabPos（零跳位）。
+        // 端点手柄半宽凸出轨道外（.grad-track overflow visible），按外侧时 clampPos 已被截到
+        // 端点，再减负偏移会反算出正位置 → 按下即跳位并污染 value/派发 change。
+        // 夹取交给 applyGradPos → moveStop（内部已有 [0,1] 与邻居夹取）
+        this.applyGradPos(rect.width ? pos - this.gradGrabOffsetX / rect.width : clampPos)
         this.attachDragListeners()
       }
     } else {
@@ -675,10 +680,19 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     document.addEventListener('pointerup', this.endDrag)
     // pointercancel（触摸被系统接管等）：与 pointerup 同收尾，拖动会话不悬挂
     document.addEventListener('pointercancel', this.endDrag)
+    // window blur（Alt+Tab / 系统级打断丢 pointerup）：同收尾，dragging 与面板重定位冻结不滞留
+    window.addEventListener('blur', this.endDrag)
   }
 
   private onDragMove = (e: PointerEvent): void => {
     if (!this.dragging) return
+    // 上游 pointerup 丢失（窗口外松手 / Alt+Tab 后指针已弹起）时 buttons 归零仍会收到
+    // pointermove：兜底收尾，拖动会话与面板重定位冻结不滞留。真实 pointermove 恒为
+    // PointerEvent 实例；合成 MouseEvent（单测无 buttons 语义，恒 0）不参与此判定。
+    if (e instanceof PointerEvent && e.buttons === 0) {
+      this.endDrag()
+      return
+    }
     if (this.dragging === 'grad') {
       const track = this.panelRoot()?.querySelector<HTMLElement>('.grad-track')
       if (!track) return
@@ -744,6 +758,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     document.removeEventListener('pointermove', this.onDragMove)
     document.removeEventListener('pointerup', this.endDrag)
     document.removeEventListener('pointercancel', this.endDrag)
+    window.removeEventListener('blur', this.endDrag)
   }
 
   private commitFromSv(s: number, v: number): void {

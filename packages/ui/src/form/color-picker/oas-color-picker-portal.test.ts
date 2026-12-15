@@ -302,10 +302,15 @@ describe('OASColorPicker portal', () => {
       repositions++
     }
 
+    // 重连半段先取证：resize 必须仍触发重定位（证明监听已随 onReconnect 重挂）。
+    // 缺了这一步，下方「断连后为 0」无法区分「摘除生效」与「从未挂上」两种情形（恒真）。
+    window.dispatchEvent(new Event('resize'))
+    expect(repositions, '重连后 window resize 仍触发重定位（监听已恢复）').toBe(1)
+
     // 再次断连：基类清空 cleanupFns 后，重连注册的清理必须在本次断连再次执行
     el.remove()
     window.dispatchEvent(new Event('resize'))
-    expect(repositions, '二次断连后 window resize 不再触发已卸载组件重定位（监听已随 cleanup 摘除）').toBe(0)
+    expect(repositions, '二次断连后 window resize 不再触发已卸载组件重定位（监听已随 cleanup 摘除）').toBe(1)
 
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(isOpen(el), '二次断连后 document 外点点击不再关闭已卸载组件（监听已随 cleanup 摘除）').toBe(true)
@@ -376,5 +381,91 @@ describe('OASColorPicker portal', () => {
     document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 60, clientY: 9 }))
     document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
     expect(el.getAttribute('value'), '拖到 60% 扣 5px 抓取偏移 → 落点 55%').toContain('#0b6cff 55%')
+  })
+
+  it('端点手柄凸出轨道外侧按下不跳位：0%/100% 外侧 4px 按下 value 不变、不派发 change，继续拖动 1:1 跟手', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE, portal: 'off' })
+    trigger(el).click()
+    const track = el.shadowRoot!.querySelector<HTMLElement>('.grad-track')!
+    track.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 100, height: 18, right: 100, bottom: 18, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+    let changes = 0
+    el.addEventListener('oas-change', () => changes++)
+
+    // 0% 手柄（宽 16px 居中于轨道 0px，左半 8px 凸出轨道外）：按凸出部 -4px
+    // 病灶回归：按下落点用未夹取 pos 扣抓取偏移（恒等于原位置）；用已夹取 clampPos 会把
+    // 负偏移反算成正位置 → 按下即跳位并污染 value/派发 change
+    const stop0 = el.shadowRoot!.querySelector<HTMLElement>('.grad-stop')!
+    stop0.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: -4, clientY: 9 }))
+    expect(el.getAttribute('value'), '0% 外侧按下 value 不跳位').toBe(GRAD_VALUE)
+    expect(changes, '0% 外侧按下不派发 change').toBe(0)
+
+    // 继续 1:1 跟手：抓取偏移 -4px，指针到 60 → 手柄中心 64%
+    document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 60, clientY: 9 }))
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+    expect(el.getAttribute('value'), '拖到 60% 扣 -4px 抓取偏移 → 手柄中心 64%').toContain('#0b6cff 64%')
+
+    // 100% 手柄（中心在轨道 100px，右半 8px 凸出轨道外）：按凸出部 +4px（拖动提交过一次，取基线比增量）
+    const baseline = changes
+    const stop1 = el.shadowRoot!.querySelectorAll<HTMLElement>('.grad-stop')[1]!
+    stop1.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 104, clientY: 9 }))
+    expect(el.getAttribute('value'), '100% 外侧按下 value 不跳位（活动 stop 仍 100%）').toContain('#16a34a 100%')
+    expect(changes, '100% 外侧按下同样不新增 change').toBe(baseline)
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+  })
+
+  it('拖动会话窗口失焦（blur）收尾：拖动终结不再跟进、面板重定位冻结解除且 update 恢复自动重定位', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE, portal: 'off' })
+    trigger(el).click()
+    const track = el.shadowRoot!.querySelector<HTMLElement>('.grad-track')!
+    track.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 100, height: 18, right: 100, bottom: 18, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+
+    // 进入渐变 stop 拖动会话（按下即挂起面板自动重定位）
+    const stop0 = el.shadowRoot!.querySelector<HTMLElement>('.grad-stop')!
+    stop0.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 9 }))
+    expect(el.getAttribute('value'), '按下不跳位').toBe(GRAD_VALUE)
+
+    let repositions = 0
+    ;(el as unknown as { positionPanel: () => void }).positionPanel = () => {
+      repositions++
+    }
+
+    // 会话挂起中：属性更新触发的自动重定位被冻结（update 管线跳过 positionPanel）
+    el.setAttribute('size', 'large')
+    expect(repositions, '拖动会话挂起面板自动重定位').toBe(0)
+
+    // 窗口失焦（Alt+Tab / 系统级打断丢 pointerup）：拖动会话收尾并恢复一次重定位
+    window.dispatchEvent(new Event('blur'))
+    expect(repositions, 'blur 收尾恢复一次面板重定位（冻结解除）').toBe(1)
+
+    // 会话已终结：后续 pointermove / pointerup 不再改写 value（dragging 已复位）。
+    // pointerup 用 pointerType=mouse 的 PointerEvent：只驱动 designer 的收尾监听，
+    // 不命中外点关闭的 coarse 触屏 pointerup 桥（面板保持开态供末尾 update 断言）
+    document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 50, clientY: 9 }))
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }))
+    expect(el.getAttribute('value'), 'blur 后拖动终结，pointermove/up 不再改值').toBe(GRAD_VALUE)
+
+    // 冻结已解除：后续属性更新恢复自动重定位（panelRepositionSuspended 已复位 false）
+    el.setAttribute('size', 'small')
+    expect(repositions, '拖动终结后 update 恢复自动重定位').toBe(2)
+  })
+
+  it('拖动中收到 buttons=0 的指针移动（上游 pointerup 丢失）会话立即收尾：后续移动/松开不再改值', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE, portal: 'off' })
+    trigger(el).click()
+    const track = el.shadowRoot!.querySelector<HTMLElement>('.grad-track')!
+    track.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 100, height: 18, right: 100, bottom: 18, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+
+    const stop0 = el.shadowRoot!.querySelector<HTMLElement>('.grad-stop')!
+    stop0.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 9 }))
+
+    // 真实指针事件 buttons 已归零（窗口外松手 / Alt+Tab 丢 pointerup）：兜底收尾拖动会话
+    document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 50, clientY: 9, buttons: 0 }))
+    // 会话应已终结：再来的移动/松开不再生效
+    document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 80, clientY: 9 }))
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+    expect(el.getAttribute('value'), 'buttons=0 移动即收尾，后续移动/松开不改值').toBe(GRAD_VALUE)
   })
 })

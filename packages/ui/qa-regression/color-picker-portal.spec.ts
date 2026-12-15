@@ -308,3 +308,83 @@ test('portal 默认 on：渐变 stop 真实指针拖动写回 value + 拖动全�
   }, HOST_GRAD)
   expect(closed, 'Esc 后渐变面板归还原位').toBe(true)
 })
+
+// 复审 I-1 固化：端点手柄（宽 16px 居中于 pos，半宽凸出 .grad-track 外——overflow visible）
+// 在凸出部按下时，按下落点必须用未夹取 pos 扣抓取偏移（恒等于原位置，零跳位）。
+// 用已夹取落点会把端点外的负/正偏移反算成端内侧正位置 → 按下即跳位并污染 value/派发 change。
+test('portal 默认 on：0%/100% 手柄凸出轨道外侧 4px 按下不跳位（value 不变、零 change），继续拖动 1:1 跟手', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await up(page, HOST_GRAD)
+  await page.evaluate((s) => {
+    const el = document.querySelector(s) as HTMLElement
+    el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  }, HOST_GRAD)
+  await openPanel(page, HOST_GRAD)
+
+  const before = await valueOf(page, HOST_GRAD)
+  expect(before, 'demo 初始双 stop 渐变值').toBe('linear-gradient(90deg, #0b6cff 0%, #16a34a 100%)')
+
+  // 记录 oas-change 次数（按下不跳位的硬口径：不污染 value 就不该有提交）
+  await page.evaluate((s) => {
+    const el = document.querySelector(s) as HTMLElement & { __cpGradChanges?: number }
+    el.__cpGradChanges = 0
+    el.addEventListener('oas-change', () => {
+      el.__cpGradChanges = (el.__cpGradChanges ?? 0) + 1
+    })
+  }, HOST_GRAD)
+  const changesOf = (): Promise<number> =>
+    page.evaluate(
+      (s) => (document.querySelector(s) as HTMLElement & { __cpGradChanges?: number }).__cpGradChanges ?? -1,
+      HOST_GRAD,
+    )
+
+  // portal 宿主 shadow 内几何：渐变轨道 + 0% 手柄
+  const geo = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-color-picker')!
+    const tr = (host.shadowRoot!.querySelector('.grad-track') as HTMLElement).getBoundingClientRect()
+    const st = (host.shadowRoot!.querySelector('.grad-stop') as HTMLElement).getBoundingClientRect()
+    return {
+      trackLeft: tr.left,
+      trackWidth: tr.width,
+      trackY: tr.top + tr.height / 2,
+      stopCenterX: st.left + st.width / 2,
+    }
+  })
+  expect(geo.stopCenterX - geo.trackLeft, '0% 手柄中心贴轨道左缘').toBeLessThanOrEqual(PRECISION)
+
+  // 0% 手柄凸出部（轨道左缘外 4px，手柄半径 8px 内）按下：value 不变、零 change
+  await page.mouse.move(geo.trackLeft - 4, geo.trackY)
+  await page.mouse.down()
+  expect(await valueOf(page, HOST_GRAD), '0% 外侧按下 value 不跳位').toBe(before)
+  expect(await changesOf(), '0% 外侧按下不派发 change').toBe(0)
+
+  // 继续拖到轨道 60% 松开：抓取偏移 -4px，手柄中心 = 60% + 4px（1:1 跟手）
+  await page.mouse.move(geo.trackLeft + geo.trackWidth * 0.6, geo.trackY, { steps: 8 })
+  await page.mouse.up()
+  const afterDrag = await valueOf(page, HOST_GRAD)
+  const m = (afterDrag ?? '').match(/linear-gradient\(90deg, #0b6cff ([\d.]+)%/)
+  expect(m, '拖动后 stop 位置写回 value').toBeTruthy()
+  const offsetPct = (4 / geo.trackWidth) * 100
+  const pct = Number(m![1])
+  expect(pct, `继续拖动 1:1 跟手（60% + 4px 抓取偏移 ≈ ${(60 + offsetPct).toFixed(1)}%）`).toBeGreaterThanOrEqual(
+    60 + offsetPct - 1.5,
+  )
+  expect(pct).toBeLessThanOrEqual(60 + offsetPct + 1.5)
+
+  // 100% 手柄凸出部（轨道右缘外 4px）按下：松手重定位后重取几何（面板已按新文本宽度重对齐）
+  const geo2 = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-color-picker')!
+    const tr = (host.shadowRoot!.querySelector('.grad-track') as HTMLElement).getBoundingClientRect()
+    return { trackLeft: tr.left, trackWidth: tr.width, trackY: tr.top + tr.height / 2 }
+  })
+  const baseline = await changesOf()
+  await page.mouse.move(geo2.trackLeft + geo2.trackWidth + 4, geo2.trackY)
+  await page.mouse.down()
+  expect(await valueOf(page, HOST_GRAD), '100% 外侧按下 value 不跳位（活动 stop 仍 100%）').toContain('#16a34a 100%')
+  expect(await changesOf(), '100% 外侧按下同样零 change').toBe(baseline)
+  await page.mouse.up()
+  expect(await changesOf(), '原位松开无移动不产生提交').toBe(baseline)
+})
