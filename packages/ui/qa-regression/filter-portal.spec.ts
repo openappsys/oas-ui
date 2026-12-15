@@ -12,11 +12,14 @@ test('filter drawer 默认 portal：遮罩/面板双宿主落位、z 序保序�
     el.setAttribute('panel', 'drawer')
     el.setAttribute(
       'groups',
+      // groups 契约 = [{ key, label, multiple?, options: [{ value, label }] }]：
+      // 缺 key/options 的条目会被 parseGroups 静默跳过（面板 0 选项空组渲染）
       JSON.stringify([
         {
+          key: 'color',
           label: '颜色',
           multiple: true,
-          values: [
+          options: [
             { label: '红', value: 'red' },
             { label: '蓝', value: 'blue' },
           ],
@@ -53,6 +56,8 @@ test('filter drawer 默认 portal：遮罩/面板双宿主落位、z 序保序�
       panelW: pr ? Math.round(pr.width) : null,
       drawerForm: panel?.getAttribute('data-form'),
       detached: el.shadowRoot?.querySelector('[part="mask"]') == null,
+      // data-group = 组 key：同时验证 key 穿透 parseGroups（违约夹具整组跳过后此处为 0）
+      optionCount: panelHost.shadowRoot?.querySelectorAll('[part="option"][data-group="color"]').length ?? 0,
     }
   })
   expect(r.error).toBeUndefined()
@@ -64,6 +69,8 @@ test('filter drawer 默认 portal：遮罩/面板双宿主落位、z 序保序�
   expect(r.drawerForm).toBe('drawer')
   // 面板/遮罩已离开组件 shadow
   expect(r.detached).toBe(true)
+  // 面板真实渲染出选项组（夹具 2 项；防夹具违约被 parseGroups 跳过后 0 选项空组渲染）
+  expect(r.optionCount).toBe(2)
 })
 
 test('filter dropdown 形态不 portal：面板锚定工具栏（原位）', async ({ page }) => {
@@ -73,7 +80,7 @@ test('filter dropdown 形态不 portal：面板锚定工具栏（原位）', asy
     el.id = 'ft-dd'
     el.setAttribute(
       'groups',
-      JSON.stringify([{ label: '颜色', multiple: true, values: [{ label: '红', value: 'red' }] }]),
+      JSON.stringify([{ key: 'color', label: '颜色', multiple: true, options: [{ label: '红', value: 'red' }] }]),
     )
     document.body.appendChild(el)
   })
@@ -89,14 +96,20 @@ test('filter dropdown 形态不 portal：面板锚定工具栏（原位）', asy
     null,
     { timeout: 5000 },
   )
-  const r = await page.evaluate(() => ({
-    noPortalHosts: document.querySelectorAll('.oas-portal-filter-mask, .oas-portal-filter-panel').length === 0,
-    panelInPlace: document.querySelector('#ft-dd')?.shadowRoot?.querySelector('[part="panel"]') != null,
-    panelVisible:
-      document.querySelector('#ft-dd')?.shadowRoot?.querySelector('[part="panel"]')?.hasAttribute('hidden') === false,
-  }))
+  const r = await page.evaluate(() => {
+    const panel = document.querySelector('#ft-dd')?.shadowRoot?.querySelector('[part="panel"]')
+    return {
+      noPortalHosts: document.querySelectorAll('.oas-portal-filter-mask, .oas-portal-filter-panel').length === 0,
+      panelInPlace: panel != null,
+      panelVisible: panel != null && !panel.hasAttribute('hidden'),
+      // data-group = 组 key：同时验证 key 穿透 parseGroups（违约夹具整组跳过后此处为 0）
+      optionCount: panel?.querySelectorAll('[part="option"][data-group="color"]').length ?? 0,
+    }
+  })
   // dropdown 形态锚定工具栏（absolute top:100%），不 portal
   expect(r.noPortalHosts).toBe(true)
   expect(r.panelInPlace).toBe(true)
   expect(r.panelVisible).toBe(true)
+  // 面板真实渲染出选项组（夹具 1 项；防夹具违约被 parseGroups 跳过后 0 选项空组渲染）
+  expect(r.optionCount).toBe(1)
 })

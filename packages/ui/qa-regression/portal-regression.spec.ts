@@ -109,7 +109,6 @@ test('filter drawer：面板内连选保持展开（外点扩宿主回归）', a
       const ph = [...document.querySelectorAll('.oas-portal-filter-panel')].find(
         (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
       )
-      ;(ph?.shadowRoot?.querySelectorAll('[role="checkbox"], [part="option"]')[idx] ?? null) as HTMLElement | null
       const opt = ph?.shadowRoot?.querySelectorAll('[role="checkbox"], [part="option"]')[idx] as HTMLElement | null
       opt?.click()
     }, i)
