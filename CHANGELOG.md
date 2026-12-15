@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **feat(ui)：sidebar 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：移动端抽屉（遮罩 + 面板层容器，含 header/body/footer 插槽桥接与子元素通道按载体解析）与折叠态子菜单 flyout 打开时移入 body 级宿主，规避 transform/filter/contain 捕获祖先的 fixed 包含块改写；关闭/断开/SSR 拒挂完整还原模板结构；浮动角标钮属常驻控件不搬移；外点/滚动/Esc/方向键/Tab 陷阱扩宿主与深层焦点下钻，键盘打开 flyout 焦点入首项、Esc 回父项，`expand-on-hover` 在 flyout 驻留期间保持展开
+- **fix(ui)：overlay-portal 动态主题切换变量刷新**：新增共享主题监听（`documentElement`/`body` 主题属性观察 + `prefers-color-scheme` 兜底，首个会话挂载启动、末会话销毁断开），修复面板打开期间切换明暗主题时宿主转发变量停留旧主题的问题
 - **fix(ui)：table `row-auto-height` 测量收敛死锁修复**：收缩探测原挂在测量事件上（事件驱动而非轮询），放行行真高恰等于缓存值时测量无变化不触发重渲染、探测断链，实测行高停滞在首几行、滚动总高不收敛；改为链式 rAF 自驱放行未测行 + 渲染代次挡板（同代次不重复放行防「真高等于预估高」空转、整帧重建换代次防钳回漏测，全部测完自然终止）+ 首帧补观测 + 跨世代待测状态清理
 - **fix(ui)：badge 缎带卡片坍缩、premium 暗色对比度与 bookmark 横挂裁字**：card 容器查询节点的子树固有宽度贡献为 0，在 flex 行 / `oas-badge` 包裹等收缩上下文且无显式宽度时卡片坍缩为边框宽（`card` 文档补收缩上下文契约，badge 缎带/质感 demo 补显式宽度）；premium 金属质感由多色渐变 + 文字祖先 `drop-shadow` 改为实底 `--oas-preset-gold` + inset 高光刻感（修复暗色下对比度合成回退误判）；bookmark 横挂改用 `top: calc(50% - 16px)` 定位消除 transform 合成层与 clip-path 光栅化裁字，燕尾尖角改 12px 定深 + 物理内边距避让 + 文字防压缩；zigzag 锯齿端补内边距防切首字母
 - **fix(ui)：form-list 虚拟滚动 WebKit 末行不可达**：窗口换帧由「清空再插入」改为「先挂新帧再移除旧帧」，消除清空瞬间内容高度骤降触发 WebKit 就地夹小 `scrollTop` 且不回弹；补目标滚动位恢复与贴底保持
