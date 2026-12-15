@@ -6,23 +6,41 @@ import { panelGeometryAcrossOpens, up } from './helpers'
 // 遗留流程套件：面板 portal 缺省开启后，本套件维持原位路径覆盖
 // （面板驻留组件 shadow，shadow 作用域查询才成立）。portal 流由 portal-regression.spec.ts
 // 与各组件 portal 专属回归覆盖（对齐 select / select-portal 先例）。
-// 动态创建的实例也纳入：document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
+// 单组件穿透 patch：document 层 MutationObserver 不跨 shadow 边界——attachShadow hook
+// + 递归穿透所有 open shadow 且观察，open shadow 内动态创建的实例同样打上 portal="off"。
+const PORTAL_TAGS = ['oas-tree-select']
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    const patch = (root: ParentNode) => {
-      root.querySelectorAll?.('oas-tree-select').forEach((el) => el.setAttribute('portal', 'off'))
-    }
+  await page.addInitScript((tags) => {
     const obs = new MutationObserver((muts) => {
       for (const m of muts) {
         for (const n of m.addedNodes) {
-          if (n instanceof Element && n.localName === 'oas-tree-select') n.setAttribute('portal', 'off')
-          if (n instanceof Element) patch(n)
+          if (n instanceof Element) patchTree(n)
         }
       }
     })
+    const patchTree = (root: ParentNode) => {
+      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
+      for (const node of nodes) {
+        if (node instanceof Element && node.shadowRoot) {
+          patchTree(node.shadowRoot)
+          obs.observe(node.shadowRoot, { childList: true, subtree: true })
+        }
+      }
+    }
+    const origAttach = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const root = origAttach.call(this, init)
+      if (init.mode === 'open') {
+        obs.observe(root, { childList: true, subtree: true })
+        queueMicrotask(() => patchTree(root))
+      }
+      return root
+    }
     obs.observe(document, { childList: true, subtree: true })
-    patch(document)
-  })
+    patchTree(document)
+  }, PORTAL_TAGS)
 })
 
 test('tree-select check-strategy：parent/child 勾选父级后值按策略过滤并可见回显', async ({ page }) => {
@@ -144,7 +162,9 @@ test('tree-select virtual：万级节点窗口化渲染、滚动窗口平移、�
   expect(after.count, '渲染行 = 满窗 + 上下缓冲').toBe(after.win + 2 * after.buf)
 })
 
-test('tree-select virtual：键盘导航高亮滚动进视口且 aria-activedescendant 跟随', async ({ page }) => {
+test('tree-select virtual：键盘导航高亮滚动进视口且播报跟随（activedescendant 跨 vlist 内层 shadow 悬空不写）', async ({
+  page,
+}) => {
   await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#ts-virtual')
   await page.waitForFunction(
@@ -152,10 +172,40 @@ test('tree-select virtual：键盘导航高亮滚动进视口且 aria-activedesc
     null,
     { timeout: 10000 },
   )
+  // 现算期望源：按当前 expanded 集合扁平化 options，取第 31 项（index 30）label 与可见总数
+  const expected = await page.evaluate(() => {
+    const el = document.querySelector('#ts-virtual')!
+    const opts = JSON.parse(el.getAttribute('options') || '[]') as Array<{
+      label: string
+      value: string
+      children?: Array<{ label: string; value: string }>
+    }>
+    const expanded = JSON.parse(el.getAttribute('expanded') || '[]') as string[]
+    const flat: string[] = []
+    const walk = (nodes: typeof opts): void => {
+      for (const n of nodes) {
+        flat.push(n.label)
+        if (n.children && expanded.includes(n.value)) walk(n.children)
+      }
+    }
+    walk(opts)
+    return { label: flat[30]!, total: flat.length }
+  })
   const btn = page.locator('#ts-virtual [part="trigger"]')
   await btn.click()
   for (let i = 0; i < 30; i++) await btn.press('ArrowDown')
-  await expect(btn).toHaveAttribute('aria-activedescendant', 'tree-opt-30', { timeout: 5000 })
+  // 虚拟承载态（行在嵌套 vlist shadow 内）一律不写悬空 activedescendant——
+  // 高亮播报改走常驻 .a11y-live（与 trigger 同树，AT 必达）
+  const live = await page.evaluate(() => {
+    const el = document.querySelector('#ts-virtual')!
+    return {
+      activedescendant: el.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-activedescendant'),
+      liveText: el.shadowRoot!.querySelector('.a11y-live')?.textContent ?? null,
+    }
+  })
+  expect(live.activedescendant, '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF').toBeNull()
+  expect(live.liveText, '高亮播报非空（live region 有内容）').toBeTruthy()
+  expect(live.liveText, '播报含第 31 项 label（现算期望）').toContain(expected.label)
   // 高亮项滚动进视口（viewport scrollTop > 0）
   const scrolled = await page.evaluate(() => {
     const el = document.querySelector('#ts-virtual')!
@@ -170,6 +220,32 @@ test('tree-select virtual：键盘导航高亮滚动进视口且 aria-activedesc
     null,
     { timeout: 5000 },
   )
+})
+
+// 非虚拟（行与 trigger 同树）：activedescendant 仍正常跟随——IDREF 可解析，播报不走 live region
+// （防虚拟承载态契约变更时误伤非虚拟路径回归）
+test('tree-select 非虚拟：键盘导航 aria-activedescendant 正常跟随且 IDREF 指向同树行', async ({ page }) => {
+  await page.goto('/components/tree-select.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#ts-strategy-parent')
+  const btn = page.locator('#ts-strategy-parent [part="trigger"]')
+  await btn.click()
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#ts-strategy-parent')!
+    return !!el.shadowRoot!.querySelector('[role="treeitem"]')
+  })
+  const initial = await btn.getAttribute('aria-activedescendant')
+  expect(initial, '非虚拟展开即写 activedescendant（IDREF 同树可解析）').toMatch(/^tree-opt-\d+$/)
+  await btn.press('ArrowDown')
+  const next = await btn.getAttribute('aria-activedescendant')
+  expect(next, 'ArrowDown 后 activedescendant 跟随').toMatch(/^tree-opt-\d+$/)
+  expect(Number(next!.slice('tree-opt-'.length)), '高亮行位次 +1').toBe(Number(initial!.slice('tree-opt-'.length)) + 1)
+  const rowExists = await page.evaluate(
+    (id) => !!document.querySelector('#ts-strategy-parent')!.shadowRoot!.querySelector(`[id="${id}"]`),
+    next,
+  )
+  expect(rowExists, 'IDREF 指向的行与 trigger 同树（可被 AT 解析）').toBe(true)
+  // 收尾：关闭面板（避免浮层影响后续用例）
+  await btn.press('Escape')
 })
 
 // —— 缺陷 10：popover 画布文字竖排 + tree 自定义节点文字被压没 + tooltip/popover 无箭头 ——

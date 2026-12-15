@@ -262,6 +262,69 @@ describe('OASColorPicker portal', () => {
     expect(portalHost(), '关闭后会话回收').toBeNull()
   })
 
+  // —— WebKit 焦点兜底：WebKit/Safari 点击按钮不移动焦点（macOS 平台惯例），面板打开后
+  // 焦点仍在 body，trigger/panel 的 keydown 通道全部收不到——Esc 面板悬空不收。
+  // document 级 keydown capture 补听（随 addOutsideDismiss 同生命周期挂/摘）。 ——
+  it('开态焦点在 body 时 document 级 Esc 关闭面板，同一次 Esc 只派发一次 open-change', () => {
+    const el = mount({ value: '#0b6cff' })
+    const transitions: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => transitions.push((e as CustomEvent).detail.open))
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+    expect(document.activeElement, '前置：焦点在 body（WebKit 点击不聚焦形态）').toBe(document.body)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen(el), '焦点在 body 的 Esc 仍关闭面板').toBe(false)
+    expect(transitions, '同一次 Esc 只派发一次 open-change（true→false，无重复 false）').toEqual([true, false])
+
+    // 已关闭后再按 Esc：监听随面板关闭摘除，不再产生任何事件
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(transitions, '关闭态 Esc 不再派发').toEqual([true, false])
+  })
+
+  it('事件源在 trigger 的 Esc（capture 先于目标通道）同样只关一次：trigger/panel 原有通道不重复派发', () => {
+    const el = mount({ value: '#0b6cff' })
+    const transitions: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => transitions.push((e as CustomEvent).detail.open))
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    expect(isOpen(el), 'Esc 关闭').toBe(false)
+    expect(transitions, 'document capture 与 trigger 通道同拍只派发一次 false').toEqual([true, false])
+  })
+
+  it('inline 常驻模式不响应 document 级 Esc（面板保持常显、不派发 open-change）', () => {
+    const el = mount({ value: '#9333ea', inline: '' })
+    expect(panelEl(el)!.classList.contains('open'), 'inline 面板常显').toBe(true)
+    const changes: unknown[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push(e))
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(panelEl(el)!.classList.contains('open'), 'inline 面板保持常显').toBe(true)
+    expect(changes, 'inline 不走 open 状态机，Esc 不派发 open-change').toEqual([])
+  })
+
+  it('断连重连后 document 级 Esc 兜底仍生效；二次断连后不再作用于已卸载组件（cleanup 随重连重新注册）', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+
+    el.remove()
+    document.body.appendChild(el)
+    expect(isOpen(el), '重连后开态保持').toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen(el), '重连后 document 级 Esc 仍兜底关闭').toBe(false)
+
+    // 重开再断连：监听已随二次断连 cleanup 摘除
+    trigger(el).click()
+    expect(isOpen(el), '重开').toBe(true)
+    el.remove()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    document.body.appendChild(el)
+    expect(isOpen(el), '二次断连后 document 级 Esc 不再关闭已卸载组件（监听已随 cleanup 摘除）').toBe(true)
+  })
+
   it('portal 态 hex 聚焦守卫：聚焦输入非法中间态时外部 update 不回写覆盖', () => {
     const el = mount({ value: '#0b6cff' })
     trigger(el).click()

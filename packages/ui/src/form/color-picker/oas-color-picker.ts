@@ -651,17 +651,31 @@ export class OASColorPicker extends OASElement {
     if (!this.isInline() && this.hasAttr('open') && !this.isLocked()) this.positionPanel()
   }
 
+  /**
+   * WebKit 焦点兜底（document 级 keydown capture，随 addOutsideDismiss 同生命周期挂/摘）：
+   * WebKit/Safari 点击按钮不移动焦点（macOS 平台惯例），面板打开后焦点仍在 body——
+   * trigger/panel 的 keydown 通道全部收不到，Esc 面板悬空不收。只处理「非 inline 展开」
+   * 的 Escape（inline 常驻面板不挂/早退，防干扰页面其它组件的 Esc 语义）；capture 先于
+   * trigger/panel 目标通道，closeByKeyboard 幂等（已关再按不重复派发 oas-open-change）。
+   */
+  private handleDocEscape = (e: Event): void => {
+    if ((e as KeyboardEvent).key !== 'Escape') return
+    if (this.isInline() || this.isLocked() || !this.hasAttr('open')) return
+    this.closeByKeyboard()
+  }
+
   /** 断开重连重绑（core onReconnect 钩子）：window resize/scroll 监听 cleanup 摘除后恢复
       （类字段引用，重挂不叠）；展开态下缩放/滚动面板跟随重定位不失效。
-      开态（非 inline/locked）同步重挂外点关闭：断连 cleanup 摘除后 openSynced 保持 true，
-      重连 update 的开合状态机走增量路径不再经过 syncPanelOpen，不在此重挂则外点关闭永久失效
-      （addOutsideDismiss 按 handler+root 幂等，与 update 路径重复挂接无副作用） */
+      开态（非 inline/locked）同步重挂外点关闭与 document 级 Esc 兜底：断连 cleanup 摘除后
+      openSynced 保持 true，重连 update 的开合状态机走增量路径不再经过 syncPanelOpen，
+      不在此重挂则外点/Esc 关闭永久失效（两者按 handler 幂等，与 update 路径重复挂接无副作用） */
   protected override onReconnect(): void {
     // 基类每次断连执行并清空 cleanupFns：重连必须重新注册全局监听的摘除清理，
     // 否则第二次断开时 resize/scroll 与外点关闭监听永久滞留（闭包强引用组件泄漏）
     this.registerLifecycleCleanups()
     if (!this.isInline() && !this.isLocked() && this.hasAttr('open')) {
       addOutsideDismiss(this.handleOutsideClick)
+      document.addEventListener('keydown', this.handleDocEscape, true)
     }
   }
 
@@ -897,6 +911,7 @@ export class OASColorPicker extends OASElement {
    */
   private registerLifecycleCleanups(): void {
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    this.onCleanup(() => document.removeEventListener('keydown', this.handleDocEscape, true))
     window.addEventListener('resize', this.repositionOnViewportChange)
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
@@ -1275,8 +1290,10 @@ export class OASColorPicker extends OASElement {
     if (open) {
       this.positionPanel()
       addOutsideDismiss(this.handleOutsideClick)
+      document.addEventListener('keydown', this.handleDocEscape, true)
     } else {
       removeOutsideDismiss(this.handleOutsideClick)
+      document.removeEventListener('keydown', this.handleDocEscape, true)
     }
   }
 

@@ -164,6 +164,8 @@ const EXEMPT_ATTRS: Record<string, string[]> = {
   filter: ['portal'],
   'avatar-group': ['portal'],
   chart: ['portal'],
+  sidebar: ['portal'],
+  'color-picker': ['portal'],
   // haptics：触觉反馈 opt-in 增强属性（默认关闭），demo 不单独演示；机制由单测与
   // qa-regression/{number-keyboard,pull-refresh,swipe-cell}.spec 覆盖
   'number-keyboard': ['haptics'],
