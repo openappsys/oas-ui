@@ -1511,6 +1511,15 @@ describe('OASModal z-index（层级覆盖，PRD P1-15）', () => {
     expect(maskOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
   })
 
+  it('显式 z-index="0"：level>0 不叠加栈深偏移（0 是合法显式值非缺省，层级语义使用方自管）', () => {
+    const a = mount({ visible: '' })
+    const b = mount({ visible: '', 'z-index': '0' })
+    // b 是 level 1：显式 0 与显式 2000 同语义——不叠加 level*2 / level*2+1 栈深偏移
+    expect(maskOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + 0)')
+    expect(dialogOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + 0 + 1)')
+    expect(a.hasAttribute('visible')).toBe(true)
+  })
+
   it('Esc 按打开序关栈顶：DOM 序与打开序不一致时仍关后开者（旧 DOM 序判定误关先开者）', async () => {
     const a = new OASModal()
     const b = new OASModal()
@@ -1877,5 +1886,40 @@ describe('浮层栈：modal × drawer 交叉', () => {
     // 焦点必须仍在最上层模态（happy-dom 将 shadow 焦点重定向为宿主）
     expect(document.activeElement, '下层关闭后焦点不被抢回，留在上层模态').toBe(upper)
     lowerTrigger.remove()
+  })
+
+  // —— 断连 modal 不劫持浮层栈（M-3）：已渲染但断连的元素被设 visible 时只同步开态
+  //    标记，不入栈/不持滚动锁/不压 Esc 层/不抢焦——否则幽灵栈顶会吞掉文档内 modal 的 Esc ——
+  it('断连 modal 设 visible 不劫持 Esc：remove 后设 visible，文档内可见 modal 一次 Esc 正常关闭', () => {
+    const keeper = mount({ visible: '' })
+    const ghost = new OASModal()
+    ghost.innerHTML = '<p>幽灵</p>'
+    document.body.appendChild(ghost)
+    ghost.remove() // 曾连接渲染，之后断连（不再挂回）
+    ghost.setAttribute('visible', '') // 断连态设 visible：不得入栈/压 Esc 层
+    esc()
+    expect(keeper.hasAttribute('visible'), '一次 Esc 关掉文档内可见 modal（不被断连幽灵劫持）').toBe(false)
+    expect(ghost.hasAttribute('visible'), '断连幽灵不响应 Esc（不在浮层栈）').toBe(true)
+  })
+
+  it('断连 modal 重新挂回：补走完整打开路径（入栈置顶响应 Esc）且 oas-open 只派发一次', () => {
+    const ghost = new OASModal()
+    ghost.innerHTML = '<p>幽灵</p>'
+    const opens: Event[] = []
+    const onOpen = (e: Event): void => {
+      if (e.target === ghost) opens.push(e)
+    }
+    document.addEventListener('oas-open', onOpen)
+    try {
+      document.body.appendChild(ghost)
+      ghost.remove()
+      ghost.setAttribute('visible', '') // 断连态：降级只同步标记，不派发 open
+      document.body.appendChild(ghost) // 重连：补走完整 startOpen
+      expect(opens.length, 'oas-open 全周期恰好一次（断连降级不派发，重连补派）').toBe(1)
+      esc()
+      expect(ghost.hasAttribute('visible'), '重连后正常入栈置顶：Esc 一次关闭').toBe(false)
+    } finally {
+      document.removeEventListener('oas-open', onOpen)
+    }
   })
 })

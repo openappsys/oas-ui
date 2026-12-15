@@ -522,6 +522,18 @@ export class OASModal extends OASElement {
     super.connectedCallback()
   }
 
+  /**
+   * 断开重连：恢复断连期间被设 visible 的打开态。断连降级路径只同步了开态标记
+   * （未入栈/未锁/未压 Esc 层/未派发 open），这里把它复位为未开——交给基类
+   * connectedCallback 末尾的 update 走正常打开边沿（先落数据态再 startOpen，焦点
+   * 目标已处于可见态，与常规打开时序一致）。事件全周期恰好一次：降级路径未派发过。
+   * 未入栈判定兼容两条到达路径：降级开态（isOpen 已 true）与断连期间设过又清的
+   * 常规态（isOpen 本就 false，复位无操作，update 无边沿）。
+   */
+  protected override onReconnect(): void {
+    if (this.hasAttr('visible') && this.isOpen && !modalStack.includes(this)) this.isOpen = false
+  }
+
   override disconnectedCallback(): void {
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
@@ -893,7 +905,15 @@ export class OASModal extends OASElement {
   /** 当前是否栈顶可见 modal（Esc/焦点陷阱/confirm-on-enter 只由栈顶接管；按打开序非 DOM 序） */
   private isTopmost(): boolean {
     if (!this.hasAttr('visible')) return false
-    return modalStack.length > 0 && modalStack[modalStack.length - 1] === this
+    // 断连成员不接管：已渲染但被移出文档的 modal 即使残留栈内（时序缝隙/历史遗留），
+    // 也不得劫持 Esc/焦点陷阱——否则文档内真正的栈顶 modal 关不掉
+    if (!this.isConnected) return false
+    // 从栈顶向下找第一个仍在文档中的可见成员为实际栈顶：跳过断连残留节点
+    for (let i = modalStack.length - 1; i >= 0; i--) {
+      const top = modalStack[i]!
+      if (top.isConnected && top.hasAttr('visible')) return top === this
+    }
+    return false
   }
 
   /** 元素是否可聚焦（焦点陷阱候选） */
@@ -1028,6 +1048,14 @@ export class OASModal extends OASElement {
 
   /** 打开边沿（同步）：入栈 → 锁滚动 → 记录来源焦点 → 聚焦 → 派发 open → 全栈层级重算 → 动画结束后派发 opened */
   private startOpen(): void {
+    // 断连降级：已渲染但被移出文档的元素被设 visible 时只同步开态数据标记——不入栈、
+    // 不持滚动锁、不压 Esc 层、不抢焦、不派发 open（断连元素无视觉无焦点语义，完整
+    // 路径会让幽灵栈顶劫持 isTopmost、锁死页面滚动）。重连时由 onReconnect 补走完整路径
+    if (!this.isConnected) {
+      this.isOpen = true
+      this.wasOpen = true
+      return
+    }
     this.isOpen = true
     this.wasOpen = true
     pushModalStack(this)
@@ -1270,11 +1298,15 @@ export class OASModal extends OASElement {
         return
       }
     }
+    // 显式层级（含 0）不叠加栈深偏移：判空口径用 `=== null` 与 nominalTierZ 的
+    // `explicitNum !== null` 一致——`!explicitNum` 会把显式 0 误判为缺省档位，
+    // level>0 时错叠 level*2 / level*2+1（0 是合法显式值，层级语义使用方自管）
     if (this.mask) {
-      this.mask.style.zIndex = !explicitNum && level > 0 ? `calc(${base} + ${level * 2})` : `calc(${base})`
+      this.mask.style.zIndex = explicitNum === null && level > 0 ? `calc(${base} + ${level * 2})` : `calc(${base})`
     }
     if (this.dialog) {
-      this.dialog.style.zIndex = !explicitNum && level > 0 ? `calc(${base} + ${level * 2 + 1})` : `calc(${base} + 1)`
+      this.dialog.style.zIndex =
+        explicitNum === null && level > 0 ? `calc(${base} + ${level * 2 + 1})` : `calc(${base} + 1)`
     }
   }
 

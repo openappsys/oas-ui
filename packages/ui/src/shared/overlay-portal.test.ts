@@ -589,4 +589,72 @@ describe('shared/overlay-portal', () => {
     expect(owner.contains(a)).toBe(true)
     expect(a.parentNode).toBe(owner)
   })
+
+  // —— destroy 还原顺序：打开期间宿主侧动态增删节点，正文档序还原保位次（逆序会打乱）——
+
+  it(':scope > * 打开期间追加节点并补桥接：关闭按文档序正序还原（追加者落末尾）', () => {
+    const { owner, panel } = rig()
+    const strong = document.createElement('strong')
+    strong.textContent = 's1'
+    owner.append('t1', strong, 't2')
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: ':scope > *' })!
+    sessions.push(s)
+    // 打开期间宿主侧追加新节点并补桥接（动态内容通道）
+    const late = document.createElement('em')
+    late.textContent = 'late'
+    owner.appendChild(late)
+    s.bridgeSlots()
+    expect(s.host.contains(late), '前置：追加节点已桥接进宿主').toBe(true)
+    s.destroy()
+    // 逆序还原会把 late 插到最前（[late,t1,s1,t2]）；正序按文档序归位：late 落末尾
+    expect(Array.from(owner.childNodes).map((n) => n.textContent)).toEqual(['t1', 's1', 't2', 'late'])
+  })
+
+  it('命名 slot 打开期间在锚点前插入新 slot 节点并补桥接：关闭还原保持插入位次', () => {
+    const { owner, panel } = rig()
+    const a = document.createElement('span')
+    a.setAttribute('slot', 'h')
+    a.textContent = 'a'
+    const mid = document.createElement('div')
+    owner.append(a, mid)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    // 打开期间在 mid 前插入新 slot 节点并补桥接
+    const n = document.createElement('span')
+    n.setAttribute('slot', 'h')
+    n.textContent = 'n'
+    mid.before(n)
+    s.bridgeSlots()
+    expect(s.host.contains(n), '前置：新 slot 节点已桥接').toBe(true)
+    s.destroy()
+    // 逆序还原得 [n,a,mid]；正序保持文档序 [a,n,mid]
+    expect(owner.childNodes[0]).toBe(a)
+    expect(owner.childNodes[1]).toBe(n)
+    expect(owner.childNodes[2]).toBe(mid)
+  })
+
+  it('打开期间锚点被移除 + 末尾追加未桥接节点：关闭还原不逆序（桥接节点按文档序跟进追加者之后）', () => {
+    const { owner, panel } = rig()
+    const a = document.createElement('span')
+    a.setAttribute('slot', 'h')
+    a.textContent = 'a'
+    const mid = document.createElement('div')
+    const b = document.createElement('button')
+    b.setAttribute('slot', 'h')
+    b.textContent = 'b'
+    owner.append(a, mid, b)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    // 打开期间：mid 被宿主侧移除（a 的锚点失效）、末尾追加 X（不匹配 selector、不补桥接）
+    mid.remove()
+    const x = document.createElement('em')
+    x.textContent = 'x'
+    owner.appendChild(x)
+    s.destroy()
+    // 逆序还原得 [x,b,a]（a 锚点失效回落末尾）；正序保持文档序 [x,a,b]
+    expect(owner.childNodes[0]).toBe(x)
+    expect(owner.childNodes[1]).toBe(a)
+    expect(owner.childNodes[2]).toBe(b)
+    expect(owner.contains(mid), '宿主侧移除的节点不还原').toBe(false)
+  })
 })

@@ -323,11 +323,15 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
             ownerRoot.appendChild(panel)
           }
         }
-        // slot 节点按原位锚点逆文档序插回（后插者先回，锚点链逐个生效）：锚点仍在原父
-        // 下 → insertBefore 精确复原位次；锚点失效 → 原父仍可达（连接中或属 owner 子树）
+        // slot 节点按原位锚点**正文档序**插回：正序下每个节点的 next 锚点若仍在原父下则
+        // insertBefore 精确复原位次；锚点是尚未还原的桥接兄弟节点时 insertBefore 条件不成立，
+        // 自然回落 appendChild 顺延，后续节点的 insertBefore 会把先行顺延者精确归位，最终
+        // 位次保真。旧逆序实现在打开期间宿主侧动态增删（末尾追加节点 / 锚点前插入 / 锚点
+        // 移除）时会打乱桥接节点与未桥接节点的相对位次（两节点 [A,B] 后追加 C 还原成
+        // [A,C,B]）。锚点失效（原位次节点被移除）→ 原父仍可达（连接中或属 owner 子树）
         // 回落原父末尾；原父彻底脱离 → owner 兜底（不产生孤儿）。已不在宿主内的账本项
         // （外力移除/已还原）跳过——destroy 幂等。
-        for (let i = bridged.length - 1; i >= 0; i--) {
+        for (let i = 0; i < bridged.length; i++) {
           const { node, parent, next } = bridged[i]!
           if (!host.contains(node)) continue
           if (parent && next && next.parentNode === parent) {

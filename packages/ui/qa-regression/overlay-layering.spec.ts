@@ -67,18 +67,38 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
   expect(zs.bDialog).toBeGreaterThan(zs.bMask)
   // 视觉核对：B 的对话框完整盖在 A 与其下拉之上（截图供人工复核）。
   // 等开合动画 settle（data-open 在过渡开始即置位，立即截图会拍到半透明中间态，
-  // A 的遮罩下内容会透过 B 的半透明对话框造成「穿透」假象）：确定性等待 B 子树全部
-  // 过渡 playState === 'finished'（mask/dialog 的 opacity/transform，180ms 档；
-  // transition=none 无动画时空数组直接过）
+  // A 的遮罩下内容会透过 B 的半透明对话框造成「穿透」假象）。
+  // 仪器注意：动画层（mask/dialog）在宿主自身 shadowRoot 内，`getAnimations({subtree:true})`
+  // 不穿透宿主 shadow（三引擎实测恒返回 []，.every 恒真 0ms 放行 = 假绿，截图拍到
+  // opacity≈0.3 半透明中间态）——必须查 shadowRoot.getAnimations({subtree:true})，
+  // 并与宿主 light DOM 动画取并集兜底；transition="none"/无动画时空数组直接放行，
+  // 终态 opacity 断言兜底防「空数组恒真」复发。
   await page.waitForFunction(
-    () =>
-      document
-        .querySelector('#layer-b')
-        ?.getAnimations({ subtree: true })
-        .every((a) => a.playState === 'finished'),
+    () => {
+      const host = document.querySelector('#layer-b')
+      const dialog = host?.shadowRoot?.querySelector('.dialog[data-open]')
+      // 前置：动画层已渲染且 computed opacity 可读（无布局/样式环境不得静默放行）
+      return dialog != null && getComputedStyle(dialog).opacity !== ''
+    },
     null,
     { timeout: 10000 },
   )
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('#layer-b')
+      if (!host) return false
+      // ShadowRoot.getAnimations() 按规范无参、天然返回该 shadow 树全部后代动画
+      //（{ subtree: true } 只是 Element/Document.getAnimations 的参数）
+      const anims = [...host.getAnimations(), ...(host.shadowRoot?.getAnimations() ?? [])]
+      return anims.every((a) => a.playState === 'finished')
+    },
+    null,
+    { timeout: 10000 },
+  )
+  const bDialogOpacity = await page.evaluate(
+    () => getComputedStyle(document.querySelector('#layer-b')!.shadowRoot!.querySelector('.dialog')!).opacity,
+  )
+  expect(bDialogOpacity, 'B 对话框 settle 后完全不透明（截图无半透明中间态）').toBe('1')
   await page.screenshot({ path: test.info().outputPath('overlay-layering-modal-above-dropdown.png') })
   // Esc 逐层关：栈顶 B 先关，A 与其下拉保持
   await page.keyboard.press('Escape')
@@ -143,17 +163,36 @@ test('bottom-sheet 默认 slot 混入裸文本：portal 态顺序完整可见，
   expect(rendered.rects, '桥接文本至少一个渲染盒（真实可见，非黑洞）').toBeGreaterThanOrEqual(1)
   expect(rendered.h, '桥接文本行高达正文可读下界').toBeGreaterThanOrEqual(12)
   expect(rendered.w, '桥接文本整行字宽排开全部文字').toBeGreaterThanOrEqual(60)
-  // 等开合动画 settle 再截图（避免拍到半透明/滑入中间态干扰人工复核）：
-  // 确定性等待宿主子树全部过渡 playState === 'finished'（无动画/transition=none 时为空数组直接过）
+  // 等开合动画 settle 再截图（避免拍到半透明/滑入中间态干扰人工复核）。
+  // 仪器注意：动画层在 portal 宿主的 shadowRoot 内（`getAnimations({subtree:true})`
+  // 不穿透宿主自身 shadow，三引擎实测恒返回 [] = 假绿仪器）——查 shadowRoot 子树动画
+  // 并与宿主 light DOM 动画取并集；程序化首渲染即 open 的 sheet 无过渡可播，空数组
+  // 直接放行，终态 opacity/visibility 断言兜底防「空数组恒真」复发。
   await page.waitForFunction(
-    () =>
-      document
-        .querySelector('.oas-portal-bottom-sheet')
-        ?.getAnimations({ subtree: true })
-        .every((a) => a.playState === 'finished'),
+    () => {
+      const host = document.querySelector('.oas-portal-bottom-sheet')
+      if (!host?.shadowRoot?.querySelector('.sheet')) return false
+      // ShadowRoot.getAnimations() 按规范无参、天然返回该 shadow 树全部后代动画
+      //（{ subtree: true } 只是 Element/Document.getAnimations 的参数）
+      const anims = [...host.getAnimations(), ...(host.shadowRoot?.getAnimations() ?? [])]
+      return anims.every((a) => a.playState === 'finished')
+    },
     null,
     { timeout: 10000 },
   )
+  const sheetFinal = await page.evaluate(() => {
+    const root = document.querySelector('.oas-portal-bottom-sheet')!.shadowRoot!
+    const sheet = root.querySelector<HTMLElement>('.sheet')!
+    const backdrop = root.querySelector<HTMLElement>('.backdrop')!
+    return {
+      sheetOpacity: getComputedStyle(sheet).opacity,
+      sheetVisibility: getComputedStyle(sheet).visibility,
+      backdropOpacity: getComputedStyle(backdrop).opacity,
+    }
+  })
+  expect(sheetFinal.sheetOpacity, 'sheet settle 后完全不透明').toBe('1')
+  expect(sheetFinal.sheetVisibility, 'sheet settle 后可见').toBe('visible')
+  expect(sheetFinal.backdropOpacity, '遮罩 settle 后完全不透明').toBe('1')
   await page.screenshot({ path: test.info().outputPath('overlay-layering-sheet-bridge.png') })
   // 关闭还原：light DOM 子节点序列逐字节复原（含裸文本与原始相对位次）
   await page.evaluate(() => document.querySelector('#bs-bridge')!.removeAttribute('open'))
@@ -169,6 +208,49 @@ test('bottom-sheet 默认 slot 混入裸文本：portal 态顺序完整可见，
     { type: 3, text: '前导裸文本' },
     { type: 1, text: '加粗元素' },
     { type: 3, text: '尾部裸文本' },
+  ])
+})
+
+test('bottom-sheet 打开期间动态追加子节点并补桥接：关闭还原保持文档序（追加者落末尾，不逆序）', async ({ page }) => {
+  await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+  await defined(page, 'oas-bottom-sheet')
+  await page.evaluate(() => {
+    const el = document.createElement('oas-bottom-sheet')
+    el.id = 'bs-dynamic'
+    const span = document.createElement('strong')
+    span.textContent = '加粗元素'
+    el.append('前导裸文本', span, '尾部裸文本')
+    document.body.appendChild(el)
+    el.setAttribute('open', '')
+  })
+  await page.waitForSelector('.oas-portal-bottom-sheet', { state: 'attached', timeout: 10000 })
+  // 打开期间宿主侧追加子节点，再设一个无害观察属性触发 update → syncPortalSession 补桥接
+  await page.evaluate(() => {
+    const el = document.querySelector('#bs-dynamic') as HTMLElement
+    const late = document.createElement('em')
+    late.textContent = '迟到内容'
+    el.appendChild(late)
+    el.setAttribute('max-height', '480px')
+  })
+  await page.waitForFunction(
+    () => document.querySelector('.oas-portal-bottom-sheet')?.querySelector('em')?.textContent === '迟到内容',
+    null,
+    { timeout: 10000 },
+  )
+  // 关闭还原：追加节点应落在原内容之后（逆序还原会把它插到最前）
+  await page.evaluate(() => document.querySelector('#bs-dynamic')!.removeAttribute('open'))
+  await page.waitForSelector('.oas-portal-bottom-sheet', { state: 'detached', timeout: 10000 })
+  const restored = await page.evaluate(() =>
+    Array.from(document.querySelector('#bs-dynamic')!.childNodes).map((n) => ({
+      type: n.nodeType,
+      text: n.textContent ?? '',
+    })),
+  )
+  expect(restored).toEqual([
+    { type: 3, text: '前导裸文本' },
+    { type: 1, text: '加粗元素' },
+    { type: 3, text: '尾部裸文本' },
+    { type: 1, text: '迟到内容' },
   ])
 })
 
