@@ -9,6 +9,7 @@ import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /** 面板与触发器的默认间距（offset 主轴缺省值，与 computePosition 的 GAP 一致） */
 const GAP = 8
@@ -482,11 +483,17 @@ function unlockModalScroll(): void {
 // 模块级浮层栈：所有打开中的 popover 按打开先后排序（后开者在上），
 // 共享一个 document keydown 处理器——一次 Esc 只关闭最顶层（嵌套时即最内层），
 // 实现「嵌套下 Esc 关闭层级」。栈空时自动移除监听，无孤儿。
+//
+// Esc 归属：每个打开的 popover 同时压入 shared/overlay-stack 的共享 Esc 层（registerLayer
+// 内同步压栈）——层栈是文档级 Esc 唯一收口点，保证 modal/drawer 内打开的 popover 也能
+// 先于底层模态层收到 Esc（文档级监听按注册顺序触发，modal 先开时其层会先消费 Esc，
+// 本模块自己的 document 监听只作层栈不可达时的兜底，两通道经消费互斥不会双重关闭）。
 const openLayers: OASPopover[] = []
 
 function registerLayer(p: OASPopover): void {
   if (openLayers.includes(p)) return
   openLayers.push(p)
+  p.armEscapeLayer()
   if (openLayers.length === 1) document.addEventListener('keydown', onDocumentKey)
 }
 
@@ -494,10 +501,13 @@ function unregisterLayer(p: OASPopover): void {
   const i = openLayers.indexOf(p)
   if (i === -1) return
   openLayers.splice(i, 1)
+  p.disarmEscapeLayer()
   if (openLayers.length === 0) document.removeEventListener('keydown', onDocumentKey)
 }
 
 function onDocumentKey(e: KeyboardEvent): void {
+  // 内层控件/弹层已消费的 Esc 不再关 popover；IME 组合中的 Esc 用于取消组合，不关浮层
+  if (e.defaultPrevented || e.isComposing) return
   if (e.key !== 'Escape') return
   // P4：从栈顶向下找最近一个可 Esc 关闭的层（close-on-escape=false 的层跳过不挡下层）；
   // P5：closeWith 内派发 oas-before-close，preventDefault 即拦截（顶层拦截优先，不继续关下层）
@@ -505,7 +515,13 @@ function onDocumentKey(e: KeyboardEvent): void {
     const top = openLayers[i]
     if (!top) continue
     if (top.getAttribute('close-on-escape') === 'false') continue
-    if (top.closeWith('escape')) top.restoreFocus()
+    // 实际关闭才消费（preventDefault + stopPropagation：事件不再传给底层 modal/drawer）；
+    // oas-before-close 被拦截未关闭时不消费，保持既有 fall-through 语义
+    if (top.closeWith('escape')) {
+      top.restoreFocus()
+      e.preventDefault()
+      e.stopPropagation()
+    }
     return
   }
 }
@@ -712,6 +728,36 @@ export class OASPopover extends OASElement {
   /** 本连接周期的清理函数是否已注册（基类 disconnectedCallback 会执行并清空 cleanupFns，
    *  重连需重挂；本标志防同一连接周期重复注册） */
   private lifecycleBound = false
+  /** 共享 Esc 层释放句柄（registerLayer 压栈 / unregisterLayer 释放；幂等） */
+  releaseEscapeLayer: (() => void) | null = null
+
+  /**
+   * 压入共享 Esc 层（module 级 registerLayer/unregisterLayer 调用；幂等）。
+   *
+   * 层栈（shared/overlay-stack）是文档级 Esc 唯一收口点、LIFO 顺序——modal/drawer 内打开的
+   * popover 由此保证先于底层模态层收到 Esc（本组件自己的 document 监听按注册顺序排在
+   * modal 的层之后，没有这层时 Esc 会被 modal 先消费、关错层）。被 oas-before-close 拦截
+   * 未实际关闭时仍消费不穿透（对齐 drawer no-esc-close 先例：Esc 已归属本层，决定不关，
+   * 底层 modal/drawer 不得连带；组件内 onDocumentKey 的 fall-through 仅作层栈不可达时的兜底）。
+   */
+  armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'popover',
+      active: () => this.hasAttr('open') && this.getAttribute('close-on-escape') !== 'false',
+      handle: () => {
+        if (!this.closeWith('escape')) return true
+        this.restoreFocus()
+        return true
+      },
+    })
+  }
+
+  /** 释放共享 Esc 层（幂等；置空句柄以便重开后重新压栈到栈顶） */
+  disarmEscapeLayer(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
+  }
 
   /**
    * 能力注入：构造时快照已注册能力 + connected 期订阅晚加入（注册可能晚于元素构造——

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPopover } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import '../tooltip/index.js' // 副作用：确保 oas-tooltip 已注册（嵌套关闭断言用）
 // 右键族（右键光标定位 / 触屏长按 / 断点响应）为 contextmenu 能力包；本文件含 P20/P23
 // 全链路用例。主路径 index 已默认含该能力（v2.5.0 语义：主路径内置能力包），此处显式
@@ -194,6 +195,92 @@ describe('OASPopover', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await sleep(220) // 父层退场动画结束
       expect(panelOf(parent).getAttribute('aria-hidden')).toBe('true')
+    })
+
+    // Esc 层栈语义（对齐 overlay-stack 唯一收口点）：popover 开态压入共享 Esc 层，
+    // 与底层模态层（此处以注入的模拟层代表 modal/drawer）逐层退出——
+    // 否则 modal 内打开的 popover 收不到 Esc（modal 的层先消费），一次 Esc 关错层。
+    it('压栈语义：底层模态层在下、嵌套 popover 在上时 Esc 逐层退出（一次只关一层）', () => {
+      let modalClosed = 0
+      const releaseModal = pushEscapeLayer({
+        name: 'modal-test',
+        handle: () => {
+          modalClosed++
+          return true
+        },
+      })
+      const { parent, child } = mountNested()
+      try {
+        expect(child.hasAttribute('open'), '前置：子层开').toBe(true)
+        expect(parent.hasAttribute('open'), '前置：父层开').toBe(true)
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+        expect(child.hasAttribute('open'), '第一次 Esc 只关子层').toBe(false)
+        expect(parent.hasAttribute('open'), '父层保持打开').toBe(true)
+        expect(modalClosed, '底层模态层不被误关').toBe(0)
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+        expect(parent.hasAttribute('open'), '第二次 Esc 关父层').toBe(false)
+        expect(modalClosed, '底层模态层仍不被误关').toBe(0)
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+        expect(modalClosed, '第三次 Esc 才轮到底层模态层').toBe(1)
+      } finally {
+        releaseModal()
+      }
+    })
+
+    it('popover 实际关闭的 Esc 消费事件：preventDefault + stopPropagation（文档级监听不再收到）', () => {
+      const el = mount({ open: '', title: 'x' })
+      const docSaw: KeyboardEvent[] = []
+      const spy = (e: KeyboardEvent): void => {
+        docSaw.push(e)
+      }
+      document.addEventListener('keydown', spy)
+      try {
+        const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        document.dispatchEvent(e)
+        expect(el.hasAttribute('open'), 'Esc 关闭').toBe(false)
+        expect(e.defaultPrevented, '实际关闭时 preventDefault').toBe(true)
+        expect(docSaw, 'stopPropagation：后注册的文档级监听不再收到').toEqual([])
+      } finally {
+        document.removeEventListener('keydown', spy)
+      }
+    })
+
+    it('oas-before-close 拦截的 Esc：消费但不关闭、不穿透下层（对齐 drawer no-esc-close 先例）', () => {
+      let modalClosed = 0
+      const releaseModal = pushEscapeLayer({
+        name: 'modal-test',
+        handle: () => {
+          modalClosed++
+          return true
+        },
+      })
+      const el = mount({ open: '', title: 'x' })
+      el.addEventListener('oas-before-close', (e) => e.preventDefault())
+      try {
+        const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        document.dispatchEvent(e)
+        expect(el.hasAttribute('open'), '拦截后面板保持打开').toBe(true)
+        expect(e.defaultPrevented, 'Esc 已归属本层：消费（不穿透关掉下层模态）').toBe(true)
+        expect(modalClosed, '被拦截的 popover 不连带关闭底层模态层').toBe(0)
+      } finally {
+        releaseModal()
+      }
+    })
+
+    it('内层已消费的 Esc（defaultPrevented）不关闭 popover；isComposing 同样不关闭', () => {
+      const el = mount({ open: '', title: 'x' })
+
+      const consumed = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      consumed.preventDefault()
+      document.dispatchEvent(consumed)
+      expect(el.hasAttribute('open'), '内层已消费 → popover 不响应').toBe(true)
+
+      const ime = new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true })
+      document.dispatchEvent(ime)
+      expect(el.hasAttribute('open'), 'IME 组合态不关闭').toBe(true)
     })
 
     it('父层 open 期间子层受控可独立关闭，父不受影响', async () => {

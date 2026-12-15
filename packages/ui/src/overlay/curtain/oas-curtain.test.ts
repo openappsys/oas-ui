@@ -121,6 +121,27 @@ describe('OASCurtain 受控与关闭来源', () => {
     expect(window.localStorage.getItem('curtain-f')).toBe('1')
   })
 
+  // 开态真实关闭即消费：stopPropagation（文档级监听不再收到，底层 modal/drawer 不被连带）。
+  it('Esc 关闭并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount({ 'storage-key': 'curtain-consume' })
+    expect(el.hasAttribute('open'), '前置：展开').toBe(true)
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      el.shadowRoot!.dispatchEvent(e)
+      expect(el.hasAttribute('open'), 'Esc 关闭').toBe(false)
+      expect(e.defaultPrevented, '真实关闭时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
   it('mask-closable 时点内容区外关闭；未开启时点遮罩不关闭', () => {
     const el = mount({ 'storage-key': 'curtain-g' })
     const close = vi.fn()

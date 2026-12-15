@@ -941,6 +941,75 @@ describe('手输通道', () => {
     expect(input(el).value, '输入框回退当前值显示').toBe('2026-08-09')
   })
 
+  // 开态真实收起即消费：preventDefault + stopPropagation（文档级监听不再收到，
+  // 底层 modal/drawer 不被一次 Esc 连带关闭）。
+  it('开态 trigger Esc 收起并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount()
+    open(el)
+    expect(expanded(el), '前置：展开').toBe('true')
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      input(el).dispatchEvent(e)
+      expect(expanded(el), 'Esc 收起').toBe('false')
+      expect(e.defaultPrevented, '真实收起时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
+  // 关闭态守卫 + IME 组合态守卫：关闭态不吞 Esc；组合态 Esc 交还输入法（取消组词）。
+  it('关闭态 trigger Esc 不消费不派发；组合态 Esc 不收起面板', () => {
+    const el = mount()
+    const changes: unknown[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail))
+
+    const closed = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+    input(el).dispatchEvent(closed)
+    expect(closed.defaultPrevented, '关闭态不 preventDefault').toBe(false)
+    expect(changes, '关闭态不派发 open-change').toEqual([])
+
+    open(el)
+    const ime = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      isComposing: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    })
+    input(el).dispatchEvent(ime)
+    expect(expanded(el), '组合态面板保持打开').toBe('true')
+    expect(ime.defaultPrevented, '组合态不消费').toBe(false)
+  })
+
+  // 面板通道（网格聚焦）同样消费：真实收起时 stopPropagation。
+  it('开态面板 Esc 收起并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount()
+    open(el)
+    expect(expanded(el), '前置：展开').toBe('true')
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      panel(el).dispatchEvent(e)
+      expect(expanded(el), 'Esc 收起').toBe('false')
+      expect(e.defaultPrevented, '真实收起时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
   it('date：容错分隔符（2026/8/5）与 Enter 提交', () => {
     const el = mount()
     type(el, '2026/8/5')

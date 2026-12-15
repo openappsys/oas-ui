@@ -1814,6 +1814,11 @@ export class OASCascader extends OASElement {
     // 焦点在 trigger 内嵌按钮（清空/移除 chip）时不响应，交给按钮原生行为
     if ((e.target as Element).closest('.clear-btn, .chip .remove')) return
     if (e.key === 'Escape') {
+      // 开态才消费：真实收起面板（preventDefault + stopPropagation，事件不再传给底层
+      // modal/drawer）；关闭态不吞 Esc、不派发事件（Esc 继续传给底层浮层）
+      if (!this.isOpen()) return
+      e.preventDefault()
+      e.stopPropagation()
       this.setOpen(false)
     } else if (!this.isOpen()) {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1846,14 +1851,18 @@ export class OASCascader extends OASElement {
         e.preventDefault()
         this.selectSearchActive()
       } else if (e.key === 'Escape') {
+        // 搜索态首次 Esc = 清 query（可见动作即消费，不传给底层 modal/drawer）
         e.preventDefault()
+        e.stopPropagation()
         this.clearQuery()
       }
       return
     }
     const panels = this.panelsData
     if (e.key === 'Escape') {
+      // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
+      e.stopPropagation()
       this.setOpen(false)
       this.triggerEl?.focus()
       return
@@ -1931,6 +1940,8 @@ export class OASCascader extends OASElement {
 
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
+      // IME 组合中的 Esc 用于取消组词，不消费不清 query（面板保持打开）
+      if (e.isComposing) return
       e.preventDefault()
       e.stopPropagation()
       if (this.query.trim() !== '') this.clearQuery()

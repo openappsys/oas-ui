@@ -754,7 +754,10 @@ export class OASMentions extends OASFormElement {
       if (option && !option.disabled) this.select(option)
       else this.close() // 无可用项 Enter 关浮层不误插
     } else if (e.key === 'Escape') {
+      // 开态守卫 + IME 守卫在 handleKey 上游已做（openState return / isComposing return）；
+      // 真实关闭即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
+      e.stopPropagation()
       this.close()
     }
   }

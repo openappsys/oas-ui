@@ -148,6 +148,25 @@ describe('OASShareSheet 交互与事件', () => {
     expect(close.mock.calls.at(-1)![0].detail).toEqual({ reason: 'esc' })
   })
 
+  // 开态真实关闭即消费：stopPropagation（文档级监听不再收到，底层 modal/drawer 不被连带）。
+  it('Esc 关闭并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      el.shadowRoot!.dispatchEvent(e)
+      expect(el.hasAttribute('open'), 'Esc 关闭').toBe(false)
+      expect(e.defaultPrevented, '真实关闭时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
   it('show() 展开、close() 收起并派发 api 来源', () => {
     const el = mount({ channels: CHANNELS })
     const close = vi.fn()

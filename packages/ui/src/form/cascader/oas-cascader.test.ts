@@ -571,6 +571,67 @@ describe('OASCascader 受控 open', () => {
     expect(el.shadowRoot!.activeElement).toBe(trigger(el))
   })
 
+  // 关闭态守卫：trigger 上的 Esc 不消费（防吞 Esc：让底层 modal/drawer 正常收到）。
+  it('关闭态 trigger Esc 不消费不派发（Esc 传给底层浮层）', () => {
+    const el = mount()
+    const changes: unknown[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail))
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+    trigger(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '关闭态不 preventDefault').toBe(false)
+    expect(changes, '关闭态不派发 open-change').toEqual([])
+  })
+
+  // 开态真实收起即消费：preventDefault + stopPropagation（文档级监听不再收到）。
+  it('开态 trigger Esc 收起并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(el.hasAttribute('open'), '前置：展开').toBe(true)
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      trigger(el).dispatchEvent(e)
+      expect(el.hasAttribute('open'), 'Esc 收起').toBe(false)
+      expect(e.defaultPrevented, '真实收起时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
+  // IME 组合态：Esc 用于取消组词，不消费不清 query（面板保持打开）。
+  it('搜索框 isComposing 的 Esc 不消费不清 query，组合结束后 Esc 照常清 query', () => {
+    const el = mount({ searchable: '' })
+    trigger(el).click()
+    searchInput(el).focus()
+    searchInput(el).value = '杭'
+    searchInput(el).dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.hasAttribute('open'), '前置：展开且有 query').toBe(true)
+
+    const ime = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      isComposing: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    })
+    searchInput(el).dispatchEvent(ime)
+    expect(el.hasAttribute('open'), '面板保持打开').toBe(true)
+    expect(ime.defaultPrevented, '组合态不消费').toBe(false)
+    expect(searchInput(el).value, '组合态不清 query').toBe('杭')
+
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+    searchInput(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '非组合态消费').toBe(true)
+    expect(searchInput(el).value, '非组合态 Esc 清 query（面板保持打开）').toBe('')
+    expect(el.hasAttribute('open'), '首次 Esc 只清 query 不收面板').toBe(true)
+  })
+
   it('点击外部关闭', () => {
     const el = mount()
     trigger(el).click()

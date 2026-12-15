@@ -1294,7 +1294,11 @@ export class OASTimePicker extends OASFormElement {
         colNodes[this.activeColumn]?.querySelector<HTMLButtonElement>('.option.selected')?.focus()
       }
     } else if (e.key === 'Escape' && this.openState) {
+      // IME 组合中的 Esc 用于取消组词，不收起面板
+      if (e.isComposing) return
+      // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
+      e.stopPropagation()
       this.revertInput()
       this.cancel()
     }
@@ -1317,7 +1321,10 @@ export class OASTimePicker extends OASFormElement {
       e.preventDefault()
       this.confirm()
     } else if (e.key === 'Escape') {
+      // 开态才消费 + IME 组合态不消费（Esc 交还输入法/继续传给底层 modal/drawer）
+      if (e.isComposing || !this.openState) return
       e.preventDefault()
+      e.stopPropagation()
       this.cancel()
     } else if (e.key === 'Tab') {
       // 面板内 Tab（列选项/预设/此刻钮上，含 Shift+Tab 反向）：确认提交 + 收面板 + 焦点还

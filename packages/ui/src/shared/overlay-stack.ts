@@ -12,6 +12,17 @@
  *   `handle()` 返回 false 表示「本层不处理」交给下一层；`active()` 为 false 时整层跳过
  *   （抽屉在可见模态之下时不抢 Esc）；`promoteEscapeLayer()` 让非模态族把已压栈的层提到栈顶
  *   （Esc 顺序跟随视觉置前，而非打开先后）。
+ *   通道判据（何时进 `pushEscapeLayer`、何时本地消费 Esc、何时可用 document capture，
+ *   详见 REUSE-INVENTORY §4c 既有约定）：
+ *   1) 打开中的浮层一律随开态 `pushEscapeLayer`（关态与断连释放），不自挂 document
+ *      keydown——层栈是唯一文档级 Esc 收口点，自挂会绕开 LIFO 顺序（modal 内打开的
+ *      浮层收不到 Esc，或一次 Esc 关错层）；
+ *   2) focus 落在组件内（trigger/面板/输入框）的 Esc 由组件本地 keydown 分支处理：
+ *      「真实执行关闭」时 `preventDefault()` + `stopPropagation()` 消费本次 Esc（事件
+ *      不再传给底层 modal/drawer）；取消路径（oas-before-close 被拦截等）未实际关闭时
+ *      不消费；已关闭时不消费不拦（Esc 继续传给底层模态层）；
+ *   3) document capture 仅用于「编辑态优先取消」类兜底（gantt/table-edit 等编辑语义，
+ *      或 WebKit 点击不聚焦时补听），须与层栈二选一，不得双通道同挂（同一次 Esc 处理两次）。
  * - body 滚动锁：跨组件引用计数，最后一个释放时精确恢复宿主 inline 原值
  *   （overflow + padding-right 滚动条补偿）。
  */
@@ -33,6 +44,10 @@ let escapeListenerBound = false
 function onDocumentKeydown(e: KeyboardEvent): void {
   // 输入法组合中的 Esc 用于取消组合，不关闭浮层
   if (e.key !== 'Escape' || e.isComposing) return
+  // 内层控件/弹层已消费的 Esc 不再向下关模态层：本地 Esc 分支「真实执行关闭」时
+  // preventDefault（+ stopPropagation），事件仍冒泡到 document 时带 defaultPrevented 标记
+  // ——视为本次 Esc 已被消费，栈内模态层不再重复响应（防一次 Esc 连关多层）
+  if (e.defaultPrevented) return
   for (let i = escapeLayers.length - 1; i >= 0; i--) {
     const layer = escapeLayers[i]!
     if (layer.active && !layer.active()) continue

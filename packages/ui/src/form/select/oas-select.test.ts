@@ -128,6 +128,42 @@ describe('OASSelect', () => {
     expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
   })
 
+  // 关闭态守卫：焦点在 trigger 的 Esc 不消费（不 preventDefault、不派发事件），
+  // 让 Esc 正常传给底层 modal/drawer（防吞 Esc 回归）。
+  it('关闭态 trigger Esc 不消费不派发（Esc 传给底层浮层）', () => {
+    const el = mount()
+    const changes: unknown[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail))
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+    trigger(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '关闭态不 preventDefault').toBe(false)
+    expect(changes, '关闭态不派发 open-change').toEqual([])
+  })
+
+  // 开态真实收起即消费：preventDefault + stopPropagation（文档级监听不再收到，
+  // 底层 modal/drawer 不被一次 Esc 连带关闭）。
+  it('开态搜索框 Esc 关闭并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount({ searchable: '' })
+    open(el)
+    const search = rootOf(el).querySelector<HTMLInputElement>('.search-input')!
+    search.focus()
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      search.dispatchEvent(e)
+      expect(trigger(el).getAttribute('aria-expanded'), 'Esc 收起面板').toBe('false')
+      expect(e.defaultPrevented, '真实收起时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
   // Safari/WebKit 键盘可达兜底：点击按钮不移动焦点（macOS 平台惯例），面板打开后
   // 焦点仍在 body——trigger/面板 keydown 通道全部收不到，Tab 后面板悬空不收（Esc 同样）。
   // document 级 keydown capture 补听：面板开着时收到 target 在组件外的 Tab → 收面板、

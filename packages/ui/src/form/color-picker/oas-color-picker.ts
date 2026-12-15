@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { parseColor, formatColor, formatSwatch, type RGBA } from './color.js'
@@ -638,6 +639,8 @@ export class OASColorPicker extends OASElement {
   private loadedRecentKey = ''
   /** portal 会话（open 态把面板搬入 body 级宿主，规避 transform/contain 祖先捕获 fixed 包含块） */
   private portalSession: OverlayPortalSession | null = null
+  /** 共享 Esc 层释放句柄（开态压栈、关态与断连释放；幂等） */
+  private releaseEscapeLayer: (() => void) | null = null
   /** 渐变 stop 拖动会话标记（designer 经 suspendPanelReposition 置位）：拖动中 value 持续写回
       使 trigger 渐变文本变宽，center 对齐自动重定位会让轨道在指针下方平移 → 落点系统性偏差。
       拖动期间冻结 update 管线的自动重定位（resize/scroll 视口夹取路径不受此标记影响），
@@ -653,34 +656,43 @@ export class OASColorPicker extends OASElement {
   }
 
   /**
-   * WebKit 焦点兜底（document 级 keydown capture，随 addOutsideDismiss 同生命周期挂/摘）：
-   * WebKit/Safari 点击按钮不移动焦点（macOS 平台惯例），面板打开后焦点仍在 body——
-   * trigger/panel 的 keydown 通道全部收不到，Esc 面板悬空不收。只处理「非 inline 展开」
-   * 的 Escape（inline 常驻面板不挂/早退，防干扰页面其它组件的 Esc 语义）；capture 先于
-   * trigger/panel 目标通道，closeByKeyboard 幂等（已关再按不重复派发 oas-open-change）。
+   * WebKit 焦点兜底（焦点在 body 时 trigger/panel 的 keydown 通道全部收不到）：共享 Esc 层
+   * 监听 document（bubble），焦点悬空在 body 的 keydown 天然冒泡可达——Esc 面板悬空不收的
+   * 问题由层栈覆盖；只处理「非 inline 展开」（inline 常驻面板不压栈，active() 亦早退，
+   * 防干扰页面其它组件的 Esc 语义）。closeByKeyboard 幂等（已关再按不重复派发 oas-open-change）。
    */
-  private handleDocEscape = (e: Event): void => {
-    const ke = e as KeyboardEvent
-    // IME 组合中的 Esc 用于取消组合，不收起面板（对齐 overlay-stack 文档级 Esc 先例）
-    if (ke.isComposing || ke.key !== 'Escape') return
-    if (this.isInline() || this.isLocked() || !this.hasAttr('open')) return
-    this.closeByKeyboard()
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'color-picker',
+      active: () => this.hasAttr('open') && !this.isInline() && !this.isLocked(),
+      handle: () => {
+        this.closeByKeyboard()
+        return true
+      },
+    })
+  }
+
+  /** 释放共享 Esc 层（幂等；置空句柄以便断连重连后重新压栈） */
+  private disarmEscapeLayer(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
   }
 
   /** 断开重连重绑（core onReconnect 钩子）：window resize/scroll 监听 cleanup 摘除后恢复
       （类字段引用，重挂不叠）；展开态下缩放/滚动面板跟随重定位不失效。
-      开态（locked 之外持有 open）同步重挂外点关闭与 document 级 Esc 兜底：断连 cleanup
+      开态（locked 之外持有 open）同步重挂外点关闭与共享 Esc 层：断连 cleanup
       摘除后 openSynced 镜像保持不变，重连 update 的开合状态机走无迁移路径不再经过
-      syncPanelOpen，不在此重挂则外点/Esc 关闭失效（两者按 handler 幂等，与 update 路径
-      重复挂接无副作用；inline 下挂接零副作用——两个 handler 均有 isInline 早退，切回非
-      inline 后即时生效） */
+      syncPanelOpen，不在此重挂则外点/Esc 关闭失效（两者按幂等守卫，与 update 路径
+      重复挂接无副作用；inline 下挂接零副作用——外点 handler 有 isInline 早退、Esc 层
+      active() 有 inline/locked 早退，切回非 inline 后即时生效） */
   protected override onReconnect(): void {
     // 基类每次断连执行并清空 cleanupFns：重连必须重新注册全局监听的摘除清理，
     // 否则第二次断开时 resize/scroll 与外点关闭监听永久滞留（闭包强引用组件泄漏）
     this.registerLifecycleCleanups()
     if (!this.isLocked() && this.hasAttr('open')) {
       addOutsideDismiss(this.handleOutsideClick)
-      document.addEventListener('keydown', this.handleDocEscape, true)
+      this.armEscapeLayer()
     }
   }
 
@@ -916,7 +928,7 @@ export class OASColorPicker extends OASElement {
    */
   private registerLifecycleCleanups(): void {
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
-    this.onCleanup(() => document.removeEventListener('keydown', this.handleDocEscape, true))
+    this.onCleanup(() => this.disarmEscapeLayer())
     window.addEventListener('resize', this.repositionOnViewportChange)
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
@@ -931,7 +943,15 @@ export class OASColorPicker extends OASElement {
     this.triggerEl?.addEventListener('click', () => this.toggleOpen())
     this.triggerEl?.addEventListener('keydown', (e) => {
       const key = (e as KeyboardEvent).key
-      if (key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard(e as KeyboardEvent)
+      if (key === 'Escape' && this.hasAttr('open')) {
+        this.closeByKeyboard(e as KeyboardEvent)
+        // 真实关闭才消费（preventDefault + stopPropagation：事件不再传给底层 modal/drawer）；
+        // IME 组合/locked/inline 时 closeByKeyboard 幂等不动作，不消费（Esc 交还输入法/继续传递）
+        if (!this.hasAttr('open')) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }
     })
 
     const num = (sel: string, key: 'r' | 'g' | 'b'): void => {
@@ -957,7 +977,14 @@ export class OASColorPicker extends OASElement {
 
     // 面板内 Esc 关闭（数字/hex 输入获得焦点后仍可 Esc）；组合态经 closeByKeyboard 入口拦截
     this.panel?.addEventListener('keydown', (e) => {
-      if ((e as KeyboardEvent).key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard(e as KeyboardEvent)
+      if ((e as KeyboardEvent).key === 'Escape' && this.hasAttr('open')) {
+        this.closeByKeyboard(e as KeyboardEvent)
+        // 与 trigger 通道同口径：真实关闭才消费（不再传给底层 modal/drawer）
+        if (!this.hasAttr('open')) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }
     })
 
     this.registerLifecycleCleanups()
@@ -1018,13 +1045,13 @@ export class OASColorPicker extends OASElement {
         if (this.booted && this.isConnected && !openFromHost) this.emit('open-change', { open })
       } else if (open) {
         // 无迁移但展开：inline 期间宿主写 open 再切回非 inline 等路径不经 syncPanelOpen，
-        // 幂等补挂展开态监听（外点关闭 + document 级 Esc 兜底），防关闭通道整体失效；
+        // 幂等补挂展开态监听（外点关闭 + 共享 Esc 层压栈），防关闭通道整体失效；
         // 显隐（inline 常显残留的 .open 仍有效）与定位由下方既有管线兜住。
         // 断连态（attributeChangedCallback 同步跑 update）不补挂：不再重连则监听与组件
         // 引用永久泄漏；重连由 onReconnect + 紧随的 update 在连接态补挂
         if (this.isConnected) {
           addOutsideDismiss(this.handleOutsideClick)
-          document.addEventListener('keydown', this.handleDocEscape, true)
+          this.armEscapeLayer()
         }
       } else {
         // 无迁移且收起：inline 常显切回非 inline 的 .open/aria 残留在此幂等清除
@@ -1033,7 +1060,7 @@ export class OASColorPicker extends OASElement {
         this.panel?.classList.remove('open')
         this.triggerEl?.setAttribute('aria-expanded', 'false')
         removeOutsideDismiss(this.handleOutsideClick)
-        document.removeEventListener('keydown', this.handleDocEscape, true)
+        this.disarmEscapeLayer()
       }
     } else {
       this.syncPortalSession(false)
@@ -1327,11 +1354,11 @@ export class OASColorPicker extends OASElement {
       // 的 isConnected 守卫同口径）。收起分支的摘除无需守卫（未挂时摘除为幂等 no-op）
       if (this.isConnected) {
         addOutsideDismiss(this.handleOutsideClick)
-        document.addEventListener('keydown', this.handleDocEscape, true)
+        this.armEscapeLayer()
       }
     } else {
       removeOutsideDismiss(this.handleOutsideClick)
-      document.removeEventListener('keydown', this.handleDocEscape, true)
+      this.disarmEscapeLayer()
     }
   }
 

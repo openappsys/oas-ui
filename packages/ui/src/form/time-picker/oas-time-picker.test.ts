@@ -301,6 +301,75 @@ describe('OASTimePicker', () => {
     expect(trigger(el).value, '输入框回退当前值显示').toBe('09:05:30')
   })
 
+  // 开态真实收起即消费：preventDefault + stopPropagation（文档级监听不再收到，
+  // 底层 modal/drawer 不被一次 Esc 连带关闭）。
+  it('开态 trigger Esc 收起并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    expect(expanded(el), '前置：展开').toBe('true')
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      trigger(el).dispatchEvent(e)
+      expect(expanded(el), 'Esc 收起').toBe('false')
+      expect(e.defaultPrevented, '真实收起时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
+  // 关闭态守卫 + IME 组合态守卫：关闭态不吞 Esc；组合态 Esc 交还输入法。
+  it('关闭态 trigger Esc 不消费不派发；组合态 Esc 不收起面板', () => {
+    const el = mount({ value: '09:05:30' })
+    const changes: unknown[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail))
+
+    const closed = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+    trigger(el).dispatchEvent(closed)
+    expect(closed.defaultPrevented, '关闭态不 preventDefault').toBe(false)
+    expect(changes, '关闭态不派发 open-change').toEqual([])
+
+    open(el)
+    const ime = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      isComposing: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    })
+    trigger(el).dispatchEvent(ime)
+    expect(expanded(el), '组合态面板保持打开').toBe('true')
+    expect(ime.defaultPrevented, '组合态不消费').toBe(false)
+  })
+
+  // 面板通道（列选项聚焦）同样消费：真实收起时 stopPropagation。
+  it('开态面板 Esc 收起并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    expect(expanded(el), '前置：展开').toBe('true')
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      dropdown(el).dispatchEvent(e)
+      expect(expanded(el), 'Esc 收起').toBe('false')
+      expect(e.defaultPrevented, '真实收起时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
   it('手输 + 面板同开 → 失焦（面板未收，非 Tab 路径）：手输值提交', () => {
     // 对照：blur handler 只做 commitTyped（面板未收、typing 未被污染）→ 正常提交。
     // 与 Tab 用例互证：丢值的根因是「收面板抢跑复位 typing」，不是 blur 链路本身。

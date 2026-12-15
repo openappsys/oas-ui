@@ -357,7 +357,9 @@ export class OASShareSheet extends OASElement {
   private onKey(e: KeyboardEvent): void {
     if (!this.hasAttribute('open')) return
     if (e.key === 'Escape') {
+      // 开态真实关闭即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
+      e.stopPropagation()
       this.requestClose('esc')
       return
     }

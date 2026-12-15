@@ -1033,8 +1033,13 @@ export class OASDatePicker extends OASFormElement {
         ?.addEventListener('slotchange', () => this.syncAffixes())
     }
     this.dropdown?.addEventListener('keydown', (e) => {
-      if ((e as KeyboardEvent).key === 'Escape') {
-        e.preventDefault()
+      const ke = e as KeyboardEvent
+      if (ke.key === 'Escape' && this.openState) {
+        // IME 组合中的 Esc 用于取消组词，不收起面板
+        if (ke.isComposing) return
+        // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
+        ke.preventDefault()
+        ke.stopPropagation()
         this.revertInput()
         this.requestOpen(false)
         // 焦点还到触发器（对照 select/cascader 同款）：不还焦则以 display:none 内节点
@@ -1739,7 +1744,11 @@ export class OASDatePicker extends OASFormElement {
       this.commitTyped()
       if (!this.openState) this.requestOpen(true)
     } else if (e.key === 'Escape' && this.openState) {
+      // IME 组合中的 Esc 用于取消组词，不收起面板
+      if (e.isComposing) return
+      // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
+      e.stopPropagation()
       this.revertInput()
       this.requestOpen(false)
     }

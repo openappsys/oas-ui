@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASColorPicker } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /**
  * color-picker 浮层 portal 接线（T9 组件可被嵌入任意布局）：
@@ -292,6 +293,123 @@ describe('OASColorPicker portal', () => {
     trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
     expect(isOpen(el), 'Esc 关闭').toBe(false)
     expect(transitions, 'document capture 与 trigger 通道同拍只派发一次 false').toEqual([true, false])
+  })
+
+  // —— Esc 层栈语义（对齐 overlay-stack 唯一收口点）：color-picker 开态压栈、关态释放，
+  // 与底层模态层（此处以注入的模拟层代表 modal/drawer）逐层退出，一次 Esc 只关一层 ——
+  it('压栈语义：底层模态层在下、color-picker 在上时 Esc 逐层退出（一次只关一层）', () => {
+    let modalClosed = 0
+    const releaseModal = pushEscapeLayer({
+      name: 'modal-test',
+      handle: () => {
+        modalClosed++
+        return true
+      },
+    })
+    try {
+      const el = mount({ value: '#0b6cff' })
+      const transitions: boolean[] = []
+      el.addEventListener('oas-open-change', (e) => transitions.push((e as CustomEvent).detail.open))
+      trigger(el).click()
+      expect(isOpen(el), '打开').toBe(true)
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(isOpen(el), '第一次 Esc 只关 color-picker').toBe(false)
+      expect(modalClosed, '底层模态层不被误关').toBe(0)
+      expect(transitions, 'color-picker 只派发一次 open-change').toEqual([true, false])
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(modalClosed, '第二次 Esc 才轮到底层模态层').toBe(1)
+    } finally {
+      releaseModal()
+    }
+  })
+
+  it('关闭态释放 Esc 层：不再吞后续 Esc（模拟层可正常收到）', () => {
+    let modalClosed = 0
+    const releaseModal = pushEscapeLayer({
+      name: 'modal-test',
+      handle: () => {
+        modalClosed++
+        return true
+      },
+    })
+    try {
+      const el = mount({ value: '#0b6cff' })
+      trigger(el).click()
+      expect(isOpen(el), '打开').toBe(true)
+      trigger(el).click()
+      expect(isOpen(el), '关闭（层已随关态释放）').toBe(false)
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(modalClosed, '关闭态 color-picker 不挡底层模态层的 Esc').toBe(1)
+    } finally {
+      releaseModal()
+    }
+  })
+
+  // —— 真实关闭才消费：开态 trigger/panel 通道 Esc 关闭时 preventDefault + stopPropagation
+  //（文档级监听不再收到，底层 modal/drawer 不被连带）；IME 组合/已关闭时不消费 ——
+  it('开态 trigger Esc 真实关闭时消费事件：preventDefault + stopPropagation（文档级监听不再收到）', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      trigger(el).dispatchEvent(e)
+      expect(isOpen(el), 'Esc 关闭').toBe(false)
+      expect(e.defaultPrevented, '真实关闭时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
+  it('开态 panel（hex 输入）Esc 真实关闭时消费事件；组合态不消费', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+    // 面板双位置查找：默认 portal 态在宿主 shadow；portal=off 在组件 shadow
+    const hexOf = (): HTMLInputElement =>
+      (el.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]') ??
+        portalHost()?.shadowRoot?.querySelector<HTMLInputElement>('[part="hex-input"]'))!
+    const hex = hexOf()
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      hex.dispatchEvent(e)
+      expect(isOpen(el), 'panel 通道 Esc 关闭').toBe(false)
+      expect(e.defaultPrevented, '真实关闭时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+
+      // 组合态：重开后 Esc 不消费不关闭（交还输入法取消组词）
+      trigger(el).click()
+      expect(isOpen(el), '重开').toBe(true)
+      const ime = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: true,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      })
+      hexOf().dispatchEvent(ime)
+      expect(isOpen(el), '组合态 Esc 不收起').toBe(true)
+      expect(ime.defaultPrevented, '组合态不消费').toBe(false)
+      expect(docSaw, '组合态事件未消费，仍传播到文档级（由 IME 取消组词）').toHaveLength(1)
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
   })
 
   it('inline 常驻模式不响应 document 级 Esc（面板保持常显、不派发 open-change）', () => {

@@ -128,6 +128,39 @@ describe('overlay-stack：Esc 层栈', () => {
     expect(called).toBe(false)
   })
 
+  // 内层控件/弹层本地 Esc 分支已消费（preventDefault）的事件仍会冒泡到 document——
+  // 层栈不得再把它当「未处理的 Esc」去关底层 modal/drawer（防一次 Esc 连关多层）。
+  it('内层已消费的 Esc（defaultPrevented）不进入层栈', () => {
+    const calls: string[] = []
+    releases.push(
+      pushEscapeLayer({
+        handle: () => {
+          calls.push('modal')
+          return true
+        },
+      }),
+    )
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    e.preventDefault()
+    document.dispatchEvent(e)
+    expect(calls, '内层已消费 → 层栈不再响应').toEqual([])
+    expect(e.defaultPrevented).toBe(true)
+  })
+
+  it('isComposing 的 Esc 不进入层栈（IME 组合取消组词不关浮层）', () => {
+    const calls: string[] = []
+    releases.push(
+      pushEscapeLayer({
+        handle: () => {
+          calls.push('layer')
+          return true
+        },
+      }),
+    )
+    pressEscape({ isComposing: true })
+    expect(calls).toEqual([])
+  })
+
   it('release 幂等，重复调用不会误删下层', () => {
     const calls: string[] = []
     releases.push(

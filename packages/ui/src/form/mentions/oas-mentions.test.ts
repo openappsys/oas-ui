@@ -159,6 +159,29 @@ describe('OASMentions', () => {
     expect(ta(el).getAttribute('aria-expanded')).toBe('false')
   })
 
+  // 开态真实关闭即消费：preventDefault + stopPropagation（文档级监听不再收到，
+  // 底层 modal/drawer 不被一次 Esc 连带关闭）。开态/IME 守卫在 handleKey 上游已有。
+  it('Esc 关闭并消费（stopPropagation：文档级监听不再收到）', () => {
+    const el = mount({ options: OPTIONS })
+    const t = type(el, '@a')
+    expect(openState(el), '前置：浮层开').toBe(true)
+
+    const docSaw: KeyboardEvent[] = []
+    const spy = (e: KeyboardEvent): void => {
+      docSaw.push(e)
+    }
+    document.addEventListener('keydown', spy)
+    try {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      t.dispatchEvent(e)
+      expect(openState(el), 'Esc 关闭').toBe(false)
+      expect(e.defaultPrevented, '真实关闭时 preventDefault').toBe(true)
+      expect(docSaw, 'stopPropagation：文档级监听不再收到').toEqual([])
+    } finally {
+      document.removeEventListener('keydown', spy)
+    }
+  })
+
   it('外部点击关闭浮层（composedPath 检测）', () => {
     const el = mount({ options: OPTIONS })
     type(el, '@a')

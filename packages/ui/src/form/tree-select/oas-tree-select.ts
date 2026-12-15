@@ -1358,6 +1358,11 @@ export class OASTreeSelect extends OASFormElement {
     // 焦点在 trigger 内嵌按钮（清空/chip 移除）时不响应，交给按钮原生行为
     if ((e.target as Element).closest('.clear-btn, .chip button')) return
     if (e.key === 'Escape') {
+      // 开态才消费：真实收起面板（preventDefault + stopPropagation，事件不再传给底层
+      // modal/drawer）；关闭态不吞 Esc、不派发事件（Esc 继续传给底层浮层）
+      if (!this.openState) return
+      e.preventDefault()
+      e.stopPropagation()
       this.setOpen(false)
       return
     }
@@ -1392,7 +1397,11 @@ export class OASTreeSelect extends OASFormElement {
   /** 搜索框键盘：↑/↓ 移动、Enter 选中、Esc 关闭并还焦 trigger、Tab 收面板还焦 trigger */
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
+      // 开态才消费（真实收起即 preventDefault + stopPropagation，不传给底层 modal/drawer）；
+      // 关闭态不吞 Esc
+      if (!this.openState) return
       e.preventDefault()
+      e.stopPropagation()
       this.setOpen(false)
       this.triggerEl?.focus()
     } else if (e.key === 'ArrowDown') {
