@@ -240,7 +240,7 @@ onMounted(() => {
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `panelRoot` | `panelRoot(): ShadowRoot \| null` | designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow） |
+| `panelRoot` | `panelRoot(): ShadowRoot \| null` | Host capability surface: shadow root the panel currently lives in (in place = component shadow; portal mode = portal host shadow) — designer descendant queries inside the panel resolve through it |
 | `refreshControls` | `refreshControls(): void` | Host capability surface: redraws core controls (RGB/hex/clear, etc.) after the designer's active stop changes |
 | `commitColor` | `commitColor(rgba: RGBA): void` | Host capability surface: unified commit entry for designer sv/hue/stop dragging (solid-color commit / gradient edit of the active stop) |
 | `setColorValue` | `setColorValue(color: RGBA): void` | Host capability surface: records a snapshot of the current solid edit color (synced after designer gradient edits so mode switches stay consistent) |

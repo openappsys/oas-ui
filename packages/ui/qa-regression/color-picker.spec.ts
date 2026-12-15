@@ -12,31 +12,7 @@ import { up } from './helpers'
 // color-picker 浮层缺省 portal（面板搬入 body 级宿主，shadow 内原位查询失效）。本文件是
 // 既有原位行为基线验证（fixed 接口/翻转/夹取与面板挂载位置无关），统一 patch portal=off
 // 维持原位路径（patch 块与 cdn-i18n.spec.ts 同源；portal 专项见 color-picker-portal.spec.ts）
-const PORTAL_TAGS = [
-  'oas-select',
-  'oas-dropdown',
-  'oas-date-picker',
-  'oas-time-picker',
-  'oas-tree-select',
-  'oas-cascader',
-  'oas-combobox',
-  'oas-auto-complete',
-  'oas-mentions',
-  'oas-popconfirm',
-  'oas-context-menu',
-  'oas-bottom-sheet',
-  'oas-curtain',
-  'oas-share-sheet',
-  'oas-page-loading',
-  'oas-backdrop',
-  'oas-coupon',
-  'oas-filter',
-  'oas-avatar-group',
-  'oas-chart',
-  'oas-kanban',
-  'oas-table',
-  'oas-color-picker',
-]
+const PORTAL_TAGS = ['oas-color-picker']
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((tags) => {
     const obs = new MutationObserver((muts) => {

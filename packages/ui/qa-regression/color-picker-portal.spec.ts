@@ -12,6 +12,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
 import { up } from './helpers'
 
 const HOST = '#cp-2d'
+const HOST_GRAD = '#cp-grad'
 const PANEL_GAP = 4
 /** 期望对齐精度（px）：真实浏览器定位不受捕获祖先影响的硬口径 */
 const PRECISION = 2
@@ -238,4 +239,79 @@ test('portal：开态切 dark 面板底色跟随（变量转发重跑）+ 全程
   await page.waitForSelector('.oas-portal-color-picker', { state: 'detached' })
 
   expect(consoleIssues, '全程 console 零 error/warning').toEqual([])
+})
+
+// 复审 M-3 固化：默认 on 路径（无 portal=off patch）下 designer 渐变 stop 拖动链路 +
+// 拖动全程锚定稳定。事件监听随面板搬移进入宿主 shadow（bind 绑定节点引用），拖拽处理器
+// 内部经 panelRoot 双位置查询定位轨道——该链路只在默认 on 态真实暴露。
+test('portal 默认 on：渐变 stop 真实指针拖动写回 value + 拖动全程锚定不漂移 + Esc 关闭还原', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await up(page, HOST_GRAD)
+  await page.evaluate((s) => {
+    const el = document.querySelector(s) as HTMLElement
+    el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  }, HOST_GRAD)
+
+  await openPanel(page, HOST_GRAD)
+  const before = await valueOf(page, HOST_GRAD)
+  expect(before, 'demo 初始双 stop 渐变值').toBe('linear-gradient(90deg, #0b6cff 0%, #16a34a 100%)')
+  // 关触发器文本：value 随拖动持续写回会使 trigger 文本变宽 → 面板 center 对齐平移，
+  // 拖动中的轨道 rect 随之漂移；隐藏文本锁定 trigger 宽度，落点几何才可精确断言
+  await page.evaluate((s) => document.querySelector(s)!.setAttribute('show-text', 'false'), HOST_GRAD)
+  await page.waitForFunction(
+    (s) =>
+      (document.querySelector(s) as HTMLElement & { shadowRoot: ShadowRoot })
+        .shadowRoot!.querySelector('.hex-text')!
+        .hasAttribute('hidden'),
+    HOST_GRAD,
+    { timeout: 5000 },
+  )
+
+  // portal 宿主 shadow 内几何：渐变轨道 + 活动 stop（初始 index 0 落 0% 位）
+  const geo = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-color-picker')!
+    const tr = (host.shadowRoot!.querySelector('.grad-track') as HTMLElement).getBoundingClientRect()
+    const st = (host.shadowRoot!.querySelector(".grad-stop[data-active='true']") as HTMLElement).getBoundingClientRect()
+    return { trackLeft: tr.left, trackWidth: tr.width, trackY: tr.top + tr.height / 2, stopX: st.left + st.width / 2 }
+  })
+  // stop 中心 = 轨道左缘 + 半宽（pos 0% + translate(-50%)）
+  expect(geo.stopX - geo.trackLeft, '活动 stop 初始贴轨道 0% 位（中心偏移 = 半宽 8px）').toBeLessThanOrEqual(
+    8 + PRECISION,
+  )
+
+  // 真实指针：按住活动 stop 沿轨道拖到 60% 松开 → stop 位置写回 value（±1% 容差吸收坐标取整）
+  await page.mouse.move(geo.stopX, geo.trackY)
+  await page.mouse.down()
+  await page.mouse.move(geo.trackLeft + geo.trackWidth * 0.6, geo.trackY, { steps: 8 })
+  await page.mouse.up()
+  const after = await valueOf(page, HOST_GRAD)
+  const m = (after ?? '').match(/linear-gradient\(90deg, #0b6cff ([\d.]+)%/)
+  expect(m, '拖动后 stop 位置写回 value').toBeTruthy()
+  const pct = Number(m![1])
+  expect(pct, '拖动落点 ≈ 60%').toBeGreaterThanOrEqual(59)
+  expect(pct).toBeLessThanOrEqual(61)
+
+  // 手柄 aria 同步 + 拖动全程面板锚定不漂移（fixed 坐标系稳定）
+  const handleNow = Number(
+    await page.evaluate(() => {
+      const host = document.querySelector<HTMLElement>('.oas-portal-color-picker')!
+      return host.shadowRoot!.querySelector(".grad-stop[data-active='true']")!.getAttribute('aria-valuenow')
+    }),
+  )
+  expect(handleNow, '手柄 aria-valuenow 跟随拖动').toBeGreaterThanOrEqual(59)
+  expect(handleNow).toBeLessThanOrEqual(61)
+  const st = await panelState(page, HOST_GRAD)
+  expect(st.portaled, '拖动后面板仍 portal 在宿主').toBe(true)
+  expect(st.dx, '水平锚定偏差 ≤2px').toBeLessThanOrEqual(PRECISION)
+  expect(st.dy, '垂直锚定偏差 ≤2px').toBeLessThanOrEqual(PRECISION)
+
+  // Esc 关闭：宿主移除、面板归还原位（默认 on 路径的收尾还原）
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.oas-portal-color-picker', { state: 'detached' })
+  const closed = await page.evaluate((s) => {
+    const el = document.querySelector(s) as HTMLElement & { shadowRoot: ShadowRoot }
+    return el.shadowRoot.querySelector('.wrapper')!.contains(el.shadowRoot.querySelector('[part="panel"]'))
+  }, HOST_GRAD)
+  expect(closed, 'Esc 后渐变面板归还原位').toBe(true)
 })

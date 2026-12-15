@@ -647,10 +647,16 @@ export class OASColorPicker extends OASElement {
   }
 
   /** 断开重连重绑（core onReconnect 钩子）：window resize/scroll 监听 cleanup 摘除后恢复
-      （类字段引用，重挂不叠）；展开态下缩放/滚动面板跟随重定位不失效 */
+      （类字段引用，重挂不叠）；展开态下缩放/滚动面板跟随重定位不失效。
+      开态（非 inline/locked）同步重挂外点关闭：断连 cleanup 摘除后 openSynced 保持 true，
+      重连 update 的开合状态机走增量路径不再经过 syncPanelOpen，不在此重挂则外点关闭永久失效
+      （addOutsideDismiss 按 handler+root 幂等，与 update 路径重复挂接无副作用） */
   protected override onReconnect(): void {
     window.addEventListener('resize', this.repositionOnViewportChange)
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    if (!this.isInline() && !this.isLocked() && this.hasAttr('open')) {
+      addOutsideDismiss(this.handleOutsideClick)
+    }
   }
 
   // ---------- 构造：快照注入 + 生命周期订阅晚加入 ----------
@@ -751,6 +757,13 @@ export class OASColorPicker extends OASElement {
     return (
       this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
     )
+  }
+
+  /** 面板内元素是否持有焦点：原位比 document.activeElement；portal 态下钻宿主 shadow 的
+      activeElement（document 层 retarget 为宿主元素，不比宿主内焦点会误判未聚焦） */
+  private hexFocused(el: HTMLElement): boolean {
+    if (document.activeElement === el) return true
+    return this.portalSession?.host.shadowRoot?.activeElement === el
   }
 
   /** designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow） */
@@ -1323,10 +1336,12 @@ export class OASColorPicker extends OASElement {
       alphaInput.disabled = alphaOn && this.hasAttr('disabled-alpha')
     }
 
-    // hex 输入条：内容 = 单色格式化文本（渐变模式 = 活动 stop 色）；仅在展开/未聚焦时回写
+    // hex 输入条：内容 = 单色格式化文本（渐变模式 = 活动 stop 色）；仅在展开/未聚焦时回写。
+    // 聚焦判定含 portal 宿主：portal 态焦点落在宿主 shadow 内的输入框上，document.activeElement
+    // retarget 为宿主元素——只比 document 层会误判「未聚焦」而回写，覆盖输入中的内容与非法红框
     const hex = this.panelQuery<HTMLInputElement>('[part="hex-input"]')
     const open = this.isInline() || (this.hasAttr('open') && !this.isLocked())
-    if (hex && open && document.activeElement !== hex) {
+    if (hex && open && !this.hexFocused(hex)) {
       hex.value = this.hexInputText()
       hex.classList.remove('invalid')
       hex.removeAttribute('aria-invalid')

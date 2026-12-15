@@ -1071,7 +1071,8 @@
       "commitColor": "Host capability surface: unified commit entry for designer sv/hue/stop dragging (solid-color commit / gradient edit of the active stop)",
       "setColorValue": "Host capability surface: records a snapshot of the current solid edit color (synced after designer gradient edits so mode switches stay consistent)",
       "colorValue": "Host capability surface: current solid edit color (the sv/hue baseline when the designer is not in gradient mode)",
-      "translateText": "Host capability surface: translates built-in copy (nearest config-provider / locale; same shape as the table capability)"
+      "translateText": "Host capability surface: translates built-in copy (nearest config-provider / locale; same shape as the table capability)",
+      "panelRoot": "Host capability surface: shadow root the panel currently lives in (in place = component shadow; portal mode = portal host shadow) — designer descendant queries inside the panel resolve through it"
     }
   },
   "oas-combobox": {

@@ -195,4 +195,94 @@ describe('OASColorPicker portal', () => {
     expect(sv!.style.background, 'paintSvHue 在 portal 态仍绘制').not.toBe('')
     expect(proot.querySelector<HTMLElement>('.hue'), 'hue 竖条在 portal shadow 内').not.toBeNull()
   })
+
+  it('渐变模式搬移后增量同步走 panelRoot 双位置查询：grad-add 点选手柄重建为 3', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE })
+    trigger(el).click()
+    const proot = portalHost()!.shadowRoot!
+    expect(proot.querySelectorAll('.grad-stop').length, '打开时 2 手柄（首渲染已建）').toBe(2)
+
+    // portal 内点「+」：提交链路改写 value，syncGradientControls 须在搬移后的面板所在根重建手柄
+    proot.querySelector<HTMLElement>('[part="grad-add"]')!.click()
+    expect(el.getAttribute('value'), 'grad-add 提交了序列化渐变值').toContain('linear-gradient(90deg,')
+    expect(proot.querySelectorAll('.grad-stop').length, '搬移后点 + 手柄重建为 3（非搬移前旧 DOM）').toBe(3)
+  })
+
+  it('渐变模式开态外部写 3-stop 值：宿主 shadow 内手柄重建 + sv thumb 跟随新活动 stop', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE })
+    trigger(el).click()
+    const proot = portalHost()!.shadowRoot!
+
+    el.setAttribute('value', 'linear-gradient(90deg, #808080 0%, #a1a1aa 50%, #e4e4e7 100%)')
+    expect(proot.querySelectorAll('.grad-stop').length, '外部 3-stop 值手柄重建为 3').toBe(3)
+    const thumb = proot.querySelector<HTMLElement>('.sv2d-thumb')
+    expect(thumb, 'sv thumb 在宿主 shadow 内').not.toBeNull()
+    // 活动 stop 0 色 #808080 → s=0 → thumb left 落 0%（旧值 #0b6cff 的 s≈0.96 位置）
+    expect(thumb!.style.left, 'paintSvHue 在搬移后的面板所在根更新 thumb').toBe('0%')
+  })
+
+  it('渐变模式 portal 态 SV/hue pointerdown 真实提交：value 实际变化（事件链路随搬移存活）', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE })
+    trigger(el).click()
+    const proot = portalHost()!.shadowRoot!
+
+    const rect = (width: number, height: number): DOMRect =>
+      ({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+
+    // SV：mock 几何后 pointerdown（x=0.2 → s=0.2，y=0.4 → v=0.6）→ 改写活动 stop → value 变化
+    const beforeSv = el.getAttribute('value')
+    const sv = proot.querySelector<HTMLElement>('.sv2d')!
+    sv.getBoundingClientRect = () => rect(100, 100)
+    sv.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 20, clientY: 40 }))
+    const afterSv = el.getAttribute('value')
+    expect(afterSv, 'portal 态 SV pointerdown 提交改写活动 stop').not.toBe(beforeSv)
+
+    // hue：y=0.9 → hue=36 → 再次改写 → value 跟进
+    const hue = proot.querySelector<HTMLElement>('.hue')!
+    hue.getBoundingClientRect = () => rect(16, 100)
+    hue.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 8, clientY: 90 }))
+    expect(el.getAttribute('value'), 'portal 态 hue pointerdown 提交改写色相').not.toBe(afterSv)
+
+    // 拖拽态收尾（document 级 pointermove/up 监听随组件断连自清，这里显式收尾不留跨用例悬挂）
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+  })
+
+  it('断连重连后外点关闭仍生效（outside-dismiss 随重连重挂）', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    expect(inPortal(el)).toBe(true)
+
+    el.remove()
+    expect(portalHost(), '断连回收宿主').toBeNull()
+    document.body.appendChild(el)
+    expect(inPortal(el), '重连后按开态恢复').toBe(true)
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '重连后真外点仍关闭面板').toBe(false)
+    expect(portalHost(), '关闭后会话回收').toBeNull()
+  })
+
+  it('portal 态 hex 聚焦守卫：聚焦输入非法中间态时外部 update 不回写覆盖', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    const host = portalHost()!
+    const hex = host.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]')!
+    hex.focus()
+    hex.value = 'zz'
+    hex.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(hex.classList.contains('invalid'), '非法输入标红').toBe(true)
+    expect(hex.getAttribute('aria-invalid')).toBe('true')
+
+    // 聚焦中途外部改宿主属性触发 update：输入内容与 invalid 必须保留（portal 宿主内焦点判定）
+    el.setAttribute('size', 'large')
+    expect(hex.value, '聚焦中输入内容不被回写覆盖').toBe('zz')
+    expect(hex.classList.contains('invalid'), '聚焦中 invalid 不被清除').toBe(true)
+    expect(hex.getAttribute('aria-invalid')).toBe('true')
+
+    // 失焦后 update 正常回写格式化值并清 invalid
+    hex.blur()
+    el.setAttribute('size', 'small')
+    expect(hex.value, '失焦后回写格式化值').toBe('#0b6cff')
+    expect(hex.classList.contains('invalid'), '失焦后 invalid 清除').toBe(false)
+  })
 })
