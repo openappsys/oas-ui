@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
 
 /** 滑出方向（横向管宽、纵向管高） */
 export type DrawerPlacement = 'left' | 'right' | 'top' | 'bottom'
@@ -629,9 +630,11 @@ export class OASDrawer extends OASElement {
     this.update()
   }
 
-  /** 断开连接：出栈 + 释放共享锁（防抽屉未 closed 就被移除时残留栈/锁） */
+  /** 断开连接：出栈 + 全栈重算（层级收紧，对齐 modal 同款）+ 释放共享锁（防抽屉未 closed 就被移除时残留栈/锁） */
   override disconnectedCallback(): void {
     popStack(this)
+    // 中间层被直接拔除（未走 close()）时，上层栈深随出栈收紧；出栈幂等，空栈重算零副作用
+    syncStackZ()
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
     this.releaseEscapeLayer?.()
@@ -745,17 +748,52 @@ export class OASDrawer extends OASElement {
     }
   }
 
-  /** z-index 计算：显式 z-index 属性覆盖默认 overlay 档位；嵌套层级叠加栈深偏移 */
+  /**
+   * z-index 计算：显式 z-index 属性覆盖默认 overlay 档位；嵌套层级叠加栈深偏移
+   * （mask/panel 各占一档：level*2 / level*2+1，相邻层 mask 与 panel 不再同值）。
+   * 真实浏览器运行时协调：栈顶可见 drawer 检测既有活跃浮层（portal 宿主 / 其它 drawer，
+   * 不含可见 modal——modal 档恒高于 drawer 档，产品语义不变）最大层级 ≥ 自身名义档位时
+   * 整体抬到 maxZ+1，保证后开 drawer 恒盖住先开浮层遗留的下拉宿主；happy-dom 解析不出
+   * calc() 数值（NaN）→ 自动回落上方确定性公式，单测稳定。
+   */
   applyZ(): void {
     const level = Math.max(0, drawerStack.indexOf(this))
     const explicit = this.getAttr('z-index')
+    const explicitNum = explicit !== '' && Number.isFinite(Number(explicit)) ? Number(explicit) : null
     const base =
-      explicit !== '' && Number.isFinite(Number(explicit))
-        ? `var(--oas-z-index-base, 0) + ${Number(explicit)}`
+      explicitNum !== null
+        ? `var(--oas-z-index-base, 0) + ${explicitNum}`
         : `var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)`
-    const maskZ = `calc(${base} + ${level})`
-    if (this.mask) this.mask.style.zIndex = maskZ
-    if (this.panel) this.panel.style.zIndex = `calc(${base} + ${level + 1})`
+    // 真实浏览器：栈顶可见 drawer 抬升协调（非栈顶成员若也按 maxZ 抬升，全栈重算时会互相越位破坏 LIFO）
+    if (this.hasAttr('visible') && drawerStack.length > 0 && drawerStack[drawerStack.length - 1] === this) {
+      const nominal = this.nominalTierZ(explicitNum, level)
+      const maxZ = Number.isFinite(nominal) ? getActiveOverlayMaxZ(this, { ignoreWithinVisibleModal: true }) : NaN
+      if (Number.isFinite(maxZ) && maxZ >= nominal) {
+        if (this.mask) this.mask.style.zIndex = String(maxZ + 1)
+        if (this.panel) this.panel.style.zIndex = String(maxZ + 2)
+        return
+      }
+    }
+    if (this.mask) this.mask.style.zIndex = `calc(${base} + ${level * 2})`
+    if (this.panel) this.panel.style.zIndex = `calc(${base} + ${level * 2 + 1})`
+  }
+
+  /**
+   * 名义档位数值（--oas-z-index-base + 档位/显式值 + 栈深偏移）：真实浏览器按 computed
+   * 自定义属性解析，缺省 token 镜像 CSS var() 回退值（主题只定义 --oas-z-overlay，
+   * --oas-z-index-base 是 config-provider 可选覆盖、CSS 回退 0）；happy-dom 无主题注入时
+   * 层坐标解析不出数值由 maxZ=NaN 兜底跳过协调。
+   */
+  private nominalTierZ(explicitNum: number | null, level: number): number {
+    if (typeof getComputedStyle !== 'function' || !this.mask) return NaN
+    const cs = getComputedStyle(this.mask)
+    const parseOr = (raw: string, fallback: number): number => {
+      const n = Number.parseInt(raw, 10)
+      return Number.isFinite(n) ? n : fallback
+    }
+    const baseNum = parseOr(cs.getPropertyValue('--oas-z-index-base'), 0)
+    const tierNum = explicitNum ?? parseOr(cs.getPropertyValue('--oas-z-overlay'), 1040)
+    return baseNum + tierNum + level * 2
   }
 
   /** 滚动锁尚未建立（未禁用锁且未持有句柄）时持锁 */

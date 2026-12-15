@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mountOverlayPortal, portalHostClass, type OverlayPortalSession } from './overlay-portal.js'
+import {
+  mountOverlayPortal,
+  portalHostClass,
+  getActiveOverlayMaxZ,
+  type OverlayPortalSession,
+} from './overlay-portal.js'
 
 /** 组装受测组件骨架：owner（自定义元素语义用 div 承载 shadow）+ shadow 内面板 + STYLE */
 function rig(style = '.panel { color: var(--oas-panel-color, red); }') {
@@ -9,6 +14,11 @@ function rig(style = '.panel { color: var(--oas-panel-color, red); }') {
   document.body.appendChild(owner)
   const panel = shadow.querySelector<HTMLElement>('.panel')!
   return { owner, shadow, panel, style }
+}
+
+/** light DOM 子节点序列快照（nodeType + 全文）：桥接还原的逐字节复原断言用 */
+function snapshotChildNodes(el: Node): Array<{ type: number; text: string }> {
+  return Array.from(el.childNodes).map((n) => ({ type: n.nodeType, text: n.textContent ?? '' }))
 }
 
 /** 主题联动测试的 computed 桩：owner 的自定义属性解析值可控（模拟主题切换前后值），其余元素回落真实实现 */
@@ -192,7 +202,7 @@ describe('shared/overlay-portal', () => {
     expect(s.host.style.getPropertyValue('direction')).toBe('')
   })
 
-  it('exportparts：面板 part 经宿主可用（part 属性在宿主 shadow 内可被宿主级 ::part 命中）', () => {
+  it('宿主级 ::part 定位：面板 part 在宿主（light DOM 元素）shadow 内，文档作用域 .oas-portal-<component>::part(y) 原生可达', () => {
     const { owner, panel, style } = rig()
     const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
     sessions.push(s)
@@ -499,5 +509,84 @@ describe('shared/overlay-portal', () => {
     await flushObserver()
     expect(onHostMutation, '未传白名单时 style 变化仍触发（行为不变）').toHaveBeenCalled()
     observeSpy.mockRestore()
+  })
+
+  // —— 层级账本辅助（getActiveOverlayMaxZ）：modal/drawer 打开时把自身抬到既有浮层之上 ——
+  it('getActiveOverlayMaxZ：可见 modal/drawer 层按公开 part 契约纳入统计（NaN 跳过 + exclude 排除自身）', () => {
+    // 可见 modal：shadow 内层用公开 part 标注（层级账本不再依赖私有 class 名）
+    const modal = document.createElement('oas-modal')
+    modal.setAttribute('visible', '')
+    const mroot = modal.attachShadow({ mode: 'open' })
+    mroot.innerHTML = '<div part="mask" style="z-index: 1050"></div><div part="dialog" style="z-index: 1051"></div>'
+    document.body.appendChild(modal)
+    expect(getActiveOverlayMaxZ(), 'part 契约命中的层计入最大 z').toBe(1051)
+    // exclude：调用方组件自身不计入（打开/重算时不得自己抬高自己）
+    expect(getActiveOverlayMaxZ(modal)).toBeNaN()
+    // 不可解析层（无 z-index 值）跳过，NaN 不污染既有 max
+    const drawer = document.createElement('oas-drawer')
+    drawer.setAttribute('visible', '')
+    const droot = drawer.attachShadow({ mode: 'open' })
+    droot.innerHTML = '<div part="panel"></div>'
+    document.body.appendChild(drawer)
+    expect(getActiveOverlayMaxZ(), '无 z 值的层跳过（NaN 守卫）').toBe(1051)
+  })
+
+  // —— :scope > * 全量桥接（裸文本节点 + 原位还原）——
+  it(':scope > * 全量桥接：裸文本节点随元素一起搬移，destroy 按原位锚点逐字节复原', () => {
+    const { owner, shadow, panel } = rig()
+    const span = document.createElement('span')
+    span.textContent = '元素'
+    owner.append('前导文本', span, ' 尾随文本 ')
+    const before = snapshotChildNodes(owner)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: ':scope > *' })!
+    sessions.push(s)
+    // 全部子节点（含裸文本节点）按文档序搬进宿主——无名 slot 本就投影裸文本
+    expect(s.host.childNodes.length, '文本节点与元素全部桥接').toBe(3)
+    expect(s.host.childNodes[0]?.nodeType).toBe(Node.TEXT_NODE)
+    expect(s.host.textContent).toBe('前导文本元素 尾随文本 ')
+    expect(owner.childNodes.length, 'owner 清空（无残留节点）').toBe(0)
+    expect(s.host.shadowRoot!.contains(panel), '面板照常进 portal 宿主 shadow').toBe(true)
+    s.destroy()
+    // light DOM 子节点逐字节复原（含空白文本与原始相对位次，不堆到末尾）
+    expect(snapshotChildNodes(owner)).toEqual(before)
+  })
+
+  it('通用 slotSelector 保持只搬命中元素；destroy 按锚点插回原位（不再堆到 owner 末尾）', () => {
+    const { owner, panel } = rig()
+    const a = document.createElement('span')
+    a.setAttribute('slot', 'h')
+    a.textContent = 'a'
+    const mid = document.createElement('div')
+    mid.textContent = 'mid'
+    const b = document.createElement('button')
+    b.setAttribute('slot', 'h')
+    b.textContent = 'b'
+    owner.append(a, mid, b)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    expect(s.host.contains(a)).toBe(true)
+    expect(s.host.contains(b)).toBe(true)
+    expect(s.host.contains(mid), '未命中元素不桥接').toBe(false)
+    s.destroy()
+    // 原位次还原：a 在最前、mid 居中、b 在最后（旧实现一律 appendChild 会变成 mid,a,b）
+    expect(owner.childNodes[0]).toBe(a)
+    expect(owner.childNodes[1]).toBe(mid)
+    expect(owner.childNodes[2]).toBe(b)
+  })
+
+  it('锚点失效回落：桥接期间原位锚点被移除时 destroy 回落原父末尾，不产生孤儿', () => {
+    const { owner, panel } = rig()
+    const a = document.createElement('span')
+    a.setAttribute('slot', 'h')
+    const tail = document.createElement('em')
+    tail.textContent = 'tail'
+    owner.append(a, tail)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    // 桥接期间宿主侧把 a 的原位锚点（tail）移除——destroy 不得因 insertBefore 失效而抛错/丢节点
+    tail.remove()
+    expect(() => s.destroy()).not.toThrow()
+    expect(owner.contains(a)).toBe(true)
+    expect(a.parentNode).toBe(owner)
   })
 })

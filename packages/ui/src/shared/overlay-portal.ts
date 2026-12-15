@@ -24,9 +24,10 @@ import { isSsrRuntime } from './ssr-runtime.js'
  *   属性观察 + prefers-color-scheme media 兜底）在主题变化时对全部活跃会话重跑
  *   `forwardVars`；首个会话挂载启动、最后一个 destroy 断开，无会话时零常驻开销。
  * - **`::part` 定位迁移**：面板 part 在 portal 宿主 shadow 内，组件级
- *   `oas-x::part(y)` 不再解析；宿主带稳定类名 `oas-portal-<component>` + `exportparts`
- *   转发，宿主级 `.oas-portal-<component>::part(y)` 可用（`forwardVars` 的变量通道
- *   仍是首选样式路径）。
+ *   `oas-x::part(y)` 因面板脱离组件 shadow 而不再解析；宿主是 light DOM 元素并带稳定
+ *   类名 `oas-portal-<component>`，文档作用域 `.oas-portal-<component>::part(y)` 原生
+ *   可达（::part 直接命中宿主 shadow 内的 part，无需也不存在 exportparts 转发；
+ *   `forwardVars` 的变量通道仍是首选样式路径）。
  * - **slot 桥接**：`slotSelector` 命中的宿主 light 节点移入 portal 宿主 light DOM，
  *   经面板 shadow 的同名 slot 继续渲染；关闭时移回。
  *
@@ -51,6 +52,19 @@ const HOST_CLASS_PREFIX = 'oas-portal-'
 const activeHosts = new Set<HTMLElement>()
 /** 活跃 portal 会话集合（主题变化时逐会话重跑 forwardVars；destroy 时移除） */
 const themeSessions = new Set<OverlayPortalSession>()
+
+/**
+ * 非 portal 浮层纳入层级账本的显隐选择器：modal / drawer 的遮罩与面板是 fixed 层，
+ * 原位栖身于组件 shadow（drawer 显隐属性是 visible 非 open）。不纳入则「modal 内嵌下拉」
+ * （responsive 指南承诺的首要场景）的下拉宿主被 modal 遮罩整个压住。新浮层组件接入
+ * portal 时把其显隐选择器加进本清单。
+ */
+const OVERLAY_VISIBLE_SELECTORS = ['oas-modal[visible]', 'oas-drawer[visible]']
+/**
+ * modal/drawer 层级元素契约：公开 part 选择器（内部同仓组件，模板均已标注
+ * part="mask"/"dialog"/"panel"——公开 part 比私有 class 名稳定，模板重构不破坏账本）。
+ */
+const OVERLAY_LAYER_SELECTOR = '[part="mask"], [part="dialog"], [part="panel"]'
 
 /**
  * 主题载体属性清单：documentElement / body 上这些属性变化即视为主题变化——
@@ -193,8 +207,10 @@ export interface OverlayPortalOptions {
 }
 
 /**
- * 挂载 portal：面板移入宿主 shadow、变量转发、slot 桥接、part 导出。
- * 无 document（SSR）返回 null；owner 未连接返回 null（断开瞬间的打开请求不落孤儿）。
+ * 挂载 portal：面板移入宿主 shadow、变量转发、slot 桥接。宿主级 `::part` 定位无需额外
+ * 处理——宿主本身是 light DOM 元素，面板 part 在其 shadow 内，文档作用域
+ * `.oas-portal-<component>::part(y)` 原生可达。无 document（SSR）返回 null；
+ * owner 未连接返回 null（断开瞬间的打开请求不落孤儿）。
  */
 export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortalSession | null {
   if (typeof document === 'undefined') return null
@@ -235,6 +251,13 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   // 宿主 light DOM 变化转发（桥接后 slot 节点的后续增删在宿主侧发生，消费方观察器看不到）
   let hostObserver: MutationObserver | null = null
 
+  /**
+   * 桥接账本：每个被搬移节点的原位锚点（原生父 + 搬移前 nextSibling）。
+   * destroy 按锚点精确插回原位次——旧实现一律 owner.appendChild 会把节点全堆到末尾、
+   * 丢失与未桥接节点的原始相对位次。锚点失效（原位次节点被移除）回落原父末尾。
+   */
+  const bridged: Array<{ node: Node; parent: Node; next: Node | null }> = []
+
   const session: OverlayPortalSession = {
     host,
     forwardVars() {
@@ -258,7 +281,16 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     },
     bridgeSlots() {
       if (!slotSelector) return
-      for (const n of owner.querySelectorAll<HTMLElement>(slotSelector)) {
+      // 全量桥接模式（`:scope > *`，backdrop / bottom-sheet / curtain / sidebar 的默认
+      // slot 通道）：按文档序搬移 owner 全部子节点——含裸文本节点与节点间空白文本节点
+      // （无名 `<slot>` 本就投影裸文本，querySelectorAll 只搬 Element 会丢文本）。其它
+      // slotSelector（如命名 slot 的 `:scope > [slot]`）保持只搬命中 Element。
+      const nodes: Node[] =
+        slotSelector === ':scope > *' ? Array.from(owner.childNodes) : Array.from(owner.querySelectorAll(slotSelector))
+      for (const n of nodes) {
+        if (bridged.some((b) => b.node === n)) continue
+        if (n.parentNode == null) continue
+        bridged.push({ node: n, parent: n.parentNode, next: n.nextSibling })
         host.appendChild(n)
       }
     },
@@ -291,11 +323,22 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
             ownerRoot.appendChild(panel)
           }
         }
-        if (slotSelector) {
-          for (const n of host.querySelectorAll<HTMLElement>(slotSelector)) {
-            owner.appendChild(n)
+        // slot 节点按原位锚点逆文档序插回（后插者先回，锚点链逐个生效）：锚点仍在原父
+        // 下 → insertBefore 精确复原位次；锚点失效 → 原父仍可达（连接中或属 owner 子树）
+        // 回落原父末尾；原父彻底脱离 → owner 兜底（不产生孤儿）。已不在宿主内的账本项
+        // （外力移除/已还原）跳过——destroy 幂等。
+        for (let i = bridged.length - 1; i >= 0; i--) {
+          const { node, parent, next } = bridged[i]!
+          if (!host.contains(node)) continue
+          if (parent && next && next.parentNode === parent) {
+            parent.insertBefore(node, next)
+          } else if (parent && (parent.isConnected || owner.contains(parent))) {
+            parent.appendChild(node)
+          } else {
+            owner.appendChild(node)
           }
         }
+        bridged.length = 0
       } finally {
         host.remove()
         activeHosts.delete(host)
@@ -313,30 +356,14 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   // 不高于既有 max 时抬到 max+1（新开浮层恒在既有浮层之上，LIFO 语义；成对组件
   // [遮罩 z低 / 面板 z高] 顺序挂载时名义相对序保留——后挂面板名义更高、不被抬升）。
   // happy-dom 等环境 computed z-index 解析不出数值时跳过协调（NaN 守卫）。
+  // 注意：append-to 模式不扫——自建宿主 inline z=0 自成 stacking context，内部层级不与
+  // 页面 z 竞争（扫描无收益）；且关闭态遮罩的静态 z 会泄漏进账本（关闭态 modal 的
+  // mask z=1050 仍在 computed），把下拉永久抬高造成层序反转。
   if (typeof getComputedStyle === 'function') {
-    let maxZ = 0
-    for (const h of activeHosts) {
-      const z = Number.parseInt(getComputedStyle(h).zIndex, 10)
-      if (Number.isFinite(z) && z > maxZ) maxZ = z
-    }
-    // 非 portal 浮层纳入同一层级账本：modal / drawer 的遮罩与面板是 fixed 层，原位栖身于
-    // 组件 shadow（drawer 显隐属性是 visible 非 open）。不纳入则「modal 内嵌下拉」（responsive
-    // 指南承诺的首要场景）的下拉宿主被 modal 遮罩整个压住。新浮层组件接入 portal 时把其
-    // 显隐选择器加进本清单。
-    // 注意：append-to 模式不扫——自建宿主 inline z=0 自成 stacking context，内部层级不与
-    // 页面 z 竞争（扫描无收益）；且关闭态遮罩的静态 z 会泄漏进账本（关闭态 modal 的
-    // mask z=1050 仍在 computed），把下拉永久抬高造成层序反转。
-    for (const overlaySel of ['oas-modal[visible]', 'oas-drawer[visible]']) {
-      for (const el of document.querySelectorAll(overlaySel)) {
-        const root = (el as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot
-        for (const layer of root?.querySelectorAll('.mask, .dialog, .panel') ?? []) {
-          const z = Number.parseInt(getComputedStyle(layer).zIndex, 10)
-          if (Number.isFinite(z) && z > maxZ) maxZ = z
-        }
-      }
-    }
+    const detected = getActiveOverlayMaxZ()
+    const maxZ = Number.isFinite(detected) ? detected : 0
     const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)
-    if (Number.isFinite(nominal) && Number.isFinite(maxZ) && maxZ >= nominal) {
+    if (Number.isFinite(nominal) && maxZ >= nominal) {
       host.style.zIndex = String(maxZ + 1)
     }
   }
@@ -373,6 +400,60 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   session.forwardVars()
   session.bridgeSlots()
   return session
+}
+
+/** getActiveOverlayMaxZ 的可选行为开关 */
+export interface OverlayMaxZOptions {
+  /**
+   * 跳过可见 modal 的全部层级与其内部宿主（modal 层 / owner 落在可见 modal 子树内的
+   * portal 宿主）。drawer 层级协调专用：modal 档位恒高于 drawer 档位（产品语义），drawer
+   * 不得因 modal 相关浮层把自己抬到 modal 之上；modal 自身协调不开启（modal 是最高档，
+   * 后开 modal 要盖住一切既有浮层遗留的下拉宿主）。
+   */
+  ignoreWithinVisibleModal?: boolean
+}
+
+/**
+ * 当前活跃浮层的最大数值 z-index（只读辅助；NaN 跳过不可解析层）。
+ *
+ * 统计范围：全部活跃 portal 宿主（owner 落在 exclude 子树内的跳过）+ 可见 modal/drawer
+ * 的遮罩/面板层（公开 part 契约选择器）。真实浏览器中供 modal/drawer 打开时检测「既有
+ * 浮层遗留的下拉宿主」并把自身抬到 max+1；happy-dom 等环境 computed z-index（calc 表达
+ * 式）解析不出数值 → 返回 NaN，调用方回落确定性档位公式，单测稳定。
+ *
+ * exclude：调用方组件元素——自身层与自身子树内发起的 portal 宿主不计入（打开/重算时
+ * 不得自己抬高自己，也不得盖住自己内容里正打开的下拉）。
+ */
+export function getActiveOverlayMaxZ(exclude?: Element, options?: OverlayMaxZOptions): number {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function' || isSsrRuntime()) {
+    return NaN
+  }
+  let maxZ = NaN
+  const bump = (raw: string | undefined): void => {
+    if (!raw) return
+    const z = Number.parseInt(raw, 10)
+    if (Number.isFinite(z) && (Number.isNaN(maxZ) || z > maxZ)) maxZ = z
+  }
+  const inExcludeSubtree = (el: Element | null | undefined): boolean =>
+    el != null && exclude != null && (el === exclude || exclude.contains(el))
+  for (const h of activeHosts) {
+    const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner ?? null
+    if (inExcludeSubtree(owner)) continue
+    if (options?.ignoreWithinVisibleModal && owner?.closest('oas-modal[visible]')) continue
+    bump(getComputedStyle(h).zIndex)
+  }
+  for (const overlaySel of OVERLAY_VISIBLE_SELECTORS) {
+    // drawer 协调：可见 modal 的层不纳入（modal 恒高于 drawer，不得反向抬升）
+    if (options?.ignoreWithinVisibleModal && overlaySel === 'oas-modal[visible]') continue
+    for (const el of document.querySelectorAll(overlaySel)) {
+      if (inExcludeSubtree(el)) continue
+      const root = (el as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot
+      for (const layer of root?.querySelectorAll(OVERLAY_LAYER_SELECTOR) ?? []) {
+        bump(getComputedStyle(layer).zIndex)
+      }
+    }
+  }
+  return maxZ
 }
 
 /** portal 宿主类名：`oas-portal-<component>`（消费方组装文档/测试用） */

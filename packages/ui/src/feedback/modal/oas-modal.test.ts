@@ -1474,6 +1474,58 @@ describe('OASModal z-index（层级覆盖，PRD P1-15）', () => {
     expect(maskOf(el).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
     expect(dialogOf(el).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 1)')
   })
+
+  // —— 打开序栈深（多 modal 同开 z 递增；对齐 drawer 栈管理同构）——
+
+  it('多 modal 同开：后开者按打开序栈深递增（mask/dialog 各占一档不撞车）', () => {
+    const a = mount({ visible: '' })
+    const b = mount({ visible: '' })
+    expect(maskOf(a).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
+    expect(dialogOf(a).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 1)')
+    expect(maskOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 2)')
+    expect(dialogOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 3)')
+  })
+
+  it('栈顶 modal 关闭后，下层 modal 保持默认档位（栈深回落）', () => {
+    const a = mount({ visible: '' })
+    const b = mount({ visible: '' })
+    b.removeAttribute('visible')
+    expect(maskOf(a).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
+    expect(maskOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
+  })
+
+  it('中间层关闭：上层栈深回落（level 随打开序收紧）', () => {
+    const a = mount({ visible: '' })
+    const b = mount({ visible: '' })
+    const c = mount({ visible: '' })
+    b.removeAttribute('visible')
+    expect(maskOf(c).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 2)')
+    expect(dialogOf(c).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050) + 3)')
+    expect(a.hasAttribute('visible')).toBe(true)
+  })
+
+  it('打开态断开连接：出栈后新开 modal 从 level 0 起算（无幽灵栈深）', () => {
+    const a = mount({ visible: '' })
+    a.remove()
+    const b = mount({ visible: '' })
+    expect(maskOf(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
+  })
+
+  it('Esc 按打开序关栈顶：DOM 序与打开序不一致时仍关后开者（旧 DOM 序判定误关先开者）', async () => {
+    const a = new OASModal()
+    const b = new OASModal()
+    a.innerHTML = '<p>内容</p>'
+    b.innerHTML = '<p>内容</p>'
+    // DOM 序 a 在前、b 在后；打开序先 b 后 a——栈顶（最后打开）是 a
+    document.body.append(a, b)
+    b.setAttribute('visible', '')
+    await Promise.resolve()
+    a.setAttribute('visible', '')
+    await Promise.resolve()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(a.hasAttribute('visible'), 'Esc 关后开者（栈顶）').toBe(false)
+    expect(b.hasAttribute('visible'), '先开者保持打开').toBe(true)
+  })
 })
 
 describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {

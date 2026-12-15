@@ -712,13 +712,16 @@ describe('OASDrawer', () => {
 
   // ===== P14 嵌套抽屉层级 / 栈管理 =====
 
-  it('后打开的抽屉 z-index 高于先打开者（栈深偏移）', () => {
+  it('后打开的抽屉 z-index 高于先打开者（栈深递增，mask/panel 各占一档不撞车）', () => {
     const a = mount({ visible: '' })
     const b = mount({ visible: '' })
-    const pa = panel(a)
-    const pb = panel(b)
-    expect(pa.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 1)')
-    expect(pb.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 2)')
+    const ma = a.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const mb = b.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    // level*2 / level*2+1：相邻层 mask 与 panel 不再同值（旧 level/+1 偏移下
+    // level=1 的 mask 与 level=0 的 panel 同为 1041 撞车）
+    expect(panel(a).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 1)')
+    expect(mb.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 2)')
+    expect(panel(b).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 3)')
   })
 
   it('Esc 只关闭栈顶抽屉（嵌套逐层关）', () => {
@@ -738,6 +741,26 @@ describe('OASDrawer', () => {
     expect(panel(a).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 1)')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(a.hasAttribute('visible')).toBe(false)
+  })
+
+  it('DOM 直接移除中间层抽屉：断连出栈 + 全栈重算，剩余抽屉栈深收紧无空档', () => {
+    const a = mount({ visible: '' })
+    const b = mount({ visible: '' })
+    const c = mount({ visible: '' })
+    const mc = c.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    // 三层同开：level 0/1/2 → mask +0/+2/+4、panel +1/+3/+5（各占一档）
+    expect(mc.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 4)')
+    expect(panel(c).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 5)')
+    // 未走 close()、直接从 DOM 拔除中间层：断连出栈后剩余抽屉重算，顶层收紧为 level 1
+    b.remove()
+    expect(a.hasAttribute('visible')).toBe(true)
+    expect(c.hasAttribute('visible')).toBe(true)
+    expect(mc.style.zIndex, '顶层 mask 收紧（旧实现断连不重算，残留 +4）').toBe(
+      'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 2)',
+    )
+    expect(panel(c).style.zIndex, '顶层 panel 收紧').toBe(
+      'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 3)',
+    )
   })
 
   it('抽屉与模态共存：模态在上时 Esc 不穿透关闭抽屉', () => {

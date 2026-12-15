@@ -5,6 +5,7 @@ import { errorPath } from '@oas-ui/icons/icons/error'
 import { infoPath } from '@oas-ui/icons/icons/info'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
 import { registeredModalCapabilities, onModalCapabilityRegistered } from './oas-modal-capability.js'
 
 export type ModalVariant = 'info' | 'success' | 'warning' | 'error'
@@ -34,6 +35,28 @@ const SEMANTIC_ICONS: Record<ModalVariant, string> = {
   success: checkCirclePath,
   warning: warningPath,
   error: errorPath,
+}
+
+/**
+ * 打开中的模态栈（模块级 registry，跨实例共享；与 drawer 栈同构）：
+ * - 入栈序即打开序：z-index 随栈深递增（多 modal 同开后开者置顶，mask/dialog 各占一档）
+ * - Esc / 焦点陷阱 / confirm-on-enter 只由栈顶 modal 接管——按打开序而非 DOM 序判定
+ *   （宿主以任意顺序插入节点时 DOM 序与打开序不一致，旧 DOM 序判定会误关先开者）
+ */
+const modalStack: OASModal[] = []
+
+function pushModalStack(el: OASModal): void {
+  if (!modalStack.includes(el)) modalStack.push(el)
+}
+
+function removeModalStack(el: OASModal): void {
+  const idx = modalStack.indexOf(el)
+  if (idx >= 0) modalStack.splice(idx, 1)
+}
+
+/** 同步全部打开 modal 的 z-index（栈深变化时全栈重算，上层栈深随打开序收紧） */
+function syncModalStackZ(): void {
+  for (const m of modalStack) m.applyZ()
 }
 
 /** P23 shake 动画总时长（CSS 300ms + 余量，用于移除 class 保证可重播） */
@@ -504,7 +527,10 @@ export class OASModal extends OASElement {
     this.releaseScrollLock = null
     this.releaseEscapeLayer?.()
     this.releaseEscapeLayer = null
-    // 打开态断开：重置边沿标记，重连后 update() 会重新走 startOpen（重获滚动锁与 Esc 层）
+    // 打开态断开：出栈（防幽灵栈深抬高后续 modal）+ 重置边沿标记，
+    // 重连后 update() 会重新走 startOpen（重新入栈、重获滚动锁与 Esc 层）
+    removeModalStack(this)
+    syncModalStackZ()
     this.isOpen = false
     this.unsubCaps?.()
     this.unsubCaps = undefined
@@ -864,11 +890,10 @@ export class OASModal extends OASElement {
     }
   }
 
-  /** 当前是否最上层可见 modal（Esc/焦点陷阱只由最上层接管） */
+  /** 当前是否栈顶可见 modal（Esc/焦点陷阱/confirm-on-enter 只由栈顶接管；按打开序非 DOM 序） */
   private isTopmost(): boolean {
     if (!this.hasAttr('visible')) return false
-    const visibles = [...document.querySelectorAll('oas-modal[visible]')]
-    return visibles[visibles.length - 1] === this
+    return modalStack.length > 0 && modalStack[modalStack.length - 1] === this
   }
 
   /** 元素是否可聚焦（焦点陷阱候选） */
@@ -1001,15 +1026,16 @@ export class OASModal extends OASElement {
     if (!this.releaseScrollLock) this.releaseScrollLock = lockBodyScroll()
   }
 
-  /** 打开边沿（同步）：锁滚动 → 记录来源焦点 → 聚焦 → 派发 open → 动画结束后派发 opened */
+  /** 打开边沿（同步）：入栈 → 锁滚动 → 记录来源焦点 → 聚焦 → 派发 open → 全栈层级重算 → 动画结束后派发 opened */
   private startOpen(): void {
     this.isOpen = true
     this.wasOpen = true
+    pushModalStack(this)
     this.acquireScrollLock()
     if (!this.releaseEscapeLayer) {
       this.releaseEscapeLayer = pushEscapeLayer({
         name: 'modal',
-        // 与 Tab 陷阱同口径：只有 isTopmost（DOM 序最后可见）的 modal 才响应 Esc
+        // 与 Tab 陷阱同口径：只有 isTopmost（打开序栈顶）的 modal 才响应 Esc
         active: () => this.isTopmost(),
         // 层栈顶部即当前 modal：no-esc-close 要消费（不能穿透关掉下层），只是不关闭自己
         handle: () => {
@@ -1025,6 +1051,8 @@ export class OASModal extends OASElement {
       this.focusInitial()
     }
     this.emit('open')
+    // 全栈层级重算：新入栈成员按栈深取档，其余成员校准（幂等）
+    syncModalStackZ()
     this.applyClickOrigin()
     this.emitOnAnimEnd(
       () => {
@@ -1071,6 +1099,9 @@ export class OASModal extends OASElement {
    */
   private finishClose(): void {
     this.isOpen = false
+    // 关闭即出栈：Esc 逐层关与焦点陷阱立即让位下层 modal（动画结束后不再重复出栈）
+    removeModalStack(this)
+    syncModalStackZ()
     // 焦点归属守卫（drawer 同款）：焦点已在别处生效（上层浮层的陷阱/用户点击）且不在
     // 本层内 → 尊重现状不归还（此时本层是被编程关闭的下层，归还反而把焦点从上层抢出）；
     // 焦点在本层内或 body（本层刚隐藏失焦）→ 归还到打开前位置——关上层时 previousFocus
@@ -1213,17 +1244,57 @@ export class OASModal extends OASElement {
 
   /**
    * z-index 计算：显式 z-index 属性覆盖默认 modal 档位（--oas-z-modal）；
-   * 两种取值都叠加在 config-provider 的 --oas-z-index-base 起始值之上（层序共存），
-   * dialog 恒比 mask 高 1。缺省/非法值回落档位 token（与 CSS 规则同值，镜像内联便于动态切换无残留）。
+   * 两种取值都叠加在 config-provider 的 --oas-z-index-base 起始值之上（层序共存）。
+   * 显式 z-index 保持既有行为逐字节不变（calc(base) / calc(base+1)，不叠加栈深偏移——
+   * 使用方自管层级语义）；缺省档位按打开序栈深递增：level=0 保持 calc(base)/calc(base+1)，
+   * level>0 mask/dialog 各占一档（level*2 / level*2+1，多 modal 同开不撞车）。
+   * 真实浏览器运行时协调：栈顶可见 modal 检测既有活跃浮层（portal 宿主 / 其它浮层层）
+   * 最大计算层级 ≥ 自身名义档位时整体抬到 maxZ+1（后开 modal 恒盖住先开浮层遗留的
+   * 下拉宿主）；happy-dom 解析不出 calc() 数值（NaN）→ 自动回落上方确定性公式，单测稳定。
+   * 仅栈顶可见成员参与抬升——非栈顶成员若也按 maxZ 抬升，全栈重算时会互相越位破坏 LIFO。
    */
   applyZ(): void {
     const explicit = this.getAttr('z-index')
+    const explicitNum = explicit !== '' && Number.isFinite(Number(explicit)) ? Number(explicit) : null
     const base =
-      explicit !== '' && Number.isFinite(Number(explicit))
-        ? `var(--oas-z-index-base, 0) + ${Number(explicit)}`
+      explicitNum !== null
+        ? `var(--oas-z-index-base, 0) + ${explicitNum}`
         : `var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050)`
-    if (this.mask) this.mask.style.zIndex = `calc(${base})`
-    if (this.dialog) this.dialog.style.zIndex = `calc(${base} + 1)`
+    const level = Math.max(0, modalStack.indexOf(this))
+    if (this.hasAttr('visible') && modalStack.length > 0 && modalStack[modalStack.length - 1] === this) {
+      const nominal = this.nominalTierZ(explicitNum, level)
+      const maxZ = Number.isFinite(nominal) ? getActiveOverlayMaxZ(this) : NaN
+      if (Number.isFinite(maxZ) && maxZ >= nominal) {
+        if (this.mask) this.mask.style.zIndex = String(maxZ + 1)
+        if (this.dialog) this.dialog.style.zIndex = String(maxZ + 2)
+        return
+      }
+    }
+    if (this.mask) {
+      this.mask.style.zIndex = !explicitNum && level > 0 ? `calc(${base} + ${level * 2})` : `calc(${base})`
+    }
+    if (this.dialog) {
+      this.dialog.style.zIndex = !explicitNum && level > 0 ? `calc(${base} + ${level * 2 + 1})` : `calc(${base} + 1)`
+    }
+  }
+
+  /**
+   * 名义档位数值（--oas-z-index-base + 档位/显式值 + 栈深偏移）：真实浏览器按 computed
+   * 自定义属性解析，缺省 token 镜像 CSS var() 回退值（主题只定义 --oas-z-modal，
+   * --oas-z-index-base 是 config-provider 可选覆盖、CSS 回退 0）；happy-dom 无主题注入时
+   * 层坐标解析不出数值由 maxZ=NaN 兜底跳过协调。显式 z-index 不叠加栈深偏移（与写入值
+   * 的既有行为一致）。
+   */
+  private nominalTierZ(explicitNum: number | null, level: number): number {
+    if (typeof getComputedStyle !== 'function' || !this.mask) return NaN
+    const cs = getComputedStyle(this.mask)
+    const parseOr = (raw: string, fallback: number): number => {
+      const n = Number.parseInt(raw, 10)
+      return Number.isFinite(n) ? n : fallback
+    }
+    const baseNum = parseOr(cs.getPropertyValue('--oas-z-index-base'), 0)
+    const tierNum = explicitNum ?? parseOr(cs.getPropertyValue('--oas-z-modal'), 1050)
+    return explicitNum !== null ? baseNum + tierNum : baseNum + tierNum + level * 2
   }
 
   /** 生效全屏态：显式 fullscreen 属性 ∪ 断点自动全屏 ∪ maximizable 最大化态
