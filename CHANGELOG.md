@@ -2,6 +2,7 @@
 
 ## [未发布]
 
+- **feat(ui)：tabs manager 右键菜单默认 portal（`portal="on"` 缺省，`off` 回退原位）**：标签右键/触屏长按批量关闭菜单打开时移入 body 级宿主（先搬移后视口夹取定位与首项聚焦），关闭还原原位常驻复用；开态动态切档即时生效，外点/触屏抬手免疫/方向键导航在 portal 态保持；more 下拉为 absolute 锚定天然免疫捕获祖先，无需接线
 - **feat(ui)：sidebar 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：移动端抽屉（遮罩 + 面板层容器，含 header/body/footer 插槽桥接与子元素通道按载体解析）与折叠态子菜单 flyout 打开时移入 body 级宿主，规避 transform/filter/contain 捕获祖先的 fixed 包含块改写；关闭/断开/SSR 拒挂完整还原模板结构；浮动角标钮属常驻控件不搬移；外点/滚动/Esc/方向键/Tab 陷阱扩宿主与深层焦点下钻，键盘打开 flyout 焦点入首项、Esc 回父项，`expand-on-hover` 在 flyout 驻留期间保持展开
 - **fix(ui)：overlay-portal 动态主题切换变量刷新**：新增共享主题监听（`documentElement`/`body` 主题属性观察 + `prefers-color-scheme` 兜底，首个会话挂载启动、末会话销毁断开），修复面板打开期间切换明暗主题时宿主转发变量停留旧主题的问题
 - **fix(ui)：table `row-auto-height` 测量收敛死锁修复**：收缩探测原挂在测量事件上（事件驱动而非轮询），放行行真高恰等于缓存值时测量无变化不触发重渲染、探测断链，实测行高停滞在首几行、滚动总高不收敛；改为链式 rAF 自驱放行未测行 + 渲染代次挡板（同代次不重复放行防「真高等于预估高」空转、整帧重建换代次防钳回漏测，全部测完自然终止）+ 首帧补观测 + 跨世代待测状态清理
