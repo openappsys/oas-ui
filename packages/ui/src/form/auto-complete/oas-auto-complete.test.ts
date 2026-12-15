@@ -898,6 +898,27 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
     mo.disconnect()
   })
 
+  it('同拍回绕清空 + options 清空：在途写回微任务被作废，恢复选项后正常播报', async () => {
+    // 复核 I-4：单选项回绕同项 → 同文案重写先清空 + 写回微任务在途；同拍 options=[] 时
+    // syncOpenAnnouncement 见「live 已空 + next 空」早退未作废微任务 → 幽灵写回旧文案，
+    // 恢复选项后同文案早退静默。契约：清空选项后 live 保持空，恢复选项后播报恢复。
+    const single = JSON.stringify([{ label: '苹果', value: 'apple' }])
+    const el = mount({ virtual: '', options: single })
+    type(el, '')
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报唯一选项').toBe('苹果，1 之 1')
+    // 单选项 ArrowDown 回绕同项：同文案重写 → live 清空 + 写回微任务在途
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '前置：同文案重写先清空（写回在途）').toBe('')
+    // 同拍清空选项：syncOpenAnnouncement 不得因「live 已空」早退——必须作废在途写回
+    el.setAttribute('options', '[]')
+    await Promise.resolve()
+    expect(live.textContent, '选项清空后 live 保持空（在途写回已作废，不再幽灵回写）').toBe('')
+    // 恢复选项后正常播报（后续不静默）
+    el.setAttribute('options', single)
+    expect(live.textContent, '恢复选项后播报恢复').toBe('苹果，1 之 1')
+  })
+
   it('portal=on：连续命名 slot + 尾部未桥接节点——开关闭合后宿主 light 子节点逐字节复原', () => {
     // 端到端（overlay-portal 正序还原 + portal 会话拆建）：header/footer 连续桥接节点后面
     // 跟一个未桥接的 hidden input（:scope > [slot] 不命中），收起还原不得乱序。

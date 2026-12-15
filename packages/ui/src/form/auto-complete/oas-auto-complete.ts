@@ -382,6 +382,11 @@ export class OASAutoComplete extends OASFormElement {
   /** 播报代次：写入/清空/收起递增——同文案重写的写回微任务校验代次未变且开态才写回，
    * 防旧文案在「更新播报之后 / 面板收起之后」写回（幽灵播报，对齐 tree-select 同名守卫） */
   private announceSeq = 0
+  /** 同文案「清空-写回」在途的目标文案（null = 无在途写回）：syncOpenAnnouncement 早退
+   *  判据的参与项——在途写回未被作废时不能只按 live.textContent === next 早退，否则
+   *  「同拍回绕清空 + 选项同步清空」会让微任务幽灵写回旧文案、恢复选项后同文案静默
+   *  （复核 I-4）。微任务执行、被新写入取代、代次作废、播报清空时复位 */
+  private pendingAnnounceText: string | null = null
   private openState = false
   /** IME 组合态：composition 期间不触发过滤与键盘选中（中文输入刚需） */
   private composing = false
@@ -755,13 +760,23 @@ export class OASAutoComplete extends OASFormElement {
   private syncOpenAnnouncement(): void {
     if (!this.openState) return
     const live = this.ensureAnnouncer()
-    if (!this.virtualListActive() && !this.portalSession && live.textContent === '') return
+    // 通道失活早退须「无在途写回」：同文案清空的写回微任务在途时（列表恰好同步清空、
+    // vlist 隐藏失活）早退会让微任务幽灵写回旧文案（复核 I-4）
+    if (
+      !this.virtualListActive() &&
+      !this.portalSession &&
+      live.textContent === '' &&
+      this.pendingAnnounceText === null
+    )
+      return
     const list = this.filtered()
     const option = list[this.activeIndex]
     const next = option
       ? this.t('option.announce', { label: option.label, index: this.activeIndex + 1, total: list.length })
       : ''
-    if (live.textContent === next) return
+    // 在途写回未作废（pendingAnnounceText 非空）时不得早退：live 此刻是「清空待写回」态，
+    // 早退会让微任务幽灵写回旧文案、恢复后同文案早退静默（复核 I-4）
+    if (this.pendingAnnounceText === null && live.textContent === next) return
     this.writeAnnouncement(next)
   }
 
@@ -771,19 +786,41 @@ export class OASAutoComplete extends OASFormElement {
    * 写回微任务带代次守卫：期间发生更新播报或面板收起（代次递增）即作废，
    * 防旧文案在「更新文案之后 / 面板收起之后」写回（旧微任务覆盖新文案 / 幽灵播报，
    * 对齐 tree-select/select 同名守卫）。
+   * 在途窗口以 pendingAnnounceText 标记目标文案：syncOpenAnnouncement 据此识别
+   * 「live 已清空但写回未落定」，不得按同文案早退（复核 I-4）。
    */
   private writeAnnouncement(text: string): void {
     const live = this.ensureAnnouncer()
     const seq = ++this.announceSeq
+    if (text === '') {
+      // 清空播报（列表清空/活动项越界）：直接落地并作废在途写回——空文本无需
+      // 「同文案重触发」语义，任何在途写回都是幽灵播报
+      this.pendingAnnounceText = null
+      live.textContent = ''
+      return
+    }
     if (live.textContent === text) {
       live.textContent = ''
+      this.pendingAnnounceText = text
       queueMicrotask(() => {
         if (seq !== this.announceSeq || !this.openState) return
+        this.pendingAnnounceText = null
         live.textContent = text
       })
       return
     }
+    this.pendingAnnounceText = null
     live.textContent = text
+  }
+
+  /**
+   * 清空播报并作废在途写回微任务（播报周期终结点统一走这里：面板收起等）。
+   * 只清文本不递增代次的话，在途的同文案写回微任务会在清空后幽灵写回（复核 I-4）。
+   */
+  private clearAnnouncement(): void {
+    this.announceSeq++
+    this.pendingAnnounceText = null
+    if (this.announcerEl) this.announcerEl.textContent = ''
   }
 
   /** 常驻播报器：bind 时先就位（连接后写入才播报），水合快照缺此节点时补建 */
@@ -930,10 +967,9 @@ export class OASAutoComplete extends OASFormElement {
       // syncOpenAnnouncement 被同文案早退拦下（清空重写不触发、MutationObserver 零变更、
       // 读屏对重开静默）。清空后重开首播是真实 DOM 变更；异步建议晚到的补播仍由 finishOpen
       // 的 syncOpenAnnouncement 承担（openState 才刷），不受此清空影响。
-      // 清空同时递增代次：作废在途的同文案写回微任务——面板已收起，任何写回都是幽灵播报
-      this.announceSeq++
-      const live = this.shadow.querySelector<HTMLElement>('.a11y-live')
-      if (live) live.textContent = ''
+      // clearAnnouncement 同时递增代次：作废在途的同文案写回微任务——面板已收起，任何写回
+      // 都是幽灵播报
+      this.clearAnnouncement()
       return
     }
     this.syncPanelSlots()

@@ -523,3 +523,54 @@ test('auto-complete portal=on：连续命名 slot + 尾部隐藏 input 开关闭
   )
   expect(after, '宿主 light 子节点顺序逐字节复原').toEqual(before)
 })
+
+test('popover hide-empty + append-to=body + 纯命名 slot 内容：受控展开不挂死、面板正常显示、关闭无孤儿（判空不随桥接翻转）', async ({
+  page,
+}) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction((t) => customElements.get(t) != null, 'oas-popover', { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popover')
+    el.id = 'e2e-pop-hide-empty-portal'
+    el.setAttribute('hide-empty', '')
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button>'
+    const c = document.createElement('div')
+    c.setAttribute('slot', 'content')
+    c.textContent = '面板内容'
+    el.appendChild(c)
+    el.style.cssText = 'position:fixed;top:150px;left:340px;width:280px;z-index:2147483647;'
+    document.body.appendChild(el)
+  })
+  await page.waitForSelector('#e2e-pop-hide-empty-portal', { state: 'attached', timeout: 15000 })
+  // 受控强开：判空随桥接翻转的乒乓挂死则本调用永不返回（真实浏览器 slotchange 驱动重入）
+  await page.evaluate((i) => document.querySelector(`#${i}`)!.setAttribute('open', ''), 'e2e-pop-hide-empty-portal')
+  const opened = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    let host: HTMLElement | null = null
+    for (const h of document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')) {
+      if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el) host = h
+    }
+    const panel = el.shadowRoot?.querySelector('[part="panel"]') ?? host?.shadowRoot?.querySelector('[part="panel"]')
+    return {
+      open: el.hasAttribute('open'),
+      ariaHidden: panel?.getAttribute('aria-hidden') ?? null,
+      bridged: host?.querySelector('[slot="content"]') != null,
+    }
+  }, 'e2e-pop-hide-empty-portal')
+  expect(opened.open, '展开生效').toBe(true)
+  expect(opened.ariaHidden, 'hide-empty 有内容：面板正常显示').toBe('false')
+  expect(opened.bridged, '命名 slot 已桥接进 portal 宿主').toBe(true)
+  await page.evaluate((i) => document.querySelector(`#${i}`)!.removeAttribute('open'), 'e2e-pop-hide-empty-portal')
+  await page.waitForFunction(
+    (i) => {
+      const el = document.querySelector(`#${i}`)!
+      for (const h of document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')) {
+        if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el) return false
+      }
+      return el.querySelector('[slot="content"]') != null
+    },
+    'e2e-pop-hide-empty-portal',
+    { timeout: 5000 },
+  )
+})

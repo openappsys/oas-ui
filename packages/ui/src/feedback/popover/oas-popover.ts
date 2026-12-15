@@ -626,6 +626,10 @@ export class OASPopover extends OASElement {
   private internalOpenWrite = false
   /** 本次 update 的 open 迁移来自宿主直接属性写入：吸收状态、不回派 oas-open-change */
   private openFromHost = false
+  /** open 迁移序号（单调递增）：update() 检测到 open 迁移即递增（吸收/派发都算处理）。
+   *  外层在自身迁移点捕获序号，收尾仅当序号未变（期间无嵌套 update 处理过迁移）才补发
+   *  oas-open-change——重入往返回到外层 open 值时嵌套已各自派发，外层尾包不重复（复核 I-3） */
+  private openTransitionSeq = 0
   /** 内容是否已写入过（fresh 冻结语义：关闭状态非 fresh 时不重写内容，首次连接需写以覆盖 SSR 初始值） */
   private contentWritten = false
   /** title 吸收缓存：宿主原生 title 被移除后的标题真值（null=无标题）。
@@ -642,10 +646,36 @@ export class OASPopover extends OASElement {
     return this.hasTitleSlotContent(slot)
   }
 
-  /** P15 hide-empty 判空：无标题/正文/任一命名 slot 内容即空面板（closable 关闭按钮不算内容） */
+  /** P15 hide-empty 判空：无标题/正文/任一命名 slot 内容即空面板（closable 关闭按钮不算内容）。
+   *  命名 slot 判空按「面板 slot 的实际分配」（assignedNodes）口径——append-to 挂载把节点
+   *  物理搬进 portal 宿主，且 slotchange 在桥接瞬间同步重入（此时 portalSession 句柄尚未
+   *  赋值），按物理位置查宿主/组件 light DOM 都会在搬出/搬回瞬间翻转判空结果，驱动
+   *  syncPortal 重放拆/挂乒乓死循环（复核 I-1）；assignedNodes 不随物理位置变化，判空
+   *  全程恒定。slot 缺失（异常快照无面板结构）回落物理位置查询，不留静默盲区 */
   private isEmptyPopup(): boolean {
     if ((this.titleCache ?? '') !== '') return false
     if (this.getAttr('content', '') !== '') return false
+    if (this.panel) {
+      for (const name of SLOT_NAMES) {
+        const slot = this.panel.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)
+        if (slot) {
+          const assigned = slot.assignedNodes()
+          for (const n of assigned) {
+            if ((n.textContent ?? '').trim() !== '') return false
+            if (n.nodeType === Node.ELEMENT_NODE && (n as Element).childElementCount > 0) return false
+          }
+          continue
+        }
+        for (const n of this.querySelectorAll<HTMLElement>(`[slot="${name}"]`)) {
+          if ((n.textContent ?? '').trim() !== '' || n.childElementCount > 0) return false
+        }
+        const host = this.portalSession?.host
+        for (const n of host?.querySelectorAll<HTMLElement>(`[slot="${name}"]`) ?? []) {
+          if ((n.textContent ?? '').trim() !== '' || n.childElementCount > 0) return false
+        }
+      }
+      return true
+    }
     for (const n of this.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
       if ((n.textContent ?? '').trim() !== '' || n.childElementCount > 0) return false
     }
@@ -707,7 +737,8 @@ export class OASPopover extends OASElement {
    * syncPortal 重入守卫：mountOverlayPortal 内 bridgeSlots 同步搬移命名 slot 节点会触发
    * slotchange → update → syncPortal 重入，此刻 portalSession 尚未赋值仍为 null——重入
    * 二次挂载会覆盖会话句柄，首个会话泄漏（关闭后 body 残留孤儿 portal 宿主）。挂载/拆除
-   * 全程置位，重入直接跳过（外层完成后状态已就位）。
+   * 全程置位，重入只标脏（pendingPortalSync），由外层循环重放（含 8 轮上限兜底，见
+   * syncPortal——复核 I-1/M-1）。
    */
   private syncingPortal = false
   /** 指针坐标（右键光标 / 触屏长按触点）锚点矩形——contextmenu 能力包注入后由 openAtPoint
@@ -1753,14 +1784,20 @@ export class OASPopover extends OASElement {
     this.syncingPortal = true
     try {
       let pass = open
-      for (;;) {
+      // 重放硬上限（8 轮）：重入标脏后按最新属性重算目标态重放，正常 2~3 轮收敛；判空/
+      // 目标态异常振荡（如 hide-empty 口径随桥接翻转）时超限强制拆会话收敛并告警一次，
+      // 杜绝任何未知同步死循环（Chromium 挂死 / happy-dom OOM——复核 I-1 兜底）
+      for (let round = 0; round < 8; round++) {
         this.pendingPortalSync = false
         this.syncPortalInner(pass)
-        if (!this.pendingPortalSync) break
+        if (!this.pendingPortalSync) return
         // 有重入发生：按当前最新属性重算目标态再跑一轮（挂载/拆除的副作用可能再次触发
         // 重入，循环直至稳定；每轮都按最新态幂等同步，与 update 的 showPanel 口径一致）
         pass = this.hasAttr('open') && !(this.hasAttr('hide-empty') && this.isEmptyPopup())
       }
+      this.pendingPortalSync = false
+      this.destroyPortal()
+      devWarn('popover portal 同步重放超限（目标态持续振荡），已强制拆除 portal 会话收敛')
     } finally {
       this.syncingPortal = false
     }
@@ -2174,8 +2211,12 @@ export class OASPopover extends OASElement {
     // 箭头显隐：arrow 布尔属性默认 true（显示），arrow="false" 隐藏；元素与 ::part(arrow) 保留
     const arrowEl = this.panel.querySelector<HTMLElement>('[data-popper-arrow]')
     if (arrowEl) arrowEl.hidden = !this.showArrow()
-    // open 状态迁移 → oas-open-change（内部触发派发；宿主直接写属性静默吸收，同 tooltip）
-    const openChanged = this.prevOpen !== null && this.prevOpen !== open && !this.openFromHost
+    // open 状态迁移 → oas-open-change（内部触发派发；宿主直接写属性静默吸收，同 tooltip）。
+    // 迁移序号在捕获点递增：期间任何嵌套 update 处理过迁移都会推进序号，收尾比对即知
+    // 本轮迁移是否已被嵌套吸收/派发（复核 I-3）
+    const transition = this.prevOpen !== null && this.prevOpen !== open
+    const seqAtTransition = transition ? ++this.openTransitionSeq : this.openTransitionSeq
+    const openChanged = transition && !this.openFromHost
     this.openFromHost = false
     this.prevOpen = open
     if (open) {
@@ -2193,25 +2234,31 @@ export class OASPopover extends OASElement {
       this.panel.setAttribute('aria-hidden', String(!showPanel))
       this.syncWidth()
       this.syncPortal(showPanel)
-      this.syncModal(showPanel)
-      // 打开瞬间的焦点策略（modal 必聚焦 > initial-focus > focus-on-open）——在面板
-      // aria-hidden=false（display 解除）之后执行：真实浏览器对 display:none 元素的
-      // focus() 静默失败（面板 fallback 聚焦路径曾收不进焦点，e2e 实测）
-      if (!this.wasOpen) {
-        this.applyInitialFocus()
+      // 重入关闭防御（复核 I-2）：syncPortal 挂载期间的嵌套 update 可能已把 open 关掉
+      // （宿主重入 removeAttribute('open')）——此刻若仍按捕获时 open=true 继续跑开分支
+      // 副作用，applyInitialFocus 会把焦点偷进已关闭面板。重读 open，失配即跳过剩余
+      // 副作用，直接落到末尾终态校准（按最终 open 配平层栈/外点/模态/滚动跟随）。
+      if (this.hasAttr('open') === open) {
+        this.syncModal(showPanel)
+        // 打开瞬间的焦点策略（modal 必聚焦 > initial-focus > focus-on-open）——在面板
+        // aria-hidden=false（display 解除）之后执行：真实浏览器对 display:none 元素的
+        // focus() 静默失败（面板 fallback 聚焦路径曾收不进焦点，e2e 实测）
+        if (!this.wasOpen) {
+          this.applyInitialFocus()
+        }
+        // 指针坐标锚点（右键光标 / 触屏长按触点，由 contextmenu 能力经 openAtPoint 写入）：
+        // 打开期间一律按该矩形定位（cursorRect 生命周期 = 写入 → 打开期间持续生效 → 关闭清除。
+        // 不能只看「打开瞬间」：title 吸收的 removeAttribute 会触发嵌套 update（完整跑完并置
+        // wasOpen=true），外层余下分支会以锚点定位覆盖指针点）；滚动/尺寸重定位走 onScroll
+        // 的锚点路径（指针点无滚动语义）
+        if (this.cursorRect) {
+          this.position(this.cursorRect)
+        } else {
+          this.position()
+        }
+        this.syncScrollFollow(showPanel)
+        this.syncAutoClose(showPanel)
       }
-      // 指针坐标锚点（右键光标 / 触屏长按触点，由 contextmenu 能力经 openAtPoint 写入）：
-      // 打开期间一律按该矩形定位（cursorRect 生命周期 = 写入 → 打开期间持续生效 → 关闭清除。
-      // 不能只看「打开瞬间」：title 吸收的 removeAttribute 会触发嵌套 update（完整跑完并置
-      // wasOpen=true），外层余下分支会以锚点定位覆盖指针点）；滚动/尺寸重定位走 onScroll
-      // 的锚点路径（指针点无滚动语义）
-      if (this.cursorRect) {
-        this.position(this.cursorRect)
-      } else {
-        this.position()
-      }
-      this.syncScrollFollow(showPanel)
-      this.syncAutoClose(showPanel)
     } else {
       this.clearOpenTimer()
       this.clearCloseTimer()
@@ -2262,7 +2309,9 @@ export class OASPopover extends OASElement {
       this.wasOpen = open
       // 全部 DOM 状态提交后再派发：监听器内同步反向写 open 会触发嵌套 update，
       // 外层不得在事件后继续用旧 open 覆盖，避免受控回写时序失配。
-      if (openChanged) this.emit('open-change', { open })
+      // 序号未变（期间无嵌套 update 处理过 open 迁移）才补发——重入往返回到外层
+      // open 值时嵌套已各自派发，外层尾包不重复（复核 I-3）
+      if (openChanged && this.openTransitionSeq === seqAtTransition) this.emit('open-change', { open })
     }
   }
 }

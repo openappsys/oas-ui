@@ -1518,6 +1518,143 @@ describe('OASPopover portal（append-to）', () => {
     expect(el.hasAttribute('open'), 'Esc 正常关闭（曾视觉展开但层栈已拆失效）').toBe(false)
     expect(hosts().length, '关闭后无孤儿宿主').toBe(0)
   })
+
+  it('hide-empty + 纯命名 slot 内容：判空不随桥接翻转（挂载/拆除双向重入不乒乓），展开不挂死、关闭无孤儿', () => {
+    // 复核 I-1：isEmptyPopup 只查宿主 light DOM——桥接把 [slot=content] 搬进 portal 宿主后
+    // 误判空 → showPanel 翻转 → 拆会话搬回 → 又判非空 → 再挂……无限乒乓（真实浏览器由
+    // slotchange 驱动该重入，Chromium 挂死 / happy-dom OOM）。happy-dom 不派发 slotchange，
+    // 按本文件既有钩子约定等价复现「挂载/拆除进行中的嵌套 update」双向重入窗口；重入属性
+    // 写用 size（不触碰判空口径），挂载计数超限即抛错快速失败（不真挂死测试进程）。
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.setAttribute('hide-empty', '')
+    el.innerHTML = '<button>触发</button><div slot="content">面板内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    const hosts = () => document.querySelectorAll('[data-oas-popover-portal]')
+    let mounts = 0
+    const mountHook = (): void => {
+      mounts++
+      if (mounts > 50) throw new Error(`portal 重放未收敛（hide-empty 判空翻转乒乓）：mounts=${mounts}`)
+      beforePortalMount.fn = mountHook
+      el.setAttribute('size', 'small') // 嵌套 update（属性写，无 open 迁移、不影响判空）
+    }
+    const destroyHook = (): void => {
+      beforePortalDestroy.fn = destroyHook
+      el.setAttribute('size', 'medium')
+    }
+    beforePortalMount.fn = mountHook
+    beforePortalDestroy.fn = destroyHook
+    const content = el.querySelector('[slot="content"]')
+    el.setAttribute('open', '')
+    beforePortalMount.fn = null
+    beforePortalDestroy.fn = null
+    expect(el.hasAttribute('open')).toBe(true)
+    expect(mounts, '挂载收敛（判空恒定，不随桥接翻转反复拆挂）').toBe(1)
+    expect(panelAnywhere(el).getAttribute('aria-hidden'), 'hide-empty 有内容：面板正常显示').toBe('false')
+    expect(hosts().length, '单 portal 会话').toBe(1)
+    expect(hosts()[0]!.contains(content), '命名 slot 已桥接进宿主').toBe(true)
+    el.removeAttribute('open')
+    expect(hosts().length, '关闭后无孤儿宿主').toBe(0)
+    expect(el.contains(content), '桥接节点移回宿主').toBe(true)
+  }, 5000)
+
+  it('portal 重放硬上限：持续振荡时强制收敛（不挂死、宿主不残留）', () => {
+    // 复核 I-1 兜底：syncPortal 重放循环加最大轮次——判空/目标态异常振荡时超限强制
+    // destroyPortal 收敛并告警一次，杜绝任何未知同步死循环。振荡源：每次挂载都换新
+    // append-to 目标（重入请求持续在场），无上限即无限拆挂。
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button><div slot="content">内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    const mkTarget = (n: number): void => {
+      const t = document.createElement('div')
+      t.id = `portal-osc-target-${n}`
+      document.body.appendChild(t)
+    }
+    let n = 0
+    const oscillate = (): void => {
+      n++
+      if (n > 9) throw new Error(`portal 重放未收敛（append-to 振荡未触发硬上限）：mounts=${n}`)
+      mkTarget(n)
+      beforePortalMount.fn = oscillate
+      el.setAttribute('append-to', `#portal-osc-target-${n}`)
+    }
+    beforePortalMount.fn = oscillate
+    el.setAttribute('open', '')
+    beforePortalMount.fn = null
+    expect(el.hasAttribute('open')).toBe(true)
+    expect(n, '重放轮次被硬上限截停（8 轮，每轮恰好一次挂载）').toBe(8)
+    expect(
+      document.querySelectorAll('[data-oas-popover-portal]').length,
+      '超限强制收敛：宿主全部回收（不再拆挂振荡）',
+    ).toBe(0)
+    // 收敛后元素仍可用：正常关闭、无孤儿
+    el.removeAttribute('open')
+    expect(document.querySelectorAll('[data-oas-popover-portal]').length).toBe(0)
+  }, 5000)
+
+  it('挂载中重入关闭：不按过期 open 执行 applyInitialFocus 偷焦点（focus-on-open）', () => {
+    // 复核 I-2：syncPortal 返回后外层仍按捕获时 open=true 跑开分支副作用——嵌套 update
+    // 已把 open 关掉时 applyInitialFocus 仍执行，焦点被偷进已关闭面板
+    const el = mount({ 'append-to': 'body', 'focus-on-open': '' })
+    const btn = el.querySelector('button')!
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    content.textContent = '面板内容'
+    el.appendChild(content)
+    beforePortalMount.fn = () => el.removeAttribute('open')
+    btn.focus()
+    el.setAttribute('open', '')
+    expect(el.hasAttribute('open'), '重入的关闭请求生效').toBe(false)
+    expect(document.activeElement, '焦点留在触发器（不进已关闭面板）').toBe(btn)
+    expect(el.shadowRoot!.activeElement, '组件 shadow 内无焦点残留').toBeNull()
+  })
+
+  it('内部开 → 挂载中关 → 再开：oas-open-change 恰为 [false, true]（无重复尾包）', () => {
+    // 复核 I-3：外层 open 迁移捕获的 openChanged 在重入往返回到同一 open 值时仍补发——
+    // 嵌套 update 已各自派发过，外层尾包重复。前置先内部开/关各一次，让外层的这次「开」
+    // 是真实迁移（prevOpen=false → true，openChanged=true），事件监听从交互窗口前挂起。
+    const el = mount({ 'append-to': 'body' })
+    const btn = el.querySelector('button')!
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    content.textContent = '面板内容'
+    el.appendChild(content)
+    btn.click() // 首次内部开：首帧不派发（prevOpen null 口径），仅推进 prevOpen
+    el.closeWith('前置关') // 内部关：此时无监听，不采集；prevOpen=false
+    const events: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => events.push((e as CustomEvent<{ open: boolean }>).detail.open))
+    beforePortalMount.fn = () => {
+      el.closeWith('挂载中关')
+      btn.click()
+    }
+    btn.click()
+    expect(events, '嵌套关/开各派发一次，外层尾包不重复').toEqual([false, true])
+    expect(el.hasAttribute('open'), '终态：再开生效').toBe(true)
+  })
+
+  it('内部关 → 拆除中重开 → 再关：oas-open-change 恰为 [true, false]（无重复尾包）', () => {
+    // 对称形态：外层是真实关迁移（prevOpen=true → false），拆除中嵌套重开再关各派发一次，
+    // 外层收尾回到同一 open 值时不得重复补发
+    const el = mount({ 'append-to': 'body' })
+    const btn = el.querySelector('button')!
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    content.textContent = '面板内容'
+    el.appendChild(content)
+    el.setAttribute('open', '') // 宿主写开（吸收口径，无事件）：prevOpen=true
+    const events: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => events.push((e as CustomEvent<{ open: boolean }>).detail.open))
+    beforePortalDestroy.fn = () => {
+      btn.click()
+      el.closeWith('拆除中再关')
+    }
+    el.closeWith('内部关')
+    expect(events, '嵌套开/关各派发一次，外层尾包不重复').toEqual([true, false])
+    expect(el.hasAttribute('open'), '终态：关闭生效').toBe(false)
+  })
 })
 
 describe('OASPopover 碰撞细调（collision-padding / fallback-placements / hide-when-detached）', () => {

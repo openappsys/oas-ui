@@ -483,6 +483,11 @@ export class OASCombobox extends OASFormElement {
   /** 播报代次：写入/清空/收起递增——同文案重写的写回微任务校验代次未变且开态才写回，
    * 防旧文案在「更新播报之后 / 面板收起之后」写回（幽灵播报，对齐 tree-select 同名守卫） */
   private announceSeq = 0
+  /** 同文案「清空-写回」在途的目标文案（null = 无在途写回）：syncOpenAnnouncement 早退
+   *  判据的参与项——在途写回未被作废时不能只按 live.textContent === next 早退，否则
+   *  「同拍回绕清空 + 选项同步清空」会让微任务幽灵写回旧文案、恢复选项后同文案静默
+   *  （复核 I-4）。微任务执行、被新写入取代、代次作废、播报清空时复位 */
+  private pendingAnnounceText: string | null = null
   /** 本次 update 的 open 变化是否来自宿主直接写属性（宿主已知状态，不回派事件） */
   private openFromHost = false
   /** 组件内部正在写宿主 open 属性（attributeChangedCallback 据此不视作宿主写入） */
@@ -543,7 +548,8 @@ export class OASCombobox extends OASFormElement {
     this.revert()
   }
 
-  private activeIndex = 0 /** 用户正在输入的过滤词（未选中前不覆盖受控 value，失焦/Esc 回退为选中项 label） */
+  private activeIndex = 0
+  /** 用户正在输入的过滤词（未选中前不覆盖受控 value，失焦/Esc 回退为选中项 label） */
   private query = ''
   /** IME 组合中（compositionstart → compositionend）：键盘整段交还输入法（与 auto-complete 同口径） */
   private composing = false
@@ -780,8 +786,7 @@ export class OASCombobox extends OASFormElement {
       i.removeAttribute('aria-activedescendant')
       // 播报周期随面板收起结束：作废在途写回微任务 + 同步清空播报器——面板已关，任何写回
       // 都是幽灵播报（openAnnounced 重置保持既有语义：下次展开重新计数）
-      this.announceSeq++
-      if (this.announcerEl) this.announcerEl.textContent = ''
+      this.clearAnnouncement()
       this.openAnnounced = false
     }
 
@@ -1130,13 +1135,23 @@ export class OASCombobox extends OASFormElement {
   private syncOpenAnnouncement(): void {
     if (!this.hasAttr('open')) return
     const live = this.ensureAnnouncer()
-    if (!this.virtualListActive() && !this.portalSession && live.textContent === '') return
+    // 通道失活早退须「无在途写回」：同文案清空的写回微任务在途时（列表恰好同步清空、
+    // vlist 隐藏失活）早退会让微任务幽灵写回旧文案（复核 I-4）
+    if (
+      !this.virtualListActive() &&
+      !this.portalSession &&
+      live.textContent === '' &&
+      this.pendingAnnounceText === null
+    )
+      return
     const list = this.visibleOptions()
     const option = list[this.activeIndex]
     const next = option
       ? this.t('option.announce', { label: option.label, index: this.activeIndex + 1, total: list.length })
       : ''
-    if (live.textContent === next) return
+    // 在途写回未作废（pendingAnnounceText 非空）时不得早退：live 此刻是「清空待写回」态，
+    // 早退会让微任务幽灵写回旧文案、恢复后同文案早退静默（复核 I-4）
+    if (this.pendingAnnounceText === null && live.textContent === next) return
     this.writeAnnouncement(next)
     // 本展开周期已有播报：update 内「展开即播报」分支据此跳过，避免同文案重写
     if (next !== '') this.openAnnounced = true
@@ -1148,19 +1163,41 @@ export class OASCombobox extends OASFormElement {
    * 写回微任务带代次守卫：期间发生更新播报或面板收起（代次递增）即作废，
    * 防旧文案在「更新文案之后 / 面板收起之后」写回（旧微任务覆盖新文案 / 幽灵播报，
    * 对齐 tree-select/select 同名守卫）。
+   * 在途窗口以 pendingAnnounceText 标记目标文案：syncOpenAnnouncement 据此识别
+   * 「live 已清空但写回未落定」，不得按同文案早退（复核 I-4）。
    */
   private writeAnnouncement(text: string): void {
     const live = this.ensureAnnouncer()
     const seq = ++this.announceSeq
+    if (text === '') {
+      // 清空播报（列表清空/活动项越界）：直接落地并作废在途写回——空文本无需
+      // 「同文案重触发」语义，任何在途写回都是幽灵播报
+      this.pendingAnnounceText = null
+      live.textContent = ''
+      return
+    }
     if (live.textContent === text) {
       live.textContent = ''
+      this.pendingAnnounceText = text
       queueMicrotask(() => {
         if (seq !== this.announceSeq || !this.hasAttr('open')) return
+        this.pendingAnnounceText = null
         live.textContent = text
       })
       return
     }
+    this.pendingAnnounceText = null
     live.textContent = text
+  }
+
+  /**
+   * 清空播报并作废在途写回微任务（播报周期终结点统一走这里：面板收起等）。
+   * 只清文本不递增代次的话，在途的同文案写回微任务会在清空后幽灵写回（复核 I-4）。
+   */
+  private clearAnnouncement(): void {
+    this.announceSeq++
+    this.pendingAnnounceText = null
+    if (this.announcerEl) this.announcerEl.textContent = ''
   }
 
   /** 常驻播报器：bind 时先就位（连接后写入才播报），水合快照缺此节点时补建 */

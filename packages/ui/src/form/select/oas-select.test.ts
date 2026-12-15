@@ -3596,6 +3596,27 @@ describe('OASSelect portal 默认行为', () => {
     expect(trigger(el).getAttribute('aria-activedescendant'), 'portal 态不写跨树 IDREF').toBeNull()
   })
 
+  it('同拍回绕清空 + options 清空：在途写回微任务被作废，恢复选项后正常播报', async () => {
+    // 复核 I-4：单选项回绕同项 → 同文案重写先清空 + 写回微任务在途；同拍 options=[] 时
+    // syncOpenAnnouncement 见「live 已空 + next 空」早退未作废微任务 → 幽灵写回旧文案，
+    // 恢复选项后同文案早退静默。契约：清空选项后 live 保持空，恢复选项后播报恢复。
+    const single = JSON.stringify([{ label: '苹果', value: 'apple' }])
+    const el = mount({ portal: 'on', placeholder: '请选择城市', options: single })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报唯一选项').toContain('苹果')
+    // 单选项 ArrowDown 回绕同项：同文案重写 → live 清空 + 写回微任务在途
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '前置：同文案重写先清空（写回在途）').toBe('')
+    // 同拍清空选项：syncOpenAnnouncement 不得因「live 已空」早退——必须作废在途写回
+    el.setAttribute('options', '[]')
+    await Promise.resolve()
+    expect(live.textContent, '选项清空后 live 保持空（在途写回已作废，不再幽灵回写）').toBe('')
+    // 恢复选项后正常播报（后续不静默）
+    el.setAttribute('options', single)
+    expect(live.textContent, '恢复选项后播报恢复').toContain('苹果')
+  })
+
   it('原位态保持 aria-activedescendant 通道（不重复播报）', () => {
     const el = mount({ placeholder: '请选择城市' })
     const triggerBtn = el.shadowRoot!.querySelector('[part="trigger"]')!
