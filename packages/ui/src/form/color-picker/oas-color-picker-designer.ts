@@ -50,6 +50,10 @@ export interface ColorPickerDesignerHost {
   commitColor(rgba: RGBA): void
   /** 重绘宿主核心控件（RGB/hex/clear 等）——designer 内部状态变化后请宿主刷新 */
   refreshControls(): void
+  /** 渐变 stop 拖动会话的面板重定位暂停开关：拖动中 value 写回使 trigger 渐变文本变宽，
+      宿主 center 对齐重定位会让轨道在指针下方平移 → 落点系统性偏差。拖动全程冻结自动
+      重定位（视口 resize/scroll 夹取路径不受影响），结束拖动恢复一次重定位 */
+  suspendPanelReposition(suspended: boolean): void
   /** 宿主翻译（designer 动态 aria/文案用） */
   translateText(key: string, params?: Record<string, string | number>): string
 }
@@ -93,6 +97,9 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
   /** 2D/hue/stop 拖拽临时态 */
   private dragging: 'sv' | 'hue' | 'grad' | null = null
   private dragIndex = -1
+  /** 渐变 stop 拖动抓取偏移：指针相对活动手柄中心的水平距离（按手柄坐标空间计）。
+      按下时记录、拖动中扣除——按手柄内非中心点按下不跳位，手柄中心跟随抓取点平移 */
+  private gradGrabOffsetX = 0
   private rafId: number | null = null
   /** 拖拽 rAF 累积的最新落点动作（pointermove 只更新此闭包，rAF/up 时统一消费） */
   private dragApply: (() => void) | null = null
@@ -119,8 +126,12 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     this.dragApply = null
     this.dragging = null
     this.dragIndex = -1
+    // 断连兜底解除拖动会话的全局监听与面板重定位冻结（拖动中直接拔 DOM 不留孤儿状态）
+    this.gradGrabOffsetX = 0
     document.removeEventListener('pointermove', this.onDragMove)
     document.removeEventListener('pointerup', this.endDrag)
+    document.removeEventListener('pointercancel', this.endDrag)
+    this.hostEl.suspendPanelReposition(false)
   }
 
   private root(): ShadowRoot | null {
@@ -443,13 +454,18 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     const pos = rect.width ? (e.clientX - rect.left) / rect.width : 0
     const clampPos = Math.min(Math.max(pos, 0), 1)
     if (stopEl) {
-      // 拖拽既有 stop：定位到最近手柄
+      // 拖拽既有 stop：定位到最近手柄；记录指针相对手柄当前位置的抓取偏移（拖动中扣除，
+      // 按手柄内非中心点按下不跳位），并冻结面板自动重定位（拖动中 value 写回使 trigger
+      // 渐变文本变宽，center 对齐重定位会让轨道在指针下方平移 → 落点系统性偏差）
       const index = Array.from(root.querySelectorAll('.grad-stop')).indexOf(stopEl as HTMLElement)
       if (index >= 0) {
         this.activeStop = index
         this.dragging = 'grad'
         this.dragIndex = index
-        this.applyGradPos(clampPos)
+        const grabPos = this.gradStops[index]?.pos ?? clampPos
+        this.gradGrabOffsetX = rect.width ? e.clientX - (rect.left + grabPos * rect.width) : 0
+        this.hostEl.suspendPanelReposition(true)
+        this.applyGradPos(rect.width ? clampPos - this.gradGrabOffsetX / rect.width : clampPos)
         this.attachDragListeners()
       }
     } else {
@@ -657,6 +673,8 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
   private attachDragListeners(): void {
     document.addEventListener('pointermove', this.onDragMove)
     document.addEventListener('pointerup', this.endDrag)
+    // pointercancel（触摸被系统接管等）：与 pointerup 同收尾，拖动会话不悬挂
+    document.addEventListener('pointercancel', this.endDrag)
   }
 
   private onDragMove = (e: PointerEvent): void => {
@@ -666,7 +684,8 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
       if (!track) return
       const rect = track.getBoundingClientRect()
       if (!rect.width) return
-      const pos = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1)
+      // 扣除按下时记录的抓取偏移：手柄中心跟随抓取点平移（拖动全程面板冻结，轨道不漂移）
+      const pos = Math.min(Math.max((e.clientX - this.gradGrabOffsetX - rect.left) / rect.width, 0), 1)
       this.scheduleApply(() => this.applyGradPos(pos))
       return
     }
@@ -717,10 +736,14 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     const fn = this.dragApply
     this.dragApply = null
     if (fn) fn()
+    // 渐变 stop 拖动收尾：解除面板重定位冻结（宿主恢复一次重定位对齐最终文本宽度）
+    if (this.dragging === 'grad') this.hostEl.suspendPanelReposition(false)
     this.dragging = null
     this.dragIndex = -1
+    this.gradGrabOffsetX = 0
     document.removeEventListener('pointermove', this.onDragMove)
     document.removeEventListener('pointerup', this.endDrag)
+    document.removeEventListener('pointercancel', this.endDrag)
   }
 
   private commitFromSv(s: number, v: number): void {

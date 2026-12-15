@@ -637,6 +637,11 @@ export class OASColorPicker extends OASElement {
   private loadedRecentKey = ''
   /** portal 会话（open 态把面板搬入 body 级宿主，规避 transform/contain 祖先捕获 fixed 包含块） */
   private portalSession: OverlayPortalSession | null = null
+  /** 渐变 stop 拖动会话标记（designer 经 suspendPanelReposition 置位）：拖动中 value 持续写回
+      使 trigger 渐变文本变宽，center 对齐自动重定位会让轨道在指针下方平移 → 落点系统性偏差。
+      拖动期间冻结 update 管线的自动重定位（resize/scroll 视口夹取路径不受此标记影响），
+      结束拖动恢复一次重定位 */
+  private panelRepositionSuspended = false
 
   /**
    * 视口 resize / 祖先滚动重定位（类字段引用：addEventListener 规范去重 + onReconnect 幂等重挂）。
@@ -652,8 +657,9 @@ export class OASColorPicker extends OASElement {
       重连 update 的开合状态机走增量路径不再经过 syncPanelOpen，不在此重挂则外点关闭永久失效
       （addOutsideDismiss 按 handler+root 幂等，与 update 路径重复挂接无副作用） */
   protected override onReconnect(): void {
-    window.addEventListener('resize', this.repositionOnViewportChange)
-    window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    // 基类每次断连执行并清空 cleanupFns：重连必须重新注册全局监听的摘除清理，
+    // 否则第二次断开时 resize/scroll 与外点关闭监听永久滞留（闭包强引用组件泄漏）
+    this.registerLifecycleCleanups()
     if (!this.isInline() && !this.isLocked() && this.hasAttr('open')) {
       addOutsideDismiss(this.handleOutsideClick)
     }
@@ -759,11 +765,22 @@ export class OASColorPicker extends OASElement {
     )
   }
 
-  /** 面板内元素是否持有焦点：原位比 document.activeElement；portal 态下钻宿主 shadow 的
-      activeElement（document 层 retarget 为宿主元素，不比宿主内焦点会误判未聚焦） */
+  /** 面板内元素是否持有焦点：原位比组件 shadow 与 document 的 activeElement（shadow 内聚焦时
+      document 层 retarget 为宿主链顶层元素，只比 document 层会误判未聚焦而回写覆盖输入中内容）；
+      portal 态下钻宿主 shadow 的 activeElement——嵌套其它组件 shadow 内 portalSession 为 null 时
+      组件 shadow 判定同样命中（此时 document 层 retarget 到外层宿主，两层都不等于输入框） */
   private hexFocused(el: HTMLElement): boolean {
     if (document.activeElement === el) return true
-    return this.portalSession?.host.shadowRoot?.activeElement === el
+    if (!this.portalSession) {
+      try {
+        return this.shadow.activeElement === el
+      } catch {
+        // 焦点落在其它组件 shadow 树内时的环境实现差异（部分实现越树遍历抛错，
+        // 标准行为返回 null）：按未聚焦处理，回写覆盖路径与真实浏览器一致
+        return false
+      }
+    }
+    return this.portalSession.host.shadowRoot?.activeElement === el
   }
 
   /** designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow） */
@@ -871,6 +888,21 @@ export class OASColorPicker extends OASElement {
 `
   }
 
+  /**
+   * 连接期全局监听清理注册（外点关闭摘除 + resize/scroll 重定位摘除）。
+   *
+   * 基类 disconnectedCallback 执行并清空 cleanupFns；重连（onReconnect）必须重新注册，
+   * 否则第二次断开时 document 外点与 window resize/scroll 监听永久滞留（闭包强引用组件
+   * 泄漏）。bind()（首连一次）与 onReconnect()（重连）同一连接周期只进其一，天然不叠注册。
+   */
+  private registerLifecycleCleanups(): void {
+    this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
+  }
+
   /** 缓存节点引用 + 绑定事件（render 与水合共用） */
   private bind(): void {
     this.triggerEl = this.shadow.querySelector('[part="trigger"]')
@@ -908,11 +940,7 @@ export class OASColorPicker extends OASElement {
       if ((e as KeyboardEvent).key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard()
     })
 
-    this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
-    window.addEventListener('resize', this.repositionOnViewportChange)
-    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
-    window.addEventListener('scroll', this.repositionOnViewportChange, true)
-    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
+    this.registerLifecycleCleanups()
   }
 
   protected override render(): void {
@@ -994,8 +1022,8 @@ export class OASColorPicker extends OASElement {
     this.syncControls()
     // 2D 色域 + hue 竖条绘制（designer）
     this.designerCap?.paintSvHue()
-    // 打开态定位（面板内容尺寸落定后）
-    if (!inline && !locked && this.hasAttr('open')) this.positionPanel()
+    // 打开态定位（面板内容尺寸落定后；渐变 stop 拖动会话期间冻结，见 suspendPanelReposition）
+    if (!inline && !locked && this.hasAttr('open') && !this.panelRepositionSuspended) this.positionPanel()
     this.booted = true
   }
 
@@ -1320,6 +1348,20 @@ export class OASColorPicker extends OASElement {
   /** 宿主能力面：designer 活动 stop 变化后重绘核心控件（RGB/hex/clear 等） */
   refreshControls(): void {
     this.syncControls()
+  }
+
+  // 宿主能力面：渐变 stop 拖动会话冻结/恢复面板自动重定位（拖动中 value 写回文本变宽，
+  // center 对齐重定位会让轨道在指针下方平移 → 落点偏差）。恢复时补一次重定位对齐最终
+  // 文本宽度；重复挂起幂等，未挂起的恢复为 no-op（避免 sv/hue 拖动收尾多余重定位抖动）。
+  // designer↔宿主协调通道，非消费方 API（同 isLocked 不入组件 API 表）
+  suspendPanelReposition(suspended: boolean): void {
+    if (suspended) {
+      this.panelRepositionSuspended = true
+      return
+    }
+    if (!this.panelRepositionSuspended) return
+    this.panelRepositionSuspended = false
+    if (!this.isInline() && !this.isLocked() && this.hasAttr('open')) this.positionPanel()
   }
 
   private syncControls(): void {

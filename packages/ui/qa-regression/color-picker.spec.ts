@@ -10,8 +10,8 @@ import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
 // color-picker 浮层缺省 portal（面板搬入 body 级宿主，shadow 内原位查询失效）。本文件是
-// 既有原位行为基线验证（fixed 接口/翻转/夹取与面板挂载位置无关），统一 patch portal=off
-// 维持原位路径（patch 块与 cdn-i18n.spec.ts 同源；portal 专项见 color-picker-portal.spec.ts）
+// 单组件穿透 patch：既有原位行为基线验证（fixed 接口/翻转/夹取与面板挂载位置无关），
+// 统一 patch portal=off 维持原位路径（portal 专项见 color-picker-portal.spec.ts）
 const PORTAL_TAGS = ['oas-color-picker']
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((tags) => {

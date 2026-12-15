@@ -285,4 +285,96 @@ describe('OASColorPicker portal', () => {
     expect(hex.value, '失焦后回写格式化值').toBe('#0b6cff')
     expect(hex.classList.contains('invalid'), '失焦后 invalid 清除').toBe(false)
   })
+
+  it('重连后再次断连：外点关闭与 resize 重定位不再作用于已卸载组件（cleanup 随重连重新注册）', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+
+    // 开态断连（cleanup 摘除全局监听）→ 重连（onReconnect 重挂监听并须重注册 cleanup）
+    el.remove()
+    document.body.appendChild(el)
+    expect(isOpen(el), '重连后开态保持').toBe(true)
+
+    // 监视重定位入口（own property 遮蔽原型方法）：resize 若仍作用于已卸载组件即泄漏
+    let repositions = 0
+    ;(el as unknown as { positionPanel: () => void }).positionPanel = () => {
+      repositions++
+    }
+
+    // 再次断连：基类清空 cleanupFns 后，重连注册的清理必须在本次断连再次执行
+    el.remove()
+    window.dispatchEvent(new Event('resize'))
+    expect(repositions, '二次断连后 window resize 不再触发已卸载组件重定位（监听已随 cleanup 摘除）').toBe(0)
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '二次断连后 document 外点点击不再关闭已卸载组件（监听已随 cleanup 摘除）').toBe(true)
+  })
+
+  it('portal="off" 原位 hex 聚焦守卫：组件 shadow 内聚焦时外部 update 不回写覆盖', () => {
+    const el = mount({ value: '#0b6cff', portal: 'off' })
+    trigger(el).click()
+    const hex = el.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]')!
+    hex.focus()
+    hex.value = 'zz'
+    hex.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(hex.classList.contains('invalid'), '非法输入标红').toBe(true)
+
+    // 原位聚焦：hex 在组件 shadow 内，document.activeElement retarget 为宿主元素，
+    // 须比对组件 shadow 的 activeElement 才能判出聚焦（输入内容与 invalid 必须保留）
+    el.setAttribute('size', 'large')
+    expect(hex.value, '原位聚焦中输入内容不被回写覆盖').toBe('zz')
+    expect(hex.classList.contains('invalid'), '原位聚焦中 invalid 不被清除').toBe(true)
+
+    hex.blur()
+    el.setAttribute('size', 'small')
+    expect(hex.value, '失焦后回写格式化值').toBe('#0b6cff')
+    expect(hex.classList.contains('invalid'), '失焦后 invalid 清除').toBe(false)
+  })
+
+  it('嵌套其它组件 shadow 内（portal 会话为 null）hex 聚焦守卫：外部 update 不回写覆盖', () => {
+    // 嵌套在外层组件 shadow 内时 portal 不搬出（getRootNode 非主文档）→ 面板原位、
+    // portalSession 为 null：焦点判定只能走组件 shadow 的 activeElement
+    const wrap = document.createElement('div')
+    const wroot = wrap.attachShadow({ mode: 'open' })
+    document.body.appendChild(wrap)
+    const el = new OASColorPicker()
+    el.setAttribute('value', '#0b6cff')
+    wroot.appendChild(el)
+    trigger(el).click()
+    expect(sessionOf(el), '嵌套 shadow 内不建 portal 会话').toBeNull()
+    expect(inShadow(el), '面板原位留在嵌套 shadow 内').toBe(true)
+
+    const hex = el.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]')!
+    hex.focus()
+    hex.value = 'zz'
+    hex.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(hex.classList.contains('invalid'), '非法输入标红').toBe(true)
+
+    el.setAttribute('size', 'large')
+    expect(hex.value, '嵌套 shadow 内聚焦中输入不被回写覆盖').toBe('zz')
+    expect(hex.classList.contains('invalid'), '嵌套 shadow 内聚焦中 invalid 保留').toBe(true)
+
+    hex.blur()
+    el.setAttribute('size', 'small')
+    expect(hex.value, '失焦后回写格式化值').toBe('#0b6cff')
+  })
+
+  it('渐变 stop 拖动抓取偏移扣除：按手柄内非中心点按下不跳位，拖动落点按抓取点平移', () => {
+    const el = mount({ mode: 'gradient', value: GRAD_VALUE, portal: 'off' })
+    trigger(el).click()
+    const track = el.shadowRoot!.querySelector<HTMLElement>('.grad-track')!
+    track.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 100, height: 18, right: 100, bottom: 18, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+    const stop0 = el.shadowRoot!.querySelector<HTMLElement>('.grad-stop')!
+
+    // 按手柄内 +5px 处（手柄中心在 0px）：抓取偏移被扣除，按下瞬间不跳位
+    stop0.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 9 }))
+    expect(el.getAttribute('value'), '按下瞬间不跳位（抓取偏移扣除后落点 = 原位置）').toBe(GRAD_VALUE)
+
+    // 指针拖到轨道 60px（60%）松开：扣 5px 抓取偏移 → 手柄中心落 55%
+    document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 60, clientY: 9 }))
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+    expect(el.getAttribute('value'), '拖到 60% 扣 5px 抓取偏移 → 落点 55%').toContain('#0b6cff 55%')
+  })
 })
