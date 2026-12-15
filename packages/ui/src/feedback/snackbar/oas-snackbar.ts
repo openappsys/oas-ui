@@ -242,6 +242,30 @@ export class OASSnackbar extends OASElement {
     else this.resumeFor('hidden')
   }
 
+  /** 页面隐藏暂停监听是否已挂（render 首连 + onReconnect 双入口的幂等守卫） */
+  private visibilityBound = false
+
+  /**
+   * 页面隐藏暂停（P17/S6）：连接期间常驻监听，opened 时才生效。
+   * 摘除走两条路：cleanupFns（首次断连）+ disconnectedCallback 显式收口（其后每次断连
+   * ——基类跑完 cleanupFns 即清空数组而 render 仅首连一次，重连不重挂则暂停静默失效、
+   * 二次起断连无人摘则监听常驻泄漏）；重连经 onReconnect 重挂。
+   * 对齐 popover bindLifecycle 先例（守卫同一连接周期只挂一次，重连重进不叠）。
+   */
+  private bindVisibilityPause(): void {
+    if (this.visibilityBound) return
+    this.visibilityBound = true
+    document.addEventListener('visibilitychange', this.onVisibility)
+    this.onCleanup(() => this.unbindVisibilityPause())
+  }
+
+  /** 摘除页面隐藏暂停监听并复位守卫（幂等：守卫已复位时 no-op） */
+  private unbindVisibilityPause(): void {
+    if (!this.visibilityBound) return
+    this.visibilityBound = false
+    document.removeEventListener('visibilitychange', this.onVisibility)
+  }
+
   // ---------- 模块级栈管理（静态方法：同类实例私有互访） ----------
 
   /**
@@ -391,8 +415,8 @@ export class OASSnackbar extends OASElement {
       this.syncSlotFilled()
       this.syncContent()
     })
-    // 页面隐藏暂停（P17/S6）：连接期间常驻监听，opened 时才生效
-    document.addEventListener('visibilitychange', this.onVisibility)
+    // 页面隐藏暂停（P17/S6）：连接期间常驻监听，opened 时才生效（断连摘除、重连经 onReconnect 重挂）
+    this.bindVisibilityPause()
     // 滑动关闭（P12）
     box.addEventListener('pointerdown', (e) => this.onSwipeStart(e as PointerEvent))
     box.addEventListener('pointermove', (e) => this.onSwipeMove(e as PointerEvent))
@@ -401,7 +425,6 @@ export class OASSnackbar extends OASElement {
 
     this.onCleanup(() => {
       this.clearTimer()
-      document.removeEventListener('visibilitychange', this.onVisibility)
       const dir = this.listedDir
       this.waiting = false
       this.opened = false
@@ -423,6 +446,34 @@ export class OASSnackbar extends OASElement {
   /** 宿主外部触发的受控下屏：仅派发 oas-close，宿主负责移除 open（堆叠超限挤下与 Escape 关闭不经此方法，直接 dismiss） */
   requestDismiss(): void {
     this.dismiss('evict')
+  }
+
+  override disconnectedCallback(): void {
+    // 宿主直接摘除 DOM（v-if / unmount / re-parent）时的登记收口不能依赖基类 cleanupFns：
+    // 基类只在首次 disconnect 跑一次 cleanupFns 随即清空数组，而 render() 仅首连执行一次、
+    // 清理函数无人重注册——重连后再摘挂（KeepAlive / re-parent / 同实例反复显隐）时，
+    // 二次起的 disconnect 零清理：在屏条目幽灵残留 openLists（document 级 Esc 兜底按
+    // openSeq 选中幽灵并消费按键、计时器续走、全局监听常驻），排队条目残留 waitQueues。
+    // 这里每次断连都直接幂等收口（先于 super：置空的登记态让 cleanupFns 里的旧清理变 no-op）。
+    if (this.waiting) {
+      // 排队等待中被摘：出队（对齐 handleCloseIntent 的等待出队；出队不产生空位，无需补位）
+      this.waiting = false
+      removeFromArray(waitQueues[directionOf(this)], this)
+    } else if (this.opened) {
+      // 在屏中被摘：受控下屏收口（停计时、移出 openLists、退场视觉、末条自动卸载全局
+      // Esc 监听、补位排队）。external 不派发 oas-close，对齐「宿主移除 open/DOM 不派发
+      // 事件」的既有契约（handleCloseIntent 同口径）。
+      this.teardown('external')
+    }
+    // 页面隐藏暂停监听显式摘除 + 守卫复位（先于 super：自摘不依赖 cleanupFns，二次起断连
+    // 也收口；cleanupFns 里的兜底摘除以守卫幂等，super 跑到时已 no-op）
+    this.unbindVisibilityPause()
+    super.disconnectedCallback()
+  }
+
+  /** 断开重连（append / re-parent / KeepAlive 摘挂）：重挂页面隐藏暂停监听（首断已随收口摘除） */
+  protected override onReconnect(): void {
+    this.bindVisibilityPause()
   }
 
   protected override update(): void {

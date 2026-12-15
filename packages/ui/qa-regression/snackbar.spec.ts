@@ -181,6 +181,45 @@ test('Escape 关闭：无焦点归属时关最老一条（reason=escape）', asy
   expect(remaining[0]!.message).toBe('最新')
 })
 
+// 缺陷回归（v-if / re-parent 形态）：宿主直接摘除 DOM（不移除 open 属性）后，若在屏
+// 登记残留幽灵条目（清理依赖基类 cleanupFns 时，重连后二次 disconnect 起零清理），
+// document 级 Esc 兜底会按 openSeq 选中幽灵并消费按键——用户看不到任何反馈，
+// 真实在屏条目要多按一次才被关到。契约：第一次 Esc 即关到真实在屏条目（reason=escape），
+// 被移除的条目不派发 oas-close（外部移除不派发事件的既有契约）。
+test('v-if 直接移除 DOM 不留幽灵：第一次 Esc 即关到真实在屏条目', async ({ page }) => {
+  await page.evaluate(() => {
+    ;(window as any).sbShow({ message: '常驻甲', duration: '0' })
+    ;(window as any).sbShow({ message: '常驻乙', duration: '0' })
+  })
+  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 2)
+  // 还原真实缺陷形态：最老一条先经历一次 re-parent（摘除 → 重挂回 body），再次直接摘除
+  await page.evaluate(() => {
+    const el = document.querySelectorAll('oas-snackbar.oas-open')[0]!
+    el.remove()
+    document.body.appendChild(el)
+  })
+  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 2)
+  await page.evaluate(() => {
+    const el = document.querySelector('oas-snackbar[message="常驻甲"]')!
+    el.remove() // v-if 形态：不移除 open 属性，直接摘 DOM
+  })
+  await page.keyboard.press('Escape')
+  // 日志按条目锚定：被移除的「常驻甲」不得写日志（幽灵不派发 close），乙收到 reason=escape
+  await page.waitForFunction(
+    () => (document.getElementById('sb-log')?.textContent ?? '').startsWith('常驻乙 收到 oas-close'),
+    null,
+    { timeout: 5000 },
+  )
+  // demo 的 oas-close 处理会移除 open：乙被 Esc 关掉后在屏清零（甲早已被 DOM 移除）
+  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 0, null, {
+    timeout: 5000,
+  })
+  expect(
+    await page.evaluate(() => document.querySelectorAll('oas-snackbar.oas-open').length),
+    '第一次 Esc 即清空在屏条目（幽灵甲未吞按键）',
+  ).toBe(0)
+})
+
 // 缺陷回归（语言提示丸形态）：页面有在屏 snackbar（其 document Esc 监听先注册）时，
 // modal 内打开的 color-picker 与 modal 本身收不到 Esc——snackbar 无归属分支抢先
 // 「关最老一条 + preventDefault」，共享层栈监听见 defaultPrevented 早退。

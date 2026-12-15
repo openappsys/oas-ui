@@ -351,6 +351,32 @@ describe('P4 hover/focus 暂停计时（默认开，剩余时长记账）', () =
     vi.advanceTimersByTime(2000)
     expect(closes).toBe(1)
   })
+
+  // 缺陷回归（re-parent / KeepAlive 形态）：visibilitychange 监听在 render() 注册、随
+  // cleanupFns 首断即摘——基类跑完 cleanupFns 即清空且 render 仅首连一次，重连不重挂
+  // 则「页面隐藏暂停」静默失效；二次起断连若无人显式摘除则监听常驻泄漏。
+  it('re-parent 重连后页面隐藏暂停仍生效；二次断连后监听不泄漏', () => {
+    const el = mount({ open: '', message: '提示', duration: '2000' })
+    const doc = document as Document & { hidden: boolean }
+    el.remove() // 首次断连：cleanupFns 清理
+    document.body.appendChild(el) // re-parent 重连：open 仍在 → 重开 + 重计时
+    expect(el.classList.contains('oas-open')).toBe(true)
+    expect(vi.getTimerCount()).toBe(1)
+    // 重连后隐藏暂停仍生效（监听已重挂）：hidden=true → 计时器挂起
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => true })
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount(), '重连后页面隐藏暂停仍生效（计时器挂起）').toBe(0)
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => false })
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount(), '恢复可见后计时续走').toBe(1)
+    // 二次断连后监听不泄漏：暂停挂起态断连，恢复可见不得重建计时器
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => true })
+    doc.dispatchEvent(new Event('visibilitychange'))
+    el.remove() // 二次断连（cleanupFns 已被基类清空，摘除不得依赖它）
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => false })
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount(), '二次断连后监听已摘（恢复可见不创建计时器）').toBe(0)
+  })
 })
 
 describe('P5 Escape 关闭 + P6 reason', () => {
@@ -796,5 +822,128 @@ describe('P15 同内容合并 + badge 计数（group）', () => {
     a.setAttribute('message', '保存中')
     const count = a.shadowRoot!.querySelector<HTMLElement>('[part="count"]')!
     expect(count.hidden).toBe(true)
+  })
+})
+
+describe('外部移除 DOM（v-if / re-parent）不留幽灵条目', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.useRealTimers()
+  })
+
+  /**
+   * 宿主 v-if / el.remove() / re-parent 场景：open 属性仍在、DOM 直接摘除。
+   * 清理若依赖基类 cleanupFns 会漏掉「重连后再次摘挂」的形态——基类只在首次
+   * disconnect 跑一次 cleanupFns 随即清空，render() 不重跑、无人重注册，二次起
+   * disconnect 零清理：在屏条目幽灵残留 openLists，document 级 Esc 兜底按 openSeq
+   * 选中幽灵并消费本次 Esc（用户零反馈），真实在屏条目要多按一次才被关到；
+   * 计时器续走、全局监听常驻、排队条目残留 waitQueues 同理。
+   */
+
+  it('re-parent 二次摘挂：计时器停走、全局 Esc 监听卸载（Esc 零消费）', () => {
+    const a = mount({ open: '', message: 'A', duration: '4000' })
+    a.remove() // 第一次摘挂：cleanupFns 清理正常
+    document.body.appendChild(a) // 重连：重新入栈 + 重新计时
+    expect(vi.getTimerCount()).toBe(1)
+    a.remove() // 第二次摘挂：cleanupFns 已被基类清空，清理不得依赖它
+    expect(vi.getTimerCount(), '二次断连停掉计时器').toBe(0)
+    const e = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    })
+    document.body.dispatchEvent(e)
+    expect(e.defaultPrevented, '幽灵不吞 Esc（末条移除后全局监听已卸载）').toBe(false)
+  })
+
+  it('re-parent 过的 A 被再次摘除后：第一次 Esc 即关到真实在屏的 B（幽灵不派发 close）', () => {
+    const a = mount({ open: '', message: 'A', duration: '0' })
+    const b = mount({ open: '', message: 'B', duration: '0' })
+    a.remove()
+    document.body.appendChild(a) // re-parent 重连（同一实例，openSeq 重新分配）
+    a.remove() // 再次摘除：二次 disconnect，A 此处幽灵化
+    const closed: string[] = []
+    a.addEventListener('oas-close', () => closed.push('A'))
+    b.addEventListener('oas-close', (e) => closed.push(`B:${(e as CustomEvent).detail.reason}`))
+    escOn(document.body)
+    expect(closed, '第一次 Esc 关最老的真实在屏条目 B（reason=escape），幽灵 A 不派发 close').toEqual(['B:escape'])
+    expect(b.classList.contains('oas-open')).toBe(false)
+  })
+
+  it('全部条目被外部移除（含 re-parent 过的）后 document Esc 零响应', () => {
+    const a = mount({ open: '', message: 'A', duration: '0' })
+    mount({ open: '', message: 'B', duration: '0' })
+    a.remove()
+    document.body.appendChild(a) // A 经历过一次摘挂（幽灵化前提）
+    for (const el of [...document.querySelectorAll<OASSnackbar>('oas-snackbar')]) el.remove()
+    const e = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    })
+    document.body.dispatchEvent(e)
+    expect(e.defaultPrevented, '无在屏条目时 Esc 不被消费（监听已摘）').toBe(false)
+    expect(a.classList.contains('oas-open')).toBe(false)
+  })
+
+  it('断连清理后重连：A 只重新登记一次（无重复条目），Esc 逐条消费与常开一致', () => {
+    const a = mount({ open: '', message: 'A', duration: '0' })
+    const b = mount({ open: '', message: 'B', duration: '0' })
+    a.remove()
+    document.body.appendChild(a)
+    // 重连重走打开边沿：A push 到末尾重新入栈（openSeq 重新分配，成为最新）→ openLists=[B, A]。
+    // 若存在重复登记（如 [B, A, A]），B 会被顶成 2 倍间距、且 Esc 消费序列异常。
+    expect(b.style.getPropertyValue('--snackbar-stack-shift')).toBe(`${STACK_GAP}px`)
+    expect(a.style.getPropertyValue('--snackbar-stack-shift')).toBe('0px')
+    const closed: string[] = []
+    a.addEventListener('oas-close', () => closed.push('A'))
+    b.addEventListener('oas-close', () => closed.push('B'))
+    escOn(document.body) // 关最老 B
+    escOn(document.body) // 关 A
+    expect(closed, '两次 Esc 恰好各消费 B、A 一次（无重复登记）').toEqual(['B', 'A'])
+  })
+
+  it('首次 v-if 移除 A 后第一次 Esc 即关到真实在屏的 B（清理不依赖二次断连形态）', () => {
+    const a = mount({ open: '', message: 'A', duration: '0' })
+    const b = mount({ open: '', message: 'B', duration: '0' })
+    const closed: string[] = []
+    a.addEventListener('oas-close', () => closed.push('A'))
+    b.addEventListener('oas-close', (e) => closed.push(`B:${(e as CustomEvent).detail.reason}`))
+    a.remove() // 模拟 v-if：不移除 open 属性，直接摘 DOM
+    escOn(document.body)
+    expect(closed).toEqual(['B:escape'])
+    expect(b.classList.contains('oas-open')).toBe(false)
+  })
+
+  it('queue 等待条目被直接 remove：出队且前排关闭后不唤醒已卸载条目，重连后正常补位一次', () => {
+    const els = [
+      mount({ open: '', message: 'A' }),
+      mount({ open: '', message: 'B' }),
+      mount({ open: '', message: 'C' }),
+    ]
+    const d = mount({ open: '', message: 'D', queue: '' }) // 栈满 → 等待
+    let dOpened = 0
+    d.addEventListener('oas-open', () => dOpened++)
+    d.remove() // 等待中被宿主摘除（首次 disconnect → 出队）
+    els[0]!.removeAttribute('open') // 前排腾位
+    els[1]!.removeAttribute('open')
+    els[2]!.removeAttribute('open')
+    expect(dOpened, '已卸载条目不被 drainQueue 唤醒').toBe(0)
+    expect(d.classList.contains('oas-open')).toBe(false)
+    // 重连（open 仍在、栈已空）→ 直接补位展示，且只登记一次
+    document.body.appendChild(d)
+    expect(dOpened).toBe(1)
+    expect(d.classList.contains('oas-open')).toBe(true)
+    // D 重连后登记唯一：再开两条，D 作为最老一条占最高栈位（若 D 重复登记，栈位会被压低）
+    mount({ open: '', message: 'E' })
+    const f = mount({ open: '', message: 'F' })
+    expect(d.style.getPropertyValue('--snackbar-stack-shift')).toBe(`${STACK_GAP * 2}px`)
+    expect(f.style.getPropertyValue('--snackbar-stack-shift')).toBe('0px')
   })
 })
