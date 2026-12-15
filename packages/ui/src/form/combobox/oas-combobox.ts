@@ -11,6 +11,7 @@ import { computePosition, getViewport, type Placement } from '../../overlay/floa
 import { resolveDirection } from '../../shared/direction.js'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { normalizeChoice } from '../../shared/choice.js'
+import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 
 interface Option {
   label: string
@@ -1083,7 +1084,8 @@ export class OASCombobox extends OASFormElement {
 
   /** 虚拟列表是否正在承载可见选项（loading/空态/分组回退时 vlist 隐藏，同树 listbox 可读） */
   private virtualListActive(): boolean {
-    return this.hasAttr('virtual') && this.hasAttr('open') && this.vlist !== null && !this.vlist.hidden
+    // combobox 开态反射 open 属性（读 attribute 口径），与其余读 openState 的组件同谓词不同源
+    return isVirtualListCarrying(this.hasAttr('open'), this.hasAttr('virtual'), this.vlist)
   }
 
   private announceActiveInVirtual(): boolean {

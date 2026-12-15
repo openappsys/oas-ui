@@ -10,6 +10,7 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { resolveRovingMove } from '../../shared/listbox.js'
+import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 import { measureMaxTextWidth } from '../../shared/measure-text.js'
 import { cssVarPx } from '../../shared/css-var.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
@@ -1665,7 +1666,7 @@ export class OASSelect extends OASFormElement {
 
   /** 虚拟列表是否正在承载可见选项（loading/空态/分组回退时 vlist 隐藏，不需要跨树通道） */
   private virtualActive(): boolean {
-    return this.openState && this.hasAttr('virtual') && this.vlist !== null && !this.vlist.hidden
+    return isVirtualListCarrying(this.openState, this.hasAttr('virtual'), this.vlist)
   }
 
   /**

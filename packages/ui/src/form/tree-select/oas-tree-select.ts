@@ -11,6 +11,7 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
 import { computePosition, getViewport } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
+import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 // 共享树内核：flatten/字段归一 + 勾选级联 + 懒加载状态机 + 模板克隆（与 oas-tree 同一实现）
 import {
   resolveFieldNames,
@@ -2254,8 +2255,9 @@ export class OASTreeSelect extends OASFormElement {
 
   /** 虚拟列表是否正在承载可见节点（loading/空态/非虚拟时 vlist 隐藏，同树 tree 容器可读） */
   private virtualListActive(): boolean {
-    // 非受控开合不反射 open 属性——开态读内部 openState（与 combobox 读 attribute 口径不同源）
-    return this.openState && this.hasAttr('virtual') && this.vlist !== null && !this.vlist.hidden
+    // 非受控开合不反射 open 属性——开态读内部 openState（与 combobox 读 attribute 口径不同源），
+    // 开态来源作为参数传给共享判定，谓词本体单一实现
+    return isVirtualListCarrying(this.openState, this.hasAttr('virtual'), this.vlist)
   }
 
   private announceActiveInVirtual(): boolean {

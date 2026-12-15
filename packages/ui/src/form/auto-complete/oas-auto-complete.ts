@@ -7,6 +7,7 @@ import { cloneSlotContent } from '../../shared/slot-template.js'
 // 注册 oas-virtual-list（OASVirtualList 仅作类型用，需裸 import 保住注册副作用）
 import '../../data/virtual-list/index.js'
 import type { OASVirtualList } from '../../data/virtual-list/index.js'
+import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 import { normalizeChoice } from '../../shared/choice.js'
 
 interface Option {
@@ -720,7 +721,7 @@ export class OASAutoComplete extends OASFormElement {
 
   /** 虚拟列表是否正在承载可见建议（loading/空态/分组回退时 vlist 隐藏，同树 listbox 可读） */
   private virtualListActive(): boolean {
-    return this.hasAttr('virtual') && this.openState && this.vlist !== null && !this.vlist.hidden
+    return isVirtualListCarrying(this.openState, this.hasAttr('virtual'), this.vlist)
   }
 
   private announceActiveInVirtual(): boolean {
