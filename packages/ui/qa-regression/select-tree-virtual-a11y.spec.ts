@@ -71,6 +71,8 @@ function readA11yState(
   activedescendant: string | null
   liveText: string | null
   scrollTop: number
+  /** vlist viewport 实测高（select 缺省下拉高 240 / tree-select height 属性缺省 288） */
+  vh: number
   activeIndex: number
 }> {
   return page.evaluate(
@@ -97,6 +99,7 @@ function readA11yState(
         activedescendant: root.querySelector('[part="trigger"]')?.getAttribute('aria-activedescendant') ?? null,
         liveText: el.shadowRoot!.querySelector('.a11y-live')?.textContent ?? null,
         scrollTop: vp ? vp.scrollTop : -1,
+        vh: vp ? vp.clientHeight : -1,
         activeIndex: active ? Number(active.getAttribute('data-index')) : -1,
       }
     },
@@ -181,7 +184,11 @@ test('select virtual + portal=off（非 searchable）：无悬空 IDREF，live �
   expect(v.activedescendant, '键盘导航后仍不写悬空 IDREF').toBeNull()
   expect(v.liveText, '键盘导航同样走焦点通道，live region 保持不写（防双播）').toBe('')
   expect(v.activeIndex, '前置：高亮行 index').toBe(25)
-  expect(v.scrollTop, '高亮滚进视口（vlist.scrollToIndex 同步重建窗口）').toBeGreaterThan(0)
+  expect(v.vh, 'vlist 视口高按缺省下拉高度 240（--oas-select-dropdown-height 缺省）').toBe(240)
+  // 精确契约（vlist.scrollToIndex align:auto 贴底对齐，与单测同式）：行高 36（item-height
+  // 缺省）× 高亮 index 25 → 行顶 900、行底 936 越出 240 视口 → scrollTop = 行底 − 视口高
+  // = 696（maxTop = 120×36 − 240 = 4080 不触钳制；vh 实测先行，公式随 vh 联动不写死）
+  expect(v.scrollTop, '滚动跟随贴底对齐：scrollTop = 行底(index×36+36) − 视口高(240)').toBe(25 * 36 + 36 - 240)
 
   // Enter 写回 value（单选选中收起；非 searchable 焦点通道在活动行上，Enter 走行选中）
   await page.keyboard.press('Enter')
@@ -316,13 +323,18 @@ test('tree-select virtual + portal=off：无悬空 IDREF + live 播报；非虚�
     'e2e-ts-v-off',
     { timeout: 5000 },
   )
-  // 12 次：高亮到「节点 11」（可见序第 13 项，12×36=432px 越出 240px 视口 → scrollToIndex 必滚动）
+  // 12 次：高亮到「节点 11」（可见序第 13 项）；scrollActiveIntoView 直写 viewport.scrollTop，
+  // 贴底对齐与 vlist.scrollToIndex auto 同式
   for (let k = 0; k < 12; k++) await page.keyboard.press('ArrowDown')
   await waitForAlignedState(page, 'oas-tree-select', 'e2e-ts-v-off', 12)
   const v = await readA11yState(page, 'oas-tree-select', 'e2e-ts-v-off')
   expect(v.activedescendant, '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF').toBeNull()
   expect(v.liveText, '方向键播报跟随（可见序：根 → 节点 0…，第 13 项为节点 11）').toContain('节点 11')
-  expect(v.scrollTop, '高亮滚动跟随（目标行越出首屏，align auto 必滚动）').toBeGreaterThan(0)
+  expect(v.activeIndex, '前置：高亮行 index').toBe(12)
+  expect(v.vh, 'vlist 视口高按 height 属性缺省 288').toBe(288)
+  // 精确契约（scrollActiveIntoView 贴底对齐）：行高 36（item-height 缺省）× 高亮
+  // index 12 → 行顶 432、行底 468 越出 288 视口 → scrollTop = 行底 − 视口高 = 180
+  expect(v.scrollTop, '滚动跟随贴底对齐：scrollTop = 行底(index×36+36) − 视口高(288)').toBe(12 * 36 + 36 - 288)
 
   // —— 非虚拟对照组：同树 IDREF 保留 ——
   await openPanel(page, 'e2e-ts-plain')

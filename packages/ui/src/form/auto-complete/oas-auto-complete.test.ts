@@ -889,7 +889,12 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
     type(el, '')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(live.textContent, '重开后播报文案恢复').toBe('选项 0，1 之 30')
-    expect(changes.length, '收起清空 + 重开重写：live region 有真实 DOM 变更（非同文案早退）').toBeGreaterThan(0)
+    // 精确契约：收起清空（textContent='' 移除子文本节点，1 条 childList）+ 重开同项重写
+    // （插入新文本节点，1 条 childList）。writeAnnouncement 的同文案清空重写分支（微任务）
+    // 在本流程不经过——收起已清空，重开时 live 为空、与播报文案必不等，走直接写入；
+    // 上方 setTimeout(0) 已覆盖微任务落定。少于 2 条 = 清空或重写被早退吞掉（读屏静默），
+    // 多于 2 条 = 重复播报。
+    expect(changes.length, '收起清空 + 重开重写：恰 2 次 childList 变更（清空 1 + 重写 1）').toBe(2)
     mo.disconnect()
   })
 
