@@ -2790,4 +2790,158 @@ describe('OASSidebar portal 复审二批（桥接属性不耳鸣 / flyout 焦点
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(focusValue(el), '微任务重绘后焦点仍在被移项（重绘焦点保全）').toBe('a')
   })
+
+  // ===== 三轮复审修复批：关闭计时归属分流 / focusout 收口 / 桥接态属性白名单 / 重绘焦点快照前置 =====
+
+  /** portal 态感知的深层焦点项 value：优先 flyout 宿主 shadow，其次组件 shadow */
+  const flyoutDeepFocusValue = (el: OASSidebar): string | null => {
+    const host = portalHost('flyout')
+    const deep =
+      (host?.shadowRoot?.activeElement as HTMLElement | null) ?? (el.shadowRoot!.activeElement as HTMLElement | null)
+    return deep?.dataset?.value ?? null
+  }
+
+  it('flyout 关闭计时归属分流：掠过未开项再移出，其到点计时不清全局会话、不关已开面板（Esc 仍可用）', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', items: TREE })
+      const blocks = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.item-block')]
+      const btnA = blocks[0]!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      const flyoutA = blocks[0]!.querySelector<HTMLElement>('[part="flyout"]')!
+      // hover A → 打开（flyoutOpen='A'）
+      btnA.dispatchEvent(new Event('pointerenter'))
+      vi.advanceTimersByTime(200)
+      expect(flyoutA.hidden, '前置：A 面板已打开').toBe(false)
+      // 指针掠过 B（未满 150ms 未开）随即移出到空白：B 排下 300ms 关闭计时
+      const btnB = blocks[1]!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      const flyoutB = blocks[1]!.querySelector<HTMLElement>('[part="flyout"]')!
+      btnB.dispatchEvent(new Event('pointerenter'))
+      blocks[1]!.dispatchEvent(new Event('pointerleave'))
+      vi.advanceTimersByTime(400) // B 的关闭计时到点
+      expect(flyoutB.hidden, 'B 面板保持收起（从未打开）').toBe(true)
+      expect(flyoutA.hidden, 'A 面板不被 B 的计时误关').toBe(false)
+      expect(el.hasAttribute('data-flyout-open'), '全局会话不被误清（data-flyout-open 维持）').toBe(true)
+      // Esc 仍可关闭 A（会话存活的可用性证明）
+      el.shadowRoot!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+      expect(flyoutA.hidden, 'Esc 关闭 A 面板（会话未被误清）').toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('flyout 关闭计时归属分流（portal 态）：未开项的到点计时不得误拆当前面板的 portal 会话', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', portal: 'on', items: TREE })
+      const blocks = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.item-block')]
+      const btnA = blocks[0]!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      btnA.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+      expect(portalHost('flyout'), '前置：A 的 portal 宿主在场').toBeInstanceOf(HTMLElement)
+      // 指针掠过 B 未开即移出：B 的关闭计时到点不得误拆 A 的会话
+      const btnB = blocks[1]!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      btnB.dispatchEvent(new Event('pointerenter'))
+      blocks[1]!.dispatchEvent(new Event('pointerleave'))
+      vi.advanceTimersByTime(400)
+      expect(portalHost('flyout'), 'A 的 portal 宿主不被 B 的计时误拆').toBeInstanceOf(HTMLElement)
+      expect(el.hasAttribute('data-flyout-open'), '全局会话不被误清').toBe(true)
+      // Esc 仍可关闭（宿主随关闭回收）
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      expect(portalHost('flyout'), 'Esc 后宿主回收').toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('flyout focusout 收口（原位）：Tab 焦点移出面板 → 面板关闭、焦点不被抢回父项', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    const flyouts = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="flyout"]')]
+    // 键盘 Enter 开（click detail=0）→ 焦点入面板首项
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(focusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 模拟 Tab 过末项：焦点移到下一导航项（happy-dom 焦点迁移派发 focusout）
+    parents[1]!.focus()
+    await Promise.resolve() // focusout 微任务收口
+    expect(flyouts[0]!.hidden, '焦点离开面板后面板关闭').toBe(true)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    expect(focusValue(el), '焦点不被抢回（closeAllFlyouts(false)）——停留在 Tab 落点').toBe('sys')
+  })
+
+  it('flyout focusout 收口：焦点移回对应父项按钮（面板内 Shift+Tab 回父项）不误关面板', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    const flyouts = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="flyout"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(focusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 焦点移回对应父项按钮（Shift+Tab 回父项的落点）：面板保持打开
+    parents[0]!.focus()
+    await Promise.resolve()
+    expect(flyouts[0]!.hidden, '焦点回到对应父项：面板保持打开（方向键可再入面板）').toBe(false)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+  })
+
+  it('flyout focusout 收口（portal 态）：焦点移出宿主面板 → 关闭、宿主回收、焦点不被抢回父项', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(portalHost('flyout'), '前置：宿主在场').toBeInstanceOf(HTMLElement)
+    expect(flyoutDeepFocusValue(el), '前置：焦点驻留宿主内面板首项').toBe('ord')
+    // 焦点移到面板外（body 级元素，模拟 Tab 出面板的自然落点）
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    await Promise.resolve()
+    expect(portalHost('flyout'), '焦点离开面板后宿主回收').toBeNull()
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    const restoredFlyout = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    expect(restoredFlyout.hidden, '面板还原回组件 shadow 且收起').toBe(true)
+    expect(document.activeElement, '焦点不被抢回（停留 Tab 落点，不回父项）').toBe(outside)
+    outside.remove()
+  })
+
+  it('抽屉 portal 桥接态属性白名单：载体 style 变化不触发 update（不逐帧全量重建）、badge 变化触发', async () => {
+    stubMatchMedia(true)
+    const el = mountSidebarChildren(`<oas-sidebar-item value="a" icon="star">一</oas-sidebar-item>`, { portal: 'on' })
+    el.openDrawer()
+    const host = portalHost('drawer')!
+    const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="a"]')
+    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').not.toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const updateSpy = vi.spyOn(el as unknown as { update: () => void }, 'update')
+    // 白名单外：载体高频 style 写入不触发全量重建（attributeFilter 与 childObserver 对齐）
+    carrier!.style.color = 'red'
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(updateSpy, '白名单外属性（style）不触发 update').not.toHaveBeenCalled()
+    // 白名单内：数据属性变化照常触发重解析
+    carrier!.setAttribute('badge', '5')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(updateSpy, '白名单内属性（badge）触发 update').toHaveBeenCalled()
+    updateSpy.mockRestore()
+    el.closeDrawer()
+  })
+
+  it('重绘焦点保全：焦点在 flyout 面板内时重设 items → 焦点回落对应父项（不丢 body，portal on/off）', async () => {
+    for (const portal of ['off', 'on'] as const) {
+      stubMatchMedia(false)
+      const el = mount({ collapsed: '', portal, items: TREE })
+      const parent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      parent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })) // 键盘开 → 焦点入首项
+      expect(flyoutDeepFocusValue(el), `[portal=${portal}] 前置：焦点驻留面板首项`).toBe('ord')
+      // 宿主重设 items → renderItems 重建 nav（flyout 关闭、旧面板作废）
+      el.setAttribute('items', TREE)
+      await Promise.resolve()
+      expect(portalHost('flyout'), `[portal=${portal}] 重建后无 portal 宿主`).toBeNull()
+      const newFlyout = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+      expect(newFlyout.hidden, `[portal=${portal}] 面板重绘后默认收起`).toBe(true)
+      expect(
+        (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset?.value ?? null,
+        `[portal=${portal}] 焦点回落对应父项 biz（目标行随面板收起不可聚焦，不丢 body）`,
+      ).toBe('biz')
+    }
+  })
 })

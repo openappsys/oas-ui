@@ -433,4 +433,71 @@ describe('shared/overlay-portal', () => {
       delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
     }
   })
+
+  // —— 宿主属性通知白名单（hostAttributeFilter）：消费方桥接载体只关心少量数据属性时，
+  //    载体高频 style 写入等无关属性不再触发 onHostMutation（消费方全量重建）；未传保持
+  //    全量属性通知，既有消费方行为不变。 ——
+  it('hostAttributeFilter：attributes 通知白名单透传宿主观察器——filter 内触发、filter 外 style 不触发', async () => {
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe')
+    const { owner, panel, style } = rig()
+    const carrier = document.createElement('span')
+    carrier.setAttribute('slot', 'header')
+    owner.appendChild(carrier)
+    const onHostMutation = vi.fn()
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      slotSelector: '[slot]',
+      onHostMutation,
+      hostAttributeFilter: ['badge'],
+    })!
+    sessions.push(s)
+    // 设施透传：宿主 light DOM 观察器带消费方白名单
+    const hostObserve = observeSpy.mock.calls.find((call) => call[0] === s.host)
+    expect(hostObserve, '宿主 light DOM 观察器已启动').toBeTruthy()
+    expect(hostObserve![1], 'attributeFilter 透传白名单（childList 等其余选项不变）').toMatchObject({
+      childList: true,
+      subtree: true,
+      attributeFilter: ['badge'],
+    })
+    await flushObserver()
+    onHostMutation.mockClear()
+    // 白名单外：载体高频 style 写入不触发消费方重解析
+    carrier.style.color = 'red'
+    await flushObserver()
+    expect(onHostMutation, '白名单外属性（style）不触发回调').not.toHaveBeenCalled()
+    // 白名单内：数据属性照常触发
+    carrier.setAttribute('badge', '2')
+    await flushObserver()
+    expect(onHostMutation, '白名单内属性照常触发回调').toHaveBeenCalledTimes(1)
+    observeSpy.mockRestore()
+  })
+
+  it('hostAttributeFilter 未传：保持全量属性通知（既有消费方行为不变）', async () => {
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe')
+    const { owner, panel, style } = rig()
+    const carrier = document.createElement('span')
+    carrier.setAttribute('slot', 'header')
+    owner.appendChild(carrier)
+    const onHostMutation = vi.fn()
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      slotSelector: '[slot]',
+      onHostMutation,
+    })!
+    sessions.push(s)
+    const hostObserve = observeSpy.mock.calls.find((call) => call[0] === s.host)
+    expect(hostObserve![1]?.attributeFilter, '未传白名单 = 全量属性通知').toBeUndefined()
+    await flushObserver()
+    onHostMutation.mockClear()
+    carrier.style.color = 'red'
+    await flushObserver()
+    expect(onHostMutation, '未传白名单时 style 变化仍触发（行为不变）').toHaveBeenCalled()
+    observeSpy.mockRestore()
+  })
 })

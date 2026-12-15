@@ -184,6 +184,12 @@ export interface OverlayPortalOptions {
    * forwardVars 按宿主 computed 解析值一并转发到宿主 inline style。
    */
   inheritContext?: boolean
+  /**
+   * 宿主 light DOM 属性通知白名单（onHostMutation 的 attributes 过滤）：消费方桥接载体只
+   * 关心少量数据属性时传入——载体高频 style 写入等无关属性不再触发消费方重解析（全量
+   * 重建）。未传保持全量属性通知（既有消费方行为不变）。
+   */
+  hostAttributeFilter?: string[]
 }
 
 /**
@@ -208,6 +214,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     onHostMutation,
     mirrorHostAttrs,
     inheritContext,
+    hostAttributeFilter,
   } = options
   if (!panel || !owner) return null
   if (!owner.isConnected) return null
@@ -353,8 +360,15 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       if (contentChanged) onHostMutation()
     })
     // childList/subtree/characterData + attributes（含子树）：桥接进宿主 light DOM 的子元素
-    // 载体后续属性变化也要送达消费方（子元素通道桥接态不耳鸣）；宿主自身属性由上方过滤排除
-    hostObserver.observe(host, { childList: true, subtree: true, characterData: true, attributes: true })
+    // 载体后续属性变化也要送达消费方（子元素通道桥接态不耳鸣）；宿主自身属性由上方过滤排除。
+    // attributeFilter 按消费方白名单透传（未传 undefined = 全量属性通知，既有行为不变）
+    hostObserver.observe(host, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      ...(hostAttributeFilter?.length ? { attributeFilter: hostAttributeFilter } : {}),
+    })
   }
   session.forwardVars()
   session.bridgeSlots()

@@ -60,6 +60,12 @@ const DEFAULT_BREAKPOINT = 768
 /** 键盘重排快捷键声明（项按钮 aria-keyshortcuts） */
 const KEYBOARD_MOVE_SHORTCUTS = 'Alt+ArrowUp Alt+ArrowDown'
 
+/**
+ * 子元素通道数据属性白名单：组件 childObserver 与抽屉 portal 宿主转发（hostAttributeFilter）
+ * 共用同一份——桥接态载体高频 style 写入等无关属性不逐帧触发消费方全量重建。
+ */
+const CHILD_ATTR_FILTER = ['value', 'icon', 'icon-color', 'group', 'badge', 'disabled']
+
 const STYLE = `
 :host {
   display: flex;
@@ -930,8 +936,11 @@ export class OASSidebar extends OASElement {
       // （载体自身 display:none 不渲染，搬移无视觉副作用）
       slotSelector: ':scope > *',
       // 桥接后 slot 节点的后续增删发生在宿主侧（子元素通道观察器只看组件 light DOM，
-      // 收不到）——宿主变化回灌 update 重解析，子元素通道增删不失聪
+      // 收不到）——宿主变化回灌 update 重解析，子元素通道增删不失聪。
+      // 属性通知走数据属性白名单（与 childObserver 同一份）：载体高频 style 写入等
+      // 无关属性不逐帧触发全量重建
       onHostMutation: () => this.update(),
+      hostAttributeFilter: CHILD_ATTR_FILTER,
     })
     if (!session) {
       // SSR 渲染段 / 断连瞬间的打开请求：层容器立即拆解还原，不留结构性偏差
@@ -989,6 +998,10 @@ export class OASSidebar extends OASElement {
     })
     if (!session) return
     this.flyoutPortal = session
+    // portal 态 focusout 通道：面板搬入宿主 shadow 后，焦点移出面板的事件经宿主冒泡——
+    // 宿主级监听兜住（面板自身监听同在路径上，收口按归属幂等；监听随宿主回收，会话销毁
+    // 即失效）
+    session.host.addEventListener('focusout', (e) => this.handleFlyoutFocusOut(flyout, e))
   }
 
   /** flyout 会话回收：面板还原回原父（item-block），宿主移除（幂等） */
@@ -1601,6 +1614,17 @@ export class OASSidebar extends OASElement {
   private renderItems(collapsed: boolean): void {
     const nav = this.panelQuery<HTMLElement>('.nav')
     if (!nav) return
+    // 重绘焦点保全快照（必须先于 flyout 会话拆解）：焦点在 portaled flyout 内时，
+    // detachFlyoutPortal 跨 shadow 搬移面板会把焦点丢 body——后置快照只能拿到 body，
+    // 恢复逻辑整体失效。内层控件兼容：深层焦点可能是项内嵌元素（富内容 label 等），
+    // 按最近 [part="item"] 归位；原焦点在 flyout 内时记录所属面板（目标行重绘后随面板
+    // 收起不可聚焦，恢复时回落对应父项按钮）
+    const deepBefore = this.deepActiveElement()
+    const focusAnchor = (deepBefore?.closest?.('[part="item"]') as HTMLElement | null) ?? null
+    const focusFlyout = (focusAnchor?.closest?.('[part="flyout"]') as HTMLElement | null) ?? null
+    const focusParentValue = focusFlyout?.dataset.parent ?? null
+    const focusKeepValue =
+      focusAnchor && (nav.contains(focusAnchor) || focusFlyout != null) ? (focusAnchor.dataset.value ?? null) : null
     // flyout 状态重置：nav 重建时 flyout DOM 同步销毁，flyoutOpen 不得残留旧值
     // （否则宿主改 active/items 后，同一父项首次点击被判「再点关闭」空转一次）；
     // portal 会话一并回收——旧面板已随重建作废，不拆会话会留孤儿宿主
@@ -1611,11 +1635,6 @@ export class OASSidebar extends OASElement {
     // 双通道：items 属性显式设置时数据驱动优先；否则解析子元素收敛到同一 items 模型渲染
     if (this.hasAttribute('items')) this.parseItems()
     else this.parseChildItems()
-    // 重绘焦点保全：深层焦点在菜单内时记录所在项 value，重绘后同值项仍存在则恢复焦点。
-    // 子元素通道键盘重排的物理交换会触发观察器微任务二次 update，再次清空 nav 重建——
-    // 同步聚焦的新按钮被销毁、焦点丢 body。恢复仅限焦点本就在菜单内（不抢外部焦点）
-    const deepBefore = this.deepActiveElement()
-    const focusKeepValue = deepBefore && nav.contains(deepBefore) ? (deepBefore.dataset?.value ?? null) : null
     nav.innerHTML = ''
     // loading 骨架屏：渲染脉冲骨架行，不渲染菜单
     if (this.hasAttr('loading')) {
@@ -1655,12 +1674,21 @@ export class OASSidebar extends OASElement {
       currentGroup = group || undefined
       nav.appendChild(this.renderItem(item, collapsed, active, 0, byGroup))
     }
-    // 重绘焦点恢复：同值项仍存在则焦点跟随（preventScroll 防重排时视口跳动）
+    // 重绘焦点恢复：同值项仍存在且可聚焦（排除 hidden 自身/祖先与禁用——重绘后的 flyout
+    // 默认收起，面板内目标行不可聚焦）则焦点跟随（preventScroll 防重排时视口跳动）；
+    // 原焦点在 flyout 内且目标行不可聚焦时回落对应父项按钮（键盘起点不丢 body）。
+    // 恢复仅限焦点本就在菜单内（不抢外部焦点）
     if (focusKeepValue != null) {
       const restored = this.overlayQueryAll<HTMLElement>('[part="item"]').find(
-        (b) => b.dataset.value === focusKeepValue,
+        (b) => b.dataset.value === focusKeepValue && !b.hidden && !b.closest('[hidden]') && !b.hasAttribute('disabled'),
       )
-      restored?.focus({ preventScroll: true })
+      if (restored) {
+        restored.focus({ preventScroll: true })
+      } else if (focusParentValue != null) {
+        this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]')
+          .find((b) => b.dataset.value === focusParentValue)
+          ?.focus({ preventScroll: true })
+      }
     }
   }
 
@@ -1977,6 +2005,10 @@ export class OASSidebar extends OASElement {
     // 键盘导航（监听随节点走，原位/portal 宿主双位置同源）：↑/↓/Home/End 在面板内
     // 可见项间移动焦点——portal 态 nav 级监听收不到面板内事件，不补则面板内 ↑/↓ 失效
     flyout.addEventListener('keydown', (e) => this.onFlyoutKey(e))
+    // 焦点移出面板收口（Tab / 点击面板外可聚焦元素）：portal 态 Tab 出面板会落到 body、
+    // 浮层悬空且开态标记残留——focusout 是唯一可靠的「焦点已走」信号。监听随节点走
+    // （原位/portal 宿主内都在事件路径上）
+    flyout.addEventListener('focusout', (e) => this.handleFlyoutFocusOut(flyout, e))
     return flyout
   }
 
@@ -1987,9 +2019,11 @@ export class OASSidebar extends OASElement {
     )
   }
 
-  /** 键盘打开的入焦：面板首项（焦点从父项进入面板，Tab 不再跳过面板内容） */
+  /** 键盘打开的入焦：面板首项（焦点从父项进入面板，Tab 不再跳过面板内容）。
+   *  preventScroll：面板是 fixed 浮层，「滚到可视」无意义——不加会让聚焦动作触发页面
+   *  滚动事件，被 scroll 关闭路径误判为脱锚、面板刚开即关（真浏览器实测抓到）。 */
   private focusFlyoutFirst(flyout: HTMLElement): void {
-    this.flyoutItems(flyout)[0]?.focus()
+    this.flyoutItems(flyout)[0]?.focus({ preventScroll: true })
   }
 
   /** flyout 面板级键盘导航：↑/↓ 循环移动、Home/End 跳首末（面板外焦点 ↓ 从首项、↑ 从末项进入） */
@@ -2089,6 +2123,29 @@ export class OASSidebar extends OASElement {
     this.flyoutLeaveTimer = null
   }
 
+  /**
+   * 焦点移出 flyout 收口（Tab 过末项 / 点击面板外可聚焦元素）：事件内同步判 relatedTarget
+   * （新焦点目标，焦点迁移过程中已确定）——不用微任务延迟：Tab 导航在 blur 派发与焦点落地
+   * 之间有微任务检查点，延迟到微任务再拆宿主会把导航目标从树里摘掉（Tab 落 body、面板
+   * 提前关闭）。relatedTarget 在面板内（面板内移动）/对应父项按钮上（面板内 Shift+Tab 回
+   * 父项）→ 保持打开；其余（落外部元素 / null = 焦点出文档）→ 关闭且不抢焦
+   * （closeAllFlyouts(false)）。互斥切换/Esc/外点等路径先行收口时 flyoutOpen 已移交或清空，
+   * 按归属幂等返回。
+   */
+  private handleFlyoutFocusOut(flyout: HTMLElement, e: Event): void {
+    if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
+    const next = (e as FocusEvent).relatedTarget as Node | null
+    if (next && flyout.contains(next)) return
+    if (next && this.flyoutPortal?.host.contains(next)) return
+    if (next) {
+      const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
+        (b) => b.dataset.value === flyout.dataset.parent,
+      )
+      if (parent && (parent === next || parent.contains(next))) return
+    }
+    this.closeAllFlyouts(false)
+  }
+
   /** 深层焦点是否驻留在给定 flyout（含其 portal 宿主）内——焦点 retarget 后须下钻判定 */
   private deepFocusInFlyout(flyout: HTMLElement): boolean {
     const deep = this.deepActiveElement()
@@ -2108,10 +2165,23 @@ export class OASSidebar extends OASElement {
   private scheduleFlyoutClose(flyout: HTMLElement): void {
     this.clearFlyoutTimers()
     this.flyoutLeaveTimer = setTimeout(() => {
+      // 归属分流：关闭计时只对其「归属面板」的会话生效——掠过未开项再移出的场景（hover A
+      // 开面板 → 指针掠过 B 未满开延迟 → 移出到空白）会排下 B 的关闭计时，到点时 flyoutOpen
+      // 是 A 不是 B。不按归属分流会把全局会话清空（data-flyout-open/Esc/外点全部失效）并误拆
+      // A 的 portal 会话（A 面板还原后 hidden=false 卡死不可关）；此处只兜底收起该面板与其
+      // 父项展开标记，不动全局会话
+      if (this.flyoutOpen !== flyout.dataset.parent) {
+        flyout.hidden = true
+        const strayParent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
+          (b) => b.dataset.value === flyout.dataset.parent,
+        )
+        strayParent?.setAttribute('aria-expanded', 'false')
+        return
+      }
       // 深层焦点驻留面板/其 portal 宿主内（指针离开但键盘焦点还在面板里操作）：驻留期间
       // 不关闭——裸 hidden 会把焦点丢到 body，改归还父项又会打断面板内键盘导航；待焦点
       // 离开后由外点/Esc/互斥切换等既有路径收口
-      if (this.flyoutOpen === flyout.dataset.parent && this.deepFocusInFlyout(flyout)) {
+      if (this.deepFocusInFlyout(flyout)) {
         this.flyoutLeaveTimer = null
         return
       }
@@ -2120,7 +2190,10 @@ export class OASSidebar extends OASElement {
       this.syncFlyoutOpenAttr()
       // portal 会话随关闭回收（面板还原回 item-block，宿主移除无孤儿）
       this.detachFlyoutPortal()
-      const parent = flyout.parentElement?.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')
+      // 父项展开标记复位：portal 态面板不在 item-block 内，须跨位置按归属父项查找
+      const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
+        (b) => b.dataset.value === flyout.dataset.parent,
+      )
       parent?.setAttribute('aria-expanded', 'false')
     }, OASSidebar.FLYOUT_CLOSE_DELAY)
   }
@@ -2336,7 +2409,7 @@ export class OASSidebar extends OASElement {
       subtree: true,
       attributes: true,
       characterData: true,
-      attributeFilter: ['value', 'icon', 'icon-color', 'group', 'badge', 'disabled'],
+      attributeFilter: [...CHILD_ATTR_FILTER],
     })
     this.childObserver = observer
     this.onCleanup(() => {
