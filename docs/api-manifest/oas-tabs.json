@@ -127,6 +127,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "aria-label",
       "observed": true
     },
@@ -151,6 +157,11 @@
       "name": "notifyManager",
       "signature": "notifyManager(kind: 'add' | 'close' | 'rename' | 'reorder', detail: unknown): void",
       "description": "派发 manager 能力结果事件（add/close/rename/reorder；detail 由能力 controller 组好）"
+    },
+    {
+      "name": "getPortalOn",
+      "signature": "getPortalOn(): boolean",
+      "description": "右键菜单浮层挂载开关（manager 能力经宿主面读取）：缺省 on（portal-by-default），`portal=\"off\"` 回退原位"
     }
   ],
   "events": [

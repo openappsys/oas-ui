@@ -725,6 +725,9 @@ export class OASTabs extends OASElement {
       'hide-content',
       'items',
       'context-menu',
+      // manager 右键菜单浮层挂载开关：缺省 on（打开态菜单搬入 body 级 portal 宿主，规避捕获
+      // 祖先的 fixed 包含块改写），off 回退原位；会话同步由 manager 能力 hostUpdated 驱动
+      'portal',
       // 宿主 aria-label：命名内部 tablist（内部标签栏无可见名称来源，见 update 的转发注释）
       'aria-label',
       // tabindex 透传（标签钮）：覆盖 roving 缺省，全部标签钮写同值
@@ -1832,6 +1835,11 @@ export class OASTabs extends OASElement {
   /** 派发 manager 能力结果事件（add/close/rename/reorder；detail 由能力 controller 组好） */
   notifyManager(kind: 'add' | 'close' | 'rename' | 'reorder', detail: unknown): void {
     this.emit(kind, detail)
+  }
+
+  /** 右键菜单浮层挂载开关（manager 能力经宿主面读取）：缺省 on（portal-by-default），`portal="off"` 回退原位 */
+  getPortalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
   }
 
   /** manager 能力未注入但检测到其配置时 dev 告警（同值去重，提示纯核消费者显式 import manager 能力包或换回主路径） */

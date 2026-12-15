@@ -2,6 +2,7 @@ import type { ReactiveController } from '@oas-ui/core/oas-element'
 import type { OASTabPanel } from './oas-tab-panel.js'
 import type { TabsManagerCapability } from './oas-tabs.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * tabs manager 能力包（manager）：把「editable 双击重命名 + contextmenu 右键菜单 + sortable 拖拽排序」
@@ -31,6 +32,8 @@ export interface TabsManagerHost {
   refreshTabs(): void
   /** 派发 manager 结果事件（add/close/rename/reorder；事件名集中于此，detail 由本 controller 组好） */
   notifyManager(kind: 'add' | 'close' | 'rename' | 'reorder', detail: unknown): void
+  /** 右键菜单浮层挂载开关：缺省 on（portal-by-default），`portal="off"` 回退原位 */
+  getPortalOn(): boolean
 }
 
 /** 右键菜单批量关闭操作类型 */
@@ -148,6 +151,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
   private ctxOpenGuard = false
   /** 被免疫的 pointerup 时刻：同一手势紧随的合成 click 也一并免疫 */
   private ctxSwallowedUpAt = 0
+  /** 右键菜单 portal 会话（缺省 on：打开态把菜单搬入 body 级宿主；关闭/断连拆会话还原原位） */
+  private ctxPortal: OverlayPortalSession | null = null
   /** 已绑定稳定 tablist / 文档级监听的标志（重连幂等） */
   private bound = false
 
@@ -167,6 +172,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
   hostDisconnected(): void {
     this.unbindTablist()
     if (this.ctxMenuEl) this.ctxMenuEl.hidden = true
+    // 打开态断连：回收 portal 会话——面板还原 detached shadow（隐藏态）、body 级宿主移除，不留孤儿
+    this.destroyCtxPortal()
   }
 
   private injectStyle(): void {
@@ -426,6 +433,9 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     // 定位：光标处，视口夹取防溢出
     const menu = this.ctxMenuEl
     menu.hidden = false
+    // portal 落位先行（先搬移后聚焦：先聚焦后搬移会跨 shadow 丢焦点——context-menu 同款次序）。
+    // 搬移不改 fixed 坐标系（宿主 inset:0 直连 body），随后的视口夹取坐标照用。
+    this.syncCtxPortal()
     const mw = menu.offsetWidth || 160
     const mh = menu.offsetHeight || 180
     const left = Math.max(4, Math.min(x, window.innerWidth - mw - 4))
@@ -435,10 +445,70 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     menu.querySelector<HTMLElement>('.ctx-item')?.focus({ preventScroll: true })
   }
 
+  // ==================== 右键菜单 portal 会话 ====================
+
+  /**
+   * portal 开关：复用宿主 `portal` 属性（不新增重复公开属性）——缺省 `on`
+   * （portal-by-default 契约），`portal="off"` 回退原位。读取走宿主面
+   * （getPortalOn，缺省字面量在宿主侧供 api 扫描推断类型/默认值）。
+   */
+  private portalOn(): boolean {
+    return this.host.getPortalOn()
+  }
+
+  /**
+   * portal 会话同步（打开态且 portal 开且宿主直连 document → 菜单搬入宿主；否则拆会话还原）。
+   * 幂等：已有会话且面板在内时仅刷新变量转发（重复右键换目标复用同一会话）；
+   * mount 返回 null（SSR 渲染段/未连接）时保持原位不报错。
+   */
+  private syncCtxPortal(): void {
+    const menu = this.ctxMenuEl
+    // 内嵌豁免：宿主被承载进其他组件 shadow（getRootNode !== document）时恒原位——
+    // 面板搬出嵌入上下文会让宿主级主题/事件边界双双断裂
+    const want =
+      !!menu && !menu.hidden && this.portalOn() && this.host.isConnected && this.host.getRootNode() === document
+    if (!want) {
+      this.destroyCtxPortal()
+      return
+    }
+    if (this.ctxPortal) {
+      if (this.ctxPortal.host.shadowRoot?.contains(menu)) {
+        this.ctxPortal.forwardVars()
+        return
+      }
+      this.destroyCtxPortal()
+    }
+    this.ctxPortal = mountOverlayPortal({
+      component: 'tabs-context-menu',
+      style: MANAGER_STYLE,
+      panel: menu,
+      owner: this.host,
+      // 面板自身 z（dropdown+1）在宿主 shadow 内语义不变，宿主名义层级抬到 dropdown+1 同档
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000) + 1)',
+      inheritContext: true,
+    })
+  }
+
+  /** 拆 portal 会话还原原位（幂等；面板常驻宿主 shadow，下次打开复用同一节点） */
+  private destroyCtxPortal(): void {
+    this.ctxPortal?.destroy()
+    this.ctxPortal = null
+  }
+
+  /**
+   * 宿主 update 后会话同步：开态动态切 `portal` 属性即时生效（off→拆会话还原宿主 shadow、
+   * on→重新落位 body 级宿主，同一节点复用）；关闭态跳过（幂等零开销）。
+   */
+  hostUpdated(): void {
+    if (this.ctxMenuEl && !this.ctxMenuEl.hidden) this.syncCtxPortal()
+  }
+
   private hideContextMenu(): void {
     this.ctxOpenGuard = false
     this.ctxSwallowedUpAt = 0
+    // 先置 hidden 再拆会话：还原路径全程隐藏态，无可见闪动
     if (this.ctxMenuEl) this.ctxMenuEl.hidden = true
+    this.destroyCtxPortal()
   }
 
   private onDocClick = (e: Event): void => {
@@ -446,6 +516,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     if (!menu || menu.hidden) return
     const path = (e as MouseEvent).composedPath()
     if (path.includes(menu)) return
+    // portal 态：命中宿主 div（inset:0 全视口承载件）的点击同样不算外点
+    if (this.ctxPortal && path.includes(this.ctxPortal.host)) return
     // 触屏同一次 tap 双通道到达：长按打开菜单后，抬手的 pointerup（及紧随的合成 click）属于
     // 打开手势本身，不是「外部点击」——消费一次后忽略；下一次真实外点照常收起。
     if (e.type === 'pointerup' && this.ctxOpenGuard) {

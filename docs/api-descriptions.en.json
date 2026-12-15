@@ -5068,6 +5068,7 @@
       "hide-content": "Pure navigation mode: render the tab bar without the panel area (tabs act as a nav strip; the host takes over content/routing)",
       "items": "Data-driven rendering: JSON array `[{ label, value, icon?, badge?, disabled?, href?, target?, rel?, closable?, editable?, iconOnly? }]`; takes precedence over `oas-tab-panel` children when both present",
       "context-menu": "Right-click action menu on tabs (New / Close / Close others / Close all to the left / Close all to the right / Close all; New fires oas-add, each close fires oas-close once per target tab)",
+      "portal": "Overlay mounting: defaults to `on` — the manager context menu moves into a body-level host (oas-portal-tabs-context-menu) while open, immune to transform/filter captured containing blocks for fixed positioning, restored in place on close; `off` keeps it popping up in place inside the component shadow. The More dropdown is absolutely positioned against its container and naturally immune",
       "tabindex": "Forwarded to every tab button, overriding roving (removing restores it; disabled stays -1)"
     },
     "events": {

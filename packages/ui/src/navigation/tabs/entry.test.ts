@@ -13,6 +13,10 @@ import { OASTabs } from './index.js'
 function mount(attrs: Record<string, string> = {}): OASTabs {
   const el = new OASTabs()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 遗留套件统一 portal="off"（同 oas-tabs.test.ts）：右键菜单缺省 portal（on）后开态面板
+  // 搬进 body 级宿主，本套件的 shadow 作用域查询会落空；缺省 on 行为由
+  // oas-tabs-manager-portal.test.ts（单测）与 tabs-manager-portal.spec.ts（e2e）覆盖。
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   el.innerHTML = `
     <oas-tab-panel label="标签一" value="a"><p>内容一</p></oas-tab-panel>
     <oas-tab-panel label="标签二" value="b"><p>内容二</p></oas-tab-panel>

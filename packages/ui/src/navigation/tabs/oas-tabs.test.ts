@@ -10,6 +10,10 @@ import './manager/index.js'
 function mount(attrs: Record<string, string> = {}): OASTabs {
   const el = new OASTabs()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 遗留套件统一 portal="off"：右键菜单缺省 portal（on）后开态面板搬进 body 级宿主，
+  // 本套件的 shadow 作用域查询（.ctx-menu 等）会落空——原位路径供既有断言使用；
+  // 缺省 on 行为由 oas-tabs-manager-portal.test.ts（单测）与 tabs-manager-portal.spec.ts（e2e）覆盖。
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   el.innerHTML = `
     <oas-tab-panel label="标签一" value="a"><p>内容一</p></oas-tab-panel>
     <oas-tab-panel label="标签二" value="b"><p>内容二</p></oas-tab-panel>
@@ -31,6 +35,8 @@ describe('OASTabs', () => {
   function mountMany(values: string[], attrs: Record<string, string> = {}): OASTabs {
     const el = new OASTabs()
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    // 同 mount：遗留套件统一 portal="off" 走原位路径（缺省 on 行为由专测覆盖）
+    if (!attrs.portal) el.setAttribute('portal', 'off')
     el.innerHTML = values
       .map((v) => `<oas-tab-panel label="标签${v}" value="${v}"><p>内容${v}</p></oas-tab-panel>`)
       .join('')

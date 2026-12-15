@@ -89,6 +89,8 @@ Switch to the card style with `type="card"`: every tab has its own border, the a
 
 `context-menu`: right-click any tab to open an action menu — New / Close / Close others / Close all to the left / Close all to the right / Close all (a separator sits between "New" and the close group). "New" fires `oas-add` (same contract as the `addable` + button; `detail.label` is the locale default name and hosts are free to ignore it and use their own — real-world tabs often mean "new file" and the like, so the menu label stays the neutral "New"); each close operation fires `oas-close` (`detail: { key }`) once per target tab, and the host removes the matching panels (same contract as `closable`). The popup closes on outside click or Escape.
 
+> The floating menu panel is portal-mounted by default into a body-level host (`oas-portal-tabs-context-menu`, reusing the `portal` attribute): inside `transform` / `filter` / `backdrop-filter` / `will-change` capturing ancestors the positioning still follows the cursor (the fixed containing block is no longer rewritten); on close the panel is restored in place and the host element recycled. `portal="off"` keeps the panel popping up in place inside the component shadow. When this component itself is embedded in another component's shadow, the panel always stays in place (never moved out of the embedding context). The "More" dropdown is absolutely positioned against its container (`top: 100%`) and is naturally immune — no portal needed.
+
 <DemoBlock title="Right-click bulk close (context-menu)">
   <oas-tabs id="tabs-contextmenu" closable context-menu active="b">
     <oas-tab-panel label="Dashboard" value="a" title="Dashboard — full monitoring overview"><p>Dashboard content</p></oas-tab-panel>
@@ -686,6 +688,7 @@ When present, `tabindex` is forwarded to every tab button (overriding the defaul
 | `justified` | Distribute tabs evenly across the full tab bar width | `boolean` | — |
 | `more` | Collapse overflowed tabs into a "More" dropdown instead of scroll arrows (mutually exclusive); the More button highlights when the active tab is collapsed | `boolean` | — |
 | `panel-mode` | Panel visibility strategy: `keep` (default, hidden keeps DOM) / `lazy` (unvisited inactive panels not mounted until first activation) / `destroy` (unmount inactive panel content on switch) | `string` | `keep` |
+| `portal` | Overlay mounting: defaults to `on` — the manager context menu moves into a body-level host (oas-portal-tabs-context-menu) while open, immune to transform/filter captured containing blocks for fixed positioning, restored in place on close; `off` keeps it popping up in place inside the component shadow. The More dropdown is absolutely positioned against its container and naturally immune | `string` | `on` |
 | `reserve-selected-space` | Anti-jitter for bold selection: preload the selected-state text width so selected/unselected tabs keep the same width and do not shift on switch | `boolean` | — |
 | `scroll-position` | Scroll alignment when scrolling the active/added tab into view: `auto` (default nearest) / `start` / `center` / `end` | `string` | `auto` |
 | `size` | Tab size: `xs/small/medium/large/xl` (default medium), font-size/padding follow the step; invalid values fall back to medium with a warning | `string` | `medium` |
@@ -704,6 +707,7 @@ When present, `tabindex` is forwarded to every tab button (overriding the defaul
 | `translateText` | `translateText(key: string, params?: Record<string, string \| number>): string` | Translate built-in copy (nearest config-provider / locale; the capability controller and external templates look up text here) |
 | `refreshTabs` | `refreshTabs(): void` | Refresh the tab bar (after a rename writes back label, rebuilds the tablist to restore structure; capability controller only) |
 | `notifyManager` | `notifyManager(kind: 'add' \| 'close' \| 'rename' \| 'reorder', detail: unknown): void` | Dispatch the manager capability result event (add/close/rename/reorder; detail is assembled by the capability controller) |
+| `getPortalOn` | `getPortalOn(): boolean` | 右键菜单浮层挂载开关（manager 能力经宿主面读取）：缺省 on（portal-by-default），`portal="off"` 回退原位 |
 
 #### Events
 

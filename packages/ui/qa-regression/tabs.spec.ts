@@ -4,6 +4,47 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { up } from './helpers'
 
+// 浮层组件 portal 缺省开启后面板搬进 body 级宿主，组件内 shadow 作用域查询落空——本套件
+// 断言 shadow 内作用域查询（右键菜单 .ctx-menu 等），统一 patch portal=off 维持原位路径。
+// 右键菜单缺省即 on（portal-by-default），本块为生效 patch；portal=on 路径由
+// tabs-manager-portal.spec.ts 专测。
+const PORTAL_TAGS = ['oas-tabs']
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((tags) => {
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element) patchTree(n)
+        }
+      }
+    })
+    // 穿透 open shadow：字段在宿主组件 shadow 内动态创建时（如 schema-form），document 级
+    // MutationObserver 够不到 shadow 边界——attachShadow hook + 递归穿透给所有 open shadow 挂观察
+    const patchTree = (root: ParentNode) => {
+      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
+      for (const node of nodes) {
+        if (node instanceof Element && node.shadowRoot) {
+          patchTree(node.shadowRoot)
+          obs.observe(node.shadowRoot, { childList: true, subtree: true })
+        }
+      }
+    }
+    const origAttach = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const root = origAttach.call(this, init)
+      if (init.mode === 'open') {
+        obs.observe(root, { childList: true, subtree: true })
+        queueMicrotask(() => patchTree(root))
+      }
+      return root
+    }
+    obs.observe(document, { childList: true, subtree: true })
+    patchTree(document)
+  }, PORTAL_TAGS)
+})
+
 test('tabs tab-position=right：tab 内容右对齐（justify-content: flex-end）', async ({ page }) => {
   // 曾现 bug：纵向 right 模式下 .tab 随 tablist 拉伸占满宽，但内容仍左对齐，与 left 模式不镜像。
   await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })

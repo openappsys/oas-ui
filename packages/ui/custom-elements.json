@@ -3270,6 +3270,13 @@
                 "text": "string"
               },
               "default": "480"
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [
@@ -23753,6 +23760,13 @@
               }
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "aria-label"
             },
             {
@@ -23842,6 +23856,10 @@
             {
               "kind": "method",
               "name": "notifyManager"
+            },
+            {
+              "kind": "method",
+              "name": "getPortalOn"
             }
           ],
           "cssProperties": [
