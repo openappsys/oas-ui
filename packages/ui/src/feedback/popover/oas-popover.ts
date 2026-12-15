@@ -646,6 +646,61 @@ export class OASPopover extends OASElement {
     return this.hasTitleSlotContent(slot)
   }
 
+  /** 自渲染空内容元素集合：void 元素 + 替换元素——自身不渲染子树、出现即构成内容
+   *  （img/input 等直挂命名 slot 不再误判为空）。按 localName 小写匹配（SVG 元素
+   *  tagName 大小写敏感，localName 在 HTML 文档恒小写） */
+  private static readonly SELF_RENDERING_TAGS: ReadonlySet<string> = new Set([
+    // void 元素
+    'area',
+    'base',
+    'br',
+    'col',
+    'embed',
+    'hr',
+    'img',
+    'input',
+    'link',
+    'meta',
+    'param',
+    'source',
+    'track',
+    'wbr',
+    // 替换元素
+    'audio',
+    'canvas',
+    'iframe',
+    'object',
+    'picture',
+    'svg',
+    'video',
+  ])
+
+  /** P15 内容节点判据：非空白文本算内容；元素节点按可渲染性判定（见 elementHasRenderableContent） */
+  private isRealContentNode(n: Node): boolean {
+    if (n.nodeType === Node.ELEMENT_NODE) return this.elementHasRenderableContent(n as Element)
+    return (n.textContent ?? '').trim() !== ''
+  }
+
+  /** 元素是否带可渲染内容：void/替换元素自身即内容；容器递归子节点——空白文本与嵌套
+   *  空容器不算（空 <div></div> / <span> </span> 保持既有判空契约：空包裹节点不弹空白
+   *  面板）；template（内容不直接渲染）与显式 hidden（视觉不可见）判空 */
+  private elementHasRenderableContent(el: Element): boolean {
+    if (el.localName === 'template') return false
+    if (el.hasAttribute('hidden')) return false
+    if (OASPopover.SELF_RENDERING_TAGS.has(el.localName)) return true
+    for (const child of el.childNodes) {
+      if (this.isRealContentNode(child)) return true
+    }
+    return false
+  }
+
+  /** P22 暂存记录是否在案（destroy-on-hide 关闭后命名 slot 节点改名暂存；宿主 light DOM
+   *  与 portal 宿主双查——append-to 挂载期节点物理位置在两者间摆渡） */
+  private hasStashedSlots(): boolean {
+    if (this.querySelector('[data-oas-popover-stash]') != null) return true
+    return this.portalSession?.host.querySelector('[data-oas-popover-stash]') != null
+  }
+
   /** P15 hide-empty 判空：无标题/正文/任一命名 slot 内容即空面板（closable 关闭按钮不算内容）。
    *  命名 slot 判空按「面板 slot 的实际分配」（assignedNodes）口径——append-to 挂载把节点
    *  物理搬进 portal 宿主，且 slotchange 在桥接瞬间同步重入（此时 portalSession 句柄尚未
@@ -655,51 +710,69 @@ export class OASPopover extends OASElement {
   private isEmptyPopup(): boolean {
     if ((this.titleCache ?? '') !== '') return false
     if (this.getAttr('content', '') !== '') return false
+    // P22 暂存节点纳入内容判据：requestOpen 在 update 恢复挂载（unstash）之前判空，关闭后
+    // 节点已改名脱离分配——按暂存记录归还判据，否则 hide-empty + destroy-on-hide 有内容
+    // 面板关闭后无法再次打开。暂存记录只在关闭态存在（打开瞬间 update 开头 unstash 清空），
+    // hide-empty 的空内容拦截（无 slot 节点从未暂存）不受影响
+    if (this.hasStashedSlots()) return false
     if (this.panel) {
       for (const name of SLOT_NAMES) {
         const slot = this.panel.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)
         if (slot) {
-          const assigned = slot.assignedNodes()
-          for (const n of assigned) {
-            if ((n.textContent ?? '').trim() !== '') return false
-            if (n.nodeType === Node.ELEMENT_NODE && (n as Element).childElementCount > 0) return false
+          for (const n of slot.assignedNodes()) {
+            if (this.isRealContentNode(n)) return false
           }
           continue
         }
         for (const n of this.querySelectorAll<HTMLElement>(`[slot="${name}"]`)) {
-          if ((n.textContent ?? '').trim() !== '' || n.childElementCount > 0) return false
+          if (this.isRealContentNode(n)) return false
         }
         const host = this.portalSession?.host
         for (const n of host?.querySelectorAll<HTMLElement>(`[slot="${name}"]`) ?? []) {
-          if ((n.textContent ?? '').trim() !== '' || n.childElementCount > 0) return false
+          if (this.isRealContentNode(n)) return false
         }
       }
       return true
     }
     for (const n of this.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
-      if ((n.textContent ?? '').trim() !== '' || n.childElementCount > 0) return false
+      if (this.isRealContentNode(n)) return false
     }
     return true
   }
 
   // —— P22 destroy-on-hide：关闭后销毁内容（slot 节点 slot 名改写脱离分配 + hidden，属性文本清空）——
 
+  /** destroy-on-hide 暂存/恢复的查找范围：宿主 light DOM + portal 宿主——append-to 关闭
+   *  路径 destroyContent 先于 syncPortal(false) 执行（命名 slot 节点尚桥接在 portal 宿主），
+   *  单查宿主 light DOM 会漏标，stash 在 append-to 下永不生效（与 hasStashedSlots 双查
+   *  口径一致）。无重入隐患：stash 的属性改动不触发宿主 childList，portal 会话未挂
+   *  onHostMutation（宿主属性变化不转发） */
+  private stashScope(): ParentNode[] {
+    const scope: ParentNode[] = [this]
+    if (this.portalSession) scope.push(this.portalSession.host)
+    return scope
+  }
+
   /** 销毁面板内容：宿主 light DOM 节点不删（宿主资产），改写 slot 名脱离面板分配并 hidden */
   private stashSlots(): void {
-    for (const n of this.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
-      n.dataset.oasPopoverStash = n.getAttribute('slot') ?? 'content'
-      n.setAttribute('slot', 'oas-popover-stash')
-      n.hidden = true
+    for (const root of this.stashScope()) {
+      for (const n of root.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
+        n.dataset.oasPopoverStash = n.getAttribute('slot') ?? 'content'
+        n.setAttribute('slot', 'oas-popover-stash')
+        n.hidden = true
+      }
     }
   }
 
-  /** 打开瞬间恢复挂载：slot 名还原、hidden 摘除（分配恢复） */
+  /** 打开瞬间恢复挂载：slot 名还原、hidden 摘除（分配恢复）；查找范围同 stashSlots 双查 */
   private unstashSlots(): void {
-    for (const n of this.querySelectorAll<HTMLElement>('[slot="oas-popover-stash"]')) {
-      const orig = n.dataset.oasPopoverStash ?? 'content'
-      delete n.dataset.oasPopoverStash
-      n.setAttribute('slot', orig)
-      n.hidden = false
+    for (const root of this.stashScope()) {
+      for (const n of root.querySelectorAll<HTMLElement>('[slot="oas-popover-stash"]')) {
+        const orig = n.dataset.oasPopoverStash ?? 'content'
+        delete n.dataset.oasPopoverStash
+        n.setAttribute('slot', orig)
+        n.hidden = false
+      }
     }
   }
 

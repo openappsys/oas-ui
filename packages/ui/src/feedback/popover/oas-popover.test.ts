@@ -3521,6 +3521,122 @@ describe('OASPopover P22 destroy-on-hide（关闭后销毁内容）', () => {
   })
 })
 
+describe('OASPopover P15×P22 hide-empty × destroy-on-hide（关闭后再开）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => unmountAll())
+
+  it('hide-empty + destroy-on-hide + 命名 slot：点击开 → 点击关 → 再点击正常重开', () => {
+    const el = mount({ 'hide-empty': '', 'destroy-on-hide': '' })
+    const inner = document.createElement('div')
+    inner.setAttribute('slot', 'content')
+    inner.textContent = '面板内容'
+    el.appendChild(inner)
+    const trigger = el.querySelector('button')!
+    trigger.click() // 开
+    expect(el.hasAttribute('open')).toBe(true)
+    trigger.click() // 关（destroy-on-hide 暂存 slot 节点：改名 + hidden）
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(inner.hidden, '前置：关闭后 slot 节点已暂存不可见').toBe(true)
+    trigger.click() // 再开：requestOpen 判空须把暂存节点算作内容，否则永远无法重开
+    expect(el.hasAttribute('open'), '关闭后再次点击应正常重开').toBe(true)
+    expect(inner.hidden, '重开后暂存节点恢复挂载').toBe(false)
+  })
+
+  it('hide-empty + destroy-on-hide + append-to=body：portal 搬回宿主后点击正常重开', async () => {
+    const el = mount({ 'hide-empty': '', 'destroy-on-hide': '', 'append-to': 'body' })
+    const inner = document.createElement('div')
+    inner.setAttribute('slot', 'content')
+    inner.textContent = '面板内容'
+    el.appendChild(inner)
+    const trigger = el.querySelector('button')!
+    trigger.click() // 开
+    await sleep(20)
+    expect(el.hasAttribute('open')).toBe(true)
+    trigger.click() // 关
+    await sleep(20)
+    expect(el.hasAttribute('open')).toBe(false)
+    const stashed = el.querySelector('[data-oas-popover-stash]')
+    expect(stashed, 'append-to 关闭后节点带暂存标记（宿主/portal 宿主双 scope 暂存）').not.toBeNull()
+    expect((stashed as HTMLElement).hidden, '暂存节点不可见').toBe(true)
+    trigger.click() // 再开
+    await sleep(20)
+    expect(el.hasAttribute('open'), 'append-to 关闭后再次点击应正常重开').toBe(true)
+  })
+})
+
+describe('OASPopover P15 hide-empty 内容判据（void 元素 / template / 空白）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => unmountAll())
+
+  it('<img> 直挂命名 slot（无文本 void 可渲染元素）：视为有内容可打开', () => {
+    const el = mount({ 'hide-empty': '' })
+    const img = document.createElement('img')
+    img.setAttribute('slot', 'content')
+    el.appendChild(img)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), 'img 直挂命名 slot 应打开（不套 div 也算内容）').toBe(true)
+  })
+
+  it('<input> 直挂命名 slot（无文本表控元素）：视为有内容可打开', () => {
+    const el = mount({ 'hide-empty': '' })
+    const input = document.createElement('input')
+    input.setAttribute('slot', 'content')
+    el.appendChild(input)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), 'input 直挂命名 slot 应打开').toBe(true)
+  })
+
+  it('空容器 <div slot="content"></div> 仍判空拦截（空包裹节点不弹空白面板）', () => {
+    const el = mount({ 'hide-empty': '' })
+    const empty = document.createElement('div')
+    empty.setAttribute('slot', 'content')
+    el.appendChild(empty)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), '完全空的容器不构成内容（既有契约）').toBe(false)
+  })
+
+  it('<span slot="content"> </span>（仅空白文本）仍判空拦截', () => {
+    const el = mount({ 'hide-empty': '' })
+    const span = document.createElement('span')
+    span.setAttribute('slot', 'content')
+    span.textContent = '   '
+    el.appendChild(span)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), '空白文本容器不构成内容').toBe(false)
+  })
+
+  it('<div slot="content"><img></div>（容器含 void 子元素）视为有内容可打开', () => {
+    const el = mount({ 'hide-empty': '' })
+    const box = document.createElement('div')
+    box.setAttribute('slot', 'content')
+    box.appendChild(document.createElement('img'))
+    el.appendChild(box)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), '容器内的 img 构成可渲染内容').toBe(true)
+  })
+
+  it('裸空白文本节点仍判空拦截（无元素直挂不构成内容）', () => {
+    const el = mount({ 'hide-empty': '' })
+    el.appendChild(document.createTextNode('   '))
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open')).toBe(false)
+  })
+
+  it('<template slot="content"> 仍判空拦截（模板不是可渲染内容）', () => {
+    const el = mount({ 'hide-empty': '' })
+    const tpl = document.createElement('template')
+    tpl.setAttribute('slot', 'content')
+    tpl.innerHTML = '<span>模板内容</span>'
+    el.appendChild(tpl)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), 'template 直挂命名 slot 不构成内容').toBe(false)
+  })
+})
+
 describe('OASPopover P23 breakpoints（断点响应）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

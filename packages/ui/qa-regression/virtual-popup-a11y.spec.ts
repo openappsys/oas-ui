@@ -574,3 +574,128 @@ test('popover hide-empty + append-to=body + 纯命名 slot 内容：受控展开
     { timeout: 5000 },
   )
 })
+
+test('popover hide-empty + destroy-on-hide + 命名 slot：点击开 → 点击关 → 再点击正常重开', async ({ page }) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction((t) => customElements.get(t) != null, 'oas-popover', { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popover')
+    el.id = 'e2e-pop-destroy-reopen'
+    el.setAttribute('hide-empty', '')
+    el.setAttribute('destroy-on-hide', '')
+    el.innerHTML = '<button>触发</button>'
+    const c = document.createElement('div')
+    c.setAttribute('slot', 'content')
+    c.textContent = '面板内容'
+    el.appendChild(c)
+    el.style.cssText = 'position:fixed;top:150px;left:340px;width:280px;z-index:2147483647;'
+    document.body.appendChild(el)
+  })
+  await page.waitForSelector('#e2e-pop-destroy-reopen', { state: 'attached', timeout: 15000 })
+  const trigger = page.locator('#e2e-pop-destroy-reopen > button')
+  await trigger.click() // 开
+  await page.waitForFunction((i) => document.querySelector(`#${i}`)!.hasAttribute('open'), 'e2e-pop-destroy-reopen', {
+    timeout: 5000,
+  })
+  await trigger.click() // 关（destroy-on-hide 暂存 slot 节点：改名 + hidden）
+  await page.waitForFunction((i) => !document.querySelector(`#${i}`)!.hasAttribute('open'), 'e2e-pop-destroy-reopen', {
+    timeout: 5000,
+  })
+  await trigger.click() // 再开：requestOpen 判空须把暂存节点算作内容
+  await page.waitForFunction((i) => document.querySelector(`#${i}`)!.hasAttribute('open'), 'e2e-pop-destroy-reopen', {
+    timeout: 5000,
+  })
+  const reopened = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    const panel = el.shadowRoot?.querySelector('[part="panel"]')
+    return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null }
+  }, 'e2e-pop-destroy-reopen')
+  expect(reopened.ariaHidden, '重开后面板正常显示（hide-empty 不拦截暂存内容）').toBe('false')
+})
+
+test('popover hide-empty + destroy-on-hide + append-to=body + 命名 slot：关闭后再点击正常重开', async ({ page }) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction((t) => customElements.get(t) != null, 'oas-popover', { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popover')
+    el.id = 'e2e-pop-destroy-reopen-portal'
+    el.setAttribute('hide-empty', '')
+    el.setAttribute('destroy-on-hide', '')
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button>'
+    const c = document.createElement('div')
+    c.setAttribute('slot', 'content')
+    c.textContent = '面板内容'
+    el.appendChild(c)
+    el.style.cssText = 'position:fixed;top:300px;left:340px;width:280px;z-index:2147483647;'
+    document.body.appendChild(el)
+  })
+  await page.waitForSelector('#e2e-pop-destroy-reopen-portal', { state: 'attached', timeout: 15000 })
+  const trigger = page.locator('#e2e-pop-destroy-reopen-portal > button')
+  await trigger.click() // 开
+  await page.waitForFunction(
+    (i) => document.querySelector(`#${i}`)!.hasAttribute('open'),
+    'e2e-pop-destroy-reopen-portal',
+    { timeout: 5000 },
+  )
+  await trigger.click() // 关
+  await page.waitForFunction(
+    (i) => !document.querySelector(`#${i}`)!.hasAttribute('open'),
+    'e2e-pop-destroy-reopen-portal',
+    { timeout: 5000 },
+  )
+  // 暂存标记断言：destroyContent 先于 syncPortal(false) 执行时（桥接节点尚在 portal 宿主），
+  // 单查宿主 light DOM 的 stashSlots 漏标——stash 查找须覆盖 portal 宿主（搬回宿主时标记随行）
+  await page.waitForFunction(
+    (i) => {
+      const n = document.querySelector(`#${i} [data-oas-popover-stash]`)
+      return n != null && (n as HTMLElement).hidden
+    },
+    'e2e-pop-destroy-reopen-portal',
+    { timeout: 5000 },
+  )
+  await trigger.click() // 再开
+  await page.waitForFunction(
+    (i) => document.querySelector(`#${i}`)!.hasAttribute('open'),
+    'e2e-pop-destroy-reopen-portal',
+    { timeout: 5000 },
+  )
+  const reopened = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    let host: HTMLElement | null = null
+    for (const h of document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')) {
+      if ((h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el) host = h
+    }
+    const panel = el.shadowRoot?.querySelector('[part="panel"]') ?? host?.shadowRoot?.querySelector('[part="panel"]')
+    return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null }
+  }, 'e2e-pop-destroy-reopen-portal')
+  expect(reopened.ariaHidden, 'append-to 重开后面板正常显示').toBe('false')
+})
+
+test('popover hide-empty + <img> 直挂命名 slot：无文本 void 元素视为有内容可打开', async ({ page }) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction((t) => customElements.get(t) != null, 'oas-popover', { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popover')
+    el.id = 'e2e-pop-void-content'
+    el.setAttribute('hide-empty', '')
+    el.innerHTML = '<button>触发</button>'
+    const img = document.createElement('img')
+    img.setAttribute('slot', 'content')
+    img.alt = '内容图'
+    el.appendChild(img)
+    el.style.cssText = 'position:fixed;top:450px;left:340px;width:280px;z-index:2147483647;'
+    document.body.appendChild(el)
+  })
+  await page.waitForSelector('#e2e-pop-void-content', { state: 'attached', timeout: 15000 })
+  await page.locator('#e2e-pop-void-content > button').click()
+  await page.waitForFunction((i) => document.querySelector(`#${i}`)!.hasAttribute('open'), 'e2e-pop-void-content', {
+    timeout: 5000,
+  })
+  const state = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    const panel = el.shadowRoot?.querySelector('[part="panel"]')
+    return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null }
+  }, 'e2e-pop-void-content')
+  expect(state.ariaHidden, 'img 直挂命名 slot：面板正常显示（不套 div 也算内容）').toBe('false')
+})
