@@ -987,7 +987,9 @@ describe('OASTreeSelect 虚拟滚动（virtual）', () => {
     for (let i = 0; i < 30; i++) {
       btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     }
-    expect(btn.getAttribute('aria-activedescendant')).toBe('tree-opt-30')
+    // 虚拟模式行恒渲染在嵌套 vlist 的内层 shadow（与 portal 无关）：activedescendant IDREF
+    // 跨 shadow 不被 AT 解析，写了即悬空引用——一律不写，高亮播报走 live region
+    expect(btn.getAttribute('aria-activedescendant')).toBeNull()
     const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
     expect(vp.scrollTop).toBe(828)
     // happy-dom 不自动触发 scroll：手动派发后窗口重算，高亮项应在窗口内
@@ -1122,6 +1124,44 @@ describe('OASTreeSelect 虚拟模式活动项 live region 播报', () => {
     trigger(el).click()
     expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
     expect(liveOf(el)?.textContent ?? '', '播报器不在被搬移的面板内，与 trigger 同树必达').toBe('根，1 之 51')
+  })
+
+  it('virtual + portal=off：同样不写 activedescendant（行恒在 vlist 内层 shadow，与 portal 无关），播报走 live region', () => {
+    const el = mount({ virtual: '', expanded: '["root"]', options: VIRTUAL_OPTIONS }) // mount 默认 portal=off
+    trigger(el).click()
+    expect((el as unknown as { portalSession?: unknown }).portalSession, '前置：portal=off 无会话').toBeNull()
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      '虚拟承载时不写跨 vlist 内层 shadow 的悬空 IDREF（axe aria-valid-attr-value 实抓）',
+    ).toBeNull()
+    expect(liveOf(el)?.textContent ?? '', '高亮播报改走 live region（与 trigger 同树必达）').toBe('节点 0，2 之 51')
+  })
+
+  it('关闭面板即同步清空 live region（播报通道随面板关闭终结）', async () => {
+    const el = mount({ virtual: '', expanded: '["root"]', options: VIRTUAL_OPTIONS })
+    trigger(el).click()
+    const live = liveOf(el)!
+    expect(live.textContent, '展开即播报').toBe('根，1 之 51')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-expanded'), '面板已关闭').toBe('false')
+    expect(live.textContent, '关闭同步清空（面板已关，live region 无内容可播）').toBe('')
+    await Promise.resolve()
+    expect(live.textContent, '微任务检查点后仍为空').toBe('')
+  })
+
+  it('同文案在途写回微任务遇同步关闭：不幽灵写回', async () => {
+    const el = mount({ virtual: '', options: JSON.stringify([{ label: '根', value: 'root' }]) })
+    trigger(el).click()
+    const live = liveOf(el)!
+    expect(live.textContent, '展开即播报').toBe('根，1 之 1')
+    // ↓ 回绕到自身 → 同文案分支：同步清空 + 微任务写回在途
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '前置：同文案同步清空已在途').toBe('')
+    // 写回微任务尚未执行即同步关闭面板
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await Promise.resolve()
+    expect(live.textContent, '关闭作废在途写回（微任务后无幽灵播报文案）').toBe('')
   })
 
   it('非 virtual：不写 live region 且 activedescendant 保留（非虚拟非 portal 行为不回归）', () => {

@@ -30,6 +30,8 @@ class TableAutoHeightController implements TableAutoHeightCapability, ReactiveCo
   /** 待同帧合并的测量（displayIdx -> height），rAF _flush 时统一回填 */
   private pending = new Map<number, number>()
   private flushScheduled = false
+  /** 在途测量 flush 的 rAF 句柄：断连时取消（回调不得在宿主摘除后仍回填/触发同步） */
+  private flushRaf = 0
   /** 未测行收敛轮询的 rAF 句柄（链式自驱，见 scheduleProbe） */
   private probeRaf = 0
   /** 渲染代次：每次 tbody 重建递增（放行态会被渲染重写内联高，跨渲染须重新探测） */
@@ -131,6 +133,11 @@ class TableAutoHeightController implements TableAutoHeightCapability, ReactiveCo
     this.observer?.disconnect()
     this.observer = null
     this.pending.clear()
+    if (this.flushRaf) {
+      cancelAnimationFrame(this.flushRaf)
+      this.flushRaf = 0
+    }
+    this.flushScheduled = false
     if (this.probeRaf) {
       cancelAnimationFrame(this.probeRaf)
       this.probeRaf = 0
@@ -156,7 +163,8 @@ class TableAutoHeightController implements TableAutoHeightCapability, ReactiveCo
     }
     if (this.pending.size === 0 || this.flushScheduled) return
     this.flushScheduled = true
-    requestAnimationFrame(() => {
+    this.flushRaf = requestAnimationFrame(() => {
+      this.flushRaf = 0
       this.flushScheduled = false
       let changed = false
       for (const [idx, h] of this.pending) {

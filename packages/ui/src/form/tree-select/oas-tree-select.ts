@@ -729,6 +729,8 @@ export class OASTreeSelect extends OASFormElement {
   private announcerEl: HTMLElement | null = null
   /** 展开播报周期标记：每展开周期只播报一次（异步数据晚到补播计入同周期），关闭重置 */
   private openAnnounced = false
+  /** 播报代次：每次播报/面板关闭都递增，作废在途的同文案写回微任务（防旧文案覆盖新文案、关闭后幽灵播报） */
+  private announceSeq = 0
   /** 搜索关键词（面板顶部搜索框；仅 filterable 时生效） */
   private searchQuery = ''
   /** 懒加载中节点集合（value） */
@@ -1266,6 +1268,9 @@ export class OASTreeSelect extends OASFormElement {
       this.syncAriaActiveDescendant()
       // 播报周期随面板关闭结束：下次展开重新计数
       this.openAnnounced = false
+      // 作废在途播报写回微任务 + 同步清空播报器：面板已关，任何写回都是幽灵播报
+      this.announceSeq++
+      if (this.announcerEl) this.announcerEl.textContent = ''
     }
   }
 
@@ -2267,12 +2272,16 @@ export class OASTreeSelect extends OASFormElement {
   /**
    * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
    * AT 可打断重读；同文案重复先清空再下一拍写入，保证「变化」真实发生。
+   * 写回微任务带代次守卫：期间发生更新播报或面板关闭（代次递增）即作废，
+   * 防旧文案在「更新文案之后 / 面板关闭之后」写回（旧微任务覆盖新文案 / 幽灵播报）。
    */
   private writeAnnouncement(text: string): void {
     const live = this.ensureAnnouncer()
+    const seq = ++this.announceSeq
     if (live.textContent === text) {
       live.textContent = ''
       queueMicrotask(() => {
+        if (seq !== this.announceSeq || !this.openState) return
         live.textContent = text
       })
       return
@@ -2301,10 +2310,11 @@ export class OASTreeSelect extends OASFormElement {
   /** combobox 的 aria-activedescendant 指向高亮行（仅展开时） */
   private syncAriaActiveDescendant(): void {
     if (!this.triggerEl) return
-    // portal 态不写 activedescendant：节点行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
-    // （悬空引用，axe aria-valid-attr-value 实抓）——对齐 auto-complete/select/combobox 模式；
-    // 虚拟模式的 vlist 内层 shadow 跨树播报缺口与 portal 无关（NVDA ㊴ 需求单同族，记录）
-    if (!this.openState || this.portalSession || this.visibleFlat().length === 0) {
+    // portal 态不写 activedescendant：节点行被搬入 body 级宿主，跨 shadow IDREF 不被 AT 解析
+    // （悬空引用，axe aria-valid-attr-value 实抓）——对齐 auto-complete/select/combobox 模式。
+    // 虚拟承载同理且与 portal 无关：行恒渲染在嵌套 oas-virtual-list 的内层 shadow，即便
+    // portal="off" 原位路径 IDREF 也跨树不可解析——高亮播报统一走 live region（announceActiveInVirtual）
+    if (!this.openState || this.portalSession || this.virtualListActive() || this.visibleFlat().length === 0) {
       this.triggerEl.removeAttribute('aria-activedescendant')
       return
     }

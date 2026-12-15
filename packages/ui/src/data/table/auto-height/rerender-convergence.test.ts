@@ -262,4 +262,28 @@ describe('row-auto-height 重渲染鲁棒性（测量循环收敛）', () => {
     }
     expect(c.heightAt(0), '被钳回的未测行须重新探测并收敛真高').toBe(NATURAL(0))
   })
+
+  it('RED-6：flush 排队中断连——在途 rAF 取消 + flushScheduled 复位，重连后新 RO 回调正常调度', async () => {
+    const { el } = mount()
+    observer = ROStub.instances.at(-1)!
+    const c = cap(el)
+    const ctrl = cap(el) as unknown as { flushScheduled: boolean; flushRaf: number }
+    // 排入一次测量 flush：RO 回调有实测 → flushScheduled 置位 + rAF 在途
+    dispatchResize(observer, stampedRows(el))
+    expect(ctrl.flushScheduled, '前置：测量 flush 已排队').toBe(true)
+    // 断连：在途 flush 必须立即取消并复位标志（不靠回调自身清理——回调若照跑，
+    // 会在宿主摘除后照常回填测量并触发同步，且陈旧 true 会挡掉重连后首次调度）
+    el.remove()
+    expect(ctrl.flushScheduled, '断连即复位 flushScheduled').toBe(false)
+    await flushRaf()
+    expect(c.heightAt(0), '已取消的在途 flush 不得回填（行 0 真高 22 ≠ 预估 40，回填即此值变 22）').toBe(ESTIMATED)
+    // 重连：hostConnected 重建 RO；新回调照常排队 flush 并回填
+    document.body.appendChild(el)
+    const observer2 = ROStub.instances.at(-1)!
+    expect(observer2, '重连新建 RO 实例').not.toBe(observer)
+    dispatchResize(observer2, stampedRows(el))
+    expect(ctrl.flushScheduled, '重连后测量 flush 照常调度（无陈旧标志遮挡）').toBe(true)
+    await flushRaf()
+    expect(c.heightAt(0), '重连后测量正常回填真高').toBe(NATURAL(0))
+  })
 })

@@ -2,6 +2,11 @@
 
 ## [未发布]
 
+- **fix(ui)：table `row-auto-height` 测量收敛死锁修复**：收缩探测原挂在测量事件上（事件驱动而非轮询），放行行真高恰等于缓存值时测量无变化不触发重渲染、探测断链，实测行高停滞在首几行、滚动总高不收敛；改为链式 rAF 自驱放行未测行 + 渲染代次挡板（同代次不重复放行防「真高等于预估高」空转、整帧重建换代次防钳回漏测，全部测完自然终止）+ 首帧补观测 + 跨世代待测状态清理
+- **fix(ui)：badge 缎带卡片坍缩、premium 暗色对比度与 bookmark 横挂裁字**：card 容器查询节点的子树固有宽度贡献为 0，在 flex 行 / `oas-badge` 包裹等收缩上下文且无显式宽度时卡片坍缩为边框宽（`card` 文档补收缩上下文契约，badge 缎带/质感 demo 补显式宽度）；premium 金属质感由多色渐变 + 文字祖先 `drop-shadow` 改为实底 `--oas-preset-gold` + inset 高光刻感（修复暗色下对比度合成回退误判）；bookmark 横挂改用 `top: calc(50% - 16px)` 定位消除 transform 合成层与 clip-path 光栅化裁字，燕尾尖角改 12px 定深 + 物理内边距避让 + 文字防压缩；zigzag 锯齿端补内边距防切首字母
+- **fix(ui)：form-list 虚拟滚动 WebKit 末行不可达**：窗口换帧由「清空再插入」改为「先挂新帧再移除旧帧」，消除清空瞬间内容高度骤降触发 WebKit 就地夹小 `scrollTop` 且不回弹；补目标滚动位恢复与贴底保持
+- **fix(ui)：tree-select 虚拟模式高亮项读屏播报**：选项行在嵌套虚拟列表 shadow 内，跨 shadow `aria-activedescendant` 不被辅助技术解析；补常驻 live region（与触发器同树），展开即播报、异步选项晚到补播、方向键移动播报「label，N 之 M」，虚拟承载态不再写悬空 `aria-activedescendant`
+
 - **feat(ui)：浮层 portal 共享设施 + select 实验性 opt-in（嵌入合规第一步，默认路径不变）**：新增共享设施 `shared/overlay-portal`（body 级宿主 + open shadow 样式注入 + STYLE 变量按宿主 computed 解析值转发 + slot 桥接 + 原父原位还原 + 宿主变化转发回调 + top-layer 后端预留）；`oas-select` 新增 `portal="on"` 实验性开关——打开时面板 portal 到 body 级宿主，transform / filter / backdrop-filter / contain 祖先内锚定精确（原位 fixed 会被捕获错位，审计实测 +17~670px），关闭即还原原位；**缺省即 portal**（三类副作用已消解：宿主状态镜像 / direction·font·color 继承转发 / portal 态 live region 读屏通道，`portal="off"` 回退原位）；表格编辑通道指针抑制 portal 感知；真浏览器回归固化（transform 祖先锚定精确 + 回收 + 交互流 + 原位对照）
 
 - **feat(ui)：栅格 span 容器口径（`oas-grid[breakpoint-scope="container"]`，与视口口径并存）**：新增 opt-in 属性 `breakpoint-scope`（缺省 / `viewport` = 原视口断点，零行为变化；非法值 dev 告警一次后回落视口）。设为 `container` 时，其子项 `span` / `offset` 的断点改按**本栅格宿主的实际宽度**判定——组件被嵌进窄栏 / 窄卡片而窗口很宽时也能正确切换。宿主同时挂 `container-type: inline-size` + `container-name: oas-grid`（定为宽 block 才挂；命名容器对外暴露，宿主可直接写 `@container oas-grid (...)` 定制后代样式）。判定分工：`grid-column` 写在子项根上、`@container` 不能查询容器自身，故子项经 `ResizeObserver` 观察宿主宽度 + min-width 级联映射（`shared/container-breakpoint`：同一宿主多子项共享一个观察器；无 `ResizeObserver` 回落基础值；SSR 首帧按基础值、客户端观察后落定）；口径切换时栅格主动驱动子项重算。`columns` 断点简写仍按视口（自动等分的骨架列数，与 `span` 互斥）。单测（四象限矩阵 / 缺省零变化 / 动态宽度 / 口径切换 / 孤立子项 / columns 模式忽略）+ chromium e2e（1280 窗口 + 320px 宿主：容器口径堆叠、视口口径不切换、宿主放宽还原）
