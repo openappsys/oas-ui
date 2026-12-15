@@ -662,6 +662,48 @@ describe('P6 键盘可达：Esc 关闭当前', () => {
     await Promise.resolve()
     expect(document.body.querySelectorAll('oas-toast').length).toBe(1)
   })
+
+  // 缺陷回归（断连重连丢监听）：onKeydown 曾在 render() 里经 onCleanup 摘除——
+  // 基类 disconnectedCallback 清空 cleanupFns，且重连走 onReconnect（本组件未覆写），
+  // 不重跑 render() → 摘挂重连（re-parent / KeepAlive）后 Esc 关闭监听永久丢失。
+  // 修复口径（对齐同文件 pointerenter/focusin 宿主监听先例）：宿主自身监听随宿主节点
+  // 存活与 GC，render() 首连仅挂一次不叠加，不进 cleanupFns。
+  it('断连重连（re-parent）后 Esc 关闭不丢失：焦点在重连的 B 内按 Esc 只关 B 不关 A', async () => {
+    toast.info({ title: 'A', duration: 0 })
+    toast.info({ title: 'B', duration: 0 })
+    const toasts = all()
+    const a = toasts[0]!
+    const b = toasts[1]!
+    // 断连重连（re-parent / KeepAlive 摘挂场景）；监听在摘挂后注册，
+    // 不把 disconnectedCallback 对外部 remove 的 external close 计入
+    b.remove()
+    document.body.appendChild(b)
+    const closed: string[] = []
+    a.addEventListener('oas-close', () => closed.push('A'))
+    b.addEventListener('oas-close', () => closed.push('B'))
+    // 重连后 Esc：只关 B，A 不被误关
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(closed, '重连后的 B Esc 关闭生效，且 A 不被误关').toEqual(['B'])
+    await tick(LEAVE + 50)
+    expect(a.isConnected, 'A 保持打开，仍存活在文档中').toBe(true)
+    expect(b.isConnected, 'B 播完离场动画后移除').toBe(false)
+  })
+
+  it('断连重连后监听不叠加：重开 B 后一次 Esc 只派一次 oas-close', async () => {
+    toast.info({ title: 'B', duration: 0 })
+    const b = el()
+    b.remove()
+    document.body.appendChild(b)
+    // 重开：open 翻转走完整关-开边沿（重连态 + 二次断开也不重挂第二份监听）
+    b.setAttribute('open', 'false')
+    b.setAttribute('open', 'true')
+    let closes = 0
+    b.addEventListener('oas-close', () => closes++)
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(closes, '监听只挂一份，Esc 单次消费').toBe(1)
+    await tick(LEAVE + 50)
+    expect(b.isConnected).toBe(false)
+  })
 })
 
 describe('P7 屏幕阅读器敏感度控制（politeness）', () => {

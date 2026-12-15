@@ -389,9 +389,12 @@ export class OASToast extends OASElement {
       .querySelector<HTMLSlotElement>('slot[name="title"]')
       ?.addEventListener('slotchange', () => this.syncUi())
 
-    // 键盘可达：焦点在本 toast 内时 Esc 关闭当前
+    // 键盘可达：焦点在本 toast 内时 Esc 关闭当前。
+    // 宿主自身监听不进 onCleanup（对齐下方 pointerenter/focusin 宿主监听先例）：监听随宿主节点
+    // 存活与 GC，不持任何外部引用；render() 基类仅首连执行一次，重连走 onReconnect
+    // （本组件未覆写）不重跑 render()——若在此经 onCleanup 摘除，断连重连
+    // （re-parent / KeepAlive 摘挂）后 cleanupFns 已清空且无人重绑，本地 Esc 关闭永久丢失。
     this.addEventListener('keydown', this.onKeydown)
-    this.onCleanup(() => this.removeEventListener('keydown', this.onKeydown))
 
     // 计时暂停：hover / 聚焦 / 窗口失焦（默认开，pause-on-* 显式 "false" 关闭）
     this.addEventListener('pointerenter', () => this.pauseOn('hover'))
