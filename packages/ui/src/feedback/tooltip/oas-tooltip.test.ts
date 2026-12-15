@@ -781,6 +781,69 @@ describe('OAStooltip', () => {
     }
   })
 
+  // I-1 回归：virtual 受控 tooltip（open 完全由外部控制）开态不压共享 Esc 层、不进模块兜底栈——
+  // 此前 virtual+open 压层后 handle→setOpen 对 virtual 早退，Esc 被消费却关不掉自己，
+  // 底层 modal（宿主级文档监听）收不到 Esc，一次 Esc 什么都关不掉（死锁）。
+  it('virtual 受控 tooltip 开态不消费 Esc：底层 modal 正常收到（受控 open 不被误关）', async () => {
+    let modalClosed = 0
+    let escPrevented: boolean | null = null
+    const hostModal = (e: Event): void => {
+      escPrevented = (e as KeyboardEvent).defaultPrevented
+      modalClosed++
+    }
+    const el = mountVirtual({ virtual: '', 'virtual-x': '100', 'virtual-y': '100', open: '', content: 'x' })
+    await Promise.resolve()
+    // 宿主级监听在组件监听之后注册：Esc 被幽灵层吞掉时 stopImmediatePropagation 会阻断本监听
+    document.addEventListener('keydown', hostModal)
+    try {
+      expect(el.hasAttribute('open'), '前置：受控 open 生效').toBe(true)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      expect(el.hasAttribute('open'), '受控 open 不被 Esc 误关').toBe(true)
+      expect(escPrevented, 'virtual tooltip 不消费 Esc').toBe(false)
+      expect(modalClosed, '底层 modal 正常收到 Esc').toBe(1)
+    } finally {
+      document.removeEventListener('keydown', hostModal)
+    }
+  })
+
+  it('开态切 virtual：Esc 归属随档摘除（不误关不消费），撤档恢复关闭', async () => {
+    const el = mount({ open: '', content: 'x' })
+    await Promise.resolve()
+    // 开态切入 virtual：Esc 层与模块栈随档摘除（open 转为完全受控）
+    el.setAttribute('virtual', '')
+    el.setAttribute('virtual-x', '50')
+    el.setAttribute('virtual-y', '50')
+    await Promise.resolve()
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    document.dispatchEvent(e)
+    expect(el.hasAttribute('open'), 'virtual 档受控 open 不被误关').toBe(true)
+    expect(e.defaultPrevented, 'virtual 档不消费 Esc').toBe(false)
+    // 撤档：Esc 归属恢复（打开态重新压层/登记）
+    el.removeAttribute('virtual')
+    await Promise.resolve()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    expect(el.hasAttribute('open'), '撤档后 Esc 恢复关闭').toBe(false)
+  })
+
+  // I-3 回归：模块兜底栈注册守卫——断连后写 open（attributeChangedCallback 在断连态仍跑
+  // update）不得登记幽灵实例：Esc 不被断连实例消费/误关；重连后恢复注册，Esc 恢复关闭。
+  it('断连写 open 后 Esc：实例不关闭、不消费事件；重连后恢复', async () => {
+    const el = mount({ open: '', content: 'x' })
+    await Promise.resolve()
+    el.remove()
+    // 断连写 open：update 在断连态照跑，此前 registerTip 无 isConnected 守卫 → 幽灵登记
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    document.dispatchEvent(e)
+    expect(el.hasAttribute('open'), '断连态 Esc 不误关幽灵实例').toBe(true)
+    expect(e.defaultPrevented, '断连态不消费 Esc').toBe(false)
+    document.body.appendChild(el)
+    await Promise.resolve()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    expect(el.hasAttribute('open'), '重连后 Esc 恢复关闭').toBe(false)
+  })
+
   it('aria-describedby：打开时触发元素关联 tip id（role=tooltip）', async () => {
     const el = mount({ open: '', content: 'x' })
     await Promise.resolve()

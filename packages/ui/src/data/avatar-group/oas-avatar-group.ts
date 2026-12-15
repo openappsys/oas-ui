@@ -133,6 +133,9 @@ const STYLE = `
 const openLayers: OASAvatarGroup[] = []
 
 function registerLayer(p: OASAvatarGroup): void {
+  // 断连守卫：openOverflow 是 public 通道、可在断连后触发，幽灵实例入栈会消费/误关
+  // 断连弹层（armEscapeLayer 已有同款守卫，两通道口径一致）
+  if (!p.isConnected) return
   if (openLayers.includes(p)) return
   openLayers.push(p)
   if (openLayers.length === 1) document.addEventListener('keydown', onDocumentKey)
@@ -316,7 +319,20 @@ export class OASAvatarGroup extends OASElement {
       this.closeOverflow()
     })
 
-    // 清理：Esc 栈 / 外点监听 / 计时器 / 滚动跟随（断开连接无孤儿）
+    // 清理：Esc 栈 / 外点监听 / 计时器 / 滚动跟随（断开连接无孤儿；重连经 bindLifecycle 重挂）
+    this.bindLifecycle()
+  }
+
+  /** 本连接周期的清理函数是否已注册（基类 disconnectedCallback 会执行并清空 cleanupFns，
+   *  重连需重挂；本标志防同一连接周期重复注册） */
+  private lifecycleBound = false
+
+  /** 连接期清理注册（Esc 栈 / 外点监听 / 计时器 / 滚动跟随）。
+   *  基类 disconnectedCallback 执行并清空 cleanupFns，重连必须重新注册，
+   *  否则第二次断开时重挂的 Esc 层/全局监听无主残留。 */
+  private bindLifecycle(): void {
+    if (this.lifecycleBound) return
+    this.lifecycleBound = true
     this.onCleanup(() => {
       this.disarmEscapeLayer()
       unregisterLayer(this)
@@ -501,6 +517,23 @@ export class OASAvatarGroup extends OASElement {
     this.portalSession?.destroy()
     this.portalSession = null
     super.disconnectedCallback()
+    this.lifecycleBound = false
+  }
+
+  /**
+   * 断开重连（append / re-parent / 路由缓存摘挂）：重挂清理注册位，打开态重压 Esc 层与
+   * 模块栈、重挂外点监听与滚动跟随（注册均幂等；closed 态零全局副作用）。
+   * 打开态重连不经 openOverflow 重开（overflowOpen 仍 true 会早退）——直接补挂注册通道，
+   * 不置 overflowOpen=false（会拆掉浮层视觉态）。
+   */
+  protected override onReconnect(): void {
+    this.bindLifecycle()
+    if (!this.overflowOpen) return
+    // 先压共享层再登记模块栈：层栈监听先于模块兜底监听绑定（注册顺序即触发顺序）
+    this.armEscapeLayer()
+    registerLayer(this)
+    addOutsideDismiss(this.handleOutside)
+    this.syncScrollFollow(true)
   }
 
   protected override update(): void {

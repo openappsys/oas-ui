@@ -1140,6 +1140,36 @@ describe('OASTable 行内编辑（inline editing）', () => {
     expect(input.value).toBe('李四')
   })
 
+  // portal 切档直写通道回归：此前 portal 变更落 update 快路径（portal 不进渲染签名 → 签名
+  // 一致命中快路径 settleEdit）——开态切档静默取消进行中的单元格编辑并丢未提交值。
+  // 现 portal 与 aria-label / caption 同级早退直写（重同步会话 + 回收单元格浮层，不触编辑）。
+  it('宿主切 portal 不取消进行中的单元格编辑（未提交值不丢、零误派事件）', () => {
+    const el = editMount()
+    const td = cells(el)[0]!
+    td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    const input = td.querySelector<HTMLInputElement>('input.cell-editor')!
+    input.value = '李四'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    let cancelled = 0
+    let submitted = 0
+    el.addEventListener('oas-edit-cancel', () => cancelled++)
+    el.addEventListener('oas-edit', () => submitted++)
+    // 开态切档 off → on / on → off：编辑器在、未提交值在、零误派事件
+    el.setAttribute('portal', 'on')
+    expect(td.querySelector('input.cell-editor'), '切 on 编辑不被取消').toBe(input)
+    expect(input.value, '切 on 未提交值不丢').toBe('李四')
+    el.setAttribute('portal', 'OFF')
+    expect(td.querySelector('input.cell-editor'), '切 off 编辑不被取消').toBe(input)
+    expect(input.value, '切 off 未提交值不丢').toBe('李四')
+    expect(td.getAttribute('data-editing')).toBe('true')
+    expect(cancelled, '零误派 oas-edit-cancel（静默拆即丢值）').toBe(0)
+    expect(submitted, '零误派 oas-edit（切档不是提交）').toBe(0)
+    // 编辑交互在切档后仍完整可用：Esc 取消照常还原
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(td.querySelector('input.cell-editor'), 'Esc 后编辑器移除').toBeNull()
+    expect(td.textContent, '还原为旧值').toContain('张三')
+  })
+
   it('可编辑格内交互组件（oas-button）双击不进入编辑（排除清单与行点击同源，修复前误入）', () => {
     // 缺陷固化：双击进编辑前的排除清单（input,select,textarea,button,a）命中不了 <oas-button>
     // 宿主——可编辑列行内嵌 oas-button（如自定义操作内容）时，双击会误判为「双击编辑」进入编辑态。

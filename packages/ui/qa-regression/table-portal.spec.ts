@@ -2,7 +2,7 @@
 // 覆盖：过滤面板落位与候选项渲染、点选后回收还原；单元格浮层 hover 落位与移出回收；
 // 开态动态切档（on ↔ off）双向重归位与大小写不敏感。
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { up, waitForTableMutationQuiet } from './helpers'
 
 /** 页面内按 owner 元素匹配自己的 portal 宿主（类名会撞，owner 反向引用为准） */
 const FIND_HOST_FN = `
@@ -269,4 +269,108 @@ test('table 单元格浮层开态动态切 portal：off 回收宿主还原节点
   `)
   expect(onState.detached, 'on 后浮层重新挂入宿主').toBe(true)
   expect(onState.visible, '重新 hover 显示全文').toBe(true)
+})
+
+// 开态切 portal 直写通道回归：此前 portal 变更落 update 快路径（portal 不进渲染签名）命中
+// settleEdit——切档静默取消进行中的单元格编辑并丢未提交值。现 portal 与 aria-label/caption
+// 同级早退直写（重同步过滤面板会话 + 回收单元格浮层），编辑态零感知。
+test('table 开态切 portal 不取消进行中的单元格编辑（未提交值不丢、零误派事件）', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => customElements.get('oas-table') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-table')
+    el.id = 'tb-portal-edit'
+    el.setAttribute('editable', '')
+    el.setAttribute('row-key', 'name')
+    el.setAttribute(
+      'columns',
+      JSON.stringify([
+        { key: 'name', title: '名称', editable: true },
+        { key: 'age', title: '年龄' },
+      ]),
+    )
+    el.setAttribute('data', JSON.stringify([{ name: '甲', age: 1 }]))
+    document.body.appendChild(el)
+  })
+  await up(page, '#tb-portal-edit')
+  // 等编辑装饰就绪 + tbody 重建静默（WebKit 重建风暴竞态，见 helpers 注），再单次直派 dblclick
+  await page.waitForFunction(
+    () => {
+      const td = document.querySelector('#tb-portal-edit')!.shadowRoot!.querySelector('tbody td')
+      return !!td && td.classList.contains('editable-cell')
+    },
+    null,
+    { timeout: 15000 },
+  )
+  await waitForTableMutationQuiet(page, 'tb-portal-edit')
+  await page.evaluate(() => {
+    const el = document.querySelector('#tb-portal-edit')!
+    ;(el.shadowRoot!.querySelector('tbody td') as HTMLElement).dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, composed: true }),
+    )
+  })
+  await page.waitForFunction(
+    () => !!document.querySelector('#tb-portal-edit')!.shadowRoot!.querySelector('input.cell-editor'),
+    null,
+    { timeout: 5000 },
+  )
+  // 布防误派事件探针 + 键入未提交值
+  await page.evaluate(() => {
+    const w = window as unknown as { __portalEditEvents?: { edit: number; cancel: number } }
+    w.__portalEditEvents = { edit: 0, cancel: 0 }
+    const el = document.querySelector('#tb-portal-edit')!
+    el.addEventListener('oas-edit', () => (w.__portalEditEvents!.edit += 1))
+    el.addEventListener('oas-edit-cancel', () => (w.__portalEditEvents!.cancel += 1))
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('input.cell-editor')!
+    input.value = '未提交值'
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+  })
+
+  // on → off：编辑器在、未提交值在、编辑态标记在
+  await page.evaluate(() => document.querySelector('#tb-portal-edit')!.setAttribute('portal', 'OFF'))
+  const offState = await page.evaluate(() => {
+    const el = document.querySelector('#tb-portal-edit')!
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('input.cell-editor')
+    return {
+      editor: !!input,
+      value: input?.value ?? null,
+      editing: !!el.shadowRoot!.querySelector('td[data-editing="true"]'),
+    }
+  })
+  expect(offState.editor, 'off 切档编辑器仍在').toBe(true)
+  expect(offState.value, 'off 切档未提交值不丢').toBe('未提交值')
+  expect(offState.editing, 'off 切档编辑态标记保持').toBe(true)
+
+  // off → on：同样零感知
+  await page.evaluate(() => document.querySelector('#tb-portal-edit')!.setAttribute('portal', 'on'))
+  const onState = await page.evaluate(() => {
+    const el = document.querySelector('#tb-portal-edit')!
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('input.cell-editor')
+    return { editor: !!input, value: input?.value ?? null }
+  })
+  expect(onState.editor, 'on 切档编辑器仍在').toBe(true)
+  expect(onState.value, 'on 切档未提交值不丢').toBe('未提交值')
+
+  const events = await page.evaluate(
+    () => (window as unknown as { __portalEditEvents?: { edit: number; cancel: number } }).__portalEditEvents,
+  )
+  expect(events?.cancel, '零误派 oas-edit-cancel（静默拆即丢值）').toBe(0)
+  expect(events?.edit, '零误派 oas-edit（切档不是提交）').toBe(0)
+
+  // 切档后编辑交互仍完整可用：Esc 取消照常还原
+  await page.evaluate(() => {
+    const el = document.querySelector('#tb-portal-edit')!
+    ;(el.shadowRoot!.querySelector('input.cell-editor') as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+    )
+  })
+  await page.waitForFunction(
+    () => !document.querySelector('#tb-portal-edit')!.shadowRoot!.querySelector('input.cell-editor'),
+    null,
+    { timeout: 5000 },
+  )
+  const cellText = await page.evaluate(
+    () => document.querySelector('#tb-portal-edit')!.shadowRoot!.querySelector('tbody td')!.textContent,
+  )
+  expect(cellText, 'Esc 取消还原为旧值').toBe('甲')
 })

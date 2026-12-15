@@ -1003,4 +1003,40 @@ describe('OASPopconfirm 断开重连（打开态）', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(el.hasAttribute('open'), '已断开元素的残留 Esc 层不得再收事件').toBe(true)
   })
+
+  // I-3 回归：模块 Esc 栈注册守卫——断连后写 open（attributeChangedCallback 在断连态仍跑
+  // update，「打开瞬间」分支照进）不得登记幽灵实例：Esc 不被断连实例消费/误关；
+  // 重连后 onReconnect 恢复注册，Esc 恢复关闭。
+  it('断连写 open 后 Esc：实例不关闭、不消费事件；重连后恢复', async () => {
+    const el = mount({ title: '确认' }) // 连接期保持收起（未开层不注册 Esc 栈）
+    await Promise.resolve()
+    el.remove()
+    el.setAttribute('open', '') // 断连写 open：update 照跑，此前 registerLayer 无守卫 → 幽灵登记
+    await Promise.resolve()
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    document.dispatchEvent(e)
+    expect(el.hasAttribute('open'), '断连态 Esc 不误关幽灵实例').toBe(true)
+    expect(e.defaultPrevented, '断连态不消费 Esc').toBe(false)
+    document.body.appendChild(el)
+    await Promise.resolve()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    expect(el.hasAttribute('open'), '重连后 Esc 恢复关闭').toBe(false)
+  })
+
+  // 幽灵外点监听回归：断连写 open 时 update 的 open 分支照跑——此前 addOutsideDismiss /
+  // syncScrollFollow 无断连守卫，断连期间外点/滚动会驱动断连实例（外点直接误关）。
+  // 断连态不挂全局监听，重连由 onReconnect 补挂。
+  it('断连写 open 后外点点击不关闭断连实例；重连后外点正常关闭', async () => {
+    const el = mount({ title: '确认' }) // 连接期保持收起（未挂任何全局监听）
+    await Promise.resolve()
+    el.remove()
+    el.setAttribute('open', '') // 断连写 open：update 照跑，此前 addOutsideDismiss 无守卫 → 幽灵监听
+    await Promise.resolve()
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(el.hasAttribute('open'), '断连态外点不关闭幽灵实例').toBe(true)
+    document.body.appendChild(el)
+    await Promise.resolve()
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(el.hasAttribute('open'), '重连后外点正常关闭（onReconnect 补挂）').toBe(false)
+  })
 })

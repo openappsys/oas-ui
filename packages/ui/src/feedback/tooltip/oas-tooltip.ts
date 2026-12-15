@@ -243,6 +243,9 @@ const STYLE = `
 const tipLayers: OAStooltip[] = []
 
 function registerTip(t: OAStooltip): void {
+  // 断连守卫：attributeChangedCallback 在断连后仍会跑 update，幽灵实例入栈会消费/误关
+  // 断连浮层（armEscapeLayer 已有同款守卫，两通道口径一致）
+  if (!t.isConnected) return
   if (tipLayers.includes(t)) return
   tipLayers.push(t)
   if (tipLayers.length === 1) document.addEventListener('keydown', onTipKey)
@@ -261,6 +264,9 @@ function onTipKey(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return
   const top = tipLayers[tipLayers.length - 1]
   if (!top) return
+  // virtual 受控模式（open 完全由外部控制）不归本组件：setOpen 对 virtual 早退，
+  // 处理它等于纯消费 Esc 且关不掉自己（死锁底层浮层），直接跳过
+  if (top.hasAttribute('virtual')) return
   top.setOpen(false, 'escape', 'escape-key')
   top.restoreFocus()
 }
@@ -348,9 +354,13 @@ export class OAStooltip extends OASElement {
   private armEscapeLayer(): void {
     if (this.releaseEscapeLayer) return
     if (!this.isConnected) return
+    // virtual 受控模式不压层：open 完全由外部控制，压层后 handle 经 setOpen（对 virtual
+    // 早退）关不掉自己却消费 Esc，底层 modal 层收不到 Esc（死锁）
+    if (this.hasAttr('virtual')) return
     this.releaseEscapeLayer = pushEscapeLayer({
       name: 'tooltip',
-      active: () => this.hasAttr('open'),
+      // 双保险：压层后动态切入 virtual 时 active=false，Esc 跳过本层（与 update 挂摘同步）
+      active: () => this.hasAttr('open') && !this.hasAttr('virtual'),
       handle: () => {
         this.setOpen(false, 'escape', 'escape-key')
         this.restoreFocus()
@@ -960,8 +970,11 @@ export class OAStooltip extends OASElement {
     this.openFromHost = false
     this.prevOpen = open
     // 模块级浮层栈（Esc 关闭用）：打开注册、关闭注销；共享 Esc 层随开/关同步压栈/释放
-    // （先压层再登记模块栈：层栈监听先于模块兜底监听绑定，注册顺序即触发顺序）
-    if (open) {
+    // （先压层再登记模块栈：层栈监听先于模块兜底监听绑定，注册顺序即触发顺序）。
+    // virtual 受控模式（open 完全由外部控制）不参与：压层后 handle 经 setOpen（对 virtual
+    // 早退）关不掉自己却消费 Esc，底层 modal 层收不到 Esc 永久死锁——不压层、不登记；
+    // 开态动态增删 virtual 时经本分支同步挂摘（撤档恢复 Esc 归属）。
+    if (open && !this.hasAttr('virtual')) {
       this.armEscapeLayer()
       registerTip(this)
     } else {

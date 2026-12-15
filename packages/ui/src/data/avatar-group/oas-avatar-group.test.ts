@@ -210,6 +210,88 @@ describe('OASAvatarGroup +N 折叠弹层', () => {
     expect(panel(el).getAttribute('aria-hidden'), 'IME 组合态保持打开').toBe('false')
   })
 
+  // I-3 回归：模块 Esc 栈注册守卫——断连态开层（public openOverflow 可在断连后触发）
+  // 不得登记幽灵实例：Esc 不被断连实例消费/误关；重连重开后恢复注册，Esc 恢复关闭。
+  it('断连态开层后 Esc：实例不关闭、不消费事件；重连后恢复', async () => {
+    const el = mount(5)
+    el.setAttribute('max', '3')
+    el.remove() // 断连（连接期未开层，不注册 Esc 栈）
+    el.openOverflow() // 断连开层：此前 registerLayer 无守卫 → 幽灵登记
+    await sleep(0)
+    expect(panel(el).getAttribute('aria-hidden'), '前置：断连开层生效').toBe('false')
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    document.dispatchEvent(e)
+    await sleep(0)
+    expect(panel(el).getAttribute('aria-hidden'), '断连态 Esc 不误关幽灵实例').toBe('false')
+    expect(e.defaultPrevented, '断连态不消费 Esc').toBe(false)
+    document.body.appendChild(el)
+    await sleep(0)
+    // 重连后按正常开层路径重开一次（恢复注册），Esc 恢复关闭
+    el.closeOverflow()
+    el.openOverflow()
+    await sleep(0)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    await sleep(0)
+    expect(panel(el).getAttribute('aria-hidden'), '重连后 Esc 恢复关闭').toBe('true')
+  })
+
+  // 开态断连重连回归：此前 onReconnect 未实现——remove→append 后 Esc 层/模块栈不重挂，
+  // Esc 永久失效。对齐断开重连先例：onReconnect 开态补挂（注册幂等，closed 态零副作用）。
+  it('开态断连重连：按 Esc 仍只关浮层并回焦豁免防重开（底层 modal 不连带）', async () => {
+    let modalClosed = 0
+    const releaseModal = pushEscapeLayer({
+      name: 'modal-test',
+      handle: () => {
+        modalClosed++
+        return true
+      },
+    })
+    const el = mount(5)
+    el.setAttribute('max', '3')
+    countBtn(el).click()
+    await sleep(0)
+    expect(panel(el).getAttribute('aria-hidden'), '前置：浮层已开').toBe('false')
+    el.remove()
+    document.body.appendChild(el)
+    await sleep(0)
+    try {
+      // 回焦探针：包一层真实 focus（保留真实 focusin 派发，回焦豁免才有输入）
+      const btn = countBtn(el)
+      const realFocus = btn.focus.bind(btn)
+      let refocused = false
+      btn.focus = (): void => {
+        refocused = true
+        realFocus()
+      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      await sleep(0)
+      expect(panel(el).getAttribute('aria-hidden'), '重连后 Esc 仍关闭浮层').toBe('true')
+      expect(modalClosed, '底层 modal 不被连带').toBe(0)
+      expect(refocused, 'Escape 路径回焦计数按钮').toBe(true)
+      await sleep(0)
+      expect(panel(el).getAttribute('aria-hidden'), '回焦豁免：程序性回焦触发的 focusin 不重开浮层').toBe('true')
+    } finally {
+      releaseModal()
+    }
+  })
+
+  it('重连后再次断开仍执行 cleanup（Esc 层不泄漏，断连实例不再收 Esc）', async () => {
+    const el = mount(5)
+    el.setAttribute('max', '3')
+    countBtn(el).click()
+    await sleep(0)
+    el.remove()
+    document.body.appendChild(el)
+    await sleep(0)
+    el.remove()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+    await sleep(0)
+    expect(
+      panel(el).getAttribute('aria-hidden'),
+      '已断开实例的浮层保持原态属性（重挂的 Esc 层已随 cleanup 摘除）',
+    ).toBe('false')
+  })
+
   it('外部点击关闭浮层', async () => {
     const el = mount(5)
     el.setAttribute('max', '3')

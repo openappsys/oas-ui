@@ -1687,6 +1687,19 @@ export class OASTableBase extends OASElement {
       syncTableCaption(this)
       return
     }
+    if (name === 'portal') {
+      // portal 动态切档直写通道（与 aria-label / caption 同级早退，先于 update）：portal 只决定
+      // 浮层挂载位、不是渲染输入（已排除渲染签名）。此前经 super → update：渲染签名一致命中
+      // 快路径 settleEdit——开态切档会静默取消进行中的单元格编辑并丢未提交值。已开过滤面板
+      // 立即重归位（on → body 级宿主 / off → 还原组件 shadow，保持打开并重定位）；单元格浮层
+      // 会话回收还原 shadow（隐藏，下次 hover 按新档挂载）。同值写不重同步（CE 同值写同样
+      // 触发本回调，此时复用路径的刷新无意义）。
+      if (this.hasRendered && oldValue !== newValue) {
+        this.resyncFilterPanelHome()
+        this.hideCellTooltip()
+      }
+      return
+    }
     if (name === 'data' && newValue !== this.dataAttrRef) {
       // data 真变更（含空值/removeAttribute 的 null）：置脏并更新常驻引用。同值重写不进
       // 此分支——渲染输入零变化，update 快路径 no-op 即可（data 属性值可达 24.3M 码元级，
@@ -1767,12 +1780,6 @@ export class OASTableBase extends OASElement {
         this.markRenderDirty()
       }
     }
-    // portal 动态切档（开态重同步）：portal 只决定浮层挂载位、不是渲染输入（已排除渲染
-    // 签名，切档走 update 快路径零重建）。已开过滤面板立即重归位（on → body 级宿主 /
-    // off → 还原组件 shadow，保持打开并重定位）；单元格浮层由 update 的 hideCellTooltip
-    // 收敛（隐藏 + 会话回收即还原 shadow，下次 hover 按新档挂载）。同值写不重同步
-    // （CE 同值写同样触发本回调，此时复用路径的 forwardVars 刷新无意义）。
-    if (name === 'portal' && this.hasRendered && oldValue !== newValue) this.resyncFilterPanelHome()
     super.attributeChangedCallback(name, oldValue, newValue)
   }
 
@@ -2146,7 +2153,7 @@ export class OASTableBase extends OASElement {
    * `data` 单独经属性边界脏判定追踪（attributeChangedCallback → dataDirty，十万行场景
    * 属性值达 24.3M 码元级——进签名会让每次 update 都付出全量 getAttribute 读取 + 拼接 + 与常驻
    * 签名比较，实测单次交互 9.7ms@1× / 79.4ms@8×；签名内副本（≈48.6 MB）随之消除，属性值副本按设计常驻）。
-   * `portal` 只切换浮层挂载位（attributeChangedCallback 专通道重同步开态会话，见
+   * `portal` 只切换浮层挂载位（attributeChangedCallback 直写早退通道重同步开态会话，见
    * resyncFilterPanelHome），不改变任何渲染输入——进签名会让每次切档白付整表重建。
    */
   private renderSignature(): string {

@@ -303,6 +303,9 @@ const STYLE = `
 const openLayers: OASPopconfirm[] = []
 
 function registerLayer(p: OASPopconfirm): void {
+  // 断连守卫：attributeChangedCallback 在断连后仍会跑 update，「打开瞬间」分支照进，
+  // 幽灵实例入栈会消费/误关断连浮层（armEscapeLayer 已有同款守卫，两通道口径一致）
+  if (!p.isConnected) return
   if (openLayers.includes(p)) return
   openLayers.push(p)
   if (openLayers.length === 1) document.addEventListener('keydown', onDocumentKey)
@@ -1179,12 +1182,15 @@ export class OASPopconfirm extends OASElement {
         // 打开瞬间：焦点移入气泡（ok 按钮 > actions 首个可聚焦 > 面板 tabindex=-1）
         this.applyInitialFocus()
       }
-      // virtual 模式下生命周期由宿主控制，不注册外部点击关闭
-      if (!this.isVirtual()) addOutsideDismiss(this.handleOutside)
-      else removeOutsideDismiss(this.handleOutside)
+      // virtual 模式下生命周期由宿主控制，不注册外部点击关闭。
+      // 断连态不挂全局外点监听：attributeChangedCallback 在断连后仍会跑 update，
+      // 幽灵监听会在断连期间关闭断连实例（外点重挂由 onReconnect 补）
+      if (this.isVirtual()) removeOutsideDismiss(this.handleOutside)
+      else if (this.isConnected) addOutsideDismiss(this.handleOutside)
       this.syncWidth()
       this.placePanel()
-      this.syncScrollFollow(true)
+      // 断连态不挂滚动跟随（同一幽灵全局监听族：断连期间滚动驱动断连面板且断开时无主可摘）
+      if (this.isConnected) this.syncScrollFollow(true)
     } else {
       this.clearOpenTimer()
       this.clearCloseTimer()

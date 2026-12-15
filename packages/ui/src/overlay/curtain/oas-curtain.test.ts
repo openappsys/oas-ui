@@ -126,27 +126,43 @@ describe('OASCurtain 受控与关闭来源', () => {
   // I2 回归：curtain 是 aria-modal 模态浮层，Esc 归属权走共享 Esc 层逐层退出——
   // 此前 shadow 本地拦截抢先消费，插槽内 popover 触发器上的 Esc 被 curtain 吞掉
   //（第一次 Esc 误关 curtain、popover 悬空）。
+  // 用例形态对齐生产默认（portal 缺省 on）：连接前组装好插槽子节点再挂载——帷幕面板
+  // 随会话搬入 body 级宿主、插槽内容经 bridgeSlots 桥接，插槽内触发器的 Esc 真实经过
+  // portal 宿主（curtain 本地 keydown 通道可达的节点）。此前 mount() 硬编码 portal="off"
+  // 且 mount 后才 append popover、事件缺 composed，退回本地拦 Esc 的实现本用例仍绿（假绿）。
   it('默认插槽内 popover：Esc 先关 popover 再关 curtain（逐层退出）', async () => {
-    const el = mount({ 'storage-key': 'curtain-popover' }, '')
+    const el = new OASCurtain()
+    el.setAttribute('storage-key', 'curtain-popover')
     const pop = document.createElement('oas-popover')
     pop.setAttribute('title', '浮层')
     pop.innerHTML = '<button>触发</button>'
-    el.appendChild(pop)
+    el.appendChild(pop) // 连接前组装：portal 会话桥接插槽内容进宿主（生产拓扑）
+    document.body.appendChild(el)
     await Promise.resolve()
     const trigger = pop.querySelector<HTMLButtonElement>('button')!
     trigger.click()
     await Promise.resolve()
+    // 前置自证：插槽内容已被桥接进 body 级 portal 宿主（证明走的是生产默认 portal 拓扑，
+    // Esc 事件路径覆盖 curtain 本地 keydown 通道所在节点——反证本地拦截回归会转红）
+    const bridged = [...document.querySelectorAll<HTMLElement>('.oas-portal-curtain')].some(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: unknown }).__overlayPortalOwner === el && h.contains(pop),
+    )
+    expect(bridged, '前置：插槽 popover 已桥接进 portal 宿主').toBe(true)
     expect(pop.hasAttribute('open'), '前置：popover 已打开').toBe(true)
     expect(el.hasAttribute('open'), '前置：curtain 保持打开').toBe(true)
 
     // 第一次 Esc：焦点在插槽内 popover 触发器上，只关 popover（curtain 保持）
     trigger.focus()
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true }),
+    )
     expect(pop.hasAttribute('open'), '第一次 Esc 只关 popover').toBe(false)
     expect(el.hasAttribute('open'), 'curtain 保持打开').toBe(true)
 
     // 第二次 Esc：才关 curtain
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true }),
+    )
     expect(el.hasAttribute('open'), '第二次 Esc 关 curtain').toBe(false)
   })
 

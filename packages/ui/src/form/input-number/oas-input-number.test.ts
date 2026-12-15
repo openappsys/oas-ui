@@ -265,6 +265,17 @@ describe('OASInputNumber 键盘与提交', () => {
     expect(input(el).value, '还原为已提交值').toBe('5')
   })
 
+  // IME 守卫回归：组合态 Esc 是「取消组词」不是「取消输入」——脏值在场时同样不还原、
+  // 零消费（还原会吞掉用户正在组合的文本，消费会吞掉外层浮层的 Esc）。
+  it('Esc 脏值 + isComposing：不还原、零消费（IME 取消组词优先）', () => {
+    const el = mount({ value: '5' })
+    type(el, '99')
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true })
+    input(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '组合态不消费 Esc').toBe(false)
+    expect(input(el).value, '组合中的文本不被还原').toBe('99')
+  })
+
   it('readonly：input 只读、按钮禁用、键盘不步进', () => {
     const el = mount({ value: '5', readonly: '' })
     const i = input(el)
