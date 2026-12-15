@@ -261,12 +261,33 @@ test('filter：dropdown 面板锚定几何——面板贴在触发器正下方�
 
   // 视口空间翻转：把视口压到只剩栏上方一小块 → 下方放不下，面板翻到栏上方（top < barTop）
   await page.setViewportSize({ width: 800, height: 160 })
+  // resize 后各引擎滚动锚定行为不一（WebKit 可能把栏滚出视口上方，below 反而充足 → 判不翻转），
+  // 不能依赖锚定巧合。显式把触发栏定位到视口底部上方 ~20px：
+  // below ≈ 20 < panelHeight 且 above ≈ 110 > below，翻转判据在三引擎下恒定成立。
+  await host.evaluate((el) => {
+    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!
+    window.scrollBy({
+      top: bar.getBoundingClientRect().bottom - (window.innerHeight - 20),
+      behavior: 'instant' as ScrollBehavior,
+    })
+  })
+  // 等布局与滚动事件落定（栏已停在视口底部上方 ~20px）再触发翻转判定
+  await expect
+    .poll(() =>
+      host.evaluate((el) => {
+        const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!
+        return Math.abs(bar.getBoundingClientRect().bottom - (window.innerHeight - 20))
+      }),
+    )
+    .toBeLessThanOrEqual(2)
   await host.evaluate((el) => {
     // 收起再展开，重新触发翻转判定
     const trigger = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
     trigger.click()
     trigger.click()
   })
+  // 前置断言面板确已展开（防异步 scroll 事件关面板造成假阴性），再验翻转几何
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   const flipped = await host.evaluate((el) => {
     const root = el.shadowRoot!
     const bar = root.querySelector<HTMLElement>('[part="bar"]')!

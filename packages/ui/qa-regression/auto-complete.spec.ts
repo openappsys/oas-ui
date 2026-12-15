@@ -173,7 +173,7 @@ test('auto-complete virtual：千级建议窗口渲染 + 键盘导航跟随 + �
   expect(opened.expanded, '输入后面板应展开').toBe('true')
   expect(opened.total).toBe(1000)
   expect(opened.windowRows, '虚拟窗口应远小于全量 1000').toBeLessThan(30)
-  // 键盘导航：连续 ↓ 不越界，aria-activedescendant 跟随可见项
+  // 键盘导航：连续 ↓ 不越界，live region 播报跟随可见项
   for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown')
   const keyed = await ac.evaluate((el) => {
     const input = el.shadowRoot!.querySelector('input')!
@@ -187,12 +187,15 @@ test('auto-complete virtual：千级建议窗口渲染 + 键盘导航跟随 + �
     return {
       descendant: input.getAttribute('aria-activedescendant'),
       activeIndex: active?.getAttribute('data-index') ?? null,
+      liveText: el.shadowRoot!.querySelector('.a11y-live')?.textContent ?? '',
       scrollTop: vp.scrollTop,
       // 高亮行滚入视口（几何关系；行高随字体度量变化，不写死 scrollTop 像素）
       activeVisible: !!aRect && aRect.top >= vRect.top - 1 && aRect.bottom <= vRect.bottom + 1,
     }
   })
-  expect(keyed.descendant, 'aria-activedescendant 应指向第 25 项').toBe('opt-25')
+  expect(keyed.descendant, '虚拟承载不写跨 vlist shadow 悬空 aria-activedescendant').toBeNull()
+  expect(keyed.activeIndex, '连续 25 次 ↓ 后高亮第 25 项').toBe('25')
+  expect(keyed.liveText, 'live region 播报跟随第 25 项').toContain('选项 25')
   // 满载 webkit 下滚动事件驱动的窗口重渲染晚于断言到达——轮询至高亮行落入视口
   await expect
     .poll(() =>
