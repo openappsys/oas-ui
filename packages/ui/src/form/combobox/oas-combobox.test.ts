@@ -835,6 +835,91 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
   })
 })
 
+describe('OASCombobox 读屏通道回归（展开播报时序 / 播报刷新 / loading IDREF 门控）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function manyOptions(n: number): string {
+    return JSON.stringify(Array.from({ length: n }, (_, i) => ({ label: `选项 ${i}`, value: `v${i}` })))
+  }
+
+  it('非 virtual + portal=on（默认形态）：展开即播报当前高亮项（portal 会话先行）；后续无关属性 update 不重复补播', () => {
+    const el = mount({ portal: 'on', options: manyOptions(100) })
+    open(el)
+    const i = input(el)
+    expect(i.getAttribute('aria-expanded'), '前置：面板已展开').toBe('true')
+    expect((el as unknown as { portalSession?: unknown }).portalSession, '前置：portal 会话已建立').toBeInstanceOf(
+      Object,
+    )
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '展开即播报当前高亮项（不滞留到后续 update 才突兀补播）').toBe('选项 0，1 之 100')
+    // 无关属性 update（placeholder 变化）不重复补播（本展开周期已播报）
+    el.setAttribute('placeholder', '换一个提示')
+    expect(live.textContent, '无关 update 后播报保持稳定').toBe('选项 0，1 之 100')
+  })
+
+  it('非 virtual + portal=off：展开不写 live region（activedescendant 同树通道，维持现状）', () => {
+    const el = mount({ options: manyOptions(30) })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent ?? '', '原位非虚拟走 activedescendant，live region 保持空').toBe('')
+    expect(input(el).getAttribute('aria-activedescendant')).toBe('combobox-option-0')
+  })
+
+  it('virtual（portal=off）：开态过滤重置高亮后 live region 同步刷新（不残留旧项文案）', () => {
+    const el = mount({ virtual: '', options: manyOptions(30) })
+    const i = input(el)
+    i.focus()
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    for (let k = 0; k < 5; k++) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '前置：高亮第 6 项已播报').toBe('选项 5，6 之 30')
+    type(el, '选项 2') // 过滤匹配：选项 2 + 选项 20~29 共 11 项，activeIndex 重置 0
+    expect(live.textContent, '过滤重置后播报跟随新高亮项，不残留旧文案').toBe('选项 2，1 之 11')
+  })
+
+  it('virtual（portal=off）：异步 options 收缩夹取 activeIndex 后 live region 同步刷新（不残留旧项文案）', () => {
+    const el = mount({ virtual: '', options: manyOptions(30) })
+    const i = input(el)
+    i.focus()
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    for (let k = 0; k < 25; k++) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '前置：高亮第 26 项已播报').toBe('选项 25，26 之 30')
+    el.setAttribute('options', manyOptions(3)) // 异步收缩 30 → 3，activeIndex 回 0
+    expect(live.textContent, '收缩夹取后播报刷新，不残留旧文案').toBe('选项 0，1 之 3')
+  })
+
+  it('virtual（portal=off）：过滤清空列表后 live region 清空（防残留）', () => {
+    const el = mount({ virtual: '', options: manyOptions(30) })
+    const i = input(el)
+    i.focus()
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开已播报首项').toBe('选项 0，1 之 30')
+    type(el, '不存在的词')
+    expect(panelRootOf(el).querySelector('[role="option"]'), '前置：过滤后无选项行').toBeNull()
+    expect(live.textContent, '空列表清空播报，不残留旧项文案').toBe('')
+  })
+
+  it('非虚拟开态切 loading：activedescendant 移除（防悬空 IDREF）；loading 结束恢复；空态同理不写', () => {
+    const el = mount({ options: manyOptions(30) })
+    open(el)
+    const i = input(el)
+    expect(i.getAttribute('aria-activedescendant'), '前置：开态正常写 IDREF').toBe('combobox-option-0')
+    el.setAttribute('loading', '')
+    expect(panelRootOf(el).querySelector('[role="option"]'), '前置：loading 期选项行已清空').toBeNull()
+    expect(i.getAttribute('aria-activedescendant'), 'loading 期 IDREF 移除（按数据长度写会指向不存在节点）').toBeNull()
+    el.removeAttribute('loading')
+    expect(i.getAttribute('aria-activedescendant'), 'loading 结束选项行恢复，IDREF 恢复').toBe('combobox-option-0')
+    type(el, '不存在的词')
+    expect(panelRootOf(el).querySelector('[role="option"]'), '前置：空态无选项行').toBeNull()
+    expect(i.getAttribute('aria-activedescendant'), '空态同样不写 IDREF').toBeNull()
+  })
+})
+
 describe('OASCombobox 移动端底部抽屉（bottom-sheet 接入）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

@@ -742,10 +742,16 @@ export class OASCombobox extends OASFormElement {
       if (opening) {
         this.scrollActiveIntoView()
       }
+      // portal 会话先行（对齐 auto-complete.renderDropdown 顺序）：展开播报依赖会话落位后的
+      // 形态判定——后置会让首次展开 portalSession 仍为 null，非虚拟 + portal=on（默认形态）
+      // 的展开播报漏发且 openAnnounced 滞留 false，后续无关属性 update 才突兀补播。
+      // 幂等：会话已建立时仅 forwardVars，不重复搬移。
+      this.syncPortalSession()
       // 虚拟模式展开即播报当前高亮项——activedescendant 跨 shadow 不被 AT 解析，
       // 不在此走通道的话展开后只知道「有列表」，不知道落在哪一项。
       // 异步选项晚于展开到达（loading→数据）时 opening 已是 false，按「本展开周期
-      // 已播报」标记补播一次（每周期只播一次；过滤重渲染不重复播报）
+      // 已播报」标记补播一次（每周期只播一次；过滤/收缩重渲染的播报刷新由
+      // renderListbox → syncOpenAnnouncement 按高亮项变化处理）
       if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
       addOutsideDismiss(this.handleOutsideClick)
       // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
@@ -759,7 +765,6 @@ export class OASCombobox extends OASFormElement {
         this.sheetEl?.removeAttribute('open')
         this.positionDropdown()
       }
-      this.syncPortalSession()
       // 搬移后幂等补同步：renderListbox 末尾的 syncActive 跑在搬移前（portalSession 未建立
       // 时写了 activedescendant），面板进宿主后该 IDREF 悬空（axe aria-valid-attr-value 实抓）
       // ——对齐 context-menu「打开分支 sync 先行 + 末尾幂等 sync 双调」先例
@@ -1110,6 +1115,28 @@ export class OASCombobox extends OASFormElement {
   }
 
   /**
+   * 开态播报刷新：过滤重置 / 选项收缩夹取 / 列表重渲染导致当前高亮项变化时，同步刷新
+   * live region（残留旧项文案会让读屏用户听到已不存在的选项）；列表清空（过滤无匹配 /
+   * 异步清空）时清空播报防残留。仅在 live region 播报通道（虚拟承载 / portal）生效——
+   * 原位非虚拟走 activedescendant 同树可读；live 已有文案时也进入（清空场景需走到写入）。
+   * 高亮项未变（文案相同）时跳过，避免无关属性 update 引发重复播报。
+   */
+  private syncOpenAnnouncement(): void {
+    if (!this.hasAttr('open')) return
+    const live = this.ensureAnnouncer()
+    if (!this.virtualListActive() && !this.portalSession && live.textContent === '') return
+    const list = this.visibleOptions()
+    const option = list[this.activeIndex]
+    const next = option
+      ? this.t('option.announce', { label: option.label, index: this.activeIndex + 1, total: list.length })
+      : ''
+    if (live.textContent === next) return
+    this.writeAnnouncement(next)
+    // 本展开周期已有播报：update 内「展开即播报」分支据此跳过，避免同文案重写
+    if (next !== '') this.openAnnounced = true
+  }
+
+  /**
    * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
    * AT 可打断重读；同文案重复先清空再下一拍写入，保证“变化”真实发生。
    */
@@ -1346,7 +1373,7 @@ export class OASCombobox extends OASFormElement {
       status.setAttribute('role', 'status')
       status.textContent = this.t('combobox.loading')
       listbox.appendChild(status)
-      this.syncActive()
+      this.finishListRender()
       return
     }
 
@@ -1363,7 +1390,7 @@ export class OASCombobox extends OASFormElement {
       status.setAttribute('role', 'status')
       status.textContent = this._options.length === 0 ? this.t('combobox.empty') : this.t('combobox.noMatch')
       listbox.appendChild(status)
-      this.syncActive()
+      this.finishListRender()
       return
     }
     // 有选项：容器恢复 listbox 语义（空态/加载态曾降级 group，见上）
@@ -1374,7 +1401,7 @@ export class OASCombobox extends OASFormElement {
     // vlist 缺失（如手写 DSD 快照无此元素）时同样回退全量渲染，避免静默空下拉
     if (this.canVirtualize(list)) {
       this.renderVirtualList(list)
-      this.syncActive()
+      this.finishListRender()
       return
     }
 
@@ -1394,7 +1421,7 @@ export class OASCombobox extends OASFormElement {
       this.createOptionRow(option, idx, selected, listbox)
       idx++
     }
-    this.syncActive()
+    this.finishListRender()
   }
 
   /**
@@ -1497,13 +1524,20 @@ export class OASCombobox extends OASFormElement {
     else if (bottom > cur + vh) this.listbox.scrollTop = Math.max(0, bottom - vh)
   }
 
+  /** 高亮/aria 增量同步（不重建 DOM）+ 开态播报刷新：renderListbox 各分支统一收尾 */
+  private finishListRender(): void {
+    this.syncActive()
+    this.syncOpenAnnouncement()
+  }
+
   /** 高亮/aria 增量同步（不重建 DOM）：虚拟滚动下窗口随 scroll 重算后行内 class 由 createOptionRow 落定 */
   private syncActive(): void {
-    for (const row of this.renderedOptionRows()) {
+    const rows = this.renderedOptionRows()
+    for (const row of rows) {
       const idx = Number(row.getAttribute('data-index'))
       row.classList.toggle('active', idx === this.activeIndex)
     }
-    this.syncAriaActiveDescendant()
+    this.syncAriaActiveDescendant(rows)
   }
 
   /** 已渲染的选项行：非虚拟在 listbox、虚拟在 vlist shadow（open shadow 可跨根查询） */
@@ -1515,21 +1549,29 @@ export class OASCombobox extends OASFormElement {
     return out
   }
 
-  /** input 的 aria-activedescendant 指向高亮行（仅展开时），随窗口滚动保持有效 */
-  private syncAriaActiveDescendant(): void {
+  /**
+   * input 的 aria-activedescendant 指向高亮行（仅展开时），随窗口滚动保持有效。
+   * 以「目标行已实际渲染」为准（rows 里查得到对应 id）而非数据长度：loading / 空态下
+   * 选项行被清空只渲染 role=status 占位，按数据长度写 IDREF 会指向不存在的节点
+   * （悬空引用，axe aria-valid-attr-value critical 实抓）；loading 结束重渲染后自动恢复。
+   */
+  private syncAriaActiveDescendant(rows: HTMLElement[]): void {
     const i = this.input
     if (!i) return
     const n = this.visibleOptions().length
+    const rowExists = rows.some((r) => r.id === `combobox-option-${this.activeIndex}`)
     // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
     // （悬空引用，axe aria-valid-attr-value 实抓）；虚拟承载态同理：行渲染在嵌套 vlist 的
     // 内层 shadow，与 portal 无关——两种形态活动项播报都走 live region（对齐 auto-complete）
     if (
       this.hasAttr('open') &&
+      !this.hasAttr('loading') &&
       !this.portalSession &&
       !this.virtualListActive() &&
       n > 0 &&
       this.activeIndex >= 0 &&
-      this.activeIndex < n
+      this.activeIndex < n &&
+      rowExists
     ) {
       i.setAttribute('aria-activedescendant', `combobox-option-${this.activeIndex}`)
     } else {

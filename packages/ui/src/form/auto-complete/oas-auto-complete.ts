@@ -380,8 +380,6 @@ export class OASAutoComplete extends OASFormElement {
   /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
   private announcerEl: HTMLElement | null = null
   private openState = false
-  /** 本展开周期是否已做过「展开即播报」（异步建议晚于展开到达时补播一次；关闭时重置） */
-  private openAnnounced = false
   /** IME 组合态：composition 期间不触发过滤与键盘选中（中文输入刚需） */
   private composing = false
   // 组合态兜底复位：防个别环境丢发 compositionend 后按键被永久吞掉（与 combobox 同口径）
@@ -745,6 +743,26 @@ export class OASAutoComplete extends OASFormElement {
   }
 
   /**
+   * 开态播报刷新：展开首播 + 过滤重置 / 选项收缩夹取 / 列表重渲染导致当前高亮项变化时
+   * 同步刷新 live region（残留旧项文案会让读屏用户听到已不存在的建议）；列表清空（过滤
+   * 无匹配 / 异步清空）时清空播报防残留。仅在 live region 播报通道（虚拟承载 / portal）
+   * 生效——原位非虚拟走 activedescendant 同树可读；live 已有文案时也进入（清空场景需走到
+   * 写入）。高亮项未变（文案相同）时跳过，避免无关属性 update 引发重复播报。
+   */
+  private syncOpenAnnouncement(): void {
+    if (!this.openState) return
+    const live = this.ensureAnnouncer()
+    if (!this.virtualListActive() && !this.portalSession && live.textContent === '') return
+    const list = this.filtered()
+    const option = list[this.activeIndex]
+    const next = option
+      ? this.t('option.announce', { label: option.label, index: this.activeIndex + 1, total: list.length })
+      : ''
+    if (live.textContent === next) return
+    this.writeAnnouncement(next)
+  }
+
+  /**
    * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
    * AT 可打断重读；同文案重复先清空再下一拍写入，保证“变化”真实发生。
    */
@@ -900,7 +918,6 @@ export class OASAutoComplete extends OASFormElement {
       removeOutsideDismiss(this.handleOutsideClick)
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
-      this.openAnnounced = false
       return
     }
     this.syncPanelSlots()
@@ -1019,10 +1036,10 @@ export class OASAutoComplete extends OASFormElement {
     this.input.setAttribute('aria-expanded', 'true')
     this.syncActive()
     // 虚拟模式展开即播报当前高亮项（activedescendant 跨 shadow 不被 AT 解析，
-    // 无此通道时展开后只知道「有建议」，不知道落在哪一条）。
-    // 异步建议晚于展开到达（loading→数据）时按「本展开周期已播报」标记补播一次
-    //（每周期只播一次；展开期间的过滤重渲染不重复播报）
-    if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
+    // 无此通道时展开后只知道「有建议」，不知道落在哪一条）；异步建议晚于展开到达
+    //（loading→数据）与过滤重置 / 选项收缩夹取 / 列表重渲染导致高亮项变化时同步刷新
+    //（同文案跳过避免无关 update 重复播报；空列表清空播报防残留）
+    this.syncOpenAnnouncement()
     this.positionDropdown()
     addOutsideDismiss(this.handleOutsideClick)
     // Safari/WebKit 键盘可达兜底（document 级 capture，面板开着时挂、关闭时摘）：
@@ -1081,13 +1098,29 @@ export class OASAutoComplete extends OASFormElement {
     }
   }
 
-  /** 高亮/aria 增量同步（不重建 DOM）：虚拟滚动下窗口随 scroll 重算后行内 class 由 createOptionRow 落定 */
+  /**
+   * 高亮/aria 增量同步（不重建 DOM）：虚拟滚动下窗口随 scroll 重算后行内 class 由
+   * createOptionRow 落定。activedescendant 以「目标行已实际渲染」为准（rows 里查得到
+   * 对应 id）而非数据长度：loading / 空态下选项行被清空只渲染 role=status 占位，按数据
+   * 长度写 IDREF 会指向不存在的节点（悬空引用，axe aria-valid-attr-value critical 实抓）；
+   * loading 结束重渲染后自动恢复。
+   */
   private syncActive(): void {
-    for (const row of this.renderedOptionRows()) {
+    const rows = this.renderedOptionRows()
+    for (const row of rows) {
       row.classList.toggle('active', Number(row.getAttribute('data-index')) === this.activeIndex)
     }
     const n = this.filtered().length
-    if (this.openState && n > 0 && this.activeIndex < n && !this.portalSession && !this.virtualListActive()) {
+    const rowExists = rows.some((r) => r.id === `opt-${this.activeIndex}`)
+    if (
+      this.openState &&
+      n > 0 &&
+      this.activeIndex < n &&
+      !this.hasAttr('loading') &&
+      !this.portalSession &&
+      !this.virtualListActive() &&
+      rowExists
+    ) {
       // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT
       // 解析（悬空引用）；虚拟承载态同理：行渲染在嵌套 vlist 的内层 shadow，与 portal 无关
       // ——两种形态活动项播报都走 live region（announceActiveInVirtual 门槛已放宽）

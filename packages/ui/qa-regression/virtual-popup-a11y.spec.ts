@@ -330,3 +330,102 @@ test('modal 内 combobox：第一次 Esc 只关面板，modal 保持打开（开
     timeout: 5000,
   })
 })
+
+test('combobox 非虚拟 + portal=on（默认形态）：展开即播报当前项，无关属性 update 不重复补播', async ({ page }) => {
+  await page.goto('/components/combobox.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-combobox', 'e2e-cb-portal-def', {}, OPTIONS_3, 150)
+  await page.locator('#e2e-cb-portal-def input').click()
+  await page.waitForFunction(
+    (i) =>
+      document.querySelector(`#${i}`)!.shadowRoot!.querySelector('input')!.getAttribute('aria-expanded') === 'true',
+    'e2e-cb-portal-def',
+    { timeout: 5000 },
+  )
+  const read = (): Promise<{ liveText: string | null; ad: string | null }> =>
+    page.evaluate((i) => {
+      const root = document.querySelector(`#${i}`)!.shadowRoot!
+      return {
+        liveText: root.querySelector('.a11y-live')?.textContent ?? null,
+        ad: root.querySelector('input')!.getAttribute('aria-activedescendant'),
+      }
+    }, 'e2e-cb-portal-def')
+  const s1 = await read()
+  expect(s1.liveText, '展开即播报当前高亮项（portal 会话先行，播报不滞留到后续 update）').toBe('苹果，1 之 3')
+  expect(s1.ad, 'portal 态不写跨树 IDREF').toBeNull()
+  // 无关属性 update（placeholder）不重复补播也不清空播报
+  await page.evaluate(
+    (i) => document.querySelector(`#${i}`)!.setAttribute('placeholder', '换一个提示'),
+    'e2e-cb-portal-def',
+  )
+  const s2 = await read()
+  expect(s2.liveText, '无关 update 后播报保持稳定').toBe('苹果，1 之 3')
+})
+
+test('combobox virtual + portal=off：异步 options 收缩后 live region 同步刷新（不残留旧项文案）', async ({ page }) => {
+  await page.goto('/components/combobox.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-combobox', 'e2e-cb-shrink', { virtual: '', portal: 'off' }, OPTIONS_120, 150)
+  await driveCombobox(page, 'e2e-cb-shrink', 25)
+  const before = await readA11yState(page, 'e2e-cb-shrink')
+  expect(before.liveText, '前置：高亮第 26 项已播报').toContain('选项 25')
+  // 异步收缩：120 项数据替换为 3 项 → activeIndex 回 0，播报同步刷新（不残留「选项 25」）
+  await page.evaluate(({ i, opts }) => document.querySelector(`#${i}`)!.setAttribute('options', opts), {
+    i: 'e2e-cb-shrink',
+    opts: OPTIONS_3,
+  })
+  const after = await readA11yState(page, 'e2e-cb-shrink')
+  expect(after.liveText, '收缩夹取后播报刷新为新高亮项').toBe('苹果，1 之 3')
+})
+
+test('auto-complete virtual + portal=off：开态过滤重置高亮后 live region 同步刷新（不残留旧项文案）', async ({
+  page,
+}) => {
+  await page.goto('/components/auto-complete.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-auto-complete', 'e2e-ac-filter', { virtual: '', portal: 'off' }, OPTIONS_120, 150)
+  await driveAutoComplete(page, 'e2e-ac-filter', 6)
+  const before = await readA11yState(page, 'e2e-ac-filter')
+  expect(before.liveText, '前置：高亮第 6 项已播报').toBe('选项 5，6 之 120')
+  // 输入过滤：匹配「选项 2 + 20~29」共 11 项，activeIndex 重置 0 → 播报跟随新高亮项
+  await page.locator('#e2e-ac-filter input').fill('选项 2')
+  const after = await readA11yState(page, 'e2e-ac-filter')
+  expect(after.liveText, '过滤重置后播报跟随新高亮项，不残留旧文案').toBe('选项 2，1 之 11')
+})
+
+test('combobox 非虚拟 portal=off 开态切 loading：activedescendant 移除防悬空，loading 结束恢复', async ({ page }) => {
+  await page.goto('/components/combobox.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-combobox', 'e2e-cb-loading', { portal: 'off' }, OPTIONS_3, 150)
+  await driveCombobox(page, 'e2e-cb-loading', 0)
+  const s1 = await readA11yState(page, 'e2e-cb-loading')
+  expect(s1.activedescendant, '前置：开态正常写 IDREF').toBe('combobox-option-0')
+  await page.evaluate((i) => document.querySelector(`#${i}`)!.setAttribute('loading', ''), 'e2e-cb-loading')
+  const rowsDuringLoading = await page.evaluate(
+    (i) => document.querySelector(`#${i}`)!.shadowRoot!.querySelectorAll('[role="option"]').length,
+    'e2e-cb-loading',
+  )
+  expect(rowsDuringLoading, '前置核实：loading 期选项行已清空（只渲染 role=status 占位）').toBe(0)
+  const s2 = await readA11yState(page, 'e2e-cb-loading')
+  expect(s2.activedescendant, 'loading 期 IDREF 移除（按数据长度写会指向不存在节点，悬空引用）').toBeNull()
+  await page.evaluate((i) => document.querySelector(`#${i}`)!.removeAttribute('loading'), 'e2e-cb-loading')
+  const s3 = await readA11yState(page, 'e2e-cb-loading')
+  expect(s3.activedescendant, 'loading 结束选项行恢复，IDREF 恢复').toBe('combobox-option-0')
+})
+
+test('auto-complete 非虚拟 portal=off 开态切 loading：activedescendant 移除防悬空，loading 结束恢复', async ({
+  page,
+}) => {
+  await page.goto('/components/auto-complete.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-auto-complete', 'e2e-ac-loading', { portal: 'off' }, OPTIONS_3, 150)
+  await driveAutoComplete(page, 'e2e-ac-loading', 1)
+  const s1 = await readA11yState(page, 'e2e-ac-loading')
+  expect(s1.activedescendant, '前置：开态正常写 IDREF').toBe('opt-0')
+  await page.evaluate((i) => document.querySelector(`#${i}`)!.setAttribute('loading', ''), 'e2e-ac-loading')
+  const rowsDuringLoading = await page.evaluate(
+    (i) => document.querySelector(`#${i}`)!.shadowRoot!.querySelectorAll('[role="option"]').length,
+    'e2e-ac-loading',
+  )
+  expect(rowsDuringLoading, '前置核实：loading 期选项行已清空（只渲染 role=status 占位）').toBe(0)
+  const s2 = await readA11yState(page, 'e2e-ac-loading')
+  expect(s2.activedescendant, 'loading 期 IDREF 移除（按数据长度写会指向不存在节点，悬空引用）').toBeNull()
+  await page.evaluate((i) => document.querySelector(`#${i}`)!.removeAttribute('loading'), 'e2e-ac-loading')
+  const s3 = await readA11yState(page, 'e2e-ac-loading')
+  expect(s3.activedescendant, 'loading 结束选项行恢复，IDREF 恢复').toBe('opt-0')
+})
