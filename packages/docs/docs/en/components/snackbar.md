@@ -15,7 +15,7 @@ A lightweight feedback bar anchored to the bottom (or top) center. The `open` at
   <p class="sb-event-log">Latest event: <code id="sb-log">—</code></p>
 </DemoBlock>
 
-`closable` shows a close button (recommended whenever `duration="0"`); pressing Esc dismisses — the focused snackbar when focus is inside one, otherwise the oldest.
+`closable` shows a close button (recommended whenever `duration="0"`); the full Esc contract: when focus is inside a bar, Esc dismisses only that bar (without closing any overlay beneath it); when focus is outside and no modal/popover is active, Esc dismisses the globally oldest bar; when a modal/popover is active, unclaimed Esc is yielded to the overlays first (dismissed layer by layer), and the bars only take it once the overlay stack is empty.
 
 ## Action buttons
 

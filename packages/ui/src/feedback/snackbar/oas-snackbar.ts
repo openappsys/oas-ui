@@ -263,7 +263,8 @@ export class OASSnackbar extends OASElement {
 
   /**
    * Escape 语义（对齐无障碍惯例）：
-   * - 焦点在 snackbar 内 → 关当前（只关该条，preventDefault + stopPropagation 不穿透底层浮层）；
+   * - 焦点在 snackbar 内 → 宿主本地 keydown 分支消费（onLocalEscapeKey，只关该条，
+   *   preventDefault + stopPropagation 不穿透底层浮层）；
    * - 焦点在外且无活跃浮层 → 关全局最老一条（既有契约不变）；
    * - 焦点在外但有活跃模态/弹层 → 零消费放行，Esc 交给共享层栈逐层关闭弹层/modal，
    *   后台 snackbar 不抢关（否则本监听抢先 preventDefault 后，层栈监听见
@@ -271,23 +272,30 @@ export class OASSnackbar extends OASElement {
    */
   private static onEscapeKey(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
-    const path = e.composedPath()
-    let target: OASSnackbar | null = null
-    for (const dir of DIRECTIONS) {
-      for (const el of openLists[dir]) {
-        if (path.includes(el)) target = el
-      }
-    }
-    if (!target) {
-      // 页面有活跃模态/弹层时零消费放行（无归属 Esc 优先服务浮层逐层退出）
-      if (hasActiveEscapeLayer()) return
-      const heads = [openLists.bottom[0], openLists.top[0]].filter(Boolean) as OASSnackbar[]
-      if (heads.length) target = heads.reduce((a, b) => (a.openSeq <= b.openSeq ? a : b))
-    }
-    if (!target) return
+    // 无归属兜底：页面有活跃模态/弹层时零消费放行（Esc 优先服务浮层逐层退出）
+    if (hasActiveEscapeLayer()) return
+    const heads = [openLists.bottom[0], openLists.top[0]].filter(Boolean) as OASSnackbar[]
+    if (!heads.length) return
+    const target = heads.reduce((a, b) => (a.openSeq <= b.openSeq ? a : b))
     e.preventDefault()
     e.stopPropagation()
     target.dismiss('escape')
+  }
+
+  /**
+   * 焦点在 snackbar 内（含 shadow 内按钮与 slotted 内容）的 Esc 本地消费：挂在宿主
+   * keydown 冒泡阶段，命中即消费（preventDefault + stopPropagation）并只关当前条。
+   * 事件冒泡到 document 之前已归属本条，与共享层栈 document 监听的注册先后彻底解耦
+   * （此前「composedPath 查归属」走 document 冒泡监听，反向时序下——modal 层先注册、
+   * snackbar 后开/全关重开——层栈监听先执行，误关 modal 并 stopImmediatePropagation
+   * 吞掉本次 Esc，焦点所在的 snackbar 反而收不到）。
+   */
+  private readonly onLocalEscapeKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+    if (!this.opened) return
+    e.preventDefault()
+    e.stopPropagation()
+    this.dismiss('escape')
   }
 
   /** 在屏总数归零时卸载 document 级 Escape 监听 */
@@ -361,6 +369,10 @@ export class OASSnackbar extends OASElement {
     this.addEventListener('pointerleave', () => this.resumeFor('hover'))
     this.addEventListener('focusin', () => this.pauseFor('focus'))
     this.addEventListener('focusout', () => this.resumeFor('focus'))
+    // Esc 本地消费（焦点在 snackbar 内只关当前条）：冒泡到 document 前消费，
+    // 与共享层栈 document 监听的注册先后解耦（挂宿主，跨 shadow 重建存活）
+    this.addEventListener('keydown', this.onLocalEscapeKey)
+    this.onCleanup(() => this.removeEventListener('keydown', this.onLocalEscapeKey))
     // 操作按钮（P14 精神：多动作场景由插槽自理，内置只保留单 action 便捷通道）
     this.shadow.querySelector<HTMLButtonElement>('[part="action"]')?.addEventListener('click', () => {
       if (this.swipeMoved) return

@@ -464,6 +464,73 @@ describe('P5 Escape 关闭 + P6 reason', () => {
     expect(modalClosed, '消费后不穿透：modal 层不被连带关闭').toBe(false)
   })
 
+  // 缺陷回归（反向时序①）：modal 层先注册（先压层后开 snackbar），焦点在 snackbar 内的
+  // Esc 冒泡到 document 时层栈监听先执行——关 modal 并 stopImmediatePropagation，
+  // 焦点所在的 snackbar 收不到 Esc。修复口径：焦点在 snackbar 内的分支下沉为宿主本地
+  // keydown 监听（事件冒泡到 document 前消费），与 document 注册先后彻底解耦。
+  it('反向时序①：modal 层先压栈、snackbar 后开，焦点在其内部按钮按 Esc 只关 snackbar（window 探针锁 stopPropagation）', () => {
+    // modal 先压层：层栈 document 监听先注册
+    let modalClosed = false
+    layerReleases.push(
+      pushEscapeLayer({
+        handle: () => {
+          modalClosed = true
+          return true
+        },
+      }),
+    )
+    // snackbar 后开：其 document 监听排在层栈之后（反向时序）
+    const el = mount({ open: '', message: '焦点内', closable: '', duration: '0' })
+    expect(el.classList.contains('oas-open')).toBe(true)
+    const reasons: string[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail.reason))
+    // window 冒泡探针：本地消费后事件不得继续冒泡到 window（防宿主 window 级 Esc 二次响应）
+    const windowEsc: string[] = []
+    const spy = (e: Event): void => {
+      if ((e as KeyboardEvent).key === 'Escape') windowEsc.push('esc')
+    }
+    window.addEventListener('keydown', spy)
+    // 焦点在 snackbar 内部关闭按钮上：事件从 shadow DOM 内派发（真实焦点路径）
+    escOn(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!)
+    window.removeEventListener('keydown', spy)
+    expect(reasons).toEqual(['escape'])
+    expect(el.classList.contains('oas-open')).toBe(false)
+    expect(modalClosed, '焦点在 snackbar 内的 Esc 不连带关 modal').toBe(false)
+    expect(windowEsc, 'stopPropagation 阻断：window 冒泡监听收不到本次 Esc').toEqual([])
+  })
+
+  // 缺陷回归（反向时序②）：snackbar 全关重开后，其 document 监听重新注册、排到层栈监听
+  // 之后——同构的误关路径。焦点在 snackbar 内按 Esc 只关 snackbar，modal 保留。
+  it('反向时序②：snackbar 全关重开后 document 监听排层栈之后，焦点入 snackbar 按 Esc 只关 snackbar 不关 modal', () => {
+    const el = mount({ open: '', message: '先开', duration: '0' })
+    el.removeAttribute('open') // 全关：卸载 snackbar 的 document 监听
+    // modal 压层：此刻层栈监听已注册
+    let modalClosed = false
+    layerReleases.push(
+      pushEscapeLayer({
+        handle: () => {
+          modalClosed = true
+          return true
+        },
+      }),
+    )
+    el.setAttribute('open', '') // 重开：snackbar document 监听重新注册（排层栈之后）
+    expect(el.classList.contains('oas-open')).toBe(true)
+    const reasons: string[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail.reason))
+    const windowEsc: string[] = []
+    const spy = (e: Event): void => {
+      if ((e as KeyboardEvent).key === 'Escape') windowEsc.push('esc')
+    }
+    window.addEventListener('keydown', spy)
+    escOn(box(el)) // 焦点在 snackbar 内部（box 位于 shadow DOM 内）
+    window.removeEventListener('keydown', spy)
+    expect(reasons).toEqual(['escape'])
+    expect(el.classList.contains('oas-open')).toBe(false)
+    expect(modalClosed, '焦点在 snackbar 内的 Esc 只关当前条，modal 保留').toBe(false)
+    expect(windowEsc, 'stopPropagation 阻断：window 冒泡监听收不到本次 Esc').toEqual([])
+  })
+
   it('IME 组合态的 Esc 不消费（组合取消组词，不关 snackbar）', () => {
     const el = mount({ open: '', message: '提示', duration: '0' })
     let closes = 0

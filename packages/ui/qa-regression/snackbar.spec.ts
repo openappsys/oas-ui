@@ -244,6 +244,64 @@ test('Esc 层级：在屏 snackbar 不抢 modal 内 color-picker 的 Esc（逐�
   })
 })
 
+// 缺陷回归（反向时序）：modal 先开（共享层栈 document 监听先注册），snackbar 后开（其
+// document 监听排层栈之后）——焦点在 snackbar 内按 Esc，事件冒泡到 document 时层栈先执行，
+// 误关 modal 并 stopImmediatePropagation 吞掉本次 Esc，焦点所在的 snackbar 收不到。
+// 契约：焦点在消息条内时 Esc 只关当前条（本地消费，不冒泡到 document），modal 保持打开。
+test('Esc 本地消费（反向时序）：先开 modal 后开 snackbar，焦点在其内部按钮时 Esc 只关 snackbar、modal 保持', async ({
+  page,
+}) => {
+  const MODAL = 'e2e-sb-esc-local-modal'
+  // 时序还原真实缺陷：modal 先开（层栈监听先注册）
+  await page.evaluate((id) => {
+    document.getElementById(id)?.remove()
+    const modal = document.createElement('oas-modal')
+    modal.id = id
+    modal.setAttribute('title', 'esc-local-focus')
+    modal.setAttribute('visible', '')
+    document.body.appendChild(modal)
+  }, MODAL)
+  await up(page, `oas-modal#${MODAL}`)
+
+  // snackbar 后开：document Esc 监听排在层栈之后
+  await page.evaluate(() => (window as any).sbShow({ message: '焦点内常驻', duration: '0', closable: '' }))
+  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 1)
+
+  // 焦点移入 snackbar 内部关闭按钮（shadow DOM 内）。轮询内重复聚焦：入场过渡早期
+  // box 的 computed visibility 仍为 hidden（.focus() 对 hidden 子树是 no-op），直到
+  // 过渡收尾聚焦才能稳定落位——按状态收敛等，不依赖固定等待
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(() => {
+          const el = document.querySelector('oas-snackbar.oas-open')
+          const btn = el?.shadowRoot?.querySelector('[part="close"]') as HTMLElement | null
+          if (!el || !btn) return false
+          btn.focus()
+          return el.shadowRoot!.activeElement === btn
+        }),
+      { message: '焦点应稳定落在 snackbar 内部关闭按钮', timeout: 5000 },
+    )
+    .toBe(true)
+
+  await page.keyboard.press('Escape')
+
+  // 只关 snackbar（reason=escape 写入事件日志），modal 保持打开
+  await page.waitForFunction(() => (document.getElementById('sb-log')?.textContent ?? '').includes('escape'), null, {
+    timeout: 5000,
+  })
+  expect(
+    await page.evaluate(
+      (id) => ({
+        modal: !!document.querySelector(`oas-modal#${id}[visible]`),
+        snackbars: document.querySelectorAll('oas-snackbar.oas-open').length,
+      }),
+      MODAL,
+    ),
+    'Esc 只关 snackbar：modal 保持打开、消息条清空',
+  ).toMatchObject({ modal: true, snackbars: 0 })
+})
+
 test('计时进度条：progress 开启时可见且随时间推进（scaleX 动画）', async ({ page }) => {
   await page.evaluate(() => (window as any).sbShow({ message: '带进度', duration: '6000', progress: '' }))
   await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 1)
