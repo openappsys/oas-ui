@@ -1625,3 +1625,178 @@ test('折叠 flyout portal：真实 Shift+Tab 落 toggle/其它导航项 → 正
     .toBe(false)
   await page.evaluate(() => document.querySelector('#qa-flyout-shiftab-sys')?.remove())
 })
+
+// —— 末轮复审回归：focusout 文档级落点同步关闭 / 空窗封顶后 rAF 终检 ——
+
+test('折叠 flyout portal：focusout relatedTarget 为 body/documentElement（明确落点）→ 同步关闭不进空窗重试', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  await mountShiftTabFixture(
+    page,
+    'qa-flyout-docland',
+    [
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+    ],
+    true,
+  )
+  // 两轮（body / documentElement）都在同一次 evaluate 内 dispatch 后立即读状态：
+  // 文档级落点是明确落点，当拍收口——不得进空窗重试链（WebKit 下重试链拖延数十毫秒才关）
+  const r = await page.evaluate(() => {
+    const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-docland')!
+    const parent = () => sb.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    const panelItem = () =>
+      document
+        .querySelector<HTMLElement>('.oas-portal-sidebar-flyout')
+        ?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"] [part="item"]')
+    const open = () => {
+      const hostCount = () => document.querySelectorAll('.oas-portal-sidebar-flyout').length
+      // fixture 已用真实 Enter 开着面板：先以同款 click 收掉（toggle 互斥），再键盘语义重开
+      if (hostCount() > 0) parent().dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }))
+      parent().dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }))
+      return hostCount() > 0
+    }
+    const out: Record<string, { opened: boolean; immediateHosts: number; immediateOpen: boolean }> = {}
+    for (const landing of ['body', 'documentElement'] as const) {
+      const opened = open()
+      const item = panelItem()
+      if (!opened || !item) {
+        out[landing] = { opened, immediateHosts: -1, immediateOpen: true }
+        continue
+      }
+      item.dispatchEvent(
+        new FocusEvent('focusout', {
+          relatedTarget: landing === 'body' ? document.body : document.documentElement,
+          bubbles: true,
+          composed: true,
+        }),
+      )
+      out[landing] = {
+        opened,
+        immediateHosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
+        immediateOpen: sb.hasAttribute('data-flyout-open'),
+      }
+    }
+    return out
+  })
+  for (const landing of ['body', 'documentElement'] as const) {
+    expect(r[landing]?.opened, `[${landing}] 前置：面板已开`).toBe(true)
+    expect(r[landing]?.immediateHosts, `[${landing}] 同拍回收宿主（不进空窗重试链）`).toBe(0)
+    expect(r[landing]?.immediateOpen, `[${landing}] 同拍清除开态标记`).toBe(false)
+  }
+  // 面板还原回组件 shadow 且收起（无残留）
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const f = document
+            .querySelector('oas-sidebar#qa-flyout-docland')!
+            .shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')
+          return !!f && f.hidden
+        }),
+      '面板还原且收起',
+    )
+    .toBe(true)
+  await page.evaluate(() => document.querySelector('#qa-flyout-docland')?.remove())
+})
+
+test('折叠 flyout portal：空窗重试封顶后 rAF 终检——跨帧恢复焦点保持打开，永不落地则收口无残留', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  await mountShiftTabFixture(
+    page,
+    'qa-flyout-raf-final',
+    [
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+    ],
+    true,
+  )
+  // 空窗构造：Esc 关面板（焦点归还父项）→ 父项 blur（焦点归 body，不涉及面板事件）→
+  // 指针语义重开面板（detail=1 不动焦点）→ 深层焦点保持 body。真实浏览器里移除已聚焦
+  // 面板项会派发 fixup focusout（relatedTarget=null 同步关闭），不能用移除法构造空窗。
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
+  const prepareEmptyWindow = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-raf-final')!
+      const parent = sb.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      parent.blur() // 焦点 → body（父项的 focusout 不经过面板，面板不收口）
+      parent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+      return !!document.querySelector('.oas-portal-sidebar-flyout')
+    })
+  // 场景一：面板开、深层焦点 body（空窗）→ 合成 retarget 形 focusout 触发收口链 →
+  // 封顶重试期间下一帧把焦点恢复到父项（框架双 rAF 跨帧恢复轨迹）→ 终检读到落点保持打开
+  expect(await prepareEmptyWindow(), '场景一前置：面板已开').toBe(true)
+  await page.evaluate(() => {
+    const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-raf-final')!
+    const parent = sb.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    const flyout = document
+      .querySelector<HTMLElement>('.oas-portal-sidebar-flyout')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    requestAnimationFrame(() => parent.focus())
+    flyout
+      .querySelector<HTMLElement>('[part="item"]')!
+      .dispatchEvent(new FocusEvent('focusout', { relatedTarget: sb, bubbles: true, composed: true }))
+  })
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length),
+      '跨帧恢复焦点落地父项：宿主保持（不被提前误关）',
+    )
+    .toBe(1)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector('oas-sidebar#qa-flyout-raf-final')!
+              .shadowRoot!.activeElement?.getAttribute('data-value') ?? null,
+        ),
+      '焦点停在父项 biz',
+    )
+    .toBe('biz')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
+  // 场景二：同款空窗构造，焦点永不落地 → rAF 终检后按已离开收口，无残留
+  expect(await prepareEmptyWindow(), '场景二前置：面板已开').toBe(true)
+  await page.evaluate(() => {
+    const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-raf-final')!
+    const flyout = document
+      .querySelector<HTMLElement>('.oas-portal-sidebar-flyout')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    flyout
+      .querySelector<HTMLElement>('[part="item"]')!
+      .dispatchEvent(new FocusEvent('focusout', { relatedTarget: sb, bubbles: true, composed: true }))
+  })
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length),
+      '焦点永不落地：rAF 终检后宿主回收（不残留常驻计时器）',
+    )
+    .toBe(0)
+  const rest = await page.evaluate(() => ({
+    open: document.querySelector('oas-sidebar#qa-flyout-raf-final')!.hasAttribute('data-flyout-open'),
+    focusTag: document.activeElement?.tagName ?? null,
+  }))
+  expect(rest.open, '开态标记清除').toBe(false)
+  expect(rest.focusTag, '焦点不被抢回父项（保持悬空 body）').toBe('BODY')
+  await page.evaluate(() => document.querySelector('#qa-flyout-raf-final')?.remove())
+})

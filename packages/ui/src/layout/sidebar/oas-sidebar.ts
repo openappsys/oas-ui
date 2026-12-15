@@ -1086,6 +1086,11 @@ export class OASSidebar extends OASElement {
     // 重连后由 connectedCallback 的 update 首帧按打开边沿重建）
     this.destroyDrawerPortal()
     this.detachFlyoutPortal()
+    // flyout 开态同步复位：开态属瞬态 UI（hover/键盘开启），重连后不自动还原；不复位会让
+    // 在途 focusout 收口检查链仍以「归属本面板」通过首行校验继续空转重排。data-flyout-open
+    // 同步清除，宿主框架读属性不残留
+    this.flyoutOpen = null
+    this.syncFlyoutOpenAttr()
     // onReconnect 重挂的 document/window/mq 监听不再有 cleanup 兜底，组件自身幂等再摘一次
     this.detachGlobalListeners()
     // open 边沿状态复位：断连期间对 drawer-open 的增删不走 update 的边沿判定；不复位的话重连后
@@ -1992,6 +1997,9 @@ export class OASSidebar extends OASElement {
   private static readonly FLYOUT_CLOSE_DELAY = 300
   /** focusout 收口暂态空窗的宏任务重试封顶（次）：防合成事件无真实焦点迁移时无限重排 */
   private static readonly FLYOUT_FOCUS_DEFER_LIMIT = 5
+  /** 在途 focusout 收口检查链去重记录（按面板）：portal 态同一次 focusout 经面板/宿主两级
+   *  监听各进一次，只保留一条链；断连复位 flyoutOpen 后在途回调首行幂等退出并清记录 */
+  private flyoutFocusCheckPending = new WeakSet<HTMLElement>()
 
   /** 构建 flyout 面板：子项按展开态渲染（嵌套子树内联可展开），叶子子项点击派发 select 后关面板 */
   private buildFlyout(item: SidebarItem, active: string, byGroup: SidebarActiveByGroup = {}): HTMLElement {
@@ -2176,8 +2184,15 @@ export class OASSidebar extends OASElement {
    * 收口微任务恰在空窗执行时 deepActiveElement 读到暂态 body（新落点尚未 focusin）——
    * 不能据此判离开，改排宏任务 setTimeout 待焦点落地再执行同一套幂等分流（编程 .focus()
    * 无空窗，微任务直接命中落点）。重试封顶：合成事件无真实焦点迁移/焦点永久悬空时不得
-   * 无限重排成常驻计时器，封顶后按「已离开」收口且不抢焦；落点在本组件树内时
-   * closeAllFlyouts 只拆 portal 宿主，不摘组件 shadow 内导航落点。
+   * 无限重排成常驻计时器；封顶后追加一次 rAF 终检（双 rAF 跨帧恢复焦点的框架过渡需要
+   * 一整帧窗口，5×0ms 前台仅 4-7ms 不够）——终检读到落点按同一套分流（落地父项保持
+   * 打开），仍空窗才按「已离开」收口且不抢焦；落点在本组件树内时 closeAllFlyouts 只拆
+   * portal 宿主，不摘组件 shadow 内导航落点。
+   *
+   * 去重：portal 态同一次 focusout 事件经面板自身与宿主两级监听各进一次（事件路径重叠），
+   * 按面板记在途检查链，重复进入直接返回；断连时 flyoutOpen 复位，在途回调首行幂等退出。
+   * relatedTarget 为文档级根（Document/body/documentElement）不算跨 shadow 祖先（见
+   * isComposedAncestor）——body.focus() 等明确落点走同步关闭，不进空窗重试链。
    */
   private handleFlyoutFocusOut(flyout: HTMLElement, e: Event): void {
     if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
@@ -2185,10 +2200,30 @@ export class OASSidebar extends OASElement {
     if (next && flyout.contains(next)) return
     if (next && this.flyoutPortal?.host.contains(next)) return
     if (next === this || this.isComposedAncestor(next)) {
-      // 事件与微任务之间面板可能已被其它路径（Esc/外点/重绘/第二次同事件触发）收口：幂等返回
+      // 去重：同一次 focusout 在 portal 态经面板自身与宿主两级监听各进一次（事件路径重叠），
+      // 在途检查链已存在时直接返回——防双链并发重排、重复计时与断连后双倍空转
+      if (this.flyoutFocusCheckPending.has(flyout)) return
+      this.flyoutFocusCheckPending.add(flyout)
       let deferred = 0
-      const check = (): void => {
+      // 收口分流（deepActiveElement 实测落点）：落对应父项保持打开；落其它导航项或焦点出
+      // 文档关闭且不抢焦。链终止（幂等退出/收口/保持打开）一律清去重记录
+      const finalize = (): void => {
+        this.flyoutFocusCheckPending.delete(flyout)
         if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
+        const deep = this.deepActiveElement()
+        const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
+          (b) => b.dataset.value === flyout.dataset.parent,
+        )
+        if (parent && deep && (parent === deep || parent.contains(deep))) return
+        // 落侧栏其它导航项（如 Shift+Tab 到上一项）或焦点已出文档：关闭且不抢焦
+        this.closeAllFlyouts(false)
+      }
+      const check = (): void => {
+        // 断连/先行收口（Esc/外点/互斥切换）后 flyoutOpen 已复位：首行幂等退出，不空转
+        if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) {
+          this.flyoutFocusCheckPending.delete(flyout)
+          return
+        }
         const deep = this.deepActiveElement()
         if (!deep || deep === this.ownerDocument.body) {
           // 键盘导航空窗：焦点暂态落 body（新落点尚未 focusin），改排宏任务待落地再分流
@@ -2196,13 +2231,13 @@ export class OASSidebar extends OASElement {
             setTimeout(check, 0)
             return
           }
+          // 重试用尽仍空窗：追加一帧 rAF 终检再收口——框架过渡常以双 rAF 跨帧恢复焦点，
+          // 5×0ms 前台仅 4-7ms 不够（下一帧仍无落点才关闭；期间焦点落地父项则保持打开）。
+          // 只追加这一次、不循环，防泄漏上限保留
+          requestAnimationFrame(() => requestAnimationFrame(finalize))
+          return
         }
-        const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
-          (b) => b.dataset.value === flyout.dataset.parent,
-        )
-        if (parent && deep && (parent === deep || parent.contains(deep))) return
-        // 落侧栏其它导航项（如 Shift+Tab 到上一项）或焦点已出文档：关闭且不抢焦
-        this.closeAllFlyouts(false)
+        finalize()
       }
       queueMicrotask(check)
       return
@@ -2221,11 +2256,17 @@ export class OASSidebar extends OASElement {
    * 消费方自定义元素 shadow 内时，portal 态 focusout 的 relatedTarget retarget 共同边界是
    * 外层宿主而非组件自身——只判 `next === this` 会让「回父项/移导航项」落进同步关闭路径
    * 误关面板。
+   *
+   * 文档级根（Document / body / documentElement）不算祖先：它们是焦点空窗的暂态落点或
+   * body.focus() 这类明确落点，命中返回 false 使其落入同步关闭路径——误进空窗重试链会在
+   * WebKit 下拖延数十毫秒才关。上溯途中抵达文档级根即终止（祖先判定不可能再成立）。
    */
   private isComposedAncestor(next: Node | null): boolean {
     if (!next) return false
+    const doc = this.ownerDocument
+    if (next === doc || next === doc.body || next === doc.documentElement) return false
     let cur: Node | null = this
-    while (cur) {
+    while (cur && cur !== doc && cur !== doc.body && cur !== doc.documentElement) {
       if (cur === next) return true
       cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null)
     }

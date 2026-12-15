@@ -3126,8 +3126,10 @@ describe('OASSidebar 四轮复审修复批', () => {
   // 执行，deepActiveElement 读到暂态 body（新落点尚未 focusin）→ 误判离开。编程 .focus()
   // 无空窗，上方 retarget 单测漏检。
   // happy-dom 的真实焦点迁移恒同步携带 relatedTarget（HTMLElementUtility），复现不了空窗；
-  // 用「已聚焦元素移除后 activeElement 归 body」构造同款瞬态（真浏览器移除焦点元素同样
-  // 静默归 body 且不派发 focusout）——分流判定与真浏览器空窗期同态。
+  // 用「已聚焦元素移除后 activeElement 归 body」构造同款瞬态——该构造仅 happy-dom 有效
+  // （现行 Chromium 移除已聚焦面板项会派发 fixup focusout（relatedTarget=null）走同步关闭，
+  // 真浏览器空窗覆盖见 sidebar-portal e2e 的真实 Shift+Tab 轨迹与 blur+指针重开构造）——
+  // 分流判定与真浏览器空窗期同态。
 
   it('flyout focusout retarget（portal 态）：微任务空窗期深层焦点暂态 body 不误判离开——宏任务待焦点落地回父项后保持打开', async () => {
     stubMatchMedia(false)
@@ -3384,5 +3386,194 @@ describe('OASSidebar 四轮复审修复批', () => {
       '无任何可聚焦导航项：不把焦点抢进菜单（回落到 body）',
     ).toBeNull()
     expect(document.activeElement, '焦点落 body（原焦点行随重绘拆除，不强归位）').toBe(document.body)
+  })
+})
+
+// ===== 末轮复审修复批：focusout 落点文档级排除 / 面板·宿主双监听去重 + 断连复位 /
+//       空窗重试封顶后 rAF 终检（框架跨帧恢复不被提前误关）=====
+describe('OASSidebar 末轮复审修复批', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const portalHost = (kind: 'drawer' | 'flyout'): HTMLElement | null =>
+    document.querySelector<HTMLElement>(`.oas-portal-sidebar-${kind}`)
+
+  const TREE = JSON.stringify([
+    {
+      label: '业务管理',
+      value: 'biz',
+      icon: 'star',
+      children: [
+        { label: '订单', value: 'ord' },
+        { label: '成员', value: 'mem' },
+      ],
+    },
+    {
+      label: '系统设置',
+      value: 'sys',
+      icon: 'gear',
+      children: [{ label: '权限', value: 'perm' }],
+    },
+  ])
+
+  /** portal 态感知的深层焦点项 value：优先 flyout 宿主 shadow，其次组件 shadow */
+  const deepFocusValue = (el: OASSidebar): string | null => {
+    const host = portalHost('flyout')
+    let hostDeep: HTMLElement | null = null
+    if (host?.shadowRoot) {
+      try {
+        hostDeep = host.shadowRoot.activeElement as HTMLElement | null
+      } catch {
+        hostDeep = null
+      }
+    }
+    const deep = hostDeep ?? (el.shadowRoot!.activeElement as HTMLElement | null)
+    return deep?.dataset?.value ?? null
+  }
+
+  /** 指定父项的 flyout 面板（portal 态在宿主 shadow，原位在组件 shadow） */
+  const bizFlyout = (el: OASSidebar, parent = 'biz'): HTMLElement | null =>
+    portalHost('flyout')?.shadowRoot?.querySelector<HTMLElement>(`[part="flyout"][data-parent="${parent}"]`) ??
+    el.shadowRoot!.querySelector<HTMLElement>(`[part="flyout"][data-parent="${parent}"]`)
+
+  /** portal 态感知的面板内首个菜单项：宿主 shadow 优先，回落组件 shadow */
+  const anyFlyoutItem = (el: OASSidebar): HTMLElement | null =>
+    portalHost('flyout')?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"] [part="item"]') ??
+    el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"] [part="item"]')
+
+  /** 打开 biz 折叠 flyout（portal on）并断言焦点驻留面板首项，返回父项按钮列表 */
+  const openBizFlyout = (el: OASSidebar): HTMLElement[] => {
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(portalHost('flyout'), '前置：portal 宿主在场').toBeInstanceOf(HTMLElement)
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    return parents
+  }
+
+  /** 空窗同态构造：移除已聚焦的面板首项（无 focusout，activeElement 归 body） */
+  const makeEmptyWindow = (el: OASSidebar): HTMLElement => {
+    anyFlyoutItem(el)!.remove()
+    expect(document.activeElement, '前置：深层焦点暂态 body（空窗同态）').toBe(document.body)
+    return bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+  }
+
+  // —— M-1：document.body / documentElement 是明确落点，不得误判为祖先进入空窗重试 ——
+
+  it('flyout focusout：relatedTarget 为 body / documentElement（明确落点）→ 同步关闭不进空窗重试', () => {
+    for (const landing of ['body', 'documentElement'] as const) {
+      stubMatchMedia(false)
+      const el = mount({ collapsed: '', portal: 'on', items: TREE })
+      openBizFlyout(el)
+      const target = landing === 'body' ? document.body : document.documentElement
+      anyFlyoutItem(el)!.dispatchEvent(
+        new FocusEvent('focusout', { relatedTarget: target, bubbles: true, composed: true }),
+      )
+      // 同步断言（不 await）：文档级落点当拍收口，不走微任务/宏任务空窗重试链
+      expect(portalHost('flyout'), `[${landing}] 同步回收宿主（不进空窗重试链）`).toBeNull()
+      expect(bizFlyout(el)!.hidden, `[${landing}] 面板同步收起`).toBe(true)
+      expect(el.hasAttribute('data-flyout-open'), `[${landing}] 开态标记清除`).toBe(false)
+    }
+  })
+
+  // —— M-2：同一次 focusout 在 portal 态经面板自身与宿主两级监听各进一次，只排一条检查链 ——
+
+  it('flyout focusout：面板/宿主双监听同事件去重——只排一条在途检查链且功能不受损', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = openBizFlyout(el)
+    // 焦点回父项（微任务按落点保持打开路径）；统计同一事件同步排队进收口链的次数
+    parents[0]!.focus()
+    const nativeQueueMicrotask = globalThis.queueMicrotask
+    let chained = 0
+    vi.stubGlobal('queueMicrotask', (cb: () => void) => {
+      chained++
+      nativeQueueMicrotask(cb)
+    })
+    anyFlyoutItem(el)!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    const scheduled = chained
+    vi.unstubAllGlobals()
+    expect(scheduled, '同一次 focusout（面板+宿主双监听）只排一条检查链').toBe(1)
+    await Promise.resolve()
+    expect(portalHost('flyout'), '去重后单链功能正常：焦点回父项保持打开').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点停在父项 biz').toBe('biz')
+  })
+
+  it('flyout focusout 延迟链在途时断连：回调首行幂等退出不空转，开态标记同步复位', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    openBizFlyout(el)
+    makeEmptyWindow(el)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 断连：flyoutOpen 同步复位 → 在途检查链首行幂等退出，不再重排宏任务空转
+    el.remove()
+    const nativeSetTimeout = globalThis.setTimeout
+    let retried = 0
+    vi.stubGlobal('setTimeout', ((fn: Parameters<typeof setTimeout>[0], ms?: Parameters<typeof setTimeout>[1]) => {
+      retried++
+      return nativeSetTimeout(fn, ms)
+    }) as typeof setTimeout)
+    await Promise.resolve() // 让在途收口微任务跑一拍
+    vi.unstubAllGlobals()
+    expect(retried, '断连后在途检查链不再重排（不空转）').toBe(0)
+    expect(el.hasAttribute('data-flyout-open'), '断连同步复位开态标记').toBe(false)
+    expect(document.querySelectorAll('.oas-portal-sidebar-flyout').length, '宿主随断连回收').toBe(0)
+  })
+
+  // —— M-3：重试封顶后追加 rAF 终检——框架双 rAF 跨帧恢复焦点的窗口不被提前误关 ——
+
+  it('flyout focusout 空窗：重试封顶后 rAF 终检——焦点跨帧落回父项 → 面板保持打开', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = openBizFlyout(el)
+    makeEmptyWindow(el)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    // 受控帧调度：组件的 rAF 终检入队、由测试显式推进帧——消除 Node immediate 与 timers
+    // 的跨 pass 次序抖动（真浏览器按帧边界天然有序，happy-dom 无帧概念只能受控模拟）
+    const frameQueue: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      frameQueue.push(cb)
+      return frameQueue.length
+    })
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 烧完 5 次宏任务重试（焦点持续悬空）→ 封顶拍把 rAF 终检排入帧队列
+    for (let i = 0; i < 7; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(frameQueue.length, '封顶后 rAF 终检已入队（重试用尽才入队）').toBeGreaterThan(0)
+    // 第 1 帧：框架跨帧恢复焦点落地父项（先于终检读取）
+    for (const cb of frameQueue.splice(0)) cb()
+    parents[0]!.focus()
+    // 第 2 帧：rAF 终检读取落点 → 父项 → 保持打开
+    for (const cb of frameQueue.splice(0)) cb()
+    vi.unstubAllGlobals()
+    expect(portalHost('flyout'), '封顶后 rAF 终检读到父项落点：宿主保持（不被提前误关）').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点停在父项 biz').toBe('biz')
+    expect(bizFlyout(el)!.hidden, '面板保持打开').toBe(false)
+  })
+
+  it('flyout focusout 空窗：焦点永不落地 → rAF 终检后按已离开收口，无残留', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    openBizFlyout(el)
+    makeEmptyWindow(el)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 重试用尽 + rAF 终检两帧均无落点 → 收口（防泄漏上限保留，不留常驻计时器）
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0))
+    await new Promise<void>((r) => requestAnimationFrame(() => r()))
+    await new Promise<void>((r) => requestAnimationFrame(() => r()))
+    expect(portalHost('flyout'), '焦点永久悬空：终检后宿主回收（不残留）').toBeNull()
+    expect(bizFlyout(el)!.hidden, '面板还原且收起').toBe(true)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    expect(document.activeElement, '焦点不被抢回父项（保持悬空 body）').toBe(document.body)
   })
 })
