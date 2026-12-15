@@ -100,6 +100,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "recent",
       "type": "boolean",
       "observed": true
@@ -119,6 +125,11 @@
     }
   ],
   "methods": [
+    {
+      "name": "panelRoot",
+      "signature": "panelRoot(): ShadowRoot | null",
+      "description": "designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow）"
+    },
     {
       "name": "refreshControls",
       "signature": "refreshControls(): void",

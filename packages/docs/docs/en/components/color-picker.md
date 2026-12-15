@@ -216,6 +216,7 @@ onMounted(() => {
 | `mode` | Picking mode: `single` (default) / `gradient` (gradient editor; requires the designer capability — silently inert with a one-time dev warning when missing) | `string` | `single` |
 | `open` | Controlled panel visibility (boolean attribute); ineffective while `readonly`/disabled; emits `oas-open-change` on change | `boolean` | — |
 | `placement` | Panel placement, 12 directions: `top`/`bottom`/`left`/`right` with `-start`/`-end` (default `bottom`); auto right-aligns when the trigger nears the viewport right edge, flips upward when space below is insufficient, and clamps back inside the viewport | `string` | `bottom` |
+| `portal` | Panel mounting: default `on` — when open, the panel portals to a body-level host (immune to transformed/contained ancestors capturing the fixed containing block, so anchoring stays exact in any layout); `off` falls back to in-place; `inline` mode is always in place. Vars/theme are forwarded via the shared facility (including dark-mode follow) | `string` | `on` |
 | `preset` | Preset color array (JSON) | `string` | — |
 | `preset-columns` | Preset swatch column count (positive integer, default 8) | `string` | — |
 | `preset-rows` | Preset swatch row cap (positive integer; unset shows all presets) | `string` | — |
@@ -239,6 +240,7 @@ onMounted(() => {
 
 | Method | Signature | Description |
 | --- | --- | --- |
+| `panelRoot` | `panelRoot(): ShadowRoot \| null` | designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow） |
 | `refreshControls` | `refreshControls(): void` | Host capability surface: redraws core controls (RGB/hex/clear, etc.) after the designer's active stop changes |
 | `commitColor` | `commitColor(rgba: RGBA): void` | Host capability surface: unified commit entry for designer sv/hue/stop dragging (solid-color commit / gradient edit of the active stop) |
 | `setColorValue` | `setColorValue(color: RGBA): void` | Host capability surface: records a snapshot of the current solid edit color (synced after designer gradient edits so mode switches stay consistent) |

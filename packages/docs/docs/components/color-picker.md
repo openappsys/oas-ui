@@ -216,6 +216,7 @@ onMounted(() => {
 | `mode` | 取色模式：`single`（默认）/ `gradient`（渐变编辑器，需 designer 能力注入；未注入静默失效 + dev 告警一次） | `string` | `single` |
 | `open` | 受控展开面板（布尔属性）；`readonly`/禁用下不生效；变化派发 `oas-open-change` | `boolean` | — |
 | `placement` | 面板位置，12 向 `top`/`bottom`/`left`/`right` × `-start`/`-end`（默认 `bottom`）；触发器贴近视口右缘时自动右对齐翻转，下方空间不足时向上弹，溢出部分夹取回视口内 | `string` | `bottom` |
+| `portal` | 面板挂载：默认 `on`——展开时面板 portal 到 body 级宿主（规避 transform/contain 等捕获祖先的 fixed 包含块改写，嵌任意布局锚定不漂移）；`off` 回退原位；`inline` 内联模式恒原位。变量/主题经设施转发（含暗色跟随） | `string` | `on` |
 | `preset` | 预设色数组（JSON） | `string` | — |
 | `preset-columns` | 预设色板列数（正整数，默认 8） | `string` | — |
 | `preset-rows` | 预设色板行数上限（正整数；缺省不限制，显示全部预设） | `string` | — |
@@ -239,6 +240,7 @@ onMounted(() => {
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
+| `panelRoot` | `panelRoot(): ShadowRoot \| null` | designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow） |
 | `refreshControls` | `refreshControls(): void` | 宿主能力面：designer 活动 stop 变化后重绘核心控件（RGB/hex/clear 等） |
 | `commitColor` | `commitColor(rgba: RGBA): void` | 宿主能力面：designer 的 sv/hue/stop 拖拽统一提交入口（单色提交 / 渐变改写活动 stop） |
 | `setColorValue` | `setColorValue(color: RGBA): void` | 宿主能力面：记录当前单色编辑色快照（designer 渐变编辑后同步，保持模式切换一致） |
