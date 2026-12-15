@@ -7,6 +7,8 @@ import '../tooltip/index.js' // 副作用：确保 oas-tooltip 已注册（嵌�
 // import 为幂等冗余（与族包/全量入口同注册路径）。
 // 纯核 core 入口（不含能力）的右键族边界行为由 oas-popover-contextmenu-capability.test.ts 覆盖。
 import './contextmenu/index.js'
+// oas-icon（shadow 自渲染自定义元素）：hide-empty 内容判据的「light DOM 无子节点」形态用例
+import '../../basic/icon/index.js'
 
 // portal 挂载同步重入复现钩子：真实浏览器中 mountOverlayPortal 桥接命名 slot 节点会同步
 // 触发 slotchange → update → syncPortal 重入（此刻 portalSession 尚未赋值）。happy-dom 不
@@ -3544,6 +3546,22 @@ describe('OASPopover P15×P22 hide-empty × destroy-on-hide（关闭后再开）
     expect(inner.hidden, '重开后暂存节点恢复挂载').toBe(false)
   })
 
+  it('hide-empty + destroy-on-hide：空 footer 暂存 + 关闭态清空唯一内容 → 再点仍判空拦截不开', () => {
+    const el = mount({ 'hide-empty': '', 'destroy-on-hide': '', content: '真实内容' })
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    el.appendChild(footer)
+    const trigger = el.querySelector('button')!
+    trigger.click() // 开
+    expect(el.hasAttribute('open'), '前置：content 属性有内容可开').toBe(true)
+    trigger.click() // 关（空 footer 同样被打上暂存标记）
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(footer.hasAttribute('data-oas-popover-stash'), '前置：空 footer 已带暂存标记').toBe(true)
+    el.setAttribute('content', '') // 关闭态清空唯一真实内容
+    trigger.click() // 再点
+    expect(el.hasAttribute('open'), '暂存标记存在但子树无真实内容：不得再弹空白面板').toBe(false)
+  })
+
   it('hide-empty + destroy-on-hide + append-to=body：portal 搬回宿主后点击正常重开', async () => {
     const el = mount({ 'hide-empty': '', 'destroy-on-hide': '', 'append-to': 'body' })
     const inner = document.createElement('div')
@@ -3638,6 +3656,38 @@ describe('OASPopover P15 hide-empty 内容判据（void 元素 / template / 空�
     el.appendChild(tpl)
     el.querySelector('button')!.click()
     expect(el.hasAttribute('open'), 'template 直挂命名 slot 不构成内容').toBe(false)
+  })
+
+  it('<div slot="content"><!-- 占位 --></div>（仅注释节点）仍判空拦截', () => {
+    const el = mount({ 'hide-empty': '' })
+    const box = document.createElement('div')
+    box.setAttribute('slot', 'content')
+    box.innerHTML = '<!-- 占位 -->'
+    el.appendChild(box)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), '注释节点（含 Vue SSR fragment 锚点 <!--[--><!--]-->）不是可见内容').toBe(false)
+  })
+
+  it('<div slot="content"><oas-icon name="info"></oas-icon></div>（容器包裹 shadow 自渲染自定义元素）视为有内容可打开', () => {
+    const el = mount({ 'hide-empty': '' })
+    const box = document.createElement('div')
+    box.setAttribute('slot', 'content')
+    const icon = document.createElement('oas-icon')
+    icon.setAttribute('name', 'info')
+    box.appendChild(icon)
+    el.appendChild(box)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), '自定义元素在自身 shadow 渲染（light DOM 无子节点）算内容').toBe(true)
+  })
+
+  it('<oas-icon slot="content"> 直挂命名 slot：视为有内容可打开', () => {
+    const el = mount({ 'hide-empty': '' })
+    const icon = document.createElement('oas-icon')
+    icon.setAttribute('slot', 'content')
+    icon.setAttribute('name', 'info')
+    el.appendChild(icon)
+    el.querySelector('button')!.click()
+    expect(el.hasAttribute('open'), '已升级自定义元素直挂命名 slot 不再误判为空').toBe(true)
   })
 })
 

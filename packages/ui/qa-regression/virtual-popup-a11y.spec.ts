@@ -699,3 +699,60 @@ test('popover hide-empty + <img> 直挂命名 slot：无文本 void 元素视为
   }, 'e2e-pop-void-content')
   expect(state.ariaHidden, 'img 直挂命名 slot：面板正常显示（不套 div 也算内容）').toBe('false')
 })
+
+test('popover hide-empty + 仅注释节点命名 slot：判空拦截不开（注释/SSR fragment 锚点不是可见内容）', async ({
+  page,
+}) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction((t) => customElements.get(t) != null, 'oas-popover', { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popover')
+    el.id = 'e2e-pop-comment-empty'
+    el.setAttribute('hide-empty', '')
+    el.innerHTML = '<button>触发</button>'
+    const c = document.createElement('div')
+    c.setAttribute('slot', 'content')
+    // 真实浏览器 SSR 水合形态：占位注释 / Vue fragment 锚点 <!--[--><!--]--> 挂在 slot 节点内
+    c.appendChild(document.createComment(' 注释占位 '))
+    el.appendChild(c)
+    el.style.cssText = 'position:fixed;top:600px;left:340px;width:280px;z-index:2147483647;'
+    document.body.appendChild(el)
+  })
+  await page.waitForSelector('#e2e-pop-comment-empty', { state: 'attached', timeout: 15000 })
+  await page.locator('#e2e-pop-comment-empty > button').click()
+  const host = page.locator('#e2e-pop-comment-empty')
+  // 判空拦截：注释节点不构成可见内容，点击后不出现 open（not 断言自带轮询等待）
+  await expect(host, '仅注释 slot 内容：hide-empty 拦截不打开').not.toHaveAttribute('open')
+  await expect(host.locator('[part="panel"]'), '面板保持隐藏').toHaveAttribute('aria-hidden', 'true')
+})
+
+test('popover hide-empty + <oas-icon> 直挂命名 slot：shadow 自渲染自定义元素视为有内容可打开', async ({ page }) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction((t) => customElements.get(t) != null, 'oas-popover', { timeout: 15000 })
+  await page.waitForFunction(() => customElements.get('oas-icon') != null, undefined, { timeout: 15000 })
+  await page.evaluate(() => {
+    const el = document.createElement('oas-popover')
+    el.id = 'e2e-pop-icon-content'
+    el.setAttribute('hide-empty', '')
+    el.innerHTML = '<button>触发</button>'
+    const icon = document.createElement('oas-icon')
+    icon.setAttribute('slot', 'content')
+    icon.setAttribute('name', 'info')
+    el.appendChild(icon)
+    el.style.cssText = 'position:fixed;top:450px;left:340px;width:280px;z-index:2147483647;'
+    document.body.appendChild(el)
+  })
+  await page.waitForSelector('#e2e-pop-icon-content', { state: 'attached', timeout: 15000 })
+  await page.locator('#e2e-pop-icon-content > button').click()
+  await page.waitForFunction((i) => document.querySelector(`#${i}`)!.hasAttribute('open'), 'e2e-pop-icon-content', {
+    timeout: 5000,
+  })
+  const state = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    const panel = el.shadowRoot?.querySelector('[part="panel"]')
+    const icon = el.querySelector('oas-icon')
+    return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null, iconShadow: icon?.shadowRoot != null }
+  }, 'e2e-pop-icon-content')
+  expect(state.iconShadow, '前置核实：oas-icon 已升级（SVG 在自身 shadow，light DOM 无子节点）').toBe(true)
+  expect(state.ariaHidden, '自定义元素直挂命名 slot：面板正常显示（不再误判为空）').toBe('false')
+})

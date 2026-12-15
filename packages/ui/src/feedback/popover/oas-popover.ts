@@ -675,30 +675,50 @@ export class OASPopover extends OASElement {
     'video',
   ])
 
-  /** P15 内容节点判据：非空白文本算内容；元素节点按可渲染性判定（见 elementHasRenderableContent） */
+  /** P15 内容节点判据：非空白文本算内容；注释节点（含 Vue SSR fragment 锚点
+   *  <!--[--><!--]-->）与其它非文本非元素节点一律不算；元素节点按可渲染性判定
+   *  （见 elementHasRenderableContent） */
   private isRealContentNode(n: Node): boolean {
     if (n.nodeType === Node.ELEMENT_NODE) return this.elementHasRenderableContent(n as Element)
+    if (n.nodeType !== Node.TEXT_NODE && n.nodeType !== Node.CDATA_SECTION_NODE) return false
     return (n.textContent ?? '').trim() !== ''
   }
 
-  /** 元素是否带可渲染内容：void/替换元素自身即内容；容器递归子节点——空白文本与嵌套
-   *  空容器不算（空 <div></div> / <span> </span> 保持既有判空契约：空包裹节点不弹空白
-   *  面板）；template（内容不直接渲染）与显式 hidden（视觉不可见）判空 */
+  /** 元素是否带可渲染内容：void/替换元素自身即内容；已升级的自定义元素在自身 shadow
+   *  渲染子树（light DOM 常为空，如 <oas-icon>）——出现即构成内容，不按空容器递归误判；
+   *  容器递归子节点——空白文本与嵌套空容器不算（空 <div></div> / <span> </span> 保持既有
+   *  判空契约：空包裹节点不弹空白面板）；template（内容不直接渲染）与显式 hidden
+   *  （视觉不可见）判空 */
   private elementHasRenderableContent(el: Element): boolean {
     if (el.localName === 'template') return false
     if (el.hasAttribute('hidden')) return false
     if (OASPopover.SELF_RENDERING_TAGS.has(el.localName)) return true
+    // 自定义元素（含构造期已挂 shadow 的升级元素；尚未升级但已注册的按同口径放行）
+    if (el.shadowRoot != null) return true
+    if (typeof customElements !== 'undefined' && customElements.get(el.localName) != null) return true
     for (const child of el.childNodes) {
       if (this.isRealContentNode(child)) return true
     }
     return false
   }
 
-  /** P22 暂存记录是否在案（destroy-on-hide 关闭后命名 slot 节点改名暂存；宿主 light DOM
-   *  与 portal 宿主双查——append-to 挂载期节点物理位置在两者间摆渡） */
+  /** P22 暂存记录是否在案且暂存子树仍有真实内容（destroy-on-hide 关闭后命名 slot 节点改名
+   *  暂存；宿主 light DOM 与 portal 宿主双查——append-to 挂载期节点物理位置在两者间摆渡）。
+   *  只验「有暂存标记」不够：空节点（如空 <div slot="footer">）关闭后同样被打上暂存标记，
+   *  宿主随后清空唯一真实内容时，标记在案会让判空放行 → 再点触发器弹空白面板。故复用
+   *  isRealContentNode 检查暂存根节点的子树——注意跳过暂存动作自身加在根节点上的 hidden
+   *  属性（那是暂存态标记而非内容为空），因此不把根节点整体喂给 elementHasRenderableContent
+   *  （其 hidden 短路会恒判空），改为逐子节点判定 */
   private hasStashedSlots(): boolean {
-    if (this.querySelector('[data-oas-popover-stash]') != null) return true
-    return this.portalSession?.host.querySelector('[data-oas-popover-stash]') != null
+    for (const root of this.stashScope()) {
+      for (const n of root.querySelectorAll<HTMLElement>('[data-oas-popover-stash]')) {
+        // 暂存根节点带 hidden（暂存态）：从子节点层判定内容，绕开根 hidden 短路
+        for (const child of n.childNodes) {
+          if (this.isRealContentNode(child)) return true
+        }
+      }
+    }
+    return false
   }
 
   /** P15 hide-empty 判空：无标题/正文/任一命名 slot 内容即空面板（closable 关闭按钮不算内容）。

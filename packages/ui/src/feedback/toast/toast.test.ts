@@ -1401,3 +1401,80 @@ describe('OASToast 属性-方法撞名回归', () => {
     expect(document.body.querySelector('oas-toast')).toBeNull()
   })
 })
+
+// ===== 断连重连：外部 window/document 监听与计时器清理重挂 =====
+//
+// toast.remove(); appendChild(t)（re-parent / KeepAlive 摘挂）重连后：基类 cleanup 在断连时
+// 摘除全部 onCleanup 注册项，重连必须重挂外部监听与计时器清理，否则——
+// ① window pointermove/up/cancel 未重绑 → 滑动关闭失效；
+// ② window blur 未重绑 → 窗口失焦不再暂停自动关闭；
+// ③ 二次断连时 cleanupFns 已空 → 计时器不清理，迟到 auto 触发多派一次 oas-close。
+describe('OASToast 断连重连（外部监听与计时器清理）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    destroyAll()
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  /** 挂载 → 断连 → 重连（外部监听应已重挂） */
+  async function reconnected(): Promise<OASToast> {
+    const t = el()
+    t.remove()
+    document.body.appendChild(t)
+    await Promise.resolve()
+    return t
+  }
+
+  it('重连后滑动关闭生效（window pointer 监听已重绑）', async () => {
+    toast.info({ title: 'x', duration: 0 })
+    await Promise.resolve()
+    const t = await reconnected()
+    const closes: string[] = []
+    t.addEventListener('oas-close', (e) => closes.push((e as CustomEvent).detail.trigger))
+    const box = t.shadowRoot!.querySelector<HTMLElement>('.box')!
+    box.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 50, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 250, clientY: 50, pointerId: 1 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 250, clientY: 50, pointerId: 1 }))
+    expect(closes, '重连后滑动超阈值应触发 trigger=swipe 关闭').toContain('swipe')
+    await settleClose()
+    expect(document.body.querySelector('oas-toast')).toBeNull()
+  })
+
+  it('重连后 window blur 暂停自动关闭 / focus 恢复', async () => {
+    toast.info({ title: 'x', duration: 1000 })
+    await Promise.resolve()
+    const t = await reconnected()
+    window.dispatchEvent(new Event('blur'))
+    expect(vi.getTimerCount(), 'blur 暂停：自动关闭计时器已停表').toBe(0)
+    await tick(5000)
+    expect(document.body.querySelectorAll('oas-toast').length, 'blur 暂停期间不自动关闭').toBe(1)
+    window.dispatchEvent(new Event('focus'))
+    await tick(1000)
+    await settleClose()
+    expect(document.body.querySelector('oas-toast'), 'focus 恢复后续跑至关闭移除').toBeNull()
+    void t
+  })
+
+  it('二次断连后计时器清零：推进计时器不补派 auto 关闭', async () => {
+    toast.info({ title: 'x', duration: 3000 })
+    await Promise.resolve()
+    const t = el()
+    const closes: string[] = []
+    t.addEventListener('oas-close', (e) => closes.push((e as CustomEvent).detail.trigger))
+    t.remove() // 第一次断连（cleanup 摘除一切外部注册）
+    document.body.appendChild(t) // 重连（应重挂计时器清理）
+    await Promise.resolve()
+    t.remove() // 第二次断连：计时器清理必须仍在册
+    expect(vi.getTimerCount(), '二次断连后自动关闭计时器应已清零').toBe(0)
+    await tick(60000)
+    expect(
+      closes.filter((tr) => tr === 'auto'),
+      '迟到 auto 不得补派 oas-close',
+    ).toEqual([])
+  })
+})

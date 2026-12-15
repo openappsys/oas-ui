@@ -338,6 +338,10 @@ export class OASToast extends OASElement {
   private actionsEl: HTMLElement | null = null
   private swipe: { id: number; startX: number; startY: number; x: number; y: number } | null = null
 
+  /** 本连接周期的外部监听/计时器清理是否已注册（基类 disconnectedCallback 会执行并清空
+   *  cleanupFns，重连需重挂；本标志防同一连接周期重复注册） */
+  private lifecycleBound = false
+
   /** 标题插槽是否有真实内容（元素节点或非空白文本）——slot 覆盖属性文案/Node 通道的判空依据 */
   private hasTitleSlotContent(slot: HTMLSlotElement): boolean {
     return slot.assignedNodes().some((n) => n.nodeType === Node.ELEMENT_NODE || (n.textContent ?? '').trim() !== '')
@@ -396,11 +400,39 @@ export class OASToast extends OASElement {
     // （re-parent / KeepAlive 摘挂）后 cleanupFns 已清空且无人重绑，本地 Esc 关闭永久丢失。
     this.addEventListener('keydown', this.onKeydown)
 
-    // 计时暂停：hover / 聚焦 / 窗口失焦（默认开，pause-on-* 显式 "false" 关闭）
+    // 计时暂停：hover / 聚焦（宿主自身监听，随宿主节点存活；见上方 keydown 先例）
     this.addEventListener('pointerenter', () => this.pauseOn('hover'))
     this.addEventListener('pointerleave', () => this.resumeFrom('hover'))
     this.addEventListener('focusin', () => this.pauseOn('focus'))
     this.addEventListener('focusout', () => this.resumeFrom('focus'))
+
+    // 外部 window/document 监听与计时器清理（幂等；断连摘除后由 onReconnect 重挂）
+    this.bindLifecycle()
+
+    // 滑动关闭起点（box 在 shadow 内、随 shadow 存活，不用重挂）；拖拽跟手与抬手判定
+    // 依赖 window 级 pointer 监听（bindLifecycle 注册，重连重挂）
+    this.box?.addEventListener('pointerdown', (e) => this.swipeStart(e as PointerEvent))
+
+    this.syncUi()
+    this.prevType = this.getAttr('type', 'info')
+    this.prevDuration = this.durationMs()
+    this.prevOpen = this.isOpen()
+    this.emit('open', { trigger: 'show' })
+    this.startTimerFull()
+  }
+
+  /**
+   * 外部 window/document 监听与计时器清理注册（render 与 onReconnect 各调一次，幂等）。
+   * 对齐 popover 的 bindLifecycle 先例：挂在 window/document 上的监听（blur/focus/
+   * visibilitychange、pointermove/up/cancel）随基类 cleanup 在断连时摘除，重连不重挂则
+   * 滑动关闭与 blur 暂停永久失效；计时器清理同理——二次断连时 cleanupFns 已被首次断连
+   * 清空，迟到 auto 计时器会多派一次 oas-close。宿主自身监听（keydown/pointerenter/
+   * focusin 等）挂在 this 上、随宿主节点存活，不进本方法（语义上属渲染期一次性绑定）。
+   */
+  private bindLifecycle(): void {
+    if (this.lifecycleBound) return
+    this.lifecycleBound = true
+    // 计时暂停：窗口失焦（默认开，pause-on-window-blur 显式 "false" 关闭）
     const onWindowBlur = (): void => this.pauseOn('blur')
     const onWindowFocus = (): void => this.resumeFrom('blur')
     const onVisibility = (): void => {
@@ -417,7 +449,6 @@ export class OASToast extends OASElement {
     })
 
     // 滑动关闭：拖拽跟手 + 超过阈值触发离场
-    this.box?.addEventListener('pointerdown', (e) => this.swipeStart(e as PointerEvent))
     window.addEventListener('pointermove', this.onSwipeMove)
     window.addEventListener('pointerup', this.onSwipeEnd)
     window.addEventListener('pointercancel', this.onSwipeEnd)
@@ -428,17 +459,18 @@ export class OASToast extends OASElement {
     })
 
     this.onCleanup(() => this.clearTimer())
+  }
 
-    this.syncUi()
-    this.prevType = this.getAttr('type', 'info')
-    this.prevDuration = this.durationMs()
-    this.prevOpen = this.isOpen()
-    this.emit('open', { trigger: 'show' })
-    this.startTimerFull()
+  /** 断连重连（re-parent / KeepAlive 摘挂）：重挂外部监听与计时器清理（幂等） */
+  protected override onReconnect(): void {
+    this.bindLifecycle()
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    // 基类已执行并清空 cleanupFns（外部监听/计时器清理全部摘除）：复位标记供重连重挂，
+    // 否则二次断连时清理不在册（计时器不清理 → 迟到 auto 多派 oas-close）
+    this.lifecycleBound = false
     // 全链生命周期：正常 close() 只补 destroy；外部 remove（destroyAll/宿主移除）补 close+destroy
     const trigger = this.closeTrigger ?? ('external' as ToastCloseTrigger)
     if (!this.closing) this.emit('close', { trigger })
