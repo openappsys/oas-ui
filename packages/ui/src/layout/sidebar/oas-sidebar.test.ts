@@ -2945,3 +2945,337 @@ describe('OASSidebar portal 复审二批（桥接属性不耳鸣 / flyout 焦点
     }
   })
 })
+
+// ===== 四轮复审修复批：子元素头像白名单 / flyout focusout retarget / 面板 pointerleave /
+//       焦点归位跨 shadow / 父项回落校验 =====
+describe('OASSidebar 四轮复审修复批', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const portalHost = (kind: 'drawer' | 'flyout'): HTMLElement | null =>
+    document.querySelector<HTMLElement>(`.oas-portal-sidebar-${kind}`)
+
+  const TREE = JSON.stringify([
+    {
+      label: '业务管理',
+      value: 'biz',
+      icon: 'star',
+      children: [
+        { label: '订单', value: 'ord' },
+        { label: '成员', value: 'mem' },
+      ],
+    },
+    {
+      label: '系统设置',
+      value: 'sys',
+      icon: 'gear',
+      children: [{ label: '权限', value: 'perm' }],
+    },
+  ])
+
+  /** portal 态感知的深层焦点项 value：优先 flyout 宿主 shadow（getter 防御性包裹），其次组件 shadow */
+  const deepFocusValue = (el: OASSidebar): string | null => {
+    const host = portalHost('flyout')
+    let hostDeep: HTMLElement | null = null
+    if (host?.shadowRoot) {
+      try {
+        hostDeep = host.shadowRoot.activeElement as HTMLElement | null
+      } catch {
+        hostDeep = null
+      }
+    }
+    const deep = hostDeep ?? (el.shadowRoot!.activeElement as HTMLElement | null)
+    return deep?.dataset?.value ?? null
+  }
+
+  /** 指定父项的 flyout 面板（portal 态在宿主 shadow，原位在组件 shadow） */
+  const bizFlyout = (el: OASSidebar, parent = 'biz'): HTMLElement | null =>
+    portalHost('flyout')?.shadowRoot?.querySelector<HTMLElement>(`[part="flyout"][data-parent="${parent}"]`) ??
+    el.shadowRoot!.querySelector<HTMLElement>(`[part="flyout"][data-parent="${parent}"]`)
+
+  /** 在指定菜单项内注入嵌套 shadow 控件并聚焦其内部按钮（模拟富内容 label 内的深焦点） */
+  const focusNestedShadowControl = (item: HTMLElement): HTMLButtonElement => {
+    const wrap = document.createElement('span')
+    const sr = wrap.attachShadow({ mode: 'open' })
+    const inner = document.createElement('button')
+    inner.type = 'button'
+    inner.textContent = '内嵌控件'
+    sr.appendChild(inner)
+    item.appendChild(wrap)
+    inner.focus()
+    return inner
+  }
+
+  /** portal 态感知的面板内首个菜单项：宿主 shadow 优先，回落组件 shadow */
+  const anyFlyoutItem = (el: OASSidebar): HTMLElement | null =>
+    portalHost('flyout')?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"] [part="item"]') ??
+    el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"] [part="item"]')
+
+  /** 全下钻深层活动元素（镜像组件 deepActiveElement 逻辑，用于嵌套 shadow 焦点前置断言） */
+  const drillActive = (): HTMLElement | null => {
+    let active = document.activeElement as HTMLElement | null
+    for (let i = 0; active?.shadowRoot && i < 8; i++) {
+      const inner = active.shadowRoot.activeElement as HTMLElement | null
+      if (!inner || inner === active) break
+      active = inner
+    }
+    return active
+  }
+
+  // —— I-1：CHILD_ATTR_FILTER 漏 avatar / avatar-text / avatar-color —— 非桥接（childObserver）路 ——
+
+  it('子元素通道：运行时改 avatar-text / avatar-color 菜单头像即时刷新（childObserver 白名单）', async () => {
+    stubMatchMedia(false)
+    const el = mountSidebarChildren(
+      `<oas-sidebar-item value="u1" avatar-text="李" avatar-color="#fef08a">李娜</oas-sidebar-item>`,
+    )
+    const av = () => el.shadowRoot!.querySelector<HTMLElement>('[data-value="u1"] [part="avatar"]')!
+    expect(av().textContent, '前置：首字母头像已渲染').toBe('李')
+    el.querySelector('oas-sidebar-item')!.setAttribute('avatar-text', '王')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(av().textContent, 'avatar-text 变化 → 头像首字母刷新').toBe('王')
+    el.querySelector('oas-sidebar-item')!.setAttribute('avatar-color', '#0ea5e9')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(av().style.getPropertyValue('--oas-sidebar-avatar-color'), 'avatar-color 变化 → 底色刷新').toBe('#0ea5e9')
+    el.querySelector('oas-sidebar-item')!.setAttribute('avatar', 'https://example.com/c.png')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(
+      el.shadowRoot!.querySelectorAll('[data-value="u1"] [part="avatar"] img').length,
+      'avatar 变化 → 切图片',
+    ).toBe(1)
+  })
+
+  it('抽屉 portal 桥接态：宿主侧载体 avatar-text / avatar-color 变化照常刷新（hostObserver 白名单）', async () => {
+    stubMatchMedia(true)
+    const el = mountSidebarChildren(
+      `<oas-sidebar-item value="u1" avatar-text="李" avatar-color="#fef08a">李娜</oas-sidebar-item>`,
+      { portal: 'on' },
+    )
+    el.openDrawer()
+    const host = portalHost('drawer')!
+    const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="u1"]')
+    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').not.toBeNull()
+    const av = () => host.shadowRoot!.querySelector<HTMLElement>('[data-value="u1"] [part="avatar"]')!
+    expect(av().textContent, '前置：桥接态首字母头像已渲染').toBe('李')
+    // 桥接后载体在宿主 light DOM，组件 childObserver 观察不到——宿主侧通知走同一份白名单
+    carrier!.setAttribute('avatar-text', '王')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(av().textContent, '宿主侧 avatar-text 变化 → 抽屉菜单头像刷新').toBe('王')
+    carrier!.setAttribute('avatar-color', '#0ea5e9')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(av().style.getPropertyValue('--oas-sidebar-avatar-color'), '宿主侧 avatar-color 变化 → 底色刷新').toBe(
+      '#0ea5e9',
+    )
+    el.closeDrawer()
+  })
+
+  // —— I-2：portal 态 focusout 的 relatedTarget 跨 shadow retarget 为组件自身 ——
+
+  it('flyout focusout retarget（portal 态）：relatedTarget 被改写为组件自身时微任务按深层焦点分流——焦点回对应父项保持打开', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(portalHost('flyout'), '前置：portal 宿主在场').toBeInstanceOf(HTMLElement)
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 焦点移回对应父项（真浏览器 portal 态 focusout 的 relatedTarget 跨 shadow retarget 为
+    // 组件自身，真实落点拿不到）——微任务后按 deepActiveElement 实测落点判定
+    parents[0]!.focus()
+    anyFlyoutItem(el)!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    await Promise.resolve()
+    expect(portalHost('flyout'), '焦点回对应父项：portal 宿主保持（不误关）').toBeInstanceOf(HTMLElement)
+    expect(bizFlyout(el)!.hidden, '面板保持打开').toBe(false)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点停在父项 biz').toBe('biz')
+  })
+
+  it('flyout focusout retarget（portal 态）：深层焦点落其它导航项 sys → 关闭、宿主回收、不抢焦', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    // 面板开着时焦点先落 sys（真浏览器 Shift+Tab 自然落点；happy-dom 此步同步收口），
+    // 再纯指针重开面板（detail=1 不动焦点，焦点留在 sys）——此后派发 retarget 形态的
+    // focusout，微任务分流应按深层焦点 sys 关闭且不抢焦
+    parents[1]!.focus()
+    await Promise.resolve()
+    expect(portalHost('flyout'), '前置：焦点移到 sys 后同步收口').toBeNull()
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+    expect(portalHost('flyout'), '前置：指针重开面板、焦点仍留 sys').toBeInstanceOf(HTMLElement)
+    expect(deepFocusValue(el), '前置：焦点在 sys').toBe('sys')
+    anyFlyoutItem(el)!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    await Promise.resolve()
+    expect(portalHost('flyout'), '深层焦点在其它导航项：宿主回收').toBeNull()
+    expect(bizFlyout(el)!.hidden, '面板还原且收起').toBe(true)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    expect(deepFocusValue(el), '焦点不被抢回父项（停留 sys）').toBe('sys')
+  })
+
+  it('flyout focusout 同步收口不被延迟路径吞：relatedTarget=null（焦点出文档）portal on/off 双路立即关闭', async () => {
+    for (const portal of ['off', 'on'] as const) {
+      stubMatchMedia(false)
+      const el = mount({ collapsed: '', portal, items: TREE })
+      const parent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      parent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+      expect(deepFocusValue(el), `[portal=${portal}] 前置：焦点驻留面板首项`).toBe('ord')
+      anyFlyoutItem(el)!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
+      expect(portalHost('flyout'), `[portal=${portal}] relatedTarget=null 立即回收宿主（同步路径）`).toBeNull()
+      expect(bizFlyout(el)!.hidden, `[portal=${portal}] 面板同步收起`).toBe(true)
+    }
+  })
+
+  // —— I-3：portal flyout 指针移入面板后移出空白不关闭 ——
+
+  it('flyout 指针移出面板：pointerleave 启动关闭计时到点关闭回收宿主；移回面板取消计时', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', portal: 'on', items: TREE })
+      const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      // 指针点击开面板（detail=1 不动焦点，焦点不在面板内——关闭计时不被焦点驻留守卫拦下）
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+      expect(portalHost('flyout'), '前置：面板已开、宿主在场').toBeInstanceOf(HTMLElement)
+      const hostFlyout = () => portalHost('flyout')!.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+      // 移入面板（清计时）→ 移出面板到空白：重新启动 300ms 关闭计时
+      hostFlyout().dispatchEvent(new Event('pointerenter'))
+      hostFlyout().dispatchEvent(new Event('pointerleave'))
+      // 移回面板（或掠过其它项）→ 计时取消、面板保持
+      hostFlyout().dispatchEvent(new Event('pointerenter'))
+      vi.advanceTimersByTime(400)
+      expect(portalHost('flyout'), '移回面板取消关闭计时（面板保持打开）').toBeInstanceOf(HTMLElement)
+      expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+      // 再次移出到空白：300ms 后关闭、宿主回收、开态标记清除
+      hostFlyout().dispatchEvent(new Event('pointerleave'))
+      vi.advanceTimersByTime(300)
+      expect(portalHost('flyout'), '移出面板到空白：到点关闭、宿主回收').toBeNull()
+      expect(bizFlyout(el)!.hidden, '面板还原回组件 shadow 且收起').toBe(true)
+      expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // —— M-1：焦点归位 .closest 不跨 shadow 边界 ——
+
+  it('重绘焦点保全：深层焦点在同值项内嵌 shadow 控件 → 重绘后焦点回到同值项（closest 不跨 shadow 的修复）', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]) })
+    const homeBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="home"]')!
+    const inner = focusNestedShadowControl(homeBtn)
+    expect(drillActive(), '前置：深层焦点在 home 内嵌 shadow 控件').toBe(inner)
+    el.setAttribute('items', JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]))
+    await Promise.resolve()
+    expect(
+      (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset?.value ?? null,
+      '重绘后焦点跟随同值项（跨 shadow 归位）',
+    ).toBe('home')
+  })
+
+  it('重绘焦点保全：深层焦点在 flyout 面板内嵌 shadow 控件 → 重绘后回落对应父项（不丢 body）', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const parent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    parent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })) // 键盘开 → 焦点入首项
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    const ordBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"] [part="item"][data-value="ord"]')!
+    const inner = focusNestedShadowControl(ordBtn)
+    expect(drillActive(), '前置：深层焦点在面板项内嵌 shadow 控件').toBe(inner)
+    el.setAttribute('items', TREE)
+    await Promise.resolve()
+    expect(portalHost('flyout'), '重建后无 portal 残留').toBeNull()
+    expect(deepFocusValue(el), '焦点回落对应父项 biz（嵌套 shadow 焦点也能归位，不丢 body）').toBe('biz')
+  })
+
+  // —— M-2：回落父项未校验 disabled / hidden ——
+
+  it('重绘焦点回落：对应父项 disabled 时回落首个可聚焦导航项', async () => {
+    stubMatchMedia(false)
+    const enabledTree = JSON.stringify([
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+      { label: '系统设置', value: 'sys', icon: 'gear', children: [{ label: '权限', value: 'perm' }] },
+    ])
+    // 重绘后 biz 父项带 disabled（宿主按权限下发禁用等场景）
+    const disabledParentTree = JSON.stringify([
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        disabled: true,
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+      { label: '系统设置', value: 'sys', icon: 'gear', children: [{ label: '权限', value: 'perm' }] },
+    ])
+    const el = mount({ collapsed: '', items: enabledTree })
+    const parent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    parent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    el.setAttribute('items', disabledParentTree)
+    await Promise.resolve()
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="biz"]')!.hasAttribute('disabled'),
+      '前置：重绘后 biz 父项 disabled',
+    ).toBe(true)
+    expect(deepFocusValue(el), '父项 disabled → 回落首个可聚焦导航项 sys（不 focus disabled 父项）').toBe('sys')
+  })
+
+  it('重绘焦点回落：全部导航项不可聚焦时不抢外部焦点', async () => {
+    stubMatchMedia(false)
+    const enabledTree = JSON.stringify([
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+      { label: '系统设置', value: 'sys', icon: 'gear' },
+    ])
+    // 重绘后 biz（flyout 父项）与 sys（叶子项）全部 disabled——无可聚焦导航项
+    const allDisabledTree = JSON.stringify([
+      {
+        label: '业务管理',
+        value: 'biz',
+        icon: 'star',
+        disabled: true,
+        children: [
+          { label: '订单', value: 'ord' },
+          { label: '成员', value: 'mem' },
+        ],
+      },
+      { label: '系统设置', value: 'sys', icon: 'gear', disabled: true },
+    ])
+    const el = mount({ collapsed: '', items: enabledTree })
+    const parent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    parent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(deepFocusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+    el.setAttribute('items', allDisabledTree)
+    await Promise.resolve()
+    expect(
+      (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset?.value ?? null,
+      '无任何可聚焦导航项：不把焦点抢进菜单（回落到 body）',
+    ).toBeNull()
+    expect(document.activeElement, '焦点落 body（原焦点行随重绘拆除，不强归位）').toBe(document.body)
+  })
+})

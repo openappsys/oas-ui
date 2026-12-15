@@ -1264,8 +1264,6 @@ test('折叠 flyout 键盘 Tab 出面板：浮层关闭、开态标记清除、�
     )
     el.style.cssText = 'position: fixed; top: 80px; left: 20px; height: 400px; z-index: 5000'
     document.body.appendChild(el)
-    el.style.cssText = 'position: fixed; top: 80px; left: 20px; height: 400px; z-index: 5000'
-    document.body.appendChild(el)
     el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!.focus()
   })
   // 受信 Enter 按键 → 原生激活开面板（同 portal on 分支口径）
@@ -1302,4 +1300,170 @@ test('折叠 flyout 键盘 Tab 出面板：浮层关闭、开态标记清除、�
     document.querySelector('#qa-flyout-tab-after')?.remove()
     document.querySelector('#qa-flyout-tab-off')?.remove()
   })
+})
+
+// —— 四轮复审 I-2 回归：portal 态焦点在组件 shadow 内移动时 focusout 的 relatedTarget 跨
+//    shadow retarget 为组件自身（三引擎实测），「回父项不误关」的原位判定被击穿——须走
+//    微任务 deepActiveElement 实测分流：回对应父项保持打开；移其它导航项关闭不抢焦。 ——
+test('折叠 flyout portal retarget 收口：焦点回父项保持打开、移其它导航项关闭不抢焦（真浏览器）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  await page.evaluate(() => {
+    document.querySelector('#qa-flyout-retarget')?.remove()
+    const el = document.createElement('oas-sidebar')
+    el.id = 'qa-flyout-retarget'
+    el.setAttribute('collapsed', '')
+    el.setAttribute(
+      'items',
+      JSON.stringify([
+        {
+          label: '业务管理',
+          value: 'biz',
+          icon: 'star',
+          children: [
+            { label: '订单', value: 'ord' },
+            { label: '成员', value: 'mem' },
+          ],
+        },
+        { label: '系统设置', value: 'sys', icon: 'gear', children: [{ label: '权限', value: 'perm' }] },
+      ]),
+    )
+    el.style.cssText = 'position: fixed; top: 80px; left: 20px; height: 400px; z-index: 5000'
+    document.body.appendChild(el)
+    el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!.focus()
+  })
+  // 受信 Enter 按键 → 原生激活开面板（click detail=0 键盘语义）→ 焦点入首项
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-flyout'))
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-retarget'), '键盘 Enter 开面板后焦点入首项').toBe('ord')
+  // —— 相位 A：焦点移回对应父项 biz（真实跨 shadow 移动，relatedTarget retarget 为组件自身）
+  //    → 微任务实测深层焦点回父项 → 面板保持打开 ——
+  await page.evaluate(() => {
+    ;(
+      document
+        .querySelector('oas-sidebar#qa-flyout-retarget')!
+        .shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]') as HTMLElement
+    ).focus()
+  })
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => ({
+          hosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
+          open: document.querySelector('oas-sidebar#qa-flyout-retarget')?.hasAttribute('data-flyout-open') ?? null,
+        })),
+      '焦点回对应父项：面板保持打开（宿主在场、开态标记维持）',
+    )
+    .toEqual({ hosts: 1, open: true })
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-retarget'), '焦点停在父项 biz').toBe('biz')
+  // —— 相位 B：ArrowDown 真实键再入面板首项，随后焦点移到另一导航项 sys → 关闭、宿主回收、
+  //    不抢回父项（落点保持在 sys）——
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-retarget'), 'ArrowDown 再入面板首项').toBe('ord')
+  await page.evaluate(() => {
+    ;(
+      document
+        .querySelector('oas-sidebar#qa-flyout-retarget')!
+        .shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="sys"]') as HTMLElement
+    ).focus()
+  })
+  await expect
+    .poll(
+      () => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length),
+      '焦点移到其它导航项 sys：面板关闭、宿主回收',
+    )
+    .toBe(0)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const sb = document.querySelector('oas-sidebar#qa-flyout-retarget')!
+          const flyout = sb.shadowRoot!.querySelector<HTMLElement>('[part="flyout"][data-parent="biz"]')!
+          return { stateAttr: sb.hasAttribute('data-flyout-open'), restoredHidden: flyout.hidden }
+        }),
+      '开态标记清除、面板还原回组件 shadow 且收起',
+    )
+    .toEqual({ stateAttr: false, restoredHidden: true })
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-retarget'), '焦点不被抢回父项（停留 sys）').toBe('sys')
+  await page.evaluate(() => document.querySelector('#qa-flyout-retarget')?.remove())
+})
+
+// —— 四轮复审 I-3 回归：portal flyout 指针移入面板后再移出空白（不回到任何块/面板/其它项）
+//    须触发 hover 关闭——此前面板无 pointerleave 处理器，移出空白后面板永不关闭。 ——
+test('折叠 flyout portal：指针移入面板再移出空白 → 关闭计时到点关闭、开态标记清除、侧栏收回 64px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  await page.evaluate(() => {
+    document.querySelector('#qa-flyout-blank-leave')?.remove()
+    const el = document.createElement('oas-sidebar')
+    el.id = 'qa-flyout-blank-leave'
+    el.setAttribute('collapsed', '')
+    el.setAttribute('expand-on-hover', '')
+    el.setAttribute(
+      'items',
+      JSON.stringify([
+        {
+          label: '业务管理',
+          value: 'biz',
+          icon: 'star',
+          children: [
+            { label: '订单', value: 'ord' },
+            { label: '成员', value: 'mem' },
+          ],
+        },
+      ]),
+    )
+    el.style.cssText = 'position: fixed; top: 80px; left: 20px; height: 400px; z-index: 5000'
+    document.body.appendChild(el)
+  })
+  // 真实鼠标轨迹：hover 父项 → 悬停展开（180ms）+ flyout 打开（150ms）
+  const target = await page.evaluate(() => {
+    const el = document.querySelector('oas-sidebar#qa-flyout-blank-leave')!
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    const r = btn.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.move(target.x, target.y)
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-flyout'))
+  await page.waitForFunction(
+    () =>
+      Math.round(document.querySelector('oas-sidebar#qa-flyout-blank-leave')!.getBoundingClientRect().width) === 220,
+  )
+  // 移入面板驻留：pointerenter 清一切计时——驻留超 CLOSE_DELAY 面板仍开、侧栏保持展开
+  const into = await page.evaluate(() => {
+    const host = document.querySelector('.oas-portal-sidebar-flyout')!
+    const flyout = host.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    const r = flyout.getBoundingClientRect()
+    return { x: r.left + 20, y: r.top + 20 }
+  })
+  await page.mouse.move(into.x, into.y, { steps: 5 })
+  // audit-exception: 被测语义是「面板内驻留超过 CLOSE_DELAY(300ms) 后仍打开」，时间流逝即被测行为
+  await page.waitForTimeout(400)
+  const dwell = await page.evaluate(() => ({
+    hosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
+    open: document.querySelector('oas-sidebar#qa-flyout-blank-leave')?.hasAttribute('data-flyout-open') ?? null,
+    width: Math.round(document.querySelector('oas-sidebar#qa-flyout-blank-leave')!.getBoundingClientRect().width),
+  }))
+  expect(dwell.hosts, '面板内驻留不被关闭（pointerenter 清计时）').toBe(1)
+  expect(dwell.open, '驻留期间开态标记维持').toBe(true)
+  expect(dwell.width, '驻留期间侧栏保持展开宽 220').toBe(220)
+  // 移出面板到空白（不回到任何块/面板/其它项）：flyout pointerleave 启动 300ms 关闭计时
+  await page.mouse.move(900, 800)
+  // audit-exception: 被测语义是「移出空白超 CLOSE_DELAY(300ms) + 收回过渡(180ms) 后关闭」，时间流逝即被测行为
+  await page.waitForTimeout(650)
+  const after = await page.evaluate(() => {
+    const sb = document.querySelector('oas-sidebar#qa-flyout-blank-leave')!
+    const flyout = sb.shadowRoot!.querySelector<HTMLElement>('[part="flyout"][data-parent="biz"]')!
+    return {
+      hosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
+      open: sb.hasAttribute('data-flyout-open'),
+      width: Math.round(sb.getBoundingClientRect().width),
+      restoredHidden: flyout.hidden,
+    }
+  })
+  expect(after.hosts, '移出空白到点关闭（宿主回收）').toBe(0)
+  expect(after.open, '开态标记清除').toBe(false)
+  expect(after.width, '侧栏收回折叠宽 64px').toBe(64)
+  expect(after.restoredHidden, '面板还原回组件 shadow 且收起').toBe(true)
+  await page.evaluate(() => document.querySelector('#qa-flyout-blank-leave')?.remove())
 })

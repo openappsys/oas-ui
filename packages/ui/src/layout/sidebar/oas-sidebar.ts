@@ -64,7 +64,17 @@ const KEYBOARD_MOVE_SHORTCUTS = 'Alt+ArrowUp Alt+ArrowDown'
  * 子元素通道数据属性白名单：组件 childObserver 与抽屉 portal 宿主转发（hostAttributeFilter）
  * 共用同一份——桥接态载体高频 style 写入等无关属性不逐帧触发消费方全量重建。
  */
-const CHILD_ATTR_FILTER = ['value', 'icon', 'icon-color', 'group', 'badge', 'disabled']
+const CHILD_ATTR_FILTER = [
+  'value',
+  'icon',
+  'icon-color',
+  'group',
+  'badge',
+  'avatar',
+  'avatar-text',
+  'avatar-color',
+  'disabled',
+]
 
 const STYLE = `
 :host {
@@ -1620,7 +1630,7 @@ export class OASSidebar extends OASElement {
     // 按最近 [part="item"] 归位；原焦点在 flyout 内时记录所属面板（目标行重绘后随面板
     // 收起不可聚焦，恢复时回落对应父项按钮）
     const deepBefore = this.deepActiveElement()
-    const focusAnchor = (deepBefore?.closest?.('[part="item"]') as HTMLElement | null) ?? null
+    const focusAnchor = this.nearestItemAncestor(deepBefore)
     const focusFlyout = (focusAnchor?.closest?.('[part="flyout"]') as HTMLElement | null) ?? null
     const focusParentValue = focusFlyout?.dataset.parent ?? null
     const focusKeepValue =
@@ -1676,20 +1686,36 @@ export class OASSidebar extends OASElement {
     }
     // 重绘焦点恢复：同值项仍存在且可聚焦（排除 hidden 自身/祖先与禁用——重绘后的 flyout
     // 默认收起，面板内目标行不可聚焦）则焦点跟随（preventScroll 防重排时视口跳动）；
-    // 原焦点在 flyout 内且目标行不可聚焦时回落对应父项按钮（键盘起点不丢 body）。
+    // 原焦点在 flyout 内且目标行不可聚焦时回落对应父项按钮（键盘起点不丢 body），
+    // 父项自身不可聚焦（重绘后 disabled/hidden）时再回落首个可聚焦导航项；全部不可聚焦
+    // 则不调用 focus（不把外部焦点抢进菜单）。
     // 恢复仅限焦点本就在菜单内（不抢外部焦点）
     if (focusKeepValue != null) {
-      const restored = this.overlayQueryAll<HTMLElement>('[part="item"]').find(
-        (b) => b.dataset.value === focusKeepValue && !b.hidden && !b.closest('[hidden]') && !b.hasAttribute('disabled'),
-      )
+      const items = this.overlayQueryAll<HTMLElement>('[part="item"]')
+      const focusable = (b: HTMLElement) => !b.hidden && !b.closest('[hidden]') && !b.hasAttribute('disabled')
+      const restored = items.find((b) => b.dataset.value === focusKeepValue && focusable(b))
       if (restored) {
         restored.focus({ preventScroll: true })
       } else if (focusParentValue != null) {
-        this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]')
-          .find((b) => b.dataset.value === focusParentValue)
-          ?.focus({ preventScroll: true })
+        const parent = items.find((b) => b.dataset.value === focusParentValue && focusable(b))
+        const fallback = parent ?? items.find((b) => focusable(b))
+        fallback?.focus({ preventScroll: true })
       }
     }
+  }
+
+  /**
+   * 最近 [part="item"] 祖先（跨 shadow 边界）：closest() 不穿 shadow——深层焦点落在嵌套
+   * shadow 控件（富内容 label 内的自定义控件等）内部时拿不到所属菜单项，焦点归位整体失效。
+   * 沿 parentNode 上行、遇 ShadowRoot 换其 host 继续，直到命中 item 或走出树。
+   */
+  private nearestItemAncestor(start: Node | null): HTMLElement | null {
+    let cur: Node | null = start
+    while (cur instanceof Element || cur instanceof ShadowRoot) {
+      if (cur instanceof Element && cur.matches('[part="item"]')) return cur as HTMLElement
+      cur = cur instanceof ShadowRoot ? cur.host : cur.parentNode
+    }
+    return null
   }
 
   /** 分组独立高亮（受控）：group → 值；数组即同组多选。非法 JSON/非对象/非字符串值静默忽略 */
@@ -1999,6 +2025,11 @@ export class OASSidebar extends OASElement {
     // 穿越 gap 会触发 block 的 pointerleave（关闭计时已启动），flyout 自身若无 pointerenter
     // 处理器，面板会在指针已在面板内悬停时仍于 300ms 后被关闭（实抓 hover 链路断裂）
     flyout.addEventListener('pointerenter', () => this.clearFlyoutTimers())
+    // 指针移出面板（移向空白，不再回到任何块/面板/其它项）：启动关闭计时——与 block 级
+    // pointerleave 同源分流（归属校验/焦点驻留守卫都在 scheduleFlyoutClose 内）；移回父项
+    // 触发其 pointerenter 清计时，移向其它项由该项 pointerenter 清计时重排，面板内键盘
+    // 焦点驻留期间既有驻留守卫保持面板不被摘走。监听随节点走（原位/portal 宿主双位置生效）
+    flyout.addEventListener('pointerleave', () => this.scheduleFlyoutClose(flyout))
     // 键盘焦点驻留面板：pointerleave 启动的关闭计时立即取消——焦点在面板内时面板不得被
     // hover 关闭计时摘走（裸 hidden 会把焦点丢到 body）；焦点离开后由外点/Esc 等路径收口
     flyout.addEventListener('focusin', () => this.clearFlyoutLeaveTimer())
@@ -2131,12 +2162,32 @@ export class OASSidebar extends OASElement {
    * 父项）→ 保持打开；其余（落外部元素 / null = 焦点出文档）→ 关闭且不抢焦
    * （closeAllFlyouts(false)）。互斥切换/Esc/外点等路径先行收口时 flyoutOpen 已移交或清空，
    * 按归属幂等返回。
+   *
+   * 例外：portal 态焦点落点在本组件 shadow 内时（回父项 / 移其它导航项），relatedTarget
+   * 跨 shadow retarget 为组件自身（真浏览器实测），原始落点元素拿不到——走微任务分支，
+   * 焦点落地后按 deepActiveElement 实测分流。该分支落点全在 this.shadow 内，微任务延迟
+   * 不会把外部 Tab 落点从树里摘掉；外部落点（relatedTarget 为外部元素或 null）不走此分支，
+   * 保持同步关闭。
    */
   private handleFlyoutFocusOut(flyout: HTMLElement, e: Event): void {
     if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
     const next = (e as FocusEvent).relatedTarget as Node | null
     if (next && flyout.contains(next)) return
     if (next && this.flyoutPortal?.host.contains(next)) return
+    if (next === this) {
+      // 事件与微任务之间面板可能已被其它路径（Esc/外点/重绘/第二次同事件触发）收口：幂等返回
+      queueMicrotask(() => {
+        if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
+        const deep = this.deepActiveElement()
+        const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
+          (b) => b.dataset.value === flyout.dataset.parent,
+        )
+        if (parent && deep && (parent === deep || parent.contains(deep))) return
+        // 落侧栏其它导航项（如 Shift+Tab 到上一项）或焦点已出文档：关闭且不抢焦
+        this.closeAllFlyouts(false)
+      })
+      return
+    }
     if (next) {
       const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
         (b) => b.dataset.value === flyout.dataset.parent,
