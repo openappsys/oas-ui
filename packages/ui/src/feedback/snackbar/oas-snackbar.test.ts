@@ -531,6 +531,68 @@ describe('P5 Escape 关闭 + P6 reason', () => {
     expect(windowEsc, 'stopPropagation 阻断：window 冒泡监听收不到本次 Esc').toEqual([])
   })
 
+  // 缺陷回归（断连重连丢监听）：onLocalEscapeKey 曾在 render() 里经 onCleanup 摘除——
+  // 基类 disconnectedCallback 会清空 cleanupFns，且重连走 onReconnect（本组件未覆写），
+  // 不重跑 render() → 摘挂重连（re-parent / KeepAlive）后本地 Esc 监听永久丢失，
+  // 焦点在重连条内按 Esc 被 document 兜底分支误关最老一条 / 被层栈误关 modal。
+  // 修复口径（对齐同文件 pointerenter/focusin 宿主监听先例）：宿主自身监听随宿主节点
+  // 存活与 GC，render() 首连仅挂一次不叠加，不进 cleanupFns。
+  it('断连重连（re-parent）后本地 Esc 消费不丢失：焦点在重连的 B 内按 Esc 只关 B 不关 A', () => {
+    const a = mount({ open: '', message: 'A', duration: '0' })
+    const b = mount({ open: '', message: 'B', closable: '', duration: '0' })
+    const closed: string[] = []
+    a.addEventListener('oas-close', () => closed.push('A'))
+    b.addEventListener('oas-close', () => closed.push('B'))
+    b.remove()
+    document.body.appendChild(b)
+    expect(b.classList.contains('oas-open'), '重连后 open 属性重新驱动打开').toBe(true)
+    escOn(b.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!)
+    expect(closed).toEqual(['B'])
+    expect(a.classList.contains('oas-open'), 'A 不被误关').toBe(true)
+  })
+
+  it('反向时序 + 重连：modal 层先注册、B 摘挂重连后焦点在其内按 Esc 只关 B 不关 modal', () => {
+    let modalClosed = false
+    layerReleases.push(
+      pushEscapeLayer({
+        handle: () => {
+          modalClosed = true
+          return true
+        },
+      }),
+    )
+    const b = mount({ open: '', message: 'B', closable: '', duration: '0' })
+    b.remove()
+    document.body.appendChild(b)
+    expect(b.classList.contains('oas-open')).toBe(true)
+    const reasons: string[] = []
+    b.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail.reason))
+    const windowEsc: string[] = []
+    const spy = (e: Event): void => {
+      if ((e as KeyboardEvent).key === 'Escape') windowEsc.push('esc')
+    }
+    window.addEventListener('keydown', spy)
+    escOn(b.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!)
+    window.removeEventListener('keydown', spy)
+    expect(reasons).toEqual(['escape'])
+    expect(modalClosed, '重连后本地消费仍生效：不连带关 modal').toBe(false)
+    expect(windowEsc, 'stopPropagation 仍阻断 window 冒泡').toEqual([])
+  })
+
+  it('重连后监听不叠加：重开 B 后按一次 Esc 只派发一次 oas-close', () => {
+    const b = mount({ open: '', message: 'B', closable: '', duration: '0' })
+    b.remove()
+    document.body.appendChild(b)
+    // 重开：走完整关-开边沿（重连态 + 二次断开也不重挂第二份监听）
+    b.removeAttribute('open')
+    b.setAttribute('open', '')
+    expect(b.classList.contains('oas-open')).toBe(true)
+    let closes = 0
+    b.addEventListener('oas-close', () => closes++)
+    escOn(b.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!)
+    expect(closes, '监听只挂一份，Esc 单次消费').toBe(1)
+  })
+
   it('IME 组合态的 Esc 不消费（组合取消组词，不关 snackbar）', () => {
     const el = mount({ open: '', message: '提示', duration: '0' })
     let closes = 0

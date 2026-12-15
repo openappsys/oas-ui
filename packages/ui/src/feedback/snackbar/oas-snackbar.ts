@@ -370,9 +370,12 @@ export class OASSnackbar extends OASElement {
     this.addEventListener('focusin', () => this.pauseFor('focus'))
     this.addEventListener('focusout', () => this.resumeFor('focus'))
     // Esc 本地消费（焦点在 snackbar 内只关当前条）：冒泡到 document 前消费，
-    // 与共享层栈 document 监听的注册先后解耦（挂宿主，跨 shadow 重建存活）
+    // 与共享层栈 document 监听的注册先后解耦。
+    // 宿主自身监听不进 onCleanup（对齐上方 pointerenter/focusin 先例）：监听随宿主节点
+    // 存活与 GC，不持任何外部引用；render() 基类仅首连执行一次，重连走 onReconnect
+    // （本组件未覆写）不重跑 render()——若在此经 onCleanup 摘除，断连重连
+    // （re-parent / KeepAlive 摘挂）后 cleanupFns 已清空且无人重绑，本地 Esc 消费永久丢失。
     this.addEventListener('keydown', this.onLocalEscapeKey)
-    this.onCleanup(() => this.removeEventListener('keydown', this.onLocalEscapeKey))
     // 操作按钮（P14 精神：多动作场景由插槽自理，内置只保留单 action 便捷通道）
     this.shadow.querySelector<HTMLButtonElement>('[part="action"]')?.addEventListener('click', () => {
       if (this.swipeMoved) return
