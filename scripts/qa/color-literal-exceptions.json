@@ -7,16 +7,6 @@
       "reason": "on-color 对比度计算的明暗基色（WCAG 相对亮度算法基准），语义固定非样式文本"
     },
     {
-      "file": "packages/ui/src/basic/badge/oas-badge.ts",
-      "line": 1285,
-      "reason": "premium 缎带金色皮肤专属文字色/浮雕高光（金底 token 派生皮肤，无对应全局 token）"
-    },
-    {
-      "file": "packages/ui/src/basic/badge/oas-badge.ts",
-      "line": 1287,
-      "reason": "premium 缎带金色皮肤专属文字色/浮雕高光（金底 token 派生皮肤，无对应全局 token）"
-    },
-    {
       "file": "packages/ui/src/basic/button-group/oas-button-group.ts",
       "line": 43,
       "reason": "实底按钮组的分隔线高光（相邻实底同色的 1px 视觉分隔，无对应全局 token）"
@@ -162,86 +152,6 @@
       "reason": "ANSI 转 CSS 色值的格式化输出（组件本职：把终端颜色序列渲染成色值串）"
     },
     {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 505,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 506,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 507,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 508,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 509,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 510,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 511,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 512,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 513,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 514,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 515,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 516,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 517,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 518,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 519,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
-      "file": "packages/ui/src/data/log/oas-log.ts",
-      "line": 520,
-      "reason": "light-dark 双皮肤 ANSI 语义色映射（--ansi-* 局部 token 定义，终端协议固有颜色）"
-    },
-    {
       "file": "packages/ui/src/data/marquee/oas-marquee.ts",
       "line": 108,
       "reason": "mask-image 遮罩渐变止点：#000 是遮罩语义色（表示透明区域），不参与可见配色"
@@ -308,102 +218,102 @@
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 70,
+      "snippet": "[360, '#ff0000'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 71,
+      "snippet": "[300, '#ff00ff'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 72,
+      "snippet": "[240, '#0000ff'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 73,
+      "snippet": "[180, '#00ffff'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 74,
+      "snippet": "[120, '#00ff00'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 75,
+      "snippet": "[60, '#ffff00'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 76,
+      "snippet": "[0, '#ff0000'],",
       "reason": "色相环 6 色标（HSL 空间固有端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker-designer.ts",
-      "line": 311,
+      "snippet": "sv.style.background = `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${h} 100% 50%))`",
       "reason": "SV 面板渐变端点 #000/#fff（饱和度/明度空间的数学端点，非设计 token 配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 27,
+      "snippet": "'#0b6cff',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 28,
+      "snippet": "'#16a34a',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 29,
+      "snippet": "'#d97706',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 30,
+      "snippet": "'#dc2626',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 31,
+      "snippet": "'#9333ea',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 32,
+      "snippet": "'#0ea5e9',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 33,
+      "snippet": "'#18181b',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 34,
+      "snippet": "'#71717a',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 35,
+      "snippet": "'#a1a1aa',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 36,
+      "snippet": "'#e4e4e7',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 37,
+      "snippet": "'#ffffff',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
       "file": "packages/ui/src/form/color-picker/oas-color-picker.ts",
-      "line": 38,
+      "snippet": "'#f4f4f5',",
       "reason": "默认预设色板数据（组件自带的数据常量，供用户选取，非组件自身配色）"
     },
     {
@@ -610,6 +520,11 @@
       "file": "packages/ui/src/basic/badge/oas-badge.ts",
       "snippet": "text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);",
       "reason": "premium 缎带金属刻字顶部 1px 高光（遮罩阴影语义色，明暗通用）"
+    },
+    {
+      "file": "packages/ui/src/basic/badge/oas-badge.ts",
+      "snippet": "inset 0 1px 0 rgb(255 255 255 / 0.45),",
+      "reason": "premium 缎带金色实底 + inset 高光刻感（金底派生皮肤固定装饰高光，明暗通用，无对应全局 token）"
     }
   ]
 }

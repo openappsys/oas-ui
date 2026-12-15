@@ -78,7 +78,8 @@ import {
   type WindowRequestReason,
 } from '../../shared/window-data.js'
 import { STYLE } from './style/index.js'
-import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { syncTableOverlayPortal } from './overlay-portal.js'
+import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * 仅内部诊断计数（非公开 API，禁止进入任何公开入口/文档）：渲染热路径开销计数器，
@@ -1214,40 +1215,6 @@ export class OASTableBase extends OASElement {
   /** 单元格浮层 portal 会话（默认 on；`portal="off"` 回退原位） */
   private cellTooltipSession: OverlayPortalSession | null = null
 
-  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
-  private portalAttrOn(): boolean {
-    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
-  }
-
-  /** 挂载/刷新单个浮层 portal（过滤面板与单元格浮层共用：节点自包含即搬运单元）；el 为 null 时回收 */
-  private mountOverlay(
-    name: 'table-filter' | 'table-tooltip',
-    el: HTMLElement | null,
-    existing: OverlayPortalSession | null,
-  ): OverlayPortalSession | null {
-    if (!el || !this.portalAttrOn()) {
-      existing?.destroy()
-      return null
-    }
-    if (existing) {
-      if (existing.host.shadowRoot?.contains(el)) {
-        existing.forwardVars()
-        return existing
-      }
-      existing.destroy()
-    }
-    return (
-      mountOverlayPortal({
-        component: name,
-        style: STYLE,
-        panel: el,
-        owner: this,
-        zIndex: 'calc(var(--oas-z-index-base, 0) + 1000)',
-        mirrorHostAttrs: ['dir'],
-        inheritContext: true,
-      }) ?? null
-    )
-  }
   /** windowed 模式解析缓存（parse 时刷新）：windowed/total/windowStart/loaded 区间 */
   private _winMode: ReturnType<typeof readWindowedMode> = readWindowedMode(false, 0, 0, 0)
   /** windowed × 树形懒装载：切片行带 hasChildren 元数据即生效（parse 期判定；展开由宿主控制） */
@@ -4495,7 +4462,7 @@ export class OASTableBase extends OASElement {
     // 先挂 DOM（fixed 定位不占布局）再定位：面板尺寸量取依赖真实渲染盒子；
     // portal 态先落位宿主（量取发生在宿主内，fixed 坐标语义不变）
     this.shadowRoot?.appendChild(panel)
-    this.filterSession = this.mountOverlay('table-filter', panel, this.filterSession)
+    this.filterSession = syncTableOverlayPortal(this, STYLE, 'table-filter', panel, this.filterSession)
     this.positionFilterPanel(panel, trigger)
     this.bindFilterPanelClose()
   }
@@ -4503,7 +4470,7 @@ export class OASTableBase extends OASElement {
   /** 关闭并清理过滤弹层（document 监听随面板生命周期摘除） */
   private closeFilterPanel(): void {
     this.unbindFilterPanelClose()
-    this.filterSession = this.mountOverlay('table-filter', null, this.filterSession)
+    this.filterSession = syncTableOverlayPortal(this, STYLE, 'table-filter', null, this.filterSession)
     this.filterPanel?.remove()
     this.filterPanel = null
     this.filterPanelKey = null
@@ -4600,7 +4567,7 @@ export class OASTableBase extends OASElement {
     el.textContent = td.textContent ?? ''
     el.setAttribute('data-visible', 'true')
     // 浮层落位 portal 宿主后再定位（fixed 坐标在宿主内语义不变）
-    this.cellTooltipSession = this.mountOverlay('table-tooltip', el, this.cellTooltipSession)
+    this.cellTooltipSession = syncTableOverlayPortal(this, STYLE, 'table-tooltip', el, this.cellTooltipSession)
     const rect = td.getBoundingClientRect()
     const pRect = el.getBoundingClientRect()
     const pos = computePosition(rect, pRect, 'bottom-start', getViewport(), 6, true, {
@@ -4613,12 +4580,12 @@ export class OASTableBase extends OASElement {
   /** 隐藏浮层（拆 portal 会话还原面板；单例节点保留复用） */
   private hideCellTooltip(): void {
     this.cellTooltipEl?.setAttribute('data-visible', 'false')
-    this.cellTooltipSession = this.mountOverlay('table-tooltip', null, this.cellTooltipSession)
+    this.cellTooltipSession = syncTableOverlayPortal(this, STYLE, 'table-tooltip', null, this.cellTooltipSession)
   }
 
   /** 销毁浮层节点（断开连接清理用） */
   private destroyCellTooltip(): void {
-    this.cellTooltipSession = this.mountOverlay('table-tooltip', null, this.cellTooltipSession)
+    this.cellTooltipSession = syncTableOverlayPortal(this, STYLE, 'table-tooltip', null, this.cellTooltipSession)
     this.cellTooltipEl?.remove()
     this.cellTooltipEl = null
   }

@@ -2292,15 +2292,18 @@ export class OASSidebar extends OASElement {
    * renderLabel 等自定义通道传入带 open shadow 的节点时，deepActiveElement 下钻拿到的是
    * shadow 内元素——Node.contains 不跨边界，须 composed 上溯才能判出「焦点仍在面板内」。
    *
-   * 抵达文档级根（ownerDocument / body / documentElement）即终止（后代判定不可能再成立，
-   * 文档级根是焦点空窗的暂态落点或 body.focus() 这类明确落点）；boundary 为空恒 false。
+   * boundary 命中检查先于文档级根早退（与原生 contains 的自反/包含语义一致：boundary 为
+   * body 等文档级根时，自反与后代照常判 true）；未命中且抵达文档级根（ownerDocument /
+   * body / documentElement）即终止（后代判定不可能再成立，文档级根是焦点空窗的暂态落点
+   * 或 body.focus() 这类明确落点）；boundary 为空恒 false。
    */
   private isComposedWithin(target: Node | null, boundary: Node | null | undefined): boolean {
     if (!target || !boundary) return false
     const doc = this.ownerDocument
     let cur: Node | null = target
-    while (cur && cur !== doc && cur !== doc.body && cur !== doc.documentElement) {
+    while (cur) {
       if (cur === boundary) return true
+      if (cur === doc || cur === doc.body || cur === doc.documentElement) return false
       cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null)
     }
     return false
@@ -2312,9 +2315,10 @@ export class OASSidebar extends OASElement {
    * 外层宿主而非组件自身——只判 `next === this` 会让「回父项/移导航项」落进同步关闭路径
    * 误关面板。
    *
-   * 与 isComposedWithin 方向相反（祖先 vs composed 子树内），不能互为委托：shadow 嵌套下
-   * 两个方向不对称——组件在宿主 shadow 内时，从宿主沿 light-DOM parentNode 上溯永远到不了
-   * shadow 后代组件，反向委托会把「外层宿主 retarget」误判失败、「组件内元素」误判命中
+   * 与 isComposedWithin 算法同构但不可参数反序委托：`isComposedWithin(next, this)` 在
+   * shadow 嵌套下会把「外层宿主 retarget」误判失败、「组件内元素」误判命中（两个方向
+   * 不对称——组件在宿主 shadow 内时，从宿主沿 light-DOM parentNode 上溯永远到不了
+   * shadow 后代组件），保留独立命名防调用点参数顺序误用
    * （四轮复审 M-1 用例与 M-2 去重用例锁死这两个方向）。
    *
    * 文档级根（Document / body / documentElement）不算祖先：它们是焦点空窗的暂态落点或

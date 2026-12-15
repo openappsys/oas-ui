@@ -648,6 +648,24 @@
       "property": "margin",
       "value": "-2px 0",
       "reason": "WCAG 2.5.8 命中盒补偿：原生 input 24px 高对 20px 轨道上下各 2px 负偏移（成对 padding/margin 抵消，布局占位不变）；行轴 0 归一 UA range 的 2px 边距（防输入右移 2px 与原生拇指错位）"
+    },
+    {
+      "file": "packages/ui/src/basic/badge/oas-badge.ts",
+      "property": "padding-left",
+      "value": "12px",
+      "reason": "燕尾横挂（flag）左向尖角让位：padding 与同一规则 clip-path: polygon(12px 0, …) 的 12px 斜切深度严格等值（同文件已登记 22px 箭头斜切同型），且须用物理属性防 RTL 逻辑属性翻转致避让失效，非间距刻度"
+    },
+    {
+      "file": "packages/ui/src/basic/badge/oas-badge.ts",
+      "property": "padding-right",
+      "value": "12px",
+      "reason": "燕尾横挂（flag）右向尖角镜像：padding 与同一规则 clip-path 的 calc(100% - 12px) 斜切深度逐值对应，同上（物理属性防 RTL 翻转），非间距刻度"
+    },
+    {
+      "file": "packages/ui/src/form/tree-select/oas-tree-select.ts",
+      "property": "margin",
+      "value": "-1px",
+      "reason": "视觉隐藏 live region（.a11y-live）的标准 sr-only 几何：1px 盒 + margin:-1px + clip 裁切是行业通行写法——负外边距把 1px 盒移出视口，与 width/height/clip 成对抵消，不是间距刻度（与 select / combobox / auto-complete 已登记条目同型）"
     }
   ]
 }

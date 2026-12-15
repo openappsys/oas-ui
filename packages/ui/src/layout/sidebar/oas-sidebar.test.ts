@@ -3782,3 +3782,35 @@ describe('OASSidebar 末轮复审修复批', () => {
     expect(document.activeElement, '焦点不被抢回父项（保持悬空 body）').toBe(document.body)
   })
 })
+
+describe('OASSidebar isComposedWithin 边界判定语义', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    vi.restoreAllMocks()
+  })
+
+  // 外部视角：结构化断言访问 prototype 上的 private 方法（与公开 API 用例的 spyOn 先例同型）
+  const composedWithin = (el: OASSidebar, target: Node | null, boundary: Node | null | undefined): boolean =>
+    (
+      OASSidebar.prototype as unknown as {
+        isComposedWithin(target: Node | null, boundary: Node | null | undefined): boolean
+      }
+    ).isComposedWithin.call(el, target, boundary)
+
+  it('boundary 命中先于文档级根早退：boundary 为 doc.body 时后代与自反照常判 true（与原生 contains 一致）', () => {
+    const el = mount()
+    const child = document.createElement('div')
+    document.body.appendChild(child)
+    // 旧实现 while 条件先查文档级根：上溯抵达 body 即退出 → boundary 为 body 恒 false
+    expect(composedWithin(el, child, document.body), 'body 后代判定 true').toBe(true)
+    expect(composedWithin(el, document.body, document.body), 'body 自反判定 true').toBe(true)
+    // 负例保底：断连孤儿（上溯链无 body）仍 false
+    const orphan = document.createElement('div')
+    expect(composedWithin(el, orphan, document.body), '断连孤儿非 body 后代').toBe(false)
+  })
+})
