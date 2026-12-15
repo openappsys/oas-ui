@@ -66,9 +66,19 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
   // B 层内次序保持：dialog 高于自身 mask
   expect(zs.bDialog).toBeGreaterThan(zs.bMask)
   // 视觉核对：B 的对话框完整盖在 A 与其下拉之上（截图供人工复核）。
-  // 先等开合动画 settle（data-open 在过渡开始即置位，立即截图会拍到半透明中间态，
-  // A 的遮罩下内容会透过 B 的半透明对话框造成「穿透」假象）
-  await page.waitForTimeout(400)
+  // 等开合动画 settle（data-open 在过渡开始即置位，立即截图会拍到半透明中间态，
+  // A 的遮罩下内容会透过 B 的半透明对话框造成「穿透」假象）：确定性等待 B 子树全部
+  // 过渡 playState === 'finished'（mask/dialog 的 opacity/transform，180ms 档；
+  // transition=none 无动画时空数组直接过）
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#layer-b')
+        ?.getAnimations({ subtree: true })
+        .every((a) => a.playState === 'finished'),
+    null,
+    { timeout: 10000 },
+  )
   await page.screenshot({ path: test.info().outputPath('overlay-layering-modal-above-dropdown.png') })
   // Esc 逐层关：栈顶 B 先关，A 与其下拉保持
   await page.keyboard.press('Escape')
@@ -118,18 +128,32 @@ test('bottom-sheet 默认 slot 混入裸文本：portal 态顺序完整可见，
   expect(bridged.firstIsText, '裸文本节点照常投影').toBe(true)
   expect(bridged.text).toBe('前导裸文本加粗元素尾部裸文本')
   expect(bridged.spanText).toBe('加粗元素')
-  // 桥接内容在 portal 态有真实渲染盒（slot 投影生效，非黑洞）
+  // 桥接内容在 portal 态有真实渲染盒（slot 投影生效，非黑洞）：Range 至少一个渲染盒；
+  // 14 个汉字整段的行高/行宽取正文可读下界（远低于实测行盒，留足跨环境余量）
   const rendered = await page.evaluate(() => {
     const host = document.querySelector('.oas-portal-bottom-sheet')!
     const range = document.createRange()
     range.selectNodeContents(host)
-    const rect = range.getBoundingClientRect()
-    return { w: rect.width, h: rect.height }
+    return {
+      rects: range.getClientRects().length,
+      w: range.getBoundingClientRect().width,
+      h: range.getBoundingClientRect().height,
+    }
   })
-  expect(rendered.w, '桥接文本宽度 > 0（真实可见）').toBeGreaterThan(0)
-  expect(rendered.h, '桥接文本高度 > 0（真实可见）').toBeGreaterThan(0)
-  // 等开合动画 settle 再截图（避免拍到半透明中间态干扰人工复核）
-  await page.waitForTimeout(400)
+  expect(rendered.rects, '桥接文本至少一个渲染盒（真实可见，非黑洞）').toBeGreaterThanOrEqual(1)
+  expect(rendered.h, '桥接文本行高达正文可读下界').toBeGreaterThanOrEqual(12)
+  expect(rendered.w, '桥接文本整行字宽排开全部文字').toBeGreaterThanOrEqual(60)
+  // 等开合动画 settle 再截图（避免拍到半透明/滑入中间态干扰人工复核）：
+  // 确定性等待宿主子树全部过渡 playState === 'finished'（无动画/transition=none 时为空数组直接过）
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.oas-portal-bottom-sheet')
+        ?.getAnimations({ subtree: true })
+        .every((a) => a.playState === 'finished'),
+    null,
+    { timeout: 10000 },
+  )
   await page.screenshot({ path: test.info().outputPath('overlay-layering-sheet-bridge.png') })
   // 关闭还原：light DOM 子节点序列逐字节复原（含裸文本与原始相对位次）
   await page.evaluate(() => document.querySelector('#bs-bridge')!.removeAttribute('open'))

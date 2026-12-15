@@ -1509,6 +1509,8 @@ describe('OASBadge bookmark 侧挂方向 × 锚点组合契约', () => {
     // 每个矛盾组合各告警一次（10 组合 = 10 条），文本点名两个属性
     expect(warns.length).toBe(leftContradictory.length + rightContradictory.length)
     expect(warns.every((w) => w.includes('ribbon-anchor') && w.includes('ribbon-direction'))).toBe(true)
+    // 回落位描述不得写死「垂直居中」：叠加 ribbon-vertical=top 时实际按 ribbon-vertical 贴顶
+    expect(warns.every((w) => w.includes('未设 ribbon-vertical 时按方向默认位垂直居中显示'))).toBe(true)
   })
 
   it('devWarn 同值去重：同一矛盾组合多次更新只告警一次，换组合再告警', () => {
@@ -1531,6 +1533,25 @@ describe('OASBadge bookmark 侧挂方向 × 锚点组合契约', () => {
     // 合法组合不告警
     el.setAttribute('ribbon-anchor', 'top-right')
     expect(warns.length).toBe(2)
+  })
+
+  it('告警去重是实例级：两个实例同犯同一矛盾组合各自告警一次（防退化为模块级 Set 跨实例吞告警）', () => {
+    const warns = spyWarn()
+    const attrs = {
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-left',
+    }
+    const first = mount({ ...attrs })
+    const second = mount({ ...attrs })
+    // 两实例各自进入矛盾回落（不写 anchor-* 类）
+    expect(anchorClasses(ribbon(first)!)).toEqual([])
+    expect(anchorClasses(ribbon(second)!)).toEqual([])
+    // 实例级 sideAnchorWarned：同组合每个实例各自告警一次 = 恰好 2 条
+    expect(warns.length).toBe(2)
+    expect(warns.every((w) => w.includes('ribbon-anchor="top-left"'))).toBe(true)
   })
 
   it('矛盾回落时 ribbon-vertical 兼容行为照旧（不被 anchor 误清）', () => {

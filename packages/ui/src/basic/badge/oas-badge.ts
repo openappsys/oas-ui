@@ -1282,8 +1282,9 @@ const STYLE = `
    钉回侧挂默认位（贴挂载侧 + 垂直居中），清掉通用 anchor 规则写入的四向 inset / margin /
    fit-content / translate 合成变量与锚点圆角，杜绝 top 与 bottom 同时非 auto 的
    over-constrained 拉伸与「left:8px + right:auto」式浮空错位（实机勘察实锤的病灶形态）。
-   特异性 (0,5,0) 且后置于通用锚点/圆角/折叠角规则区：双重保险；direction=down 不含
-   direction-* 类，不命中此块——down 的 8 锚点行为零变化 */
+   每个选择器 4 个类 = 特异性 (0,4,0)，与通用锚点/圆角规则（:not() 简单参数同为
+   类级）同权，覆盖依赖源顺序后置生效；direction=down 不含 direction-* 类，不命中
+   此块——down 的 8 锚点行为零变化 */
 .ribbon.form-bookmark.direction-left.anchor-top,
 .ribbon.form-bookmark.direction-left.anchor-top-left,
 .ribbon.form-bookmark.direction-left.anchor-top-right,
@@ -1588,7 +1589,7 @@ export class OASBadge extends OASElement {
         devWarn(
           `[oas-badge] ribbon-anchor="${anchor}" 与 ribbon-direction="${direction}"（${
             direction === 'left' ? '贴右缘' : '贴左缘'
-          }侧挂）矛盾，已忽略锚点并按方向默认位（垂直居中）显示；该方向的同侧锚点：${
+          }侧挂）矛盾，已忽略锚点（未设 ribbon-vertical 时按方向默认位垂直居中显示，设置时按 ribbon-vertical 贴顶/贴底）；该方向的同侧锚点：${
             direction === 'left' ? 'right / top-right / bottom-right' : 'left / top-left / bottom-left'
           }`,
         )

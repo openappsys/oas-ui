@@ -3,7 +3,7 @@
   "exceptions": [
     {
       "file": "packages/ui/src/basic/badge/oas-badge.ts",
-      "line": 150,
+      "snippet": "return pickOnColorBase(color, { dark: '#18181b', light: '#ffffff', fallback: '' })",
       "reason": "on-color 对比度计算的明暗基色（WCAG 相对亮度算法基准），语义固定非样式文本"
     },
     {
