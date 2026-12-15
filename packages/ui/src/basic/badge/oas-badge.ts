@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { devWarn } from '../../shared/dev-warn.js'
 import { pickOnColor as pickOnColorBase } from '../../shared/on-color.js'
 import { normalizeSize, THREE_SIZES } from '../../shared/size.js'
 import { lookupIcon } from '@oas-ui/icons/runtime'
@@ -133,6 +134,23 @@ const CORNER_SIGN: Record<string, { sx: string; sy: string }> = {
   'bottom-right': { sx: '', sy: '' },
   'bottom-left': { sx: '-', sy: '' },
 }
+
+/**
+ * 侧挂方向 × 锚点组合契约（docs「缎带方向 × 锚点组合」节）：
+ * bookmark 侧挂（direction=left/right）时 ribbon-anchor 的锚点语义收敛到方向挂载的物理侧——
+ * direction=left 物理贴右缘（尖头朝左为库既有对外语义），同侧锚点 = right 系；
+ * direction=right 贴左缘，同侧 = left 系。同侧边中/角锚点折算为纵向位置
+ * （边中 → 居中即方向默认位 / top 角 → 贴顶 / bottom 角 → 贴底），不写 anchor-* 类；
+ * 对侧锚点与顶/底边中锚点属矛盾配置（燕尾形状挂不上那些边）→ devWarn 一次并忽略，
+ * 回落方向默认位（ribbon-vertical 兼容行为照旧）。direction=down 侧表不参与，
+ * anchor 8 位照旧走通用锚点规则（零回归）。
+ */
+const SIDE_MOUNT_ANCHORS: Record<'left' | 'right', Partial<Record<BadgeRibbonAnchor, BadgeRibbonVertical>>> = {
+  left: { right: 'center', 'top-right': 'top', 'bottom-right': 'bottom' },
+  right: { left: 'center', 'top-left': 'top', 'bottom-left': 'bottom' },
+}
+/** 矛盾组合告警去重见 OASBadge 实例字段 sideAnchorWarned（实例级同值一次：
+    模块级 Set 会跨实例吞告警——第二个犯同样错误的实例不再被告知，实测改为实例级） */
 
 /** 状态点语义色映射（status 属性） */
 const STATUS_COLOR: Record<string, string> = {
@@ -1259,6 +1277,69 @@ const STYLE = `
   clip-path: polygon(0 100%, 100% 100%, 0 0);
 }
 
+/* 侧挂 × anchor 类并存防御兜底：JS 契约层已互斥写类（侧挂时 anchor 折算 vertical-*，
+   不写 anchor-*）；此块保证类异常并存（未来回归 / 第三方强改 DOM 类）时几何仍确定——
+   钉回侧挂默认位（贴挂载侧 + 垂直居中），清掉通用 anchor 规则写入的四向 inset / margin /
+   fit-content / translate 合成变量与锚点圆角，杜绝 top 与 bottom 同时非 auto 的
+   over-constrained 拉伸与「left:8px + right:auto」式浮空错位（实机勘察实锤的病灶形态）。
+   特异性 (0,5,0) 且后置于通用锚点/圆角/折叠角规则区：双重保险；direction=down 不含
+   direction-* 类，不命中此块——down 的 8 锚点行为零变化 */
+.ribbon.form-bookmark.direction-left.anchor-top,
+.ribbon.form-bookmark.direction-left.anchor-top-left,
+.ribbon.form-bookmark.direction-left.anchor-top-right,
+.ribbon.form-bookmark.direction-left.anchor-bottom,
+.ribbon.form-bookmark.direction-left.anchor-bottom-left,
+.ribbon.form-bookmark.direction-left.anchor-bottom-right,
+.ribbon.form-bookmark.direction-left.anchor-left,
+.ribbon.form-bookmark.direction-left.anchor-right,
+.ribbon.form-bookmark.direction-right.anchor-top,
+.ribbon.form-bookmark.direction-right.anchor-top-left,
+.ribbon.form-bookmark.direction-right.anchor-top-right,
+.ribbon.form-bookmark.direction-right.anchor-bottom,
+.ribbon.form-bookmark.direction-right.anchor-bottom-left,
+.ribbon.form-bookmark.direction-right.anchor-bottom-right,
+.ribbon.form-bookmark.direction-right.anchor-left,
+.ribbon.form-bookmark.direction-right.anchor-right {
+  top: calc(50% - 16px);
+  bottom: auto;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  left: auto;
+  right: auto;
+  margin-inline: 0;
+  width: max-content;
+  transform: none;
+  border-radius: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  --oas-ribbon-anchor-x: 0px;
+  --oas-ribbon-anchor-y: 0px;
+}
+/* 防御块内再钉挂载侧物理贴边（同特异性后置覆盖上方 left/right:auto；物理属性 RTL 不翻转，
+   与 direction 的挂载侧语义一致：left 贴右缘 / right 贴左缘） */
+.ribbon.form-bookmark.direction-left.anchor-top,
+.ribbon.form-bookmark.direction-left.anchor-top-left,
+.ribbon.form-bookmark.direction-left.anchor-top-right,
+.ribbon.form-bookmark.direction-left.anchor-bottom,
+.ribbon.form-bookmark.direction-left.anchor-bottom-left,
+.ribbon.form-bookmark.direction-left.anchor-bottom-right,
+.ribbon.form-bookmark.direction-left.anchor-left,
+.ribbon.form-bookmark.direction-left.anchor-right {
+  right: 0;
+}
+.ribbon.form-bookmark.direction-right.anchor-top,
+.ribbon.form-bookmark.direction-right.anchor-top-left,
+.ribbon.form-bookmark.direction-right.anchor-top-right,
+.ribbon.form-bookmark.direction-right.anchor-bottom,
+.ribbon.form-bookmark.direction-right.anchor-bottom-left,
+.ribbon.form-bookmark.direction-right.anchor-bottom-right,
+.ribbon.form-bookmark.direction-right.anchor-left,
+.ribbon.form-bookmark.direction-right.anchor-right {
+  left: 0;
+}
+
 /* ===== rolled 端部卷边：卷边在卡片内侧端（同燕尾规则：徽标在右卷边在左、在左卷边在右），
    外端改为顶卡片边线（不再探出——无边线锚定的探出端是浮空，曾现缺陷）。
    布尔修饰、独立开关：与 fold（基类/显式 form-fold）/ flag / 端部造型形态（rounded/zigzag/arrow）
@@ -1387,6 +1468,8 @@ export class OASBadge extends OASElement {
   private ribbonSlotEl: HTMLSlotElement | null = null
   private defaultSlotEl: HTMLSlotElement | null = null
   private statusEl: HTMLElement | null = null
+  /** 侧挂 × anchor 矛盾组合告警去重（实例级同值一次） */
+  private sideAnchorWarned: Set<string> | null = null
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -1481,8 +1564,41 @@ export class OASBadge extends OASElement {
     const anchorValid =
       (VALID_RIBBON_ANCHORS as readonly string[]).includes(anchor) &&
       (allowedAnchors as readonly string[]).includes(anchor)
+    // ribbon-direction 尖头方向：仅 bookmark 形态生效；down 与非法值回落基类（不写标记），
+    // left/right 写 direction-* class（其余形态静默忽略）
+    const dirValid =
+      formValid && form === 'bookmark' && (VALID_RIBBON_DIRECTIONS as readonly string[]).includes(direction)
+    ribbonEl.classList.toggle('direction-left', dirValid && direction === 'left')
+    ribbonEl.classList.toggle('direction-right', dirValid && direction === 'right')
+    const sideMount = dirValid && (direction === 'left' || direction === 'right')
+    // 侧挂 × anchor 组合契约（docs「缎带方向 × 锚点组合」）：anchor 落在方向挂载的物理侧
+    // （direction=left 贴右缘 → right 系；right 贴左缘 → left 系）→ 折算纵向位置（见
+    // SIDE_MOUNT_ANCHORS），不写 anchor-*；对侧与顶/底边中锚点属矛盾配置 → devWarn 一次
+    // 并忽略 anchor（回落方向默认位，ribbon-vertical 兼容行为照旧）。
+    // direction=down 时本契约不参与，anchor 8 位照旧走通用锚点规则（零回归）
+    const sideAnchorVertical: BadgeRibbonVertical | null =
+      sideMount && anchorValid
+        ? (SIDE_MOUNT_ANCHORS[direction as 'left' | 'right'][anchor as BadgeRibbonAnchor] ?? null)
+        : null
+    if (sideMount && anchorValid && sideAnchorVertical === null) {
+      const warnKey = `bookmark:${direction}:${anchor}`
+      this.sideAnchorWarned ??= new Set()
+      if (!this.sideAnchorWarned.has(warnKey)) {
+        this.sideAnchorWarned.add(warnKey)
+        devWarn(
+          `[oas-badge] ribbon-anchor="${anchor}" 与 ribbon-direction="${direction}"（${
+            direction === 'left' ? '贴右缘' : '贴左缘'
+          }侧挂）矛盾，已忽略锚点并按方向默认位（垂直居中）显示；该方向的同侧锚点：${
+            direction === 'left' ? 'right / top-right / bottom-right' : 'left / top-left / bottom-left'
+          }`,
+        )
+      }
+    }
+    // anchor 写类：侧挂（left/right）时锚点语义被折算/忽略（见上），不写 anchor-*，
+    // 避免通用锚点 inset 规则与侧挂几何打架（实机勘察实锤的浮空/错位根因）；
+    // 其余情形（含 direction=down 的全部 8 位）照旧
     for (const name of VALID_RIBBON_ANCHORS) {
-      ribbonEl.classList.toggle(`anchor-${name}`, anchorValid && anchor === name)
+      ribbonEl.classList.toggle(`anchor-${name}`, anchorValid && !sideMount && anchor === name)
     }
     // placement 兼容别名：anchor 有效时静默（避免其 inset 规则与 anchor 冲突拉宽形态），
     // anchor 未设置时按 placement 写入（向后兼容）
@@ -1491,18 +1607,13 @@ export class OASBadge extends OASElement {
     // ribbon-position 三选：edge/cross 命中间隔类，hang 与非法值均回落基类（不写额外标记）
     ribbonEl.classList.toggle('position-edge', position === 'edge')
     ribbonEl.classList.toggle('position-cross', position === 'cross')
-    // ribbon-direction 尖头方向：仅 bookmark 形态生效；down 与非法值回落基类（不写标记），
-    // left/right 写 direction-* class（其余形态静默忽略）
-    const dirValid =
-      formValid && form === 'bookmark' && (VALID_RIBBON_DIRECTIONS as readonly string[]).includes(direction)
-    ribbonEl.classList.toggle('direction-left', dirValid && direction === 'left')
-    ribbonEl.classList.toggle('direction-right', dirValid && direction === 'right')
     // ribbon-vertical 纵向位置：仅 bookmark 侧挂（left/right）生效；center 与非法值回落基类
-    // （不写标记，基类默认垂直居中），top/bottom 写 vertical-* class
-    const sideMount = dirValid && (direction === 'left' || direction === 'right')
+    // （不写标记，基类默认垂直居中），top/bottom 写 vertical-* class。
+    // 同侧 anchor 折算值优先（anchor 为统一锚点通道）；矛盾回落时折算为 null，走兼容行为
     const vertical = this.getAttr('ribbon-vertical', 'center') as BadgeRibbonVertical
-    ribbonEl.classList.toggle('vertical-top', sideMount && vertical === 'top')
-    ribbonEl.classList.toggle('vertical-bottom', sideMount && vertical === 'bottom')
+    const effVertical = sideAnchorVertical ?? vertical
+    ribbonEl.classList.toggle('vertical-top', sideMount && effVertical === 'top')
+    ribbonEl.classList.toggle('vertical-bottom', sideMount && effVertical === 'bottom')
     // premium 金属质感：布尔属性加 class（正交于 color/form，视觉覆盖优先级见样式顺序）
     ribbonEl.classList.toggle('premium', this.hasAttr('premium'))
     // rolled 端部卷边：布尔修饰（独立开关），class 恒写；视觉仅在 fold/flag/rounded/zigzag/arrow 生效

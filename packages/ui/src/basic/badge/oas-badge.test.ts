@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n' // 副作用：注册默认 zh-CN translator（aria-label 内置文案断言依赖）
 import { OASBadge } from './index.js'
 
@@ -1359,6 +1359,261 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
     el.setAttribute('offset', 'abc')
     expect(r.style.getPropertyValue('--oas-ribbon-offset-x')).toBe('')
     expect(r.style.getPropertyValue('--oas-ribbon-offset-y')).toBe('')
+  })
+})
+
+describe('OASBadge bookmark 侧挂方向 × 锚点组合契约', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  /** 拦截 console.warn（devWarn 通道），记录全部调用文本 */
+  function spyWarn(): string[] {
+    const calls: string[] = []
+    vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+      calls.push(args.map(String).join(' '))
+    })
+    return calls
+  }
+
+  function anchorClasses(r: HTMLElement): string[] {
+    return VALID_ANCHORS.filter((a) => r.classList.contains(`anchor-${a}`)).map((a) => `anchor-${a}`)
+  }
+
+  it('direction=left（贴右缘）：同侧锚点折算纵向位置，不写 anchor-* 类', () => {
+    // top-right → 贴顶
+    const top = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-right',
+    })
+    let r = ribbon(top)!
+    expect(r.classList.contains('direction-left')).toBe(true)
+    expect(r.classList.contains('vertical-top')).toBe(true)
+    expect(anchorClasses(r)).toEqual([])
+    // right（边中）→ 垂直居中（方向默认位，无 vertical 标记）
+    const mid = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'right',
+    })
+    r = ribbon(mid)!
+    expect(r.classList.contains('vertical-top')).toBe(false)
+    expect(r.classList.contains('vertical-bottom')).toBe(false)
+    expect(anchorClasses(r)).toEqual([])
+    // bottom-right → 贴底
+    const bottom = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'bottom-right',
+    })
+    r = ribbon(bottom)!
+    expect(r.classList.contains('vertical-bottom')).toBe(true)
+    expect(anchorClasses(r)).toEqual([])
+  })
+
+  it('direction=right（贴左缘）：同侧锚点镜像折算，不写 anchor-* 类', () => {
+    const top = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'right',
+      'ribbon-anchor': 'top-left',
+    })
+    let r = ribbon(top)!
+    expect(r.classList.contains('direction-right')).toBe(true)
+    expect(r.classList.contains('vertical-top')).toBe(true)
+    expect(anchorClasses(r)).toEqual([])
+    const mid = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'right',
+      'ribbon-anchor': 'left',
+    })
+    r = ribbon(mid)!
+    expect(r.classList.contains('vertical-top')).toBe(false)
+    expect(r.classList.contains('vertical-bottom')).toBe(false)
+    expect(anchorClasses(r)).toEqual([])
+    const bottom = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'right',
+      'ribbon-anchor': 'bottom-left',
+    })
+    r = ribbon(bottom)!
+    expect(r.classList.contains('vertical-bottom')).toBe(true)
+    expect(anchorClasses(r)).toEqual([])
+  })
+
+  it('同侧锚点折算优先于 ribbon-vertical', () => {
+    const el = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-right',
+      'ribbon-vertical': 'bottom',
+    })
+    const r = ribbon(el)!
+    expect(r.classList.contains('vertical-top')).toBe(true)
+    expect(r.classList.contains('vertical-bottom')).toBe(false)
+    expect(anchorClasses(r)).toEqual([])
+  })
+
+  it('对侧/顶底边中锚点属矛盾配置：devWarn 一次 + 忽略 anchor 回落方向默认位', () => {
+    const warns = spyWarn()
+    // direction=left（贴右缘）：left 系与顶/底边中全部矛盾
+    const leftContradictory = ['top', 'bottom', 'left', 'top-left', 'bottom-left']
+    for (const a of leftContradictory) {
+      const el = mount({
+        ribbon: '',
+        text: 'NEW',
+        'ribbon-form': 'bookmark',
+        'ribbon-direction': 'left',
+        'ribbon-anchor': a,
+      })
+      const r = ribbon(el)!
+      expect(anchorClasses(r), `left×${a}`).toEqual([])
+      expect(r.classList.contains('vertical-top'), `left×${a} 回落居中`).toBe(false)
+      expect(r.classList.contains('vertical-bottom'), `left×${a} 回落居中`).toBe(false)
+      expect(r.classList.contains('direction-left'), `left×${a}`).toBe(true)
+    }
+    // direction=right（贴左缘）：right 系与顶/底边中矛盾
+    const rightContradictory = ['top', 'bottom', 'right', 'top-right', 'bottom-right']
+    for (const a of rightContradictory) {
+      const el = mount({
+        ribbon: '',
+        text: 'NEW',
+        'ribbon-form': 'bookmark',
+        'ribbon-direction': 'right',
+        'ribbon-anchor': a,
+      })
+      const r = ribbon(el)!
+      expect(anchorClasses(r), `right×${a}`).toEqual([])
+      expect(r.classList.contains('vertical-top'), `right×${a} 回落居中`).toBe(false)
+      expect(r.classList.contains('vertical-bottom'), `right×${a} 回落居中`).toBe(false)
+    }
+    // 每个矛盾组合各告警一次（10 组合 = 10 条），文本点名两个属性
+    expect(warns.length).toBe(leftContradictory.length + rightContradictory.length)
+    expect(warns.every((w) => w.includes('ribbon-anchor') && w.includes('ribbon-direction'))).toBe(true)
+  })
+
+  it('devWarn 同值去重：同一矛盾组合多次更新只告警一次，换组合再告警', () => {
+    const warns = spyWarn()
+    const el = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-left',
+    })
+    expect(warns.length).toBe(1)
+    // 同组合增量更新（属性重设触发 update）：去重不重复告警
+    el.setAttribute('ribbon-anchor', 'top-left')
+    el.setAttribute('ribbon-anchor', 'top-left')
+    expect(warns.length).toBe(1)
+    // 换一个矛盾组合：再告警一次
+    el.setAttribute('ribbon-anchor', 'bottom-left')
+    expect(warns.length).toBe(2)
+    // 合法组合不告警
+    el.setAttribute('ribbon-anchor', 'top-right')
+    expect(warns.length).toBe(2)
+  })
+
+  it('矛盾回落时 ribbon-vertical 兼容行为照旧（不被 anchor 误清）', () => {
+    const el = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-left',
+      'ribbon-vertical': 'top',
+    })
+    const r = ribbon(el)!
+    expect(anchorClasses(r)).toEqual([])
+    expect(r.classList.contains('vertical-top')).toBe(true)
+  })
+
+  it('移除 anchor 后回落纯方向定位（折算 vertical 清除）', () => {
+    const el = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-right',
+    })
+    const r = ribbon(el)!
+    expect(r.classList.contains('vertical-top')).toBe(true)
+    el.removeAttribute('ribbon-anchor')
+    expect(r.classList.contains('vertical-top')).toBe(false)
+    expect(anchorClasses(r)).toEqual([])
+    expect(r.classList.contains('direction-left')).toBe(true)
+  })
+
+  it('direction=down：anchor 8 位照旧写入（契约不干扰顶边垂挂锚点）', () => {
+    for (const a of VALID_ANCHORS) {
+      const el = mount({
+        ribbon: '',
+        text: 'NEW',
+        'ribbon-form': 'bookmark',
+        'ribbon-direction': 'down',
+        'ribbon-anchor': a,
+      })
+      expect(ribbon(el)!.classList.contains(`anchor-${a}`), `down×${a}`).toBe(true)
+      expect(ribbon(el)!.classList.contains('vertical-top')).toBe(false)
+      expect(ribbon(el)!.classList.contains('vertical-bottom')).toBe(false)
+    }
+  })
+
+  it('非侧挂形态（其他 form + direction=left）不受契约影响：anchor 照旧写入', () => {
+    const el = mount({
+      ribbon: '',
+      text: 'HOT',
+      'ribbon-form': 'fold',
+      'ribbon-direction': 'left',
+      'ribbon-anchor': 'top-left',
+    })
+    const r = ribbon(el)!
+    expect(r.classList.contains('anchor-top-left')).toBe(true)
+    expect(r.classList.contains('direction-left')).toBe(false)
+  })
+
+  it('CSS 防御兜底：direction × anchor 类并存时几何恒定（清理四向 inset / margin / translate 合成）', () => {
+    const style = mount({ ribbon: '', text: 'NEW', 'ribbon-form': 'bookmark' }).shadowRoot!.querySelector('style')!
+      .textContent!
+    // 防御块存在且在通用 anchor 规则之后（后置覆盖）
+    const defenseIdx = style.indexOf('.ribbon.form-bookmark.direction-left.anchor-top,')
+    expect(defenseIdx).toBeGreaterThan(-1)
+    const genericAnchorIdx = style.indexOf('.ribbon:not(.form-diagonal):not(.form-triangle).anchor-top-left')
+    expect(defenseIdx).toBeGreaterThan(genericAnchorIdx)
+    // 防御规则体：钉回侧挂默认几何（垂直居中 + 高 32px），清空 anchor 写入的 inset/margin/translate 合成变量
+    const defense = style.slice(defenseIdx, style.indexOf('}', style.indexOf('--oas-ribbon-anchor-y: 0px', defenseIdx)))
+    expect(defense).toContain('top: calc(50% - 16px)')
+    expect(defense).toContain('bottom: auto')
+    expect(defense).toContain('inset-inline-start: auto')
+    expect(defense).toContain('inset-inline-end: auto')
+    expect(defense).toContain('margin-inline: 0')
+    expect(defense).toContain('width: max-content')
+    expect(defense).toContain('transform: none')
+    expect(defense).toContain('--oas-ribbon-anchor-x: 0px')
+    expect(defense).toContain('--oas-ribbon-anchor-y: 0px')
+    // 挂载侧物理贴边：direction-left 防御贴右缘 / direction-right 防御贴左缘（物理属性，RTL 不翻转）。
+    // 规则体在共享防御块（right: auto / left: auto）之后，回溯跨越选择器列表锁定挂载侧规则
+    expect(style).toMatch(/\.ribbon\.form-bookmark\.direction-left\.anchor-top[\s\S]*?\{[^}]*right: 0;/)
+    expect(style).toMatch(/\.ribbon\.form-bookmark\.direction-right\.anchor-top[\s\S]*?\{[^}]*left: 0;/)
   })
 })
 

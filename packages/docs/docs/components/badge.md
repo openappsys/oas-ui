@@ -510,6 +510,14 @@ oas-badge#badge-dyn.bump::part(badge) {
   </oas-badge>
 </DemoBlock>
 
+## 缎带方向 × 锚点组合
+
+`ribbon-form="bookmark"` 侧挂（`ribbon-direction="left"` / `"right"`）与 `ribbon-anchor` 同时设置时，锚点语义收敛到方向挂载的物理侧（`direction="left"` 贴右缘、`direction="right"` 贴左缘，物理方向 RTL 不翻转）：
+
+- **同侧锚点**折算为纵向位置：`direction="left"` 配 `right` / `top-right` / `bottom-right` 分别为贴右缘垂直居中 / 贴顶 / 贴底，`direction="right"` 镜像（`left` / `top-left` / `bottom-left`）；折算值优先于 `ribbon-vertical`。
+- **矛盾配置**（`direction="left"` 配 `left` / `top-left` / `bottom-left` / `top` / `bottom`，`direction="right"` 镜像）：燕尾形状挂不上目标边，开发环境 `console.warn` 一次并忽略 `ribbon-anchor`，按方向默认位（垂直居中）显示；此时 `ribbon-vertical` 兼容行为照旧。
+- **`ribbon-direction="down"`**（默认）：`ribbon-anchor` 八个位置照常生效，方向不参与定位。
+
 ## premium 金属质感
 
 `premium` 给缎带叠加金色金属质感：多段亮金→暗金渐变底 + 深金细描边（clip-path 形态沿轮廓描边），文字色固定近黑 `#1a1a1a`。与 `color` 正交叠加，优先级 `premium` > `color` > 语义色默认；与 `ribbon-form` 各形态均可组合，dark 主题自动适配（走 `--oas-preset-gold` token 联动）。

@@ -510,6 +510,14 @@ Anchors pin the ribbon to an edge/corner (the fold notch auto-flips on bottom an
   </oas-badge>
 </DemoBlock>
 
+## Ribbon direction × anchor combos
+
+When the `bookmark` side mount (`ribbon-direction="left"` / `"right"`) is combined with `ribbon-anchor`, the anchor semantics collapse onto the physical edge the direction mounts on (`direction="left"` hugs the right edge, `direction="right"` the left edge; physical direction, never flipped by RTL):
+
+- **Same-side anchors** map to a vertical position: with `direction="left"`, the anchors `right` / `top-right` / `bottom-right` mean right-edge vertical center / flush top / flush bottom; `direction="right"` mirrors them (`left` / `top-left` / `bottom-left`). The mapped position wins over `ribbon-vertical`.
+- **Contradictory combos** (`direction="left"` with `left` / `top-left` / `bottom-left` / `top` / `bottom`, mirrored for `direction="right"`): the swallow-tail shape cannot mount on the requested edge, so a dev-mode `console.warn` is emitted once and `ribbon-anchor` is ignored — the ribbon shows at the direction's default position (vertical center); the legacy `ribbon-vertical` behavior still applies.
+- **`ribbon-direction="down"`** (default): all eight `ribbon-anchor` positions work as usual; the direction takes no part in positioning.
+
 ## Premium metallic
 
 `premium` adds a metallic gold treatment to the ribbon: a multi-stop light-gold-to-dark-gold gradient with a deep-gold fine outline (clipped shapes get the outline traced along their clip-path silhouette), and the text color is fixed to near-black `#1a1a1a`. It composes orthogonally with `color` with the priority `premium` > `color` > semantic default, and works with every `ribbon-form`; dark theme adapts automatically (driven by the `--oas-preset-gold` token).
