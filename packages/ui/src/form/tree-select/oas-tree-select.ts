@@ -568,6 +568,20 @@ const STYLE = `
 .vlist[hidden] {
   display: none;
 }
+/* 虚拟模式活动项播报器：与触发器同树的常驻 live region（视觉隐藏但读屏可达，
+   不用 display:none——那会把 live region 一并隐藏） */
+.a11y-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 ${NODE_STYLE}
 /* 触摸目标抬升：coarse pointer 下树节点行最小高度 ≥44px（token 开口可调）。
    只进 tree-select 自身 shadow——虚拟模式行高由 vlist 布局数学固定，不在 vlist 注入 */
@@ -711,6 +725,10 @@ export class OASTreeSelect extends OASFormElement {
   private optionsAttr = ''
   /** 键盘导航高亮：visibleFlat() 的索引 */
   private activeIndex = 0
+  /** 常驻 live region（虚拟模式活动项播报；水合快照可能不带，bind 时兜底创建） */
+  private announcerEl: HTMLElement | null = null
+  /** 展开播报周期标记：每展开周期只播报一次（异步数据晚到补播计入同周期），关闭重置 */
+  private openAnnounced = false
   /** 搜索关键词（面板顶部搜索框；仅 filterable 时生效） */
   private searchQuery = ''
   /** 懒加载中节点集合（value） */
@@ -782,6 +800,7 @@ export class OASTreeSelect extends OASFormElement {
           </div>
         </oas-bottom-sheet>
       </div>
+      <div class="a11y-live" role="status" aria-live="polite" aria-atomic="true"></div>
     `
   }
 
@@ -791,6 +810,8 @@ export class OASTreeSelect extends OASFormElement {
     this.dropdown = this.shadow.querySelector('.dropdown')
     this.treeWrap = this.shadow.querySelector('.tree')
     this.vlist = this.shadow.querySelector<OASVirtualList>('oas-virtual-list')
+    // 播报通道：live region 必须先于内容变化就位（连接后才写入才播报），水合快照缺省时兜底创建
+    this.ensureAnnouncer()
     // 移动端底部抽屉承载件：oas-close（下滑/backdrop/Esc）→ 同步收起
     this.sheetEl = this.shadow.querySelector<OASBottomSheet>('oas-bottom-sheet')
     this.sheetEl?.addEventListener('oas-close', () => this.setOpen(false))
@@ -921,7 +942,12 @@ export class OASTreeSelect extends OASFormElement {
     this.syncPanelChrome()
     this.syncTrigger()
     // 下拉展开时同步刷新节点（勾选态/展开态/虚拟窗口）
-    if (this.openState) this.renderTree()
+    if (this.openState) {
+      this.renderTree()
+      // 展开态属性/数据变化（异步选项晚于展开到达 loading→数据 等）：按「本展开周期已播报」
+      // 标记补播一次——展开瞬间 vis 空时未置位，数据到达后在这里补上（每周期只播一次）
+      if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
+    }
 
     // form.reset 恢复基线：初始渲染/受控写入（非用户交互的属性变化）跟随 value 属性刷新；
     // 用户交互置脏后基线冻结
@@ -1226,6 +1252,11 @@ export class OASTreeSelect extends OASFormElement {
       this.activeIndex = Math.min(idx, Math.max(0, vis.length - 1))
       this.scrollActiveIntoView()
       this.syncActive()
+      // 虚拟模式展开即播报当前高亮项——activedescendant 跨 vlist 内层 shadow 不被 AT 解析，
+      // 不在此走通道的话展开后只知道「有列表」，不知道落在哪一项。异步选项晚于展开到达
+      // （loading→数据）时本分支播不出（vis 空），由 update 的 renderTree 后补播一次
+      // （每展开周期只播一次；过滤/勾选等重渲染不重复播报）
+      if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
     } else {
       this.sheetEl?.removeAttribute('open')
       removeOutsideDismiss(this.handleOutsideClick)
@@ -1233,6 +1264,8 @@ export class OASTreeSelect extends OASFormElement {
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
       this.syncAriaActiveDescendant()
+      // 播报周期随面板关闭结束：下次展开重新计数
+      this.openAnnounced = false
     }
   }
 
@@ -1454,6 +1487,9 @@ export class OASTreeSelect extends OASFormElement {
     this.activeIndex = (this.activeIndex + dir + n) % n
     this.scrollActiveIntoView()
     this.syncActive()
+    // 虚拟模式 activedescendant 跨 vlist 内层 shadow 不被 AT 解析——焦点留在触发器，
+    // 活动项文本改走 live region 播报（非虚拟时 virtualListActive 守卫直接跳过）
+    this.announceActiveInVirtual()
   }
 
   private selectActive(): void {
@@ -2207,6 +2243,59 @@ export class OASTreeSelect extends OASFormElement {
     const vroot = this.vlist?.shadowRoot
     if (vroot) out.push(...vroot.querySelectorAll<HTMLElement>('.node[data-index]'))
     return out
+  }
+
+  // ===== 虚拟模式活动项读屏通道（vlist 内层 shadow 跨树，activedescendant 不被 AT 解析 → live region） =====
+
+  /** 虚拟列表是否正在承载可见节点（loading/空态/非虚拟时 vlist 隐藏，同树 tree 容器可读） */
+  private virtualListActive(): boolean {
+    // 非受控开合不反射 open 属性——开态读内部 openState（与 combobox 读 attribute 口径不同源）
+    return this.openState && this.hasAttr('virtual') && this.vlist !== null && !this.vlist.hidden
+  }
+
+  private announceActiveInVirtual(): boolean {
+    if (!this.virtualListActive()) return false
+    const vis = this.visibleFlat()
+    const item = vis[this.activeIndex]
+    if (!item) return false
+    this.writeAnnouncement(
+      this.t('option.announce', { label: this.labelOf(item.option), index: this.activeIndex + 1, total: vis.length }),
+    )
+    return true
+  }
+
+  /**
+   * 写 live region：整段文本替换（aria-atomic）——连按方向键时每项都是一次内容变化，
+   * AT 可打断重读；同文案重复先清空再下一拍写入，保证「变化」真实发生。
+   */
+  private writeAnnouncement(text: string): void {
+    const live = this.ensureAnnouncer()
+    if (live.textContent === text) {
+      live.textContent = ''
+      queueMicrotask(() => {
+        live.textContent = text
+      })
+      return
+    }
+    live.textContent = text
+  }
+
+  /** 常驻播报器：bind 时先就位（连接后写入才播报），水合快照缺此节点时补建 */
+  private ensureAnnouncer(): HTMLElement {
+    if (this.announcerEl?.isConnected) return this.announcerEl
+    const existing = this.shadow.querySelector<HTMLElement>('.a11y-live')
+    if (existing) {
+      this.announcerEl = existing
+      return existing
+    }
+    const live = document.createElement('div')
+    live.className = 'a11y-live'
+    live.setAttribute('role', 'status')
+    live.setAttribute('aria-live', 'polite')
+    live.setAttribute('aria-atomic', 'true')
+    this.shadow.appendChild(live)
+    this.announcerEl = live
+    return live
   }
 
   /** combobox 的 aria-activedescendant 指向高亮行（仅展开时） */

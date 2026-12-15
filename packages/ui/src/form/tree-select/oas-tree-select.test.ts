@@ -1046,6 +1046,97 @@ describe('OASTreeSelect 虚拟滚动（virtual）', () => {
   })
 })
 
+// ===== 虚拟模式活动项读屏通道：vlist 内层 shadow 跨树，aria-activedescendant 不被 AT 解析 →
+// 与 trigger 同树的常驻 live region 播报（对齐 combobox/select 族同款机制） =====
+describe('OASTreeSelect 虚拟模式活动项 live region 播报', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const VIRTUAL_OPTIONS = JSON.stringify([
+    {
+      label: '根',
+      value: 'root',
+      children: Array.from({ length: 50 }, (_, i) => ({ label: `节点 ${i}`, value: `n${i}` })),
+    },
+  ])
+
+  const liveOf = (el: OASTreeSelect): HTMLElement | null => el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
+
+  it('virtual：展开即写 shadow 内 live region（role=status/polite/atomic + 当前高亮项 N 之 M）', () => {
+    const el = mount({ virtual: '', expanded: '["root"]', options: VIRTUAL_OPTIONS })
+    trigger(el).click()
+    const live = liveOf(el)
+    expect(live, 'shadow 内常驻 live region（与 trigger 同树，AT 必达）').toBeInstanceOf(HTMLElement)
+    expect(live!.getAttribute('role')).toBe('status')
+    expect(live!.getAttribute('aria-live')).toBe('polite')
+    expect(live!.getAttribute('aria-atomic'), '整体替换 → 连按时可被打断重读').toBe('true')
+    expect(live!.textContent, '展开即播报当前高亮项（高亮定位到首项）').toBe('根，1 之 51')
+  })
+
+  it('virtual：方向键移动高亮后 live region 更新为新 label（N 之 M 跟随）', () => {
+    const el = mount({ virtual: '', expanded: '["root"]', options: VIRTUAL_OPTIONS })
+    trigger(el).click()
+    const live = liveOf(el)!
+    expect(live.textContent, '展开即播报当前高亮项').toBe('根，1 之 51')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '活动项文本 + N 之 M（i18n option.announce）').toBe('节点 0，2 之 51')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    expect(live.textContent, '反向移动同样播报').toBe('根，1 之 51')
+  })
+
+  it('virtual：同文案重复（单选项回绕）先清空再下一拍写回——内容变化真实发生', async () => {
+    const el = mount({ virtual: '', options: JSON.stringify([{ label: '根', value: 'root' }]) })
+    trigger(el).click() // 仅 1 个可见节点：↓ 回绕到自身 → 同文案
+    const live = liveOf(el)!
+    expect(live.textContent, '展开即播报当前高亮项').toBe('根，1 之 1')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '同步清空制造内容变化').toBe('')
+    await Promise.resolve()
+    expect(live.textContent, '下一拍写回（同文案也播报）').toBe('根，1 之 1')
+  })
+
+  it('virtual + loading：异步选项晚于展开到达时补播一次（每展开周期不重复）', () => {
+    const el = mount({ virtual: '', loading: '', expanded: '["root"]', options: '[]' })
+    trigger(el).click() // loading 占位：vlist 隐藏，无活动项可播报
+    const live = liveOf(el)!
+    expect(live.textContent, 'loading 占位期不播报').toBe('')
+    // 宿主数据到达：移除 loading + 喂入选项
+    el.removeAttribute('loading')
+    el.setAttribute('options', VIRTUAL_OPTIONS)
+    expect(live.textContent, '数据到达补播当前高亮项').toBe('根，1 之 51')
+    // 同展开周期内后续属性变化不重复播报：同文案重播会走「同步清空」路径（textContent 瞬时为空），
+    // 同步读仍为完整文案即证明未重写
+    el.setAttribute('value', 'root')
+    expect(live.textContent, '每展开周期只播一次（未被重写清空）').toBe('根，1 之 51')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(live.textContent, '移动播报不受已播报标记影响').toBe('节点 0，2 之 51')
+  })
+
+  it('virtual + portal=on：live region 常驻组件自身 shadow（不随面板搬移），展开仍播报', () => {
+    const el = mount({ portal: 'on', virtual: '', expanded: '["root"]', options: VIRTUAL_OPTIONS })
+    trigger(el).click()
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
+    expect(liveOf(el)?.textContent ?? '', '播报器不在被搬移的面板内，与 trigger 同树必达').toBe('根，1 之 51')
+  })
+
+  it('非 virtual：不写 live region 且 activedescendant 保留（非虚拟非 portal 行为不回归）', () => {
+    const el = mount({ options: OPTIONS }) // mount 默认 portal=off：行与 trigger 同树
+    trigger(el).click()
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(trigger(el).getAttribute('aria-activedescendant'), '非虚拟非 portal 保留 activedescendant').toMatch(
+      /^tree-opt-\d+$/,
+    )
+    expect(liveOf(el)?.textContent ?? '', '非虚拟不写 live region（同树 activedescendant 已可读，避免重复播报）').toBe(
+      '',
+    )
+  })
+})
+
 describe('OASTreeSelect focus 委托', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
