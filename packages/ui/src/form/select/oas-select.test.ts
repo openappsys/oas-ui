@@ -3380,7 +3380,7 @@ describe('portal 态 activedescendant 通道（防跨树悬空回归）', () => 
     const el = mount({ portal: 'on' })
     open(el)
     expect(trigger(el).getAttribute('aria-expanded'), '面板已展开（防空展开假绿）').toBe('true')
-    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').toBeInstanceOf(Object)
     trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     expect(trigger(el).getAttribute('aria-activedescendant'), 'portal 态不写跨树悬空 IDREF').toBeNull()
     el.remove()

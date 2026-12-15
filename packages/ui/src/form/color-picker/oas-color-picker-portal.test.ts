@@ -66,8 +66,8 @@ describe('OASColorPicker portal', () => {
     trigger(el).click()
 
     const host = portalHost()
-    expect(host, 'portal 会话已建立').not.toBeNull()
-    expect(sessionOf(el), '组件持有会话').not.toBeNull()
+    expect(host, 'portal 会话已建立').toBeInstanceOf(HTMLElement)
+    expect(sessionOf(el), '组件持有会话').toBeInstanceOf(Object)
     expect(host!.parentElement, '宿主挂 body').toBe(document.body)
     expect(host!.hasAttribute('data-oas-color-picker-portal'), '宿主带标记属性').toBe(true)
     expect(inPortal(el), '面板已搬入宿主 shadow').toBe(true)
@@ -75,9 +75,9 @@ describe('OASColorPicker portal', () => {
     expect(trigger(el).getAttribute('aria-expanded'), 'trigger aria-expanded 同步').toBe('true')
     // 面板内容在 portal 态仍可查询渲染（presets/RGB 通道走双位置查询）
     const proot = host!.shadowRoot!
-    expect(proot.querySelectorAll('.preset').length, '预设网格在 portal shadow 内渲染').toBeGreaterThan(0)
+    expect(proot.querySelectorAll('.preset').length, '预设网格在 portal shadow 内渲染').toBe(12)
     const rInput = proot.querySelector<HTMLInputElement>('.r')
-    expect(rInput, 'RGB 通道在 portal shadow 内同步').not.toBeNull()
+    expect(rInput, 'RGB 通道在 portal shadow 内同步').toBeInstanceOf(HTMLInputElement)
     expect(rInput!.value, 'syncControls 面板内查询穿透').toBe('11')
 
     trigger(el).click()
@@ -118,7 +118,7 @@ describe('OASColorPicker portal', () => {
     expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
 
     el.setAttribute('portal', 'on')
-    expect(sessionOf(el), '开态切 on 即搬入').not.toBeNull()
+    expect(sessionOf(el), '开态切 on 即搬入').toBeInstanceOf(Object)
     expect(inPortal(el), '面板重新搬入宿主').toBe(true)
     expect(panelEl(el)!.classList.contains('open'), '开态保持（搬移后）').toBe(true)
   })
@@ -165,7 +165,7 @@ describe('OASColorPicker portal', () => {
     expect(inShadow(el), '面板断连前归还原位（owner 子树内）').toBe(true)
 
     document.body.appendChild(el)
-    expect(sessionOf(el), '重连后按开态恢复会话').not.toBeNull()
+    expect(sessionOf(el), '重连后按开态恢复会话').toBeInstanceOf(Object)
     expect(inPortal(el), '重连后面板重新搬入').toBe(true)
     expect(panelEl(el)!.classList.contains('open'), '重连后开态保持').toBe(true)
   })
@@ -185,15 +185,15 @@ describe('OASColorPicker portal', () => {
     const el = mount({ mode: 'gradient', value: GRAD_VALUE })
     trigger(el).click()
     const host = portalHost()
-    expect(sessionOf(el), '渐变模式会话建立').not.toBeNull()
+    expect(sessionOf(el), '渐变模式会话建立').toBeInstanceOf(Object)
     const proot = host!.shadowRoot!
     expect(inPortal(el), '渐变面板搬入宿主').toBe(true)
     // designer 面板内查询穿透（syncGradientControls / paintSvHue 走面板所在根）
     expect(proot.querySelectorAll('.grad-stop').length, '渐变 stops 在 portal shadow 内重建').toBe(2)
     const sv = proot.querySelector<HTMLElement>('.sv2d')
-    expect(sv, '2D 色域在 portal shadow 内').not.toBeNull()
+    expect(sv, '2D 色域在 portal shadow 内').toBeInstanceOf(HTMLElement)
     expect(sv!.style.background, 'paintSvHue 在 portal 态仍绘制').not.toBe('')
-    expect(proot.querySelector<HTMLElement>('.hue'), 'hue 竖条在 portal shadow 内').not.toBeNull()
+    expect(proot.querySelector<HTMLElement>('.hue'), 'hue 竖条在 portal shadow 内').toBeInstanceOf(HTMLElement)
   })
 
   it('渐变模式搬移后增量同步走 panelRoot 双位置查询：grad-add 点选手柄重建为 3', () => {
@@ -216,7 +216,7 @@ describe('OASColorPicker portal', () => {
     el.setAttribute('value', 'linear-gradient(90deg, #808080 0%, #a1a1aa 50%, #e4e4e7 100%)')
     expect(proot.querySelectorAll('.grad-stop').length, '外部 3-stop 值手柄重建为 3').toBe(3)
     const thumb = proot.querySelector<HTMLElement>('.sv2d-thumb')
-    expect(thumb, 'sv thumb 在宿主 shadow 内').not.toBeNull()
+    expect(thumb, 'sv thumb 在宿主 shadow 内').toBeInstanceOf(HTMLElement)
     // 活动 stop 0 色 #808080 → s=0 → thumb left 落 0%（旧值 #0b6cff 的 s≈0.96 位置）
     expect(thumb!.style.left, 'paintSvHue 在搬移后的面板所在根更新 thumb').toBe('0%')
   })

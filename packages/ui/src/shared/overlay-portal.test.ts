@@ -411,7 +411,7 @@ describe('shared/overlay-portal', () => {
     expect(() => {
       s = mountOverlayPortal({ component: 'demo', style, panel, owner })
     }).not.toThrow()
-    expect(s).not.toBeNull()
+    expect(s).toBeInstanceOf(Object)
     // 降级路径下手动 forwardVars 仍可用
     expect(() => s!.forwardVars()).not.toThrow()
     expect(() => s!.destroy()).not.toThrow()
@@ -456,7 +456,7 @@ describe('shared/overlay-portal', () => {
     sessions.push(s)
     // 设施透传：宿主 light DOM 观察器带消费方白名单
     const hostObserve = observeSpy.mock.calls.find((call) => call[0] === s.host)
-    expect(hostObserve, '宿主 light DOM 观察器已启动').toBeTruthy()
+    expect(hostObserve?.[0], '宿主 light DOM 观察器已启动（观察目标即 portal 宿主）').toBe(s.host)
     expect(hostObserve![1], 'attributeFilter 透传白名单（childList 等其余选项不变）').toMatchObject({
       childList: true,
       subtree: true,

@@ -123,7 +123,9 @@ describe('row-auto-height 重渲染鲁棒性（测量循环收敛）', () => {
   it('RED-1：首渲染后渲染行已被 RO 观测（afterRender 先于 hostConnected 不得丢观测）', () => {
     const { el } = mount()
     observer = ROStub.instances.at(-1)!
-    expect(ROStub.instances.length, 'hostConnected 建 RO').toBeGreaterThan(0)
+    // 精确值 2：表格核心 bind() 建列窗口 colResizeObs（RO #1），auto-height 的 hostConnected
+    // 建行实测 RO（RO #2，.at(-1) 即它）——单次挂载各建一个，多建/漏建都是回归
+    expect(ROStub.instances.length, 'hostConnected 建 RO').toBe(2)
     expect(observer.observedCount, '首帧行必须已观测（否则静置表格永不测量）').toBe(stampedRows(el).length)
   })
 
@@ -138,7 +140,11 @@ describe('row-auto-height 重渲染鲁棒性（测量循环收敛）', () => {
       await flushRaf()
     }
     const measured = windowIdx(el).filter((i) => c.heightAt(i) === NATURAL(i))
-    expect(measured.length, '静置测量窗口已有行收敛真高').toBeGreaterThan(0)
+    // 精确契约：首渲染放行的行 0 在首帧 dispatch + flush 后必收敛真高（历史病灶：静置测量
+    // 冻结在 0 行永不推进）；缓冲区扩窗后窗口末行仍在探针逐帧放行中，8 帧的实测行数是
+    // 调度节奏（内部常数）而非契约——故行数断「非零推进」下界 1，行 0 断精确真高
+    expect(c.heightAt(0), '静置测量首帧放行行收敛真高').toBe(NATURAL(0))
+    expect(measured.length, '静置测量窗口已有行收敛真高（非零推进）').toBeGreaterThanOrEqual(1)
     const totalAfterIdle = c.total()
     // 阶段 2：连续非结构属性写入（每帧一次，触发同步重渲染）
     for (let i = 0; i < 6; i++) {

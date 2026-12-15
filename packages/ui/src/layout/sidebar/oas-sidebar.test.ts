@@ -2510,17 +2510,17 @@ describe('OASSidebar portal 默认行为', () => {
     el.appendChild(item)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(
-      el.shadowRoot!.querySelector('[data-value="home"]'),
+      el.shadowRoot!.querySelector<HTMLElement>('[data-value="home"]'),
       '前置：子元素通道已渲染（portal 未挂载时解析源为组件 light DOM）',
-    ).not.toBeNull()
+    ).toBeInstanceOf(HTMLElement)
     el.openDrawer()
     const host = portalHost('drawer')!
     expect(host.contains(item), '数据载体已随桥接迁入宿主（载体 display:none 无视觉副作用）').toBe(true)
     // 关键回归：载体迁走后 update 重解析不得把菜单清空——解析源必须跟着载体走
     expect(
-      host.shadowRoot!.querySelector('[data-value="home"]'),
+      host.shadowRoot!.querySelector<HTMLElement>('[data-value="home"]'),
       '抽屉菜单照常渲染（解析源随载体切到宿主）',
-    ).not.toBeNull()
+    ).toBeInstanceOf(HTMLElement)
     expect(el.shadowRoot!.querySelector('.nav [data-value]'), '组件 shadow 内不再有菜单（面板已迁出）').toBeNull()
     // 宿主侧新增（用户向组件 append → 桥接 → 重解析）不失聪
     const added = document.createElement('oas-sidebar-item')
@@ -2529,9 +2529,9 @@ describe('OASSidebar portal 默认行为', () => {
     el.appendChild(added)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(
-      host.shadowRoot!.querySelector('[data-value="settings"]'),
+      host.shadowRoot!.querySelector<HTMLElement>('[data-value="settings"]'),
       'open 期间新增数据载体刷新进抽屉菜单',
-    ).not.toBeNull()
+    ).toBeInstanceOf(HTMLElement)
     // 宿主侧移除不失聪（onHostMutation 回灌 update）
     item.remove()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -2635,7 +2635,7 @@ describe('OASSidebar portal 复审二批（桥接属性不耳鸣 / flyout 焦点
     el.openDrawer()
     const host = portalHost('drawer')!
     const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="a"]')
-    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').not.toBeNull()
+    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').toBeInstanceOf(HTMLElement)
     await new Promise((resolve) => setTimeout(resolve, 0))
     // 宿主侧属性变化（组件 childObserver 观察不到——桥接后载体在宿主侧）
     carrier!.setAttribute('badge', '5')
@@ -2910,7 +2910,7 @@ describe('OASSidebar portal 复审二批（桥接属性不耳鸣 / flyout 焦点
     el.openDrawer()
     const host = portalHost('drawer')!
     const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="a"]')
-    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').not.toBeNull()
+    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').toBeInstanceOf(HTMLElement)
     await new Promise((resolve) => setTimeout(resolve, 0))
     const updateSpy = vi.spyOn(el as unknown as { update: () => void }, 'update')
     // 白名单外：载体高频 style 写入不触发全量重建（attributeFilter 与 childObserver 对齐）
@@ -3062,7 +3062,7 @@ describe('OASSidebar 四轮复审修复批', () => {
     el.openDrawer()
     const host = portalHost('drawer')!
     const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="u1"]')
-    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').not.toBeNull()
+    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').toBeInstanceOf(HTMLElement)
     const av = () => host.shadowRoot!.querySelector<HTMLElement>('[data-value="u1"] [part="avatar"]')!
     expect(av().textContent, '前置：桥接态首字母头像已渲染').toBe('李')
     // 桥接后载体在宿主 light DOM，组件 childObserver 观察不到——宿主侧通知走同一份白名单

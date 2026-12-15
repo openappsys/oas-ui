@@ -1122,7 +1122,7 @@ describe('OASTreeSelect 虚拟模式活动项 live region 播报', () => {
   it('virtual + portal=on：live region 常驻组件自身 shadow（不随面板搬移），展开仍播报', () => {
     const el = mount({ portal: 'on', virtual: '', expanded: '["root"]', options: VIRTUAL_OPTIONS })
     trigger(el).click()
-    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').toBeInstanceOf(Object)
     expect(liveOf(el)?.textContent ?? '', '播报器不在被搬移的面板内，与 trigger 同树必达').toBe('根，1 之 51')
   })
 
@@ -1832,7 +1832,7 @@ describe('portal 态 activedescendant 通道（防跨树悬空回归）', () => 
     const el = mount({ portal: 'on' })
     trigger(el).click()
     expect(trigger(el).getAttribute('aria-expanded'), '面板已展开（防空展开假绿）').toBe('true')
-    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').not.toBeNull()
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').toBeInstanceOf(Object)
     trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     expect(trigger(el).getAttribute('aria-activedescendant'), 'portal 态不写跨树悬空 IDREF').toBeNull()
     el.remove()
