@@ -38,7 +38,10 @@ Invalid values fall back to `auto`. Gate priority, highest first: **global switc
 To turn haptics off site-wide (for example from a settings page), call once — components read the same module state:
 
 ```ts
-import { setHapticsEnabled, isHapticsEnabled } from '@oas-ui/ui/shared/haptics'
+import {
+  isHapticsEnabled,
+  setHapticsEnabled,
+} from '@oas-ui/ui/shared/haptics'
 
 setHapticsEnabled(false) // off everywhere
 isHapticsEnabled() // false
@@ -82,7 +85,8 @@ Components use **two forms** of progressive enhancement (they fail at different 
   max-height: var(--oas-sheet-max-height, 85vh);
 }
 
-/* dvh supported: follow the dynamic viewport; other engines skip this block and keep the vh value above */
+/* dvh supported: follow the dynamic viewport;
+   other engines skip this block and keep the vh value above */
 @supports (height: 100dvh) {
   .sheet {
     max-height: var(--oas-sheet-max-height, 85dvh);
@@ -119,16 +123,18 @@ import { subscribeSoftKeyboard } from '@oas-ui/ui/shared/soft-keyboard'
 
 const bar = document.querySelector<HTMLElement>('.checkout-bar')
 if (bar) {
-  // Lift the bottom bar onto the keyboard when it opens; reset on collapse. The second
-  // argument is already resolved against the 120px threshold.
+  // Lift the bottom bar onto the keyboard when it opens; reset on
+  // collapse. The second argument is already resolved against the 120px
+  // threshold.
   const onKeyboard = (inset: number, visible: boolean): void => {
     bar.style.transform = visible ? `translateY(-${inset}px)` : ''
   }
   let release: (() => void) | null = subscribeSoftKeyboard(onKeyboard)
-  // Detach on back/forward-cache entry or unload; the page is reused when restored from that
-  // cache but its subscriptions are already gone, so `pageshow` re-attaches once (idempotent:
-  // no double subscription while the listener is still attached). `pagehide` alone would leave
-  // the restored page without keyboard awareness entirely.
+  // Detach on back/forward-cache entry or unload; the page is reused when
+  // restored from that cache but its subscriptions are already gone, so
+  // `pageshow` re-attaches once (idempotent: no double subscription while
+  // the listener is still attached). `pagehide` alone would leave the
+  // restored page without keyboard awareness entirely.
   window.addEventListener('pagehide', () => {
     release?.()
     release = null
