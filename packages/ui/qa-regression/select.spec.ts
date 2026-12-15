@@ -275,7 +275,9 @@ test('select virtual：1 万条选项仅渲染可视窗口，滚动后窗口平�
   expect(after.firstLabel).toMatch(/选项 1\d{2}/)
 })
 
-test('select virtual：键盘导航高亮项滚动进视口且 aria-activedescendant 指向可见项', async ({ page }) => {
+test('select virtual：键盘导航高亮项滚动进视口（虚拟承载不写跨 shadow 悬空 IDREF，非 searchable 走 roving 焦点朗读）', async ({
+  page,
+}) => {
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#select-virtual')
   const sel = page.locator('#select-virtual')
@@ -288,7 +290,8 @@ test('select virtual：键盘导航高亮项滚动进视口且 aria-activedescen
   const r = await page.evaluate(async () => {
     const s = document.querySelector('#select-virtual')!
     const trigger = s.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
-    // 连按 20 次 ↓：高亮滚出首屏，aria-activedescendant 应跟随
+    // 连按 20 次 ↓：高亮滚出首屏；虚拟承载行在 vlist 内层 shadow，
+    // activedescendant IDREF 跨树不被 AT 解析（悬空引用）——不写，高亮由 roving 焦点承担
     for (let i = 0; i < 20; i++) {
       trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
@@ -308,7 +311,7 @@ test('select virtual：键盘导航高亮项滚动进视口且 aria-activedescen
       activeVisible: !!aRect && aRect.top >= vRect.top - 1 && aRect.bottom <= vRect.bottom + 1,
     }
   })
-  expect(r.desc).toBe('opt-20')
+  expect(r.desc, '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF（axe aria-valid-attr-value 口径）').toBeNull()
   expect(r.activeIndex).toBe('20')
   expect(r.activeVisible, '键盘导航后高亮行滚入视口（窗口已滚动）').toBe(true)
 })

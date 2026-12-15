@@ -868,14 +868,21 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     expect((pads[0] as HTMLElement).style.height).toBe('3456px') // 96 * 36
   })
 
-  it('virtual：键盘导航滚动窗口使高亮可见，aria-activedescendant 跟随', async () => {
+  it('virtual：键盘导航滚动窗口使高亮可见（焦点通道朗读，不写悬空 IDREF 不双播）', async () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     const btn = trigger(el)
     for (let i = 0; i < 25; i++) {
       btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     }
-    expect(btn.getAttribute('aria-activedescendant')).toBe('opt-25')
+    expect(
+      btn.getAttribute('aria-activedescendant'),
+      '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF（axe aria-valid-attr-value 实抓）',
+    ).toBeNull()
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent,
+      '非 searchable 虚拟原位走 roving 焦点通道（AT 读焦点元素），不写 live region 防真实读屏双播',
+    ).toBe('')
     const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
     expect(vp.scrollTop).toBe(696)
     // happy-dom 不自动触发 scroll：手动派发后窗口重算，高亮项应在窗口内
@@ -890,7 +897,10 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
   it('virtual：受控 value 同步 aria-selected；点击非受控写回 value + oas-change', () => {
     const el = mount({ virtual: '', options: manyOptions(100), value: 'v5' })
     open(el)
-    expect(trigger(el).getAttribute('aria-activedescendant')).toBe('opt-5')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      '虚拟承载不写悬空 IDREF（行在 vlist 内层 shadow）',
+    ).toBeNull()
     // 受控：外部改 value → 选中项 aria-selected 同步
     el.setAttribute('value', 'v7')
     const sel = virtualRows(el).filter((r) => r.getAttribute('aria-selected') === 'true')
@@ -974,20 +984,23 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     row1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
     const row2 = rowByIndex(el, 2)!
     expect(deepActive()).toBe(row2)
-    expect(btn.getAttribute('aria-activedescendant'), 'activedescendant 契约保留（不回归）').toBe('opt-2')
+    expect(
+      btn.getAttribute('aria-activedescendant'),
+      '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF（播报走 live region）',
+    ).toBeNull()
     // Esc 关闭：面板收起 + 焦点回触发器（行随面板销毁，焦点不掉 body）
     row2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
     expect(btn.getAttribute('aria-expanded')).toBe('false')
     expect(activeOf(el), '关闭后焦点回触发器').toBe(btn)
   })
 
-  it('virtual：焦点委托通道不写 live region（避免与焦点播报重复）', () => {
+  it('virtual：焦点委托通道不写 live region（AT 读焦点防双播；委托失败由 moveActive 兜底播报）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
     trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     expect(live, 'live region 常驻 shadow').toBeInstanceOf(HTMLElement)
-    expect(live!.textContent).toBe('')
+    expect(live!.textContent, '焦点已真实落在选项行（AT 对焦点元素必朗读），再写 polite live region 会读两遍').toBe('')
   })
 
   it('virtual + searchable：焦点留在搜索框，活动项变更写入 shadow 内 live region（role=status 播报）', () => {
@@ -1127,11 +1140,14 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
 
   // ---- 交叉审回归： / / / / ----
 
-  it('virtual：展开即把焦点移入当前高亮行，且不写 live region（焦点通道）', () => {
+  it('virtual：展开即把焦点移入当前高亮行，且不写 live region（焦点通道防双播）', () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     expect(deepActive(), '非 searchable 虚拟：焦点入 listbox（AT 展开即可读）').toBe(rowByIndex(el, 0))
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent, '焦点通道不重复写播报').toBe('')
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent,
+      '焦点通道已承担播报，live region 不重复写（防真实读屏读两遍）',
+    ).toBe('')
   })
 
   it('virtual + searchable：行被指针聚焦时焦点还给搜索框，且行 mousedown 不抢焦点', () => {
@@ -1149,7 +1165,10 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     // 打字语义完好：方向键仍走搜索框通道
     searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     expect(deepActive()).toBe(searchInput)
-    expect(trigger(el).getAttribute('aria-activedescendant')).toBe('opt-1')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      '虚拟承载不写悬空 IDREF（searchable 高亮播报走 live region）',
+    ).toBeNull()
   })
 
   it('virtual：单选指针点选后焦点回触发器（行随重渲染销毁也不掉 body， 附带）', () => {
@@ -1189,7 +1208,10 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     const row6 = rowByIndex(el, 6)
     expect(row6?.getAttribute('role'), '目标行 DOM 已随 scrollToIndex 同步重建').toBe('option')
     expect(deepActive(), '焦点落到新活动行（不是静默无反应）').toBe(row6)
-    expect(btn.getAttribute('aria-activedescendant')).toBe('opt-6')
+    expect(
+      btn.getAttribute('aria-activedescendant'),
+      '虚拟承载不写悬空 IDREF（死键恢复同样只走焦点 + live region）',
+    ).toBeNull()
   })
 
   it('virtual：委托态下 mousemove 移动高亮时焦点同行（Enter 不言行不一）', () => {
@@ -1197,8 +1219,15 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
     open(el)
     const row3 = rowByIndex(el, 3)!
     row3.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
-    expect(trigger(el).getAttribute('aria-activedescendant')).toBe('opt-3')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      '虚拟承载不写悬空 IDREF（委托态播报由焦点通道承担）',
+    ).toBeNull()
     expect(deepActive(), '焦点跟随指针高亮行').toBe(row3)
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent,
+      '焦点已跟随到高亮行（AT 读焦点），不写 live region 防双播',
+    ).toBe('')
   })
 
   it('virtual：行上 Home / End / PageUp / PageDown 拦默认滚动（不改变活动项，；Space 已改选中语义）', () => {
@@ -1210,7 +1239,120 @@ describe('OASSelect 虚拟滚动（virtual）', () => {
       row0.dispatchEvent(ev)
       expect(ev.defaultPrevented, `${key} 的滚动默认行为被拦下`).toBe(true)
     }
-    expect(trigger(el).getAttribute('aria-activedescendant'), '契约不做首尾/翻页跳转').toBe('opt-0')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      '虚拟承载不写悬空 IDREF（契约不做首尾/翻页跳转，播报走 live region）',
+    ).toBeNull()
+  })
+
+  it('开态切 loading（虚拟）：vlist 隐藏行被清空，不写悬空 activedescendant，恢复后不回写', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    expect(trigger(el).getAttribute('aria-expanded'), '前置：已展开').toBe('true')
+    el.setAttribute('loading', '')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      'loading 占位期行已清空，IDREF 悬空不写（axe aria-valid-attr-value 口径）',
+    ).toBeNull()
+    el.removeAttribute('loading')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      'loading 结束重渲染后仍不写（虚拟承载恒走 live region）',
+    ).toBeNull()
+  })
+
+  it('开态切 loading（非虚拟原位）：行被清空只渲染占位，不写悬空 activedescendant，结束后恢复指向', () => {
+    const el = mount({ options: manyOptions(100) })
+    open(el)
+    expect(trigger(el).getAttribute('aria-activedescendant'), '前置：正常展开指向高亮行').toMatch(/^opt-\d+$/)
+    el.setAttribute('loading', '')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      'loading 占位期行被清空，按数据长度写 IDREF 会指向不存在的节点',
+    ).toBeNull()
+    el.removeAttribute('loading')
+    expect(trigger(el).getAttribute('aria-activedescendant'), 'loading 结束重渲染后自动恢复').toMatch(/^opt-\d+$/)
+  })
+
+  it('开态过滤（virtual + searchable）：收缩后 live region 随高亮刷新，无匹配清空防残留', () => {
+    const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
+    open(el)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开即播报全量首项').toContain('1 之 100')
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
+    searchInput.value = '选项 9'
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+    // 匹配「选项 9 + 选项 90~99」共 11 项：过滤后列表收缩，播报刷新为过滤子集口径
+    expect(live.textContent, '过滤收缩后播报刷新（不残留已不在列表的旧项口径）').toContain('选项 9')
+    expect(live.textContent, 'N 之 M 随过滤子集更新').toContain('1 之 11')
+    searchInput.value = '绝不存在的词'
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(live.textContent, '过滤无匹配清空播报（防残留旧项文案误导读屏用户）').toBe('')
+  })
+
+  // ===== 播报通道选择矩阵（防真实读屏双播：焦点朗读与 live 播报二选一） =====
+
+  /** 私有通道入口（运行期普通方法）：矩阵逐形态断言 live region 写入与否 */
+  type AnnouncementProbe = {
+    syncActiveAnnouncement(rowFocused: boolean): void
+    syncActiveSpeech(): boolean
+  }
+
+  function announceProbe(el: OASSelect): AnnouncementProbe {
+    return el as unknown as AnnouncementProbe
+  }
+
+  function liveText(el: OASSelect): string {
+    return el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent ?? ''
+  }
+
+  it('通道矩阵：searchable + 虚拟承载/portal 写 live region（焦点留搜索框，唯一通道）', async () => {
+    const el = mount({ virtual: '', searchable: '', options: manyOptions(100) })
+    open(el)
+    // 前置：searchable 虚拟展开即播报（既有契约）
+    expect(liveText(el), 'searchable 虚拟：展开播报（焦点在搜索框）').not.toBe('')
+    announceProbe(el).syncActiveAnnouncement(false)
+    // 同文案写回走「清空 + 下一拍写回」，断言等微任务落定
+    await Promise.resolve()
+    expect(liveText(el), 'rowFocused 参数对 searchable 无意义（焦点恒在搜索框）').toContain('选项 0')
+  })
+
+  it('通道矩阵：非 searchable + portal（非虚拟承载）写 live region（焦点留触发器，选项在宿主 shadow）', () => {
+    const el = mount({ portal: 'on', placeholder: '请选择城市' })
+    open(el)
+    expect(liveText(el), '展开即播报（跨 shadow 无其他可读来源）').not.toBe('')
+    el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!.textContent = ''
+    announceProbe(el).syncActiveAnnouncement(true)
+    expect(liveText(el), 'rowFocused 无关：portal 态焦点留触发器，live region 是唯一通道').not.toBe('')
+  })
+
+  it('通道矩阵：非 searchable 虚拟原位 roving focus 成功不写 live region（AT 读焦点防双播），失败兜底播报', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    expect(deepActive(), '前置：展开焦点已入活动行').toBe(rowByIndex(el, 0))
+    expect(liveText(el), '成功形态：焦点通道承担，不播报').toBe('')
+    // 委托失败（活动行不在渲染窗口等）：live region 兜底，不留静默死键
+    announceProbe(el).syncActiveAnnouncement(false)
+    expect(liveText(el), '失败兜底：写 live region（选项 0 为当前高亮项）').toContain('选项 0')
+  })
+
+  it('通道矩阵：searchable 非虚拟原位（portal=off）不写 live region（同树 activedescendant 已可读）', () => {
+    const el = mount({ searchable: '', options: manyOptions(100) })
+    open(el)
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(liveText(el), '原位同树走 activedescendant 通道，不重复播报').toBe('')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      '同树非虚拟保留 activedescendant（防恒不写的反向回归）',
+    ).toMatch(/^opt-\d+$/)
+  })
+
+  it('syncActiveSpeech 返回焦点委托结果：虚拟原位活动行可聚焦时委托成功', () => {
+    const el = mount({ virtual: '', options: manyOptions(100) })
+    open(el)
+    expect(deepActive(), '前置：焦点已在活动行').toBe(rowByIndex(el, 0))
+    expect(announceProbe(el).syncActiveSpeech(), '活动行在窗口内：委托成功').toBe(true)
   })
 })
 
@@ -3406,6 +3548,18 @@ describe('OASSelect portal 默认行为', () => {
     const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')
     expect(live, 'live region 常驻组件 shadow（跨树对 AT 可达）').toBeInstanceOf(HTMLElement)
     expect(live!.textContent).toContain('香蕉')
+  })
+
+  it('非虚拟 + portal=on：展开即播报当前高亮项（会话先行），不写跨树 IDREF', () => {
+    const el = mount({ portal: 'on', placeholder: '请选择城市' })
+    open(el)
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').toBeInstanceOf(Object)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(
+      live.textContent,
+      '展开即播报（portalSession 先于播报建立，首次展开不漏发；activedescendant 跨 shadow 断链无其他可读来源）',
+    ).toContain('苹果')
+    expect(trigger(el).getAttribute('aria-activedescendant'), 'portal 态不写跨树 IDREF').toBeNull()
   })
 
   it('原位态保持 aria-activedescendant 通道（不重复播报）', () => {

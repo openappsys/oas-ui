@@ -828,9 +828,12 @@ export class OASTreeSelect extends OASFormElement {
       const hit = this.visibleFlat().findIndex((item) => this.matchesQuery(item.option))
       if (hit >= 0) this.activeIndex = hit
       // input-value 受控镜像：用户输入写回属性（DOM 为真相，宿主可监听/读取）；
-      // 属性变化经 update 重渲染，值未变化时这里兜底刷一次树
+      // 属性变化经 update 重渲染，值未变化时这里兜底刷一次树（播报刷新同步兜，口径对齐 update）
       if (this.getAttribute('input-value') !== this.searchQuery) this.setAttribute('input-value', this.searchQuery)
-      else this.renderTree()
+      else {
+        this.renderTree()
+        this.syncOpenAnnouncement()
+      }
       this.emit('search', { value: this.searchQuery })
       this.emit('input-value-change', { value: this.searchQuery })
     })
@@ -950,6 +953,9 @@ export class OASTreeSelect extends OASFormElement {
       // 展开态属性/数据变化（异步选项晚于展开到达 loading→数据 等）：按「本展开周期已播报」
       // 标记补播一次——展开瞬间 vis 空时未置位，数据到达后在这里补上（每周期只播一次）
       if (!this.openAnnounced && this.announceActiveInVirtual()) this.openAnnounced = true
+      // 过滤收缩 / 勾选重渲染导致高亮项口径变化时的播报刷新（含清空防残留）；
+      // 口径未变时同文案跳过，不与上面的补播标记相互触发
+      this.syncOpenAnnouncement()
     }
 
     // form.reset 恢复基线：初始渲染/受控写入（非用户交互的属性变化）跟随 value 属性刷新；
@@ -2272,7 +2278,10 @@ export class OASTreeSelect extends OASFormElement {
   }
 
   private announceActiveInVirtual(): boolean {
-    if (!this.virtualListActive()) return false
+    // portal 态面板与触发器异树——activedescendant IDREF 跨 shadow 断链，任何形态都改走
+    // live region 播报（原位态维持旧行为：仅虚拟承载需要）——对齐 select/combobox 同名门槛。
+    // 无实际节点行（loading 占位 / 空数据 / 过滤无匹配）时守卫直接跳过，不播不存在的内容
+    if (!this.virtualListActive() && !this.portalSession) return false
     const vis = this.visibleFlat()
     const item = vis[this.activeIndex]
     if (!item) return false
@@ -2280,6 +2289,30 @@ export class OASTreeSelect extends OASFormElement {
       this.t('option.announce', { label: this.labelOf(item.option), index: this.activeIndex + 1, total: vis.length }),
     )
     return true
+  }
+
+  /**
+   * 开态播报刷新：展开/过滤收缩 / 异步选项晚到导致当前高亮项口径变化时，同步刷新 live region
+   * （残留旧项文案会让读屏用户听到已不存在的节点）；列表清空时清空播报防残留。仅在 live region
+   * 播报通道（虚拟承载 / portal）生效——原位非虚拟走 activedescendant 同树可读；live 已有文案时
+   * 也进入（清空场景需走到写入）。高亮项口径未变（文案相同）时跳过，避免无关属性 update 引发
+   * 重复播报（与 update 补播的「每展开周期只播一次」标记互不干扰）。
+   */
+  private syncOpenAnnouncement(): void {
+    if (!this.openState) return
+    const live = this.ensureAnnouncer()
+    if (!this.virtualListActive() && !this.portalSession && live.textContent === '') return
+    const vis = this.visibleFlat()
+    const item = vis[this.activeIndex]
+    const next = item
+      ? this.t('option.announce', {
+          label: this.labelOf(item.option),
+          index: this.activeIndex + 1,
+          total: vis.length,
+        })
+      : ''
+    if (live.textContent === next) return
+    this.writeAnnouncement(next)
   }
 
   /**

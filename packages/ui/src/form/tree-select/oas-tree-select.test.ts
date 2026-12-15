@@ -1227,6 +1227,47 @@ describe('OASTreeSelect 虚拟模式活动项 live region 播报', () => {
       '',
     )
   })
+
+  it('非 virtual + portal=on：展开即播报当前高亮项，方向键同步刷新（此前 IDREF 与播报双静默）', () => {
+    const el = mount({ portal: 'on', options: OPTIONS })
+    trigger(el).click()
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').toBeInstanceOf(Object)
+    const live = liveOf(el)
+    expect(
+      live?.textContent ?? '',
+      '展开即播报（portal 态不写 activedescendant 且此前无 live 通道，读屏完全静默）',
+    ).toContain('前端')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(liveOf(el)?.textContent ?? '', '方向键播报跟随高亮移动').toContain('后端')
+    expect(
+      trigger(el).getAttribute('aria-activedescendant'),
+      'portal 态不写跨树 IDREF（节点行已搬入 body 级宿主 shadow）',
+    ).toBeNull()
+  })
+
+  it('非 virtual + portal=on + loading 空数据：无实际节点行，不写 IDREF 也不播报', () => {
+    const el = mount({ portal: 'on', loading: '', options: '[]' })
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-activedescendant'), '无行不写 IDREF').toBeNull()
+    expect(liveOf(el)?.textContent ?? '', '空态无高亮项不播报（IDREF/播报都不得指向不存在的内容）').toBe('')
+  })
+
+  it('virtual + filterable：过滤收缩夹取高亮后 live region 刷新，无匹配清空防残留', () => {
+    const el = mount({ virtual: '', filterable: '', expanded: '["root"]', options: VIRTUAL_OPTIONS })
+    trigger(el).click()
+    const live = liveOf(el)!
+    expect(live.textContent, '前置：展开即播报全量首项').toBe('根，1 之 51')
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>('.search-input')!
+    search.value = '节点 1'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    // 匹配「节点 1 / 节点 10~19」共 11 项 + 保留的祖先行「根」= 12 项可见；
+    // 高亮定位到首个命中节点（祖先行只是过滤上下文，不抢高亮），播报刷新为子集口径
+    expect(live.textContent, '过滤收缩后播报刷新（不残留已过滤掉的旧项口径）').toContain('节点 1')
+    expect(live.textContent, 'N 之 M 随过滤子集更新（首个命中节点在保留祖先行之后）').toContain('2 之 12')
+    search.value = '绝不存在的词'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(live.textContent, '过滤无匹配清空播报（防残留旧项文案误导读屏用户）').toBe('')
+  })
 })
 
 describe('OASTreeSelect focus 委托', () => {

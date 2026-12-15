@@ -1460,10 +1460,13 @@ export class OASSelect extends OASFormElement {
         }
         this.scrollActiveIntoView()
         this.syncActive()
-        // 展开即告知当前高亮项——虚拟模式下 activedescendant 跨 shadow 不被 AT 解析，
-        // 不在此走通道的话，用户展开后只会听到触发器名字，完全不知道列表落在哪一项。
-        // 通道分形态：非 searchable → 焦点入活动行（AT 读焦点）；searchable → live region 播报
-        this.syncActiveSpeech()
+        // 展开即告知当前高亮项——通道分形态由 syncActiveAnnouncement 裁决（防双播）：
+        // 非 searchable 虚拟 → 焦点入活动行（AT 读焦点，成功不播报）；searchable 跨 shadow
+        // 与非 searchable portal → live region 播报；原位同树 → activedescendant 可读不播报。
+        // wasOpen 门控天然每展开周期一次；异步选项晚于展开（loading→数据）时本分支播不出
+        // （列表空），由 renderListbox 收尾的 syncOpenAnnouncement 刷新补上
+        const rowFocused = this.syncActiveSpeech()
+        this.syncActiveAnnouncement(rowFocused)
       }
     } else {
       this.sheetEl?.removeAttribute('open')
@@ -1673,7 +1676,9 @@ export class OASSelect extends OASFormElement {
     this.activeIndex = next
     this.scrollActiveIntoView()
     this.syncActive()
-    this.syncActiveSpeech()
+    // 焦点委托与播报裁决（防双播）：焦点通道成功即由 AT 读焦点，失败才走 live region 兜底
+    const rowFocused = this.syncActiveSpeech()
+    this.syncActiveAnnouncement(rowFocused)
   }
 
   // ===== 虚拟模式活动项读屏通道（activedescendant 跨 shadow 不被 AT 解析） =====
@@ -1687,14 +1692,36 @@ export class OASSelect extends OASFormElement {
    * 活动项变更后的读屏通道（分形态双通道）：
    * - 无文本输入：把真实焦点移入 vlist 选项行（roving focus 跨 shadow，AT 对焦点元素必可读；
    *   无打字需求，焦点离开触发器无代价）
-   * - 需打字（searchable）：焦点必须留在搜索框，写 shadow 内 live region（「选项文本，N 之 M」）
+   * - 需打字（searchable）：焦点必须留在搜索框，活动项播报由 syncActiveAnnouncement 统一裁决
    *
    * 非虚拟模式不走这里——activedescendant 与触发器同树，AT 本就解析得到。
+   * 返回焦点委托是否成功（供 syncActiveAnnouncement 决定是否需要 live region 兜底）。
    */
-  private syncActiveSpeech(): void {
-    if (!this.virtualActive()) return
-    if (this.hasAttr('searchable')) this.announceActive()
-    else this.focusActiveRow()
+  private syncActiveSpeech(): boolean {
+    if (!this.virtualActive() || this.hasAttr('searchable')) return false
+    return this.focusActiveRow()
+  }
+
+  /**
+   * 活动项播报通道总入口（防真实读屏双播：焦点朗读与 live 播报二选一）：
+   * - searchable + 跨 shadow（虚拟承载 / portal）：焦点必须留搜索框打字，live region 是唯一活动项通道
+   * - searchable + 原位同树：activedescendant 同 shadow 可解析，不播报
+   * - 非 searchable + portal（非虚拟承载）：焦点留触发器，选项行在 body 宿主 shadow，跨 shadow 需播报
+   * - 非 searchable 虚拟原位：roving focus 承担朗读（AT 读焦点元素），委托成功不播报防双播；
+   *   委托失败（活动行不在渲染窗口等）时 live region 兜底，不留静默死键
+   * - 原位同树非虚拟：activedescendant 同树可解析，不进任何 live 分支
+   */
+  private syncActiveAnnouncement(rowFocused: boolean): void {
+    if (!this.openState) return
+    if (this.hasAttr('searchable')) {
+      if (this.virtualActive() || this.portalSession) this.announceActiveInVirtual()
+      return
+    }
+    if (this.virtualActive()) {
+      if (!rowFocused) this.announceActiveInVirtual()
+      return
+    }
+    if (this.portalSession) this.announceActiveInVirtual()
   }
 
   /** 虚拟列表里 data-index 对应的选项行（行在 vlist shadow 内，open shadow 可跨根查询） */
@@ -1774,19 +1801,50 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * 写 live region 播报活动项：整段文本替换（aria-atomic）——连按方向键时每项都是
-   * 一次内容变化，AT 可打断重读；同文案重复（回绕到同一项）先清空再下一拍写入，
-   * 保证“变化”真实发生。
+   * 跨 shadow 形态的活动项播报（门槛内置，播报成功返回 true）：
+   * portal 态面板与触发器异树、虚拟承载行恒渲染在 vlist 内层 shadow——两种形态
+   * activedescendant IDREF 都不被 AT 解析，活动项文本统一写 live region（「选项文本，N 之 M」）；
+   * 原位同树非虚拟走 activedescendant（同 shadow 可解析），守卫直接跳过不重复播报。
+   * loading / 空态无实际选项行时不播（IDREF 侧由 syncAriaActiveDescendant 的行存在性门控对应）。
+   * 对齐 combobox/auto-complete 同名门槛。
    */
-  private announceActive(): void {
+  private announceActiveInVirtual(): boolean {
+    if (!this.virtualActive() && !this.portalSession) return false
     const option = this.visibleOptions()[this.activeIndex]
-    if (!option) return
-    const text = this.t('option.announce', {
-      label: option.label,
-      index: this.activeIndex + 1,
-      total: this.visibleOptions().length,
-    })
-    this.writeAnnouncement(text)
+    if (!option) return false
+    this.writeAnnouncement(
+      this.t('option.announce', {
+        label: option.label,
+        index: this.activeIndex + 1,
+        total: this.visibleOptions().length,
+      }),
+    )
+    return true
+  }
+
+  /**
+   * 开态播报刷新：过滤重置 / 选项收缩 / 列表重渲染导致当前高亮项口径变化时，同步刷新
+   * live region（残留旧项文案会让读屏用户听到已不存在的选项）；列表清空（过滤无匹配 /
+   * loading / 异步清空）时清空播报防残留。仅在 live region 播报形态生效——非 searchable
+   * 虚拟原位由 roving focus 承担朗读（AT 读焦点元素），整个形态跳过防双播；原位非虚拟走
+   * activedescendant 同树可读。高亮项口径未变（文案相同）时跳过，避免无关属性 update
+   * 引发重复播报。
+   */
+  private syncOpenAnnouncement(): void {
+    if (!this.openState) return
+    if (!this.hasAttr('searchable') && this.virtualActive() && !this.portalSession) return
+    const live = this.ensureAnnouncer()
+    if (!this.virtualActive() && !this.portalSession && live.textContent === '') return
+    const option = this.visibleOptions()[this.activeIndex]
+    const next = option
+      ? this.t('option.announce', {
+          label: option.label,
+          index: this.activeIndex + 1,
+          total: this.visibleOptions().length,
+        })
+      : ''
+    if (live.textContent === next) return
+    this.writeAnnouncement(next)
   }
 
   private writeAnnouncement(text: string): void {
@@ -1887,6 +1945,7 @@ export class OASSelect extends OASFormElement {
       loading.textContent = this.getAttr('loading-text', '') || this.t('loading.loading')
       listbox.appendChild(loading)
       this.syncActive()
+      this.syncOpenAnnouncement()
       return
     }
 
@@ -1925,6 +1984,7 @@ export class OASSelect extends OASFormElement {
         listbox.appendChild(empty)
       }
       this.syncActive()
+      this.syncOpenAnnouncement()
       return
     }
 
@@ -1938,6 +1998,7 @@ export class OASSelect extends OASFormElement {
     if (this.hasAttr('virtual') && this.vlist && !visible.some((o) => o.group !== undefined)) {
       this.renderVirtualList(visible)
       this.syncActive()
+      this.syncOpenAnnouncement()
       return
     }
 
@@ -1958,6 +2019,7 @@ export class OASSelect extends OASFormElement {
       optionIdx++
     }
     this.syncActive()
+    this.syncOpenAnnouncement()
   }
 
   /** Option.icon 渲染为装饰性 SVG；未注册图标提示一次并回退纯文本 */
@@ -2191,10 +2253,9 @@ export class OASSelect extends OASFormElement {
       create.classList.toggle('active', this.createVisible && this.activeIndex >= visibleLen)
     }
     this.syncAriaActiveDescendant()
-    // portal 感知读屏：面板 portal 到宿主 shadow 后，`aria-activedescendant` 的跨 shadow
-    // 引用读屏不解析（NVDA 实测）——portal 态下活动项变更改走 live region 播报通道
-    //（与 searchable 同款文案）；原位态保持 activedescendant（同 shadow 可解析，不重复播报）
-    if (this.portalSession) this.announceActive()
+    // 活动项播报不走这里：syncActive 是热路径（mousemove/滚动窗口重建都调），播报裁决收敛到
+    // moveActive 尾部与展开收尾的 syncActiveAnnouncement（防双播矩阵）+ renderListbox 收尾的
+    // syncOpenAnnouncement（对齐 combobox 播报时机，防同文案反复触发）
   }
 
   /** 行容器是否为虚拟列表（vlist 的 item 元素）：虚拟行需额外可程序聚焦（焦点委托） */
@@ -2212,17 +2273,32 @@ export class OASSelect extends OASFormElement {
     return out
   }
 
-  /** combobox 的 aria-activedescendant 指向高亮行（仅展开时），随窗口滚动保持有效 */
+  /**
+   * combobox 的 aria-activedescendant 指向高亮行（仅展开时），随窗口滚动保持有效。
+   * 以「目标行已实际渲染」为准（同树 listbox 里查得到对应 id）而非数据长度：loading / 空态下
+   * 选项行被清空只渲染占位，按数据长度写 IDREF 会指向不存在的节点（悬空引用，axe
+   * aria-valid-attr-value critical 实抓）；loading 结束重渲染后自动恢复。
+   * 跨 shadow 形态一律不写：portal 态选项行在宿主 shadow 内、虚拟承载行恒渲染在嵌套
+   * oas-virtual-list 的内层 shadow（与 portal 无关）——IDREF 跨树不被 AT 解析（悬空引用），
+   * 活动项播报统一走 live region（announceActiveInVirtual，对齐 combobox/tree-select）。
+   */
   private syncAriaActiveDescendant(): void {
     if (!this.triggerEl) return
     if (!this.openState) {
       this.triggerEl.removeAttribute('aria-activedescendant')
       return
     }
-    // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
-    // （悬空引用，axe aria-valid-attr-value 实抓）——活动项播报走 live region（对齐 auto-complete）
-    const n = this.portalSession ? 0 : this.navigableCount()
-    if (n > 0 && this.activeIndex >= 0 && this.activeIndex < n) {
+    const n = this.navigableCount()
+    const rowExists = !this.hasAttr('loading') && !!this.panelQuery(`#opt-${this.activeIndex}`)
+    if (
+      !this.hasAttr('loading') &&
+      !this.portalSession &&
+      !this.virtualActive() &&
+      n > 0 &&
+      this.activeIndex >= 0 &&
+      this.activeIndex < n &&
+      rowExists
+    ) {
       this.triggerEl.setAttribute('aria-activedescendant', `opt-${this.activeIndex}`)
     } else {
       this.triggerEl.removeAttribute('aria-activedescendant')
