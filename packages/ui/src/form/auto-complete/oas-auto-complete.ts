@@ -918,6 +918,12 @@ export class OASAutoComplete extends OASFormElement {
       removeOutsideDismiss(this.handleOutsideClick)
       // 兜底监听随面板关闭摘除（与外点关闭完全同生命周期）
       document.removeEventListener('keydown', this.handleDocTabKey, true)
+      // 收起即清空 live region：残留上一次的播报文案会让「收起再展开同一高亮项」在
+      // syncOpenAnnouncement 被同文案早退拦下（清空重写不触发、MutationObserver 零变更、
+      // 读屏对重开静默）。清空后重开首播是真实 DOM 变更；异步建议晚到的补播仍由 finishOpen
+      // 的 syncOpenAnnouncement 承担（openState 才刷），不受此清空影响。
+      const live = this.shadow.querySelector<HTMLElement>('.a11y-live')
+      if (live) live.textContent = ''
       return
     }
     this.syncPanelSlots()

@@ -324,11 +324,14 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
           }
         }
         // slot 节点按原位锚点**正文档序**插回：正序下每个节点的 next 锚点若仍在原父下则
-        // insertBefore 精确复原位次；锚点是尚未还原的桥接兄弟节点时 insertBefore 条件不成立，
-        // 自然回落 appendChild 顺延，后续节点的 insertBefore 会把先行顺延者精确归位，最终
-        // 位次保真。旧逆序实现在打开期间宿主侧动态增删（末尾追加节点 / 锚点前插入 / 锚点
-        // 移除）时会打乱桥接节点与未桥接节点的相对位次（两节点 [A,B] 后追加 C 还原成
-        // [A,C,B]）。锚点失效（原位次节点被移除）→ 原父仍可达（连接中或属 owner 子树）
+        // insertBefore 精确复原位次；锚点是尚未还原的桥接兄弟节点时，向后扫描账本找「还原序
+        // 上紧跟其后、当前已在原父下」的最近下游锚点——后续桥接兄弟尚未还原（在宿主内）时沿
+        // 其原位锚点链展开到首个在位节点（未桥接节点或先还原的兄弟），整段后续均无在位锚点
+        // （尾部无未桥接节点 / 锚点全失效）才顺延原父末尾。单步 appendChild 会把节点插到未
+        // 桥接的尾部节点之后（连续命名 slot + 尾部未桥接节点场景乱序：[header, footer, hidden]
+        // 还原成 [hidden, footer, header]）。旧逆序实现在打开期间宿主侧动态增删（末尾追加节点 /
+        // 锚点前插入 / 锚点移除）时会打乱桥接节点与未桥接节点的相对位次（两节点 [A,B] 后追加
+        // C 还原成 [A,C,B]）。锚点失效（原位次节点被移除）→ 原父仍可达（连接中或属 owner 子树）
         // 回落原父末尾；原父彻底脱离 → owner 兜底（不产生孤儿）。已不在宿主内的账本项
         // （外力移除/已还原）跳过——destroy 幂等。
         for (let i = 0; i < bridged.length; i++) {
@@ -337,7 +340,23 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
           if (parent && next && next.parentNode === parent) {
             parent.insertBefore(node, next)
           } else if (parent && (parent.isConnected || owner.contains(parent))) {
-            parent.appendChild(node)
+            // 下游锚点扫描：后续账本项同父的，其自身已在原父下（先还原/外力移回）即为锚点；
+            // 否则其原位 next 锚点在位也是锚点（该项还原时会插到 next 之前，本节点在其之前）
+            let anchor: Node | null = null
+            for (let j = i + 1; j < bridged.length; j++) {
+              const entry = bridged[j]!
+              if (entry.parent !== parent) continue
+              if (entry.node.parentNode === parent) {
+                anchor = entry.node
+                break
+              }
+              if (entry.next && entry.next.parentNode === parent) {
+                anchor = entry.next
+                break
+              }
+            }
+            if (anchor) parent.insertBefore(node, anchor)
+            else parent.appendChild(node)
           } else {
             owner.appendChild(node)
           }

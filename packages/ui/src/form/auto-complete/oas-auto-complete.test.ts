@@ -867,6 +867,58 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
     expect(live.textContent, '方向键移动播报跟随').toBe('选项 1，2 之 100')
   })
 
+  it('virtual：收起清空 live region，收起再展开同一高亮项重新写入播报（MutationObserver 断言真实 DOM 变更）', async () => {
+    // 曾缺陷：收起时 live region 残留上一次播报文案，再展开同一高亮项时 syncOpenAnnouncement
+    // 因「next === live.textContent」同文案早退——清空重写不触发、MutationObserver 零变更、
+    // 读屏对重开完全静默。只断终态 textContent 属假绿（清空重写后终态相同），必须断言
+    // live region 的 DOM 变更真实发生（读屏感知的是内容变更事件本身）。
+    const el = mount({ virtual: '', options: manyOptions(30) })
+    type(el, '')
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live.textContent, '前置：展开首播当前高亮项').toBe('选项 0，1 之 30')
+    const changes: string[] = []
+    const mo = new MutationObserver((muts) => {
+      for (const m of muts) {
+        if (m.type === 'childList' || m.type === 'characterData') changes.push(m.type)
+      }
+    })
+    mo.observe(live, { childList: true, characterData: true, subtree: true })
+    // 收起（Esc 同口径）→ 再展开同一高亮项（activeIndex 重置 0，文案与收起前相同）
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(input(el).getAttribute('aria-expanded'), '前置：面板已收起').toBe('false')
+    type(el, '')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(live.textContent, '重开后播报文案恢复').toBe('选项 0，1 之 30')
+    expect(changes.length, '收起清空 + 重开重写：live region 有真实 DOM 变更（非同文案早退）').toBeGreaterThan(0)
+    mo.disconnect()
+  })
+
+  it('portal=on：连续命名 slot + 尾部未桥接节点——开关闭合后宿主 light 子节点逐字节复原', () => {
+    // 端到端（overlay-portal 正序还原 + portal 会话拆建）：header/footer 连续桥接节点后面
+    // 跟一个未桥接的 hidden input（:scope > [slot] 不命中），收起还原不得乱序。
+    const el = mount({ portal: 'on', virtual: '', options: manyOptions(30) })
+    const header = document.createElement('div')
+    header.setAttribute('slot', 'header')
+    header.textContent = '头部'
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    footer.textContent = '尾部'
+    const hidden = document.createElement('input')
+    hidden.type = 'hidden'
+    el.append(header, footer, hidden)
+    const before = Array.from(el.childNodes).map((n) => ({ type: n.nodeType, text: n.textContent ?? '' }))
+    type(el, '')
+    const session = (el as unknown as { portalSession?: { host: HTMLElement } }).portalSession
+    expect(session?.host.contains(header), '前置：header 已桥接进 portal 宿主').toBe(true)
+    expect(session?.host.contains(footer), '前置：footer 已桥接进 portal 宿主').toBe(true)
+    expect(session?.host.contains(hidden), '前置：hidden 不命中 slotSelector 不桥接').toBe(false)
+    // 收起 → 拆会话 → 桥接节点按原位次还原（夹在未桥接 hidden 前的原始顺序）
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(input(el).getAttribute('aria-expanded'), '前置：面板已收起').toBe('false')
+    const after = Array.from(el.childNodes).map((n) => ({ type: n.nodeType, text: n.textContent ?? '' }))
+    expect(after, '宿主 light 子节点逐字节复原（header, footer, hidden 原序）').toEqual(before)
+  })
+
   it('virtual：点击窗口内选项回显正确（value 属性 + 输入框文本 + oas-change detail）', async () => {
     const el = mount({ virtual: '', options: manyOptions(1000) })
     type(el, '')

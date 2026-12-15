@@ -8,6 +8,24 @@ import '../tooltip/index.js' // 副作用：确保 oas-tooltip 已注册（嵌�
 // 纯核 core 入口（不含能力）的右键族边界行为由 oas-popover-contextmenu-capability.test.ts 覆盖。
 import './contextmenu/index.js'
 
+// portal 挂载同步重入复现钩子：真实浏览器中 mountOverlayPortal 桥接命名 slot 节点会同步
+// 触发 slotchange → update → syncPortal 重入（此刻 portalSession 尚未赋值）。happy-dom 不
+// 保证派发 slotchange，测试经 beforePortalMount 在挂载进行中同步触发一次宿主属性 update，
+// 等价复现重入窗口（默认 null 时包装直接透传真实现，其余用例行为不变）。
+const beforePortalMount = vi.hoisted(() => ({ fn: null as (() => void) | null }))
+vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../shared/overlay-portal.js')>()
+  return {
+    ...mod,
+    mountOverlayPortal: (options: Parameters<typeof mod.mountOverlayPortal>[0]) => {
+      const fn = beforePortalMount.fn
+      beforePortalMount.fn = null
+      fn?.()
+      return mod.mountOverlayPortal(options)
+    },
+  }
+})
+
 /** 本测试文件内所有 mount 的元素（happy-dom 的 innerHTML 清空不触发 disconnectedCallback，
  *  模块级状态——modal 滚动锁计数 / Esc 层栈——必须靠显式 remove() 复位，见 unmountAll） */
 const mounted: OASPopover[] = []
@@ -283,16 +301,30 @@ describe('OASPopover', () => {
       expect(el.hasAttribute('open'), 'IME 组合态不关闭').toBe(true)
     })
 
-    // M3 回归：断连态写 open（attributeChangedCallback 仍会跑 update）不得压入幽灵 Esc 层，
-    // 否则残留层会吞掉后续 Esc。isConnected 守卫拦下，重连时 onReconnect 再补压。
-    it('断连态写 open 不压入幽灵 Esc 层（isConnected 守卫）', () => {
+    // M3 回归：断连态写 open（attributeChangedCallback 仍会跑 update）不得压入任何 Esc 层——
+    // 共享层（armEscapeLayer 的 isConnected 守卫）与模块栈（registerLayer 的 isConnected 守卫）
+    // 都不得收编断连实例，否则 Esc 仍会关闭/消费断连实例。重连由 onReconnect 补注册恢复。
+    it('断连态写 open：不压 Esc 层，Esc 不关闭不消费不派发 oas-before-close；重连后 Esc 恢复关闭', () => {
       const el = mount({ title: 'x' })
       el.remove()
       el.setAttribute('open', '')
       expect(
         (el as unknown as { releaseEscapeLayer: (() => void) | null }).releaseEscapeLayer,
-        '断连态不压层（防幽灵层吞后续 Esc）',
+        '断连态不压共享层（防幽灵层吞后续 Esc）',
       ).toBeNull()
+      const beforeClose: Event[] = []
+      el.addEventListener('oas-before-close', (e) => beforeClose.push(e))
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(e)
+      expect(el.hasAttribute('open'), '断连实例不被 Esc 关闭').toBe(true)
+      expect(beforeClose, '不派发 oas-before-close（不假装关闭）').toEqual([])
+      expect(e.defaultPrevented, 'Esc 不被断连实例消费（继续交给外层）').toBe(false)
+      // 重连：onReconnect 补注册（共享层 + 模块栈）→ Esc 恢复关闭
+      document.body.appendChild(el)
+      const e2 = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(e2)
+      expect(el.hasAttribute('open'), '重连后 Esc 恢复关闭').toBe(false)
+      expect(e2.defaultPrevented, '重连后实际关闭时 preventDefault').toBe(true)
     })
 
     it('父层 open 期间子层受控可独立关闭，父不受影响', async () => {
@@ -1375,6 +1407,31 @@ describe('OASPopover portal（append-to）', () => {
     const plainHost = hosts[hosts.length - 1] as HTMLElement
     expect(plainHost.style.zIndex).toContain('--oas-z-dropdown')
     expect(plain.hasAttribute('open')).toBe(true)
+  })
+
+  it('含命名 slot 的 popover：portal 挂载中同步重入不双挂，关闭后宿主数恒 0、重开正常', () => {
+    // 曾缺陷：mountOverlayPortal 内 bridgeSlots 同步搬移命名 slot 节点触发 slotchange →
+    // update → syncPortal(true) 重入，此刻 portalSession 尚未赋值仍为 null → 二次挂载覆盖
+    // 句柄，首个会话泄漏——关闭后 body 残留孤儿 portal 宿主（面板还被困在残留宿主内）
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<button>触发</button><span slot="title">标题</span><div slot="content">内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    const hosts = () => document.querySelectorAll('[data-oas-popover-portal]')
+    // 在挂载进行中（portalSession 赋值前）同步触发 update → syncPortal 重入（slotchange 等价路径）
+    beforePortalMount.fn = () => el.setAttribute('content', '重入')
+    el.setAttribute('open', '')
+    expect(hosts().length, '重入不得产生第二个 portal 宿主').toBe(1)
+    el.removeAttribute('open')
+    expect(hosts().length, '关闭后 portal 宿主数恒为 0（无双挂孤儿）').toBe(0)
+    expect(el.shadowRoot!.contains(panelAnywhere(el)), '面板移回组件 shadow').toBe(true)
+    expect(el.querySelector('[slot="title"]'), '桥接 slot 节点移回宿主').toBe(el.querySelector('[slot="title"]'))
+    // 重开正常挂载、正常回收
+    el.setAttribute('open', '')
+    expect(hosts().length, '重开正常挂载（单宿主）').toBe(1)
+    el.removeAttribute('open')
+    expect(hosts().length, '重开后关闭仍无孤儿').toBe(0)
   })
 })
 

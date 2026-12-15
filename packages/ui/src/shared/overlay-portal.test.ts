@@ -657,4 +657,29 @@ describe('shared/overlay-portal', () => {
     expect(owner.childNodes[2]).toBe(b)
     expect(owner.contains(mid), '宿主侧移除的节点不还原').toBe(false)
   })
+
+  it('连续命名 slot + 尾部未桥接节点：destroy 逐字节复原（首个桥接节点不得被顺延到未桥接尾部之后）', () => {
+    // 复现形态（popover [title, content, trigger] / auto-complete [header(slot), footer(slot),
+    // hidden input] 同构）：连续两个桥接节点后面跟着一个未桥接节点。正序还原时首个节点的
+    // next 锚点（第二个桥接节点，尚未还原）不在原父下，单步 appendChild 会把它插到未桥接
+    // 尾部节点之后 → [hidden, footer, header] 乱序。
+    const { owner, panel } = rig()
+    const header = document.createElement('span')
+    header.setAttribute('slot', 'header')
+    header.textContent = 'h'
+    const footer = document.createElement('span')
+    footer.setAttribute('slot', 'footer')
+    footer.textContent = 'f'
+    const hidden = document.createElement('input')
+    hidden.type = 'hidden'
+    owner.append(header, footer, hidden)
+    const before = snapshotChildNodes(owner)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    expect(s.host.contains(header), '前置：header 已桥接').toBe(true)
+    expect(s.host.contains(footer), '前置：footer 已桥接').toBe(true)
+    expect(s.host.contains(hidden), '前置：未命中节点不桥接').toBe(false)
+    s.destroy()
+    expect(snapshotChildNodes(owner), '桥接节点与未桥接节点的原始相对位次逐字节复原').toEqual(before)
+  })
 })

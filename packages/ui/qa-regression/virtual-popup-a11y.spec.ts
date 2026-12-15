@@ -56,7 +56,9 @@ async function driveCombobox(page: import('@playwright/test').Page, id: string, 
 
 /** auto-complete：点击聚焦后首按 ArrowDown 展开（activeIndex 落 0），此后每次移动一位 */
 async function driveAutoComplete(page: import('@playwright/test').Page, id: string, downs: number): Promise<void> {
-  await page.locator(`#${id} input`).click()
+  // 排除 [type=hidden]：用例宿主可能带尾部隐藏 input（未桥接节点形态），css 引擎穿 shadow
+  // 会同时命中 light 的 hidden 与 shadow 的 combobox，严格模式多元素歧义
+  await page.locator(`#${id} input:not([type="hidden"])`).click()
   await page.keyboard.press('ArrowDown')
   await page.waitForFunction(
     (i) =>
@@ -428,4 +430,96 @@ test('auto-complete 非虚拟 portal=off 开态切 loading：activedescendant �
   await page.evaluate((i) => document.querySelector(`#${i}`)!.removeAttribute('loading'), 'e2e-ac-loading')
   const s3 = await readA11yState(page, 'e2e-ac-loading')
   expect(s3.activedescendant, 'loading 结束选项行恢复，IDREF 恢复').toBe('opt-0')
+})
+
+test('auto-complete virtual：收起清空 live region，收起再展开同一高亮项重新写入播报（MutationObserver 断言真实 DOM 变更）', async ({
+  page,
+}) => {
+  await page.goto('/components/auto-complete.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-auto-complete', 'e2e-ac-replay', { virtual: '', portal: 'off' }, OPTIONS_120, 150)
+  await driveAutoComplete(page, 'e2e-ac-replay', 1)
+  const first = await readA11yState(page, 'e2e-ac-replay')
+  expect(first.liveText, '前置：展开首播当前高亮项').toBe('选项 0，1 之 120')
+  // 浏览器侧挂 MutationObserver：读屏感知的是 live region 的内容变更事件——清空重写后
+  // 终态文案相同，只断终态属假绿，必须断言变更真实发生（同文案早退 = 零变更 = 静默）
+  await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    const live = el.shadowRoot!.querySelector('.a11y-live')!
+    const w = window as unknown as { __liveChanges: string[] }
+    w.__liveChanges = []
+    new MutationObserver((muts) => {
+      const win = window as unknown as { __liveChanges: string[] }
+      for (const m of muts) {
+        if (m.type === 'childList' || m.type === 'characterData') win.__liveChanges.push(m.type)
+      }
+    }).observe(live, { childList: true, characterData: true, subtree: true })
+  }, 'e2e-ac-replay')
+  // 收起（Esc，开态消费只关下拉）→ 再展开同一高亮项（ArrowDown 重开，activeIndex 落 0）
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(
+    (i) =>
+      document.querySelector(`#${i}`)!.shadowRoot!.querySelector('input')!.getAttribute('aria-expanded') === 'false',
+    'e2e-ac-replay',
+    { timeout: 5000 },
+  )
+  await page.keyboard.press('ArrowDown')
+  await page.waitForFunction(
+    (i) =>
+      document.querySelector(`#${i}`)!.shadowRoot!.querySelector('input')!.getAttribute('aria-expanded') === 'true',
+    'e2e-ac-replay',
+    { timeout: 5000 },
+  )
+  const state = await readA11yState(page, 'e2e-ac-replay')
+  expect(state.liveText, '重开后播报文案恢复').toBe('选项 0，1 之 120')
+  const changes = await page.evaluate(() => (window as unknown as { __liveChanges: string[] }).__liveChanges)
+  expect(changes.length, '收起清空 + 重开重写：live region 有真实 DOM 变更（非同文案早退静默）').toBeGreaterThanOrEqual(
+    2,
+  )
+})
+
+test('auto-complete portal=on：连续命名 slot + 尾部隐藏 input 开关闭合后宿主 light 子节点顺序逐字节复原', async ({
+  page,
+}) => {
+  await page.goto('/components/auto-complete.html', { waitUntil: 'domcontentloaded' })
+  await mountInstance(page, 'oas-auto-complete', 'e2e-ac-order', { portal: 'on' }, OPTIONS_3, 150)
+  // 连续命名 slot（header/footer）+ 尾部未桥接节点（hidden input，:scope > [slot] 不命中）：
+  // 正序还原在「连续桥接节点 + 未桥接尾部」形态曾乱序（[header, footer, hidden] → [hidden, footer, header]）
+  const before = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`)!
+    const header = document.createElement('div')
+    header.setAttribute('slot', 'header')
+    header.textContent = '头部'
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    footer.textContent = '尾部'
+    const hidden = document.createElement('input')
+    hidden.type = 'hidden'
+    el.append(header, footer, hidden)
+    return Array.from(el.childNodes).map((n) => `${n.nodeName}:${n.textContent ?? ''}`)
+  }, 'e2e-ac-order')
+  await driveAutoComplete(page, 'e2e-ac-order', 1) // 展开 → portal 挂载 → 桥接 header/footer
+  const bridged = await page.evaluate((i) => {
+    const el = document.querySelector(`#${i}`) as HTMLElement & { portalSession?: { host: HTMLElement } }
+    const host = el.portalSession?.host
+    if (!host) return null
+    // 桥接后节点已从 el light DOM 移入 host（el.querySelector 查不到）——从 host 侧核实
+    return {
+      header: host.querySelector('[slot="header"]') != null,
+      footer: host.querySelector('[slot="footer"]') != null,
+      hidden: host.querySelector('input[type="hidden"]') != null,
+    }
+  }, 'e2e-ac-order')
+  expect(bridged, '前置：header/footer 已桥接、hidden 未桥接').toEqual({ header: true, footer: true, hidden: false })
+  await page.keyboard.press('Escape') // 收起 → 拆会话 → 桥接节点按原位次还原
+  await page.waitForFunction(
+    (i) =>
+      document.querySelector(`#${i}`)!.shadowRoot!.querySelector('input')!.getAttribute('aria-expanded') === 'false',
+    'e2e-ac-order',
+    { timeout: 5000 },
+  )
+  const after = await page.evaluate(
+    (i) => Array.from(document.querySelector(`#${i}`)!.childNodes).map((n) => `${n.nodeName}:${n.textContent ?? ''}`),
+    'e2e-ac-order',
+  )
+  expect(after, '宿主 light 子节点顺序逐字节复原').toEqual(before)
 })

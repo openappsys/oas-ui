@@ -492,6 +492,10 @@ function unlockModalScroll(): void {
 const openLayers: OASPopover[] = []
 
 function registerLayer(p: OASPopover): void {
+  // 断连实例不入栈：attributeChangedCallback 在断连后仍会跑 update，无守卫会把断连实例
+  // 压入 openLayers 并绑定 document keydown——Esc 仍会「关闭」断连实例并消费事件。
+  // 重连由 onReconnect 补注册（与共享 Esc 层的 isConnected 守卫同口径）。
+  if (!p.isConnected) return
   if (openLayers.includes(p)) return
   openLayers.push(p)
   if (openLayers.length === 1) document.addEventListener('keydown', onDocumentKey)
@@ -699,6 +703,13 @@ export class OASPopover extends OASElement {
   private modalLocked = false
   /** append-to：portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
   private portalSession: OverlayPortalSession | null = null
+  /**
+   * syncPortal 重入守卫：mountOverlayPortal 内 bridgeSlots 同步搬移命名 slot 节点会触发
+   * slotchange → update → syncPortal 重入，此刻 portalSession 尚未赋值仍为 null——重入
+   * 二次挂载会覆盖会话句柄，首个会话泄漏（关闭后 body 残留孤儿 portal 宿主）。挂载/拆除
+   * 全程置位，重入直接跳过（外层完成后状态已就位）。
+   */
+  private syncingPortal = false
   /** 指针坐标（右键光标 / 触屏长按触点）锚点矩形——contextmenu 能力包注入后由 openAtPoint
    *  写入（打开期间按指针定位，关闭清除；滚动重定位回到锚点）。
    *  保持到关闭而非一次性消费：title 吸收（removeAttribute('title') → attributeChangedCallback）
@@ -1726,6 +1737,18 @@ export class OASPopover extends OASElement {
    * host 的 light DOM（物理同 host，分配恢复），关闭时移回宿主。
    */
   private syncPortal(open: boolean): void {
+    // 重入守卫：挂载/拆除期间（mountOverlayPortal 桥接 slot 同步触发 slotchange → update）
+    // 再入直接跳过——外层完成后状态已就位，重入只会重复挂载并覆盖会话句柄
+    if (this.syncingPortal) return
+    this.syncingPortal = true
+    try {
+      this.syncPortalInner(open)
+    } finally {
+      this.syncingPortal = false
+    }
+  }
+
+  private syncPortalInner(open: boolean): void {
     const sel = this.getAttr('append-to', '').trim()
     if (!sel || !this.panel || !open) {
       this.destroyPortal()
