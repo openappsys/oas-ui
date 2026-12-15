@@ -181,6 +181,69 @@ test('Escape 关闭：无焦点归属时关最老一条（reason=escape）', asy
   expect(remaining[0]!.message).toBe('最新')
 })
 
+// 缺陷回归（语言提示丸形态）：页面有在屏 snackbar（其 document Esc 监听先注册）时，
+// modal 内打开的 color-picker 与 modal 本身收不到 Esc——snackbar 无归属分支抢先
+// 「关最老一条 + preventDefault」，共享层栈监听见 defaultPrevented 早退。
+// 契约：第一次 Esc 只关 color-picker，第二次只关 modal，第三次才轮到 snackbar。
+test('Esc 层级：在屏 snackbar 不抢 modal 内 color-picker 的 Esc（逐层退出，最后一击才关 snackbar）', async ({
+  page,
+}) => {
+  const MODAL = 'e2e-sb-esc-modal'
+  // 时序还原真实缺陷：snackbar 先开（document Esc 监听先注册），modal 后开（层栈监听后注册）
+  await page.evaluate(() => (window as any).sbShow({ message: '常驻条', duration: '0', closable: '' }))
+  await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 1)
+
+  // 注入打开态 modal，内含 color-picker 并展开面板（全组件由 @oas-ui/ui 全量注册）
+  await page.evaluate((id) => {
+    document.getElementById(id)?.remove()
+    const modal = document.createElement('oas-modal')
+    modal.id = id
+    modal.setAttribute('title', 'esc-layering')
+    modal.setAttribute('visible', '')
+    const cp = document.createElement('oas-color-picker')
+    cp.setAttribute('value', '#0b6cff')
+    modal.appendChild(cp)
+    document.body.appendChild(modal)
+  }, MODAL)
+  await up(page, `oas-modal#${MODAL}`)
+  await page.evaluate((id) => {
+    const el = document.querySelector(`oas-modal#${id} oas-color-picker`) as HTMLElement
+    el.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click()
+  }, MODAL)
+  const cpOpenExpr = `document.querySelector('oas-modal#${MODAL} oas-color-picker')?.hasAttribute('open') === true`
+  await page.waitForFunction((expr) => eval(expr) === true, cpOpenExpr, { timeout: 5000 })
+
+  const state = (id: string): string =>
+    `({ modal: !!document.querySelector('oas-modal#${id}[visible]'), cpOpen: ${cpOpenExpr}, snackbars: document.querySelectorAll('oas-snackbar.oas-open').length })`
+
+  // 第一次 Esc：只关 color-picker，modal 与 snackbar 均在
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((expr) => eval(expr) === false, cpOpenExpr, { timeout: 5000 })
+  expect(await page.evaluate((expr) => eval(expr), state(MODAL)), '第一次 Esc 只关 color-picker').toMatchObject({
+    modal: true,
+    cpOpen: false,
+    snackbars: 1,
+  })
+
+  // 第二次 Esc：只关 modal，snackbar 仍在
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((id) => !document.querySelector(`oas-modal#${id}[visible]`), MODAL, { timeout: 5000 })
+  expect(await page.evaluate((expr) => eval(expr), state(MODAL)), '第二次 Esc 只关 modal').toMatchObject({
+    modal: false,
+    cpOpen: false,
+    snackbars: 1,
+  })
+
+  // 第三次 Esc：浮层清空后才轮到 snackbar（reason=escape）
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => (document.getElementById('sb-log')?.textContent ?? '').includes('escape'), null, {
+    timeout: 5000,
+  })
+  expect(await page.evaluate((expr) => eval(expr), state(MODAL)), '第三次 Esc 关 snackbar').toMatchObject({
+    snackbars: 0,
+  })
+})
+
 test('计时进度条：progress 开启时可见且随时间推进（scaleX 动画）', async ({ page }) => {
   await page.evaluate(() => (window as any).sbShow({ message: '带进度', duration: '6000', progress: '' }))
   await page.waitForFunction(() => document.querySelectorAll('oas-snackbar.oas-open').length === 1)

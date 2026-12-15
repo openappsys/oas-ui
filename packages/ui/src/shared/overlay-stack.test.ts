@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { lockBodyScroll, promoteEscapeLayer, pushEscapeLayer } from './overlay-stack.js'
+import { hasActiveEscapeLayer, lockBodyScroll, promoteEscapeLayer, pushEscapeLayer } from './overlay-stack.js'
 
 /**
  * 共享浮层栈（Esc 层栈 + body 滚动锁）单元测试。
@@ -219,6 +219,52 @@ describe('overlay-stack：Esc 层栈', () => {
     expect(promoteEscapeLayer(b)).toBe(false)
     pressEscape()
     expect(calls).toEqual(['b', 'a', 'a', 'a'])
+  })
+})
+
+describe('overlay-stack：hasActiveEscapeLayer（非模态通知的全局 Esc 放行判据）', () => {
+  // 用途：snackbar 等非模态通知在「无焦点归属」的全局 Esc 分支里，须先查当前是否有
+  // 活跃模态/弹层需要优先消费 Esc——否则通知抢先 preventDefault 后，onDocumentKeydown
+  // 见 defaultPrevented 早退，modal 内打开的弹层与 modal 全部收不到 Esc。
+  const releases: Array<() => void> = []
+
+  afterEach(() => {
+    for (const release of releases.splice(0)) release()
+  })
+
+  it('无压层时返回 false', () => {
+    expect(hasActiveEscapeLayer()).toBe(false)
+  })
+
+  it('存在活跃层时返回 true（无 active 判据的层视为活跃）', () => {
+    releases.push(pushEscapeLayer({ handle: () => true }))
+    expect(hasActiveEscapeLayer()).toBe(true)
+  })
+
+  it('层的 active() 为 true 时返回 true', () => {
+    releases.push(
+      pushEscapeLayer({
+        active: () => true,
+        handle: () => true,
+      }),
+    )
+    expect(hasActiveEscapeLayer()).toBe(true)
+  })
+
+  it('全部层的 active() 为 false 时返回 false（如抽屉被可见模态压住）', () => {
+    releases.push(
+      pushEscapeLayer({
+        active: () => false,
+        handle: () => true,
+      }),
+    )
+    expect(hasActiveEscapeLayer()).toBe(false)
+  })
+
+  it('层释放后回到 false（不误报幽灵层）', () => {
+    const release = pushEscapeLayer({ handle: () => true })
+    release()
+    expect(hasActiveEscapeLayer()).toBe(false)
   })
 })
 

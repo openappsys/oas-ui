@@ -103,6 +103,19 @@ export function promoteEscapeLayer(layer: OverlayEscapeLayer): boolean {
   return true
 }
 
+/**
+ * 当前是否存在「活跃可消费 Esc」的浮层层。
+ *
+ * 用途：供非模态通知类组件（snackbar 等常驻通知）判断当前是否有模态/弹层需要优先消费
+ * 无归属 Esc——有活跃层时通知分支应零消费放行（Esc 交给层栈逐层关闭弹层/modal）；
+ * 否则通知的 document 冒泡监听若抢先 preventDefault，onDocumentKeydown 会因
+ * defaultPrevented 早退，整页浮层（含 modal 内打开的弹层）收不到 Esc。
+ * 无 active 判据的层视为活跃；全部层 active() 为 false 时返回 false。
+ */
+export function hasActiveEscapeLayer(): boolean {
+  return escapeLayers.some((l) => !l.active || l.active())
+}
+
 /** 引用计数状态 */
 let scrollLockDepth = 0
 let originalOverflow = ''

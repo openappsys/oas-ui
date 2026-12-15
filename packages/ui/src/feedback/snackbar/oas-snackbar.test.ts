@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSnackbar } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { hexToRgb, perceptualContrast, relativeLuminance } from '../../../../theme/oklab'
 
 /** 栈内条目间距（--oas-space-2 镜像值，happy-dom 高度为 0 时栈位=纯间距） */
@@ -353,11 +354,16 @@ describe('P4 hover/focus 暂停计时（默认开，剩余时长记账）', () =
 })
 
 describe('P5 Escape 关闭 + P6 reason', () => {
+  // 压入共享层的释放句柄统一在 afterEach 归还：断言抛出也不向后续用例泄漏 mock 层
+  //（泄漏层会抢先消费事件，制造级联失败与假绿）
+  const layerReleases: Array<() => void> = []
+
   beforeEach(() => {
     document.body.innerHTML = ''
     vi.useFakeTimers()
   })
   afterEach(() => {
+    for (const release of layerReleases.splice(0)) release()
     document.body.innerHTML = ''
     vi.useRealTimers()
   })
@@ -387,9 +393,92 @@ describe('P5 Escape 关闭 + P6 reason', () => {
     const el = mount({ open: '', message: 'A', duration: '0' })
     let closes = 0
     el.addEventListener('oas-close', () => closes++)
-    document.body.addEventListener('keydown', (e) => e.preventDefault(), { capture: true })
+    // 局部拦截器用完即摘：监听挂 body 且 body 跨用例存活，不摘会向后续用例泄漏
+    //（capture 先 preventDefault → 后续 Esc 用例的事件全被吞，产生假绿/失真失败）
+    const blocker = (e: Event): void => e.preventDefault()
+    document.body.addEventListener('keydown', blocker, { capture: true })
     escOn(document.body)
+    document.body.removeEventListener('keydown', blocker, { capture: true })
     expect(closes).toBe(0)
+  })
+
+  // 缺陷回归（LangHint 形态）：在屏 snackbar 先注册 document 监听，modal 后压层——
+  // 无归属 Esc 被通知抢先「关最老一条 + preventDefault」，层栈监听见 defaultPrevented
+  // 早退，modal（及其内打开的弹层）收不到 Esc。修复口径：有活跃浮层时通知零消费放行。
+  it('在屏 snackbar + modal 打开（焦点在 modal 内）：Esc 只关 modal，snackbar 保留且不阻断层栈', () => {
+    const el = mount({ open: '', message: '后台常驻', duration: '0' })
+    expect(el.classList.contains('oas-open')).toBe(true)
+    // snackbar 已先注册 document 监听；此刻 modal 压入共享 Esc 层（监听顺序：通知在前）
+    let modalClosed = false
+    layerReleases.push(
+      pushEscapeLayer({
+        handle: () => {
+          modalClosed = true
+          return true
+        },
+      }),
+    )
+    // 焦点在 modal 内容上（事件路径不含任何 snackbar）
+    const modalBody = document.createElement('div')
+    document.body.appendChild(modalBody)
+    const e = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    })
+    modalBody.dispatchEvent(e)
+    expect(modalClosed, '无归属 Esc 交给层栈关 modal').toBe(true)
+    expect(e.defaultPrevented, '事件由层栈消费（未被通知阻断）').toBe(true)
+    expect(el.classList.contains('oas-open'), '后台 snackbar 不被抢关').toBe(true)
+  })
+
+  it('浮层释放后无归属 Esc 仍关最老一条（放行判据不改变既有契约）', () => {
+    const a = mount({ open: '', message: 'A', duration: '0' })
+    const b = mount({ open: '', message: 'B', duration: '0' })
+    layerReleases.push(pushEscapeLayer({ handle: () => true }))
+    layerReleases.splice(0)[0]!()
+    const closed: string[] = []
+    a.addEventListener('oas-close', () => closed.push('A'))
+    b.addEventListener('oas-close', () => closed.push('B'))
+    escOn(document.body)
+    expect(closed).toEqual(['A'])
+    expect(b.classList.contains('oas-open')).toBe(true)
+  })
+
+  it('焦点在 snackbar 内时 Esc 只关该 snackbar 不关 modal', () => {
+    const el = mount({ open: '', message: '当前', duration: '0' })
+    let modalClosed = false
+    layerReleases.push(
+      pushEscapeLayer({
+        handle: () => {
+          modalClosed = true
+          return true
+        },
+      }),
+    )
+    const reasons: string[] = []
+    el.addEventListener('oas-close', (e) => reasons.push((e as CustomEvent).detail.reason))
+    escOn(el) // 键盘事件源自 snackbar（焦点在其内部）
+    expect(reasons).toEqual(['escape'])
+    expect(modalClosed, '消费后不穿透：modal 层不被连带关闭').toBe(false)
+  })
+
+  it('IME 组合态的 Esc 不消费（组合取消组词，不关 snackbar）', () => {
+    const el = mount({ open: '', message: '提示', duration: '0' })
+    let closes = 0
+    el.addEventListener('oas-close', () => closes++)
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    )
+    expect(closes).toBe(0)
+    expect(el.classList.contains('oas-open')).toBe(true)
   })
 })
 

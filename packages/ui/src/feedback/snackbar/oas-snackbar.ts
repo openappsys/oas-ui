@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { hasActiveEscapeLayer } from '../../shared/overlay-stack.js'
 
 const STYLE = `
 :host {
@@ -260,9 +261,16 @@ export class OASSnackbar extends OASElement {
     }
   }
 
-  /** Escape 语义（对齐无障碍惯例）：焦点在 snackbar 内 → 关当前；无归属 → 关全局最老一条 */
+  /**
+   * Escape 语义（对齐无障碍惯例）：
+   * - 焦点在 snackbar 内 → 关当前（只关该条，preventDefault + stopPropagation 不穿透底层浮层）；
+   * - 焦点在外且无活跃浮层 → 关全局最老一条（既有契约不变）；
+   * - 焦点在外但有活跃模态/弹层 → 零消费放行，Esc 交给共享层栈逐层关闭弹层/modal，
+   *   后台 snackbar 不抢关（否则本监听抢先 preventDefault 后，层栈监听见
+   *   defaultPrevented 早退，modal 内打开的弹层与 modal 全部收不到 Esc）。
+   */
   private static onEscapeKey(e: KeyboardEvent): void {
-    if (e.key !== 'Escape' || e.defaultPrevented) return
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
     const path = e.composedPath()
     let target: OASSnackbar | null = null
     for (const dir of DIRECTIONS) {
@@ -271,11 +279,14 @@ export class OASSnackbar extends OASElement {
       }
     }
     if (!target) {
+      // 页面有活跃模态/弹层时零消费放行（无归属 Esc 优先服务浮层逐层退出）
+      if (hasActiveEscapeLayer()) return
       const heads = [openLists.bottom[0], openLists.top[0]].filter(Boolean) as OASSnackbar[]
       if (heads.length) target = heads.reduce((a, b) => (a.openSeq <= b.openSeq ? a : b))
     }
     if (!target) return
     e.preventDefault()
+    e.stopPropagation()
     target.dismiss('escape')
   }
 
