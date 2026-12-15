@@ -12058,6 +12058,13 @@
               }
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "recent",
               "type": {
                 "text": "boolean"
@@ -12107,6 +12114,10 @@
                 "text": "string"
               },
               "privacy": "public"
+            },
+            {
+              "kind": "method",
+              "name": "panelRoot"
             },
             {
               "kind": "method",
