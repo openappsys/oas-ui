@@ -1767,6 +1767,12 @@ export class OASTableBase extends OASElement {
         this.markRenderDirty()
       }
     }
+    // portal 动态切档（开态重同步）：portal 只决定浮层挂载位、不是渲染输入（已排除渲染
+    // 签名，切档走 update 快路径零重建）。已开过滤面板立即重归位（on → body 级宿主 /
+    // off → 还原组件 shadow，保持打开并重定位）；单元格浮层由 update 的 hideCellTooltip
+    // 收敛（隐藏 + 会话回收即还原 shadow，下次 hover 按新档挂载）。同值写不重同步
+    // （CE 同值写同样触发本回调，此时复用路径的 forwardVars 刷新无意义）。
+    if (name === 'portal' && this.hasRendered && oldValue !== newValue) this.resyncFilterPanelHome()
     super.attributeChangedCallback(name, oldValue, newValue)
   }
 
@@ -2132,7 +2138,7 @@ export class OASTableBase extends OASElement {
   }
 
   /**
-   * 渲染签名：除 `selected` / `aria-label` / `data` 外的全部观察属性值 + 环境文案 + 非属性通道版本。
+   * 渲染签名：除 `selected` / `aria-label` / `data` / `portal` 外的全部观察属性值 + 环境文案 + 非属性通道版本。
    * 与上次渲染一致 ⇒ 渲染输入零变化（no-op）或仅选择变化（局部补丁）；
    * 任意其他属性 / 文案 / property 通道变化 ⇒ 签名失配 ⇒ 全量渲染。
    * `aria-label` 只命名内部 table（syncHostAriaLabel），不改变任何渲染输入——进签名会导致
@@ -2140,11 +2146,13 @@ export class OASTableBase extends OASElement {
    * `data` 单独经属性边界脏判定追踪（attributeChangedCallback → dataDirty，十万行场景
    * 属性值达 24.3M 码元级——进签名会让每次 update 都付出全量 getAttribute 读取 + 拼接 + 与常驻
    * 签名比较，实测单次交互 9.7ms@1× / 79.4ms@8×；签名内副本（≈48.6 MB）随之消除，属性值副本按设计常驻）。
+   * `portal` 只切换浮层挂载位（attributeChangedCallback 专通道重同步开态会话，见
+   * resyncFilterPanelHome），不改变任何渲染输入——进签名会让每次切档白付整表重建。
    */
   private renderSignature(): string {
     const parts: string[] = []
     for (const name of (this.constructor as typeof OASTableBase).observedAttributes) {
-      if (name === 'selected' || name === 'aria-label' || name === 'data') continue
+      if (name === 'selected' || name === 'aria-label' || name === 'data' || name === 'portal') continue
       // 布尔属性「缺席」与「空值」必须区分（setAttribute('x','') 是有效变更，不得与缺席同签名）
       const v = this.getAttribute(name)
       parts.push(v === null ? '\u0000' : `\u0001${v}`)
@@ -4462,7 +4470,7 @@ export class OASTableBase extends OASElement {
     // 先挂 DOM（fixed 定位不占布局）再定位：面板尺寸量取依赖真实渲染盒子；
     // portal 态先落位宿主（量取发生在宿主内，fixed 坐标语义不变）
     this.shadowRoot?.appendChild(panel)
-    this.filterSession = syncTableOverlayPortal(this, STYLE, 'table-filter', panel, this.filterSession)
+    this.filterSession = syncTableOverlayPortal(this, this.portalOn(), STYLE, 'table-filter', panel, this.filterSession)
     this.positionFilterPanel(panel, trigger)
     this.bindFilterPanelClose()
   }
@@ -4470,10 +4478,31 @@ export class OASTableBase extends OASElement {
   /** 关闭并清理过滤弹层（document 监听随面板生命周期摘除） */
   private closeFilterPanel(): void {
     this.unbindFilterPanelClose()
-    this.filterSession = syncTableOverlayPortal(this, STYLE, 'table-filter', null, this.filterSession)
+    this.filterSession = syncTableOverlayPortal(this, this.portalOn(), STYLE, 'table-filter', null, this.filterSession)
     this.filterPanel?.remove()
     this.filterPanel = null
     this.filterPanelKey = null
+  }
+
+  /** portal 切档重同步：已开过滤面板重归位（on → portal 宿主 / off → 组件 shadow，保持打开）
+      并按触发按钮重定位（fixed 坐标跨宿主不变，重定位兜底宿主切换后的度量漂移）；
+      触发列已不在场（thead 重建/列移除）则直接关闭回收 */
+  private resyncFilterPanelHome(): void {
+    if (!this.filterPanel) return
+    this.filterSession = syncTableOverlayPortal(
+      this,
+      this.portalOn(),
+      STYLE,
+      'table-filter',
+      this.filterPanel,
+      this.filterSession,
+    )
+    const th = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('th[data-key]') ?? [])].find(
+      (n) => n.getAttribute('data-key') === this.filterPanelKey,
+    )
+    const trigger = th?.querySelector<HTMLElement>('.filter-btn')
+    if (trigger) this.positionFilterPanel(this.filterPanel, trigger)
+    else this.closeFilterPanel()
   }
 
   /** 写入过滤值并重渲染（'' 表示清除该列过滤）；派发 oas-filter-change */
@@ -4530,6 +4559,12 @@ export class OASTableBase extends OASElement {
 
   // ==================== 单元格溢出提示（cell-tooltip：表格级单例浮层） ====================
 
+  /** 过滤面板/单元格浮层 portal 开关：缺省 on，`portal="off"`（大小写不敏感）回退原位。
+      读取点保留在类体内——API 扫描器据此提取 portal 属性类型/默认值，勿外置 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
   /** cell-tooltip 是否开启（默认开；cell-tooltip="false" 关闭） */
   private cellTooltipOn(): boolean {
     return this.getAttr('cell-tooltip', 'true') !== 'false'
@@ -4567,7 +4602,14 @@ export class OASTableBase extends OASElement {
     el.textContent = td.textContent ?? ''
     el.setAttribute('data-visible', 'true')
     // 浮层落位 portal 宿主后再定位（fixed 坐标在宿主内语义不变）
-    this.cellTooltipSession = syncTableOverlayPortal(this, STYLE, 'table-tooltip', el, this.cellTooltipSession)
+    this.cellTooltipSession = syncTableOverlayPortal(
+      this,
+      this.portalOn(),
+      STYLE,
+      'table-tooltip',
+      el,
+      this.cellTooltipSession,
+    )
     const rect = td.getBoundingClientRect()
     const pRect = el.getBoundingClientRect()
     const pos = computePosition(rect, pRect, 'bottom-start', getViewport(), 6, true, {
@@ -4580,12 +4622,26 @@ export class OASTableBase extends OASElement {
   /** 隐藏浮层（拆 portal 会话还原面板；单例节点保留复用） */
   private hideCellTooltip(): void {
     this.cellTooltipEl?.setAttribute('data-visible', 'false')
-    this.cellTooltipSession = syncTableOverlayPortal(this, STYLE, 'table-tooltip', null, this.cellTooltipSession)
+    this.cellTooltipSession = syncTableOverlayPortal(
+      this,
+      this.portalOn(),
+      STYLE,
+      'table-tooltip',
+      null,
+      this.cellTooltipSession,
+    )
   }
 
   /** 销毁浮层节点（断开连接清理用） */
   private destroyCellTooltip(): void {
-    this.cellTooltipSession = syncTableOverlayPortal(this, STYLE, 'table-tooltip', null, this.cellTooltipSession)
+    this.cellTooltipSession = syncTableOverlayPortal(
+      this,
+      this.portalOn(),
+      STYLE,
+      'table-tooltip',
+      null,
+      this.cellTooltipSession,
+    )
     this.cellTooltipEl?.remove()
     this.cellTooltipEl = null
   }
