@@ -2,7 +2,7 @@
 
 ## [未发布]
 
-- **feat(ui)：color-picker 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：颜色面板打开时先搬入 body 级宿主再切显隐与锚定定位，规避捕获祖先的 fixed 包含块改写；纯色与渐变模式（designer 的 2D 色域/hue/stop 轨道与增删 stop）在 portal 态照常拖动编辑；inline 与内嵌承载件恒原位，开态动态切主题即时跟随
+- **feat(ui)：color-picker 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：颜色面板打开时先搬入 body 级宿主再切显隐与锚定定位，规避捕获祖先的 fixed 包含块改写；纯色与渐变模式（designer 的 2D 色域/hue/stop 轨道与增删 stop）在 portal 态照常拖动编辑；inline 与内嵌承载件恒原位，开态动态切主题即时跟随；并修复 WebKit/Safari 点击按钮不移动焦点致 Esc 失效、渐变端点手柄凸出侧按下跳位与默认文本宽度下拖动落点偏移问题
 - **feat(ui)：tabs manager 右键菜单默认 portal（`portal="on"` 缺省，`off` 回退原位）**：标签右键/触屏长按批量关闭菜单打开时移入 body 级宿主（先搬移后视口夹取定位与首项聚焦），关闭还原原位常驻复用；开态动态切档即时生效，外点/触屏抬手免疫/方向键导航在 portal 态保持；more 下拉为 absolute 锚定天然免疫捕获祖先，无需接线
 - **feat(ui)：sidebar 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：移动端抽屉（遮罩 + 面板层容器，含 header/body/footer 插槽桥接与子元素通道按载体解析）与折叠态子菜单 flyout 打开时移入 body 级宿主，规避 transform/filter/contain 捕获祖先的 fixed 包含块改写；关闭/断开/SSR 拒挂完整还原模板结构；浮动角标钮属常驻控件不搬移；外点/滚动/Esc/方向键/Tab 陷阱扩宿主与深层焦点下钻，键盘打开 flyout 焦点入首项、Esc 回父项，`expand-on-hover` 在 flyout 驻留期间保持展开
 - **fix(ui)：overlay-portal 动态主题切换变量刷新**：新增共享主题监听（`documentElement`/`body` 主题属性观察 + `prefers-color-scheme` 兜底，首个会话挂载启动、末会话销毁断开），修复面板打开期间切换明暗主题时宿主转发变量停留旧主题的问题

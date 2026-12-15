@@ -614,7 +614,8 @@ export class OASColorPicker extends OASElement {
   private presetsSig = ''
   private color: RGBA = { ...DEFAULT_COLOR }
   private hasValue = false
-  /** open 状态机当前值（open 属性为准；首帧不派发 oas-open-change） */
+  /** open 状态机当前值（open 属性经 locked 折算为准；inline 下镜像同一折算值，常驻显隐
+      不经状态机；首帧不派发 oas-open-change） */
   private openSynced = false
   /** 本次 update 的 open 变化是否来自宿主直接写属性（宿主已知状态，不回派事件） */
   private openFromHost = false
@@ -659,21 +660,25 @@ export class OASColorPicker extends OASElement {
    * trigger/panel 目标通道，closeByKeyboard 幂等（已关再按不重复派发 oas-open-change）。
    */
   private handleDocEscape = (e: Event): void => {
-    if ((e as KeyboardEvent).key !== 'Escape') return
+    const ke = e as KeyboardEvent
+    // IME 组合中的 Esc 用于取消组合，不收起面板（对齐 overlay-stack 文档级 Esc 先例）
+    if (ke.isComposing || ke.key !== 'Escape') return
     if (this.isInline() || this.isLocked() || !this.hasAttr('open')) return
     this.closeByKeyboard()
   }
 
   /** 断开重连重绑（core onReconnect 钩子）：window resize/scroll 监听 cleanup 摘除后恢复
       （类字段引用，重挂不叠）；展开态下缩放/滚动面板跟随重定位不失效。
-      开态（非 inline/locked）同步重挂外点关闭与 document 级 Esc 兜底：断连 cleanup 摘除后
-      openSynced 保持 true，重连 update 的开合状态机走增量路径不再经过 syncPanelOpen，
-      不在此重挂则外点/Esc 关闭永久失效（两者按 handler 幂等，与 update 路径重复挂接无副作用） */
+      开态（locked 之外持有 open）同步重挂外点关闭与 document 级 Esc 兜底：断连 cleanup
+      摘除后 openSynced 镜像保持不变，重连 update 的开合状态机走无迁移路径不再经过
+      syncPanelOpen，不在此重挂则外点/Esc 关闭失效（两者按 handler 幂等，与 update 路径
+      重复挂接无副作用；inline 下挂接零副作用——两个 handler 均有 isInline 早退，切回非
+      inline 后即时生效） */
   protected override onReconnect(): void {
     // 基类每次断连执行并清空 cleanupFns：重连必须重新注册全局监听的摘除清理，
     // 否则第二次断开时 resize/scroll 与外点关闭监听永久滞留（闭包强引用组件泄漏）
     this.registerLifecycleCleanups()
-    if (!this.isInline() && !this.isLocked() && this.hasAttr('open')) {
+    if (!this.isLocked() && this.hasAttr('open')) {
       addOutsideDismiss(this.handleOutsideClick)
       document.addEventListener('keydown', this.handleDocEscape, true)
     }
@@ -1000,10 +1005,10 @@ export class OASColorPicker extends OASElement {
     this.openFromHost = false
     const locked = this.isLocked()
     const inline = this.isInline()
+    const open = !locked && this.hasAttr('open')
 
     // inline：面板常显、无 popup 语义；否则走 open 状态机（首帧不派发事件）
     if (!inline) {
-      const open = !locked && this.hasAttr('open')
       // 会话同步先行（幂等）：open 变化与 portal/inline 属性开态动态切换都在这里搬移/还原
       this.syncPortalSession(open)
       if (this.openSynced !== open) {
@@ -1011,10 +1016,27 @@ export class OASColorPicker extends OASElement {
         this.syncPanelOpen(open)
         // 宿主直接写属性吸收状态时不回派（宿主已知）；内部交互照常派发
         if (this.booted && this.isConnected && !openFromHost) this.emit('open-change', { open })
+      } else if (open) {
+        // 无迁移但展开：inline 期间宿主写 open 再切回非 inline 等路径不经 syncPanelOpen，
+        // 幂等补挂展开态监听（外点关闭 + document 级 Esc 兜底），防关闭通道整体失效；
+        // 显隐（inline 常显残留的 .open 仍有效）与定位由下方既有管线兜住
+        addOutsideDismiss(this.handleOutsideClick)
+        document.addEventListener('keydown', this.handleDocEscape, true)
+      } else {
+        // 无迁移且收起：inline 常显切回非 inline 的 .open/aria 残留在此幂等清除
+        // （inline 显隐走 :host([inline]) 规则，切回后残留 .open 会让面板卡在展开）；
+        // popup→inline→摘 open→切回路径滞留的展开态监听一并摘除，不留全局滞留
+        this.panel?.classList.remove('open')
+        this.triggerEl?.setAttribute('aria-expanded', 'false')
+        removeOutsideDismiss(this.handleOutsideClick)
+        document.removeEventListener('keydown', this.handleDocEscape, true)
       }
     } else {
       this.syncPortalSession(false)
-      this.openSynced = true
+      // 状态机镜像 open 属性实际值（readonly/locked 折算与非 inline 同口径）：inline 常驻
+      // 显隐不等于「popup 已同步开态」，强置 true 会让切回非 inline 时按错误基线走增量
+      // 路径（带 open 漏挂监听、无 open 多派一次幽灵 oas-open-change false）
+      this.openSynced = open
       this.panel?.classList.add('open')
       this.triggerEl?.setAttribute('aria-expanded', 'true')
     }

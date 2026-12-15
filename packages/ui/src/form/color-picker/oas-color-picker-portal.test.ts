@@ -325,6 +325,77 @@ describe('OASColorPicker portal', () => {
     expect(isOpen(el), '二次断连后 document 级 Esc 不再关闭已卸载组件（监听已随 cleanup 摘除）').toBe(true)
   })
 
+  // —— inline ↔ 非 inline 动态切换：inline 常驻显隐与 popup 开态状态机解耦 ——
+  // inline 分支状态机须镜像 open 属性实际值（强置 true 会把「面板常显」误记为「popup 已
+  // 开」），切回非 inline 时该路径无状态迁移、不经 syncPanelOpen：展开态监听（外点关闭 +
+  // document 级 Esc 兜底）须在 update 内幂等补挂，否则 Esc/外点关闭整体失效。
+  it('inline 期间宿主写 open 再移除 inline：面板照常展开且 Esc 可关（无迁移路径监听补挂）', () => {
+    const el = mount({ value: '#0b6cff', inline: '' })
+    el.setAttribute('open', '')
+    expect(panelEl(el)!.classList.contains('open'), 'inline 面板常显').toBe(true)
+
+    el.removeAttribute('inline')
+    expect(inPortal(el), '切回非 inline 后按 open 搬入 portal').toBe(true)
+    expect(panelEl(el)!.classList.contains('open'), '面板保持展开').toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen(el), '切回非 inline 后 document 级 Esc 收起面板（监听未挂时失效）').toBe(false)
+    expect(inShadow(el), '收起后还原原位').toBe(true)
+  })
+
+  it('无迁移切回非 inline 的展开态外点关闭同样生效', () => {
+    const el = mount({ value: '#0b6cff', inline: '' })
+    el.setAttribute('open', '')
+    el.removeAttribute('inline')
+    expect(inPortal(el), '前置：切回非 inline 已搬入 portal').toBe(true)
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '切回非 inline 后真外点关闭（监听未挂时失效）').toBe(false)
+    expect(portalHost(), '关闭后会话回收').toBeNull()
+  })
+
+  it('inline 无 open 直接移除 inline：面板收起且不派发幽灵 oas-open-change（.open 常显残留清除）', () => {
+    const el = mount({ value: '#0b6cff', inline: '' })
+    const changes: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail.open))
+
+    el.removeAttribute('inline')
+    expect(panelEl(el)!.classList.contains('open'), 'inline 常显残留 .open 清除').toBe(false)
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+    expect(changes, 'inline 常显不等于 popup 开态，切回不派发幽灵 open-change').toEqual([])
+
+    // 状态机未被污染：后续 trigger 打开照常（迁移路径派发一次 true）
+    trigger(el).click()
+    expect(isOpen(el), '后续 trigger 打开正常').toBe(true)
+    expect(changes).toEqual([true])
+  })
+
+  it('inline open 断连重连后移除 inline：面板展开且外点可关（重连幂等重挂不叠）', () => {
+    const el = mount({ value: '#0b6cff', inline: '', open: '' })
+    el.remove()
+    document.body.appendChild(el)
+    expect(panelEl(el)!.classList.contains('open'), '重连后 inline 面板常显').toBe(true)
+
+    el.removeAttribute('inline')
+    expect(inPortal(el), '切回非 inline 后按 open 搬入 portal').toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '切回非 inline 后外点关闭（重连/切换路径监听须恢复）').toBe(false)
+  })
+
+  // —— IME 组合态守卫：输入法组合中的 Esc 用于取消组合，不收起面板（对齐 overlay-stack
+  // 文档级 Esc 先例）；组合结束后的 Esc 照常走关闭通道 ——
+  it('isComposing 的 document 级 Esc 不收起面板，组合结束后 Esc 照常收起', () => {
+    const el = mount({ value: '#0b6cff' })
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }))
+    expect(isOpen(el), '组合态 Esc 不收起面板').toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen(el), '非组合态 Esc 照常收起').toBe(false)
+  })
+
   it('portal 态 hex 聚焦守卫：聚焦输入非法中间态时外部 update 不回写覆盖', () => {
     const el = mount({ value: '#0b6cff' })
     trigger(el).click()
