@@ -6089,9 +6089,6 @@ test('table auto-height：测量回填行撑高 + 滚动几何收敛 + console �
   await page.evaluate(() => {
     const el = document.createElement('oas-table')
     el.id = 'table-autoheight-e2e'
-    // 创建时显式 portal="off"：属性写入会触发 update 重渲染，打断 auto-height 测量窗口
-    // （前缀和持续不收敛 2254<2400——重渲染鲁棒性缺陷已记录，专项处理）
-    el.setAttribute('portal', 'off')
     el.style.width = '420px'
     el.setAttribute('height', '240')
     el.setAttribute('row-height', '40')
@@ -6147,14 +6144,28 @@ test('table auto-height：测量回填行撑高 + 滚动几何收敛 + console �
       { timeout: 15_000 },
     )
     .toBe(true)
-  // 滚动总高收敛：> 60×40=2400（长行贡献真高）——滚动条长度反映前缀和。
-  // 前缀和落定是异步的（行高测量回填后下一拍才汇总），行高轮询放行时读一次会拿到旧总高——
-  // 改为同一语义的条件轮询（与上方行高双条件轮询同口径）
-  await expect
-    .poll(async () => t.evaluate((el) => el.shadowRoot!.querySelector('.table-scroll')!.scrollHeight), {
-      timeout: 15_000,
+  // 滚动总高收敛：容器 scrollHeight 与「前缀和 total + 表头实测高」精确一致（不脱节），
+  // 且 < 60×40=2400——59 行短行真高 22px 经收缩探测放行后低于预估 40px（旧事件驱动死锁时
+  // 短行不收缩才凑出 >2400 的假象；窗口外未测行仍按 40px 预估，滚入窗口后逐步收敛到真值）
+  const readGeom = () =>
+    t.evaluate((el) => {
+      const e = el as unknown as HTMLElement & { autoHeightCap: { total(): number } }
+      const wrap = e.shadowRoot!.querySelector('.table-scroll')!
+      const headerH = e.shadowRoot!.querySelector('thead')!.getBoundingClientRect().height
+      return { sh: wrap.scrollHeight, want: Math.round(e.autoHeightCap.total() + headerH) }
     })
-    .toBeGreaterThan(2400)
+  await expect
+    .poll(
+      async () => {
+        const g = await readGeom()
+        return Math.abs(g.sh - g.want) <= 2 && g.sh > 0 && g.sh < 2400
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+  const geom = await readGeom()
+  expect(Math.abs(geom.sh - geom.want), '滚动总高与前缀和+表头一致').toBeLessThanOrEqual(2)
+  expect(geom.sh, '短行收缩后总高低于全量预估 2400').toBeLessThan(2400)
   // 滚动到中部再回顶：data-row-index 连续、不错位
   await t.evaluate((el) => {
     const wrap = el.shadowRoot!.querySelector('.table-scroll')!

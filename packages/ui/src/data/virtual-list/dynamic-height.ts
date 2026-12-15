@@ -45,6 +45,11 @@ export class HeightCache {
     return this.heights.get(i) ?? this.estimated
   }
 
+  /** 第 i 行是否已有实测高（heightAt 的预估兜底判别：探针轮询只放行未测行用） */
+  measured(i: number): boolean {
+    return this.heights.has(i)
+  }
+
   /** 记录第 i 行实测高度；与现值差异 <0.5px 视为未变（返回 false） */
   measure(i: number, h: number): boolean {
     if (!Number.isFinite(i) || i < 0 || i >= this.count || !Number.isFinite(h) || h <= 0) {
