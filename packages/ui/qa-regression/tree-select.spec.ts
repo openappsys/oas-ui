@@ -204,7 +204,7 @@ test('tree-select virtual：键盘导航高亮滚动进视口且播报跟随（a
     }
   })
   expect(live.activedescendant, '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF').toBeNull()
-  expect(live.liveText, '高亮播报非空（live region 有内容）').toBeTruthy()
+  // 播报内容断言（含期望 label）已蕴含非空语义
   expect(live.liveText, '播报含第 31 项 label（现算期望）').toContain(expected.label)
   // 高亮项滚动进视口（viewport scrollTop > 0）
   const scrolled = await page.evaluate(() => {

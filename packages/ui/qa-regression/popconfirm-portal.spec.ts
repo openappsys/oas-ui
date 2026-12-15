@@ -35,7 +35,8 @@ test('popconfirm 默认 portal：气泡落位宿主、属性内容渲染、确�
   expect(r.bubbleW).toBeGreaterThan(100)
   expect(r.bubbleH).toBeGreaterThan(50)
   // 属性内容（title/description 文案）在 portal 气泡内渲染（黑洞回归）
-  expect(r.text?.length ?? 0).toBeGreaterThan(0)
+  expect(r.text, 'title 文案渲染进 portal 气泡').toContain('确定删除这条数据吗？')
+  expect(r.text, 'description 文案渲染进 portal 气泡').toContain('删除后将无法恢复。')
   expect(r.detached).toBe(true)
 
   // 确认按钮点击 → 关闭 + 宿主回收 + 面板还原

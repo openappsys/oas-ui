@@ -82,7 +82,13 @@ test('filter dropdown 形态不 portal：面板锚定工具栏（原位）', asy
     const el = document.querySelector('#ft-dd')!
     ;(el.shadowRoot?.querySelector('[part="trigger"]') as HTMLElement | null)?.click()
   })
-  await page.waitForTimeout(400)
+  // 面板展开有 DOM 信号（hidden 翻转）：轮询等待展开完成，替代固定 sleep
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#ft-dd')?.shadowRoot?.querySelector('[part="panel"]')?.hasAttribute('hidden') === false,
+    null,
+    { timeout: 5000 },
+  )
   const r = await page.evaluate(() => ({
     noPortalHosts: document.querySelectorAll('.oas-portal-filter-mask, .oas-portal-filter-panel').length === 0,
     panelInPlace: document.querySelector('#ft-dd')?.shadowRoot?.querySelector('[part="panel"]') != null,

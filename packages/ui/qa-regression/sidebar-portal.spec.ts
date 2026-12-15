@@ -739,9 +739,9 @@ test('expand-on-hover × flyout portal：指针移入面板驻留后侧栏保持
     return { x: r.left + 20, y: r.top + 20 }
   })
   await page.mouse.move(into.x, into.y, { steps: 5 })
-  // audit-exception: 被测语义是「驻留超过 CLOSE_DELAY(300ms) + 收回过渡(180ms) 后仍展开」，
-  // 时间流逝即被测行为，无 DOM 信号可等
-  await page.waitForTimeout(650)
+  // 负向计时断言：被测语义是「驻留超过 CLOSE_DELAY(300ms) + 收回过渡(180ms) 后仍展开」，
+  // 时间流逝即被测行为，无 DOM 信号可等——时间窗在 evaluate 内表达
+  await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 650)))
   const final = await page.evaluate(() => {
     const el = document.querySelector('oas-sidebar#qa-hover-flyout')!
     const host = document.querySelector('.oas-portal-sidebar-flyout')
@@ -957,9 +957,9 @@ test('portal 折叠 flyout：pointerleave 关闭计时 × 键盘焦点驻留—�
   await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-focus'), '键盘 ↓ 入焦面板首项').toBe('ord')
   // 指针移离（block pointerleave → 启动 300ms 关闭计时）
   await page.mouse.move(900, 800)
-  // audit-exception: 被测语义是「驻留超过 CLOSE_DELAY(300ms) 后面板仍在、焦点不丢」，
-  // 时间流逝即被测行为，无 DOM 信号可等
-  await page.waitForTimeout(500)
+  // 负向计时断言：被测语义是「驻留超过 CLOSE_DELAY(300ms) 后面板仍在、焦点不丢」，
+  // 时间流逝即被测行为，无 DOM 信号可等——时间窗在 evaluate 内表达
+  await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 500)))
   const r = await page.evaluate(() => {
     const host = document.querySelector('.oas-portal-sidebar-flyout')
     const flyout = host?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"]')
@@ -1132,8 +1132,9 @@ test('折叠 flyout 关闭计时归属分流：掠过未开项再移出后，已
   const b = await btnBox('sys')
   await page.mouse.move(b.x, b.y)
   await page.mouse.move(900, 800)
-  // audit-exception: 被测语义是「B 的关闭计时到点后 A 不受牵连」，时间流逝即被测行为
-  await page.waitForTimeout(500)
+  // 负向计时断言：被测语义是「B 的关闭计时到点后 A 不受牵连」，时间流逝即被测行为，
+  // 无 DOM 信号可等——时间窗在 evaluate 内表达
+  await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 500)))
   const mid = await page.evaluate(() => {
     const host = document.querySelector('.oas-portal-sidebar-flyout')
     const flyout = host?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"]')
@@ -1439,8 +1440,9 @@ test('折叠 flyout portal：指针移入面板再移出空白 → 关闭计时�
     return { x: r.left + 20, y: r.top + 20 }
   })
   await page.mouse.move(into.x, into.y, { steps: 5 })
-  // audit-exception: 被测语义是「面板内驻留超过 CLOSE_DELAY(300ms) 后仍打开」，时间流逝即被测行为
-  await page.waitForTimeout(400)
+  // 负向计时断言：被测语义是「面板内驻留超过 CLOSE_DELAY(300ms) 后仍打开」，时间流逝即
+  // 被测行为，无 DOM 信号可等——时间窗在 evaluate 内表达
+  await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 400)))
   const dwell = await page.evaluate(() => ({
     hosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
     open: document.querySelector('oas-sidebar#qa-flyout-blank-leave')?.hasAttribute('data-flyout-open') ?? null,
@@ -1449,10 +1451,25 @@ test('折叠 flyout portal：指针移入面板再移出空白 → 关闭计时�
   expect(dwell.hosts, '面板内驻留不被关闭（pointerenter 清计时）').toBe(1)
   expect(dwell.open, '驻留期间开态标记维持').toBe(true)
   expect(dwell.width, '驻留期间侧栏保持展开宽 220').toBe(220)
-  // 移出面板到空白（不回到任何块/面板/其它项）：flyout pointerleave 启动 300ms 关闭计时
+  // 移出面板到空白（不回到任何块/面板/其它项）：flyout pointerleave 启动 300ms 关闭计时，
+  // 到点关闭有 DOM 终态信号——轮询等待关闭完成（宿主回收 + 开态清除 + 收回折叠 + 面板还原收起）
   await page.mouse.move(900, 800)
-  // audit-exception: 被测语义是「移出空白超 CLOSE_DELAY(300ms) + 收回过渡(180ms) 后关闭」，时间流逝即被测行为
-  await page.waitForTimeout(650)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const sb = document.querySelector<HTMLElement>('oas-sidebar#qa-flyout-blank-leave')
+          const flyout = sb?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"][data-parent="biz"]') ?? null
+          return {
+            hosts: document.querySelectorAll('.oas-portal-sidebar-flyout').length,
+            open: sb?.hasAttribute('data-flyout-open') ?? false,
+            width: Math.round(sb?.getBoundingClientRect().width ?? 0),
+            restoredHidden: flyout?.hidden ?? null,
+          }
+        }),
+      '移出空白超 CLOSE_DELAY(300ms) + 收回过渡(180ms) 后到点关闭',
+    )
+    .toEqual({ hosts: 0, open: false, width: 64, restoredHidden: true })
   // M-2：回归复发时旧写法 sb.shadowRoot!.querySelector(...)! 直接抛 TypeError 掩盖断言
   // 差异——防空引用 + 有意义的断言（宿主回收/开态清除/收回折叠宽）前置
   const after = await page.evaluate(() => {

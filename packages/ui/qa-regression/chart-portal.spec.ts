@@ -19,7 +19,14 @@ test('chart tooltip 默认 portal：hover 落位宿主、移出回收还原', as
   // 先滚到位：组件「滚动即收浮层」，hover 引发的滚动会在挂载后立刻隐藏（时序竞态）
   const bar = page.locator('#chart-portal svg [data-chart-datum]').first()
   await bar.scrollIntoViewIfNeeded()
-  await page.waitForTimeout(150)
+  // 等两帧让 scrollIntoView 的滚动副作用落地（组件「滚动即收浮层」，迟到的 scroll 事件会把
+  // hover 刚显示的浮层立即隐藏——时序竞态），替代固定 waitForTimeout
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
   await bar.hover()
   await page.waitForFunction(() => document.querySelectorAll('.oas-portal-chart').length > 0, null, { timeout: 5000 })
   const shown = await page.evaluate(() => {
@@ -37,7 +44,8 @@ test('chart tooltip 默认 portal：hover 落位宿主、移出回收还原', as
   })
   expect(shown.error).toBeUndefined()
   expect(shown.visible).toBe(true)
-  expect(shown.text?.length ?? 0).toBeGreaterThan(0)
+  // 默认浮层文案 = `系列名 · 分类: 值`（首个数据图元 = 销售额/一季度/120）
+  expect(shown.text).toBe('销售额 · 一季度: 120')
   // 浮层已离开组件 shadow（宿主 shadow 内渲染）
   expect(shown.detached).toBe(true)
 

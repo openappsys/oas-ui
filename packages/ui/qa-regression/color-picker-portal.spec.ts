@@ -110,7 +110,9 @@ test('portal：transform 捕获祖先下锚定精确（±2px）+ 真实指针拖
   const st = await panelState(page, HOST)
   expect(st.portaled, '面板已 portal 到宿主').toBe(true)
   expect(st.display, 'portal 态面板可见').toBe('block')
-  expect(st.placement, 'data-placement 落位标记在位').toBeTruthy()
+  // 触发器滚到视口中央后面板高于下半区可用空间 → 自动翻转为 top（panelState 按
+  // data-placement 动态求期望位，dx/dy 断言与该值同源）
+  expect(st.placement, 'data-placement 落位标记在位').toBe('top')
   expect(st.dx, '水平锚定偏差 ≤2px（捕获祖先下 center 对齐不漂移）').toBeLessThanOrEqual(PRECISION)
   expect(st.dy, '垂直锚定偏差 ≤2px（gap=4）').toBeLessThanOrEqual(PRECISION)
 
@@ -281,9 +283,9 @@ test('portal 默认 on：渐变 stop 真实指针拖动写回 value + 拖动全�
   await page.mouse.up()
   const after = await valueOf(page, HOST_GRAD)
   const m = (after ?? '').match(/linear-gradient\(90deg, #0b6cff ([\d.]+)%/)
-  expect(m, '拖动后 stop 位置写回 value').toBeTruthy()
-  const pct = Number(m![1])
-  expect(pct, '默认 show-text 下拖动落点 ≈ 60%（面板冻结 + 抓取偏移扣除）').toBeGreaterThanOrEqual(58.5)
+  // 未匹配到渐变写回时 pct = NaN，下方区间断言即失败（蕴含匹配存在性，且更精确）
+  const pct = Number(m?.[1])
+  expect(pct, '拖动后 stop 位置写回 value 且 ≈ 60%（面板冻结 + 抓取偏移扣除）').toBeGreaterThanOrEqual(58.5)
   expect(pct).toBeLessThanOrEqual(61.5)
 
   // 手柄 aria 同步 + 拖动全程面板锚定不漂移（fixed 坐标系稳定）
@@ -367,9 +369,9 @@ test('portal 默认 on：0%/100% 手柄凸出轨道外侧 4px 按下不跳位（
   await page.mouse.up()
   const afterDrag = await valueOf(page, HOST_GRAD)
   const m = (afterDrag ?? '').match(/linear-gradient\(90deg, #0b6cff ([\d.]+)%/)
-  expect(m, '拖动后 stop 位置写回 value').toBeTruthy()
   const offsetPct = (4 / geo.trackWidth) * 100
-  const pct = Number(m![1])
+  // 未匹配到渐变写回时 pct = NaN，下方区间断言即失败（蕴含匹配存在性，且更精确）
+  const pct = Number(m?.[1])
   expect(pct, `继续拖动 1:1 跟手（60% + 4px 抓取偏移 ≈ ${(60 + offsetPct).toFixed(1)}%）`).toBeGreaterThanOrEqual(
     60 + offsetPct - 1.5,
   )

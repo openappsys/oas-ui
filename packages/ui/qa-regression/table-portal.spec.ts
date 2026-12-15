@@ -109,7 +109,8 @@ test('table 单元格浮层默认 portal：溢出 hover 落位宿主、移出回
   })
   expect(shown.error).toBeUndefined()
   expect(shown.visible).toBe(true)
-  expect(shown.text?.length ?? 0).toBeGreaterThan(0)
+  // 浮层全文 = 单元格溢出文本（截前 20 字符仍含完整前缀）
+  expect(shown.text).toContain('很长很长的文本内容')
   expect(shown.detached).toBe(true)
 
   // 鼠标移出 → 隐藏 + 宿主回收 + 节点还原

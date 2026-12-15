@@ -57,7 +57,9 @@ test('date-picker 受控：面板内点击日期不误判外点（外点判定�
     const target = (heading?.firstElementChild as HTMLElement) ?? (heading as HTMLElement)
     target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
   })
-  await page.waitForTimeout(300)
+  // 负向计时断言：面板内交互若被误判外点会在此窗口内派发 open-change(false)——
+  // 时间流逝即被测语义，无 DOM 信号可等，时间窗在 evaluate 内表达
+  await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 300)))
   const r = await page.evaluate(() => ({
     changes: (window as unknown as { __dpChanges: string[] }).__dpChanges,
     stillOpen: !!document.querySelector('.oas-portal-date-picker'),
@@ -76,11 +78,14 @@ test('filter drawer：面板内连选保持展开（外点扩宿主回归）', a
     el.setAttribute('panel', 'drawer')
     el.setAttribute(
       'groups',
+      // groups 契约 = [{ key, label, multiple?, options: [{ value, label }] }]：
+      // 缺 key/options 的条目会被 parseGroups 跳过（面板无选项、点选成空操作）
       JSON.stringify([
         {
+          key: 'color',
           label: '颜色',
           multiple: true,
-          values: [
+          options: [
             { label: '红', value: 'red' },
             { label: '蓝', value: 'blue' },
           ],
@@ -108,7 +113,24 @@ test('filter drawer：面板内连选保持展开（外点扩宿主回归）', a
       const opt = ph?.shadowRoot?.querySelectorAll('[role="checkbox"], [part="option"]')[idx] as HTMLElement | null
       opt?.click()
     }, i)
-    await page.waitForTimeout(150)
+    // 点选生效有 DOM 信号（aria-checked 翻转）：轮询到选中落地再验抽屉未关，替代固定 sleep
+    await expect
+      .poll(
+        () =>
+          page.evaluate((idx) => {
+            const el = document.querySelector('#ft-drawer-portal')!
+            const ph = [...document.querySelectorAll('.oas-portal-filter-panel')].find(
+              (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+            )
+            return (
+              ph?.shadowRoot
+                ?.querySelectorAll('[role="checkbox"], [part="option"]')
+                [idx]?.getAttribute('aria-checked') ?? null
+            )
+          }, i),
+        '第 ' + (i + 1) + ' 次点选生效',
+      )
+      .toBe('true')
     const stillOpen = await page.evaluate(() => document.querySelectorAll('.oas-portal-filter-panel').length > 0)
     expect(stillOpen, '第 ' + (i + 1) + ' 次点选后抽屉应保持展开').toBe(true)
   }
@@ -154,14 +176,14 @@ test('bottom-sheet 内嵌 select：层级协调后下拉可见可点（层级协
   })
   // select 宿主 z 高于 sheet 宿主（层级协调回归：曾 1000 < 1040 被遮罩压住）
   expect(r.selZ).toBeGreaterThan(r.sheetZ)
-  // 真实点击选项 → 值生效（可点性回归）
+  // 真实点击选项 → 值生效（可点性回归）：值写回有 DOM 信号，轮询等待（首选项 = 选项甲/jia）
   await page.evaluate(() => {
     const ph = document.querySelector('.oas-portal-select')!
     ;(ph.shadowRoot?.querySelector('[role="option"], .option') as HTMLElement | null)?.click()
   })
-  await page.waitForTimeout(300)
-  const val = await page.evaluate(() => document.querySelector('#sel-nested')!.getAttribute('value'))
-  expect(val).not.toBeNull()
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('#sel-nested')!.getAttribute('value')), '点选后值写回宿主')
+    .toBe('jia')
 })
 
 test('open 态移除元素：无孤儿 portal 宿主（断连回收回归）', async ({ page }) => {
@@ -217,10 +239,13 @@ test('modal 内嵌 select：层级账本纳入非 portal 浮层（responsive 指
     // 点击选项 → 值生效（可点性）
     const opt = selHost.shadowRoot?.querySelector('[role="option"], .option') as HTMLElement | null
     opt?.click()
-    return { selZ, maskZ, value: document.querySelector('#sel-in-modal')!.getAttribute('value') }
+    return { selZ, maskZ }
   })
   expect(r.selZ).toBeGreaterThan(r.maskZ ?? 0)
-  expect(r.value).not.toBeNull()
+  // 真实点击选项 → 值写回宿主（可点性回归）：值写回有 DOM 信号，轮询等待（首选项 = 选项甲/jia）
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('#sel-in-modal')!.getAttribute('value')), '点选后值写回宿主')
+    .toBe('jia')
 })
 test('context-menu open 态移除元素：无孤儿菜单宿主（断连回收回归）', async ({ page }) => {
   await page.goto('/components/context-menu.html', { waitUntil: 'domcontentloaded' })
@@ -278,7 +303,9 @@ test('table 过滤面板：点面板内非选项区（标题）保持展开（co
     )
     ;(ph?.shadowRoot?.querySelector('.filter-title') as HTMLElement | null)?.click()
   })
-  await page.waitForTimeout(300)
+  // 负向计时断言：点非选项区若被误判外点会在此窗口内关闭面板——时间流逝即被测语义，
+  // 无 DOM 信号可等，时间窗在 evaluate 内表达
+  await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 300)))
   const stillOpen = await page.evaluate(() => document.querySelectorAll('.oas-portal-table-filter').length > 0)
   expect(stillOpen, '点面板标题区不得关闭').toBe(true)
 })

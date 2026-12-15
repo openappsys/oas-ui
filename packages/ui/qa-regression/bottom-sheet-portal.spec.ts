@@ -48,8 +48,8 @@ test('bottom-sheet 默认 portal：打开落位宿主、贴底全宽、遮罩全
   expect(r.backdropW).toBe(await page.evaluate(() => window.innerWidth))
   expect(r.backdropH).toBe(await page.evaluate(() => window.innerHeight))
   expect(r.backdropBg).not.toBe('rgba(0, 0, 0, 0)')
-  // 插槽内容投影进 portal 宿主 light DOM（黑洞回归）
-  expect(r.slotButtons).toBeGreaterThan(0)
+  // 插槽内容投影进 portal 宿主 light DOM（黑洞回归）：demo bs-basic 槽内 = 收藏/分享/完成 3 枚按钮
+  expect(r.slotButtons).toBe(3)
   // 面板已离开组件 shadow（搬运单元整体迁移）
   const detached = await page.evaluate(() => {
     const open = [...document.querySelectorAll('oas-bottom-sheet')].find(
