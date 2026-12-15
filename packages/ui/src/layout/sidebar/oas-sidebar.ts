@@ -2292,8 +2292,11 @@ export class OASSidebar extends OASElement {
    * renderLabel 等自定义通道传入带 open shadow 的节点时，deepActiveElement 下钻拿到的是
    * shadow 内元素——Node.contains 不跨边界，须 composed 上溯才能判出「焦点仍在面板内」。
    *
-   * boundary 命中检查先于文档级根早退（与原生 contains 的自反/包含语义一致：boundary 为
-   * body 等文档级根时，自反与后代照常判 true）；未命中且抵达文档级根（ownerDocument /
+   * boundary 命中检查先于文档级根早退；早退语义覆盖 boundary 为普通元素或 body（唯一调用方
+   * deepFocusInFlyout 传 flyout/portal 宿主 div，均为普通元素）：boundary 为 body 时自反与
+   * 后代照常判 true，与原生 contains 一致。不对 document / documentElement 边界声称与原生
+   * contains 完全等价：boundary 为二者且目标在 body 内时，上溯会在 body 处提前终止（判
+   * false），而原生 contains 对同一目标判 true。未命中且抵达文档级根（ownerDocument /
    * body / documentElement）即终止（后代判定不可能再成立，文档级根是焦点空窗的暂态落点
    * 或 body.focus() 这类明确落点）；boundary 为空恒 false。
    */

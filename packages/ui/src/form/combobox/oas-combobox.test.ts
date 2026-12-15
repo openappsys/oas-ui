@@ -209,6 +209,37 @@ describe('OASCombobox', () => {
     expect(input(el).value).toBe('香蕉')
   })
 
+  it('开态 Esc 消费（preventDefault + stopPropagation）：嵌 modal/popover 时一次 Esc 只关面板；关闭态零消费（不阻断外层浮层）', () => {
+    const el = mount({ value: 'banana' })
+    open(el)
+    expect(el.hasAttribute('open'), '前置：面板已展开').toBe(true)
+    // happy-dom 下 shadow 内 keydown 不冒泡出 shadow 边界（冒泡断言测不到），
+    // 拦截断言用事件对象 spy（stopPropagation 是 modal document 层收不到 Esc 的机制本体）
+    const openEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    const stopSpy = vi.spyOn(openEsc, 'stopPropagation')
+    input(el).dispatchEvent(openEsc)
+    expect(openEsc.defaultPrevented, '开态 Esc preventDefault（配合 overlay-stack 尊重 defaultPrevented）').toBe(true)
+    expect(stopSpy, '开态 Esc stopPropagation（modal 的 Esc 层收不到 → 只关面板不双关）').toHaveBeenCalled()
+    expect(el.hasAttribute('open'), '面板已收起').toBe(false)
+    expect(input(el).value, '草稿回退语义保留').toBe('香蕉')
+
+    // 关闭态：零消费（不 preventDefault、不 stopPropagation、不 revert）——Esc 正常冒泡，
+    // 外层 modal/drawer 的 Esc 层照常收到（overlay-stack 早退尊重 defaultPrevented：
+    // 关闭态 preventDefault 会把「外层 modal 关不掉」拦成真缺陷）。草稿回退仍由 blur
+    // 链路兜底（handleBlur → revert，PRD 契约「失焦未选中时回退」）。
+    // 草稿用直接写 value 构造（不派发 input 事件）：「输入视为展开交互」会把面板重新
+    // 展开，Esc 就走了开态分支；关闭态有草稿的真实形态是「展开打字 → 外点收起」后
+    // 程序化残留或宿主写值，此处模拟同一 DOM 形态。
+    input(el).value = '乱输'
+    const closedEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    const closedStopSpy = vi.spyOn(closedEsc, 'stopPropagation')
+    input(el).dispatchEvent(closedEsc)
+    expect(closedEsc.defaultPrevented, '关闭态 Esc 零消费（不阻断外层浮层关闭）').toBe(false)
+    expect(closedStopSpy, '关闭态 Esc 不拦截冒泡').not.toHaveBeenCalled()
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(input(el).value, '关闭态 Esc 不 revert（草稿保留，交由 blur 链路兜底）').toBe('乱输')
+  })
+
   it('键盘：打开态 Tab 先收面板且不拦截 Tab（原生顺序导航接管，焦点不掉 body 回归）', () => {
     const el = mount({ value: 'apple' })
     open(el)
@@ -656,14 +687,16 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     expect(panelRootOf(el2).querySelectorAll('[role="option"]').length).toBe(100)
   })
 
-  it('virtual：键盘导航窗口跟随，aria-activedescendant 保持指向', async () => {
+  it('virtual（portal=off 原位）：键盘导航窗口跟随；行恒在 vlist 内层 shadow，activedescendant 不写（跨 shadow 悬空 IDREF）', async () => {
     const el = mount({ virtual: '', options: manyOptions(100) })
     open(el)
     const i = input(el)
     for (let k = 0; k < 25; k++) {
       i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     }
-    expect(i.getAttribute('aria-activedescendant')).toBe('combobox-option-25')
+    // 虚拟承载态行渲染在嵌套 vlist 的内层 shadow，与 portal 无关——输入框写跨 shadow
+    // aria-activedescendant 不被 AT 解析（悬空 IDREF），一律不写（播报走 live region）
+    expect(i.getAttribute('aria-activedescendant'), '虚拟承载不写跨 vlist 内层 shadow 的悬空 IDREF').toBeNull()
     const vp = vlistOf(el).shadowRoot!.querySelector<HTMLElement>('.viewport')!
     expect(vp.scrollTop).toBe(696)
     // happy-dom 不自动触发 scroll：手动派发后窗口重算，高亮项在窗口内
@@ -671,6 +704,25 @@ describe('OASCombobox 虚拟滚动（virtual）', () => {
     await flushRaf()
     const activeRow = virtualRows(el).find((r) => r.classList.contains('active'))
     expect(activeRow?.getAttribute('data-index')).toBe('25')
+    // 高亮行在窗口内后，方向键 Enter 正常写回 value（虚拟模式键盘流不回归）
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(el.getAttribute('value')).toBe('v25')
+    expect(input(el).value).toBe('选项 25')
+  })
+
+  it('virtual + portal=on：同样不写悬空 IDREF，展开与键盘导航均经 live region 播报（常驻组件自身 shadow）', () => {
+    const el = mount({ portal: 'on', virtual: '', options: manyOptions(100) })
+    open(el)
+    const i = input(el)
+    expect(i.getAttribute('aria-expanded'), '面板已展开（防空展开假绿）').toBe('true')
+    expect((el as unknown as { portalSession?: unknown }).portalSession, 'portal 会话已建立').toBeInstanceOf(Object)
+    const live = el.shadowRoot!.querySelector<HTMLElement>('.a11y-live')!
+    expect(live, 'live region 常驻组件自身 shadow（不随面板搬移，与输入框同树 AT 必达）').toBeInstanceOf(HTMLElement)
+    expect(i.getAttribute('aria-activedescendant'), 'portal 态不写跨树悬空 IDREF').toBeNull()
+    expect(live.textContent, '展开即播报当前高亮项').toBe('选项 0，1 之 100')
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(i.getAttribute('aria-activedescendant'), '键盘导航同样不写').toBeNull()
+    expect(live.textContent, '方向键移动播报跟随').toBe('选项 1，2 之 100')
   })
 
   it('virtual：点击窗口内行选中并写回 value + oas-change', () => {

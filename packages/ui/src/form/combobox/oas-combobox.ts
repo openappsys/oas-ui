@@ -1054,9 +1054,17 @@ export class OASCombobox extends OASFormElement {
       e.preventDefault()
       this.selectActive()
     } else if (e.key === 'Escape') {
-      e.preventDefault()
-      this.revert()
-      this.closePanel()
+      // 仅开态消费（preventDefault + stopPropagation + revert + closePanel）：嵌在 modal/
+      // popover 内时一次 Esc 只关面板。关闭态零消费——preventDefault 会被 overlay-stack 的
+      // defaultPrevented 早退拦成「外层 modal 关不掉」（modal 内关闭态 combobox 按 Esc 实抓
+      // 路径），草稿回退仍由 blur 链路兜底（handleBlur → revert，PRD 契约「失焦未选中时
+      // 回退为当前选中项 label」，Esc 关闭契约仅指开态）。IME 组合态沿用上方整段守卫。
+      if (this.hasAttr('open')) {
+        e.preventDefault()
+        e.stopPropagation()
+        this.revert()
+        this.closePanel()
+      }
     } else if (e.key === 'Tab') {
       // 打开态 Tab：先同步收起面板再放行（不 preventDefault）——浏览器在默认行为里
       // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
@@ -1089,7 +1097,9 @@ export class OASCombobox extends OASFormElement {
   }
 
   private announceActiveInVirtual(): boolean {
-    if (!this.virtualListActive()) return false
+    // portal 态面板与输入框异树——activedescendant IDREF 跨 shadow 断链，任何形态都改走
+    // live region 播报（原位态维持旧行为：仅虚拟模式需要）——对齐 auto-complete 同名门槛
+    if (!this.virtualListActive() && !this.portalSession) return false
     const list = this.visibleOptions()
     const option = list[this.activeIndex]
     if (!option) return false
@@ -1511,8 +1521,16 @@ export class OASCombobox extends OASFormElement {
     if (!i) return
     const n = this.visibleOptions().length
     // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT 解析
-    // （悬空引用，axe aria-valid-attr-value 实抓）——活动项播报走 live region（对齐 auto-complete）
-    if (this.hasAttr('open') && !this.portalSession && n > 0 && this.activeIndex >= 0 && this.activeIndex < n) {
+    // （悬空引用，axe aria-valid-attr-value 实抓）；虚拟承载态同理：行渲染在嵌套 vlist 的
+    // 内层 shadow，与 portal 无关——两种形态活动项播报都走 live region（对齐 auto-complete）
+    if (
+      this.hasAttr('open') &&
+      !this.portalSession &&
+      !this.virtualListActive() &&
+      n > 0 &&
+      this.activeIndex >= 0 &&
+      this.activeIndex < n
+    ) {
       i.setAttribute('aria-activedescendant', `combobox-option-${this.activeIndex}`)
     } else {
       i.removeAttribute('aria-activedescendant')

@@ -694,7 +694,14 @@ export class OASAutoComplete extends OASFormElement {
       const option = list[this.activeIndex]
       if (option && !option.disabled) this.choose(option)
     } else if (e.key === 'Escape') {
-      if (this.openState) this.renderDropdown(false)
+      // 开态消费（preventDefault + stopPropagation）：嵌在 modal/popover 内时一次 Esc 只关
+      // 下拉（modal 的 document 层 Esc 收不到该事件，配合 overlay-stack 尊重 defaultPrevented）；
+      // 关闭态不消费（Esc 继续冒泡交给外层浮层）。IME 组合态沿用上方既有守卫。
+      if (this.openState) {
+        e.preventDefault()
+        e.stopPropagation()
+        this.renderDropdown(false)
+      }
     } else if (e.key === 'Tab') {
       // 打开态 Tab：先同步收起面板再放行（不 preventDefault）——浏览器在默认行为里
       // 计算 Tab 目标时面板区已不可见，原生顺序导航落到面板外下一可聚焦元素
@@ -1080,9 +1087,10 @@ export class OASAutoComplete extends OASFormElement {
       row.classList.toggle('active', Number(row.getAttribute('data-index')) === this.activeIndex)
     }
     const n = this.filtered().length
-    if (this.openState && n > 0 && this.activeIndex < n && !this.portalSession) {
+    if (this.openState && n > 0 && this.activeIndex < n && !this.portalSession && !this.virtualListActive()) {
       // portal 态不写 activedescendant：选项行在宿主 shadow 内，跨 shadow IDREF 不被 AT
-      // 解析（悬空引用）——活动项播报走 live region（announceActiveInVirtual 门槛已放宽）
+      // 解析（悬空引用）；虚拟承载态同理：行渲染在嵌套 vlist 的内层 shadow，与 portal 无关
+      // ——两种形态活动项播报都走 live region（announceActiveInVirtual 门槛已放宽）
       this.input?.setAttribute('aria-activedescendant', `opt-${this.activeIndex}`)
     } else {
       this.input?.removeAttribute('aria-activedescendant')
