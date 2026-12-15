@@ -19,6 +19,10 @@ import { isSsrRuntime } from './ssr-runtime.js'
  *   主题上下文丢失）：`forwardVars` 把组件 STYLE 引用到的全部自定义属性，按所属组件
  *   元素的 computed 解析值复制到宿主 inline style——主题解析值随值带走。STYLE 外引用
  *   的变量经 `extraVars` 补充。
+ * - **主题动态切换**（面板打开期间切 `.dark` / `data-theme`，宿主 inline 转发值会停留
+ *   旧主题）：共享主题监听（documentElement/body 的 class/data-theme/data-mode/style
+ *   属性观察 + prefers-color-scheme media 兜底）在主题变化时对全部活跃会话重跑
+ *   `forwardVars`；首个会话挂载启动、最后一个 destroy 断开，无会话时零常驻开销。
  * - **`::part` 定位迁移**：面板 part 在 portal 宿主 shadow 内，组件级
  *   `oas-x::part(y)` 不再解析；宿主带稳定类名 `oas-portal-<component>` + `exportparts`
  *   转发，宿主级 `.oas-portal-<component>::part(y)` 可用（`forwardVars` 的变量通道
@@ -45,6 +49,76 @@ const HOST_ATTR_PREFIX = 'data-oas-'
 const HOST_CLASS_PREFIX = 'oas-portal-'
 /** 活跃 portal 宿主集合（层级协调用；destroy 时移除） */
 const activeHosts = new Set<HTMLElement>()
+/** 活跃 portal 会话集合（主题变化时逐会话重跑 forwardVars；destroy 时移除） */
+const themeSessions = new Set<OverlayPortalSession>()
+
+/**
+ * 主题载体属性清单：documentElement / body 上这些属性变化即视为主题变化——
+ * class（`.dark` 切换）、data-theme / data-mode（声明式主题开关）、style（根级
+ * 内联 `--oas-*` token 覆写）。不开 subtree：转发只写 portal 宿主（body 子级）
+ * 的 inline style，宿主不在观察目标内，天然无「转发 → 回调 → 再转发」回环。
+ */
+const THEME_ATTRS = ['class', 'data-theme', 'data-mode', 'style']
+
+/** 主题共享监听状态：首个会话挂载启动、最后一个 destroy 断开（零常驻开销） */
+let themeObserver: MutationObserver | null = null
+let themeMedia: MediaQueryList | null = null
+let themeMediaHandler: (() => void) | null = null
+/** 防重入护栏：刷新期间再入直接跳过（observer 目标不含宿主，正常路径不会触发，纯防御） */
+let refreshingVars = false
+
+/** 主题变化：对全部活跃会话重跑变量转发（宿主 inline 转发值跟随新主题） */
+function refreshAllThemeVars(): void {
+  if (refreshingVars) return
+  refreshingVars = true
+  try {
+    for (const s of themeSessions) s.forwardVars()
+  } finally {
+    refreshingVars = false
+  }
+}
+
+/** 启动主题共享监听（幂等）；无 observer/matchMedia 能力的环境各自静默降级 */
+function startThemeWatcher(): void {
+  if (themeObserver || themeMedia) return
+  // SSR 渲染段不启动任何异步观察器（挂载入口已拦，此处双保险）
+  if (isSsrRuntime()) return
+  if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+    themeObserver = new MutationObserver(refreshAllThemeVars)
+    const docEl = document.documentElement
+    if (docEl) themeObserver.observe(docEl, { attributes: true, attributeFilter: THEME_ATTRS })
+    if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: THEME_ATTRS })
+  }
+  // 系统级主题切换（prefers-color-scheme 变化不改任何 DOM 属性）走 media 兜底
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    try {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)')
+      if (mql && typeof mql.addEventListener === 'function') {
+        const handler = () => refreshAllThemeVars()
+        mql.addEventListener('change', handler)
+        themeMedia = mql
+        themeMediaHandler = handler
+      }
+    } catch {
+      // 无 matchMedia 实现的环境静默降级（仅损失系统主题兜底，属性监听不受影响）
+    }
+  }
+}
+
+/** 断开主题共享监听（最后一个会话 destroy 时调用；幂等） */
+function stopThemeWatcher(): void {
+  themeObserver?.disconnect()
+  themeObserver = null
+  if (themeMedia && themeMediaHandler) {
+    try {
+      themeMedia.removeEventListener('change', themeMediaHandler)
+    } catch {
+      // 同 startThemeWatcher：环境不支持时静默
+    }
+  }
+  themeMedia = null
+  themeMediaHandler = null
+}
 
 /** 从 STYLE 文本抽取引用到的自定义属性名（`var(--x` 形态，去重保序） */
 function collectStyleVars(style: string): string[] {
@@ -64,7 +138,7 @@ function collectStyleVars(style: string): string[] {
 export interface OverlayPortalSession {
   /** body 级（或自定义目标内）的 portal 宿主元素 */
   readonly host: HTMLElement
-  /** 变量转发：宿主链 computed 解析值复制到宿主 inline style（主题切换后由消费方触发刷新） */
+  /** 变量转发：宿主链 computed 解析值复制到宿主 inline style（挂载时与主题变化时由共享监听自动刷新） */
   forwardVars(): void
   /** slot 桥接：宿主 light 节点中命中 slotSelector 的移入 portal 宿主（幂等） */
   bridgeSlots(): void
@@ -218,6 +292,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       } finally {
         host.remove()
         activeHosts.delete(host)
+        // 主题刷新账本回收：最后一个会话销毁即断开共享监听（零常驻开销）
+        if (themeSessions.delete(session) && themeSessions.size === 0) stopThemeWatcher()
       }
     },
   }
@@ -258,6 +334,11 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     }
   }
   activeHosts.add(host)
+  // 主题联动：会话入账本 + 确保共享监听在跑（首个会话挂载启动；面板打开期间用户
+  // 切 .dark / data-theme 或系统 prefers-color-scheme 变化时自动重跑 forwardVars，
+  // 消费方无需各自监听主题）
+  themeSessions.add(session)
+  startThemeWatcher()
   root.appendChild(panel)
   // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
   // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。

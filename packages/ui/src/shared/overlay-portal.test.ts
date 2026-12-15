@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mountOverlayPortal, portalHostClass, type OverlayPortalSession } from './overlay-portal.js'
 
 /** 组装受测组件骨架：owner（自定义元素语义用 div 承载 shadow）+ shadow 内面板 + STYLE */
@@ -11,6 +11,20 @@ function rig(style = '.panel { color: var(--oas-panel-color, red); }') {
   return { owner, shadow, panel, style }
 }
 
+/** 主题联动测试的 computed 桩：owner 的自定义属性解析值可控（模拟主题切换前后值），其余元素回落真实实现 */
+function stubComputed(owners: Element | Element[], vars: Map<string, string>) {
+  const list = Array.isArray(owners) ? owners : [owners]
+  const real = window.getComputedStyle.bind(window)
+  vi.stubGlobal('getComputedStyle', (el: Element) =>
+    list.includes(el) ? { getPropertyValue: (name: string) => vars.get(name) ?? '', zIndex: '' } : real(el),
+  )
+}
+
+/** MutationObserver 回调按微任务派发：等一拍确保回调已执行 */
+function flushObserver() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0))
+}
+
 describe('shared/overlay-portal', () => {
   let sessions: OverlayPortalSession[] = []
 
@@ -20,6 +34,10 @@ describe('shared/overlay-portal', () => {
 
   afterEach(() => {
     for (const s of sessions) s.destroy()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.documentElement.className = ''
+    document.body.className = ''
     document.body.innerHTML = ''
   })
 
@@ -217,5 +235,148 @@ describe('shared/overlay-portal', () => {
     s.destroy()
     expect(shadow.contains(panel)).toBe(true)
     expect(s.host.isConnected).toBe(false)
+  })
+
+  it('主题切换自动刷新：documentElement class 变化触发宿主变量重转发', async () => {
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    const vars = new Map([['--oas-panel-color', '#111111']])
+    stubComputed(owner, vars)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(s.host.style.getPropertyValue('--oas-panel-color')).toBe('#111111')
+    // 用户切暗色：根元素挂 .dark，owner computed 解析值随之改变
+    document.documentElement.classList.add('dark')
+    vars.set('--oas-panel-color', '#eeeeee')
+    await flushObserver()
+    expect(s.host.style.getPropertyValue('--oas-panel-color')).toBe('#eeeeee')
+  })
+
+  it('主题切换自动刷新：body 属性变化同样触发', async () => {
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    const vars = new Map([['--oas-panel-color', '#111111']])
+    stubComputed(owner, vars)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(s.host.style.getPropertyValue('--oas-panel-color')).toBe('#111111')
+    document.body.setAttribute('data-theme', 'dark')
+    vars.set('--oas-panel-color', '#eeeeee')
+    await flushObserver()
+    expect(s.host.style.getPropertyValue('--oas-panel-color')).toBe('#eeeeee')
+  })
+
+  it('多会话同刷：一次主题变化刷新全部活跃会话', async () => {
+    const vars = new Map([['--oas-panel-color', '#111111']])
+    const rigA = rig('.a { color: var(--oas-panel-color, red); }')
+    const rigB = rig('.b { color: var(--oas-panel-color, red); }')
+    stubComputed([rigA.owner, rigB.owner], vars)
+    const a = mountOverlayPortal({ component: 'demo', style: rigA.style, panel: rigA.panel, owner: rigA.owner })!
+    const b = mountOverlayPortal({ component: 'demo', style: rigB.style, panel: rigB.panel, owner: rigB.owner })!
+    sessions.push(a, b)
+    document.documentElement.classList.add('dark')
+    vars.set('--oas-panel-color', '#eeeeee')
+    await flushObserver()
+    expect(a.host.style.getPropertyValue('--oas-panel-color')).toBe('#eeeeee')
+    expect(b.host.style.getPropertyValue('--oas-panel-color')).toBe('#eeeeee')
+  })
+
+  it('监听生命周期：首个会话挂载启动、最后会话 destroy 断开，再挂载重启（成对启停零常驻）', () => {
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe')
+    const disconnectSpy = vi.spyOn(MutationObserver.prototype, 'disconnect')
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    stubComputed(owner, new Map([['--oas-panel-color', '#111111']]))
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    // 首个会话挂载即启动监听：documentElement + body 各一次 observe
+    expect(observeSpy).toHaveBeenCalledTimes(2)
+    observeSpy.mockClear()
+    disconnectSpy.mockClear()
+    s.destroy()
+    expect(disconnectSpy).toHaveBeenCalledTimes(1)
+    expect(observeSpy).not.toHaveBeenCalled()
+    // 再挂载重新启动监听（不成对重启会让后续会话失聪）
+    const rig2 = rig('.panel { color: var(--oas-panel-color, red); }')
+    stubComputed(rig2.owner, new Map([['--oas-panel-color', '#111111']]))
+    const s2 = mountOverlayPortal({ component: 'demo', style: rig2.style, panel: rig2.panel, owner: rig2.owner })!
+    sessions.push(s2)
+    expect(observeSpy).toHaveBeenCalledTimes(2)
+    observeSpy.mockRestore()
+    disconnectSpy.mockRestore()
+  })
+
+  it('系统主题切换兜底：prefers-color-scheme change 触发刷新', () => {
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    const vars = new Map([['--oas-panel-color', '#111111']])
+    stubComputed(owner, vars)
+    let mediaHandler: (() => void) | null = null
+    const fakeMql = {
+      matches: false,
+      addEventListener: (_type: string, handler: () => void) => {
+        mediaHandler = handler
+      },
+      removeEventListener: (_type: string, handler: () => void) => {
+        if (mediaHandler === handler) mediaHandler = null
+      },
+    }
+    vi.spyOn(window, 'matchMedia').mockReturnValue(fakeMql as unknown as MediaQueryList)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(mediaHandler).toBeTypeOf('function')
+    vars.set('--oas-panel-color', '#eeeeee')
+    mediaHandler!()
+    expect(s.host.style.getPropertyValue('--oas-panel-color')).toBe('#eeeeee')
+  })
+
+  it('系统主题监听回收：最后会话 destroy 后移除 media 监听', () => {
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    stubComputed(owner, new Map([['--oas-panel-color', '#111111']]))
+    let mediaHandler: (() => void) | null = null
+    const fakeMql = {
+      matches: false,
+      addEventListener: (_type: string, handler: () => void) => {
+        mediaHandler = handler
+      },
+      removeEventListener: (_type: string, handler: () => void) => {
+        if (mediaHandler === handler) mediaHandler = null
+      },
+    }
+    vi.spyOn(window, 'matchMedia').mockReturnValue(fakeMql as unknown as MediaQueryList)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(mediaHandler).toBeTypeOf('function')
+    s.destroy()
+    expect(mediaHandler).toBeNull()
+  })
+
+  it('能力守卫：无 MutationObserver / matchMedia 环境静默降级，挂载销毁不抛错', () => {
+    vi.stubGlobal('MutationObserver', undefined)
+    vi.spyOn(window, 'matchMedia').mockReturnValue(undefined as unknown as MediaQueryList)
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    const vars = new Map([['--oas-panel-color', '#111111']])
+    stubComputed(owner, vars)
+    let s: OverlayPortalSession | null = null
+    expect(() => {
+      s = mountOverlayPortal({ component: 'demo', style, panel, owner })
+    }).not.toThrow()
+    expect(s).not.toBeNull()
+    // 降级路径下手动 forwardVars 仍可用
+    expect(() => s!.forwardVars()).not.toThrow()
+    expect(() => s!.destroy()).not.toThrow()
+  })
+
+  it('SSR 渲染段守卫：标记 __OAS_SSR__ 时挂载返回 null、不落宿主不启动监听', () => {
+    const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe')
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    try {
+      const { owner, panel, style } = rig()
+      let s: OverlayPortalSession | null = null
+      expect(() => {
+        s = mountOverlayPortal({ component: 'demo', style, panel, owner })
+      }).not.toThrow()
+      expect(s).toBeNull()
+      expect(document.body.querySelector('[data-oas-demo-portal]')).toBeNull()
+      expect(observeSpy).not.toHaveBeenCalled()
+    } finally {
+      delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    }
   })
 })

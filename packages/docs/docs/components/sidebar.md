@@ -455,6 +455,7 @@ description: 可折叠侧栏：桌面端 collapsed 收窄为图标条，移动�
 | `items` | 菜单项 JSON `[{label, value, icon?, iconColor?, group?, badge?, avatar?, avatarText?, avatarColor?, children?, disabled?, actions?}]`（支持分隔线条目 `{type:"divider"}`；children 嵌套子菜单；avatar 为图片 URL，优先于 avatarText + avatarColor 首字母圆；disabled 项不可聚焦/不可点，键盘重排时为墙） | `SidebarEntry[] \| string` | `[]` |
 | `loading` | 骨架屏加载态（存在即显示脉冲骨架；数值为骨架行数，默认 4） | `string` | `4` |
 | `mobile-breakpoint` | 移动端断点（px），窄于该值变覆盖式抽屉 | — | — |
+| `portal` | 浮层挂载：缺省 on——移动抽屉与折叠 flyout 打开时移入 body 级 portal 宿主（规避捕获祖先的 fixed 包含块改写：transform / filter / backdrop-filter / contain）；off 回退原位。主题变量/继承排版上下文经设施转发，关闭还原原位 | `string` | `on` |
 | `resizable` | 边缘拖拽调宽（存在即显示宿主边缘拖拽条；仅桌面非折叠态可用） | `boolean` | — |
 | `resize-max` | 拖拽调宽最大宽度（px，默认 480） | `string` | `480` |
 | `resize-min` | 拖拽调宽最小宽度（px，默认 160） | `string` | `160` |

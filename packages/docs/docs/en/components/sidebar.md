@@ -454,6 +454,7 @@ Besides the `items` JSON, items can be declared with `<oas-sidebar-item>` / `<oa
 | `items` | Menu items JSON `[{label, value, icon?, iconColor?, group?, badge?, avatar?, avatarText?, avatarColor?, children?, disabled?, actions?}]` (divider entries `{type:"divider"}` supported; children nests submenus; avatar is an image URL taking precedence over an avatarText + avatarColor initials circle; disabled items are neither focusable nor clickable and act as walls for keyboard reordering) | `SidebarEntry[] \| string` | `[]` |
 | `loading` | Skeleton loading state (shows a pulsing skeleton when present; value sets row count, default 4) | `string` | `4` |
 | `mobile-breakpoint` | Mobile breakpoint (px); narrower than this becomes an overlay drawer | — | — |
+| `portal` | Overlay mounting: on by default — the mobile drawer and the collapsed flyout move into a body-level portal host while open (avoids fixed containing-block capture by transformed / filtered ancestors); off keeps them in place. Theme variables and inherited typography are forwarded by the facility; positions restore on close | `string` | `on` |
 | `resizable` | Edge drag-resize (shows a drag rail on the host edge; desktop non-collapsed only) | `boolean` | — |
 | `resize-max` | Maximum resize width (px, default 480) | `string` | `480` |
 | `resize-min` | Minimum resize width (px, default 160) | `string` | `160` |
