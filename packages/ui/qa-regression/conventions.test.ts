@@ -58,6 +58,11 @@ describe('约定守卫：测试/脚本禁硬编码绝对路径（跨 OS）', () 
 // 4. 成对对称物理属性（视觉不随方向变化）
 const RTL_ALLOW: Array<{ file: RegExp; line: RegExp; why: string }> = [
   {
+    file: /basic[\\/]badge/,
+    line: /^padding-(left|right): 12px;$/,
+    why: 'bookmark 横挂 ribbon-direction 为物理方向语义（RTL 不翻转），与同规则物理 clip-path 12px 尖角等值避让',
+  },
+  {
     file: /feedback[\\/](popover|popconfirm)/,
     line: /^border-(left|right): 1px solid var\(--pop-border\);$/,
     why: 'placement 基向箭头',

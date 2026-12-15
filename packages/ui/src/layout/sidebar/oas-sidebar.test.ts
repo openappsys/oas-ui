@@ -32,6 +32,10 @@ function stubMatchMedia(initial: boolean) {
 function mount(attrs: Record<string, string> = {}): OASSidebar {
   const el = new OASSidebar()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 存量用例统一 portal="off"（对齐 select 单测先例）：锁原位路径回归；portal 默认行为由
+  // 下方独立 describe + 真浏览器 e2e（sidebar-portal）覆盖——happy-dom 对跨 shadow 焦点/
+  // computed z-index 解析受限，默认 portal 路径的定位与焦点断言不在此展开。
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -1418,6 +1422,8 @@ function mountSidebarChildren(html: string, attrs: Record<string, string> = {}):
   const el = document.createElement('oas-sidebar') as OASSidebar
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   el.innerHTML = html
+  // 与 mount() 同口径：存量用例统一 portal="off" 锁原位路径（portal 默认行为走独立 describe + e2e）
+  if (!attrs.portal) el.setAttribute('portal', 'off')
   document.body.appendChild(el)
   return el
 }
@@ -2239,5 +2245,190 @@ describe('OASSidebar 键盘重排（Alt+↑/↓）', () => {
     for (const b of itemBtns(el)) {
       expect(b.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown')
     }
+  })
+})
+
+// —— portal 默认行为（策略翻转的结构断言；定位精度与焦点流由真浏览器 e2e 覆盖，
+//    happy-dom 对跨 shadow 焦点与 computed z-index 解析受限，见上方 mount() 注释）——
+describe('OASSidebar portal 默认行为', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function portalHost(kind: 'drawer' | 'flyout'): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`.oas-portal-sidebar-${kind}`)
+  }
+
+  /** 折叠态含树形 children 的 items（父项带 icon → flyout 模式） */
+  const TREE_ITEMS = JSON.stringify([
+    { label: '业务', value: 'biz', icon: 'edit', children: [{ label: '订单管理', value: 'ord' }] },
+    { label: '设置', value: 'settings', icon: 'gear' },
+  ])
+
+  it('portal 属性已注册（observedAttributes 含 portal）', () => {
+    expect(OASSidebar.observedAttributes).toContain('portal')
+  })
+
+  it('drawer-open 打开 → 遮罩+面板整层移入 body 级宿主（含状态镜像）；关闭 → 原位还原', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', side: 'left' })
+    el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.click()
+    const host = portalHost('drawer')
+    expect(host, '打开后 portal 宿主在场').toBeInstanceOf(HTMLElement)
+    const layer = host!.shadowRoot!.querySelector<HTMLElement>('.drawer-layer')
+    expect(layer, '层容器在宿主 shadow 内').toBeInstanceOf(HTMLElement)
+    expect(layer!.querySelector('.panel'), '面板在层容器内').toBeInstanceOf(HTMLElement)
+    expect(layer!.querySelector('.mask'), '遮罩在层容器内').toBeInstanceOf(HTMLElement)
+    expect(layer!.querySelector('.panel')!.classList.contains('drawer-open'), '打开态随面板迁移').toBe(true)
+    expect(el.shadowRoot!.querySelector('.panel'), '组件 shadow 内已无面板').toBeNull()
+    // 宿主状态镜像：面板/遮罩的 :host([data-mobile]) / [data-rtl] / [side] 规则前提
+    expect(host!.hasAttribute('data-mobile'), 'data-mobile 已镜像到宿主 div').toBe(true)
+    expect(host!.hasAttribute('side'), 'side 已镜像到宿主 div').toBe(true)
+    // 关闭 → 原位还原（panel 回 aside、mask 回 shadow 根末位、层容器不残留、宿主移除）
+    el.closeDrawer()
+    expect(portalHost('drawer'), '关闭后宿主移除无孤儿').toBeNull()
+    const panel = el.shadowRoot!.querySelector('.panel')
+    expect(el.shadowRoot!.querySelector('aside')!.contains(panel), '面板还原回 aside 内（桌面布局前提）').toBe(true)
+    expect(el.shadowRoot!.lastElementChild, '遮罩还原回 shadow 根末位（模板序）').toBe(
+      el.shadowRoot!.querySelector('.mask'),
+    )
+    expect(el.shadowRoot!.querySelector('.drawer-layer'), '层容器不残留').toBeNull()
+  })
+
+  it('portal="off"：抽屉面板留在组件 shadow、宿主不出现', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'off' })
+    el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.click()
+    expect(portalHost('drawer')).toBeNull()
+    expect(el.shadowRoot!.querySelector('.panel')!.classList.contains('drawer-open'), '原位打开态正常').toBe(true)
+    el.closeDrawer()
+    expect(el.shadowRoot!.querySelector('.panel'), '原位面板不搬移').toBeInstanceOf(HTMLElement)
+  })
+
+  it('连续开合三次：无孤儿宿主、每次面板/遮罩都还原原位', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on' })
+    for (let i = 0; i < 3; i++) {
+      el.openDrawer()
+      expect(portalHost('drawer'), `第 ${i + 1} 次打开宿主在场`).toBeInstanceOf(HTMLElement)
+      expect(document.querySelectorAll('.oas-portal-sidebar-drawer').length, '同时只有一个宿主').toBe(1)
+      el.closeDrawer()
+      expect(portalHost('drawer'), `第 ${i + 1} 次关闭后宿主移除`).toBeNull()
+      expect(el.shadowRoot!.querySelector('.drawer-layer'), `第 ${i + 1} 次关闭后层容器不残留`).toBeNull()
+      expect(
+        el.shadowRoot!.querySelector('aside')!.contains(el.shadowRoot!.querySelector('.panel')),
+        `第 ${i + 1} 次关闭后面板还原 aside`,
+      ).toBe(true)
+    }
+  })
+
+  it('打开态断连：宿主回收无孤儿；重连后抽屉仍开 → 宿主重建（重连恢复）', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: JSON.stringify([{ label: '首页', value: 'home' }]) })
+    el.openDrawer()
+    expect(portalHost('drawer'), '前置：开态宿主在场').toBeInstanceOf(HTMLElement)
+    // 路由切换 / v-if 场景：开态直接移除元素，宿主与面板须一并回收
+    el.remove()
+    expect(portalHost('drawer'), '开态断连后宿主已回收').toBeNull()
+    document.body.appendChild(el)
+    expect(el.hasAttribute('drawer-open'), '重连后抽屉仍为打开态').toBe(true)
+    expect(portalHost('drawer'), '重连恢复宿主（打开边沿重挂）').toBeInstanceOf(HTMLElement)
+    el.closeDrawer()
+    expect(portalHost('drawer'), '重连后关闭照常回收').toBeNull()
+  })
+
+  it('折叠 flyout：点击父项 → flyout 移入宿主；Esc 关闭 → 还原回 item-block、宿主移除', () => {
+    // 桌面态显式钉死：挡住同文件先前用例的 matchMedia stub 泄漏（stubGlobal 无自动还原）
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE_ITEMS })
+    const block = el.shadowRoot!.querySelector<HTMLElement>('.item-block')!
+    const btn = block.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    btn.click()
+    const host = portalHost('flyout')
+    expect(host, 'flyout 宿主在场').toBeInstanceOf(HTMLElement)
+    const flyout = host!.shadowRoot!.querySelector('[part="flyout"]')
+    expect(flyout, 'flyout 在宿主 shadow 内').toBeInstanceOf(HTMLElement)
+    expect(btn.getAttribute('aria-expanded'), '父项展开态置位').toBe('true')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(portalHost('flyout'), 'Esc 关闭后宿主移除').toBeNull()
+    expect(block.querySelector('[part="flyout"]'), 'flyout 还原回 item-block').toBeInstanceOf(HTMLElement)
+    expect(btn.getAttribute('aria-expanded'), '父项展开态复位').toBe('false')
+  })
+
+  it('flyout portal 态：宿主内 pointerdown 不关（外点判定扩宿主），宿主外 pointerdown 关闭', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE_ITEMS })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    btn.click()
+    const host = portalHost('flyout')!
+    const flyout = host.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    // 面板搬入宿主后事件 retarget 到宿主——宿主在 composedPath 内即「内部」（不关）
+    flyout.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(btn.getAttribute('aria-expanded'), '宿主内 pointerdown 不误关').toBe('true')
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(btn.getAttribute('aria-expanded'), '宿主外 pointerdown 关闭').toBe('false')
+    expect(portalHost('flyout'), '外点关闭后宿主移除').toBeNull()
+  })
+
+  it('flyout portal 态：宿主内滚动不关（内部滚动源豁免扩宿主），页面滚动关闭', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE_ITEMS })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    btn.click()
+    const host = portalHost('flyout')!
+    const flyout = host.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    // flyout 自身超长滚动（overflow-y:auto）：fixed 面板锚点未位移，不得脱锚误关
+    flyout.dispatchEvent(new Event('scroll'))
+    expect(btn.getAttribute('aria-expanded'), '宿主内滚动源不误关').toBe('true')
+    window.dispatchEvent(new Event('scroll'))
+    expect(btn.getAttribute('aria-expanded'), '页面滚动关闭（fixed 脱锚惯例）').toBe('false')
+    expect(portalHost('flyout'), '滚动关闭后宿主移除').toBeNull()
+  })
+
+  it('flyout 会话复用判定：打开后改 items 重建菜单 → 会话回收无孤儿宿主（重建重挂防孤儿）', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE_ITEMS })
+    el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!.click()
+    expect(portalHost('flyout'), '前置：宿主在场').toBeInstanceOf(HTMLElement)
+    // 宿主改 items → renderItems 重建 nav（旧 flyout DOM 随之作废）→ 会话必须回收
+    el.setAttribute('items', JSON.stringify([{ label: '新菜单', value: 'new', icon: 'gear' }]))
+    expect(portalHost('flyout'), '菜单重建后旧会话回收').toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="flyout"]'), '重建后无 flyout（新 items 无 children）').toBeNull()
+  })
+
+  it('flyout hover 关闭计时路径：宿主移除、面板还原回 item-block', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', portal: 'on', items: TREE_ITEMS })
+      const block = el.shadowRoot!.querySelector<HTMLElement>('.item-block')!
+      const btn = block.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      btn.dispatchEvent(new Event('pointerenter'))
+      vi.advanceTimersByTime(200) // hover 开延迟 150ms → 打开
+      expect(portalHost('flyout'), 'hover 打开后宿主在场').toBeInstanceOf(HTMLElement)
+      block.dispatchEvent(new Event('pointerleave'))
+      vi.advanceTimersByTime(400) // hover 关宽限 300ms → 关闭
+      expect(portalHost('flyout'), 'hover 关闭计时后宿主移除').toBeNull()
+      expect(block.querySelector('[part="flyout"]'), '面板还原回 item-block').toBeInstanceOf(HTMLElement)
+      expect(btn.getAttribute('aria-expanded')).toBe('false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Tab 陷阱 portal 态不回归：抽屉打开时 document Tab keydown 仍被拦截（焦点约束存活）', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: JSON.stringify([{ label: '首页', value: 'home' }]) })
+    el.openDrawer()
+    const panel = portalHost('drawer')!.shadowRoot!.querySelector('.panel')
+    expect(panel!.getAttribute('role'), 'portal 态 role=dialog 同步（双位置查询存活）').toBe('dialog')
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    document.dispatchEvent(tab)
+    expect(tab.defaultPrevented, 'portal 态 Tab 仍被陷阱拦截').toBe(true)
+    el.closeDrawer()
+    expect(portalHost('drawer')).toBeNull()
   })
 })

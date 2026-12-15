@@ -4127,7 +4127,8 @@
       "resizable": "边缘拖拽调宽（存在即显示宿主边缘拖拽条；仅桌面非折叠态可用）",
       "resize-min": "拖拽调宽最小宽度（px，默认 160）",
       "resize-max": "拖拽调宽最大宽度（px，默认 480）",
-      "active-by-group": "分组独立高亮（受控 JSON）：group 名 → 选中值；字符串 = 组内单选，字符串数组 = 组内多选。分组项带 aria-pressed（toggle 语义），不设 aria-current；与 active（当前页）互不影响，可同项共存。非法 JSON/非对象/非字符串值静默忽略"
+      "active-by-group": "分组独立高亮（受控 JSON）：group 名 → 选中值；字符串 = 组内单选，字符串数组 = 组内多选。分组项带 aria-pressed（toggle 语义），不设 aria-current；与 active（当前页）互不影响，可同项共存。非法 JSON/非对象/非字符串值静默忽略",
+      "portal": "浮层挂载：缺省 on——移动抽屉与折叠 flyout 打开时移入 body 级 portal 宿主（规避捕获祖先的 fixed 包含块改写：transform / filter / backdrop-filter / contain）；off 回退原位。主题变量/继承排版上下文经设施转发，关闭还原原位"
     },
     "events": {
       "oas-collapse": "`detail: { collapsed: boolean }`；触发时机：桌面折叠按钮切换时",

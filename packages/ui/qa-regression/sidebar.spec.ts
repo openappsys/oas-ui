@@ -2,6 +2,80 @@
 
 import { test, expect } from '@playwright/test'
 
+// 浮层组件 portal 缺省开启后面板搬进 body 级宿主，组件内 shadow 作用域查询落空——
+// 本套件验证抽屉/flyout/重排等原位行为契约（与挂载位置无关），统一 patch portal=off
+// 维持原位路径；portal 默认行为（捕获祖先逃逸/还原/无孤儿）由 sidebar-portal 套件覆盖。
+// patch 写法与 cdn-i18n 套件同源：attachShadow hook + 递归穿透 open shadow 边界。
+const PORTAL_TAGS = [
+  'oas-sidebar',
+  'oas-select',
+  'oas-dropdown',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-cascader',
+  'oas-combobox',
+  'oas-auto-complete',
+  'oas-mentions',
+  'oas-popconfirm',
+  'oas-context-menu',
+  'oas-bottom-sheet',
+  'oas-curtain',
+  'oas-share-sheet',
+  'oas-page-loading',
+  'oas-backdrop',
+  'oas-coupon',
+  'oas-filter',
+  'oas-avatar-group',
+  'oas-chart',
+  'oas-kanban',
+  'oas-table',
+]
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((tags) => {
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element) patchTree(n)
+        }
+      }
+    })
+    // 穿透 open shadow：字段在宿主组件 shadow 内动态创建时（如 schema-form），document 级
+    // MutationObserver 够不到 shadow 边界——attachShadow hook + 递归穿透给所有 open shadow 挂观察
+    const patchTree = (root: ParentNode) => {
+      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
+      for (const node of nodes) {
+        if (node instanceof Element && node.shadowRoot) {
+          patchTree(node.shadowRoot)
+          obs.observe(node.shadowRoot, { childList: true, subtree: true })
+        }
+      }
+    }
+    const origAttach = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const root = origAttach.call(this, init)
+      if (init.mode === 'open') {
+        obs.observe(root, { childList: true, subtree: true })
+        queueMicrotask(() => patchTree(root))
+      }
+      return root
+    }
+    // createElement 通道（创建完成、未连接时置 portal=off）：覆盖「插入后同一任务内同步
+    // openDrawer」的动态元素——MutationObserver 微任务时序追不上。不能走 attachShadow 钩子
+    // 置属性（CE 构造器校验「result must not have attributes」会让 createElement 直接抛错）。
+    const origCreate = document.createElement.bind(document)
+    document.createElement = function (tag: string, opts?: ElementCreationOptions) {
+      const el = origCreate(tag, opts)
+      if (tags.includes(tag)) el.setAttribute('portal', 'off')
+      return el
+    }
+    obs.observe(document, { childList: true, subtree: true })
+    patchTree(document)
+  }, PORTAL_TAGS)
+})
+
 // —— 缺陷回归：openDrawer/closeDrawer 曾为 private，外部无法以 OASSidebar 类型调用 ——
 // 现为公开方法：外部调用等价于点击内置触发按钮 / 遮罩，必须产生真实可见反馈（面板滑入滑出，
 // 非只改属性）。此处量 computed visibility 与面板实际 x 坐标（真实视觉），不是只查 drawer-open 属性。

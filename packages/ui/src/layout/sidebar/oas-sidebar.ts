@@ -1,6 +1,7 @@
 import { escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 // 图标渲染走 @oas-ui/icons 运行时查表（registerIcon 自定义优先、内置集兜底，与 oas-icon 同源），
 // 不经 oas-icon 组件模块——避免把整个 <oas-icon> 拉进 sidebar 按需链
 import { lookupIcon } from '@oas-ui/icons/runtime'
@@ -735,6 +736,9 @@ aside {
  * - `variant`：形态 sidebar（默认，通栏）/ floating（悬浮圆角投影）/ inset（内嵌圆角边框）
  * - `resizable`：右/左边缘拖拽调宽（折叠态禁用）
  * - `resize-min` / `resize-max`：拖拽宽度上下限（px，默认 160 / 480）
+ * - `portal`：浮层挂载（缺省 on）——移动抽屉与折叠 flyout 打开时移入 body 级 portal 宿主，
+ *   规避 transform / filter / backdrop-filter / contain 祖先改写 fixed 包含块（组件互相嵌套
+ *   即可触发）；`off` 回退原位。主题变量/继承排版上下文经设施转发，原位还原保结构不变
  *
  * 事件：
  * - `oas-collapse`：detail `{ collapsed }`，折叠切换时派发（含快捷键）
@@ -772,6 +776,7 @@ export class OASSidebar extends OASElement {
       'resizable',
       'resize-min',
       'resize-max',
+      'portal',
     ]
   }
 
@@ -815,6 +820,148 @@ export class OASSidebar extends OASElement {
   private releaseEscapeLayer: (() => void) | null = null
   /** 抽屉 dialog 可访问名称是否由本组件写入（关闭时只清除自己写的） */
   private appliedDrawerLabel = false
+  /** 移动抽屉 portal 会话：drawer-open 期间遮罩+面板整层移入 body 级宿主（off 回退原位） */
+  private drawerPortal: OverlayPortalSession | null = null
+  /** 折叠 flyout portal 会话：单开互斥，与 flyoutOpen 同生命周期（off 回退原位） */
+  private flyoutPortal: OverlayPortalSession | null = null
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 抽屉层内后代查询（双位置）：原位在组件 shadow；portal 态面板/遮罩在宿主 shadow
+   * （对齐 select/backdrop 先例——面板搬移后组件内 shadow 作用域查询落空）。
+   */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.drawerPortal?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
+  /** 跨位置集合查询：组件 shadow + 抽屉层宿主 + flyout 宿主（节点同一时刻只在其一，不重复计数） */
+  private overlayQueryAll<T extends Element = Element>(selector: string): T[] {
+    const out = [...this.shadow.querySelectorAll<T>(selector)]
+    for (const root of [this.drawerPortal?.host.shadowRoot, this.flyoutPortal?.host.shadowRoot]) {
+      if (root) out.push(...root.querySelectorAll<T>(selector))
+    }
+    return out
+  }
+
+  /**
+   * 深层活动元素（portal 感知）：面板搬入宿主后焦点 retarget——shadow.activeElement 为空且
+   * document.activeElement 落在宿主 div 时下钻宿主 shadow 取真实焦点（Tab 陷阱位次/打开
+   * 入焦幂等判定的前提，否则「焦点在面板内」被误判为「焦点在面板外」）。
+   */
+  private deepActiveElement(): HTMLElement | null {
+    const active = (this.shadow.activeElement ?? this.ownerDocument.activeElement) as HTMLElement | null
+    if (active && this.drawerPortal && active === this.drawerPortal.host) {
+      return (this.drawerPortal.host.shadowRoot?.activeElement as HTMLElement | null) ?? active
+    }
+    return active
+  }
+
+  /**
+   * 移动抽屉 portal 会话同步（dropdown/contextmenu 先例：会话同步先行——开→整层落位宿主后
+   * 再聚焦/播过渡；关→还原原位后再落关闭态，关闭过渡在组件 shadow 原位播完）。
+   *
+   * 遮罩与面板同开同关，用单会话包一层容器（`.drawer-layer`）：宿主 z 名义 overlay 档，
+   * 内部遮罩 z-1 / 面板 z overlay 的既有相对序原样保留；`data-mobile` / `data-rtl` / `side`
+   * 经宿主状态镜像落在宿主 div 上（面板的 side/RTL 定位与 transition 状态镜像的前提）。
+   * 层容器按需创建、关闭即拆解还原——关闭态结构与 template 严格一致（SSR/DSD 无偏差）。
+   */
+  private syncDrawerPortal(drawerOpen: boolean): void {
+    const want = drawerOpen && this.portalOn()
+    if (!want) {
+      this.destroyDrawerPortal()
+      return
+    }
+    if (this.drawerPortal) {
+      // 会话复用判定按「层容器是否仍在宿主 shadow 内」：渲染路径重建 shadow 后重挂防孤儿宿主
+      if (this.drawerPortal.host.shadowRoot?.querySelector('.drawer-layer')) {
+        this.drawerPortal.forwardVars()
+        return
+      }
+      this.destroyDrawerPortal()
+    }
+    const panel = this.shadow.querySelector<HTMLElement>('.panel')
+    const mask = this.shadow.querySelector<HTMLElement>('.mask')
+    if (!panel || !mask) return
+    const layer = document.createElement('div')
+    layer.className = 'drawer-layer'
+    layer.append(mask, panel)
+    this.shadow.appendChild(layer)
+    const session = mountOverlayPortal({
+      component: 'sidebar-drawer',
+      style: STYLE,
+      panel: layer,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
+      mirrorHostAttrs: ['data-mobile', 'data-rtl', 'side'],
+      inheritContext: true,
+    })
+    if (!session) {
+      // SSR 渲染段 / 断连瞬间的打开请求：层容器立即拆解还原，不留结构性偏差
+      this.destroyDrawerPortal()
+      return
+    }
+    this.drawerPortal = session
+  }
+
+  /**
+   * 拆解抽屉 portal 会话：会话还原层容器（含遮罩+面板）回组件 shadow，再把两者拆回模板
+   * 原位（panel 回 aside 的 toggle 之前、mask 回 shadow 根末位）并移除空容器——幂等。
+   */
+  private destroyDrawerPortal(): void {
+    const session = this.drawerPortal
+    if (!session) return
+    this.drawerPortal = null
+    session.destroy()
+    const layer = this.shadow.querySelector<HTMLElement>('.drawer-layer')
+    if (!layer) return
+    const panel = layer.querySelector<HTMLElement>('.panel')
+    const mask = layer.querySelector<HTMLElement>('.mask')
+    const aside = this.shadow.querySelector<HTMLElement>('aside')
+    const toggle = this.shadow.querySelector<HTMLElement>('[part="toggle"]')
+    if (panel && aside && toggle) aside.insertBefore(panel, toggle)
+    if (mask) this.shadow.appendChild(mask)
+    layer.remove()
+  }
+
+  /**
+   * flyout portal 会话同步：打开态且非 off → 面板移入宿主后再定位（fixed 视口坐标系不变，
+   * 先定位后搬移会按旧包含块算坐标）；复用判定按「面板仍在宿主 shadow 内」——每次渲染重建
+   * DOM 后旧面板脱挂，判定不命中即拆旧会话重挂（防孤儿宿主）。
+   */
+  private syncFlyoutPortal(flyout: HTMLElement): void {
+    if (!this.portalOn()) return
+    if (this.flyoutPortal) {
+      if (this.flyoutPortal.host.shadowRoot?.contains(flyout)) {
+        this.flyoutPortal.forwardVars()
+        return
+      }
+      this.detachFlyoutPortal()
+    }
+    const session = mountOverlayPortal({
+      component: 'sidebar-flyout',
+      style: STYLE,
+      panel: flyout,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
+      // 折叠态 `.flyout .item` 布局规则以 :host(:not([data-mobile])[collapsed]) 为前提
+      mirrorHostAttrs: ['collapsed'],
+      inheritContext: true,
+    })
+    if (!session) return
+    this.flyoutPortal = session
+  }
+
+  /** flyout 会话回收：面板还原回原父（item-block），宿主移除（幂等） */
+  private detachFlyoutPortal(): void {
+    this.flyoutPortal?.destroy()
+    this.flyoutPortal = null
+  }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -878,6 +1025,10 @@ export class OASSidebar extends OASElement {
   override disconnectedCallback(): void {
     // 基类 onCleanup 一次性执行后会清空；断开时主动释放抽屉 Esc 层，重连后由 open 边沿重压
     this.releaseDrawerEscape()
+    // portal 会话回收（开态 el.remove() 不留孤儿宿主——宿主与 document/window 监听随会话清账；
+    // 重连后由 connectedCallback 的 update 首帧按打开边沿重建）
+    this.destroyDrawerPortal()
+    this.detachFlyoutPortal()
     // onReconnect 重挂的 document/window/mq 监听不再有 cleanup 兜底，组件自身幂等再摘一次
     this.detachGlobalListeners()
     // open 边沿状态复位：断连期间对 drawer-open 的增删不走 update 的边沿判定；不复位的话重连后
@@ -914,11 +1065,10 @@ export class OASSidebar extends OASElement {
     if (e.key === 'Tab' && this.mq?.matches && this.hasAttr('drawer-open')) {
       const focusables = this.drawerFocusables()
       if (focusables.length === 0) return
-      // 组合路径首项是嵌套 shadow 中的真实控件；程序派发到 document 时回退 shadow/document 焦点
+      // 组合路径首项是嵌套 shadow 中的真实控件；程序派发到 document 时回退深层活动元素
+      // （portal 态焦点 retarget 到宿主 div，须下钻宿主 shadow 取真实焦点，否则位次误判）
       const [eventTarget] = e.composedPath()
-      const active = (
-        eventTarget instanceof HTMLElement ? eventTarget : (this.shadow.activeElement ?? document.activeElement)
-      ) as HTMLElement | null
+      const active = eventTarget instanceof HTMLElement ? eventTarget : this.deepActiveElement()
       const idx = active ? focusables.indexOf(active) : -1
       e.preventDefault()
       const next =
@@ -944,7 +1094,7 @@ export class OASSidebar extends OASElement {
 
   /** 面板内可聚焦元素（shadow 树 + slotted light DOM；按 DOM 顺序，排除 hidden/disabled/inert） */
   private drawerFocusables(): HTMLElement[] {
-    const panel = this.shadow.querySelector<HTMLElement>('.panel')
+    const panel = this.panelQuery<HTMLElement>('.panel')
     const out: HTMLElement[] = []
     if (!panel) return out
     const selector =
@@ -972,8 +1122,8 @@ export class OASSidebar extends OASElement {
 
   /** 抽屉打开入焦：首个 nav 项优先，空菜单回退关闭钮（均在面板内，保证焦点不落 body） */
   private focusDrawerInitial(): void {
-    const firstNav = this.shadow.querySelector<HTMLElement>('.nav button.item, .nav [href], .nav [tabindex="0"]')
-    const close = this.shadow.querySelector<HTMLElement>('[part="close"]')
+    const firstNav = this.panelQuery<HTMLElement>('.nav button.item, .nav [href], .nav [tabindex="0"]')
+    const close = this.panelQuery<HTMLElement>('[part="close"]')
     ;(firstNav ?? close)?.focus({ preventScroll: true })
   }
 
@@ -985,8 +1135,8 @@ export class OASSidebar extends OASElement {
     // 微任务可能在断开连接之后执行（宿主已从文档移除）：shadow.activeElement 在断连态不稳定，
     // 直接跳过——重连后的打开态由 update 的打开边沿重新入焦
     if (!this.isConnected || !this.mq?.matches || !this.hasAttr('drawer-open')) return
-    const panel = this.shadow.querySelector<HTMLElement>('.panel')
-    const active = (this.shadow.activeElement ?? document.activeElement) as HTMLElement | null
+    const panel = this.panelQuery<HTMLElement>('.panel')
+    const active = this.deepActiveElement()
     // slotted 节点的 DOM 父级是宿主而非 panel；自定义输入宿主被 retarget 时也应视为抽屉内焦点
     if (active && (panel?.contains(active) || (active !== this && this.contains(active)))) return
     this.focusDrawerInitial()
@@ -1029,13 +1179,20 @@ export class OASSidebar extends OASElement {
     if (this.flyoutOpen === null) return
     const path = e.composedPath()
     if (path.includes(this)) return
+    // portal 态：面板搬入宿主后事件 retarget 到宿主 div——宿主在路径内即「内部」
+    if (this.flyoutPortal && path.includes(this.flyoutPortal.host)) return
     this.closeAllFlyouts(false)
   }
 
   /** flyout 打开期间页面滚动/缩放关闭——类字段引用（重连幂等重挂）；组件内部滚动不关 */
   private handleViewportScrollResize = (e?: Event): void => {
     if (this.flyoutOpen === null) return
-    if (e && e.type === 'scroll' && e.composedPath().includes(this)) return
+    if (e && e.type === 'scroll') {
+      const path = e.composedPath()
+      if (path.includes(this)) return
+      // portal 态滚动源判定扩宿主：flyout 自身超长滚动发生在宿主 shadow 内（锚点未位移不脱锚）
+      if (this.flyoutPortal && path.includes(this.flyoutPortal.host)) return
+    }
     this.closeAllFlyouts(false)
   }
 
@@ -1178,7 +1335,7 @@ export class OASSidebar extends OASElement {
         .find((n): n is HTMLElement => n instanceof HTMLElement && n.getAttribute('part') === 'item')
       if (btn?.dataset.value != null && this.moveItemByKeyboard(btn, ke.key === 'ArrowDown' ? 1 : -1)) return
     }
-    const items = [...this.shadow.querySelectorAll<HTMLElement>('.nav [part="item"]')].filter(
+    const items = this.overlayQueryAll<HTMLElement>('.nav [part="item"]').filter(
       (b) => !b.hidden && !b.hasAttribute('disabled'),
     )
     if (!items.length) return
@@ -1260,10 +1417,8 @@ export class OASSidebar extends OASElement {
       this.swapChildEntries(value, from, to)
       this.update()
     }
-    // 焦点跟随被移项（重绘后按 value 找回按钮）
-    const moved = [...this.shadow.querySelectorAll<HTMLElement>('[part="item"]')].find(
-      (b2) => b2.dataset.value === value,
-    )
+    // 焦点跟随被移项（重绘后按 value 找回按钮；抽屉打开时面板在 portal 宿主 shadow 内）
+    const moved = this.overlayQueryAll<HTMLElement>(`[part="item"][data-value="${value}"]`)[0]
     moved?.focus()
     this.emit('reorder', { index: to, from, to, key: a.value })
     this.emit('change', { value: list.slice() })
@@ -1272,7 +1427,7 @@ export class OASSidebar extends OASElement {
 
   /** 具名插槽是否有可感知内容（元素或非空文本；注释/纯空白的 footer 视为空） */
   private hasSlotContent(name: string): boolean {
-    const slot = this.shadow.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)
+    const slot = this.panelQuery<HTMLSlotElement>(`slot[name="${name}"]`)
     return (
       slot
         ?.assignedNodes({ flatten: true })
@@ -1302,8 +1457,12 @@ export class OASSidebar extends OASElement {
     const drawerJustClosed = !drawerOpen && this.drawerPrevOpen
     // 关闭回焦必须在 aria-hidden 落地之前（否则焦点被 aria-hidden 面板吞掉丢到 body）
     if (drawerJustClosed) this.restoreDrawerFocus()
+    // portal 会话同步先行（dropdown/contextmenu 先例；会话同步在焦点归还之后——关闭回焦目标
+    // 是组件 shadow 内的触发钮/打开前元素，不依赖面板位置）：开→遮罩+面板落位宿主后再聚焦/
+    // 播进入过渡（先聚焦后搬移会跨 shadow 丢焦点）；关→还原原位后再落关闭态（过渡原位播完）
+    this.syncDrawerPortal(drawerOpen)
 
-    const panel = this.shadow.querySelector<HTMLElement>('.panel')
+    const panel = this.panelQuery<HTMLElement>('.panel')
     if (panel) {
       panel.classList.toggle('drawer-open', drawerOpen)
       if (mobile && drawerOpen) {
@@ -1327,24 +1486,24 @@ export class OASSidebar extends OASElement {
         else panel.removeAttribute('aria-hidden')
       }
     }
-    this.shadow.querySelector<HTMLElement>('.mask')?.classList.toggle('open', drawerOpen)
+    this.panelQuery<HTMLElement>('.mask')?.classList.toggle('open', drawerOpen)
 
     const toggle = this.shadow.querySelector<HTMLElement>('[part="toggle"]')
     const trigger = this.shadow.querySelector<HTMLElement>('[part="trigger"]')
-    const close = this.shadow.querySelector<HTMLElement>('[part="close"]')
+    const close = this.panelQuery<HTMLElement>('[part="close"]')
     if (toggle) toggle.hidden = mobile || this.hasAttr('hide-toggle')
     if (trigger) trigger.hidden = !mobile
     if (close) close.hidden = !drawerOpen
     // 头部塌陷：hide-toggle 且 header 槽为空时（关闭按钮也隐藏）不留纯占位；
     // 移动抽屉打开时关闭按钮需要容器，保留头部。
-    const head = this.shadow.querySelector<HTMLElement>('[part="head"]')
+    const head = this.panelQuery<HTMLElement>('[part="head"]')
     if (head) head.hidden = this.hasAttr('hide-toggle') && !this.hasSlotContent('header') && !drawerOpen
     // 常驻 footer：空槽时连 padding 一起隐藏，避免 sticky 后底部常驻空白带
-    const foot = this.shadow.querySelector<HTMLElement>('[part="foot"]')
+    const foot = this.panelQuery<HTMLElement>('[part="foot"]')
     if (foot) foot.hidden = !this.hasSlotContent('footer')
 
     // 内置文案走 locale registry（setLocale 切换自动重刷 update）
-    this.shadow.querySelector<HTMLElement>('.nav')?.setAttribute('aria-label', this.t('sidebar.nav'))
+    this.panelQuery<HTMLElement>('.nav')?.setAttribute('aria-label', this.t('sidebar.nav'))
     if (toggle) {
       const collapsed = this.hasAttr('collapsed')
       toggle.setAttribute('aria-expanded', String(!collapsed))
@@ -1389,12 +1548,14 @@ export class OASSidebar extends OASElement {
   }
 
   private renderItems(collapsed: boolean): void {
-    const nav = this.shadow.querySelector<HTMLElement>('.nav')
+    const nav = this.panelQuery<HTMLElement>('.nav')
     if (!nav) return
     // flyout 状态重置：nav 重建时 flyout DOM 同步销毁，flyoutOpen 不得残留旧值
-    // （否则宿主改 active/items 后，同一父项首次点击被判「再点关闭」空转一次）
+    // （否则宿主改 active/items 后，同一父项首次点击被判「再点关闭」空转一次）；
+    // portal 会话一并回收——旧面板已随重建作废，不拆会话会留孤儿宿主
     this.flyoutOpen = null
     this.clearFlyoutTimers()
+    this.detachFlyoutPortal()
     // 双通道：items 属性显式设置时数据驱动优先；否则解析子元素收敛到同一 items 模型渲染
     if (this.hasAttribute('items')) this.parseItems()
     else this.parseChildItems()
@@ -1587,7 +1748,7 @@ export class OASSidebar extends OASElement {
             for (const sib of this.siblingValuesOf(item.value)) {
               if (!this.expanded.has(sib)) continue
               this.expanded.delete(sib)
-              const sibBtn = this.shadow.querySelector<HTMLElement>(`[part="item"][data-value="${sib}"]`)
+              const sibBtn = this.overlayQueryAll<HTMLElement>(`[part="item"][data-value="${sib}"]`)[0]
               if (sibBtn) {
                 sibBtn.setAttribute('aria-expanded', 'false')
                 const sibSub = sibBtn.closest('.item-block')?.querySelector<HTMLElement>('[part="submenu"]')
@@ -1743,6 +1904,9 @@ export class OASSidebar extends OASElement {
     flyout.hidden = false
     btn.setAttribute('aria-expanded', 'true')
     this.flyoutOpen = value
+    // portal 会话先行于定位：面板落位宿主后再量测/定位（fixed 视口坐标系不变；
+    // 先定位后搬移会按旧包含块算坐标，捕获祖先下面板落点错位）
+    this.syncFlyoutPortal(flyout)
     this.positionFlyout(btn, flyout)
   }
 
@@ -1763,10 +1927,12 @@ export class OASSidebar extends OASElement {
     const openValue = this.flyoutOpen
     this.flyoutOpen = null
     this.clearFlyoutTimers()
-    for (const flyout of this.shadow.querySelectorAll<HTMLElement>('[part="flyout"]')) {
+    // 会话先行拆解（面板还原回组件 shadow）再统一落关闭态——原位 hidden 切换与原实现一致
+    this.detachFlyoutPortal()
+    for (const flyout of this.overlayQueryAll<HTMLElement>('[part="flyout"]')) {
       flyout.hidden = true
     }
-    for (const btn of this.shadow.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')) {
+    for (const btn of this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]')) {
       btn.setAttribute('aria-expanded', 'false')
       if (refocus && openValue !== null && btn.dataset.value === openValue) btn.focus()
     }
@@ -1791,6 +1957,8 @@ export class OASSidebar extends OASElement {
     this.flyoutLeaveTimer = setTimeout(() => {
       flyout.hidden = true
       this.flyoutOpen = null
+      // portal 会话随关闭回收（面板还原回 item-block，宿主移除无孤儿）
+      this.detachFlyoutPortal()
       const parent = flyout.parentElement?.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')
       parent?.setAttribute('aria-expanded', 'false')
     }, OASSidebar.FLYOUT_CLOSE_DELAY)

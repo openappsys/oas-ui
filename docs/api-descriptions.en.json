@@ -4315,7 +4315,8 @@
       "resizable": "Edge drag-resize (shows a drag rail on the host edge; desktop non-collapsed only)",
       "resize-min": "Minimum resize width (px, default 160)",
       "resize-max": "Maximum resize width (px, default 480)",
-      "active-by-group": "Per-group independent highlight (controlled JSON): group name → selected value; a string means single-select within the group, an array of strings means multi-select. Group items carry aria-pressed (toggle semantics) and never aria-current; independent from active (current page) and both can coexist on one item. Invalid JSON / non-object / non-string values are silently ignored"
+      "active-by-group": "Per-group independent highlight (controlled JSON): group name → selected value; a string means single-select within the group, an array of strings means multi-select. Group items carry aria-pressed (toggle semantics) and never aria-current; independent from active (current page) and both can coexist on one item. Invalid JSON / non-object / non-string values are silently ignored",
+      "portal": "Overlay mounting: on by default — the mobile drawer and the collapsed flyout move into a body-level portal host while open (avoids fixed containing-block capture by transformed / filtered ancestors); off keeps them in place. Theme variables and inherited typography are forwarded by the facility; positions restore on close"
     },
     "events": {
       "oas-collapse": "`detail: { collapsed: boolean }`; When fired: Desktop collapse button toggled",
