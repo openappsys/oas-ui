@@ -3557,9 +3557,13 @@ describe('OASPopover P15×P22 hide-empty × destroy-on-hide（关闭后再开）
     trigger.click() // 关
     await sleep(20)
     expect(el.hasAttribute('open')).toBe(false)
-    const stashed = el.querySelector('[data-oas-popover-stash]')
-    expect(stashed, 'append-to 关闭后节点带暂存标记（宿主/portal 宿主双 scope 暂存）').not.toBeNull()
-    expect((stashed as HTMLElement).hidden, '暂存节点不可见').toBe(true)
+    const stashed = el.querySelector<HTMLElement>('[data-oas-popover-stash]')
+    expect(
+      stashed?.getAttribute('data-oas-popover-stash'),
+      'append-to 关闭后节点带暂存标记（宿主/portal 宿主双 scope 暂存）',
+    ).toBe('content')
+    expect(stashed?.getAttribute('slot'), '暂存节点 slot 名已改写脱离面板分配').toBe('oas-popover-stash')
+    expect(stashed?.hidden, '暂存节点不可见').toBe(true)
     trigger.click() // 再开
     await sleep(20)
     expect(el.hasAttribute('open'), 'append-to 关闭后再次点击应正常重开').toBe(true)
