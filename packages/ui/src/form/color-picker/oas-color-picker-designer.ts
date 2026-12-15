@@ -38,6 +38,8 @@ import type { ColorPickerDesignerCapability } from './oas-color-picker.js'
 
 /** 宿主能力面（OASColorPicker 公开实现；controller 仅经此访问宿主） */
 export interface ColorPickerDesignerHost {
+  /** 面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow）——面板内后代查询走此根 */
+  panelRoot(): ShadowRoot | null
   /** 宿主是否锁定（disabled/readonly + config-provider 注入）——交互入口守卫 */
   isLocked(): boolean
   /** 当前单色编辑色（single 模式权威值；designer 非渐变时的 sv/hue 编辑基准） */
@@ -123,6 +125,11 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
 
   private root(): ShadowRoot | null {
     return this.hostEl.shadowRoot
+  }
+
+  /** 面板所在根（portal 态面板搬入宿主 shadow，trigger 侧节点仍在组件 shadow） */
+  private panelRoot(): ShadowRoot | null {
+    return this.hostEl.panelRoot()
   }
 
   private gradientMode(): boolean {
@@ -211,7 +218,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
 
   /** 渐变编辑区同步（显隐 + stops 手柄/背景 + 移除可用态） */
   syncGradientControls(): void {
-    const root = this.root()
+    const root = this.panelRoot()
     if (!root) return
     const grad = root.querySelector<HTMLElement>('.grad')
     if (!grad) return
@@ -301,7 +308,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
 
   /** 2D 色域 + hue 竖条绘制（读当前编辑色，更新背景/光标/aria） */
   paintSvHue(): void {
-    const root = this.root()
+    const root = this.panelRoot()
     if (!root) return
     const { r, g, b } = this.currentEditColor()
     const [h, s, v] = rgbToHsv(r, g, b)
@@ -333,7 +340,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
   // ==================== DOM 绑定 ====================
 
   private bind(): void {
-    const root = this.root()
+    const root = this.panelRoot()
     if (!root) return
     const els: HTMLElement[] = []
 
@@ -395,7 +402,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     const target = e.target as HTMLElement | null
     const handle = target?.closest?.('.grad-stop')
     if (!handle) return
-    const root = this.root()
+    const root = this.panelRoot()
     if (!root || !root.contains(handle)) return
     const index = Array.from(root.querySelectorAll('.grad-stop')).indexOf(handle)
     if (index >= 0) this.selectStop(index)
@@ -405,7 +412,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
     const target = e.target as HTMLElement | null
     const handle = target?.closest?.('.grad-stop')
     if (!handle) return
-    const root = this.root()
+    const root = this.panelRoot()
     if (!root || !root.contains(handle)) return
     const index = Array.from(root.querySelectorAll('.grad-stop')).indexOf(handle)
     if (index < 0 || this.isLocked() || !this.gradientMode()) return
@@ -426,7 +433,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
 
   private onGradPointerDown = (e: PointerEvent): void => {
     if (this.isLocked() || !this.gradientMode()) return
-    const root = this.root()
+    const root = this.panelRoot()
     if (!root) return
     const target = e.target as HTMLElement | null
     const track = target?.closest?.('.grad-track')
@@ -627,7 +634,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
 
   private onSvPointerDown = (e: PointerEvent): void => {
     if (this.isLocked()) return
-    const sv = this.root()?.querySelector<HTMLElement>('.sv2d')
+    const sv = this.panelRoot()?.querySelector<HTMLElement>('.sv2d')
     if (!sv) return
     sv.focus()
     this.dragging = 'sv'
@@ -638,7 +645,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
 
   private onHuePointerDown = (e: PointerEvent): void => {
     if (this.isLocked()) return
-    const hue = this.root()?.querySelector<HTMLElement>('.hue')
+    const hue = this.panelRoot()?.querySelector<HTMLElement>('.hue')
     if (!hue) return
     hue.focus()
     this.dragging = 'hue'
@@ -655,7 +662,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
   private onDragMove = (e: PointerEvent): void => {
     if (!this.dragging) return
     if (this.dragging === 'grad') {
-      const track = this.root()?.querySelector<HTMLElement>('.grad-track')
+      const track = this.panelRoot()?.querySelector<HTMLElement>('.grad-track')
       if (!track) return
       const rect = track.getBoundingClientRect()
       if (!rect.width) return
@@ -664,7 +671,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
       return
     }
     if (this.dragging === 'sv') {
-      const sv = this.root()?.querySelector<HTMLElement>('.sv2d')
+      const sv = this.panelRoot()?.querySelector<HTMLElement>('.sv2d')
       if (!sv) return
       const rect = sv.getBoundingClientRect()
       if (!rect.width || !rect.height) return
@@ -675,7 +682,7 @@ export class ColorPickerDesignerController implements ReactiveController, ColorP
       return
     }
     if (this.dragging === 'hue') {
-      const hue = this.root()?.querySelector<HTMLElement>('.hue')
+      const hue = this.panelRoot()?.querySelector<HTMLElement>('.hue')
       if (!hue) return
       const rect = hue.getBoundingClientRect()
       if (!rect.height) return

@@ -1011,6 +1011,7 @@
       "inline": "内联模式：面板就地常显、隐藏触发按钮，无 popup 定位契约，不派发 `oas-open-change`",
       "mode": "取色模式：`single`（默认）/ `gradient`（渐变编辑器，需 designer 能力注入；未注入静默失效 + dev 告警一次）",
       "open": "受控展开面板（布尔属性）；`readonly`/禁用下不生效；变化派发 `oas-open-change`",
+      "portal": "面板挂载：默认 `on`——展开时面板 portal 到 body 级宿主（规避 transform/contain 等捕获祖先的 fixed 包含块改写，嵌任意布局锚定不漂移）；`off` 回退原位；`inline` 内联模式恒原位。变量/主题经设施转发（含暗色跟随）",
       "preset-columns": "预设色板列数（正整数，默认 8）",
       "preset-rows": "预设色板行数上限（正整数；缺省不限制，显示全部预设）",
       "readonly": "只读：触发器不展开面板，编辑提交全部拦截",

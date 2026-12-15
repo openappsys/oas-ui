@@ -9,6 +9,70 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+// color-picker 浮层缺省 portal（面板搬入 body 级宿主，shadow 内原位查询失效）。本文件是
+// 既有原位行为基线验证（fixed 接口/翻转/夹取与面板挂载位置无关），统一 patch portal=off
+// 维持原位路径（patch 块与 cdn-i18n.spec.ts 同源；portal 专项见 color-picker-portal.spec.ts）
+const PORTAL_TAGS = [
+  'oas-select',
+  'oas-dropdown',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-cascader',
+  'oas-combobox',
+  'oas-auto-complete',
+  'oas-mentions',
+  'oas-popconfirm',
+  'oas-context-menu',
+  'oas-bottom-sheet',
+  'oas-curtain',
+  'oas-share-sheet',
+  'oas-page-loading',
+  'oas-backdrop',
+  'oas-coupon',
+  'oas-filter',
+  'oas-avatar-group',
+  'oas-chart',
+  'oas-kanban',
+  'oas-table',
+  'oas-color-picker',
+]
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((tags) => {
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element) patchTree(n)
+        }
+      }
+    })
+    // 穿透 open shadow（组件内部动态创建，如 schema-form）：document 层
+    // MutationObserver 不跨 shadow 边界 → attachShadow hook + 递归穿透所有 open shadow 且观察
+    const patchTree = (root: ParentNode) => {
+      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
+      for (const node of nodes) {
+        if (node instanceof Element && node.shadowRoot) {
+          patchTree(node.shadowRoot)
+          obs.observe(node.shadowRoot, { childList: true, subtree: true })
+        }
+      }
+    }
+    const origAttach = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const root = origAttach.call(this, init)
+      if (init.mode === 'open') {
+        obs.observe(root, { childList: true, subtree: true })
+        queueMicrotask(() => patchTree(root))
+      }
+      return root
+    }
+    obs.observe(document, { childList: true, subtree: true })
+    patchTree(document)
+  }, PORTAL_TAGS)
+})
+
 test('color-picker 右缘触发：面板 fixed 视口内、不撑横向滚动条、不被 overflow 祖先裁切', async ({ page }) => {
   await page.goto('/components/color-picker.html', {
     waitUntil: 'domcontentloaded',
@@ -610,7 +674,10 @@ test('color-picker 触屏：面板内 hue tap 不关且可调，外部非交互�
       waitUntil: 'domcontentloaded',
     })
     await up(page, '#cp-2d')
+    // 本用例自建 context（hasTouch），beforeEach 的 portal=off patch init script 不生效：
+    // 打开前显式关 portal，维持面板原位断言口径（portal 专项见 color-picker-portal.spec.ts）
     await page.evaluate(() => {
+      document.querySelector('#cp-2d')!.setAttribute('portal', 'off')
       const el = document.querySelector('#cp-2d')!
       el.scrollIntoView({ block: 'center' })
       // 外部非交互区：纯 div（无 click 语义）

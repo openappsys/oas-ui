@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { parseColor, formatColor, formatSwatch, type RGBA } from './color.js'
 import { registeredColorPickerCapabilities, onColorPickerCapabilityRegistered } from './oas-color-picker-capability.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -580,6 +581,7 @@ export class OASColorPicker extends OASElement {
       'preset-rows',
       'mode',
       'inline',
+      'portal',
       'recent',
       'recent-key',
     ]
@@ -633,6 +635,8 @@ export class OASColorPicker extends OASElement {
   /** 已完成的最近色载入标记 + 对应 key（key 变化时重新载入） */
   private recentLoaded = false
   private loadedRecentKey = ''
+  /** portal 会话（open 态把面板搬入 body 级宿主，规避 transform/contain 祖先捕获 fixed 包含块） */
+  private portalSession: OverlayPortalSession | null = null
 
   /**
    * 视口 resize / 祖先滚动重定位（类字段引用：addEventListener 规范去重 + onReconnect 幂等重挂）。
@@ -666,6 +670,9 @@ export class OASColorPicker extends OASElement {
   }
 
   override disconnectedCallback(): void {
+    // 先回收 portal 会话（面板归还 owner 子树原位、宿主移除不留孤儿），再走基类清理
+    this.portalSession?.destroy()
+    this.portalSession = null
     this.unsubCaps?.()
     this.unsubCaps = undefined
     super.disconnectedCallback()
@@ -701,6 +708,56 @@ export class OASColorPicker extends OASElement {
 
   private isInline(): boolean {
     return this.hasAttr('inline')
+  }
+
+  /** portal 开关：缺省 on；`off` 大小写不敏感回退原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * portal 会话同步（幂等）：want 命中才挂载/保活（复用会话刷新变量转发），否则拆会话还原原位。
+   * want 收齐四个条件：开态 + 非 inline（内嵌承载件恒原位）+ portal 未关 + 已连接主文档
+   * （SSR/未连接 mount 返回 null 静默原位——嵌在其它组件 shadow 内同样不搬出）。
+   */
+  private syncPortalSession(open: boolean): void {
+    const want = open && !this.isInline() && this.portalOn() && this.isConnected && this.getRootNode() === document
+    if (!want) {
+      this.portalSession?.destroy()
+      this.portalSession = null
+      return
+    }
+    if (!this.panel) return
+    if (this.portalSession) {
+      if (this.portalSession.host.shadowRoot?.contains(this.panel)) {
+        this.portalSession.forwardVars()
+        return
+      }
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalSession = mountOverlayPortal({
+      component: 'color-picker',
+      style: STYLE,
+      panel: this.panel,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      inheritContext: true,
+    })
+  }
+
+  /** 面板内后代双位置查询：原位走组件 shadow，portal 态走宿主 shadow（引用随节点搬移仍有效） */
+  private panelQuery<T extends Element = Element>(selector: string): T | null {
+    return (
+      this.shadow.querySelector<T>(selector) ?? this.portalSession?.host.shadowRoot?.querySelector<T>(selector) ?? null
+    )
+  }
+
+  /** designer 通道：面板当前所在 shadow 根（原位 = 组件 shadow；portal 态 = portal 宿主 shadow） */
+  panelRoot(): ShadowRoot | null {
+    const proot = this.portalSession?.host.shadowRoot
+    if (proot && this.panel && proot.contains(this.panel)) return proot
+    return this.shadow
   }
 
   /** mode 属性是否请求渐变模式（与 designer 能力是否注入无关） */
@@ -891,6 +948,8 @@ export class OASColorPicker extends OASElement {
     // inline：面板常显、无 popup 语义；否则走 open 状态机（首帧不派发事件）
     if (!inline) {
       const open = !locked && this.hasAttr('open')
+      // 会话同步先行（幂等）：open 变化与 portal/inline 属性开态动态切换都在这里搬移/还原
+      this.syncPortalSession(open)
       if (this.openSynced !== open) {
         this.openSynced = open
         this.syncPanelOpen(open)
@@ -898,6 +957,7 @@ export class OASColorPicker extends OASElement {
         if (this.booted && this.isConnected && !openFromHost) this.emit('open-change', { open })
       }
     } else {
+      this.syncPortalSession(false)
       this.openSynced = true
       this.panel?.classList.add('open')
       this.triggerEl?.setAttribute('aria-expanded', 'true')
@@ -1048,7 +1108,7 @@ export class OASColorPicker extends OASElement {
 
   /** 渲染最近色块：recent 未启用或空列表时整区隐藏；按签名增量重建 */
   private renderRecent(): void {
-    const box = this.shadow.querySelector<HTMLElement>('.recent')
+    const box = this.panelQuery<HTMLElement>('.recent')
     if (!box) return
     if (!this.recentEnabled() || this.recentColors.length === 0) {
       box.hidden = true
@@ -1126,7 +1186,7 @@ export class OASColorPicker extends OASElement {
   /** 预设只在内容签名变化时重建（避免每次 value 同步清空按钮、打断预设区焦点） */
   private renderPresets(): void {
     const sig = `${this.getAttr('preset', '')}|${this.getAttr('preset-columns', '')}|${this.getAttr('preset-rows', '')}`
-    const box = this.shadow.querySelector<HTMLElement>('.presets')
+    const box = this.panelQuery<HTMLElement>('.presets')
     if (!box) return
     if (sig === this.presetsSig && box.childElementCount > 0) return
     this.presetsSig = sig
@@ -1166,15 +1226,27 @@ export class OASColorPicker extends OASElement {
 
   private syncPanelOpen(open: boolean): void {
     if (!this.panel || !this.triggerEl) return
+    // 时序契约：先搬移（portal 会话）→ 再切显隐 → 开态后定位（display:none 面板测量全 0，
+    // 定位必须在显隐之后；定位在搬移之后才能量到面板最终位置）
+    this.syncPortalSession(open)
     this.panel.classList.toggle('open', open)
     this.triggerEl.setAttribute('aria-expanded', String(open))
-    if (open) addOutsideDismiss(this.handleOutsideClick)
-    else removeOutsideDismiss(this.handleOutsideClick)
+    if (open) {
+      this.positionPanel()
+      addOutsideDismiss(this.handleOutsideClick)
+    } else {
+      removeOutsideDismiss(this.handleOutsideClick)
+    }
   }
 
   private handleOutsideClick = (e: MouseEvent): void => {
     const path = e.composedPath()
-    if (!path.includes(this) && !path.some((n) => n instanceof Node && this.shadow.contains(n))) {
+    const portalHost = this.portalSession?.host
+    if (
+      !path.includes(this) &&
+      !path.some((n) => n instanceof Node && this.shadow.contains(n)) &&
+      !(portalHost && path.includes(portalHost))
+    ) {
       this.closeByKeyboard()
     }
   }
@@ -1239,20 +1311,20 @@ export class OASColorPicker extends OASElement {
 
   private syncControls(): void {
     const { r, g, b, a } = this.editColor()
-    this.shadow.querySelector<HTMLInputElement>('.r')!.value = String(Math.round(r))
-    this.shadow.querySelector<HTMLInputElement>('.g')!.value = String(Math.round(g))
-    this.shadow.querySelector<HTMLInputElement>('.b')!.value = String(Math.round(b))
+    this.panelQuery<HTMLInputElement>('.r')!.value = String(Math.round(r))
+    this.panelQuery<HTMLInputElement>('.g')!.value = String(Math.round(g))
+    this.panelQuery<HTMLInputElement>('.b')!.value = String(Math.round(b))
     const alphaOn = this.alphaEnabled()
-    const alphaRow = this.shadow.querySelector<HTMLElement>('.alpha-row')
+    const alphaRow = this.panelQuery<HTMLElement>('.alpha-row')
     if (alphaRow) alphaRow.toggleAttribute('hidden', !alphaOn)
-    const alphaInput = this.shadow.querySelector<HTMLInputElement>('.alpha')
+    const alphaInput = this.panelQuery<HTMLInputElement>('.alpha')
     if (alphaInput) {
       alphaInput.value = String(Math.round(a * 100))
       alphaInput.disabled = alphaOn && this.hasAttr('disabled-alpha')
     }
 
     // hex 输入条：内容 = 单色格式化文本（渐变模式 = 活动 stop 色）；仅在展开/未聚焦时回写
-    const hex = this.shadow.querySelector<HTMLInputElement>('[part="hex-input"]')
+    const hex = this.panelQuery<HTMLInputElement>('[part="hex-input"]')
     const open = this.isInline() || (this.hasAttr('open') && !this.isLocked())
     if (hex && open && document.activeElement !== hex) {
       hex.value = this.hexInputText()
@@ -1261,7 +1333,7 @@ export class OASColorPicker extends OASElement {
     }
 
     // clear 按钮：clearable + 有值 + 展开时可见
-    const clear = this.shadow.querySelector<HTMLButtonElement>('[part="clear"]')
+    const clear = this.panelQuery<HTMLButtonElement>('[part="clear"]')
     if (clear) {
       const visible = this.hasAttr('clearable') && this.hasValue && open
       clear.toggleAttribute('hidden', !visible)
@@ -1269,7 +1341,7 @@ export class OASColorPicker extends OASElement {
     }
 
     // 吸管：仅浏览器支持 EyeDropper 时可见
-    const eye = this.shadow.querySelector<HTMLButtonElement>('[part="eyedropper"]')
+    const eye = this.panelQuery<HTMLButtonElement>('[part="eyedropper"]')
     if (eye) eye.toggleAttribute('hidden', !this.eyeDropperSupported())
   }
 

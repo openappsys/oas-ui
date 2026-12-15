@@ -1043,6 +1043,7 @@
       "inline": "Inline mode: the panel renders in place always visible with the trigger hidden, no popup positioning contract, no `oas-open-change`",
       "mode": "Picking mode: `single` (default) / `gradient` (gradient editor; requires the designer capability — silently inert with a one-time dev warning when missing)",
       "open": "Controlled panel visibility (boolean attribute); ineffective while `readonly`/disabled; emits `oas-open-change` on change",
+      "portal": "Panel mounting: default `on` — when open, the panel portals to a body-level host (immune to transformed/contained ancestors capturing the fixed containing block, so anchoring stays exact in any layout); `off` falls back to in-place; `inline` mode is always in place. Vars/theme are forwarded via the shared facility (including dark-mode follow)",
       "preset-columns": "Preset swatch column count (positive integer, default 8)",
       "preset-rows": "Preset swatch row cap (positive integer; unset shows all presets)",
       "readonly": "Read-only: the trigger cannot open the panel and all edits are blocked",

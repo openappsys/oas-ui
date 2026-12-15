@@ -13,6 +13,8 @@ const GRAD_VALUE = 'linear-gradient(90deg, #ff0000 0%, #0000ff 100%)'
 
 function mount(attrs: Record<string, string> = {}): OASColorPicker {
   const el = new OASColorPicker()
+  // 默认 portal=off：入口语义断言面板原位；portal 专项在 portal.test 覆盖
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el

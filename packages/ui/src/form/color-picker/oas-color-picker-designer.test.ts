@@ -17,6 +17,8 @@ const DEFAULT_VALUE = '#0066ff'
 
 function mount(attrs: Record<string, string> = {}): OASColorPicker {
   const el = new OASColorPicker()
+  // 默认 portal=off：非 portal 单测断言面板原位；portal 专项在 portal.test 覆盖
+  el.setAttribute('portal', 'off')
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el
