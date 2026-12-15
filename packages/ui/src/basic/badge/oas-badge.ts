@@ -702,24 +702,48 @@ const STYLE = `
    条身贴对应边缘、高度收成一行文字（40×32），V 缺口朝对应方向；纵向位置由
    ribbon-vertical 控制（center 默认垂直居中 / top 贴顶边 / bottom 贴底边）。
    direction 是物理方向语义（RTL 下不翻转，同 drawer 的 placement），故用物理 left/right
-   定位而非逻辑属性；placement 对 left/right 不生效（规则后置覆盖） */
+   定位而非逻辑属性；placement 对 left/right 不生效（规则后置覆盖）
+   横挂裁字修复：带身 width: max-content 自适应（文字变长带身向卡内伸展，外端贴边不变，
+   min-width 40px 保住短文字视觉），燕尾尖角深度固定 12px（原 28% 百分比会随盒宽缩放，
+   文字避让量无法跟随——盒一宽尖角同步变宽，长文字仍被硬切，故改像素定深） */
 .ribbon.form-bookmark.direction-left,
 .ribbon.form-bookmark.direction-right {
-  top: 50%;
-  transform: translateY(-50%);
+  /* 垂直居中：top calc(50% - 16px) + transform none（高 32px 半高 16px，与 translateY(-50%)
+     等效）。不用 transform 定位——transform 合成层与 clip-path 叠加会在分数像素位置触发
+     Chromium 光栅化裁字（整页合成截图三组对照实锤：仅去 transform 后文字完整）；基类
+     translate 属性的 offset 微调通道保留不动（此处不写 translate: none） */
+  top: calc(50% - 16px);
+  transform: none;
   left: auto;
   right: auto;
+  width: max-content;
+  min-width: 40px;
   height: 32px;
   line-height: 32px;
   white-space: nowrap;
 }
 .ribbon.form-bookmark.direction-left {
   right: 0;
-  clip-path: polygon(28% 0, 100% 0, 100% 100%, 28% 100%, 0 50%);
+  /* 尖角在左端：文字列用等值物理 padding-left 让开 12px 裁切区
+     （用物理属性而非逻辑内边距——RTL 下逻辑属性会翻转导致避让失效） */
+  padding-left: 12px;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
 }
 .ribbon.form-bookmark.direction-right {
   left: 0;
-  clip-path: polygon(0 0, 72% 0, 100% 50%, 72% 100%, 0 100%);
+  /* 尖角在右端：镜像让位（padding-right 物理属性，同上不随 RTL 翻转） */
+  padding-right: 12px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+}
+/* 横挂文字列防压缩 + 显式 intrinsic 宽：.ribbon 是 flex 容器（基类 justify-content:center），
+   .ribbon-text 默认 flex-shrink:1 会被压窄——字形溢出 span 盒右缘后被 clip-path 100% 边界
+   硬切（短文字「NEW」实锤：span 盒矩形在带身内但真实字形已溢出，量 span 盒是假绿）；
+   且 item 含 display:contents 穿透内容（空 slot + fallback）时隐式贡献推导可能低估字形宽。
+   禁收缩 + item 显式 max-content 让带身宽度精确累加真实字形，长短文字均落在实体带身内 */
+.ribbon.form-bookmark.direction-left .ribbon-text,
+.ribbon.form-bookmark.direction-right .ribbon-text {
+  flex-shrink: 0;
+  width: max-content;
 }
 /* ribbon-vertical：top 贴顶边 / bottom 贴底边（center 走基类 50% 居中） */
 .ribbon.form-bookmark.direction-left.vertical-top,

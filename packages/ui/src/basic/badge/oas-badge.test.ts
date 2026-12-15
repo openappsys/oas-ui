@@ -857,22 +857,29 @@ describe('OASBadge ribbon-form 形态维度', () => {
     // bookmark：底部燕尾 V 缺口
     expect(cssRule(style, '.ribbon.form-bookmark')).toContain('50% 100%')
     expect(cssRule(style, '.ribbon.form-bookmark')).toContain('clip-path: polygon')
-    // bookmark 尖头方向：left 贴右缘缺口朝左 / right 贴左缘缺口朝右（物理定位，RTL 不翻转）
+    // bookmark 尖头方向：left 贴右缘缺口朝左 / right 贴左缘缺口朝右（物理定位，RTL 不翻转）；
+    // 尖角为固定像素深度（原 28% 百分比会随盒宽缩放，文字避让量无法跟随——横挂裁字根因）
     expect(cssRule(style, '.ribbon.form-bookmark.direction-left')).toContain(
-      'clip-path: polygon(28% 0, 100% 0, 100% 100%, 28% 100%, 0 50%)',
+      'clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%)',
     )
     expect(style).toMatch(/\.ribbon\.form-bookmark\.direction-left \{/)
     expect(style).toMatch(/\.ribbon\.form-bookmark\.direction-left \{\s*right: 0;/)
     expect(style).toMatch(/\.ribbon\.form-bookmark\.direction-right \{\s*left: 0;/)
     expect(style).toMatch(
-      /\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*clip-path: polygon\(0 0, 72% 0, 100% 50%, 72% 100%, 0 100%\)/,
+      /\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*clip-path: polygon\(0 0, calc\(100% - 12px\) 0, 100% 50%, calc\(100% - 12px\) 100%, 0 100%\)/,
     )
     // left/right 共享基线：高度收成一行文字 32px、默认垂直居中
     expect(style).toMatch(
       /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*height: 32px/,
     )
+    // left/right 共享基线：默认垂直居中——定位用 top calc(50% - 16px)
+    // + transform none（高 32px 半高 16px，与 translateY(-50%) 等效）：transform 合成层与
+    // clip-path 叠加会在分数像素位置触发 Chromium 光栅化裁字（三组对照实验实锤），禁回退
     expect(style).toMatch(
-      /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*transform: translateY\(-50%\)/,
+      /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*top: calc\(50% - 16px\)/,
+    )
+    expect(style).toMatch(
+      /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*transform: none;/,
     )
     // ribbon-vertical：top 贴顶边 / bottom 贴底边（center 走基类 50% 居中）
     expect(style).toMatch(
@@ -896,6 +903,57 @@ describe('OASBadge ribbon-form 形态维度', () => {
     expect(banner).not.toContain('clip-path')
     expect(cssRule(style, '.ribbon.form-banner::before')).toContain('clip-path: polygon(0 0, 100% 0, 0 100%)')
     expect(cssRule(style, '.ribbon.form-banner .ribbon-corner')).toContain('clip-path: polygon(0 0, 100% 0, 100% 100%)')
+  })
+
+  it('bookmark 横挂（left/right）：带身宽度自适应 + 固定像素尖角避让（文字不进裁切区）', () => {
+    const style = mount({
+      ribbon: '',
+      text: 'NEW',
+      'ribbon-form': 'bookmark',
+      'ribbon-direction': 'left',
+    }).shadowRoot!.querySelector('style')!.textContent!
+    // 共享基线：宽度自适应——带身随文字向卡内伸展（外端贴边不变），最小宽保持 40px 视觉
+    expect(style).toMatch(
+      /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*width: max-content/,
+    )
+    expect(style).toMatch(
+      /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*min-width: 40px/,
+    )
+    // direction-left：尖角在左端，固定像素深度；文字列用等值物理 padding-left 让开裁切区。
+    // 共享基线选择器列表末项也以 direction-* 结尾，cssRule 会先命中共享规则体，
+    // 故用「选择器紧跟 { + 首声明」锚定捕获组精确锁定个体规则
+    const left = style.match(/\.ribbon\.form-bookmark\.direction-left \{\s*right: 0;([^}]*)\}/)![1]!
+    expect(left).toContain('clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%)')
+    expect(left).toContain('padding-left: 12px')
+    expect(left).not.toContain('padding-inline')
+    // direction-right：镜像——尖角在右端、padding-right 等值让位
+    const right = style.match(/\.ribbon\.form-bookmark\.direction-right \{\s*left: 0;([^}]*)\}/)![1]!
+    expect(right).toContain('clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)')
+    expect(right).toContain('padding-right: 12px')
+    expect(right).not.toContain('padding-inline')
+    // 文字列防压缩 + 显式 intrinsic 宽：.ribbon 是 flex 容器，.ribbon-text 默认 flex-shrink:1
+    // 会被压窄（字形溢出 span 盒右缘被 clip-path 100% 边界硬切，短文字「NEW」实锤），
+    // 且含 display:contents 穿透内容（空 slot + fallback）的 item 隐式贡献推导可能低估字形宽——
+    // 禁收缩 + item 显式 max-content 让带身宽度精确累加真实字形，长短文字均落在实体带身内
+    expect(style).toMatch(
+      /\.ribbon\.form-bookmark\.direction-left \.ribbon-text,\s*\.ribbon\.form-bookmark\.direction-right \.ribbon-text \{\s*flex-shrink: 0;\s*width: max-content;/,
+    )
+    // 防压缩规则只作用于横挂：竖挂基类的 .ribbon-text 不得出现 flex-shrink / 显式宽
+    const baseText = cssRule(style, '.ribbon.form-bookmark .ribbon-text')
+    expect(baseText).toBe('')
+  })
+
+  it('bookmark 竖挂（down 默认）：几何不受横挂修复影响（40×56 + 对称 padding + 底部 V 缺口）', () => {
+    const style = mount({ ribbon: '', text: 'NEW' }).shadowRoot!.querySelector('style')!.textContent!
+    const base = cssRule(style, '.ribbon.form-bookmark')
+    expect(base).toContain('width: 40px')
+    expect(base).toContain('height: 56px')
+    expect(base).toContain('padding: 0 var(--oas-space-1)')
+    expect(base).toContain('clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%)')
+    // 横挂修复声明（自适应宽/尖角避让）不得渗入竖挂基类
+    expect(base).not.toContain('max-content')
+    expect(base).not.toContain('min-width')
+    expect(base).not.toContain('12px')
   })
 
   it('各形态与 placement 组合不冲突（form 与 placement class 并存且互不干扰）', () => {
