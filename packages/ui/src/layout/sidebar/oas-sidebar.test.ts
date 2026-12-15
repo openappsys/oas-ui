@@ -3439,6 +3439,17 @@ describe('OASSidebar 末轮复审修复批', () => {
     return deep?.dataset?.value ?? null
   }
 
+  /** portal 态感知的深层焦点标签名：供跨多层 shadow（宿主 → 自定义节点内部）断言用 */
+  const deepActiveTag = (tag: string): string | null => {
+    let active = document.activeElement as HTMLElement | null
+    for (let depth = 0; active?.isConnected && active.shadowRoot && depth < 8; depth++) {
+      const inner = active.shadowRoot.activeElement as HTMLElement | null
+      if (!inner || inner === active) break
+      active = inner
+    }
+    return active?.tagName === tag.toUpperCase() ? active.tagName : null
+  }
+
   /** 指定父项的 flyout 面板（portal 态在宿主 shadow，原位在组件 shadow） */
   const bizFlyout = (el: OASSidebar, parent = 'biz'): HTMLElement | null =>
     portalHost('flyout')?.shadowRoot?.querySelector<HTMLElement>(`[part="flyout"][data-parent="${parent}"]`) ??
@@ -3596,6 +3607,81 @@ describe('OASSidebar 末轮复审修复批', () => {
     expect(deepFocusValue(el), '焦点驻留面板内剩余项 mem').toBe('mem')
   })
 
+  // —— 终检驻留守卫跨 shadow 边界：renderLabel 传入带 open shadow 的自定义节点（shadow 内
+  //    可聚焦）时，deepActiveElement 下钻拿到的是 shadow 内元素——contains 不跨边界，
+  //    须按 composed 上溯判定驻留，否则终检误关面板并把焦点丢回 body ——
+
+  it('flyout focusout 终检：焦点驻留 renderLabel 传入的 shadow 内可聚焦节点 → 跨 shadow 判驻留保持打开', async () => {
+    stubMatchMedia(false)
+    const tag = 'oas-sidebar-rich-probe'
+    if (!customElements.get(tag)) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          constructor() {
+            super()
+            this.attachShadow({ mode: 'open' })
+            this.shadowRoot!.innerHTML = '<button type="button">shadow 内按钮</button>'
+          }
+        },
+      )
+    }
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    el.renderLabel = (item) => (item.value === 'mem' ? document.createElement(tag) : null)
+    openBizFlyout(el)
+    const memItem = makeEmptyWindow(el)
+    const frameQueue: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      frameQueue.push(cb)
+      return frameQueue.length
+    })
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 烧完 5 次宏任务重试（焦点持续悬空）→ 封顶拍把 rAF 终检排入帧队列
+    for (let i = 0; i < 7; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(frameQueue.length, '前置：rAF 终检已入队').toBe(1)
+    // 第 1 帧：焦点落进 shadow 内可聚焦节点（用户点进自定义 label 内部控件的同态；
+    // 从 body 落焦不触发面板项 focusout，链保持单条在途）
+    frameQueue[0]!()
+    const rich = bizFlyout(el)!.querySelector(tag) as HTMLElement
+    expect(rich, '前置：富 label 节点已随面板项渲染进面板').toBeInstanceOf(HTMLElement)
+    const innerBtn = rich.shadowRoot!.querySelector<HTMLElement>('button')!
+    innerBtn.focus()
+    expect(deepActiveTag('button'), '前置：深层焦点已到 shadow 内 button').toBe('BUTTON')
+    // 第 2 帧：终检读到深层焦点驻留面板内（跨 shadow）→ 保持打开（清链、不摘面板）
+    for (const cb of frameQueue.splice(0)) cb()
+    vi.unstubAllGlobals()
+    expect(portalHost('flyout'), '驻留 shadow 内节点：宿主保持（不被终检误关）').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(bizFlyout(el)!.hidden, '面板保持打开').toBe(false)
+    expect(deepActiveTag('button'), '焦点不丢 body（仍在 shadow 内按钮）').toBe('BUTTON')
+  })
+
+  it('flyout focusout 终检对照：焦点落面板外元素 → 照常关闭（composed 驻留判定不误放行）', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    openBizFlyout(el)
+    const memItem = makeEmptyWindow(el)
+    const frameQueue: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      frameQueue.push(cb)
+      return frameQueue.length
+    })
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    for (let i = 0; i < 7; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(frameQueue.length, '前置：rAF 终检已入队').toBe(1)
+    // 第 1 帧：焦点落到面板外 light DOM 元素
+    frameQueue[0]!()
+    const outside = document.createElement('input')
+    document.body.appendChild(outside)
+    outside.focus()
+    // 第 2 帧：终检读面板外落点 → 照常收口
+    for (const cb of frameQueue.splice(0)) cb()
+    vi.unstubAllGlobals()
+    expect(portalHost('flyout'), '焦点在面板外：宿主照常回收').toBeNull()
+    expect(el.hasAttribute('data-flyout-open'), '开态标记清除').toBe(false)
+    expect(bizFlyout(el)!.hidden, '面板照常收起').toBe(true)
+  })
+
   // —— I-1：在途检查链按「面板 + 会话序号」判定归属——只比对 parent 字符串时，断连重连/
   //    同拍关开后同值重开（data-parent 相同）的次世代面板会被旧链当「焦点在外」误关 ——
 
@@ -3640,6 +3726,43 @@ describe('OASSidebar 末轮复审修复批', () => {
     expect(portalHost('flyout'), '同拍关→开同一父项：宿主保持（旧链按会话作废，不误关）').toBeInstanceOf(HTMLElement)
     expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
     expect(deepFocusValue(el), '焦点驻留重开面板剩余项 mem').toBe('mem')
+  })
+
+  // —— 会话序号守卫独立隔离：互斥切换复用同一面板节点（面板在树校验恒不命中）+ 焦点全程
+  //    悬空 body（收口侧驻留/父项守卫均不命中）+ 归属校验重开后同值命中——三重兜底全被
+  //    场景绕开，仅会话序号校验能拦截旧链误关（删该校验本用例必红） ——
+
+  it('flyout focusout 空窗链在途 → 同拍互斥切换 A→B→A（复用同面板节点、焦点悬空 body）：旧链按会话作废不误关', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    // 指针语义（detail=1）开合面板：焦点不入面板、不落父项（全程悬空 body）
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    const pointerClick = (btn: HTMLElement): void => {
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+    }
+    pointerClick(parents[0]!)
+    expect(portalHost('flyout'), '前置：A 面板 portal 宿主在场').toBeInstanceOf(HTMLElement)
+    expect(document.activeElement, '前置：指针语义开面板焦点留 body').toBe(document.body)
+    const bizPanel = bizFlyout(el)!
+    // 空窗链在途：面板项 focusout（relatedTarget=侧栏）→ 微任务空窗重试链捕获当拍会话序号
+    bizPanel
+      .querySelector<HTMLElement>('[part="item"]')!
+      .dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 同拍互斥切换 A→B→A（均指针语义）：面板还原回组件 shadow 再搬回宿主，节点不换代
+    pointerClick(parents[1]!)
+    pointerClick(parents[0]!)
+    expect(el.hasAttribute('data-flyout-open'), '前置：同拍已重开 A').toBe(true)
+    expect(bizFlyout(el), '前置：A 面板节点复用（面板在树校验拦不住旧链）').toBe(bizPanel)
+    expect(document.activeElement, '前置：切换全程焦点仍悬空 body（驻留/父项守卫拦不住旧链）').toBe(document.body)
+    // 旧链各拍不得把重开的同值同节点面板当「焦点在外」关掉——只有会话序号校验能拦
+    await Promise.resolve()
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0))
+    await new Promise<void>((r) => requestAnimationFrame(() => r()))
+    await new Promise<void>((r) => requestAnimationFrame(() => r()))
+    expect(document.querySelectorAll('.oas-portal-sidebar-flyout').length, 'A 的 portal 宿主保持 1 个').toBe(1)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(bizFlyout(el)!.hidden, '面板未收起').toBe(false)
+    expect(document.activeElement, '收口不抢焦：焦点仍悬空 body').toBe(document.body)
   })
 
   it('flyout focusout 空窗：焦点永不落地 → rAF 终检后按已离开收口，无残留', async () => {

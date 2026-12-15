@@ -2288,10 +2288,34 @@ export class OASSidebar extends OASElement {
   }
 
   /**
+   * target 是否为 boundary 的跨 shadow 后代（沿 parentNode / ShadowRoot.host 上溯）：面板内
+   * renderLabel 等自定义通道传入带 open shadow 的节点时，deepActiveElement 下钻拿到的是
+   * shadow 内元素——Node.contains 不跨边界，须 composed 上溯才能判出「焦点仍在面板内」。
+   *
+   * 抵达文档级根（ownerDocument / body / documentElement）即终止（后代判定不可能再成立，
+   * 文档级根是焦点空窗的暂态落点或 body.focus() 这类明确落点）；boundary 为空恒 false。
+   */
+  private isComposedWithin(target: Node | null, boundary: Node | null | undefined): boolean {
+    if (!target || !boundary) return false
+    const doc = this.ownerDocument
+    let cur: Node | null = target
+    while (cur && cur !== doc && cur !== doc.body && cur !== doc.documentElement) {
+      if (cur === boundary) return true
+      cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null)
+    }
+    return false
+  }
+
+  /**
    * next 是否为 this 的跨 shadow 祖先（沿 parentNode / ShadowRoot.host 上溯）：组件嵌在
    * 消费方自定义元素 shadow 内时，portal 态 focusout 的 relatedTarget retarget 共同边界是
    * 外层宿主而非组件自身——只判 `next === this` 会让「回父项/移导航项」落进同步关闭路径
    * 误关面板。
+   *
+   * 与 isComposedWithin 方向相反（祖先 vs composed 子树内），不能互为委托：shadow 嵌套下
+   * 两个方向不对称——组件在宿主 shadow 内时，从宿主沿 light-DOM parentNode 上溯永远到不了
+   * shadow 后代组件，反向委托会把「外层宿主 retarget」误判失败、「组件内元素」误判命中
+   * （四轮复审 M-1 用例与 M-2 去重用例锁死这两个方向）。
    *
    * 文档级根（Document / body / documentElement）不算祖先：它们是焦点空窗的暂态落点或
    * body.focus() 这类明确落点，命中返回 false 使其落入同步关闭路径——误进空窗重试链会在
@@ -2309,13 +2333,13 @@ export class OASSidebar extends OASElement {
     return false
   }
 
-  /** 深层焦点是否驻留在给定 flyout（含其 portal 宿主）内——焦点 retarget 后须下钻判定 */
+  /** 深层焦点是否驻留在给定 flyout（含其 portal 宿主）内——焦点 retarget 后须下钻并跨 shadow 边界判定 */
   private deepFocusInFlyout(flyout: HTMLElement): boolean {
     const deep = this.deepActiveElement()
     if (!deep) return false
-    if (flyout.contains(deep)) return true
+    if (this.isComposedWithin(deep, flyout)) return true
     const host = this.flyoutPortal?.host
-    return !!host && (host === deep || host.contains(deep))
+    return !!host && this.isComposedWithin(deep, host)
   }
 
   private scheduleFlyoutOpen(value: string, btn: HTMLElement, flyout: HTMLElement): void {
