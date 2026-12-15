@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASCurtain } from './index.js'
+import '../../feedback/popover/index.js' // side effect：插槽内 popover 逐层退出用例需要 oas-popover 已注册
 
 function mount(attrs: Record<string, string> = {}, content = '幕帘内容'): OASCurtain {
   const el = new OASCurtain()
@@ -115,10 +116,45 @@ describe('OASCurtain 受控与关闭来源', () => {
     const el = mount({ 'storage-key': 'curtain-f' })
     const handler = vi.fn()
     el.addEventListener('oas-close', handler)
-    el.shadowRoot!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    // Esc 走共享 Esc 层栈（文档级收口）：从 document 派发模拟真实键盘事件到达层栈
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
     expect(el.hasAttribute('open')).toBe(false)
     expect(handler.mock.calls[0]![0].detail).toEqual({ reason: 'esc' })
     expect(window.localStorage.getItem('curtain-f')).toBe('1')
+  })
+
+  // I2 回归：curtain 是 aria-modal 模态浮层，Esc 归属权走共享 Esc 层逐层退出——
+  // 此前 shadow 本地拦截抢先消费，插槽内 popover 触发器上的 Esc 被 curtain 吞掉
+  //（第一次 Esc 误关 curtain、popover 悬空）。
+  it('默认插槽内 popover：Esc 先关 popover 再关 curtain（逐层退出）', async () => {
+    const el = mount({ 'storage-key': 'curtain-popover' }, '')
+    const pop = document.createElement('oas-popover')
+    pop.setAttribute('title', '浮层')
+    pop.innerHTML = '<button>触发</button>'
+    el.appendChild(pop)
+    await Promise.resolve()
+    const trigger = pop.querySelector<HTMLButtonElement>('button')!
+    trigger.click()
+    await Promise.resolve()
+    expect(pop.hasAttribute('open'), '前置：popover 已打开').toBe(true)
+    expect(el.hasAttribute('open'), '前置：curtain 保持打开').toBe(true)
+
+    // 第一次 Esc：焦点在插槽内 popover 触发器上，只关 popover（curtain 保持）
+    trigger.focus()
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(pop.hasAttribute('open'), '第一次 Esc 只关 popover').toBe(false)
+    expect(el.hasAttribute('open'), 'curtain 保持打开').toBe(true)
+
+    // 第二次 Esc：才关 curtain
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(el.hasAttribute('open'), '第二次 Esc 关 curtain').toBe(false)
+  })
+
+  it('IME 组合态 Esc 不关闭（取消组词交还输入法；由共享层栈守卫）', () => {
+    const el = mount({ 'storage-key': 'curtain-ime' })
+    // Esc 走共享 Esc 层栈（文档级收口）：isComposing 守卫在层栈，document 派发才真实到达
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, isComposing: true }))
+    expect(el.hasAttribute('open'), 'IME 组合态保持打开').toBe(true)
   })
 
   // 开态真实关闭即消费：stopPropagation（文档级监听不再收到，底层 modal/drawer 不被连带）。

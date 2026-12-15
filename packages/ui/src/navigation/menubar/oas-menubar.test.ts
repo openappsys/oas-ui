@@ -184,6 +184,25 @@ describe('OASMenubar', () => {
     expect(el.shadowRoot!.activeElement).toBe(topItems(el)[0])
   })
 
+  // M3 回归：顶级无展开子菜单（且汉堡未开）时 Esc 纯空操作，零消费——
+  // 此前无条件 preventDefault 吞掉事件，外层 modal/drawer 的共享 Esc 层收不到。
+  it('Esc 顶级无展开子菜单时零消费（冒泡给外层浮层）', () => {
+    const el = mount()
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    bar(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '无子菜单可收：不消费 Esc').toBe(false)
+  })
+
+  it('Esc 有实际收起（顶级已展开子菜单）时消费', () => {
+    const el = mount()
+    key(el, 'ArrowDown')
+    expect(openSubmenus(el).length).toBe(1)
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    bar(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '真实收起才消费').toBe(true)
+    expect(openSubmenus(el).length).toBe(0)
+  })
+
   it('ArrowRight 进入级联子菜单，ArrowLeft 逐级返回', () => {
     const el = mount()
     key(el, 'ArrowDown') // 打开 文件

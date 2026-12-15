@@ -7,6 +7,11 @@
 //    永远收不到 Esc（modal 先被关掉，弹层悬空）——现 popover/color-picker 开态即压入共享 Esc 层；
 // 3) 内层组件关闭态/组合态（IME）不消费 Esc，把底层 modal 一并吞掉或误关。
 // 门禁：第一次 Esc 只关弹层，第二次 Esc 才关 modal/drawer；关闭态不吞 Esc；isComposing 两层都不关。
+// 4) 嵌套菜单（dropdown/context-menu 内层 oas-menu）：顶层无展开子菜单 / 搜索词为空时纯空操作
+//    却无条件 preventDefault 吞掉 Esc → 外层浮层收不到，菜单关不掉（真实焦点在 .menu /
+//    .search-input 上按 Esc 必须逐层退出）；
+// 5) curtain（aria-modal 模态）shadow/portal 宿主本地拦截 Esc 抢占插槽内 popover 的 Esc 归属权
+//    （第一次 Esc 误关 curtain、popover 悬空）——curtain 开态压入共享 Esc 层逐层退出。
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
@@ -35,10 +40,10 @@ const SELECT_OPTIONS = JSON.stringify([
   { label: '香蕉', value: 'banana' },
 ])
 
-/** 注入一个打开态 modal，内容为指定标签 + 属性（light DOM 默认插槽） */
-async function mountModalWith(page: Page, tag: string, attrs: Record<string, string>): Promise<void> {
+/** 注入一个打开态 modal，内容为指定标签 + 属性（light DOM 默认插槽）；html 可覆盖默认插槽内容 */
+async function mountModalWith(page: Page, tag: string, attrs: Record<string, string>, html?: string): Promise<void> {
   await page.evaluate(
-    ({ id, tag, attrs }) => {
+    ({ id, tag, attrs, html }) => {
       document.getElementById(id)?.remove()
       const modal = document.createElement('oas-modal')
       modal.id = id
@@ -46,11 +51,12 @@ async function mountModalWith(page: Page, tag: string, attrs: Record<string, str
       modal.setAttribute('visible', '')
       const inner = document.createElement(tag)
       for (const [k, v] of Object.entries(attrs)) inner.setAttribute(k, v)
-      if (tag === 'oas-popover') inner.innerHTML = '<button>触发</button>'
+      if (html != null) inner.innerHTML = html
+      else if (tag === 'oas-popover') inner.innerHTML = '<button>触发</button>'
       modal.appendChild(inner)
       document.body.appendChild(modal)
     },
-    { id: MODAL_ID, tag, attrs },
+    { id: MODAL_ID, tag, attrs, html },
   )
   await page.waitForFunction(({ id, tag }) => !!document.querySelector(`oas-modal#${id}[visible] ${tag}`), {
     id: MODAL_ID,
@@ -302,4 +308,182 @@ test('isComposing 的 Esc 两层都不关（IME 组合取消组词）', async ({
   })
   expect(await page.evaluate((expr) => eval(expr), innerOpenAttr(CP_SCOPE, 'oas-color-picker'))).toBe(true)
   expect(await page.evaluate(modalOpen()), 'color-picker 与 modal 两层都保持打开').toBe(true)
+})
+
+// ===== C1 回归：嵌套 dropdown/context-menu 聚焦内层 oas-menu 按 Esc 关不掉 =====
+// 内层菜单顶层无展开子菜单 / 搜索词为空时纯空操作，此前无条件 preventDefault 吞掉事件，
+// 冒泡到 document 被 defaultPrevented 拦下，外层 dropdown/context-menu/modal 收不到 Esc。
+// 以下用例：真实焦点落进内层 .menu / .search-input，按真实键盘 Esc 逐层退出。
+
+const DROPDOWN_SCOPE = `oas-modal#${MODAL_ID}`
+const CTX_SCOPE = `oas-modal#${MODAL_ID}`
+const MENU_SCOPE = `oas-modal#${MODAL_ID}`
+const CURTAIN_ID = 'e2e-esc-layer-curtain'
+
+const dropdownOpen = (): string => `!!document.querySelector('${DROPDOWN_SCOPE} oas-dropdown[open]')`
+const curtainOpen = (): string => `!!document.querySelector('oas-curtain#${CURTAIN_ID}[open]')`
+
+/** context-menu 锚点是否已收起（portal="off"，anchor 停在本体 shadow 内；表达式串） */
+const ctxClosed = (): string =>
+  `(() => { const el = document.querySelector('${CTX_SCOPE} oas-context-menu'); const a = el?.shadowRoot?.querySelector('.menu-anchor'); return a == null ? null : a.hasAttribute('hidden') })()`
+
+/** 内层 oas-menu 搜索框当前值（表达式串） */
+const menuSearchValue = (): string =>
+  `(() => { const el = document.querySelector('${MENU_SCOPE} oas-menu'); return el?.shadowRoot?.querySelector('.menu-search-input')?.value ?? null })()`
+
+test('modal 内 dropdown（真实焦点在内层菜单）：Esc 逐层退出', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await mountModalWith(
+    page,
+    'oas-dropdown',
+    {
+      items: JSON.stringify([
+        { label: '新建', value: 'new' },
+        { label: '打开', value: 'open' },
+      ]),
+    },
+    '<button>操作</button>',
+  )
+  await up(page, `${DROPDOWN_SCOPE} oas-dropdown`)
+  await page.evaluate((scope) => {
+    ;(document.querySelector(`${scope} oas-dropdown`) as HTMLElement).querySelector<HTMLElement>('button')!.click()
+  }, DROPDOWN_SCOPE)
+  await page.waitForFunction((expr) => eval(expr) === true, dropdownOpen(), { timeout: 5000 })
+  // 真实焦点落进内层菜单（portal 开：anchor 随面板移至 body 级宿主，双位置解析）
+  await page.evaluate((scope) => {
+    const dd = document.querySelector(`${scope} oas-dropdown`)!
+    const root = dd.shadowRoot!.querySelector('oas-menu')
+      ? dd.shadowRoot!
+      : document.querySelector('.oas-portal-dropdown')!.shadowRoot!
+    ;(root.querySelector('oas-menu')!.shadowRoot!.querySelector('.menu') as HTMLElement).focus()
+  }, DROPDOWN_SCOPE)
+  expect(await page.evaluate(modalOpen()), '前置：modal 开').toBe(true)
+
+  // 第一次 Esc：焦点在菜单上、无展开子菜单 → 内层零消费，dropdown 共享层关闭菜单，modal 保持
+  await page.keyboard.press('Escape')
+  expect(await page.evaluate((expr) => eval(expr), dropdownOpen()), '第一次 Esc 只关 dropdown').toBe(false)
+  expect(await page.evaluate(modalOpen()), 'modal 保持打开').toBe(true)
+
+  // 第二次 Esc：才关 modal
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((expr) => !eval(expr), modalOpen(), { timeout: 5000 })
+})
+
+test('modal 内 context-menu（真实焦点在内层菜单）：Esc 逐层退出', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await mountModalWith(
+    page,
+    'oas-context-menu',
+    { portal: 'off' },
+    '<div tabindex="0" style="width: 80px; height: 32px">目标</div>',
+  )
+  await up(page, `${CTX_SCOPE} oas-context-menu`)
+  // 右键打开（打开即 focusMenu，真实焦点进内层菜单）
+  await page.evaluate((scope) => {
+    const el = document.querySelector(`${scope} oas-context-menu`) as HTMLElement
+    el.querySelector<HTMLElement>('div')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }),
+    )
+  }, CTX_SCOPE)
+  await page.waitForFunction((expr) => eval(expr) === false, ctxClosed(), { timeout: 5000 })
+  expect(await page.evaluate(modalOpen()), '前置：modal 开').toBe(true)
+
+  await page.keyboard.press('Escape')
+  expect(await page.evaluate((expr) => eval(expr), ctxClosed()), '第一次 Esc 只关 context-menu').toBe(true)
+  expect(await page.evaluate(modalOpen()), 'modal 保持打开').toBe(true)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((expr) => !eval(expr), modalOpen(), { timeout: 5000 })
+})
+
+test('modal 内 searchable menu（真实焦点在搜索框）：Esc 先清词再关 modal', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await mountModalWith(page, 'oas-menu', {
+    searchable: '',
+    items: JSON.stringify([
+      { label: '设置', value: 'settings' },
+      { label: '首页', value: 'home' },
+    ]),
+  })
+  await up(page, `${MENU_SCOPE} oas-menu`)
+  // 真实焦点 + 键入（非空搜索词）
+  await page.evaluate((scope) => {
+    ;(
+      document.querySelector(`${scope} oas-menu`)!.shadowRoot!.querySelector('.menu-search-input') as HTMLElement
+    ).focus()
+  }, MENU_SCOPE)
+  await page.keyboard.type('设')
+  await page.waitForFunction((expr) => eval(expr) !== '', menuSearchValue(), { timeout: 5000 })
+  expect(await page.evaluate(modalOpen()), '前置：modal 开').toBe(true)
+
+  // 第一次 Esc：清空非空搜索词（菜单本地真实消费），modal 保持打开
+  await page.keyboard.press('Escape')
+  expect(await page.evaluate((expr) => eval(expr), menuSearchValue()), '第一次 Esc 清空搜索词').toBe('')
+  expect(await page.evaluate(modalOpen()), 'modal 保持打开').toBe(true)
+
+  // 第二次 Esc：搜索词为空零消费 → modal 层收 Esc 关 modal
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((expr) => !eval(expr), modalOpen(), { timeout: 5000 })
+})
+
+// ===== I2 回归：curtain 本地拦 Esc 抢插槽内 popover 触发器 =====
+// curtain 此前在 shadow/portal 宿主上无条件拦截 Esc，插槽内 popover 打开时第一次 Esc
+// 误关 curtain、popover 悬空。现 curtain 开态压入共享 Esc 层，逐层退出。
+test('curtain 内插槽 popover：Esc 逐层退出（先关 popover 再关 curtain）', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.evaluate(
+    ({ id }) => {
+      document.getElementById(id)?.remove()
+      const curtain = document.createElement('oas-curtain')
+      curtain.id = id
+      curtain.setAttribute('persist', 'false')
+      curtain.setAttribute('open', '')
+      const pop = document.createElement('oas-popover')
+      pop.id = `${id}-pop`
+      pop.setAttribute('title', '浮层')
+      pop.innerHTML = '<button>触发</button>'
+      curtain.appendChild(pop)
+      document.body.appendChild(curtain)
+    },
+    { id: CURTAIN_ID },
+  )
+  await up(page, `oas-curtain#${CURTAIN_ID}`)
+  // 注意：curtain portal 桥接会把 light DOM 插槽内容搬进 body 级宿主（.oas-portal-curtain），
+  // 后代查询 `oas-curtain#x oas-popover` 会失效——popover 直接按自身 id 查询。
+  // 打开 popover + 聚焦插槽内触发器（模拟真实焦点位；popover Esc 走共享层栈）
+  await page.evaluate(
+    ({ pid }) => {
+      const pop = document.getElementById(pid) as HTMLElement
+      pop.querySelector<HTMLElement>('button')!.click()
+    },
+    { pid: `${CURTAIN_ID}-pop` },
+  )
+  await page.waitForFunction(
+    (pid) => document.getElementById(pid)?.hasAttribute('open') === true,
+    `${CURTAIN_ID}-pop`,
+    { timeout: 5000 },
+  )
+  await page.evaluate(
+    ({ pid }) => {
+      ;(document.getElementById(pid)!.querySelector('button') as HTMLElement).focus()
+    },
+    { pid: `${CURTAIN_ID}-pop` },
+  )
+  expect(await page.evaluate(curtainOpen()), '前置：curtain 开').toBe(true)
+
+  // 第一次 Esc：只关 popover，curtain 保持打开
+  await page.keyboard.press('Escape')
+  expect(
+    await page.evaluate((pid) => document.getElementById(pid)?.hasAttribute('open') === true, `${CURTAIN_ID}-pop`),
+    '第一次 Esc 只关 popover',
+  ).toBe(false)
+  expect(await page.evaluate(curtainOpen()), 'curtain 保持打开').toBe(true)
+
+  // 第二次 Esc：才关 curtain
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((expr) => !eval(expr), curtainOpen(), { timeout: 5000 })
 })

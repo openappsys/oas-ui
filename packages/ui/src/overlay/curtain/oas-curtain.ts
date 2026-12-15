@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /**
  * oas-curtain —— 幕帘（进入后一次性全屏浮层）。
@@ -24,7 +25,8 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
  * - `oas-close`：关闭，detail `{ reason }`（button / esc / backdrop / api）
  *
  * 无障碍：`role="dialog"` + `aria-modal="true"` + 标题或 i18n 兜底可读名称；
- * 打开时焦点进入关闭按钮、Tab 在面板内循环、Esc 关闭、关闭后焦点回到原处。
+ * 打开时焦点进入关闭按钮、Tab 在面板内循环、Esc 经共享 Esc 层栈逐层退出
+ * （插槽内 popover 等浮层先收、curtain 保持；IME 组合态不关）、关闭后焦点回到原处。
  */
 
 const STYLE = `
@@ -123,6 +125,10 @@ type CloseReason = 'button' | 'esc' | 'backdrop' | 'api'
 const FOCUSABLE_RE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
+// 模块级打开序登记：active 判「栈顶可见 curtain」——多层帷幕同开时 Esc 只关最上层
+// （与共享 Esc 层栈 LIFO 一致，断连重连乱序再压栈的场景兜底）。
+const openCurtains: OASCurtain[] = []
+
 export class OASCurtain extends OASElement {
   static override get observedAttributes(): string[] {
     return ['open', 'portal', 'storage-key', 'persist', 'auto', 'heading', 'mask-closable']
@@ -137,6 +143,8 @@ export class OASCurtain extends OASElement {
   private evaluated = false
   private wasOpen = false
   private returnFocus: HTMLElement | null = null
+  /** 共享 Esc 层释放句柄（开态压栈 / 关态与断连释放；幂等） */
+  private releaseEscapeLayer: (() => void) | null = null
 
   private template(): string {
     return `
@@ -237,16 +245,46 @@ export class OASCurtain extends OASElement {
     this.emit('close', { reason })
   }
 
+  /**
+   * 本地 keydown 只负责 Tab 焦点陷阱；Esc 不在本地拦截——curtain 是 role=dialog
+   * aria-modal 模态浮层，Esc 归属权走共享 Esc 层栈逐层退出（开态压栈，见 armEscapeLayer）：
+   * 焦点落在插槽内组件（如 popover 触发器）时，第一次 Esc 先关最上层弹层、curtain 保持，
+   * 第二次 Esc 才关 curtain；IME 组合态由层栈守卫不关。此前 shadow 本地无条件拦截会
+   * 吞掉插槽内组件的 Esc（误关 curtain、弹层悬空）。
+   */
   private onKey(e: KeyboardEvent): void {
     if (!this.hasAttribute('open')) return
-    if (e.key === 'Escape') {
-      // 开态真实关闭即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
-      e.preventDefault()
-      e.stopPropagation()
-      this.requestClose('esc')
-      return
-    }
     if (e.key === 'Tab') this.trapFocus(e)
+  }
+
+  /**
+   * 压入共享 Esc 层（update 打开瞬间调用；幂等）。断连态（isConnected=false）不压——
+   * attributeChangedCallback 在断连后仍会跑 update，压入幽灵层会吞掉后续 Esc。
+   *
+   * 层栈（shared/overlay-stack）是文档级 Esc 唯一收口点、LIFO 顺序：curtain 开态压栈后，
+   * 晚于 curtain 打开的浮层（插槽内 popover 等）先于本层收到 Esc；curtain 无 veto
+   * （active 已判开态，requestClose 必真实关闭），消费后不穿透底层。
+   */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    if (!this.isConnected) return
+    if (!openCurtains.includes(this)) openCurtains.push(this)
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'curtain',
+      active: () => this.hasAttribute('open') && openCurtains[openCurtains.length - 1] === this,
+      handle: () => {
+        this.requestClose('esc')
+        return true
+      },
+    })
+  }
+
+  /** 释放共享 Esc 层（幂等；同步移出打开序登记，便于重开后重新压栈到栈顶） */
+  private disarmEscapeLayer(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
+    const i = openCurtains.indexOf(this)
+    if (i >= 0) openCurtains.splice(i, 1)
   }
 
   /**
@@ -334,7 +372,8 @@ export class OASCurtain extends OASElement {
     })
     if (!session) return
     this.portalSession = session
-    // keydown 通道扩 portal 宿主：shadow 内监听在面板搬移后收不到 Esc/Tab（trap 失效）
+    // keydown 通道扩 portal 宿主：shadow 内监听在面板搬移后收不到 Tab（trap 失效）；
+    // Esc 不走本地通道（共享 Esc 层栈收口，见 onKey/armEscapeLayer 注释）
     session.host.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent))
   }
 
@@ -346,10 +385,19 @@ export class OASCurtain extends OASElement {
   }
 
   override disconnectedCallback(): void {
-    // open 态断连回收 portal 会话（不留孤儿宿主）
+    // open 态断连回收 portal 会话与 Esc 层（不留孤儿宿主/幽灵层）
     this.portalSession?.destroy()
     this.portalSession = null
+    this.disarmEscapeLayer()
     super.disconnectedCallback()
+  }
+
+  /**
+   * 断开重连：打开态补压 Esc 层——update() 的开关迁移分支被 wasOpen=true 跳过，
+   * 不补则重连后 Esc 永久失效（armEscapeLayer 幂等，已压栈时为空操作）。
+   */
+  protected override onReconnect(): void {
+    if (this.hasAttribute('open')) this.armEscapeLayer()
   }
 
   protected override update(): void {
@@ -370,7 +418,11 @@ export class OASCurtain extends OASElement {
       const active = document.activeElement
       this.returnFocus = active instanceof HTMLElement && active !== this ? active : null
       this.closeEl?.focus()
+      // 开态压入共享 Esc 层（Esc 逐层退出的归属权，见 armEscapeLayer 注释）
+      this.armEscapeLayer()
     } else if (!open && this.wasOpen) {
+      // 关态先释放 Esc 层再回焦（层栈不再响应 Esc）
+      this.disarmEscapeLayer()
       const target = this.returnFocus
       this.returnFocus = null
       if (target && target.isConnected) target.focus()

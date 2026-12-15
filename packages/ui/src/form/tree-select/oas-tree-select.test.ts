@@ -622,6 +622,22 @@ describe('OASTreeSelect 打开态 Tab 契约', () => {
     )
   })
 
+  it('键盘：IME 组合态搜索框 Esc 不收面板不还焦（取消组词交还输入法，对齐 Tab 分支）', () => {
+    const el = mount({ filterable: '' })
+    trigger(el).click()
+    expect(trigger(el).getAttribute('aria-expanded')).toBe('true')
+    const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    })
+    searchInput.dispatchEvent(composing)
+    expect(trigger(el).getAttribute('aria-expanded'), 'IME 组合期不收面板').toBe('true')
+    expect(el.shadowRoot!.activeElement, 'IME 组合期不移焦点').toBe(searchInput)
+  })
+
   it('面板内可聚焦元素（可展开节点 .toggle button）上 Tab：收面板还焦 trigger 且不拦截', () => {
     const el = mount()
     trigger(el).click()

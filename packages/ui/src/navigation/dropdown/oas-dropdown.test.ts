@@ -1382,6 +1382,28 @@ describe('OASDropdown 触发器语义与键盘焦点', () => {
     expect(el.shadowRoot!.activeElement === trigger || document.activeElement === trigger).toBe(true)
   })
 
+  // C1 回归：焦点真实落在内层菜单上按 Esc，内层菜单无子菜单可收时零消费——
+  // 事件冒泡到 document，由 dropdown 的共享 Esc 层关闭菜单并回焦触发器。
+  // 此前内层菜单无条件 preventDefault 吞掉事件，dropdown 收不到 Esc 关不掉。
+  it('焦点在内层菜单上按 Esc：菜单零消费，dropdown 层栈关闭并回焦触发器', async () => {
+    const el = mount()
+    const trigger = el.querySelector('button') as HTMLButtonElement
+    trigger.click()
+    await Promise.resolve()
+    // 真实焦点落进内层菜单（dropdown 打开即聚焦 .menu ul）
+    const list = innerMenuRoot(el).querySelector<HTMLElement>('.menu')!
+    list.focus()
+    expect(el.hasAttribute('open'), '前置：dropdown 开').toBe(true)
+    // composed: true 对齐真实浏览器（KeyboardEvent 恒 composed）；happy-dom 缺省 false
+    // 不跨 shadow 传播，补齐才能模拟「焦点在 shadow 内 → 冒泡到 document 层栈」的真实路径。
+    // 内层菜单零消费的可观察结果 = 层栈收到未被内层消费的 Esc（若菜单 preventDefault，
+    // 层栈见 defaultPrevented 即跳过，dropdown 不会关）→ dropdown 关闭且回焦触发器。
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true })
+    list.dispatchEvent(e)
+    expect(el.hasAttribute('open'), '外层 dropdown 共享 Esc 层关闭菜单（内层未吞 Esc）').toBe(false)
+    expect(el.shadowRoot!.activeElement === trigger || document.activeElement === trigger).toBe(true)
+  })
+
   it('hover 打开不抢焦点（悬停展开不移动键盘焦点）', async () => {
     const el = mount({ trigger: 'hover', 'hover-delay': '0' })
     const outside = document.createElement('button')

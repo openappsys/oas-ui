@@ -2003,8 +2003,9 @@ export class OASMenubar extends OASElement {
     return this.getAttr('close-on-select', '') !== 'false'
   }
 
-  /** 收起全部浮层并聚焦回打开子菜单的顶级项（菜单栏行为） */
-  private collapseAndFocusTop(): void {
+  /** 收起全部浮层并聚焦回打开子菜单的顶级项（菜单栏行为）；返回是否有实际收起（供 Esc 决定是否消费） */
+  private collapseAndFocusTop(): boolean {
+    const hadOpen = this.expanded.size > 0 || this.hamburgerOpen
     const parentIdx = this.parentTopIndex()
     this.activeStack = []
     this.expanded.clear()
@@ -2014,6 +2015,7 @@ export class OASMenubar extends OASElement {
     this.syncActive()
     this.syncRoving()
     this.focusCurrent()
+    return hadOpen
   }
 
   /** 键盘进入子菜单：展开并聚焦第一个/最后一个可用子项 */
@@ -2107,8 +2109,9 @@ export class OASMenubar extends OASElement {
         e.preventDefault()
         openOrSelect()
       } else if (e.key === 'Escape') {
-        e.preventDefault()
-        this.collapseAndFocusTop()
+        // 有实际收起才消费（真实收起才 preventDefault）；顶级无展开子菜单且汉堡未开时
+        // 纯空操作零消费——Esc 继续冒泡，由外层浮层（modal/drawer 层栈）正常关闭
+        if (this.collapseAndFocusTop()) e.preventDefault()
       } else if (e.key === 'Home') {
         e.preventDefault()
         this.activeIndex = enabled[0]!
@@ -2136,8 +2139,9 @@ export class OASMenubar extends OASElement {
         e.preventDefault()
         openOrSelect()
       } else if (e.key === 'Escape') {
-        e.preventDefault()
-        this.collapseAndFocusTop()
+        // 有实际收起才消费：汉堡开启时收汉堡、有展开子菜单时收子菜单；两者皆无时
+        // 纯空操作零消费（Esc 冒泡给外层浮层，同水平顶级分支口径）
+        if (this.collapseAndFocusTop()) e.preventDefault()
       } else if (e.key === 'Home') {
         e.preventDefault()
         this.activeIndex = enabled[0]!
@@ -2175,8 +2179,8 @@ export class OASMenubar extends OASElement {
         e.preventDefault()
         openOrSelect()
       } else if (e.key === 'Escape') {
-        e.preventDefault()
-        this.collapseAndFocusTop()
+        // 子菜单层：collapseAndFocusTop 必真实收起（activeStack 非空）——按返回值消费
+        if (this.collapseAndFocusTop()) e.preventDefault()
       } else if (e.key === 'Home') {
         e.preventDefault()
         this.activeIndex = enabled[0]!

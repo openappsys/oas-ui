@@ -2124,6 +2124,42 @@ describe('OASMenu searchable + shortcut（能力缺口）', () => {
     expect(items(el).length).toBe(3)
   })
 
+  it('searchable：Escape 清空非空搜索词时消费（真实清空过滤态）', () => {
+    const el = mount({ searchable: '' })
+    typeSearch(el, '设')
+    const input = inputOf(el)
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input.dispatchEvent(e)
+    expect(e.defaultPrevented, '真实清空才消费').toBe(true)
+    expect(input.value).toBe('')
+    expect(items(el).length).toBe(3)
+  })
+
+  // C1 回归：搜索词为空时 Esc 纯空操作，零消费——冒泡给外层 dropdown/context-menu
+  // 的共享 Esc 层正常关闭菜单（真实焦点落在搜索框上的关键路径）
+  it('searchable：搜索词为空时 Esc 零消费（冒泡给外层浮层）', () => {
+    const el = mount({ searchable: '' })
+    const input = inputOf(el)
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input.dispatchEvent(e)
+    expect(e.defaultPrevented, '空搜索词纯空操作：不消费').toBe(false)
+  })
+
+  it('searchable：IME 组合态 Esc 不清空搜索词（取消组词交还输入法）', () => {
+    const el = mount({ searchable: '' })
+    typeSearch(el, '设')
+    const input = inputOf(el)
+    const e = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    })
+    input.dispatchEvent(e)
+    expect(e.defaultPrevented, 'IME 组合态不消费').toBe(false)
+    expect(input.value, '组合态不清空搜索词').toBe('设')
+  })
+
   it('shortcut：items JSON 字段渲染 kbd 右端标注（对齐 menubar 视觉契约）', () => {
     const el = mount({ items: JSON.stringify([{ label: '新建', value: 'new', shortcut: 'Ctrl+N' }]) })
     const kbd = el.shadowRoot!.querySelector('kbd.shortcut')!
@@ -2564,6 +2600,28 @@ describe('OASMenu horizontal 键盘轴与 RTL 镜像', () => {
     expect(esc.defaultPrevented).toBe(true)
     expect(topItems(el)[1]!.classList.contains('open'), 'Escape 应收起子菜单').toBe(false)
     expect(activeOf(el)!.dataset.value, '退出后高亮父项').toBe('file')
+  })
+
+  // C1 回归：焦点真实落在菜单上按 Esc 时，顶层无展开子菜单 = 纯空操作，零消费——
+  // 此前无条件 preventDefault 把事件吞掉，冒泡到 document 被 defaultPrevented 拦下，
+  // 外层 dropdown/context-menu 的共享 Esc 层收不到，菜单关不掉。
+  it('Esc 顶层无展开子菜单时零消费（冒泡给外层 dropdown/context-menu 层栈关菜单）', () => {
+    const el = mount({ items: NESTED_ITEMS, mode: 'horizontal' })
+    const menu = menuOf(el)
+    const esc = key(menu, 'Escape')
+    expect(esc.defaultPrevented, '无子菜单可收：不消费 Esc').toBe(false)
+    expect(topItems(el)[1]!.classList.contains('open'), '无子菜单状态不变').toBe(false)
+  })
+
+  it('Esc 顶层收起点击展开的子菜单时才消费（真实收起）', () => {
+    const el = mount({ items: NESTED_ITEMS, mode: 'horizontal' })
+    const menu = menuOf(el)
+    // 点击展开（hover/点击展开但未用键盘进入：activeStack 仍空、expandedSet 非空）
+    topItems(el)[1]!.click()
+    expect(topItems(el)[1]!.classList.contains('open'), '前置：点击展开子菜单').toBe(true)
+    const esc = key(menu, 'Escape')
+    expect(esc.defaultPrevented, '真实收起才消费').toBe(true)
+    expect(topItems(el)[1]!.classList.contains('open'), '子菜单已收起').toBe(false)
   })
 
   it('子菜单层：ArrowDown/ArrowUp 竖向移动（水平模式子菜单仍是竖排列表）', () => {

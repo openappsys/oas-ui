@@ -247,6 +247,24 @@ describe('OASInputNumber 键盘与提交', () => {
     expect(changeCount).toBe(0)
   })
 
+  // M3 回归：无脏值时 Esc 纯空操作，零消费——不吞外层 modal/drawer 的 Esc。
+  it('Esc 无脏值时零消费（外层 modal 正常收 Esc）', () => {
+    const el = mount({ value: '5' })
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '无脏值：不消费 Esc').toBe(false)
+    expect(input(el).value, '无脏值显示不变').toBe('5')
+  })
+
+  it('Esc 有脏值时消费并还原（真实取消）', () => {
+    const el = mount({ value: '5' })
+    type(el, '99')
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input(el).dispatchEvent(e)
+    expect(e.defaultPrevented, '有脏值真实还原才消费').toBe(true)
+    expect(input(el).value, '还原为已提交值').toBe('5')
+  })
+
   it('readonly：input 只读、按钮禁用、键盘不步进', () => {
     const el = mount({ value: '5', readonly: '' })
     const i = input(el)

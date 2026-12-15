@@ -3,6 +3,7 @@ import { pickOnColor as pickOnColorBase } from '../../shared/on-color.js'
 import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 
 const STYLE = `
@@ -235,6 +236,10 @@ const STYLE = `
 `
 
 // ============ 模块级浮层栈：打开中的 tooltip 按打开先后排序，Esc 关闭最顶层 ============
+// Esc 归属：每个打开的 tooltip 同时压入 shared/overlay-stack 的共享 Esc 层
+// （压栈/释放在类内 armEscapeLayer/disarmEscapeLayer，随 registerTip/unregisterTip 的
+// 类内调用点同步执行）——层栈是文档级 Esc 唯一收口点，modal/drawer 先开时其层会先消费 Esc，
+// 本模块自己的 document 监听只作层栈不可达时的兜底（两通道经消费互斥不会双重关闭）。
 const tipLayers: OAStooltip[] = []
 
 function registerTip(t: OAStooltip): void {
@@ -251,6 +256,8 @@ function unregisterTip(t: OAStooltip): void {
 }
 
 function onTipKey(e: KeyboardEvent): void {
+  // 内层控件/弹层已消费的 Esc 不关 tooltip；IME 组合中的 Esc 用于取消组合，不关浮层
+  if (e.defaultPrevented || e.isComposing) return
   if (e.key !== 'Escape') return
   const top = tipLayers[tipLayers.length - 1]
   if (!top) return
@@ -326,6 +333,36 @@ export class OAStooltip extends OASElement {
   private openFromHost = false
   /** Esc 关闭后 restoreFocus 的 focusin 会重新触发打开——关闭瞬间置位，忽略下一条 focusin */
   private suppressFocusOpen = false
+  /** 共享 Esc 层释放句柄（开态压栈 / 关态与断连释放；幂等；随浮层栈注册点同步） */
+  private releaseEscapeLayer: (() => void) | null = null
+
+  /**
+   * 压入共享 Esc 层（update 打开瞬间调用；幂等）。断连态（isConnected=false）不压——
+   * attributeChangedCallback 在断连后仍会跑 update，压入幽灵层会吞掉后续 Esc。
+   *
+   * 层栈（shared/overlay-stack）是文档级 Esc 唯一收口点、LIFO 顺序：modal/drawer 先开时
+   * 其层先消费 Esc 的注册顺序问题由此消解（tooltip 与 popover/color-picker 同配方）。
+   * tooltip 无 veto：到此处必真实关闭（setOpen + restoreFocus 回焦豁免防重开），消费后
+   * 不穿透底层模态层。
+   */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    if (!this.isConnected) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'tooltip',
+      active: () => this.hasAttr('open'),
+      handle: () => {
+        this.setOpen(false, 'escape', 'escape-key')
+        this.restoreFocus()
+      },
+    })
+  }
+
+  /** 释放共享 Esc 层（幂等；置空句柄以便重开后重新压栈到栈顶） */
+  private disarmEscapeLayer(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
+  }
   /** virtual-anchor 元素跟随的监听是否已挂 */
   private followOpen = false
   private followRaf = 0
@@ -469,6 +506,7 @@ export class OAStooltip extends OASElement {
       this.cancelHide()
       this.cancelTouch()
       if (this.autoTimer) clearTimeout(this.autoTimer)
+      this.disarmEscapeLayer()
       unregisterTip(this)
       this.untrackScroll()
       document.removeEventListener('pointerdown', this.onDocPointerDown, true)
@@ -921,9 +959,15 @@ export class OAStooltip extends OASElement {
     this.lastReason = ''
     this.openFromHost = false
     this.prevOpen = open
-    // 模块级浮层栈（Esc 关闭用）：打开注册、关闭注销
-    if (open) registerTip(this)
-    else unregisterTip(this)
+    // 模块级浮层栈（Esc 关闭用）：打开注册、关闭注销；共享 Esc 层随开/关同步压栈/释放
+    // （先压层再登记模块栈：层栈监听先于模块兜底监听绑定，注册顺序即触发顺序）
+    if (open) {
+      this.armEscapeLayer()
+      registerTip(this)
+    } else {
+      this.disarmEscapeLayer()
+      unregisterTip(this)
+    }
     // append-to 挂载点
     this.ensurePortal()
     this.syncScrollFollow(open)

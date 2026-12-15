@@ -1037,7 +1037,9 @@ export class OASInputNumber extends OASFormElement {
     } else if (e.key === 'Enter') {
       this.commitFromInput()
     } else if (e.key === 'Escape') {
-      // 取消路径：还原本次键入（不派发事件）
+      // 取消路径：仅确有脏值（本次键入未提交）时还原并消费；无脏值时纯空操作零消费——
+      // Esc 继续冒泡，由外层浮层（modal/drawer 层栈）正常关闭
+      if (!this.dirty) return
       e.preventDefault()
       this.writeDisplay()
     }

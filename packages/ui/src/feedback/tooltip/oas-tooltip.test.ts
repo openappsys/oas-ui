@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OAStooltip } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 function mount(attrs: Record<string, string> = {}): OAStooltip {
   const el = new OAStooltip()
@@ -754,6 +755,30 @@ describe('OAStooltip', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await Promise.resolve()
     expect(btn.focus).toHaveBeenCalled()
+  })
+
+  // 同族收敛回归：tooltip 开态压入共享 Esc 层（与 popover/color-picker 同配方）——
+  // modal 先开时其层先消费 Esc 的注册顺序问题不再存在（一次 Esc 只关最上层）。
+  it('modal 层先开时 Esc 关 tooltip 而非误关 modal（共享 Esc 层 LIFO）', () => {
+    let modalClosed = 0
+    const releaseModal = pushEscapeLayer({
+      name: 'modal-test',
+      handle: () => {
+        modalClosed++
+        return true
+      },
+    })
+    const el = mount({ open: '', content: 'x' })
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      expect(el.hasAttribute('open'), 'Esc 关 tooltip（后开的层先收）').toBe(false)
+      expect(modalClosed, '底层 modal 不被连带').toBe(0)
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      expect(modalClosed, '第二次 Esc 才轮到 modal').toBe(1)
+    } finally {
+      releaseModal()
+    }
   })
 
   it('aria-describedby：打开时触发元素关联 tip id（role=tooltip）', async () => {

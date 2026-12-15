@@ -4,6 +4,7 @@ import { stableHash36 } from '../../shared/stable-id.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { computePosition, getViewport } from '../../overlay/floating/index.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /** 浮层与触发元素的默认间距（与 computePosition 的 GAP 一致） */
 const GAP = 8
@@ -125,6 +126,10 @@ const STYLE = `
 
 // 模块级 Esc 栈：所有打开中的折叠弹层按打开先后排序（后开者在上），
 // 共享一个 document keydown 处理器——一次 Esc 只关闭最顶层。栈空时自动移除监听，无孤儿。
+// Esc 归属：每个打开的折叠弹层同时压入 shared/overlay-stack 的共享 Esc 层
+// （压栈/释放在类内 armEscapeLayer/disarmEscapeLayer，随 registerLayer/unregisterLayer
+// 的类内调用点同步执行）——层栈是文档级 Esc 唯一收口点，modal/drawer 先开时其层会先消费
+// Esc，本模块自己的 document 监听只作层栈不可达时的兜底（两通道经消费互斥不会双重关闭）。
 const openLayers: OASAvatarGroup[] = []
 
 function registerLayer(p: OASAvatarGroup): void {
@@ -141,6 +146,8 @@ function unregisterLayer(p: OASAvatarGroup): void {
 }
 
 function onDocumentKey(e: KeyboardEvent): void {
+  // 内层控件/弹层已消费的 Esc 不关折叠弹层；IME 组合中的 Esc 用于取消组合，不关浮层
+  if (e.defaultPrevented || e.isComposing) return
   if (e.key !== 'Escape') return
   const top = openLayers[openLayers.length - 1]
   if (!top) return
@@ -216,6 +223,35 @@ export class OASAvatarGroup extends OASElement {
   /** 滚动/尺寸变化重定位监听是否已挂 */
   private scrollFollow = false
   private scrollRaf = 0
+  /** 共享 Esc 层释放句柄（开态压栈 / 关态与断连释放；幂等；随 Esc 栈注册点同步） */
+  private releaseEscapeLayer: (() => void) | null = null
+
+  /**
+   * 压入共享 Esc 层（openOverflow 调用；幂等）。断连态（isConnected=false）不压——
+   * 断连后误触发的开层路径不得写入幽灵层吞掉后续 Esc。
+   *
+   * 层栈（shared/overlay-stack）是文档级 Esc 唯一收口点、LIFO 顺序：modal/drawer 先开时
+   * 其层先消费 Esc 的注册顺序问题由此消解（与 popover 同配方）。handle 走
+   * closeOverflow(true)——Escape 路径带回焦豁免（refocusing）防程序性回焦重新触发展开，
+   * 消费后不穿透底层模态层。
+   */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    if (!this.isConnected) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'avatar-group',
+      active: () => this.overflowOpen,
+      handle: () => {
+        this.closeOverflow(true)
+      },
+    })
+  }
+
+  /** 释放共享 Esc 层（幂等；置空句柄以便重开后重新压栈到栈顶） */
+  private disarmEscapeLayer(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
+  }
   /** 面板 id（aria-controls 关联）：由 light DOM 头像子元素外征派生（FNV-1a base36），
    *  SSR 快照逐字节确定（数量 + 文本 + src），不再依赖模块级自增计数。
    *  懒派生一次、实例生命周期内不变（id 是关联锚点；子元素变化不换 id，aria-controls 稳定）。
@@ -281,7 +317,10 @@ export class OASAvatarGroup extends OASElement {
     })
 
     // 清理：Esc 栈 / 外点监听 / 计时器 / 滚动跟随（断开连接无孤儿）
-    this.onCleanup(() => unregisterLayer(this))
+    this.onCleanup(() => {
+      this.disarmEscapeLayer()
+      unregisterLayer(this)
+    })
     this.onCleanup(() => removeOutsideDismiss(this.handleOutside))
     this.onCleanup(() => {
       this.clearTimers()
@@ -372,6 +411,8 @@ export class OASAvatarGroup extends OASElement {
     this.syncOverflowList()
     this.panelEl?.setAttribute('aria-hidden', 'false')
     this.syncCountAria()
+    // 先压共享层再登记模块栈：层栈监听先于模块兜底监听绑定（注册顺序即触发顺序）
+    this.armEscapeLayer()
     registerLayer(this)
     addOutsideDismiss(this.handleOutside)
     this.syncScrollFollow(true)
@@ -388,6 +429,7 @@ export class OASAvatarGroup extends OASElement {
     this.portalSession = null
     this.panelEl?.setAttribute('aria-hidden', 'true')
     this.syncCountAria()
+    this.disarmEscapeLayer()
     unregisterLayer(this)
     removeOutsideDismiss(this.handleOutside)
     this.syncScrollFollow(false)

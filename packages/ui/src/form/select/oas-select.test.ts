@@ -508,6 +508,21 @@ describe('OASSelect', () => {
     expect(activeOf(el), 'IME 组合期不移焦点').toBe(searchInput)
   })
 
+  it('键盘：IME 组合态搜索框 Esc 不收面板不还焦（取消组词交还输入法，对齐 Tab 分支）', () => {
+    const el = mount({ searchable: '' })
+    open(el)
+    const searchInput = rootOf(el).querySelector<HTMLInputElement>('[part="search-input"]')!
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    })
+    searchInput.dispatchEvent(composing)
+    expect(trigger(el).getAttribute('aria-expanded'), 'IME 组合期不收面板').toBe('true')
+    expect(activeOf(el), 'IME 组合期不移焦点').toBe(searchInput)
+  })
+
   it('键盘：焦点在清空钮上 Tab 同样收面板（早退豁免只适用于 Enter/Space 原生按钮行为）', () => {
     const el = mount({ clearable: '', value: 'apple' })
     open(el)

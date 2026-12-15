@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
 import { OASAvatarGroup } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 function mount(count = 5): OASAvatarGroup {
   const el = new OASAvatarGroup()
@@ -169,6 +170,44 @@ describe('OASAvatarGroup +N 折叠弹层', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await sleep(0)
     expect(panel(el).getAttribute('aria-hidden')).toBe('true')
+  })
+
+  // 同族收敛回归：折叠弹层开态压入共享 Esc 层（与 popover 同配方）——
+  // modal 先开时其层先消费 Esc 的注册顺序问题不再存在（一次 Esc 只关最上层）。
+  it('modal 层先开时 Esc 关折叠弹层而非误关 modal（共享 Esc 层 LIFO）', async () => {
+    let modalClosed = 0
+    const releaseModal = pushEscapeLayer({
+      name: 'modal-test',
+      handle: () => {
+        modalClosed++
+        return true
+      },
+    })
+    const el = mount(5)
+    el.setAttribute('max', '3')
+    countBtn(el).click()
+    await sleep(0)
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      await sleep(0)
+      expect(panel(el).getAttribute('aria-hidden'), 'Esc 关折叠弹层（后开的层先收）').toBe('true')
+      expect(modalClosed, '底层 modal 不被连带').toBe(0)
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      expect(modalClosed, '第二次 Esc 才轮到 modal').toBe(1)
+    } finally {
+      releaseModal()
+    }
+  })
+
+  it('IME 组合态 Esc 不关闭折叠弹层（取消组词交还输入法）', async () => {
+    const el = mount(5)
+    el.setAttribute('max', '3')
+    countBtn(el).click()
+    await sleep(0)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, isComposing: true }))
+    await sleep(0)
+    expect(panel(el).getAttribute('aria-hidden'), 'IME 组合态保持打开').toBe('false')
   })
 
   it('外部点击关闭浮层', async () => {

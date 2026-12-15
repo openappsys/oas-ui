@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPopconfirm } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 function mount(attrs: Record<string, string> = {}, inner = '<button>删除</button>'): OASPopconfirm {
   const el = new OASPopconfirm()
@@ -300,6 +301,38 @@ describe('OASPopconfirm', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       expect(el.hasAttribute('open')).toBe(false)
       expect(reasons).toEqual(['esc'])
+    })
+
+    // 同族收敛回归：popconfirm 开态压入共享 Esc 层（与 popover 同配方）——
+    // modal 先开时其层先消费 Esc 的注册顺序问题不再存在（一次 Esc 只关最上层）。
+    it('modal 层先开时 Esc 关 popconfirm 而非误关 modal（共享 Esc 层 LIFO）', async () => {
+      let modalClosed = 0
+      const releaseModal = pushEscapeLayer({
+        name: 'modal-test',
+        handle: () => {
+          modalClosed++
+          return true
+        },
+      })
+      const el = mount({ open: '' })
+      await Promise.resolve()
+      try {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+        expect(el.hasAttribute('open'), 'Esc 关 popconfirm（后开的层先收）').toBe(false)
+        expect(modalClosed, '底层 modal 不被连带').toBe(0)
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+        expect(modalClosed, '第二次 Esc 才轮到 modal').toBe(1)
+      } finally {
+        releaseModal()
+      }
+    })
+
+    it('IME 组合态 Esc 不关闭（取消组词交还输入法）', async () => {
+      const el = mount({ open: '' })
+      await Promise.resolve()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, isComposing: true }))
+      expect(el.hasAttribute('open'), 'IME 组合态保持打开').toBe(true)
     })
 
     it('外部点击关闭 → reason=outside', async () => {

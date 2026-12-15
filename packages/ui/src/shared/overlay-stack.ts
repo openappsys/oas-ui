@@ -19,8 +19,11 @@
  *      浮层收不到 Esc，或一次 Esc 关错层）；
  *   2) focus 落在组件内（trigger/面板/输入框）的 Esc 由组件本地 keydown 分支处理：
  *      「真实执行关闭」时 `preventDefault()` + `stopPropagation()` 消费本次 Esc（事件
- *      不再传给底层 modal/drawer）；取消路径（oas-before-close 被拦截等）未实际关闭时
- *      不消费；已关闭时不消费不拦（Esc 继续传给底层模态层）；
+ *      不再传给底层 modal/drawer）。veto（取消路径被拦）口径按通道区分：
+ *      - 已入层栈的组件在栈顶被 veto（oas-before-close 拦截 / no-esc-close 决定不关）时
+ *        同样消费防穿透——Esc 已归属本层，决定不关不连带关底层（drawer/popover 先例）；
+ *      - 未入层栈的本地编辑取消路径（gantt/table-edit 等编辑语义、input-number 空脏值等）
+ *        未实际处理时不消费，已关闭/无可退状态时也不消费不拦（Esc 继续传给底层模态层）；
  *   3) document capture 仅用于「编辑态优先取消」类兜底（gantt/table-edit 等编辑语义，
  *      或 WebKit 点击不聚焦时补听），须与层栈二选一，不得双通道同挂（同一次 Esc 处理两次）。
  * - body 滚动锁：跨组件引用计数，最后一个释放时精确恢复宿主 inline 原值

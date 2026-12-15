@@ -1397,6 +1397,8 @@ export class OASTreeSelect extends OASFormElement {
   /** 搜索框键盘：↑/↓ 移动、Enter 选中、Esc 关闭并还焦 trigger、Tab 收面板还焦 trigger */
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
+      // IME 组合期的 Esc 用于取消组词，不关面板不还焦（对齐下方 Tab 分支与 cascader 先例）
+      if (e.isComposing) return
       // 开态才消费（真实收起即 preventDefault + stopPropagation，不传给底层 modal/drawer）；
       // 关闭态不吞 Esc
       if (!this.openState) return

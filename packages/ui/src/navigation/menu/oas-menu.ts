@@ -848,8 +848,14 @@ export class OASMenu extends OASElement {
   /** 过滤输入框键盘：Escape 清空；ArrowDown 把焦点交给菜单并高亮首个可见项 */
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
-      e.preventDefault()
+      // IME 组合期的 Esc 用于取消组词，不清空过滤态（交还输入法）
+      if (e.isComposing) return
       const input = e.target as HTMLInputElement
+      // 有非空搜索词才真实清空并消费（preventDefault，事件不再传给外层浮层）；
+      // 搜索词为空时纯空操作零消费——Esc 继续冒泡，由外层 dropdown/context-menu
+      // 的共享 Esc 层正常关闭菜单（焦点真实落在搜索框上的关键路径）
+      if (input.value === '') return
+      e.preventDefault()
       input.value = ''
       this.searchTerm = ''
       this.activeStack = []
@@ -2108,9 +2114,18 @@ export class OASMenu extends OASElement {
       e.preventDefault()
       this.activateActive()
     } else if (e.key === 'Escape') {
-      e.preventDefault()
-      if (atTop) collapseOpenMenus()
-      else this.leaveSubmenu()
+      if (atTop) {
+        // 顶层：有 hover/点击展开但未用键盘进入的子菜单才真实收起并消费；
+        // 无展开时纯空操作零消费——Esc 继续冒泡，由外层 dropdown/context-menu
+        // 的共享 Esc 层关闭菜单（焦点真实落在菜单上的关键路径）
+        if (this.expandedSet.size === 0) return
+        e.preventDefault()
+        collapseOpenMenus()
+      } else {
+        // 子菜单层退层：真实收起才消费（preventDefault，事件不再传给外层浮层）
+        e.preventDefault()
+        this.leaveSubmenu()
+      }
     } else if (atTop && horizontal) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault()

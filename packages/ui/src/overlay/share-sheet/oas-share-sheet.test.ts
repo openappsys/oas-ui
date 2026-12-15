@@ -167,6 +167,15 @@ describe('OASShareSheet 交互与事件', () => {
     }
   })
 
+  // M2 回归：IME 组合期的 Esc 用于取消组词，不关闭浮层。
+  it('IME 组合态 Esc 不关闭（取消组词交还输入法）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    el.shadowRoot!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true }),
+    )
+    expect(el.hasAttribute('open'), 'IME 组合态保持打开').toBe(true)
+  })
+
   it('show() 展开、close() 收起并派发 api 来源', () => {
     const el = mount({ channels: CHANNELS })
     const close = vi.fn()

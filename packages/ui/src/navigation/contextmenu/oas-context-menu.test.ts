@@ -106,6 +106,31 @@ describe('OASContextMenu', () => {
     expect(document.activeElement, '回焦到右键触发源').toBe(target)
   })
 
+  // C1 回归：焦点真实落在内层菜单上按 Esc，菜单无子菜单可收时零消费——
+  // 事件冒泡到 document，由 context-menu 的共享 Esc 层关闭菜单并回焦触发源。
+  it('焦点在内层菜单上按 Esc：菜单零消费，context-menu 层栈关闭并回焦触发源', async () => {
+    const el = mount()
+    const target = el.querySelector('div') as HTMLElement
+    target.tabIndex = 0
+    target.focus()
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+    await Promise.resolve()
+    const menu = ((el.shadowRoot!.querySelector('oas-menu') as (HTMLElement & { shadowRoot: ShadowRoot }) | null) ??
+      (document.querySelector('.oas-portal-contextmenu')?.shadowRoot?.querySelector('oas-menu') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null))!
+    const list = menu.shadowRoot.activeElement as HTMLElement
+    expect(list!.getAttribute('role'), '前置：焦点在内层菜单').toBe('menu')
+    // composed: true 对齐真实浏览器（KeyboardEvent 恒 composed）；happy-dom 缺省 false
+    // 不跨 shadow 传播，补齐才能模拟「焦点在 shadow 内 → 冒泡到 document 层栈」的真实路径。
+    // 内层菜单零消费的可观察结果 = 层栈收到未被内层消费的 Esc（若菜单 preventDefault，
+    // 层栈见 defaultPrevented 即跳过，context-menu 不会关）→ 菜单关闭且回焦触发源。
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true })
+    list.dispatchEvent(e)
+    expect(anchor(el).hasAttribute('hidden'), '外层 context-menu 共享 Esc 层关闭菜单（内层未吞 Esc）').toBe(true)
+    expect(document.activeElement, '回焦到右键触发源').toBe(target)
+  })
+
   describe('长按触发（移动端）', () => {
     it('长按默认 500ms 打开菜单并定位到触点', async () => {
       vi.useFakeTimers()

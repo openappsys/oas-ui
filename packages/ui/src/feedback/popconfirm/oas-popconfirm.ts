@@ -4,6 +4,7 @@ import { cssVarPx } from '../../shared/css-var.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { alertCirclePath } from '@oas-ui/icons/icons/alert-circle'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
@@ -295,6 +296,10 @@ const STYLE = `
 // 模块级 Esc 栈：所有打开中的 popconfirm 按打开先后排序（后开者在上），
 // 共享一个 document keydown 处理器——一次 Esc 只关闭最顶层（嵌套时即最内层）。
 // 栈空时自动移除监听，无孤儿。
+// Esc 归属：每个打开的 popconfirm 同时压入 shared/overlay-stack 的共享 Esc 层
+// （压栈/释放在类内 armEscapeLayer/disarmEscapeLayer，随 registerLayer/unregisterLayer
+// 的类内调用点同步执行）——层栈是文档级 Esc 唯一收口点，modal/drawer 先开时其层会先消费
+// Esc，本模块自己的 document 监听只作层栈不可达时的兜底（两通道经消费互斥不会双重关闭）。
 const openLayers: OASPopconfirm[] = []
 
 function registerLayer(p: OASPopconfirm): void {
@@ -311,6 +316,8 @@ function unregisterLayer(p: OASPopconfirm): void {
 }
 
 function onDocumentKey(e: KeyboardEvent): void {
+  // 内层控件/弹层已消费的 Esc 不关 popconfirm；IME 组合中的 Esc 用于取消组合，不关浮层
+  if (e.defaultPrevented || e.isComposing) return
   if (e.key !== 'Escape') return
   const top = openLayers[openLayers.length - 1]
   if (!top) return
@@ -379,6 +386,35 @@ export class OASPopconfirm extends OASElement {
   /** 滚动/尺寸变化重定位监听是否已挂 */
   private scrollFollow = false
   private scrollRaf = 0
+  /** 共享 Esc 层释放句柄（开态压栈 / 关态与断连释放；幂等；随 Esc 栈注册点同步） */
+  private releaseEscapeLayer: (() => void) | null = null
+
+  /**
+   * 压入共享 Esc 层（update 打开瞬间与 onReconnect 调用；幂等）。断连态（isConnected=false）
+   * 不压——attributeChangedCallback 在断连后仍会跑 update，压入幽灵层会吞掉后续 Esc
+   * （重连时 onReconnect 再补压）。
+   *
+   * 层栈（shared/overlay-stack）是文档级 Esc 唯一收口点、LIFO 顺序：modal/drawer 先开时
+   * 其层先消费 Esc 的注册顺序问题由此消解（与 popover 同配方）。关闭经 requestClose('esc')
+   * 走既有语义（hover 触发防抖同款），本层无 veto 分支——消费后不穿透底层模态层。
+   */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    if (!this.isConnected) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'popconfirm',
+      active: () => this.hasAttr('open'),
+      handle: () => {
+        this.requestClose('esc')
+      },
+    })
+  }
+
+  /** 释放共享 Esc 层（幂等；置空句柄以便重开后重新压栈到栈顶） */
+  private disarmEscapeLayer(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
+  }
   /** 面板/标题区 id（aria 关联）：由 title/description 身份属性派生（FNV-1a base36），
    *  SSR 快照逐字节确定，不再依赖模块级自增计数。懒派生一次、实例生命周期内不变——
    *  id 是关联锚点不承载语义，title 吸收/文案变更不换 id（避免 aria-controls 一瞬悬空）。
@@ -494,7 +530,10 @@ export class OASPopconfirm extends OASElement {
   private bindLifecycle(): void {
     if (this.lifecycleBound) return
     this.lifecycleBound = true
-    this.onCleanup(() => unregisterLayer(this))
+    this.onCleanup(() => {
+      this.disarmEscapeLayer()
+      unregisterLayer(this)
+    })
     this.onCleanup(() => removeOutsideDismiss(this.handleOutside))
     this.onCleanup(() => {
       if (this.openTimer) clearTimeout(this.openTimer)
@@ -530,6 +569,8 @@ export class OASPopconfirm extends OASElement {
   protected override onReconnect(): void {
     this.bindLifecycle()
     if (this.isPanelClosed()) return
+    // 先压共享层再登记模块栈：层栈监听先于模块兜底监听绑定（注册顺序即触发顺序）
+    this.armEscapeLayer()
     registerLayer(this)
     if (!this.isVirtual()) addOutsideDismiss(this.handleOutside)
     this.syncScrollFollow(true)
@@ -1132,6 +1173,8 @@ export class OASPopconfirm extends OASElement {
       // 不可聚焦，applyInitialFocus 会静默失败（焦点仍停在 trigger）——顺序必须先显示后聚焦
       this.popoverEl.setAttribute('aria-hidden', 'false')
       if (!this.wasOpen) {
+        // 先压共享层再登记模块栈：层栈监听先于模块兜底监听绑定（注册顺序即触发顺序）
+        this.armEscapeLayer()
         registerLayer(this)
         // 打开瞬间：焦点移入气泡（ok 按钮 > actions 首个可聚焦 > 面板 tabindex=-1）
         this.applyInitialFocus()
@@ -1155,6 +1198,7 @@ export class OASPopconfirm extends OASElement {
       this.popoverEl.setAttribute('aria-hidden', 'true')
       this.portalSession?.destroy()
       this.portalSession = null
+      this.disarmEscapeLayer()
       unregisterLayer(this)
       removeOutsideDismiss(this.handleOutside)
       this.syncScrollFollow(false)

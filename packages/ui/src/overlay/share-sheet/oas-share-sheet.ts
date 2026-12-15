@@ -357,6 +357,8 @@ export class OASShareSheet extends OASElement {
   private onKey(e: KeyboardEvent): void {
     if (!this.hasAttribute('open')) return
     if (e.key === 'Escape') {
+      // IME 组合期的 Esc 用于取消组词，不关闭浮层
+      if (e.isComposing) return
       // 开态真实关闭即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
       e.stopPropagation()

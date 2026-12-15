@@ -283,6 +283,18 @@ describe('OASPopover', () => {
       expect(el.hasAttribute('open'), 'IME 组合态不关闭').toBe(true)
     })
 
+    // M3 回归：断连态写 open（attributeChangedCallback 仍会跑 update）不得压入幽灵 Esc 层，
+    // 否则残留层会吞掉后续 Esc。isConnected 守卫拦下，重连时 onReconnect 再补压。
+    it('断连态写 open 不压入幽灵 Esc 层（isConnected 守卫）', () => {
+      const el = mount({ title: 'x' })
+      el.remove()
+      el.setAttribute('open', '')
+      expect(
+        (el as unknown as { releaseEscapeLayer: (() => void) | null }).releaseEscapeLayer,
+        '断连态不压层（防幽灵层吞后续 Esc）',
+      ).toBeNull()
+    })
+
     it('父层 open 期间子层受控可独立关闭，父不受影响', async () => {
       const { parent, child } = mountNested()
       child.removeAttribute('open')
