@@ -1605,13 +1605,17 @@ export class OASSidebar extends OASElement {
     // （否则宿主改 active/items 后，同一父项首次点击被判「再点关闭」空转一次）；
     // portal 会话一并回收——旧面板已随重建作废，不拆会话会留孤儿宿主
     this.flyoutOpen = null
-    this.flyoutKeyboardOpen = false
     this.syncFlyoutOpenAttr()
     this.clearFlyoutTimers()
     this.detachFlyoutPortal()
     // 双通道：items 属性显式设置时数据驱动优先；否则解析子元素收敛到同一 items 模型渲染
     if (this.hasAttribute('items')) this.parseItems()
     else this.parseChildItems()
+    // 重绘焦点保全：深层焦点在菜单内时记录所在项 value，重绘后同值项仍存在则恢复焦点。
+    // 子元素通道键盘重排的物理交换会触发观察器微任务二次 update，再次清空 nav 重建——
+    // 同步聚焦的新按钮被销毁、焦点丢 body。恢复仅限焦点本就在菜单内（不抢外部焦点）
+    const deepBefore = this.deepActiveElement()
+    const focusKeepValue = deepBefore && nav.contains(deepBefore) ? (deepBefore.dataset?.value ?? null) : null
     nav.innerHTML = ''
     // loading 骨架屏：渲染脉冲骨架行，不渲染菜单
     if (this.hasAttr('loading')) {
@@ -1650,6 +1654,13 @@ export class OASSidebar extends OASElement {
       }
       currentGroup = group || undefined
       nav.appendChild(this.renderItem(item, collapsed, active, 0, byGroup))
+    }
+    // 重绘焦点恢复：同值项仍存在则焦点跟随（preventScroll 防重排时视口跳动）
+    if (focusKeepValue != null) {
+      const restored = this.overlayQueryAll<HTMLElement>('[part="item"]').find(
+        (b) => b.dataset.value === focusKeepValue,
+      )
+      restored?.focus({ preventScroll: true })
     }
   }
 
@@ -1859,16 +1870,14 @@ export class OASSidebar extends OASElement {
       block.append(btn, flyout)
       btn.setAttribute('aria-haspopup', 'true')
       btn.setAttribute('aria-expanded', 'false')
-      btn.addEventListener('click', () => this.toggleFlyout(item.value, btn, flyout))
-      // 键盘打开通道：Enter/Space 走原生 click（只登记键盘开标记，toggleFlyout 消费后
-      // 焦点入面板首项）；ArrowDown 直开面板 + 入焦首项（父项按 Tab/方向键可入面板，
-      // portal 态面板不在自然 Tab 序内）。hover 打开不设标记，焦点不被劫持
+      // click 的 detail=0 判定键盘激活（Enter/Space 原生激活与编程激活 detail 恒 0，指针
+      // 点击 ≥1）——替代实例级粘性标记：标记在激活被拦截（宿主 preventDefault 等）时残留，
+      // 会让后续纯 hover 打开误抢焦点
+      btn.addEventListener('click', (e) => this.toggleFlyout(item.value, btn, flyout, (e as MouseEvent).detail === 0))
+      // ArrowDown 直开面板 + 入焦首项（父项按 Tab/方向键可入面板，portal 态面板不在自然
+      // Tab 序内）；Enter/Space 走 button 原生 click（detail=0 键盘激活语义）
       btn.addEventListener('keydown', (e) => {
         const ke = e as KeyboardEvent
-        if (ke.key === 'Enter' || ke.key === ' ') {
-          this.flyoutKeyboardOpen = true
-          return
-        }
         if (ke.key === 'ArrowDown') {
           ke.preventDefault()
           if (this.flyoutOpen !== item.value) this.toggleFlyout(item.value, btn, flyout)
@@ -1922,9 +1931,6 @@ export class OASSidebar extends OASElement {
 
   /** 当前打开的 flyout 父项 value（单开互斥） */
   private flyoutOpen: string | null = null
-  /** 键盘打开标记：Enter/Space 经原生 click 开面板，toggleFlyout 消费后焦点入面板首项
-   *  （portal 态 Tab 的自然 DOM 序不经过面板——键盘打开必须主动把焦点送进去） */
-  private flyoutKeyboardOpen = false
   private flyoutHoverTimer: ReturnType<typeof setTimeout> | null = null
   private flyoutLeaveTimer: ReturnType<typeof setTimeout> | null = null
   /** hover 延迟开合阈值（ms）：开 150 防掠过误开、关 300 留移向面板的宽限 */
@@ -1965,6 +1971,9 @@ export class OASSidebar extends OASElement {
     // 穿越 gap 会触发 block 的 pointerleave（关闭计时已启动），flyout 自身若无 pointerenter
     // 处理器，面板会在指针已在面板内悬停时仍于 300ms 后被关闭（实抓 hover 链路断裂）
     flyout.addEventListener('pointerenter', () => this.clearFlyoutTimers())
+    // 键盘焦点驻留面板：pointerleave 启动的关闭计时立即取消——焦点在面板内时面板不得被
+    // hover 关闭计时摘走（裸 hidden 会把焦点丢到 body）；焦点离开后由外点/Esc 等路径收口
+    flyout.addEventListener('focusin', () => this.clearFlyoutLeaveTimer())
     // 键盘导航（监听随节点走，原位/portal 宿主双位置同源）：↑/↓/Home/End 在面板内
     // 可见项间移动焦点——portal 态 nav 级监听收不到面板内事件，不补则面板内 ↑/↓ 失效
     flyout.addEventListener('keydown', (e) => this.onFlyoutKey(e))
@@ -2008,14 +2017,21 @@ export class OASSidebar extends OASElement {
   }
 
   /** 开合 flyout：单开互斥 + 定位引擎锚定父项 inline-end（RTL 镜像）+ 碰撞避让 */
-  private toggleFlyout(value: string, btn: HTMLElement, flyout: HTMLElement): void {
-    // 键盘开标记先取后清：互斥路径先走 closeAllFlyouts（会重置标记），后取会把
-    // Enter/Space 原生 click 开面板的入焦吞掉（实测焦点停留父项）
-    const keyboardOpen = this.flyoutKeyboardOpen
-    this.flyoutKeyboardOpen = false
+  private toggleFlyout(value: string, btn: HTMLElement, flyout: HTMLElement, keyboardOpen = false): void {
     if (this.flyoutOpen === value) {
       this.closeAllFlyouts(true)
       return
+    }
+    // 互斥切换前：深层焦点驻留旧面板内时先归还旧父项——直接 hidden/搬移旧宿主会把焦点丢 body
+    const oldOpen = this.flyoutOpen
+    if (oldOpen !== null) {
+      const oldFlyout = this.overlayQueryAll<HTMLElement>('[part="flyout"]').find((f) => f.dataset.parent === oldOpen)
+      if (oldFlyout && this.deepFocusInFlyout(oldFlyout)) {
+        const oldBtn = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
+          (b) => b.dataset.value === oldOpen,
+        )
+        oldBtn?.focus()
+      }
     }
     this.closeAllFlyouts(false)
     flyout.hidden = false
@@ -2026,8 +2042,8 @@ export class OASSidebar extends OASElement {
     // 先定位后搬移会按旧包含块算坐标，捕获祖先下面板落点错位）
     this.syncFlyoutPortal(flyout)
     this.positionFlyout(btn, flyout)
-    // 键盘打开：焦点移入面板首项（Enter/Space 的原生 click 路径与 ArrowDown 直开路径共用）；
-    // 指针/hover 打开不移动焦点
+    // 键盘打开（click detail=0 的 Enter/Space 原生激活）：焦点移入面板首项（portal 态
+    // Tab 的自然 DOM 序不经过面板——键盘打开必须主动把焦点送进去）；指针/hover 打开不动焦点
     if (keyboardOpen) this.focusFlyoutFirst(flyout)
   }
 
@@ -2047,7 +2063,6 @@ export class OASSidebar extends OASElement {
   private closeAllFlyouts(refocus: boolean): void {
     const openValue = this.flyoutOpen
     this.flyoutOpen = null
-    this.flyoutKeyboardOpen = false
     this.syncFlyoutOpenAttr()
     this.clearFlyoutTimers()
     // 会话先行拆解（面板还原回组件 shadow）再统一落关闭态——原位 hidden 切换与原实现一致
@@ -2068,6 +2083,21 @@ export class OASSidebar extends OASElement {
     this.flyoutLeaveTimer = null
   }
 
+  /** 只清 hover 关闭计时（焦点驻留面板时取消关闭，不影响 hover 开计时） */
+  private clearFlyoutLeaveTimer(): void {
+    if (this.flyoutLeaveTimer) clearTimeout(this.flyoutLeaveTimer)
+    this.flyoutLeaveTimer = null
+  }
+
+  /** 深层焦点是否驻留在给定 flyout（含其 portal 宿主）内——焦点 retarget 后须下钻判定 */
+  private deepFocusInFlyout(flyout: HTMLElement): boolean {
+    const deep = this.deepActiveElement()
+    if (!deep) return false
+    if (flyout.contains(deep)) return true
+    const host = this.flyoutPortal?.host
+    return !!host && (host === deep || host.contains(deep))
+  }
+
   private scheduleFlyoutOpen(value: string, btn: HTMLElement, flyout: HTMLElement): void {
     this.clearFlyoutTimers()
     this.flyoutHoverTimer = setTimeout(() => {
@@ -2078,9 +2108,15 @@ export class OASSidebar extends OASElement {
   private scheduleFlyoutClose(flyout: HTMLElement): void {
     this.clearFlyoutTimers()
     this.flyoutLeaveTimer = setTimeout(() => {
+      // 深层焦点驻留面板/其 portal 宿主内（指针离开但键盘焦点还在面板里操作）：驻留期间
+      // 不关闭——裸 hidden 会把焦点丢到 body，改归还父项又会打断面板内键盘导航；待焦点
+      // 离开后由外点/Esc/互斥切换等既有路径收口
+      if (this.flyoutOpen === flyout.dataset.parent && this.deepFocusInFlyout(flyout)) {
+        this.flyoutLeaveTimer = null
+        return
+      }
       flyout.hidden = true
       this.flyoutOpen = null
-      this.flyoutKeyboardOpen = false
       this.syncFlyoutOpenAttr()
       // portal 会话随关闭回收（面板还原回 item-block，宿主移除无孤儿）
       this.detachFlyoutPortal()

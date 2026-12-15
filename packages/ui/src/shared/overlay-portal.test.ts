@@ -279,6 +279,60 @@ describe('shared/overlay-portal', () => {
     expect(b.host.style.getPropertyValue('--oas-panel-color')).toBe('#eeeeee')
   })
 
+  it('onHostMutation：宿主 light 子元素属性变化触发回调（桥接后子元素通道属性不耳鸣）', async () => {
+    const { owner, panel, style } = rig()
+    const carrier = document.createElement('span')
+    carrier.setAttribute('slot', 'header')
+    owner.appendChild(carrier)
+    const onHostMutation = vi.fn()
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      slotSelector: '[slot]',
+      onHostMutation,
+    })!
+    sessions.push(s)
+    await flushObserver()
+    // 挂载期桥接搬迁的 childList 记录清掉，只看后续属性变化
+    onHostMutation.mockClear()
+    carrier.setAttribute('badge', '5')
+    await flushObserver()
+    expect(onHostMutation, '子元素属性变化（badge/disabled 等）须触发回调').toHaveBeenCalled()
+  })
+
+  it('onHostMutation：宿主自身属性变更（forwardVars/mirrorHostAttrs 写入）不触发回调（无转发回环）', async () => {
+    const { owner, panel, style } = rig()
+    const carrier = document.createElement('span')
+    carrier.setAttribute('slot', 'header')
+    carrier.setAttribute('badge', '1')
+    owner.appendChild(carrier)
+    const onHostMutation = vi.fn()
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      slotSelector: '[slot]',
+      mirrorHostAttrs: ['data-size'],
+      onHostMutation,
+    })!
+    sessions.push(s)
+    await flushObserver()
+    onHostMutation.mockClear()
+    // forwardVars 重写宿主 inline style + 镜像属性——宿主自身属性变更不得回调（否则死循环）
+    owner.setAttribute('data-size', 'small')
+    s.forwardVars()
+    s.forwardVars()
+    await flushObserver()
+    expect(onHostMutation, '宿主自身 style/镜像属性变更不触发回调').not.toHaveBeenCalled()
+    // 对照：子元素属性变化照常触发（过滤只针对宿主自身记录）
+    carrier.setAttribute('badge', '2')
+    await flushObserver()
+    expect(onHostMutation, '子元素属性变化照常触发').toHaveBeenCalled()
+  })
+
   it('监听生命周期：首个会话挂载启动、最后会话 destroy 断开，再挂载重启（成对启停零常驻）', () => {
     const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe')
     const disconnectSpy = vi.spyOn(MutationObserver.prototype, 'disconnect')

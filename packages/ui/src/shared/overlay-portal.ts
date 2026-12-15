@@ -345,10 +345,16 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   panel.style.pointerEvents = 'auto'
 
   if (onHostMutation) {
-    hostObserver = new MutationObserver(() => onHostMutation())
-    // 只观察宿主 light 子树的增删/文本——不含宿主自身 attributes：变量转发每次写宿主
-    // inline style（属性变异），若纳入观察会形成「转发 → 回调 → update → 转发」死循环
-    hostObserver.observe(host, { childList: true, subtree: true, characterData: true })
+    hostObserver = new MutationObserver((records) => {
+      // 宿主自身属性变更（forwardVars 写 inline style、mirrorHostAttrs 写镜像属性）不算内容
+      // 变化——纳入会形成「转发 → 回调 → update → 转发」死循环；子元素的属性变化
+      // （如桥接载体的 badge/disabled）照常触发消费方重解析
+      const contentChanged = records.some((record) => record.type !== 'attributes' || record.target !== host)
+      if (contentChanged) onHostMutation()
+    })
+    // childList/subtree/characterData + attributes（含子树）：桥接进宿主 light DOM 的子元素
+    // 载体后续属性变化也要送达消费方（子元素通道桥接态不耳鸣）；宿主自身属性由上方过滤排除
+    hostObserver.observe(host, { childList: true, subtree: true, characterData: true, attributes: true })
   }
   session.forwardVars()
   session.bridgeSlots()

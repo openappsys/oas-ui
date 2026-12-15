@@ -829,3 +829,259 @@ test('RTL + side=right 的 portal 抽屉：关闭态藏视觉左外、开态贴�
   expect(opened.mask, '遮罩盖满视口').toEqual({ left: 0, top: 0, width: 480, height: 800 })
   await page.evaluate(() => document.querySelector('#qa-drawer-rtl')?.remove())
 })
+
+// —— 二批 I-新1 回归：抽屉桥接态子元素通道属性失聪——载体迁入宿主 light DOM 后组件
+//    childObserver 收不到，设施 hostObserver 须观察属性并回灌 update。 ——
+test('portal 抽屉桥接态子元素通道属性变化：badge/disabled 变更照常刷新菜单', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  await page.evaluate(() => {
+    document.querySelector('#qa-drawer-carrier-attr')?.remove()
+    const el = document.createElement('oas-sidebar') as HTMLElement & { openDrawer(): void }
+    el.id = 'qa-drawer-carrier-attr'
+    el.setAttribute('mobile-breakpoint', '600')
+    el.innerHTML = `
+      <oas-sidebar-item value="a" icon="star">一</oas-sidebar-item>
+      <oas-sidebar-item value="b" icon="gear">二</oas-sidebar-item>
+    `
+    document.body.appendChild(el)
+    el.openDrawer()
+  })
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-drawer'))
+  const r = await page.evaluate(async () => {
+    const el = document.querySelector('#qa-drawer-carrier-attr')!
+    const host = document.querySelector('.oas-portal-sidebar-drawer')!
+    const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="a"]')
+    if (!carrier)
+      return { bridged: false as boolean, badgeText: null as string | null, disabledAfter: null as boolean | null }
+    const settle = async (pred: () => boolean): Promise<void> => {
+      const t0 = performance.now()
+      while (performance.now() - t0 < 5000) {
+        if (pred()) return
+        await new Promise((res) => requestAnimationFrame(res))
+      }
+    }
+    // 宿主侧载体属性变化（组件 childObserver 观察不到）
+    carrier.setAttribute('badge', '5')
+    await settle(() => !!host.shadowRoot!.querySelector('[data-value="a"] [part="badge"]'))
+    const badgeText =
+      host.shadowRoot!.querySelector<HTMLElement>('[data-value="a"] [part="badge"]')?.textContent ?? null
+    carrier.setAttribute('disabled', '')
+    await settle(
+      () => host.shadowRoot!.querySelector<HTMLElement>('[data-value="a"]')?.hasAttribute('disabled') === true,
+    )
+    const disabledAfter =
+      host.shadowRoot!.querySelector<HTMLElement>('[data-value="a"]')?.hasAttribute('disabled') ?? null
+    ;(el as HTMLElement & { closeDrawer(): void }).closeDrawer()
+    return { bridged: true, badgeText, disabledAfter }
+  })
+  expect(r.bridged, '前置：数据载体已随桥接迁入宿主 light DOM').toBe(true)
+  expect(r.badgeText, '宿主侧 badge 属性变化 → 抽屉菜单徽标刷新（桥接态不耳鸣）').toBe('5')
+  expect(r.disabledAfter, '宿主侧 disabled 属性变化 → 菜单项禁用刷新').toBe(true)
+  await page.evaluate(() => document.querySelector('#qa-drawer-carrier-attr')?.remove())
+})
+
+/** 深层焦点所在菜单项 value：优先探 flyout portal 宿主 shadow，其次组件 shadow */
+function flyoutFocusValue(page: import('@playwright/test').Page, sidebarId: string) {
+  return page.evaluate((id) => {
+    const sb = document.querySelector(id)
+    const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-flyout')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === sb,
+    )
+    const deep =
+      (portal?.shadowRoot?.activeElement as HTMLElement | null) ??
+      ((sb as HTMLElement)?.shadowRoot?.activeElement as HTMLElement | null)
+    return deep?.dataset?.value ?? null
+  }, sidebarId)
+}
+
+/** 折叠态树形 children flyout 固定装置（视口内 fixed 定位防碰撞钳位失真） */
+async function mountFlyoutFixture(
+  page: import('@playwright/test').Page,
+  id: string,
+): Promise<{ x: number; y: number }> {
+  await page.evaluate((fid) => {
+    document.querySelector(`#${fid}`)?.remove()
+    const el = document.createElement('oas-sidebar')
+    el.id = fid
+    el.setAttribute('collapsed', '')
+    el.setAttribute(
+      'items',
+      JSON.stringify([
+        {
+          label: '业务管理',
+          value: 'biz',
+          icon: 'star',
+          children: [
+            { label: '订单', value: 'ord' },
+            { label: '成员', value: 'mem' },
+          ],
+        },
+      ]),
+    )
+    el.style.cssText = 'position: fixed; top: 80px; left: 20px; height: 400px; z-index: 5000'
+    document.body.appendChild(el)
+  }, id)
+  return page.evaluate((fid) => {
+    const el = document.querySelector(`oas-sidebar#${fid}`)!
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    const r = btn.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }, id)
+}
+
+// —— 二批 M-新1 回归：pointerleave 启动 300ms 关闭计时 → 300ms 内键盘 ↓ 入焦面板 →
+//    计时到点焦点不丢 body、面板不被裸关（机制：focusin 取消计时 + 到点驻留检查）。 ——
+test('portal 折叠 flyout：pointerleave 关闭计时 × 键盘焦点驻留——计时到点焦点不丢 body', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  const btnBox = await mountFlyoutFixture(page, 'qa-flyout-focus')
+  // 键盘焦点先到父项，随后 hover 打开
+  await page.evaluate(() => {
+    const el = document.querySelector('oas-sidebar#qa-flyout-focus')!
+    ;(el.shadowRoot!.querySelector('[part="item"][aria-haspopup="true"]') as HTMLElement).focus()
+  })
+  await page.mouse.move(btnBox.x, btnBox.y)
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-flyout'))
+  // 键盘 ↓ 入焦面板首项
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-focus'), '键盘 ↓ 入焦面板首项').toBe('ord')
+  // 指针移离（block pointerleave → 启动 300ms 关闭计时）
+  await page.mouse.move(900, 800)
+  // audit-exception: 被测语义是「驻留超过 CLOSE_DELAY(300ms) 后面板仍在、焦点不丢」，
+  // 时间流逝即被测行为，无 DOM 信号可等
+  await page.waitForTimeout(500)
+  const r = await page.evaluate(() => {
+    const host = document.querySelector('.oas-portal-sidebar-flyout')
+    const flyout = host?.shadowRoot?.querySelector<HTMLElement>('[part="flyout"]')
+    const sb = document.querySelector('oas-sidebar#qa-flyout-focus')
+    const deep =
+      (host?.shadowRoot?.activeElement as HTMLElement | null) ??
+      ((sb as HTMLElement)?.shadowRoot?.activeElement as HTMLElement | null)
+    return {
+      flyoutOpen: !!flyout && !flyout?.hidden,
+      focusValue: deep?.dataset?.value ?? null,
+      focusIsBody: document.activeElement === document.body,
+    }
+  })
+  expect(r.focusIsBody, '焦点不丢 body').toBe(false)
+  expect(r.flyoutOpen, '计时到点焦点驻留面板：面板保持打开（不裸关）').toBe(true)
+  expect(r.focusValue, '深层焦点仍在面板首项').toBe('ord')
+  // 收尾：Esc 关闭归还父项
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-focus'), 'Esc 焦点归还父项').toBe('biz')
+  await page.evaluate(() => document.querySelector('#qa-flyout-focus')?.remove())
+})
+
+// —— 二批 M-新2 回归：键盘激活判定改 click detail=0——非受信 Enter keydown 未产生 click
+//    （激活被拦截场景）不得留下粘性标记，后续纯 hover 打开不抢焦点。 ——
+test('portal 折叠 flyout：Enter keydown 未产生 click 后 hover 打开不抢焦点（粘性标记无残留）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  const btnBox = await mountFlyoutFixture(page, 'qa-flyout-sticky')
+  // 派发非受信 Enter keydown（不触发原生 click——模拟宿主 preventDefault 拦截激活）
+  await page.evaluate(() => {
+    const el = document.querySelector('oas-sidebar#qa-flyout-sticky')!
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }))
+  })
+  // 纯 hover 打开
+  await page.mouse.move(btnBox.x, btnBox.y)
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-flyout'))
+  await expect
+    .poll(() => flyoutFocusValue(page, '#qa-flyout-sticky'), 'hover 打开不抢焦点——焦点仍停留父项 biz')
+    .toBe('biz')
+  // 反证：Esc 关掉 hover 面板后，同装置键盘 Enter 真激活（原生 click detail=0）仍入焦首项
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-flyout'))
+  await expect.poll(() => flyoutFocusValue(page, '#qa-flyout-sticky'), '键盘 Enter 激活照常入焦面板首项').toBe('ord')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('.oas-portal-sidebar-flyout').length)).toBe(0)
+  await page.evaluate(() => document.querySelector('#qa-flyout-sticky')?.remove())
+})
+
+// —— 二批既有缺陷回归：子元素通道 Alt+↓ 重排——swapChildEntries 触发观察器微任务
+//    二次 update 重绘 nav，销毁同步聚焦的按钮、焦点丢 body；重绘须保全焦点。真浏览器
+//    await 微任务后断言，portal on/off 双覆盖。 ——
+test('子元素通道 Alt+↓ 重排：微任务重绘后焦点仍在被移项（portal on/off 双覆盖）', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+  await page.evaluate(() => {
+    for (const id of ['qa-reorder-off', 'qa-reorder-on']) document.querySelector(`#${id}`)?.remove()
+    const make = (id: string, portal: string, mobileBp: string) => {
+      const el = document.createElement('oas-sidebar')
+      el.id = id
+      el.setAttribute('portal', portal)
+      el.setAttribute('mobile-breakpoint', mobileBp)
+      el.innerHTML = `
+        <oas-sidebar-item value="a">一</oas-sidebar-item>
+        <oas-sidebar-item value="b">二</oas-sidebar-item>
+        <oas-sidebar-item value="c">三</oas-sidebar-item>
+      `
+      el.style.cssText = 'position: fixed; top: 80px; height: 300px; z-index: 5000'
+      document.body.appendChild(el)
+    }
+    make('qa-reorder-off', 'off', '300')
+    make('qa-reorder-on', 'on', '600')
+  })
+  // portal=off 桌面实例：聚焦首项 → Alt+↓ → await 微任务（观察器二次重绘）后焦点仍在被移项
+  await page.evaluate(() => {
+    const el = document.querySelector('#qa-reorder-off')!
+    ;(el.shadowRoot!.querySelector('[data-value="a"]') as HTMLElement).focus()
+  })
+  await page.keyboard.press('Alt+ArrowDown')
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const el = document.querySelector('#qa-reorder-off')!
+          const order = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.nav [data-value]')].map(
+            (b) => (b as HTMLElement).dataset.value,
+          )
+          const deep = el.shadowRoot!.activeElement as HTMLElement | null
+          return { order, focus: deep?.dataset?.value ?? null, isBody: document.activeElement === document.body }
+        }),
+      'portal=off：重排后新序生效且焦点仍在被移项 a（微任务重绘不丢焦）',
+    )
+    .toEqual({ order: ['b', 'a', 'c'], focus: 'a', isBody: false })
+  // portal=on：移动抽屉打开态（nav 随面板迁入宿主 shadow）同样保全
+  await page.evaluate(() =>
+    (document.querySelector('#qa-reorder-on') as HTMLElement & { openDrawer(): void }).openDrawer(),
+  )
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-drawer'))
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const host = document.querySelector('.oas-portal-sidebar-drawer')
+          const deep = (host?.shadowRoot?.activeElement as HTMLElement | null) ?? null
+          return deep?.dataset?.value ?? null
+        }),
+      '前置：抽屉打开入焦首项',
+    )
+    .toBe('a')
+  await page.keyboard.press('Alt+ArrowDown')
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const host = document.querySelector('.oas-portal-sidebar-drawer')
+          const order = [...host!.shadowRoot!.querySelectorAll<HTMLElement>('.nav [data-value]')].map(
+            (b) => (b as HTMLElement).dataset.value,
+          )
+          const deep = host!.shadowRoot!.activeElement as HTMLElement | null
+          return { order, focus: deep?.dataset?.value ?? null, isBody: document.activeElement === document.body }
+        }),
+      'portal=on 抽屉态：重排后焦点仍在被移项 a（不丢 body）',
+    )
+    .toEqual({ order: ['b', 'a', 'c'], focus: 'a', isBody: false })
+  await page.evaluate(() => {
+    ;(document.querySelector('#qa-reorder-on') as HTMLElement & { closeDrawer(): void }).closeDrawer()
+    document.querySelector('#qa-reorder-off')?.remove()
+    document.querySelector('#qa-reorder-on')?.remove()
+  })
+})

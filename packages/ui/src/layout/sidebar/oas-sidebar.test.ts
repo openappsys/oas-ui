@@ -2587,3 +2587,207 @@ describe('OASSidebar portal 默认行为', () => {
     expect(el.shadowRoot!.querySelector('.drawer-layer'), '关闭后无残留层容器').toBeNull()
   })
 })
+
+// —— portal 二轮复审修复批：桥接态子元素属性失聪 / flyout 焦点驻留 / 键盘激活判定 /
+//    重排焦点保全。机制层单测；几何与感知由 sidebar-portal e2e 覆盖。——
+describe('OASSidebar portal 复审二批（桥接属性不耳鸣 / flyout 焦点驻留 / 键盘激活判定 / 重排焦点保全）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const portalHost = (kind: 'drawer' | 'flyout'): HTMLElement | null =>
+    document.querySelector<HTMLElement>(`.oas-portal-sidebar-${kind}`)
+
+  const TREE = JSON.stringify([
+    {
+      label: '业务管理',
+      value: 'biz',
+      icon: 'star',
+      children: [
+        { label: '订单', value: 'ord' },
+        { label: '成员', value: 'mem' },
+      ],
+    },
+    {
+      label: '系统设置',
+      value: 'sys',
+      icon: 'gear',
+      children: [{ label: '权限', value: 'perm' }],
+    },
+  ])
+
+  /** 深层焦点所在菜单项 value（组件 shadow 内单层即可；portal 断言走 e2e） */
+  const focusValue = (el: OASSidebar): string | null =>
+    (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset?.value ?? null
+
+  it('抽屉 portal 桥接态：宿主侧数据载体属性变化（badge/disabled）照常刷新菜单（不耳鸣）', async () => {
+    stubMatchMedia(true)
+    const el = mountSidebarChildren(
+      `<oas-sidebar-item value="a" icon="star">一</oas-sidebar-item>
+       <oas-sidebar-item value="b" icon="gear">二</oas-sidebar-item>`,
+      { portal: 'on' },
+    )
+    el.openDrawer()
+    const host = portalHost('drawer')!
+    const carrier = host.querySelector<HTMLElement>('oas-sidebar-item[value="a"]')
+    expect(carrier, '前置：数据载体已随桥接迁入宿主 light DOM').not.toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // 宿主侧属性变化（组件 childObserver 观察不到——桥接后载体在宿主侧）
+    carrier!.setAttribute('badge', '5')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const badge = host.shadowRoot!.querySelector<HTMLElement>('[data-value="a"] [part="badge"]')
+    expect(badge?.textContent, '宿主侧 badge 属性变化 → 抽屉菜单徽标刷新').toBe('5')
+    carrier!.setAttribute('disabled', '')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      host.shadowRoot!.querySelector<HTMLElement>('[data-value="a"]')!.hasAttribute('disabled'),
+      '宿主侧 disabled 属性变化 → 菜单项禁用刷新',
+    ).toBe(true)
+    el.closeDrawer()
+  })
+
+  it('flyout 焦点驻留（一）：pointerleave 启动关闭计时后焦点入面板，计时取消面板保持打开', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', items: TREE })
+      const block = el.shadowRoot!.querySelector<HTMLElement>('.item-block')!
+      const btn = block.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      btn.focus()
+      btn.dispatchEvent(new Event('pointerenter'))
+      vi.advanceTimersByTime(200) // hover 开延迟 150ms → 打开
+      const flyout = block.querySelector<HTMLElement>('[part="flyout"]')!
+      expect(flyout.hidden, '前置：hover 已打开面板').toBe(false)
+      // 指针离开（启动 300ms 关闭计时），随后键盘用户 ↓ 入焦面板首项
+      block.dispatchEvent(new Event('pointerleave'))
+      const first = flyout.querySelector<HTMLElement>('[part="item"]')!
+      first.focus()
+      vi.advanceTimersByTime(400)
+      expect(flyout.hidden, '焦点驻留面板：关闭计时已取消，面板保持打开').toBe(false)
+      expect(focusValue(el), '焦点仍在面板首项（不丢）').toBe('ord')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('flyout 焦点驻留（二）：焦点已在面板内时 pointerleave 计时到点不裸关（焦点不丢）', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', items: TREE })
+      const block = el.shadowRoot!.querySelector<HTMLElement>('.item-block')!
+      const btn = block.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      // 鼠标语义点击打开（detail≥1 不动焦点），随后键盘焦点驻留面板
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+      const flyout = block.querySelector<HTMLElement>('[part="flyout"]')!
+      expect(flyout.hidden, '前置：面板已打开').toBe(false)
+      const first = flyout.querySelector<HTMLElement>('[part="item"]')!
+      first.focus()
+      expect(focusValue(el), '前置：焦点驻留面板首项').toBe('ord')
+      // 指针离开 → 计时到点：焦点驻留面板内不得裸关（裸 hidden = 焦点丢 body）
+      block.dispatchEvent(new Event('pointerleave'))
+      vi.advanceTimersByTime(400)
+      expect(flyout.hidden, '计时到点焦点驻留面板：面板保持打开').toBe(false)
+      expect(focusValue(el), '焦点仍在面板首项').toBe('ord')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('flyout 互斥切换：焦点驻留旧面板内时先归还旧父项再拆旧面板（焦点不丢）', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const parents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"][aria-haspopup="true"]')]
+    const flyouts = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="flyout"]')]
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+    expect(flyouts[0]!.hidden, '前置：A 面板打开').toBe(false)
+    // 键盘焦点驻留 A 面板首项
+    const firstA = flyouts[0]!.querySelector<HTMLElement>('[part="item"]')!
+    firstA.focus()
+    expect(focusValue(el), '前置：焦点驻留 A 面板').toBe('ord')
+    // 鼠标点击父项 B（互斥切换，detail≥1）
+    parents[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+    expect(flyouts[0]!.hidden, 'A 面板关闭').toBe(true)
+    expect(focusValue(el), '焦点归还旧父项 biz（不遗留在被销毁的旧面板项上）').toBe('biz')
+    expect(flyouts[1]!.hidden, 'B 面板打开').toBe(false)
+  })
+
+  it('键盘激活判定（click detail=0）：面板打开且焦点入首项（Enter/Space 原生激活语义）', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    // detail 缺省 0 = 键盘/编程激活语义（Enter/Space 原生激活的 click detail 恒 0）
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    const flyout = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    expect(flyout.hidden, '面板打开').toBe(false)
+    expect(focusValue(el), '键盘激活语义：焦点入面板首项（Tab 不跳过面板）').toBe('ord')
+  })
+
+  it('鼠标点击（detail≥1）：面板打开但焦点不移动', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    btn.focus()
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }))
+    const flyout = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    expect(flyout.hidden, '面板打开').toBe(false)
+    expect(focusValue(el), '指针打开不动焦点（焦点停留父项）').toBe('biz')
+  })
+
+  it('Enter keydown 未产生 click（激活被拦截）：无粘性标记残留，随后 hover 打开不抢焦点', () => {
+    stubMatchMedia(false)
+    vi.useFakeTimers()
+    try {
+      const el = mount({ collapsed: '', items: TREE })
+      const block = el.shadowRoot!.querySelector<HTMLElement>('.item-block')!
+      const btn = block.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+      btn.focus()
+      // keydown（宿主侧可能 preventDefault 拦截原生激活 → click 不会到来）
+      btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }))
+      // 随后纯 hover 打开（无 click 路径）
+      btn.dispatchEvent(new Event('pointerenter'))
+      vi.advanceTimersByTime(200)
+      const flyout = block.querySelector<HTMLElement>('[part="flyout"]')!
+      expect(flyout.hidden, 'hover 打开面板').toBe(false)
+      expect(focusValue(el), 'hover 打开不抢焦点（键盘标记无残留）——焦点仍停留父项').toBe('biz')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ArrowDown 直开通道保留：开面板 + 焦点入首项（键盘打开语义不受标记移除影响）', () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: TREE })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    btn.focus()
+    btn.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }),
+    )
+    const flyout = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    expect(flyout.hidden, 'ArrowDown 开面板').toBe(false)
+    expect(focusValue(el), '焦点入面板首项').toBe('ord')
+  })
+
+  it('子元素通道 Alt+↓：观察器微任务二次重绘后焦点仍在被移项上（不丢 body）', async () => {
+    const el = mountSidebarChildren(
+      `<oas-sidebar-item value="a">一</oas-sidebar-item>
+       <oas-sidebar-item value="b">二</oas-sidebar-item>
+       <oas-sidebar-item value="c">三</oas-sidebar-item>`,
+    )
+    const firstBtn = () => el.shadowRoot!.querySelector<HTMLElement>('[data-value="a"]')!
+    firstBtn()!.focus()
+    firstBtn()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, composed: true, cancelable: true }),
+    )
+    // 同步阶段焦点跟随（既有语义）
+    expect(focusValue(el), '同步阶段焦点跟随被移项').toBe('a')
+    // 观察器微任务二次 update 重绘 nav——焦点不得被重绘抹掉
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(focusValue(el), '微任务重绘后焦点仍在被移项（重绘焦点保全）').toBe('a')
+  })
+})
