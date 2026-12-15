@@ -931,7 +931,7 @@ export class OASColorPicker extends OASElement {
     this.triggerEl?.addEventListener('click', () => this.toggleOpen())
     this.triggerEl?.addEventListener('keydown', (e) => {
       const key = (e as KeyboardEvent).key
-      if (key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard()
+      if (key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard(e as KeyboardEvent)
     })
 
     const num = (sel: string, key: 'r' | 'g' | 'b'): void => {
@@ -955,9 +955,9 @@ export class OASColorPicker extends OASElement {
     eye?.addEventListener('click', () => this.pickWithEyeDropper())
     this.shadow.querySelector<HTMLButtonElement>('[part="clear"]')?.addEventListener('click', () => this.clearValue())
 
-    // 面板内 Esc 关闭（数字/hex 输入获得焦点后仍可 Esc）
+    // 面板内 Esc 关闭（数字/hex 输入获得焦点后仍可 Esc）；组合态经 closeByKeyboard 入口拦截
     this.panel?.addEventListener('keydown', (e) => {
-      if ((e as KeyboardEvent).key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard()
+      if ((e as KeyboardEvent).key === 'Escape' && this.hasAttr('open')) this.closeByKeyboard(e as KeyboardEvent)
     })
 
     this.registerLifecycleCleanups()
@@ -1019,9 +1019,13 @@ export class OASColorPicker extends OASElement {
       } else if (open) {
         // 无迁移但展开：inline 期间宿主写 open 再切回非 inline 等路径不经 syncPanelOpen，
         // 幂等补挂展开态监听（外点关闭 + document 级 Esc 兜底），防关闭通道整体失效；
-        // 显隐（inline 常显残留的 .open 仍有效）与定位由下方既有管线兜住
-        addOutsideDismiss(this.handleOutsideClick)
-        document.addEventListener('keydown', this.handleDocEscape, true)
+        // 显隐（inline 常显残留的 .open 仍有效）与定位由下方既有管线兜住。
+        // 断连态（attributeChangedCallback 同步跑 update）不补挂：不再重连则监听与组件
+        // 引用永久泄漏；重连由 onReconnect + 紧随的 update 在连接态补挂
+        if (this.isConnected) {
+          addOutsideDismiss(this.handleOutsideClick)
+          document.addEventListener('keydown', this.handleDocEscape, true)
+        }
       } else {
         // 无迁移且收起：inline 常显切回非 inline 的 .open/aria 残留在此幂等清除
         // （inline 显隐走 :host([inline]) 规则，切回后残留 .open 会让面板卡在展开）；
@@ -1297,7 +1301,14 @@ export class OASColorPicker extends OASElement {
     this.writeOpenAttr(!this.hasAttr('open'))
   }
 
-  private closeByKeyboard(): void {
+  /**
+   * 键盘关闭（Esc）。可选事件用于目标通道统一拦截：IME 组合期的 Esc 由输入法消费
+   * （取消组词），不收面板——document capture 兜底已自行早退，但组合态 Esc 在 capture
+   * 早退后仍会继续传播到 trigger/panel 目标通道，统一在入口拦截 isComposing（对齐
+   * combobox「IME 组合期全键交还输入法」口径）；外点关闭等非键盘路径不传事件不受影响。
+   */
+  private closeByKeyboard(e?: KeyboardEvent): void {
+    if (e?.isComposing) return
     if (this.isLocked() || this.isInline()) return
     this.writeOpenAttr(false)
   }
@@ -1311,8 +1322,13 @@ export class OASColorPicker extends OASElement {
     this.triggerEl.setAttribute('aria-expanded', String(open))
     if (open) {
       this.positionPanel()
-      addOutsideDismiss(this.handleOutsideClick)
-      document.addEventListener('keydown', this.handleDocEscape, true)
+      // 断连态（attributeChangedCallback 同步跑 update）不挂全局监听：不再重连则监听
+      // 与组件引用永久泄漏；重连由 onReconnect + update 按开态补挂（与 syncPortalSession
+      // 的 isConnected 守卫同口径）。收起分支的摘除无需守卫（未挂时摘除为幂等 no-op）
+      if (this.isConnected) {
+        addOutsideDismiss(this.handleOutsideClick)
+        document.addEventListener('keydown', this.handleDocEscape, true)
+      }
     } else {
       removeOutsideDismiss(this.handleOutsideClick)
       document.removeEventListener('keydown', this.handleDocEscape, true)

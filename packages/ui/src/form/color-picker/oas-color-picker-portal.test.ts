@@ -396,6 +396,46 @@ describe('OASColorPicker portal', () => {
     expect(isOpen(el), '非组合态 Esc 照常收起').toBe(false)
   })
 
+  // 复审固化：isComposing 只守 document capture 不够——组合态 Esc 在 capture 早退后事件
+  // 仍继续传播进 shadow 内目标通道（hex-input 冒泡到 panel、trigger 自身），这两处此前
+  // 未判 isComposing 照常关面板（输入法取消组词被收面板打断）。目标通道与文档兜底同口径
+  // 拦截：closeByKeyboard 入口统一判 e.isComposing，非组合 Esc 照常收起且只派发一次
+  it('isComposing 的 Esc 自 hex-input（portal/原位）与 trigger 目标通道派发不收起面板；非组合 Esc 照常收起且只派发一次 open-change', () => {
+    const el = mount({ value: '#0b6cff' })
+    const transitions: boolean[] = []
+    el.addEventListener('oas-open-change', (e) => transitions.push((e as CustomEvent).detail.open))
+    trigger(el).click()
+    expect(isOpen(el), '打开').toBe(true)
+
+    // portal 态：hex 在 portal 宿主 shadow 内，keydown 冒泡至 panel 目标通道
+    const hexPortal = portalHost()!.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]')!
+    hexPortal.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true }),
+    )
+    expect(isOpen(el), '组合态 Esc（portal hex → panel 通道）不收起面板').toBe(true)
+
+    // 原位态：hex 在组件 shadow 内（capture 早退后事件继续传播，原位通道同样须拦截）
+    el.setAttribute('portal', 'off')
+    expect(isOpen(el), '开态切 off 开态保持').toBe(true)
+    const hexInPlace = el.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]')!
+    hexInPlace.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true }),
+    )
+    expect(isOpen(el), '组合态 Esc（原位 hex → panel 通道）不收起面板').toBe(true)
+
+    // trigger 目标通道：组合态与 document capture 双路径一致拦截
+    trigger(el).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true }),
+    )
+    expect(isOpen(el), '组合态 Esc（trigger 通道）不收起面板').toBe(true)
+    expect(transitions, '组合期全程零 open-change').toEqual([true])
+
+    // 非组合 Esc 照常收起（同一通道），capture + trigger 同拍只派发一次 false
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    expect(isOpen(el), '非组合态 Esc 照常收起').toBe(false)
+    expect(transitions, '关闭只派发一次 open-change').toEqual([true, false])
+  })
+
   it('portal 态 hex 聚焦守卫：聚焦输入非法中间态时外部 update 不回写覆盖', () => {
     const el = mount({ value: '#0b6cff' })
     trigger(el).click()
@@ -448,6 +488,72 @@ describe('OASColorPicker portal', () => {
 
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(isOpen(el), '二次断连后 document 外点点击不再关闭已卸载组件（监听已随 cleanup 摘除）').toBe(true)
+  })
+
+  // —— 断连态挂监听泄漏守卫：断连（attributeChangedCallback 同步跑 update）时 update 的
+  // 无迁移展开分支与 syncPanelOpen(true) 都会向 document 补挂监听——不再重连则监听与组件
+  // 引用永久泄漏（探针实测断连组件仍响应 document 外点被摘 open）。未连接时只同步状态，
+  // 重连由 onReconnect + 紧随的 update 在连接态补挂。——
+  it('断连态移除 inline（无迁移展开分支）不挂全局监听：不再重连不响应外点/Esc，重连后恢复', () => {
+    const el = mount({ value: '#0b6cff', inline: '', open: '' })
+    expect(panelEl(el)!.classList.contains('open'), 'inline 面板常显').toBe(true)
+
+    // 连接态对照：切回非 inline（无迁移路径监听补挂机制存活）→ 外点关闭正常
+    el.removeAttribute('inline')
+    expect(inPortal(el), '切回非 inline 按 open 搬入 portal').toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '连接态切回非 inline 后外点关闭正常（对照）').toBe(false)
+
+    // 重演病灶路径：恢复 inline open → 断连 → 断连态移除 inline（不重连）
+    el.setAttribute('inline', '')
+    el.setAttribute('open', '')
+    expect(panelEl(el)!.classList.contains('open'), 'inline 面板恢复常显').toBe(true)
+    el.remove()
+    el.removeAttribute('inline')
+    expect(panelEl(el)!.classList.contains('open'), '断连态移除 inline 后面板仍标记展开（只同步状态）').toBe(true)
+
+    // 不再重连：外点/Esc 均不作用于已卸载组件（监听未挂；修前在此外点会摘 open）
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen(el), '断连态不挂监听 → 外点/Esc 不作用于已卸载组件').toBe(true)
+    expect(portalHost(), '断连态不建 portal 孤儿宿主').toBeNull()
+
+    // 重连：onReconnect + update 按开态补挂，外点关闭恢复正常
+    document.body.appendChild(el)
+    expect(inPortal(el), '重连后按开态恢复会话').toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '重连后外点关闭恢复正常').toBe(false)
+    expect(portalHost(), '关闭后会话回收').toBeNull()
+  })
+
+  it('断连态写 open（syncPanelOpen 迁移路径）不挂全局监听：不再重连不响应外点/Esc，重连后恢复', () => {
+    const el = mount({ value: '#0b6cff', open: '' })
+    expect(inPortal(el), '前置：按 open 搬入 portal').toBe(true)
+
+    // 连接态对照：外点关闭 → 重开（监听经 syncPanelOpen 重挂）恢复开态
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '连接态外点关闭正常（对照）').toBe(false)
+    trigger(el).click()
+    expect(isOpen(el), '重开后开态保持（监听已重挂）').toBe(true)
+
+    // 开态断连 → 断连态摘 open 再写 open（update 走 syncPanelOpen(true) 迁移路径）
+    el.remove()
+    el.removeAttribute('open')
+    el.setAttribute('open', '')
+    expect(panelEl(el)!.classList.contains('open'), '断连态写 open 面板仍标记展开').toBe(true)
+    expect(portalHost(), '断连态 syncPanelOpen 不建 portal 孤儿宿主').toBeNull()
+
+    // 不再重连：外点/Esc 均不作用于已卸载组件（监听未挂；修前 syncPanelOpen(true) 在断连态挂监听）
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen(el), '断连态不挂监听 → 外点/Esc 不作用于已卸载组件').toBe(true)
+
+    // 重连：onReconnect + update 按开态补挂，外点关闭恢复正常
+    document.body.appendChild(el)
+    expect(inPortal(el), '重连后按开态恢复会话').toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(isOpen(el), '重连后外点关闭恢复正常').toBe(false)
+    expect(portalHost(), '关闭后会话回收').toBeNull()
   })
 
   it('portal="off" 原位 hex 聚焦守卫：组件 shadow 内聚焦时外部 update 不回写覆盖', () => {

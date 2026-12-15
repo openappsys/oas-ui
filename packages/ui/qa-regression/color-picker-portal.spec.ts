@@ -7,6 +7,7 @@
 // 4. Esc / 外点关闭还原（面板归还原位、宿主移除、再开复用正常）
 // 5. 开态切 dark：主题共享监听重跑变量转发，面板底色跟随（#ffffff → #18181b）
 // 6. 全程 console 零告警
+// 7. IME 组合态 Esc 自 hex-input 目标通道派发不收面板（真实 Esc 照常关闭）
 
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { up } from './helpers'
@@ -387,4 +388,37 @@ test('portal 默认 on：0%/100% 手柄凸出轨道外侧 4px 按下不跳位（
   expect(await changesOf(), '100% 外侧按下同样零 change').toBe(baseline)
   await page.mouse.up()
   expect(await changesOf(), '原位松开无移动不产生提交').toBe(baseline)
+})
+
+// 复审固化：IME 组合期 Esc 只守 document capture 不够——焦点在 hex-input 时组合态 Esc
+// 经 shadow 内目标通道（hex 冒泡到 panel）传播仍会收面板（输入法取消组词被收面板打断）。
+// 目标通道与文档兜底须同口径拦截：组合态派发面板保持展开，真实 Esc（非组合）照常关闭。
+test('portal：聚焦 hex-input 后组合态（isComposing）Esc 面板保持展开，真实 Esc 照常关闭', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto('/components/color-picker.html', { waitUntil: 'domcontentloaded' })
+  await up(page, HOST)
+
+  const host = await openPanel(page, HOST)
+  await expect(host.locator('[part="panel"]')).toBeVisible()
+
+  // 聚焦 portal 宿主 shadow 内的 hex-input，派发冒泡的组合态 Esc（bubbles + composed，
+  // document capture 早退后事件仍继续传播到 panel 目标通道）
+  await page.evaluate(() => {
+    const portal = document.querySelector<HTMLElement>('.oas-portal-color-picker')!
+    const hex = portal.shadowRoot!.querySelector<HTMLInputElement>('[part="hex-input"]')!
+    hex.focus()
+    hex.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true }))
+  })
+  await expect(host.locator('[part="panel"]'), '组合态 Esc 面板保持展开（目标通道拦截）').toBeVisible()
+  await expect(host.locator('[part="panel"]'), '组合态 Esc 后会话未拆除（宿主仍在）').toBeAttached()
+
+  // 真实键盘 Esc（非组合态，trusted 事件命中聚焦的 hex）照常关闭还原
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.oas-portal-color-picker', { state: 'detached' })
+  const restored = await page.evaluate((s) => {
+    const el = document.querySelector(s) as HTMLElement & { shadowRoot: ShadowRoot }
+    const panel = el.shadowRoot.querySelector('[part="panel"]') as HTMLElement
+    return el.shadowRoot.querySelector('.wrapper')!.contains(panel) && !panel.classList.contains('open')
+  }, HOST)
+  expect(restored, '真实 Esc 关闭后面板归还原位并收起').toBe(true)
 })
