@@ -1088,8 +1088,10 @@ export class OASSidebar extends OASElement {
     this.detachFlyoutPortal()
     // flyout 开态同步复位：开态属瞬态 UI（hover/键盘开启），重连后不自动还原；不复位会让
     // 在途 focusout 收口检查链仍以「归属本面板」通过首行校验继续空转重排。data-flyout-open
-    // 同步清除，宿主框架读属性不残留
+    // 同步清除，宿主框架读属性不残留。会话序号随断连递增——在途收口链作废，重连后重开
+    // 同值面板（data-parent 相同）不被旧链误关
     this.flyoutOpen = null
+    this.flyoutSessionSeq++
     this.syncFlyoutOpenAttr()
     // onReconnect 重挂的 document/window/mq 监听不再有 cleanup 兜底，组件自身幂等再摘一次
     this.detachGlobalListeners()
@@ -1642,8 +1644,10 @@ export class OASSidebar extends OASElement {
       focusAnchor && (nav.contains(focusAnchor) || focusFlyout != null) ? (focusAnchor.dataset.value ?? null) : null
     // flyout 状态重置：nav 重建时 flyout DOM 同步销毁，flyoutOpen 不得残留旧值
     // （否则宿主改 active/items 后，同一父项首次点击被判「再点关闭」空转一次）；
-    // portal 会话一并回收——旧面板已随重建作废，不拆会话会留孤儿宿主
+    // portal 会话一并回收——旧面板已随重建作废，不拆会话会留孤儿宿主。
+    // 会话序号随重绘递增：旧面板 DOM 作废，在途收口链按会话作废（重绘后重开不被旧链误关）
     this.flyoutOpen = null
+    this.flyoutSessionSeq++
     this.syncFlyoutOpenAttr()
     this.clearFlyoutTimers()
     this.detachFlyoutPortal()
@@ -1997,9 +2001,15 @@ export class OASSidebar extends OASElement {
   private static readonly FLYOUT_CLOSE_DELAY = 300
   /** focusout 收口暂态空窗的宏任务重试封顶（次）：防合成事件无真实焦点迁移时无限重排 */
   private static readonly FLYOUT_FOCUS_DEFER_LIMIT = 5
-  /** 在途 focusout 收口检查链去重记录（按面板）：portal 态同一次 focusout 经面板/宿主两级
-   *  监听各进一次，只保留一条链；断连复位 flyoutOpen 后在途回调首行幂等退出并清记录 */
-  private flyoutFocusCheckPending = new WeakSet<HTMLElement>()
+  /** 在途 focusout 收口检查链去重记录（面板 → 会话序号）：portal 态同一次 focusout 经面板/
+   *  宿主两级监听各进一次，只保留一条链；按「面板 + 会话序号」判定——同会话重复进入去重，
+   *  新会话可重新排程不被旧链占位阻塞，旧链退出只清自己序号的记录 */
+  private flyoutFocusCheckPending = new WeakMap<HTMLElement, number>()
+  /** flyout 会话单调递增序号：开新面板（toggleFlyout）、全局关闭（closeAllFlyouts）、nav
+   *  重绘（renderItems）、断连（disconnectedCallback）时递增。在途空窗收口链若只比对
+   *  data-parent 字符串，断连重连/同拍关开后同值重开（parent 相同）会通过归属校验——旧链
+   *  把次世代面板当「焦点在外」误关；链回调以捕获的会话序号校验归属，会话更替即作废退出 */
+  private flyoutSessionSeq = 0
 
   /** 构建 flyout 面板：子项按展开态渲染（嵌套子树内联可展开），叶子子项点击派发 select 后关面板 */
   private buildFlyout(item: SidebarItem, active: string, byGroup: SidebarActiveByGroup = {}): HTMLElement {
@@ -2112,6 +2122,8 @@ export class OASSidebar extends OASElement {
     flyout.hidden = false
     btn.setAttribute('aria-expanded', 'true')
     this.flyoutOpen = value
+    // 开新面板 = 新会话：旧检查链（若在途）按会话序号作废，不得处置新面板
+    this.flyoutSessionSeq++
     this.syncFlyoutOpenAttr()
     // portal 会话先行于定位：面板落位宿主后再量测/定位（fixed 视口坐标系不变；
     // 先定位后搬移会按旧包含块算坐标，捕获祖先下面板落点错位）
@@ -2138,6 +2150,9 @@ export class OASSidebar extends OASElement {
   private closeAllFlyouts(refocus: boolean): void {
     const openValue = this.flyoutOpen
     this.flyoutOpen = null
+    // 会话终结：在途 focusout 收口链按会话序号作废——同拍关开后重开同值面板（data-parent
+    // 相同）不被旧链当「焦点在外」误关
+    this.flyoutSessionSeq++
     this.syncFlyoutOpenAttr()
     this.clearFlyoutTimers()
     // 会话先行拆解（面板还原回组件 shadow）再统一落关闭态——原位 hidden 切换与原实现一致
@@ -2190,7 +2205,8 @@ export class OASSidebar extends OASElement {
    * portal 宿主，不摘组件 shadow 内导航落点。
    *
    * 去重：portal 态同一次 focusout 事件经面板自身与宿主两级监听各进一次（事件路径重叠），
-   * 按面板记在途检查链，重复进入直接返回；断连时 flyoutOpen 复位，在途回调首行幂等退出。
+   * 按「面板 + 会话序号」记在途检查链，同会话重复进入直接返回；断连/关开/重绘使会话序号
+   * 递增，旧链回调按捕获序号幂等退出（只清自己的记录），次世代面板不受旧链处置。
    * relatedTarget 为文档级根（Document/body/documentElement）不算跨 shadow 祖先（见
    * isComposedAncestor）——body.focus() 等明确落点走同步关闭，不进空窗重试链。
    */
@@ -2200,16 +2216,35 @@ export class OASSidebar extends OASElement {
     if (next && flyout.contains(next)) return
     if (next && this.flyoutPortal?.host.contains(next)) return
     if (next === this || this.isComposedAncestor(next)) {
-      // 去重：同一次 focusout 在 portal 态经面板自身与宿主两级监听各进一次（事件路径重叠），
-      // 在途检查链已存在时直接返回——防双链并发重排、重复计时与断连后双倍空转
-      if (this.flyoutFocusCheckPending.has(flyout)) return
-      this.flyoutFocusCheckPending.add(flyout)
+      // 会话捕获：链回调只处置捕获时的会话——断连重连/同拍关开后同值重开（data-parent 相同）
+      // 的次世代面板不归旧链管
+      const seq = this.flyoutSessionSeq
+      // 去重（按面板 + 会话序号）：同一次 focusout 在 portal 态经面板自身与宿主两级监听各进
+      // 一次，同会话在途检查链已存在时直接返回——防双链并发重排、重复计时与断连后双倍空转；
+      // 新会话序号不同可重新排程，不被旧链占位阻塞
+      if (this.flyoutFocusCheckPending.get(flyout) === seq) return
+      this.flyoutFocusCheckPending.set(flyout, seq)
       let deferred = 0
-      // 收口分流（deepActiveElement 实测落点）：落对应父项保持打开；落其它导航项或焦点出
-      // 文档关闭且不抢焦。链终止（幂等退出/收口/保持打开）一律清去重记录
+      // 链终止一律清去重记录；旧链只清自己序号的记录——新会话链（若已重新排程）不受牵连
+      const clearOwnPending = (): void => {
+        if (this.flyoutFocusCheckPending.get(flyout) === seq) this.flyoutFocusCheckPending.delete(flyout)
+      }
+      // 会话失效判定：会话更替（断连重连/同拍关开/重绘重建）/面板节点已出树/flyoutOpen 已
+      // 复位或易主（hover 关闭计时兜底裸关不经过 closeAllFlyouts，归属校验兜住）——旧链幂等
+      // 退出，不空转、不处置次世代面板
+      const isStale = (): boolean =>
+        seq !== this.flyoutSessionSeq ||
+        !flyout.isConnected ||
+        this.flyoutOpen === null ||
+        this.flyoutOpen !== flyout.dataset.parent
+      // 收口分流（deepActiveElement 实测落点）：焦点驻留面板内保持打开；落对应父项保持打开；
+      // 落其它导航项或焦点出文档关闭且不抢焦。链终止（幂等退出/收口/保持打开）一律清去重记录
       const finalize = (): void => {
-        this.flyoutFocusCheckPending.delete(flyout)
-        if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) return
+        clearOwnPending()
+        if (isStale()) return
+        // 终检窗口（双 rAF / 重试尾拍）内焦点已回到面板内（deepFocusInFlyout 含其 portal
+        // 宿主）→ 保持打开，不摘面板
+        if (this.deepFocusInFlyout(flyout)) return
         const deep = this.deepActiveElement()
         const parent = this.overlayQueryAll<HTMLElement>('[part="item"][aria-haspopup="true"]').find(
           (b) => b.dataset.value === flyout.dataset.parent,
@@ -2219,9 +2254,10 @@ export class OASSidebar extends OASElement {
         this.closeAllFlyouts(false)
       }
       const check = (): void => {
-        // 断连/先行收口（Esc/外点/互斥切换）后 flyoutOpen 已复位：首行幂等退出，不空转
-        if (this.flyoutOpen === null || this.flyoutOpen !== flyout.dataset.parent) {
-          this.flyoutFocusCheckPending.delete(flyout)
+        // 会话已更替/先行收口（Esc/外点/互斥切换/hover 关闭计时兜底）后归属失效：首行幂等
+        // 退出，不空转
+        if (isStale()) {
+          clearOwnPending()
           return
         }
         const deep = this.deepActiveElement()
@@ -2232,8 +2268,8 @@ export class OASSidebar extends OASElement {
             return
           }
           // 重试用尽仍空窗：追加一帧 rAF 终检再收口——框架过渡常以双 rAF 跨帧恢复焦点，
-          // 5×0ms 前台仅 4-7ms 不够（下一帧仍无落点才关闭；期间焦点落地父项则保持打开）。
-          // 只追加这一次、不循环，防泄漏上限保留
+          // 5×0ms 前台仅 4-7ms 不够（下一帧仍无落点才关闭；期间焦点落地父项或回到面板内
+          // 则保持打开）。只追加这一次、不循环，防泄漏上限保留
           requestAnimationFrame(() => requestAnimationFrame(finalize))
           return
         }

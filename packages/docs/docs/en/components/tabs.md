@@ -707,7 +707,7 @@ When present, `tabindex` is forwarded to every tab button (overriding the defaul
 | `translateText` | `translateText(key: string, params?: Record<string, string \| number>): string` | Translate built-in copy (nearest config-provider / locale; the capability controller and external templates look up text here) |
 | `refreshTabs` | `refreshTabs(): void` | Refresh the tab bar (after a rename writes back label, rebuilds the tablist to restore structure; capability controller only) |
 | `notifyManager` | `notifyManager(kind: 'add' \| 'close' \| 'rename' \| 'reorder', detail: unknown): void` | Dispatch the manager capability result event (add/close/rename/reorder; detail is assembled by the capability controller) |
-| `getPortalOn` | `getPortalOn(): boolean` | 右键菜单浮层挂载开关（manager 能力经宿主面读取）：缺省 on（portal-by-default），`portal="off"` 回退原位 |
+| `getPortalOn` | `getPortalOn(): boolean` | Resolve whether manager context menus mount into a body-level portal host (default true; false when portal="off", keeping the menu in place) |
 
 #### Events
 

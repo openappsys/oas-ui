@@ -5093,7 +5093,8 @@
     "methods": {
       "translateText": "Translate built-in copy (nearest config-provider / locale; the capability controller and external templates look up text here)",
       "refreshTabs": "Refresh the tab bar (after a rename writes back label, rebuilds the tablist to restore structure; capability controller only)",
-      "notifyManager": "Dispatch the manager capability result event (add/close/rename/reorder; detail is assembled by the capability controller)"
+      "notifyManager": "Dispatch the manager capability result event (add/close/rename/reorder; detail is assembled by the capability controller)",
+      "getPortalOn": "Resolve whether manager context menus mount into a body-level portal host (default true; false when portal=\"off\", keeping the menu in place)"
     }
   },
   "oas-tag": {

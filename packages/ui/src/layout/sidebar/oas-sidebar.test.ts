@@ -3545,19 +3545,101 @@ describe('OASSidebar 末轮复审修复批', () => {
       return frameQueue.length
     })
     memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
-    // 烧完 5 次宏任务重试（焦点持续悬空）→ 封顶拍把 rAF 终检排入帧队列
-    for (let i = 0; i < 7; i++) await new Promise((r) => setTimeout(r, 0))
-    expect(frameQueue.length, '封顶后 rAF 终检已入队（重试用尽才入队）').toBeGreaterThan(0)
+    // 重试烧顶中途（封顶前各拍）rAF 终检不得提前入队——重试用尽才入队
+    for (let i = 0; i < 4; i++) {
+      await new Promise((r) => setTimeout(r, 0))
+      expect(frameQueue.length, `第 ${i + 1} 拍重试在途：rAF 终检未提前入队`).toBe(0)
+    }
+    // 烧完 5 次宏任务重试（焦点持续悬空）→ 封顶拍把 rAF 终检排入帧队列（只排这一次）
+    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(frameQueue.length, '封顶后 rAF 终检已入队（重试用尽才入队、只此一次）').toBe(1)
     // 第 1 帧：框架跨帧恢复焦点落地父项（先于终检读取）
     for (const cb of frameQueue.splice(0)) cb()
     parents[0]!.focus()
     // 第 2 帧：rAF 终检读取落点 → 父项 → 保持打开
     for (const cb of frameQueue.splice(0)) cb()
     vi.unstubAllGlobals()
+    // 终检收口后不追加新帧（只此一次、不循环成常驻帧调度）
+    expect(frameQueue.length, '终检收口后无新帧追加（不循环）').toBe(0)
     expect(portalHost('flyout'), '封顶后 rAF 终检读到父项落点：宿主保持（不被提前误关）').toBeInstanceOf(HTMLElement)
     expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
     expect(deepFocusValue(el), '焦点停在父项 biz').toBe('biz')
     expect(bizFlyout(el)!.hidden, '面板保持打开').toBe(false)
+  })
+
+  it('flyout focusout 空窗：终检双 rAF 窗口内焦点回到面板内 → 保持打开且焦点不丢 body', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    openBizFlyout(el)
+    makeEmptyWindow(el)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    const frameQueue: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      frameQueue.push(cb)
+      return frameQueue.length
+    })
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    // 烧完 5 次宏任务重试（焦点持续悬空）→ 封顶拍把 rAF 终检排入帧队列
+    for (let i = 0; i < 7; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(frameQueue.length, '前置：rAF 终检已入队').toBe(1)
+    // 第 1 帧：焦点回到面板内（剩余项 mem——收口链在途期间用户已点回面板内控件的同态）
+    frameQueue[0]!()
+    const backItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    backItem.focus()
+    // 第 2 帧：终检读到深层焦点驻留面板内 → 保持打开（清链、不摘面板）
+    for (const cb of frameQueue.splice(0)) cb()
+    vi.unstubAllGlobals()
+    expect(portalHost('flyout'), '焦点回到面板内：宿主保持（不被终检误关）').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(bizFlyout(el)!.hidden, '面板保持打开').toBe(false)
+    expect(document.activeElement, '焦点不丢 body（面板内焦点 retarget 宿主）').not.toBe(document.body)
+    expect(deepFocusValue(el), '焦点驻留面板内剩余项 mem').toBe('mem')
+  })
+
+  // —— I-1：在途检查链按「面板 + 会话序号」判定归属——只比对 parent 字符串时，断连重连/
+  //    同拍关开后同值重开（data-parent 相同）的次世代面板会被旧链当「焦点在外」误关 ——
+
+  it('flyout focusout 空窗链在途 → 断连重连 → 键盘重开同一父项：新面板不被旧链误关', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    openBizFlyout(el)
+    makeEmptyWindow(el)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    // 在途检查链（空窗重试排程）→ 同拍断连重连（nav 重建、旧面板节点作废）→ 键盘语义重开同一父项
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    el.remove()
+    document.body.appendChild(el)
+    const reopenedParent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    reopenedParent.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(el.hasAttribute('data-flyout-open'), '前置：重连后同一父项已重开').toBe(true)
+    expect(deepFocusValue(el), '前置：焦点驻留新面板首项').toBe('ord')
+    // 旧链首拍（微任务/宏任务重试）不得把新面板当「焦点在外」关掉；持续观察多个宏任务拍
+    await Promise.resolve()
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(portalHost('flyout'), '断连重连重开：宿主保持（旧链按会话作废，不误关新面板）').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点驻留新面板首项').toBe('ord')
+  })
+
+  it('flyout focusout 空窗链在途 → 同拍关→开同一父项（复用同节点）：重开面板不被旧链误关', async () => {
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', portal: 'on', items: TREE })
+    const parents = openBizFlyout(el)
+    makeEmptyWindow(el)
+    const memItem = bizFlyout(el)!.querySelector<HTMLElement>('[part="item"]')!
+    // 在途检查链 → 同拍关→开同一父项（toggle 复用同一面板节点，data-parent 不变）
+    memItem.dispatchEvent(new FocusEvent('focusout', { relatedTarget: el, bubbles: true, composed: true }))
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(el.hasAttribute('data-flyout-open'), '前置：同拍已关').toBe(false)
+    parents[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(el.hasAttribute('data-flyout-open'), '前置：同拍已重开').toBe(true)
+    expect(deepFocusValue(el), '前置：焦点驻留重开面板剩余项 mem（nav 未重建，被移除的 ord 不恢复）').toBe('mem')
+    // 旧链首拍不得把重开的同值面板当「焦点在外」关掉（节点未换代，只有会话序号能区分）
+    await Promise.resolve()
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(portalHost('flyout'), '同拍关→开同一父项：宿主保持（旧链按会话作废，不误关）').toBeInstanceOf(HTMLElement)
+    expect(el.hasAttribute('data-flyout-open'), '开态标记维持').toBe(true)
+    expect(deepFocusValue(el), '焦点驻留重开面板剩余项 mem').toBe('mem')
   })
 
   it('flyout focusout 空窗：焦点永不落地 → rAF 终检后按已离开收口，无残留', async () => {
