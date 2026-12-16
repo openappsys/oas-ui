@@ -2221,4 +2221,87 @@ describe('浮层栈：modal × drawer 交叉', () => {
       document.removeEventListener('oas-open', onOpen)
     }
   })
+
+  // —— inert-background：模态背景 inert 屏蔽（浮层宿主表面适配 ②）——
+
+  it('模态打开沿祖先链屏蔽背景兄弟子树：modal 路径豁免、关闭还原', () => {
+    const bg = document.createElement('div')
+    bg.id = 'inert-bg'
+    document.body.appendChild(bg)
+    const el = mount({ visible: '' })
+    expect(bg.hasAttribute('inert'), '打开即屏蔽背景').toBe(true)
+    expect(el.hasAttribute('inert'), '模态自身不屏蔽').toBe(false)
+    expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
+    el.removeAttribute('visible')
+    expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
+  })
+
+  it('no-mask 非模态不屏蔽背景（交互留在页面其余部分）', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'no-mask': '' })
+    expect(bg.hasAttribute('inert'), '非模态不屏蔽').toBe(false)
+    el.remove()
+  })
+
+  it('inert-background="off" 不屏蔽；开态动态切 off 即时还原、切回 on 重施加', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'inert-background': 'off' })
+    expect(bg.hasAttribute('inert'), 'off 回退不屏蔽').toBe(false)
+    el.removeAttribute('inert-background')
+    expect(bg.hasAttribute('inert'), '切回缺省 on 重施加').toBe(true)
+    el.setAttribute('inert-background', 'off')
+    expect(bg.hasAttribute('inert'), '开态动态切 off 即时还原').toBe(false)
+    el.remove()
+  })
+
+  it('append-to=body portal 打开：portal 宿主豁免（交互面）、背景屏蔽', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'append-to': 'body' })
+    await Promise.resolve()
+    const hosts = document.querySelectorAll('.oas-portal-modal')
+    expect(hosts.length, 'portal 宿主落位 body（恰好一个）').toBe(1)
+    const host = hosts[0] as HTMLElement
+    expect(host.hasAttribute('data-oas-modal-portal'), '宿主带 portal 标记属性').toBe(true)
+    expect(bg.hasAttribute('inert'), '背景屏蔽').toBe(true)
+    expect(host.hasAttribute('inert'), '宿主不屏蔽').toBe(false)
+    el.removeAttribute('visible')
+    expect(bg.hasAttribute('inert'), '关闭还原').toBe(false)
+  })
+
+  it('嵌套模态：内层打开时外层（下层模态）被屏蔽，内层关闭外层恢复', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const outer = mount({ visible: '' })
+    expect(bg.hasAttribute('inert')).toBe(true)
+    const inner = mount({ visible: '' })
+    expect(outer.hasAttribute('inert'), '下层模态被栈顶屏蔽').toBe(true)
+    expect(bg.hasAttribute('inert'), '背景保持屏蔽').toBe(true)
+    inner.removeAttribute('visible')
+    expect(outer.hasAttribute('inert'), '栈顶关闭后外层恢复可交互').toBe(false)
+    outer.removeAttribute('visible')
+    expect(bg.hasAttribute('inert'), '全部关闭还原').toBe(false)
+  })
+
+  it('打开态带插槽直接 remove()：断连微任务后背景无残留 inert', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '' })
+    expect(bg.hasAttribute('inert')).toBe(true)
+    el.remove()
+    // destroyPortal 还原插槽 → slotchange → update 重入（微任务）：断连门控必须防 inert 复活
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(bg.hasAttribute('inert'), '断连微任务无残留').toBe(false)
+  })
+
+  it('STYLE 末尾带 @media print 隐藏（原位未 portal 的打印语义）', () => {
+    const el = mount()
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toContain('@media print')
+    expect(css).toContain('display: none !important')
+    el.remove()
+  })
 })

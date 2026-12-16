@@ -378,6 +378,7 @@ onMounted(async () => {
 | `hide-skip` | Hide the skip button | — | — |
 | `hints` | Hints beacon mode: JSON `[{id,selector,title,description,placement,dismissable}]`; persistent pulsing beacons, click to open a bubble, `dismissable` is remembered after close | `string` | `[]` |
 | `indicators` | Counter style: `dots` (default) / `number` / `none` | `string` | `dots` |
+| `inert-background` | Background inert shielding for modals: defaults to `on` — during `dialog`-mode steps (with mask), applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched | `string` | `on` |
 | `keyboard` | Keyboard ←/→ to advance steps (default true; `false` disables) | `string` | `true` |
 | `lock-scroll` | Lock page scrolling during the tour (restored on close) | `boolean` | — |
 | `mask` | Overlay switch/customization: `false` to disable (non-modal) or `{"color","style"}` to customize (default true); step-level override | `string` | `true` |

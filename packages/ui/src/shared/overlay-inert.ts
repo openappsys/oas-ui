@@ -1,0 +1,186 @@
+/**
+ * 模态背景 inert 屏蔽共享设施（内部模块，不经公开入口导出）。
+ *
+ * 解决的问题：模态浮层（modal / drawer / command / tour dialog 步骤）打开时，背景内容
+ * 仅被视觉遮罩盖住——读屏虚拟光标、页内查找（Ctrl+F）、语音控制仍可触达遮罩后的控件；
+ * 原生 `<dialog>` 的 ::backdrop + showModal 有平台级 inert 等价物，自绘遮罩没有。
+ * 本设施在模态激活期间沿「模态祖先链」对背景兄弟子树施加 `inert` 属性，关闭时精确还原。
+ *
+ * 语义（登记序栈）：
+ * - 活跃模态集合按「最近激活」排序，末位为栈顶；每次集合变化全量重算。
+ * - 只豁免**栈顶模态**的可交互根路径：路径 = 锚点元素（原位形态 = 组件元素；portal
+ *   形态 = portal 宿主——交互面已随面板搬入宿主）及其到 body 的祖先链；路径上的兄弟
+ *   分支逐层钻取继续判定，路径外子树整棵设 inert。
+ * - 嵌套模态：下层模态不在栈顶豁免路径内即被栈顶屏蔽（读屏/查找不触达背景）；栈顶
+ *   关闭释放时重算自动回退，豁免路径切换到下一层模态。
+ * - 精确还原：本轮施加时记录每个节点的原始状态；还原时原带 `inert` 的节点保持 inert
+ *   （不得替宿主移除），本轮新设的移除。未改动的节点一律不触碰。
+ * - 防自锁：绝不触碰 document.body / document.documentElement；豁免路径判定保证含栈顶
+ *   交互面的祖先链不被设 inert。
+ *
+ * SSR 安全：模块顶层不触碰 window/document；无 document 或渲染段（isSsrRuntime）时
+ * 获取返回空操作句柄、重算直接返回。
+ */
+
+import { isSsrRuntime } from './ssr-runtime.js'
+
+/** 获取选项：消费方注册 portal 宿主读取器（append-to 会话挂载态返回宿主元素） */
+export interface ModalInertOptions {
+  /**
+   * 返回组件当前的 portal 宿主（append-to 挂载态）；原位形态返回 null。
+   * 每次重算实时调用——动态挂载/迁移后豁免路径自动跟随，无需重取句柄。
+   */
+  getPortalHost?: () => HTMLElement | null
+}
+
+interface InertEntry {
+  /** 模态组件元素（登记身份；原位形态的可交互锚点） */
+  modal: HTMLElement
+  getPortalHost: () => HTMLElement | null
+  /** 同模态重复获取后旧句柄作废标记（旧句柄释放不得误删新条目） */
+  alive: boolean
+}
+
+/** 活跃模态集合：登记序 = 激活序，末位为栈顶（最近激活） */
+const activeEntries: InertEntry[] = []
+/** 本轮已施加 inert 的节点账本（含原始状态；重算前精确还原，只还原本轮登记的节点） */
+let applied: Array<{ node: HTMLElement; hadInert: boolean }> = []
+
+/**
+ * 栈顶模态的可交互根集合（重算时实时收集，动态反映 portal 会话与 DOM 移动）：
+ * - 锚点：portal 宿主已连接时取宿主（交互面随面板搬入宿主，组件壳只是搬走后的空壳）；
+ *   否则取组件元素本身（原位形态，面板栖身其 shadow）。锚点子树整体豁免（含内部后代）。
+ * - 路径：锚点到 body 的**组合父链**（物理 parentNode 上溯，遇 ShadowRoot 跨界到 host）——
+ *   只豁免自身不被 inert 并继续钻取内部兄弟分支（路径节点内部的模态兄弟分支仍要被屏蔽，
+ *   不得整棵跳过）。shadow 内锚点（原位模态栖身自定义元素 shadow / fullscreen 形态宿主
+ *   挂 owner.shadowRoot）的组合链覆盖 shadow host 及其外部祖先——不补链则 `contains` 跨
+ *   shadow 恒 false，body 层判定会把宿主整棵 inert，连带 shadow 内模态自锁。
+ *   portal 形态（宿主在 body 下）组合链只从宿主向上，不豁免 owner 的祖先链：其原位子树
+ *   （嵌套时的下层模态容器）可被栈顶屏蔽——「只豁免栈顶路径」的嵌套语义落点。
+ */
+interface InertRoots {
+  /** 可交互锚点（模态元素或 portal 宿主）：自身及其子树整体豁免 */
+  anchors: HTMLElement[]
+  /** 豁免路径节点（锚点到 body 的组合父链）：只豁免自身，内部继续钻取判定 */
+  path: HTMLElement[]
+}
+
+function collectRoots(entry: InertEntry): InertRoots {
+  const host = entry.getPortalHost()
+  const anchor = host && host.isConnected ? host : entry.modal
+  const roots: InertRoots = { anchors: [anchor], path: [] }
+  let cur: Node | null = anchor.parentNode
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    if (cur instanceof HTMLElement) {
+      roots.path.push(cur)
+      cur = cur.parentNode
+    } else if (cur instanceof ShadowRoot) {
+      cur = cur.host
+    } else {
+      break
+    }
+  }
+  return roots
+}
+
+/**
+ * 组合树包含：物理 `contains` 的跨 shadow 版——从 node 沿 parentNode 上溯、遇 ShadowRoot
+ * 跨界到 host，判命中 container。**不经 config-context 锚点跳转**：portal 宿主的锚点会把
+ * 它逻辑挂回 owner 链，若「包含」判定走锚点，下层模态的宿主容器（栈顶宿主的物理兄弟）
+ * 会被误判为「包含栈顶锚点」而豁免——嵌套模态「只豁免栈顶路径」的屏蔽随之失效。
+ */
+function composedContains(container: HTMLElement, node: HTMLElement): boolean {
+  let cur: Node | null = node
+  while (cur) {
+    if (cur === container) return true
+    cur = cur.parentNode
+    if (cur instanceof ShadowRoot) cur = cur.host
+  }
+  return false
+}
+
+/**
+ * 节点是否在豁免路径上：自身是锚点或路径节点（豁免自身、钻取内部），或组合树包含
+ * 某个锚点/路径节点（含模态祖先链的容器——豁免并继续钻取兄弟分支）。物理 `contains`
+ * 跨 shadow 恒 false（shadow 内原位模态的宿主链会漏豁免导致自锁），用组合树包含补齐。
+ */
+function isExemptPath(node: HTMLElement, roots: InertRoots): boolean {
+  return [...roots.anchors, ...roots.path].some((r) => r === node || composedContains(node, r))
+}
+
+/** 节点是否落在某个锚点的组合子树内部（可交互区域内，跳过不设也不再钻取；跨 shadow 覆盖） */
+function isInsideRoot(node: HTMLElement, roots: InertRoots): boolean {
+  return roots.anchors.some((r) => r !== node && (r.contains(node) || composedContains(r, node)))
+}
+
+/** 对一个子树施加 inert 并记录原始状态（原带 inert 的节点只登记不重复写——保持原状） */
+function applyNode(node: HTMLElement): void {
+  const hadInert = node.hasAttribute('inert')
+  applied.push({ node, hadInert })
+  if (!hadInert) node.setAttribute('inert', '')
+}
+
+/**
+ * 逐层钻取（组合树）：豁免路径节点继续向下检查兄弟分支，其余子树整棵设 inert。
+ * 宿主的 shadowRoot 是其内部文档树——同层继续钻取（shadow 内路径外兄弟同样要屏蔽，
+ * 不进 shadow 判定会在宿主豁免后漏掉整个 shadow 内的非路径子树）。
+ */
+function applyUnder(parent: HTMLElement | ShadowRoot, roots: InertRoots): void {
+  for (const child of Array.from(parent.children)) {
+    if (!(child instanceof HTMLElement)) continue
+    if (isExemptPath(child, roots)) applyUnder(child, roots)
+    else if (!isInsideRoot(child, roots)) applyNode(child)
+  }
+  if (parent instanceof HTMLElement && parent.shadowRoot) applyUnder(parent.shadowRoot, roots)
+}
+
+/**
+ * 全量重算：先精确还原上一轮账本，再按当前活跃集合（栈顶语义）重新施加。
+ * 断连残留兜底：登记模态已不在文档（组件断连兜底未及时释放）时条目视为失效——
+ * 防幽灵模态把全页屏蔽成不可交互。
+ */
+function recompute(): void {
+  for (const rec of applied) {
+    if (rec.hadInert) rec.node.setAttribute('inert', '')
+    else rec.node.removeAttribute('inert')
+  }
+  applied = []
+  for (let i = activeEntries.length - 1; i >= 0; i--) {
+    if (!activeEntries[i]!.modal.isConnected) activeEntries.splice(i, 1)
+  }
+  if (activeEntries.length === 0) return
+  if (typeof document === 'undefined' || isSsrRuntime()) return
+  const body = document.body
+  if (!body) return
+  const top = activeEntries[activeEntries.length - 1]!
+  applyUnder(body, collectRoots(top))
+}
+
+/**
+ * 获取模态背景 inert 句柄：登记进活跃集合（重复登记同模态则旧句柄作废并置顶）并重算。
+ * 返回释放函数（幂等）：从集合移除并重算还原。组件在关闭/切 off/断连时必须调用，
+ * 否则依赖 recompute 的断连残留兜底（下次集合变化时清理）。
+ */
+export function acquireModalInert(modal: HTMLElement, options?: ModalInertOptions): () => void {
+  if (typeof document === 'undefined' || isSsrRuntime()) return () => {}
+  const prev = activeEntries.findIndex((e) => e.modal === modal)
+  if (prev >= 0) {
+    activeEntries[prev]!.alive = false
+    activeEntries.splice(prev, 1)
+  }
+  const entry: InertEntry = {
+    modal,
+    getPortalHost: options?.getPortalHost ?? (() => null),
+    alive: true,
+  }
+  activeEntries.push(entry)
+  recompute()
+  let released = false
+  return () => {
+    if (released || !entry.alive) return
+    released = true
+    const idx = activeEntries.indexOf(entry)
+    if (idx >= 0) activeEntries.splice(idx, 1)
+    recompute()
+  }
+}

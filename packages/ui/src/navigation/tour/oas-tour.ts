@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
@@ -550,6 +551,8 @@ export class OASTour extends OASElement {
       'typewriter',
       'typewriter-speed',
       'hints',
+      // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景；仅 dialog 步骤施加）
+      'inert-background',
     ]
   }
 
@@ -595,17 +598,59 @@ export class OASTour extends OASElement {
   private releaseScrollLock: (() => void) | null = null
   /** 共享 Esc 层释放句柄（open 期间压栈） */
   private releaseEscapeLayer: (() => void) | null = null
+  /** 模态背景 inert 句柄（dialog 步骤打开时获取、切步/关闭/切 off/断连时释放；幂等） */
+  private releaseTourInert: (() => void) | null = null
+  /** 施加 inert 时登记的 portal 宿主引用（宿主变化时重取句柄刷新豁免路径） */
+  private inertPortalHost: HTMLElement | null = null
+
+  /** inert-background 开关：缺省 on；显式 off 回退不改背景（浮层宿主表面适配 ②） */
+  private inertBackgroundOn(): boolean {
+    return this.getAttr('inert-background', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 当前步骤的模态形态：step.mode 优先于全局 mode 属性（对齐 resolvePlacement 同口径）。
+   * 仅 dialog 步骤（居中弹层 + 全屏遮罩）屏蔽背景——popup 信标/气泡步骤保留目标与页面
+   * 可交互语义，不施加 inert。
+   */
+  private currentStepMode(): string {
+    const step = this._steps[this.currentIndex]
+    return step?.mode ?? this.getAttr('mode', 'popup')
+  }
+
+  /**
+   * 背景 inert 同步（update 内 open 解析后调用）：open + 已连接 + 开关 on + 当前步骤
+   * mode === 'dialog' 时持有句柄；切到非 dialog 步骤 / 关闭 / 切 off / 断连即时释放。
+   * 断连态 update 重入（slotchange 复活路径）由 isConnected 门控只走释放分支，防被移除
+   * 元素在微任务里重新屏蔽背景。
+   */
+  private syncTourInert(open: boolean): void {
+    const want = open && this.isConnected && this.inertBackgroundOn() && this.currentStepMode() === 'dialog'
+    const host = this.portalSession?.host ?? null
+    if (want && (!this.releaseTourInert || this.inertPortalHost !== host)) {
+      this.releaseTourInert?.()
+      this.inertPortalHost = host
+      this.releaseTourInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
+    } else if (!want && this.releaseTourInert) {
+      this.releaseTourInert()
+      this.releaseTourInert = null
+      this.inertPortalHost = null
+    }
+  }
 
   override disconnectedCallback(): void {
     // 基类 onCleanup 一次性执行后会清空；断开时主动释放滚动锁与 Esc 层，重连后由 open 边沿重获
     this.restoreScrollLock()
     this.syncEscapeLayer(false)
+    // 背景 inert 句柄随断连释放（与滚动锁/Esc 层同批；重连后由 update 的 dialog 步骤分支重获）
+    this.syncTourInert(false)
     // 断连兜底销毁 portal（幂等）：拆会话还原 overlay/hints/hint-popup、注销层级账本、无孤儿宿主
     this.destroyPortal()
     // destroyPortal 还原插槽节点会触发 slotchange → update()（异步微任务）：断连态下各挂载
     // 分支由 isConnected 门控只走释放分支，此处再幂等释放一次兜底（防还原路径同步触发 update）
     this.restoreScrollLock()
     this.syncEscapeLayer(false)
+    this.syncTourInert(false)
     // 重连后 update 重挂的 keydown/滚动跟随监听不再有 cleanup 兜底，组件自身幂等再摘一次
     this.unbindKeydown()
     this.unbindFollow()
@@ -1643,12 +1688,17 @@ export class OASTour extends OASElement {
     const open = this.hasAttr('open')
     if (open && this.dismissedBefore()) {
       this.removeAttribute('open')
+      // 惰性移除 open 的路径同样走一次释放（此前 open 期间可能已施加 dialog 步骤 inert）
+      this.syncTourInert(false)
       return
     }
     // hints 信标常驻渲染（与 open 无关）
     this.renderHints()
     this.applyScrollLock(open)
     this.syncEscapeLayer(open)
+    // 模态背景 inert（浮层宿主表面适配 ②）：仅 dialog 模态步骤屏蔽背景，
+    // 切到 popup 信标/气泡步骤、关闭、切 off、断连即时释放
+    this.syncTourInert(open)
     this.syncClose()
     this.syncDontShow()
     // 箭头显隐：arrow 布尔属性默认 true（显示），arrow="false" 隐藏（元素与 ::part(arrow) 保留）

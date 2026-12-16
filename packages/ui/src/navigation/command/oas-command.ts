@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
+import { acquireModalInert } from '../../shared/overlay-inert.js'
 import '../../data/virtual-list/index.js'
 import type { OASVirtualList } from '../../data/virtual-list/index.js'
 
@@ -624,6 +625,8 @@ export class OASCommand extends OASElement {
       'virtual',
       'item-height',
       'append-to',
+      // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景）
+      'inert-background',
     ]
   }
 
@@ -696,6 +699,34 @@ export class OASCommand extends OASElement {
   private onDocumentKey: ((e: KeyboardEvent) => void) | null = null
   /** 子元素通道观察器：light DOM 里 oas-command-item 增删或属性/文本变化 → 重解析渲染 */
   private childObserver: MutationObserver | null = null
+  /** 模态背景 inert 句柄（打开时获取、关闭/切 off/断连时释放；幂等） */
+  private releaseCommandInert: (() => void) | null = null
+  /** 施加 inert 时登记的 portal 宿主引用（宿主变化时重取句柄刷新豁免路径） */
+  private inertPortalHost: HTMLElement | null = null
+
+  /** inert-background 开关：缺省 on；显式 off 回退不改背景（浮层宿主表面适配 ②） */
+  private inertBackgroundOn(): boolean {
+    return this.getAttr('inert-background', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 背景 inert 同步（update 末尾调用）：open + 已连接 + 开关 on 时持有句柄（打开即模态——
+   * 全屏遮罩 + 焦点圈禁，无 no-mask 回退通道）；portal 宿主变化时重取句柄刷新豁免路径。
+   * 关闭/切 off/断连即时释放，防被移除元素在断连微任务里重新屏蔽背景。
+   */
+  private syncCommandInert(): void {
+    const want = this.hasAttr('open') && this.isConnected && this.inertBackgroundOn()
+    const host = this.portalSession?.host ?? null
+    if (want && (!this.releaseCommandInert || this.inertPortalHost !== host)) {
+      this.releaseCommandInert?.()
+      this.inertPortalHost = host
+      this.releaseCommandInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
+    } else if (!want && this.releaseCommandInert) {
+      this.releaseCommandInert()
+      this.releaseCommandInert = null
+      this.inertPortalHost = null
+    }
+  }
 
   /** property 通道（Vue/React 把 items 识别为实例属性走赋值；setter 反射到 attribute 统一解析链路） */
   get items(): CommandItem[] {
@@ -890,6 +921,9 @@ export class OASCommand extends OASElement {
   /** 断连兜底销毁 portal（幂等）：拆会话还原 overlay、注销层级账本，无孤儿宿主 */
   override disconnectedCallback(): void {
     this.destroyPortal()
+    this.releaseCommandInert?.()
+    this.releaseCommandInert = null
+    this.inertPortalHost = null
     super.disconnectedCallback()
   }
 
@@ -936,6 +970,11 @@ export class OASCommand extends OASElement {
     }
     this.syncBreadcrumb()
     this.syncFooter()
+    // 模态背景 inert（浮层宿主表面适配 ②）：开态施加 / 关闭·切 off·断连释放。
+    // 关闭边沿归还焦点（onClose）在本 update 内先执行、inert 释放随后——焦点归还目标
+    // 是背景触发元素时不受影响（happy-dom/真实浏览器都允许对普通元素 focus，
+    // 释放即时生效；下次打开聚焦搜索框在自身豁免路径内）
+    this.syncCommandInert()
   }
 
   private onOpen(): void {

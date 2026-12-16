@@ -406,6 +406,7 @@ onMounted(async () => {
 | `cancel-text` | Cancel button text; falls back to locale `drawer.cancel` | — | — |
 | `destroy-on-close` | Clear the host children after the close animation finishes (re-rendered on next open) | `boolean` | — |
 | `height` | Explicit height for vertical drawers (placement top/bottom), overriding width/size; ignored by left/right | — | — |
+| `inert-background` | Background inert shielding for modals: defaults to `on` — while open, applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched | `string` | `on` |
 | `initial-focus` | Focus the element matching this selector on open (panel first, then host light DOM); falls back to the ✕ button / first focusable | — | — |
 | `label` | Accessible name (forwarded as the panel's aria-label): aria-labelledby wins when a visible title is present, label acts as the fallback; with `no-header` or an empty title it supplies the name (otherwise screen readers only announce "dialog") | `string` | — |
 | `loading` | Body loading state: content hidden with a skeleton placeholder; OK/Cancel buttons disabled too | `boolean` | — |

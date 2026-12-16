@@ -406,6 +406,7 @@ onMounted(async () => {
 | `cancel-text` | 取消按钮文案；缺省走 locale `drawer.cancel` | — | — |
 | `destroy-on-close` | 关闭动画完成后清空宿主子内容（下次打开重新渲染） | `boolean` | — |
 | `height` | 纵向抽屉（placement=top/bottom）显式高度，优先于 width/size；左右抽屉忽略 | — | — |
+| `inert-background` | 模态背景 inert 屏蔽：默认 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景 | `string` | `on` |
 | `initial-focus` | 打开时聚焦指定选择器元素（面板内优先，其次宿主 light DOM）；未设置回落 ✕ 关闭按钮/首个可聚焦元素 | — | — |
 | `label` | 可访问名（转发为面板 aria-label）：有可见标题文本时 aria-labelledby 优先、label 作兜底；`no-header` / 标题为空时由它承担名称（否则读屏只播报「对话框」） | `string` | — |
 | `loading` | 内容加载态：主体隐藏并显示骨架占位，确定/取消按钮同时禁用 | `boolean` | — |

@@ -724,6 +724,7 @@ onMounted(async () => {
 | `focus-ok` | Move focus to the "OK" button on open (default: the "Cancel" button) | `boolean` | — |
 | `fullscreen` | Display fullscreen: the dialog fills the viewport without radius or margin (takes precedence over width / centered / draggable) | `boolean` | — |
 | `fullscreen-breakpoint` | Automatically go fullscreen when the viewport width drops below this threshold (px), recomputed on resize while open; unioned with the explicit `fullscreen` attribute | — | — |
+| `inert-background` | Background inert shielding for modals: defaults to `on` — while open (without `no-mask`), applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched | `string` | `on` |
 | `initial-focus` | Focus the element matching this selector on open (dialog first, then host light DOM); falls back to `focus-ok` / the Cancel button / OK / ✕ | — | — |
 | `loading` | Put the OK button into loading state (disabled + spinner), blocking repeated confirms | `boolean` | — |
 | `maximizable` | Show a maximize/restore button in the header: maximizing uses the same semantics as fullscreen; hidden when fullscreen is explicitly set | `boolean` | — |

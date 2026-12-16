@@ -1232,3 +1232,69 @@ describe('OASTour 断连微任务不复活全局副作用', () => {
     }
   })
 })
+
+// ===== inert-background：dialog 模态步骤背景 inert 屏蔽（浮层宿主表面适配 ②） =====
+
+describe('OASTour inert-background', () => {
+  let bg: HTMLElement
+
+  beforeEach(() => {
+    bg = document.createElement('div')
+    bg.id = 'inert-bg'
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('dialog 步骤打开屏蔽背景：切到 popup 步骤释放、切回重施加、关闭还原', () => {
+    const el = mount(
+      {},
+      JSON.stringify([
+        { title: '对话框步骤', mode: 'dialog' },
+        { selector: '#step1', title: '气泡步骤' },
+      ]),
+    )
+    document.body.appendChild(bg)
+    el.setAttribute('open', '')
+    expect(bg.hasAttribute('inert'), 'dialog 步骤（模态语义）屏蔽背景').toBe(true)
+    expect(el.hasAttribute('inert'), 'tour 自身不屏蔽').toBe(false)
+    el.setAttribute('current', '1')
+    expect(bg.hasAttribute('inert'), '切到 popup 气泡步骤释放（不屏蔽全页）').toBe(false)
+    el.setAttribute('current', '0')
+    expect(bg.hasAttribute('inert'), '切回 dialog 步骤重施加').toBe(true)
+    el.removeAttribute('open')
+    expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
+  })
+
+  it('popup 步骤打开不屏蔽背景（信标/气泡步骤不屏蔽全页）', () => {
+    const el = mount({}, JSON.stringify([{ selector: '#step1', title: '气泡步骤' }]))
+    document.body.appendChild(bg)
+    el.setAttribute('open', '')
+    expect(bg.hasAttribute('inert'), '非 dialog 步骤不屏蔽').toBe(false)
+    el.removeAttribute('open')
+  })
+
+  it('inert-background="off" 不屏蔽；开态动态切 off 即时还原、切回 on 重施加', () => {
+    const el = mount({ 'inert-background': 'off' }, JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
+    document.body.appendChild(bg)
+    el.setAttribute('open', '')
+    expect(bg.hasAttribute('inert'), 'off 回退不屏蔽').toBe(false)
+    el.removeAttribute('inert-background')
+    expect(bg.hasAttribute('inert'), '切回缺省 on 重施加').toBe(true)
+    el.setAttribute('inert-background', 'off')
+    expect(bg.hasAttribute('inert'), '开态动态切 off 即时还原').toBe(false)
+    el.removeAttribute('open')
+  })
+
+  it('dialog 打开态直接 remove()：断连微任务后背景无残留 inert', async () => {
+    const el = mount({}, JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
+    document.body.appendChild(bg)
+    el.setAttribute('open', '')
+    expect(bg.hasAttribute('inert')).toBe(true)
+    el.remove()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(bg.hasAttribute('inert'), '断连微任务无残留').toBe(false)
+  })
+})

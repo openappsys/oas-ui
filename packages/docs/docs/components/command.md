@@ -621,6 +621,7 @@ onMounted(() => {
 | `append-to` | 挂载容器选择器（如 `#panel`）：整个面板（遮罩 + 面板）移入目标容器的 portal host（独立 shadow + 样式注入 + 插槽桥接，empty/footer/view-* 插槽随面板迁移），适合嵌套 transform/stacking context 场景；未设置时面板在组件自身 shadow 内 fixed 定位 | `string` | — |
 | `close-on-select` | 选中后是否关闭面板（默认 true；`false` 支持连续执行） | `string` | — |
 | `hotkey` | 唤起快捷键组合，如 `ctrl+k` / `meta+shift+p`（逗号分隔多组，支持 mod/meta/ctrl/alt/shift）；`false` 关闭内置监听（默认 `mod+k`） | `string` | `mod+k` |
+| `inert-background` | 模态背景 inert 屏蔽：默认 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景 | `string` | `on` |
 | `item-height` | 虚拟滚动行高（默认 `36`） | `string` | `36` |
 | `items` | 命令项 JSON（根页；子页由 item.page 提供，声明式多级由 item.children 提供，含 icon / shortcut / description / children / page / view / forceMount / separator 字段；children: [] + levelLoader 组合为动态子级占位） | `CommandItem[] \| string` | `[]` |
 | `limit` | 渲染条数上限（默认 `50`；虚拟滚动不受限） | `string` | `50` |

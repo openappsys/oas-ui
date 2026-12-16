@@ -1457,4 +1457,89 @@ describe('OASDrawer 属性-方法撞名回归', () => {
     expect(() => rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))).not.toThrow()
     expect(el.getAttribute('width')).toBe('300px')
   })
+
+  // —— inert-background：模态抽屉背景 inert 屏蔽（浮层宿主表面适配 ②）——
+
+  it('模态抽屉打开屏蔽背景兄弟子树：抽屉路径豁免、关闭还原', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '' })
+    expect(bg.hasAttribute('inert'), '打开即屏蔽背景').toBe(true)
+    expect(el.hasAttribute('inert'), '抽屉自身不屏蔽').toBe(false)
+    expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
+    el.removeAttribute('visible')
+    expect(bg.hasAttribute('inert'), '关闭（关闭边沿）即时还原').toBe(false)
+    panel(el).dispatchEvent(new Event('transitionend'))
+  })
+
+  it('no-mask 非模态抽屉不屏蔽背景', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'no-mask': '' })
+    expect(bg.hasAttribute('inert'), '非模态不屏蔽').toBe(false)
+    el.remove()
+  })
+
+  it('inert-background="off" 不屏蔽；开态动态切 off 即时还原、切回 on 重施加', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'inert-background': 'off' })
+    expect(bg.hasAttribute('inert'), 'off 回退不屏蔽').toBe(false)
+    el.removeAttribute('inert-background')
+    expect(bg.hasAttribute('inert'), '切回缺省 on 重施加').toBe(true)
+    el.setAttribute('inert-background', 'off')
+    expect(bg.hasAttribute('inert'), '开态动态切 off 即时还原').toBe(false)
+    el.remove()
+  })
+
+  it('append-to=body portal 打开：portal 宿主豁免（交互面）、背景屏蔽', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'append-to': 'body' })
+    await Promise.resolve()
+    const hosts = document.querySelectorAll('.oas-portal-drawer')
+    expect(hosts.length, 'portal 宿主落位 body（恰好一个）').toBe(1)
+    const host = hosts[0] as HTMLElement
+    expect(host.hasAttribute('data-oas-drawer-portal'), '宿主带 portal 标记属性').toBe(true)
+    expect(bg.hasAttribute('inert'), '背景屏蔽').toBe(true)
+    expect(host.hasAttribute('inert'), '宿主不屏蔽').toBe(false)
+    el.removeAttribute('visible')
+    expect(bg.hasAttribute('inert'), '关闭还原').toBe(false)
+  })
+
+  it('嵌套：modal 打开时抽屉随后打开，抽屉为栈顶、modal 被屏蔽', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const { OASModal } = await import('../modal/index.js')
+    const modal = new OASModal()
+    modal.setAttribute('visible', '')
+    document.body.appendChild(modal)
+    expect(bg.hasAttribute('inert')).toBe(true)
+    const el = mount({ visible: '' })
+    expect(modal.hasAttribute('inert'), '下层 modal 被栈顶抽屉屏蔽').toBe(true)
+    expect(el.hasAttribute('inert'), '栈顶抽屉豁免').toBe(false)
+    el.removeAttribute('visible')
+    expect(modal.hasAttribute('inert'), '抽屉关闭后 modal 恢复可交互').toBe(false)
+    modal.removeAttribute('visible')
+    expect(bg.hasAttribute('inert')).toBe(false)
+  })
+
+  it('打开态带插槽直接 remove()：断连微任务后背景无残留 inert', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '' })
+    expect(bg.hasAttribute('inert')).toBe(true)
+    el.remove()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(bg.hasAttribute('inert'), '断连微任务无残留').toBe(false)
+  })
+
+  it('STYLE 末尾带 @media print 隐藏（原位未 portal 的打印语义）', () => {
+    const el = mount()
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toContain('@media print')
+    expect(css).toContain('display: none !important')
+    el.remove()
+  })
 })

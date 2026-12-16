@@ -137,6 +137,12 @@
     {
       "name": "initial-focus",
       "observed": true
+    },
+    {
+      "name": "inert-background",
+      "type": "string",
+      "default": "on",
+      "observed": true
     }
   ],
   "props": [

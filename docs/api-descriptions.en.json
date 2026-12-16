@@ -1127,7 +1127,8 @@
       "multiple": "Multiple-select mode (toggle checks + batch run via the footer confirm button)",
       "virtual": "Virtual scrolling for large datasets (reuses oas-virtual-list)",
       "item-height": "Virtual row height (default `36`)",
-      "append-to": "Mount container selector (e.g. `#panel`): the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — empty/footer/view-* slots travel with the panel), for nested transform/stacking-context scenarios; without it the panel is fixed-positioned inside the component's own shadow"
+      "append-to": "Mount container selector (e.g. `#panel`): the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — empty/footer/view-* slots travel with the panel), for nested transform/stacking-context scenarios; without it the panel is fixed-positioned inside the component's own shadow",
+      "inert-background": "Background inert shielding for modals: defaults to `on` — while open, applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched"
     },
     "events": {
       "oas-select": "A command was executed, `detail: { value }`; multi-select confirm `detail: { values }`",
@@ -1528,6 +1529,7 @@
       "visible": "Whether shown",
       "width": "Drawer width (px or percentage), takes precedence over `size`",
       "append-to": "Portal mount point: moves the mask and panel into an isolated shadow inside the target container (`body` or CSS selector, styles stay scoped), escaping host overflow clipping; moved back to the host shadow when the attribute is removed or unmatched",
+      "inert-background": "Background inert shielding for modals: defaults to `on` — while open, applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched",
       "cancel-text": "Cancel button text; falls back to locale `drawer.cancel`",
       "destroy-on-close": "Clear the host children after the close animation finishes (re-rendered on next open)",
       "initial-focus": "Focus the element matching this selector on open (panel first, then host light DOM); falls back to the ✕ button / first focusable",
@@ -3168,6 +3170,7 @@
       "visible": "Whether shown",
       "width": "Dialog width (px or percentage)",
       "append-to": "Portal mount point: moves the mask and dialog into an isolated shadow inside the target container (`body` or CSS selector, styles stay scoped), escaping host overflow clipping; moved back to the host shadow when the attribute is removed or unmatched",
+      "inert-background": "Background inert shielding for modals: defaults to `on` — while open (without `no-mask`), applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched",
       "confirm-on-enter": "When explicitly enabled, Enter triggers OK (topmost modal only; effective only when the dialog has no text input controls and focus is not on a button/link or other native interactive control, preventing double triggers; off by default)",
       "destroy-on-close": "Clear the host children after the close animation finishes (re-rendered on next open)",
       "fullscreen-breakpoint": "Automatically go fullscreen when the viewport width drops below this threshold (px), recomputed on resize while open; unioned with the explicit `fullscreen` attribute",
@@ -5645,6 +5648,7 @@
       "skip-missing-element": "Skip the step when the target is missing / wait times out (default stays on the current step)",
       "z-index": "Overlay z-index (default `--oas-z-modal`)",
       "append-to": "Mount point: `body` or a CSS selector (moves the whole overlay into the target container)",
+      "inert-background": "Background inert shielding for modals: defaults to `on` — during `dialog`-mode steps (with mask), applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched",
       "dont-show-again": "Don't show again switch (boolean; if checked on close, remembered in localStorage)",
       "storage-key": "localStorage key (shared by `dont-show-again` / `persist` / hint dismiss)",
       "persist": "Multi-page tour: open/current state persisted to localStorage and restored on reconnect",

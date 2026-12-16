@@ -15584,6 +15584,13 @@
             },
             {
               "name": "sticky-footer"
+            },
+            {
+              "name": "inert-background",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [
@@ -15916,6 +15923,13 @@
             },
             {
               "name": "initial-focus"
+            },
+            {
+              "name": "inert-background",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [
@@ -20282,6 +20296,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "inert-background",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [
@@ -22690,6 +22711,13 @@
                 "text": "string"
               },
               "default": "[]"
+            },
+            {
+              "name": "inert-background",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [

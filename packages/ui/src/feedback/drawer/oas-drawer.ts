@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
@@ -421,6 +422,13 @@ const STYLE = `
     outline-offset: -1px;
   }
 }
+
+@media print {
+  /* 打印媒体隐藏浮层（原位未 portal 时无宿主级规则可依赖）：打印不该带走遮罩与抽屉 */
+  :host {
+    display: none !important;
+  }
+}
 `
 
 /** size 预设档位宽度（对齐主流抽屉尺寸；纵向 placement 时映射为高度） */
@@ -467,6 +475,8 @@ export class OASDrawer extends OASElement {
       'swipeable',
       'snap-points',
       'initial-focus',
+      // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景）
+      'inert-background',
     ]
   }
 
@@ -517,6 +527,10 @@ export class OASDrawer extends OASElement {
   private releaseScrollLock: (() => void) | null = null
   /** 共享 Esc 层释放句柄（打开时压栈、关闭/断开退栈） */
   private releaseEscapeLayer: (() => void) | null = null
+  /** 模态背景 inert 句柄（打开时获取、关闭/切 off/断连时释放；幂等） */
+  private releaseDrawerInert: (() => void) | null = null
+  /** 施加 inert 时登记的 portal 宿主引用（宿主变化时重取句柄刷新豁免路径） */
+  private inertPortalHost: HTMLElement | null = null
   private pendingCloseSource: DrawerCloseSource = 'external'
   /** title 吸收缓存：宿主原生 title 被移除后的标题真值（null=无标题） */
   private titleCache: string | null = null
@@ -649,6 +663,9 @@ export class OASDrawer extends OASElement {
   override disconnectedCallback(): void {
     // 打开态直接拔除：插槽节点还原宿主元素、portal 宿主移除（不留孤儿宿主与散落 light 内容）
     this.destroyPortal()
+    this.releaseDrawerInert?.()
+    this.releaseDrawerInert = null
+    this.inertPortalHost = null
     popStack(this)
     // 中间层被直接拔除（未走 close()）时，上层栈深随出栈收紧；出栈幂等，空栈重算零副作用
     syncStackZ()
@@ -830,6 +847,32 @@ export class OASDrawer extends OASElement {
   private acquireScrollLock(): void {
     if (this.hasAttr('no-scroll-lock')) return
     if (!this.releaseScrollLock) this.releaseScrollLock = lockBodyScroll()
+  }
+
+  /** inert-background 开关：缺省 on；显式 off 回退不改背景（浮层宿主表面适配 ②） */
+  private inertBackgroundOn(): boolean {
+    return this.getAttr('inert-background', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 背景 inert 同步（update 内、显隐边沿之前调用）：visible + 模态（无 no-mask）+ 已连接 +
+   * 开关 on 时持有句柄；portal 宿主变化时重取句柄刷新豁免路径。先于显隐边沿——关闭边沿
+   * 的焦点还原（onClosed → restoreFocus）要求背景已恢复可聚焦；断连态 update 重入
+   * （slotchange 复活路径）由 isConnected 门控只走释放分支，防被移除元素在微任务里
+   * 重新屏蔽背景。
+   */
+  private syncDrawerInert(): void {
+    const want = this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
+    const host = this.portalSession?.host ?? null
+    if (want && (!this.releaseDrawerInert || this.inertPortalHost !== host)) {
+      this.releaseDrawerInert?.()
+      this.inertPortalHost = host
+      this.releaseDrawerInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
+    } else if (!want && this.releaseDrawerInert) {
+      this.releaseDrawerInert()
+      this.releaseDrawerInert = null
+      this.inertPortalHost = null
+    }
   }
 
   /** 打开动画：入栈、锁滚动、记录来源焦点、移入初始焦点、data-open 驱动 CSS 过渡 */
@@ -1440,6 +1483,9 @@ export class OASDrawer extends OASElement {
     // 打开边沿（聚焦/开合动画在 portal 内生效）；关→还原原位后再走关闭边沿（关闭过渡在
     // 组件 shadow 原位播完）
     this.ensurePortal()
+
+    // 背景 inert 同步先于显隐边沿（关闭焦点还原要求背景已恢复可聚焦，对齐 modal 同款）
+    this.syncDrawerInert()
 
     // 显隐边沿：只在状态翻转时驱动动画（增量同步避免重复触发）
     if (visible && !this.isOpen) this.onOpenStart()

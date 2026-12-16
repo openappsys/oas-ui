@@ -5,6 +5,7 @@ import { errorPath } from '@oas-ui/icons/icons/error'
 import { infoPath } from '@oas-ui/icons/icons/info'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
@@ -450,6 +451,13 @@ const STYLE = `
     box-shadow: none;
   }
 }
+
+@media print {
+  /* 打印媒体隐藏浮层（原位未 portal 时无宿主级规则可依赖）：打印不该带走遮罩与对话框 */
+  :host {
+    display: none !important;
+  }
+}
 `
 
 export class OASModal extends OASElement {
@@ -489,6 +497,8 @@ export class OASModal extends OASElement {
       'confirm-on-enter',
       // —— 三期：media 媒体区插槽（无属性）+ sticky-footer 页脚吸底 ——
       'sticky-footer',
+      // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景）
+      'inert-background',
     ]
   }
 
@@ -539,6 +549,9 @@ export class OASModal extends OASElement {
   override disconnectedCallback(): void {
     // 打开态直接拔除：插槽节点还原宿主元素、portal 宿主移除（不留孤儿宿主与散落 light 内容）
     this.destroyPortal()
+    this.releaseModalInert?.()
+    this.releaseModalInert = null
+    this.inertPortalHost = null
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
     this.releaseEscapeLayer?.()
@@ -578,6 +591,10 @@ export class OASModal extends OASElement {
   private releaseScrollLock: (() => void) | null = null
   /** 共享 Esc 层释放句柄（打开时压栈、关闭/断开时退栈） */
   private releaseEscapeLayer: (() => void) | null = null
+  /** 模态背景 inert 句柄（打开时获取、关闭/切 off/断连时释放；幂等） */
+  private releaseModalInert: (() => void) | null = null
+  /** 施加 inert 时登记的 portal 宿主引用（宿主变化时重取句柄刷新豁免路径） */
+  private inertPortalHost: HTMLElement | null = null
   /** 状态机：isOpen = visible 属性在场；wasOpen = 曾打开过（closing 期间 / 断开兜底解锁判定） */
   private isOpen = false
   private wasOpen = false
@@ -1434,6 +1451,31 @@ export class OASModal extends OASElement {
     if (!this.hasAttr('visible')) this.setAttribute('visible', '')
   }
 
+  /** inert-background 开关：缺省 on；显式 off 回退不改背景（浮层宿主表面适配 ②） */
+  private inertBackgroundOn(): boolean {
+    return this.getAttr('inert-background', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 背景 inert 同步（update 末尾调用）：visible + 模态（无 no-mask）+ 已连接 + 开关 on 时
+   * 持有句柄；portal 宿主变化（动态挂载/迁移 append-to）时重取句柄刷新豁免路径。
+   * 关闭/切 off/断连即时释放——断连态 update 重入（slotchange 复活路径）由 isConnected
+   * 门控只走释放分支，防止被移除的元素在微任务里重新屏蔽背景。
+   */
+  private syncModalInert(): void {
+    const want = this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
+    const host = this.portalSession?.host ?? null
+    if (want && (!this.releaseModalInert || this.inertPortalHost !== host)) {
+      this.releaseModalInert?.()
+      this.inertPortalHost = host
+      this.releaseModalInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
+    } else if (!want && this.releaseModalInert) {
+      this.releaseModalInert()
+      this.releaseModalInert = null
+      this.inertPortalHost = null
+    }
+  }
+
   /** trigger 绑定：按属性值解析元素并挂点击监听；元素不存在时静默（下次 update 重试） */
   private syncTrigger(): void {
     const id = this.getAttr('trigger')
@@ -1500,6 +1542,10 @@ export class OASModal extends OASElement {
     // 打开边沿（聚焦/开合动画在 portal 内生效）；关→还原原位后再走关闭边沿（关闭过渡在组件
     // shadow 原位播完）。插在显隐边沿之前、数据态落位之后。
     this.ensurePortal()
+
+    // 背景 inert 同步必须先于显隐边沿：关闭边沿的焦点还原（restoreFocus）要求背景已恢复
+    // 可聚焦——释放晚于还原时 opener.focus() 落在仍 inert 的背景上成 no-op，焦点丢在模态
+    this.syncModalInert()
 
     // 显隐边沿：只在状态翻转时驱动（锁滚动 + 焦点管理 / 还原 + 关闭事件 + 解锁 + 动画）
     if (visible && !this.isOpen) this.startOpen()

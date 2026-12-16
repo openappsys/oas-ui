@@ -378,6 +378,7 @@ onMounted(async () => {
 | `hide-skip` | 隐藏跳过按钮 | — | — |
 | `hints` | hints 信标模式：JSON `[{id,selector,title,description,placement,dismissable}]`，常驻脉冲点，点击弹气泡，`dismissable` 关闭后记忆 | `string` | `[]` |
 | `indicators` | 计数样式：`dots`（默认）/ `number` / `none` | `string` | `dots` |
+| `inert-background` | 模态背景 inert 屏蔽：默认 `on`——`dialog` 模式步骤（有遮罩）期间沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景 | `string` | `on` |
 | `keyboard` | 键盘 ←/→ 推进步骤（默认 true，`false` 关闭） | `string` | `true` |
 | `lock-scroll` | 引导期间锁定页面滚动（关闭恢复） | `boolean` | — |
 | `mask` | 遮罩开关/定制：`false` 关闭（非模态）或 `{"color","style"}` 定制颜色样式（默认 true）；step 级可覆盖 | `string` | `true` |

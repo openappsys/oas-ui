@@ -1848,4 +1848,55 @@ describe('OASCommand 多级导航', () => {
     esc() // 退出 view 回 children 级
     expect(options(el).map((o) => o.textContent)).toEqual(['部署'])
   })
+
+  // —— inert-background：打开即模态，背景 inert 屏蔽（浮层宿主表面适配 ②）——
+
+  it('打开屏蔽背景兄弟子树：command 路径豁免、关闭还原', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ open: '' })
+    expect(bg.hasAttribute('inert'), '打开即屏蔽背景').toBe(true)
+    expect(el.hasAttribute('inert'), 'command 自身不屏蔽').toBe(false)
+    expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
+    el.removeAttribute('open')
+    expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
+  })
+
+  it('inert-background="off" 不屏蔽；开态动态切 off 即时还原、切回 on 重施加', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ open: '', 'inert-background': 'off' })
+    expect(bg.hasAttribute('inert'), 'off 回退不屏蔽').toBe(false)
+    el.removeAttribute('inert-background')
+    expect(bg.hasAttribute('inert'), '切回缺省 on 重施加').toBe(true)
+    el.setAttribute('inert-background', 'off')
+    expect(bg.hasAttribute('inert'), '开态动态切 off 即时还原').toBe(false)
+    el.remove()
+  })
+
+  it('append-to=body portal 打开：portal 宿主豁免（交互面）、背景屏蔽', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ open: '', 'append-to': 'body' })
+    await Promise.resolve()
+    const hosts = document.querySelectorAll('.oas-portal-command')
+    expect(hosts.length, 'portal 宿主落位 body（恰好一个）').toBe(1)
+    const host = hosts[0] as HTMLElement
+    expect(host.hasAttribute('data-oas-command-portal'), '宿主带 portal 标记属性').toBe(true)
+    expect(bg.hasAttribute('inert'), '背景屏蔽').toBe(true)
+    expect(host.hasAttribute('inert'), '宿主不屏蔽').toBe(false)
+    el.removeAttribute('open')
+    expect(bg.hasAttribute('inert'), '关闭还原').toBe(false)
+  })
+
+  it('打开态直接 remove()：断连后背景无残留 inert', async () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ open: '' })
+    expect(bg.hasAttribute('inert')).toBe(true)
+    el.remove()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(bg.hasAttribute('inert'), '断连无残留').toBe(false)
+  })
 })
