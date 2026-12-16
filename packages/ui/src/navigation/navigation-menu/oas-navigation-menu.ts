@@ -2066,7 +2066,17 @@ export class OASNavigationMenu extends OASElement {
         this.syncPortalScrollFollow(true)
         return
       }
-      // 激活面板切换（viewport ↔ overflow-panel）：拆旧会话重挂新面板
+      // 激活面板切换（viewport ↔ overflow-panel）：拆旧会话重挂新面板。
+      // destroy 只把旧面板还原回组件 shadow、不清 inline 定位——先清双面板 inline 定位残留
+      //（新面板随后挂载会同步重写 fixed 坐标）；若旧面板为「···」收纳弹层（受控 value 直开
+      // 主面板绕过 open() 的 closeOverflow），同步收起并置 hidden——否则还原原位后
+      // hidden=false 会以组件 CSS 的 absolute 形态在栏下残留可见弹层。
+      this.clearPortalPosition()
+      if (panel !== this.overflowPanelEl && this.moreOpen) {
+        this.moreOpen = false
+        if (this.overflowPanelEl) this.overflowPanelEl.hidden = true
+        this.moreBtn?.setAttribute('aria-expanded', 'false')
+      }
       this.portalSession.destroy()
       this.portalSession = null
     }

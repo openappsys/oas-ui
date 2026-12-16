@@ -2803,4 +2803,35 @@ describe('more 下拉 portal 挂载', () => {
     document.body.click()
     expect(portalHosts().length).toBe(0)
   })
+
+  it('M-3：开态排帧后立即关闭/断连取消已排 rAF（按帧 id 调 cancelAnimationFrame，手动触发回调零写入不抛错）', () => {
+    const runCase = (teardown: (el: OASTabs) => void): void => {
+      const el = mountMore()
+      openMore(el)
+      const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame')
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame')
+      try {
+        window.dispatchEvent(new Event('scroll'))
+        expect(rafSpy, '开态滚动排入一帧').toHaveBeenCalledTimes(1)
+        const frameId = rafSpy.mock.results[0]!.value as number
+        const queued = rafSpy.mock.calls[0]![0] as FrameRequestCallback
+        teardown(el)
+        expect(cancelSpy, '拆除时按帧 id 取消已排 rAF').toHaveBeenCalledWith(frameId)
+        expect(dropdown.style.position).toBe('')
+        expect(() => queued(performance.now()), '手动执行已取消回调不抛错').not.toThrow()
+        expect(dropdown.style.position, '已取消回调不写 inline position').toBe('')
+        expect(dropdown.style.top).toBe('')
+        expect(dropdown.style.left).toBe('')
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    }
+    runCase(() => {
+      document.body.click()
+    })
+    runCase((el) => el.remove())
+    expect(portalHosts().length).toBe(0)
+  })
 })

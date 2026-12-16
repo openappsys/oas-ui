@@ -854,3 +854,104 @@ test('M1：portal 上翻态 viewport 与 arrow 的 flip-up 同步', async ({ pag
   expect(flip.arrowFlipUp, '箭头 flip-up 与面板同步').toBe(true)
   await closeByEsc(page)
 })
+
+test('M-2：overflow 开态受控改写 value 直切 viewport——旧 overflow 清 inline 定位且隐藏无残留，新面板真实可点', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 844 })
+  await page.goto('/components/navigation-menu.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#nav-basic')
+  await defocus(page)
+  await mountCard(page, { portal: 'on', cardWidth: 120, noClip: true })
+  await page.evaluate((id) => {
+    const nav = document.getElementById(id) as HTMLElement & { shadowRoot: ShadowRoot }
+    nav.style.maxWidth = '100%'
+    ;(nav as unknown as { syncOverflowCollapse(): void }).syncOverflowCollapse()
+    document.addEventListener('click', (e) => e.preventDefault(), true)
+    ;(window as unknown as { __navM2Selects?: string[] }).__navM2Selects = []
+    nav.addEventListener('oas-select', (e) => {
+      ;(window as unknown as { __navM2Selects?: string[] }).__navM2Selects!.push(
+        (e as CustomEvent).detail.value as string,
+      )
+    })
+  }, NAV_ID)
+  await page.waitForFunction(
+    (id) => {
+      const nav = document.getElementById(id) as HTMLElement & { shadowRoot: ShadowRoot }
+      const more = nav?.shadowRoot?.querySelector('[part="top-more"]') as HTMLElement | null
+      return !!more && !more.hidden
+    },
+    NAV_ID,
+    { timeout: 15000 },
+  )
+  await page.evaluate((id) => {
+    const nav = document.getElementById(id) as HTMLElement & { shadowRoot: ShadowRoot }
+    nav.shadowRoot.querySelector<HTMLElement>('[part="top-more"]')!.click()
+  }, NAV_ID)
+  await waitHost(page, 'oas-portal-navigation-menu', 'attached')
+
+  // overflow 开态下受控直写 value='products'（宿主绕过组件 open() 的 closeOverflow）
+  await page.evaluate((id) => document.getElementById(id)!.setAttribute('value', 'products'), NAV_ID)
+  const state = await page.evaluate(
+    ({ navId, panelHostExpr }) => {
+      const nav = document.getElementById(navId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const host = new Function(`return ${panelHostExpr}`)() as HTMLElement
+      const overflow = nav.shadowRoot.querySelector('[part="overflow-panel"]') as HTMLElement | null
+      const vp = host.shadowRoot!.querySelector('[part="viewport"]') as HTMLElement
+      const r = overflow?.getBoundingClientRect()
+      return {
+        backInShadow: !!overflow,
+        hidden: overflow?.hidden,
+        display: overflow ? getComputedStyle(overflow).display : null,
+        zeroRect: !!r && r.width === 0 && r.height === 0,
+        inline: overflow
+          ? {
+              position: overflow.style.position,
+              top: overflow.style.top,
+              left: overflow.style.left,
+              bottom: overflow.style.bottom,
+              insetInlineStart: overflow.style.insetInlineStart,
+              insetInlineEnd: overflow.style.insetInlineEnd,
+            }
+          : null,
+        moreExpanded: nav.shadowRoot.querySelector('[part="top-more"]')!.getAttribute('aria-expanded'),
+        vpOpen: vp.classList.contains('open'),
+        vpPos: vp.style.position,
+      }
+    },
+    { navId: NAV_ID, panelHostExpr: hostExpr('.oas-portal-navigation-menu') },
+  )
+  expect(state.backInShadow, '旧 overflow 还原组件 shadow').toBe(true)
+  expect(state.hidden, '旧 overflow 置 hidden').toBe(true)
+  expect(state.display, '旧 overflow 计算样式 display:none（无可见残留）').toBe('none')
+  expect(state.zeroRect, '旧 overflow 布局盒为 0×0').toBe(true)
+  expect(state.inline, '旧 overflow inline 定位全清').toEqual({
+    position: '',
+    top: '',
+    left: '',
+    bottom: '',
+    insetInlineStart: '',
+    insetInlineEnd: '',
+  })
+  expect(state.moreExpanded).toBe('false')
+  expect(state.vpOpen && state.vpPos === 'fixed', '新 viewport 正常 portal 打开').toBe(true)
+
+  // 新 viewport 内链接卡真实点击可选中
+  const linkPt = await page.evaluate(
+    ({ panelHostExpr }) => {
+      const host = new Function(`return ${panelHostExpr}`)() as HTMLElement
+      const link = host.shadowRoot!.querySelector<HTMLElement>('[part="card-link"]')!
+      const r = link.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    },
+    { panelHostExpr: hostExpr('.oas-portal-navigation-menu') },
+  )
+  await page.mouse.click(linkPt.x, linkPt.y)
+  await page.waitForFunction(() => (window as unknown as { __navM2Selects?: string[] }).__navM2Selects!.length === 1)
+  expect(await page.evaluate(() => (window as unknown as { __navM2Selects?: string[] }).__navM2Selects![0])).toBe(
+    'components',
+  )
+  // 受控收尾：移除 value 属性后面板关闭还原
+  await page.evaluate((id) => document.getElementById(id)!.removeAttribute('value'), NAV_ID)
+  await waitHost(page, 'oas-portal-navigation-menu', 'detached')
+})

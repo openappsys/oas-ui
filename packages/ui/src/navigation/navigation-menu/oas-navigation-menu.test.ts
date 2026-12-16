@@ -2042,4 +2042,82 @@ describe('面板 portal 挂载', () => {
     expect(portalHost(VP_HOST_SEL)).toBeNull()
     expect(arrow.classList.contains('flip-up'), '关闭后箭头 flip-up 清理').toBe(false)
   })
+
+  it('M-2：overflow 开态受控改写 value 直切 viewport——旧 overflow 清 inline 定位且隐藏无残留，新面板正常落位', () => {
+    const el = mount({ 'delay-duration': '0', portal: 'on' })
+    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!
+    const nav = el.shadowRoot!.querySelector<HTMLElement>('[part="nav"]')!
+    Object.defineProperty(bar, 'clientWidth', { value: 130, configurable: true })
+    Object.defineProperty(bar, 'scrollWidth', { value: 192, configurable: true })
+    // 原型级宽度桩：update 内 renderBar 重建顶级触发器后仍保持收纳态（不桩组件方法）
+    const nativeOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!.get!
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('part') === 'top-item') return 60
+      if (this.getAttribute('part') === 'top-more') return 24
+      return nativeOffsetWidth.call(this)
+    })
+    const moreBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="top-more"]')!
+    Object.defineProperty(nav, 'getBoundingClientRect', {
+      value: () => ({ left: 50, right: 180, top: 40, bottom: 88, width: 130, height: 48 }) as DOMRect,
+      configurable: true,
+    })
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    el.syncOverflowCollapse()
+    const overflow = el.shadowRoot!.querySelector<HTMLElement>('[part="overflow-panel"]')!
+    moreBtn.click()
+    expect(portalHost(VP_HOST_SEL)!.shadowRoot!.contains(overflow), '前置：overflow 已落位 portal').toBe(true)
+    expect(overflow.hidden).toBe(false)
+    expect(overflow.style.position).toBe('fixed')
+    expect(overflow.style.left).toBe('20px')
+    expect(overflow.style.insetInlineEnd).toBe('auto')
+
+    // 受控直开主面板（绕过 open() 内的 closeOverflow，moreOpen 仍为 true 直入 syncPortal 切换分支）
+    el.setAttribute('value', 'products')
+    expect(el.shadowRoot!.querySelector('[part="overflow-panel"]'), '旧 overflow 还原组件 shadow').toBe(overflow)
+    expect(overflow.hidden, '旧 overflow 置隐藏（不以原位 absolute 残留可见弹层）').toBe(true)
+    expect(overflow.style.position, '旧 overflow inline position 清空').toBe('')
+    expect(overflow.style.top).toBe('')
+    expect(overflow.style.left).toBe('')
+    expect(overflow.style.bottom).toBe('')
+    expect(overflow.style.insetInlineStart).toBe('')
+    expect(overflow.style.insetInlineEnd).toBe('')
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false')
+
+    const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    expect(vp.classList.contains('open'), '新 viewport 打开').toBe(true)
+    expect(vp.style.position, '新 viewport 正常 fixed 落位').toBe('fixed')
+    el.setAttribute('value', '')
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
+
+  it('M-3：开态排帧后立即关闭/断连取消已排 rAF（按帧 id 调 cancelAnimationFrame，手动触发回调零写入不抛错）', () => {
+    const runCase = (teardown: (el: OASNavigationMenu, vp: HTMLElement) => void): void => {
+      const el = openViewport()
+      const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame')
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame')
+      try {
+        window.dispatchEvent(new Event('scroll'))
+        expect(rafSpy, '开态滚动排入一帧').toHaveBeenCalledTimes(1)
+        const frameId = rafSpy.mock.results[0]!.value as number
+        const queued = rafSpy.mock.calls[0]![0] as FrameRequestCallback
+        teardown(el, vp)
+        expect(cancelSpy, '拆除时按帧 id 取消已排 rAF').toHaveBeenCalledWith(frameId)
+        expect(vp.style.position).toBe('')
+        expect(() => queued(performance.now()), '手动执行已取消回调不抛错').not.toThrow()
+        expect(vp.style.position, '已取消回调不写 inline position').toBe('')
+        expect(vp.style.top).toBe('')
+        expect(vp.style.left).toBe('')
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    }
+    runCase(() => {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    })
+    runCase((el) => el.remove())
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
 })
