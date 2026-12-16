@@ -2327,8 +2327,12 @@ export class OASPopover extends OASElement {
     this.lastVvHeight = vv.height
   }
 
-  /** 复位滚动 / 可视视口快照（关闭 / 断连 / 停止跟随，避免下次沿用旧快照误判） */
+  /** 复位滚动 / 可视视口快照并取消待执行帧（关闭 / 断连 / 停止跟随，避免滞留回调驱动已拆面板） */
   private resetScrollState(): void {
+    if (this.scrollRaf !== 0) {
+      cancelAnimationFrame(this.scrollRaf)
+      this.scrollRaf = 0
+    }
     this.lastScrollY = Number.NaN
     this.lastVvTop = Number.NaN
     this.lastVvLeft = Number.NaN
@@ -2342,8 +2346,11 @@ export class OASPopover extends OASElement {
    * 滚动范围压小、浏览器被动回夹 scrollY 并派发 scroll 事件，此时不得误判为用户滚动关闭面板。
    */
   private scheduleScrollWork(): void {
-    cancelAnimationFrame(this.scrollRaf)
+    if (this.scrollRaf !== 0) cancelAnimationFrame(this.scrollRaf)
     this.scrollRaf = requestAnimationFrame(() => {
+      this.scrollRaf = 0
+      // 断连后不再驱动面板定位/关闭（防对已拆面板调 position()）
+      if (!this.isConnected) return
       const resized = this.resizePending
       this.resizePending = false
       if (this.isPanelClosed()) return

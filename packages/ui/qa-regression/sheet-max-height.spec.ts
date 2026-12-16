@@ -94,17 +94,25 @@ const setViewport = (page: Page, patch: Record<string, number>, type = 'resize')
 
 async function mountSheet(
   page: Page,
-  options: { component: SheetComponent; id: string; cap: string; dark?: boolean },
+  options: {
+    component: SheetComponent
+    id: string
+    cap: string
+    dark?: boolean
+    portalOff?: boolean
+    containerId?: string
+  },
 ): Promise<void> {
-  const { component, id, cap, dark = false } = options
+  const { component, id, cap, dark = false, portalOff = false, containerId } = options
   await page.evaluate(
-    ({ component, id, cap, dark, channels }) => {
+    ({ component, id, cap, dark, portalOff, containerId, channels }) => {
       // 同组件前序用例先关闭移除，避免多 portal 宿主并存
       for (const old of document.querySelectorAll(`oas-${component}`)) old.remove()
       document.documentElement.classList.toggle('dark', dark)
       const el = document.createElement(`oas-${component}`)
       el.id = id
       el.style.setProperty(`--oas-${component}-max-height`, cap)
+      if (portalOff) el.setAttribute('portal', 'off')
       if (component === 'share-sheet') {
         el.setAttribute('channels', channels)
       } else {
@@ -112,9 +120,10 @@ async function mountSheet(
       }
       el.addEventListener('oas-close', () => el.removeAttribute('open'))
       el.setAttribute('open', '')
-      document.body.appendChild(el)
+      const container = (containerId && document.getElementById(containerId)) || document.body
+      container.appendChild(el)
     },
-    { component, id, cap, dark, channels: CHANNELS_16 },
+    { component, id, cap, dark, portalOff, containerId, channels: CHANNELS_16 },
   )
   await page.waitForFunction(
     ({ id, component }) => {
@@ -231,6 +240,56 @@ for (const component of ['bottom-sheet', 'share-sheet'] as const) {
       expect(snap.probes).toBe(0)
       await setViewport(page, { offsetTop: 0, height: vh })
       await expect.poll(async () => (await readPanel(page, id, component)).inline).toBe('')
+      expect(consoleOf(page), 'console 零告警').toEqual([])
+    })
+
+    test('transform: scale(0.8) 舞台 + portal="off"：% 按真实包含块求值，calc 回写布局 px 不被二次缩放', async ({
+      page,
+    }) => {
+      const vh = 1000
+      const scale = 0.8
+      const stageHeight = 500
+      await page.setViewportSize({ width: 800, height: vh })
+      await openFixture(page)
+      const bandTop = 120
+      const bandHeight = 480 // 内插 400 ≥ 120；可见带 limit = 464 > 舞台内声明上限
+      const limit = bandHeight - SAFE_MARGIN * 2
+
+      await page.evaluate(
+        ({ stageHeight, scale }) => {
+          document.getElementById('scaled-stage')?.remove()
+          const stage = document.createElement('div')
+          stage.id = 'scaled-stage'
+          stage.style.cssText = `width: 600px; height: ${stageHeight}px; transform: scale(${scale}); transform-origin: top left; position: relative;`
+          document.body.appendChild(stage)
+        },
+        { stageHeight, scale },
+      )
+
+      const cases = [
+        // transform 祖先即 fixed 包含块（高 500）：50% = 250（而非视口 1000 的 500）
+        { label: 'pct', cap: '50%', declared: stageHeight * 0.5 },
+        // 布局上限 199.5 → 内联 200px（视觉高 160）；若误读缩放后 rect 159.6 会回写成 160px 再被缩一次
+        { label: 'calc-frac', cap: 'calc(50% - 50.5px)', declared: stageHeight * 0.5 - 50.5 },
+      ]
+      for (const item of cases) {
+        const id = `${component}-scaled-${item.label}`
+        await mountSheet(page, { component, id, cap: item.cap, portalOff: true, containerId: 'scaled-stage' })
+        const expectedPx = Math.round(Math.min(item.declared, limit))
+
+        await setViewport(page, { offsetTop: bandTop, height: bandHeight })
+        await expect.poll(async () => (await readPanel(page, id, component)).inline).toBe(`${expectedPx}px`)
+
+        const snap = await readPanel(page, id, component)
+        expect(Math.abs(snap.computed - expectedPx), `${item.cap} 内联回写保持布局 px`).toBeLessThanOrEqual(1)
+        expect(Math.abs(snap.height - expectedPx * scale), `${item.cap} 视觉高度只经舞台缩放一次`).toBeLessThanOrEqual(
+          1,
+        )
+        expect(snap.probes).toBe(0)
+
+        await setViewport(page, { offsetTop: 0, height: vh })
+        await expect.poll(async () => (await readPanel(page, id, component)).inline).toBe('')
+      }
       expect(consoleOf(page), 'console 零告警').toEqual([])
     })
 

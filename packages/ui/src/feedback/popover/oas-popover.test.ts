@@ -3341,6 +3341,38 @@ describe('OASPopover P18 sticky（关闭位粘滞三档）', () => {
     expect(el.hasAttribute('open'), 'resize 不触发 close-on-scroll').toBe(true)
   })
 
+  it('sticky="off" + close-on-scroll：scrollY 不变、仅 vv 几何变化触发 scroll 时不重定位也不关闭', async () => {
+    const vv = stubVvViewport({ width: 800, height: 700, offsetLeft: 0, offsetTop: 0 })
+    try {
+      setViewport(1280, 800)
+      const el = mount({ open: '', sticky: 'off', 'close-on-scroll': '', placement: 'bottom' })
+      const p = panelOf(el)
+      stubPanelRect(p, 200, 60)
+      const anchor = el.querySelector('button')!
+      stubRect(anchor, { left: 400, top: 300, width: 80, height: 32 })
+      setScrollY(0)
+      el.setAttribute('content', 'x')
+      expect(p.style.top).toBe('340px')
+
+      // 锚点移动（一旦误调 position 就会改写 top）；scrollY 保持 0，仅 vv 触发 scroll（iOS 键盘推起通道）
+      stubRect(anchor, { left: 400, top: 250, width: 80, height: 32 })
+      const withPosition = el as unknown as { position: () => void }
+      const origPos = withPosition.position.bind(el)
+      let posCalls = 0
+      withPosition.position = () => {
+        posCalls++
+        origPos()
+      }
+      vv.mutate({ offsetTop: 120, height: 480 }, 'scroll')
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+      expect(posCalls, 'sticky=off 下 scroll 通道的 vv 几何变化不得触发重定位').toBe(0)
+      expect(p.style.top, 'sticky=off 面板保持原位').toBe('340px')
+      expect(el.hasAttribute('open'), 'scrollY 未变（非用户滚动）不得触发 close-on-scroll').toBe(true)
+    } finally {
+      vv.restore()
+    }
+  })
+
   it('sticky="off"（无 close-on-scroll）：不挂 scroll/resize 监听；close-on-scroll 动态增删即时挂摘', async () => {
     const addSpy = vi.spyOn(window, 'addEventListener')
     const removeSpy = vi.spyOn(window, 'removeEventListener')
@@ -4363,6 +4395,73 @@ describe('OASPopover 断开重连（打开态）', () => {
     el.restoreFocus()
     expect(document.activeElement, '焦点归还到触发元素宿主').toBe(anchor)
   })
+})
+
+describe('OASPopover 滚动帧调度清理（scrollRaf）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => unmountAll())
+
+  for (const mode of ['close', 'disconnect'] as const) {
+    it(`排帧后${mode === 'close' ? '关闭' : '断连'}：resetScrollState 取消挂起 scrollRaf，手动触发滞留回调零写入`, () => {
+      setViewport(1280, 800)
+      const el = mount({ open: '', placement: 'bottom' })
+      const p = panelOf(el)
+      stubPanelRect(p, 200, 60)
+      const anchor = el.querySelector('button')!
+      stubRect(anchor, { left: 400, top: 300, width: 80, height: 32 })
+      el.setAttribute('content', 'x')
+      expect(p.style.top).toBe('340px')
+
+      // 打开链路落定后再接管 rAF，精确捕获滚动跟随排入的帧回调
+      const scheduled = new Map<number, FrameRequestCallback>()
+      let nextId = 700
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        const id = ++nextId
+        scheduled.set(id, cb)
+        return id
+      })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        scheduled.delete(id)
+      })
+      try {
+        const withPosition = el as unknown as { position: () => void }
+        const origPos = withPosition.position.bind(el)
+        let posCalls = 0
+        withPosition.position = () => {
+          posCalls++
+          origPos()
+        }
+
+        stubRect(anchor, { left: 400, top: 250, width: 80, height: 32 })
+        setScrollY(200)
+        window.dispatchEvent(new Event('scroll'))
+        expect(scheduled.size, '滚动事件已排入待执行帧').toBe(1)
+        const pendingEntries = [...scheduled.entries()]
+        const pendingId = pendingEntries[0]![0]
+        const staleCallback = pendingEntries[0]![1]
+
+        if (mode === 'close') el.removeAttribute('open')
+        else el.remove()
+        expect(cancelSpy, 'resetScrollState 必须取消挂起的 scrollRaf').toHaveBeenCalledWith(pendingId)
+        expect(scheduled.size).toBe(0)
+
+        // 即便浏览器/测试手动触发已取消的滞留回调，也不得再写面板位置或改动开态
+        const callsBeforeStale = posCalls
+        const styleBeforeStale = p.getAttribute('style')
+        staleCallback(0)
+        expect(posCalls, '滞留回调不得再调用 position()').toBe(callsBeforeStale)
+        expect(p.getAttribute('style'), '滞留回调不得改写面板内联样式').toBe(styleBeforeStale)
+        expect(el.hasAttribute('open'), mode === 'close' ? '关闭后 open 移除' : '断连保留 open 供重连恢复').toBe(
+          mode === 'disconnect',
+        )
+      } finally {
+        rafSpy.mockRestore()
+        cancelSpy.mockRestore()
+      }
+    })
+  }
 })
 
 // ---------------------------------------------------------------------------

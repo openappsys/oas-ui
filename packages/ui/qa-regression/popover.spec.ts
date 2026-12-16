@@ -1468,3 +1468,99 @@ test('popover sticky="off" × close-on-scroll 解耦：同设滚动即关、单�
     document.querySelector('#pop-sticky-spacer')?.remove()
   })
 })
+
+test('popover 滚动调度回归：sticky="off" 仅 vv scroll 几何变化不重定位不关闭；排帧后关闭/断连无滞留写入', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' || msg.type() === 'warning') consoleErrors.push(`${msg.type()}: ${msg.text()}`)
+  })
+  page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`))
+
+  await page.addInitScript(() => {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: 800,
+      height: 700,
+      offsetLeft: 0,
+      offsetTop: 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => viewport })
+    ;(window as unknown as { __popVv: (patch: Record<string, number>, type: string) => void }).__popVv = (
+      patch,
+      type,
+    ) => {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    }
+  })
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-popover')
+
+  await page.evaluate(() => {
+    document.querySelector('#pop-vv-scroll-guard')?.remove()
+    const pop = document.createElement('oas-popover')
+    pop.id = 'pop-vv-scroll-guard'
+    pop.setAttribute('portal', 'off')
+    pop.setAttribute('trigger', 'click')
+    pop.setAttribute('placement', 'bottom')
+    pop.setAttribute('sticky', 'off')
+    pop.setAttribute('close-on-scroll', '')
+    pop.setAttribute('title', 'vv 守卫')
+    pop.setAttribute('content', 'sticky=off 下仅可视带变化不重定位')
+    pop.innerHTML = '<button type="button">触发</button>'
+    pop.style.cssText = 'position: fixed; top: 300px; left: 200px; z-index: 9999'
+    document.body.appendChild(pop)
+    pop.setAttribute('open', '')
+  })
+  const pop = page.locator('#pop-vv-scroll-guard')
+  const panel = pop.locator('[part="panel"]')
+  await expect(panel).toHaveAttribute('aria-hidden', 'false')
+
+  // scrollY 不变、仅 vv 几何变化触发 scroll：不重定位、不关闭
+  const topBefore = await panel.evaluate((p) => (p as HTMLElement).style.top)
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        ;(window as unknown as { __popVv: (p: Record<string, number>, t: string) => void }).__popVv(
+          { offsetTop: 120, height: 480 },
+          'scroll',
+        )
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))
+      }),
+  )
+  expect(await pop.evaluate((e) => e.hasAttribute('open')), 'scrollY 未变不得触发 close-on-scroll').toBe(true)
+  expect(await panel.evaluate((p) => (p as HTMLElement).style.top), 'sticky=off 不得因 vv scroll 重定位').toBe(
+    topBefore,
+  )
+
+  // 排帧后同步关闭 / 断连：滞留帧不得改写面板样式或抛错
+  const styles = await page.evaluate(
+    () =>
+      new Promise<{ afterClose: string | null; afterDisconnect: string | null }>((resolve) => {
+        const el = document.querySelector('#pop-vv-scroll-guard')!
+        const p = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+        el.setAttribute('sticky', 'partial')
+        window.dispatchEvent(new Event('scroll'))
+        el.removeAttribute('open')
+        const afterClose = p.getAttribute('style')
+        window.dispatchEvent(new Event('scroll'))
+        el.remove()
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve({ afterClose, afterDisconnect: p.getAttribute('style') })),
+        )
+      }),
+  )
+  expect(styles.afterDisconnect).toBe(styles.afterClose)
+  expect(consoleErrors, 'console 零告警/零异常').toEqual([])
+})

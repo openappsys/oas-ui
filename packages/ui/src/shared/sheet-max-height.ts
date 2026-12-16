@@ -5,8 +5,8 @@ import { isSsrRuntime } from './ssr-runtime.js'
  *
  * 解决的解析盲区：
  * - `none` / 空串：表示无声明上限，返回 `null`（调用方只按可视带收紧，不能落回比例猜测值把面板夹小）；
- * - 纯 `%`（如 `50%`）：部分引擎对 `max-height` 百分比在 computed 中保留 `%`，fixed 包含块为视口时
- *   按布局视口高折算，不能回退 80%/85% 把较小自定义上限撑大；
+ * - 纯 `%`（如 `50%`）：部分引擎对 `max-height` 百分比在 computed 中保留 `%`，优先借探针按真实
+ *   fixed 包含块（视口或 transform 祖先）求值，无布局环境回退按布局视口高折算，不回退 80%/85% 撑大；
  * - 含 `%` 的 `calc()` / `min()` / `max()` / `clamp()` 等复杂表达式：computed 保留表达式字符串，
  *   优先借同 shadow 瞬时隐藏探针让浏览器原生 CSS 引擎精确求值，无需手写 CSS 表达式解析器。
  *
@@ -32,6 +32,12 @@ const CALC_TWO_TERM_RE = /^calc\(\s*(-?\d*\.?\d+)(%|px)\s*([+-])\s*(-?\d*\.?\d+)
 /** 瞬时探针标记属性（便于测试断言探针已回收、无残留） */
 const PROBE_ATTR = 'data-oas-sheet-probe'
 
+/** 探针期望高度（px）：读数达到该值说明未被 max-height 压低（含无布局引擎不夹取场景），不作为上限采用 */
+const PROBE_DESIRED_HEIGHT = 100000
+
+/** CSS 全局关键字：不由探针求值（如 inherit 会继承父级 max-height，失去声明语义） */
+const CSS_WIDE_KEYWORDS = new Set(['initial', 'inherit', 'unset', 'revert', 'revert-layer'])
+
 /** 无布局/测试环境下的简单表达式直解；无法直解返回 null */
 function parseSimpleExpression(raw: string, layout: number): number | null {
   const px = PX_RE.exec(raw)
@@ -56,7 +62,26 @@ function parseSimpleExpression(raw: string, layout: number): number | null {
 }
 
 /**
- * 借浏览器原生 CSS 引擎求值复杂 `max-height` 表达式。
+ * 读取探针的布局高度（px）：
+ * 1. `getComputedStyle(probe).height`：真实浏览器对 fixed 元素返回 `max-height` 夹取后的 used height
+ *    （布局 px 真值，不受祖先 `transform: scale()` / `zoom` 视觉缩放影响，且保留小数）；
+ *    无布局引擎不执行 `max-height` 夹取，读数停留在期望高度哨兵值，跳过；
+ * 2. `probe.offsetHeight`：整数布局 px（同样不受视觉缩放影响）；
+ * 3. `probe.getBoundingClientRect().height`：末位回退（兼容仅桩 rect 的无布局测试环境）。
+ */
+function readProbeLayoutHeight(probe: HTMLElement): number | null {
+  const computed = Number.parseFloat(getComputedStyle(probe).height)
+  if (Number.isFinite(computed) && computed > 0 && computed < PROBE_DESIRED_HEIGHT) return computed
+
+  const offset = probe.offsetHeight
+  if (Number.isFinite(offset) && offset > 0 && offset < PROBE_DESIRED_HEIGHT) return offset
+
+  const rect = probe.getBoundingClientRect().height
+  return Number.isFinite(rect) && rect > 0 && rect < PROBE_DESIRED_HEIGHT ? rect : null
+}
+
+/**
+ * 借浏览器原生 CSS 引擎求值 `%` / 复杂 `max-height` 表达式。
  *
  * 探针挂在 `sheet` 的**同父节点**（同一 shadow root、同一 fixed 包含块上下文），而非 `sheet` 内部：
  * 两个 sheet 面板在展开态都带 `transform: translateY(0)` 且为纵向 flex 容器——挂进内部会把
@@ -64,6 +89,7 @@ function parseSimpleExpression(raw: string, layout: number): number | null {
  * 与面板同父可保证 portal 开关、捕获祖先、全屏迁移等所有形态下包含块与继承上下文完全一致。
  */
 function measureWithProbe(sheet: HTMLElement, raw: string, cs: CSSStyleDeclaration): number | null {
+  if (CSS_WIDE_KEYWORDS.has(raw.toLowerCase())) return null
   const doc = sheet.ownerDocument
   const parent = sheet.parentNode
   if (!doc || !parent || !sheet.isConnected) return null
@@ -71,10 +97,10 @@ function measureWithProbe(sheet: HTMLElement, raw: string, cs: CSSStyleDeclarati
   const probe = doc.createElement('div')
   probe.setAttribute(PROBE_ATTR, '')
   probe.style.cssText =
-    'position: fixed; visibility: hidden; pointer-events: none; height: 100000px; ' +
+    `position: fixed; visibility: hidden; pointer-events: none; height: ${PROBE_DESIRED_HEIGHT}px; ` +
     'margin: 0; padding: 0; border: 0; box-sizing: border-box;'
   probe.style.maxHeight = raw
-  // 引擎拒绝该声明时不测量（否则 100000px 的期望高度会被误当上限）
+  // 引擎拒绝该声明时不测量（否则期望高度的满高会被误当上限）
   if (!probe.style.maxHeight) return null
 
   // computed 值通常已完成 var() 替换；若个别环境仍保留 var()，把 sheet 的自定义属性复制到探针保真
@@ -87,8 +113,7 @@ function measureWithProbe(sheet: HTMLElement, raw: string, cs: CSSStyleDeclarati
 
   try {
     parent.appendChild(probe)
-    const height = probe.getBoundingClientRect().height
-    return Number.isFinite(height) && height > 0 ? height : null
+    return readProbeLayoutHeight(probe)
   } catch {
     return null
   } finally {
@@ -113,15 +138,16 @@ export function resolveSheetMaxHeightPx(sheet: HTMLElement, cssVarName: string, 
   const raw = (cs.maxHeight ?? '').trim()
   if (raw === '' || raw === 'none') return null
 
-  // 快路径：纯 px / 纯 % 无需挂探针
-  const direct = PX_RE.exec(raw) ?? PCT_RE.exec(raw)
-  if (direct) return parseSimpleExpression(raw, layout)
+  // 快路径：纯 px 已是布局 px，无需挂探针
+  const directPx = PX_RE.exec(raw)
+  if (directPx) return Number.parseFloat(directPx[1]!)
 
-  // 复杂表达式（含 % 的 calc / clamp / min / max 等）：优先浏览器原生精确求值
+  // 纯 % 与复杂表达式（含 % 的 calc / clamp / min / max 等）：优先浏览器原生精确求值。
+  // 纯 % 也走探针——portal="off" 且祖先带 transform 时 fixed 包含块是该祖先而非视口。
   const measured = measureWithProbe(sheet, raw, cs)
   if (measured != null) return measured
 
-  // 无布局/测试环境回退：简单双项 calc / 视口单位直解
+  // 无布局/测试环境回退：纯 % / 简单双项 calc / 视口单位直解
   const fallback = parseSimpleExpression(raw, layout)
   if (fallback != null) return fallback
 

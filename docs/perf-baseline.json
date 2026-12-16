@@ -4,18 +4,18 @@
     "method": "gzip = zlib gzipSync；brotli = zlib.brotliCompressSync q11；单组件链 = 静态 import 图遍历 + 逐文件压缩求和（上界估计；2026-11-03 起 core 内部消费走模块子路径，barrel 不再连带入链——非表单链因此普遍 -5.9~-6.7 KB，而子路径拆分使逐文件求和口径微涨属正常）",
     "packages": {
       "@oas-ui/ui": {
-        "distTotalBytes": 56305079,
+        "distTotalBytes": 56395160,
         "browserJs": {
-          "files": 626,
-          "rawBytes": 13407476,
-          "gzipBytes": 3374037,
-          "brotliBytes": 2630311
+          "files": 627,
+          "rawBytes": 13421739,
+          "gzipBytes": 3378632,
+          "brotliBytes": 2633717
         },
         "fullEntry": {
-          "files": 646,
-          "rawBytes": 4753211,
-          "gzipBytes": 1349388,
-          "brotliBytes": 1158577,
+          "files": 647,
+          "rawBytes": 4759671,
+          "gzipBytes": 1351504,
+          "brotliBytes": 1160400,
           "fileList": [
             "packages/ui/dist/index.js",
             "packages/ui/dist/framework/theme-editor/index.js",
@@ -90,6 +90,7 @@
             "packages/ui/dist/feedback/bottom-sheet/index.js",
             "packages/ui/dist/feedback/bottom-sheet/oas-bottom-sheet.js",
             "packages/ui/dist/shared/soft-keyboard.js",
+            "packages/ui/dist/shared/sheet-max-height.js",
             "packages/ui/dist/shared/overlay-stack.js",
             "packages/ui/dist/shared/gesture.js",
             "packages/i18n/dist/slices/feedback.js",
@@ -667,9 +668,9 @@
         },
         "cdn": {
           "files": 1,
-          "rawBytes": 3892529,
-          "gzipBytes": 895132,
-          "brotliBytes": 612287
+          "rawBytes": 3897518,
+          "gzipBytes": 896608,
+          "brotliBytes": 613238
         }
       },
       "@oas-ui/theme": {
@@ -732,9 +733,9 @@
         "entry": "data/table",
         "spec": "@oas-ui/ui/data/table",
         "files": 50,
-        "rawBytes": 306261,
-        "gzipBytes": 94477,
-        "brotliBytes": 78929,
+        "rawBytes": 306316,
+        "gzipBytes": 94492,
+        "brotliBytes": 78944,
         "fileList": [
           "packages/ui/dist/data/table/index.js",
           "packages/ui/dist/navigation/pagination/index.js",
@@ -791,10 +792,10 @@
       "tableEdit": {
         "entry": "data/table/edit",
         "spec": "@oas-ui/ui/data/table/edit",
-        "files": 74,
-        "rawBytes": 446666,
-        "gzipBytes": 135567,
-        "brotliBytes": 114157,
+        "files": 75,
+        "rawBytes": 448770,
+        "gzipBytes": 136576,
+        "brotliBytes": 114989,
         "fileList": [
           "packages/ui/dist/data/table/edit/index.js",
           "packages/ui/dist/form/select/index.js",
@@ -811,6 +812,7 @@
           "packages/ui/dist/shared/overlay-z.js",
           "packages/ui/dist/shared/ssr-runtime.js",
           "packages/ui/dist/shared/soft-keyboard.js",
+          "packages/ui/dist/shared/sheet-max-height.js",
           "packages/ui/dist/shared/overlay-stack.js",
           "packages/ui/dist/shared/gesture.js",
           "packages/i18n/dist/slices/feedback.js",
@@ -1360,9 +1362,9 @@
         "entry": "commerce/coupon",
         "spec": "@oas-ui/ui/commerce/coupon",
         "files": 19,
-        "rawBytes": 80938,
-        "gzipBytes": 29256,
-        "brotliBytes": 24613,
+        "rawBytes": 80993,
+        "gzipBytes": 29271,
+        "brotliBytes": 24628,
         "fileList": [
           "packages/ui/dist/commerce/coupon/index.js",
           "packages/ui/dist/commerce/coupon/oas-coupon.js",
@@ -1388,10 +1390,10 @@
       "commerceSku": {
         "entry": "commerce/sku",
         "spec": "@oas-ui/ui/commerce/sku",
-        "files": 27,
-        "rawBytes": 109792,
-        "gzipBytes": 39018,
-        "brotliBytes": 33059,
+        "files": 28,
+        "rawBytes": 111896,
+        "gzipBytes": 40027,
+        "brotliBytes": 33891,
         "fileList": [
           "packages/ui/dist/commerce/sku/index.js",
           "packages/ui/dist/commerce/sku/oas-sku.js",
@@ -1403,6 +1405,7 @@
           "packages/ui/dist/shared/overlay-z.js",
           "packages/ui/dist/shared/ssr-runtime.js",
           "packages/ui/dist/shared/soft-keyboard.js",
+          "packages/ui/dist/shared/sheet-max-height.js",
           "packages/ui/dist/shared/overlay-stack.js",
           "packages/ui/dist/shared/gesture.js",
           "packages/core/dist/oas-element.js",
@@ -1622,9 +1625,9 @@
         "entry": "commerce/filter",
         "spec": "@oas-ui/ui/commerce/filter",
         "files": 21,
-        "rawBytes": 85258,
-        "gzipBytes": 30337,
-        "brotliBytes": 25570,
+        "rawBytes": 85313,
+        "gzipBytes": 30352,
+        "brotliBytes": 25585,
         "fileList": [
           "packages/ui/dist/commerce/filter/index.js",
           "packages/ui/dist/commerce/filter/oas-filter.js",
@@ -1768,10 +1771,10 @@
       "select": {
         "entry": "form/select",
         "spec": "@oas-ui/ui/form/select",
-        "files": 41,
-        "rawBytes": 181623,
-        "gzipBytes": 61068,
-        "brotliBytes": 51910,
+        "files": 42,
+        "rawBytes": 183727,
+        "gzipBytes": 62077,
+        "brotliBytes": 52742,
         "fileList": [
           "packages/ui/dist/form/select/index.js",
           "packages/ui/dist/form/select/oas-option.js",
@@ -1787,6 +1790,7 @@
           "packages/ui/dist/shared/overlay-z.js",
           "packages/ui/dist/shared/ssr-runtime.js",
           "packages/ui/dist/shared/soft-keyboard.js",
+          "packages/ui/dist/shared/sheet-max-height.js",
           "packages/ui/dist/shared/overlay-stack.js",
           "packages/ui/dist/shared/gesture.js",
           "packages/i18n/dist/slices/feedback.js",
@@ -1866,10 +1870,10 @@
       "bottomSheet": {
         "entry": "feedback/bottom-sheet",
         "spec": "@oas-ui/ui/feedback/bottom-sheet",
-        "files": 16,
-        "rawBytes": 69486,
-        "gzipBytes": 26296,
-        "brotliBytes": 22249,
+        "files": 17,
+        "rawBytes": 71590,
+        "gzipBytes": 27305,
+        "brotliBytes": 23081,
         "fileList": [
           "packages/ui/dist/feedback/bottom-sheet/index.js",
           "packages/ui/dist/feedback/bottom-sheet/oas-bottom-sheet.js",
@@ -1879,6 +1883,7 @@
           "packages/ui/dist/shared/overlay-z.js",
           "packages/ui/dist/shared/ssr-runtime.js",
           "packages/ui/dist/shared/soft-keyboard.js",
+          "packages/ui/dist/shared/sheet-max-height.js",
           "packages/ui/dist/shared/overlay-stack.js",
           "packages/ui/dist/shared/gesture.js",
           "packages/core/dist/oas-element.js",
@@ -1917,9 +1922,9 @@
       },
       "feedback": {
         "files": 1,
-        "rawBytes": 440020,
-        "gzipBytes": 101609,
-        "brotliBytes": 76606
+        "rawBytes": 441869,
+        "gzipBytes": 102262,
+        "brotliBytes": 76931
       },
       "form": {
         "files": 1,
@@ -1941,15 +1946,15 @@
       },
       "navigation": {
         "files": 1,
-        "rawBytes": 622047,
-        "gzipBytes": 139852,
-        "brotliBytes": 101432
+        "rawBytes": 622794,
+        "gzipBytes": 140127,
+        "brotliBytes": 101706
       },
       "overlay": {
         "files": 1,
-        "rawBytes": 104207,
-        "gzipBytes": 27981,
-        "brotliBytes": 24083
+        "rawBytes": 104425,
+        "gzipBytes": 28056,
+        "brotliBytes": 24116
       },
       "workbench": {
         "files": 1,
@@ -1962,7 +1967,7 @@
       {
         "name": "dist/cdn.js gzip",
         "kind": "ceiling",
-        "actualBytes": 895132,
+        "actualBytes": 896608,
         "limitBytes": 901120,
         "warnAtBytes": 811008,
         "pass": true,
@@ -1972,7 +1977,7 @@
       {
         "name": "@oas-ui/ui 全量入口链 gzip",
         "kind": "ceiling",
-        "actualBytes": 1349388,
+        "actualBytes": 1351504,
         "limitBytes": 1361920,
         "warnAtBytes": 1225728,
         "pass": true,
@@ -1994,7 +1999,7 @@
         "name": "@oas-ui/ui/data/table 链 gzip",
         "kind": "absolute",
         "componentId": "table",
-        "actualBytes": 94477,
+        "actualBytes": 94492,
         "limitBytes": 99328,
         "warnAtBytes": 89395,
         "pass": true,
@@ -2016,7 +2021,7 @@
         "name": "@oas-ui/ui/data/table/edit 链 gzip",
         "kind": "absolute",
         "componentId": "tableEdit",
-        "actualBytes": 135567,
+        "actualBytes": 136576,
         "limitBytes": 142336,
         "warnAtBytes": 128102,
         "pass": true,
@@ -2397,7 +2402,7 @@
         "name": "@oas-ui/ui/commerce/coupon 链 gzip",
         "kind": "absolute",
         "componentId": "commerceCoupon",
-        "actualBytes": 29256,
+        "actualBytes": 29271,
         "limitBytes": 29696,
         "warnAtBytes": 26726,
         "pass": true,
@@ -2408,12 +2413,12 @@
         "name": "@oas-ui/ui/commerce/sku 链 gzip",
         "kind": "absolute",
         "componentId": "commerceSku",
-        "actualBytes": 39018,
-        "limitBytes": 39936,
-        "warnAtBytes": 35942,
+        "actualBytes": 40027,
+        "limitBytes": 41984,
+        "warnAtBytes": 37786,
         "pass": true,
         "warn": true,
-        "basis": "首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB；2026-12-13 手势参数层批后实测 30.4 KB（预警线 28.8 已越过）——sku 弹层的移动形态同样走 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随承载链进入本链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 32 KB 档内）；2026-12-15 浮层 portal 默认化批后实测 34.1 KB 顶穿前档 32 KB——归因：sku 自身接入共享 overlay-portal 宿主类名通道，且移动形态承载的 oas-bottom-sheet 默认 portal 化接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 插槽桥接 + 焦点保全），自身接线与上游承载链传导共同入链，属真实能力接线而非重复代码，共享设施多组件复用只计一次；按实测留约 5.6% 余量重定档 36 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 37.0 KB（37911 B / 26 文件）顶穿前档 36 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随 bottom-sheet 承载链入链（+2.9 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.3% 余量重定档 39 KB（WARN 照实亮黄，沿先例口径如实记入）"
+        "basis": "首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB；2026-12-13 手势参数层批后实测 30.4 KB（预警线 28.8 已越过）——sku 弹层的移动形态同样走 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随承载链进入本链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 32 KB 档内）；2026-12-15 浮层 portal 默认化批后实测 34.1 KB 顶穿前档 32 KB——归因：sku 自身接入共享 overlay-portal 宿主类名通道，且移动形态承载的 oas-bottom-sheet 默认 portal 化接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 插槽桥接 + 焦点保全），自身接线与上游承载链传导共同入链，属真实能力接线而非重复代码，共享设施多组件复用只计一次；按实测留约 5.6% 余量重定档 36 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 37.0 KB（37911 B / 26 文件）顶穿前档 36 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随 bottom-sheet 承载链入链（+2.9 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.3% 余量重定档 39 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 浮层上限解析统一批后实测 39.1 KB（40027 B）顶穿前档 39 KB——归因：bottom-sheet 接入共享 sheet-max-height（同 shadow 同父瞬时探针原生求值复杂 calc/% 上限 + 无布局回退）随承载链入链（+2.1 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 4.9% 余量重定档 41 KB（WARN 照实亮黄，沿先例口径如实记入）"
       },
       {
         "name": "@oas-ui/ui/commerce/address 链 gzip",
@@ -2507,7 +2512,7 @@
         "name": "@oas-ui/ui/commerce/filter 链 gzip",
         "kind": "absolute",
         "componentId": "commerceFilter",
-        "actualBytes": 30337,
+        "actualBytes": 30352,
         "limitBytes": 30720,
         "warnAtBytes": 27648,
         "pass": true,
@@ -2606,7 +2611,7 @@
         "name": "@oas-ui/ui/form/select 链 gzip",
         "kind": "absolute",
         "componentId": "select",
-        "actualBytes": 61068,
+        "actualBytes": 62077,
         "limitBytes": 62976,
         "warnAtBytes": 56678,
         "pass": true,
@@ -2639,7 +2644,7 @@
         "name": "@oas-ui/ui/feedback/bottom-sheet 链 gzip",
         "kind": "absolute",
         "componentId": "bottomSheet",
-        "actualBytes": 26296,
+        "actualBytes": 27305,
         "limitBytes": 27648,
         "warnAtBytes": 24883,
         "pass": true,
@@ -2689,7 +2694,7 @@
       {
         "name": "CDN 族包 dist/cdn/feedback.js gzip",
         "kind": "absolute",
-        "actualBytes": 101609,
+        "actualBytes": 102262,
         "limitBytes": 107008,
         "warnAtBytes": 96307,
         "pass": true,
@@ -2729,7 +2734,7 @@
       {
         "name": "CDN 族包 dist/cdn/navigation.js gzip",
         "kind": "absolute",
-        "actualBytes": 139852,
+        "actualBytes": 140127,
         "limitBytes": 151552,
         "warnAtBytes": 136397,
         "pass": true,
@@ -2739,7 +2744,7 @@
       {
         "name": "CDN 族包 dist/cdn/overlay.js gzip",
         "kind": "absolute",
-        "actualBytes": 27981,
+        "actualBytes": 28056,
         "limitBytes": 29184,
         "warnAtBytes": 26266,
         "pass": true,

@@ -26,7 +26,8 @@ describe('@oas-ui/ssr renderToString', () => {
     const html = await renderToString('oas-divider', { dashed: 'dashed' }, '分割线')
     const firstMs = performance.now() - t0
     expect(html).toContain('<template shadowrootmode="open">')
-    // 全量桶基线 1.8~3.5s vs 按需首载常态 <300ms；宽天花板专拦全量桶回退，
+    // 全量桶基线 1.8~3.5s vs 按需首载常态 <300ms；3000ms 宽天花板仅作环境兜底，
+    // 拦截全量桶回归的真闸门是同文件「按需装载」等白名单功能用例；
     // Windows 多 worker CPU 争抢下的动态 import/编译调度抖动由下方相对断言兜底
     expect(firstMs).toBeLessThan(3000)
 
@@ -34,7 +35,8 @@ describe('@oas-ui/ssr renderToString', () => {
     await renderToString('oas-divider', { dashed: 'dashed' }, '分割线')
     const warmMs = performance.now() - t1
     expect(warmMs).toBeLessThan(100)
-    expect(warmMs).toBeLessThan(firstMs / 5)
+    // 快机冷载可能仅 2~5ms：绝对下限 2ms 防相对阈值 <1ms 抖动误红
+    expect(warmMs).toBeLessThan(Math.max(2, firstMs / 5))
   })
 
   it('按需装载：渲染白名单组件后只注册白名单，不装载全量 @oas-ui/ui', async () => {

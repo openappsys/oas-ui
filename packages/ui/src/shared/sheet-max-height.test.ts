@@ -11,18 +11,32 @@ function stubInnerHeight(height: number): () => void {
   }
 }
 
-/** 只替换目标 sheet 的 computed maxHeight / 自定义属性，其余元素走真实 getComputedStyle */
-function mockComputed(sheet: HTMLElement, maxHeight: string, customVar = ''): void {
+interface ProbeLayoutStub {
+  computedHeight?: string
+  offsetHeight?: number
+  rectHeight?: number
+}
+
+/** 只替换目标 sheet 的 computed maxHeight / 自定义属性（可选探针 computed height），其余元素走真实 getComputedStyle */
+function mockComputed(sheet: HTMLElement, maxHeight: string, customVar = '', probeLayout?: ProbeLayoutStub): void {
   const real = window.getComputedStyle.bind(window)
-  vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) =>
-    target === sheet
-      ? ({
-          maxHeight,
-          length: 0,
-          getPropertyValue: (name: string) => (name === CSS_VAR ? customVar : ''),
-        } as unknown as CSSStyleDeclaration)
-      : real(target, pseudo ?? undefined),
-  )
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+    if (target === sheet) {
+      return {
+        maxHeight,
+        length: 0,
+        getPropertyValue: (name: string) => (name === CSS_VAR ? customVar : ''),
+      } as unknown as CSSStyleDeclaration
+    }
+    if (
+      probeLayout?.computedHeight !== undefined &&
+      target instanceof HTMLElement &&
+      target.hasAttribute('data-oas-sheet-probe')
+    ) {
+      return { height: probeLayout.computedHeight } as CSSStyleDeclaration
+    }
+    return real(target, pseudo ?? undefined)
+  })
 }
 
 /** 模拟真实布局引擎：按选择器给探针返回指定高度（默认 0 = happy-dom 无布局） */
@@ -31,6 +45,14 @@ function stubProbeHeight(height: number | ((probe: HTMLElement) => number)): voi
     const h = this.hasAttribute('data-oas-sheet-probe') ? (typeof height === 'function' ? height(this) : height) : 0
     return { height: h, width: 0, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
   })
+}
+
+/** 模拟探针的 offsetHeight / rect 读数（computed height 经 mockComputed 的 probeLayout 注入） */
+function stubProbeLayout(layout: ProbeLayoutStub): void {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.hasAttribute('data-oas-sheet-probe') ? (layout.offsetHeight ?? 0) : 0
+  })
+  stubProbeHeight(layout.rectHeight ?? 0)
 }
 
 describe('shared/sheet-max-height：浮层声明上限解析', () => {
@@ -178,5 +200,48 @@ describe('shared/sheet-max-height：浮层声明上限解析', () => {
     } finally {
       delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
     }
+  })
+
+  it('探针优先读 computed height（布局 px），不采用祖先 scale/zoom 缩放后的视觉 rect 高度', () => {
+    const expr = 'calc(50% - 50.5px)'
+    // 布局高 449.5px，祖先 scale(0.8) 下 getBoundingClientRect 返回视觉高 359.6px
+    mockComputed(sheet, expr, expr, { computedHeight: '449.5px' })
+    stubProbeLayout({ offsetHeight: 450, rectHeight: 359.6 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(449.5)
+  })
+
+  it('纯 % 在有布局能力时走探针按真实包含块求值（非视口包含块不按 window.innerHeight 折算）', () => {
+    // 布局视口 800（50% = 400），但 transform 祖先包含块高 500（50% = 250）
+    mockComputed(sheet, '50%', '50%', { computedHeight: '250px' })
+    stubProbeLayout({ offsetHeight: 250, rectHeight: 200 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(250)
+  })
+
+  it('探针 computed height 不可用时回退 offsetHeight（整数布局 px），再回退 rect', () => {
+    const expr = 'calc(50% - 50.5px)'
+    mockComputed(sheet, expr, expr, { computedHeight: 'auto' })
+    stubProbeLayout({ offsetHeight: 450, rectHeight: 359.6 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(450)
+
+    vi.restoreAllMocks()
+    mockComputed(sheet, expr, expr, { computedHeight: '100000px' })
+    stubProbeLayout({ offsetHeight: 0, rectHeight: 359.6 })
+    expect(
+      resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8),
+      'computed 停留在未夹取哨兵值且 offsetHeight=0 时末位回退 rect',
+    ).toBe(359.6)
+  })
+
+  it('CSS-wide keyword（initial / inherit / unset / revert / revert-layer）不挂探针，显式变量返回 null', () => {
+    let probeReads = 0
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-oas-sheet-probe')) probeReads++
+      return { height: 0 } as DOMRect
+    })
+    for (const keyword of ['initial', 'inherit', 'unset', 'revert', 'revert-layer']) {
+      mockComputed(sheet, keyword, keyword)
+      expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8), keyword).toBeNull()
+    }
+    expect(probeReads, 'CSS-wide keyword 不得挂载探针').toBe(0)
   })
 })
