@@ -20852,6 +20852,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             }
           ],
           "events": [
