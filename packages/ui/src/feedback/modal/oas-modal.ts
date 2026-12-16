@@ -8,6 +8,7 @@ import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
 import { getViewportRect, type ViewportRect } from '../../overlay/floating/index.js'
 import { registeredModalCapabilities, onModalCapabilityRegistered } from './oas-modal-capability.js'
@@ -480,6 +481,7 @@ export class OASModal extends OASElement {
       'no-focus-trap',
       'destroy-on-close',
       'append-to',
+      'portal',
       'position',
       'initial-focus',
       'role',
@@ -573,6 +575,7 @@ export class OASModal extends OASElement {
     // 关闭动画中途断开：oas-closed 永无机会派发（动画回调已随断连清理），同步复位 wasOpen
     // 并递增动画代次使旧回调彻底失效——重连后 closing=false，命令式 dispose 不再永久等待
     this.wasOpen = false
+    this.pendingInitialFocus = false
     this.animSeq++
     this.unsubCaps?.()
     this.unsubCaps = undefined
@@ -625,6 +628,10 @@ export class OASModal extends OASElement {
   private portalMounting = false
   /** 显式浮层层登记注销函数（registerOverlayLayer 返回；destroyPortal 注销） */
   private portalLayerRelease: (() => void) | null = null
+  /** 组件 light DOM 直接子节点观察器（portal 态补桥接开态新增子节点；重连后 update 幂等重建） */
+  private lightChildObserver: MutationObserver | null = null
+  /** 打开边沿 initial-focus 未命中（如命令式 prompt 先打开后填输入框）：桥接补入后按原选择器补焦一次 */
+  private pendingInitialFocus = false
 
   // P22：打开瞬间的指针位置（document capture pointerdown 记录；键盘/无近期点击时回退居中）
   private pointerX = 0
@@ -1237,6 +1244,7 @@ export class OASModal extends OASElement {
    */
   private finishClose(): void {
     this.isOpen = false
+    this.pendingInitialFocus = false
     // 关闭即出栈：Esc 逐层关与焦点陷阱立即让位下层 modal（动画结束后不再重复出栈）
     removeModalStack(this)
     syncModalStackZ()
@@ -1299,6 +1307,7 @@ export class OASModal extends OASElement {
         this.portalSession?.host.querySelector<HTMLElement>(initSel) ??
         null
     }
+    this.pendingInitialFocus = !!initSel && !target
     if (!target && this.hasAttr('focus-ok')) {
       target = this.okBtn
     } else if (!target && this.cancelBtn && !this.hasAttr('no-cancel')) {
@@ -1830,6 +1839,8 @@ export class OASModal extends OASElement {
   protected override update(): void {
     const dialog = this.dialog
     if (!dialog) return
+    // 子节点观察器幂等挂载（断连 cleanup 置 null 后，重连 update 重建）
+    this.ensureLightChildObserver()
     const visible = this.hasAttr('visible')
     const okBtn = this.okBtn
     const cancelBtn = this.cancelBtn
@@ -1859,9 +1870,9 @@ export class OASModal extends OASElement {
     // （对齐 dialog.show() 语义与 drawer no-mask 同款修复）
     dialog.setAttribute('aria-modal', this.hasAttr('no-mask') ? 'false' : 'true')
 
-    // append-to portal 会话同步（会话同步先行，对齐移动抽屉先例）：开→整层落位宿主后再走
-    // 打开边沿（聚焦/开合动画在 portal 内生效）；关→还原原位后再走关闭边沿（关闭过渡在组件
-    // shadow 原位播完）。插在显隐边沿之前、数据态落位之后。
+    // portal / append-to 会话同步（会话同步先行，对齐移动抽屉先例）：开→整层落位宿主后再走
+    // 打开边沿（聚焦/开合动画在 portal 内生效）；关→关闭过渡在 portal 内播完再于 onClosed
+    // 拆会话还原。插在显隐边沿之前、数据态落位之后。
     this.ensurePortal()
 
     // 背景 inert 同步必须先于显隐边沿：关闭边沿的焦点还原（restoreFocus）要求背景已恢复
@@ -1993,11 +2004,58 @@ export class OASModal extends OASElement {
     this.syncViewportFit(visible)
   }
 
-  // ===== append-to（P7：共享 portal 设施——插槽桥接 + 上下文转发，参照移动抽屉层容器先例） =====
+  // ===== portal / append-to（P7 + 缺省 portal="on"：共享 portal 设施——插槽桥接 + 上下文转发） =====
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退组件 shadow 原位 */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * 组件 light DOM 直接子节点观察器（幂等，重连后 update 重建）：
+   * portal 态下组件子节点已桥接进 portal 宿主（组件自身 shadow 无默认 slot），宿主框架
+   * 条件渲染（v-if 等）或命令式 API（confirm/prompt/options）后续向组件壳 appendChild 时，
+   * 经 update → ensurePortal 复用分支 bridgeSlots 补桥接进宿主（原位态由原生 slot 投影 +
+   * slotchange 驱动，回调直接放行）。若打开边沿 initial-focus 未命中，桥接后命中且焦点
+   * 仍在本层回退焦点上时补焦一次（微任务先于用户输入，不抢同步代码对外部元素的显式聚焦）。
+   */
+  private ensureLightChildObserver(): void {
+    if (this.lightChildObserver || typeof MutationObserver !== 'function') return
+    const observer = new MutationObserver(() => {
+      const session = this.portalSession
+      if (!session) return
+      this.update()
+      if (!this.shouldRestoreInitialFocus()) return
+      const sel = this.getAttr('initial-focus')
+      const match = sel
+        ? (session.host.querySelector<HTMLElement>(sel) ?? this.dialog?.querySelector<HTMLElement>(sel) ?? null)
+        : null
+      if (!match) return
+      this.pendingInitialFocus = false
+      const ae = document.activeElement
+      if (ae === session.host || ae === this || ae === document.body) match.focus()
+    })
+    observer.observe(this, { childList: true })
+    this.lightChildObserver = observer
+    this.onCleanup(() => {
+      observer.disconnect()
+      this.lightChildObserver = null
+    })
+  }
+
+  /** 是否需在桥接后补焦 initial-focus：打开边沿未命中且当前仍处打开态 */
+  private shouldRestoreInitialFocus(): boolean {
+    const need = this.pendingInitialFocus && this.hasAttr('visible')
+    return need
+  }
 
   /**
    * portal 会话同步（update 内、显隐边沿之前调用）：
-   * - 无 append-to / 目标不存在：还原原位（缺省原位行为不变）。
+   * - 未设 append-to 且 `portal="on"`（缺省）、组件直连 document：打开即挂入
+   *   `resolveDefaultPortalTarget` 解析的 body 级（或全屏内）宿主；`portal="off"` / SSR /
+   *   内嵌他组件 shadow（getRootNode() !== document）恒回退组件 shadow 原位。
+   * - 显式 `append-to` 非空时优先于 `portal` 开关与默认目标；选择器未命中 / 目标不存在：
+   *   还原原位。
    * - 已有会话且宿主落位未变：复用——刷新变量转发、补桥接（打开期间宿主侧新增的插槽
    *   内容）、校准宿主层级；幂等。
    * - 需要新建：把 .mask + .dialog 装进层容器（单会话整体搬运，遮罩与面板同开同关相对序
@@ -2010,19 +2068,26 @@ export class OASModal extends OASElement {
    * - 拒挂场景（SSR 渲染段 / 断连瞬间）：设施返回 null，destroyPortal 拆层容器还原。
    */
   private ensurePortal(): void {
-    // 挂载目标解析走共享协议（overlay-z 单一真源）：关闭态 / 空串选择器 / 未命中 / SSR 一律
-    // null 即「关闭态不挂 portal、缺省原位」——append-to 只约束打开态的挂载目标，关闭时插槽
-    // 节点回位、面板回组件 shadow（关闭过渡随后在原位播完）；与抽屉共用同一份孪生判定收敛
-    const sel = this.getAttr('append-to')
-    const target = resolveOverlayPortalTarget(sel, this.hasAttr('visible'))
+    // 挂载目标解析：显式 append-to 非空时走共享协议（overlay-z 单一真源，显式目标优先、
+    // 不受 portal="off" 影响，选择器未命中返回 null 立即拆回）；未设 append-to 时仅
+    // visible + portalOn + 直连 document 取全屏感知默认目标（resolveDefaultPortalTarget），
+    // 否则 null 恒原位（SSR / 内嵌他组件 shadow / portal="off"）。关闭态不挂 portal——
+    // append-to 与 portal 只约束打开态的挂载目标。
+    const sel = this.getAttr('append-to').trim()
+    const hasExplicitTarget = sel !== ''
+    const explicitTarget = hasExplicitTarget ? resolveOverlayPortalTarget(sel, this.hasAttr('visible')) : null
+    const target = hasExplicitTarget
+      ? explicitTarget
+      : this.hasAttr('visible') && this.portalOn() && this.getRootNode() === document
+        ? resolveDefaultPortalTarget(this)
+        : null
     if (!target) {
       // 关闭动画中保留会话：关闭过渡在 portal 内播完（同帧拆会重置过渡致面板瞬消），
       // 动画结束回调（onClosed）再回收；断连由 disconnectedCallback 立即拆，不受此影响。
       // 关闭动画中重新 visible：下方复用分支直接续播，无需重建。
       // 保留条件 = visible 不在（本 update 即将关闭或关闭动画中——ensurePortal 先于显隐
-      // 边沿执行，故用 wasOpen 判定）且曾打开。append-to 为空/选择器无效（属性侧原因，
-      // visible 仍在）→ 立即拆：用户意图是退出/迁移 portal，「移除 append-to 回挂组件
-      // shadow」契约要求即时还原。
+      // 边沿执行，故用 wasOpen 判定）且曾打开。append-to 为空/选择器无效或开态切 portal="off"
+      //（属性侧原因，visible 仍在）→ 立即拆：用户意图是退出/迁移 portal，即时还原组件 shadow。
       const closing = !this.hasAttr('visible') && this.wasOpen
       if (closing) return
       this.destroyPortal()
@@ -2030,7 +2095,9 @@ export class OASModal extends OASElement {
     }
     if (this.portalSession) {
       const layerInHost = this.portalSession.host.shadowRoot?.contains(this.portalLayer)
-      if (layerInHost && this.portalSession.host.parentElement === target) {
+      // 落位比对按 parentNode：默认目标在全屏元素即组件自身时为 owner.shadowRoot
+      //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用
+      if (layerInHost && this.portalSession.host.parentNode === target) {
         this.portalSession.forwardVars()
         this.portalSession.bridgeSlots()
         this.syncPortalZ()
@@ -2059,7 +2126,9 @@ export class OASModal extends OASElement {
         style: STYLE,
         panel: layer,
         owner: this,
-        target,
+        // 未显式指定 append-to 时不透传 target：设施内部同样按 resolveDefaultPortalTarget(owner)
+        // 落位，并把会话登记进 fullscreenchange 无损迁移账本（显式 append-to 尊重调用方不迁移）
+        ...(explicitTarget ? { target: explicitTarget } : {}),
         slotSelector: ':scope > *',
         inheritContext: true,
         mirrorHostAttrs: [

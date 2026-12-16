@@ -44,7 +44,7 @@
 ## 未发布：嵌入任意布局与浮层上下文收口
 
 - 形态：让组件可被嵌入任意布局（捕获祖先 `transform` / `filter` / `contain`、圆角 `overflow: hidden` 卡片、嵌套滚动容器、`config-provider` 作用域）——① 浮层默认 portal：select 下拉族、tooltip / hover-card / popover / popconfirm / dropdown / context-menu、tabs more 下拉与右键菜单、navigation-menu 视口/溢出面板与遮罩、sidebar 移动抽屉/flyout/浮动触发钮、color-picker、modal / drawer / tooltip / hover-card / command / tour 的 `append-to` 统一走共享 `mountOverlayPortal`（缺省 `portal="on"`，`off` 回退原位，内嵌他组件 shadow 恒原位）；② `config-provider` 跨 portal 上下文锚点：桥接子组件沿原 `owner` 逻辑祖先链解析 `disabled` / `size` / `locale` / `config` 注入并响应动态切换（含多跳嵌套 portal），`inheritContext` 补全 11 项排版属性转发；③ 统一浮层层级注册表 `shared/overlay-z`：显式层登记（代次守卫）+ 逻辑子树排除，修 `floating-panel` 内下拉被盖、modal 自抬遮罩盖住内部下拉/tooltip；④ 生命周期收口：断连微任务副作用复活门控、关闭动画播完再拆会话、插槽与嵌套自定义元素焦点圈禁。
-- 边界与不做项：不跨 document / window 交互（iframe 内浮层由 iframe 自身文档承载）；不兜底第三方任意 z-index 军备竞赛（仅协调库内注册层与 modal/drawer）；modal / drawer 缺省原位暂不翻转为默认 portal（仅 `append-to` 走共享设施，避免破坏既有 DSD 快照与 `el.shadowRoot` 选择器契约，缺省翻转另行评估）。
+- 边界与不做项：不跨 document / window 交互（iframe 内浮层由 iframe 自身文档承载）；不兜底第三方任意 z-index 军备竞赛（仅协调库内注册层与 modal/drawer）；modal / drawer 默认 portal 翻转已在「全库可视带定位统一与模态默认 portal」段收口（缺省 `portal="on"` 挂 body/全屏宿主，`portal="off"` 回退原位，SSR 与内嵌他组件 shadow 恒原位，DSD 直出快照结构保持原位）。
 - 验收：捕获祖先 / `overflow: hidden` 卡片 / RTL / 暗色下浮层完整可见可点、定位精确；嵌套 `config-provider` 跨 portal 动态切禁用/语言/明暗主题即时生效；交替开关与断连重连零孤儿宿主、零滚动锁/Esc 层/inert 残留、层级不无限自抬；全量单测 + 三引擎 e2e + 静态门禁全绿。
 
 ---

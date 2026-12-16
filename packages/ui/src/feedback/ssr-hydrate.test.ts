@@ -88,16 +88,23 @@ const FIXTURES: Fixture[] = [
     },
     probe: '.mask',
   },
+  // modal / drawer：portal="off" 忠实于真实 SSR 直出形态（渲染段设施守卫不挂载，快照面板恒在原位）
   {
     name: 'modal',
     cls: OASModal,
-    setup: (e) => e.setAttribute('visible', ''),
+    setup: (e) => {
+      e.setAttribute('visible', '')
+      e.setAttribute('portal', 'off')
+    },
     probe: '[part="dialog"]',
   },
   {
     name: 'drawer',
     cls: OASDrawer,
-    setup: (e) => e.setAttribute('visible', ''),
+    setup: (e) => {
+      e.setAttribute('visible', '')
+      e.setAttribute('portal', 'off')
+    },
     probe: '[part="panel"]',
   },
   {
@@ -237,9 +244,15 @@ describe('feedback 组件 DSD 真水合批次 2', () => {
   })
 
   it('交互可触发：水合后 modal 确定按钮派发 oas-ok 并移除 visible、popconfirm 触发按钮切换 open', () => {
-    // oas-modal
-    const modalSnap = captureSnapshot(OASModal, (e) => e.setAttribute('visible', ''))
-    const modal = upgradeFromSnapshot(OASModal, modalSnap, (e) => e.setAttribute('visible', '')).el
+    // oas-modal（portal="off" 原位路径：水合套件 portal=off）
+    const modalSnap = captureSnapshot(OASModal, (e) => {
+      e.setAttribute('visible', '')
+      e.setAttribute('portal', 'off')
+    })
+    const modal = upgradeFromSnapshot(OASModal, modalSnap, (e) => {
+      e.setAttribute('visible', '')
+      e.setAttribute('portal', 'off')
+    }).el
     let ok = 0
     modal.addEventListener('oas-ok', () => ok++)
     modal.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!.click()
@@ -255,6 +268,26 @@ describe('feedback 组件 DSD 真水合批次 2', () => {
     }).el
     ;(pc.querySelector('button') as HTMLElement).click()
     expect(pc.shadowRoot!.querySelector('[part="popover"]')!.getAttribute('aria-hidden')).toBe('false')
+  })
+
+  it('默认 portal（未设 portal="off"）水合 modal / drawer：style 引用保持不重建，接管后面板挂入 portal 宿主', () => {
+    for (const [cls, comp, panelSel] of [
+      [OASModal, 'modal', '[part="dialog"]'],
+      [OASDrawer, 'drawer', '[part="panel"]'],
+    ] as const) {
+      const snap = captureSnapshot(cls, (e) => {
+        e.setAttribute('visible', '')
+        e.setAttribute('portal', 'off')
+      })
+      const { el, styleRef } = upgradeFromSnapshot(cls, snap, (e) => e.setAttribute('visible', ''))
+      expect(el.shadowRoot!.querySelector('style'), `${comp} 水合接管不重建 style`).toBe(styleRef)
+      const host = [...document.querySelectorAll<HTMLElement>(`.oas-portal-${comp}`)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )
+      expect(host, `${comp} 默认 portal 水合后挂入宿主`).toBeInstanceOf(HTMLElement)
+      expect(host!.shadowRoot!.querySelector(panelSel)).toBeInstanceOf(HTMLElement)
+      el.remove()
+    }
   })
 })
 

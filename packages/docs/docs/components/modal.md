@@ -447,18 +447,20 @@ description: 模态对话框，用于需要用户确认或输入的中断场景�
 
 ## 渲染策略
 
-`destroy-on-close` 关闭后清空内容节点（下次打开前重新填充）；`append-to` 把对话框挂载到指定容器（突破宿主 overflow 裁切）。
+`destroy-on-close` 关闭后清空内容节点（下次打开前重新填充）。`portal` 缺省 `on`：未设 `append-to` 时打开即把遮罩与对话框挂入 `document.body`（组件处于浏览器全屏子树内时挂入该全屏容器）下的独立 portal 宿主，脱离 `transform` / `overflow: hidden` 等祖先包含块与裁切；关闭动画播完后宿主回收、插槽按原文档序还原。显式 `append-to` 优先于 `portal` 开关，可把对话框挂载到指定容器；设 `portal="off"` 回退组件 shadow 原位（SSR 渲染段与内嵌他组件 shadow 内恒原位）。
 
-<DemoBlock title="destroy-on-close / append-to">
+portal 态下面板位于 `.oas-portal-modal` 宿主的 shadow 内：样式定制首选 CSS 变量（随面板自动转发，明暗主题切换自动跟随）；文档级 `::part` 选择器改用 `.oas-portal-modal::part(dialog)` 等宿主类选择器（`portal="off"` 原位态仍可用 `oas-modal::part(dialog)`）。
+
+<DemoBlock title="destroy-on-close / 显式 append-to">
   <oas-space>
     <oas-button onclick="fillModalDestroy(); document.querySelector('#modal-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
-    <oas-button onclick="document.querySelector('#modal-portal').setAttribute('visible','')">append-to</oas-button>
+    <oas-button onclick="document.querySelector('#modal-portal').setAttribute('visible','')">显式 append-to</oas-button>
   </oas-space>
   <oas-modal id="modal-destroy" title="重渲染" destroy-on-close>
     <p>关闭后内容被清空；再次打开前由按钮重新填充。</p>
   </oas-modal>
-  <oas-modal id="modal-portal" title="挂载到 body" append-to="body">
-    <p>对话框已挂载到 body 级容器（portal），即使宿主在 overflow:hidden 容器内也不被裁切。</p>
+  <oas-modal id="modal-portal" title="显式挂载到 body" append-to="body">
+    <p>未设 append-to 时缺省即挂载 body 级 portal；显式 append-to 可指定任意目标容器。</p>
   </oas-modal>
 </DemoBlock>
 
@@ -733,7 +735,7 @@ onMounted(async () => {
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
-| `append-to` | portal 挂载点：把遮罩与对话框移入目标容器（`body` 或 CSS 选择器）内的独立 shadow（样式作用域保真），脱离宿主 overflow 裁剪；属性移除/无匹配时移回宿主 shadow | — | — |
+| `append-to` | 显式 portal 挂载点：把遮罩与对话框移入目标容器（`body` 或 CSS 选择器）内的独立 shadow（样式作用域保真），优先于 `portal` 开关；选择器未命中时移回组件 shadow 原位 | — | — |
 | `cancel-text` | 取消按钮文案；缺省走 locale `modal.cancel` | — | — |
 | `centered` | 对话框垂直居中显示 | `boolean` | — |
 | `confirm-on-enter` | 显式开启后回车触发确定（仅最上层响应；弹窗内无文本输入控件且焦点不在按钮/链接等原生交互控件上才生效，防双触发；默认关闭） | `boolean` | — |
@@ -755,6 +757,7 @@ onMounted(async () => {
 | `no-mask-close` | 禁用点击遮罩关闭 | `boolean` | — |
 | `no-scroll-lock` | 打开时不锁定 body 滚动（默认锁定时带滚动条宽度补偿，防布局跳动） | `boolean` | — |
 | `ok-text` | 确定按钮文案；缺省走 locale `modal.ok` | — | — |
+| `portal` | portal 开关：默认 `on`——未设 `append-to` 时打开即把遮罩与对话框挂入 `document.body`（或组件所在全屏容器）下的独立 portal 宿主（注入同份样式、桥接全部插槽并转发主题变量与排版上下文），关闭动画播完后拆回组件 shadow；`off` 回退组件 shadow 原位。显式 `append-to` 优先于本开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位 | `string` | `on` |
 | `position` | 垂直定位：`top` 贴视口顶缘；缺省距顶 100px；与 `centered` 同设时 `top` 规则后置生效 | — | — |
 | `role` | 对话框 ARIA 角色（默认 `dialog`；语义变体确认场景可设 `alertdialog`） | `string` | `dialog` |
 | `size` | 尺寸预设：`sm`（400px）/ `lg`（720px）；`width` 显式值优先；非法值回落主题默认 520px | `ModalSizePreset` | — |

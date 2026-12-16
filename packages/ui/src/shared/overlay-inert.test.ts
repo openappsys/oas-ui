@@ -670,13 +670,14 @@ describe('shared/overlay-inert', () => {
     }
   })
 
-  it('嵌套 oas-modal（外层 light DOM 内原位内层）：外层 dialog 无 inert、内层可聚焦、关内层焦点与豁免回退外层', async () => {
+  it('嵌套 oas-modal（外层 light DOM 内原位内层，portal="off"）：外层 dialog 无 inert、内层可聚焦、关内层焦点与豁免回退外层', async () => {
     if (!customElements.get('oas-modal')) customElements.define('oas-modal', OASModal)
     const bg = child('bg-nest')
     const outer = document.createElement('oas-modal') as HTMLElement
     outer.id = 'outer'
     outer.setAttribute('visible', '')
     outer.setAttribute('transition', 'none')
+    outer.setAttribute('portal', 'off')
     outer.innerHTML = '<p>外层</p>'
     document.body.appendChild(outer)
     await Promise.resolve()
@@ -689,6 +690,7 @@ describe('shared/overlay-inert', () => {
     inner.id = 'inner'
     inner.setAttribute('visible', '')
     inner.setAttribute('transition', 'none')
+    inner.setAttribute('portal', 'off')
     inner.innerHTML = '<p>内层</p>'
     outer.appendChild(inner)
     await Promise.resolve()

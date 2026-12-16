@@ -90,6 +90,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "z-index",
       "observed": true
     },

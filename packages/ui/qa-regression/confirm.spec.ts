@@ -5,6 +5,15 @@ import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 // 等 demo 脚本就绪（openConfirm 在 onMounted 末尾挂到 window）与命令式确认框出现
 async function waitReady(page: Page) {
   await page.waitForFunction(() => typeof (window as any).openConfirm === 'function', null, { timeout: 10000 })
@@ -23,10 +32,35 @@ async function waitModal(page: Page) {
 
 async function clickPart(page: Page, part: string) {
   await page.evaluate((p) => {
-    const modal = document.querySelector('body > oas-modal')!
-    ;(modal.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement).click()
+    const root = window.__ovlRoot(document.querySelector('body > oas-modal'))!
+    ;(root.querySelector(`[part="${p}"]`) as HTMLElement).click()
   }, part)
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
 
 test('confirm 命令式调用返回 Promise 并渲染对话框（title 吸收 + 正文）', async ({ page }) => {
   await page.goto('/components/confirm.html', { waitUntil: 'domcontentloaded' })
@@ -44,8 +78,8 @@ test('confirm 命令式调用返回 Promise 并渲染对话框（title 吸收 + 
     const modal = document.querySelector('body > oas-modal')!
     return {
       visible: modal.hasAttribute('visible'),
-      title: modal.shadowRoot!.querySelector('[part="title"]')!.textContent,
-      content: modal.textContent ?? '',
+      title: window.__ovlRoot(modal)!.querySelector('[part="title"]')!.textContent,
+      content: window.__ovlLight(modal)!.textContent ?? '',
       nativeTitle: modal.getAttribute('title'),
     }
   })
@@ -65,7 +99,7 @@ test('confirm 点确定 resolve：对话框关闭 + demo success 消息可见', 
   })
   await waitModal(page)
   const title = await page.evaluate(
-    () => document.querySelector('body > oas-modal')!.shadowRoot!.querySelector('[part="title"]')!.textContent,
+    () => window.__ovlRoot(document.querySelector('body > oas-modal'))!.querySelector('[part="title"]')!.textContent,
   )
   expect(title).toBe('确认操作')
   await clickPart(page, 'ok')
@@ -120,7 +154,7 @@ test('confirm 自定义按钮文案：okText/cancelText 渲染进确定/取消�
   })
   await waitModal(page)
   const labels = await page.evaluate(() => {
-    const root = document.querySelector('body > oas-modal')!.shadowRoot!
+    const root = window.__ovlRoot(document.querySelector('body > oas-modal'))!
     return {
       ok: root.querySelector('[part="ok"]')!.textContent?.trim() ?? '',
       cancel: root.querySelector('[part="cancel"]')!.textContent?.trim() ?? '',

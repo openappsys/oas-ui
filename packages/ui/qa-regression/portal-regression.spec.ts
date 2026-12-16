@@ -4,9 +4,43 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 async function defined(page: import('@playwright/test').Page, tag: string) {
   await page.waitForFunction((t) => customElements.get(t) != null, tag, { timeout: 15000 })
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
 
 test('下拉族非受控开合：点击触发器即 portal 落位（死代码回归）', async ({ page }) => {
   await page.goto('/components/select.html', { waitUntil: 'domcontentloaded' })
@@ -213,7 +247,7 @@ test('modal 内嵌 select：层级账本纳入非 portal 浮层（responsive 指
     modal.setAttribute('title', '内嵌下拉')
     modal.innerHTML =
       '<div style="padding:16px"><oas-select id="sel-in-modal"></oas-select></div><div slot="footer"></div>'
-    document.body.appendChild(modal)
+    // 先配好 options 再连接：连接即同步桥接进 portal 宿主，连接后 modal.querySelector 查不到子节点
     const sel = modal.querySelector('oas-select')!
     sel.setAttribute(
       'options',
@@ -222,6 +256,7 @@ test('modal 内嵌 select：层级账本纳入非 portal 浮层（responsive 指
         { label: '选项乙', value: 'yi' },
       ]),
     )
+    document.body.appendChild(modal)
   })
   await up(page, '#modal-nested')
   await page.evaluate(() => {
@@ -233,14 +268,15 @@ test('modal 内嵌 select：层级账本纳入非 portal 浮层（responsive 指
   const r = await page.evaluate(() => {
     const selHost = document.querySelector('.oas-portal-select')!
     const selZ = Number(getComputedStyle(selHost).zIndex)
-    const mask = document.querySelector('oas-modal[visible]')?.shadowRoot?.querySelector('.mask')
+    const mask = window.__ovlRoot(document.querySelector('oas-modal[visible]'))?.querySelector('.mask')
     const maskZ = mask ? Number(getComputedStyle(mask).zIndex) : null
     // 点击选项 → 值生效（可点性）
     const opt = selHost.shadowRoot?.querySelector('[role="option"], .option') as HTMLElement | null
     opt?.click()
     return { selZ, maskZ }
   })
-  expect(r.selZ).toBeGreaterThan(r.maskZ ?? 0)
+  expect(r.maskZ !== null && Number.isFinite(r.maskZ), 'modal 遮罩计算层级可读取（portal 宿主内）').toBe(true)
+  expect(r.selZ).toBeGreaterThan(r.maskZ!)
   // 真实点击选项 → 值写回宿主（可点性回归）：值写回有 DOM 信号，轮询等待（首选项 = 选项甲/jia）
   await expect
     .poll(() => page.evaluate(() => document.querySelector('#sel-in-modal')!.getAttribute('value')), '点选后值写回宿主')

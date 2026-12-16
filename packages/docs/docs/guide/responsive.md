@@ -76,7 +76,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | 表单下拉 | `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` 的下拉面板（PC 展开形态；移动端底部抽屉形态见下方豁免表）、`oas-auto-complete` / `oas-mentions` 建议面板、`oas-color-picker` 取色面板（`inline` 内嵌形态不 portal） |
 | 锚定下拉 | `oas-dropdown` 菜单面板、`oas-popconfirm` 气泡、`oas-context-menu` 右键菜单 |
 | 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮 |
-| 高层浮层 | `oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
+| 高层浮层 | `oas-modal` 对话框与遮罩、`oas-drawer` 面板与遮罩（未设 `append-to` 时默认挂 body/全屏宿主，显式 `append-to` 优先）、`oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
 | 数据与业务 | `oas-table` 的过滤面板与单元格溢出提示（共用 `portal` 属性）、`oas-avatar-group` 折叠弹层、`oas-chart` 悬停浮层、`oas-kanban` 卡片移动菜单、`oas-coupon` 列表浮层（`list` 形态）、`oas-filter` 抽屉形态面板 |
 
 ### 恒原位与豁免清单
@@ -84,9 +84,10 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | 组件 / 部位 | 为何原位 |
 | --- | --- |
 | 表单族的移动端底部抽屉 | `oas-date-picker` / `oas-time-picker` / `oas-select` / `oas-cascader` / `oas-tree-select` / `oas-combobox` 的移动形态由组件 Shadow DOM 内内嵌的 `oas-bottom-sheet` 承载——搬移会把消费方面板物理搬出其 shadow（样式全丢），内嵌承载件恒原位 |
-| 内嵌于其他组件 shadow 的宿主 | 组件元素被承载进其他组件 shadow（`getRootNode() !== document`）时不搬出：`oas-bottom-sheet` 内嵌形态、`oas-sidebar` 触发钮、`oas-tabs` 下拉、`oas-navigation-menu` 面板等同此口径 |
+| 内嵌于其他组件 shadow 的宿主 | 组件元素被承载进其他组件 shadow（`getRootNode() !== document`）时不搬出：`oas-bottom-sheet` 内嵌形态、`oas-sidebar` 触发钮、`oas-tabs` 下拉、`oas-navigation-menu` 面板、`oas-modal` / `oas-drawer` 等同此口径 |
 | 视口锚定组件 | back-top / affix / app-bar 等——视口锚定是功能本身，不适用本节 |
-| `append-to` 语义组件未设 `append-to` 时 | `oas-modal` / `oas-drawer` / `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` 的 portal 挂载走 `append-to` 显式指定目标容器（opt-in）；缺省原位、行为不变，缺省是否翻转另行评估 |
+| `oas-modal` / `oas-drawer` 的回退开关 | 两者未设 `append-to` 时默认 portal；仅当显式设 `portal="off"`（或 SSR 渲染段直出快照）时保持组件 shadow 原位 |
+| `append-to` 语义组件未设 `append-to` 时 | `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` 的 portal 挂载走 `append-to` 显式指定目标容器（opt-in）；缺省原位、行为不变 |
 | `oas-menubar` 子菜单、`oas-breadcrumb` 溢出菜单 | 组件内部局部 absolute 定位，面板不逃逸组件盒（breadcrumb 导航条以 `overflow-x: clip; overflow-y: visible` 放行纵轴，横轴仍裁剪） |
 | `oas-upload` 预览 / 裁剪对话框 | 组件 shadow 内原位 fixed 全屏层，未接入共享 portal 设施 |
 | `oas-floating-panel` | 原位栖身的 fixed 拖拽面板，经共享层级账本登记（参与跨浮层层级协调，不做 DOM 搬移） |

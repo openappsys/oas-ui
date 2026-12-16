@@ -493,10 +493,13 @@ export const modal = {
     if (opts.title !== undefined) el.setAttribute('title', opts.title)
     if (opts.okText !== undefined) el.setAttribute('ok-text', opts.okText)
     if (opts.cancelText !== undefined) el.setAttribute('cancel-text', opts.cancelText)
+    // 正文段落节点引用：默认 portal 态下 light 内容被桥接进 portal 宿主，update() 不能靠
+    // 组件壳查询定位（el.querySelector('p') 在桥接后返回 null），直接持有节点引用读写。
+    let contentP: HTMLParagraphElement | null = null
     if (opts.content !== undefined) {
-      const p = document.createElement('p')
-      p.textContent = opts.content
-      el.appendChild(p)
+      contentP = document.createElement('p')
+      contentP.textContent = opts.content
+      el.appendChild(contentP)
     }
 
     // 选项组（light DOM；原生 input 语义 + CSS 类走 token 含 dark 变体）
@@ -634,8 +637,13 @@ export const modal = {
         if (partial.okText !== undefined) el.setAttribute('ok-text', partial.okText)
         if (partial.cancelText !== undefined) el.setAttribute('cancel-text', partial.cancelText)
         if (partial.content !== undefined) {
-          const firstP = el.querySelector('p')
-          if (firstP) firstP.textContent = partial.content
+          if (!contentP) {
+            contentP = document.createElement('p')
+            // 延时补建正文段落：插在选项组之前（保持「正文在上、选项在下」的初始结构）；
+            // 组可能已随桥接位于 portal 宿主 light DOM，按组的实际父级插入
+            ;(group.parentNode ?? el).insertBefore(contentP, group)
+          }
+          contentP.textContent = partial.content
         }
       },
     })

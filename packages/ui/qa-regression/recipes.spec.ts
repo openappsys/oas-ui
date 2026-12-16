@@ -28,6 +28,8 @@ const PORTAL_TAGS = [
   'oas-chart',
   'oas-kanban',
   'oas-table',
+  'oas-modal',
+  'oas-drawer',
 ]
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((tags) => {

@@ -18,6 +18,15 @@ import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
 
@@ -26,6 +35,28 @@ type VvStub = { set: (p: Record<string, number>) => void; fire: (t?: string) => 
 type Band = { left: number; top: number; right: number; bottom: number; width: number; height: number }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
   const p = page as ConsolePage
   p.__oasConsole = []
   page.on('console', (msg) => {
@@ -265,9 +296,11 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await page.evaluate(() => document.getElementById('m')!.setAttribute('visible', ''))
     await waitPanelStable(page, 'm', 'dialog')
     const defaultGeom = await page.evaluate(() => {
-      const host = document.getElementById('m') as HTMLElement & { shadowRoot: ShadowRoot }
-      const dialog = host.shadowRoot.querySelector('[part="dialog"]') as HTMLElement
-      const close = host.shadowRoot.querySelector('[part="close"]') as HTMLElement
+      const comp = document.getElementById('m')!
+      const host = window.__ovlHost(comp) ?? comp
+      const root = host.shadowRoot as ShadowRoot
+      const dialog = root.querySelector('[part="dialog"]') as HTMLElement
+      const close = root.querySelector('[part="close"]') as HTMLElement
       const r = dialog.getBoundingClientRect()
       const cr = close.getBoundingClientRect()
       const hit = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2)
@@ -276,7 +309,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
         bottom: r.bottom,
         closeTop: cr.top,
         closeBottom: cr.bottom,
-        closeHit: hit === host || host.contains(hit),
+        closeHit: hit === host || host.contains(hit) || hit === comp || comp.contains(hit),
         inlineTop: dialog.style.top,
         inlineMaxHeight: dialog.style.maxHeight,
       }
@@ -294,7 +327,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       .poll(async () => {
         const band = await readBand(page)
         return page.evaluate((b) => {
-          const dialog = document.getElementById('m')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const dialog = window.__ovlRoot(document.getElementById('m'))!.querySelector('[part="dialog"]') as HTMLElement
           const r = dialog.getBoundingClientRect()
           return r.top >= b.top && r.bottom <= b.bottom
         }, band)
@@ -306,7 +339,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const dialog = document.getElementById('m')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const dialog = window.__ovlRoot(document.getElementById('m'))!.querySelector('[part="dialog"]') as HTMLElement
           return [dialog.style.top, dialog.style.maxHeight, dialog.style.maxWidth].join('|')
         }),
       )
@@ -317,20 +350,20 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const dialog = document.getElementById('m')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const dialog = window.__ovlRoot(document.getElementById('m'))!.querySelector('[part="dialog"]') as HTMLElement
           return dialog.style.top !== ''
         }),
       )
       .toBe(true)
     await page.evaluate(() => {
-      const close = document.getElementById('m')!.shadowRoot!.querySelector('[part="close"]') as HTMLElement
+      const close = window.__ovlRoot(document.getElementById('m'))!.querySelector('[part="close"]') as HTMLElement
       close.click()
     })
     await page.waitForFunction(() => !document.getElementById('m')!.hasAttribute('visible'))
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const dialog = document.getElementById('m')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const dialog = window.__ovlRoot(document.getElementById('m'))!.querySelector('[part="dialog"]') as HTMLElement
           return [dialog.style.top, dialog.style.maxHeight, dialog.style.maxWidth].join('|')
         }),
       )
@@ -341,7 +374,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await waitPanelStable(page, 'm-centered', 'dialog')
     const centeredBand = await readBand(page)
     const centeredGeom = await page.evaluate(() => {
-      const dialog = document.getElementById('m-centered')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+      const dialog = window
+        .__ovlRoot(document.getElementById('m-centered'))!
+        .querySelector('[part="dialog"]') as HTMLElement
       const r = dialog.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, right: r.right }
     })
@@ -359,7 +394,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       .poll(async () => {
         const band = await readBand(page)
         return page.evaluate((b) => {
-          const dialog = document.getElementById('m-fs')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const dialog = window
+            .__ovlRoot(document.getElementById('m-fs'))!
+            .querySelector('[part="dialog"]') as HTMLElement
           const r = dialog.getBoundingClientRect()
           return Math.abs(r.top - b.top) <= 1 && Math.abs(r.bottom - b.bottom) <= 1
         }, band)
@@ -369,7 +406,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const dialog = document.getElementById('m-fs')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const dialog = window
+            .__ovlRoot(document.getElementById('m-fs'))!
+            .querySelector('[part="dialog"]') as HTMLElement
           return [dialog.style.top, dialog.style.left, dialog.style.width, dialog.style.height].join('|')
         }),
       )
@@ -394,9 +433,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
           async () =>
             page.evaluate(
               ({ did, p, b }) => {
-                const host = document.getElementById(did) as HTMLElement & { shadowRoot: ShadowRoot }
-                const panel = host.shadowRoot.querySelector('[part="panel"]') as HTMLElement
-                const mask = host.shadowRoot.querySelector('[part="mask"]') as HTMLElement
+                const root = window.__ovlRoot(document.getElementById(did))!
+                const panel = root.querySelector('[part="panel"]') as HTMLElement
+                const mask = root.querySelector('[part="mask"]') as HTMLElement
                 const r = panel.getBoundingClientRect()
                 const mr = mask.getBoundingClientRect()
                 const eps = 1
@@ -431,9 +470,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
           .poll(async () => {
             const nextBand = await readBand(page)
             return page.evaluate((b) => {
-              const panel = document
-                .getElementById('d-bottom')!
-                .shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+              const panel = window
+                .__ovlRoot(document.getElementById('d-bottom'))!
+                .querySelector('[part="panel"]') as HTMLElement
               const r = panel.getBoundingClientRect()
               return Math.abs(r.bottom - b.bottom) <= 1 && r.top >= b.top - 1
             }, nextBand)
@@ -445,9 +484,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
           .poll(async () => {
             const b = await readBand(page)
             return page.evaluate((band) => {
-              const panel = document
-                .getElementById('d-bottom')!
-                .shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+              const panel = window
+                .__ovlRoot(document.getElementById('d-bottom'))!
+                .querySelector('[part="panel"]') as HTMLElement
               const r = panel.getBoundingClientRect()
               return Math.abs(r.height - 340) <= 1 && Math.abs(r.bottom - band.bottom) <= 1 && r.top >= band.top - 1
             }, b)
@@ -461,9 +500,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       await expect
         .poll(() =>
           page.evaluate((did) => {
-            const host = document.getElementById(did) as HTMLElement & { shadowRoot: ShadowRoot }
-            const panel = host.shadowRoot.querySelector('[part="panel"]') as HTMLElement
-            const mask = host.shadowRoot.querySelector('[part="mask"]') as HTMLElement
+            const root = window.__ovlRoot(document.getElementById(did))!
+            const panel = root.querySelector('[part="panel"]') as HTMLElement
+            const mask = root.querySelector('[part="mask"]') as HTMLElement
             return [
               panel.style.top,
               panel.style.bottom,
@@ -501,7 +540,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const d = document.getElementById('m-fs')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          const d = window.__ovlRoot(document.getElementById('m-fs'))!.querySelector('[part="dialog"]') as HTMLElement
           return [d.style.height, d.style.top, d.style.minWidth].join('|')
         }),
       )
@@ -514,7 +553,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await waitPanelStable(page, 'm-drag', 'dialog')
     const dragBand = await readBand(page)
     const startPt = await page.evaluate(() => {
-      const header = document.getElementById('m-drag')!.shadowRoot!.querySelector('.header') as HTMLElement
+      const header = window.__ovlRoot(document.getElementById('m-drag'))!.querySelector('.header') as HTMLElement
       const r = header.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })
@@ -523,7 +562,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await page.mouse.move(startPt.x + 300, startPt.y + 300, { steps: 4 })
     await page.mouse.up()
     const dragged = await page.evaluate(() => {
-      const d = document.getElementById('m-drag')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+      const d = window.__ovlRoot(document.getElementById('m-drag'))!.querySelector('[part="dialog"]') as HTMLElement
       const r = d.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
     })
@@ -540,7 +579,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       await page.evaluate((mid) => document.getElementById(mid)!.setAttribute('visible', ''), id)
       await waitPanelStable(page, id, 'dialog')
       const narrow = await page.evaluate((mid) => {
-        const d = document.getElementById(mid)!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+        const d = window.__ovlRoot(document.getElementById(mid))!.querySelector('[part="dialog"]') as HTMLElement
         const r = d.getBoundingClientRect()
         return { left: r.left, right: r.right }
       }, id)
@@ -578,7 +617,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await page.evaluate(() => document.getElementById('m-top')!.setAttribute('visible', ''))
     await waitPanelStable(page, 'm-top', 'dialog')
     const topState = await page.evaluate(() => {
-      const d = document.getElementById('m-top')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+      const d = window.__ovlRoot(document.getElementById('m-top'))!.querySelector('[part="dialog"]') as HTMLElement
       return {
         inline: [d.style.top, d.style.left, d.style.maxHeight, d.style.maxWidth].join('|'),
         computedTop: getComputedStyle(d).top,
@@ -617,7 +656,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       )
       const before = await page.evaluate(
         ({ cid, p }) => {
-          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           const r = el.getBoundingClientRect()
           return {
             top: r.top,
@@ -636,7 +675,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       const during = await page.evaluate(
         async ({ cid, p }) => {
           await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
-          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           const r = el.getBoundingClientRect()
           return {
             top: r.top,
@@ -667,7 +706,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       )
       const cleared = await page.evaluate(
         ({ cid, p }) => {
-          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           return [el.style.top, el.style.bottom, el.style.maxHeight].join('|')
         },
         { cid: id, p: part },
@@ -687,18 +726,21 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     })
     await page.waitForFunction(
       () =>
-        (document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & { shadowRoot: ShadowRoot })
-          .shadowRoot != null,
+        (
+          window.__ovlRoot(document.getElementById('nest'))!.querySelector('#nt') as HTMLElement & {
+            shadowRoot: ShadowRoot
+          }
+        ).shadowRoot != null,
     )
     await page.evaluate(() => {
-      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & {
+      const nt = window.__ovlRoot(document.getElementById('nest'))!.querySelector('#nt') as HTMLElement & {
         shadowRoot: ShadowRoot
       }
       nt.setAttribute('open', '')
       ;(nt.shadowRoot.querySelector('[part="next"]') as HTMLElement).focus()
     })
     const before = await page.evaluate(() => {
-      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & {
+      const nt = window.__ovlRoot(document.getElementById('nest'))!.querySelector('#nt') as HTMLElement & {
         shadowRoot: ShadowRoot
       }
       return nt.shadowRoot.activeElement?.getAttribute('part')
@@ -706,11 +748,11 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     expect(before).toBe('next')
 
     await page.evaluate(() => {
-      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement
+      const nt = window.__ovlRoot(document.getElementById('nest'))!.querySelector('#nt') as HTMLElement
       nt.setAttribute('inert-background', 'on')
     })
     const after = await page.evaluate(() => {
-      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & {
+      const nt = window.__ovlRoot(document.getElementById('nest'))!.querySelector('#nt') as HTMLElement & {
         shadowRoot: ShadowRoot
       }
       return nt.shadowRoot.activeElement?.getAttribute('part')
@@ -774,7 +816,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       )
       const before = await page.evaluate(
         ({ cid, p }) => {
-          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           const r = el.getBoundingClientRect()
           return { left: r.left, top: r.top, width: r.width, height: r.height }
         },
@@ -785,7 +827,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       const during = await page.evaluate(
         async ({ cid, p }) => {
           await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
-          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           const r = el.getBoundingClientRect()
           return {
             left: r.left,
@@ -812,7 +854,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       )
       const cleared = await page.evaluate(
         ({ cid, p }) => {
-          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           return [
             el.style.left,
             el.style.top,

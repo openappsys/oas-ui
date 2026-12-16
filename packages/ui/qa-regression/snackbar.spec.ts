@@ -246,10 +246,14 @@ test('Esc 层级：在屏 snackbar 不抢 modal 内 color-picker 的 Esc（逐�
   }, MODAL)
   await up(page, `oas-modal#${MODAL}`)
   await page.evaluate((id) => {
-    const el = document.querySelector(`oas-modal#${id} oas-color-picker`) as HTMLElement
+    const owner = document.querySelector(`oas-modal#${id}`)!
+    const el = (owner.querySelector('oas-color-picker') ??
+      [...document.querySelectorAll('.oas-portal-modal')]
+        .find((h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner)
+        ?.querySelector('oas-color-picker')) as HTMLElement
     el.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click()
   }, MODAL)
-  const cpOpenExpr = `document.querySelector('oas-modal#${MODAL} oas-color-picker')?.hasAttribute('open') === true`
+  const cpOpenExpr = `(() => { const o = document.getElementById('${MODAL}'); const c = o?.querySelector('oas-color-picker') ?? [...document.querySelectorAll('.oas-portal-modal')].find((x) => x.__overlayPortalOwner === o)?.querySelector('oas-color-picker'); return c?.hasAttribute('open') === true })()`
   await page.waitForFunction((expr) => eval(expr) === true, cpOpenExpr, { timeout: 5000 })
 
   const state = (id: string): string =>

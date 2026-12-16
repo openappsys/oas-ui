@@ -11,6 +11,15 @@ import './feedback/message/index.js'
 import './feedback/notification/index.js'
 import './feedback/popconfirm/index.js'
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+  const host = [...document.querySelectorAll<HTMLElement>(`.oas-portal-${comp}`)].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
 /**
  * 组件文案国际化集成测试：验证 setLocale('en') 后示范组件（modal/empty/pagination）
  * 内置文案即时切换，setLocale('zh-CN') 恢复默认中文。
@@ -30,9 +39,9 @@ describe('组件文案 locale 切换（i18n 集成）', () => {
     const el = document.createElement('oas-modal')
     el.setAttribute('visible', '')
     document.body.appendChild(el)
-    const ok = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"] .ok-label')!
-    const cancel = el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!
-    const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const ok = rootOf(el).querySelector<HTMLElement>('[part="ok"] .ok-label')!
+    const cancel = rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!
+    const close = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
 
     expect(ok.textContent).toBe('确定')
     expect(cancel.textContent).toBe('取消')
@@ -108,9 +117,9 @@ describe('组件文案 locale 切换（i18n 集成）', () => {
     const el = document.createElement('oas-drawer')
     el.setAttribute('visible', '')
     document.body.appendChild(el)
-    const ok = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
-    const cancel = el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!
-    const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const ok = rootOf(el).querySelector<HTMLElement>('[part="ok"]')!
+    const cancel = rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!
+    const close = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
 
     expect(ok.textContent).toBe('确定')
     expect(cancel.textContent).toBe('取消')

@@ -2,9 +2,43 @@
 // 对应 shared/overlay-portal.ts 的层级账本（getActiveOverlayMaxZ）与全量桥接（:scope > *）。
 import { test, expect } from '@playwright/test'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 async function defined(page: import('@playwright/test').Page, tag: string) {
   await page.waitForFunction((t) => customElements.get(t) != null, tag, { timeout: 15000 })
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
 
 test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于先开浮层遗留的下拉宿主（穿透回归）', async ({ page }) => {
   const pageErrors: string[] = []
@@ -21,7 +55,7 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
     a.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#layer-a')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#layer-a'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 10000 },
   )
@@ -40,7 +74,7 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
     b.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#layer-b')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#layer-b'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 10000 },
   )
@@ -50,11 +84,11 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
     const a = document.querySelector('#layer-a')!
     const b = document.querySelector('#layer-b')!
     return {
-      aMask: zOf(a.shadowRoot!.querySelector('.mask')),
-      aDialog: zOf(a.shadowRoot!.querySelector('.dialog')),
+      aMask: zOf(window.__ovlRoot(a)!.querySelector('.mask')),
+      aDialog: zOf(window.__ovlRoot(a)!.querySelector('.dialog')),
       host: zOf(document.querySelector('.oas-portal-select')),
-      bMask: zOf(b.shadowRoot!.querySelector('.mask')),
-      bDialog: zOf(b.shadowRoot!.querySelector('.dialog')),
+      bMask: zOf(window.__ovlRoot(b)!.querySelector('.mask')),
+      bDialog: zOf(window.__ovlRoot(b)!.querySelector('.dialog')),
     }
   })
   // 前置：A 的下拉宿主确被抬到 A 的 dialog 之上（账本抬升生效，复现穿透前提）
@@ -74,18 +108,14 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
   // 并与宿主 light DOM 动画取并集兜底；transition="none"/无动画时空数组直接放行，
   // 终态 opacity 断言兜底防「空数组恒真」复发。
   await page.waitForFunction(
-    () => {
-      const host = document.querySelector('#layer-b')
-      const dialog = host?.shadowRoot?.querySelector('.dialog[data-open]')
-      // 前置：动画层已渲染且 computed opacity 可读（无布局/样式环境不得静默放行）
-      return dialog != null && getComputedStyle(dialog).opacity !== ''
-    },
+    () => window.__ovlRoot(document.querySelector('#layer-b'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 10000 },
   )
   await page.waitForFunction(
     () => {
-      const host = document.querySelector('#layer-b')
+      const comp = document.querySelector('#layer-b')
+      const host = window.__ovlHost(comp) ?? comp
       if (!host) return false
       // ShadowRoot.getAnimations() 按规范无参、天然返回该 shadow 树全部后代动画
       //（{ subtree: true } 只是 Element/Document.getAnimations 的参数）
@@ -96,7 +126,7 @@ test('多 modal 同开：后开 modal B 的遮罩/对话框计算层级均高于
     { timeout: 10000 },
   )
   const bDialogOpacity = await page.evaluate(
-    () => getComputedStyle(document.querySelector('#layer-b')!.shadowRoot!.querySelector('.dialog')!).opacity,
+    () => getComputedStyle(window.__ovlRoot(document.querySelector('#layer-b'))!.querySelector('.dialog')!).opacity,
   )
   expect(bDialogOpacity, 'B 对话框 settle 后完全不透明（截图无半透明中间态）').toBe('1')
   await page.screenshot({ path: test.info().outputPath('overlay-layering-modal-above-dropdown.png') })
@@ -282,7 +312,7 @@ test('drawer 双层同开：后开层遮罩/面板计算层级均高于先开层
     low.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#drawer-low')?.shadowRoot?.querySelector('[part="panel"][data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#drawer-low'))?.querySelector('[part="panel"][data-open]') != null,
     null,
     { timeout: 10000 },
   )
@@ -294,7 +324,7 @@ test('drawer 双层同开：后开层遮罩/面板计算层级均高于先开层
     high.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#drawer-high')?.shadowRoot?.querySelector('[part="panel"][data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#drawer-high'))?.querySelector('[part="panel"][data-open]') != null,
     null,
     { timeout: 10000 },
   )
@@ -304,10 +334,10 @@ test('drawer 双层同开：后开层遮罩/面板计算层级均高于先开层
     const low = document.querySelector('#drawer-low')!
     const high = document.querySelector('#drawer-high')!
     return {
-      lowMask: zOf(low.shadowRoot!.querySelector('.mask')),
-      lowPanel: zOf(low.shadowRoot!.querySelector('[part="panel"]')),
-      highMask: zOf(high.shadowRoot!.querySelector('.mask')),
-      highPanel: zOf(high.shadowRoot!.querySelector('[part="panel"]')),
+      lowMask: zOf(window.__ovlRoot(low)!.querySelector('.mask')),
+      lowPanel: zOf(window.__ovlRoot(low)!.querySelector('[part="panel"]')),
+      highMask: zOf(window.__ovlRoot(high)!.querySelector('.mask')),
+      highPanel: zOf(window.__ovlRoot(high)!.querySelector('[part="panel"]')),
     }
   })
   // 修复点：旧偏移下 lowPanel 与 highMask 同值（1041）、下拉宿主与新 panel 也会撞车

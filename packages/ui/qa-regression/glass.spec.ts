@@ -210,7 +210,10 @@ test.describe('磨砂玻璃材质层', () => {
       )?.click()
       await new Promise((res) => setTimeout(res, 500))
       const modal = document.querySelector('oas-modal')
-      const header = modal?.shadowRoot?.querySelector('.header, [part="header"]')
+      const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === modal,
+      )
+      const header = (portal?.shadowRoot ?? modal?.shadowRoot)?.querySelector('.header, [part="header"]')
       if (!header) return null
       const bb = getComputedStyle(header).borderBottomColor
       modal?.remove()

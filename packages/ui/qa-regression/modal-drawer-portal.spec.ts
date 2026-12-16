@@ -627,11 +627,14 @@ test('modal 关闭动画中途 remove() 再重连：closing 复位、命令式�
   )
   await page.evaluate(() => (window as unknown as { __m1modal: HTMLElement }).__m1modal!.removeAttribute('visible'))
   // 等关闭淡出过渡已启动（确定性「动画中途」，替代固定 waitForTimeout）再移除
+  // （默认 portal 态下面板在所属 portal 宿主 shadow 内，双位置解析）
   await page.waitForFunction(
     () => {
-      const dlg = (window as unknown as { __m1modal?: HTMLElement }).__m1modal?.shadowRoot?.querySelector(
-        '[part="dialog"]',
+      const comp = (window as unknown as { __m1modal?: HTMLElement }).__m1modal
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
       )
+      const dlg = (host?.shadowRoot ?? comp?.shadowRoot)?.querySelector('[part="dialog"]')
       return dlg != null && Number(getComputedStyle(dlg).opacity) < 0.99
     },
     null,
@@ -673,11 +676,14 @@ test('drawer 关闭动画中途 remove() 再重连：closing 复位、命令式�
   )
   await page.evaluate(() => (window as unknown as { __m1drawer: HTMLElement }).__m1drawer!.removeAttribute('visible'))
   // 等关闭滑出过渡已启动（确定性「动画中途」，替代固定 waitForTimeout）再移除
+  // （默认 portal 态下面板在所属 portal 宿主 shadow 内，双位置解析）
   await page.waitForFunction(
     () => {
-      const panel = (window as unknown as { __m1drawer?: HTMLElement }).__m1drawer?.shadowRoot?.querySelector(
-        '[part="panel"]',
+      const comp = (window as unknown as { __m1drawer?: HTMLElement }).__m1drawer
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
       )
+      const panel = (host?.shadowRoot ?? comp?.shadowRoot)?.querySelector('[part="panel"]')
       return panel != null && getComputedStyle(panel).transform !== 'none'
     },
     null,
@@ -790,6 +796,7 @@ test('drawer footer 插槽 oas-button 收尾：Tab/Shift+Tab 循环不出 body�
   await page.evaluate(() => {
     const comp = document.createElement('oas-drawer')
     comp.id = 'm3-drawer-inline'
+    comp.setAttribute('portal', 'off')
     comp.setAttribute('visible', '')
     const p = document.createElement('p')
     p.textContent = '正文'
@@ -834,6 +841,7 @@ test('modal no-footer 默认插槽 oas-input 收尾：Tab/Shift+Tab 循环不出
   await page.evaluate(() => {
     const comp = document.createElement('oas-modal')
     comp.id = 'm3-modal-inline'
+    comp.setAttribute('portal', 'off')
     comp.setAttribute('no-footer', '')
     const p = document.createElement('p')
     p.textContent = '正文'
@@ -1134,3 +1142,314 @@ for (const tag of ['oas-modal', 'oas-drawer'] as const) {
     expect(consoleMsgs, 'console 零告警').toEqual([])
   })
 }
+
+// ===== 默认 portal（portal 缺省 on，不设 append-to）：陷阱卡片满屏 + 真实点击 + Esc 宿主清零与焦点归还 =====
+
+/** 圆角 fixed 陷阱卡片（transform: translateZ(0) + overflow: hidden）+ 触发器，不设 append-to */
+async function setupDefaultTrap(
+  page: import('@playwright/test').Page,
+  tag: 'oas-modal' | 'oas-drawer',
+  portalOff: boolean,
+): Promise<void> {
+  await page.goto(tag === 'oas-modal' ? '/components/modal.html' : '/components/drawer.html', {
+    waitUntil: 'domcontentloaded',
+  })
+  await up(page, tag)
+  await page.evaluate(
+    ({ tag, portalOff, content }) => {
+      const trigger = document.createElement('button')
+      trigger.id = 'default-portal-trigger'
+      trigger.type = 'button'
+      trigger.textContent = '打开浮层'
+      document.body.prepend(trigger)
+
+      const card = document.createElement('div')
+      card.id = 'default-trap-card'
+      card.style.cssText =
+        'position: relative; transform: translateZ(0); overflow: hidden; border-radius: 16px; height: 220px; margin: 48px; border: 1px solid var(--oas-color-border);'
+      card.innerHTML = '<p>陷阱卡片背景内容</p>'
+      const comp = document.createElement(tag)
+      comp.id = 'default-portal-comp'
+      if (portalOff) comp.setAttribute('portal', 'off')
+      comp.innerHTML = content
+      card.appendChild(comp)
+      document.body.prepend(card)
+      trigger.addEventListener('click', () => comp.setAttribute('visible', ''))
+    },
+    { tag, portalOff, content: RICH_CONTENT.replace(/slot-footer-btn/g, 'default-slot-footer-btn') },
+  )
+}
+
+async function assertDefaultPortalFlow(
+  page: import('@playwright/test').Page,
+  tag: 'oas-modal' | 'oas-drawer',
+): Promise<void> {
+  const consoleMsgs: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
+    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
+  })
+  const portalSel = tag === 'oas-modal' ? '.oas-portal-modal' : '.oas-portal-drawer'
+  const panelPart = tag === 'oas-modal' ? '[part="dialog"]' : '[part="panel"]'
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __defClicks?: number }).__defClicks = 0
+    document.querySelector('#default-slot-footer-btn')?.addEventListener('click', () => {
+      ;(window as unknown as { __defClicks?: number }).__defClicks!++
+    })
+    const t = document.getElementById('default-portal-trigger') as HTMLButtonElement
+    t.focus()
+    t.click()
+  })
+  await page.waitForFunction(
+    ({ compId, portalSel, panelPart }) => {
+      const comp = document.getElementById(compId)
+      const host = [...document.querySelectorAll<HTMLElement>(portalSel)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      if (!host || host.parentElement !== document.body) return false
+      const panel = host.shadowRoot?.querySelector<HTMLElement>(panelPart)
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    { compId: 'default-portal-comp', portalSel, panelPart },
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const geom = await page.evaluate(
+    ({ compId, portalSel, panelPart }) => {
+      const comp = document.getElementById(compId)!
+      const host = [...document.querySelectorAll<HTMLElement>(portalSel)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )!
+      const root = host.shadowRoot!
+      const mask = root.querySelector<HTMLElement>('[part="mask"]')!
+      const panel = root.querySelector<HTMLElement>(panelPart)!
+      const mr = mask.getBoundingClientRect()
+      const pr = panel.getBoundingClientRect()
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const cornerHit = document.elementFromPoint(8, vh - 8)
+      const desc = root.querySelector<HTMLElement>('[part="description"]')
+      return {
+        vw,
+        vh,
+        mask: { x: mr.x, y: mr.y, w: mr.width, h: mr.height },
+        panel: {
+          left: pr.left,
+          top: pr.top,
+          right: pr.right,
+          bottom: pr.bottom,
+          cx: pr.left + pr.width / 2,
+        },
+        cornerHitIsMask: cornerHit === host || cornerHit === mask,
+        title: root
+          .querySelector<HTMLSlotElement>('slot[name="title"]')!
+          .assignedNodes()
+          .map((n) => n.textContent)
+          .join(''),
+        descVisible: desc != null && !desc.hidden && desc.getBoundingClientRect().height > 0,
+      }
+    },
+    { compId: 'default-portal-comp', portalSel, panelPart },
+  )
+  expect(geom.mask.x).toBeLessThanOrEqual(1)
+  expect(geom.mask.y).toBeLessThanOrEqual(1)
+  expect(Math.round(geom.mask.w), '默认 portal 遮罩铺满视口宽').toBe(geom.vw)
+  expect(Math.round(geom.mask.h), '默认 portal 遮罩铺满视口高').toBe(geom.vh)
+  expect(geom.panel.left).toBeGreaterThanOrEqual(0)
+  expect(geom.panel.top).toBeGreaterThanOrEqual(0)
+  expect(geom.panel.right).toBeLessThanOrEqual(geom.vw + 1)
+  expect(geom.panel.bottom).toBeLessThanOrEqual(geom.vh + 1)
+  if (tag === 'oas-modal') {
+    expect(Math.abs(geom.panel.cx - geom.vw / 2), 'modal 面板水平居中于视口').toBeLessThanOrEqual(2)
+    expect(geom.descVisible, 'description 命名插槽可见').toBe(true)
+  } else {
+    expect(Math.abs(geom.panel.right - geom.vw), 'drawer 默认右贴边贴近视口右缘').toBeLessThanOrEqual(1)
+  }
+  expect(geom.title).toContain('portal 标题')
+  expect(geom.cornerHitIsMask, '视口左下角命中遮罩（未困于 transform+overflow 卡片）').toBe(true)
+
+  const pt = await page.evaluate(() => {
+    const b = document.getElementById('default-slot-footer-btn') as HTMLElement
+    const r = b.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    if (!(hit === b || b.contains(hit))) throw new Error('slot button not hit-testable')
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(pt.x, pt.y)
+  expect(await page.evaluate(() => (window as unknown as { __defClicks?: number }).__defClicks)).toBe(1)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.getElementById('default-portal-comp')!.hasAttribute('visible'))
+  const mid = await page.evaluate(
+    ({ compId, portalSel }) => {
+      const comp = document.getElementById(compId)!
+      const host = [...document.querySelectorAll<HTMLElement>(portalSel)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      return { kept: !!host, btnInHost: !!host?.querySelector('#default-slot-footer-btn') }
+    },
+    { compId: 'default-portal-comp', portalSel },
+  )
+  expect(mid.kept, 'Esc 关闭动画期间宿主保留（同帧不瞬消）').toBe(true)
+  expect(mid.btnInHost, '关闭动画期间插槽仍在宿主内').toBe(true)
+  await page.waitForFunction(
+    ({ compId, portalSel }) => {
+      const comp = document.getElementById(compId)
+      return ![...document.querySelectorAll<HTMLElement>(portalSel)].some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+    },
+    { compId: 'default-portal-comp', portalSel },
+    { timeout: 5000 },
+  )
+  const restored = await page.evaluate(
+    ({ compId, panelPart }) => {
+      const comp = document.getElementById(compId)!
+      return {
+        panelInShadow: comp.shadowRoot!.querySelector(panelPart) != null,
+        btnInComp: comp.querySelector('#default-slot-footer-btn') != null,
+        activeId: document.activeElement?.id ?? '',
+      }
+    },
+    { compId: 'default-portal-comp', panelPart },
+  )
+  expect(restored.panelInShadow, '关闭动画结束后 panel 还原组件 shadow').toBe(true)
+  expect(restored.btnInComp, '关闭动画结束后插槽还原组件').toBe(true)
+  expect(restored.activeId, '关闭动画结束后焦点归还触发器').toBe('default-portal-trigger')
+  expect(consoleMsgs, 'console 零告警').toEqual([])
+}
+
+async function assertPortalOffInline(
+  page: import('@playwright/test').Page,
+  tag: 'oas-modal' | 'oas-drawer',
+): Promise<void> {
+  const portalSel = tag === 'oas-modal' ? '.oas-portal-modal' : '.oas-portal-drawer'
+  const panelPart = tag === 'oas-modal' ? '[part="dialog"]' : '[part="panel"]'
+  await page.evaluate(() => {
+    const t = document.getElementById('default-portal-trigger') as HTMLButtonElement
+    t.focus()
+    t.click()
+  })
+  await page.waitForFunction(
+    ({ compId, panelPart }) => {
+      const comp = document.getElementById(compId)!
+      const panel = comp.shadowRoot?.querySelector<HTMLElement>(panelPart)
+      return panel != null && panel.hasAttribute('data-open') && getComputedStyle(panel).transform === 'none'
+    },
+    { compId: 'default-portal-comp', panelPart },
+    { timeout: 5000 },
+  )
+  const state = await page.evaluate(
+    ({ compId, portalSel, panelPart }) => {
+      const comp = document.getElementById(compId)!
+      const card = document.getElementById('default-trap-card')!
+      const panel = comp.shadowRoot!.querySelector<HTMLElement>(panelPart)!
+      return {
+        portalCount: document.querySelectorAll(portalSel).length,
+        panelInCompShadow: comp.shadowRoot!.contains(panel),
+        cardContainsComp: card.contains(comp),
+        slotAssigned:
+          comp.shadowRoot!.querySelector<HTMLSlotElement>('.body slot:not([name])')!.assignedNodes().length > 0,
+      }
+    },
+    { compId: 'default-portal-comp', portalSel, panelPart },
+  )
+  expect(state.portalCount, 'portal="off" 不建 body 级 portal 宿主').toBe(0)
+  expect(state.panelInCompShadow, 'portal="off" 面板保持组件 shadow 原位').toBe(true)
+  expect(state.cardContainsComp, '组件仍在 transform+overflow 陷阱卡片内').toBe(true)
+  expect(state.slotAssigned, '原位 slot 正常投影').toBe(true)
+  await page.evaluate(
+    ({ compId, panelPart }) => {
+      const comp = document.getElementById(compId)!
+      comp.removeAttribute('visible')
+      comp.shadowRoot!.querySelector(panelPart)!.dispatchEvent(new Event('transitionend'))
+    },
+    { compId: 'default-portal-comp', panelPart },
+  )
+}
+
+test('modal 默认 portal（不设 append-to）：fixed 圆角陷阱卡片内遮罩满屏、插槽真实点击、Esc 播完宿主清零且焦点归还', async ({
+  page,
+}) => {
+  await setupDefaultTrap(page, 'oas-modal', false)
+  await assertDefaultPortalFlow(page, 'oas-modal')
+})
+
+test('drawer 默认 portal（不设 append-to）：fixed 圆角陷阱卡片内遮罩满屏、插槽真实点击、Esc 播完宿主清零且焦点归还', async ({
+  page,
+}) => {
+  await setupDefaultTrap(page, 'oas-drawer', false)
+  await assertDefaultPortalFlow(page, 'oas-drawer')
+})
+
+test('modal portal="off"（不设 append-to）：fixed 圆角陷阱卡片内保持组件 shadow 原位、不建 portal 宿主', async ({
+  page,
+}) => {
+  await setupDefaultTrap(page, 'oas-modal', true)
+  await assertPortalOffInline(page, 'oas-modal')
+})
+
+test('drawer portal="off"（不设 append-to）：fixed 圆角陷阱卡片内保持组件 shadow 原位、不建 portal 宿主', async ({
+  page,
+}) => {
+  await setupDefaultTrap(page, 'oas-drawer', true)
+  await assertPortalOffInline(page, 'oas-drawer')
+})
+
+test('默认 portal 全屏适配：modal 自身为 fullscreenElement 时宿主挂入其 shadowRoot（update 复用），退出全屏迁回 body', async ({
+  page,
+}) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.evaluate(() => {
+    const btn = document.createElement('button')
+    btn.id = 'fs-owner-btn'
+    btn.textContent = '全屏并打开'
+    document.body.appendChild(btn)
+    const m = document.createElement('oas-modal')
+    m.id = 'fs-owner-modal'
+    m.innerHTML = '<p>全屏内正文</p><button id="fs-owner-inner" type="button">内层按钮</button>'
+    document.body.appendChild(m)
+    btn.addEventListener('click', () => {
+      void m.requestFullscreen?.()
+      m.setAttribute('visible', '')
+    })
+  })
+  await page.evaluate(() => (document.getElementById('fs-owner-btn') as HTMLButtonElement).click())
+  const fsOk = await page
+    .waitForFunction(() => document.fullscreenElement?.id === 'fs-owner-modal', null, { timeout: 3000 })
+    .then(() => true)
+    .catch(() => false)
+  test.skip(!fsOk, '当前引擎 headless 不支持 Fullscreen API')
+  await page.waitForFunction(() => {
+    const m = document.getElementById('fs-owner-modal')!
+    const host = m.shadowRoot?.querySelector<HTMLElement>('.oas-portal-modal')
+    return (
+      host != null &&
+      (host as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === m &&
+      host.shadowRoot?.querySelector('[part="dialog"][data-open]') != null
+    )
+  })
+  const sameHost = await page.evaluate(async () => {
+    const m = document.getElementById('fs-owner-modal')!
+    const before = m.shadowRoot!.querySelector('.oas-portal-modal')
+    m.setAttribute('ok-text', '改文案')
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const after = m.shadowRoot!.querySelector('.oas-portal-modal')
+    return before != null && before === after
+  })
+  expect(sameHost, 'fs===owner 下普通 update 复用同一 portal 宿主').toBe(true)
+  await page.evaluate(() => void document.exitFullscreen?.())
+  await page.waitForFunction(() => {
+    const m = document.getElementById('fs-owner-modal')!
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === m,
+    )
+    return document.fullscreenElement == null && host?.parentElement === document.body
+  })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-modal').length === 0)
+})

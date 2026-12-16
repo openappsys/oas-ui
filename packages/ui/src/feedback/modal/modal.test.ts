@@ -7,12 +7,25 @@ import { iconRegistry } from '@oas-ui/icons/registry'
 // 跑「能力已注入」路径（纯核 core 入口边界由 oas-modal-prompt-capability.test.ts 单独覆盖）
 import './prompt/index.js'
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位/关闭拆回后取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
+/** 桥接 light 内容所在容器：portal 态为 portal 宿主，原位为组件自身 */
+function lightOf(el: Element): Element {
+  return (rootOf(el).host as HTMLElement) ?? el
+}
+
 function okButton(el: Element): HTMLButtonElement {
-  return el.shadowRoot!.querySelector('[part="ok"]') as HTMLButtonElement
+  return rootOf(el).querySelector('[part="ok"]') as HTMLButtonElement
 }
 
 function cancelButton(el: Element): HTMLElement {
-  return el.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement
+  return rootOf(el).querySelector('[part="cancel"]') as HTMLElement
 }
 
 function esc(): void {
@@ -21,7 +34,7 @@ function esc(): void {
 
 /** 触发指定对话框的关闭动画结束（happy-dom 无真实过渡；P3 销毁时序依赖 oas-closed） */
 function endAnim(el: Element): void {
-  const dialog = el.shadowRoot?.querySelector('.dialog')
+  const dialog = rootOf(el).querySelector('.dialog')
   if (dialog) dialog.dispatchEvent(new Event('transitionend'))
 }
 
@@ -74,10 +87,10 @@ describe('modal 命令式 API', () => {
     const el = document.body.querySelector('oas-modal')!
     // title 吸收：宿主原生 title 被吸收移除，标题渲染进可见标题区（无残留原生悬浮提示）
     expect(el.getAttribute('title')).toBeNull()
-    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('确认删除')
+    expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('确认删除')
     expect(el.getAttribute('ok-text')).toBe('狠心删除')
     expect(el.getAttribute('cancel-text')).toBe('再想想')
-    expect(el.textContent).toContain('删除后不可恢复')
+    expect(lightOf(el).textContent).toContain('删除后不可恢复')
     expect(okButton(el).textContent).toContain('狠心删除')
     expect(cancelButton(el).textContent).toContain('再想想')
   })
@@ -196,7 +209,7 @@ describe('modal 命令式 API', () => {
     const expectIcons = ['info', 'check-circle', 'warning', 'error']
     els.forEach((el, i) => {
       expect(el.getAttribute('type')).toBe(expectTypes[i])
-      const icon = el.shadowRoot!.querySelector('[part="semantic-icon"]')!
+      const icon = rootOf(el).querySelector('[part="semantic-icon"]')!
       expect(icon.hasAttribute('hidden')).toBe(false)
       // happy-dom 会把自闭合 SVG 标签序列化为显式闭合，用同源解析的参考元素比对
       const ref = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -246,7 +259,7 @@ describe('modal 命令式 API', () => {
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
     // 命令式确认框打开聚焦「确定」按钮（focus-ok）
-    expect(el.shadowRoot!.activeElement).toBe(okButton(el))
+    expect(rootOf(el).activeElement).toBe(okButton(el))
     handle.close()
     await Promise.resolve()
     expect(document.activeElement).toBe(outside)
@@ -268,7 +281,7 @@ describe('modal 命令式 API', () => {
     modal.confirm({ title: '测试' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    expect(el.shadowRoot!.querySelectorAll('[role="alertdialog"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[role="alertdialog"]').length).toBe(1)
     // 声明式（无 role 属性）保持 dialog：由 oas-modal.test.ts 的缺省断言覆盖
   })
 
@@ -281,7 +294,9 @@ describe('modal 命令式 API', () => {
     })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await Promise.resolve()
     expect(order).toEqual(['mask', 'cancel'])
     endAnim(el)
@@ -306,10 +321,26 @@ describe('modal 命令式 API', () => {
     const el = document.body.querySelector('oas-modal')!
     handle.update({ title: '新标题', content: '新内容', okText: '新确定' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('新标题')
-    expect(el.textContent).toContain('新内容')
+    expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('新标题')
+    expect(lightOf(el).textContent).toContain('新内容')
     expect(okButton(el).textContent).toContain('新确定')
     expect(el.getAttribute('ok-text')).toBe('新确定')
+  })
+
+  it('P6 update() 默认 portal 下 content 更新生效（正文已桥接进 portal 宿主）', async () => {
+    const handle = modal.confirm({ title: '标题', content: '旧正文' })
+    // 等打开更新 + 桥接落位（portal 宿主已承载正文 p）
+    await Promise.resolve()
+    await Promise.resolve()
+    const el = document.body.querySelector('oas-modal')!
+    const host = rootOf(el).host as HTMLElement
+    expect(host).not.toBe(el)
+    expect(host.textContent).toContain('旧正文')
+    handle.update({ content: '新正文' })
+    expect(host.textContent).toContain('新正文')
+    expect(host.textContent).not.toContain('旧正文')
+    // 原位访问也不残留旧节点文本
+    expect(el.querySelector('p')).toBeNull()
   })
 
   it('P6 update() 幂等安全：关闭后调用不抛错', async () => {
@@ -326,7 +357,7 @@ describe('modal 命令式 API', () => {
     const p = modal.prompt({ title: '输入', inputValue: '初始', placeholder: '占位' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const input = el.querySelector('input')!
+    const input = lightOf(el).querySelector('input')!
     expect(input.value).toBe('初始')
     expect(input.getAttribute('placeholder')).toBe('占位')
     p.close()
@@ -338,16 +369,16 @@ describe('modal 命令式 API', () => {
     modal.prompt({ title: 'c', inputType: 'textarea' })
     await Promise.resolve()
     const [pa, pb, pc] = document.body.querySelectorAll('oas-modal')
-    expect(pa!.querySelector('input')!.type).toBe('password')
-    expect(pb!.querySelector('input')!.type).toBe('number')
-    expect(pc!.querySelectorAll('textarea').length).toBe(1)
+    expect(lightOf(pa!).querySelector('input')!.type).toBe('password')
+    expect(lightOf(pb!).querySelector('input')!.type).toBe('number')
+    expect(lightOf(pc!).querySelectorAll('textarea').length).toBe(1)
   })
 
   it('PB3 打开自动聚焦输入框（initial-focus），非聚焦确定按钮', async () => {
     const p = modal.prompt({ title: '输入' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    expect(document.activeElement).toBe(el.querySelector('input'))
+    expect(document.activeElement).toBe(lightOf(el).querySelector('input'))
     p.close()
   })
 
@@ -357,7 +388,7 @@ describe('modal 命令式 API', () => {
     const p = modal.prompt({ title: '测试', validator: (v) => v === 'good', onOk })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const input = el.querySelector('input')!
+    const input = lightOf(el).querySelector('input')!
     input.value = 'bad'
     okButton(el).click()
     await Promise.resolve()
@@ -365,7 +396,7 @@ describe('modal 命令式 API', () => {
     expect(el.hasAttribute('visible')).toBe(true)
     expect(onOk).not.toHaveBeenCalled()
     // 错误文案显示在输入框下方（role=alert），输入框 aria-invalid
-    const err = el.querySelector<HTMLElement>('.oas-modal-prompt-error')!
+    const err = lightOf(el).querySelector<HTMLElement>('.oas-modal-prompt-error')!
     expect(err.hidden).toBe(false)
     expect(err.textContent).toBe('校验未通过') // 默认文案走 locale form.validationFailed
     expect(input.getAttribute('aria-invalid')).toBe('true')
@@ -385,10 +416,10 @@ describe('modal 命令式 API', () => {
     modal.prompt({ title: '测试', validator: () => '至少 6 位' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.querySelector('input')!.value = 'x'
+    lightOf(el).querySelector('input')!.value = 'x'
     okButton(el).click()
     await Promise.resolve()
-    const err = el.querySelector<HTMLElement>('.oas-modal-prompt-error')!
+    const err = lightOf(el).querySelector<HTMLElement>('.oas-modal-prompt-error')!
     expect(err.hidden).toBe(false)
     expect(err.textContent).toBe('至少 6 位')
   })
@@ -399,7 +430,7 @@ describe('modal 命令式 API', () => {
     const el = document.body.querySelector('oas-modal')!
     okButton(el).click()
     await Promise.resolve()
-    expect(el.querySelector<HTMLElement>('.oas-modal-prompt-error')!.textContent).toBe('格式不对')
+    expect(lightOf(el).querySelector<HTMLElement>('.oas-modal-prompt-error')!.textContent).toBe('格式不对')
   })
 
   it('PG6 inputPattern 正则校验（字符串属性，先 pattern 后 validator）', async () => {
@@ -407,16 +438,18 @@ describe('modal 命令式 API', () => {
     const p = modal.prompt({ title: '测试', inputPattern: '^\\d+$', validator })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.querySelector('input')!.value = 'abc'
+    lightOf(el).querySelector('input')!.value = 'abc'
     okButton(el).click()
     await Promise.resolve()
     // pattern 不匹配：拦截且不进入 validator
     expect(validator).not.toHaveBeenCalled()
     expect(el.hasAttribute('visible')).toBe(true)
-    expect(el.querySelector<HTMLElement>('.oas-modal-prompt-error')!.hidden).toBe(false)
+    expect(lightOf(el).querySelector<HTMLElement>('.oas-modal-prompt-error')!.hidden).toBe(false)
     // 修正后 pattern 通过才进入 validator
-    el.querySelector('input')!.value = '123'
-    el.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true }))
+    lightOf(el).querySelector('input')!.value = '123'
+    lightOf(el)
+      .querySelector('input')!
+      .dispatchEvent(new Event('input', { bubbles: true }))
     okButton(el).click()
     await Promise.resolve()
     expect(validator).toHaveBeenCalledWith('123')
@@ -427,7 +460,7 @@ describe('modal 命令式 API', () => {
     const p = modal.prompt({ title: '测试', inputPattern: '([unclosed' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.querySelector('input')!.value = 'any'
+    lightOf(el).querySelector('input')!.value = 'any'
     expect(() => okButton(el).click()).not.toThrow()
     p.close()
   })
@@ -436,7 +469,7 @@ describe('modal 命令式 API', () => {
     const result = modal.prompt({ title: '测试' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.querySelector('input')!.value = '提交值'
+    lightOf(el).querySelector('input')!.value = '提交值'
     okButton(el).click()
     await expect(result).resolves.toEqual({ value: '提交值', action: 'confirm' })
   })
@@ -445,7 +478,7 @@ describe('modal 命令式 API', () => {
     const result = modal.prompt({ title: '测试' })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.querySelector('input')!.value = '遗留值'
+    lightOf(el).querySelector('input')!.value = '遗留值'
     cancelButton(el).click()
     await expect(result).resolves.toEqual({ value: '遗留值', action: 'cancel' })
   })
@@ -454,14 +487,16 @@ describe('modal 命令式 API', () => {
     const viaClose = modal.prompt({ title: 'a' })
     await Promise.resolve()
     const el1 = document.body.querySelectorAll('oas-modal')[0]!
-    ;(el1.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(rootOf(el1).querySelector('[part="close"]') as HTMLElement).click()
     await expect(viaClose).resolves.toEqual({ value: '', action: 'cancel' })
     endAnim(el1)
 
     const viaMask = modal.prompt({ title: 'b' })
     await Promise.resolve()
     const el2 = document.body.querySelector('oas-modal')!
-    el2.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el2)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await expect(viaMask).resolves.toEqual({ value: '', action: 'cancel' })
     endAnim(el2)
 
@@ -509,7 +544,7 @@ describe('modal 命令式 API', () => {
     const p = modal.prompt({ title: '测试', validator: () => '错误', onCancel })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    el.querySelector('input')!.value = 'bad'
+    lightOf(el).querySelector('input')!.value = 'bad'
     okButton(el).click()
     await Promise.resolve()
     expect(el.hasAttribute('visible')).toBe(true)
@@ -525,8 +560,8 @@ describe('modal 命令式 API', () => {
     const el = document.body.querySelector('oas-modal')!
     p.update({ title: '新', placeholder: '新占位', inputValue: 'v2' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('新')
-    const input = el.querySelector('input')!
+    expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('新')
+    const input = lightOf(el).querySelector('input')!
     expect(input.getAttribute('placeholder')).toBe('新占位')
     expect(input.value).toBe('v2')
     p.close()
@@ -569,7 +604,7 @@ describe('modal 命令式 API', () => {
     })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const inputs = [...el.querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
+    const inputs = [...lightOf(el).querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
     expect(inputs.length).toBe(3)
     // radio 原生分组：同 name
     expect(inputs[0]!.type).toBe('radio')
@@ -594,7 +629,7 @@ describe('modal 命令式 API', () => {
     })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const inputs = [...el.querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
+    const inputs = [...lightOf(el).querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
     expect(inputs[0]!.checked).toBe(true)
     okButton(el).click()
     await expect(result).resolves.toEqual({ value: 'a', action: 'confirm' })
@@ -613,7 +648,7 @@ describe('modal 命令式 API', () => {
     })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const inputs = [...el.querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
+    const inputs = [...lightOf(el).querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
     expect(inputs.every((i) => i.type === 'checkbox')).toBe(true)
     expect(inputs.filter((i) => i.checked).length).toBe(2)
     // 取消：返回当前选中集合 + action cancel
@@ -633,16 +668,35 @@ describe('modal 命令式 API', () => {
     })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const inputs = [...el.querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
+    const inputs = [...lightOf(el).querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
     expect(inputs.length).toBe(2)
     // toggle 行含轨道元素（视觉开关）
-    const rows = [...el.querySelectorAll('.oas-modal-opt-toggle')]
+    const rows = [...lightOf(el).querySelectorAll('.oas-modal-opt-toggle')]
     expect(rows.length).toBe(2)
     expect(rows[0]!.querySelectorAll('.oas-modal-opt-track').length).toBe(1)
     // 开启第二项 → 确定结果数组
     inputs[1]!.click()
     okButton(el).click()
     await expect(result).resolves.toEqual({ value: ['mail', 'sms'], action: 'confirm' })
+    endAnim(el)
+  })
+
+  it('P34 options update() 默认 portal 下 content 更新生效', async () => {
+    const p = modal.options({
+      title: '选择',
+      content: '旧说明',
+      items: [{ label: 'A', value: 'a' }],
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    const el = document.body.querySelector('oas-modal')!
+    const host = rootOf(el).host as HTMLElement
+    expect(host).not.toBe(el)
+    expect(host.textContent).toContain('旧说明')
+    p.update({ content: '新说明' })
+    expect(host.textContent).toContain('新说明')
+    expect(host.textContent).not.toContain('旧说明')
+    p.close()
     endAnim(el)
   })
 
@@ -658,7 +712,7 @@ describe('modal 命令式 API', () => {
     })
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal')!
-    const inputs = [...el.querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
+    const inputs = [...lightOf(el).querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
     expect(inputs[1]!.disabled).toBe(true)
     inputs[1]!.click()
     expect(inputs[1]!.checked).toBe(false)
@@ -679,7 +733,7 @@ describe('modal 命令式 API', () => {
     await Promise.resolve()
     const els = document.body.querySelectorAll('oas-modal')
     expect(els.length).toBe(2)
-    const rows = els[0]!.querySelectorAll('.oas-modal-opt')
+    const rows = lightOf(els[0]!).querySelectorAll('.oas-modal-opt')
     expect(rows.length).toBe(0)
   })
 

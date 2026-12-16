@@ -12,12 +12,43 @@
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 /** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
   const p = page as ConsolePage
   p.__oasConsole = []
   page.on('console', (msg) => {
@@ -229,7 +260,7 @@ test('modal 内 append-to tooltip：另一 modal 开/关触发重算，前者不
   await page.waitForSelector('.oas-portal-tooltip')
   const read = () =>
     page.evaluate(() => {
-      const m1Mask = document.getElementById('m1')!.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+      const m1Mask = window.__ovlRoot(document.getElementById('m1'))!.querySelector<HTMLElement>('[part="mask"]')!
       const host = document.querySelector<HTMLElement>('.oas-portal-tooltip')!
       const tip = host.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
       const r = tip.getBoundingClientRect()
@@ -258,7 +289,7 @@ test('modal 内 append-to tooltip：另一 modal 开/关触发重算，前者不
   // 等 m2 栈顶抬升完成（mask z 数值化）而非固定睡眠
   await page.waitForFunction(
     () => {
-      const mask = document.getElementById('m2')?.shadowRoot?.querySelector('[part="mask"]')
+      const mask = window.__ovlRoot(document.getElementById('m2'))?.querySelector('[part="mask"]')
       return mask != null && Number.isFinite(Number.parseFloat(getComputedStyle(mask).zIndex))
     },
     undefined,

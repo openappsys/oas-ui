@@ -52,10 +52,13 @@ export class PromptController implements ReactiveController, ModalPromptCapabili
     if (opts.title !== undefined) el.setAttribute('title', opts.title)
     if (opts.okText !== undefined) el.setAttribute('ok-text', opts.okText)
     if (opts.cancelText !== undefined) el.setAttribute('cancel-text', opts.cancelText)
+    // 正文段落节点引用：默认 portal 态下 light 内容被桥接进 portal 宿主，update() 不能靠
+    // 组件壳查询定位（el.querySelector('p') 在桥接后返回 null），直接持有节点引用读写。
+    let contentP: HTMLParagraphElement | null = null
     if (opts.content !== undefined) {
-      const p = document.createElement('p')
-      p.textContent = opts.content
-      el.appendChild(p)
+      contentP = document.createElement('p')
+      contentP.textContent = opts.content
+      el.appendChild(contentP)
     }
 
     // 输入控件 + 错误提示（light DOM；错误文案颜色/边框走 CSS 变量 token，含 dark 变体）
@@ -202,9 +205,14 @@ export class PromptController implements ReactiveController, ModalPromptCapabili
         if (partial.okText !== undefined) el.setAttribute('ok-text', partial.okText)
         if (partial.cancelText !== undefined) el.setAttribute('cancel-text', partial.cancelText)
         if (partial.content !== undefined) {
-          // content 更新：替换首个 p 的文本（prompt 正文段落始终是首个 p）
-          const firstP = el.querySelector('p')
-          if (firstP) firstP.textContent = partial.content
+          // content 更新：直接写持有的正文段落节点（不受 portal 桥接影响）
+          if (!contentP) {
+            contentP = document.createElement('p')
+            // 延时补建正文段落：插在输入控件容器之前（保持「正文在上、输入在下」的初始结构）；
+            // 容器可能已随桥接位于 portal 宿主 light DOM，按容器的实际父级插入
+            ;(wrap.parentNode ?? el).insertBefore(contentP, wrap)
+          }
+          contentP.textContent = partial.content
         }
         if (partial.inputValue !== undefined) input.value = partial.inputValue
         if (partial.placeholder !== undefined) input.placeholder = partial.placeholder

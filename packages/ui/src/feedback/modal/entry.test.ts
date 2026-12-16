@@ -9,9 +9,17 @@ import { OASModal } from './oas-modal.js'
 // 纯核（/core 子路径不含能力）的边界由 ./core-entry.test.ts 单独覆盖。
 // vitest 按文件隔离模块图，本文件独享一份「index 即含能力」的注册表起点。
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
 /** 触发指定对话框的关闭动画结束（happy-dom 无真实过渡；P3 销毁时序依赖 oas-closed） */
 function endAnim(el: Element): void {
-  const dialog = el.shadowRoot?.querySelector('.dialog')
+  const dialog = rootOf(el).querySelector('.dialog')
   if (dialog) dialog.dispatchEvent(new Event('transitionend'))
 }
 
@@ -44,7 +52,7 @@ describe('modal 主路径入口（index 内含 prompt 能力）', () => {
     await Promise.resolve()
     const el = document.body.querySelector('oas-modal') as OASModal
     expect(el.hasAttribute('visible')).toBe(true)
-    const input = el.querySelector<HTMLInputElement>('input')
+    const input = document.querySelector<HTMLInputElement>('.oas-portal-modal input, oas-modal input')
     expect(input!.tagName).toBe('INPUT')
     expect(input!.value).toBe('oas-ui')
     expect(input!.getAttribute('placeholder')).toBe('请输入')

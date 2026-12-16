@@ -1,6 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { confirm, destroyAll } from './index.js'
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
+/** 桥接 light 内容所在容器：portal 态为 portal 宿主，原位为组件自身 */
+function lightOf(el: Element): Element {
+  return rootOf(el).host as HTMLElement
+}
+
 describe('confirm 命令式 API', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -18,8 +31,8 @@ describe('confirm 命令式 API', () => {
     expect(modal.tagName).toBe('OAS-MODAL')
     // title 吸收：宿主原生 title 被吸收移除，标题渲染进可见标题区（无残留原生悬浮提示）
     expect(modal.getAttribute('title')).toBeNull()
-    expect(modal.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('确认删除')
-    expect(modal.textContent).toContain('删除后不可恢复')
+    expect(rootOf(modal).querySelector('[part="title"]')!.textContent).toBe('确认删除')
+    expect(lightOf(modal).textContent).toContain('删除后不可恢复')
   })
 
   it('点击确定 resolve', async () => {

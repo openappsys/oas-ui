@@ -86,7 +86,7 @@ test('onoas-* 属性绑定 CustomEvent（modal 事件反馈 demo）', async ({ p
   const dialog = page.locator('oas-modal[id="modal-event"]')
   await expect(dialog).toHaveAttribute('visible', '')
   // 点确定 → onoas-ok → closeModal + message.success
-  await dialog.locator('button').filter({ hasText: '确定' }).click()
+  await page.locator('.oas-portal-modal button').filter({ hasText: '确定' }).click()
   await expect(dialog).not.toHaveAttribute('visible', '')
   // message 已弹出
   await expect(page.locator('[data-oas-message], oas-message, .oas-message').first()).toBeVisible()

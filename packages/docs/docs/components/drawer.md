@@ -176,19 +176,21 @@ description: 从屏幕边缘滑出的浮层面板，常用于筛选条件、详�
 
 ## 渲染与挂载策略
 
-`destroy-on-close` 关闭动画结束后清空内容（下次打开重新初始化）；`append-to` 把面板挂载到指定容器（突破 overflow 裁切）。
+`destroy-on-close` 关闭动画结束后清空内容（下次打开重新初始化）。`portal` 缺省 `on`：未设 `append-to` 时打开即把遮罩与面板挂入 `document.body`（组件处于浏览器全屏子树内时挂入该全屏容器）下的独立 portal 宿主，脱离 `transform` / `overflow: hidden` 等祖先包含块与裁切；关闭动画播完后宿主回收、插槽按原文档序还原。显式 `append-to` 优先于 `portal` 开关，可把面板挂载到指定容器；设 `portal="off"` 回退组件 shadow 原位（SSR 渲染段与内嵌他组件 shadow 内恒原位）。
 
-<DemoBlock title="destroy-on-close / append-to">
+portal 态下面板位于 `.oas-portal-drawer` 宿主的 shadow 内：样式定制首选 CSS 变量（随面板自动转发，明暗主题切换自动跟随）；文档级 `::part` 选择器改用 `.oas-portal-drawer::part(panel)` 等宿主类选择器（`portal="off"` 原位态仍可用 `oas-drawer::part(panel)`）。
+
+<DemoBlock title="destroy-on-close / 显式 append-to">
   <oas-space>
     <oas-button onclick="document.querySelector('#drawer-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
-    <oas-button onclick="document.querySelector('#drawer-portal').setAttribute('visible','')">append-to</oas-button>
+    <oas-button onclick="document.querySelector('#drawer-portal').setAttribute('visible','')">显式 append-to</oas-button>
   </oas-space>
   <oas-drawer id="drawer-destroy" title="重渲染" destroy-on-close>
     <p>关闭后内容被清空，下次打开前重新填充（见下方演示按钮）。</p>
     <oas-button onclick="fillDestroyContent()">填充内容</oas-button>
   </oas-drawer>
-  <oas-drawer id="drawer-portal" title="挂载到 body" append-to="body">
-    <p>面板已挂载到 body 级容器，即使宿主处于 overflow:hidden 容器内也不被裁切。</p>
+  <oas-drawer id="drawer-portal" title="显式挂载到 body" append-to="body">
+    <p>未设 append-to 时缺省即挂载 body 级 portal；显式 append-to 可指定任意目标容器。</p>
   </oas-drawer>
 </DemoBlock>
 
@@ -420,7 +422,7 @@ onMounted(async () => {
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
-| `append-to` | portal 挂载点：把遮罩与面板移入目标容器（`body` 或 CSS 选择器）内的独立 shadow（样式作用域保真），脱离宿主 overflow 裁剪；属性移除/无匹配时移回宿主 shadow | — | — |
+| `append-to` | 显式 portal 挂载点：把遮罩与面板移入目标容器（`body` 或 CSS 选择器）内的独立 shadow（样式作用域保真），优先于 `portal` 开关；选择器未命中时移回组件 shadow 原位 | — | — |
 | `cancel-text` | 取消按钮文案；缺省走 locale `drawer.cancel` | — | — |
 | `destroy-on-close` | 关闭动画完成后清空宿主子内容（下次打开重新渲染） | `boolean` | — |
 | `height` | 纵向抽屉（placement=top/bottom）显式高度，优先于 width/size；左右抽屉忽略 | — | — |
@@ -439,6 +441,7 @@ onMounted(async () => {
 | `ok-loading` | 确定按钮 loading 态：转 spinner + 禁用（aria-busy），阻止重复触发 | `boolean` | — |
 | `ok-text` | 确定按钮文案；缺省走 locale `drawer.ok` | — | — |
 | `placement` | 滑出方向 | `string` | `right` |
+| `portal` | portal 开关：默认 `on`——未设 `append-to` 时打开即把遮罩与面板挂入 `document.body`（或组件所在全屏容器）下的独立 portal 宿主（注入同份样式、桥接全部插槽并转发主题变量与排版上下文），关闭动画播完后拆回组件 shadow；`off` 回退组件 shadow 原位。显式 `append-to` 优先于本开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位 | `string` | `on` |
 | `resizable` | 显示边缘拖拽条：指针拖拽调整主轴尺寸（随 placement 取宽/高），方向键微调 ±8px，Home/End 跳 min/max | `boolean` | — |
 | `resize-max` | 拖拽调整上限（px，默认 1000） | `string` | `1000` |
 | `resize-min` | 拖拽调整下限（px，默认 160） | `string` | `160` |

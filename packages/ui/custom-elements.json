@@ -15489,6 +15489,13 @@
               "name": "append-to"
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "position"
             },
             {
@@ -15870,6 +15877,13 @@
             },
             {
               "name": "append-to"
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "z-index"

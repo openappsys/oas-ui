@@ -13,6 +13,15 @@ import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 import { fileURLToPath } from 'node:url'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 /** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 const builtCoreConfigContext = fileURLToPath(new URL('../../core/dist/config-context.js', import.meta.url))
@@ -27,6 +36,28 @@ const SHARED_INERT_MODULES = new Set([
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
   const p = page as ConsolePage
   p.__oasConsole = []
   page.on('console', (msg) => {
@@ -1188,7 +1219,7 @@ test('fullscreen 内原位 modal：fs 元素（owner）不被 inert、fs 外背�
     `
     <section id="bg-z"><p>全屏外背景</p></section>
     <button id="fs-btn" type="button">进入全屏</button>
-    <oas-modal id="zm" title="全屏内弹窗"><button id="zm-btn" type="button">全屏弹窗按钮</button></oas-modal>
+    <oas-modal id="zm" portal="off" title="全屏内弹窗"><button id="zm-btn" type="button">全屏弹窗按钮</button></oas-modal>
   `,
   )
   // 真实手势内 requestFullscreen（无手势的 API 调用会被浏览器拒绝）
@@ -1302,9 +1333,9 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
   // 等打开过渡结束（data-open + 静息态 transform 归 none）
   await page.waitForFunction(
     () => {
-      const m = document.getElementById('modal-basic') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      const m = document.getElementById('modal-basic')
       if (!m?.hasAttribute('visible')) return false
-      const dialog = m.shadowRoot?.querySelector('.dialog') as HTMLElement | null
+      const dialog = window.__ovlRoot(m)?.querySelector('.dialog') as HTMLElement | null
       return !!dialog?.hasAttribute('data-open') && getComputedStyle(dialog).transform === 'none'
     },
     undefined,
@@ -1315,9 +1346,10 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
     page.evaluate(() => {
       let ae: Element | null = document.activeElement
       while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
-      const modal = document.getElementById('modal-basic') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
-      const cancel = modal?.shadowRoot?.querySelector('[part="cancel"]') ?? null
-      const ok = modal?.shadowRoot?.querySelector('[part="ok"]') ?? null
+      const modal = document.getElementById('modal-basic')
+      const root = window.__ovlRoot(modal)
+      const cancel = root?.querySelector('[part="cancel"]') ?? null
+      const ok = root?.querySelector('[part="ok"]') ?? null
       const card = document.querySelector('.demo-block') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
       return {
         documentActive: document.activeElement?.tagName ?? null,
@@ -1385,9 +1417,7 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
       { x, y },
     )
   await page.evaluate(() => {
-    const mask = (
-      document.getElementById('modal-basic') as HTMLElement & { shadowRoot: ShadowRoot }
-    ).shadowRoot.querySelector('.mask') as HTMLElement
+    const mask = window.__ovlRoot(document.getElementById('modal-basic'))!.querySelector('.mask') as HTMLElement
     mask.style.pointerEvents = 'none'
     document.getElementById('modal-basic')!.setAttribute('inert-background', 'off')
   })
@@ -1431,9 +1461,7 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
   expect(afterBgClick.ctrlVisible, '背景按钮被 inert 拦截：#modal-ctrl 不得打开').toBe(false)
   expect(afterBgClick.basicVisible, '#modal-basic 仍打开（点击未穿透/误关）').toBe(true)
   await page.evaluate(() => {
-    const mask = (
-      document.getElementById('modal-basic') as HTMLElement & { shadowRoot: ShadowRoot }
-    ).shadowRoot.querySelector('.mask') as HTMLElement
+    const mask = window.__ovlRoot(document.getElementById('modal-basic'))!.querySelector('.mask') as HTMLElement
     mask.style.pointerEvents = ''
   })
 
@@ -1512,9 +1540,9 @@ test('文档站 modal 页反证：mask 放行且 inert-background="off" 时同�
   await page.mouse.click(triggerPt.x, triggerPt.y)
   await page.waitForFunction(
     () => {
-      const m = document.getElementById('modal-basic') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      const m = document.getElementById('modal-basic')
       if (!m?.hasAttribute('visible')) return false
-      const dialog = m.shadowRoot?.querySelector('.dialog') as HTMLElement | null
+      const dialog = window.__ovlRoot(m)?.querySelector('.dialog') as HTMLElement | null
       return !!dialog?.hasAttribute('data-open') && getComputedStyle(dialog).transform === 'none'
     },
     undefined,
@@ -1537,9 +1565,7 @@ test('文档站 modal 页反证：mask 放行且 inert-background="off" 时同�
   })
   // 放行遮罩命中 + 关闭 inert：同一坐标真实点击必须打开 #modal-ctrl（证明命中路径可达背景按钮）
   await page.evaluate(() => {
-    const mask = (
-      document.getElementById('modal-basic') as HTMLElement & { shadowRoot: ShadowRoot }
-    ).shadowRoot.querySelector('.mask') as HTMLElement
+    const mask = window.__ovlRoot(document.getElementById('modal-basic'))!.querySelector('.mask') as HTMLElement
     mask.style.pointerEvents = 'none'
     document.getElementById('modal-basic')!.setAttribute('inert-background', 'off')
   })

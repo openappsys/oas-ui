@@ -93,7 +93,7 @@ test.describe('反馈/布局组件交互验真（最新构建）', () => {
     // ✕
     await openBtn.click()
     await expect(modal).toHaveAttribute('visible', '')
-    await modal.locator('[part="close"]').click()
+    await page.locator('.oas-portal-modal [part="close"]').click()
     await expect(modal).not.toHaveAttribute('visible', '')
 
     // Esc
@@ -105,7 +105,7 @@ test.describe('反馈/布局组件交互验真（最新构建）', () => {
     // 遮罩
     await openBtn.click()
     await expect(modal).toHaveAttribute('visible', '')
-    await modal.locator('.mask').click({ position: { x: 5, y: 5 } })
+    await page.locator('.oas-portal-modal .mask').click({ position: { x: 5, y: 5 } })
     await expect(modal).not.toHaveAttribute('visible', '')
   })
 
@@ -117,7 +117,7 @@ test.describe('反馈/布局组件交互验真（最新构建）', () => {
     // ✕
     await openBtn.click()
     await expect(drawer).toHaveAttribute('visible', '')
-    await drawer.locator('[part="close"]').click()
+    await page.locator('.oas-portal-drawer [part="close"]').click()
     await expect(drawer).not.toHaveAttribute('visible', '')
 
     // Esc
@@ -129,7 +129,7 @@ test.describe('反馈/布局组件交互验真（最新构建）', () => {
     // 遮罩
     await openBtn.click()
     await expect(drawer).toHaveAttribute('visible', '')
-    await drawer.locator('.mask').click({ position: { x: 5, y: 5 } })
+    await page.locator('.oas-portal-drawer .mask').click({ position: { x: 5, y: 5 } })
     await expect(drawer).not.toHaveAttribute('visible', '')
   })
 

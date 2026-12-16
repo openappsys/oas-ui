@@ -447,18 +447,20 @@ When `oas-before-close` is blocked with `preventDefault()` (unsaved-data protect
 
 ## Rendering strategy
 
-`destroy-on-close` clears the content nodes on close (refill before the next open); `append-to` mounts the dialog into a target container (escaping host overflow clipping).
+`destroy-on-close` clears the content nodes on close (refill before the next open). `portal` defaults to `on`: without `append-to`, opening mounts the mask and dialog into a dedicated portal host under `document.body` (or the active fullscreen container when the component is inside a browser fullscreen subtree), escaping ancestor containing blocks and clipping from `transform` / `overflow: hidden`; once the close transition finishes, the host is removed and slotted nodes are restored in their original document order. An explicit `append-to` takes precedence over `portal` and mounts the dialog into the specified container; `portal="off"` falls back to the component shadow (SSR and embedding inside another component's shadow always stay in-place).
 
-<DemoBlock title="destroy-on-close / append-to">
+In portal mode the panel lives in the `.oas-portal-modal` host's shadow: prefer CSS variables for customization (forwarded automatically and following light/dark theme switches); for document-level `::part` selectors use host-class selectors such as `.oas-portal-modal::part(dialog)` (`oas-modal::part(dialog)` still works in `portal="off"` in-place mode).
+
+<DemoBlock title="destroy-on-close / explicit append-to">
   <oas-space>
     <oas-button onclick="fillModalDestroy(); document.querySelector('#modal-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
-    <oas-button onclick="document.querySelector('#modal-portal').setAttribute('visible','')">append-to</oas-button>
+    <oas-button onclick="document.querySelector('#modal-portal').setAttribute('visible','')">Explicit append-to</oas-button>
   </oas-space>
   <oas-modal id="modal-destroy" title="Re-render" destroy-on-close>
     <p>Content is cleared on close; the button refills it before the next open.</p>
   </oas-modal>
-  <oas-modal id="modal-portal" title="Mounted to body" append-to="body">
-    <p>The dialog is mounted into a body-level portal, so a host with overflow:hidden cannot clip it.</p>
+  <oas-modal id="modal-portal" title="Explicitly mounted to body" append-to="body">
+    <p>Without append-to, opening already mounts into a body-level portal by default; an explicit append-to targets any container.</p>
   </oas-modal>
 </DemoBlock>
 
@@ -733,7 +735,7 @@ onMounted(async () => {
 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
-| `append-to` | Portal mount point: moves the mask and dialog into an isolated shadow inside the target container (`body` or CSS selector, styles stay scoped), escaping host overflow clipping; moved back to the host shadow when the attribute is removed or unmatched | — | — |
+| `append-to` | Explicit portal mount point: moves the mask and dialog into an isolated shadow inside the target container (`body` or CSS selector, styles stay scoped), taking precedence over `portal`; moved back to the component shadow when the selector matches nothing | — | — |
 | `cancel-text` | Cancel button label; defaults to locale `modal.cancel` | — | — |
 | `centered` | Vertically center the dialog | `boolean` | — |
 | `confirm-on-enter` | When explicitly enabled, Enter triggers OK (topmost modal only; effective only when the dialog has no text input controls and focus is not on a button/link or other native interactive control, preventing double triggers; off by default) | `boolean` | — |
@@ -755,6 +757,7 @@ onMounted(async () => {
 | `no-mask-close` | Disable closing on mask click | `boolean` | — |
 | `no-scroll-lock` | Do not lock body scroll while open (the default lock compensates for scrollbar width to prevent layout shift) | `boolean` | — |
 | `ok-text` | OK button label; defaults to locale `modal.ok` | — | — |
+| `portal` | Portal switch: defaults to `on` — without `append-to`, opening mounts the mask and dialog into a dedicated portal host under `document.body` (or the active fullscreen container) with scoped styles, full slot bridging, and theme/layout context forwarding, then restores them to the component shadow after the close transition; `off` keeps them in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow (`getRootNode() !== document`) always stay in-place | `string` | `on` |
 | `position` | Vertical positioning: `top` pins the dialog to the viewport top edge; default sits 100px from the top; when set together with `centered`, the `top` rule wins (later in the cascade) | — | — |
 | `role` | Dialog ARIA role (default `dialog`; set `alertdialog` for semantic confirmation scenarios) | `string` | `dialog` |
 | `size` | Size preset: `sm` (400px) / `lg` (720px); an explicit `width` wins; invalid values fall back to the theme default 520px | `ModalSizePreset` | — |

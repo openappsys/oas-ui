@@ -3,6 +3,40 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
+
 test('drawer height + oas-cancel：纵向显式高度生效、取消语义与确认区分（PRD P1-16/17）', async ({ page }) => {
   await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#drawer-height')
@@ -10,12 +44,17 @@ test('drawer height + oas-cancel：纵向显式高度生效、取消语义与确
   await page.evaluate(() => document.querySelector('#drawer-height')?.setAttribute('visible', ''))
   await page.waitForFunction(
     () =>
-      document.querySelector('#drawer-height')?.shadowRoot?.querySelector('[part="panel"]')?.hasAttribute('data-open'),
+      window
+        .__ovlRoot(document.querySelector('#drawer-height'))
+        ?.querySelector('[part="panel"]')
+        ?.hasAttribute('data-open'),
     null,
     { timeout: 5000 },
   )
   const h = await page.evaluate(() => {
-    const panel = document.querySelector('#drawer-height')!.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const panel = window
+      .__ovlRoot(document.querySelector('#drawer-height'))!
+      .querySelector<HTMLElement>('[part="panel"]')!
     return { style: panel.style.height, rect: panel.getBoundingClientRect().height, vh: window.innerHeight }
   })
   expect(h.style).toBe('40vh')
@@ -44,7 +83,7 @@ test('drawer height + oas-cancel：纵向显式高度生效、取消语义与确
   await page.evaluate(() => {
     document.querySelector('#drawer-cancel')?.setAttribute('visible', '')
     const el = document.querySelector('#drawer-cancel')!
-    ;(el.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="cancel"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => !document.querySelector('#drawer-cancel')?.hasAttribute('visible'), null, {
     timeout: 5000,
@@ -52,7 +91,7 @@ test('drawer height + oas-cancel：纵向显式高度生效、取消语义与确
   await page.evaluate(() => {
     document.querySelector('#drawer-cancel')?.setAttribute('visible', '')
     const el = document.querySelector('#drawer-cancel')!
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="ok"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => !document.querySelector('#drawer-cancel')?.hasAttribute('visible'), null, {
     timeout: 5000,
@@ -61,7 +100,7 @@ test('drawer height + oas-cancel：纵向显式高度生效、取消语义与确
   await page.evaluate(() => {
     document.querySelector('#drawer-cancel')?.setAttribute('visible', '')
     const el = document.querySelector('#drawer-cancel')!
-    ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="close"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => !document.querySelector('#drawer-cancel')?.hasAttribute('visible'), null, {
     timeout: 5000,
@@ -82,14 +121,14 @@ test('drawer 四向 placement：top/bottom 抽屉贴视口边缘、size 纵向�
   await page.waitForFunction(
     () => {
       const el = document.querySelector('#drawer-top')
-      return el?.shadowRoot?.querySelector('[part="panel"]')?.getAttribute('data-open') === ''
+      return window.__ovlRoot(el)?.querySelector('[part="panel"]')?.getAttribute('data-open') === ''
     },
     null,
     { timeout: 5000 },
   )
   const top = await page.evaluate(() => {
     const el = document.querySelector('#drawer-top')!
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const panel = window.__ovlRoot(el)!.querySelector<HTMLElement>('[part="panel"]')!
     const r = panel.getBoundingClientRect()
     return {
       placement: panel.getAttribute('data-placement'),
@@ -107,7 +146,7 @@ test('drawer 四向 placement：top/bottom 抽屉贴视口边缘、size 纵向�
   })
   const bottom = await page.evaluate(() => {
     const el = document.querySelector('#drawer-bottom')!
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const panel = window.__ovlRoot(el)!.querySelector<HTMLElement>('[part="panel"]')!
     const r = panel.getBoundingClientRect()
     return { bottom: r.bottom, vh: window.innerHeight, height: panel.style.height }
   })
@@ -134,7 +173,7 @@ test('drawer 生命周期事件：open/opened/close(source)/closed 依次派发'
   })
   await page.evaluate(() => {
     const el = document.querySelector('#drawer-life')!
-    ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="close"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => (window as any).__drawerEvents.includes('closed:'), null, {
     timeout: 5000,
@@ -161,7 +200,7 @@ test('drawer 关闭拦截：before-close preventDefault 保持打开并弹提示
   // 点取消 → 被拦截：保持打开 + warning 消息
   await page.evaluate(() => {
     const el = document.querySelector('#drawer-guard')!
-    ;(el.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="cancel"]') as HTMLElement).click()
   })
   expect(await page.evaluate(() => document.querySelector('#drawer-guard')?.hasAttribute('visible'))).toBe(true)
   await page.waitForFunction(() => document.querySelectorAll('oas-message').length > 0, null, {
@@ -170,7 +209,7 @@ test('drawer 关闭拦截：before-close preventDefault 保持打开并弹提示
   // 点确定 → 放行关闭
   await page.evaluate(() => {
     const el = document.querySelector('#drawer-guard')!
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="ok"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => !document.querySelector('#drawer-guard')?.hasAttribute('visible'), null, {
     timeout: 5000,
@@ -194,7 +233,7 @@ test('drawer 嵌套层级：后开者盖先开者，Esc 逐层关闭', async ({ 
   })
   const zs = await page.evaluate(() => {
     const z = (el: Element | null): string | null =>
-      el?.shadowRoot?.querySelector<HTMLElement>('[part="panel"]')?.style.zIndex ?? null
+      window.__ovlRoot(el)?.querySelector<HTMLElement>('[part="panel"]')?.style.zIndex ?? null
     return {
       outer: z(document.querySelector('#drawer-outer')),
       inner: z(document.querySelector('#drawer-inner')),
@@ -227,7 +266,7 @@ test('drawer resizable：拖拽调宽生效并弹出 oas-resize 提示', async (
     document.querySelector('#drawer-resize')?.setAttribute('visible', '')
   })
   await page.waitForFunction(() => {
-    const rail = document.querySelector('#drawer-resize')?.shadowRoot?.querySelector<HTMLElement>('[part="rail"]')
+    const rail = window.__ovlRoot(document.querySelector('#drawer-resize'))?.querySelector<HTMLElement>('[part="rail"]')
     return rail != null && !rail.hasAttribute('hidden')
   })
   // 等打开动画结束的真实信号：rail 中心 x 连续两次一致（滑入动画期间 rail 位移中，
@@ -236,7 +275,9 @@ test('drawer resizable：拖拽调宽生效并弹出 oas-resize 提示', async (
   await expect
     .poll(async () => {
       const x = await page.evaluate(() => {
-        const rail = document.querySelector('#drawer-resize')!.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+        const rail = window
+          .__ovlRoot(document.querySelector('#drawer-resize'))!
+          .querySelector<HTMLElement>('[part="rail"]')!
         const r = rail.getBoundingClientRect()
         return r.x + r.width / 2
       })
@@ -246,7 +287,9 @@ test('drawer resizable：拖拽调宽生效并弹出 oas-resize 提示', async (
     })
     .toBe(true)
   const railBox = await page.evaluate(() => {
-    const rail = document.querySelector('#drawer-resize')!.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+    const rail = window
+      .__ovlRoot(document.querySelector('#drawer-resize'))!
+      .querySelector<HTMLElement>('[part="rail"]')!
     const r = rail.getBoundingClientRect()
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
   })
@@ -279,7 +322,7 @@ test('drawer 命令式 API：drawer() 打开、handle.close 播放动画后销�
   // 命令式抽屉以正文文案标识（title 属性会被组件吸收移除；demo 页还常驻多只静态
   // oas-drawer，不能按总数断言）——找到含该正文的实例
   const hasImperative = (include: boolean) => `[...document.querySelectorAll('oas-drawer')].some((d) =>
-    (d.textContent ?? '').includes('返回 { close() } 句柄')) === ${include}`
+    (window.__ovlLight(d)?.textContent ?? '').includes('返回 { close() } 句柄')) === ${include}`
   await page.waitForFunction(hasImperative(true), null, { timeout: 5000 })
   // 命令式抽屉自动 5s 后 handle.close（close 事件携带 api 来源、动画后销毁宿主）
   await page.waitForFunction(hasImperative(false), null, { timeout: 10000 })
@@ -293,7 +336,7 @@ test('drawer 初始焦点：initial-focus 打开即聚焦指定输入框', async
   })
   await page.waitForFunction(() => {
     const el = document.querySelector('#drawer-focus')
-    return el?.shadowRoot?.querySelector('[part="panel"]')?.getAttribute('data-open') === ''
+    return window.__ovlRoot(el)?.querySelector('[part="panel"]')?.getAttribute('data-open') === ''
   })
   const active = await page.evaluate(() => {
     const ae = document.activeElement
@@ -313,7 +356,7 @@ test('drawer destroy-on-close：关闭动画结束后内容清空', async ({ pag
   })
   await page.evaluate(() => {
     const el = document.querySelector('#drawer-destroy')!
-    ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(window.__ovlRoot(el)!.querySelector('[part="close"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => document.querySelector('#drawer-destroy')?.children.length === 0, null, {
     timeout: 5000,
@@ -341,7 +384,7 @@ test('drawer 面板打开后可视位置在视口内（CSS 顺序回归：placem
         .poll(() =>
           page.evaluate(() => {
             const panel = [...document.querySelectorAll('oas-drawer')]
-              .map((d) => d.shadowRoot!.querySelector<HTMLElement>('[part="panel"]'))
+              .map((d) => window.__ovlRoot(d)!.querySelector<HTMLElement>('[part="panel"]'))
               .find((p) => p?.hasAttribute('data-open'))
             if (!panel) return false
             const b = panel.getBoundingClientRect()
@@ -357,7 +400,7 @@ test('drawer 面板打开后可视位置在视口内（CSS 顺序回归：placem
     await act()
     const r = await page.evaluate(() => {
       const panel = [...document.querySelectorAll('oas-drawer')]
-        .map((d) => d.shadowRoot!.querySelector<HTMLElement>('[part="panel"]'))
+        .map((d) => window.__ovlRoot(d)!.querySelector<HTMLElement>('[part="panel"]'))
         .find((p) => p?.hasAttribute('data-open'))
       if (!panel) return null
       const b = panel.getBoundingClientRect()
@@ -380,7 +423,7 @@ test('drawer 面板打开后可视位置在视口内（CSS 顺序回归：placem
         page.evaluate(
           () =>
             ![...document.querySelectorAll('oas-drawer')].some((d) =>
-              d.shadowRoot!.querySelector('[part="panel"]')?.hasAttribute('data-open'),
+              window.__ovlRoot(d)!.querySelector('[part="panel"]')?.hasAttribute('data-open'),
             ),
         ),
       )
@@ -400,8 +443,10 @@ test('drawer 面板内点击不透传遮罩：document 根委托可达、面板�
   })
   await page.waitForFunction(
     () =>
-      document.querySelector('#drawer-ctrl')?.shadowRoot?.querySelector('[part="panel"]')?.getAttribute('data-open') ===
-      '',
+      window
+        .__ovlRoot(document.querySelector('#drawer-ctrl'))
+        ?.querySelector('[part="panel"]')
+        ?.getAttribute('data-open') === '',
     null,
     { timeout: 5000 },
   )
@@ -414,7 +459,7 @@ test('drawer 面板内点击不透传遮罩：document 根委托可达、面板�
   try {
     // 点面板 body 空白：document 委托收到且不误关
     await page.evaluate(() => {
-      const p = document.querySelector('#drawer-ctrl')!.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!
+      const p = window.__ovlRoot(document.querySelector('#drawer-ctrl'))!.querySelector<HTMLElement>('[part="body"]')!
       p.click()
     })
     await page.waitForFunction(() => (window as any).__docClicks >= 1, null, { timeout: 5000 })
@@ -422,7 +467,7 @@ test('drawer 面板内点击不透传遮罩：document 根委托可达、面板�
     expect(stillOpen, '点面板空白不得触发遮罩关闭').toBe(true)
     // 点 ✕：委托同样收到，关闭路径照常
     await page.evaluate(() => {
-      const p = document.querySelector('#drawer-ctrl')!.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+      const p = window.__ovlRoot(document.querySelector('#drawer-ctrl'))!.querySelector<HTMLElement>('[part="close"]')!
       p.click()
     })
     await page.waitForFunction(() => (window as any).__docClicks >= 2, null, { timeout: 5000 })
@@ -438,7 +483,7 @@ test('drawer 面板内点击不透传遮罩：document 根委托可达、面板�
     })
     await page.evaluate(() => {
       const el = document.querySelector('#drawer-ctrl')!
-      ;(el.shadowRoot!.querySelector('.mask') as HTMLElement).click()
+      ;(window.__ovlRoot(el)!.querySelector('.mask') as HTMLElement).click()
     })
     await page.waitForFunction(() => !document.querySelector('#drawer-ctrl')?.hasAttribute('visible'), null, {
       timeout: 5000,
@@ -465,7 +510,7 @@ test('drawer title 动态更新：打开态 setAttribute title → 标题区文�
   await page.waitForFunction(
     () => {
       const el = document.querySelector('#drawer-ctrl')
-      const text = el?.shadowRoot?.querySelector('[part="title"]')?.textContent ?? ''
+      const text = window.__ovlRoot(el)?.querySelector('[part="title"]')?.textContent ?? ''
       return text.includes('动态更新标题')
     },
     null,
@@ -474,7 +519,7 @@ test('drawer title 动态更新：打开态 setAttribute title → 标题区文�
   const r = await page.evaluate(() => {
     const el = document.querySelector('#drawer-ctrl')!
     return {
-      text: el.shadowRoot!.querySelector('[part="title"]')!.textContent,
+      text: window.__ovlRoot(el)!.querySelector('[part="title"]')!.textContent,
       residue: el.hasAttribute('title'),
       visible: el.hasAttribute('visible'),
     }
@@ -497,15 +542,15 @@ test('drawer no-mask：遮罩不渲染、点击外部关闭（source=mask 取消
   })
   await page.waitForFunction(
     () =>
-      document
-        .querySelector('#drawer-nomask-mode')
-        ?.shadowRoot?.querySelector('[part="panel"]')
+      window
+        .__ovlRoot(document.querySelector('#drawer-nomask-mode'))
+        ?.querySelector('[part="panel"]')
         ?.hasAttribute('data-open'),
     null,
     { timeout: 5000 },
   )
   const maskState = await page.evaluate(() => {
-    const mask = document.querySelector('#drawer-nomask-mode')!.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const mask = window.__ovlRoot(document.querySelector('#drawer-nomask-mode'))!.querySelector<HTMLElement>('.mask')!
     return { hidden: mask.hasAttribute('hidden'), display: getComputedStyle(mask).display }
   })
   expect(maskState.hidden, 'no-mask 下遮罩应带 hidden').toBe(true)
@@ -513,9 +558,10 @@ test('drawer no-mask：遮罩不渲染、点击外部关闭（source=mask 取消
   // 面板内 pointerdown 不关闭（同步派发：若缺陷复发的误关同步生效，立即读取）
   await page.evaluate(() => {
     const el = document.querySelector('#drawer-nomask-mode')!
-    el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
-    )
+    window
+      .__ovlRoot(el)!
+      .querySelector<HTMLElement>('[part="body"]')!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
   })
   expect(
     await page.evaluate(() => document.querySelector('#drawer-nomask-mode')!.hasAttribute('visible')),
@@ -572,6 +618,7 @@ test('drawer 焦点归还叠加守卫：上层模态在场时关闭下层抽屉�
   await page.waitForTimeout(1200)
   const inModalBefore = await page.evaluate(
     () =>
+      document.activeElement?.id === 'drm-ok' ||
       (document.activeElement instanceof Element && !!document.activeElement.closest('#drawer-review-modal')) ||
       document.activeElement?.tagName === 'OAS-MODAL',
   )
@@ -589,6 +636,7 @@ test('drawer 焦点归还叠加守卫：上层模态在场时关闭下层抽屉�
   const focusAfter = await page.evaluate(() => ({
     tag: document.activeElement?.tagName ?? '',
     inModal:
+      document.activeElement?.id === 'drm-ok' ||
       (document.activeElement instanceof Element && !!document.activeElement.closest('#drawer-review-modal')) ||
       document.activeElement?.tagName === 'OAS-MODAL',
   }))

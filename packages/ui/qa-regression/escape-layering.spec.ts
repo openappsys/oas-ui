@@ -15,6 +15,15 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 const MODAL_ID = 'e2e-esc-layer-modal'
 const DRAWER_ID = 'e2e-esc-layer-drawer'
 
@@ -24,9 +33,9 @@ type Page = import('@playwright/test').Page
 const modalOpen = (): string => `!!document.querySelector('oas-modal#${MODAL_ID}[visible]')`
 const drawerOpen = (): string => `!!document.querySelector('oas-drawer#${DRAWER_ID}[visible]')`
 
-/** 内层组件 open 属性状态（color-picker/popover，表达式串） */
+/** 内层组件 open 属性状态（color-picker/popover，表达式串；portal 桥接后按 owner 双位置查询） */
 function innerOpenAttr(scope: string, tag: string): string {
-  return `(() => { const el = document.querySelector('${scope} ${tag}'); return el != null && el.hasAttribute('open') })()`
+  return `(() => { const el = window.__ovlInner('${scope}', '${tag}'); return el != null && el.hasAttribute('open') })()`
 }
 
 const SELECT_SCOPE = `oas-modal#${MODAL_ID}`
@@ -50,6 +59,7 @@ async function mountModalWith(page: Page, tag: string, attrs: Record<string, str
       modal.setAttribute('title', 'esc-layering')
       modal.setAttribute('visible', '')
       const inner = document.createElement(tag)
+      inner.id = 'e2e-esc-inner'
       for (const [k, v] of Object.entries(attrs)) inner.setAttribute(k, v)
       if (html != null) inner.innerHTML = html
       else if (tag === 'oas-popover') inner.innerHTML = '<button>触发</button>'
@@ -58,13 +68,13 @@ async function mountModalWith(page: Page, tag: string, attrs: Record<string, str
     },
     { id: MODAL_ID, tag, attrs, html },
   )
-  await page.waitForFunction(({ id, tag }) => !!document.querySelector(`oas-modal#${id}[visible] ${tag}`), {
+  await page.waitForFunction(({ id, tag }) => !!window.__ovlInner(`oas-modal#${id}[visible]`, tag), {
     id: MODAL_ID,
     tag,
   })
   await page.waitForFunction(
     ({ id, tag }) => {
-      const el = document.querySelector(`oas-modal#${id} ${tag}`)
+      const el = window.__ovlInner(`oas-modal#${id}`, tag)
       return el != null && (el as HTMLElement).shadowRoot != null
     },
     { id: MODAL_ID, tag },
@@ -80,6 +90,7 @@ async function mountDrawerWith(page: Page, tag: string, attrs: Record<string, st
       drawer.id = id
       drawer.setAttribute('visible', '')
       const inner = document.createElement(tag)
+      inner.id = 'e2e-esc-inner'
       for (const [k, v] of Object.entries(attrs)) inner.setAttribute(k, v)
       drawer.appendChild(inner)
       document.body.appendChild(drawer)
@@ -88,7 +99,7 @@ async function mountDrawerWith(page: Page, tag: string, attrs: Record<string, st
   )
   await page.waitForFunction(
     ({ id, tag }) => {
-      const el = document.querySelector(`oas-drawer#${id} ${tag}`)
+      const el = window.__ovlInner(`oas-drawer#${id}`, tag)
       return el != null && (el as HTMLElement).shadowRoot != null
     },
     { id: DRAWER_ID, tag },
@@ -105,7 +116,7 @@ async function clickInnerTrigger(
 ): Promise<void> {
   await page.evaluate(
     ({ scope, tag, innerSel, focus }) => {
-      const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+      const el = window.__ovlInner(scope, tag) as HTMLElement
       const t = el.shadowRoot!.querySelector<HTMLElement>(innerSel)!
       t.click()
       if (focus) t.focus()
@@ -118,7 +129,7 @@ async function clickInnerTrigger(
 async function waitExpanded(page: Page, scope: string, tag: string, want: string): Promise<void> {
   await page.waitForFunction(
     ({ scope, tag, want }) => {
-      const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+      const el = window.__ovlInner(scope, tag) as HTMLElement
       const t = el.shadowRoot!.querySelector('[aria-expanded]')
       return t != null && t.getAttribute('aria-expanded') === want
     },
@@ -130,7 +141,7 @@ async function waitExpanded(page: Page, scope: string, tag: string, want: string
 async function innerExpanded(page: Page, scope: string, tag: string): Promise<string | null> {
   return page.evaluate(
     ({ scope, tag }) => {
-      const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+      const el = window.__ovlInner(scope, tag) as HTMLElement
       const t = el.shadowRoot!.querySelector('[aria-expanded]')
       return t?.getAttribute('aria-expanded') ?? null
     },
@@ -144,13 +155,49 @@ async function openSearchableSelect(page: Page, scope: string, tag = 'oas-select
   await waitExpanded(page, scope, tag, 'true')
   await page.waitForFunction(
     ({ scope, tag }) => {
-      const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+      const el = window.__ovlInner(scope, tag) as HTMLElement
       const input = el.shadowRoot!.querySelector<HTMLInputElement>('.search-input')
       return input != null && el.shadowRoot!.activeElement === input
     },
     { scope, tag },
   )
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlInner = (scope, tag) => {
+      const owner = document.querySelector(scope)
+      if (!owner) return null
+      const direct = owner.querySelector(tag)
+      if (direct) return direct
+      const comp = owner.tagName.toLowerCase().replace(/^oas-/, '')
+      const host = [...document.querySelectorAll('.oas-portal-' + comp)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )
+      return host ? host.querySelector(tag) : null
+    }
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
 
 test('modal 内 searchable select：Esc 逐层退出（先关面板再关 modal）', async ({ page }) => {
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
@@ -202,8 +249,12 @@ test('modal 内 color-picker：Esc 逐层退出（先关色板面板再关 modal
 test('modal 内 color-picker 焦点悬空 body（WebKit 点击不聚焦形态）：Esc 只关 color-picker', async ({ page }) => {
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-modal')
-  // 宿主直接写 open 展开（不点击 → 焦点保持在 body，模拟 WebKit 点击不移动焦点的形态）
-  await mountModalWith(page, 'oas-color-picker', { value: '#0b6cff', open: '' })
+  // modal 打开后宿主直接写 open 展开（不点击 → 焦点保持在 body，模拟 WebKit 点击不移动焦点的形态；
+  // 开态展开使 color-picker Esc 层压在已打开的 modal 之上，不依赖初始标记解析先后）
+  await mountModalWith(page, 'oas-color-picker', { value: '#0b6cff' })
+  await page.evaluate((scope) => {
+    window.__ovlInner(scope, 'oas-color-picker')!.setAttribute('open', '')
+  }, CP_SCOPE)
   await page.waitForFunction((expr) => eval(expr) === true, innerOpenAttr(CP_SCOPE, 'oas-color-picker'), {
     timeout: 5000,
   })
@@ -226,7 +277,7 @@ test('modal 内 popover：Esc 逐层退出（先关面板再关 modal）', async
   // 点击触发按钮（popover 的默认插槽 button；焦点是否移动不影响——popover Esc 走共享层栈）
   await page.evaluate(
     ({ scope, tag }) => {
-      const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+      const el = window.__ovlInner(scope, tag) as HTMLElement
       el.querySelector<HTMLElement>('button')!.click()
     },
     { scope: POPOVER_SCOPE, tag: 'oas-popover' },
@@ -252,7 +303,7 @@ test('modal 内 popover（append-to=body）：开→Esc 关→立即重开→Esc
   const openPopover = async (): Promise<void> => {
     await page.evaluate(
       ({ scope, tag }) => {
-        const el = document.querySelector(`${scope} ${tag}`) as HTMLElement
+        const el = window.__ovlInner(scope, tag) as HTMLElement
         el.querySelector<HTMLElement>('button')!.click()
       },
       { scope: POPOVER_SCOPE, tag: 'oas-popover' },
@@ -355,16 +406,16 @@ const CTX_SCOPE = `oas-modal#${MODAL_ID}`
 const MENU_SCOPE = `oas-modal#${MODAL_ID}`
 const CURTAIN_ID = 'e2e-esc-layer-curtain'
 
-const dropdownOpen = (): string => `!!document.querySelector('${DROPDOWN_SCOPE} oas-dropdown[open]')`
+const dropdownOpen = (): string => `!!window.__ovlInner('${DROPDOWN_SCOPE}', 'oas-dropdown[open]')`
 const curtainOpen = (): string => `!!document.querySelector('oas-curtain#${CURTAIN_ID}[open]')`
 
 /** context-menu 锚点是否已收起（portal="off"，anchor 停在本体 shadow 内；表达式串） */
 const ctxClosed = (): string =>
-  `(() => { const el = document.querySelector('${CTX_SCOPE} oas-context-menu'); const a = el?.shadowRoot?.querySelector('.menu-anchor'); return a == null ? null : a.hasAttribute('hidden') })()`
+  `(() => { const el = window.__ovlInner('${CTX_SCOPE}', 'oas-context-menu'); const a = el?.shadowRoot?.querySelector('.menu-anchor'); return a == null ? null : a.hasAttribute('hidden') })()`
 
 /** 内层 oas-menu 搜索框当前值（表达式串） */
 const menuSearchValue = (): string =>
-  `(() => { const el = document.querySelector('${MENU_SCOPE} oas-menu'); return el?.shadowRoot?.querySelector('.menu-search-input')?.value ?? null })()`
+  `(() => { const el = window.__ovlInner('${MENU_SCOPE}', 'oas-menu'); return el?.shadowRoot?.querySelector('.menu-search-input')?.value ?? null })()`
 
 test('modal 内 dropdown（真实焦点在内层菜单）：Esc 逐层退出', async ({ page }) => {
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
@@ -380,14 +431,14 @@ test('modal 内 dropdown（真实焦点在内层菜单）：Esc 逐层退出', a
     },
     '<button>操作</button>',
   )
-  await up(page, `${DROPDOWN_SCOPE} oas-dropdown`)
+  await up(page, '#e2e-esc-inner')
   await page.evaluate((scope) => {
-    ;(document.querySelector(`${scope} oas-dropdown`) as HTMLElement).querySelector<HTMLElement>('button')!.click()
+    ;(window.__ovlInner(scope, 'oas-dropdown') as HTMLElement).querySelector<HTMLElement>('button')!.click()
   }, DROPDOWN_SCOPE)
   await page.waitForFunction((expr) => eval(expr) === true, dropdownOpen(), { timeout: 5000 })
   // 真实焦点落进内层菜单（portal 开：anchor 随面板移至 body 级宿主，双位置解析）
   await page.evaluate((scope) => {
-    const dd = document.querySelector(`${scope} oas-dropdown`)!
+    const dd = window.__ovlInner(scope, 'oas-dropdown')!
     const root = dd.shadowRoot!.querySelector('oas-menu')
       ? dd.shadowRoot!
       : document.querySelector('.oas-portal-dropdown')!.shadowRoot!
@@ -414,10 +465,10 @@ test('modal 内 context-menu（真实焦点在内层菜单）：Esc 逐层退出
     { portal: 'off' },
     '<div tabindex="0" style="width: 80px; height: 32px">目标</div>',
   )
-  await up(page, `${CTX_SCOPE} oas-context-menu`)
+  await up(page, '#e2e-esc-inner')
   // 右键打开（打开即 focusMenu，真实焦点进内层菜单）
   await page.evaluate((scope) => {
-    const el = document.querySelector(`${scope} oas-context-menu`) as HTMLElement
+    const el = window.__ovlInner(scope, 'oas-context-menu') as HTMLElement
     el.querySelector<HTMLElement>('div')!.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 200 }),
     )
@@ -443,12 +494,10 @@ test('modal 内 searchable menu（真实焦点在搜索框）：Esc 先清词再
       { label: '首页', value: 'home' },
     ]),
   })
-  await up(page, `${MENU_SCOPE} oas-menu`)
+  await up(page, '#e2e-esc-inner')
   // 真实焦点 + 键入（非空搜索词）
   await page.evaluate((scope) => {
-    ;(
-      document.querySelector(`${scope} oas-menu`)!.shadowRoot!.querySelector('.menu-search-input') as HTMLElement
-    ).focus()
+    ;(window.__ovlInner(scope, 'oas-menu')!.shadowRoot!.querySelector('.menu-search-input') as HTMLElement).focus()
   }, MENU_SCOPE)
   await page.keyboard.type('设')
   await page.waitForFunction((expr) => eval(expr) !== '', menuSearchValue(), { timeout: 5000 })

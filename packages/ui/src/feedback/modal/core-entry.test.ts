@@ -12,9 +12,17 @@ import { OASModal } from './oas-modal.js'
 // 告警去重是模块级（同控件惯例：同值告警整页只一次），因此首个 prompt 调用
 // 必须发生在「dev 告警」用例内；后续再调 prompt 不会再触发 console.warn。
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
 /** 触发指定对话框的关闭动画结束（happy-dom 无真实过渡；P3 销毁时序依赖 oas-closed） */
 function endAnim(el: Element): void {
-  const dialog = el.shadowRoot?.querySelector('.dialog')
+  const dialog = rootOf(el).querySelector('.dialog')
   if (dialog) dialog.dispatchEvent(new Event('transitionend'))
 }
 
@@ -60,7 +68,7 @@ describe('modal 纯核入口（core：不含 prompt 能力）', () => {
     el.innerHTML = '<p>声明式内容</p>'
     document.body.appendChild(el)
     expect(el.getModalCapability('prompt')).toBeNull()
-    expect(el.shadowRoot!.querySelectorAll('[role="dialog"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[role="dialog"]').length).toBe(1)
     // 命令式 confirm 照常可用且无 prompt 告警噪音
     warnSpy.mockClear()
     modal.confirm({ title: '确认' })

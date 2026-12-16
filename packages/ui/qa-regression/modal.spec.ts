@@ -3,6 +3,40 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
+
 test('modal fullscreen：铺满视口、无圆角、width 被忽略、Esc/遮罩关闭照常', async ({ page }) => {
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-modal[fullscreen]')
@@ -10,13 +44,14 @@ test('modal fullscreen：铺满视口、无圆角、width 被忽略、Esc/遮罩
     document.querySelector('#modal-fullscreen')?.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#modal-fullscreen')?.shadowRoot?.querySelector('.dialog[data-fullscreen]') != null,
+    () =>
+      window.__ovlRoot(document.querySelector('#modal-fullscreen'))?.querySelector('.dialog[data-fullscreen]') != null,
     null,
     { timeout: 5000 },
   )
   const r = await page.evaluate(() => {
     const el = document.querySelector('#modal-fullscreen')!
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = window.__ovlRoot(el)!.querySelector<HTMLElement>('.dialog')!
     const d = dialog.getBoundingClientRect()
     return {
       left: d.left,
@@ -63,13 +98,13 @@ test('modal 命令式确认 loading：确定进入 loading、1.5s 后自动关�
   // 点击确定 → 对话框保持打开并进入 loading（OK 禁用 + aria-busy + spinner 可见）
   await page.evaluate(() => {
     const m = document.querySelector('oas-modal[visible]')!
-    ;(m.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(window.__ovlRoot(m)!.querySelector('[part="ok"]') as HTMLElement).click()
   })
   await page.waitForFunction(
     () => {
       const m = document.querySelector('oas-modal[visible]')
-      const ok = m?.shadowRoot?.querySelector<HTMLButtonElement>('[part="ok"]')
-      const spinner = m?.shadowRoot?.querySelector('[part="ok"] .spinner')
+      const ok = window.__ovlRoot(m)?.querySelector<HTMLButtonElement>('[part="ok"]')
+      const spinner = window.__ovlRoot(m)?.querySelector('[part="ok"] .spinner')
       return (
         ok != null &&
         ok.disabled &&
@@ -100,12 +135,12 @@ test('modal 视口高度保护：dialog 限高 + body 可滚动（小窗口内�
     .click()
   await page.waitForFunction(() => {
     const m = document.querySelector('oas-modal[visible]')
-    return m?.shadowRoot?.querySelector('[part="dialog"]') != null
+    return window.__ovlRoot(m)?.querySelector('[part="dialog"]') != null
   })
   const r = await page.evaluate(() => {
     const m = document.querySelector('oas-modal[visible]')!
-    const dialog = m.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
-    const body = m.shadowRoot!.querySelector('[part="body"]') as HTMLElement
+    const dialog = window.__ovlRoot(m)!.querySelector('[part="dialog"]') as HTMLElement
+    const body = window.__ovlRoot(m)!.querySelector('[part="body"]') as HTMLElement
     return {
       maxHeight: getComputedStyle(dialog).maxHeight,
       display: getComputedStyle(dialog).display,
@@ -115,6 +150,73 @@ test('modal 视口高度保护：dialog 限高 + body 可滚动（小窗口内�
   expect(r.maxHeight).not.toBe('none')
   expect(r.display).toBe('flex')
   expect(r.overflowY).toBe('auto')
+})
+
+// 缺陷固化：默认 portal 态下命令式 update({ content }) 曾用组件壳 querySelector('p') 定位正文，
+// 桥接后正文段落已在 portal 宿主 light DOM，查询返回 null → 更新静默丢弃。
+test('modal 命令式 update({ content }) 默认 portal 更新可见正文（confirm/prompt/options），无 console 告警', async ({
+  page,
+}) => {
+  const consoleMsgs: string[] = []
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
+    if (/scroll-linked positioning effect/i.test(m.text())) return
+    consoleMsgs.push(`${m.type()}: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => consoleMsgs.push(e.message))
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-button')
+  await page.waitForFunction(() => typeof (window as any).modal !== 'undefined', null, { timeout: 10000 })
+
+  const checkFlow = async (key: string, open: string, selector: string): Promise<void> => {
+    await page.evaluate(
+      ({ key, open }) => {
+        ;(window as any)[key] = (window as any).modal[open]({ title: '更新检查', content: '旧正文' })
+      },
+      { key, open },
+    )
+    await page.waitForFunction(
+      (sel) => {
+        const m = document.querySelector(sel)
+        const light = window.__ovlLight(m)
+        return light?.querySelector('p')?.textContent === '旧正文'
+      },
+      selector,
+      { timeout: 5000 },
+    )
+    await page.evaluate((key) => {
+      ;(window as any)[key].update({ content: '新正文' })
+    }, key)
+    await page.waitForFunction(
+      (sel) => {
+        const m = document.querySelector(sel)
+        const light = window.__ovlLight(m)
+        return light?.querySelector('p')?.textContent === '新正文'
+      },
+      selector,
+      { timeout: 5000 },
+    )
+    const visibleText = await page.evaluate((sel) => {
+      const m = document.querySelector(sel)
+      return window.__ovlLight(m)?.querySelector('p')?.textContent ?? ''
+    }, selector)
+    expect(visibleText, `${open} 正文可见更新`).toBe('新正文')
+    await page.evaluate((key) => {
+      ;(window as any)[key].close()
+    }, key)
+    await page.waitForFunction(
+      (sel) => document.querySelector(sel) == null || !document.querySelector(sel)?.hasAttribute('visible'),
+      selector,
+      { timeout: 5000 },
+    )
+  }
+
+  await checkFlow('__hConfirm', 'confirm', 'oas-modal[visible]')
+  await checkFlow('__hPrompt', 'prompt', 'oas-modal[visible]')
+  await checkFlow('__hOptions', 'options', 'oas-modal[visible]')
+
+  expect(consoleMsgs, '命令式打开与更新不得产生 console 告警').toEqual([])
 })
 
 // —— 一期能力回归（prompt / before-close / 滚动锁 / footer 插槽 / append-to / 关闭来源）——
@@ -128,19 +230,23 @@ test('modal prompt：校验失败保持打开 + 错误可见，修正后可提�
   await page.evaluate(() => {
     ;(window as any).openPromptValidated()
   })
-  await page.waitForFunction(() => document.querySelector('oas-modal[visible]')?.querySelector('input') != null, null, {
-    timeout: 5000,
-  })
+  await page.waitForFunction(
+    () => window.__ovlLight(document.querySelector('oas-modal[visible]'))?.querySelector('input') != null,
+    null,
+    {
+      timeout: 5000,
+    },
+  )
   // 输入过短 → 确定 → 校验失败：对话框保持打开、错误文案可见（role=alert）
   await page.evaluate(() => {
     const m = document.querySelector('oas-modal[visible]')!
-    const input = m.querySelector('input')!
+    const input = window.__ovlLight(m)!.querySelector('input')!
     input.value = 'ab'
-    ;(m.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(window.__ovlRoot(m)!.querySelector('[part="ok"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => {
     const m = document.querySelector('oas-modal[visible]')
-    const err = m?.querySelector('.oas-modal-prompt-error') as HTMLElement | null
+    const err = window.__ovlLight(m)?.querySelector('.oas-modal-prompt-error') as HTMLElement | null
     return err != null && !err.hidden && (err.textContent ?? '').length > 0
   })
   const keptOpen = await page.evaluate(() => document.querySelector('oas-modal[visible]') != null)
@@ -148,10 +254,10 @@ test('modal prompt：校验失败保持打开 + 错误可见，修正后可提�
   // 修正输入 → 错误清除 → 再次确定 → 成功关闭
   await page.evaluate(() => {
     const m = document.querySelector('oas-modal[visible]')!
-    const input = m.querySelector('input')!
+    const input = window.__ovlLight(m)!.querySelector('input')!
     input.value = 'valid-name'
     input.dispatchEvent(new Event('input', { bubbles: true }))
-    ;(m.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(window.__ovlRoot(m)!.querySelector('[part="ok"]') as HTMLElement).click()
   })
   await page.waitForFunction(() => document.querySelector('oas-modal[visible]') == null, null, {
     timeout: 5000,
@@ -200,7 +306,7 @@ test('modal footer 插槽：有内容时内置确定/取消按钮隐藏', async 
   })
   await page.waitForFunction(() => {
     const m = document.querySelector('#modal-footer')
-    const actions = m?.shadowRoot?.querySelector<HTMLElement>('[part="footer-actions"]')
+    const actions = window.__ovlRoot(m)?.querySelector<HTMLElement>('[part="footer-actions"]')
     return actions != null && actions.hidden
   })
 })
@@ -215,8 +321,8 @@ test('modal append-to：dialog/mask 挂载到 portal host（body 级容器）', 
   const r = await page.evaluate(() => {
     const portal = document.querySelector('[data-oas-modal-portal]')
     return {
-      dialogInPortal: portal?.shadowRoot?.querySelector('.dialog') != null,
-      maskInPortal: portal?.shadowRoot?.querySelector('.mask') != null,
+      dialogInPortal: window.__ovlRoot(portal)?.querySelector('.dialog') != null,
+      maskInPortal: window.__ovlRoot(portal)?.querySelector('.mask') != null,
     }
   })
   expect(r.dialogInPortal).toBe(true)
@@ -236,7 +342,7 @@ test('modal 关闭来源：oas-close 带 source/action，demo 右上角有反馈
   // 点 ✕ → oas-close(source=close-btn, action=close) → 消息出现且含来源
   await page.evaluate(() => {
     const m = document.querySelector('#modal-source')!
-    ;(m.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(window.__ovlRoot(m)!.querySelector('[part="close"]') as HTMLElement).click()
   })
   await page.waitForFunction(
     () =>
@@ -309,9 +415,9 @@ test('modal no-mask 非模态：遮罩隐藏 + 打开不抢焦点（页面其余
   await page.waitForFunction(() => document.querySelector('#modal-nonmask[visible]') != null)
   const r = await page.evaluate(() => {
     const m = document.querySelector('#modal-nonmask')!
-    const mask = m.shadowRoot!.querySelector<HTMLElement>('.mask')
-    const dialog = m.shadowRoot!.querySelector<HTMLElement>('.dialog')
-    const shadowActive = m.shadowRoot!.activeElement as HTMLElement | null
+    const mask = window.__ovlRoot(m)!.querySelector<HTMLElement>('.mask')
+    const dialog = window.__ovlRoot(m)!.querySelector<HTMLElement>('.dialog')
+    const shadowActive = window.__ovlRoot(m)!.activeElement as HTMLElement | null
     return {
       maskHidden: mask?.hidden === true || mask == null,
       activeTag: (document.activeElement as HTMLElement | null)?.tagName ?? '',
@@ -337,8 +443,8 @@ test('modal size 预设：sm=400px / lg=720px（内联宽度生效）', async ({
     const sm = document.querySelector('#modal-size-sm')!
     const lg = document.querySelector('#modal-size-lg')!
     return {
-      sm: (sm.shadowRoot!.querySelector('.dialog') as HTMLElement).style.width,
-      lg: (lg.shadowRoot!.querySelector('.dialog') as HTMLElement).style.width,
+      sm: (window.__ovlRoot(sm)!.querySelector('.dialog') as HTMLElement).style.width,
+      lg: (window.__ovlRoot(lg)!.querySelector('.dialog') as HTMLElement).style.width,
     }
   })
   expect(widths.sm).toBe('400px')
@@ -356,7 +462,7 @@ test('modal fullscreen-breakpoint：视口窄于阈值自动全屏、拉宽自�
   // 宽视口：常规对话框
   const wide = await page.evaluate(() => {
     const m = document.querySelector('#modal-bp')!
-    const d = m.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const d = window.__ovlRoot(m)!.querySelector<HTMLElement>('.dialog')!
     return { fs: d.hasAttribute('data-fullscreen'), w: d.style.width }
   })
   expect(wide.fs).toBe(false)
@@ -365,13 +471,13 @@ test('modal fullscreen-breakpoint：视口窄于阈值自动全屏、拉宽自�
   await page.setViewportSize({ width: 700, height: 900 })
   await page.waitForFunction(() => {
     const m = document.querySelector('#modal-bp')
-    return m?.shadowRoot?.querySelector('.dialog[data-fullscreen]') != null
+    return window.__ovlRoot(m)?.querySelector('.dialog[data-fullscreen]') != null
   })
   // 拉宽还原
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.waitForFunction(() => {
     const m = document.querySelector('#modal-bp')
-    return m?.shadowRoot?.querySelector('.dialog[data-fullscreen]') == null
+    return window.__ovlRoot(m)?.querySelector('.dialog[data-fullscreen]') == null
   })
 })
 
@@ -389,8 +495,8 @@ test('modal shake 防误关：取消类关闭被拦截时抖动 + 对话框保�
   // 同一 evaluate 内点击取消并立即读 shake class（CSS 动画结束后 class 移除，避免竞态）
   const r = await page.evaluate(() => {
     const m = document.querySelector('#modal-shake')!
-    ;(m.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement).click()
-    const dialog = m.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    ;(window.__ovlRoot(m)!.querySelector('[part="cancel"]') as HTMLElement).click()
+    const dialog = window.__ovlRoot(m)!.querySelector<HTMLElement>('.dialog')!
     return {
       shaking: dialog.classList.contains('oas-shake'),
       visible: m.hasAttribute('visible'),
@@ -418,7 +524,7 @@ test('modal confirm-on-enter：内容区回车触发确定（消息反馈 + 关�
   })
   await page.waitForFunction(() => document.querySelector('#modal-enter[visible]') != null)
   // 点击正文空白区让焦点离开按钮 → Enter = 确定
-  await page.locator('#modal-enter p').click()
+  await page.locator('.oas-portal-modal p').click()
   await page.keyboard.press('Enter')
   await page.waitForFunction(
     () =>
@@ -439,7 +545,7 @@ test('modal close-icon 插槽：slot 内容分配进关闭按钮（默认 ✕ �
   await page.waitForFunction(() => document.querySelector('#modal-closeicon[visible]') != null)
   const r = await page.evaluate(() => {
     const m = document.querySelector('#modal-closeicon')!
-    const slot = m.shadowRoot!.querySelector('slot[name="close-icon"]') as HTMLSlotElement
+    const slot = window.__ovlRoot(m)!.querySelector('slot[name="close-icon"]') as HTMLSlotElement
     const assigned = slot?.assignedNodes() ?? []
     return {
       assigned: assigned.length,
@@ -462,14 +568,14 @@ test('modal options radio：打开选择框默认选中中档，确定后消息�
   })
   await page.waitForFunction(() => {
     const m = document.querySelector('oas-modal[visible]')
-    return m != null && m.querySelectorAll('.oas-modal-opt-input').length === 4
+    return m != null && window.__ovlLight(m)!.querySelectorAll('.oas-modal-opt-input').length === 4
   })
   // 切到「高」再确定 → 消息含 high
   await page.evaluate(() => {
     const m = document.querySelector('oas-modal[visible]')!
-    const inputs = [...m.querySelectorAll<HTMLInputElement>('.oas-modal-opt-input')]
+    const inputs = [...window.__ovlLight(m)!.querySelectorAll('.oas-modal-opt-input')] as HTMLInputElement[]
     inputs[2]!.click()
-    ;(m.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(window.__ovlRoot(m)!.querySelector('[part="ok"]') as HTMLElement).click()
   })
   await page.waitForFunction(
     () => document.querySelectorAll('oas-message').length > 0 && (window as any).lastMsgText().includes('high'),
@@ -491,7 +597,7 @@ test('modal 拖拽钳制：大幅拖出视口后对话框仍完整留在视口�
   await page.waitForFunction(() => document.querySelector('#modal-clamp[visible]') != null)
   const box = await page.evaluate(() => {
     const m = document.querySelector('#modal-clamp')!
-    const header = m.shadowRoot!.querySelector('.header')!
+    const header = window.__ovlRoot(m)!.querySelector('.header')!
     const d = header.getBoundingClientRect()
     return { x: d.x + d.width / 2, y: d.y + d.height / 2 }
   })
@@ -501,7 +607,7 @@ test('modal 拖拽钳制：大幅拖出视口后对话框仍完整留在视口�
   await page.mouse.up()
   const rect = await page.evaluate(() => {
     const m = document.querySelector('#modal-clamp')!
-    const d = m.shadowRoot!.querySelector<HTMLElement>('.dialog')!.getBoundingClientRect()
+    const d = window.__ovlRoot(m)!.querySelector<HTMLElement>('.dialog')!.getBoundingClientRect()
     return {
       left: d.left,
       top: d.top,
@@ -529,7 +635,7 @@ test('modal no-footer 底角圆角（overflow hidden 裁切回归：body 直角�
   await page.waitForFunction(
     () => {
       const m = document.querySelector('#modal-nofooter')
-      const d = m?.shadowRoot?.querySelector<HTMLElement>('.dialog')
+      const d = window.__ovlRoot(m)?.querySelector<HTMLElement>('.dialog')
       return d?.hasAttribute('data-open') === true
     },
     null,
@@ -537,7 +643,7 @@ test('modal no-footer 底角圆角（overflow hidden 裁切回归：body 直角�
   )
   const r = await page.evaluate(() => {
     const m = document.querySelector('#modal-nofooter')!
-    const dialog = m.shadowRoot!.querySelector('.dialog')!
+    const dialog = window.__ovlRoot(m)!.querySelector('.dialog')!
     const cs = getComputedStyle(dialog)
     const dr = dialog.getBoundingClientRect()
     return {
@@ -573,7 +679,7 @@ test('modal 对话框内点击不透传遮罩：document 根委托可达、dialo
   try {
     // 点 dialog body 空白：document 委托收到且不误关
     await page.evaluate(() => {
-      const d = document.querySelector('#modal-ctrl')!.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!
+      const d = window.__ovlRoot(document.querySelector('#modal-ctrl'))!.querySelector<HTMLElement>('[part="body"]')!
       d.click()
     })
     await page.waitForFunction(() => (window as any).__docClicks >= 1, null, {
@@ -583,7 +689,7 @@ test('modal 对话框内点击不透传遮罩：document 根委托可达、dialo
     expect(stillOpen, '点对话框空白不得触发遮罩关闭').toBe(true)
     // 点 ✕：委托同样收到，关闭路径照常 + visible 回写
     await page.evaluate(() => {
-      const x = document.querySelector('#modal-ctrl')!.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+      const x = window.__ovlRoot(document.querySelector('#modal-ctrl'))!.querySelector<HTMLElement>('[part="close"]')!
       x.click()
     })
     await page.waitForFunction(() => !document.querySelector('#modal-ctrl')?.hasAttribute('visible'), null, {
@@ -598,7 +704,7 @@ test('modal 对话框内点击不透传遮罩：document 根委托可达、dialo
     })
     await page.evaluate(() => {
       const m = document.querySelector('#modal-ctrl')!
-      ;(m.shadowRoot!.querySelector('.mask') as HTMLElement).click()
+      ;(window.__ovlRoot(m)!.querySelector('.mask') as HTMLElement).click()
     })
     await page.waitForFunction(() => !document.querySelector('#modal-ctrl')?.hasAttribute('visible'), null, {
       timeout: 5000,
@@ -619,7 +725,7 @@ test('modal z-index：显式层级覆盖默认档位、对话框比遮罩高 1�
     document.querySelector('#modal-layer-base')?.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#modal-layer-base')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#modal-layer-base'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 5000 },
   )
@@ -627,7 +733,7 @@ test('modal z-index：显式层级覆盖默认档位、对话框比遮罩高 1�
     document.querySelector('#modal-layer-top')?.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#modal-layer-top')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#modal-layer-top'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 5000 },
   )
@@ -635,8 +741,8 @@ test('modal z-index：显式层级覆盖默认档位、对话框比遮罩高 1�
     const z = (sel: string) => {
       const el = document.querySelector(sel)
       return {
-        mask: el?.shadowRoot?.querySelector<HTMLElement>('.mask')?.style.zIndex ?? '',
-        dialog: el?.shadowRoot?.querySelector<HTMLElement>('.dialog')?.style.zIndex ?? '',
+        mask: window.__ovlRoot(el)?.querySelector<HTMLElement>('.mask')?.style.zIndex ?? '',
+        dialog: window.__ovlRoot(el)?.querySelector<HTMLElement>('.dialog')?.style.zIndex ?? '',
       }
     }
     return { base: z('#modal-layer-base'), top: z('#modal-layer-top') }
@@ -663,7 +769,7 @@ test('modal maximizable：最大化/还原切换 data-fullscreen + oas-maximize 
     document.querySelector('#modal-max')!.setAttribute('visible', '')
   })
   await page.waitForFunction(
-    () => document.querySelector('#modal-max')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#modal-max'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 5000 },
   )
@@ -671,8 +777,8 @@ test('modal maximizable：最大化/还原切换 data-fullscreen + oas-maximize 
     const el = document.querySelector('#modal-max')! as HTMLElement & {
       shadowRoot: ShadowRoot
     }
-    const dialog = el.shadowRoot.querySelector('.dialog')! as HTMLElement
-    const btn = el.shadowRoot.querySelector('[part="maximize"]')! as HTMLButtonElement
+    const dialog = window.__ovlRoot(el)!.querySelector('.dialog')! as HTMLElement
+    const btn = window.__ovlRoot(el)!.querySelector('[part="maximize"]')! as HTMLButtonElement
     const events: boolean[] = []
     el.addEventListener('oas-maximize', (e) => events.push((e as CustomEvent).detail.maximized))
     const labelBefore = btn.getAttribute('aria-label')
@@ -708,15 +814,16 @@ test('modal media 插槽：有内容时媒体区显示、slot 分配且真实占
   await up(page, '#modal-media')
   await page.evaluate(() => document.querySelector('#modal-media')?.setAttribute('visible', ''))
   await page.waitForFunction(
-    () => document.querySelector('#modal-media')?.shadowRoot?.querySelector('[part="media"]:not([hidden])') != null,
+    () =>
+      window.__ovlRoot(document.querySelector('#modal-media'))?.querySelector('[part="media"]:not([hidden])') != null,
     null,
     { timeout: 5000 },
   )
   const r = await page.evaluate(() => {
     const m = document.querySelector('#modal-media')!
-    const media = m.shadowRoot!.querySelector<HTMLElement>('[part="media"]')!
-    const slot = m.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="media"]')!
-    const svg = m.querySelector('svg[slot="media"]')
+    const media = window.__ovlRoot(m)!.querySelector<HTMLElement>('[part="media"]')!
+    const slot = window.__ovlRoot(m)!.querySelector<HTMLSlotElement>('slot[name="media"]')!
+    const svg = window.__ovlLight(m)!.querySelector('svg[slot="media"]')
     return {
       hidden: media.hidden,
       assigned: slot.assignedNodes().length,
@@ -737,15 +844,15 @@ test('modal sticky-footer：正文限高内滚动 + 页脚吸底贴近对话框�
   await up(page, '#modal-sticky')
   await page.evaluate(() => document.querySelector('#modal-sticky')?.setAttribute('visible', ''))
   await page.waitForFunction(
-    () => document.querySelector('#modal-sticky')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    () => window.__ovlRoot(document.querySelector('#modal-sticky'))?.querySelector('.dialog[data-open]') != null,
     null,
     { timeout: 5000 },
   )
   const r = await page.evaluate(() => {
     const m = document.querySelector('#modal-sticky')!
-    const dialog = m.shadowRoot!.querySelector<HTMLElement>('.dialog')!
-    const body = m.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!
-    const footer = m.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!
+    const dialog = window.__ovlRoot(m)!.querySelector<HTMLElement>('.dialog')!
+    const body = window.__ovlRoot(m)!.querySelector<HTMLElement>('[part="body"]')!
+    const footer = window.__ovlRoot(m)!.querySelector<HTMLElement>('[part="footer"]')!
     const dr = dialog.getBoundingClientRect()
     const fr = footer.getBoundingClientRect()
     return {
@@ -817,19 +924,21 @@ test('modal：从 oas-button 打开并关闭后，焦点回到该按钮（宿主
     modal.setAttribute('visible', '')
     await new Promise((res) => setTimeout(res, 600))
     const insideTag = document.activeElement?.tagName ?? null
-    modal.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    const insideIsPortal = document.activeElement?.classList?.contains('oas-portal-modal') ?? false
+    window.__ovlRoot(modal)!.querySelector<HTMLElement>('.close-btn')!.click()
     await new Promise((res) => setTimeout(res, 600))
     return {
       openerTag: opener.tagName,
       focusedTag,
       insideTag,
+      insideIsPortal,
       afterCloseTag: document.activeElement?.tagName ?? null,
       visible: modal.hasAttribute('visible'),
     }
   })
   expect(r.openerTag, 'basic demo 的打开按钮紧邻 modal').toBe('OAS-BUTTON')
   expect(r.focusedTag, '聚焦 shadow 内按钮后 activeElement 落宿主').toBe('OAS-BUTTON')
-  expect(r.insideTag, '打开后焦点入对话框').toBe('OAS-MODAL')
+  expect(r.insideTag === 'OAS-MODAL' || r.insideIsPortal, `打开后焦点入对话框（实际 ${r.insideTag}）`).toBe(true)
   expect(r.visible, '关闭后 visible 移除').toBe(false)
   expect(r.afterCloseTag, '关闭后焦点回到打开按钮宿主（不丢到 body）').toBe('OAS-BUTTON')
 })

@@ -21,6 +21,26 @@ function mount(attrs: Record<string, string> = {}): OASModal {
   return el
 }
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位/关闭拆回后取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
+/** 焦点宿主重定向目标：portal 态为 portal 宿主 div，原位为组件元素自身 */
+function hostOrSelf(el: Element): HTMLElement {
+  return rootOf(el).host as HTMLElement
+}
+
+function drawerRootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
 describe('OASModal', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -32,7 +52,7 @@ describe('OASModal', () => {
 
   it('no-mask 非模态：aria-modal=false（不谎报模态），移除 no-mask 恢复 true', () => {
     const el = mount({ visible: '', 'no-mask': '' })
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('[role="dialog"]')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('[role="dialog"]')!
     expect(dialog.getAttribute('aria-modal'), 'no-mask 非模态').toBe('false')
     el.removeAttribute('no-mask')
     expect(dialog.getAttribute('aria-modal'), '恢复模态').toBe('true')
@@ -42,15 +62,20 @@ describe('OASModal', () => {
   it('visible 为 true 时渲染对话框，含 role=dialog + aria-modal + slot', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('[role="dialog"]')!
+    const dialog = rootOf(el).querySelector('[role="dialog"]')!
     expect(dialog.getAttribute('aria-modal')).toBe('true')
-    expect(el.shadowRoot!.querySelector<HTMLSlotElement>('slot:not([name])')!.assignedNodes().length).toBe(1)
-    expect(el.textContent).toContain('内容')
+    expect(rootOf(el).querySelector<HTMLSlotElement>('slot:not([name])')!.assignedNodes().length).toBe(1)
+    const assigned = rootOf(el)
+      .querySelector<HTMLSlotElement>('.body slot:not([name])')!
+      .assignedNodes()
+      .map((n) => n.textContent)
+      .join('')
+    expect(assigned).toContain('内容')
   })
 
   it('visible 缺省时隐藏', () => {
     const el = mount()
-    expect(el.shadowRoot!.querySelector('[role="dialog"]')!.getAttribute('aria-hidden')).toBe('true')
+    expect(rootOf(el).querySelector('[role="dialog"]')!.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('body 滚动边缘有视觉指示（CSS-only scroll shadow：上下 bg 覆盖层 local + 径向阴影 scroll 分层）', () => {
@@ -67,7 +92,7 @@ describe('OASModal', () => {
     expect(scRule, '可滚时才有上下径向阴影（scroll attachment 固定视口边缘）').toContain('radial-gradient')
     // 门控属性：默认（内容不溢出）不带 data-scrollable；溢出时带上
     //（happy-dom 无布局 scrollHeight 恒 0——高度属性覆写驱动判定）
-    const body = el.shadowRoot!.querySelector('.body') as HTMLElement
+    const body = rootOf(el).querySelector('.body') as HTMLElement
     expect(body.hasAttribute('data-scrollable')).toBe(false)
     Object.defineProperty(body, 'scrollHeight', { value: 3000, configurable: true })
     Object.defineProperty(body, 'clientHeight', { value: 200, configurable: true })
@@ -80,7 +105,7 @@ describe('OASModal', () => {
     await Promise.resolve()
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(ok).toBe(1)
   })
 
@@ -89,7 +114,9 @@ describe('OASModal', () => {
     await Promise.resolve()
     let cancel = 0
     el.addEventListener('oas-cancel', () => cancel++)
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(cancel).toBe(1)
   })
 
@@ -105,7 +132,7 @@ describe('OASModal', () => {
   it('无 footer 时不渲染按钮', async () => {
     const el = mount({ visible: '', 'no-footer': '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelector('[part="ok"]')).toBeNull()
+    expect(rootOf(el).querySelector('[part="ok"]')).toBeNull()
   })
 
   it('点击 ✕ 移除 visible 并派发 oas-cancel', async () => {
@@ -113,7 +140,7 @@ describe('OASModal', () => {
     await Promise.resolve()
     let cancel = 0
     el.addEventListener('oas-cancel', () => cancel++)
-    ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="close"]') as HTMLElement).click()
     expect(el.hasAttribute('visible')).toBe(false)
     expect(cancel).toBe(1)
   })
@@ -128,7 +155,9 @@ describe('OASModal', () => {
   it('点击遮罩移除 visible', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(el.hasAttribute('visible')).toBe(false)
   })
 
@@ -137,7 +166,7 @@ describe('OASModal', () => {
     await Promise.resolve()
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(el.hasAttribute('visible')).toBe(false)
     expect(ok).toBe(1)
   })
@@ -145,7 +174,7 @@ describe('OASModal', () => {
   it('width 属性控制对话框宽度（px 与百分比，动态切换）', async () => {
     const el = mount({ visible: '', width: '640px' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     expect(dialog.style.width).toBe('640px')
     el.setAttribute('width', '60%')
     expect(dialog.style.width).toBe('60%')
@@ -154,7 +183,7 @@ describe('OASModal', () => {
   it('未设置 width 时回退主题默认（无内联宽度），移除属性后恢复', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     expect(dialog.style.width).toBe('')
     el.setAttribute('width', '520px')
     expect(dialog.style.width).toBe('520px')
@@ -165,7 +194,7 @@ describe('OASModal', () => {
   it('centered 属性驱动 data-centered 标记（增删同步）', async () => {
     const el = mount({ visible: '', centered: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('.dialog')!
+    const dialog = rootOf(el).querySelector('.dialog')!
     expect(dialog.hasAttribute('data-centered')).toBe(true)
     el.removeAttribute('centered')
     expect(dialog.getAttribute('data-centered')).toBeNull()
@@ -174,7 +203,7 @@ describe('OASModal', () => {
   it('无 centered 时不带 data-centered 标记', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelector('.dialog')!.getAttribute('data-centered')).toBeNull()
+    expect(rootOf(el).querySelector('.dialog')!.getAttribute('data-centered')).toBeNull()
   })
 
   // 协作缺陷回归：dialog 用 transform 居中会让后代 position:fixed 浮层（select 等）以它为
@@ -199,8 +228,10 @@ describe('OASModal', () => {
   it('draggable 时拖动标题栏改变对话框位置（内联 left/top），松手后停止跟随', async () => {
     const el = mount({ visible: '', draggable: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     expect(el.hasAttribute('dragging')).toBe(true)
     document.dispatchEvent(pointer('pointermove', 100, 50))
     expect(dialog.style.left).toBe('100px')
@@ -215,8 +246,10 @@ describe('OASModal', () => {
   it('未开启 draggable 时标题栏拖动无效', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     document.dispatchEvent(pointer('pointermove', 100, 50))
     expect(dialog.style.left).toBe('')
     expect(dialog.style.top).toBe('')
@@ -226,10 +259,12 @@ describe('OASModal', () => {
   it('拖动中 Esc 仍可关闭；关闭后重置拖拽位置', async () => {
     const el = mount({ visible: '', draggable: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     let cancel = 0
     el.addEventListener('oas-cancel', () => cancel++)
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     document.dispatchEvent(pointer('pointermove', 100, 50))
     expect(dialog.style.left).toBe('100px')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
@@ -244,7 +279,7 @@ describe('OASModal', () => {
   it('fullscreen：dialog 标记 data-fullscreen 并清除内联宽度（width 被忽略）', async () => {
     const el = mount({ visible: '', fullscreen: '', width: '640px' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     expect(dialog.hasAttribute('data-fullscreen')).toBe(true)
     expect(dialog.style.width).toBe('')
     el.removeAttribute('fullscreen')
@@ -255,7 +290,7 @@ describe('OASModal', () => {
   it('fullscreen + centered：标记共存，布局优先级由 CSS（fullscreen 后置规则）接管', async () => {
     const el = mount({ visible: '', fullscreen: '', centered: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('.dialog')!
+    const dialog = rootOf(el).querySelector('.dialog')!
     expect(dialog.hasAttribute('data-fullscreen')).toBe(true)
     expect(dialog.hasAttribute('data-centered')).toBe(true)
   })
@@ -263,8 +298,10 @@ describe('OASModal', () => {
   it('fullscreen + draggable：拖拽被禁用（优先级 fullscreen 胜出）', async () => {
     const el = mount({ visible: '', fullscreen: '', draggable: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     document.dispatchEvent(pointer('pointermove', 100, 50))
     expect(el.hasAttribute('dragging')).toBe(false)
     expect(dialog.style.left).toBe('')
@@ -280,7 +317,9 @@ describe('OASModal', () => {
     expect(el.hasAttribute('visible')).toBe(false)
     expect(cancel).toBe(1)
     el.setAttribute('visible', '')
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(el.hasAttribute('visible')).toBe(false)
   })
 
@@ -290,10 +329,10 @@ describe('OASModal', () => {
     outside.focus()
     const el = mount({ visible: '', fullscreen: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('.dialog')!
+    const dialog = rootOf(el).querySelector('.dialog')!
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(dialog.getAttribute('aria-hidden')).toBe('false')
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="cancel"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="cancel"]'))
     el.removeAttribute('visible')
     await Promise.resolve()
     expect(dialog.getAttribute('aria-hidden')).toBe('true')
@@ -304,7 +343,7 @@ describe('OASModal', () => {
   it('loading：确定按钮 disabled + aria-busy + spinner 显示，移除后恢复', async () => {
     const el = mount({ visible: '', loading: '' })
     await Promise.resolve()
-    const okBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="ok"]')!
+    const okBtn = rootOf(el).querySelector<HTMLButtonElement>('[part="ok"]')!
     expect(okBtn.disabled).toBe(true)
     expect(okBtn.getAttribute('aria-busy')).toBe('true')
     expect(okBtn.querySelector('.spinner')!.hasAttribute('hidden')).toBe(false)
@@ -320,7 +359,7 @@ describe('OASModal', () => {
     await Promise.resolve()
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(ok).toBe(0)
     expect(el.hasAttribute('visible')).toBe(true)
   })
@@ -331,7 +370,7 @@ describe('OASModal', () => {
     el.removeAttribute('loading')
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(ok).toBe(1)
     expect(el.hasAttribute('visible')).toBe(false)
   })
@@ -347,7 +386,7 @@ describe('OASModal', () => {
   it('焦点陷阱：Tab 从末元素回到首元素，Shift+Tab 反向循环', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const root = el.shadowRoot!
+    const root = rootOf(el)
     const close = root.querySelector<HTMLElement>('[part="close"]')!
     const cancel = root.querySelector<HTMLElement>('[part="cancel"]')!
     const ok = root.querySelector<HTMLElement>('[part="ok"]')!
@@ -367,7 +406,7 @@ describe('OASModal', () => {
     document.body.appendChild(outside)
     outside.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="close"]'))
   })
 
   it('焦点陷阱：焦点在 slot 内嵌套输入框时不拉回（Tab 不打断嵌套控件导航）', async () => {
@@ -379,6 +418,8 @@ describe('OASModal', () => {
     // 圈末位占位按钮：被聚焦的输入框不是圈边界 → Tab 不拦截不打断（末位拦截是正确循环语义）
     const tail = document.createElement('button')
     el.appendChild(tail)
+    // portal 态下开态新增的 light 子节点经 update → bridgeSlots 补桥接进宿主
+    ;(el as unknown as { update: () => void }).update()
     input.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     // happy-dom 无原生 Tab 移动，断言焦点未被拉回对话框按钮（仍在输入框）
@@ -388,8 +429,8 @@ describe('OASModal', () => {
   // —— M-3：圈首末位为嵌套自定义元素（oas-input / oas-button 内层控件）时，resolveActive
   //    须向下解析到真实焦点控件——否则首末位比较不成立，Tab/Shift+Tab 在圈边界漏出对话框 ——
 
-  it('焦点陷阱：圈末位为嵌套自定义元素（oas-input 内层输入框）时 Tab 回圈首（M-3）', async () => {
-    const el = mount({ visible: '', 'no-footer': '' })
+  it('焦点陷阱：圈末位为嵌套自定义元素（oas-input 内层输入框）时 Tab 回圈首（M-3 inline）', async () => {
+    const el = mount({ visible: '', 'no-footer': '', portal: 'off' })
     await Promise.resolve()
     const wrap = new OASInput()
     el.appendChild(wrap)
@@ -402,8 +443,8 @@ describe('OASModal', () => {
     expect(document.activeElement, 'Tab 从嵌套圈末回圈首（不漏出）').toBe(el)
   })
 
-  it('焦点陷阱：圈首末位均为嵌套自定义元素时双向循环不漏出（M-3：首位 Shift+Tab）', async () => {
-    const el = mount({ visible: '', 'no-footer': '', 'no-close-btn': '' })
+  it('焦点陷阱：圈首末位均为嵌套自定义元素时双向循环不漏出（M-3 inline：首位 Shift+Tab）', async () => {
+    const el = mount({ visible: '', 'no-footer': '', 'no-close-btn': '', portal: 'off' })
     await Promise.resolve()
     const inWrap = new OASInput()
     const btnWrap = new OASButton()
@@ -444,8 +485,8 @@ describe('OASModal', () => {
     await Promise.resolve()
     const second = mount({ visible: '' })
     await Promise.resolve()
-    const firstRoot = first.shadowRoot!
-    const secondRoot = second.shadowRoot!
+    const firstRoot = rootOf(first)
+    const secondRoot = rootOf(second)
     secondRoot.querySelector<HTMLElement>('[part="ok"]')!.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     // 只有 second 接管陷阱 → Tab 从 ok 回到 second 的首个可聚焦元素
@@ -454,8 +495,8 @@ describe('OASModal', () => {
 
   it('视口高度保护：dialog 限高（max-height）且 body 可滚动（overflow auto）', () => {
     const el = mount({ visible: '' })
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
-    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
+    const body = rootOf(el).querySelector<HTMLElement>('[part="body"]')!
     const csD = getComputedStyle(dialog)
     const csB = getComputedStyle(body)
     // 弹窗天然该有视口高度保护：小窗口下内容不得溢出（标题/关闭钮始终可达）
@@ -470,7 +511,7 @@ describe('OASModal', () => {
   it('type 渲染语义图标（info → info 图标），移除 type 后隐藏', async () => {
     const el = mount({ visible: '', type: 'info' })
     await Promise.resolve()
-    const icon = el.shadowRoot!.querySelector('[part="semantic-icon"]')!
+    const icon = rootOf(el).querySelector('[part="semantic-icon"]')!
     expect(icon.hasAttribute('hidden')).toBe(false)
     expect(icon.querySelectorAll('svg').length).toBe(1)
     expect(icon.getAttribute('aria-hidden')).toBe('true')
@@ -483,7 +524,7 @@ describe('OASModal', () => {
   it('type 语义图标映射与颜色选择器（host 属性命中，只走 token）', async () => {
     const el = mount({ visible: '', type: 'success' })
     await Promise.resolve()
-    const icon = el.shadowRoot!.querySelector('[part="semantic-icon"]')!
+    const icon = rootOf(el).querySelector('[part="semantic-icon"]')!
     // happy-dom 会把自闭合 SVG 标签序列化为显式闭合，用同源解析的参考元素比对
     const ref = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     ref.innerHTML = iconRegistry['check-circle']
@@ -501,7 +542,7 @@ describe('OASModal', () => {
   it('非法 type 值不渲染图标（回退隐藏）', async () => {
     const el = mount({ visible: '', type: 'danger' })
     await Promise.resolve()
-    const icon = el.shadowRoot!.querySelector('[part="semantic-icon"]')!
+    const icon = rootOf(el).querySelector('[part="semantic-icon"]')!
     expect(icon.hasAttribute('hidden')).toBe(true)
   })
 
@@ -509,8 +550,8 @@ describe('OASModal', () => {
   it('ok-text / cancel-text 覆盖内置文案（含 aria-label），移除后回退 locale', async () => {
     const el = mount({ visible: '', 'ok-text': '确认删除', 'cancel-text': '取消吧' })
     await Promise.resolve()
-    const okBtn = el.shadowRoot!.querySelector('[part="ok"]')!
-    const cancelBtn = el.shadowRoot!.querySelector('[part="cancel"]')!
+    const okBtn = rootOf(el).querySelector('[part="ok"]')!
+    const cancelBtn = rootOf(el).querySelector('[part="cancel"]')!
     expect(okBtn.textContent).toContain('确认删除')
     expect(cancelBtn.textContent).toContain('取消吧')
     expect(okBtn.getAttribute('aria-label')).toBe('确认删除')
@@ -526,25 +567,25 @@ describe('OASModal', () => {
   it('no-cancel 隐藏取消按钮（hidden），焦点陷阱选择器排除隐藏按钮', async () => {
     const el = mount({ visible: '', 'no-cancel': '' })
     await Promise.resolve()
-    const cancelBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!
+    const cancelBtn = rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!
     expect(cancelBtn.hidden).toBe(true)
     // 焦点陷阱的 focusables 不含隐藏取消按钮：ok（末尾）Tab → close（首个）
-    el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!.focus()
+    rootOf(el).querySelector<HTMLElement>('[part="ok"]')!.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="close"]'))
   })
 
   // —— 打开聚焦目标（focus-ok / no-cancel）——
   it('focus-ok：打开聚焦「确定」按钮（默认聚焦取消）', async () => {
     const el = mount({ visible: '', 'focus-ok': '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="ok"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="ok"]'))
   })
 
   it('no-cancel（无 focus-ok）时打开回退聚焦「确定」按钮', async () => {
     const el = mount({ visible: '', 'no-cancel': '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="ok"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="ok"]'))
   })
 
   it('close() 为公开方法：编程关闭移除 visible 并派发 oas-cancel', async () => {
@@ -562,23 +603,23 @@ describe('OASModal', () => {
       const el = mount({ visible: '', title: '弹窗标题' })
       await Promise.resolve()
       expect(el.hasAttribute('title'), '宿主原生 title 应被吸收移除').toBe(false)
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('弹窗标题')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('弹窗标题')
     })
 
     it('吸收触发的二次 update 幂等（标题不丢失，aria-labelledby 指向不受影响）', async () => {
       const el = mount({ visible: '', title: '弹窗标题' })
       await Promise.resolve()
       el.setAttribute('width', '600px') // 触发二次 update
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('弹窗标题')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('弹窗标题')
       expect(el.hasAttribute('title')).toBe(false)
-      expect(el.shadowRoot!.querySelector('[role="dialog"]')!.getAttribute('aria-labelledby')).toBe('oas-modal-title')
+      expect(rootOf(el).querySelector('[role="dialog"]')!.getAttribute('aria-labelledby')).toBe('oas-modal-title')
     })
 
     it('运行时改 title 属性：新值吸收渲染，宿主仍无残留', async () => {
       const el = mount({ visible: '', title: '旧标题' })
       await Promise.resolve()
       el.setAttribute('title', '新标题')
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('新标题')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('新标题')
       expect(el.hasAttribute('title')).toBe(false)
     })
 
@@ -586,7 +627,7 @@ describe('OASModal', () => {
       const el = mount({ visible: '', title: '弹窗标题' })
       await Promise.resolve()
       el.setAttribute('title', '')
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('')
       expect(el.hasAttribute('title')).toBe(false)
     })
 
@@ -600,7 +641,7 @@ describe('OASModal', () => {
       const el = new OASModal()
       el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-modal" data-oas-ssr-v="1">${snap}`
       document.body.appendChild(el)
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('水合标题')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('水合标题')
       expect(el.hasAttribute('title')).toBe(false)
       el.remove()
     })
@@ -619,25 +660,25 @@ describe('OASModal', () => {
     it('slot 有内容时覆盖属性文本，aria-labelledby 指向标题区容器（可访问名不丢）', async () => {
       const el = mountWithSlot('属性标题', '<span slot="title">插槽标题</span>')
       await Promise.resolve()
-      const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="title"]')!
-      const fallback = el.shadowRoot!.querySelector<HTMLElement>('.title-text')!
+      const slot = rootOf(el).querySelector<HTMLSlotElement>('slot[name="title"]')!
+      const fallback = rootOf(el).querySelector<HTMLElement>('.title-text')!
       expect(slot.assignedNodes().length).toBe(1)
       expect(fallback.hidden).toBe(true)
       // 宿主 title 仍被吸收（吸收状态机不变）
       expect(el.hasAttribute('title')).toBe(false)
       // aria-labelledby 继续指向 oas-modal-title（id 保留在 part="title" 容器上，
       // 容器含 slot，插槽内容/属性文本两路径都可访问名解析）
-      const dialog = el.shadowRoot!.querySelector('[role="dialog"]')!
+      const dialog = rootOf(el).querySelector('[role="dialog"]')!
       expect(dialog.getAttribute('aria-labelledby')).toBe('oas-modal-title')
-      const titleContainer = el.shadowRoot!.querySelector('[part="title"]')!
+      const titleContainer = rootOf(el).querySelector('[part="title"]')!
       expect(titleContainer.id).toBe('oas-modal-title')
     })
 
     it('仅 slot 无属性：标题区渲染 slot 内容且不隐藏', async () => {
       const el = mountWithSlot(null, '<span slot="title">插槽标题</span>')
       await Promise.resolve()
-      const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="title"]')!
-      const fallback = el.shadowRoot!.querySelector<HTMLElement>('.title-text')!
+      const slot = rootOf(el).querySelector<HTMLSlotElement>('slot[name="title"]')!
+      const fallback = rootOf(el).querySelector<HTMLElement>('.title-text')!
       expect(slot.assignedNodes().length).toBe(1)
       expect(fallback.hidden).toBe(true)
       expect(el.hasAttribute('title')).toBe(false)
@@ -646,7 +687,7 @@ describe('OASModal', () => {
     it('双空（无 title 无 slot）：标题区不渲染文本（兜底为空、不隐藏）', async () => {
       const el = mountWithSlot(null, '')
       await Promise.resolve()
-      const fallback = el.shadowRoot!.querySelector<HTMLElement>('.title-text')!
+      const fallback = rootOf(el).querySelector<HTMLElement>('.title-text')!
       expect(fallback.hidden).toBe(false)
       expect(fallback.textContent).toBe('')
       expect(el.hasAttribute('title')).toBe(false)
@@ -654,10 +695,10 @@ describe('OASModal', () => {
 
     it('动态移除 slot 内容后回落属性文本', async () => {
       const el = mountWithSlot('属性标题', '<span slot="title">插槽标题</span>')
-      const fallback = el.shadowRoot!.querySelector<HTMLElement>('.title-text')!
+      const fallback = rootOf(el).querySelector<HTMLElement>('.title-text')!
       expect(fallback.hidden).toBe(true)
-      const node = el.querySelector('span[slot="title"]')!
-      el.removeChild(node)
+      // portal 态下桥接节点位于 portal 宿主内，按文档查询移除（原位/portal 双态同源）
+      document.querySelector('span[slot="title"]')!.remove()
       await new Promise((r) => setTimeout(r, 0))
       expect(fallback.hidden).toBe(false)
       expect(fallback.textContent).toBe('属性标题')
@@ -729,7 +770,7 @@ describe('OASModal 一期能力增强', () => {
       expect((e as CustomEvent).detail.source).toBe('cancel')
       e.preventDefault()
     })
-    el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!.click()
     expect(el.hasAttribute('visible')).toBe(true)
     expect(close).toBe(0)
     expect(cancel).toBe(0)
@@ -742,7 +783,7 @@ describe('OASModal 一期能力增强', () => {
     el.addEventListener('oas-before-close', (e) => {
       sources.push((e as CustomEvent).detail.source)
     })
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(el.hasAttribute('visible')).toBe(false)
     expect(sources).toEqual(['close-btn'])
   })
@@ -757,20 +798,22 @@ describe('OASModal 一期能力增强', () => {
       records.push(`${(e as CustomEvent).detail.source}:${(e as CustomEvent).detail.action}`)
     })
     // ok
-    el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="ok"]')!.click()
     expect(records).toEqual(['ok:confirm'])
     expect(el.hasAttribute('visible')).toBe(false)
     // 取消按钮
     el.setAttribute('visible', '')
-    el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!.click()
     expect(records).toEqual(['ok:confirm', 'cancel:cancel'])
     // ✕
     el.setAttribute('visible', '')
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(records).toEqual(['ok:confirm', 'cancel:cancel', 'close-btn:close'])
     // 遮罩
     el.setAttribute('visible', '')
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(records).toEqual(['ok:confirm', 'cancel:cancel', 'close-btn:close', 'mask:close'])
     // Esc
     el.setAttribute('visible', '')
@@ -783,10 +826,12 @@ describe('OASModal 一期能力增强', () => {
     await Promise.resolve()
     let cancel = 0
     el.addEventListener('oas-cancel', () => cancel++)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(cancel).toBe(1)
     el.setAttribute('visible', '')
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(cancel).toBe(2)
     el.setAttribute('visible', '')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
@@ -827,17 +872,17 @@ describe('OASModal 一期能力增强', () => {
     await Promise.resolve()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(el.hasAttribute('visible')).toBe(true)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(el.hasAttribute('visible')).toBe(false)
   })
 
   it('P4 no-close-btn 隐藏关闭按钮（hidden，且不进入焦点陷阱）', async () => {
     const el = mount({ visible: '', 'no-close-btn': '' })
     await Promise.resolve()
-    const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const close = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
     expect(close.hidden).toBe(true)
     // 打开默认聚焦取消（close 隐藏不参与回退聚焦）
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="cancel"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="cancel"]'))
   })
 
   it('P4 Esc 仅最上层 modal 响应（多实例嵌套逐层关闭）', async () => {
@@ -857,47 +902,60 @@ describe('OASModal 一期能力增强', () => {
     el.innerHTML = '<span slot="footer"><button class="custom">自定义</button></span>'
     document.body.appendChild(el)
     await Promise.resolve()
-    const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="footer-actions"]')!
+    const actions = rootOf(el).querySelector<HTMLElement>('[part="footer-actions"]')!
     expect(actions.hidden).toBe(true)
-    const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="footer"]')!
+    const slot = rootOf(el).querySelector<HTMLSlotElement>('slot[name="footer"]')!
     expect(slot.assignedNodes().length).toBe(1)
-    // 插槽内容实际显示（未被内置按钮遮挡逻辑破坏）
-    expect(el.textContent).toContain('自定义')
+    // 插槽内容实际分配投影（portal 态桥接在宿主 light DOM，原位在组件 light DOM）
+    expect(
+      slot
+        .assignedNodes()
+        .map((n) => n.textContent)
+        .join(''),
+    ).toContain('自定义')
   })
 
   it('P5 无 footer 插槽内容时内置按钮照常显示', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="footer-actions"]')!.hidden).toBe(false)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="footer-actions"]')!.hidden).toBe(false)
   })
 
   // —— P10 destroy-on-close ——
 
   it('P10 destroy-on-close：关闭动画结束（oas-closed）后清空 light DOM 内容', async () => {
     const el = mount({ visible: '', 'destroy-on-close': '' })
+    document.querySelector('p')!.className = 'modal-doc'
+    ;(el as unknown as { update: () => void }).update()
     await Promise.resolve()
-    expect(el.children.length).toBe(1)
+    expect(document.querySelector('.modal-doc'), '打开态内容已渲染（portal 态桥接在宿主内）').toBeInstanceOf(
+      HTMLElement,
+    )
     el.removeAttribute('visible')
-    expect(el.children.length, '动画未结束前不销毁').toBe(1)
-    el.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    expect(document.querySelector('.modal-doc'), '动画未结束前不销毁').toBeInstanceOf(HTMLElement)
+    rootOf(el).querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(el.children.length).toBe(0)
+    expect(document.querySelector('.modal-doc')).toBeNull()
   })
 
   it('P10 未开启 destroy-on-close：关闭动画结束后内容保留（默认不销毁 DOM）', async () => {
     const el = mount({ visible: '' })
+    document.querySelector('p')!.className = 'modal-keep'
+    ;(el as unknown as { update: () => void }).update()
     await Promise.resolve()
-    expect(el.children.length).toBe(1)
+    expect(document.querySelector('.modal-keep')).toBeInstanceOf(HTMLElement)
     el.removeAttribute('visible')
-    el.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    rootOf(el).querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(el.children.length).toBe(1)
+    expect(el.querySelector('.modal-keep')).toBeInstanceOf(HTMLElement)
   })
 
   // —— P7 append-to ——
 
-  it('P7 append-to 把 mask/dialog 挂到指定容器 shadow（portal host），移除属性后回挂组件 shadow', async () => {
-    const el = mount({ visible: '', 'append-to': 'body' })
+  it('P7 append-to 把 mask/dialog 挂到指定容器 shadow（portal host），portal="off" 下移除属性后回挂组件 shadow', async () => {
+    const el = mount({ visible: '', 'append-to': 'body', portal: 'off' })
     await Promise.resolve()
     const portal = document.querySelector('[data-oas-modal-portal]')!
     expect(portal.shadowRoot!.querySelectorAll('.mask').length).toBe(1)
@@ -906,7 +964,7 @@ describe('OASModal 一期能力增强', () => {
     el.removeAttribute('append-to')
     await Promise.resolve()
     expect(portal.shadowRoot!.querySelector('.dialog')).toBeNull()
-    expect(el.shadowRoot!.querySelectorAll('.dialog').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('.dialog').length).toBe(1)
   })
 
   it('P7 append-to 选择器命中自定义容器；无效选择器回退组件 shadow', async () => {
@@ -921,7 +979,7 @@ describe('OASModal 一期能力增强', () => {
     await Promise.resolve()
     el.setAttribute('append-to', '#no-such-node')
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelectorAll('.dialog').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('.dialog').length).toBe(1)
   })
 
   // —— append-to portal：插槽桥接 + 上下文转发（裸宿主曾丢全部插槽内容 / 断主题与 RTL） ——
@@ -978,7 +1036,7 @@ describe('OASModal 一期能力增强', () => {
       .dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(document.querySelector('[data-oas-modal-portal]')).toBeNull()
-    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    expect(rootOf(el).querySelector('.dialog')).toBeInstanceOf(HTMLElement)
     const seq = [...el.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? `#${n.textContent}` : n.nodeName))
     expect(seq).toEqual(['#默认', 'STRONG', 'SPAN', 'DIV'])
   })
@@ -1174,13 +1232,13 @@ describe('OASModal 一期能力增强', () => {
     el.innerHTML = '<input id="focus-me">'
     document.body.appendChild(el)
     await Promise.resolve()
-    expect(document.activeElement).toBe(el.querySelector('#focus-me'))
+    expect(document.activeElement).toBe(document.querySelector('#focus-me'))
   })
 
   it('P13 initial-focus 未命中时回退默认聚焦（取消按钮）', async () => {
     const el = mount({ visible: '', 'initial-focus': '#none' })
     await Promise.resolve()
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="cancel"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="cancel"]'))
   })
 
   it('PB5 焦点陷阱含 slot 分配的 light DOM 输入框：Tab 序包含输入框（末元素循环回首个）', async () => {
@@ -1189,7 +1247,7 @@ describe('OASModal 一期能力增强', () => {
     el.innerHTML = '<input id="i1">'
     document.body.appendChild(el)
     await Promise.resolve()
-    const root = el.shadowRoot!
+    const root = rootOf(el)
     const ok = root.querySelector<HTMLElement>('[part="ok"]')!
     const close = root.querySelector<HTMLElement>('[part="close"]')!
     // ok 是陷阱末元素（输入框在中间）：Tab 循环回 close
@@ -1197,7 +1255,7 @@ describe('OASModal 一期能力增强', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     expect(root.activeElement).toBe(close)
     // 输入框是中间元素：Tab 不拦截（不打断输入框导航）
-    const input = el.querySelector<HTMLElement>('#i1')!
+    const input = document.querySelector<HTMLElement>('#i1')!
     input.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     expect(document.activeElement).toBe(input)
@@ -1211,12 +1269,12 @@ describe('OASModal 一期能力增强', () => {
     el.innerHTML = '<p slot="description">辅助说明</p>'
     document.body.appendChild(el)
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('[role="dialog"]')!
+    const dialog = rootOf(el).querySelector('[role="dialog"]')!
     expect(dialog.getAttribute('aria-describedby')).toBe('oas-modal-desc')
-    const desc = el.shadowRoot!.querySelector<HTMLElement>('#oas-modal-desc')!
+    const desc = rootOf(el).querySelector<HTMLElement>('#oas-modal-desc')!
     expect(desc.hidden).toBe(false)
-    // 清空插槽 → 移除关联 + 隐藏容器
-    el.innerHTML = ''
+    // 清空插槽 → 移除关联 + 隐藏容器（portal 态桥接节点在宿主内，按文档查询移除双态同源）
+    document.querySelector('p[slot="description"]')!.remove()
     await new Promise((r) => setTimeout(r, 0))
     expect(dialog.getAttribute('aria-describedby')).toBeNull()
     expect(desc.hidden).toBe(true)
@@ -1225,14 +1283,14 @@ describe('OASModal 一期能力增强', () => {
   it('P14 宿主 aria-describedby 属性透传（优先于插槽）', async () => {
     const el = mount({ visible: '', 'aria-describedby': 'ext-desc' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('[role="dialog"]')!
+    const dialog = rootOf(el).querySelector('[role="dialog"]')!
     expect(dialog.getAttribute('aria-describedby')).toBe('ext-desc')
   })
 
   it('P14 无描述内容时不残留 aria-describedby', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector('[role="dialog"]')!
+    const dialog = rootOf(el).querySelector('[role="dialog"]')!
     expect(dialog.getAttribute('aria-describedby')).toBeNull()
   })
 
@@ -1241,8 +1299,8 @@ describe('OASModal 一期能力增强', () => {
   it('P24 role 属性切换 dialog 语义（alertdialog），缺省保持 dialog', async () => {
     const el = mount({ visible: '', role: 'alertdialog' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelectorAll('[role="alertdialog"]').length).toBe(1)
-    expect(el.shadowRoot!.querySelector('[role="dialog"]')).toBeNull()
+    expect(rootOf(el).querySelectorAll('[role="alertdialog"]').length).toBe(1)
+    expect(rootOf(el).querySelector('[role="dialog"]')).toBeNull()
   })
 })
 
@@ -1256,7 +1314,7 @@ describe('OASModal 二期能力增强', () => {
   })
 
   function dialogOf(el: OASModal): HTMLElement {
-    return el.shadowRoot!.querySelector('.dialog') as HTMLElement
+    return rootOf(el).querySelector('.dialog') as HTMLElement
   }
 
   /** 触发关闭动画结束（happy-dom 无真实过渡，手动派发 transitionend） */
@@ -1280,7 +1338,7 @@ describe('OASModal 二期能力增强', () => {
     el.setAttribute('visible', '')
     await Promise.resolve()
     expect(open).toBe(1)
-    expect(el.shadowRoot!.querySelector('.mask')!.hasAttribute('data-open')).toBe(true)
+    expect(rootOf(el).querySelector('.mask')!.hasAttribute('data-open')).toBe(true)
     expect(dialogOf(el).hasAttribute('data-open')).toBe(true)
     expect(dialogOf(el).getAttribute('data-closed')).toBeNull()
   })
@@ -1323,7 +1381,7 @@ describe('OASModal 二期能力增强', () => {
       closeDetail.source = (e as CustomEvent<{ source: string }>).detail.source
     })
     el.addEventListener('oas-closed', () => closed++)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!.click()
     expect(closeDetail.source).toBe('cancel')
     expect(el.hasAttribute('visible')).toBe(false)
     expect(dialogOf(el).getAttribute('data-open')).toBeNull()
@@ -1338,7 +1396,7 @@ describe('OASModal 二期能力增强', () => {
     await Promise.resolve()
     expect(el.opened).toBe(true)
     expect(el.closing).toBe(false)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="cancel"]')!.click()
     expect(el.opened).toBe(false)
     expect(el.closing).toBe(true)
     // closing 期间 removeAttribute 幂等（不重复解锁/派发）
@@ -1433,7 +1491,7 @@ describe('OASModal 二期能力增强', () => {
     outside.focus()
     const el = mount({ visible: '', 'no-mask': '' })
     await Promise.resolve()
-    const mask = el.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const mask = rootOf(el).querySelector<HTMLElement>('.mask')!
     expect(mask.hidden).toBe(true)
     // 打开不抢焦点（非模态）
     expect(document.activeElement).toBe(outside)
@@ -1445,8 +1503,8 @@ describe('OASModal 二期能力增强', () => {
   it('P8 无 no-mask 时遮罩照常显示、打开聚焦（回归对照）', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.mask')!.hidden).toBe(false)
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="cancel"]'))
+    expect(rootOf(el).querySelector<HTMLElement>('.mask')!.hidden).toBe(false)
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="cancel"]'))
   })
 
   it('P8 no-mask 下关闭 / Esc 关闭语义保持（由 no-esc-close 另行关闭 Esc）', async () => {
@@ -1479,7 +1537,9 @@ describe('OASModal 二期能力增强', () => {
     Object.defineProperty(dialog, 'offsetWidth', { configurable: true, value: 520 })
     Object.defineProperty(dialog, 'offsetHeight', { configurable: true, value: 260 })
     // 起手于 (0,0)，拖到视口外右下
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     document.dispatchEvent(pointer('pointermove', vw + 5000, vh + 5000))
     expect(dialog.style.left).toBe(`${vw - 520}px`)
     expect(dialog.style.top).toBe(`${vh - 260}px`)
@@ -1558,6 +1618,7 @@ describe('OASModal 二期能力增强', () => {
     const spot = document.createElement('div')
     spot.tabIndex = -1
     el.appendChild(spot)
+    ;(el as unknown as { update: () => void }).update()
     spot.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(ok).toBe(1)
@@ -1583,6 +1644,7 @@ describe('OASModal 二期能力增强', () => {
     await Promise.resolve()
     const input = document.createElement('input')
     el.appendChild(input)
+    ;(el as unknown as { update: () => void }).update()
     input.focus()
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
@@ -1594,7 +1656,7 @@ describe('OASModal 二期能力增强', () => {
   it('P21 焦点在原生按钮上时 Enter 不重复触发（交还按钮原生激活）', async () => {
     const el = mount({ visible: '', 'confirm-on-enter': '', 'no-cancel': '' })
     await Promise.resolve()
-    const okBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
+    const okBtn = rootOf(el).querySelector<HTMLElement>('[part="ok"]')!
     okBtn.focus()
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
@@ -1609,7 +1671,7 @@ describe('OASModal 二期能力增强', () => {
     await Promise.resolve()
     el.addEventListener('oas-before-close', (e) => e.preventDefault())
     const dialog = dialogOf(el)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    rootOf(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(el.hasAttribute('visible')).toBe(true)
     expect(dialog.classList.contains('oas-shake')).toBe(true)
     await new Promise((r) => setTimeout(r, 400))
@@ -1633,20 +1695,22 @@ describe('OASModal 二期能力增强', () => {
     icon.setAttribute('slot', 'close-icon')
     icon.textContent = '关闭'
     el.appendChild(icon)
+    // portal 态下开态新增的 light 子节点经 update → bridgeSlots 补桥接进宿主
+    ;(el as unknown as { update: () => void }).update()
     await Promise.resolve()
-    const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="close-icon"]')!
+    const slot = rootOf(el).querySelector<HTMLSlotElement>('slot[name="close-icon"]')!
     const assigned = slot.assignedNodes()
     expect(assigned.length).toBe(1)
     // 插槽分配内容即自定义关闭图标（shadow textContent 不扁平化，断言分配到 light DOM 节点）
     expect(assigned[0]!.textContent).toContain('关闭')
     // 关闭按钮本体仍可点
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.hidden).toBe(false)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="close"]')!.hidden).toBe(false)
   })
 
   it('P27 无 close-icon 插槽内容时回退默认 ✕ 字符', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const closeBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const closeBtn = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
     expect(closeBtn.textContent).toContain('✕')
   })
 })
@@ -1663,9 +1727,9 @@ describe('OASModal 对话框点击冒泡与关闭回写契约', () => {
     document.addEventListener('click', onDoc)
     try {
       // 命中对话框 body 空白（非任何关闭入口）——模拟 React 根委托收 dialog 内点击
-      el.shadowRoot!.querySelector<HTMLElement>('.body')!.dispatchEvent(
-        new MouseEvent('click', { bubbles: true, composed: true }),
-      )
+      rootOf(el)
+        .querySelector<HTMLElement>('.body')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     } finally {
       document.removeEventListener('click', onDoc)
     }
@@ -1685,9 +1749,9 @@ describe('OASModal 对话框点击冒泡与关闭回写契约', () => {
     })
     document.addEventListener('click', onDoc)
     try {
-      el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.dispatchEvent(
-        new MouseEvent('click', { bubbles: true, composed: true }),
-      )
+      rootOf(el)
+        .querySelector<HTMLElement>('[part="close"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     } finally {
       document.removeEventListener('click', onDoc)
     }
@@ -1700,9 +1764,12 @@ describe('OASModal 对话框点击冒泡与关闭回写契约', () => {
     const paths: Array<[string, (el: OASModal) => void]> = [
       [
         '遮罩点击',
-        (el) => el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+        (el) =>
+          rootOf(el)
+            .querySelector('.mask')!
+            .dispatchEvent(new MouseEvent('click', { bubbles: true })),
       ],
-      ['✕ 按钮', (el) => el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()],
+      ['✕ 按钮', (el) => rootOf(el).querySelector<HTMLElement>('[part="close"]')!.click()],
       ['Esc', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
       ['编程 close()', (el) => el.close('programmatic')],
     ]
@@ -1736,11 +1803,11 @@ describe('OASModal z-index（层级覆盖，PRD P1-15）', () => {
   })
 
   function maskOf(el: OASModal): HTMLElement {
-    return el.shadowRoot!.querySelector('.mask')!
+    return rootOf(el).querySelector('.mask')!
   }
 
   function dialogOf(el: OASModal): HTMLElement {
-    return el.shadowRoot!.querySelector('.dialog')!
+    return rootOf(el).querySelector('.dialog')!
   }
 
   it('z-index 进 observedAttributes', () => {
@@ -1838,7 +1905,7 @@ describe('OASModal z-index（层级覆盖，PRD P1-15）', () => {
 
 describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {
   function maxBtnOf(el: OASModal): HTMLButtonElement {
-    return el.shadowRoot!.querySelector<HTMLButtonElement>('[part="maximize"]')!
+    return rootOf(el).querySelector<HTMLButtonElement>('[part="maximize"]')!
   }
 
   /** i18n key 收录前的组件侧英文兜底（与实现同一判定），收录后跟随 locale */
@@ -1864,7 +1931,7 @@ describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {
     el.setAttribute('maximizable', '')
     const btn = maxBtnOf(el)
     expect(btn.hidden).toBe(false)
-    const close = el.shadowRoot!.querySelector('[part="close"]')!
+    const close = rootOf(el).querySelector('[part="close"]')!
     expect(btn.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING, '最大化按钮应在 ✕ 之前').toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
@@ -1872,7 +1939,7 @@ describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {
 
   it('点击最大化：data-fullscreen 标记 + width 内联清除 + oas-maximize(maximized=true)；再点还原', () => {
     const el = mount({ visible: '', maximizable: '', width: '640px' })
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     const btn = maxBtnOf(el)
     let detail: unknown
     el.addEventListener('oas-maximize', (e: Event) => (detail = (e as CustomEvent).detail))
@@ -1890,15 +1957,19 @@ describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {
 
   it('最大化等同 fullscreen 语义：draggable 失效，还原后恢复', () => {
     const el = mount({ visible: '', maximizable: '', draggable: '' })
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     maxBtnOf(el).click()
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     document.dispatchEvent(pointer('pointermove', 100, 50))
     expect(el.hasAttribute('dragging'), '最大化下拖拽失效').toBe(false)
     expect(dialog.style.left).toBe('')
     document.dispatchEvent(pointer('pointerup', 100, 50))
     maxBtnOf(el).click()
-    el.shadowRoot!.querySelector('.header')!.dispatchEvent(pointer('pointerdown', 0, 0))
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
     document.dispatchEvent(pointer('pointermove', 100, 50))
     expect(el.hasAttribute('dragging'), '还原后拖拽恢复').toBe(true)
     document.dispatchEvent(pointer('pointerup', 100, 50))
@@ -1921,7 +1992,7 @@ describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {
 
   it('maximizable 移除时若处于最大化：静默还原（不残留无按钮的全屏态）', () => {
     const el = mount({ visible: '', maximizable: '' })
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
     maxBtnOf(el).click()
     expect(dialog.hasAttribute('data-fullscreen')).toBe(true)
     el.removeAttribute('maximizable')
@@ -1946,7 +2017,7 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
   })
 
   function mediaOf(el: OASModal): HTMLElement {
-    return el.shadowRoot!.querySelector<HTMLElement>('[part="media"]')!
+    return rootOf(el).querySelector<HTMLElement>('[part="media"]')!
   }
 
   // ===== slot="media" 媒体区 =====
@@ -1955,13 +2026,14 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
     const media = mediaOf(el)
-    const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="media"]')!
+    const slot = rootOf(el).querySelector<HTMLSlotElement>('slot[name="media"]')!
     expect(media.hidden, '无内容隐藏（不占位）').toBe(true)
     // 注入媒体内容 → 显示并分配到媒体 slot
     const img = document.createElement('img')
     img.setAttribute('slot', 'media')
     img.src = 'thumb.png'
     el.appendChild(img)
+    ;(el as unknown as { update: () => void }).update()
     await new Promise((r) => setTimeout(r, 0))
     expect(media.hidden, '有内容显示').toBe(false)
     expect(slot.assignedNodes()).toContain(img)
@@ -1972,9 +2044,11 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
     const img = document.createElement('img')
     img.setAttribute('slot', 'media')
     el.appendChild(img)
+    ;(el as unknown as { update: () => void }).update()
     await new Promise((r) => setTimeout(r, 0))
     expect(mediaOf(el).hidden).toBe(false)
-    el.removeChild(img)
+    // portal 态下桥接节点位于 portal 宿主内，按文档查询移除（原位/portal 双态同源）
+    document.querySelector('img[slot="media"]')!.remove()
     await new Promise((r) => setTimeout(r, 0))
     expect(mediaOf(el).hidden).toBe(true)
   })
@@ -2015,13 +2089,13 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
   it('sticky-footer 下对话框仍为纵向 flex、body 可滚、footer 常驻（页脚吸底结构成立）', async () => {
     const el = mount({ visible: '', 'sticky-footer': '' })
     await Promise.resolve()
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
-    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!
+    const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
+    const body = rootOf(el).querySelector<HTMLElement>('[part="body"]')!
     expect(getComputedStyle(dialog).display).toBe('flex')
     expect(getComputedStyle(dialog).flexDirection).toBe('column')
     expect(getComputedStyle(body).overflowY).toBe('auto')
     // footer 是 body 的后续兄弟节点（flex 列布局下自然吸底，不随正文滚走）
-    const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!
+    const footer = rootOf(el).querySelector<HTMLElement>('[part="footer"]')!
     expect(body.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
@@ -2087,7 +2161,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
     modal.removeAttribute('visible')
     expect(document.body.style.overflow, 'drawer 仍打开时不得解锁').toBe('hidden')
     drawer.removeAttribute('visible')
-    drawer.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
+    drawerRootOf(drawer).querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     expect(document.body.style.overflow).toBe('')
   })
 
@@ -2097,7 +2171,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
     const drawer = mountDrawer({ visible: '' })
     modal.removeAttribute('visible')
     drawer.removeAttribute('visible')
-    drawer.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
+    drawerRootOf(drawer).querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     expect(document.body.style.overflow).toBe('scroll')
   })
 
@@ -2121,7 +2195,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
     // 打开时 previousFocus 记录的是宿主（document.activeElement）
-    el.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    rootOf(el).querySelector<HTMLElement>('.close-btn')!.click()
     await Promise.resolve()
     expect(el.hasAttribute('visible')).toBe(false)
     expect(document.activeElement, '焦点应经 shadow 内控件回到宿主').toBe(opener)
@@ -2144,7 +2218,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
 
     const el = mount({ visible: '' })
     await Promise.resolve()
-    el.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    rootOf(el).querySelector<HTMLElement>('.close-btn')!.click()
     await Promise.resolve()
     // 应跳过 hidden 按钮，落到可见按钮（焦点回宿主，而不是掉 body）
     expect(document.activeElement, '隐藏按钮被跳过，焦点回宿主').toBe(opener)
@@ -2159,7 +2233,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
 
     const el = mount({ visible: '' })
     await Promise.resolve()
-    el.shadowRoot!.querySelector<HTMLElement>('.close-btn')!.click()
+    rootOf(el).querySelector<HTMLElement>('.close-btn')!.click()
     await Promise.resolve()
     expect(document.activeElement).toBe(opener)
   })
@@ -2176,14 +2250,14 @@ describe('浮层栈：modal × drawer 交叉', () => {
     await Promise.resolve()
     const upper = mount({ visible: '' })
     await Promise.resolve()
-    expect(document.activeElement?.tagName, '焦点在最上层模态').toBe('OAS-MODAL')
+    expect(document.activeElement, '焦点在最上层模态交互宿主').toBe(hostOrSelf(upper))
 
     lower.removeAttribute('visible')
     await Promise.resolve()
     expect(lower.hasAttribute('visible')).toBe(false)
     expect(upper.hasAttribute('visible')).toBe(true)
-    // 焦点必须仍在最上层模态（happy-dom 将 shadow 焦点重定向为宿主）
-    expect(document.activeElement, '下层关闭后焦点不被抢回，留在上层模态').toBe(upper)
+    // 焦点必须仍在最上层模态（happy-dom 将 shadow 焦点重定向为宿主：portal 宿主或组件元素）
+    expect(document.activeElement, '下层关闭后焦点不被抢回，留在上层模态').toBe(hostOrSelf(upper))
     lowerTrigger.remove()
   })
 
@@ -2230,7 +2304,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
     document.body.appendChild(bg)
     const el = mount({ visible: '' })
     expect(bg.hasAttribute('inert'), '打开即屏蔽背景').toBe(true)
-    expect(el.hasAttribute('inert'), '模态自身不屏蔽').toBe(false)
+    expect(hostOrSelf(el).hasAttribute('inert'), '交互面（组件或 portal 宿主）不屏蔽').toBe(false)
     expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
     el.removeAttribute('visible')
     expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
@@ -2276,11 +2350,12 @@ describe('浮层栈：modal × drawer 交叉', () => {
     document.body.appendChild(bg)
     const outer = mount({ visible: '' })
     expect(bg.hasAttribute('inert')).toBe(true)
+    expect(hostOrSelf(outer).hasAttribute('inert'), '外层为栈顶时交互面豁免').toBe(false)
     const inner = mount({ visible: '' })
-    expect(outer.hasAttribute('inert'), '下层模态被栈顶屏蔽').toBe(true)
+    expect(hostOrSelf(outer).hasAttribute('inert'), '下层模态交互面被栈顶屏蔽').toBe(true)
     expect(bg.hasAttribute('inert'), '背景保持屏蔽').toBe(true)
     inner.removeAttribute('visible')
-    expect(outer.hasAttribute('inert'), '栈顶关闭后外层恢复可交互').toBe(false)
+    expect(hostOrSelf(outer).hasAttribute('inert'), '栈顶关闭后外层恢复可交互').toBe(false)
     outer.removeAttribute('visible')
     expect(bg.hasAttribute('inert'), '全部关闭还原').toBe(false)
   })
@@ -2417,7 +2492,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
       const el = mount({ title: '键盘适配' })
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
       mockDialogBox(dialog, 520, 300)
       el.setAttribute('visible', '')
 
@@ -2450,7 +2525,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
       const centered = mount({ title: '居中', centered: '' })
-      const cDialog = centered.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const cDialog = rootOf(centered).querySelector<HTMLElement>('[part="dialog"]')!
       mockDialogBox(cDialog, 400, 200)
       centered.setAttribute('visible', '')
       // CSS margin:auto 可视带内居中契约：top=bandTop(120)、bottom=innerHeight-bandBottom(200)、
@@ -2469,7 +2544,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       expect(cDialog.style.left).toBe('')
 
       const fs = mount({ title: '全屏', fullscreen: '' })
-      const fDialog = fs.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const fDialog = rootOf(fs).querySelector<HTMLElement>('[part="dialog"]')!
       mockDialogBox(fDialog, 720, 380)
       fs.setAttribute('visible', '')
       expect(fDialog.style.top).toBe('120px')
@@ -2489,7 +2564,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
       const el = mount({ fullscreen: '' })
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
       mockDialogBox(dialog, 720, 380)
       el.setAttribute('visible', '')
       const fitted = '40px|120px|720px|380px'
@@ -2510,7 +2585,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
       const el = mount({ fullscreen: '' })
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
       mockDialogBox(dialog, 800, 380)
       el.setAttribute('visible', '')
       expect(dialog.style.height).toBe('380px')
@@ -2541,7 +2616,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       try {
         const stub = installVv({ width: 785, height: 700, offsetTop: 0 })
         const el = mount({ position: 'top', 'no-scroll-lock': '' })
-        const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+        const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
         mockDialogBox(dialog, 520, 300)
         el.setAttribute('visible', '')
         expect(stub.count()).toBe(2)
@@ -2560,8 +2635,8 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
       const el = mount({ draggable: '', width: '320px' })
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
-      const header = el.shadowRoot!.querySelector<HTMLElement>('.header')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
+      const header = rootOf(el).querySelector<HTMLElement>('.header')!
       mockDialogBox(dialog, 320, 200)
       el.setAttribute('visible', '')
       header.dispatchEvent(new PointerEvent('pointerdown', { clientX: 200, clientY: 150, button: 0, bubbles: true }))
@@ -2577,7 +2652,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 300, height: 380, offsetLeft: 0, offsetTop: 120 })
       const el = mount({})
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
       mockDialogBox(dialog, 284, 200)
       el.setAttribute('visible', '')
       expect(dialog.style.minWidth).toBe('0px')
@@ -2593,8 +2668,8 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 800, height: 700, offsetTop: 0 })
       const el = mount({ centered: '', draggable: '' })
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
-      const header = el.shadowRoot!.querySelector<HTMLElement>('.header')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
+      const header = rootOf(el).querySelector<HTMLElement>('.header')!
       mockDialogBox(dialog, 400, 200)
       el.setAttribute('visible', '')
       header.dispatchEvent(new PointerEvent('pointerdown', { clientX: 240, clientY: 130, button: 0, bubbles: true }))
@@ -2616,8 +2691,8 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 800, height: 700, offsetTop: 0 })
       const el = mount({ title: '拖拽', width: '600px', draggable: '' })
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
-      const header = el.shadowRoot!.querySelector<HTMLElement>('.header')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
+      const header = rootOf(el).querySelector<HTMLElement>('.header')!
       mockDialogBox(dialog, 600, 300)
       el.setAttribute('visible', '')
       expect(dialog.style.width).toBe('600px')
@@ -2656,7 +2731,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       setLayoutSize(800, 700)
       delete (window as { visualViewport?: VisualViewport }).visualViewport
       const plain = mount({ visible: '' })
-      const plainDialog = plain.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const plainDialog = rootOf(plain).querySelector<HTMLElement>('[part="dialog"]')!
       expect(plainDialog.style.top).toBe('')
       expect(plainDialog.style.maxHeight).toBe('')
       plain.remove()
@@ -2669,7 +2744,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       expect(stub.count()).toBe(0)
       expect(cancelSpy).toHaveBeenCalled()
       await nextFrame()
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const dialog = rootOf(el).querySelector<HTMLElement>('[part="dialog"]')!
       expect(dialog.style.top).toBe('')
     })
   })
@@ -2685,7 +2760,7 @@ describe('OASModal 动画监听治理（快速开关 / 清理累积）', () => {
   })
 
   function dialogOf(el: OASModal): HTMLElement {
-    return el.shadowRoot!.querySelector('.dialog') as HTMLElement
+    return rootOf(el).querySelector('.dialog') as HTMLElement
   }
 
   function cleanupFnsLength(el: OASModal): number {
@@ -2839,5 +2914,250 @@ describe('OASModal 动画监听治理（快速开关 / 清理累积）', () => {
       timerSpy.mockRestore()
       el.remove()
     }
+  })
+})
+
+describe('默认 portal（portal 缺省 on）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+  })
+
+  function hostOf(el: OASModal): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  function mountRich(attrs: Record<string, string> = {}): OASModal {
+    const el = new OASModal()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = `裸文本<strong>加粗</strong><span slot="title">默认标题</span><span slot="description">默认描述</span><div slot="footer"><button id="def-footer-btn" type="button">底栏按钮</button></div>`
+    document.body.appendChild(el)
+    return el
+  }
+
+  it('portal 进 observedAttributes；不设 append-to 打开即挂入 body 下 .oas-portal-modal，全插槽（含裸文本与命名 slot）桥接可见', () => {
+    expect(OASModal.observedAttributes).toContain('portal')
+    const el = mountRich({ visible: '' })
+    const host = hostOf(el)
+    expect(host, '缺省 on：打开即建 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentElement, '未设 append-to 时宿主挂 document.body').toBe(document.body)
+    expect(host!.hasAttribute('data-oas-modal-portal')).toBe(true)
+    expect(el.shadowRoot!.querySelector('.dialog'), '面板已搬出组件 shadow').toBeNull()
+    const root = host!.shadowRoot!
+    expect(root.querySelectorAll('.mask').length).toBe(1)
+    expect(root.querySelectorAll('.dialog').length).toBe(1)
+    // 裸文本与元素/命名插槽载体全部桥接进宿主 light DOM
+    expect(host!.textContent).toContain('裸文本')
+    expect(host!.querySelector('strong')?.textContent).toBe('加粗')
+    expect(host!.querySelector('span[slot="title"]')?.textContent).toBe('默认标题')
+    expect(host!.querySelector('span[slot="description"]')?.textContent).toBe('默认描述')
+    expect(host!.querySelector('#def-footer-btn')?.textContent).toBe('底栏按钮')
+    // slot 分配真实命中
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('.body slot:not([name])')!
+        .assignedNodes()
+        .map((n) => n.textContent)
+        .join(''),
+    ).toBe('裸文本加粗')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="title"]')!
+        .assignedNodes()
+        .map((n) => n.textContent),
+    ).toContain('默认标题')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="description"]')!
+        .assignedNodes()
+        .map((n) => n.textContent),
+    ).toContain('默认描述')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="footer"]')!
+        .assignedNodes()
+        .some((n) => n.textContent?.includes('底栏按钮')),
+    ).toBe(true)
+    expect(root.querySelector<HTMLElement>('[part="description"]')!.hidden, '描述区随插槽内容解除隐藏').toBe(false)
+    expect(root.querySelector<HTMLElement>('.footer-actions')!.hidden, 'footer 插槽覆盖内置按钮组').toBe(true)
+  })
+
+  it('portal="off"（大小写不敏感）保持组件 shadow 原位，不建 portal 宿主', () => {
+    const el = mountRich({ visible: '', portal: 'OFF' })
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('.dialog')!.hasAttribute('data-open')).toBe(true)
+  })
+
+  it('开态动态切 portal="off" 立即还原组件 shadow 原位，切回 on 重新挂载（同一节点复用）', () => {
+    const el = mountRich({ visible: '' })
+    const dialog = hostOf(el)!.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el), '开态切 off 立即拆会话').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('.dialog'), '面板立即还原组件 shadow').toBe(dialog)
+    expect(dialog.hasAttribute('data-open'), '还原后面板仍处打开态').toBe(true)
+    el.setAttribute('portal', 'on')
+    const host = hostOf(el)
+    expect(host, '切回 on 重新挂载').toBeInstanceOf(HTMLElement)
+    expect(host!.shadowRoot!.querySelector('.dialog')).toBe(dialog)
+  })
+
+  it('显式 append-to 优先（不受 portal="off" 影响）；选择器未命中立即拆回原位（不回退 body）', () => {
+    const box = document.createElement('div')
+    box.id = 'modal-explicit-box'
+    document.body.appendChild(box)
+    const el = mountRich({ visible: '', portal: 'off', 'append-to': '#modal-explicit-box' })
+    expect(box.querySelector('.oas-portal-modal'), '显式 append-to 优先于 portal="off"').toBeInstanceOf(HTMLElement)
+    // 开态改成未命中选择器：立即拆回原位，不回落默认 body
+    el.setAttribute('append-to', '#no-such-modal-box')
+    expect(document.querySelector('.oas-portal-modal')).toBeNull()
+    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    // 缺省 on 下选择器未命中同样立即原位，不回落 body
+    el.removeAttribute('portal')
+    expect(document.querySelector('.oas-portal-modal')).toBeNull()
+    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    // 改回 body 选择器：重新挂入 body
+    el.setAttribute('append-to', 'body')
+    expect(hostOf(el)!.parentElement).toBe(document.body)
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）恒原位；移回 document 后按缺省 on 挂载', () => {
+    const wrap = document.createElement('div')
+    const wrapRoot = wrap.attachShadow({ mode: 'open' })
+    document.body.appendChild(wrap)
+    const el = new OASModal()
+    el.setAttribute('visible', '')
+    el.innerHTML = '<p>内嵌内容</p>'
+    wrapRoot.appendChild(el)
+    expect(el.getRootNode()).toBe(wrapRoot)
+    expect(hostOf(el), '内嵌 shadow 内不建 portal 宿主').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    // 移回 document：同一实例按缺省 on 挂载
+    document.body.appendChild(el)
+    expect(hostOf(el), '回到 document 后默认挂载').toBeInstanceOf(HTMLElement)
+    expect(hostOf(el)!.querySelector('p')?.textContent).toBe('内嵌内容')
+  })
+
+  it('SSR 渲染段（__OAS_SSR__）不挂载：层容器拆净、mask/dialog 留组件 shadow 模板原位', () => {
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    const el = mountRich({ visible: '' })
+    expect(hostOf(el), 'SSR 不建 portal 宿主').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('.modal-layer'), 'SSR 拒挂不残留层容器').toBeNull()
+    const children = [...el.shadowRoot!.children].map((n) => `${n.tagName}.${n.className}`)
+    expect(children).toEqual(['STYLE.', 'DIV.mask', 'DIV.dialog'])
+  })
+
+  it('关闭动画播完再拆会话：closing 期间宿主与插槽保留，transitionend 后宿主清零、插槽逐字节还原', () => {
+    const el = mountRich({ visible: '' })
+    const host = hostOf(el)!
+    el.removeAttribute('visible')
+    expect(el.closing).toBe(true)
+    expect(hostOf(el), '关闭动画中会话保留（过渡在 portal 内播完）').toBe(host)
+    expect(host.querySelector('#def-footer-btn'), '动画中插槽仍在宿主').toBeInstanceOf(HTMLElement)
+    host.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    expect(el.closing).toBe(false)
+    expect(hostOf(el), '动画结束后宿主清零').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    const seq = [...el.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? `#${n.textContent}` : n.nodeName))
+    expect(seq).toEqual(['#裸文本', 'STRONG', 'SPAN', 'SPAN', 'DIV'])
+  })
+
+  it('焦点陷阱与归还：默认 portal 态 Tab 圈内循环不漏出，Esc 关闭动画后宿主清零且焦点归还触发器', () => {
+    const trigger = document.createElement('button')
+    trigger.id = 'def-portal-trigger'
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const el = new OASModal()
+    el.setAttribute('no-footer', '')
+    el.innerHTML = '<button id="def-a">甲</button><button id="def-b">乙</button>'
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    const host = hostOf(el)!
+    const closeBtn = host.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const btnB = host.querySelector<HTMLElement>('#def-b')!
+    expect(document.activeElement, '打开默认聚焦圈首 ✕（portal 宿主重定向）').toBe(host)
+    expect(host.shadowRoot!.activeElement).toBe(closeBtn)
+    btnB.focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    expect(document.activeElement, '末位插槽按钮 Tab 回圈首不漏出').toBe(host)
+    expect(host.shadowRoot!.activeElement).toBe(closeBtn)
+    closeBtn.focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true }))
+    expect(document.activeElement, '圈首 Shift+Tab 回末位插槽按钮').toBe(btnB)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(el.hasAttribute('visible')).toBe(false)
+    expect(hostOf(el), 'Esc 后关闭动画期间宿主保留').toBe(host)
+    host.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.activeElement, '关闭动画结束后焦点归还触发器').toBe(trigger)
+  })
+
+  it('开态向组件壳动态 appendChild 子节点（条件渲染/命令式后填内容）自动桥接进宿主，移除后同步回收', async () => {
+    const el = mount({ visible: '', 'no-footer': '' })
+    const host = hostOf(el)!
+    expect(host.querySelector('#late-btn')).toBeNull()
+    const btn = document.createElement('button')
+    btn.id = 'late-btn'
+    btn.textContent = '后补按钮'
+    el.appendChild(btn)
+    await Promise.resolve()
+    expect(host.querySelector('#late-btn'), '新增子节点经观察器自动桥接进 portal 宿主').toBe(btn)
+    expect(host.shadowRoot!.querySelector<HTMLSlotElement>('.body slot:not([name])')!.assignedElements()).toContain(btn)
+    btn.remove()
+    await Promise.resolve()
+    expect(host.querySelector('#late-btn')).toBeNull()
+  })
+
+  it('initial-focus 打开边沿未命中、随后桥接补入命中元素时补焦；焦点已被外部显式移走则不抢', async () => {
+    const el = new OASModal()
+    el.setAttribute('initial-focus', 'input, textarea')
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    const host = hostOf(el)!
+    expect(document.activeElement, '未命中时回退聚焦内置按钮（重定向为宿主）').toBe(host)
+    const input = document.createElement('input')
+    el.appendChild(input)
+    await Promise.resolve()
+    expect(document.activeElement, '桥接补入输入框后按 initial-focus 补焦').toBe(input)
+
+    // 对照：同步代码在追加后显式聚焦外部按钮，桥接补焦不得抢回
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    const el2 = new OASModal()
+    el2.setAttribute('initial-focus', 'input')
+    el2.setAttribute('no-mask', '')
+    document.body.appendChild(el2)
+    el2.setAttribute('visible', '')
+    const input2 = document.createElement('input')
+    el2.appendChild(input2)
+    outside.focus()
+    await Promise.resolve()
+    expect(document.activeElement, '外部已显式聚焦时不抢焦').toBe(outside)
+  })
+
+  it('背景 inert 豁免：默认 portal 宿主豁免、背景屏蔽；嵌套模态仅栈顶宿主豁免，全关还原', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const outer = mountRich({ visible: '' })
+    const outerHost = hostOf(outer)!
+    expect(bg.hasAttribute('inert')).toBe(true)
+    expect(outerHost.hasAttribute('inert'), '默认 portal 交互宿主豁免背景 inert').toBe(false)
+    expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
+
+    const inner = mountRich({ visible: '' })
+    const innerHost = hostOf(inner)!
+    expect(outerHost.hasAttribute('inert'), '下层模态 portal 宿主被栈顶屏蔽').toBe(true)
+    expect(innerHost.hasAttribute('inert'), '栈顶模态宿主豁免').toBe(false)
+    inner.removeAttribute('visible')
+    expect(outerHost.hasAttribute('inert'), '关栈顶后下层宿主恢复豁免').toBe(false)
+    outer.removeAttribute('visible')
+    expect(bg.hasAttribute('inert')).toBe(false)
+    expect(outer.hasAttribute('inert'), '全关后组件壳无残留 inert').toBe(false)
   })
 })

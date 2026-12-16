@@ -16,6 +16,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { up } from './helpers'
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+    __ovlLight: (el: Element | null | undefined) => Element | null
+    __ovlInner: (scope: string, tag: string) => Element | null
+  }
+}
+
 /** 页面就绪：en 语言包已注册（demo 脚本 setCpLocale 挂载晚于 registerLocale，即注册完成信号） */
 async function pageReady(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -97,6 +106,31 @@ async function bridgedBtnDisabled(page: Page, portal: boolean): Promise<boolean>
     return (btn.shadowRoot.querySelector('button') as HTMLButtonElement).disabled
   }, portal)
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      const cls = '.oas-portal-' + comp
+      // fullscreenElement === owner 时宿主挂在 owner.shadowRoot 直接子级；其余在 document 树
+      const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>(cls)
+      if (
+        inOwnShadow &&
+        (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+      ) {
+        return inOwnShadow
+      }
+      return (
+        [...document.querySelectorAll<HTMLElement>(cls)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+    window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
+  })
+})
 
 test('provider disabled 动态加/删：portal 内桥接按钮禁用态即时跟随，非 portal 对照一致', async ({ page }) => {
   await pageReady(page)
@@ -537,13 +571,15 @@ test('tooltip open+disabled+append-to 不挂 portal 宿主：后续 modal mask �
   })
   await page.waitForFunction(
     () =>
-      document.querySelector('#m2-modal')?.shadowRoot?.querySelector('[part="mask"]')?.hasAttribute('data-open') ===
-      true,
+      window
+        .__ovlRoot(document.querySelector('#m2-modal'))
+        ?.querySelector('[part="mask"]')
+        ?.hasAttribute('data-open') === true,
     undefined,
     { timeout: 5000 },
   )
   const zDisabled = await page.evaluate(() => {
-    const mask = document.querySelector('#m2-modal')!.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+    const mask = window.__ovlRoot(document.querySelector('#m2-modal'))!.querySelector<HTMLElement>('[part="mask"]')!
     return Number(getComputedStyle(mask).zIndex)
   })
   expect(zDisabled, '禁用 tooltip 不推高 modal：mask z 保持 1050').toBe(1050)
@@ -569,13 +605,15 @@ test('tooltip open+disabled+append-to 不挂 portal 宿主：后续 modal mask �
   })
   await page.waitForFunction(
     () =>
-      document.querySelector('#m2-modal-2')?.shadowRoot?.querySelector('[part="mask"]')?.hasAttribute('data-open') ===
-      true,
+      window
+        .__ovlRoot(document.querySelector('#m2-modal-2'))
+        ?.querySelector('[part="mask"]')
+        ?.hasAttribute('data-open') === true,
     undefined,
     { timeout: 5000 },
   )
   const zEnabled = await page.evaluate(() => {
-    const mask = document.querySelector('#m2-modal-2')!.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+    const mask = window.__ovlRoot(document.querySelector('#m2-modal-2'))!.querySelector<HTMLElement>('[part="mask"]')!
     return Number(getComputedStyle(mask).zIndex)
   })
   expect(zEnabled, '合法打开的 tooltip 正常入账：modal 被抬到 1081').toBe(1081)
@@ -689,8 +727,10 @@ test('popover 断连后微任务复活防御：remove 后滚动锁/监听零残�
   await page.evaluate(() => document.querySelector('#dc-other')!.setAttribute('open', ''))
   await page.waitForFunction(
     () =>
-      document.querySelector('#dc-other')?.shadowRoot?.querySelector('[part="panel"]')?.getAttribute('aria-hidden') ===
-      'false',
+      window
+        .__ovlRoot(document.querySelector('#dc-other'))
+        ?.querySelector('[part="panel"]')
+        ?.getAttribute('aria-hidden') === 'false',
     undefined,
     { timeout: 5000 },
   )

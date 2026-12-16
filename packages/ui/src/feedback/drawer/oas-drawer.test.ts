@@ -18,8 +18,21 @@ function mount(attrs: Record<string, string> = {}, content = '<p>抽屉内容</p
   return el
 }
 
+/** 交互面所在 shadow 根：默认 portal 态取所属 portal 宿主 shadow；原位/关闭拆回后取组件 shadow */
+function rootOf(el: Element): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
+/** 焦点宿主重定向目标：portal 态为 portal 宿主 div，原位为组件元素自身 */
+function hostOrSelf(el: Element): HTMLElement {
+  return rootOf(el).host as HTMLElement
+}
+
 function panel(el: OASDrawer): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+  return rootOf(el).querySelector<HTMLElement>('[part="panel"]')!
 }
 
 /** 触发打开动画结束（happy-dom 无真实过渡，手动派发 transitionend） */
@@ -68,9 +81,9 @@ describe('OASDrawer', () => {
   it('visible 时渲染面板，placement 默认 right', async () => {
     const el = mount({ visible: '', title: '筛选' })
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelectorAll('[part="panel"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[part="panel"]').length).toBe(1)
     expect(panel(el).getAttribute('role')).toBe('dialog')
-    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('筛选')
+    expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('筛选')
   })
 
   it('visible 缺省时隐藏（aria-hidden=true，面板常驻 DOM）', () => {
@@ -83,7 +96,7 @@ describe('OASDrawer', () => {
     await Promise.resolve()
     let close = 0
     el.addEventListener('oas-close', () => close++)
-    ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="close"]') as HTMLElement).click()
     expect(el.hasAttribute('visible')).toBe(false)
     expect(close).toBe(1)
   })
@@ -93,7 +106,7 @@ describe('OASDrawer', () => {
     await Promise.resolve()
     let ok = 0
     el.addEventListener('oas-ok', () => ok++)
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(el.hasAttribute('visible')).toBe(false)
     expect(ok).toBe(1)
   })
@@ -184,7 +197,7 @@ describe('OASDrawer', () => {
     el.setAttribute('visible', '')
     expect(open).toBe(1)
     expect(panel(el).getAttribute('data-open')).toBe('')
-    expect(el.shadowRoot!.querySelector('.mask')!.getAttribute('data-open')).toBe('')
+    expect(rootOf(el).querySelector('.mask')!.getAttribute('data-open')).toBe('')
   })
 
   it('打开动画结束（transitionend）后派发 oas-opened', () => {
@@ -204,7 +217,7 @@ describe('OASDrawer', () => {
       closeDetail = (e as CustomEvent).detail
     })
     el.addEventListener('oas-closed', () => closed++)
-    ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="close"]') as HTMLElement).click()
     expect(closeDetail?.source).toBe('close')
     expect(closed).toBe(0)
     panel(el).dispatchEvent(new Event('transitionend'))
@@ -254,29 +267,29 @@ describe('OASDrawer', () => {
 
   it('焦点陷阱：末位元素按 Tab 循环回首位', () => {
     const el = mount({ visible: '' })
-    const ok = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
-    const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const ok = rootOf(el).querySelector<HTMLElement>('[part="ok"]')!
+    const close = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
     ok.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    expect(el.shadowRoot!.activeElement).toBe(close)
+    expect(rootOf(el).activeElement).toBe(close)
   })
 
   it('焦点陷阱：首位元素 Shift+Tab 回末位', () => {
     const el = mount({ visible: '' })
-    const ok = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
-    const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const ok = rootOf(el).querySelector<HTMLElement>('[part="ok"]')!
+    const close = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
     close.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
-    expect(el.shadowRoot!.activeElement).toBe(ok)
+    expect(rootOf(el).activeElement).toBe(ok)
   })
 
   it('no-focus-trap 关闭圈禁', () => {
     const el = mount({ visible: '', 'no-focus-trap': '' })
-    const ok = el.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
-    const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const ok = rootOf(el).querySelector<HTMLElement>('[part="ok"]')!
+    const close = rootOf(el).querySelector<HTMLElement>('[part="close"]')!
     ok.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    expect(el.shadowRoot!.activeElement).toBe(ok)
+    expect(rootOf(el).activeElement).toBe(ok)
   })
 
   it('归还守卫②：关闭动画期间用户自行移焦，焦点不被拉回触发元素（review I-2 钉住）', () => {
@@ -314,7 +327,7 @@ describe('OASDrawer', () => {
     const inner = anchor.shadowRoot!.querySelector<HTMLElement>('#vis')!
     inner.focus()
     const el = mount({ visible: '' })
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="close"]'))
     closeSync(el)
     // happy-dom 将 shadow 内焦点 retarget 到宿主：归还落在宿主即证明 focus() 生效
     expect(document.activeElement, '焦点归还到触发元素宿主（不掉 body）').toBe(anchor)
@@ -327,7 +340,7 @@ describe('OASDrawer', () => {
     trigger.focus()
     const el = mount({ visible: '' })
     // 初始焦点：默认 ✕ 按钮
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="close"]'))
     closeSync(el)
     expect(document.activeElement).toBe(trigger)
   })
@@ -341,7 +354,7 @@ describe('OASDrawer', () => {
       before++
       e.preventDefault()
     })
-    ;(el.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="cancel"]') as HTMLElement).click()
     expect(before).toBe(1)
     expect(el.hasAttribute('visible')).toBe(true)
   })
@@ -350,11 +363,14 @@ describe('OASDrawer', () => {
     const sources: Array<[string, (el: OASDrawer) => void]> = [
       [
         'mask',
-        (el) => el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+        (el) =>
+          rootOf(el)
+            .querySelector('.mask')!
+            .dispatchEvent(new MouseEvent('click', { bubbles: true })),
       ],
       ['esc', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
-      ['cancel', (el) => (el.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement).click()],
-      ['ok', (el) => (el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()],
+      ['cancel', (el) => (rootOf(el).querySelector('[part="cancel"]') as HTMLElement).click()],
+      ['ok', (el) => (rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()],
     ]
     for (const [src, act] of sources) {
       const el = mount({ visible: '' })
@@ -371,7 +387,7 @@ describe('OASDrawer', () => {
   it('ok 关闭路径也走 before-close 拦截', () => {
     const el = mount({ visible: '' })
     el.addEventListener('oas-before-close', (e) => e.preventDefault())
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(el.hasAttribute('visible')).toBe(true)
   })
 
@@ -379,47 +395,56 @@ describe('OASDrawer', () => {
 
   it('footer 插槽有内容时隐藏内置按钮组', () => {
     const el = mount({ visible: '' }, '<p slot="footer">自定义底部</p><p>内容</p>')
-    expect(el.shadowRoot!.querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(true)
-    // 插槽内容在 light DOM，宿主 textContent 含自定义底部
-    expect(el.textContent).toContain('自定义底部')
+    expect(rootOf(el).querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(true)
+    // 插槽内容经分配投影渲染（portal 态桥接在宿主 light DOM，原位在组件 light DOM）
+    const assigned = rootOf(el)
+      .querySelector<HTMLSlotElement>('slot[name="footer"]')!
+      .assignedNodes()
+      .map((n) => n.textContent)
+      .join('')
+    expect(assigned).toContain('自定义底部')
   })
 
   it('footer 插槽为空时保留内置按钮组', () => {
     const el = mount({ visible: '' })
-    expect(el.shadowRoot!.querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(false)
+    expect(rootOf(el).querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(false)
   })
 
   it('no-footer 隐藏整个底部区', () => {
     const el = mount({ visible: '', 'no-footer': '' })
-    expect((el.shadowRoot!.querySelector('[part="footer"]') as HTMLElement).style.display).toBe('none')
+    expect((rootOf(el).querySelector('[part="footer"]') as HTMLElement).style.display).toBe('none')
   })
 
   it('ok-text / cancel-text 覆盖内置文案', () => {
     const el = mount({ visible: '', 'ok-text': '保存', 'cancel-text': '放弃' })
-    expect(el.shadowRoot!.querySelector('[part="ok"]')!.textContent).toContain('保存')
-    expect(el.shadowRoot!.querySelector('[part="cancel"]')!.textContent).toBe('放弃')
+    expect(rootOf(el).querySelector('[part="ok"]')!.textContent).toContain('保存')
+    expect(rootOf(el).querySelector('[part="cancel"]')!.textContent).toBe('放弃')
   })
 
   it('header-actions 插槽有内容时显示扩展区', () => {
     const el = mount({ visible: '' }, '<button slot="header-actions">刷新</button><p>内容</p>')
-    const actions = el.shadowRoot!.querySelector('[part="header-actions"]')!
+    const actions = rootOf(el).querySelector('[part="header-actions"]')!
     expect(actions.hasAttribute('hidden')).toBe(false)
-    // 插槽内容在 light DOM
-    expect(el.textContent).toContain('刷新')
+    const assigned = rootOf(el)
+      .querySelector<HTMLSlotElement>('slot[name="header-actions"]')!
+      .assignedNodes()
+      .map((n) => n.textContent)
+      .join('')
+    expect(assigned).toContain('刷新')
   })
 
   // ===== P7 mobile 手势（swipe 关闭 / snap 吸附 / 拖拽把手） =====
 
   it('swipeable：bottom 抽屉显示拖拽把手', () => {
     const el = mount({ visible: '', placement: 'bottom', swipeable: '' })
-    expect(el.shadowRoot!.querySelector('[part="handle"]')!.hasAttribute('hidden')).toBe(false)
+    expect(rootOf(el).querySelector('[part="handle"]')!.hasAttribute('hidden')).toBe(false)
     const noSwipe = mount({ visible: '', placement: 'bottom' })
-    expect(noSwipe.shadowRoot!.querySelector('[part="handle"]')!.hasAttribute('hidden')).toBe(true)
+    expect(rootOf(noSwipe).querySelector('[part="handle"]')!.hasAttribute('hidden')).toBe(true)
   })
 
   it('swipe 超阈值关闭：拖拽位移超过 35% 面板尺寸 → oas-close source=swipe', () => {
     const el = mount({ visible: '', placement: 'bottom', swipeable: '', width: '400' })
-    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+    const handle = rootOf(el).querySelector<HTMLElement>('[part="handle"]')!
     let detail: { source: string } | undefined
     el.addEventListener('oas-close', (e) => {
       detail = (e as CustomEvent).detail
@@ -431,7 +456,7 @@ describe('OASDrawer', () => {
 
   it('swipe 未达阈值回弹：慢速小位移 → 面板 transform 清除、抽屉保持打开', () => {
     const el = mount({ visible: '', placement: 'bottom', swipeable: '', width: '400' })
-    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+    const handle = rootOf(el).querySelector<HTMLElement>('[part="handle"]')!
     dragGesture(handle, { y: 100 }, { y: 150 })
     expect(el.hasAttribute('visible')).toBe(true)
     expect(panel(el).style.transform).toBe('')
@@ -439,7 +464,7 @@ describe('OASDrawer', () => {
 
   it('swipe 快速滑动：低于位移阈值但速度高 → 仍关闭', () => {
     const el = mount({ visible: '', placement: 'bottom', swipeable: '', width: '400' })
-    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+    const handle = rootOf(el).querySelector<HTMLElement>('[part="handle"]')!
     dragGesture(handle, { y: 100 }, { y: 200 }, 80)
     expect(el.hasAttribute('visible')).toBe(false)
   })
@@ -460,7 +485,7 @@ describe('OASDrawer', () => {
       'snap-points': '0.4, 0.85',
       width: `${h85}px`,
     })
-    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+    const handle = rootOf(el).querySelector<HTMLElement>('[part="handle"]')!
     let resize: { size: number } | undefined
     el.addEventListener('oas-resize', (e) => {
       resize = (e as CustomEvent).detail
@@ -477,8 +502,13 @@ describe('OASDrawer', () => {
   it('drawer() 创建并打开抽屉（标题渲染、内容为纯文本）', () => {
     drawer({ title: '命令式', content: '我是内容' })
     const el = document.querySelector('oas-drawer[visible]') as OASDrawer
-    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('命令式')
-    expect(el.textContent).toContain('我是内容')
+    expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('命令式')
+    const assigned = rootOf(el)
+      .querySelector<HTMLSlotElement>('.body slot:not([name])')!
+      .assignedNodes()
+      .map((n) => n.textContent)
+      .join('')
+    expect(assigned).toContain('我是内容')
   })
 
   it('drawer() 异步 onOk：确定进入 ok-loading，resolve 后关闭销毁', async () => {
@@ -488,7 +518,7 @@ describe('OASDrawer', () => {
     })
     const h = drawer({ title: 'T', content: 'C', onOk: () => p })
     const el = document.querySelector('oas-drawer[visible]') as OASDrawer
-    const ok = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="ok"]')!
+    const ok = rootOf(el).querySelector<HTMLButtonElement>('[part="ok"]')!
     ok.click()
     expect(el.hasAttribute('ok-loading')).toBe(true)
     expect(ok.disabled).toBe(true)
@@ -497,7 +527,7 @@ describe('OASDrawer', () => {
     await Promise.resolve()
     expect(el.hasAttribute('visible')).toBe(false)
     // 关闭动画结束（oas-closed）后销毁 DOM
-    el.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
+    rootOf(el).querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(document.querySelector('oas-drawer')).toBeNull()
     void h
@@ -506,9 +536,9 @@ describe('OASDrawer', () => {
   it('drawer() 同步 onOk 立即关闭并销毁', async () => {
     drawer({ title: 'T', onOk: () => undefined })
     const el = document.querySelector('oas-drawer[visible]') as OASDrawer
-    ;(el.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="ok"]') as HTMLElement).click()
     expect(el.hasAttribute('visible')).toBe(false)
-    el.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
+    rootOf(el).querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(document.querySelector('oas-drawer')).toBeNull()
   })
@@ -520,7 +550,7 @@ describe('OASDrawer', () => {
     expect(el.hasAttribute('visible')).toBe(false)
     // 关闭动画期间仍在 DOM
     expect(document.querySelector('oas-drawer')).toBe(el)
-    el.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
+    rootOf(el).querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(document.querySelector('oas-drawer')).toBeNull()
   })
@@ -531,7 +561,7 @@ describe('OASDrawer', () => {
     expect(document.querySelectorAll('oas-drawer[visible]').length).toBe(2)
     destroyAll()
     for (const el of document.querySelectorAll('oas-drawer')) {
-      el.shadowRoot!.querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
+      rootOf(el).querySelector('[part="panel"]')!.dispatchEvent(new Event('transitionend'))
     }
     await Promise.resolve()
     expect(document.querySelectorAll('oas-drawer').length).toBe(0)
@@ -540,31 +570,34 @@ describe('OASDrawer', () => {
   // ===== P9 destroy-on-close =====
 
   it('destroy-on-close：关闭动画结束后清空 light DOM 内容', () => {
-    const el = mount({ visible: '', 'destroy-on-close': '' })
-    expect(el.children.length).toBe(1)
+    const el = mount({ visible: '', 'destroy-on-close': '' }, '<p class="drawer-doc">抽屉内容</p>')
+    // 打开态内容已桥接/投影（portal 态物理在宿主内，el.children 已搬空）
+    expect(document.querySelector('.drawer-doc')).toBeInstanceOf(HTMLElement)
     closeSync(el)
     expect(el.children.length).toBe(0)
+    expect(document.querySelector('.drawer-doc')).toBeNull()
   })
 
   it('未设置 destroy-on-close：关闭后内容保留', () => {
-    const el = mount({ visible: '' })
+    const el = mount({ visible: '' }, '<p class="drawer-keep">抽屉内容</p>')
     closeSync(el)
     expect(el.children.length).toBe(1)
+    expect(el.querySelector('.drawer-keep')).toBeInstanceOf(HTMLElement)
   })
 
   // ===== P10 loading + confirmLoading（ok-loading） =====
 
   it('loading：骨架显示、内容隐藏、确定/取消禁用', () => {
     const el = mount({ visible: '', loading: '' })
-    expect(el.shadowRoot!.querySelector('[part="skeleton"]')!.hasAttribute('hidden')).toBe(false)
-    expect(el.shadowRoot!.querySelector('slot:not([name])')!.hasAttribute('hidden')).toBe(true)
-    expect((el.shadowRoot!.querySelector('[part="ok"]') as HTMLButtonElement).disabled).toBe(true)
-    expect((el.shadowRoot!.querySelector('[part="cancel"]') as HTMLButtonElement).disabled).toBe(true)
+    expect(rootOf(el).querySelector('[part="skeleton"]')!.hasAttribute('hidden')).toBe(false)
+    expect(rootOf(el).querySelector('slot:not([name])')!.hasAttribute('hidden')).toBe(true)
+    expect((rootOf(el).querySelector('[part="ok"]') as HTMLButtonElement).disabled).toBe(true)
+    expect((rootOf(el).querySelector('[part="cancel"]') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('ok-loading：确定按钮 spinner + disabled + aria-busy，点击被忽略', () => {
     const el = mount({ visible: '', 'ok-loading': '' })
-    const ok = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="ok"]')!
+    const ok = rootOf(el).querySelector<HTMLButtonElement>('[part="ok"]')!
     expect(ok.disabled).toBe(true)
     expect(ok.getAttribute('aria-busy')).toBe('true')
     expect(ok.querySelector('.spinner')!.hasAttribute('hidden')).toBe(false)
@@ -578,9 +611,9 @@ describe('OASDrawer', () => {
   it('loading 动态开关：移除后恢复内容与按钮', () => {
     const el = mount({ visible: '', loading: '' })
     el.removeAttribute('loading')
-    expect(el.shadowRoot!.querySelector('[part="skeleton"]')!.hasAttribute('hidden')).toBe(true)
-    expect(el.shadowRoot!.querySelector('slot:not([name])')!.hasAttribute('hidden')).toBe(false)
-    expect((el.shadowRoot!.querySelector('[part="ok"]') as HTMLButtonElement).disabled).toBe(false)
+    expect(rootOf(el).querySelector('[part="skeleton"]')!.hasAttribute('hidden')).toBe(true)
+    expect(rootOf(el).querySelector('slot:not([name])')!.hasAttribute('hidden')).toBe(false)
+    expect((rootOf(el).querySelector('[part="ok"]') as HTMLButtonElement).disabled).toBe(false)
   })
 
   // ===== P11 append-to 挂载节点 + z-index =====
@@ -591,14 +624,14 @@ describe('OASDrawer', () => {
     expect(document.querySelectorAll('[data-oas-drawer-portal]').length).toBe(1)
     expect(portal!.shadowRoot!.querySelectorAll('[part="panel"]').length).toBe(1)
     expect(portal!.shadowRoot!.querySelectorAll('.mask').length).toBe(1)
-    // 原 shadow 不再持有 panel
+    // 原组件 shadow 不再持有 panel（已搬入 portal 宿主 shadow）
     expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeNull()
   })
 
-  it('移除 append-to：mask/panel 移回宿主 shadow', () => {
-    const el = mount({ visible: '', 'append-to': 'body' })
+  it('移除 append-to（portal="off"）：mask/panel 移回宿主 shadow', () => {
+    const el = mount({ visible: '', 'append-to': 'body', portal: 'off' })
     el.removeAttribute('append-to')
-    expect(el.shadowRoot!.querySelectorAll('[part="panel"]').length).toBe(1)
+    expect(rootOf(el).querySelectorAll('[part="panel"]').length).toBe(1)
     expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
   })
 
@@ -646,7 +679,7 @@ describe('OASDrawer', () => {
       .dispatchEvent(new Event('transitionend'))
     await Promise.resolve()
     expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
-    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    expect(rootOf(el).querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
     const seq = [...el.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? `#${n.textContent}` : n.nodeName))
     expect(seq).toEqual(['#正文', 'STRONG', 'SPAN', 'DIV'])
   })
@@ -699,7 +732,7 @@ describe('OASDrawer', () => {
     // 断连同步释放滚动锁；真实浏览器中 destroyPortal 还原插槽后微任务 slotchange → update()
     // 断连重入——happy-dom 不对断连元素派发 slotchange，手动派发同一事件走同一通道
     expect(document.body.style.overflow, '断连同步释放滚动锁').toBe('')
-    for (const slot of el.shadowRoot!.querySelectorAll('slot')) {
+    for (const slot of rootOf(el).querySelectorAll('slot')) {
       slot.dispatchEvent(new Event('slotchange'))
     }
     await new Promise((r) => setTimeout(r, 0))
@@ -776,7 +809,7 @@ describe('OASDrawer', () => {
   //    须向下解析到真实焦点控件——否则首末位比较不成立，Tab/Shift+Tab 在圈边界漏出 ——
 
   it('焦点陷阱：圈末位为嵌套自定义元素（oas-button 内层按钮）时 Tab/Shift+Tab 循环不漏出（M-3 inline）', async () => {
-    const el = mount({ visible: '' }, '<p>正文</p>')
+    const el = mount({ visible: '', portal: 'off' }, '<p>正文</p>')
     const footer = document.createElement('div')
     footer.setAttribute('slot', 'footer')
     const host = new OASButton()
@@ -883,7 +916,7 @@ describe('OASDrawer', () => {
 
   it('z-index 属性覆盖默认档位（mask/panel 走 CSS 变量链 + 偏移）', () => {
     const el = mount({ visible: '', 'z-index': '2000' })
-    const mask = el.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const mask = rootOf(el).querySelector<HTMLElement>('.mask')!
     expect(mask.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + 2000 + 0)')
     expect(panel(el).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + 2000 + 1)')
   })
@@ -892,7 +925,7 @@ describe('OASDrawer', () => {
 
   it('resizable：显示边缘拖拽条，pointer 拖拽改变 width 并派发 oas-resize', () => {
     const el = mount({ visible: '', resizable: '', width: '400px' })
-    const rail = el.shadowRoot!.querySelector('[part="rail"]')!
+    const rail = rootOf(el).querySelector('[part="rail"]')!
     expect(rail.hasAttribute('hidden')).toBe(false)
     let resize: { size: number } | undefined
     el.addEventListener('oas-resize', (e) => {
@@ -913,7 +946,7 @@ describe('OASDrawer', () => {
       'resize-min': '200',
       'resize-max': '500',
     })
-    const rail = el.shadowRoot!.querySelector('[part="rail"]')!
+    const rail = rootOf(el).querySelector('[part="rail"]')!
     // 向左猛拖 → 远超 max
     rail.dispatchEvent(new PointerEvent('pointerdown', { clientX: 1000, button: 0, bubbles: true }))
     document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100 }))
@@ -928,7 +961,7 @@ describe('OASDrawer', () => {
 
   it('resizable：方向键微调宽度并派发 oas-resize', () => {
     const el = mount({ visible: '', resizable: '', width: '400px' })
-    const rail = el.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+    const rail = rootOf(el).querySelector<HTMLElement>('[part="rail"]')!
     rail.focus()
     let resize = 0
     el.addEventListener('oas-resize', () => resize++)
@@ -943,7 +976,7 @@ describe('OASDrawer', () => {
 
   it('未设置 resizable：拖拽条隐藏', () => {
     const el = mount({ visible: '' })
-    expect(el.shadowRoot!.querySelector('[part="rail"]')!.hasAttribute('hidden')).toBe(true)
+    expect(rootOf(el).querySelector('[part="rail"]')!.hasAttribute('hidden')).toBe(true)
   })
 
   // ===== P13 Esc 开关 / 关闭按钮隐藏 / 标题区隐藏 =====
@@ -956,12 +989,12 @@ describe('OASDrawer', () => {
 
   it('no-close-btn 隐藏关闭按钮', () => {
     const el = mount({ visible: '', 'no-close-btn': '' })
-    expect(el.shadowRoot!.querySelector('[part="close"]')!.hasAttribute('hidden')).toBe(true)
+    expect(rootOf(el).querySelector('[part="close"]')!.hasAttribute('hidden')).toBe(true)
   })
 
   it('no-header 隐藏标题区并移除 aria-labelledby', () => {
     const el = mount({ visible: '', 'no-header': '' })
-    expect(el.shadowRoot!.querySelector('[part="header"]')!.hasAttribute('hidden')).toBe(true)
+    expect(rootOf(el).querySelector('[part="header"]')!.hasAttribute('hidden')).toBe(true)
     expect(panel(el).hasAttribute('aria-labelledby')).toBe(false)
     expect(panel(el).getAttribute('role')).toBe('dialog')
   })
@@ -986,7 +1019,7 @@ describe('OASDrawer', () => {
     // 回归：no-header 时 header.hidden=true，但 .header{display:flex} 覆盖 UA 的
     // [hidden]{display:none}，标题区（含分隔线）仍照画（同 header-actions/footer-actions 先例）
     const el = mount({ visible: '' })
-    const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!
+    const header = rootOf(el).querySelector<HTMLElement>('[part="header"]')!
     expect(header.hasAttribute('hidden'), '默认（无 no-header）标题区不应隐藏').toBe(false)
     const style = el.shadowRoot!.querySelector('style')!.textContent!
     expect(style, '作者层 display:flex 压过 UA hidden，必须有 .header[hidden] 兜底').toMatch(
@@ -994,7 +1027,7 @@ describe('OASDrawer', () => {
     )
     expect(style, '基础规则 display:flex 布局语义不变').toMatch(/\.header\s*\{[^}]*display:\s*flex/)
     el.setAttribute('no-header', '')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!.hasAttribute('hidden')).toBe(true)
+    expect(rootOf(el).querySelector<HTMLElement>('[part="header"]')!.hasAttribute('hidden')).toBe(true)
   })
 
   // ===== P14 嵌套抽屉层级 / 栈管理 =====
@@ -1002,8 +1035,8 @@ describe('OASDrawer', () => {
   it('后打开的抽屉 z-index 高于先打开者（栈深递增，mask/panel 各占一档不撞车）', () => {
     const a = mount({ visible: '' })
     const b = mount({ visible: '' })
-    const ma = a.shadowRoot!.querySelector<HTMLElement>('.mask')!
-    const mb = b.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const ma = rootOf(a).querySelector<HTMLElement>('.mask')!
+    const mb = rootOf(b).querySelector<HTMLElement>('.mask')!
     // level*2 / level*2+1：相邻层 mask 与 panel 不再同值（旧 level/+1 偏移下
     // level=1 的 mask 与 level=0 的 panel 同为 1041 撞车）
     expect(panel(a).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 1)')
@@ -1034,7 +1067,7 @@ describe('OASDrawer', () => {
     const a = mount({ visible: '' })
     const b = mount({ visible: '' })
     const c = mount({ visible: '' })
-    const mc = c.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const mc = rootOf(c).querySelector<HTMLElement>('.mask')!
     // 三层同开：level 0/1/2 → mask +0/+2/+4、panel +1/+3/+5（各占一档）
     expect(mc.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 4)')
     expect(panel(c).style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 5)')
@@ -1069,12 +1102,12 @@ describe('OASDrawer', () => {
 
   it('initial-focus 选择器命中 light DOM 元素则聚焦', () => {
     const el = mount({ visible: '', 'initial-focus': '#first' }, '<input id="first"><p>内容</p>')
-    expect(document.activeElement).toBe(el.querySelector('#first'))
+    expect(document.activeElement).toBe(document.querySelector('#first'))
   })
 
   it('initial-focus 无匹配时回退关闭按钮', () => {
     const el = mount({ visible: '', 'initial-focus': '#missing' })
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    expect(rootOf(el).activeElement).toBe(rootOf(el).querySelector('[part="close"]'))
   })
 
   // ===== title 吸收 / 双通道（基线保持） =====
@@ -1083,27 +1116,27 @@ describe('OASDrawer', () => {
     it('挂载后宿主不再残留 title 属性，标题照常渲染进标题区', () => {
       const el = mount({ visible: '', title: '筛选' })
       expect(el.hasAttribute('title'), '宿主原生 title 应被吸收移除').toBe(false)
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('筛选')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('筛选')
     })
 
     it('吸收触发的二次 update 幂等（标题不丢失）', () => {
       const el = mount({ visible: '', title: '筛选' })
       el.setAttribute('placement', 'left')
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('筛选')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('筛选')
       expect(el.hasAttribute('title')).toBe(false)
     })
 
     it('运行时改 title 属性：新值吸收渲染，宿主仍无残留', () => {
       const el = mount({ visible: '', title: '旧标题' })
       el.setAttribute('title', '新筛选')
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('新筛选')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('新筛选')
       expect(el.hasAttribute('title')).toBe(false)
     })
 
     it('title="" 清空标题（属性在场=宿主意图）', () => {
       const el = mount({ visible: '', title: '筛选' })
       el.setAttribute('title', '')
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('')
       expect(el.hasAttribute('title')).toBe(false)
     })
 
@@ -1117,7 +1150,7 @@ describe('OASDrawer', () => {
       const el = new OASDrawer()
       el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-drawer" data-oas-ssr-v="1">${snap}`
       document.body.appendChild(el)
-      expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('水合标题')
+      expect(rootOf(el).querySelector('[part="title"]')!.textContent).toBe('水合标题')
       expect(el.hasAttribute('title')).toBe(false)
       el.remove()
     })
@@ -1130,8 +1163,8 @@ describe('OASDrawer', () => {
       el.setAttribute('title', '属性标题')
       el.innerHTML = '<span slot="title">插槽标题</span><p>抽屉内容</p>'
       document.body.appendChild(el)
-      const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="title"]')!
-      const fallback = el.shadowRoot!.querySelector<HTMLElement>('.title-text')!
+      const slot = rootOf(el).querySelector<HTMLSlotElement>('slot[name="title"]')!
+      const fallback = rootOf(el).querySelector<HTMLElement>('.title-text')!
       expect(slot.assignedNodes().length).toBe(1)
       expect(fallback.hidden).toBe(true)
       expect(el.hasAttribute('title')).toBe(false)
@@ -1143,10 +1176,10 @@ describe('OASDrawer', () => {
       el.setAttribute('title', '属性标题')
       el.innerHTML = '<span slot="title">插槽标题</span>'
       document.body.appendChild(el)
-      const fallback = el.shadowRoot!.querySelector<HTMLElement>('.title-text')!
+      const fallback = rootOf(el).querySelector<HTMLElement>('.title-text')!
       expect(fallback.hidden).toBe(true)
-      const node = el.querySelector('span[slot="title"]')!
-      el.removeChild(node)
+      // portal 态下桥接节点位于 portal 宿主内，按文档查询移除（原位/portal 双态同源）
+      document.querySelector('span[slot="title"]')!.remove()
       await new Promise((r) => setTimeout(r, 0))
       expect(fallback.hidden).toBe(false)
       expect(fallback.textContent).toBe('属性标题')
@@ -1187,7 +1220,7 @@ describe('OASDrawer', () => {
       })
       document.addEventListener('click', onDoc)
       try {
-        ;(el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).dispatchEvent(
+        ;(rootOf(el).querySelector('[part="close"]') as HTMLElement).dispatchEvent(
           new MouseEvent('click', { bubbles: true, composed: true }),
         )
       } finally {
@@ -1205,9 +1238,12 @@ describe('OASDrawer', () => {
     const paths: Array<[string, (el: OASDrawer) => void]> = [
       [
         '遮罩点击',
-        (el) => el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+        (el) =>
+          rootOf(el)
+            .querySelector('.mask')!
+            .dispatchEvent(new MouseEvent('click', { bubbles: true })),
       ],
-      ['✕ 按钮', (el) => (el.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()],
+      ['✕ 按钮', (el) => (rootOf(el).querySelector('[part="close"]') as HTMLElement).click()],
       ['Esc', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
       ['编程 close()', (el) => el.close()],
     ]
@@ -1292,7 +1328,9 @@ describe('OASDrawer oas-cancel（取消语义关闭，PRD P1-17）', () => {
   it('遮罩关闭派发 oas-cancel，detail.source=mask', () => {
     const el = mount({ visible: '' })
     const sources = cancelSources(el)
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(sources).toEqual(['mask'])
   })
 
@@ -1306,19 +1344,19 @@ describe('OASDrawer oas-cancel（取消语义关闭，PRD P1-17）', () => {
   it('取消按钮关闭派发 oas-cancel，detail.source=cancel', () => {
     const el = mount({ visible: '' })
     const sources = cancelSources(el)
-    ;(el.shadowRoot!.querySelector('[part="cancel"]') as HTMLElement).click()
+    ;(rootOf(el).querySelector('[part="cancel"]') as HTMLElement).click()
     expect(sources).toEqual(['cancel'])
   })
 
   it('确定 / ✕ / 编程 close() 关闭不派发 oas-cancel（与取消语义区分）', () => {
     const okEl = mount({ visible: '' })
     const okSources = cancelSources(okEl)
-    ;(okEl.shadowRoot!.querySelector('[part="ok"]') as HTMLElement).click()
+    ;(rootOf(okEl).querySelector('[part="ok"]') as HTMLElement).click()
     expect(okSources).toEqual([])
 
     const closeEl = mount({ visible: '' })
     const closeSources = cancelSources(closeEl)
-    ;(closeEl.shadowRoot!.querySelector('[part="close"]') as HTMLElement).click()
+    ;(rootOf(closeEl).querySelector('[part="close"]') as HTMLElement).click()
     expect(closeSources).toEqual([])
 
     const apiEl = mount({ visible: '' })
@@ -1331,7 +1369,9 @@ describe('OASDrawer oas-cancel（取消语义关闭，PRD P1-17）', () => {
     const el = mount({ visible: '' })
     const sources = cancelSources(el)
     el.addEventListener('oas-before-close', (e) => e.preventDefault())
-    el.shadowRoot!.querySelector('.mask')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    rootOf(el)
+      .querySelector('.mask')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(sources).toEqual([])
     expect(el.hasAttribute('visible')).toBe(true)
   })
@@ -1369,7 +1409,7 @@ describe('OASDrawer no-mask（无遮罩模式，PRD P2）', () => {
 
   it('no-mask 非模态语义：aria-modal=false + 不抢初始焦点 + Tab 不圈禁（对齐 modal no-mask 契约）', async () => {
     const el = mount({ visible: '', 'no-mask': '' })
-    const panel = el.shadowRoot!.querySelector<HTMLElement>('.panel')!
+    const panel = rootOf(el).querySelector<HTMLElement>('.panel')!
     expect(panel.getAttribute('aria-modal'), '无遮罩时不得谎报模态').toBe('false')
     el.removeAttribute('no-mask')
     expect(panel.getAttribute('aria-modal'), '移除后恢复模态').toBe('true')
@@ -1377,20 +1417,20 @@ describe('OASDrawer no-mask（无遮罩模式，PRD P2）', () => {
     // 不抢焦点：打开后焦点不进入抽屉树
     document.body.focus?.()
     await new Promise((r) => setTimeout(r, 400))
-    const inDrawer = el.shadowRoot!.contains(document.activeElement) || el.contains(document.activeElement)
+    const inDrawer = rootOf(el).contains(document.activeElement) || el.contains(document.activeElement)
     expect(inDrawer, 'no-mask 打开不抢焦点').toBe(false)
     el.remove()
   })
 
   it('no-mask：遮罩隐藏（不渲染视觉层），默认模式遮罩不受影响', () => {
     const el = mount({ visible: '', 'no-mask': '' })
-    const mask = el.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    const mask = rootOf(el).querySelector<HTMLElement>('.mask')!
     expect(mask.hasAttribute('hidden'), 'no-mask 下遮罩应带 hidden（不参与渲染与命中测试）').toBe(true)
     el.removeAttribute('no-mask')
     expect(mask.hasAttribute('hidden'), '移除 no-mask 后遮罩恢复').toBe(false)
 
     const plain = mount({ visible: '' })
-    expect(plain.shadowRoot!.querySelector<HTMLElement>('.mask')!.hasAttribute('hidden')).toBe(false)
+    expect(rootOf(plain).querySelector<HTMLElement>('.mask')!.hasAttribute('hidden')).toBe(false)
   })
 
   it('no-mask：点击抽屉外部仍关闭（source=mask 的取消语义）', () => {
@@ -1451,7 +1491,7 @@ describe('OASDrawer 属性-方法撞名回归', () => {
     const rec = el as unknown as Record<string, unknown>
     rec.resizeMin = 1
     rec.resizeMax = 1
-    const rail = el.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+    const rail = rootOf(el).querySelector<HTMLElement>('[part="rail"]')!
     expect(() => rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))).not.toThrow()
     expect(el.getAttribute('width')).toBe('200px')
     expect(() => rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))).not.toThrow()
@@ -1465,7 +1505,7 @@ describe('OASDrawer 属性-方法撞名回归', () => {
     document.body.appendChild(bg)
     const el = mount({ visible: '' })
     expect(bg.hasAttribute('inert'), '打开即屏蔽背景').toBe(true)
-    expect(el.hasAttribute('inert'), '抽屉自身不屏蔽').toBe(false)
+    expect(hostOrSelf(el).hasAttribute('inert'), '交互面（组件或 portal 宿主）不屏蔽').toBe(false)
     expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
     el.removeAttribute('visible')
     expect(bg.hasAttribute('inert'), '关闭（关闭边沿）即时还原').toBe(false)
@@ -1515,11 +1555,16 @@ describe('OASDrawer 属性-方法撞名回归', () => {
     modal.setAttribute('visible', '')
     document.body.appendChild(modal)
     expect(bg.hasAttribute('inert')).toBe(true)
+    const modalSurface =
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === modal,
+      ) ?? modal
+    expect(modalSurface.hasAttribute('inert'), '下层 modal 交互面未屏蔽（先开为栈顶）').toBe(false)
     const el = mount({ visible: '' })
-    expect(modal.hasAttribute('inert'), '下层 modal 被栈顶抽屉屏蔽').toBe(true)
-    expect(el.hasAttribute('inert'), '栈顶抽屉豁免').toBe(false)
+    expect(modalSurface.hasAttribute('inert'), '下层 modal 被栈顶抽屉屏蔽').toBe(true)
+    expect(hostOrSelf(el).hasAttribute('inert'), '栈顶抽屉豁免').toBe(false)
     el.removeAttribute('visible')
-    expect(modal.hasAttribute('inert'), '抽屉关闭后 modal 恢复可交互').toBe(false)
+    expect(modalSurface.hasAttribute('inert'), '抽屉关闭后 modal 恢复可交互').toBe(false)
     modal.removeAttribute('visible')
     expect(bg.hasAttribute('inert')).toBe(false)
   })
@@ -1658,7 +1703,7 @@ describe('OASDrawer 属性-方法撞名回归', () => {
       expect(lp.style.bottom).toBe('auto')
       expect(lp.style.height).toBe('380px')
       expect(lp.style.left).toBe('40px')
-      const lMask = left.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+      const lMask = rootOf(left).querySelector<HTMLElement>('[part="mask"]')!
       expect(lMask.style.top).toBe('120px')
       expect(lMask.style.left).toBe('40px')
       expect(lMask.style.width).toBe('720px')
@@ -1775,7 +1820,7 @@ describe('OASDrawer 属性-方法撞名回归', () => {
       expect(p.style.width).toBe('256px')
       expect(p.style.top).toBe('120px')
 
-      const rail = el.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+      const rail = rootOf(el).querySelector<HTMLElement>('[part="rail"]')!
       rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
       expect(p.style.width).toBe('248px')
 
@@ -1974,5 +2019,242 @@ describe('OASDrawer 动画监听治理（快速开关 / 清理累积）', () => 
       timerSpy.mockRestore()
       el.remove()
     }
+  })
+})
+
+describe('默认 portal（portal 缺省 on）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+  })
+
+  function hostOf(el: OASDrawer): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  function mountRich(attrs: Record<string, string> = {}): OASDrawer {
+    const el = new OASDrawer()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = `裸文本<strong>加粗</strong><span slot="title">默认标题</span><button slot="header-actions" id="def-ha" type="button">扩展</button><div slot="footer"><button id="def-footer-btn" type="button">底栏按钮</button></div>`
+    document.body.appendChild(el)
+    return el
+  }
+
+  it('portal 进 observedAttributes；不设 append-to 打开即挂入 body 下 .oas-portal-drawer，全插槽（含裸文本与命名 slot）桥接可见', () => {
+    expect(OASDrawer.observedAttributes).toContain('portal')
+    const el = mountRich({ visible: '' })
+    const host = hostOf(el)
+    expect(host, '缺省 on：打开即建 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentElement, '未设 append-to 时宿主挂 document.body').toBe(document.body)
+    expect(host!.hasAttribute('data-oas-drawer-portal')).toBe(true)
+    expect(el.shadowRoot!.querySelector('[part="panel"]'), '面板已搬出组件 shadow').toBeNull()
+    const root = host!.shadowRoot!
+    expect(root.querySelectorAll('.mask').length).toBe(1)
+    expect(root.querySelectorAll('.panel').length).toBe(1)
+    expect(host!.textContent).toContain('裸文本')
+    expect(host!.querySelector('strong')?.textContent).toBe('加粗')
+    expect(host!.querySelector('span[slot="title"]')?.textContent).toBe('默认标题')
+    expect(host!.querySelector('#def-ha')?.textContent).toBe('扩展')
+    expect(host!.querySelector('#def-footer-btn')?.textContent).toBe('底栏按钮')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('.body slot:not([name])')!
+        .assignedNodes()
+        .map((n) => n.textContent)
+        .join(''),
+    ).toBe('裸文本加粗')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="title"]')!
+        .assignedNodes()
+        .map((n) => n.textContent),
+    ).toContain('默认标题')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="header-actions"]')!
+        .assignedNodes()
+        .map((n) => n.textContent),
+    ).toContain('扩展')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="footer"]')!
+        .assignedNodes()
+        .some((n) => n.textContent?.includes('底栏按钮')),
+    ).toBe(true)
+    expect(root.querySelector<HTMLElement>('[part="header-actions"]')!.hidden).toBe(false)
+    expect(root.querySelector<HTMLElement>('.footer-actions')!.hidden).toBe(true)
+  })
+
+  it('portal="off"（大小写不敏感）保持组件 shadow 原位，不建 portal 宿主', () => {
+    const el = mountRich({ visible: '', portal: 'OFF' })
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    expect(panel(el).hasAttribute('data-open')).toBe(true)
+  })
+
+  it('开态动态切 portal="off" 立即还原组件 shadow 原位，切回 on 重新挂载（同一节点复用）', () => {
+    const el = mountRich({ visible: '' })
+    const p = hostOf(el)!.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el), '开态切 off 立即拆会话').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]'), '面板立即还原组件 shadow').toBe(p)
+    expect(p.hasAttribute('data-open'), '还原后面板仍处打开态').toBe(true)
+    el.setAttribute('portal', 'on')
+    const host = hostOf(el)
+    expect(host, '切回 on 重新挂载').toBeInstanceOf(HTMLElement)
+    expect(host!.shadowRoot!.querySelector('[part="panel"]')).toBe(p)
+  })
+
+  it('显式 append-to 优先（不受 portal="off" 影响）；选择器未命中立即拆回原位（不回退 body）', () => {
+    const box = document.createElement('div')
+    box.id = 'drawer-explicit-box'
+    document.body.appendChild(box)
+    const el = mountRich({ visible: '', portal: 'off', 'append-to': '#drawer-explicit-box' })
+    expect(box.querySelector('.oas-portal-drawer'), '显式 append-to 优先于 portal="off"').toBeInstanceOf(HTMLElement)
+    el.setAttribute('append-to', '#no-such-drawer-box')
+    expect(document.querySelector('.oas-portal-drawer')).toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    el.removeAttribute('portal')
+    expect(document.querySelector('.oas-portal-drawer')).toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    el.setAttribute('append-to', 'body')
+    expect(hostOf(el)!.parentElement).toBe(document.body)
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）恒原位；移回 document 后按缺省 on 挂载', () => {
+    const wrap = document.createElement('div')
+    const wrapRoot = wrap.attachShadow({ mode: 'open' })
+    document.body.appendChild(wrap)
+    const el = new OASDrawer()
+    el.setAttribute('visible', '')
+    el.innerHTML = '<p>内嵌内容</p>'
+    wrapRoot.appendChild(el)
+    expect(el.getRootNode()).toBe(wrapRoot)
+    expect(hostOf(el), '内嵌 shadow 内不建 portal 宿主').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    document.body.appendChild(el)
+    expect(hostOf(el), '回到 document 后默认挂载').toBeInstanceOf(HTMLElement)
+    expect(hostOf(el)!.querySelector('p')?.textContent).toBe('内嵌内容')
+  })
+
+  it('SSR 渲染段（__OAS_SSR__）不挂载：层容器拆净、mask/panel 留组件 shadow 模板原位', () => {
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    const el = mountRich({ visible: '' })
+    expect(hostOf(el), 'SSR 不建 portal 宿主').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('.drawer-layer'), 'SSR 拒挂不残留层容器').toBeNull()
+    const children = [...el.shadowRoot!.children].map((n) => `${n.tagName}.${n.className}`)
+    expect(children).toEqual(['STYLE.', 'DIV.mask', 'DIV.panel'])
+  })
+
+  it('关闭动画播完再拆会话：closing 期间宿主与插槽保留，transitionend 后宿主清零、插槽逐字节还原', () => {
+    const el = mountRich({ visible: '' })
+    const host = hostOf(el)!
+    el.removeAttribute('visible')
+    expect(el.closing).toBe(true)
+    expect(hostOf(el), '关闭动画中会话保留（过渡在 portal 内播完）').toBe(host)
+    expect(host.querySelector('#def-footer-btn'), '动画中插槽仍在宿主').toBeInstanceOf(HTMLElement)
+    host.shadowRoot!.querySelector('.panel')!.dispatchEvent(new Event('transitionend'))
+    expect(el.closing).toBe(false)
+    expect(hostOf(el), '动画结束后宿主清零').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    const seq = [...el.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? `#${n.textContent}` : n.nodeName))
+    expect(seq).toEqual(['#裸文本', 'STRONG', 'SPAN', 'BUTTON', 'DIV'])
+  })
+
+  it('焦点陷阱与归还：默认 portal 态 Tab 圈内循环不漏出，Esc 关闭动画后宿主清零且焦点归还触发器', () => {
+    const trigger = document.createElement('button')
+    trigger.id = 'def-drawer-trigger'
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const el = new OASDrawer()
+    el.innerHTML = '<p>正文</p><div slot="footer"><button id="def-da">甲</button><button id="def-db">乙</button></div>'
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    const host = hostOf(el)!
+    const closeBtn = host.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+    const btnB = host.querySelector<HTMLElement>('#def-db')!
+    expect(document.activeElement, '打开默认聚焦圈首 ✕（portal 宿主重定向）').toBe(host)
+    expect(host.shadowRoot!.activeElement).toBe(closeBtn)
+    btnB.focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    expect(document.activeElement, '末位插槽按钮 Tab 回圈首不漏出').toBe(host)
+    expect(host.shadowRoot!.activeElement).toBe(closeBtn)
+    closeBtn.focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true }))
+    expect(document.activeElement, '圈首 Shift+Tab 回末位插槽按钮').toBe(btnB)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(el.hasAttribute('visible')).toBe(false)
+    expect(hostOf(el), 'Esc 后关闭动画期间宿主保留').toBe(host)
+    host.shadowRoot!.querySelector('.panel')!.dispatchEvent(new Event('transitionend'))
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.activeElement, '关闭动画结束后焦点归还触发器').toBe(trigger)
+  })
+
+  it('开态向组件壳动态 appendChild 子节点（条件渲染/宿主后填内容）自动桥接进宿主，移除后同步回收', async () => {
+    const el = mount({ visible: '', 'no-footer': '' })
+    const host = hostOf(el)!
+    expect(host.querySelector('#late-drawer-btn')).toBeNull()
+    const btn = document.createElement('button')
+    btn.id = 'late-drawer-btn'
+    btn.textContent = '后补按钮'
+    el.appendChild(btn)
+    await Promise.resolve()
+    expect(host.querySelector('#late-drawer-btn'), '新增子节点经观察器自动桥接进 portal 宿主').toBe(btn)
+    expect(host.shadowRoot!.querySelector<HTMLSlotElement>('.body slot:not([name])')!.assignedElements()).toContain(btn)
+    btn.remove()
+    await Promise.resolve()
+    expect(host.querySelector('#late-drawer-btn')).toBeNull()
+  })
+
+  it('initial-focus 打开边沿未命中、随后桥接补入命中元素时补焦；焦点已被外部显式移走则不抢', async () => {
+    const el = new OASDrawer()
+    el.setAttribute('initial-focus', '#late-input')
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    const host = hostOf(el)!
+    expect(document.activeElement, '未命中时回退聚焦关闭钮（重定向为宿主）').toBe(host)
+    const input = document.createElement('input')
+    input.id = 'late-input'
+    el.appendChild(input)
+    await Promise.resolve()
+    expect(document.activeElement, '桥接补入输入框后按 initial-focus 补焦').toBe(input)
+
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    const el2 = new OASDrawer()
+    el2.setAttribute('initial-focus', 'input')
+    el2.setAttribute('no-mask', '')
+    document.body.appendChild(el2)
+    el2.setAttribute('visible', '')
+    el2.appendChild(document.createElement('input'))
+    outside.focus()
+    await Promise.resolve()
+    expect(document.activeElement, '外部已显式聚焦时不抢焦').toBe(outside)
+  })
+
+  it('背景 inert 豁免：默认 portal 宿主豁免、背景屏蔽；嵌套抽屉仅栈顶宿主豁免，全关还原', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const outer = mountRich({ visible: '' })
+    const outerHost = hostOf(outer)!
+    expect(bg.hasAttribute('inert')).toBe(true)
+    expect(outerHost.hasAttribute('inert'), '默认 portal 交互宿主豁免背景 inert').toBe(false)
+    expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
+
+    const inner = mountRich({ visible: '' })
+    const innerHost = hostOf(inner)!
+    expect(outerHost.hasAttribute('inert'), '下层抽屉 portal 宿主被栈顶屏蔽').toBe(true)
+    expect(innerHost.hasAttribute('inert'), '栈顶抽屉宿主豁免').toBe(false)
+    inner.removeAttribute('visible')
+    expect(outerHost.hasAttribute('inert'), '关栈顶后下层宿主恢复豁免').toBe(false)
+    outer.removeAttribute('visible')
+    expect(bg.hasAttribute('inert')).toBe(false)
+    expect(outer.hasAttribute('inert'), '全关后组件壳无残留 inert').toBe(false)
   })
 })

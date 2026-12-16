@@ -176,19 +176,21 @@ Stacked drawers get automatic stack management: later openers sit on top (increm
 
 ## Render and mount strategies
 
-`destroy-on-close` clears the content after the close animation (re-initialize on next open); `append-to` mounts the panel into a target container (escapes `overflow` clipping).
+`destroy-on-close` clears the content after the close animation (re-initialize on next open). `portal` defaults to `on`: without `append-to`, opening mounts the mask and panel into a dedicated portal host under `document.body` (or the active fullscreen container when the component is inside a browser fullscreen subtree), escaping ancestor containing blocks and clipping from `transform` / `overflow: hidden`; once the close transition finishes, the host is removed and slotted nodes are restored in their original document order. An explicit `append-to` takes precedence over `portal` and mounts the panel into the specified container; `portal="off"` falls back to the component shadow (SSR and embedding inside another component's shadow always stay in-place).
 
-<DemoBlock title="destroy-on-close / append-to">
+In portal mode the panel lives in the `.oas-portal-drawer` host's shadow: prefer CSS variables for customization (forwarded automatically and following light/dark theme switches); for document-level `::part` selectors use host-class selectors such as `.oas-portal-drawer::part(panel)` (`oas-drawer::part(panel)` still works in `portal="off"` in-place mode).
+
+<DemoBlock title="destroy-on-close / explicit append-to">
   <oas-space>
     <oas-button onclick="document.querySelector('#drawer-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
-    <oas-button onclick="document.querySelector('#drawer-portal').setAttribute('visible','')">append-to</oas-button>
+    <oas-button onclick="document.querySelector('#drawer-portal').setAttribute('visible','')">Explicit append-to</oas-button>
   </oas-space>
   <oas-drawer id="drawer-destroy" title="Re-render" destroy-on-close>
     <p>Content is cleared after closing; fill it again before the next open (see the button below).</p>
     <oas-button onclick="fillDestroyContent()">Fill content</oas-button>
   </oas-drawer>
-  <oas-drawer id="drawer-portal" title="Mounted to body" append-to="body">
-    <p>The panel is mounted into a body-level container, so it is not clipped even inside an `overflow: hidden` host.</p>
+  <oas-drawer id="drawer-portal" title="Explicitly mounted to body" append-to="body">
+    <p>Without append-to, opening already mounts into a body-level portal by default; an explicit append-to targets any container.</p>
   </oas-drawer>
 </DemoBlock>
 
@@ -420,7 +422,7 @@ onMounted(async () => {
 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
-| `append-to` | Portal mount point: moves the mask and panel into an isolated shadow inside the target container (`body` or CSS selector, styles stay scoped), escaping host overflow clipping; moved back to the host shadow when the attribute is removed or unmatched | — | — |
+| `append-to` | Explicit portal mount point: moves the mask and panel into an isolated shadow inside the target container (`body` or CSS selector, styles stay scoped), taking precedence over `portal`; moved back to the component shadow when the selector matches nothing | — | — |
 | `cancel-text` | Cancel button text; falls back to locale `drawer.cancel` | — | — |
 | `destroy-on-close` | Clear the host children after the close animation finishes (re-rendered on next open) | `boolean` | — |
 | `height` | Explicit height for vertical drawers (placement top/bottom), overriding width/size; ignored by left/right | — | — |
@@ -439,6 +441,7 @@ onMounted(async () => {
 | `ok-loading` | OK button loading state: spinner + disabled (aria-busy), blocking repeated triggers | `boolean` | — |
 | `ok-text` | OK button text; falls back to locale `drawer.ok` | — | — |
 | `placement` | Slide direction | `string` | `right` |
+| `portal` | Portal switch: defaults to `on` — without `append-to`, opening mounts the mask and panel into a dedicated portal host under `document.body` (or the active fullscreen container) with scoped styles, full slot bridging, and theme/layout context forwarding, then restores them to the component shadow after the close transition; `off` keeps them in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow (`getRootNode() !== document`) always stay in-place | `string` | `on` |
 | `resizable` | Show the edge resize rail: drag to resize along the main axis (width/height per placement), arrow keys step ±8px, Home/End jump to min/max | `boolean` | — |
 | `resize-max` | Resize upper bound (px, default 1000) | `string` | `1000` |
 | `resize-min` | Resize lower bound (px, default 160) | `string` | `160` |
