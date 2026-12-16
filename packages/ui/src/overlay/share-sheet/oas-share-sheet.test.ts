@@ -272,7 +272,7 @@ const SHARE_KEYBOARD_LIMIT = '464px'
 
 function stubShareVv() {
   const innerHeight = 800
-  const originalInner = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const originalInnerHeight = window.innerHeight
   const listeners = new Map<string, Set<() => void>>()
   const viewport = {
     height: innerHeight,
@@ -290,7 +290,9 @@ function stubShareVv() {
     },
   }
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight })
+  // 经 setter 赋值：vitest 的 window 是代理，defineProperty 只改代理自有属性，
+  // happy-dom CSS 引擎读底层 BrowserWindow.innerHeight 会停留在默认 768
+  window.innerHeight = innerHeight
   return {
     /** inset：真实底部遮挡（内插）；offsetTop：可视带在布局视口内的推起量 */
     setInset(inset: number, type: 'resize' | 'scroll' = 'resize', offsetTop = 0) {
@@ -305,7 +307,7 @@ function stubShareVv() {
     },
     restore() {
       delete (window as { visualViewport?: unknown }).visualViewport
-      if (originalInner) Object.defineProperty(window, 'innerHeight', originalInner)
+      window.innerHeight = originalInnerHeight
     },
   }
 }
@@ -461,6 +463,55 @@ describe('OASShareSheet 软键盘感知（可视带收紧上限）', () => {
     try {
       vp.setInset(120, 'resize', 0) // vv.height 680, limit 664
       expect(sheet.style.maxHeight, '显式变量 + 不可解析 computed：按可见带 limit 664 收紧，不猜 640').toBe('664px')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('真实变量通道 --oas-share-sheet-max-height: 50%：收紧取 min(400, 464)=400px，恢复清内联', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    el.style.setProperty('--oas-share-sheet-max-height', '50%')
+    vp.setInset(200, 'resize', 120)
+    expect(sheetOf(el).style.maxHeight).toBe('400px')
+    vp.setInset(0)
+    expect(sheetOf(el).style.maxHeight).toBe('')
+  })
+
+  it('真实变量通道 --oas-share-sheet-max-height: none：只收紧到可见带 664px，不落回 640px，恢复清内联', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    el.style.setProperty('--oas-share-sheet-max-height', 'none')
+    vp.setInset(120) // vv.height 680, limit 664 > 0.8 × 800 = 640
+    expect(sheetOf(el).style.maxHeight).toBe('664px')
+    vp.setInset(0)
+    expect(sheetOf(el).style.maxHeight).toBe('')
+  })
+
+  it('真实变量通道 --oas-share-sheet-max-height: calc(50% - 50px)：收紧取 min(350, 464)=350px，恢复清内联', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    el.style.setProperty('--oas-share-sheet-max-height', 'calc(50% - 50px)')
+    vp.setInset(200, 'resize', 120)
+    expect(sheetOf(el).style.maxHeight).toBe('350px')
+    vp.setInset(0)
+    expect(sheetOf(el).style.maxHeight).toBe('')
+  })
+
+  it('computed 返回 calc(50% - 50px)：收紧取 350px 不放大，恢复清内联', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const sheet = sheetOf(el)
+    const real = window.getComputedStyle.bind(window)
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) =>
+      target === sheet
+        ? ({
+            maxHeight: 'calc(50% - 50px)',
+            getPropertyValue: (name: string) => (name === '--oas-share-sheet-max-height' ? 'calc(50% - 50px)' : ''),
+          } as unknown as CSSStyleDeclaration)
+        : real(target, pseudo ?? undefined),
+    )
+    try {
+      vp.setInset(200, 'resize', 120)
+      expect(sheet.style.maxHeight).toBe('350px')
+      vp.setInset(0)
+      expect(sheet.style.maxHeight).toBe('')
     } finally {
       spy.mockRestore()
     }

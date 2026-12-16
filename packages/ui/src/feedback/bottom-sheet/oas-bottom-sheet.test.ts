@@ -549,9 +549,8 @@ const KEYBOARD_LIMIT_PX = '484px'
  * visualViewport 桩：只实现组件订阅所需的最小面（height + resize/scroll 监听）。
  * 布局视口（innerHeight）固定 800 模拟 iOS offset 型键盘：vv.height 缩小即键盘内插。
  */
-function stubVisualViewport() {
-  const innerHeight = 800
-  const originalInner = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+function stubVisualViewport(innerHeight = 800) {
+  const originalInnerHeight = window.innerHeight
   const listeners = new Map<string, Set<() => void>>()
   const viewport = {
     height: innerHeight,
@@ -568,7 +567,9 @@ function stubVisualViewport() {
     },
   }
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight })
+  // 经 setter 赋值：vitest 的 window 是代理，defineProperty 只改代理自有属性，
+  // happy-dom CSS 引擎读底层 BrowserWindow.innerHeight 会停留在默认 768
+  window.innerHeight = innerHeight
   return {
     /**
      * 模拟键盘弹出（inset>0）/ 收起（inset=0）；type 切换 resize / scroll 两条触发路径。
@@ -586,7 +587,7 @@ function stubVisualViewport() {
     },
     restore() {
       delete (window as { visualViewport?: unknown }).visualViewport
-      if (originalInner) Object.defineProperty(window, 'innerHeight', originalInner)
+      window.innerHeight = originalInnerHeight
     },
   }
 }
@@ -672,6 +673,59 @@ describe('软键盘感知（keyboard-aware）', () => {
     const el = mount({ open: '', 'max-height': '50.5' }) // 800 * 50.5% = 404px < 484
     vp.setInset(300)
     expect(sheet(el).style.maxHeight, '小数值换算成 px 后参与 min() 夹取').toBe('404px')
+  })
+
+  it('宿主 --oas-bottom-sheet-max-height: 50%：收紧取 min(400, 464)=400px 不放大，恢复清内联', () => {
+    const el = mount({ open: '' })
+    el.style.setProperty('--oas-bottom-sheet-max-height', '50%')
+    vp.setInset(200, 'resize', 120) // 可视带 480，limit 464；50% × 800 = 400
+    expect(sheet(el).style.maxHeight).toBe('400px')
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('max-height="50%" 属性通道：收紧取 min(400, 464)=400px，恢复回 50% 基础值', () => {
+    const el = mount({ open: '', 'max-height': '50%' })
+    vp.setInset(200, 'resize', 120)
+    expect(sheet(el).style.maxHeight).toBe('400px')
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('50%')
+  })
+
+  it('宿主 --oas-bottom-sheet-max-height: none：无声明上限只收紧到可见带 864px，不落回 85% 猜测值 850px', () => {
+    vp.restore()
+    vp = stubVisualViewport(1000)
+    const el = mount({ open: '' })
+    el.style.setProperty('--oas-bottom-sheet-max-height', 'none')
+    vp.setInset(120) // 可视带 880，limit 864 > 0.85 × 1000 = 850
+    expect(sheet(el).style.maxHeight).toBe('864px')
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('max-height="none" 属性通道：无声明上限只按可见带收紧，恢复回 none 基础值', () => {
+    const el = mount({ open: '', 'max-height': 'none' })
+    vp.setInset(200, 'resize', 120)
+    expect(sheet(el).style.maxHeight).toBe('464px')
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('none')
+  })
+
+  it('宿主 --oas-bottom-sheet-max-height: calc(50% - 50px)：收紧取 min(350, 464)=350px 不放大，恢复清内联', () => {
+    const el = mount({ open: '' })
+    el.style.setProperty('--oas-bottom-sheet-max-height', 'calc(50% - 50px)')
+    vp.setInset(200, 'resize', 120) // 50% × 800 - 50 = 350 < 464
+    expect(sheet(el).style.maxHeight).toBe('350px')
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('max-height="calc(50% - 50px)" 属性通道：收紧取 350px 不放大，恢复回 calc 基础值', () => {
+    const el = mount({ open: '', 'max-height': 'calc(50% - 50px)' })
+    vp.setInset(200, 'resize', 120)
+    expect(sheet(el).style.maxHeight).toBe('350px')
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('calc(50% - 50px)')
   })
 
   it('detents=half：键盘收紧面板后半开位移按新面板高重算；收起后恢复', () => {

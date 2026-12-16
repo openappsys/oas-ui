@@ -9,6 +9,7 @@ import {
   trackGesture,
 } from '../../shared/gesture.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { resolveSheetMaxHeightPx } from '../../shared/sheet-max-height.js'
 import { subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
@@ -421,7 +422,9 @@ export class OASBottomSheet extends OASElement {
     }
     if (this.keyboardInset <= 0) return
     const limit = Math.max(0, this.visibleHeight() - KEYBOARD_SAFE_MARGIN * 2)
-    const declared = this.declaredCapPx()
+    // 上面已把内联重置为属性基础值（无属性则清空），computed 此刻读到的即声明上限
+    // （属性内联优先；无属性时读 CSS 规则与 --oas-bottom-sheet-max-height 覆盖）
+    const declared = resolveSheetMaxHeightPx(sheet, '--oas-bottom-sheet-max-height', 0.85)
     sheet.style.maxHeight = `${Math.round(declared == null ? limit : Math.min(declared, limit))}px`
   }
 
@@ -430,36 +433,6 @@ export class OASBottomSheet extends OASElement {
     const viewport = window.visualViewport
     if (viewport && viewport.height > 0) return viewport.height
     return window.innerHeight
-  }
-
-  /**
-   * 声明的上限换算成 px（无键盘时 CSS 侧仍是 vh/dvh 表达式，键盘夹取需要可比较的数值）。
-   *
-   * 优先读 computed style：浏览器把 vh / dvh / `var()` 全部解析成 px，宿主用
-   * `--oas-bottom-sheet-max-height` 覆盖时只有这条通道能拿到真实上限（属性推算会漏掉变量通道）。
-   * 无布局环境（单测 / 首帧）computed 拿不到 px，退化为按属性与布局视口推算；
-   * 无法识别的表达式（calc / rem 等）仍不可得则返回 null，调用方只看可见视口上限。
-   */
-  private declaredCapPx(): number | null {
-    const sheet = this.sheet
-    const layout = window.innerHeight
-    const raw = this.getAttr('max-height', '').trim()
-    /** computed 通道：浏览器已把 vh/dvh/var() 解析成 px（无布局环境返回 null） */
-    const computedPx = (): number | null => {
-      if (!sheet) return null
-      const px = /^(\d+(?:\.\d+)?)px$/.exec(getComputedStyle(sheet).maxHeight.trim())
-      return px ? Number.parseFloat(px[1]!) : null
-    }
-    // 无属性：上限来自 CSS 规则（含宿主 `--oas-bottom-sheet-max-height` 覆盖）→ computed 才是真源
-    if (!raw) return computedPx() ?? layout * 0.85
-    if (NUMERIC_CAP_HEIGHT.test(raw)) return (layout * Number.parseFloat(raw)) / 100
-    const unit = /^(\d+(?:\.\d+)?)(vh|dvh|svh|%|px)$/i.exec(raw)
-    if (unit) {
-      const value = Number.parseFloat(unit[1]!)
-      return unit[2]!.toLowerCase() === 'px' ? value : (layout * value) / 100
-    }
-    // calc / rem 等无法在 JS 侧换算：交给 computed（已解析为 px），仍不可得返回 null
-    return computedPx()
   }
 
   /**

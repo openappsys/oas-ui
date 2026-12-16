@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { devWarn } from '../../shared/dev-warn.js'
+import { resolveSheetMaxHeightPx } from '../../shared/sheet-max-height.js'
 import { subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
@@ -339,33 +340,8 @@ export class OASShareSheet extends OASElement {
     // 保留上一轮收紧内联会把旧上限当成声明值，键盘部分收起后无法回弹
     sheet.style.maxHeight = ''
     const limit = Math.max(0, this.visibleHeight() - SHARE_KEYBOARD_SAFE_MARGIN * 2)
-    const declared = this.declaredCapPx()
+    const declared = resolveSheetMaxHeightPx(sheet, '--oas-share-sheet-max-height', 0.8)
     sheet.style.maxHeight = `${Math.round(declared == null ? limit : Math.min(declared, limit))}px`
-  }
-
-  /**
-   * 声明的 CSS 上限换算成 px（`null` = 无声明上限，调用侧只用可见带 limit）：
-   * - computed 为 `none` / 空串 → `null`（不限制，不能落回 80% 猜测值把面板夹小）；
-   * - px → 解析数值；`%` → 按布局视口高折算（fixed 包含块为视口，Chromium 对 `50%` 保留百分比）；
-   * - 其余非 px 未解析值（calc/rem 等）：若宿主显式设了 `--oas-share-sheet-max-height` 则
-   *   回退 `null`（只按可见带收紧，不猜 0.8 放大）；未设自定义变量时按 CSS 缺省
-   *   80vh/80dvh 的布局视口 80% 回退（无布局环境/ happy-dom 不解析 dvh 的兜底）。
-   */
-  private declaredCapPx(): number | null {
-    const sheet = this.sheetEl
-    const layout = typeof window !== 'undefined' ? window.innerHeight : 0
-    if (sheet && typeof getComputedStyle === 'function') {
-      const cs = getComputedStyle(sheet)
-      const raw = cs.maxHeight.trim()
-      if (raw === '' || raw === 'none') return null
-      const px = /^(\d+(?:\.\d+)?)px$/.exec(raw)
-      if (px) return Number.parseFloat(px[1]!)
-      const pct = /^(\d+(?:\.\d+)?)%$/.exec(raw)
-      if (pct) return (layout * Number.parseFloat(pct[1]!)) / 100
-      const custom = cs.getPropertyValue?.('--oas-share-sheet-max-height').trim() ?? ''
-      return custom !== '' ? null : layout * 0.8
-    }
-    return layout * 0.8
   }
 
   private template(): string {
