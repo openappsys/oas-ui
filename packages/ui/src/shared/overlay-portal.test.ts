@@ -892,4 +892,95 @@ describe('shared/overlay-portal', () => {
     sessions.push(s)
     expect(getActiveOverlayMaxZ(), 'portal 形态的可见 modal 层计入账本').toBe(1050)
   })
+
+  // —— retarget：宿主无损迁移挂载目标（Fullscreen 适配动态迁移的底座；会话不销毁重建）——
+
+  it('retarget：宿主物理迁移目标容器，面板/锚点/桥接/inline 样式全保留', () => {
+    const { provider, owner, panel } = providerRig()
+    provider.setAttribute('disabled', '')
+    const label = document.createElement('span')
+    label.setAttribute('slot', 'header')
+    owner.appendChild(label)
+    owner.style.setProperty('--oas-panel-color', 'purple')
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    const inlineBefore = s.host.style.cssText
+
+    const container = document.createElement('section')
+    document.body.appendChild(container)
+    expect(s.retarget(container), '迁移成功返回 true').toBe(true)
+    expect(s.host.parentElement).toBe(container)
+    expect(s.host.shadowRoot!.contains(panel), '面板随宿主保留（不还原不重挂）').toBe(true)
+    expect(s.host.contains(label), '桥接节点保持').toBe(true)
+    expect(s.host.style.cssText, '宿主 inline 样式（变量转发/z-index）不丢').toBe(inlineBefore)
+    // 锚点保持：迁移后宿主内探针仍跳回 owner 链（provider 注入触达）
+    const probe = document.createElement('div')
+    s.host.appendChild(probe)
+    expect(findConfigProvider(probe), '宿主迁移后锚点保持（宿主未销毁未重建）').toBe(provider)
+  })
+
+  it('retarget 环守卫：owner 逻辑后代 / 宿主自身后代 / 断连宿主拒绝并返回 false（DOM 不动）', () => {
+    // 自建骨架：shadow 内放一个不参与 portal 的 .stay 元素（.panel 会被搬进宿主 shadow，
+    // 不能用 .panel 做逻辑后代探针）
+    const owner = document.createElement('div')
+    const shadow = owner.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div class="stay">停留</div><div class="panel" part="panel"></div>'
+    document.body.appendChild(owner)
+    const panel = shadow.querySelector<HTMLElement>('.panel')!
+    const stay = shadow.querySelector<HTMLElement>('.stay')!
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
+    sessions.push(s)
+    // owner 逻辑后代：owner 自身 + owner shadow 内容器（挂入即逻辑树成环）
+    expect(s.retarget(owner), 'owner 自身拒绝').toBe(false)
+    expect(s.retarget(stay), 'owner shadow 内后代拒绝（跨 shadow 判定）').toBe(false)
+    expect(s.host.parentElement, '拒绝时 DOM 不动').toBe(document.body)
+    // 宿主自身后代（桥接节点）：经锚点回指 owner 同样成环，双守卫覆盖
+    const carrier = document.createElement('span')
+    carrier.setAttribute('slot', 'h')
+    owner.appendChild(carrier)
+    s.bridgeSlots()
+    expect(s.host.contains(carrier), '前置：carrier 已桥接进宿主').toBe(true)
+    expect(s.retarget(carrier), '宿主内桥接后代拒绝').toBe(false)
+    // 断连宿主：外力拔除后迁移会复活幽灵宿主，拒绝
+    s.host.remove()
+    expect(s.retarget(document.body), '断连宿主拒绝').toBe(false)
+    expect(document.body.contains(s.host), '断连宿主不复活').toBe(false)
+  })
+
+  it('retarget 幂等：目标即当前父时 no-op 返回 true', () => {
+    const { owner, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(s.retarget(document.body)).toBe(true)
+    expect(s.host.parentElement).toBe(document.body)
+  })
+
+  it('retarget 后 destroy：迁移态回收不残留（面板原位还原、宿主移除、锚点清除）', () => {
+    const { owner, shadow, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    const container = document.createElement('section')
+    document.body.appendChild(container)
+    expect(s.retarget(container)).toBe(true)
+    s.destroy()
+    expect(shadow.contains(panel), '面板还原').toBe(true)
+    expect(s.host.isConnected, '宿主移除').toBe(false)
+    const probe = document.createElement('div')
+    container.appendChild(probe)
+    expect(findConfigProvider(probe), '锚点已随会话回收（探针不再跳 owner 链）').toBeNull()
+  })
+
+  // —— @media print：portal 宿主打印隐藏（屏幕媒体不受影响；不删 DOM、不派发关闭）——
+
+  it('打印隐藏：宿主 shadow style 尾部含 @media print :host display:none，屏幕媒体无 display 写入', () => {
+    const { owner, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    const css = s.host.shadowRoot!.querySelector('style')!.textContent!
+    expect(css, '打印隐藏规则在注入样式内').toContain('@media print')
+    expect(css).toContain(':host{display:none!important}')
+    // 屏幕媒体不受影响：宿主 inline style 无 display 写入（屏幕态照常可见）
+    expect(s.host.style.display).toBe('')
+    expect(css.indexOf('.panel'), '组件样式在前，打印规则追加在尾部').toBeLessThan(css.indexOf('@media print'))
+  })
 })

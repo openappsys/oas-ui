@@ -31,6 +31,7 @@ describe('data/table/overlay-portal（syncTableOverlayPortal）', () => {
       host,
       forwardVars: vi.fn(),
       bridgeSlots: vi.fn(),
+      retarget: vi.fn(() => true),
       destroy: vi.fn(),
     }
   }

@@ -1,5 +1,6 @@
 import { isSsrRuntime } from './ssr-runtime.js'
 import { getRegisteredOverlayMaxZ } from './overlay-z.js'
+import { resolveDefaultPortalTarget } from './overlay-fullscreen.js'
 import {
   clearConfigContextAnchor,
   closestLogicalOverlay,
@@ -30,6 +31,12 @@ import {
  *   旧主题）：共享主题监听（documentElement/body 的 class/data-theme/data-mode/style
  *   属性观察 + prefers-color-scheme media 兜底）在主题变化时对全部活跃会话重跑
  *   `forwardVars`；首个会话挂载启动、最后一个 destroy 断开，无会话时零常驻开销。
+ * - **Fullscreen 适配**（shared/overlay-fullscreen）：body 级宿主在全屏期间被渲染屏蔽——
+ *   缺省挂载目标按全屏状态解析（owner 在全屏元素逻辑子树内挂入全屏元素，否则 body，
+ *   显式 target 不劫持），并挂共享 fullscreenchange 监听（同主题监听的成对启停模式）对
+ *   自动目标会话无损迁移挂载点（session.retarget 移动宿主，不销毁会话、不丢焦点）。
+ * - **打印媒体隐藏**：宿主 shadow 注入样式尾部统一追加 `@media print` 的 `:host{display:none}`，
+ *   打印输出不含浮层（不删 DOM、不派发关闭，切回屏幕自动恢复开态）。
  * - **`::part` 定位迁移**：面板 part 在 portal 宿主 shadow 内，组件级
  *   `oas-x::part(y)` 因面板脱离组件 shadow 而不再解析；宿主是 light DOM 元素并带稳定
  *   类名 `oas-portal-<component>`，文档作用域 `.oas-portal-<component>::part(y)` 原生
@@ -59,6 +66,11 @@ const HOST_CLASS_PREFIX = 'oas-portal-'
 const activeHosts = new Set<HTMLElement>()
 /** 活跃 portal 会话集合（主题变化时逐会话重跑 forwardVars；destroy 时移除） */
 const themeSessions = new Set<OverlayPortalSession>()
+/**
+ * 参与全屏迁移的活跃会话账本：仅「创建时未显式传 target」的会话入账——显式 target 是
+ * append-to / 自定义容器语义，尊重调用方不迁移。destroy 时移除。
+ */
+const autoTargetSessions = new Set<OverlayPortalSession>()
 
 /**
  * 非 portal 浮层纳入层级账本的显隐选择器：modal / drawer 的遮罩与面板是 fixed 层，
@@ -80,6 +92,51 @@ const OVERLAY_LAYER_SELECTOR = '[part="mask"], [part="dialog"], [part="panel"]'
  * 的 inline style，宿主不在观察目标内，天然无「转发 → 回调 → 再转发」回环。
  */
 const THEME_ATTRS = ['class', 'data-theme', 'data-mode', 'style']
+
+/**
+ * 打印媒体隐藏：portal 宿主（连同面板与桥接 slot 内容）在打印输出中整体不可见——浮层是
+ * 屏幕交互态，打印文档里保留会盖住正文且与打印布局错位。宿主级 `:host` 规则不删 DOM、
+ * 不派发关闭事件，切回屏幕媒体自动恢复原开态（PRD 浮层宿主表面适配④）。
+ */
+const PRINT_HIDE_CSS = '@media print{:host{display:none!important}}'
+
+/**
+ * 全屏共享监听事件清单：标准 + Safari 旧版前缀（同一回调双挂，引擎触发其一即迁移）。
+ */
+const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'] as const
+
+/** 全屏共享监听在跑标记：首个会话挂载启动、末会话 destroy 断开（零常驻监听） */
+let fullscreenListening = false
+
+/**
+ * fullscreenchange：按当前全屏状态对全部自动目标会话无损迁移挂载点（retarget 移动宿主，
+ * 不销毁会话——面板引用 / 桥接账本 / 锚点 / 焦点全部保持）。逐会话按其 owner 重算目标：
+ * owner 在全屏逻辑子树内迁入 fs、否则回落 body；已在目标父级的会话跳过。
+ */
+function migrateAllToFullscreenTarget(): void {
+  for (const s of autoTargetSessions) {
+    const owner = (s.host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
+    if (!owner || !owner.isConnected) continue
+    const next = resolveDefaultPortalTarget(owner)
+    if (next === s.host.parentNode) continue
+    s.retarget(next)
+  }
+}
+
+/** 启动全屏共享监听（幂等）；SSR 渲染段不启动 */
+function startFullscreenWatcher(): void {
+  if (fullscreenListening || typeof document === 'undefined') return
+  if (isSsrRuntime()) return
+  for (const type of FULLSCREEN_EVENTS) document.addEventListener(type, migrateAllToFullscreenTarget)
+  fullscreenListening = true
+}
+
+/** 断开全屏共享监听（末个自动目标会话 destroy 时调用；幂等） */
+function stopFullscreenWatcher(): void {
+  if (!fullscreenListening) return
+  for (const type of FULLSCREEN_EVENTS) document.removeEventListener(type, migrateAllToFullscreenTarget)
+  fullscreenListening = false
+}
 
 /** 主题共享监听状态：首个会话挂载启动、最后一个 destroy 断开（零常驻开销） */
 let themeObserver: MutationObserver | null = null
@@ -177,6 +234,14 @@ export interface OverlayPortalSession {
   forwardVars(): void
   /** slot 桥接：宿主 light 节点中命中 slotSelector 的移入 portal 宿主（幂等） */
   bridgeSlots(): void
+  /**
+   * 无损迁移挂载目标：宿主整体移入 `nextTarget`（面板/桥接节点/锚点/inline 样式/焦点全部
+   * 保持，会话不销毁重建——消费方持有的会话引用继续有效）。Fullscreen 适配的动态迁移底座：
+   * fullscreenchange 时共享监听按 owner 位置重算目标后调用。成功（含目标即当前父的 no-op）
+   * 返回 true；`nextTarget` 落在 owner 逻辑子树内（挂入即逻辑树成环）、宿主自身后代或宿主
+   * 已断连（迁移会复活幽灵宿主）时拒绝并返回 false，DOM 不动。
+   */
+  retarget(nextTarget: HTMLElement): boolean
   /** 完整回收：面板移回组件 shadow、slot 节点移回宿主、portal 宿主移除（幂等） */
   destroy(): void
 }
@@ -189,7 +254,11 @@ export interface OverlayPortalOptions {
   panel: HTMLElement
   /** 所属组件元素：变量转发源 + 面板/slot 节点回收目标 */
   owner: HTMLElement
-  /** portal 目标容器（缺省 document.body；`append-to` 语义的显式目标也走这里） */
+  /**
+   * portal 目标容器：显式传入即尊重调用方（append-to 语义 / 自定义容器），不做全屏劫持；
+   * 缺省按全屏状态解析——owner 在全屏元素逻辑子树内挂入全屏元素，否则 document.body
+   * （resolveDefaultPortalTarget）。创建时未显式传 target 的会话参与 fullscreenchange 动态迁移。
+   */
   target?: HTMLElement
   /** 宿主 z-index（CSS 值；面板自身 CSS 的 z-index 语义不变） */
   zIndex?: string
@@ -272,7 +341,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   ;(host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
   host.style.cssText = 'position: fixed; inset: 0; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
   const root = host.attachShadow({ mode: 'open' })
-  root.innerHTML = `<style>${style}</style>`
+  root.innerHTML = `<style>${style}${PRINT_HIDE_CSS}</style>`
   // 原位还原锚点：面板原生父级与位次（面板可能不是 shadow 根的直接子——如 select 的 dropdown
   // 原生在 oas-bottom-sheet light DOM 内；destroy 必须插回原父原位，否则宿主结构被改写）
   const originalParent = panel.parentNode
@@ -344,6 +413,24 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         bridged.push({ node: n, parent: n.parentNode, next: n.nextSibling })
         host.appendChild(n)
       }
+    },
+    retarget(nextTarget: HTMLElement): boolean {
+      // 幂等：目标即当前父级，no-op 成功（守卫先于幂等判定——当前父若为非法目标同样拒绝）
+      if (nextTarget === host.parentNode) return true
+      // 环守卫一：nextTarget 落在 owner 逻辑子树内（owner 自身 / owner shadow 内 / 经锚点
+      // 回指 owner 的桥接内容）——挂入会让宿主成为 owner 后代，而 owner 又是宿主锚点目标，
+      // 逻辑树成环，拒绝
+      if (isWithinLogicalSubtree(nextTarget, owner)) return false
+      // 环守卫二：宿主自身后代（含宿主本身）——DOM 不允许挂入自身后代（HierarchyRequestError），
+      // 显式拒绝不抛错
+      if (nextTarget === host || host.contains(nextTarget)) return false
+      // 幽灵防御：宿主被外力拔除后迁移会把它重新挂回文档（页外幽灵宿主），拒绝——
+      // 断连会话由消费方 destroy 回收，不在此复活
+      if (!host.isConnected) return false
+      // 物理搬移宿主：CSS 变量已 inline 转发在宿主上，移动父节点不丢样式、不丢焦点、
+      // 不触发 slot 还原；activeHosts / 锚点 / 宿主观察器登记的都是宿主引用，移动后无需重登记
+      nextTarget.appendChild(host)
+      return true
     },
     destroy() {
       // 观察器随会话回收（先断，避免回收过程自身触发回调）
@@ -420,12 +507,17 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         activeHosts.delete(host)
         // 主题刷新账本回收：最后一个会话销毁即断开共享监听（零常驻开销）
         if (themeSessions.delete(session) && themeSessions.size === 0) stopThemeWatcher()
+        // 全屏迁移账本回收：末个自动目标会话销毁即断开共享监听（零常驻开销）
+        if (autoTargetSessions.delete(session) && autoTargetSessions.size === 0) stopFullscreenWatcher()
       }
     },
   }
 
-  // 先挂宿主、后搬面板：面板不经历「脱离文档」窗口（跨 shadow 搬移会丢焦点/触发断开语义）
-  ;(target ?? document.body).appendChild(host)
+  // 先挂宿主、后搬面板：面板不经历「脱离文档」窗口（跨 shadow 搬移会丢焦点/触发断开语义）。
+  // 挂载目标：显式 target 尊重调用方（append-to / 自定义容器，不做全屏劫持）；缺省按全屏
+  // 状态解析——owner 在全屏元素逻辑子树内挂入全屏元素（面板跟随全屏可见），否则 body
+  // （body 级宿主的全屏感知默认值，见 overlay-fullscreen.ts）
+  ;(target ?? resolveDefaultPortalTarget(owner)).appendChild(host)
   // 跨组件层级协调：全部宿主平铺 body，名义 z（calc 表达式）在各组件间不可比——
   // 高层级浮层（遮罩/抽屉 z≥1040）内嵌套低层级下拉（z=1000）时，下拉宿主会被外层
   // 遮罩整个盖住（不可见不可点）。挂载时按既有宿主的实际计算层级取 max：新宿主名义值
@@ -449,6 +541,11 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   // 消费方无需各自监听主题）
   themeSessions.add(session)
   startThemeWatcher()
+  // 全屏联动：自动目标会话入迁移账本 + 确保共享监听在跑（首个自动目标会话挂载启动；面板
+  // 打开期间用户进出全屏时，未显式传 target 的会话按 owner 位置无损迁移挂载点，显式 target
+  // 不参与迁移也不为此常驻监听——纯显式 target 页面零全屏监听开销）
+  if (target == null) autoTargetSessions.add(session)
+  if (autoTargetSessions.size > 0) startFullscreenWatcher()
   root.appendChild(panel)
   // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
   // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。
