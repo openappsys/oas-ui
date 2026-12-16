@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：浮层细节与既有缺口收口
+
+- 形态：收口五项既有边界缺口——① 浮层高度上限解析单一真源化（新增 `shared/sheet-max-height`，`bottom-sheet` / `share-sheet` 统一消费）：`px` / `%` / `none` 直解，含 `%` 的 `calc()` / `clamp()` 等复杂表达式经同 shadow 瞬时探针由浏览器原生 CSS 引擎求值，无布局环境安全回退，显式自定义上限在键盘弹出时只收紧不放大；② `popover` 的 `sticky="off"` 与 `close-on-scroll` 正交解耦（关闭滚动跟随不再连带禁用滚动关闭）；③ `command` 开态热拆 `append-to` 与断连重连（`<KeepAlive>` / StrictMode）非破坏性补焦搜索框，保留搜索词、子页与多选状态、不重发 `open-change`；④ `ssr` 冷装载性能守卫改为「拦截全量桶回归的宽天花板 + 二次渲染相对倍率断言」，消除多核并行调度抖动。
+- 边界与不做项：不改 `bottom-sheet` / `share-sheet` 的默认 `dvh` 上限与手势/吸附行为；不改 `popover` `sticky="partial"` / `"always"` 既有语义；`command` 重连不重置交互状态；不引入第三方 CSS 表达式解析依赖。
+- 验收：两组件在 `%` / `none` / `calc(50% - 50px)` / `clamp()` 下键盘态 `max-height = min(声明上限, 可见带 - 16)` 且恢复清零；`popover` 组合属性滚动关闭生效；`command` 热拆与重连后焦点回搜索框且状态零丢失；`ssr` 全量单测高负载并行零抖动；全量单测 + 三引擎 e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：嵌入任意布局与浮层上下文收口
 
 - 形态：让组件可被嵌入任意布局（捕获祖先 `transform` / `filter` / `contain`、圆角 `overflow: hidden` 卡片、嵌套滚动容器、`config-provider` 作用域）——① 浮层默认 portal：select 下拉族、tooltip / hover-card / popover / popconfirm / dropdown / context-menu、tabs more 下拉与右键菜单、navigation-menu 视口/溢出面板与遮罩、sidebar 移动抽屉/flyout/浮动触发钮、color-picker、modal / drawer / tooltip / hover-card / command / tour 的 `append-to` 统一走共享 `mountOverlayPortal`（缺省 `portal="on"`，`off` 回退原位，内嵌他组件 shadow 恒原位）；② `config-provider` 跨 portal 上下文锚点：桥接子组件沿原 `owner` 逻辑祖先链解析 `disabled` / `size` / `locale` / `config` 注入并响应动态切换（含多跳嵌套 portal），`inheritContext` 补全 11 项排版属性转发；③ 统一浮层层级注册表 `shared/overlay-z`：显式层登记（代次守卫）+ 逻辑子树排除，修 `floating-panel` 内下拉被盖、modal 自抬遮罩盖住内部下拉/tooltip；④ 生命周期收口：断连微任务副作用复活门控、关闭动画播完再拆会话、插槽与嵌套自定义元素焦点圈禁。
