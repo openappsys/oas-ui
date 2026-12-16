@@ -29,6 +29,11 @@
       "reason": "sku 弹层承载复用 oas-bottom-sheet（2026-11-25 复用权衡 review 登记的设计内跨组件依赖）"
     },
     {
+      "from": "commerce",
+      "to": "overlay",
+      "reason": "filter 筛选面板消费 overlay/floating 浮层定位内核（getViewportRect 可视带定位）"
+    },
+    {
       "from": "data",
       "to": "basic",
       "reason": "timeline 入口副作用 import basic/icon——组件 icon 属性内部渲染 <oas-icon>，入口注册兜底"
@@ -101,7 +106,7 @@
     {
       "from": "navigation",
       "to": "overlay",
-      "reason": "breadcrumb/contextmenu/dropdown/navigation-menu/tour 消费 overlay/floating 浮层定位内核"
+      "reason": "breadcrumb/contextmenu/dropdown/navigation-menu/tour/menu/menubar/tabs/toolbar 消费 overlay/floating 浮层定位内核"
     },
     {
       "from": "overlay",
