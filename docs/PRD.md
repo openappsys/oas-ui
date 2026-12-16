@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：全库可视带定位统一与模态默认 portal
+
+- 形态：把「可被嵌入任意布局」推进到最后一块默认路径——① **可视带定位全库统一**：所有锚定/收纳浮层（form 下拉族、tooltip / hover-card / popconfirm / dropdown / context-menu、navigation-menu / breadcrumb / tour、sidebar flyout、tabs / tabs-manager、table 过滤面板、avatar-group、chart、filter 等）的定位与二次夹取统一从旧 `getViewport()` / 手写 `window.innerWidth/innerHeight` 切换为 `getViewportRect()`，翻转与夹取边界统一为可视视口矩形 `[offsetLeft, offsetLeft+width] × [offsetTop, offsetTop+height]`（桌面偏移 0 时逐像素不变）；② **`modal` / `drawer` 默认 portal**：新增 `portal` 属性（缺省 `on`，`off` 回退原位），未设 `append-to` 且 `portal="on"` 时打开即挂入 `resolveDefaultPortalTarget` 解析的 body 级（或全屏内）宿主，显式 `append-to` 优先；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位；关闭过渡播完再拆会话、插槽逐字节还原、焦点圈禁/归还、背景 `inert`、层级栈与命令式 API 全链路保持。
+- 边界与不做项：`portal="off"` 保留原位逃逸通道；不改动 modal/drawer 既有视觉样式与公开事件契约；`upload` 预览/裁剪因容器查询舞台缩放冲突仍保持原位；不跨 iframe/document。
+- 验收：捏合缩放 / 模拟 `visualViewport` `offsetTop>0` 下各浮层定位与夹取贴合可视带；`<oas-modal visible>` / `<oas-drawer visible>` 不设 `append-to` 放进 `transform` / `overflow: hidden` 卡片时遮罩铺满视口、面板居中且内容可点，关闭后插槽与焦点精确还原，`portal="off"` 对照原位；全量单测 + 三引擎 e2e + SSR e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：浮层细节与既有缺口收口
 
 - 形态：收口既有边界缺口——① 浮层高度上限解析单一真源化（新增 `shared/sheet-max-height`，`bottom-sheet` / `share-sheet` 统一消费）：`px` / `%` / `none` 直解，含 `%` 的 `calc()` / `clamp()` 等复杂表达式经同 shadow 瞬时探针由浏览器原生 CSS 引擎求值，以 `computed max-height !== 'none'` 精确区分「未夹取」与「夹取到 `0px` / 超大值」，无布局环境安全回退，显式自定义上限在键盘弹出时只收紧不放大；② `popover` 的 `sticky="off"` 与 `close-on-scroll` 正交解耦（关闭滚动跟随不再连带禁用滚动关闭，拆除时取消挂起帧）；③ `command` 开态热拆 `append-to` 与断连重连（`<KeepAlive>` / StrictMode）非破坏性补焦搜索框，保留搜索词、子页与多选状态、不重发 `open-change`；④ `ssr` 冷装载性能守卫改为「环境兜底宽天花板 + 带绝对下限的二次渲染相对倍率断言」，消除多核并行与快机调度抖动；⑤ 模态背景 `inert` 栈序与豁免根刷新解耦（同模态重复获取原位更新 `getPortalHost` 不重排栈序，仅首开/关闭改变顺序；跳过断连节点）；⑥ `modal` / `drawer` 动画结束回调改单槽待清理句柄（新动画即取消旧定时器与 `transitionend` 监听，过期回调亦先清理，消除快速开关监听累积）。
