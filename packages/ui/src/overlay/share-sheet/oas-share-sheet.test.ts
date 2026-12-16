@@ -399,8 +399,70 @@ describe('OASShareSheet 软键盘感知（可视带收紧上限）', () => {
     const sheet = sheetOf(el)
     // happy-dom 不解析 dvh：computed 无 px 时回退布局视口 80% = 800 * 0.8 = 640
     vp.setInset(130, 'resize', 0) // vv.height 670, limit 654
-    expect(sheet.style.maxHeight, '取 min(默认 640, 可见带 654) = 640').toBe('640px')
+    expect(sheet.style.maxHeight, '取 min(默认 640, 664) = 640').toBe('640px')
     vp.setInset(0)
     expect(sheet.style.maxHeight).toBe('')
+  })
+
+  it('computed 返回 50%（百分比上限）：按布局视口折算，不放大（min(400, 464)=400px）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const sheet = sheetOf(el)
+    const real = window.getComputedStyle.bind(window)
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((target, pseudo) =>
+        target === sheet
+          ? ({ maxHeight: '50%', getPropertyValue: () => '' } as unknown as CSSStyleDeclaration)
+          : real(target, pseudo ?? undefined),
+      )
+    try {
+      vp.setInset(200, 'resize', 120) // vv.height 480, limit 464；50% of 800 = 400
+      expect(sheet.style.maxHeight, '50% 上限 400 < 可见带 464：保持 400，绝不放大').toBe('400px')
+      vp.setInset(0)
+      expect(sheet.style.maxHeight).toBe('')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('computed 返回 none（无声明上限）：只按可见带收紧到 limit 664px，不落回 80% 猜测值 640px', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const sheet = sheetOf(el)
+    const real = window.getComputedStyle.bind(window)
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((target, pseudo) =>
+        target === sheet
+          ? ({ maxHeight: 'none', getPropertyValue: () => '' } as unknown as CSSStyleDeclaration)
+          : real(target, pseudo ?? undefined),
+      )
+    try {
+      vp.setInset(120, 'resize', 0) // vv.height 680, limit 664
+      expect(sheet.style.maxHeight, 'none 无声明上限：只收紧到 limit 664').toBe('664px')
+      vp.setInset(0)
+      expect(sheet.style.maxHeight).toBe('')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('非 px 未解析值 + 显式 --oas-share-sheet-max-height：回退 null 只按可见带收紧（不猜 80%）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const sheet = sheetOf(el)
+    const real = window.getComputedStyle.bind(window)
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) =>
+      target === sheet
+        ? ({
+            maxHeight: 'calc(1rem + 2px)',
+            getPropertyValue: (name: string) => (name === '--oas-share-sheet-max-height' ? '10rem' : ''),
+          } as unknown as CSSStyleDeclaration)
+        : real(target, pseudo ?? undefined),
+    )
+    try {
+      vp.setInset(120, 'resize', 0) // vv.height 680, limit 664
+      expect(sheet.style.maxHeight, '显式变量 + 不可解析 computed：按可见带 limit 664 收紧，不猜 640').toBe('664px')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

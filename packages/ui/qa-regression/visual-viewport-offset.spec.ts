@@ -299,6 +299,38 @@ test.describe('popover：可视带快照分流（仅高度收缩 / 推起后真�
   })
 })
 
+test.describe('popover：窗口拉高致 scrollY 被动回夹不误触 close-on-scroll', () => {
+  test.use({ viewport: { width: 800, height: 500 } })
+
+  const POPOVER_RESIZE_BODY = `
+    <div style="position:fixed;left:380px;top:10px;">
+      <oas-popover id="pp" title="面板标题" content="面板内容" placement="bottom" close-on-scroll>
+        <oas-button id="pp-trigger">打开</oas-button>
+      </oas-popover>
+    </div>
+    <div style="height:800px"></div>
+  `
+
+  test('close-on-scroll：窗口拉高被动回夹 scrollY 保持打开；随后真实滚动仍关闭', async ({ page }) => {
+    await openIsolatedPage(page, POPOVER_RESIZE_BODY)
+    // 视口 800×500、页面高 800：scrollTo(0,400) 实际停 300
+    await page.evaluate(() => window.scrollTo(0, 400))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(300)
+    await openPopover(page)
+
+    // 窗口拉高到 800×700 → 浏览器被动把 scrollY 夹到 100（触发 resize + scroll）
+    await page.setViewportSize({ width: 800, height: 700 })
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(100)
+    await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null)))))
+    await expect.poll(() => page.evaluate(() => document.getElementById('pp')!.hasAttribute('open'))).toBe(true)
+
+    // 真实滚动（scrollY 100 → 0，>1px）：close-on-scroll 正常关闭
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => !document.getElementById('pp')!.hasAttribute('open'))).toBe(true)
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+})
+
 test.describe('select：下拉落在可视带内且可点', () => {
   test.use({ viewport: { width: 800, height: 700 } })
 
@@ -500,6 +532,16 @@ test.describe('移动端视口：bottom-sheet / share-sheet 软键盘让位', ()
         }),
       )
       .toBe(true)
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('share-sheet：--oas-share-sheet-max-height: 50% 上限不放大（50% 视口 350px < 可见带 364px）', async ({
+    page,
+  }) => {
+    await openIsolatedPage(page, `<div id="ss-host"></div>`)
+    await page.evaluate(() => document.documentElement.style.setProperty('--oas-share-sheet-max-height', '50%'))
+    await mountShareSheet(page, 'ss-50')
+    await expect.poll(() => sheetCapInline(page, 'ss-50', 'share-sheet')).toBe('350px')
     expect(consoleOf(page), 'console 零告警').toEqual([])
   })
 

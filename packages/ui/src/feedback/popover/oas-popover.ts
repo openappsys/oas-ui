@@ -851,14 +851,18 @@ export class OASPopover extends OASElement {
   private lastKeydownToggle = -MOUSE_SUPPRESS_MS
   /** 指针坐标打开（右键光标 / 触屏长按）时刻：tap 降级下抬手合成 click 在守卫窗口内跳过切换 */
   private lastPointerOpenAt = 0
-  /** 上一次观察到的滚动 / 可视视口快照（打开瞬间与每次 onScroll 更新）：滞留 scroll 事件
-   *  防御与「用户滚动 vs 可视带推移」分流依据——scrollY 变化按用户滚动处理（close-on-scroll
-   *  生效）；scrollY 未变而 vv 几何（offsetTop/offsetLeft/width/height）变化仅重定位 */
+  /** 上一次观察到的滚动 / 可视视口快照（打开瞬间与每次 onScroll/onResize 更新）：滞留 scroll
+   *  事件防御与「用户滚动 vs 可视带推移」分流依据——scrollY 变化按用户滚动处理
+   *  （close-on-scroll 生效）；scrollY 未变而 vv 几何（offsetTop/offsetLeft/width/height）
+   *  变化仅重定位 */
   private lastScrollY = Number.NaN
   private lastVvTop = Number.NaN
   private lastVvLeft = Number.NaN
   private lastVvWidth = Number.NaN
   private lastVvHeight = Number.NaN
+  /** 同帧 resize 标记：窗口尺寸变化会被动回夹 scrollY（浏览器随后派发 scroll 事件），
+   *  此时只能重定位、绝不能按用户滚动触发 close-on-scroll */
+  private resizePending = false
   /** destroy-on-hide：内容已销毁（打开瞬间恢复挂载） */
   private destroyed = false
   /** P13 关闭后焦点归还目标（property 通道，优先于 final-focus 选择器属性） */
@@ -938,8 +942,8 @@ export class OASPopover extends OASElement {
     if (this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
-      window.removeEventListener('resize', this.onScroll)
-      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.removeEventListener('resize', this.onResize)
+      window.visualViewport?.removeEventListener('resize', this.onResize)
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
       this.resetScrollState()
     }
@@ -1189,8 +1193,8 @@ export class OASPopover extends OASElement {
     // 滚动/尺寸变化重定位监听（scroll 用 capture 捕获嵌套容器滚动）
     this.onCleanup(() => {
       window.removeEventListener('scroll', this.onScroll, { capture: true })
-      window.removeEventListener('resize', this.onScroll)
-      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.removeEventListener('resize', this.onResize)
+      window.visualViewport?.removeEventListener('resize', this.onResize)
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
       this.resetScrollState()
     })
@@ -2253,7 +2257,7 @@ export class OASPopover extends OASElement {
   /**
    * 滚动/窗口尺寸变化时重定位：打开期间监听 scroll（capture 捕获嵌套容器滚动）与 resize，
    * rAF 节流。虚拟坐标点（视口坐标不随滚动变化）不跟随；真实锚点 / virtual-anchor 元素跟随。
-   * P14 close-on-scroll：滚动即关闭（可取消）优先于重定位。
+   * P14 close-on-scroll：滚动即关闭（可取消）优先于重定位（仅用户滚动触发，resize 不触发）。
    * P18 sticky=off：不挂监听（syncScrollFollow gate）。
    */
   private syncScrollFollow(open: boolean): void {
@@ -2267,18 +2271,19 @@ export class OASPopover extends OASElement {
         capture: true,
         passive: true,
       })
-      window.addEventListener('resize', this.onScroll)
+      // resize 与 scroll 分通道：尺寸变化只重定位，绝不触发 close-on-scroll
+      window.addEventListener('resize', this.onResize)
       // visualViewport 双事件：软键盘弹出/捏合缩放把可视带在布局视口内推移时（offsetTop/height 变），
       // 窗口 scroll/resize 常常不触发（iOS offset 型键盘），面板必须据此重定位贴合可视带
-      window.visualViewport?.addEventListener('resize', this.onScroll)
+      window.visualViewport?.addEventListener('resize', this.onResize)
       window.visualViewport?.addEventListener('scroll', this.onScroll)
       // 跟随启动瞬间记录快照（覆盖打开、hide-empty 恢复显示、重连重挂等全部进入跟随的路径）
       this.snapshotScrollState()
     } else if (!track && this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
-      window.removeEventListener('resize', this.onScroll)
-      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.removeEventListener('resize', this.onResize)
+      window.visualViewport?.removeEventListener('resize', this.onResize)
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
       this.resetScrollState()
     } else if (!track) {
@@ -2323,43 +2328,65 @@ export class OASPopover extends OASElement {
     this.lastVvLeft = Number.NaN
     this.lastVvWidth = Number.NaN
     this.lastVvHeight = Number.NaN
+    this.resizePending = false
   }
 
-  private onScroll = (): void => {
+  /**
+   * 重定位统一调度（rAF 合并）：resize 与 scroll 同帧竞争时 resize 优先——窗口拉高会把
+   * 滚动范围压小、浏览器被动回夹 scrollY 并派发 scroll 事件，此时不得误判为用户滚动关闭面板。
+   */
+  private scheduleScrollWork(): void {
     cancelAnimationFrame(this.scrollRaf)
     this.scrollRaf = requestAnimationFrame(() => {
+      const resized = this.resizePending
+      this.resizePending = false
       if (this.isPanelClosed()) return
+      if (resized) {
+        // resize 通道：只刷新滚动/可视带快照并重定位，绝不走 closeWith('scroll')
+        this.snapshotScrollState()
+        this.position()
+        return
+      }
       // 滞留 scroll 事件防御：滚动发生在打开之前（scroll 事件 task 异步派发、晚于打开执行，
-      // 如 scrollIntoViewIfNeeded 后立即触发打开），scrollY 与上次快照相同且可视带未变化 →
+      // 如 scrollIntoViewIfNeeded 后立即触发打开），scrollY 与上次快照差 ≤1px 且可视带未变化 →
       // 无有效变化，不重定位（会把右键光标/长按触点的指针定位覆盖回锚点）也不触发 close-on-scroll。
       // 分流口径：
-      // - scrollY 实际变化 = 用户滚动 → close-on-scroll 时关闭，否则跟随重定位；
-      // - scrollY 未变但 vv 几何（offsetTop/offsetLeft/width/height 任一）变化 = 可视带被
-      //   软键盘/缩放推移（含 iOS 仅高度收缩、offsetTop 恒 0 的输入框在上半屏场景）→ 只重定位，
+      // - scrollY 实际变化超过 1px 且同帧 vv offsetTop/offsetLeft 未变 = 用户滚动 →
+      //   close-on-scroll 时关闭，否则跟随重定位；
+      // - scrollY 未变/≤1px 但 vv 几何（offsetTop/offsetLeft/width/height 任一）变化 = 可视带
+      //   被软键盘/缩放推移（含 iOS 仅高度收缩、offsetTop 恒 0 的输入框在上半屏场景）→ 只重定位，
       //   不触发 close-on-scroll；
-      // - 两者皆无 = 滞留事件，直接忽略。
+      // - 两者皆无 = 滞留事件/噪声，直接忽略。
       const vv = this.readVvSnapshot()
       const scrollY = window.scrollY
-      const scrollChanged = Number.isFinite(this.lastScrollY) && scrollY !== this.lastScrollY
-      const vvChanged =
-        !Object.is(vv.top, this.lastVvTop) ||
-        !Object.is(vv.left, this.lastVvLeft) ||
-        !Object.is(vv.width, this.lastVvWidth) ||
-        !Object.is(vv.height, this.lastVvHeight)
-      if (!scrollChanged && !vvChanged) return
+      const delta = Number.isFinite(this.lastScrollY) ? Math.abs(scrollY - this.lastScrollY) : 0
+      const vvOffsetChanged = !Object.is(vv.top, this.lastVvTop) || !Object.is(vv.left, this.lastVvLeft)
+      const vvGeometryChanged =
+        vvOffsetChanged || !Object.is(vv.width, this.lastVvWidth) || !Object.is(vv.height, this.lastVvHeight)
+      const userScroll = delta > 1 && !vvOffsetChanged
+      if (!userScroll && !vvGeometryChanged) return
       // 记录本次观察值作为下次比较基线（vv 推移后不锁存：后续真实滚动仍判定为用户滚动）
       this.lastScrollY = scrollY
       this.lastVvTop = vv.top
       this.lastVvLeft = vv.left
       this.lastVvWidth = vv.width
       this.lastVvHeight = vv.height
-      // P14 close-on-scroll：滚动即关闭（可取消），优先于跟随重定位
-      if (scrollChanged && this.hasAttr('close-on-scroll')) {
+      // P14 close-on-scroll：用户滚动即关闭（可取消），优先于跟随重定位
+      if (userScroll && this.hasAttr('close-on-scroll')) {
         this.closeWith('scroll')
         return
       }
       this.position()
     })
+  }
+
+  private onResize = (): void => {
+    this.resizePending = true
+    this.scheduleScrollWork()
+  }
+
+  private onScroll = (): void => {
+    this.scheduleScrollWork()
   }
 
   /** 父层关闭时级联关闭嵌套子浮层（popover / tooltip / hover-card / dropdown / popconfirm）。

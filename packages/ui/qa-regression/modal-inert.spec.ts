@@ -939,11 +939,8 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
     { timeout: 15000 },
   )
 
-  // 真实鼠标点击第一个 DemoBlock 的「打开对话框」按钮（先滚入视口居中，避开顶部提示条）。
-  // 临时加 no-mask-close：默认 maskClosable 下点击背景坐标会先命中全屏遮罩并按「点遮罩关闭」
-  // 语义关掉 #modal-basic；本用例把该语义隔离，专测背景 inert 不可穿透（Esc 关闭还原见后）。
+  // 真实鼠标点击第一个 DemoBlock 的「打开对话框」按钮（先滚入视口居中，避开顶部提示条）
   await page.evaluate(() => {
-    document.getElementById('modal-basic')!.setAttribute('no-mask-close', '')
     const btn = document.querySelector('.demo-block .demo-block__body oas-button') as HTMLElement
     btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
   })
@@ -1012,7 +1009,11 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
   const afterTab = await probeActive()
   expect(afterTab.isOk, `Tab 后焦点移至 #modal-basic 确定按钮（实际态：${JSON.stringify(afterTab)}）`).toBe(true)
 
-  // 3. 真实鼠标点击背景「打开（设置 visible）」按钮中心坐标：#modal-ctrl 不得打开、#modal-basic 仍打开
+  // 3. 真实鼠标点击背景「打开（设置 visible）」按钮中心坐标：#modal-ctrl 不得打开、#modal-basic 仍打开。
+  // 遮罩全屏覆盖视口会截获点击：先临时给 .mask 设 pointer-events:none 把点击放行到背景坐标，
+  // 并先断言命中链在 inert-background="off" 下确实落在背景按钮子树（证明点击真的发往背景而非
+  // 遮罩），再恢复默认 inert-background="on" 断言命中链跳过背景按钮（inert 生效）→ 真实点击不得
+  // 激活背景按钮；遮罩 pointer-events 于点击后还原，再走 Esc 关闭。
   await page.evaluate(() => {
     const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
     const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
@@ -1027,30 +1028,81 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
     const r = inner.getBoundingClientRect()
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
   })
-  const bgHit = await page.evaluate(({ x, y }) => {
-    const chain: string[] = []
-    let cur: Node | null = document.elementFromPoint(x, y)
-    while (cur) {
-      const el = cur instanceof Element ? cur : null
-      chain.push(
-        el
-          ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.className ? `.${String(el.className)}` : ''}`
-          : cur.nodeName,
-      )
-      cur = cur.parentNode
-      if (cur instanceof ShadowRoot) cur = cur.host
-    }
-    return chain
-  }, bgPt)
+  const probeBgHit = (x: number, y: number) =>
+    page.evaluate(
+      ({ x, y }) => {
+        const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+        const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))!
+        const chain: string[] = []
+        let hitBg = false
+        let cur: Node | null = document.elementFromPoint(x, y)
+        while (cur) {
+          if (cur === bgBtn) hitBg = true
+          const el = cur instanceof Element ? cur : null
+          chain.push(
+            el
+              ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.className ? `.${String(el.className)}` : ''}`
+              : cur.nodeName,
+          )
+          cur = cur.parentNode
+          if (cur instanceof ShadowRoot) cur = cur.host
+        }
+        return { hitBg, chain }
+      },
+      { x, y },
+    )
+  await page.evaluate(() => {
+    const mask = (
+      document.getElementById('modal-basic') as HTMLElement & { shadowRoot: ShadowRoot }
+    ).shadowRoot.querySelector('.mask') as HTMLElement
+    mask.style.pointerEvents = 'none'
+    document.getElementById('modal-basic')!.setAttribute('inert-background', 'off')
+  })
+  await page.waitForFunction(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    return bgBtn != null && bgBtn.closest('[inert]') == null
+  })
+  const hitOff = await probeBgHit(bgPt.x, bgPt.y)
+  expect(
+    hitOff.hitBg,
+    `inert-background="off" 时命中链落在背景按钮子树（证明点击发往背景而非遮罩；实际链：${hitOff.chain.join(' < ')}）`,
+  ).toBe(true)
+  await page.evaluate(() => document.getElementById('modal-basic')!.removeAttribute('inert-background'))
+  await page.waitForFunction(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    return bgBtn != null && bgBtn.closest('[inert]') != null
+  })
+  const hitOn = await probeBgHit(bgPt.x, bgPt.y)
+  expect(
+    hitOn.hitBg,
+    `inert-background="on" 时命中链跳过背景按钮（inert 阻断命中；实际链：${hitOn.chain.join(' < ')}）`,
+  ).toBe(false)
+  // 背景按钮 focus() 阻断断言（对齐同文件 focusBlocked 口径）
+  const bgFocusBlocked = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))!
+    const inner = bgBtn.shadowRoot?.querySelector('[part="button"]') as HTMLElement | null
+    inner?.focus()
+    let ae: Element | null = document.activeElement
+    while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
+    return !(ae === bgBtn || ae === inner || (inner != null && inner.contains(ae)))
+  })
+  expect(bgFocusBlocked, '背景按钮 focus() 不生效（inert 阻断）').toBe(true)
   await page.mouse.click(bgPt.x, bgPt.y)
   const afterBgClick = await page.evaluate(() => ({
     ctrlVisible: document.getElementById('modal-ctrl')?.hasAttribute('visible') ?? null,
     basicVisible: document.getElementById('modal-basic')?.hasAttribute('visible') ?? null,
   }))
   expect(afterBgClick.ctrlVisible, '背景按钮被 inert 拦截：#modal-ctrl 不得打开').toBe(false)
-  expect(afterBgClick.basicVisible, `#modal-basic 仍打开（点击未穿透/误关）；点击命中链：${bgHit.join(' < ')}`).toBe(
-    true,
-  )
+  expect(afterBgClick.basicVisible, '#modal-basic 仍打开（点击未穿透/误关）').toBe(true)
+  await page.evaluate(() => {
+    const mask = (
+      document.getElementById('modal-basic') as HTMLElement & { shadowRoot: ShadowRoot }
+    ).shadowRoot.querySelector('.mask') as HTMLElement
+    mask.style.pointerEvents = ''
+  })
 
   // 4. 真实 Escape：关闭、inert 全部还原、焦点归还触发按钮、body 滚动锁还原
   await page.keyboard.press('Escape')
@@ -1091,6 +1143,82 @@ test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 
   expect(afterEsc.focusOnTrigger, `焦点归还触发按钮（实际：${afterEsc.deepTag}）`).toBe(true)
   expect(afterEsc.bodyOverflow, 'body 滚动锁已还原（body.style.overflow 为空）').toBe('')
 
+  expect(
+    (page as ConsolePage).__oasConsole,
+    `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
+  ).toEqual([])
+})
+
+test('文档站 modal 页反证：mask 放行且 inert-background="off" 时同一背景点击会打开 #modal-ctrl', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.waitForFunction(
+    () => {
+      const btn = document.querySelector('.demo-block .demo-block__body oas-button') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null
+      return btn?.shadowRoot?.querySelector('[part="button"]') != null && btn.getBoundingClientRect().height > 0
+    },
+    undefined,
+    { timeout: 15000 },
+  )
+  // 打开 #modal-basic：真实鼠标点击首个 DemoBlock「打开对话框」
+  await page.evaluate(() => {
+    const btn = document.querySelector('.demo-block .demo-block__body oas-button') as HTMLElement
+    btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  })
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null)))))
+  const triggerPt = await page.evaluate(() => {
+    const btn = document.querySelector('.demo-block .demo-block__body oas-button') as HTMLElement & {
+      shadowRoot: ShadowRoot
+    }
+    const inner = btn.shadowRoot.querySelector('[part="button"]') as HTMLElement
+    const r = inner.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(triggerPt.x, triggerPt.y)
+  await page.waitForFunction(
+    () => {
+      const m = document.getElementById('modal-basic') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      if (!m?.hasAttribute('visible')) return false
+      const dialog = m.shadowRoot?.querySelector('.dialog') as HTMLElement | null
+      return !!dialog?.hasAttribute('data-open') && getComputedStyle(dialog).transform === 'none'
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  // 滚动到背景「打开（设置 visible）」按钮并取中心坐标
+  await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    bgBtn?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  })
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null)))))
+  const bgPt = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    if (!bgBtn) throw new Error('未找到背景「打开（设置 visible）」按钮')
+    const inner = (bgBtn.shadowRoot?.querySelector('[part="button"]') as HTMLElement | null) ?? bgBtn
+    const r = inner.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  // 放行遮罩命中 + 关闭 inert：同一坐标真实点击必须打开 #modal-ctrl（证明命中路径可达背景按钮）
+  await page.evaluate(() => {
+    const mask = (
+      document.getElementById('modal-basic') as HTMLElement & { shadowRoot: ShadowRoot }
+    ).shadowRoot.querySelector('.mask') as HTMLElement
+    mask.style.pointerEvents = 'none'
+    document.getElementById('modal-basic')!.setAttribute('inert-background', 'off')
+  })
+  await page.waitForFunction(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    return bgBtn != null && bgBtn.closest('[inert]') == null
+  })
+  await page.mouse.click(bgPt.x, bgPt.y)
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById('modal-ctrl')?.hasAttribute('visible') ?? null))
+    .toBe(true)
   expect(
     (page as ConsolePage).__oasConsole,
     `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,

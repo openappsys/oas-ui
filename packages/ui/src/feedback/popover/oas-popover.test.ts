@@ -4438,4 +4438,26 @@ describe('OASPopover visualViewport offset（可视带推移）', () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
     expect(el.hasAttribute('open'), '推起后用户真实滚动仍触发 close-on-scroll').toBe(false)
   })
+
+  it('窗口拉高致 scrollY 被动回夹（resize + scroll 同帧）：不误触 close-on-scroll；随后真实滚动仍关闭', async () => {
+    setViewport(1280, 500)
+    const el = mount({ placement: 'bottom', 'close-on-scroll': '' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 200, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    setScrollY(300)
+    el.setAttribute('open', '')
+    // 窗口拉高使滚动范围缩小：浏览器被动把 scrollY 300 夹到 100，并先后派发 resize + scroll
+    setViewport(1280, 700)
+    setScrollY(100)
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(el.hasAttribute('open'), 'resize 被动回夹 scrollY 不得触发 close-on-scroll').toBe(true)
+    // 随后用户真实滚动（scrollY 100 → 0，>1px）：close-on-scroll 正常关闭
+    setScrollY(0)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(el.hasAttribute('open'), '被动回夹后真实滚动仍触发 close-on-scroll').toBe(false)
+  })
 })
