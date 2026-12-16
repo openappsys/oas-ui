@@ -5,6 +5,11 @@ import {
   getActiveOverlayMaxZ,
   type OverlayPortalSession,
 } from './overlay-portal.js'
+import { registerOverlayLayer } from './overlay-z.js'
+import { findConfigProvider } from '@oas-ui/core/config-context'
+// 真实组件：config-provider 注入 × portal 桥接的端到端行为（锚点订阅通道）
+import '../basic/button/index.js'
+import '../framework/config-provider/index.js'
 
 /** 组装受测组件骨架：owner（自定义元素语义用 div 承载 shadow）+ shadow 内面板 + STYLE */
 function rig(style = '.panel { color: var(--oas-panel-color, red); }') {
@@ -531,6 +536,25 @@ describe('shared/overlay-portal', () => {
     expect(getActiveOverlayMaxZ(), '无 z 值的层跳过（NaN 守卫）').toBe(1051)
   })
 
+  it('getActiveOverlayMaxZ 合流显式层级注册表：注册层计入最大值；exclude 命中 owner 跳过；注销回落', () => {
+    // 注册表通道：原生 shadow 内自持 fixed 层（floating-panel frame 等）与不走本设施的
+    // append-to 宿主（tooltip/hover-card/command/tour）经 registerOverlayLayer 入账——
+    // portal 宿主与 modal/drawer 扫描两条通道都看不到它们，不入账则其内部打开的下拉
+    // （select 等 portal 浮层）会被面板盖住
+    const ownerEl = document.createElement('div')
+    const layer = document.createElement('div')
+    layer.style.zIndex = '1041'
+    document.body.appendChild(ownerEl)
+    document.body.appendChild(layer)
+    const un = registerOverlayLayer(layer, ownerEl)
+    expect(getActiveOverlayMaxZ(), '注册层计入最大 z（抬升协调覆盖显式登记层）').toBeGreaterThanOrEqual(1041)
+    // exclude 命中注册层 owner：跳过（不得自己抬高自己，也不得盖住自己内容里正打开的下拉）
+    expect(getActiveOverlayMaxZ(ownerEl)).toBeNaN()
+    // 注销后回落（账本无过期条目）
+    un()
+    expect(getActiveOverlayMaxZ()).toBeNaN()
+  })
+
   // —— :scope > * 全量桥接（裸文本节点 + 原位还原）——
   it(':scope > * 全量桥接：裸文本节点随元素一起搬移，destroy 按原位锚点逐字节复原', () => {
     const { owner, shadow, panel } = rig()
@@ -681,5 +705,191 @@ describe('shared/overlay-portal', () => {
     expect(s.host.contains(hidden), '前置：未命中节点不桥接').toBe(false)
     s.destroy()
     expect(snapshotChildNodes(owner), '桥接节点与未桥接节点的原始相对位次逐字节复原').toEqual(before)
+  })
+
+  // —— 跨 portal 上下文锚点（config-provider 注入断链消解）——
+
+  /** provider + owner（shadow 面板）骨架：owner light 子内容随后追加，返回可查询的部件 */
+  function providerRig() {
+    const provider = document.createElement('oas-config-provider')
+    const owner = document.createElement('div')
+    const shadow = owner.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div class="panel"></div>'
+    provider.appendChild(owner)
+    document.body.appendChild(provider)
+    const panel = shadow.querySelector<HTMLElement>('.panel')!
+    return { provider, owner, shadow, panel }
+  }
+
+  it('上下文锚点：挂载即登记 host→owner，桥接子组件（含动态新增）经锚点吃到 provider 注入', () => {
+    const { provider, panel, owner } = providerRig()
+    provider.setAttribute('disabled', '')
+    const btn = document.createElement('oas-button')
+    owner.appendChild(btn)
+
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: ':scope > *' })!
+    sessions.push(s)
+    expect(s.host.contains(btn), '前置：按钮已桥接进宿主').toBe(true)
+    const nativeOf = (el: HTMLElement) => el.shadowRoot!.querySelector('button') as HTMLButtonElement
+    expect(nativeOf(btn).disabled, '桥接后物理链已断：全局禁用注入经锚点仍生效（断链根因回归位）').toBe(true)
+
+    // 桥接后宿主侧动态新增：连接时经锚点找到 provider（订阅 + 注入双通道）
+    const late = document.createElement('oas-button')
+    s.host.appendChild(late)
+    expect(nativeOf(late).disabled, '动态新增的桥接子组件同样吃到注入').toBe(true)
+
+    // destroy 清锚点：宿主内探针不再经锚点命中 owner 链（清除后回落物理链语义）
+    const probe = document.createElement('div')
+    s.host.appendChild(probe)
+    expect(findConfigProvider(probe)).toBe(provider)
+    s.destroy()
+    expect(findConfigProvider(probe), 'destroy 已清锚点：探针不再跳到 owner 链').toBeNull()
+  })
+
+  it('provider disabled 动态切换：桥接按钮禁用态即时跟随（锚点订阅通道）', async () => {
+    const { provider, panel, owner } = providerRig()
+    provider.setAttribute('disabled', '')
+    const btn = document.createElement('oas-button')
+    owner.appendChild(btn)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: ':scope > *' })!
+    sessions.push(s)
+    const native = () => btn.shadowRoot!.querySelector('button') as HTMLButtonElement
+    expect(native().disabled, '前置：桥接态注入禁用生效').toBe(true)
+
+    provider.removeAttribute('disabled')
+    await Promise.resolve()
+    expect(native().disabled, 'provider 移除 disabled：桥接按钮即时恢复').toBe(false)
+
+    provider.setAttribute('disabled', '')
+    await Promise.resolve()
+    expect(native().disabled, 'provider 重新加 disabled：桥接按钮即时禁用').toBe(true)
+  })
+
+  it('inheritContext 全量排版属性：font-size/text-align/letter-spacing/writing-mode/color-scheme 按 computed 转发', () => {
+    const { owner, panel, style } = rig()
+    const vars = new Map<string, string>([
+      ['direction', 'rtl'],
+      ['font-size', '18px'],
+      ['text-align', 'right'],
+      ['letter-spacing', '1px'],
+      ['writing-mode', 'vertical-rl'],
+      ['color-scheme', 'dark'],
+    ])
+    stubComputed(owner, vars)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, inheritContext: true })!
+    sessions.push(s)
+    const got = (n: string) => s.host.style.getPropertyValue(n)
+    expect(got('font-size')).toBe('18px')
+    expect(got('text-align')).toBe('right')
+    expect(got('letter-spacing')).toBe('1px')
+    expect(got('writing-mode')).toBe('vertical-rl')
+    expect(got('color-scheme')).toBe('dark')
+    expect(got('direction')).toBe('rtl')
+  })
+
+  it('color-scheme 非法值跳过：computed 解析出非法串时不写宿主（无效声明不污染）', () => {
+    const { owner, panel, style } = rig()
+    stubComputed(owner, new Map([['color-scheme', 'bogus-value']]))
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, inheritContext: true })!
+    sessions.push(s)
+    expect(s.host.style.getPropertyValue('color-scheme')).toBe('')
+  })
+
+  it.each([
+    ['normal', true],
+    ['light', true],
+    ['dark', true],
+    ['light dark', true],
+    ['dark only', true],
+    ['only dark', true],
+    ['light dark only', true],
+    ['normal dark', false],
+    ['normal light', false],
+    ['bogus-value', false],
+    ['dark bogus', false],
+    ['light dark bogus', false],
+    ['', false],
+  ])('color-scheme 合法性参数化：%j → %j', (value, expected) => {
+    const { owner, panel, style } = rig()
+    stubComputed(owner, new Map([['color-scheme', value]]))
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, inheritContext: true })!
+    sessions.push(s)
+    expect(s.host.style.getPropertyValue('color-scheme')).toBe(expected ? value : '')
+  })
+
+  it('forwardVars=false + inheritContext=true：只转发继承排版属性，不写 --oas-* 变量（两通道互不越权）', () => {
+    // 变量通道由 forwardVars 开关独占管辖：关闭时 STYLE 引用变量与 extraVars 一律不写，
+    // 即便 inheritContext 开启（继承通道只管继承型排版属性清单）
+    const { owner, panel, style } = rig('.panel { color: var(--oas-panel-color, red); }')
+    const vars = new Map<string, string>([
+      ['--oas-panel-color', 'purple'],
+      ['direction', 'rtl'],
+      ['font-size', '18px'],
+    ])
+    stubComputed(owner, vars)
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      forwardVars: false,
+      inheritContext: true,
+    })!
+    sessions.push(s)
+    expect(s.host.style.getPropertyValue('--oas-panel-color'), '变量通道关闭：STYLE 引用变量不写').toBe('')
+    expect(s.host.style.getPropertyValue('direction'), '继承通道照常：direction 转发').toBe('rtl')
+    expect(s.host.style.getPropertyValue('font-size'), '继承通道照常：font-size 转发').toBe('18px')
+  })
+
+  // —— 层级账本的逻辑子树排除（C-1）：modal 内嵌 select 被 slotSelector 桥接进 portal 宿主后，
+  //    物理 contains 判定失真——modal.applyZ() 会把内部下拉当成外部高层抬升自身遮罩（无限自抬）。
+  //    排除判定改走逻辑子树（锚点跳回 owner），物理断链不再误判。 ——
+
+  /** 可见 modal 骨架（shadow 内 part 契约层）：返回可搬移的层元素 */
+  function modalRig() {
+    const modal = document.createElement('oas-modal')
+    modal.setAttribute('visible', '')
+    const mroot = modal.attachShadow({ mode: 'open' })
+    mroot.innerHTML = '<div class="mask" part="mask" style="z-index: 1050"></div>'
+    document.body.appendChild(modal)
+    const mask = mroot.querySelector<HTMLElement>('.mask')!
+    return { modal, mask }
+  }
+
+  it('modal 逻辑子树内的桥接 select 下拉宿主不计入账本（exclude 排除走锚点链），不排除时照常计入', () => {
+    // modal 自身 portal 化：层宿主登记锚点 host→modal（真实挂载路径，锚点与账本同时就位）
+    const { modal, mask } = modalRig()
+    const modalSession = mountOverlayPortal({ component: 'modal', style: '', panel: mask, owner: modal })!
+    sessions.push(modalSession)
+
+    // select（桥接后形态）：物理挂在 modal 的 portal 宿主内——modal.contains(sel) === false
+    const sel = document.createElement('div')
+    modalSession.host.appendChild(sel)
+    expect(modal.contains(sel), '前置：物理链已断（复现 C-1 失真）').toBe(false)
+    const selShadow = sel.attachShadow({ mode: 'open' })
+    selShadow.innerHTML = '<div class="dropdown"></div>'
+    const dropdown = selShadow.querySelector<HTMLElement>('.dropdown')!
+    const selSession = mountOverlayPortal({
+      component: 'select',
+      style: '',
+      panel: dropdown,
+      owner: sel,
+      zIndex: '1051',
+    })!
+    sessions.push(selSession)
+
+    // exclude=modal：select 宿主 owner（sel）在 modal **逻辑子树**内 → 排除 → 自身层也排除 → NaN
+    expect(getActiveOverlayMaxZ(modal), '逻辑子树内的下拉宿主不计入（不再误抬自身遮罩）').toBeNaN()
+    // 无 exclude：select 下拉宿主照常计入账本
+    expect(getActiveOverlayMaxZ()).toBe(1051)
+  })
+
+  it('OVERLAY_VISIBLE_SELECTORS 扫描段补 portal 宿主形态：modal 层在 portal shadow 内计入账本（不漏计）', () => {
+    // 层被 mountOverlayPortal 搬进宿主 shadow 后组件 shadowRoot 为空——宿主 zIndex 未传（空）时
+    // 仅靠宿主段读不到层 z，扫描段必须补宿主 shadow 才不漏计
+    const { modal, mask } = modalRig()
+    const s = mountOverlayPortal({ component: 'modal', style: '', panel: mask, owner: modal })!
+    sessions.push(s)
+    expect(getActiveOverlayMaxZ(), 'portal 形态的可见 modal 层计入账本').toBe(1050)
   })
 })

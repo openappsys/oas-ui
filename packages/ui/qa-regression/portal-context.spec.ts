@@ -1,0 +1,497 @@
+// 复核回归：config-provider 上下文跨 portal 断链修复 + portal 继承排版属性补全。
+//
+// 机制（修复前实证）：浮层 portal 把面板/slot 内容搬进 body 级宿主后，桥接子组件的物理
+// DOM 链与原 config-provider 断开——injectDisabled / injectLocale / injectValue 沿当前物理
+// 父链查找全部落空（全局禁用失效、文案不跟随 locale），桥接后动态新增的组件连 provider
+// 订阅都挂不上（provider 属性变化不再触达）。修复：portal 挂载时登记「宿主 → owner」
+// 上下文锚点，core findConfigProvider 在宿主处跳回 owner 原祖先链。
+//
+// 本 spec 在真实三引擎锁定「用户看到的感知」：
+// 1. 注入跟随：provider disabled 动态加/删 → portal 内桥接按钮禁用态即时切换；
+//    locale 动态切换 → portal 内桥接 select 的 placeholder 文案即时跟随；
+//    非 portal 对照（bottom-sheet portal="off"）行为一致。
+// 2. 排版继承：宿主局部 font-size/text-align/direction → popover 面板与 select 下拉面板
+//    的 computed 样式全量跟随（inheritContext 全量属性转发）；select portal="off" 原位对照。
+
+import { expect, test, type Page } from '@playwright/test'
+import { up } from './helpers'
+
+/** 页面就绪：en 语言包已注册（demo 脚本 setCpLocale 挂载晚于 registerLocale，即注册完成信号） */
+async function pageReady(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/components/config-provider.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    () => typeof (window as unknown as Record<string, unknown>).setCpLocale === 'function',
+    undefined,
+    { timeout: 15000 },
+  )
+}
+
+/** 组装 fixture：provider(disabled) 包裹 bottom-sheet（桥接按钮）+ popover append-to=body（内含 select）+ off 对照 */
+async function mountFixture(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const provider = document.createElement('oas-config-provider')
+    provider.id = 'ctx-provider'
+    provider.setAttribute('disabled', '')
+
+    // portal 组：bottom-sheet 默认 portal，open 时内容（按钮 + 裸文本）桥接进 .oas-portal-bottom-sheet
+    const sheet = document.createElement('oas-bottom-sheet')
+    sheet.id = 'ctx-sheet'
+    const sheetBtn = document.createElement('oas-button')
+    sheetBtn.id = 'ctx-sheet-btn'
+    sheetBtn.textContent = '操作'
+    sheet.append(sheetBtn, '底部说明文本')
+
+    // popover append-to=body：content slot 内的 select 随面板桥接进 .oas-portal-popover
+    const pop = document.createElement('oas-popover')
+    pop.id = 'ctx-pop'
+    pop.setAttribute('append-to', 'body')
+    pop.setAttribute('title', '选择')
+    pop.setAttribute('placement', 'bottom-start')
+    const popTrigger = document.createElement('oas-button')
+    popTrigger.id = 'ctx-pop-trigger'
+    popTrigger.textContent = '打开选择器'
+    pop.appendChild(popTrigger)
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    const sel = document.createElement('oas-select')
+    sel.id = 'ctx-select'
+    sel.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '甲', value: 'a' },
+        { label: '乙', value: 'b' },
+      ]),
+    )
+    content.appendChild(sel)
+    pop.appendChild(content)
+
+    // 非 portal 对照：portal="off" 的 bottom-sheet 原位（物理链直连 provider）
+    const offSheet = document.createElement('oas-bottom-sheet')
+    offSheet.id = 'ctx-sheet-off'
+    offSheet.setAttribute('portal', 'off')
+    const offBtn = document.createElement('oas-button')
+    offBtn.id = 'ctx-off-btn'
+    offBtn.textContent = '对照'
+    offSheet.appendChild(offBtn)
+
+    provider.append(sheet, pop, offSheet)
+    document.body.appendChild(provider)
+  })
+  // 等 upgrade 完成（动态创建后首帧渲染）
+  await up(page, '#ctx-sheet-btn')
+  await up(page, '#ctx-sheet-off')
+  await up(page, '#ctx-select')
+}
+
+/** 桥接按钮的原生 disabled（bottom-sheet portal 宿主 light DOM 内） */
+async function bridgedBtnDisabled(page: Page, portal: boolean): Promise<boolean> {
+  return page.evaluate((portaled) => {
+    const btnId = portaled ? '#ctx-sheet-btn' : '#ctx-off-btn'
+    const btn = (
+      portaled
+        ? document.querySelector<HTMLElement>('.oas-portal-bottom-sheet')?.querySelector(btnId)
+        : document.querySelector<HTMLElement>(btnId)
+    ) as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+    if (!btn) throw new Error('桥接按钮不存在: ' + btnId)
+    return (btn.shadowRoot.querySelector('button') as HTMLButtonElement).disabled
+  }, portal)
+}
+
+test('provider disabled 动态加/删：portal 内桥接按钮禁用态即时跟随，非 portal 对照一致', async ({ page }) => {
+  await pageReady(page)
+  await mountFixture(page)
+
+  // 打开两个 bottom-sheet（portal + off 对照）：内容桥接 / 原位
+  await page.evaluate(() => {
+    document.querySelector('#ctx-sheet')!.setAttribute('open', '')
+    document.querySelector('#ctx-sheet-off')!.setAttribute('open', '')
+  })
+  await page.waitForSelector('.oas-portal-bottom-sheet', { state: 'attached' })
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('.oas-portal-bottom-sheet')
+      return !!host && host.contains(document.querySelector('#ctx-sheet-btn'))
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+
+  // 注入禁用初始态：portal 内桥接按钮与非 portal 对照一致
+  expect(await bridgedBtnDisabled(page, true), 'portal 内桥接按钮吃到全局禁用').toBe(true)
+  expect(await bridgedBtnDisabled(page, false), '非 portal 对照按钮吃到全局禁用').toBe(true)
+
+  // 动态删 disabled：portal 内（经锚点订阅通道）即时恢复
+  await page.evaluate(() => document.querySelector('#ctx-provider')!.removeAttribute('disabled'))
+  await page.waitForFunction(
+    () => {
+      const btn = document.querySelector<HTMLElement>('.oas-portal-bottom-sheet #ctx-sheet-btn') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null
+      return !!btn && !(btn.shadowRoot.querySelector('button') as HTMLButtonElement).disabled
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  expect(await bridgedBtnDisabled(page, false), '对照按钮同步恢复').toBe(false)
+
+  // 动态加回 disabled：portal 内即时禁用
+  await page.evaluate(() => document.querySelector('#ctx-provider')!.setAttribute('disabled', ''))
+  await page.waitForFunction(
+    () => {
+      const btn = document.querySelector<HTMLElement>('.oas-portal-bottom-sheet #ctx-sheet-btn') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null
+      return !!btn && (btn.shadowRoot.querySelector('button') as HTMLButtonElement).disabled
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  expect(await bridgedBtnDisabled(page, false), '对照按钮同步禁用').toBe(true)
+})
+
+test('provider locale 动态切换：portal 内桥接 select 的 placeholder 文案即时跟随', async ({ page }) => {
+  await pageReady(page)
+  await mountFixture(page)
+
+  // 打开 popover：content slot 的 select 随面板桥接进 .oas-portal-popover
+  await page.evaluate(() => {
+    document.querySelector('#ctx-pop')!.setAttribute('open', '')
+  })
+  await page.waitForSelector('.oas-portal-popover', { state: 'attached' })
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('.oas-portal-popover')
+      return !!host && host.contains(document.querySelector('#ctx-select'))
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+
+  const placeholder = () =>
+    page.evaluate(() => {
+      const sel = document.querySelector<HTMLElement>('.oas-portal-popover #ctx-select') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null
+      if (!sel) throw new Error('桥接 select 不存在')
+      return sel.shadowRoot.querySelector<HTMLElement>('.placeholder')?.textContent ?? ''
+    })
+
+  // 初始（provider 无 locale）：全局默认 zh-CN
+  await expect.poll(placeholder).toBe('请选择')
+
+  // 动态切 en-US：桥接 select 的 placeholder 即时跟随（经锚点订阅 + t() 通道）
+  await page.evaluate(() => document.querySelector('#ctx-provider')!.setAttribute('locale', 'en-US'))
+  await expect.poll(placeholder, { timeout: 5000 }).toBe('Please select')
+
+  // 切回：移除 locale 回落全局 zh-CN
+  await page.evaluate(() => document.querySelector('#ctx-provider')!.removeAttribute('locale'))
+  await expect.poll(placeholder, { timeout: 5000 }).toBe('请选择')
+})
+
+test('排版上下文跨 portal 继承：宿主 18px/right/rtl → popover 面板与 select 下拉面板 computed 全跟随', async ({
+  page,
+}) => {
+  await pageReady(page)
+
+  // 排版 fixture：宿主局部排版上下文
+  // - popover(append-to=body) 内含桥接 select（slot 内容通道）
+  // - 直属 wrapper 的 select（无 slot 中间层：下拉面板三值全量断言路径）
+  await page.evaluate(() => {
+    const wrap = document.createElement('div')
+    wrap.id = 'ctx-typo-wrap'
+    // z-index 抬过文档站侧栏/导航 chrome：fixture 落点不被页面级浮层拦截（真实点击 hit-test 需要）
+    wrap.style.cssText =
+      'position: fixed; top: 80px; left: 20px; z-index: 2000; font-size: 18px; text-align: right; direction: rtl;'
+
+    const pop = document.createElement('oas-popover')
+    pop.id = 'ctx-typo-pop'
+    pop.setAttribute('append-to', 'body')
+    pop.setAttribute('placement', 'bottom-start')
+    const trigger = document.createElement('oas-button')
+    trigger.id = 'ctx-typo-trigger'
+    trigger.textContent = '排版'
+    pop.appendChild(trigger)
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    const sel = document.createElement('oas-select')
+    sel.id = 'ctx-typo-select'
+    sel.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '甲', value: 'a' },
+        { label: '乙', value: 'b' },
+      ]),
+    )
+    content.appendChild(sel)
+    pop.appendChild(content)
+
+    const sel2 = document.createElement('oas-select')
+    sel2.id = 'ctx-typo-select-2'
+    sel2.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '甲', value: 'a' },
+        { label: '乙', value: 'b' },
+      ]),
+    )
+
+    const sel3 = document.createElement('oas-select')
+    sel3.id = 'ctx-typo-select-off'
+    sel3.setAttribute('portal', 'off')
+    sel3.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '甲', value: 'a' },
+        { label: '乙', value: 'b' },
+      ]),
+    )
+
+    wrap.append(pop, sel2, sel3)
+    document.body.appendChild(wrap)
+  })
+  await up(page, '#ctx-typo-select')
+  await up(page, '#ctx-typo-select-2')
+  await up(page, '#ctx-typo-select-off')
+
+  // 打开 popover：面板进 .oas-portal-popover，slot 内容桥接进宿主
+  await page.evaluate(() => document.querySelector('#ctx-typo-pop')!.setAttribute('open', ''))
+  await page.waitForSelector('.oas-portal-popover', { state: 'attached' })
+  await page.waitForFunction(
+    () => document.querySelector('.oas-portal-popover')?.contains(document.querySelector('#ctx-typo-select')),
+    undefined,
+    { timeout: 5000 },
+  )
+
+  // popover 面板 computed 三值全跟随（面板自身无字号/对齐/方向声明，走继承——即本修复的用户可见面）
+  const panelStyle = await page.evaluate(() => {
+    const panel = document
+      .querySelector<HTMLElement>('.oas-portal-popover')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const cs = getComputedStyle(panel)
+    return { fontSize: cs.fontSize, textAlign: cs.textAlign, direction: cs.direction }
+  })
+  expect(panelStyle.fontSize, 'popover 面板字号跟随宿主 18px').toBe('18px')
+  expect(panelStyle.textAlign, 'popover 面板 text-align 跟随宿主 right').toBe('right')
+  expect(panelStyle.direction, 'popover 面板 direction 跟随宿主 rtl').toBe('rtl')
+
+  // 桥接 select host 的方向/对齐同样跟随（slotted 内容继承走面板 slot 通道，字号被面板
+  // .title/.body 的 token 档位契约压住——组件既定行为，不在本断言口径内）
+  const slottedStyle = await page.evaluate(() => {
+    const cs = getComputedStyle(document.querySelector<HTMLElement>('#ctx-typo-select')!)
+    return { textAlign: cs.textAlign, direction: cs.direction }
+  })
+  expect(slottedStyle.textAlign, '桥接 select text-align 跟随宿主 right').toBe('right')
+  expect(slottedStyle.direction, '桥接 select direction 跟随宿主 rtl').toBe('rtl')
+
+  // 直属 wrapper 的 select 打开下拉（select 默认 portal）：面板 computed 三值全跟随
+  await page.locator('#ctx-typo-select-2').click()
+  await page.waitForSelector('.oas-portal-select', { state: 'attached' })
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('.oas-portal-select')
+      const dd = host?.shadowRoot?.querySelector<HTMLElement>('.dropdown')
+      return !!dd && dd.classList.contains('open')
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+
+  const dropdownStyle = await page.evaluate(() => {
+    const dd = document
+      .querySelector<HTMLElement>('.oas-portal-select')!
+      .shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    const cs = getComputedStyle(dd)
+    return { fontSize: cs.fontSize, textAlign: cs.textAlign, direction: cs.direction }
+  })
+  expect(dropdownStyle.fontSize, 'select 下拉面板字号跟随宿主 18px').toBe('18px')
+  expect(dropdownStyle.textAlign, 'select 下拉面板 text-align 跟随宿主 right').toBe('right')
+  expect(dropdownStyle.direction, 'select 下拉面板 direction 跟随宿主 rtl').toBe('rtl')
+
+  // 对照：portal="off" 的原位下拉 select（独立实例）同样继承排版上下文（物理链语义不失修）。
+  // 先收上方浮层（popover 面板与下拉覆盖 wrapper 下半区，不收会挡住 sel3 的点击）
+  await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('.oas-portal-select') &&
+      !document.querySelector('.oas-portal-popover') &&
+      (() => {
+        const sel2 = document.querySelector<HTMLElement>('#ctx-typo-select-2') as HTMLElement & {
+          shadowRoot: ShadowRoot
+        }
+        const dd = sel2.shadowRoot.querySelector<HTMLElement>('.dropdown')
+        return !dd || !dd.classList.contains('open')
+      })(),
+    undefined,
+    { timeout: 5000 },
+  )
+  await page.locator('#ctx-typo-select-off').click()
+  await page.waitForFunction(
+    () => {
+      const sel = document.querySelector<HTMLElement>('#ctx-typo-select-off') as HTMLElement & {
+        shadowRoot: ShadowRoot
+      }
+      const dd = sel.shadowRoot.querySelector<HTMLElement>('.dropdown')
+      return !!dd && dd.classList.contains('open')
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+
+  const inlineStyle = await page.evaluate(() => {
+    const sel = document.querySelector<HTMLElement>('#ctx-typo-select-off') as HTMLElement & { shadowRoot: ShadowRoot }
+    const dd = sel.shadowRoot.querySelector<HTMLElement>('.dropdown')!
+    const cs = getComputedStyle(dd)
+    return { fontSize: cs.fontSize, textAlign: cs.textAlign, direction: cs.direction }
+  })
+  expect(inlineStyle.fontSize, '原位下拉字号同样 18px').toBe('18px')
+  expect(inlineStyle.textAlign, '原位下拉 text-align 同样 right').toBe('right')
+  expect(inlineStyle.direction, '原位下拉 direction 同样 rtl').toBe('rtl')
+})
+
+test('嵌套 provider 开态切 dark：popover 面板背景与 color-scheme 跟随变暗（与 select 一致）+ --oas-popover-bg 变量转发', async ({
+  page,
+}) => {
+  await pageReady(page)
+
+  // fixture：provider(theme=light) 包三个浮层（popover 覆写版/无覆写版 + select）。
+  // --oas-popover-bg 覆写源收窄在只包 pop1 的中间层：变量转发断言用 pop1（覆写生效），
+  // 「面板背景跟随变暗」用无覆写的 pop2 / select（覆写会遮蔽主题 token——组件级覆写优先）
+  await page.evaluate(() => {
+    const provider = document.createElement('oas-config-provider')
+    provider.id = 'ctx-theme-provider'
+    provider.setAttribute('theme', 'light')
+
+    const midWrap = document.createElement('div')
+    midWrap.id = 'ctx-theme-mid'
+    midWrap.style.cssText = '--oas-popover-bg: #123456;'
+    const pop = document.createElement('oas-popover')
+    pop.id = 'ctx-theme-pop'
+    pop.setAttribute('append-to', 'body')
+    pop.setAttribute('title', '主题')
+    pop.setAttribute('placement', 'bottom-start')
+    const trigger = document.createElement('oas-button')
+    trigger.id = 'ctx-theme-trigger'
+    trigger.textContent = '主题'
+    pop.appendChild(trigger)
+    midWrap.appendChild(pop)
+
+    // 无覆写的第二个 popover：--oas-popover-bg 会遮蔽 --oas-color-bg（组件级覆写优先），
+    // 「面板背景跟随变暗」须用无覆写实例验证
+    const pop2 = document.createElement('oas-popover')
+    pop2.id = 'ctx-theme-pop-plain'
+    pop2.setAttribute('append-to', 'body')
+    pop2.setAttribute('placement', 'bottom-start')
+    const trigger2 = document.createElement('oas-button')
+    trigger2.id = 'ctx-theme-trigger-plain'
+    trigger2.textContent = '无覆写'
+    pop2.appendChild(trigger2)
+
+    const sel = document.createElement('oas-select')
+    sel.id = 'ctx-theme-select'
+    sel.setAttribute(
+      'options',
+      JSON.stringify([
+        { label: '甲', value: 'a' },
+        { label: '乙', value: 'b' },
+      ]),
+    )
+
+    provider.append(midWrap, pop2, sel)
+    // fixed 定位钉视口内 + z-index 抬过文档站 chrome：fixture 落点不被页面级浮层拦截
+    const wrap = document.createElement('div')
+    wrap.id = 'ctx-theme-wrap'
+    wrap.style.cssText = 'position: fixed; top: 80px; left: 20px; z-index: 2000;'
+    wrap.appendChild(provider)
+    document.body.appendChild(wrap)
+  })
+  await up(page, '#ctx-theme-select')
+
+  // 变量转发真机断言：宿主局部 --oas-popover-bg 覆写随面板进 portal，面板底色取到覆写色
+  await page.evaluate(() => document.querySelector('#ctx-theme-pop')!.setAttribute('open', ''))
+  await page.waitForSelector('.oas-portal-popover', { state: 'attached' })
+  const bgForward = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-popover')!
+    const panel = host.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    return {
+      inline: host.style.getPropertyValue('--oas-popover-bg'),
+      panelBg: getComputedStyle(panel).backgroundColor,
+    }
+  })
+  expect(bgForward.inline, '--oas-popover-bg 变量转发到宿主 inline').toBe('#123456')
+  expect(bgForward.panelBg, 'popover 面板底色取到宿主覆写色').toBe('rgb(18, 52, 86)')
+
+  // 开态切嵌套 provider 的 theme（light → dark）：provider data-theme 作用域 token 全变暗，
+  // 复用会话分支按最新 computed 刷新宿主 inline（I-1：forwardVars 不缺席）
+  await page.evaluate(() => document.querySelector('#ctx-theme-provider')!.setAttribute('theme', 'dark'))
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector<HTMLElement>('.oas-portal-popover')
+      return host?.style.getPropertyValue('--oas-color-bg')?.trim() === '#18181b'
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const darkState = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-popover')!
+    const panel = host.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const cs = getComputedStyle(panel)
+    return {
+      colorSchemeInline: host.style.getPropertyValue('color-scheme'),
+      panelBg: cs.backgroundColor,
+      panelColorScheme: cs.colorScheme,
+    }
+  })
+  expect(darkState.colorSchemeInline, '宿主 inline color-scheme 跟随 dark').toBe('dark')
+  // 面板底色保持宿主覆写色：--oas-popover-bg 是组件级覆写（优先于主题 token），主题切换
+  // 不得冲掉用户覆写——变量通道刷新后覆写值原样重写
+  expect(darkState.panelBg, '覆写色稳定：--oas-popover-bg 优先于主题 token 且不被主题切换冲掉').toBe('rgb(18, 52, 86)')
+  expect(darkState.panelColorScheme, '面板 color-scheme 跟随 dark').toBe('dark')
+
+  // 无覆写实例：面板背景跟随主题 token 变暗（「跟随变暗」的正确观测面）
+  await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  await page.waitForFunction(() => !document.querySelector('.oas-portal-popover'), undefined, { timeout: 5000 })
+  await page.evaluate(() => document.querySelector('#ctx-theme-pop-plain')!.setAttribute('open', ''))
+  await page.waitForFunction(
+    () => {
+      const hosts = document.querySelectorAll<HTMLElement>('.oas-portal-popover')
+      return Array.from(hosts).some(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner?.id ===
+          'ctx-theme-pop-plain',
+      )
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const plainState = await page.evaluate(() => {
+    const hosts = document.querySelectorAll<HTMLElement>('.oas-portal-popover')
+    const host = Array.from(hosts).find(
+      (h) =>
+        (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner?.id === 'ctx-theme-pop-plain',
+    )!
+    const panel = host.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const cs = getComputedStyle(panel)
+    return { panelBg: cs.backgroundColor, panelColorScheme: cs.colorScheme }
+  })
+  expect(plainState.panelBg, '无覆写 popover 面板背景跟随变暗').toBe('rgb(24, 24, 27)')
+  expect(plainState.panelColorScheme, '无覆写 popover 面板 color-scheme 跟随 dark').toBe('dark')
+
+  // select 同场景一致性：暗色下 select 下拉面板宿主 inline 与面板背景同样跟随
+  await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  await page.waitForFunction(() => !document.querySelector('.oas-portal-popover'), undefined, { timeout: 5000 })
+  await page.locator('#ctx-theme-select').click()
+  await page.waitForSelector('.oas-portal-select', { state: 'attached' })
+  const selState = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-select')!
+    const dropdown = host.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    return {
+      colorBgInline: host.style.getPropertyValue('--oas-color-bg'),
+      colorSchemeInline: host.style.getPropertyValue('color-scheme'),
+      dropdownBg: getComputedStyle(dropdown).backgroundColor,
+    }
+  })
+  expect(selState.colorBgInline, 'select 宿主 inline --oas-color-bg 同为暗色').toBe('#18181b')
+  expect(selState.colorSchemeInline, 'select 宿主 inline color-scheme 同为 dark').toBe('dark')
+  expect(selState.dropdownBg, 'select 下拉面板背景与 popover 面板一致变暗').toBe('rgb(24, 24, 27)')
+})

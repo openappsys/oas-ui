@@ -1,4 +1,11 @@
 import { isSsrRuntime } from './ssr-runtime.js'
+import { getRegisteredOverlayMaxZ } from './overlay-z.js'
+import {
+  clearConfigContextAnchor,
+  closestLogicalOverlay,
+  isWithinLogicalSubtree,
+  setConfigContextAnchor,
+} from '@oas-ui/core/config-context'
 
 /**
  * 浮层 portal 共享设施。
@@ -80,6 +87,20 @@ let themeMedia: MediaQueryList | null = null
 let themeMediaHandler: (() => void) | null = null
 /** 防重入护栏：刷新期间再入直接跳过（observer 目标不含宿主，正常路径不会触发，纯防御） */
 let refreshingVars = false
+
+/**
+ * color-scheme 合法值校验：`normal` 或 `[light|dark]+`（可带一个 `only`），其余跳过。
+ * computed 解析在部分环境可能产出非标准串，写入宿主会形成无效声明（继承断裂），非法即跳过。
+ */
+function isValidColorScheme(raw: string): boolean {
+  const tokens = raw.trim().toLowerCase().split(/\s+/)
+  if (tokens.length === 0) return false
+  if (tokens.includes('normal')) return tokens.length === 1
+  if (tokens.length > 3) return false
+  const schemeCount = tokens.filter((t) => t === 'light' || t === 'dark').length
+  const onlyCount = tokens.filter((t) => t === 'only').length
+  return schemeCount >= 1 && onlyCount <= 1 && schemeCount + onlyCount === tokens.length
+}
 
 /** 主题变化：对全部活跃会话重跑变量转发（宿主 inline 转发值跟随新主题） */
 function refreshAllThemeVars(): void {
@@ -193,9 +214,11 @@ export interface OverlayPortalOptions {
    */
   mirrorHostAttrs?: string[]
   /**
-   * 继承排版上下文转发：direction / font-family / color / line-height 这类**继承型**属性
-   * 不走 var 通道，portal 后面板会退回浏览器默认（RTL 反转、字体/文字色断裂）。开启后
-   * forwardVars 按宿主 computed 解析值一并转发到宿主 inline style。
+   * 继承排版上下文转发：direction / font-family / font-size / font-weight / font-style /
+   * line-height / letter-spacing / text-align / color / writing-mode / color-scheme 这类
+   * **继承型**属性不走 var 通道，portal 后面板会退回浏览器默认（RTL 反转、字号/字重/
+   * 对齐/文字色断裂）。开启后 forwardVars 按宿主 computed 解析值一并转发到宿主 inline
+   * style；color-scheme 仅在 computed 值合法（normal / [light|dark]+ 可带 only）时写入。
    */
   inheritContext?: boolean
   /**
@@ -238,6 +261,13 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   const host = document.createElement('div')
   host.setAttribute(`${HOST_ATTR_PREFIX}${component}-portal`, '')
   host.className = `${HOST_CLASS_PREFIX}${component}`
+  // 跨 portal 上下文锚点：宿主 → 所属组件元素。桥接内容（面板/slot 节点）搬进宿主后物理
+  // DOM 链与原祖先断开——config-provider 注入（disabled/locale/size/config）沿物理链查找
+  // 全部失联，桥接后动态挂载的组件更是连 provider 订阅都挂不上。登记锚点后 core 的
+  // findConfigProvider 在宿主处跳回 owner 原祖先链，注入查找与变更通知（provider 属性变化
+  // → notifyConfigProviders → 已订阅组件 update()）照常触达桥接内容。先于一切节点搬移登记
+  // （桥接搬移会触发子组件 disconnect/connected 重连，重连时锚点必须已就位）。
+  setConfigContextAnchor(host, owner)
   // owner 反向引用：多实例同开时，消费方/测试按 owner 匹配自己的 portal 宿主（类名会撞）
   ;(host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
   host.style.cssText = 'position: fixed; inset: 0; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
@@ -269,14 +299,35 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         if (v !== null) host.setAttribute(attr, v)
         else host.removeAttribute(attr)
       }
-      // 继承排版上下文：direction / font-family / color / line-height 不走 var 通道，
-      // portal 后面板会退回浏览器默认（RTL 反转、字体/文字色断裂）——按 computed 转发
-      const inheritNames = inheritContext ? ['direction', 'font-family', 'color', 'line-height'] : []
+      // 继承排版上下文：继承型属性不走 var 通道，portal 后面板会退回浏览器默认
+      //（RTL 反转、字号/字重/对齐/文字色断裂）——按 computed 转发；color-scheme 非法值跳过
+      const inheritNames = inheritContext
+        ? [
+            'direction',
+            'font-family',
+            'font-size',
+            'font-weight',
+            'font-style',
+            'line-height',
+            'letter-spacing',
+            'text-align',
+            'color',
+            'writing-mode',
+            'color-scheme',
+          ]
+        : []
       if (!forwardVars && !inheritContext && !mirrorHostAttrs?.length) return
-      for (const name of [...collectStyleVars(style), ...(extraVars ?? []), ...inheritNames]) {
+      // 变量通道由 forwardVars 开关独占管辖（关闭时 STYLE 引用变量与 extraVars 一律不写，
+      // 即便 inheritContext 开启——继承通道只管继承型排版属性清单，两通道互不越权）
+      for (const name of [
+        ...(forwardVars ? [...collectStyleVars(style), ...(extraVars ?? [])] : []),
+        ...inheritNames,
+      ]) {
         const value = getComputedStyle(owner).getPropertyValue(name).trim()
         // 空值不写：happy-dom 等环境解析不出自定义属性时保持静默，不污染宿主
-        if (value) host.style.setProperty(name, value)
+        if (!value) continue
+        if (name === 'color-scheme' && !isValidColorScheme(value)) continue
+        host.style.setProperty(name, value)
       }
     },
     bridgeSlots() {
@@ -364,6 +415,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         bridged.length = 0
       } finally {
         host.remove()
+        // 锚点随会话回收：宿主销毁后其内节点不得再经锚点跳到 owner 链（回落物理链语义）
+        clearConfigContextAnchor(host)
         activeHosts.delete(host)
         // 主题刷新账本回收：最后一个会话销毁即断开共享监听（零常驻开销）
         if (themeSessions.delete(session) && themeSessions.size === 0) stopThemeWatcher()
@@ -452,30 +505,53 @@ export function getActiveOverlayMaxZ(exclude?: Element, options?: OverlayMaxZOpt
     return NaN
   }
   let maxZ = NaN
-  const bump = (raw: string | undefined): void => {
-    if (!raw) return
-    const z = Number.parseInt(raw, 10)
+  const bumpNum = (z: number): void => {
     if (Number.isFinite(z) && (Number.isNaN(maxZ) || z > maxZ)) maxZ = z
   }
-  const inExcludeSubtree = (el: Element | null | undefined): boolean =>
-    el != null && exclude != null && (el === exclude || exclude.contains(el))
+  const bump = (raw: string | undefined): void => {
+    if (!raw) return
+    bumpNum(Number.parseInt(raw, 10))
+  }
+  const inExcludeSubtree = (el: Element | null | undefined): boolean => isWithinLogicalSubtree(el, exclude)
   for (const h of activeHosts) {
     const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner ?? null
     if (inExcludeSubtree(owner)) continue
-    if (options?.ignoreWithinVisibleModal && owner?.closest('oas-modal[visible]')) continue
+    if (options?.ignoreWithinVisibleModal && closestLogicalOverlay(owner, 'oas-modal[visible]')) continue
     bump(getComputedStyle(h).zIndex)
   }
   for (const overlaySel of OVERLAY_VISIBLE_SELECTORS) {
     // drawer 协调：可见 modal 的层不纳入（modal 恒高于 drawer，不得反向抬升）
     if (options?.ignoreWithinVisibleModal && overlaySel === 'oas-modal[visible]') continue
+    // 组件名（'oas-modal[visible]' → 'modal'）：portal 形态的层宿主标记 [data-oas-<comp>-portal]
+    const comp = overlaySel.slice(0, overlaySel.indexOf('[')).replace('oas-', '')
+    const portalSelector = `[data-oas-${comp}-portal]`
     for (const el of document.querySelectorAll(overlaySel)) {
       if (inExcludeSubtree(el)) continue
-      const root = (el as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot
-      for (const layer of root?.querySelectorAll(OVERLAY_LAYER_SELECTOR) ?? []) {
-        bump(getComputedStyle(layer).zIndex)
+      // 层物理位置二选一（mountOverlayPortal 搬移语义保证不同时在两处 → 不重复计数；
+      // 两处都扫 → portal 形态不漏计）：原位形态在组件 shadow；portal 形态随面板整体移入
+      // 该组件的 [data-oas-<comp>-portal] 宿主 shadow（宿主 shadow 注入同一份 STYLE，
+      // part 契约层同样可查）。宿主按 __overlayPortalOwner 与 el 配对（多实例各归各）。
+      const roots: Array<ShadowRoot | null | undefined> = [
+        (el as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot,
+      ]
+      for (const portalHost of document.querySelectorAll<HTMLElement>(portalSelector)) {
+        if ((portalHost as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el) {
+          roots.push(portalHost.shadowRoot)
+        }
+      }
+      for (const root of roots) {
+        for (const layer of root?.querySelectorAll(OVERLAY_LAYER_SELECTOR) ?? []) {
+          bump(getComputedStyle(layer).zIndex)
+        }
       }
     }
   }
+  // 显式层级注册表合流：原生 shadow 内自持 fixed 层（floating-panel frame 等，打开/置前
+  // 时入账）与不走本设施的 append-to 宿主（tooltip/hover-card/command/tour）经
+  // registerOverlayLayer 登记——上面的 portal 宿主与 modal/drawer 扫描通道都看不到它们，
+  // 不合流则这类面板内部打开的下拉（select 等 portal 浮层）会被面板整个盖住。
+  // exclude/options 原样透传：自身子树排除与 modal 归属跳过口径保持一致。
+  bumpNum(getRegisteredOverlayMaxZ(exclude, options))
   return maxZ
 }
 

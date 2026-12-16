@@ -1657,6 +1657,64 @@ describe('OASPopover portal（append-to）', () => {
     expect(events, '嵌套开/关各派发一次，外层尾包不重复').toEqual([true, false])
     expect(el.hasAttribute('open'), '终态：关闭生效').toBe(false)
   })
+
+  it('append-to：变量转发 + 继承排版上下文——宿主 --oas-popover-* 与 direction/font-size 随面板进 portal', () => {
+    const el = new OASPopover()
+    for (const [k, v] of Object.entries({ open: '', 'append-to': 'body' })) el.setAttribute(k, v)
+    el.innerHTML = '<button>触发</button>'
+    // 挂载前设好变量与 computed 桩：portal 挂载即跑 forwardVars，桩值随挂载写入宿主 inline
+    el.style.setProperty('--oas-popover-bg', '#123456')
+    const real = window.getComputedStyle.bind(window)
+    const vars = new Map<string, string>([
+      ['direction', 'rtl'],
+      ['font-size', '18px'],
+      ['--oas-popover-bg', '#123456'],
+    ])
+    vi.stubGlobal('getComputedStyle', (target: Element) =>
+      target === el ? { getPropertyValue: (name: string) => vars.get(name) ?? '', zIndex: '' } : real(target),
+    )
+    mounted.push(el)
+    try {
+      document.body.appendChild(el)
+      const host = portalHostOf()
+      expect(host?.hasAttribute('data-oas-popover-portal'), '前置：面板已 portal（body 级宿主就位）').toBe(true)
+      expect(host!.style.getPropertyValue('--oas-popover-bg'), '宿主组件变量转发（面板取到覆写色）').toBe('#123456')
+      expect(host!.style.getPropertyValue('direction'), '继承排版上下文：direction（RTL 跟随宿主）').toBe('rtl')
+      expect(host!.style.getPropertyValue('font-size'), '继承排版上下文：font-size').toBe('18px')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('开态 update 复用 portal 会话：宿主 inline 变量随最新 computed 刷新（forwardVars 不缺席）', () => {
+    // 复用分支（session 在场且 target 未变）此前只补桥接不刷新变量：开态期间 owner 的
+    // computed 变化（嵌套 provider 切主题 / 宿主级变量覆写）不会反映到宿主 inline，
+    // 面板停留旧主题/旧色。与 select / bottom-sheet 的复用口径对齐（forwardVars + bridgeSlots）。
+    const el = new OASPopover()
+    for (const [k, v] of Object.entries({ open: '', 'append-to': 'body', title: 'x' })) el.setAttribute(k, v)
+    el.innerHTML = '<button>触发</button>'
+    const real = window.getComputedStyle.bind(window)
+    const vars = new Map<string, string>([['--oas-popover-bg', '#111111']])
+    vi.stubGlobal('getComputedStyle', (target: Element) =>
+      target === el ? { getPropertyValue: (name: string) => vars.get(name) ?? '', zIndex: '' } : real(target),
+    )
+    mounted.push(el)
+    try {
+      document.body.appendChild(el)
+      const host = portalHostOf()
+      expect(host?.style.getPropertyValue('--oas-popover-bg'), '前置：挂载期转发初值').toBe('#111111')
+
+      // 开态属性变化触发 update → 复用分支（session 在场且 target 未变）→ 按最新 computed 刷新
+      vars.set('--oas-popover-bg', '#222222')
+      el.setAttribute('title', 'changed')
+      expect(
+        host?.style.getPropertyValue('--oas-popover-bg'),
+        '复用分支 forwardVars 不缺席：宿主 inline 取到新值',
+      ).toBe('#222222')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('OASPopover 碰撞细调（collision-padding / fallback-placements / hide-when-detached）', () => {

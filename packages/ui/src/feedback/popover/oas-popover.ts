@@ -1908,6 +1908,10 @@ export class OASPopover extends OASElement {
       return
     }
     if (this.portalSession && this.portalSession.host.parentElement === target) {
+      // 会话复用：先按 owner 最新 computed 刷新宿主转发（变量 + 继承排版上下文），再补桥接——
+      // 开态期间 owner 的 computed 变化（嵌套 provider 切主题 / 宿主级变量覆写）经 update 到达
+      // 这里，不刷新则面板停留旧主题/旧色。与 select / bottom-sheet 的复用口径一致。
+      this.portalSession.forwardVars()
       this.portalSession.bridgeSlots()
       return
     }
@@ -1923,8 +1927,10 @@ export class OASPopover extends OASElement {
           ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
           : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
         slotSelector: SLOT_SELECTOR,
-        // 旧版 portal 无变量转发——迁移期 forwardVars=false 保持行为逐字节一致
-        forwardVars: false,
+        // 变量转发 + 继承排版上下文：宿主级 --oas-popover-* 覆写随面板进 portal（断链消解），
+        // direction / font-size 等继承型排版属性按 computed 转发（RTL/字号跟随宿主），
+        // 与其它浮层组件的 portal 策略一致
+        inheritContext: true,
       }) ?? null
   }
 
