@@ -2258,13 +2258,19 @@ export class OASPopover extends OASElement {
    * 滚动/窗口尺寸变化时重定位：打开期间监听 scroll（capture 捕获嵌套容器滚动）与 resize，
    * rAF 节流。虚拟坐标点（视口坐标不随滚动变化）不跟随；真实锚点 / virtual-anchor 元素跟随。
    * P14 close-on-scroll：滚动即关闭（可取消）优先于重定位（仅用户滚动触发，resize 不触发）。
-   * P18 sticky=off：不挂监听（syncScrollFollow gate）。
+   * P18 sticky=off：不跟随重定位；与 close-on-scroll 正交——同设 close-on-scroll 时仍挂监听，
+   * 用户真实滚动即关闭，resize 只刷新快照不重定位；两者皆无才不挂监听。
    */
   private syncScrollFollow(open: boolean): void {
     if (typeof window === 'undefined') return
     // 断连态不挂滚动跟随（幽灵全局监听族：断连期间滚动驱动断连面板、close-on-scroll 关闭
     // 断连实例）；未连接按不跟随配平（释放既有监听），重连由 connectedCallback → update 补挂
-    const track = open && this.isConnected && !this.hasVirtualPoint() && this.getAttr('sticky', 'partial') !== 'off'
+    const closeOnScroll = this.hasAttr('close-on-scroll')
+    const track =
+      open &&
+      this.isConnected &&
+      !this.hasVirtualPoint() &&
+      (closeOnScroll || this.getAttr('sticky', 'partial') !== 'off')
     if (track && !this.scrollFollow) {
       this.scrollFollow = true
       window.addEventListener('scroll', this.onScroll, {
@@ -2287,7 +2293,7 @@ export class OASPopover extends OASElement {
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
       this.resetScrollState()
     } else if (!track) {
-      // 不跟随（sticky=off / virtual 点 / 关闭）同样清快照：下次跟随重新取样，不沿用陈值
+      // 不监听（sticky=off 且无 close-on-scroll / virtual 点 / 关闭）同样清快照：下次监听重新取样，不沿用陈值
       this.resetScrollState()
     }
   }
@@ -2342,9 +2348,9 @@ export class OASPopover extends OASElement {
       this.resizePending = false
       if (this.isPanelClosed()) return
       if (resized) {
-        // resize 通道：只刷新滚动/可视带快照并重定位，绝不走 closeWith('scroll')
+        // resize 通道：只刷新滚动/可视带快照，按 sticky 决定是否重定位，绝不走 closeWith('scroll')
         this.snapshotScrollState()
-        this.position()
+        if (this.getAttr('sticky', 'partial') !== 'off') this.position()
         return
       }
       // 滞留 scroll 事件防御：滚动发生在打开之前（scroll 事件 task 异步派发、晚于打开执行，
@@ -2376,7 +2382,8 @@ export class OASPopover extends OASElement {
         this.closeWith('scroll')
         return
       }
-      this.position()
+      // P18 sticky=off：不跟随重定位（仅因 close-on-scroll 挂监听时走到这里）
+      if (this.getAttr('sticky', 'partial') !== 'off') this.position()
     })
   }
 

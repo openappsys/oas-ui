@@ -663,6 +663,8 @@ export class OASCommand extends OASElement {
   private visibleSig = ''
   private searchQuery = ''
   private wasOpen = false
+  /** 断连重连待补焦标记：onReconnect 置位，紧随的重连 update() 末尾消费（不重跑 onOpen） */
+  private reconnectFocusPending = false
   private previousFocus: HTMLElement | null = null
   private optionSeq = 0
   /** 嵌套页面堆栈（根为空数组） */
@@ -928,6 +930,15 @@ export class OASCommand extends OASElement {
     super.disconnectedCallback()
   }
 
+  /**
+   * 断连重连（<KeepAlive> / StrictMode 摘挂）：基类 connectedCallback 在本钩子之后同步执行 update()。
+   * 这里只打补焦标记，待 update() 重挂 document keydown / inert / portal 后统一补焦搜索框——
+   * 不重跑 onOpen()（避免清空搜索词/多选/子页状态或重发 open-change），也不抢外部已有焦点。
+   */
+  protected override onReconnect(): void {
+    this.reconnectFocusPending = true
+  }
+
   /** 真水合：校验 SSR 快照结构（overlay/list 存在）后直接接管，跳过 shadow 重建 */
   protected override hydrate(): boolean {
     if (!this.shadow.querySelector('.overlay')) return false
@@ -977,6 +988,36 @@ export class OASCommand extends OASElement {
     }
     this.syncBreadcrumb()
     this.syncFooter()
+    if (this.reconnectFocusPending) {
+      this.reconnectFocusPending = false
+      this.restorePanelFocus()
+    }
+  }
+
+  /** 深焦点当前是否落在面板交互面内（含自身 shadow 与 portal 宿主 shadow） */
+  private isPanelFocusTarget(node: Node): boolean {
+    if (this.overlayEl && containsDeep(this.overlayEl, node)) return true
+    const host = this.portalSession?.host
+    return !!host && containsDeep(host, node)
+  }
+
+  /** 焦点是否已丢出面板且未落在外部独立控件上（body / null / 外层宿主空焦点） */
+  private focusLostFromPanel(): boolean {
+    if (typeof document === 'undefined') return false
+    const active = document.activeElement
+    if (active === null || active === document.body || active === document.documentElement) return true
+    const deep = deepActiveElement()
+    if (!deep) return true
+    if (this.isPanelFocusTarget(deep)) return false
+    // 外层宿主（含 shadow 链祖先）：摘挂期间内部焦点被重置为空，仍视为面板丢焦；外部独立控件不抢焦
+    return deep !== document.body && deep.contains(this)
+  }
+
+  /** 开态热拆 portal / 断连重连后的焦点补位：仅补焦搜索框，不清状态、不派发事件 */
+  private restorePanelFocus(): void {
+    if (!this.hasAttr('open') || !this.wasOpen || !this.isConnected || !this.searchEl) return
+    if (!this.focusLostFromPanel()) return
+    this.searchEl.focus({ preventScroll: true })
   }
 
   private onOpen(): void {
@@ -1772,12 +1813,24 @@ export class OASCommand extends OASElement {
     }
   }
 
-  /** portal 拆除：overlay 移回原 shadow，插槽节点移回宿主，宿主移除无孤儿（层级账本同步注销） */
+  /**
+   * portal 拆除：overlay 移回原 shadow，插槽节点移回宿主，宿主移除无孤儿（层级账本同步注销）。
+   * 开态热拆 append-to 时，跨 shadow 搬移会把面板内焦点重置到 body——拆前快照深焦点是否在
+   * portal 宿主内，搬回后先重算 inert 摘除组件壳残留 inert，再于确已丢焦且组件连接开态时
+   * 补焦搜索框（真实浏览器对 inert 子树 focus 为 no-op；外部已有焦点不抢）。
+   */
   private destroyPortal(): void {
+    const session = this.portalSession
+    const deep = session ? deepActiveElement() : null
+    const hadPanelFocus = !!session && !!deep && containsDeep(session.host, deep)
     this.releaseOverlayLayer?.()
     this.releaseOverlayLayer = null
-    this.portalSession?.destroy()
+    session?.destroy()
     this.portalSession = null
+    if (session) {
+      this.syncCommandInert()
+      if (hadPanelFocus) this.restorePanelFocus()
+    }
   }
 
   private renderList(): void {
@@ -2291,4 +2344,28 @@ function isCommandItemLike(v: unknown): v is CommandItem {
     typeof (v as CommandItem).label === 'string' &&
     typeof (v as CommandItem).value === 'string'
   )
+}
+
+/** 沿 shadowRoot.activeElement 下钻取深活动元素（跨 shadow 边界） */
+function deepActiveElement(): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  let deep = document.activeElement as HTMLElement | null
+  while (deep && deep.shadowRoot && deep.shadowRoot.activeElement) {
+    deep = deep.shadowRoot.activeElement as HTMLElement
+  }
+  return deep
+}
+
+/** 影子感知包含判定：node 是否落在 root 子树内（沿 parentNode + ShadowRoot.host 上溯，Node.contains 不跨 shadow） */
+function containsDeep(root: Node, node: Node): boolean {
+  let cur: Node | null = node
+  while (cur) {
+    if (cur === root) return true
+    if (cur instanceof ShadowRoot) {
+      cur = cur.host
+      continue
+    }
+    cur = cur.parentNode
+  }
+  return false
 }

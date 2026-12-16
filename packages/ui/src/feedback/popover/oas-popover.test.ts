@@ -3296,6 +3296,96 @@ describe('OASPopover P18 sticky（关闭位粘滞三档）', () => {
     expect(p.style.top).toBe('340px')
   })
 
+  it('sticky="off" + close-on-scroll：两属性正交——滚动即关闭，不被 sticky=off 吞掉', async () => {
+    const el = mount({ open: '', sticky: 'off', 'close-on-scroll': '', placement: 'bottom' })
+    const p = panelOf(el)
+    stubPanelRect(p, 200, 60)
+    stubRect(el.querySelector('button')!, {
+      left: 400,
+      top: 300,
+      width: 80,
+      height: 32,
+    })
+    setViewport(1280, 800)
+    el.setAttribute('content', 'x')
+    expect(el.hasAttribute('open')).toBe(true)
+    setScrollY(300)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(el.hasAttribute('open'), 'sticky=off 只关跟随重定位，不应吞掉 close-on-scroll').toBe(false)
+  })
+
+  it('sticky="off" + close-on-scroll：resize 只刷新快照不重定位（sticky=off 不跟随重定位）', async () => {
+    const el = mount({ open: '', sticky: 'off', 'close-on-scroll': '', placement: 'bottom' })
+    const p = panelOf(el)
+    stubPanelRect(p, 200, 60)
+    const anchor = el.querySelector('button')!
+    stubRect(anchor, { left: 400, top: 300, width: 80, height: 32 })
+    setViewport(1280, 800)
+    el.setAttribute('content', 'x')
+    expect(p.style.top).toBe('340px')
+    stubRect(anchor, { left: 400, top: 250, width: 80, height: 32 })
+    // 只 spy scheduleScrollWork 所在的 rAF 通道：happy-dom 的 window resize 会同步触发所有
+    // MediaQueryList change（含 contextmenu 能力断点刷新 update → position），与滚动跟随无关
+    const withPosition = el as unknown as { position: () => void }
+    const origPos = withPosition.position.bind(el)
+    let posCalls = 0
+    withPosition.position = () => {
+      posCalls++
+      origPos()
+    }
+    window.dispatchEvent(new Event('resize'))
+    const syncCalls = posCalls
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(posCalls, 'sticky=off 下 resize 的 rAF 通道不应触发重定位').toBe(syncCalls)
+    expect(el.hasAttribute('open'), 'resize 不触发 close-on-scroll').toBe(true)
+  })
+
+  it('sticky="off"（无 close-on-scroll）：不挂 scroll/resize 监听；close-on-scroll 动态增删即时挂摘', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+    try {
+      const el = mount({ open: '', sticky: 'off', placement: 'bottom' })
+      const p = panelOf(el)
+      stubPanelRect(p, 200, 60)
+      const anchor = el.querySelector('button')!
+      stubRect(anchor, { left: 400, top: 300, width: 80, height: 32 })
+      setViewport(1280, 800)
+      el.setAttribute('content', 'x')
+      expect(p.style.top).toBe('340px')
+      const scrollAdds = () => addSpy.mock.calls.filter(([type]) => type === 'scroll').length
+      const resizeAdds = () => addSpy.mock.calls.filter(([type]) => type === 'resize').length
+      expect(scrollAdds(), 'sticky=off 且无 close-on-scroll 不应挂 scroll 监听').toBe(0)
+      expect(resizeAdds(), 'sticky=off 且无 close-on-scroll 不应挂 resize 监听').toBe(0)
+
+      // 动态加 close-on-scroll：即时挂监听，真实滚动即关闭
+      el.setAttribute('close-on-scroll', '')
+      expect(scrollAdds(), '动态加 close-on-scroll 应立即挂一次 scroll 监听').toBe(1)
+      setScrollY(300)
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+      expect(el.hasAttribute('open')).toBe(false)
+      expect(
+        removeSpy.mock.calls.some(([type]) => type === 'scroll'),
+        '关闭时应摘除 scroll 监听',
+      ).toBe(true)
+
+      // 重开（仍 sticky=off + close-on-scroll）→ 动态摘 close-on-scroll：监听即时摘除，滚动不关闭不重定位
+      el.setAttribute('open', '')
+      expect(el.hasAttribute('open')).toBe(true)
+      el.removeAttribute('close-on-scroll')
+      stubRect(anchor, { left: 400, top: 250, width: 80, height: 32 })
+      setScrollY(500)
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+      expect(el.hasAttribute('open'), '摘掉 close-on-scroll 后滚动不应关闭').toBe(true)
+      expect(p.style.top, 'sticky=off 下滚动不应重定位').toBe('340px')
+    } finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
+
   it('sticky="always"：锚点滚出视口后面板贴视口边缘不消失', async () => {
     const el = mount({ open: '', sticky: 'always', placement: 'bottom' })
     const p = panelOf(el)

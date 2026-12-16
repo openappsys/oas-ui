@@ -1103,6 +1103,120 @@ describe('OASCommand', () => {
     expect(getRegisteredOverlayMaxZ()).toBeNaN()
     vi.unstubAllGlobals()
   })
+
+  it('开态热拆 append-to：焦点在面板内时搬回 shadow 后补焦搜索框，搜索词与子页状态保留', () => {
+    const items = JSON.stringify([
+      {
+        label: '更改主题',
+        value: 'theme',
+        page: [
+          { label: '浅色', value: 'light' },
+          { label: '深色', value: 'dark' },
+        ],
+      },
+      { label: '打开', value: 'open' },
+    ])
+    const el = mount({ open: '', 'append-to': 'body', items })
+    const host = document.querySelector<HTMLElement>('[data-oas-command-portal]')!
+    const searchInPortal = host.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!
+    searchInPortal.focus()
+    searchInPortal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    searchInPortal.value = '浅'
+    searchInPortal.dispatchEvent(new Event('input'))
+    expect(host.shadowRoot!.querySelectorAll('[part="option"]')).toHaveLength(1)
+    expect(el.hasAttribute('inert'), '前置：portal 期间原位移空壳被施加 inert').toBe(true)
+
+    // 开态热拆 append-to：overlay 从 portal shadow 搬回组件 shadow
+    let shellInertWhenFocusing: boolean | null = null
+    const nativeFocus = searchInPortal.focus.bind(searchInPortal)
+    vi.spyOn(searchInPortal, 'focus').mockImplementation((opts) => {
+      shellInertWhenFocusing = el.hasAttribute('inert')
+      nativeFocus(opts)
+    })
+    el.removeAttribute('append-to')
+    expect(document.querySelector('[data-oas-command-portal]')).toBeNull()
+    expect(
+      shellInertWhenFocusing,
+      '热拆补焦前必须先重算 inert 摘除组件壳残留 inert（浏览器对 inert 子树 focus 为 no-op）',
+    ).toBe(false)
+    expect(el.shadowRoot!.activeElement, '热拆 append-to 后焦点应回到搜索框').toBe(search(el))
+    expect(search(el).value, '热拆不得清空搜索词').toBe('浅')
+    expect(
+      options(el).map((o) => o.textContent),
+      '热拆不得重置子页',
+    ).toEqual(['浅色'])
+  })
+
+  it('inline 开态断连重连：补焦搜索框，保留搜索词/多选状态且不重发 open-change', () => {
+    const el = mount({ open: '', multiple: '' })
+    const openEvents: unknown[] = []
+    el.addEventListener('oas-open-change', (e: Event) => openEvents.push((e as CustomEvent).detail))
+    search(el).focus()
+    arrow(el, 'Enter') // multiple 下 Enter 勾选首项「新建文件」
+    fireInput(el, '文件')
+    expect(options(el).map((o) => o.querySelector('.option-label')?.textContent)).toEqual([
+      '新建文件',
+      '打开文件',
+      '保存文件',
+    ])
+
+    // 模拟 <KeepAlive> / StrictMode 摘挂：断连后重连（render 不重建，wasOpen 保持 true）
+    el.remove()
+    expect(document.activeElement, '前置：断连后焦点掉回 body').toBe(document.body)
+    document.body.appendChild(el)
+
+    expect(el.hasAttribute('open'), '重连保持打开').toBe(true)
+    expect(el.shadowRoot!.activeElement, '重连后焦点应补回搜索框').toBe(search(el))
+    expect(search(el).value, '重连不得清空搜索词').toBe('文件')
+    expect(el.shadowRoot!.querySelector('[part="confirm"]')?.textContent, '重连不得清空多选勾选').toContain('1')
+    expect(openEvents, '重连不重跑 onOpen，不重发 open-change').toEqual([])
+  })
+
+  it('inline 开态断连重连：保留子页导航状态', () => {
+    const items = JSON.stringify([
+      {
+        label: '更改主题',
+        value: 'theme',
+        page: [
+          { label: '浅色', value: 'light' },
+          { label: '深色', value: 'dark' },
+        ],
+      },
+      { label: '打开', value: 'open' },
+    ])
+    const el = mount({ open: '', items })
+    const openEvents: unknown[] = []
+    el.addEventListener('oas-open-change', (e: Event) => openEvents.push((e as CustomEvent).detail))
+    search(el).focus()
+    arrow(el, 'Enter')
+    fireInput(el, '浅')
+    expect(options(el).map((o) => o.textContent)).toEqual(['浅色'])
+
+    // 模拟 <KeepAlive> / StrictMode 摘挂：断连后重连（render 不重建，wasOpen 保持 true）
+    el.remove()
+    expect(document.activeElement, '前置：断连后焦点掉回 body').toBe(document.body)
+    document.body.appendChild(el)
+
+    expect(el.hasAttribute('open'), '重连保持打开').toBe(true)
+    expect(el.shadowRoot!.activeElement, '重连后焦点应补回搜索框').toBe(search(el))
+    expect(search(el).value, '重连不得清空搜索词').toBe('浅')
+    expect(
+      options(el).map((o) => o.textContent),
+      '重连不得重置子页',
+    ).toEqual(['浅色'])
+    expect(openEvents, '重连不重跑 onOpen，不重发 open-change').toEqual([])
+  })
+
+  it('inline 开态断连期间焦点已移到外部时，重连不抢外部焦点', () => {
+    const outside = document.createElement('input')
+    document.body.appendChild(outside)
+    const el = mount({ open: '' })
+    search(el).focus()
+    el.remove()
+    outside.focus()
+    document.body.appendChild(el)
+    expect(document.activeElement, '外部已有焦点时不抢焦').toBe(outside)
+  })
 })
 
 // ===== 子元素声明式通道（oas-command-item） =====

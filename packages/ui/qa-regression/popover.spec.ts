@@ -1382,3 +1382,89 @@ test('popover portal：锚点 aria-controls 跟随派生面板 id（两个同 co
     expect(r.panelIds, 'aria-controls 指向真实存在的面板 id').toContain(c)
   }
 })
+
+test('popover sticky="off" × close-on-scroll 解耦：同设滚动即关、单设不跟随不重定位、动态切换即时生效', async ({
+  page,
+}) => {
+  await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-popover')
+  // 绝对定位锚点随页面滚动改变视口坐标（区别于 fixed 锚点），可真实区分「重定位」与「原地不动」
+  await page.evaluate(() => {
+    document.querySelector('#pop-sticky-decouple')?.remove()
+    document.querySelector('#pop-sticky-spacer')?.remove()
+    const spacer = document.createElement('div')
+    spacer.id = 'pop-sticky-spacer'
+    spacer.style.height = '1200px'
+    document.body.appendChild(spacer)
+    const pop = document.createElement('oas-popover')
+    pop.id = 'pop-sticky-decouple'
+    pop.setAttribute('portal', 'off')
+    pop.setAttribute('trigger', 'click')
+    pop.setAttribute('placement', 'bottom')
+    pop.setAttribute('sticky', 'off')
+    pop.setAttribute('close-on-scroll', '')
+    pop.setAttribute('title', '解耦验证')
+    pop.setAttribute('content', 'sticky=off 与 close-on-scroll 正交')
+    pop.innerHTML = '<button type="button">触发</button>'
+    pop.style.cssText = 'position: absolute; top: 400px; left: 40px; z-index: 9999'
+    document.body.appendChild(pop)
+    const w = window as unknown as { __popScrollClosed: number }
+    w.__popScrollClosed = 0
+    pop.addEventListener('oas-open-change', (e) => {
+      if ((e as CustomEvent<{ open: boolean }>).detail?.open === false) w.__popScrollClosed++
+    })
+    pop.setAttribute('open', '')
+  })
+  const pop = page.locator('#pop-sticky-decouple')
+  const panel = pop.locator('[part="panel"]')
+  const closedCount = () => page.evaluate(() => (window as unknown as { __popScrollClosed: number }).__popScrollClosed)
+  const panelTop = () => panel.evaluate((p) => (p as HTMLElement).style.top)
+  const settleFrame = () =>
+    page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined)))))
+  const scrollTo = (y: number) => page.evaluate((top) => window.scrollTo(0, top), y)
+
+  await expect(panel).toHaveAttribute('aria-hidden', 'false')
+
+  // 1) sticky="off" + close-on-scroll：真实滚动页面即关闭并派发关闭事件
+  await scrollTo(240)
+  await expect.poll(() => pop.evaluate((e) => e.hasAttribute('open')), { timeout: 5000 }).toBe(false)
+  await expect(panel).toHaveAttribute('aria-hidden', 'true')
+  expect(await closedCount(), 'sticky=off 不得吞掉 close-on-scroll 关闭事件').toBe(1)
+
+  // 2) 动态摘掉 close-on-scroll（仍 sticky="off"）：重开后锚点随滚动移动，面板不关闭也不重定位
+  await pop.evaluate((e) => {
+    e.removeAttribute('close-on-scroll')
+    e.setAttribute('open', '')
+  })
+  await expect(panel).toHaveAttribute('aria-hidden', 'false')
+  const offTop = await panelTop()
+  await scrollTo(120)
+  await settleFrame()
+  expect(await pop.evaluate((e) => e.hasAttribute('open')), '无 close-on-scroll 时滚动不关闭').toBe(true)
+  expect(await panelTop(), 'sticky=off 滚动时面板原地不动').toBe(offTop)
+  expect(await closedCount()).toBe(1)
+
+  // 3) 开态动态加回 close-on-scroll：立即挂监听，下一次真实滚动即关闭
+  await pop.evaluate((e) => e.setAttribute('close-on-scroll', ''))
+  await scrollTo(360)
+  await expect.poll(() => pop.evaluate((e) => e.hasAttribute('open')), { timeout: 5000 }).toBe(false)
+  expect(await closedCount(), '动态加回 close-on-scroll 后滚动立即关闭').toBe(2)
+
+  // 4) 对照：切到 sticky="partial"（无 close-on-scroll）→ 滚动保持打开且跟随重定位
+  await pop.evaluate((e) => {
+    e.removeAttribute('close-on-scroll')
+    e.setAttribute('sticky', 'partial')
+    e.setAttribute('open', '')
+  })
+  await expect(panel).toHaveAttribute('aria-hidden', 'false')
+  const partialTop = await panelTop()
+  await scrollTo(300)
+  await expect.poll(panelTop, { timeout: 5000 }).not.toBe(partialTop)
+  expect(await pop.evaluate((e) => e.hasAttribute('open'))).toBe(true)
+  expect(await closedCount()).toBe(2)
+
+  await page.evaluate(() => {
+    document.querySelector('#pop-sticky-decouple')?.remove()
+    document.querySelector('#pop-sticky-spacer')?.remove()
+  })
+})
