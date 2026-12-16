@@ -642,9 +642,10 @@ export class OASTour extends OASElement {
   private isFocusWithinTour(): boolean {
     const portalHost = this.portalSession?.host ?? null
     // 闭合 shadow（mode:'closed'）宿主内：外部无法下钻 host.shadowRoot，而组件自身 getRootNode()
-    // 可达该 ShadowRoot——焦点落在 tour 子树时其 activeElement 即 this
+    // 可达该 ShadowRoot——焦点落在 tour 子树（含插槽 light DOM 控件）时其 activeElement 为 this 或其后代
     const root = this.getRootNode()
-    if (root instanceof ShadowRoot && root.activeElement === this) return true
+    const rootActive = root instanceof ShadowRoot ? root.activeElement : null
+    if (rootActive && (rootActive === this || this.contains(rootActive))) return true
     // tour 嵌在其它组件 shadow 内时，document.activeElement 被重定向为外层 shadow host，
     // 须先下钻到真实深焦点，再沿扁平父链（assignedSlot → ShadowRoot.host → parentNode）上溯
     let deep: Element | null = document.activeElement

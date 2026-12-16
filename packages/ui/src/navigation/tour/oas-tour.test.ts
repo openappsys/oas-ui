@@ -1375,6 +1375,30 @@ describe('OASTour inert-background', () => {
     outer.remove()
   })
 
+  it('嵌在闭合 shadow 宿主内：聚焦 slot="actions" 的 light DOM 按钮切 off → on 不抢焦', () => {
+    const outer = document.createElement('div')
+    const outerRoot = outer.attachShadow({ mode: 'closed' })
+    document.body.appendChild(outer)
+    document.body.appendChild(bg)
+    const el = new OASTour()
+    el.setAttribute('inert-background', 'off')
+    el.setAttribute('steps', JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
+    const act = document.createElement('button')
+    act.id = 'act'
+    act.slot = 'actions'
+    act.textContent = '自定义操作'
+    el.appendChild(act)
+    outerRoot.appendChild(el)
+    el.setAttribute('open', '')
+
+    act.focus()
+    expect(outerRoot.activeElement).toBe(act)
+    el.setAttribute('inert-background', 'on')
+    expect(outerRoot.activeElement, '闭合 shadow 内插槽按钮焦点保持不抢焦').toBe(act)
+    el.remove()
+    outer.remove()
+  })
+
   it('append-to=body + dialog 首开：ensurePortal 先于 syncTourInert（宿主豁免、空壳屏蔽）', () => {
     const el = mount({ 'append-to': 'body' }, JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
     document.body.appendChild(bg)
