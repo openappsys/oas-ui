@@ -982,7 +982,9 @@ export class OASDatePicker extends OASFormElement {
       （类字段引用，重挂不叠）；展开态下缩放/滚动面板跟随重定位不失效 */
   protected override onReconnect(): void {
     window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
     // 重连补挂 visualViewport 跟随并登记清理（cleanup 已在断连时清空，下次断连据此摘除）
     window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
     this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))
@@ -1790,8 +1792,9 @@ export class OASDatePicker extends OASFormElement {
   }
 
   /**
-   * 交叉轴对齐自动调整：宽面板（range 双月 480px）在 start 对齐下贴视口右缘会右溢出 →
+   * 交叉轴对齐自动调整：宽面板（range 双月 480px）在 LTR start 对齐下贴视口右缘会右溢出 →
    * 翻转 end（面板右缘对齐触发器右缘，保持视觉连接）；反之左溢出时 end → start。
+   * RTL 下 start/end 的物理对齐语义镜像（start = 右缘对齐，end = 左缘对齐），溢出判定随方向对调。
    * 调整后仍不足交给 computePosition 的视口夹取兜底。
    */
   private adjustCrossAlignment(
@@ -1800,17 +1803,29 @@ export class OASDatePicker extends OASFormElement {
     viewport: Viewport,
     padding: number,
     placement: Placement,
+    direction: 'ltr' | 'rtl',
   ): Placement {
     const main = placement.split('-')[0] as string
     // left/right 系列交叉轴是垂直向，溢出交给引擎垂直夹取
     if (main !== 'top' && main !== 'bottom') return placement
     // 可视带水平区间为 [offsetLeft, offsetLeft + width]（offset 缺省 0 即布局视口）
     const offLeft = viewport.offsetLeft ?? 0
-    if (placement.endsWith('-start') && anchor.left + popup.width > offLeft + viewport.width - padding) {
-      return `${main}-end` as Placement
+    const bandRight = offLeft + viewport.width
+    // 对齐语义随书写方向翻转（与 computePosition 的 direction 镜像一致）：
+    // LTR：start = 面板左缘对齐触发器左缘（右溢出翻 end），end = 右缘对齐（左溢出翻 start）；
+    // RTL：start = 面板右缘对齐触发器右缘（左溢出翻 end），end = 左缘对齐（右溢出翻 start）。
+    const rtl = direction === 'rtl'
+    if (placement.endsWith('-start')) {
+      const overflow = rtl
+        ? anchor.right - popup.width < offLeft + padding
+        : anchor.left + popup.width > bandRight - padding
+      if (overflow) return `${main}-end` as Placement
     }
-    if (placement.endsWith('-end') && anchor.right - popup.width < offLeft + padding) {
-      return `${main}-start` as Placement
+    if (placement.endsWith('-end')) {
+      const overflow = rtl
+        ? anchor.left + popup.width > bandRight - padding
+        : anchor.right - popup.width < offLeft + padding
+      if (overflow) return `${main}-start` as Placement
     }
     return placement
   }
@@ -1826,7 +1841,15 @@ export class OASDatePicker extends OASFormElement {
     const popupRect = this.dropdown.getBoundingClientRect()
     const viewport = getViewportRect()
     const padding = 8 // 视口夹取边距：range 双月面板 480px 宽，避让余量更足
-    const placement = this.adjustCrossAlignment(anchorRect, popupRect, viewport, padding, this.resolvePlacement())
+    const direction = resolveDirection(this)
+    const placement = this.adjustCrossAlignment(
+      anchorRect,
+      popupRect,
+      viewport,
+      padding,
+      this.resolvePlacement(),
+      direction,
+    )
     const {
       top,
       left,
@@ -1838,7 +1861,7 @@ export class OASDatePicker extends OASFormElement {
       viewport,
       4, // 保持既有「触发器下方 4px」视觉间距
       true,
-      { collisionPadding: padding, direction: resolveDirection(this) },
+      { collisionPadding: padding, direction },
     )
     this.dropdown.style.top = `${top}px`
     this.dropdown.style.left = `${left}px`

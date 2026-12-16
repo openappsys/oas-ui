@@ -416,4 +416,73 @@ test.describe('form + data 可视带定位（offsetTop=120, height=380, offsetLe
     expect(geom.panelLeft).toBe(geom.trigLeft)
     expect(consoleOf(page), 'console 零告警').toEqual([])
   })
+
+  test('RTL + offsetLeft=40：交叉轴按方向对齐触发器右缘/左缘，真实点击写回', async ({ page }) => {
+    await openIsolatedPage(
+      page,
+      `<div dir="rtl" style="position:fixed;left:560px;top:150px;width:220px;">
+        <oas-date-picker id="dp" value="2026-08-09" placement="bottom-start"></oas-date-picker>
+      </div>
+      <div dir="rtl" style="position:fixed;left:60px;top:150px;width:160px;">
+        <oas-color-picker id="cp" value="#ff0000" placement="bottom-end" preset='["#ff0000","#00ff00","#0000ff"]'></oas-color-picker>
+      </div>`,
+    )
+    // 纵向带放宽到 [120, 600]，让两块面板自然落在带内；水平带保持 [40, 800]（offsetLeft=40）
+    await setVv(page, { height: 480 }, 'resize')
+
+    // date-picker：RTL bottom-start = 面板右缘对齐触发器右缘（旧实现按 LTR 右溢出误翻到左缘对齐）
+    await openByTrigger(page, 'dp', '[part="trigger"]')
+    await page.waitForFunction(() => document.querySelector('.oas-portal-date-picker') != null)
+    await expect
+      .poll(async () => {
+        const geom = await page.evaluate(() => {
+          const trig = document
+            .getElementById('dp')!
+            .shadowRoot!.querySelector('[part="trigger"]')!
+            .getBoundingClientRect()
+          const panel = document
+            .querySelector('.oas-portal-date-picker')!
+            .shadowRoot!.querySelector('[part="dropdown"]')!
+            .getBoundingClientRect()
+          return { trigRight: trig.right, panelRight: panel.right, panelLeft: panel.left, panelWidth: panel.width }
+        })
+        return Math.abs(geom.panelRight - geom.trigRight) <= 0.5 &&
+          Math.abs(geom.panelLeft - (geom.trigRight - geom.panelWidth)) <= 0.5
+          ? 'ok'
+          : JSON.stringify(geom)
+      })
+      .toBe('ok')
+    await expectWithinBand(page, 'dp', 'oas-portal-date-picker', '[part="dropdown"]')
+
+    await realClickSelector(page, 'dp', 'oas-portal-date-picker', '.day[data-date="2026-08-15"]')
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById('dp')!.getAttribute('value')))
+      .toBe('2026-08-15')
+    await expect.poll(() => page.evaluate(() => document.querySelector('.oas-portal-date-picker'))).toBeNull()
+
+    // color-picker：RTL bottom-end = 面板左缘对齐触发器左缘（旧实现按 LTR 左溢出误翻到右缘对齐）
+    await openByTrigger(page, 'cp', '[part="trigger"]')
+    await page.waitForFunction(() => document.querySelector('.oas-portal-color-picker') != null)
+    await expect
+      .poll(async () => {
+        const geom = await page.evaluate(() => {
+          const trig = document
+            .getElementById('cp')!
+            .shadowRoot!.querySelector('[part="trigger"]')!
+            .getBoundingClientRect()
+          const panel = document
+            .querySelector('.oas-portal-color-picker')!
+            .shadowRoot!.querySelector('[part="panel"]')!
+            .getBoundingClientRect()
+          return { trigLeft: trig.left, panelLeft: panel.left }
+        })
+        return Math.abs(geom.panelLeft - geom.trigLeft) <= 0.5 ? 'ok' : JSON.stringify(geom)
+      })
+      .toBe('ok')
+    await expectWithinBand(page, 'cp', 'oas-portal-color-picker', '[part="panel"]')
+
+    await realClickSelector(page, 'cp', 'oas-portal-color-picker', '[part="preset"][aria-label="#00ff00"]')
+    await expect.poll(() => page.evaluate(() => document.getElementById('cp')!.getAttribute('value'))).toBe('#00ff00')
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
 })

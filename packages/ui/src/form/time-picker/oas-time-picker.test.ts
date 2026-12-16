@@ -1228,6 +1228,20 @@ describe('断开重连 onReconnect 重绑（core 重连架构接线）', () => {
     window.dispatchEvent(new Event('resize'))
     expect(calls, '重连后 scroll/resize 监听恢复').toBe(2)
   })
+
+  it('重连后再断开：onReconnect 重挂的 window resize/scroll 监听随 cleanup 摘除', () => {
+    const el = mount({ value: '09:05:30' })
+    open(el)
+    const parent = el.parentElement!
+    el.remove()
+    parent.appendChild(el)
+    // 第二次断开：重挂的 resize/scroll 必须在 cleanup 中摘除，不再触发展开态重定位
+    el.remove()
+    computePositionMock.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    expect(computePositionMock.mock.calls.length, '断开后 resize/scroll 不应再触发重定位').toBe(0)
+  })
 })
 
 describe('onReconnect watchMobileSheetMode 重挂（同 date-picker 漏挂修复）', () => {

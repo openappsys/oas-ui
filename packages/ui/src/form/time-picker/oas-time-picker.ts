@@ -548,7 +548,9 @@ export class OASTimePicker extends OASFormElement {
       （类字段引用，重挂不叠）；展开态下缩放/滚动下拉面板跟随重定位不失效 */
   protected override onReconnect(): void {
     window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
     // 重连补挂 visualViewport 跟随并登记清理（cleanup 已在断连时清空，下次断连据此摘除）
     window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
     this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))

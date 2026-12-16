@@ -1393,17 +1393,33 @@ export class OASColorPicker extends OASElement {
     return 'bottom'
   }
 
-  /** 交叉轴对齐自动调整：bottom-start 贴视口右缘右溢出 → 翻转 bottom-end（面板右缘对齐触发器右缘），反向同理 */
-  private adjustCrossAlignment(anchor: DOMRect, popup: DOMRect, viewport: Viewport, placement: Placement): Placement {
+  /** 交叉轴对齐自动调整：bottom-start 贴视口右缘右溢出 → 翻转 bottom-end（面板右缘对齐触发器右缘），反向同理；对齐语义随书写方向翻转 */
+  private adjustCrossAlignment(
+    anchor: DOMRect,
+    popup: DOMRect,
+    viewport: Viewport,
+    placement: Placement,
+    direction: 'ltr' | 'rtl',
+  ): Placement {
     const main = placement.split('-')[0] as string
     if (main !== 'top' && main !== 'bottom') return placement
     // 可视带水平区间为 [offsetLeft, offsetLeft + width]（offset 缺省 0 即布局视口）
     const offLeft = viewport.offsetLeft ?? 0
-    if (placement.endsWith('-start') && anchor.left + popup.width > offLeft + viewport.width - VIEWPORT_PADDING) {
-      return `${main}-end` as Placement
+    const bandRight = offLeft + viewport.width
+    // LTR：start 左缘对齐（右溢出翻 end），end 右缘对齐（左溢出翻 start）；
+    // RTL：start 右缘对齐（左溢出翻 end），end 左缘对齐（右溢出翻 start）。
+    const rtl = direction === 'rtl'
+    if (placement.endsWith('-start')) {
+      const overflow = rtl
+        ? anchor.right - popup.width < offLeft + VIEWPORT_PADDING
+        : anchor.left + popup.width > bandRight - VIEWPORT_PADDING
+      if (overflow) return `${main}-end` as Placement
     }
-    if (placement.endsWith('-end') && anchor.right - popup.width < offLeft + VIEWPORT_PADDING) {
-      return `${main}-start` as Placement
+    if (placement.endsWith('-end')) {
+      const overflow = rtl
+        ? anchor.left + popup.width > bandRight - VIEWPORT_PADDING
+        : anchor.right - popup.width < offLeft + VIEWPORT_PADDING
+      if (overflow) return `${main}-start` as Placement
     }
     return placement
   }
@@ -1413,13 +1429,14 @@ export class OASColorPicker extends OASElement {
     const anchorRect = this.triggerEl.getBoundingClientRect()
     const popupRect = this.panel.getBoundingClientRect()
     const viewport = getViewportRect()
-    const placement = this.adjustCrossAlignment(anchorRect, popupRect, viewport, this.resolvePlacement())
+    const direction = resolveDirection(this)
+    const placement = this.adjustCrossAlignment(anchorRect, popupRect, viewport, this.resolvePlacement(), direction)
     const {
       top,
       left,
       placement: actual,
     } = computePosition(anchorRect, popupRect, placement, viewport, PANEL_GAP, true, {
-      direction: resolveDirection(this),
+      direction,
       collisionPadding: VIEWPORT_PADDING,
     })
     this.panel.style.top = `${top}px`

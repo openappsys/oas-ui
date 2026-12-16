@@ -1852,6 +1852,20 @@ describe('断开重连 onReconnect 重绑（core 重连架构接线）', () => {
     window.dispatchEvent(new Event('resize'))
     expect(calls, '重连后 scroll/resize 监听恢复').toBe(2)
   })
+
+  it('重连后再断开：onReconnect 重挂的 window resize/scroll 监听随 cleanup 摘除', () => {
+    const el = mount({ value: '2026-08-09' })
+    open(el)
+    const parent = el.parentElement!
+    el.remove()
+    parent.appendChild(el)
+    // 第二次断开：重挂的 resize/scroll 必须在 cleanup 中摘除，不再触发展开态重定位
+    el.remove()
+    computePositionMock.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    expect(computePositionMock.mock.calls.length, '断开后 resize/scroll 不应再触发重定位').toBe(0)
+  })
 })
 
 describe('onReconnect watchMobileSheetMode 重挂（重连后移动断点监听不失效）', () => {
@@ -2609,4 +2623,78 @@ describe('OASDatePicker visualViewport offset（可视带推移）', () => {
     expect(ddOf(el).getAttribute('data-placement')).toBe('bottom-start')
     expect(ddOf(el).style.left).toBe('120px')
   })
+})
+
+describe('RTL 交叉轴对齐（书写方向感知）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv> | null = null
+
+  const lastCall = (): (typeof computePositionMock.mock.calls)[number] => {
+    const calls = computePositionMock.mock.calls
+    return calls[calls.length - 1]!
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    computePositionMock.mockClear()
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    vv?.restore()
+    vv = null
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  const bands: Array<[string, () => void]> = [
+    [
+      'offsetLeft=40 可视带 [40, 800]',
+      () => {
+        vv = stubVv()
+      },
+    ],
+    ['offsetLeft=0 布局视口 [0, 800]', () => {}],
+  ]
+
+  for (const [label, setup] of bands) {
+    it(`RTL ${label}：bottom-start 贴带右缘按右缘对齐不翻`, () => {
+      setup()
+      const el = mount({ value: '2026-08-09', placement: 'bottom-start', dir: 'rtl' })
+      trigger(el).getBoundingClientRect = () => rectOf(600, 200, 100, 32)
+      ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+      open(el)
+      const call = lastCall()
+      expect(call[2], 'RTL start 语义为右缘对齐且空间足够 → 不翻').toBe('bottom-start')
+      expect((call[6] as { direction?: string }).direction).toBe('rtl')
+      expect(ddOf(el).style.left, '面板右缘对齐触发器右缘：700 - 200 = 500').toBe('500px')
+    })
+
+    it(`RTL ${label}：bottom-start 左缘溢出 → 翻 bottom-end（左缘对齐）`, () => {
+      setup()
+      const el = mount({ value: '2026-08-09', placement: 'bottom-start', dir: 'rtl' })
+      trigger(el).getBoundingClientRect = () => rectOf(100, 200, 100, 32)
+      ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+      open(el)
+      const call = lastCall()
+      expect(call[2], 'RTL start 左缘溢出 → 翻 end').toBe('bottom-end')
+      expect(ddOf(el).style.left, '翻 end 后左缘对齐触发器左缘').toBe('100px')
+    })
+
+    it(`RTL ${label}：bottom-end 贴带左缘按左缘对齐不翻`, () => {
+      setup()
+      const el = mount({ value: '2026-08-09', placement: 'bottom-end', dir: 'rtl' })
+      trigger(el).getBoundingClientRect = () => rectOf(100, 200, 100, 32)
+      ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+      open(el)
+      const call = lastCall()
+      expect(call[2], 'RTL end 语义为左缘对齐且空间足够 → 不翻').toBe('bottom-end')
+      expect(ddOf(el).style.left, '面板左缘对齐触发器左缘').toBe('100px')
+    })
+  }
 })

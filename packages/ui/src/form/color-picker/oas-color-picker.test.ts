@@ -878,3 +878,62 @@ describe('OASColorPicker visualViewport offset（可视带推移）', () => {
     expect(vv.listenerCount(), '断连必须退订').toBe(0)
   })
 })
+
+describe('OASColorPicker RTL 交叉轴对齐（书写方向感知）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv?.restore()
+    vv = null
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  const bands: Array<[string, () => void]> = [
+    [
+      'offsetLeft=40 可视带 [40, 800]',
+      () => {
+        vv = stubVv()
+      },
+    ],
+    ['offsetLeft=0 布局视口 [0, 800]', () => {}],
+  ]
+
+  for (const [label, setup] of bands) {
+    it(`RTL ${label}：bottom-start 贴带右缘按右缘对齐不翻`, () => {
+      setup()
+      const el = mount({ value: '#ff0000', placement: 'bottom-start', dir: 'rtl' })
+      setRect(trigger(el), { left: 600, top: 200, right: 700, bottom: 232, width: 100, height: 32 })
+      setRect(panelEl(el), { width: 200, height: 150 })
+      open(el)
+      expect(panelEl(el).style.left, 'RTL start 右缘对齐：700 - 200 = 500').toBe('500px')
+    })
+
+    it(`RTL ${label}：bottom-start 左缘溢出 → 翻 bottom-end（左缘对齐）`, () => {
+      setup()
+      const el = mount({ value: '#ff0000', placement: 'bottom-start', dir: 'rtl' })
+      setRect(trigger(el), { left: 100, top: 200, right: 200, bottom: 232, width: 100, height: 32 })
+      setRect(panelEl(el), { width: 200, height: 150 })
+      open(el)
+      expect(panelEl(el).style.left, '翻 end 后左缘对齐触发器左缘').toBe('100px')
+    })
+
+    it(`RTL ${label}：bottom-end 贴带左缘按左缘对齐不翻`, () => {
+      setup()
+      const el = mount({ value: '#ff0000', placement: 'bottom-end', dir: 'rtl' })
+      setRect(trigger(el), { left: 100, top: 200, right: 200, bottom: 232, width: 100, height: 32 })
+      setRect(panelEl(el), { width: 200, height: 150 })
+      open(el)
+      expect(panelEl(el).style.left, 'RTL end 左缘对齐触发器左缘').toBe('100px')
+    })
+  }
+})
