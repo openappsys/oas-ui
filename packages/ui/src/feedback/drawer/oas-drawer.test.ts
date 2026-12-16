@@ -2238,6 +2238,75 @@ describe('默认 portal（portal 缺省 on）', () => {
     expect(document.activeElement, '外部已显式聚焦时不抢焦').toBe(outside)
   })
 
+  it('打开后用户已聚焦抽屉内其他控件（shadow 内按钮或插槽按钮），异步追加 initial-focus 目标不抢焦且清标记', async () => {
+    for (const moveTo of ['shadow', 'slot'] as const) {
+      const el = new OASDrawer()
+      el.setAttribute('initial-focus', '#async-drawer-late')
+      el.innerHTML =
+        '<p>正文</p><div slot="footer"><button id="drawer-other-slot-btn" type="button">插槽按钮</button><button id="drawer-tail-btn" type="button">末位</button></div>'
+      document.body.appendChild(el)
+      el.setAttribute('visible', '')
+      const host = hostOf(el)!
+      const closeBtn = host.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+      expect(host.shadowRoot!.activeElement, '打开回退聚焦关闭钮').toBe(closeBtn)
+      const okBtn = host.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
+      const slotBtn = host.querySelector<HTMLElement>('#drawer-other-slot-btn')!
+      const chosen = moveTo === 'shadow' ? okBtn : slotBtn
+      chosen.focus()
+      if (moveTo === 'shadow') expect(document.activeElement, 'shadow 内移焦后 activeElement 仍为宿主').toBe(host)
+      else expect(document.activeElement).toBe(slotBtn)
+
+      const input = document.createElement('input')
+      input.id = 'async-drawer-late'
+      el.appendChild(input)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(document.activeElement, `${moveTo} 移焦后异步目标不得抢焦`).not.toBe(input)
+      if (moveTo === 'shadow') expect(host.shadowRoot!.activeElement).toBe(okBtn)
+      else expect(document.activeElement).toBe(slotBtn)
+      const state = el as unknown as { pendingInitialFocus: boolean; initialFocusFallbackEl: HTMLElement | null }
+      expect(state.pendingInitialFocus, '已移焦后待补焦标记清除').toBe(false)
+      expect(state.initialFocusFallbackEl, '回退元素引用同步清空').toBeNull()
+      el.remove()
+    }
+  })
+
+  it('原位 portal="off" 下异步填入 initial-focus 目标正确补焦且清标记；用户已移焦则不抢焦', async () => {
+    const el = new OASDrawer()
+    el.setAttribute('portal', 'off')
+    el.setAttribute('initial-focus', '#inline-drawer-late')
+    el.innerHTML = '<p>正文</p>'
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    expect(el.shadowRoot!.activeElement, '未命中时回退聚焦关闭钮').toBe(el.shadowRoot!.querySelector('[part="close"]'))
+    const input = document.createElement('input')
+    input.id = 'inline-drawer-late'
+    el.appendChild(input)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(document.activeElement, '原位态迟到目标同样补焦').toBe(input)
+    const state = el as unknown as { pendingInitialFocus: boolean; initialFocusFallbackEl: HTMLElement | null }
+    expect(state.pendingInitialFocus, '原位补焦后标记清空').toBe(false)
+    expect(state.initialFocusFallbackEl).toBeNull()
+    el.remove()
+
+    const el2 = new OASDrawer()
+    el2.setAttribute('portal', 'off')
+    el2.setAttribute('initial-focus', '#inline-drawer-late-2')
+    document.body.appendChild(el2)
+    el2.setAttribute('visible', '')
+    const okBtn = el2.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!
+    okBtn.focus()
+    const input2 = document.createElement('input')
+    input2.id = 'inline-drawer-late-2'
+    el2.appendChild(input2)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(document.activeElement, '原位已移焦到确定按钮时不抢焦').not.toBe(input2)
+    expect(el2.shadowRoot!.activeElement).toBe(okBtn)
+    expect((el2 as unknown as { pendingInitialFocus: boolean }).pendingInitialFocus).toBe(false)
+  })
+
   it('背景 inert 豁免：默认 portal 宿主豁免、背景屏蔽；嵌套抽屉仅栈顶宿主豁免，全关还原', () => {
     const bg = document.createElement('div')
     document.body.appendChild(bg)

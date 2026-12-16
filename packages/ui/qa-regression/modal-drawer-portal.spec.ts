@@ -1453,3 +1453,108 @@ test('默认 portal 全屏适配：modal 自身为 fullscreenElement 时宿主�
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => document.querySelectorAll('.oas-portal-modal').length === 0)
 })
+
+test('默认 portal：modal.prompt 打开自动聚焦输入框可立即键入；用户先聚焦其他按钮后异步插入 initial-focus 目标不抢焦', async ({
+  page,
+}) => {
+  const consoleMsgs: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
+    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
+  })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.waitForFunction(
+    () => typeof (window as unknown as { modal?: { prompt?: unknown } }).modal?.prompt === 'function',
+  )
+
+  // ① 默认 portal 下 modal.prompt：打开自动聚焦桥接后的输入框，真实键盘立即键入
+  await page.evaluate(() => {
+    const api = (window as unknown as { modal: { prompt: (o: unknown) => Promise<unknown> & { close: () => void } } })
+      .modal
+    const h = api.prompt({ title: '自动聚焦验证', placeholder: '请输入项目名称' })
+    ;(window as unknown as { __promptHandle?: { close: () => void } }).__promptHandle = h
+  })
+  await page.waitForFunction(() => {
+    const comp = document.querySelector('oas-modal[visible]')
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (el) => (el as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )
+    const input = host?.querySelector('input')
+    return input != null && document.activeElement === input
+  })
+  await page.keyboard.type('OAS-Portal-42')
+  expect(
+    await page.evaluate(() => {
+      const comp = document.querySelector('oas-modal[visible]')
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (el) => (el as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      return host?.querySelector('input')?.value ?? ''
+    }),
+    '打开后无需手动点击即可立即键入',
+  ).toBe('OAS-Portal-42')
+  await page.evaluate(() => (window as unknown as { __promptHandle?: { close: () => void } }).__promptHandle?.close())
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-modal').length === 0)
+
+  // ② 用户真实 Tab 聚焦到 portal 宿主 shadow 内「确定」按钮（document.activeElement 重定向回宿主），
+  //    异步任务再插入 initial-focus 目标：不得因 activeElement === 宿主而抢焦，且清除待补焦标记
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-modal')
+    comp.id = 'late-focus-guard'
+    comp.setAttribute('initial-focus', '#late-async-input')
+    comp.innerHTML = '<p>正文</p>'
+    document.body.appendChild(comp)
+    comp.setAttribute('visible', '')
+  })
+  await page.waitForFunction(() => {
+    const comp = document.getElementById('late-focus-guard')
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (el) => (el as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )
+    const panel = host?.shadowRoot?.querySelector<HTMLElement>('[part="dialog"]')
+    return (
+      panel != null &&
+      getComputedStyle(panel).transform === 'none' &&
+      host?.shadowRoot?.activeElement?.getAttribute('part') === 'cancel'
+    )
+  })
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(() => {
+    const comp = document.getElementById('late-focus-guard')
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (el) => (el as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )
+    return document.activeElement === host && host?.shadowRoot?.activeElement?.getAttribute('part') === 'ok'
+  })
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(() => {
+          const input = document.createElement('input')
+          input.id = 'late-async-input'
+          document.getElementById('late-focus-guard')!.appendChild(input)
+          setTimeout(resolve, 80)
+        }, 40)
+      }),
+  )
+  const guard = await page.evaluate(() => {
+    const comp = document.getElementById('late-focus-guard') as HTMLElement & { pendingInitialFocus?: boolean }
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (el) => (el as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )
+    return {
+      deepPart: host?.shadowRoot?.activeElement?.getAttribute('part') ?? null,
+      activeIsLateInput: document.activeElement?.id === 'late-async-input',
+      pending: comp.pendingInitialFocus ?? null,
+    }
+  })
+  expect(guard.activeIsLateInput, '用户已 Tab 到 shadow 内确定按钮时异步目标不抢焦').toBe(false)
+  expect(guard.deepPart, '焦点留在用户选择的确定按钮').toBe('ok')
+  expect(guard.pending, '不抢焦后待补焦标记已清除').toBe(false)
+  await page.evaluate(() => document.getElementById('late-focus-guard')!.remove())
+  expect(consoleMsgs, 'console 零告警').toEqual([])
+})

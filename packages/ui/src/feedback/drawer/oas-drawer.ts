@@ -527,6 +527,8 @@ export class OASDrawer extends OASElement {
   private lightChildObserver: MutationObserver | null = null
   /** 打开边沿 initial-focus 未命中（先打开后填内容）：桥接补入后按原选择器补焦一次 */
   private pendingInitialFocus = false
+  /** 打开边沿回退聚焦实际命中的深活动控件（判定后续补焦是否抢焦的锚点；已移焦/关闭即清空） */
+  private initialFocusFallbackEl: HTMLElement | null = null
 
   // 状态
   private isOpen = false
@@ -703,6 +705,7 @@ export class OASDrawer extends OASElement {
     // 并递增动画代次使旧回调彻底失效——重连后 closing=false，命令式 dispose 不再永久等待
     this.wasOpen = false
     this.pendingInitialFocus = false
+    this.initialFocusFallbackEl = null
     this.animSeq++
     super.disconnectedCallback()
   }
@@ -1124,6 +1127,7 @@ export class OASDrawer extends OASElement {
   private onCloseStart(): void {
     this.isOpen = false
     this.pendingInitialFocus = false
+    this.initialFocusFallbackEl = null
     const source = this.pendingCloseSource
     this.pendingCloseSource = 'external'
     this.emit('close', { source })
@@ -1286,6 +1290,9 @@ export class OASDrawer extends OASElement {
     if (!target && this.closeBtn && !this.closeBtn.hidden) target = this.closeBtn
     if (!target) target = this.getFocusables()[0] ?? null
     target?.focus()
+    // 记录实际获得焦点的回退控件（深活动元素）：后续异步补入 initial-focus 目标时，
+    // 仅当焦点仍在该回退控件（或 body/组件壳/宿主）才补焦；用户已 Tab 到其他控件则不抢焦
+    this.initialFocusFallbackEl = this.pendingInitialFocus ? this.resolveDeepActiveElement() : null
   }
 
   // ===== 焦点陷阱（P3，复用 modal 同构） =====
@@ -1607,25 +1614,14 @@ export class OASDrawer extends OASElement {
    * 组件 light DOM 直接子节点观察器（幂等，重连后 update 重建）：
    * portal 态下组件子节点已桥接进 portal 宿主（组件自身 shadow 无默认 slot），宿主框架
    * 条件渲染（v-if 等）或宿主后续向组件壳 appendChild 时，经 update → ensurePortal 复用
-   * 分支 bridgeSlots 补桥接进宿主（原位态由原生 slot 投影 + slotchange 驱动，回调直接放行）。
-   * 若打开边沿 initial-focus 未命中，桥接后命中且焦点仍在本层回退焦点上时补焦一次
-   * （微任务先于用户输入，不抢同步代码对外部元素的显式聚焦）。
+   * 分支 bridgeSlots 补桥接进宿主；原位态（无 session）由原生 slot 投影，同样尝试一次
+   * 迟到 initial-focus 补焦，保持两种承载形态行为一致。
    */
   private ensureLightChildObserver(): void {
     if (this.lightChildObserver || typeof MutationObserver !== 'function') return
     const observer = new MutationObserver(() => {
-      const session = this.portalSession
-      if (!session) return
-      this.update()
-      if (!this.shouldRestoreInitialFocus()) return
-      const sel = this.getAttr('initial-focus')
-      const match = sel
-        ? (session.host.querySelector<HTMLElement>(sel) ?? this.panel?.querySelector<HTMLElement>(sel) ?? null)
-        : null
-      if (!match) return
-      this.pendingInitialFocus = false
-      const ae = document.activeElement
-      if (ae === session.host || ae === this || ae === document.body) match.focus()
+      if (this.portalSession) this.update()
+      this.tryRestoreInitialFocus()
     })
     observer.observe(this, { childList: true })
     this.lightChildObserver = observer
@@ -1635,10 +1631,55 @@ export class OASDrawer extends OASElement {
     })
   }
 
-  /** 是否需在桥接后补焦 initial-focus：打开边沿未命中且当前仍处打开态 */
+  /** 解析当前深活动元素（沿 open shadowRoot.activeElement 下钻；shadow 焦点重定向为宿主时还原真实控件） */
+  private resolveDeepActiveElement(): HTMLElement | null {
+    let cur = document.activeElement as HTMLElement | null
+    while (cur?.shadowRoot?.activeElement) cur = cur.shadowRoot.activeElement as HTMLElement
+    return cur
+  }
+
+  /**
+   * 是否需补焦迟到的 initial-focus 目标：
+   * - 打开边沿未命中、仍处打开连接态才候选；关闭/断连/属性移除即清空待补焦状态。
+   * - 仅当深活动元素仍是打开时记录的回退控件（或 body / 组件壳 / portal 宿主本身）才补焦；
+   *   用户已 Tab / 点击到面板内其他具体控件时清除标记、不抢焦。
+   */
   private shouldRestoreInitialFocus(): boolean {
-    const need = this.pendingInitialFocus && this.hasAttr('visible')
-    return need
+    const inactive =
+      !this.pendingInitialFocus || !this.hasAttr('visible') || !this.isConnected || !this.getAttr('initial-focus')
+    if (inactive) {
+      this.pendingInitialFocus = false
+      this.initialFocusFallbackEl = null
+      return false
+    }
+    const active = this.resolveDeepActiveElement()
+    const onFallback =
+      active == null ||
+      active === document.body ||
+      active === document.documentElement ||
+      active === this ||
+      active === this.portalSession?.host ||
+      (this.initialFocusFallbackEl != null && active === this.initialFocusFallbackEl)
+    if (!onFallback) {
+      this.pendingInitialFocus = false
+      this.initialFocusFallbackEl = null
+    }
+    return onFallback
+  }
+
+  /** 尝试补焦迟到的 initial-focus 目标（与 focusInitial 同查找序）：命中则聚焦并清空待补焦状态 */
+  private tryRestoreInitialFocus(): void {
+    if (!this.shouldRestoreInitialFocus()) return
+    const sel = this.getAttr('initial-focus')
+    const match =
+      this.panel?.querySelector<HTMLElement>(sel) ??
+      this.querySelector<HTMLElement>(sel) ??
+      this.portalSession?.host.querySelector<HTMLElement>(sel) ??
+      null
+    if (!match) return
+    this.pendingInitialFocus = false
+    this.initialFocusFallbackEl = null
+    match.focus()
   }
 
   /**
@@ -1887,5 +1928,7 @@ export class OASDrawer extends OASElement {
 
     // visualViewport 可视带适配（浮层宿主表面适配 ③）：软键盘/捏合缩放时把遮罩与面板夹取进可视带
     this.syncViewportFit(visible)
+    // 原位态（portal="off" / 内嵌 shadow）下 update 末尾同步尝试一次迟到 initial-focus 补焦
+    if (!this.portalSession) this.tryRestoreInitialFocus()
   }
 }
