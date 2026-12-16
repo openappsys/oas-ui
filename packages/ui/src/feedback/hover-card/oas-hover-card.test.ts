@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASHoverCard } from './index.js'
+import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
 function mount(attrs: Record<string, string> = {}): OASHoverCard {
   const el = new OASHoverCard()
@@ -459,6 +460,66 @@ describe('OASHoverCard', () => {
     el.removeAttribute('open')
     await Promise.resolve()
     expect(el.contains(rich)).toBe(true)
+  })
+
+  it('append-to：宿主局部变量与 RTL 转发到 portal 宿主；打开态入账、关闭拆会话无孤儿', async () => {
+    const target = document.createElement('div')
+    target.id = 'hc-forward'
+    document.body.appendChild(target)
+    const el = mount({ 'append-to': '#hc-forward' })
+    el.style.setProperty('--oas-shadow-md', '0 1px 2px black')
+    el.setAttribute('dir', 'rtl')
+    el.style.direction = 'rtl' // happy-dom computed 不解析 dir 属性，inline 保证可解析
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    const host = target.querySelector<HTMLElement>('[data-oas-hover-card-portal]')!
+    expect(host.style.getPropertyValue('--oas-shadow-md')).toBe('0 1px 2px black')
+    expect(host.style.direction).toBe('rtl')
+    // 打开态入账：portal 宿主进入显式层级账本（happy-dom 不解析 calc，桩定档位）
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (n: Element) =>
+      n === host ? { getPropertyValue: () => '', zIndex: '1080' } : real(n),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1080)
+    // 关闭：拆会话、卡片移回、宿主移除、账本无孤儿
+    el.removeAttribute('open')
+    await Promise.resolve()
+    expect(target.querySelector('[data-oas-hover-card-portal]')).toBeNull()
+    expect(el.shadowRoot!.contains(card(el))).toBe(true)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    vi.unstubAllGlobals()
+  })
+
+  it('断连兜底：append-to 打开 → 断开 → 重连 → 再断开，portal 宿主清零且账本回落', async () => {
+    const target = document.createElement('div')
+    target.id = 'hc-disconnect'
+    document.body.appendChild(target)
+    const el = mount({ 'append-to': '#hc-disconnect' })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(target.querySelectorAll('[data-oas-hover-card-portal]').length, '前置：宿主已挂载').toBe(1)
+    // 桩须在 stubGlobal 之前绑定真实实现（stubGlobal 后 window.getComputedStyle 即桩自身，会无限递归）
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (n: Element) =>
+      n === target.querySelector('[data-oas-hover-card-portal]')
+        ? { getPropertyValue: () => '', zIndex: '1080' }
+        : real(n),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1080)
+
+    el.remove()
+    await Promise.resolve()
+    expect(target.querySelectorAll('[data-oas-hover-card-portal]').length, '断连即拆、无孤儿宿主').toBe(0)
+
+    // 重连：组件仍 open + append-to，portal 合理重建（重新挂载）；再次断开必须清零
+    document.body.appendChild(el)
+    await Promise.resolve()
+
+    el.remove()
+    await Promise.resolve()
+    expect(target.querySelectorAll('[data-oas-hover-card-portal]').length, '再断开仍清零').toBe(0)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    vi.unstubAllGlobals()
   })
 
   it('定位测量用布局尺寸（offsetWidth/offsetHeight）：进场动画 scale 不污染 bottom-end 右缘对齐', async () => {

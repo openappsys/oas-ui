@@ -1,6 +1,8 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { getViewport } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
 
@@ -351,8 +353,12 @@ export class OASHoverCard extends OASElement {
   private openFromHost = false
   /** 最近一次 open 状态变化时刻（延迟组判断「连续悬停」用） */
   private recentOpenAt = 0
-  /** append-to：portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
-  private portalHost: HTMLElement | null = null
+  /** append-to：共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + slot 桥接随会话托管） */
+  private portalSession: OverlayPortalSession | null = null
+  /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → position → syncPortal */
+  private portalSyncing = false
+  /** 显式层级账本注销句柄（挂载入账、销毁注销；卡片关闭即拆会话） */
+  private releaseOverlayLayer: (() => void) | null = null
   /** collision-boundary property 通道持有的元素（优先于属性选择器） */
   private collisionBoundaryEl: Element | null = null
   /** 滚动/缩放重定位监听（默认挂载；sticky=off 或未打开时移除） */
@@ -466,6 +472,12 @@ export class OASHoverCard extends OASElement {
     } finally {
       this.internalOpenWrite = false
     }
+  }
+
+  /** 断连兜底销毁 portal（幂等）：拆会话还原卡片、注销层级账本，无孤儿宿主 */
+  override disconnectedCallback(): void {
+    this.destroyPortal()
+    super.disconnectedCallback()
   }
 
   /** 触屏检测（pointer: coarse），与 select 的 isMobileSheet/tooltip 同一模式 */
@@ -930,7 +942,12 @@ export class OASHoverCard extends OASElement {
     this.positionArrow(anchorRect, placement)
   }
 
-  /** portal 挂载：打开且设置 append-to 时把卡片移入目标容器的 portal host（幂等复用） */
+  /**
+   * portal 挂载：打开且设置 append-to 时把卡片移入目标容器的共享 portal 会话宿主（幂等复用）。
+   * 迁到共享设施后获得：STYLE 引用变量的按宿主 computed 转发、主题变化自动重转发、
+   * 继承排版上下文（direction/font/color/line-height）转发与显式层级账本入账。
+   * 关闭/未配置时拆会话（卡片移回原 shadow、slot 节点还原、宿主移除）。
+   */
   private syncPortal(): void {
     const sel = this.getAttr('append-to', '').trim()
     if (!sel || !this.card || !this.hasAttr('open')) {
@@ -942,42 +959,41 @@ export class OASHoverCard extends OASElement {
       this.destroyPortal()
       return
     }
-    if (this.portalHost && this.portalHost.parentElement === target) {
-      this.bridgeSlotContent(this.portalHost)
+    if (this.portalSyncing) return // 挂载中重入（slotchange → update → syncPortal）：等挂载完成
+    if (this.portalSession && this.portalSession.host.parentElement === target) {
+      // 已挂会话：重跑变量转发（宿主局部变量 / 继承上下文随 update 刷新）+ 增量桥接
+      this.portalSession.forwardVars()
+      this.portalSession.bridgeSlots()
       return
     }
     this.destroyPortal()
-    const host = document.createElement('div')
-    host.setAttribute('data-oas-hover-card-portal', '')
-    host.style.cssText =
-      'position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080));'
-    target.appendChild(host)
-    const root = host.attachShadow({ mode: 'open' })
-    root.innerHTML = `<style>${STYLE}</style>`
-    root.appendChild(this.card)
-    this.portalHost = host
-    this.bridgeSlotContent(host)
-  }
-
-  /** slot 桥接：宿主 light DOM 的 [slot=content] / [slot=title] 节点移入 portal host light DOM（跨 host 分配不断供） */
-  private bridgeSlotContent(host: HTMLElement): void {
-    for (const n of this.querySelectorAll<HTMLElement>('[slot="content"], [slot="title"]')) {
-      host.appendChild(n)
+    this.portalSyncing = true
+    try {
+      const session = mountOverlayPortal({
+        component: 'hover-card',
+        style: STYLE,
+        panel: this.card,
+        owner: this,
+        target: target as HTMLElement,
+        zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',
+        slotSelector: '[slot="content"], [slot="title"]',
+        inheritContext: true,
+      })
+      if (!session) return
+      this.portalSession = session
+      // 卡片 CSS 本就 pointer-events:auto（可悬停），与通用约定的 inline auto 语义一致
+      this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
+    } finally {
+      this.portalSyncing = false
     }
   }
 
-  /** portal 拆除：卡片移回原 shadow，slot 节点移回宿主，host 移除无孤儿 */
+  /** portal 拆除：卡片移回原 shadow，slot 节点移回宿主，宿主移除无孤儿（层级账本同步注销） */
   private destroyPortal(): void {
-    const host = this.portalHost
-    if (!host) return
-    this.portalHost = null
-    if (this.card && host.shadowRoot?.contains(this.card)) {
-      this.shadow.appendChild(this.card)
-    }
-    for (const n of host.querySelectorAll<HTMLElement>('[slot="content"], [slot="title"]')) {
-      this.appendChild(n)
-    }
-    host.remove()
+    this.releaseOverlayLayer?.()
+    this.releaseOverlayLayer = null
+    this.portalSession?.destroy()
+    this.portalSession = null
   }
 
   /**

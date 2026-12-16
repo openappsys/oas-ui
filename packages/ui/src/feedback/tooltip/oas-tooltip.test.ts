@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OAStooltip } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
 function mount(attrs: Record<string, string> = {}): OAStooltip {
   const el = new OAStooltip()
@@ -1129,6 +1130,72 @@ describe('OAStooltip', () => {
     el.removeAttribute('append-to')
     await Promise.resolve()
     expect(el.contains(rich)).toBe(true)
+  })
+
+  // ================= append-to 共享 portal 设施（变量转发 + 层级入账） =================
+
+  /** computed z-index 桩：map 命中返回固定值，其余回落真实实现（happy-dom 不解析 calc/var） */
+  function stubZ(map: Map<Element, string>): void {
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (el: Element) => {
+      const z = map.get(el)
+      if (z !== undefined) return { getPropertyValue: () => '', zIndex: z }
+      return real(el)
+    })
+  }
+
+  it('append-to="body"：STYLE 引用的宿主局部变量与继承排版上下文转发到 portal 宿主', async () => {
+    const el = mount({ 'append-to': 'body', content: 'x' })
+    el.style.setProperty('--oas-font-size-sm', '18px')
+    el.style.setProperty('--oas-radius-sm', '2px')
+    el.setAttribute('dir', 'rtl')
+    el.style.direction = 'rtl' // happy-dom computed 不解析 dir 属性，inline 保证可解析
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    const host = document.body.querySelector<HTMLElement>('[data-oas-tooltip-portal]')!
+    expect(host.style.getPropertyValue('--oas-font-size-sm')).toBe('18px')
+    expect(host.style.getPropertyValue('--oas-radius-sm')).toBe('2px')
+    expect(host.style.direction).toBe('rtl')
+  })
+
+  it('append-to 打开态入账：portal 宿主进入显式层级账本；关闭即拆会话（与 popover/hover-card 一致）', async () => {
+    const el = mount({ 'append-to': 'body', content: 'x' })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    const host = document.body.querySelector<HTMLElement>('[data-oas-tooltip-portal]')!
+    stubZ(new Map<Element, string>([[host, '1080']]))
+    expect(getRegisteredOverlayMaxZ()).toBe(1080)
+
+    // 关闭：即拆会话——宿主销毁、tip 回 shadow、账本注销（关闭驻留宿主会在交替开关时
+    // 推高 portal 挂载期的层级协调档位）
+    el.removeAttribute('open')
+    await Promise.resolve()
+    expect(document.body.querySelector('[data-oas-tooltip-portal]')).toBeNull()
+    const restoredTip = el.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')
+    expect(restoredTip, 'tip 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
+    expect(restoredTip!.getAttribute('aria-hidden')).toBe('true')
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+  })
+
+  it('断连兜底：append-to 打开 → 断开 → 重连 → 再断开，portal 宿主清零且账本回落', async () => {
+    const el = mount({ 'append-to': 'body', content: 'x' })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(document.body.querySelectorAll('[data-oas-tooltip-portal]').length, '前置：宿主已挂载').toBe(1)
+    stubZ(new Map<Element, string>([[document.body.querySelector('[data-oas-tooltip-portal]')!, '1080']]))
+
+    el.remove()
+    await Promise.resolve()
+    expect(document.body.querySelectorAll('[data-oas-tooltip-portal]').length, '断连即拆、无孤儿宿主').toBe(0)
+
+    // 重连：组件仍 open + append-to，portal 合理重建（重新挂载）；再次断开必须清零
+    document.body.appendChild(el)
+    await Promise.resolve()
+
+    el.remove()
+    await Promise.resolve()
+    expect(document.body.querySelectorAll('[data-oas-tooltip-portal]').length, '再断开仍清零').toBe(0)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
   })
 
   // ================= 双轴偏移 offset / skidding =================

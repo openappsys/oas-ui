@@ -3,6 +3,7 @@ import { closePath } from '@oas-ui/icons/icons/close'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { pushEscapeLayer, promoteEscapeLayer, type OverlayEscapeLayer } from '../../shared/overlay-stack.js'
+import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import {
@@ -355,6 +356,8 @@ export class OASFloatingPanel extends OASElement {
   private previousFocus: HTMLElement | null = null
   private releaseEscapeLayer: (() => void) | null = null
   private escapeLayer: OverlayEscapeLayer | null = null
+  /** 显式层级账本（shared/overlay-z）注销句柄：打开入账 frame，关闭/断连注销 */
+  private releaseOverlayLayer: (() => void) | null = null
   private stackUnregister: (() => void) | null = null
 
   /** 内部动作的待派发状态（外部写属性不设置 → 静默吸收） */
@@ -386,6 +389,8 @@ export class OASFloatingPanel extends OASElement {
     isOpen: () => this.hasAttr('open'),
     applyFront: (front: boolean) => {
       if (this.frameEl) this.frameEl.style.zIndex = front ? FRONT_Z : BASE_Z
+      // 档位翻转（BASE ↔ FRONT）后账本同步刷新（重注册即刷新，z 值由查询时 computed 实时读取）
+      this.syncOverlayLayer()
     },
   }
 
@@ -408,6 +413,8 @@ export class OASFloatingPanel extends OASElement {
     this.releaseEscapeLayer?.()
     this.releaseEscapeLayer = null
     this.escapeLayer = null
+    this.releaseOverlayLayer?.()
+    this.releaseOverlayLayer = null
     this.stackUnregister?.()
     this.stackUnregister = null
     // 打开态与位置保存在宿主属性：断开不清状态，重连由 onReconnect 重挂交互
@@ -663,9 +670,30 @@ export class OASFloatingPanel extends OASElement {
   /**
    * 首帧补写叠放层级：`connectedCallback` 先登记再渲染，登记时 `frameEl` 尚不存在，
    * `applyFront(true)` 无处落笔——render/update 之后必须按叠放态补一次（首帧打开的单面板要 +1）。
+   * 随后显式同步层级账本：applyFront 只在族内最前翻转时被栈调用（关闭非最前面板等路径不经过它），
+   * 账本须随开合每次收敛。
    */
   private syncFrontLayer(): void {
     this.stackMember.applyFront(this.stack.isFront(this.stackMember))
+    this.syncOverlayLayer()
+  }
+
+  /**
+   * 显式层级账本（shared/overlay-z）：打开时入账 frame、关闭/断连时注销。面板内嵌下拉
+   * （select 等 portal 浮层）打开时，portal 层级协调（getRegisteredOverlayMaxZ）据此感知
+   * 面板档位并把下拉宿主抬到面板之上——不入账则下拉被面板整个盖住（不可见不可点）。
+   */
+  private syncOverlayLayer(): void {
+    if (isSsrRuntime()) return
+    const frame = this.frameEl
+    if (this.hasAttr('open') && frame && this.isConnected) {
+      // 重注册即刷新：置前/落回后仍指向同一 frame，z 值由查询时 computed 实时读取
+      this.releaseOverlayLayer?.()
+      this.releaseOverlayLayer = registerOverlayLayer(frame, this)
+    } else {
+      this.releaseOverlayLayer?.()
+      this.releaseOverlayLayer = null
+    }
   }
 
   private limits(): SizeLimits {

@@ -1,5 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { stableHash36 } from '../../shared/stable-id.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import '../../data/virtual-list/index.js'
 import type { OASVirtualList } from '../../data/virtual-list/index.js'
 
@@ -679,8 +681,12 @@ export class OASCommand extends OASElement {
   private levelSeq = 0
   /** 子级空结果的「返回上级」行 */
   private emptyBackEl: HTMLButtonElement | null = null
-  /** append-to：portal host 容器（目标容器内 div + 独立 shadow + STYLE 注入 + 插槽桥接） */
-  private portalHost: HTMLElement | null = null
+  /** append-to：共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + 插槽桥接随会话托管） */
+  private portalSession: OverlayPortalSession | null = null
+  /** portal 挂载中重入守卫（防挂载中途的重入同步拆/挂产生孤儿宿主） */
+  private portalSyncing = false
+  /** 显式层级账本注销句柄（挂载入账、销毁注销） */
+  private releaseOverlayLayer: (() => void) | null = null
   /** listbox 容器 id（由 value 身份派生、实例内不变；同 value 实例共享 id，shadow 内解析无串扰；aria-controls 指向） */
   private listboxId = ''
   private vlistId = ''
@@ -855,6 +861,8 @@ export class OASCommand extends OASElement {
     }
     this.onDocumentKey = onDocumentKey
     this.updateDocumentKey()
+    // append-to portal 会话随断连回收（面板回 shadow、宿主移除、层级账本注销——不留孤儿宿主）
+    this.onCleanup(() => this.destroyPortal())
   }
 
   /**
@@ -877,6 +885,12 @@ export class OASCommand extends OASElement {
     this.shadow.innerHTML = this.template()
     this.bind()
     this.update()
+  }
+
+  /** 断连兜底销毁 portal（幂等）：拆会话还原 overlay、注销层级账本，无孤儿宿主 */
+  override disconnectedCallback(): void {
+    this.destroyPortal()
+    super.disconnectedCallback()
   }
 
   /** 真水合：校验 SSR 快照结构（overlay/list 存在）后直接接管，跳过 shadow 重建 */
@@ -1657,11 +1671,12 @@ export class OASCommand extends OASElement {
   // ==================== append-to（家族一致：portal host 独立 shadow + STYLE 注入 + 插槽桥接） ====================
 
   /**
-   * portal 挂载（与 hover-card 同架构）：打开且设置 append-to 时把整个 overlay
-   * 移入目标容器的 portal host（div + 独立 open shadow + STYLE 注入，样式作用域保真），
-   * 并把 light DOM 的插槽节点（empty/footer/view-*）桥接到 host light DOM——
-   * 面板内 slot 元素移入 portal shadow 后，分配源变成 host light DOM，不桥接则跨 host 断供。
-   * 幂等：host 已挂在同一目标容器时只重跑桥接（宿主动态插入插槽节点后的增量同步）。
+   * portal 挂载：打开且设置 append-to 时把整个 overlay 移入目标容器的共享 portal 会话宿主
+   * （div + 独立 open shadow + STYLE 注入，样式作用域保真）。迁到共享设施后获得：STYLE
+   * 引用变量的按宿主 computed 转发、主题变化自动重转发、继承排版上下文转发与显式层级
+   * 账本入账；light DOM 的插槽节点（empty/footer/view-*）由会话桥接——面板内 slot 元素
+   * 移入 portal shadow 后，分配源变成宿主 light DOM，不桥接则跨 host 断供。
+   * 幂等：host 已挂在同一目标容器时重跑变量转发与增量桥接（宿主动态插入插槽节点后的同步）。
    */
   private syncPortal(): void {
     const sel = this.getAttr('append-to', '').trim()
@@ -1674,21 +1689,37 @@ export class OASCommand extends OASElement {
       this.destroyPortal()
       return
     }
-    if (this.portalHost && this.portalHost.parentElement === target) {
-      this.bridgeSlotContent(this.portalHost)
+    if (this.portalSyncing) return // 挂载中重入：等挂载完成
+    if (this.portalSession && this.portalSession.host.parentElement === target) {
+      // 已挂会话：重跑变量转发（宿主局部变量 / 继承上下文随 update 刷新）+ 增量桥接
+      this.portalSession.forwardVars()
+      this.portalSession.bridgeSlots()
       return
     }
     this.destroyPortal()
-    const host = document.createElement('div')
-    host.setAttribute('data-oas-command-portal', '')
-    host.style.cssText =
-      'position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050));'
-    target.appendChild(host)
-    const root = host.attachShadow({ mode: 'open' })
-    root.innerHTML = `<style>${STYLE}</style>`
-    root.appendChild(this.overlayEl)
-    this.portalHost = host
-    this.bridgeSlotContent(host)
+    this.portalSyncing = true
+    try {
+      const session = mountOverlayPortal({
+        component: 'command',
+        style: STYLE,
+        panel: this.overlayEl,
+        owner: this,
+        target,
+        zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+        slotSelector: '[slot="empty"], [slot="footer"], [slot^="view-"]',
+        inheritContext: true,
+      })
+      if (!session) return
+      this.portalSession = session
+      // overlay CSS 本就 pointer-events:auto（遮罩与面板可交互），与通用约定的 inline auto 一致
+      this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
+      // 跨 shadow 搬移会重置焦点链（打开路径 focus 先于搬移发生，Chromium 实测焦点落回
+      // body）——搬移完成补聚焦，保住「打开即聚焦输入框」契约（append-to 与原位行为一致；
+      // 已聚焦时幂等 no-op）
+      if (this.hasAttr('open')) this.searchEl?.focus()
+    } finally {
+      this.portalSyncing = false
+    }
   }
 
   /** 解析 append-to 目标容器（非法选择器回落 null，静默留在原 shadow） */
@@ -1700,25 +1731,12 @@ export class OASCommand extends OASElement {
     }
   }
 
-  /** 插槽桥接：宿主 light DOM 的 empty / footer / view-* 节点移入 portal host light DOM */
-  private bridgeSlotContent(host: HTMLElement): void {
-    for (const n of this.querySelectorAll<HTMLElement>('[slot="empty"], [slot="footer"], [slot^="view-"]')) {
-      host.appendChild(n)
-    }
-  }
-
-  /** portal 拆除：overlay 移回原 shadow，插槽节点移回宿主，host 移除无孤儿 */
+  /** portal 拆除：overlay 移回原 shadow，插槽节点移回宿主，宿主移除无孤儿（层级账本同步注销） */
   private destroyPortal(): void {
-    const host = this.portalHost
-    if (!host) return
-    this.portalHost = null
-    if (this.overlayEl && host.shadowRoot?.contains(this.overlayEl)) {
-      this.shadow.appendChild(this.overlayEl)
-    }
-    for (const n of host.querySelectorAll<HTMLElement>('[slot]')) {
-      this.appendChild(n)
-    }
-    host.remove()
+    this.releaseOverlayLayer?.()
+    this.releaseOverlayLayer = null
+    this.portalSession?.destroy()
+    this.portalSession = null
   }
 
   private renderList(): void {
@@ -2204,10 +2222,10 @@ export class OASCommand extends OASElement {
     const list = focusable.filter((el): el is HTMLElement => el !== null)
     if (list.length === 0) return
     e.preventDefault()
-    // 用当前焦点所在的 shadow root 定位：append-to portal 期间面板在 portal host 的
+    // 用当前焦点所在的 shadow root 定位：append-to portal 期间面板在 portal 会话宿主的
     // shadow 内，取 portal shadow 的 activeElement；非 portal 走自身 shadow
     // （happy-dom 下 document.activeElement 只会回到宿主，真实浏览器里两者一致）。
-    const activeRoot = this.portalHost?.shadowRoot ?? this.shadow
+    const activeRoot = this.portalSession?.host.shadowRoot ?? this.shadow
     const current = list.indexOf(activeRoot.activeElement as HTMLElement)
     const next = e.shiftKey ? (current - 1 + list.length) % list.length : (current + 1) % list.length
     list[next]?.focus()

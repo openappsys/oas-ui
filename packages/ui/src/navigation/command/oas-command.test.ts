@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n'
 import { OASCommand, type CommandItem } from './index.js'
+import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
 const ITEMS = JSON.stringify([
   { label: '新建文件', value: 'new-file', keywords: ['create', 'file'] },
@@ -1028,6 +1029,79 @@ describe('OASCommand', () => {
     const el = mount({ open: '', 'append-to': '#cmd-missing' })
     expect(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
     expect(document.querySelector('[data-oas-command-portal]')).toBeNull()
+  })
+
+  it('append-to：宿主局部变量与 RTL 转发到 portal 宿主；打开态入账、关闭拆会话无孤儿', () => {
+    const target = document.createElement('div')
+    target.id = 'cmd-forward'
+    document.body.appendChild(target)
+    const el = mount({ 'append-to': '#cmd-forward' })
+    el.style.setProperty('--oas-radius-lg', '2px')
+    el.setAttribute('dir', 'rtl')
+    el.style.direction = 'rtl' // happy-dom computed 不解析 dir 属性，inline 保证可解析
+    el.setAttribute('open', '')
+    const host = target.querySelector<HTMLElement>('[data-oas-command-portal]')!
+    expect(host.style.getPropertyValue('--oas-radius-lg')).toBe('2px')
+    expect(host.style.direction).toBe('rtl')
+    // 打开态入账：portal 宿主进入显式层级账本（happy-dom 不解析 calc，桩定档位）
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (n: Element) =>
+      n === host ? { getPropertyValue: () => '', zIndex: '1050' } : real(n),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1050)
+    // 关闭：拆会话、overlay 移回、宿主移除、账本无孤儿
+    el.removeAttribute('open')
+    expect(target.querySelector('[data-oas-command-portal]')).toBeNull()
+    expect(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    vi.unstubAllGlobals()
+  })
+
+  it('append-to：输入聚焦与列表键盘导航在 portal 模式保持', () => {
+    const target = document.createElement('div')
+    target.id = 'cmd-kbd'
+    document.body.appendChild(target)
+    const el = mount({ open: '', 'append-to': '#cmd-kbd' })
+    const host = target.querySelector<HTMLElement>('[data-oas-command-portal]')!
+    const searchInPortal = host.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!
+    // 输入通道：在 portal 面板内输入即过滤（真实焦点链跨 shadow 保留由 e2e 真浏览器验证）
+    searchInPortal.value = '保存'
+    searchInPortal.dispatchEvent(new Event('input'))
+    const filtered = [...host.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')]
+    expect(filtered.map((o) => o.textContent)).toEqual(['保存文件'])
+    // 方向键在 portal 面板内导航高亮
+    searchInPortal.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(filtered[0]!.classList.contains('active')).toBe(true)
+    // Enter 选中写回并关闭（portal 拆除无孤儿）
+    searchInPortal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(target.querySelector('[data-oas-command-portal]')).toBeNull()
+  })
+
+  it('断连兜底：append-to 打开 → 断开 → 重连 → 再断开，portal 宿主清零且账本回落', () => {
+    const target = document.createElement('div')
+    target.id = 'cmd-disconnect'
+    document.body.appendChild(target)
+    const el = mount({ open: '', 'append-to': '#cmd-disconnect' })
+    expect(target.querySelectorAll('[data-oas-command-portal]').length, '前置：宿主已挂载').toBe(1)
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (n: Element) =>
+      n === target.querySelector('[data-oas-command-portal]')
+        ? { getPropertyValue: () => '', zIndex: '1050' }
+        : real(n),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1050)
+
+    el.remove()
+    expect(target.querySelectorAll('[data-oas-command-portal]').length, '断连即拆、无孤儿宿主').toBe(0)
+
+    // 重连：组件仍 open + append-to，portal 合理重建（重新挂载）；再次断开必须清零
+    document.body.appendChild(el)
+
+    el.remove()
+    expect(target.querySelectorAll('[data-oas-command-portal]').length, '再断开仍清零').toBe(0)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    vi.unstubAllGlobals()
   })
 })
 

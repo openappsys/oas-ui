@@ -4,6 +4,8 @@ import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 
 const STYLE = `
@@ -387,8 +389,12 @@ export class OAStooltip extends OASElement {
   private autoTimer: ReturnType<typeof setTimeout> | null = null
   /** 富内容插槽 */
   private contentSlot: HTMLSlotElement | null = null
-  /** append-to：portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
-  private portalHost: HTMLElement | null = null
+  /** append-to：共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + slot 桥接随会话托管） */
+  private portalSession: OverlayPortalSession | null = null
+  /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → ensurePortal */
+  private portalSyncing = false
+  /** 显式层级账本注销句柄：打开态入账 portal 宿主（关闭态 tip display:none 不参与层级协调） */
+  private releaseOverlayLayer: (() => void) | null = null
   /** tip 唯一 id（aria-describedby/labelledby 指向，A6） */
   private tipId = ''
   /** 打开原因追踪：oas-open-change detail 携带触发来源/原因（emit 后清空） */
@@ -627,6 +633,12 @@ export class OAStooltip extends OASElement {
     super.attributeChangedCallback(name, oldValue, newValue)
   }
 
+  /** 断连兜底销毁 portal（幂等）：拆会话还原 tip、注销层级账本，无孤儿宿主 */
+  override disconnectedCallback(): void {
+    this.destroyPortal()
+    super.disconnectedCallback()
+  }
+
   /** 内部 open 属性写入：置位 internalOpenWrite，attributeChangedCallback 不标记宿主来源 */
   private writeOpenAttr(open: boolean): void {
     this.internalOpenWrite = true
@@ -781,14 +793,21 @@ export class OAStooltip extends OASElement {
   }
 
   /**
-   * append-to 挂载点：把 tip 移入目标容器内的 portal host（div + 独立 open shadow，
-   * STYLE 注入其中保证样式作用域保真）。移入后 ::part(tip) 无法从宿主穿透
-   * （跨 shadow 不可用），需用 CSS 变量或类选择器定制——文档明示。
-   * append-to 移除时 tip 移回原 shadow，portal host 销毁。
+   * append-to 挂载点：tip 移入目标容器内的共享 portal 会话宿主（div + 独立 open shadow，
+   * STYLE 注入保证样式作用域保真）。迁到共享设施后获得：STYLE 引用变量的按宿主 computed
+   * 转发、主题变化自动重转发、继承排版上下文（direction/font/color/line-height）转发与
+   * 显式层级账本入账。移入后 ::part(tip) 无法从宿主穿透（跨 shadow 不可用），需用 CSS
+   * 变量或类选择器定制——文档明示。append-to 移除时 tip 移回原 shadow，会话销毁。
    */
   private ensurePortal(): void {
+    // 关闭即拆会话（与 popover/hover-card 一致）：tip 关闭态本就 display:none、无退场
+    // 动画依赖驻留——关闭驻留宿主会在交替开关时推高 portal 挂载期的层级协调档位
+    if (!this.hasAttr('open') || !this.tipEl) {
+      this.destroyPortal()
+      return
+    }
     const sel = this.getAttr('append-to', '')
-    if (!sel || !this.tipEl) {
+    if (!sel) {
       this.destroyPortal()
       return
     }
@@ -797,46 +816,55 @@ export class OAStooltip extends OASElement {
       this.destroyPortal()
       return
     }
-    if (this.portalHost && this.portalHost.parentElement === target) {
-      this.bridgeSlotContent(this.portalHost)
-      return
+    if (this.portalSyncing) return // 挂载中重入（slotchange → update → ensurePortal）：等挂载完成
+    if (this.portalSession && this.portalSession.host.parentElement === target) {
+      // 已挂会话：重跑变量转发（宿主局部变量 / 状态镜像 / 继承上下文随 update 刷新，同 select 口径）
+      this.portalSession.forwardVars()
+      this.portalSession.bridgeSlots()
+    } else {
+      this.destroyPortal()
+      this.portalSyncing = true
+      try {
+        const session = mountOverlayPortal({
+          component: 'tooltip',
+          style: STYLE,
+          panel: this.tipEl,
+          owner: this,
+          target,
+          zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',
+          slotSelector: '[slot="content"]',
+          inheritContext: true,
+        })
+        if (!session) return
+        this.portalSession = session
+      } finally {
+        this.portalSyncing = false
+      }
     }
-    this.destroyPortal()
-    const host = document.createElement('div')
-    host.setAttribute('data-oas-tooltip-portal', '')
-    host.style.cssText =
-      'position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080));'
-    target.appendChild(host)
-    const root = host.attachShadow({ mode: 'open' })
-    root.innerHTML = `<style>${STYLE}</style>`
-    root.appendChild(this.tipEl)
-    this.portalHost = host
-    this.bridgeSlotContent(host)
-  }
-
-  /**
-   * slot 桥接（与 popover P2 同族修复）：tip 内 <slot name="content"> 的分配只看「直接
-   * host」——tip 搬进 portal shadow 后宿主 light DOM 的 [slot=content] 节点分配不到
-   * （富内容在 portal 下不显示）。桥接：把这些节点同步移入 portal host 的 light DOM
-   * （物理同 host，分配恢复），拆除时移回宿主。幂等（已在 host 内为 no-op）。
-   */
-  private bridgeSlotContent(host: HTMLElement): void {
-    for (const n of this.querySelectorAll<HTMLElement>('[slot="content"]')) {
-      host.appendChild(n)
-    }
+    // mountOverlayPortal 的通用约定给面板写 inline pointer-events:auto（宿主 none 不吞面板事件），
+    // 但 tooltip 的 pointer-events 由 CSS 状态规则驱动（缺省 none 穿透、interactive 才可悬停）——
+    // 按当前状态改写 inline 保住穿透语义；会话销毁时移除 inline 还原组件 CSS 语义
+    this.tipEl.style.pointerEvents = this.hasAttr('interactive') ? 'auto' : 'none'
   }
 
   private destroyPortal(): void {
-    if (this.portalHost) {
-      // tip 移回原 shadow（保留其内部结构；STYLE 在原 shadow 内）
-      if (this.tipEl && this.portalHost.shadowRoot?.contains(this.tipEl)) {
-        this.shadow.appendChild(this.tipEl)
-      }
-      for (const n of this.portalHost.querySelectorAll<HTMLElement>('[slot="content"]')) {
-        this.appendChild(n)
-      }
-      this.portalHost.remove()
-      this.portalHost = null
+    this.releaseOverlayLayer?.()
+    this.releaseOverlayLayer = null
+    this.portalSession?.destroy()
+    this.portalSession = null
+  }
+
+  /**
+   * 显式层级账本（shared/overlay-z）：仅在打开态入账 portal 宿主——关闭态 tip
+   * display:none 不参与层级协调，但 portal 宿主保留（旧行为：避免开关抖动重挂）。
+   * 入账后，其它浮层（modal/drawer/下拉）的层级协调能感知本浮层档位。
+   */
+  private syncOverlayLedger(open: boolean): void {
+    if (open && this.portalSession) {
+      this.releaseOverlayLayer ??= registerOverlayLayer(this.portalSession.host, this)
+    } else {
+      this.releaseOverlayLayer?.()
+      this.releaseOverlayLayer = null
     }
   }
 
@@ -981,8 +1009,9 @@ export class OAStooltip extends OASElement {
       this.disarmEscapeLayer()
       unregisterTip(this)
     }
-    // append-to 挂载点
+    // append-to 挂载点 + 层级账本（仅打开态入账）
     this.ensurePortal()
+    this.syncOverlayLedger(open)
     this.syncScrollFollow(open)
     this.syncOutsideDismiss(open)
     if (!open) return

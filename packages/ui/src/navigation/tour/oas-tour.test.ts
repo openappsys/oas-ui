@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASTour, type TourStep } from './index.js'
+import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
 const STEPS = JSON.stringify([
   { selector: '#step1', title: '第一步', description: '这里是第一步' },
@@ -867,6 +868,104 @@ describe('hints / 记忆 / 多页 / 打字机 / 挂载', () => {
     el.setAttribute('open', '')
     const overlay = el.shadowRoot!.querySelector<HTMLElement>('.overlay')!
     expect(overlay.style.zIndex).toBe('9999')
+  })
+
+  it('append-to：宿主局部变量与 RTL 转发、data-open 镜像、overlay 容器穿透语义、打开态入账、关闭无孤儿', async () => {
+    const el = mount({ 'append-to': 'body' })
+    el.style.setProperty('--oas-tour-popup-bg', '#123456')
+    el.setAttribute('dir', 'rtl')
+    el.style.direction = 'rtl' // happy-dom computed 不解析 dir 属性，inline 保证可解析
+    el.setAttribute('open', '')
+    await tick()
+    const host = document.querySelector<HTMLElement>('[data-oas-tour-portal]')!
+    expect(host.style.getPropertyValue('--oas-tour-popup-bg')).toBe('#123456')
+    expect(host.style.direction).toBe('rtl')
+    // portal shadow 内 :host 是宿主 div：open 态镜像为 data-open 驱动显示规则
+    expect(host.hasAttribute('data-open')).toBe(true)
+    // overlay 容器保持 pointer-events:none（遮罩段/弹层各自恢复交互，容器 auto 会吞掉高亮孔洞的穿透点击）
+    const overlayEl = host.shadowRoot!.querySelector<HTMLElement>('.overlay')!
+    expect(overlayEl.style.pointerEvents).toBe('none')
+    // 打开态入账：portal 宿主进入显式层级账本（happy-dom 不解析 calc，桩定档位）
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (n: Element) =>
+      n === host ? { getPropertyValue: () => '', zIndex: '1050' } : real(n),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1050)
+    // 关闭：单宿主承载的 overlay/hints/hint-popup 全部还原、宿主移除、账本无孤儿
+    el.removeAttribute('open')
+    await tick()
+    expect(document.querySelector('[data-oas-tour-portal]')).toBeNull()
+    const restoredOverlay = el.shadowRoot!.querySelector<HTMLElement>('.overlay')
+    const restoredHints = el.shadowRoot!.querySelector<HTMLElement>('.hints')
+    const restoredHintPopup = el.shadowRoot!.querySelector<HTMLElement>('.hint-popup')
+    expect(restoredOverlay, 'overlay 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
+    expect(restoredHints, 'hints 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
+    expect(restoredHintPopup, 'hint-popup 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
+    // 还原精度：overlay 的 inline pointer-events 随会话销毁移除（CSS none 语义接管），
+    // hints/hint-popup 恢复关闭态默认（气泡隐藏）
+    expect(restoredOverlay!.style.pointerEvents).toBe('')
+    expect(restoredHints!.className).toBe('hints')
+    expect(restoredHintPopup!.hidden).toBe(true)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    vi.unstubAllGlobals()
+  })
+
+  it('开态 portal 复用分支刷新：动态改 hints 镜像 / 追加 actions 插槽即时生效', async () => {
+    const el = mount({ 'append-to': 'body' })
+    el.setAttribute('open', '')
+    await tick()
+    const host = document.querySelector<HTMLElement>('[data-oas-tour-portal]')!
+    expect(host.hasAttribute('hints'), '前置：未设 hints 属性不镜像').toBe(false)
+    // 动态设 hints 属性：镜像随复用分支刷新（portal shadow 的 :host([hints]) 显示规则前提）
+    el.setAttribute('hints', '[]')
+    forceUpdate(el)
+    await tick()
+    expect(host.hasAttribute('hints'), 'hints 属性镜像随复用分支刷新').toBe(true)
+    // 移除属性：镜像同步移除
+    el.removeAttribute('hints')
+    forceUpdate(el)
+    await tick()
+    expect(host.hasAttribute('hints')).toBe(false)
+    // 追加 actions 插槽节点：桥接随复用分支增量生效（跨 host 分配不断供）
+    const actions = document.createElement('button')
+    actions.setAttribute('slot', 'actions')
+    actions.textContent = '自定义动作'
+    el.appendChild(actions)
+    forceUpdate(el)
+    await tick()
+    expect(host.querySelector('[slot="actions"]'), 'actions 插槽桥接进宿主 light DOM').toBe(actions)
+    // 关闭还原无孤儿
+    el.removeAttribute('open')
+    await tick()
+    expect(document.querySelector('[data-oas-tour-portal]')).toBeNull()
+    expect(el.querySelector('[slot="actions"]')).toBe(actions)
+  })
+
+  it('断连兜底：append-to 打开 → 断开 → 重连 → 再断开，portal 宿主清零且账本回落', async () => {
+    const el = mount({ 'append-to': 'body' })
+    el.setAttribute('open', '')
+    await tick()
+    expect(document.querySelectorAll('[data-oas-tour-portal]').length, '前置：宿主已挂载').toBe(1)
+    // 桩须在 stubGlobal 之前绑定真实实现（stubGlobal 后 window.getComputedStyle 即桩自身，会无限递归）
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (n: Element) =>
+      n === document.querySelector('[data-oas-tour-portal]') ? { getPropertyValue: () => '', zIndex: '1050' } : real(n),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1050)
+
+    el.remove()
+    await tick()
+    expect(document.querySelectorAll('[data-oas-tour-portal]').length, '断连即拆、无孤儿宿主').toBe(0)
+
+    // 重连：组件仍 open + append-to，portal 合理重建（重新挂载）；再次断开必须清零
+    document.body.appendChild(el)
+    await tick()
+
+    el.remove()
+    await tick()
+    expect(document.querySelectorAll('[data-oas-tour-portal]').length, '再断开仍清零').toBe(0)
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    vi.unstubAllGlobals()
   })
 })
 

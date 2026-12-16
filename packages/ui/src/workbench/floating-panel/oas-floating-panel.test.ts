@@ -8,6 +8,7 @@ import type { FloatingPanelProps } from './index.js'
 import { floatingPanelStack } from './panel-stack.js'
 import { DEFAULT_RECT } from './geometry.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
 /**
  * oas-floating-panel 单元测试。
@@ -1501,6 +1502,79 @@ describe('OASFloatingPanel 断开期间改 open', () => {
     pressEscape()
     expect(events).toEqual([])
     expect(el.hasAttribute('open')).toBe(false)
+  })
+})
+
+// ===== 显式层级账本（shared/overlay-z：面板内嵌下拉的层级协调依赖 frame 入账） =====
+
+describe('OASFloatingPanel 层级账本', () => {
+  /** computed z-index 桩：map 命中返回固定值，其余回落真实实现（happy-dom 不解析 calc/var） */
+  function stubZ(map: Map<Element, string>): void {
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (el: Element) => {
+      const z = map.get(el)
+      if (z !== undefined) return { getPropertyValue: () => '', zIndex: z }
+      return real(el)
+    })
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('打开入账：open 面板的 frame 进入账本；未打开不入账', () => {
+    const el = mount({ open: '' })
+    stubZ(new Map<Element, string>([[frame(el), '1040']]))
+    expect(getRegisteredOverlayMaxZ()).toBe(1040)
+
+    const closed = mount()
+    stubZ(new Map<Element, string>([[frame(closed), '1040']]))
+    // closed 面板不入账：查询仍只反映打开面板
+    expect(getRegisteredOverlayMaxZ()).toBe(1040)
+  })
+
+  it('关闭注销、重开重新入账', () => {
+    const el = mount({ open: '' })
+    stubZ(new Map<Element, string>([[frame(el), '1040']]))
+    expect(getRegisteredOverlayMaxZ()).toBe(1040)
+    el.close()
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+    el.show()
+    expect(getRegisteredOverlayMaxZ()).toBe(1040)
+  })
+
+  it('断连注销：脱离文档的打开面板不再占据账本', () => {
+    const el = mount({ open: '' })
+    stubZ(new Map<Element, string>([[frame(el), '1040']]))
+    expect(getRegisteredOverlayMaxZ()).toBe(1040)
+    el.remove()
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+  })
+
+  it('置前刷新：两面板切换最前后账本跟随当前档位（BASE ↔ FRONT），条目不丢失', () => {
+    const a = mount({ open: '', rect: '0,0,300,200' })
+    const b = mount({ open: '', rect: '20,20,300,200' })
+    // b 后开即最前：a=BASE 档、b=FRONT 档
+    stubZ(
+      new Map<Element, string>([
+        [frame(a), '1040'],
+        [frame(b), '1041'],
+      ]),
+    )
+    expect(frame(b).style.zIndex).toContain('+ 1')
+    expect(getRegisteredOverlayMaxZ()).toBe(1041)
+
+    // a 置前：两 frame 内联档位翻转，账本条目不丢、查询跟随翻转后的档位
+    a.bringToFront()
+    expect(frame(a).style.zIndex).toContain('+ 1')
+    expect(frame(b).style.zIndex).not.toContain('+ 1')
+    stubZ(
+      new Map<Element, string>([
+        [frame(a), '1041'],
+        [frame(b), '1040'],
+      ]),
+    )
+    expect(getRegisteredOverlayMaxZ()).toBe(1041)
   })
 })
 

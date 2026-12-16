@@ -1,6 +1,8 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
 
 /** 弹层方位：12 向 + center（无目标/对话框模式居中） */
@@ -573,8 +575,12 @@ export class OASTour extends OASElement {
   private dontShowChecked = false
   /** persist 是否已恢复过（防重复恢复） */
   private persistRestored = false
-  /** append-to portal host */
-  private portalHost: HTMLElement | null = null
+  /** append-to：共享 portal 会话（overlay 为 panel；hints / hint-popup 多 fixed 节点随迁同宿主） */
+  private portalSession: OverlayPortalSession | null = null
+  /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → ensurePortal */
+  private portalSyncing = false
+  /** 显式层级账本注销句柄（挂载入账宿主、销毁注销） */
+  private releaseOverlayLayer: (() => void) | null = null
   /** hints 激活的 hint 下标（null = 无气泡） */
   private activeHint: number | null = null
   /** 打开时焦点元素（关闭后归还） */
@@ -594,6 +600,8 @@ export class OASTour extends OASElement {
     // 基类 onCleanup 一次性执行后会清空；断开时主动释放滚动锁与 Esc 层，重连后由 open 边沿重获
     this.restoreScrollLock()
     this.syncEscapeLayer(false)
+    // 断连兜底销毁 portal（幂等）：拆会话还原 overlay/hints/hint-popup、注销层级账本、无孤儿宿主
+    this.destroyPortal()
     // 重连后 update 重挂的 keydown/滚动跟随监听不再有 cleanup 兜底，组件自身幂等再摘一次
     this.unbindKeydown()
     this.unbindFollow()
@@ -894,10 +902,16 @@ export class OASTour extends OASElement {
     this.releaseEscapeLayer = null
   }
 
-  /** append-to 挂载点：overlay + hints 移入目标容器 portal host（样式注入，作用域保真） */
+  /**
+   * append-to 挂载点：overlay 走共享 portal 会话宿主（STYLE 注入 + STYLE 引用变量按宿主
+   * computed 转发 + 主题联动重转发 + 继承排版上下文转发 + 显式层级账本入账）。
+   * tour 是「遮罩分段 + 高亮 + 弹层」多 fixed 节点结构：共享会话以 overlay 为 panel，
+   * hints / hint-popup 两个同 shadow 的 fixed 节点随迁同一宿主（保持单宿主单会话，结构
+   * 与显隐规则不变）；拆除时由 destroyPortal 一并还原。
+   */
   private ensurePortal(): void {
     const sel = this.getAttr('append-to', '')
-    if (!sel) {
+    if (!sel || !this.overlay) {
       this.destroyPortal()
       return
     }
@@ -906,54 +920,63 @@ export class OASTour extends OASElement {
       this.destroyPortal()
       return
     }
-    if (this.portalHost && this.portalHost.parentElement === target) return
+    if (this.portalSyncing) return // 挂载中重入（slotchange → update → ensurePortal）：等挂载完成
+    if (this.portalSession && this.portalSession.host.parentElement === target) {
+      // 已挂会话：重跑变量转发（宿主局部变量 / 继承上下文 / mirrorHostAttrs 随 update 刷新）
+      // + 增量桥接（宿主动态插入插槽节点后的同步）——复用分支不刷新会让开态动态改 hints /
+      // 追加插槽内容静默失效
+      this.portalSession.forwardVars()
+      this.portalSession.bridgeSlots()
+      return
+    }
     this.destroyPortal()
-    const host = document.createElement('div')
-    host.setAttribute('data-oas-tour-portal', '')
-    host.style.cssText =
-      'position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050));'
-    // portal shadow 内 :host 是 portal host，:host([open]) 不命中——镜像 open 态驱动 overlay 显示
-    if (this.hasAttr('open')) host.setAttribute('data-open', '')
-    target.appendChild(host)
-    const root = host.attachShadow({ mode: 'open' })
-    root.innerHTML = `<style>${STYLE}</style>`
-    if (this.overlay) root.appendChild(this.overlay)
-    if (this.hintsEl) root.appendChild(this.hintsEl)
-    if (this.hintPopupEl) root.appendChild(this.hintPopupEl)
-    // 先登记 portalHost 再桥接：bridgeSlots 移动插槽节点会触发同步 slotchange → 重入 update()
-    // → ensurePortal，若此时 portalHost 仍为 null 会新建第二个 host 并把 overlay 再次移走
-    // （孤儿 host + 递归隐患）
-    this.portalHost = host
-    this.bridgeSlots(host)
-  }
-
-  /** 命名插槽桥接：宿主 light DOM 的 [slot=cover/indicators/actions] 节点移入 portal host
-   *  light DOM（popup 随 overlay 进入 portal shadow 后，插槽只分配 portal host 的 light
-   *  子节点——不移桥则宿主塞的插槽内容跨 host 断供消失） */
-  private bridgeSlots(host: HTMLElement): void {
-    for (const n of this.querySelectorAll<HTMLElement>('[slot="cover"], [slot="indicators"], [slot="actions"]')) {
-      host.appendChild(n)
+    this.portalSyncing = true
+    try {
+      const session = mountOverlayPortal({
+        component: 'tour',
+        style: STYLE,
+        panel: this.overlay,
+        owner: this,
+        target,
+        zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+        slotSelector: '[slot="cover"], [slot="indicators"], [slot="actions"]',
+        inheritContext: true,
+        // hints 信标开关镜像：portal shadow 的 `:host([hints]) .hints` 显示规则前提
+        mirrorHostAttrs: ['hints'],
+      })
+      if (!session) return
+      this.portalSession = session
+      // portal shadow 内 :host 是宿主 div，:host([open]) 不命中——镜像 open 态驱动 overlay 显示
+      if (this.hasAttr('open')) session.host.setAttribute('data-open', '')
+      // 通用约定给面板写 inline pointer-events:auto——overlay 容器的 CSS 语义是 none
+      // （遮罩段/弹层各自恢复 auto，容器 auto 会吞掉高亮孔洞的穿透点击）
+      this.overlay.style.pointerEvents = 'none'
+      // hints / hint-popup 随迁同一宿主（共享会话只搬 panel=overlay，多 fixed 节点自行搬运）
+      const root = session.host.shadowRoot
+      if (this.hintsEl && root && !root.contains(this.hintsEl)) root.appendChild(this.hintsEl)
+      if (this.hintPopupEl && root && !root.contains(this.hintPopupEl)) root.appendChild(this.hintPopupEl)
+      this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
+    } finally {
+      this.portalSyncing = false
     }
   }
+
+  /** 命名插槽桥接由共享会话承担（slotSelector：cover / indicators / actions） */
 
   private destroyPortal(): void {
-    const host = this.portalHost
-    if (!host) return
-    // 先摘除引用：移回插槽节点会触发 slotchange → 重入 update → destroyPortal，重入直接短路
-    this.portalHost = null
-    if (this.overlay && host.shadowRoot?.contains(this.overlay)) {
-      this.shadow.appendChild(this.overlay)
+    // 先摘引用：移回插槽节点会触发 slotchange → 重入 update → destroyPortal，重入直接短路
+    const session = this.portalSession
+    this.portalSession = null
+    this.releaseOverlayLayer?.()
+    this.releaseOverlayLayer = null
+    if (!session) return
+    // overlay 之外的两个 fixed 节点（hints / hint-popup）由本方法自行还原——
+    // 会话 destroy 只负责回滚 panel（overlay，按原父原位次插回）
+    const root = session.host.shadowRoot
+    for (const el of [this.hintsEl, this.hintPopupEl]) {
+      if (el && root?.contains(el)) this.shadow.appendChild(el)
     }
-    if (this.hintsEl && host.shadowRoot?.contains(this.hintsEl)) {
-      this.shadow.appendChild(this.hintsEl)
-    }
-    if (this.hintPopupEl && host.shadowRoot?.contains(this.hintPopupEl)) {
-      this.shadow.appendChild(this.hintPopupEl)
-    }
-    for (const n of host.querySelectorAll<HTMLElement>('[slot]')) {
-      this.appendChild(n)
-    }
-    host.remove()
+    session.destroy()
   }
 
   /** 滚动/resize 重定位：capture 捕获容器滚动 + resize，rAF 节流 */
