@@ -89,7 +89,7 @@ description: 标签式内容切换，支持键盘方向键导航；未激活面�
 
 `context-menu`：右键任意标签弹出操作菜单——新建 / 关闭 / 关闭其他 / 关闭左侧所有 / 关闭右侧所有 / 关闭全部（新建与关闭族间有分隔线）。新建派发 `oas-add`（与 `addable` 的 + 按钮同一契约，`detail.label` 是 locale 默认产物名，宿主可忽略自行命名——实际场景多为「新建文件」等宿主语义，菜单项文案保持中性「新建」）；关闭类每项按目标集合逐个派发 `oas-close`（`detail: { key }`），宿主按 key 移除对应面板即可（与 `closable` 同一契约）。弹层支持外部点击 / Escape 关闭。
 
-> 右键菜单弹层默认 portal 到 body 级宿主（`oas-portal-tabs-context-menu`，复用 `portal` 属性）：在 `transform` / `filter` / `backdrop-filter` / `will-change` 等捕获祖先内嵌时定位照常贴光标（fixed 包含块不再被改写），关闭即还原原位、宿主元素回收；`portal="off"` 回退组件 shadow 内原位弹出。本组件自身被嵌入其他组件 shadow 内时恒原位（不搬出嵌入上下文）。more 下拉为 absolute 锚定（贴容器 `top: 100%`），天然免疫捕获祖先，无需 portal。
+> 右键菜单弹层默认 portal 到 body 级宿主（`oas-portal-tabs-context-menu`，复用 `portal` 属性）：在 `transform` / `filter` / `backdrop-filter` / `will-change` 等捕获祖先内嵌时定位照常贴光标（fixed 包含块不再被改写），关闭即还原原位、宿主元素回收；`portal="off"` 回退组件 shadow 内原位弹出。本组件自身被嵌入其他组件 shadow 内时恒原位（不搬出嵌入上下文）。`more` 溢出下拉同样默认 portal（复用 `portal` 属性）：打开时按「更多」触发钮视口坐标 fixed 锚定（下方放不下自动上翻、越界夹取），规避 `overflow: hidden` 圆角卡片与滚动容器裁剪，关闭即还原原位；`portal="off"` 回退组件 shadow 内原位 `absolute`（贴容器 `top: 100%`）。
 
 ## 标签级右键事件（宿主自建菜单）
 
@@ -687,7 +687,7 @@ onMounted(async () => {
 | `justified` | 标签均分占满标签栏宽度 | `boolean` | — |
 | `more` | 溢出收缩为「更多」下拉（替代滚动箭头，二者互斥）；放不下的标签收进下拉，选中项被收起时更多按钮高亮 | `boolean` | — |
 | `panel-mode` | 面板显隐策略：`keep`（默认，hidden 保留 DOM）/ `lazy`（未访问的未激活面板不挂载，首次激活才渲染）/ `destroy`（切换即卸载非激活面板内容） | `string` | `keep` |
-| `portal` | 浮层挂载：默认 `on`——manager 右键菜单打开时移入 body 级宿主（oas-portal-tabs-context-menu，规避 transform/filter 等捕获祖先的 fixed 包含块改写），关闭即还原原位；`off` 回退组件 shadow 内原位弹出。more 下拉为 absolute 锚定天然免疫 | `string` | `on` |
+| `portal` | 浮层挂载：默认 `on`——manager 右键菜单与 more 溢出下拉打开时移入 body 级宿主（规避 transform/filter 等捕获祖先的 fixed 包含块改写与 `overflow: hidden` 卡片裁剪），关闭即还原原位；`off` 回退组件 shadow 内原位弹出（右键菜单 fixed / more 下拉 absolute） | `string` | `on` |
 | `reserve-selected-space` | 选中加粗防抖：预载选中态文字宽度，选中/未选中标签宽度一致、切换不抖动 | `boolean` | — |
 | `scroll-position` | 激活标签滚动定位策略：`auto`（默认 nearest）/ `start` / `center` / `end`（激活/新增标签滚动到可见时的对齐位置） | `string` | `auto` |
 | `size` | 标签档位：`xs/small/medium/large/xl`（默认 medium），字号/内边距随档位；非法值回落 medium 并告警 | `string` | `medium` |

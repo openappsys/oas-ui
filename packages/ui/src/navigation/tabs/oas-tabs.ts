@@ -11,6 +11,7 @@ import { isRtl } from '../../shared/direction.js'
 import { safeUrl } from '../../shared/safe-url.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import type { OASTabPanel } from './oas-tab-panel.js'
 import { registeredTabsCapabilities, onTabsCapabilityRegistered } from './oas-tabs-capability.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -756,6 +757,8 @@ export class OASTabs extends OASElement {
   private resizeObserver: ResizeObserver | null = null
   /** more 下拉展开态 */
   private moreOpen = false
+  /** more 下拉 portal 会话（缺省 on：开态搬入 body 级宿主；关闭/切 off/断连拆会话还原原位） */
+  private morePortal: OverlayPortalSession | null = null
   /** 面板子节点暂存（lazy/destroy 模式：未激活面板内容移出 DOM 暂存） */
   private stash = new WeakMap<HTMLElement, DocumentFragment>()
   /** lazy 模式已访问过的面板 value（访问过即常驻，不再暂存） */
@@ -795,6 +798,17 @@ export class OASTabs extends OASElement {
   override disconnectedCallback(): void {
     // onReconnect 重挂的外点监听无 cleanup 登记位（重连 → 再断连净泄漏）——幂等摘除
     removeOutsideDismiss(this.handleMoreDocClick)
+    // 开态断连：先复位展开态并把面板置回隐藏态（还原路径全程隐藏，无可见闪动；重连后
+    // render 重建 shadow 前旧节点状态一致），再回收 portal 会话——面板还原 detached shadow、
+    // body 级宿主移除，不留孤儿
+    if (this.moreOpen) {
+      this.moreOpen = false
+      const dropdown =
+        this.morePortal?.host.shadowRoot?.querySelector<HTMLElement>('.more-dropdown') ??
+        this.shadow.querySelector<HTMLElement>('.more-dropdown')
+      if (dropdown) dropdown.hidden = true
+    }
+    this.destroyMorePortal()
     this.unsubCaps?.()
     this.unsubCaps = undefined
     super.disconnectedCallback()
@@ -1358,7 +1372,11 @@ export class OASTabs extends OASElement {
         // more 模式：滚动时视口外集合变化，更新下拉镜像
         if (this.hasAttr('more')) {
           this.updateMoreOffview()
-          if (this.moreOpen) this.renderMoreDropdown()
+          if (this.moreOpen) {
+            this.renderMoreDropdown()
+            // 列表内容变化（项数增减）影响面板高度 → portal 态重定位（幂等，原位态 no-op）
+            this.syncMorePortal()
+          }
         }
       },
       { passive: true },
@@ -1452,14 +1470,17 @@ export class OASTabs extends OASElement {
    * more 下拉外点收起（宿主 document 级，composed 跨 shadow）——类字段引用：
    * addEventListener 规范去重 + onReconnect 幂等重挂。命中检测对 shadow 节点即时查询
    * （.more-btn / .more-dropdown 是 template 固定结构，断开重连后节点与监听同存）。
+   * portal 态下拉在 body 级宿主 shadow 内（composedPath 含宿主 div）——宿主上的点击与
+   * 下拉内点击同样不算外点，真实外点照常收起。
    */
   private handleMoreDocClick = (e: Event): void => {
     if (!this.moreOpen) return
     const path = e.composedPath()
     const moreBtn = this.shadow.querySelector('.more-btn')
-    const moreDropdown = this.shadow.querySelector('.more-dropdown')
+    const moreDropdown = this.moreQuery('.more-dropdown')
     if (!moreBtn || !moreDropdown) return
-    if (!path.includes(moreBtn) && !path.includes(moreDropdown)) {
+    const inPortal = this.morePortal ? path.includes(this.morePortal.host) : false
+    if (!inPortal && !path.includes(moreBtn) && !path.includes(moreDropdown)) {
       this.moreOpen = false
       this.syncMoreDropdown()
     }
@@ -1562,9 +1583,133 @@ export class OASTabs extends OASElement {
     moreDropdown?.addEventListener('keydown', (e) => this.onMoreDropdownKey(e))
   }
 
-  /** 当前可见的下拉项（未被搜索过滤隐藏的 menuitem） */
+  // ==================== more 下拉 portal 会话 ====================
+
+  /**
+   * more 下拉 portal 开关：缺省 `on`（portal-by-default 契约），`portal="off"` 回退原位。
+   * manager 右键菜单（getPortalOn）复用同一 `portal` 属性；字面量 `on` 供 api 扫描推断类型/默认值。
+   */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** 下拉双位置查询：开态面板可能已在 portal 宿主 shadow 内（组件 shadow 查不到） */
+  private moreQuery<T extends Element>(selector: string): T | null {
+    return (
+      (this.shadow.querySelector(selector) as T | null) ??
+      (this.morePortal?.host.shadowRoot?.querySelector(selector) as T | null) ??
+      null
+    )
+  }
+
+  /**
+   * 焦点下钻：面板搬入 portal 宿主后，焦点元素位于宿主 shadow 内，this.shadow.activeElement
+   * 为 null——沿 document.activeElement 逐层下钻 open shadow 链取真实焦点（原位态同样成立：
+   * document.activeElement = 宿主 → shadow.activeElement = 面板内元素）。
+   */
+  private activeDeep(): Node | null {
+    let e = this.ownerDocument.activeElement as Node | null
+    while (e instanceof HTMLElement && e.shadowRoot && e.shadowRoot.activeElement) {
+      e = e.shadowRoot.activeElement
+    }
+    return e
+  }
+
+  /**
+   * portal 会话同步（打开态且 portal 开且宿主直连 document → 下拉搬入宿主；否则拆会话还原）。
+   * 幂等：已有会话且面板在内时仅刷新变量转发 + 重定位（标签增删/尺寸变化/动态切属性复用）；
+   * mount 返回 null（SSR 渲染段/未连接）时保持原位不报错。
+   */
+  private syncMorePortal(): void {
+    const dropdown = this.moreQuery('.more-dropdown') as HTMLElement | null
+    // 内嵌豁免：宿主被承载进其他组件 shadow（getRootNode !== document）时恒原位——
+    // 面板搬出嵌入上下文会让宿主级主题/事件边界双双断裂
+    const want = !!dropdown && this.moreOpen && this.portalOn() && this.isConnected && this.getRootNode() === document
+    if (!want) {
+      this.destroyMorePortal()
+      return
+    }
+    if (this.morePortal) {
+      if (this.morePortal.host.shadowRoot?.contains(dropdown)) {
+        this.morePortal.forwardVars()
+        this.positionMoreDropdown()
+        return
+      }
+      this.destroyMorePortal()
+    }
+    this.morePortal = mountOverlayPortal({
+      component: 'tabs-more',
+      style: STYLE,
+      panel: dropdown,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      inheritContext: true,
+    })
+    this.positionMoreDropdown()
+  }
+
+  /** 拆 portal 会话还原原位（幂等；面板常驻宿主 shadow，下次打开复用同一节点）并清 inline 定位 */
+  private destroyMorePortal(): void {
+    this.morePortal?.destroy()
+    this.morePortal = null
+    this.clearMorePortalPosition()
+  }
+
+  /** 清 portal 态 inline 定位残留（position/top/left/max-width），还原组件 CSS 原位语义 */
+  private clearMorePortalPosition(): void {
+    const dropdown = this.shadow.querySelector<HTMLElement>('.more-dropdown')
+    if (!dropdown) return
+    dropdown.style.removeProperty('position')
+    dropdown.style.removeProperty('top')
+    dropdown.style.removeProperty('left')
+    dropdown.style.removeProperty('max-width')
+  }
+
+  /** happy-dom 等无布局环境 offsetWidth/Height 为 0——定位兜底尺寸（与单测常量一致） */
+  private static readonly MORE_DROPDOWN_FALLBACK_W = 160
+  private static readonly MORE_DROPDOWN_FALLBACK_H = 200
+
+  /**
+   * portal 态 fixed 定位：按「更多」触发钮 getBoundingClientRect 锚定——
+   * - 右对齐（逻辑终点侧对齐）：LTR 面板右缘贴按钮右缘；RTL 镜像为左缘贴按钮左缘；
+   * - 触发钮下方弹出（间距 6px）；下方放不下且上方容得下时向上翻；
+   * - 越界夹取（左右缘各留 8px 边距）；宽度上限 calc(100vw - 16px)（fixed 下即视口语义）。
+   * 关闭态/原位态不调用（inline 定位随 destroyMorePortal 清除）。
+   */
+  private positionMoreDropdown(): void {
+    const dropdown = this.moreQuery('.more-dropdown') as HTMLElement | null
+    const moreBtn = this.shadow.querySelector<HTMLElement>('.more-btn')
+    if (!dropdown || !moreBtn) return
+    const rect = moreBtn.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const margin = 8
+    const gap = 6
+    const w = dropdown.offsetWidth || OASTabs.MORE_DROPDOWN_FALLBACK_W
+    const h = dropdown.offsetHeight || OASTabs.MORE_DROPDOWN_FALLBACK_H
+    const rtl = isRtl(this)
+    // 逻辑终点侧对齐：RTL 书写终点在物理左 → 面板左缘贴按钮左缘
+    let left = rtl ? rect.left : rect.right - w
+    let top = rect.bottom + gap
+    // 越界夹取（越界一侧收进视口边距内；宽超视口时贴起点侧边距）
+    if (left + w > vw - margin) left = vw - margin - w
+    if (left < margin) left = margin
+    // 下方放不下且上方容得下 → 向上翻（顶 = 按钮顶 - 间距 - 面板高）
+    if (top + h > vh - margin && rect.top - gap - h >= margin) {
+      top = rect.top - gap - h
+    }
+    dropdown.style.position = 'fixed'
+    dropdown.style.top = `${Math.round(top)}px`
+    dropdown.style.left = `${Math.round(left)}px`
+    dropdown.style.maxWidth = 'calc(100vw - 16px)'
+  }
+
+  /** 当前可见的下拉项（未被搜索过滤隐藏的 menuitem；面板在 portal 时宿主 shadow 内查询） */
   private visibleMoreItems(): HTMLElement[] {
-    return [...this.shadow.querySelectorAll<HTMLElement>('.more-item')].filter((i) => !i.hidden)
+    return [
+      ...this.shadow.querySelectorAll<HTMLElement>('.more-item'),
+      ...(this.morePortal?.host.shadowRoot?.querySelectorAll<HTMLElement>('.more-item') ?? []),
+    ].filter((i) => !i.hidden)
   }
 
   /** 聚焦第一个可见下拉项（打开后首焦点落第一项，非搜索框） */
@@ -1581,11 +1726,11 @@ export class OASTabs extends OASElement {
     moreBtn?.focus({ preventScroll: true })
   }
 
-  /** 下拉容器键盘导航 */
+  /** 下拉容器键盘导航（监听挂下拉节点上，portal 态随节点搬运存活；焦点经下钻取真实值） */
   private onMoreDropdownKey(e: Event): void {
     const ke = e as KeyboardEvent
     const items = this.visibleMoreItems()
-    const activeEl = this.shadow.activeElement as HTMLElement | null
+    const activeEl = this.activeDeep() as HTMLElement | null
     const idx = activeEl ? items.indexOf(activeEl) : -1
     if (ke.key === 'Escape') {
       ke.preventDefault()
@@ -1604,8 +1749,8 @@ export class OASTabs extends OASElement {
       return
     }
     if (ke.key === 'Enter' || ke.key === ' ') {
-      // 激活当前聚焦项（真实使用时 keydown 源自聚焦项冒泡；用 activeElement 更稳，不依赖 event.target）
-      const focused = this.shadow.activeElement as HTMLElement | null
+      // 激活当前聚焦项（真实使用时 keydown 源自聚焦项冒泡；用焦点下钻值更稳，不依赖 event.target）
+      const focused = this.activeDeep() as HTMLElement | null
       if (focused && focused.classList.contains('more-item')) {
         ke.preventDefault()
         focused.click()
@@ -1629,6 +1774,9 @@ export class OASTabs extends OASElement {
     if (!moreBtn || !tablist) return
     if (!this.hasAttr('more')) {
       moreBtn.hidden = true
+      // more 模式关闭时同步收起（开态残留则拆 portal 会话/清 inline，防悬挂）
+      this.moreOpen = false
+      this.syncMoreDropdown()
       return
     }
     // 溢出才有更多按钮（more 按钮占用在 nav 固定区）。溢出即意味着有 tab 不完全可见
@@ -1642,6 +1790,9 @@ export class OASTabs extends OASElement {
     }
     this.updateMoreOffview()
     this.renderMoreDropdown()
+    // 开态（标签增删/尺寸变化路径）：定位随触发钮新位置刷新——经 syncMorePortal 幂等同步
+    //（portal 态 forwardVars + 重定位；原位态 want 不成立即 no-op，不写 inline 定位）
+    if (this.moreOpen) this.syncMorePortal()
   }
 
   /** 计算并标记「不完全可见」的 tab（data-offview；两端滚出 + 部分滚出），滚动/resize 时更新。
@@ -1665,11 +1816,11 @@ export class OASTabs extends OASElement {
     }
   }
 
-  /** 渲染更多下拉内容（当前滚动视口之外的 tab 列表，作快捷跳转） */
+  /** 渲染更多下拉内容（当前滚动视口之外的 tab 列表，作快捷跳转；面板在 portal 时宿主内查询） */
   private renderMoreDropdown(): void {
-    const dropdown = this.shadow.querySelector('.more-dropdown') as HTMLElement | null
-    const list = this.shadow.querySelector('.more-list') as HTMLElement | null
-    const search = this.shadow.querySelector('.more-search') as HTMLInputElement | null
+    const dropdown = this.moreQuery('.more-dropdown') as HTMLElement | null
+    const list = this.moreQuery('.more-list') as HTMLElement | null
+    const search = this.moreQuery('.more-search') as HTMLInputElement | null
     if (!dropdown || !list) return
     list.innerHTML = ''
     const offview = [...this.shadow.querySelectorAll<HTMLElement>('[role="tab"][data-value][data-offview]')]
@@ -1705,19 +1856,24 @@ export class OASTabs extends OASElement {
     }
   }
 
-  /** 同步更多下拉展开态 */
+  /** 同步更多下拉展开态（portal 会话先于聚焦：先搬移后聚焦，跨 shadow 聚焦不丢失） */
   private syncMoreDropdown(): void {
-    const dropdown = this.shadow.querySelector('.more-dropdown') as HTMLElement | null
+    const dropdown = this.moreQuery('.more-dropdown') as HTMLElement | null
     const moreBtn = this.shadow.querySelector('.more-btn') as HTMLButtonElement | null
     if (!dropdown || !moreBtn) return
     dropdown.hidden = !this.moreOpen
     moreBtn.setAttribute('aria-expanded', String(this.moreOpen))
     if (this.moreOpen) {
       this.renderMoreDropdown()
+      // portal 落位先行（先搬移后聚焦：先聚焦后搬移会跨 shadow 丢焦点——select 同款次序）
+      this.syncMorePortal()
       // 打开时清空搜索；首焦点落第一个可见项（非搜索框，键盘用户直达溢出标签）
-      const search = this.shadow.querySelector('.more-search') as HTMLInputElement | null
+      const search = this.moreQuery('.more-search') as HTMLInputElement | null
       if (search && !search.hidden) search.value = ''
       this.focusFirstMoreItem()
+    } else {
+      // 关闭：拆会话还原原位 + 清 inline 定位残留
+      this.syncMorePortal()
     }
   }
 

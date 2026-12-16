@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **feat(ui)：tabs more 下拉 / navigation-menu 面板 / sidebar 移动端触发钮默认 portal**：`oas-tabs` 的 `.more-dropdown` 与 `oas-navigation-menu` 的 `.viewport` / `.overflow-panel` / `.backdrop` 新增 `portal` 属性（缺省 `on`，`off` 回退原位 absolute），开态经共享 portal 逃逸 `overflow: hidden` 圆角卡片与滚动容器裁剪，按触发器视口坐标锚定并保留宽高动画、碰撞翻转、RTL 镜像、变量/上下文转发与键盘导航；`oas-sidebar` 移动端 `position: fixed` 浮动触发钮在 `portal="on"` 下挂入独立轻量宿主（先于抽屉会话挂载保证遮罩盖钮），修复 `transform` / `contain` 宿主内触发钮被捕获错位致抽屉无法打开的问题，切桌面 / `off` / 断连逐字节还原
+
 - **fix(core,ui)：config-provider 上下文跨 portal 保活与排版继承补全**：新增逻辑上下文锚点（`setConfigContextAnchor` / `isWithinLogicalSubtree` / `closestLogicalOverlay`），插槽子组件物理搬入 body 级 portal 宿主后仍沿原 `owner` 祖先链解析 `disabled` / `size` / `locale` / `config` 注入并响应动态切换（含多层嵌套 portal 与桥接后动态新增组件）；`inheritContext` 补全 `font-size` / `font-weight` / `font-style` / `letter-spacing` / `text-align` / `writing-mode` / `color-scheme` 转发；修复 `forwardVars: false` 与 `inheritContext` 同传时变量仍被转发的开关漏洞；`popover` 开启变量与上下文转发并在会话复用时刷新
 - **fix(ui)：modal / drawer `append-to` 迁移共享 portal**：根治手写裸宿主仅搬面板导致全部默认/命名插槽内容 0×0 丢失、无变量与 RTL 转发的问题；遮罩 + 面板层容器迁移 `mountOverlayPortal`，全插槽（含裸文本与 `<template slot>`）桥接并逐字节原位还原，补齐 portal 态焦点陷阱（含插槽边界焦点项）、关闭过渡播完再拆会话、宿主层级跟随与断连无孤儿回收
 - **feat(ui)：统一浮层层级注册表 `shared/overlay-z` 与自建 portal 族收敛**：新增显式层注册/注销与逻辑子树排除（修复 `floating-panel` 内下拉被面板盖住、`append-to` 模态/嵌套 shadow 逃出层级扫描、modal 自抬遮罩盖住内部下拉/tooltip）；`floating-panel` 打开/置前入账；`tooltip` / `hover-card` / `command` / `tour` 的 `append-to` 迁移共享 `mountOverlayPortal`（补齐变量/RTL 转发、层级入账、重连二次断连无孤儿宿主、`command` 跨 shadow 打开聚焦与 `tour` 复用刷新）

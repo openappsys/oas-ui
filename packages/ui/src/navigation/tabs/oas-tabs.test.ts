@@ -931,6 +931,9 @@ describe('OASTabs', () => {
     function mountMore(count = 10, eachWidth = 100, clientWidth = 400): OASTabs {
       const el = new OASTabs()
       el.setAttribute('more', '')
+      // more 下拉缺省 portal（on）后开态面板搬进 body 级宿主，shadow 作用域查询落空——
+      // 本套件断言原位路径，统一 portal="off"（缺省 on 行为由下方 portal 专测覆盖）
+      el.setAttribute('portal', 'off')
       el.innerHTML = Array.from(
         { length: count },
         (_, i) => `<oas-tab-panel label="标签${i + 1}" value="t${i}"><p>内容${i + 1}</p></oas-tab-panel>`,
@@ -1543,6 +1546,9 @@ describe('OASTabs', () => {
     function mountMore(count = 10, eachWidth = 100, clientWidth = 400): OASTabs {
       const el = new OASTabs()
       el.setAttribute('more', '')
+      // more 下拉缺省 portal（on）后开态面板搬进 body 级宿主，shadow 作用域查询落空——
+      // 本套件断言原位路径，统一 portal="off"（缺省 on 行为由下方 portal 专测覆盖）
+      el.setAttribute('portal', 'off')
       el.innerHTML = Array.from(
         { length: count },
         (_, i) => `<oas-tab-panel label="标签${i + 1}" value="t${i}"><p>内容${i + 1}</p></oas-tab-panel>`,
@@ -2395,5 +2401,267 @@ describe('OASTabs 断连回收（portal 程序回归）', () => {
     const secondWave =
       spy.mock.calls.filter(([t, l, c]) => t === 'click' && l === handler && c === true).length - firstWave
     expect(secondWave, '重连后再断连仍有同引用摘除（净泄漏时为 0）').toBeGreaterThanOrEqual(1)
+  })
+})
+
+// ===== more 下拉 portal 挂载（portal-by-default） =====
+// more 下拉原位 absolute（top:100% 右下挂）放进 overflow:hidden 圆角卡片时下半部被裁且不可点。
+// 缺省 portal（on）：开态且宿主直连 document 时把 .more-dropdown 搬入 body 级 portal 宿主，
+// 改 position:fixed 按「更多」触发钮锚定（右对齐 + 下放不下上翻 + 越界夹取）；关闭/切 off/
+// 断连还原原位并清 inline 定位残留。本文件其余套件统一 portal="off" 走原位（见各 mount 注释）。
+describe('more 下拉 portal 挂载', () => {
+  /** portal 宿主类名（overlay-portal 约定：oas-portal-<component>） */
+  const HOST_SEL = '.oas-portal-tabs-more'
+
+  // happy-dom 缺陷规避（navigation-menu 套件同款）：焦点留在 portal 宿主内时清 body 会让
+  // Document 内部 activeElement symbol 指向已移除子树，后续 ShadowRoot.activeElement 崩溃——
+  // body.focus() 覆盖 symbol 复位
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.focus()
+    document.body.innerHTML = ''
+  })
+
+  function portalHosts(): HTMLElement[] {
+    return [...document.querySelectorAll<HTMLElement>(HOST_SEL)]
+  }
+
+  function mountMore(attrs: Record<string, string> = {}): OASTabs {
+    const el = new OASTabs()
+    el.setAttribute('more', '')
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = Array.from(
+      { length: 10 },
+      (_, i) => `<oas-tab-panel label="标签${i + 1}" value="t${i}"><p>内容${i + 1}</p></oas-tab-panel>`,
+    ).join('')
+    document.body.appendChild(el)
+    const tablist = el.shadowRoot!.querySelector('.tablist') as HTMLElement
+    Object.defineProperty(tablist, 'scrollWidth', { value: 1000, configurable: true })
+    Object.defineProperty(tablist, 'clientWidth', { value: 400, configurable: true })
+    Object.defineProperty(tablist, 'scrollLeft', { value: 0, writable: true, configurable: true })
+    // tab 几何 stub（参照上方 mountMore）：每项 100px 连续排布 → 视口外项进下拉
+    el.shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"][data-value]').forEach((t, i) => {
+      Object.defineProperty(t, 'offsetWidth', { value: 100, configurable: true })
+      Object.defineProperty(t, 'offsetLeft', { value: i * 100, configurable: true })
+    })
+    ;(el as unknown as { syncMore(): void }).syncMore()
+    return el
+  }
+
+  function openMore(el: OASTabs): void {
+    ;(el.shadowRoot!.querySelector('.more-btn') as HTMLElement).click()
+  }
+
+  it('缺省（不传 portal）：打开即落位 body 级宿主（fixed 定位写入、part 保留、关闭还原同一节点）', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    openMore(el)
+    const hosts = portalHosts()
+    expect(hosts.length, 'portal 宿主出现在 body 级').toBe(1)
+    const dropdown = hosts[0]!.shadowRoot?.querySelector<HTMLElement>('.more-dropdown')
+    expect(dropdown, '开态下拉在 portal 宿主 shadow 内').toBeInstanceOf(HTMLElement)
+    expect(dropdown!.getAttribute('part')).toBe('more-dropdown')
+    expect(dropdown!.getAttribute('role')).toBe('menu')
+    expect(dropdown!.style.position, 'portal 态 fixed 定位').toBe('fixed')
+    expect(dropdown!.style.top).toMatch(/px$/)
+    expect(dropdown!.style.left).toMatch(/px$/)
+    expect(el.shadowRoot!.querySelector('.more-dropdown'), '宿主 shadow 内无开态下拉').toBeNull()
+    // 选项点击 → 关闭还原同一节点、清 inline 定位、宿主移除
+    hosts[0]!.shadowRoot!.querySelector<HTMLElement>('.more-item')!.click()
+    const restored = el.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')
+    expect(restored, '关闭后下拉还原宿主 shadow').toBe(dropdown)
+    expect(restored!.hasAttribute('hidden')).toBe(true)
+    expect(restored!.style.position, '还原后无 inline position 残留').toBe('')
+    expect(restored!.style.top).toBe('')
+    expect(restored!.style.left).toBe('')
+    expect(portalHosts().length, 'portal 宿主随会话拆解移除').toBe(0)
+  })
+
+  it('portal="off" 回退原位：下拉留在组件 shadow、无 inline 定位、无 portal 宿主', () => {
+    const el = mountMore({ portal: 'off' })
+    openMore(el)
+    const dropdown = el.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')
+    expect(dropdown, 'off 回退原位打开').toBeInstanceOf(HTMLElement)
+    expect(dropdown!.hidden).toBe(false)
+    expect(dropdown!.style.position, '原位语义不走 inline fixed').toBe('')
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('外点判定含 portal 宿主：宿主上的 click 不误关，真实外点照常关', () => {
+    const el = mountMore()
+    openMore(el)
+    const host = portalHosts()[0]!
+    host.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    const dropdown = host.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    expect(dropdown.hidden, 'portal 宿主上的点击不算外点').toBe(false)
+    document.body.click()
+    expect(dropdown.hasAttribute('hidden'), '真实外点关闭').toBe(true)
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('Escape 关闭（portal 态键盘闭环）并还原宿主 shadow', () => {
+    const el = mountMore()
+    openMore(el)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(el.shadowRoot!.querySelector('.more-dropdown')).toBe(dropdown)
+    expect(dropdown.hasAttribute('hidden')).toBe(true)
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('打开态断连回收：无孤儿宿主、面板还原 detached shadow，重连后再开正常', () => {
+    const el = mountMore()
+    openMore(el)
+    expect(portalHosts().length).toBe(1)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    el.remove()
+    expect(portalHosts().length, '断连即回收 portal 宿主').toBe(0)
+    expect(el.shadowRoot!.querySelector('.more-dropdown'), '面板还原 detached shadow').toBe(dropdown)
+    // 重连后再开：重新落位
+    document.body.appendChild(el)
+    ;(el.shadowRoot!.querySelector('.more-btn') as HTMLElement).click()
+    expect(portalHosts().length).toBe(1)
+    // 收尾还原，不污染后续测试
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('内嵌承载件（getRootNode !== document）：portal="on" 也恒原位', () => {
+    const wrapper = document.createElement('div')
+    const wrapRoot = wrapper.attachShadow({ mode: 'open' })
+    document.body.appendChild(wrapper)
+    const el = mountMore({ portal: 'on' })
+    wrapRoot.appendChild(el)
+    openMore(el)
+    const dropdown = el.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')
+    expect(dropdown, '内嵌承载件内恒原位').toBeInstanceOf(HTMLElement)
+    expect(dropdown!.hidden).toBe(false)
+    expect(portalHosts().length, '不产生 portal 宿主').toBe(0)
+  })
+
+  it('开态动态切 portal：off 即时还原原位（仍开），on 重新落位（同一节点复用）', () => {
+    const el = mountMore()
+    openMore(el)
+    expect(portalHosts().length).toBe(1)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    // happy-dom 焦点在 portal shadow 内时切属性走 update，先 blur 防跨 shadow 崩溃
+    dropdown.querySelector<HTMLElement>('.more-item')?.blur()
+    el.setAttribute('portal', 'off')
+    expect(el.shadowRoot!.querySelector('.more-dropdown'), '动态 off 即时还原').toBe(dropdown)
+    expect(dropdown.hidden, '还原不关菜单（仅换挂载位置）').toBe(false)
+    expect(portalHosts().length).toBe(0)
+    el.setAttribute('portal', 'on')
+    expect(portalHosts().length, '动态 on 重新落位').toBe(1)
+    expect(portalHosts()[0]!.shadowRoot!.querySelector('.more-dropdown')).toBe(dropdown)
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('定位坐标：LTR 右对齐触发钮右缘 + 触发钮下方；下方放不下向上翻；右越界向左夹取', () => {
+    // 兜底尺寸：happy-dom 无布局，offsetWidth/Height 为 0 走 160/200 兜底（与实现常量一致）
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+    // 常规：按钮 (100..180, 40..72)，下方 78..278 在视口内 → 不上翻
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 100, right: 180, top: 40, bottom: 72, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    let dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    // 右对齐：left = btn.right(180) - 兜底宽(160) = 20；top = btn.bottom(72) + 6 = 78
+    expect(dropdown.style.left).toBe('20px')
+    expect(dropdown.style.top).toBe('78px')
+    document.body.click()
+
+    // 上翻：按钮贴近视口下缘（top=668 / bottom=700），下方 706+200 > 792 → 上翻后面板底贴按钮顶
+    //（top = 按钮顶 668 - 间距 6 - 面板高 200 = 462）
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 100, right: 180, top: 668, bottom: 700, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    expect(dropdown.style.top, '下方放不下向上翻（底 = 按钮顶 - 间距，顶随之）').toBe('462px')
+    document.body.click()
+
+    // 右越界夹取：按钮右缘 1020 贴近视口右缘，left = 1020-160 = 860 → 860+160=1020 > 1016 → 夹到 856
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 940, right: 1020, top: 40, bottom: 72, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    expect(dropdown.style.left, '右侧越界向左收（右缘贴视口 - 8 边距）').toBe('856px')
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('RTL：下拉左对齐触发钮左缘（逻辑终点侧对齐镜像）', () => {
+    const el = mountMore({ dir: 'rtl' })
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 100, right: 180, top: 40, bottom: 72, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    // RTL 逻辑终点在物理左：left = btn.left(100)
+    expect(dropdown.style.left).toBe('100px')
+    expect(dropdown.style.top).toBe('78px')
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('portal 态键盘：打开聚焦宿主内首项、ArrowDown 遍历（焦点下钻 portal 宿主）', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+    moreBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    const items = [...dropdown.querySelectorAll<HTMLElement>('.more-item')]
+    // 焦点下钻：document.activeElement → 宿主 div → 宿主 shadow activeElement
+    let active: Element | null = document.activeElement
+    while (active instanceof HTMLElement && active.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+    expect(active, '打开后首焦点落宿主 shadow 内第一项').toBe(items[0])
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    active = document.activeElement
+    while (active instanceof HTMLElement && active.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+    expect(active, 'ArrowDown 移到第二项（监听随节点搬运存活）').toBe(items[1])
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('打开期间尺寸变化（syncMore 路径）重定位——定位坐标随触发钮新位置刷新', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 100, right: 180, top: 40, bottom: 72, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    expect(dropdown.style.top).toBe('78px')
+    // 触发钮移位（窗口缩放等）→ syncMore（ResizeObserver 回调）→ 定位刷新
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 500, right: 580, top: 100, bottom: 132, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    ;(el as unknown as { syncMore(): void }).syncMore()
+    expect(dropdown.style.left, '重定位随新触发钮坐标').toBe('420px')
+    expect(dropdown.style.top).toBe('138px')
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
   })
 })

@@ -3236,7 +3236,8 @@
       "backdrop": "Show an overlay when open (clicking the overlay closes)",
       "keep-mounted": "Keep the panel DOM mounted when closed (crawler/SEO indexing)",
       "arrow": "Pointer arrow on the popup, shown by default; `arrow=\"false\"` hides it",
-      "loop": "Top-level arrow-key wrap-around toggle, default `true` (loops at edges); explicit `loop=\"false\"` stops at the edges (aligned with menubar)"
+      "loop": "Top-level arrow-key wrap-around toggle, default `true` (loops at edges); explicit `loop=\"false\"` stops at the edges (aligned with menubar)",
+      "portal": "Overlay mounting: defaults to `on` — the viewport panel, overflow panel and `backdrop` move into a body-level host while open, anchored to the trigger's viewport rect so `overflow: hidden` cards and scroll containers cannot clip them; restored in place on close. `off` keeps them `absolute` inside the component shadow"
     },
     "events": {
       "oas-select": "An item was selected (top-level leaf link, panel link card or secondary sub-nav link), `detail: { value }`",
@@ -5070,7 +5071,7 @@
       "hide-content": "Pure navigation mode: render the tab bar without the panel area (tabs act as a nav strip; the host takes over content/routing)",
       "items": "Data-driven rendering: JSON array `[{ label, value, icon?, badge?, disabled?, href?, target?, rel?, closable?, editable?, iconOnly? }]`; takes precedence over `oas-tab-panel` children when both present",
       "context-menu": "Right-click action menu on tabs (New / Close / Close others / Close all to the left / Close all to the right / Close all; New fires oas-add, each close fires oas-close once per target tab)",
-      "portal": "Overlay mounting: defaults to `on` — the manager context menu moves into a body-level host (oas-portal-tabs-context-menu) while open, immune to transform/filter captured containing blocks for fixed positioning, restored in place on close; `off` keeps it popping up in place inside the component shadow. The More dropdown is absolutely positioned against its container and naturally immune",
+      "portal": "Overlay mounting: defaults to `on` — the manager context menu and More overflow dropdown move into a body-level host while open (immune to transform/filter captured containing blocks and `overflow: hidden` card clipping), restored in place on close; `off` keeps them popping up in place inside the component shadow (fixed context menu / absolute More dropdown)",
       "tabindex": "Forwarded to every tab button, overriding roving (removing restores it; disabled stays -1)"
     },
     "events": {

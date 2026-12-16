@@ -3108,7 +3108,8 @@
       "backdrop": "打开时显示遮罩（点击遮罩关闭）",
       "keep-mounted": "关闭时保留面板 DOM 不销毁（供爬虫索引/SEO）",
       "arrow": "弹出层指向箭头，默认显示；`arrow=\"false\"` 隐藏",
-      "loop": "顶级方向键循环导航开关，缺省 `true`（边界循环）；显式 `loop=\"false\"` 时边界停止（与 menubar 对齐）"
+      "loop": "顶级方向键循环导航开关，缺省 `true`（边界循环）；显式 `loop=\"false\"` 时边界停止（与 menubar 对齐）",
+      "portal": "浮层挂载：默认 `on`——视口面板、溢出收纳面板与 `backdrop` 遮罩打开时移入 body 级宿主，按触发器视口坐标锚定，规避 `overflow: hidden` 卡片与滚动容器裁剪，关闭即还原原位；`off` 回退组件 shadow 内原位 `absolute`"
     },
     "events": {
       "oas-select": "选择某项（顶级叶子链接、面板链接卡或二级子导航链接），`detail: { value }`",
@@ -4854,7 +4855,7 @@
       "hide-content": "纯导航模式：渲染标签栏但不渲染面板区（tabs 当导航条，宿主接管内容/路由）",
       "items": "数据驱动渲染：JSON 数组 `[{ label, value, icon?, badge?, disabled?, href?, target?, rel?, closable?, editable?, iconOnly? }]`，与 `oas-tab-panel` 子元素并存时 items 优先",
       "context-menu": "标签右键操作菜单（新建/关闭/关闭其他/关闭左侧所有/关闭右侧所有/关闭全部；新建派发 oas-add，关闭类按目标集合逐个派发 oas-close）",
-      "portal": "浮层挂载：默认 `on`——manager 右键菜单打开时移入 body 级宿主（oas-portal-tabs-context-menu，规避 transform/filter 等捕获祖先的 fixed 包含块改写），关闭即还原原位；`off` 回退组件 shadow 内原位弹出。more 下拉为 absolute 锚定天然免疫",
+      "portal": "浮层挂载：默认 `on`——manager 右键菜单与 more 溢出下拉打开时移入 body 级宿主（规避 transform/filter 等捕获祖先的 fixed 包含块改写与 `overflow: hidden` 卡片裁剪），关闭即还原原位；`off` 回退组件 shadow 内原位弹出（右键菜单 fixed / more 下拉 absolute）",
       "tabindex": "透传到全部标签钮覆盖 roving 缺省（移除恢复；disabled 恒 -1）"
     },
     "events": {

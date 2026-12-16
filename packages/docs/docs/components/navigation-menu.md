@@ -61,6 +61,8 @@ description: 网站式多级导航栏：顶级触发器悬停/点击打开统一
   <p class="demo-tip">backdrop 打开时显示遮罩；keep-mounted 关闭后保留面板 DOM；arrow 显示指向箭头。</p>
 </DemoBlock>
 
+> 视口面板（含大面板与窄屏溢出收纳面板）及 `backdrop` 遮罩默认 portal 到 body 级宿主（`portal="on"`）：按触发器视口坐标 fixed 锚定，保留宽高过渡与视口碰撞翻转，规避 `overflow: hidden` 圆角卡片与滚动容器裁剪；关闭或切 `portal="off"` 即还原组件 shadow 内原位。本组件被嵌入其他组件 shadow 内时恒原位。
+
 ## 禁用项
 
 <DemoBlock title="禁用项">
@@ -190,6 +192,7 @@ onMounted(() => {
 | `keep-mounted` | 关闭时保留面板 DOM 不销毁（供爬虫索引/SEO） | `boolean` | — |
 | `loop` | 顶级方向键循环导航开关，缺省 `true`（边界循环）；显式 `loop="false"` 时边界停止（与 menubar 对齐） | `string` | — |
 | `orientation` | 布局方向：`horizontal`（默认）/ `vertical`（面板在触发器右侧） | `string` | `horizontal` |
+| `portal` | 浮层挂载：默认 `on`——视口面板、溢出收纳面板与 `backdrop` 遮罩打开时移入 body 级宿主，按触发器视口坐标锚定，规避 `overflow: hidden` 卡片与滚动容器裁剪，关闭即还原原位；`off` 回退组件 shadow 内原位 `absolute` | `string` | `on` |
 | `skip-delay-duration` | 跳过延迟窗口（毫秒），默认 300：关闭后窗口内再次 hover 其他项直接打开跳过延迟 | `string` | `300` |
 | `value` | 受控打开项（顶级触发器 value，空字符串 = 关闭；存在时打开态以属性为准，交互仅派发 `oas-change` 由宿主更新） | `string` | — |
 

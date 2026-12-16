@@ -61,6 +61,8 @@ Panel link-card icons accept an `iconColor` field (fixes the icon color, overrid
   <p class="demo-tip">backdrop shows an overlay when open; keep-mounted keeps the panel DOM after closing; arrow shows the pointer arrow.</p>
 </DemoBlock>
 
+> The viewport panel (mega panel and narrow-viewport overflow panel) and the `backdrop` overlay are portal-mounted into a body-level host by default (`portal="on"`): anchored with `fixed` positioning against the trigger's viewport rect while preserving size transitions and viewport collision flipping, escaping `overflow: hidden` cards and scroll containers; restored in place on close or when `portal="off"`. Always stays in place when the component itself is embedded in another component's shadow.
+
 ## Disabled items
 
 <DemoBlock title="Disabled items">
@@ -190,6 +192,7 @@ onMounted(() => {
 | `keep-mounted` | Keep the panel DOM mounted when closed (crawler/SEO indexing) | `boolean` | — |
 | `loop` | Top-level arrow-key wrap-around toggle, default `true` (loops at edges); explicit `loop="false"` stops at the edges (aligned with menubar) | `string` | — |
 | `orientation` | Layout direction: `horizontal` (default) / `vertical` (panel appears to the right of triggers) | `string` | `horizontal` |
+| `portal` | Overlay mounting: defaults to `on` — the viewport panel, overflow panel and `backdrop` move into a body-level host while open, anchored to the trigger's viewport rect so `overflow: hidden` cards and scroll containers cannot clip them; restored in place on close. `off` keeps them `absolute` inside the component shadow | `string` | `on` |
 | `skip-delay-duration` | Skip-delay window in ms, default 300: hovering another trigger within this window after a close opens it immediately | `string` | `300` |
 | `value` | Controlled open item (top-level trigger value; empty string = closed; when present the open state follows the attribute and interactions only dispatch `oas-change` for the host to update) | `string` | — |
 
