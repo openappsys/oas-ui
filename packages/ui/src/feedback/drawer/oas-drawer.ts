@@ -1,6 +1,8 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
-import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
+import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
+import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
 
 /** 滑出方向（横向管宽、纵向管高） */
 export type DrawerPlacement = 'left' | 'right' | 'top' | 'bottom'
@@ -492,7 +494,20 @@ export class OASDrawer extends OASElement {
   private cancelBtn: HTMLButtonElement | null = null
   private rail: HTMLElement | null = null
   private handle: HTMLElement | null = null
-  private portalHost: HTMLElement | null = null
+  /** 运行时协调偏移：打开边沿/栈序变化时测一次外部浮层并记忆，普通 update 复用不重测（防内部下拉引发自抬） */
+  private zOffset = 0
+  /** 已做外部协调的栈深指纹（-1=本轮未协调；栈深变化即重测） */
+  private zCoordinatedLevel = -1
+  /**
+   * append-to portal 会话（mask/panel 经层容器搬入宿主 shadow 后引用仍有效）；
+   * portalLayer 为层容器引用（destroy 还原后拆解回模板原位）。
+   */
+  private portalSession: OverlayPortalSession | null = null
+  private portalLayer: HTMLElement | null = null
+  /** 挂载中守卫：设施末尾的 bridgeSlots → onHostMutation → update 重入时 session 尚未赋值 */
+  private portalMounting = false
+  /** 显式浮层层登记注销函数（registerOverlayLayer 返回；destroyPortal 注销） */
+  private portalLayerRelease: (() => void) | null = null
 
   // 状态
   private isOpen = false
@@ -632,6 +647,8 @@ export class OASDrawer extends OASElement {
 
   /** 断开连接：出栈 + 全栈重算（层级收紧，对齐 modal 同款）+ 释放共享锁（防抽屉未 closed 就被移除时残留栈/锁） */
   override disconnectedCallback(): void {
+    // 打开态直接拔除：插槽节点还原宿主元素、portal 宿主移除（不留孤儿宿主与散落 light 内容）
+    this.destroyPortal()
     popStack(this)
     // 中间层被直接拔除（未走 close()）时，上层栈深随出栈收紧；出栈幂等，空栈重算零副作用
     syncStackZ()
@@ -764,18 +781,27 @@ export class OASDrawer extends OASElement {
       explicitNum !== null
         ? `var(--oas-z-index-base, 0) + ${explicitNum}`
         : `var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)`
-    // 真实浏览器：栈顶可见 drawer 抬升协调（非栈顶成员若也按 maxZ 抬升，全栈重算时会互相越位破坏 LIFO）
-    if (this.hasAttr('visible') && drawerStack.length > 0 && drawerStack[drawerStack.length - 1] === this) {
-      const nominal = this.nominalTierZ(explicitNum, level)
-      const maxZ = Number.isFinite(nominal) ? getActiveOverlayMaxZ(this, { ignoreWithinVisibleModal: true }) : NaN
-      if (Number.isFinite(maxZ) && maxZ >= nominal) {
-        if (this.mask) this.mask.style.zIndex = String(maxZ + 1)
-        if (this.panel) this.panel.style.zIndex = String(maxZ + 2)
-        return
+    const visible = this.hasAttr('visible')
+    // 外部协调只在打开边沿与栈序变化时做一轮（栈深指纹判定）；普通 update 复用已记忆偏移——
+    // 打开后再展开的内部下拉（select 等 portal 宿主）不再被误当外部高层自抬遮罩。
+    // 真实浏览器：栈顶可见 drawer 检测既有活跃浮层（不含可见 modal——modal 档恒高于 drawer
+    // 档，产品语义不变）；happy-dom 解析不出 calc() 数值（NaN）→ 零偏移回落确定性公式。
+    if (visible && drawerStack.length > 0 && drawerStack[drawerStack.length - 1] === this) {
+      if (this.zCoordinatedLevel !== drawerStack.length) {
+        this.zCoordinatedLevel = drawerStack.length
+        const nominal = this.nominalTierZ(explicitNum, level)
+        const maxZ = Number.isFinite(nominal) ? getActiveOverlayMaxZ(this, { ignoreWithinVisibleModal: true }) : NaN
+        this.zOffset = Number.isFinite(maxZ) && Number.isFinite(nominal) && maxZ >= nominal ? maxZ + 1 - nominal : 0
       }
+    } else if (!visible || drawerStack.length === 0) {
+      this.zOffset = 0
+      this.zCoordinatedLevel = -1
     }
-    if (this.mask) this.mask.style.zIndex = `calc(${base} + ${level * 2})`
-    if (this.panel) this.panel.style.zIndex = `calc(${base} + ${level * 2 + 1})`
+    const tail = level * 2 + this.zOffset
+    if (this.mask) this.mask.style.zIndex = `calc(${base} + ${tail})`
+    if (this.panel) this.panel.style.zIndex = `calc(${base} + ${tail + 1})`
+    // portal 宿主跟随 mask 档位（append-to 模式：宿主 z 落根层叠上下文，替代旧裸宿主 z=0 锁死）
+    this.syncPortalZ()
   }
 
   /**
@@ -894,16 +920,18 @@ export class OASDrawer extends OASElement {
   private onClosed(): void {
     this.emit('closed')
     this.emit('after-close')
+    // 关闭过渡已在 portal 内播完（会话保留至动画结束），此处回收：插槽节点还原宿主、宿主移除
+    this.destroyPortal()
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
-    // 焦点归属守卫：焦点已在别处生效（上层浮层的陷阱/用户点击）且不在本层内 → 尊重现状
-    // 不归还（此时本层是被编程关闭的下层，归还反而抢上层焦点）；焦点在本层内或 body
-    // （本层刚隐藏失焦）→ 归还到打开前位置——关上层时 previousFocus 正是下层内/触发钮，
-    // 即想要的落点（review 同族）。曾用「栈空且无模态」对称守卫——popStack 后 topDrawer()
-    // 已是下层，方向性反了（终审实抓：关上层抽屉掉 body）。
-    // no-mask 从未记录 previousFocus（不抢焦点语义对称），天然不归还。
+    // 焦点归属守卫：焦点已在别处生效（上层浮层的陷阱/用户点击）且不在本层可达区域内 →
+    // 尊重现状不归还（此时本层是被编程关闭的下层，归还反而抢上层焦点）；焦点在本层内或
+    // body（本层刚隐藏失焦）→ 归还到打开前位置——关上层时 previousFocus 正是下层内/触发
+    // 钮，即想要的落点。曾用「栈空且无模态」对称守卫——popStack 后 topDrawer() 已是下层，
+    // 方向性反了。可达区判定用 isWithinDrawerTree（含 portal 宿主与插槽内容——portal 态
+    // 插槽聚焦物理不在组件子树）。no-mask 从未记录 previousFocus，天然不归还。
     const ae = document.activeElement
-    const focusOwnedElsewhere = !!ae && ae !== document.body && !this.contains(ae)
+    const focusOwnedElsewhere = !!ae && ae !== document.body && !this.isWithinDrawerTree(ae)
     if (!focusOwnedElsewhere) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     this.wasOpen = false
@@ -951,8 +979,13 @@ export class OASDrawer extends OASElement {
     const sel = this.getAttr('initial-focus')
     let target: HTMLElement | null = null
     if (sel) {
+      // portal 态：light DOM 兜底查询走宿主元素（桥接插槽内容在 portal 宿主 light DOM）
       const inPanel = panel?.querySelector<HTMLElement>(sel)
-      target = inPanel ?? this.querySelector<HTMLElement>(sel)
+      target =
+        inPanel ??
+        this.querySelector<HTMLElement>(sel) ??
+        this.portalSession?.host.querySelector<HTMLElement>(sel) ??
+        null
     }
     if (!target && this.closeBtn && !this.closeBtn.hidden) target = this.closeBtn
     if (!target) target = this.getFocusables()[0] ?? null
@@ -961,14 +994,45 @@ export class OASDrawer extends OASElement {
 
   // ===== 焦点陷阱（P3，复用 modal 同构） =====
 
-  /** 抽屉内可聚焦元素（按 DOM 顺序；hidden/disabled 的元素排除在陷阱外） */
+  /**
+   * 抽屉内可聚焦元素（按 DOM 顺序）：穿透 `<slot>.assignedNodes()` 收集插槽内控件
+   * （插槽按钮须进入 Tab 陷阱圈，否则焦点从插槽项 Tab 时因 active 判定失位漏出 body）；
+   * 祖先带 hidden / display:none（如 no-footer 隐藏的内置按钮区）时整棵子树剔除——
+   * 不可见控件不得占据陷阱圈的首末位（否则循环边界分支失效致焦点漏出对话框）。
+   */
   private getFocusables(): HTMLElement[] {
     const panel = this.panel
     if (!panel) return []
-    return Array.from(
-      panel.querySelectorAll<HTMLElement>(
-        'button:not([disabled]):not([hidden]), [href]:not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])',
-      ),
+    const out: HTMLElement[] = []
+    const walk = (node: Node, hiddenAncestor: boolean): void => {
+      if (node instanceof HTMLSlotElement) {
+        const hidden = hiddenAncestor || node.hidden === true
+        for (const n of node.assignedNodes()) walk(n, hidden)
+        return
+      }
+      if (node instanceof ShadowRoot) {
+        for (const c of node.children) walk(c, hiddenAncestor)
+        return
+      }
+      if (!(node instanceof HTMLElement)) return
+      const hidden = hiddenAncestor || node.hidden === true || this.isDisplayNone(node)
+      if (!hidden && this.isFocusableEl(node)) out.push(node)
+      if (node.shadowRoot) walk(node.shadowRoot, hidden)
+      for (const c of node.children) walk(c, hidden)
+    }
+    walk(panel, false)
+    return out
+  }
+
+  /** 元素（及其祖先链上游由调用方累计）是否 display:none——happy-dom 等环境解析不出时按可见处理 */
+  private isDisplayNone(el: HTMLElement): boolean {
+    return typeof getComputedStyle === 'function' && getComputedStyle(el).display === 'none'
+  }
+
+  /** 元素自身是否可聚焦（焦点陷阱候选；祖先级 hidden/display:none 由 getFocusables 遍历时累计剔除） */
+  private isFocusableEl(el: HTMLElement): boolean {
+    return el.matches(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     )
   }
 
@@ -977,14 +1041,26 @@ export class OASDrawer extends OASElement {
     const ae = document.activeElement
     if (!ae) return null
     if (this.panel?.contains(ae)) return ae as HTMLElement
+    // portal 态：插槽内容聚焦在宿主 light DOM（不是 panel 的 DOM 子代）——按可达区域识别；
+    // 焦点在宿主 shadow 内时浏览器把 activeElement 重定向为宿主 div，须翻出真实聚焦元素
+    //（否则陷阱圈的首末位比较永不相等，边界拦截失效致焦点漏出对话框）
+    const portalHost = this.portalSession?.host
+    if (portalHost?.contains(ae)) {
+      return ae === portalHost
+        ? ((portalHost.shadowRoot?.activeElement as HTMLElement) ?? (ae as HTMLElement))
+        : (ae as HTMLElement)
+    }
     if (ae === this) return this.shadow.activeElement as HTMLElement | null
     return null
   }
 
   /** 焦点是否落在抽屉可达区域（shadow 内，或 slot 分配的 light DOM 树，穿透嵌套 shadow） */
   private isWithinDrawerTree(node: Node | null): boolean {
+    // portal 态：slot 分配的 light DOM 桥接在宿主元素（portal 宿主）内——向上爬链不会经过
+    // 组件元素，需把 portal 宿主一并视为可达区域（否则插槽内控件聚焦被误判逃逸拉回）
+    const portalHost = this.portalSession?.host ?? null
     while (node) {
-      if (node === this || node === this.shadow) return true
+      if (node === this || node === this.shadow || node === portalHost) return true
       if (node instanceof ShadowRoot) node = node.host
       else node = node.parentNode
     }
@@ -1209,45 +1285,136 @@ export class OASDrawer extends OASElement {
     this.emit('resize', { size: nearest })
   }
 
-  // ===== append-to（P11：挂载节点，参照 tour portal 同构） =====
+  // ===== append-to（P11：共享 portal 设施——插槽桥接 + 上下文转发，参照移动抽屉层容器先例） =====
 
+  /**
+   * portal 会话同步（update 内、显隐边沿之前调用）：
+   * - 无 append-to / 目标不存在：还原原位（缺省原位行为不变）。
+   * - 已有会话且宿主落位未变：复用——刷新变量转发、补桥接（打开期间宿主侧新增的插槽
+   *   内容）、校准宿主层级；幂等。
+   * - 需要新建：把 .mask + .panel 装进层容器（单会话整体搬运，遮罩与面板同开同关相对序
+   *   保留），经共享设施搬入目标内宿主 shadow。宿主 open shadow 注入同一份 STYLE 保样式
+   *   作用域；`:scope > *` 桥接全部 light 子节点（含裸文本）——旧裸宿主只搬 mask/panel、
+   *   不桥接 light 内容，默认/命名插槽全部 0×0 消失即此根因。inheritContext 开启继承排版
+   *   上下文（direction/font/color）转发，嵌套主题与 RTL 随宿主链解析值进 portal；
+   *   mirrorHostAttrs 镜像 STYLE 里全部 `:host([...])` 规则消费的宿主状态属性（本组件
+   *   STYLE 逐项核对仅 hidden——placement/显隐等状态属性都在面板/遮罩节点上，随搬移保留）。
+   * - 拒挂场景（SSR 渲染段 / 断连瞬间）：设施返回 null，destroyPortal 拆层容器还原。
+   */
   private ensurePortal(): void {
+    // 挂载目标解析走共享协议（overlay-z 单一真源）：关闭态 / 空串选择器 / 未命中 / SSR 一律
+    // null 即「关闭态不挂 portal、缺省原位」——append-to 只约束打开态的挂载目标，关闭时插槽
+    // 节点回位、面板回组件 shadow（关闭过渡随后在原位播完）；与模态共用同一份孪生判定收敛
     const sel = this.getAttr('append-to')
-    if (!sel) {
-      this.destroyPortal()
-      return
-    }
-    const target = sel === 'body' ? document.body : (document.querySelector(sel) as HTMLElement | null)
+    const target = resolveOverlayPortalTarget(sel, this.hasAttr('visible'))
     if (!target) {
+      // 关闭动画中保留会话：关闭过渡在 portal 内播完（同帧拆会重置过渡致面板瞬消），
+      // 动画结束回调（onClosed）再回收；断连由 disconnectedCallback 立即拆，不受此影响。
+      // 关闭动画中重新 visible：下方复用分支直接续播，无需重建。
+      // 保留条件 = visible 不在（本 update 即将关闭或关闭动画中——ensurePortal 先于显隐
+      // 边沿执行，故用 wasOpen 判定）且曾打开。append-to 为空/选择器无效（属性侧原因，
+      // visible 仍在）→ 立即拆：用户意图是退出/迁移 portal，「移除 append-to 回挂组件
+      // shadow」契约要求即时还原。
+      const closing = !this.hasAttr('visible') && this.wasOpen
+      if (closing) return
       this.destroyPortal()
       return
     }
-    if (this.portalHost && this.portalHost.parentElement === target) return
-    this.destroyPortal()
-    const host = document.createElement('div')
-    host.setAttribute('data-oas-drawer-portal', '')
-    host.style.cssText = 'position: fixed; inset: 0; pointer-events: none; z-index: 0;'
-    target.appendChild(host)
-    const root = host.attachShadow({ mode: 'open' })
-    root.innerHTML = `<style>${STYLE}</style>`
-    if (this.mask) root.appendChild(this.mask)
-    if (this.panel) root.appendChild(this.panel)
-    this.portalHost = host
+    if (this.portalSession) {
+      const layerInHost = this.portalSession.host.shadowRoot?.contains(this.portalLayer)
+      if (layerInHost && this.portalSession.host.parentElement === target) {
+        this.portalSession.forwardVars()
+        this.portalSession.bridgeSlots()
+        this.syncPortalZ()
+        return
+      }
+      this.destroyPortal()
+    }
+    if (!this.isConnected) return
+    const mask = this.mask
+    const panel = this.panel
+    if (!mask || !panel) return
+    // 挂载重入守卫：mountOverlayPortal 末尾 bridgeSlots 把 light 子节点搬入宿主 → onHostMutation
+    // → update → ensurePortal 再次进入；此时 this.portalSession 尚未赋值，复用判定不命中会走
+    // 新建路径（双宿主 + 前一会话孤儿）。挂载中直接放行，外层调用完成后照常收尾。
+    if (this.portalMounting) return
+    this.portalMounting = true
+    let session: OverlayPortalSession | null = null
+    try {
+      const layer = document.createElement('div')
+      layer.className = 'drawer-layer'
+      layer.append(mask, panel)
+      this.shadow.appendChild(layer)
+      this.portalLayer = layer
+      session = mountOverlayPortal({
+        component: 'drawer',
+        style: STYLE,
+        panel: layer,
+        owner: this,
+        target,
+        slotSelector: ':scope > *',
+        inheritContext: true,
+        mirrorHostAttrs: ['hidden'],
+        onHostMutation: () => this.update(),
+      })
+    } finally {
+      this.portalMounting = false
+    }
+    if (!session) {
+      // SSR 渲染段 / 断连瞬间的挂载请求被拒：层容器立即拆解还原，不留结构性偏差
+      this.destroyPortal()
+      return
+    }
+    this.portalSession = session
+    // 显式浮层层登记：宿主进层级账本（嵌套 shadow / 层级归属判定跨树可达），destroy 注销
+    this.portalLayerRelease = registerOverlayLayer(session.host, this)
+    this.syncPortalZ()
   }
 
+  /**
+   * 宿主层级跟随 mask 档位：宿主不传名义 z（挂载期协调对空 z 跳过），由 applyZ 重算后
+   * 把 mask 的 z 值同步到宿主 inline——宿主 fixed + z 在根层叠上下文参与竞争（旧裸宿主
+   * `z-index: 0` 锁死低层叠上下文，显式 z-index / 栈深档位全部失效即此根因）；多抽屉
+   * 同开按各自宿主档位排序，与原位语义一致。关闭态清空：关闭态档位不泄漏进共享设施的
+   * 层级账本（防「下拉宿主被关闭态抽屉档位永久抬高」的层序反转）。
+   */
+  private syncPortalZ(): void {
+    const session = this.portalSession
+    if (!session) return
+    const z = this.hasAttr('visible') ? (this.mask?.style.zIndex ?? '') : ''
+    session.host.style.zIndex = z
+  }
+
+  /**
+   * portal 会话回收：设施按锚点把层容器还原回组件 shadow、插槽节点按原文档序还原到宿主
+   * 元素、宿主移除无孤儿；随后拆解层容器，mask/panel 回模板原位（style 之后）——幂等。
+   * 无会话可拆时（拒挂路径残留的层容器）同样兜底拆解还原。
+   */
   private destroyPortal(): void {
-    const host = this.portalHost
-    if (!host) return
-    this.portalHost = null
-    if (this.mask && host.shadowRoot?.contains(this.mask)) this.shadow.appendChild(this.mask)
-    if (this.panel && host.shadowRoot?.contains(this.panel)) this.shadow.appendChild(this.panel)
-    host.remove()
+    const session = this.portalSession
+    this.portalSession = null
+    this.portalLayer = null
+    this.portalLayerRelease?.()
+    this.portalLayerRelease = null
+    session?.destroy()
+    const layer = this.shadow.querySelector<HTMLElement>('.drawer-layer')
+    if (!layer) return
+    const mask = layer.querySelector<HTMLElement>('.mask')
+    const panel = layer.querySelector<HTMLElement>('.panel')
+    if (mask) this.shadow.appendChild(mask)
+    if (panel) this.shadow.appendChild(panel)
+    layer.remove()
   }
 
   protected override update(): void {
     const panel = this.panel
     if (!panel) return
     const visible = this.hasAttr('visible')
+
+    // append-to portal 会话同步（会话同步先行，对齐移动抽屉先例）：开→整层落位宿主后再走
+    // 打开边沿（聚焦/开合动画在 portal 内生效）；关→还原原位后再走关闭边沿（关闭过渡在
+    // 组件 shadow 原位播完）
+    this.ensurePortal()
 
     // 显隐边沿：只在状态翻转时驱动动画（增量同步避免重复触发）
     if (visible && !this.isOpen) this.onOpenStart()
@@ -1259,9 +1426,6 @@ export class OASDrawer extends OASElement {
     this.applyZ()
     this.applyDimension()
     panel.setAttribute('data-placement', this.getAttr('placement', 'right'))
-
-    // append-to 挂载节点（挂在 update 末尾：初始 render 已缓存 refs，移动安全）
-    this.ensurePortal()
 
     // title 吸收：title 渲染进可见标题区后即从宿主移除——title 是原生全局属性，
     // 残留在宿主上会让整组件悬停弹出浏览器原生提示（与可见标题重复的视觉干扰）。

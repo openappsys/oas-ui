@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASDrawer, drawer, destroyAll } from './index.js'
+import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
+
+// 外部层级协调计数用可检桩包装（行为保持原实现——happy-dom 下仍按 NaN 兜底）
+vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/overlay-portal.js')>()
+  return { ...actual, getActiveOverlayMaxZ: vi.fn(actual.getActiveOverlayMaxZ) }
+})
 
 /** 挂载抽屉：attrs 先设置（title 吸收等状态机在 update 中生效），再写入 light DOM 内容 */
 function mount(attrs: Record<string, string> = {}, content = '<p>抽屉内容</p>'): OASDrawer {
@@ -592,6 +599,152 @@ describe('OASDrawer', () => {
     el.removeAttribute('append-to')
     expect(el.shadowRoot!.querySelectorAll('[part="panel"]').length).toBe(1)
     expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
+  })
+
+  // —— append-to portal：插槽桥接 + 上下文转发（裸宿主曾丢全部插槽内容 / 断主题与 RTL） ——
+
+  it('append-to=body：默认/title/footer 插槽内容桥接渲染；关闭后宿主子节点顺序逐字节复原', async () => {
+    const el = mount(
+      { visible: '', 'append-to': 'body' },
+      `正文<strong>重点</strong><span slot="title">抽屉标题</span><div slot="footer">页脚区</div>`,
+    )
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-drawer-portal]')!
+    expect(portal.textContent).toContain('正文')
+    expect(portal.querySelector('strong')?.textContent).toBe('重点')
+    expect(portal.querySelector('span[slot="title"]')?.textContent).toBe('抽屉标题')
+    expect(portal.querySelector('div[slot="footer"]')?.textContent).toBe('页脚区')
+    const root = portal.shadowRoot!
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="title"]')!
+        .assignedNodes()
+        .map((n) => n.textContent),
+    ).toContain('抽屉标题')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="footer"]')!
+        .assignedNodes()
+        .some((n) => n.textContent?.includes('页脚区')),
+    ).toBe(true)
+    expect(
+      (root.querySelectorAll('.body slot:not([name])')[0] as HTMLSlotElement)
+        .assignedNodes()
+        .map((n) => n.textContent)
+        .join(''),
+    ).toBe('正文重点')
+    // footer 插槽有内容 → 内置按钮组隐藏（插槽判定在桥接态生效）
+    expect(root.querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(true)
+    // 关闭过渡在 portal 内播完后才回收（同帧拆会打断滑出过渡致面板瞬消）
+    el.removeAttribute('visible')
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeInstanceOf(HTMLElement)
+    document
+      .querySelector('[data-oas-drawer-portal]')!
+      .shadowRoot!.querySelector('.panel')!
+      .dispatchEvent(new Event('transitionend'))
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    const seq = [...el.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? `#${n.textContent}` : n.nodeName))
+    expect(seq).toEqual(['#正文', 'STRONG', 'SPAN', 'DIV'])
+  })
+
+  it('append-to portal 上下文转发：宿主局部 RTL / 排版继承 / 主题变量进 portal 宿主（inline 通道）', async () => {
+    const el = mount({ 'append-to': 'body' }, '内容')
+    el.style.direction = 'rtl'
+    el.style.color = 'rgb(200, 30, 30)'
+    el.style.setProperty('--oas-color-primary', '#123456')
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-drawer-portal]') as HTMLElement
+    expect(getComputedStyle(el).direction).toBe('rtl')
+    expect(portal.style.direction).toBe('rtl')
+    expect(portal.style.color).toBe('rgb(200, 30, 30)')
+    const varValue = getComputedStyle(el).getPropertyValue('--oas-color-primary')
+    if (varValue) expect(portal.style.getPropertyValue('--oas-color-primary')).toBe('#123456')
+  })
+
+  it('打开态直接移除 DOM：无孤儿宿主、插槽节点还原宿主、重连后 portal 重建', async () => {
+    const el = mount(
+      { visible: '', 'append-to': 'body' },
+      `<strong>正文</strong><span slot="title">标题</span><div slot="footer">页脚</div>`,
+    )
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeInstanceOf(HTMLElement)
+    el.remove()
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
+    expect(el.querySelector('strong')).toBeInstanceOf(HTMLElement)
+    expect(el.querySelector('div[slot="footer"]')).toBeInstanceOf(HTMLElement)
+    document.body.appendChild(el)
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')!.querySelector('strong')?.textContent).toBe('正文')
+  })
+
+  it('append-to portal 宿主层级跟随 mask 档位（根层叠上下文竞争），关闭即回收不占档', async () => {
+    const el = mount({ visible: '', 'append-to': 'body', 'z-index': '2000' }, '内容')
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-drawer-portal]') as HTMLElement
+    const mask = portal.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    expect(mask.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + 2000 + 0)')
+    expect(portal.style.zIndex).toBe(mask.style.zIndex)
+    el.removeAttribute('visible')
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeInstanceOf(HTMLElement)
+    document
+      .querySelector('[data-oas-drawer-portal]')!
+      .shadowRoot!.querySelector('.panel')!
+      .dispatchEvent(new Event('transitionend'))
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
+  })
+
+  it('append-to portal：普通 update 不重复做外部层级协调（自抬收窄到打开边沿/栈序，防内部下拉引发自抬）', async () => {
+    const el = mount({ visible: '', 'append-to': 'body' }, '内容')
+    await Promise.resolve()
+    vi.mocked(getActiveOverlayMaxZ).mockClear()
+    el.setAttribute('ok-text', '自定义确定')
+    await Promise.resolve()
+    el.setAttribute('loading', '')
+    await Promise.resolve()
+    expect(vi.mocked(getActiveOverlayMaxZ).mock.calls.length, '普通 update 期间零次外部协调').toBe(0)
+  })
+
+  it('append-to portal 焦点陷阱：插槽按钮进圈，末项 Tab 回圈首（不漏 body）', async () => {
+    const el = mount(
+      { visible: '', 'append-to': 'body' },
+      `<div slot="footer"><button id="slot-a">甲</button><button id="slot-b">乙</button></div>`,
+    )
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-drawer-portal]')!
+    const btnB = portal.querySelector('#slot-b') as HTMLElement
+    const closeBtn = portal.shadowRoot!.querySelector<HTMLElement>('.close-btn')!
+    btnB.focus()
+    expect(document.activeElement).toBe(btnB)
+    // 焦点在圈末（插槽末项）：Tab 应被陷阱拦截回圈首 ✕；插槽按钮须进入焦点圈
+    btnB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(
+      portal.shadowRoot!.activeElement === closeBtn || document.activeElement !== btnB,
+      'Tab 从插槽末项回圈首（焦点陷阱在 portal 态识别插槽内焦点）',
+    ).toBe(true)
+  })
+
+  it('打开中动态切换 append-to（body→自定义容器）：插槽内容跟随迁移不丢', async () => {
+    const holder = document.createElement('div')
+    holder.id = 'drawer-target'
+    document.body.appendChild(holder)
+    const el = mount({ visible: '', 'append-to': 'body' }, `<strong>正文</strong><div slot="footer">底栏</div>`)
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-drawer-portal]')!.querySelector('strong')?.textContent).toBe('正文')
+    el.setAttribute('append-to', '#drawer-target')
+    await Promise.resolve()
+    const portal = holder.querySelector('[data-oas-drawer-portal]')!
+    expect(portal.querySelector('strong')?.textContent).toBe('正文')
+    expect(portal.querySelector('div[slot="footer"]')?.textContent).toBe('底栏')
+    // 旧宿主已回收
+    expect(document.body.querySelectorAll(':scope > [data-oas-drawer-portal]').length).toBe(0)
   })
 
   it('z-index 属性覆盖默认档位（mask/panel 走 CSS 变量链 + 偏移）', () => {

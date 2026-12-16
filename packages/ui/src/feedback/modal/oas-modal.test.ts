@@ -3,6 +3,13 @@ import { OASModal } from './index.js'
 import { OASDrawer } from '../drawer/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
+import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
+
+// 外部层级协调计数用可检桩包装（行为保持原实现——happy-dom 下仍按 NaN 兜底）
+vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/overlay-portal.js')>()
+  return { ...actual, getActiveOverlayMaxZ: vi.fn(actual.getActiveOverlayMaxZ) }
+})
 
 function mount(attrs: Record<string, string> = {}): OASModal {
   const el = new OASModal()
@@ -856,6 +863,214 @@ describe('OASModal 一期能力增强', () => {
     el.setAttribute('append-to', '#no-such-node')
     await Promise.resolve()
     expect(el.shadowRoot!.querySelectorAll('.dialog').length).toBe(1)
+  })
+
+  // —— append-to portal：插槽桥接 + 上下文转发（裸宿主曾丢全部插槽内容 / 断主题与 RTL） ——
+
+  /** append-to portal 场景专用挂载：内容先于连接写入（portal 桥接按连接时子节点全量搬运） */
+  function mountPortal(content: string, attrs: Record<string, string> = {}): OASModal {
+    const el = new OASModal()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = content
+    document.body.appendChild(el)
+    return el
+  }
+
+  it('append-to=body 打开：portal 内默认插槽与命名插槽内容真实渲染；关闭后宿主子节点顺序逐字节复原', async () => {
+    const el = mountPortal(
+      `默认<strong>加粗</strong><span slot="title">标题</span><div slot="footer">自定义底栏</div>`,
+      {
+        visible: '',
+        'append-to': 'body',
+      },
+    )
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-modal-portal]')!
+    // 全部 light 子节点桥接进 portal 宿主（含裸文本与命名插槽载体）——裸宿主时代全部 0×0 丢失
+    expect(portal.textContent).toContain('默认')
+    expect(portal.querySelector('strong')?.textContent).toBe('加粗')
+    expect(portal.querySelector('span[slot="title"]')?.textContent).toBe('标题')
+    expect(portal.querySelector('div[slot="footer"]')?.textContent).toBe('自定义底栏')
+    // slot 分配真实命中：portal shadow 的 slot 元素从宿主 light DOM 投影
+    const root = portal.shadowRoot!
+    const titleAssigned = root.querySelector<HTMLSlotElement>('slot[name="title"]')!.assignedNodes()
+    expect(titleAssigned.map((n) => n.textContent)).toContain('标题')
+    expect(
+      root
+        .querySelector<HTMLSlotElement>('slot[name="footer"]')!
+        .assignedNodes()
+        .some((n) => n.textContent?.includes('自定义底栏')),
+    ).toBe(true)
+    expect(
+      (root.querySelectorAll('.body slot:not([name])')[0] as HTMLSlotElement)
+        .assignedNodes()
+        .map((n) => n.textContent)
+        .join(''),
+    ).toBe('默认加粗')
+    // 内置按钮组被 footer 插槽覆盖（footerActions 隐藏）——插槽判定在桥接态仍然生效
+    expect(root.querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(true)
+    // 关闭：插槽节点按原文档序还原到宿主元素（关闭过渡在 portal 内播完后才回收——同帧拆会打断过渡）
+    el.removeAttribute('visible')
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeInstanceOf(HTMLElement)
+    document
+      .querySelector('[data-oas-modal-portal]')!
+      .shadowRoot!.querySelector('.dialog')!
+      .dispatchEvent(new Event('transitionend'))
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeNull()
+    expect(el.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    const seq = [...el.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? `#${n.textContent}` : n.nodeName))
+    expect(seq).toEqual(['#默认', 'STRONG', 'SPAN', 'DIV'])
+  })
+
+  it('append-to + template[slot=footer]：模板节点打开/关闭内容不丢', async () => {
+    const el = mountPortal(`<template slot="footer"><span>模板底栏</span></template>`, {
+      visible: '',
+      'append-to': 'body',
+    })
+    await Promise.resolve()
+    const tpl = document.querySelector('[data-oas-modal-portal]')!.querySelector('template[slot="footer"]')!
+    expect((tpl as HTMLTemplateElement).content.querySelector('span')?.textContent).toBe('模板底栏')
+    // footer 插槽判定把模板视作真实内容（内置按钮组隐藏）——桥接态判定不失效
+    expect(
+      document
+        .querySelector('[data-oas-modal-portal]')!
+        .shadowRoot!.querySelector('.footer-actions')!
+        .hasAttribute('hidden'),
+    ).toBe(true)
+    el.removeAttribute('visible')
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeInstanceOf(HTMLElement)
+    document
+      .querySelector('[data-oas-modal-portal]')!
+      .shadowRoot!.querySelector('.dialog')!
+      .dispatchEvent(new Event('transitionend'))
+    await Promise.resolve()
+    expect(el.querySelector('template[slot="footer"]')).toBeInstanceOf(HTMLTemplateElement)
+  })
+
+  it('append-to portal 上下文转发：宿主局部 RTL / 排版继承 / 主题变量进 portal 宿主（inline 通道）', async () => {
+    const el = mountPortal('内容', { visible: '', 'append-to': 'body' })
+    el.style.direction = 'rtl'
+    el.style.color = 'rgb(200, 30, 30)'
+    el.style.setProperty('--oas-color-primary', '#123456')
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-modal-portal]') as HTMLElement
+    // 继承排版上下文（direction/color）不走 var 通道——bare host 时代全部退回浏览器默认
+    expect(getComputedStyle(el).direction).toBe('rtl')
+    expect(portal.style.direction).toBe('rtl')
+    expect(portal.style.color).toBe('rgb(200, 30, 30)')
+    // 主题变量：happy-dom 解析不出自定义属性 computed 时允许未污染（真实浏览器必转发）
+    const varValue = getComputedStyle(el).getPropertyValue('--oas-color-primary')
+    if (varValue) expect(portal.style.getPropertyValue('--oas-color-primary')).toBe('#123456')
+  })
+
+  it('append-to portal 状态属性镜像：loading/type 等宿主状态同步到 portal 宿主（:host([loading]) 规则前提）', async () => {
+    const el = mountPortal('内容', { visible: '', 'append-to': 'body' })
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-modal-portal]')!
+    el.setAttribute('loading', '')
+    await Promise.resolve()
+    expect(portal.hasAttribute('loading')).toBe(true)
+    el.setAttribute('type', 'success')
+    await Promise.resolve()
+    expect(portal.getAttribute('type')).toBe('success')
+    el.removeAttribute('loading')
+    await Promise.resolve()
+    expect(portal.hasAttribute('loading')).toBe(false)
+  })
+
+  it('append-to portal 宿主层级跟随 mask 档位（根层叠上下文竞争），关闭即回收不占档', async () => {
+    const el = mountPortal('内容', { visible: '', 'append-to': 'body', 'z-index': '2000' })
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-modal-portal]') as HTMLElement
+    const mask = portal.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    expect(mask.style.zIndex).toBe('calc(var(--oas-z-index-base, 0) + 2000)')
+    expect(portal.style.zIndex).toBe(mask.style.zIndex)
+    // 关闭：portal 宿主在关闭动画播完后回收（关闭态档位不进共享层级账本，再开重新挂载）
+    el.removeAttribute('visible')
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeInstanceOf(HTMLElement)
+    document
+      .querySelector('[data-oas-modal-portal]')!
+      .shadowRoot!.querySelector('.dialog')!
+      .dispatchEvent(new Event('transitionend'))
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeNull()
+  })
+
+  it('append-to portal：普通 update 不重复做外部层级协调（自抬收窄到打开边沿/栈序，防内部下拉引发自抬）', async () => {
+    const el = mountPortal('内容', { visible: '', 'append-to': 'body' })
+    await Promise.resolve()
+    vi.mocked(getActiveOverlayMaxZ).mockClear()
+    // 触发多次 update（属性变化 / 宿主 mutation 回灌）：协调只在打开边沿与栈序变化时进行
+    el.setAttribute('ok-text', '自定义确定')
+    await Promise.resolve()
+    el.setAttribute('cancel-text', '自定义取消')
+    await Promise.resolve()
+    el.querySelector('strong')?.setAttribute('data-x', '1')
+    await Promise.resolve()
+    expect(vi.mocked(getActiveOverlayMaxZ).mock.calls.length, '普通 update 期间零次外部协调').toBe(0)
+  })
+
+  it('append-to portal 焦点陷阱：no-footer 时隐藏内置按钮不入圈，插槽末项 Tab 回圈首（不漏 body）', async () => {
+    const el = mountPortal(`<button id="slot-a">甲</button><button id="slot-b">乙</button>`, {
+      visible: '',
+      'append-to': 'body',
+      'no-footer': '',
+    })
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-modal-portal]')!
+    const btnB = portal.querySelector('#slot-b') as HTMLElement
+    const closeBtn = portal.shadowRoot!.querySelector<HTMLElement>('.close-btn')!
+    btnB.focus()
+    expect(document.activeElement).toBe(btnB)
+    // 焦点在圈末（插槽末项）：Tab 应被陷阱拦截回圈首 ✕；隐藏的内置按钮不得占据圈末位
+    btnB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(
+      portal.shadowRoot!.activeElement === closeBtn || document.activeElement !== btnB,
+      'Tab 从插槽末项回圈首（焦点陷阱在 portal 态识别插槽内焦点）',
+    ).toBe(true)
+  })
+
+  it('打开中动态切换 append-to（body→自定义容器）：插槽内容跟随迁移不丢', async () => {
+    const holder = document.createElement('div')
+    holder.id = 'modal-target'
+    document.body.appendChild(holder)
+    const el = mountPortal(`<strong>正文</strong><div slot="footer">底栏</div>`, {
+      visible: '',
+      'append-to': 'body',
+    })
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')!.querySelector('strong')?.textContent).toBe('正文')
+    el.setAttribute('append-to', '#modal-target')
+    await Promise.resolve()
+    const portal = holder.querySelector('[data-oas-modal-portal]')!
+    expect(portal.querySelector('strong')?.textContent).toBe('正文')
+    expect(portal.querySelector('div[slot="footer"]')?.textContent).toBe('底栏')
+    // 旧宿主已回收
+    expect(document.body.querySelectorAll(':scope > [data-oas-modal-portal]').length).toBe(0)
+  })
+
+  it('打开态直接移除 DOM：无孤儿宿主、插槽节点还原宿主、重连后 portal 重建', async () => {
+    const el = mountPortal(`<strong>正文</strong><span slot="title">标题</span>`, {
+      visible: '',
+      'append-to': 'body',
+    })
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeInstanceOf(HTMLElement)
+    el.remove()
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')).toBeNull()
+    expect(el.querySelector('strong')).toBeInstanceOf(HTMLElement)
+    expect(el.querySelector('span[slot="title"]')).toBeInstanceOf(HTMLElement)
+    // 重连：visible 属性仍在，portal 重建且插槽重新桥接
+    document.body.appendChild(el)
+    await Promise.resolve()
+    expect(document.querySelector('[data-oas-modal-portal]')!.querySelector('strong')?.textContent).toBe('正文')
   })
 
   // —— P9 position top ——
