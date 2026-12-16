@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { acquireModalInert } from './overlay-inert.js'
 import { setConfigContextAnchor, clearConfigContextAnchor } from '@oas-ui/core/config-context'
+import { OASModal } from '../feedback/modal/oas-modal.js'
 
 /** 造一个 body 直接子节点（背景兄弟或模态壳） */
 function child(id: string): HTMLElement {
@@ -309,5 +310,115 @@ describe('shared/overlay-inert', () => {
     expect(bg.hasAttribute('inert'), 'x-app 外背景屏蔽').toBe(true)
     release()
     expect(bg.hasAttribute('inert'), '释放还原').toBe(false)
+  })
+
+  // —— slot 投影宿主场景：模态位于自定义元素 light DOM、经其 shadow 内 <slot> 投影至扁平树 ——
+
+  function defineXCard(name: string): typeof HTMLElement {
+    class XCard extends HTMLElement {
+      constructor() {
+        super()
+        this.attachShadow({ mode: 'open' })
+      }
+    }
+    if (!customElements.get(name)) customElements.define(name, XCard)
+    return customElements.get(name) as typeof HTMLElement
+  }
+
+  it('slot 投影宿主（x-card shadow 包裹）内原位模态：shadow 路径链豁免、slot 外控件仍屏蔽、关闭精确还原', () => {
+    defineXCard('x-card-inert-slot')
+    const bg = child('bg-slot')
+    const xCard = document.createElement('x-card-inert-slot')
+    xCard.id = 'x-card-slot'
+    document.body.appendChild(xCard)
+    // 真实卡片形态：shadow 内 .card-link > .card > .body > <slot>；slot 之外另有独立可聚焦按钮与兄弟分支
+    xCard.shadowRoot!.innerHTML =
+      '<div class="card-link"><div class="card"><div class="body"><slot></slot></div></div></div>' +
+      '<button class="outside" type="button">slot 外按钮</button><div class="shadow-sibling"></div>'
+    const demoBody = document.createElement('div')
+    demoBody.className = 'demo-body'
+    const modal = document.createElement('div')
+    modal.id = 'modal-basic'
+    modal.setAttribute('role', 'dialog')
+    demoBody.appendChild(modal)
+    const header = document.createElement('div')
+    header.className = 'demo-header'
+    // 宿主 light DOM：投影内容容器（路径）与兄弟分支（非路径）
+    xCard.append(header, demoBody)
+    const root = xCard.shadowRoot!
+    const cardLink = root.querySelector<HTMLElement>('.card-link')!
+    const card = root.querySelector<HTMLElement>('.card')!
+    const body = root.querySelector<HTMLElement>('.body')!
+    const slot = root.querySelector<HTMLElement>('slot')!
+    const outside = root.querySelector<HTMLElement>('.outside')!
+    const shadowSibling = root.querySelector<HTMLElement>('.shadow-sibling')!
+
+    const release = acquireModalInert(modal)
+    expect(xCard.hasAttribute('inert'), '宿主自身豁免').toBe(false)
+    expect(cardLink.hasAttribute('inert'), 'shadow 路径 .card-link 豁免（扁平树 slot 投影链）').toBe(false)
+    expect(card.hasAttribute('inert'), 'shadow 路径 .card 豁免').toBe(false)
+    expect(body.hasAttribute('inert'), 'shadow 路径 .body 豁免').toBe(false)
+    expect(slot.hasAttribute('inert'), 'shadow 路径 <slot> 豁免').toBe(false)
+    expect(modal.hasAttribute('inert'), '投影 modal 自身豁免').toBe(false)
+    expect(header.hasAttribute('inert'), 'light DOM 路径外兄弟分支屏蔽').toBe(true)
+    expect(outside.hasAttribute('inert'), 'shadow 内 slot 之外的独立控件仍屏蔽（不过度豁免）').toBe(true)
+    expect(shadowSibling.hasAttribute('inert'), 'shadow 内路径外兄弟分支屏蔽').toBe(true)
+    expect(bg.hasAttribute('inert'), 'x-card 外背景兄弟屏蔽').toBe(true)
+
+    release()
+    for (const [label, el] of [
+      ['card-link', cardLink],
+      ['card', card],
+      ['body', body],
+      ['slot', slot],
+      ['header', header],
+      ['outside', outside],
+      ['shadow-sibling', shadowSibling],
+      ['bg', bg],
+    ] as const) {
+      expect(el.hasAttribute('inert'), `释放后 ${label} 精确还原`).toBe(false)
+    }
+  })
+
+  it('嵌套 oas-modal（外层 light DOM 内原位内层）：外层 dialog 无 inert、内层可聚焦、关内层焦点与豁免回退外层', async () => {
+    if (!customElements.get('oas-modal')) customElements.define('oas-modal', OASModal)
+    const bg = child('bg-nest')
+    const outer = document.createElement('oas-modal') as HTMLElement
+    outer.id = 'outer'
+    outer.setAttribute('visible', '')
+    outer.setAttribute('transition', 'none')
+    outer.innerHTML = '<p>外层</p>'
+    document.body.appendChild(outer)
+    await Promise.resolve()
+    const outerDialog = outer.shadowRoot!.querySelector<HTMLElement>('.dialog')!
+    const outerFooter = outer.shadowRoot!.querySelector<HTMLElement>('.footer')!
+    const outerCancel = outer.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!
+    expect(outer.shadowRoot!.activeElement, '外层打开后默认聚焦取消按钮').toBe(outerCancel)
+
+    const inner = document.createElement('oas-modal') as HTMLElement
+    inner.id = 'inner'
+    inner.setAttribute('visible', '')
+    inner.setAttribute('transition', 'none')
+    inner.innerHTML = '<p>内层</p>'
+    outer.appendChild(inner)
+    await Promise.resolve()
+    const innerCancel = inner.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!
+    expect(inner.hasAttribute('inert'), '内层（栈顶锚点）豁免').toBe(false)
+    expect(outerDialog.hasAttribute('inert'), '外层 .dialog（扁平树经 slot 的路径节点）豁免').toBe(false)
+    expect(outerFooter.hasAttribute('inert'), '外层路径外区域（footer）被栈顶屏蔽').toBe(true)
+    expect(bg.hasAttribute('inert'), '背景保持屏蔽').toBe(true)
+    expect(innerCancel.hasAttribute('inert'), '内层取消按钮可交互').toBe(false)
+    expect(inner.shadowRoot!.activeElement, '内层可聚焦（打开即聚焦取消按钮）').toBe(innerCancel)
+
+    inner.removeAttribute('visible')
+    await Promise.resolve()
+    expect(outerDialog.hasAttribute('inert'), '关内层后外层 .dialog 保持豁免').toBe(false)
+    expect(outerFooter.hasAttribute('inert'), '关内层后外层 footer 恢复可交互').toBe(false)
+    expect(bg.hasAttribute('inert'), '外层仍在，背景保持屏蔽').toBe(true)
+    expect(document.activeElement, '焦点回退外层模态').toBe(outer)
+
+    outer.removeAttribute('visible')
+    await Promise.resolve()
+    expect(bg.hasAttribute('inert'), '全部关闭后背景还原').toBe(false)
   })
 })

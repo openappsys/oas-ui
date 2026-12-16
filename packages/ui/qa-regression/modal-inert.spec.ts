@@ -24,6 +24,8 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
+    // firefox 引擎级 scroll-linked 定位性能提示（非组件缺陷）
+    if (/scroll-linked positioning effect/i.test(msg.text())) return
     p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
   })
 })
@@ -914,6 +916,180 @@ test('fullscreen 内原位 modal：fs 元素（owner）不被 inert、fs 外背�
   expect(await page.evaluate(() => document.getElementById('bg-z')!.hasAttribute('inert')), '关闭后背景还原').toBe(
     false,
   )
+
+  expect(
+    (page as ConsolePage).__oasConsole,
+    `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
+  ).toEqual([])
+})
+
+test('文档站 modal 页：DemoBlock 卡片（oas-card slot 投影）内原位 modal——焦点进入、Tab、背景点击不可穿透、Esc 全还原', async ({
+  page,
+}) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.waitForFunction(
+    () => {
+      const btn = document.querySelector('.demo-block .demo-block__body oas-button') as
+        | (HTMLElement & { shadowRoot: ShadowRoot })
+        | null
+      return btn?.shadowRoot?.querySelector('[part="button"]') != null && btn.getBoundingClientRect().height > 0
+    },
+    undefined,
+    { timeout: 15000 },
+  )
+
+  // 真实鼠标点击第一个 DemoBlock 的「打开对话框」按钮（先滚入视口居中，避开顶部提示条）。
+  // 临时加 no-mask-close：默认 maskClosable 下点击背景坐标会先命中全屏遮罩并按「点遮罩关闭」
+  // 语义关掉 #modal-basic；本用例把该语义隔离，专测背景 inert 不可穿透（Esc 关闭还原见后）。
+  await page.evaluate(() => {
+    document.getElementById('modal-basic')!.setAttribute('no-mask-close', '')
+    const btn = document.querySelector('.demo-block .demo-block__body oas-button') as HTMLElement
+    btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  })
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null)))))
+  const triggerPt = await page.evaluate(() => {
+    const btn = document.querySelector('.demo-block .demo-block__body oas-button') as HTMLElement & {
+      shadowRoot: ShadowRoot
+    }
+    const inner = btn.shadowRoot.querySelector('[part="button"]') as HTMLElement
+    const r = inner.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  // 真实指针点击（down/up 分离）：WebKit 鼠标点击按钮不自动聚焦且会把已有焦点退回 body，
+  // 在 mouseup 触发 click 前把触发按钮设为活动元素，确保「关闭后焦点归还触发按钮」的 opener
+  // 语义在三引擎下都可测（事件仍走真实指针命中路径）
+  await page.mouse.move(triggerPt.x, triggerPt.y)
+  await page.mouse.down()
+  await page.evaluate(() => {
+    const btn = document.querySelector('.demo-block .demo-block__body oas-button') as HTMLElement & {
+      shadowRoot: ShadowRoot
+    }
+    btn.shadowRoot.querySelector<HTMLElement>('[part="button"]')?.focus()
+  })
+  await page.mouse.up()
+
+  // 等打开过渡结束（data-open + 静息态 transform 归 none）
+  await page.waitForFunction(
+    () => {
+      const m = document.getElementById('modal-basic') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      if (!m?.hasAttribute('visible')) return false
+      const dialog = m.shadowRoot?.querySelector('.dialog') as HTMLElement | null
+      return !!dialog?.hasAttribute('data-open') && getComputedStyle(dialog).transform === 'none'
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+
+  const probeActive = () =>
+    page.evaluate(() => {
+      let ae: Element | null = document.activeElement
+      while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
+      const modal = document.getElementById('modal-basic') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      const cancel = modal?.shadowRoot?.querySelector('[part="cancel"]') ?? null
+      const ok = modal?.shadowRoot?.querySelector('[part="ok"]') ?? null
+      const card = document.querySelector('.demo-block') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      return {
+        documentActive: document.activeElement?.tagName ?? null,
+        documentActiveId: document.activeElement?.id ?? '',
+        deepTag: ae?.tagName ?? null,
+        deepPart: ae?.getAttribute('part') ?? '',
+        isCancel: cancel != null && ae === cancel,
+        isOk: ok != null && ae === ok,
+        cardLinkInert: card?.shadowRoot?.querySelector('.card-link')?.hasAttribute('inert') ?? null,
+      }
+    })
+
+  // 1. 打开后深焦点链抵达 #modal-basic 的 [part="cancel"]（卡片 shadow 路径不得被 inert）
+  const opened = await probeActive()
+  expect(opened.cardLinkInert, `oas-card shadow 路径 .card-link 不被 inert（实际态：${JSON.stringify(opened)}）`).toBe(
+    false,
+  )
+  expect(opened.isCancel, `打开后深焦点抵达 #modal-basic 取消按钮（实际态：${JSON.stringify(opened)}）`).toBe(true)
+
+  // 2. 真实 Tab：焦点移至 #modal-basic 的 [part="ok"]（不离开模态）
+  await page.keyboard.press('Tab')
+  const afterTab = await probeActive()
+  expect(afterTab.isOk, `Tab 后焦点移至 #modal-basic 确定按钮（实际态：${JSON.stringify(afterTab)}）`).toBe(true)
+
+  // 3. 真实鼠标点击背景「打开（设置 visible）」按钮中心坐标：#modal-ctrl 不得打开、#modal-basic 仍打开
+  await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    bgBtn?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  })
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null)))))
+  const bgPt = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('.demo-block .demo-block__body oas-button')] as HTMLElement[]
+    const bgBtn = btns.find((b) => (b.textContent ?? '').includes('打开（设置 visible）'))
+    if (!bgBtn) throw new Error('未找到背景「打开（设置 visible）」按钮')
+    const inner = (bgBtn.shadowRoot?.querySelector('[part="button"]') as HTMLElement | null) ?? bgBtn
+    const r = inner.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  const bgHit = await page.evaluate(({ x, y }) => {
+    const chain: string[] = []
+    let cur: Node | null = document.elementFromPoint(x, y)
+    while (cur) {
+      const el = cur instanceof Element ? cur : null
+      chain.push(
+        el
+          ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.className ? `.${String(el.className)}` : ''}`
+          : cur.nodeName,
+      )
+      cur = cur.parentNode
+      if (cur instanceof ShadowRoot) cur = cur.host
+    }
+    return chain
+  }, bgPt)
+  await page.mouse.click(bgPt.x, bgPt.y)
+  const afterBgClick = await page.evaluate(() => ({
+    ctrlVisible: document.getElementById('modal-ctrl')?.hasAttribute('visible') ?? null,
+    basicVisible: document.getElementById('modal-basic')?.hasAttribute('visible') ?? null,
+  }))
+  expect(afterBgClick.ctrlVisible, '背景按钮被 inert 拦截：#modal-ctrl 不得打开').toBe(false)
+  expect(afterBgClick.basicVisible, `#modal-basic 仍打开（点击未穿透/误关）；点击命中链：${bgHit.join(' < ')}`).toBe(
+    true,
+  )
+
+  // 4. 真实 Escape：关闭、inert 全部还原、焦点归还触发按钮、body 滚动锁还原
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(
+    () => document.getElementById('modal-basic')?.hasAttribute('visible') === false,
+    undefined,
+    {
+      timeout: 8000,
+    },
+  )
+  const afterEsc = await page.evaluate(() => {
+    const left: string[] = []
+    const walk = (root: Document | ShadowRoot): void => {
+      for (const el of root.querySelectorAll('[inert]')) {
+        left.push(`${el.tagName.toLowerCase()}${el.className ? `.${String(el.className)}` : ''}`)
+      }
+      for (const el of root.querySelectorAll('*')) {
+        if (el.shadowRoot) walk(el.shadowRoot)
+      }
+    }
+    walk(document)
+    const trigger = document.querySelector('.demo-block .demo-block__body oas-button') as
+      | (HTMLElement & { shadowRoot: ShadowRoot })
+      | null
+    let ae: Element | null = document.activeElement
+    while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement
+    const triggerInner = trigger?.shadowRoot?.querySelector('[part="button"]') ?? null
+    return {
+      lightInert: document.querySelectorAll('[inert]').length,
+      shadowInert: left,
+      focusOnTrigger: ae === trigger || ae === triggerInner,
+      deepTag: ae?.tagName ?? null,
+      bodyOverflow: document.body.style.overflow,
+    }
+  })
+  expect(afterEsc.lightInert, 'Esc 后 document 内无残留 inert').toBe(0)
+  expect(afterEsc.shadowInert, `Esc 后 shadow 内无残留 inert（实际：${afterEsc.shadowInert.join(', ')}）`).toEqual([])
+  expect(afterEsc.focusOnTrigger, `焦点归还触发按钮（实际：${afterEsc.deepTag}）`).toBe(true)
+  expect(afterEsc.bodyOverflow, 'body 滚动锁已还原（body.style.overflow 为空）').toBe('')
 
   expect(
     (page as ConsolePage).__oasConsole,

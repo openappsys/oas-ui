@@ -8,9 +8,16 @@
  *
  * 语义（登记序栈）：
  * - 活跃模态集合按「最近激活」排序，末位为栈顶；每次集合变化全量重算。
- * - 只豁免**栈顶模态**的可交互根路径：路径 = 锚点元素（原位形态 = 组件元素；portal
- *   形态 = portal 宿主——交互面已随面板搬入宿主）及其到 body 的祖先链；路径上的兄弟
- *   分支逐层钻取继续判定，路径外子树整棵设 inert。
+ * - 只豁免**栈顶模态**的可交互扁平树根路径：路径 = 锚点元素（原位形态 = 组件元素；
+ *   portal 形态 = portal 宿主——交互面已随面板搬入宿主）及其到 body 的**扁平树**祖先链
+ *   （经 `flatParent`：被投影的 light 节点走 assignedSlot，shadow 顶层节点走 host，其余取
+ *   物理父节点）；路径上的兄弟分支逐层钻取继续判定，路径外子树整棵设 inert。
+ *   **slot 投影规则**：模态位于自定义元素 light DOM、经其 shadow 内 `<slot>` 投影进扁平树时，
+ *   其 shadow 外层容器（如 `.card-link > .card > .body > <slot>`）虽在物理 DOM 上不是模态
+ *   祖先，但属于扁平树祖先链——整条链收进豁免路径（不设 inert），否则 `<slot>` 外层的 inert
+ *   会沿扁平树「shadow 容器 → `<slot>` → 投影 light 节点」传播，把整个模态屏蔽（自锁）。
+ *   此时宿主 shadow 内 `<slot>` 之外的独立控件/兄弟分支仍按原规则被设 inert（不过度豁免）；
+ *   宿主 light DOM 中不在路径上的兄弟分支同样按原规则处理。
  * - 嵌套模态：下层模态不在栈顶豁免路径内即被栈顶屏蔽（读屏/查找不触达背景）；栈顶
  *   关闭释放时重算自动回退，豁免路径切换到下一层模态。
  * - 精确还原：本轮施加时记录每个节点的原始状态；还原时原带 `inert` 的节点保持 inert
@@ -50,18 +57,21 @@ let applied: Array<{ node: HTMLElement; hadInert: boolean }> = []
  * 栈顶模态的可交互根集合（重算时实时收集，动态反映 portal 会话与 DOM 移动）：
  * - 锚点：portal 宿主已连接时取宿主（交互面随面板搬入宿主，组件壳只是搬走后的空壳）；
  *   否则取组件元素本身（原位形态，面板栖身其 shadow）。锚点子树整体豁免（含内部后代）。
- * - 路径：锚点到 body 的**组合父链**（物理 parentNode 上溯，遇 ShadowRoot 跨界到 host）——
- *   只豁免自身不被 inert 并继续钻取内部兄弟分支（路径节点内部的模态兄弟分支仍要被屏蔽，
- *   不得整棵跳过）。shadow 内锚点（原位模态栖身自定义元素 shadow / fullscreen 形态宿主
- *   挂 owner.shadowRoot）的组合链覆盖 shadow host 及其外部祖先——不补链则 `contains` 跨
- *   shadow 恒 false，body 层判定会把宿主整棵 inert，连带 shadow 内模态自锁。
- *   portal 形态（宿主在 body 下）组合链只从宿主向上，不豁免 owner 的祖先链：其原位子树
+ * - 路径：锚点到 body 的**扁平父链**（`flatParent` 上溯：被投影 light 节点经 assignedSlot
+ *   进宿主 shadow、shadow 顶层节点跨界到 host、其余物理 parentNode）——只豁免自身不被 inert
+ *   并继续钻取内部兄弟分支（路径节点内部的模态兄弟分支仍要被屏蔽，不得整棵跳过）。
+ *   shadow 内锚点（原位模态栖身自定义元素 shadow / fullscreen 形态宿主挂 owner.shadowRoot）
+ *   的扁平链覆盖 shadow host 及其外部祖先——不补链则 `contains` 跨 shadow 恒 false，body
+ *   层判定会把宿主整棵 inert，连带 shadow 内模态自锁。light 节点经 `<slot>` 投影进宿主
+ *   shadow 时，扁平链还会经过 slot 及 shadow 外层容器（卡片 `.card-link > .card > .body`
+ *   等形态）——同样收进路径，避免 shadow 容器被误设 inert 后沿扁平树屏蔽投影内容。
+ *   portal 形态（宿主在 body 下）扁平链只从宿主向上，不豁免 owner 的祖先链：其原位子树
  *   （嵌套时的下层模态容器）可被栈顶屏蔽——「只豁免栈顶路径」的嵌套语义落点。
  */
 interface InertRoots {
   /** 可交互锚点（模态元素或 portal 宿主）：自身及其子树整体豁免 */
   anchors: HTMLElement[]
-  /** 豁免路径节点（锚点到 body 的组合父链）：只豁免自身，内部继续钻取判定 */
+  /** 豁免路径节点（锚点到 body 的扁平父链，含 slot 及 shadow 外层容器）：只豁免自身，内部继续钻取判定 */
   path: HTMLElement[]
 }
 
@@ -69,46 +79,68 @@ function collectRoots(entry: InertEntry): InertRoots {
   const host = entry.getPortalHost()
   const anchor = host && host.isConnected ? host : entry.modal
   const roots: InertRoots = { anchors: [anchor], path: [] }
-  let cur: Node | null = anchor.parentNode
+  let cur: Node | null = flatParent(anchor)
   while (cur && cur !== document.body && cur !== document.documentElement) {
-    if (cur instanceof HTMLElement) {
-      roots.path.push(cur)
-      cur = cur.parentNode
-    } else if (cur instanceof ShadowRoot) {
-      cur = cur.host
-    } else {
-      break
-    }
+    if (!(cur instanceof HTMLElement)) break
+    roots.path.push(cur)
+    cur = flatParent(cur)
   }
   return roots
 }
 
+/** light 子节点被投影到的 `<slot>`：浏览器原生取 assignedSlot；未实现 assignedSlot 的 DOM 环境
+ *  （如 happy-dom）回退扫描宿主 shadowRoot 内 slot.assignedNodes()，两路判定语义一致 */
+function assignedSlotOf(node: Element): HTMLSlotElement | null {
+  if (node.assignedSlot) return node.assignedSlot
+  const parent = node.parentNode
+  if (!(parent instanceof HTMLElement) || !parent.shadowRoot) return null
+  for (const slot of Array.from(parent.shadowRoot.querySelectorAll('slot'))) {
+    if (slot.assignedNodes().includes(node)) return slot
+  }
+  return null
+}
+
 /**
- * 组合树包含：物理 `contains` 的跨 shadow 版——从 node 沿 parentNode 上溯、遇 ShadowRoot
- * 跨界到 host，判命中 container。**不经 config-context 锚点跳转**：portal 宿主的锚点会把
- * 它逻辑挂回 owner 链，若「包含」判定走锚点，下层模态的宿主容器（栈顶宿主的物理兄弟）
- * 会被误判为「包含栈顶锚点」而豁免——嵌套模态「只豁免栈顶路径」的屏蔽随之失效。
+ * 扁平树父节点（组合树上溯）：被 slot 投影的 light 节点 → assignedSlot（投影落点在宿主
+ * shadow 内）；shadow 顶层节点（parentNode 为 ShadowRoot）→ host；其余取物理父节点。
+ * **不经 config-context 锚点跳转**（同 composedContains 的嵌套语义约束）。
+ */
+function flatParent(node: Node): Node | null {
+  if (node instanceof Element) {
+    const slot = assignedSlotOf(node)
+    if (slot) return slot
+  }
+  const parent = node.parentNode
+  return parent instanceof ShadowRoot ? parent.host : parent
+}
+
+/**
+ * 扁平树包含：物理 `contains` 的跨 shadow + slot 投影版——从 node 沿 `flatParent` 上溯
+ * （被投影 light 节点经 assignedSlot 进宿主 shadow、shadow 顶层节点跨界到 host），判命中
+ * container。**不经 config-context 锚点跳转**：portal 宿主的锚点会把它逻辑挂回 owner 链，
+ * 若「包含」判定走锚点，下层模态的宿主容器（栈顶宿主的物理兄弟）会被误判为「包含栈顶锚点」
+ * 而豁免——嵌套模态「只豁免栈顶路径」的屏蔽随之失效。
  */
 function composedContains(container: HTMLElement, node: HTMLElement): boolean {
   let cur: Node | null = node
   while (cur) {
     if (cur === container) return true
-    cur = cur.parentNode
-    if (cur instanceof ShadowRoot) cur = cur.host
+    cur = flatParent(cur)
   }
   return false
 }
 
 /**
- * 节点是否在豁免路径上：自身是锚点或路径节点（豁免自身、钻取内部），或组合树包含
+ * 节点是否在豁免路径上：自身是锚点或路径节点（豁免自身、钻取内部），或扁平树包含
  * 某个锚点/路径节点（含模态祖先链的容器——豁免并继续钻取兄弟分支）。物理 `contains`
- * 跨 shadow 恒 false（shadow 内原位模态的宿主链会漏豁免导致自锁），用组合树包含补齐。
+ * 跨 shadow / slot 投影恒 false（shadow 内原位模态的宿主链、经 slot 投影模态的 shadow
+ * 外层容器都会漏豁免导致自锁），用扁平树包含补齐。
  */
 function isExemptPath(node: HTMLElement, roots: InertRoots): boolean {
   return [...roots.anchors, ...roots.path].some((r) => r === node || composedContains(node, r))
 }
 
-/** 节点是否落在某个锚点的组合子树内部（可交互区域内，跳过不设也不再钻取；跨 shadow 覆盖） */
+/** 节点是否落在某个锚点的扁平子树内部（可交互区域内，跳过不设也不再钻取；跨 shadow 覆盖） */
 function isInsideRoot(node: HTMLElement, roots: InertRoots): boolean {
   return roots.anchors.some((r) => r !== node && (r.contains(node) || composedContains(r, node)))
 }
@@ -123,7 +155,9 @@ function applyNode(node: HTMLElement): void {
 /**
  * 逐层钻取（组合树）：豁免路径节点继续向下检查兄弟分支，其余子树整棵设 inert。
  * 宿主的 shadowRoot 是其内部文档树——同层继续钻取（shadow 内路径外兄弟同样要屏蔽，
- * 不进 shadow 判定会在宿主豁免后漏掉整个 shadow 内的非路径子树）。
+ * 不进 shadow 判定会在宿主豁免后漏掉整个 shadow 内的非路径子树）。slot 投影链上的
+ * shadow 外层容器（如 `.card-link`）已由扁平父链收进 roots.path，按 isExemptPath 正常
+ * 下钻豁免；`<slot>` 之外未收进路径的独立控件仍被整棵施加 inert。
  */
 function applyUnder(parent: HTMLElement | ShadowRoot, roots: InertRoots): void {
   for (const child of Array.from(parent.children)) {
