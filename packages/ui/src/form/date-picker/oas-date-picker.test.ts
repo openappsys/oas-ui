@@ -67,6 +67,10 @@ function blurInput(el: OASDatePicker): void {
   input(el).dispatchEvent(new FocusEvent('blur'))
 }
 
+function ddOf(el: OASDatePicker): HTMLElement {
+  return el.shadowRoot!.querySelector<HTMLElement>('[part="dropdown"]')!
+}
+
 describe('OASDatePicker', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -1135,10 +1139,6 @@ describe('手输通道', () => {
 // ---- 浮层定位（placement / fixed 锚定） ----
 
 describe('浮层定位（placement / fixed 锚定）', () => {
-  function dropdownEl(el: OASDatePicker): HTMLElement {
-    return el.shadowRoot!.querySelector<HTMLElement>('[part="dropdown"]')!
-  }
-
   const lastCall = (): (typeof computePositionMock.mock.calls)[number] => {
     const calls = computePositionMock.mock.calls
     return calls[calls.length - 1]!
@@ -1154,7 +1154,7 @@ describe('浮层定位（placement / fixed 锚定）', () => {
   it('默认 bottom-start：打开后写入 fixed 定位坐标与 data-placement', () => {
     const el = mount({ value: '2026-08-09' })
     open(el)
-    const dd = dropdownEl(el)
+    const dd = ddOf(el)
     expect(dd.classList.contains('open')).toBe(true)
     expect(dd.style.top).toMatch(/^\d+px$/)
     expect(dd.style.left).toMatch(/^\d+px$/)
@@ -1167,7 +1167,7 @@ describe('浮层定位（placement / fixed 锚定）', () => {
     // 人为摆几何：锚点上方空间充足、右缘不出视口 → 无翻转/对齐调整，入参即声明值
     trigger(el).getBoundingClientRect = () =>
       ({ left: 100, top: 400, width: 200, height: 32, right: 300, bottom: 432 }) as DOMRect
-    dropdownEl(el).getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 }) as DOMRect
+    ddOf(el).getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 }) as DOMRect
     open(el)
     const call = lastCall()
     expect(call[2]).toBe('top-end')
@@ -1186,7 +1186,7 @@ describe('浮层定位（placement / fixed 锚定）', () => {
 
   it('打开/关闭/再打开：fixed 定位路径不回归，每次展开重新锚定', () => {
     const el = mount({ value: '2026-08-09' })
-    const dd = dropdownEl(el)
+    const dd = ddOf(el)
     open(el)
     expect(dd.classList.contains('open')).toBe(true)
     const afterFirst = computePositionMock.mock.calls.length
@@ -1206,13 +1206,13 @@ describe('浮层定位（placement / fixed 锚定）', () => {
     const el = mount({ type: 'daterange' })
     trigger(el).getBoundingClientRect = () =>
       ({ left: 900, top: 100, width: 200, height: 32, right: 1100, bottom: 132 }) as DOMRect
-    dropdownEl(el).getBoundingClientRect = () => ({ left: 0, top: 0, width: 480, height: 300 }) as DOMRect
+    ddOf(el).getBoundingClientRect = () => ({ left: 0, top: 0, width: 480, height: 300 }) as DOMRect
     open(el)
     const call = lastCall()
     expect(call[2]).toBe('bottom-end')
-    expect(dropdownEl(el).getAttribute('data-placement')).toBe('bottom-end')
+    expect(ddOf(el).getAttribute('data-placement')).toBe('bottom-end')
     // end 对齐仍溢出时引擎做视口夹取：结果不越视口
-    expect(Number.parseInt(dropdownEl(el).style.left, 10)).toBeLessThan(1024)
+    expect(Number.parseInt(ddOf(el).style.left, 10)).toBeLessThan(1024)
   })
 
   it('非法 placement：回落 bottom-start + console.warn', () => {
@@ -1222,7 +1222,7 @@ describe('浮层定位（placement / fixed 锚定）', () => {
       open(el)
       expect(warn).toHaveBeenCalledOnce()
       expect(String(warn.mock.calls[0]![0])).toContain('bottom-start')
-      expect(dropdownEl(el).getAttribute('data-placement')).toBe('bottom-start')
+      expect(ddOf(el).getAttribute('data-placement')).toBe('bottom-start')
     } finally {
       warn.mockRestore()
     }
@@ -2490,5 +2490,123 @@ describe('OASDatePicker 面板可达性与范围导航名（axe aria-required-at
         expect(grid.hasAttribute('role'), `${type}：月/年档容器不挂 role`).toBe(false)
       }
     }
+  })
+})
+
+/** 可视视口桩：布局视口 800×700，可视带默认水平 [40, 800]、纵向 [120, 500] */
+function stubVv() {
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    width: 760,
+    height: 380,
+    offsetLeft: 40,
+    offsetTop: 120,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  const saved = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    mutate(patch: Partial<typeof viewport>, type: 'resize' | 'scroll' = 'scroll') {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      if (saved) Object.defineProperty(window, 'visualViewport', saved)
+      else delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('OASDatePicker visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubVv()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [40, 800] × [120, 500]：下方空间按带底 500 判定不提前翻转，贴带顶夹到 128px', () => {
+    const el = mount({ value: '2026-08-09' })
+    trigger(el).getBoundingClientRect = () => rectOf(100, 200, 200, 32)
+    ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    open(el)
+    // 锚点底 232 + 面板 150 + gap 4 = 386 ≤ 带底 500 → 保持 bottom-start（旧按 380 翻 top 到 46px 带外）
+    expect(ddOf(el).getAttribute('data-placement')).toBe('bottom-start')
+    expect(ddOf(el).style.top).toBe('236px')
+
+    trigger(el).getBoundingClientRect = () => rectOf(100, 20, 200, 32)
+    window.dispatchEvent(new Event('resize'))
+    expect(ddOf(el).style.top, 'top 初值 56 < 带顶 120 → 夹到 128').toBe('128px')
+  })
+
+  it('offsetTop 动态推起（键盘）：vv scroll 驱动重定位，断开连接摘除监听', () => {
+    const el = mount({ value: '2026-08-09' })
+    trigger(el).getBoundingClientRect = () => rectOf(100, 20, 200, 32)
+    ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    open(el)
+    expect(ddOf(el).style.top).toBe('128px')
+    expect(vv.listenerCount(), '展开跟随订阅 vv resize + scroll').toBeGreaterThanOrEqual(2)
+    vv.mutate({ offsetTop: 200 }, 'scroll')
+    expect(ddOf(el).style.top, '可视带 → [200, 580]，夹到 208').toBe('208px')
+    el.remove()
+    expect(vv.listenerCount(), '断连必须退订').toBe(0)
+  })
+
+  it('offsetLeft=40：交叉轴右缘按带右缘 800 判定（780 ≤ 792 不提前翻转 end）', () => {
+    const el = mount({ value: '2026-08-09', placement: 'bottom-start' })
+    trigger(el).getBoundingClientRect = () => rectOf(580, 200, 100, 32)
+    ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    open(el)
+    // 旧按宽 760 判 780 > 752 误翻 end、再按高 380 翻成 top-end；带右缘 800 / 带底 500 下保持 bottom-start（left=580）
+    expect(ddOf(el).getAttribute('data-placement')).toBe('bottom-start')
+    expect(ddOf(el).style.left).toBe('580px')
+  })
+
+  it('offsetLeft=40：bottom-end 左缘 40 越出带左缘 + padding（48）→ 翻回 bottom-start', () => {
+    const el = mount({ value: '2026-08-09', placement: 'bottom-end' })
+    trigger(el).getBoundingClientRect = () => rectOf(120, 200, 100, 32)
+    ddOf(el).getBoundingClientRect = () => rectOf(0, 0, 180, 150)
+    open(el)
+    // end 对齐 left = 220-180 = 40 < 48 → 翻 start（left=120）；旧按 8 判不翻且夹到 8px（带外）
+    expect(ddOf(el).getAttribute('data-placement')).toBe('bottom-start')
+    expect(ddOf(el).style.left).toBe('120px')
   })
 })

@@ -2,7 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement, type Viewport } from '../../overlay/floating/index.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { parseColor, formatColor, formatSwatch, type RGBA } from './color.js'
 import { registeredColorPickerCapabilities, onColorPickerCapabilityRegistered } from './oas-color-picker-capability.js'
@@ -933,6 +933,11 @@ export class OASColorPicker extends OASElement {
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
     this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
+    // visualViewport 双事件：软键盘/捏合缩放推移可视带（offsetTop/height 变）时窗口 scroll/resize 不触发，面板据此重定位
+    window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))
+    window.visualViewport?.addEventListener('scroll', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('scroll', this.repositionOnViewportChange))
   }
 
   /** 缓存节点引用 + 绑定事件（render 与水合共用） */
@@ -1389,18 +1394,15 @@ export class OASColorPicker extends OASElement {
   }
 
   /** 交叉轴对齐自动调整：bottom-start 贴视口右缘右溢出 → 翻转 bottom-end（面板右缘对齐触发器右缘），反向同理 */
-  private adjustCrossAlignment(
-    anchor: DOMRect,
-    popup: DOMRect,
-    viewport: { width: number; height: number },
-    placement: Placement,
-  ): Placement {
+  private adjustCrossAlignment(anchor: DOMRect, popup: DOMRect, viewport: Viewport, placement: Placement): Placement {
     const main = placement.split('-')[0] as string
     if (main !== 'top' && main !== 'bottom') return placement
-    if (placement.endsWith('-start') && anchor.left + popup.width > viewport.width - VIEWPORT_PADDING) {
+    // 可视带水平区间为 [offsetLeft, offsetLeft + width]（offset 缺省 0 即布局视口）
+    const offLeft = viewport.offsetLeft ?? 0
+    if (placement.endsWith('-start') && anchor.left + popup.width > offLeft + viewport.width - VIEWPORT_PADDING) {
       return `${main}-end` as Placement
     }
-    if (placement.endsWith('-end') && anchor.right - popup.width < VIEWPORT_PADDING) {
+    if (placement.endsWith('-end') && anchor.right - popup.width < offLeft + VIEWPORT_PADDING) {
       return `${main}-start` as Placement
     }
     return placement
@@ -1410,7 +1412,7 @@ export class OASColorPicker extends OASElement {
     if (!this.panel || !this.triggerEl) return
     const anchorRect = this.triggerEl.getBoundingClientRect()
     const popupRect = this.panel.getBoundingClientRect()
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const placement = this.adjustCrossAlignment(anchorRect, popupRect, viewport, this.resolvePlacement())
     const {
       top,

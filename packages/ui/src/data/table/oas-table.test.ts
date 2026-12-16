@@ -7,14 +7,18 @@ import '@oas-ui/i18n'
 import { OASTable } from './index.js'
 import { applyColumnReorder } from './oas-table-column-settings.js'
 
-/** floating 引擎 spy：记录 computePosition 的 placement 实参（透传原始实现，行为不变） */
-const floatingSpy = vi.hoisted(() => ({ placements: [] as string[] }))
+/** floating 引擎 spy：记录 computePosition 的 placement 与 viewport 实参（透传原始实现，行为不变） */
+const floatingSpy = vi.hoisted(() => ({
+  placements: [] as string[],
+  viewports: [] as Array<{ width: number; height: number; offsetLeft?: number; offsetTop?: number }>,
+}))
 vi.mock('../../overlay/floating/index.js', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../overlay/floating/index.js')>()
   return {
     ...mod,
     computePosition: (...args: Parameters<typeof mod.computePosition>) => {
       floatingSpy.placements.push(args[2])
+      floatingSpy.viewports.push(args[3])
       return mod.computePosition(...args)
     },
   }
@@ -4500,5 +4504,87 @@ describe('OASTable 编辑态底色 token 收口（组件私有变量）', () => 
     expect(src).toMatch(/background:\s*var\(--_oas-cell-editing-bg\)/)
     // 误导源清零：全文件不再以 var() 引用 theme 中不存在的 --oas-color-primary-soft（注释提及不算引用）
     expect(src, '不得再以 var() 引用未定义的 --oas-color-primary-soft').not.toContain('var(--oas-color-primary-soft')
+  })
+})
+
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('OASTable visualViewport offset（可视带推移）', () => {
+  const FILTER_COLS = JSON.stringify([
+    {
+      key: 'name',
+      title: '姓名',
+      filterable: true,
+      filters: [
+        { label: '张三', value: '张三' },
+        { label: '李四', value: '李四' },
+      ],
+    },
+    { key: 'age', title: '年龄' },
+  ])
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let savedVv: PropertyDescriptor | undefined
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    floatingSpy.placements.length = 0
+    floatingSpy.viewports.length = 0
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+    })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('过滤面板：viewport 携带可视带偏移，纵向夹到 offsetTop + 4、水平夹到 offsetLeft + 4', () => {
+    const el = mount({ columns: FILTER_COLS, data: DATA })
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('th[data-key="name"] .filter-btn')!
+    btn.getBoundingClientRect = () => rectOf(20, 20, 24, 24)
+    btn.click()
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('.filter-panel')!
+    expect(floatingSpy.viewports.at(-1)).toMatchObject({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    // happy-dom 面板零高：top 初值 44+6=50 < 带顶 120 → 夹到 124（旧 50 带外）；left 20 → 夹到 44
+    expect(panel.style.top).toBe('124px')
+    expect(panel.style.left).toBe('44px')
+  })
+
+  it('单元格溢出提示：viewport 携带可视带偏移，定位落在可视带内', () => {
+    const el = mount({ columns: FILTER_COLS, data: DATA })
+    const td = el.shadowRoot!.querySelector<HTMLTableCellElement>('td[data-col="name"]')!
+    td.getBoundingClientRect = () => rectOf(20, 20, 100, 32)
+    Object.defineProperty(td, 'scrollWidth', { value: 200, configurable: true })
+    Object.defineProperty(td, 'clientWidth', { value: 100, configurable: true })
+    td.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    const tip = el.shadowRoot!.querySelector<HTMLElement>('[part="cell-tooltip"]')!
+    expect(tip.getAttribute('data-visible')).toBe('true')
+    expect(floatingSpy.viewports.at(-1)).toMatchObject({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    // top 初值 52+6=58 < 带顶 120 → 夹到 124（旧 58 带外）；left 20 → 夹到 44
+    expect(tip.style.top).toBe('124px')
+    expect(tip.style.left).toBe('44px')
   })
 })

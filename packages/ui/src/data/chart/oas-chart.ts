@@ -2,7 +2,7 @@ import { findConfigProvider } from '@oas-ui/core/config-context'
 import { escapeText, escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { getLocaleName } from '@oas-ui/i18n/registry'
-import { computePosition, getViewport } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { formatTick, niceTicks, type ChartTicks } from './ticks.js'
@@ -1363,7 +1363,7 @@ export class OASChart extends OASElement {
       shape.getBoundingClientRect(),
       el.getBoundingClientRect(),
       'top-start',
-      getViewport(),
+      getViewportRect(),
       6,
       true,
       {

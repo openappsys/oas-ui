@@ -787,3 +787,94 @@ describe('OASColorPicker 属性-方法撞名回归', () => {
     expect(box.style.getPropertyValue('--preset-cols')).toBe('3')
   })
 })
+
+/** 可视视口桩：布局视口 800×700，可视带默认水平 [40, 800]、纵向 [120, 500] */
+function stubVv() {
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    width: 760,
+    height: 380,
+    offsetLeft: 40,
+    offsetTop: 120,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  const saved = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    mutate(patch: Partial<typeof viewport>, type: 'resize' | 'scroll' = 'scroll') {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      if (saved) Object.defineProperty(window, 'visualViewport', saved)
+      else delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+describe('OASColorPicker visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubVv()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [40, 800] × [120, 500]：下方空间按带底 500 判定不提前翻转，水平从带左缘 + 8 夹取', () => {
+    const el = mount({ value: '#ff0000' })
+    setRect(trigger(el), { left: 20, top: 200, right: 100, bottom: 232, width: 80, height: 32 })
+    setRect(panelEl(el), { width: 220, height: 150 })
+    open(el)
+    // 锚点底 232 + 面板 150 + gap 4 = 386 ≤ 带底 500 → 保持 bottom（旧按 380 翻 top 到 46px 带外）
+    expect(panelEl(el).getAttribute('data-placement')).toBe('bottom')
+    expect(panelEl(el).style.top).toBe('236px')
+    expect(panelEl(el).style.left).toBe('48px')
+  })
+
+  it('offsetLeft=40：交叉轴右缘按带右缘 800 判定（780 ≤ 792 不提前翻转 end）', () => {
+    const el = mount({ value: '#ff0000', placement: 'bottom-start' })
+    setRect(trigger(el), { left: 580, top: 200, right: 680, bottom: 232, width: 100, height: 32 })
+    setRect(panelEl(el), { width: 200, height: 150 })
+    open(el)
+    // 旧按宽 760 判 780 > 752 误翻 end、再按高 380 翻成 top-end；带右缘 800 / 带底 500 下保持 bottom-start（left=580）
+    expect(panelEl(el).getAttribute('data-placement')).toBe('bottom-start')
+    expect(panelEl(el).style.left).toBe('580px')
+  })
+
+  it('offsetTop 动态推起（键盘）：vv scroll 驱动重定位贴合新带顶 + 8，断连摘除监听', () => {
+    const el = mount({ value: '#ff0000' })
+    setRect(trigger(el), { left: 100, top: 20, right: 180, bottom: 52, width: 80, height: 32 })
+    setRect(panelEl(el), { width: 220, height: 150 })
+    open(el)
+    expect(panelEl(el).style.top, 'top 初值 56 < 带顶 120 → 夹到 128').toBe('128px')
+    expect(vv.listenerCount(), '展开跟随订阅 vv resize + scroll').toBeGreaterThanOrEqual(2)
+    vv.mutate({ offsetTop: 200 }, 'scroll')
+    expect(panelEl(el).style.top, '可视带 → [200, 580]，夹到 208').toBe('208px')
+    el.remove()
+    expect(vv.listenerCount(), '断连必须退订').toBe(0)
+  })
+})

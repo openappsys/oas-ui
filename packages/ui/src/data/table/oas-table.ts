@@ -12,7 +12,7 @@ import {
   scrollWriteMoved,
   type RowAnchor,
 } from './row-geometry.js'
-import { computePosition, getViewport } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { registeredTableCapabilities, onTableCapabilityRegistered, hasTableCapability } from './oas-table-capability.js'
 // 行内交互宿主排除清单（行点击/双击编辑共用的单一事实来源，含维护纪律注释）
 import { ROW_INTERACTIVE_EXCLUSION } from './oas-table-interactive.js'
@@ -4526,7 +4526,7 @@ export class OASTableBase extends OASElement {
   private positionFilterPanel(panel: HTMLElement, trigger: HTMLElement): void {
     const rect = trigger.getBoundingClientRect()
     const pRect = panel.getBoundingClientRect()
-    const pos = computePosition(rect, pRect, 'bottom-start', getViewport(), 6, true, {
+    const pos = computePosition(rect, pRect, 'bottom-start', getViewportRect(), 6, true, {
       direction: resolveDirection(this),
     })
     panel.style.left = `${pos.left}px`
@@ -4619,7 +4619,7 @@ export class OASTableBase extends OASElement {
     )
     const rect = td.getBoundingClientRect()
     const pRect = el.getBoundingClientRect()
-    const pos = computePosition(rect, pRect, 'bottom-start', getViewport(), 6, true, {
+    const pos = computePosition(rect, pRect, 'bottom-start', getViewportRect(), 6, true, {
       direction: resolveDirection(this),
     })
     el.style.left = `${pos.left}px`

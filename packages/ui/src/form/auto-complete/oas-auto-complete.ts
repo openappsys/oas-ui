@@ -1,5 +1,5 @@
 import { OASFormElement } from '@oas-ui/core/form-element'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
@@ -1202,7 +1202,7 @@ export class OASAutoComplete extends OASFormElement {
     this.dropdown.style.width = `${anchorRect.width}px`
     const panelRect = this.dropdown.getBoundingClientRect()
     const requested = normalizePlacement(this.getAttr('placement', 'bottom-start'))
-    const { top, left, placement } = computePosition(anchorRect, panelRect, requested, getViewport(), 8, true, {
+    const { top, left, placement } = computePosition(anchorRect, panelRect, requested, getViewportRect(), 8, true, {
       direction: resolveDirection(this),
     })
     this.dropdown.style.top = `${top}px`

@@ -2,7 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
-import { computePosition, getViewport } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
@@ -479,7 +479,7 @@ export class OASAvatarGroup extends OASElement {
   private positionOverflow(): void {
     if (!this.countEl || !this.panelEl || !this.overflowOpen) return
     const anchorRect = this.countEl.getBoundingClientRect()
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const panelRect = this.panelEl.getBoundingClientRect()
     const r = computePosition(anchorRect, panelRect, 'top', viewport, GAP, true, {
       direction: resolveDirection(this),
@@ -497,10 +497,15 @@ export class OASAvatarGroup extends OASElement {
       this.scrollFollow = true
       window.addEventListener('scroll', this.onScroll, { capture: true, passive: true })
       window.addEventListener('resize', this.onScroll)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带（offsetTop/height 变）时窗口 scroll/resize 不触发
+      window.visualViewport?.addEventListener('resize', this.onScroll)
+      window.visualViewport?.addEventListener('scroll', this.onScroll)
     } else if (!open && this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('scroll', this.onScroll)
     }
   }
 

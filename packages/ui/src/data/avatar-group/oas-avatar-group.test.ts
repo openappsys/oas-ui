@@ -370,3 +370,111 @@ describe('OASAvatarGroup +N 折叠弹层', () => {
     })
   })
 })
+
+/** 可视视口桩：布局视口 800×700，可视带默认水平 [40, 800]、纵向 [120, 500] */
+function stubVv() {
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    width: 760,
+    height: 380,
+    offsetLeft: 40,
+    offsetTop: 120,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  const saved = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    mutate(patch: Partial<typeof viewport>, type: 'resize' | 'scroll' = 'scroll') {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      if (saved) Object.defineProperty(window, 'visualViewport', saved)
+      else delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('OASAvatarGroup visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubVv()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  function openGroup(anchor: DOMRect, popup: DOMRect): { el: OASAvatarGroup; panel: HTMLElement } {
+    const el = mount(5)
+    el.setAttribute('max', '3')
+    const btn = el.shadowRoot!.querySelector<HTMLElement>('[part="count"]')!
+    const p = el.shadowRoot!.querySelector<HTMLElement>('[part="overflow"]')!
+    btn.getBoundingClientRect = () => anchor
+    p.getBoundingClientRect = () => popup
+    el.openOverflow()
+    return { el, panel: p }
+  }
+
+  it('可视带 [40, 800] × [120, 500]：上方不足翻转到下方，水平从带左缘夹取', () => {
+    const { panel } = openGroup(rectOf(20, 200, 40, 40), rectOf(0, 0, 200, 150))
+    // 旧按 [0, 380] 判 200-150-8=42 ≥ 0 保持 top（top=42 带外）；可视带顶 120 → 翻 bottom（top=248）
+    expect(panel.getAttribute('data-placement')).toBe('bottom')
+    expect(panel.style.top).toBe('248px')
+    expect(panel.style.left, 'left 初值 -60 < 带左缘 40 → 夹到 44').toBe('44px')
+  })
+
+  it('offsetTop 动态推起（键盘）：vv scroll 驱动重定位贴合新可视带，关闭/断连摘除监听', async () => {
+    const { el, panel } = openGroup(rectOf(100, 300, 40, 40), rectOf(0, 0, 200, 150))
+    expect(panel.getAttribute('data-placement')).toBe('top')
+    expect(panel.style.top).toBe('142px')
+    expect(vv.listenerCount(), '展开跟随订阅 vv resize + scroll').toBe(2)
+    vv.mutate({ offsetTop: 200 }, 'scroll')
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    // 可视带 → [200, 580]：上方 142 < 200 → 翻 bottom（340+8=348）
+    expect(panel.getAttribute('data-placement')).toBe('bottom')
+    expect(panel.style.top).toBe('348px')
+    el.closeOverflow()
+    expect(vv.listenerCount(), '关闭必须退订').toBe(0)
+    el.openOverflow()
+    expect(vv.listenerCount()).toBe(2)
+    el.remove()
+    expect(vv.listenerCount(), '断连必须退订').toBe(0)
+  })
+})

@@ -1689,3 +1689,43 @@ describe('OASChart opt-in 自定义 tooltip（options.tooltip）', () => {
     expect(css).toMatch(/@media \(forced-colors: active\) \{[^}]*\.chart-tooltip/)
   })
 })
+
+describe('OASChart visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let savedVv: PropertyDescriptor | undefined
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+    })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [40, 800] × [120, 500]：上方空间按带顶 120 判定翻转到下方，水平从带左缘夹取', () => {
+    const el = mount({ type: 'bar', data: SINGLE, options: '{"tooltip":true}' })
+    const tip = tipOf(el)!
+    const shape = svgOf(el).querySelector('rect.bar')!
+    mockRect(shape, { left: 20, top: 200, width: 40, height: 20 })
+    mockRect(tip, { left: 0, top: 0, width: 150, height: 100 })
+    hover(shape)
+    expect(tip.getAttribute('data-visible')).toBe('true')
+    // 旧按 [0, 380] 判 200-100-6=94 ≥ 0 保持 top-start（top=94 带外）；带顶 120 → 翻 bottom-start（top=226）
+    expect(tip.style.top).toBe('226px')
+    expect(tip.style.left, 'left 初值 20 < 带左缘 40 → 夹到 44').toBe('44px')
+  })
+})

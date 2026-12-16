@@ -1,5 +1,5 @@
 import { OASFormElement } from '@oas-ui/core/form-element'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
@@ -964,7 +964,7 @@ export class OASMentions extends OASFormElement {
       anchorRect,
       panelRect,
       `${base}-start` as Placement,
-      getViewport(),
+      getViewportRect(),
       8,
       !forced,
       { direction: resolveDirection(this) },

@@ -1462,3 +1462,98 @@ describe('OASTimePicker 面板可达性（axe aria-required-attr）', () => {
     expect(cols.map((c) => c.getAttribute('aria-label'))).toEqual(['时', '分', '秒'])
   })
 })
+
+/** 可视视口桩：布局视口 800×700，可视带默认水平 [40, 800]、纵向 [120, 500] */
+function stubVv() {
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    width: 760,
+    height: 380,
+    offsetLeft: 40,
+    offsetTop: 120,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  const saved = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    mutate(patch: Partial<typeof viewport>, type: 'resize' | 'scroll' = 'scroll') {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      if (saved) Object.defineProperty(window, 'visualViewport', saved)
+      else delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('OASTimePicker visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubVv()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [40, 800] × [120, 500]：下方空间按带底 500 判定不提前翻转，水平从带左缘 + 8 夹取', () => {
+    const el = mount({ value: '09:05:30' })
+    trigger(el).getBoundingClientRect = () => rectOf(20, 200, 200, 32)
+    dropdown(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    open(el)
+    // 锚点底 232 + 面板 150 + gap 4 = 386 ≤ 带底 500 → 保持 bottom-start（旧按 380 翻 top 到 46px 带外）
+    expect(dropdown(el).getAttribute('data-placement')).toBe('bottom-start')
+    expect(dropdown(el).style.top).toBe('236px')
+    expect(dropdown(el).style.left, 'left 初值 20 < 带左缘 40+8 → 夹到 48').toBe('48px')
+  })
+
+  it('offsetTop 动态推起（键盘）：vv scroll 驱动重定位贴合新带顶 + 8，断连摘除监听', () => {
+    const el = mount({ value: '09:05:30' })
+    trigger(el).getBoundingClientRect = () => rectOf(100, 20, 200, 32)
+    dropdown(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    open(el)
+    expect(dropdown(el).style.top, 'top 初值 56 < 带顶 120 → 夹到 128').toBe('128px')
+    expect(vv.listenerCount(), '展开跟随订阅 vv resize + scroll').toBeGreaterThanOrEqual(2)
+    vv.mutate({ offsetTop: 200 }, 'scroll')
+    expect(dropdown(el).style.top, '可视带 → [200, 580]，夹到 208').toBe('208px')
+    el.remove()
+    expect(vv.listenerCount(), '断连必须退订').toBe(0)
+  })
+})

@@ -7,7 +7,7 @@ import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
 // 注册 oas-virtual-list（OASVirtualList 仅作类型用，需裸 import 保住注册副作用）
@@ -1409,7 +1409,7 @@ export class OASCascader extends OASElement {
       anchorRect,
       panelRect,
       this.placementMode(),
-      getViewport(),
+      getViewportRect(),
       undefined,
       undefined,
       { direction: resolveDirection(this) },

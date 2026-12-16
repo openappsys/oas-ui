@@ -1195,3 +1195,73 @@ describe('OASAutoComplete value property（公开读/写通道）', () => {
     expect(Object.hasOwn(el, 'value')).toBe(false)
   })
 })
+
+/** 可视视口桩：布局视口 800×700，可视带默认水平 [40, 800]、纵向 [120, 500] */
+function stubVv() {
+  const viewport = { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 }
+  const saved = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    restore() {
+      if (saved) Object.defineProperty(window, 'visualViewport', saved)
+      else delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('OASAutoComplete visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubVv()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [40, 800] × [120, 500]：下方空间按带底 500 判定不提前翻转，水平从带左缘夹取', () => {
+    const el = mount()
+    input(el).getBoundingClientRect = () => rectOf(20, 200, 200, 36)
+    const dd = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    dd.getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    type(el, 'a')
+    // 锚点底 236 + 面板 150 + gap 8 = 394 ≤ 带底 500 → 保持 bottom-start（旧按 380 翻 top 到 42px 带外）
+    expect(dd.getAttribute('data-placement')).toBe('bottom-start')
+    expect(dd.style.top).toBe('244px')
+    expect(dd.style.left, 'left 初值 20 < 带左缘 40 → 夹到 44').toBe('44px')
+  })
+
+  it('锚点贴可视带上方：纵向夹到 offsetTop + padding（124px）', () => {
+    const el = mount()
+    input(el).getBoundingClientRect = () => rectOf(100, 20, 200, 36)
+    const dd = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    dd.getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    type(el, 'a')
+    // top 初值 20+36+8 = 64 < 带顶 120 → 夹到 124（旧按 [0, 380] 保持 64 带外）
+    expect(dd.style.top).toBe('124px')
+    expect(dd.style.left).toBe('100px')
+  })
+})

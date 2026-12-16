@@ -7,7 +7,7 @@ import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { normalizeChoice } from '../../shared/choice.js'
@@ -1637,9 +1637,15 @@ export class OASCombobox extends OASFormElement {
     // 先撑宽再测量/定位：dropdown 为 auto 宽度，撑宽前测会按固有宽度算 left → 首次展开偏右。
     this.dropdown.style.width = `${anchorRect.width}px`
     const panelRect = this.dropdown.getBoundingClientRect()
-    const { top, left } = computePosition(anchorRect, panelRect, 'bottom-start' as Placement, getViewport(), 8, true, {
-      direction: resolveDirection(this),
-    })
+    const { top, left } = computePosition(
+      anchorRect,
+      panelRect,
+      'bottom-start' as Placement,
+      getViewportRect(),
+      8,
+      true,
+      { direction: resolveDirection(this) },
+    )
     this.dropdown.style.top = `${top}px`
     this.dropdown.style.left = `${left}px`
   }

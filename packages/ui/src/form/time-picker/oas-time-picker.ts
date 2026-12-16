@@ -8,7 +8,7 @@ import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { normalizeChoice } from '../../shared/choice.js'
@@ -549,6 +549,11 @@ export class OASTimePicker extends OASFormElement {
   protected override onReconnect(): void {
     window.addEventListener('resize', this.repositionOnViewportChange)
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    // 重连补挂 visualViewport 跟随并登记清理（cleanup 已在断连时清空，下次断连据此摘除）
+    window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))
+    window.visualViewport?.addEventListener('scroll', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('scroll', this.repositionOnViewportChange))
     // watchMobileSheetMode 重挂（同 date-picker 的漏挂实抓；onCleanup 注册幂等）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
     // 开态断连重连：onCleanup 摘掉了外点监听并销毁 portal 会话，openState 仍为 true 时
@@ -650,6 +655,11 @@ export class OASTimePicker extends OASFormElement {
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
     this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
+    // visualViewport 双事件：软键盘/捏合缩放推移可视带（offsetTop/height 变）时窗口 scroll/resize 不触发，面板据此重定位
+    window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))
+    window.visualViewport?.addEventListener('scroll', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('scroll', this.repositionOnViewportChange))
     // 弹层内容撑宽（spinner 列渲染晚于首次定位）后 popupRect 过期：RO 跟随尺寸变化重定位。
     // RTL 审计实抓：end 对齐曾按 60px 旧宽算 left，内容撑到 198px 后右溢 27px
     if (typeof ResizeObserver === 'function') {
@@ -1604,7 +1614,7 @@ export class OASTimePicker extends OASFormElement {
     if (this.isMobileSheet()) return // 移动形态由 bottom-sheet 承载，跳过 fixed 锚定
     const anchorRect = this.triggerEl.getBoundingClientRect()
     const popupRect = this.dropdown.getBoundingClientRect()
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const {
       top,
       left,

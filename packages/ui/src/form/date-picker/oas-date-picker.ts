@@ -23,7 +23,7 @@ import {
   isoWeekYear,
 } from './picker-grid.js'
 import { resolveTimezone, wallClockIn } from './timezone.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement, type Viewport } from '../../overlay/floating/index.js'
 import { resolveDirection, isRtl } from '../../shared/direction.js'
 // 注册 oas-bottom-sheet（移动端底部抽屉承载件，需裸 import 保住注册副作用）
 import '../../feedback/bottom-sheet/index.js'
@@ -983,6 +983,11 @@ export class OASDatePicker extends OASFormElement {
   protected override onReconnect(): void {
     window.addEventListener('resize', this.repositionOnViewportChange)
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
+    // 重连补挂 visualViewport 跟随并登记清理（cleanup 已在断连时清空，下次断连据此摘除）
+    window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))
+    window.visualViewport?.addEventListener('scroll', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('scroll', this.repositionOnViewportChange))
     // watchMobileSheetMode 重挂（bind 注册一次、cleanup dispose、update 路径不重挂——
     // 重连后移动断点切换失效（交叉审漏挂实抓）；onCleanup 注册幂等（dispose 重复调用无害）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
@@ -1071,6 +1076,11 @@ export class OASDatePicker extends OASFormElement {
     this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
     window.addEventListener('scroll', this.repositionOnViewportChange, true)
     this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, true))
+    // visualViewport 双事件：软键盘/捏合缩放推移可视带（offsetTop/height 变）时窗口 scroll/resize 不触发，面板据此重定位
+    window.visualViewport?.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('resize', this.repositionOnViewportChange))
+    window.visualViewport?.addEventListener('scroll', this.repositionOnViewportChange)
+    this.onCleanup(() => window.visualViewport?.removeEventListener('scroll', this.repositionOnViewportChange))
     // 视口/指针形态变化（窗口缩放、横竖屏、设备仿真切换）时重判定移动/PC 形态——
     // 否则形态冻结在上次 update 的结果（PC↔mobile 切换不重判定、强刷才对）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
@@ -1787,17 +1797,19 @@ export class OASDatePicker extends OASFormElement {
   private adjustCrossAlignment(
     anchor: DOMRect,
     popup: DOMRect,
-    viewport: { width: number; height: number },
+    viewport: Viewport,
     padding: number,
     placement: Placement,
   ): Placement {
     const main = placement.split('-')[0] as string
     // left/right 系列交叉轴是垂直向，溢出交给引擎垂直夹取
     if (main !== 'top' && main !== 'bottom') return placement
-    if (placement.endsWith('-start') && anchor.left + popup.width > viewport.width - padding) {
+    // 可视带水平区间为 [offsetLeft, offsetLeft + width]（offset 缺省 0 即布局视口）
+    const offLeft = viewport.offsetLeft ?? 0
+    if (placement.endsWith('-start') && anchor.left + popup.width > offLeft + viewport.width - padding) {
       return `${main}-end` as Placement
     }
-    if (placement.endsWith('-end') && anchor.right - popup.width < padding) {
+    if (placement.endsWith('-end') && anchor.right - popup.width < offLeft + padding) {
       return `${main}-start` as Placement
     }
     return placement
@@ -1812,7 +1824,7 @@ export class OASDatePicker extends OASFormElement {
     if (!this.dropdown || !this.triggerEl) return
     const anchorRect = this.triggerEl.getBoundingClientRect()
     const popupRect = this.dropdown.getBoundingClientRect()
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const padding = 8 // 视口夹取边距：range 双月面板 480px 宽，避让余量更足
     const placement = this.adjustCrossAlignment(anchorRect, popupRect, viewport, padding, this.resolvePlacement())
     const {

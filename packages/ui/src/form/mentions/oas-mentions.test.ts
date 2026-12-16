@@ -953,3 +953,62 @@ describe('OASMentions 属性-方法撞名回归', () => {
     expect(() => type(el, 'a\nb\nc\nd')).not.toThrow()
   })
 })
+
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('OASMentions visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let savedVv: PropertyDescriptor | undefined
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+    })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [40, 800] × [120, 500]：下方空间按带底 500 判定不提前翻转，水平从带左缘夹取', () => {
+    const el = mount({ options: OPTIONS })
+    ta(el).getBoundingClientRect = () => rectOf(20, 200, 200, 36)
+    panel(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    type(el, '@a')
+    expect(openState(el)).toBe(true)
+    // 锚点底 236 + 面板 150 + gap 8 = 394 ≤ 带底 500 → 不翻 top（旧按 380 翻 top 到 42px 带外）
+    expect(panel(el).style.top).toBe('244px')
+    expect(panel(el).style.left, 'left 初值 20 < 带左缘 40 → 夹到 44').toBe('44px')
+  })
+
+  it('锚点贴可视带上方：纵向夹到 offsetTop + padding（124px）', () => {
+    const el = mount({ options: OPTIONS })
+    ta(el).getBoundingClientRect = () => rectOf(100, 20, 200, 36)
+    panel(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    type(el, '@a')
+    expect(panel(el).style.top).toBe('124px')
+    expect(panel(el).style.left).toBe('100px')
+  })
+})
