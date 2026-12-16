@@ -391,10 +391,14 @@ test('backdrop + 窄屏收纳弹层 portal：backdrop 分宿主全屏可点关�
         inViewport: r.top >= 0 && r.bottom <= window.innerHeight,
         itemClickable: hit === host,
         itemText: item.textContent ?? '',
+        itemTag: item.tagName,
+        hasChevron: !!item.querySelector('[part="chevron"]'),
       }
     },
     { navId: NAV_ID, cardId: CARD_ID, panelHostExpr: hostExpr('.oas-portal-navigation-menu') },
   )
+  expect(ov.itemTag, '带 children 收纳项渲染为按钮').toBe('BUTTON')
+  expect(ov.hasChevron, 'portal 态收纳项保留 chevron（不依赖 aria-controls 判子菜单）').toBe(true)
   expect(ov.inPortal, '收纳弹层落位 portal 宿主').toBe(true)
   expect(ov.beyondCard, '弹层伸出卡片下缘（原位必被裁）').toBe(true)
   expect(ov.inViewport, '弹层完整在视口内').toBe(true)
@@ -954,4 +958,57 @@ test('M-2：overflow 开态受控改写 value 直切 viewport——旧 overflow 
   // 受控收尾：移除 value 属性后面板关闭还原
   await page.evaluate((id) => document.getElementById(id)!.removeAttribute('value'), NAV_ID)
   await waitHost(page, 'oas-portal-navigation-menu', 'detached')
+})
+
+test('默认 portal 态：顶级触发器无悬空 aria-controls（aria-haspopup + aria-expanded 表达开合）；portal="off" 同树保留 IDREF', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.goto('/components/navigation-menu.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#nav-basic')
+  await mountCard(page, { portal: 'on', cardWidth: 800, noClip: true })
+
+  const readTrigger = () =>
+    page.evaluate((id) => {
+      const nav = document.getElementById(id) as HTMLElement & { shadowRoot: ShadowRoot }
+      const trig = nav.shadowRoot.querySelectorAll<HTMLElement>('[part="top-item"]')[0]!
+      const ownVp = nav.shadowRoot.querySelector('[part="viewport"]')
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-navigation-menu')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === nav,
+      )
+      return {
+        controls: trig.getAttribute('aria-controls'),
+        expanded: trig.getAttribute('aria-expanded'),
+        haspopup: trig.getAttribute('aria-haspopup'),
+        vpInPortal: !!host?.shadowRoot?.querySelector('[part="viewport"]'),
+        vpInOwn: !!ownVp,
+        ownVpId: ownVp?.id ?? '',
+      }
+    }, NAV_ID)
+
+  // 默认 portal 开态：viewport 已搬入宿主 shadow，按钮不得写跨 shadow IDREF
+  await openPanel(page, 0)
+  const opened = await readTrigger()
+  expect(opened.vpInPortal, '前提：开态 viewport 在 portal 宿主').toBe(true)
+  expect(opened.vpInOwn, '前提：开态 viewport 不在组件 shadow').toBe(false)
+  expect(opened.controls, 'portal 态顶级触发器无悬空 aria-controls').toBeNull()
+  expect(opened.expanded, 'portal 态开态 aria-expanded=true').toBe('true')
+  expect(opened.haspopup, 'portal 态补 aria-haspopup 表达弹层语义').toBe('true')
+
+  await closeByEsc(page)
+  const closed = await readTrigger()
+  expect(closed.expanded, '关闭态 aria-expanded=false').toBe('false')
+  expect(closed.controls, '关闭态仍不写跨树 aria-controls').toBeNull()
+  expect(closed.haspopup).toBe('true')
+
+  // portal="off" 对照：面板与按钮同树，aria-controls 指向 viewport id
+  await mountCard(page, { portal: 'off', cardWidth: 800, noClip: true })
+  await openPanel(page, 0, 'off')
+  const off = await readTrigger()
+  expect(off.vpInOwn, '前提：off 态 viewport 留在组件 shadow').toBe(true)
+  expect(off.vpInPortal, '前提：off 态不走 portal').toBe(false)
+  expect(off.controls, '同树 aria-controls 指向 viewport id').toBe(off.ownVpId)
+  expect(off.controls).not.toBe('')
+  expect(off.haspopup, '同树走 aria-controls，无需 aria-haspopup').toBeNull()
+  expect(off.expanded).toBe('true')
 })

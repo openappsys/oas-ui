@@ -1801,6 +1801,60 @@ describe('面板 portal 挂载', () => {
     expect(portalHost(VP_HOST_SEL)).toBeNull()
   })
 
+  it('默认 portal 态顶级触发器省略跨 shadow aria-controls，以 aria-haspopup + aria-expanded 表达开合', () => {
+    const el = openViewport()
+    const btn = topItems(el)[0]!
+    expect(btn.getAttribute('aria-controls'), 'portal 态跨 shadow IDREF 不悬空').toBeNull()
+    expect(btn.getAttribute('aria-expanded'), '开态 aria-expanded=true').toBe('true')
+    expect(btn.getAttribute('aria-haspopup'), 'portal 态补 aria-haspopup 表达弹层语义').toBe('true')
+    btn.click()
+    expect(btn.getAttribute('aria-expanded'), '关闭态 aria-expanded=false').toBe('false')
+    expect(btn.getAttribute('aria-controls'), '关闭态仍不写跨树 aria-controls').toBeNull()
+    expect(btn.getAttribute('aria-haspopup')).toBe('true')
+  })
+
+  it('portal="off" 同树：顶级触发器保留 aria-controls 指向 viewport（无 aria-haspopup）', () => {
+    const el = openViewport({ portal: 'off' })
+    const btn = topItems(el)[0]!
+    const vp = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    expect(btn.getAttribute('aria-controls'), '同树 IDREF 指向 viewport id').toBe(vp.id)
+    expect(btn.getAttribute('aria-haspopup'), '同树走 aria-controls 无需 aria-haspopup').toBeNull()
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    btn.click()
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+    expect(btn.getAttribute('aria-controls')).toBe(vp.id)
+  })
+
+  it('portal 态「···」收纳带 children 项：chevron 保留、点击打开大面板（不依赖 aria-controls 判子菜单）', () => {
+    const el = mount({ 'delay-duration': '0', portal: 'on' })
+    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!
+    const nav = el.shadowRoot!.querySelector<HTMLElement>('[part="nav"]')!
+    Object.defineProperty(bar, 'clientWidth', { value: 130, configurable: true })
+    Object.defineProperty(bar, 'scrollWidth', { value: 192, configurable: true })
+    for (const t of el.shadowRoot!.querySelectorAll<HTMLElement>('[part="top-item"]'))
+      Object.defineProperty(t, 'offsetWidth', { value: 60, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="top-more"]')!
+    Object.defineProperty(moreBtn, 'offsetWidth', { value: 24, configurable: true })
+    Object.defineProperty(nav, 'getBoundingClientRect', {
+      value: () => ({ left: 50, right: 180, top: 40, bottom: 88, width: 130, height: 48 }) as DOMRect,
+      configurable: true,
+    })
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    el.syncOverflowCollapse()
+    moreBtn.click()
+    const overflow = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="overflow-panel"]')!
+    const withChildren = [...overflow.querySelectorAll<HTMLElement>('[part="overflow-item"]')].find(
+      (i) => i.tagName === 'BUTTON',
+    )!
+    expect(withChildren, '带 children 收纳项应存在').toBeInstanceOf(HTMLElement)
+    expect(withChildren.querySelector('[part="chevron"]'), '带 children 收纳项保留 chevron').toBeInstanceOf(HTMLElement)
+    withChildren.click()
+    const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    expect(vp.classList.contains('open'), '点击收纳项应打开其大面板').toBe(true)
+    expect(vp.querySelector('[part="grid"]'), '大面板渲染子项网格').toBeInstanceOf(HTMLElement)
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

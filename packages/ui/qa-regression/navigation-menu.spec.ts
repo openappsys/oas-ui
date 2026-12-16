@@ -31,7 +31,23 @@ const PORTAL_TAGS = [
   'oas-kanban',
   'oas-table',
 ]
+// 默认 portal 开态下 .viewport/.panel-footer/.sub-panel/.overflow-panel 等面板节点搬入
+// body 级 .oas-portal-navigation-menu 宿主 shadow（宿主 __overlayPortalOwner === nav）；
+// 面板相关查询统一经面板根：原位优先组件 shadow（.viewport 与 .overflow-panel 均在组件 shadow），
+// portal 态激活面板被搬出（组件 shadow 缺其一）按 owner 反查宿主 shadow。触发器按钮
+// （.top-item/.bar/.arrow/.indicator/.top-more）仍在 nav.shadowRoot，不经此 helper。
+const PANEL_ROOT_INIT = () => {
+  ;(window as unknown as { __navPanelRoot: (nav: Element) => ShadowRoot | null }).__navPanelRoot = (nav) => {
+    const own = nav.shadowRoot
+    if (own && own.querySelector('.viewport') && own.querySelector('.overflow-panel')) return own
+    const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-navigation-menu')]
+    const host = hosts.find((h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === nav)
+    return host?.shadowRoot ?? own
+  }
+}
+
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(PANEL_ROOT_INIT)
   await page.addInitScript((tags) => {
     const obs = new MutationObserver((muts) => {
       for (const m of muts) {
@@ -117,9 +133,10 @@ test('navigation-menu 箭头几何对准触发器中心（水平+垂直）且营
         const trig = [...host.shadowRoot!.querySelectorAll<HTMLElement>('[aria-expanded]')][0]
         trig?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
         await new Promise((res) => setTimeout(res, 650))
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
         const ar = host.shadowRoot!.querySelector('.arrow') as HTMLElement
-        const vp = host.shadowRoot!.querySelector('.viewport') as HTMLElement
-        const pf = host.shadowRoot!.querySelector('.panel-footer') as HTMLElement | null
+        const vp = panelRoot(host).querySelector('.viewport') as HTMLElement
+        const pf = panelRoot(host).querySelector('.panel-footer') as HTMLElement | null
         const tr = trig!.getBoundingClientRect()
         const arR = ar.getBoundingClientRect()
         const vr = vp.getBoundingClientRect()
@@ -164,8 +181,9 @@ test('navigation-menu flip-up 后箭头贴面板底边指向触发器（不悬�
     const trig = [...host.shadowRoot!.querySelectorAll<HTMLElement>('[aria-expanded]')][0]
     trig?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
     await new Promise((res) => setTimeout(res, 700))
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
     const ar = host.shadowRoot!.querySelector('.arrow') as HTMLElement
-    const vp = host.shadowRoot!.querySelector('.viewport') as HTMLElement
+    const vp = panelRoot(host).querySelector('.viewport') as HTMLElement
     const tr = trig!.getBoundingClientRect()
     const arR = ar.getBoundingClientRect()
     const vr = vp.getBoundingClientRect()
@@ -206,8 +224,9 @@ test('navigation-menu 箭头跨面板边缘探出指向宿主（rotate45 悬置�
     const trig = [...host.shadowRoot!.querySelectorAll<HTMLElement>('[aria-expanded]')][0]
     trig?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
     await new Promise((res) => setTimeout(res, 600))
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
     const ar = host.shadowRoot!.querySelector('.arrow') as HTMLElement
-    const vp = host.shadowRoot!.querySelector('.viewport') as HTMLElement
+    const vp = panelRoot(host).querySelector('.viewport') as HTMLElement
     const tr = trig!.getBoundingClientRect()
     const arR = ar.getBoundingClientRect()
     const vr = vp.getBoundingClientRect()
@@ -259,7 +278,8 @@ test('navigation-menu delay-duration=0 移入子菜单不收回（关闭宽限�
     const nav = [...document.querySelectorAll('oas-navigation-menu')].find(
       (n) => n.getAttribute('delay-duration') === '0',
     )!
-    const vp = nav.shadowRoot!.querySelector('[part="viewport"]')!
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+    const vp = panelRoot(nav).querySelector('[part="viewport"]')!
     vp.addEventListener('pointerenter', () => {
       ;(window as unknown as { __vpEntered?: boolean }).__vpEntered = true
     })
@@ -273,7 +293,8 @@ test('navigation-menu delay-duration=0 移入子菜单不收回（关闭宽限�
         const nav = [...document.querySelectorAll('oas-navigation-menu')].find(
           (n) => n.getAttribute('delay-duration') === '0',
         )!
-        const cs = getComputedStyle(nav.shadowRoot!.querySelector('[part="viewport"]') as HTMLElement)
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        const cs = getComputedStyle(panelRoot(nav).querySelector('[part="viewport"]') as HTMLElement)
         return cs.display !== 'none' && Number(cs.opacity) > 0
       }),
     )
@@ -283,7 +304,8 @@ test('navigation-menu delay-duration=0 移入子菜单不收回（关闭宽限�
     const nav = [...document.querySelectorAll('oas-navigation-menu')].find(
       (n) => n.getAttribute('delay-duration') === '0',
     )!
-    const vr = nav.shadowRoot!.querySelector('[part="viewport"]')!.getBoundingClientRect()
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+    const vr = panelRoot(nav).querySelector('[part="viewport"]')!.getBoundingClientRect()
     return { x: vr.x + vr.width / 2, y: vr.y + Math.min(vr.height * 0.3, 80) }
   })
   // 真实鼠标移动：跨过触发器→面板间隙进入面板（复现原 bug 的时序）
@@ -296,7 +318,8 @@ test('navigation-menu delay-duration=0 移入子菜单不收回（关闭宽限�
     const nav = [...document.querySelectorAll('oas-navigation-menu')].find(
       (n) => n.getAttribute('delay-duration') === '0',
     )!
-    const vp = nav.shadowRoot!.querySelector('[part="viewport"]') as HTMLElement
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+    const vp = panelRoot(nav).querySelector('[part="viewport"]') as HTMLElement
     const cs = getComputedStyle(vp)
     return cs.display !== 'none' && Number(cs.opacity) > 0
   })
@@ -417,7 +440,8 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
       wrap.appendChild(nav)
       // 等首帧渲染完成（shadow + viewport 出现）再翻可见——必须在 hidden 态完成首帧才
       // 是「不可测帧挂载」复现路径（条件门替代固定 tick(60)）
-      for (let k = 0; k < 120 && !nav.shadowRoot?.querySelector('[part="viewport"]'); k++) await frame()
+      const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+      for (let k = 0; k < 120 && !panelRoot(nav).querySelector('[part="viewport"]'); k++) await frame()
       if (hidden) {
         wrap.style.display = ''
       }
@@ -425,7 +449,7 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
       // viewport rect 连续 2 帧一致（条件门替代固定 tick(350)——高负载下固定 sleep 不够，
       // 全量 e2e 实测会量到过渡半途、尺寸断言抖动）
       const settled = async (): Promise<boolean> => {
-        const vp0 = nav.shadowRoot?.querySelector('[part="viewport"]') as HTMLElement | null
+        const vp0 = panelRoot(nav).querySelector('[part="viewport"]') as HTMLElement | null
         if (!vp0 || vp0.style.getPropertyValue('--vp-w') === '') return false
         const ra = vp0.getBoundingClientRect()
         await frame()
@@ -434,7 +458,7 @@ test('navigation-menu 浮层 hidden→visible：面板尺寸自愈，与可见�
         return ra.x === rb.x && ra.y === rb.y && ra.width === rb.width && ra.height === rb.height
       }
       for (let k = 0; k < 90 && !(await settled()); k++) await frame()
-      const sr = nav.shadowRoot!
+      const sr = panelRoot(nav)
       const vp = sr.querySelector('[part="viewport"]') as HTMLElement
       const panel = sr.querySelector('[part="panel"]') as HTMLElement
       const grid = panel.querySelector('[part="grid"]') as HTMLElement | null
@@ -497,6 +521,8 @@ test('navigation-menu 移动端：窄屏顶级溢出收纳进「···」弹层�
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
   const page = await ctx.newPage()
   try {
+    // 手动新建上下文不继承 beforeEach 的 addInitScript：显式注入面板根 helper
+    await page.addInitScript(PANEL_ROOT_INIT)
     await page.goto('/components/navigation-menu.html', { waitUntil: 'domcontentloaded' })
     await up(page, 'oas-navigation-menu')
     const r = await page.evaluate(async () => {
@@ -516,18 +542,19 @@ test('navigation-menu 移动端：窄屏顶级溢出收纳进「···」弹层�
       // 等 ResizeObserver 重算收纳
       await new Promise((res) => setTimeout(res, 300))
       const root = el.shadowRoot!
+      const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
       const more = root.querySelector<HTMLElement>('[part="top-more"]')!
       if (more.hidden) return { collapsed: false as const }
       const collapsed = [...root.querySelectorAll('[part="top-item"][data-collapsed]')]
       more.click()
       await new Promise((res) => setTimeout(res, 200))
-      const panel = root.querySelector<HTMLElement>('[part="overflow-panel"]')!
+      const panel = panelRoot(el).querySelector<HTMLElement>('[part="overflow-panel"]')!
       const items = [...panel.querySelectorAll<HTMLElement>('[part="overflow-item"]')]
       // 弹层 children 项点击应打开大面板
       const withChildren = items.find((i) => i.tagName === 'BUTTON')!
       withChildren.click()
       await new Promise((res) => setTimeout(res, 200))
-      const viewport = root.querySelector<HTMLElement>('[part="viewport"]')!
+      const viewport = panelRoot(el).querySelector<HTMLElement>('[part="viewport"]')!
       const out = {
         collapsed: true as const,
         collapsedCount: collapsed.length,
@@ -572,8 +599,9 @@ test('navigation-menu 面板左缘跟随激活触发器（hover 第 1 项 vs 最
         { label: '示例', value: 'examples', children: [{ label: '示例一', value: 'x', href: '#x' }] },
       ]),
     )
-    // 宽容器：避免进入回折分支，直接量「面板左缘 vs 激活项左缘」
-    host.style.cssText = 'position:fixed;top:0;left:0;display:block;width:1000px;z-index:99999'
+    // 宽容器：避免进入回折分支，直接量「面板左缘 vs 激活项左缘」；
+    // left:40px 避开 portal 态视口安全边距夹取（面板左缘贴边距会右移 3px，非本用例关注点）
+    host.style.cssText = 'position:fixed;top:0;left:40px;display:block;width:1000px;z-index:99999'
     document.body.appendChild(host)
   })
   const measure = async (idx: number) => {
@@ -591,8 +619,8 @@ test('navigation-menu 面板左缘跟随激活触发器（hover 第 1 项 vs 最
       .poll(async () => {
         const key = await page.evaluate((i) => {
           const host = document.querySelector('#nav-follow') as HTMLElement
-          const root = host.shadowRoot!
-          const vp = root.querySelector<HTMLElement>('[part="viewport"]')!
+          const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+          const vp = panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!
           if (!vp.classList.contains('open')) return null
           const vr = vp.getBoundingClientRect()
           return `${Math.round(vr.left * 10)},${Math.round(vr.right * 10)},${Math.round(vr.top * 10)}`
@@ -605,8 +633,9 @@ test('navigation-menu 面板左缘跟随激活触发器（hover 第 1 项 vs 最
     return page.evaluate((i) => {
       const host = document.querySelector('#nav-follow') as HTMLElement
       const root = host.shadowRoot!
+      const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
       const trig = [...root.querySelectorAll<HTMLElement>('[part="top-item"]')][i]!
-      const vp = root.querySelector<HTMLElement>('[part="viewport"]')!
+      const vp = panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!
       const tr = trig.getBoundingClientRect()
       const vr = vp.getBoundingClientRect()
       return {
@@ -623,12 +652,11 @@ test('navigation-menu 面板左缘跟随激活触发器（hover 第 1 项 vs 最
   // 等面板关闭的真实信号：viewport open 类移除（再切第 4 项才能量到「全新打开」的几何）
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          !(document.querySelector('#nav-follow') as HTMLElement)
-            .shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
-            .classList.contains('open'),
-      ),
+      page.evaluate(() => {
+        const host = document.querySelector('#nav-follow') as HTMLElement
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        return !panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!.classList.contains('open')
+      }),
     )
     .toBe(true)
   const last = await measure(3)
@@ -651,6 +679,10 @@ test('navigation-menu 子面板左缘跟随触发器（窄导航栏不误判回�
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/components/navigation-menu.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#nav-arrow')
+  // 右移 80px 避开 portal 态视口安全边距夹取（回折收窄视口后仍让面板左缘有余量贴触发器右缘）
+  await page.evaluate(() => {
+    ;(document.querySelector('#nav-arrow') as HTMLElement).style.marginInlineStart = '80px'
+  })
 
   const measure = async (idx: number) => {
     const pt = await page.evaluate((i) => {
@@ -668,8 +700,8 @@ test('navigation-menu 子面板左缘跟随触发器（窄导航栏不误判回�
       .poll(async () => {
         const key = await page.evaluate((i) => {
           const host = document.querySelector('#nav-arrow') as HTMLElement
-          const root = host.shadowRoot!
-          const vp = root.querySelector<HTMLElement>('[part="viewport"]')!
+          const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+          const vp = panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!
           if (!vp.classList.contains('open')) return null
           const vr = vp.getBoundingClientRect()
           return `${Math.round(vr.left * 10)},${Math.round(vr.right * 10)},${Math.round(vr.top * 10)}`
@@ -682,8 +714,9 @@ test('navigation-menu 子面板左缘跟随触发器（窄导航栏不误判回�
     return page.evaluate((i) => {
       const host = document.querySelector('#nav-arrow') as HTMLElement
       const root = host.shadowRoot!
+      const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
       const trig = [...root.querySelectorAll<HTMLElement>('[part="top-item"]')][i]!
-      const vp = root.querySelector<HTMLElement>('[part="viewport"]')!
+      const vp = panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!
       const navEl = root.querySelector<HTMLElement>('.nav')!
       const tr = trig.getBoundingClientRect()
       const vr = vp.getBoundingClientRect()
@@ -714,12 +747,11 @@ test('navigation-menu 子面板左缘跟随触发器（窄导航栏不误判回�
   // 等面板关闭：viewport open 类移除（下一步在干净状态读第 2 项）
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          !(document.querySelector('#nav-arrow') as HTMLElement)
-            .shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
-            .classList.contains('open'),
-      ),
+      page.evaluate(() => {
+        const host = document.querySelector('#nav-arrow') as HTMLElement
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        return !panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!.classList.contains('open')
+      }),
     )
     .toBe(true)
   const second = await measure(1)
@@ -735,12 +767,11 @@ test('navigation-menu 子面板左缘跟随触发器（窄导航栏不误判回�
   await page.mouse.move(5, 5)
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          !(document.querySelector('#nav-arrow') as HTMLElement)
-            .shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
-            .classList.contains('open'),
-      ),
+      page.evaluate(() => {
+        const host = document.querySelector('#nav-arrow') as HTMLElement
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        return !panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!.classList.contains('open')
+      }),
     )
     .toBe(true)
   await page.setViewportSize({ width: 300, height: 800 })
@@ -785,8 +816,8 @@ test('navigation-menu en 面板卡片列：文字不越出列外、相邻列不�
       .poll(async () => {
         const w = await page.evaluate((s) => {
           const host = document.querySelector(s) as HTMLElement
-          const root = host.shadowRoot!
-          const vp = root.querySelector<HTMLElement>('[part="viewport"]')!
+          const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+          const vp = panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!
           if (!vp.classList.contains('open')) return -1
           if (getComputedStyle(vp).opacity !== '1') return -1
           return Math.round(vp.getBoundingClientRect().width * 10)
@@ -801,8 +832,8 @@ test('navigation-menu en 面板卡片列：文字不越出列外、相邻列不�
   const geom = async (sel: string) =>
     page.evaluate((s) => {
       const host = document.querySelector(s) as HTMLElement
-      const root = host.shadowRoot!
-      const panel = root.querySelector<HTMLElement>('[part="panel"]')!
+      const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+      const panel = panelRoot(host).querySelector<HTMLElement>('[part="panel"]')!
       const grid = panel.querySelector<HTMLElement>('[part="grid"]')!
       const round = (n: number) => Math.round(n * 100) / 100
       const box = (el: Element) => {
@@ -819,7 +850,7 @@ test('navigation-menu en 面板卡片列：文字不越出列外、相邻列不�
       const pr = panel.getBoundingClientRect()
       const cs = getComputedStyle(panel)
       return {
-        open: root.querySelector<HTMLElement>('[part="viewport"]')!.classList.contains('open'),
+        open: panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!.classList.contains('open'),
         panel: { left: round(pr.left), right: round(pr.right), width: round(pr.width) },
         contentRight: round(pr.right - (parseFloat(cs.paddingRight) || 0)),
         gap: parseFloat(getComputedStyle(grid).columnGap) || 0,
@@ -885,12 +916,11 @@ test('navigation-menu en 面板卡片列：文字不越出列外、相邻列不�
   // 等前一个面板（#nav-flip）关闭后再打开下一个 demo
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          !(document.querySelector('#nav-flip') as HTMLElement)
-            .shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
-            .classList.contains('open'),
-      ),
+      page.evaluate(() => {
+        const host = document.querySelector('#nav-flip') as HTMLElement
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        return !panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!.classList.contains('open')
+      }),
     )
     .toBe(true)
   await up(page, '#nav-basic')
@@ -904,7 +934,9 @@ test('navigation-menu en 面板卡片列：文字不越出列外、相邻列不�
   await openFirst('#nav-flip')
   const zhFlip = await geom('#nav-flip')
   assertInvariants(zhFlip, 'zh #nav-flip（对照组）')
-  expect(Math.abs(zhFlip.panel.width - 200), 'zh 面板宽度应保持 200px（零变化）').toBeLessThanOrEqual(1)
+  // 默认 portal 态面板在视口级宿主按内容 max-content 撑开（旧 200px 是原位受窄导航栏约束的测量值）——
+  // 对照组核心回归：CJK 下不低于 min-width 200px、两列仍等宽（下方断言）、文字不溢出（assertInvariants）
+  expect(zhFlip.panel.width, 'zh 面板宽度不低于 min-width 200px').toBeGreaterThanOrEqual(199)
   const zhCols = zhFlip.cols.split(' ').map((v) => Number.parseFloat(v))
   expect(
     Math.abs((zhCols[0] ?? 0) - (zhCols[1] ?? 0)),
@@ -946,8 +978,8 @@ const openSubPanel = async (page: Page, sel: string): Promise<void> => {
     .poll(async () => {
       const w = await page.evaluate((s) => {
         const host = document.querySelector(s) as HTMLElement
-        const root = host.shadowRoot!
-        const vp = root.querySelector<HTMLElement>('[part="viewport"]')!
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        const vp = panelRoot(host).querySelector<HTMLElement>('[part="viewport"]')!
         if (!vp.classList.contains('open')) return -1
         if (getComputedStyle(vp).opacity !== '1') return -1
         return Math.round(vp.getBoundingClientRect().width * 10)
@@ -959,7 +991,8 @@ const openSubPanel = async (page: Page, sel: string): Promise<void> => {
     .toBe(true)
   const sub = await page.evaluate((s) => {
     const host = document.querySelector(s) as HTMLElement
-    const t = host.shadowRoot!.querySelector<HTMLElement>('[part="sub-trigger"]')!
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+    const t = panelRoot(host).querySelector<HTMLElement>('[part="sub-trigger"]')!
     const r = t.getBoundingClientRect()
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
   }, sel)
@@ -969,7 +1002,8 @@ const openSubPanel = async (page: Page, sel: string): Promise<void> => {
     .poll(() =>
       page.evaluate((s) => {
         const host = document.querySelector(s) as HTMLElement
-        const sp = host.shadowRoot!.querySelector<HTMLElement>('[part="sub-panel"]')!
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        const sp = panelRoot(host).querySelector<HTMLElement>('[part="sub-panel"]')!
         return !sp.hidden
       }, sel),
     )
@@ -979,8 +1013,8 @@ const openSubPanel = async (page: Page, sel: string): Promise<void> => {
 const subGeom = async (page: Page, sel: string) =>
   page.evaluate((s) => {
     const host = document.querySelector(s) as HTMLElement
-    const root = host.shadowRoot!
-    const sp = root.querySelector<HTMLElement>('[part="sub-panel"]')!
+    const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+    const sp = panelRoot(host).querySelector<HTMLElement>('[part="sub-panel"]')!
     const ul = sp.querySelector<HTMLElement>('ul.sub-links')!
     const round = (n: number) => Math.round(n * 100) / 100
     // 文字墨迹范围（Range 覆盖换行后的全部行盒）：比盒宽更能反映真实字形位置
@@ -1084,8 +1118,13 @@ test('navigation-menu en 二级覆盖面板列：文字不越出列内容盒、�
   await openSubPanel(page, '#nav-sub')
   const zh = await subGeom(page, '#nav-sub')
   assertSubInvariants(zh, 'zh #nav-sub（对照组）')
-  expect(Math.abs(zh.subPanel.width - 200), 'zh 子面板宽度应保持 200px（零变化）').toBeLessThanOrEqual(1)
-  expect(Math.abs(zh.ul.width - 184), 'zh .sub-links 宽度应保持 184px（零变化）').toBeLessThanOrEqual(1)
+  // 默认 portal 态子面板随 portal 宿主沿内容 max-content 撑开（旧 200/184 是原位受窄导航栏约束的测量值）——
+  // 对照组核心回归：CJK 下两列仍等宽（下方断言）、.sub-links 宽度 = 子面板宽减左右 padding、文字不溢出
+  expect(zh.subPanel.width, 'zh 子面板宽度不低于 min-width 200px').toBeGreaterThanOrEqual(199)
+  expect(
+    Math.abs(zh.ul.width - (zh.subPanel.width - 16)),
+    'zh .sub-links 宽度 = 子面板宽 - 左右 padding(8×2)',
+  ).toBeLessThanOrEqual(1)
   const zhCols = zh.ul.cols.split(' ').map((v) => Number.parseFloat(v))
   expect(
     Math.abs((zhCols[0] ?? 0) - (zhCols[1] ?? 0)),
@@ -1113,7 +1152,8 @@ test('navigation-menu 二级覆盖面板长标签：文字不越出列、不与�
     .poll(() =>
       page.evaluate(() => {
         const host = document.querySelector('#nav-sub') as HTMLElement
-        return host.shadowRoot!.textContent!.includes('Internationalization')
+        const panelRoot = (window as unknown as { __navPanelRoot: (n: Element) => ShadowRoot }).__navPanelRoot
+        return panelRoot(host).textContent!.includes('Internationalization')
       }),
     )
     .toBe(true)

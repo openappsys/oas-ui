@@ -351,18 +351,29 @@ test('菜单家族 iconColor：menu/menubar/navigation-menu 图标固定颜色�
     )
     document.body.appendChild(nav)
   })
+  // 默认 portal 开态面板节点在 .oas-portal-navigation-menu 宿主 shadow（按 owner 反查），
+  // 与原位 nav.shadowRoot 双位置兼容（本用例受控 value 打开，走默认 portal 路径）
   await page.waitForFunction(
     () =>
-      [...document.querySelectorAll('oas-navigation-menu')].some((m) =>
-        m.shadowRoot?.querySelector('.card .icon svg path'),
-      ),
+      [...document.querySelectorAll('oas-navigation-menu')].some((m) => {
+        const own = m.shadowRoot?.querySelector('.card .icon svg path')
+        if (own) return true
+        const host = [...document.querySelectorAll('.oas-portal-navigation-menu')].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === m,
+        )
+        return !!host?.shadowRoot?.querySelector('.card .icon svg path')
+      }),
     undefined,
     { timeout: 5000 },
   )
   const navResult = await page.evaluate(() => {
     const all = [...document.querySelectorAll('oas-navigation-menu')]
     const el = all[all.length - 1]!
-    const icons = [...el.shadowRoot!.querySelectorAll('.card .icon svg')]
+    const host = [...document.querySelectorAll('.oas-portal-navigation-menu')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+    const root = host?.shadowRoot ?? el.shadowRoot!
+    const icons = [...root.querySelectorAll('.card .icon svg')]
     const read = (svg: Element) => ({
       outer: svg.getAttribute('stroke'),
       path: svg.querySelector('path')?.getAttribute('stroke') ?? null,

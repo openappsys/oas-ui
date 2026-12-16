@@ -749,8 +749,10 @@ export class OASNavigationMenu extends OASElement {
   private panelFooterEl: HTMLElement | null = null
   /** viewport/子面板 id：由 items 身份属性派生（FNV-1a base36），SSR 快照逐字节确定；
    *  两者前缀不同（panel/sub）不冲突，各自懒派生一次实例内不变。
-   *  已知口径：items property 直赋不反射 attribute 时派生种子为空串——前缀共享但引用
-   *  全部在组件 shadow 内闭环（按钮与 viewport/sub-panel 同树 IDREF），无功能影响。 */
+   *  已知口径：items property 直赋不反射 attribute 时派生种子为空串——前缀共享但实例内唯一。
+   *  IDREF 口径：默认 portal 开态 viewport 搬入 body 级宿主 shadow，与顶级触发器不同树，
+   *  跨 shadow aria-controls 无法解析——portal 态省略 aria-controls（改以 aria-haspopup +
+   *  aria-expanded 表达开合），仅同树（portal="off"/内嵌）写回；子面板在组件 shadow 内闭环。 */
   private viewportIdCache = ''
   private get viewportId(): string {
     if (!this.viewportIdCache) {
@@ -1253,7 +1255,9 @@ export class OASNavigationMenu extends OASElement {
       if (hasChildren || !item.href) {
         el.setAttribute('type', 'button')
         el.setAttribute('aria-expanded', 'false')
-        el.setAttribute('aria-controls', this.viewportId)
+        // 仅面板与按钮同树时写 aria-controls（portal 开态 viewport 在宿主 shadow，跨树 IDREF 无法解析）
+        if (this.portalWanted()) el.setAttribute('aria-haspopup', 'true')
+        else el.setAttribute('aria-controls', this.viewportId)
       } else {
         const href = safeUrl(item.href)
         if (href) el.setAttribute('href', href)
@@ -1400,7 +1404,8 @@ export class OASNavigationMenu extends OASElement {
     for (const origin of collapsed) {
       const value = origin.dataset.value ?? ''
       const item = this.itemsList.find((i) => i.value === value)
-      const hasChildren = origin.hasAttribute('aria-controls')
+      // 以 items 数据判子菜单（portal 态顶级按钮不再写 aria-controls，不能拿属性当子菜单标志）
+      const hasChildren = !!item?.children?.length
       const el =
         hasChildren || !origin.hasAttribute('href') ? document.createElement('button') : document.createElement('a')
       el.className = 'overflow-item'
@@ -1940,10 +1945,20 @@ export class OASNavigationMenu extends OASElement {
     this.viewportEl?.classList.toggle('vertical', this.isVertical())
     this.barEl?.setAttribute('data-orientation', this.isVertical() ? 'vertical' : 'horizontal')
     this.barEl?.classList.toggle('vertical', this.isVertical())
+    const sameTree = !this.portalWanted()
     for (const btn of this.shadow.querySelectorAll<HTMLElement>('[part="top-item"]')) {
       const v = btn.dataset.value ?? ''
       if (btn.hasAttribute('aria-expanded')) {
         btn.setAttribute('aria-expanded', String(!!open && open === v))
+        // portal 态按钮与 viewport 不同树：省略跨 shadow aria-controls，保留 aria-haspopup +
+        // aria-expanded 供读屏获知开合；同树（portal="off"/内嵌）写回 IDREF 并移除 aria-haspopup
+        if (sameTree) {
+          btn.setAttribute('aria-controls', this.viewportId)
+          btn.removeAttribute('aria-haspopup')
+        } else {
+          btn.removeAttribute('aria-controls')
+          btn.setAttribute('aria-haspopup', 'true')
+        }
       }
     }
     if (this.indicatorEl) {
