@@ -72,6 +72,28 @@ describe('shared/overlay-fullscreen', () => {
     expect(getFullscreenElement()).toBeNull()
   })
 
+  it('跨 realm：iframe 传入的 doc 其元素来自别的 realm，经该 document 所属 realm 的 HTMLElement 判定接受', () => {
+    // 桩：另一 realm 的 HTMLElement 构造器与其实例——全局 instanceof HTMLElement 对它必然
+    // 为 false（跨 realm 原型链不同），只有按 doc.defaultView.HTMLElement 判定才正确接受
+    class FakeRealmHTMLElement {}
+    const fakeEl = Object.create(FakeRealmHTMLElement.prototype) as unknown as HTMLElement
+    expect(fakeEl instanceof HTMLElement, '前置：全局 instanceof 对跨 realm 元素失真').toBe(false)
+    const fakeDoc = {
+      fullscreenElement: fakeEl,
+      defaultView: { HTMLElement: FakeRealmHTMLElement },
+    } as unknown as Document
+    expect(getFullscreenElement(fakeDoc), '按所属 realm 构造器判定：跨 realm 元素正确接受').toBe(fakeEl)
+  })
+
+  it('无 defaultView 的极端环境：退回 nodeType + DOM 接口结构判定（有 getBoundingClientRect 的元素节点接受，裸对象拒绝）', () => {
+    const structural = { nodeType: 1, getBoundingClientRect: () => ({}) } as unknown as HTMLElement
+    const noView = { fullscreenElement: structural, defaultView: null } as unknown as Document
+    expect(getFullscreenElement(noView), '结构通道：元素节点且具备 DOM 接口即接受').toBe(structural)
+    const bare = { nodeType: 1 } as unknown as HTMLElement
+    const noViewBare = { fullscreenElement: bare, defaultView: null } as unknown as Document
+    expect(getFullscreenElement(noViewBare), '结构通道：无 DOM 接口的裸对象拒绝').toBeNull()
+  })
+
   it('显式 doc 参数生效（不经全局 document）', () => {
     const fs = document.createElement('div')
     setFullscreenElement(fs)
@@ -151,6 +173,19 @@ describe('shared/overlay-fullscreen', () => {
     expect(resolveDefaultPortalTarget(owner)).toBe(document.body)
   })
 
+  it('fs 即 owner 自身（有 shadowRoot）：返回 owner.shadowRoot（挂 owner light DOM 会被无默认 slot 的 shadow 吞掉不渲染）', () => {
+    const { owner, shadow } = rig()
+    setFullscreenElement(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(shadow)
+  })
+
+  it('fs 即 owner 自身（无 shadowRoot）：返回 owner（普通元素 light DOM 可渲染）', () => {
+    const owner = document.createElement('div')
+    document.body.appendChild(owner)
+    setFullscreenElement(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(owner)
+  })
+
   // —— mountOverlayPortal 集成：缺省目标全屏感知、显式 target 不劫持 ——
 
   it('全屏内 owner：缺省挂载目标为全屏元素（面板不被全屏渲染屏蔽）', () => {
@@ -188,6 +223,39 @@ describe('shared/overlay-fullscreen', () => {
     expect(s.host.parentElement).toBe(target)
   })
 
+  it('fs 即 owner（有 shadowRoot）：宿主挂进 owner shadow（parentElement 为 null，parentNode 为 ShadowRoot）', () => {
+    const { owner, shadow, panel, style } = rig()
+    setFullscreenElement(owner)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(s.host.parentNode, '宿主挂进 owner 自身 shadow（否则被无默认 slot 的 shadow 吞掉不渲染）').toBe(shadow)
+    expect(s.host.parentElement).toBeNull()
+    expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+  })
+
+  it('宿主挂进 owner light DOM（如 append-to=owner）：:scope > * 桥接不自吞不抛错（C-1 防御）', () => {
+    const owner = document.createElement('div')
+    const shadow = owner.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div class="panel"></div>'
+    document.body.appendChild(owner)
+    const label = document.createElement('span')
+    label.setAttribute('slot', 'h')
+    owner.appendChild(label)
+    const panel = shadow.querySelector<HTMLElement>('.panel')!
+    // 旧实现：host 挂进 owner light DOM 后 `:scope > *` 遍历 owner.childNodes 命中 host 自身
+    // → host.appendChild(host) 抛 DOMException 且留半挂载现场（账本/监听泄漏）
+    let s: OverlayPortalSession | null = null
+    expect(() => {
+      s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, target: owner, slotSelector: ':scope > *' })
+    }, '挂载不因宿主自吞抛错').not.toThrow()
+    sessions.push(s!)
+    expect(s!.host.parentNode, '宿主仍在 owner light DOM（未被搬进自身）').toBe(owner)
+    expect(s!.host.contains(label), 'owner 其余子节点正常桥接').toBe(true)
+    s!.destroy()
+    expect(shadow.contains(panel), 'destroy 还原正常').toBe(true)
+    expect(document.querySelector('[data-oas-demo-portal]'), '异常路径不留半挂载宿主').toBeNull()
+  })
+
   // —— fullscreenchange 动态迁移：开态会话 retarget 无损迁移，不销毁会话 ——
 
   it('fullscreenchange：开态会话无损迁入全屏元素（宿主引用/面板/桥接/焦点保持），退出回 body', () => {
@@ -209,16 +277,113 @@ describe('shared/overlay-fullscreen', () => {
     expect(s.host.parentElement, '宿主挂载点迁入全屏元素').toBe(fs)
     expect(s.host.shadowRoot!.contains(panel), '面板引用不变（会话未销毁重建）').toBe(true)
     expect(s.host.contains(input), '桥接节点不还原不重挂').toBe(true)
-    // 焦点通道：happy-dom 对「同文档搬移焦点元素的祖先」会丢失 activeElement（环境限制；
-    // 真实浏览器的规范行为是同文档搬移保留焦点）——这里断言迁移后的宿主子树仍可正常聚焦，
-    // 「迁移不丢焦点」的真实引擎锁定见 qa-regression/overlay-fullscreen.spec.ts
-    input.focus()
-    expect(document.activeElement, '迁移后焦点通道可用').toBe(input)
+    // 焦点保持（I-1）：同文档搬移 shadow host 会把焦点重置到 body（Chromium 实测行为，非规范
+    // 保留）——retarget 搬移前记录宿主子树内的深活动元素，搬移后焦点掉为 body/documentElement
+    // 且快照仍连接时经 focus(preventScroll) 恢复
+    expect(document.activeElement, '搬移丢焦后经快照恢复原控件').toBe(input)
 
     setFullscreenElement(null)
     document.dispatchEvent(new Event('fullscreenchange'))
     expect(s.host.parentElement, '退出全屏宿主回归 body').toBe(document.body)
     expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+    expect(document.activeElement, '退出方向迁移同样保焦点').toBe(input)
+  })
+
+  it('fs 即 owner：动态迁移挂进 owner.shadowRoot（先开浮层再切全屏到 el）', () => {
+    const { owner, shadow, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(s.host.parentElement).toBe(document.body)
+    setFullscreenElement(owner)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentNode, '迁移目标为 owner 自身 shadow（非 owner light DOM 自吞形态）').toBe(shadow)
+    expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+    setFullscreenElement(null)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement, '退出回 body').toBe(document.body)
+  })
+
+  it('引擎在事件前移交焦点（portal 面板物理链在子树外）：迁移按最近 portal 内焦点兜底恢复', () => {
+    const { owner, panel, style } = rig()
+    const fs = document.createElement('div')
+    fs.setAttribute('tabindex', '-1')
+    document.body.appendChild(fs)
+    fs.appendChild(owner)
+    const input = document.createElement('input')
+    owner.appendChild(input)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, slotSelector: ':scope > *' })!
+    sessions.push(s)
+    input.focus()
+    expect(document.activeElement).toBe(input)
+    // 模拟全屏引擎 focusing steps：fullscreenchange 派发前把焦点移交全屏元素——portal 面板
+    // 物理链不在全屏子树内被判越界，retarget 快照取不到原控件，按 focusin 跟踪通道兜底
+    fs.focus()
+    expect(document.activeElement, '前置：引擎已吞焦点').toBe(fs)
+    setFullscreenElement(fs)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement).toBe(fs)
+    expect(document.activeElement, '迁移后按最近 portal 内焦点恢复').toBe(input)
+    // 退出方向：引擎退出同样可能先动焦点，兜底通道一致生效
+    setFullscreenElement(null)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement).toBe(document.body)
+    expect(document.activeElement, '退出迁移后焦点保持原控件').toBe(input)
+  })
+
+  it('影子内焦点：快照与兜底恢复覆盖宿主 shadow 内深活动元素（Node.contains 不跨 shadow）', () => {
+    const owner = document.createElement('div')
+    const shadow = owner.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div class="panel" part="panel"><button class="act">选项</button></div>'
+    document.body.appendChild(owner)
+    const panel = shadow.querySelector<HTMLElement>('.panel')!
+    const fs = document.createElement('div')
+    fs.setAttribute('tabindex', '-1')
+    document.body.appendChild(fs)
+    fs.appendChild(owner)
+    const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner })!
+    sessions.push(s)
+    const btn = panel.querySelector<HTMLElement>('.act')!
+    btn.focus()
+    expect(s.host.shadowRoot!.activeElement, '前置：深焦点在宿主 shadow 内').toBe(btn)
+    // 引擎吞焦模拟：fullscreenchange 派发前焦点已移交全屏元素——快照通道失效，按
+    // focusin 跟踪（影子感知包含判定）兜底恢复
+    fs.focus()
+    setFullscreenElement(fs)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement).toBe(fs)
+    expect(s.host.shadowRoot!.activeElement, '宿主 shadow 内焦点恢复').toBe(btn)
+    setFullscreenElement(null)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement).toBe(document.body)
+    expect(s.host.shadowRoot!.activeElement, '退出迁移影子内焦点保持').toBe(btn)
+  })
+
+  it('用户已主动聚焦宿主外控件：迁移不抢焦（兜底仅限引擎重置/移交情形）', () => {
+    const { owner, panel, style } = rig()
+    const fs = document.createElement('div')
+    document.body.appendChild(fs)
+    fs.appendChild(owner)
+    const input = document.createElement('input')
+    owner.appendChild(input)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, slotSelector: ':scope > *' })!
+    sessions.push(s)
+    // 时序还原缺陷现场：下拉打开时焦点在面板内（进入兜底跟踪）→ 用户主动聚焦全屏容器内的
+    // 其他按钮（跟踪值不覆盖——只在焦点落进宿主子树时记录）→ 进出全屏触发迁移
+    input.focus()
+    expect(document.activeElement).toBe(input)
+    const btn = document.createElement('button')
+    btn.setAttribute('tabindex', '-1')
+    fs.appendChild(btn)
+    btn.focus()
+    expect(document.activeElement, '前置：用户已聚焦宿主外控件').toBe(btn)
+    setFullscreenElement(fs)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement, '迁移照常执行').toBe(fs)
+    expect(document.activeElement, '用户主动聚焦的控件不被抢回面板').toBe(btn)
+    setFullscreenElement(null)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(s.host.parentElement).toBe(document.body)
+    expect(document.activeElement, '退出迁移同样不抢焦').toBe(btn)
   })
 
   it('webkitfullscreenchange 同样触发迁移（Safari 旧版事件通道）', () => {

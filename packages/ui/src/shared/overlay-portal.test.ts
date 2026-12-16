@@ -919,7 +919,7 @@ describe('shared/overlay-portal', () => {
     expect(findConfigProvider(probe), '宿主迁移后锚点保持（宿主未销毁未重建）').toBe(provider)
   })
 
-  it('retarget 环守卫：owner 逻辑后代 / 宿主自身后代 / 断连宿主拒绝并返回 false（DOM 不动）', () => {
+  it('retarget 守卫：宿主自身后代 / 断连宿主拒绝（DOM 不动）；owner 自身与 owner shadow 为合法目标', () => {
     // 自建骨架：shadow 内放一个不参与 portal 的 .stay 元素（.panel 会被搬进宿主 shadow，
     // 不能用 .panel 做逻辑后代探针）
     const owner = document.createElement('div')
@@ -927,24 +927,28 @@ describe('shared/overlay-portal', () => {
     shadow.innerHTML = '<div class="stay">停留</div><div class="panel" part="panel"></div>'
     document.body.appendChild(owner)
     const panel = shadow.querySelector<HTMLElement>('.panel')!
-    const stay = shadow.querySelector<HTMLElement>('.stay')!
     const s = mountOverlayPortal({ component: 'demo', style: '', panel, owner, slotSelector: '[slot]' })!
     sessions.push(s)
-    // owner 逻辑后代：owner 自身 + owner shadow 内容器（挂入即逻辑树成环）
-    expect(s.retarget(owner), 'owner 自身拒绝').toBe(false)
-    expect(s.retarget(stay), 'owner shadow 内后代拒绝（跨 shadow 判定）').toBe(false)
-    expect(s.host.parentElement, '拒绝时 DOM 不动').toBe(document.body)
-    // 宿主自身后代（桥接节点）：经锚点回指 owner 同样成环，双守卫覆盖
+    // 宿主自身后代（桥接节点）：挂入即 DOM 环（appendChild 抛 HierarchyRequestError），显式拒绝
     const carrier = document.createElement('span')
     carrier.setAttribute('slot', 'h')
     owner.appendChild(carrier)
     s.bridgeSlots()
     expect(s.host.contains(carrier), '前置：carrier 已桥接进宿主').toBe(true)
     expect(s.retarget(carrier), '宿主内桥接后代拒绝').toBe(false)
+    expect(s.retarget(s.host), '宿主自身拒绝').toBe(false)
     // 断连宿主：外力拔除后迁移会复活幽灵宿主，拒绝
     s.host.remove()
     expect(s.retarget(document.body), '断连宿主拒绝').toBe(false)
     expect(document.body.contains(s.host), '断连宿主不复活').toBe(false)
+    // 守卫后恢复连接，owner 逻辑子树方向不是环（锚点跳转向上：host→owner→owner.parentNode）：
+    // fs===owner 形态的迁移目标（owner.shadowRoot / owner 自身）为合法目标
+    document.body.appendChild(s.host)
+    expect(s.retarget(shadow), 'ShadowRoot 目标合法（fs===owner 形态）').toBe(true)
+    expect(s.host.parentNode).toBe(shadow)
+    expect(s.retarget(owner), 'owner 自身目标合法（无 shadow 元素的 fs===owner 形态）').toBe(true)
+    expect(s.host.parentElement).toBe(owner)
+    expect(s.host.shadowRoot!.contains(panel), '迁移态面板保持').toBe(true)
   })
 
   it('retarget 幂等：目标即当前父时 no-op 返回 true', () => {
@@ -979,8 +983,9 @@ describe('shared/overlay-portal', () => {
     const css = s.host.shadowRoot!.querySelector('style')!.textContent!
     expect(css, '打印隐藏规则在注入样式内').toContain('@media print')
     expect(css).toContain(':host{display:none!important}')
-    // 屏幕媒体不受影响：宿主 inline style 无 display 写入（屏幕态照常可见）
-    expect(s.host.style.display).toBe('')
+    // 屏幕媒体不受影响：宿主 inline 防御性 display:block（防 owner shadow 宽泛元素选择器干扰），
+    // 打印隐藏经 !important 覆盖 inline
+    expect(s.host.style.display).toBe('block')
     expect(css.indexOf('.panel'), '组件样式在前，打印规则追加在尾部').toBeLessThan(css.indexOf('@media print'))
   })
 })

@@ -109,9 +109,62 @@ const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'] as cons
 let fullscreenListening = false
 
 /**
+ * 最近一次落在自动目标 portal 宿主子树内的深活动元素（focusin 捕获通道维护）。
+ *
+ * 存在原因：全屏引擎的 focusing steps 在派发 fullscreenchange **之前**执行——portal 面板
+ * 物理链在全屏子树外时，引擎把焦点移交全屏元素（migration 快照取不到原控件）。此通道
+ * 只记录 portal 宿主内焦点、忽略引擎/外部焦点移交（不在宿主内不覆盖），迁移时兜底恢复。
+ * 焦点此后被用户移到宿主外（如点了别的控件）不清除——恢复前按「迁移后焦点确已不在宿主
+ * 子树内」复核，误恢复面收窄到「最后宿主内焦点 + 全屏迁移 + 焦点已被引擎接管」的组合，
+ * 语义为「迁移保焦点」的兜底。
+ */
+let lastPortalFocus: HTMLElement | null = null
+
+/** 沿 shadowRoot.activeElement 下钻取深活动元素（桥接 light 节点天然直达） */
+function deepActiveElement(): HTMLElement | null {
+  let deep = document.activeElement as HTMLElement | null
+  while (deep && deep.shadowRoot && deep.shadowRoot.activeElement) {
+    deep = deep.shadowRoot.activeElement as HTMLElement
+  }
+  return deep
+}
+
+/**
+ * 影子感知包含判定：node 是否落在 root 的宿主子树内（沿 parentNode + ShadowRoot.host 上溯）。
+ * `Node.contains` 不跨 shadow 边界——面板搬进宿主 shadow 后，宿主 shadow 内节点对宿主
+ * contains 恒 false，焦点快照/兜底恢复/迁移后复核必须用本判定。
+ */
+function containsDeep(root: HTMLElement, node: Node): boolean {
+  let n: Node | null = node
+  while (n) {
+    if (n === root) return true
+    if (n instanceof ShadowRoot) {
+      n = n.host
+      continue
+    }
+    n = n.parentNode
+  }
+  return false
+}
+
+/** focusin 捕获：焦点落进任一自动目标宿主子树时记录（引擎移交到宿主外不覆盖） */
+function trackPortalFocus(): void {
+  if (autoTargetSessions.size === 0) return
+  const deep = deepActiveElement()
+  if (!deep) return
+  for (const s of autoTargetSessions) {
+    if (s.host === deep || containsDeep(s.host, deep)) {
+      lastPortalFocus = deep
+      return
+    }
+  }
+}
+
+/**
  * fullscreenchange：按当前全屏状态对全部自动目标会话无损迁移挂载点（retarget 移动宿主，
  * 不销毁会话——面板引用 / 桥接账本 / 锚点 / 焦点全部保持）。逐会话按其 owner 重算目标：
- * owner 在全屏逻辑子树内迁入 fs、否则回落 body；已在目标父级的会话跳过。
+ * owner 在全屏逻辑子树内迁入 fs、否则回落 body；已在目标父级的会话跳过。迁移后焦点确已
+ * 不在宿主子树内时，按 lastPortalFocus 兜底恢复原控件（见上）。
  */
 function migrateAllToFullscreenTarget(): void {
   for (const s of autoTargetSessions) {
@@ -119,7 +172,29 @@ function migrateAllToFullscreenTarget(): void {
     if (!owner || !owner.isConnected) continue
     const next = resolveDefaultPortalTarget(owner)
     if (next === s.host.parentNode) continue
+    const fallback =
+      lastPortalFocus &&
+      lastPortalFocus.isConnected &&
+      (s.host === lastPortalFocus || containsDeep(s.host, lastPortalFocus))
+        ? lastPortalFocus
+        : null
     s.retarget(next)
+    if (fallback) {
+      // 兜底恢复仅限「引擎重置/移交」情形：迁移后深焦点为空 / body / documentElement /
+      // 全屏元素（引擎 focusing steps 在事件派发前把焦点移出物理链在子树外的 portal 面板）。
+      // 若用户在下拉打开期间主动聚焦了页面/全屏容器内的其他控件（deep 为真实可聚焦元素），
+      // 不得抢回面板——迁移保焦点的语义是「保住被引擎打断的焦点」，不是「把焦点拽回浮层」。
+      const deep = deepActiveElement()
+      const fsRaw =
+        document.fullscreenElement ??
+        (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement
+      const engineReset =
+        deep == null || deep === document.body || deep === document.documentElement || (fsRaw != null && deep === fsRaw)
+      if (engineReset) {
+        const stillIn = deep != null && (deep === s.host || containsDeep(s.host, deep))
+        if (!stillIn) fallback.focus({ preventScroll: true })
+      }
+    }
   }
 }
 
@@ -128,6 +203,7 @@ function startFullscreenWatcher(): void {
   if (fullscreenListening || typeof document === 'undefined') return
   if (isSsrRuntime()) return
   for (const type of FULLSCREEN_EVENTS) document.addEventListener(type, migrateAllToFullscreenTarget)
+  document.addEventListener('focusin', trackPortalFocus, true)
   fullscreenListening = true
 }
 
@@ -135,7 +211,9 @@ function startFullscreenWatcher(): void {
 function stopFullscreenWatcher(): void {
   if (!fullscreenListening) return
   for (const type of FULLSCREEN_EVENTS) document.removeEventListener(type, migrateAllToFullscreenTarget)
+  document.removeEventListener('focusin', trackPortalFocus, true)
   fullscreenListening = false
+  lastPortalFocus = null
 }
 
 /** 主题共享监听状态：首个会话挂载启动、最后一个 destroy 断开（零常驻开销） */
@@ -237,11 +315,12 @@ export interface OverlayPortalSession {
   /**
    * 无损迁移挂载目标：宿主整体移入 `nextTarget`（面板/桥接节点/锚点/inline 样式/焦点全部
    * 保持，会话不销毁重建——消费方持有的会话引用继续有效）。Fullscreen 适配的动态迁移底座：
-   * fullscreenchange 时共享监听按 owner 位置重算目标后调用。成功（含目标即当前父的 no-op）
-   * 返回 true；`nextTarget` 落在 owner 逻辑子树内（挂入即逻辑树成环）、宿主自身后代或宿主
-   * 已断连（迁移会复活幽灵宿主）时拒绝并返回 false，DOM 不动。
+   * fullscreenchange 时共享监听按 owner 位置重算目标后调用。owner 逻辑子树方向（host→owner
+   * →owner.parentNode）不是环——fs===owner 形态的 `owner.shadowRoot` / owner 自身是合法目标。
+   * 成功（含目标即当前父的 no-op）返回 true；`nextTarget` 为宿主自身或宿主后代（挂入即
+   * DOM 环）、宿主已断连（迁移会复活幽灵宿主）时拒绝并返回 false，DOM 不动。
    */
-  retarget(nextTarget: HTMLElement): boolean
+  retarget(nextTarget: HTMLElement | ShadowRoot): boolean
   /** 完整回收：面板移回组件 shadow、slot 节点移回宿主、portal 宿主移除（幂等） */
   destroy(): void
 }
@@ -339,7 +418,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   setConfigContextAnchor(host, owner)
   // owner 反向引用：多实例同开时，消费方/测试按 owner 匹配自己的 portal 宿主（类名会撞）
   ;(host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
-  host.style.cssText = 'position: fixed; inset: 0; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
+  host.style.cssText =
+    'position: fixed; inset: 0; display: block; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${style}${PRINT_HIDE_CSS}</style>`
   // 原位还原锚点：面板原生父级与位次（面板可能不是 shadow 根的直接子——如 select 的 dropdown
@@ -408,28 +488,44 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       const nodes: Node[] =
         slotSelector === ':scope > *' ? Array.from(owner.childNodes) : Array.from(owner.querySelectorAll(slotSelector))
       for (const n of nodes) {
+        // 宿主挂进 owner light DOM 时（fs===owner 无 shadow 形态）`:scope > *` 会命中宿主自身
+        // ——搬进自身抛 DOMException 且留半挂载现场，显式跳过
+        if (n === host) continue
         if (bridged.some((b) => b.node === n)) continue
         if (n.parentNode == null) continue
         bridged.push({ node: n, parent: n.parentNode, next: n.nextSibling })
         host.appendChild(n)
       }
     },
-    retarget(nextTarget: HTMLElement): boolean {
-      // 幂等：目标即当前父级，no-op 成功（守卫先于幂等判定——当前父若为非法目标同样拒绝）
-      if (nextTarget === host.parentNode) return true
-      // 环守卫一：nextTarget 落在 owner 逻辑子树内（owner 自身 / owner shadow 内 / 经锚点
-      // 回指 owner 的桥接内容）——挂入会让宿主成为 owner 后代，而 owner 又是宿主锚点目标，
-      // 逻辑树成环，拒绝
-      if (isWithinLogicalSubtree(nextTarget, owner)) return false
-      // 环守卫二：宿主自身后代（含宿主本身）——DOM 不允许挂入自身后代（HierarchyRequestError），
+    retarget(nextTarget: HTMLElement | ShadowRoot): boolean {
+      // 守卫一：宿主自身后代（含宿主本身）——DOM 不允许挂入自身后代（HierarchyRequestError），
       // 显式拒绝不抛错
       if (nextTarget === host || host.contains(nextTarget)) return false
-      // 幽灵防御：宿主被外力拔除后迁移会把它重新挂回文档（页外幽灵宿主），拒绝——
+      // 守卫二（幽灵防御）：宿主被外力拔除后迁移会把它重新挂回文档（页外幽灵宿主），拒绝——
       // 断连会话由消费方 destroy 回收，不在此复活
       if (!host.isConnected) return false
-      // 物理搬移宿主：CSS 变量已 inline 转发在宿主上，移动父节点不丢样式、不丢焦点、
-      // 不触发 slot 还原；activeHosts / 锚点 / 宿主观察器登记的都是宿主引用，移动后无需重登记
+      // 幂等：目标即当前父级，no-op 成功（置于守卫之后——当前父若为非法目标同样拒绝，
+      // 行为与注释一致）
+      if (nextTarget === host.parentNode) return true
+      // 焦点快照（I-1）：同文档搬移 shadow host 会把焦点重置到 body（真实浏览器行为）——
+      // 搬移前记录宿主子树内的深活动元素（沿 shadowRoot.activeElement 下钻；影子感知包含
+      // 判定覆盖宿主 shadow 内焦点与桥接 light 节点）
+      let snapshot: HTMLElement | null = null
+      const deep = deepActiveElement()
+      if (deep && (deep === host || containsDeep(host, deep))) snapshot = deep
+      // 物理搬移宿主：CSS 变量已 inline 转发在宿主上，移动父节点不丢样式、不触发 slot 还原；
+      // activeHosts / 锚点 / 宿主观察器登记的都是宿主引用，移动后无需重登记
       nextTarget.appendChild(host)
+      // 焦点恢复：搬移后焦点掉为 body/documentElement（或 null）且快照仍连接时还原原控件；
+      // 焦点未被重置（引擎保留）或快照不在宿主内则不抢焦
+      const active = document.activeElement
+      if (
+        snapshot &&
+        snapshot.isConnected &&
+        (active == null || active === document.body || active === document.documentElement)
+      ) {
+        snapshot.focus({ preventScroll: true })
+      }
       return true
     },
     destroy() {
@@ -513,65 +609,74 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     },
   }
 
-  // 先挂宿主、后搬面板：面板不经历「脱离文档」窗口（跨 shadow 搬移会丢焦点/触发断开语义）。
-  // 挂载目标：显式 target 尊重调用方（append-to / 自定义容器，不做全屏劫持）；缺省按全屏
-  // 状态解析——owner 在全屏元素逻辑子树内挂入全屏元素（面板跟随全屏可见），否则 body
-  // （body 级宿主的全屏感知默认值，见 overlay-fullscreen.ts）
-  ;(target ?? resolveDefaultPortalTarget(owner)).appendChild(host)
-  // 跨组件层级协调：全部宿主平铺 body，名义 z（calc 表达式）在各组件间不可比——
-  // 高层级浮层（遮罩/抽屉 z≥1040）内嵌套低层级下拉（z=1000）时，下拉宿主会被外层
-  // 遮罩整个盖住（不可见不可点）。挂载时按既有宿主的实际计算层级取 max：新宿主名义值
-  // 不高于既有 max 时抬到 max+1（新开浮层恒在既有浮层之上，LIFO 语义；成对组件
-  // [遮罩 z低 / 面板 z高] 顺序挂载时名义相对序保留——后挂面板名义更高、不被抬升）。
-  // happy-dom 等环境 computed z-index 解析不出数值时跳过协调（NaN 守卫）。
-  // 注意：append-to 模式不扫——自建宿主 inline z=0 自成 stacking context，内部层级不与
-  // 页面 z 竞争（扫描无收益）；且关闭态遮罩的静态 z 会泄漏进账本（关闭态 modal 的
-  // mask z=1050 仍在 computed），把下拉永久抬高造成层序反转。
-  if (typeof getComputedStyle === 'function') {
-    const detected = getActiveOverlayMaxZ()
-    const maxZ = Number.isFinite(detected) ? detected : 0
-    const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)
-    if (Number.isFinite(nominal) && maxZ >= nominal) {
-      host.style.zIndex = String(maxZ + 1)
+  // 挂载主流程带半挂载回滚：任一步骤抛错即 destroy 回滚已登记的账本/监听/宿主节点
+  // （面板还原原位、共享监听按账本空断开），不留半挂载现场，异常原样上抛调用方
+  try {
+    // 先挂宿主、后搬面板：面板不经历「脱离文档」窗口（跨 shadow 搬移会丢焦点/触发断开语义）。
+    // 挂载目标：显式 target 尊重调用方（append-to / 自定义容器，不做全屏劫持）；缺省按全屏
+    // 状态解析——owner 在全屏元素逻辑子树内挂入全屏元素（fs===owner 时为 owner 自身
+    // shadowRoot，面板跟随全屏可见），否则 body（body 级宿主的全屏感知默认值，见
+    // overlay-fullscreen.ts）
+    const mountTarget: ParentNode = target ?? resolveDefaultPortalTarget(owner)
+    mountTarget.appendChild(host)
+    // 跨组件层级协调：全部宿主平铺 body，名义 z（calc 表达式）在各组件间不可比——
+    // 高层级浮层（遮罩/抽屉 z≥1040）内嵌套低层级下拉（z=1000）时，下拉宿主会被外层
+    // 遮罩整个盖住（不可见不可点）。挂载时按既有宿主的实际计算层级取 max：新宿主名义值
+    // 不高于既有 max 时抬到 max+1（新开浮层恒在既有浮层之上，LIFO 语义；成对组件
+    // [遮罩 z低 / 面板 z高] 顺序挂载时名义相对序保留——后挂面板名义更高、不被抬升）。
+    // happy-dom 等环境 computed z-index 解析不出数值时跳过协调（NaN 守卫）。
+    // 注意：append-to 模式不扫——自建宿主 inline z=0 自成 stacking context，内部层级不与
+    // 页面 z 竞争（扫描无收益）；且关闭态遮罩的静态 z 会泄漏进账本（关闭态 modal 的
+    // mask z=1050 仍在 computed），把下拉永久抬高造成层序反转。
+    if (typeof getComputedStyle === 'function') {
+      const detected = getActiveOverlayMaxZ()
+      const maxZ = Number.isFinite(detected) ? detected : 0
+      const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)
+      if (Number.isFinite(nominal) && maxZ >= nominal) {
+        host.style.zIndex = String(maxZ + 1)
+      }
     }
-  }
-  activeHosts.add(host)
-  // 主题联动：会话入账本 + 确保共享监听在跑（首个会话挂载启动；面板打开期间用户
-  // 切 .dark / data-theme 或系统 prefers-color-scheme 变化时自动重跑 forwardVars，
-  // 消费方无需各自监听主题）
-  themeSessions.add(session)
-  startThemeWatcher()
-  // 全屏联动：自动目标会话入迁移账本 + 确保共享监听在跑（首个自动目标会话挂载启动；面板
-  // 打开期间用户进出全屏时，未显式传 target 的会话按 owner 位置无损迁移挂载点，显式 target
-  // 不参与迁移也不为此常驻监听——纯显式 target 页面零全屏监听开销）
-  if (target == null) autoTargetSessions.add(session)
-  if (autoTargetSessions.size > 0) startFullscreenWatcher()
-  root.appendChild(panel)
-  // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
-  // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。
-  panel.style.pointerEvents = 'auto'
+    activeHosts.add(host)
+    // 主题联动：会话入账本 + 确保共享监听在跑（首个会话挂载启动；面板打开期间用户
+    // 切 .dark / data-theme 或系统 prefers-color-scheme 变化时自动重跑 forwardVars，
+    // 消费方无需各自监听主题）
+    themeSessions.add(session)
+    startThemeWatcher()
+    // 全屏联动：自动目标会话入迁移账本 + 确保共享监听在跑（首个自动目标会话挂载启动；面板
+    // 打开期间用户进出全屏时，未显式传 target 的会话按 owner 位置无损迁移挂载点，显式 target
+    // 不参与迁移也不为此常驻监听——纯显式 target 页面零全屏监听开销）
+    if (target == null) autoTargetSessions.add(session)
+    if (autoTargetSessions.size > 0) startFullscreenWatcher()
+    root.appendChild(panel)
+    // portal 宿主 pointer-events:none（不吞页面点击）——面板与内部内容需要恢复接收事件。
+    // inline 写 auto（宿主级 none 不再阻断）；destroy 时移除 inline 还原组件 CSS 语义。
+    panel.style.pointerEvents = 'auto'
 
-  if (onHostMutation) {
-    hostObserver = new MutationObserver((records) => {
-      // 宿主自身属性变更（forwardVars 写 inline style、mirrorHostAttrs 写镜像属性）不算内容
-      // 变化——纳入会形成「转发 → 回调 → update → 转发」死循环；子元素的属性变化
-      // （如桥接载体的 badge/disabled）照常触发消费方重解析
-      const contentChanged = records.some((record) => record.type !== 'attributes' || record.target !== host)
-      if (contentChanged) onHostMutation()
-    })
-    // childList/subtree/characterData + attributes（含子树）：桥接进宿主 light DOM 的子元素
-    // 载体后续属性变化也要送达消费方（子元素通道桥接态不耳鸣）；宿主自身属性由上方过滤排除。
-    // attributeFilter 按消费方白名单透传（未传 undefined = 全量属性通知，既有行为不变）
-    hostObserver.observe(host, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      ...(hostAttributeFilter?.length ? { attributeFilter: hostAttributeFilter } : {}),
-    })
+    if (onHostMutation) {
+      hostObserver = new MutationObserver((records) => {
+        // 宿主自身属性变更（forwardVars 写 inline style、mirrorHostAttrs 写镜像属性）不算内容
+        // 变化——纳入会形成「转发 → 回调 → update → 转发」死循环；子元素的属性变化
+        // （如桥接载体的 badge/disabled）照常触发消费方重解析
+        const contentChanged = records.some((record) => record.type !== 'attributes' || record.target !== host)
+        if (contentChanged) onHostMutation()
+      })
+      // childList/subtree/characterData + attributes（含子树）：桥接进宿主 light DOM 的子元素
+      // 载体后续属性变化也要送达消费方（子元素通道桥接态不耳鸣）；宿主自身属性由上方过滤排除。
+      // attributeFilter 按消费方白名单透传（未传 undefined = 全量属性通知，既有行为不变）
+      hostObserver.observe(host, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        ...(hostAttributeFilter?.length ? { attributeFilter: hostAttributeFilter } : {}),
+      })
+    }
+    session.forwardVars()
+    session.bridgeSlots()
+  } catch (e) {
+    session.destroy()
+    throw e
   }
-  session.forwardVars()
-  session.bridgeSlots()
   return session
 }
 
