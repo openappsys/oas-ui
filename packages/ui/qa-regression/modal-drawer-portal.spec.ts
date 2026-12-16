@@ -1060,3 +1060,77 @@ test('modal append-to=body：快速连续开关（可视带夹取态）无孤儿
 test('drawer append-to=body：快速连续开关（可视带夹取态）无孤儿宿主、事件各一次、焦点归还', async ({ page }) => {
   await rapidToggleScenario(page, 'oas-drawer')
 })
+
+// —— 自定义 --oas-transition-base 更长过渡：兜底定时器须跟随 computed transitionDuration，不早于真实过渡触发 ——
+for (const tag of ['oas-modal', 'oas-drawer'] as const) {
+  test(`${tag}：--oas-transition-base: 400ms 时 opened/closed 不早于真实过渡结束且各恰好一次`, async ({ page }) => {
+    const pagePath = tag === 'oas-modal' ? '/components/modal.html' : '/components/drawer.html'
+    const consoleMsgs: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error' && msg.type() !== 'warning') return
+      if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
+      if (/scroll-linked positioning effect/i.test(msg.text())) return
+      consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
+    })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(pagePath, { waitUntil: 'domcontentloaded' })
+    await up(page, tag)
+
+    await page.evaluate((htmlTag) => {
+      const comp = document.createElement(htmlTag)
+      comp.id = 'slow-anim-comp'
+      comp.setAttribute('append-to', 'body')
+      comp.style.setProperty('--oas-transition-base', '400ms')
+      comp.innerHTML = '<p>慢过渡正文</p><span slot="title">慢过渡</span>'
+      document.body.appendChild(comp)
+      const state = { openStart: 0, closeStart: 0, openedAt: 0, closedAt: 0, opened: 0, closed: 0 }
+      ;(window as unknown as { __slowAnim?: typeof state }).__slowAnim = state
+      comp.addEventListener('oas-opened', () => {
+        state.opened++
+        state.openedAt = performance.now()
+      })
+      comp.addEventListener('oas-closed', () => {
+        state.closed++
+        state.closedAt = performance.now()
+      })
+    }, tag)
+    await up(page, '#slow-anim-comp')
+
+    await page.evaluate(() => {
+      const state = (window as unknown as { __slowAnim: { openStart: number } }).__slowAnim
+      state.openStart = performance.now()
+      document.getElementById('slow-anim-comp')!.setAttribute('visible', '')
+    })
+    await page.waitForFunction(
+      () => (window as unknown as { __slowAnim?: { opened: number } }).__slowAnim?.opened === 1,
+    )
+    const openElapsed = await page.evaluate(() => {
+      const s = (window as unknown as { __slowAnim: { openedAt: number; openStart: number } }).__slowAnim
+      return s.openedAt - s.openStart
+    })
+    expect(openElapsed, '400ms 打开过渡不得在旧 260ms 兜底处提前派发 oas-opened').toBeGreaterThanOrEqual(350)
+
+    await page.evaluate(() => {
+      const state = (window as unknown as { __slowAnim: { closeStart: number } }).__slowAnim
+      state.closeStart = performance.now()
+      document.getElementById('slow-anim-comp')!.removeAttribute('visible')
+    })
+    await page.waitForFunction(
+      () => (window as unknown as { __slowAnim?: { closed: number } }).__slowAnim?.closed === 1,
+    )
+    const closeElapsed = await page.evaluate(() => {
+      const s = (window as unknown as { __slowAnim: { closedAt: number; closeStart: number } }).__slowAnim
+      return s.closedAt - s.closeStart
+    })
+    expect(closeElapsed, '400ms 关闭过渡不得在旧 260ms 兜底处提前派发 oas-closed').toBeGreaterThanOrEqual(350)
+
+    // 收尾两帧确认无迟到重复事件
+    await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))))
+    const counts = await page.evaluate(() => {
+      const s = (window as unknown as { __slowAnim: { opened: number; closed: number } }).__slowAnim
+      return { opened: s.opened, closed: s.closed }
+    })
+    expect(counts).toEqual({ opened: 1, closed: 1 })
+    expect(consoleMsgs, 'console 零告警').toEqual([])
+  })
+}

@@ -1223,7 +1223,7 @@ export class OASDrawer extends OASElement {
       if (e.target !== panel) return
       finish()
     }
-    const timer = setTimeout(finish, this.animMs() + 60)
+    const timer = setTimeout(finish, this.animFallbackMs(panel))
     panel.addEventListener('transitionend', onEnd)
     this.pendingAnimCleanup = cleanup
   }
@@ -1232,6 +1232,32 @@ export class OASDrawer extends OASElement {
   private animMs(): number {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 200
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200
+  }
+
+  /**
+   * 动画兜底计时（ms）：读取面板 computed `transition-duration` 多段最大值 + 60ms 余量，
+   * 使宿主经 `--oas-transition-base` 自定义更长过渡时兜底不早于真实 `transitionend`；
+   * 无 `getComputedStyle` / 空串 / 全 0s / 任一段解析失败时回退 `animMs() + 60`。
+   */
+  private animFallbackMs(el: HTMLElement): number {
+    const fallback = this.animMs() + 60
+    if (typeof getComputedStyle !== 'function') return fallback
+    try {
+      const raw = getComputedStyle(el).transitionDuration
+      if (typeof raw !== 'string' || raw.trim() === '') return fallback
+      let maxMs = 0
+      for (const part of raw.split(',')) {
+        const m = /^\s*(\d*\.?\d+)\s*(ms|s)\s*$/i.exec(part)
+        if (!m) return fallback
+        const value = Number.parseFloat(m[1]!)
+        if (!Number.isFinite(value)) return fallback
+        const ms = m[2]!.toLowerCase() === 's' ? value * 1000 : value
+        if (ms > maxMs) maxMs = ms
+      }
+      return maxMs > 0 ? maxMs + 60 : fallback
+    } catch {
+      return fallback
+    }
   }
 
   /** 初始焦点：initial-focus 选择器（面板内优先，其次 light DOM）命中则聚焦，否则回退 ✕/首个可聚焦 */

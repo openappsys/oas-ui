@@ -1920,4 +1920,59 @@ describe('OASDrawer 动画监听治理（快速开关 / 清理累积）', () => 
     timerSpy.mockRestore()
     el.remove()
   })
+
+  it('自定义更长过渡时长：兜底定时器取 computed transitionDuration 最大值 + 60ms（0s / 解析失败回退 animMs + 60）', () => {
+    const el = mount()
+    const p = panel(el)
+    const realGcs = window.getComputedStyle.bind(window)
+    let durationStub = '0.4s'
+    const gcsSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+      const cs = realGcs(target, pseudo ?? undefined)
+      if (target === p) {
+        return new Proxy(cs, {
+          get(t, prop, receiver) {
+            if (prop === 'transitionDuration') return durationStub
+            return Reflect.get(t, prop, receiver)
+          },
+        })
+      }
+      return cs
+    })
+    const timeouts: number[] = []
+    const origSetTimeout = globalThis.setTimeout.bind(globalThis)
+    const timerSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      handler: TimerHandler,
+      timeout?: number,
+      ...args: unknown[]
+    ) => {
+      if (typeof handler === 'function') timeouts.push(timeout ?? 0)
+      return origSetTimeout(handler, timeout, ...args)
+    }) as unknown as typeof setTimeout)
+
+    try {
+      durationStub = '0.4s'
+      el.setAttribute('visible', '')
+      expect(timeouts.at(-1), '0.4s → 400 + 60 = 460ms').toBe(460)
+      p.dispatchEvent(new Event('transitionend'))
+
+      durationStub = '0.1s, 400ms'
+      el.removeAttribute('visible')
+      expect(timeouts.at(-1), '多段混合单位取最大 0.4s → 460ms').toBe(460)
+      p.dispatchEvent(new Event('transitionend'))
+
+      durationStub = '0s, 0ms'
+      el.setAttribute('visible', '')
+      expect(timeouts.at(-1), '全 0s 回退默认 200 + 60 = 260ms').toBe(260)
+      p.dispatchEvent(new Event('transitionend'))
+
+      durationStub = 'calc(1s)'
+      el.removeAttribute('visible')
+      expect(timeouts.at(-1), '无法解析回退默认 260ms').toBe(260)
+      p.dispatchEvent(new Event('transitionend'))
+    } finally {
+      gcsSpy.mockRestore()
+      timerSpy.mockRestore()
+      el.remove()
+    }
+  })
 })
