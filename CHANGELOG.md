@@ -9,7 +9,7 @@
 - **feat(ui)：统一浮层层级注册表 `shared/overlay-z` 与自建 portal 族收敛**：新增显式层注册/注销与逻辑子树排除（修复 `floating-panel` 内下拉被面板盖住、`append-to` 模态/嵌套 shadow 逃出层级扫描、modal 自抬遮罩盖住内部下拉/tooltip）；`floating-panel` 打开/置前入账；`tooltip` / `hover-card` / `command` / `tour` 的 `append-to` 迁移共享 `mountOverlayPortal`（补齐变量/RTL 转发、层级入账、重连二次断连无孤儿宿主、`command` 跨 shadow 打开聚焦与 `tour` 复用刷新）
 
 - **feat(ui)：color-picker 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：颜色面板打开时先搬入 body 级宿主再切显隐与锚定定位，规避捕获祖先的 fixed 包含块改写；纯色与渐变模式（designer 的 2D 色域/hue/stop 轨道与增删 stop）在 portal 态照常拖动编辑；inline 与内嵌承载件恒原位，开态动态切主题即时跟随；并修复 WebKit/Safari 点击按钮不移动焦点致 Esc 失效、渐变端点手柄凸出侧按下跳位与默认文本宽度下拖动落点偏移问题
-- **feat(ui)：tabs manager 右键菜单默认 portal（`portal="on"` 缺省，`off` 回退原位）**：标签右键/触屏长按批量关闭菜单打开时移入 body 级宿主（先搬移后视口夹取定位与首项聚焦），关闭还原原位常驻复用；开态动态切档即时生效，外点/触屏抬手免疫/方向键导航在 portal 态保持；more 下拉为 absolute 锚定天然免疫捕获祖先，无需接线
+- **feat(ui)：tabs manager 右键菜单默认 portal（`portal="on"` 缺省，`off` 回退原位）**：标签右键/触屏长按批量关闭菜单打开时移入 body 级宿主（先搬移后视口夹取定位与首项聚焦），关闭还原原位常驻复用；开态动态切档即时生效，外点/触屏抬手免疫/方向键导航在 portal 态保持
 - **feat(ui)：sidebar 浮层默认 portal（`portal="on"` 缺省，`off` 回退原位）**：移动端抽屉（遮罩 + 面板层容器，含 header/body/footer 插槽桥接与子元素通道按载体解析）与折叠态子菜单 flyout 打开时移入 body 级宿主，规避 transform/filter/contain 捕获祖先的 fixed 包含块改写；关闭/断开/SSR 拒挂完整还原模板结构；浮动角标钮属常驻控件不搬移；外点/滚动/Esc/方向键/Tab 陷阱扩宿主与深层焦点下钻，键盘打开 flyout 焦点入首项、Esc 回父项，`expand-on-hover` 在 flyout 驻留期间保持展开
 - **fix(ui)：overlay-portal 动态主题切换变量刷新**：新增共享主题监听（`documentElement`/`body` 主题属性观察 + `prefers-color-scheme` 兜底，首个会话挂载启动、末会话销毁断开），修复面板打开期间切换明暗主题时宿主转发变量停留旧主题的问题
 - **fix(ui)：table `row-auto-height` 测量收敛死锁修复**：收缩探测原挂在测量事件上（事件驱动而非轮询），放行行真高恰等于缓存值时测量无变化不触发重渲染、探测断链，实测行高停滞在首几行、滚动总高不收敛；改为链式 rAF 自驱放行未测行 + 渲染代次挡板（同代次不重复放行防「真高等于预估高」空转、整帧重建换代次防钳回漏测，全部测完自然终止）+ 首帧补观测 + 跨世代待测状态清理

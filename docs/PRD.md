@@ -25,6 +25,22 @@
 
 ---
 
+## 未发布：嵌入任意布局与浮层上下文收口
+
+- 形态：让组件可被嵌入任意布局（捕获祖先 `transform` / `filter` / `contain`、圆角 `overflow: hidden` 卡片、嵌套滚动容器、`config-provider` 作用域）——① 浮层默认 portal：select 下拉族、tooltip / hover-card / popover / popconfirm / dropdown / context-menu、tabs more 下拉与右键菜单、navigation-menu 视口/溢出面板与遮罩、sidebar 移动抽屉/flyout/浮动触发钮、color-picker、modal / drawer / tooltip / hover-card / command / tour 的 `append-to` 统一走共享 `mountOverlayPortal`（缺省 `portal="on"`，`off` 回退原位，内嵌他组件 shadow 恒原位）；② `config-provider` 跨 portal 上下文锚点：桥接子组件沿原 `owner` 逻辑祖先链解析 `disabled` / `size` / `locale` / `config` 注入并响应动态切换（含多跳嵌套 portal），`inheritContext` 补全 11 项排版属性转发；③ 统一浮层层级注册表 `shared/overlay-z`：显式层登记（代次守卫）+ 逻辑子树排除，修 `floating-panel` 内下拉被盖、modal 自抬遮罩盖住内部下拉/tooltip；④ 生命周期收口：断连微任务副作用复活门控、关闭动画播完再拆会话、插槽与嵌套自定义元素焦点圈禁。
+- 边界与不做项：不跨 document / window 交互（iframe 内浮层由 iframe 自身文档承载）；不兜底第三方任意 z-index 军备竞赛（仅协调库内注册层与 modal/drawer）；modal / drawer 缺省原位暂不翻转为默认 portal（仅 `append-to` 走共享设施，避免破坏既有 DSD 快照与 `el.shadowRoot` 选择器契约，缺省翻转另行评估）。
+- 验收：捕获祖先 / `overflow: hidden` 卡片 / RTL / 暗色下浮层完整可见可点、定位精确；嵌套 `config-provider` 跨 portal 动态切禁用/语言/明暗主题即时生效；交替开关与断连重连零孤儿宿主、零滚动锁/Esc 层/inert 残留、层级不无限自抬；全量单测 + 三引擎 e2e + 静态门禁全绿。
+
+---
+
+## 未发布：浮层宿主表面适配
+
+- 形态：补齐浮层在浏览器宿主表面的等价行为——① **Fullscreen 适配**：`owner` 处于 `document.fullscreenElement`（含 `webkitFullscreenElement`）逻辑子树内时，未显式指定 `target` 的 portal 自动挂入该全屏元素（页外被屏蔽组件不挂入，防幽灵浮层）；`fullscreenchange` 时活跃会话无损迁移挂载目标并保焦点，末会话销毁断开监听；显式 `append-to` 优先。② **模态背景 `inert`**：`modal` / `drawer` / `command` / `tour`（dialog 模式）激活时沿模态祖先链对背景兄弟子树施加 `inert`（引用计数 + 原始状态精确还原，嵌套模态仅栈顶路径豁免），阻断读屏虚拟光标 / 页内查找 / 语音控制触达背景；新增 `inert-background`（缺省 `on`，`off` 回退不改背景）。③ **`visualViewport` 偏移与软键盘**：扩展可视视口读取携带 `offsetLeft` / `offsetTop`（保留 `getViewport()` 既有 `{ width, height }` 契约），订阅 `resize` + `scroll`，修捏合缩放与 iOS 软键盘顶起可视区时 modal / drawer / share-sheet / popover / select 的定位、夹取与遮罩覆盖。④ **`@media print` 浮层隐藏**：打印媒体下 portal 宿主与模态遮罩 `display: none !important`，不删 DOM、不派发关闭事件，切回屏幕媒体恢复原开态。⑤ **指南矩阵**：`/guide/responsive`（zh/en）列出精确组件覆盖清单、恒原位/豁免理由与回退开关。
+- 边界与不做项：`oas-modal[fullscreen]` 是 CSS 铺满视口，与浏览器 Fullscreen API 正交，不互相改写；原生 top-layer（`<dialog>` / Popover API）后端迁移不在本批；table / scheduler 等组件内部数据打印视图不受浮层打印隐藏影响；不为第三方非 OAS 浮层施加 inert。
+- 验收：全屏容器内打开 select / tooltip / modal 可见可点且退出全屏后回归 body；嵌套模态开关与打开态直接 `remove()` 后背景无残留 `inert`（宿主原带 `inert` 的节点保持原状）；模拟 `visualViewport` offset 下定位与遮罩贴合可视区；`emulateMedia('print')` 下活跃浮层不可见、切回 `screen` 开态不变；`/guide/responsive` 双语矩阵与实现一致，`docs:check` / `llms:check` / `api:check` 全绿。
+
+---
+
 ## v2.7.1：对比度存量清偿（axe 比值法 ratchet 清零）
 
 - 形态：axe color-contrast 比值法存量 576→0——① 8 个文字色 token 保 hue 精算微调（text-secondary / success / warning / danger-text、magenta / red / volcano / blue / geekblue-text，tint 最差底 ≥4.5）；② 语义文字误用禁用色修正（steps 的 extra/optional → secondary）；③ primary 做文字场景归位 -text 安全档（steps finish、anchor current、category 选中、code 与 alert 展开钮）；④ success/warning 实底统一掺深配方（button 既有 color-mix 模式推广至 badge、notice-bar solid、progress、statusbar、toggle-button pressed、alert filled、popconfirm；danger/primary 实底实测达标保持本色）；⑤ button 实底副文本去 alpha 混合直接用 on 档；⑥ typography 深度档 token 化；⑦ log ANSI 映射加 WCAG 4.5 双门禁（保 hue 向底色混合）；⑧ docs 暗色内联代码底与正文链接色归位 token；⑨ grid 占位格回常规字号、实底 sink 换 text-primary 压深（14px 白字真 4.5，不依赖大文字档）+ 折行均衡与同行等高。
