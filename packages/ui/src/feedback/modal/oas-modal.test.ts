@@ -3233,3 +3233,213 @@ describe('默认 portal（portal 缺省 on）', () => {
     expect(outer.hasAttribute('inert'), '全关后组件壳无残留 inert').toBe(false)
   })
 })
+
+describe('OASModal top-layer 后端（opt-in）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function hostOf(el: OASModal): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  function mount(attrs: Record<string, string> = {}): OASModal {
+    const el = new OASModal()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = '<p>正文</p>'
+    document.body.appendChild(el)
+    return el
+  }
+
+  /** 临时改写 dialog.showModal（undefined = 模拟不支持；函数 = 自定义行为），finally 还原原型 */
+  function withShowModal<T>(value: unknown, fn: () => T): T {
+    const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
+    const desc = Object.getOwnPropertyDescriptor(proto, 'showModal')
+    Object.defineProperty(proto, 'showModal', { configurable: true, writable: true, value })
+    try {
+      return fn()
+    } finally {
+      if (desc) Object.defineProperty(proto, 'showModal', desc)
+      else delete proto.showModal
+    }
+  }
+
+  it('top-layer 进 observedAttributes；支持环境：宿主为 <dialog data-oas-top-layer-host>，跳过手动背景 inert', () => {
+    expect(OASModal.observedAttributes).toContain('top-layer')
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '', 'top-layer': '' })
+    const host = hostOf(el)!
+    expect(host.tagName).toBe('DIALOG')
+    expect(host.hasAttribute('data-oas-top-layer-host')).toBe(true)
+    expect(host.hasAttribute('data-oas-modal-portal')).toBe(true)
+    expect((host as HTMLDialogElement).open).toBe(true)
+    expect(host.shadowRoot!.querySelectorAll('.dialog').length).toBe(1)
+    // 原生 showModal 已由浏览器屏蔽背景：不重复手动施加 inert
+    expect(bg.hasAttribute('inert'), 'top-layer 下不重复手动屏蔽背景').toBe(false)
+    expect(document.body.hasAttribute('inert')).toBe(false)
+    expect(host.hasAttribute('inert')).toBe(false)
+    el.removeAttribute('visible')
+    host.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+  })
+
+  it('缺省（无 top-layer）：仍为 div portal 且手动 inert 生效（零行为变化）', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '' })
+    const host = hostOf(el)!
+    expect(host.tagName).toBe('DIV')
+    expect(host.hasAttribute('data-oas-top-layer-host')).toBe(false)
+    expect(bg.hasAttribute('inert'), '缺省 portal 手动屏蔽背景').toBe(true)
+    el.remove()
+  })
+
+  it('不支持环境（无 showModal）：top-layer 自动回退 div portal，手动 inert 恢复', () => {
+    withShowModal(undefined, () => {
+      const bg = document.createElement('div')
+      document.body.appendChild(bg)
+      const el = mount({ visible: '', 'top-layer': '' })
+      const host = hostOf(el)!
+      expect(host.tagName).toBe('DIV')
+      expect(host.hasAttribute('data-oas-top-layer-host')).toBe(false)
+      expect(host.hasAttribute('data-oas-modal-portal')).toBe(true)
+      expect(bg.hasAttribute('inert'), '回退 portal 后手动 inert 正常').toBe(true)
+      el.remove()
+    })
+  })
+
+  it('showModal 抛错：回退 div portal 且手动 inert 生效，不抛错', () => {
+    withShowModal(
+      () => {
+        throw new Error('blocked')
+      },
+      () => {
+        const bg = document.createElement('div')
+        document.body.appendChild(bg)
+        let el: OASModal | null = null
+        expect(() => {
+          el = mount({ visible: '', 'top-layer': '' })
+        }).not.toThrow()
+        const host = hostOf(el!)!
+        expect(host.tagName).toBe('DIV')
+        expect(document.querySelectorAll('dialog[data-oas-top-layer-host]').length).toBe(0)
+        expect(bg.hasAttribute('inert')).toBe(true)
+        el!.remove()
+      },
+    )
+  })
+
+  it('开态动态切 top-layer：后端热切换（dialog ⇄ div portal），inert 协同随之切换', () => {
+    const bg = document.createElement('div')
+    document.body.appendChild(bg)
+    const el = mount({ visible: '' })
+    expect(hostOf(el)!.tagName).toBe('DIV')
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    el.setAttribute('top-layer', '')
+    const topHost = hostOf(el)!
+    expect(topHost.tagName).toBe('DIALOG')
+    expect(topHost.hasAttribute('data-oas-top-layer-host')).toBe(true)
+    expect(topHost.shadowRoot!.querySelector('.dialog'), '面板随新宿主重建').toBeInstanceOf(HTMLElement)
+    expect(bg.hasAttribute('inert'), '切 top-layer 后释放手动 inert').toBe(false)
+
+    el.removeAttribute('top-layer')
+    const portalHost = hostOf(el)!
+    expect(portalHost.tagName).toBe('DIV')
+    expect(portalHost.hasAttribute('data-oas-top-layer-host')).toBe(false)
+    expect(portalHost.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+    expect(bg.hasAttribute('inert'), '切回 portal 后恢复手动 inert').toBe(true)
+    el.remove()
+  })
+
+  it('cancel 事件：阻止浏览器直接关闭并走组件 Esc 关闭链（source=esc）；与 Esc 栈去重不双关', async () => {
+    const el = mount({ visible: '', 'top-layer': '' })
+    const host = hostOf(el)!
+    const closes: string[] = []
+    let beforeCloses = 0
+    el.addEventListener('oas-before-close', (e) => {
+      beforeCloses++
+      e.preventDefault()
+    })
+    // 第一段：before-close 拦截时 cancel 仍被 preventDefault，模态保持打开
+    const blocked = new Event('cancel', { cancelable: true })
+    host.dispatchEvent(blocked)
+    expect(blocked.defaultPrevented, 'cancel 始终阻止原生直接关闭').toBe(true)
+    expect(el.hasAttribute('visible'), 'before-close 拦截生效').toBe(true)
+    expect(beforeCloses).toBe(1)
+
+    // 第二段：放行后 cancel 关闭，source=esc
+    el.removeEventListener('oas-before-close', (e) => e.preventDefault())
+    const el2 = mount({ visible: '', 'top-layer': '' })
+    el2.addEventListener('oas-close', (e) => closes.push((e as CustomEvent).detail?.source ?? '?'))
+    await Promise.resolve()
+    // 移除旧监听后 el 的 before-close 仍存在但 el2 独立
+    const host2 = hostOf(el2)!
+    const ev1 = new Event('cancel', { cancelable: true })
+    host2.dispatchEvent(ev1)
+    expect(ev1.defaultPrevented).toBe(true)
+    expect(closes).toEqual(['esc'])
+    expect(el2.hasAttribute('visible')).toBe(false)
+
+    // 第三段：Esc 键关闭后紧接 cancel（若引擎仍派发）不重复关闭/派发事件
+    const el3 = mount({ visible: '', 'top-layer': '' })
+    const closeEvents: string[] = []
+    let beforeCount = 0
+    el3.addEventListener('oas-before-close', () => {
+      beforeCount++
+    })
+    el3.addEventListener('oas-close', (e) => closeEvents.push((e as CustomEvent).detail?.source ?? '?'))
+    await Promise.resolve()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(el3.hasAttribute('visible'), 'Esc 经既有层栈关闭').toBe(false)
+    expect(closeEvents).toEqual(['esc'])
+    const host3 = hostOf(el3)!
+    if (host3) {
+      const after = new Event('cancel', { cancelable: true })
+      host3.dispatchEvent(after)
+      expect(after.defaultPrevented, '迟到的 cancel 仍被阻止').toBe(true)
+    }
+    expect(closeEvents, '一次 Esc 不双关').toEqual(['esc'])
+    expect(beforeCount, 'before-close 只派发一次').toBe(1)
+  })
+
+  it('no-esc-close：cancel 被阻止且不关闭', () => {
+    const el = mount({ visible: '', 'top-layer': '', 'no-esc-close': '' })
+    const host = hostOf(el)!
+    const ev = new Event('cancel', { cancelable: true })
+    host.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(el.hasAttribute('visible')).toBe(true)
+    el.remove()
+  })
+
+  it('焦点归还：showModal 抢走焦点后，关闭动画结束归还触发元素', async () => {
+    const opener = document.createElement('button')
+    opener.textContent = '打开'
+    document.body.appendChild(opener)
+    opener.focus()
+    expect(document.activeElement).toBe(opener)
+    // 模拟浏览器 showModal 的 focusing steps：打开即把焦点移给 dialog
+    withShowModal(
+      function (this: HTMLDialogElement) {
+        this.setAttribute('open', '')
+        this.setAttribute('tabindex', '-1')
+        this.focus()
+      },
+      () => {
+        const el = mount({ visible: '', 'top-layer': '' })
+        const host = hostOf(el)!
+        expect(document.activeElement, '前置：showModal 抢走焦点').toBe(host)
+        el.removeAttribute('visible')
+        host.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+        expect(document.activeElement, '关闭后焦点归还触发元素').toBe(opener)
+      },
+    )
+  })
+})

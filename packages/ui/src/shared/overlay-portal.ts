@@ -52,16 +52,29 @@ import {
  * 或 SSR 渲染段（shim 提供 window/document 但标记 `__OAS_SSR__`）返回 null——宿主以
  * open 直出时 update 会走到挂载入口，不设守卫会把面板搬出元素 shadow、DSD 快照缺面板。
  *
- * top-layer 演进预留：native `<dialog>` / `[popover]` 的 top layer 从标准层面免疫
- * 包含块捕获（Popover API 2025 Baseline、anchor positioning 2026 Baseline），是本
- * 设施的下一代后端；接口在消费方保持「打开时挂载 / 关闭时回收」的会话形状，后端切换
- * 时消费方无感（本批只实现 portal 后端）。
+ * top-layer 后端（opt-in）：`backend: 'top-layer'` 且环境支持 `HTMLDialogElement.showModal`
+ * 时，宿主改用原生 `<dialog data-oas-top-layer-host>` 并 `showModal()` 进入浏览器顶层——
+ * 从标准层面免疫祖先 `transform` / `z-index` 包含块捕获与原生模态背景屏蔽。UA 默认盒
+ * 由 inline 重置为与 portal 宿主一致的 fixed 全屏几何，`::backdrop` 透明（视觉遮罩仍由
+ * 组件内部 `.mask` 承载）。不支持 / showModal 抛错时自动回退普通 div portal。`cancel`
+ * 事件（Esc 触发）始终 `preventDefault()` 阻止浏览器直接关闭，交给消费方的既有 Esc 层栈
+ * 逐层退出（保留关闭动画与事件链）。
  */
 
 /** portal 宿主标记属性前缀：`data-oas-<component>-portal` */
 const HOST_ATTR_PREFIX = 'data-oas-'
 /** portal 宿主类名前缀：`oas-portal-<component>`（宿主级 ::part 定位钩子） */
 const HOST_CLASS_PREFIX = 'oas-portal-'
+/** top-layer 宿主标记属性（嵌套浮层归属解析标记） */
+export const TOP_LAYER_HOST_ATTR = 'data-oas-top-layer-host'
+/** top-layer 宿主 `::backdrop` 透明：视觉遮罩统一由内部 `.mask` 承载，避免双重变暗 */
+const TOP_LAYER_BACKDROP_CSS = ':host::backdrop { background: transparent; }\n::backdrop { background: transparent; }'
+/** 普通 portal 宿主盒模型防御声明 */
+const PORTAL_HOST_CSS =
+  'position: fixed; inset: 0; display: block; margin: 0; padding: 0; border: 0; box-sizing: border-box; pointer-events: none;'
+/** top-layer `<dialog>` 宿主：重置 UA 盒（fixed 全屏、透明、无边框/内边距） */
+const TOP_LAYER_HOST_CSS =
+  'position: fixed; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; box-sizing: border-box; background: transparent; color: inherit; overflow: visible; pointer-events: none;'
 /** 活跃 portal 宿主集合（层级协调用；destroy 时移除） */
 const activeHosts = new Set<HTMLElement>()
 /** 活跃 portal 会话集合（主题变化时逐会话重跑 forwardVars；destroy 时移除） */
@@ -304,10 +317,31 @@ function collectStyleVars(style: string): string[] {
   return names
 }
 
+/**
+ * 特性检测：当前环境是否支持原生 `<dialog>.showModal()`（top-layer 后端可用）。
+ * SSR 渲染段（shim 提供 document 但标记 `__OAS_SSR__`）与无 document 环境返回 false。
+ */
+export function isTopLayerDialogSupported(): boolean {
+  if (typeof document === 'undefined' || isSsrRuntime()) return false
+  const dialog = document.createElement('dialog') as HTMLDialogElement | null
+  return typeof dialog?.showModal === 'function'
+}
+
 /** portal 会话：消费方持有（挂载期间），destroy 完整回收 */
 export interface OverlayPortalSession {
   /** body 级（或自定义目标内）的 portal 宿主元素 */
   readonly host: HTMLElement
+  /**
+   * 实际生效后端：请求 top-layer 但环境不支持/失败时回退为 'portal'。
+   * 可选仅为兼容既有外部会话桩（真实 mountOverlayPortal 返回的会话始终带此字段）。
+   */
+  readonly backend?: 'portal' | 'top-layer'
+  /**
+   * top-layer 的 showModal() 调用前的活跃元素（焦点归还原点）：浏览器 showModal 会把焦点
+   * 移给 dialog，组件在打开边沿记录上一焦点时必须取该值而非已被移走的 document.activeElement。
+   * 非 top-layer 会话为 null。
+   */
+  readonly preOpenFocus?: HTMLElement | null
   /** 变量转发：宿主链 computed 解析值复制到宿主 inline style（挂载时与主题变化时由共享监听自动刷新） */
   forwardVars(): void
   /** slot 桥接：宿主 light 节点中命中 slotSelector 的移入 portal 宿主（幂等） */
@@ -375,6 +409,17 @@ export interface OverlayPortalOptions {
    * 重建）。未传保持全量属性通知（既有消费方行为不变）。
    */
   hostAttributeFilter?: string[]
+  /**
+   * 宿主后端：`'portal'`（缺省，body 级 div 宿主）或 `'top-layer'`（opt-in，原生
+   * `<dialog>.showModal()` 顶层宿主）。top-layer 仅在支持 `showModal` 的环境生效，否则
+   * 自动回退 portal 后端。
+   */
+  backend?: 'portal' | 'top-layer'
+  /**
+   * 顶层宿主 `cancel` 事件回调（Esc 触发的浏览器关闭请求）：设施已 `preventDefault()`
+   * 阻止浏览器直接关闭，调用方在此把 Esc 交给既有 Esc 层栈 / 关闭链（需自行去重）。
+   */
+  onCancel?: () => void
 }
 
 /**
@@ -402,30 +447,82 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     mirrorHostAttrs,
     inheritContext,
     hostAttributeFilter,
+    backend,
+    onCancel,
   } = options
   if (!panel || !owner) return null
   if (!owner.isConnected) return null
 
-  const host = document.createElement('div')
-  host.setAttribute(`${HOST_ATTR_PREFIX}${component}-portal`, '')
-  host.className = `${HOST_CLASS_PREFIX}${component}`
-  // 跨 portal 上下文锚点：宿主 → 所属组件元素。桥接内容（面板/slot 节点）搬进宿主后物理
-  // DOM 链与原祖先断开——config-provider 注入（disabled/locale/size/config）沿物理链查找
-  // 全部失联，桥接后动态挂载的组件更是连 provider 订阅都挂不上。登记锚点后 core 的
-  // findConfigProvider 在宿主处跳回 owner 原祖先链，注入查找与变更通知（provider 属性变化
-  // → notifyConfigProviders → 已订阅组件 update()）照常触达桥接内容。先于一切节点搬移登记
-  // （桥接搬移会触发子组件 disconnect/connected 重连，重连时锚点必须已就位）。
-  setConfigContextAnchor(host, owner)
-  // owner 反向引用：多实例同开时，消费方/测试按 owner 匹配自己的 portal 宿主（类名会撞）
-  ;(host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
-  // 防御性盒模型：宿主可能被挂进非 body 目标树（fs === owner 时落 owner.shadowRoot，
-  // 或宿主自定义全屏容器），目标树的裸 div / `*` 规则（padding / border / box-sizing）
-  // 会污染宿主盒并连带改面板包含块——inline 归零保证宿主几何只由本设施决定
-  host.style.cssText =
-    'position: fixed; inset: 0; display: block; margin: 0; padding: 0; border: 0; box-sizing: border-box; pointer-events: none;' +
-    (zIndex ? ` z-index: ${zIndex};` : '')
-  const root = host.attachShadow({ mode: 'open' })
-  root.innerHTML = `<style>${style}${PRINT_HIDE_CSS}</style>`
+  /** 当前生效后端：请求 top-layer 且环境支持时启用，showModal 失败时回落 portal */
+  let activeBackend: 'portal' | 'top-layer' =
+    backend === 'top-layer' && isTopLayerDialogSupported() ? 'top-layer' : 'portal'
+  /**
+   * 构建宿主（div 或 dialog）：标记/类名/锚点/反向引用/盒模型重置/注入样式。
+   * `<dialog>` 在部分环境（含真实浏览器）不支持 attachShadow：此时在 dialog 内建一层
+   * surface 元素承载 shadow（样式/面板/桥接），并把 dialog.shadowRoot 映射到该 shadow，
+   * 既有按宿主 shadow 查询的消费方与层级/焦点判定保持兼容。返回实际承载 shadow 的宿主
+   * `shadowHost`（`:host` 规则与 slot 分配的目标）。
+   */
+  const buildHost = (
+    kind: 'portal' | 'top-layer',
+  ): { host: HTMLElement; root: ShadowRoot; shadowHost: HTMLElement } => {
+    const el = kind === 'top-layer' ? document.createElement('dialog') : document.createElement('div')
+    if (kind === 'top-layer') el.setAttribute(TOP_LAYER_HOST_ATTR, '')
+    el.setAttribute(`${HOST_ATTR_PREFIX}${component}-portal`, '')
+    el.className = `${HOST_CLASS_PREFIX}${component}`
+    // 跨 portal 上下文锚点：宿主 → 所属组件元素。桥接内容（面板/slot 节点）搬进宿主后物理
+    // DOM 链与原祖先断开——config-provider 注入（disabled/locale/size/config）沿物理链查找
+    // 全部失联，桥接后动态挂载的组件更是连 provider 订阅都挂不上。登记锚点后 core 的
+    // findConfigProvider 在宿主处跳回 owner 原祖先链，注入查找与变更通知（provider 属性变化
+    // → notifyConfigProviders → 已订阅组件 update()）照常触达桥接内容。先于一切节点搬移登记
+    //（桥接搬移会触发子组件 disconnect/connected 重连，重连时锚点必须已就位）。
+    setConfigContextAnchor(el, owner)
+    // owner 反向引用：多实例同开时，消费方/测试按 owner 匹配自己的 portal 宿主（类名会撞）
+    ;(el as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
+    // 防御性盒模型：宿主可能被挂进非 body 目标树（fs === owner 时落 owner.shadowRoot，
+    // 或宿主自定义全屏容器），目标树的裸 div / `*` 规则（padding / border / box-sizing）
+    // 会污染宿主盒并连带改面板包含块——inline 归零保证宿主几何只由本设施决定。
+    // top-layer 另需重置 `<dialog>` UA 默认盒（margin auto / width fit-content / border /
+    // background / overflow）为与 portal 宿主一致的 fixed 全屏几何。
+    el.style.cssText =
+      (kind === 'top-layer' ? TOP_LAYER_HOST_CSS : PORTAL_HOST_CSS) + (zIndex ? ` z-index: ${zIndex};` : '')
+    let shadowHost: HTMLElement = el
+    let shadow: ShadowRoot
+    if (kind === 'top-layer') {
+      try {
+        shadow = el.attachShadow({ mode: 'open' })
+      } catch {
+        // 真实浏览器不允许 `<dialog>` attachShadow：内建 surface 承载 shadow，dialog 保持
+        // 顶层宿主身份（文档树内可查询、含嵌套浮层归属标记）
+        const surface = document.createElement('div')
+        surface.setAttribute('data-oas-portal-surface', '')
+        surface.style.cssText =
+          'position: fixed; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none;'
+        el.appendChild(surface)
+        shadowHost = surface
+        shadow = surface.attachShadow({ mode: 'open' })
+        try {
+          // 对外兼容：按宿主 shadow 查询的既有消费方/测试继续命中 surface 的 shadow
+          Object.defineProperty(el, 'shadowRoot', { configurable: true, get: () => shadow })
+        } catch {
+          // 极端环境不可覆写时保留原生 null（内部均经 shadowHost/root 引用访问）
+        }
+        // dialog 位于文档树（非 shadow）：backdrop 规则写入 dialog light DOM 的 style
+        const backdropStyle = document.createElement('style')
+        backdropStyle.textContent = 'dialog[data-oas-top-layer-host]::backdrop { background: transparent; }'
+        el.appendChild(backdropStyle)
+      }
+    } else {
+      shadow = el.attachShadow({ mode: 'open' })
+    }
+    shadow.innerHTML = `<style>${style}${kind === 'top-layer' ? TOP_LAYER_BACKDROP_CSS : ''}${PRINT_HIDE_CSS}</style>`
+    return { host: el, root: shadow, shadowHost }
+  }
+  let { host, root, shadowHost } = buildHost(activeBackend)
+  /** top-layer showModal 前的活跃元素（焦点归还用） */
+  let preOpenFocus: HTMLElement | null = null
+  /** top-layer 宿主的 cancel 监听句柄（destroy 摘除） */
+  let cancelHandler: ((e: Event) => void) | null = null
   // 原位还原锚点：面板原生父级与位次（面板可能不是 shadow 根的直接子——如 select 的 dropdown
   // 原生在 oas-bottom-sheet light DOM 内；destroy 必须插回原父原位，否则宿主结构被改写）
   const originalParent = panel.parentNode
@@ -442,15 +539,24 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   const bridged: Array<{ node: Node; parent: Node; next: Node | null }> = []
 
   const session: OverlayPortalSession = {
-    host,
+    // getter：showModal 失败回退时宿主替换（dialog → div），会话引用保持有效
+    get host() {
+      return host
+    },
+    get backend() {
+      return activeBackend
+    },
+    get preOpenFocus() {
+      return preOpenFocus
+    },
     forwardVars() {
       if (typeof getComputedStyle !== 'function') return
       // 宿主状态属性镜像：`:host([data-size='small'])` 类规则在 portal shadow 以宿主 div
       // 为 :host——无镜像则整批状态规则失明（size 字号失效根因）。宿主侧移除则镜像同步移除。
       for (const attr of mirrorHostAttrs ?? []) {
         const v = owner.getAttribute(attr)
-        if (v !== null) host.setAttribute(attr, v)
-        else host.removeAttribute(attr)
+        if (v !== null) shadowHost.setAttribute(attr, v)
+        else shadowHost.removeAttribute(attr)
       }
       // 继承排版上下文：继承型属性不走 var 通道，portal 后面板会退回浏览器默认
       //（RTL 反转、字号/字重/对齐/文字色断裂）——按 computed 转发；color-scheme 非法值跳过
@@ -494,11 +600,13 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       for (const n of nodes) {
         // 宿主挂进 owner light DOM 时（fs===owner 无 shadow 形态）`:scope > *` 会命中宿主自身
         // ——搬进自身抛 DOMException 且留半挂载现场，显式跳过
-        if (n === host) continue
+        if (n === host || n === shadowHost) continue
         if (bridged.some((b) => b.node === n)) continue
         if (n.parentNode == null) continue
         bridged.push({ node: n, parent: n.parentNode, next: n.nextSibling })
-        host.appendChild(n)
+        // 桥接节点须挂进实际 shadow 宿主（`:host` slot 候选）：dialog 顶层宿主在真实浏览器
+        // 以 surface 承载 shadow 时，dialog 的 light 子节点不会被 surface shadow 的 slot 分配
+        shadowHost.appendChild(n)
       }
     },
     retarget(nextTarget: HTMLElement | ShadowRoot): boolean {
@@ -517,9 +625,35 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       let snapshot: HTMLElement | null = null
       const deep = deepActiveElement()
       if (deep && (deep === host || containsDeep(host, deep))) snapshot = deep
+      // top-layer dialog：跨父级搬移可能被引擎移除出 top-layer 并关闭——记录打开态，
+      // 迁移后若被关闭则重调 showModal() 恢复顶层（不丢 open 状态）
+      const dialog = activeBackend === 'top-layer' && host.tagName === 'DIALOG' ? (host as HTMLDialogElement) : null
+      const wasOpen = dialog?.open === true
       // 物理搬移宿主：CSS 变量已 inline 转发在宿主上，移动父节点不丢样式、不触发 slot 还原；
       // activeHosts / 锚点 / 宿主观察器登记的都是宿主引用，移动后无需重登记
       nextTarget.appendChild(host)
+      if (dialog && wasOpen) {
+        // 真实浏览器跨父级搬移 open 的模态 dialog 会退出 top layer（:modal 转 false，open
+        // 属性仍 true）；需先 close() 再 showModal() 重新入顶层（直接 showModal 会抛已打开）
+        let stillModal = dialog.open
+        try {
+          stillModal = dialog.matches(':modal')
+        } catch {
+          // 选择器能力缺失环境退回 open 判定
+        }
+        if (!stillModal) {
+          try {
+            dialog.close()
+            dialog.showModal()
+          } catch {
+            try {
+              if (!dialog.open) dialog.showModal()
+            } catch {
+              // 重开失败不抛错打断迁移流程
+            }
+          }
+        }
+      }
       // 焦点恢复：搬移后焦点掉为 body/documentElement（或 null）且快照仍连接时还原原控件；
       // 焦点未被重置（引擎保留）或快照不在宿主内则不抢焦
       const active = document.activeElement
@@ -533,6 +667,19 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       return true
     },
     destroy() {
+      // top-layer 宿主先离开顶层（close 解除原生模态 inert），再执行既有还原/移除
+      if (cancelHandler) {
+        host.removeEventListener('cancel', cancelHandler)
+        cancelHandler = null
+      }
+      if (activeBackend === 'top-layer' && host.tagName === 'DIALOG') {
+        const dialog = host as HTMLDialogElement
+        try {
+          if (dialog.open) dialog.close()
+        } catch {
+          // 已断连/环境不支持时 close 可能抛错：忽略，继续既有回收
+        }
+      }
       // 观察器随会话回收（先断，避免回收过程自身触发回调）
       hostObserver?.disconnect()
       hostObserver = null
@@ -550,7 +697,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         originalParent != null &&
         (originalParent === ownerRoot || (ownerRoot != null && ownerRoot.contains(originalParent)))
       try {
-        if (host.shadowRoot?.contains(panel)) {
+        if (root.contains(panel)) {
           if (originalParent && (originalParent.isConnected || parentInOwnerSubtree)) {
             if (originalNext && originalNext.parentNode === originalParent) {
               originalParent.insertBefore(panel, originalNext)
@@ -574,7 +721,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         // （外力移除/已还原）跳过——destroy 幂等。
         for (let i = 0; i < bridged.length; i++) {
           const { node, parent, next } = bridged[i]!
-          if (!host.contains(node)) continue
+          if (!shadowHost.contains(node)) continue
           if (parent && next && next.parentNode === parent) {
             parent.insertBefore(node, next)
           } else if (parent && (parent.isConnected || owner.contains(parent))) {
@@ -623,6 +770,30 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     // overlay-fullscreen.ts）
     const mountTarget: ParentNode = target ?? resolveDefaultPortalTarget(owner)
     mountTarget.appendChild(host)
+    if (activeBackend === 'top-layer') {
+      const dialog = host as HTMLDialogElement
+      try {
+        preOpenFocus = document.activeElement as HTMLElement | null
+        dialog.showModal()
+      } catch {
+        // showModal 失败（浏览器策略拒绝 / 非顶层可用形态）：回退普通 div portal，
+        // 清理失败宿主与锚点后按既有流程挂载
+        clearConfigContextAnchor(host)
+        host.remove()
+        activeBackend = 'portal'
+        ;({ host, root, shadowHost } = buildHost('portal'))
+        mountTarget.appendChild(host)
+      }
+    }
+    if (activeBackend === 'top-layer') {
+      cancelHandler = (e: Event) => {
+        // Esc 触发的原生关闭请求：阻止浏览器直接关闭（保住关闭动画与 oas-close 事件链），
+        // 由消费方转交既有 Esc 层栈逐层退出
+        e.preventDefault()
+        onCancel?.()
+      }
+      host.addEventListener('cancel', cancelHandler)
+    }
     // 跨组件层级协调：全部宿主平铺 body，名义 z（calc 表达式）在各组件间不可比——
     // 高层级浮层（遮罩/抽屉 z≥1040）内嵌套低层级下拉（z=1000）时，下拉宿主会被外层
     // 遮罩整个盖住（不可见不可点）。挂载时按既有宿主的实际计算层级取 max：新宿主名义值
@@ -661,7 +832,9 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         // 宿主自身属性变更（forwardVars 写 inline style、mirrorHostAttrs 写镜像属性）不算内容
         // 变化——纳入会形成「转发 → 回调 → update → 转发」死循环；子元素的属性变化
         // （如桥接载体的 badge/disabled）照常触发消费方重解析
-        const contentChanged = records.some((record) => record.type !== 'attributes' || record.target !== host)
+        const contentChanged = records.some(
+          (record) => record.type !== 'attributes' || (record.target !== host && record.target !== shadowHost),
+        )
         if (contentChanged) onHostMutation()
       })
       // childList/subtree/characterData + attributes（含子树）：桥接进宿主 light DOM 的子元素

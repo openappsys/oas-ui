@@ -4,6 +4,7 @@ import {
   portalHostClass,
   getActiveOverlayMaxZ,
   getActivePortalHosts,
+  isTopLayerDialogSupported,
   type OverlayPortalSession,
 } from './overlay-portal.js'
 import { registerOverlayLayer } from './overlay-z.js'
@@ -1015,5 +1016,173 @@ describe('shared/overlay-portal', () => {
     // 打印隐藏经 !important 覆盖 inline
     expect(s.host.style.display).toBe('block')
     expect(css.indexOf('.panel'), '组件样式在前，打印规则追加在尾部').toBeLessThan(css.indexOf('@media print'))
+  })
+
+  // —— top-layer 后端（opt-in）：原生 <dialog>.showModal() 宿主 + 不支持回退 portal ——
+
+  /** 临时改写 dialog.showModal（undefined = 模拟不支持；函数 = 自定义行为），finally 还原原型 */
+  function withShowModal<T>(value: unknown, fn: () => T): T {
+    const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
+    const desc = Object.getOwnPropertyDescriptor(proto, 'showModal')
+    Object.defineProperty(proto, 'showModal', { configurable: true, writable: true, value })
+    try {
+      return fn()
+    } finally {
+      if (desc) Object.defineProperty(proto, 'showModal', desc)
+      else delete proto.showModal
+    }
+  }
+
+  it('isTopLayerDialogSupported：有 showModal 返回 true，缺失/SSR 渲染段返回 false', () => {
+    expect(isTopLayerDialogSupported(), 'happy-dom 的 dialog 具备 showModal 桩').toBe(true)
+    withShowModal(undefined, () => {
+      expect(isTopLayerDialogSupported(), 'showModal 缺失判为不支持').toBe(false)
+    })
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    try {
+      expect(isTopLayerDialogSupported(), 'SSR 渲染段不启用 top-layer（回退 portal）').toBe(false)
+    } finally {
+      delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    }
+  })
+
+  it('top-layer 后端（支持）：创建 <dialog data-oas-top-layer-host> 并 showModal 打开', () => {
+    const { owner, panel, style } = rig()
+    // 记下 showModal 是否被调用（happy-dom 桩只写 open 属性，这里包装以满足观察）
+    const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
+    const orig = proto.showModal as () => void
+    let calls = 0
+    proto.showModal = function (this: HTMLDialogElement) {
+      calls++
+      orig.call(this)
+    }
+    try {
+      const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+      sessions.push(s)
+      expect(s.backend).toBe('top-layer')
+      expect(s.host.tagName).toBe('DIALOG')
+      expect(s.host.hasAttribute('data-oas-top-layer-host'), '顶层宿主标记').toBe(true)
+      expect(s.host.hasAttribute('data-oas-demo-portal'), '既有 portal 标记保持').toBe(true)
+      expect(s.host.className).toBe(portalHostClass('demo'))
+      expect((s.host as HTMLDialogElement).open, 'showModal 后 open').toBe(true)
+      expect(calls, 'showModal 恰好调用一次').toBe(1)
+      // UA 默认盒重置：fixed 铺满视口、透明背景、无边框/内边距、pointer-events 穿透
+      const css = s.host.style.cssText
+      expect(css).toContain('position: fixed')
+      expect(css).toContain('width: 100%')
+      expect(css).toContain('height: 100%')
+      expect(css).toContain('max-width: none')
+      expect(css).toContain('max-height: none')
+      expect(css).toContain('margin: 0')
+      expect(css).toContain('padding: 0')
+      expect(css).toContain('border: 0')
+      expect(css).toContain('background: transparent')
+      expect(css).toContain('overflow: visible')
+      expect(css).toContain('pointer-events: none')
+      // 视觉遮罩仍由组件内部 .mask 承载：::backdrop 透明
+      const styleText = s.host.shadowRoot!.querySelector('style')!.textContent!
+      expect(styleText).toContain('::backdrop')
+      expect(styleText).toMatch(/::backdrop\s*\{[^}]*background:\s*transparent/)
+      expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+    } finally {
+      proto.showModal = orig
+    }
+  })
+
+  it('top-layer 后端（缺省/不支持/抛错）：自动回退 div portal，无异常', () => {
+    const { owner, panel, style } = rig()
+    // 缺省 backend = portal：零行为变化
+    const plain = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(plain)
+    expect(plain.backend).toBe('portal')
+    expect(plain.host.tagName).toBe('DIV')
+    expect(plain.host.hasAttribute('data-oas-top-layer-host')).toBe(false)
+    plain.destroy()
+
+    // 不支持环境：showModal 缺失 → 回退 div portal
+    withShowModal(undefined, () => {
+      const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+      sessions.push(s)
+      expect(s.backend).toBe('portal')
+      expect(s.host.tagName).toBe('DIV')
+      expect(s.host.hasAttribute('data-oas-top-layer-host')).toBe(false)
+      expect(s.host.hasAttribute('data-oas-demo-portal')).toBe(true)
+      expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+    })
+
+    // showModal 抛错：回退 div portal，不残留 dialog 宿主、面板仍挂载
+    withShowModal(
+      () => {
+        throw new Error('showModal refused')
+      },
+      () => {
+        let s: OverlayPortalSession | null = null
+        expect(() => {
+          s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })
+        }).not.toThrow()
+        sessions.push(s!)
+        expect(s!.backend).toBe('portal')
+        expect(s!.host.tagName).toBe('DIV')
+        expect(document.querySelectorAll('dialog[data-oas-top-layer-host]').length, '失败 dialog 已清理').toBe(0)
+        expect(s!.host.shadowRoot!.contains(panel)).toBe(true)
+        expect(s!.host.isConnected).toBe(true)
+      },
+    )
+  })
+
+  it('top-layer destroy：调用 dialog.close() 后回收宿主，二次 destroy 不抛错', () => {
+    const { owner, shadow, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    const dlg = s.host as HTMLDialogElement
+    expect(dlg.open).toBe(true)
+    let closed = 0
+    const origClose = dlg.close.bind(dlg)
+    dlg.close = () => {
+      closed++
+      origClose()
+    }
+    s.destroy()
+    expect(closed, 'destroy 调用 close()').toBe(1)
+    expect(dlg.open).toBe(false)
+    expect(shadow.contains(panel), '面板还原').toBe(true)
+    expect(s.host.isConnected, '宿主移除').toBe(false)
+    expect(() => s.destroy()).not.toThrow()
+    expect(closed, '幂等：二次 destroy 不再 close').toBe(1)
+  })
+
+  it('top-layer cancel 事件：始终 preventDefault 阻止浏览器直接关闭，并转交 onCancel', () => {
+    const { owner, panel, style } = rig()
+    const calls: number[] = []
+    const s = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      backend: 'top-layer',
+      onCancel: () => calls.push(1),
+    })!
+    sessions.push(s)
+    const ev = new Event('cancel', { cancelable: true })
+    s.host.dispatchEvent(ev)
+    expect(ev.defaultPrevented, 'cancel 被阻止（不跳过关闭动画与事件链）').toBe(true)
+    expect(calls.length).toBe(1)
+    // 销毁后监听摘除：再派发不触发
+    s.destroy()
+    const after = new Event('cancel', { cancelable: true })
+    s.host.dispatchEvent(after)
+    expect(calls.length).toBe(1)
+    expect(after.defaultPrevented).toBe(false)
+  })
+
+  it('top-layer retarget：移动 dialog 父节点保持打开态（若被关闭则重新 showModal）', () => {
+    const { owner, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    sessions.push(s)
+    const container = document.createElement('section')
+    document.body.appendChild(container)
+    expect(s.retarget(container)).toBe(true)
+    expect(s.host.parentElement).toBe(container)
+    expect((s.host as HTMLDialogElement).open, '迁移后仍打开').toBe(true)
+    expect(s.host.shadowRoot!.contains(panel)).toBe(true)
   })
 })

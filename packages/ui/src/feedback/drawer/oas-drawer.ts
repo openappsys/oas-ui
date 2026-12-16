@@ -1,7 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { acquireModalInert } from '../../shared/overlay-inert.js'
-import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
+import { getActiveOverlayMaxZ, isTopLayerDialogSupported, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
@@ -482,6 +482,8 @@ export class OASDrawer extends OASElement {
       'initial-focus',
       // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景）
       'inert-background',
+      // top-layer 后端开关（opt-in；不支持环境自动回退 portal）
+      'top-layer',
     ]
   }
 
@@ -891,7 +893,11 @@ export class OASDrawer extends OASElement {
    * 元素在微任务里重新屏蔽背景。
    */
   private syncDrawerInert(): void {
-    const want = this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
+    // top-layer 模态由浏览器原生屏蔽背景，不重复手动 acquire（已有手动句柄同步释放）；
+    // 环境不支持 showModal 回退 portal 后端时恢复手动 inert
+    const topLayer = this.portalSession?.backend === 'top-layer'
+    const want =
+      !topLayer && this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
     const host = this.portalSession?.host ?? null
     if (want && (!this.releaseDrawerInert || this.inertPortalHost !== host)) {
       this.inertPortalHost = host
@@ -1104,8 +1110,11 @@ export class OASDrawer extends OASElement {
         },
       })
     }
-    // previousFocus 只在模态语义下记录——no-mask 不抢焦点，关闭时也不得把焦点拉回（对齐 oas-modal.ts:1012-1016 先例）
-    if (!this.hasAttr('no-mask')) this.previousFocus = document.activeElement as HTMLElement
+    // previousFocus 只在模态语义下记录——no-mask 不抢焦点，关闭时也不得把焦点拉回（对齐 oas-modal.ts 先例）；
+    // top-layer showModal 已抢走焦点，取设施记录的挂载前活跃元素（焦点归还原点）
+    if (!this.hasAttr('no-mask')) {
+      this.previousFocus = this.portalSession?.preOpenFocus ?? (document.activeElement as HTMLElement)
+    }
     this.emit('open')
     syncStackZ()
     this.mask?.setAttribute('data-open', '')
@@ -1726,11 +1735,15 @@ export class OASDrawer extends OASElement {
       this.destroyPortal()
       return
     }
+    // 生效后端：top-layer 仅在支持 showModal 的环境启用（不支持时与缺省同走 portal）
+    const wantBackend: 'portal' | 'top-layer' =
+      this.hasAttr('top-layer') && isTopLayerDialogSupported() ? 'top-layer' : 'portal'
     if (this.portalSession) {
       const layerInHost = this.portalSession.host.shadowRoot?.contains(this.portalLayer)
       // 落位比对按 parentNode：默认目标在全屏元素即组件自身时为 owner.shadowRoot
-      //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用
-      if (layerInHost && this.portalSession.host.parentNode === target) {
+      //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用；
+      // 后端变化（开态动态切 top-layer / 回退）时重建会话切换宿主类型
+      if (layerInHost && this.portalSession.host.parentNode === target && this.portalSession.backend === wantBackend) {
         this.portalSession.forwardVars()
         this.portalSession.bridgeSlots()
         this.syncPortalZ()
@@ -1759,6 +1772,16 @@ export class OASDrawer extends OASElement {
         style: STYLE,
         panel: layer,
         owner: this,
+        backend: wantBackend,
+        onCancel: () => {
+          // 顶层宿主 cancel（Esc）：浏览器直接关闭已被设施阻止，交给既有 Esc 层栈同口径
+          // 语义——仅栈顶抽屉且无可见模态响应、no-esc-close 消费但不关；Esc 键路径已先
+          // 经 overlay-stack 关闭时 isOpen 已复位，此处自然 no-op（不双关）
+          if (!this.isOpen || !this.hasAttr('visible')) return
+          if (topDrawer() !== this || hasVisibleModal()) return
+          if (this.hasAttr('no-esc-close')) return
+          this.requestClose('esc')
+        },
         // 未显式指定 append-to 时不透传 target：设施内部同样按 resolveDefaultPortalTarget(owner)
         // 落位，并把会话登记进 fullscreenchange 无损迁移账本（显式 append-to 尊重调用方不迁移）
         ...(explicitTarget ? { target: explicitTarget } : {}),

@@ -1,4 +1,21 @@
-import { isWithinLogicalSubtree } from '@oas-ui/core/config-context'
+import { closestLogicalOverlay, isWithinLogicalSubtree } from '@oas-ui/core/config-context'
+
+/** 顶层宿主标记选择器（与 overlay-portal 的 `data-oas-top-layer-host` 约定一致） */
+const TOP_LAYER_HOST_SELECTOR = '[data-oas-top-layer-host]'
+
+/**
+ * 嵌套浮层归属：owner 位于某个打开的顶层宿主（`<dialog data-oas-top-layer-host>`）逻辑
+ * 子树内时，优先返回该宿主元素——原生 `showModal()` 会把顶层外的普通 body 节点整体
+ * inert，嵌套下拉/tooltip/popover 若仍挂 body 将被浏览器原生屏蔽（不可见不可点）。
+ * 沿逻辑祖先链（含 ShadowRoot.host 与 portal 锚点跳转）取最近的打开顶层宿主。
+ */
+function topLayerPortalTarget(owner: HTMLElement): HTMLElement | null {
+  const host = closestLogicalOverlay(owner, TOP_LAYER_HOST_SELECTOR)
+  if (!host) return null
+  const dialog = host as HTMLDialogElement
+  if (typeof dialog.open === 'boolean' && !dialog.open) return null
+  return host as HTMLElement
+}
 
 /**
  * 浮层 Fullscreen 适配（portal 挂载目标的全屏感知）。
@@ -54,6 +71,10 @@ export function getFullscreenElement(doc?: Document): HTMLElement | null {
 export function resolveDefaultPortalTarget(owner: HTMLElement, doc?: Document): HTMLElement | ShadowRoot {
   const d = doc ?? owner.ownerDocument
   if (!d) return owner
+  // 顶层宿主归属优先于全屏：dialog 即使在全屏元素子树内也在 top layer，挂回全屏元素
+  // 会落到 dialog 外被原生模态 inert 屏蔽
+  const topLayer = topLayerPortalTarget(owner)
+  if (topLayer) return topLayer
   const fs = getFullscreenElement(d)
   if (fs && fs !== d.body && isWithinLogicalSubtree(owner, fs)) {
     if (fs === owner) return owner.shadowRoot ?? owner

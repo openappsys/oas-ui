@@ -490,4 +490,67 @@ describe('shared/overlay-fullscreen', () => {
     expect(shadow.contains(panel), '面板还原 owner shadow').toBe(true)
     expect(s.host.isConnected, '宿主移除无孤儿').toBe(false)
   })
+
+  // —— 嵌套浮层归属：owner 位于打开的顶层宿主（<dialog data-oas-top-layer-host>）逻辑子树内 ——
+
+  /** 建一个打开的顶层 dialog 宿主（模拟 showModal 后的 open 状态） */
+  function topLayerHost(): HTMLDialogElement {
+    const dlg = document.createElement('dialog')
+    dlg.setAttribute('data-oas-top-layer-host', '')
+    dlg.setAttribute('open', '')
+    document.body.appendChild(dlg)
+    return dlg
+  }
+
+  it('owner 在打开的顶层宿主子树内：默认挂载目标返回该顶层宿主（不被原生模态 inert 屏蔽）', () => {
+    const dlg = topLayerHost()
+    const { owner } = rig()
+    dlg.appendChild(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(dlg)
+  })
+
+  it('owner 经 portal 锚点逻辑归属顶层宿主（物理链已断仍归入 dialog）', () => {
+    const dlg = topLayerHost()
+    const a = document.createElement('div')
+    dlg.appendChild(a)
+    const h = document.createElement('div')
+    document.body.appendChild(h)
+    setConfigContextAnchor(h, a)
+    const b = document.createElement('div')
+    h.appendChild(b)
+    try {
+      expect(resolveDefaultPortalTarget(b)).toBe(dlg)
+    } finally {
+      clearConfigContextAnchor(h)
+    }
+  })
+
+  it('顶层宿主未打开（open 缺席）：不归属，回落 body', () => {
+    const dlg = document.createElement('dialog')
+    dlg.setAttribute('data-oas-top-layer-host', '')
+    document.body.appendChild(dlg)
+    const { owner } = rig()
+    dlg.appendChild(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(document.body)
+  })
+
+  it('顶层宿主优先于全屏：dialog 位于全屏元素内时嵌套浮层仍归入 dialog（挂 fs 会越出顶层）', () => {
+    const fs = document.createElement('div')
+    document.body.appendChild(fs)
+    const dlg = topLayerHost()
+    fs.appendChild(dlg)
+    const { owner } = rig()
+    dlg.appendChild(owner)
+    setFullscreenElement(fs)
+    expect(resolveDefaultPortalTarget(owner)).toBe(dlg)
+  })
+
+  it('嵌套顶层宿主：取最近的顶层宿主（内层 dialog 内 owner 归内层）', () => {
+    const outer = topLayerHost()
+    const inner = topLayerHost()
+    outer.appendChild(inner)
+    const { owner } = rig()
+    inner.appendChild(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(inner)
+  })
 })

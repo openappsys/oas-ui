@@ -6,7 +6,7 @@ import { infoPath } from '@oas-ui/icons/icons/info'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { acquireModalInert } from '../../shared/overlay-inert.js'
-import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
+import { getActiveOverlayMaxZ, isTopLayerDialogSupported, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
@@ -507,6 +507,8 @@ export class OASModal extends OASElement {
       'sticky-footer',
       // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景）
       'inert-background',
+      // top-layer 后端开关（opt-in；不支持环境自动回退 portal）
+      'top-layer',
     ]
   }
 
@@ -577,6 +579,7 @@ export class OASModal extends OASElement {
     this.wasOpen = false
     this.pendingInitialFocus = false
     this.initialFocusFallbackEl = null
+    this.deferredFocusRestore = false
     this.animSeq++
     this.unsubCaps?.()
     this.unsubCaps = undefined
@@ -600,6 +603,8 @@ export class OASModal extends OASElement {
   }
 
   private previousFocus: HTMLElement | null = null
+  /** 顶层模态焦点归还延迟到关闭动画结束（dialog.close() 解除原生模态 inert 之后） */
+  private deferredFocusRestore = false
   /** 共享滚动锁释放句柄（打开时获取、关闭/断开时释放；幂等） */
   private releaseScrollLock: (() => void) | null = null
   /** 共享 Esc 层释放句柄（打开时压栈、关闭/断开时退栈） */
@@ -1194,10 +1199,12 @@ export class OASModal extends OASElement {
       })
     }
     if (!this.hasAttr('no-mask')) {
-      // P8 非模态不抢焦点（对齐 HTML dialog.show()，交互留在页面其余部分）
-      this.previousFocus = document.activeElement as HTMLElement
+      // P8 非模态不抢焦点（对齐 HTML dialog.show()，交互留在页面其余部分）；
+      // top-layer showModal 已抢走焦点，取设施记录的挂载前活跃元素（焦点归还原点）
+      this.previousFocus = this.portalSession?.preOpenFocus ?? (document.activeElement as HTMLElement)
       this.focusInitial()
     }
+    this.deferredFocusRestore = false
     this.emit('open')
     // 全栈层级重算：新入栈成员按栈深取档，其余成员校准（幂等）
     syncModalStackZ()
@@ -1256,10 +1263,17 @@ export class OASModal extends OASElement {
     // 本层可达区域内 → 尊重现状不归还（此时本层是被编程关闭的下层，归还反而把焦点从上层
     // 抢出）；焦点在本层内或 body（本层刚隐藏失焦）→ 归还到打开前位置。可达区判定用
     // isWithinModalTree（含 portal 宿主与插槽内容——portal 态插槽聚焦物理不在组件子树）。
-    const ae = document.activeElement
-    const focusOwnedElsewhere = !!ae && ae !== document.body && !this.isWithinModalTree(ae)
-    if (!focusOwnedElsewhere) this.restoreFocus(this.previousFocus)
-    this.previousFocus = null
+    if (this.portalSession?.backend === 'top-layer') {
+      // 顶层模态在关闭动画播完前 dialog 仍开着（背景原生 inert），此刻 focus 触发元素会被
+      // 屏蔽成 no-op——归还延迟到 onClosed 的 destroyPortal()（dialog.close）之后
+      this.deferredFocusRestore = this.previousFocus != null
+    } else {
+      const ae = document.activeElement
+      const focusOwnedElsewhere = !!ae && ae !== document.body && !this.isWithinModalTree(ae)
+      if (!focusOwnedElsewhere) this.restoreFocus(this.previousFocus)
+      this.previousFocus = null
+      this.deferredFocusRestore = false
+    }
     if (this.dragging) this.endDrag()
     this.draggedPosition = null
     const dialog = this.dialog
@@ -1295,6 +1309,17 @@ export class OASModal extends OASElement {
     // 关闭过渡已在 portal 内播完（会话保留至动画结束），此处回收：插槽节点还原宿主、宿主移除
     this.destroyPortal()
     this.clearViewportFit()
+    const pendingFocus = this.previousFocus
+    this.previousFocus = null
+    if (this.deferredFocusRestore) {
+      this.deferredFocusRestore = false
+      if (pendingFocus) {
+        const ae = document.activeElement
+        const focusOwnedElsewhere =
+          !!ae && ae !== document.body && ae !== document.documentElement && !this.isWithinModalTree(ae)
+        if (!focusOwnedElsewhere) this.restoreFocus(pendingFocus)
+      }
+    }
     this.wasOpen = false
     if (this.hasAttr('destroy-on-close')) this.replaceChildren()
   }
@@ -1555,7 +1580,11 @@ export class OASModal extends OASElement {
    * 门控只走释放分支，防止被移除的元素在微任务里重新屏蔽背景。
    */
   private syncModalInert(): void {
-    const want = this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
+    // top-layer 模态由浏览器原生屏蔽背景，不重复手动 acquire（已有手动句柄同步释放）；
+    // 环境不支持 showModal 回退 portal 后端时恢复手动 inert
+    const topLayer = this.portalSession?.backend === 'top-layer'
+    const want =
+      !topLayer && this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
     const host = this.portalSession?.host ?? null
     if (want && (!this.releaseModalInert || this.inertPortalHost !== host)) {
       this.inertPortalHost = host
@@ -2136,11 +2165,15 @@ export class OASModal extends OASElement {
       this.destroyPortal()
       return
     }
+    // 生效后端：top-layer 仅在支持 showModal 的环境启用（不支持时与缺省同走 portal）
+    const wantBackend: 'portal' | 'top-layer' =
+      this.hasAttr('top-layer') && isTopLayerDialogSupported() ? 'top-layer' : 'portal'
     if (this.portalSession) {
       const layerInHost = this.portalSession.host.shadowRoot?.contains(this.portalLayer)
       // 落位比对按 parentNode：默认目标在全屏元素即组件自身时为 owner.shadowRoot
-      //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用
-      if (layerInHost && this.portalSession.host.parentNode === target) {
+      //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用；
+      // 后端变化（开态动态切 top-layer / 回退）时重建会话切换宿主类型
+      if (layerInHost && this.portalSession.host.parentNode === target && this.portalSession.backend === wantBackend) {
         this.portalSession.forwardVars()
         this.portalSession.bridgeSlots()
         this.syncPortalZ()
@@ -2169,6 +2202,16 @@ export class OASModal extends OASElement {
         style: STYLE,
         panel: layer,
         owner: this,
+        backend: wantBackend,
+        onCancel: () => {
+          // 顶层宿主 cancel（Esc）：浏览器直接关闭已被设施阻止，交给既有 Esc 层栈同口径
+          // 语义——仅栈顶响应、no-esc-close 消费但不关；Esc 键路径已先经 overlay-stack
+          // 关闭时 visible 已移除，此处自然 no-op（不双关）
+          if (!this.hasAttr('visible')) return
+          if (!this.isTopmost()) return
+          if (this.hasAttr('no-esc-close')) return
+          this.close('esc')
+        },
         // 未显式指定 append-to 时不透传 target：设施内部同样按 resolveDefaultPortalTarget(owner)
         // 落位，并把会话登记进 fullscreenchange 无损迁移账本（显式 append-to 尊重调用方不迁移）
         ...(explicitTarget ? { target: explicitTarget } : {}),
