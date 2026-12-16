@@ -171,34 +171,59 @@ test('upload：320px 容器内打开裁剪框 → 舞台缩放降档；宽容器
       [id, width],
     )
     expect(opened).toBe(id)
-    // 对话框真的打开（mask 去掉 hidden）——只在真正打开时量缩放才有意义
+    // 对话框真的打开（mask 去掉 hidden）——只在真正打开时量缩放才有意义。
+    // 默认 portal 形态下遮罩位于按 owner 配对的 .oas-portal-upload-crop shadow，原位形态回退组件 shadow。
     await page.waitForFunction(
       (hostId) => {
         const host = document.getElementById(hostId)
-        const mask = host?.shadowRoot?.querySelector('.crop-mask')
-        return !!mask && !mask.hasAttribute('hidden') && !!host?.shadowRoot?.querySelector('.crop-canvas')
+        if (!host) return false
+        const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-upload-crop')].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === host,
+        )
+        const root = portal?.shadowRoot ?? host.shadowRoot
+        const mask = root?.querySelector('.crop-mask')
+        return !!mask && !mask.hasAttribute('hidden') && !!root?.querySelector('.crop-canvas')
       },
       id,
       { timeout: 8000 },
     )
   }
 
+  const readCropStage = (hostId: string) =>
+    page.evaluate((id) => {
+      const host = document.getElementById(id)!
+      const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-upload-crop')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === host,
+      )
+      const root = (portal?.shadowRoot ?? host.shadowRoot)!
+      const stage = root.querySelector<HTMLElement>('.crop-stage')!
+      return {
+        zoom: Number(getComputedStyle(stage).zoom || '1'),
+        containerType: getComputedStyle(host).containerType,
+        hostScale: host.getAttribute('data-crop-scale'),
+        mirrorScale: portal?.getAttribute('data-crop-scale') ?? null,
+      }
+    }, hostId)
+
   await openCrop('cq-upload-narrow', 320)
-  const zoomNarrow = await page.evaluate(() => {
-    const host = document.getElementById('cq-upload-narrow')!
-    const stage = host.shadowRoot!.querySelector<HTMLElement>('.crop-stage')!
-    return { zoom: Number(getComputedStyle(stage).zoom || '1'), containerType: getComputedStyle(host).containerType }
-  })
+  const zoomNarrow = await readCropStage('cq-upload-narrow')
   expect(zoomNarrow.containerType, '宿主应是 inline-size 容器').toBe('inline-size')
-  expect(zoomNarrow.zoom, '320px 容器应命中 ≤340px 档（0.75 缩放）').toBeLessThanOrEqual(0.75)
+  expect(zoomNarrow.zoom, '320px 容器应命中 ≤340px 档（0.75 缩放）').toBeCloseTo(0.75, 3)
+  expect(zoomNarrow.hostScale).toBe('xs')
+  expect(zoomNarrow.mirrorScale, 'portal 宿主镜像窄档标记').toBe('xs')
 
   await openCrop('cq-upload-wide', 640)
-  const zoomWide = await page.evaluate(() => {
-    const host = document.getElementById('cq-upload-wide')!
-    const stage = host.shadowRoot!.querySelector<HTMLElement>('.crop-stage')!
-    return Number(getComputedStyle(stage).zoom || '1')
+  const zoomWide = await readCropStage('cq-upload-wide')
+  expect(zoomWide.zoom, '宽容器不应触发缩放').toBe(1)
+  expect(zoomWide.hostScale).toBeNull()
+  expect(zoomWide.mirrorScale).toBeNull()
+
+  // 开态移除两个实例：回收各自 portal 宿主，不留孤儿
+  await page.evaluate(() => {
+    document.getElementById('cq-upload-narrow')!.remove()
+    document.getElementById('cq-upload-wide')!.remove()
   })
-  expect(zoomWide, '宽容器不应触发缩放').toBe(1)
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-upload-crop').length)).toBe(0)
 })
 
 test('time-select：320px 容器 → 日期列与时段区纵向排布；宽容器回到横向', async ({ page }) => {

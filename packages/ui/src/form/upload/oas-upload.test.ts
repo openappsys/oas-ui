@@ -2298,3 +2298,234 @@ describe('OASUpload × oas-form.reset()（基线恢复）', () => {
     expect(upload.files[0]).toBe(preset)
   })
 })
+
+// ---- 预览/裁剪浮层 portal 与窄容器舞台缩放 ----
+describe('OASUpload 浮层 portal 与窄容器裁剪缩放', () => {
+  let roCallbacks: Array<() => void>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    roCallbacks = []
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mock-url'),
+      revokeObjectURL: vi.fn(),
+    })
+    class FakeResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        roCallbacks.push(() => cb([], this as unknown as ResizeObserver))
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function mountDefault(attrs: Record<string, string> = {}): OASUpload {
+    const el = new OASUpload()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    document.body.appendChild(el)
+    return el
+  }
+
+  function stubClientWidth(el: HTMLElement, width: number): void {
+    Object.defineProperty(el, 'clientWidth', { configurable: true, value: width })
+  }
+
+  function openPreviewOf(el: OASUpload): void {
+    el.files = [makeFile('a.png', 'image/png')]
+    const trigger =
+      el.shadowRoot!.querySelector<HTMLElement>('.item .name-btn') ??
+      el.shadowRoot!.querySelector<HTMLElement>('.card .thumb')!
+    trigger.click()
+  }
+
+  function openCropOf(el: OASUpload): void {
+    pick(el, [makeFile('a.png', 'image/png')])
+  }
+
+  function portalHost(cls: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`.${cls}`)
+  }
+
+  function requirePortalHost(cls: string): HTMLElement {
+    const host = portalHost(cls)
+    if (!host) throw new Error(`应存在 portal 宿主 .${cls}`)
+    return host
+  }
+
+  function shadowMask(el: OASUpload, sel: string): HTMLElement | null {
+    return el.shadowRoot!.querySelector<HTMLElement>(sel)
+  }
+
+  it('portal 进 observedAttributes；缺省 on 打开预览挂入 .oas-portal-upload-preview，关闭还原原位', () => {
+    expect(OASUpload.observedAttributes).toContain('portal')
+    const el = mountDefault()
+    openPreviewOf(el)
+
+    const host = requirePortalHost('oas-portal-upload-preview')
+    expect(host.parentElement).toBe(document.body)
+    const mask = host.shadowRoot!.querySelector<HTMLElement>('.preview-mask')!
+    expect(mask.hasAttribute('hidden')).toBe(false)
+    expect(shadowMask(el, '.preview-mask'), '打开期间遮罩不在组件 shadow').toBeNull()
+    expect(host.shadowRoot!.activeElement?.classList.contains('preview-close'), '聚焦关闭钮').toBe(true)
+
+    host.shadowRoot!.querySelector<HTMLButtonElement>('.preview-close')!.click()
+    expect(portalHost('oas-portal-upload-preview'), '关闭后回收宿主').toBeNull()
+    const restored = shadowMask(el, '.preview-mask')!
+    expect(restored.hasAttribute('hidden')).toBe(true)
+    expect(restored.previousElementSibling?.classList.contains('list'), '还原到 .list 与 .crop-mask 之间').toBe(true)
+    expect(restored.nextElementSibling?.classList.contains('crop-mask')).toBe(true)
+  })
+
+  it('预览 portal 态：Esc 与遮罩点击关闭均回收宿主并还原', () => {
+    const el = mountDefault()
+    openPreviewOf(el)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(portalHost('oas-portal-upload-preview')).toBeNull()
+    expect(shadowMask(el, '.preview-mask')!.hasAttribute('hidden')).toBe(true)
+
+    openPreviewOf(el)
+    const mask = requirePortalHost('oas-portal-upload-preview').shadowRoot!.querySelector<HTMLElement>('.preview-mask')!
+    mask.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(portalHost('oas-portal-upload-preview')).toBeNull()
+    expect(shadowMask(el, '.preview-mask')!.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('portal="off" 打开预览驻留组件 shadow；开态切 portal="off" 立即拆回且保持打开', () => {
+    const offEl = mountDefault({ portal: 'off' })
+    openPreviewOf(offEl)
+    expect(portalHost('oas-portal-upload-preview')).toBeNull()
+    expect(shadowMask(offEl, '.preview-mask')!.hasAttribute('hidden')).toBe(false)
+
+    const el = mountDefault()
+    openPreviewOf(el)
+    expect(requirePortalHost('oas-portal-upload-preview').isConnected).toBe(true)
+    el.setAttribute('portal', 'off')
+    expect(portalHost('oas-portal-upload-preview'), '开态切 off 立即拆会话').toBeNull()
+    const inPlace = shadowMask(el, '.preview-mask')!
+    expect(inPlace.hasAttribute('hidden'), '拆回后预览仍保持打开').toBe(false)
+    // 再切回 on：开态立即迁入 portal
+    el.setAttribute('portal', 'on')
+    expect(portalHost('oas-portal-upload-preview')?.shadowRoot?.contains(inPlace)).toBe(true)
+  })
+
+  it('缺省打开裁剪挂入 .oas-portal-upload-crop；取消/确认/Esc 关闭还原原位', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(((cb: (b: Blob | null) => void) => {
+      cb(new Blob(['x'], { type: 'image/png' }))
+    }) as HTMLCanvasElement['toBlob'])
+    const el = mountDefault({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
+    openCropOf(el)
+
+    const host = requirePortalHost('oas-portal-upload-crop')
+    const mask = host.shadowRoot!.querySelector<HTMLElement>('.crop-mask')!
+    expect(mask.hasAttribute('hidden')).toBe(false)
+    expect(shadowMask(el, '.crop-mask')).toBeNull()
+    expect(host.shadowRoot!.activeElement?.classList.contains('crop-ok'), '聚焦确认钮').toBe(true)
+
+    host.shadowRoot!.querySelector<HTMLButtonElement>('.crop-cancel')!.click()
+    expect(portalHost('oas-portal-upload-crop')).toBeNull()
+    expect(shadowMask(el, '.crop-mask')!.hasAttribute('hidden')).toBe(true)
+
+    // Esc 路径
+    openCropOf(el)
+    expect(requirePortalHost('oas-portal-upload-crop').isConnected).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(portalHost('oas-portal-upload-crop')).toBeNull()
+
+    // 确认路径
+    openCropOf(el)
+    requirePortalHost('oas-portal-upload-crop').shadowRoot!.querySelector<HTMLButtonElement>('.crop-ok')!.click()
+    await Promise.resolve()
+    expect(portalHost('oas-portal-upload-crop')).toBeNull()
+    expect(shadowMask(el, '.crop-mask')!.hasAttribute('hidden')).toBe(true)
+    expect(el.files.map((f) => f.name)).toEqual(['a.png'])
+  })
+
+  it('开态切 portal="off" 裁剪立即拆回 shadow 且保持打开', () => {
+    const el = mountDefault({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
+    openCropOf(el)
+    expect(requirePortalHost('oas-portal-upload-crop').isConnected).toBe(true)
+    el.setAttribute('portal', 'off')
+    expect(portalHost('oas-portal-upload-crop')).toBeNull()
+    expect(shadowMask(el, '.crop-mask')!.hasAttribute('hidden')).toBe(false)
+    expect(el.shadowRoot!.querySelector('.crop-dialog')?.getAttribute('role')).toBe('dialog')
+  })
+
+  it('窄宿主宽度分档：≤340 → xs、341~400 → sm、>400 移除；0（无布局）不覆写默认', () => {
+    const cases: Array<[number, string | null]> = [
+      [320, 'xs'],
+      [340, 'xs'],
+      [341, 'sm'],
+      [360, 'sm'],
+      [400, 'sm'],
+      [401, null],
+      [0, null],
+    ]
+    for (const [w, expected] of cases) {
+      const el = mountDefault({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
+      stubClientWidth(el, w)
+      openCropOf(el)
+      expect(el.getAttribute('data-crop-scale'), `宽 ${w} 宿主分档`).toBe(expected)
+      const host = requirePortalHost('oas-portal-upload-crop')
+      expect(host.getAttribute('data-crop-scale'), `宽 ${w} 镜像到 portal 宿主`).toBe(expected)
+      el.remove()
+    }
+  })
+
+  it('裁剪开态宿主宽度变化经 ResizeObserver 重算并同步镜像到 portal 宿主；断连回收无孤儿', () => {
+    const el = mountDefault({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
+    stubClientWidth(el, 360)
+    openCropOf(el)
+    expect(el.getAttribute('data-crop-scale')).toBe('sm')
+    expect(requirePortalHost('oas-portal-upload-crop').getAttribute('data-crop-scale')).toBe('sm')
+
+    stubClientWidth(el, 320)
+    for (const fire of roCallbacks) fire()
+    expect(el.getAttribute('data-crop-scale')).toBe('xs')
+    expect(requirePortalHost('oas-portal-upload-crop').getAttribute('data-crop-scale')).toBe('xs')
+
+    el.remove()
+    expect(portalHost('oas-portal-upload-crop'), '断连回收裁剪宿主').toBeNull()
+    expect(portalHost('oas-portal-upload-preview'), '断连无预览孤儿').toBeNull()
+    expect(shadowMask(el, '.crop-mask')!.hasAttribute('hidden')).toBe(true)
+
+    // 预览开态断连同样无孤儿且遮罩复位隐藏，重连不复活
+    document.body.appendChild(el)
+    openPreviewOf(el)
+    expect(requirePortalHost('oas-portal-upload-preview').isConnected).toBe(true)
+    el.remove()
+    expect(portalHost('oas-portal-upload-preview')).toBeNull()
+    expect(shadowMask(el, '.preview-mask')!.hasAttribute('hidden')).toBe(true)
+    document.body.appendChild(el)
+    expect(portalHost('oas-portal-upload-preview'), '重连后不残留开态浮层').toBeNull()
+  })
+
+  it('内嵌他组件 shadow（getRootNode() !== document）时恒原位', () => {
+    const outer = document.createElement('div')
+    const outerShadow = outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+    const el = new OASUpload()
+    outerShadow.appendChild(el)
+    openPreviewOf(el)
+    expect(portalHost('oas-portal-upload-preview')).toBeNull()
+    expect(el.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden')).toBe(false)
+  })
+
+  it('样式表保留 @container 并补 :host([data-crop-scale]) 同档规则', () => {
+    const el = mountDefault()
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toContain('@container oas-upload (max-width: 400px)')
+    expect(css).toContain('@container oas-upload (max-width: 340px)')
+    expect(css).toMatch(/:host\(\[data-crop-scale='sm'\]\)\s+\.crop-dialog\s*\{[^}]*padding:\s*var\(--oas-space-2\)/)
+    expect(css).toMatch(/:host\(\[data-crop-scale='sm'\]\)\s+\.crop-stage\s*\{[^}]*zoom:\s*0\.85/)
+    expect(css).toMatch(/:host\(\[data-crop-scale='xs'\]\)\s+\.crop-stage\s*\{[^}]*zoom:\s*0\.75/)
+  })
+})

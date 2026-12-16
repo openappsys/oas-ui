@@ -3,6 +3,8 @@ import { formatByte } from '@oas-ui/core/format-byte'
 import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
+import { elementInlineSize, observeInlineSize, type ObserveDisposer } from '../../shared/container-breakpoint.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
  * 上传条目：本地新选文件（File），或已上传回显记录（{name, url}，初值语义、状态 done）。
@@ -622,6 +624,18 @@ const STYLE = `
     zoom: 0.75;
   }
 }
+/* portal 形态下浮层脱离 oas-upload 容器祖先，@container 失配——
+   由宿主宽度观察落 data-crop-scale 并经 mirrorHostAttrs 镜像到 portal 宿主，
+   原位与 portal 同一宽度阈值（置 @container 之后，特异性更高且后写优先） */
+:host([data-crop-scale='sm']) .crop-dialog {
+  padding: var(--oas-space-2);
+}
+:host([data-crop-scale='sm']) .crop-stage {
+  zoom: 0.85;
+}
+:host([data-crop-scale='xs']) .crop-stage {
+  zoom: 0.75;
+}
 /* 裁剪舞台：物理像素坐标系（320×240，与 canvas 绘制缓冲 1:1），锁定 LTR——
    裁剪几何映射不得随书写方向镜像（theme-editor 色值 LTR 隔离同款惯例） */
 .crop-stage {
@@ -872,6 +886,8 @@ export class OASUpload extends OASFormElement {
       'show-file-list',
       'replace',
       'tip',
+      // 预览/裁剪浮层默认挂 body 级 portal 宿主（off 回退组件 shadow 原位）
+      'portal',
       // 图片上传前裁剪（crop 通道开关 + 固定宽高比）
       'crop',
       'crop-aspect',
@@ -892,6 +908,9 @@ export class OASUpload extends OASFormElement {
   private previewMask: HTMLElement | null = null
   private previewBody: HTMLElement | null = null
   private previewCloseBtn: HTMLButtonElement | null = null
+  private previewPortal: OverlayPortalSession | null = null
+  private cropPortal: OverlayPortalSession | null = null
+  private cropScaleDisposer: ObserveDisposer | null = null
   private _files: UploadEntry[] = []
   private statusMap = new Map<UploadEntry, FileStatus>()
   private urlMap = new Map<UploadEntry, string>()
@@ -1336,7 +1355,16 @@ export class OASUpload extends OASFormElement {
   }
 
   override disconnectedCallback(): void {
-    // open 态断连回收 portal 会话（不留孤儿宿主）
+    // open 态断连回收 portal 会话（不留孤儿宿主；destroy 幂等，遮罩随会话还原回 shadow）
+    this.previewPortal?.destroy()
+    this.previewPortal = null
+    this.cropPortal?.destroy()
+    this.cropPortal = null
+    // 断连复位浮层显隐与焦点快照：重连后不复活无全局 Esc 监听的幽灵开态
+    this.previewMask?.setAttribute('hidden', '')
+    this.cropMask?.setAttribute('hidden', '')
+    this.previousFocus = null
+    this.cropPrevFocus = null
     super.disconnectedCallback()
   }
 
@@ -1344,6 +1372,7 @@ export class OASUpload extends OASFormElement {
     const input = this.input
     const zone = this.zone
     if (!input || !zone) return
+    this.syncCropScaleObserver()
     // storage-key 变更/移除：即时重载新键 / 停止持久化（首次由 connectedCallback 采集，不在此触发）
     this.syncStorageKey()
     const disabled = this.injectDisabled()
@@ -1367,11 +1396,15 @@ export class OASUpload extends OASFormElement {
     if (hint) hint.textContent = disabled ? this.t('upload.select') : this.t('upload.drag')
     this.syncTip()
     this.syncTriggerTpl()
-    const dialog = this.shadow.querySelector('.preview-dialog')
+    // 预览/裁剪在 portal 期间节点位于宿主 shadow，经缓存根查询保持 i18n 同步可达
+    const dialog = this.previewMask?.querySelector('.preview-dialog')
     dialog?.setAttribute('aria-label', this.t('upload.previewDialog'))
     if (this.previewCloseBtn) this.previewCloseBtn.textContent = this.t('upload.closePreview')
     this.syncCropChrome()
     this.renderList()
+    // 开态切 portal / 重连后按当前显隐态对齐浮层承载位置
+    this.syncPreviewPortal()
+    this.syncCropPortal()
     // 原生表单数据 + 校验链同步（form-associated；无 name 时浏览器自动不提交）
     this.syncFormValue()
     this.syncValidity()
@@ -1431,10 +1464,128 @@ export class OASUpload extends OASFormElement {
   private syncCropChrome(): void {
     if (this.cropOkBtn) this.cropOkBtn.textContent = this.t('modal.ok')
     if (this.cropCancelBtn) this.cropCancelBtn.textContent = this.t('modal.cancel')
-    const zoomOut = this.shadow.querySelector<HTMLButtonElement>('.crop-zoom-btn[data-zoom="out"]')
-    const zoomIn = this.shadow.querySelector<HTMLButtonElement>('.crop-zoom-btn[data-zoom="in"]')
+    const zoomOut = this.cropDialogEl?.querySelector<HTMLButtonElement>('.crop-zoom-btn[data-zoom="out"]')
+    const zoomIn = this.cropDialogEl?.querySelector<HTMLButtonElement>('.crop-zoom-btn[data-zoom="in"]')
     zoomOut?.setAttribute('aria-label', this.t('image.preview.zoomOut'))
     zoomIn?.setAttribute('aria-label', this.t('image.preview.zoomIn'))
+  }
+
+  // ---- 浮层 portal 与窄容器裁剪缩放 ----
+
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** 可 portal 化：已连接 + portal 开 + 位于 document（内嵌他组件 shadow 恒原位）+ 非 SSR */
+  private canPortal(): boolean {
+    return this.isConnected && this.portalOn() && this.getRootNode() === document && !isSsrRuntime()
+  }
+
+  private isPreviewOpen(): boolean {
+    return !!this.previewMask && !this.previewMask.hasAttribute('hidden')
+  }
+
+  private isCropOpen(): boolean {
+    return !!this.cropMask && !this.cropMask.hasAttribute('hidden')
+  }
+
+  /** 观察宿主宽度（与 @container 同 content-box 口径）；断连释放，重连 update 再挂 */
+  private syncCropScaleObserver(): void {
+    if (isSsrRuntime() || this.cropScaleDisposer) return
+    this.cropScaleDisposer = observeInlineSize(this, () => this.syncCropScale())
+    this.onCleanup(() => {
+      this.cropScaleDisposer?.()
+      this.cropScaleDisposer = null
+    })
+  }
+
+  /** 按宿主宽度写窄容器裁剪降档标记（≤340 → xs，≤400 → sm；0 = 未布局/隐藏时不覆写） */
+  private syncCropScale(): void {
+    if (isSsrRuntime()) return
+    const w = elementInlineSize(this) || this.clientWidth || this.getBoundingClientRect().width
+    if (!(w > 0)) return
+    const next = w <= 340 ? 'xs' : w <= 400 ? 'sm' : ''
+    if (next) {
+      if (this.getAttribute('data-crop-scale') !== next) this.setAttribute('data-crop-scale', next)
+    } else if (this.hasAttribute('data-crop-scale')) {
+      this.removeAttribute('data-crop-scale')
+    }
+    // 开态调宽：portal 形态下 @container 不随原容器命中，需同步刷新 portal 宿主镜像属性
+    this.cropPortal?.forwardVars()
+  }
+
+  /**
+   * 预览浮层 portal 会话同步：打开且可 portal 时先挂 body 级宿主（逃逸 transform / overflow
+   * 捕获），关闭或切 portal="off" 时拆会话还原组件 shadow 原位。open 参数供首开/关闭路径在
+   * 切换 hidden 前调用；update 路径缺省读当前显隐态。
+   */
+  private syncPreviewPortal(open = this.isPreviewOpen()): void {
+    if (!open || !this.canPortal()) {
+      if (!this.previewPortal) return
+      const host = this.previewPortal.host
+      const hadFocus = document.activeElement === host && host.shadowRoot?.activeElement != null
+      this.previewPortal.destroy()
+      this.previewPortal = null
+      // 开态跨 shadow 拆回会重置焦点到 body：焦点原在浮层内且仍打开时补回关闭钮
+      if (hadFocus && this.isPreviewOpen()) this.previewCloseBtn?.focus()
+      return
+    }
+    const mask = this.previewMask
+    if (!mask) return
+    if (this.previewPortal) {
+      if (this.previewPortal.host.shadowRoot?.contains(mask)) {
+        this.previewPortal.forwardVars()
+        return
+      }
+      this.previewPortal.destroy()
+      this.previewPortal = null
+    }
+    // 开态迁移（portal off → on）时焦点在宿主 shadow 内即浮层控件，搬移后补回关闭钮
+    const hadFocus = document.activeElement === this
+    this.previewPortal = mountOverlayPortal({
+      component: 'upload-preview',
+      style: STYLE,
+      panel: mask,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+      inheritContext: true,
+      mirrorHostAttrs: ['data-crop-scale'],
+    })
+    if (hadFocus && open && this.isPreviewOpen()) this.previewCloseBtn?.focus()
+  }
+
+  /** 裁剪浮层 portal 会话同步（同预览口径；镜像 data-crop-scale 保窄容器舞台缩放） */
+  private syncCropPortal(open = this.isCropOpen()): void {
+    if (!open || !this.canPortal()) {
+      if (!this.cropPortal) return
+      const host = this.cropPortal.host
+      const hadFocus = document.activeElement === host && host.shadowRoot?.activeElement != null
+      this.cropPortal.destroy()
+      this.cropPortal = null
+      if (hadFocus && this.isCropOpen()) this.cropOkBtn?.focus()
+      return
+    }
+    const mask = this.cropMask
+    if (!mask) return
+    if (this.cropPortal) {
+      if (this.cropPortal.host.shadowRoot?.contains(mask)) {
+        this.cropPortal.forwardVars()
+        return
+      }
+      this.cropPortal.destroy()
+      this.cropPortal = null
+    }
+    const hadFocus = document.activeElement === this
+    this.cropPortal = mountOverlayPortal({
+      component: 'upload-crop',
+      style: STYLE,
+      panel: mask,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
+      inheritContext: true,
+      mirrorHostAttrs: ['data-crop-scale'],
+    })
+    if (hadFocus && open && this.isCropOpen()) this.cropOkBtn?.focus()
   }
 
   private addFiles(added: File[]): void {
@@ -1518,12 +1669,16 @@ export class OASUpload extends OASFormElement {
       return
     }
     this.cropPrevFocus = document.activeElement as HTMLElement | null
+    // 打开前同步测一次宿主宽度：窄容器降档首帧即就位，不等 ResizeObserver 异步回调
+    this.syncCropScale()
     this.cropState = { zoom: 1, ix: 0, iy: 0, fx: 0, fy: 0, fw: 0, fh: 0, imgLoaded: false }
     this.cropFrame.removeAttribute('data-crop-aspect')
     this.initCropFrame(resolveCropAspect(this.getAttr('crop-aspect', '')))
     this.cropDialogEl.setAttribute('aria-label', nameOf(file))
     this.cropOkBtn.textContent = this.t('modal.ok')
     if (this.cropCancelBtn) this.cropCancelBtn.textContent = this.t('modal.cancel')
+    // 先落位 portal 宿主（携带 data-crop-scale 镜像），再解除 hidden 并聚焦
+    this.syncCropPortal(true)
     this.cropMask.removeAttribute('hidden')
     this.loadCropImage(file)
     this.renderCropStage()
@@ -1736,13 +1891,15 @@ export class OASUpload extends OASFormElement {
     this.dequeueCrop()
   }
 
-  /** 关闭对话框：隐藏 + 释放图像资源 + 摘全局 Esc 监听 + 还原焦点（不动队列） */
+  /** 关闭对话框：隐藏 + 拆 portal 还原原位 + 释放图像资源 + 摘全局 Esc 监听 + 还原焦点（不动队列） */
   private closeCropDialog(): void {
     this.cropMask?.setAttribute('hidden', '')
+    this.syncCropPortal(false)
     this.releaseCropImage()
     document.removeEventListener('keydown', this.handleCropEsc)
-    this.cropPrevFocus?.focus()
+    const target = this.cropPrevFocus
     this.cropPrevFocus = null
+    if (target?.isConnected) target.focus()
   }
 
   /**
@@ -2341,7 +2498,7 @@ export class OASUpload extends OASFormElement {
 
   private openPreview(entry: UploadEntry): void {
     if (this.injectDisabled()) return
-    this.previousFocus = document.activeElement as HTMLElement | null
+    if (!this.isPreviewOpen()) this.previousFocus = document.activeElement as HTMLElement | null
     if (!this.previewBody || !this.previewMask) return
     this.previewBody.innerHTML = ''
     const url = this.urlFor(entry)
@@ -2365,6 +2522,7 @@ export class OASUpload extends OASFormElement {
       this.previewBody.append(name, size)
     }
     // 预览浮层落位 portal 宿主后再显示/聚焦（跨 shadow 搬移会丢焦点）
+    this.syncPreviewPortal(true)
     this.previewMask.removeAttribute('hidden')
     this.previewCloseBtn?.focus()
     document.addEventListener('keydown', this.handleKeydown)
@@ -2372,10 +2530,12 @@ export class OASUpload extends OASFormElement {
   }
 
   private closePreview(): void {
-    if (!this.previewMask || this.previewMask.hasAttribute('hidden')) return
+    if (!this.previewMask || !this.isPreviewOpen()) return
     this.previewMask.setAttribute('hidden', '')
-    this.previousFocus?.focus()
+    this.syncPreviewPortal(false)
+    const target = this.previousFocus
     this.previousFocus = null
+    if (target?.isConnected) target.focus()
     document.removeEventListener('keydown', this.handleKeydown)
   }
 
