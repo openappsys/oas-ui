@@ -3,7 +3,7 @@ import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { cssVarPx } from '../../shared/css-var.js'
 import { closePath } from '@oas-ui/icons/icons/close'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement, type ViewportRect } from '../../overlay/floating/index.js'
 import { registeredPopoverCapabilities, onPopoverCapabilityRegistered } from './oas-popover-capability.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
@@ -854,6 +854,8 @@ export class OASPopover extends OASElement {
   /** 打开瞬间的页面 scrollY：滞留 scroll 事件（滚动发生在打开前、事件 task 异步派发晚于
    *  打开执行，scrollY 与打开时相同）不构成有效滚动，不重定位/不触发 close-on-scroll */
   private openScrollY = Number.NaN
+  /** 打开瞬间可视视口 offsetTop（滞留 vv scroll 事件防御：offsetTop 未变不重定位） */
+  private openVvTop = Number.NaN
   /** destroy-on-hide：内容已销毁（打开瞬间恢复挂载） */
   private destroyed = false
   /** P13 关闭后焦点归还目标（property 通道，优先于 final-focus 选择器属性） */
@@ -934,6 +936,8 @@ export class OASPopover extends OASElement {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('scroll', this.onScroll)
     }
     if (this.autoCloseTimer) {
       clearTimeout(this.autoCloseTimer)
@@ -1182,6 +1186,8 @@ export class OASPopover extends OASElement {
     this.onCleanup(() => {
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('scroll', this.onScroll)
     })
     // portal 拆除兜底（disconnectedCallback 已显式调用，cleanup 再兜一层，幂等无孤儿）
     this.onCleanup(() => this.destroyPortal())
@@ -1585,37 +1591,39 @@ export class OASPopover extends OASElement {
       .filter(Boolean)
   }
 
-  /** 某 placement 的主轴基向在视口内是否放得下（含间距，边距按 collision-padding） */
+  /** 某 placement 的主轴基向在可视视口内是否放得下（含间距，边距按 collision-padding；边界含可视带偏移） */
   private fitsMain(
     placement: string,
     anchorRect: DOMRect,
     panelRect: DOMRect,
     distance: number,
     padding: number,
-    viewport: { width: number; height: number },
+    viewport: ViewportRect,
   ): boolean {
     const main = /^(top|bottom|left|right)/.exec(placement.trim())?.[1] as PlacementBase | undefined
     switch (main) {
       case 'top':
-        return anchorRect.top - panelRect.height - distance >= padding
+        return anchorRect.top - panelRect.height - distance >= viewport.offsetTop + padding
       case 'bottom':
-        return anchorRect.bottom + panelRect.height + distance <= viewport.height - padding
+        return anchorRect.bottom + panelRect.height + distance <= viewport.offsetTop + viewport.height - padding
       case 'left':
-        return anchorRect.left - panelRect.width - distance >= padding
+        return anchorRect.left - panelRect.width - distance >= viewport.offsetLeft + padding
       case 'right':
-        return anchorRect.right + panelRect.width + distance <= viewport.width - padding
+        return anchorRect.right + panelRect.width + distance <= viewport.offsetLeft + viewport.width - padding
       default:
         return false
     }
   }
 
-  /** 锚点矩形与视口是否有交集（hide-when-detached 判定） */
-  private detached(anchorRect: DOMRect, viewport: { width: number; height: number }): boolean {
+  /** 锚点矩形与可视视口是否有交集（hide-when-detached 判定；边界含可视带偏移） */
+  private detached(anchorRect: DOMRect, viewport: ViewportRect): boolean {
+    const right = viewport.offsetLeft + viewport.width
+    const bottom = viewport.offsetTop + viewport.height
     return (
-      anchorRect.left > viewport.width ||
-      anchorRect.right < 0 ||
-      anchorRect.top > viewport.height ||
-      anchorRect.bottom < 0
+      anchorRect.left > right ||
+      anchorRect.right < viewport.offsetLeft ||
+      anchorRect.top > bottom ||
+      anchorRect.bottom < viewport.offsetTop
     )
   }
 
@@ -1631,7 +1639,7 @@ export class OASPopover extends OASElement {
     if (!this.panel) return
     let anchorRect = anchorOverride ?? this.anchorRect()
     if (!anchorRect) return
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const sticky = this.getAttr('sticky', 'partial')
     const detachedNow = this.detached(anchorRect, viewport)
     // hide-when-detached：锚点完全脱离视口 → 面板隐藏（打开语义保留，避免孤悬屏外）；
@@ -1677,13 +1685,15 @@ export class OASPopover extends OASElement {
     this.syncMaxHeight(r.placement, anchorRect)
   }
 
-  /** 锚点矩形夹取到视口内（sticky=always 贴边保位的锚点侧等价矩形） */
-  private clampRectToViewport(r: DOMRect, viewport: { width: number; height: number }): DOMRect {
+  /** 锚点矩形夹取到可视视口内（sticky=always 贴边保位的锚点侧等价矩形；边界含可视带偏移） */
+  private clampRectToViewport(r: DOMRect, viewport: ViewportRect): DOMRect {
     const pad = this.collisionPaddingPx()
+    const offLeft = viewport.offsetLeft
+    const offTop = viewport.offsetTop
     const w = Math.min(r.width, viewport.width - pad * 2)
     const h = Math.min(r.height, viewport.height - pad * 2)
-    const left = Math.max(pad, Math.min(r.left, viewport.width - pad - w))
-    const top = Math.max(pad, Math.min(r.top, viewport.height - pad - h))
+    const left = Math.max(offLeft + pad, Math.min(r.left, offLeft + viewport.width - pad - w))
+    const top = Math.max(offTop + pad, Math.min(r.top, offTop + viewport.height - pad - h))
     return {
       left,
       top,
@@ -1696,8 +1706,9 @@ export class OASPopover extends OASElement {
 
   /**
    * P9 available-height / P10 scrollable：面板最大高度约束。
-   * available-height → 主轴方向视口剩余空间；scrollable 单独开启时兜底同值（滚动有界）；
-   * 两者都未开启不约束（现行为）。水平放置（left/right）按视口高约束。
+   * available-height → 主轴方向可视视口剩余空间；scrollable 单独开启时兜底同值（滚动有界）；
+   * 两者都未开启不约束（现行为）。水平放置（left/right）按可视视口高约束。
+   * 可视带被软键盘/捏合缩放推移时按 [offsetTop, offsetTop+height] 扣减，不按布局视口。
    */
   private syncMaxHeight(placement: string, anchorRect: DOMRect): void {
     if (!this.panel) return
@@ -1708,11 +1719,11 @@ export class OASPopover extends OASElement {
     }
     const pad = this.collisionPaddingPx()
     const { distance } = this.parseOffset()
-    const vh = getViewport().height
+    const vp = getViewportRect()
     let avail: number
-    if (placement.startsWith('top')) avail = anchorRect.top - distance - pad
-    else if (placement.startsWith('bottom')) avail = vh - anchorRect.bottom - distance - pad
-    else avail = vh - pad * 2
+    if (placement.startsWith('top')) avail = anchorRect.top - vp.offsetTop - distance - pad
+    else if (placement.startsWith('bottom')) avail = vp.offsetTop + vp.height - anchorRect.bottom - distance - pad
+    else avail = vp.height - pad * 2
     this.panel.style.maxHeight = `${Math.max(avail, 0)}px`
   }
 
@@ -2252,10 +2263,16 @@ export class OASPopover extends OASElement {
         passive: true,
       })
       window.addEventListener('resize', this.onScroll)
+      // visualViewport 双事件：软键盘弹出/捏合缩放把可视带在布局视口内推移时（offsetTop/height 变），
+      // 窗口 scroll/resize 常常不触发（iOS offset 型键盘），面板必须据此重定位贴合可视带
+      window.visualViewport?.addEventListener('resize', this.onScroll)
+      window.visualViewport?.addEventListener('scroll', this.onScroll)
     } else if (!track && this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener('scroll', this.onScroll)
     }
   }
 
@@ -2270,11 +2287,15 @@ export class OASPopover extends OASElement {
     this.scrollRaf = requestAnimationFrame(() => {
       if (this.isPanelClosed()) return
       // 滞留 scroll 事件防御：滚动发生在打开之前（scroll 事件 task 异步派发、晚于打开执行，
-      // 如 scrollIntoViewIfNeeded 后立即触发打开），scrollY 与打开瞬间相同 → 无有效滚动，
-      // 不重定位（会把右键光标/长按触点的指针定位覆盖回锚点）也不触发 close-on-scroll
-      if (Number.isFinite(this.openScrollY) && window.scrollY === this.openScrollY) return
+      // 如 scrollIntoViewIfNeeded 后立即触发打开），scrollY 与打开瞬间相同且可视带未推移 →
+      // 无有效变化，不重定位（会把右键光标/长按触点的指针定位覆盖回锚点）也不触发 close-on-scroll。
+      // visualViewport 推移（offsetTop 变，如软键盘顶起）属有效变化：走重定位，
+      // 但不视作用户滚动（不触发 close-on-scroll——键盘顶起不该关面板）
+      const vvTop = window.visualViewport?.offsetTop
+      const vvMoved = typeof vvTop === 'number' && Number.isFinite(this.openVvTop) && vvTop !== this.openVvTop
+      if (Number.isFinite(this.openScrollY) && window.scrollY === this.openScrollY && !vvMoved) return
       // P14 close-on-scroll：滚动即关闭（可取消），优先于跟随重定位
-      if (this.hasAttr('close-on-scroll')) {
+      if (!vvMoved && this.hasAttr('close-on-scroll')) {
         this.closeWith('scroll')
         return
       }
@@ -2358,8 +2379,10 @@ export class OASPopover extends OASElement {
         // 先压共享层再登记模块栈：层栈监听先于模块兜底监听绑定（注册顺序即触发顺序）
         this.armEscapeLayer()
         registerLayer(this)
-        // 打开瞬间记录页面 scrollY（滞留 scroll 事件防御，见 onScroll）
+        // 打开瞬间记录页面 scrollY（滞留 scroll 事件防御，见 onScroll）与可视带推起量
         this.openScrollY = typeof window !== 'undefined' ? window.scrollY : Number.NaN
+        const vvTop = typeof window !== 'undefined' ? window.visualViewport?.offsetTop : undefined
+        this.openVvTop = typeof vvTop === 'number' ? vvTop : Number.NaN
       }
       // virtual 模式下生命周期由宿主控制，不注册外部点击关闭
       if (!this.hasAttr('virtual')) this.bindOutside()

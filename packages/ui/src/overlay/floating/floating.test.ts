@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { computePosition, getViewport } from './index.js'
+import { getViewportRect } from './floating.js'
 
 const viewport = { width: 800, height: 600 }
 
@@ -251,22 +252,23 @@ describe('computePosition 浮层定位', () => {
   })
 })
 
+/** visualViewport 桩：getViewport/getViewportRect 两组测试共用（窗口自有属性遮蔽原型 getter） */
+const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+const savedW = window.innerWidth
+const savedH = window.innerHeight
+
+function stubVisualViewport(vv: VisualViewport | undefined): void {
+  Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true, writable: true })
+}
+
+function restoreVisualViewport(): void {
+  if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+  else delete (window as { visualViewport?: VisualViewport }).visualViewport
+  window.innerWidth = savedW
+  window.innerHeight = savedH
+}
+
 describe('getViewport 碰撞边界视口', () => {
-  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
-  const savedW = window.innerWidth
-  const savedH = window.innerHeight
-
-  function stubVisualViewport(vv: VisualViewport | undefined): void {
-    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true, writable: true })
-  }
-
-  function restoreVisualViewport(): void {
-    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
-    else delete (window as { visualViewport?: VisualViewport }).visualViewport
-    window.innerWidth = savedW
-    window.innerHeight = savedH
-  }
-
   it('visualViewport 存在且 width/height > 0：返回其值（含浮点原值，不取整）', () => {
     stubVisualViewport({ width: 375.5, height: 553.25 } as VisualViewport)
     const vp = getViewport()
@@ -296,6 +298,96 @@ describe('getViewport 碰撞边界视口', () => {
     window.innerHeight = 720
     expect(getViewport()).toEqual({ width: 1280, height: 720 })
     restoreVisualViewport()
+  })
+})
+
+describe('getViewportRect 可视视口矩形（携带 offsetLeft/offsetTop）', () => {
+  it('visualViewport 有效：返回尺寸 + 偏移原值', () => {
+    stubVisualViewport({ width: 390, height: 380, offsetLeft: 0, offsetTop: 120 } as VisualViewport)
+    expect(getViewportRect()).toEqual({ width: 390, height: 380, offsetLeft: 0, offsetTop: 120 })
+    restoreVisualViewport()
+  })
+
+  it('offsetLeft/offsetTop 读数缺失（undefined）按 0 兜底', () => {
+    // 老引擎的 vv 可能不带 offset 字段：不兜底会把 NaN 传进定位边界
+    stubVisualViewport({ width: 390, height: 380 } as unknown as VisualViewport)
+    expect(getViewportRect()).toEqual({ width: 390, height: 380, offsetLeft: 0, offsetTop: 0 })
+    restoreVisualViewport()
+  })
+
+  it('visualViewport 无效：回退 innerWidth/innerHeight，偏移归 0（布局视口无偏移语义）', () => {
+    stubVisualViewport(undefined)
+    window.innerWidth = 800
+    window.innerHeight = 600
+    expect(getViewportRect()).toEqual({ width: 800, height: 600, offsetLeft: 0, offsetTop: 0 })
+    restoreVisualViewport()
+  })
+
+  it('getViewport 既有契约保留：只含 width/height，不携带 offset', () => {
+    stubVisualViewport({ width: 390, height: 380, offsetLeft: 40, offsetTop: 120 } as VisualViewport)
+    expect(getViewport()).toEqual({ width: 390, height: 380 })
+    restoreVisualViewport()
+  })
+})
+
+describe('computePosition 可视视口偏移（捏合缩放/软键盘推移可视区）', () => {
+  // 布局视口 800×700；可视带被推移到 [120, 520] × [40, 350]（如 iOS 键盘顶起 + 捏合缩放）
+  const bandVp = { width: 310, height: 400, offsetLeft: 40, offsetTop: 120 }
+
+  it('offset = 0 与无 offset 字段的视口结果逐像素一致（常规桌面零变化）', () => {
+    const plain = { width: 800, height: 600 }
+    const zero = { width: 800, height: 600, offsetLeft: 0, offsetTop: 0 }
+    const anchor = rect(100, 550, 200, 40)
+    const popup = rect(0, 0, 100, 50)
+    for (const placement of ['bottom', 'top', 'left-start', 'right-end'] as const) {
+      expect(computePosition(anchor, popup, placement, zero)).toEqual(computePosition(anchor, popup, placement, plain))
+    }
+  })
+
+  it('offsetTop=120、可视高 400（布局高 700）：底部空间不足上翻，夹取不越出 [120, 520]', () => {
+    // 锚点贴布局视口底（bottom=690）：声明 bottom 放不下 → 翻转 top；
+    // top 初值 542 越出可视带顶，夹取到带内（offsetTop+height-padding = 516-100 = 416）
+    const pos = computePosition(rect(300, 650, 200, 40), rect(0, 0, 100, 100), 'bottom', {
+      width: 800,
+      height: 400,
+      offsetTop: 120,
+    })
+    expect(pos.placement).toBe('top')
+    expect(pos.top).toBe(416)
+    expect(pos.top, '不越出可视带顶').toBeGreaterThanOrEqual(120)
+    expect(pos.top + 100, '不越出可视带底').toBeLessThanOrEqual(520)
+  })
+
+  it('锚点贴布局顶 + bottom 放置：面板夹进可视带（旧实现按 [0, height] 夹会停在带外）', () => {
+    const pos = computePosition(rect(300, 0, 200, 40), rect(0, 0, 100, 100), 'bottom', {
+      width: 800,
+      height: 400,
+      offsetTop: 120,
+    })
+    expect(pos.placement).toBe('bottom')
+    expect(pos.top).toBe(124) // 可视带顶 120 + collisionPadding 4
+    expect(pos.top + 100).toBeLessThanOrEqual(520)
+  })
+
+  it('offsetLeft=40：水平夹取下界从可视带左缘起算', () => {
+    // 宽面板贴带左缘：初值 left=28 < 带左缘 40 → 夹到 44（带左缘 + padding）
+    const pos = computePosition(rect(0, 100, 20, 40), rect(0, 0, 300, 50), 'right', bandVp)
+    expect(pos.placement).toBe('right')
+    expect(pos.left).toBe(44)
+    expect(pos.left + 300, '不越出可视带右缘 350').toBeLessThanOrEqual(350)
+  })
+
+  it('fits 判定按可视带：带底外无空间时 bottom 判放不下触发翻转', () => {
+    // 锚点 bottom=690 越出可视带底 520：fits('bottom') 应判 false → 翻转 top（旧实现按 height=400 判同样翻，
+    // 但锚点在带内时旧口径会误判——以带顶锚点 top 放置反向验证 fits('top') 的下界语义）
+    const pos = computePosition(rect(300, 10, 100, 40), rect(0, 0, 200, 60), 'top', {
+      width: 800,
+      height: 400,
+      offsetTop: 120,
+    })
+    // 带顶上方无可视空间（10-60-8 < 120）→ 翻转 bottom，夹到带顶 + padding
+    expect(pos.placement).toBe('bottom')
+    expect(pos.top).toBe(124)
   })
 })
 

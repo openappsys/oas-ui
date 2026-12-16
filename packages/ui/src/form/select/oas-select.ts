@@ -7,7 +7,7 @@ import type { OASBottomSheet } from '../../feedback/bottom-sheet/index.js'
 import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
 import { resolveRovingMove } from '../../shared/listbox.js'
 import { isVirtualListCarrying } from '../../shared/virtual-list.js'
@@ -1105,6 +1105,8 @@ export class OASSelect extends OASFormElement {
     // document 监听残留，detached 组件仍响应 Tab/点击）——幂等摘除（对齐 date-picker 同款）
     removeOutsideDismiss(this.handleOutsideClick)
     document.removeEventListener('keydown', this.handleDocTabKey, true)
+    // vv 跟随摘除：断连期间可视带变化不再驱动断连面板重定位（幽灵全局监听族防线）
+    this.releaseVvFollow()
     this.portalSession?.destroy()
     this.portalSession = null
     super.disconnectedCallback()
@@ -1510,6 +1512,8 @@ export class OASSelect extends OASFormElement {
       // 都是幽灵播报（对齐 tree-select 同名收尾）
       this.clearAnnouncement()
     }
+    // 可视视口跟随定态收尾（幂等）：PC 展开态订阅，其余形态摘除
+    this.syncVvFollow()
   }
 
   private handleOutsideClick = (e: MouseEvent): void => {
@@ -1564,13 +1568,55 @@ export class OASSelect extends OASFormElement {
       anchorRect,
       panelRect,
       (forced ? `${raw}-start` : 'bottom-start') as Placement,
-      getViewport(),
+      getViewportRect(),
       8,
       !forced,
       { direction: resolveDirection(this) },
     )
     this.dropdown.style.top = `${top}px`
     this.dropdown.style.left = `${left}px`
+  }
+
+  /** vv 跟随的 rAF 句柄（null = 无挂起重定位） */
+  private vvRaf: number | null = null
+
+  /** 可视视口变化（软键盘/捏合缩放推移可视带）→ rAF 节流重定位 */
+  private onVvChange = (): void => {
+    if (typeof window === 'undefined' || !window.visualViewport) return
+    if (this.vvRaf != null) cancelAnimationFrame(this.vvRaf)
+    this.vvRaf = requestAnimationFrame(() => {
+      this.vvRaf = null
+      // 关闭 / 移动形态（bottom-sheet 承载，面板静态内嵌无 fixed 定位）不重定位
+      if (!this.openState || this.isMobileSheet()) return
+      this.positionDropdown()
+    })
+  }
+
+  /**
+   * 可视视口跟随定态（幂等）：PC 展开态订阅 vv resize + scroll（软键盘弹出/收起把可视带在
+   * 布局视口内推移时不触发窗口 scroll/resize——iOS offset 型键盘，fixed 面板必须据此重定位
+   * 贴合可视带）；关闭或移动形态摘除。syncDropdown 两个分支收尾统一调用。
+   */
+  private syncVvFollow(): void {
+    if (!this.openState || this.isMobileSheet()) {
+      this.releaseVvFollow()
+      return
+    }
+    const vv = typeof window === 'undefined' ? null : window.visualViewport
+    if (!vv) return
+    vv.addEventListener('resize', this.onVvChange)
+    vv.addEventListener('scroll', this.onVvChange)
+  }
+
+  /** 摘除 vv 跟随并清挂起重定位（关闭 / 移动形态 / 断连统一走这里，幂等） */
+  private releaseVvFollow(): void {
+    const vv = typeof window === 'undefined' ? null : window.visualViewport
+    vv?.removeEventListener('resize', this.onVvChange)
+    vv?.removeEventListener('scroll', this.onVvChange)
+    if (this.vvRaf != null) {
+      cancelAnimationFrame(this.vvRaf)
+      this.vvRaf = null
+    }
   }
 
   /** trigger 键盘：Esc 关闭；关闭态 Enter/Space/↑/↓ 展开（readonly 拦截）；展开态 ↑/↓ 移动、Enter 选中 */

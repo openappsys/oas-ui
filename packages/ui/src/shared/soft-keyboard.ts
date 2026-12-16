@@ -5,10 +5,12 @@
  * 这类问题只能从 `visualViewport` 拿可见高度。本模块把「键盘是否可见 / 推起了多少」收敛成
  * 一份实现：组件与宿主配方都读这里，不自写 `visualViewport` 监听。
  *
- * ## 双平台口径（内插估计为什么是 `innerHeight - vv.height`）
+ * ## 双平台口径（内插估计为什么是 `innerHeight - offsetTop - vv.height`）
  *
  * - **iOS（offset 型）**：键盘弹出不改变布局视口（`innerHeight` 不动），只有可视视口
- *   （`visualViewport.height`）缩小 → 差值 = 键盘高度，是需要主动让位的「内插」。
+ *   （`visualViewport.height`）缩小，还常把可视带在布局视口内推上去（`offsetTop` > 0）→
+ *   真实被键盘遮住的是布局视口底部 `innerHeight - (offsetTop + height)` 段，是需要主动让位的
+ *   「内插」。不扣 `offsetTop` 会把已被推出布局顶的部分也错算成遮挡（内插高估）。
  * - **Android（resize 型）**：键盘弹出时布局视口被系统同步压缩（`innerHeight` 与
  *   `vv.height` 一起变小）→ 差值为 0，浏览器布局本身已经让位，此时「无额外内插」是
  *   正确语义（再把 0 当键盘高度去顶内容反而会二次偏移）。
@@ -44,14 +46,15 @@ function resolveWindow(win?: Window): Window | null {
 /**
  * 键盘内插（px，0 = 无额外让位需求）。
  *
- * 语义见文件头：iOS offset 型 = 键盘高度；Android resize 型 = 0（布局已避让）。
- * 无 `visualViewport`（SSR / 桌面 / 老引擎）或可视高度异常（≤0、大于布局视口）一律返回 0。
+ * 语义见文件头：iOS offset 型 = 键盘高度（按可视带底部被遮挡段计，扣除 `offsetTop` 推移量）；
+ * Android resize 型 = 0（布局已避让）。
+ * 无 `visualViewport`（SSR / 桌面 / 老引擎）或可视高度异常（≤0）一律返回 0。
  */
 export function getKeyboardInset(win?: Window): number {
   const target = resolveWindow(win)
   const viewport = target?.visualViewport
   if (!target || !viewport || !(viewport.height > 0)) return 0
-  return Math.max(0, target.innerHeight - viewport.height)
+  return Math.max(0, target.innerHeight - (viewport.offsetTop || 0) - viewport.height)
 }
 
 /**
@@ -72,7 +75,8 @@ export function isSoftKeyboardVisible(win?: Window, options: SoftKeyboardOptions
  * 订阅键盘内插变化：`visualViewport` 的 `resize` + `scroll` 双监听。
  *
  * 为什么两个都要：键盘弹出除了改高度（`resize`），还会把可视视口在布局视口内推上去
- * （iOS 的 `scroll`），只监听 `resize` 会漏掉一部分键盘出现路径。
+ * （iOS 的 `scroll`），只监听 `resize` 会漏掉一部分键盘出现路径。内插口径含 `offsetTop`
+ * （见 `getKeyboardInset`），推起量的变化会体现为内插变化，经下方去重后照常回调。
  *
  * 行为约定：
  * - **订阅即回调一次**当前内插（打开弹层时键盘已在的场景也能立刻同步）；

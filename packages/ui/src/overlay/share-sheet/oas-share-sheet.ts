@@ -1,6 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { devWarn } from '../../shared/dev-warn.js'
+import { subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
@@ -31,6 +32,12 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
  *
  * 无障碍：`role="dialog"` + `aria-modal="true"` + 标题作为可读名称；打开时焦点进入
  * 首个渠道、Tab 在面板内循环、Esc 关闭、关闭后焦点回到打开前的元素。
+ *
+ * 软键盘感知（对齐 bottom-sheet 口径，无开关属性）：open 期间订阅软键盘内插
+ * （`shared/soft-keyboard`，内插含 `offsetTop` 推起量），键盘可见时面板 `max-height`
+ * 收紧到 `min(CSS 上限, 可见视口高 - 上下各 8px 安全余量)`，键盘收起/遮挡低于阈值即恢复；
+ * CSS 的 80vh/80dvh 跟浏览器工具栏不跟键盘，推挤可视区时不收紧会让头部（标题/关闭钮）
+ * 被推出可视带顶。关闭 = 完全不订阅、零行为。
  */
 
 const STYLE = `
@@ -244,6 +251,13 @@ type CloseReason = 'cancel' | 'close' | 'backdrop' | 'esc' | 'select' | 'api'
 const FOCUSABLE_RE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
+/**
+ * 键盘/捏合缩放推挤可视区时面板上限在可见视口上下各留的安全余量（px）。
+ * 口径与 bottom-sheet 的 `KEYBOARD_SAFE_MARGIN` 一致：面板带圆角与上投影，贴边会吃掉视觉留白；
+ * 上下各留一份，故有效上限 = 可见视口高 - 2 × 余量。
+ */
+const SHARE_KEYBOARD_SAFE_MARGIN = 8
+
 const warnedChannels = new Set<string>()
 
 export class OASShareSheet extends OASElement {
@@ -270,6 +284,58 @@ export class OASShareSheet extends OASElement {
   private lastChannelsRaw: string | null = null
   private wasOpen = false
   private returnFocus: HTMLElement | null = null
+  /** 软键盘内插（px，0 = 键盘未生效）：>0 表示面板上限已被可见视口收紧（对齐 bottom-sheet 口径） */
+  private keyboardInset = 0
+  /** 软键盘订阅清理句柄（open 态持有，关闭/断连退订） */
+  private releaseKeyboard: (() => void) | null = null
+
+  private onKeyboardChange = (inset: number, visible: boolean): void => {
+    const next = visible ? inset : 0
+    if (next === this.keyboardInset) return
+    this.keyboardInset = next
+    this.syncMaxHeight()
+  }
+
+  /** 键盘感知订阅定态（幂等）：open 才持有订阅——订阅即回调一次当前内插（打开时键盘已在也能立刻收紧） */
+  private syncKeyboardAware(): void {
+    if (!this.hasAttribute('open')) {
+      this.releaseKeyboardAware()
+      return
+    }
+    if (this.releaseKeyboard) return
+    this.releaseKeyboard = subscribeSoftKeyboard(this.onKeyboardChange)
+  }
+
+  /** 退订并清内插（关闭 / 断连都走这里，幂等） */
+  private releaseKeyboardAware(): void {
+    this.releaseKeyboard?.()
+    this.releaseKeyboard = null
+    this.keyboardInset = 0
+  }
+
+  /** 可见视口高度（px）：优先 visualViewport（键盘/工具栏后的真实可见区），回退布局视口 */
+  private visibleHeight(): number {
+    const viewport = window.visualViewport
+    if (viewport && viewport.height > 0) return viewport.height
+    return window.innerHeight
+  }
+
+  /**
+   * 同步面板 max-height 有效值：键盘/推挤可视区可见（内插 > 0）时收紧到
+   * `可见视口高 - 上下各 8px 安全余量`，恢复时清内联回到 CSS 缺省（80vh/80dvh 规则）。
+   * CSS 的 vh/dvh 跟的是浏览器工具栏，软键盘弹出与捏合缩放把可视带推移时不感知——
+   * 底部弹出面板的头部（标题/关闭钮）会被推出可视带顶，只能从 JS 侧按内插收紧。
+   */
+  private syncMaxHeight(): void {
+    const sheet = this.sheetEl
+    if (!sheet) return
+    if (this.keyboardInset <= 0) {
+      sheet.style.maxHeight = ''
+      return
+    }
+    const limit = Math.max(0, this.visibleHeight() - SHARE_KEYBOARD_SAFE_MARGIN * 2)
+    sheet.style.maxHeight = `${Math.round(limit)}px`
+  }
 
   private template(): string {
     return `
@@ -521,9 +587,10 @@ export class OASShareSheet extends OASElement {
     session.host.addEventListener('keydown', (e) => this.onKey(e as KeyboardEvent))
   }
   override disconnectedCallback(): void {
-    // open 态断连回收 portal 会话（不留孤儿宿主）
+    // open 态断连回收 portal 会话（不留孤儿宿主）+ 退软键盘订阅（不留全局 vv 监听）
     this.portalSession?.destroy()
     this.portalSession = null
+    this.releaseKeyboardAware()
     super.disconnectedCallback()
   }
 
@@ -546,6 +613,9 @@ export class OASShareSheet extends OASElement {
     this.renderChannels()
 
     const open = this.hasAttribute('open')
+    // 键盘感知先于显隐/portal 同步：订阅即回调一次当前内插，键盘已在时上限先收紧再落位
+    this.syncKeyboardAware()
+    this.syncMaxHeight()
     // 会话同步先行：面板落位 portal 宿主后再移焦（跨 shadow 搬移会丢焦点——
     // 先聚焦后搬移的顺序会把焦点丢到 body，键盘/读屏用户打开即失焦）
     this.syncPortalSession()

@@ -570,9 +570,13 @@ function stubVisualViewport() {
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight })
   return {
-    /** 模拟键盘弹出（inset>0）/ 收起（inset=0）；type 切换 resize / scroll 两条触发路径 */
-    setInset(inset: number, type: 'resize' | 'scroll' = 'resize') {
-      viewport.height = innerHeight - inset
+    /**
+     * 模拟键盘弹出（inset>0）/ 收起（inset=0）；type 切换 resize / scroll 两条触发路径。
+     * offsetTop 模拟键盘把可视带在布局视口内推起：可视带高 = innerHeight - offsetTop - inset。
+     */
+    setInset(inset: number, type: 'resize' | 'scroll' = 'resize', offsetTop = 0) {
+      viewport.height = innerHeight - offsetTop - inset
+      viewport.offsetTop = offsetTop
       for (const fn of listeners.get(type) ?? []) fn()
     },
     listenerCount() {
@@ -621,6 +625,29 @@ describe('软键盘感知（keyboard-aware）', () => {
     const el = mount({ open: '' })
     vp.setInset(300, 'scroll')
     expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('键盘伴随 offsetTop 推起：内插按「布局高 - offsetTop - 可视高」计，上限按可见带宽收紧', () => {
+    // innerHeight 800、可视带高 500 被推到 offsetTop=120：真实底部遮挡 = 180（≥120 键盘可见）
+    const el = mount({ open: '' })
+    vp.setInset(180, 'resize', 120)
+    expect(sheet(el).style.maxHeight, '可见带 500 扣两侧余量 = 484').toBe(KEYBOARD_LIMIT_PX)
+  })
+
+  it('offsetTop 推起但真实遮挡低于阈值：不把「innerHeight - 可视高」高估成键盘（不收紧）', () => {
+    // innerHeight 800、可视带高 380 被推到 offsetTop=320：真实遮挡 = 100 < 120 → 不判键盘
+    // （旧实现按 800-380=420 高估，错把上限收到 380-16=364）
+    const el = mount({ open: '' })
+    vp.setInset(100, 'resize', 320)
+    expect(sheet(el).style.maxHeight, '真实遮挡 100 低于键盘阈值，不收紧').toBe('')
+  })
+
+  it('键盘推挤动画中 offsetTop 持续变化：内插跌破阈值即恢复原上限（scroll 通道重同步）', () => {
+    const el = mount({ open: '' })
+    vp.setInset(180, 'resize', 120) // 内插 180 → 收紧 484
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+    vp.setInset(100, 'scroll', 200) // offsetTop 120→200：内插 180→100，不再判键盘
+    expect(sheet(el).style.maxHeight, '阈值以下恢复 CSS 缺省').toBe('')
   })
 
   it('既有 max-height 更小时保持原上限（只收紧不放大）', () => {

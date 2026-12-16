@@ -21,17 +21,47 @@ export interface PositionResult {
 export interface Viewport {
   width: number
   height: number
+  /**
+   * 可视视口在布局视口内的水平偏移（px，可选，缺失按 0）：捏合缩放把可视区横向推移时 > 0。
+   * 布局视口坐标系下可视区为 [offsetLeft, offsetLeft + width]，翻转与夹取据此界定。
+   */
+  offsetLeft?: number
+  /** 可视视口在布局视口内的垂直偏移（px，可选，缺失按 0）：软键盘 / 捏合缩放把可视区上推时 > 0 */
+  offsetTop?: number
+}
+
+/** 可视视口矩形：尺寸 + 偏移齐备的完整读数（offset 恒有值，读数缺失兜底 0） */
+export interface ViewportRect {
+  width: number
+  height: number
+  offsetLeft: number
+  offsetTop: number
 }
 
 /**
- * 浮层碰撞边界视口尺寸：优先 visualViewport（软键盘/浏览器工具栏/捏合缩放时用户
- * 真正能看到的区域，会小于布局视口），回退 innerWidth/innerHeight（SSR/老浏览器/测试）。
- * 定位引擎的翻转与避让均基于此边界，避免浮层被软键盘或浏览器 UI 遮挡。
+ * 浮层碰撞边界视口矩形：优先 visualViewport（软键盘/浏览器工具栏/捏合缩放时用户
+ * 真正能看到的区域，会小于布局视口且可能被推移），回退 innerWidth/innerHeight（SSR/老浏览器/测试，
+ * 布局视口无偏移语义，offset 恒 0）。
+ *
+ * 为什么需要 offset：`getBoundingClientRect` 与 `computePosition` 的坐标都以**布局视口**左上角
+ * 为原点，而捏合缩放 / iOS 软键盘会把可视视口在布局视口内推移（`offsetTop` / `offsetLeft` > 0）——
+ * 只按 `[0, width] × [0, height]` 翻转与夹取会把浮层定位进可视区外的遮挡区。
+ */
+export function getViewportRect(win: Window = window): ViewportRect {
+  const vv = win.visualViewport
+  if (vv && vv.width > 0 && vv.height > 0) {
+    return { width: vv.width, height: vv.height, offsetLeft: vv.offsetLeft || 0, offsetTop: vv.offsetTop || 0 }
+  }
+  return { width: win.innerWidth, height: win.innerHeight, offsetLeft: 0, offsetTop: 0 }
+}
+
+/**
+ * 浮层碰撞边界视口尺寸（既有契约，保留 `{ width, height }` 形态）：内部委托 `getViewportRect`。
+ * 需要 offset 参与定位边界的消费方直接用 `getViewportRect`。
  */
 export function getViewport(win: Window = window): Viewport {
-  const vv = win.visualViewport
-  if (vv && vv.width > 0 && vv.height > 0) return { width: vv.width, height: vv.height }
-  return { width: win.innerWidth, height: win.innerHeight }
+  const rect = getViewportRect(win)
+  return { width: rect.width, height: rect.height }
 }
 
 /** 浮层定位选项：skidding 交叉轴偏移（px，正方向：top/bottom 向右、left/right 向下）；collisionPadding 视口避让边距；direction 书写方向（rtl 时镜像 start/end 与 left/right） */
@@ -70,7 +100,9 @@ function joinPlacement(main: 'top' | 'bottom' | 'left' | 'right', align: 'start'
  *
  * @param adjustOverflow 视口自动调整（默认 true）：true 时空间不足沿主轴翻转、
  *   并夹取到视口边缘 collisionPadding（默认 4px）内；false 时保持声明 placement 不做翻转、不避让
- *   （浮层可能溢出视口）。
+ *   （浮层可能溢出视口）。翻转/夹取边界按可视视口矩形 [offsetLeft, offsetLeft+width] ×
+ *   [offsetTop, offsetTop+height] 界定（offset 缺省 0，即布局视口）——捏合缩放 / iOS 软键盘
+ *   把可视区在布局视口内推移时，浮层仍贴合用户真正可见的区域。
  * @param options.skidding 交叉轴偏移（px）：top/bottom 系列沿水平轴（正右负左），
  *   left/right 系列沿垂直轴（正下负上）。不随翻转反向（对齐语义固定）。
  * @param options.collisionPadding 视口避让边距（px），默认 4
@@ -102,6 +134,11 @@ export function computePosition(
   const anchorCenterX = anchor.left + anchor.width / 2
   const anchorCenterY = anchor.top + anchor.height / 2
 
+  // 可视视口在布局视口内的偏移（可选字段缺失按 0）：可视区为
+  // [offLeft, offLeft + width] × [offTop, offTop + height]，翻转与夹取均以此为界
+  const offLeft = viewport.offsetLeft ?? 0
+  const offTop = viewport.offsetTop ?? 0
+
   if (adjustOverflow) {
     // 零尺寸浮层（display:none/尚未布局时 getBoundingClientRect 返回 0）不做翻转：
     // 零尺寸无溢出可判，fits('left'/'right') 因 gap 恒 false，翻转会把 RTL 镜像抵消
@@ -110,13 +147,13 @@ export function computePosition(
     const fits = (m: 'top' | 'bottom' | 'left' | 'right'): boolean => {
       switch (m) {
         case 'top':
-          return anchor.top - popup.height - gap >= 0
+          return anchor.top - popup.height - gap >= offTop
         case 'bottom':
-          return anchor.bottom + popup.height + gap <= viewport.height
+          return anchor.bottom + popup.height + gap <= offTop + viewport.height
         case 'left':
-          return anchor.left - popup.width - gap >= 0
+          return anchor.left - popup.width - gap >= offLeft
         case 'right':
-          return anchor.right + popup.width + gap <= viewport.width
+          return anchor.right + popup.width + gap <= offLeft + viewport.width
       }
     }
 
@@ -171,8 +208,8 @@ export function computePosition(
   }
 
   if (adjustOverflow) {
-    left = Math.max(padding, Math.min(left, viewport.width - popup.width - padding))
-    top = Math.max(padding, Math.min(top, viewport.height - popup.height - padding))
+    left = Math.max(offLeft + padding, Math.min(left, offLeft + viewport.width - popup.width - padding))
+    top = Math.max(offTop + padding, Math.min(top, offTop + viewport.height - popup.height - padding))
   }
   return { top, left, placement: joinPlacement(actualMain, actualAlign) }
 }

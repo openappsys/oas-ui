@@ -3717,3 +3717,124 @@ describe('portal 态 activedescendant 通道（防跨树悬空回归）', () => 
     off.remove()
   })
 })
+
+// ---------------------------------------------------------------------------
+// visualViewport offset（捏合缩放 / 软键盘把可视带在布局视口内推移）：
+// PC 下拉定位夹取按可视带 [offsetTop, offsetTop+height] 界定 + vv 变化驱动重定位
+// ---------------------------------------------------------------------------
+
+/** 可视视口桩：布局视口 1024×700，可视带默认 offsetTop=120、height=380（纵向 [120, 500]） */
+function stubSelectVv() {
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    width: 1024,
+    height: 380,
+    offsetLeft: 0,
+    offsetTop: 120,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    mutate(
+      patch: { width?: number; height?: number; offsetLeft?: number; offsetTop?: number },
+      type: 'resize' | 'scroll' = 'scroll',
+    ) {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+/** 固定矩形桩（happy-dom 无布局引擎：定位断言依赖确定性的 trigger 矩形） */
+function stubTriggerRect(el: OASSelect, left: number, top: number, width: number, height: number): void {
+  trigger(el).getBoundingClientRect = () =>
+    ({
+      x: left,
+      y: top,
+      width,
+      height,
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      toJSON: () => ({}),
+    }) as DOMRect
+}
+
+describe('OASSelect visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubSelectVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubSelectVv()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [120, 500]：下拉夹进带内（贴带顶 + gap），不落回旧 [0, height] 边界', () => {
+    const el = mount()
+    stubTriggerRect(el, 400, 20, 200, 36)
+    open(el)
+    // top 初值 20+36+8 = 64 越出可视带顶 120 → 夹到 124；旧实现按 [0, 380] 夹保持 64（带外）
+    expect(rootOf(el).querySelector<HTMLElement>('.dropdown')!.style.top).toBe('124px')
+  })
+
+  it('offsetTop 动态推起（键盘）：vv scroll 事件驱动重定位，面板贴合新可视带', async () => {
+    const el = mount()
+    stubTriggerRect(el, 400, 20, 200, 36)
+    open(el)
+    expect(rootOf(el).querySelector<HTMLElement>('.dropdown')!.style.top).toBe('124px')
+    expect(vv.listenerCount(), '展开态订阅 vv resize + scroll 两路').toBe(2)
+    vv.mutate({ offsetTop: 200 }, 'scroll') // 可视带 → [200, 580]
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(rootOf(el).querySelector<HTMLElement>('.dropdown')!.style.top, '推起后重定位到新带顶 + gap').toBe('204px')
+    // 关闭退订（无残留监听）
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(vv.listenerCount(), '收起必须退订').toBe(0)
+  })
+
+  it('断开连接退订（不留全局 vv 监听）', () => {
+    const el = mount()
+    stubTriggerRect(el, 400, 20, 200, 36)
+    open(el)
+    expect(vv.listenerCount()).toBe(2)
+    el.remove()
+    expect(vv.listenerCount()).toBe(0)
+  })
+
+  it('移动形态（bottom-sheet 承载）：select 自身不挂 vv 跟随（无定位语义）', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+    const el = mount()
+    stubTriggerRect(el, 20, 100, 350, 36)
+    open(el)
+    expect(el.hasAttribute('data-mobile-sheet'), '窄视口进移动形态').toBe(true)
+    // 移动形态下拉静态内嵌 bottom-sheet：其内部键盘感知订阅 resize + scroll 两路；
+    // select 自身的 vv 跟随不得叠加（面板无 fixed 定位，无需跟随重定位）
+    expect(vv.listenerCount(), 'select 不加 vv 跟随（最多 bottom-sheet 的 2 路）').toBeLessThanOrEqual(2)
+  })
+})

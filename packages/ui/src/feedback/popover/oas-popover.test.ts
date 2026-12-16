@@ -4274,3 +4274,132 @@ describe('OASPopover 断开重连（打开态）', () => {
     expect(document.activeElement, '焦点归还到触发元素宿主').toBe(anchor)
   })
 })
+
+// ---------------------------------------------------------------------------
+// visualViewport offset（捏合缩放 / 软键盘把可视带在布局视口内推移）：
+// 定位夹取、脱离判定、available-height 上限均按可视带 [offsetTop, offsetTop+height] 界定
+// ---------------------------------------------------------------------------
+
+/** 可视视口桩：布局视口固定 800×700，可视带默认 offsetTop=120、height=380（纵向 [120, 520]） */
+function stubVvViewport(init: { width?: number; height?: number; offsetLeft?: number; offsetTop?: number } = {}) {
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    width: init.width ?? 800,
+    height: init.height ?? 380,
+    offsetLeft: init.offsetLeft ?? 0,
+    offsetTop: init.offsetTop ?? 120,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  return {
+    /** 改几何并派发事件（模拟键盘推起 / 捏合缩放的 vv 变化路径） */
+    mutate(
+      patch: { width?: number; height?: number; offsetLeft?: number; offsetTop?: number },
+      type: 'resize' | 'scroll' = 'scroll',
+    ) {
+      Object.assign(viewport, patch)
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      delete (window as { visualViewport?: unknown }).visualViewport
+    },
+  }
+}
+
+describe('OASPopover visualViewport offset（可视带推移）', () => {
+  const originalW = window.innerWidth
+  const originalH = window.innerHeight
+  let vv: ReturnType<typeof stubVvViewport>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vv = stubVvViewport()
+  })
+
+  afterEach(() => {
+    unmountAll()
+    vv.restore()
+    Object.defineProperty(window, 'innerWidth', { value: originalW, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: originalH, configurable: true })
+  })
+
+  it('可视带 [120, 520]：bottom 放置贴带顶 + padding 夹取，不落回旧 [0, height] 边界', () => {
+    const el = mount({ placement: 'bottom' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 20, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    el.setAttribute('open', '')
+    // top 初值 60 越出可视带顶 120 → 夹到 120 + collisionPadding 4；旧实现按 [0, 380] 夹保持 60（带外）
+    expect(p.style.top).toBe('124px')
+    expect(p.style.left, '水平无偏移不受影响（bottom 居中 = 锚点中心 - 面板半宽）').toBe('340px')
+  })
+
+  it('offsetTop 动态推起（键盘）：vv scroll 事件驱动重定位，面板贴合新可视带', async () => {
+    const el = mount({ placement: 'bottom' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 20, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    el.setAttribute('open', '')
+    expect(p.style.top).toBe('124px')
+    vv.mutate({ offsetTop: 200 }, 'scroll') // 可视带 → [200, 580]
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(p.style.top, '推起后重定位到新带顶 + padding').toBe('204px')
+  })
+
+  it('打开期间挂 vv resize/scroll 双监听，关闭即摘（无残留）', () => {
+    const el = mount({ placement: 'bottom' })
+    stubRect(el.querySelector('button')!, { left: 400, top: 20, width: 80, height: 32 })
+    stubPanelRect(panelOf(el), 200, 100)
+    el.setAttribute('open', '')
+    expect(vv.listenerCount(), 'open 态订阅 resize + scroll 两路').toBe(2)
+    el.removeAttribute('open')
+    expect(vv.listenerCount(), '关闭必须退订').toBe(0)
+  })
+
+  it('offsetLeft=40（可视带水平 [40, 350]）：水平夹取从带左缘起算', () => {
+    vv.mutate({ width: 310, offsetLeft: 40 }, 'resize')
+    const el = mount({ placement: 'right' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 0, top: 100, width: 20, height: 40 })
+    stubPanelRect(p, 300, 50)
+    el.setAttribute('open', '')
+    // left 初值 28 < 带左缘 40 → 夹到 44；旧实现按 [0, 310] 夹到 6（带外）
+    expect(p.style.left).toBe('44px')
+  })
+
+  it('available-height 上限按可视带底扣减（不按布局视口高）', () => {
+    const el = mount({ placement: 'bottom', 'available-height': '' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 160, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    el.setAttribute('open', '')
+    // 可视带底 520 - 锚点底 192 - gap 8 - padding 4 = 296；旧实现按 380 - 192 - 12 = 176
+    expect(p.style.maxHeight).toBe('296px')
+  })
+
+  it('sticky=always + 锚点脱离可视带：锚点夹到带内保位，面板不隐藏', () => {
+    const el = mount({ placement: 'top', sticky: 'always', 'hide-when-detached': '' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 600, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    el.setAttribute('open', '')
+    expect(p.hidden, 'sticky=always 不隐藏').toBe(false)
+    // 锚点 top 600 越出带底 520 → 夹到 464（带底 - padding - 锚高）；面板 top = 464 - 100 - 8 = 356（带内）
+    expect(p.style.top).toBe('356px')
+  })
+})

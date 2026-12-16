@@ -261,3 +261,117 @@ describe('OASShareSheet property 通道（channels）', () => {
     expect(typeof desc?.set).toBe('function')
   })
 })
+
+// ---------------------------------------------------------------------------
+// 软键盘感知（对齐 bottom-sheet 口径）：可视带被键盘/捏合缩放推移时，底部弹出面板
+// 的 CSS 缺省上限（80vh/80dvh 跟布局视口）不感知推移——内插 > 0 时收紧到「可见带高 - 两侧余量」
+// ---------------------------------------------------------------------------
+
+/** innerHeight 800：键盘可见时上下各留 8px 余量 */
+const SHARE_KEYBOARD_LIMIT = '464px'
+
+function stubShareVv() {
+  const innerHeight = 800
+  const originalInner = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+  const listeners = new Map<string, Set<() => void>>()
+  const viewport = {
+    height: innerHeight,
+    width: 390,
+    offsetTop: 0,
+    offsetLeft: 0,
+    scale: 1,
+    addEventListener(type: string, fn: () => void) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight })
+  return {
+    /** inset：真实底部遮挡（内插）；offsetTop：可视带在布局视口内的推起量 */
+    setInset(inset: number, type: 'resize' | 'scroll' = 'resize', offsetTop = 0) {
+      viewport.height = innerHeight - offsetTop - inset
+      viewport.offsetTop = offsetTop
+      for (const fn of listeners.get(type) ?? []) fn()
+    },
+    listenerCount() {
+      let total = 0
+      for (const set of listeners.values()) total += set.size
+      return total
+    },
+    restore() {
+      delete (window as { visualViewport?: unknown }).visualViewport
+      if (originalInner) Object.defineProperty(window, 'innerHeight', originalInner)
+    },
+  }
+}
+
+describe('OASShareSheet 软键盘感知（可视带收紧上限）', () => {
+  let vp: ReturnType<typeof stubShareVv>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vp = stubShareVv()
+  })
+  afterEach(() => {
+    vp.restore()
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  function sheetOf(el: OASShareSheet): HTMLElement {
+    return el.shadowRoot!.querySelector<HTMLElement>('.sheet')!
+  }
+
+  it('键盘可见（含 offsetTop 推起）：面板上限收紧到「可见带高 - 两侧余量」', () => {
+    // innerHeight 800、可视带高 480（offsetTop=120、键盘遮挡 200 ≥ 120）：上限 = 480 - 16 = 464
+    const el = mount({ open: '', channels: CHANNELS })
+    expect(sheetOf(el).style.maxHeight, '无键盘时保持 CSS 缺省（不写内联）').toBe('')
+    vp.setInset(200, 'resize', 120)
+    expect(sheetOf(el).style.maxHeight).toBe(SHARE_KEYBOARD_LIMIT)
+  })
+
+  it('键盘收起恢复 CSS 缺省上限', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    vp.setInset(200)
+    expect(sheetOf(el).style.maxHeight).toBe('584px') // 600 - 16
+    vp.setInset(0)
+    expect(sheetOf(el).style.maxHeight, '恢复后清内联，回到 80vh/80dvh 规则').toBe('')
+  })
+
+  it('offsetTop 推起但真实遮挡低于阈值：不收紧（与键盘阈值同口径）', () => {
+    // 可视带高 380 被推到 offsetTop=320：真实遮挡 = 100 < 120 → 不判键盘
+    const el = mount({ open: '', channels: CHANNELS })
+    vp.setInset(100, 'resize', 320)
+    expect(sheetOf(el).style.maxHeight).toBe('')
+  })
+
+  it('键盘推挤动画中 offsetTop 持续变化：内插跌破阈值即恢复（scroll 通道重同步）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    vp.setInset(200, 'resize', 120)
+    expect(sheetOf(el).style.maxHeight).toBe(SHARE_KEYBOARD_LIMIT)
+    vp.setInset(100, 'scroll', 200) // 内插 200→100：不再判键盘
+    expect(sheetOf(el).style.maxHeight).toBe('')
+  })
+
+  it('关闭即退订并清内联上限（无残留监听）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    vp.setInset(200)
+    expect(vp.listenerCount(), 'open 态订阅 resize + scroll 两路').toBe(2)
+    expect(sheetOf(el).style.maxHeight).toBe('584px')
+    el.removeAttribute('open')
+    expect(vp.listenerCount(), '关闭必须退订').toBe(0)
+    expect(sheetOf(el).style.maxHeight, '关闭恢复 CSS 缺省').toBe('')
+  })
+
+  it('断开连接退订（不留全局 vv 监听）', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    expect(vp.listenerCount()).toBe(2)
+    el.remove()
+    expect(vp.listenerCount()).toBe(0)
+  })
+})

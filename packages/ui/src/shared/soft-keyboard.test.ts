@@ -20,6 +20,8 @@ interface FakeWindow {
   viewport: FakeViewport | null
   /** 改可视高度并派发指定事件（模拟键盘弹出/收起时的 vv 变化） */
   resizeTo: (height: number, type?: 'resize' | 'scroll') => void
+  /** 改可视视口在布局视口内的垂直偏移并派发指定事件（模拟键盘把可视带推起） */
+  moveTo: (offsetTop: number, type?: 'resize' | 'scroll') => void
   listenerCount: () => number
 }
 
@@ -51,6 +53,11 @@ function fakeWindow(innerHeight: number, viewportHeight: number | null, offsetTo
       viewport.height = height
       for (const fn of viewport.listeners.get(type) ?? []) fn()
     },
+    moveTo(offsetTop, type = 'scroll') {
+      if (!viewport) throw new Error('该桩没有 visualViewport')
+      viewport.offsetTop = offsetTop
+      for (const fn of viewport.listeners.get(type) ?? []) fn()
+    },
     listenerCount() {
       if (!viewport) return 0
       let total = 0
@@ -68,9 +75,26 @@ describe('shared/soft-keyboard', () => {
 
   describe('getKeyboardInset：键盘内插估计', () => {
     it('iOS offset 型：布局视口不变、可视视口缩小 → 内插 = 键盘高度', () => {
-      // iPhone 竖屏：innerHeight 844，键盘弹出后 vv.height 536（键盘 ~308px）
-      const f = fakeWindow(844, 536, 308)
+      // iPhone 竖屏：innerHeight 844，键盘弹出后 vv.height 536（键盘 ~308px，可视带仍贴布局顶，
+      // offsetTop=0——被键盘遮住的是布局视口底部 [536, 844] 段）
+      const f = fakeWindow(844, 536, 0)
       expect(getKeyboardInset(f.win)).toBe(308)
+    })
+
+    it('键盘伴随 offsetTop 推起：内插 = innerHeight - offsetTop - height（真实底部遮挡）', () => {
+      // iOS 键盘弹出同时把可视带在布局视口内推上去：内插 800 - 100 - 300 = 400，
+      // 而不是旧实现的 800 - 300 = 500（把已被推出布局顶的 100px 也错算成遮挡）
+      const f = fakeWindow(800, 300, 100)
+      expect(getKeyboardInset(f.win)).toBe(400)
+    })
+
+    it('offsetTop = 0（常规桌面 / 键盘未推起）：与旧口径逐值一致', () => {
+      expect(getKeyboardInset(fakeWindow(844, 544).win)).toBe(300)
+    })
+
+    it('负 offsetTop（iOS 橡皮筋上探）：可视带越过布局顶，底部遮挡相应增大', () => {
+      // 可视带 [-50, 486]：键盘顶在 486，布局底 844 → 遮挡 358
+      expect(getKeyboardInset(fakeWindow(844, 536, -50).win)).toBe(358)
     })
 
     it('Android resize 型：布局视口随键盘同步缩小 → 内插 0（布局已避让，无额外内插）', () => {
@@ -156,6 +180,19 @@ describe('shared/soft-keyboard', () => {
       f.resizeTo(844, 'resize')
       f.resizeTo(844, 'scroll')
       expect(cb).not.toHaveBeenCalled()
+      release()
+    })
+
+    it('offsetTop 变化（键盘推起可视带）驱动回调：内插随 offsetTop 重新计算', () => {
+      // iOS 键盘弹出路径：高度先缩（resize），随后把可视带推上去（scroll 改 offsetTop）——
+      // 只按 height 算内插会因内插值未变而漏报，必须把 offsetTop 纳入内插口径
+      const f = fakeWindow(800, 500, 0)
+      const cb = vi.fn()
+      const release = subscribeSoftKeyboard(cb, f.win)
+      expect(cb).toHaveBeenLastCalledWith(300, true)
+      cb.mockClear()
+      f.moveTo(120, 'scroll') // 内插：300 → 800 - 120 - 500 = 180
+      expect(cb).toHaveBeenLastCalledWith(180, true)
       release()
     })
 
