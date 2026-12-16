@@ -327,11 +327,14 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       close.click()
     })
     await page.waitForFunction(() => !document.getElementById('m')!.hasAttribute('visible'))
-    const afterClose = await page.evaluate(() => {
-      const dialog = document.getElementById('m')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
-      return [dialog.style.top, dialog.style.maxHeight, dialog.style.maxWidth].join('|')
-    })
-    expect(afterClose, '关闭后无夹取内联残留').toBe('||')
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const dialog = document.getElementById('m')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          return [dialog.style.top, dialog.style.maxHeight, dialog.style.maxWidth].join('|')
+        }),
+      )
+      .toBe('||')
 
     // —— 居中 modal：在可视带内居中 ——
     await page.evaluate(() => document.getElementById('m-centered')!.setAttribute('visible', ''))
@@ -421,7 +424,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
         )
         .toBe(true)
 
-      // 动态推移：底抽屉验证 scroll 后底缘贴新带底
+      // 动态推移 + 改高度：底抽屉验证 scroll 与 height 过渡结束后底缘仍贴带底
       if (placement === 'bottom') {
         await setVv(page, { offsetTop: 200, height: 300 }, 'scroll')
         await expect
@@ -437,31 +440,280 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
           })
           .toBe(true)
         await setVv(page, { offsetTop: 120, height: 380 }, 'scroll')
+        await page.evaluate(() => document.getElementById('d-bottom')!.setAttribute('height', '340'))
+        await expect
+          .poll(async () => {
+            const b = await readBand(page)
+            return page.evaluate((band) => {
+              const panel = document
+                .getElementById('d-bottom')!
+                .shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+              const r = panel.getBoundingClientRect()
+              return Math.abs(r.height - 340) <= 1 && Math.abs(r.bottom - band.bottom) <= 1 && r.top >= band.top - 1
+            }, b)
+          })
+          .toBe(true)
       }
 
-      // 关闭：面板与遮罩的夹取内联全部清零（纵向声明 width 归 applyDimension 管，保持 ''）
+      // 关闭：动画结束后面板与遮罩的夹取内联全部清零（纵向声明 width 归 applyDimension 管，保持 ''）
       await page.evaluate((did) => document.getElementById(did)!.removeAttribute('visible'), id)
       await page.waitForFunction((did) => !document.getElementById(did)!.hasAttribute('visible'), id)
-      const residue = await page.evaluate((did) => {
-        const host = document.getElementById(did) as HTMLElement & { shadowRoot: ShadowRoot }
-        const panel = host.shadowRoot.querySelector('[part="panel"]') as HTMLElement
-        const mask = host.shadowRoot.querySelector('[part="mask"]') as HTMLElement
-        return [
-          panel.style.top,
-          panel.style.bottom,
-          panel.style.left,
-          panel.style.right,
-          panel.style.maxHeight,
-          panel.style.maxWidth,
-          mask.style.top,
-          mask.style.left,
-          mask.style.width,
-          mask.style.height,
-        ].join('|')
-      }, id)
-      expect(residue, `${placement} 关闭后无夹取内联残留`).toBe('|||||||||')
+      await expect
+        .poll(() =>
+          page.evaluate((did) => {
+            const host = document.getElementById(did) as HTMLElement & { shadowRoot: ShadowRoot }
+            const panel = host.shadowRoot.querySelector('[part="panel"]') as HTMLElement
+            const mask = host.shadowRoot.querySelector('[part="mask"]') as HTMLElement
+            return [
+              panel.style.top,
+              panel.style.bottom,
+              panel.style.left,
+              panel.style.right,
+              panel.style.maxHeight,
+              panel.style.maxWidth,
+              mask.style.top,
+              mask.style.left,
+              mask.style.width,
+              mask.style.height,
+            ].join('|')
+          }, id),
+        )
+        .toBe('|||||||||')
     }
 
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('modal：压缩态退出 fullscreen 清 height、拖拽两轴夹在可视带内、窄可视带放开 min-width', async ({ page }) => {
+    await openIsolatedPage(
+      page,
+      `${KBD_BODY}<oas-modal id="m-drag" draggable width="320px" title="可拖拽"><div style="height:180px">拖拽内容</div></oas-modal>`,
+      { withVv: true, routeKey: '__qa_modal_edge__' },
+    )
+    await up(page, '#m-fs')
+    await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
+
+    // 退出 fullscreen：height 内联不残留
+    await page.evaluate(() => document.getElementById('m-fs')!.setAttribute('visible', ''))
+    await waitPanelStable(page, 'm-fs', 'dialog')
+    await page.evaluate(() => document.getElementById('m-fs')!.removeAttribute('fullscreen'))
+    await setVv(page, { offsetTop: 0, offsetLeft: 0, width: 800, height: 700 }, 'resize')
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const d = document.getElementById('m-fs')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+          return [d.style.height, d.style.top, d.style.minWidth].join('|')
+        }),
+      )
+      .toBe('||')
+    await page.evaluate(() => document.getElementById('m-fs')!.removeAttribute('visible'))
+
+    // 压缩态真实鼠标拖拽 (+300, +300)：面板完整落在可视带 8px 边距内
+    await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
+    await page.evaluate(() => document.getElementById('m-drag')!.setAttribute('visible', ''))
+    await waitPanelStable(page, 'm-drag', 'dialog')
+    const dragBand = await readBand(page)
+    const startPt = await page.evaluate(() => {
+      const header = document.getElementById('m-drag')!.shadowRoot!.querySelector('.header') as HTMLElement
+      const r = header.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+    await page.mouse.move(startPt.x, startPt.y)
+    await page.mouse.down()
+    await page.mouse.move(startPt.x + 300, startPt.y + 300, { steps: 4 })
+    await page.mouse.up()
+    const dragged = await page.evaluate(() => {
+      const d = document.getElementById('m-drag')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+      const r = d.getBoundingClientRect()
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+    })
+    expect(dragged.left).toBeGreaterThanOrEqual(dragBand.left + 8 - 1)
+    expect(dragged.right).toBeLessThanOrEqual(dragBand.right - 8 + 1)
+    expect(dragged.top).toBeGreaterThanOrEqual(dragBand.top + 8 - 1)
+    expect(dragged.bottom).toBeLessThanOrEqual(dragBand.bottom - 8 + 1)
+    await page.evaluate(() => document.getElementById('m-drag')!.removeAttribute('visible'))
+
+    // 窄可视带 vv.width=300：默认与 centered 均不越出 [8, 292]
+    await setVv(page, { offsetTop: 120, offsetLeft: 0, width: 300, height: 380 }, 'resize')
+    const narrowBand = await readBand(page)
+    for (const id of ['m', 'm-centered']) {
+      await page.evaluate((mid) => document.getElementById(mid)!.setAttribute('visible', ''), id)
+      await waitPanelStable(page, id, 'dialog')
+      const narrow = await page.evaluate((mid) => {
+        const d = document.getElementById(mid)!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+        const r = d.getBoundingClientRect()
+        return { left: r.left, right: r.right }
+      }, id)
+      expect(narrow.left, `${id} 窄带左缘不溢出`).toBeGreaterThanOrEqual(narrowBand.left + 8 - 1)
+      expect(narrow.right, `${id} 窄带右缘不溢出`).toBeLessThanOrEqual(narrowBand.right - 8 + 1)
+      await page.evaluate((mid) => document.getElementById(mid)!.removeAttribute('visible'), id)
+    }
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('经典滚动条页面（no-scroll-lock）：vv.width 等于 clientWidth 时不误判收缩，position=top 保持 0px', async ({
+    page,
+  }) => {
+    await openIsolatedPage(
+      page,
+      `<div style="height:2000px">可滚动长页面</div><oas-modal id="m-top" position="top" no-scroll-lock title="顶贴边"><p>内容</p></oas-modal>`,
+      { withVv: true, routeKey: '__qa_modal_scrollbar__' },
+    )
+    await up(page, '#m-top')
+    const widths = await page.evaluate(() => {
+      // headless Chromium 默认 --hide-scrollbars 不占宽：显式固定 clientWidth = innerWidth - 15，
+      // 精确复现经典纵向滚动条下「vv.width === clientWidth < innerWidth」的读数关系
+      const clientW = window.innerWidth - 15
+      Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: clientW })
+      ;(window as unknown as { __oasVv: VvStub }).__oasVv.set({
+        width: clientW,
+        height: window.innerHeight,
+        offsetLeft: 0,
+        offsetTop: 0,
+      })
+      return { innerW: window.innerWidth, clientW }
+    })
+    expect(widths.innerW, '经典纵向滚动条占用 innerWidth 与 clientWidth 差值').toBeGreaterThan(widths.clientW)
+
+    await page.evaluate(() => document.getElementById('m-top')!.setAttribute('visible', ''))
+    await waitPanelStable(page, 'm-top', 'dialog')
+    const topState = await page.evaluate(() => {
+      const d = document.getElementById('m-top')!.shadowRoot!.querySelector('[part="dialog"]') as HTMLElement
+      return {
+        inline: [d.style.top, d.style.left, d.style.maxHeight, d.style.maxWidth].join('|'),
+        computedTop: getComputedStyle(d).top,
+      }
+    })
+    expect(topState.inline, '滚动条差不触发任何夹取内联').toBe('|||')
+    expect(topState.computedTop, 'position=top 保持 CSS 0px').toBe('0px')
+    await page.evaluate(() => document.getElementById('m-top')!.removeAttribute('visible'))
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('关闭动画期间保留可视带夹取（首帧不跳回布局视口），oas-closed 后内联清零', async ({ page }) => {
+    await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_close_keep_fit__' })
+    await up(page, '#m')
+    await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
+    const band = await readBand(page)
+
+    for (const [id, part] of [
+      ['m', 'dialog'],
+      ['d-bottom', 'panel'],
+    ] as const) {
+      await page.evaluate((cid) => {
+        const el = document.getElementById(cid)!
+        ;(window as unknown as { __closedIds: string[] }).__closedIds ??= []
+        el.addEventListener(
+          'oas-closed',
+          () => (window as unknown as { __closedIds: string[] }).__closedIds.push(cid),
+          {
+            once: true,
+          },
+        )
+        el.setAttribute('visible', '')
+      }, id)
+      await waitPanelStable(page, id, part)
+      const before = await page.evaluate(
+        ({ cid, p }) => {
+          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const r = el.getBoundingClientRect()
+          return {
+            top: r.top,
+            bottom: r.bottom,
+            height: r.height,
+            inlineTop: el.style.top,
+            inlineBottom: el.style.bottom,
+          }
+        },
+        { cid: id, p: part },
+      )
+
+      await page.evaluate((cid) => document.getElementById(cid)!.removeAttribute('visible'), id)
+      // 两帧 rAF（约 32ms > 20ms）采样关闭过渡首段：内联锚点仍在，几何仅随关闭动画平滑移动，
+      // 不发生「清内联跳回布局视口」的瞬时锚点跳变（缩放/滑出动画本身的位移不属于跳变）
+      const during = await page.evaluate(
+        async ({ cid, p }) => {
+          await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
+          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const r = el.getBoundingClientRect()
+          return {
+            top: r.top,
+            bottom: r.bottom,
+            inlineTop: el.style.top,
+            inlineBottom: el.style.bottom,
+            layoutJump:
+              window.innerHeight - (window.visualViewport?.offsetTop ?? 0) - (window.visualViewport?.height ?? 0),
+          }
+        },
+        { cid: id, p: part },
+      )
+      expect(during.inlineTop, `${id} 关闭首段 inline top 锚点保留`).toBe(before.inlineTop)
+      expect(during.inlineBottom, `${id} 关闭首段 inline bottom 锚点保留`).toBe(before.inlineBottom)
+      if (id === 'd-bottom') {
+        const slide = during.bottom - before.bottom
+        expect(slide, '底抽屉关闭首段仅随滑出动画下移').toBeGreaterThanOrEqual(-1)
+        expect(slide, '底抽屉关闭首段未跳回布局视口底').toBeLessThan(during.layoutJump)
+      } else {
+        expect(Math.abs(during.top - before.top), 'modal 关闭首段仅随缩放动画微移、无锚点跳变').toBeLessThan(
+          before.height * 0.1,
+        )
+      }
+
+      await page.waitForFunction(
+        (cid) => (window as unknown as { __closedIds: string[] }).__closedIds.includes(cid),
+        id,
+      )
+      const cleared = await page.evaluate(
+        ({ cid, p }) => {
+          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          return [el.style.top, el.style.bottom, el.style.maxHeight].join('|')
+        },
+        { cid: id, p: part },
+      )
+      expect(cleared, `${id} oas-closed 后夹取内联清零`).toBe('||')
+    }
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('oas-tour 嵌在外层组件 shadow 内：off → on 时焦点停留在 next 按钮不被抢回 .popup', async ({ page }) => {
+    await openIsolatedPage(page, `<div id="nest"></div>`, { routeKey: '__qa_tour_nested_shadow__' })
+    await page.waitForFunction(() => customElements.get('oas-tour') != null)
+    await page.evaluate(() => {
+      const root = document.getElementById('nest')!.attachShadow({ mode: 'open' })
+      root.innerHTML =
+        '<oas-tour id="nt" inert-background="off" mode="dialog" steps=\'[{"title":"嵌套对话框"}]\'></oas-tour>'
+    })
+    await page.waitForFunction(
+      () =>
+        (document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & { shadowRoot: ShadowRoot })
+          .shadowRoot != null,
+    )
+    await page.evaluate(() => {
+      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & {
+        shadowRoot: ShadowRoot
+      }
+      nt.setAttribute('open', '')
+      ;(nt.shadowRoot.querySelector('[part="next"]') as HTMLElement).focus()
+    })
+    const before = await page.evaluate(() => {
+      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & {
+        shadowRoot: ShadowRoot
+      }
+      return nt.shadowRoot.activeElement?.getAttribute('part')
+    })
+    expect(before).toBe('next')
+
+    await page.evaluate(() => {
+      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement
+      nt.setAttribute('inert-background', 'on')
+    })
+    const after = await page.evaluate(() => {
+      const nt = document.getElementById('nest')!.shadowRoot!.querySelector('#nt') as HTMLElement & {
+        shadowRoot: ShadowRoot
+      }
+      return nt.shadowRoot.activeElement?.getAttribute('part')
+    })
+    expect(after, '焦点仍在 next 按钮').toBe('next')
     expect(consoleOf(page), 'console 零告警').toEqual([])
   })
 })

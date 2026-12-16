@@ -678,6 +678,8 @@ export class OASModal extends OASElement {
   private vvRaf: number | null = null
   /** 本轮是否写入了可视带夹取内联样式（恢复/关闭/断连时据此幂等清理） */
   private vvApplied = false
+  /** 本轮夹取是否写过全屏 height（退出 fullscreen / 最大化还原后据此清除残留） */
+  private vvWroteFullscreen = false
 
   // maximizable：内部最大化态（非受控属性）——最大化等同 fullscreen 语义
   // （并入 effectiveFullscreen，data-fullscreen CSS/拖拽失效/宽度清除全部复用既有链路）；
@@ -907,17 +909,26 @@ export class OASModal extends OASElement {
     document.addEventListener('pointerup', this.endDrag)
   }
 
-  /** P16 拖拽钳制：把候选坐标夹在视口内（默认开启，杜绝拖出视口找不回） */
+  /** P16 拖拽钳制：把候选坐标夹在视口内（可视带压缩时夹在可视带 8px 边距内，杜绝拖进键盘下方） */
   private clampToViewport(x: number, y: number): { x: number; y: number } {
     const dialog = this.dialog
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 0
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 0
     // 用布局宽高（offsetWidth/offsetHeight）而非 getBoundingClientRect：后者含 transform，
     // 开场缩放动画进行中会被低估几个像素，钳出的右/下缘随动画回稳越出视口
     const w = dialog?.offsetWidth ?? 0
     const h = dialog?.offsetHeight ?? 0
-    const maxX = Math.max(0, vw - w)
-    const maxY = Math.max(0, vh - h)
+    if (typeof window !== 'undefined') {
+      const rect = getViewportRect()
+      if (this.isViewportShrunk(rect)) {
+        const minX = rect.offsetLeft + VV_SAFE_GAP
+        const minY = rect.offsetTop + VV_SAFE_GAP
+        const maxX = Math.max(minX, rect.offsetLeft + rect.width - VV_SAFE_GAP - w)
+        const maxY = Math.max(minY, rect.offsetTop + rect.height - VV_SAFE_GAP - h)
+        return { x: Math.min(maxX, Math.max(minX, x)), y: Math.min(maxY, Math.max(minY, y)) }
+      }
+    }
+    const layout = this.layoutViewportSize()
+    const maxX = Math.max(0, layout.width - w)
+    const maxY = Math.max(0, layout.height - h)
     return { x: Math.min(maxX, Math.max(0, x)), y: Math.min(maxY, Math.max(0, y)) }
   }
 
@@ -1237,8 +1248,11 @@ export class OASModal extends OASElement {
     this.draggedPosition = null
     const dialog = this.dialog
     if (dialog) {
-      dialog.style.left = ''
-      dialog.style.top = ''
+      // 可视带压缩态保留夹取 top/left 至 onClosed，防关闭过渡首帧跳回 CSS 初始位
+      if (!this.vvApplied) {
+        dialog.style.left = ''
+        dialog.style.top = ''
+      }
       dialog.style.transform = ''
       dialog.style.removeProperty('--oas-modal-origin-x')
       dialog.style.removeProperty('--oas-modal-origin-y')
@@ -1264,6 +1278,7 @@ export class OASModal extends OASElement {
     this.emit('after-close')
     // 关闭过渡已在 portal 内播完（会话保留至动画结束），此处回收：插槽节点还原宿主、宿主移除
     this.destroyPortal()
+    this.clearViewportFit()
     this.wasOpen = false
     if (this.hasAttr('destroy-on-close')) this.replaceChildren()
   }
@@ -1497,14 +1512,25 @@ export class OASModal extends OASElement {
 
   // ===== visualViewport 可视带适配（软键盘 / 捏合缩放把可视带在布局视口内推移或压缩） =====
 
+  /** 布局视口可用尺寸（不含经典滚动条，与 visualViewport 同口径）：优先 documentElement.client*，回退 inner* */
+  private layoutViewportSize(): { width: number; height: number } {
+    if (typeof window === 'undefined') return { width: 0, height: 0 }
+    const docEl = typeof document !== 'undefined' ? document.documentElement : null
+    return {
+      width: docEl && docEl.clientWidth > 0 ? docEl.clientWidth : window.innerWidth,
+      height: docEl && docEl.clientHeight > 0 ? docEl.clientHeight : window.innerHeight,
+    }
+  }
+
   /** 可视带是否相对布局视口发生偏移或收缩（无 visualViewport 时 getViewportRect 回退布局视口 → false） */
   private isViewportShrunk(rect: ViewportRect): boolean {
     if (typeof window === 'undefined') return false
+    const layout = this.layoutViewportSize()
     return (
       rect.offsetTop > VV_SHRINK_EPSILON ||
       rect.offsetLeft > VV_SHRINK_EPSILON ||
-      rect.height < window.innerHeight - VV_SHRINK_EPSILON ||
-      rect.width < window.innerWidth - VV_SHRINK_EPSILON
+      rect.height < layout.height - VV_SHRINK_EPSILON ||
+      rect.width < layout.width - VV_SHRINK_EPSILON
     )
   }
 
@@ -1572,14 +1598,18 @@ export class OASModal extends OASElement {
     dialog.style.bottom = ''
     dialog.style.maxHeight = ''
     dialog.style.maxWidth = ''
+    dialog.style.minWidth = ''
     dialog.style.marginTop = ''
     dialog.style.marginBottom = ''
     dialog.style.marginLeft = ''
     dialog.style.marginRight = ''
+    if (this.effectiveFullscreen() || this.vvWroteFullscreen) {
+      dialog.style.height = ''
+    }
+    this.vvWroteFullscreen = false
     if (this.effectiveFullscreen()) {
       dialog.style.left = ''
       dialog.style.width = ''
-      dialog.style.height = ''
     } else if (this.draggedPosition) {
       dialog.style.left = `${this.draggedPosition.left}px`
       dialog.style.top = `${this.draggedPosition.top}px`
@@ -1591,13 +1621,18 @@ export class OASModal extends OASElement {
     }
   }
 
-  /** 退订 + 取消挂起 rAF + 清除夹取内联（关闭 / 断连统一入口，幂等） */
-  private releaseViewportFit(): void {
+  /** 退订 vv 监听并取消挂起 rAF（幂等） */
+  private unbindViewportFit(): void {
     this.syncVvSubscription(false)
     if (this.vvRaf != null) {
       cancelAnimationFrame(this.vvRaf)
       this.vvRaf = null
     }
+  }
+
+  /** 退订 + 取消挂起 rAF + 清除夹取内联（断连即时清理入口，幂等） */
+  private releaseViewportFit(): void {
+    this.unbindViewportFit()
     this.clearViewportFit()
   }
 
@@ -1605,6 +1640,7 @@ export class OASModal extends OASElement {
   private applyViewportFit(rect: ViewportRect): void {
     const dialog = this.dialog
     if (!dialog || typeof window === 'undefined') return
+    const layout = this.layoutViewportSize()
     const bandLeft = rect.offsetLeft
     const bandTop = rect.offsetTop
     const bandRight = bandLeft + rect.width
@@ -1616,16 +1652,24 @@ export class OASModal extends OASElement {
     this.vvApplied = true
 
     if (this.effectiveFullscreen()) {
+      this.vvWroteFullscreen = true
       dialog.style.top = `${bandTop}px`
       dialog.style.left = `${bandLeft}px`
       dialog.style.right = 'auto'
       dialog.style.bottom = 'auto'
       dialog.style.width = `${rect.width}px`
       dialog.style.height = `${rect.height}px`
+      dialog.style.minWidth = '0px'
       dialog.style.maxWidth = `${rect.width}px`
       dialog.style.maxHeight = `${rect.height}px`
       dialog.style.margin = '0'
       return
+    }
+    if (this.vvWroteFullscreen) {
+      // 退出 fullscreen / 最大化还原：清除上一轮全屏写入的 height 与 margin（下方按需重建）
+      this.vvWroteFullscreen = false
+      dialog.style.height = ''
+      dialog.style.margin = ''
     }
 
     const availLeft = bandLeft + VV_SAFE_GAP
@@ -1634,6 +1678,8 @@ export class OASModal extends OASElement {
     const availBottom = bandBottom - VV_SAFE_GAP
     const declaredMaxWidth = this.resolveDeclaredCap('maxWidth', 0.9)
     const declaredMaxHeight = this.resolveDeclaredCap('maxHeight', 0.9)
+    // 放开 CSS min-width:360px，捏合缩放窄可视带（<360px）下 max-width 才能生效不横向溢出
+    dialog.style.minWidth = '0px'
     dialog.style.maxWidth = `${Math.max(0, Math.min(declaredMaxWidth, availRight - availLeft))}px`
     dialog.style.maxHeight = `${Math.max(0, Math.min(declaredMaxHeight, availBottom - availTop))}px`
 
@@ -1647,7 +1693,7 @@ export class OASModal extends OASElement {
       // 触发 CSS 2.1 §10.7 规则 2 把剩余空间均分给上下 auto margin——无需 JS 测高（首开同步
       // 布局瞬态/后续插槽内容增减均自动保持居中），且不写 transform（不成为后代 fixed 包含块）
       dialog.style.top = `${bandTop}px`
-      dialog.style.bottom = `${Math.max(0, window.innerHeight - bandBottom)}px`
+      dialog.style.bottom = `${Math.max(0, layout.height - bandBottom)}px`
       dialog.style.marginTop = ''
       dialog.style.marginBottom = ''
     } else {
@@ -1668,16 +1714,16 @@ export class OASModal extends OASElement {
       dialog.style.maxHeight = `${Math.max(0, Math.min(declaredMaxHeight, availBottom - top))}px`
     }
 
-    // 水平方向：拖拽优先夹取用户落点；可视带横向偏离布局视口时在带内居中（不用 transform，
-    // 避免 dialog 成为后代 position:fixed 浮层的包含块）；纯纵向键盘压缩保持 CSS auto 居中
+    // 水平方向：拖拽（含 centered 拖拽后）两轴统一按用户落点夹取；可视带横向偏离布局视口时
+    // 在带内居中（不用 transform，避免成为后代 fixed 包含块）；纯纵向键盘压缩保持 CSS auto 居中
     if (this.dragging) return
-    if (this.draggedPosition && !centered) {
+    if (this.draggedPosition) {
       const left = Math.min(Math.max(availLeft, this.draggedPosition.left), Math.max(availLeft, availRight - w))
       dialog.style.left = `${left}px`
       dialog.style.right = 'auto'
       dialog.style.marginLeft = '0'
       dialog.style.marginRight = '0'
-    } else if (bandLeft > VV_SHRINK_EPSILON || bandRight < window.innerWidth - VV_SHRINK_EPSILON) {
+    } else if (bandLeft > VV_SHRINK_EPSILON || bandRight < layout.width - VV_SHRINK_EPSILON) {
       const left = bandLeft + Math.max(VV_SAFE_GAP, (rect.width - w) / 2)
       dialog.style.left = `${left}px`
       dialog.style.right = 'auto'
@@ -1691,11 +1737,14 @@ export class OASModal extends OASElement {
     }
   }
 
-  /** 可视带适配定态（update 末尾调用）：visible && isConnected 时订阅并按需夹取，否则完整清理 */
+  /** 可视带适配定态（update 末尾调用）：visible && isConnected 时订阅并按需夹取，否则退订（关闭动画后清零） */
   private syncViewportFit(visible: boolean): void {
     const active = visible && this.isConnected && typeof window !== 'undefined'
     if (!active) {
-      this.releaseViewportFit()
+      this.unbindViewportFit()
+      // 关闭动画期间保留夹取内联，防对话框在关闭过渡首帧跳回布局视口；onClosed / 断连再清。
+      // 非关闭流程（从未打开或动画已结束）立即清。
+      if (!this.wasOpen && !this.isOpen) this.clearViewportFit()
       return
     }
     const rect = getViewportRect()

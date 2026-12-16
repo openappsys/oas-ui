@@ -638,12 +638,20 @@ export class OASTour extends OASElement {
     }
   }
 
-  /** 当前深焦点是否已落在 tour 浮层可达区域（原位 shadow / portal 宿主 / 桥接插槽内容） */
+  /** 当前深焦点是否已落在 tour 浮层可达区域（先下钻嵌套 shadow 深焦点，再沿扁平父链上溯判定） */
   private isFocusWithinTour(): boolean {
     const portalHost = this.portalSession?.host ?? null
-    let node: Node | null = document.activeElement
+    // tour 嵌在其它组件 shadow 内时，document.activeElement 被重定向为外层 shadow host，
+    // 须先下钻到真实深焦点，再沿扁平父链（assignedSlot → ShadowRoot.host → parentNode）上溯
+    let deep: Element | null = document.activeElement
+    while (deep?.shadowRoot?.activeElement) deep = deep.shadowRoot.activeElement
+    let node: Node | null = deep
     while (node) {
       if (node === this || node === this.popup || node === portalHost) return true
+      if (node instanceof Element && node.assignedSlot) {
+        node = node.assignedSlot
+        continue
+      }
       node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)
     }
     return false
@@ -1712,8 +1720,9 @@ export class OASTour extends OASElement {
     if (open) this.ensurePortal()
     // 模态背景 inert（浮层宿主表面适配 ②）：仅 dialog 模态步骤屏蔽背景，
     // 切到 popup 信标/气泡步骤、关闭、切 off、断连即时释放。
-    // 施加前记录焦点：popup → dialog 切步时浏览器会把被 inert 的背景焦点同步清到 body，
-    // 事后读取已丢失来源；同时以句柄在不在判定「非模态 → 模态」激活边沿。
+    // 施加前记录焦点：popup → dialog 切步时背景焦点在 Chromium 中仍停留在刚被 inert 的元素上
+    // （部分引擎/场景会清到 body），先留存施加前的活动元素作首开来源兜底；同时以句柄在不在
+    // 判定「非模态 → 模态」激活边沿。
     const hadInert = this.releaseTourInert !== null
     const focusBeforeInert = document.activeElement as HTMLElement | null
     this.syncTourInert(open)

@@ -1333,6 +1333,27 @@ describe('OASTour inert-background', () => {
     expect(document.activeElement, '关闭归还最初来源焦点').toBe(trigger)
   })
 
+  it('嵌在外层组件 shadow 内：off → on 时焦点已在 next 按钮上不抢回 .popup', () => {
+    const outer = document.createElement('div')
+    const outerRoot = outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+    document.body.appendChild(bg)
+    const el = new OASTour()
+    el.setAttribute('inert-background', 'off')
+    el.setAttribute('steps', JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
+    outerRoot.appendChild(el)
+    el.setAttribute('open', '')
+
+    const nextBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="next"]')!
+    nextBtn.focus()
+    expect(el.shadowRoot!.activeElement).toBe(nextBtn)
+
+    el.setAttribute('inert-background', 'on')
+    expect(el.shadowRoot!.activeElement, '焦点仍在 next 按钮不被抢回弹层容器').toBe(nextBtn)
+    el.remove()
+    outer.remove()
+  })
+
   it('append-to=body + dialog 首开：ensurePortal 先于 syncTourInert（宿主豁免、空壳屏蔽）', () => {
     const el = mount({ 'append-to': 'body' }, JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
     document.body.appendChild(bg)

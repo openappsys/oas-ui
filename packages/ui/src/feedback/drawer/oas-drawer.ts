@@ -887,14 +887,25 @@ export class OASDrawer extends OASElement {
 
   // ===== visualViewport 可视带适配（软键盘 / 捏合缩放把可视带在布局视口内推移或压缩） =====
 
+  /** 布局视口可用尺寸（不含经典滚动条，与 visualViewport 同口径）：优先 documentElement.client*，回退 inner* */
+  private layoutViewportSize(): { width: number; height: number } {
+    if (typeof window === 'undefined') return { width: 0, height: 0 }
+    const docEl = typeof document !== 'undefined' ? document.documentElement : null
+    return {
+      width: docEl && docEl.clientWidth > 0 ? docEl.clientWidth : window.innerWidth,
+      height: docEl && docEl.clientHeight > 0 ? docEl.clientHeight : window.innerHeight,
+    }
+  }
+
   /** 可视带是否相对布局视口发生偏移或收缩（无 visualViewport 时 getViewportRect 回退布局视口 → false） */
   private isViewportShrunk(rect: ViewportRect): boolean {
     if (typeof window === 'undefined') return false
+    const layout = this.layoutViewportSize()
     return (
       rect.offsetTop > VV_SHRINK_EPSILON ||
       rect.offsetLeft > VV_SHRINK_EPSILON ||
-      rect.height < window.innerHeight - VV_SHRINK_EPSILON ||
-      rect.width < window.innerWidth - VV_SHRINK_EPSILON
+      rect.height < layout.height - VV_SHRINK_EPSILON ||
+      rect.width < layout.width - VV_SHRINK_EPSILON
     )
   }
 
@@ -958,13 +969,18 @@ export class OASDrawer extends OASElement {
     this.applyDimension()
   }
 
-  /** 退订 + 取消挂起 rAF + 清除夹取内联（关闭 / 断连统一入口，幂等） */
-  private releaseViewportFit(): void {
+  /** 退订 vv 监听并取消挂起 rAF（幂等） */
+  private unbindViewportFit(): void {
     this.syncVvSubscription(false)
     if (this.vvRaf != null) {
       cancelAnimationFrame(this.vvRaf)
       this.vvRaf = null
     }
+  }
+
+  /** 退订 + 取消挂起 rAF + 清除夹取内联（断连即时清理入口，幂等） */
+  private releaseViewportFit(): void {
+    this.unbindViewportFit()
     this.clearViewportFit()
   }
 
@@ -972,6 +988,7 @@ export class OASDrawer extends OASElement {
   private applyViewportFit(rect: ViewportRect): void {
     const panel = this.panel
     if (!panel || typeof window === 'undefined') return
+    const layout = this.layoutViewportSize()
     const bandLeft = rect.offsetLeft
     const bandTop = rect.offsetTop
     const bandRight = bandLeft + rect.width
@@ -1018,17 +1035,21 @@ export class OASDrawer extends OASElement {
     if (p === 'top') {
       panel.style.top = `${bandTop}px`
     } else {
-      const box = panel.getBoundingClientRect()
-      const h = panel.offsetHeight || box.height
-      panel.style.top = `${Math.max(bandTop, bandBottom - h)}px`
+      // 贴底锚定：top=auto + bottom=布局视口高-可视带底，高度过渡/改 height/resizable/snap 期间
+      // 底缘始终贴可视带底，不再同步测 offsetHeight（同帧读到的是 180ms 过渡起点旧高）
+      panel.style.top = 'auto'
+      panel.style.bottom = `${Math.max(0, layout.height - bandBottom)}px`
     }
   }
 
-  /** 可视带适配定态（update 末尾调用）：visible && isConnected 时订阅并按需夹取，否则完整清理 */
+  /** 可视带适配定态（update 末尾调用）：visible && isConnected 时订阅并按需夹取，否则退订（关闭动画后清零） */
   private syncViewportFit(visible: boolean): void {
     const active = visible && this.isConnected && typeof window !== 'undefined'
     if (!active) {
-      this.releaseViewportFit()
+      this.unbindViewportFit()
+      // 关闭动画期间保留夹取内联，防面板在关闭过渡首帧跳回布局视口；onClosed / 断连再清。
+      // 非关闭流程（从未打开或动画已结束）立即清。
+      if (!this.wasOpen && !this.isOpen) this.clearViewportFit()
       return
     }
     const rect = getViewportRect()
@@ -1140,6 +1161,7 @@ export class OASDrawer extends OASElement {
     this.emit('after-close')
     // 关闭过渡已在 portal 内播完（会话保留至动画结束），此处回收：插槽节点还原宿主、宿主移除
     this.destroyPortal()
+    this.clearViewportFit()
     this.releaseScrollLock?.()
     this.releaseScrollLock = null
     // 焦点归属守卫：焦点已在别处生效（上层浮层的陷阱/用户点击）且不在本层可达区域内 →
@@ -1515,7 +1537,6 @@ export class OASDrawer extends OASElement {
       }
     }
     panel.style.height = `${nearest}px`
-    if (this.vvApplied) this.syncViewportFit(this.hasAttr('visible'))
     this.emit('resize', { size: nearest })
   }
 

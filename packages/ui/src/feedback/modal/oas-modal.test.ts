@@ -2364,8 +2364,10 @@ describe('浮层栈：modal × drawer 交叉', () => {
       Object.defineProperty(dialog, 'offsetWidth', { configurable: true, value: width })
       Object.defineProperty(dialog, 'offsetHeight', { configurable: true, value: height })
       dialog.getBoundingClientRect = () => {
-        const left = Number.parseFloat(dialog.style.left) || 140
-        const top = Number.parseFloat(dialog.style.top) || 100
+        const parsedLeft = Number.parseFloat(dialog.style.left)
+        const parsedTop = Number.parseFloat(dialog.style.top)
+        const left = Number.isFinite(parsedLeft) ? parsedLeft : 140
+        const top = Number.isFinite(parsedTop) ? parsedTop : 100
         return {
           x: left,
           y: top,
@@ -2405,10 +2407,12 @@ describe('浮层栈：modal × drawer 交叉', () => {
       await nextFrame()
       expect(dialog.style.top).toBe('128px')
       el.removeAttribute('visible')
-      expect(dialog.style.top, '关闭后 top 无残留').toBe('')
-      expect(dialog.style.maxHeight, '关闭后 max-height 无残留').toBe('')
-      expect(dialog.style.maxWidth, '关闭后 max-width 无残留').toBe('')
-      expect(stub.count(), '关闭摘除全部 vv 监听').toBe(0)
+      expect(stub.count(), '关闭边沿摘除全部 vv 监听').toBe(0)
+      expect(dialog.style.top, '关闭动画期间保留夹取内联防跳变').toBe('128px')
+      dialog.dispatchEvent(new Event('transitionend'))
+      expect(dialog.style.top, '关闭动画结束后 top 无残留').toBe('')
+      expect(dialog.style.maxHeight, '关闭动画结束后 max-height 无残留').toBe('')
+      expect(dialog.style.maxWidth, '关闭动画结束后 max-width 无残留').toBe('')
     })
 
     it('centered 在可视带内居中（含 offsetLeft）；fullscreen 铺满可视带', () => {
@@ -2427,6 +2431,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
       // left = 40 + max(8, (720-400)/2) = 200
       expect(cDialog.style.left).toBe('200px')
       centered.removeAttribute('visible')
+      cDialog.dispatchEvent(new Event('transitionend'))
       expect(cDialog.style.top).toBe('')
       expect(cDialog.style.bottom).toBe('')
       expect(cDialog.style.marginTop).toBe('')
@@ -2442,10 +2447,117 @@ describe('浮层栈：modal × drawer 交叉', () => {
       expect(fDialog.style.width).toBe('720px')
       expect(fDialog.style.maxHeight).toBe('380px')
       fs.removeAttribute('visible')
+      fDialog.dispatchEvent(new Event('transitionend'))
       expect(fDialog.style.top).toBe('')
       expect(fDialog.style.height).toBe('')
       expect(fDialog.style.width).toBe('')
       expect(stub.count()).toBe(0)
+    })
+
+    it('压缩态退出 fullscreen 后 height 内联清除（含恢复 vv 后退出与重开无残留）', async () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
+      const el = mount({ fullscreen: '' })
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      mockDialogBox(dialog, 800, 380)
+      el.setAttribute('visible', '')
+      expect(dialog.style.height).toBe('380px')
+
+      el.removeAttribute('fullscreen')
+      expect(dialog.style.height, '压缩态退出 fullscreen 即清 height').toBe('')
+      expect(dialog.style.top).toBe('128px')
+
+      el.setAttribute('fullscreen', '')
+      expect(dialog.style.height).toBe('380px')
+      stub.set({ offsetTop: 0, height: 700 })
+      el.removeAttribute('fullscreen')
+      await nextFrame()
+      expect(dialog.style.height, '恢复 vv 且退出 fullscreen 后 height 无残留').toBe('')
+      expect(dialog.style.top).toBe('')
+
+      el.removeAttribute('visible')
+      dialog.dispatchEvent(new Event('transitionend'))
+      el.setAttribute('visible', '')
+      expect(dialog.style.height, '重开非全屏无 height 残留').toBe('')
+      el.remove()
+    })
+
+    it('经典滚动条口径：vv.width 等于 documentElement.clientWidth（小于 innerWidth）时不写夹取内联', () => {
+      setLayoutSize(800, 700)
+      Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 785 })
+      Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 700 })
+      try {
+        const stub = installVv({ width: 785, height: 700, offsetTop: 0 })
+        const el = mount({ position: 'top', 'no-scroll-lock': '' })
+        const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+        mockDialogBox(dialog, 520, 300)
+        el.setAttribute('visible', '')
+        expect(stub.count()).toBe(2)
+        expect(dialog.style.top).toBe('')
+        expect(dialog.style.maxHeight).toBe('')
+        expect(dialog.style.maxWidth).toBe('')
+        expect(dialog.style.left).toBe('')
+        el.remove()
+      } finally {
+        delete (document.documentElement as { clientWidth?: number }).clientWidth
+        delete (document.documentElement as { clientHeight?: number }).clientHeight
+      }
+    })
+
+    it('压缩态拖拽标题栏：落点两轴夹在可视带 [offset+8, bandEnd-8] 内', () => {
+      setLayoutSize(800, 700)
+      installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
+      const el = mount({ draggable: '', width: '320px' })
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const header = el.shadowRoot!.querySelector<HTMLElement>('.header')!
+      mockDialogBox(dialog, 320, 200)
+      el.setAttribute('visible', '')
+      header.dispatchEvent(new PointerEvent('pointerdown', { clientX: 200, clientY: 150, button: 0, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 450, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+      // availRight=752, w=320 → maxX=432；availBottom=492, h=200 → maxY=292
+      expect(dialog.style.left).toBe('432px')
+      expect(dialog.style.top).toBe('292px')
+      el.remove()
+    })
+
+    it('窄可视带（vv.width=300）写 minWidth=0 防横向溢出，恢复后清除', async () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 300, height: 380, offsetLeft: 0, offsetTop: 120 })
+      const el = mount({})
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      mockDialogBox(dialog, 284, 200)
+      el.setAttribute('visible', '')
+      expect(dialog.style.minWidth).toBe('0px')
+      expect(dialog.style.maxWidth).toBe('284px')
+      stub.set({ width: 800, height: 700, offsetTop: 0 })
+      stub.fire('resize')
+      await nextFrame()
+      expect(dialog.style.minWidth).toBe('')
+      el.remove()
+    })
+
+    it('centered 拖拽后在压缩态两轴均按拖拽落点夹取（不跳回带中心）', () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 800, height: 700, offsetTop: 0 })
+      const el = mount({ centered: '', draggable: '' })
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const header = el.shadowRoot!.querySelector<HTMLElement>('.header')!
+      mockDialogBox(dialog, 400, 200)
+      el.setAttribute('visible', '')
+      header.dispatchEvent(new PointerEvent('pointerdown', { clientX: 240, clientY: 130, button: 0, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 120, clientY: 60, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+      expect(dialog.style.left).toBe('20px')
+      expect(dialog.style.top).toBe('30px')
+
+      stub.set({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
+      stub.fire('scroll')
+      return nextFrame().then(() => {
+        expect(dialog.style.left, '横向按拖拽落点夹到 48 而非带中心').toBe('48px')
+        expect(dialog.style.top, '纵向按拖拽落点夹到 128').toBe('128px')
+        el.remove()
+      })
     })
 
     it('动态推起（scroll/resize rAF 节流）后贴合新可视带；既有 width 与拖拽位置在恢复后保留', async () => {
