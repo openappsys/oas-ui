@@ -1,5 +1,5 @@
 ---
-description: 组件内部适配走容器查询（按宿主容器宽度）、页面骨架走视口断点——两套响应式口径的分工、组件里的命名容器约定与浏览器下限。
+description: 组件内部适配走容器查询（按宿主容器宽度）、页面骨架走视口断点——两套响应式口径的分工、组件里的命名容器约定、浮层默认 portal 与全屏 / 模态背景 / 软键盘 / 打印适配、浏览器下限。
 ---
 
 # 响应式布局：视口断点与容器查询
@@ -65,22 +65,75 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 
 ## 浮层与嵌入：默认 portal
 
-下拉、弹层这类「锚定/全屏」浮层，原位 `position: fixed` 会被 transform / filter / backdrop-filter / contain 祖先捕获包含块（审计实测：偏移 +17~+670px、全屏遮罩退化成祖先盒）——本库 modal 自带 backdrop-filter，**玻璃容器里嵌表单即可触发**，不是罕见边角。
+下拉、弹层这类「锚定/全屏」浮层，原位 `position: fixed` 会被 transform / filter / backdrop-filter / contain 祖先捕获包含块（审计实测：偏移 +17~+670px、全屏遮罩退化成祖先盒）——本库 modal 自带 backdrop-filter，**玻璃容器里嵌表单即可触发**，不是罕见边角；`overflow: hidden` 的圆角卡片还会把溢出面板直接裁掉。
 
-**当前状态**：浮层组件面板**默认 portal**（打开时移入 body 级宿主、关闭还原原位；CSS 变量/主题/宿主状态由设施转发）；`portal="off"` 回退原位。已覆盖：form 下拉族（select / combobox / auto-complete / date-picker / time-picker / tree-select / cascader / mentions）、dropdown / popconfirm / contextmenu / table 过滤面板与单元格浮层、avatar-group 折叠弹层、chart 悬停浮层、kanban 移动菜单、commerce coupon / filter 抽屉、upload 预览与裁剪、feedback 全屏遮罩族（page-loading / backdrop / bottom-sheet / curtain / share-sheet）。锚定例外：navigation-menu 面板为 absolute 锚定（不受包含块捕获影响，不 portal）；视口锚定组件（back-top / affix / app-bar 等）不适用本节。
+**当前状态**：浮层面板**默认 portal**——打开时移入 body 级宿主（`position: fixed; inset: 0; pointer-events: none` 的空 div + 独立 open Shadow DOM 注入同一份组件样式），关闭时按原位锚点还原；CSS 变量 / 主题（打开期间切 `.dark` / `data-theme` 自动跟随）/ 宿主状态属性镜像 / 继承排版上下文（`direction`、字号、`color-scheme` 等）由设施自动转发，跨 Shadow DOM 的 config-provider 注入（disabled / locale / size）经锚点保持可达。`portal="off"` 回退原位。
 
-三个约定：
+### 默认 portal 覆盖清单（`portal="off"` 可逐实例回退）
 
-- 玻璃 / 动画容器内的下拉被捕获错位：可在该实例显式 `portal="on"`（接受上述已知边界）；
-- `::part` 定位在 portal 态迁移到宿主级选择器（`.oas-portal-select::part(...)`），变量通道不受影响；
-- 视口锚定组件（back-top / affix / app-bar 等）不适用本节——视口锚定是它们的功能本身。
+| 族 | 组件与浮层部位 |
+| --- | --- |
+| 表单下拉 | `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` 的下拉面板（PC 展开形态；移动端底部抽屉形态见下方豁免表）、`oas-auto-complete` / `oas-mentions` 建议面板、`oas-color-picker` 取色面板（`inline` 内嵌形态不 portal） |
+| 锚定下拉 | `oas-dropdown` 菜单面板、`oas-popconfirm` 气泡、`oas-context-menu` 右键菜单 |
+| 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮 |
+| 高层浮层 | `oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
+| 数据与业务 | `oas-table` 的过滤面板与单元格溢出提示（共用 `portal` 属性）、`oas-avatar-group` 折叠弹层、`oas-chart` 悬停浮层、`oas-kanban` 卡片移动菜单、`oas-coupon` 列表浮层（`list` 形态）、`oas-filter` 抽屉形态面板 |
 
-已知边界（两害相权的取舍）：
+### 恒原位与豁免清单
 
-- **移动端内嵌承载件恒原位**：date-picker / time-picker / select / cascader / tree-select / combobox 的移动端底部抽屉是内部实现容器（内嵌于组件 shadow 的 `oas-bottom-sheet`），恒不 portal——搬移会把消费方面板物理搬出其 shadow（样式全丢）。代价：glass 主题下若抽屉的外层容器带 `backdrop-filter`（如 modal 内嵌 date-picker 的移动形态），抽屉会锚定到该容器而非视口（默认主题 `--oas-glass-blur: none` 不受影响）。
+| 组件 / 部位 | 为何原位 |
+| --- | --- |
+| 表单族的移动端底部抽屉 | `oas-date-picker` / `oas-time-picker` / `oas-select` / `oas-cascader` / `oas-tree-select` / `oas-combobox` 的移动形态由组件 Shadow DOM 内内嵌的 `oas-bottom-sheet` 承载——搬移会把消费方面板物理搬出其 shadow（样式全丢），内嵌承载件恒原位 |
+| 内嵌于其他组件 shadow 的宿主 | 组件元素被承载进其他组件 shadow（`getRootNode() !== document`）时不搬出：`oas-bottom-sheet` 内嵌形态、`oas-sidebar` 触发钮、`oas-tabs` 下拉、`oas-navigation-menu` 面板等同此口径 |
+| 视口锚定组件 | back-top / affix / app-bar 等——视口锚定是功能本身，不适用本节 |
+| `append-to` 语义组件未设 `append-to` 时 | `oas-modal` / `oas-drawer` / `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` 的 portal 挂载走 `append-to` 显式指定目标容器（opt-in）；缺省原位、行为不变，缺省是否翻转另行评估 |
+| `oas-menubar` 子菜单、`oas-breadcrumb` 溢出菜单 | 组件内部局部 absolute 定位，面板不逃逸组件盒（breadcrumb 导航条以 `overflow-x: clip; overflow-y: visible` 放行纵轴，横轴仍裁剪） |
+| `oas-upload` 预览 / 裁剪对话框 | 组件 shadow 内原位 fixed 全屏层，未接入共享 portal 设施 |
+| `oas-floating-panel` | 原位栖身的 fixed 拖拽面板，经共享层级账本登记（参与跨浮层层级协调，不做 DOM 搬移） |
+
+> 豁免的已知边界：glass 主题（`--oas-glass-blur` 非 `none`）下，恒原位的内嵌抽屉若外层容器带 `backdrop-filter`（如 modal 内嵌 date-picker 的移动形态），抽屉锚定到该容器而非视口（默认主题 `--oas-glass-blur: none` 不受影响）。
+
+三个使用约定：
+
+- **回退**：默认 portal 组件在问题实例上可 `portal="off"` 回退原位（大小写不敏感）；
+- **`::part` 定位**：portal 态面板搬入宿主 shadow，组件级 `oas-x::part(y)` 不再解析——改用文档作用域的宿主类选择器 `.oas-portal-<component>::part(y)`（如 `.oas-portal-select::part(...)`）；样式定制首选 CSS 变量通道（变量随面板转发，不受搬移影响）；
+- **滚动跟随**：`oas-tabs`（more 下拉）与 `oas-navigation-menu`（面板）的 portal 开态跟随 window `scroll`（capture，覆盖嵌套滚动容器）+ `resize` 重定位（rAF 节流）——口径是「跟随重定位」而非「滚动即关」；触发钮 / 导航栏滚出视口时面板夹在视口安全边距内，外点 / Esc 照常收起。
+
+## Fullscreen API 与全屏容器
+
+portal 面板缺省挂在 body，而浏览器全屏（Fullscreen API）只渲染全屏元素子树——子树外内容全部不可见。适配口径：
+
+- **缺省目标全屏感知**：组件 owner 处于全屏元素逻辑子树内（`document.fullscreenElement`，Safari 旧版 `webkitFullscreenElement` 兜底；跨 Shadow DOM 判定）时，未显式指定目标的 portal 自动挂入该全屏元素；owner 在子树外则挂 body——防止退出全屏后出现「页外幽灵浮层」盖住页面。
+- **动态迁移**：面板打开期间进出全屏，共享 `fullscreenchange` 监听（标准 + webkit 前缀双挂）对活跃 portal 会话无损迁移挂载点——面板引用、锚点、桥接节点、焦点全部保持，不销毁会话；末个会话销毁即断开监听。
+- **显式 `append-to` 优先**：指定了目标容器的会话尊重调用方，不做全屏劫持、不参与迁移。
+- **辨析**：`oas-modal` 的 `fullscreen` 属性是 CSS 铺满视口（组件形态），与浏览器 Fullscreen API 正交，互不改写。
+
+## 模态背景 `inert` 与可访问性
+
+模态浮层仅靠视觉遮罩，挡不住读屏虚拟光标、页内查找（Ctrl+F）与语音控制触达遮罩后的控件。`oas-modal` / `oas-drawer` / `oas-command` / `oas-tour`（仅 `mode: 'dialog'` 步骤）打开时默认对背景施加 `inert` 属性：
+
+- **默认开**：`inert-background` 缺省 `on`——模态激活期间沿模态祖先链对背景兄弟子树施加 `inert`；`inert-background="off"` 回退为不改背景。
+- **嵌套模态只豁免栈顶**：多个模态同开时，仅栈顶（最近激活）模态的可交互路径保持可用，下层模态与页面背景一并屏蔽；栈顶关闭自动回退，豁免路径切换到下一层模态。
+- **精确还原**：关闭 / 断连时逐节点还原——宿主原本自带 `inert` 的节点保持原状，本轮新设的移除，未改动的节点不触碰。
+- **边界**：`oas-modal` 带 `no-mask` 时不施加；不为第三方非 OAS 浮层施加 inert。
+
+## 软键盘、visualViewport 与打印
+
+**锚定定位与软键盘**：
+
+- 浮层翻转与视口夹取按 `visualViewport` 可视矩形计算（含 `offsetLeft` / `offsetTop` 推移量）——软键盘顶起、捏合缩放、浏览器工具栏伸缩后的可见区域才算边界；无 `visualViewport` 的环境（桌面 / SSR / 老引擎）回落布局视口。
+- `oas-popover` / `oas-select`（PC 展开态）开态订阅 `visualViewport` 的 `resize` + `scroll` 重定位：iOS 键盘把可视带在布局视口内推移时（offset 型，不触发窗口 resize / scroll），fixed 面板跟随贴合可视带；滚动重定位不触发「滚动即关」。
+- `oas-bottom-sheet` / `oas-share-sheet` 键盘感知高度收紧：键盘可见（内插超阈值，默认 120px）时把面板 max-height 收紧到可见视口高减去上下安全余量，恢复时回到 CSS 缺省（`80vh` / `80dvh` 规则）。内插按 `innerHeight - offsetTop - visualViewport.height` 计算——iOS 是 offset 型（布局视口不动、可视带缩小且被推起，扣 `offsetTop` 防遮挡高估），Android 是 resize 型（布局视口同步压缩、内插为 0，布局本身已避让）。
+
+**打印**：
+
+- 打印媒体（`@media print`）下 portal 宿主整体 `display: none !important`；`oas-modal` / `oas-drawer` 组件自身样式同样在打印媒体隐藏（覆盖未 portal 的原位形态）——不删 DOM、不派发关闭事件，切回屏幕媒体自动恢复原开态。
+- `oas-table` / `oas-scheduler` 的数据打印视图是组件自身能力（table 打印时恒全量渲染窗口数据），不受浮层打印隐藏影响。
 
 ## 浏览器下限
 
 容器查询（size queries + `cqw/cqi` 等单位）自 2025-08 起进入 **Baseline Widely Available**，三大引擎及 iOS Safari 16+ 全量支持。不支持的环境不会报错：`@container` 规则不匹配，组件回落为默认（宽容器）形态——即「按容器自适应」退化为「始终宽形态」，可用性与信息完整度不受影响。
+
+本页其余能力的下限：`inert` 属性自 2025-10 起 **Baseline Widely Available**（不支持的引擎不阻断焦点但不屏蔽读屏/查找，行为退化为仅视觉遮罩）；Fullscreen API 三大引擎均已支持（Safari 旧版经 `webkitFullscreenElement` / `webkitfullscreenchange` 前缀兜底，无全屏能力的环境按无全屏处理、portal 回落 body）；`visualViewport` 无该对象的环境按布局视口与零键盘内插处理，不抛错。
 
 样式查询（`@container style(...)`）与省略条件语法（`@container <name> { }`）更新，OAS 组件不使用（滚动状态查询同样不用）；若宿主自行使用，注意它们各自的浏览器下限高于 size queries。

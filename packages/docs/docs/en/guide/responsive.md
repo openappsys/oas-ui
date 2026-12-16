@@ -1,5 +1,5 @@
 ---
-description: "Component-internal adaptation uses container queries (host container width); page skeletons use viewport breakpoints — the split, the named-container conventions, and the browser floor."
+description: "Component-internal adaptation uses container queries (host container width); page skeletons use viewport breakpoints — the split, the named-container conventions, overlay portal-by-default with fullscreen / modal-background / soft-keyboard / print adaptation, and the browser floor."
 ---
 
 # Responsive layout: viewport breakpoints and container queries
@@ -65,22 +65,75 @@ Container queries inside components follow these rules (a naming-pair guard live
 
 ## Overlays and embedding: portal by default
 
-Anchored / fullscreen overlays rendered in-place with `position: fixed` get their containing block captured by transform / filter / backdrop-filter / contain ancestors (audit measurements: +17~670px offsets, fullscreen masks collapsing to the ancestor box) — our own modal ships backdrop-filter, so **a form nested in a glass container triggers it**; this is not a rare edge.
+Anchored / fullscreen overlays rendered in-place with `position: fixed` get their containing block captured by transform / filter / backdrop-filter / contain ancestors (audit measurements: +17~670px offsets, fullscreen masks collapsing to the ancestor box) — our own modal ships backdrop-filter, so **a form nested in a glass container triggers it**; this is not a rare edge. `overflow: hidden` rounded cards also clip overflowing panels outright.
 
-**Current status**: overlay panels **portal by default** (moved into a body-level host on open, restored on close; CSS variables/theme/host state are forwarded by the facility); `portal="off"` keeps it in-place. Covered: the form dropdown family (select / combobox / auto-complete / date-picker / time-picker / tree-select / cascader / mentions), dropdown / popconfirm / contextmenu, table filter panel & cell tooltip, avatar-group overflow panel, chart hover tooltip, kanban move menu, commerce coupon / filter drawer, upload preview & crop, and the feedback fullscreen family (page-loading / backdrop / bottom-sheet / curtain / share-sheet). Anchored exceptions: the navigation-menu panel is absolutely anchored (unaffected by containing-block capture, no portal); viewport-anchored components (back-top / affix / app-bar etc.) are out of scope.
+**Current status**: overlay panels **portal by default** — on open they move into a body-level host (a bare `position: fixed; inset: 0; pointer-events: none` div with its own open Shadow DOM injecting the same component styles), and on close they are restored to their original slot. CSS variables / theme (a `.dark` or `data-theme` switch while open is followed automatically) / host-state attribute mirroring / inherited typography context (`direction`, font metrics, `color-scheme`) are forwarded by the facility, and cross-Shadow-DOM config-provider injection (disabled / locale / size) stays reachable through anchor registration. `portal="off"` keeps panels in-place.
+
+### Components covered by default portal (opt out per instance with `portal="off"`)
+
+| Family | Components and overlay surfaces |
+| --- | --- |
+| Form dropdowns | Dropdown panels of `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` (desktop expanded form; the mobile bottom-drawer form is exempted below), suggestion panels of `oas-auto-complete` / `oas-mentions`, the `oas-color-picker` panel (the `inline` embedded form does not portal) |
+| Anchored dropdowns | `oas-dropdown` menu panel, `oas-popconfirm` bubble, `oas-context-menu` menu |
+| Navigation and command | The "more" dropdown and tab context menu of `oas-tabs` (one shared `portal` attribute), the viewport mega panel / overflow-panel / backdrop of `oas-navigation-menu` (backdrop follows the attribute), the mobile drawer layer (mask + panel) / collapsed flyout / mobile trigger of `oas-sidebar` |
+| High-layer overlays | `oas-bottom-sheet` (the `passive` embedded-driven mode does not portal), `oas-share-sheet`, `oas-backdrop`, `oas-curtain`, `oas-page-loading` |
+| Data and commerce | Filter panel and cell overflow tooltip of `oas-table` (one shared `portal` attribute), the `oas-avatar-group` overflow panel, the `oas-chart` hover tooltip, the `oas-kanban` card move menu, the `oas-coupon` list overlay (`list` form), the `oas-filter` drawer-form panel |
+
+### Kept in-place: the exemption list
+
+| Component / surface | Why it stays in-place |
+| --- | --- |
+| Mobile bottom drawers of the form family | The mobile forms of `oas-date-picker` / `oas-time-picker` / `oas-select` / `oas-cascader` / `oas-tree-select` / `oas-combobox` are carried by an `oas-bottom-sheet` nested inside the component's Shadow DOM — moving it would physically relocate the consumer's panel out of its shadow (losing all styles), so embedded carriers never portal |
+| Hosts embedded inside another component's shadow | When the component element itself is carried inside another component's shadow (`getRootNode() !== document`) it is not moved out: the embedded forms of `oas-bottom-sheet`, the `oas-sidebar` trigger, the `oas-tabs` dropdown, `oas-navigation-menu` panels, and so on |
+| Viewport-anchored components | back-top / affix / app-bar etc. — viewport anchoring is their feature; this section does not apply |
+| `append-to`-scoped components without `append-to` | Portaling for `oas-modal` / `oas-drawer` / `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` goes through `append-to` (opt-in target container); the default stays in-place and unchanged, and flipping the default is a separate decision |
+| `oas-menubar` submenus, `oas-breadcrumb` overflow menu | Locally absolutely positioned internals that never leave the component box (the breadcrumb nav uses `overflow-x: clip; overflow-y: visible` to release the vertical axis while still clipping horizontally) |
+| `oas-upload` preview / crop dialogs | In-place fixed fullscreen layers inside the component shadow, not wired to the shared portal facility |
+| `oas-floating-panel` | An in-place fixed draggable panel registered in the shared layer ledger (participates in cross-overlay stacking coordination, no DOM moves) |
+
+> Known edge of the exemptions: under the glass theme (non-`none` `--oas-glass-blur`), an in-place embedded drawer inside a `backdrop-filter` container (e.g. a date-picker nested in a modal in mobile form) anchors to that container instead of the viewport (the default theme's `--oas-glass-blur: none` is unaffected).
 
 Three conventions:
 
-- Dropdown captured/misaligned inside glass / animated containers: set `portal="on"` on that instance (accepting the known edges above);
-- `::part` targeting in portal mode moves to the host-level selector (`.oas-portal-select::part(...)`); the variable channel is unaffected;
-- Viewport-anchored components (back-top / affix / app-bar etc.) are out of scope — viewport anchoring is their feature.
+- **Opt out**: default-portal components can set `portal="off"` on a problematic instance (case-insensitive);
+- **`::part` targeting**: in portal mode the panel lives in the host's shadow, so the component-level `oas-x::part(y)` no longer matches — use the document-scoped host class selector `.oas-portal-<component>::part(y)` (e.g. `.oas-portal-select::part(...)`); prefer the CSS variable channel for styling (variables travel with the panel and survive the move);
+- **Scroll following**: while open in portal mode, the `oas-tabs` (more dropdown) and `oas-navigation-menu` (panels) follow window `scroll` (capture, covering nested scroll containers) + `resize` with repositioning (rAF throttled) — the policy is "follow and reposition", not "close on scroll"; when the trigger or nav bar scrolls out of the viewport the panel clamps inside a safe margin, and outside-click / Esc still dismiss it.
 
-Known boundaries (trade-off):
+## Fullscreen API and fullscreen containers
 
-- **Mobile embedded carriers stay in-place**: the mobile bottom drawers of date-picker / time-picker / select / cascader / tree-select / combobox are internal implementation containers (an `oas-bottom-sheet` nested in the component shadow) and never portal — moving them would physically relocate the consumer's panel out of its shadow (losing all styles). The cost: under the glass theme, a drawer nested inside a `backdrop-filter` container (e.g. a date-picker inside a modal in mobile form) anchors to that container instead of the viewport (the default theme's `--oas-glass-blur: none` is unaffected).
+Portal panels attach to body by default, but browser fullscreen (Fullscreen API) renders only the fullscreen element's subtree — everything outside disappears. The contract:
+
+- **Fullscreen-aware default target**: when the owner sits in the fullscreen element's logical subtree (`document.fullscreenElement`, with the legacy `webkitFullscreenElement` fallback; resolved across Shadow DOM boundaries), portals without an explicit target attach into that fullscreen element; otherwise they attach to body — preventing an "off-page ghost overlay" that would cover the page after exiting fullscreen.
+- **Dynamic migration**: entering or leaving fullscreen while a panel is open, a shared `fullscreenchange` listener (standard + webkit-prefixed) migrates active portal sessions losslessly — panel references, anchors, bridged nodes and focus are all preserved, the session is not destroyed; the listener disconnects when the last session ends.
+- **Explicit `append-to` wins**: sessions with an explicit target container honor the caller — no fullscreen hijacking, no migration.
+- **Disambiguation**: the `fullscreen` attribute of `oas-modal` is a CSS fill-the-viewport component form; it is orthogonal to the browser Fullscreen API and neither rewrites the other.
+
+## Modal background `inert` and accessibility
+
+A visual mask alone cannot stop screen-reader virtual cursors, in-page find (Ctrl+F), or voice control from reaching controls behind it. `oas-modal` / `oas-drawer` / `oas-command` / `oas-tour` (only `mode: 'dialog'` steps) apply `inert` to the background by default while open:
+
+- **On by default**: `inert-background` defaults to `on` — while a modal is active, `inert` is applied to sibling background subtrees along the modal ancestor chain; `inert-background="off"` reverts to leaving the background untouched.
+- **Nested modals exempt only the stack top**: with multiple modals open, only the topmost (most recently activated) modal keeps an interactive path; lower modals and the page background are inert together. Closing the top automatically reverts, and the exempt path moves to the next modal.
+- **Exact restoration**: on close / disconnect every node is restored — nodes that already had `inert` keep it, newly applied ones are removed, untouched nodes are never modified.
+- **Edges**: `oas-modal` with `no-mask` does not apply it; third-party non-OAS overlays never receive `inert` from us.
+
+## Soft keyboard, visualViewport, and printing
+
+**Anchoring and the soft keyboard**:
+
+- Overlay flipping and viewport clamping are computed against the `visualViewport` visible rectangle (including `offsetLeft` / `offsetTop` shifts) — the boundary is what is actually visible after the keyboard, pinch-zoom, or browser toolbar changes; environments without `visualViewport` (desktop / SSR / legacy engines) fall back to the layout viewport.
+- `oas-popover` / `oas-select` (desktop expanded form) subscribe to `visualViewport` `resize` + `scroll` while open: when the iOS keyboard pushes the visible band inside the layout viewport (offset-type, which fires no window resize/scroll), fixed panels reposition to hug the visible band; scroll-following does not trigger close-on-scroll.
+- `oas-bottom-sheet` / `oas-share-sheet` collapse their height when the keyboard is visible (inset above a 120px threshold): panel max-height tightens to the visible viewport height minus top/bottom safe margins, and returns to the CSS default (`80vh` / `80dvh` rules) on restore. The inset is `innerHeight - offsetTop - visualViewport.height` — iOS is offset-type (layout viewport unchanged, visible band shrinks and is pushed up; subtracting `offsetTop` avoids overestimating occlusion), Android is resize-type (the layout viewport compresses in sync, inset is 0, layout already yields).
+
+**Printing**:
+
+- Under print media (`@media print`) the portal host is `display: none !important`; `oas-modal` / `oas-drawer` also hide themselves in print (covering their non-ported in-place form) — the DOM is not removed and no close event is dispatched; switching back to screen media restores the open state.
+- The data print views of `oas-table` / `oas-scheduler` are component capabilities of their own (table renders the full windowed data when printing) and are unaffected by overlay print hiding.
 
 ## Browser floor
 
 Container queries (size queries and `cqw/cqi` units) reached **Baseline Widely Available** in 2025-08, with full support in all three engines and iOS Safari 16+. Unsupported environments do not error: `@container` rules simply do not match and components fall back to their default (wide) form — the adaptive behavior degrades to "always wide", with no loss of content or usability.
+
+Floors for the rest of this page: the `inert` attribute reached **Baseline Widely Available** in 2025-10 (unsupported engines do not block focus but cannot shield screen readers / find-in-page, degrading to a visual mask only); the Fullscreen API is supported in all three engines (legacy Safari falls back to the `webkitFullscreenElement` / `webkitfullscreenchange` prefixes, and environments without fullscreen are treated as never fullscreen, with portals attaching to body); environments without `visualViewport` use the layout viewport and a zero keyboard inset, without errors.
 
 Style queries (`@container style(...)`) and the name-only syntax (`@container <name> { }`) are newer and are not used by OAS components (nor is scroll-state querying); if you use them in host code, note their floors are higher than size queries.
