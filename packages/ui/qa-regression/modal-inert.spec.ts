@@ -1224,3 +1224,110 @@ test('文档站 modal 页反证：mask 放行且 inert-background="off" 时同�
     `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
   ).toEqual([])
 })
+
+test('模态内已打开的 append-to 浮层（tooltip / select）在另一模态开关重算后仍豁免且可交互，外部浮层仍屏蔽', async ({
+  page,
+}) => {
+  await openIsolatedPage(
+    page,
+    `
+    <button id="bg-fl" type="button">背景按钮</button>
+    <oas-tooltip id="tip-out" append-to="body" interactive content="外部提示" open><button type="button">外</button></oas-tooltip>
+    <oas-modal id="m-fl" append-to="body" visible title="浮层豁免">
+      <oas-tooltip id="tip-in" append-to="body" interactive content="模态内提示" open><button type="button">内</button></oas-tooltip>
+      <oas-select id="sel-fl" options='[{"label":"苹果","value":"apple"},{"label":"香蕉","value":"banana"}]'></oas-select>
+    </oas-modal>
+  `,
+  )
+  await page.waitForFunction(
+    () =>
+      document.getElementById('tip-in')?.shadowRoot != null &&
+      document.getElementById('tip-out')?.shadowRoot != null &&
+      document.getElementById('sel-fl')?.shadowRoot != null,
+  )
+  await page.waitForSelector('.oas-portal-tooltip')
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, number>
+    w.__flSelChange = 0
+    document
+      .getElementById('sel-fl')!
+      .addEventListener('oas-change', () => (window as unknown as Record<string, number>).__flSelChange!++)
+  })
+
+  await waitPortalOpen(page, '#m-fl', '.oas-portal-modal')
+  await clickShadow(page, '#sel-fl', '[part="trigger"]')
+  await page.waitForSelector('.oas-portal-select')
+
+  const readHosts = () =>
+    page.evaluate(() => {
+      const hostOf = (id: string) =>
+        [...document.querySelectorAll<HTMLElement>('.oas-portal-tooltip')].find(
+          (h) =>
+            (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner ===
+            document.getElementById(id),
+        )!
+      const tipInHost = hostOf('tip-in')
+      const tipOutHost = hostOf('tip-out')
+      const selHost = document.querySelector<HTMLElement>('.oas-portal-select')!
+      const tip = tipInHost.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
+      const r = tip.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return {
+        bgInert: document.getElementById('bg-fl')!.hasAttribute('inert'),
+        tipInInert: tipInHost.hasAttribute('inert'),
+        tipOutInert: tipOutHost.hasAttribute('inert'),
+        selInert: selHost.hasAttribute('inert'),
+        hitInTip: tipInHost.shadowRoot!.contains(hit!) || tipInHost.contains(hit!),
+      }
+    })
+
+  // 模态内 tooltip 先于/随模态打开、select 展开后：两者宿主均不被 inert；外部 tooltip 被屏蔽
+  const initial = await readHosts()
+  expect(initial.bgInert, '背景屏蔽').toBe(true)
+  expect(initial.tipInInert, '模态内预开 tooltip 宿主豁免').toBe(false)
+  expect(initial.selInert, '模态内展开的 select 宿主豁免').toBe(false)
+  expect(initial.tipOutInert, '外部无关 append-to tooltip 仍被屏蔽').toBe(true)
+  expect(initial.hitInTip, '模态内 interactive tooltip 可命中').toBe(true)
+
+  // 开/关第二个兄弟模态触发全量重算：栈顶期间下层模态的浮层一并屏蔽；回退后恢复豁免且下拉仍可点选
+  await page.evaluate(() => {
+    const m2 = document.createElement('oas-modal')
+    m2.id = 'm-fl2'
+    m2.setAttribute('append-to', 'body')
+    m2.setAttribute('visible', '')
+    m2.innerHTML = '<p>第二层</p>'
+    document.body.appendChild(m2)
+  })
+  await waitPortalOpen(page, '#m-fl2', '.oas-portal-modal')
+  const duringSecond = await readHosts()
+  expect(duringSecond.tipInInert, '第二模态在顶时，下层模态的 tooltip 被屏蔽').toBe(true)
+  expect(duringSecond.selInert, '第二模态在顶时，下层模态的 select 被屏蔽').toBe(true)
+
+  await page.evaluate(() => document.getElementById('m-fl2')!.removeAttribute('visible'))
+  await waitPortalGone(page, '#m-fl2', '.oas-portal-modal')
+  const afterSecond = await readHosts()
+  expect(afterSecond.bgInert, '回退后背景保持屏蔽').toBe(true)
+  expect(afterSecond.tipInInert, '回退后模态内 tooltip 恢复豁免').toBe(false)
+  expect(afterSecond.selInert, '回退后模态内 select 恢复豁免').toBe(false)
+  expect(afterSecond.tipOutInert, '外部 tooltip 仍屏蔽').toBe(true)
+  expect(afterSecond.hitInTip, '回退后模态内 tooltip 恢复可命中').toBe(true)
+
+  await page.evaluate(() => {
+    const opt = document.querySelector('.oas-portal-select')!.shadowRoot!.querySelector('[part="option"]')!
+    opt.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  })
+  await clickShadow(page, '.oas-portal-select', '[part="option"]')
+  await page.waitForFunction(() => (window as unknown as Record<string, number>).__flSelChange === 1, undefined, {
+    timeout: 5000,
+  })
+
+  await page.keyboard.press('Escape')
+  await waitPortalGone(page, '#m-fl', '.oas-portal-modal')
+  expect(await page.evaluate(() => document.getElementById('bg-fl')!.hasAttribute('inert')), '关闭后背景还原').toBe(
+    false,
+  )
+  expect(
+    (page as ConsolePage).__oasConsole,
+    `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
+  ).toEqual([])
+})

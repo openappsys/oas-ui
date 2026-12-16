@@ -192,6 +192,24 @@ Stacked drawers get automatic stack management: later openers sit on top (increm
   </oas-drawer>
 </DemoBlock>
 
+## Interactive background (inert-background="off")
+
+`inert-background` defaults to `on` — while open, `inert` is applied to background sibling subtrees along the modal ancestor chain, blocking screen-reader virtual cursors, find-in-page (Ctrl+F), and voice control from reaching the background; `off` leaves the background untouched, suitable for non-interruptive auxiliary panels (the mask remains; combine with `no-mask` to click the background directly).
+
+<DemoBlock title="Interactive background (inert-background=off)">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.querySelector('#drawer-inert-off').setAttribute('visible','')">Open auxiliary drawer</oas-button>
+    <input id="drawer-inert-bg-input" placeholder="Background input" aria-label="Background input" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+  </oas-space>
+  <oas-drawer id="drawer-inert-off" title="Non-interruptive drawer" inert-background="off">
+    <p>With <code>inert-background="off"</code>, the background has no <code>inert</code>, so screen readers and find-in-page can reach it; click the button below to focus the background input (default <code>on</code> blocks background focus).</p>
+    <oas-space size="small">
+      <oas-button size="small" onclick="document.getElementById('drawer-inert-bg-input').focus(); document.getElementById('drawer-inert-off-status').textContent = document.activeElement.id === 'drawer-inert-bg-input' ? 'Background input focused (not shielded)' : 'Background focus blocked'">Try focusing background input</oas-button>
+      <oas-tag id="drawer-inert-off-status" type="info">Not tried yet</oas-tag>
+    </oas-space>
+  </oas-drawer>
+</DemoBlock>
+
 ## Header / close button / Esc switches
 
 `no-header` hides the whole header, `no-close-btn` hides ✕, `no-esc-close` disables Esc closing — giving the host full control over close entries. With `no-header` there is no visible title, so `label` carries the accessible name (forwarded as the panel `aria-label`; otherwise screen readers announce only "dialog").

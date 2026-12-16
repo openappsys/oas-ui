@@ -273,6 +273,24 @@ The item field `view` defines a view: selecting it renders the form/panel carrie
   <div id="command-append-panel" style="position: relative; width: 100%; height: 240px; margin-top: 16px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md)"></div>
 </DemoBlock>
 
+## Interactive background (inert-background="off")
+
+`inert-background` defaults to `on` — while open, `inert` is applied to background sibling subtrees along the modal ancestor chain, blocking screen-reader virtual cursors, find-in-page (Ctrl+F), and voice control from reaching the background; `off` leaves the background untouched, suitable for non-interruptive auxiliary panels (the mask remains; click the mask or press Esc to close).
+
+<DemoBlock title="Interactive background (inert-background=off)">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.querySelector('#command-inert-off').setAttribute('open','')">Open command palette</oas-button>
+    <input id="command-inert-bg-input" placeholder="Background input" aria-label="Background input" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+    <oas-tag id="command-inert-off-status" type="info">Background focus not tried yet</oas-tag>
+  </oas-space>
+  <oas-command id="command-inert-off" hotkey="false" inert-background="off" items='[{"label":"New file","value":"new-file"},{"label":"Open settings","value":"settings"}]'>
+    <span slot="footer" style="display:flex;align-items:center;gap:8px">
+      <oas-button size="small" onclick="document.getElementById('command-inert-bg-input').focus(); document.getElementById('command-inert-off-status').textContent = document.activeElement.id === 'command-inert-bg-input' ? 'Background input focused (not shielded)' : 'Background focus blocked'">Try focusing background input</oas-button>
+      <span>Esc / click mask to close</span>
+    </span>
+  </oas-command>
+</DemoBlock>
+
 ## Virtual scrolling
 
 `virtual` enables windowed rendering for large datasets (reuses oas-virtual-list; falls back to full rendering when groups or recents are present). This demo preloads 20,000 commands and renders only the visible window.

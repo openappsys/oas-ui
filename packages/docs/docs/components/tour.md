@@ -183,6 +183,24 @@ description: 分步功能引导，带全屏遮罩与目标高亮。支持 12 向
   <oas-tour id="tour-dialog" mode="dialog" steps='[{"title":"欢迎使用","description":"无目标的居中对话框步骤，适合总览式说明。"},{"title":"第二步","description":"继续引导，可混用 popup 与 dialog 步骤。"}]'></oas-tour>
 </DemoBlock>
 
+## 背景可交互（inert-background="off"）
+
+`inert-background` 缺省 `on`——`dialog` 模式步骤（有遮罩）期间沿模态祖先链对背景兄弟子树施加 `inert`，阻断读屏虚拟光标、页内查找（Ctrl+F）与语音控制触达背景；设为 `off` 回退为不改背景，适合非中断辅助说明（遮罩仍在，点击遮罩或 Esc 关闭）。
+
+<DemoBlock title="背景可交互（inert-background=off）">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.getElementById('tour-inert-off').setAttribute('open','')">开始对话框引导</oas-button>
+    <input id="tour-inert-bg-input" placeholder="背景输入框" aria-label="背景输入框" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+    <oas-tag id="tour-inert-off-status" type="info">尚未尝试聚焦背景</oas-tag>
+  </oas-space>
+  <oas-tour id="tour-inert-off" mode="dialog" inert-background="off" steps='[{"title":"非中断引导","description":"当前 inert-background=off：背景未设 inert，可点弹层内按钮尝试聚焦背景输入框。"}]'>
+    <div slot="actions" style="display: flex; gap: 8px; align-items: center">
+      <oas-button size="small" onclick="document.getElementById('tour-inert-bg-input').focus(); document.getElementById('tour-inert-off-status').textContent = document.activeElement.id === 'tour-inert-bg-input' ? '背景输入框已聚焦（未屏蔽）' : '背景聚焦被阻断'">尝试聚焦背景输入框</oas-button>
+      <oas-button type="primary" size="small" onclick="document.getElementById('tour-inert-off').removeAttribute('open')">完成</oas-button>
+    </div>
+  </oas-tour>
+</DemoBlock>
+
 ## 生命周期事件
 
 `oas-highlight-start` 在步骤 index 变化时即派发（先于异步目标等待），`oas-highlight-end` 在高亮定位完成后派发（目标异步等待命中后才进入定位）；`oas-destroy` 在引导关闭时派发（含外部移除 open）。

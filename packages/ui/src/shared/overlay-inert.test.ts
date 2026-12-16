@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { acquireModalInert } from './overlay-inert.js'
+import { mountOverlayPortal, type OverlayPortalSession } from './overlay-portal.js'
 import { setConfigContextAnchor, clearConfigContextAnchor } from '@oas-ui/core/config-context'
 import { OASModal } from '../feedback/modal/oas-modal.js'
 
@@ -12,13 +13,40 @@ function child(id: string): HTMLElement {
 }
 
 describe('shared/overlay-inert', () => {
+  let portalSessions: OverlayPortalSession[] = []
+
   beforeEach(() => {
+    portalSessions = []
     document.body.innerHTML = ''
   })
 
   afterEach(() => {
+    for (const s of portalSessions) s.destroy()
+    portalSessions = []
     document.body.innerHTML = ''
   })
+
+  /** 真实 portal 会话骨架：在 owner.shadowRoot 内造面板并挂载（登记 activeHosts + 锚点 + owner 反引） */
+  function portalRig(
+    owner: HTMLElement,
+    component: string,
+    options?: { target?: HTMLElement; slotSelector?: string },
+  ): OverlayPortalSession {
+    const shadow = owner.shadowRoot ?? owner.attachShadow({ mode: 'open' })
+    const panel = document.createElement('div')
+    panel.className = `${component}-panel`
+    shadow.appendChild(panel)
+    const session = mountOverlayPortal({
+      component,
+      style: '',
+      panel,
+      owner,
+      ...(options?.target ? { target: options.target } : {}),
+      ...(options?.slotSelector ? { slotSelector: options.slotSelector } : {}),
+    })!
+    portalSessions.push(session)
+    return session
+  }
 
   it('body 兄弟子树设 inert：模态与 body/html 自身豁免，释放还原', () => {
     const modal = child('m')
@@ -134,6 +162,131 @@ describe('shared/overlay-inert', () => {
       expect(bg.hasAttribute('inert')).toBe(false)
     } finally {
       clearConfigContextAnchor(hostB)
+    }
+  })
+
+  it('modal 内已打开的 append-to 浮层宿主豁免，外部无关 append-to 浮层仍屏蔽，释放全部还原', () => {
+    const bg = child('bg-portal')
+    const modal = child('modal-portal')
+    const modalSession = portalRig(modal, 'modal', { slotSelector: ':scope > *' })
+
+    // modal light DOM 内的 tooltip（随桥接进 modal 宿主）+ 外部无关 tooltip
+    const tip = document.createElement('div')
+    modal.appendChild(tip)
+    const outsideTip = child('outside-tip')
+    const tipSession = portalRig(tip, 'tooltip', { target: document.body })
+    const outsideSession = portalRig(outsideTip, 'tooltip', { target: document.body })
+    // modal shadow 内的 select（跨 shadow 归属）
+    const sel = document.createElement('div')
+    modal.shadowRoot!.appendChild(sel)
+    const selSession = portalRig(sel, 'select')
+
+    // 模态晚于浮层激活（或另一模态开关触发全量重算）：兄弟节点上的浮层宿主不得被误屏蔽
+    const release = acquireModalInert(modal, { getPortalHost: () => modalSession.host })
+    expect(modalSession.host.hasAttribute('inert'), '栈顶模态宿主豁免').toBe(false)
+    expect(tipSession.host.hasAttribute('inert'), 'modal light DOM 内 append-to tooltip 宿主豁免').toBe(false)
+    expect(selSession.host.hasAttribute('inert'), 'modal shadow 内 select 宿主豁免').toBe(false)
+    expect(outsideSession.host.hasAttribute('inert'), '外部无关 append-to 浮层仍被屏蔽').toBe(true)
+    expect(bg.hasAttribute('inert'), '背景仍被屏蔽').toBe(true)
+
+    release()
+    for (const [label, el] of [
+      ['modalHost', modalSession.host],
+      ['tipHost', tipSession.host],
+      ['selHost', selSession.host],
+      ['outsideHost', outsideSession.host],
+      ['bg', bg],
+    ] as const) {
+      expect(el.hasAttribute('inert'), `释放后 ${label} 还原`).toBe(false)
+    }
+  })
+
+  it('多级 portal 浮层（modal → tooltip → popover → select）逆序挂载：不动点逐级收敛豁免', () => {
+    const modal = child('modal-multi')
+    const tip = document.createElement('div')
+    const tipContent = document.createElement('div')
+    tipContent.setAttribute('slot', 'content')
+    const pop = document.createElement('div')
+    const popContent = document.createElement('div')
+    popContent.setAttribute('slot', 'content')
+    const sel = document.createElement('div')
+    popContent.appendChild(sel)
+    pop.appendChild(popContent)
+    tipContent.appendChild(pop)
+    tip.appendChild(tipContent)
+    modal.appendChild(tip)
+
+    // 自底向上挂载（activeHosts 登记序 = select → popover → tooltip → modal），且每级桥接
+    // 都切断物理链、只靠 config-context 锚点跳回 owner——单趟扫描无法豁免，必须不动点收敛
+    const selSession = portalRig(sel, 'select')
+    const popSession = portalRig(pop, 'popover', { slotSelector: '[slot="content"]' })
+    const tipSession = portalRig(tip, 'tooltip', { target: document.body, slotSelector: '[slot="content"]' })
+    const modalSession = portalRig(modal, 'modal', { slotSelector: ':scope > *' })
+
+    expect(modal.contains(pop), '前置：桥接后物理链已断（popover 内容在 tooltip 宿主内）').toBe(false)
+    expect(tip.contains(sel), '前置：select 在 popover 宿主内，物理链已断').toBe(false)
+
+    const release = acquireModalInert(modal, { getPortalHost: () => modalSession.host })
+    expect(modalSession.host.hasAttribute('inert')).toBe(false)
+    expect(tipSession.host.hasAttribute('inert'), '第一级浮层（tooltip）豁免').toBe(false)
+    expect(popSession.host.hasAttribute('inert'), '第二级浮层（tooltip 内 popover）豁免').toBe(false)
+    expect(selSession.host.hasAttribute('inert'), '第三级浮层（popover 内 select）豁免').toBe(false)
+    release()
+  })
+
+  it('嵌套模态栈顶切换：下层模态的 append-to 浮层仍屏蔽，回退下层后恢复豁免', () => {
+    const bg = child('bg-nested-portal')
+    // 兄弟双模态：B 的 owner 不在 A 内（反之亦然），栈顶只豁免自己一条交互链
+    const modalA = child('modal-a-portal')
+    const tipA = document.createElement('div')
+    modalA.appendChild(tipA)
+    const modalB = child('modal-b-portal')
+    const selB = document.createElement('div')
+    modalB.appendChild(selB)
+
+    const hostA = portalRig(modalA, 'modal', { slotSelector: ':scope > *' })
+    const hostTipA = portalRig(tipA, 'tooltip', { target: document.body })
+    const hostB = portalRig(modalB, 'modal', { target: document.body, slotSelector: ':scope > *' })
+    const hostSelB = portalRig(selB, 'select')
+
+    const releaseA = acquireModalInert(modalA, { getPortalHost: () => hostA.host })
+    const releaseB = acquireModalInert(modalB, { getPortalHost: () => hostB.host })
+    expect(hostB.host.hasAttribute('inert'), '栈顶模态宿主豁免').toBe(false)
+    expect(hostSelB.host.hasAttribute('inert'), '栈顶模态内浮层豁免').toBe(false)
+    expect(hostA.host.hasAttribute('inert'), '下层模态宿主被栈顶屏蔽').toBe(true)
+    expect(hostTipA.host.hasAttribute('inert'), '下层模态的浮层同样被栈顶屏蔽').toBe(true)
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    releaseB()
+    expect(hostA.host.hasAttribute('inert'), '回退下层后模态宿主恢复豁免').toBe(false)
+    expect(hostTipA.host.hasAttribute('inert'), '回退下层后其浮层恢复豁免').toBe(false)
+    expect(hostB.host.hasAttribute('inert'), 'owner 不在栈顶子树内的原栈顶模态转为被屏蔽').toBe(true)
+    expect(hostSelB.host.hasAttribute('inert'), '原栈顶模态的浮层转为被屏蔽').toBe(true)
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    // light DOM 嵌套（B 元素在 A 内并随桥接进 A 宿主）：B 在顶时 A 及其浮层仍被屏蔽；
+    // B 关闭回收宿主后回退 A，A 及其浮层恢复可交互
+    const nestedB = document.createElement('div')
+    const selNested = document.createElement('div')
+    nestedB.appendChild(selNested)
+    modalA.appendChild(nestedB)
+    hostA.bridgeSlots()
+    const hostNestedB = portalRig(nestedB, 'drawer', { target: document.body, slotSelector: ':scope > *' })
+    const hostSelNested = portalRig(selNested, 'select')
+    const releaseNested = acquireModalInert(nestedB, { getPortalHost: () => hostNestedB.host })
+    expect(hostNestedB.host.hasAttribute('inert')).toBe(false)
+    expect(hostSelNested.host.hasAttribute('inert')).toBe(false)
+    expect(hostA.host.hasAttribute('inert'), 'light DOM 嵌套时外层宿主被内层屏蔽').toBe(true)
+    expect(hostTipA.host.hasAttribute('inert'), 'light DOM 嵌套时外层浮层被内层屏蔽').toBe(true)
+    releaseNested()
+    hostSelNested.destroy()
+    hostNestedB.destroy()
+    expect(hostA.host.hasAttribute('inert'), '内层关闭回收后外层宿主恢复豁免').toBe(false)
+    expect(hostTipA.host.hasAttribute('inert'), '内层关闭回收后外层浮层恢复豁免').toBe(false)
+
+    releaseA()
+    for (const el of [hostA.host, hostTipA.host, hostB.host, hostSelB.host, bg]) {
+      expect(el.hasAttribute('inert'), '全部释放后还原').toBe(false)
     }
   })
 

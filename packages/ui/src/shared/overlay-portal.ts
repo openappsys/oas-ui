@@ -684,6 +684,15 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   return session
 }
 
+/**
+ * 只读遍历当前活跃 portal 宿主集合（内部设施协作：模态背景 inert 按逻辑子树豁免栈顶
+ * 交互面内打开的 append-to 浮层宿主）。宿主元素带 `__overlayPortalOwner` 反向引用，
+ * 会话 destroy 时自动移出集合。
+ */
+export function getActivePortalHosts(): ReadonlySet<HTMLElement> {
+  return activeHosts
+}
+
 /** getActiveOverlayMaxZ 的可选行为开关 */
 export interface OverlayMaxZOptions {
   /**

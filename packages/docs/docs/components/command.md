@@ -273,6 +273,24 @@ description: 命令面板（⌘K 唤起，快捷键可配置）——搜索过�
   <div id="command-append-panel" style="position: relative; width: 100%; height: 240px; margin-top: 16px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md)"></div>
 </DemoBlock>
 
+## 背景可交互（inert-background="off"）
+
+`inert-background` 缺省 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`，阻断读屏虚拟光标、页内查找（Ctrl+F）与语音控制触达背景；设为 `off` 回退为不改背景，适合非中断辅助面板（遮罩仍在，点击遮罩或 Esc 关闭）。
+
+<DemoBlock title="背景可交互（inert-background=off）">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.querySelector('#command-inert-off').setAttribute('open','')">打开命令面板</oas-button>
+    <input id="command-inert-bg-input" placeholder="背景输入框" aria-label="背景输入框" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+    <oas-tag id="command-inert-off-status" type="info">尚未尝试聚焦背景</oas-tag>
+  </oas-space>
+  <oas-command id="command-inert-off" hotkey="false" inert-background="off" items='[{"label":"新建文件","value":"new-file"},{"label":"打开设置","value":"settings"}]'>
+    <span slot="footer" style="display:flex;align-items:center;gap:8px">
+      <oas-button size="small" onclick="document.getElementById('command-inert-bg-input').focus(); document.getElementById('command-inert-off-status').textContent = document.activeElement.id === 'command-inert-bg-input' ? '背景输入框已聚焦（未屏蔽）' : '背景聚焦被阻断'">尝试聚焦背景输入框</oas-button>
+      <span>Esc / 点击遮罩关闭</span>
+    </span>
+  </oas-command>
+</DemoBlock>
+
 ## 虚拟滚动
 
 `virtual` 开启虚拟滚动（大数据量窗口渲染，复用 oas-virtual-list；有分组/最近项时自动回退全量渲染）。本 demo 预置 20000 条命令，只渲染可见窗口。

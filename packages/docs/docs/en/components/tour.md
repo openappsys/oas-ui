@@ -183,6 +183,24 @@ When the target is off-screen the tour scrolls to it (`scroll-into-view-options`
   <oas-tour id="tour-dialog" mode="dialog" steps='[{"title":"Welcome","description":"A centered dialog step without a target, good for overview explanations."},{"title":"Step two","description":"Continue the tour; popup and dialog steps can be mixed."}]'></oas-tour>
 </DemoBlock>
 
+## Interactive background (inert-background="off")
+
+`inert-background` defaults to `on` — during `dialog`-mode steps (with mask), `inert` is applied to background sibling subtrees along the modal ancestor chain, blocking screen-reader virtual cursors, find-in-page (Ctrl+F), and voice control from reaching the background; `off` leaves the background untouched, suitable for non-interruptive auxiliary notes (the mask remains; click the mask or press Esc to close).
+
+<DemoBlock title="Interactive background (inert-background=off)">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.getElementById('tour-inert-off').setAttribute('open','')">Start dialog tour</oas-button>
+    <input id="tour-inert-bg-input" placeholder="Background input" aria-label="Background input" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+    <oas-tag id="tour-inert-off-status" type="info">Background focus not tried yet</oas-tag>
+  </oas-space>
+  <oas-tour id="tour-inert-off" mode="dialog" inert-background="off" steps='[{"title":"Non-interruptive tour","description":"With inert-background=off, the background has no inert; use the button in the popup to try focusing the background input."}]'>
+    <div slot="actions" style="display: flex; gap: 8px; align-items: center">
+      <oas-button size="small" onclick="document.getElementById('tour-inert-bg-input').focus(); document.getElementById('tour-inert-off-status').textContent = document.activeElement.id === 'tour-inert-bg-input' ? 'Background input focused (not shielded)' : 'Background focus blocked'">Try focusing background input</oas-button>
+      <oas-button type="primary" size="small" onclick="document.getElementById('tour-inert-off').removeAttribute('open')">Finish</oas-button>
+    </div>
+  </oas-tour>
+</DemoBlock>
+
 ## Lifecycle events
 
 `oas-highlight-start` fires as soon as the step index changes (before any async target wait), while `oas-highlight-end` fires once the highlight has been positioned (positioning only happens after the async target wait resolves); `oas-destroy` fires when the tour closes (including external removal of `open`).

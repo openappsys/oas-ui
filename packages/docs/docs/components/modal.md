@@ -462,6 +462,24 @@ description: 模态对话框，用于需要用户确认或输入的中断场景�
   </oas-modal>
 </DemoBlock>
 
+## 背景可交互（inert-background="off"）
+
+`inert-background` 缺省 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`，阻断读屏虚拟光标、页内查找（Ctrl+F）与语音控制触达背景；设为 `off` 回退为不改背景，适合非中断辅助面板（遮罩仍在；需直接点击背景时配合 `no-mask`）。
+
+<DemoBlock title="背景可交互（inert-background=off）">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.querySelector('#modal-inert-off').setAttribute('visible','')">打开辅助面板</oas-button>
+    <input id="modal-inert-bg-input" placeholder="背景输入框" aria-label="背景输入框" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+  </oas-space>
+  <oas-modal id="modal-inert-off" title="非中断辅助面板" inert-background="off">
+    <p>当前 <code>inert-background="off"</code>：背景未设 <code>inert</code>，读屏与查找可触达背景；点下方按钮可聚焦背景输入框（默认 <code>on</code> 时背景聚焦会被阻断）。</p>
+    <oas-space size="small">
+      <oas-button size="small" onclick="document.getElementById('modal-inert-bg-input').focus(); document.getElementById('modal-inert-off-status').textContent = document.activeElement.id === 'modal-inert-bg-input' ? '背景输入框已聚焦（未屏蔽）' : '背景聚焦被阻断'">尝试聚焦背景输入框</oas-button>
+      <oas-tag id="modal-inert-off-status" type="info">尚未尝试</oas-tag>
+    </oas-space>
+  </oas-modal>
+</DemoBlock>
+
 ## 焦点陷阱与滚动锁开关
 
 `initial-focus` 指定打开时聚焦的元素（CSS 选择器，面板内优先、其次 light DOM，无匹配回退默认焦点）；`no-focus-trap` 关闭 Tab 焦点圈禁（焦点交给宿主自管的场景）；`no-scroll-lock` 关闭 body 滚动锁（页面可继续滚动）。

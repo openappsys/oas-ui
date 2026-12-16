@@ -462,6 +462,24 @@ When `oas-before-close` is blocked with `preventDefault()` (unsaved-data protect
   </oas-modal>
 </DemoBlock>
 
+## Interactive background (inert-background="off")
+
+`inert-background` defaults to `on` — while open, `inert` is applied to background sibling subtrees along the modal ancestor chain, blocking screen-reader virtual cursors, find-in-page (Ctrl+F), and voice control from reaching the background; `off` leaves the background untouched, suitable for non-interruptive auxiliary panels (the mask remains; combine with `no-mask` to click the background directly).
+
+<DemoBlock title="Interactive background (inert-background=off)">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.querySelector('#modal-inert-off').setAttribute('visible','')">Open auxiliary panel</oas-button>
+    <input id="modal-inert-bg-input" placeholder="Background input" aria-label="Background input" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+  </oas-space>
+  <oas-modal id="modal-inert-off" title="Non-interruptive panel" inert-background="off">
+    <p>With <code>inert-background="off"</code>, the background has no <code>inert</code>, so screen readers and find-in-page can reach it; click the button below to focus the background input (default <code>on</code> blocks background focus).</p>
+    <oas-space size="small">
+      <oas-button size="small" onclick="document.getElementById('modal-inert-bg-input').focus(); document.getElementById('modal-inert-off-status').textContent = document.activeElement.id === 'modal-inert-bg-input' ? 'Background input focused (not shielded)' : 'Background focus blocked'">Try focusing background input</oas-button>
+      <oas-tag id="modal-inert-off-status" type="info">Not tried yet</oas-tag>
+    </oas-space>
+  </oas-modal>
+</DemoBlock>
+
 ## Focus trap & scroll lock switches
 
 `initial-focus` specifies which element receives focus on open (a CSS selector; the panel is searched first, then light DOM; falls back to the default focus when nothing matches); `no-focus-trap` turns off the Tab focus trap (for scenarios where the host manages focus itself); `no-scroll-lock` turns off the body scroll lock (the page keeps scrolling).

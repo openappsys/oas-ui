@@ -3,6 +3,7 @@ import {
   mountOverlayPortal,
   portalHostClass,
   getActiveOverlayMaxZ,
+  getActivePortalHosts,
   type OverlayPortalSession,
 } from './overlay-portal.js'
 import { registerOverlayLayer } from './overlay-z.js'
@@ -84,6 +85,22 @@ describe('shared/overlay-portal', () => {
     expect(css, 'padding 归零').toContain('padding: 0')
     expect(css, 'border 归零').toContain('border: 0')
     expect(css, 'box-sizing 固定 border-box').toContain('box-sizing: border-box')
+  })
+
+  it('getActivePortalHosts：只读遍历活跃宿主，挂载入账、retarget 保持、destroy 移除', () => {
+    const { owner, panel, style } = rig()
+    expect(getActivePortalHosts().size).toBe(0)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    expect(getActivePortalHosts().has(s.host)).toBe(true)
+    expect(getActivePortalHosts().size).toBe(1)
+    const target = document.createElement('section')
+    document.body.appendChild(target)
+    expect(s.retarget(target)).toBe(true)
+    expect(getActivePortalHosts().has(s.host), '迁移不重建宿主，引用保持').toBe(true)
+    s.destroy()
+    expect(getActivePortalHosts().has(s.host)).toBe(false)
+    expect(getActivePortalHosts().size).toBe(0)
   })
 
   it('回收：面板移回组件 shadow、宿主移除无孤儿', () => {

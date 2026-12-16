@@ -2,6 +2,7 @@
 
 ## [未发布]
 
+- **fix(ui)：全量三引擎 e2e 连带修复（模态内浮层 inert 豁免与多级导航跨树 ARIA）**：模态背景 `inert` 按不动点豁免 `owner` 位于栈顶模态逻辑子树内的活跃 portal 宿主（修 modal 内已打开的 `append-to` tooltip / select 被误屏蔽不可点，嵌套模态仍只豁免栈顶路径）；`navigation-menu` 默认 portal 态省略跨 shadow 无法解析的悬空 `aria-controls`（保留 `aria-expanded` / `aria-haspopup`，收纳弹层子项判定改读数据模型），消除 axe `aria-valid-attr-value` 违规
 - **feat(ui)：modal / drawer / command / tour 模态背景 `inert` 屏蔽**：新增 `inert-background` 属性（缺省 `on`，`off` 回退不改背景）——模态激活时沿组合祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 与 portal 宿主判定，阻断读屏虚拟光标、页内查找与语音控制触达背景；嵌套模态仅栈顶路径豁免，栈顶关闭自动回退下一层；关闭、切 `off`、断连含打开带插槽直接 `remove()` 均精确还原宿主原有 `inert`）；`modal`（无 `no-mask`）/ `drawer` 原位形态同步补 `@media print` 隐藏；修复跨 Shadow DOM 承载时宿主被误设 `inert` 自锁的问题
 - **feat(ui)：浮层 Fullscreen 适配与打印媒体隐藏**：`owner` 处于 `document.fullscreenElement`（含 `webkitFullscreenElement`）逻辑子树内时，未显式指定 `target` 的 portal 自动挂入全屏元素（页外被屏蔽组件不挂入防幽灵浮层），新增 `OverlayPortalSession.retarget()` 配合共享 `fullscreenchange` 监听（首个自动目标会话启动、末会话销毁断开）在进出全屏时无损迁移宿主（保留面板引用、插槽桥接、变量与焦点，显式 `append-to` 不劫持）；全部 portal 宿主 shadow 注入样式统一追加 `@media print` 隐藏规则，打印不叠印浮层、不删 DOM 不派发关闭事件，切回屏幕恢复原开态
 - **fix(ui)：`visualViewport` 偏移与软键盘遮挡适配**：新增 `getViewportRect()`（含 `offsetLeft` / `offsetTop`，保留 `getViewport()` 既有契约）并纳入 `computePosition` 翻转与双轴夹取；`getKeyboardInset()` 扣除 `offsetTop` 修 iOS 键盘推起时遮挡高估；`popover` / `select` 开态订阅 `visualViewport` 的 `resize` + `scroll` 重定位（键盘推移不触发 `close-on-scroll`）；`share-sheet` 补键盘感知高度收紧；修 `floating` 桶导出对齐

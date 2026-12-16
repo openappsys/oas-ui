@@ -18,6 +18,10 @@
  *   会沿扁平树「shadow 容器 → `<slot>` → 投影 light 节点」传播，把整个模态屏蔽（自锁）。
  *   此时宿主 shadow 内 `<slot>` 之外的独立控件/兄弟分支仍按原规则被设 inert（不过度豁免）；
  *   宿主 light DOM 中不在路径上的兄弟分支同样按原规则处理。
+ * - 模态内浮层豁免：栈顶模态交互面内打开的 append-to 浮层（tooltip / select / popover 等）
+ *   宿主物理上挂在 body 级容器（与模态宿主为兄弟节点），按逻辑子树（config-context 锚点 +
+ *   shadow 跨界）以不动点逐跳收进豁免锚点——「浮层内再开浮层」的多级链同样保持可交互；
+ *   不属于栈顶交互面的外部浮层与下层模态的浮层仍被屏蔽。
  * - 嵌套模态：下层模态不在栈顶豁免路径内即被栈顶屏蔽（读屏/查找不触达背景）；栈顶
  *   关闭释放时重算自动回退，豁免路径切换到下一层模态。
  * - 精确还原：本轮施加时记录每个节点的原始状态；还原时原带 `inert` 的节点保持 inert
@@ -29,6 +33,8 @@
  * 获取返回空操作句柄、重算直接返回。
  */
 
+import { isWithinLogicalSubtree } from '@oas-ui/core/config-context'
+import { getActivePortalHosts } from './overlay-portal.js'
 import { isSsrRuntime } from './ssr-runtime.js'
 
 /** 获取选项：消费方注册 portal 宿主读取器（append-to 会话挂载态返回宿主元素） */
@@ -79,6 +85,28 @@ function collectRoots(entry: InertEntry): InertRoots {
   const host = entry.getPortalHost()
   const anchor = host && host.isConnected ? host : entry.modal
   const roots: InertRoots = { anchors: [anchor], path: [] }
+  // 栈顶模态交互面内打开的 append-to 浮层宿主（与模态宿主同为 body 子级兄弟节点）：
+  // 从「模态元素 + 模态宿主」出发按逻辑子树做不动点收敛——每收进一个浮层宿主即作为
+  // 下一跳豁免锚点，覆盖跨 shadow / slot 桥接 / 多跳 portal（浮层内再开浮层）且与宿主
+  // 登记先后无关。注意只把收进的宿主并入交互锚点，不把已桥接进下层宿主的栈顶组件壳
+  // （entry.modal）并入，否则扁平树 contains 会把下层模态宿主误判为豁免路径。
+  // 循环上限 = 活跃宿主数：每趟至少新增一个宿主才继续，必然在有限趟内收敛。
+  const exemptAnchors = new Set<Element>([entry.modal, anchor])
+  const activePortalHosts = getActivePortalHosts()
+  const maxPasses = activePortalHosts.size
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let added = false
+    for (const h of activePortalHosts) {
+      if (roots.anchors.includes(h) || !h.isConnected) continue
+      const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
+      if (!owner) continue
+      if (![...exemptAnchors].some((a) => isWithinLogicalSubtree(owner, a))) continue
+      roots.anchors.push(h)
+      exemptAnchors.add(h)
+      added = true
+    }
+    if (!added) break
+  }
   let cur: Node | null = flatParent(anchor)
   while (cur && cur !== document.body && cur !== document.documentElement) {
     if (!(cur instanceof HTMLElement)) break

@@ -192,6 +192,24 @@ description: 从屏幕边缘滑出的浮层面板，常用于筛选条件、详�
   </oas-drawer>
 </DemoBlock>
 
+## 背景可交互（inert-background="off"）
+
+`inert-background` 缺省 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`，阻断读屏虚拟光标、页内查找（Ctrl+F）与语音控制触达背景；设为 `off` 回退为不改背景，适合非中断辅助面板（遮罩仍在；需直接点击背景时配合 `no-mask`）。
+
+<DemoBlock title="背景可交互（inert-background=off）">
+  <oas-space size="small">
+    <oas-button type="primary" onclick="document.querySelector('#drawer-inert-off').setAttribute('visible','')">打开辅助抽屉</oas-button>
+    <input id="drawer-inert-bg-input" placeholder="背景输入框" aria-label="背景输入框" style="padding: 6px 12px; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); background: var(--oas-color-bg); color: var(--oas-color-text-primary)">
+  </oas-space>
+  <oas-drawer id="drawer-inert-off" title="非中断辅助抽屉" inert-background="off">
+    <p>当前 <code>inert-background="off"</code>：背景未设 <code>inert</code>，读屏与查找可触达背景；点下方按钮可聚焦背景输入框（默认 <code>on</code> 时背景聚焦会被阻断）。</p>
+    <oas-space size="small">
+      <oas-button size="small" onclick="document.getElementById('drawer-inert-bg-input').focus(); document.getElementById('drawer-inert-off-status').textContent = document.activeElement.id === 'drawer-inert-bg-input' ? '背景输入框已聚焦（未屏蔽）' : '背景聚焦被阻断'">尝试聚焦背景输入框</oas-button>
+      <oas-tag id="drawer-inert-off-status" type="info">尚未尝试</oas-tag>
+    </oas-space>
+  </oas-drawer>
+</DemoBlock>
+
 ## 标题区 / 关闭按钮 / Esc 开关
 
 `no-header` 隐藏整个标题区、`no-close-btn` 隐藏 ✕、`no-esc-close` 禁用 Esc 关闭——把关闭入口的控制权交给宿主。无标题时可读名由 `label` 承担（转发为面板 `aria-label`；否则读屏只播报「对话框」）。
