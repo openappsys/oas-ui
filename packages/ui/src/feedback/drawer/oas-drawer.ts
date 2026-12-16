@@ -539,6 +539,8 @@ export class OASDrawer extends OASElement {
   private titleCache: string | null = null
   /** 动画序号：每次开/关启动自增，旧的动画结束回调据此失效（快速切换防串扰） */
   private animSeq = 0
+  /** 当前在途动画的清理句柄（新一轮动画开始/断连时立即调用，避免旧监听与定时器残留） */
+  private pendingAnimCleanup: (() => void) | null = null
   /** visualViewport 订阅目标（缓存实例，保证 remove 与 add 严格成对，不随全局 getter 替换漂移） */
   private vvTarget: VisualViewport | null = null
   /** visualViewport 变化的 rAF 节流句柄（null = 无挂起） */
@@ -660,6 +662,12 @@ export class OASDrawer extends OASElement {
       document.removeEventListener('pointermove', this.onRailDrag)
       document.removeEventListener('pointerup', this.endRailDrag)
     })
+  }
+
+  override connectedCallback(): void {
+    // 动画清理只注册一次（每次连接一条）：不再每次动画向基类 cleanupFns 追加闭包
+    this.onCleanup(() => this.clearPendingAnim())
+    super.connectedCallback()
   }
 
   protected override render(): void {
@@ -866,16 +874,16 @@ export class OASDrawer extends OASElement {
 
   /**
    * 背景 inert 同步（update 内、显隐边沿之前调用）：visible + 模态（无 no-mask）+ 已连接 +
-   * 开关 on 时持有句柄；portal 宿主变化时重取句柄刷新豁免路径。先于显隐边沿——关闭边沿
-   * 的焦点还原（onClosed → restoreFocus）要求背景已恢复可聚焦；断连态 update 重入
-   * （slotchange 复活路径）由 isConnected 门控只走释放分支，防被移除元素在微任务里
-   * 重新屏蔽背景。
+   * 开关 on 时持有句柄；portal 宿主变化时刷新豁免根——共享层对同模态重复获取原位更新
+   * `getPortalHost` 并作废旧句柄，不重排栈序（下层抽屉热拆 append-to 不得抢走上层栈顶）。
+   * 先于显隐边沿——关闭边沿的焦点还原（onClosed → restoreFocus）要求背景已恢复可聚焦；
+   * 断连态 update 重入（slotchange 复活路径）由 isConnected 门控只走释放分支，防被移除
+   * 元素在微任务里重新屏蔽背景。
    */
   private syncDrawerInert(): void {
     const want = this.hasAttr('visible') && !this.hasAttr('no-mask') && this.isConnected && this.inertBackgroundOn()
     const host = this.portalSession?.host ?? null
     if (want && (!this.releaseDrawerInert || this.inertPortalHost !== host)) {
-      this.releaseDrawerInert?.()
       this.inertPortalHost = host
       this.releaseDrawerInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
     } else if (!want && this.releaseDrawerInert) {
@@ -1178,10 +1186,21 @@ export class OASDrawer extends OASElement {
     if (this.hasAttr('destroy-on-close')) this.replaceChildren()
   }
 
-  /** 动画结束监听：transitionend 或兜底计时（reduced-motion / 环境无过渡）二选一 */
+  /** 取消在途动画的监听与兜底定时器（幂等；新一轮动画开始/断连时调用） */
+  private clearPendingAnim(): void {
+    const cleanup = this.pendingAnimCleanup
+    this.pendingAnimCleanup = null
+    cleanup?.()
+  }
+
+  /**
+   * 动画结束监听：transitionend 或兜底计时（reduced-motion / 环境无过渡）二选一；
+   * 新一轮动作先清理上一轮残留监听/定时器。
+   */
   private emitOnAnimEnd(cb: () => void, guard: () => boolean): void {
     const panel = this.panel
     const seq = ++this.animSeq
+    this.clearPendingAnim()
     if (!panel) {
       if (guard()) cb()
       return
@@ -1190,11 +1209,13 @@ export class OASDrawer extends OASElement {
     const cleanup = (): void => {
       clearTimeout(timer)
       panel.removeEventListener('transitionend', onEnd)
+      if (this.pendingAnimCleanup === cleanup) this.pendingAnimCleanup = null
     }
     const finish = (): void => {
-      if (done || seq !== this.animSeq) return
+      if (done) return
       done = true
       cleanup()
+      if (seq !== this.animSeq) return
       if (guard()) cb()
     }
     const onEnd = (e: Event): void => {
@@ -1204,7 +1225,7 @@ export class OASDrawer extends OASElement {
     }
     const timer = setTimeout(finish, this.animMs() + 60)
     panel.addEventListener('transitionend', onEnd)
-    this.onCleanup(cleanup)
+    this.pendingAnimCleanup = cleanup
   }
 
   /** 动画时长（reduced-motion 降级为 0） */

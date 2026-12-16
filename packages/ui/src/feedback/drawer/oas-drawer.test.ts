@@ -1535,6 +1535,36 @@ describe('OASDrawer 属性-方法撞名回归', () => {
     expect(bg.hasAttribute('inert'), '断连微任务无残留').toBe(false)
   })
 
+  it('下层抽屉热切 append-to 不抢栈顶：B 保持交互、A 新宿主被屏蔽、关 B 回退豁免 A', async () => {
+    const alt = document.createElement('div')
+    alt.id = 'drawer-inert-alt'
+    document.body.appendChild(alt)
+    const hostOf = (owner: HTMLElement): HTMLElement =>
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )!
+    const a = mount({ visible: '', 'append-to': 'body' })
+    await Promise.resolve()
+    const b = mount({ visible: '', 'append-to': 'body' })
+    await Promise.resolve()
+    expect(hostOf(b).hasAttribute('inert'), '前置：B 为栈顶豁免').toBe(false)
+    expect(hostOf(a).hasAttribute('inert'), '前置：A 宿主被 B 屏蔽').toBe(true)
+
+    a.setAttribute('append-to', '#drawer-inert-alt')
+    await Promise.resolve()
+    const hostA = hostOf(a)
+    expect(hostA.parentElement, 'A 新宿主落入 alt 容器').toBe(alt)
+    expect(hostOf(b).hasAttribute('inert'), 'A 热切 append-to 后 B 仍为栈顶可交互').toBe(false)
+    expect(hostA.closest('[inert]'), 'A 新宿主仍被栈顶 B 屏蔽').toBe(alt)
+    expect(alt.hasAttribute('inert'), 'alt 容器被栈顶 B 屏蔽').toBe(true)
+
+    b.removeAttribute('visible')
+    expect(hostA.hasAttribute('inert'), '关 B 后 A 新宿主恢复可交互').toBe(false)
+    expect(hostA.closest('[inert]'), '关 B 后 A 新宿主脱离屏蔽').toBeNull()
+    expect(alt.hasAttribute('inert'), '关 B 后 alt 容器还原').toBe(false)
+    a.removeAttribute('visible')
+  })
+
   it('STYLE 末尾带 @media print 隐藏（原位未 portal 的打印语义）', () => {
     const el = mount()
     const css = el.shadowRoot!.querySelector('style')!.textContent!
@@ -1786,5 +1816,108 @@ describe('OASDrawer 属性-方法撞名回归', () => {
       await nextFrame()
       expect(panel(el).style.top).toBe('')
     })
+  })
+})
+
+describe('OASDrawer 动画监听治理（快速开关 / 清理累积）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function cleanupFnsLength(el: OASDrawer): number {
+    return (el as unknown as { cleanupFns: unknown[] }).cleanupFns.length
+  }
+
+  it('快速连续开关（不等动画结束）：transitionend 监听净增 ≤ 1，旧定时器及时清理', () => {
+    const el = mount()
+    const p = panel(el)
+    const addSpy = vi.spyOn(p, 'addEventListener')
+    const removeSpy = vi.spyOn(p, 'removeEventListener')
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    el.setAttribute('visible', '')
+    el.removeAttribute('visible')
+    el.setAttribute('visible', '')
+    el.removeAttribute('visible')
+    const added = addSpy.mock.calls.filter(([type]) => type === 'transitionend').length
+    const removed = removeSpy.mock.calls.filter(([type]) => type === 'transitionend').length
+    expect(added, '四轮动画各注册一次 transitionend').toBe(4)
+    expect(added - removed, '旧轮次 transitionend 监听已被摘除，净增 ≤ 1').toBeLessThanOrEqual(1)
+    expect(clearSpy.mock.calls.length, '旧轮次兜底定时器被 clearTimeout 及时清理').toBeGreaterThanOrEqual(3)
+    addSpy.mockRestore()
+    removeSpy.mockRestore()
+    clearSpy.mockRestore()
+    el.remove()
+  })
+
+  it('反复完整开关 5 次：cleanupFns 长度不随开关次数线性增长', () => {
+    const el = mount()
+    const p = panel(el)
+    const baseline = cleanupFnsLength(el)
+    for (let i = 0; i < 5; i++) {
+      el.setAttribute('visible', '')
+      p.dispatchEvent(new Event('transitionend'))
+      el.removeAttribute('visible')
+      p.dispatchEvent(new Event('transitionend'))
+    }
+    expect(cleanupFnsLength(el), '每轮动画不向基类 cleanupFns 追加闭包').toBe(baseline)
+    el.remove()
+  })
+
+  it('过期动画的 transitionend / 定时器不执行旧回调，末次开/关各恰好一次', () => {
+    const el = mount()
+    const p = panel(el)
+    const opened: number[] = []
+    const closed: number[] = []
+    el.addEventListener('oas-opened', () => opened.push(1))
+    el.addEventListener('oas-closed', () => closed.push(1))
+
+    const listeners: EventListener[] = []
+    const origAdd = p.addEventListener.bind(p)
+    const addSpy = vi.spyOn(p, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'transitionend') listeners.push(listener as EventListener)
+      origAdd(type, listener, options)
+    })
+    const timers: Array<() => void> = []
+    const origSetTimeout = globalThis.setTimeout.bind(globalThis)
+    const timerSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      handler: TimerHandler,
+      timeout?: number,
+      ...args: unknown[]
+    ) => {
+      if (typeof handler === 'function') timers.push(() => handler(...args))
+      return origSetTimeout(handler, timeout, ...args)
+    }) as unknown as typeof setTimeout)
+
+    el.setAttribute('visible', '')
+    el.removeAttribute('visible')
+    el.setAttribute('visible', '')
+    el.removeAttribute('visible')
+    expect(listeners.length, '四轮动画各注册一次 transitionend 监听').toBe(4)
+    expect(timers.length, '四轮动画各挂一个兜底定时器').toBe(4)
+
+    const staleEvent = { target: p, propertyName: 'transform' } as unknown as Event
+    for (const fn of listeners.slice(0, -1)) fn.call(p, staleEvent)
+    for (const fn of timers.slice(0, -1)) fn()
+    expect(opened.length, '过期打开回调不派发 oas-opened').toBe(0)
+    expect(closed.length, '过期关闭回调不派发 oas-closed').toBe(0)
+
+    p.dispatchEvent(new Event('transitionend'))
+    expect(closed.length, '末次关闭恰好一次').toBe(1)
+    expect(opened.length).toBe(0)
+    el.setAttribute('visible', '')
+    p.dispatchEvent(new Event('transitionend'))
+    expect(opened.length, '末次打开恰好一次').toBe(1)
+    expect(closed.length).toBe(1)
+    p.dispatchEvent(new Event('transitionend'))
+    expect(opened.length).toBe(1)
+    expect(closed.length).toBe(1)
+
+    addSpy.mockRestore()
+    timerSpy.mockRestore()
+    el.remove()
   })
 })

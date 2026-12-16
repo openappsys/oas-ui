@@ -1410,4 +1410,40 @@ describe('OASTour inert-background', () => {
     el.removeAttribute('open')
     expect(bg.hasAttribute('inert')).toBe(false)
   })
+
+  it('下层 tour 热切 append-to 不抢栈顶：B 保持交互、A 新宿主被屏蔽、关 B 回退豁免 A', () => {
+    const alt = document.createElement('div')
+    alt.id = 'tour-inert-alt'
+    document.body.appendChild(alt)
+    const steps = JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }])
+    const hostOf = (owner: HTMLElement): HTMLElement =>
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-tour')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )!
+    const make = (): OASTour => {
+      const el = new OASTour()
+      el.setAttribute('steps', steps)
+      el.setAttribute('append-to', 'body')
+      document.body.appendChild(el)
+      el.setAttribute('open', '')
+      return el
+    }
+    const a = make()
+    const b = make()
+    expect(hostOf(b).hasAttribute('inert'), '前置：B 为栈顶豁免').toBe(false)
+    expect(hostOf(a).hasAttribute('inert'), '前置：A 宿主被 B 屏蔽').toBe(true)
+
+    a.setAttribute('append-to', '#tour-inert-alt')
+    const hostA = hostOf(a)
+    expect(hostA.parentElement, 'A 新宿主落入 alt 容器').toBe(alt)
+    expect(hostOf(b).hasAttribute('inert'), 'A 热切 append-to 后 B 仍为栈顶可交互').toBe(false)
+    expect(hostA.closest('[inert]'), 'A 新宿主仍被栈顶 B 屏蔽').toBe(alt)
+    expect(alt.hasAttribute('inert'), 'alt 容器被栈顶 B 屏蔽').toBe(true)
+
+    b.removeAttribute('open')
+    expect(hostA.hasAttribute('inert'), '关 B 后 A 新宿主恢复可交互').toBe(false)
+    expect(hostA.closest('[inert]'), '关 B 后 A 新宿主脱离屏蔽').toBeNull()
+    expect(alt.hasAttribute('inert'), '关 B 后 alt 容器还原').toBe(false)
+    a.removeAttribute('open')
+  })
 })

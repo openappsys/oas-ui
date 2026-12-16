@@ -714,14 +714,15 @@ export class OASCommand extends OASElement {
   /**
    * 背景 inert 同步（update 内、syncPortal 之后、显隐边沿之前调用）：open + 已连接 + 开关 on
    * 时持有句柄（打开即模态——全屏遮罩 + 焦点圈禁，无 no-mask 回退通道）；portal 宿主变化时
-   * 重取句柄刷新豁免路径。关闭边沿必须先于 onClose 归还焦点释放——真实浏览器对仍带 inert
-   * 的背景子树调用 focus() 是 no-op。断连即时释放，防被移除元素在断连微任务里重新屏蔽背景。
+   * 刷新豁免根——共享层对同模态重复获取原位更新 `getPortalHost` 并作废旧句柄，不重排栈序
+   * （下层 command 热拆 append-to 不得抢走上层栈顶）。关闭边沿必须先于 onClose 归还焦点释放
+   * ——真实浏览器对仍带 inert 的背景子树调用 focus() 是 no-op。断连即时释放，防被移除元素
+   * 在断连微任务里重新屏蔽背景。
    */
   private syncCommandInert(): void {
     const want = this.hasAttr('open') && this.isConnected && this.inertBackgroundOn()
     const host = this.portalSession?.host ?? null
     if (want && (!this.releaseCommandInert || this.inertPortalHost !== host)) {
-      this.releaseCommandInert?.()
       this.inertPortalHost = host
       this.releaseCommandInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
     } else if (!want && this.releaseCommandInert) {

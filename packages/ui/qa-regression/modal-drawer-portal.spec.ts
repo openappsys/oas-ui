@@ -865,3 +865,198 @@ test('modal no-footer 默认插槽 oas-input 收尾：Tab/Shift+Tab 循环不出
     'Shift+Tab 回嵌套圈末（oas-input 宿主）',
   ).toBe(true)
 })
+
+// —— 动画监听治理：append-to=body 快速连续开关（可视带夹取态）——
+// 动画被新一轮开关取代时旧监听/定时器必须立即清理：最终事件各一次、无重复 oas-closed、
+// 无残留孤儿宿主、闭包不累积、关闭后夹取内联清零且焦点归还触发器。
+
+/** 可控 visualViewport 桩（压缩可视带）：让 modal / drawer 进入可视带夹取态 */
+const RAPID_VV_INIT = `
+  const listeners = new Map()
+  const viewport = {
+    width: 800, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1,
+    addEventListener(type, fn) {
+      let set = listeners.get(type)
+      if (!set) listeners.set(type, (set = new Set()))
+      set.add(fn)
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn)
+    },
+  }
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => viewport })
+`
+
+async function rapidToggleScenario(
+  page: import('@playwright/test').Page,
+  tag: 'oas-modal' | 'oas-drawer',
+): Promise<void> {
+  const portalSel = tag === 'oas-modal' ? '.oas-portal-modal' : '.oas-portal-drawer'
+  const pagePath = tag === 'oas-modal' ? '/components/modal.html' : '/components/drawer.html'
+  const consoleMsgs: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
+    // firefox 引擎级 scroll-linked 提示（非组件告警）
+    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
+  })
+  // 固定非减弱动画：快速开关间隔须短于开合过渡时长（不受宿主系统「关闭动画」偏好影响）
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(RAPID_VV_INIT)
+  await page.goto(pagePath, { waitUntil: 'domcontentloaded' })
+  await up(page, tag)
+
+  await page.evaluate((htmlTag) => {
+    const trigger = document.createElement('button')
+    trigger.id = 'rapid-trigger'
+    trigger.textContent = '切换浮层'
+    document.body.appendChild(trigger)
+    const comp = document.createElement(htmlTag)
+    comp.id = 'rapid-comp'
+    comp.setAttribute('append-to', 'body')
+    comp.innerHTML = '<p>快速开关正文</p><span slot="title">快速开关</span>'
+    document.body.appendChild(comp)
+    const state = { opened: 0, closed: 0 }
+    ;(window as unknown as { __rapidState?: typeof state }).__rapidState = state
+    comp.addEventListener('oas-opened', () => state.opened++)
+    comp.addEventListener('oas-closed', () => state.closed++)
+    trigger.addEventListener('click', () => comp.setAttribute('visible', ''))
+  }, tag)
+  await up(page, '#rapid-comp')
+
+  // 首次打开：等打开稳态，确认已在可视带压缩态写入夹取内联
+  await page.evaluate(() => {
+    const trigger = document.getElementById('rapid-trigger') as HTMLButtonElement
+    trigger.focus()
+    trigger.click()
+  })
+  await page.waitForFunction(
+    ({ sel, compId }) => {
+      const comp = document.getElementById(compId)
+      const host = [...document.querySelectorAll<HTMLElement>(sel)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      if (!host) return false
+      const panel = host.shadowRoot?.querySelector('[part="dialog"], [part="panel"]') as HTMLElement | null
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    { sel: portalSel, compId: 'rapid-comp' },
+    { timeout: 5000 },
+  )
+  const clamped = await page.evaluate((sel) => {
+    const comp = document.getElementById('rapid-comp')
+    const host = [...document.querySelectorAll<HTMLElement>(sel)].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )!
+    const panel = (host.shadowRoot!.querySelector('[part="dialog"]') ??
+      host.shadowRoot!.querySelector('[part="panel"]')) as HTMLElement
+    return { top: panel.style.top, maxHeight: panel.style.maxHeight }
+  }, portalSel)
+  expect(clamped.top, '可视带压缩态下写入夹取定位内联').not.toBe('')
+  expect(clamped.maxHeight, '可视带压缩态下写入夹取高度上限内联').not.toBe('')
+
+  // 关闭首次打开的浮层并复位事件计数，再进入快速连续开关循环
+  await page.evaluate(() => document.getElementById('rapid-comp')!.removeAttribute('visible'))
+  await page.waitForFunction(
+    () => (window as unknown as { __rapidState?: { closed: number } }).__rapidState?.closed === 1,
+    null,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => {
+    const state = (window as unknown as { __rapidState: { opened: number; closed: number } }).__rapidState
+    state.opened = 0
+    state.closed = 0
+  })
+
+  // 快速连续点击开 → 关 ×3（同一任务内同步点击，远短于开合过渡时长，旧动画必然被下一轮取代）
+  await page.evaluate(() => {
+    const comp = document.getElementById('rapid-comp')!
+    const trigger = document.getElementById('rapid-trigger') as HTMLButtonElement
+    const closeBtn = (): HTMLButtonElement | null => {
+      const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal, .oas-portal-drawer')]
+      const host = hosts.find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      return (
+        host?.shadowRoot?.querySelector<HTMLButtonElement>('[part="close"]') ??
+        comp.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')
+      )
+    }
+    for (let i = 0; i < 3; i++) {
+      trigger.focus()
+      trigger.click()
+      const btn = closeBtn()
+      if (!btn) throw new Error('close button not found in portal host')
+      btn.click()
+    }
+    // 末次完整打开：打开动画正常播完（只此一次 oas-opened）
+    trigger.focus()
+    trigger.click()
+  })
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __rapidState: { opened: number } }).__rapidState.opened), {
+      timeout: 5000,
+    })
+    .toBe(1)
+  // 末次关闭：走关闭按钮真实点击链（只此一次 oas-closed）
+  await page.evaluate(() => {
+    const comp = document.getElementById('rapid-comp')!
+    const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal, .oas-portal-drawer')]
+    const host = hosts.find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )
+    const btn =
+      host?.shadowRoot?.querySelector<HTMLButtonElement>('[part="close"]') ??
+      comp.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')
+    btn?.click()
+  })
+  await page.waitForFunction(
+    () => (window as unknown as { __rapidState?: { closed: number } }).__rapidState?.closed === 1,
+    null,
+    { timeout: 5000 },
+  )
+  // 收尾稳定窗口：等两帧渲染后再抓重复/迟到事件
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))))
+  const state = await page.evaluate(
+    () => (window as unknown as { __rapidState: { opened: number; closed: number } }).__rapidState,
+  )
+  expect(state.opened, '快速开关后 oas-opened 仅末次一次').toBe(1)
+  expect(state.closed, '快速开关后 oas-closed 无重复（仅末次一次）').toBe(1)
+  await page.waitForFunction(
+    (sel) => {
+      const comp = document.getElementById('rapid-comp')
+      return ![...document.querySelectorAll<HTMLElement>(sel)].some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+    },
+    portalSel,
+    { timeout: 5000 },
+  )
+  const orphans = await page.evaluate((sel) => {
+    const comp = document.getElementById('rapid-comp')
+    return [...document.querySelectorAll<HTMLElement>(sel)].filter(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    ).length
+  }, portalSel)
+  expect(orphans, '关闭后无残留孤儿 portal 宿主').toBe(0)
+  // 关闭后夹取内联清零 + 焦点归还触发器
+  const after = await page.evaluate((htmlTag) => {
+    const comp = document.getElementById('rapid-comp')!
+    const panel = comp.shadowRoot!.querySelector<HTMLElement>('[part="dialog"], [part="panel"]')!
+    return { top: panel.style.top, maxHeight: panel.style.maxHeight, tag: comp.tagName.toLowerCase() === htmlTag }
+  }, tag)
+  expect(after.tag, '组件本体仍在文档').toBe(true)
+  expect(after.top, '关闭后夹取 top 内联清零').toBe('')
+  expect(after.maxHeight, '关闭后夹取 maxHeight 内联清零').toBe('')
+  await page.waitForFunction(() => document.activeElement?.id === 'rapid-trigger', null, { timeout: 5000 })
+  expect(consoleMsgs, 'console 零告警').toEqual([])
+}
+
+test('modal append-to=body：快速连续开关（可视带夹取态）无孤儿宿主、事件各一次、焦点归还', async ({ page }) => {
+  await rapidToggleScenario(page, 'oas-modal')
+})
+
+test('drawer append-to=body：快速连续开关（可视带夹取态）无孤儿宿主、事件各一次、焦点归还', async ({ page }) => {
+  await rapidToggleScenario(page, 'oas-drawer')
+})

@@ -7,7 +7,9 @@
  * 本设施在模态激活期间沿「模态祖先链」对背景兄弟子树施加 `inert` 属性，关闭时精确还原。
  *
  * 语义（登记序栈）：
- * - 活跃模态集合按「最近激活」排序，末位为栈顶；每次集合变化全量重算。
+ * - 活跃模态集合按「首次激活」排序，末位为栈顶；仅首开（入栈）与关闭（出栈）改变栈序，
+ *   同模态重复获取（如 portal 宿主挂载/迁移/热拆刷新豁免根）原位更新 `getPortalHost`，不重排栈序；
+ *   每次集合或豁免根变化全量重算。
  * - 只豁免**栈顶模态**的可交互扁平树根路径：路径 = 锚点元素（原位形态 = 组件元素；
  *   portal 形态 = portal 宿主——交互面已随面板搬入宿主）及其到 body 的**扁平树**祖先链
  *   （经 `flatParent`：被投影的 light 节点走 assignedSlot，shadow 顶层节点走 host，其余取
@@ -50,11 +52,13 @@ interface InertEntry {
   /** 模态组件元素（登记身份；原位形态的可交互锚点） */
   modal: HTMLElement
   getPortalHost: () => HTMLElement | null
-  /** 同模态重复获取后旧句柄作废标记（旧句柄释放不得误删新条目） */
+  /** 条目是否仍在活跃集合（关闭或断连清理后置 false，句柄随之失效） */
   alive: boolean
+  /** 获取代次：同模态重复获取原位刷新豁免根时递增，仅最新代句柄可释放该条目 */
+  generation: number
 }
 
-/** 活跃模态集合：登记序 = 激活序，末位为栈顶（最近激活） */
+/** 活跃模态集合：登记序 = 首次激活序，末位为栈顶（同模态刷新豁免根不重排） */
 const activeEntries: InertEntry[] = []
 /** 本轮已施加 inert 的节点账本（含原始状态；重算前精确还原，只还原本轮登记的节点） */
 let applied: Array<{ node: HTMLElement; hadInert: boolean }> = []
@@ -173,8 +177,9 @@ function isInsideRoot(node: HTMLElement, roots: InertRoots): boolean {
   return roots.anchors.some((r) => r !== node && (r.contains(node) || composedContains(r, node)))
 }
 
-/** 对一个子树施加 inert 并记录原始状态（原带 inert 的节点只登记不重复写——保持原状） */
+/** 对一个子树施加 inert 并记录原始状态（原带 inert 的节点只登记不重复写；断连节点跳过不持有） */
 function applyNode(node: HTMLElement): void {
+  if (!node.isConnected) return
   const hadInert = node.hasAttribute('inert')
   applied.push({ node, hadInert })
   if (!hadInert) node.setAttribute('inert', '')
@@ -203,12 +208,21 @@ function applyUnder(parent: HTMLElement | ShadowRoot, roots: InertRoots): void {
  */
 function recompute(): void {
   for (const rec of applied) {
-    if (rec.hadInert) rec.node.setAttribute('inert', '')
-    else rec.node.removeAttribute('inert')
+    if (rec.hadInert) {
+      // 原带 inert 的节点仅在仍连接时补写保持原状；断连节点不触碰（账本随本轮清空释放引用）
+      if (rec.node.isConnected) rec.node.setAttribute('inert', '')
+    } else {
+      // 本轮由我们加上的 inert 无论断连与否都必须移除——断连节点移除属性安全无副作用，
+      // 避免框架摘下→重算→插回后残留 inert（重挂再被 applyNode 误记为原生 inert 而永久屏蔽）
+      rec.node.removeAttribute('inert')
+    }
   }
   applied = []
   for (let i = activeEntries.length - 1; i >= 0; i--) {
-    if (!activeEntries[i]!.modal.isConnected) activeEntries.splice(i, 1)
+    if (!activeEntries[i]!.modal.isConnected) {
+      activeEntries[i]!.alive = false
+      activeEntries.splice(i, 1)
+    }
   }
   if (activeEntries.length === 0) return
   if (typeof document === 'undefined' || isSsrRuntime()) return
@@ -219,29 +233,33 @@ function recompute(): void {
 }
 
 /**
- * 获取模态背景 inert 句柄：登记进活跃集合（重复登记同模态则旧句柄作废并置顶）并重算。
- * 返回释放函数（幂等）：从集合移除并重算还原。组件在关闭/切 off/断连时必须调用，
+ * 获取模态背景 inert 句柄并重算：
+ * - 首次获取（新开模态）：入栈尾成为栈顶；
+ * - 同模态重复获取（portal 宿主挂载/迁移/热拆刷新豁免根）：原位更新 `getPortalHost`，
+ *   栈位不变，代次递增使旧释放句柄失效（旧句柄释放为 no-op，不误删当前登记）。
+ * 返回释放函数（幂等，仅当前代可移除条目并重算还原）。组件在关闭/切 off/断连时必须调用，
  * 否则依赖 recompute 的断连残留兜底（下次集合变化时清理）。
  */
 export function acquireModalInert(modal: HTMLElement, options?: ModalInertOptions): () => void {
   if (typeof document === 'undefined' || isSsrRuntime()) return () => {}
-  const prev = activeEntries.findIndex((e) => e.modal === modal)
-  if (prev >= 0) {
-    activeEntries[prev]!.alive = false
-    activeEntries.splice(prev, 1)
+  const getPortalHost = options?.getPortalHost ?? (() => null)
+  let entry = activeEntries.find((e) => e.modal === modal)
+  if (entry) {
+    entry.getPortalHost = getPortalHost
+    entry.generation += 1
+  } else {
+    entry = { modal, getPortalHost, alive: true, generation: 1 }
+    activeEntries.push(entry)
   }
-  const entry: InertEntry = {
-    modal,
-    getPortalHost: options?.getPortalHost ?? (() => null),
-    alive: true,
-  }
-  activeEntries.push(entry)
+  const current = entry
+  const generation = current.generation
   recompute()
   let released = false
   return () => {
-    if (released || !entry.alive) return
+    if (released || !current.alive || current.generation !== generation) return
     released = true
-    const idx = activeEntries.indexOf(entry)
+    current.alive = false
+    const idx = activeEntries.indexOf(current)
     if (idx >= 0) activeEntries.splice(idx, 1)
     recompute()
   }

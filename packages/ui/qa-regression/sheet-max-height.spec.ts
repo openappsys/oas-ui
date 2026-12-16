@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
 
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
+const builtSheetMaxHeight = fileURLToPath(new URL('../dist/shared/sheet-max-height.js', import.meta.url))
+const builtSsrRuntime = fileURLToPath(new URL('../dist/shared/ssr-runtime.js', import.meta.url))
 const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
 
 /** 与组件 KEYBOARD_SAFE_MARGIN 对齐：可见视口上下各留 8px */
@@ -69,6 +71,12 @@ async function openFixture(page: Page): Promise<void> {
   await page.addInitScript(VV_INIT)
   await page.route('**/__qa_sheet_cap_cdn__/**', (route) =>
     route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
+  )
+  await page.route('**/__qa_sheet_cap_mod__/sheet-max-height.js', (route) =>
+    route.fulfill({ path: builtSheetMaxHeight, contentType: 'text/javascript' }),
+  )
+  await page.route('**/__qa_sheet_cap_mod__/ssr-runtime.js', (route) =>
+    route.fulfill({ path: builtSsrRuntime, contentType: 'text/javascript' }),
   )
   await page.route('**/__qa_sheet_cap_page__', (route) =>
     route.fulfill({
@@ -293,6 +301,62 @@ for (const component of ['bottom-sheet', 'share-sheet'] as const) {
       expect(consoleOf(page), 'console 零告警').toEqual([])
     })
 
+    test('0px / min(0px, 50%) / 小包含块 calc(50% - 1000px)：键盘态精确收紧到 0，不回退视口或比例放大', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 800, height: 2400 })
+      await openFixture(page)
+      const vh = await page.evaluate(() => window.innerHeight)
+      const bandTop = 120
+      const bandHeight = 480 // 可见带 limit = 464，远大于 0
+      const stageHeight = 400 // 小包含块：50% = 200 < 1000 → 真实夹取为 0；若误按视口 2400 直解则得 200
+
+      await page.evaluate((height) => {
+        document.getElementById('tiny-stage')?.remove()
+        const stage = document.createElement('div')
+        stage.id = 'tiny-stage'
+        stage.style.cssText = `width: 600px; height: ${height}px; transform: scale(1); position: relative;`
+        document.body.appendChild(stage)
+      }, stageHeight)
+
+      const cases = [
+        { label: 'zero-px', cap: '0px', portalOff: false, containerId: undefined },
+        { label: 'min-zero', cap: 'min(0px, 50%)', portalOff: false, containerId: undefined },
+        {
+          label: 'tiny-calc',
+          cap: 'calc(50% - 1000px)',
+          portalOff: true,
+          containerId: 'tiny-stage',
+        },
+      ]
+      for (const item of cases) {
+        const id = `${component}-${item.label}`
+        await mountSheet(page, {
+          component,
+          id,
+          cap: item.cap,
+          portalOff: item.portalOff,
+          containerId: item.containerId,
+        })
+
+        await setViewport(page, { offsetTop: bandTop, height: bandHeight })
+        await expect
+          .poll(async () => (await readPanel(page, id, component)).inline, {
+            message: `${item.cap} 夹取为 0 时内联上限应为 0px`,
+          })
+          .toBe('0px')
+
+        const snap = await readPanel(page, id, component)
+        expect(snap.computed, `${item.cap} computed 上限为 0`).toBe(0)
+        expect(snap.height, `${item.cap} 面板实测高度为 0`).toBe(0)
+        expect(snap.probes, `${item.cap} 探针用完即删`).toBe(0)
+
+        await setViewport(page, { offsetTop: 0, height: vh })
+        await expect.poll(async () => (await readPanel(page, id, component)).inline).toBe('')
+      }
+      expect(consoleOf(page), 'console 零告警').toEqual([])
+    })
+
     test('暗色：50% / none / calc(50% - 50px) 收紧口径一致、面板底色为暗色 token', async ({ page }) => {
       await openFixture(page)
       const vh = await page.evaluate(() => window.innerHeight)
@@ -318,3 +382,107 @@ for (const component of ['bottom-sheet', 'share-sheet'] as const) {
     })
   })
 }
+
+test('探针精确夹取契约：0px / 小包含块 calc(50% - 1000px) 返回 0，超大 calc 不被哨兵误杀，未夹取 % 安全回退', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 2400 })
+  await openFixture(page)
+
+  const result = await page.evaluate(async () => {
+    const moduleUrl = '/__qa_sheet_cap_mod__/sheet-max-height.js'
+    const { resolveSheetMaxHeightPx } = (await import(moduleUrl)) as {
+      resolveSheetMaxHeightPx: (sheet: HTMLElement, cssVarName: string, fallbackRatio: number) => number | null
+    }
+    const cssVar = '--oas-probe-contract-max-height'
+    const host = document.createElement('div')
+    const sheet = document.createElement('div')
+    sheet.style.cssText = 'position: fixed;'
+    host.appendChild(sheet)
+    document.body.appendChild(host)
+
+    const read = (raw: string, withCustomVar = true): number | null => {
+      sheet.style.maxHeight = raw
+      if (withCustomVar) sheet.style.setProperty(cssVar, raw)
+      else sheet.style.removeProperty(cssVar)
+      return resolveSheetMaxHeightPx(sheet, cssVar, 0.8)
+    }
+
+    const stage = document.createElement('div')
+    stage.style.cssText = 'width: 600px; height: 400px; transform: scale(1); position: relative;'
+    document.body.appendChild(stage)
+    const stageSheet = document.createElement('div')
+    stageSheet.style.cssText = 'position: fixed; max-height: calc(50% - 1000px);'
+    stageSheet.style.setProperty(cssVar, 'calc(50% - 1000px)')
+    stage.appendChild(stageSheet)
+    const tinyStageCalc = resolveSheetMaxHeightPx(stageSheet, cssVar, 0.8)
+    const tinyStageProbes = stage.querySelectorAll('[data-oas-sheet-probe]').length
+    stage.remove()
+
+    // 模拟不定高包含块：浏览器对探针 computed max-height 返回 none（即便残留布局读数也不得采信）
+    const realGcs = window.getComputedStyle.bind(window)
+    let simulatedNone: number | null = null
+    let simulatedNoneComplex: number | null = null
+    let simulated120k: number | null = null
+    let probeMaxOverride: string | null = null
+    const gcsSpy = (target: Element, pseudo?: string | null): CSSStyleDeclaration => {
+      const cs = realGcs(target, pseudo ?? undefined)
+      if (target instanceof HTMLElement && target.hasAttribute('data-oas-sheet-probe')) {
+        return new Proxy(cs, {
+          get(t, prop, receiver) {
+            if (prop === 'maxHeight') return probeMaxOverride ?? 'none'
+            if (prop === 'height') return '100000px'
+            return Reflect.get(t, prop, receiver)
+          },
+        })
+      }
+      return cs
+    }
+    window.getComputedStyle = gcsSpy as typeof window.getComputedStyle
+    try {
+      simulatedNone = read('50%')
+      simulatedNoneComplex = read('clamp(200px, 50%, 500px)')
+      // 模拟将 max-height 解析为纯 px 的引擎：探针满高停留在 100000px，声明 120000px 应返回 120000 而非截断值
+      probeMaxOverride = '120000px'
+      simulated120k = read('calc(50% + 118800px)')
+    } finally {
+      window.getComputedStyle = realGcs
+    }
+
+    const out = {
+      vh: window.innerHeight,
+      zeroPx: read('0px'),
+      calcNegative: read('calc(50% - 1000px)'),
+      minZero: read('min(0px, 50%)'),
+      tinyStageCalc,
+      tinyStageProbes,
+      // vh = 2400：calc(100vh + 97600px) = 100000px，computed max-height 解析为纯 px 100000px
+      hugeExact: read('calc(100vh + 97600px)'),
+      huge120k: read('calc(100vh + 117600px)'),
+      // 含 % 的 min() 使 computed max-height 保留表达式且无法直解，真实布局满高 100000px 照返
+      hugeExpr: read('min(calc(50% + 98800px), 100000px)'),
+      hugeNoVar: read('calc(100vh + 97600px)', false),
+      simulatedNone,
+      simulatedNoneComplex,
+      simulated120k,
+      probesLeft: host.querySelectorAll('[data-oas-sheet-probe]').length,
+    }
+    host.remove()
+    return out
+  })
+
+  expect(result.zeroPx).toBe(0)
+  expect(result.calcNegative, '同一 2400px 视口下 body 直挂 fixed 包含块为视口：50% - 1000px = 200').toBe(200)
+  expect(result.minZero).toBe(0)
+  expect(result.tinyStageCalc, '400px 包含块下 calc(50% - 1000px) 必须为 0，不得按视口 2400 放大为 200').toBe(0)
+  expect(result.tinyStageProbes).toBe(0)
+  expect(result.hugeExact, '100000px 真实夹取不被期望高度哨兵误杀').toBe(100000)
+  expect(result.huge120k, '120000px 真实上限返回 120000').toBe(120000)
+  expect(result.hugeExpr, '保留表达式的 100000px 上限不被期望高度哨兵误杀').toBe(100000)
+  expect(result.hugeNoVar, '未设自定义变量时同样返回 100000 而非 2400*0.8').toBe(100000)
+  expect(result.simulatedNone, 'computed max-height 为 none 时纯 % 走视口回退').toBe((result.vh * 50) / 100)
+  expect(result.simulatedNoneComplex, 'computed max-height 为 none 时复杂表达式回退 null 不放大').toBeNull()
+  expect(result.simulated120k, 'computed max-height 解析为 120000px 时返回精确解析值而非探针满高 100000').toBe(120000)
+  expect(result.probesLeft).toBe(0)
+  expect(consoleOf(page), 'console 零告警').toEqual([])
+})

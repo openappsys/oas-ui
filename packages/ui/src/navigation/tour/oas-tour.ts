@@ -620,7 +620,9 @@ export class OASTour extends OASElement {
 
   /**
    * 背景 inert 同步（update 内 open 解析后调用）：open + 已连接 + 开关 on + 当前步骤
-   * mode === 'dialog' 时持有句柄；切到非 dialog 步骤 / 关闭 / 切 off / 断连即时释放。
+   * mode === 'dialog' 时持有句柄；portal 宿主变化时刷新豁免根——共享层对同模态重复获取
+   * 原位更新 `getPortalHost` 并作废旧句柄，不重排栈序（下层 tour 热拆 append-to 不得抢走
+   * 上层栈顶）。切到非 dialog 步骤 / 关闭 / 切 off / 断连即时释放。
    * 断连态 update 重入（slotchange 复活路径）由 isConnected 门控只走释放分支，防被移除
    * 元素在微任务里重新屏蔽背景。
    */
@@ -628,7 +630,6 @@ export class OASTour extends OASElement {
     const want = open && this.isConnected && this.inertBackgroundOn() && this.currentStepMode() === 'dialog'
     const host = this.portalSession?.host ?? null
     if (want && (!this.releaseTourInert || this.inertPortalHost !== host)) {
-      this.releaseTourInert?.()
       this.inertPortalHost = host
       this.releaseTourInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
     } else if (!want && this.releaseTourInert) {

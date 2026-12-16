@@ -2045,4 +2045,31 @@ describe('OASCommand 多级导航', () => {
     el.removeAttribute('open')
     expect(document.activeElement, '关闭归还触发器而非面板内搜索框').toBe(trigger)
   })
+
+  it('下层 command 热切 append-to 不抢栈顶：B 保持交互、A 新宿主被屏蔽、关 B 回退豁免 A', () => {
+    const alt = document.createElement('div')
+    alt.id = 'command-inert-alt'
+    document.body.appendChild(alt)
+    const hostOf = (owner: HTMLElement): HTMLElement =>
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-command')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )!
+    const a = mount({ open: '', 'append-to': 'body' })
+    const b = mount({ open: '', 'append-to': 'body' })
+    expect(hostOf(b).hasAttribute('inert'), '前置：B 为栈顶豁免').toBe(false)
+    expect(hostOf(a).hasAttribute('inert'), '前置：A 宿主被 B 屏蔽').toBe(true)
+
+    a.setAttribute('append-to', '#command-inert-alt')
+    const hostA = hostOf(a)
+    expect(hostA.parentElement, 'A 新宿主落入 alt 容器').toBe(alt)
+    expect(hostOf(b).hasAttribute('inert'), 'A 热切 append-to 后 B 仍为栈顶可交互').toBe(false)
+    expect(hostA.closest('[inert]'), 'A 新宿主仍被栈顶 B 屏蔽').toBe(alt)
+    expect(alt.hasAttribute('inert'), 'alt 容器被栈顶 B 屏蔽').toBe(true)
+
+    b.removeAttribute('open')
+    expect(hostA.hasAttribute('inert'), '关 B 后 A 新宿主恢复可交互').toBe(false)
+    expect(hostA.closest('[inert]'), '关 B 后 A 新宿主脱离屏蔽').toBeNull()
+    expect(alt.hasAttribute('inert'), '关 B 后 alt 容器还原').toBe(false)
+    a.removeAttribute('open')
+  })
 })

@@ -323,6 +323,143 @@ describe('shared/overlay-inert', () => {
     expect(bg.hasAttribute('inert')).toBe(false)
   })
 
+  it('非栈顶模态重复获取原位刷新豁免根：不重排栈序，栈顶模态保持可交互，旧句柄释放为 no-op', () => {
+    const a = child('modal-a-refresh')
+    const hostA1 = child('host-a1')
+    const hostA2 = child('host-a2')
+    const b = child('modal-b-refresh')
+    const hostB = child('host-b-refresh')
+    const bg = child('bg-refresh')
+
+    const releaseA1 = acquireModalInert(a, { getPortalHost: () => hostA1 })
+    const releaseB = acquireModalInert(b, { getPortalHost: () => hostB })
+    expect(hostA1.hasAttribute('inert'), '下层宿主 A1 被栈顶 B 屏蔽').toBe(true)
+    expect(hostB.hasAttribute('inert'), '栈顶 B 可交互').toBe(false)
+
+    // A 的 portal 宿主迁移/热拆（迁入外层容器 hostA1 内的 A2 接管），仅重取 A 句柄刷新豁免根
+    hostA1.appendChild(hostA2)
+    const releaseA2 = acquireModalInert(a, { getPortalHost: () => hostA2 })
+    expect(hostB.hasAttribute('inert'), 'A 刷新豁免根后栈顶仍是 B').toBe(false)
+    expect(hostA2.closest('[inert]'), 'A 的新宿主所在子树仍被栈顶 B 屏蔽').toBe(hostA1)
+    expect(bg.hasAttribute('inert'), '背景保持屏蔽').toBe(true)
+
+    // 旧句柄在新句柄返回后调用为 no-op，不得误删新登记或重排
+    releaseA1()
+    expect(hostB.hasAttribute('inert'), '旧句柄释放不影响栈顶 B').toBe(false)
+    expect(hostA2.closest('[inert]'), '旧句柄释放不误删 A 的新登记').toBe(hostA1)
+
+    // 关闭栈顶 B：豁免回退到 A 的新宿主 A2，其外层容器（上一轮被 B 屏蔽的 hostA1）精确还原为路径豁免
+    releaseB()
+    expect(hostA2.hasAttribute('inert'), 'B 关闭后 A 的新宿主恢复可交互').toBe(false)
+    expect(hostA1.hasAttribute('inert'), 'A 新宿主的外层容器恢复豁免，无上一轮 inert 残留').toBe(false)
+    expect(bg.hasAttribute('inert'), 'A 仍在，背景保持屏蔽').toBe(true)
+    hostA1.remove()
+
+    releaseA2()
+    expect(bg.hasAttribute('inert'), '全部关闭后背景还原').toBe(false)
+  })
+
+  it('真实 portal 会话热拆重建宿主后重复获取：栈顶保持 B，A 旧宿主还原、新宿主被屏蔽', () => {
+    const modalA = child('modal-a-portal-refresh')
+    const modalB = child('modal-b-portal-refresh')
+    const bg = child('bg-portal-refresh')
+    const sessionA1 = portalRig(modalA, 'modal', { slotSelector: ':scope > *' })
+    const sessionB = portalRig(modalB, 'modal', { target: document.body, slotSelector: ':scope > *' })
+
+    acquireModalInert(modalA, { getPortalHost: () => sessionA1.host })
+    const releaseB = acquireModalInert(modalB, { getPortalHost: () => sessionB.host })
+    expect(sessionA1.host.hasAttribute('inert')).toBe(true)
+    expect(sessionB.host.hasAttribute('inert')).toBe(false)
+
+    // A 热拆 append-to：旧会话销毁（旧宿主断连），原位会话重建后再取句柄
+    const oldHost = sessionA1.host
+    sessionA1.destroy()
+    const sessionA2 = portalRig(modalA, 'modal', { slotSelector: ':scope > *' })
+    const releaseA2 = acquireModalInert(modalA, { getPortalHost: () => sessionA2.host })
+
+    expect(sessionB.host.hasAttribute('inert'), '栈顶 B 保持可交互').toBe(false)
+    expect(sessionA2.host.hasAttribute('inert'), 'A 新宿主被栈顶 B 屏蔽').toBe(true)
+    expect(oldHost.isConnected, 'A 旧宿主已随会话销毁断连（重算不操作断连节点）').toBe(false)
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    releaseB()
+    expect(sessionA2.host.hasAttribute('inert'), 'B 关闭后 A 新宿主恢复豁免').toBe(false)
+    releaseA2()
+    expect(bg.hasAttribute('inert')).toBe(false)
+  })
+
+  it('宿主 shadow 子树重建：重算不对断连旧节点新增 inert，但清除本轮由我们加上的 inert；原带 inert 的断连节点不触碰', () => {
+    defineShadowHost('x-app-inert-rebuild')
+    const xApp = document.createElement('x-app-inert-rebuild')
+    document.body.appendChild(xApp)
+    const bg = child('bg-rebuild')
+    const oldWrap = document.createElement('div')
+    const modal = document.createElement('div')
+    oldWrap.appendChild(modal)
+    const oldSibling = document.createElement('div')
+    const preInertSibling = document.createElement('div')
+    preInertSibling.setAttribute('inert', '')
+    xApp.shadowRoot!.replaceChildren(oldWrap, oldSibling, preInertSibling)
+
+    const release = acquireModalInert(modal)
+    expect(oldSibling.hasAttribute('inert'), '旧 shadow 兄弟分支已施加 inert').toBe(true)
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    // 重建宿主 shadow 子树：modal 移入新分支保持连接，两个旧兄弟节点脱离文档
+    const newWrap = document.createElement('div')
+    newWrap.appendChild(modal)
+    const newSibling = document.createElement('div')
+    xApp.shadowRoot!.replaceChildren(newWrap, newSibling)
+    expect(oldSibling.isConnected).toBe(false)
+    expect(preInertSibling.isConnected).toBe(false)
+
+    const setSpy = vi.spyOn(oldSibling, 'setAttribute')
+    const removeSpy = vi.spyOn(oldSibling, 'removeAttribute')
+    const preSetSpy = vi.spyOn(preInertSibling, 'setAttribute')
+    const preRemoveSpy = vi.spyOn(preInertSibling, 'removeAttribute')
+    // 触发全量重算（同模态重取句柄刷新豁免根）
+    const release2 = acquireModalInert(modal)
+    expect(setSpy, '重算不对断连旧节点新增 inert').not.toHaveBeenCalled()
+    expect(removeSpy, '本轮由我们加上的 inert 即使在断连节点上也必须清除').toHaveBeenCalledTimes(1)
+    expect(removeSpy).toHaveBeenCalledWith('inert')
+    expect(oldSibling.hasAttribute('inert'), '断连旧节点重挂前已恢复干净').toBe(false)
+    expect(preSetSpy, '原带 inert 的断连节点不重写').not.toHaveBeenCalled()
+    expect(preRemoveSpy, '原带 inert 的断连节点不移除其原有 inert').not.toHaveBeenCalled()
+    expect(preInertSibling.hasAttribute('inert'), '原带 inert 保持原状').toBe(true)
+    expect(newSibling.hasAttribute('inert'), '新 shadow 兄弟分支正常屏蔽').toBe(true)
+    expect(modal.hasAttribute('inert'), 'modal 保持可交互').toBe(false)
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    release()
+    release2()
+    expect(bg.hasAttribute('inert')).toBe(false)
+    expect(newSibling.hasAttribute('inert')).toBe(false)
+  })
+
+  it('背景节点摘下→重算→插回：摘下期间清掉本轮 inert，插回后无残留，再重算仍屏蔽且关模态可还原', () => {
+    const modal = child('modal-detach-bg')
+    const bg = child('bg-detach')
+    const release1 = acquireModalInert(modal)
+    expect(bg.hasAttribute('inert')).toBe(true)
+
+    // 框架在模态期间摘下背景节点，随后发生全量重算
+    bg.remove()
+    expect(bg.isConnected).toBe(false)
+    const release2 = acquireModalInert(modal)
+    expect(bg.hasAttribute('inert'), '断连期间重算必须清除本轮由我们加上的 inert').toBe(false)
+
+    // 重新插回（模态仍开）：不得携带残留 inert；再次重算后恢复屏蔽
+    document.body.appendChild(bg)
+    expect(bg.hasAttribute('inert'), '重挂后无 inert 残留').toBe(false)
+    const release3 = acquireModalInert(modal)
+    expect(bg.hasAttribute('inert'), '模态仍开时重算重新屏蔽插回的背景').toBe(true)
+
+    release1()
+    release2()
+    release3()
+    expect(bg.hasAttribute('inert'), '模态关闭后背景精确还原（不得因断连重挂被误记为原生 inert）').toBe(false)
+  })
+
   it('无 document 环境不抛错（SSR/无 DOM 安全）', () => {
     const modal = document.createElement('div')
     vi.stubGlobal('document', undefined)

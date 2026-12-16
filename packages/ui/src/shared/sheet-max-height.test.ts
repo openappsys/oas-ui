@@ -13,11 +13,12 @@ function stubInnerHeight(height: number): () => void {
 
 interface ProbeLayoutStub {
   computedHeight?: string
+  computedMaxHeight?: string
   offsetHeight?: number
   rectHeight?: number
 }
 
-/** 只替换目标 sheet 的 computed maxHeight / 自定义属性（可选探针 computed height），其余元素走真实 getComputedStyle */
+/** 只替换目标 sheet 的 computed maxHeight / 自定义属性（可选探针 computed height/maxHeight），其余元素走真实 getComputedStyle */
 function mockComputed(sheet: HTMLElement, maxHeight: string, customVar = '', probeLayout?: ProbeLayoutStub): void {
   const real = window.getComputedStyle.bind(window)
   vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
@@ -29,11 +30,15 @@ function mockComputed(sheet: HTMLElement, maxHeight: string, customVar = '', pro
       } as unknown as CSSStyleDeclaration
     }
     if (
-      probeLayout?.computedHeight !== undefined &&
+      probeLayout &&
+      (probeLayout.computedHeight !== undefined || probeLayout.computedMaxHeight !== undefined) &&
       target instanceof HTMLElement &&
       target.hasAttribute('data-oas-sheet-probe')
     ) {
-      return { height: probeLayout.computedHeight } as CSSStyleDeclaration
+      return {
+        height: probeLayout.computedHeight ?? '100000px',
+        maxHeight: probeLayout.computedMaxHeight ?? target.style.maxHeight,
+      } as CSSStyleDeclaration
     }
     return real(target, pseudo ?? undefined)
   })
@@ -230,6 +235,86 @@ describe('shared/sheet-max-height：浮层声明上限解析', () => {
       resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8),
       'computed 停留在未夹取哨兵值且 offsetHeight=0 时末位回退 rect',
     ).toBe(359.6)
+  })
+
+  it('夹取到 0px：小包含块下 calc(50% - 1000px) / min(0px, 50%) 返回 0，不回退视口折算放大', () => {
+    // 视口 3000（若误落回视口直解，calc(50% - 1000px) 会放大成 500），真实包含块夹取为 0
+    restoreInnerHeight()
+    restoreInnerHeight = stubInnerHeight(3000)
+    mockComputed(sheet, 'calc(50% - 1000px)', 'calc(50% - 1000px)', { computedHeight: '0px' })
+    stubProbeLayout({ offsetHeight: 0, rectHeight: 0 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(0)
+
+    vi.restoreAllMocks()
+    mockComputed(sheet, 'min(0px, 50%)', 'min(0px, 50%)', { computedHeight: '0px' })
+    stubProbeLayout({ offsetHeight: 0, rectHeight: 0 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(0)
+
+    vi.restoreAllMocks()
+    // 未设自定义变量时同样不得回退 3000 * 0.8 = 2400
+    mockComputed(sheet, 'clamp(0px, 50% - 1000px, 100px)', '', { computedHeight: '0px' })
+    stubProbeLayout({ offsetHeight: 0, rectHeight: 0 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(0)
+  })
+
+  it('computed height 不可读但探针布局读数为 0（真实夹取到 0）：采信 offsetHeight / rect 的 0', () => {
+    mockComputed(sheet, 'calc(50% - 1000px)', 'calc(50% - 1000px)', { computedHeight: 'auto' })
+    stubProbeLayout({ offsetHeight: 0, rectHeight: 0 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(0)
+  })
+
+  it('超大上限：calc(100000px) / calc(120000px) 不被探针期望高度哨兵误杀（含未设自定义变量）', () => {
+    mockComputed(sheet, 'calc(100000px)', 'calc(100000px)', {
+      computedHeight: '100000px',
+      computedMaxHeight: '100000px',
+    })
+    stubProbeLayout({ offsetHeight: 100000, rectHeight: 100000 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(100000)
+
+    vi.restoreAllMocks()
+    // 未设自定义变量时也不得落回 800 * 0.8 = 640
+    mockComputed(sheet, 'calc(100000px)', '', { computedHeight: '100000px', computedMaxHeight: '100000px' })
+    stubProbeLayout({ offsetHeight: 100000, rectHeight: 100000 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(100000)
+
+    vi.restoreAllMocks()
+    // 声明上限高于探针期望高度：computed max-height 已解析为 120000px 时返回精确解析值 120000，不截断为探针满高
+    mockComputed(sheet, 'calc(120000px)', 'calc(120000px)', {
+      computedHeight: '100000px',
+      computedMaxHeight: '120000px',
+    })
+    stubProbeLayout({ offsetHeight: 100000, rectHeight: 100000 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(120000)
+
+    vi.restoreAllMocks()
+    // 任意更大纯 px 上限（250000px）同样不被 100000px 探针基准高截断，且无需读布局 rect
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    mockComputed(sheet, 'calc(250000px)', 'calc(250000px)', {
+      computedHeight: '100000px',
+      computedMaxHeight: '250000px',
+    })
+    stubProbeLayout({ offsetHeight: 100000, rectHeight: 100000 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(250000)
+    expect(rectSpy).not.toHaveBeenCalled()
+  })
+
+  it('不定高包含块 %（探针 computed max-height 为 none）：声明未夹取，不采信探针残留读数，走既有安全回退', () => {
+    mockComputed(sheet, '50%', '50%', {
+      computedHeight: '100000px',
+      computedMaxHeight: 'none',
+      offsetHeight: 250,
+      rectHeight: 200,
+    })
+    stubProbeLayout({ offsetHeight: 250, rectHeight: 200 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8)).toBe(400)
+
+    vi.restoreAllMocks()
+    mockComputed(sheet, 'clamp(200px, 50%, 500px)', 'clamp(200px, 50%, 500px)', {
+      computedHeight: '100000px',
+      computedMaxHeight: 'none',
+    })
+    stubProbeLayout({ offsetHeight: 0, rectHeight: 0 })
+    expect(resolveSheetMaxHeightPx(sheet, CSS_VAR, 0.8), '无法直解且未夹取时不得放大为 640').toBeNull()
   })
 
   it('CSS-wide keyword（initial / inherit / unset / revert / revert-layer）不挂探针，显式变量返回 null', () => {

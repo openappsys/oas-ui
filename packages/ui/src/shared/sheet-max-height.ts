@@ -32,7 +32,7 @@ const CALC_TWO_TERM_RE = /^calc\(\s*(-?\d*\.?\d+)(%|px)\s*([+-])\s*(-?\d*\.?\d+)
 /** 瞬时探针标记属性（便于测试断言探针已回收、无残留） */
 const PROBE_ATTR = 'data-oas-sheet-probe'
 
-/** 探针期望高度（px）：读数达到该值说明未被 max-height 压低（含无布局引擎不夹取场景），不作为上限采用 */
+/** 探针期望高度（px）：配合 computed max-height 判定是否发生确定夹取（含 0px 与 ≥ 该值的超大上限） */
 const PROBE_DESIRED_HEIGHT = 100000
 
 /** CSS 全局关键字：不由探针求值（如 inherit 会继承父级 max-height，失去声明语义） */
@@ -62,22 +62,52 @@ function parseSimpleExpression(raw: string, layout: number): number | null {
 }
 
 /**
- * 读取探针的布局高度（px）：
- * 1. `getComputedStyle(probe).height`：真实浏览器对 fixed 元素返回 `max-height` 夹取后的 used height
- *    （布局 px 真值，不受祖先 `transform: scale()` / `zoom` 视觉缩放影响，且保留小数）；
- *    无布局引擎不执行 `max-height` 夹取，读数停留在期望高度哨兵值，跳过；
- * 2. `probe.offsetHeight`：整数布局 px（同样不受视觉缩放影响）；
- * 3. `probe.getBoundingClientRect().height`：末位回退（兼容仅桩 rect 的无布局测试环境）。
+ * 读取探针的布局高度（px）：以 computed `max-height` 精确判定是否发生确定夹取，不靠高度阈值猜测。
+ * 1. computed `max-height` 为 `none`（如不定高包含块的 `%`）或空串（无布局环境未解析）：
+ *    声明未产生可测夹取，返回 `null` 交上层走既有回退；
+ * 2. computed `max-height` 已解析为纯 px（含 `0px` 与任意超大上限）：直接返回该精确解析值，
+ *    不受探针基准高 `PROBE_DESIRED_HEIGHT` 截断，亦无需触发布局读取；
+ * 3. `getComputedStyle(probe).height`：真实浏览器对 fixed 元素返回夹取后的 used height
+ *    （布局 px 真值，不受祖先 `transform: scale()` / `zoom` 视觉缩放影响，且保留小数）：
+ *    - 有限且 `0 <= height < PROBE_DESIRED_HEIGHT`：已被压低（**含夹到 `0px`**），直接采信；
+ *    - 达到期望高度：`offsetHeight` / `rect` 证实布局满高（上限 ≥ 期望高度）时照实返回；
+ *      无布局引擎的满高缺省值不采信；
+ * 4. `probe.offsetHeight` → `probe.getBoundingClientRect().height`：computed `height` 不可读时的
+ *    整数布局 px 与末位回退；`0` 仅在 computed `height` 缺失时采信，避免把无布局 0 当上限。
  */
 function readProbeLayoutHeight(probe: HTMLElement): number | null {
-  const computed = Number.parseFloat(getComputedStyle(probe).height)
-  if (Number.isFinite(computed) && computed > 0 && computed < PROBE_DESIRED_HEIGHT) return computed
+  const probeCs = getComputedStyle(probe)
+  const maxHeight = (probeCs.maxHeight ?? '').trim()
+  if (maxHeight === 'none' || maxHeight === '') return null
+
+  const resolvedMaxPx = PX_RE.exec(maxHeight)
+  if (resolvedMaxPx) return Number.parseFloat(resolvedMaxPx[1]!)
+
+  const computed = Number.parseFloat(probeCs.height)
+  if (Number.isFinite(computed) && computed >= 0 && computed < PROBE_DESIRED_HEIGHT) return computed
 
   const offset = probe.offsetHeight
-  if (Number.isFinite(offset) && offset > 0 && offset < PROBE_DESIRED_HEIGHT) return offset
-
   const rect = probe.getBoundingClientRect().height
-  return Number.isFinite(rect) && rect > 0 && rect < PROBE_DESIRED_HEIGHT ? rect : null
+  if (Number.isFinite(computed) && computed >= PROBE_DESIRED_HEIGHT) {
+    if (
+      (Number.isFinite(offset) && offset >= PROBE_DESIRED_HEIGHT) ||
+      (Number.isFinite(rect) && rect >= PROBE_DESIRED_HEIGHT)
+    ) {
+      return computed
+    }
+  }
+
+  const computedMissing = !Number.isFinite(computed)
+  if (Number.isFinite(offset) && offset >= 0) {
+    if ((offset > 0 && offset < PROBE_DESIRED_HEIGHT) || (offset === 0 && computedMissing)) {
+      return offset
+    }
+  }
+
+  if (Number.isFinite(rect) && rect >= 0) {
+    if ((rect > 0 && rect < PROBE_DESIRED_HEIGHT) || (rect === 0 && computedMissing)) return rect
+  }
+  return null
 }
 
 /**

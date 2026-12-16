@@ -15,6 +15,14 @@ import { fileURLToPath } from 'node:url'
 
 /** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
+const builtCoreConfigContext = fileURLToPath(new URL('../../core/dist/config-context.js', import.meta.url))
+const SHARED_INERT_MODULES = new Set([
+  'overlay-inert.js',
+  'overlay-portal.js',
+  'overlay-fullscreen.js',
+  'overlay-z.js',
+  'ssr-runtime.js',
+])
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 
@@ -44,6 +52,28 @@ async function openIsolatedPage(page: import('@playwright/test').Page, body: str
   )
   await page.goto('/__qa_modal_inert_page__')
   await page.waitForFunction(() => customElements.get('oas-modal') != null)
+}
+
+/** 独立共享设施页：原生 ES 模块直挂真实 dist/shared/overlay-inert + overlay-portal（真实 DOM/shadow/portal 会话） */
+async function openSharedInertPage(page: import('@playwright/test').Page): Promise<void> {
+  await page.route('**/__qa_modal_inert_core__/config-context.js', (route) =>
+    route.fulfill({ path: builtCoreConfigContext, contentType: 'text/javascript' }),
+  )
+  await page.route('**/__qa_modal_inert_shared__/*.js', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop() ?? ''
+    if (!SHARED_INERT_MODULES.has(name)) return route.fulfill({ status: 404, body: 'not found' })
+    return route.fulfill({
+      path: fileURLToPath(new URL(`../dist/shared/${name}`, import.meta.url)),
+      contentType: 'text/javascript',
+    })
+  })
+  await page.route('**/__qa_modal_inert_shared_page__', (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>body{margin:0;padding:0}</style><script type="importmap">{"imports":{"@oas-ui/core/config-context":"/__qa_modal_inert_core__/config-context.js"}}</script></head><body></body></html>`,
+    }),
+  )
+  await page.goto('/__qa_modal_inert_shared_page__')
 }
 
 /** 等待指定组件的 portal 宿主落位且开合动画进入稳态（面板 data-open + 打开静息态 transform 归 none）。
@@ -416,6 +446,309 @@ test('嵌套：modal A 内开 drawer B——B 在顶时 A 被屏蔽、B 可交�
   expect(allRestored.bg2, '全部关闭后背景还原').toBe(false)
   expect(allRestored.hostA, 'portal 宿主已回收').toBe(false)
 
+  expect(
+    (page as ConsolePage).__oasConsole,
+    `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
+  ).toEqual([])
+})
+
+test('共享 inert 真实浏览器契约：下层模态宿主 retarget/热拆重建不重排栈序、旧句柄 no-op、断连 shadow 节点不操作', async ({
+  page,
+}) => {
+  await openSharedInertPage(page)
+
+  const result = await page.evaluate(async () => {
+    const inertUrl = '/__qa_modal_inert_shared__/overlay-inert.js'
+    const portalUrl = '/__qa_modal_inert_shared__/overlay-portal.js'
+    const { acquireModalInert } = (await import(inertUrl)) as {
+      acquireModalInert: (modal: HTMLElement, options?: { getPortalHost?: () => HTMLElement | null }) => () => void
+    }
+    const { mountOverlayPortal } = (await import(portalUrl)) as {
+      mountOverlayPortal: (options: {
+        component: string
+        style: string
+        panel: HTMLElement
+        owner: HTMLElement
+        target?: HTMLElement
+        slotSelector?: string
+      }) => { host: HTMLElement; retarget: (target: HTMLElement | ShadowRoot) => boolean; destroy: () => void }
+    }
+
+    const makeModal = (id: string): { owner: HTMLElement; panel: HTMLElement } => {
+      const owner = document.createElement('div')
+      owner.id = id
+      const shadow = owner.attachShadow({ mode: 'open' })
+      const panel = document.createElement('div')
+      panel.style.cssText = 'position:fixed;inset:0;pointer-events:auto;'
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.textContent = id
+      panel.appendChild(btn)
+      shadow.appendChild(panel)
+      document.body.appendChild(owner)
+      return { owner, panel }
+    }
+
+    const bg = document.createElement('button')
+    bg.id = 'shared-bg'
+    bg.type = 'button'
+    document.body.appendChild(bg)
+
+    // —— 场景 1：A（下）+ B（上），A 内带逻辑子树浮层；A 宿主 retarget + 热拆重建后重取句柄 ——
+    const a = makeModal('shared-a')
+    const b = makeModal('shared-b')
+    const altTarget = document.createElement('div')
+    altTarget.id = 'alt-target'
+    document.body.appendChild(altTarget)
+
+    const tipOwner = document.createElement('div')
+    a.owner.appendChild(tipOwner)
+    const tipPanel = document.createElement('div')
+    tipPanel.style.cssText = 'position:fixed;pointer-events:auto;'
+    tipOwner.attachShadow({ mode: 'open' }).appendChild(tipPanel)
+    const tipSession = mountOverlayPortal({ component: 'tooltip', style: '', panel: tipPanel, owner: tipOwner })!
+
+    let sessionA = mountOverlayPortal({
+      component: 'modal',
+      style: '',
+      panel: a.panel,
+      owner: a.owner,
+      slotSelector: ':scope > *',
+    })!
+    const sessionB = mountOverlayPortal({
+      component: 'modal',
+      style: '',
+      panel: b.panel,
+      owner: b.owner,
+      target: document.body,
+      slotSelector: ':scope > *',
+    })!
+
+    const releaseA1 = acquireModalInert(a.owner, { getPortalHost: () => sessionA.host })
+    const releaseB = acquireModalInert(b.owner, { getPortalHost: () => sessionB.host })
+
+    const initial = {
+      hostAInert: sessionA.host.hasAttribute('inert'),
+      hostBInert: sessionB.host.hasAttribute('inert'),
+      tipInert: tipSession.host.hasAttribute('inert'),
+      bgInert: bg.hasAttribute('inert'),
+    }
+
+    // A 的宿主先 retarget 到 altTarget，再热拆旧会话、原位重建新宿主（portalSession 引用切换）
+    const oldHost = sessionA.host
+    sessionA.retarget(altTarget)
+    sessionA.destroy()
+    sessionA = mountOverlayPortal({
+      component: 'modal',
+      style: '',
+      panel: a.panel,
+      owner: a.owner,
+      target: altTarget,
+      slotSelector: ':scope > *',
+    })!
+    const releaseA2 = acquireModalInert(a.owner, { getPortalHost: () => sessionA.host })
+
+    const btnA = a.panel.querySelector('button')!
+    const btnB = b.panel.querySelector('button')!
+    const deepActive = (): Element | null => {
+      let cur: Element | null = document.activeElement
+      while (cur?.shadowRoot?.activeElement) cur = cur.shadowRoot.activeElement
+      return cur
+    }
+    const afterRefresh = {
+      hostBInert: sessionB.host.hasAttribute('inert'),
+      // B 在顶时 altTarget（A 新宿主的顶层容器）整棵被设 inert
+      newHostABlockedBy: sessionA.host.closest('[inert]')?.id ?? null,
+      oldHostADetached: !oldHost.isConnected,
+      tipInert: tipSession.host.hasAttribute('inert'),
+      bgInert: bg.hasAttribute('inert'),
+    }
+    btnA.focus()
+    const focusABlockedWhileBTop = deepActive() !== btnA
+    btnB.focus()
+    const focusBWorksWhileBTop = deepActive() === btnB
+
+    // 旧释放句柄在新句柄返回后调用：必须为 no-op
+    releaseA1()
+    const afterStaleRelease = {
+      hostBInert: sessionB.host.hasAttribute('inert'),
+      newHostABlockedBy: sessionA.host.closest('[inert]')?.id ?? null,
+    }
+
+    // 关闭栈顶 B：回退豁免 A 的新宿主与其内部浮层
+    releaseB()
+    btnA.focus()
+    const afterCloseB = {
+      newHostABlockedBy: sessionA.host.closest('[inert]')?.id ?? null,
+      focusAWorksAfterCloseB: deepActive() === btnA,
+      tipInert: tipSession.host.hasAttribute('inert'),
+      bgInert: bg.hasAttribute('inert'),
+    }
+    releaseA2()
+    tipSession.destroy()
+    sessionA.destroy()
+    sessionB.destroy()
+    const afterAll = {
+      bgInert: bg.hasAttribute('inert'),
+      newHostAInert: sessionA.host.hasAttribute('inert'),
+    }
+
+    // —— 场景 2：宿主 shadow 子树重建，断连旧节点不被重算操作 ——
+    const xHost = document.createElement('div')
+    const xRoot = xHost.attachShadow({ mode: 'open' })
+    const oldWrap = document.createElement('div')
+    const modalC = document.createElement('div')
+    oldWrap.appendChild(modalC)
+    const oldSibling = document.createElement('div')
+    xRoot.replaceChildren(oldWrap, oldSibling)
+    document.body.appendChild(xHost)
+
+    const releaseC1 = acquireModalInert(modalC)
+    const oldSiblingInitiallyInert = oldSibling.hasAttribute('inert')
+    const newWrap = document.createElement('div')
+    newWrap.appendChild(modalC)
+    const newSibling = document.createElement('div')
+    xRoot.replaceChildren(newWrap, newSibling)
+
+    let detachedAdds = 0
+    let detachedRemoves = 0
+    const origOldSet = oldSibling.setAttribute.bind(oldSibling)
+    const origOldRemove = oldSibling.removeAttribute.bind(oldSibling)
+    oldSibling.setAttribute = (name: string, value: string) => {
+      detachedAdds++
+      origOldSet(name, value)
+    }
+    oldSibling.removeAttribute = (name: string) => {
+      if (name === 'inert') detachedRemoves++
+      origOldRemove(name)
+    }
+    const releaseC2 = acquireModalInert(modalC)
+    const rebuild = {
+      oldSiblingInitiallyInert,
+      oldSiblingDetached: !oldSibling.isConnected,
+      detachedAdds,
+      detachedRemoves,
+      oldSiblingInertAfterRecompute: oldSibling.hasAttribute('inert'),
+      newSiblingInert: newSibling.hasAttribute('inert'),
+      modalCInert: modalC.hasAttribute('inert'),
+    }
+    releaseC1()
+    releaseC2()
+
+    // —— 场景 3：背景按钮被摘下 → 重算 → 插回（模态仍开）→ 再重算 → 关模态 ——
+    const bgBtn = document.createElement('button')
+    bgBtn.type = 'button'
+    bgBtn.textContent = '可摘背景'
+    document.body.appendChild(bgBtn)
+    const modalD = document.createElement('div')
+    document.body.appendChild(modalD)
+    const releaseD1 = acquireModalInert(modalD)
+    const bgInertInitially = bgBtn.hasAttribute('inert')
+
+    bgBtn.remove()
+    const releaseD2 = acquireModalInert(modalD)
+    const bgInertWhileDetached = bgBtn.hasAttribute('inert')
+
+    document.body.appendChild(bgBtn)
+    const bgInertAfterReinsert = bgBtn.hasAttribute('inert')
+    bgBtn.focus()
+    const bgFocusableAfterReinsert = document.activeElement === bgBtn
+
+    const releaseD3 = acquireModalInert(modalD)
+    const bgInertAfterRecomputeConnected = bgBtn.hasAttribute('inert')
+    bgBtn.blur()
+    bgBtn.focus()
+    const bgFocusBlockedWhileOpen = document.activeElement !== bgBtn
+
+    releaseD1()
+    releaseD2()
+    releaseD3()
+    const bgInertAfterClose = bgBtn.hasAttribute('inert')
+    bgBtn.blur()
+    bgBtn.focus()
+    const bgFocusableAfterClose = document.activeElement === bgBtn
+    const detachReinsert = {
+      bgInertInitially,
+      bgInertWhileDetached,
+      bgInertAfterReinsert,
+      bgFocusableAfterReinsert,
+      bgInertAfterRecomputeConnected,
+      bgFocusBlockedWhileOpen,
+      bgInertAfterClose,
+      bgFocusableAfterClose,
+    }
+    bgBtn.remove()
+    modalD.remove()
+    xHost.remove()
+    bg.remove()
+    altTarget.remove()
+    a.owner.remove()
+    b.owner.remove()
+
+    return {
+      initial,
+      afterRefresh,
+      focusABlockedWhileBTop,
+      focusBWorksWhileBTop,
+      afterStaleRelease,
+      afterCloseB,
+      afterAll,
+      rebuild,
+      detachReinsert,
+    }
+  })
+
+  expect(result.initial, 'B 在顶：A 及其浮层被屏蔽、B 豁免、背景屏蔽').toEqual({
+    hostAInert: true,
+    hostBInert: false,
+    tipInert: true,
+    bgInert: true,
+  })
+  expect(result.afterRefresh, 'A 宿主 retarget/热拆重建并重取句柄后栈顶仍是 B').toEqual({
+    hostBInert: false,
+    newHostABlockedBy: 'alt-target',
+    oldHostADetached: true,
+    tipInert: true,
+    bgInert: true,
+  })
+  expect(result.focusABlockedWhileBTop, 'B 在顶时 A 内按钮 focus() 被 inert 阻断').toBe(true)
+  expect(result.focusBWorksWhileBTop, 'B 在顶时 B 内按钮可正常聚焦').toBe(true)
+  expect(result.afterStaleRelease, '旧句柄释放为 no-op，不误删新登记').toEqual({
+    hostBInert: false,
+    newHostABlockedBy: 'alt-target',
+  })
+  expect(result.afterCloseB, 'B 关闭后豁免回退到 A 的新宿主与其浮层，A 恢复可聚焦').toEqual({
+    newHostABlockedBy: null,
+    focusAWorksAfterCloseB: true,
+    tipInert: false,
+    bgInert: true,
+  })
+  expect(result.afterAll, '全部释放后背景与新宿主均无残留 inert').toEqual({
+    bgInert: false,
+    newHostAInert: false,
+  })
+  expect(
+    result.rebuild,
+    'shadow 子树重建后重算不对断连旧节点新增 inert，但清除本轮加上的 inert，新分支正常施加',
+  ).toEqual({
+    oldSiblingInitiallyInert: true,
+    oldSiblingDetached: true,
+    detachedAdds: 0,
+    detachedRemoves: 1,
+    oldSiblingInertAfterRecompute: false,
+    newSiblingInert: true,
+    modalCInert: false,
+  })
+  expect(result.detachReinsert, '背景摘下→重算→插回后无 inert 残留，模态期间再屏蔽、关闭后精确还原').toEqual({
+    bgInertInitially: true,
+    bgInertWhileDetached: false,
+    bgInertAfterReinsert: false,
+    bgFocusableAfterReinsert: true,
+    bgInertAfterRecomputeConnected: true,
+    bgFocusBlockedWhileOpen: true,
+    bgInertAfterClose: false,
+    bgFocusableAfterClose: true,
+  })
   expect(
     (page as ConsolePage).__oasConsole,
     `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
@@ -1326,6 +1659,282 @@ test('模态内已打开的 append-to 浮层（tooltip / select）在另一模�
   expect(await page.evaluate(() => document.getElementById('bg-fl')!.hasAttribute('inert')), '关闭后背景还原').toBe(
     false,
   )
+  expect(
+    (page as ConsolePage).__oasConsole,
+    `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
+  ).toEqual([])
+})
+
+test('下层模态热切 append-to 不抢栈顶：modal / drawer / command 三路径 B 保持交互、A 被屏蔽、关 B 回退豁免 A', async ({
+  page,
+}) => {
+  await openIsolatedPage(
+    page,
+    `
+    <div id="alt-modal"></div>
+    <div id="alt-drawer"></div>
+    <div id="alt-command"></div>
+    <section id="bg-stack"><button id="bg-stack-btn" type="button">背景按钮</button></section>
+    <oas-modal id="sa" append-to="body" title="下层弹窗"><button id="sa-btn" type="button">A 弹窗按钮</button></oas-modal>
+    <oas-modal id="sb" append-to="body" title="上层弹窗"><button id="sb-btn" type="button">B 弹窗按钮</button></oas-modal>
+    <oas-drawer id="da" append-to="body" title="下层抽屉"><button id="da-btn" type="button">A 抽屉按钮</button></oas-drawer>
+    <oas-drawer id="db" append-to="body" title="上层抽屉"><button id="db-btn" type="button">B 抽屉按钮</button></oas-drawer>
+    <oas-command id="ca" append-to="body" hotkey="false" items='[{"label":"新建文件","value":"new"}]'></oas-command>
+    <oas-command id="cb" append-to="body" hotkey="false" items='[{"label":"打开文件","value":"open"}]'></oas-command>
+  `,
+  )
+  await page.waitForFunction(
+    () =>
+      customElements.get('oas-modal') != null &&
+      customElements.get('oas-drawer') != null &&
+      customElements.get('oas-command') != null,
+  )
+
+  // —— modal 路径：A、B 双层，A 热切 append-to 到 alt-modal ——
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, number>
+    w.__saClicks = 0
+    w.__sbClicks = 0
+    document
+      .getElementById('sa-btn')!
+      .addEventListener('click', () => (window as unknown as Record<string, number>).__saClicks!++)
+    document
+      .getElementById('sb-btn')!
+      .addEventListener('click', () => (window as unknown as Record<string, number>).__sbClicks!++)
+  })
+  await page.evaluate(() => document.getElementById('sa')!.setAttribute('visible', ''))
+  await waitPortalOpen(page, '#sa', '.oas-portal-modal')
+  await page.evaluate(() => document.getElementById('sb')!.setAttribute('visible', ''))
+  await waitPortalOpen(page, '#sb', '.oas-portal-modal')
+  await page.evaluate(() => document.getElementById('sa')!.setAttribute('append-to', '#alt-modal'))
+  await page.waitForFunction(
+    () => {
+      const owner = document.getElementById('sa')
+      return [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].some(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner &&
+          h.parentElement?.id === 'alt-modal',
+      )
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  const modalState = await page.evaluate(() => {
+    const hostOf = (id: string) =>
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById(id),
+      )!
+    const hostA = hostOf('sa')
+    const hostB = hostOf('sb')
+    const deepActive = (): Element | null => {
+      let cur: Element | null = document.activeElement
+      while (cur?.shadowRoot?.activeElement) cur = cur.shadowRoot.activeElement
+      return cur
+    }
+    const btnA = document.getElementById('sa-btn') as HTMLElement
+    btnA.focus()
+    const focusABlocked = deepActive() !== btnA
+    const btnB = document.getElementById('sb-btn') as HTMLElement
+    btnB.focus()
+    const focusBWorks = deepActive() === btnB
+    return {
+      hostBInert: hostB.hasAttribute('inert'),
+      hostABlockedBy: hostA.closest('[inert]')?.id ?? '',
+      altModalInert: document.getElementById('alt-modal')!.hasAttribute('inert'),
+      focusABlocked,
+      focusBWorks,
+    }
+  })
+  expect(modalState.hostBInert, 'modal A 热切 append-to 后 B 仍为栈顶豁免').toBe(false)
+  expect(modalState.hostABlockedBy, 'modal A 新宿主被 alt-modal 容器屏蔽').toBe('alt-modal')
+  expect(modalState.altModalInert, 'alt-modal 容器被栈顶 B 屏蔽').toBe(true)
+  expect(modalState.focusABlocked, 'modal A 内按钮 focus() 被 inert 阻断').toBe(true)
+  expect(modalState.focusBWorks, 'modal B 内按钮可聚焦').toBe(true)
+  await clickAt(page, '#sb-btn')
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__sbClicks),
+    'modal B 内按钮真实可点',
+  ).toBe(1)
+  await page.evaluate(() => document.getElementById('sb')!.removeAttribute('visible'))
+  await waitPortalGone(page, '#sb', '.oas-portal-modal')
+  const modalAfterClose = await page.evaluate(() => {
+    const hostA = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) =>
+        (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById('sa'),
+    )!
+    return {
+      hostABlocked: hostA.closest('[inert]') != null,
+      altModalInert: document.getElementById('alt-modal')!.hasAttribute('inert'),
+    }
+  })
+  expect(modalAfterClose.hostABlocked, '关 B 后 modal A 新宿主恢复可交互').toBe(false)
+  expect(modalAfterClose.altModalInert, '关 B 后 alt-modal 容器还原').toBe(false)
+  await page.evaluate(() => document.getElementById('sa')!.removeAttribute('visible'))
+  await waitPortalGone(page, '#sa', '.oas-portal-modal')
+
+  // —— drawer 路径抽测 ——
+  await page.evaluate(() => document.getElementById('da')!.setAttribute('visible', ''))
+  await waitPortalOpen(page, '#da', '.oas-portal-drawer')
+  await page.evaluate(() => document.getElementById('db')!.setAttribute('visible', ''))
+  await waitPortalOpen(page, '#db', '.oas-portal-drawer')
+  await page.evaluate(() => document.getElementById('da')!.setAttribute('append-to', '#alt-drawer'))
+  await page.waitForFunction(
+    () => {
+      const owner = document.getElementById('da')
+      return [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].some(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner &&
+          h.parentElement?.id === 'alt-drawer',
+      )
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  const drawerState = await page.evaluate(() => {
+    const hostOf = (id: string) =>
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById(id),
+      )!
+    const hostA = hostOf('da')
+    const hostB = hostOf('db')
+    const deepActive = (): Element | null => {
+      let cur: Element | null = document.activeElement
+      while (cur?.shadowRoot?.activeElement) cur = cur.shadowRoot.activeElement
+      return cur
+    }
+    const btnA = document.getElementById('da-btn') as HTMLElement
+    btnA.focus()
+    const focusABlocked = deepActive() !== btnA
+    const btnB = document.getElementById('db-btn') as HTMLElement
+    btnB.focus()
+    const focusBWorks = deepActive() === btnB
+    return {
+      hostBInert: hostB.hasAttribute('inert'),
+      hostABlockedBy: hostA.closest('[inert]')?.id ?? '',
+      altDrawerInert: document.getElementById('alt-drawer')!.hasAttribute('inert'),
+      focusABlocked,
+      focusBWorks,
+    }
+  })
+  expect(drawerState.hostBInert, 'drawer A 热切 append-to 后 B 仍为栈顶豁免').toBe(false)
+  expect(drawerState.hostABlockedBy, 'drawer A 新宿主被 alt-drawer 容器屏蔽').toBe('alt-drawer')
+  expect(drawerState.altDrawerInert, 'alt-drawer 容器被栈顶 B 屏蔽').toBe(true)
+  expect(drawerState.focusABlocked, 'drawer A 内按钮 focus() 被 inert 阻断').toBe(true)
+  expect(drawerState.focusBWorks, 'drawer B 内按钮可聚焦').toBe(true)
+  await page.evaluate(() => document.getElementById('db')!.removeAttribute('visible'))
+  await waitPortalGone(page, '#db', '.oas-portal-drawer')
+  const drawerAfterClose = await page.evaluate(() => {
+    const hostA = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+      (h) =>
+        (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById('da'),
+    )!
+    return {
+      hostABlocked: hostA.closest('[inert]') != null,
+      altDrawerInert: document.getElementById('alt-drawer')!.hasAttribute('inert'),
+    }
+  })
+  expect(drawerAfterClose.hostABlocked, '关 B 后 drawer A 新宿主恢复可交互').toBe(false)
+  expect(drawerAfterClose.altDrawerInert, '关 B 后 alt-drawer 容器还原').toBe(false)
+  await page.evaluate(() => document.getElementById('da')!.removeAttribute('visible'))
+  await waitPortalGone(page, '#da', '.oas-portal-drawer')
+
+  // —— command 路径抽测 ——
+  await page.evaluate(() => document.getElementById('ca')!.setAttribute('open', ''))
+  await page.waitForFunction(
+    () => {
+      const owner = document.getElementById('ca')
+      return [...document.querySelectorAll<HTMLElement>('.oas-portal-command')].some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  await page.evaluate(() => document.getElementById('cb')!.setAttribute('open', ''))
+  await page.waitForFunction(
+    () => {
+      const owner = document.getElementById('cb')
+      return [...document.querySelectorAll<HTMLElement>('.oas-portal-command')].some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+      )
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  await page.evaluate(() => document.getElementById('ca')!.setAttribute('append-to', '#alt-command'))
+  await page.waitForFunction(
+    () => {
+      const owner = document.getElementById('ca')
+      return [...document.querySelectorAll<HTMLElement>('.oas-portal-command')].some(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner &&
+          h.parentElement?.id === 'alt-command',
+      )
+    },
+    undefined,
+    { timeout: 8000 },
+  )
+  const commandState = await page.evaluate(() => {
+    const hostOf = (id: string) =>
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-command')].find(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById(id),
+      )!
+    const hostA = hostOf('ca')
+    const hostB = hostOf('cb')
+    const inputA = hostA.shadowRoot?.querySelector<HTMLInputElement>('input.search') ?? null
+    const inputB = hostB.shadowRoot?.querySelector<HTMLInputElement>('input.search') ?? null
+    const deepActive = (): Element | null => {
+      let cur: Element | null = document.activeElement
+      while (cur?.shadowRoot?.activeElement) cur = cur.shadowRoot.activeElement
+      return cur
+    }
+    inputA?.focus()
+    const focusABlocked = deepActive() !== inputA
+    inputB?.focus()
+    const focusBWorks = deepActive() === inputB
+    return {
+      hostBInert: hostB.hasAttribute('inert'),
+      hostABlockedBy: hostA.closest('[inert]')?.id ?? '',
+      altCommandInert: document.getElementById('alt-command')!.hasAttribute('inert'),
+      focusABlocked,
+      focusBWorks,
+      inputFound: inputA != null && inputB != null,
+    }
+  })
+  expect(commandState.inputFound, 'command portal 宿主内搜索框可定位').toBe(true)
+  expect(commandState.hostBInert, 'command A 热切 append-to 后 B 仍为栈顶豁免').toBe(false)
+  expect(commandState.hostABlockedBy, 'command A 新宿主被 alt-command 容器屏蔽').toBe('alt-command')
+  expect(commandState.altCommandInert, 'alt-command 容器被栈顶 B 屏蔽').toBe(true)
+  expect(commandState.focusABlocked, 'command A 搜索框 focus() 被 inert 阻断').toBe(true)
+  expect(commandState.focusBWorks, 'command B 搜索框可聚焦').toBe(true)
+  await page.evaluate(() => document.getElementById('cb')!.removeAttribute('open'))
+  await waitPortalGone(page, '#cb', '.oas-portal-command')
+  const commandAfterClose = await page.evaluate(() => {
+    const hostA = [...document.querySelectorAll<HTMLElement>('.oas-portal-command')].find(
+      (h) =>
+        (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById('ca'),
+    )!
+    return {
+      hostABlocked: hostA.closest('[inert]') != null,
+      altCommandInert: document.getElementById('alt-command')!.hasAttribute('inert'),
+    }
+  })
+  expect(commandAfterClose.hostABlocked, '关 B 后 command A 新宿主恢复可交互').toBe(false)
+  expect(commandAfterClose.altCommandInert, '关 B 后 alt-command 容器还原').toBe(false)
+  await page.evaluate(() => document.getElementById('ca')!.removeAttribute('open'))
+  await waitPortalGone(page, '#ca', '.oas-portal-command')
+
+  // 背景全程屏蔽、body 无 inert
+  const bgState = await page.evaluate(() => ({
+    bg: document.getElementById('bg-stack')!.hasAttribute('inert'),
+    body: document.body.hasAttribute('inert'),
+  }))
+  expect(bgState.bg, '全部关闭后背景还原').toBe(false)
+  expect(bgState.body, 'body 无 inert').toBe(false)
+
   expect(
     (page as ConsolePage).__oasConsole,
     `console 零告警（实际：${(page as ConsolePage).__oasConsole.join(' | ')}）`,
