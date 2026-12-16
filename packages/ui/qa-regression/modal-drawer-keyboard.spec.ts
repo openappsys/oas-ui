@@ -602,17 +602,19 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     ] as const) {
       await page.evaluate((cid) => {
         const el = document.getElementById(cid)!
-        ;(window as unknown as { __closedIds: string[] }).__closedIds ??= []
-        el.addEventListener(
-          'oas-closed',
-          () => (window as unknown as { __closedIds: string[] }).__closedIds.push(cid),
-          {
-            once: true,
-          },
-        )
+        const w = window as unknown as { __closedIds: string[]; __openedIds: string[] }
+        w.__closedIds ??= []
+        w.__openedIds ??= []
+        el.addEventListener('oas-closed', () => w.__closedIds.push(cid), { once: true })
+        el.addEventListener('oas-opened', () => w.__openedIds.push(cid), { once: true })
         el.setAttribute('visible', '')
       }, id)
       await waitPanelStable(page, id, part)
+      // 等打开过渡完整结束（全屏 transform 恒 none，须以 oas-opened 为准，防中途反向淡出提前收尾）
+      await page.waitForFunction(
+        (cid) => (window as unknown as { __openedIds: string[] }).__openedIds.includes(cid),
+        id,
+      )
       const before = await page.evaluate(
         ({ cid, p }) => {
           const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
@@ -714,6 +716,116 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       return nt.shadowRoot.activeElement?.getAttribute('part')
     })
     expect(after, '焦点仍在 next 按钮').toBe('next')
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('oas-tour 嵌在闭合（mode:closed）shadow 宿主内：off → on 时焦点停留在 next 按钮', async ({ page }) => {
+    await openIsolatedPage(page, `<div id="nest-closed"></div>`, { routeKey: '__qa_tour_closed_shadow__' })
+    await page.waitForFunction(() => customElements.get('oas-tour') != null)
+    await page.evaluate(() => {
+      const root = document.getElementById('nest-closed')!.attachShadow({ mode: 'closed' })
+      root.innerHTML =
+        '<oas-tour id="ntc" inert-background="off" mode="dialog" steps=\'[{"title":"闭合嵌套对话框"}]\'></oas-tour>'
+      const nt = root.querySelector('#ntc') as HTMLElement & { shadowRoot: ShadowRoot }
+      ;(window as unknown as { __closedTour: HTMLElement & { shadowRoot: ShadowRoot } }).__closedTour = nt
+      nt.setAttribute('open', '')
+      ;(nt.shadowRoot.querySelector('[part="next"]') as HTMLElement).focus()
+    })
+    const readPart = (): Promise<string | null | undefined> =>
+      page.evaluate(() =>
+        (
+          window as unknown as { __closedTour: HTMLElement & { shadowRoot: ShadowRoot } }
+        ).__closedTour.shadowRoot.activeElement?.getAttribute('part'),
+      )
+    expect(await readPart()).toBe('next')
+
+    await page.evaluate(() => {
+      ;(window as unknown as { __closedTour: HTMLElement }).__closedTour.setAttribute('inert-background', 'on')
+    })
+    expect(await readPart(), '闭合 shadow 内焦点仍在 next 按钮不被抢回 .popup').toBe('next')
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('全屏 modal 与四向 drawer 关闭首帧几何不跳位/不塌缩，oas-closed 后内联清零', async ({ page }) => {
+    await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_close_geometry__' })
+    await up(page, '#m-fs')
+    await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
+
+    for (const [id, part] of [
+      ['m-fs', 'dialog'],
+      ['d-left', 'panel'],
+      ['d-right', 'panel'],
+      ['d-top', 'panel'],
+      ['d-bottom', 'panel'],
+    ] as const) {
+      await page.evaluate((cid) => {
+        const el = document.getElementById(cid)!
+        const w = window as unknown as { __closedGeoIds: string[]; __openedGeoIds: string[] }
+        w.__closedGeoIds ??= []
+        w.__openedGeoIds ??= []
+        el.addEventListener('oas-closed', () => w.__closedGeoIds.push(cid), { once: true })
+        el.addEventListener('oas-opened', () => w.__openedGeoIds.push(cid), { once: true })
+        el.setAttribute('visible', '')
+      }, id)
+      await waitPanelStable(page, id, part)
+      await page.waitForFunction(
+        (cid) => (window as unknown as { __openedGeoIds: string[] }).__openedGeoIds.includes(cid),
+        id,
+      )
+      const before = await page.evaluate(
+        ({ cid, p }) => {
+          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const r = el.getBoundingClientRect()
+          return { left: r.left, top: r.top, width: r.width, height: r.height }
+        },
+        { cid: id, p: part },
+      )
+
+      await page.evaluate((cid) => document.getElementById(cid)!.removeAttribute('visible'), id)
+      const during = await page.evaluate(
+        async ({ cid, p }) => {
+          await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
+          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          const r = el.getBoundingClientRect()
+          return {
+            left: r.left,
+            top: r.top,
+            width: r.width,
+            height: r.height,
+            inline: [el.style.left, el.style.top, el.style.width, el.style.height].join('|'),
+          }
+        },
+        { cid: id, p: part },
+      )
+      // 全屏 modal 仅淡出无位移，四向几何均不跳变；drawer 关闭沿滑出方向平移（属正常动画），
+      // 断言其 width/height 在关闭首帧不塌缩
+      if (id === 'm-fs') {
+        expect(Math.abs(during.left - before.left), '全屏 modal 关闭首帧 left 不跳变').toBeLessThanOrEqual(1)
+        expect(Math.abs(during.top - before.top), '全屏 modal 关闭首帧 top 不跳变').toBeLessThanOrEqual(1)
+      }
+      expect(Math.abs(during.width - before.width), `${id} 关闭首帧 width 不塌缩`).toBeLessThanOrEqual(1)
+      expect(Math.abs(during.height - before.height), `${id} 关闭首帧 height 不塌缩`).toBeLessThanOrEqual(1)
+
+      await page.waitForFunction(
+        (cid) => (window as unknown as { __closedGeoIds: string[] }).__closedGeoIds.includes(cid),
+        id,
+      )
+      const cleared = await page.evaluate(
+        ({ cid, p }) => {
+          const el = document.getElementById(cid)!.shadowRoot!.querySelector(`[part="${p}"]`) as HTMLElement
+          return [
+            el.style.left,
+            el.style.top,
+            el.style.width,
+            el.style.height,
+            el.style.maxWidth,
+            el.style.maxHeight,
+          ].join('|')
+        },
+        { cid: id, p: part },
+      )
+      expect(cleared, `${id} oas-closed 后几何夹取内联清零`).toBe('|||||')
+    }
     expect(consoleOf(page), 'console 零告警').toEqual([])
   })
 })

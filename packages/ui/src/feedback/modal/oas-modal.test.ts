@@ -2454,6 +2454,27 @@ describe('浮层栈：modal × drawer 交叉', () => {
       expect(stub.count()).toBe(0)
     })
 
+    it('全屏 modal 压缩态关闭：关闭动画期间保留 (40,120,720,380) 夹取几何不跳位，动画结束后清零', () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
+      const el = mount({ fullscreen: '' })
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      mockDialogBox(dialog, 720, 380)
+      el.setAttribute('visible', '')
+      const fitted = '40px|120px|720px|380px'
+      expect([dialog.style.left, dialog.style.top, dialog.style.width, dialog.style.height].join('|')).toBe(fitted)
+
+      el.removeAttribute('visible')
+      expect(stub.count()).toBe(0)
+      expect(
+        [dialog.style.left, dialog.style.top, dialog.style.width, dialog.style.height].join('|'),
+        '关闭动画期间保留全屏夹取几何，不跳回 (0,0)',
+      ).toBe(fitted)
+      dialog.dispatchEvent(new Event('transitionend'))
+      expect([dialog.style.left, dialog.style.top, dialog.style.width, dialog.style.height].join('|')).toBe('|||')
+      el.remove()
+    })
+
     it('压缩态退出 fullscreen 后 height 内联清除（含恢复 vv 后退出与重开无残留）', async () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 800, height: 380, offsetTop: 120 })

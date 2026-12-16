@@ -1682,7 +1682,11 @@ export class OASDrawer extends OASElement {
     // no-mask（非模态）：aria-modal=false（页面可交互时不向读屏谎报模态；对齐 dialog.show() 语义）
     panel.setAttribute('aria-modal', this.hasAttr('no-mask') ? 'false' : 'true')
     this.applyZ()
-    this.applyDimension()
+    // 可视带夹取的关闭过渡中跳过声明尺寸回写：保留夹取的 width/height 至 onClosed → clearViewportFit
+    // 恢复，防四向抽屉关闭首帧宽度/高度瞬间塌缩
+    if (!(this.vvApplied && !visible && this.wasOpen)) {
+      this.applyDimension()
+    }
     panel.setAttribute('data-placement', this.getAttr('placement', 'right'))
 
     // title 吸收：title 渲染进可见标题区后即从宿主移除——title 是原生全局属性，

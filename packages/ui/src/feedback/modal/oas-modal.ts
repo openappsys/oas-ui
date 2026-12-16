@@ -1840,10 +1840,14 @@ export class OASModal extends OASElement {
     if (fullscreen) dialog.setAttribute('data-fullscreen', '')
     else dialog.removeAttribute('data-fullscreen')
     if (fullscreen) {
-      this.draggedPosition = null
-      dialog.style.width = ''
-      dialog.style.left = ''
-      dialog.style.top = ''
+      // 可视带夹取的关闭过渡中（visible 已移除、onClosed 未触发）：保留夹取几何至
+      // onClosed → clearViewportFit，防全屏对话框关闭首帧跳回 (0,0)
+      if (!(this.vvApplied && !visible && this.wasOpen)) {
+        this.draggedPosition = null
+        dialog.style.width = ''
+        dialog.style.left = ''
+        dialog.style.top = ''
+      }
       dialog.style.transform = ''
     } else {
       // 宽度：显式 width 优先于 size 预设（sm/lg），未设置时回退 CSS 主题默认 520px

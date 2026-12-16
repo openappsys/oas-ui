@@ -1684,6 +1684,29 @@ describe('OASDrawer 属性-方法撞名回归', () => {
       expect(stub.count()).toBe(0)
     })
 
+    it('四向抽屉压缩态关闭：关闭动画期间夹取 width/height 不塌缩，动画结束后清零', () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
+      for (const placement of ['left', 'right', 'top', 'bottom']) {
+        const el = mount({ visible: '', placement })
+        const p = mockPanelBox(el, 720, 380)
+        el.setAttribute('placement', placement)
+        const horizontal = placement === 'left' || placement === 'right'
+        const fittedWidth = horizontal ? '' : '720px'
+        const fittedHeight = horizontal ? '380px' : ''
+        expect([p.style.width, p.style.height].join('|')).toBe(`${fittedWidth}|${fittedHeight}`)
+
+        el.removeAttribute('visible')
+        expect([p.style.width, p.style.height].join('|'), `${placement} 关闭动画期间保留夹取宽高，不塌缩`).toBe(
+          `${fittedWidth}|${fittedHeight}`,
+        )
+        p.dispatchEvent(new Event('transitionend'))
+        expect([p.style.top, p.style.bottom, p.style.width, p.style.height].join('|')).toBe('|||')
+        el.remove()
+      }
+      expect(stub.count()).toBe(0)
+    })
+
     it('底抽屉贴底锚定：压缩态改 height 底缘仍贴带底；关闭动画保留夹取，动画结束清零', () => {
       setLayoutSize(800, 700)
       const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
