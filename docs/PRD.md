@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：upload 浮层 portal 与 top-layer 后端试点
+
+- 形态：① **`upload` 预览/裁剪 portal 化**：新增 `portal` 属性（缺省 `on`，`off` 回退原位），`.preview-mask` 与 `.crop-mask` 打开时经共享 `mountOverlayPortal` 挂入 body 级宿主（逃逸 `transform` / `overflow: hidden` 卡片裁剪）；原 `@container oas-upload` 控制的窄容器舞台缩放（≤400px `zoom:0.85`、≤340px `zoom:0.75`）改由 `ResizeObserver` 测宿主布局宽并写入 `--oas-upload-crop-zoom`（经 `forwardVars` 转发到 portal 宿主），原位与 portal 行为一致，裁剪指针映射、Esc/外点关闭与焦点归还保持。② **原生 top-layer 后端试点（opt-in）**：`mountOverlayPortal` 新增 `backend?: 'portal' | 'top-layer'`（缺省 `portal` 零行为变化）；`modal` / `drawer` 新增 `top-layer` 开关（opt-in），在支持 `HTMLDialogElement.showModal` 的环境以 `<dialog>` 顶层宿主渲染（重置 UA 默认盒样式、`::backdrop` 透明由既有 `.mask` 承载遮罩、`cancel` 事件接入既有 Esc 层栈）；嵌套浮层默认挂载目标解析优先归入所属顶层宿主，避免被原生模态 inert 屏蔽；原生模态激活期间 `overlay-inert` 与原生背景屏蔽协同不重复加锁；SSR / happy-dom / 不支持环境自动回退现有 `portal` 后端。
+- 边界与不做项：`top-layer` 本批为 opt-in 试点，不翻转默认后端；非模态浮层（Popover API）迁移待试点验证后另行评估；不改 `upload` 上传/裁剪业务逻辑与公开事件。
+- 验收：`upload` 在 `overflow: hidden` + `transform` 卡片内预览/裁剪遮罩满视口、窄容器（320/360px）裁剪舞台缩放与拖拽映射精确、`portal="off"` 原位一致；`modal` / `drawer` 开 `top-layer` 后 `document.querySelector('dialog[data-oas-modal-portal]')` 位于 top-layer（祖先 `z-index`/`transform` 不影响），嵌套 `select` 可点选，Esc 逐层退出，关动画后宿主回收；不支持环境回退 `portal` 无报错；全量单测 + 三引擎 e2e + SSR e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：全库可视带定位统一与模态默认 portal
 
 - 形态：把「可被嵌入任意布局」推进到最后一块默认路径——① **可视带定位全库统一**：所有锚定/收纳浮层（form 下拉族、tooltip / hover-card / popconfirm / dropdown / context-menu、navigation-menu / breadcrumb / tour、sidebar flyout、tabs / tabs-manager、table 过滤面板、avatar-group、chart、filter 等）的定位与二次夹取统一从旧 `getViewport()` / 手写 `window.innerWidth/innerHeight` 切换为 `getViewportRect()`，翻转与夹取边界统一为可视视口矩形 `[offsetLeft, offsetLeft+width] × [offsetTop, offsetTop+height]`（桌面偏移 0 时逐像素不变）；② **`modal` / `drawer` 默认 portal**：新增 `portal` 属性（缺省 `on`，`off` 回退原位），未设 `append-to` 且 `portal="on"` 时打开即挂入 `resolveDefaultPortalTarget` 解析的 body 级（或全屏内）宿主，显式 `append-to` 优先；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位；关闭过渡播完再拆会话、插槽逐字节还原、焦点圈禁/归还、背景 `inert`、层级栈与命令式 API 全链路保持。

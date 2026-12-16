@@ -12,6 +12,7 @@
 | [**浮层宿主表面适配**](./PRD.md#未发布浮层宿主表面适配) | Fullscreen 挂载 + 模态背景 inert + 软键盘视口 + 打印矩阵 | ✅ |
 | [**浮层细节与既有缺口收口**](./PRD.md#未发布浮层细节与既有缺口收口) | 浮层上限解析统一 + popover 解耦 + command 补焦 + inert 栈序与动画清理 | ✅ |
 | [**全库可视带定位与模态默认 portal**](./PRD.md#未发布全库可视带定位统一与模态默认-portal) | 20 处视口 API 统一 + modal/drawer 缺省 portal 翻转 | ✅ |
+| [**upload 浮层 portal 与 top-layer 试点**](./PRD.md#未发布upload-浮层-portal-与-top-layer-后端试点) | upload 预览/裁剪默认 portal + modal/drawer top-layer 后端试点 | 🚧 |
 
 ## v2.7.1（2026-12-09）
 
