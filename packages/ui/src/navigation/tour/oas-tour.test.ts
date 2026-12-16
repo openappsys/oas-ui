@@ -1297,4 +1297,51 @@ describe('OASTour inert-background', () => {
     await Promise.resolve()
     expect(bg.hasAttribute('inert'), '断连微任务无残留').toBe(false)
   })
+
+  it('popup 聚焦背景 input 后切 dialog：焦点移入弹层而非 body/背景；切回 popup 不抢焦；关闭归还来源', () => {
+    const el = mount(
+      {},
+      JSON.stringify([
+        { selector: '#step1', title: '气泡步骤', mode: 'popup' },
+        { title: '对话框步骤', mode: 'dialog' },
+      ]),
+    )
+    const trigger = document.createElement('button')
+    const bgInput = document.createElement('input')
+    document.body.append(trigger, bgInput, bg)
+    trigger.focus()
+    el.setAttribute('open', '')
+    expect(bg.hasAttribute('inert')).toBe(false)
+
+    bgInput.focus()
+    expect(document.activeElement).toBe(bgInput)
+    el.setAttribute('current', '1')
+    expect(bg.hasAttribute('inert'), 'dialog 步骤屏蔽背景').toBe(true)
+    expect(document.activeElement, '焦点不在 body').not.toBe(document.body)
+    expect(document.activeElement, '焦点进入 tour 宿主').toBe(el)
+    expect(el.shadowRoot!.activeElement, '焦点进入 tour 弹层').toBe(popup(el))
+
+    el.setAttribute('current', '0')
+    expect(bg.hasAttribute('inert'), '切回 popup 释放背景').toBe(false)
+    bgInput.focus()
+    expect(document.activeElement, '切回 popup 不抢焦').toBe(bgInput)
+
+    el.setAttribute('current', '1')
+    expect(document.activeElement, '再次切入 dialog 焦点移入弹层').toBe(el)
+    el.removeAttribute('open')
+    expect(bg.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement, '关闭归还最初来源焦点').toBe(trigger)
+  })
+
+  it('append-to=body + dialog 首开：ensurePortal 先于 syncTourInert（宿主豁免、空壳屏蔽）', () => {
+    const el = mount({ 'append-to': 'body' }, JSON.stringify([{ title: '对话框步骤', mode: 'dialog' }]))
+    document.body.appendChild(bg)
+    el.setAttribute('open', '')
+    const host = document.querySelector<HTMLElement>('.oas-portal-tour')!
+    expect(host.hasAttribute('inert'), 'portal 宿主首轮即豁免').toBe(false)
+    expect(el.hasAttribute('inert'), '原位移空壳不残留豁免').toBe(true)
+    expect(document.activeElement, '焦点进入 portal 宿主').toBe(host)
+    el.removeAttribute('open')
+    expect(bg.hasAttribute('inert')).toBe(false)
+  })
 })

@@ -710,9 +710,10 @@ export class OASCommand extends OASElement {
   }
 
   /**
-   * 背景 inert 同步（update 末尾调用）：open + 已连接 + 开关 on 时持有句柄（打开即模态——
-   * 全屏遮罩 + 焦点圈禁，无 no-mask 回退通道）；portal 宿主变化时重取句柄刷新豁免路径。
-   * 关闭/切 off/断连即时释放，防被移除元素在断连微任务里重新屏蔽背景。
+   * 背景 inert 同步（update 内、syncPortal 之后、显隐边沿之前调用）：open + 已连接 + 开关 on
+   * 时持有句柄（打开即模态——全屏遮罩 + 焦点圈禁，无 no-mask 回退通道）；portal 宿主变化时
+   * 重取句柄刷新豁免路径。关闭边沿必须先于 onClose 归还焦点释放——真实浏览器对仍带 inert
+   * 的背景子树调用 focus() 是 no-op。断连即时释放，防被移除元素在断连微任务里重新屏蔽背景。
    */
   private syncCommandInert(): void {
     const want = this.hasAttr('open') && this.isConnected && this.inertBackgroundOn()
@@ -956,6 +957,12 @@ export class OASCommand extends OASElement {
         if (this.searchEl) this.searchEl.value = v
       }
     }
+    // append-to portal 会话先于 inert 与显隐边沿建立（首轮豁免路径即指向 portal 宿主；
+    // 首开时 syncPortal 不抢焦，由 onOpen 记录来源焦点后再聚焦搜索框）
+    this.syncPortal()
+    // 背景 inert 必须先于显隐边沿：关闭边沿 onClose 归还焦点时背景已恢复可聚焦，
+    // 否则真实浏览器对仍 inert 的背景触发器 focus() 为 no-op，焦点滞留面板/落 body
+    this.syncCommandInert()
     // 打开：记录来源焦点并聚焦输入框；关闭：归还焦点；两个方向都派发 oas-open-change
     if (open && !this.wasOpen) {
       this.onOpen()
@@ -970,11 +977,6 @@ export class OASCommand extends OASElement {
     }
     this.syncBreadcrumb()
     this.syncFooter()
-    // 模态背景 inert（浮层宿主表面适配 ②）：开态施加 / 关闭·切 off·断连释放。
-    // 关闭边沿归还焦点（onClose）在本 update 内先执行、inert 释放随后——焦点归还目标
-    // 是背景触发元素时不受影响（happy-dom/真实浏览器都允许对普通元素 focus，
-    // 释放即时生效；下次打开聚焦搜索框在自身豁免路径内）
-    this.syncCommandInert()
   }
 
   private onOpen(): void {
@@ -1752,10 +1754,10 @@ export class OASCommand extends OASElement {
       this.portalSession = session
       // overlay CSS 本就 pointer-events:auto（遮罩与面板可交互），与通用约定的 inline auto 一致
       this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
-      // 跨 shadow 搬移会重置焦点链（打开路径 focus 先于搬移发生，Chromium 实测焦点落回
-      // body）——搬移完成补聚焦，保住「打开即聚焦输入框」契约（append-to 与原位行为一致；
-      // 已聚焦时幂等 no-op）
-      if (this.hasAttr('open')) this.searchEl?.focus()
+      // 开态中途挂载/迁移 portal 时跨 shadow 搬移会重置焦点链（Chromium 实测焦点落回 body），
+      // 搬移完成补聚焦；首开边沿（wasOpen=false）不在此抢焦——随后 onOpen 先记录来源焦点
+      // 再聚焦搜索框（此时 overlay 已在 portal 内，聚焦不被搬移重置）
+      if (this.hasAttr('open') && this.wasOpen) this.searchEl?.focus()
     } finally {
       this.portalSyncing = false
     }

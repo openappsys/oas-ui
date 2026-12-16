@@ -4,6 +4,7 @@ import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
+import { getViewportRect, type ViewportRect } from '../../overlay/floating/index.js'
 
 /** 滑出方向（横向管宽、纵向管高） */
 export type DrawerPlacement = 'left' | 'right' | 'top' | 'bottom'
@@ -443,6 +444,8 @@ const SWIPE_CLOSE_RATIO = 0.35
 /** 快速滑动判定：位移/时长（px/ms），超过且位移足够即视为意图关闭 */
 const SWIPE_VELOCITY = 0.8
 const SWIPE_VELOCITY_MIN_DIST = 30
+/** 视口读数亚像素抖动容差（px）：避免浮点取整把正常视口误判为压缩 */
+const VV_SHRINK_EPSILON = 0.5
 
 export class OASDrawer extends OASElement {
   static override get observedAttributes(): string[] {
@@ -536,6 +539,12 @@ export class OASDrawer extends OASElement {
   private titleCache: string | null = null
   /** 动画序号：每次开/关启动自增，旧的动画结束回调据此失效（快速切换防串扰） */
   private animSeq = 0
+  /** visualViewport 订阅目标（缓存实例，保证 remove 与 add 严格成对，不随全局 getter 替换漂移） */
+  private vvTarget: VisualViewport | null = null
+  /** visualViewport 变化的 rAF 节流句柄（null = 无挂起） */
+  private vvRaf: number | null = null
+  /** 本轮是否写入了可视带夹取内联样式（恢复/关闭/断连时据此幂等清理） */
+  private vvApplied = false
 
   /** 标题插槽是否有真实内容（元素节点或非空白文本）——slot 覆盖属性文案的判空依据 */
   private hasSlotContent(slot: HTMLSlotElement): boolean {
@@ -663,6 +672,7 @@ export class OASDrawer extends OASElement {
   override disconnectedCallback(): void {
     // 打开态直接拔除：插槽节点还原宿主元素、portal 宿主移除（不留孤儿宿主与散落 light 内容）
     this.destroyPortal()
+    this.releaseViewportFit()
     this.releaseDrawerInert?.()
     this.releaseDrawerInert = null
     this.inertPortalHost = null
@@ -873,6 +883,161 @@ export class OASDrawer extends OASElement {
       this.releaseDrawerInert = null
       this.inertPortalHost = null
     }
+  }
+
+  // ===== visualViewport 可视带适配（软键盘 / 捏合缩放把可视带在布局视口内推移或压缩） =====
+
+  /** 可视带是否相对布局视口发生偏移或收缩（无 visualViewport 时 getViewportRect 回退布局视口 → false） */
+  private isViewportShrunk(rect: ViewportRect): boolean {
+    if (typeof window === 'undefined') return false
+    return (
+      rect.offsetTop > VV_SHRINK_EPSILON ||
+      rect.offsetLeft > VV_SHRINK_EPSILON ||
+      rect.height < window.innerHeight - VV_SHRINK_EPSILON ||
+      rect.width < window.innerWidth - VV_SHRINK_EPSILON
+    )
+  }
+
+  /** visualViewport 变化 → rAF 节流走 update（幂等同步尺寸/placement 后重算可视带夹取） */
+  private onVvChange = (): void => {
+    if (this.vvRaf != null) cancelAnimationFrame(this.vvRaf)
+    this.vvRaf = requestAnimationFrame(() => {
+      this.vvRaf = null
+      if (!this.isConnected) return
+      this.update()
+    })
+  }
+
+  /** 订阅定态（幂等）：仅打开且已连接时持有 visualViewport resize + scroll（缓存实例成对摘除） */
+  private syncVvSubscription(active: boolean): void {
+    const next = active && typeof window !== 'undefined' ? (window.visualViewport ?? null) : null
+    if (this.vvTarget === next) return
+    if (this.vvTarget) {
+      this.vvTarget.removeEventListener('resize', this.onVvChange)
+      this.vvTarget.removeEventListener('scroll', this.onVvChange)
+    }
+    this.vvTarget = next
+    if (next) {
+      next.addEventListener('resize', this.onVvChange)
+      next.addEventListener('scroll', this.onVvChange)
+    }
+  }
+
+  /** 读取声明的 max-height / max-width（px）：调用前须先清掉本轮夹取内联，避免读到自身回写值 */
+  private resolveDeclaredCap(prop: 'maxHeight' | 'maxWidth', fallbackRatio: number): number {
+    const panel = this.panel
+    const layoutSize = prop === 'maxHeight' ? window.innerHeight : window.innerWidth
+    if (panel && typeof getComputedStyle === 'function') {
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(getComputedStyle(panel)[prop].trim())
+      if (px) return Number.parseFloat(px[1]!)
+    }
+    return layoutSize * fallbackRatio
+  }
+
+  /** 清除本轮可视带夹取写入的内联样式；width/height 经 applyDimension 还原（不影响 size/resizable/snap） */
+  private clearViewportFit(): void {
+    if (!this.vvApplied) return
+    this.vvApplied = false
+    const panel = this.panel
+    if (panel) {
+      panel.style.top = ''
+      panel.style.right = ''
+      panel.style.bottom = ''
+      panel.style.left = ''
+      panel.style.maxWidth = ''
+      panel.style.maxHeight = ''
+    }
+    if (this.mask) {
+      this.mask.style.top = ''
+      this.mask.style.right = ''
+      this.mask.style.bottom = ''
+      this.mask.style.left = ''
+      this.mask.style.width = ''
+      this.mask.style.height = ''
+    }
+    this.applyDimension()
+  }
+
+  /** 退订 + 取消挂起 rAF + 清除夹取内联（关闭 / 断连统一入口，幂等） */
+  private releaseViewportFit(): void {
+    this.syncVvSubscription(false)
+    if (this.vvRaf != null) {
+      cancelAnimationFrame(this.vvRaf)
+      this.vvRaf = null
+    }
+    this.clearViewportFit()
+  }
+
+  /** 把 .mask 与 .panel 按可视带夹取：左右抽屉撑满带高，顶/底抽屉贴带顶/带底，水平不越带 */
+  private applyViewportFit(rect: ViewportRect): void {
+    const panel = this.panel
+    if (!panel || typeof window === 'undefined') return
+    const bandLeft = rect.offsetLeft
+    const bandTop = rect.offsetTop
+    const bandRight = bandLeft + rect.width
+    const bandBottom = bandTop + rect.height
+
+    // 先撤上一轮夹取上限再读声明值，防 getComputedStyle 读到自身回写值
+    panel.style.maxHeight = ''
+    panel.style.maxWidth = ''
+    this.vvApplied = true
+
+    if (this.mask) {
+      this.mask.style.top = `${bandTop}px`
+      this.mask.style.left = `${bandLeft}px`
+      this.mask.style.right = 'auto'
+      this.mask.style.bottom = 'auto'
+      this.mask.style.width = `${rect.width}px`
+      this.mask.style.height = `${rect.height}px`
+    }
+
+    const p = this.getAttr('placement', 'right')
+    panel.style.top = 'auto'
+    panel.style.right = 'auto'
+    panel.style.bottom = 'auto'
+    panel.style.left = 'auto'
+
+    if (p === 'left' || p === 'right') {
+      panel.style.top = `${bandTop}px`
+      panel.style.height = `${rect.height}px`
+      panel.style.maxHeight = `${rect.height}px`
+      panel.style.maxWidth = `${Math.max(0, Math.min(this.resolveDeclaredCap('maxWidth', 0.9), rect.width))}px`
+      if (p === 'left') {
+        panel.style.left = `${bandLeft}px`
+      } else {
+        const box = panel.getBoundingClientRect()
+        const w = panel.offsetWidth || box.width
+        panel.style.left = `${Math.max(bandLeft, bandRight - w)}px`
+      }
+      return
+    }
+
+    panel.style.left = `${bandLeft}px`
+    panel.style.width = `${rect.width}px`
+    panel.style.maxHeight = `${Math.max(0, Math.min(this.resolveDeclaredCap('maxHeight', 0.9), rect.height))}px`
+    if (p === 'top') {
+      panel.style.top = `${bandTop}px`
+    } else {
+      const box = panel.getBoundingClientRect()
+      const h = panel.offsetHeight || box.height
+      panel.style.top = `${Math.max(bandTop, bandBottom - h)}px`
+    }
+  }
+
+  /** 可视带适配定态（update 末尾调用）：visible && isConnected 时订阅并按需夹取，否则完整清理 */
+  private syncViewportFit(visible: boolean): void {
+    const active = visible && this.isConnected && typeof window !== 'undefined'
+    if (!active) {
+      this.releaseViewportFit()
+      return
+    }
+    const rect = getViewportRect()
+    this.syncVvSubscription(true)
+    if (!this.isViewportShrunk(rect)) {
+      this.clearViewportFit()
+      return
+    }
+    this.applyViewportFit(rect)
   }
 
   /** 打开动画：入栈、锁滚动、记录来源焦点、移入初始焦点、data-open 驱动 CSS 过渡 */
@@ -1350,6 +1515,7 @@ export class OASDrawer extends OASElement {
       }
     }
     panel.style.height = `${nearest}px`
+    if (this.vvApplied) this.syncViewportFit(this.hasAttr('visible'))
     this.emit('resize', { size: nearest })
   }
 
@@ -1577,5 +1743,8 @@ export class OASDrawer extends OASElement {
     // no-mask 无遮罩模式：遮罩不渲染（hidden 移出渲染树与命中测试；DOM 结构保持稳定，
     // 水合/portal 移动路径不受影响）
     if (this.mask) this.mask.hidden = this.hasAttr('no-mask')
+
+    // visualViewport 可视带适配（浮层宿主表面适配 ③）：软键盘/捏合缩放时把遮罩与面板夹取进可视带
+    this.syncViewportFit(visible)
   }
 }

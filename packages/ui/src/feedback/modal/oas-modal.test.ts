@@ -2304,4 +2304,209 @@ describe('浮层栈：modal × drawer 交叉', () => {
     expect(css).toContain('display: none !important')
     el.remove()
   })
+
+  describe('visualViewport 可视带适配', () => {
+    const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const savedW = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const savedH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+
+    function setLayoutSize(width: number, height: number): void {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height })
+    }
+
+    afterEach(() => {
+      if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+      else delete (window as { visualViewport?: VisualViewport }).visualViewport
+      if (savedW) Object.defineProperty(window, 'innerWidth', savedW)
+      if (savedH) Object.defineProperty(window, 'innerHeight', savedH)
+      vi.restoreAllMocks()
+    })
+
+    function installVv(init: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+      const listeners = new Map<string, Set<EventListener>>()
+      const vv = {
+        width: init.width,
+        height: init.height,
+        offsetLeft: init.offsetLeft ?? 0,
+        offsetTop: init.offsetTop ?? 0,
+        scale: 1,
+        addEventListener: vi.fn((type: string, fn: EventListener) => {
+          if (!listeners.has(type)) listeners.set(type, new Set())
+          listeners.get(type)!.add(fn)
+        }),
+        removeEventListener: vi.fn((type: string, fn: EventListener) => {
+          listeners.get(type)?.delete(fn)
+        }),
+      }
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+      return {
+        vv,
+        set(patch: Partial<{ width: number; height: number; offsetLeft: number; offsetTop: number }>) {
+          Object.assign(vv, patch)
+        },
+        fire(type: 'resize' | 'scroll') {
+          for (const fn of [...(listeners.get(type) ?? [])]) fn(new Event(type))
+        },
+        count(): number {
+          let total = 0
+          for (const set of listeners.values()) total += set.size
+          return total
+        },
+      }
+    }
+
+    function nextFrame(): Promise<void> {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    }
+
+    function mockDialogBox(dialog: HTMLElement, width: number, height: number): void {
+      Object.defineProperty(dialog, 'offsetWidth', { configurable: true, value: width })
+      Object.defineProperty(dialog, 'offsetHeight', { configurable: true, value: height })
+      dialog.getBoundingClientRect = () => {
+        const left = Number.parseFloat(dialog.style.left) || 140
+        const top = Number.parseFloat(dialog.style.top) || 100
+        return {
+          x: left,
+          y: top,
+          top,
+          left,
+          width,
+          height,
+          right: left + width,
+          bottom: top + height,
+          toJSON: () => ({}),
+        } as DOMRect
+      }
+    }
+
+    it('offsetTop=120、height=380：默认 dialog 夹取进 [120, 500]；恢复正常清零；关闭清零且监听成对摘除', async () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
+      const el = mount({ title: '键盘适配' })
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      mockDialogBox(dialog, 520, 300)
+      el.setAttribute('visible', '')
+
+      expect(stub.count(), '打开订阅 resize + scroll').toBe(2)
+      expect(dialog.style.top, '默认 top:100px 被推至可视带顶 + 8').toBe('128px')
+      expect(dialog.style.maxHeight, 'max-height 收紧为 min(630, 500-8-128)').toBe('364px')
+      expect(dialog.style.maxWidth).toBe('784px')
+
+      stub.set({ offsetTop: 0, height: 700 })
+      stub.fire('scroll')
+      await nextFrame()
+      expect(dialog.style.top, '可视带恢复后 top 清零').toBe('')
+      expect(dialog.style.maxHeight, '可视带恢复后 max-height 清零').toBe('')
+      expect(dialog.style.maxWidth, '可视带恢复后 max-width 清零').toBe('')
+
+      stub.set({ offsetTop: 120, height: 380 })
+      stub.fire('resize')
+      await nextFrame()
+      expect(dialog.style.top).toBe('128px')
+      el.removeAttribute('visible')
+      expect(dialog.style.top, '关闭后 top 无残留').toBe('')
+      expect(dialog.style.maxHeight, '关闭后 max-height 无残留').toBe('')
+      expect(dialog.style.maxWidth, '关闭后 max-width 无残留').toBe('')
+      expect(stub.count(), '关闭摘除全部 vv 监听').toBe(0)
+    })
+
+    it('centered 在可视带内居中（含 offsetLeft）；fullscreen 铺满可视带', () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
+      const centered = mount({ title: '居中', centered: '' })
+      const cDialog = centered.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      mockDialogBox(cDialog, 400, 200)
+      centered.setAttribute('visible', '')
+      // CSS margin:auto 可视带内居中契约：top=bandTop(120)、bottom=innerHeight-bandBottom(200)、
+      // maxHeight=min(630, 380-16)=364、上下 margin 保持 CSS auto（真实像素居中由 e2e 断言）
+      expect(cDialog.style.top).toBe('120px')
+      expect(cDialog.style.bottom).toBe('200px')
+      expect(cDialog.style.maxHeight).toBe('364px')
+      expect(cDialog.style.marginTop).toBe('')
+      // left = 40 + max(8, (720-400)/2) = 200
+      expect(cDialog.style.left).toBe('200px')
+      centered.removeAttribute('visible')
+      expect(cDialog.style.top).toBe('')
+      expect(cDialog.style.bottom).toBe('')
+      expect(cDialog.style.marginTop).toBe('')
+      expect(cDialog.style.left).toBe('')
+
+      const fs = mount({ title: '全屏', fullscreen: '' })
+      const fDialog = fs.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      mockDialogBox(fDialog, 720, 380)
+      fs.setAttribute('visible', '')
+      expect(fDialog.style.top).toBe('120px')
+      expect(fDialog.style.left).toBe('40px')
+      expect(fDialog.style.height).toBe('380px')
+      expect(fDialog.style.width).toBe('720px')
+      expect(fDialog.style.maxHeight).toBe('380px')
+      fs.removeAttribute('visible')
+      expect(fDialog.style.top).toBe('')
+      expect(fDialog.style.height).toBe('')
+      expect(fDialog.style.width).toBe('')
+      expect(stub.count()).toBe(0)
+    })
+
+    it('动态推起（scroll/resize rAF 节流）后贴合新可视带；既有 width 与拖拽位置在恢复后保留', async () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 800, height: 700, offsetTop: 0 })
+      const el = mount({ title: '拖拽', width: '600px', draggable: '' })
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      const header = el.shadowRoot!.querySelector<HTMLElement>('.header')!
+      mockDialogBox(dialog, 600, 300)
+      el.setAttribute('visible', '')
+      expect(dialog.style.width).toBe('600px')
+      expect(stub.count()).toBe(2)
+
+      // 拖拽到 left=120, top=140
+      header.dispatchEvent(new PointerEvent('pointerdown', { clientX: 400, clientY: 120, button: 0, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 380, clientY: 160, bubbles: true }))
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+      expect(dialog.style.left).toBe('120px')
+      expect(dialog.style.top).toBe('140px')
+
+      // 键盘推起 [200, 500]：top 被夹到 208，width 不被改写
+      stub.set({ offsetTop: 200, height: 300 })
+      stub.fire('scroll')
+      stub.fire('resize')
+      await nextFrame()
+      expect(dialog.style.top).toBe('208px')
+      expect(dialog.style.maxHeight).toBe('284px')
+      expect(dialog.style.width).toBe('600px')
+
+      // 键盘收起：恢复用户拖拽位置与声明宽度，夹取属性清零
+      stub.set({ offsetTop: 0, height: 700 })
+      stub.fire('scroll')
+      await nextFrame()
+      expect(dialog.style.top).toBe('140px')
+      expect(dialog.style.left).toBe('120px')
+      expect(dialog.style.width).toBe('600px')
+      expect(dialog.style.maxHeight).toBe('')
+      expect(dialog.style.maxWidth).toBe('')
+      el.remove()
+      expect(stub.count()).toBe(0)
+    })
+
+    it('无 visualViewport 不订阅不写内联；断连取消挂起 rAF 并摘除监听', async () => {
+      setLayoutSize(800, 700)
+      delete (window as { visualViewport?: VisualViewport }).visualViewport
+      const plain = mount({ visible: '' })
+      const plainDialog = plain.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      expect(plainDialog.style.top).toBe('')
+      expect(plainDialog.style.maxHeight).toBe('')
+      plain.remove()
+
+      const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
+      const el = mount({ visible: '' })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame')
+      stub.fire('scroll')
+      el.remove()
+      expect(stub.count()).toBe(0)
+      expect(cancelSpy).toHaveBeenCalled()
+      await nextFrame()
+      const dialog = el.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+      expect(dialog.style.top).toBe('')
+    })
+  })
 })

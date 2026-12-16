@@ -1899,4 +1899,36 @@ describe('OASCommand 多级导航', () => {
     await Promise.resolve()
     expect(bg.hasAttribute('inert'), '断连无残留').toBe(false)
   })
+
+  it('关闭边沿先释放背景 inert 再归还焦点（真实浏览器 inert 子树 focus 为 no-op）', () => {
+    const bg = document.createElement('div')
+    const trigger = document.createElement('button')
+    bg.appendChild(trigger)
+    document.body.appendChild(bg)
+    trigger.focus()
+    const el = mount({ open: '' })
+    expect(el.shadowRoot!.activeElement).toBe(search(el))
+
+    let inertWhenRestoring: boolean | null = null
+    const nativeFocus = trigger.focus.bind(trigger)
+    vi.spyOn(trigger, 'focus').mockImplementation(() => {
+      inertWhenRestoring = bg.hasAttribute('inert') || trigger.hasAttribute('inert')
+      nativeFocus()
+    })
+    el.removeAttribute('open')
+    expect(inertWhenRestoring, '归还焦点时背景 inert 已释放').toBe(false)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('append-to=body：portal 会话先于首轮 inert 建立（宿主豁免、空壳屏蔽），关闭归还触发器', () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const el = mount({ open: '', 'append-to': 'body' })
+    const host = document.querySelector<HTMLElement>('.oas-portal-command')!
+    expect(host.hasAttribute('inert'), 'portal 宿主首轮即豁免').toBe(false)
+    expect(el.hasAttribute('inert'), '原位移空壳不残留豁免').toBe(true)
+    el.removeAttribute('open')
+    expect(document.activeElement, '关闭归还触发器而非面板内搜索框').toBe(trigger)
+  })
 })

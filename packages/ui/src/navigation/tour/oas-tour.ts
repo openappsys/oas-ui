@@ -638,6 +638,17 @@ export class OASTour extends OASElement {
     }
   }
 
+  /** 当前深焦点是否已落在 tour 浮层可达区域（原位 shadow / portal 宿主 / 桥接插槽内容） */
+  private isFocusWithinTour(): boolean {
+    const portalHost = this.portalSession?.host ?? null
+    let node: Node | null = document.activeElement
+    while (node) {
+      if (node === this || node === this.popup || node === portalHost) return true
+      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)
+    }
+    return false
+  }
+
   override disconnectedCallback(): void {
     // 基类 onCleanup 一次性执行后会清空；断开时主动释放滚动锁与 Esc 层，重连后由 open 边沿重获
     this.restoreScrollLock()
@@ -1696,9 +1707,17 @@ export class OASTour extends OASElement {
     this.renderHints()
     this.applyScrollLock(open)
     this.syncEscapeLayer(open)
+    // portal 会话先于 inert 建立（对齐 modal/drawer/command：首轮豁免路径即指向 portal 宿主，
+    // 避免先把原位移空壳豁免、挂载后再二次重取句柄）
+    if (open) this.ensurePortal()
     // 模态背景 inert（浮层宿主表面适配 ②）：仅 dialog 模态步骤屏蔽背景，
-    // 切到 popup 信标/气泡步骤、关闭、切 off、断连即时释放
+    // 切到 popup 信标/气泡步骤、关闭、切 off、断连即时释放。
+    // 施加前记录焦点：popup → dialog 切步时浏览器会把被 inert 的背景焦点同步清到 body，
+    // 事后读取已丢失来源；同时以句柄在不在判定「非模态 → 模态」激活边沿。
+    const hadInert = this.releaseTourInert !== null
+    const focusBeforeInert = document.activeElement as HTMLElement | null
     this.syncTourInert(open)
+    const enteredModal = open && !hadInert && this.releaseTourInert !== null
     this.syncClose()
     this.syncDontShow()
     // 箭头显隐：arrow 布尔属性默认 true（显示），arrow="false" 隐藏（元素与 ::part(arrow) 保留）
@@ -1711,13 +1730,17 @@ export class OASTour extends OASElement {
       this.hlIndex = -1
     }
     this.prevOpen = open
-    // 焦点管理：打开聚焦弹层（键盘可达），关闭归还
-    if (open && this.prevFocused === null) {
-      this.prevFocused = document.activeElement as HTMLElement | null
-      ;(this.popup as HTMLElement | null)?.focus({ preventScroll: true })
-    } else if (!open && this.prevFocused) {
+    // 焦点管理：首开记录来源并聚焦弹层；进入 dialog 模态（含 popup → dialog 切步、inert
+    // off → on）且深焦点不在浮层内时移入弹层（不留在 body / 背景）；切回 popup 不抢焦；
+    // 关闭归还最初来源焦点。
+    if (!open && this.prevFocused) {
       this.prevFocused.focus?.()
       this.prevFocused = null
+    } else if (open && this.prevFocused === null) {
+      this.prevFocused = focusBeforeInert
+      if (!this.isFocusWithinTour()) this.popup.focus({ preventScroll: true })
+    } else if (enteredModal && !this.isFocusWithinTour()) {
+      this.popup.focus({ preventScroll: true })
     }
     if (!open) {
       this.clearTypewriter()
@@ -1770,7 +1793,6 @@ export class OASTour extends OASElement {
     }
     this.position()
     this.syncFollow(open)
-    this.ensurePortal()
     this.emit('highlight-end', { index: this.currentIndex, total: this._steps.length })
   }
 }

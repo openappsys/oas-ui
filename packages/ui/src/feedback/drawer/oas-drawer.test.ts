@@ -1542,4 +1542,193 @@ describe('OASDrawer 属性-方法撞名回归', () => {
     expect(css).toContain('display: none !important')
     el.remove()
   })
+
+  describe('visualViewport 可视带适配', () => {
+    const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const savedW = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    const savedH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+
+    function setLayoutSize(width: number, height: number): void {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height })
+    }
+
+    afterEach(() => {
+      if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+      else delete (window as { visualViewport?: VisualViewport }).visualViewport
+      if (savedW) Object.defineProperty(window, 'innerWidth', savedW)
+      if (savedH) Object.defineProperty(window, 'innerHeight', savedH)
+      vi.restoreAllMocks()
+    })
+
+    function installVv(init: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+      const listeners = new Map<string, Set<EventListener>>()
+      const vv = {
+        width: init.width,
+        height: init.height,
+        offsetLeft: init.offsetLeft ?? 0,
+        offsetTop: init.offsetTop ?? 0,
+        scale: 1,
+        addEventListener: vi.fn((type: string, fn: EventListener) => {
+          if (!listeners.has(type)) listeners.set(type, new Set())
+          listeners.get(type)!.add(fn)
+        }),
+        removeEventListener: vi.fn((type: string, fn: EventListener) => {
+          listeners.get(type)?.delete(fn)
+        }),
+      }
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+      return {
+        vv,
+        set(patch: Partial<{ width: number; height: number; offsetLeft: number; offsetTop: number }>) {
+          Object.assign(vv, patch)
+        },
+        fire(type: 'resize' | 'scroll') {
+          for (const fn of [...(listeners.get(type) ?? [])]) fn(new Event(type))
+        },
+        count(): number {
+          let total = 0
+          for (const set of listeners.values()) total += set.size
+          return total
+        },
+      }
+    }
+
+    function nextFrame(): Promise<void> {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    }
+
+    function mockPanelBox(el: OASDrawer, width: number, height: number): HTMLElement {
+      const p = panel(el)
+      Object.defineProperty(p, 'offsetWidth', { configurable: true, value: width })
+      Object.defineProperty(p, 'offsetHeight', { configurable: true, value: height })
+      p.getBoundingClientRect = () =>
+        ({
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          width,
+          height,
+          right: width,
+          bottom: height,
+          toJSON: () => ({}),
+        }) as DOMRect
+      return p
+    }
+
+    it('四向抽屉在 offsetTop=120、offsetLeft=40、720×380 可视带内定位，遮罩覆盖可视带，关闭清零', () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 720, height: 380, offsetLeft: 40, offsetTop: 120 })
+
+      const left = mount({ visible: '', placement: 'left' })
+      const lp = mockPanelBox(left, 320, 380)
+      left.setAttribute('placement', 'left')
+      expect(lp.style.top).toBe('120px')
+      expect(lp.style.bottom).toBe('auto')
+      expect(lp.style.height).toBe('380px')
+      expect(lp.style.left).toBe('40px')
+      const lMask = left.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+      expect(lMask.style.top).toBe('120px')
+      expect(lMask.style.left).toBe('40px')
+      expect(lMask.style.width).toBe('720px')
+      expect(lMask.style.height).toBe('380px')
+      left.removeAttribute('visible')
+      expect(lp.style.top).toBe('')
+      expect(lp.style.height).toBe('')
+      expect(lMask.style.top).toBe('')
+      expect(lMask.style.width).toBe('')
+
+      const right = mount({ visible: '', placement: 'right' })
+      const rp = mockPanelBox(right, 320, 380)
+      right.setAttribute('placement', 'right')
+      expect(rp.style.top).toBe('120px')
+      expect(rp.style.bottom).toBe('auto')
+      expect(rp.style.height).toBe('380px')
+      expect(rp.style.right).toBe('auto')
+      expect(rp.style.left).toBe('440px')
+      right.removeAttribute('visible')
+      expect(rp.style.left).toBe('')
+      expect(rp.style.right).toBe('')
+      expect(rp.style.width).toBe('')
+
+      const top = mount({ visible: '', placement: 'top' })
+      const tp = mockPanelBox(top, 720, 320)
+      top.setAttribute('placement', 'top')
+      expect(tp.style.top).toBe('120px')
+      expect(tp.style.maxHeight).toBe('380px')
+      expect(tp.style.left).toBe('40px')
+      expect(tp.style.width).toBe('720px')
+      top.removeAttribute('visible')
+      expect(tp.style.top).toBe('')
+      expect(tp.style.maxHeight).toBe('')
+      expect(tp.style.width).toBe('')
+
+      const bottom = mount({ visible: '', placement: 'bottom' })
+      const bp = mockPanelBox(bottom, 720, 320)
+      bottom.setAttribute('placement', 'bottom')
+      expect(bp.style.bottom).toBe('auto')
+      expect(bp.style.maxHeight).toBe('380px')
+      expect(bp.style.top).toBe('180px')
+      expect(bp.style.left).toBe('40px')
+      expect(bp.style.width).toBe('720px')
+      bottom.removeAttribute('visible')
+      expect(bp.style.bottom).toBe('')
+      expect(bp.style.top).toBe('')
+      expect(bp.style.maxHeight).toBe('')
+      expect(bp.style.width).toBe('')
+      expect(stub.count()).toBe(0)
+    })
+
+    it('可视带恢复清零夹取样式且保留 resizable 调宽；动态 scroll 后贴合新带', async () => {
+      setLayoutSize(800, 700)
+      const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
+      const el = mount({ visible: '', placement: 'right', size: 'small', resizable: '' })
+      const p = mockPanelBox(el, 256, 380)
+      el.setAttribute('placement', 'right')
+      expect(p.style.width).toBe('256px')
+      expect(p.style.top).toBe('120px')
+
+      const rail = el.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!
+      rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      expect(p.style.width).toBe('248px')
+
+      stub.set({ offsetTop: 200, height: 300 })
+      stub.fire('scroll')
+      await nextFrame()
+      expect(p.style.top).toBe('200px')
+      expect(p.style.height).toBe('300px')
+
+      stub.set({ offsetTop: 0, height: 700 })
+      stub.fire('resize')
+      await nextFrame()
+      expect(p.style.top).toBe('')
+      expect(p.style.bottom).toBe('')
+      expect(p.style.left).toBe('')
+      expect(p.style.right).toBe('')
+      expect(p.style.height).toBe('')
+      expect(p.style.maxWidth).toBe('')
+      expect(p.style.width).toBe('248px')
+      el.remove()
+      expect(stub.count()).toBe(0)
+    })
+
+    it('无 visualViewport 不订阅不写内联；断连取消挂起 rAF 并摘除监听', async () => {
+      setLayoutSize(800, 700)
+      delete (window as { visualViewport?: VisualViewport }).visualViewport
+      const plain = mount({ visible: '' })
+      expect(panel(plain).style.top).toBe('')
+      plain.remove()
+
+      const stub = installVv({ width: 800, height: 380, offsetTop: 120 })
+      const el = mount({ visible: '', placement: 'bottom' })
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame')
+      stub.fire('scroll')
+      el.remove()
+      expect(stub.count()).toBe(0)
+      expect(cancelSpy).toHaveBeenCalled()
+      await nextFrame()
+      expect(panel(el).style.top).toBe('')
+    })
+  })
 })

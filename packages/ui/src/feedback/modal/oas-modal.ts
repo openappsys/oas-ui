@@ -9,6 +9,7 @@ import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
+import { getViewportRect, type ViewportRect } from '../../overlay/floating/index.js'
 import { registeredModalCapabilities, onModalCapabilityRegistered } from './oas-modal-capability.js'
 
 export type ModalVariant = 'info' | 'success' | 'warning' | 'error'
@@ -64,6 +65,11 @@ function syncModalStackZ(): void {
 
 /** P23 shake 动画总时长（CSS 300ms + 余量，用于移除 class 保证可重播） */
 const SHAKE_MS = 360
+
+/** visualViewport 可视带夹取的安全边距（px）：软键盘/捏合缩放时标题与关闭钮不贴边 */
+const VV_SAFE_GAP = 8
+/** 视口读数亚像素抖动容差（px）：避免浮点取整把正常视口误判为压缩 */
+const VV_SHRINK_EPSILON = 0.5
 
 /**
  * 最大化/还原按钮图标（原创手绘：窗口方框 / 双窗叠层，组件专属语义 chrome——
@@ -549,6 +555,7 @@ export class OASModal extends OASElement {
   override disconnectedCallback(): void {
     // 打开态直接拔除：插槽节点还原宿主元素、portal 宿主移除（不留孤儿宿主与散落 light 内容）
     this.destroyPortal()
+    this.releaseViewportFit()
     this.releaseModalInert?.()
     this.releaseModalInert = null
     this.inertPortalHost = null
@@ -662,6 +669,15 @@ export class OASModal extends OASElement {
   private dragStartY = 0
   private dragOriginLeft = 0
   private dragOriginTop = 0
+  /** 用户拖拽落点（可视带夹取临时覆盖后，可视带恢复时还原拖拽位置而非跳回 CSS 初始位） */
+  private draggedPosition: { left: number; top: number } | null = null
+
+  /** visualViewport 订阅目标（缓存实例，保证 remove 与 add 严格成对，不随全局 getter 替换漂移） */
+  private vvTarget: VisualViewport | null = null
+  /** visualViewport 变化的 rAF 节流句柄（null = 无挂起） */
+  private vvRaf: number | null = null
+  /** 本轮是否写入了可视带夹取内联样式（恢复/关闭/断连时据此幂等清理） */
+  private vvApplied = false
 
   // maximizable：内部最大化态（非受控属性）——最大化等同 fullscreen 语义
   // （并入 effectiveFullscreen，data-fullscreen CSS/拖拽失效/宽度清除全部复用既有链路）；
@@ -920,6 +936,7 @@ export class OASModal extends OASElement {
     const { x, y } = this.clampToViewport(nextX, nextY)
     dialog.style.left = `${x}px`
     dialog.style.top = `${y}px`
+    this.draggedPosition = { left: x, top: y }
   }
 
   private endDrag = (): void => {
@@ -939,6 +956,7 @@ export class OASModal extends OASElement {
         const { x, y } = this.clampToViewport(rect.left, rect.top)
         dialog.style.left = `${x}px`
         dialog.style.top = `${y}px`
+        this.draggedPosition = { left: x, top: y }
       }
     }
   }
@@ -1216,6 +1234,7 @@ export class OASModal extends OASElement {
     if (!focusOwnedElsewhere) this.restoreFocus(this.previousFocus)
     this.previousFocus = null
     if (this.dragging) this.endDrag()
+    this.draggedPosition = null
     const dialog = this.dialog
     if (dialog) {
       dialog.style.left = ''
@@ -1476,6 +1495,218 @@ export class OASModal extends OASElement {
     }
   }
 
+  // ===== visualViewport 可视带适配（软键盘 / 捏合缩放把可视带在布局视口内推移或压缩） =====
+
+  /** 可视带是否相对布局视口发生偏移或收缩（无 visualViewport 时 getViewportRect 回退布局视口 → false） */
+  private isViewportShrunk(rect: ViewportRect): boolean {
+    if (typeof window === 'undefined') return false
+    return (
+      rect.offsetTop > VV_SHRINK_EPSILON ||
+      rect.offsetLeft > VV_SHRINK_EPSILON ||
+      rect.height < window.innerHeight - VV_SHRINK_EPSILON ||
+      rect.width < window.innerWidth - VV_SHRINK_EPSILON
+    )
+  }
+
+  /** visualViewport 变化 → rAF 节流走 update（幂等同步全屏/居中/宽度后重算可视带夹取） */
+  private onVvChange = (): void => {
+    if (this.vvRaf != null) cancelAnimationFrame(this.vvRaf)
+    this.vvRaf = requestAnimationFrame(() => {
+      this.vvRaf = null
+      if (!this.isConnected) return
+      this.update()
+    })
+  }
+
+  /** 订阅定态（幂等）：仅打开且已连接时持有 visualViewport resize + scroll（缓存实例成对摘除） */
+  private syncVvSubscription(active: boolean): void {
+    const next = active && typeof window !== 'undefined' ? (window.visualViewport ?? null) : null
+    if (this.vvTarget === next) return
+    if (this.vvTarget) {
+      this.vvTarget.removeEventListener('resize', this.onVvChange)
+      this.vvTarget.removeEventListener('scroll', this.onVvChange)
+    }
+    this.vvTarget = next
+    if (next) {
+      next.addEventListener('resize', this.onVvChange)
+      next.addEventListener('scroll', this.onVvChange)
+    }
+  }
+
+  /**
+   * 读取声明的 max-height / max-width（px）：调用前须先清掉本轮夹取内联，避免读到自身回写值。
+   * 真实浏览器 computed 已把 vh/dvh/var() 解析成 px；无布局环境回退解析宿主变量或 CSS 默认比例。
+   */
+  private resolveDeclaredCap(prop: 'maxHeight' | 'maxWidth', fallbackRatio: number): number {
+    const dialog = this.dialog
+    const layoutSize = prop === 'maxHeight' ? window.innerHeight : window.innerWidth
+    if (dialog && typeof getComputedStyle === 'function') {
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(getComputedStyle(dialog)[prop].trim())
+      if (px) return Number.parseFloat(px[1]!)
+      if (prop === 'maxHeight') {
+        const rawVar = getComputedStyle(this).getPropertyValue('--oas-modal-max-height').trim()
+        const parsed = this.parseLengthPx(rawVar, layoutSize)
+        if (parsed !== null) return parsed
+      }
+    }
+    return layoutSize * fallbackRatio
+  }
+
+  /** 简单长度换算（px / vh / dvh / vw / %）；calc / rem 等无法静态换算时返回 null 走回退 */
+  private parseLengthPx(raw: string, base: number): number | null {
+    const m = /^(\d+(?:\.\d+)?)(px|vh|dvh|vw|%)?$/i.exec(raw.trim())
+    if (!m) return null
+    const n = Number.parseFloat(m[1]!)
+    const unit = (m[2] ?? 'px').toLowerCase()
+    return unit === 'px' ? n : (n / 100) * base
+  }
+
+  /** 清除本轮可视带夹取写入的内联样式（不触碰 width/size；有用户拖拽落点时还原拖拽位置） */
+  private clearViewportFit(): void {
+    if (!this.vvApplied) return
+    this.vvApplied = false
+    const dialog = this.dialog
+    if (!dialog) return
+    dialog.style.top = ''
+    dialog.style.right = ''
+    dialog.style.bottom = ''
+    dialog.style.maxHeight = ''
+    dialog.style.maxWidth = ''
+    dialog.style.marginTop = ''
+    dialog.style.marginBottom = ''
+    dialog.style.marginLeft = ''
+    dialog.style.marginRight = ''
+    if (this.effectiveFullscreen()) {
+      dialog.style.left = ''
+      dialog.style.width = ''
+      dialog.style.height = ''
+    } else if (this.draggedPosition) {
+      dialog.style.left = `${this.draggedPosition.left}px`
+      dialog.style.top = `${this.draggedPosition.top}px`
+      dialog.style.right = 'auto'
+      dialog.style.bottom = 'auto'
+      dialog.style.margin = '0'
+    } else {
+      dialog.style.left = ''
+    }
+  }
+
+  /** 退订 + 取消挂起 rAF + 清除夹取内联（关闭 / 断连统一入口，幂等） */
+  private releaseViewportFit(): void {
+    this.syncVvSubscription(false)
+    if (this.vvRaf != null) {
+      cancelAnimationFrame(this.vvRaf)
+      this.vvRaf = null
+    }
+    this.clearViewportFit()
+  }
+
+  /** 把 .dialog 夹取进可视带（留 VV_SAFE_GAP 边距）；遮罩保持全屏覆盖以屏蔽带外交互 */
+  private applyViewportFit(rect: ViewportRect): void {
+    const dialog = this.dialog
+    if (!dialog || typeof window === 'undefined') return
+    const bandLeft = rect.offsetLeft
+    const bandTop = rect.offsetTop
+    const bandRight = bandLeft + rect.width
+    const bandBottom = bandTop + rect.height
+
+    // 先撤上一轮夹取上限再读声明值，防 getComputedStyle 读到自身回写值形成收敛锁死
+    dialog.style.maxHeight = ''
+    dialog.style.maxWidth = ''
+    this.vvApplied = true
+
+    if (this.effectiveFullscreen()) {
+      dialog.style.top = `${bandTop}px`
+      dialog.style.left = `${bandLeft}px`
+      dialog.style.right = 'auto'
+      dialog.style.bottom = 'auto'
+      dialog.style.width = `${rect.width}px`
+      dialog.style.height = `${rect.height}px`
+      dialog.style.maxWidth = `${rect.width}px`
+      dialog.style.maxHeight = `${rect.height}px`
+      dialog.style.margin = '0'
+      return
+    }
+
+    const availLeft = bandLeft + VV_SAFE_GAP
+    const availTop = bandTop + VV_SAFE_GAP
+    const availRight = bandRight - VV_SAFE_GAP
+    const availBottom = bandBottom - VV_SAFE_GAP
+    const declaredMaxWidth = this.resolveDeclaredCap('maxWidth', 0.9)
+    const declaredMaxHeight = this.resolveDeclaredCap('maxHeight', 0.9)
+    dialog.style.maxWidth = `${Math.max(0, Math.min(declaredMaxWidth, availRight - availLeft))}px`
+    dialog.style.maxHeight = `${Math.max(0, Math.min(declaredMaxHeight, availBottom - availTop))}px`
+
+    // 与 CSS 特异性一致：position="top" 规则后置压过 data-centered
+    const centered = this.hasAttr('centered') && this.getAttr('position') !== 'top'
+    const box = dialog.getBoundingClientRect()
+    const w = dialog.offsetWidth || box.width
+
+    if (centered && !this.draggedPosition && !this.dragging) {
+      // 可视带内居中交给 CSS margin:auto：top/bottom 限定可视带边界，max-height 小于带高时
+      // 触发 CSS 2.1 §10.7 规则 2 把剩余空间均分给上下 auto margin——无需 JS 测高（首开同步
+      // 布局瞬态/后续插槽内容增减均自动保持居中），且不写 transform（不成为后代 fixed 包含块）
+      dialog.style.top = `${bandTop}px`
+      dialog.style.bottom = `${Math.max(0, window.innerHeight - bandBottom)}px`
+      dialog.style.marginTop = ''
+      dialog.style.marginBottom = ''
+    } else {
+      const h = dialog.offsetHeight || box.height
+      let top: number
+      if (this.dragging) {
+        top = Number.parseFloat(dialog.style.top) || box.top
+      } else if (this.draggedPosition) {
+        top = Math.min(Math.max(availTop, this.draggedPosition.top), Math.max(availTop, availBottom - h))
+      } else {
+        const declaredTop = this.getAttr('position') === 'top' ? 0 : 100
+        top = Math.max(declaredTop, availTop)
+      }
+      dialog.style.top = `${top}px`
+      dialog.style.bottom = ''
+      dialog.style.marginTop = ''
+      dialog.style.marginBottom = ''
+      dialog.style.maxHeight = `${Math.max(0, Math.min(declaredMaxHeight, availBottom - top))}px`
+    }
+
+    // 水平方向：拖拽优先夹取用户落点；可视带横向偏离布局视口时在带内居中（不用 transform，
+    // 避免 dialog 成为后代 position:fixed 浮层的包含块）；纯纵向键盘压缩保持 CSS auto 居中
+    if (this.dragging) return
+    if (this.draggedPosition && !centered) {
+      const left = Math.min(Math.max(availLeft, this.draggedPosition.left), Math.max(availLeft, availRight - w))
+      dialog.style.left = `${left}px`
+      dialog.style.right = 'auto'
+      dialog.style.marginLeft = '0'
+      dialog.style.marginRight = '0'
+    } else if (bandLeft > VV_SHRINK_EPSILON || bandRight < window.innerWidth - VV_SHRINK_EPSILON) {
+      const left = bandLeft + Math.max(VV_SAFE_GAP, (rect.width - w) / 2)
+      dialog.style.left = `${left}px`
+      dialog.style.right = 'auto'
+      dialog.style.marginLeft = '0'
+      dialog.style.marginRight = '0'
+    } else {
+      dialog.style.left = ''
+      dialog.style.right = ''
+      dialog.style.marginLeft = ''
+      dialog.style.marginRight = ''
+    }
+  }
+
+  /** 可视带适配定态（update 末尾调用）：visible && isConnected 时订阅并按需夹取，否则完整清理 */
+  private syncViewportFit(visible: boolean): void {
+    const active = visible && this.isConnected && typeof window !== 'undefined'
+    if (!active) {
+      this.releaseViewportFit()
+      return
+    }
+    const rect = getViewportRect()
+    this.syncVvSubscription(true)
+    if (!this.isViewportShrunk(rect)) {
+      this.clearViewportFit()
+      return
+    }
+    this.applyViewportFit(rect)
+  }
+
   /** trigger 绑定：按属性值解析元素并挂点击监听；元素不存在时静默（下次 update 重试） */
   private syncTrigger(): void {
     const id = this.getAttr('trigger')
@@ -1560,6 +1791,7 @@ export class OASModal extends OASElement {
     if (fullscreen) dialog.setAttribute('data-fullscreen', '')
     else dialog.removeAttribute('data-fullscreen')
     if (fullscreen) {
+      this.draggedPosition = null
       dialog.style.width = ''
       dialog.style.left = ''
       dialog.style.top = ''
@@ -1662,6 +1894,9 @@ export class OASModal extends OASElement {
 
     // P18 trigger：声明式触发元素（仅 setAttribute('visible')，不动受控模型）
     this.syncTrigger()
+
+    // visualViewport 可视带适配（浮层宿主表面适配 ③）：软键盘/捏合缩放时把 dialog 夹取进可视带
+    this.syncViewportFit(visible)
   }
 
   // ===== append-to（P7：共享 portal 设施——插槽桥接 + 上下文转发，参照移动抽屉层容器先例） =====
