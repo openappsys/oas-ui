@@ -2868,13 +2868,42 @@ test('gantt reassign 日历过滤：班次为空的空闲资源不可选，改�
   expect(out, '反馈不得把 r3 报告为改派目标').not.toContain('r3')
 })
 
+/** 真实点击指定 modal 的「确定」：按 __overlayPortalOwner 匹配所属 portal 宿主（含 fs===owner 挂自身 shadow），回退组件原位 shadow */
+async function clickModalOk(page: Page, modalSel: string): Promise<void> {
+  const findOk = (sel: string): HTMLElement | null => {
+    const owner = document.querySelector(sel)
+    if (!owner) return null
+    const portalSel = '.oas-portal-modal'
+    const ownHost = owner.shadowRoot?.querySelector<HTMLElement>(portalSel)
+    const host =
+      ownHost && (ownHost as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner
+        ? ownHost
+        : [...document.querySelectorAll<HTMLElement>(portalSel)].find(
+            (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+          )
+    return (
+      host?.shadowRoot?.querySelector<HTMLElement>('[part="ok"]') ??
+      owner.shadowRoot?.querySelector<HTMLElement>('[part="ok"]') ??
+      null
+    )
+  }
+  await page.waitForFunction(findOk, modalSel, { timeout: 5000 })
+  const handle = await page.evaluateHandle(findOk, modalSel)
+  const okBtn = handle.asElement()
+  try {
+    if (!okBtn) throw new Error(`未找到弹窗确定按钮：${modalSel}`)
+    await okBtn.click()
+  } finally {
+    await handle.dispose()
+  }
+}
+
 test('gantt 任务-资源分配编辑：编辑弹窗池内多选 + 未登记只读 chip + updateTask 写回 + 任务管理器入口切换', async ({
   page,
 }) => {
   await page.goto('/components/gantt.html', { waitUntil: 'domcontentloaded' })
   await waitGantt(page, 'gantt-edit')
   const ged = page.locator('#gantt-edit')
-  const modal = page.locator('#gantt-edit-modal')
 
   // 打开 e2（bob 勾选 + 未登记 ghost 只读 chip）
   await ged.locator('.bars .bar[data-id="e2"]').dblclick()
@@ -2902,7 +2931,7 @@ test('gantt 任务-资源分配编辑：编辑弹窗池内多选 + 未登记只�
 
   // 勾选张三 → 保存 → updateTask 写回（保留 ghost）
   await page.locator('#gantt-edit-res oas-checkbox').first().click()
-  await modal.locator('[part="ok"]').click()
+  await clickModalOk(page, '#gantt-edit-modal')
   await page.waitForFunction(
     () => document.querySelector('#gantt-edit-modal')?.hasAttribute('visible') === false,
     undefined,
@@ -2930,7 +2959,7 @@ test('gantt 任务-资源分配编辑：编辑弹窗池内多选 + 未登记只�
   expect(state1.value, 'e1 预勾选 alice').toEqual(['alice'])
   expect(state1.chips, 'e1 无未登记 chip').toBe(0)
   await page.locator('#gantt-edit-res oas-checkbox').first().click()
-  await modal.locator('[part="ok"]').click()
+  await clickModalOk(page, '#gantt-edit-modal')
   await page.waitForFunction(
     () => document.querySelector('#gantt-edit-modal')?.hasAttribute('visible') === false,
     undefined,

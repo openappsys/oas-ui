@@ -221,17 +221,33 @@ test('sidebar / drawer：resize 拖拽指示条（rail::after）在强制色下�
   await page.emulateMedia({ forcedColors: 'active' })
   // rail::after 的拖拽指示靠 background: var(--oas-color-primary)；强制色下 background 被 UA 剥掉
   // （实测透明）→ 指示条完全不可见。兜底用系统色实线 outline（不参与布局）。
-  const edgeOf = (hostSel: string) =>
-    page.evaluate((sel) => {
-      const rail = document.querySelector(sel)?.shadowRoot?.querySelector<HTMLElement>('[part="rail"]')
-      if (!rail) return null
-      const cs = getComputedStyle(rail, '::after')
-      return { outlineWidth: cs.outlineWidth, outlineStyle: cs.outlineStyle, outlineColor: cs.outlineColor }
-    }, hostSel)
+  // 默认 portal 下 drawer 面板（含 rail）搬入所属 .oas-portal-drawer 宿主 shadow；
+  // 按 __overlayPortalOwner 匹配宿主（含 fs===owner 挂自身 shadow 直接子级），回退组件 shadow（sidebar 原位）。
+  const edgeOf = (hostSel: string, portalSel: string) =>
+    page.evaluate(
+      ({ sel, portalSel }) => {
+        const el = document.querySelector(sel)
+        if (!el) return null
+        const ownHost = el.shadowRoot?.querySelector<HTMLElement>(portalSel)
+        const host =
+          ownHost && (ownHost as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+            ? ownHost
+            : [...document.querySelectorAll<HTMLElement>(portalSel)].find(
+                (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+              )
+        const rail =
+          host?.shadowRoot?.querySelector<HTMLElement>('[part="rail"]') ??
+          el.shadowRoot?.querySelector<HTMLElement>('[part="rail"]')
+        if (!rail) return null
+        const cs = getComputedStyle(rail, '::after')
+        return { outlineWidth: cs.outlineWidth, outlineStyle: cs.outlineStyle, outlineColor: cs.outlineColor }
+      },
+      { sel: hostSel, portalSel },
+    )
 
   await page.goto('/components/sidebar.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#sidebar-resizable')
-  expectVisibleEdge(await edgeOf('#sidebar-resizable'), 'sidebar rail::after')
+  expectVisibleEdge(await edgeOf('#sidebar-resizable', '.oas-portal-sidebar-drawer'), 'sidebar rail::after')
 
   await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#drawer-resize')
@@ -239,13 +255,24 @@ test('sidebar / drawer：resize 拖拽指示条（rail::after）在强制色下�
   await page.evaluate(() => document.querySelector('#drawer-resize')!.setAttribute('visible', ''))
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          !document.querySelector('#drawer-resize')!.shadowRoot!.querySelector<HTMLElement>('[part="rail"]')!.hidden,
-      ),
+      page.evaluate(() => {
+        const el = document.querySelector('#drawer-resize')
+        if (!el) return false
+        const ownHost = el.shadowRoot?.querySelector<HTMLElement>('.oas-portal-drawer')
+        const host =
+          ownHost && (ownHost as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el
+            ? ownHost
+            : [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+                (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+              )
+        const rail =
+          host?.shadowRoot?.querySelector<HTMLElement>('[part="rail"]') ??
+          el.shadowRoot?.querySelector<HTMLElement>('[part="rail"]')
+        return !!rail && !rail.hidden
+      }),
     )
     .toBe(true)
-  expectVisibleEdge(await edgeOf('#drawer-resize'), 'drawer rail::after')
+  expectVisibleEdge(await edgeOf('#drawer-resize', '.oas-portal-drawer'), 'drawer rail::after')
 })
 
 test('avatar：dot 角标在强制色下有可计算的前景兜底', async ({ page }) => {
