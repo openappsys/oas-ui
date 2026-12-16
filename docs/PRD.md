@@ -27,7 +27,7 @@
 
 ## 未发布：浮层细节与既有缺口收口
 
-- 形态：收口五项既有边界缺口——① 浮层高度上限解析单一真源化（新增 `shared/sheet-max-height`，`bottom-sheet` / `share-sheet` 统一消费）：`px` / `%` / `none` 直解，含 `%` 的 `calc()` / `clamp()` 等复杂表达式经同 shadow 瞬时探针由浏览器原生 CSS 引擎求值，无布局环境安全回退，显式自定义上限在键盘弹出时只收紧不放大；② `popover` 的 `sticky="off"` 与 `close-on-scroll` 正交解耦（关闭滚动跟随不再连带禁用滚动关闭）；③ `command` 开态热拆 `append-to` 与断连重连（`<KeepAlive>` / StrictMode）非破坏性补焦搜索框，保留搜索词、子页与多选状态、不重发 `open-change`；④ `ssr` 冷装载性能守卫改为「拦截全量桶回归的宽天花板 + 二次渲染相对倍率断言」，消除多核并行调度抖动。
+- 形态：收口既有边界缺口——① 浮层高度上限解析单一真源化（新增 `shared/sheet-max-height`，`bottom-sheet` / `share-sheet` 统一消费）：`px` / `%` / `none` 直解，含 `%` 的 `calc()` / `clamp()` 等复杂表达式经同 shadow 瞬时探针由浏览器原生 CSS 引擎求值，以 `computed max-height !== 'none'` 精确区分「未夹取」与「夹取到 `0px` / 超大值」，无布局环境安全回退，显式自定义上限在键盘弹出时只收紧不放大；② `popover` 的 `sticky="off"` 与 `close-on-scroll` 正交解耦（关闭滚动跟随不再连带禁用滚动关闭，拆除时取消挂起帧）；③ `command` 开态热拆 `append-to` 与断连重连（`<KeepAlive>` / StrictMode）非破坏性补焦搜索框，保留搜索词、子页与多选状态、不重发 `open-change`；④ `ssr` 冷装载性能守卫改为「环境兜底宽天花板 + 带绝对下限的二次渲染相对倍率断言」，消除多核并行与快机调度抖动；⑤ 模态背景 `inert` 栈序与豁免根刷新解耦（同模态重复获取原位更新 `getPortalHost` 不重排栈序，仅首开/关闭改变顺序；跳过断连节点）；⑥ `modal` / `drawer` 动画结束回调改单槽待清理句柄（新动画即取消旧定时器与 `transitionend` 监听，过期回调亦先清理，消除快速开关监听累积）。
 - 边界与不做项：不改 `bottom-sheet` / `share-sheet` 的默认 `dvh` 上限与手势/吸附行为；不改 `popover` `sticky="partial"` / `"always"` 既有语义；`command` 重连不重置交互状态；不引入第三方 CSS 表达式解析依赖。
 - 验收：两组件在 `%` / `none` / `calc(50% - 50px)` / `clamp()` 下键盘态 `max-height = min(声明上限, 可见带 - 16)` 且恢复清零；`popover` 组合属性滚动关闭生效；`command` 热拆与重连后焦点回搜索框且状态零丢失；`ssr` 全量单测高负载并行零抖动；全量单测 + 三引擎 e2e + 静态门禁全绿。
 
