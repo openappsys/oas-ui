@@ -296,6 +296,191 @@ test('暗色主题一致：触发钮 token 随主题切换（变量转发）、�
   await page.evaluate(() => document.querySelector('#qa-trig-dark')?.remove())
 })
 
+// —— 追加回归：同拍挂载层序 + 开态热切换 portal 焦点保全 ——
+// 同拍路径（开态 remove() 重连 / 初始连接即开 / portal off→on）下 update() 若对调为
+// 「先抽屉后触发钮」，触发钮宿主会被层级协调抬到抽屉宿主之上（触发钮浮在遮罩上可误点）。
+// 常规点击路径（触发钮宿主首帧已挂）测不出对调差异——本组用例专钉同拍路径。
+
+/** 按 owner 归属取该实例的两类 portal 宿主与 (24,24) 命中链归属 */
+function remountProbe(page: Page, sid: string) {
+  return page.evaluate((id) => {
+    const sb = document.querySelector(id)
+    const hostOf = (sel: string) =>
+      [...document.querySelectorAll<HTMLElement>(sel)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === sb,
+      )!
+    const drawer = hostOf('.oas-portal-sidebar-drawer')
+    const trigger = hostOf('.oas-portal-sidebar-trigger')
+    const z = (el: HTMLElement | null) => (el ? Number.parseInt(getComputedStyle(el).zIndex, 10) : Number.NaN)
+    const hit = document.elementFromPoint(24, 24)
+    const chainHas = (target: Element | null): boolean => {
+      let cur: Node | null = hit
+      while (cur) {
+        if (cur === target) return true
+        cur = cur.parentNode ?? (cur instanceof ShadowRoot ? cur.host : null)
+      }
+      return false
+    }
+    return {
+      zDrawer: z(drawer),
+      zTrigger: z(trigger),
+      hitDrawer: chainHas(drawer ?? null),
+      hitTrigger: chainHas(trigger ?? null),
+    }
+  }, sid)
+}
+
+/** 深层活动元素（下钻 open shadow 链） */
+function deepActive(page: Page) {
+  return page.evaluate(() => {
+    let a = document.activeElement
+    for (let i = 0; i < 8; i++) {
+      if (!(a instanceof HTMLElement) || !a.shadowRoot) break
+      const inner = a.shadowRoot.activeElement
+      if (!inner || inner === a) break
+      a = inner
+    }
+    return { part: a instanceof Element ? (a.getAttribute('part') ?? null) : null, isBody: a === document.body }
+  })
+}
+
+test('开态 remove() 重连同拍重挂：抽屉宿主 z 高于触发钮宿主、(24,24) 命中抽屉层而非触发钮', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelectorAll('oas-sidebar').forEach((s) => s.remove())
+    const sb = document.createElement('oas-sidebar')
+    sb.id = 'qa-trig-remount'
+    sb.setAttribute('items', JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]))
+    document.body.appendChild(sb)
+  })
+  await page.waitForFunction(
+    () => (document.querySelector('#qa-trig-remount') as HTMLElement)?.dataset.mobile === 'true',
+  )
+  // 常规开抽屉（此时触发钮宿主首帧已挂，抽屉宿主后挂抬升）→ 开态整元素 remove → 同元素重连
+  await page.evaluate(() =>
+    (document.querySelector('#qa-trig-remount') as HTMLElement & { openDrawer(): void }).openDrawer(),
+  )
+  await waitDrawerVisible(page)
+  await page.evaluate(() => {
+    const sb = document.querySelector('#qa-trig-remount')!
+    ;(window as unknown as { __qaRemountSb?: Element }).__qaRemountSb = sb
+    sb.remove()
+  })
+  // 开态断连：双宿主即刻回收（无孤儿）
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          !document.querySelector('.oas-portal-sidebar-drawer') &&
+          !document.querySelector('.oas-portal-sidebar-trigger'),
+      ),
+    )
+    .toBe(true)
+  // 重连：drawer-open 属性仍在元素上——update 首帧同拍重建双宿主
+  await page.evaluate(() => document.body.appendChild((window as unknown as { __qaRemountSb: Element }).__qaRemountSb!))
+  await page.waitForFunction(
+    () =>
+      !!document.querySelector('.oas-portal-sidebar-drawer') && !!document.querySelector('.oas-portal-sidebar-trigger'),
+    undefined,
+    { timeout: 5000 },
+  )
+  await waitDrawerVisible(page)
+  const r = await remountProbe(page, '#qa-trig-remount')
+  expect(r.zDrawer, '重连同拍：抽屉宿主 z 高于触发钮宿主（层序不因同拍重挂颠倒）').toBeGreaterThan(r.zTrigger)
+  expect(r.hitDrawer, '(24,24) 命中抽屉层（面板区域）').toBe(true)
+  expect(r.hitTrigger, '(24,24) 不命中触发钮（被遮罩/面板盖住不可误点）').toBe(false)
+  // 收尾无孤儿
+  await page.evaluate(() => {
+    const sb = document.querySelector('#qa-trig-remount')
+    ;(window as unknown as { __qaRemountSb?: Element }).__qaRemountSb = undefined
+    sb?.remove()
+  })
+})
+
+test('初始连接即开（drawer-open 预置）：同拍双宿主层序与命中归属正确', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelectorAll('oas-sidebar').forEach((s) => s.remove())
+    const sb = document.createElement('oas-sidebar')
+    sb.id = 'qa-trig-preopen'
+    sb.setAttribute('drawer-open', '')
+    sb.setAttribute('items', JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]))
+    document.body.appendChild(sb)
+  })
+  await page.waitForFunction(
+    () =>
+      (document.querySelector('#qa-trig-preopen') as HTMLElement)?.dataset.mobile === 'true' &&
+      !!document.querySelector('.oas-portal-sidebar-drawer'),
+    undefined,
+    { timeout: 5000 },
+  )
+  await waitDrawerVisible(page)
+  const r = await remountProbe(page, '#qa-trig-preopen')
+  expect(r.zDrawer, '预置开态同拍：抽屉宿主 z 高于触发钮宿主').toBeGreaterThan(r.zTrigger)
+  expect(r.hitDrawer, '(24,24) 命中抽屉层').toBe(true)
+  expect(r.hitTrigger, '(24,24) 不命中触发钮').toBe(false)
+  await page.evaluate(() => document.querySelector('#qa-trig-preopen')?.remove())
+})
+
+test('开态热切换 portal="off"→"on"：面板内焦点不丢 body、触发钮焦点搬移后补焦', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 800 })
+  await page.evaluate(() => {
+    document.querySelectorAll('oas-sidebar').forEach((s) => s.remove())
+    const sb = document.createElement('oas-sidebar')
+    sb.id = 'qa-trig-hotportal'
+    sb.setAttribute('items', JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }]))
+    document.body.appendChild(sb)
+  })
+  await page.waitForFunction(
+    () => (document.querySelector('#qa-trig-hotportal') as HTMLElement)?.dataset.mobile === 'true',
+  )
+  await page.evaluate(() =>
+    (document.querySelector('#qa-trig-hotportal') as HTMLElement & { openDrawer(): void }).openDrawer(),
+  )
+  await waitDrawerVisible(page)
+  // 打开入焦：深焦点在面板首项（抽屉宿主 shadow 内）
+  await expect.poll(() => deepActive(page), '前置：打开入焦面板首项').toEqual({ part: 'item', isBody: false })
+  // 热切 off：双宿主拆解、面板/触发钮搬回组件 shadow——面板内焦点经快照恢复不丢 body
+  await page.evaluate(() => document.querySelector('#qa-trig-hotportal')!.setAttribute('portal', 'off'))
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          !document.querySelector('.oas-portal-sidebar-drawer') &&
+          !document.querySelector('.oas-portal-sidebar-trigger'),
+      ),
+    )
+    .toBe(true)
+  await expect
+    .poll(() => deepActive(page), '热切 off：面板内焦点恢复（不落 body）')
+    .toEqual({ part: 'item', isBody: false })
+  // 热切回 on：面板随会话搬入宿主——焦点保持面板内
+  await page.evaluate(() => document.querySelector('#qa-trig-hotportal')!.setAttribute('portal', 'on'))
+  await page.waitForFunction(() => !!document.querySelector('.oas-portal-sidebar-drawer'), undefined, { timeout: 5000 })
+  await waitDrawerVisible(page)
+  await expect
+    .poll(() => deepActive(page), '切回 on：焦点随面板搬入宿主保持（不落 body）')
+    .toEqual({ part: 'item', isBody: false })
+  // 关闭抽屉后聚焦触发钮，再热切 off：触发钮焦点经 triggerQuery 补焦不丢 body
+  await page.evaluate(() =>
+    (document.querySelector('#qa-trig-hotportal') as HTMLElement & { closeDrawer(): void }).closeDrawer(),
+  )
+  await expect.poll(() => page.evaluate(() => !document.querySelector('.oas-portal-sidebar-drawer'))).toBe(true)
+  await page.evaluate(() => {
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-trigger')].find(
+      (h) =>
+        (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner ===
+        document.querySelector('#qa-trig-hotportal'),
+    )!
+    ;(host.shadowRoot!.querySelector('[part="trigger"]') as HTMLElement).focus()
+  })
+  await expect.poll(() => deepActive(page), '前置：焦点在触发钮').toEqual({ part: 'trigger', isBody: false })
+  await page.evaluate(() => document.querySelector('#qa-trig-hotportal')!.setAttribute('portal', 'off'))
+  await expect.poll(() => page.evaluate(() => !document.querySelector('.oas-portal-sidebar-trigger'))).toBe(true)
+  await expect
+    .poll(() => deepActive(page), '关闭态热切 off：触发钮焦点搬回后补焦（不落 body）')
+    .toEqual({ part: 'trigger', isBody: false })
+  await page.evaluate(() => document.querySelector('#qa-trig-hotportal')?.remove())
+})
+
 test('交互全程 console 零告警（触发钮开合 / Esc / 遮罩 / portal 切换 / 断连回收）', async ({ page }) => {
   const errs: string[] = []
   const warns: string[] = []

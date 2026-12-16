@@ -759,6 +759,10 @@ export class OASTabs extends OASElement {
   private moreOpen = false
   /** more 下拉 portal 会话（缺省 on：开态搬入 body 级宿主；关闭/切 off/断连拆会话还原原位） */
   private morePortal: OverlayPortalSession | null = null
+  /** more 开态滚动/缩放跟随监听标记（随会话幂等挂载/摘除） */
+  private moreFollowBound = false
+  /** more 滚动/缩放重定位 rAF 句柄（0 = 无待执行帧） */
+  private moreFollowRaf = 0
   /** 面板子节点暂存（lazy/destroy 模式：未激活面板内容移出 DOM 暂存） */
   private stash = new WeakMap<HTMLElement, DocumentFragment>()
   /** lazy 模式已访问过的面板 value（访问过即常驻，不再暂存） */
@@ -1562,9 +1566,15 @@ export class OASTabs extends OASElement {
     // 外部点击收起（宿主 document 级，composed 跨 shadow）——类字段监听（bindMore 链挂载）
     addOutsideDismiss(this.handleMoreDocClick)
     this.onCleanup(() => removeOutsideDismiss(this.handleMoreDocClick))
+    // 开态滚动/缩放跟随监听断连兜底摘除
+    this.onCleanup(() => this.syncMoreScrollFollow(false))
     // 搜索框输入实时过滤收起项；键盘 ArrowDown 进入列表项、Escape 收起
     const search = this.shadow.querySelector('.more-search') as HTMLInputElement | null
-    search?.addEventListener('input', () => this.renderMoreDropdown())
+    search?.addEventListener('input', () => {
+      this.renderMoreDropdown()
+      // 过滤改变可见项数 → 面板高度收缩；上翻态 top 依赖面板高，开态须重算定位（幂等，原位态 no-op）
+      if (this.moreOpen) this.syncMorePortal()
+    })
     // 搜索框内点击不冒泡收起下拉；键盘：输入不冒泡（过滤），ArrowDown 进列表、Escape 收起
     search?.addEventListener('click', (e) => e.stopPropagation())
     search?.addEventListener('keydown', (e) => {
@@ -1633,6 +1643,7 @@ export class OASTabs extends OASElement {
       if (this.morePortal.host.shadowRoot?.contains(dropdown)) {
         this.morePortal.forwardVars()
         this.positionMoreDropdown()
+        this.syncMoreScrollFollow(true)
         return
       }
       this.destroyMorePortal()
@@ -1646,22 +1657,64 @@ export class OASTabs extends OASElement {
       inheritContext: true,
     })
     this.positionMoreDropdown()
+    this.syncMoreScrollFollow(true)
   }
 
   /** 拆 portal 会话还原原位（幂等；面板常驻宿主 shadow，下次打开复用同一节点）并清 inline 定位 */
   private destroyMorePortal(): void {
+    this.syncMoreScrollFollow(false)
     this.morePortal?.destroy()
     this.morePortal = null
     this.clearMorePortalPosition()
   }
 
-  /** 清 portal 态 inline 定位残留（position/top/left/max-width），还原组件 CSS 原位语义 */
+  /**
+   * more 开态滚动/窗口尺寸跟随：打开且 portal 会话在场时挂 window scroll（capture 覆盖嵌套
+   * 滚动容器，passive）+ resize，rAF 节流重算 fixed 坐标；关闭/切 off/断连幂等摘除。
+   * 口径：跟随重定位而非滚动即关——不重建列表项（避免滚动中销毁面板内焦点），仅按触发钮
+   * 最新视口坐标重定位；触发钮滚出视口时下拉夹在视口安全边距内，外点/Esc/点选照常收起。
+   */
+  private syncMoreScrollFollow(active: boolean): void {
+    if (typeof window === 'undefined') return
+    const follow = active && this.moreOpen && this.isConnected && !!this.morePortal
+    if (follow && !this.moreFollowBound) {
+      this.moreFollowBound = true
+      window.addEventListener('scroll', this.handleMoreFollow, { capture: true, passive: true })
+      window.addEventListener('resize', this.handleMoreFollow)
+    } else if (!follow && this.moreFollowBound) {
+      this.moreFollowBound = false
+      window.removeEventListener('scroll', this.handleMoreFollow, { capture: true })
+      window.removeEventListener('resize', this.handleMoreFollow)
+      if (this.moreFollowRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.moreFollowRaf)
+        this.moreFollowRaf = 0
+      }
+    }
+  }
+
+  private handleMoreFollow = (): void => {
+    if (!this.moreOpen || !this.morePortal || !this.isConnected) return
+    if (typeof requestAnimationFrame === 'function') {
+      if (this.moreFollowRaf) cancelAnimationFrame(this.moreFollowRaf)
+      this.moreFollowRaf = requestAnimationFrame(() => {
+        this.moreFollowRaf = 0
+        if (!this.moreOpen || !this.morePortal || !this.isConnected) return
+        this.positionMoreDropdown()
+      })
+    } else {
+      this.positionMoreDropdown()
+    }
+  }
+
+  /** 清 portal 态 inline 定位残留（position/top/left/bottom/inset-inline-end/max-width），还原组件 CSS 原位语义 */
   private clearMorePortalPosition(): void {
     const dropdown = this.shadow.querySelector<HTMLElement>('.more-dropdown')
     if (!dropdown) return
     dropdown.style.removeProperty('position')
     dropdown.style.removeProperty('top')
     dropdown.style.removeProperty('left')
+    dropdown.style.removeProperty('bottom')
+    dropdown.style.removeProperty('inset-inline-end')
     dropdown.style.removeProperty('max-width')
   }
 
@@ -1685,6 +1738,11 @@ export class OASTabs extends OASElement {
     const vh = window.innerHeight
     const margin = 8
     const gap = 6
+    // 测量前清对侧 inset-inline-end（组件 CSS 自带 inset-inline-end:0，LTR 映射 right:0）：
+    // portal 态统一由 inline left 锚定，不清会让 fixed 下拉左右同时非 auto 拉伸至视口右缘
+    dropdown.style.position = 'fixed'
+    dropdown.style.setProperty('inset-inline-end', 'auto')
+    dropdown.style.bottom = 'auto'
     const w = dropdown.offsetWidth || OASTabs.MORE_DROPDOWN_FALLBACK_W
     const h = dropdown.offsetHeight || OASTabs.MORE_DROPDOWN_FALLBACK_H
     const rtl = isRtl(this)
@@ -1698,7 +1756,8 @@ export class OASTabs extends OASElement {
     if (top + h > vh - margin && rect.top - gap - h >= margin) {
       top = rect.top - gap - h
     }
-    dropdown.style.position = 'fixed'
+    // 触发钮滚出视口上缘时夹在视口安全边距内（跟随口径见 syncMoreScrollFollow）
+    if (top < margin) top = margin
     dropdown.style.top = `${Math.round(top)}px`
     dropdown.style.left = `${Math.round(left)}px`
     dropdown.style.maxWidth = 'calc(100vw - 16px)'

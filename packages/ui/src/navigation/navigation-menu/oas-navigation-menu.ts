@@ -803,6 +803,10 @@ export class OASNavigationMenu extends OASElement {
   private portalSession: OverlayPortalSession | null = null
   /** backdrop portal 会话（backdrop 属性启用且 viewport 打开时；与面板分宿主、名义层级低 1 档） */
   private backdropSession: OverlayPortalSession | null = null
+  /** portal 开态滚动/缩放跟随监听标记（随会话幂等挂载/摘除） */
+  private portalFollowBound = false
+  /** portal 滚动/缩放重定位 rAF 句柄（0 = 无待执行帧） */
+  private portalFollowRaf = 0
 
   /**
    * portal 宿主 keydown 桥接：面板搬入宿主后，nav 上的 keydown 监听收不到宿主 shadow 内
@@ -881,6 +885,7 @@ export class OASNavigationMenu extends OASElement {
     // 开态断连回收 portal 会话（面板还原 detached shadow、body 级宿主移除，不留孤儿；重连后
     // 下次打开重新落位）
     this.onCleanup(() => this.destroyPortalSessions())
+    this.onCleanup(() => this.syncPortalScrollFollow(false))
     // 子元素通道：items 属性未显式设置时监听 light DOM 子元素变化（render 与水合路径共用）
     this.ensureChildObserver()
   }
@@ -1473,6 +1478,10 @@ export class OASNavigationMenu extends OASElement {
       }
       this.appendPanelCell(grid, child)
     }
+    // portal 开态切换顶级项：重测前先解除上一项钉死的 --vp-w——否则旧 px 宽度经 width:var(--vp-w)
+    // 把新网格 1fr 列撑回旧宽，scrollWidth 量到被拉宽的旧值而粘滞不收窄（原位态不重置：
+    // 组件 shadow 内受 nav 窄宽约束，原位钉死值由既有 syncViewportSize 链路维护）
+    if (this.portalSession) this.viewportEl?.style.setProperty('--vp-w', 'auto')
     p.innerHTML = ''
     p.appendChild(grid)
     this.syncViewportSize()
@@ -2026,6 +2035,12 @@ export class OASNavigationMenu extends OASElement {
         }
       }
       if (!this.backdropSession) {
+        // 开态动态补 backdrop：面板宿主已在场且可能已被层级协调抬升（getActiveOverlayMaxZ
+        // 未排除自身面板宿主）——后挂的 backdrop 会被抬到面板之上盖住面板吞掉点击。
+        // 挂载后显式压回在场面板宿主下一档（不拆建面板会话，焦点/面板内容不抖动）。
+        const panelZ = this.portalSession
+          ? Number.parseInt(getComputedStyle(this.portalSession.host).zIndex, 10)
+          : Number.NaN
         this.backdropSession = mountOverlayPortal({
           component: 'navigation-menu-backdrop',
           style: STYLE,
@@ -2036,6 +2051,9 @@ export class OASNavigationMenu extends OASElement {
           zIndex: 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000)) - 1)',
           inheritContext: true,
         })
+        if (this.backdropSession && Number.isFinite(panelZ)) {
+          this.backdropSession.host.style.zIndex = String(panelZ - 1)
+        }
       }
     } else if (this.backdropSession) {
       this.backdropSession.destroy()
@@ -2045,6 +2063,7 @@ export class OASNavigationMenu extends OASElement {
       if (this.portalSession.host.shadowRoot?.contains(panel)) {
         this.portalSession.forwardVars()
         this.positionPortalPanel()
+        this.syncPortalScrollFollow(true)
         return
       }
       // 激活面板切换（viewport ↔ overflow-panel）：拆旧会话重挂新面板
@@ -2063,17 +2082,19 @@ export class OASNavigationMenu extends OASElement {
     if (!this.portalSession) return
     // 面板内键盘导航桥接（见字段注释）
     this.portalSession.host.addEventListener('keydown', this.handlePortalHostKey)
+    this.syncPortalScrollFollow(true)
     // 落位后重测尺寸：原位 absolute shrink-to-fit 的测量受 nav（即裁切容器）宽度约束，
     // --vp-w 初值被夹窄且粘滞（width 显式 px 钉死内容自适应，grid 1fr 列无加宽动力）——
     // 先临时解除钉死，在 portal 宿主（视口级承载）内按内容真实宽度展开重测并写回 px
-    //（syncViewportSize 尾联 positionPortalPanel，left 依赖面板宽随之刷新）
+    //（syncViewportSize 尾联 positionPortalPanel 完成定位，不再重复调用——二次定位会读到
+    // 首趟未清对侧 inset 时已拉伸的 offsetWidth 反算 left，把面板二次放大至全视口宽）
     this.viewportEl?.style.setProperty('--vp-w', 'auto')
     this.syncViewportSize()
-    this.positionPortalPanel()
   }
 
   /** 拆全部 portal 会话还原原位（幂等）并清 inline 定位残留 */
   private destroyPortalSessions(): void {
+    this.syncPortalScrollFollow(false)
     this.portalSession?.destroy()
     this.portalSession = null
     this.backdropSession?.destroy()
@@ -2081,13 +2102,55 @@ export class OASNavigationMenu extends OASElement {
     this.clearPortalPosition()
   }
 
-  /** 清 portal 态 inline 定位残留（position/top/left），还原组件 CSS 原位语义 */
+  /** 清 portal 态 inline 定位残留（position/top/left/bottom/逻辑 inset），还原组件 CSS 原位语义 */
   private clearPortalPosition(): void {
     for (const el of [this.viewportEl, this.overflowPanelEl]) {
       if (!el) continue
       el.style.removeProperty('position')
       el.style.removeProperty('top')
       el.style.removeProperty('left')
+      el.style.removeProperty('bottom')
+      el.style.removeProperty('inset-inline-start')
+      el.style.removeProperty('inset-inline-end')
+    }
+  }
+
+  /**
+   * portal 开态滚动/窗口尺寸跟随：会话在场时挂 window scroll（capture 覆盖嵌套滚动容器，
+   * passive）+ resize，rAF 节流——先 syncViewportPosition 刷新触发器偏移/水平翻转，
+   * 再 positionPortalPanel 重算 fixed 坐标（含 flip-up 与箭头同步）；关闭/切 off/断连幂等摘除。
+   */
+  private syncPortalScrollFollow(active: boolean): void {
+    if (typeof window === 'undefined') return
+    const follow = active && this.isConnected && !!this.portalSession
+    if (follow && !this.portalFollowBound) {
+      this.portalFollowBound = true
+      window.addEventListener('scroll', this.handlePortalFollow, { capture: true, passive: true })
+      window.addEventListener('resize', this.handlePortalFollow)
+    } else if (!follow && this.portalFollowBound) {
+      this.portalFollowBound = false
+      window.removeEventListener('scroll', this.handlePortalFollow, { capture: true })
+      window.removeEventListener('resize', this.handlePortalFollow)
+      if (this.portalFollowRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.portalFollowRaf)
+        this.portalFollowRaf = 0
+      }
+    }
+  }
+
+  private handlePortalFollow = (): void => {
+    if (!this.portalSession || !this.isConnected) return
+    if (typeof requestAnimationFrame === 'function') {
+      if (this.portalFollowRaf) cancelAnimationFrame(this.portalFollowRaf)
+      this.portalFollowRaf = requestAnimationFrame(() => {
+        this.portalFollowRaf = 0
+        if (!this.portalSession || !this.isConnected) return
+        this.syncViewportPosition()
+        this.positionPortalPanel()
+      })
+    } else {
+      this.syncViewportPosition()
+      this.positionPortalPanel()
     }
   }
 
@@ -2110,7 +2173,7 @@ export class OASNavigationMenu extends OASElement {
    * - flip-up：下缘放不下且上方容得下时向上翻（底贴 nav 顶上方）——portal 态由本方法用
    *   fixed 坐标重算（面板搬入宿主后原 getBoundingClientRect 判定坐标系失效）。
    * - 竖排：顶对齐激活触发器顶（--vp-y 语义）；浮出侧 LTR 右 / RTL 左，flip-left 回折镜像。
-   * - overflow-panel：右对齐 nav 书写终点侧（LTR 右缘 / RTL 左缘），上翻同横向。
+   * - overflow-panel：右对齐「···」触发钮书写终点侧（不可测时回退 nav 书写终点侧），上翻同横向。
    * - 越界夹取：左右缘各留边距；顶不出视口上缘。
    * 关闭态/原位态不调用（inline 定位随 destroyPortalSessions 清除）。
    */
@@ -2127,18 +2190,36 @@ export class OASNavigationMenu extends OASElement {
     const gap = OASNavigationMenu.PANEL_GAP
     const rtl = isRtl(this)
     const isOverflow = panel === this.overflowPanelEl
-    const w =
-      panel.offsetWidth || (isOverflow ? OASNavigationMenu.OVERFLOW_FALLBACK_W : OASNavigationMenu.PANEL_FALLBACK_W)
-    const h = panel.offsetHeight || OASNavigationMenu.PANEL_FALLBACK_H
+    // 测量前清对侧 inset 与 bottom：portal 态水平统一由下方 inline left 锚定，而组件 CSS 自带
+    // .overflow-panel { inset-inline-end: 0 }、.viewport.flip-right { inset-inline-end: ... }
+    //（RTL 下 inset-inline-start 亦映射到物理 right）及 .flip-up { bottom: calc(100% + gap) }。
+    // 不清除会让 fixed 面板左右/上下同时非 auto，在 width/height:auto 下拉伸至全视口，
+    // 且拉伸后的 offsetWidth/Height 会污染 left/top 反算。
+    panel.style.position = 'fixed'
+    panel.style.setProperty('inset-inline-start', 'auto')
+    panel.style.setProperty('inset-inline-end', 'auto')
+    panel.style.bottom = 'auto'
+    const { w, h } = this.portalPanelSize(panel, isOverflow)
     let left: number
     let top: number
     if (isOverflow) {
-      // 「···」收纳弹层：右对齐 nav 书写终点侧（LTR 右缘贴 nav 右缘 / RTL 镜像为左缘）
-      left = rtl ? navRect.left : navRect.right - w
+      // 「···」收纳弹层：右对齐「···」触发钮书写终点侧（LTR 右缘 / RTL 左缘）；触发器未布局
+      //（happy-dom rect 全 0）回退 nav 书写终点侧（原位 inset-inline-end:0 相对 nav 同语义）
+      const moreRect = this.moreBtn?.getBoundingClientRect()
+      const endEdge =
+        moreRect && (moreRect.left || moreRect.right)
+          ? rtl
+            ? moreRect.left
+            : moreRect.right
+          : rtl
+            ? navRect.left
+            : navRect.right
+      left = endEdge - (rtl ? 0 : w)
       // 原位 flip-up 同语义：下缘放不下即向上翻（无「上方容得下」前置——大面板 60vh 场景
       // 上方经常也放不下，原行为就是硬翻，顶部由下方夹取兜底）
       const flipUp = navRect.bottom + gap + h > vh - margin
       panel.classList.toggle('flip-up', flipUp)
+      this.arrowEl?.classList.toggle('flip-up', flipUp)
       top = flipUp ? navRect.top - gap - h : navRect.bottom + gap
     } else if (this.isVertical()) {
       // 竖排：顶对齐激活触发器顶；浮出侧 flip-left 回折镜像（触发器缺失回退 nav 顶）
@@ -2147,6 +2228,7 @@ export class OASNavigationMenu extends OASElement {
       const startSide = !rtl !== panel.classList.contains('flip-left')
       left = startSide ? navRect.right + gap : navRect.left - gap - w
       panel.classList.remove('flip-up')
+      this.arrowEl?.classList.remove('flip-up')
     } else {
       // 横向：顶贴 nav 底下方；水平锚点走触发器锚点（flip-right 回折镜像见方法注释）
       const anchor = this.activeTriggerAnchor()
@@ -2156,15 +2238,49 @@ export class OASNavigationMenu extends OASElement {
       left = anchorRight ? trigRight - w : trigLeft
       const flipUp = navRect.bottom + gap + h > vh - margin
       panel.classList.toggle('flip-up', flipUp)
+      this.arrowEl?.classList.toggle('flip-up', flipUp)
       top = flipUp ? navRect.top - gap - h : navRect.bottom + gap
     }
     // 越界夹取（宽/高超视口时贴起点侧边距）
     if (left + w > vw - margin) left = vw - margin - w
     if (left < margin) left = margin
     if (top < margin) top = margin
-    panel.style.position = 'fixed'
     panel.style.top = `${Math.round(top)}px`
     panel.style.left = `${Math.round(left)}px`
+  }
+
+  /**
+   * portal 定位用的面板边框盒尺寸：
+   * .viewport 带 width/height 0.2s 过渡——首开（原位受 nav 窄宽约束测出的旧 --vp-h → portal
+   * 展开后的新 --vp-h）与宽窄面板互切时，offsetWidth/offsetHeight 读到的是**过渡中帧值**
+   * （首帧旧高会把本可下放的面板误判成 flip-up 悬空，旧宽会把 left 算偏）。
+   * 故优先读 syncViewportSize 刚写入的目标变量 --vp-w/--vp-h，按 computed min/max/border
+   * 换算目标边框盒；未测得有效变量（如 happy-dom 零尺寸）时回退 offset* / 兜底常量。
+   * overflow-panel 无宽高过渡，offset* 即真实尺寸。
+   */
+  private portalPanelSize(panel: HTMLElement, isOverflow: boolean): { w: number; h: number } {
+    if (!isOverflow) {
+      const wRaw = Number.parseFloat(panel.style.getPropertyValue('--vp-w'))
+      const hRaw = Number.parseFloat(panel.style.getPropertyValue('--vp-h'))
+      if (Number.isFinite(wRaw) && wRaw > 0 && Number.isFinite(hRaw) && hRaw > 0) {
+        const cs = getComputedStyle(panel)
+        const px = (v: string): number => {
+          const n = Number.parseFloat(v)
+          return Number.isFinite(n) ? n : 0
+        }
+        const bw = px(cs.borderLeftWidth) + px(cs.borderRightWidth)
+        const bh = px(cs.borderTopWidth) + px(cs.borderBottomWidth)
+        const minW = px(cs.minWidth)
+        const maxWRaw = Number.parseFloat(cs.maxWidth)
+        const maxW = Number.isFinite(maxWRaw) ? maxWRaw : Number.POSITIVE_INFINITY
+        const w = Math.min(Math.max(wRaw, minW), maxW) + bw
+        return { w, h: hRaw + bh }
+      }
+    }
+    return {
+      w: panel.offsetWidth || (isOverflow ? OASNavigationMenu.OVERFLOW_FALLBACK_W : OASNavigationMenu.PANEL_FALLBACK_W),
+      h: panel.offsetHeight || OASNavigationMenu.PANEL_FALLBACK_H,
+    }
   }
 
   /**
@@ -2219,6 +2335,7 @@ export class OASNavigationMenu extends OASElement {
     const open = this.effectiveOpen()
     if (!open) {
       vp.classList.remove('flip-right', 'flip-up', 'flip-left')
+      this.arrowEl?.classList.remove('flip-up', 'flip-left')
       return
     }
     const margin = 8
@@ -2266,9 +2383,13 @@ export class OASNavigationMenu extends OASElement {
       vp.classList.toggle('flip-up', bottom > vh - margin)
     }
     // 箭头镜像 flip 状态：箭头挂 nav 下（viewport 外），面板翻转后箭头须换边贴合面板、
-    // 尖端反向指向触发器——不镜像的话箭头悬空在翻转前的位置、背对触发器
+    // 尖端反向指向触发器——不镜像的话箭头悬空在翻转前的位置、背对触发器。
+    // portal 目标态 vp 的 flip-up 未在此更新（上面按 portalWanted 跳过），箭头的 flip-up
+    // 由 positionPortalPanel 按面板实际上翻结果同步，此处不用旧 vp 类覆盖。
     if (this.arrowEl) {
-      this.arrowEl.classList.toggle('flip-up', vp.classList.contains('flip-up'))
+      if (!this.portalWanted()) {
+        this.arrowEl.classList.toggle('flip-up', vp.classList.contains('flip-up'))
+      }
       this.arrowEl.classList.toggle('flip-left', vp.classList.contains('flip-left'))
     }
   }

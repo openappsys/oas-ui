@@ -2664,4 +2664,143 @@ describe('more 下拉 portal 挂载', () => {
     document.body.click()
     expect(portalHosts().length).toBe(0)
   })
+
+  /** 等两帧 rAF（滚动/缩放跟随经 rAF 节流） */
+  function nextFrames(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  }
+
+  it('portal 态 more 下拉清对侧 inset-inline-end：LTR 写 left 后不被 right:0 拉伸至视口右缘，关闭还原', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 816, right: 848, top: 384, bottom: 416, width: 32, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    // 模拟浏览器 fixed 拉伸：left 非空且 inset-inline-end 未置 auto 时，宽度被拉到视口右缘
+    Object.defineProperty(dropdown, 'offsetWidth', {
+      configurable: true,
+      get: () => {
+        if (dropdown.style.left !== '' && dropdown.style.insetInlineEnd !== 'auto') {
+          return window.innerWidth - Number.parseInt(dropdown.style.left, 10)
+        }
+        return 130
+      },
+    })
+    ;(el as unknown as { syncMorePortal(): void }).syncMorePortal()
+    expect(dropdown.style.insetInlineEnd, 'portal 态清对侧 inset-inline-end 防横向拉伸').toBe('auto')
+    expect(dropdown.style.left, '左缘 = 触发钮右缘 848 - 自然宽 130').toBe('718px')
+    expect(dropdown.style.insetInlineEnd === 'auto' ? 130 : window.innerWidth - 718, '渲染宽度保持自然宽不被拉伸').toBe(
+      130,
+    )
+    document.body.click()
+    expect(dropdown.style.insetInlineEnd, '关闭还原清 inline inset-inline-end').toBe('')
+    expect(portalHosts().length).toBe(0)
+  })
+
+  it('开态跟随 window 滚动（含嵌套滚动容器 capture）与 resize 重定位，关闭/断连幂等摘除监听', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+    try {
+      const el = mountMore()
+      Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+      Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+      const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+      let rect = { left: 100, right: 180, top: 40, bottom: 72, width: 80, height: 32 }
+      Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+        value: () => ({ ...rect }) as DOMRect,
+        configurable: true,
+      })
+      openMore(el)
+      const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+      expect(dropdown.style.top).toBe('78px')
+      const handler = (el as unknown as { handleMoreFollow: EventListener }).handleMoreFollow
+      expect(handler, '组件暴露开态跟随处理器').toBeTypeOf('function')
+      const addedScroll = addSpy.mock.calls.filter(([t, l, c]) => t === 'scroll' && l === handler && !!c).length
+      expect(addedScroll, '开态挂载 1 次 capture scroll').toBe(1)
+
+      // 页面滚动 150px：触发钮视口坐标下移，下拉同步下移（fixed 快照不脱锚）
+      rect = { left: 100, right: 180, top: 190, bottom: 222, width: 80, height: 32 }
+      window.dispatchEvent(new Event('scroll'))
+      await nextFrames()
+      expect(dropdown.style.top, 'window 滚动后下拉顶缘仍贴触发钮底 + 6').toBe('228px')
+
+      // 嵌套滚动容器 scroll（不冒泡）：capture 监听捕获并重定位
+      const scroller = document.createElement('div')
+      document.body.appendChild(scroller)
+      rect = { left: 300, right: 380, top: 120, bottom: 152, width: 80, height: 32 }
+      scroller.dispatchEvent(new Event('scroll'))
+      await nextFrames()
+      expect(dropdown.style.left, '嵌套容器滚动后左缘跟随').toBe('220px')
+      expect(dropdown.style.top).toBe('158px')
+
+      // 窗口 resize：重算坐标
+      rect = { left: 500, right: 580, top: 60, bottom: 92, width: 80, height: 32 }
+      window.dispatchEvent(new Event('resize'))
+      await nextFrames()
+      expect(dropdown.style.left).toBe('420px')
+      expect(dropdown.style.top).toBe('98px')
+
+      // 重复 syncMore 不叠加监听
+      ;(el as unknown as { syncMore(): void }).syncMore()
+      expect(addSpy.mock.calls.filter(([t, l]) => t === 'scroll' && l === handler).length, '重复同步不叠挂').toBe(1)
+
+      // 关闭即摘除 scroll/resize
+      document.body.click()
+      expect(portalHosts().length).toBe(0)
+      expect(
+        removeSpy.mock.calls.filter(([t, l, c]) => t === 'scroll' && l === handler && !!c).length,
+        '关闭摘除同引用 capture scroll',
+      ).toBe(1)
+      expect(removeSpy.mock.calls.filter(([t, l]) => t === 'resize' && l === handler).length, '关闭摘除 resize').toBe(1)
+      rect = { left: 0, right: 80, top: 0, bottom: 32, width: 80, height: 32 }
+      window.dispatchEvent(new Event('scroll'))
+      await nextFrames()
+      expect(dropdown.style.top, '关闭即清 inline 定位且滚动不再重写').toBe('')
+
+      // 再次打开后断连：兜底摘除
+      openMore(el)
+      expect(addSpy.mock.calls.filter(([t, l]) => t === 'scroll' && l === handler).length).toBe(2)
+      el.remove()
+      expect(removeSpy.mock.calls.filter(([t, l]) => t === 'scroll' && l === handler).length, '断连兜底摘除').toBe(2)
+      expect(portalHosts().length).toBe(0)
+    } finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
+
+  it('上翻态搜索过滤收缩高度后重定位：下拉底缘仍贴触发钮顶（间距 6px）', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+    // 触发钮贴近视口底部（底缘距视口底仅 28px，过滤至 71px 仍放不下）：下方 778 + 288 > 792 → 上翻
+    Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 700, right: 780, top: 740, bottom: 772, width: 80, height: 32 }) as DOMRect,
+      configurable: true,
+    })
+    openMore(el)
+    const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+    const search = dropdown.querySelector<HTMLInputElement>('.more-search')!
+    expect(search.hidden, '视口外 6 项（>5）显示搜索框').toBe(false)
+    // 模拟真实布局高度：随可见项数收缩（过滤前 6 项 288px，过滤后 1 项 71px）
+    Object.defineProperty(dropdown, 'offsetHeight', {
+      configurable: true,
+      get: () => (dropdown.querySelectorAll('.more-item:not([hidden])').length <= 1 ? 71 : 288),
+    })
+    ;(el as unknown as { syncMorePortal(): void }).syncMorePortal()
+    expect(dropdown.style.top, '过滤前上翻：740 - 6 - 288').toBe('446px')
+
+    search.value = '标签10'
+    search.dispatchEvent(new Event('input'))
+    expect(dropdown.querySelectorAll('.more-item:not([hidden])').length, '过滤至 1 项').toBe(1)
+    expect(dropdown.style.top, '过滤收缩后重算上翻顶缘：740 - 6 - 71（底缘仍贴触发钮顶上方 6px）').toBe('663px')
+    document.body.click()
+    expect(portalHosts().length).toBe(0)
+  })
 })

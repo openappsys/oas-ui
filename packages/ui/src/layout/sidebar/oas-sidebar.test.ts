@@ -3962,4 +3962,112 @@ describe('OASSidebar portal 移动触发钮（捕获祖先逃逸）', () => {
     expect(document.querySelector('.oas-portal-sidebar-trigger'), '嵌套 shadow 不建触发钮宿主').toBeNull()
     expect(el.shadowRoot!.querySelector('[part="trigger"]'), '触发钮留在自身 shadow').toBeInstanceOf(HTMLElement)
   })
+
+  // —— 同拍挂载层序回归：update() 必须先触发钮会话后抽屉会话。常规点击路径下触发钮宿主
+  //    早在移动态首帧挂载，对调顺序测不出问题；同拍路径（初始连接即开 / 开态重连 / 开态
+  //    portal 热切回 on）下对调会让触发钮宿主后挂、被层级协调抬到抽屉宿主之上（真浏览器
+  //    触发钮浮在遮罩上可误点）。本组用例钉死「抽屉宿主不早于触发钮宿主」——
+  //    inline z 数值可比时断言抽屉不低于触发钮，calc 不可解析的环境（happy-dom）由 DOM 序
+  //    兜底断言覆盖。 ——
+  const zOfHost = (host: HTMLElement | null): number | null => {
+    const raw = host?.style.zIndex ?? ''
+    const n = Number.parseInt(raw, 10)
+    return raw !== '' && Number.isFinite(n) ? n : null
+  }
+  const expectDrawerAboveTrigger = (drawer: HTMLElement | null, trigger: HTMLElement | null, label: string) => {
+    expect(drawer, `${label}：抽屉宿主在场`).toBeInstanceOf(HTMLElement)
+    expect(trigger, `${label}：触发钮宿主在场`).toBeInstanceOf(HTMLElement)
+    const order = [...document.body.children]
+    expect(
+      order.indexOf(drawer!) > order.indexOf(trigger!),
+      `${label}：抽屉宿主挂于触发钮宿主之后（z 相等环境 DOM 序兜底遮罩盖钮）`,
+    ).toBe(true)
+    const zd = zOfHost(drawer)
+    const zt = zOfHost(trigger)
+    if (zd !== null && zt !== null) {
+      expect(zd, `${label}：抽屉宿主 z 不低于触发钮宿主（真浏览器层级协调抬升语义）`).toBeGreaterThanOrEqual(zt)
+    }
+  }
+
+  it('同拍挂载：初始连接即带 drawer-open——抽屉宿主不早于触发钮宿主', () => {
+    stubMatchMedia(true)
+    // mount() 在 append 前写属性：连接首帧即处于「移动 + 开」态，双宿主同拍挂载
+    const el = mount({ portal: 'on', 'drawer-open': '', items: ITEMS })
+    expectDrawerAboveTrigger(
+      document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer'),
+      triggerHost(),
+      '初始连接即开',
+    )
+    expect(el.hasAttribute('drawer-open'), '前置：打开态成立').toBe(true)
+  })
+
+  it('同拍挂载：开态 remove() 后重连——双宿主重建且层序前提保持', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    triggerIn(triggerHost())!.click()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '前置：开态抽屉宿主在场').toBeInstanceOf(HTMLElement)
+    el.remove()
+    document.body.appendChild(el)
+    expectDrawerAboveTrigger(
+      document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer'),
+      triggerHost(),
+      '开态重连',
+    )
+  })
+
+  it('同拍挂载：开态 portal="off"→"on" 热切换——双宿主同拍重挂且层序前提保持', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    triggerIn(triggerHost())!.click()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '前置：开态抽屉宿主在场').toBeInstanceOf(HTMLElement)
+    el.setAttribute('portal', 'off')
+    expect(triggerHost(), 'off 后触发钮宿主回收').toBeNull()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), 'off 后抽屉宿主回收').toBeNull()
+    el.setAttribute('portal', 'on')
+    expectDrawerAboveTrigger(
+      document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer'),
+      triggerHost(),
+      '热切回 on',
+    )
+    expect(el.hasAttribute('drawer-open'), '热切回 on：打开态保持').toBe(true)
+  })
+
+  // —— 开态热切换 portal 的焦点保全（跨 shadow 搬移丢焦回归）：抽屉/触发钮正处于聚焦态时
+  //    搬回/搬入节点，浏览器会把焦点丢到 body——会话同步须在搬移前快照深焦点、搬回后补焦。
+  //    happy-dom 对跨树搬移的焦点处理与真浏览器可能不一致（不模拟丢焦则本组为机制锁），
+  //    真浏览器行为由 sidebar-trigger-portal e2e 钉死。 ——
+  it('开态热切换 portal="off"→"on"：面板内焦点经快照恢复不丢 body', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: JSON.stringify([{ label: '首页', value: 'home' }]) })
+    triggerIn(triggerHost())!.click()
+    // 打开入焦：深焦点在面板首项（抽屉宿主 shadow 内）
+    const drawer = document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer')!
+    const before = drawer.shadowRoot!.activeElement as HTMLElement | null
+    expect(before?.getAttribute('part'), '前置：焦点在面板首项').toBe('item')
+    el.setAttribute('portal', 'off')
+    // 热切 off：快照补焦把焦点带回搬回后的面板；随后 renderItems 重绘按值保全焦点——
+    // 最终节点可因重绘更替，语义断言「面板内 item、不丢 body」
+    const panelAfterOff = el.shadowRoot!.querySelector<HTMLElement>('.panel')!
+    const after = el.shadowRoot!.activeElement as HTMLElement | null
+    expect(after?.getAttribute('part'), '热切 off：焦点为面板内项（不丢 body）').toBe('item')
+    expect(panelAfterOff.contains(after!), '焦点在搬回后的面板内').toBe(true)
+    el.setAttribute('portal', 'on')
+    const drawer2 = document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer')!
+    const afterOn = drawer2.shadowRoot!.activeElement as HTMLElement | null
+    expect(afterOn?.getAttribute('part'), '切回 on：焦点随面板搬入宿主保持（不落 body）').toBe('item')
+  })
+
+  it('关闭态热切换 portal="off"：聚焦触发钮后切 off，焦点经快照补焦不丢 body', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    const trigger = triggerIn(triggerHost())!
+    trigger.focus()
+    expect((trigger.getRootNode() as ShadowRoot).activeElement, '前置：焦点在触发钮（所在 shadow 树内活动元素）').toBe(
+      trigger,
+    )
+    el.setAttribute('portal', 'off')
+    expect(el.shadowRoot!.activeElement, '热切 off：焦点经快照补焦到搬回后的触发钮（不丢 body）').toBe(
+      el.shadowRoot!.querySelector('[part="trigger"]'),
+    )
+  })
 })

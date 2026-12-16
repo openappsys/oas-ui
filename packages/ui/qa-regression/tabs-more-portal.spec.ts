@@ -16,10 +16,16 @@ import { up, defocus } from './helpers'
 const TABS_ID = 'tabs-more-portal'
 const CARD_ID = 'tabs-more-portal-card'
 
-/** 动态构建实验场：overflow:hidden 圆角卡片 + 8 个宽标签的 more 模式 tabs（标签必然溢出） */
-async function mountCard(page: Page, portal: 'on' | 'off', cardWidth: number, dir?: string): Promise<void> {
+/** 动态构建实验场：overflow:hidden 圆角卡片 + N 个宽标签的 more 模式 tabs（标签必然溢出） */
+async function mountCard(
+  page: Page,
+  portal: 'on' | 'off',
+  cardWidth: number,
+  dir?: string,
+  tabCount = 8,
+): Promise<void> {
   await page.evaluate(
-    ({ portal, cardWidth, dir, tabsId, cardId }) => {
+    ({ portal, cardWidth, dir, tabCount, tabsId, cardId }) => {
       document.getElementById(cardId)?.remove()
       const card = document.createElement('div')
       card.id = cardId
@@ -31,7 +37,7 @@ async function mountCard(page: Page, portal: 'on' | 'off', cardWidth: number, di
       tabs.setAttribute('more', '')
       tabs.setAttribute('portal', portal)
       tabs.setAttribute('aria-label', 'more portal 回归')
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < tabCount; i++) {
         const p = document.createElement('oas-tab-panel')
         p.setAttribute('label', `标签项目实验${i + 1}`)
         p.setAttribute('value', `t${i}`)
@@ -42,7 +48,7 @@ async function mountCard(page: Page, portal: 'on' | 'off', cardWidth: number, di
       const anchor = document.querySelector('#tabs-demo')
       ;(anchor?.parentElement ?? document.body).appendChild(card)
     },
-    { portal, cardWidth, dir, tabsId: TABS_ID, cardId: CARD_ID },
+    { portal, cardWidth, dir, tabCount, tabsId: TABS_ID, cardId: CARD_ID },
   )
   await up(page, `#${TABS_ID}`)
   // 等溢出检测与 more 按钮就位（ResizeObserver / update 异步链）
@@ -247,4 +253,167 @@ test('more 下拉 portal 态：RTL 容器左对齐镜像 + 暗色上下文跟随
   expect(colors.itemColor, '暗色下拉文字色跟随宿主上下文（非硬编码亮色）').toBe(colors.hostColor)
   // 清理暗色标记（不污染同页其它测试）
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
+})
+
+/** 等两帧 rAF（滚动/缩放跟随经 rAF 节流） */
+async function waitFollowFrame(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  )
+}
+
+/** 读取 more 下拉与触发钮的视口间距/右缘对齐差 */
+async function moreGap(page: Page): Promise<{ inPortal: boolean; topGap: number; rightDiff: number }> {
+  return page.evaluate(
+    ({ tabsId, hostExpr }) => {
+      const tabs = document.getElementById(tabsId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const host = new Function(`return ${hostExpr}`)() as HTMLElement | null
+      const dropdown =
+        (host?.shadowRoot?.querySelector('.more-dropdown') as HTMLElement | null) ??
+        (tabs.shadowRoot.querySelector('.more-dropdown') as HTMLElement | null)
+      const btn = tabs.shadowRoot.querySelector('.more-btn') as HTMLElement
+      const dr = dropdown!.getBoundingClientRect()
+      const br = btn.getBoundingClientRect()
+      return {
+        inPortal: !!host && host.shadowRoot!.contains(dropdown),
+        topGap: dr.top - br.bottom,
+        rightDiff: Math.abs(dr.right - br.right),
+      }
+    },
+    { tabsId: TABS_ID, hostExpr: findHostExpr() },
+  )
+}
+
+test('I2：more 下拉 portal 开态跟随 window 滚动（含嵌套滚动容器 capture）与 resize 重定位', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#tabs-demo')
+  await defocus(page)
+  await mountCard(page, 'on', 420)
+  await openMore(page)
+
+  const initial = await moreGap(page)
+  expect(initial.inPortal).toBe(true)
+  expect(Math.abs(initial.topGap - 6), '初始下缘间距 6px').toBeLessThanOrEqual(2)
+  expect(initial.rightDiff, '初始右缘贴触发钮右缘').toBeLessThanOrEqual(2)
+
+  // 页面滚动 150px：fixed 快照若脱锚，间距会从 6px 漂到 156px
+  await page.evaluate(() => window.scrollBy({ top: 150, behavior: 'instant' as ScrollBehavior }))
+  await waitFollowFrame(page)
+  const afterWinScroll = await moreGap(page)
+  expect(Math.abs(afterWinScroll.topGap - 6), 'window 滚动 150px 后间距仍恒定为 6px').toBeLessThanOrEqual(2)
+  expect(afterWinScroll.rightDiff, 'window 滚动后右缘仍贴触发钮').toBeLessThanOrEqual(2)
+
+  // 嵌套滚动容器：scroll 事件不冒泡，靠 window capture 监听捕获
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(
+    ({ tabsId, hostExpr }) => {
+      const tabs = document.getElementById(tabsId)!
+      return ![...document.querySelectorAll<HTMLElement>('.oas-portal-tabs-more')].some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === tabs,
+      )
+    },
+    { tabsId: TABS_ID, hostExpr: findHostExpr() },
+  )
+  await page.evaluate((cardId) => {
+    const card = document.getElementById(cardId)!
+    const scroller = document.createElement('div')
+    scroller.id = 'tabs-nested-scroller'
+    scroller.style.cssText = 'height: 140px; overflow-y: auto; margin: 16px;'
+    const inner = document.createElement('div')
+    inner.style.cssText = 'height: 420px; padding-top: 180px; box-sizing: border-box;'
+    card.parentNode!.insertBefore(scroller, card)
+    inner.appendChild(card)
+    scroller.appendChild(inner)
+    scroller.scrollTop = 100
+  }, CARD_ID)
+  await openMore(page)
+  await page.evaluate(() => {
+    document.getElementById('tabs-nested-scroller')!.scrollTop = 175
+  })
+  await waitFollowFrame(page)
+  const afterNested = await moreGap(page)
+  expect(Math.abs(afterNested.topGap - 6), '嵌套容器滚动 75px 后间距仍恒定为 6px').toBeLessThanOrEqual(2)
+  expect(afterNested.rightDiff).toBeLessThanOrEqual(2)
+
+  // 窗口 resize：右缘仍跟随触发钮
+  await page.setViewportSize({ width: 820, height: 800 })
+  await waitFollowFrame(page)
+  const afterResize = await moreGap(page)
+  expect(Math.abs(afterResize.topGap - 6), 'resize 后间距仍恒定为 6px').toBeLessThanOrEqual(2)
+  expect(afterResize.rightDiff, 'resize 后右缘仍贴触发钮').toBeLessThanOrEqual(2)
+  await page.keyboard.press('Escape')
+})
+
+test('I4：more 下拉 portal 上翻态搜索过滤收缩高度后重定位——底缘仍贴触发钮顶（间距 ~6px）', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#tabs-demo')
+  await defocus(page)
+  // 10 个标签 → 视口外 >5 项显示搜索框
+  await mountCard(page, 'on', 360, undefined, 10)
+  // 把触发钮滚到距视口底仅 24px 处（下方放不下过滤后的单项高度，保持上翻态）
+  await page.evaluate((id) => {
+    const tabs = document.getElementById(id) as HTMLElement & { shadowRoot: ShadowRoot }
+    const btn = tabs.shadowRoot.querySelector('.more-btn') as HTMLElement
+    const r = btn.getBoundingClientRect()
+    window.scrollBy({ top: r.bottom - (window.innerHeight - 24), behavior: 'instant' as ScrollBehavior })
+  }, TABS_ID)
+  await defocus(page)
+  // 直接按当前坐标真实点击（不走 clickMore 的 scrollIntoView center，保持贴底几何）
+  const btnPt = await page.evaluate((id) => {
+    const tabs = document.getElementById(id) as HTMLElement & { shadowRoot: ShadowRoot }
+    const r = (tabs.shadowRoot.querySelector('.more-btn') as HTMLElement).getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }, TABS_ID)
+  await page.mouse.click(btnPt.x, btnPt.y)
+  await page.waitForSelector('.oas-portal-tabs-more', { state: 'attached' })
+
+  const before = await page.evaluate(
+    ({ tabsId, hostExpr }) => {
+      const tabs = document.getElementById(tabsId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const host = new Function(`return ${hostExpr}`)() as HTMLElement
+      const dropdown = host.shadowRoot!.querySelector('.more-dropdown') as HTMLElement
+      const btn = tabs.shadowRoot.querySelector('.more-btn') as HTMLElement
+      const dr = dropdown.getBoundingClientRect()
+      const br = btn.getBoundingClientRect()
+      const search = dropdown.querySelector('.more-search') as HTMLInputElement
+      return {
+        flippedUp: dr.bottom < br.top,
+        bottomGap: br.top - dr.bottom,
+        height: dr.height,
+        searchVisible: !search.hidden,
+      }
+    },
+    { tabsId: TABS_ID, hostExpr: findHostExpr() },
+  )
+  expect(before.searchVisible, '视口外项 >5 显示搜索框').toBe(true)
+  expect(before.flippedUp, '触发钮贴底 → 下拉上翻').toBe(true)
+  expect(Math.abs(before.bottomGap - 6), '过滤前上翻底缘距触发钮顶 6px').toBeLessThanOrEqual(2)
+
+  // 真实输入过滤至 1 项：高度收缩后须重算上翻 top，否则底缘悬空远离触发钮
+  await page.locator('.oas-portal-tabs-more .more-search').fill('标签项目实验10')
+  await page.waitForFunction(
+    ({ hostExpr }) => {
+      const host = new Function(`return ${hostExpr}`)() as HTMLElement
+      return host.shadowRoot!.querySelectorAll('.more-item:not([hidden])').length === 1
+    },
+    { hostExpr: findHostExpr() },
+  )
+  const after = await page.evaluate(
+    ({ tabsId, hostExpr }) => {
+      const tabs = document.getElementById(tabsId) as HTMLElement & { shadowRoot: ShadowRoot }
+      const host = new Function(`return ${hostExpr}`)() as HTMLElement
+      const dropdown = host.shadowRoot!.querySelector('.more-dropdown') as HTMLElement
+      const btn = tabs.shadowRoot.querySelector('.more-btn') as HTMLElement
+      const dr = dropdown.getBoundingClientRect()
+      const br = btn.getBoundingClientRect()
+      return { flippedUp: dr.bottom < br.top, bottomGap: br.top - dr.bottom, height: dr.height }
+    },
+    { tabsId: TABS_ID, hostExpr: findHostExpr() },
+  )
+  expect(after.height, '过滤后面板高度显著收缩').toBeLessThan(before.height - 80)
+  expect(after.flippedUp, '过滤后仍保持上翻贴合').toBe(true)
+  expect(Math.abs(after.bottomGap - 6), '过滤收缩后底缘仍距触发钮顶 6px（不悬空）').toBeLessThanOrEqual(2)
+  await page.keyboard.press('Escape')
 })

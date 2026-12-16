@@ -1800,4 +1800,246 @@ describe('面板 portal 挂载', () => {
     expect(el.shadowRoot!.querySelector('[part="overflow-panel"]')).toBeInstanceOf(HTMLElement)
     expect(portalHost(VP_HOST_SEL)).toBeNull()
   })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function nextFrames(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  }
+
+  /** computed z-index 代理桩：保留真实样式读取，仅覆盖指定宿主的 zIndex（happy-dom 不解析 calc/var） */
+  function stubHostZ(resolveZ: (el: HTMLElement) => string | undefined): void {
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (el: Element) => {
+      const style = real(el)
+      const z = el instanceof HTMLElement ? resolveZ(el) : undefined
+      if (z === undefined) return style
+      return new Proxy(style, {
+        get(target, prop) {
+          if (prop === 'zIndex') return z
+          const v = Reflect.get(target, prop, target)
+          return typeof v === 'function' ? v.bind(target) : v
+        },
+      })
+    })
+  }
+
+  it('C1：overflow-panel portal 定位清对侧 inset/bottom 防拉伸，且单次测量定位（无二次放大）', () => {
+    const el = mount({ 'delay-duration': '0', portal: 'on' })
+    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!
+    const nav = el.shadowRoot!.querySelector<HTMLElement>('[part="nav"]')!
+    Object.defineProperty(bar, 'clientWidth', { value: 130, configurable: true })
+    Object.defineProperty(bar, 'scrollWidth', { value: 192, configurable: true })
+    for (const t of el.shadowRoot!.querySelectorAll<HTMLElement>('[part="top-item"]'))
+      Object.defineProperty(t, 'offsetWidth', { value: 60, configurable: true })
+    const moreBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="top-more"]')!
+    Object.defineProperty(moreBtn, 'offsetWidth', { value: 24, configurable: true })
+    Object.defineProperty(nav, 'getBoundingClientRect', {
+      value: () => ({ left: 50, right: 180, top: 40, bottom: 88, width: 130, height: 48 }) as DOMRect,
+      configurable: true,
+    })
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true })
+    el.syncOverflowCollapse()
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="overflow-panel"]')!
+    // 模拟浏览器 fixed/absolute 拉伸：left 已写且对侧 inset-inline-end 未置 auto 时 width:auto 拉满视口
+    let widthReads = 0
+    Object.defineProperty(panel, 'offsetWidth', {
+      configurable: true,
+      get: () => {
+        widthReads++
+        const stretched = panel.style.left !== '' && panel.style.insetInlineEnd !== 'auto'
+        return stretched ? window.innerWidth - 16 : 160
+      },
+    })
+    moreBtn.click()
+    expect(panel.style.position).toBe('fixed')
+    expect(panel.style.insetInlineEnd, 'portal 态清对侧 inset-inline-end 防横向拉伸').toBe('auto')
+    expect(panel.style.insetInlineStart, 'portal 态清 inset-inline-start').toBe('auto')
+    expect(panel.style.bottom, 'portal 态清 bottom 防 flip-up 纵向拉伸').toBe('auto')
+    expect(panel.style.left, 'LTR 右缘贴 nav 右缘：180 - 160').toBe('20px')
+    expect(panel.style.top).toBe('92px')
+    expect(widthReads, 'syncPortal 仅一趟测量定位（不重复读已拉伸宽度）').toBe(1)
+    // 关闭还原：inline inset/bottom 一并清除
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(panel.style.insetInlineEnd).toBe('')
+    expect(panel.style.insetInlineStart).toBe('')
+    expect(panel.style.bottom).toBe('')
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
+
+  it('I1：开态动态增删 backdrop 属性——遮罩层级恒低于在场面板（不反转盖面板），点击遮罩仍关闭', () => {
+    stubHostZ((el) => {
+      if (el.classList.contains('oas-portal-navigation-menu')) return '1000'
+      if (el.classList.contains('oas-portal-navigation-menu-backdrop')) {
+        return el.style.zIndex.startsWith('calc') ? '999' : el.style.zIndex
+      }
+      return undefined
+    })
+    const el = openViewport({}, { navLeft: 100, navTop: 40, navHeight: 48 })
+    const panelHostBefore = portalHost(VP_HOST_SEL)!
+    expect(portalHost(BD_HOST_SEL), '未设 backdrop 时无遮罩宿主').toBeNull()
+
+    // 开态动态补 backdrop：遮罩不得被层级协调抬到 1000 之上
+    el.setAttribute('backdrop', '')
+    const bdHost = portalHost(BD_HOST_SEL)
+    expect(bdHost, '动态补 backdrop 即挂遮罩宿主').toBeInstanceOf(HTMLElement)
+    expect(Number(bdHost!.style.zIndex), '遮罩宿主 inline z 低于面板宿主').toBeLessThan(1000)
+    expect(portalHost(VP_HOST_SEL), '补遮罩不拆建面板宿主（焦点/内容不抖动）').toBe(panelHostBefore)
+    // 遮罩点击仍关闭
+    bdHost!.shadowRoot!.querySelector<HTMLElement>('[part="backdrop"]')!.click()
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+    expect(portalHost(BD_HOST_SEL)).toBeNull()
+
+    // 带 backdrop 打开 → 开态移除 backdrop：遮罩拆、面板保留可点
+    el.setAttribute('backdrop', '')
+    topItems(el)[0]!.click()
+    expect(portalHost(BD_HOST_SEL)).toBeInstanceOf(HTMLElement)
+    el.removeAttribute('backdrop')
+    expect(portalHost(BD_HOST_SEL), '动态移除 backdrop 拆遮罩宿主').toBeNull()
+    expect(portalHost(VP_HOST_SEL), '面板宿主保留').toBeInstanceOf(HTMLElement)
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
+
+  it('I2：portal 开态跟随 window 滚动（含嵌套容器 capture）与 resize，关闭/断连摘除监听', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+    const el = openViewport({}, { navLeft: 100, navTop: 40, navHeight: 48 })
+    const nav = el.shadowRoot!.querySelector<HTMLElement>('[part="nav"]')!
+    const trigger = topItems(el)[0]!
+    let geo = { left: 100, top: 40, trigLeft: 220, trigTop: 44 }
+    const applyGeo = (): void => {
+      Object.defineProperty(nav, 'getBoundingClientRect', {
+        value: () =>
+          ({
+            left: geo.left,
+            right: geo.left + 600,
+            top: geo.top,
+            bottom: geo.top + 48,
+            width: 600,
+            height: 48,
+          }) as DOMRect,
+        configurable: true,
+      })
+      Object.defineProperty(trigger, 'getBoundingClientRect', {
+        value: () =>
+          ({
+            left: geo.trigLeft,
+            right: geo.trigLeft + 80,
+            top: geo.trigTop,
+            bottom: geo.trigTop + 40,
+            width: 80,
+            height: 40,
+          }) as DOMRect,
+        configurable: true,
+      })
+    }
+    applyGeo()
+    const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    const handler = (el as unknown as { handlePortalFollow: EventListener }).handlePortalFollow
+    expect(handler, '组件暴露开态跟随处理器').toBeTypeOf('function')
+    ;(el as unknown as { syncPortal(): void }).syncPortal()
+    expect(addSpy.mock.calls.filter(([t, l, c]) => t === 'scroll' && l === handler && !!c).length).toBe(1)
+
+    // 页面滚动：nav 上移 30px、触发器同步上移 → 面板 top 跟随（88-30+4=62），left 贴触发器新左缘
+    geo = { left: 100, top: 10, trigLeft: 220, trigTop: 14 }
+    applyGeo()
+    window.dispatchEvent(new Event('scroll'))
+    await nextFrames()
+    expect(vp.style.top, '滚动后面板顶仍贴 nav 底 + 4').toBe('62px')
+    expect(vp.style.left).toBe('220px')
+
+    // 嵌套滚动容器（scroll 不冒泡，capture 捕获）
+    const scroller = document.createElement('div')
+    document.body.appendChild(scroller)
+    geo = { left: 160, top: 70, trigLeft: 280, trigTop: 74 }
+    applyGeo()
+    scroller.dispatchEvent(new Event('scroll'))
+    await nextFrames()
+    expect(vp.style.top).toBe('122px')
+    expect(vp.style.left).toBe('280px')
+
+    // resize：重算水平碰撞/锚点
+    Object.defineProperty(window, 'innerWidth', { value: 360, configurable: true })
+    window.dispatchEvent(new Event('resize'))
+    await nextFrames()
+    expect(vp.style.left, '缩窗后面板水平位置随视口重算').not.toBe('280px')
+
+    // 关闭摘除
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+    expect(removeSpy.mock.calls.filter(([t, l, c]) => t === 'scroll' && l === handler && !!c).length).toBe(1)
+    expect(removeSpy.mock.calls.filter(([t, l]) => t === 'resize' && l === handler).length).toBe(1)
+
+    // 重开后断连兜底摘除
+    topItems(el)[0]!.click()
+    expect(portalHost(VP_HOST_SEL)).toBeInstanceOf(HTMLElement)
+    el.remove()
+    expect(removeSpy.mock.calls.filter(([t, l]) => t === 'scroll' && l === handler).length).toBe(2)
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
+
+  it('I3：portal 开态由宽面板直接切窄面板：重渲染前复位 --vp-w=auto，面板收窄不粘滞', () => {
+    const el = mount({ 'delay-duration': '0', portal: 'on' })
+    Object.defineProperty(window, 'innerWidth', { value: 2000, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 1200, configurable: true })
+    const vp = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    const content = panel(el)!
+    let naturalW = 640
+    // 模拟 grid 1fr 被钉死宽度拉伸：--vp-w 为 px 时 scrollWidth 被撑到该值，auto 时按内容自然宽
+    Object.defineProperty(content, 'scrollWidth', {
+      configurable: true,
+      get: () => {
+        const pinned = vp.style.getPropertyValue('--vp-w')
+        return pinned && pinned !== 'auto' ? Number.parseInt(pinned, 10) : naturalW
+      },
+    })
+    topItems(el)[0]!.click()
+    expect(vp.style.getPropertyValue('--vp-w'), '宽面板钉死 640px').toBe('640px')
+
+    naturalW = 200
+    topItems(el)[1]!.click()
+    expect(vp.style.getPropertyValue('--vp-w'), '切窄面板后按内容收窄至 200px').toBe('200px')
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
+
+  it('定位读目标尺寸而非过渡中帧：--vp-h/--vp-w 已写目标值时，offsetHeight/Width 处于 0.2s 过渡中帧不误判上翻/不错算 left', () => {
+    const el = openViewport({}, { triggerLeft: 120, navLeft: 100, navTop: 400, navHeight: 48 })
+    Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    const content = panelAnywhere(el)!
+    Object.defineProperty(content, 'scrollWidth', { value: 400, configurable: true })
+    Object.defineProperty(content, 'scrollHeight', { value: 148, configurable: true })
+    // 模拟 CSS width/height 0.2s 过渡中帧：computed 尺寸仍是旧值（354 高会误判上翻、928 宽会错算 left）
+    Object.defineProperty(vp, 'offsetHeight', { value: 354, configurable: true })
+    Object.defineProperty(vp, 'offsetWidth', { value: 928, configurable: true })
+    ;(el as unknown as { syncViewportSize(): boolean }).syncViewportSize()
+    expect(vp.style.getPropertyValue('--vp-h')).toBe('148px')
+    expect(vp.classList.contains('flip-up'), 'nav 底 448 + 4 + 目标高 148 = 600 ≤ 792，不按过渡中帧 354 误判上翻').toBe(
+      false,
+    )
+    expect(vp.style.top, '顶贴 nav 底 448 + 4 = 452').toBe('452px')
+    expect(vp.style.left, '左缘贴触发器 220（不按过渡中帧宽 928 回折）').toBe('220px')
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+  })
+
+  it('M1：portal 上翻态 viewport 与 arrow 的 flip-up 同步（含关闭清理）', () => {
+    const el = openViewport({}, { navLeft: 100, navTop: 330, navHeight: 48 })
+    Object.defineProperty(window, 'innerHeight', { value: 400, configurable: true })
+    ;(el as unknown as { syncPortal(): void }).syncPortal()
+    const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+    const arrow = el.shadowRoot!.querySelector<HTMLElement>('[part="arrow"]')!
+    expect(vp.classList.contains('flip-up'), '视口高 400、nav 顶 330 → 面板上翻').toBe(true)
+    expect(arrow.classList.contains('flip-up'), '箭头上翻类与面板同步（不滞留导航栏下方）').toBe(true)
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    expect(portalHost(VP_HOST_SEL)).toBeNull()
+    expect(arrow.classList.contains('flip-up'), '关闭后箭头 flip-up 清理').toBe(false)
+  })
 })

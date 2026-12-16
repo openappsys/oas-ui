@@ -862,6 +862,18 @@ export class OASSidebar extends OASElement {
    * 逃逸），仅切桌面 / portal="off" / 断连时拆解还原。
    */
   private triggerPortal: OverlayPortalSession | null = null
+  /**
+   * 跨 shadow 搬移焦点保全快照：抽屉面板/触发钮正处于聚焦态时搬回或搬入宿主 shadow，
+   * 浏览器会把焦点丢到 body（真浏览器与 happy-dom 一致实测）——会话拆解/新建前记录
+   * 深焦点，搬移完成后若焦点确已丢失且目标仍连接则补焦（restoreReparentedFocus）。
+   */
+  private reparentFocusKeeper: HTMLElement | null = null
+  /**
+   * 本轮 update 的深焦点快照源：同拍双会话（触发钮+抽屉）路径下，第一个搬移就会把焦点丢到
+   * body——各搬移点各自现读会读到 body、快照失效。统一在 update() 会话同步入口读一次，
+   * 供本轮全部搬移点共用（restoreDrawerFocus 归还焦点之后、会话同步之前；断连时清除）。
+   */
+  private reparentFocusSnapshot: HTMLElement | null = null
 
   /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
   private portalOn(): boolean {
@@ -955,6 +967,10 @@ export class OASSidebar extends OASElement {
     }
     const trigger = this.shadow.querySelector<HTMLElement>('[part="trigger"]')
     if (!trigger) return
+    // 搬入宿主前焦点在触发钮 → 记快照：搬入丢焦后补焦到宿主内的触发钮（portal="on" 热切链路）。
+    // 快照源用 update 入口的统一快照（同拍双会话首个搬移丢焦后现读失效）
+    const deepBefore = this.reparentFocusSnapshot ?? this.deepActiveElement()
+    if (deepBefore === trigger) this.reparentFocusKeeper = trigger
     const session = mountOverlayPortal({
       component: 'sidebar-trigger',
       style: STYLE,
@@ -967,14 +983,50 @@ export class OASSidebar extends OASElement {
       mirrorHostAttrs: ['data-mobile', 'side'],
       inheritContext: true,
     })
-    if (!session) return
+    if (!session) {
+      this.reparentFocusKeeper = null
+      return
+    }
     this.triggerPortal = session
+    this.restoreReparentedFocus()
   }
 
-  /** 拆解触发钮 portal 会话：触发钮按原位锚点还原回组件 shadow，宿主移除（幂等） */
+  /** 拆解触发钮 portal 会话：触发钮按原位锚点还原回组件 shadow，宿主移除（幂等）；
+   *  搬回前焦点在触发钮上时经快照补焦（热切换 portal 的焦点连续性） */
   private destroyTriggerPortal(): void {
-    this.triggerPortal?.destroy()
+    const session = this.triggerPortal
     this.triggerPortal = null
+    if (session) {
+      const hostTrigger = session.host.shadowRoot?.querySelector<HTMLElement>('[part="trigger"]')
+      const deep = this.reparentFocusSnapshot ?? this.deepActiveElement()
+      if (hostTrigger && deep === hostTrigger) this.reparentFocusKeeper = deep
+    }
+    session?.destroy()
+    this.restoreReparentedFocus()
+  }
+
+  /** 焦点是否已丢到 body/documentElement（跨 shadow 搬移丢焦标志；焦点未丢则不抢焦） */
+  private focusDroppedToBody(): boolean {
+    const doc = this.ownerDocument
+    const active = doc.activeElement
+    return active === null || active === doc.body || active === doc.documentElement
+  }
+
+  /**
+   * 搬移后焦点恢复（一次性消费快照）：焦点确已丢到 body 且快照目标仍连接时补焦回目标；
+   * 目标此刻不可聚焦（hidden/disabled——如切桌面后触发钮隐藏、focus 无效）时回落面板
+   * 关闭钮（打开态抽屉内恒可见），关闭钮也不可用则不抢焦（焦点保持 body 与既有行为一致）。
+   */
+  private restoreReparentedFocus(): void {
+    const keeper = this.reparentFocusKeeper
+    this.reparentFocusKeeper = null
+    if (!keeper || !keeper.isConnected) return
+    if (!this.focusDroppedToBody()) return
+    keeper.focus({ preventScroll: true })
+    if (this.focusDroppedToBody()) {
+      const close = this.panelQuery<HTMLElement>('[part="close"]')
+      if (close && !close.hidden) close.focus({ preventScroll: true })
+    }
   }
 
   /**
@@ -1012,6 +1064,10 @@ export class OASSidebar extends OASElement {
     layer.className = 'drawer-layer'
     layer.append(mask, panel)
     this.shadow.appendChild(layer)
+    // 面板搬入宿主前焦点在面板内（重挂链路）→ 记快照：搬入丢焦后补焦（不抢外部焦点）。
+    // 快照源用 update 入口的统一快照（同拍双会话首个搬移丢焦后现读失效）
+    const deepBeforeMount = this.reparentFocusSnapshot ?? this.deepActiveElement()
+    if (deepBeforeMount && layer.contains(deepBeforeMount)) this.reparentFocusKeeper = deepBeforeMount
     const session = mountOverlayPortal({
       component: 'sidebar-drawer',
       style: STYLE,
@@ -1034,10 +1090,12 @@ export class OASSidebar extends OASElement {
     })
     if (!session) {
       // SSR 渲染段 / 断连瞬间的打开请求：层容器立即拆解还原，不留结构性偏差
+      this.reparentFocusKeeper = null
       this.destroyDrawerPortal()
       return
     }
     this.drawerPortal = session
+    this.restoreReparentedFocus()
   }
 
   /**
@@ -1048,18 +1106,29 @@ export class OASSidebar extends OASElement {
   private destroyDrawerPortal(): void {
     const session = this.drawerPortal
     this.drawerPortal = null
+    if (session) {
+      // 搬回前深焦点在层容器面板内 → 记快照：跨 shadow 搬回后浏览器丢焦到 body，随后补焦
+      // （开态热切换 portal="off" 的焦点连续性；正常关闭路径焦点已在 update 早段归还，
+      // 快照为空，不影响既有焦点流）。快照源用 update 入口的统一快照——同拍双会话时首个
+      // 搬移已丢焦，现读会读到 body 而失效
+      const layer = session.host.shadowRoot?.querySelector<HTMLElement>('.drawer-layer')
+      const deep = this.reparentFocusSnapshot ?? this.deepActiveElement()
+      if (layer && deep && layer.contains(deep)) this.reparentFocusKeeper = deep
+    }
     session?.destroy()
     // 双保险兜底：拒挂路径没有会话，但层容器可能已建——同样拆解还原，
     // 防「重连嵌套 2 层 / 面板落到 aside 外」的结构性偏差
     const layer = this.shadow.querySelector<HTMLElement>('.drawer-layer')
-    if (!layer) return
-    const panel = layer.querySelector<HTMLElement>('.panel')
-    const mask = layer.querySelector<HTMLElement>('.mask')
-    const aside = this.shadow.querySelector<HTMLElement>('aside')
-    const toggle = this.shadow.querySelector<HTMLElement>('[part="toggle"]')
-    if (panel && aside && toggle) aside.insertBefore(panel, toggle)
-    if (mask) this.shadow.appendChild(mask)
-    layer.remove()
+    if (layer) {
+      const panel = layer.querySelector<HTMLElement>('.panel')
+      const mask = layer.querySelector<HTMLElement>('.mask')
+      const aside = this.shadow.querySelector<HTMLElement>('aside')
+      const toggle = this.shadow.querySelector<HTMLElement>('[part="toggle"]')
+      if (panel && aside && toggle) aside.insertBefore(panel, toggle)
+      if (mask) this.shadow.appendChild(mask)
+      layer.remove()
+    }
+    this.restoreReparentedFocus()
   }
 
   /**
@@ -1164,6 +1233,8 @@ export class OASSidebar extends OASElement {
     this.releaseDrawerEscape()
     // portal 会话回收（开态 el.remove() 不留孤儿宿主——宿主与 document/window 监听随会话清账；
     // 重连后由 connectedCallback 的 update 首帧按打开边沿重建）
+    // 断连路径不做焦点保全（补焦无意义）：清空快照源，destroy 内现读也不会误设 keeper
+    this.reparentFocusSnapshot = null
     this.destroyDrawerPortal()
     this.destroyTriggerPortal()
     this.detachFlyoutPortal()
@@ -1627,7 +1698,11 @@ export class OASSidebar extends OASElement {
     // 是组件 shadow 内的触发钮/打开前元素，不依赖面板位置）：开→遮罩+面板落位宿主后再聚焦/
     // 播进入过渡（先聚焦后搬移会跨 shadow 丢焦点）；关→还原原位后再落关闭态（过渡原位播完）
     // 触发钮会话先于抽屉会话：抽屉宿主后挂，层级协调把它抬到触发钮宿主之上（遮罩/面板
-    // 盖住触发钮的前提）；同拍挂载时挂载序即层序，顺序不得对调
+    // 盖住触发钮的前提）；同拍挂载时挂载序即层序，顺序不得对调（同拍路径回归见
+    // sidebar-trigger-portal e2e 与 portal 移动触发钮单测的「同拍挂载」组）
+    // 跨 shadow 搬移焦点快照统一入口：同拍双会话首个搬移即丢焦，各搬移点现读会失效——
+    // 在归还焦点（drawerJustClosed 已早段处理）之后、任何搬移之前读一次供本轮共用
+    this.reparentFocusSnapshot = this.deepActiveElement()
     this.syncTriggerPortal()
     this.syncDrawerPortal(drawerOpen)
     // flyout 开态宿主标记（expand-on-hover 展开规则的联动前提）随 update 兜底同步
