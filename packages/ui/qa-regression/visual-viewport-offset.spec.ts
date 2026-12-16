@@ -227,6 +227,78 @@ test.describe('popover：面板落在可视带内且可点', () => {
   })
 })
 
+test.describe('popover：可视带快照分流（仅高度收缩 / 推起后真实滚动）', () => {
+  test.use({ viewport: { width: 800, height: 700 } })
+
+  const POPOVER_HEIGHT_BODY = `
+    <div style="position:fixed;left:380px;top:390px;">
+      <oas-popover id="pp" title="面板标题" content="面板内容" placement="bottom" close-on-scroll>
+        <oas-button id="pp-trigger">打开</oas-button>
+      </oas-popover>
+    </div>
+  `
+
+  const POPOVER_CLOSE_SCROLL_BODY = `
+    <div style="position:fixed;left:380px;top:10px;">
+      <oas-popover id="pp" title="面板标题" content="面板内容" placement="bottom" close-on-scroll>
+        <oas-button id="pp-trigger">打开</oas-button>
+      </oas-popover>
+    </div>
+    <div style="height:3000px"></div>
+  `
+
+  const panelGeom = (
+    page: import('@playwright/test').Page,
+  ): Promise<{ top: number; bottom: number; placement: string }> =>
+    page.evaluate(() => {
+      const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+      const r = panel.getBoundingClientRect()
+      return { top: r.top, bottom: r.bottom, placement: panel.getAttribute('data-placement') ?? '' }
+    })
+
+  test('仅 vv.height 收缩（offsetTop=0，resize）：面板翻转移入新可视带且不触发 close-on-scroll', async ({ page }) => {
+    await openIsolatedPage(page, POPOVER_HEIGHT_BODY)
+    await setVv(page, { width: 800, height: 700, offsetLeft: 0, offsetTop: 0 }, 'resize')
+    await page.waitForFunction(() => document.getElementById('pp')?.shadowRoot != null)
+    await realClick(page, () => {
+      const r = document.getElementById('pp-trigger')!.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+    await page.waitForFunction(() => document.getElementById('pp')!.hasAttribute('open'))
+    await expect.poll(async () => (await panelGeom(page)).placement).toBe('bottom')
+
+    // 键盘仅缩小可视高度（offsetTop 恒 0、scrollY 不变，走 vv resize 通道）
+    await setVv(page, { height: 420, offsetTop: 0 }, 'resize')
+    await expect
+      .poll(async () => {
+        const g = await panelGeom(page)
+        return g.placement === 'top' && g.top >= 0 && g.bottom <= 420
+      })
+      .toBe(true)
+    await expect.poll(() => page.evaluate(() => document.getElementById('pp')!.hasAttribute('open'))).toBe(true)
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+
+  test('vv offsetTop 推起后真实页面滚动：close-on-scroll 仍正常关闭', async ({ page }) => {
+    await openIsolatedPage(page, POPOVER_CLOSE_SCROLL_BODY)
+    await openPopover(page)
+    // 键盘推起可视带 [120, 500] → [200, 580]（scrollY 不变）：不关闭、重定位贴合新带
+    await setVv(page, { offsetTop: 200 })
+    await expect
+      .poll(async () => {
+        const g = await panelGeom(page)
+        return g.top >= 200 && g.bottom <= 580
+      })
+      .toBe(true)
+    await expect.poll(() => page.evaluate(() => document.getElementById('pp')!.hasAttribute('open'))).toBe(true)
+
+    // 用户真实滚动页面（scrollY 0 → 300）：close-on-scroll 必须恢复生效
+    await page.evaluate(() => window.scrollTo(0, 300))
+    await expect.poll(() => page.evaluate(() => !document.getElementById('pp')!.hasAttribute('open'))).toBe(true)
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
+})
+
 test.describe('select：下拉落在可视带内且可点', () => {
   test.use({ viewport: { width: 800, height: 700 } })
 

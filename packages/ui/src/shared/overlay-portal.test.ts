@@ -75,6 +75,17 @@ describe('shared/overlay-portal', () => {
     expect(s.host.shadowRoot!.querySelector('style')?.textContent).toContain('.panel')
   })
 
+  it('宿主 inline 含盒模型防御声明（防目标树裸 div / * 规则污染宿主盒）', () => {
+    const { owner, panel, style } = rig()
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
+    sessions.push(s)
+    const css = s.host.style.cssText
+    expect(css, 'margin 归零').toContain('margin: 0')
+    expect(css, 'padding 归零').toContain('padding: 0')
+    expect(css, 'border 归零').toContain('border: 0')
+    expect(css, 'box-sizing 固定 border-box').toContain('box-sizing: border-box')
+  })
+
   it('回收：面板移回组件 shadow、宿主移除无孤儿', () => {
     const { owner, shadow, panel, style } = rig()
     const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!

@@ -104,6 +104,7 @@ Three conventions:
 Portal panels attach to body by default, but browser fullscreen (Fullscreen API) renders only the fullscreen element's subtree — everything outside disappears. The contract:
 
 - **Fullscreen-aware default target**: when the owner sits in the fullscreen element's logical subtree (`document.fullscreenElement`, with the legacy `webkitFullscreenElement` fallback; resolved across Shadow DOM boundaries), portals without an explicit target attach into that fullscreen element; otherwise they attach to body — preventing an "off-page ghost overlay" that would cover the page after exiting fullscreen.
+- **Fullscreen element is the component itself**: when `fullscreenElement === owner`, the portal host mounts into the component's own `shadowRoot`, avoiding missing rendering when the component has no default slot or the panel being swallowed by the `:scope > *` bridge.
 - **Dynamic migration**: entering or leaving fullscreen while a panel is open, a shared `fullscreenchange` listener (standard + webkit-prefixed) migrates active portal sessions losslessly — panel references, anchors, bridged nodes and focus are all preserved, the session is not destroyed; the listener disconnects when the last session ends.
 - **Explicit `append-to` wins**: sessions with an explicit target container honor the caller — no fullscreen hijacking, no migration.
 - **Disambiguation**: the `fullscreen` attribute of `oas-modal` is a CSS fill-the-viewport component form; it is orthogonal to the browser Fullscreen API and neither rewrites the other.
@@ -115,7 +116,8 @@ A visual mask alone cannot stop screen-reader virtual cursors, in-page find (Ctr
 - **On by default**: `inert-background` defaults to `on` — while a modal is active, `inert` is applied to sibling background subtrees along the modal ancestor chain; `inert-background="off"` reverts to leaving the background untouched.
 - **Nested modals exempt only the stack top**: with multiple modals open, only the topmost (most recently activated) modal keeps an interactive path; lower modals and the page background are inert together. Closing the top automatically reverts, and the exempt path moves to the next modal.
 - **Exact restoration**: on close / disconnect every node is restored — nodes that already had `inert` keep it, newly applied ones are removed, untouched nodes are never modified.
-- **Edges**: `oas-modal` with `no-mask` does not apply it; third-party non-OAS overlays never receive `inert` from us.
+- **Snapshot boundary**: if external code writes `inert` again onto a node masked by this round while the modal is open, restoration on close follows the pre-open snapshot; background nodes added while open are incorporated into masking on the next modal-stack change (so late-mounted overlay hosts are covered).
+- **Edges**: `oas-modal` / `oas-drawer` with `no-mask` do not apply it; third-party non-OAS overlays never receive `inert` from us.
 
 ## Soft keyboard, visualViewport, and printing
 

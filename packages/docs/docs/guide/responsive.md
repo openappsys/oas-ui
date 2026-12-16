@@ -104,6 +104,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 portal 面板缺省挂在 body，而浏览器全屏（Fullscreen API）只渲染全屏元素子树——子树外内容全部不可见。适配口径：
 
 - **缺省目标全屏感知**：组件 owner 处于全屏元素逻辑子树内（`document.fullscreenElement`，Safari 旧版 `webkitFullscreenElement` 兜底；跨 Shadow DOM 判定）时，未显式指定目标的 portal 自动挂入该全屏元素；owner 在子树外则挂 body——防止退出全屏后出现「页外幽灵浮层」盖住页面。
+- **全屏元素即组件自身**：当 `fullscreenElement === owner` 时，portal 宿主挂入组件自身 `shadowRoot`，避免组件无默认插槽时不渲染或 `:scope > *` 桥接把面板自吞。
 - **动态迁移**：面板打开期间进出全屏，共享 `fullscreenchange` 监听（标准 + webkit 前缀双挂）对活跃 portal 会话无损迁移挂载点——面板引用、锚点、桥接节点、焦点全部保持，不销毁会话；末个会话销毁即断开监听。
 - **显式 `append-to` 优先**：指定了目标容器的会话尊重调用方，不做全屏劫持、不参与迁移。
 - **辨析**：`oas-modal` 的 `fullscreen` 属性是 CSS 铺满视口（组件形态），与浏览器 Fullscreen API 正交，互不改写。
@@ -115,7 +116,8 @@ portal 面板缺省挂在 body，而浏览器全屏（Fullscreen API）只渲染
 - **默认开**：`inert-background` 缺省 `on`——模态激活期间沿模态祖先链对背景兄弟子树施加 `inert`；`inert-background="off"` 回退为不改背景。
 - **嵌套模态只豁免栈顶**：多个模态同开时，仅栈顶（最近激活）模态的可交互路径保持可用，下层模态与页面背景一并屏蔽；栈顶关闭自动回退，豁免路径切换到下一层模态。
 - **精确还原**：关闭 / 断连时逐节点还原——宿主原本自带 `inert` 的节点保持原状，本轮新设的移除，未改动的节点不触碰。
-- **边界**：`oas-modal` 带 `no-mask` 时不施加；不为第三方非 OAS 浮层施加 inert。
+- **快照语义边界**：模态期间外部代码对本轮已屏蔽节点再写 `inert`，关闭还原时按打开前快照恢复；模态期间新增的 background 节点在下一次模态栈变化时纳入屏蔽（兼容晚挂载浮层宿主）。
+- **边界**：`oas-modal` / `oas-drawer` 带 `no-mask` 时不施加；不为第三方非 OAS 浮层施加 inert。
 
 ## 软键盘、visualViewport 与打印
 

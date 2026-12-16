@@ -374,4 +374,33 @@ describe('OASShareSheet 软键盘感知（可视带收紧上限）', () => {
     el.remove()
     expect(vp.listenerCount()).toBe(0)
   })
+
+  it('声明上限更小（--oas-share-sheet-max-height: 300px）：键盘收紧为 min(300, 464)=300px，只收紧不放大', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const sheet = sheetOf(el)
+    const real = window.getComputedStyle.bind(window)
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((target, pseudo) =>
+        target === sheet ? ({ maxHeight: '300px' } as CSSStyleDeclaration) : real(target, pseudo ?? undefined),
+      )
+    try {
+      vp.setInset(200, 'resize', 120) // vv.height 480, limit 464
+      expect(sheet.style.maxHeight, 'CSS 上限 300 < 可见带上限 464：保持 300，绝不放大').toBe('300px')
+      vp.setInset(0)
+      expect(sheet.style.maxHeight, '恢复后清内联回到 CSS 规则').toBe('')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('默认 80dvh 声明上限：键盘内插 130（vv.height 670）收紧为 min(640, 654)=640px', () => {
+    const el = mount({ open: '', channels: CHANNELS })
+    const sheet = sheetOf(el)
+    // happy-dom 不解析 dvh：computed 无 px 时回退布局视口 80% = 800 * 0.8 = 640
+    vp.setInset(130, 'resize', 0) // vv.height 670, limit 654
+    expect(sheet.style.maxHeight, '取 min(默认 640, 可见带 654) = 640').toBe('640px')
+    vp.setInset(0)
+    expect(sheet.style.maxHeight).toBe('')
+  })
 })

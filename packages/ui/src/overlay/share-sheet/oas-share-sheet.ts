@@ -35,9 +35,10 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
  *
  * 软键盘感知（对齐 bottom-sheet 口径，无开关属性）：open 期间订阅软键盘内插
  * （`shared/soft-keyboard`，内插含 `offsetTop` 推起量），键盘可见时面板 `max-height`
- * 收紧到 `min(CSS 上限, 可见视口高 - 上下各 8px 安全余量)`，键盘收起/遮挡低于阈值即恢复；
- * CSS 的 80vh/80dvh 跟浏览器工具栏不跟键盘，推挤可视区时不收紧会让头部（标题/关闭钮）
- * 被推出可视带顶。关闭 = 完全不订阅、零行为。
+ * 收紧到 `min(CSS 上限, 可见视口高 - 上下各 8px 安全余量)`（CSS 上限按 computed 解析，
+ * 覆盖 `--oas-share-sheet-max-height` 与 80vh/80dvh 规则；无布局环境回退布局视口 80%），
+ * 只收紧不放大，键盘收起/遮挡低于阈值即恢复；CSS 的 80vh/80dvh 跟浏览器工具栏不跟键盘，
+ * 推挤可视区时不收紧会让头部（标题/关闭钮）被推出可视带顶。关闭 = 完全不订阅、零行为。
  */
 
 const STYLE = `
@@ -322,9 +323,10 @@ export class OASShareSheet extends OASElement {
 
   /**
    * 同步面板 max-height 有效值：键盘/推挤可视区可见（内插 > 0）时收紧到
-   * `可见视口高 - 上下各 8px 安全余量`，恢复时清内联回到 CSS 缺省（80vh/80dvh 规则）。
-   * CSS 的 vh/dvh 跟的是浏览器工具栏，软键盘弹出与捏合缩放把可视带推移时不感知——
-   * 底部弹出面板的头部（标题/关闭钮）会被推出可视带顶，只能从 JS 侧按内插收紧。
+   * `min(CSS 声明上限, 可见视口高 - 上下各 8px 安全余量)`，恢复时清内联回到 CSS 缺省
+   * （80vh/80dvh 规则）。CSS 的 vh/dvh 跟的是浏览器工具栏，软键盘弹出与捏合缩放把可视带
+   * 推移时不感知——底部弹出面板的头部（标题/关闭钮）会被推出可视带顶，只能从 JS 侧按内插
+   * 收紧；同时只收紧不放宽：宿主 `--oas-share-sheet-max-height` 更小时保持原上限。
    */
   private syncMaxHeight(): void {
     const sheet = this.sheetEl
@@ -333,8 +335,25 @@ export class OASShareSheet extends OASElement {
       sheet.style.maxHeight = ''
       return
     }
+    // 先清内联再量声明上限：computed 读的是 CSS 规则（80vh/80dvh 与宿主变量覆盖），
+    // 保留上一轮收紧内联会把旧上限当成声明值，键盘部分收起后无法回弹
+    sheet.style.maxHeight = ''
     const limit = Math.max(0, this.visibleHeight() - SHARE_KEYBOARD_SAFE_MARGIN * 2)
-    sheet.style.maxHeight = `${Math.round(limit)}px`
+    sheet.style.maxHeight = `${Math.round(Math.min(this.declaredCapPx(), limit))}px`
+  }
+
+  /**
+   * 声明的 CSS 上限换算成 px：优先读 computed（浏览器把 80vh/80dvh 与
+   * `--oas-share-sheet-max-height` 覆盖解析成 px，变量通道只有这条路能拿到真值）；
+   * 无布局环境 / 解析不出时回退布局视口 80%。
+   */
+  private declaredCapPx(): number {
+    const sheet = this.sheetEl
+    if (sheet && typeof getComputedStyle === 'function') {
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(getComputedStyle(sheet).maxHeight.trim())
+      if (px) return Number.parseFloat(px[1]!)
+    }
+    return (typeof window !== 'undefined' ? window.innerHeight : 0) * 0.8
   }
 
   private template(): string {

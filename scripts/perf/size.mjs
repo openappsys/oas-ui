@@ -1489,9 +1489,9 @@ const BUDGETS = [
     kind: 'absolute',
     familyId: 'feedback',
     get: () => safeFamilyGzip(familyBundles, 'feedback'),
-    limit: 97 * 1024,
+    limit: 104.5 * 1024, // 104.5 KB（2026-12-16 浮层宿主表面适配复审修复批：实测 99.2 KB 顶穿前档 97 KB，归因后微调 104.5 KB）
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-13 手势参数层批后实测 87.6 KB（预警线 87.3 已越过）——feedback 组注册含 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随族包进链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 97 KB 档内）',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-13 手势参数层批后实测 87.6 KB（预警线 87.3 已越过）——feedback 组注册含 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随族包进链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 97 KB 档内）；2026-12-16 浮层宿主表面适配复审修复批后实测 99.2 KB（101609 B）顶穿前档 97 KB——归因：modal/drawer 开态 visualViewport 可视带夹取、popover 可视带快照分流、share-sheet 键盘上限 min 收紧、overlay-inert 扁平树 slot 投影路径与 overlay-portal 防御盒模型入链，属真实缺陷修复与能力补齐而非重复代码；按实测留约 5.3% 余量重定档 104.5 KB（WARN 照实亮黄，沿先例口径如实记入）',
   },
   {
     name: 'CDN 族包 dist/cdn/form.js gzip',

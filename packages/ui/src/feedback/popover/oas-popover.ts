@@ -851,11 +851,14 @@ export class OASPopover extends OASElement {
   private lastKeydownToggle = -MOUSE_SUPPRESS_MS
   /** 指针坐标打开（右键光标 / 触屏长按）时刻：tap 降级下抬手合成 click 在守卫窗口内跳过切换 */
   private lastPointerOpenAt = 0
-  /** 打开瞬间的页面 scrollY：滞留 scroll 事件（滚动发生在打开前、事件 task 异步派发晚于
-   *  打开执行，scrollY 与打开时相同）不构成有效滚动，不重定位/不触发 close-on-scroll */
-  private openScrollY = Number.NaN
-  /** 打开瞬间可视视口 offsetTop（滞留 vv scroll 事件防御：offsetTop 未变不重定位） */
-  private openVvTop = Number.NaN
+  /** 上一次观察到的滚动 / 可视视口快照（打开瞬间与每次 onScroll 更新）：滞留 scroll 事件
+   *  防御与「用户滚动 vs 可视带推移」分流依据——scrollY 变化按用户滚动处理（close-on-scroll
+   *  生效）；scrollY 未变而 vv 几何（offsetTop/offsetLeft/width/height）变化仅重定位 */
+  private lastScrollY = Number.NaN
+  private lastVvTop = Number.NaN
+  private lastVvLeft = Number.NaN
+  private lastVvWidth = Number.NaN
+  private lastVvHeight = Number.NaN
   /** destroy-on-hide：内容已销毁（打开瞬间恢复挂载） */
   private destroyed = false
   /** P13 关闭后焦点归还目标（property 通道，优先于 final-focus 选择器属性） */
@@ -938,6 +941,7 @@ export class OASPopover extends OASElement {
       window.removeEventListener('resize', this.onScroll)
       window.visualViewport?.removeEventListener('resize', this.onScroll)
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
+      this.resetScrollState()
     }
     if (this.autoCloseTimer) {
       clearTimeout(this.autoCloseTimer)
@@ -1188,6 +1192,7 @@ export class OASPopover extends OASElement {
       window.removeEventListener('resize', this.onScroll)
       window.visualViewport?.removeEventListener('resize', this.onScroll)
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
+      this.resetScrollState()
     })
     // portal 拆除兜底（disconnectedCallback 已显式调用，cleanup 再兜一层，幂等无孤儿）
     this.onCleanup(() => this.destroyPortal())
@@ -2267,12 +2272,18 @@ export class OASPopover extends OASElement {
       // 窗口 scroll/resize 常常不触发（iOS offset 型键盘），面板必须据此重定位贴合可视带
       window.visualViewport?.addEventListener('resize', this.onScroll)
       window.visualViewport?.addEventListener('scroll', this.onScroll)
+      // 跟随启动瞬间记录快照（覆盖打开、hide-empty 恢复显示、重连重挂等全部进入跟随的路径）
+      this.snapshotScrollState()
     } else if (!track && this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
       window.visualViewport?.removeEventListener('resize', this.onScroll)
       window.visualViewport?.removeEventListener('scroll', this.onScroll)
+      this.resetScrollState()
+    } else if (!track) {
+      // 不跟随（sticky=off / virtual 点 / 关闭）同样清快照：下次跟随重新取样，不沿用陈值
+      this.resetScrollState()
     }
   }
 
@@ -2282,20 +2293,68 @@ export class OASPopover extends OASElement {
     return Number.isFinite(x) && Number.isFinite(y)
   }
 
+  /** 读取当前可视视口几何快照（无 visualViewport 或字段非数值时为 NaN，比较用 Object.is 视为不变） */
+  private readVvSnapshot(): { top: number; left: number; width: number; height: number } {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null
+    const num = (v: number | undefined): number => (typeof v === 'number' ? v : Number.NaN)
+    return {
+      top: num(vv?.offsetTop),
+      left: num(vv?.offsetLeft),
+      width: num(vv?.width),
+      height: num(vv?.height),
+    }
+  }
+
+  /** 记录当前滚动 / 可视视口快照（打开与跟随启动瞬间调用） */
+  private snapshotScrollState(): void {
+    if (typeof window === 'undefined') return
+    this.lastScrollY = window.scrollY
+    const vv = this.readVvSnapshot()
+    this.lastVvTop = vv.top
+    this.lastVvLeft = vv.left
+    this.lastVvWidth = vv.width
+    this.lastVvHeight = vv.height
+  }
+
+  /** 复位滚动 / 可视视口快照（关闭 / 断连 / 停止跟随，避免下次沿用旧快照误判） */
+  private resetScrollState(): void {
+    this.lastScrollY = Number.NaN
+    this.lastVvTop = Number.NaN
+    this.lastVvLeft = Number.NaN
+    this.lastVvWidth = Number.NaN
+    this.lastVvHeight = Number.NaN
+  }
+
   private onScroll = (): void => {
     cancelAnimationFrame(this.scrollRaf)
     this.scrollRaf = requestAnimationFrame(() => {
       if (this.isPanelClosed()) return
       // 滞留 scroll 事件防御：滚动发生在打开之前（scroll 事件 task 异步派发、晚于打开执行，
-      // 如 scrollIntoViewIfNeeded 后立即触发打开），scrollY 与打开瞬间相同且可视带未推移 →
+      // 如 scrollIntoViewIfNeeded 后立即触发打开），scrollY 与上次快照相同且可视带未变化 →
       // 无有效变化，不重定位（会把右键光标/长按触点的指针定位覆盖回锚点）也不触发 close-on-scroll。
-      // visualViewport 推移（offsetTop 变，如软键盘顶起）属有效变化：走重定位，
-      // 但不视作用户滚动（不触发 close-on-scroll——键盘顶起不该关面板）
-      const vvTop = window.visualViewport?.offsetTop
-      const vvMoved = typeof vvTop === 'number' && Number.isFinite(this.openVvTop) && vvTop !== this.openVvTop
-      if (Number.isFinite(this.openScrollY) && window.scrollY === this.openScrollY && !vvMoved) return
+      // 分流口径：
+      // - scrollY 实际变化 = 用户滚动 → close-on-scroll 时关闭，否则跟随重定位；
+      // - scrollY 未变但 vv 几何（offsetTop/offsetLeft/width/height 任一）变化 = 可视带被
+      //   软键盘/缩放推移（含 iOS 仅高度收缩、offsetTop 恒 0 的输入框在上半屏场景）→ 只重定位，
+      //   不触发 close-on-scroll；
+      // - 两者皆无 = 滞留事件，直接忽略。
+      const vv = this.readVvSnapshot()
+      const scrollY = window.scrollY
+      const scrollChanged = Number.isFinite(this.lastScrollY) && scrollY !== this.lastScrollY
+      const vvChanged =
+        !Object.is(vv.top, this.lastVvTop) ||
+        !Object.is(vv.left, this.lastVvLeft) ||
+        !Object.is(vv.width, this.lastVvWidth) ||
+        !Object.is(vv.height, this.lastVvHeight)
+      if (!scrollChanged && !vvChanged) return
+      // 记录本次观察值作为下次比较基线（vv 推移后不锁存：后续真实滚动仍判定为用户滚动）
+      this.lastScrollY = scrollY
+      this.lastVvTop = vv.top
+      this.lastVvLeft = vv.left
+      this.lastVvWidth = vv.width
+      this.lastVvHeight = vv.height
       // P14 close-on-scroll：滚动即关闭（可取消），优先于跟随重定位
-      if (!vvMoved && this.hasAttr('close-on-scroll')) {
+      if (scrollChanged && this.hasAttr('close-on-scroll')) {
         this.closeWith('scroll')
         return
       }
@@ -2379,10 +2438,8 @@ export class OASPopover extends OASElement {
         // 先压共享层再登记模块栈：层栈监听先于模块兜底监听绑定（注册顺序即触发顺序）
         this.armEscapeLayer()
         registerLayer(this)
-        // 打开瞬间记录页面 scrollY（滞留 scroll 事件防御，见 onScroll）与可视带推起量
-        this.openScrollY = typeof window !== 'undefined' ? window.scrollY : Number.NaN
-        const vvTop = typeof window !== 'undefined' ? window.visualViewport?.offsetTop : undefined
-        this.openVvTop = typeof vvTop === 'number' ? vvTop : Number.NaN
+        // 打开瞬间记录滚动 / 可视视口快照（滞留 scroll 事件防御与用户滚动/可视带分流，见 onScroll）
+        this.snapshotScrollState()
       }
       // virtual 模式下生命周期由宿主控制，不注册外部点击关闭
       if (!this.hasAttr('virtual')) this.bindOutside()

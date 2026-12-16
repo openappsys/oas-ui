@@ -4402,4 +4402,40 @@ describe('OASPopover visualViewport offset（可视带推移）', () => {
     // 锚点 top 600 越出带底 520 → 夹到 464（带底 - padding - 锚高）；面板 top = 464 - 100 - 8 = 356（带内）
     expect(p.style.top).toBe('356px')
   })
+
+  it('仅 vv.height 收缩（offsetTop=0、scrollY 未变）：resize 驱动翻转/夹取进新可视带，不触发 close-on-scroll', async () => {
+    vv.restore()
+    vv = stubVvViewport({ width: 800, height: 800, offsetLeft: 0, offsetTop: 0 })
+    setViewport(1280, 800)
+    const el = mount({ placement: 'bottom', 'close-on-scroll': '' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 360, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    setScrollY(0)
+    el.setAttribute('open', '')
+    expect(p.getAttribute('data-placement'), '初始可视带 [0, 800]：下方放得下').toBe('bottom')
+    expect(p.style.top).toBe('400px')
+    vv.mutate({ height: 420, offsetTop: 0 }, 'resize') // 仅高度变化（offsetTop 恒 0、scrollY 不变）
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(p.getAttribute('data-placement'), '下方放不下 → 翻转到上方').toBe('top')
+    expect(p.style.top, '面板夹进新可视带 [0, 420]').toBe('252px')
+    expect(el.hasAttribute('open'), '可视带高度变化不触发 close-on-scroll').toBe(true)
+  })
+
+  it('vv offsetTop 推起（不关）后再真实 scrollY 变化：close-on-scroll 仍正常关闭（不锁存 vvMoved）', async () => {
+    setViewport(1280, 800)
+    const el = mount({ placement: 'bottom', 'close-on-scroll': '' })
+    const p = panelOf(el)
+    stubRect(el.querySelector('button')!, { left: 400, top: 160, width: 80, height: 32 })
+    stubPanelRect(p, 200, 100)
+    setScrollY(0)
+    el.setAttribute('open', '')
+    vv.mutate({ offsetTop: 200 }, 'scroll') // 可视带 [120, 520] → [200, 580]（键盘推起）
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(el.hasAttribute('open'), 'vv 推移不触发 close-on-scroll').toBe(true)
+    setScrollY(300)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(el.hasAttribute('open'), '推起后用户真实滚动仍触发 close-on-scroll').toBe(false)
+  })
 })

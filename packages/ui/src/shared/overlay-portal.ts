@@ -418,8 +418,12 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   setConfigContextAnchor(host, owner)
   // owner 反向引用：多实例同开时，消费方/测试按 owner 匹配自己的 portal 宿主（类名会撞）
   ;(host as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner = owner
+  // 防御性盒模型：宿主可能被挂进非 body 目标树（fs === owner 时落 owner.shadowRoot，
+  // 或宿主自定义全屏容器），目标树的裸 div / `*` 规则（padding / border / box-sizing）
+  // 会污染宿主盒并连带改面板包含块——inline 归零保证宿主几何只由本设施决定
   host.style.cssText =
-    'position: fixed; inset: 0; display: block; pointer-events: none;' + (zIndex ? ` z-index: ${zIndex};` : '')
+    'position: fixed; inset: 0; display: block; margin: 0; padding: 0; border: 0; box-sizing: border-box; pointer-events: none;' +
+    (zIndex ? ` z-index: ${zIndex};` : '')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${style}${PRINT_HIDE_CSS}</style>`
   // 原位还原锚点：面板原生父级与位次（面板可能不是 shadow 根的直接子——如 select 的 dropdown
