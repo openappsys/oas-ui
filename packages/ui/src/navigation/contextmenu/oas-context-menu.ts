@@ -1,5 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
-import { getViewport } from '../../overlay/floating/index.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
@@ -284,15 +284,21 @@ export class OASContextMenu extends OASElement {
     this.syncPortalSession()
   }
 
-  /** 视口内锚定：超出右/下边界时向左/上回退 */
+  /** 可视带内锚定：超出可视带右/下边界时向左/上回退（桌面偏移 0 与旧视口判定一致） */
   private positionAt(x: number, y: number): void {
     if (!this.anchorEl) return
     let left = x
     let top = y
-    const { width: w, height: h } = getViewport()
+    const vp = getViewportRect()
+    const bandLeft = vp.offsetLeft
+    const bandTop = vp.offsetTop
+    const bandRight = vp.offsetLeft + vp.width
+    const bandBottom = vp.offsetTop + vp.height
     const rect = this.anchorEl.getBoundingClientRect()
-    if (left + rect.width > w) left = Math.max(0, x - rect.width)
-    if (top + rect.height > h) top = Math.max(0, y - rect.height)
+    if (left + rect.width > bandRight) left = Math.max(bandLeft, x - rect.width)
+    if (top + rect.height > bandBottom) top = Math.max(bandTop, y - rect.height)
+    if (left < bandLeft) left = bandLeft
+    if (top < bandTop) top = bandTop
     this.anchorEl.style.left = `${left}px`
     this.anchorEl.style.top = `${top}px`
   }

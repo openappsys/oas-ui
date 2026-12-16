@@ -7,7 +7,7 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 // 不经 oas-icon 组件模块——避免把整个 <oas-icon> 拉进 sidebar 按需链
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { isRtl } from '../../shared/direction.js'
-import { computePosition, getViewport } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 
 /** 菜单项操作按钮：悬停项时出现，点击派发 `oas-action` */
 export interface SidebarItemAction {
@@ -2297,7 +2297,7 @@ export class OASSidebar extends OASElement {
   private positionFlyout(btn: HTMLElement, flyout: HTMLElement): void {
     const anchorRect = btn.getBoundingClientRect()
     const popupRect = flyout.getBoundingClientRect()
-    const { top, left, placement } = computePosition(anchorRect, popupRect, 'right-start', getViewport(), 4, true, {
+    const { top, left, placement } = computePosition(anchorRect, popupRect, 'right-start', getViewportRect(), 4, true, {
       collisionPadding: 8,
       direction: isRtl(this) ? 'rtl' : 'ltr',
     })

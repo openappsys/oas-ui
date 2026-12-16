@@ -4071,3 +4071,75 @@ describe('OASSidebar portal 移动触发钮（捕获祖先逃逸）', () => {
     )
   })
 })
+
+// ===== flyout 定位 visualViewport 可视带（offsetTop / offsetLeft）：翻转与夹取按可见带界定 =====
+
+describe('OASSidebar flyout visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  const ITEMS_FLYOUT = JSON.stringify([
+    { label: '业务', value: 'biz', icon: 'star', children: [{ label: '订单', value: 'orders' }] },
+  ])
+
+  function stubRect(el: HTMLElement, r: { left: number; top: number; width: number; height: number }): void {
+    el.getBoundingClientRect = () =>
+      ({
+        left: r.left,
+        top: r.top,
+        right: r.left + r.width,
+        bottom: r.top + r.height,
+        width: r.width,
+        height: r.height,
+        x: r.left,
+        y: r.top,
+        toJSON: () => ({}),
+      }) as DOMRect
+  }
+
+  function openFlyoutWithBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    Object.defineProperty(window, 'visualViewport', {
+      value: {
+        width: geo.width,
+        height: geo.height,
+        offsetLeft: geo.offsetLeft ?? 0,
+        offsetTop: geo.offsetTop ?? 0,
+        scale: 1,
+      },
+      configurable: true,
+      writable: true,
+    })
+    stubMatchMedia(false)
+    const el = mount({ collapsed: '', items: ITEMS_FLYOUT })
+    const parent = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][aria-haspopup="true"]')!
+    const flyout = el.shadowRoot!.querySelector<HTMLElement>('[part="flyout"]')!
+    return { el, parent, flyout }
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、height=380：flyout 夹取落在可视带 [120, 500] 内', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    const { parent, flyout } = openFlyoutWithBand({ width: 800, height: 380, offsetTop: 120 })
+    stubRect(parent, { left: 10, top: 100, width: 56, height: 40 })
+    stubRect(flyout, { left: 0, top: 0, width: 180, height: 120 })
+    parent.click()
+    // 初算 top = 锚点 top 100 越出带顶 120 → 夹到 120 + 边距 8 = 128（旧实现按 [0, 380] 保持 100）
+    expect(flyout.style.top).toBe('128px')
+  })
+
+  it('offsetLeft=60：flyout 水平夹取按可视带左缘 [60, 760] 界定', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    const { parent, flyout } = openFlyoutWithBand({ width: 700, height: 400, offsetLeft: 60, offsetTop: 120 })
+    stubRect(parent, { left: 20, top: 250, width: 26, height: 40 })
+    stubRect(flyout, { left: 0, top: 0, width: 180, height: 120 })
+    parent.click()
+    // right-start 初算 left = 46 + 4 = 50 越出带左 60 → 夹到 60 + 8 = 68（旧实现夹到 8 / 保持 50）
+    expect(flyout.style.left).toBe('68px')
+    expect(flyout.style.top).toBe('250px')
+  })
+})

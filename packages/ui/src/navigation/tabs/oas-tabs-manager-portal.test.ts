@@ -269,4 +269,30 @@ describe('OASTabs manager 右键菜单 portal 接线', () => {
     expect(menu.hasAttribute('hidden')).toBe(true)
     expect(portalHosts().length).toBe(0)
   })
+
+  it('visualViewport offsetTop=120、offsetLeft=40：右键菜单夹取落在可视带内', () => {
+    const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+      writable: true,
+    })
+    try {
+      const el = mount({ 'context-menu': '', portal: 'on' })
+      rightClickTab(el, 'a', { x: 760, y: 400 })
+      const menu = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.ctx-menu')!
+      // 兜底 160×180：可视带 x[40, 800] y[120, 500]
+      // left = min(760, 800 - 160 - 4) = 636；top = min(400, 500 - 180 - 4) = 316
+      expect(menu.style.left).toBe('636px')
+      expect(menu.style.top).toBe('316px')
+      ;[...menu.querySelectorAll<HTMLElement>('.ctx-item')][1]!.click()
+      expect(menu.hasAttribute('hidden')).toBe(true)
+      expect(portalHosts().length).toBe(0)
+    } finally {
+      if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+      else delete (window as { visualViewport?: unknown }).visualViewport
+    }
+  })
 })

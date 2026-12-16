@@ -1,6 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { lookupIcon } from '@oas-ui/icons/runtime'
-import { getViewport } from '../../overlay/floating/index.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
 import { safeUrl } from '../../shared/safe-url.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
@@ -994,23 +994,26 @@ export class OASBreadcrumb extends OASElement {
     }
   }
 
-  /** 下拉水平翻转：LTR 检面板右缘超出视口；RTL 下面板贴触发项右缘向左展开，改检左缘。
+  /** 下拉水平翻转：LTR 检面板右缘超出可视带右缘；RTL 下面板贴触发项右缘向左展开，改检可视带左缘。
    *  flip-right 类 CSS 已逻辑化，RTL 下自动镜像为左对齐回折。
-   *  垂直翻转：面板下缘超出可见视口（getViewport：visualViewport 优先，软键盘/工具栏压缩后仍准确）
-   *  → 翻到触发器上方（flip-down）。 */
+   *  垂直翻转：面板下缘超出可视带下缘（getViewportRect：visualViewport 优先，软键盘/工具栏压缩
+   *  或推移后的可见带才算数）→ 翻到触发器上方（flip-down）。桌面偏移 0 与旧视口判定一致。 */
   private placePanel(panel: HTMLElement, btn: HTMLElement): void {
     const rect = btn.getBoundingClientRect()
-    const vp = getViewport()
+    const vp = getViewportRect()
+    const bandLeft = vp.offsetLeft
+    const bandRight = vp.offsetLeft + vp.width
+    const bandBottom = vp.offsetTop + vp.height
     const panelWidth = panel.offsetWidth
     const rtl = isRtl(this)
     if (vp.width > 0 && panelWidth > 0) {
-      const overflows = rtl ? rect.left - panelWidth < 8 : rect.right + panelWidth > vp.width - 8
+      const overflows = rtl ? rect.left - panelWidth < bandLeft + 8 : rect.right + panelWidth > bandRight - 8
       panel.classList.toggle('flip-right', overflows)
     } else {
       panel.classList.remove('flip-right')
     }
     const panelHeight = panel.offsetHeight
-    if (vp.height > 0 && panelHeight > 0 && rect.top + panelHeight > vp.height - 8) {
+    if (vp.height > 0 && panelHeight > 0 && rect.top + panelHeight > bandBottom - 8) {
       panel.classList.add('flip-down')
     } else {
       panel.classList.remove('flip-down')

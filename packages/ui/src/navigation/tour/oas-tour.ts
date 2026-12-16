@@ -4,7 +4,7 @@ import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 
 /** 弹层方位：12 向 + center（无目标/对话框模式居中） */
 export type TourPlacement = Placement | 'center'
@@ -1069,6 +1069,9 @@ export class OASTour extends OASElement {
       this.followOpen = true
       window.addEventListener('scroll', this.onFollowScroll, { capture: true, passive: true })
       window.addEventListener('resize', this.onFollowScroll)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发
+      window.visualViewport?.addEventListener?.('resize', this.onFollowScroll)
+      window.visualViewport?.addEventListener?.('scroll', this.onFollowScroll)
       // scrollend：平滑滚动到目标结束后（不再有 scroll 事件）精确定位一次——
       // 长距离 smooth 滚动期间 scroll 事件的 rAF 定位可能跟不上/未触发，弹窗卡在错位处
       // （首次打开目标在视口外时尤为明显）。scrollend 只在滚动完全停止后派发一次，兜底纠偏。
@@ -1077,6 +1080,8 @@ export class OASTour extends OASElement {
         window.removeEventListener('scroll', this.onFollowScroll, { capture: true })
         window.removeEventListener('resize', this.onFollowScroll)
         window.removeEventListener('scrollend', this.onScrollEnd)
+        window.visualViewport?.removeEventListener?.('resize', this.onFollowScroll)
+        window.visualViewport?.removeEventListener?.('scroll', this.onFollowScroll)
       })
     } else if (!track && this.followOpen) {
       this.unbindFollow()
@@ -1089,6 +1094,8 @@ export class OASTour extends OASElement {
     window.removeEventListener('scroll', this.onFollowScroll, { capture: true })
     window.removeEventListener('resize', this.onFollowScroll)
     window.removeEventListener('scrollend', this.onScrollEnd)
+    window.visualViewport?.removeEventListener?.('resize', this.onFollowScroll)
+    window.visualViewport?.removeEventListener?.('scroll', this.onFollowScroll)
   }
 
   private onFollowScroll = (): void => {
@@ -1108,14 +1115,15 @@ export class OASTour extends OASElement {
     }
   }
 
-  /** 目标是否需要滚动才能完整进入视口（决定是否进入「定位待定」隐藏期，防按错位位置闪现）。
-   *  边界走 getViewport（visualViewport 优先）：软键盘/浏览器工具栏压缩后的可见区域才算数。 */
+  /** 目标是否需要滚动才能完整进入可视带（决定是否进入「定位待定」隐藏期，防按错位位置闪现）。
+   *  边界走 getViewportRect（visualViewport 优先，含 offsetLeft/offsetTop）：软键盘/浏览器工具栏
+   *  压缩或推移后的可见区域才算数。 */
   private targetNeedsScroll(target: HTMLElement): boolean {
     const r = target.getBoundingClientRect()
-    const vp = getViewport()
-    const vh = vp.height
-    const vw = vp.width
-    return r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw
+    const vp = getViewportRect()
+    const bandLeft = vp.offsetLeft
+    const bandTop = vp.offsetTop
+    return r.top < bandTop || r.bottom > bandTop + vp.height || r.left < bandLeft || r.right > bandLeft + vp.width
   }
 
   /** advance-on-click：目标可交互时在目标上临时挂 click 推进监听 */
@@ -1439,9 +1447,19 @@ export class OASTour extends OASElement {
     const gap = this.resolveGap(step)
     const mask = this.resolveMask(step)
     const placement = this.resolvePlacement(step, !!target)
-    // 定位边界走 getViewport（visualViewport 优先）：软键盘/工具栏压缩时遮罩与弹层按可见区域避让
-    const vp = getViewport()
-    const viewport = { width: vp.width || 800, height: vp.height || 600 }
+    // 定位边界走 getViewportRect（visualViewport 优先，含 offsetLeft/offsetTop）：软键盘/工具栏
+    // 压缩或推移可视带时遮罩与弹层按可见带避让
+    const vp = getViewportRect()
+    const bandLeft = vp.width ? vp.offsetLeft : 0
+    const bandTop = vp.height ? vp.offsetTop : 0
+    const bandRight = bandLeft + (vp.width || 800)
+    const bandBottom = bandTop + (vp.height || 600)
+    const viewport = {
+      width: vp.width || 800,
+      height: vp.height || 600,
+      offsetLeft: bandLeft,
+      offsetTop: bandTop,
+    }
     const p = gap.padding
     const oh = gap.offsetH
     const ov = gap.offsetV
@@ -1466,17 +1484,28 @@ export class OASTour extends OASElement {
       this.interceptor.style.left = `${left}px`
       this.interceptor.style.width = `${w}px`
       this.interceptor.style.height = `${h}px`
-      // 4 段遮罩：上下左右围孔（孔 = 目标 + padding + offset 外扩）
+      // 4 段遮罩：上下左右围孔（孔 = 目标 + padding + offset 外扩），四段铺满可视带
+      // [bandLeft, bandRight] × [bandTop, bandBottom]（桌面偏移 0 = 旧 [0, width] × [0, height]）
       const segs: Record<string, { top: number; left: number; width: number; height: number }> = {
-        top: { top: 0, left: 0, width: viewport.width, height: Math.max(0, top) },
+        top: {
+          top: bandTop,
+          left: bandLeft,
+          width: viewport.width,
+          height: Math.max(0, top - bandTop),
+        },
         bottom: {
           top: holeBottom,
-          left: 0,
+          left: bandLeft,
           width: viewport.width,
-          height: Math.max(0, viewport.height - holeBottom),
+          height: Math.max(0, bandBottom - holeBottom),
         },
-        left: { top, left: 0, width: Math.max(0, left), height: h },
-        right: { top, left: holeRight, width: Math.max(0, viewport.width - holeRight), height: h },
+        left: { top, left: bandLeft, width: Math.max(0, left - bandLeft), height: h },
+        right: {
+          top,
+          left: holeRight,
+          width: Math.max(0, bandRight - holeRight),
+          height: h,
+        },
       }
       for (const seg of this.maskSegs) {
         const s = segs[seg.dataset.maskSeg ?? ''] ?? segs.top!
@@ -1667,12 +1696,17 @@ export class OASTour extends OASElement {
       bubble.querySelector<HTMLElement>('.hint-desc')!.textContent = entry.hint.description ?? ''
       bubble.querySelector<HTMLElement>('[part="hint-dismiss"]')!.textContent = this.t('tour.hintGotIt')
       const bubbleRect = bubble.getBoundingClientRect()
-      const hintVp = getViewport()
+      const hintVp = getViewportRect()
       const { top, left } = computePosition(
         entry.rect,
         bubbleRect,
         entry.hint.placement ?? 'top',
-        { width: hintVp.width || 800, height: hintVp.height || 600 },
+        {
+          width: hintVp.width || 800,
+          height: hintVp.height || 600,
+          offsetLeft: hintVp.width ? hintVp.offsetLeft : 0,
+          offsetTop: hintVp.height ? hintVp.offsetTop : 0,
+        },
         8,
         true,
         { direction: resolveDirection(this) },

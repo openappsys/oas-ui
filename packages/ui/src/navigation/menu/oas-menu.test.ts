@@ -2680,3 +2680,36 @@ describe('OASMenu horizontal 键盘轴与 RTL 镜像', () => {
     expect(activeOf(el)!.dataset.value).toBe('edit')
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：子菜单翻转按可见带界定 =====
+
+describe('OASMenu visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    restoreViewport()
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、offsetLeft=40：子菜单翻转按可视带 [40, 800] × [120, 500] 判定', () => {
+    stubViewport(1024, 700)
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+      writable: true,
+    })
+    const el = mount({ items: NESTED_ITEMS })
+    const parent = topItems(el)[0]!
+    stubRect(parent, { left: 520, top: 40, right: 680, bottom: 76, width: 160, height: 36 })
+    const sub = parent.querySelector<HTMLElement>('[part="submenu"]')!
+    stubRect(sub, { left: 680, top: 40, right: 850, bottom: 520, width: 170, height: 480 })
+    parent.dispatchEvent(new MouseEvent('mouseenter'))
+    expect(parent.classList.contains('open')).toBe(true)
+    // 右缘 850 > 带右 800 - 8 → 回折；下缘 520 > 带底 500 - 8 → 上翻
+    // （旧实现按布局视口 1024×700：850 ≤ 1016 且 520 ≤ 692 → 均不翻）
+    expect(sub.classList.contains('flip-left')).toBe(true)
+    expect(sub.classList.contains('flip-up')).toBe(true)
+  })
+})

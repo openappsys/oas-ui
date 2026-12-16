@@ -816,4 +816,50 @@ describe('折叠展开事件与下拉缺陷修复', () => {
       expect(css).not.toMatch(/\.menu-panel\.flip-right\s*\{[^}]*right:\s*0/)
     })
   })
+
+  describe('visualViewport 可视带（offsetTop / offsetLeft）', () => {
+    it('offsetTop=120、height=380：垂直翻转按可视带底 [120, 500] 界定', () => {
+      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+      const root = el.shadowRoot!
+      const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+      const panel = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
+      Object.defineProperty(panel, 'offsetWidth', { value: 200, configurable: true })
+      Object.defineProperty(panel, 'offsetHeight', { value: 120, configurable: true })
+      Object.defineProperty(btn, 'getBoundingClientRect', {
+        value: () => ({ right: 100, top: 300 }) as DOMRect,
+        configurable: true,
+      })
+      vi.stubGlobal('visualViewport', { width: 800, height: 380, offsetLeft: 0, offsetTop: 120, scale: 1 })
+      try {
+        btn.click()
+        // 面板下缘 300 + 120 = 420 <= 可视带底 500 - 8 → 不翻转
+        // （旧实现按 vp.height=380：420 > 372 → 误加 flip-down）
+        expect(panel.classList.contains('flip-down')).toBe(false)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('offsetLeft=40：水平翻转按可视带右缘界定', () => {
+      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+      const root = el.shadowRoot!
+      const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+      const panel = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
+      Object.defineProperty(panel, 'offsetWidth', { value: 200, configurable: true })
+      Object.defineProperty(panel, 'offsetHeight', { value: 120, configurable: true })
+      Object.defineProperty(btn, 'getBoundingClientRect', {
+        value: () => ({ right: 560, top: 100 }) as DOMRect,
+        configurable: true,
+      })
+      vi.stubGlobal('visualViewport', { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 })
+      try {
+        btn.click()
+        // 可视带右缘 40 + 760 = 800；面板右缘 560 + 200 = 760 <= 800 - 8 → 不翻转
+        // （旧实现按 vp.width=760：760 > 752 → 误加 flip-right）
+        expect(panel.classList.contains('flip-right')).toBe(false)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+  })
 })

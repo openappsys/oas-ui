@@ -2174,4 +2174,103 @@ describe('面板 portal 挂载', () => {
     runCase((el) => el.remove())
     expect(portalHost(VP_HOST_SEL)).toBeNull()
   })
+
+  // ===== visualViewport 可视带（offsetTop / offsetLeft）：portal 定位翻转与夹取按可见带界定 =====
+
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubNavBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: geo.width,
+      height: geo.height,
+      offsetLeft: geo.offsetLeft ?? 0,
+      offsetTop: geo.offsetTop ?? 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true, writable: true })
+    return {
+      set(patch: Partial<typeof viewport>) {
+        Object.assign(viewport, patch)
+      },
+      fire(type: 'resize' | 'scroll') {
+        for (const fn of listeners.get(type) ?? []) fn()
+      },
+      listenerCount() {
+        let n = 0
+        for (const set of listeners.values()) n += set.size
+        return n
+      },
+      restore() {
+        if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+        else delete (window as { visualViewport?: unknown }).visualViewport
+      },
+    }
+  }
+
+  it('offsetTop=120、height=380：portal 态 flip-up 与夹取按可视带 [120, 500] 界定', () => {
+    const el = openViewport({}, { navLeft: 100, navTop: 400, navHeight: 48 })
+    const band = stubNavBand({ width: 2000, height: 380, offsetLeft: 0, offsetTop: 120 })
+    try {
+      ;(el as unknown as { syncPortal(): void }).syncPortal()
+      const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+      // nav 底 448 + 间距 4 + 兜底高 120 = 572 > 可视带底 500 - 8 → 上翻
+      // （旧实现按布局视口高 1200：572 <= 1192 → 误判不翻）
+      expect(vp.classList.contains('flip-up'), '可视带底放不下时上翻').toBe(true)
+      // 上翻 top = nav 顶 400 - 间距 4 - 120 = 276（带顶 120 + 边距 8 = 128 以内，不再下夹）
+      expect(vp.style.top).toBe('276px')
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+      expect(portalHost(VP_HOST_SEL)).toBeNull()
+    } finally {
+      band.restore()
+    }
+  })
+
+  it('offsetLeft=40：portal 态水平回折与夹取按可视带 [40, 800] 界定', () => {
+    const el = openViewport({}, { navLeft: 700, navWidth: 100, navTop: 200, navHeight: 48 })
+    const band = stubNavBand({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    try {
+      // 面板内容宽 200（happy-dom 无布局引擎，scrollWidth 默认 0）
+      Object.defineProperty(panelAnywhere(el)!, 'scrollWidth', { value: 200, configurable: true })
+      ;(el as unknown as { syncPortal(): void }).syncPortal()
+      const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+      // 未回折左缘 700 + 面板宽 200 = 900 > 带右 800 - 8 → flip-right true
+      expect(vp.classList.contains('flip-right'), '越出带右缘时回折').toBe(true)
+      // 回折后 left = 触发器右缘 780 - 200 = 580，落在带内（旧实现按布局宽 2000 不回折，left = 700）
+      expect(vp.style.left).toBe('580px')
+      expect(vp.style.top).toBe('252px')
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+      expect(portalHost(VP_HOST_SEL)).toBeNull()
+    } finally {
+      band.restore()
+    }
+  })
+
+  it('visualViewport resize/scroll：开态订阅两路并驱动重定位，关闭退订', async () => {
+    const band = stubNavBand({ width: 2000, height: 380, offsetLeft: 0, offsetTop: 120 })
+    try {
+      const el = openViewport({}, { navLeft: 100, navTop: 400, navHeight: 48 })
+      const vp = portalHost(VP_HOST_SEL)!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!
+      expect(vp.classList.contains('flip-up')).toBe(true)
+      expect(band.listenerCount(), 'portal 开态订阅 vv resize + scroll 两路').toBe(2)
+      // 可视带下移 [200, 580]：572 <= 580 - 8 → 放得下，取消上翻
+      band.set({ offsetTop: 200 })
+      band.fire('scroll')
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+      expect(vp.classList.contains('flip-up')).toBe(false)
+      expect(vp.style.top).toBe('452px')
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+      expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+    } finally {
+      band.restore()
+    }
+  })
 })

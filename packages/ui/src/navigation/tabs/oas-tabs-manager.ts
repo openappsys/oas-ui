@@ -3,6 +3,7 @@ import type { OASTabPanel } from './oas-tab-panel.js'
 import type { TabsManagerCapability } from './oas-tabs.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 
 /**
  * tabs manager 能力包（manager）：把「editable 双击重命名 + contextmenu 右键菜单 + sortable 拖拽排序」
@@ -438,8 +439,11 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     this.syncCtxPortal()
     const mw = menu.offsetWidth || 160
     const mh = menu.offsetHeight || 180
-    const left = Math.max(4, Math.min(x, window.innerWidth - mw - 4))
-    const top = Math.max(4, Math.min(y, window.innerHeight - mh - 4))
+    // 夹取边界 = 可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+    // （桌面偏移 0 与旧 innerWidth/innerHeight 夹取逐像素一致）
+    const vp = getViewportRect()
+    const left = Math.max(vp.offsetLeft + 4, Math.min(x, vp.offsetLeft + vp.width - mw - 4))
+    const top = Math.max(vp.offsetTop + 4, Math.min(y, vp.offsetTop + vp.height - mh - 4))
     menu.style.left = `${left}px`
     menu.style.top = `${top}px`
     menu.querySelector<HTMLElement>('.ctx-item')?.focus({ preventScroll: true })

@@ -6,7 +6,7 @@ import { stableHash36 } from '../../shared/stable-id.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 
 const STYLE = `
 :host {
@@ -1184,12 +1184,14 @@ export class OAStooltip extends OASElement {
         height: r.height,
       }
     }
-    const vp = getViewport()
+    const vp = getViewportRect()
     return {
-      left: 0,
-      top: 0,
-      right: vp.width,
-      bottom: vp.height,
+      // 默认边界 = 可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+      // （桌面偏移 0 退化为 [0, width] × [0, height]，与旧实现逐像素一致）
+      left: vp.offsetLeft,
+      top: vp.offsetTop,
+      right: vp.offsetLeft + vp.width,
+      bottom: vp.offsetTop + vp.height,
       width: vp.width,
       height: vp.height,
     }
@@ -1226,7 +1228,7 @@ export class OAStooltip extends OASElement {
     const padding = this.getNum('collision-padding', 4)
     const autoAdjust = this.getAttr('auto-adjust-overflow', 'true') !== 'false'
     const boundary = this.resolveBoundary()
-    const vp = getViewport()
+    const vp = getViewportRect()
     const requested = this.resolveRequestedPlacement()
 
     // 组件层候选解析（仅高级项激活时参与；纯 12 向请求交给引擎翻转，路径与旧实现一致）
@@ -1251,7 +1253,10 @@ export class OAStooltip extends OASElement {
 
     // 碰撞边界非视口 → 平移坐标进边界局部系（引擎 viewport 从 0 起）；视口边界不平移（零漂移）
     const customBoundary =
-      boundary.left !== 0 || boundary.top !== 0 || boundary.width !== vp.width || boundary.height !== vp.height
+      boundary.left !== vp.offsetLeft ||
+      boundary.top !== vp.offsetTop ||
+      boundary.width !== vp.width ||
+      boundary.height !== vp.height
     const anchorForEngine: DOMRect = customBoundary
       ? ({
           left: anchorRect.left - boundary.left,
@@ -1280,10 +1285,14 @@ export class OAStooltip extends OASElement {
       anchorForEngine,
       popupForEngine,
       actual as Placement,
-      {
-        width: customBoundary ? boundary.width : vp.width,
-        height: customBoundary ? boundary.height : vp.height,
-      },
+      customBoundary
+        ? { width: boundary.width, height: boundary.height }
+        : {
+            width: vp.width,
+            height: vp.height,
+            offsetLeft: vp.offsetLeft,
+            offsetTop: vp.offsetTop,
+          },
       gap,
       autoAdjust,
       { skidding, collisionPadding: padding, direction: resolveDirection(this) },
@@ -1427,6 +1436,10 @@ export class OAStooltip extends OASElement {
       this.followOpen = true
       window.addEventListener('scroll', this.onFollowScroll, { capture: true, passive: true })
       window.addEventListener('resize', this.onFollowScroll)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发，
+      // 面板需据此重定位贴合可视带（偏移型键盘的推起路径走 scroll）
+      window.visualViewport?.addEventListener?.('resize', this.onVisualViewportFollow)
+      window.visualViewport?.addEventListener?.('scroll', this.onVisualViewportFollow)
     } else if (!track && this.followOpen) {
       this.untrackScroll()
     }
@@ -1438,6 +1451,8 @@ export class OAStooltip extends OASElement {
     this.followOpen = false
     window.removeEventListener('scroll', this.onFollowScroll, { capture: true })
     window.removeEventListener('resize', this.onFollowScroll)
+    window.visualViewport?.removeEventListener?.('resize', this.onVisualViewportFollow)
+    window.visualViewport?.removeEventListener?.('scroll', this.onVisualViewportFollow)
     cancelAnimationFrame(this.followRaf)
   }
 
@@ -1456,6 +1471,15 @@ export class OAStooltip extends OASElement {
       }
       // resize 仅走重定位
     }
+    this.scheduleFollowReposition()
+  }
+
+  /** visualViewport 变化只重定位（可视带推移不是页面滚动，不触发 close-on-scroll 关闭） */
+  private onVisualViewportFollow = (): void => {
+    this.scheduleFollowReposition()
+  }
+
+  private scheduleFollowReposition(): void {
     cancelAnimationFrame(this.followRaf)
     this.followRaf = requestAnimationFrame(() => {
       if (this.isTipClosed()) return

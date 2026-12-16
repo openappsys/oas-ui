@@ -932,3 +932,56 @@ describe('OASToolbar 触摸目标（coarse pointer 抬升）', () => {
     })
   })
 })
+
+// ===== visualViewport 可视带（offsetTop）：溢出弹层翻转按可见带界定 =====
+
+describe('OASToolbar visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  const savedH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedH) Object.defineProperty(window, 'innerHeight', savedH)
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  function stubPanelBottom(panel: HTMLElement, bottom: number): void {
+    Object.defineProperty(panel, 'getBoundingClientRect', {
+      value: () =>
+        ({
+          top: 200,
+          bottom,
+          left: 0,
+          right: 160,
+          width: 160,
+          height: bottom - 200,
+          x: 0,
+          y: 200,
+        }) as DOMRect,
+      configurable: true,
+    })
+  }
+
+  it('offsetTop=120、height=380：面板下缘翻转按可视带 [120, 500] 判定', () => {
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 800, height: 380, offsetLeft: 0, offsetTop: 120, scale: 1 },
+      configurable: true,
+      writable: true,
+    })
+    const el = mount('<button>一</button><button>二</button>')
+    const moreBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more"]')!
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="more-panel"]')!
+    // 面板下缘 550 > 可视带底 500 → 上翻（旧实现按布局 innerHeight=700：550 ≤ 700 → 不翻）
+    stubPanelBottom(panel, 550)
+    moreBtn.click()
+    expect(panel.hidden).toBe(false)
+    expect(panel.classList.contains('flip-up')).toBe(true)
+    // 下缘 480 ≤ 带底 500 → 不翻
+    stubPanelBottom(panel, 480)
+    moreBtn.click()
+    moreBtn.click()
+    expect(panel.classList.contains('flip-up')).toBe(false)
+  })
+})

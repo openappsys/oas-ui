@@ -1269,3 +1269,109 @@ describe('OASHoverCard 断连微任务不复活全局监听', () => {
     ).toBe(true)
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：翻转与夹取按可见带界定 =====
+
+describe('OASHoverCard visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: geo.width,
+      height: geo.height,
+      offsetLeft: geo.offsetLeft ?? 0,
+      offsetTop: geo.offsetTop ?? 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true, writable: true })
+    return {
+      set(patch: Partial<typeof viewport>) {
+        Object.assign(viewport, patch)
+      },
+      fire(type: 'resize' | 'scroll') {
+        for (const fn of listeners.get(type) ?? []) fn()
+      },
+      listenerCount() {
+        let n = 0
+        for (const set of listeners.values()) n += set.size
+        return n
+      },
+    }
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vi.useRealTimers()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、height=380：面板夹取落在可视带 [120, 500] 内', async () => {
+    setViewport(800, 700)
+    stubBand({ width: 800, height: 380, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(anchorOf(el), { left: 300, top: 20, width: 120, height: 40 })
+    stubRect(card(el), { left: 0, top: 0, width: 200, height: 100 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 初算 top = 20 + 40 + 8 = 68 越出带顶 120 → 夹到 124；旧实现按 [0, 380] 保持 68
+    expect(card(el).style.top).toBe('124px')
+  })
+
+  it('offsetTop=120、height=380：下缘放不下时翻到上方并落在带内', async () => {
+    setViewport(800, 700)
+    stubBand({ width: 800, height: 380, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(anchorOf(el), { left: 300, top: 440, width: 120, height: 40 })
+    stubRect(card(el), { left: 0, top: 0, width: 200, height: 100 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 下方 480 + 100 + 8 = 588 > 500 → 上翻；top = 440 - 100 - 8 = 332（旧实现被夹到 380 - 100 - 4 = 276）
+    expect(card(el).getAttribute('data-placement')).toBe('top')
+    expect(card(el).style.top).toBe('332px')
+  })
+
+  it('offsetLeft=40：水平夹取落在 [40, ...] 带内', async () => {
+    setViewport(800, 700)
+    stubBand({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(anchorOf(el), { left: 0, top: 200, width: 80, height: 40 })
+    stubRect(card(el), { left: 0, top: 0, width: 200, height: 100 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 居中初值 40 - 100 = -60 → 夹到带左 40 + 4 = 44（旧实现夹到 4）
+    expect(card(el).style.left).toBe('44px')
+  })
+
+  it('visualViewport scroll：可视带推移驱动开态重定位，关闭退订', async () => {
+    setViewport(800, 700)
+    const band = stubBand({ width: 800, height: 380, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(anchorOf(el), { left: 300, top: 20, width: 120, height: 40 })
+    stubRect(card(el), { left: 0, top: 0, width: 200, height: 100 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(card(el).style.top).toBe('124px')
+    expect(band.listenerCount(), '打开态订阅 vv resize + scroll 两路').toBe(2)
+    band.set({ offsetTop: 200 })
+    band.fire('scroll')
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(card(el).style.top, '带顶推到 200 → 夹到 204').toBe('204px')
+    el.removeAttribute('open')
+    await Promise.resolve()
+    expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+  })
+})

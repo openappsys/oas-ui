@@ -2834,4 +2834,124 @@ describe('more 下拉 portal 挂载', () => {
     runCase((el) => el.remove())
     expect(portalHosts().length).toBe(0)
   })
+
+  // ===== visualViewport 可视带（offsetTop / offsetLeft）：more 下拉定位夹取按可见带界定 =====
+
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubMoreBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: geo.width,
+      height: geo.height,
+      offsetLeft: geo.offsetLeft ?? 0,
+      offsetTop: geo.offsetTop ?? 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true, writable: true })
+    return {
+      set(patch: Partial<typeof viewport>) {
+        Object.assign(viewport, patch)
+      },
+      fire(type: 'resize' | 'scroll') {
+        for (const fn of listeners.get(type) ?? []) fn()
+      },
+      listenerCount() {
+        let n = 0
+        for (const set of listeners.values()) n += set.size
+        return n
+      },
+      restore() {
+        if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+        else delete (window as { visualViewport?: unknown }).visualViewport
+      },
+    }
+  }
+
+  it('offsetTop=120、height=380：more 下拉夹取落在可视带 [120, 500] 内', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    const band = stubMoreBand({ width: 1024, height: 380, offsetLeft: 0, offsetTop: 120 })
+    try {
+      const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+      Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+        value: () => ({ left: 100, right: 180, top: 450, bottom: 482, width: 80, height: 32 }) as DOMRect,
+        configurable: true,
+      })
+      openMore(el)
+      const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+      // 兜底 160×200：初算 top 482 + 6 = 488；488 + 200 = 688 > 可视带底 500 - 8 → 上翻
+      // top = 450 - 6 - 200 = 244 落在带内（旧实现按布局高 700：688 <= 692 → 不翻，保持 488）
+      expect(dropdown.style.top).toBe('244px')
+      expect(dropdown.style.left).toBe('20px')
+      document.body.click()
+      expect(portalHosts().length).toBe(0)
+    } finally {
+      band.restore()
+    }
+  })
+
+  it('offsetLeft=40：more 下拉水平夹取按可视带左缘 [40, 800] 界定', () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    const band = stubMoreBand({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    try {
+      const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+      Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+        value: () => ({ left: 100, right: 180, top: 150, bottom: 182, width: 80, height: 32 }) as DOMRect,
+        configurable: true,
+      })
+      openMore(el)
+      const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+      // 右对齐初值 180 - 160 = 20 → 夹到带左 40 + 8 = 48（旧实现夹到 8）
+      expect(dropdown.style.left).toBe('48px')
+      expect(dropdown.style.top).toBe('188px')
+      document.body.click()
+      expect(portalHosts().length).toBe(0)
+    } finally {
+      band.restore()
+    }
+  })
+
+  it('visualViewport resize/scroll：开态订阅两路并驱动重定位，关闭退订', async () => {
+    const el = mountMore()
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    const band = stubMoreBand({ width: 1024, height: 700, offsetLeft: 0, offsetTop: 0 })
+    try {
+      const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+      Object.defineProperty(moreBtn, 'getBoundingClientRect', {
+        value: () => ({ left: 100, right: 180, top: 40, bottom: 72, width: 80, height: 32 }) as DOMRect,
+        configurable: true,
+      })
+      openMore(el)
+      const dropdown = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+      expect(dropdown.style.top).toBe('78px')
+      expect(band.listenerCount(), '开态订阅 vv resize + scroll 两路').toBe(2)
+      band.set({ offsetTop: 120, height: 380 })
+      band.fire('scroll')
+      await nextFrames()
+      // 可视带 [120, 500]：初算 78 越出带顶 128 → 夹到 128
+      expect(dropdown.style.top).toBe('128px')
+      band.set({ offsetTop: 200 })
+      band.fire('resize')
+      await nextFrames()
+      expect(dropdown.style.top).toBe('208px')
+      document.body.click()
+      expect(portalHosts().length).toBe(0)
+      expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+    } finally {
+      band.restore()
+    }
+  })
 })

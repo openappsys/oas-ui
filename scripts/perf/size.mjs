@@ -1321,9 +1321,9 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'commerceFilter',
     get: () => componentMeasures.commerceFilter.gzipBytes,
-    limit: 30 * 1024, // 30 KB（2026-12-16 跨 portal 上下文保活批：实测 28.6 KB 顶穿前档 27 KB，归因后微调 30 KB）
+    limit: 32 * 1024, // 32 KB（2026-12-16 可视带定位统一批：实测 30.6 KB 顶穿前档 30 KB，归因后微调 32 KB）
     basis:
-      '首档 2026-11-25（电商扩容首波随批定档）：实测 gzip 21.2 KB / 13 文件（排序 toggle + 两形态条件面板 + chips 回显撤销；面板自实现轻量浮层，零跨组件依赖——链只含 core + i18n），上浮 ~15% 取整定档 25 KB；条件持久化 / 服务端筛选协议等重增强走 L3 能力子路径另立档；2026-12-15 浮层 portal 默认化批后实测 25.7 KB 顶穿前档 25 KB——归因：filter 筛选面板自身由手写浮层迁移接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 焦点保全；仍为零跨组件依赖，仅新增共享设施入链，多组件复用只计一次），属真实能力接线而非重复代码；按实测留约 5.1% 余量重定档 27 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 28.6 KB（29244 B / 20 文件）顶穿前档 27 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随链入链（+2.9 KB），仍为零跨组件依赖，属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.0% 余量重定档 30 KB（WARN 照实亮黄，沿先例口径如实记入）',
+      '首档 2026-11-25（电商扩容首波随批定档）：实测 gzip 21.2 KB / 13 文件（排序 toggle + 两形态条件面板 + chips 回显撤销；面板自实现轻量浮层，零跨组件依赖——链只含 core + i18n），上浮 ~15% 取整定档 25 KB；条件持久化 / 服务端筛选协议等重增强走 L3 能力子路径另立档；2026-12-15 浮层 portal 默认化批后实测 25.7 KB 顶穿前档 25 KB——归因：filter 筛选面板自身由手写浮层迁移接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 焦点保全；仍为零跨组件依赖，仅新增共享设施入链，多组件复用只计一次），属真实能力接线而非重复代码；按实测留约 5.1% 余量重定档 27 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 28.6 KB（29244 B / 20 文件）顶穿前档 27 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随链入链（+2.9 KB），仍为零跨组件依赖，属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.0% 余量重定档 30 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 可视带定位统一批后实测 30.6 KB（31372 B）顶穿前档 30 KB——归因：筛选面板翻转/夹取由 getViewport 切 getViewportRect（含可视带 offsetLeft/offsetTop）入链（+2.1 KB 含前批未刷基线增量），属真实缺陷修复而非重复代码；按实测留约 4.5% 余量重定档 32 KB（WARN 照实亮黄，沿先例口径如实记入）',
   },
   {
     name: '@oas-ui/ui/commerce/goods-list 链 gzip',

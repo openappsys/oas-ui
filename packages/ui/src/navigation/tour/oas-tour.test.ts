@@ -1447,3 +1447,147 @@ describe('OASTour inert-background', () => {
     a.removeAttribute('open')
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：弹层、遮罩与信标气泡按可见带界定 =====
+
+describe('OASTour visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: geo.width,
+      height: geo.height,
+      offsetLeft: geo.offsetLeft ?? 0,
+      offsetTop: geo.offsetTop ?? 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true, writable: true })
+    return {
+      set(patch: Partial<typeof viewport>) {
+        Object.assign(viewport, patch)
+      },
+      fire(type: 'resize' | 'scroll') {
+        for (const fn of listeners.get(type) ?? []) fn()
+      },
+      listenerCount() {
+        let n = 0
+        for (const set of listeners.values()) n += set.size
+        return n
+      },
+    }
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    localStorage.clear()
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、height=380：弹层夹取落在可视带 [120, 500] 内', async () => {
+    window.innerWidth = 1024
+    window.innerHeight = 700
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount()
+    setTargetRect('step1', rect(100, 20, 120, 40))
+    el.setAttribute('open', '')
+    await tick()
+    const p = popup(el)
+    p.getBoundingClientRect = () => rect(0, 0, 200, 80)
+    forceUpdate(el)
+    // 初算 top = 20 + 40 + 8 = 68 越出带顶 120 → 夹到 124（padding 4）；旧实现按 [0, 380] 保持 68
+    expect(p.getAttribute('data-placement')).toBe('bottom')
+    expect(p.style.top).toBe('124px')
+  })
+
+  it('offsetTop=120、height=380：下缘放不下时翻到上方并落在带内', async () => {
+    window.innerWidth = 1024
+    window.innerHeight = 700
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount()
+    setTargetRect('step1', rect(100, 440, 120, 40))
+    el.setAttribute('open', '')
+    await tick()
+    const p = popup(el)
+    p.getBoundingClientRect = () => rect(0, 0, 200, 80)
+    forceUpdate(el)
+    // 下方 480 + 80 + 8 = 568 > 500 → 上翻；top = 440 - 80 - 8 = 352（旧实现被夹到 380 - 80 - 4 = 296）
+    expect(p.getAttribute('data-placement')).toBe('top')
+    expect(p.style.top).toBe('352px')
+  })
+
+  it('offsetTop=120、height=380：遮罩四段覆盖可视带 [120, 500]', async () => {
+    window.innerWidth = 1024
+    window.innerHeight = 700
+    stubBand({ width: 1024, height: 380, offsetLeft: 0, offsetTop: 120 })
+    const el = mount()
+    setTargetRect('step1', rect(100, 200, 120, 40))
+    el.setAttribute('open', '')
+    await tick()
+    forceUpdate(el)
+    const seg = (name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[data-mask-seg="${name}"]`)!
+    // 孔上缘 200 - 4 = 196、孔下缘 240 + 4 = 244
+    expect(seg('top').style.top).toBe('120px')
+    expect(seg('top').style.height).toBe('76px')
+    expect(seg('bottom').style.top).toBe('244px')
+    expect(seg('bottom').style.height).toBe('256px')
+  })
+
+  it('offsetLeft=40：遮罩左右段覆盖可视带 [40, 800]', async () => {
+    window.innerWidth = 1024
+    window.innerHeight = 700
+    stubBand({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    const el = mount()
+    setTargetRect('step1', rect(100, 200, 120, 40))
+    el.setAttribute('open', '')
+    await tick()
+    forceUpdate(el)
+    const seg = (name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[data-mask-seg="${name}"]`)!
+    // 孔左缘 100 - 4 = 96、孔右缘 220 + 4 = 224
+    expect(seg('left').style.left).toBe('40px')
+    expect(seg('left').style.width).toBe('56px')
+    expect(seg('right').style.left).toBe('224px')
+    expect(seg('right').style.width).toBe('576px')
+  })
+
+  it('offsetTop=120：hints 气泡夹取落在可视带内', async () => {
+    window.innerWidth = 1024
+    window.innerHeight = 700
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const hints = JSON.stringify([{ id: 'h1', selector: '#step1', title: '提示一', description: '说明' }])
+    const el = mount({ hints })
+    await tick()
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.beacon')!.click()
+    const bubble = el.shadowRoot!.querySelector<HTMLElement>('.hint-popup')!
+    // 初算 top = 100 - 8 = 92 越出带顶 120 → 夹到 124（旧实现按 [0, 380] 保持 92）
+    expect(bubble.style.top).toBe('124px')
+  })
+
+  it('visualViewport scroll：开态订阅两路并驱动重定位，关闭退订', async () => {
+    window.innerWidth = 1024
+    window.innerHeight = 700
+    const band = stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount()
+    setTargetRect('step1', rect(100, 20, 120, 40))
+    el.setAttribute('open', '')
+    await tick()
+    expect(band.listenerCount()).toBe(2)
+    band.set({ offsetTop: 200 })
+    band.fire('scroll')
+    await tick()
+    const p = popup(el)
+    p.getBoundingClientRect = () => rect(0, 0, 200, 80)
+    expect(p.style.top).toBe('204px')
+    el.removeAttribute('open')
+    expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+  })
+})

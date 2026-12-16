@@ -8,7 +8,7 @@ import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
 import { measureMaxTextWidth } from '../../shared/measure-text.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { chevronDownPath } from '@oas-ui/icons/icons/chevron-down'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import '../menu/index.js' // 副作用：确保 oas-menu 已注册
 import { OASMenuItem } from '../menu/index.js'
 import type { OASMenu } from '../menu/index.js'
@@ -403,6 +403,8 @@ export class OASDropdown extends OASElement {
     this.onCleanup(() => {
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener?.('resize', this.onVisualViewportChange)
+      window.visualViewport?.removeEventListener?.('scroll', this.onVisualViewportChange)
     })
     // 计时器统一清理（hover 防抖 + 退场隐藏延时），断开连接无孤儿
     this.onCleanup(() => {
@@ -1025,7 +1027,7 @@ export class OASDropdown extends OASElement {
     const { base, align } = this.parsePlacement(this.getAttr('placement', 'bottom'))
     const offset = this.parseOffset()
     const autoAdjust = this.getAttr('auto-adjust-overflow', 'true') !== 'false'
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const direction = resolveDirection(this)
     const requested = (align ? `${base}-${align}` : base) as Placement
 
@@ -1164,10 +1166,28 @@ export class OASDropdown extends OASElement {
         passive: true,
       })
       window.addEventListener('resize', this.onScroll)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发
+      window.visualViewport?.addEventListener?.('resize', this.onVisualViewportChange)
+      window.visualViewport?.addEventListener?.('scroll', this.onVisualViewportChange)
     } else if (!open && this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener?.('resize', this.onVisualViewportChange)
+      window.visualViewport?.removeEventListener?.('scroll', this.onVisualViewportChange)
+    }
+  }
+
+  /** 可视带推移只重定位：不触发 close-on-scroll（那是页面滚动语义，可视带推移不是滚动） */
+  private onVisualViewportChange = (): void => {
+    const reposition = (): void => {
+      if (this.anchorEl && this.hasAttr('open')) this.position()
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      cancelAnimationFrame(this.scrollRaf)
+      this.scrollRaf = requestAnimationFrame(reposition)
+    } else {
+      reposition()
     }
   }
 

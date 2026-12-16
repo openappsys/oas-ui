@@ -2,6 +2,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { shouldFlipUp } from '../../shared/flip-up.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { parseJsonArray } from '../../shared/json-array.js'
@@ -1073,7 +1074,11 @@ export class OASFilter extends OASElement {
     panel.removeAttribute('data-flip')
     const barRect = bar.getBoundingClientRect()
     const panelHeight = panel.getBoundingClientRect().height
-    if (shouldFlipUp(barRect, panelHeight, window.innerHeight)) panel.setAttribute('data-flip', 'up')
+    // 翻转判定边界 = 可视带 [offsetTop, offsetTop + height]（getViewportRect：visualViewport 优先；
+    // 桌面偏移 0 与旧 innerHeight 判定一致）：把锚点平移到带局部系再交给共享翻转谓词
+    const vp = getViewportRect()
+    const anchorInBand = { top: barRect.top - vp.offsetTop, bottom: barRect.bottom - vp.offsetTop }
+    if (shouldFlipUp(anchorInBand, panelHeight, vp.height)) panel.setAttribute('data-flip', 'up')
   }
 
   /** 组区块：签名变化才重建（重建后选中态由同一签名推导），增量只同步 aria-checked */

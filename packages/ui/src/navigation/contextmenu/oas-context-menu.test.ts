@@ -623,3 +623,57 @@ describe('OASContextMenu 二次断连全局监听清理', () => {
     expect(el.hasAttribute('open'), '残留监听会关闭菜单').toBe(true)
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：视口定位回退按可见带夹取 =====
+
+describe('OASContextMenu visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubAnchorRect(el: OASContextMenu, w = 160, h = 180): void {
+    const a = anchor(el)
+    a.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: w, bottom: h, width: w, height: h, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、height=380：菜单下落点按可视带 [120, 500] 判定回退', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 800, height: 380, offsetLeft: 0, offsetTop: 120, scale: 1 },
+      configurable: true,
+      writable: true,
+    })
+    const el = mount()
+    stubAnchorRect(el)
+    el.show(700, 300)
+    // 落点下缘 300 + 180 = 480 <= 带底 500 → 保持 300
+    // （旧实现按 height=380：480 > 380 → 回退 300 - 180 = 120）
+    expect(anchor(el).style.top).toBe('300px')
+    // 右缘 700 + 160 = 860 > 带右 800 → 回退到 x - width = 540
+    expect(anchor(el).style.left).toBe('540px')
+    el.close()
+  })
+
+  it('offsetLeft=40：水平回退按可视带右缘 [40, 800] 判定', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+      writable: true,
+    })
+    const el = mount()
+    stubAnchorRect(el)
+    el.show(620, 300)
+    // 620 + 160 = 780 <= 带右 40 + 760 = 800 → 保持 620（旧按 width=760：780 > 760 → 回退 460）
+    expect(anchor(el).style.left).toBe('620px')
+    expect(anchor(el).style.top).toBe('300px')
+    el.close()
+  })
+})

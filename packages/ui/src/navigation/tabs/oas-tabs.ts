@@ -16,6 +16,7 @@ import type { OASTabPanel } from './oas-tab-panel.js'
 import { registeredTabsCapabilities, onTabsCapabilityRegistered } from './oas-tabs-capability.js'
 import { devWarn } from '../../shared/dev-warn.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 
 export type TabsSize = 'xs' | 'small' | 'medium' | 'large' | 'xl'
 
@@ -1681,10 +1682,15 @@ export class OASTabs extends OASElement {
       this.moreFollowBound = true
       window.addEventListener('scroll', this.handleMoreFollow, { capture: true, passive: true })
       window.addEventListener('resize', this.handleMoreFollow)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发
+      window.visualViewport?.addEventListener?.('resize', this.handleMoreFollow)
+      window.visualViewport?.addEventListener?.('scroll', this.handleMoreFollow)
     } else if (!follow && this.moreFollowBound) {
       this.moreFollowBound = false
       window.removeEventListener('scroll', this.handleMoreFollow, { capture: true })
       window.removeEventListener('resize', this.handleMoreFollow)
+      window.visualViewport?.removeEventListener?.('resize', this.handleMoreFollow)
+      window.visualViewport?.removeEventListener?.('scroll', this.handleMoreFollow)
       if (this.moreFollowRaf && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(this.moreFollowRaf)
         this.moreFollowRaf = 0
@@ -1726,7 +1732,7 @@ export class OASTabs extends OASElement {
    * portal 态 fixed 定位：按「更多」触发钮 getBoundingClientRect 锚定——
    * - 右对齐（逻辑终点侧对齐）：LTR 面板右缘贴按钮右缘；RTL 镜像为左缘贴按钮左缘；
    * - 触发钮下方弹出（间距 6px）；下方放不下且上方容得下时向上翻；
-   * - 越界夹取（左右缘各留 8px 边距）；宽度上限 calc(100vw - 16px)（fixed 下即视口语义）。
+   * - 越界夹取（左右缘各留 8px 边距，按可视带界定）；宽度上限 = 可视带宽 - 16px（桌面偏移 0 等价 100vw - 16px）。
    * 关闭态/原位态不调用（inline 定位随 destroyMorePortal 清除）。
    */
   private positionMoreDropdown(): void {
@@ -1734,8 +1740,12 @@ export class OASTabs extends OASElement {
     const moreBtn = this.shadow.querySelector<HTMLElement>('.more-btn')
     if (!dropdown || !moreBtn) return
     const rect = moreBtn.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
+    // 定位与夹取边界 = 可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+    const vp = getViewportRect()
+    const bandLeft = vp.offsetLeft
+    const bandRight = vp.offsetLeft + vp.width
+    const bandTop = vp.offsetTop
+    const bandBottom = vp.offsetTop + vp.height
     const margin = 8
     const gap = 6
     // 测量前清对侧 inset-inline-end（组件 CSS 自带 inset-inline-end:0，LTR 映射 right:0）：
@@ -1749,18 +1759,19 @@ export class OASTabs extends OASElement {
     // 逻辑终点侧对齐：RTL 书写终点在物理左 → 面板左缘贴按钮左缘
     let left = rtl ? rect.left : rect.right - w
     let top = rect.bottom + gap
-    // 越界夹取（越界一侧收进视口边距内；宽超视口时贴起点侧边距）
-    if (left + w > vw - margin) left = vw - margin - w
-    if (left < margin) left = margin
+    // 越界夹取（越界一侧收进可视带边距内；宽超可视带时贴起点侧边距）
+    if (left + w > bandRight - margin) left = bandRight - margin - w
+    if (left < bandLeft + margin) left = bandLeft + margin
     // 下方放不下且上方容得下 → 向上翻（顶 = 按钮顶 - 间距 - 面板高）
-    if (top + h > vh - margin && rect.top - gap - h >= margin) {
+    if (top + h > bandBottom - margin && rect.top - gap - h >= bandTop + margin) {
       top = rect.top - gap - h
     }
-    // 触发钮滚出视口上缘时夹在视口安全边距内（跟随口径见 syncMoreScrollFollow）
-    if (top < margin) top = margin
+    // 触发钮滚出可视带上缘时夹在可视带安全边距内（跟随口径见 syncMoreScrollFollow）
+    if (top < bandTop + margin) top = bandTop + margin
     dropdown.style.top = `${Math.round(top)}px`
     dropdown.style.left = `${Math.round(left)}px`
-    dropdown.style.maxWidth = 'calc(100vw - 16px)'
+    // 宽度上限按可视带宽度收（桌面偏移 0 时与 calc(100vw - 16px) 等价）
+    dropdown.style.maxWidth = `${Math.max(0, Math.round(vp.width - 16))}px`
   }
 
   /** 当前可见的下拉项（未被搜索过滤隐藏的 menuitem；面板在 portal 时宿主 shadow 内查询） */

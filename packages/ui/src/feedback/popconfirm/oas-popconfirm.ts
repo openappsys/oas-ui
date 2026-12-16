@@ -7,7 +7,7 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { alertCirclePath } from '@oas-ui/icons/icons/alert-circle'
 import { warningPath } from '@oas-ui/icons/icons/warning'
-import { computePosition, getViewport, type Placement } from '../../overlay/floating/index.js'
+import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 
 /** 面板与触发元素的默认间距（offset 主轴缺省值，与 computePosition 的 GAP 一致） */
 const GAP = 8
@@ -545,6 +545,8 @@ export class OASPopconfirm extends OASElement {
     this.onCleanup(() => {
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener?.('resize', this.onScroll)
+      window.visualViewport?.removeEventListener?.('scroll', this.onScroll)
     })
   }
 
@@ -872,7 +874,7 @@ export class OASPopconfirm extends OASElement {
     if (!this.popoverEl) return
     const anchorRect = this.anchorRect()
     if (!anchorRect) return
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     const panelRect = this.popoverEl.getBoundingClientRect()
     const autoAdjust = this.getAttr('auto-adjust-overflow', 'true') !== 'false'
     const r = computePosition(anchorRect, panelRect, this.placementAttr() as Placement, viewport, GAP, autoAdjust, {
@@ -992,10 +994,15 @@ export class OASPopconfirm extends OASElement {
         passive: true,
       })
       window.addEventListener('resize', this.onScroll)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发
+      window.visualViewport?.addEventListener?.('resize', this.onScroll)
+      window.visualViewport?.addEventListener?.('scroll', this.onScroll)
     } else if (!track && this.scrollFollow) {
       this.scrollFollow = false
       window.removeEventListener('scroll', this.onScroll, { capture: true })
       window.removeEventListener('resize', this.onScroll)
+      window.visualViewport?.removeEventListener?.('resize', this.onScroll)
+      window.visualViewport?.removeEventListener?.('scroll', this.onScroll)
     }
   }
 

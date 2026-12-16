@@ -3,7 +3,7 @@ import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
-import { getViewport } from '../../overlay/floating/index.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
 
 type Base = 'top' | 'bottom' | 'left' | 'right'
@@ -776,18 +776,21 @@ export class OASHoverCard extends OASElement {
       width: this.card.offsetWidth || rawRect.width,
       height: this.card.offsetHeight || rawRect.height,
     } as DOMRect
-    const viewport = getViewport()
+    const viewport = getViewportRect()
     // collision-boundary：碰撞/夹取边界可换成指定元素 rect（默认视口）
     const boundary = this.resolveBoundary()
     const autoAdjust = this.getAttr('auto-adjust-overflow', 'true') !== 'false'
     const sticky = this.getAttr('sticky', 'partial')
 
-    // 锚点是否完全脱离视口（脱离隐藏与 always 吸附共用判定）
+    // 锚点是否完全脱离可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+    // （脱离隐藏与 always 吸附共用判定；桌面偏移 0 与旧视口判定一致）
+    const bandRight = viewport.offsetLeft + viewport.width
+    const bandBottom = viewport.offsetTop + viewport.height
     const detached =
-      anchorRect.bottom < 0 ||
-      anchorRect.top > viewport.height ||
-      anchorRect.right < 0 ||
-      anchorRect.left > viewport.width
+      anchorRect.bottom < viewport.offsetTop ||
+      anchorRect.top > bandBottom ||
+      anchorRect.right < viewport.offsetLeft ||
+      anchorRect.left > bandRight
 
     // hide-when-detached：锚点完全脱离视口 → 隐藏卡片（保留 open 语义，滚动回来自动恢复）。
     // sticky=always 优先：锚点滚出后吸附视口边缘（贴边不消失），脱离隐藏不生效
@@ -910,12 +913,13 @@ export class OASHoverCard extends OASElement {
         height: r.height,
       }
     }
-    const vp = getViewport()
+    const vp = getViewportRect()
     return {
-      left: 0,
-      top: 0,
-      right: vp.width,
-      bottom: vp.height,
+      // 默认边界 = 可视带（桌面偏移 0 退化为 [0, width] × [0, height]，与旧实现逐像素一致）
+      left: vp.offsetLeft,
+      top: vp.offsetTop,
+      right: vp.offsetLeft + vp.width,
+      bottom: vp.offsetTop + vp.height,
       width: vp.width,
       height: vp.height,
     }
@@ -1081,6 +1085,9 @@ export class OASHoverCard extends OASElement {
         passive: true,
       })
       window.addEventListener('resize', this.onViewportScroll)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发
+      window.visualViewport?.addEventListener?.('resize', this.onViewportScroll)
+      window.visualViewport?.addEventListener?.('scroll', this.onViewportScroll)
     } else if (!track && this.scrollWatchOn) {
       this.stopScrollWatch()
     }
@@ -1093,6 +1100,8 @@ export class OASHoverCard extends OASElement {
       capture: true,
     })
     window.removeEventListener('resize', this.onViewportScroll)
+    window.visualViewport?.removeEventListener?.('resize', this.onViewportScroll)
+    window.visualViewport?.removeEventListener?.('scroll', this.onViewportScroll)
   }
 
   private onViewportScroll = (): void => {

@@ -7,6 +7,7 @@ import type { MenuItem, MenuItemKind } from '../menu/index.js'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { menuPath } from '@oas-ui/icons/icons/menu'
 import { isRtl } from '../../shared/direction.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
 export interface MenubarItem extends MenuItem {
@@ -1565,8 +1566,13 @@ export class OASMenubar extends OASElement {
   private syncSubmenuPositions(): void {
     if (!this.shadow) return
     const margin = 8
-    const vw = window.innerWidth
-    const vh = window.innerHeight
+    // 视口边界 = 可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+    // （getViewportRect：visualViewport 优先；桌面偏移 0 与旧 innerWidth/innerHeight 逐像素一致）
+    const vp = getViewportRect()
+    const bandLeft = vp.offsetLeft
+    const bandRight = vp.offsetLeft + vp.width
+    const bandTop = vp.offsetTop
+    const bandBottom = vp.offsetTop + vp.height
     const rtl = isRtl(this)
     // 运行时切方向（根级/祖先 dir 变化不触发本组件 update）→ 面板同步时刷新镜像开关，
     // 保证 CSS 逻辑 inset 按 RTL/LTR 正确应用（否则沿用上次形态，顶级面板会溢出视口）
@@ -1581,45 +1587,50 @@ export class OASMenubar extends OASElement {
       const itemWidth = parentItem.offsetWidth
       const subWidth = sub.offsetWidth
       const subHeight = sub.offsetHeight
+      // 先复位纵向翻转类再测量：翻转类会改变面板实际位置，带着上次结果再测会让判定自相印证
+      // （上一拍翻上去了，这一拍量到的顶缘已不再越底 → 被误判翻回）。横向回折类只依赖父项几何。
+      sub.classList.remove('flip-up', 'flip-down')
       const isNested = !!parentItem.parentElement?.closest('[part="submenu"]')
       if (isNested) {
         // 级联：浮出侧（书写终点侧）空间不足回折、底部不足向上。
         // RTL 下面板贴父项左缘向左浮出，改检父项左缘减面板宽是否越出视口左缘
-        const overflowsEnd = rtl ? parentLeft - subWidth < margin : parentLeft + itemWidth + subWidth > vw - margin
+        const overflowsEnd = rtl
+          ? parentLeft - subWidth < bandLeft + margin
+          : parentLeft + itemWidth + subWidth > bandRight - margin
         sub.classList.toggle('flip-left', overflowsEnd)
         sub.classList.remove('flip-right')
         const subTop = sub.getBoundingClientRect().top
-        sub.classList.toggle('flip-up', subTop + subHeight > vh - margin)
+        sub.classList.toggle('flip-up', subTop + subHeight > bandBottom - margin)
         sub.classList.remove('flip-down')
       } else {
         const side = this.popupSide()
         if (side === 'right') {
           // 显式物理 side：判定保持物理（与 side 类的物理 inset 对应，RTL 不镜像）
-          sub.classList.toggle('flip-left', parentLeft + itemWidth + subWidth > vw - margin)
+          sub.classList.toggle('flip-left', parentLeft + itemWidth + subWidth > bandRight - margin)
           sub.classList.remove('flip-right')
         } else if (side === 'left') {
-          sub.classList.toggle('flip-right', parentLeft - subWidth < margin)
+          sub.classList.toggle('flip-right', parentLeft - subWidth < bandLeft + margin)
           sub.classList.remove('flip-left')
         } else if (rtl) {
-          // 缺省（bottom）RTL：面板贴父项右缘向左展开，检左缘溢出——边界只取视口左缘。
+          // 缺省（bottom）RTL：面板贴父项右缘向左展开，检左缘溢出——边界只取可视带左缘。
           // bar/bar-items/top-wrap 均无 overflow 裁剪（面板越出 bar 正常可见），bar 缘不是裁切
           // 边界：拿它当边界会让 bar 落在面板必经路径上的项全部误回折（回折落到组件左缘甚至组件外）。
-          // 回折后（贴父项左缘向右展开）补视口右缘二次校验：回折会把面板顶出视口右缘时保持不回折，
-          // 确保面板右缘不越视口。
-          const flips = parentRight - subWidth < margin && parentLeft + subWidth <= vw - margin
+          // 回折后（贴父项左缘向右展开）补可视带右缘二次校验：回折会把面板顶出可视带右缘时保持不回折，
+          // 确保面板右缘不越可视带。
+          const flips = parentRight - subWidth < bandLeft + margin && parentLeft + subWidth <= bandRight - margin
           sub.classList.toggle('flip-right', flips)
           sub.classList.remove('flip-left')
         } else {
-          // 缺省（bottom）LTR：面板贴父项左缘向右展开，检右缘溢出——边界只取视口右缘
-          sub.classList.toggle('flip-right', parentLeft + subWidth > vw - margin)
+          // 缺省（bottom）LTR：面板贴父项左缘向右展开，检右缘溢出——边界只取可视带右缘
+          sub.classList.toggle('flip-right', parentLeft + subWidth > bandRight - margin)
           sub.classList.remove('flip-left')
         }
         const subTop = sub.getBoundingClientRect().top
         if (side === 'top') {
-          sub.classList.toggle('flip-down', subTop < margin)
+          sub.classList.toggle('flip-down', subTop < bandTop + margin)
           sub.classList.remove('flip-up')
         } else {
-          sub.classList.toggle('flip-up', subTop + subHeight > vh - margin)
+          sub.classList.toggle('flip-up', subTop + subHeight > bandBottom - margin)
           sub.classList.remove('flip-down')
         }
         // 翻转后清除 align-center 的 translate，避免双重位移

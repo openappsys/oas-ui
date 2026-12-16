@@ -1040,3 +1040,112 @@ describe('OASPopconfirm 断开重连（打开态）', () => {
     expect(el.hasAttribute('open'), '重连后外点正常关闭（onReconnect 补挂）').toBe(false)
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：定位夹取按可见带界定 =====
+
+describe('OASPopconfirm visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: geo.width,
+      height: geo.height,
+      offsetLeft: geo.offsetLeft ?? 0,
+      offsetTop: geo.offsetTop ?? 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true, writable: true })
+    return {
+      set(patch: Partial<typeof viewport>) {
+        Object.assign(viewport, patch)
+      },
+      fire(type: 'resize' | 'scroll') {
+        for (const fn of listeners.get(type) ?? []) fn()
+      },
+      listenerCount() {
+        let n = 0
+        for (const set of listeners.values()) n += set.size
+        return n
+      },
+    }
+  }
+
+  function rectOf(x: number, y: number, w: number, h: number): DOMRect {
+    return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y, toJSON: () => ({}) } as DOMRect
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、height=380：面板夹取落在可视带 [120, 500] 内', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount({ placement: 'bottom-start', title: '确认？' })
+    el.querySelector('button')!.getBoundingClientRect = () => rectOf(400, 20, 80, 32)
+    pop(el).getBoundingClientRect = () => rectOf(0, 0, 200, 100)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 初算 top = 52 + 8 = 60 越出带顶 120 → 夹到 124（padding 4）；旧实现按 [0, 380] 保持 60
+    expect(pop(el).style.top).toBe('124px')
+  })
+
+  it('offsetTop=120、height=380：下缘放不下时翻到上方并落在带内', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount({ placement: 'bottom-start', title: '确认？' })
+    el.querySelector('button')!.getBoundingClientRect = () => rectOf(400, 440, 80, 32)
+    pop(el).getBoundingClientRect = () => rectOf(0, 0, 200, 100)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 下方 472 + 100 + 8 = 580 > 500 → 上翻 bottom-start→top-start；top = 440 - 100 - 8 = 332
+    expect(pop(el).getAttribute('data-placement')).toBe('top-start')
+    expect(pop(el).style.top).toBe('332px')
+  })
+
+  it('offsetLeft=40：水平夹取落在 [40, ...] 带内', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    stubBand({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    const el = mount({ placement: 'bottom-start', title: '确认？' })
+    el.querySelector('button')!.getBoundingClientRect = () => rectOf(0, 200, 80, 32)
+    pop(el).getBoundingClientRect = () => rectOf(0, 0, 200, 100)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // bottom-start 左缘贴锚点 0 → 夹到带左 40 + 4 = 44（旧实现夹到 4）
+    expect(pop(el).style.left).toBe('44px')
+  })
+
+  it('visualViewport scroll：可视带推起驱动开态重定位，关闭退订', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    const band = stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount({ placement: 'bottom-start', title: '确认？' })
+    el.querySelector('button')!.getBoundingClientRect = () => rectOf(400, 20, 80, 32)
+    pop(el).getBoundingClientRect = () => rectOf(0, 0, 200, 100)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(pop(el).style.top).toBe('124px')
+    expect(band.listenerCount(), '打开态订阅 vv resize + scroll 两路').toBe(2)
+    band.set({ offsetTop: 200 })
+    band.fire('scroll')
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(pop(el).style.top, '带顶推到 200 → 夹到 204').toBe('204px')
+    el.removeAttribute('open')
+    await Promise.resolve()
+    expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+  })
+})

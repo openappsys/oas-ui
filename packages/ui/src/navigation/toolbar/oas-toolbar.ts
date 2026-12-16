@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { OASToolbarToggle } from './oas-toolbar-toggle.js'
 
 const STYLE = `
@@ -673,9 +674,10 @@ export class OASToolbar extends OASElement {
     this.morePanel.hidden = false
     this.moreBtn.setAttribute('aria-expanded', 'true')
     this.classList.add('overflow-open')
-    // 视口下缘翻转（防御：面板固定向下展开，底部超视口时向上弹；max-height 320px 兜底保留）
+    // 可视带下缘翻转（防御：面板固定向下展开，底部超可视带时向上弹；max-height 320px 兜底保留）
     const rect = this.morePanel.getBoundingClientRect()
-    this.morePanel.classList.toggle('flip-up', rect.bottom > (window.innerHeight || 0))
+    const vp = getViewportRect()
+    this.morePanel.classList.toggle('flip-up', rect.bottom > vp.offsetTop + vp.height)
     const first = this.morePanel.querySelector<HTMLButtonElement>(
       '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])',
     )

@@ -6,6 +6,7 @@ import { safeUrl } from '../../shared/safe-url.js'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
 import { isRtl } from '../../shared/direction.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { syncCrossRootAccessibleName } from '../../shared/aria-named.js'
 // 数据载体类：前置媒体（slot="leading"）的提取/判定工具挂在其类上（插槽标记归属载体，api:scan 归属正确）
 import { OASMenuItem } from './oas-menu-item.js'
@@ -1402,17 +1403,21 @@ export class OASMenu extends OASElement {
   private syncSubmenuPositions(): void {
     if (!this.menuEl) return
     const margin = 8
-    const vw = window.innerWidth
-    const vh = window.innerHeight
+    // 视口边界 = 可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+    // （getViewportRect：visualViewport 优先；桌面偏移 0 与旧 innerWidth/innerHeight 逐像素一致）
+    const vp = getViewportRect()
+    const bandLeft = vp.offsetLeft
+    const bandRight = vp.offsetLeft + vp.width
+    const bandBottom = vp.offsetTop + vp.height
     const rtl = isRtl(this)
     const horizontal = this.getAttr('mode') === 'horizontal'
     const menuRect = horizontal ? this.menuEl.getBoundingClientRect() : null
     const inBox = menuRect != null && menuRect.width > 0
-    const rightBound = Math.min(vw, inBox ? menuRect!.right : vw) - margin
-    const leftBound = Math.max(0, inBox ? menuRect!.left : 0) + margin
-    // 真实裁切边界（无安全边距）：.menu 的 overflow-x: clip 裁到其 padding box（= 盒 rect）
-    const clipLeft = inBox ? Math.max(0, menuRect!.left) : 0
-    const clipRight = inBox ? Math.min(vw, menuRect!.right) : vw
+    const rightBound = Math.min(bandRight, inBox ? menuRect!.right : bandRight) - margin
+    const leftBound = Math.max(bandLeft, inBox ? menuRect!.left : bandLeft) + margin
+    // 真实裁切边界（无安全边距）：.menu 的 overflow-x: clip 裁到其 padding box（= 盒 rect）∩ 可视带
+    const clipLeft = inBox ? Math.max(bandLeft, menuRect!.left) : bandLeft
+    const clipRight = inBox ? Math.min(bandRight, menuRect!.right) : bandRight
     for (const item of this.menuEl.querySelectorAll<HTMLElement>('.item.open')) {
       const sub = item.querySelector<HTMLElement>(':scope > .submenu')
       if (!sub) continue
@@ -1426,7 +1431,7 @@ export class OASMenu extends OASElement {
       sub.classList.toggle('flip-left', rtl ? subRect.left < leftBound : subRect.right > rightBound)
       // 重新测量（水平翻转已生效），垂直向同样按实际布局判定
       const subRectV = sub.getBoundingClientRect()
-      sub.classList.toggle('flip-up', subRectV.bottom > vh - margin)
+      sub.classList.toggle('flip-up', subRectV.bottom > bandBottom - margin)
       // 回折后仍越出真实裁切边界 → 最小平移夹回。全部层级独立生效（每级用自身 rect）；
       // 「···」收纳弹层除外——它固定右对齐其收纳项，不参与回折/夹取。
       // 竖向/inline 的 inBox 为 false（无横轴裁剪），自然跳过。

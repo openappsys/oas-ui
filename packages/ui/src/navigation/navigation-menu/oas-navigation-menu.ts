@@ -1,7 +1,7 @@
 import { escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { safeUrl } from '../../shared/safe-url.js'
-import { getViewport } from '../../overlay/floating/index.js'
+import { getViewportRect } from '../../overlay/floating/index.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import type { MenuItem } from '../menu/index.js'
 import type { MenuItemKind } from '../menu/oas-menu.js'
@@ -1380,9 +1380,10 @@ export class OASNavigationMenu extends OASElement {
     // portal 落位（flip-up 在 positionPortalPanel 内用 fixed 坐标重算）；原位态保留既有判定
     this.syncPortal()
     if (!this.portalSession) {
-      // 下缘超出视口可见区域（getViewport：visualViewport 优先）时向上翻转
+      // 下缘超出可视带（getViewportRect：visualViewport 优先，含 offsetTop）时向上翻转
       const rect = panel.getBoundingClientRect()
-      panel.classList.toggle('flip-up', rect.top + rect.height > getViewport().height - 8)
+      const vp = getViewportRect()
+      panel.classList.toggle('flip-up', rect.top + rect.height > vp.offsetTop + vp.height - 8)
     }
   }
 
@@ -2152,10 +2153,15 @@ export class OASNavigationMenu extends OASElement {
       this.portalFollowBound = true
       window.addEventListener('scroll', this.handlePortalFollow, { capture: true, passive: true })
       window.addEventListener('resize', this.handlePortalFollow)
+      // visualViewport 双事件：软键盘/捏合缩放推移可视带时窗口 scroll/resize 往往不触发
+      window.visualViewport?.addEventListener?.('resize', this.handlePortalFollow)
+      window.visualViewport?.addEventListener?.('scroll', this.handlePortalFollow)
     } else if (!follow && this.portalFollowBound) {
       this.portalFollowBound = false
       window.removeEventListener('scroll', this.handlePortalFollow, { capture: true })
       window.removeEventListener('resize', this.handlePortalFollow)
+      window.visualViewport?.removeEventListener?.('resize', this.handlePortalFollow)
+      window.visualViewport?.removeEventListener?.('scroll', this.handlePortalFollow)
       if (this.portalFollowRaf && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(this.portalFollowRaf)
         this.portalFollowRaf = 0
@@ -2209,8 +2215,12 @@ export class OASNavigationMenu extends OASElement {
     if (!session || !panel || !nav) return
     if (!session.host.shadowRoot?.contains(panel)) return
     const navRect = nav.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
+    // 定位与夹取边界 = 可视带 [offsetLeft, offsetLeft + width] × [offsetTop, offsetTop + height]
+    const vpRect = getViewportRect()
+    const bandLeft = vpRect.offsetLeft
+    const bandRight = vpRect.offsetLeft + vpRect.width
+    const bandTop = vpRect.offsetTop
+    const bandBottom = vpRect.offsetTop + vpRect.height
     const margin = OASNavigationMenu.PANEL_MARGIN
     const gap = OASNavigationMenu.PANEL_GAP
     const rtl = isRtl(this)
@@ -2242,7 +2252,7 @@ export class OASNavigationMenu extends OASElement {
       left = endEdge - (rtl ? 0 : w)
       // 原位 flip-up 同语义：下缘放不下即向上翻（无「上方容得下」前置——大面板 60vh 场景
       // 上方经常也放不下，原行为就是硬翻，顶部由下方夹取兜底）
-      const flipUp = navRect.bottom + gap + h > vh - margin
+      const flipUp = navRect.bottom + gap + h > bandBottom - margin
       panel.classList.toggle('flip-up', flipUp)
       this.arrowEl?.classList.toggle('flip-up', flipUp)
       top = flipUp ? navRect.top - gap - h : navRect.bottom + gap
@@ -2261,15 +2271,15 @@ export class OASNavigationMenu extends OASElement {
       const trigRight = anchor ? anchor.right : navRect.left
       const anchorRight = rtl ? !panel.classList.contains('flip-right') : panel.classList.contains('flip-right')
       left = anchorRight ? trigRight - w : trigLeft
-      const flipUp = navRect.bottom + gap + h > vh - margin
+      const flipUp = navRect.bottom + gap + h > bandBottom - margin
       panel.classList.toggle('flip-up', flipUp)
       this.arrowEl?.classList.toggle('flip-up', flipUp)
       top = flipUp ? navRect.top - gap - h : navRect.bottom + gap
     }
-    // 越界夹取（宽/高超视口时贴起点侧边距）
-    if (left + w > vw - margin) left = vw - margin - w
-    if (left < margin) left = margin
-    if (top < margin) top = margin
+    // 越界夹取（宽/高超可视带时贴可视带起点侧边距）
+    if (left + w > bandRight - margin) left = bandRight - margin - w
+    if (left < bandLeft + margin) left = bandLeft + margin
+    if (top < bandTop + margin) top = bandTop + margin
     panel.style.top = `${Math.round(top)}px`
     panel.style.left = `${Math.round(left)}px`
   }
@@ -2364,15 +2374,20 @@ export class OASNavigationMenu extends OASElement {
       return
     }
     const margin = 8
-    const vw = window.innerWidth
-    const vh = window.innerHeight
+    // 碰撞边界 = 可视带（visualViewport 优先，含 offsetLeft / offsetTop；桌面偏移 0 与旧视口一致）
+    const band = getViewportRect()
+    const bandLeft = band.offsetLeft
+    const bandRight = band.offsetLeft + band.width
+    const bandBottom = band.offsetTop + band.height
     const size = this.viewportContentSize()
     const rtl = isRtl(this)
     const geo = this.writeViewportOffset()
     const barRect = bar.getBoundingClientRect()
     if (this.isVertical()) {
       // 竖排浮出侧：LTR 向右（检右缘）、RTL 向左（检左缘，面板右对齐 bar 左缘外）
-      const overflows = rtl ? barRect.left - size.w < margin : barRect.left + bar.offsetWidth + size.w > vw - margin
+      const overflows = rtl
+        ? barRect.left - size.w < bandLeft + margin
+        : barRect.left + bar.offsetWidth + size.w > bandRight - margin
       vp.classList.toggle('flip-left', overflows)
       vp.classList.remove('flip-right')
     } else {
@@ -2380,22 +2395,22 @@ export class OASNavigationMenu extends OASElement {
       // navRect.left 未布局（测试替身只给部分字段）时回退 bar 左缘
       const navLeft = navRect && Number.isFinite(navRect.left) ? navRect.left : barRect.left
       if (rtl) {
-        // RTL：面板缺省右对齐触发器书写起点侧（右缘）向左展开，碰撞发生在视口左缘。
-        // 左边界只取视口左缘（0）——导航栏缘不是裁切边界（见方法注释），拿它当边界会把
+        // RTL：面板缺省右对齐触发器书写起点侧（右缘）向左展开，碰撞发生在可视带左缘。
+        // 左边界只取可视带左缘——导航栏缘不是裁切边界（见方法注释），拿它当边界会把
         // 栏内每一项都误判成回折（与 LTR 同一根因，方向镜像）。
         const leftEdge = navLeft + geo.localRight - size.w
-        // 越出视口左缘即回折（回折后 flip-right 类在 RTL 下镜像为左对齐、贴触发器书写终点侧）。
-        // 回折后仍越出视口右缘时同样回折：面板整体宽于视口时贴触发器一侧比另一侧更合理，
-        // 且 .viewport 的 max-width 兜底会把实际宽度裁回视口内。
-        vp.classList.toggle('flip-right', leftEdge < margin)
+        // 越出可视带左缘即回折（回折后 flip-right 类在 RTL 下镜像为左对齐、贴触发器书写终点侧）。
+        // 回折后仍越出可视带右缘时同样回折：面板整体宽于可视带时贴触发器一侧比另一侧更合理，
+        // 且 .viewport 的 max-width 兜底会把实际宽度裁回可视带内。
+        vp.classList.toggle('flip-right', leftEdge < bandLeft + margin)
         vp.classList.remove('flip-left')
       } else {
         // 缺省面板左缘贴触发器左缘；回折后右缘贴触发器右缘
         const unflippedLeft = navLeft + geo.localLeft
         const rightEdge = unflippedLeft + size.w
-        // 右边界只取视口右缘——导航栏盒宽不是硬边界（shrink-to-fit 栏宽只够装触发器，
+        // 右边界只取可视带右缘——导航栏盒宽不是硬边界（shrink-to-fit 栏宽只够装触发器，
         // 面板 min-width 200 几乎必然越过栏缘，按栏缘判定会让所有面板都右对齐）。
-        vp.classList.toggle('flip-right', rightEdge > vw - margin)
+        vp.classList.toggle('flip-right', rightEdge > bandRight - margin)
         vp.classList.remove('flip-left')
       }
     }
@@ -2405,7 +2420,7 @@ export class OASNavigationMenu extends OASElement {
     // flip-up 由 positionPortalPanel 用 fixed 坐标重算，此处按目标态跳过（off/内嵌走原位判定）
     if (!this.portalWanted()) {
       const bottom = vpRect.top + size.h
-      vp.classList.toggle('flip-up', bottom > vh - margin)
+      vp.classList.toggle('flip-up', bottom > bandBottom - margin)
     }
     // 箭头镜像 flip 状态：箭头挂 nav 下（viewport 外），面板翻转后箭头须换边贴合面板、
     // 尖端反向指向触发器——不镜像的话箭头悬空在翻转前的位置、背对触发器。

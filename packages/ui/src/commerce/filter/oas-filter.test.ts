@@ -499,4 +499,26 @@ describe('oas-filter', () => {
     await settled()
     expect(el.hasAttribute('open')).toBe(false)
   })
+
+  // —— visualViewport 可视带（offsetTop / offsetLeft）：面板翻转判定按可见带界定 ——
+
+  it('offsetTop=120、height=380：面板翻转判定按可视带 [120, 500] 界定', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    vi.stubGlobal('visualViewport', { width: 800, height: 380, offsetLeft: 0, offsetTop: 120, scale: 1 })
+    try {
+      const el = mount({ groups: GROUPS })
+      const bar = part(el, 'bar')!
+      const panel = part(el, 'panel')!
+      bar.getBoundingClientRect = () => ({ top: 300, bottom: 340 }) as DOMRect
+      panel.getBoundingClientRect = () => ({ height: 200 }) as DOMRect
+      el.setOpen(true)
+      await settled()
+      // 带内：下方 500 - 340 = 160 < 面板高 200，上方 300 - 120 = 180 > 下方 160 → 上翻
+      // （旧实现按 innerHeight=700：下方 360 >= 200 → 不翻转）
+      expect(panel.getAttribute('data-flip')).toBe('up')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

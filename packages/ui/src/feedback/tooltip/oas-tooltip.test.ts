@@ -2548,3 +2548,108 @@ describe('OAStooltip 增强能力（2026-09）', () => {
     expect(remove).toHaveBeenCalledWith('pointerup', expect.any(Function))
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：翻转与夹取按可见带界定 =====
+
+describe('OAStooltip visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  function stubBand(geo: { width: number; height: number; offsetLeft?: number; offsetTop?: number }) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      width: geo.width,
+      height: geo.height,
+      offsetLeft: geo.offsetLeft ?? 0,
+      offsetTop: geo.offsetTop ?? 0,
+      scale: 1,
+      addEventListener(type: string, fn: () => void) {
+        let set = listeners.get(type)
+        if (!set) listeners.set(type, (set = new Set()))
+        set.add(fn)
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true, writable: true })
+    return {
+      set(patch: Partial<typeof viewport>) {
+        Object.assign(viewport, patch)
+      },
+      fire(type: 'resize' | 'scroll') {
+        for (const fn of listeners.get(type) ?? []) fn()
+      },
+      listenerCount() {
+        let n = 0
+        for (const set of listeners.values()) n += set.size
+        return n
+      },
+      restore() {
+        if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+        else delete (window as { visualViewport?: unknown }).visualViewport
+      },
+    }
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+  })
+
+  it('offsetTop=120、height=380：夹取落在可视带 [120, 500] 内（不按 [0, 380]）', async () => {
+    setViewport(1024, 700)
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(el.querySelector('button')!, { left: 400, top: 20, width: 80, height: 32 })
+    stubRect(tip(el), { left: 0, top: 0, width: 120, height: 60 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 初算 top = 20 + 32 + 10 = 62 越出带顶 120 → 夹到 124（padding 4）；旧实现按 [0, 380] 保持 62
+    expect(tip(el).getAttribute('data-placement')).toBe('bottom')
+    expect(tip(el).style.top).toBe('124px')
+  })
+
+  it('offsetTop=120、height=380：下缘放不下时翻到上方并落在带内', async () => {
+    setViewport(1024, 700)
+    stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(el.querySelector('button')!, { left: 400, top: 440, width: 80, height: 32 })
+    stubRect(tip(el), { left: 0, top: 0, width: 120, height: 100 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 下方 472 + 100 + 10 = 582 > 500 → 上翻；top = 440 - 100 - 10 = 330（旧实现被夹到 380 - 100 - 4 = 276）
+    expect(tip(el).getAttribute('data-placement')).toBe('top')
+    expect(tip(el).style.top).toBe('330px')
+  })
+
+  it('offsetLeft=40：水平夹取落在 [40, ...] 带内', async () => {
+    setViewport(1024, 700)
+    stubBand({ width: 760, height: 380, offsetLeft: 40, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(el.querySelector('button')!, { left: 0, top: 200, width: 80, height: 32 })
+    stubRect(tip(el), { left: 0, top: 0, width: 120, height: 60 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    // 居中初值 40 - 60 = -20 → 夹到带左 40 + 4 = 44（旧实现夹到 4）
+    expect(tip(el).style.left).toBe('44px')
+  })
+
+  it('visualViewport scroll：可视带推移驱动开态重定位，关闭/断连退订', async () => {
+    setViewport(1024, 700)
+    const band = stubBand({ width: 1024, height: 380, offsetTop: 120 })
+    const el = mount({ content: 'x', placement: 'bottom' })
+    stubRect(el.querySelector('button')!, { left: 400, top: 20, width: 80, height: 32 })
+    stubRect(tip(el), { left: 0, top: 0, width: 120, height: 60 })
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(tip(el).style.top).toBe('124px')
+    expect(band.listenerCount(), '打开态订阅 vv resize + scroll 两路').toBe(2)
+    band.set({ offsetTop: 200 })
+    band.fire('scroll')
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(tip(el).style.top, '带顶推到 200 → 夹到 204').toBe('204px')
+    el.remove()
+    expect(band.listenerCount(), '断连退订 vv 监听').toBe(0)
+  })
+})

@@ -2082,3 +2082,48 @@ describe('OASMenubar shortcuts-in-editable', () => {
     expect(count, '显式 false 与缺省同义：none 档抑制生效').toEqual([])
   })
 })
+
+// ===== visualViewport 可视带（offsetTop / offsetLeft）：子菜单翻转按可见带界定 =====
+
+describe('OASMenubar visualViewport 可视带', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  const savedW = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+  const savedH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+
+  afterEach(() => {
+    document.body.focus()
+    document.body.innerHTML = ''
+    if (savedW) Object.defineProperty(window, 'innerWidth', savedW)
+    if (savedH) Object.defineProperty(window, 'innerHeight', savedH)
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: unknown }).visualViewport
+    document.documentElement.removeAttribute('dir')
+  })
+
+  it('offsetTop=120、offsetLeft=40：子菜单翻转按可视带 [40, 800] × [120, 500] 判定', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true })
+    Object.defineProperty(window, 'visualViewport', {
+      value: { width: 760, height: 380, offsetLeft: 40, offsetTop: 120, scale: 1 },
+      configurable: true,
+      writable: true,
+    })
+    const el = mount()
+    const item = topItems(el)[0]!
+    item.click()
+    const sub = el.shadowRoot!.querySelector<HTMLElement>('[part="submenu"][data-parent="file"]')!
+    Object.defineProperty(sub, 'offsetWidth', { value: 300, configurable: true })
+    Object.defineProperty(sub, 'offsetHeight', { value: 200, configurable: true })
+    const wrap = el.shadowRoot!.querySelector<HTMLElement>('.top-wrap[data-value="file"]')!
+    wrap.getBoundingClientRect = () =>
+      ({ left: 600, top: 40, right: 680, bottom: 72, width: 80, height: 32 }) as DOMRect
+    sub.getBoundingClientRect = () =>
+      ({ left: 600, top: 350, right: 900, bottom: 550, width: 300, height: 200 }) as DOMRect
+    item.click() // 收起
+    item.click() // 重新展开 → syncSubmenuPositions
+    // 右缘 600 + 300 = 900 > 带右 800 - 8 → 回折；下缘 350 + 200 = 550 > 带底 500 - 8 → 上翻
+    // （旧实现按布局视口 1024×700：900 ≤ 1016 且 550 ≤ 692 → 均不翻）
+    expect(sub.classList.contains('flip-right')).toBe(true)
+    expect(sub.classList.contains('flip-up')).toBe(true)
+  })
+})
