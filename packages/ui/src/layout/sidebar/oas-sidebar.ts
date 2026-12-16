@@ -855,6 +855,13 @@ export class OASSidebar extends OASElement {
   private drawerPortal: OverlayPortalSession | null = null
   /** 折叠 flyout portal 会话：单开互斥，与 flyoutOpen 同生命周期（off 回退原位） */
   private flyoutPortal: OverlayPortalSession | null = null
+  /**
+   * 移动触发钮 portal 会话：触发钮与抽屉面板同为 fixed 定位，捕获祖先（transform / contain
+   * 等改写 fixed 包含块）会一并命中入口按钮——抽屉经 portal 逃逸后触发钮仍被捕获（错位/被裁），
+   * 打开入口失联。独立轻量会话且 data-mobile 期间常驻（关闭抽屉不销毁——关闭态触发钮同样需要
+   * 逃逸），仅切桌面 / portal="off" / 断连时拆解还原。
+   */
+  private triggerPortal: OverlayPortalSession | null = null
 
   /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位 */
   private portalOn(): boolean {
@@ -880,6 +887,15 @@ export class OASSidebar extends OASElement {
     return out
   }
 
+  /** 触发钮跨位置查询（双位置）：portal 态在触发钮宿主 shadow，原位在组件 shadow */
+  private triggerQuery<T extends HTMLElement = HTMLElement>(): T | null {
+    return (
+      this.shadow.querySelector<T>('[part="trigger"]') ??
+      this.triggerPortal?.host.shadowRoot?.querySelector<T>('[part="trigger"]') ??
+      null
+    )
+  }
+
   /**
    * 深层活动元素（portal 感知）：面板搬入宿主后焦点 retarget——从 document.activeElement
    * （焦点所在 shadow 链的顶层宿主）逐层下钻 open shadow 取真实焦点（Tab 陷阱位次/打开
@@ -895,6 +911,70 @@ export class OASSidebar extends OASElement {
       active = inner
     }
     return active
+  }
+
+  /**
+   * 移动触发钮 portal 会话同步：data-mobile 生效且 portal 开启且组件根为 document 且非 SSR
+   * 且连接中时，把 `[part='trigger']` 移入 body 级轻量宿主（独立会话，不复用抽屉会话的层
+   * 容器——关闭抽屉须回收抽屉宿主，而关闭态触发钮仍需逃逸捕获祖先，故仅切桌面 /
+   * portal="off" / 断连时拆解还原）。
+   *
+   * 会话同步先于抽屉会话（update 调用序即层序前提）：触发钮宿主先挂，后挂的抽屉宿主经
+   * mountOverlayPortal 的层级协调（maxZ+1）抬升到触发钮宿主之上，遮罩/面板整层盖住触发钮
+   * （打开态不可误点）；computed z-index 解析不出的环境（happy-dom）由挂载 DOM 序兜底
+   * （后挂者后绘）。复用判定按「触发钮是否仍驻留宿主 shadow」：渲染路径重建 shadow 后
+   * 旧钮脱挂、新钮已在组件 shadow，此时先摘旧钮再拆会话重挂——destroy 的原位还原不会
+   * 产生第二颗触发钮。
+   *
+   * 嵌套 shadow 宿主（getRootNode 非 document）保守不迁移：触发钮保持原位（抽屉 portal
+   * 不受影响）；此类宿主的捕获场景留待按需扩展。
+   */
+  private syncTriggerPortal(): void {
+    const want =
+      this.hasAttribute('data-mobile') &&
+      this.portalOn() &&
+      this.isConnected &&
+      !isSsrRuntime() &&
+      this.getRootNode() === document
+    if (!want) {
+      this.destroyTriggerPortal()
+      return
+    }
+    if (this.triggerPortal) {
+      const hostTrigger = this.triggerPortal.host.shadowRoot?.querySelector<HTMLElement>('[part="trigger"]') ?? null
+      const shadowTrigger = this.shadow.querySelector<HTMLElement>('[part="trigger"]')
+      if (hostTrigger && !shadowTrigger) {
+        // 健康复用：触发钮仍驻留宿主 shadow，仅重镜像状态属性 + 刷新变量转发
+        this.triggerPortal.forwardVars()
+        return
+      }
+      // 会话失配（渲染路径重建 shadow / 外力还原）：旧钮仍在宿主内而组件 shadow 已有新钮时
+      // 先摘旧钮，防 destroy 原位还原出第二颗触发钮；随后拆会话按现势重挂
+      hostTrigger?.remove()
+      this.destroyTriggerPortal()
+    }
+    const trigger = this.shadow.querySelector<HTMLElement>('[part="trigger"]')
+    if (!trigger) return
+    const session = mountOverlayPortal({
+      component: 'sidebar-trigger',
+      style: STYLE,
+      panel: trigger,
+      owner: this,
+      zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
+      // 触发钮定位规则以 :host([data-mobile])（显示）与 :host([data-mobile][side='right'])
+      // （贴行内末端）为前提——状态属性镜像到宿主 div；RTL 物理换边随 inheritContext 的
+      // direction 转发生效（inset-inline-* 逻辑属性自动镜像）
+      mirrorHostAttrs: ['data-mobile', 'side'],
+      inheritContext: true,
+    })
+    if (!session) return
+    this.triggerPortal = session
+  }
+
+  /** 拆解触发钮 portal 会话：触发钮按原位锚点还原回组件 shadow，宿主移除（幂等） */
+  private destroyTriggerPortal(): void {
+    this.triggerPortal?.destroy()
+    this.triggerPortal = null
   }
 
   /**
@@ -1085,6 +1165,7 @@ export class OASSidebar extends OASElement {
     // portal 会话回收（开态 el.remove() 不留孤儿宿主——宿主与 document/window 监听随会话清账；
     // 重连后由 connectedCallback 的 update 首帧按打开边沿重建）
     this.destroyDrawerPortal()
+    this.destroyTriggerPortal()
     this.detachFlyoutPortal()
     // flyout 开态同步复位：开态属瞬态 UI（hover/键盘开启），重连后不自动还原；不复位会让
     // 在途 focusout 收口检查链仍以「归属本面板」通过首行校验继续空转重排。data-flyout-open
@@ -1221,7 +1302,8 @@ export class OASSidebar extends OASElement {
   private restoreDrawerFocus(): void {
     const target = this.drawerReturnFocus
     this.drawerReturnFocus = null
-    const trigger = this.shadow.querySelector<HTMLElement>('[part="trigger"]')
+    // 触发钮跨位置查询（portal 态触发钮在宿主 shadow，回焦目标不丢）
+    const trigger = this.triggerQuery<HTMLElement>()
     const restorable = !!target?.isConnected && target !== document.body && target !== document.documentElement
     const next = restorable ? target : trigger
     next?.focus({ preventScroll: true })
@@ -1544,6 +1626,9 @@ export class OASSidebar extends OASElement {
     // portal 会话同步先行（dropdown/contextmenu 先例；会话同步在焦点归还之后——关闭回焦目标
     // 是组件 shadow 内的触发钮/打开前元素，不依赖面板位置）：开→遮罩+面板落位宿主后再聚焦/
     // 播进入过渡（先聚焦后搬移会跨 shadow 丢焦点）；关→还原原位后再落关闭态（过渡原位播完）
+    // 触发钮会话先于抽屉会话：抽屉宿主后挂，层级协调把它抬到触发钮宿主之上（遮罩/面板
+    // 盖住触发钮的前提）；同拍挂载时挂载序即层序，顺序不得对调
+    this.syncTriggerPortal()
     this.syncDrawerPortal(drawerOpen)
     // flyout 开态宿主标记（expand-on-hover 展开规则的联动前提）随 update 兜底同步
     this.syncFlyoutOpenAttr()
@@ -1575,7 +1660,7 @@ export class OASSidebar extends OASElement {
     this.panelQuery<HTMLElement>('.mask')?.classList.toggle('open', drawerOpen)
 
     const toggle = this.shadow.querySelector<HTMLElement>('[part="toggle"]')
-    const trigger = this.shadow.querySelector<HTMLElement>('[part="trigger"]')
+    const trigger = this.triggerQuery<HTMLElement>()
     const close = this.panelQuery<HTMLElement>('[part="close"]')
     if (toggle) toggle.hidden = mobile || this.hasAttr('hide-toggle')
     if (trigger) trigger.hidden = !mobile

@@ -2298,7 +2298,11 @@ describe('OASSidebar portal 默认行为', () => {
   it('drawer-open 打开 → 遮罩+面板整层移入 body 级宿主（含状态镜像）；关闭 → 原位还原', () => {
     stubMatchMedia(true)
     const el = mount({ portal: 'on', side: 'left' })
-    el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.click()
+    // 触发钮 portal 化后驻留触发钮宿主 shadow（跨位置点击；机制见「portal 移动触发钮」describe）
+    document
+      .querySelector<HTMLElement>('.oas-portal-sidebar-trigger')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+      .click()
     const host = portalHost('drawer')
     expect(host, '打开后 portal 宿主在场').toBeInstanceOf(HTMLElement)
     const layer = host!.shadowRoot!.querySelector<HTMLElement>('.drawer-layer')
@@ -3812,5 +3816,150 @@ describe('OASSidebar isComposedWithin 边界判定语义', () => {
     // 负例保底：断连孤儿（上溯链无 body）仍 false
     const orphan = document.createElement('div')
     expect(composedWithin(el, orphan, document.body), '断连孤儿非 body 后代').toBe(false)
+  })
+})
+
+// —— portal 移动触发钮（捕获祖先逃逸）：触发钮与抽屉面板同为 fixed 定位，捕获祖先
+//    （transform / contain 等改写 fixed 包含块）会一并命中入口按钮——抽屉经 portal 逃逸后
+//    触发钮仍被捕获（错位/被裁），打开入口失联。修法：data-mobile 生效且 portal 开启且
+//    组件根为 document 且非 SSR 时，触发钮移入 body 级轻量宿主（独立会话，关闭抽屉不销毁，
+//    切桌面 / portal="off" / 断连时拆解还原）。本块锁机制层结构断言；几何钉视口/命中/遮罩
+//    盖钮由真浏览器 e2e（sidebar-trigger-portal）覆盖——happy-dom 对 computed z-index 与
+//    elementFromPoint 解析受限。
+describe('OASSidebar portal 移动触发钮（捕获祖先逃逸）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    vi.unstubAllGlobals()
+  })
+
+  const triggerHost = (): HTMLElement | null => document.querySelector<HTMLElement>('.oas-portal-sidebar-trigger')
+  const triggerIn = (host: HTMLElement | null): HTMLElement | null =>
+    host?.shadowRoot?.querySelector<HTMLElement>('[part="trigger"]') ?? null
+  const ITEMS = JSON.stringify([{ label: '首页', value: 'home', icon: 'star' }])
+
+  it('移动态 + portal 默认开启：触发钮挂入 body 级 portal 宿主（shadow 无残留、无重复、状态镜像）', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    const host = triggerHost()
+    expect(host, '触发钮 portal 宿主在场').toBeInstanceOf(HTMLElement)
+    expect(host!.hasAttribute('data-mobile'), 'data-mobile 镜像到宿主（:host([data-mobile]) 规则前提）').toBe(true)
+    const trigger = triggerIn(host)
+    expect(trigger, '触发钮在宿主 shadow 内').toBeInstanceOf(HTMLElement)
+    expect(trigger!.hidden, '移动态触发钮可见').toBe(false)
+    expect(el.shadowRoot!.querySelector('[part="trigger"]'), '组件 shadow 无触发钮残留').toBeNull()
+  })
+
+  it('桌面态（含 portal 开启）：无触发钮宿主（非移动态零变化）', () => {
+    stubMatchMedia(false)
+    const el = mount({ portal: 'on', items: ITEMS })
+    expect(triggerHost(), '桌面不建触发钮宿主').toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="trigger"]'), '触发钮留在组件 shadow').toBeInstanceOf(HTMLElement)
+  })
+
+  it('点击宿主内触发钮打开抽屉：抽屉宿主同在且挂于触发钮宿主之后（层序前提），开态无重复触发钮', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    triggerIn(triggerHost())!.click()
+    expect(el.hasAttribute('drawer-open'), '点击宿主内触发钮可开抽屉').toBe(true)
+    const drawer = document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer')
+    expect(drawer, '抽屉宿主在场').toBeInstanceOf(HTMLElement)
+    const order = [...document.body.children]
+    expect(
+      order.indexOf(drawer!) > order.indexOf(triggerHost()!),
+      '抽屉宿主挂于触发钮宿主之后（z 相等环境 DOM 序兜底遮罩盖钮；真浏览器由层级协调抬升）',
+    ).toBe(true)
+    expect(el.shadowRoot!.querySelector('[part="trigger"]'), '开态组件 shadow 无触发钮（无重复）').toBeNull()
+    expect(triggerIn(triggerHost()), '开态触发钮仍驻留自身宿主').toBeInstanceOf(HTMLElement)
+  })
+
+  it('side=right：宿主镜像 side 属性（右缘定位规则前提）；动态改侧随 forwardVars 重镜像', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', side: 'right', items: ITEMS })
+    expect(triggerHost()!.getAttribute('side'), 'side 镜像到宿主').toBe('right')
+    el.setAttribute('side', 'left')
+    expect(triggerHost()!.getAttribute('side'), '改侧后镜像跟随').toBe('left')
+    el.removeAttribute('side')
+    expect(triggerHost()!.hasAttribute('side'), 'side 移除后镜像同步移除').toBe(false)
+  })
+
+  it('关闭抽屉：触发钮宿主保留（关闭态仍需逃逸）、节点引用不变、焦点归还宿主内触发钮、可再点重开', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    const trigger = triggerIn(triggerHost())!
+    trigger.focus()
+    trigger.click()
+    expect(el.hasAttribute('drawer-open')).toBe(true)
+    el.closeDrawer()
+    expect(el.hasAttribute('drawer-open')).toBe(false)
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '抽屉宿主回收').toBeNull()
+    expect(triggerHost(), '触发钮宿主保留（关闭态触发钮仍需逃逸捕获祖先）').toBeInstanceOf(HTMLElement)
+    expect(trigger.isConnected, '触发钮节点引用不变（搬移非重建）').toBe(true)
+    expect(triggerIn(triggerHost()), '触发钮仍在宿主 shadow 内').toBe(trigger)
+    expect((trigger.getRootNode() as ShadowRoot).activeElement, '焦点归还宿主内触发钮').toBe(trigger)
+    trigger.click()
+    expect(el.hasAttribute('drawer-open'), '再次点击可重开').toBe(true)
+    el.closeDrawer()
+  })
+
+  it('切桌面（断点变化）：触发钮还原回组件 shadow 原位、双宿主回收、无重复', () => {
+    const mq = stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    triggerIn(triggerHost())!.click()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '前置：抽屉开态宿主在场').toBeInstanceOf(HTMLElement)
+    mq.setMatches(false)
+    expect(triggerHost(), '触发钮宿主回收').toBeNull()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '抽屉宿主回收').toBeNull()
+    const triggers = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="trigger"]')
+    expect(triggers.length, '还原后恰一颗触发钮（无重复）').toBe(1)
+    expect(triggers[0]!.hidden, '桌面态隐藏').toBe(true)
+    expect(el.shadowRoot!.lastElementChild!.classList.contains('mask'), '遮罩回模板末位').toBe(true)
+    expect(el.shadowRoot!.querySelector('aside')!.nextElementSibling, '触发钮还原到 aside 与遮罩之间（原位次）').toBe(
+      triggers[0],
+    )
+  })
+
+  it('移动态切 portal="off"：触发钮还原回组件 shadow、宿主回收无孤儿', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    expect(triggerHost(), '前置：宿主在场').toBeInstanceOf(HTMLElement)
+    el.setAttribute('portal', 'off')
+    expect(triggerHost(), 'off 后宿主回收').toBeNull()
+    expect(el.shadowRoot!.querySelectorAll('[part="trigger"]').length, '还原后恰一颗触发钮').toBe(1)
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.hidden, 'off 移动态触发钮仍可见').toBe(false)
+  })
+
+  it('打开态 remove() 断连：双宿主回收、shadow 内恰一颗触发钮；重连后按打开态重建', () => {
+    stubMatchMedia(true)
+    const el = mount({ portal: 'on', items: ITEMS })
+    triggerIn(triggerHost())!.click()
+    expect(document.querySelector('.oas-portal-sidebar-drawer')).toBeInstanceOf(HTMLElement)
+    el.remove()
+    expect(triggerHost(), '断连后触发钮宿主回收').toBeNull()
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '断连后抽屉宿主回收').toBeNull()
+    expect(el.shadowRoot!.querySelectorAll('[part="trigger"]').length, '还原后恰一颗触发钮（无重复）').toBe(1)
+    document.body.appendChild(el)
+    expect(el.hasAttribute('drawer-open'), '重连后抽屉仍为打开态').toBe(true)
+    expect(triggerHost(), '重连重建触发钮宿主').toBeInstanceOf(HTMLElement)
+    expect(document.querySelector('.oas-portal-sidebar-drawer'), '重连重建抽屉宿主').toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('[part="trigger"]'), '重连后触发钮随会话移入宿主').toBeNull()
+    el.closeDrawer()
+  })
+
+  it('嵌套 shadow 宿主（getRootNode 非 document）：触发钮保持原位不建宿主（保守守卫）', () => {
+    stubMatchMedia(true)
+    const wrapper = document.createElement('div')
+    wrapper.attachShadow({ mode: 'open' })
+    wrapper.shadowRoot!.innerHTML = '<oas-sidebar portal="on"></oas-sidebar>'
+    document.body.appendChild(wrapper)
+    const el = wrapper.shadowRoot!.querySelector('oas-sidebar')!
+    expect(el.getRootNode(), '前置：组件嵌在 shadow 树内').not.toBe(document)
+    expect(document.querySelector('.oas-portal-sidebar-trigger'), '嵌套 shadow 不建触发钮宿主').toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="trigger"]'), '触发钮留在自身 shadow').toBeInstanceOf(HTMLElement)
   })
 })
