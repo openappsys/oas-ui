@@ -503,3 +503,365 @@ test('drawer 自定义 slot=footer + append-to=body：Tab 循环不出 body、Es
   })
   expect(await page.evaluate(() => document.activeElement?.id), 'Esc 关闭后焦点归还触发器').toBe('portal-focus-trigger')
 })
+
+// —— I-1：打开态带命名插槽直接 remove()——断连 slotchange → update() 重入 onOpenStart()
+//    曾永久锁死页面滚动（重入重新 lockBodyScroll/pushStack/pushEscapeLayer 且无人释放） ——
+
+test('drawer 打开态（命名插槽）直接 remove()：body 不被断连重入锁死、无孤儿宿主、重开层级不膨胀', async ({ page }) => {
+  await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-drawer')
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-drawer')
+    comp.id = 'i1-remove-comp'
+    comp.setAttribute('append-to', 'body')
+    comp.setAttribute('visible', '')
+    comp.innerHTML = `<p>正文</p><span slot="title">标题</span><div slot="footer">底栏</div>`
+    document.body.appendChild(comp)
+  })
+  await page.waitForFunction(
+    () => {
+      const comp = document.querySelector('#i1-remove-comp')
+      const host = [...document.querySelectorAll('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      const panel = host?.shadowRoot?.querySelector('[part="panel"]')
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const zBefore = await page.evaluate(() => {
+    const comp = document.querySelector('#i1-remove-comp')
+    const host = [...document.querySelectorAll('.oas-portal-drawer')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )!
+    return host.shadowRoot!.querySelector<HTMLElement>('.mask')!.style.zIndex
+  })
+  expect(await page.evaluate(() => document.body.style.overflow), '打开态滚动锁已建立（基线）').toBe('hidden')
+  // 打开稳定后直接 remove()
+  await page.evaluate(() => document.querySelector('#i1-remove-comp')!.remove())
+  // 微任务（slotchange → update 断连重入）+ 宏任务后：滚动必须已解锁（曾永久 hidden）
+  await page.waitForFunction(() => document.body.style.overflow === '', null, { timeout: 5000 })
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-drawer').length), '无孤儿 portal 宿主').toBe(
+    0,
+  )
+  // 后续新开 drawer 层级不膨胀（幽灵栈已随断连清空：z 档位与移除前一致）
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-drawer')
+    comp.id = 'i1-fresh-comp'
+    comp.setAttribute('append-to', 'body')
+    comp.setAttribute('visible', '')
+    comp.innerHTML = '<p>新抽屉</p>'
+    document.body.appendChild(comp)
+  })
+  await page.waitForFunction(
+    () => {
+      const comp = document.querySelector('#i1-fresh-comp')
+      const host = [...document.querySelectorAll('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      const panel = host?.shadowRoot?.querySelector('[part="panel"]')
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const zAfter = await page.evaluate(() => {
+    const comp = document.querySelector('#i1-fresh-comp')
+    const host = [...document.querySelectorAll('.oas-portal-drawer')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )!
+    return host.shadowRoot!.querySelector<HTMLElement>('.mask')!.style.zIndex
+  })
+  expect(zAfter, '幽灵出栈：新开 drawer z 档位不膨胀').toBe(zBefore)
+  // 新抽屉关闭后滚动解锁（无幽灵滚动锁/Esc 层残留）
+  await page.evaluate(() => document.querySelector('#i1-fresh-comp')!.removeAttribute('visible'))
+  await page.waitForFunction(() => document.body.style.overflow === '', null, { timeout: 5000 })
+  // 重连被移除的抽屉（visible 属性仍在）：正常走完整打开路径（重新加锁/桥接），关闭后解锁
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-drawer')
+    comp.id = 'i1-reconnect-comp'
+    comp.setAttribute('append-to', 'body')
+    comp.setAttribute('visible', '')
+    comp.innerHTML = `<p>正文</p><span slot="title">标题</span><div slot="footer">底栏</div>`
+    document.body.appendChild(comp)
+  })
+  await page.waitForFunction(
+    () => {
+      const comp = document.querySelector('#i1-reconnect-comp')
+      const host = [...document.querySelectorAll('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      const panel = host?.shadowRoot?.querySelector('[part="panel"]')
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  expect(await page.evaluate(() => document.body.style.overflow), '重连后正常打开并加锁').toBe('hidden')
+  await page.evaluate(() => document.querySelector('#i1-reconnect-comp')!.removeAttribute('visible'))
+  await page.waitForFunction(() => document.body.style.overflow === '', null, { timeout: 5000 })
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-drawer').length), '关闭后无残留宿主').toBe(0)
+})
+
+// —— M-1：关闭动画中途 remove() 再重连（无 visible）——closing 曾恒 true，
+//    命令式 dispose（isNeverOpenedOrClosed 判定 closing）永久等待永不到来的 oas-closed ——
+
+test('modal 关闭动画中途 remove() 再重连：closing 复位、命令式销毁判定恢复', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-modal')
+    comp.id = 'm1-modal-comp'
+    const p = document.createElement('p')
+    p.textContent = '正文'
+    comp.appendChild(p)
+    document.body.appendChild(comp)
+    comp.setAttribute('visible', '')
+    ;(window as unknown as { __m1modal?: Element }).__m1modal = comp
+  })
+  await page.waitForFunction(
+    () => (window as unknown as { __m1modal?: { opened?: boolean } }).__m1modal?.opened === true,
+    null,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => (window as unknown as { __m1modal: HTMLElement }).__m1modal!.removeAttribute('visible'))
+  // 等关闭淡出过渡已启动（确定性「动画中途」，替代固定 waitForTimeout）再移除
+  await page.waitForFunction(
+    () => {
+      const dlg = (window as unknown as { __m1modal?: HTMLElement }).__m1modal?.shadowRoot?.querySelector(
+        '[part="dialog"]',
+      )
+      return dlg != null && Number(getComputedStyle(dlg).opacity) < 0.99
+    },
+    null,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => (window as unknown as { __m1modal: HTMLElement }).__m1modal!.remove())
+  // 断连清理同步完成；两帧真实时间推进后重连（无 visible）
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => document.body.appendChild((window as unknown as { __m1modal: HTMLElement }).__m1modal!))
+  const state = await page.evaluate(() => {
+    const el = (
+      window as unknown as {
+        __m1modal?: HTMLElement & { opened?: boolean; closing?: boolean }
+      }
+    ).__m1modal!
+    return { closing: el.closing, disposable: !el.hasAttribute('visible') && !el.opened && !el.closing }
+  })
+  expect(state.closing, '重连后 closing 复位（曾恒 true 致 dispose 永久等待）').toBe(false)
+  expect(state.disposable, '命令式销毁判定（isNeverOpenedOrClosed 同口径）恢复「已完全关闭」').toBe(true)
+})
+
+test('drawer 关闭动画中途 remove() 再重连：closing 复位、命令式销毁判定恢复', async ({ page }) => {
+  await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-drawer')
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-drawer')
+    comp.id = 'm1-drawer-comp'
+    const p = document.createElement('p')
+    p.textContent = '正文'
+    comp.appendChild(p)
+    document.body.appendChild(comp)
+    comp.setAttribute('visible', '')
+    ;(window as unknown as { __m1drawer?: Element }).__m1drawer = comp
+  })
+  await page.waitForFunction(
+    () => (window as unknown as { __m1drawer?: { opened?: boolean } }).__m1drawer?.opened === true,
+    null,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => (window as unknown as { __m1drawer: HTMLElement }).__m1drawer!.removeAttribute('visible'))
+  // 等关闭滑出过渡已启动（确定性「动画中途」，替代固定 waitForTimeout）再移除
+  await page.waitForFunction(
+    () => {
+      const panel = (window as unknown as { __m1drawer?: HTMLElement }).__m1drawer?.shadowRoot?.querySelector(
+        '[part="panel"]',
+      )
+      return panel != null && getComputedStyle(panel).transform !== 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => (window as unknown as { __m1drawer: HTMLElement }).__m1drawer!.remove())
+  // 断连清理同步完成；两帧真实时间推进后重连（无 visible）
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => document.body.appendChild((window as unknown as { __m1drawer: HTMLElement }).__m1drawer!))
+  const state = await page.evaluate(() => {
+    const el = (
+      window as unknown as {
+        __m1drawer?: HTMLElement & { opened?: boolean; closing?: boolean }
+      }
+    ).__m1drawer!
+    return { closing: el.closing, disposable: !el.hasAttribute('visible') && !el.opened && !el.closing }
+  })
+  expect(state.closing, '重连后 closing 复位（曾恒 true 致 dispose 永久等待）').toBe(false)
+  expect(state.disposable, '命令式销毁判定（isNeverOpenedOrClosed 同口径）恢复「已完全关闭」').toBe(true)
+})
+
+// —— M-3：焦点陷阱圈首末位为嵌套自定义元素（oas-button / oas-input 内层控件）——
+//    collectFocusables 穿透 shadow 收集内层原生控件作圈首末，而 resolveActive 曾返回外层
+//    宿主（或 inline 模式返回 null），active === last 不成立 → Tab/Shift+Tab 漏出 body ——
+
+/** 聚焦嵌套自定义元素的内层原生控件（真实浏览器 document.activeElement 重定向为宿主） */
+const focusNestedControl = (p: import('@playwright/test').Page, winKey: string, innerSel: string): Promise<void> =>
+  p.evaluate(
+    ({ winKey, innerSel }) => {
+      const wrap = (window as unknown as Record<string, HTMLElement | undefined>)[winKey]!
+      ;(wrap.shadowRoot!.querySelector(innerSel) as HTMLElement).focus()
+    },
+    { winKey, innerSel },
+  )
+
+test('drawer footer 插槽 oas-button 收尾：Tab/Shift+Tab 循环不出 body（append-to=body portal 模式）', async ({
+  page,
+}) => {
+  await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-drawer')
+  await page.waitForFunction(() => customElements.get('oas-button') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-drawer')
+    comp.id = 'm3-drawer-portal'
+    comp.setAttribute('append-to', 'body')
+    comp.setAttribute('visible', '')
+    const p = document.createElement('p')
+    p.textContent = '正文'
+    comp.appendChild(p)
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    const btn = document.createElement('oas-button')
+    btn.textContent = '确定'
+    footer.appendChild(btn)
+    comp.appendChild(footer)
+    document.body.appendChild(comp)
+    ;(window as unknown as { __m3drawerBtn?: Element }).__m3drawerBtn = btn
+  })
+  await page.waitForFunction(
+    () => {
+      const comp = document.querySelector('#m3-drawer-portal')
+      const host = [...document.querySelectorAll('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      const panel = host?.shadowRoot?.querySelector('[part="panel"]')
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  await focusNestedControl(page, '__m3drawerBtn', 'button')
+  expect(
+    await page.evaluate(
+      () => document.activeElement === (window as unknown as { __m3drawerBtn?: Element }).__m3drawerBtn,
+    ),
+    '焦点在嵌套 oas-button（宿主重定向）',
+  ).toBe(true)
+  // 圈末位 Tab：拦截回圈首 ✕（portal 宿主 shadow 内 → activeElement = portal 宿主 div），不漏出 body
+  await page.keyboard.press('Tab')
+  // 诊断（一次性）：宿主数量 / 焦点是否落在 comp 自有宿主上
+  const probe = await page.evaluate(() => {
+    const comp = document.querySelector('#m3-drawer-portal')
+    const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')]
+    const owned = hosts.filter(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )
+    return {
+      count: hosts.length,
+      ownedCount: owned.length,
+      onOwnedHost: owned.includes(document.activeElement as HTMLElement),
+    }
+  })
+  expect(probe.count, 'portal 宿主数量诊断').toBe(1)
+  expect(probe.onOwnedHost, 'Tab 回圈首（portal 宿主持有焦点）').toBe(true)
+  expect(await page.evaluate(WITHIN_REACH('#m3-drawer-portal')), '焦点不出可达区域').toBe(true)
+  // Shift+Tab：回圈末（嵌套 oas-button 宿主）
+  await page.keyboard.press('Shift+Tab')
+  expect(
+    await page.evaluate(
+      () => document.activeElement === (window as unknown as { __m3drawerBtn?: Element }).__m3drawerBtn,
+    ),
+    'Shift+Tab 回嵌套圈末（oas-button 宿主）',
+  ).toBe(true)
+})
+
+test('drawer footer 插槽 oas-button 收尾：Tab/Shift+Tab 循环不出 body（inline 模式）', async ({ page }) => {
+  await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-drawer')
+  await page.waitForFunction(() => customElements.get('oas-button') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-drawer')
+    comp.id = 'm3-drawer-inline'
+    comp.setAttribute('visible', '')
+    const p = document.createElement('p')
+    p.textContent = '正文'
+    comp.appendChild(p)
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    const btn = document.createElement('oas-button')
+    btn.textContent = '确定'
+    footer.appendChild(btn)
+    comp.appendChild(footer)
+    document.body.appendChild(comp)
+    ;(window as unknown as { __m3inlineBtn?: Element }).__m3inlineBtn = btn
+  })
+  await page.waitForFunction(
+    () => {
+      const panel = document.querySelector('#m3-drawer-inline')?.shadowRoot?.querySelector('[part="panel"]')
+      return panel != null && getComputedStyle(panel).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  await focusNestedControl(page, '__m3inlineBtn', 'button')
+  await page.keyboard.press('Tab')
+  expect(
+    await page.evaluate(() => document.activeElement === document.querySelector('#m3-drawer-inline')),
+    'Tab 回圈首（✕ 在组件 shadow 内，焦点宿主重定向为组件元素）',
+  ).toBe(true)
+  expect(await page.evaluate(WITHIN_REACH('#m3-drawer-inline')), '焦点不出可达区域').toBe(true)
+  await page.keyboard.press('Shift+Tab')
+  expect(
+    await page.evaluate(
+      () => document.activeElement === (window as unknown as { __m3inlineBtn?: Element }).__m3inlineBtn,
+    ),
+    'Shift+Tab 回嵌套圈末（oas-button 宿主）',
+  ).toBe(true)
+})
+
+test('modal no-footer 默认插槽 oas-input 收尾：Tab/Shift+Tab 循环不出 body（inline 模式）', async ({ page }) => {
+  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-modal')
+  await page.waitForFunction(() => customElements.get('oas-input') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    const comp = document.createElement('oas-modal')
+    comp.id = 'm3-modal-inline'
+    comp.setAttribute('no-footer', '')
+    const p = document.createElement('p')
+    p.textContent = '正文'
+    comp.appendChild(p)
+    const input = document.createElement('oas-input')
+    comp.appendChild(input)
+    document.body.appendChild(comp)
+    comp.setAttribute('visible', '')
+    ;(window as unknown as { __m3modalInput?: Element }).__m3modalInput = input
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#m3-modal-inline')?.shadowRoot?.querySelector('[part="dialog"]') != null,
+    null,
+    { timeout: 5000 },
+  )
+  await focusNestedControl(page, '__m3modalInput', 'input')
+  // 圈末位 Tab：拦截回圈首 ✕（组件 shadow 内 → activeElement = 组件元素），不漏出 body
+  await page.keyboard.press('Tab')
+  expect(
+    await page.evaluate(() => document.activeElement === document.querySelector('#m3-modal-inline')),
+    'Tab 回圈首（焦点宿主重定向为组件元素）',
+  ).toBe(true)
+  expect(await page.evaluate(WITHIN_REACH('#m3-modal-inline')), '焦点不出可达区域').toBe(true)
+  await page.keyboard.press('Shift+Tab')
+  expect(
+    await page.evaluate(
+      () => document.activeElement === (window as unknown as { __m3modalInput?: Element }).__m3modalInput,
+    ),
+    'Shift+Tab 回嵌套圈末（oas-input 宿主）',
+  ).toBe(true)
+})

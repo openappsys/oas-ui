@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASModal } from './index.js'
 import { OASDrawer } from '../drawer/index.js'
+import { OASButton } from '../../basic/button/index.js'
+import { OASInput } from '../../form/input/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
 import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
@@ -374,10 +376,67 @@ describe('OASModal', () => {
     // 模拟表单 modal：slot 内放一个嵌套 input，焦点落在其内层
     const input = document.createElement('input')
     el.appendChild(input)
+    // 圈末位占位按钮：被聚焦的输入框不是圈边界 → Tab 不拦截不打断（末位拦截是正确循环语义）
+    const tail = document.createElement('button')
+    el.appendChild(tail)
     input.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     // happy-dom 无原生 Tab 移动，断言焦点未被拉回对话框按钮（仍在输入框）
     expect(document.activeElement).toBe(input)
+  })
+
+  // —— M-3：圈首末位为嵌套自定义元素（oas-input / oas-button 内层控件）时，resolveActive
+  //    须向下解析到真实焦点控件——否则首末位比较不成立，Tab/Shift+Tab 在圈边界漏出对话框 ——
+
+  it('焦点陷阱：圈末位为嵌套自定义元素（oas-input 内层输入框）时 Tab 回圈首（M-3）', async () => {
+    const el = mount({ visible: '', 'no-footer': '' })
+    await Promise.resolve()
+    const wrap = new OASInput()
+    el.appendChild(wrap)
+    await Promise.resolve()
+    const inner = wrap.shadowRoot!.querySelector<HTMLElement>('input[part="input"]')!
+    inner.focus()
+    expect(document.activeElement).toBe(wrap) // happy-dom 把 shadow 焦点重定向为宿主
+    // 圈末位 Tab：拦截回圈首（✕）——✕ 在组件 shadow 内，焦点宿主重定向为组件元素
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    expect(document.activeElement, 'Tab 从嵌套圈末回圈首（不漏出）').toBe(el)
+  })
+
+  it('焦点陷阱：圈首末位均为嵌套自定义元素时双向循环不漏出（M-3：首位 Shift+Tab）', async () => {
+    const el = mount({ visible: '', 'no-footer': '', 'no-close-btn': '' })
+    await Promise.resolve()
+    const inWrap = new OASInput()
+    const btnWrap = new OASButton()
+    el.append(inWrap, btnWrap)
+    await Promise.resolve()
+    const innerInput = inWrap.shadowRoot!.querySelector<HTMLElement>('input[part="input"]')!
+    const innerBtn = btnWrap.shadowRoot!.querySelector<HTMLElement>('button[part="button"]')!
+    innerInput.focus()
+    // 圈首（内层输入框）Shift+Tab → 回圈末（oas-button 内层按钮）
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true }))
+    expect(document.activeElement, 'Shift+Tab 从嵌套圈首回嵌套圈末').toBe(btnWrap)
+  })
+
+  it('焦点陷阱：portal 态圈末位为嵌套自定义元素（oas-button）时 Tab 回圈首（M-3）', async () => {
+    const el = new OASModal()
+    el.setAttribute('visible', '')
+    el.setAttribute('append-to', 'body')
+    el.setAttribute('no-footer', '')
+    el.innerHTML = '<p>内容</p>'
+    const wrap = new OASButton()
+    wrap.textContent = '确定'
+    el.appendChild(wrap)
+    document.body.appendChild(el)
+    await Promise.resolve()
+    const portal = document.querySelector('[data-oas-modal-portal]')!
+    const inner = wrap.shadowRoot!.querySelector<HTMLElement>('button[part="button"]')!
+    inner.focus()
+    expect(document.activeElement).toBe(wrap)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    // 圈首 ✕ 在 portal 宿主 shadow 内：焦点宿主重定向为 portal 宿主 div
+    expect(document.activeElement, 'Tab 从嵌套圈末回圈首（portal 态向下解析焦点）').toBe(portal)
+    el.removeAttribute('visible')
+    portal.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
   })
 
   it('焦点陷阱：多实例并存时仅最上层 modal 接管', async () => {
@@ -1320,6 +1379,31 @@ describe('OASModal 二期能力增强', () => {
     expect(el.isConnected).toBe(true)
     endClose(el)
     expect(el.isConnected).toBe(false)
+  })
+
+  // —— M-1：关闭动画中途 remove() 再重连（无 visible），closing 必须复位——否则命令式
+  //    dispose（isNeverOpenedOrClosed 判定 closing）永久等待永不到来的 oas-closed ——
+
+  it('关闭动画中途断开再重连：closing 复位、命令式销毁判定恢复（M-1）', async () => {
+    const el = mount({ visible: '' })
+    await Promise.resolve()
+    el.removeAttribute('visible') // 关闭动画开始（closing=true）
+    expect(el.closing).toBe(true)
+    el.remove() // 动画中途直接拔除
+    await new Promise((r) => setTimeout(r, 0))
+    document.body.appendChild(el) // 重连（无 visible）
+    await Promise.resolve()
+    expect(el.closing, '断连复位 wasOpen：重连后 closing=false（dispose 不再永久等待）').toBe(false)
+    // 命令式销毁判定（isNeverOpenedOrClosed 同口径）恢复「已完全关闭」→ dispose 可直接移除
+    expect(!el.hasAttribute('visible') && !el.opened && !el.closing, '命令式销毁判定恢复').toBe(true)
+    // 动画机制仍健康：重开 → 关闭 → oas-closed 正常派发
+    const closed = new Promise<void>((resolve) => el.addEventListener('oas-closed', () => resolve(), { once: true }))
+    el.setAttribute('visible', '')
+    await Promise.resolve()
+    el.removeAttribute('visible')
+    dialogOf(el).dispatchEvent(new Event('transitionend'))
+    await closed
+    expect(el.closing, '重开再关后 closing 复位（动画链路无残留）').toBe(false)
   })
 
   // ===== P22 点击位置动画原点 =====

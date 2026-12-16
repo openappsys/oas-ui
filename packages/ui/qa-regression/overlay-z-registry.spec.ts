@@ -290,3 +290,88 @@ test('modal 内 append-to tooltip：另一 modal 开/关触发重算，前者不
   expect(after.hitInTip, 'm2 关闭后 tooltip 仍可命中').toBe(true)
   expect((page as ConsolePage).__oasConsole, 'console 零告警').toEqual([])
 })
+
+test('tour 打开态（append-to + slot）直接 remove：滚动锁不复活、无幽灵浮层宿主', async ({ page }) => {
+  await openIsolatedPage(
+    page,
+    `<oas-tour id="tour-x" append-to="body" open lock-scroll steps='[{"title":"t","mode":"dialog"}]'>
+      <button slot="actions">操作</button>
+    </oas-tour>`,
+  )
+  await page.waitForFunction(() => document.getElementById('tour-x')?.shadowRoot != null)
+  await page.waitForSelector('.oas-portal-tour')
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden')
+
+  // 打开态直接 remove：destroyPortal 还原插槽 → slotchange → update()（断连态微任务）；
+  // 断连态的 update 挂载分支不得复活滚动锁与 portal 宿主
+  await page.evaluate(() => document.getElementById('tour-x')!.remove())
+  // 等微任务 + 宏任务（真实浏览器 slotchange 为异步派发）
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 80)))
+  expect(await page.evaluate(() => document.body.style.overflow), '断连后滚动锁不得复活').toBe('')
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-tour').length), '无幽灵浮层宿主').toBe(0)
+  expect((page as ConsolePage).__oasConsole, 'console 零告警').toEqual([])
+})
+
+test('tour remove 后 Esc 交给可见 tooltip：幽灵层不吞键，重连 tour 后 Esc 恢复', async ({ page }) => {
+  await openIsolatedPage(
+    page,
+    `<oas-tooltip id="tip-a" content="可见提示" open>
+      <button type="button">触发</button>
+    </oas-tooltip>`,
+  )
+  await page.waitForFunction(() => document.getElementById('tip-a')?.shadowRoot != null)
+  // 再开一个带命名插槽的 tour（Esc 层压在 tooltip 之上）。remove 后元素脱离文档树，
+  // getElementById 找不到——挂到 window 上持有引用供断连态断言与重连
+  await page.evaluate(() => {
+    const tour = document.createElement('oas-tour')
+    tour.setAttribute('open', '')
+    tour.setAttribute('append-to', 'body')
+    tour.setAttribute('steps', '[{"title":"t","mode":"dialog"}]')
+    tour.innerHTML = '<button slot="actions">操作</button>'
+    tour.addEventListener('oas-cancel', () => {
+      const w = window as unknown as { __ghostCancels?: number }
+      w.__ghostCancels = (w.__ghostCancels ?? 0) + 1
+    })
+    document.body.appendChild(tour)
+    ;(window as unknown as { __tourY?: Element }).__tourY = tour
+  })
+  await page.waitForFunction(() => document.getElementById('tip-a')?.shadowRoot?.querySelector('[part="tip"]') != null)
+  await page.waitForSelector('.oas-portal-tour')
+
+  // 打开态直接 remove：断连微任务不得复活幽灵 Esc 层
+  await page.evaluate(() => (window as unknown as { __tourY: Element }).__tourY.remove())
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 80)))
+
+  // Esc 应关闭可见 tooltip（幽灵 tour 层不得抢消费）
+  await page.keyboard.press('Escape')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document
+          .getElementById('tip-a')!
+          .shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
+          .getAttribute('aria-hidden'),
+      ),
+    )
+    .toBe('true')
+  expect(
+    await page.evaluate(() => (window as { __ghostCancels?: number }).__ghostCancels ?? 0),
+    '已断连 tour 不得收到 oas-cancel',
+  ).toBe(0)
+  expect(
+    await page.evaluate(() => (window as unknown as { __tourY: Element }).__tourY.hasAttribute('open')),
+    '已断连 tour 的 open 不得被幽灵层摘除',
+  ).toBe(true)
+
+  // 重连 tour：Esc 层幂等补挂，Esc 恢复关闭 tour 自身
+  await page.evaluate(() => document.body.appendChild((window as unknown as { __tourY: Element }).__tourY))
+  await page.keyboard.press('Escape')
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __tourY: Element }).__tourY.hasAttribute('open')))
+    .toBe(false)
+  expect(
+    await page.evaluate(() => (window as { __ghostCancels?: number }).__ghostCancels ?? 1),
+    '重连后 Esc 恢复关闭 tour',
+  ).toBe(1)
+  expect((page as ConsolePage).__oasConsole, 'console 零告警').toEqual([])
+})

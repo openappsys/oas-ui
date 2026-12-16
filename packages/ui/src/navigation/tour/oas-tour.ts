@@ -602,6 +602,10 @@ export class OASTour extends OASElement {
     this.syncEscapeLayer(false)
     // 断连兜底销毁 portal（幂等）：拆会话还原 overlay/hints/hint-popup、注销层级账本、无孤儿宿主
     this.destroyPortal()
+    // destroyPortal 还原插槽节点会触发 slotchange → update()（异步微任务）：断连态下各挂载
+    // 分支由 isConnected 门控只走释放分支，此处再幂等释放一次兜底（防还原路径同步触发 update）
+    this.restoreScrollLock()
+    this.syncEscapeLayer(false)
     // 重连后 update 重挂的 keydown/滚动跟随监听不再有 cleanup 兜底，组件自身幂等再摘一次
     this.unbindKeydown()
     this.unbindFollow()
@@ -725,9 +729,11 @@ export class OASTour extends OASElement {
   }
 
   /** 键盘：Esc 取消 + ←/→ 推进（可开关）。幂等重挂：首次 render 后断开重连
-   *  由 update() 每次调用本方法恢复（参照 back-top updateScrollTarget 的守卫模式） */
+   *  由 update() 每次调用本方法恢复（参照 back-top updateScrollTarget 的守卫模式）。
+   *  isConnected 门控：断连态（destroyPortal 还原插槽 → slotchange → update 的微任务）
+   *  不挂文档级监听——否则留下幽灵 keydown 监听继续推进已脱离实例；重连由 update() 幂等补挂 */
   private bindKeydown(): void {
-    if (this.keydownBound) return
+    if (!this.isConnected || this.keydownBound) return
     this.keydownBound = true
     document.addEventListener('keydown', this.onKey)
     this.onCleanup(() => this.unbindKeydown())
@@ -868,9 +874,11 @@ export class OASTour extends OASElement {
     return true
   }
 
-  /** 锁滚动：打开时走共享计数锁（与 modal/drawer 共存），关闭/清理释放并恢复宿主原值 */
+  /** 锁滚动：打开时走共享计数锁（与 modal/drawer 共存），关闭/清理释放并恢复宿主原值。
+   *  isConnected 门控：断连态（destroyPortal 还原插槽 → slotchange → update 的微任务）
+   *  只走释放分支——否则断连瞬间复活滚动锁，body 永久锁死；重连由 update() 幂等补挂 */
   private applyScrollLock(open: boolean): void {
-    const want = open && this.hasAttr('lock-scroll')
+    const want = open && this.hasAttr('lock-scroll') && this.isConnected
     if (want) {
       if (!this.releaseScrollLock) this.releaseScrollLock = lockBodyScroll()
     } else {
@@ -883,9 +891,11 @@ export class OASTour extends OASElement {
     this.releaseScrollLock = null
   }
 
-  /** Esc 层压栈/退栈：open 期间才参与共享 LIFO 栈（关闭向下层让位） */
+  /** Esc 层压栈/退栈：open 期间才参与共享 LIFO 栈（关闭向下层让位）。
+   *  isConnected 门控：断连态（destroyPortal 还原插槽 → slotchange → update 的微任务）
+   *  不压栈——否则留下幽灵 Esc 层抢在可见浮层之前消费按键（吞键）；重连由 update() 幂等补挂 */
   private syncEscapeLayer(open: boolean): void {
-    if (open) {
+    if (open && this.isConnected) {
       if (this.releaseEscapeLayer) return
       this.releaseEscapeLayer = pushEscapeLayer({
         name: 'tour',
@@ -979,10 +989,12 @@ export class OASTour extends OASElement {
     session.destroy()
   }
 
-  /** 滚动/resize 重定位：capture 捕获容器滚动 + resize，rAF 节流 */
+  /** 滚动/resize 重定位：capture 捕获容器滚动 + resize，rAF 节流。
+   *  isConnected 门控：断连态（destroyPortal 还原插槽 → slotchange → update 的微任务）
+   *  只走释放分支——不重挂 window 监听；重连由 update() 幂等补挂 */
   private syncFollow(open: boolean): void {
     if (typeof window === 'undefined') return
-    const track = open || this.hasAttr('hints')
+    const track = (open || this.hasAttr('hints')) && this.isConnected
     if (track && !this.followOpen) {
       this.followOpen = true
       window.addEventListener('scroll', this.onFollowScroll, { capture: true, passive: true })

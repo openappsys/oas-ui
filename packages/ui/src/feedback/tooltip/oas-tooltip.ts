@@ -799,10 +799,14 @@ export class OAStooltip extends OASElement {
    * 显式层级账本入账。移入后 ::part(tip) 无法从宿主穿透（跨 shadow 不可用），需用 CSS
    * 变量或类选择器定制——文档明示。append-to 移除时 tip 移回原 shadow，会话销毁。
    */
-  private ensurePortal(): void {
-    // 关闭即拆会话（与 popover/hover-card 一致）：tip 关闭态本就 display:none、无退场
-    // 动画依赖驻留——关闭驻留宿主会在交替开关时推高 portal 挂载期的层级协调档位
-    if (!this.hasAttr('open') || !this.tipEl) {
+  private ensurePortal(open: boolean): void {
+    // 关闭/禁用即拆会话（与 popover/hover-card 一致）：tip 关闭态本就 display:none、无退场
+    // 动画依赖驻留——关闭驻留宿主会在交替开关时推高 portal 挂载期的层级协调档位。
+    // open 用 update() 已算好的有效值（open && !disabled）：disabled 下 tip 不可见，若按
+    // 原始属性判定，不可见 tip 仍挂 1080 宿主——后续 modal 打开时被层级协调检测到该宿主
+    // 而抬到 1081（M-2）。open 动态增删 disabled 时经 attributeChangedCallback → update
+    // 同步挂拆
+    if (!open || !this.tipEl) {
       this.destroyPortal()
       return
     }
@@ -1009,8 +1013,8 @@ export class OAStooltip extends OASElement {
       this.disarmEscapeLayer()
       unregisterTip(this)
     }
-    // append-to 挂载点 + 层级账本（仅打开态入账）
-    this.ensurePortal()
+    // append-to 挂载点（传有效 open：disabled 同关闭口径，不挂宿主）+ 层级账本（仅打开态入账）
+    this.ensurePortal(open)
     this.syncOverlayLedger(open)
     this.syncScrollFollow(open)
     this.syncOutsideDismiss(open)

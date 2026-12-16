@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASTour, type TourStep } from './index.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
+import { hasActiveEscapeLayer, pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 const STEPS = JSON.stringify([
   { selector: '#step1', title: '第一步', description: '这里是第一步' },
@@ -1139,5 +1140,95 @@ describe('OASTour 二次断连全局监听清理', () => {
     el.remove()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
     expect(el.getAttribute('current'), '残留监听会继续推进步骤').toBe('0')
+  })
+})
+
+// ===== 断连微任务不复活全局副作用 =====
+//
+// 根因：打开态带命名插槽时直接 remove()，disconnectedCallback 里 destroyPortal 还原插槽
+// 节点 → 浏览器派发 slotchange → update() 在断连态执行。此前挂载分支（bindKeydown /
+// applyScrollLock / syncEscapeLayer / syncFollow）无连接态守卫，会在断连态重新挂
+// document keydown、共享滚动锁、Esc 层与 window 跟随监听——表现为：body 永久锁死、
+// 幽灵 Esc 层抢在可见浮层之前消费按键、方向键继续推进已脱离实例。
+//
+// 测试手法：happy-dom 不保证自动派发 slotchange，手动对 shadow 内 slot 派发该事件
+// 等价复现生产时序（与 popover / sidebar 同套路）。
+describe('OASTour 断连微任务不复活全局副作用', () => {
+  beforeEach(() => {
+    document.body.removeAttribute('style')
+  })
+
+  /** 构造打开态 + 命名插槽 + append-to 的 tour，并模拟断连后的 slotchange → update() */
+  function openWithSlotThenRemove(steps: string): OASTour {
+    const el = mount({ 'append-to': 'body' }, steps)
+    const actions = document.createElement('button')
+    actions.setAttribute('slot', 'actions')
+    actions.textContent = '操作'
+    el.appendChild(actions)
+    el.setAttribute('open', '')
+    return el
+  }
+
+  function fireSlotchange(el: OASTour): void {
+    for (const s of el.shadowRoot!.querySelectorAll<HTMLSlotElement>('slot')) {
+      s.dispatchEvent(new Event('slotchange'))
+    }
+  }
+
+  it('打开态（append-to + lock-scroll + slot="actions"）直接 remove()：滚动锁 / Esc 层 / document keydown 不复活', async () => {
+    const el = openWithSlotThenRemove(JSON.stringify([{ title: 't', mode: 'dialog' }]))
+    el.setAttribute('lock-scroll', 'true')
+    forceUpdate(el)
+    await tick()
+    expect(document.body.style.overflow, '前置：打开态滚动锁生效').toBe('hidden')
+    expect(hasActiveEscapeLayer(), '前置：打开态 Esc 层在栈').toBe(true)
+
+    el.remove()
+    await tick()
+    fireSlotchange(el)
+    await tick()
+
+    expect(document.body.style.overflow, '断连态 update 不得复活滚动锁').toBe('')
+    expect(hasActiveEscapeLayer(), '断连态 update 不得复活幽灵 Esc 层').toBe(false)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    expect(el.getAttribute('current'), '幽灵 keydown 会推进已脱离实例').toBeNull()
+    expect(document.querySelectorAll('[data-oas-tour-portal]').length, '不得残留 portal 宿主').toBe(0)
+  })
+
+  it('断连后 Esc 消费权交还下层浮层：已断连 tour 不收到 oas-cancel、open 不被摘除，重连后 Esc 恢复关闭自身', async () => {
+    let lowerClosed = 0
+    const releaseLower = pushEscapeLayer({
+      name: 'lower-overlay',
+      handle: () => {
+        lowerClosed++
+        return true
+      },
+    })
+    try {
+      const el = openWithSlotThenRemove(JSON.stringify([{ title: 't', mode: 'dialog' }]))
+      await tick()
+      let cancelled = 0
+      el.addEventListener('oas-cancel', () => cancelled++)
+
+      el.remove()
+      await tick()
+      fireSlotchange(el)
+      await tick()
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      expect(lowerClosed, 'Esc 应交给下层浮层（幽灵层不得抢消费）').toBe(1)
+      expect(cancelled, '已断连 tour 不得收到 oas-cancel').toBe(0)
+      expect(el.hasAttribute('open'), '已断连 tour 的 open 不得被幽灵层摘除').toBe(true)
+
+      // 重连：update()（连接态）幂等补挂 Esc 层，Esc 恢复关闭 tour 自身
+      document.body.appendChild(el)
+      await tick()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      expect(cancelled, '重连后 Esc 恢复关闭 tour').toBe(1)
+      expect(el.hasAttribute('open')).toBe(false)
+      expect(lowerClosed, '重连后 tour 层在最上，Esc 只关闭 tour').toBe(1)
+    } finally {
+      releaseLower()
+    }
   })
 })

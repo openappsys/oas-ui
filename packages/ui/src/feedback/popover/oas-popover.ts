@@ -916,7 +916,29 @@ export class OASPopover extends OASElement {
   /** 断开连接时拆除 portal + 能力晚加入退订（面板与 slot 节点移回、host 移除，不留孤儿于 body） */
   override disconnectedCallback(): void {
     this.destroyPortal()
-    this.scrollFollow = false
+    // 断连兜底释放（幂等）：destroyPortal 还原插槽后，真实浏览器会在微任务里经
+    // slotchange → update 重入 update——外点 / 焦点陷阱 / modal 滚动锁 / 滚动跟随 /
+    // autoClose 若在此滞留，断连期间仍会锁整页滚动、吞按键、驱动断连实例关闭。
+    // 基类 cleanup 再兜一层（全幂等），挂载分支另有 isConnected 门控（未连接只释放不挂载），
+    // 三层防线收敛同一目标
+    this.unbindOutside()
+    if (this.trapBound) {
+      this.trapBound = false
+      document.removeEventListener('keydown', this.onTrapKey)
+    }
+    if (this.modalLocked) {
+      this.modalLocked = false
+      unlockModalScroll()
+    }
+    if (this.scrollFollow) {
+      this.scrollFollow = false
+      window.removeEventListener('scroll', this.onScroll, { capture: true })
+      window.removeEventListener('resize', this.onScroll)
+    }
+    if (this.autoCloseTimer) {
+      clearTimeout(this.autoCloseTimer)
+      this.autoCloseTimer = null
+    }
     this.unsubCaps?.()
     this.unsubCaps = undefined
     super.disconnectedCallback()
@@ -1439,6 +1461,12 @@ export class OASPopover extends OASElement {
    * shared/outside-dismiss 的既有口径（pointer 事件在触屏路径始终可达）。
    */
   private bindOutside(): void {
+    // 断连态不挂全局外点监听（断连后微任务 slotchange / 属性通道仍会跑 update 的复活窗口）：
+    // 未连接只释放不挂载，重连由 connectedCallback → update 幂等补挂（popconfirm 同口径）
+    if (!this.isConnected) {
+      this.unbindOutside()
+      return
+    }
     addOutsideDismiss(this.handleOutside)
   }
 
@@ -1956,17 +1984,21 @@ export class OASPopover extends OASElement {
     if (isModal) this.panel?.setAttribute('aria-modal', 'true')
     else this.panel?.removeAttribute('aria-modal')
     this.backdrop?.classList.toggle('oas-show', isModal)
-    if (trap && !this.trapBound) {
+    // 断连态只释放不挂载（复活窗口同 bindOutside）：document keydown 陷阱与滚动锁是全局
+    // 副作用，断连期间重挂会锁整页滚动、吞滚动方向键；重连由 connectedCallback → update
+    // 幂等补挂
+    const mountable = this.isConnected
+    if (trap && mountable && !this.trapBound) {
       this.trapBound = true
       document.addEventListener('keydown', this.onTrapKey)
-    } else if (!trap && this.trapBound) {
+    } else if ((!trap || !mountable) && this.trapBound) {
       this.trapBound = false
       document.removeEventListener('keydown', this.onTrapKey)
     }
-    if (isModal && !this.modalLocked) {
+    if (isModal && mountable && !this.modalLocked) {
       this.modalLocked = true
       lockModalScroll()
-    } else if (!isModal && this.modalLocked) {
+    } else if ((!isModal || !mountable) && this.modalLocked) {
       this.modalLocked = false
       unlockModalScroll()
     }
@@ -2173,7 +2205,8 @@ export class OASPopover extends OASElement {
       clearTimeout(this.autoCloseTimer)
       this.autoCloseTimer = null
     }
-    if (!open) return
+    // 断连态不重挂计时器（复活窗口同 bindOutside：断连实例不得被计时关闭）；重连由 update 补挂
+    if (!open || !this.isConnected) return
     const ms = Number.parseInt(this.getAttr('auto-close', ''), 10)
     if (Number.isFinite(ms) && ms > 0) {
       this.autoCloseTimer = setTimeout(() => this.closeWith('auto'), ms)
@@ -2209,7 +2242,9 @@ export class OASPopover extends OASElement {
    */
   private syncScrollFollow(open: boolean): void {
     if (typeof window === 'undefined') return
-    const track = open && !this.hasVirtualPoint() && this.getAttr('sticky', 'partial') !== 'off'
+    // 断连态不挂滚动跟随（幽灵全局监听族：断连期间滚动驱动断连面板、close-on-scroll 关闭
+    // 断连实例）；未连接按不跟随配平（释放既有监听），重连由 connectedCallback → update 补挂
+    const track = open && this.isConnected && !this.hasVirtualPoint() && this.getAttr('sticky', 'partial') !== 'off'
     if (track && !this.scrollFollow) {
       this.scrollFollow = true
       window.addEventListener('scroll', this.onScroll, {

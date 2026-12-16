@@ -477,6 +477,11 @@ export class OASHoverCard extends OASElement {
   /** 断连兜底销毁 portal（幂等）：拆会话还原卡片、注销层级账本，无孤儿宿主 */
   override disconnectedCallback(): void {
     this.destroyPortal()
+    // destroyPortal 还原插槽节点会触发 slotchange → update()（异步微任务）：断连态下
+    // syncScrollWatch / syncOutsideDismiss 挂载分支由 isConnected 门控只走释放分支，
+    // 此处再幂等释放一次兜底（防还原路径同步触发 update）
+    this.stopScrollWatch()
+    removeOutsideDismiss(this.handleOutsideClick)
     super.disconnectedCallback()
   }
 
@@ -509,9 +514,11 @@ export class OASHoverCard extends OASElement {
     this.writeOpenAttr(false)
   }
 
-  /** 外点关闭监听随开合同步（仅 coarse 形态启用；fine pointer 行为不变） */
+  /** 外点关闭监听随开合同步（仅 coarse 形态启用；fine pointer 行为不变）。
+   *  isConnected 门控：断连态（destroyPortal 还原插槽 → slotchange → update 的微任务）
+   *  只走释放分支——不重挂 document 外点监听；重连由 update() 幂等补挂 */
   private syncOutsideDismiss(open: boolean): void {
-    const engage = open && this.isCoarsePointer()
+    const engage = open && this.isCoarsePointer() && this.isConnected
     if (engage) addOutsideDismiss(this.handleOutsideClick)
     else removeOutsideDismiss(this.handleOutsideClick)
   }
@@ -1061,10 +1068,12 @@ export class OASHoverCard extends OASElement {
    * 幂等挂载/切换滚动监听：打开且 sticky≠off 时挂 window scroll（capture 捕获任意滚动容器）
    * + resize，滚动/缩放后 rAF 节流重定位。hide-when-detached 的脱离隐藏判定在 position()
    * 内完成（保留原语义），监听本身与脱离模式解耦。
+   * isConnected 门控：断连态（destroyPortal 还原插槽 → slotchange → update 的微任务）
+   * 只走释放分支——不重挂 window scroll/resize；重连由 update() 幂等补挂。
    */
   private syncScrollWatch(on: boolean): void {
     if (typeof window === 'undefined') return
-    const track = on && this.getAttr('sticky', 'partial') !== 'off'
+    const track = on && this.getAttr('sticky', 'partial') !== 'off' && this.isConnected
     if (track && !this.scrollWatchOn) {
       this.scrollWatchOn = true
       window.addEventListener('scroll', this.onViewportScroll, {

@@ -1198,6 +1198,32 @@ describe('OAStooltip', () => {
     expect(getRegisteredOverlayMaxZ()).toBeNaN()
   })
 
+  it('open + disabled + append-to：禁用态不挂 portal 宿主不入账本（不可见 tip 不得推高后续浮层），移除 disabled 正常挂载入账', async () => {
+    // M-2：ensurePortal 曾按原始 open 属性判定（update 的有效 open = open && !disabled）——
+    // disabled 下 tip 不可见，portal 宿主仍挂 body（z 1080），后续打开的 modal 会被层级
+    // 协调检测到该宿主并抬到 1081。禁用必须与关闭同口径：即拆会话、注销账本
+    const el = mount({ open: '', disabled: '', 'append-to': 'body', content: 'x' })
+    await Promise.resolve()
+    expect(document.body.querySelector('[data-oas-tooltip-portal]'), '禁用态不挂 portal 宿主').toBeNull()
+    expect(tip(el).getAttribute('aria-hidden'), 'tip 保持不可见').toBe('true')
+    expect(getRegisteredOverlayMaxZ(), '账本为空（无可比层 NaN）').toBeNaN()
+
+    // 动态移除 disabled：有效 open 翻真 → 正常挂载入账
+    el.removeAttribute('disabled')
+    await Promise.resolve()
+    const host = document.body.querySelector<HTMLElement>('[data-oas-tooltip-portal]')
+    expect(host, '恢复可用后正常挂载 portal 宿主').toBeInstanceOf(HTMLElement)
+    stubZ(new Map<Element, string>([[host!, '1080']]))
+    expect(getRegisteredOverlayMaxZ(), '打开态入账 1080 档').toBe(1080)
+    expect(host!.shadowRoot!.querySelector('[part="tip"]')!.getAttribute('aria-hidden')).toBe('false')
+
+    // 动态加回 disabled：即拆会话、注销账本（与移除 open 同口径）
+    el.setAttribute('disabled', '')
+    await Promise.resolve()
+    expect(document.body.querySelector('[data-oas-tooltip-portal]'), '再禁用即拆会话').toBeNull()
+    expect(getRegisteredOverlayMaxZ()).toBeNaN()
+  })
+
   // ================= 双轴偏移 offset / skidding =================
 
   it('offset="16"：主轴距离 16px（默认 10）', async () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASDrawer, drawer, destroyAll } from './index.js'
+import { OASButton } from '../../basic/button/index.js'
 import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
 
 // 外部层级协调计数用可检桩包装（行为保持原实现——happy-dom 下仍按 NaN 兜底）
@@ -681,6 +682,139 @@ describe('OASDrawer', () => {
     document.body.appendChild(el)
     await Promise.resolve()
     expect(document.querySelector('[data-oas-drawer-portal]')!.querySelector('strong')?.textContent).toBe('正文')
+  })
+
+  // —— I-1：打开态（portal + 命名插槽）直接移除 DOM，断连 slotchange → update() 重入
+  //    不得重新走 onOpenStart()（重新 lockBodyScroll / pushStack / pushEscapeLayer）——
+  //    元素已不在文档，锁与栈无人释放，页面滚动被永久锁死、后续浮层层级膨胀 ——
+
+  it('打开态直接移除 DOM：断连 slotchange 重入不重新加锁/入栈/压 Esc 层（I-1）', async () => {
+    const el = mount(
+      { visible: '', 'append-to': 'body' },
+      `<p>正文</p><span slot="title">标题</span><div slot="footer">底栏</div>`,
+    )
+    await Promise.resolve()
+    expect(document.body.style.overflow, '打开态滚动锁已建立（基线）').toBe('hidden')
+    el.remove()
+    // 断连同步释放滚动锁；真实浏览器中 destroyPortal 还原插槽后微任务 slotchange → update()
+    // 断连重入——happy-dom 不对断连元素派发 slotchange，手动派发同一事件走同一通道
+    expect(document.body.style.overflow, '断连同步释放滚动锁').toBe('')
+    for (const slot of el.shadowRoot!.querySelectorAll('slot')) {
+      slot.dispatchEvent(new Event('slotchange'))
+    }
+    await new Promise((r) => setTimeout(r, 0))
+    expect(document.body.style.overflow, '断连重入 onOpenStart 不得重新锁 body（否则永久锁死）').toBe('')
+    expect(document.querySelector('[data-oas-drawer-portal]'), '无孤儿 portal 宿主').toBeNull()
+    // 无幽灵 Esc 层吞事件：Esc keydown 可达文档级后注册的探针（幽灵层会 stopImmediatePropagation）
+    let escReached = 0
+    const escProbe = (): void => {
+      escReached++
+    }
+    document.addEventListener('keydown', escProbe)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    document.removeEventListener('keydown', escProbe)
+    expect(escReached, '断连后无幽灵 Esc 层吞事件').toBe(1)
+    // 幽灵栈不得残留：新开 drawer 层级不膨胀（level 0 档位）
+    const fresh = mount({ visible: '', 'append-to': 'body', title: '新抽屉' }, '<p>内容</p>')
+    await Promise.resolve()
+    const mask = document.querySelector('[data-oas-drawer-portal]')!.shadowRoot!.querySelector<HTMLElement>('.mask')!
+    expect(mask.style.zIndex, '幽灵出栈：新开 drawer 层级为 level 0 档位').toBe(
+      'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040) + 0)',
+    )
+    // 关闭并回收新抽屉（其 portal 宿主不干扰后续重连断言），滚动解锁（无幽灵滚动锁残留）
+    fresh.removeAttribute('visible')
+    document
+      .querySelector('[data-oas-drawer-portal]')!
+      .shadowRoot!.querySelector('.panel')!
+      .dispatchEvent(new Event('transitionend'))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(document.body.style.overflow, '新抽屉关闭后解锁（无幽灵滚动锁）').toBe('')
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
+    // 重连原抽屉（visible 属性仍在）：正常走完整打开路径（重新加锁/入栈/桥接插槽），关闭后解锁
+    document.body.appendChild(el)
+    await Promise.resolve()
+    expect(document.body.style.overflow, '重连后重新打开恢复滚动锁').toBe('hidden')
+    expect(
+      document.querySelector('[data-oas-drawer-portal]')!.querySelector('div[slot="footer"]'),
+      '重连后插槽重新桥接',
+    ).toBeInstanceOf(HTMLElement)
+    el.removeAttribute('visible')
+    document
+      .querySelector('[data-oas-drawer-portal]')!
+      .shadowRoot!.querySelector('.panel')!
+      .dispatchEvent(new Event('transitionend'))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(document.body.style.overflow, '关闭后解锁').toBe('')
+    expect(document.querySelector('[data-oas-drawer-portal]')).toBeNull()
+  })
+
+  // —— M-1：关闭动画中途 remove() 再重连（无 visible），closing 必须复位——否则命令式
+  //    dispose（isNeverOpenedOrClosed 判定 closing）永久等待永不到来的 oas-closed ——
+
+  it('关闭动画中途断开再重连：closing 复位、动画回调彻底失效（M-1）', async () => {
+    const el = mount({ visible: '' })
+    await Promise.resolve()
+    expect(el.closing).toBe(false)
+    el.removeAttribute('visible') // 关闭动画开始（closing=true）
+    expect(el.closing).toBe(true)
+    el.remove() // 动画中途直接拔除
+    await new Promise((r) => setTimeout(r, 0))
+    document.body.appendChild(el) // 重连（无 visible）
+    await Promise.resolve()
+    expect(el.closing, '断连复位 wasOpen：重连后 closing=false（dispose 不再永久等待）').toBe(false)
+    // 动画机制仍健康：重开 → 关闭 → oas-closed 正常派发
+    const closed = new Promise<void>((resolve) => el.addEventListener('oas-closed', () => resolve(), { once: true }))
+    el.setAttribute('visible', '')
+    await Promise.resolve()
+    el.removeAttribute('visible')
+    panel(el).dispatchEvent(new Event('transitionend'))
+    await closed
+    expect(el.closing, '重开再关后 closing 复位（动画链路无残留）').toBe(false)
+  })
+
+  // —— M-3：焦点陷阱圈首末位为嵌套自定义元素（oas-button 内层按钮）时，resolveActive
+  //    须向下解析到真实焦点控件——否则首末位比较不成立，Tab/Shift+Tab 在圈边界漏出 ——
+
+  it('焦点陷阱：圈末位为嵌套自定义元素（oas-button 内层按钮）时 Tab/Shift+Tab 循环不漏出（M-3 inline）', async () => {
+    const el = mount({ visible: '' }, '<p>正文</p>')
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    const host = new OASButton()
+    host.textContent = '确定'
+    footer.appendChild(host)
+    el.appendChild(footer)
+    await new Promise((r) => setTimeout(r, 0))
+    const inner = host.shadowRoot!.querySelector<HTMLElement>('button[part="button"]')!
+    inner.focus()
+    expect(document.activeElement).toBe(host) // happy-dom 把 shadow 焦点重定向为宿主
+    // 圈末位 Tab → 回圈首（✕），焦点不漏出对话框（✕ 在组件 shadow 内，焦点宿主重定向为组件元素）
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    expect(document.activeElement, 'Tab 从嵌套圈末回圈首').toBe(el)
+    // 圈首位 Shift+Tab → 回圈末（内层按钮宿主）
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true }))
+    expect(document.activeElement, 'Shift+Tab 从圈首回嵌套圈末').toBe(host)
+  })
+
+  it('焦点陷阱：portal 态圈末位为嵌套自定义元素时 Tab 回圈首（M-3 portal）', async () => {
+    const el = new OASDrawer()
+    el.setAttribute('visible', '')
+    el.setAttribute('append-to', 'body')
+    el.innerHTML = '<p>正文</p>'
+    const footer = document.createElement('div')
+    footer.setAttribute('slot', 'footer')
+    const host = new OASButton()
+    host.textContent = '确定'
+    footer.appendChild(host)
+    el.appendChild(footer)
+    document.body.appendChild(el)
+    await new Promise((r) => setTimeout(r, 0))
+    const portal = document.querySelector('[data-oas-drawer-portal]')!
+    const inner = host.shadowRoot!.querySelector<HTMLElement>('button[part="button"]')!
+    inner.focus()
+    expect(document.activeElement).toBe(host)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+    // 圈首 ✕ 在 portal 宿主 shadow 内：焦点宿主重定向为 portal 宿主 div
+    expect(document.activeElement, 'Tab 从嵌套圈末回圈首（portal 态向下解析焦点）').toBe(portal)
   })
 
   it('append-to portal 宿主层级跟随 mask 档位（根层叠上下文竞争），关闭即回收不占档', async () => {

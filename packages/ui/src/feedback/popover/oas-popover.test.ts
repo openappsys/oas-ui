@@ -1424,6 +1424,68 @@ describe('OASPopover portal（append-to）', () => {
     expect(plain.hasAttribute('open')).toBe(true)
   })
 
+  it('断连微任务复活防御：断连后 update（slotchange/属性通道等价窗口）不得重挂外点/滚动锁/滚动跟随/portal 宿主', async () => {
+    // 根因：打开态带命名插槽 + modal/trap-focus 的 popover remove() 后，destroyPortal 还原
+    // 插槽在微任务里触发 slotchange → update()，断连态 open 分支会把 document keydown、
+    // modal 滚动锁、window scroll 监听、外点监听全部重新挂回（整页滚动被锁、按键被吞）。
+    // happy-dom 不保证派发 slotchange，用属性通道触发同一 update 入口（attributeChangedCallback
+    // 断连后照跑），等价复现复活窗口。
+    const el = mount({
+      open: '',
+      'append-to': 'body',
+      modal: '',
+      'trap-focus': '',
+      'close-on-scroll': '',
+      title: 'x',
+    })
+    const inner = document.createElement('button')
+    inner.setAttribute('slot', 'content')
+    el.appendChild(inner)
+    el.setAttribute('content', 'x') // 桥接 slot 节点（与真实 fixture 同形态：命名插槽在桥）
+    stubPanelRect(panelAnywhere(el), 200, 60)
+    stubRect(el.querySelector('button')!, { left: 400, top: 300, width: 80, height: 32 })
+    setViewport(1280, 800)
+    // 前置：打开态全局副作用齐备
+    const wheelOpen = new WheelEvent('wheel', { cancelable: true })
+    window.dispatchEvent(wheelOpen)
+    expect(wheelOpen.defaultPrevented, '前置：modal 滚动锁在位').toBe(true)
+    expect(portalHostOf(), '前置：portal 宿主已挂').toBeInstanceOf(HTMLElement)
+
+    el.remove()
+    // 断连兜底：全局副作用即时释放
+    const wheelAfterRemove = new WheelEvent('wheel', { cancelable: true })
+    window.dispatchEvent(wheelAfterRemove)
+    expect(wheelAfterRemove.defaultPrevented, '断连即释放滚动锁').toBe(false)
+
+    // 复活窗口：断连后 update 跑一遍 open 分支
+    el.setAttribute('title', '断连后改标题')
+
+    // —— 断连态 update 不得复活任何全局副作用 ——
+    const wheelRes = new WheelEvent('wheel', { cancelable: true })
+    window.dispatchEvent(wheelRes)
+    expect(wheelRes.defaultPrevented, 'modal 滚动锁不得复活').toBe(false)
+    const keyRes = new KeyboardEvent('keydown', { key: ' ', cancelable: true })
+    window.dispatchEvent(keyRes)
+    expect(keyRes.defaultPrevented, '滚动方向键拦截不得复活').toBe(false)
+    setScrollY(300)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    expect(el.hasAttribute('open'), '滚动跟随不得复活（close-on-scroll 不得在断连态关闭实例）').toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(el.hasAttribute('open'), '外点监听不得复活（断连实例不得被外点关闭）').toBe(true)
+    expect(portalHostOf(), '断连态不得重挂 portal 宿主').toBeNull()
+    expect(document.body.style.overflow, 'body 滚动锁零残留').toBe('')
+
+    // 重连：connectedCallback → update 幂等补挂，交互全部恢复
+    document.body.appendChild(el)
+    const wheelRe = new WheelEvent('wheel', { cancelable: true })
+    window.dispatchEvent(wheelRe)
+    expect(wheelRe.defaultPrevented, '重连后滚动锁恢复').toBe(true)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(el.hasAttribute('open'), '重连后外点关闭恢复').toBe(false)
+    expect(portalHostOf()).toBeNull()
+  })
+
   it('含命名 slot 的 popover：portal 挂载中同步重入不双挂，关闭后宿主数恒 0、重开正常', () => {
     // 曾缺陷：mountOverlayPortal 内 bridgeSlots 同步搬移命名 slot 节点触发 slotchange →
     // update → syncPortal(true) 重入，此刻 portalSession 尚未赋值仍为 null → 二次挂载覆盖

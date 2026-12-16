@@ -495,3 +495,256 @@ test('嵌套 provider 开态切 dark：popover 面板背景与 color-scheme 跟�
   expect(selState.colorSchemeInline, 'select 宿主 inline color-scheme 同为 dark').toBe('dark')
   expect(selState.dropdownBg, 'select 下拉面板背景与 popover 面板一致变暗').toBe('rgb(24, 24, 27)')
 })
+
+/** 断连回归的窗口组件：断连实例逐出记录 / 元素引用暂存（page.evaluate 间传递用） */
+interface DisconnectStore {
+  __dcEvictions?: string[]
+  __dcPop?: HTMLElement
+}
+
+test('tooltip open+disabled+append-to 不挂 portal 宿主：后续 modal mask 不被推高；移除 disabled 正常挂载并恢复推高', async ({
+  page,
+}) => {
+  await pageReady(page)
+
+  // 禁用 tooltip（open 挂着但不可见）：有效 open = open && !disabled → 不得挂 1080 宿主。
+  // 曾缺陷（M-2）：ensurePortal 按原始属性判定，不可见 tip 仍挂宿主——层级协调检测到它，
+  // 后续打开的 modal 被抬到 1081（比正常 1050 高一档）
+  await page.evaluate(() => {
+    const tt = document.createElement('oas-tooltip')
+    tt.id = 'm2-tt'
+    tt.setAttribute('append-to', 'body')
+    tt.setAttribute('open', '')
+    tt.setAttribute('disabled', '')
+    tt.setAttribute('content', '禁用提示')
+    const trigger = document.createElement('button')
+    trigger.textContent = '锚点'
+    tt.appendChild(trigger)
+    document.body.appendChild(tt)
+  })
+  await up(page, '#m2-tt')
+  await page.waitForFunction(() => !document.querySelector('[data-oas-tooltip-portal]'), undefined, {
+    timeout: 5000,
+  })
+
+  // 禁用态打开普通 modal：无既有浮层宿主 → mask 恒 1050（不被抬到 1081）
+  await page.evaluate(() => {
+    const m = document.createElement('oas-modal')
+    m.id = 'm2-modal'
+    m.setAttribute('visible', '')
+    m.setAttribute('title', '普通弹窗')
+    document.body.appendChild(m)
+  })
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#m2-modal')?.shadowRoot?.querySelector('[part="mask"]')?.hasAttribute('data-open') ===
+      true,
+    undefined,
+    { timeout: 5000 },
+  )
+  const zDisabled = await page.evaluate(() => {
+    const mask = document.querySelector('#m2-modal')!.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+    return Number(getComputedStyle(mask).zIndex)
+  })
+  expect(zDisabled, '禁用 tooltip 不推高 modal：mask z 保持 1050').toBe(1050)
+  await page.evaluate(() => document.querySelector('#m2-modal')!.remove())
+
+  // 移除 disabled：正常挂载 portal 宿主（打开态入账）
+  await page.evaluate(() => document.querySelector('#m2-tt')!.removeAttribute('disabled'))
+  await page.waitForFunction(() => document.querySelector('[data-oas-tooltip-portal]') != null, undefined, {
+    timeout: 5000,
+  })
+  const hostZ = await page.evaluate(() =>
+    Number(getComputedStyle(document.querySelector<HTMLElement>('[data-oas-tooltip-portal]')!).zIndex),
+  )
+  expect(hostZ, '启用后宿主以 tooltip 档位（1080）挂载').toBe(1080)
+
+  // 再开 modal：被合法打开的 tooltip 宿主抬到 1081——层级协调恢复工作
+  await page.evaluate(() => {
+    const m = document.createElement('oas-modal')
+    m.id = 'm2-modal-2'
+    m.setAttribute('visible', '')
+    m.setAttribute('title', '第二个弹窗')
+    document.body.appendChild(m)
+  })
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#m2-modal-2')?.shadowRoot?.querySelector('[part="mask"]')?.hasAttribute('data-open') ===
+      true,
+    undefined,
+    { timeout: 5000 },
+  )
+  const zEnabled = await page.evaluate(() => {
+    const mask = document.querySelector('#m2-modal-2')!.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+    return Number(getComputedStyle(mask).zIndex)
+  })
+  expect(zEnabled, '合法打开的 tooltip 正常入账：modal 被抬到 1081').toBe(1081)
+})
+
+test('popover 断连后微任务复活防御：remove 后滚动锁/监听零残留，Esc 不误伤其他浮层，重连恢复正常开关', async ({
+  page,
+}) => {
+  await pageReady(page)
+
+  // fixture（收敛复审同款）：打开态带命名插槽 + modal/trap-focus 的 popover remove() 后，
+  // destroyPortal 还原插槽触发微任务 slotchange → update()——断连态 open 分支曾把 document
+  // keydown、modal 滚动锁、window scroll 监听、外点监听全部重挂（整页滚动被锁、按键被吞）。
+  // close-on-scroll 让滚动监听复活可观测（复活即滚动关闭 → before-close 逐出记录非空）
+  await page.evaluate(() => {
+    const pp = document.createElement('oas-popover')
+    pp.id = 'dc-pop'
+    pp.setAttribute('append-to', 'body')
+    pp.setAttribute('modal', '')
+    pp.setAttribute('trap-focus', '')
+    pp.setAttribute('close-on-scroll', '')
+    pp.setAttribute('title', '断连回归')
+    const trigger = document.createElement('oas-button')
+    trigger.textContent = '触发'
+    pp.appendChild(trigger)
+    const title = document.createElement('span')
+    title.setAttribute('slot', 'title')
+    title.textContent = '标题'
+    pp.appendChild(title)
+    const content = document.createElement('button')
+    content.id = 'dc-content'
+    content.setAttribute('slot', 'content')
+    content.textContent = '内容'
+    pp.appendChild(content)
+
+    // 页面上另一个浮层：断连后 Esc 应回归正常归属（只作用于它）
+    const other = document.createElement('oas-popover')
+    other.id = 'dc-other'
+    other.setAttribute('title', '其他浮层')
+    const otherTrigger = document.createElement('oas-button')
+    otherTrigger.textContent = '其他'
+    other.appendChild(otherTrigger)
+
+    const wrap = document.createElement('div')
+    wrap.id = 'dc-wrap'
+    // fixed 定位钉视口内 + z-index 抬过文档站 chrome：fixture 落点不被页面级浮层拦截
+    wrap.style.cssText = 'position: fixed; top: 80px; left: 20px; z-index: 2000;'
+    wrap.append(pp, other)
+    document.body.appendChild(wrap)
+    const w = window as unknown as DisconnectStore
+    w.__dcEvictions = []
+  })
+  await up(page, '#dc-pop')
+  await up(page, '#dc-other')
+
+  // 打开 + 布防逐出监听（断连实例若被复活路径关闭，before-close 会落记录）
+  await page.evaluate(() => {
+    const w = window as unknown as DisconnectStore
+    const pp = document.querySelector('#dc-pop')!
+    pp.setAttribute('open', '')
+    pp.addEventListener('oas-before-close', (e) => {
+      ;(window as unknown as DisconnectStore).__dcEvictions!.push((e as CustomEvent).detail.source as string)
+    })
+    w.__dcPop = pp as HTMLElement
+  })
+  await page.waitForSelector('.oas-portal-popover', { state: 'attached' })
+  await page.waitForFunction(
+    // 桥接后节点已移入宿主（脱离 #dc-pop 子树），按 id 直查
+    () => !!document.querySelector('.oas-portal-popover')?.contains(document.querySelector('#dc-content')),
+    undefined,
+    { timeout: 5000 },
+  )
+
+  // 断连 + 等微任务（slotchange → update）+ 宏任务（rAF / 定时器排空）
+  await page.evaluate(() => {
+    const w = window as unknown as DisconnectStore
+    w.__dcPop!.remove()
+  })
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(() => r(undefined), 50))))
+
+  // 残留面探测：wheel / 滚动方向键不被拦截（modal 滚动锁未复活）、外点 click 与 scroll
+  // 不触发断连实例关闭（外点 / 滚动跟随未复活）、body 滚动锁零残留、宿主不复活
+  const residual = await page.evaluate(() => {
+    const w = window as unknown as DisconnectStore
+    const wheel = new WheelEvent('wheel', { cancelable: true, deltaY: 10 })
+    window.dispatchEvent(wheel)
+    const key = new KeyboardEvent('keydown', { key: ' ', cancelable: true })
+    window.dispatchEvent(key)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    window.dispatchEvent(new Event('scroll'))
+    const orphanHosts = Array.from(document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')).filter(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === w.__dcPop,
+    ).length
+    return {
+      bodyOverflow: document.body.style.overflow,
+      wheelPrevented: wheel.defaultPrevented,
+      keyPrevented: key.defaultPrevented,
+      orphanHosts,
+    }
+  })
+  // scroll 路径经 rAF 节流，等一帧落定后再读逐出记录
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(() => r(undefined), 30))))
+  const evictions = await page.evaluate(() => (window as unknown as DisconnectStore).__dcEvictions ?? [])
+  expect(residual.bodyOverflow, 'body 滚动锁零残留').toBe('')
+  expect(residual.wheelPrevented, 'modal 滚动锁不得复活（wheel 不被拦截）').toBe(false)
+  expect(residual.keyPrevented, '滚动方向键拦截不得复活').toBe(false)
+  expect(evictions, '断连实例不得被复活路径关闭（外点/滚动零逐出）').toEqual([])
+  expect(residual.orphanHosts, '断连实例 portal 宿主不复活').toBe(0)
+
+  // Esc 归属：只作用于当前最上层浮层，断连实例不抢占、不影响其他浮层
+  await page.evaluate(() => document.querySelector('#dc-other')!.setAttribute('open', ''))
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#dc-other')?.shadowRoot?.querySelector('[part="panel"]')?.getAttribute('aria-hidden') ===
+      'false',
+    undefined,
+    { timeout: 5000 },
+  )
+  await page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  })
+  const escState = await page.evaluate(() => ({
+    otherClosed: !document.querySelector('#dc-other')!.hasAttribute('open'),
+    evictions: (window as unknown as DisconnectStore).__dcEvictions ?? [],
+  }))
+  expect(escState.otherClosed, 'Esc 正常关闭当前最上层浮层').toBe(true)
+  expect(escState.evictions, '断连实例不借 Esc 逐出').toEqual([])
+
+  // 重连：portal 宿主重建、面板恢复打开态，随后正常关闭、滚动锁释放
+  await page.evaluate(() =>
+    document.querySelector('#dc-wrap')!.appendChild((window as unknown as DisconnectStore).__dcPop!),
+  )
+  await page.waitForFunction(
+    () => {
+      const w = window as unknown as DisconnectStore
+      return Array.from(document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')).some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === w.__dcPop,
+      )
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const reopened = await page.evaluate(() => {
+    const w = window as unknown as DisconnectStore
+    const host = Array.from(document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')).find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === w.__dcPop,
+    )
+    const panel = host?.shadowRoot?.querySelector<HTMLElement>('[part="panel"]')
+    return { hostBack: !!host, panelVisible: panel?.getAttribute('aria-hidden') === 'false' }
+  })
+  expect(reopened.hostBack, '重连后 portal 宿主重建').toBe(true)
+  expect(reopened.panelVisible, '重连后面板恢复打开态').toBe(true)
+
+  await page.evaluate(() => (window as unknown as DisconnectStore).__dcPop!.removeAttribute('open'))
+  await page.waitForFunction(
+    () => {
+      const w = window as unknown as DisconnectStore
+      const stillHosted = Array.from(document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')).some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === w.__dcPop,
+      )
+      return !w.__dcPop!.hasAttribute('open') && !stillHosted
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+  const afterClose = await page.evaluate(() => {
+    const ev = new WheelEvent('wheel', { cancelable: true })
+    window.dispatchEvent(ev)
+    return ev.defaultPrevented
+  })
+  expect(afterClose, '重连关闭后滚动锁释放').toBe(false)
+})

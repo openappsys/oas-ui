@@ -548,6 +548,10 @@ export class OASModal extends OASElement {
     removeModalStack(this)
     syncModalStackZ()
     this.isOpen = false
+    // 关闭动画中途断开：oas-closed 永无机会派发（动画回调已随断连清理），同步复位 wasOpen
+    // 并递增动画代次使旧回调彻底失效——重连后 closing=false，命令式 dispose 不再永久等待
+    this.wasOpen = false
+    this.animSeq++
     this.unsubCaps?.()
     this.unsubCaps = undefined
     super.disconnectedCallback()
@@ -988,17 +992,32 @@ export class OASModal extends OASElement {
   private resolveActive(): HTMLElement | null {
     const ae = document.activeElement
     if (!ae) return null
-    if (this.dialog && this.dialog.contains(ae)) return ae as HTMLElement
+    // 陷阱圈收集的是穿透嵌套 shadow 的内层原生控件（如 oas-input 的内层输入框）：焦点落在
+    // 嵌套自定义元素内时 document.activeElement 是宿主——继续向下解析到真实焦点控件，
+    // 首末位比较才成立（否则 Tab/Shift+Tab 在圈边界的拦截失效，焦点漏出对话框）
+    const descend = (el: HTMLElement): HTMLElement => {
+      let cur = el
+      while (cur.shadowRoot?.activeElement) cur = cur.shadowRoot.activeElement as HTMLElement
+      return cur
+    }
+    if (this.dialog && this.dialog.contains(ae)) return descend(ae as HTMLElement)
     // portal 态：插槽内容聚焦在宿主 light DOM（不是 dialog 的 DOM 子代）——按可达区域识别；
     // 焦点在宿主 shadow 内时浏览器把 activeElement 重定向为宿主 div，须翻出真实聚焦元素
     //（否则陷阱圈的首末位比较永不相等，边界拦截失效致焦点漏出对话框）
     const portalHost = this.portalSession?.host
     if (portalHost?.contains(ae)) {
-      return ae === portalHost
-        ? ((portalHost.shadowRoot?.activeElement as HTMLElement) ?? (ae as HTMLElement))
-        : (ae as HTMLElement)
+      return descend(
+        ae === portalHost
+          ? ((portalHost.shadowRoot?.activeElement as HTMLElement) ?? (ae as HTMLElement))
+          : (ae as HTMLElement),
+      )
     }
-    if (ae === this) return this.shadow.activeElement as HTMLElement | null
+    // inline 模式：插槽内容是宿主元素的 light DOM 子节点（不在 dialog 子树）——同样识别并向下解析
+    if (this.contains(ae)) return descend(ae as HTMLElement)
+    if (ae === this) {
+      const inner = this.shadow.activeElement as HTMLElement | null
+      return inner ? descend(inner) : null
+    }
     return null
   }
 

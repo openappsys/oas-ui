@@ -1207,3 +1207,65 @@ describe('OASHoverCard 属性-方法撞名回归', () => {
     expect(remove).toHaveBeenCalledWith('pointerup', expect.any(Function))
   })
 })
+
+// ===== 断连微任务不复活全局监听 =====
+//
+// 根因：打开态 append-to + slot="title" 时直接 remove()，disconnectedCallback 里
+// destroyPortal 还原插槽节点 → 浏览器派发 slotchange → update() 在断连态执行。此前
+// syncScrollWatch / syncOutsideDismiss 的挂载分支无连接态守卫，会在断连态重新挂
+// window scroll/resize 与 document 外点监听（内存泄漏 + 幽灵外点关闭）。
+//
+// 测试手法：happy-dom 不保证自动派发 slotchange，手动对 shadow 内 slot 派发该事件
+// 等价复现生产时序（与 popover / sidebar 同套路）。
+describe('OASHoverCard 断连微任务不复活全局监听', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('打开态 append-to + slot="title" 直接 remove()：window scroll/resize 与文档外点监听不重挂，重连恢复', async () => {
+    // coarse pointer 使外点监听参与（fine pointer 下 syncOutsideDismiss 只走释放分支）
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), media: q }))
+    const target = document.createElement('div')
+    target.id = 'hc-resurrect'
+    document.body.appendChild(target)
+    const el = new OASHoverCard()
+    el.setAttribute('append-to', '#hc-resurrect')
+    el.innerHTML = '<button>悬停</button><b slot="title">标题</b>'
+    document.body.appendChild(el)
+    el.setAttribute('open', '')
+    await Promise.resolve()
+    expect(target.querySelector('[data-oas-hover-card-portal]'), '前置：portal 宿主已挂载').toBeInstanceOf(HTMLElement)
+
+    // 打开态 remove：destroyPortal 还原 title 插槽 → slotchange → update()（断连态）。
+    // happy-dom 不自动派发，手动派发等价复现
+    const addWin = vi.spyOn(window, 'addEventListener')
+    const addDoc = vi.spyOn(document, 'addEventListener')
+    el.remove()
+    for (const s of el.shadowRoot!.querySelectorAll<HTMLSlotElement>('slot')) {
+      s.dispatchEvent(new Event('slotchange'))
+    }
+    await Promise.resolve()
+
+    expect(
+      addWin.mock.calls.filter(([type]) => type === 'scroll' || type === 'resize').length,
+      '断连态 update 不得重挂 window scroll/resize 跟随',
+    ).toBe(0)
+    expect(addDoc.mock.calls.filter(([type]) => type === 'click').length, '断连态 update 不得重挂文档外点监听').toBe(0)
+
+    // 重连：update()（连接态）幂等补挂 window 跟随与文档外点监听
+    const addWinRe = vi.spyOn(window, 'addEventListener')
+    const addDocRe = vi.spyOn(document, 'addEventListener')
+    document.body.appendChild(el)
+    await Promise.resolve()
+    expect(
+      addWinRe.mock.calls.some(([type]) => type === 'scroll'),
+      '重连恢复 window scroll 跟随',
+    ).toBe(true)
+    expect(
+      addDocRe.mock.calls.some(([type]) => type === 'click'),
+      '重连恢复文档外点监听',
+    ).toBe(true)
+  })
+})
