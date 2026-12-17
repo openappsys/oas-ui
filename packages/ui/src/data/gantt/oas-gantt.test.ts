@@ -9047,8 +9047,11 @@ describe('computeResourceConflicts 扫描线等价性与性能（千级任务防
     // 扫描线 O(n log n + P)：10× 规模实测增长 ~10×（O(n) 分组底噪主导比值的下界）；
     // O(n²) 回归实测增长 ~34×（同底噪同样压低）。界限 20 在两侧各留 ~2× 余量。
     expect(ratio, `规模增长比 ${ratio.toFixed(1)}× 应接近线性（O(n²) 回归时 ~34×+）`).toBeLessThan(20)
-    // 绝对宽松上限（防灾难级退化；不承担抓 O(n²) 主责，200ms 为正常值 ~10× 余量防 CI flake）
-    expect(large, `两万任务实际耗时 ${large.toFixed(1)}ms`).toBeLessThan(200)
+    // 绝对灾难级兜底（固定 600ms，不承担抓 O(n²) 主责——主闸门是上方 ratio）：
+    // 本机两万任务正常 min-of-5 耗时 ~22.7ms，600ms = ~26× 余量，可容忍共享 runner ~20× 瞬时 CPU 争抢
+    // （CI 7× 争抢实测 212.9ms 仍远在界内）；由于取 min-of-5 已滤掉单次 GC/调度长尾，固定上界可稳定容忍负载；
+    // O(n²) 回归时两万任务为秒级且 ratio ~34×+ 仍真红，固定大忙等/百倍级常量退化则由该绝对兜底拦下。
+    expect(large, `两万任务实际耗时 ${large.toFixed(1)}ms（灾难级兜底上限 600ms）`).toBeLessThan(600)
   }, 15000)
 })
 

@@ -31,12 +31,23 @@ describe('@oas-ui/ssr renderToString', () => {
     // Windows 多 worker CPU 争抢下的动态 import/编译调度抖动由下方相对断言兜底
     expect(firstMs).toBeLessThan(3000)
 
-    const t1 = performance.now()
-    await renderToString('oas-divider', { dashed: 'dashed' }, '分割线')
-    const warmMs = performance.now() - t1
-    expect(warmMs).toBeLessThan(100)
-    // 快机冷载可能仅 2~5ms：绝对下限 2ms 防相对阈值 <1ms 抖动误红
-    expect(warmMs).toBeLessThan(Math.max(2, firstMs / 5))
+    // 热渲染取 min-of-5：取「理想运行时间」估计，滤掉单次 GC / 调度长尾
+    // （共享 runner 高并发下单次热渲染曾抖动到 18.6ms 而冷装载仅 68.7ms）；
+    // 首次冷装载语义不变——本用例仍在文件首位，首次调用前 oas-divider 目录未被装载。
+    const warmSamples: number[] = []
+    for (let i = 0; i < 5; i++) {
+      const t1 = performance.now()
+      await renderToString('oas-divider', { dashed: 'dashed' }, '分割线')
+      warmSamples.push(performance.now() - t1)
+    }
+    const warmMin = Math.min(...warmSamples)
+    expect(warmMin).toBeLessThan(100)
+    // 快机冷载可能仅 2~5ms：绝对下限 2ms 防相对阈值 <1ms 抖动误红；
+    // 相对阈值对 warmMin 判定：热渲染应远快于冷装载（重复冷装载/全量桶回归时 warm ≈ firstMs 必红）
+    expect(
+      warmMin,
+      `热渲染 min-of-5 ${warmMin.toFixed(2)}ms（样本 ${warmSamples.map((s) => s.toFixed(2)).join('/')}ms）应远小于冷装载 ${firstMs.toFixed(2)}ms 的 1/5`,
+    ).toBeLessThan(Math.max(2, firstMs / 5))
   })
 
   it('按需装载：渲染白名单组件后只注册白名单，不装载全量 @oas-ui/ui', async () => {
