@@ -12,8 +12,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # 仅自托管 runner（self-hosted）多 job 共享单机时显式限制 Vitest 单测 worker 上限，避免 CPU 超卖与调度抖动；
-  # GitHub 托管 runner（github-hosted）为空串，vitest.config.ts 不启用 maxWorkers，保持原有并发行为。
+  # GitHub 托管与自托管 runner 共用同一 workflow，仅用标准 runner.environment 表达式区分：
+  # 自托管 runner（self-hosted）多 job 共享单机时显式限制 Vitest 单测 worker 上限，避免 CPU 超卖、
+  # 外层 cgroup 节流与调度抖动；GitHub 托管 runner（github-hosted）为空串，不启用 maxWorkers，保持原有并发行为。
   # 3 为本仓 self-hosted 配置值，可按部署机核数调整。
   VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}
 

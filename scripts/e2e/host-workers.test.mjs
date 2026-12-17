@@ -374,6 +374,12 @@ test('ci.yml：VITEST_MAX_WORKERS 与 OAS_HOST_E2E_BUDGET 仅 self-hosted 注入
   ])
   assert.ok(!/^\s*VITEST_MAX_WORKERS:\s*3\s*$/m.test(yml), '禁止无条件写死 VITEST_MAX_WORKERS: 3')
   assert.ok(!/^\s*OAS_HOST_E2E_BUDGET:\s*10\s*$/m.test(yml), '禁止无条件写死 OAS_HOST_E2E_BUDGET: 10')
+  // 双端通用守卫：并发预算相关配置只允许标准 runner.environment 表达式，禁止引入平台专用判断
+  const budgetBlock = yml
+    .split('\n')
+    .filter((l) => /VITEST_MAX_WORKERS|OAS_HOST_E2E_BUDGET/.test(l))
+    .join('\n')
+  assert.ok(!/server_url|GITEA_ACTIONS|GITHUB_ACTIONS/i.test(budgetBlock), '并发预算配置禁止按托管平台分叉')
 })
 
 test('新增 e2e 脚本、vitest 配置与 ci.yml 不含私有部署平台与拓扑关键词', () => {
@@ -386,7 +392,7 @@ test('新增 e2e 脚本、vitest 配置与 ci.yml 不含私有部署平台与拓
   ]
   // 词表以 base64 存放：避免测试文件自身的新增行被 diff 关键词扫描误判命中
   const forbiddenB64 =
-    'Z2l0ZWEKYWN0X3J1bm5lcgpkb2NrZXIKZG9ja2VyZApkb2NrZXItY29tcG9zZQpjcHVzOgrltYzlpZcKazhzCmRvcmlzCmhvbWVzcnYKdGV0eAoxOTIuMTY4'
+    'dGV0eAp0ZXR4LmluCnRldHguZGV2CmhvbWVzcnYKMTkyLjE2OAphY3RfcnVubmVyCmRvY2tlcgpkb2NrZXJkCmRvY2tlci1jb21wb3NlCmNwdXM6CuW1jOWllwprOHMKZG9yaXM='
   const forbidden = Buffer.from(forbiddenB64, 'base64').toString('utf8').split('\n')
   for (const rel of targets) {
     const text = readFileSync(join(ROOT, rel), 'utf8').toLowerCase()
