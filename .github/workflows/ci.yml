@@ -240,7 +240,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OAS_DOCS_ANALYTICS: 0
-    timeout-minutes: 90
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -297,10 +297,12 @@ jobs:
       - name: 规划 main 耗时均衡分片
         run: node scripts/e2e/plan-shards.mjs --suite=main --shards=6 --shard=${{ matrix.shard }}
       # 清单放 .e2e-shards（非 test-results）：Playwright 启动会先清空 outputDir 再读 --test-list。
-      # GitHub 托管独立 VM 每片 4 workers；自托管 12 CPU 栈在 step env 注入 OAS_HOST_E2E_BUDGET=12
-      # （本仓 self-hosted 配置值，可按核数调整），按活跃分片动态收敛，空串时保持原有并发行为。
+      # GitHub 托管独立 VM（空 budget 直连透传）每片仍 4 workers；自托管 12 CPU 栈在 step env 注入
+      # OAS_HOST_E2E_BUDGET=12（本仓 self-hosted 配置值，可按核数调整）+ --max-workers=3 --min-workers=2：
+      # 稳态 6 片×2=12、4 片×3=12 贴合 12 CPU；单片封顶 3 防先到者超抢；即使 10 片共存保底 2 workers，
+      # 极端争抢基线（116.34 worker-min/片）约 58min < 100min 超时上限（1.7× 余量）。
       - name: 执行 main e2e 分片（主机并发预算）
-        run: node scripts/e2e/run-shard.mjs --suite=main --shard=${{ matrix.shard }} --max-workers=4 -- pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=.e2e-shards/main-${{ matrix.shard }}.txt
+        run: node scripts/e2e/run-shard.mjs --suite=main --shard=${{ matrix.shard }} --max-workers=3 --min-workers=2 -- pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=.e2e-shards/main-${{ matrix.shard }}.txt
         env:
           OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '12' || '' }}
       # RTL 几何门禁（117 组件页 LTR/RTL 差集 sweep，exit 非零即红）——只跑 shard 1，免三片重复
@@ -390,7 +392,7 @@ jobs:
       - name: 规划 webkit 耗时均衡分片
         run: node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 --shard=${{ matrix.shard }}
       - name: 执行 webkit e2e 分片（主机并发预算）
-        run: node scripts/e2e/run-shard.mjs --suite=webkit --shard=${{ matrix.shard }} --max-workers=2 -- pnpm test:e2e:webkit --test-list=.e2e-shards/webkit-${{ matrix.shard }}.txt
+        run: node scripts/e2e/run-shard.mjs --suite=webkit --shard=${{ matrix.shard }} --max-workers=2 --min-workers=1 -- pnpm test:e2e:webkit --test-list=.e2e-shards/webkit-${{ matrix.shard }}.txt
         env:
           OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '12' || '' }}
       - name: Upload Playwright artifacts

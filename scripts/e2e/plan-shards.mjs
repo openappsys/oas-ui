@@ -3,8 +3,9 @@
  * e2e 耗时均衡分片器：用 Playwright `--list --reporter=json` 收集全量 (project, file) 单元与用例 titlePath，
  * 结合历史耗时（scripts/e2e/shard-durations.json）将超大文件（> max(60s, 公平份额 × 0.35)）拆为单条用例，
  * 再做确定性 LPT 装箱 + 局部搜索收敛，产出 `--test-list` 清单（整文件 `[<project>] > <posixRelFile>`，
- * 拆分用例 `[<project>] > <posixRelFile> > ...titlePath`，相对 packages/；`>` 为 Playwright loadTestList
- * 分隔符，缺 `>` 会被判为 Malformed），消除巨型 spec 独占整片或按文件数切分导致的片间墙钟倾斜。
+ * 拆分用例 `[<project>] › <posixRelFile> › ...titlePath`，相对 packages/；Playwright loadTestList 见 `›`
+ * 即按 `›` 切分、否则按 `>` 切分，拆分用例统一用原生 `›`（U+203A）分隔可兼容标题内的 ASCII `>`），
+ * 消除巨型 spec 独占整片或按文件数切分导致的片间墙钟倾斜。
  *
  * 用法：
  *   node scripts/e2e/plan-shards.mjs --suite=main --shards=6 [--shard=1] [--out=.e2e-shards]
@@ -14,9 +15,10 @@
  * 说明：
  * - `--test-list` 与 `--shard` 互斥：CI 每个 matrix 分片先跑本脚本（或复用同一确定性产物），
  *   再以 `playwright test --test-list=<out>/<suite>-<K>.txt` 执行；
- * - 默认输出目录必须是 `.e2e-shards` 而非 `test-results/`：Playwright 每次启动（非 --list）会先清空
+ * - 默认 `--durations` 与 `--out` 均锚定仓库根 ROOT（与 collectListJson 的 cwd 一致；显式传入的相对路径仍相对 cwd）；
+ *   默认输出目录 `.e2e-shards` 不得在 `test-results/` 下：Playwright 每次启动（非 --list）会先清空
  *   `outputDir`（默认 `test-results/`）再读取 `--test-list`，清单放在其下会被先行删除报 ENOENT；
- * - 拆分安全守卫：titlePath 段含 `>` / `›` / 换行 / 首尾空白、重复 titleKey、严格段前缀重叠、
+ * - 拆分安全守卫：titlePath 段含 `›` / 换行 / 首尾空白、重复 titleKey、严格段前缀重叠、
  *   缺少明细，或 `CONTRAST_BASELINE=update` 下的 a11y / interactive-a11y 基线 spec，均保持整文件不拆；
  * - 任何收集错误（Playwright 非零退出、JSON errors 非空、0 单元、空片）均非零退出（fail closed）；
  * - `--list-json=<path>` 用于测试/离线复算：直接读取已保存的 `--list --reporter=json` 输出；
@@ -194,7 +196,12 @@ export function computeUnitWeights(units, durationsMap = {}) {
 
 const SPLIT_MIN_FILE_MS = 60_000
 const SPLIT_FAIR_SHARE_RATIO = 0.35
-const UNSAFE_TITLE_SEGMENT = /[>›\n\r]/
+const UNSAFE_TITLE_SEGMENT = /[›\n\r]/
+
+const DEFAULT_DURATIONS_NOTE =
+  'e2e 分片历史耗时基线（ms）。文件键 <project>::<file>；重文件（>60s）附用例键 <project>::<file>::<describe > title>。' +
+  '首版基线由真实 CI 分片报告经一次性按分片中位数归一化生成（消除各片 CPU 争抢差异；用例耗时含重试累计）；' +
+  '后续滚动校准使用 node scripts/e2e/plan-shards.mjs --harvest=<各片 results.json>，按报告实际 results[].duration 累计（含重试）。'
 
 /**
  * 超大文件按单条用例拆分：当文件单元 weightMs > max(60_000, fairShareMs * 0.35) 时展开为单条用例单元，
@@ -202,7 +209,7 @@ const UNSAFE_TITLE_SEGMENT = /[>›\n\r]/
  *
  * 安全守卫（命中任一即保持整文件不拆）：
  * - 缺少用例 titlePath 明细，或文件仅 1 条用例；
- * - 任一 titlePath 段为空、首尾含空白、或含 `>` / `›` / 换行（会破坏 loadTestList 的 `>` 分隔匹配）；
+ * - 任一 titlePath 段为空、首尾含空白、或含 `›` / 换行（会破坏 loadTestList 的 `›` 分隔匹配；ASCII `>` 不禁止）；
  * - 同一文件内存在重复 titleKey（整文件行与单条行混用或重复单条行会重复执行）；
  * - 严格段前缀重叠（如 test('A') 与 describe('A') > test('B')）：loadTestList 按段前缀匹配，
  *   `[project] > file > A` 会同时命中 test('A') 与 describe('A') 下全部用例导致双跑；
@@ -282,7 +289,7 @@ export function splitOversizedUnits(weightedUnits, { shardCount, durationsMap = 
 
 /**
  * 检测基线中「有单条用例耗时 key、但本次 --list 该文件用例命中率为 0」的 (project, file) 单元。
- * 用于提示用例改名/新增后重跑 --harvest（仅告警，不阻断，防新增测试误红）。
+ * 仅在文件级单条键 0 命中时告警（提示重跑 --harvest），部分改名不阻断、不告警，防新增测试误红。
  */
 export function findStalePerTestFiles(weightedUnits, durationsMap = {}) {
   if (!Array.isArray(weightedUnits)) return []
@@ -420,8 +427,9 @@ export function packShards(weightedUnits, shardCount) {
 
 /**
  * 生成 Playwright `--test-list` 文件内容：整文件单元输出 `[project] > file`，拆分用例输出
- * `[project] > file > ...titlePath`，按 file、project、titleKey 排序。
- * 注意：Playwright 1.65 的 loadTestList 以 `>`（或 `›`）切分 project、file 与 titlePath，只写空格会报 Malformed。
+ * `[project] › file › ...titlePath`，按 file、project、titleKey 排序。
+ * Playwright 1.65 loadTestList 逻辑为 `line.includes('›') ? '›' : '>'`：拆分用例统一采用原生 `›`（U+203A），
+ * 既避免只写空格的 Malformed，又允许测试标题内含 ASCII `>`（如 `expand>12`）而不会被拆断。
  */
 export function formatTestList(units) {
   if (units.length === 0) return ''
@@ -431,7 +439,7 @@ export function formatTestList(units) {
   return `${sorted
     .map((u) =>
       Array.isArray(u.titlePath)
-        ? `[${u.project}] > ${toPosix(u.file)} > ${u.titlePath.join(' > ')}`
+        ? `[${u.project}] › ${toPosix(u.file)} › ${u.titlePath.join(' › ')}`
         : `[${u.project}] > ${toPosix(u.file)}`,
     )
     .join('\n')}\n`
@@ -573,7 +581,9 @@ function runHarvest(opts) {
     }
   })
   const harvested = harvestDurations(reports)
-  const target = resolve(process.cwd(), opts.durations || 'scripts/e2e/shard-durations.json')
+  const target = opts.durations
+    ? resolve(process.cwd(), opts.durations)
+    : resolve(ROOT, 'scripts/e2e/shard-durations.json')
   const existing = existsSync(target) ? readDurationsMap(target) : {}
   const refreshedFilePrefixes = Object.keys(harvested)
     .filter((k) => k.split('::').length === 2)
@@ -590,9 +600,7 @@ function runHarvest(opts) {
     merged._meta = { note: opts['meta-note'].trim() }
   } else {
     merged._meta =
-      existing._meta && typeof existing._meta === 'object'
-        ? existing._meta
-        : { note: 'e2e 分片历史耗时基线（ms，key = <project>::<file>[::<titleKey>]）' }
+      existing._meta && typeof existing._meta === 'object' ? existing._meta : { note: DEFAULT_DURATIONS_NOTE }
   }
 
   const sorted = {}
@@ -642,7 +650,9 @@ function runPlan(opts) {
     ? JSON.parse(readFileSync(resolve(process.cwd(), opts['list-json']), 'utf8'))
     : collectListJson(suite)
   const detailed = parseListJsonDetailed(listJson)
-  const durationsPath = resolve(process.cwd(), opts.durations || 'scripts/e2e/shard-durations.json')
+  const durationsPath = opts.durations
+    ? resolve(process.cwd(), opts.durations)
+    : resolve(ROOT, 'scripts/e2e/shard-durations.json')
   const durationsMap = readDurationsMap(durationsPath)
   const weighted = computeUnitWeights(detailed, durationsMap)
   const staleFiles = findStalePerTestFiles(weighted, durationsMap)
@@ -663,7 +673,7 @@ function runPlan(opts) {
     throw new Error(`[plan-shards] 第 ${onlyShard} 片为空（fail closed）`)
   }
 
-  const outDir = resolve(process.cwd(), opts.out || DEFAULT_OUT_DIR)
+  const outDir = opts.out ? resolve(process.cwd(), opts.out) : resolve(ROOT, DEFAULT_OUT_DIR)
   mkdirSync(outDir, { recursive: true })
 
   const historyUnits = packableUnits.filter((u) => u.source === 'history').length

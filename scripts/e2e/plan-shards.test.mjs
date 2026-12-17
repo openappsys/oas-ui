@@ -385,12 +385,42 @@ test('splitOversizedUnits：超大文件拆成单条用例并分散到多片，�
   )
   assert.ok(otherShardHasBig, '拆分后的单条用例应分散到不同分片')
   const listText = packed.shards.map((s) => formatTestList(s)).join('')
-  assert.match(listText, /\[chromium\] > ui\/big\.spec\.ts > t1\n/)
+  assert.match(listText, /\[chromium\] › ui\/big\.spec\.ts › t1\n/)
   assert.match(listText, /\[chromium\] > ui\/small\.spec\.ts\n/)
 })
 
-test('splitOversizedUnits 安全守卫：含 > / › / 换行 / 首尾空白或重复 titlePath 不拆；CONTRAST_BASELINE=update 基线 spec 不拆', () => {
-  for (const badTitle of ['进度 >0', '箭头 › 下一步', '换行\n标题', '回车\r标题', ' 首尾空白 ']) {
+test('formatTestList：拆分用例行使用原生 ›（U+203A）分隔，含 > 的标题不被拆断；整文件行保持 >', () => {
+  const units = [
+    {
+      project: 'webkit',
+      file: 'ui/qa-regression/table.spec.ts',
+      testCount: 1,
+      split: true,
+      titlePath: ['table windowed × 本地 expand>12：请求映射'],
+      titleKey: 'table windowed × 本地 expand>12：请求映射',
+    },
+    { project: 'webkit', file: 'ui/qa-regression/affix.spec.ts', testCount: 2 },
+  ]
+  const expected =
+    '[webkit] > ui/qa-regression/affix.spec.ts\n[webkit] › ui/qa-regression/table.spec.ts › table windowed × 本地 expand>12：请求映射\n'
+  assert.equal(formatTestList(units), expected)
+})
+
+test('splitOversizedUnits 安全守卫：含 > 标题可拆；含 › / 换行 / 首尾空白或重复 titlePath 不拆；CONTRAST_BASELINE=update 基线 spec 不拆', () => {
+  const withGt = makeDetailedUnit(
+    'webkit',
+    'ui/qa-regression/table.spec.ts',
+    ['table windowed × 本地 expand>12：覆盖', 'normal'],
+    500_000,
+  )
+  const unlocked = splitOversizedUnits([withGt], { shardCount: 4, durationsMap: {} })
+  assert.equal(unlocked.splitFiles, 1, '含 > 的标题在 › 分隔符下应正常拆分')
+  assert.match(
+    formatTestList(unlocked.units),
+    /\[webkit\] › ui\/qa-regression\/table\.spec\.ts › table windowed × 本地 expand>12：覆盖\n/,
+  )
+
+  for (const badTitle of ['箭头 › 下一步', '换行\n标题', '回车\r标题', ' 首尾空白 ']) {
     const unit = makeDetailedUnit('chromium', 'ui/big.spec.ts', [badTitle, 'normal'], 500_000)
     const { units, splitFiles } = splitOversizedUnits([unit], { shardCount: 4, durationsMap: {} })
     assert.equal(splitFiles, 0, `标题 ${JSON.stringify(badTitle)} 不应拆分`)
@@ -491,6 +521,9 @@ test('findStalePerTestFiles 与真实基线：陈旧单条 key 触发告警；�
 
   // 真实仓库基线：零陈旧告警，两个 axe 大文件拆分单条 history 命中率 > 90%
   const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
+  assert.match(realDurations._meta.note, /一次性按分片中位数归一化/)
+  assert.match(realDurations._meta.note, /--harvest/)
+  assert.match(realDurations._meta.note, /results\[\]\.duration/)
   const realWeighted = computeUnitWeights(parseListJsonDetailed(collectListJson('main')), realDurations)
   assert.deepEqual(findStalePerTestFiles(realWeighted, realDurations), [], '真实基线不应存在 0 命中的陈旧单条 key')
   const { units } = splitOversizedUnits(realWeighted, { shardCount: 6, durationsMap: realDurations })
@@ -506,7 +539,7 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
   assert.equal(DEFAULT_OUT_DIR, '.e2e-shards')
   assert.ok(!DEFAULT_OUT_DIR.split(/[\\/]/).includes('test-results'), '默认输出目录不得位于 test-results 下')
 
-  // 1. CLI 不传 --out 时落到 cwd/.e2e-shards，绝不创建 test-results
+  // 1. CLI 不传 --out / --durations 时锚定仓库根 ROOT/.e2e-shards 与 ROOT 基线（M-1），绝不创建 test-results
   const cliCwd = makeTmpDir('oas-default-out-')
   const listJson = {
     errors: [],
@@ -520,13 +553,50 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
   }
   const listPath = join(cliCwd, 'list.json')
   writeFileSync(listPath, JSON.stringify(listJson))
-  const cli = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
-    cwd: cliCwd,
-    encoding: 'utf8',
-  })
-  assert.equal(cli.status, 0, cli.stderr)
-  assert.ok(existsSync(join(cliCwd, '.e2e-shards', 'main-1.txt')))
-  assert.ok(!existsSync(join(cliCwd, 'test-results')))
+  const rootOut = join(ROOT, DEFAULT_OUT_DIR)
+  rmSync(rootOut, { recursive: true, force: true })
+  try {
+    const cli = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
+      cwd: cliCwd,
+      encoding: 'utf8',
+    })
+    assert.equal(cli.status, 0, cli.stderr)
+    assert.doesNotMatch(
+      `${cli.stdout}\n${cli.stderr}`,
+      /历史耗时文件不存在/,
+      '默认 --durations 必须相对 ROOT 读取仓库基线',
+    )
+    assert.ok(existsSync(join(rootOut, 'main-1.txt')), '默认 --out 必须锚定 ROOT/.e2e-shards')
+    assert.ok(!existsSync(join(cliCwd, '.e2e-shards')))
+    assert.ok(!existsSync(join(cliCwd, 'test-results')))
+
+    // 从子目录 packages/ui 调用默认参数：仍读仓库根基线、写仓库根 .e2e-shards；显式相对 --out 仍相对 cwd
+    const subCwd = join(ROOT, 'packages', 'ui')
+    const subOut = join(subCwd, 'tmp-custom-shards')
+    rmSync(subOut, { recursive: true, force: true })
+    try {
+      const fromSub = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
+        cwd: subCwd,
+        encoding: 'utf8',
+      })
+      assert.equal(fromSub.status, 0, fromSub.stderr)
+      assert.doesNotMatch(`${fromSub.stdout}\n${fromSub.stderr}`, /历史耗时文件不存在/)
+      assert.ok(existsSync(join(rootOut, 'main-1.txt')))
+      assert.ok(!existsSync(join(subCwd, DEFAULT_OUT_DIR)))
+
+      const explicitRel = spawnSync(
+        process.execPath,
+        [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`, '--out=tmp-custom-shards'],
+        { cwd: subCwd, encoding: 'utf8' },
+      )
+      assert.equal(explicitRel.status, 0, explicitRel.stderr)
+      assert.ok(existsSync(join(subOut, 'main-1.txt')), '显式相对 --out 仍应相对 process.cwd() 解析')
+    } finally {
+      rmSync(subOut, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(rootOut, { recursive: true, force: true })
+  }
 
   // 2. 隔离最小 Playwright 工程真实执行（非 --list，不启浏览器/webServer）
   const probe = makeTmpDir('oas-pw-outputdir-')
@@ -604,7 +674,7 @@ test('harvestDurations：仅对总耗时 > 60s 的重文件额外输出单条用
 function parseShardFile(text) {
   const lines = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'))
   return lines.map((line) => {
-    const m = line.match(/^\[([^\]]+)\]\s+>\s+([^>›]+?)(?:\s+>\s+(.+))?$/)
+    const m = line.match(/^\[([^\]]+)\]\s+[>›]\s+([^>›]+?)(?:\s+[>›]\s+(.+))?$/)
     assert.ok(m, `非法清单行: ${line}`)
     return { project: m[1], file: m[2], titleKey: m[3] }
   })
@@ -623,11 +693,12 @@ function expandToTestKeys(entries, detailedUnits) {
     if (e.titleKey === undefined) {
       for (const t of u.tests) out.push(`${e.project}::${e.file}::${t.titleKey}`)
     } else {
+      const normalizedKey = e.titleKey.split(' › ').join(' > ')
       assert.ok(
-        u.tests.some((t) => t.titleKey === e.titleKey),
-        `拆分清单引用了不存在的用例: ${e.project}::${e.file}::${e.titleKey}`,
+        u.tests.some((t) => t.titleKey === normalizedKey),
+        `拆分清单引用了不存在的用例: ${e.project}::${e.file}::${normalizedKey}`,
       )
-      out.push(`${e.project}::${e.file}::${e.titleKey}`)
+      out.push(`${e.project}::${e.file}::${normalizedKey}`)
     }
   }
   return out
@@ -694,37 +765,39 @@ test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用
       summary.shards.reduce((acc, s) => acc + s.units, 0),
       summary.totalUnits,
     )
+    assert.ok(summary.historyHitRate > 0.99, `${suite} history 命中率应 > 99%`)
     if (suite === 'main') {
       assert.ok(summary.splitFiles >= 2, 'main 应拆分 interactive-a11y / a11y 超大文件')
       assert.ok(summary.maxMinRatio <= 1.01, `main maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.01`)
     } else {
-      // webkit 的 table.spec.ts 含 `expand>12` 标题按守卫保持整文件（53.16 min 不可拆原子），
-      // 其余 3 片已均分至 45.64 min：(190.09 - 53.16) / 3 = 45.643 → 53.16 / 45.643 = 1.1648
-      // 是「table.spec.ts 不拆」约束下的数学全局最优下界，任何装箱算法都无法更低。
-      assert.ok(summary.maxMinRatio <= 1.17, `webkit maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.17（不可拆原子下界）`)
+      assert.ok(summary.splitFiles >= 1, 'webkit 含 expand>12 标题的 table.spec.ts 应经 › 分隔符解锁拆分')
+      assert.ok(summary.maxMinRatio <= 1.05, `webkit maxMinRatio=${summary.maxMinRatio} 应收紧至 ≤ 1.05`)
     }
 
-    // 真实 `--test-list` 干跑：第 1 片喂回 Playwright --list，核对用例数与去重文件数同 summary 一致
-    const dryRun = spawnSync(
-      process.execPath,
-      [
-        join(ROOT, 'node_modules', '@playwright', 'test', 'cli.js'),
-        'test',
-        ...SUITES[suite].map((p) => `--project=${p}`),
-        `--test-list=${join(outDir, `${suite}-1.txt`)}`,
-        '--list',
-        '--reporter=json',
-      ],
-      { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-    )
-    assert.equal(dryRun.status, 0, `${suite}-1.txt 真实 --test-list 干跑失败:\n${dryRun.stderr}`)
-    const dryUnits = parseListJson(JSON.parse(dryRun.stdout))
-    assert.equal(
-      dryUnits.reduce((acc, u) => acc + u.testCount, 0),
-      summary.shards[0].tests,
-    )
-    assert.equal(dryUnits.length, summary.shards[0].projectFiles)
-    assert.equal(new Set(dryUnits.map((u) => u.file)).size, summary.shards[0].files)
+    // 全部片真实 `--test-list` 干跑：逐片喂回 Playwright --list，核对用例数与去重文件数同 summary 一致
+    for (let k = 1; k <= shardCount; k++) {
+      const dryRun = spawnSync(
+        process.execPath,
+        [
+          join(ROOT, 'node_modules', '@playwright', 'test', 'cli.js'),
+          'test',
+          ...SUITES[suite].map((p) => `--project=${p}`),
+          `--test-list=${join(outDir, `${suite}-${k}.txt`)}`,
+          '--list',
+          '--reporter=json',
+        ],
+        { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+      )
+      assert.equal(dryRun.status, 0, `${suite}-${k}.txt 真实 --test-list 干跑失败:\n${dryRun.stderr}`)
+      const dryUnits = parseListJson(JSON.parse(dryRun.stdout))
+      assert.equal(
+        dryUnits.reduce((acc, u) => acc + u.testCount, 0),
+        summary.shards[k - 1].tests,
+        `${suite}-${k} 回喂用例数应与 summary 一致`,
+      )
+      assert.equal(dryUnits.length, summary.shards[k - 1].projectFiles)
+      assert.equal(new Set(dryUnits.map((u) => u.file)).size, summary.shards[k - 1].files)
+    }
 
     // --shard 越界必须非零退出（fail closed）
     const bad = spawnSync(

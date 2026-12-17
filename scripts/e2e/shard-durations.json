@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "note": "e2e 分片历史耗时基线（ms）。文件键 <project>::<file>；重文件（>60s）附用例键 <project>::<file>::<describe > title>。首版由真实 CI 分片报告按分片中位数归一化收割，后续用 --harvest 滚动校准。"
+    "note": "e2e 分片历史耗时基线（ms）。文件键 <project>::<file>；重文件（>60s）附用例键 <project>::<file>::<describe > title>。首版基线由真实 CI 分片报告经一次性按分片中位数归一化生成（消除各片 CPU 争抢差异；用例耗时含重试累计）；后续滚动校准使用 node scripts/e2e/plan-shards.mjs --harvest=<各片 results.json>，按报告实际 results[].duration 累计（含重试）。"
   },
   "chromium::playground/playground.spec.ts": 1333,
   "chromium::ssr/ssr-dsd.spec.ts": 25982,

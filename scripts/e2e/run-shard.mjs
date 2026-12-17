@@ -3,15 +3,16 @@
  * e2e 分片包装器：在自托管 runner（self-hosted）多 job 共享单机时按显式总并发预算动态设定 `E2E_WORKERS`。
  *
  * 用法：
- *   node scripts/e2e/run-shard.mjs --suite=main --shard=2 --max-workers=4 [--settle-ms=3000] -- <command> [args...]
+ *   node scripts/e2e/run-shard.mjs --suite=main --shard=2 --max-workers=3 --min-workers=2 [--settle-ms=3000] -- <command> [args...]
  *
  * 行为：
  * - 未设 `OAS_HOST_E2E_BUDGET` 或为空串（如 GitHub 托管 runner / 本地）：不注册槽位、不错峰等待，
- *   直接 spawn 子命令并原样透传环境变量与退出码（不按 os.cpus() 自动推算预算）；
+ *   直接 spawn 子命令并原样透传环境变量与退出码（不按 os.cpus() 自动推算预算，--min/--max-workers 不介入）；
  * - 非空但不是有限正数（如 `10x` / `-1` / `0`）：显式报错并以退出码 1 拒绝，不启动子进程；
  * - 启用预算（如自托管 runner 在 step env 显式设 `OAS_HOST_E2E_BUDGET=12`，可按部署机核数调整）：
  *   注册 `<suite>-<shard>` 槽位 → 错峰 settle（默认 `3000 + (shard-1)*500ms`，让同批分片互相看见）
- *   → `countActive()` → `computeWorkerCount()` → 以 `E2E_WORKERS=<n>` 启动子进程；
+ *   → `countActive()` → `computeWorkerCount({ budget, activeShards, maxWorkers, minWorkers })`
+ *   → 以 `E2E_WORKERS=<n>` 启动子进程（`--min-workers` 默认 1，须满足 1 ≤ minWorkers ≤ maxWorkers）；
  *   运行期每 15s 心跳（unref），退出 / SIGINT / SIGTERM 清理槽位并透传退出码。
  */
 import { spawn } from 'node:child_process'
@@ -82,6 +83,12 @@ async function main() {
   if (!Number.isInteger(maxWorkers) || maxWorkers < 1) {
     throw new Error(`[run-shard] --max-workers 须为 ≥ 1 的整数（收到 ${opts['max-workers']}）`)
   }
+  const minWorkers = Number(opts['min-workers'] ?? 1)
+  if (!Number.isInteger(minWorkers) || minWorkers < 1 || minWorkers > maxWorkers) {
+    throw new Error(
+      `[run-shard] --min-workers 须为 1..${maxWorkers} 的整数且 ≤ --max-workers（收到 ${opts['min-workers']}）`,
+    )
+  }
 
   const rawBudget = process.env.OAS_HOST_E2E_BUDGET
 
@@ -115,7 +122,7 @@ async function main() {
   try {
     if (settleMs > 0) await new Promise((r) => setTimeout(r, settleMs))
     const activeShards = slot.countActive()
-    const workers = computeWorkerCount({ budget, activeShards, maxWorkers })
+    const workers = computeWorkerCount({ budget, activeShards, maxWorkers, minWorkers })
     console.log(`[run-shard] ${suite}-${shard}: 主机预算=${budget}，活跃分片=${activeShards} → E2E_WORKERS=${workers}`)
 
     const child = spawnChild(command, { ...process.env, E2E_WORKERS: String(workers) })

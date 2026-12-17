@@ -56,6 +56,14 @@ test('computeWorkerCount：budget≤0 或非有限数透传 maxWorkers；K=0/NaN
   assert.equal(computeWorkerCount({ budget: 10, activeShards: 10, maxWorkers: 4, minWorkers: 2 }), 2)
 })
 
+test('computeWorkerCount：budget=12、minWorkers=2、maxWorkers=3 时 K=10/6→2、K=4/1→3', () => {
+  const base = { budget: 12, minWorkers: 2, maxWorkers: 3 }
+  assert.equal(computeWorkerCount({ ...base, activeShards: 10 }), 2)
+  assert.equal(computeWorkerCount({ ...base, activeShards: 6 }), 2)
+  assert.equal(computeWorkerCount({ ...base, activeShards: 4 }), 3)
+  assert.equal(computeWorkerCount({ ...base, activeShards: 1 }), 3)
+})
+
 // ---------- 2. pruneStaleSlots & isPidAlive ----------
 
 test('isPidAlive：ESRCH 判死、EPERM 判存活、正常返回判存活', () => {
@@ -432,8 +440,8 @@ test('ci.yml 结构断言：runner.environment 仅在 steps[*].env 注入（禁 
   }
 
   assert.ok(
-    scalars.some((e) => e.path === 'jobs > e2e > timeout-minutes' && e.value === '90'),
-    'e2e job timeout-minutes 应为 90',
+    scalars.some((e) => e.path === 'jobs > e2e > timeout-minutes' && e.value === '100'),
+    'e2e job timeout-minutes 应为 100',
   )
   assert.ok(
     scalars.some((e) => e.path === 'jobs > e2e-webkit > timeout-minutes' && e.value === '60'),
@@ -443,6 +451,66 @@ test('ci.yml 结构断言：runner.environment 仅在 steps[*].env 注入（禁 
   assert.equal(testListRuns.length, 2)
   for (const e of testListRuns) {
     assert.match(e.value, /--test-list=\.e2e-shards\/(main|webkit)-\$\{\{ matrix\.shard \}\}\.txt/)
+    if (e.value.includes('--suite=main')) {
+      assert.match(e.value, /--max-workers=3 --min-workers=2/)
+    } else {
+      assert.match(e.value, /--max-workers=2 --min-workers=1/)
+    }
+  }
+})
+
+test('I-1 run-shard --min-workers：budget=12、K=10 共存时注入 E2E_WORKERS=2；min>max 或 min<1 报错退出 1 且无槽位残留', () => {
+  const dir = makeTmpDir('oas-min-workers-')
+  const peers = []
+  try {
+    // 预置 9 个同机活跃槽位 → 当前分片启动后活跃数 = 10
+    for (let i = 1; i <= 9; i++) peers.push(acquireSlot({ dir, id: `main-${i}`, pid: process.pid }))
+    const res = runShardCli(
+      [
+        '--suite=main',
+        '--shard=10',
+        '--max-workers=3',
+        '--min-workers=2',
+        '--settle-ms=0',
+        '--',
+        process.execPath,
+        '-e',
+        'console.log("W=" + process.env.E2E_WORKERS)',
+      ],
+      { OAS_HOST_BUDGET_DIR: dir, OAS_HOST_E2E_BUDGET: '12' },
+    )
+    assert.equal(res.status, 0, res.stderr)
+    assert.match(res.stdout, /活跃分片=10/)
+    assert.match(res.stdout, /W=2/)
+  } finally {
+    for (const p of peers) p.release()
+  }
+  assert.equal(readdirSync(dir).filter((f) => f.endsWith('.json')).length, 0)
+
+  for (const [minW, maxW] of [
+    ['4', '3'],
+    ['0', '3'],
+    ['abc', '3'],
+  ]) {
+    const badDir = makeTmpDir('oas-bad-min-workers-')
+    const res = runShardCli(
+      [
+        '--suite=main',
+        '--shard=1',
+        `--max-workers=${maxW}`,
+        `--min-workers=${minW}`,
+        '--settle-ms=0',
+        '--',
+        process.execPath,
+        '-e',
+        'console.log("should-not-run")',
+      ],
+      { OAS_HOST_BUDGET_DIR: badDir, OAS_HOST_E2E_BUDGET: '12' },
+    )
+    assert.equal(res.status, 1, `min-workers=${minW}, max-workers=${maxW} 应退出 1`)
+    assert.match(res.stderr, /min-workers/)
+    assert.doesNotMatch(res.stdout, /should-not-run/)
+    assert.equal(readdirSync(badDir).length, 0, '参数校验失败不得残留槽位文件')
   }
 })
 
