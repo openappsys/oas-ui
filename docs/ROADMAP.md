@@ -13,6 +13,7 @@
 | [**浮层细节与既有缺口收口**](./PRD.md#未发布浮层细节与既有缺口收口) | 浮层上限解析统一 + popover 解耦 + command 补焦 + inert 栈序与动画清理 | ✅ |
 | [**全库可视带定位与模态默认 portal**](./PRD.md#未发布全库可视带定位统一与模态默认-portal) | 20 处视口 API 统一 + modal/drawer 缺省 portal 翻转 | ✅ |
 | [**upload 浮层 portal 与 top-layer 试点**](./PRD.md#未发布upload-浮层-portal-与-top-layer-后端试点) | upload 预览/裁剪默认 portal + modal/drawer top-layer 后端试点 | ✅ |
+| [**交互、动效与门禁加固收尾**](./PRD.md#未发布交互、动效与门禁加固收尾) | drawer reduce/i18n 幂等/全屏焦点 + bottom-sheet/取消语义 + 容器测量与门禁 + e2e 加固 | 🚧 |
 
 ## v2.7.1（2026-12-09）
 

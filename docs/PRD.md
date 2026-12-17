@@ -25,6 +25,19 @@
 
 ---
 
+## 未发布：交互、动效与门禁加固收尾
+
+- 形态：
+  1. **减少动效与全屏焦点修复**：`oas-drawer` 在 `prefers-reduced-motion: reduce` 下开/关过渡均停用（提升媒体查询内选择器特异性，压过 `[data-open]`）；`oas-modal` / `oas-drawer` 在 Firefox 退出全屏（`resize` 先于 `fullscreenchange`）时不因 `resize` 重建 portal 会话，保持宿主与深焦点恢复。
+  2. **i18n 幂等**：`@oas-ui/i18n` `setLocale` 对相同已注册语言包幂等早退（不重复 `syncTranslator` / 通知订阅者）；文档站 `Layout.vue` 改用 `getLocaleName()` 比较，避免每次进页异步语言包到达后触发全库二次 `update()`。
+  3. **bottom-sheet 与手势取消语义**：修复半开停驻 px 在视口 resize 后不重算、passive 分支残留内联 `transform`、`bottom-sheet.test.ts` 焦点陷阱恒真断言；`bottom-sheet` 软键盘让位在 `visualViewport` 偏移型键盘下抬升/夹取面板且不与拖拽 transform 冲突；统一 `swipe-cell` 与 `pull-refresh` 的 `pointercancel` 中断语义（取消不提交误导性结果，回到确定稳态）。
+  4. **共享容器测量与样式门禁**：`container-breakpoint` 共享 `ResizeObserver` 回调帧内先批量读后派发，消除一帧 N 次交错读写强制 reflow；dvh 豁免由文件级升级为 snippet 级精确匹配并补 `@supports` 块内字面量 `vh` 拦截；容器查询成对守卫补跨文件登记白名单；`architecture.md` §A signal 补「规划/未落地」标注；`release-check.mjs` 补 `GITEA_ACTIONS` 环境自查注释；`tree` 补 `field-names` 动态换映射后 `aria-disabled` 同步单测。
+  5. **E2E 稳定性与显式 reduce 覆盖**：`popover` 断点用例改为等升级水合稳定 + 偏出重滚收敛等待；`schema-form` matrix/rank 用例去掉 `force: true` 并在提交前断言勾选生效；新增 modal/drawer 显式 `reducedMotion: 'reduce'` 下即时关闭、宿主回收、`oas-closed` 单次与焦点归还 e2e。
+- 边界与不做项：`architecture.md` §A 仅补规划标注，不在本批实现 core signal；版本号仍由发布时确定；不改变各组件既有公开属性/事件名称。
+- 验收：上述各项均有 RED→GREEN 单测或三引擎 e2e 回归（Linux headless Firefox `reduce` 与 WebKit 时序场景显式覆盖）；全量单测 + `release:rehearse` + 受影响套件三引擎 e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：upload 浮层 portal 与 top-layer 后端试点
 
 - 形态：① **`upload` 预览/裁剪 portal 化**：新增 `portal` 属性（缺省 `on`，`off` 回退原位），`.preview-mask` 与 `.crop-mask` 打开时经共享 `mountOverlayPortal` 挂入 body 级宿主（逃逸 `transform` / `overflow: hidden` 卡片裁剪）；原 `@container oas-upload` 控制的窄容器舞台缩放（≤400px `zoom:0.85`、≤340px `zoom:0.75`）改由 `ResizeObserver` 测宿主布局宽并写入 `--oas-upload-crop-zoom`（经 `forwardVars` 转发到 portal 宿主），原位与 portal 行为一致，裁剪指针映射、Esc/外点关闭与焦点归还保持。② **原生 top-layer 后端试点（opt-in）**：`mountOverlayPortal` 新增 `backend?: 'portal' | 'top-layer'`（缺省 `portal` 零行为变化）；`modal` / `drawer` 新增 `top-layer` 开关（opt-in），在支持 `HTMLDialogElement.showModal` 的环境以 `<dialog>` 顶层宿主渲染（重置 UA 默认盒样式、`::backdrop` 透明由既有 `.mask` 承载遮罩、`cancel` 事件接入既有 Esc 层栈）；嵌套浮层默认挂载目标解析优先归入所属顶层宿主，避免被原生模态 inert 屏蔽；原生模态激活期间 `overlay-inert` 与原生背景屏蔽协同不重复加锁；SSR / happy-dom / 不支持环境自动回退现有 `portal` 后端。
