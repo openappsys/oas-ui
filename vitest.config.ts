@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config'
 import { resolve } from 'node:path'
 
-// CI 下限制单测并发 worker 数（默认 3，可用 VITEST_MAX_WORKERS 覆盖）：
-// 12 核自托管 runner 多 job 并发时避免与 e2e / 构建超卖 CPU；本地非 CI 不设限，保持默认并发。
+// CI 下限制单测并发 worker 数（默认 3，由 workflow 显式注入 VITEST_MAX_WORKERS）：
+// 自托管 CI 栈外层 cgroup 统一限 12 CPU（嵌套 dockerd 全部 job 共享，os.cpus() 可能仍见宿主机核数），
+// 显式限流避免多 job 并发与 e2e / 构建超卖 CPU 触发外层整栈节流；本地非 CI 不设限，保持默认并发。
 const rawMaxWorkers = Number(process.env.VITEST_MAX_WORKERS || 3)
 const ciMaxWorkers = process.env.CI
   ? Number.isInteger(rawMaxWorkers) && rawMaxWorkers > 0
