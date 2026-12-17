@@ -16174,6 +16174,10 @@
           "members": [],
           "cssProperties": [
             {
+              "name": "--oas-keyboard-inset",
+              "description": "默认 0px"
+            },
+            {
               "name": "--oas-glass-blur",
               "description": "默认 none"
             },
