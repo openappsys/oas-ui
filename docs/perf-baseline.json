@@ -4,12 +4,12 @@
     "method": "gzip = zlib gzipSync；brotli = zlib.brotliCompressSync q11；单组件链 = 静态 import 图遍历 + 逐文件压缩求和（上界估计；2026-11-03 起 core 内部消费走模块子路径，barrel 不再连带入链——非表单链因此普遍 -5.9~-6.7 KB，而子路径拆分使逐文件求和口径微涨属正常）",
     "packages": {
       "@oas-ui/ui": {
-        "distTotalBytes": 56707231,
+        "distTotalBytes": 57143857,
         "browserJs": {
           "files": 627,
-          "rawBytes": 13486960,
-          "gzipBytes": 3394438,
-          "brotliBytes": 2644147
+          "rawBytes": 13550768,
+          "gzipBytes": 3412659,
+          "brotliBytes": 2656105
         },
         "fullEntry": {
           "files": 647,
@@ -687,10 +687,10 @@
         "brotliBytes": 17181
       },
       "@oas-ui/i18n": {
-        "files": 50,
-        "rawBytes": 661903,
-        "gzipBytes": 177204,
-        "brotliBytes": 151411
+        "files": 48,
+        "rawBytes": 641227,
+        "gzipBytes": 171445,
+        "brotliBytes": 146313
       },
       "@oas-ui/icons": {
         "files": 59,
@@ -1899,69 +1899,69 @@
     "cdnFamilies": {
       "basic": {
         "files": 1,
-        "rawBytes": 202663,
-        "gzipBytes": 43815,
-        "brotliBytes": 36083
+        "rawBytes": 203586,
+        "gzipBytes": 44110,
+        "brotliBytes": 36329
       },
       "commerce": {
         "files": 1,
-        "rawBytes": 364167,
-        "gzipBytes": 81572,
-        "brotliBytes": 64822
+        "rawBytes": 370216,
+        "gzipBytes": 83383,
+        "brotliBytes": 66317
       },
       "conversation": {
         "files": 1,
-        "rawBytes": 114527,
-        "gzipBytes": 26998,
-        "brotliBytes": 23171
+        "rawBytes": 114541,
+        "gzipBytes": 27005,
+        "brotliBytes": 23197
       },
       "data": {
         "files": 1,
-        "rawBytes": 1257500,
-        "gzipBytes": 324063,
-        "brotliBytes": 245148
+        "rawBytes": 1264080,
+        "gzipBytes": 325917,
+        "brotliBytes": 246564
       },
       "feedback": {
         "files": 1,
-        "rawBytes": 441869,
-        "gzipBytes": 102262,
-        "brotliBytes": 76931
+        "rawBytes": 463104,
+        "gzipBytes": 108688,
+        "brotliBytes": 79723
       },
       "form": {
         "files": 1,
-        "rawBytes": 1231062,
-        "gzipBytes": 282985,
-        "brotliBytes": 200140
+        "rawBytes": 1245711,
+        "gzipBytes": 286572,
+        "brotliBytes": 202815
       },
       "framework": {
         "files": 1,
-        "rawBytes": 49039,
-        "gzipBytes": 13608,
-        "brotliBytes": 11850
+        "rawBytes": 49053,
+        "gzipBytes": 13613,
+        "brotliBytes": 11842
       },
       "layout": {
         "files": 1,
-        "rawBytes": 183237,
-        "gzipBytes": 46907,
-        "brotliBytes": 39051
+        "rawBytes": 186816,
+        "gzipBytes": 48065,
+        "brotliBytes": 40041
       },
       "navigation": {
         "files": 1,
-        "rawBytes": 622794,
-        "gzipBytes": 140127,
-        "brotliBytes": 101706
+        "rawBytes": 629004,
+        "gzipBytes": 141846,
+        "brotliBytes": 102915
       },
       "overlay": {
         "files": 1,
-        "rawBytes": 104425,
-        "gzipBytes": 28056,
-        "brotliBytes": 24116
+        "rawBytes": 108966,
+        "gzipBytes": 29411,
+        "brotliBytes": 25287
       },
       "workbench": {
         "files": 1,
-        "rawBytes": 140153,
-        "gzipBytes": 31911,
-        "brotliBytes": 27370
+        "rawBytes": 140167,
+        "gzipBytes": 31915,
+        "brotliBytes": 27316
       }
     },
     "budgets": [
@@ -2655,7 +2655,7 @@
       {
         "name": "CDN 族包 dist/cdn/basic.js gzip",
         "kind": "absolute",
-        "actualBytes": 43815,
+        "actualBytes": 44110,
         "limitBytes": 49152,
         "warnAtBytes": 44237,
         "pass": true,
@@ -2665,7 +2665,7 @@
       {
         "name": "CDN 族包 dist/cdn/commerce.js gzip",
         "kind": "absolute",
-        "actualBytes": 81572,
+        "actualBytes": 83383,
         "limitBytes": 84992,
         "warnAtBytes": 76493,
         "pass": true,
@@ -2675,7 +2675,7 @@
       {
         "name": "CDN 族包 dist/cdn/conversation.js gzip",
         "kind": "absolute",
-        "actualBytes": 26998,
+        "actualBytes": 27005,
         "limitBytes": 30720,
         "warnAtBytes": 27648,
         "pass": true,
@@ -2685,7 +2685,7 @@
       {
         "name": "CDN 族包 dist/cdn/data.js gzip",
         "kind": "absolute",
-        "actualBytes": 324063,
+        "actualBytes": 325917,
         "limitBytes": 352256,
         "warnAtBytes": 317030,
         "pass": true,
@@ -2695,17 +2695,17 @@
       {
         "name": "CDN 族包 dist/cdn/feedback.js gzip",
         "kind": "absolute",
-        "actualBytes": 102262,
-        "limitBytes": 107008,
-        "warnAtBytes": 96307,
+        "actualBytes": 108688,
+        "limitBytes": 114688,
+        "warnAtBytes": 103219,
         "pass": true,
         "warn": true,
-        "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-13 手势参数层批后实测 87.6 KB（预警线 87.3 已越过）——feedback 组注册含 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随族包进链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 97 KB 档内）；2026-12-16 浮层宿主表面适配复审修复批后实测 99.2 KB（101609 B）顶穿前档 97 KB——归因：modal/drawer 开态 visualViewport 可视带夹取、popover 可视带快照分流、share-sheet 键盘上限 min 收紧、overlay-inert 扁平树 slot 投影路径与 overlay-portal 防御盒模型入链，属真实缺陷修复与能力补齐而非重复代码；按实测留约 5.3% 余量重定档 104.5 KB（WARN 照实亮黄，沿先例口径如实记入）"
+        "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 84.0 KB，上浮 ~15% 取整定档 97 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-13 手势参数层批后实测 87.6 KB（预警线 87.3 已越过）——feedback 组注册含 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随族包进链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 97 KB 档内）；2026-12-16 浮层宿主表面适配复审修复批后实测 99.2 KB（101609 B）顶穿前档 97 KB——归因：modal/drawer 开态 visualViewport 可视带夹取、popover 可视带快照分流、share-sheet 键盘上限 min 收紧、overlay-inert 扁平树 slot 投影路径与 overlay-portal 防御盒模型入链，属真实缺陷修复与能力补齐而非重复代码；按实测留约 5.3% 余量重定档 104.5 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 交互与动效加固批全新构建实测 106.1 KB（108688 B）顶穿前档 104.5 KB——归因：modal/drawer 全屏翻转会话保持、背景 inert 随 retarget 重算与深焦点防抢焦恢复，bottom-sheet 视口重算/键盘让位合成与 passive 边缘清理入链，属真实缺陷修复与能力补齐而非重复代码；按实测留约 5.5% 余量重定档 112 KB（WARN 照实亮黄，沿先例口径如实记入）"
       },
       {
         "name": "CDN 族包 dist/cdn/form.js gzip",
         "kind": "absolute",
-        "actualBytes": 282985,
+        "actualBytes": 286572,
         "limitBytes": 304128,
         "warnAtBytes": 273715,
         "pass": true,
@@ -2715,7 +2715,7 @@
       {
         "name": "CDN 族包 dist/cdn/framework.js gzip",
         "kind": "absolute",
-        "actualBytes": 13608,
+        "actualBytes": 13613,
         "limitBytes": 16384,
         "warnAtBytes": 14746,
         "pass": true,
@@ -2725,7 +2725,7 @@
       {
         "name": "CDN 族包 dist/cdn/layout.js gzip",
         "kind": "absolute",
-        "actualBytes": 46907,
+        "actualBytes": 48065,
         "limitBytes": 50176,
         "warnAtBytes": 45158,
         "pass": true,
@@ -2735,7 +2735,7 @@
       {
         "name": "CDN 族包 dist/cdn/navigation.js gzip",
         "kind": "absolute",
-        "actualBytes": 140127,
+        "actualBytes": 141846,
         "limitBytes": 151552,
         "warnAtBytes": 136397,
         "pass": true,
@@ -2745,17 +2745,17 @@
       {
         "name": "CDN 族包 dist/cdn/overlay.js gzip",
         "kind": "absolute",
-        "actualBytes": 28056,
+        "actualBytes": 29411,
         "limitBytes": 31232,
         "warnAtBytes": 28109,
         "pass": true,
-        "warn": false,
+        "warn": true,
         "basis": "首档 2026-11-25（复用基建配套批）：实测 gzip 23.1 KB，上浮 ~15% 取整定档 27 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-16 跨 portal 上下文保活与浮层宿主表面适配批后实测 27.2 KB（27890 B）顶穿前档 27 KB——归因：floating 新增 getViewportRect 可视视口偏移夹取 + config-context 逻辑子树与 overlay-portal 继承/全屏 retarget 入链，属真实能力接线与缺陷修复而非重复代码；按实测留约 4.6% 余量重定档 28.5 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 top-layer 后端试点批全新构建实测 28.7 KB 顶穿前档 28.5 KB——归因：overlay-portal 新增 opt-in top-layer 后端（dialog showModal / popover manual + surface shadow 兼容）随 overlay 族入链，属真实能力增量而非重复代码；按实测留约 6.3% 余量重定档 30.5 KB（WARN 照实亮黄，沿先例口径如实记入）"
       },
       {
         "name": "CDN 族包 dist/cdn/workbench.js gzip",
         "kind": "absolute",
-        "actualBytes": 31911,
+        "actualBytes": 31915,
         "limitBytes": 36864,
         "warnAtBytes": 33178,
         "pass": true,
