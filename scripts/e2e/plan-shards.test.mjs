@@ -2,7 +2,7 @@
  * e2e 耗时均衡分片器自测（node:test，无第三方依赖）。
  *
  * 覆盖：
- * - parseListJson：嵌套 describe 聚合、反斜杠归一、errors / 空套件 fail closed；
+ * - parseListJson：多层 describe 聚合、反斜杠归一、errors / 空套件 fail closed；
  * - computeUnitWeights：历史命中、脏数据回退、同 project 均值 / 全局均值 / 1200ms 兜底；
  * - packShards：已知集合近优（maxMinRatio ≤ 1.15）、逐字节确定、大单元分散、非法输入抛错；
  * - formatTestList：`[project] file` 格式与排序稳定；
@@ -53,7 +53,7 @@ function testCase(project, extra = {}) {
 
 // ---------- 1. parseListJson ----------
 
-test('parseListJson：递归嵌套 describe 聚合计数，反斜杠路径归一为 POSIX', () => {
+test('parseListJson：多层 describe 递归聚合计数，反斜杠路径归一为 POSIX', () => {
   const json = {
     errors: [],
     suites: [
@@ -230,7 +230,7 @@ test('formatTestList：输出 Playwright --test-list 要求的 `[project] > file
 
 // ---------- 5. harvestDurations ----------
 
-test('harvestDurations：跨 suite 嵌套与 retry 累加实际耗时，忽略 steps 与脏 duration', () => {
+test('harvestDurations：多层 suite 递归与 retry 累加实际耗时，忽略 steps 与脏 duration', () => {
   const report = {
     errors: [],
     suites: [
@@ -250,7 +250,7 @@ test('harvestDurations：跨 suite 嵌套与 retry 累加实际耗时，忽略 s
         ],
         suites: [
           {
-            title: 'nested',
+            title: 'inner',
             file: 'ui/a.spec.ts',
             specs: [spec('ui/a.spec.ts', [testCase('chromium', { results: [{ retry: 0, duration: 250 }] })])],
           },

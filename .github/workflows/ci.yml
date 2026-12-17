@@ -12,9 +12,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # 自托管 CI 栈外层统一限 12 CPU（嵌套 dockerd 全部 job 共享）：显式限制 Vitest 单测 worker 上限，
-  # 避免多 job 并发超卖 CPU 触发外层 cgroup 整栈节流（本地非 CI 不设限）
-  VITEST_MAX_WORKERS: 3
+  # 仅自托管 runner（self-hosted）多 job 共享单机时显式限制 Vitest 单测 worker 上限，避免 CPU 超卖与调度抖动；
+  # GitHub 托管 runner（github-hosted）为空串，vitest.config.ts 不启用 maxWorkers，保持原有并发行为。
+  # 3 为本仓 self-hosted 配置值，可按部署机核数调整。
+  VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}
 
 jobs:
   test:
@@ -237,9 +238,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OAS_DOCS_ANALYTICS: 0
-      # 自托管 CI 栈外层统一限 12 CPU（嵌套 dockerd 全部 job 共享）：预留 2 CPU 余量给 OS / runner /
-      # 静态服务，栈内 e2e 分片共享 10 CPU 显式动态预算，避免触发外层 cgroup 整栈节流
-      OAS_HOST_E2E_BUDGET: 10
+      # 仅自托管 runner 注入全机 e2e worker 总预算（10 为本仓 self-hosted 配置值，可按部署机核数调整），
+      # 由 run-shard.mjs 按活跃分片动态分配；GitHub 托管 runner 为空串，保持原有并发行为。
+      OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -328,8 +329,9 @@ jobs:
       # （三轮 CI 实证：marquee/scale/slot-template/select/slider/table/conversation 轮换复现，
       #  连续两次尝试同败）——降到 2 workers，用 4 分片补偿墙钟。
       E2E_WORKERS: 2
-      # 自托管 CI 栈外层 12 CPU 配额内共享 10 CPU 显式 e2e 预算（单分片仍由 --max-workers=2 封顶）
-      OAS_HOST_E2E_BUDGET: 10
+      # 仅自托管 runner 注入全机 e2e worker 总预算（单分片仍由 --max-workers=2 封顶）；
+      # GitHub 托管 runner 为空串，保持原有 E2E_WORKERS=2 行为。
+      OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false

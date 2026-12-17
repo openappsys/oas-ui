@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * e2e 分片包装器：在共享自托管 CI 栈上按显式总并发预算动态设定 `E2E_WORKERS`。
+ * e2e 分片包装器：在自托管 runner（self-hosted）多 job 共享单机时按显式总并发预算动态设定 `E2E_WORKERS`。
  *
  * 用法：
  *   node scripts/e2e/run-shard.mjs --suite=main --shard=2 --max-workers=4 [--settle-ms=2000] -- <command> [args...]
  *
  * 行为：
- * - 未设 `OAS_HOST_E2E_BUDGET`（或 ≤ 0 / 非有限数，如云端独立 VM / 本地）：不注册槽位、不错峰等待，
- *   直接 spawn 子命令并原样透传环境变量与退出码（不按 os.cpus() 自动推算自托管预算）；
- * - 启用预算（自托管 CI 栈外层 cgroup 统一限 12 CPU、嵌套 dockerd 内全部 job 共享，显式设
- *   `OAS_HOST_E2E_BUDGET=10` 预留 2 CPU 余量，避免触发外层 cgroup 整栈节流）：
+ * - 未设 `OAS_HOST_E2E_BUDGET`（或空串 / ≤ 0 / 非有限数，如 GitHub 托管 runner / 本地）：不注册槽位、
+ *   不错峰等待，直接 spawn 子命令并原样透传环境变量与退出码（不按 os.cpus() 自动推算预算）；
+ * - 启用预算（如自托管 runner 在 workflow 显式设 `OAS_HOST_E2E_BUDGET=10`，可按部署机核数调整）：
  *   注册 `<suite>-<shard>` 槽位 → 错峰 settle（默认 `1500 + (shard-1)*400ms`，让同批分片互相看见）
  *   → `countActive()` → `computeWorkerCount()` → 以 `E2E_WORKERS=<n>` 启动子进程；
  *   运行期每 15s 心跳（unref），退出 / SIGINT / SIGTERM 清理槽位并透传退出码。

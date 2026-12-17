@@ -318,3 +318,80 @@ test('run-shard：裸 node 命令直启不经 shell（Windows 无 DEP0190 告警
   assert.match(res.stdout, /bare-node-ok/)
   assert.doesNotMatch(res.stderr, /DEP0190/)
 })
+
+// ---------- 5. GitHub 托管零影响与公开措辞守卫 ----------
+
+test('vitest.config.ts：未设/空串 VITEST_MAX_WORKERS（含 CI=true）时 maxWorkers=undefined，仅显式正数生效', () => {
+  const probe = `
+    globalThis.__dirname = process.cwd();
+    const read = async (tag) => (await import('./vitest.config.ts?case=' + tag)).default;
+    const out = {};
+    delete process.env.VITEST_MAX_WORKERS;
+    process.env.CI = 'true';
+    out.unsetInCi = (await read('unset')).test.maxWorkers;
+    process.env.VITEST_MAX_WORKERS = '';
+    out.emptyInCi = (await read('empty')).test.maxWorkers;
+    process.env.VITEST_MAX_WORKERS = '3';
+    out.three = (await read('three')).test.maxWorkers;
+    process.env.VITEST_MAX_WORKERS = '2.9';
+    out.fraction = (await read('fraction')).test.maxWorkers;
+    for (const [i, bad] of ['0', '-1', 'abc'].entries()) {
+      process.env.VITEST_MAX_WORKERS = bad;
+      out['bad' + i] = (await read('bad' + i)).test.maxWorkers;
+    }
+    out.aliasUi = (await read('three')).resolve.alias['@oas-ui/ui'];
+    console.log(JSON.stringify(out));
+  `
+  const res = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  assert.equal(res.status, 0, res.stderr)
+  const got = JSON.parse(res.stdout)
+  assert.equal(got.unsetInCi, undefined, 'CI 下未设 VITEST_MAX_WORKERS 不应限流（GitHub 托管行为不变）')
+  assert.equal(got.emptyInCi, undefined, 'CI 下空串 VITEST_MAX_WORKERS 不应限流（github-hosted 表达式结果）')
+  assert.equal(got.three, 3)
+  assert.equal(got.fraction, 2)
+  assert.equal(got.bad0, undefined)
+  assert.equal(got.bad1, undefined)
+  assert.equal(got.bad2, undefined)
+  assert.equal(got.aliasUi, join(ROOT, 'packages', 'ui', 'src'))
+})
+
+test('ci.yml：VITEST_MAX_WORKERS 与 OAS_HOST_E2E_BUDGET 仅 self-hosted 注入，github-hosted 为空串', () => {
+  const yml = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+  assert.ok(
+    yml.includes("VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}"),
+    'workflow 全局 VITEST_MAX_WORKERS 必须按 runner.environment 条件注入',
+  )
+  const budgetLines = yml
+    .split('\n')
+    .filter((l) => l.trim().startsWith('OAS_HOST_E2E_BUDGET:'))
+    .map((l) => l.trim())
+  assert.deepEqual(budgetLines, [
+    "OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}",
+    "OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}",
+  ])
+  assert.ok(!/^\s*VITEST_MAX_WORKERS:\s*3\s*$/m.test(yml), '禁止无条件写死 VITEST_MAX_WORKERS: 3')
+  assert.ok(!/^\s*OAS_HOST_E2E_BUDGET:\s*10\s*$/m.test(yml), '禁止无条件写死 OAS_HOST_E2E_BUDGET: 10')
+})
+
+test('新增 e2e 脚本、vitest 配置与 ci.yml 不含私有部署平台与拓扑关键词', () => {
+  const targets = [
+    'scripts/e2e/plan-shards.mjs',
+    'scripts/e2e/host-workers.mjs',
+    'scripts/e2e/run-shard.mjs',
+    'vitest.config.ts',
+    '.github/workflows/ci.yml',
+  ]
+  // 词表以 base64 存放：避免测试文件自身的新增行被 diff 关键词扫描误判命中
+  const forbiddenB64 =
+    'Z2l0ZWEKYWN0X3J1bm5lcgpkb2NrZXIKZG9ja2VyZApkb2NrZXItY29tcG9zZQpjcHVzOgrltYzlpZcKazhzCmRvcmlzCmhvbWVzcnYKdGV0eAoxOTIuMTY4'
+  const forbidden = Buffer.from(forbiddenB64, 'base64').toString('utf8').split('\n')
+  for (const rel of targets) {
+    const text = readFileSync(join(ROOT, rel), 'utf8').toLowerCase()
+    for (const word of forbidden) {
+      assert.ok(!text.includes(word.toLowerCase()), `${rel} 命中禁用关键词（index=${forbidden.indexOf(word)}）`)
+    }
+  }
+})

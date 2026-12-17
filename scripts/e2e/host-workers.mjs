@@ -1,9 +1,8 @@
 /**
- * e2e 主机级并发预算原语：自托管部署中整个 CI 栈（外层 act_runner + 嵌套 dockerd + 全部 job 容器）
- * 由外层 cgroup 统一限制 12 CPU（嵌套 job 共享，非单 job 独占；job 内 os.cpus() 可能仍返回宿主机核数）。
- * 并行跑多个 e2e 分片（或同时跑 Vitest / 构建）时，用临时目录中的心跳槽位文件感知当前活跃分片数，
- * 按显式传入的 `总预算 / 活跃分片数` 动态收敛每片 worker 数，避免固定 workers × 多分片超卖 CPU
- * 触发外层 cgroup 整栈节流、引发时序/动画用例饥饿抖动；本模块只读显式 budget，不按 os.cpus() 推算。
+ * e2e 主机级并发预算原语：自托管 runner（self-hosted）多 job 共享单机时，并行跑多个 e2e 分片
+ * （或同时跑 Vitest / 构建）容易把 CPU 超卖，引发时序/动画用例调度抖动。
+ * 本模块用临时目录中的心跳槽位文件感知当前活跃分片数，按显式传入的 `总预算 / 活跃分片数`
+ * 动态收敛每片 worker 数；只读显式 budget，不按 os.cpus() 推算，未配置时由调用方保持原有并发行为。
  *
  * 槽位约定：
  * - 目录默认 `join(tmpdir(), 'oas-ui-e2e-host-budget')`，可用 `OAS_HOST_BUDGET_DIR` 覆盖（测试隔离）；
