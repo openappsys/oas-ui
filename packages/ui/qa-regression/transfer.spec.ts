@@ -230,16 +230,44 @@ test('transfer oas-scroll：列表滚动派发事件（direction/reachBottom，�
     null,
     { timeout: 15000 },
   )
+  // 等文档站初始动态 chunk（含异步语言包 setLocale 触发的全量 update()）落定再滚动：
+  // 语言包晚到会重建 listbox 并把已设的 scrollTop 归零，WebKit 异步 scroll 到达时位置未变不派发 oas-scroll
+  await page.waitForLoadState('networkidle')
   await page.evaluate(() => document.querySelector('#transfer-scroll')!.scrollIntoView({ block: 'center' }))
   const r = await page.evaluate(async () => {
     const el = document.querySelector('#transfer-scroll')!
     const box = el.shadowRoot!.querySelector<HTMLElement>('.listbox.left')!
-    const events: Array<{ side: string; direction: string; scrollTop: number; reachBottom: boolean }> = []
-    el.addEventListener('oas-scroll', (e) => events.push((e as CustomEvent).detail))
-    box.scrollTop = 60
-    await new Promise((res) => setTimeout(res, 100))
-    box.scrollTop = box.scrollHeight // 滚到底
-    await new Promise((res) => setTimeout(res, 100))
+    type ScrollDetail = { side: string; direction: string; scrollTop: number; reachBottom: boolean }
+    const events: ScrollDetail[] = []
+    const record = (e: Event) => events.push((e as CustomEvent<ScrollDetail>).detail)
+    el.addEventListener('oas-scroll', record)
+    // 事件驱动等待：上一次滚动事件到达后再改 scrollTop，避免固定 sleep 在高负载下被浏览器合并为一次 scroll；
+    // 带超时 reject 守卫，事件未按预期到达即抛错，不静默通过
+    const waitScroll = (match: (d: ScrollDetail) => boolean, label: string): Promise<void> =>
+      new Promise<void>((resolve, reject) => {
+        const onEvent = (e: Event) => {
+          const d = (e as CustomEvent<ScrollDetail>).detail
+          if (!match(d)) return
+          clearTimeout(timer)
+          el.removeEventListener('oas-scroll', onEvent)
+          resolve()
+        }
+        const timer = setTimeout(() => {
+          el.removeEventListener('oas-scroll', onEvent)
+          reject(new Error(`等待 oas-scroll 超时（5000ms）：${label}`))
+        }, 5000)
+        el.addEventListener('oas-scroll', onEvent)
+      })
+    try {
+      const first = waitScroll((d) => d.side === 'left' && d.direction === 'down', '首次向下滚动')
+      box.scrollTop = 60
+      await first
+      const bottom = waitScroll((d) => d.reachBottom === true, '滚到底 reachBottom=true')
+      box.scrollTop = box.scrollHeight // 滚到底
+      await bottom
+    } finally {
+      el.removeEventListener('oas-scroll', record)
+    }
     return events
   })
   expect(r.length, '两次滚动应派发两次').toBe(2)

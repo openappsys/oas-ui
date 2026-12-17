@@ -11,11 +11,13 @@ import { expect, test, type Page } from '@playwright/test'
 async function waitDrawerVisible(page: Page, edge: 'left' | 'right' = 'left'): Promise<void> {
   await page.waitForFunction(
     ([e]) => {
+      // WebKit 亚像素负零归一：Math.round(-0.00001) 产出 -0（Object.is(-0, 0) 为 false），-0 + 0 === 0 归一为 +0
+      const round0 = (n: number): number => Math.round(n) + 0
       const host = document.querySelector('.oas-portal-sidebar-drawer')
       const p = host?.shadowRoot?.querySelector('.panel')
       if (!p || getComputedStyle(p).visibility !== 'visible') return false
       const r = p.getBoundingClientRect()
-      return e === 'left' ? Math.round(r.left) === 0 : Math.round(r.right) === window.innerWidth
+      return e === 'left' ? round0(r.left) === 0 : round0(r.right) === window.innerWidth
     },
     [edge] as ['left' | 'right'],
     { timeout: 5000 },
@@ -106,9 +108,11 @@ test('捕获祖先内移动 sidebar：浮动触发钮钉住视口（滚动不变
   await waitPanelClosed(page, '#qa-trig-sb')
   const trigBox = () =>
     page.evaluate(() => {
+      // WebKit 亚像素负零归一：-0 + 0 === 0
+      const round0 = (n: number): number => Math.round(n) + 0
       const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-trigger')][0]
       const r = host?.shadowRoot?.querySelector('[part="trigger"]')?.getBoundingClientRect()
-      return r ? { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width) } : null
+      return r ? { left: round0(r.left), top: round0(r.top), width: round0(r.width) } : null
     })
   // 钉住视口左上（16px 边距 token），不随捕获祖先偏移/滚动
   await expect.poll(trigBox, '触发钮钉在视口左上（16,16）').toEqual({ left: 16, top: 16, width: 40 })
@@ -124,6 +128,8 @@ test('捕获祖先内移动 sidebar：浮动触发钮钉住视口（滚动不变
   await page.mouse.click(36, 36)
   await waitDrawerVisible(page)
   const opened = await page.evaluate(() => {
+    // WebKit 亚像素负零归一：-0 + 0 === 0
+    const round0 = (n: number): number => Math.round(n) + 0
     const host = document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer')!
     const panel = host.shadowRoot!.querySelector<HTMLElement>('.panel')!
     const mask = host.shadowRoot!.querySelector<HTMLElement>('.mask')!
@@ -133,16 +139,16 @@ test('捕获祖先内移动 sidebar：浮动触发钮钉住视口（滚动不变
     const trigHost = [...document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-trigger')][0]!
     return {
       panel: {
-        left: Math.round(pr.left),
-        top: Math.round(pr.top),
-        width: Math.round(pr.width),
-        height: Math.round(pr.height),
+        left: round0(pr.left),
+        top: round0(pr.top),
+        width: round0(pr.width),
+        height: round0(pr.height),
       },
       mask: {
-        left: Math.round(mr.left),
-        top: Math.round(mr.top),
-        width: Math.round(mr.width),
-        height: Math.round(mr.height),
+        left: round0(mr.left),
+        top: round0(mr.top),
+        width: round0(mr.width),
+        height: round0(mr.height),
       },
       zDrawerHost: z(host),
       zTriggerHost: z(trigHost),
@@ -221,12 +227,14 @@ test('side=right 与 RTL 镜像：触发钮钉视口行内末端（RTL 换视觉
   await waitPanelClosed(page, '#qa-trig-rtl')
   const rectOf = (id: string) =>
     page.evaluate((sid) => {
+      // WebKit 亚像素负零归一：-0 + 0 === 0
+      const round0 = (n: number): number => Math.round(n) + 0
       const sb = document.querySelector(sid)
       const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-trigger')].find(
         (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === sb,
       )!
       const r = host.shadowRoot!.querySelector('[part="trigger"]')!.getBoundingClientRect()
-      return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) }
+      return { left: round0(r.left), right: round0(r.right), top: round0(r.top) }
     }, id)
   // side=right（LTR）：行内末端 = 视口右缘 - 16 边距；钉住视口不随捕获祖先偏移
   expect(await rectOf('#qa-trig-right'), 'side=right 触发钮钉视口右上（右缘 -16）').toEqual({
@@ -244,8 +252,10 @@ test('side=right 与 RTL 镜像：触发钮钉视口行内末端（RTL 换视觉
   await page.mouse.click(444, 36)
   await waitDrawerVisible(page, 'right')
   const panel = await page.evaluate(() => {
+    // WebKit 亚像素负零归一：-0 + 0 === 0
+    const round0 = (n: number): number => Math.round(n) + 0
     const host = document.querySelector<HTMLElement>('.oas-portal-sidebar-drawer')!
-    return Math.round(host.shadowRoot!.querySelector('.panel')!.getBoundingClientRect().right)
+    return round0(host.shadowRoot!.querySelector('.panel')!.getBoundingClientRect().right)
   })
   expect(panel, 'side=right 抽屉面板贴视口右缘').toBe(480)
   await page.keyboard.press('Escape')
@@ -275,11 +285,13 @@ test('暗色主题一致：触发钮 token 随主题切换（变量转发）、�
   await waitPanelClosed(page, '#qa-trig-dark')
   const probe = () =>
     page.evaluate(() => {
+      // WebKit 亚像素负零归一：-0 + 0 === 0
+      const round0 = (n: number): number => Math.round(n) + 0
       const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-sidebar-trigger')][0]
       const btn = host!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
       const cs = getComputedStyle(btn)
       const r = btn.getBoundingClientRect()
-      return { bg: cs.backgroundColor, left: Math.round(r.left), top: Math.round(r.top) }
+      return { bg: cs.backgroundColor, left: round0(r.left), top: round0(r.top) }
     })
   const light = await probe()
   await page.evaluate(() => document.documentElement.classList.add('dark'))
