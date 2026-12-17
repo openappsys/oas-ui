@@ -89,8 +89,7 @@ const STYLE = `
    data-crop-scale 镜像决定 */
 :host(.oas-portal-upload-preview),
 :host(.oas-portal-upload-crop) {
-  container-type: normal;
-  container-name: none;
+  container: none;
 }
 .zone {
   box-sizing: border-box;

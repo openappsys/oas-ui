@@ -2702,14 +2702,18 @@ describe('OASUpload 浮层互斥、portal 容器复位与焦点归还兜底', ()
     return mask
   }
 
-  it('portal 宿主复位 container-type/container-name：@container oas-upload 不误命中视口宽的 portal 宿主', () => {
+  it('portal 宿主复位 container（简写 none 或等价 longhand）：@container oas-upload 不误命中视口宽的 portal 宿主', () => {
     const el = mountUpload()
     const css = el.shadowRoot!.querySelector('style')!.textContent!
     const resetBlock =
       css.match(/:host\(\.oas-portal-upload-preview\)\s*,\s*:host\(\.oas-portal-upload-crop\)\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(resetBlock, '缺 :host(.oas-portal-upload-preview), :host(.oas-portal-upload-crop) 复位规则').not.toBe('')
-    expect(resetBlock).toMatch(/container-type:\s*normal/)
-    expect(resetBlock).toMatch(/container-name:\s*none/)
+    const resetsByShorthand = /(?:^|[;\s])container:\s*none(?:\s*;|$)/.test(resetBlock)
+    const resetsByLonghand = /container-type:\s*normal/.test(resetBlock) && /container-name:\s*none/.test(resetBlock)
+    expect(
+      resetsByShorthand || resetsByLonghand,
+      'portal 宿主需复位 container（简写 container: none 或 container-type: normal + container-name: none）',
+    ).toBe(true)
   })
 
   it('Esc 互斥（portal=off / on）：预览开态上再开裁剪，第一次 Esc 只取消裁剪，第二次 Esc 才关预览', () => {

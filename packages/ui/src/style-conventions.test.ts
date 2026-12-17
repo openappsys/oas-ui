@@ -472,6 +472,8 @@ describe('容器查询口径（组件内部适配）', () => {
       const text = readFileSync(file, 'utf8')
       const rel = file.slice(here.length + 1)
       for (const m of text.matchAll(/container-name:\s*([\w-]+)/g)) {
+        // CSS 关键字 none 表示取消容器命名（重置写法），不是容器名，无需配对 @container 查询
+        if (m[1] === 'none') continue
         if (jsResolved.has(m[1]!)) continue
         expect(text, `${rel} 声明了容器 ${m[1]} 但没有 @container ${m[1]} 查询`).toContain(`@container ${m[1]} (`)
       }
