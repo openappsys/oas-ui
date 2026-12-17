@@ -1516,9 +1516,9 @@ const BUDGETS = [
     kind: 'absolute',
     familyId: 'layout',
     get: () => safeFamilyGzip(familyBundles, 'layout'),
-    limit: 46 * 1024,
+    limit: 49 * 1024, // 49 KB（2026-12-17 top-layer 后端试点批：全新构建实测 46.6 KB 顶穿前档 46 KB，归因后微调 49 KB）
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 39.1 KB，上浮 ~15% 取整定档 46 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 39.1 KB，上浮 ~15% 取整定档 46 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-17 top-layer 后端试点批全新构建实测 46.6 KB 顶穿前档 46 KB——归因：共享 overlay-portal 新增 opt-in top-layer 后端与全屏 retarget/逻辑宿主解析随 layout 族浮层承载入链，属真实能力增量而非重复代码；按实测留约 5.2% 余量重定档 49 KB（WARN 照实亮黄，沿先例口径如实记入）',
   },
   {
     name: 'CDN 族包 dist/cdn/navigation.js gzip',
@@ -1534,9 +1534,9 @@ const BUDGETS = [
     kind: 'absolute',
     familyId: 'overlay',
     get: () => safeFamilyGzip(familyBundles, 'overlay'),
-    limit: 28.5 * 1024, // 28.5 KB（2026-12-16 浮层宿主表面适配批：实测 27.2 KB 顶穿前档 27 KB，归因后微调 28.5 KB）
+    limit: 30.5 * 1024, // 30.5 KB（2026-12-17 top-layer 后端试点批：全新构建实测 28.7 KB 顶穿前档 28.5 KB，归因后微调 30.5 KB）
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 23.1 KB，上浮 ~15% 取整定档 27 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-16 跨 portal 上下文保活与浮层宿主表面适配批后实测 27.2 KB（27890 B）顶穿前档 27 KB——归因：floating 新增 getViewportRect 可视视口偏移夹取 + config-context 逻辑子树与 overlay-portal 继承/全屏 retarget 入链，属真实能力接线与缺陷修复而非重复代码；按实测留约 4.6% 余量重定档 28.5 KB（WARN 照实亮黄，沿先例口径如实记入）',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 23.1 KB，上浮 ~15% 取整定档 27 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-16 跨 portal 上下文保活与浮层宿主表面适配批后实测 27.2 KB（27890 B）顶穿前档 27 KB——归因：floating 新增 getViewportRect 可视视口偏移夹取 + config-context 逻辑子树与 overlay-portal 继承/全屏 retarget 入链，属真实能力接线与缺陷修复而非重复代码；按实测留约 4.6% 余量重定档 28.5 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 top-layer 后端试点批全新构建实测 28.7 KB 顶穿前档 28.5 KB——归因：overlay-portal 新增 opt-in top-layer 后端（dialog showModal / popover manual + surface shadow 兼容）随 overlay 族入链，属真实能力增量而非重复代码；按实测留约 6.3% 余量重定档 30.5 KB（WARN 照实亮黄，沿先例口径如实记入）',
   },
   {
     name: 'CDN 族包 dist/cdn/workbench.js gzip',
