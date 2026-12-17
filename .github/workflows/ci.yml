@@ -284,9 +284,12 @@ jobs:
             sleep 15
           done
           exit 1
-      # 全量 e2e 分 6 片并行：大文件（table/sidebar/toolbar）不再集中压满单片关键路径。
-      # WebKit 单独 job：它只有 9 条抽样，若混在 shard 6 会因 CI 未安装 webkit 而整片失败。
-      - run: pnpm test:e2e --project=docs-site --project=chromium --project=firefox --shard=${{ matrix.shard }}/6
+      # 全量 e2e 按历史耗时 LPT 分 6 片并行（--test-list 替代 --shard）：大文件（table/sidebar/toolbar）
+      # 不再集中压满单片关键路径。WebKit 单独 job：未安装 webkit 的 runner 混跑会让整片失败。
+      - name: 规划 main 耗时均衡分片
+        run: node scripts/e2e/plan-shards.mjs --suite=main --shards=6 --shard=${{ matrix.shard }}
+      - name: 执行 main e2e 分片
+        run: pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=test-results/shards/main-${{ matrix.shard }}.txt
       # RTL 几何门禁（117 组件页 LTR/RTL 差集 sweep，exit 非零即红）——只跑 shard 1，免三片重复
       - name: RTL 几何门禁（仅 shard 1）
         if: matrix.shard == 1
@@ -371,7 +374,10 @@ jobs:
       # webkit 在 2 核 runner 上的负载 flake 治理：worker 数 CI 默认 4 减半到 2
       # （playwright.config.ts 的 E2E_WORKERS 环境变量通道；只降 webkit，chromium/firefox 不动）。
       # 高并发抢 CPU 是 marquee/countdown/table 时序断言反复抖动的结构性根因，降载即降噪。
-      - run: E2E_WORKERS=2 pnpm test:e2e:webkit --shard=${{ matrix.shard }}/4
+      - name: 规划 webkit 耗时均衡分片
+        run: node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 --shard=${{ matrix.shard }}
+      - name: 执行 webkit e2e 分片
+        run: E2E_WORKERS=2 pnpm test:e2e:webkit --test-list=test-results/shards/webkit-${{ matrix.shard }}.txt
       - name: Upload Playwright artifacts
         if: always()
         uses: actions/upload-artifact@v7
