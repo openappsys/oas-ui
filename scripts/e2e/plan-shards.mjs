@@ -22,6 +22,7 @@
  *   缺少明细，或 `CONTRAST_BASELINE=update` 下的 a11y / interactive-a11y 基线 spec，均保持整文件不拆；
  * - 写盘前内置 assertPlanCoverage 覆盖不变量（零丢失、零跨片重复、零未知、非空片），任何一项不满足即抛错；
  * - `--verify` 在 build 后一键核验：覆盖不变量 + 陈旧单条 key 检查 + 拆分重文件单条命中率 > 90% 门禁；
+ *   默认纯内存校验不写盘（不在工作区留下 .e2e-shards），仅显式传 `--out` 时才写出清单与 summary；
  * - 任何收集错误（Playwright 非零退出、JSON errors 非空、0 单元、空片）均非零退出（fail closed）；
  * - `--list-json=<path>` 用于测试/离线复算：直接读取已保存的 `--list --reporter=json` 输出；
  * - `--harvest` 从 CI 各分片上传的 `test-results/results.json` 汇总 `(project, file)` 实际耗时
@@ -836,8 +837,10 @@ function runPlan(opts) {
     throw new Error(`[plan-shards] 第 ${onlyShard} 片为空（fail closed）`)
   }
 
+  // --verify 默认纯内存校验不写盘；仅显式传 --out 时才写出清单与 summary
+  const shouldWrite = !opts.verify || Boolean(opts.out)
   const outDir = opts.out ? resolve(process.cwd(), opts.out) : resolve(ROOT, DEFAULT_OUT_DIR)
-  mkdirSync(outDir, { recursive: true })
+  if (shouldWrite) mkdirSync(outDir, { recursive: true })
 
   const historyUnits = packableUnits.filter((u) => u.source === 'history').length
   const totalTests = packableUnits.reduce((acc, u) => acc + u.testCount, 0)
@@ -845,7 +848,7 @@ function runPlan(opts) {
 
   const shardSummaries = shards.map((shard, i) => {
     const fileName = `${suite}-${i + 1}.txt`
-    writeFileSync(join(outDir, fileName), formatTestList(shard))
+    if (shouldWrite) writeFileSync(join(outDir, fileName), formatTestList(shard))
     const tests = shard.reduce((acc, u) => acc + u.testCount, 0)
     const history = shard.filter((u) => u.source === 'history').length
     return {
@@ -877,7 +880,7 @@ function runPlan(opts) {
     historyHitRate: Number((historyUnits / packableUnits.length).toFixed(4)),
     shards: shardSummaries,
   }
-  writeFileSync(join(outDir, `${suite}-summary.json`), `${JSON.stringify(summary, null, 2)}\n`)
+  if (shouldWrite) writeFileSync(join(outDir, `${suite}-summary.json`), `${JSON.stringify(summary, null, 2)}\n`)
 
   console.log(
     `[plan-shards] suite=${suite} 共 ${summary.totalFiles} 文件 / ${summary.totalProjectFiles} 个 (project, file) / ` +
@@ -890,7 +893,7 @@ function runPlan(opts) {
         `${s.tests} 用例 | 预估 ${s.minutes.toFixed(2)} min | history ${(s.historyHitRate * 100).toFixed(1)}% (${s.historyUnits}/${s.units}) → ${s.file}`,
     )
   }
-  if (onlyShard !== null) {
+  if (onlyShard !== null && shouldWrite) {
     console.log(`[plan-shards] 当前分片清单：${join(outDir, `${suite}-${onlyShard}.txt`)}`)
   }
   if (opts.verify) {

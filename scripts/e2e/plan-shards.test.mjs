@@ -62,19 +62,83 @@ function testCase(project, extra = {}) {
 const LIVE_SKIP_REASON =
   'workspace dist 未构建（build 前 release:check:test 阶段）；真实 --list 零丢失零重复由 e2e job build 后的 plan-shards 内置不变量与 --verify 覆盖'
 
-/** 真实 Playwright --list 会加载 ssr-dsd.spec.ts → ssr/src/index.ts → @oas-ui/i18n 与 @oas-ui/icons 的 dist 产物 */
-function hasBuiltWorkspaceDeps() {
-  return ['packages/i18n/dist/zh-CN.js', 'packages/i18n/dist/en.js', 'packages/icons/dist/register.js'].every((rel) =>
-    existsSync(resolve(ROOT, rel)),
+/** 真实子进程 import 探针：覆盖入口缺失、传递文件缺失与陈旧 dist 的命名导出错误 */
+function probeWorkspaceDeps(cwd = resolve(ROOT, 'packages/ssr')) {
+  const res = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "await import('@oas-ui/i18n/zh-CN'); await import('@oas-ui/i18n/en'); await import('@oas-ui/icons/register')",
+    ],
+    { cwd, encoding: 'utf8', timeout: 30_000 },
   )
+  return { status: res.status, stderr: res.stderr ?? '', error: res.error?.message }
+}
+
+/** 可注入 probeFn 的判定函数：探针非零退出或启动异常均视为未就绪，绝不向测试进程抛错 */
+function isWorkspaceDepsReady(probeFn = probeWorkspaceDeps) {
+  try {
+    const res = probeFn()
+    return res.status === 0 && !res.error
+  } catch {
+    return false
+  }
+}
+
+let cachedDepsProbe = null
+function getWorkspaceDepsProbe() {
+  if (!cachedDepsProbe) {
+    cachedDepsProbe = probeWorkspaceDeps()
+    if (!isWorkspaceDepsReady(() => cachedDepsProbe)) {
+      const firstLine =
+        (cachedDepsProbe.stderr || cachedDepsProbe.error || '').split('\n').find((l) => l.trim()) ?? 'unknown'
+      cachedDepsProbe.detail = firstLine.trim()
+    }
+  }
+  return cachedDepsProbe
 }
 
 function skipIfNoDist(t) {
-  if (hasBuiltWorkspaceDeps()) return false
-  console.log(`[plan-shards.test] 跳过 live --list 用例「${t.name}」：${LIVE_SKIP_REASON}`)
-  t.skip(LIVE_SKIP_REASON)
+  const probe = getWorkspaceDepsProbe()
+  if (probe.status === 0 && !probe.error) return false
+  const reason = `${LIVE_SKIP_REASON}（探针诊断：${probe.detail}）`
+  console.log(`[plan-shards.test] 跳过 live --list 用例「${t.name}」：${reason}`)
+  t.skip(reason)
   return true
 }
+
+test('I-1 工作区依赖探针：可注入 probeFn 与骨架目录在入口存在但传递导出缺失/抛错时判未就绪且不崩溃', () => {
+  assert.equal(
+    isWorkspaceDepsReady(() => ({ status: 0, stderr: '' })),
+    true,
+  )
+  assert.equal(
+    isWorkspaceDepsReady(() => ({ status: 1, stderr: "SyntaxError: Cannot find named export 'zhCN'" })),
+    false,
+  )
+  assert.equal(
+    isWorkspaceDepsReady(() => {
+      throw new Error('spawn failed')
+    }),
+    false,
+  )
+
+  // 骨架目录：包入口与 zh-CN.js 均存在，但 zh-CN.js 传递引用的 ./missing.js 不存在 → 必须判未就绪且不抛错
+  const skeleton = makeTmpDir('oas-deps-skeleton-')
+  const pkgDir = join(skeleton, 'node_modules', '@oas-ui', 'i18n')
+  mkdirSync(join(pkgDir, 'dist'), { recursive: true })
+  writeFileSync(
+    join(pkgDir, 'package.json'),
+    JSON.stringify({ name: '@oas-ui/i18n', type: 'module', exports: { './zh-CN': './dist/zh-CN.js' } }),
+  )
+  writeFileSync(join(pkgDir, 'dist', 'zh-CN.js'), "export * from './missing.js'\nexport default {}\n")
+  assert.equal(existsSync(join(pkgDir, 'dist', 'zh-CN.js')), true, '入口文件确实存在')
+  assert.equal(
+    isWorkspaceDepsReady(() => probeWorkspaceDeps(skeleton)),
+    false,
+  )
+})
 
 // ---------- 1. parseListJson ----------
 
@@ -486,8 +550,7 @@ test('splitOversizedUnits 段前缀守卫：test(A) 与 describe(A)>test(B) 触�
   )
 })
 
-test('findStalePerTestFiles 与真实基线：陈旧单条 key 触发告警；真实基线下 interactive-a11y / a11y 拆分命中率 > 90%', (t) => {
-  if (skipIfNoDist(t)) return
+test('findStalePerTestFiles 合成数据与 CLI 陈旧告警（不依赖 dist，无条件照跑）', () => {
   const unit = makeDetailedUnit('chromium', 'ui/a.spec.ts', ['new-1', 'new-2'], 100_000)
   const staleMap = {
     'chromium::ui/a.spec.ts': 100_000,
@@ -539,8 +602,10 @@ test('findStalePerTestFiles 与真实基线：陈旧单条 key 触发告警；�
   assert.equal(cli.status, 0, cli.stderr)
   assert.match(`${cli.stdout}\n${cli.stderr}`, /ui\/a\.spec\.ts/)
   assert.match(`${cli.stdout}\n${cli.stderr}`, /--harvest/)
+})
 
-  // 真实仓库基线：零陈旧告警，两个 axe 大文件拆分单条 history 命中率 > 90%
+test('真实基线：零陈旧告警，interactive-a11y / a11y 拆分单条 history 命中率 > 90%', (t) => {
+  if (skipIfNoDist(t)) return
   const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
   assert.match(realDurations._meta.note, /一次性按分片中位数归一化/)
   assert.match(realDurations._meta.note, /--harvest/)
@@ -560,8 +625,15 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
   assert.equal(DEFAULT_OUT_DIR, '.e2e-shards')
   assert.ok(!DEFAULT_OUT_DIR.split(/[\\/]/).includes('test-results'), '默认输出目录不得位于 test-results 下')
 
-  // 1. CLI 不传 --out / --durations 时锚定仓库根 ROOT/.e2e-shards 与 ROOT 基线（M-1），绝不创建 test-results
-  const cliCwd = makeTmpDir('oas-default-out-')
+  // 1. C-1 彻底隔离：复制 plan-shards.mjs 到 <tmp>/scripts/e2e/，其 ../.. 天然成为隔离 ROOT；
+  //    绝不读写真实仓库根 .e2e-shards 或真实 packages/ui，与 --verify 产物及并发测试进程零冲突。
+  const iso = makeTmpDir('oas-iso-root-')
+  const isoScriptDir = join(iso, 'scripts', 'e2e')
+  mkdirSync(isoScriptDir, { recursive: true })
+  cpSync(SCRIPT, join(isoScriptDir, 'plan-shards.mjs'))
+  writeFileSync(join(isoScriptDir, 'shard-durations.json'), JSON.stringify({ 'chromium::ui/a.spec.ts': 5000 }))
+  const isoScript = join(isoScriptDir, 'plan-shards.mjs')
+
   const listJson = {
     errors: [],
     suites: [
@@ -572,65 +644,40 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
       },
     ],
   }
-  const listPath = join(cliCwd, 'list.json')
+  const listPath = join(iso, 'list.json')
   writeFileSync(listPath, JSON.stringify(listJson))
-  const rootOut = join(ROOT, DEFAULT_OUT_DIR)
-  // N-3：hadRootOut 必须在 mkdirSync 之前采样；测试前无 .e2e-shards 时测后不残留空目录
-  const hadRootOut = existsSync(rootOut)
-  const backupDir = join(cliCwd, 'root-out-backup')
-  if (hadRootOut) cpSync(rootOut, backupDir, { recursive: true })
-  mkdirSync(rootOut, { recursive: true })
-  const sentinel = join(rootOut, `sentinel-${process.pid}.txt`)
-  writeFileSync(sentinel, 'keep-me')
-  const uniqueOutName = `tmp-custom-shards-${process.pid}-${Date.now()}`
-  try {
-    const cli = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
-      cwd: cliCwd,
-      encoding: 'utf8',
-    })
-    assert.equal(cli.status, 0, cli.stderr)
-    assert.doesNotMatch(
-      `${cli.stdout}\n${cli.stderr}`,
-      /历史耗时文件不存在/,
-      '默认 --durations 必须相对 ROOT 读取仓库基线',
-    )
-    assert.ok(existsSync(join(rootOut, 'main-1.txt')), '默认 --out 必须锚定 ROOT/.e2e-shards')
-    assert.ok(!existsSync(join(cliCwd, '.e2e-shards')))
-    assert.ok(!existsSync(join(cliCwd, 'test-results')))
 
-    // 从子目录 packages/ui 调用默认参数：仍读仓库根基线、写仓库根 .e2e-shards；显式相对 --out 仍相对 cwd
-    const subCwd = join(ROOT, 'packages', 'ui')
-    const subOut = join(subCwd, uniqueOutName)
-    try {
-      const fromSub = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
-        cwd: subCwd,
-        encoding: 'utf8',
-      })
-      assert.equal(fromSub.status, 0, fromSub.stderr)
-      assert.doesNotMatch(`${fromSub.stdout}\n${fromSub.stderr}`, /历史耗时文件不存在/)
-      assert.ok(existsSync(join(rootOut, 'main-1.txt')))
-      assert.ok(!existsSync(join(subCwd, DEFAULT_OUT_DIR)))
+  // 从 <tmp>/packages/ui 调用副本默认参数：读 <tmp> 基线、写 <tmp>/.e2e-shards，不建子目录 .e2e-shards/test-results；
+  // 预置无关哨兵文件验证幂等覆盖目标清单且不丢无关文件
+  const subCwd = join(iso, 'packages', 'ui')
+  mkdirSync(subCwd, { recursive: true })
+  mkdirSync(join(iso, DEFAULT_OUT_DIR), { recursive: true })
+  writeFileSync(join(iso, DEFAULT_OUT_DIR, 'sentinel.txt'), 'keep-unrelated')
 
-      const explicitRel = spawnSync(
-        process.execPath,
-        [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`, `--out=${uniqueOutName}`],
-        { cwd: subCwd, encoding: 'utf8' },
-      )
-      assert.equal(explicitRel.status, 0, explicitRel.stderr)
-      assert.ok(existsSync(join(subOut, 'main-1.txt')), '显式相对 --out 仍应相对 process.cwd() 解析')
-    } finally {
-      rmSync(subOut, { recursive: true, force: true })
-    }
-  } finally {
-    rmSync(rootOut, { recursive: true, force: true })
-    if (hadRootOut) cpSync(backupDir, rootOut, { recursive: true })
-  }
-  if (hadRootOut) {
-    assert.equal(readFileSync(sentinel, 'utf8'), 'keep-me', 'N-3：测试结束后必须保留测试前已存在的根 .e2e-shards 内容')
-    rmSync(sentinel, { force: true })
-  } else {
-    assert.ok(!existsSync(rootOut), '测试前无 .e2e-shards 时，测后不得残留空目录')
-  }
+  const cli = spawnSync(process.execPath, [isoScript, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
+    cwd: subCwd,
+    encoding: 'utf8',
+  })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.doesNotMatch(
+    `${cli.stdout}\n${cli.stderr}`,
+    /历史耗时文件不存在/,
+    '默认 --durations 必须相对脚本所在 ROOT 读取',
+  )
+  assert.equal(readFileSync(join(iso, DEFAULT_OUT_DIR, 'main-1.txt'), 'utf8'), '[chromium] > ui/a.spec.ts\n')
+  assert.equal(readFileSync(join(iso, DEFAULT_OUT_DIR, 'sentinel.txt'), 'utf8'), 'keep-unrelated', '无关文件必须保留')
+  assert.ok(!existsSync(join(subCwd, DEFAULT_OUT_DIR)))
+  assert.ok(!existsSync(join(subCwd, 'test-results')))
+
+  // 显式传相对 --out 时仍相对 cwd（<tmp>/packages/ui）解析
+  const uniqueOutName = `tmp-custom-shards-${process.pid}`
+  const explicitRel = spawnSync(
+    process.execPath,
+    [isoScript, '--suite=main', '--shards=1', `--list-json=${listPath}`, `--out=${uniqueOutName}`],
+    { cwd: subCwd, encoding: 'utf8' },
+  )
+  assert.equal(explicitRel.status, 0, explicitRel.stderr)
+  assert.ok(existsSync(join(subCwd, uniqueOutName, 'main-1.txt')), '显式相对 --out 仍应相对 process.cwd() 解析')
 
   // 2. 隔离最小 Playwright 工程真实执行（非 --list，不启浏览器/webServer）
   const probe = makeTmpDir('oas-pw-outputdir-')
@@ -799,6 +846,26 @@ test('CLI --verify：合成 --list-json 下覆盖不变量 + 重文件命中质�
   assert.equal(ok.status, 0, `合成 --verify 应通过:\n${ok.stdout}\n${ok.stderr}`)
   assert.match(ok.stdout, /--verify/)
   assert.match(ok.stdout, /零丢失/)
+
+  // Minor 3：--verify 未显式传 --out 时纯内存校验不写盘（用隔离副本验证，不碰真实仓库根）
+  const iso = makeTmpDir('oas-verify-mem-')
+  mkdirSync(join(iso, 'scripts', 'e2e'), { recursive: true })
+  cpSync(SCRIPT, join(iso, 'scripts', 'e2e', 'plan-shards.mjs'))
+  writeFileSync(join(iso, 'scripts', 'e2e', 'shard-durations.json'), JSON.stringify(goodDur))
+  const memRun = spawnSync(
+    process.execPath,
+    [
+      join(iso, 'scripts', 'e2e', 'plan-shards.mjs'),
+      '--suite=main',
+      '--shards=2',
+      '--verify',
+      `--list-json=${listPath}`,
+    ],
+    { cwd: iso, encoding: 'utf8' },
+  )
+  assert.equal(memRun.status, 0, memRun.stderr)
+  assert.match(memRun.stdout, /--verify/)
+  assert.ok(!existsSync(join(iso, DEFAULT_OUT_DIR)), '--verify 未显式传 --out 时不得在工作区创建 .e2e-shards')
 
   const staleDur = {
     'chromium::ui/interactive-a11y.spec.ts': 300_000,
