@@ -444,8 +444,8 @@ test('ci.yml 结构断言：runner.environment 仅在 steps[*].env 注入（禁 
     'e2e job timeout-minutes 应为 100',
   )
   assert.ok(
-    scalars.some((e) => e.path === 'jobs > e2e-webkit > timeout-minutes' && e.value === '60'),
-    'e2e-webkit job timeout-minutes 应为 60',
+    scalars.some((e) => e.path === 'jobs > e2e-webkit > timeout-minutes' && e.value === '70'),
+    'e2e-webkit job timeout-minutes 应为 70',
   )
   const testListRuns = scalars.filter((e) => e.path.endsWith('> run') && e.value.includes('--test-list='))
   assert.equal(testListRuns.length, 2)

@@ -306,6 +306,45 @@ export function findStalePerTestFiles(weightedUnits, durationsMap = {}) {
 }
 
 /**
+ * 评估基线已覆盖单元的命中质量（供测试/诊断断言，新增无基线文件不计入分母，防新增 spec 未收割基线时误红）：
+ * - coveredFileHitRate：基线已有文件级 key 的单元中实际命中 history 的比例（无覆盖文件时为 1）；
+ * - splitTestHitRate：基线已有单条用例 key 的重文件中，当前 --list 用例命中单条 history 的比例
+ *   （describe 改名等致整文件单条 key 失配时跌至 0）；新增无基线文件不进入上述任何分母。
+ */
+export function computeBaselineHitQuality(weightedUnits, durationsMap = {}) {
+  const keys = durationsMap instanceof Map ? [...durationsMap.keys()] : Object.keys(durationsMap ?? {})
+  const units = Array.isArray(weightedUnits) ? weightedUnits : []
+  let coveredFileCount = 0
+  let coveredFileHits = 0
+  let splitHitTests = 0
+  let splitTotalTests = 0
+
+  for (const u of units) {
+    const fKey = unitKey(u.project, u.file)
+    if (lookupDuration(durationsMap, fKey) !== null) {
+      coveredFileCount += 1
+      if (u.source === 'history') coveredFileHits += 1
+    }
+    if (!Array.isArray(u.tests) || u.tests.length === 0) continue
+    const prefix = `${fKey}::`
+    if (!keys.some((k) => typeof k === 'string' && k.startsWith(prefix))) continue
+    splitTotalTests += u.tests.length
+    for (const t of u.tests) {
+      if (lookupDuration(durationsMap, `${prefix}${t.titleKey}`) !== null) splitHitTests += 1
+    }
+  }
+
+  return {
+    totalFileCount: units.length,
+    coveredFileCount,
+    coveredFileHitRate: coveredFileCount > 0 ? coveredFileHits / coveredFileCount : 1,
+    splitHitTests,
+    splitTotalTests,
+    splitTestHitRate: splitTotalTests > 0 ? splitHitTests / splitTotalTests : 1,
+  }
+}
+
+/**
  * 确定性 LPT 装箱 + 有界局部搜索（单点移动 / 成对交换，严格降低片间负载差）。
  * @returns {{ shards: Array<Array<object>>, loadsMs: number[], maxMinRatio: number }}
  */

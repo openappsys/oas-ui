@@ -14,7 +14,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { after, test } from 'node:test'
@@ -23,6 +23,7 @@ import {
   DEFAULT_OUT_DIR,
   SUITES,
   collectListJson,
+  computeBaselineHitQuality,
   computeUnitWeights,
   findStalePerTestFiles,
   formatTestList,
@@ -554,7 +555,14 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
   const listPath = join(cliCwd, 'list.json')
   writeFileSync(listPath, JSON.stringify(listJson))
   const rootOut = join(ROOT, DEFAULT_OUT_DIR)
-  rmSync(rootOut, { recursive: true, force: true })
+  // N-3：先写入哨兵文件作为「测试前已存在内容」，再备份到临时目录，finally 恢复原内容而非整目录清空
+  mkdirSync(rootOut, { recursive: true })
+  const sentinel = join(rootOut, `sentinel-${process.pid}.txt`)
+  writeFileSync(sentinel, 'keep-me')
+  const backupDir = join(cliCwd, 'root-out-backup')
+  const hadRootOut = existsSync(rootOut)
+  if (hadRootOut) cpSync(rootOut, backupDir, { recursive: true })
+  const uniqueOutName = `tmp-custom-shards-${process.pid}-${Date.now()}`
   try {
     const cli = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
       cwd: cliCwd,
@@ -572,8 +580,7 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
 
     // 从子目录 packages/ui 调用默认参数：仍读仓库根基线、写仓库根 .e2e-shards；显式相对 --out 仍相对 cwd
     const subCwd = join(ROOT, 'packages', 'ui')
-    const subOut = join(subCwd, 'tmp-custom-shards')
-    rmSync(subOut, { recursive: true, force: true })
+    const subOut = join(subCwd, uniqueOutName)
     try {
       const fromSub = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
         cwd: subCwd,
@@ -586,7 +593,7 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
 
       const explicitRel = spawnSync(
         process.execPath,
-        [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`, '--out=tmp-custom-shards'],
+        [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`, `--out=${uniqueOutName}`],
         { cwd: subCwd, encoding: 'utf8' },
       )
       assert.equal(explicitRel.status, 0, explicitRel.stderr)
@@ -596,7 +603,10 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
     }
   } finally {
     rmSync(rootOut, { recursive: true, force: true })
+    if (hadRootOut) cpSync(backupDir, rootOut, { recursive: true })
   }
+  assert.equal(readFileSync(sentinel, 'utf8'), 'keep-me', 'N-3：测试结束后必须保留测试前已存在的根 .e2e-shards 内容')
+  rmSync(sentinel, { force: true })
 
   // 2. 隔离最小 Playwright 工程真实执行（非 --list，不启浏览器/webServer）
   const probe = makeTmpDir('oas-pw-outputdir-')
@@ -671,6 +681,89 @@ test('harvestDurations：仅对总耗时 > 60s 的重文件额外输出单条用
 
 // ---------- 7. CLI 真实冒烟：合并分片清单展开用例集合 vs 全量 --list 零丢失零重复 ----------
 
+test('N-1 基线命中质量与新增解耦：注入全新 webkit spec 不误红且按均值兜底入片；已有重文件 titleKey 全失配则命中质量真红', () => {
+  const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
+  const baseList = collectListJson('webkit')
+  const tmp = makeTmpDir('oas-new-spec-')
+
+  // 1. 注入 1 个全新 webkit spec（基线无任何 key）→ CLI 不红、按均值兜底正常入片，已覆盖单元命中质量不受影响
+  const withNew = structuredClone(baseList)
+  withNew.suites.push({
+    title: 'ui/qa-regression/brand-new-widget.spec.ts',
+    file: 'ui/qa-regression/brand-new-widget.spec.ts',
+    specs: [
+      {
+        title: '全新组件渲染',
+        file: 'ui/qa-regression/brand-new-widget.spec.ts',
+        tests: [testCase('webkit'), testCase('webkit')],
+      },
+    ],
+  })
+  const newListPath = join(tmp, 'with-new.json')
+  writeFileSync(newListPath, JSON.stringify(withNew))
+  const outDir = join(tmp, 'out')
+  const cli = spawnSync(
+    process.execPath,
+    [
+      SCRIPT,
+      '--suite=webkit',
+      '--shards=4',
+      `--out=${outDir}`,
+      `--durations=${DURATIONS}`,
+      `--list-json=${newListPath}`,
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  )
+  assert.equal(cli.status, 0, `新增无基线 spec 不应导致 plan-shards 失败:\n${cli.stdout}\n${cli.stderr}`)
+  const newDetailed = parseListJsonDetailed(withNew)
+  const newWeighted = computeUnitWeights(newDetailed, realDurations)
+  const newUnit = newWeighted.find((u) => u.file === 'ui/qa-regression/brand-new-widget.spec.ts')
+  assert.equal(newUnit.source, 'fallback')
+  assert.ok(newUnit.weightMs > 0 && Number.isFinite(newUnit.weightMs))
+  const shardFiles = readdirSync(outDir).filter((f) => /^webkit-\d+\.txt$/.test(f))
+  assert.ok(
+    shardFiles.some((f) =>
+      readFileSync(join(outDir, f), 'utf8').includes('[webkit] > ui/qa-regression/brand-new-widget.spec.ts'),
+    ),
+    '全新 spec 应按均值兜底正常进入某一分片',
+  )
+  const qualityWithNew = computeBaselineHitQuality(newWeighted, realDurations)
+  assert.equal(qualityWithNew.coveredFileHitRate, 1)
+  assert.ok(qualityWithNew.splitTestHitRate > 0.9, '新增无基线文件不应计入分母稀释已覆盖重文件命中质量')
+
+  // 2a. 单文件级真红：已有重文件 table.spec.ts 包一层新 describe → 该文件 80 条 titleKey 全部失配（0% < 90%）
+  const renamedOne = structuredClone(baseList)
+  const tableSuite = renamedOne.suites.find((s) => s.file === 'ui/qa-regression/table.spec.ts')
+  tableSuite.suites = [
+    {
+      title: '改名后的 describe',
+      file: 'ui/qa-regression/table.spec.ts',
+      specs: tableSuite.specs,
+      suites: tableSuite.suites,
+    },
+  ]
+  tableSuite.specs = []
+  const renamedOneWeighted = computeUnitWeights(parseListJsonDetailed(renamedOne), realDurations)
+  const tableUnit = renamedOneWeighted.find((u) => u.file === 'ui/qa-regression/table.spec.ts')
+  const qualityOne = computeBaselineHitQuality([tableUnit], realDurations)
+  assert.equal(qualityOne.splitTestHitRate, 0, '已有重文件 titleKey 全失配时该文件命中质量必须为 0（真红）')
+  assert.ok(findStalePerTestFiles(renamedOneWeighted, realDurations).includes('webkit::ui/qa-regression/table.spec.ts'))
+
+  // 2b. 聚合级真红：全部已有重文件标题改名失配 → 整体 splitTestHitRate 跌破 0.90
+  const renamedAll = structuredClone(baseList)
+  const walkSpecs = (s) => {
+    for (const sp of s.specs ?? []) sp.title = `失配：${sp.title}`
+    for (const c of s.suites ?? []) walkSpecs(c)
+  }
+  for (const s of renamedAll.suites) walkSpecs(s)
+  const renamedAllWeighted = computeUnitWeights(parseListJsonDetailed(renamedAll), realDurations)
+  const qualityAll = computeBaselineHitQuality(renamedAllWeighted, realDurations)
+  assert.ok(
+    qualityAll.splitTestHitRate < 0.9,
+    `全部已有重文件 key 失配时聚合 splitTestHitRate=${qualityAll.splitTestHitRate} 必须跌破 0.90（真红）`,
+  )
+})
+
 function parseShardFile(text) {
   const lines = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'))
   return lines.map((line) => {
@@ -706,6 +799,7 @@ function expandToTestKeys(entries, detailedUnits) {
 
 test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用例集合零丢失零重复，--shard 越界非零退出', () => {
   const tmp = makeTmpDir('oas-plan-shards-')
+  const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
   for (const [suite, shardCount] of [
     ['main', 6],
     ['webkit', 4],
@@ -765,7 +859,15 @@ test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用
       summary.shards.reduce((acc, s) => acc + s.units, 0),
       summary.totalUnits,
     )
-    assert.ok(summary.historyHitRate > 0.99, `${suite} history 命中率应 > 99%`)
+    // N-1：不对全局 historyHitRate 设硬阈值（新增无基线 spec 会稀释全局比率，属预期均值兜底）；
+    // 仅对基线已覆盖单元断言命中质量：已有文件键命中 = 100%，已有单条键重文件的用例命中 > 90%
+    assert.ok(summary.historyHitRate >= 0 && summary.historyHitRate <= 1)
+    const quality = computeBaselineHitQuality(computeUnitWeights(detailed, realDurations), realDurations)
+    assert.equal(quality.coveredFileHitRate, 1, `${suite} 基线已有文件键应全部命中`)
+    assert.ok(
+      quality.splitTestHitRate > 0.9,
+      `${suite} 基线已覆盖重文件单条命中率 ${(quality.splitTestHitRate * 100).toFixed(1)}% 应 > 90%`,
+    )
     if (suite === 'main') {
       assert.ok(summary.splitFiles >= 2, 'main 应拆分 interactive-a11y / a11y 超大文件')
       assert.ok(summary.maxMinRatio <= 1.01, `main maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.01`)

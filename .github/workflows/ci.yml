@@ -335,7 +335,8 @@ jobs:
       # （三轮 CI 实证：marquee/scale/slot-template/select/slider/table/conversation 轮换复现，
       #  连续两次尝试同败）——降到 2 workers，用 4 分片补偿墙钟。
       E2E_WORKERS: 2
-    timeout-minutes: 60
+    # 1-worker 重片基线 47.52min + 安装构建，在极端共存 ~14~16 workers 争抢下留足余量（绿色运行零成本）
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
