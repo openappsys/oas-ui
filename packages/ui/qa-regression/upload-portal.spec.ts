@@ -446,3 +446,96 @@ test('开态切 portal 立即迁移承载形态；开态断连回收宿主无孤
   expect(removed).toEqual({ portals: 0, maskBackHidden: true })
   expect(consoleOf(page)).toEqual([])
 })
+
+test('picture-card 缩略图可聚焦：鼠标点击开预览 Esc 归还缩略图；Tab 聚焦 Enter 开预览；disabled 不可聚焦', async ({
+  page,
+}) => {
+  await openIsolatedPage(
+    page,
+    `<div id="trap" style="position:relative;transform:translateZ(0);overflow:hidden;width:300px;padding:12px;border-radius:12px;">
+       <oas-upload id="up" list-type="picture-card"></oas-upload>
+       <oas-upload id="up-dis" list-type="picture-card" disabled></oas-upload>
+     </div>`,
+  )
+  const fileHandle = await makePngFile(page, 'thumb.png')
+  await page.evaluate(
+    async ({ file }) => {
+      await customElements.whenDefined('oas-upload')
+      ;(document.getElementById('up') as HTMLElement & { files: File[] }).files = [file]
+      ;(document.getElementById('up-dis') as HTMLElement & { files: File[] }).files = [file]
+    },
+    { file: fileHandle },
+  )
+  await fileHandle.dispose()
+  await page.waitForFunction(
+    () =>
+      document.getElementById('up')?.shadowRoot?.querySelector('.card .thumb') != null &&
+      document.getElementById('up-dis')?.shadowRoot?.querySelector('.card .thumb') != null,
+  )
+
+  const thumbCenter = await page.evaluate(() => {
+    const thumb = document.getElementById('up')!.shadowRoot!.querySelector<HTMLElement>('.card .thumb')!
+    const r = thumb.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+
+  // 1. 鼠标点击缩略图（不先键盘聚焦）→ portal 预览打开 → Esc 关闭焦点归还该缩略图
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+  await page.mouse.click(thumbCenter.x, thumbCenter.y)
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.oas-portal-upload-preview')
+        ?.shadowRoot?.querySelector('.preview-mask')
+        ?.hasAttribute('hidden') === false,
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-upload-preview').length === 0)
+  const afterMouseEsc = await page.evaluate(
+    () => document.getElementById('up')!.shadowRoot!.activeElement?.className ?? null,
+  )
+  expect(afterMouseEsc, '鼠标点击缩略图开预览后 Esc 焦点归还该缩略图').toBe('thumb')
+
+  // 2. 键盘 Tab 从上传区聚焦到缩略图（真实 :focus-visible 焦点环可见）→ Enter 开预览 → Esc 归还缩略图
+  await page.evaluate(() => document.getElementById('up')!.shadowRoot!.querySelector<HTMLElement>('.zone')!.focus())
+  await page.keyboard.press('Tab')
+  const afterTab = await page.evaluate(() => {
+    const root = document.getElementById('up')!.shadowRoot!
+    const active = root.activeElement as HTMLElement | null
+    if (!active?.classList.contains('thumb')) return { isThumb: false, ring: '' }
+    return { isThumb: true, ring: getComputedStyle(active).boxShadow }
+  })
+  expect(afterTab.isThumb, 'Tab 从 .zone 聚焦到 .card .thumb').toBe(true)
+  expect(afterTab.ring, '键盘聚焦缩略图显示 inset 焦点环').not.toBe('none')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.oas-portal-upload-preview')
+        ?.shadowRoot?.querySelector('.preview-mask')
+        ?.hasAttribute('hidden') === false,
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-upload-preview').length === 0)
+  const afterKeyEsc = await page.evaluate(
+    () => document.getElementById('up')!.shadowRoot!.activeElement?.className ?? null,
+  )
+  expect(afterKeyEsc, '键盘 Enter 开预览后 Esc 焦点归还该缩略图').toBe('thumb')
+
+  // 3. disabled：缩略图不挂 tabindex/role、不可聚焦、点击不开预览
+  const disabledState = await page.evaluate(() => {
+    const dis = document.getElementById('up-dis')!
+    const thumb = dis.shadowRoot!.querySelector<HTMLElement>('.card .thumb')!
+    const attrs = { tabindex: thumb.getAttribute('tabindex'), role: thumb.getAttribute('role') }
+    thumb.focus()
+    const focused = dis.shadowRoot!.activeElement === thumb
+    thumb.click()
+    return {
+      ...attrs,
+      focused,
+      previewOpen: dis.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden') === false,
+    }
+  })
+  expect(disabledState).toEqual({ tabindex: null, role: null, focused: false, previewOpen: false })
+  expect(consoleOf(page)).toEqual([])
+})

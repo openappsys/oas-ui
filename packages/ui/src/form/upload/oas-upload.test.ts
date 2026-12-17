@@ -2529,3 +2529,115 @@ describe('OASUpload 浮层 portal 与窄容器裁剪缩放', () => {
     expect(css).toMatch(/:host\(\[data-crop-scale='xs'\]\)\s+\.crop-stage\s*\{[^}]*zoom:\s*0\.75/)
   })
 })
+
+// ---- picture-card 缩略图键盘可达与预览焦点归还 ----
+describe('OASUpload picture-card 缩略图可访问性', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mock-url'),
+      revokeObjectURL: vi.fn(),
+    })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function mountCards(attrs: Record<string, string> = {}): OASUpload {
+    const el = new OASUpload()
+    el.setAttribute('list-type', 'picture-card')
+    el.setAttribute('portal', 'off')
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    document.body.appendChild(el)
+    el.files = [makeFile('a.png', 'image/png')]
+    return el
+  }
+
+  function thumbOf(el: OASUpload): HTMLElement {
+    return el.shadowRoot!.querySelector<HTMLElement>('.card .thumb')!
+  }
+
+  function pressKey(target: HTMLElement, key: string): KeyboardEvent {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true })
+    target.dispatchEvent(ev)
+    return ev
+  }
+
+  it('非禁用缩略图带 tabindex=0 + role=button + 可访问名，Enter/Space 打开预览，Esc 关闭归还焦点到该缩略图', () => {
+    const el = mountCards()
+    const thumb = thumbOf(el)
+    expect(thumb.getAttribute('tabindex')).toBe('0')
+    expect(thumb.getAttribute('role')).toBe('button')
+    expect(thumb.getAttribute('aria-label')).toContain('a.png')
+
+    const previews: string[] = []
+    el.addEventListener('oas-preview', (e) => previews.push((e as CustomEvent<{ file: File }>).detail.file.name))
+
+    // Enter 打开
+    thumb.focus()
+    const enterEv = pressKey(thumb, 'Enter')
+    expect(enterEv.defaultPrevented).toBe(true)
+    expect(el.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden')).toBe(false)
+    expect(previews).toEqual(['a.png'])
+    expect(el.shadowRoot!.activeElement?.classList.contains('preview-close')).toBe(true)
+
+    // Esc 关闭：焦点归还触发缩略图而非 body / 上传区
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(el.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden')).toBe(true)
+    expect(el.shadowRoot!.activeElement).toBe(thumb)
+
+    // Space 打开（阻止页面滚动默认行为），关闭按钮关闭同样归还焦点
+    pressKey(thumb, ' ')
+    expect(previews).toEqual(['a.png', 'a.png'])
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.preview-close')!.click()
+    expect(el.shadowRoot!.activeElement).toBe(thumb)
+  })
+
+  it('鼠标点击缩略图（焦点原本在 body）打开预览，关闭后焦点归还该缩略图', () => {
+    const el = mountCards()
+    const thumb = thumbOf(el)
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    expect(document.activeElement).toBe(document.body)
+
+    thumb.click()
+    expect(el.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden')).toBe(false)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(el.shadowRoot!.activeElement, '鼠标点击未先聚焦时也应按触发元素归还焦点').toBe(thumb)
+  })
+
+  it('disabled 初始与动态切换：不挂 tabindex/role，点击与 Enter/Space 均不打开预览', () => {
+    const el = mountCards({ disabled: '' })
+    const thumb = thumbOf(el)
+    expect(thumb.hasAttribute('tabindex')).toBe(false)
+    expect(thumb.hasAttribute('role')).toBe(false)
+    thumb.click()
+    pressKey(thumb, 'Enter')
+    pressKey(thumb, ' ')
+    expect(el.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden')).toBe(true)
+
+    // 动态解除 disabled → 恢复可聚焦与键盘激活；再禁用 → 移除
+    el.removeAttribute('disabled')
+    const enabledThumb = thumbOf(el)
+    expect(enabledThumb.getAttribute('tabindex')).toBe('0')
+    expect(enabledThumb.getAttribute('role')).toBe('button')
+    el.setAttribute('disabled', '')
+    const reDisabledThumb = thumbOf(el)
+    expect(reDisabledThumb.hasAttribute('tabindex')).toBe(false)
+    expect(reDisabledThumb.hasAttribute('role')).toBe(false)
+    pressKey(reDisabledThumb, 'Enter')
+    expect(el.shadowRoot!.querySelector('.preview-mask')!.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('焦点环样式复用 --oas-focus-ring（inset 防卡片 overflow 裁切）并含 forced-colors 回退', () => {
+    const el = mountCards()
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    expect(css).toMatch(/\.card \.thumb:focus-visible\s*\{[^}]*box-shadow:\s*inset var\(--oas-focus-ring\)/)
+    const forcedBlock = css.slice(css.indexOf('@media (forced-colors: active)'))
+    expect(forcedBlock).toContain('.card .thumb:focus-visible')
+    expect(forcedBlock).toMatch(/\.card \.thumb:focus-visible\s*\{[^}]*outline:\s*1px solid CanvasText/)
+  })
+})

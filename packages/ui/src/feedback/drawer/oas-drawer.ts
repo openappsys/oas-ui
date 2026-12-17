@@ -1735,15 +1735,24 @@ export class OASDrawer extends OASElement {
       this.destroyPortal()
       return
     }
-    // 生效后端：top-layer 仅在支持 showModal 的环境启用（不支持时与缺省同走 portal）
+    // 生效后端与模态形态：no-mask 非模态走 popover="manual"（showPopover 进顶层但不 inert
+    // 背景、不抢焦）；模态走 showModal()。仅在支持对应能力的环境启用，否则回退 portal
+    const modalTopLayer = !this.hasAttr('no-mask')
     const wantBackend: 'portal' | 'top-layer' =
-      this.hasAttr('top-layer') && isTopLayerDialogSupported() ? 'top-layer' : 'portal'
+      this.hasAttr('top-layer') && isTopLayerDialogSupported(modalTopLayer) ? 'top-layer' : 'portal'
     if (this.portalSession) {
       const layerInHost = this.portalSession.host.shadowRoot?.contains(this.portalLayer)
+      const sameTopLayerMode =
+        wantBackend !== 'top-layer' || (this.portalSession.modalTopLayer ?? true) === modalTopLayer
       // 落位比对按 parentNode：默认目标在全屏元素即组件自身时为 owner.shadowRoot
       //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用；
-      // 后端变化（开态动态切 top-layer / 回退）时重建会话切换宿主类型
-      if (layerInHost && this.portalSession.host.parentNode === target && this.portalSession.backend === wantBackend) {
+      // 后端变化（开态动态切 top-layer / 回退）或模态形态变化（开态切 no-mask）时重建会话
+      if (
+        layerInHost &&
+        this.portalSession.host.parentNode === target &&
+        this.portalSession.backend === wantBackend &&
+        sameTopLayerMode
+      ) {
         this.portalSession.forwardVars()
         this.portalSession.bridgeSlots()
         this.syncPortalZ()
@@ -1773,6 +1782,7 @@ export class OASDrawer extends OASElement {
         panel: layer,
         owner: this,
         backend: wantBackend,
+        modalTopLayer,
         onCancel: () => {
           // 顶层宿主 cancel（Esc）：浏览器直接关闭已被设施阻止，交给既有 Esc 层栈同口径
           // 语义——仅栈顶抽屉且无可见模态响应、no-esc-close 消费但不关；Esc 键路径已先

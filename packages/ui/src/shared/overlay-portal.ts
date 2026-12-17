@@ -59,6 +59,12 @@ import {
  * 组件内部 `.mask` 承载）。不支持 / showModal 抛错时自动回退普通 div portal。`cancel`
  * 事件（Esc 触发）始终 `preventDefault()` 阻止浏览器直接关闭，交给消费方的既有 Esc 层栈
  * 逐层退出（保留关闭动画与事件链）。
+ *
+ * 非模态顶层（`modalTopLayer: false`，供 `no-mask` 浮层使用）：`showModal()` 会把背景原生
+ * inert 并移入焦点，与非模态契约冲突——改用 `popover="manual"` + `showPopover()` 进入同一
+ * 顶层（同样免疫祖先包含块与页面 z-index），但不屏蔽背景、不抢焦、不锁定页面交互；宿主
+ * 采用 `<div popover="manual">`（原生支持 attachShadow，且 `:popover-open` 即打开态真源，
+ * 嵌套浮层归属解析无需依赖 dialog.open）。不支持 `showPopover` 或调用抛错时同样回退 div portal。
  */
 
 /** portal 宿主标记属性前缀：`data-oas-<component>-portal` */
@@ -318,13 +324,19 @@ function collectStyleVars(style: string): string[] {
 }
 
 /**
- * 特性检测：当前环境是否支持原生 `<dialog>.showModal()`（top-layer 后端可用）。
- * SSR 渲染段（shim 提供 document 但标记 `__OAS_SSR__`）与无 document 环境返回 false。
+ * 特性检测：当前环境是否支持 top-layer 后端。
+ * `modal = true`（缺省）检测原生 `<dialog>.showModal()`；`modal = false` 检测非模态
+ * `showPopover()`（popover="manual" 进顶层但不屏蔽背景）。SSR 渲染段与无 document 环境返回 false。
  */
-export function isTopLayerDialogSupported(): boolean {
+export function isTopLayerDialogSupported(modal = true): boolean {
   if (typeof document === 'undefined' || isSsrRuntime()) return false
-  const dialog = document.createElement('dialog') as HTMLDialogElement | null
-  return typeof dialog?.showModal === 'function'
+  if (modal) {
+    const dialog = document.createElement('dialog') as HTMLDialogElement | null
+    return typeof dialog?.showModal === 'function'
+  }
+  // 非模态宿主为 <div popover="manual">，直接检测 div 上的 showPopover 能力
+  const el = document.createElement('div') as (HTMLElement & { showPopover?: unknown }) | null
+  return typeof el?.showPopover === 'function'
 }
 
 /** portal 会话：消费方持有（挂载期间），destroy 完整回收 */
@@ -336,6 +348,11 @@ export interface OverlayPortalSession {
    * 可选仅为兼容既有外部会话桩（真实 mountOverlayPortal 返回的会话始终带此字段）。
    */
   readonly backend?: 'portal' | 'top-layer'
+  /**
+   * top-layer 会话的模态形态：模态为 true（showModal），非模态 popover 为 false；
+   * 非 top-layer 会话为 undefined。供消费方在开态切换 no-mask 时判定是否需重建会话。
+   */
+  readonly modalTopLayer?: boolean
   /**
    * top-layer 的 showModal() 调用前的活跃元素（焦点归还原点）：浏览器 showModal 会把焦点
    * 移给 dialog，组件在打开边沿记录上一焦点时必须取该值而非已被移走的 document.activeElement。
@@ -416,6 +433,12 @@ export interface OverlayPortalOptions {
    */
   backend?: 'portal' | 'top-layer'
   /**
+   * top-layer 模态形态（缺省 `true`）：`true` 用 `<dialog>.showModal()`（原生模态背景屏蔽）；
+   * `false` 用 `popover="manual"` + `showPopover()` 进顶层（非模态：不 inert 背景、不抢焦，
+   * 供 `no-mask` 浮层使用）。仅 `backend: 'top-layer'` 时生效；不支持时回退 `'portal'`。
+   */
+  modalTopLayer?: boolean
+  /**
    * 顶层宿主 `cancel` 事件回调（Esc 触发的浏览器关闭请求）：设施已 `preventDefault()`
    * 阻止浏览器直接关闭，调用方在此把 Esc 交给既有 Esc 层栈 / 关闭链（需自行去重）。
    */
@@ -448,16 +471,21 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     inheritContext,
     hostAttributeFilter,
     backend,
+    modalTopLayer = true,
     onCancel,
   } = options
   if (!panel || !owner) return null
   if (!owner.isConnected) return null
 
-  /** 当前生效后端：请求 top-layer 且环境支持时启用，showModal 失败时回落 portal */
+  /** 当前生效后端：请求 top-layer 且环境支持对应模态形态时启用，打开失败时回落 portal */
   let activeBackend: 'portal' | 'top-layer' =
-    backend === 'top-layer' && isTopLayerDialogSupported() ? 'top-layer' : 'portal'
+    backend === 'top-layer' && isTopLayerDialogSupported(modalTopLayer) ? 'top-layer' : 'portal'
+  /** 非模态 popover 当前是否已由本会话打开（destroy 幂等与选择器降级兜底） */
+  let popoverShown = false
   /**
-   * 构建宿主（div 或 dialog）：标记/类名/锚点/反向引用/盒模型重置/注入样式。
+   * 构建宿主（div / dialog / popover div）：标记/类名/锚点/反向引用/盒模型重置/注入样式。
+   * 模态顶层用 `<dialog>`，非模态顶层用 `<div popover="manual">`（两者进入同一 top layer，
+   * 后者不触发原生模态 inert 与抢焦，且原生支持 attachShadow）。
    * `<dialog>` 在部分环境（含真实浏览器）不支持 attachShadow：此时在 dialog 内建一层
    * surface 元素承载 shadow（样式/面板/桥接），并把 dialog.shadowRoot 映射到该 shadow，
    * 既有按宿主 shadow 查询的消费方与层级/焦点判定保持兼容。返回实际承载 shadow 的宿主
@@ -466,8 +494,11 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   const buildHost = (
     kind: 'portal' | 'top-layer',
   ): { host: HTMLElement; root: ShadowRoot; shadowHost: HTMLElement } => {
-    const el = kind === 'top-layer' ? document.createElement('dialog') : document.createElement('div')
-    if (kind === 'top-layer') el.setAttribute(TOP_LAYER_HOST_ATTR, '')
+    const el = kind === 'top-layer' && modalTopLayer ? document.createElement('dialog') : document.createElement('div')
+    if (kind === 'top-layer') {
+      el.setAttribute(TOP_LAYER_HOST_ATTR, '')
+      if (!modalTopLayer) el.setAttribute('popover', 'manual')
+    }
     el.setAttribute(`${HOST_ATTR_PREFIX}${component}-portal`, '')
     el.className = `${HOST_CLASS_PREFIX}${component}`
     // 跨 portal 上下文锚点：宿主 → 所属组件元素。桥接内容（面板/slot 节点）搬进宿主后物理
@@ -523,6 +554,53 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
   let preOpenFocus: HTMLElement | null = null
   /** top-layer 宿主的 cancel 监听句柄（destroy 摘除） */
   let cancelHandler: ((e: Event) => void) | null = null
+
+  /** 非模态 popover 是否处于 :popover-open（选择器引擎不支持该伪类时回退内部记账） */
+  const isPopoverOpen = (el: HTMLElement): boolean => {
+    try {
+      return el.matches(':popover-open')
+    } catch {
+      return popoverShown
+    }
+  }
+
+  /** 打开顶层宿主：模态走 showModal()，非模态走 showPopover()；不支持/抛错返回 false */
+  const openTopLayer = (el: HTMLElement): boolean => {
+    try {
+      if (modalTopLayer) {
+        ;(el as HTMLDialogElement).showModal()
+      } else {
+        const pop = el as HTMLElement & { showPopover?: () => void }
+        if (typeof pop.showPopover !== 'function') return false
+        pop.showPopover()
+        popoverShown = true
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** 关闭顶层宿主：模态 close() 解除原生 inert，非模态 hidePopover() 退出顶层（幂等） */
+  const closeTopLayer = (el: HTMLElement): void => {
+    if (modalTopLayer) {
+      const dialog = el as HTMLDialogElement
+      try {
+        if (dialog.open) dialog.close()
+      } catch {
+        // 已断连/环境不支持时 close 可能抛错：忽略，继续既有回收
+      }
+    } else {
+      const pop = el as HTMLElement & { hidePopover?: () => void }
+      try {
+        if (popoverShown && typeof pop.hidePopover === 'function') pop.hidePopover()
+      } catch {
+        // 同上：忽略关闭异常，继续回收
+      } finally {
+        popoverShown = false
+      }
+    }
+  }
   // 原位还原锚点：面板原生父级与位次（面板可能不是 shadow 根的直接子——如 select 的 dropdown
   // 原生在 oas-bottom-sheet light DOM 内；destroy 必须插回原父原位，否则宿主结构被改写）
   const originalParent = panel.parentNode
@@ -545,6 +623,9 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     },
     get backend() {
       return activeBackend
+    },
+    get modalTopLayer() {
+      return activeBackend === 'top-layer' ? modalTopLayer : undefined
     },
     get preOpenFocus() {
       return preOpenFocus
@@ -625,33 +706,37 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       let snapshot: HTMLElement | null = null
       const deep = deepActiveElement()
       if (deep && (deep === host || containsDeep(host, deep))) snapshot = deep
-      // top-layer dialog：跨父级搬移可能被引擎移除出 top-layer 并关闭——记录打开态，
-      // 迁移后若被关闭则重调 showModal() 恢复顶层（不丢 open 状态）
-      const dialog = activeBackend === 'top-layer' && host.tagName === 'DIALOG' ? (host as HTMLDialogElement) : null
-      const wasOpen = dialog?.open === true
+      // top-layer 宿主：跨父级搬移可能被引擎移除出 top-layer 并关闭（dialog 退出 :modal；
+      // popover 退出 :popover-open）——记录打开态，迁移后若被关闭则重开恢复顶层（不丢状态）
+      const topLayerActive = activeBackend === 'top-layer'
+      const wasOpen = topLayerActive && (modalTopLayer ? (host as HTMLDialogElement).open === true : popoverShown)
       // 物理搬移宿主：CSS 变量已 inline 转发在宿主上，移动父节点不丢样式、不触发 slot 还原；
       // activeHosts / 锚点 / 宿主观察器登记的都是宿主引用，移动后无需重登记
       nextTarget.appendChild(host)
-      if (dialog && wasOpen) {
-        // 真实浏览器跨父级搬移 open 的模态 dialog 会退出 top layer（:modal 转 false，open
-        // 属性仍 true）；需先 close() 再 showModal() 重新入顶层（直接 showModal 会抛已打开）
-        let stillModal = dialog.open
-        try {
-          stillModal = dialog.matches(':modal')
-        } catch {
-          // 选择器能力缺失环境退回 open 判定
-        }
-        if (!stillModal) {
+      if (topLayerActive && wasOpen) {
+        if (modalTopLayer) {
+          const dialog = host as HTMLDialogElement
+          let stillModal = dialog.open
           try {
-            dialog.close()
-            dialog.showModal()
+            stillModal = dialog.matches(':modal')
           } catch {
-            try {
-              if (!dialog.open) dialog.showModal()
-            } catch {
-              // 重开失败不抛错打断迁移流程
+            // 选择器能力缺失环境退回 open 判定
+          }
+          if (!stillModal) {
+            // 真实浏览器跨父级搬移 open 的模态 dialog 会退出 top layer（open 属性仍 true）；
+            // 需先 close() 再 showModal() 重新入顶层（直接 showModal 会抛已打开）
+            closeTopLayer(dialog)
+            if (!openTopLayer(dialog)) {
+              try {
+                if (!dialog.open) dialog.showModal()
+              } catch {
+                // 重开失败不抛错打断迁移流程
+              }
             }
           }
+        } else if (!isPopoverOpen(host)) {
+          // 跨父级搬移使 popover 退出 :popover-open：重新 showPopover() 回到顶层
+          openTopLayer(host)
         }
       }
       // 焦点恢复：搬移后焦点掉为 body/documentElement（或 null）且快照仍连接时还原原控件；
@@ -672,13 +757,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         host.removeEventListener('cancel', cancelHandler)
         cancelHandler = null
       }
-      if (activeBackend === 'top-layer' && host.tagName === 'DIALOG') {
-        const dialog = host as HTMLDialogElement
-        try {
-          if (dialog.open) dialog.close()
-        } catch {
-          // 已断连/环境不支持时 close 可能抛错：忽略，继续既有回收
-        }
+      if (activeBackend === 'top-layer') {
+        closeTopLayer(host)
       }
       // 观察器随会话回收（先断，避免回收过程自身触发回调）
       hostObserver?.disconnect()
@@ -771,16 +851,14 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     const mountTarget: ParentNode = target ?? resolveDefaultPortalTarget(owner)
     mountTarget.appendChild(host)
     if (activeBackend === 'top-layer') {
-      const dialog = host as HTMLDialogElement
-      try {
-        preOpenFocus = document.activeElement as HTMLElement | null
-        dialog.showModal()
-      } catch {
-        // showModal 失败（浏览器策略拒绝 / 非顶层可用形态）：回退普通 div portal，
+      preOpenFocus = document.activeElement as HTMLElement | null
+      if (!openTopLayer(host)) {
+        // 打开失败（浏览器策略拒绝 / 非顶层可用形态）：回退普通 div portal，
         // 清理失败宿主与锚点后按既有流程挂载
         clearConfigContextAnchor(host)
         host.remove()
         activeBackend = 'portal'
+        popoverShown = false
         ;({ host, root, shadowHost } = buildHost('portal'))
         mountTarget.appendChild(host)
       }

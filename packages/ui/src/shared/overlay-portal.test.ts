@@ -1185,4 +1185,194 @@ describe('shared/overlay-portal', () => {
     expect((s.host as HTMLDialogElement).open, '迁移后仍打开').toBe(true)
     expect(s.host.shadowRoot!.contains(panel)).toBe(true)
   })
+
+  it('top-layer 在 dialog 不支持 attachShadow 时：内建 surface 承载 shadow，shadowRoot 映射/桥接/镜像/迁移/回收一致且无观察器回环', async () => {
+    const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
+    const desc = Object.getOwnPropertyDescriptor(proto, 'attachShadow')
+    Object.defineProperty(proto, 'attachShadow', {
+      configurable: true,
+      writable: true,
+      value: () => {
+        throw new DOMException('Not supported', 'NotSupportedError')
+      },
+    })
+    try {
+      const { owner, shadow, panel, style } = rig()
+      owner.setAttribute('data-size', 'small')
+      const light = document.createElement('button')
+      light.textContent = '插槽按钮'
+      owner.appendChild(light)
+      let mutations = 0
+      let s: OverlayPortalSession | null = null
+      s = mountOverlayPortal({
+        component: 'demo',
+        style,
+        panel,
+        owner,
+        backend: 'top-layer',
+        slotSelector: ':scope > *',
+        mirrorHostAttrs: ['data-size'],
+        onHostMutation: () => {
+          mutations++
+          // 消费方回调内重跑 forwardVars（写宿主 style 与 surface 镜像属性）：不得触发观察器回环
+          s?.forwardVars()
+        },
+      })!
+      sessions.push(s)
+      const surface = s.host.querySelector<HTMLElement>(':scope > div[data-oas-portal-surface]')!
+      expect(surface?.tagName, 'dialog 内建 surface').toBe('DIV')
+      expect(s.host.shadowRoot, 'shadowRoot 映射到 surface.shadowRoot').toBe(surface.shadowRoot)
+      expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+      expect(light.parentNode, '桥接节点挂进 surface 而非 dialog 直属 light').toBe(surface)
+      expect(surface.getAttribute('data-size'), '状态镜像写到 surface').toBe('small')
+      expect(s.host.hasAttribute('data-size'), '状态镜像不写到 dialog 宿主').toBe(false)
+
+      await flushObserver()
+      const afterMount = mutations
+      expect(afterMount, 'bridgeSlots 仅触发一次内容变化通知').toBe(1)
+      s.forwardVars()
+      await flushObserver()
+      expect(mutations, 'forwardVars 自写宿主/surface 属性不重复触发 onHostMutation').toBe(afterMount)
+
+      const container = document.createElement('section')
+      document.body.appendChild(container)
+      expect(s.retarget(container)).toBe(true)
+      expect(s.host.parentElement).toBe(container)
+      expect(s.host.shadowRoot).toBe(surface.shadowRoot)
+      expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+      expect(light.parentNode).toBe(surface)
+
+      s.destroy()
+      expect(shadow.contains(panel)).toBe(true)
+      expect(light.parentNode, '关闭后桥接节点还原 owner').toBe(owner)
+      expect(s.host.isConnected).toBe(false)
+    } finally {
+      if (desc) Object.defineProperty(proto, 'attachShadow', desc)
+      else delete proto.attachShadow
+    }
+  })
+
+  // —— 非模态 top-layer（modalTopLayer: false）：popover="manual" + showPopover() ——
+
+  /** 临时改写 HTMLElement.prototype.showPopover / hidePopover，finally 还原原型 */
+  function withPopover<T>(show: unknown, hide: unknown, fn: () => T): T {
+    const proto = Object.getPrototypeOf(Object.getPrototypeOf(document.createElement('div'))) as Record<string, unknown>
+    const showDesc = Object.getOwnPropertyDescriptor(proto, 'showPopover')
+    const hideDesc = Object.getOwnPropertyDescriptor(proto, 'hidePopover')
+    Object.defineProperty(proto, 'showPopover', { configurable: true, writable: true, value: show })
+    Object.defineProperty(proto, 'hidePopover', { configurable: true, writable: true, value: hide })
+    try {
+      return fn()
+    } finally {
+      if (showDesc) Object.defineProperty(proto, 'showPopover', showDesc)
+      else delete proto.showPopover
+      if (hideDesc) Object.defineProperty(proto, 'hidePopover', hideDesc)
+      else delete proto.hidePopover
+    }
+  }
+
+  it('isTopLayerDialogSupported(false)：非模态检测 showPopover，缺省 happy-dom 无桩返回 false，SSR 返回 false', () => {
+    expect(isTopLayerDialogSupported(false), 'happy-dom 未实现 showPopover').toBe(false)
+    withPopover(
+      () => {},
+      () => {},
+      () => {
+        expect(isTopLayerDialogSupported(false)).toBe(true)
+        expect(isTopLayerDialogSupported(), '模态分支仍只看 showModal').toBe(true)
+        ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+        try {
+          expect(isTopLayerDialogSupported(false)).toBe(false)
+        } finally {
+          delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+        }
+      },
+    )
+  })
+
+  it('modalTopLayer: false：以 popover="manual" + showPopover() 进顶层，retarget 重开，destroy 调 hidePopover', () => {
+    let showCalls = 0
+    let hideCalls = 0
+    withPopover(
+      function (this: HTMLElement) {
+        showCalls++
+      },
+      function (this: HTMLElement) {
+        hideCalls++
+      },
+      () => {
+        const { owner, shadow, panel, style } = rig()
+        const s = mountOverlayPortal({
+          component: 'demo',
+          style,
+          panel,
+          owner,
+          backend: 'top-layer',
+          modalTopLayer: false,
+        })!
+        sessions.push(s)
+        expect(s.backend).toBe('top-layer')
+        expect(s.modalTopLayer).toBe(false)
+        expect(s.host.tagName).toBe('DIV')
+        expect(s.host.getAttribute('popover')).toBe('manual')
+        expect(s.host.hasAttribute('data-oas-top-layer-host')).toBe(true)
+        expect(showCalls).toBe(1)
+        expect(s.host.style.cssText).toContain('position: fixed')
+        expect(s.host.style.cssText).toContain('pointer-events: none')
+        expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+
+        const container = document.createElement('section')
+        document.body.appendChild(container)
+        expect(s.retarget(container)).toBe(true)
+        expect(s.host.parentElement).toBe(container)
+        expect(showCalls, 'popover 跨父搬移会退出 :popover-open，retarget 需重调 showPopover').toBe(2)
+
+        s.destroy()
+        expect(hideCalls, 'destroy 调用 hidePopover').toBe(1)
+        expect(shadow.contains(panel)).toBe(true)
+        expect(s.host.isConnected).toBe(false)
+        s.destroy()
+        expect(hideCalls, '二次 destroy 幂等').toBe(1)
+      },
+    )
+  })
+
+  it('modalTopLayer: false 在不支持 showPopover 或调用抛错时回退 div portal', () => {
+    const { owner, panel, style } = rig()
+    // 缺桩：回退 portal
+    const unsupported = mountOverlayPortal({
+      component: 'demo',
+      style,
+      panel,
+      owner,
+      backend: 'top-layer',
+      modalTopLayer: false,
+    })!
+    sessions.push(unsupported)
+    expect(unsupported.backend).toBe('portal')
+    expect(unsupported.modalTopLayer).toBeUndefined()
+    expect(unsupported.host.hasAttribute('popover')).toBe(false)
+    unsupported.destroy()
+
+    // 抛错：回退 portal，不留半挂载宿主
+    withPopover(
+      () => {
+        throw new Error('popover refused')
+      },
+      () => {},
+      () => {
+        const s = mountOverlayPortal({
+          component: 'demo',
+          style,
+          panel,
+          owner,
+          backend: 'top-layer',
+          modalTopLayer: false,
+        })!
+        sessions.push(s)
+        expect(s.backend).toBe('portal')
+        expect(document.querySelectorAll('[popover][data-oas-top-layer-host]').length).toBe(0)
+        expect(s.host.shadowRoot!.contains(panel)).toBe(true)
+      },
+    )
+  })
 })

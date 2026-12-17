@@ -3442,4 +3442,155 @@ describe('OASModal top-layer 后端（opt-in）', () => {
       },
     )
   })
+
+  it('多层 top-layer 嵌套（modal A → modal B）：开动画中 Esc 与快速连按逐层退出、焦点逐层归还且不双关', async () => {
+    const openerA = document.createElement('button')
+    document.body.appendChild(openerA)
+    openerA.focus()
+
+    const modalA = new OASModal()
+    modalA.setAttribute('top-layer', '')
+    modalA.setAttribute('title', '外层 A')
+    const openerB = document.createElement('button')
+    openerB.textContent = '打开 B'
+    const modalB = new OASModal()
+    modalB.setAttribute('top-layer', '')
+    modalB.setAttribute('title', '内层 B')
+    modalA.append(openerB, modalB)
+    const eventsA: string[] = []
+    const eventsB: string[] = []
+    modalA.addEventListener('oas-close', () => eventsA.push('close'))
+    modalA.addEventListener('oas-opened', () => eventsA.push('opened'))
+    modalB.addEventListener('oas-close', () => eventsB.push('close'))
+    modalB.addEventListener('oas-opened', () => eventsB.push('opened'))
+    document.body.appendChild(modalA)
+    modalA.setAttribute('visible', '')
+    await Promise.resolve()
+    const hostA = hostOf(modalA)!
+    openerB.focus()
+    expect(document.activeElement).toBe(openerB)
+
+    modalB.setAttribute('visible', '')
+    await Promise.resolve()
+    const hostB = hostOf(modalB)!
+    expect(hostB).not.toBe(hostA)
+    expect(hostA.contains(hostB), '内层 B 的顶层宿主挂在外层 A 宿主内').toBe(true)
+
+    // B 开动画尚未结束即按 Esc：B 关闭（不再补发 opened），焦点归还 A 内的 openerB，A 保持打开
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(modalB.hasAttribute('visible')).toBe(false)
+    expect(modalA.hasAttribute('visible'), '第一次 Esc 只关栈顶 B').toBe(true)
+    hostB.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    expect(eventsB, '开动画中关闭不补发 opened，close 恰好一次').toEqual(['close'])
+    expect(document.activeElement, 'B 关闭后焦点归还 A 内的触发钮').toBe(openerB)
+
+    // 快速连按两次 Esc：第一次关 A，第二次无活跃层不重复派发 A 的 close
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    hostA.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    expect(eventsA.filter((e) => e === 'close').length, 'A 的 close 恰好一次').toBe(1)
+    expect(hostOf(modalA)).toBeUndefined()
+    expect(hostOf(modalB)).toBeUndefined()
+    expect(document.activeElement, 'A 关闭后焦点归还页面触发钮').toBe(openerA)
+  })
+
+  /** 临时安装/卸载 HTMLElement.prototype.showPopover / hidePopover */
+  function withPopover<T>(show: unknown, hide: unknown, fn: () => T): T {
+    const proto = Object.getPrototypeOf(Object.getPrototypeOf(document.createElement('div'))) as Record<string, unknown>
+    const showDesc = Object.getOwnPropertyDescriptor(proto, 'showPopover')
+    const hideDesc = Object.getOwnPropertyDescriptor(proto, 'hidePopover')
+    Object.defineProperty(proto, 'showPopover', { configurable: true, writable: true, value: show })
+    Object.defineProperty(proto, 'hidePopover', { configurable: true, writable: true, value: hide })
+    try {
+      return fn()
+    } finally {
+      if (showDesc) Object.defineProperty(proto, 'showPopover', showDesc)
+      else delete proto.showPopover
+      if (hideDesc) Object.defineProperty(proto, 'hidePopover', hideDesc)
+      else delete proto.hidePopover
+    }
+  }
+
+  it('no-mask + top-layer：走 popover="manual" + showPopover()（不走 showModal），不抢焦不屏蔽背景，Esc 回收', () => {
+    let showCalls = 0
+    let hideCalls = 0
+    withPopover(
+      function (this: HTMLElement) {
+        showCalls++
+      },
+      function (this: HTMLElement) {
+        hideCalls++
+      },
+      () => {
+        const bgBtn = document.createElement('button')
+        document.body.appendChild(bgBtn)
+        bgBtn.focus()
+        const el = mount({ visible: '', 'top-layer': '', 'no-mask': '' })
+        const host = hostOf(el)!
+        expect(host.getAttribute('popover')).toBe('manual')
+        expect(host.hasAttribute('data-oas-top-layer-host')).toBe(true)
+        expect(showCalls).toBe(1)
+        expect(bgBtn.hasAttribute('inert')).toBe(false)
+        expect(document.activeElement, '非模态顶层不抢背景焦点').toBe(bgBtn)
+        const root = host.shadowRoot!
+        expect(root.querySelector<HTMLElement>('.mask')!.hidden).toBe(true)
+        expect(root.querySelector('.dialog')!.getAttribute('aria-modal')).toBe('false')
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        expect(el.hasAttribute('visible')).toBe(false)
+        root.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+        expect(hostOf(el), '关闭动画后宿主回收').toBeUndefined()
+        expect(hideCalls).toBe(1)
+      },
+    )
+  })
+
+  it('开态动态切 no-mask：top-layer 在 showModal 与 popover="manual" 之间重建切换', () => {
+    let showCalls = 0
+    withPopover(
+      function (this: HTMLElement) {
+        showCalls++
+      },
+      () => {},
+      () => {
+        const bg = document.createElement('div')
+        document.body.appendChild(bg)
+        const el = mount({ visible: '', 'top-layer': '' })
+        const modalHost = hostOf(el)!
+        expect(modalHost.tagName).toBe('DIALOG')
+        expect((modalHost as HTMLDialogElement).open).toBe(true)
+
+        el.setAttribute('no-mask', '')
+        const popHost = hostOf(el)!
+        expect(popHost.getAttribute('popover')).toBe('manual')
+        expect(showCalls).toBe(1)
+        expect((modalHost as HTMLDialogElement).open, '切非模态后原模态 dialog 关闭').toBe(false)
+        expect(popHost.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+        expect(bg.hasAttribute('inert')).toBe(false)
+
+        el.removeAttribute('no-mask')
+        const backHost = hostOf(el)!
+        expect(backHost.tagName).toBe('DIALOG')
+        expect(backHost.hasAttribute('popover')).toBe(false)
+        expect((backHost as HTMLDialogElement).open).toBe(true)
+        expect(backHost.shadowRoot!.querySelector('.dialog')).toBeInstanceOf(HTMLElement)
+        el.remove()
+      },
+    )
+  })
+
+  it('no-mask + top-layer 在不支持 showPopover 的环境回退 div portal，保持非模态语义', () => {
+    const bg = document.createElement('button')
+    document.body.appendChild(bg)
+    bg.focus()
+    const el = mount({ visible: '', 'top-layer': '', 'no-mask': '' })
+    const host = hostOf(el)!
+    expect(host.tagName).toBe('DIV')
+    expect(host.hasAttribute('popover')).toBe(false)
+    expect(host.shadowRoot!.querySelector<HTMLElement>('.mask')!.hidden).toBe(true)
+    expect(host.shadowRoot!.querySelector('.dialog')!.getAttribute('aria-modal')).toBe('false')
+    expect(document.activeElement).toBe(bg)
+    expect(bg.hasAttribute('inert')).toBe(false)
+    el.remove()
+  })
 })

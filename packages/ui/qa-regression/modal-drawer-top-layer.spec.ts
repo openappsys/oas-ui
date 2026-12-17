@@ -491,3 +491,327 @@ test('不支持 showModal 的环境：top-layer 自动回退 div portal，遮罩
   await waitClosed(page, '#m', '.oas-portal-modal')
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
+
+test('no-mask + top-layer modal：popover 进顶层不 inert 背景、不抢焦，背景真实可点聚焦，嵌套下拉归属 popover，Esc/✕ 回收', async ({
+  page,
+}) => {
+  const errors = await openFixture(
+    page,
+    `<button id="bg-btn" type="button">背景按钮</button>
+     <input id="bg-input" type="text" aria-label="背景输入" />
+     <div class="trap-card">
+       <oas-modal id="m" top-layer no-mask title="非模态顶层">
+         <p>非模态内容</p>
+         <oas-select id="sel" placeholder="请选择">
+           <oas-option value="a">选项甲</oas-option>
+           <oas-option value="b">选项乙</oas-option>
+         </oas-select>
+       </oas-modal>
+     </div>`,
+  )
+  await page.waitForFunction(() => customElements.get('oas-select') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    ;(window as unknown as { __bgClicks: number }).__bgClicks = 0
+    document.querySelector('#bg-btn')!.addEventListener('click', () => {
+      ;(window as unknown as { __bgClicks: number }).__bgClicks++
+    })
+    ;(document.querySelector('#bg-btn') as HTMLElement).focus()
+    document.querySelector('#m')!.setAttribute('visible', '')
+  })
+  await waitOpen(page, '#m', '.oas-portal-modal', '[part="dialog"]')
+  const info = await page.evaluate(() => {
+    const comp = document.querySelector('#m')!
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+    )!
+    const mask = host.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+    const panel = host.shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!
+    const bg = document.querySelector<HTMLElement>('#bg-btn')!
+    const bgRect = bg.getBoundingClientRect()
+    const inputRect = document.querySelector<HTMLElement>('#bg-input')!.getBoundingClientRect()
+    return {
+      popoverOpen: host.matches(':popover-open'),
+      topLayerAttr: host.hasAttribute('data-oas-top-layer-host'),
+      maskHidden: mask.hidden,
+      maskDisplay: getComputedStyle(mask).display,
+      ariaModal: panel.getAttribute('aria-modal'),
+      activeIsBg: document.activeElement === bg,
+      bgInert: bg.closest('[inert]') != null,
+      bgPt: { x: bgRect.left + bgRect.width / 2, y: bgRect.top + bgRect.height / 2 },
+      inputPt: { x: inputRect.left + inputRect.width / 2, y: inputRect.top + inputRect.height / 2 },
+      backdropBg: getComputedStyle(host, '::backdrop').backgroundColor,
+    }
+  })
+  expect(info.popoverOpen, 'no-mask top-layer 宿主以 :popover-open 进入顶层').toBe(true)
+  expect(info.topLayerAttr).toBe(true)
+  expect(info.maskHidden, 'no-mask 遮罩不渲染').toBe(true)
+  expect(info.maskDisplay).toBe('none')
+  expect(info.ariaModal).toBe('false')
+  expect(info.activeIsBg, '非模态打开不抢背景焦点').toBe(true)
+  expect(info.bgInert, '背景无原生/手动 inert').toBe(false)
+  expect(info.backdropBg, 'popover 背板透明').toBe('rgba(0, 0, 0, 0)')
+
+  // 真实鼠标点击背景按钮：可命中并触发 click，模态保持打开（WebKit 鼠标点 button 原生不聚焦，另用 input 验聚焦）
+  await page.mouse.click(info.bgPt.x, info.bgPt.y)
+  const afterBgClick = await page.evaluate(() => ({
+    clicks: (window as unknown as { __bgClicks: number }).__bgClicks,
+    focusOutsideHost: document.activeElement !== document.querySelector('.oas-portal-modal'),
+    stillOpen: document.querySelector('#m')!.hasAttribute('visible'),
+  }))
+  expect(afterBgClick).toEqual({ clicks: 1, focusOutsideHost: true, stillOpen: true })
+
+  // 真实鼠标点击背景输入框：三引擎一致可聚焦（背景未被原生模态 inert）
+  await page.mouse.click(info.inputPt.x, info.inputPt.y)
+  expect(
+    await page.evaluate(() => ({
+      activeIsInput: document.activeElement === document.querySelector('#bg-input'),
+      stillOpen: document.querySelector('#m')!.hasAttribute('visible'),
+    })),
+  ).toEqual({ activeIsInput: true, stillOpen: true })
+
+  // 嵌套 select 下拉挂进 popover 宿主（同处顶层，不被 popover 面板盖住）
+  const selPt = await page.evaluate(() => {
+    const r = document
+      .querySelector('#sel')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+      .getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(selPt.x, selPt.y)
+  await page.waitForFunction(
+    () => document.querySelector('.oas-portal-select')?.shadowRoot?.querySelector('[part="option"]') != null,
+    null,
+    { timeout: 8000 },
+  )
+  const nested = await page.evaluate(() => {
+    const popHost = document.querySelector<HTMLElement>('.oas-portal-modal')!
+    const selHost = document.querySelector<HTMLElement>('.oas-portal-select')!
+    const opt = [...selHost.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')].find((el) =>
+      (el.textContent ?? '').includes('选项乙'),
+    )!
+    const r = opt.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return {
+      insidePopover: popHost.contains(selHost) && selHost.parentElement === popHost,
+      optionHit: hit === selHost || opt.contains(hit) || selHost.shadowRoot!.contains(hit),
+      pt: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+    }
+  })
+  expect(nested.insidePopover, '嵌套下拉挂入非模态 popover 宿主').toBe(true)
+  expect(nested.optionHit, '嵌套下拉选项真实可命中').toBe(true)
+  await page.mouse.click(nested.pt.x, nested.pt.y)
+  await page.waitForFunction(() => (document.querySelector('#sel') as HTMLElement & { value?: unknown }).value === 'b')
+
+  // Esc 关闭：宿主回收、遮罩还原组件 shadow
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m')!.hasAttribute('visible'))
+  await waitClosed(page, '#m', '.oas-portal-modal')
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-modal').length)).toBe(0)
+
+  // ✕ 关闭同样回收
+  await page.evaluate(() => document.querySelector('#m')!.setAttribute('visible', ''))
+  await waitOpen(page, '#m', '.oas-portal-modal', '[part="dialog"]')
+  const closePt = await page.evaluate(() => {
+    const r = document
+      .querySelector('.oas-portal-modal')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+      .getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(closePt.x, closePt.y)
+  await page.waitForFunction(() => !document.querySelector('#m')!.hasAttribute('visible'))
+  await waitClosed(page, '#m', '.oas-portal-modal')
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('no-mask + top-layer drawer：popover 进顶层不 inert 背景、不抢焦，背景可点聚焦，Esc/✕ 关闭回收', async ({
+  page,
+}) => {
+  const errors = await openFixture(
+    page,
+    `<button id="bg-btn" type="button">背景按钮</button>
+     <input id="bg-input" type="text" aria-label="背景输入" />
+     <div class="trap-card">
+       <oas-drawer id="d" top-layer no-mask no-mask-close title="非模态抽屉"><p>抽屉内容</p></oas-drawer>
+     </div>`,
+  )
+  await page.evaluate(() => {
+    ;(window as unknown as { __bgClicks: number }).__bgClicks = 0
+    document.querySelector('#bg-btn')!.addEventListener('click', () => {
+      ;(window as unknown as { __bgClicks: number }).__bgClicks++
+    })
+    ;(document.querySelector('#bg-btn') as HTMLElement).focus()
+    document.querySelector('#d')!.setAttribute('visible', '')
+  })
+  await waitOpen(page, '#d', '.oas-portal-drawer', '[part="panel"]')
+  const info = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-drawer')!
+    const mask = host.shadowRoot!.querySelector<HTMLElement>('[part="mask"]')!
+    const panel = host.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const bg = document.querySelector<HTMLElement>('#bg-btn')!
+    const r = bg.getBoundingClientRect()
+    const ir = document.querySelector<HTMLElement>('#bg-input')!.getBoundingClientRect()
+    return {
+      popoverOpen: host.matches(':popover-open'),
+      maskHidden: mask.hidden,
+      maskDisplay: getComputedStyle(mask).display,
+      ariaModal: panel.getAttribute('aria-modal'),
+      activeIsBg: document.activeElement === bg,
+      bgInert: bg.closest('[inert]') != null,
+      bgPt: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+      inputPt: { x: ir.left + ir.width / 2, y: ir.top + ir.height / 2 },
+    }
+  })
+  expect(info).toMatchObject({
+    popoverOpen: true,
+    maskHidden: true,
+    maskDisplay: 'none',
+    ariaModal: 'false',
+    activeIsBg: true,
+    bgInert: false,
+  })
+  await page.mouse.click(info.bgPt.x, info.bgPt.y)
+  expect(
+    await page.evaluate(() => ({
+      clicks: (window as unknown as { __bgClicks: number }).__bgClicks,
+      focusOutsideHost: document.activeElement !== document.querySelector('.oas-portal-drawer'),
+      stillOpen: document.querySelector('#d')!.hasAttribute('visible'),
+    })),
+  ).toEqual({ clicks: 1, focusOutsideHost: true, stillOpen: true })
+  await page.mouse.click(info.inputPt.x, info.inputPt.y)
+  expect(
+    await page.evaluate(() => ({
+      activeIsInput: document.activeElement === document.querySelector('#bg-input'),
+      stillOpen: document.querySelector('#d')!.hasAttribute('visible'),
+    })),
+  ).toEqual({ activeIsInput: true, stillOpen: true })
+
+  // Esc 关闭回收
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#d')!.hasAttribute('visible'))
+  await waitClosed(page, '#d', '.oas-portal-drawer')
+
+  // ✕ 关闭回收
+  await page.evaluate(() => document.querySelector('#d')!.setAttribute('visible', ''))
+  await waitOpen(page, '#d', '.oas-portal-drawer', '[part="panel"]')
+  const closePt = await page.evaluate(() => {
+    const r = document
+      .querySelector('.oas-portal-drawer')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="close"]')!
+      .getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(closePt.x, closePt.y)
+  await page.waitForFunction(() => !document.querySelector('#d')!.hasAttribute('visible'))
+  await waitClosed(page, '#d', '.oas-portal-drawer')
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-drawer').length)).toBe(0)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('多层嵌套 top-layer modal A → modal B：B 内 select 归 B、A 内 select 归 A，Esc 逐层退出', async ({ page }) => {
+  const errors = await openFixture(
+    page,
+    `<button id="opener" type="button">打开 A</button>
+     <oas-modal id="ma" top-layer title="外层 A">
+       <oas-select id="sel-a" placeholder="A 下拉">
+         <oas-option value="a1">A 选项</oas-option>
+       </oas-select>
+       <oas-modal id="mb" top-layer title="内层 B">
+         <oas-select id="sel-b" placeholder="B 下拉">
+           <oas-option value="b1">B 选项</oas-option>
+         </oas-select>
+       </oas-modal>
+     </oas-modal>`,
+  )
+  await page.waitForFunction(() => customElements.get('oas-select') != null, null, { timeout: 15000 })
+  await page.evaluate(() => {
+    ;(document.querySelector('#opener') as HTMLElement).focus()
+    document.querySelector('#ma')!.setAttribute('visible', '')
+  })
+  await waitOpen(page, '#ma', '.oas-portal-modal', '[part="dialog"]')
+  await page.evaluate(() => document.querySelector('#mb')!.setAttribute('visible', ''))
+  await waitOpen(page, '#mb', '.oas-portal-modal', '[part="dialog"]')
+
+  const hosts = await page.evaluate(() => {
+    const compA = document.querySelector('#ma')!
+    const compB = document.querySelector('#mb')!
+    const hostA = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === compA,
+    )!
+    const hostB = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === compB,
+    )!
+    return { nested: hostA.contains(hostB) }
+  })
+  expect(hosts.nested, 'B 的顶层宿主位于 A 内').toBe(true)
+
+  const openSelectAndReadOwner = async (
+    modalId: string,
+    selId: string,
+  ): Promise<{ parentIsOwnerDialog: boolean; hit: boolean }> => {
+    const pt = await page.evaluate((id) => {
+      const r = document
+        .querySelector(id)!
+        .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+        .getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }, selId)
+    await page.mouse.click(pt.x, pt.y)
+    await page.waitForFunction(
+      () => document.querySelector('.oas-portal-select')?.shadowRoot?.querySelector('[part="option"]') != null,
+      null,
+      { timeout: 8000 },
+    )
+    return page.evaluate((ownerId) => {
+      // 插槽桥接后 select 物理祖先已是 portal 宿主，按 __overlayPortalOwner 配对所属模态的顶层宿主
+      const comp = document.querySelector(ownerId)!
+      const ownerDialog = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )!
+      const selHost = document.querySelector<HTMLElement>('.oas-portal-select')!
+      const opt = selHost.shadowRoot!.querySelector<HTMLElement>('[part="option"]')!
+      const r = opt.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return {
+        parentIsOwnerDialog: selHost.parentElement === ownerDialog,
+        hit: hit === selHost || opt.contains(hit) || selHost.shadowRoot!.contains(hit),
+      }
+    }, modalId)
+  }
+
+  // 键盘路径需焦点在下拉触发器上（WebKit 鼠标点按钮不自动聚焦按钮）
+  const focusTrigger = (selId: string): Promise<void> =>
+    page.evaluate((id) => {
+      document.querySelector(id)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')?.focus()
+    }, selId)
+
+  expect(await openSelectAndReadOwner('#mb', '#sel-b'), 'B 内 select 挂入 B 的 dialog').toEqual({
+    parentIsOwnerDialog: true,
+    hit: true,
+  })
+  // Esc 收 B 的下拉 → 再 Esc 关 B
+  await focusTrigger('#sel-b')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelector('.oas-portal-select') == null, null, { timeout: 8000 })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#mb')!.hasAttribute('visible'), null, { timeout: 8000 })
+  await waitClosed(page, '#mb', '.oas-portal-modal')
+  expect(await page.evaluate(() => document.querySelector('#ma')!.hasAttribute('visible')), 'B 关闭后 A 仍打开').toBe(
+    true,
+  )
+
+  expect(await openSelectAndReadOwner('#ma', '#sel-a'), 'A 内 select 挂入 A 的 dialog').toEqual({
+    parentIsOwnerDialog: true,
+    hit: true,
+  })
+  await focusTrigger('#sel-a')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelector('.oas-portal-select') == null, null, { timeout: 8000 })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#ma')!.hasAttribute('visible'), null, { timeout: 8000 })
+  await waitClosed(page, '#ma', '.oas-portal-modal')
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#opener'), null, {
+    timeout: 8000,
+  })
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})

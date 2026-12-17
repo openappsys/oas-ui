@@ -2524,4 +2524,104 @@ describe('OASDrawer top-layer 后端（opt-in）', () => {
       },
     )
   })
+
+  /** 临时安装/卸载 HTMLElement.prototype.showPopover / hidePopover */
+  function withPopover<T>(show: unknown, hide: unknown, fn: () => T): T {
+    const proto = Object.getPrototypeOf(Object.getPrototypeOf(document.createElement('div'))) as Record<string, unknown>
+    const showDesc = Object.getOwnPropertyDescriptor(proto, 'showPopover')
+    const hideDesc = Object.getOwnPropertyDescriptor(proto, 'hidePopover')
+    Object.defineProperty(proto, 'showPopover', { configurable: true, writable: true, value: show })
+    Object.defineProperty(proto, 'hidePopover', { configurable: true, writable: true, value: hide })
+    try {
+      return fn()
+    } finally {
+      if (showDesc) Object.defineProperty(proto, 'showPopover', showDesc)
+      else delete proto.showPopover
+      if (hideDesc) Object.defineProperty(proto, 'hidePopover', hideDesc)
+      else delete proto.hidePopover
+    }
+  }
+
+  it('no-mask + top-layer：走 popover="manual" + showPopover()（不走 showModal），不抢焦不屏蔽背景，Esc 回收', () => {
+    let showCalls = 0
+    let hideCalls = 0
+    withPopover(
+      function (this: HTMLElement) {
+        showCalls++
+      },
+      function (this: HTMLElement) {
+        hideCalls++
+      },
+      () => {
+        const bgBtn = document.createElement('button')
+        document.body.appendChild(bgBtn)
+        bgBtn.focus()
+        const el = mount({ visible: '', 'top-layer': '', 'no-mask': '' })
+        const host = hostOf(el)!
+        expect(host.getAttribute('popover')).toBe('manual')
+        expect(host.hasAttribute('data-oas-top-layer-host')).toBe(true)
+        expect(showCalls).toBe(1)
+        expect(bgBtn.hasAttribute('inert')).toBe(false)
+        expect(document.activeElement, '非模态顶层不抢背景焦点').toBe(bgBtn)
+        const root = host.shadowRoot!
+        expect(root.querySelector<HTMLElement>('.mask')!.hidden).toBe(true)
+        expect(root.querySelector('[part="panel"]')!.getAttribute('aria-modal')).toBe('false')
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        expect(el.hasAttribute('visible')).toBe(false)
+        panelOf(el).dispatchEvent(new Event('transitionend'))
+        expect(hostOf(el), '关闭动画后宿主回收').toBeUndefined()
+        expect(hideCalls).toBe(1)
+      },
+    )
+  })
+
+  it('开态动态切 no-mask：top-layer 在 showModal 与 popover="manual" 之间重建切换', () => {
+    let showCalls = 0
+    withPopover(
+      function (this: HTMLElement) {
+        showCalls++
+      },
+      () => {},
+      () => {
+        const bg = document.createElement('div')
+        document.body.appendChild(bg)
+        const el = mount({ visible: '', 'top-layer': '' })
+        const modalHost = hostOf(el)!
+        expect(modalHost.tagName).toBe('DIALOG')
+        expect((modalHost as HTMLDialogElement).open).toBe(true)
+
+        el.setAttribute('no-mask', '')
+        const popHost = hostOf(el)!
+        expect(popHost.getAttribute('popover')).toBe('manual')
+        expect(showCalls).toBe(1)
+        expect((modalHost as HTMLDialogElement).open, '切非模态后原模态 dialog 关闭').toBe(false)
+        expect(popHost.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+        expect(bg.hasAttribute('inert')).toBe(false)
+
+        el.removeAttribute('no-mask')
+        const backHost = hostOf(el)!
+        expect(backHost.tagName).toBe('DIALOG')
+        expect(backHost.hasAttribute('popover')).toBe(false)
+        expect((backHost as HTMLDialogElement).open).toBe(true)
+        expect(backHost.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+        el.remove()
+      },
+    )
+  })
+
+  it('no-mask + top-layer 在不支持 showPopover 的环境回退 div portal，保持非模态语义', () => {
+    const bg = document.createElement('button')
+    document.body.appendChild(bg)
+    bg.focus()
+    const el = mount({ visible: '', 'top-layer': '', 'no-mask': '' })
+    const host = hostOf(el)!
+    expect(host.tagName).toBe('DIV')
+    expect(host.hasAttribute('popover')).toBe(false)
+    expect(host.shadowRoot!.querySelector<HTMLElement>('.mask')!.hidden).toBe(true)
+    expect(host.shadowRoot!.querySelector('[part="panel"]')!.getAttribute('aria-modal')).toBe('false')
+    expect(document.activeElement).toBe(bg)
+    expect(bg.hasAttribute('inert')).toBe(false)
+    el.remove()
+  })
 })

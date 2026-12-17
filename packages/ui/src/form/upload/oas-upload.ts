@@ -364,6 +364,11 @@ const STYLE = `
   color: var(--oas-color-text-secondary);
   background: var(--oas-color-bg-hover);
 }
+/* 缩略图键盘焦点环：卡片 overflow:hidden 会裁掉外侧阴影，用 inset 内阴影贴边显示 */
+.card .thumb:focus-visible {
+  outline: none;
+  box-shadow: inset var(--oas-focus-ring);
+}
 .card .thumb img {
   width: 100%;
   height: 100%;
@@ -768,6 +773,12 @@ const STYLE = `
   .error-bar-btn:focus-visible {
     outline: 1px solid CanvasText;
     outline-offset: 1px;
+    box-shadow: none;
+  }
+  /* 缩略图满铺卡片（overflow:hidden）：负偏移内描边避免被卡片圆角裁掉 */
+  .card .thumb:focus-visible {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
     box-shadow: none;
   }
 }
@@ -2496,9 +2507,11 @@ export class OASUpload extends OASFormElement {
     if (pendingCount > 0) this.emitChange()
   }
 
-  private openPreview(entry: UploadEntry): void {
+  private openPreview(entry: UploadEntry, trigger?: HTMLElement): void {
     if (this.injectDisabled()) return
-    if (!this.isPreviewOpen()) this.previousFocus = document.activeElement as HTMLElement | null
+    // 触发元素显式传入时优先记录（如 picture-card 缩略图：WebKit 鼠标点击不聚焦非表单控件，
+    // 仅靠 document.activeElement 会记成 body 导致关闭后焦点无法归还触发卡片）
+    if (!this.isPreviewOpen()) this.previousFocus = trigger ?? (document.activeElement as HTMLElement | null)
     if (!this.previewBody || !this.previewMask) return
     this.previewBody.innerHTML = ''
     const url = this.urlFor(entry)
@@ -2788,6 +2801,11 @@ export class OASUpload extends OASFormElement {
 
       const thumb = document.createElement('div')
       thumb.className = 'thumb'
+      if (!disabled) {
+        thumb.tabIndex = 0
+        thumb.setAttribute('role', 'button')
+        thumb.setAttribute('aria-label', this.t('upload.preview', { name: nameOf(entry) }))
+      }
       if (isImageEntry(entry) && this.urlFor(entry)) {
         const img = document.createElement('img')
         img.src = this.urlFor(entry)
@@ -2800,7 +2818,13 @@ export class OASUpload extends OASFormElement {
         name.textContent = nameOf(entry)
         thumb.appendChild(name)
       }
-      thumb.addEventListener('click', () => this.openPreview(entry))
+      thumb.addEventListener('click', () => this.openPreview(entry, thumb))
+      thumb.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+        if (this.injectDisabled()) return
+        e.preventDefault()
+        this.openPreview(entry, thumb)
+      })
       card.appendChild(thumb)
 
       // hover 遮罩操作区：预览 / 重试（失败）/ 取消（上传中）/ 删除
