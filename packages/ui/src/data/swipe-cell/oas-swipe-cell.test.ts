@@ -11,7 +11,8 @@ import { OASSwipeCell } from './index.js'
  * 1. 取消路径：手势未越过 8px 方向判定即放行纵向滚动；横滑中松手未过阈值回弹关；
  *    关闭态外点/滚动关闭；断开连接时 onCleanup 摘除 document 级监听（零孤儿产物）。
  * 2. 属性默认值：`threshold` 缺省 40px（非法回落 40）；`open` 缺省关；`disabled` 缺省否。
- * 3. 多步交互失败点：无 actions 内容（宽度 0）时不可开（回弹关）；pointercancel 视同松手吸附；
+ * 3. 多步交互失败点：无 actions 内容（宽度 0）时不可开（回弹关）；pointercancel 为系统中断，
+ *    回到手势前稳态（不按中断前意图开/关侧、不派发事件、不震）；
  *    官方事件在开/关落定时各派发一次（含程序性 open 属性变化）。
  * 4. 破坏性选项：无破坏性操作；关闭回弹不产生副作用。
  * 5. 键盘/ARIA：actions 区 role=group + aria-label（i18n swipeCell.actionsLabel）；
@@ -283,15 +284,40 @@ describe('OASSwipeCell', () => {
     expect(el.hasAttribute('open')).toBe(true)
   })
 
-  it('pointercancel 视同松手：超阈值开，不足回弹', () => {
+  it('pointercancel：回到手势前稳态（未开回弹 0），不按中断前意图开侧、不派发事件', () => {
     const el = mount()
     stubActionsWidth(el, 80)
+    const opened: Event[] = []
+    el.addEventListener('oas-open', (e) => opened.push(e))
     const c = content(el)
-    c.dispatchEvent(pointer('pointerdown', 260, 10))
-    c.dispatchEvent(pointer('pointermove', 200, 10))
-    c.dispatchEvent(pointer('pointercancel', 200, 10))
-    expect(el.hasAttribute('open')).toBe(true)
+    c.dispatchEvent(pointer('pointerdown', 260, 10, 1, 0, 0))
+    c.dispatchEvent(pointer('pointermove', 200, 10, 1, 0, 300)) // 位移 60 超阈值
+    // 中断坐标不可信（Safari 类给 0 坐标）：取消不读坐标、不按末次意图开侧
+    c.dispatchEvent(pointer('pointercancel', 0, 0, 1, 0, 600))
+    expect(el.hasAttribute('open'), '取消不提交新开态').toBe(false)
+    expect(offset(el), '内容层回到交互前稳态（0）').toBe('0px')
     expect(el.hasAttribute('data-dragging')).toBe(false)
+    expect(opened, '取消不派发 oas-open').toEqual([])
+  })
+
+  it('pointercancel：手势前已开侧保持原开侧与偏移（不被取消误关、不派发 oas-close）', () => {
+    const el = mount()
+    stubActionsWidth(el, 80)
+    el.setAttribute('open', '')
+    expect(el.getAttribute('open-side')).toBe('end')
+    expect(offset(el)).toBe('-80px')
+    const closed: Event[] = []
+    el.addEventListener('oas-close', (e) => closed.push(e))
+    const c = content(el)
+    // 已开态向右拖 60px（若按松手结算会关闭），随后被系统中断
+    c.dispatchEvent(pointer('pointerdown', 140, 10, 1, 0, 0))
+    c.dispatchEvent(pointer('pointermove', 200, 10, 1, 0, 300))
+    c.dispatchEvent(pointer('pointercancel', 200, 10, 1, 0, 600))
+    expect(el.hasAttribute('open'), '取消回到手势前稳态（保持打开）').toBe(true)
+    expect(el.getAttribute('open-side')).toBe('end')
+    expect(offset(el), '内容层回到原开侧偏移').toBe('-80px')
+    expect(el.hasAttribute('data-dragging')).toBe(false)
+    expect(closed, '取消不派发 oas-close').toEqual([])
   })
 
   // ---------- 开/关事件与程序性 open ----------
@@ -902,5 +928,16 @@ describe('OASSwipeCell 触觉反馈', () => {
     stubActionsWidth(el, 80)
     swipe(el, 200, 100)
     expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+
+  it('pointercancel 取消不震（中断不是提交确认）', () => {
+    const el = mount()
+    stubActionsWidth(el, 80)
+    const c = content(el)
+    c.dispatchEvent(pointer('pointerdown', 260, 10, 1, 0, 0))
+    c.dispatchEvent(pointer('pointermove', 180, 10, 1, 0, 300))
+    c.dispatchEvent(pointer('pointercancel', 180, 10, 1, 0, 600))
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(vibrate, '取消不触发触觉反馈').not.toHaveBeenCalled()
   })
 })

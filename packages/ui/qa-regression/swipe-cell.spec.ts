@@ -32,6 +32,100 @@ async function swipe(page: import('@playwright/test').Page, hostSel: string, dx:
   )
 }
 
+test('swipe-cell pointercancel：回到手势前稳态，不按中断前意图开侧、不派发事件', async ({ page }) => {
+  await page.goto('/components/swipe-cell.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#swipe-demo-1')
+  const events = await page.evaluate(() => {
+    const host = document.querySelector('#swipe-demo-1') as HTMLElement
+    const out: string[] = []
+    host.addEventListener('oas-open', () => out.push('open'))
+    host.addEventListener('oas-close', () => out.push('close'))
+    const content = host.shadowRoot!.querySelector('[part="content"]') as HTMLElement
+    const r = content.getBoundingClientRect()
+    const startX = r.left + r.width * 0.7
+    const y = r.top + Math.min(r.height / 2, 20)
+    const pe = (type: string, x: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        button: 0,
+        pointerId: 7,
+        clientX: x,
+        clientY: y,
+      })
+    content.dispatchEvent(pe('pointerdown', startX))
+    content.dispatchEvent(pe('pointermove', startX - 100)) // 位移超阈值，若按松手会开侧
+    // 中断坐标不可信（Safari 类给 0 坐标）：取消不读坐标、不按末次意图开侧
+    const cancel = new PointerEvent('pointercancel', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      button: 0,
+      pointerId: 7,
+      clientX: 0,
+      clientY: 0,
+    })
+    content.dispatchEvent(cancel)
+    return {
+      out,
+      open: host.hasAttribute('open'),
+      offset: host.style.getPropertyValue('--oas-swipe-cell-offset'),
+      dragging: host.hasAttribute('data-dragging'),
+    }
+  })
+  expect(events.out, '取消不派发 oas-open/oas-close').toEqual([])
+  expect(events.open, '取消不提交新开态').toBe(false)
+  expect(Math.abs(parseFloat(events.offset) || 0), '内容层回到交互前稳态（0）').toBe(0)
+  expect(events.dragging).toBe(false)
+})
+
+test('swipe-cell pointercancel：手势前已开侧保持原稳态，不误关、不派发 oas-close', async ({ page }) => {
+  await page.goto('/components/swipe-cell.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#swipe-demo-1')
+  await swipe(page, '#swipe-demo-1', -120)
+  await expect
+    .poll(() => page.evaluate(() => (document.querySelector('#swipe-demo-1') as HTMLElement).hasAttribute('open')))
+    .toBe(true)
+  const r = await page.evaluate(() => {
+    const host = document.querySelector('#swipe-demo-1') as HTMLElement
+    const out: string[] = []
+    host.addEventListener('oas-open', () => out.push('open'))
+    host.addEventListener('oas-close', () => out.push('close'))
+    const before = host.style.getPropertyValue('--oas-swipe-cell-offset')
+    const content = host.shadowRoot!.querySelector('[part="content"]') as HTMLElement
+    const rect = content.getBoundingClientRect()
+    const startX = rect.left + rect.width * 0.3
+    const y = rect.top + Math.min(rect.height / 2, 20)
+    const pe = (type: string, x: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        button: 0,
+        pointerId: 8,
+        clientX: x,
+        clientY: y,
+      })
+    content.dispatchEvent(pe('pointerdown', startX))
+    content.dispatchEvent(pe('pointermove', startX + 90)) // 向关闭方向拖，若按松手会关闭
+    content.dispatchEvent(pe('pointercancel', startX + 90))
+    return {
+      out,
+      open: host.hasAttribute('open'),
+      side: host.getAttribute('open-side'),
+      before,
+      after: host.style.getPropertyValue('--oas-swipe-cell-offset'),
+      dragging: host.hasAttribute('data-dragging'),
+    }
+  })
+  expect(r.out, '取消不派发 oas-open/oas-close').toEqual([])
+  expect(r.open, '取消回到手势前稳态（保持打开）').toBe(true)
+  expect(r.side).toBe('end')
+  expect(r.after, '内容层回到原开侧偏移').toBe(r.before)
+  expect(r.dragging).toBe(false)
+})
+
 test('swipe-cell 超阈值横滑开：open 落定、内容层位移到 actions 宽度、demo 事件反馈可见', async ({ page }) => {
   await page.goto('/components/swipe-cell.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#swipe-demo-1')

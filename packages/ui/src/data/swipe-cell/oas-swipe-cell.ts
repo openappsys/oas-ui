@@ -42,6 +42,10 @@ import { isSsrRuntime } from '../../shared/ssr-runtime.js'
  * 仅在**手势落定且开态发生变化**时震一次（打开或关闭动作落定）；拖动过程与程序性开合（属性写入、
  * 互斥广播、外点 / 滚动关闭）不震。
  *
+ * 取消语义：`pointercancel` 是系统/浏览器中断，不等于用户确认提交——不读中断坐标、不按中断前
+ * 末次意图开/关侧，内容层吸附回手势前确定稳态（手势前未开 → 回 0；手势前已开 → 回到原开侧），
+ * 不派发 `oas-open` / `oas-close`、不触发触觉反馈（与 `oas-pull-refresh` 的 pointercancel 口径统一）。
+ *
  * 单开互斥：落定开态广播 `oas-swipe-cell-open`，同 document 其余开态 cell 自动关；开态时 document capture
  * 监听 pointerdown（外点关）与 scroll（滚动关）。监听随开/关增删并经 onCleanup 清理。
  *
@@ -487,10 +491,19 @@ export class OASSwipeCell extends OASElement {
     const drag = this.drag
     if (!drag || !gestureMatches(drag, ev)) return
     this.drag = null
-    finishGesture(drag, e.type === 'pointercancel' ? 'cancel' : 'up')
+    const cancelled = e.type === 'pointercancel'
+    finishGesture(drag, cancelled ? 'cancel' : 'up')
     if (drag.axis !== 'x') return
     this.toggleAttribute('data-dragging', false)
     releasePointer(this.contentEl, drag.pointerId)
+    if (cancelled) {
+      // 取消语义（系统/浏览器中断）：不读中断坐标、不按末次意图开/关侧，回到手势前确定稳态
+      // （若手势前有开侧则为该侧偏移），不派发 oas-open/oas-close、不触发触觉反馈。
+      // 移除 data-dragging 后内容层过渡动画吸附回原稳态。
+      this.velocity.reset()
+      this.applyOpenSide(this.currentSide, false)
+      return
+    }
     // 释放吸附：快速甩动（|v| ≥ 0.5px/ms）按方向直接开对应侧；慢速按位移阈值——
     // 位移达到阈值且该方向确有可露出内容 → 开该侧；否则回弹关。
     // 速度窗口下限 8ms（一帧）：合成事件同刻连发 dt≈0 一律走位移阈值（shared/gesture 口径）。

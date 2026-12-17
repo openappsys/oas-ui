@@ -133,6 +133,40 @@ test('pull-refresh 不足阈值释放：零事件零残留（回弹归零）', a
   expect(await page.locator('#pr-basic-out').textContent(), '零事件（demo 反馈未变）').toBe(outBefore)
 })
 
+test('pull-refresh pointercancel：越过阈值后中断仍按取消回弹（不派发 oas-refresh）', async ({ page }) => {
+  await page.goto('/components/pull-refresh.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#pr-basic')
+  const outBefore = await page.locator('#pr-basic-out').textContent()
+  await page.evaluate(() => {
+    const host = document.querySelector('#pr-basic') as HTMLElement
+    const root = host.shadowRoot!.querySelector('[part="root"]') as HTMLElement
+    const pe = (type: string, y: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 7,
+        clientY: y,
+      })
+    root.dispatchEvent(pe('pointerdown', 0))
+    root.dispatchEvent(pe('pointermove', 140)) // 越过默认阈值 60
+    root.dispatchEvent(pe('pointercancel', 140))
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const host = document.querySelector('#pr-basic')!
+        return (host.shadowRoot!.querySelector('[part="track"]') as HTMLElement).style.transform
+      }),
+    )
+    .toBe('translateY(0px)')
+  const after = await readShadow(page, '#pr-basic')
+  expect(after.state, '取消回到 idle').toBe('idle')
+  expect(after.dragging, '拖拽镜像清除').toBe(false)
+  expect(after.label).toBe('下拉刷新')
+  expect(await page.locator('#pr-basic-out').textContent(), '取消不派发 oas-refresh').toBe(outBefore)
+})
+
 test('pull-refresh disabled：手势全不响应', async ({ page }) => {
   await page.goto('/components/pull-refresh.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#pr-disabled')

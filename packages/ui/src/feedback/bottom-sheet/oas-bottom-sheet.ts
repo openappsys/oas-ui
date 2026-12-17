@@ -10,7 +10,7 @@ import {
 } from '../../shared/gesture.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { resolveSheetMaxHeightPx } from '../../shared/sheet-max-height.js'
-import { subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
+import { getKeyboardInset, isSoftKeyboardVisible, subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 /**
@@ -31,14 +31,19 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
  *   `@supports (height: 100dvh)`；数字值属性走 JS 双写——移动浏览器工具栏伸缩时跟随动态视口，
  *   不支持 dvh 的引擎保留 vh）
  * - `passive`：被动透传模式（浮层组件 PC 形态的结构占位，无容器行为；移动端移除后
- *   变为底部抽屉容器——浮层组件模板恒包 bottom-sheet 保 SSR/客户端结构一致）
+ *   变为底部抽屉容器——浮层组件模板恒包 bottom-sheet 保 SSR/客户端结构一致；进入 passive
+ *   时拆除 portal 会话归位组件 shadow 原位，并清掉内联 `transform` / `max-height`（容器态残留
+ *   不得外泄污染宿主布局；断开连接同样清理内联变换与键盘夹取上限））
  * - `detents`：多段档位（opt-in）——值含 `half` 时启用半开档位：拖到面板半高吸附停驻
  *   （`data-detent="half"`），再次下拉越过判定请求关闭，向上拖回全开。缺省不启用（单一全开态，
- *   零新行为）；非法值忽略。
+ *   零新行为）；非法值忽略。半开停驻位移按实测面板高度计算，视口 resize / 横竖屏切换后重算
+ *   （拖拽进行中不抢手势，落定后再按新高度吸附）。
  * - `keyboard-aware`：软键盘感知开关（三态）——**缺省开启**，仅显式 `"off"`（大小写不敏感）
  *   关闭，其余值（含非法值）一律回落到开启。开启且非 `passive` 时：面板展开期间订阅软键盘
  *   内插（`shared/soft-keyboard`），键盘可见时面板 `max-height` 有效值收紧到
- *   `min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，键盘收起即恢复；面板内 `focusin`
+ *   `min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，同时把底部让位写入 `--oas-keyboard-inset`
+ *   （`bottom: var(--oas-keyboard-inset, 0px)`，与拖拽 `transform: translateY(...)` 正交合成——
+ *   iOS offset 型视口下把贴底面板抬回可视带底），键盘收起/关闭即恢复归零；面板内 `focusin`
  *   （含 slot 内容，composed 冒泡）落在文本输入上时滚入面板可见区。关闭 = 完全不订阅、零行为。
  *
  * 软键盘内插的双平台口径（见 `shared/soft-keyboard`）：iOS 键盘弹出不改变布局视口，内插 =
@@ -149,7 +154,8 @@ const STYLE = `
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* 软键盘底部让位：与拖拽的 transform 正交合成（iOS offset 型视口下把贴底面板抬回可视带底） */
+  bottom: var(--oas-keyboard-inset, 0px);
   z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1300) + 1);
   background: var(--oas-color-bg);
   /* 磨砂玻璃接线（容器级 surface）：变量缺省时零影响 */
@@ -266,6 +272,8 @@ export class OASBottomSheet extends OASElement {
   private keyboardInset = 0
   /** 软键盘订阅清理句柄（open 且非 passive 且未 opt-out 时持有） */
   private releaseKeyboard: (() => void) | null = null
+  /** 拖拽会话中进行过的几何变化（键盘/视口）：落定后补应用，避免跟手位移被打断跳变 */
+  private geometryDirty = false
 
   // 事件监听用稳定引用：断开重连时 bind() 重入，addEventListener 同引用自动去重
   private onBackdropClick = (): void => {
@@ -279,13 +287,45 @@ export class OASBottomSheet extends OASElement {
     const next = visible ? inset : 0
     if (next === this.keyboardInset) return
     this.keyboardInset = next
+    // 拖拽会话进行中：跟手位移不得被上限/底边变化打断，几何让位延后到落定统一应用
+    if (this.drag) {
+      this.geometryDirty = true
+      return
+    }
+    this.applyKeyboardGeometry(visible)
+  }
+
+  /**
+   * 应用键盘几何：上限夹取 + 底部让位变量 + 半开位移重算（拖拽落定/视口变化共用）。
+   * 上限收紧/恢复都会改变面板实测高度：半开档位的内联位移必须跟着重算，否则旧的
+   * `translateY(旧面板高 / 2)` 会把整面板推出可见区（键盘态面板更矮，旧偏移可能超过新高度）。
+   * syncDetentOffset 自带拖动守卫且幂等，弹出与收起两条路径共用。
+   */
+  private applyKeyboardGeometry(reveal = false): void {
     this.syncMaxHeight()
-    // 上限收紧/恢复都会改变面板实测高度：半开档位的内联位移必须跟着重算，否则旧的
-    // `translateY(旧面板高 / 2)` 会把整面板推出可见区（键盘态面板更矮，旧偏移可能超过新高度）。
-    // syncDetentOffset 自带拖动守卫（拖动中不干预）且幂等，弹出与收起两条路径共用。
+    this.syncKeyboardOffset()
     this.syncDetentOffset()
     // 键盘占位后焦点所在的文本输入可能已被盖住：聚焦时键盘还没撑开，此处补一次滚入
-    if (visible) this.revealTextInput(null)
+    if (reveal && this.keyboardInset > 0) this.revealTextInput(null)
+  }
+
+  /** 视口尺寸变化（窗口 resize / 横竖屏切换）：按新面板高重算半开停驻位移与键盘几何 */
+  private onViewportResize = (): void => {
+    // passive 无容器行为：内嵌 PC 形态下视口变化不得改写面板几何（不写半开位移/键盘几何）
+    if (this.hasAttr('passive')) return
+    if (this.drag) {
+      // 拖拽中不抢手势、不跳变：落定后再按新几何吸附
+      this.geometryDirty = true
+      return
+    }
+    if (this.releaseKeyboard) {
+      // 旋转/resize 同时改写布局视口与可视视口：内插值可能与上一帧相同（订阅按值去重不回调），
+      // 这里按当前视口重算一次内插，保证上限与底部让位跟住新尺寸
+      this.keyboardInset = isSoftKeyboardVisible() ? getKeyboardInset() : 0
+      this.applyKeyboardGeometry(false)
+      return
+    }
+    this.syncDetentOffset()
   }
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
@@ -313,6 +353,8 @@ export class OASBottomSheet extends OASElement {
     this.backdrop?.addEventListener('click', this.onBackdropClick)
     handle?.addEventListener('pointerdown', this.onHandlePointerDown)
     handle?.addEventListener('keydown', this.onHandleKeydown)
+    // 视口 resize（含横竖屏切换）：半开停驻 px 与键盘让位随新面板/视口尺寸重算
+    window.addEventListener('resize', this.onViewportResize)
     // 键盘监听挂宿主而非 shadowRoot：面板控件是 light DOM slot 内容，其 keydown 冒泡
     // 路径不经过本组件 shadowRoot——挂 shadowRoot 会漏掉全部真实焦点场景（与 Esc 焦点
     // 路由缺陷同源）。Esc 已移交 overlay-stack 文档级层栈，这里只承载 Tab 焦点陷阱。
@@ -326,6 +368,7 @@ export class OASBottomSheet extends OASElement {
       this.cancelFocusRetry()
       this.releaseOverlay()
       this.releaseKeyboardAware()
+      window.removeEventListener('resize', this.onViewportResize)
       handle?.removeEventListener('keydown', this.onHandleKeydown)
     })
     this.onCleanup(() => this.endDrag())
@@ -351,6 +394,8 @@ export class OASBottomSheet extends OASElement {
   }
 
   override disconnectedCallback(): void {
+    // 断连清内联变换：半开/拖拽残留不得随宿主 DOM 外泄污染后续布局
+    if (this.sheet) this.sheet.style.transform = ''
     // open 态断连回收 portal 会话（不留孤儿宿主）
     this.portalSession?.destroy()
     this.portalSession = null
@@ -364,9 +409,18 @@ export class OASBottomSheet extends OASElement {
     if (!this.detentsEnabled()) this.detent = 'full'
     // passive 被动透传：不做任何容器行为（max-height/聚焦/Esc 层/键盘感知均跳过）
     if (this.hasAttr('passive')) {
+      // passive 不持有 portal 会话：动态切 passive 时拆回组件 shadow 原位（否则面板仍驻留
+      // body 级 portal 宿主并保持 fixed 定位，内嵌驱动布局被污染）
+      this.syncPortalSession()
       this.releaseOverlay()
       this.cancelFocusRetry()
       this.releaseKeyboardAware()
+      // 退出容器行为：中止进行中手势，清掉此前写入的内联变换（半开/拖拽兜底位移不残留）
+      this.endDrag()
+      sheet.style.transform = ''
+      // passive 无容器上限：清掉此前写入的内联 max-height（键盘夹取 px / 非 passive 基础值），
+      // 让 `:host([passive]) .sheet { max-height: none }` 生效；切回非 passive 时 update 重写
+      sheet.style.maxHeight = ''
       this.syncDetentUi()
       return
     }
@@ -375,6 +429,7 @@ export class OASBottomSheet extends OASElement {
     // 键盘订阅要在上限同步之前定态：关闭时退订会把内插清零，否则本节会按上一帧的键盘态收紧上限
     this.syncKeyboardAware()
     this.syncMaxHeight()
+    this.syncKeyboardOffset()
     if (this.hasAttr('open')) {
       // open 才压 Esc 层（文档级监听，不依赖焦点路由）；关闭即退栈防幽灵层
       this.acquireOverlay()
@@ -453,7 +508,27 @@ export class OASBottomSheet extends OASElement {
   private releaseKeyboardAware(): void {
     this.releaseKeyboard?.()
     this.releaseKeyboard = null
+    const clamped = this.keyboardInset > 0
     this.keyboardInset = 0
+    this.geometryDirty = false
+    this.syncKeyboardOffset()
+    // 键盘夹取写入的内联 px 上限随退订清理：恢复属性声明的基础值（无属性则清内联），
+    // 避免 passive 的 `max-height: none` / 断连后宿主布局仍被旧键盘像素值压住
+    if (clamped) this.syncMaxHeight()
+  }
+
+  /**
+   * 同步底部让位 CSS 变量（`--oas-keyboard-inset`，px）：键盘可见时写内插，
+   * 不可见/关闭时移除内联变量（CSS 缺省 0px）。与拖拽 transform 正交合成，互不覆盖。
+   */
+  private syncKeyboardOffset(): void {
+    const sheet = this.sheet
+    if (!sheet) return
+    if (this.keyboardInset > 0) {
+      sheet.style.setProperty('--oas-keyboard-inset', `${Math.round(this.keyboardInset)}px`)
+    } else {
+      sheet.style.removeProperty('--oas-keyboard-inset')
+    }
   }
 
   /** `keyboard-aware` 三态：缺省开启；`off`（大小写不敏感）关闭；非法值回落到开启 */
@@ -650,6 +725,11 @@ export class OASBottomSheet extends OASElement {
     document.removeEventListener('pointerup', this.endDragGesture)
     document.removeEventListener('pointercancel', this.endDragGesture)
     this.settleDrag(drag)
+    // 拖拽期间被延后的键盘/视口几何变化：落定后补应用（含半开位移按新面板高重算）
+    if (this.geometryDirty) {
+      this.geometryDirty = false
+      this.applyKeyboardGeometry(this.keyboardInset > 0)
+    }
   }
 
   /**
@@ -728,10 +808,10 @@ export class OASBottomSheet extends OASElement {
       panel: moved,
       owner: this,
       zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040))',
-      // open/hidden 镜像：STYLE 的 `:host([open]) .sheet` / `:host([hidden])` 规则在 portal
-      // shadow 以宿主 div 为 :host——无镜像则抽屉显隐失明（passive 态不 portal，其宿主规则
-      // 无需镜像）
-      mirrorHostAttrs: ['data-detent', 'dir', 'open', 'hidden'],
+      // open/hidden/passive 镜像：STYLE 的 `:host([open]) .sheet` / `:host([hidden])` /
+      // `:host([passive]) .sheet` 规则在 portal shadow 以宿主 div 为 :host——无镜像则抽屉显隐/
+      // 被动态失明（正常 passive 切换在 update 中同步拆会话，镜像兜底属性变更时序）
+      mirrorHostAttrs: ['data-detent', 'dir', 'open', 'hidden', 'passive'],
       // 默认 slot 桥接：面板搬移后 slot 投影宿主 light 内容（不桥接则内容黑洞）
       slotSelector: ':scope > *',
       inheritContext: true,
@@ -803,7 +883,7 @@ export class OASBottomSheet extends OASElement {
   private syncDetentOffset(): void {
     const sheet = this.sheet
     if (!sheet || this.drag) return
-    if (!this.hasAttr('open') || this.detent !== 'half') {
+    if (!this.hasAttr('open') || this.hasAttr('passive') || this.detent !== 'half') {
       sheet.style.transform = ''
       return
     }
@@ -819,7 +899,8 @@ export class OASBottomSheet extends OASElement {
   /** 把手的键盘等价路径：Enter / Space 在半开与全开之间切换 */
   private onHandleKey(e: KeyboardEvent): void {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
-    if (!this.hasAttr('open') || !this.detentsEnabled()) return
+    // passive 无容器行为（把手也回落装饰语义）：焦点滞留时不得切档位/写内联位移
+    if (!this.hasAttr('open') || this.hasAttr('passive') || !this.detentsEnabled()) return
     if (e.cancelable) e.preventDefault()
     this.setDetent(this.detent === 'full' ? 'half' : 'full')
   }
@@ -831,6 +912,7 @@ export class OASBottomSheet extends OASElement {
     this.sheet?.classList.remove('dragging')
     this.drag = null
     this.dragOffset = 0
+    this.geometryDirty = false
     this.velocity.reset()
   }
 

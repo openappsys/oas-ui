@@ -338,6 +338,67 @@ async function dragSheet(page: Page, id: string, points: Array<[number, number]>
   )
 }
 
+// 修复回归：半开档位停驻 px 按实测面板高度计算，视口 resize（横竖屏切换）后必须重算，
+// 否则旧偏移会把面板推出可见区/错位。内容高于 85vh，面板高度随视口高度变化。
+test('bottom-sheet detents=half：视口 resize 后停驻位移按新面板高度重算', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-bottom-sheet')
+  await mountSheet(page, 'bs-resize-half', 'half', '<div style="height:900px">内容</div>')
+  // 档位切换走真实按键：聚焦把手 → Enter → 半开
+  await page.evaluate(() => {
+    const handle = document.getElementById('bs-resize-half')!.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+    handle.focus()
+  })
+  await page.keyboard.press('Enter')
+  const before = await sheetSnapshot(page, 'bs-resize-half')
+  expect(before.detent).toBe('half')
+  expect(parseFloat(/translateY\(([-\d.]+)px\)/.exec(before.transform)?.[1] ?? 'NaN')).toBeCloseTo(before.height / 2, 0)
+
+  // 旋转到较矮视口：面板（85vh 上限）变矮，半开停驻位移须按新面板高重算
+  await page.setViewportSize({ width: 390, height: 500 })
+  await page.waitForFunction(
+    () => {
+      const el = document.getElementById('bs-resize-half')!
+      const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      const r = sheet.getBoundingClientRect()
+      const offset = parseFloat(/translateY\(([-\d.]+)px\)/.exec(sheet.style.transform)?.[1] ?? 'NaN')
+      return r.height < 500 && Math.abs(offset - r.height / 2) <= 1
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const after = await sheetSnapshot(page, 'bs-resize-half')
+  expect(after.height, '视口变矮后面板高度随 85vh 上限缩小').toBeLessThan(before.height)
+  expect(parseFloat(/translateY\(([-\d.]+)px\)/.exec(after.transform)?.[1] ?? 'NaN')).toBeCloseTo(after.height / 2, 0)
+  expect(after.detent, 'resize 不改变档位').toBe('half')
+})
+
+// 修复回归：进入 passive 时清掉此前非 passive/半开写入的内联 transform，避免残留外泄污染宿主布局。
+test('bottom-sheet 切换 passive：清掉内联 transform（无容器残留）', async ({ page }) => {
+  await page.goto('/components/bottom-sheet.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-bottom-sheet')
+  await mountSheet(page, 'bs-passive-clean', 'half')
+  await page.evaluate(() => {
+    const handle = document
+      .getElementById('bs-passive-clean')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!
+    handle.focus()
+  })
+  await page.keyboard.press('Enter')
+  const half = await sheetSnapshot(page, 'bs-passive-clean')
+  expect(half.detent).toBe('half')
+  expect(half.transform).not.toBe('')
+  await page.evaluate(() => document.getElementById('bs-passive-clean')!.setAttribute('passive', ''))
+  const passive = await page.evaluate(() => {
+    const el = document.getElementById('bs-passive-clean')!
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+    return { transform: sheet.style.transform, detent: el.getAttribute('data-detent') }
+  })
+  expect(passive.transform, 'passive 不残留内联位移').toBe('')
+  expect(passive.detent, 'passive 不保留档位镜像').toBeNull()
+})
+
 // detents 启用但面板关闭：把手回落装饰语义（关闭态不进 Tab 序列、读屏不报可聚焦按钮）。
 // 修复前 syncDetentUi 只看 detents 启用，关闭态仍留 role/tabindex/aria-expanded。
 test('bottom-sheet detents 关闭态：把手无 role/tabindex、aria-hidden 恢复', async ({ page }) => {
@@ -691,14 +752,17 @@ test.describe('软键盘感知（keyboard-aware）', () => {
     }, id)
   }
 
-  /** 等半开几何进最终态：内联位移 = 面板高一半，且面板顶边停在「可见区下方一半」处 */
+  /** 等半开几何进最终态：内联位移 = 面板高一半，且面板顶边停在「可视带底下方一半」处 */
   async function waitHalfSettled(page: Page, id: string): Promise<void> {
     await page.waitForFunction(
       (sid) => {
         const sheet = document.getElementById(sid)!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
         const r = sheet.getBoundingClientRect()
         const offset = Number.parseFloat(/translateY\(([-\d.]+)px\)/.exec(sheet.style.transform)?.[1] ?? 'NaN')
-        return Math.abs(offset - r.height / 2) <= 1 && Math.abs(r.top - (window.innerHeight - r.height / 2)) <= 1
+        // 贴底锚点：无键盘时 = 布局视口底；键盘让位（--oas-keyboard-inset）时 = 可视带底
+        const vv = window.visualViewport
+        const bandBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+        return Math.abs(offset - r.height / 2) <= 1 && Math.abs(r.top - (bandBottom - r.height / 2)) <= 1
       },
       id,
       { timeout: 5000 },

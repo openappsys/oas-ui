@@ -19,6 +19,30 @@ function sheet(el: OASBottomSheet): HTMLElement {
   return el.shadowRoot!.querySelector('[part="sheet"]')!
 }
 
+/** 默认 portal 路径挂载（不写 portal=off）：覆盖 portal 会话边缘序列 */
+function mountPortal(attrs: Record<string, string> = {}, content = ''): OASBottomSheet {
+  const el = new OASBottomSheet()
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  if (content) el.innerHTML = content
+  document.body.appendChild(el)
+  return el
+}
+
+function portalHostOf(el: OASBottomSheet): HTMLElement | null {
+  return (
+    [...document.querySelectorAll<HTMLElement & { __overlayPortalOwner?: Element }>('.oas-portal-bottom-sheet')].find(
+      (h) => h.__overlayPortalOwner === el,
+    ) ?? null
+  )
+}
+
+function sheetAnywhere(el: OASBottomSheet): HTMLElement {
+  return (
+    el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]') ??
+    portalHostOf(el)!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+  )
+}
+
 function backdrop(el: OASBottomSheet): HTMLElement {
   return el.shadowRoot!.querySelector('[part="backdrop"]')!
 }
@@ -196,10 +220,14 @@ describe('OASBottomSheet', () => {
 
   it('焦点陷阱：最后一个可聚焦元素 Tab 循环回第一个', () => {
     const el = mount({ open: '' }, '<button id="b1">a</button><button id="b2">b</button>')
+    const b1 = el.querySelector('#b1') as HTMLElement
     const b2 = el.querySelector('#b2') as HTMLElement
     b2.focus()
-    el.shadowRoot!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
-    expect(el.querySelector('#b1') === (el.getRootNode() as Document).activeElement || true).toBe(true)
+    expect(document.activeElement, '前置：焦点在末元素').toBe(b2)
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true, cancelable: true })
+    b2.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '末元素 Tab 被焦点陷阱接管').toBe(true)
+    expect(document.activeElement, 'Tab 从末元素循环回首个可聚焦元素').toBe(b1)
   })
 
   it('打开态聚焦：焦点落到面板内首个可聚焦控件', () => {
@@ -536,6 +564,121 @@ describe('OASBottomSheet 下滑判定升级', () => {
     expect(sheet(el).style.transform).toBe('')
     expect(statusOf(el).textContent).toBe('')
   })
+
+  it('detents=half：视口 resize（横竖屏切换）后停驻位移按新面板高度重算', () => {
+    const el = mountOpen({ detents: 'half' }, 400)
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    stubSheetHeight(el, 300)
+    window.dispatchEvent(new Event('resize'))
+    expect(sheet(el).style.transform, '半开停驻 px 按新面板高度重算').toBe('translateY(150px)')
+  })
+
+  it('detents=half：拖拽进行中 resize 不抢手势（跟手位移不被重算覆盖），落定后再按新高度吸附', () => {
+    const el = mountOpen({ detents: 'half' }, 400)
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    // 半开态开始拖拽：起始偏移 200，慢速下拉 60 → 260
+    handleOf(el).dispatchEvent(pointerAt('pointerdown', 100, 0))
+    document.dispatchEvent(pointerAt('pointermove', 160, 1000))
+    expect(sheet(el).style.transform).toBe('translateY(260px)')
+    stubSheetHeight(el, 300)
+    window.dispatchEvent(new Event('resize'))
+    expect(sheet(el).style.transform, '拖拽中不被 resize 重算覆盖').toBe('translateY(260px)')
+    // 落定：拖拽快照高度 400 下 260 最接近半开 200 → 吸附半开；吸附位移按当前面板高 300/2 重算
+    document.dispatchEvent(pointerAt('pointerup', 160, 2000))
+    expect(el.getAttribute('data-detent')).toBe('half')
+    expect(sheet(el).style.transform).toBe('translateY(150px)')
+  })
+
+  it('切换 passive 清掉内联 transform（非 passive 残留不污染宿主布局）', () => {
+    const el = mountOpen({ detents: 'half' }, 400)
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    el.setAttribute('passive', '')
+    expect(sheet(el).style.transform, 'passive 分支清内联 transform').toBe('')
+  })
+
+  it('断开连接清掉内联 transform（passive/半开残留不随宿主外泄）', () => {
+    const el = mountOpen({ detents: 'half' }, 400)
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    el.remove()
+    expect(sheet(el).style.transform, 'disconnectedCallback 清内联 transform').toBe('')
+  })
+
+  it('半开态保留 open 切 passive：resize 与把手键盘路径都不把位移写回内嵌面板；切回恢复 half', () => {
+    const el = mountOpen({ detents: 'half' }, 400)
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(el.getAttribute('data-detent')).toBe('half')
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+    // 展开态跨断点切 PC：保留 open 加 passive，清内联位移
+    el.setAttribute('passive', '')
+    expect(sheet(el).style.transform, 'passive 清内联位移').toBe('')
+    // PC 下窗口 resize：不得把半高位移写回 position:static 的内嵌面板
+    window.dispatchEvent(new Event('resize'))
+    expect(sheet(el).style.transform, 'passive 下 resize 不写回半开位移').toBe('')
+    // 被动态把手键盘路径：Enter 不写位移、不切档位（切回仍是 half）
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform, 'passive 下 Enter 不写内联位移').toBe('')
+    el.removeAttribute('passive')
+    expect(el.getAttribute('data-detent'), 'passive 下 Enter 不改档位').toBe('half')
+    expect(sheet(el).style.transform, '切回非 passive 恢复 half 位移').toBe('translateY(200px)')
+    // Space 同理（再次切 passive 验证）
+    el.setAttribute('passive', '')
+    handleOf(el).dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    expect(sheet(el).style.transform, 'passive 下 Space 不写内联位移').toBe('')
+    el.removeAttribute('passive')
+    expect(el.getAttribute('data-detent'), 'passive 下 Space 不改档位').toBe('half')
+    expect(sheet(el).style.transform).toBe('translateY(200px)')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// passive 与 portal 边缘序列
+// ---------------------------------------------------------------------------
+
+describe('passive 与 portal 边缘序列', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('open + 默认 portal：动态切 passive 拆除 portal 会话并归位组件 shadow', () => {
+    const el = mountPortal({ open: '' }, '<p>内容</p>')
+    expect(el.shadowRoot!.querySelector('.overlay-root'), 'open 态默认 portal 已搬离组件 shadow').toBeNull()
+    expect(portalHostOf(el), 'open 态落位 body 级 portal 宿主').toBeInstanceOf(HTMLElement)
+    el.setAttribute('passive', '')
+    expect(el.shadowRoot!.querySelector('.overlay-root'), 'passive 归位组件 shadow 原位').toBeInstanceOf(HTMLElement)
+    expect(portalHostOf(el), 'portal 会话已拆除（无孤儿宿主）').toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="sheet"]'), 'sheet 已回组件 shadow').toBeInstanceOf(HTMLElement)
+  })
+
+  it('passive 切回打开态：重新落位 portal 并恢复当前 detent 位移', () => {
+    const el = mountPortal({ open: '', detents: 'half' }, '<p>内容</p>')
+    const sheetEl = sheetAnywhere(el)
+    sheetEl.getBoundingClientRect = () => ({ height: 400, width: 375, top: 0, left: 0 }) as DOMRect
+    const handle = sheetEl.querySelector<HTMLElement>('[part="handle"]')!
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(el.getAttribute('data-detent')).toBe('half')
+    expect(sheetEl.style.transform).toBe('translateY(200px)')
+    // 切 passive：归位原位、清内联位移与档位镜像（内部档位状态保留）
+    el.setAttribute('passive', '')
+    expect(el.shadowRoot!.querySelector('.overlay-root')).toBeInstanceOf(HTMLElement)
+    expect(sheetEl.style.transform, 'passive 清内联位移').toBe('')
+    expect(el.hasAttribute('data-detent'), 'passive 不保留档位镜像').toBe(false)
+    // 切回非 passive 打开态：重新落位 portal，恢复 half 档位与按面板高的停驻位移
+    el.removeAttribute('passive')
+    expect(portalHostOf(el), '重新落位 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('.overlay-root'), '面板再次搬入 portal').toBeNull()
+    expect(el.getAttribute('data-detent'), '档位镜像恢复').toBe('half')
+    expect(sheetEl.style.transform, '半开位移恢复（400/2）').toBe('translateY(200px)')
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -570,6 +713,9 @@ function stubVisualViewport(innerHeight = 800) {
   // 经 setter 赋值：vitest 的 window 是代理，defineProperty 只改代理自有属性，
   // happy-dom CSS 引擎读底层 BrowserWindow.innerHeight 会停留在默认 768
   window.innerHeight = innerHeight
+  const emit = (type: 'resize' | 'scroll') => {
+    for (const fn of listeners.get(type) ?? []) fn()
+  }
   return {
     /**
      * 模拟键盘弹出（inset>0）/ 收起（inset=0）；type 切换 resize / scroll 两条触发路径。
@@ -578,7 +724,16 @@ function stubVisualViewport(innerHeight = 800) {
     setInset(inset: number, type: 'resize' | 'scroll' = 'resize', offsetTop = 0) {
       viewport.height = innerHeight - offsetTop - inset
       viewport.offsetTop = offsetTop
-      for (const fn of listeners.get(type) ?? []) fn()
+      emit(type)
+    },
+    /** 模拟横竖屏切换：布局视口高与可视带几何同步改写并广播 resize（双通道） */
+    rotate(layoutHeight: number, height: number, offsetTop = 0) {
+      innerHeight = layoutHeight
+      window.innerHeight = layoutHeight
+      viewport.height = height
+      viewport.offsetTop = offsetTop
+      emit('resize')
+      window.dispatchEvent(new Event('resize'))
     },
     listenerCount() {
       let total = 0
@@ -633,6 +788,101 @@ describe('软键盘感知（keyboard-aware）', () => {
     const el = mount({ open: '' })
     vp.setInset(180, 'resize', 120)
     expect(sheet(el).style.maxHeight, '可见带 500 扣两侧余量 = 484').toBe(KEYBOARD_LIMIT_PX)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset'), '底部让位 = 布局视口底 - 可视带底').toBe('180px')
+  })
+
+  it('底部让位 CSS 变量：键盘弹出写入 inset、收起清零（offsetTop 型 iOS 抬回可视区）', () => {
+    const el = mount({ open: '' })
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset'), '无键盘时不写让位变量').toBe('')
+    vp.setInset(300)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('300px')
+    // offsetTop 推起：可视带底 = 120 + 320 = 440 → 布局视口底 800 - 440 = 360
+    vp.setInset(360, 'scroll', 120)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('360px')
+    vp.setInset(0)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset'), '收起后让位归零（清内联变量）').toBe('')
+  })
+
+  it('横竖屏切换（布局视口与可视带同时变化）：上限与底部让位按新视口重算', () => {
+    const el = mount({ open: '' })
+    vp.setInset(180, 'resize', 120) // 800 - 120 - 500 = 180
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('180px')
+    // 旋转到 400 高：可视带 180、offsetTop 60 → 内插 = 400 - 60 - 180 = 160，上限 = 180 - 16 = 164
+    vp.rotate(400, 180, 60)
+    expect(sheet(el).style.maxHeight).toBe('164px')
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('160px')
+  })
+
+  it('拖拽中键盘弹出：几何让位延后到落定（拖拽中不跳变），落定后应用', () => {
+    const el = mount({ open: '' })
+    // 慢速下拉 60px（未过半）：拖拽中
+    handleOf(el).dispatchEvent(pointerAt('pointerdown', 100, 0))
+    document.dispatchEvent(pointerAt('pointermove', 160, 1000))
+    expect(sheet(el).style.transform).toBe('translateY(60px)')
+    vp.setInset(300)
+    expect(sheet(el).style.transform, '拖拽中跟手位移不受键盘变化打断').toBe('translateY(60px)')
+    expect(sheet(el).style.maxHeight, '拖拽中不收紧上限').toBe('')
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset'), '拖拽中不写底部让位').toBe('')
+    // 松手回弹全开后才应用键盘几何
+    document.dispatchEvent(pointerAt('pointerup', 160, 2000))
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('300px')
+  })
+
+  it('关闭后底部让位归零（退订清内联变量）', () => {
+    const el = mount({ open: '' })
+    vp.setInset(300)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('300px')
+    el.removeAttribute('open')
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('')
+    expect(sheet(el).style.maxHeight).toBe('')
+  })
+
+  it('切换 passive 清键盘让位（内插归零、不残留内联变量）', () => {
+    const el = mount({ open: '' })
+    vp.setInset(300)
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('300px')
+    el.setAttribute('passive', '')
+    expect(sheet(el).style.getPropertyValue('--oas-keyboard-inset')).toBe('')
+  })
+
+  it('键盘态切 passive：清掉键盘写入的内联 max-height（passive 的 max-height:none 不被旧 px 压过）', () => {
+    const el = mount({ open: '' })
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+    el.setAttribute('passive', '')
+    expect(sheet(el).style.maxHeight, '清掉键盘夹取写的 px 上限').toBe('')
+    expect(getComputedStyle(sheet(el)).maxHeight, 'computed 回到 passive 的 max-height: none').toBe('none')
+  })
+
+  it('键盘态 + max-height 属性切 passive：清内联让 passive:none 生效；切回恢复属性声明上限', () => {
+    const el = mount({ open: '', 'max-height': '50vh' })
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe('400px')
+    el.setAttribute('passive', '')
+    expect(sheet(el).style.maxHeight, 'passive 不残留 px 上限').toBe('')
+    // 键盘收起后切回非 passive：恢复属性声明的基础上限（不再被旧键盘 px 限制）
+    vp.setInset(0)
+    el.removeAttribute('passive')
+    expect(sheet(el).style.maxHeight, '切回非 passive 恢复属性声明上限 50vh').toBe('50vh')
+  })
+
+  it('键盘态断开连接：清掉键盘写入的内联 max-height', () => {
+    const el = mount({ open: '' })
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe(KEYBOARD_LIMIT_PX)
+    el.remove()
+    expect(sheet(el).style.maxHeight, '断开清理键盘写入的内联上限').toBe('')
+  })
+
+  it('键盘态退订（keyboard-aware=off）恢复属性声明上限（不破坏非键盘态上限）', () => {
+    const el = mount({ open: '', 'max-height': '50vh' })
+    vp.setInset(300)
+    expect(sheet(el).style.maxHeight).toBe('400px')
+    el.setAttribute('keyboard-aware', 'off')
+    expect(vp.listenerCount(), '退订键盘订阅').toBe(0)
+    expect(sheet(el).style.maxHeight, '恢复属性声明上限 50vh').toBe('50vh')
   })
 
   it('offsetTop 推起但真实遮挡低于阈值：不把「innerHeight - 可视高」高估成键盘（不收紧）', () => {

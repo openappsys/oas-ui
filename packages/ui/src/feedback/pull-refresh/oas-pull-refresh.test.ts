@@ -681,4 +681,17 @@ describe('OASPullRefresh 触觉反馈', () => {
     drag(el, [40, 80, 120, 140])
     expect(vibrate).toHaveBeenCalledTimes(1)
   })
+
+  it('pointercancel 取消不震（越过阈值后中断仍按取消处理）', () => {
+    const el = mount()
+    const events = recordRefresh(el)
+    const root = scroller(el)
+    root.dispatchEvent(pointer('pointerdown', 0))
+    root.dispatchEvent(pointer('pointermove', 140))
+    root.dispatchEvent(pointer('pointercancel', 140))
+    expect(events.length, '取消不派发 oas-refresh').toBe(0)
+    expect(pullOf(el)).toBe(0)
+    expect(stateOf(el)).toBe('idle')
+    expect(vibrate, '取消不触发触觉反馈').not.toHaveBeenCalled()
+  })
 })
