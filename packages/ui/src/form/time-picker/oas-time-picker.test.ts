@@ -850,6 +850,31 @@ describe('浮层定位（fixed + computePosition 12 向）', () => {
     expect(lastCall()[1].width, '复位调用应使用长大后的 popupRect（end 对齐据此回缩，否则右溢）').toBe(198)
   })
 
+  it('首次打开展宽先于测量：computePosition 拿到撑宽后的 popupRect（content-box 首帧右缘不越界）', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 860, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const el = mount({ value: '09:05:30', dir: 'rtl', placement: 'bottom-end' })
+    // content-box（padding 8px×2 + border 1px×2 = 18px）：未写内联宽时按固有宽 163px，
+    // 写入 180px 后实宽 198px；锚点靠右（left=672, right=852），RTL bottom-end 镜像为 start 对齐锚点左缘
+    let inlineWidthAtMeasure: string | null = null
+    dropdown(el).getBoundingClientRect = function (this: HTMLElement) {
+      if (!this.style.width) inlineWidthAtMeasure = this.style.width || '(empty)'
+      const w = this.style.width ? Number.parseFloat(this.style.width) + 18 : 163
+      return { left: 0, top: 0, width: w, height: 279, right: w, bottom: 279 } as DOMRect
+    }
+    trigger(el).getBoundingClientRect = () =>
+      ({ left: 672, top: 505, width: 180, height: 32, right: 852, bottom: 537 }) as DOMRect
+
+    open(el)
+
+    expect(inlineWidthAtMeasure, '首次测量 dropdown 前内联 width 必须已就位').toBeNull()
+    expect(dropdown(el).style.width).toBe('180px')
+    expect(computePositionMock.mock.calls[0]?.[1].width, '首次 computePosition 须使用撑宽后的 popupRect').toBe(198)
+    const firstLeft = Number.parseFloat(dropdown(el).style.left)
+    expect(firstLeft + 198, '首帧面板右缘不得越出视口').toBeLessThanOrEqual(860)
+    expect(firstLeft + 198, '首帧面板右缘须落在视口避让边距内').toBeLessThanOrEqual(860 - 8)
+  })
+
   it('非法 placement：回落 bottom-start + console.warn（仅一次）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {

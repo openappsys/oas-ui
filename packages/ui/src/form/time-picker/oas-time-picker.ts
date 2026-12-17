@@ -1615,6 +1615,9 @@ export class OASTimePicker extends OASFormElement {
     if (!this.dropdown || !this.triggerEl) return
     if (this.isMobileSheet()) return // 移动形态由 bottom-sheet 承载，跳过 fixed 锚定
     const anchorRect = this.triggerEl.getBoundingClientRect()
+    // 先撑宽再测量/定位：dropdown 为 content-box（padding 8px + border 1px），首开时时间列尚未渲染，
+    // 撑宽前测会按固有宽度算 left → 写完 width 实宽变大，首帧右缘越出视口避让边距
+    this.dropdown.style.width = `${Math.max(anchorRect.width, 120)}px`
     const popupRect = this.dropdown.getBoundingClientRect()
     const viewport = getViewportRect()
     const {
@@ -1627,7 +1630,6 @@ export class OASTimePicker extends OASFormElement {
     })
     this.dropdown.style.top = `${top}px`
     this.dropdown.style.left = `${left}px`
-    this.dropdown.style.width = `${Math.max(anchorRect.width, 120)}px`
     this.dropdown.setAttribute('data-placement', actual)
   }
 
