@@ -1267,6 +1267,114 @@ describe('shared/overlay-portal', () => {
     expect(s.host.shadowRoot!.activeElement, '保留重开 focusing steps 的控件落点').toBe(focusFallback)
   })
 
+  it('全屏迁移：retarget 重开 showModal 的焦点落点为宿主 dialog 自身时，仍按最近宿主内控件兜底恢复', () => {
+    const fs = document.createElement('div')
+    fs.setAttribute('tabindex', '-1')
+    document.body.appendChild(fs)
+    const { owner, panel, style } = rig()
+    fs.appendChild(owner)
+    const input = document.createElement('input')
+    panel.appendChild(input)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    sessions.push(s)
+    const dlg = s.host as HTMLDialogElement
+    dlg.setAttribute('tabindex', '-1')
+    input.focus()
+    expect(s.host.shadowRoot!.activeElement, '前置：焦点在宿主 shadow 内控件').toBe(input)
+    // 引擎把焦点移到宿主 dialog 自身（无有效控件落点），迁移跨父搬移后重开 showModal，
+    // 其 focusing steps 再次聚焦宿主 dialog 自身——即使搬移未把焦点重置到 body，也须识别为引擎落点
+    dlg.focus()
+    const origMatches = dlg.matches.bind(dlg)
+    dlg.matches = ((sel: string) => (sel === ':modal' ? false : origMatches(sel))) as typeof dlg.matches
+    const origShowModal = dlg.showModal.bind(dlg)
+    dlg.showModal = () => {
+      origShowModal()
+      dlg.focus()
+    }
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: fs })
+    try {
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(s.host.parentElement, '宿主迁入全屏元素').toBe(fs)
+      expect(s.host.shadowRoot!.activeElement, '兜底恢复最近宿主内控件').toBe(input)
+    } finally {
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement
+    }
+  })
+
+  it('多同级 portal 同开：lastPortalFocus 仅恢复其所属宿主的最近控件，不串焦到另一宿主', () => {
+    const fs = document.createElement('div')
+    fs.setAttribute('tabindex', '-1')
+    document.body.appendChild(fs)
+    const a = rig()
+    const b = rig()
+    fs.append(a.owner, b.owner)
+    const inputA = document.createElement('input')
+    const inputB = document.createElement('input')
+    a.panel.appendChild(inputA)
+    b.panel.appendChild(inputB)
+    const sA = mountOverlayPortal({ component: 'demo', style: a.style, panel: a.panel, owner: a.owner })!
+    const sB = mountOverlayPortal({ component: 'demo', style: b.style, panel: b.panel, owner: b.owner })!
+    sessions.push(sA, sB)
+
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: fs })
+    try {
+      // 先聚焦 A 再聚焦 B（lastPortalFocus 归 B）：引擎移交焦点到 fs 后进入全屏迁移
+      inputA.focus()
+      inputB.focus()
+      fs.focus()
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(sA.host.parentElement).toBe(fs)
+      expect(sB.host.parentElement).toBe(fs)
+      // 注：happy-dom 的 ShadowRoot.activeElement 在焦点位于兄弟 shadow 内时上溯越界抛错，
+      // 故「另一宿主不抢焦」经 document.activeElement 与宿主包含关系断言
+      expect(document.activeElement, '焦点落在 B 宿主而非 A').toBe(sB.host)
+      expect(sA.host.contains(document.activeElement), 'A 不抢焦').toBe(false)
+      expect(sB.host.shadowRoot!.activeElement, '焦点恢复到最近聚焦的 B 内控件').toBe(inputB)
+
+      // 反向：再聚焦 A 后退出全屏（引擎把焦点重置到 body），焦点恢复 A 而非 B
+      inputA.focus()
+      inputA.blur()
+      expect(document.activeElement).toBe(document.body)
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(sA.host.parentElement).toBe(document.body)
+      expect(sB.host.parentElement).toBe(document.body)
+      expect(document.activeElement, '焦点落在 A 宿主而非 B').toBe(sA.host)
+      expect(sB.host.contains(document.activeElement), 'B 不抢焦').toBe(false)
+      expect(sA.host.shadowRoot!.activeElement, '退出迁移焦点恢复到 A 内控件').toBe(inputA)
+    } finally {
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement
+    }
+  })
+
+  it('top-layer retarget：重开期间焦点被移到宿主外其他控件时不抢焦（保留外部控件焦点）', () => {
+    const { owner, panel, style } = rig()
+    const input = document.createElement('input')
+    panel.appendChild(input)
+    const outside = document.createElement('button')
+    outside.type = 'button'
+    document.body.appendChild(outside)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    sessions.push(s)
+    const dlg = s.host as HTMLDialogElement
+    input.focus()
+    expect(s.host.shadowRoot!.activeElement, '前置：焦点在宿主 shadow 内控件').toBe(input)
+
+    const origMatches = dlg.matches.bind(dlg)
+    dlg.matches = ((sel: string) => (sel === ':modal' ? false : origMatches(sel))) as typeof dlg.matches
+    const origShowModal = dlg.showModal.bind(dlg)
+    dlg.showModal = () => {
+      origShowModal()
+      outside.focus()
+    }
+
+    const container = document.createElement('section')
+    document.body.appendChild(container)
+    expect(s.retarget(container)).toBe(true)
+    expect(document.activeElement, '宿主外已有真实控件焦点时不还原快照抢焦').toBe(outside)
+    expect(s.host.shadowRoot!.activeElement).toBeNull()
+  })
+
   it('top-layer 在 dialog 不支持 attachShadow 时：内建 surface 承载 shadow，shadowRoot 映射/桥接/镜像/迁移/回收一致且无观察器回环', async () => {
     const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
     const desc = Object.getOwnPropertyDescriptor(proto, 'attachShadow')

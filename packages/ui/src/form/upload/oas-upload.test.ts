@@ -2641,3 +2641,156 @@ describe('OASUpload picture-card 缩略图可访问性', () => {
     expect(forcedBlock).toMatch(/\.card \.thumb:focus-visible\s*\{[^}]*outline:\s*1px solid CanvasText/)
   })
 })
+
+// ---- 浮层互斥、portal 容器复位、预览触发源补全与焦点归还兜底 ----
+describe('OASUpload 浮层互斥、portal 容器复位与焦点归还兜底', () => {
+  let roCallbacks: Array<() => void>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    roCallbacks = []
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mock-url'),
+      revokeObjectURL: vi.fn(),
+    })
+    class FakeResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        roCallbacks.push(() => cb([], this as unknown as ResizeObserver))
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function mountUpload(attrs: Record<string, string> = {}): OASUpload {
+    const el = new OASUpload()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    document.body.appendChild(el)
+    return el
+  }
+
+  function stubClientWidth(el: HTMLElement, width: number): void {
+    Object.defineProperty(el, 'clientWidth', { configurable: true, value: width })
+  }
+
+  function previewMaskOf(el: OASUpload): HTMLElement {
+    const mask =
+      el.shadowRoot!.querySelector<HTMLElement>('.preview-mask') ??
+      document
+        .querySelector<HTMLElement>('.oas-portal-upload-preview')
+        ?.shadowRoot?.querySelector<HTMLElement>('.preview-mask')
+    if (!mask) throw new Error('未找到预览遮罩')
+    return mask
+  }
+
+  function cropMaskOf(el: OASUpload): HTMLElement {
+    const mask =
+      el.shadowRoot!.querySelector<HTMLElement>('.crop-mask') ??
+      document
+        .querySelector<HTMLElement>('.oas-portal-upload-crop')
+        ?.shadowRoot?.querySelector<HTMLElement>('.crop-mask')
+    if (!mask) throw new Error('未找到裁剪遮罩')
+    return mask
+  }
+
+  it('portal 宿主复位 container-type/container-name：@container oas-upload 不误命中视口宽的 portal 宿主', () => {
+    const el = mountUpload()
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const resetBlock =
+      css.match(/:host\(\.oas-portal-upload-preview\)\s*,\s*:host\(\.oas-portal-upload-crop\)\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(resetBlock, '缺 :host(.oas-portal-upload-preview), :host(.oas-portal-upload-crop) 复位规则').not.toBe('')
+    expect(resetBlock).toMatch(/container-type:\s*normal/)
+    expect(resetBlock).toMatch(/container-name:\s*none/)
+  })
+
+  it('Esc 互斥（portal=off / on）：预览开态上再开裁剪，第一次 Esc 只取消裁剪，第二次 Esc 才关预览', () => {
+    for (const portal of ['off', 'on']) {
+      const el = mountUpload({ crop: '', 'list-type': 'picture-card', accept: 'image/*', portal })
+      el.files = [makeFile('a.png', 'image/png')]
+      el.shadowRoot!.querySelector<HTMLElement>('.card .thumb')!.click()
+      expect(previewMaskOf(el).hasAttribute('hidden'), `portal=${portal} 预览已打开`).toBe(false)
+
+      pick(el, [makeFile('b.png', 'image/png')])
+      expect(cropMaskOf(el).hasAttribute('hidden'), `portal=${portal} 裁剪在预览之上打开`).toBe(false)
+      expect(previewMaskOf(el).hasAttribute('hidden')).toBe(false)
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(cropMaskOf(el).hasAttribute('hidden'), `portal=${portal} 第一次 Esc 取消裁剪`).toBe(true)
+      expect(previewMaskOf(el).hasAttribute('hidden'), `portal=${portal} 第一次 Esc 不关下层预览`).toBe(false)
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(previewMaskOf(el).hasAttribute('hidden'), `portal=${portal} 第二次 Esc 关闭预览`).toBe(true)
+      el.remove()
+    }
+  })
+
+  it('触发源补全：list 的 .name-btn 与卡片操作区 .act 在未先聚焦点击打开预览时，关闭归还触发按钮', () => {
+    const listEl = mountUpload({ portal: 'off' })
+    listEl.files = [makeFile('doc.png', 'image/png')]
+    const nameBtn = listEl.shadowRoot!.querySelector<HTMLElement>('.item .name-btn')!
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    expect(document.activeElement).toBe(document.body)
+    nameBtn.click()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(listEl.shadowRoot!.activeElement, 'list 文件名按钮打开后焦点归还 .name-btn').toBe(nameBtn)
+    listEl.remove()
+
+    const cardEl = mountUpload({ 'list-type': 'picture-card' })
+    cardEl.files = [makeFile('pic.png', 'image/png')]
+    const actBtn = cardEl.shadowRoot!.querySelector<HTMLElement>('.card .actions .act')!
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    actBtn.click()
+    expect(previewMaskOf(cardEl).hasAttribute('hidden')).toBe(false)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.querySelectorAll('.oas-portal-upload-preview')).toHaveLength(0)
+    expect(cardEl.shadowRoot!.activeElement, '卡片操作按钮打开后焦点归还 .act').toBe(actBtn)
+  })
+
+  it('触发源被上传进度刷新移除（renderList 重建缩略图）：关闭预览焦点回退 .zone 而非 body', () => {
+    const el = mountUpload({ 'list-type': 'picture-card' })
+    el.customRequest = () => ({ abort() {} })
+    el.files = [makeFile('up.png', 'image/png')]
+    const oldThumb = el.shadowRoot!.querySelector<HTMLElement>('.card .thumb')!
+    oldThumb.click()
+    expect(previewMaskOf(el).hasAttribute('hidden')).toBe(false)
+
+    el.startUpload()
+    expect(oldThumb.isConnected, '前置：上传刷新已重建列表，原触发缩略图已断连').toBe(false)
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.card .thumb')).not.toBe(oldThumb)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.querySelector('.oas-portal-upload-preview')).toBeNull()
+    expect(document.activeElement, '焦点落在 oas-upload 宿主而非 body').toBe(el)
+    expect(el.shadowRoot!.activeElement?.classList.contains('zone'), '焦点回退到上传区 .zone').toBe(true)
+    el.remove()
+  })
+
+  it('裁剪开态宿主宽度 320 → 500 → 360：data-crop-scale 在宿主与 portal 宿主同步 xs → 移除 → sm', () => {
+    const el = mountUpload({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
+    stubClientWidth(el, 320)
+    pick(el, [makeFile('a.png', 'image/png')])
+    const host = document.querySelector('.oas-portal-upload-crop') as HTMLElement
+    expect(document.querySelectorAll('.oas-portal-upload-crop')).toHaveLength(1)
+    expect(el.getAttribute('data-crop-scale')).toBe('xs')
+    expect(host.getAttribute('data-crop-scale')).toBe('xs')
+
+    stubClientWidth(el, 500)
+    for (const fire of roCallbacks) fire()
+    expect(el.hasAttribute('data-crop-scale'), '宽 500 宿主移除降档标记').toBe(false)
+    expect(host.hasAttribute('data-crop-scale'), '宽 500 portal 宿主同步移除').toBe(false)
+
+    stubClientWidth(el, 360)
+    for (const fire of roCallbacks) fire()
+    expect(el.getAttribute('data-crop-scale')).toBe('sm')
+    expect(host.getAttribute('data-crop-scale')).toBe('sm')
+  })
+})

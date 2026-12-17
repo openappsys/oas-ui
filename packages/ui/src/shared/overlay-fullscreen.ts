@@ -4,16 +4,26 @@ import { closestLogicalOverlay, isWithinLogicalSubtree } from '@oas-ui/core/conf
 const TOP_LAYER_HOST_SELECTOR = '[data-oas-top-layer-host]'
 
 /**
- * 嵌套浮层归属：owner 位于某个打开的顶层宿主（`<dialog data-oas-top-layer-host>`）逻辑
- * 子树内时，优先返回该宿主元素——原生 `showModal()` 会把顶层外的普通 body 节点整体
- * inert，嵌套下拉/tooltip/popover 若仍挂 body 将被浏览器原生屏蔽（不可见不可点）。
- * 沿逻辑祖先链（含 ShadowRoot.host 与 portal 锚点跳转）取最近的打开顶层宿主。
+ * 嵌套浮层归属：owner 位于某个打开的顶层宿主（`<dialog data-oas-top-layer-host>` 或
+ * `<div popover="manual" data-oas-top-layer-host>`）逻辑子树内时，优先返回该宿主元素——
+ * 原生 `showModal()` 会把顶层外的普通 body 节点整体 inert，嵌套下拉/tooltip/popover
+ * 若仍挂 body 将被浏览器原生屏蔽（不可见不可点）。打开态真源：dialog 看 `open`，
+ * 非模态 popover 看 `:popover-open`。沿逻辑祖先链（含 ShadowRoot.host 与 portal 锚点跳转）
+ * 取最近的打开顶层宿主。
  */
 function topLayerPortalTarget(owner: HTMLElement): HTMLElement | null {
   const host = closestLogicalOverlay(owner, TOP_LAYER_HOST_SELECTOR)
   if (!host) return null
   const dialog = host as HTMLDialogElement
-  if (typeof dialog.open === 'boolean' && !dialog.open) return null
+  if (typeof dialog.open === 'boolean') {
+    if (!dialog.open) return null
+  } else if (host.getAttribute('popover') === 'manual') {
+    try {
+      if (!host.matches(':popover-open')) return null
+    } catch {
+      // 选择器引擎不支持该伪类时按打开态处理（happy-dom 回退）
+    }
+  }
   return host as HTMLElement
 }
 

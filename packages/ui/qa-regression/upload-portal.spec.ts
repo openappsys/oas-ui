@@ -162,6 +162,8 @@ test('预览默认 portal：transform + overflow:hidden 圆角卡片内遮罩满
     return {
       directBodyChild: host.parentElement === document.body,
       inComponentShadow: owner.shadowRoot!.querySelector('.preview-mask') !== null,
+      hostContainerType: getComputedStyle(host).containerType,
+      hostContainerName: getComputedStyle(host).containerName,
       leftGap: Math.abs(mr.left),
       topGap: Math.abs(mr.top),
       wDiff: Math.abs(mr.width - vw),
@@ -175,6 +177,8 @@ test('预览默认 portal：transform + overflow:hidden 圆角卡片内遮罩满
   })
   expect(r.directBodyChild, 'portal 宿主直挂 body').toBe(true)
   expect(r.inComponentShadow, '开态遮罩已迁出组件 shadow').toBe(false)
+  expect(r.hostContainerType, 'portal 宿主复位 container-type，不作 @container oas-upload 查询容器').toBe('normal')
+  expect(r.hostContainerName, 'portal 宿主复位 container-name').toBe('none')
   expect(r.leftGap, '遮罩贴视口左缘（未被卡片捕获）').toBeLessThanOrEqual(1)
   expect(r.topGap, '遮罩贴视口上缘（未被卡片捕获）').toBeLessThanOrEqual(1)
   expect(r.wDiff, '遮罩铺满视口宽').toBeLessThanOrEqual(1)
@@ -184,7 +188,7 @@ test('预览默认 portal：transform + overflow:hidden 圆角卡片内遮罩满
   expect(r.imgH, '预览图大于卡片内缩略图').toBeGreaterThan(thumbPt.thumbH * 2)
   expect(r.cornerIsHost, '视口角落命中 portal 遮罩（无穿透）').toBe(true)
 
-  // Esc 关闭：宿主回收、遮罩还原 shadow 原位（.list 与 .crop-mask 之间）、焦点归还宿主
+  // Esc 关闭：宿主回收、遮罩还原 shadow 原位（.list 与 .crop-mask 之间）、焦点归还触发按钮
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => document.querySelectorAll('.oas-portal-upload-preview').length === 0)
   const afterEsc = await page.evaluate(() => {
@@ -194,10 +198,10 @@ test('预览默认 portal：transform + overflow:hidden 圆角卡片内遮罩满
       hidden: mask.hasAttribute('hidden'),
       prevIsList: mask.previousElementSibling?.classList.contains('list') === true,
       nextIsCrop: mask.nextElementSibling?.classList.contains('crop-mask') === true,
-      focusBackInUpload: el.shadowRoot!.activeElement?.classList.contains('zone') === true,
+      focusBackToTrigger: el.shadowRoot!.activeElement?.classList.contains('act') === true,
     }
   })
-  expect(afterEsc).toEqual({ hidden: true, prevIsList: true, nextIsCrop: true, focusBackInUpload: true })
+  expect(afterEsc).toEqual({ hidden: true, prevIsList: true, nextIsCrop: true, focusBackToTrigger: true })
 
   // portal="off" 对照：遮罩驻留组件 shadow，fixed 被 transform 卡片捕获（仅卡片盒大小而非视口）
   await page.evaluate(() => document.getElementById('up')!.setAttribute('portal', 'off'))
@@ -537,5 +541,127 @@ test('picture-card 缩略图可聚焦：鼠标点击开预览 Esc 归还缩略�
     }
   })
   expect(disabledState).toEqual({ tabindex: null, role: null, focused: false, previewOpen: false })
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('上传进度刷新列表重建缩略图后关闭预览：焦点回退上传区 .zone 而非 body', async ({ page }) => {
+  await openIsolatedPage(page, `<oas-upload id="up" list-type="picture-card" auto-upload></oas-upload>`)
+  const fileHandle = await makePngFile(page, 'progress.png')
+  await page.evaluate(
+    async ({ file }) => {
+      await customElements.whenDefined('oas-upload')
+      const el = document.getElementById('up') as HTMLElement & {
+        files: File[]
+        customRequest: ((opts: { onProgress: (e: { percent: number }) => void }) => void) | null
+        startUpload: () => void
+      }
+      el.customRequest = (opts) => {
+        ;(window as unknown as { __reportProgress: (e: { percent: number }) => void }).__reportProgress =
+          opts.onProgress
+      }
+      el.files = [file]
+      el.startUpload()
+    },
+    { file: fileHandle },
+  )
+  await fileHandle.dispose()
+  await page.waitForFunction(
+    () =>
+      document.getElementById('up')?.shadowRoot?.querySelector('.card .thumb') != null &&
+      typeof (window as unknown as { __reportProgress?: unknown }).__reportProgress === 'function',
+  )
+
+  const thumbPt = await page.evaluate(() => {
+    const r = document
+      .getElementById('up')!
+      .shadowRoot!.querySelector<HTMLElement>('.card .thumb')!
+      .getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(thumbPt.x, thumbPt.y)
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('.oas-portal-upload-preview')
+        ?.shadowRoot?.querySelector('.preview-mask')
+        ?.hasAttribute('hidden') === false,
+  )
+
+  // 上传进度回调触发 renderList 重建 .thumb：原触发节点断连
+  const rebuilt = await page.evaluate(() => {
+    const el = document.getElementById('up')!
+    ;(window as unknown as { __reportProgress: (e: { percent: number }) => void }).__reportProgress({ percent: 45 })
+    return {
+      thumbCount: el.shadowRoot!.querySelectorAll('.card .thumb').length,
+      percent: el.shadowRoot!.querySelector('[part="progress"]')?.getAttribute('percent'),
+    }
+  })
+  expect(rebuilt.thumbCount).toBe(1)
+  expect(rebuilt.percent).toBe('45')
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-upload-preview').length === 0)
+  const afterEsc = await page.evaluate(() => {
+    const el = document.getElementById('up')!
+    return {
+      focusOnHost: document.activeElement === el,
+      activeClass: el.shadowRoot!.activeElement?.className ?? null,
+    }
+  })
+  expect(afterEsc, '原触发缩略图已被进度刷新移除时，焦点回退 .zone 而非 body').toEqual({
+    focusOnHost: true,
+    activeClass: 'zone',
+  })
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('窄视口（375px）+ 宽容器（600px）：portal 宿主不按视口宽误命中 @container，舞台缩放仅由 data-crop-scale 决定', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  await openIsolatedPage(
+    page,
+    `<div style="width:600px;"><oas-upload id="up" crop crop-aspect="1:1" list-type="picture-card" accept="image/*"></oas-upload></div>`,
+  )
+  const fileHandle = await makePngFile(page, 'wide.png')
+  await page.evaluate(
+    async ({ file }) => {
+      const el = document.getElementById('up')!
+      el.shadowRoot!.querySelector<HTMLElement>('.zone')!.focus()
+      const dt = new DataTransfer()
+      dt.items.add(file)
+      el.shadowRoot!.querySelector('.zone')!.dispatchEvent(
+        new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }),
+      )
+    },
+    { file: fileHandle },
+  )
+  await fileHandle.dispose()
+  await page.waitForFunction(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-upload-crop')
+    const canvas = host?.shadowRoot?.querySelector<HTMLCanvasElement>('.crop-canvas')
+    return !!host?.shadowRoot?.querySelector('.crop-mask:not([hidden])') && !!canvas && canvas.toDataURL().length > 1000
+  })
+
+  const geo = await page.evaluate(() => {
+    const el = document.getElementById('up')!
+    const host = document.querySelector<HTMLElement>('.oas-portal-upload-crop')!
+    const stage = host.shadowRoot!.querySelector<HTMLElement>('.crop-stage')!
+    return {
+      ownerWidth: el.clientWidth,
+      hostScale: el.getAttribute('data-crop-scale'),
+      mirrorScale: host.getAttribute('data-crop-scale'),
+      containerType: getComputedStyle(host).containerType,
+      zoom: Number(getComputedStyle(stage).zoom || '1'),
+    }
+  })
+  expect(geo.ownerWidth).toBe(600)
+  expect(geo.hostScale, '600px 宿主不降档').toBeNull()
+  expect(geo.mirrorScale).toBeNull()
+  expect(geo.containerType, 'portal 宿主不作 @container oas-upload 容器').toBe('normal')
+  expect(geo.zoom, '视口 375px 不得经 portal 宿主误命中 @container 把舞台缩到 0.85').toBeCloseTo(1, 3)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelectorAll('.oas-portal-upload-crop').length === 0)
   expect(consoleOf(page)).toEqual([])
 })

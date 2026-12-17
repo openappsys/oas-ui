@@ -84,6 +84,14 @@ const STYLE = `
 :host([hidden]) {
   display: none;
 }
+/* portal 宿主（.oas-portal-upload-*）承载整屏浮层而非上传区容器：复位容器查询，
+   避免 shadow 内 @container oas-upload 按视口宽度误命中，portal 下裁剪缩放只由
+   data-crop-scale 镜像决定 */
+:host(.oas-portal-upload-preview),
+:host(.oas-portal-upload-crop) {
+  container-type: normal;
+  container-name: none;
+}
 .zone {
   box-sizing: border-box;
   display: flex;
@@ -974,7 +982,8 @@ export class OASUpload extends OASFormElement {
   private cropState = { zoom: 1, ix: 0, iy: 0, fx: 0, fy: 0, fw: 0, fh: 0, imgLoaded: false }
 
   private handleKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') this.closePreview()
+    // 预览与裁剪程序化双开时裁剪在上层：Esc 先取消裁剪，再按一次才关预览（不双关）
+    if (e.key === 'Escape' && !this.cropping) this.closePreview()
   }
 
   private handleCropEsc = (e: KeyboardEvent): void => {
@@ -2548,7 +2557,10 @@ export class OASUpload extends OASFormElement {
     this.syncPreviewPortal(false)
     const target = this.previousFocus
     this.previousFocus = null
-    if (target?.isConnected) target.focus()
+    // 触发源仍连接时归还触发控件；列表刷新（如上传进度重建列表）致其断连时回退上传区 .zone，
+    // 不静默落 body
+    if (target?.isConnected && target !== document.body) target.focus()
+    else this.zone?.focus()
     document.removeEventListener('keydown', this.handleKeydown)
   }
 
@@ -2676,7 +2688,7 @@ export class OASUpload extends OASFormElement {
     name.className = 'name name-btn'
     name.textContent = nameOf(entry)
     name.setAttribute('aria-label', this.t('upload.preview', { name: nameOf(entry) }))
-    name.addEventListener('click', () => this.openPreview(entry))
+    name.addEventListener('click', () => this.openPreview(entry, name))
     const size = document.createElement('div')
     size.className = 'size'
     size.textContent = formatByte(sizeOf(entry))
@@ -2836,7 +2848,7 @@ export class OASUpload extends OASFormElement {
       prev.disabled = disabled
       prev.setAttribute('aria-label', this.t('upload.preview', { name: nameOf(entry) }))
       prev.appendChild(this.makeIcon('eye', '16'))
-      prev.addEventListener('click', () => this.openPreview(entry))
+      prev.addEventListener('click', () => this.openPreview(entry, prev))
       actions.appendChild(prev)
       if (st.status === 'error') {
         const retry = document.createElement('button')

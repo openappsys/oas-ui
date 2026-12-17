@@ -553,4 +553,56 @@ describe('shared/overlay-fullscreen', () => {
     inner.appendChild(owner)
     expect(resolveDefaultPortalTarget(owner)).toBe(inner)
   })
+
+  // —— 非模态 popover 顶层宿主（<div popover="manual" data-oas-top-layer-host>，无 dialog.open）——
+
+  /** 建一个 popover 顶层宿主，并桩定 :popover-open 匹配结果（happy-dom 不实现该伪类状态） */
+  function popoverTopLayerHost(open: boolean): HTMLElement {
+    const el = document.createElement('div')
+    el.setAttribute('popover', 'manual')
+    el.setAttribute('data-oas-top-layer-host', '')
+    const origMatches = el.matches.bind(el)
+    el.matches = ((sel: string) => (sel === ':popover-open' ? open : origMatches(sel))) as typeof el.matches
+    document.body.appendChild(el)
+    return el
+  }
+
+  it('owner 在打开的非模态 popover 顶层宿主子树内：默认挂载目标返回该 popover 宿主', () => {
+    const pop = popoverTopLayerHost(true)
+    const { owner } = rig()
+    pop.appendChild(owner)
+    expect(typeof (pop as HTMLDialogElement).open, '前置：div 无 boolean open 属性').toBe('undefined')
+    expect(resolveDefaultPortalTarget(owner)).toBe(pop)
+  })
+
+  it('非模态 popover 顶层宿主已关闭（:popover-open 不匹配）：不归属，回落 body', () => {
+    const pop = popoverTopLayerHost(false)
+    const { owner } = rig()
+    pop.appendChild(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(document.body)
+  })
+
+  it('选择器引擎不支持 :popover-open 伪类（matches 抛错）：按打开态处理归入该宿主', () => {
+    const pop = popoverTopLayerHost(true)
+    const origMatches = pop.matches.bind(pop)
+    pop.matches = ((sel: string) => {
+      if (sel === ':popover-open') throw new DOMException('Unsupported pseudo-class', 'SyntaxError')
+      return origMatches(sel)
+    }) as typeof pop.matches
+    const { owner } = rig()
+    pop.appendChild(owner)
+    expect(resolveDefaultPortalTarget(owner)).toBe(pop)
+  })
+
+  it('多层嵌套非模态 popover 顶层宿主 A → B：B 内 owner 归 B，A 内（B 外）owner 归 A', () => {
+    const outer = popoverTopLayerHost(true)
+    const inner = popoverTopLayerHost(true)
+    outer.appendChild(inner)
+    const outerChild = rig().owner
+    outer.appendChild(outerChild)
+    const innerChild = rig().owner
+    inner.appendChild(innerChild)
+    expect(resolveDefaultPortalTarget(innerChild)).toBe(inner)
+    expect(resolveDefaultPortalTarget(outerChild)).toBe(outer)
+  })
 })

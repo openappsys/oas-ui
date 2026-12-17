@@ -708,6 +708,78 @@ test('no-mask + top-layer drawer：popover 进顶层不 inert 背景、不抢焦
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
+test('no-mask + top-layer drawer：未设 no-mask-close 时点背景以 source=mask 关闭且背景收到点击；设 no-mask-close 则不关闭', async ({
+  page,
+}) => {
+  const errors = await openFixture(
+    page,
+    `<button id="bg-btn" type="button">背景按钮</button>
+     <div class="trap-card">
+       <oas-drawer id="d" top-layer no-mask placement="right" title="点外关闭"><p>抽屉内容</p></oas-drawer>
+     </div>`,
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __bgClicks: number; __drawerCloseSources: string[] }
+    w.__bgClicks = 0
+    w.__drawerCloseSources = []
+    document.querySelector('#bg-btn')!.addEventListener('click', () => {
+      w.__bgClicks++
+    })
+    document.querySelector('#d')!.addEventListener('oas-close', (e) => {
+      w.__drawerCloseSources.push(String((e as CustomEvent<{ source?: string }>).detail?.source ?? ''))
+    })
+    ;(document.querySelector('#bg-btn') as HTMLElement).focus()
+    document.querySelector('#d')!.setAttribute('visible', '')
+  })
+  await waitOpen(page, '#d', '.oas-portal-drawer', '[part="panel"]')
+  const bgPt = await page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('.oas-portal-drawer')!
+    const r = document.querySelector<HTMLElement>('#bg-btn')!.getBoundingClientRect()
+    return { popoverOpen: host.matches(':popover-open'), x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  expect(bgPt.popoverOpen).toBe(true)
+
+  // 未设 no-mask-close：真实点击页面背景按钮 → drawer 以 source='mask' 关闭，背景按钮收到 click
+  await page.mouse.click(bgPt.x, bgPt.y)
+  await page.waitForFunction(() => !document.querySelector('#d')!.hasAttribute('visible'), null, { timeout: 5000 })
+  await waitClosed(page, '#d', '.oas-portal-drawer')
+  const afterMaskClick = await page.evaluate(() => {
+    const w = window as unknown as { __bgClicks: number; __drawerCloseSources: string[] }
+    return { clicks: w.__bgClicks, sources: w.__drawerCloseSources }
+  })
+  expect(afterMaskClick, '点背景以 mask 源关闭一次且背景按钮收到点击').toEqual({ clicks: 1, sources: ['mask'] })
+
+  // 对照：设 no-mask-close 后重开，点背景不关闭（背景仍可点）
+  await page.evaluate(() => {
+    const d = document.querySelector('#d')!
+    d.setAttribute('no-mask-close', '')
+    d.setAttribute('visible', '')
+  })
+  await waitOpen(page, '#d', '.oas-portal-drawer', '[part="panel"]')
+  await page.mouse.click(bgPt.x, bgPt.y)
+  // pointerdown（点外关闭判定）先于 click：背景 click 到达即证明本次点外未触发关闭
+  await page.waitForFunction(() => (window as unknown as { __bgClicks: number }).__bgClicks === 2)
+  const afterGuardClick = await page.evaluate(() => {
+    const w = window as unknown as { __bgClicks: number; __drawerCloseSources: string[] }
+    return {
+      clicks: w.__bgClicks,
+      sources: w.__drawerCloseSources,
+      stillOpen: document.querySelector('#d')!.hasAttribute('visible'),
+      hostPresent: document.querySelector('.oas-portal-drawer') != null,
+    }
+  })
+  expect(afterGuardClick, 'no-mask-close 禁止点外关闭，背景按钮仍正常收到点击').toEqual({
+    clicks: 2,
+    sources: ['mask'],
+    stillOpen: true,
+    hostPresent: true,
+  })
+
+  await page.evaluate(() => document.querySelector('#d')!.removeAttribute('visible'))
+  await waitClosed(page, '#d', '.oas-portal-drawer')
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
 test('多层嵌套 top-layer modal A → modal B：B 内 select 归 B、A 内 select 归 A，Esc 逐层退出', async ({ page }) => {
   const errors = await openFixture(
     page,
