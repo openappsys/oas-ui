@@ -8,8 +8,8 @@
  * 消除巨型 spec 独占整片或按文件数切分导致的片间墙钟倾斜。
  *
  * 用法：
- *   node scripts/e2e/plan-shards.mjs --suite=main --shards=6 [--shard=1] [--out=.e2e-shards]
- *   node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 [--durations=scripts/e2e/shard-durations.json]
+ *   node scripts/e2e/plan-shards.mjs --suite=main --shards=6 [--shard=1] [--out=.e2e-shards] [--verify]
+ *   node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 [--durations=scripts/e2e/shard-durations.json] [--verify]
  *   node scripts/e2e/plan-shards.mjs --harvest=<results.json>[,<results2.json>...] [--durations=<目标.json>] [--meta-note=<说明>]
  *
  * 说明：
@@ -20,6 +20,8 @@
  *   `outputDir`（默认 `test-results/`）再读取 `--test-list`，清单放在其下会被先行删除报 ENOENT；
  * - 拆分安全守卫：titlePath 段含 `›` / 换行 / 首尾空白、重复 titleKey、严格段前缀重叠、
  *   缺少明细，或 `CONTRAST_BASELINE=update` 下的 a11y / interactive-a11y 基线 spec，均保持整文件不拆；
+ * - 写盘前内置 assertPlanCoverage 覆盖不变量（零丢失、零跨片重复、零未知、非空片），任何一项不满足即抛错；
+ * - `--verify` 在 build 后一键核验：覆盖不变量 + 陈旧单条 key 检查 + 拆分重文件单条命中率 > 90% 门禁；
  * - 任何收集错误（Playwright 非零退出、JSON errors 非空、0 单元、空片）均非零退出（fail closed）；
  * - `--list-json=<path>` 用于测试/离线复算：直接读取已保存的 `--list --reporter=json` 输出；
  * - `--harvest` 从 CI 各分片上传的 `test-results/results.json` 汇总 `(project, file)` 实际耗时
@@ -373,6 +375,77 @@ export function computePerFileSplitHitRates(weightedUnits, durationsMap = {}) {
     })
   }
   return out.sort((a, b) => cmpStr(a.project, b.project) || cmpStr(a.file, b.file))
+}
+
+/**
+ * fail-closed 覆盖不变量：所有分片调度单元展开后的用例集合（或无用例明细时的 (project, file) 集合）
+ * 必须与输入 units 完全相等——零丢失、零跨片重复、零未知单元，且每个分片均非空。
+ * 在 runPlan 写盘前调用，确保 CI 每次生成清单都真实校验全量覆盖。
+ */
+export function assertPlanCoverage(units, shards) {
+  if (!Array.isArray(units) || units.length === 0) {
+    throw new Error('[plan-shards] 覆盖校验失败：输入 units 为空')
+  }
+  if (!Array.isArray(shards) || shards.length === 0) {
+    throw new Error('[plan-shards] 覆盖校验失败：分片为空')
+  }
+  const unitByKey = new Map()
+  const expected = new Map()
+  const addExpected = (key) => expected.set(key, (expected.get(key) ?? 0) + 1)
+
+  for (const u of units) {
+    const fKey = unitKey(u.project, u.file)
+    unitByKey.set(fKey, u)
+    if (Array.isArray(u.tests) && u.tests.length > 0) {
+      for (const t of u.tests) addExpected(`${fKey}::${t.titleKey}`)
+    } else {
+      addExpected(fKey)
+    }
+  }
+
+  const actual = new Map()
+  let nonEmptyShards = 0
+  const addActual = (key) => actual.set(key, (actual.get(key) ?? 0) + 1)
+
+  for (let i = 0; i < shards.length; i++) {
+    const shard = shards[i]
+    if (!Array.isArray(shard) || shard.length === 0) {
+      throw new Error(`[plan-shards] 覆盖校验失败：第 ${i + 1} 片为空（fail closed，防空跑假绿）`)
+    }
+    nonEmptyShards += 1
+    for (const su of shard) {
+      const fKey = unitKey(su.project, su.file)
+      const src = unitByKey.get(fKey)
+      if (Array.isArray(su.titlePath)) {
+        addActual(`${fKey}::${su.titleKey}`)
+      } else if (src && Array.isArray(src.tests) && src.tests.length > 0) {
+        // 整文件调度单元会执行该文件全部用例
+        for (const t of src.tests) addActual(`${fKey}::${t.titleKey}`)
+      } else {
+        addActual(fKey)
+      }
+    }
+  }
+
+  if (nonEmptyShards !== shards.length) {
+    throw new Error(`[plan-shards] 覆盖校验失败：非空分片数 ${nonEmptyShards} ≠ ${shards.length}`)
+  }
+  for (const [key, count] of expected) {
+    const got = actual.get(key) ?? 0
+    if (got === 0) throw new Error(`[plan-shards] 覆盖校验失败：缺少用例/单元 ${key}（零丢失约束被破坏）`)
+    if (got > count) {
+      throw new Error(`[plan-shards] 覆盖校验失败：用例/单元重复调度 ${key}（出现 ${got} 次，期望 ${count} 次）`)
+    }
+  }
+  for (const key of actual.keys()) {
+    if (!expected.has(key)) throw new Error(`[plan-shards] 覆盖校验失败：未知用例/单元 ${key}`)
+  }
+  for (const [key, count] of expected) {
+    if (actual.get(key) !== count) {
+      throw new Error(`[plan-shards] 覆盖校验失败：用例/单元计数不一致 ${key}`)
+    }
+  }
+  return { totalKeys: expected.size, shardCount: shards.length, nonEmptyShards }
 }
 
 /**
@@ -739,6 +812,26 @@ function runPlan(opts) {
   })
   const { shards, loadsMs, maxMinRatio } = packShards(packableUnits, shardCount)
 
+  // 写盘前内置 fail-closed 覆盖不变量：CI 每次生成清单都真实校验全量零丢失、零跨片重复、零未知单元
+  const coverage = assertPlanCoverage(detailed, shards)
+
+  const fairShareMs = loadsMs.reduce((acc, v) => acc + v, 0) / shardCount
+  const heavyThresholdMs = Math.max(60_000, fairShareMs * 0.35)
+  const heavyFileKeys = new Set(
+    weighted.filter((u) => u.weightMs > heavyThresholdMs).map((u) => unitKey(u.project, u.file)),
+  )
+  if (opts.verify) {
+    for (const f of computePerFileSplitHitRates(weighted, durationsMap)) {
+      const id = unitKey(f.project, f.file)
+      if (heavyFileKeys.has(id) && f.hitRate <= 0.9) {
+        throw new Error(
+          `[plan-shards] --verify 失败：重文件 ${id} 单条命中率 ${(f.hitRate * 100).toFixed(1)}% ` +
+            `(${f.hitTests}/${f.totalTests}) ≤ 90%，请重跑 --harvest 校准`,
+        )
+      }
+    }
+  }
+
   if (onlyShard !== null && shards[onlyShard - 1].length === 0) {
     throw new Error(`[plan-shards] 第 ${onlyShard} 片为空（fail closed）`)
   }
@@ -799,6 +892,13 @@ function runPlan(opts) {
   }
   if (onlyShard !== null) {
     console.log(`[plan-shards] 当前分片清单：${join(outDir, `${suite}-${onlyShard}.txt`)}`)
+  }
+  if (opts.verify) {
+    console.log(
+      `[plan-shards] --verify 通过：${coverage.nonEmptyShards}/${coverage.shardCount} 片非空，` +
+        `覆盖 ${coverage.totalKeys} 个用例键（零丢失、零跨片重复、零未知）；陈旧单条文件 ${staleFiles.length} 个；` +
+        `拆分重文件 ${heavyFileKeys.size} 个命中质量全部 > 90%`,
+    )
   }
 }
 

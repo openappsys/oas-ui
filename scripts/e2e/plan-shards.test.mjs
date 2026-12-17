@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   DEFAULT_OUT_DIR,
   SUITES,
+  assertPlanCoverage,
   collectListJson,
   computeBaselineHitQuality,
   computePerFileSplitHitRates,
@@ -56,6 +57,23 @@ function spec(file, tests) {
 
 function testCase(project, extra = {}) {
   return { projectName: project, projectId: project, status: 'expected', results: [], ...extra }
+}
+
+const LIVE_SKIP_REASON =
+  'workspace dist 未构建（build 前 release:check:test 阶段）；真实 --list 零丢失零重复由 e2e job build 后的 plan-shards 内置不变量与 --verify 覆盖'
+
+/** 真实 Playwright --list 会加载 ssr-dsd.spec.ts → ssr/src/index.ts → @oas-ui/i18n 与 @oas-ui/icons 的 dist 产物 */
+function hasBuiltWorkspaceDeps() {
+  return ['packages/i18n/dist/zh-CN.js', 'packages/i18n/dist/en.js', 'packages/icons/dist/register.js'].every((rel) =>
+    existsSync(resolve(ROOT, rel)),
+  )
+}
+
+function skipIfNoDist(t) {
+  if (hasBuiltWorkspaceDeps()) return false
+  console.log(`[plan-shards.test] 跳过 live --list 用例「${t.name}」：${LIVE_SKIP_REASON}`)
+  t.skip(LIVE_SKIP_REASON)
+  return true
 }
 
 // ---------- 1. parseListJson ----------
@@ -468,7 +486,8 @@ test('splitOversizedUnits 段前缀守卫：test(A) 与 describe(A)>test(B) 触�
   )
 })
 
-test('findStalePerTestFiles 与真实基线：陈旧单条 key 触发告警；真实基线下 interactive-a11y / a11y 拆分命中率 > 90%', () => {
+test('findStalePerTestFiles 与真实基线：陈旧单条 key 触发告警；真实基线下 interactive-a11y / a11y 拆分命中率 > 90%', (t) => {
+  if (skipIfNoDist(t)) return
   const unit = makeDetailedUnit('chromium', 'ui/a.spec.ts', ['new-1', 'new-2'], 100_000)
   const staleMap = {
     'chromium::ui/a.spec.ts': 100_000,
@@ -684,9 +703,133 @@ test('harvestDurations：仅对总耗时 > 60s 的重文件额外输出单条用
   assert.equal(map['chromium::ui/small.spec.ts::t'], undefined)
 })
 
-// ---------- 7. CLI 真实冒烟：合并分片清单展开用例集合 vs 全量 --list 零丢失零重复 ----------
+// ---------- 7. assertPlanCoverage 内置不变量与 --verify（纯合成，不依赖 dist） ----------
 
-test('N-1 基线命中质量与新增解耦：注入全新 webkit spec 不误红且按均值兜底入片；已有重文件 titleKey 全失配则命中质量真红', () => {
+test('assertPlanCoverage：整文件与拆分用例混合分片零丢失零重复零未知通过；缺 1 条/跨片重复/未知/空片均抛错', () => {
+  const u1 = makeDetailedUnit('chromium', 'ui/big.spec.ts', ['t1', 't2', 't3'], 3000)
+  const u2 = makeDetailedUnit('firefox', 'ui/small.spec.ts', ['s1'], 1000)
+  const splitU1 = u1.tests.map((t, i) => ({
+    project: 'chromium',
+    file: 'ui/big.spec.ts',
+    testCount: 1,
+    split: true,
+    titlePath: t.titlePath,
+    titleKey: t.titleKey,
+    weightMs: 1000 * (i + 1),
+    source: 'history',
+  }))
+  const wholeU2 = { project: 'firefox', file: 'ui/small.spec.ts', testCount: 1, weightMs: 1000, source: 'history' }
+  const good = [
+    [splitU1[0], splitU1[2]],
+    [splitU1[1], wholeU2],
+  ]
+  const res = assertPlanCoverage([u1, u2], good)
+  assert.equal(res.totalKeys, 4)
+  assert.equal(res.nonEmptyShards, 2)
+
+  // 缺 1 条拆分用例
+  assert.throws(() => assertPlanCoverage([u1, u2], [[splitU1[0], wholeU2], [splitU1[1]]]), /缺少|丢失|不一致/)
+  // 跨片重复同一拆分用例
+  assert.throws(
+    () =>
+      assertPlanCoverage(
+        [u1, u2],
+        [
+          [splitU1[0], splitU1[0], wholeU2],
+          [splitU1[1], splitU1[2]],
+        ],
+      ),
+    /重复/,
+  )
+  // 整文件与拆分混用导致双跑
+  const wholeU1 = { project: 'chromium', file: 'ui/big.spec.ts', testCount: 3, weightMs: 3000, source: 'history' }
+  assert.throws(() => assertPlanCoverage([u1, u2], [[wholeU1, wholeU2], [splitU1[0]]]), /重复/)
+  // 未知单元
+  const unknown = { project: 'webkit', file: 'ui/ghost.spec.ts', testCount: 1, weightMs: 100, source: 'fallback' }
+  assert.throws(() => assertPlanCoverage([u1, u2], [[splitU1[0], splitU1[1], splitU1[2], wholeU2, unknown]]), /未知/)
+  // 空分片
+  assert.throws(() => assertPlanCoverage([u1, u2], [[splitU1[0], splitU1[1], splitU1[2], wholeU2], []]), /空/)
+})
+
+test('CLI --verify：合成 --list-json 下覆盖不变量 + 重文件命中质量通过；重文件单条 key 全失配时非零退出', () => {
+  const tmp = makeTmpDir('oas-verify-cli-')
+  const listJson = {
+    errors: [],
+    suites: [
+      {
+        title: 'ui/interactive-a11y.spec.ts',
+        file: 'ui/interactive-a11y.spec.ts',
+        specs: ['p1', 'p2', 'p3'].map((title) => ({
+          title,
+          file: 'ui/interactive-a11y.spec.ts',
+          tests: [testCase('chromium')],
+        })),
+      },
+      {
+        title: 'ui/small.spec.ts',
+        file: 'ui/small.spec.ts',
+        specs: [{ title: 's1', file: 'ui/small.spec.ts', tests: [testCase('chromium')] }],
+      },
+    ],
+  }
+  const listPath = join(tmp, 'list.json')
+  writeFileSync(listPath, JSON.stringify(listJson))
+  const goodDur = {
+    'chromium::ui/interactive-a11y.spec.ts': 300_000,
+    'chromium::ui/interactive-a11y.spec.ts::p1': 100_000,
+    'chromium::ui/interactive-a11y.spec.ts::p2': 100_000,
+    'chromium::ui/interactive-a11y.spec.ts::p3': 100_000,
+    'chromium::ui/small.spec.ts': 2000,
+  }
+  const goodDurPath = join(tmp, 'good.json')
+  writeFileSync(goodDurPath, JSON.stringify(goodDur))
+  const ok = spawnSync(
+    process.execPath,
+    [
+      SCRIPT,
+      '--suite=main',
+      '--shards=2',
+      '--verify',
+      `--out=${join(tmp, 'out')}`,
+      `--list-json=${listPath}`,
+      `--durations=${goodDurPath}`,
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  )
+  assert.equal(ok.status, 0, `合成 --verify 应通过:\n${ok.stdout}\n${ok.stderr}`)
+  assert.match(ok.stdout, /--verify/)
+  assert.match(ok.stdout, /零丢失/)
+
+  const staleDur = {
+    'chromium::ui/interactive-a11y.spec.ts': 300_000,
+    'chromium::ui/interactive-a11y.spec.ts::old-p1': 100_000,
+    'chromium::ui/interactive-a11y.spec.ts::old-p2': 100_000,
+    'chromium::ui/interactive-a11y.spec.ts::old-p3': 100_000,
+    'chromium::ui/small.spec.ts': 2000,
+  }
+  const staleDurPath = join(tmp, 'stale.json')
+  writeFileSync(staleDurPath, JSON.stringify(staleDur))
+  const bad = spawnSync(
+    process.execPath,
+    [
+      SCRIPT,
+      '--suite=main',
+      '--shards=2',
+      '--verify',
+      `--out=${join(tmp, 'out-bad')}`,
+      `--list-json=${listPath}`,
+      `--durations=${staleDurPath}`,
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  )
+  assert.equal(bad.status, 1, '重文件单条 key 全失配时 --verify 必须非零退出（fail closed）')
+  assert.match(`${bad.stdout}\n${bad.stderr}`, /命中率|--verify/)
+})
+
+// ---------- 8. CLI 真实冒烟：合并分片清单展开用例集合 vs 全量 --list 零丢失零重复 ----------
+
+test('N-1 基线命中质量与新增解耦：注入全新 webkit spec 不误红且按均值兜底入片；已有重文件 titleKey 全失配则命中质量真红', (t) => {
+  if (skipIfNoDist(t)) return
   const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
   const baseList = collectListJson('webkit')
   const tmp = makeTmpDir('oas-new-spec-')
@@ -807,7 +950,8 @@ function expandToTestKeys(entries, detailedUnits) {
   return out
 }
 
-test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用例集合零丢失零重复，--shard 越界非零退出', () => {
+test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用例集合零丢失零重复，--shard 越界非零退出', (t) => {
+  if (skipIfNoDist(t)) return
   const tmp = makeTmpDir('oas-plan-shards-')
   const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
   for (const [suite, shardCount] of [
