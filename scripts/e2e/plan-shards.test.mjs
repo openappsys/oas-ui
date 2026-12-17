@@ -62,17 +62,19 @@ function testCase(project, extra = {}) {
 const LIVE_SKIP_REASON =
   'workspace dist 未构建（build 前 release:check:test 阶段）；真实 --list 零丢失零重复由 e2e job build 后的 plan-shards 内置不变量与 --verify 覆盖'
 
-/** 真实子进程 import 探针：覆盖入口缺失、传递文件缺失与陈旧 dist 的命名导出错误 */
+/** 真实子进程 import 探针：覆盖入口缺失、传递文件缺失、陈旧 dist 命名导出错误与缺 default 导出 */
 function probeWorkspaceDeps(cwd = resolve(ROOT, 'packages/ssr')) {
-  const res = spawnSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      "await import('@oas-ui/i18n/zh-CN'); await import('@oas-ui/i18n/en'); await import('@oas-ui/icons/register')",
-    ],
-    { cwd, encoding: 'utf8', timeout: 30_000 },
-  )
+  const probeCode = [
+    "const zh = await import('@oas-ui/i18n/zh-CN')",
+    "const en = await import('@oas-ui/i18n/en')",
+    "if (!('default' in zh) || !('default' in en)) throw new Error('missing default export in @oas-ui/i18n locale entry')",
+    "await import('@oas-ui/icons/register')",
+  ].join('; ')
+  const res = spawnSync(process.execPath, ['--input-type=module', '-e', probeCode], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+  })
   return { status: res.status, stderr: res.stderr ?? '', error: res.error?.message }
 }
 
@@ -87,15 +89,24 @@ function isWorkspaceDepsReady(probeFn = probeWorkspaceDeps) {
 }
 
 let cachedDepsProbe = null
-function getWorkspaceDepsProbe() {
-  if (!cachedDepsProbe) {
-    cachedDepsProbe = probeWorkspaceDeps()
-    if (!isWorkspaceDepsReady(() => cachedDepsProbe)) {
-      const firstLine =
-        (cachedDepsProbe.stderr || cachedDepsProbe.error || '').split('\n').find((l) => l.trim()) ?? 'unknown'
-      cachedDepsProbe.detail = firstLine.trim()
+function getWorkspaceDepsProbe(probeFn = probeWorkspaceDeps) {
+  const execute = () => {
+    try {
+      return probeFn()
+    } catch (err) {
+      return { status: 1, stderr: '', error: err?.message ?? String(err) }
     }
   }
+  const attachDetail = (res) => {
+    if (!isWorkspaceDepsReady(() => res)) {
+      const firstLine = (res.stderr || res.error || '').split('\n').find((l) => l.trim()) ?? 'unknown'
+      return { ...res, detail: firstLine.trim() }
+    }
+    return res
+  }
+  // 注入自定义探针时不污染默认缓存
+  if (probeFn !== probeWorkspaceDeps) return attachDetail(execute())
+  if (!cachedDepsProbe) cachedDepsProbe = attachDetail(execute())
   return cachedDepsProbe
 }
 
@@ -138,6 +149,45 @@ test('I-1 工作区依赖探针：可注入 probeFn 与骨架目录在入口存�
     isWorkspaceDepsReady(() => probeWorkspaceDeps(skeleton)),
     false,
   )
+
+  // 骨架目录：zh-CN / en 仅有命名导出、故意缺 default（与 ssr/src/index.ts 的默认导入契约不符），
+  // icons/register 正常 → 真实子进程探针必须返回非零（未就绪）
+  const noDefaultSkeleton = makeTmpDir('oas-deps-no-default-')
+  const ndI18n = join(noDefaultSkeleton, 'node_modules', '@oas-ui', 'i18n')
+  const ndIcons = join(noDefaultSkeleton, 'node_modules', '@oas-ui', 'icons')
+  mkdirSync(ndI18n, { recursive: true })
+  mkdirSync(ndIcons, { recursive: true })
+  writeFileSync(
+    join(ndI18n, 'package.json'),
+    JSON.stringify({
+      name: '@oas-ui/i18n',
+      type: 'module',
+      exports: { './zh-CN': './zh-CN.js', './en': './en.js' },
+    }),
+  )
+  writeFileSync(join(ndI18n, 'zh-CN.js'), 'export const zhCN = {}\n')
+  writeFileSync(join(ndI18n, 'en.js'), 'export const en = {}\n')
+  writeFileSync(
+    join(ndIcons, 'package.json'),
+    JSON.stringify({ name: '@oas-ui/icons', type: 'module', exports: { './register': './register.js' } }),
+  )
+  writeFileSync(join(ndIcons, 'register.js'), 'export {}\n')
+  const noDefaultRes = probeWorkspaceDeps(noDefaultSkeleton)
+  assert.notEqual(noDefaultRes.status, 0, '缺 default 导出时真实子进程探针必须非零退出（修复前误返回 0）')
+  assert.equal(
+    isWorkspaceDepsReady(() => noDefaultRes),
+    false,
+  )
+
+  // getWorkspaceDepsProbe 注入同步抛错探针：缓存为「未就绪 + 诊断」，不让 skip 路径崩溃
+  const fallback = getWorkspaceDepsProbe(() => {
+    throw new Error('sync probe boom')
+  })
+  assert.equal(
+    isWorkspaceDepsReady(() => fallback),
+    false,
+  )
+  assert.match(fallback.detail, /sync probe boom/)
 })
 
 // ---------- 1. parseListJson ----------
