@@ -6471,7 +6471,8 @@ test('table 打印视图：emulateMedia print → 虚拟表全量行进 DOM + �
   expect(wrapMaxH, '打印下滚动限高解除（内联 maxHeight 被压过）').toBe('none')
   // 退出打印：恢复屏显窗口行
   await page.emulateMedia({ media: 'screen' })
-  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(screenRows)
+  // screen 恢复与 print 走同一 matchMedia change 重渲染通道，满载下同样放宽等待（与上行 print 断言对齐）
+  await expect(t.locator('tbody tr[part="row"]')).toHaveCount(screenRows, { timeout: 20000 })
   expect(errors, 'console 零 error').toEqual([])
 })
 
@@ -6523,7 +6524,9 @@ test('table 打印视图 × column-virtual：print 下窗口外列真实渲染�
   expect(cellText.last, '末列内容真实渲染（非占位）').toBe('30-0')
   await page.emulateMedia({ media: 'screen' })
   // 恢复屏显：matchMedia change → 重渲染是异步到达（实测 ~几百 ms），用 auto-retry 断言等占位归并回来
-  await expect(t.locator('.col-virtual-placeholder').first(), '恢复屏显占位归并').toBeAttached()
+  await expect(t.locator('.col-virtual-placeholder').first(), '恢复屏显占位归并').toBeAttached({
+    timeout: 20000,
+  })
   expect(errors, 'console 零 error').toEqual([])
 })
 

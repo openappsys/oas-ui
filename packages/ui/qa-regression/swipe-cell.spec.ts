@@ -5,17 +5,33 @@
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
 
-/** 在页面内对指定 cell 的 shadow 内容层派发一条合成 pointer 横滑链 */
-async function swipe(page: import('@playwright/test').Page, hostSel: string, dx: number, dy = 0): Promise<void> {
+/**
+ * 在页面内对指定 cell 的 shadow 内容层派发一条合成 pointer 横滑链。
+ *
+ * 时间戳受控（pointerdown = t0，pointermove / pointerup = t0 + dtMs）：合成 PointerEvent 的
+ * timeStamp 默认取构造时刻 performance.now()，CI 高负载时 pointerdown→pointermove 的 dt 可能
+ * 落进 8~40ms，使 20px 慢拖被速度窗口算成 20/dt ≥ 0.5px/ms 而误判为快速甩动开侧。
+ * 组件的速度采样窗口取「pointerdown + 最后一次 pointermove」（pointerup 不入窗），故默认
+ * dtMs=60 让默认 20px 横滑速度确定为 20/60≈0.33px/ms < 0.5，稳定走位移阈值路径；
+ * 需要验证 flick 速度吸附时显式传短 dtMs。
+ */
+async function swipe(
+  page: import('@playwright/test').Page,
+  hostSel: string,
+  dx: number,
+  dy = 0,
+  dtMs = 60,
+): Promise<void> {
   await page.evaluate(
-    ({ hostSel, dx, dy }) => {
+    ({ hostSel, dx, dy, dtMs }) => {
       const host = document.querySelector(hostSel) as HTMLElement
       const content = host.shadowRoot!.querySelector('[part="content"]') as HTMLElement
       const r = content.getBoundingClientRect()
       const startX = r.left + r.width * 0.7
       const y = r.top + Math.min(r.height / 2, 20)
-      const pe = (type: string, x: number, yy: number) =>
-        new PointerEvent(type, {
+      const t0 = performance.now()
+      const pe = (type: string, x: number, yy: number, timeStamp: number) => {
+        const ev = new PointerEvent(type, {
           bubbles: true,
           cancelable: true,
           composed: true,
@@ -24,11 +40,15 @@ async function swipe(page: import('@playwright/test').Page, hostSel: string, dx:
           clientX: x,
           clientY: yy,
         })
-      content.dispatchEvent(pe('pointerdown', startX, y))
-      content.dispatchEvent(pe('pointermove', startX + dx, y + dy))
-      content.dispatchEvent(pe('pointerup', startX + dx, y + dy))
+        // timeStamp 为只读原型 getter：实例级覆盖，让速度窗口由 dtMs 确定性驱动
+        Object.defineProperty(ev, 'timeStamp', { value: timeStamp })
+        return ev
+      }
+      content.dispatchEvent(pe('pointerdown', startX, y, t0))
+      content.dispatchEvent(pe('pointermove', startX + dx, y + dy, t0 + dtMs))
+      content.dispatchEvent(pe('pointerup', startX + dx, y + dy, t0 + dtMs))
     },
-    { hostSel, dx, dy },
+    { hostSel, dx, dy, dtMs },
   )
 }
 

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { up } from './helpers'
 
 // scheduler 浏览器回归：视图渲染/切换/芯片/全天行/重复展开/agenda/console 零告警
 test('scheduler 浏览器回归：月/周/agenda 视图渲染与切换 + console 零告警', async ({ page }) => {
@@ -881,7 +882,10 @@ test('scheduler windowed 资源切片 + 打印样式：绝对行号、窗口请�
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.goto('/components/scheduler.html', { waitUntil: 'domcontentloaded' })
-  const r = await page.evaluate(() => {
+  // 先确保组件已注册：避免 evaluate 内自定义元素同步升级 + 整页重型 demo 渲染把单个 evaluate 拖满超时
+  await up(page, 'oas-scheduler')
+  // 同步创建并挂载即返回；等待落定交给下方 Node 侧 expect.poll（不把等待塞进单次 evaluate）
+  await page.evaluate(() => {
     const el = document.createElement('oas-scheduler')
     el.id = 'scheduler-windowed-qa'
     el.setAttribute('view', 'resource')
@@ -893,36 +897,65 @@ test('scheduler windowed 资源切片 + 打印样式：绝对行号、窗口请�
       'resources',
       JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ id: `r${40 + i}`, title: `R${40 + i}` }))),
     )
-    let req: { start: number; end: number } | null = null
+    const state: { req?: unknown } = {}
+    ;(window as unknown as { __schedWin?: typeof state }).__schedWin = state
     el.addEventListener('oas-window-request', (e) => {
-      req = (e as CustomEvent).detail
+      state.req = (e as CustomEvent).detail
     })
     document.body.appendChild(el)
-    return new Promise<{
-      rowCount: string | null
-      firstIndex: string | null
-      req: unknown
-      printCss: boolean
-      scrollTop: number
-      rowH: number
-      windowStart: number
-    }>((resolve) => {
-      setTimeout(() => {
-        const root = el.shadowRoot!
-        resolve({
-          rowCount: root.querySelector('[role="grid"]')?.getAttribute('aria-rowcount') ?? null,
-          firstIndex: root.querySelector('.res-row[data-resource="r40"]')?.getAttribute('aria-rowindex') ?? null,
-          req,
-          printCss: (root.querySelector('style')?.textContent ?? '').includes('@media print'),
-          scrollTop: root.querySelector('[part="resource"]')?.scrollTop ?? 0,
-          // 行高实测 + 切片起点（属性）：期望首屏滚动量 = 切片起点 × 行高，均为 DOM/属性现算
-          rowH: root.querySelector<HTMLElement>('.res-row')?.getBoundingClientRect().height ?? 0,
-          windowStart: Number(el.getAttribute('window-start') ?? '0'),
-        })
-      }, 400)
-    })
   })
+  const readState = () =>
+    page.evaluate(() => {
+      const el = document.getElementById('scheduler-windowed-qa') as (HTMLElement & { shadowRoot: ShadowRoot }) | null
+      if (!el?.shadowRoot) return null
+      const root = el.shadowRoot
+      return {
+        rowCount: root.querySelector('[role="grid"]')?.getAttribute('aria-rowcount') ?? null,
+        firstIndex: root.querySelector('.res-row[data-resource="r40"]')?.getAttribute('aria-rowindex') ?? null,
+        req: (window as unknown as { __schedWin?: { req?: unknown } }).__schedWin?.req ?? null,
+        printCss: (root.querySelector('style')?.textContent ?? '').includes('@media print'),
+        scrollTop: root.querySelector('[part="resource"]')?.scrollTop ?? 0,
+        // 行高实测 + 切片起点（属性）：期望首屏滚动量 = 切片起点 × 行高，均为 DOM/属性现算
+        rowH: root.querySelector<HTMLElement>('.res-row')?.getBoundingClientRect().height ?? 0,
+        windowStart: Number(el.getAttribute('window-start') ?? '0'),
+      }
+    })
+  // 首屏落定条件：行数/绝对行号/窗口请求覆盖切片 [40,60) 且 reason=init/打印样式/滚动锚定 同时成立
+  await expect
+    .poll(
+      async () => {
+        const s = await readState()
+        if (!s) return null
+        const winReq = s.req as { start: number; end: number; reason: string } | null
+        return {
+          rowCount: s.rowCount,
+          firstIndex: s.firstIndex,
+          coversSlice: winReq !== null && winReq.start <= 40 && winReq.end >= 60,
+          reason: winReq?.reason ?? null,
+          printCss: s.printCss,
+          anchored: s.rowH > 0 && s.scrollTop >= s.windowStart * s.rowH,
+        }
+      },
+      {
+        timeout: 20000,
+        message:
+          'scheduler windowed 首屏落定：行数 100、绝对行号 41、窗口请求覆盖 [40,60) 且 reason=init、打印样式、滚动锚定',
+      },
+    )
+    .toEqual({
+      rowCount: '100',
+      firstIndex: '41',
+      coversSlice: true,
+      reason: 'init',
+      printCss: true,
+      anchored: true,
+    })
+  const r = await readState()
+  if (!r) throw new Error('scheduler-windowed-qa 未挂载 shadowRoot')
   expect(r.rowCount).toBe('100')
+  // 行高契约：单日资源行 = RES_ROW_H 37px（.res-label/.res-lane min-height 36px + 1px border-block-end），
+  // 与组件定高模型 / spacer / anchorWindowedScroll 同一事实源；容差 ±0.05px 吸收亚像素取整
+  expect(r.rowH, '单日资源行高实测应对齐 RES_ROW_H=37px 契约').toBeCloseTo(37, 1)
   expect(r.scrollTop, `首屏应锚定到切片首行（切片起点 ${r.windowStart} × 实测行高 ${r.rowH}）`).toBeGreaterThanOrEqual(
     r.windowStart * r.rowH,
   )

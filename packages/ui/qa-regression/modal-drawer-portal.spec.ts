@@ -25,12 +25,49 @@ async function setup(page: import('@playwright/test').Page, tag: string): Promis
       const comp = document.createElement(tag)
       comp.id = 'portal-target-comp'
       comp.setAttribute('append-to', 'body')
+      // 固定 600ms 关闭过渡：60ms 中间帧采样在高负载下也能确定落在过渡途中（默认 180ms 窗口过窄），
+      // 组件 animFallbackMs 按 computed transition-duration 自动延长兜底
+      comp.style.setProperty('--oas-transition-base', '600ms')
       comp.innerHTML = content
       card.appendChild(comp)
       document.body.prepend(card)
     },
     { tag, content: RICH_CONTENT },
   )
+}
+
+/**
+ * 断言 portal 宿主内的面板 computed transition-duration 已吃到 --oas-transition-base: 600ms
+ * （组件宿主上的变量经 portal forwardVars 穿透进宿主；否则 600ms 只是空设）。
+ */
+async function assertPortalSlowTransition(
+  page: import('@playwright/test').Page,
+  portalSel: string,
+  panelPart: string,
+  compId: string,
+): Promise<void> {
+  const r = await page.evaluate(
+    ({ portalSel, panelPart, compId }) => {
+      const comp = document.getElementById(compId)
+      const host = [...document.querySelectorAll<HTMLElement>(portalSel)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      const panel = host?.shadowRoot?.querySelector<HTMLElement>(panelPart)
+      if (!panel) return { found: false, durations: [] as string[] }
+      const raw = getComputedStyle(panel).transitionDuration
+      return { found: true, durations: raw.split(',').map((s) => s.trim()) }
+    },
+    { portalSel, panelPart, compId },
+  )
+  expect(r.found, 'portal 宿主内面板存在（变量穿透校验前提）').toBe(true)
+  expect(
+    r.durations.filter((d) => d !== '0s'),
+    '面板 computed transition-duration 含 0.6s（--oas-transition-base 穿透 portal 宿主）',
+  ).toContain('0.6s')
+  expect(
+    r.durations.filter((d) => d !== '0s').every((d) => d === '0.6s'),
+    '面板所有非零 transition-duration 均为 0.6s',
+  ).toBe(true)
 }
 
 /** openAndAssert 的测量结果（供暗色用例补断言可读性） */
@@ -349,6 +386,7 @@ test('modal append-to=body：关闭动画中段面板仍处过渡中间值，动
   await up(page, 'oas-modal')
   await setup(page, 'oas-modal')
   await openAndAssert(page, 'oas-modal')
+  await assertPortalSlowTransition(page, '.oas-portal-modal', '[part="dialog"]', 'portal-target-comp')
   const mid = await page.evaluate(async () => {
     const comp = document.querySelector('#portal-target-comp')!
     comp.removeAttribute('visible')
@@ -374,6 +412,7 @@ test('drawer append-to=body：关闭滑出动画中段面板仍在过渡途中�
   await up(page, 'oas-drawer')
   await setup(page, 'oas-drawer')
   await openAndAssert(page, 'oas-drawer')
+  await assertPortalSlowTransition(page, '.oas-portal-drawer', '[part="panel"]', 'portal-target-comp')
   const vw = await page.evaluate(() => window.innerWidth)
   const mid = await page.evaluate(async () => {
     const comp = document.querySelector('#portal-target-comp')!
@@ -619,6 +658,8 @@ test('modal 关闭动画中途 remove() 再重连：closing 复位、命令式�
   await page.evaluate(() => {
     const comp = document.createElement('oas-modal')
     comp.id = 'm1-modal-comp'
+    // 600ms 过渡：关闭淡出已启动的中间帧采样窗口放宽（高负载下 180ms 内可能尚未起帧）
+    comp.style.setProperty('--oas-transition-base', '600ms')
     const p = document.createElement('p')
     p.textContent = '正文'
     comp.appendChild(p)
@@ -631,6 +672,7 @@ test('modal 关闭动画中途 remove() 再重连：closing 复位、命令式�
     null,
     { timeout: 5000 },
   )
+  await assertPortalSlowTransition(page, '.oas-portal-modal', '[part="dialog"]', 'm1-modal-comp')
   await page.evaluate(() => (window as unknown as { __m1modal: HTMLElement }).__m1modal!.removeAttribute('visible'))
   // 等关闭淡出过渡已启动（确定性「动画中途」，替代固定 waitForTimeout）再移除
   // （默认 portal 态下面板在所属 portal 宿主 shadow 内，双位置解析）
@@ -670,6 +712,8 @@ test('drawer 关闭动画中途 remove() 再重连：closing 复位、命令式�
   await page.evaluate(() => {
     const comp = document.createElement('oas-drawer')
     comp.id = 'm1-drawer-comp'
+    // 600ms 过渡：关闭滑出已启动的中间帧采样窗口放宽（高负载下 180ms 内可能尚未起帧）
+    comp.style.setProperty('--oas-transition-base', '600ms')
     const p = document.createElement('p')
     p.textContent = '正文'
     comp.appendChild(p)
@@ -682,6 +726,7 @@ test('drawer 关闭动画中途 remove() 再重连：closing 复位、命令式�
     null,
     { timeout: 5000 },
   )
+  await assertPortalSlowTransition(page, '.oas-portal-drawer', '[part="panel"]', 'm1-drawer-comp')
   await page.evaluate(() => (window as unknown as { __m1drawer: HTMLElement }).__m1drawer!.removeAttribute('visible'))
   // 等关闭滑出过渡已启动（确定性「动画中途」，替代固定 waitForTimeout）再移除
   // （默认 portal 态下面板在所属 portal 宿主 shadow 内，双位置解析）
@@ -1179,6 +1224,7 @@ async function setupDefaultTrap(
       const comp = document.createElement(tag)
       comp.id = 'default-portal-comp'
       if (portalOff) comp.setAttribute('portal', 'off')
+      else comp.style.setProperty('--oas-transition-base', '600ms')
       comp.innerHTML = content
       card.appendChild(comp)
       document.body.prepend(card)
@@ -1226,6 +1272,7 @@ async function assertDefaultPortalFlow(
     { compId: 'default-portal-comp', portalSel, panelPart },
     { timeout: 5000 },
   )
+  await assertPortalSlowTransition(page, portalSel, panelPart, 'default-portal-comp')
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   const geom = await page.evaluate(
     ({ compId, portalSel, panelPart }) => {
