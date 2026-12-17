@@ -234,11 +234,89 @@ describe('OASDrawer', () => {
     expect(css).toContain('translateY')
   })
 
-  it('reduced-motion 降级：media 查询存在且关闭过渡', () => {
+  it('reduced-motion 降级：media 查询内选择器特异性压过 [data-open] 开态规则（开/关均停用过渡）', () => {
     const el = mount({ visible: '' })
     const css = el.shadowRoot!.querySelector('style')!.textContent!
     expect(css).toContain('prefers-reduced-motion')
     expect(css).toContain('transition: none')
+    const reduceMatch = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/.exec(css)
+    const block = reduceMatch?.[1] ?? ''
+    expect(block, '存在 prefers-reduced-motion: reduce 媒体查询块').toContain('transition: none')
+    // 开态规则 .mask[data-open] / .panel[data-open] 特异性为 (0,2,0)：媒体查询内若只写
+    // .mask/.panel (0,1,0)，打开态过渡不会被停用（真实浏览器 computed transition-duration 仍为 180ms）。
+    const rules = [...block.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ selectors: m[1]!, body: m[2]! }))
+    const matchesBase = (selectorList: string, base: string): boolean =>
+      selectorList.split(',').some((s) => {
+        const sel = s.trim()
+        return sel === base || sel.endsWith(` ${base}`)
+      })
+    for (const base of ['.mask', '.panel']) {
+      const openSel = `${base}[data-open]`
+      const covered = rules.some(
+        (r) =>
+          (matchesBase(r.selectors, openSel) && /transition(?:-duration)?\s*:\s*(?:none|0s)\b/.test(r.body)) ||
+          (matchesBase(r.selectors, base) && /transition(?:-duration)?\s*:\s*(?:none|0s)\s*!important/.test(r.body)),
+      )
+      expect(covered, `reduce 下 ${openSel} 的过渡必须被压过停用`).toBe(true)
+    }
+  })
+
+  it('reduced-motion 下 transition: none（computed 0s）：opened / closed 经兜底定时器各恰好一次且不残留监听', () => {
+    vi.useFakeTimers()
+    const mmSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+    const realGcs = window.getComputedStyle.bind(window)
+    let currentPanel: HTMLElement | null = null
+    const gcsSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
+      const cs = realGcs(target, pseudo ?? undefined)
+      if (target === currentPanel) {
+        return new Proxy(cs, {
+          get(t, prop, receiver) {
+            if (prop === 'transitionDuration') return '0s'
+            return Reflect.get(t, prop, receiver)
+          },
+        })
+      }
+      return cs
+    })
+    try {
+      const el = mount()
+      currentPanel = panel(el)
+      let opened = 0
+      let closed = 0
+      el.addEventListener('oas-opened', () => opened++)
+      el.addEventListener('oas-closed', () => closed++)
+      const removeSpy = vi.spyOn(currentPanel, 'removeEventListener')
+      const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+
+      el.setAttribute('visible', '')
+      expect(opened).toBe(0)
+      vi.advanceTimersByTime(60)
+      expect(opened, '0s 无 transitionend 时兜底定时器触发 opened').toBe(1)
+      expect(vi.getTimerCount(), 'opened 后兜底定时器已清理').toBe(0)
+
+      el.removeAttribute('visible')
+      vi.advanceTimersByTime(60)
+      expect(closed, '0s 无 transitionend 时兜底定时器触发 closed').toBe(1)
+      expect(vi.getTimerCount(), 'closed 后无残留定时器').toBe(0)
+      expect(
+        removeSpy.mock.calls.some(([type]) => type === 'transitionend'),
+        'transitionend 监听已摘除',
+      ).toBe(true)
+      expect(clearSpy).toHaveBeenCalled()
+      el.remove()
+    } finally {
+      gcsSpy.mockRestore()
+      mmSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   // ===== P3 body 滚动锁 + 焦点陷阱 =====
@@ -2623,5 +2701,290 @@ describe('OASDrawer top-layer 后端（opt-in）', () => {
     expect(document.activeElement).toBe(bg)
     expect(bg.hasAttribute('inert')).toBe(false)
     el.remove()
+  })
+})
+
+describe('OASDrawer 全屏切换与 resize 竞争（fullscreenElement 先翻转、fullscreenchange 后派发）', () => {
+  const savedVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    if (savedVv) Object.defineProperty(window, 'visualViewport', savedVv)
+    else delete (window as { visualViewport?: VisualViewport }).visualViewport
+    delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement
+    delete (document as unknown as { webkitFullscreenElement?: unknown }).webkitFullscreenElement
+  })
+
+  function hostOf(el: OASDrawer): HTMLElement | undefined {
+    const inOwnShadow = el.shadowRoot?.querySelector<HTMLElement>('.oas-portal-drawer')
+    if (inOwnShadow && (inOwnShadow as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el) {
+      return inOwnShadow
+    }
+    return [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  function setFs(el: Element | null): void {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: el })
+  }
+
+  function mountInFs(attrs: Record<string, string> = {}): { fs: HTMLElement; el: OASDrawer; input: HTMLInputElement } {
+    const fs = document.createElement('div')
+    document.body.appendChild(fs)
+    const el = new OASDrawer()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = '<input id="drawer-fs-race-input" type="text" />'
+    fs.appendChild(el)
+    el.setAttribute('visible', '')
+    const input = hostOf(el)!.querySelector<HTMLInputElement>('#drawer-fs-race-input')!
+    input.focus()
+    return { fs, el, input }
+  }
+
+  it('退出全屏 fullscreenElement 先翻转、update 先到时（含 visualViewport resize 同帧 update）不销毁重建会话，fullscreenchange 后宿主不变且焦点恢复', async () => {
+    // 模拟抽屉在打开态订阅的 visualViewport：退出全屏时 vv resize 与 window resize 同帧到达
+    const vvListeners = new Set<EventListener>()
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: {
+        width: 1024,
+        height: 768,
+        offsetLeft: 0,
+        offsetTop: 0,
+        scale: 1,
+        addEventListener: (type: string, fn: EventListener) => {
+          if (type === 'resize') vvListeners.add(fn)
+        },
+        removeEventListener: (type: string, fn: EventListener) => {
+          if (type === 'resize') vvListeners.delete(fn)
+        },
+      },
+    })
+    const { fs, el, input } = mountInFs()
+    const host = hostOf(el)!
+    expect(vvListeners.size, '打开态已订阅 visualViewport resize').toBe(1)
+
+    setFs(fs)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(host.parentElement).toBe(fs)
+
+    // Firefox 退出全屏：引擎先移交焦点 → fullscreenElement 已翻转 → resize / update 先到
+    input.focus()
+    setFs(null)
+    document.body.focus()
+    for (const fn of [...vvListeners]) fn(new Event('resize'))
+    el.requestUpdate()
+
+    expect(hostOf(el), '竞争窗口内的 update 不得销毁重建 portal 会话').toBe(host)
+    expect(host.isConnected).toBe(true)
+
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+    expect(hostOf(el)).toBe(host)
+    expect(host.parentElement).toBe(document.body)
+    expect(document.activeElement, '焦点恢复到原内层控件').toBe(input)
+  })
+
+  it('fullscreenElement === owner（宿主在 owner.shadowRoot）：退出全屏 update 先到同样复用会话并恢复焦点', () => {
+    const { el, input } = mountInFs()
+    setFs(el)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    const host = hostOf(el)!
+    expect(host.parentNode).toBe(el.shadowRoot)
+
+    setFs(null)
+    document.body.focus()
+    el.requestUpdate()
+    expect(hostOf(el)).toBe(host)
+
+    document.dispatchEvent(new Event('fullscreenchange'))
+    expect(hostOf(el)).toBe(host)
+    expect(host.parentElement).toBe(document.body)
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('普通 portal 抽屉位于全屏容器内：进入全屏宿主迁入后解除背景容器 inert，退出全屏迁回 body 后恢复屏蔽', async () => {
+    const { fs, el } = mountInFs()
+    expect(fs.hasAttribute('inert')).toBe(true)
+
+    setFs(fs)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await Promise.resolve()
+    expect(hostOf(el)!.parentElement).toBe(fs)
+    expect(fs.hasAttribute('inert'), '宿主迁入全屏容器后背景容器不得残留 inert').toBe(false)
+
+    setFs(null)
+    el.requestUpdate()
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await Promise.resolve()
+    expect(hostOf(el)!.parentElement).toBe(document.body)
+    expect(fs.hasAttribute('inert'), '退出全屏宿主迁回 body 后背景容器恢复 inert').toBe(true)
+  })
+
+  it('top-layer 宿主退出全屏：引擎先把焦点移到 dialog 宿主、retarget 重开 showModal 落到首个控件时，仍恢复原内层控件', async () => {
+    const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
+    const desc = Object.getOwnPropertyDescriptor(proto, 'showModal')
+    Object.defineProperty(proto, 'showModal', {
+      configurable: true,
+      writable: true,
+      value: function (this: HTMLDialogElement) {
+        this.setAttribute('open', '')
+        this.shadowRoot?.querySelector<HTMLElement>('button')?.focus()
+      },
+    })
+    try {
+      const { fs, el, input } = mountInFs({ 'top-layer': '' })
+      const host = hostOf(el)!
+      expect(host.tagName).toBe('DIALOG')
+      setFs(fs)
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(host.parentElement).toBe(fs)
+      input.focus()
+
+      setFs(null)
+      // happy-dom 对 open dialog 拦截外部 focus，先 blur 当前控件模拟引擎 focusing steps 吞焦
+      const focusedBeforeExit = (host.shadowRoot?.activeElement ?? document.activeElement) as HTMLElement | null
+      focusedBeforeExit?.blur()
+      el.requestUpdate()
+      expect(hostOf(el)).toBe(host)
+
+      let modalDropped = true
+      const origMatches = host.matches.bind(host)
+      vi.spyOn(host, 'matches').mockImplementation((sel: string) =>
+        sel === ':modal' ? !modalDropped : origMatches(sel),
+      )
+      document.dispatchEvent(new Event('fullscreenchange'))
+      modalDropped = false
+      await Promise.resolve()
+      expect(host.parentElement).toBe(document.body)
+      expect(document.activeElement, 'showModal 抢焦后仍恢复原内层输入框').toBe(input)
+    } finally {
+      if (desc) Object.defineProperty(proto, 'showModal', desc)
+      else delete proto.showModal
+    }
+  })
+
+  it('补焦目标在迁移前变为 disabled：无后续搬移时无论补焦成败均清除冻结标记，后续用户聚焦正常更新记忆', async () => {
+    const { fs, el, input } = mountInFs()
+    setFs(fs)
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await Promise.resolve()
+    input.focus()
+
+    input.disabled = true
+    input.blur()
+    const btnB = document.createElement('button')
+    btnB.id = 'drawer-after-disabled-btn'
+    btnB.textContent = '后续按钮'
+    el.appendChild(btnB)
+    await Promise.resolve()
+
+    setFs(null)
+    el.requestUpdate()
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    const state = el as unknown as { fsFocusRestoreNeeded: boolean; lastPortalInnerFocus: HTMLElement | null }
+    expect(hostOf(el)!.parentElement).toBe(document.body)
+    expect(document.activeElement, 'disabled 目标补焦不生效').not.toBe(input)
+    expect(state.fsFocusRestoreNeeded, '无后续搬移时补焦未生效也必须解除冻结标记').toBe(false)
+
+    btnB.focus()
+    expect(state.lastPortalInnerFocus, '冻结解除后宿主内新焦点正常写入记忆').toBe(
+      hostOf(el)!.querySelector('#drawer-after-disabled-btn'),
+    )
+  })
+
+  it('浮层在 body 且无关元素进出全屏（引擎聚焦该全屏元素）：不把焦点拉回屏外浮层', async () => {
+    const el = new OASDrawer()
+    el.innerHTML = '<input id="body-drawer-input" type="text" />'
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    const host = hostOf(el)!
+    const input = host.querySelector<HTMLInputElement>('#body-drawer-input')!
+    input.focus()
+    expect(document.activeElement).toBe(input)
+
+    const unrelated = document.createElement('div')
+    unrelated.id = 'drawer-unrelated-fs'
+    unrelated.setAttribute('tabindex', '-1')
+    document.body.appendChild(unrelated)
+
+    unrelated.focus()
+    setFs(unrelated)
+    window.dispatchEvent(new Event('resize'))
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(host.parentElement, 'owner 不在全屏子树内：宿主不迁移').toBe(document.body)
+    expect(document.activeElement, '焦点留在全屏元素，不被拉回屏外浮层').toBe(unrelated)
+
+    document.body.focus()
+    setFs(null)
+    el.requestUpdate()
+    document.dispatchEvent(new Event('fullscreenchange'))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(document.activeElement, '退出无关全屏后焦点仍不被拉回屏外浮层').toBe(document.body)
+  })
+
+  it('非竞争路径行为不变：开态切 portal="off" 或改显式 append-to 仍即时重建/拆除；会话销毁后监听成对摘除', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const winAddSpy = vi.spyOn(window, 'addEventListener')
+    const winRemoveSpy = vi.spyOn(window, 'removeEventListener')
+    try {
+      const { fs, el } = mountInFs()
+      const host = hostOf(el)!
+      setFs(fs)
+      // 翻转窗口内切 portal="off" 仍立即拆除
+      el.setAttribute('portal', 'off')
+      expect(hostOf(el)).toBeUndefined()
+
+      // 显式 append-to 不参与全屏竞争保护，切换目标立即重挂
+      const box = document.createElement('div')
+      box.id = 'drawer-fs-box'
+      document.body.appendChild(box)
+      el.setAttribute('append-to', '#drawer-fs-box')
+      const explicitHost = hostOf(el)!
+      expect(explicitHost.parentElement).toBe(box)
+      const other = document.createElement('div')
+      other.id = 'drawer-fs-other'
+      document.body.appendChild(other)
+      el.setAttribute('append-to', '#drawer-fs-other')
+      expect(hostOf(el)).not.toBe(explicitHost)
+      expect(hostOf(el)!.parentElement).toBe(other)
+
+      el.removeAttribute('visible')
+      hostOf(el)!.shadowRoot!.querySelector('.panel')!.dispatchEvent(new Event('transitionend'))
+      el.remove()
+      const addedFs = addSpy.mock.calls.filter(([type]) => type === 'fullscreenchange').length
+      const removedFs = removeSpy.mock.calls.filter(([type]) => type === 'fullscreenchange').length
+      expect({ added: addedFs, removed: removedFs }, 'document fullscreenchange 监听注册 1 次并成对摘除').toEqual({
+        added: 1,
+        removed: 1,
+      })
+      const addedWinFs = winAddSpy.mock.calls.filter(([type]) => type === 'fullscreenchange').length
+      const removedWinFs = winRemoveSpy.mock.calls.filter(([type]) => type === 'fullscreenchange').length
+      expect(
+        { added: addedWinFs, removed: removedWinFs },
+        'window 捕获 fullscreenchange 监听注册 1 次并成对摘除',
+      ).toEqual({
+        added: 1,
+        removed: 1,
+      })
+    } finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+      winAddSpy.mockRestore()
+      winRemoveSpy.mockRestore()
+    }
   })
 })

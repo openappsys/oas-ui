@@ -96,9 +96,12 @@ export function registerLocale(locale: Locale): void {
  * 全局切换 locale。
  * - 传 string：按 name 查找（未注册抛错）
  * - 传 Locale 对象：自动注册并切换
+ * - 幂等：目标与当前生效语言包为同一对象引用时直接返回，不重复注入翻译器或通知订阅者；
+ *   同名语言包经 registerLocale 覆盖为新对象后引用已变，仍照常切换并通知。
  * 返回切换后的 locale name。
  */
 export function setLocale(nameOrLocale: string | Locale): string {
+  let target: Locale
   if (typeof nameOrLocale === 'string') {
     const name = canonicalizeLocale(nameOrLocale)
     const found = state.locales.get(name)
@@ -107,16 +110,17 @@ export function setLocale(nameOrLocale: string | Locale): string {
         `[oas-ui/i18n] 未注册的 locale「${nameOrLocale}」${name !== nameOrLocale ? `（归一为「${name}」）` : ''}，请先 registerLocale() 或直接传入语言包对象`,
       )
     }
-    state.current = found
+    target = found
   } else {
     registerLocale(nameOrLocale)
     const name = canonicalizeLocale(nameOrLocale.name)
-    state.current = state.locales.get(name) ?? { ...nameOrLocale, name }
+    target = state.locales.get(name) ?? { ...nameOrLocale, name }
   }
+  if (state.current === target) return target.name
+  state.current = target
   syncTranslator()
-  const current = state.current ?? defaultLocale
-  for (const cb of state.listeners) cb(current.name)
-  return current.name
+  for (const cb of state.listeners) cb(target.name)
+  return target.name
 }
 
 /** 当前生效的 locale */

@@ -48,6 +48,8 @@ function syncHomeMainLandmark(): void {
 // 重算会以「oldValue 有值」的形式再次触发，满负载下曾把落地页 locale 写回偏好槽（污染后 en 浏览器
 // 访问 zh 深链不再跳转，homepage.spec 全量并发实抓），故改为显式点击判据 + 首调守卫双保险。
 let userSwitchedLang = false
+// 语言包异步装载请求序号：慢网下旧请求晚到时不得覆盖用户随后切回的目标语言（须先于 immediate watch 初始化）
+let i18nReqSeq = 0
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'click',
@@ -75,12 +77,19 @@ watch(
 )
 
 async function applyI18n(next: 'zh-CN' | 'en'): Promise<void> {
-  const { setLocale, registerLocale, getLocale } = await import('@oas-ui/i18n')
-  if (getLocale() === next) return
+  // SSR 同步渲染不等待异步语言包（默认 zh-CN 切片已随主入口注册），且模块级序号与全局 i18n 状态不应跨请求共享/改写
+  if (import.meta.env.SSR) return
+  const seq = ++i18nReqSeq
+  const { setLocale, registerLocale, getLocaleName } = await import('@oas-ui/i18n')
+  if (seq !== i18nReqSeq) return
+  // 已处目标语言时早退（在下载语言包 chunk 之前）：默认 zh-CN 切片已随 @oas-ui/i18n 主入口注册，
+  // 无需重复拉包与 setLocale 触发全库二次 update()
+  if (getLocaleName() === next) return
   const pack =
     next === 'en'
       ? (await import('@oas-ui/i18n/en')).default
       : (await import('@oas-ui/i18n/zh-CN')).default
+  if (seq !== i18nReqSeq) return
   registerLocale(pack)
   setLocale(next)
 }

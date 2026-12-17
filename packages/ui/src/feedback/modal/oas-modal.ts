@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import type { ReactiveController } from '@oas-ui/core/oas-element'
+import { isWithinLogicalSubtree } from '@oas-ui/core/config-context'
 import { checkCirclePath } from '@oas-ui/icons/icons/check-circle'
 import { errorPath } from '@oas-ui/icons/icons/error'
 import { infoPath } from '@oas-ui/icons/icons/info'
@@ -8,7 +9,7 @@ import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { acquireModalInert } from '../../shared/overlay-inert.js'
 import { getActiveOverlayMaxZ, isTopLayerDialogSupported, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
-import { resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
+import { getFullscreenElement, resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
 import { getViewportRect, type ViewportRect } from '../../overlay/floating/index.js'
 import { registeredModalCapabilities, onModalCapabilityRegistered } from './oas-modal-capability.js'
@@ -632,6 +633,69 @@ export class OASModal extends OASElement {
   private portalLayer: HTMLElement | null = null
   /** 挂载中守卫：设施末尾的 bridgeSlots → onHostMutation → update 重入时 session 尚未赋值 */
   private portalMounting = false
+  /** 自动目标会话存活期已确认的全屏元素（识别全屏翻转先于 fullscreenchange 的竞争窗口） */
+  private portalFsElement: HTMLElement | null = null
+  private portalFsTracking = false
+  private portalFsHost: HTMLElement | null = null
+  /** 当前 portal 宿主内最近聚焦的内层控件（全屏引擎 focusing steps 移交焦点前的记忆） */
+  private lastPortalInnerFocus: HTMLElement | null = null
+  /** 全屏事件派发时焦点已被引擎移出内层控件，待宿主迁移落定且焦点真实恢复后清除 */
+  private fsFocusRestoreNeeded = false
+  /** 本次全屏切换是否涉及本浮层锚定（owner 处于新/旧全屏元素逻辑子树内） */
+  private fsRestoreInSubtree = false
+  /** 宿主当前父节点（MutationObserver 侦测 retarget 实际搬移完成时机） */
+  private portalFsParent: ParentNode | null = null
+  private portalFsParentObserver: MutationObserver | null = null
+  private readonly onPortalHostFocusIn = (): void => {
+    const host = this.portalFsHost
+    // 引擎吞焦后的全屏迁移期间冻结记忆：top-layer 重开 showModal() 聚焦首个控件不得覆盖原焦点
+    if (!host || this.fsFocusRestoreNeeded) return
+    const deep = this.resolveDeepActiveElement()
+    if (deep && deep !== host && this.containsHostDeep(host, deep)) {
+      this.lastPortalInnerFocus = deep
+    }
+  }
+  private readonly onPortalFsParentMutation = (): void => {
+    const host = this.portalFsHost
+    if (!host || host.parentNode === this.portalFsParent) return
+    this.observePortalFsParent(host.parentNode)
+    this.settlePortalAfterFullscreen(true)
+  }
+  private readonly onPortalFullscreenChange = (): void => {
+    const prevFs = this.portalFsElement
+    const nextFs = getFullscreenElement(document)
+    this.portalFsElement = nextFs
+    const host = this.portalFsHost
+    if (!host || !this.isOpen) return
+    // 仅 owner 处于新/旧全屏逻辑子树内才允许补焦；无关元素进出全屏不把焦点拉回屏外浮层
+    this.fsRestoreInSubtree =
+      (nextFs != null && isWithinLogicalSubtree(this, nextFs)) ||
+      (prevFs != null && isWithinLogicalSubtree(this, prevFs))
+    const deep = this.resolveDeepActiveElement()
+    const fsRaw = nextFs
+    const engineTookFocus =
+      deep == null ||
+      deep === document.body ||
+      deep === document.documentElement ||
+      deep === this ||
+      deep === host ||
+      (fsRaw != null && deep === fsRaw)
+    const innerActive = deep && deep !== host && this.containsHostDeep(host, deep) ? deep : null
+    if (innerActive) this.lastPortalInnerFocus = innerActive
+    const target = innerActive ?? this.lastPortalInnerFocus
+    // 焦点已在宿主内层控件（跨父级搬移可能丢焦）或已被引擎移交宿主外时，登记迁移后焦点复核
+    if (
+      this.fsRestoreInSubtree &&
+      target &&
+      this.containsHostDeep(host, target) &&
+      (engineTookFocus || innerActive != null)
+    ) {
+      this.fsFocusRestoreNeeded = true
+    }
+    // 部分引擎（Chromium 真实全屏）共享迁移在捕获后的后续检查点执行：先排一次微任务兜底，
+    // 宿主实际搬移则由 portalFsParentObserver 在 retarget 完成后再次触发落定。
+    queueMicrotask(() => this.settlePortalAfterFullscreen(false))
+  }
   /** 显式浮层层登记注销函数（registerOverlayLayer 返回；destroyPortal 注销） */
   private portalLayerRelease: (() => void) | null = null
   /** 组件 light DOM 直接子节点观察器（portal 态补桥接开态新增子节点；重连后 update 幂等重建） */
@@ -2174,14 +2238,23 @@ export class OASModal extends OASElement {
       const layerInHost = this.portalSession.host.shadowRoot?.contains(this.portalLayer)
       const sameTopLayerMode =
         wantBackend !== 'top-layer' || (this.portalSession.modalTopLayer ?? true) === modalTopLayer
+      const sameTarget = this.portalSession.host.parentNode === target
+      // 全屏切换竞争窗口（Firefox 退出全屏 resize 先于 fullscreenchange）：fullscreenElement 已翻转、
+      // 宿主仍挂在旧全屏容器内。自动目标会话复用原会话，交由随后的 fullscreenchange 共享监听经
+      // retarget 无损迁移（保宿主引用、面板状态与深焦点恢复），不在此 destroy + 重建。
+      const pendingFsTransition =
+        !hasExplicitTarget &&
+        !sameTarget &&
+        this.portalFsTracking &&
+        getFullscreenElement(document) !== this.portalFsElement
       // 落位比对按 parentNode：默认目标在全屏元素即组件自身时为 owner.shadowRoot
       //（ShadowRoot 的 parentElement 为 null），跨 HTMLElement/ShadowRoot 均能正确复用；
       // 后端变化（开态动态切 top-layer / 回退）或模态形态变化（开态切 no-mask）时重建会话
       if (
         layerInHost &&
-        this.portalSession.host.parentNode === target &&
         this.portalSession.backend === wantBackend &&
-        sameTopLayerMode
+        sameTopLayerMode &&
+        (sameTarget || pendingFsTransition)
       ) {
         this.portalSession.forwardVars()
         this.portalSession.bridgeSlots()
@@ -2248,9 +2321,119 @@ export class OASModal extends OASElement {
       return
     }
     this.portalSession = session
+    if (explicitTarget) this.stopPortalFsTracking()
+    else this.startPortalFsTracking(session.host)
     // 显式浮层层登记：宿主进层级账本（嵌套 shadow / 层级归属判定跨树可达），destroy 注销
     this.portalLayerRelease = registerOverlayLayer(session.host, this)
     this.syncPortalZ()
+  }
+
+  /** 影子感知包含判定：node 是否落在 portal 宿主内（含宿主 shadow 子树与桥接 light 节点） */
+  private containsHostDeep(host: HTMLElement, node: Node | null): boolean {
+    let cur: Node | null = node
+    while (cur) {
+      if (cur === host) return true
+      cur = cur instanceof ShadowRoot ? cur.host : cur.parentNode
+    }
+    return false
+  }
+
+  /**
+   * 自动目标会话存活期跟踪全屏元素翻转与宿主内焦点（destroy 成对摘除，零常驻监听）。
+   * 挂 window 捕获阶段：无论 fullscreenchange 派发在 document（AT_TARGET 按注册序触发）还是
+   * 全屏元素（冒泡），都先于 document 上的共享迁移监听执行，准确记录迁移前引擎吞焦状态。
+   */
+  private startPortalFsTracking(host: HTMLElement): void {
+    if (this.portalFsTracking || typeof document === 'undefined' || typeof window === 'undefined') return
+    this.portalFsElement = getFullscreenElement(document)
+    this.portalFsHost = host
+    this.lastPortalInnerFocus = null
+    this.fsFocusRestoreNeeded = false
+    this.fsRestoreInSubtree = false
+    window.addEventListener('fullscreenchange', this.onPortalFullscreenChange, true)
+    window.addEventListener('webkitfullscreenchange', this.onPortalFullscreenChange, true)
+    host.addEventListener('focusin', this.onPortalHostFocusIn)
+    this.observePortalFsParent(host.parentNode)
+    this.portalFsTracking = true
+  }
+
+  private stopPortalFsTracking(): void {
+    if (!this.portalFsTracking || typeof document === 'undefined' || typeof window === 'undefined') return
+    window.removeEventListener('fullscreenchange', this.onPortalFullscreenChange, true)
+    window.removeEventListener('webkitfullscreenchange', this.onPortalFullscreenChange, true)
+    this.portalFsHost?.removeEventListener('focusin', this.onPortalHostFocusIn)
+    this.portalFsParentObserver?.disconnect()
+    this.portalFsParentObserver = null
+    this.portalFsParent = null
+    this.portalFsHost = null
+    this.lastPortalInnerFocus = null
+    this.fsFocusRestoreNeeded = false
+    this.fsRestoreInSubtree = false
+    this.portalFsTracking = false
+    this.portalFsElement = null
+  }
+
+  /** 监听宿主当前父节点的直接子节点变化（仅在宿主自身被 retarget 搬移时触发，同级增删忽略） */
+  private observePortalFsParent(parent: ParentNode | null): void {
+    this.portalFsParent = parent
+    if (typeof MutationObserver !== 'function') return
+    if (!this.portalFsParentObserver) {
+      this.portalFsParentObserver = new MutationObserver(this.onPortalFsParentMutation)
+    }
+    this.portalFsParentObserver.disconnect()
+    if (parent) this.portalFsParentObserver.observe(parent, { childList: true })
+  }
+
+  /**
+   * 全屏迁移落定后（fullscreenchange 微任务 + 宿主父节点搬移观察器双通道，覆盖同步与跨任务 retarget）：
+   * 1. 宿主迁入/迁出全屏容器后重算背景 inert 豁免路径（同模态原位刷新豁免根，不重排栈序）——
+   *    否则普通 portal 模态的宿主迁入原背景全屏容器时，容器残留 inert 会把整个模态屏蔽。
+   * 2. 仅全屏切换涉及本浮层锚定（或确实发生宿主搬移）时才补焦，无关元素进出全屏不把焦点拉回屏外浮层；
+   *    补焦仅限焦点仍处引擎接管态或落在本宿主内（外部/嵌套浮层真实控件已接管时不抢焦）。
+   * 3. 确有后续搬移时保留标记至搬移落定；已到最终落位（搬移完成或无后续搬移）时，无论补焦成败
+   *    （如目标已 disabled 不可聚焦）都清除标记解除记忆冻结，保证后续用户聚焦正常更新记忆。
+   */
+  private settlePortalAfterFullscreen(fromParentMove: boolean): void {
+    if (!this.isOpen) return
+    const session = this.portalSession
+    if (!session) return
+    if (this.releaseModalInert) {
+      this.releaseModalInert = acquireModalInert(this, { getPortalHost: () => this.portalSession?.host ?? null })
+    }
+    if (!this.fsFocusRestoreNeeded) return
+    if (!fromParentMove && !this.fsRestoreInSubtree) {
+      this.fsFocusRestoreNeeded = false
+      return
+    }
+    const target = this.lastPortalInnerFocus
+    const host = session.host
+    if (!target || !target.isConnected || !this.containsHostDeep(host, target)) {
+      this.fsFocusRestoreNeeded = false
+      return
+    }
+    // 宿主仍待迁往新全屏目标时，随后的 retarget 搬移仍可能重置焦点——保留标记至搬移落定
+    const pendingMove = !this.getAttr('append-to').trim() && resolveDefaultPortalTarget(this) !== host.parentNode
+    const settled = fromParentMove || !pendingMove
+    const deep = this.resolveDeepActiveElement()
+    if (deep === target) {
+      if (settled) this.fsFocusRestoreNeeded = false
+      return
+    }
+    const fsRaw = getFullscreenElement(document)
+    const stillEngineOrHost =
+      deep == null ||
+      deep === document.body ||
+      deep === document.documentElement ||
+      deep === this ||
+      deep === host ||
+      (fsRaw != null && deep === fsRaw) ||
+      this.containsHostDeep(host, deep)
+    if (!stillEngineOrHost) {
+      this.fsFocusRestoreNeeded = false
+      return
+    }
+    target.focus({ preventScroll: true })
+    if (settled) this.fsFocusRestoreNeeded = false
   }
 
   /**
@@ -2276,6 +2459,7 @@ export class OASModal extends OASElement {
     const session = this.portalSession
     this.portalSession = null
     this.portalLayer = null
+    this.stopPortalFsTracking()
     this.portalLayerRelease?.()
     this.portalLayerRelease = null
     session?.destroy()

@@ -17,7 +17,7 @@ import arLocale from './ar.js'
 import zhHant from './zh-Hant.js'
 import ptBR from './pt-BR.js'
 import { canonicalizeLocale } from './locale-name.js'
-import { getLocaleTranslator } from '@oas-ui/core/translator'
+import { getLocaleTranslator, onTranslatorChange } from '@oas-ui/core/translator'
 import { basicMessages } from './slices/basic.js'
 import { workbenchMessages } from './slices/workbench.js'
 
@@ -161,6 +161,62 @@ describe('locale registry', () => {
     off()
     setLocale(enLocale)
     expect(names).toEqual(['en', 'zh-CN'])
+  })
+
+  it('setLocale 幂等：相同已注册语言包重复切换不重复通知 locale / translator 订阅者', () => {
+    setLocale(enLocale)
+    const localeNames: string[] = []
+    let translatorCalls = 0
+    const offLocale = onLocaleChange((name) => localeNames.push(name))
+    const offTranslator = onTranslatorChange(() => translatorCalls++)
+    try {
+      expect(setLocale('en')).toBe('en')
+      expect(setLocale('en-US'), '别名归一后命中同一注册对象').toBe('en')
+      expect(setLocale(enLocale), '同一语言包对象重复传入').toBe('en')
+      expect(localeNames, '同一语言包重复 setLocale 不重复派发 locale 通知').toEqual([])
+      expect(translatorCalls, '同一语言包重复 setLocale 不重复 syncTranslator').toBe(0)
+      expect(getLocaleName()).toBe('en')
+      expect(t('modal.ok')).toBe('OK')
+
+      setLocale('zh-CN')
+      localeNames.length = 0
+      translatorCalls = 0
+      expect(setLocale('zh-CN')).toBe('zh-CN')
+      expect(setLocale('zh-Hans')).toBe('zh-CN')
+      expect(localeNames).toEqual([])
+      expect(translatorCalls).toBe(0)
+    } finally {
+      offLocale()
+      offTranslator()
+    }
+  })
+
+  it('setLocale 幂等按引用判定：registerLocale 覆盖同名新对象（或直传新对象）仍正常生效并通知', () => {
+    setLocale(enLocale)
+    const localeNames: string[] = []
+    let translatorCalls = 0
+    const offLocale = onLocaleChange((name) => localeNames.push(name))
+    const offTranslator = onTranslatorChange(() => translatorCalls++)
+    try {
+      const overridden = { name: 'en', messages: { ...en, 'modal.ok': 'Go' } }
+      registerLocale(overridden)
+      expect(setLocale('en')).toBe('en')
+      expect(t('modal.ok'), '同名新对象覆盖后翻译生效').toBe('Go')
+      expect(localeNames, '同名新对象引用变化仍通知订阅者').toEqual(['en'])
+      expect(translatorCalls).toBe(1)
+
+      const direct = { name: 'en', messages: { ...en, 'modal.ok': 'Sure' } }
+      expect(setLocale(direct)).toBe('en')
+      expect(t('modal.ok')).toBe('Sure')
+      expect(localeNames).toEqual(['en', 'en'])
+      expect(translatorCalls).toBe(2)
+    } finally {
+      offLocale()
+      offTranslator()
+      // 还原注册表中的 en 基准包，避免污染后续用例
+      registerLocale(enLocale)
+      setLocale('zh-CN')
+    }
   })
 
   it('getDirection：默认 ltr；RTL 语言包（ar）标注 rtl', () => {
