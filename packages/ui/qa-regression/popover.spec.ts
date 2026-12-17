@@ -1005,22 +1005,55 @@ test('popover P23 断点响应：placement="bottom md:right" 随视口宽度切�
   page,
 }) => {
   await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => document.querySelectorAll('oas-popover').length > 0, null, {
-    timeout: 15000,
-  })
+  await up(page, 'oas-popover')
   const bp = page.locator('oas-popover[placement="bottom md:right"]').first()
-  // 断点解析断言须排除碰撞翻转干扰：smooth 滚动未稳定 + setViewportSize 重排会把锚点推到视口外
-  // （WebKit 实抓锚点 top=852 > innerH=800，bottom 空间为负被自动翻转成 top）——每次切宽度后
-  // 瞬时居中锚点并等其稳定在视口中部，保证 bottom 有足够空间
+  // 断点解析断言须排除碰撞翻转干扰：长页靠后锚点在组件升级/水合与 setViewportSize 跨断点重排时
+  // 会被上方内容位移推出视口（WebKit 实抓锚点 top=852 > innerH=800，bottom 空间为负被翻转成 top）。
+  // 收敛等待：先等锚点（含触发按钮）升级完成，每帧检查是否居中，偏出视口中部即重新瞬时居中，
+  // 直至连续两帧包围盒不变且稳定在视口中部，保证 bottom 有足够空间且后续测量落在静止布局上。
   const centerAnchor = async () => {
-    await bp.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
-    await page.waitForFunction(
-      () => {
-        const r = document.querySelector('oas-popover[placement="bottom md:right"]')?.getBoundingClientRect()
-        return r != null && r.top > 0 && r.bottom < window.innerHeight
-      },
-      null,
-      { timeout: 5000 },
+    await bp.evaluate(
+      (e) =>
+        new Promise<void>((resolve, reject) => {
+          let last = ''
+          let stableFrames = 0
+          const timer = setTimeout(() => {
+            const r = e.getBoundingClientRect()
+            reject(
+              new Error(
+                `断点锚点未在视口中部稳定居中：top=${Math.round(r.top)} bottom=${Math.round(r.bottom)} innerH=${window.innerHeight}`,
+              ),
+            )
+          }, 15000)
+          const tick = () => {
+            const trigger = e.querySelector('oas-button')
+            const ready = !!e.shadowRoot?.querySelector('[part="panel"]') && (!trigger || !!trigger.shadowRoot)
+            const r = e.getBoundingClientRect()
+            const cy = r.top + r.height / 2
+            const centered =
+              r.width > 0 &&
+              r.height > 0 &&
+              r.top >= 0 &&
+              r.bottom <= window.innerHeight &&
+              Math.abs(cy - window.innerHeight / 2) <= window.innerHeight * 0.2
+            if (!ready || !centered) {
+              if (ready) e.scrollIntoView({ block: 'center', behavior: 'instant' })
+              last = ''
+              stableFrames = 0
+            } else {
+              const sig = [r.top, r.bottom, r.left, r.right].map((n) => Math.round(n)).join('|')
+              stableFrames = sig === last ? stableFrames + 1 : 0
+              last = sig
+              if (stableFrames >= 2) {
+                clearTimeout(timer)
+                resolve()
+                return
+              }
+            }
+            requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        }),
     )
   }
   await centerAnchor()
@@ -1045,6 +1078,7 @@ test('popover P23 断点响应：placement="bottom md:right" 随视口宽度切�
 
   // 再放大回 ≥768：right 恢复
   await page.setViewportSize({ width: 1280, height: 800 })
+  await centerAnchor()
   await page.waitForFunction(
     () => {
       const e = document.querySelector('oas-popover[placement="bottom md:right"]')

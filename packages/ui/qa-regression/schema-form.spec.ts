@@ -474,6 +474,18 @@ test('schema-form 题型控件：matrix / rank 经 uiSchema 渲染真实控件�
     waitUntil: 'domcontentloaded',
   })
   await up(page, '#sf-question-types')
+  // 上方 #sf-options 的 350ms 异步选项落地（province 写入 options、city 空态状态块挂载）会撑高容器，
+  // 把靠下的 #sf-question-types 整体下推；先等这波异步重排完成再操作目标控件
+  await page.waitForFunction(
+    () => {
+      const root = document.getElementById('sf-options')?.shadowRoot
+      const province = root?.querySelector('oas-select[name="province"]')
+      const cityItem = root?.querySelector('oas-select[name="city"]')?.closest('oas-form-item')
+      return !!province?.getAttribute('options')?.includes('zj') && !!cityItem?.querySelector('[part="options-status"]')
+    },
+    null,
+    { timeout: 15000 },
+  )
 
   // 控件必须真实渲染：matrix 有行与列，rank 有可选项（配置通道未开时会退化成空态或默认输入件）
   const rendered = await page.evaluate(() => {
@@ -495,8 +507,62 @@ test('schema-form 题型控件：matrix / rank 经 uiSchema 渲染真实控件�
   expect(rendered.rankTag).toBe('oas-rank')
   expect(rendered.rankOptions, 'rank 应渲染 3 个可排序项').toBeGreaterThanOrEqual(3)
 
-  // 真实点选 matrix 单元格后提交：值以 JSON 串进入 detail.values
-  await page.locator('#sf-question-types oas-matrix[name="review"] input[value="good"]').first().click({ force: true })
+  // 等 matrix 行列与 rank 可选项渲染完成，且目标 input 连续两帧包围盒稳定（逐帧重查 DOM，节点重建不失效）
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        let last = ''
+        let stableFrames = 0
+        const timer = setTimeout(() => {
+          const r = document
+            .getElementById('sf-question-types')
+            ?.shadowRoot?.querySelector('[name="review"]')
+            ?.shadowRoot?.querySelector('input[value="good"]')
+            ?.getBoundingClientRect()
+          reject(
+            new Error(
+              `matrix 目标选项未在连续两帧内稳定：top=${Math.round(r?.top ?? -1)} left=${Math.round(r?.left ?? -1)}`,
+            ),
+          )
+        }, 15000)
+        const tick = () => {
+          const root = document.getElementById('sf-question-types')?.shadowRoot
+          const matrix = root?.querySelector<HTMLElement>('[name="review"]')
+          const rank = root?.querySelector<HTMLElement>('[name="priority"]')
+          const input = matrix?.shadowRoot?.querySelector<HTMLInputElement>('input[value="good"]')
+          const ready =
+            !!matrix &&
+            !!rank &&
+            !!input &&
+            (matrix.shadowRoot?.querySelectorAll('fieldset.row').length ?? 0) === 2 &&
+            (matrix.shadowRoot?.querySelectorAll('.head-cell').length ?? 0) === 3 &&
+            (rank.shadowRoot?.querySelectorAll('[part="option"]').length ?? 0) >= 3
+          const r = input?.getBoundingClientRect()
+          if (!ready || !r || r.width <= 0 || r.height <= 0) {
+            last = ''
+            stableFrames = 0
+          } else {
+            const sig = [r.top, r.bottom, r.left, r.right].map((n) => Math.round(n)).join('|')
+            stableFrames = sig === last ? stableFrames + 1 : 0
+            last = sig
+            if (stableFrames >= 2) {
+              clearTimeout(timer)
+              resolve()
+              return
+            }
+          }
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+
+  // 真实点选 matrix 单元格后提交：值以 JSON 串进入 detail.values（不用 force，恢复自动稳定与命中检查）
+  const goodInput = page.locator('#sf-question-types oas-matrix[name="review"] input[value="good"]').first()
+  await goodInput.click()
+  // 提交前先确认点选已生效：未触发 change 时在点击步即暴露，不等到提交后读空值
+  await expect(goodInput, 'matrix 点选后目标 input 应处于 checked').toBeChecked()
+  await expect(page.locator('#sf-question-types-output'), 'matrix 点选后输出区应回显 good').toContainText('good')
   await page.locator('#sf-question-types-submit').click()
   await expect(page.locator('#sf-question-types-output')).toContainText('oas-submit')
   const text = (await page.locator('#sf-question-types-output').textContent()) ?? ''

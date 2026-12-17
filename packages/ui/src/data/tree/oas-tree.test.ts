@@ -858,6 +858,68 @@ describe('OASTree field-names / tree-lines / empty', () => {
     expect(el.getAttribute('selected')).toBe('alice')
   })
 
+  it('field-names 动态切换 disabled 映射：aria-disabled 按新字段重算，已选中/已展开节点状态保持', () => {
+    const data = JSON.stringify([
+      {
+        key: 'p',
+        label: '父',
+        disabled: true,
+        locked: false,
+        children: [
+          { key: 'c1', label: '子1', disabled: false, locked: true },
+          { key: 'c2', label: '子2', disabled: true, locked: false },
+        ],
+      },
+      { key: 'leaf', label: '叶子', disabled: true, locked: false },
+    ])
+    const el = mount({ checkable: '', expanded: '["p"]', selected: 'leaf', data })
+    const rowOf = (key: string) => rows(el).find((r) => r.getAttribute('data-key') === key)!
+    const boxOf = (key: string) => rowOf(key).querySelector<HTMLInputElement>('input[type="checkbox"]')!
+
+    // 初始按默认 disabled 字段：p / c2 / leaf 置灰，c1 可用
+    expect(rowOf('p').getAttribute('aria-disabled')).toBe('true')
+    expect(rowOf('c1').hasAttribute('aria-disabled')).toBe(false)
+    expect(rowOf('c2').getAttribute('aria-disabled')).toBe('true')
+    expect(rowOf('leaf').getAttribute('aria-disabled')).toBe('true')
+    expect(rowOf('leaf').getAttribute('aria-selected')).toBe('true')
+    expect(rowOf('p').querySelector('[part="toggle"]')!.getAttribute('aria-expanded')).toBe('true')
+
+    // 运行时改映射到 locked：原 disabled:true 但 locked:false 的节点恢复可用（移除而非残留）
+    el.setAttribute('field-names', '{"disabled":"locked"}')
+    expect(rowOf('p').hasAttribute('aria-disabled')).toBe(false)
+    expect(rowOf('p').getAttribute('data-disabled')).toBe('false')
+    expect(rowOf('c2').hasAttribute('aria-disabled')).toBe(false)
+    expect(rowOf('c2').getAttribute('data-disabled')).toBe('false')
+    expect(rowOf('leaf').hasAttribute('aria-disabled')).toBe(false)
+    expect(rowOf('leaf').getAttribute('data-disabled')).toBe('false')
+    // 新映射 locked:true 的节点置灰
+    expect(rowOf('c1').getAttribute('aria-disabled')).toBe('true')
+    expect(rowOf('c1').getAttribute('data-disabled')).toBe('true')
+    expect(boxOf('c1').disabled).toBe(true)
+    expect(boxOf('c2').disabled).toBe(false)
+    // 已展开 / 已选中状态不随映射切换丢失
+    expect(rowOf('p').querySelector('[part="toggle"]')!.getAttribute('aria-expanded')).toBe('true')
+    expect(expandedOf(el)).toEqual(['p'])
+    expect(rowOf('leaf').getAttribute('aria-selected')).toBe('true')
+    expect(el.getAttribute('selected')).toBe('leaf')
+
+    // 恢复可用的节点可真实点选；新映射禁用的节点点击不选中
+    rowOf('p').click()
+    expect(el.getAttribute('selected')).toBe('p')
+    rowOf('c2').click()
+    expect(el.getAttribute('selected')).toBe('c2')
+    rowOf('c1').click()
+    expect(el.getAttribute('selected')).toBe('c2')
+
+    // 切回空映射（回落默认 disabled 字段）恢复原始禁用分布
+    el.setAttribute('field-names', '{}')
+    expect(rowOf('p').getAttribute('aria-disabled')).toBe('true')
+    expect(rowOf('c1').hasAttribute('aria-disabled')).toBe(false)
+    expect(rowOf('c2').getAttribute('aria-disabled')).toBe('true')
+    expect(boxOf('c1').disabled).toBe(false)
+    expect(boxOf('c2').disabled).toBe(true)
+  })
+
   it('tree-lines：深度 > 0 的行渲染缩进占位（引导线容器）', () => {
     const el = mount({ 'tree-lines': '', expanded: '["a"]', data: CASCADE_DATA })
     const a = rows(el)[0]!

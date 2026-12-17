@@ -46,7 +46,9 @@
 
 **A. 数据响应式（signal）**
 
-core 提供约百行的最小实现，API 对齐signal 心智：
+> **状态：规划项 / 尚未在 core 落地**。当前 core 无 signal 实现，组件仍走 `OASElement` 首连 `render()` + 属性变更增量 `update()`；本节正文保留为设计方向。
+
+规划由 core 提供约百行的最小实现，API 对齐signal 心智：
 
 ```ts
 const count = signal(0) // 可读写的原子状态

@@ -75,6 +75,8 @@ const short = (sha) => (typeof sha === 'string' ? sha.slice(0, 9) : String(sha))
  *    Gitea 注入 <host>/api/v1）
  * URL 用 new URL() 解析；非法值（如占位文本）按该信号不成立处理（吞 TypeError，继续下一信号），
  * 不抛错。三信号全不成立 → GitHub 分支（保持历史默认）。
+ * 自查方法：怀疑运行环境未注入 GITEA_ACTIONS（如 Gitea 28.4.0 部分场景）时，可在 workflow
+ * 步骤中打印 GITEA_ACTIONS / GITHUB_SERVER_URL / GITHUB_API_URL 的实际注入值，核对信号命中情况。
  */
 const isGiteaActions = () => {
   if (String(process.env.GITEA_ACTIONS ?? '').toLowerCase() === 'true') return true
