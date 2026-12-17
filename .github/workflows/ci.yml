@@ -11,6 +11,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # 12 核自托管 runner：限制 Vitest 单测 worker 上限，避免多 job 并发超卖 CPU（本地非 CI 不设限）
+  VITEST_MAX_WORKERS: 3
+
 jobs:
   test:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
@@ -232,6 +236,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OAS_DOCS_ANALYTICS: 0
+      # 12 核自托管 runner 预留 2 核给 OS / runner / 静态服务，同机 e2e 分片共享 10 核动态预算
+      OAS_HOST_E2E_BUDGET: 10
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -288,8 +294,8 @@ jobs:
       # 不再集中压满单片关键路径。WebKit 单独 job：未安装 webkit 的 runner 混跑会让整片失败。
       - name: 规划 main 耗时均衡分片
         run: node scripts/e2e/plan-shards.mjs --suite=main --shards=6 --shard=${{ matrix.shard }}
-      - name: 执行 main e2e 分片
-        run: pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=test-results/shards/main-${{ matrix.shard }}.txt
+      - name: 执行 main e2e 分片（主机并发预算）
+        run: node scripts/e2e/run-shard.mjs --suite=main --shard=${{ matrix.shard }} --max-workers=4 -- pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=test-results/shards/main-${{ matrix.shard }}.txt
       # RTL 几何门禁（117 组件页 LTR/RTL 差集 sweep，exit 非零即红）——只跑 shard 1，免三片重复
       - name: RTL 几何门禁（仅 shard 1）
         if: matrix.shard == 1
@@ -320,6 +326,8 @@ jobs:
       # （三轮 CI 实证：marquee/scale/slot-template/select/slider/table/conversation 轮换复现，
       #  连续两次尝试同败）——降到 2 workers，用 4 分片补偿墙钟。
       E2E_WORKERS: 2
+      # 12 核自托管 runner 共享 10 核 e2e 预算（单分片仍由 --max-workers=2 封顶）
+      OAS_HOST_E2E_BUDGET: 10
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -376,8 +384,8 @@ jobs:
       # 高并发抢 CPU 是 marquee/countdown/table 时序断言反复抖动的结构性根因，降载即降噪。
       - name: 规划 webkit 耗时均衡分片
         run: node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 --shard=${{ matrix.shard }}
-      - name: 执行 webkit e2e 分片
-        run: E2E_WORKERS=2 pnpm test:e2e:webkit --test-list=test-results/shards/webkit-${{ matrix.shard }}.txt
+      - name: 执行 webkit e2e 分片（主机并发预算）
+        run: node scripts/e2e/run-shard.mjs --suite=webkit --shard=${{ matrix.shard }} --max-workers=2 -- pnpm test:e2e:webkit --test-list=test-results/shards/webkit-${{ matrix.shard }}.txt
       - name: Upload Playwright artifacts
         if: always()
         uses: actions/upload-artifact@v7
