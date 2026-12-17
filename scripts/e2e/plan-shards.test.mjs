@@ -2,12 +2,13 @@
  * e2e 耗时均衡分片器自测（node:test，无第三方依赖）。
  *
  * 覆盖：
- * - parseListJson：多层 describe 聚合、反斜杠归一、errors / 空套件 fail closed；
+ * - parseListJson / parseListJsonDetailed：多层 describe 聚合与 titlePath 提取、反斜杠归一、fail closed；
  * - computeUnitWeights：历史命中、脏数据回退、同 project 均值 / 全局均值 / 1200ms 兜底；
+ * - splitOversizedUnits：超大文件拆单条用例、用例级历史查表与均值兜底、危险标题/重复标题/基线更新守卫；
  * - packShards：已知集合近优（maxMinRatio ≤ 1.15）、逐字节确定、大单元分散、非法输入抛错；
- * - formatTestList：`[project] file` 格式与排序稳定；
- * - harvestDurations：从 results.json 汇总各 (project, file) 实际耗时（含 retry，不重复计 steps）；
- * - CLI 真实冒烟：main 6 片与 webkit 4 片合并清单与全量 --list 完全一致（零丢失、零重复）。
+ * - formatTestList：`[project] > file[ > ...titlePath]` 格式与排序稳定；
+ * - harvestDurations：文件总耗时 + 重文件（>60s）单条用例耗时收割（含 retry，不重复计 steps）；
+ * - CLI 真实冒烟：main 6 片与 webkit 4 片合并清单展开后与全量 --list 用例集合零丢失、零重复。
  *
  * 运行：`node --test scripts/e2e/plan-shards.test.mjs`（已接入 `pnpm release:check:test`）。
  */
@@ -26,6 +27,8 @@ import {
   harvestDurations,
   packShards,
   parseListJson,
+  parseListJsonDetailed,
+  splitOversizedUnits,
 } from './plan-shards.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -282,14 +285,181 @@ test('harvestDurations：多层 suite 递归与 retry 累加实际耗时，忽�
   assert.throws(() => harvestDurations([{ errors: [], suites: [] }]), /0|无/)
 })
 
-// ---------- 6. CLI 真实冒烟：合并分片清单 vs 全量 --list 零丢失零重复 ----------
+// ---------- 6. parseListJsonDetailed & splitOversizedUnits ----------
+
+function makeDetailedUnit(project, file, titles, weightMs) {
+  return {
+    project,
+    file,
+    testCount: titles.length,
+    weightMs,
+    source: 'history',
+    tests: titles.map((t) => ({
+      titlePath: Array.isArray(t) ? t : [t],
+      titleKey: (Array.isArray(t) ? t : [t]).join(' > '),
+    })),
+  }
+}
+
+test('parseListJsonDetailed：提取去掉文件层与 project 后的 titlePath，parseListJson 保持原返回结构', () => {
+  const json = {
+    errors: [],
+    suites: [
+      {
+        title: 'ui/a.spec.ts',
+        file: 'ui/a.spec.ts',
+        specs: [spec('ui/a.spec.ts', [testCase('chromium'), testCase('firefox')])],
+        suites: [
+          {
+            title: '外层',
+            file: 'ui/a.spec.ts',
+            suites: [
+              {
+                title: '内层',
+                file: 'ui/a.spec.ts',
+                specs: [
+                  {
+                    title: '深层用例',
+                    file: 'ui/a.spec.ts',
+                    tests: [testCase('chromium')],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+  const detailed = parseListJsonDetailed(json)
+  assert.deepEqual(detailed, [
+    {
+      project: 'chromium',
+      file: 'ui/a.spec.ts',
+      testCount: 2,
+      tests: [
+        { titlePath: ['t'], titleKey: 't' },
+        { titlePath: ['外层', '内层', '深层用例'], titleKey: '外层 > 内层 > 深层用例' },
+      ],
+    },
+    {
+      project: 'firefox',
+      file: 'ui/a.spec.ts',
+      testCount: 1,
+      tests: [{ titlePath: ['t'], titleKey: 't' }],
+    },
+  ])
+  assert.deepEqual(parseListJson(json), [
+    { project: 'chromium', file: 'ui/a.spec.ts', testCount: 2 },
+    { project: 'firefox', file: 'ui/a.spec.ts', testCount: 1 },
+  ])
+})
+
+test('splitOversizedUnits：超大文件拆成单条用例并分散到多片，用例级历史优先、缺省按文件均值兜底，小文件不拆', () => {
+  const big = makeDetailedUnit('chromium', 'ui/big.spec.ts', ['t1', 't2', 't3'], 200_000)
+  const small = makeDetailedUnit('chromium', 'ui/small.spec.ts', ['s1', 's2'], 10_000)
+  const durations = {
+    'chromium::ui/big.spec.ts': 200_000,
+    'chromium::ui/big.spec.ts::t1': 80_000,
+  }
+  const { units, splitFiles } = splitOversizedUnits([big, small], { shardCount: 2, durationsMap: durations })
+  assert.equal(splitFiles, 1)
+  assert.equal(units.length, 4)
+  const t1 = units.find((u) => u.titleKey === 't1')
+  const t2 = units.find((u) => u.titleKey === 't2')
+  assert.equal(t1.weightMs, 80_000)
+  assert.equal(t1.source, 'history')
+  assert.equal(t1.testCount, 1)
+  assert.equal(t2.weightMs, 200_000 / 3)
+  assert.equal(t2.source, 'fallback')
+  const keptSmall = units.find((u) => u.file === 'ui/small.spec.ts')
+  assert.equal(keptSmall.testCount, 2)
+  assert.equal(keptSmall.titleKey, undefined)
+
+  const packed = packShards(units, 2)
+  const shardOfT1 = packed.shards.findIndex((s) => s.some((u) => u.titleKey === 't1'))
+  const otherShardHasBig = packed.shards.some(
+    (s, idx) => idx !== shardOfT1 && s.some((u) => u.file === 'ui/big.spec.ts'),
+  )
+  assert.ok(otherShardHasBig, '拆分后的单条用例应分散到不同分片')
+  const listText = packed.shards.map((s) => formatTestList(s)).join('')
+  assert.match(listText, /\[chromium\] > ui\/big\.spec\.ts > t1\n/)
+  assert.match(listText, /\[chromium\] > ui\/small\.spec\.ts\n/)
+})
+
+test('splitOversizedUnits 安全守卫：含 > / › / 换行 / 首尾空白或重复 titlePath 不拆；CONTRAST_BASELINE=update 基线 spec 不拆', () => {
+  for (const badTitle of ['进度 >0', '箭头 › 下一步', '换行\n标题', '回车\r标题', ' 首尾空白 ']) {
+    const unit = makeDetailedUnit('chromium', 'ui/big.spec.ts', [badTitle, 'normal'], 500_000)
+    const { units, splitFiles } = splitOversizedUnits([unit], { shardCount: 4, durationsMap: {} })
+    assert.equal(splitFiles, 0, `标题 ${JSON.stringify(badTitle)} 不应拆分`)
+    assert.equal(units.length, 1)
+    assert.equal(formatTestList(units), '[chromium] > ui/big.spec.ts\n')
+  }
+
+  const dup = makeDetailedUnit('chromium', 'ui/big.spec.ts', ['same', 'same'], 500_000)
+  assert.equal(splitOversizedUnits([dup], { shardCount: 4 }).splitFiles, 0, '重复 titlePath 不拆防双跑')
+
+  const baselineUnits = [
+    makeDetailedUnit('chromium', 'ui/a11y.spec.ts', ['a1', 'a2'], 500_000),
+    makeDetailedUnit('chromium', 'ui/interactive-a11y.spec.ts', ['i1', 'i2'], 500_000),
+    makeDetailedUnit('chromium', 'ui/visual.spec.ts', ['v1', 'v2'], 500_000),
+  ]
+  const guarded = splitOversizedUnits(baselineUnits, {
+    shardCount: 4,
+    env: { CONTRAST_BASELINE: 'update' },
+  })
+  assert.equal(guarded.splitFiles, 1, '仅 visual.spec.ts 拆分，两个写基线 spec 保持整文件')
+  assert.deepEqual(
+    guarded.units
+      .filter((u) => !u.titleKey)
+      .map((u) => u.file)
+      .sort(),
+    ['ui/a11y.spec.ts', 'ui/interactive-a11y.spec.ts'],
+  )
+  const normal = splitOversizedUnits(baselineUnits, { shardCount: 4, env: {} })
+  assert.equal(normal.splitFiles, 3)
+})
+
+test('harvestDurations：仅对总耗时 > 60s 的重文件额外输出单条用例耗时（含多层 describe titleKey）', () => {
+  const report = {
+    errors: [],
+    suites: [
+      {
+        title: 'ui/big.spec.ts',
+        file: 'ui/big.spec.ts',
+        suites: [
+          {
+            title: '组A',
+            file: 'ui/big.spec.ts',
+            specs: [
+              spec('ui/big.spec.ts', [testCase('chromium', { results: [{ retry: 0, duration: 50_000 }] })]),
+              spec('ui/big.spec.ts', [testCase('chromium', { results: [{ retry: 0, duration: 40_000 }] })]),
+            ],
+          },
+        ],
+      },
+      {
+        title: 'ui/small.spec.ts',
+        file: 'ui/small.spec.ts',
+        specs: [spec('ui/small.spec.ts', [testCase('chromium', { results: [{ retry: 0, duration: 30_000 }] })])],
+      },
+    ],
+  }
+  const map = harvestDurations([report])
+  assert.equal(map['chromium::ui/big.spec.ts'], 90_000)
+  assert.equal(map['chromium::ui/big.spec.ts::组A > t'], 90_000)
+  assert.equal(map['chromium::ui/small.spec.ts'], 30_000)
+  assert.equal(map['chromium::ui/small.spec.ts::t'], undefined)
+})
+
+// ---------- 7. CLI 真实冒烟：合并分片清单展开用例集合 vs 全量 --list 零丢失零重复 ----------
 
 function parseShardFile(text) {
   const lines = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'))
   return lines.map((line) => {
-    const m = line.match(/^\[([^\]]+)\]\s+>\s+(.+)$/)
+    const m = line.match(/^\[([^\]]+)\]\s+>\s+([^>›]+?)(?:\s+>\s+(.+))?$/)
     assert.ok(m, `非法清单行: ${line}`)
-    return { project: m[1], file: m[2] }
+    return { project: m[1], file: m[2], titleKey: m[3] }
   })
 }
 
@@ -297,14 +467,34 @@ function keyOf(u) {
   return `${u.project}::${u.file}`
 }
 
-test('CLI 冒烟：main 6 片与 webkit 4 片合并后与全量 --list 完全一致，--shard 越界非零退出', () => {
+function expandToTestKeys(entries, detailedUnits) {
+  const byKey = new Map(detailedUnits.map((u) => [keyOf(u), u]))
+  const out = []
+  for (const e of entries) {
+    const u = byKey.get(`${e.project}::${e.file}`)
+    assert.ok(u, `清单引用了不存在的单元: ${e.project}::${e.file}`)
+    if (e.titleKey === undefined) {
+      for (const t of u.tests) out.push(`${e.project}::${e.file}::${t.titleKey}`)
+    } else {
+      assert.ok(
+        u.tests.some((t) => t.titleKey === e.titleKey),
+        `拆分清单引用了不存在的用例: ${e.project}::${e.file}::${e.titleKey}`,
+      )
+      out.push(`${e.project}::${e.file}::${e.titleKey}`)
+    }
+  }
+  return out
+}
+
+test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用例集合零丢失零重复，--shard 越界非零退出', () => {
   const tmp = makeTmpDir('oas-plan-shards-')
   for (const [suite, shardCount] of [
     ['main', 6],
     ['webkit', 4],
   ]) {
     const listJson = collectListJson(suite)
-    const expected = parseListJson(listJson)
+    const detailed = parseListJsonDetailed(listJson)
+    const allTestKeys = detailed.flatMap((u) => u.tests.map((t) => `${u.project}::${u.file}::${t.titleKey}`))
     const listPath = join(tmp, `${suite}-list.json`)
     writeFileSync(listPath, JSON.stringify(listJson))
     const outDir = join(tmp, suite)
@@ -330,37 +520,37 @@ test('CLI 冒烟：main 6 片与 webkit 4 片合并后与全量 --list 完全一
     assert.equal(files.length, shardCount)
 
     const seen = new Map()
-    let totalLines = 0
+    let totalTests = 0
     for (const f of files) {
       const entries = parseShardFile(readFileSync(join(outDir, f), 'utf8'))
       assert.ok(entries.length > 0, `${f} 不应为空`)
-      for (const e of entries) {
-        const k = keyOf(e)
+      for (const k of expandToTestKeys(entries, detailed)) {
         seen.set(k, (seen.get(k) ?? 0) + 1)
-        totalLines++
+        totalTests++
       }
     }
-    assert.equal(totalLines, expected.length, `${suite} 合并条目数应等于全量单元数`)
-    assert.equal(seen.size, expected.length, `${suite} 不应有重复 (project, file)`)
-    for (const u of expected) {
-      assert.equal(seen.get(keyOf(u)), 1, `${suite} 缺少或重复: ${keyOf(u)}`)
+    assert.equal(totalTests, allTestKeys.length, `${suite} 展开用例总数应等于全量用例数`)
+    assert.equal(seen.size, allTestKeys.length, `${suite} 展开后不应有重复用例`)
+    for (const k of allTestKeys) {
+      assert.equal(seen.get(k), 1, `${suite} 缺少或重复用例: ${k}`)
     }
 
     const summary = JSON.parse(readFileSync(join(outDir, `${suite}-summary.json`), 'utf8'))
     assert.equal(summary.suite, suite)
     assert.equal(summary.shardCount, shardCount)
-    assert.equal(
-      summary.totalTests,
-      expected.reduce((acc, u) => acc + u.testCount, 0),
-    )
+    assert.equal(summary.totalTests, allTestKeys.length)
     assert.equal(
       summary.shards.reduce((acc, s) => acc + s.tests, 0),
       summary.totalTests,
     )
+    assert.equal(
+      summary.shards.reduce((acc, s) => acc + s.units, 0),
+      summary.totalUnits,
+    )
     assert.ok(summary.maxMinRatio <= 1.15, `${suite} maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.15`)
+    if (suite === 'main') assert.ok(summary.splitFiles >= 3, 'main 应至少拆分 interactive-a11y / a11y / visual')
 
-    // 真实 `--test-list` 干跑：第 1 片喂回 Playwright --list，核对用例数与文件数同 summary 一致
-    // （锁定 `[project] > file` 分隔符契约，防格式被 Playwright 判为 Malformed 或匹配漂移）
+    // 真实 `--test-list` 干跑：第 1 片喂回 Playwright --list，核对用例数与去重文件数同 summary 一致
     const dryRun = spawnSync(
       process.execPath,
       [
@@ -379,7 +569,8 @@ test('CLI 冒烟：main 6 片与 webkit 4 片合并后与全量 --list 完全一
       dryUnits.reduce((acc, u) => acc + u.testCount, 0),
       summary.shards[0].tests,
     )
-    assert.equal(dryUnits.length, summary.shards[0].files)
+    assert.equal(dryUnits.length, summary.shards[0].projectFiles)
+    assert.equal(new Set(dryUnits.map((u) => u.file)).size, summary.shards[0].files)
 
     // --shard 越界必须非零退出（fail closed）
     const bad = spawnSync(

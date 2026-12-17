@@ -1,23 +1,25 @@
 #!/usr/bin/env node
 /**
- * e2e 耗时均衡分片器：用 Playwright `--list --reporter=json` 收集全量 (project, file) 单元，
- * 结合历史耗时（scripts/e2e/shard-durations.json）做确定性 LPT 装箱 + 局部搜索收敛，
- * 产出 `--test-list` 清单（每行 `[<project>] > <posixRelFile>`，相对 packages/；`>` 为 Playwright
- * loadTestList 的 project/file 分隔符，缺 `>` 会被判为 Malformed），消除按文件数/顺序切分导致的
- * 大文件集中、片间墙钟倾斜。
+ * e2e 耗时均衡分片器：用 Playwright `--list --reporter=json` 收集全量 (project, file) 单元与用例 titlePath，
+ * 结合历史耗时（scripts/e2e/shard-durations.json）将超大文件（> max(60s, 公平份额 × 0.35)）拆为单条用例，
+ * 再做确定性 LPT 装箱 + 局部搜索收敛，产出 `--test-list` 清单（整文件 `[<project>] > <posixRelFile>`，
+ * 拆分用例 `[<project>] > <posixRelFile> > ...titlePath`，相对 packages/；`>` 为 Playwright loadTestList
+ * 分隔符，缺 `>` 会被判为 Malformed），消除巨型 spec 独占整片或按文件数切分导致的片间墙钟倾斜。
  *
  * 用法：
  *   node scripts/e2e/plan-shards.mjs --suite=main --shards=6 [--shard=1] [--out=test-results/shards]
  *   node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 [--durations=scripts/e2e/shard-durations.json]
- *   node scripts/e2e/plan-shards.mjs --harvest=<results.json>[,<results2.json>...] [--durations=<目标.json>]
+ *   node scripts/e2e/plan-shards.mjs --harvest=<results.json>[,<results2.json>...] [--durations=<目标.json>] [--meta-note=<说明>]
  *
  * 说明：
  * - `--test-list` 与 `--shard` 互斥：CI 每个 matrix 分片先跑本脚本（或复用同一确定性产物），
  *   再以 `playwright test --test-list=<out>/<suite>-<K>.txt` 执行；
+ * - 拆分安全守卫：titlePath 段含 `>` / `›` / 换行 / 首尾空白、重复 titleKey、缺少明细，或
+ *   `CONTRAST_BASELINE=update` 下的 a11y / interactive-a11y 基线 spec，均保持整文件不拆；
  * - 任何收集错误（Playwright 非零退出、JSON errors 非空、0 单元、空片）均非零退出（fail closed）；
  * - `--list-json=<path>` 用于测试/离线复算：直接读取已保存的 `--list --reporter=json` 输出；
  * - `--harvest` 从 CI 各分片上传的 `test-results/results.json` 汇总 `(project, file)` 实际耗时
- *   （累加所有 test.results[].duration，含 retry），合并写回 `--durations` 指定的基线文件。
+ *   （累加所有 test.results[].duration，含 retry；>60s 重文件额外输出单条用例耗时），合并写回基线文件。
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -53,6 +55,7 @@ function compareUnits(a, b) {
     b.weightMs - a.weightMs ||
     cmpStr(a.project, b.project) ||
     cmpStr(a.file, b.file) ||
+    cmpStr(a.titleKey ?? '', b.titleKey ?? '') ||
     (b.testCount ?? 0) - (a.testCount ?? 0)
   )
 }
@@ -61,12 +64,34 @@ function isPositiveFinite(n) {
   return typeof n === 'number' && Number.isFinite(n) && n > 0
 }
 
+function lookupDuration(durationsMap, key) {
+  const raw = durationsMap instanceof Map ? durationsMap.get(key) : durationsMap?.[key]
+  return isPositiveFinite(raw) ? raw : null
+}
+
 /**
- * 解析 `playwright test --list --reporter=json` 输出，按 (project, file) 聚合计数。
- * @param {object} json
- * @returns {Array<{ project: string, file: string, testCount: number }>}
+ * 遍历 Playwright JSON 报告（--list 或 results.json）的 suite/spec 树，
+ * 向 onSpec 提供归一化 file 与去掉文件 suite 层后的 describe 链。
  */
-export function parseListJson(json) {
+function walkReportSuites(suites, onSpec) {
+  const visitSuite = (suite, ctx) => {
+    if (!suite || typeof suite !== 'object') return
+    const isFileRoot = !ctx.file && Boolean(suite.file)
+    const isTransparentRoot = !ctx.file && !suite.file && !suite.specs
+    const file = toPosix(suite.file || ctx.file || '')
+    const describes =
+      isFileRoot || isTransparentRoot || !suite.title ? ctx.describes : [...ctx.describes, String(suite.title)]
+    for (const spec of suite.specs ?? []) onSpec(spec, { file, describes })
+    for (const child of suite.suites ?? []) visitSuite(child, { file, describes })
+  }
+  for (const suite of suites ?? []) visitSuite(suite, { file: '', describes: [] })
+}
+
+/**
+ * 解析 `--list --reporter=json`，按 (project, file) 聚合，并保留每条用例的 titlePath / titleKey。
+ * @returns {Array<{ project: string, file: string, testCount: number, tests: Array<{ titlePath: string[], titleKey: string }> }>}
+ */
+export function parseListJsonDetailed(json) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) {
     throw new Error('[plan-shards] --list 输出不是合法 JSON 对象')
   }
@@ -77,9 +102,10 @@ export function parseListJson(json) {
   const counts = new Map()
   let totalTests = 0
 
-  const visitSpec = (spec, fallbackFile) => {
-    const file = toPosix(spec?.file || fallbackFile || '')
+  walkReportSuites(json.suites, (spec, { file, describes }) => {
     if (!file) throw new Error('[plan-shards] spec 缺少 file 路径')
+    const titlePath = [...describes, String(spec?.title ?? '')]
+    const titleKey = titlePath.join(' > ')
     const tests = Array.isArray(spec?.tests) ? spec.tests : []
     for (const t of tests) {
       const project = t?.projectName || t?.projectId
@@ -87,27 +113,33 @@ export function parseListJson(json) {
         throw new Error(`[plan-shards] spec ${file} 存在缺少 projectName 的用例`)
       }
       const key = unitKey(project, file)
-      const entry = counts.get(key) ?? { project, file, testCount: 0 }
+      const entry = counts.get(key) ?? { project, file, testCount: 0, tests: [] }
       entry.testCount += 1
+      entry.tests.push({ titlePath, titleKey })
       totalTests += 1
       counts.set(key, entry)
     }
-  }
-
-  const visitSuite = (suite, fallbackFile) => {
-    if (!suite || typeof suite !== 'object') return
-    const file = suite.file || fallbackFile
-    for (const spec of suite.specs ?? []) visitSpec(spec, file)
-    for (const child of suite.suites ?? []) visitSuite(child, file)
-  }
-
-  for (const suite of json.suites ?? []) visitSuite(suite, undefined)
+  })
 
   if (counts.size === 0 || totalTests === 0) {
     throw new Error('[plan-shards] --list 收集到 0 个用例单元（fail closed，防空跑假绿）')
   }
 
-  return [...counts.values()].sort((a, b) => cmpStr(a.project, b.project) || cmpStr(a.file, b.file))
+  return [...counts.values()]
+    .sort((a, b) => cmpStr(a.project, b.project) || cmpStr(a.file, b.file))
+    .map((entry) => ({
+      ...entry,
+      tests: entry.tests.sort((a, b) => cmpStr(a.titleKey, b.titleKey)),
+    }))
+}
+
+/**
+ * 解析 `playwright test --list --reporter=json` 输出，按 (project, file) 聚合计数。
+ * @param {object} json
+ * @returns {Array<{ project: string, file: string, testCount: number }>}
+ */
+export function parseListJson(json) {
+  return parseListJsonDetailed(json).map(({ project, file, testCount }) => ({ project, file, testCount }))
 }
 
 /**
@@ -153,6 +185,77 @@ export function computeUnitWeights(units, durationsMap = {}) {
       source: 'fallback',
     }
   })
+}
+
+const SPLIT_MIN_FILE_MS = 60_000
+const SPLIT_FAIR_SHARE_RATIO = 0.35
+const UNSAFE_TITLE_SEGMENT = /[>›\n\r]/
+
+/**
+ * 超大文件按单条用例拆分：当文件单元 weightMs > max(60_000, fairShareMs * 0.35) 时展开为单条用例单元，
+ * 避免单个巨型 spec 独占一片成为关键路径瓶颈。
+ *
+ * 安全守卫（命中任一即保持整文件不拆）：
+ * - 缺少用例 titlePath 明细，或文件仅 1 条用例；
+ * - 任一 titlePath 段为空、首尾含空白、或含 `>` / `›` / 换行（会破坏 loadTestList 的 `>` 分隔匹配）；
+ * - 同一文件内存在重复 titleKey（整文件行与单条行混用或重复单条行会重复执行）；
+ * - `CONTRAST_BASELINE === 'update'` 时的 a11y.spec.ts / interactive-a11y.spec.ts（写基线文件不可跨片并发）。
+ */
+export function splitOversizedUnits(weightedUnits, { shardCount, durationsMap = {}, env = process.env } = {}) {
+  if (!Number.isInteger(shardCount) || shardCount < 1) {
+    throw new Error(`[plan-shards] shardCount 必须是 ≥ 1 的整数，收到 ${shardCount}`)
+  }
+  if (!Array.isArray(weightedUnits)) throw new Error('[plan-shards] weightedUnits 必须是数组')
+
+  const totalWeightMs = weightedUnits.reduce((acc, u) => acc + u.weightMs, 0)
+  const fairShareMs = totalWeightMs / shardCount
+  const thresholdMs = Math.max(SPLIT_MIN_FILE_MS, fairShareMs * SPLIT_FAIR_SHARE_RATIO)
+  const updateBaseline = env?.CONTRAST_BASELINE === 'update'
+
+  const isSafeToSplit = (u) => {
+    if (!(u.weightMs > thresholdMs)) return false
+    if (!Array.isArray(u.tests) || u.tests.length <= 1) return false
+    if (updateBaseline && /(^|\/)(a11y|interactive-a11y)\.spec\.ts$/.test(u.file)) return false
+    const seenKeys = new Set()
+    for (const t of u.tests) {
+      if (!Array.isArray(t?.titlePath) || t.titlePath.length === 0 || typeof t.titleKey !== 'string' || !t.titleKey) {
+        return false
+      }
+      for (const seg of t.titlePath) {
+        if (typeof seg !== 'string' || seg.length === 0 || seg !== seg.trim() || UNSAFE_TITLE_SEGMENT.test(seg)) {
+          return false
+        }
+      }
+      if (seenKeys.has(t.titleKey)) return false
+      seenKeys.add(t.titleKey)
+    }
+    return true
+  }
+
+  const expanded = []
+  let splitFiles = 0
+  for (const u of weightedUnits) {
+    if (!isSafeToSplit(u)) {
+      expanded.push(u)
+      continue
+    }
+    splitFiles += 1
+    const avgMs = u.weightMs / u.testCount
+    for (const t of u.tests) {
+      const hit = lookupDuration(durationsMap, `${unitKey(u.project, u.file)}::${t.titleKey}`)
+      expanded.push({
+        project: u.project,
+        file: u.file,
+        testCount: 1,
+        titlePath: t.titlePath,
+        titleKey: t.titleKey,
+        split: true,
+        weightMs: hit ?? avgMs,
+        source: hit !== null ? 'history' : 'fallback',
+      })
+    }
+  }
+  return { units: expanded, splitFiles }
 }
 
 /**
@@ -276,17 +379,27 @@ export function packShards(weightedUnits, shardCount) {
 }
 
 /**
- * 生成 Playwright `--test-list` 文件内容：每行 `[project] > file`，按 file、project 排序。
- * 注意：Playwright 1.65 的 loadTestList 以 `>`（或 `›`）切分 project 与 file，只写空格会报 Malformed。
+ * 生成 Playwright `--test-list` 文件内容：整文件单元输出 `[project] > file`，拆分用例输出
+ * `[project] > file > ...titlePath`，按 file、project、titleKey 排序。
+ * 注意：Playwright 1.65 的 loadTestList 以 `>`（或 `›`）切分 project、file 与 titlePath，只写空格会报 Malformed。
  */
 export function formatTestList(units) {
   if (units.length === 0) return ''
-  const sorted = [...units].sort((a, b) => cmpStr(a.file, b.file) || cmpStr(a.project, b.project))
-  return `${sorted.map((u) => `[${u.project}] > ${toPosix(u.file)}`).join('\n')}\n`
+  const sorted = [...units].sort(
+    (a, b) => cmpStr(a.file, b.file) || cmpStr(a.project, b.project) || cmpStr(a.titleKey ?? '', b.titleKey ?? ''),
+  )
+  return `${sorted
+    .map((u) =>
+      Array.isArray(u.titlePath)
+        ? `[${u.project}] > ${toPosix(u.file)} > ${u.titlePath.join(' > ')}`
+        : `[${u.project}] > ${toPosix(u.file)}`,
+    )
+    .join('\n')}\n`
 }
 
 /**
- * 从 Playwright JSON 运行报告（results.json）提取各 `(project, file)` 实际耗时总和（含 retry）。
+ * 从 Playwright JSON 运行报告（results.json）提取各 `(project, file)` 实际耗时总和（含 retry）；
+ * 对总耗时 > 60_000ms 的重文件额外输出 `${project}::${file}::${titleKey}` 单条用例耗时，供拆分查表。
  * @param {object[]} reports
  * @returns {Record<string, number>}
  */
@@ -294,44 +407,49 @@ export function harvestDurations(reports) {
   if (!Array.isArray(reports) || reports.length === 0) {
     throw new Error('[plan-shards] --harvest 至少需要一个 results.json')
   }
-  const totals = new Map()
-
-  const visitSpec = (spec, fallbackFile) => {
-    const file = toPosix(spec?.file || fallbackFile || '')
-    if (!file) return
-    for (const t of spec?.tests ?? []) {
-      const project = t?.projectName || t?.projectId
-      if (!project) continue
-      for (const r of t?.results ?? []) {
-        if (!isPositiveFinite(r?.duration)) continue
-        const key = unitKey(project, file)
-        totals.set(key, (totals.get(key) ?? 0) + r.duration)
-      }
-    }
-  }
-
-  const visitSuite = (suite, fallbackFile) => {
-    if (!suite || typeof suite !== 'object') return
-    const file = suite.file || fallbackFile
-    for (const spec of suite.specs ?? []) visitSpec(spec, file)
-    for (const child of suite.suites ?? []) visitSuite(child, file)
-  }
+  const fileTotals = new Map()
+  const testTotals = new Map()
 
   for (const report of reports) {
     if (!report || typeof report !== 'object') throw new Error('[plan-shards] results.json 不是合法对象')
     if (Array.isArray(report.errors) && report.errors.length > 0) {
       throw new Error('[plan-shards] results.json 含 errors，拒绝收割（fail closed）')
     }
-    for (const suite of report.suites ?? []) visitSuite(suite, undefined)
+    walkReportSuites(report.suites, (spec, { file, describes }) => {
+      if (!file) return
+      const titleKey = [...describes, String(spec?.title ?? '')].join(' > ')
+      for (const t of spec?.tests ?? []) {
+        const project = t?.projectName || t?.projectId
+        if (!project) continue
+        for (const r of t?.results ?? []) {
+          if (!isPositiveFinite(r?.duration)) continue
+          const fKey = unitKey(project, file)
+          fileTotals.set(fKey, (fileTotals.get(fKey) ?? 0) + r.duration)
+          const tKey = `${fKey}::${titleKey}`
+          testTotals.set(tKey, (testTotals.get(tKey) ?? 0) + r.duration)
+        }
+      }
+    })
   }
 
-  if (totals.size === 0) {
+  if (fileTotals.size === 0) {
     throw new Error('[plan-shards] 未能从 results.json 提取到任何有效耗时（0 条）')
   }
 
   const out = {}
-  for (const key of [...totals.keys()].sort(cmpStr)) {
-    out[key] = Math.round(totals.get(key))
+  for (const key of [...fileTotals.keys()].sort(cmpStr)) {
+    out[key] = Math.round(fileTotals.get(key))
+  }
+  const heavyPrefixes = [...fileTotals.entries()]
+    .filter(([, ms]) => ms > SPLIT_MIN_FILE_MS)
+    .map(([key]) => `${key}::`)
+    .sort(cmpStr)
+  if (heavyPrefixes.length > 0) {
+    for (const tKey of [...testTotals.keys()].sort(cmpStr)) {
+      if (heavyPrefixes.some((prefix) => tKey.startsWith(prefix))) {
+        out[tKey] = Math.round(testTotals.get(tKey))
+      }
+    }
   }
   return out
 }
@@ -417,12 +535,25 @@ function runHarvest(opts) {
   const harvested = harvestDurations(reports)
   const target = resolve(process.cwd(), opts.durations || 'scripts/e2e/shard-durations.json')
   const existing = existsSync(target) ? readDurationsMap(target) : {}
+  const refreshedFilePrefixes = Object.keys(harvested)
+    .filter((k) => k.split('::').length === 2)
+    .map((k) => `${k}::`)
   const merged = {}
   for (const [k, v] of Object.entries(existing)) {
-    if (isPositiveFinite(v)) merged[k] = v
+    if (!isPositiveFinite(v)) continue
+    // 本次重新收割到的文件，先剔除其旧单条用例 key，防标题变更后残留过期用例耗时
+    if (refreshedFilePrefixes.some((prefix) => k.startsWith(prefix))) continue
+    merged[k] = v
   }
   Object.assign(merged, harvested)
-  if (existing._meta && typeof existing._meta === 'object') merged._meta = existing._meta
+  if (typeof opts['meta-note'] === 'string' && opts['meta-note'].trim()) {
+    merged._meta = { note: opts['meta-note'].trim() }
+  } else {
+    merged._meta =
+      existing._meta && typeof existing._meta === 'object'
+        ? existing._meta
+        : { note: 'e2e 分片历史耗时基线（ms，key = <project>::<file>[::<titleKey>]）' }
+  }
 
   const sorted = {}
   for (const k of Object.keys(merged).sort(cmpStr)) sorted[k] = merged[k]
@@ -430,12 +561,20 @@ function runHarvest(opts) {
   writeFileSync(target, `${JSON.stringify(sorted, null, 2)}\n`)
 
   const byProject = {}
+  let harvestedFiles = 0
+  let harvestedTests = 0
   for (const [k, v] of Object.entries(harvested)) {
     const proj = k.slice(0, k.indexOf('::'))
-    byProject[proj] = (byProject[proj] ?? 0) + v
+    if (k.split('::').length === 2) {
+      harvestedFiles += 1
+      byProject[proj] = (byProject[proj] ?? 0) + v
+    } else {
+      harvestedTests += 1
+    }
   }
   console.log(
-    `[plan-shards] 已收割 ${Object.keys(harvested).length} 个单元耗时 → ${target}（合并后共 ${Object.keys(sorted).length} 条）`,
+    `[plan-shards] 已收割 ${harvestedFiles} 个文件单元 + ${harvestedTests} 条重文件用例耗时 → ${target}` +
+      `（合并后共 ${Object.keys(sorted).length - 1} 条）`,
   )
   for (const [proj, ms] of Object.entries(byProject)) {
     console.log(`  ${proj}: 总耗时 ${(ms / 60000).toFixed(2)} min`)
@@ -462,11 +601,16 @@ function runPlan(opts) {
   const listJson = opts['list-json']
     ? JSON.parse(readFileSync(resolve(process.cwd(), opts['list-json']), 'utf8'))
     : collectListJson(suite)
-  const units = parseListJson(listJson)
+  const detailed = parseListJsonDetailed(listJson)
   const durationsPath = resolve(process.cwd(), opts.durations || 'scripts/e2e/shard-durations.json')
   const durationsMap = readDurationsMap(durationsPath)
-  const weighted = computeUnitWeights(units, durationsMap)
-  const { shards, loadsMs, maxMinRatio } = packShards(weighted, shardCount)
+  const weighted = computeUnitWeights(detailed, durationsMap)
+  const { units: packableUnits, splitFiles } = splitOversizedUnits(weighted, {
+    shardCount,
+    durationsMap,
+    env: process.env,
+  })
+  const { shards, loadsMs, maxMinRatio } = packShards(packableUnits, shardCount)
 
   if (onlyShard !== null && shards[onlyShard - 1].length === 0) {
     throw new Error(`[plan-shards] 第 ${onlyShard} 片为空（fail closed）`)
@@ -475,8 +619,8 @@ function runPlan(opts) {
   const outDir = resolve(process.cwd(), opts.out || 'test-results/shards')
   mkdirSync(outDir, { recursive: true })
 
-  const historyUnits = weighted.filter((u) => u.source === 'history').length
-  const totalTests = weighted.reduce((acc, u) => acc + u.testCount, 0)
+  const historyUnits = packableUnits.filter((u) => u.source === 'history').length
+  const totalTests = packableUnits.reduce((acc, u) => acc + u.testCount, 0)
   const totalWeightMs = loadsMs.reduce((acc, v) => acc + v, 0)
 
   const shardSummaries = shards.map((shard, i) => {
@@ -487,7 +631,10 @@ function runPlan(opts) {
     return {
       shard: i + 1,
       file: fileName,
-      files: shard.length,
+      files: new Set(shard.map((u) => u.file)).size,
+      projectFiles: new Set(shard.map((u) => unitKey(u.project, u.file))).size,
+      units: shard.length,
+      splitUnits: shard.filter((u) => u.split).length,
       tests,
       weightMs: Math.round(loadsMs[i]),
       minutes: Number((loadsMs[i] / 60000).toFixed(2)),
@@ -500,24 +647,27 @@ function runPlan(opts) {
   const summary = {
     suite,
     shardCount,
-    totalFiles: new Set(weighted.map((u) => u.file)).size,
-    totalUnits: weighted.length,
+    totalFiles: new Set(packableUnits.map((u) => u.file)).size,
+    totalProjectFiles: new Set(packableUnits.map((u) => unitKey(u.project, u.file))).size,
+    totalUnits: packableUnits.length,
+    splitFiles,
     totalTests,
     totalWeightMs: Math.round(totalWeightMs),
     maxMinRatio: Number(maxMinRatio.toFixed(4)),
-    historyHitRate: Number((historyUnits / weighted.length).toFixed(4)),
+    historyHitRate: Number((historyUnits / packableUnits.length).toFixed(4)),
     shards: shardSummaries,
   }
   writeFileSync(join(outDir, `${suite}-summary.json`), `${JSON.stringify(summary, null, 2)}\n`)
 
   console.log(
-    `[plan-shards] suite=${suite} 共 ${summary.totalFiles} 文件 / ${summary.totalUnits} 单元 / ${totalTests} 用例，` +
+    `[plan-shards] suite=${suite} 共 ${summary.totalFiles} 文件 / ${summary.totalProjectFiles} 个 (project, file) / ` +
+      `${summary.totalUnits} 调度单元（拆分 ${splitFiles} 个超大文件）/ ${totalTests} 用例，` +
       `history 命中率 ${(summary.historyHitRate * 100).toFixed(1)}%，最大/最小片比 ${summary.maxMinRatio}`,
   )
   for (const s of shardSummaries) {
     console.log(
-      `  片 ${s.shard}/${shardCount}: ${s.files} 文件 | ${s.tests} 用例 | 预估 ${s.minutes.toFixed(2)} min | ` +
-        `history ${(s.historyHitRate * 100).toFixed(1)}% (${s.historyUnits}/${s.files}) → ${s.file}`,
+      `  片 ${s.shard}/${shardCount}: ${s.files} 文件 (${s.projectFiles} project-file) / ${s.units} 单元（拆 ${s.splitUnits}）| ` +
+        `${s.tests} 用例 | 预估 ${s.minutes.toFixed(2)} min | history ${(s.historyHitRate * 100).toFixed(1)}% (${s.historyUnits}/${s.units}) → ${s.file}`,
     )
   }
   if (onlyShard !== null) {
