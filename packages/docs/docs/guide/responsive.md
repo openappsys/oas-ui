@@ -76,7 +76,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | 表单下拉 | `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` 的下拉面板（PC 展开形态；移动端底部抽屉形态见下方豁免表）、`oas-auto-complete` / `oas-mentions` 建议面板、`oas-color-picker` 取色面板（`inline` 内嵌形态不 portal） |
 | 锚定下拉 | `oas-dropdown` 菜单面板、`oas-popconfirm` 气泡、`oas-context-menu` 右键菜单 |
 | 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮 |
-| 高层浮层 | `oas-modal` 对话框与遮罩、`oas-drawer` 面板与遮罩（未设 `append-to` 时默认挂 body/全屏宿主，显式 `append-to` 优先）、`oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
+| 高层浮层 | `oas-modal` 对话框与遮罩、`oas-drawer` 面板与遮罩（未设 `append-to` 时默认挂 body/全屏宿主，显式 `append-to` 优先）、`oas-upload` 图片预览与裁剪对话框（窄容器舞台缩放经 `data-crop-scale` 镜像保持）、`oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
 | 数据与业务 | `oas-table` 的过滤面板与单元格溢出提示（共用 `portal` 属性）、`oas-avatar-group` 折叠弹层、`oas-chart` 悬停浮层、`oas-kanban` 卡片移动菜单、`oas-coupon` 列表浮层（`list` 形态）、`oas-filter` 抽屉形态面板 |
 
 ### 恒原位与豁免清单
@@ -89,7 +89,6 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | `oas-modal` / `oas-drawer` 的回退开关 | 两者未设 `append-to` 时默认 portal；仅当显式设 `portal="off"`（或 SSR 渲染段直出快照）时保持组件 shadow 原位 |
 | `append-to` 语义组件未设 `append-to` 时 | `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` 的 portal 挂载走 `append-to` 显式指定目标容器（opt-in）；缺省原位、行为不变 |
 | `oas-menubar` 子菜单、`oas-breadcrumb` 溢出菜单 | 组件内部局部 absolute 定位，面板不逃逸组件盒（breadcrumb 导航条以 `overflow-x: clip; overflow-y: visible` 放行纵轴，横轴仍裁剪） |
-| `oas-upload` 预览 / 裁剪对话框 | 组件 shadow 内原位 fixed 全屏层，未接入共享 portal 设施 |
 | `oas-floating-panel` | 原位栖身的 fixed 拖拽面板，经共享层级账本登记（参与跨浮层层级协调，不做 DOM 搬移） |
 
 > 豁免的已知边界：glass 主题（`--oas-glass-blur` 非 `none`）下，恒原位的内嵌抽屉若外层容器带 `backdrop-filter`（如 modal 内嵌 date-picker 的移动形态），抽屉锚定到该容器而非视口（默认主题 `--oas-glass-blur: none` 不受影响）。
@@ -109,6 +108,7 @@ portal 面板缺省挂在 body，而浏览器全屏（Fullscreen API）只渲染
 - **动态迁移**：面板打开期间进出全屏，共享 `fullscreenchange` 监听（标准 + webkit 前缀双挂）对活跃 portal 会话无损迁移挂载点——面板引用、锚点、桥接节点、焦点全部保持，不销毁会话；末个会话销毁即断开监听。
 - **显式 `append-to` 优先**：指定了目标容器的会话尊重调用方，不做全屏劫持、不参与迁移。
 - **辨析**：`oas-modal` 的 `fullscreen` 属性是 CSS 铺满视口（组件形态），与浏览器 Fullscreen API 正交，互不改写。
+- **原生 top-layer 试点（opt-in）**：`oas-modal` / `oas-drawer` 设 `top-layer` 后，模态以 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），从标准层面免疫祖先包含块捕获与 z-index 竞争；其内部打开的浮层自动归入该顶层宿主，不被原生模态屏蔽；不支持的环境自动回退共享 `div` portal。
 
 ## 模态背景 `inert` 与可访问性
 

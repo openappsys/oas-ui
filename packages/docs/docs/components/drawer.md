@@ -180,6 +180,8 @@ description: 从屏幕边缘滑出的浮层面板，常用于筛选条件、详�
 
 portal 态下面板位于 `.oas-portal-drawer` 宿主的 shadow 内：样式定制首选 CSS 变量（随面板自动转发，明暗主题切换自动跟随）；文档级 `::part` 选择器改用 `.oas-portal-drawer::part(panel)` 等宿主类选择器（`portal="off"` 原位态仍可用 `oas-drawer::part(panel)`）。
 
+> **原生 top-layer 试点（opt-in）**：设 `top-layer` 后，模态经 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入该 `<dialog>`；不支持的环境自动回退共享 `div` portal。
+
 <DemoBlock title="destroy-on-close / 显式 append-to">
   <oas-space>
     <oas-button onclick="document.querySelector('#drawer-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
@@ -449,6 +451,7 @@ onMounted(async () => {
 | `snap-points` | 吸附点数组（逗号分隔；≤1 视为视口高度比例，>1 为像素，如 `0.35,0.6`）：bottom/top 抽屉拖拽释放后吸附最近点，打开初始吸附最高点；bottom + `snap-points` 隐含启用手势 | — | — |
 | `swipeable` | 启用手势：从拖拽把手/标题栏拖拽关闭（位移超面板尺寸 35% 或快速甩动判定关闭）；`snap-points`（bottom/top）隐含开启 | `boolean` | — |
 | `title` | 标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
+| `top-layer` | 原生顶层后端试点（opt-in，布尔属性）：开启且环境支持时，模态以 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入所属顶层宿主；不支持环境自动回退共享 `div` portal | `boolean` | — |
 | `visible` | 是否显示 | `boolean` | — |
 | `width` | 抽屉宽度（px 或百分比），优先级高于 `size` | — | — |
 | `z-index` | 显式层级基准：叠加在 `--oas-z-index-base` 之上（面板比遮罩高 1）；缺省走 overlay 档位 `--oas-z-overlay`，嵌套打开时随栈深递增 | — | — |

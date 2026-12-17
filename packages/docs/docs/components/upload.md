@@ -6,7 +6,7 @@ description: 点击或拖拽选择文件，展示文件列表与上传进度。�
 
 点击或拖拽选择文件，展示文件列表与上传进度。支持真实上传通道（`action` XHR / `custom-request` 逃生舱）、上传前校验转换、失败重试与取消。
 
-> 裁剪对话框按宿主容器宽度降档（`@container oas-upload`：≤400px 整体收紧、≤340px 舞台再缩小），与视口宽度无关。依赖容器查询（Baseline Widely 2025-08 / iOS 16+）。
+> 预览与裁剪对话框默认 portal 到 body 级宿主（`portal="on"`，`portal="off"` 回退组件 shadow 原位），逃逸 `transform` / `overflow: hidden` 卡片裁剪。裁剪对话框按宿主容器宽度降档（`ResizeObserver` 观察宿主宽并写 `data-crop-scale` 镜像到 portal 宿主，同时保留 `@container oas-upload`：≤400px 整体收紧、≤340px 舞台再缩小），与视口宽度无关，portal 与原位行为一致。
 
 ## 基础用法
 
@@ -587,6 +587,7 @@ form.rules = {
 | `multiple` | 多选 | `boolean` | — |
 | `name` | 上传文件的表单字段名（默认 `file`） | `string` | — |
 | `paste` | 粘贴上传（默认关；开启后粘贴剪贴板文件入列） | `boolean` | — |
+| `portal` | 浮层挂载：默认 `on`——图片预览与裁剪对话框打开时挂入 body 级共享 portal 宿主（窄容器裁剪舞台缩放经 `data-crop-scale` 镜像保持），关闭即还原组件 shadow；`off` 回退组件 shadow 原位（逃逸 `transform` / `overflow: hidden` 祖先裁剪）；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `replace` | max-count=1 时替换语义（新文件替换旧文件而非拒绝） | `boolean` | — |
 | `required` | 必填标记（驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
 | `show-file-list` | 文件列表显隐（`"false"` 隐藏，仅保留拖拽区） | `string` | `true` |

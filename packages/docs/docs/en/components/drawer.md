@@ -180,6 +180,8 @@ Stacked drawers get automatic stack management: later openers sit on top (increm
 
 In portal mode the panel lives in the `.oas-portal-drawer` host's shadow: prefer CSS variables for customization (forwarded automatically and following light/dark theme switches); for document-level `::part` selectors use host-class selectors such as `.oas-portal-drawer::part(panel)` (`oas-drawer::part(panel)` still works in `portal="off"` in-place mode).
 
+> **Native top-layer pilot (opt-in)**: with `top-layer` set, modals mount into the browser top layer via `<dialog>.showModal()` (`no-mask` non-modal mode uses the Popover API without locking the background), and nested overlays mount inside that `<dialog>`; unsupported environments fall back to the shared `div` portal.
+
 <DemoBlock title="destroy-on-close / explicit append-to">
   <oas-space>
     <oas-button onclick="document.querySelector('#drawer-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
@@ -449,6 +451,7 @@ onMounted(async () => {
 | `snap-points` | Snap points array (comma-separated; values ≤1 are viewport-height fractions, >1 are pixels, e.g. `0.35,0.6`): bottom/top drawers snap to the nearest point on release and start at the highest point; bottom + `snap-points` implies gestures | — | — |
 | `swipeable` | Enable gestures: drag from the handle/title bar to close (past 35% of the panel size or a fast fling); implied by `snap-points` (bottom/top) | `boolean` | — |
 | `title` | Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the "title" slot for rich content | `string` | — |
+| `top-layer` | Native top-layer backend pilot (opt-in boolean): when set and supported, modals mount into the browser top layer via `<dialog>.showModal()` (`no-mask` non-modal mode uses the Popover API to enter the top layer without locking the background), and nested overlays automatically mount inside their owning top-layer host; unsupported environments fall back to the shared `div` portal | `boolean` | — |
 | `visible` | Whether shown | `boolean` | — |
 | `width` | Drawer width (px or percentage), takes precedence over `size` | — | — |
 | `z-index` | Explicit z-index base: stacked on `--oas-z-index-base` (the panel sits 1 above the mask); defaults to the overlay tier `--oas-z-overlay`, incrementing with stack depth when nested | — | — |

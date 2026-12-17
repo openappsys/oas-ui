@@ -149,6 +149,11 @@
       "type": "string",
       "default": "on",
       "observed": true
+    },
+    {
+      "name": "top-layer",
+      "type": "boolean",
+      "observed": true
     }
   ],
   "props": [

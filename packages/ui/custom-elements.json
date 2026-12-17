@@ -11548,6 +11548,13 @@
               "default": ""
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "crop",
               "type": {
                 "text": "boolean"
@@ -15598,6 +15605,12 @@
                 "text": "string"
               },
               "default": "on"
+            },
+            {
+              "name": "top-layer",
+              "type": {
+                "text": "boolean"
+              }
             }
           ],
           "events": [
@@ -15944,6 +15957,12 @@
                 "text": "string"
               },
               "default": "on"
+            },
+            {
+              "name": "top-layer",
+              "type": {
+                "text": "boolean"
+              }
             }
           ],
           "events": [

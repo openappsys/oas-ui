@@ -6,7 +6,7 @@ description: Click or drag to select files; displays the file list and upload pr
 
 Click or drag to select files; displays the file list and upload progress. Supports a real upload channel (`action` XHR / `custom-request` escape hatch), before-upload validation & transform, failure retry and cancel.
 
-> The crop dialog steps down by host container width (`@container oas-upload`: tighter padding at ≤400px, smaller stage at ≤340px), independent of the viewport. Requires container queries (Baseline Widely 2025-08 / iOS 16+).
+> Preview and crop dialogs portal to a body-level host by default (`portal="on"`; `portal="off"` keeps them in the component shadow), escaping `transform` / `overflow: hidden` card clipping. The crop dialog steps down by host container width (a `ResizeObserver` measures the host width and mirrors `data-crop-scale` onto the portal host, alongside `@container oas-upload`: tighter padding at ≤400px, smaller stage at ≤340px), independent of the viewport and identical in portal and in-place modes.
 
 ## Basic Usage
 
@@ -588,6 +588,7 @@ These four behaviors are current by design (not pending fixes) — align expecta
 | `multiple` | Multiple selection | `boolean` | — |
 | `name` | Form field name for the file (default `file`) | `string` | — |
 | `paste` | Paste upload (off by default; clipboard files enter the list when on) | `boolean` | — |
+| `portal` | Overlay mounting: defaults to `on` — image preview and crop dialogs mount into a body-level shared portal host while open (narrow-container crop stage zoom is preserved via mirrored `data-crop-scale`), restored to the component shadow on close; `off` keeps them in-place inside the component shadow (escapes `transform` / `overflow: hidden` ancestor clipping); SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `replace` | Replace semantics at max-count=1 (new file replaces the old instead of being rejected) | `boolean` | — |
 | `required` | Required marker (drives the native valueMissing validation chain; not passed through to the inner control) | `boolean` | — |
 | `show-file-list` | File list visibility (`"false"` hides it, keeping only the drop zone) | `string` | `true` |

@@ -451,6 +451,8 @@ When `oas-before-close` is blocked with `preventDefault()` (unsaved-data protect
 
 In portal mode the panel lives in the `.oas-portal-modal` host's shadow: prefer CSS variables for customization (forwarded automatically and following light/dark theme switches); for document-level `::part` selectors use host-class selectors such as `.oas-portal-modal::part(dialog)` (`oas-modal::part(dialog)` still works in `portal="off"` in-place mode).
 
+> **Native top-layer pilot (opt-in)**: with `top-layer` set, modals mount into the browser top layer via `<dialog>.showModal()` (`no-mask` non-modal mode uses the Popover API without locking the background), and nested overlays mount inside that `<dialog>`; unsupported environments fall back to the shared `div` portal.
+
 <DemoBlock title="destroy-on-close / explicit append-to">
   <oas-space>
     <oas-button onclick="fillModalDestroy(); document.querySelector('#modal-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
@@ -763,6 +765,7 @@ onMounted(async () => {
 | `size` | Size preset: `sm` (400px) / `lg` (720px); an explicit `width` wins; invalid values fall back to the theme default 520px | `ModalSizePreset` | — |
 | `sticky-footer` | Sticky footer: the body scrolls within `--oas-modal-body-max-height` (default 60vh) while the footer stays pinned to the dialog bottom instead of scrolling away; exempt under fullscreen (data-fullscreen). Off by default — layout is unchanged when not set (non-breaking) | — | — |
 | `title` | Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use the "title" slot for rich content | `string` | — |
+| `top-layer` | Native top-layer backend pilot (opt-in boolean): when set and supported, modals mount into the browser top layer via `<dialog>.showModal()` (`no-mask` non-modal mode uses the Popover API to enter the top layer without locking the background), and nested overlays automatically mount inside their owning top-layer host; unsupported environments fall back to the shared `div` portal | `boolean` | — |
 | `transition` | Open/close animation preset: `zoom` (default, fade + scale, scale origin follows the click position before opening) / `fade` (opacity only) / `none` (no transition, instant) | — | — |
 | `trigger` | Declarative trigger element id: clicking the element sets `visible` to open the modal (does not touch the controlled model); silently retries on later updates when the element is missing | — | — |
 | `type` | Semantic variant: `info`/`success`/`warning`/`error`, renders the matching semantic icon above the content | `ModalVariant` | — |

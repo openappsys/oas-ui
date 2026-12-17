@@ -451,6 +451,8 @@ description: 模态对话框，用于需要用户确认或输入的中断场景�
 
 portal 态下面板位于 `.oas-portal-modal` 宿主的 shadow 内：样式定制首选 CSS 变量（随面板自动转发，明暗主题切换自动跟随）；文档级 `::part` 选择器改用 `.oas-portal-modal::part(dialog)` 等宿主类选择器（`portal="off"` 原位态仍可用 `oas-modal::part(dialog)`）。
 
+> **原生 top-layer 试点（opt-in）**：设 `top-layer` 后，模态经 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入该 `<dialog>`；不支持的环境自动回退共享 `div` portal。
+
 <DemoBlock title="destroy-on-close / 显式 append-to">
   <oas-space>
     <oas-button onclick="fillModalDestroy(); document.querySelector('#modal-destroy').setAttribute('visible','')">destroy-on-close</oas-button>
@@ -763,6 +765,7 @@ onMounted(async () => {
 | `size` | 尺寸预设：`sm`（400px）/ `lg`（720px）；`width` 显式值优先；非法值回落主题默认 520px | `ModalSizePreset` | — |
 | `sticky-footer` | 页脚吸底：正文区在 `--oas-modal-body-max-height`（默认 60vh）内滚动、页脚常驻对话框底部不随正文滚走；全屏态（data-fullscreen）自动豁免该限高。默认关闭——不设时布局不变（非破坏） | — | — |
 | `title` | 标题文案（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |
+| `top-layer` | 原生顶层后端试点（opt-in，布尔属性）：开启且环境支持时，模态以 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入所属顶层宿主；不支持环境自动回退共享 `div` portal | `boolean` | — |
 | `transition` | 开合动画预设：`zoom`（默认，淡入 + 缩放，缩放原点跟随打开前的点击位置）/ `fade`（仅透明度）/ `none`（无过渡即时显隐） | — | — |
 | `trigger` | 声明式触发元素 id：点击该元素设置 `visible` 打开弹窗（不动受控模型）；元素不存在时静默，后续 update 重试 | — | — |
 | `type` | 语义变体：`info`/`success`/`warning`/`error`，正文顶部渲染对应语义图标 | `ModalVariant` | — |

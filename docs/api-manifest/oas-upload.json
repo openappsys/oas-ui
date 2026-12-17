@@ -106,6 +106,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "crop",
       "type": "boolean",
       "observed": true

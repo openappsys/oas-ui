@@ -1483,6 +1483,7 @@
       "width": "抽屉宽度（px 或百分比），优先级高于 `size`",
       "append-to": "显式 portal 挂载点：把遮罩与面板移入目标容器（`body` 或 CSS 选择器）内的独立 shadow（样式作用域保真），优先于 `portal` 开关；选择器未命中时移回组件 shadow 原位",
       "portal": "portal 开关：默认 `on`——未设 `append-to` 时打开即把遮罩与面板挂入 `document.body`（或组件所在全屏容器）下的独立 portal 宿主（注入同份样式、桥接全部插槽并转发主题变量与排版上下文），关闭动画播完后拆回组件 shadow；`off` 回退组件 shadow 原位。显式 `append-to` 优先于本开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位",
+      "top-layer": "原生顶层后端试点（opt-in，布尔属性）：开启且环境支持时，模态以 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入所属顶层宿主；不支持环境自动回退共享 `div` portal",
       "inert-background": "模态背景 inert 屏蔽：默认 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景",
       "cancel-text": "取消按钮文案；缺省走 locale `drawer.cancel`",
       "destroy-on-close": "关闭动画完成后清空宿主子内容（下次打开重新渲染）",
@@ -3049,6 +3050,7 @@
       "width": "对话框宽度（px 或百分比）",
       "append-to": "显式 portal 挂载点：把遮罩与对话框移入目标容器（`body` 或 CSS 选择器）内的独立 shadow（样式作用域保真），优先于 `portal` 开关；选择器未命中时移回组件 shadow 原位",
       "portal": "portal 开关：默认 `on`——未设 `append-to` 时打开即把遮罩与对话框挂入 `document.body`（或组件所在全屏容器）下的独立 portal 宿主（注入同份样式、桥接全部插槽并转发主题变量与排版上下文），关闭动画播完后拆回组件 shadow；`off` 回退组件 shadow 原位。显式 `append-to` 优先于本开关；SSR 渲染段与内嵌他组件 shadow（`getRootNode() !== document`）恒原位",
+      "top-layer": "原生顶层后端试点（opt-in，布尔属性）：开启且环境支持时，模态以 `<dialog>.showModal()` 挂入浏览器 top-layer（`no-mask` 非模态改用 Popover API 进 top-layer 而不锁背景），嵌套浮层自动归入所属顶层宿主；不支持环境自动回退共享 `div` portal",
       "inert-background": "模态背景 inert 屏蔽：默认 `on`——打开（无 `no-mask`）时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景",
       "confirm-on-enter": "显式开启后回车触发确定（仅最上层响应；弹窗内无文本输入控件且焦点不在按钮/链接等原生交互控件上才生效，防双触发；默认关闭）",
       "destroy-on-close": "关闭动画完成后清空宿主子内容（下次打开重新渲染）",
@@ -5636,7 +5638,8 @@
       "required": "必填标记（驱动原生校验链 valueMissing；不透传内层控件）",
       "crop": "图片上传前裁剪（picture/picture-card + accept 含图片时生效）：选择后弹内建裁剪对话框，确认以 canvas 裁剪结果入列",
       "crop-aspect": "裁剪固定宽高比（如 `1:1`、`16:9`）；非法/缺省为自由比例",
-      "storage-key": "文件列表元数据持久化键（opt-in）：写入 localStorage（`{ name, size, type, status, url? }`，**不含文件内容**）；刷新后回显——done 恢复为已完成（不可重传、hover 提示已持久化），error/待处理恢复为待处理并派发一次 oas-change；改键即时重载、移除即停止写入；坏 JSON/版本不符静默忽略"
+      "storage-key": "文件列表元数据持久化键（opt-in）：写入 localStorage（`{ name, size, type, status, url? }`，**不含文件内容**）；刷新后回显——done 恢复为已完成（不可重传、hover 提示已持久化），error/待处理恢复为待处理并派发一次 oas-change；改键即时重载、移除即停止写入；坏 JSON/版本不符静默忽略",
+      "portal": "浮层挂载：默认 `on`——图片预览与裁剪对话框打开时挂入 body 级共享 portal 宿主（窄容器裁剪舞台缩放经 `data-crop-scale` 镜像保持），关闭即还原组件 shadow；`off` 回退组件 shadow 原位（逃逸 `transform` / `overflow: hidden` 祖先裁剪）；SSR 与内嵌他组件 shadow 恒原位"
     },
     "events": {
       "oas-change": "文件列表变化，`detail: { files, value }`（`files` 为条目快照；`value` 为可提交文件元数据 JSON `[{ name, size, type }]`，空列表为 `''`，供 oas-form 派生 oas-values-change）",

@@ -76,7 +76,7 @@ Anchored / fullscreen overlays rendered in-place with `position: fixed` get thei
 | Form dropdowns | Dropdown panels of `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` (desktop expanded form; the mobile bottom-drawer form is exempted below), suggestion panels of `oas-auto-complete` / `oas-mentions`, the `oas-color-picker` panel (the `inline` embedded form does not portal) |
 | Anchored dropdowns | `oas-dropdown` menu panel, `oas-popconfirm` bubble, `oas-context-menu` menu |
 | Navigation and command | The "more" dropdown and tab context menu of `oas-tabs` (one shared `portal` attribute), the viewport mega panel / overflow-panel / backdrop of `oas-navigation-menu` (backdrop follows the attribute), the mobile drawer layer (mask + panel) / collapsed flyout / mobile trigger of `oas-sidebar` |
-| High-layer overlays | `oas-modal` dialog and mask, `oas-drawer` panel and mask (without `append-to` they portal to a body/fullscreen host by default; an explicit `append-to` wins), `oas-bottom-sheet` (the `passive` embedded-driven mode does not portal), `oas-share-sheet`, `oas-backdrop`, `oas-curtain`, `oas-page-loading` |
+| High-layer overlays | `oas-modal` dialog and mask, `oas-drawer` panel and mask (without `append-to` they portal to a body/fullscreen host by default; an explicit `append-to` wins), `oas-upload` image preview and crop dialogs (narrow-container stage zoom preserved via mirrored `data-crop-scale`), `oas-bottom-sheet` (the `passive` embedded-driven mode does not portal), `oas-share-sheet`, `oas-backdrop`, `oas-curtain`, `oas-page-loading` |
 | Data and commerce | Filter panel and cell overflow tooltip of `oas-table` (one shared `portal` attribute), the `oas-avatar-group` overflow panel, the `oas-chart` hover tooltip, the `oas-kanban` card move menu, the `oas-coupon` list overlay (`list` form), the `oas-filter` drawer-form panel |
 
 ### Kept in-place: the exemption list
@@ -89,7 +89,6 @@ Anchored / fullscreen overlays rendered in-place with `position: fixed` get thei
 | `oas-modal` / `oas-drawer` opt-out switch | Without `append-to`, both portal by default; they stay in the component shadow only when `portal="off"` is set explicitly (or during SSR snapshot rendering) |
 | `append-to`-scoped components without `append-to` | Portaling for `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` goes through `append-to` (opt-in target container); the default stays in-place and unchanged |
 | `oas-menubar` submenus, `oas-breadcrumb` overflow menu | Locally absolutely positioned internals that never leave the component box (the breadcrumb nav uses `overflow-x: clip; overflow-y: visible` to release the vertical axis while still clipping horizontally) |
-| `oas-upload` preview / crop dialogs | In-place fixed fullscreen layers inside the component shadow, not wired to the shared portal facility |
 | `oas-floating-panel` | An in-place fixed draggable panel registered in the shared layer ledger (participates in cross-overlay stacking coordination, no DOM moves) |
 
 > Known edge of the exemptions: under the glass theme (non-`none` `--oas-glass-blur`), an in-place embedded drawer inside a `backdrop-filter` container (e.g. a date-picker nested in a modal in mobile form) anchors to that container instead of the viewport (the default theme's `--oas-glass-blur: none` is unaffected).
@@ -109,6 +108,7 @@ Portal panels attach to body by default, but browser fullscreen (Fullscreen API)
 - **Dynamic migration**: entering or leaving fullscreen while a panel is open, a shared `fullscreenchange` listener (standard + webkit-prefixed) migrates active portal sessions losslessly — panel references, anchors, bridged nodes and focus are all preserved, the session is not destroyed; the listener disconnects when the last session ends.
 - **Explicit `append-to` wins**: sessions with an explicit target container honor the caller — no fullscreen hijacking, no migration.
 - **Disambiguation**: the `fullscreen` attribute of `oas-modal` is a CSS fill-the-viewport component form; it is orthogonal to the browser Fullscreen API and neither rewrites the other.
+- **Native top-layer pilot (opt-in)**: with `top-layer` set on `oas-modal` / `oas-drawer`, modals mount into the browser top layer via `<dialog>.showModal()` (`no-mask` non-modal mode uses the Popover API without locking the background), immune by specification to ancestor containing-block capture and z-index competition; overlays opened inside it mount into that top-layer host so native modality never hides them; unsupported environments fall back to the shared `div` portal.
 
 ## Modal background `inert` and accessibility
 
