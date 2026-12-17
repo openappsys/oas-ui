@@ -345,6 +345,64 @@ test('窄容器裁剪：320/360px 宿主在 portal 与原位下舞台缩放 0.75
       expect(Math.abs(moved.fx - (geo.fx0 - 24)), '横向拖拽增量 ÷ zoom 还原模型位移').toBeLessThanOrEqual(2)
       expect(Math.abs(moved.fy - (geo.fy0 + 16)), '纵向拖拽增量 ÷ zoom 还原模型位移').toBeLessThanOrEqual(2)
 
+      // 缩放按钮可见且可交互：按钮非空、内嵌图标有实际盒尺寸且可见；真实点击放大 → 读数变大，缩小回落
+      const zoomUi = await page.evaluate(
+        ({ id, mode }) => {
+          const el = document.getElementById(id)!
+          const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-upload-crop')].find(
+            (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+          )
+          const root = (mode === 'on' ? portal?.shadowRoot : el.shadowRoot)!
+          const read = (dir: 'out' | 'in') => {
+            const btn = root.querySelector<HTMLButtonElement>(`.crop-zoom-btn[data-zoom="${dir}"]`)!
+            const icon = btn.querySelector<HTMLElement>('oas-icon')
+            const rect = icon?.getBoundingClientRect()
+            const btnRect = btn.getBoundingClientRect()
+            return {
+              children: btn.childElementCount,
+              iconName: icon?.getAttribute('name') ?? null,
+              iconW: rect?.width ?? 0,
+              iconH: rect?.height ?? 0,
+              btnW: btnRect.width,
+              btnH: btnRect.height,
+              visibility: icon ? getComputedStyle(icon).visibility : 'missing',
+            }
+          }
+          return { out: read('out'), in: read('in') }
+        },
+        { id, mode },
+      )
+      for (const dir of ['out', 'in'] as const) {
+        const info = zoomUi[dir]
+        expect(info.children, `${id} portal=${mode} ${dir} 按钮恰含一个子元素`).toBe(1)
+        expect(info.iconName, `${id} portal=${mode} ${dir} 按钮图标名`).toBe(dir === 'out' ? 'minus' : 'plus')
+        // 图标有实际可渲染盒尺寸且不超出按钮：非空白方框
+        expect(info.iconW, `${id} portal=${mode} ${dir} 图标有可见宽度`).toBeGreaterThanOrEqual(10)
+        expect(info.iconH, `${id} portal=${mode} ${dir} 图标有可见高度`).toBeGreaterThanOrEqual(10)
+        expect(info.iconW, `${id} portal=${mode} ${dir} 图标宽不超出按钮`).toBeLessThanOrEqual(info.btnW)
+        expect(info.iconH, `${id} portal=${mode} ${dir} 图标高不超出按钮`).toBeLessThanOrEqual(info.btnH)
+        expect(info.visibility, `${id} portal=${mode} ${dir} 图标 visibility`).not.toBe('hidden')
+      }
+      const zoomTextOf = (): Promise<string> =>
+        page.evaluate(
+          ({ id, mode }) => {
+            const el = document.getElementById(id)!
+            const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-upload-crop')].find(
+              (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+            )
+            const root = (mode === 'on' ? portal?.shadowRoot : el.shadowRoot)!
+            return root.querySelector<HTMLElement>('.crop-zoom-text')!.textContent ?? ''
+          },
+          { id, mode },
+        )
+      expect(await zoomTextOf(), `${id} portal=${mode} 初始缩放读数`).toBe('100%')
+      const inPt = await centerInOverlay(page, id, portalClass, '.crop-zoom-btn[data-zoom="in"]')
+      await page.mouse.click(inPt.x, inPt.y)
+      expect(await zoomTextOf(), `${id} portal=${mode} 点放大按钮读数变大`).toBe('125%')
+      const outPt = await centerInOverlay(page, id, portalClass, '.crop-zoom-btn[data-zoom="out"]')
+      await page.mouse.click(outPt.x, outPt.y)
+      expect(await zoomTextOf(), `${id} portal=${mode} 点缩小按钮回落`).toBe('100%')
+
       // 真实鼠标点击确认：canvas 离屏导出 → oas-crop → 结果文件入列 + 宿主回收 + 焦点归还
       const okPt = await centerInOverlay(page, id, portalClass, '.crop-ok')
       await page.mouse.click(okPt.x, okPt.y)

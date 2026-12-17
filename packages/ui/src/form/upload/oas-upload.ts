@@ -727,6 +727,10 @@ const STYLE = `
   outline: none;
   box-shadow: var(--oas-focus-ring);
 }
+/* 图标不拦截指针：点击落点始终是按钮本身（悬停/点击事件归属稳定） */
+.crop-zoom-btn oas-icon {
+  pointer-events: none;
+}
 .crop-zoom-text {
   min-width: 44px;
   text-align: center;
@@ -1089,9 +1093,13 @@ export class OASUpload extends OASFormElement {
             </div>
           </div>
           <div class="crop-toolbar">
-            <button type="button" class="crop-zoom-btn" data-zoom="out"></button>
+            <button type="button" class="crop-zoom-btn" data-zoom="out">
+              <oas-icon name="minus" size="14"></oas-icon>
+            </button>
             <span class="crop-zoom-text">100%</span>
-            <button type="button" class="crop-zoom-btn" data-zoom="in"></button>
+            <button type="button" class="crop-zoom-btn" data-zoom="in">
+              <oas-icon name="plus" size="14"></oas-icon>
+            </button>
           </div>
           <div class="crop-actions">
             <button type="button" class="crop-btn crop-cancel"></button>

@@ -1455,6 +1455,23 @@ describe('crop 裁剪（picture/picture-card + accept 图片）', () => {
     expect(zoomText(el)).toBe('800%')
   })
 
+  it('缩放按钮内含可视图标（缩小 minus / 放大 plus），非空白方框；图标不拦截指针', () => {
+    const el = mount({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
+    pick(el, [makeFile('a.png', 'image/png')])
+    const down = el.shadowRoot!.querySelector<HTMLButtonElement>('.crop-zoom-btn[data-zoom="out"]')!
+    const up = el.shadowRoot!.querySelector<HTMLButtonElement>('.crop-zoom-btn[data-zoom="in"]')!
+    expect(down.childElementCount, '缩小按钮恰含一个图标子元素').toBe(1)
+    expect(up.childElementCount, '放大按钮恰含一个图标子元素').toBe(1)
+    expect(down.querySelector('oas-icon')?.getAttribute('name'), '缩小按钮图标名').toBe('minus')
+    expect(up.querySelector('oas-icon')?.getAttribute('name'), '放大按钮图标名').toBe('plus')
+    expect(down.querySelector('oas-icon')?.getAttribute('size'), '缩小按钮图标尺寸').toBe('14')
+    expect(up.querySelector('oas-icon')?.getAttribute('size'), '放大按钮图标尺寸').toBe('14')
+    // 图标不吞点击（点击落点始终是按钮本身）
+    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const iconBlock = css.match(/\.crop-zoom-btn\s+oas-icon\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(iconBlock).toMatch(/pointer-events:\s*none/)
+  })
+
   it('图片加载完成前 confirm 仍可用（未解码图片按 1×1 兜底矩形导出，不阻塞流程）', async () => {
     stubToBlob(new Blob(['x'], { type: 'image/png' }))
     const el = mount({ crop: '', 'list-type': 'picture-card', accept: 'image/*' })
