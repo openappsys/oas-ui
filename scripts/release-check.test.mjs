@@ -79,12 +79,23 @@ function commitMore(dir) {
 }
 
 /** 子进程跑真实脚本，捕获退出码与输出（绝不改真实仓库：cwd 恒为 fixture；spawnSync 同时拿 stdout/stderr）。
- * 默认剥离 GITHUB_SHA / GITHUB_REPOSITORY 与 Gitea 判定的三个信号变量（GITEA_ACTIONS /
- * GITHUB_SERVER_URL / GITHUB_API_URL）：GitHub Actions 与 Gitea runner 会向所有步骤注入它们，
- * 泄漏进 fixture 子进程会让「应落哪个分支」等用例随宿主环境漂移（显式传值的用例经 env 叠加不受影响）。 */
+ * 默认剥离 GITHUB_SHA / GITHUB_REPOSITORY、Gitea 判定的三个信号变量（GITEA_ACTIONS /
+ * GITHUB_SERVER_URL / GITHUB_API_URL），以及 runner 额外注入的 API base 与令牌变量
+ * （GITEA_API_URL / GITEA_TOKEN / GITHUB_TOKEN）：GitHub Actions 与 Gitea runner 会向所有步骤注入它们，
+ * 泄漏进 fixture 子进程会让「应落哪个分支」等用例随宿主环境漂移，或让夹具走真实网络 / 鉴权分支
+ * （显式传值的用例经 env 叠加不受影响）。 */
 function scriptEnv(env = {}) {
   const inherited = { ...process.env }
-  for (const k of ['GITHUB_SHA', 'GITHUB_REPOSITORY', 'GITEA_ACTIONS', 'GITHUB_SERVER_URL', 'GITHUB_API_URL']) {
+  for (const k of [
+    'GITHUB_SHA',
+    'GITHUB_REPOSITORY',
+    'GITEA_ACTIONS',
+    'GITHUB_SERVER_URL',
+    'GITHUB_API_URL',
+    'GITEA_API_URL',
+    'GITEA_TOKEN',
+    'GITHUB_TOKEN',
+  ]) {
     delete inherited[k]
   }
   return { ...inherited, ...env }
@@ -724,6 +735,39 @@ test('--verify-ci（Gitea Actions）：run 未完成 / API 报错 / 响应形状
       assert.notEqual(r.status, 0, `「${c.label}」应 fail closed：stdout=${r.stdout}`)
       assert.match(r.stderr, c.expect, `「${c.label}」失败原因应对得上：${r.stderr.slice(0, 200)}`)
     })
+  }
+})
+
+// ---------- scriptEnv 封闭性：宿主注入的 API base / token 不得泄漏进夹具子进程 ----------
+
+test('scriptEnv 封闭性：宿主注入 GITEA_API_URL / GITEA_TOKEN / GITHUB_TOKEN 时不泄漏进夹具子进程', () => {
+  const KEYS = ['GITEA_API_URL', 'GITEA_TOKEN', 'GITHUB_TOKEN']
+  const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
+  try {
+    process.env.GITEA_API_URL = 'http://127.0.0.1:9/api/v1'
+    process.env.GITEA_TOKEN = 'ambient-gitea-token'
+    process.env.GITHUB_TOKEN = 'ambient-github-token'
+
+    const stripped = scriptEnv()
+    for (const k of ['GITEA_API_URL', 'GITEA_TOKEN', 'GITHUB_TOKEN', 'GITHUB_API_URL', 'GITEA_ACTIONS']) {
+      assert.equal(stripped[k], undefined, `应剥离宿主注入的 ${k}`)
+    }
+    const explicit = scriptEnv({ GITEA_API_URL: 'http://127.0.0.1:8080/api/v1' })
+    assert.equal(explicit.GITEA_API_URL, 'http://127.0.0.1:8080/api/v1', '显式传值应保留')
+
+    // 端到端：宿主已注入 GITEA_API_URL 时，「仅 GITEA_ACTIONS=true」仍须落缺参分支，不得真实请求
+    const r = runScript(['--verify-ci'], {
+      dir: initRepo(),
+      env: { ...NO_GH_ENV, GITEA_ACTIONS: 'true' },
+    })
+    assert.notEqual(r.status, 0, '缺 API base 应 fail closed')
+    assert.match(r.stderr, /缺少 GITHUB_API_URL/, `应报缺 API base 而非走真实请求：${r.stderr}`)
+    assert.doesNotMatch(r.stderr, /HTTP 404/, '不得拿宿主注入的 API base 真实请求')
+  } finally {
+    for (const k of KEYS) {
+      if (saved[k] === undefined) delete process.env[k]
+      else process.env[k] = saved[k]
+    }
   }
 })
 
