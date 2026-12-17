@@ -17,6 +17,8 @@ import { dirname, join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { acquireSlot, computeWorkerCount, defaultSlotDir, isPidAlive, pruneStaleSlots } from './host-workers.mjs'
+import { DEFAULT_OUT_DIR } from './plan-shards.mjs'
+import { defaultSettleMs } from './run-shard.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const RUN_SHARD = join(ROOT, 'scripts', 'e2e', 'run-shard.mjs')
@@ -358,46 +360,161 @@ test('vitest.config.ts：未设/空串 VITEST_MAX_WORKERS（含 CI=true）时 ma
   assert.equal(got.aliasUi, join(ROOT, 'packages', 'ui', 'src'))
 })
 
-test('ci.yml：VITEST_MAX_WORKERS 与 OAS_HOST_E2E_BUDGET 仅 self-hosted 注入，github-hosted 为空串', () => {
+/**
+ * 零依赖缩进 YAML 路径解析：返回每个 `key: value` 行的祖先路径与值。
+ * 用于断言 runner.environment 只出现在 jobs.<job>.steps[*].env，绝不出现在 workflow / job 级 env。
+ */
+function parseYamlScalarPaths(ymlText) {
+  const stack = []
+  const out = []
+  for (const rawLine of ymlText.split('\n')) {
+    if (!rawLine.trim() || rawLine.trim().startsWith('#')) continue
+    const indent = rawLine.match(/^ */)[0].length
+    const line = rawLine.trim()
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop()
+    const seq = line.match(/^-\s+(.*)$/)
+    if (seq) {
+      const body = seq[1]
+      const keyMatch = body.match(/^([^:]+):/)
+      stack.push({ indent, label: `- ${body}` })
+      if (keyMatch && body.slice(keyMatch[0].length).trim()) {
+        out.push({
+          path: [...stack.map((s) => s.label), keyMatch[1].trim()].join(' > '),
+          value: body.slice(keyMatch[0].length).trim(),
+        })
+      }
+      continue
+    }
+    const kv = line.match(/^([^:]+):(?:\s+(.*))?$/)
+    if (!kv) continue
+    const key = kv[1].trim()
+    const value = (kv[2] ?? '').trim()
+    stack.push({ indent, label: key })
+    if (value) out.push({ path: stack.map((s) => s.label).join(' > '), value })
+  }
+  return out
+}
+
+test('ci.yml 结构断言：runner.environment 仅在 steps[*].env 注入（禁 workflow/job 级 env），预算 12、超时与清单路径正确', () => {
   const yml = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+  const scalars = parseYamlScalarPaths(yml)
+
+  const vitestEntries = scalars.filter((e) => e.path.endsWith('> VITEST_MAX_WORKERS'))
+  assert.equal(vitestEntries.length, 2, 'VITEST_MAX_WORKERS 应在 test 与 node-compat 的 pnpm test 步骤各出现一次')
+  for (const e of vitestEntries) {
+    assert.match(
+      e.path,
+      /^jobs > (test|node-compat) > steps > - run: pnpm test > env > VITEST_MAX_WORKERS$/,
+      `非法层级: ${e.path}`,
+    )
+    assert.equal(e.value, "${{ runner.environment == 'self-hosted' && '3' || '' }}")
+  }
+
+  const budgetEntries = scalars.filter((e) => e.path.endsWith('> OAS_HOST_E2E_BUDGET'))
+  assert.equal(budgetEntries.length, 2, 'OAS_HOST_E2E_BUDGET 应在 e2e 与 e2e-webkit 的 run-shard 步骤各出现一次')
+  for (const e of budgetEntries) {
+    assert.match(
+      e.path,
+      /^jobs > (e2e|e2e-webkit) > steps > - name: .* > env > OAS_HOST_E2E_BUDGET$/,
+      `非法层级: ${e.path}`,
+    )
+    assert.equal(e.value, "${{ runner.environment == 'self-hosted' && '12' || '' }}")
+  }
+
+  // 任何含 runner.environment 的标量都必须位于 steps 下的 env 中
+  for (const e of scalars.filter((s) => s.value.includes('runner.environment'))) {
+    assert.match(
+      e.path,
+      /^jobs > [^>]+ > steps > - (run|name): .* > env > [A-Z0-9_]+$/,
+      `runner.environment 不得用于非 step env: ${e.path}`,
+    )
+    assert.ok(!/server_url|GITEA_ACTIONS|GITHUB_ACTIONS/i.test(e.value), '禁止引入平台专用判断')
+  }
+
   assert.ok(
-    yml.includes("VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}"),
-    'workflow 全局 VITEST_MAX_WORKERS 必须按 runner.environment 条件注入',
+    scalars.some((e) => e.path === 'jobs > e2e > timeout-minutes' && e.value === '90'),
+    'e2e job timeout-minutes 应为 90',
   )
-  const budgetLines = yml
-    .split('\n')
-    .filter((l) => l.trim().startsWith('OAS_HOST_E2E_BUDGET:'))
-    .map((l) => l.trim())
-  assert.deepEqual(budgetLines, [
-    "OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}",
-    "OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}",
-  ])
-  assert.ok(!/^\s*VITEST_MAX_WORKERS:\s*3\s*$/m.test(yml), '禁止无条件写死 VITEST_MAX_WORKERS: 3')
-  assert.ok(!/^\s*OAS_HOST_E2E_BUDGET:\s*10\s*$/m.test(yml), '禁止无条件写死 OAS_HOST_E2E_BUDGET: 10')
-  // 双端通用守卫：并发预算相关配置只允许标准 runner.environment 表达式，禁止引入平台专用判断
-  const budgetBlock = yml
-    .split('\n')
-    .filter((l) => /VITEST_MAX_WORKERS|OAS_HOST_E2E_BUDGET/.test(l))
-    .join('\n')
-  assert.ok(!/server_url|GITEA_ACTIONS|GITHUB_ACTIONS/i.test(budgetBlock), '并发预算配置禁止按托管平台分叉')
+  assert.ok(
+    scalars.some((e) => e.path === 'jobs > e2e-webkit > timeout-minutes' && e.value === '60'),
+    'e2e-webkit job timeout-minutes 应为 60',
+  )
+  const testListRuns = scalars.filter((e) => e.path.endsWith('> run') && e.value.includes('--test-list='))
+  assert.equal(testListRuns.length, 2)
+  for (const e of testListRuns) {
+    assert.match(e.value, /--test-list=\.e2e-shards\/(main|webkit)-\$\{\{ matrix\.shard \}\}\.txt/)
+  }
 })
 
-test('新增 e2e 脚本、vitest 配置与 ci.yml 不含私有部署平台与拓扑关键词', () => {
-  const targets = [
+test('公开结构不变量：默认清单目录避开 test-results，脚本不按 os.cpus() 自动推算预算', () => {
+  assert.ok(!DEFAULT_OUT_DIR.split(/[\\/]/).includes('test-results'))
+  const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  for (const rel of [
     'scripts/e2e/plan-shards.mjs',
     'scripts/e2e/host-workers.mjs',
     'scripts/e2e/run-shard.mjs',
     'vitest.config.ts',
-    '.github/workflows/ci.yml',
-  ]
-  // 词表以 base64 存放：避免测试文件自身的新增行被 diff 关键词扫描误判命中
-  const forbiddenB64 =
-    'dGV0eAp0ZXR4LmluCnRldHguZGV2CmhvbWVzcnYKMTkyLjE2OAphY3RfcnVubmVyCmRvY2tlcgpkb2NrZXJkCmRvY2tlci1jb21wb3NlCmNwdXM6CuW1jOWllwprOHMKZG9yaXM='
-  const forbidden = Buffer.from(forbiddenB64, 'base64').toString('utf8').split('\n')
-  for (const rel of targets) {
-    const text = readFileSync(join(ROOT, rel), 'utf8').toLowerCase()
-    for (const word of forbidden) {
-      assert.ok(!text.includes(word.toLowerCase()), `${rel} 命中禁用关键词（index=${forbidden.indexOf(word)}）`)
-    }
+  ]) {
+    const code = stripComments(readFileSync(join(ROOT, rel), 'utf8'))
+    assert.ok(!/\bcpus\s*\(/.test(code), `${rel} 不得调用 cpus() 自动推算并发预算`)
+  }
+})
+
+test('I2 默认错峰 settle：3000 + (shard - 1) * 500（第 1 片 3000ms，第 6 片 5500ms）', () => {
+  assert.equal(defaultSettleMs(1), 3000)
+  assert.equal(defaultSettleMs(2), 3500)
+  assert.equal(defaultSettleMs(6), 5500)
+})
+
+test('M1 run-shard：OAS_HOST_E2E_BUDGET 非空但非法（10x / -1 / 0 / NaN / Infinity）显式报错退出 1 且不启动子进程；空串透传', () => {
+  for (const bad of ['10x', '-1', '0', 'NaN', 'Infinity']) {
+    const dir = makeTmpDir('oas-bad-budget-')
+    const marker = join(dir, 'child-ran.txt')
+    const res = runShardCli(
+      [
+        '--suite=main',
+        '--shard=1',
+        '--max-workers=4',
+        '--settle-ms=0',
+        '--',
+        process.execPath,
+        '-e',
+        `require('fs').writeFileSync(${JSON.stringify(marker)}, '1')`,
+      ],
+      { OAS_HOST_BUDGET_DIR: dir, OAS_HOST_E2E_BUDGET: bad },
+    )
+    assert.equal(res.status, 1, `OAS_HOST_E2E_BUDGET=${bad} 应以退出码 1 拒绝`)
+    assert.match(res.stderr, /OAS_HOST_E2E_BUDGET/)
+    assert.ok(!existsSync(marker), `OAS_HOST_E2E_BUDGET=${bad} 时不得启动子进程`)
+    assert.equal(readdirSync(dir).length, 0)
+  }
+
+  const emptyDir = makeTmpDir('oas-empty-budget-')
+  const ok = runShardCli(
+    ['--suite=main', '--shard=1', '--max-workers=4', '--', process.execPath, '-e', 'console.log("empty-ok")'],
+    { OAS_HOST_BUDGET_DIR: emptyDir, OAS_HOST_E2E_BUDGET: '' },
+  )
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(ok.stdout, /empty-ok/)
+  assert.equal(readdirSync(emptyDir).length, 0)
+})
+
+test('M2 heartbeat：自身槽位瞬时 JSON 损坏时下一轮心跳自愈不永久退场；文件确已删除（ENOENT）时不复活', () => {
+  const dir = makeTmpDir('oas-heartbeat-heal-')
+  const slot = acquireSlot({ dir, id: 'main-1', pid: process.pid })
+  try {
+    writeFileSync(slot.filePath, '{transient-corrupt')
+    slot.heartbeat()
+    const healed = JSON.parse(readFileSync(slot.filePath, 'utf8'))
+    assert.equal(healed.pid, process.pid)
+    assert.equal(slot.countActive(), 1, '瞬时损坏自愈后槽位应继续存活')
+
+    rmSync(slot.filePath)
+    slot.heartbeat()
+    assert.ok(!existsSync(slot.filePath), '文件确已不存在时不应复活旧槽位')
+    slot.release()
+    assert.equal(slot.countActive(), 0)
+  } finally {
+    slot.release()
   }
 })

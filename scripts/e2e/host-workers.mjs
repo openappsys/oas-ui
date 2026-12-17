@@ -183,14 +183,18 @@ export function acquireSlot({ dir = defaultSlotDir(), id, pid = process.pid, now
     filePath,
     heartbeat() {
       if (released) return
-      // 若自身槽位已被同 id 新进程接管删除，不复活旧槽位
+      let current = null
       try {
-        const current = JSON.parse(readFileSync(filePath, 'utf8'))
-        if (current?.pid !== pid) {
+        current = JSON.parse(readFileSync(filePath, 'utf8'))
+      } catch (err) {
+        // 仅文件确已不存在（ENOENT，含被同 id 新进程接管删除）才永久退场；
+        // 瞬时读取异常或半截 JSON 不置 released，直接重写自身槽位自愈
+        if (err?.code === 'ENOENT') {
           released = true
           return
         }
-      } catch {
+      }
+      if (current && typeof current === 'object' && current.pid !== pid) {
         released = true
         return
       }

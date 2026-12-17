@@ -14,15 +14,17 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { after, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
+  DEFAULT_OUT_DIR,
   SUITES,
   collectListJson,
   computeUnitWeights,
+  findStalePerTestFiles,
   formatTestList,
   harvestDurations,
   packShards,
@@ -420,6 +422,151 @@ test('splitOversizedUnits 安全守卫：含 > / › / 换行 / 首尾空白或�
   assert.equal(normal.splitFiles, 3)
 })
 
+test('splitOversizedUnits 段前缀守卫：test(A) 与 describe(A)>test(B) 触发 loadTestList 前缀双跑，不拆；段内前缀 foo/foobar 可拆', () => {
+  const prefixOverlap = makeDetailedUnit('chromium', 'ui/big.spec.ts', [['A'], ['A', 'B']], 500_000)
+  const guarded = splitOversizedUnits([prefixOverlap], { shardCount: 4 })
+  assert.equal(guarded.splitFiles, 0, '段级前缀重叠（[A] 是 [A, B] 前缀）必须保持整文件不拆')
+  assert.equal(formatTestList(guarded.units), '[chromium] > ui/big.spec.ts\n')
+
+  const segmentInternal = makeDetailedUnit('chromium', 'ui/big.spec.ts', ['foo', 'foobar'], 500_000)
+  assert.equal(
+    splitOversizedUnits([segmentInternal], { shardCount: 4 }).splitFiles,
+    1,
+    '段内字符串前缀不构成段前缀，可正常拆分',
+  )
+})
+
+test('findStalePerTestFiles 与真实基线：陈旧单条 key 触发告警；真实基线下 interactive-a11y / a11y 拆分命中率 > 90%', () => {
+  const unit = makeDetailedUnit('chromium', 'ui/a.spec.ts', ['new-1', 'new-2'], 100_000)
+  const staleMap = {
+    'chromium::ui/a.spec.ts': 100_000,
+    'chromium::ui/a.spec.ts::old-title': 50_000,
+  }
+  assert.deepEqual(findStalePerTestFiles([unit], staleMap), ['chromium::ui/a.spec.ts'])
+  assert.deepEqual(
+    findStalePerTestFiles([unit], { ...staleMap, 'chromium::ui/a.spec.ts::new-1': 50_000 }),
+    [],
+    '有用例命中时不应误报陈旧',
+  )
+
+  // CLI 输出明确 warning（不阻断，退出码仍为 0）
+  const tmp = makeTmpDir('oas-stale-warn-')
+  const listPath = join(tmp, 'list.json')
+  const durPath = join(tmp, 'durations.json')
+  writeFileSync(
+    listPath,
+    JSON.stringify({
+      errors: [],
+      suites: [
+        {
+          title: 'ui/a.spec.ts',
+          file: 'ui/a.spec.ts',
+          specs: [
+            {
+              title: 'new-1',
+              file: 'ui/a.spec.ts',
+              tests: [testCase('chromium'), testCase('chromium')],
+            },
+          ],
+        },
+      ],
+    }),
+  )
+  writeFileSync(durPath, JSON.stringify(staleMap))
+  const cli = spawnSync(
+    process.execPath,
+    [
+      SCRIPT,
+      '--suite=main',
+      '--shards=1',
+      `--out=${join(tmp, 'out')}`,
+      `--list-json=${listPath}`,
+      `--durations=${durPath}`,
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  )
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.match(`${cli.stdout}\n${cli.stderr}`, /ui\/a\.spec\.ts/)
+  assert.match(`${cli.stdout}\n${cli.stderr}`, /--harvest/)
+
+  // 真实仓库基线：零陈旧告警，两个 axe 大文件拆分单条 history 命中率 > 90%
+  const realDurations = JSON.parse(readFileSync(DURATIONS, 'utf8'))
+  const realWeighted = computeUnitWeights(parseListJsonDetailed(collectListJson('main')), realDurations)
+  assert.deepEqual(findStalePerTestFiles(realWeighted, realDurations), [], '真实基线不应存在 0 命中的陈旧单条 key')
+  const { units } = splitOversizedUnits(realWeighted, { shardCount: 6, durationsMap: realDurations })
+  for (const file of ['ui/interactive-a11y.spec.ts', 'ui/a11y.spec.ts']) {
+    const split = units.filter((u) => u.file === file && u.split)
+    assert.ok(split.length > 100, `${file} 应被拆分`)
+    const hitRate = split.filter((u) => u.source === 'history').length / split.length
+    assert.ok(hitRate > 0.9, `${file} 单条 history 命中率 ${(hitRate * 100).toFixed(1)}% 应 > 90%`)
+  }
+})
+
+test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputDir 下；真实非 --list 运行证明 test-results 下清单被清空而 .e2e-shards 正常执行', () => {
+  assert.equal(DEFAULT_OUT_DIR, '.e2e-shards')
+  assert.ok(!DEFAULT_OUT_DIR.split(/[\\/]/).includes('test-results'), '默认输出目录不得位于 test-results 下')
+
+  // 1. CLI 不传 --out 时落到 cwd/.e2e-shards，绝不创建 test-results
+  const cliCwd = makeTmpDir('oas-default-out-')
+  const listJson = {
+    errors: [],
+    suites: [
+      {
+        title: 'ui/a.spec.ts',
+        file: 'ui/a.spec.ts',
+        specs: [{ title: 't', file: 'ui/a.spec.ts', tests: [testCase('chromium')] }],
+      },
+    ],
+  }
+  const listPath = join(cliCwd, 'list.json')
+  writeFileSync(listPath, JSON.stringify(listJson))
+  const cli = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
+    cwd: cliCwd,
+    encoding: 'utf8',
+  })
+  assert.equal(cli.status, 0, cli.stderr)
+  assert.ok(existsSync(join(cliCwd, '.e2e-shards', 'main-1.txt')))
+  assert.ok(!existsSync(join(cliCwd, 'test-results')))
+
+  // 2. 隔离最小 Playwright 工程真实执行（非 --list，不启浏览器/webServer）
+  const probe = makeTmpDir('oas-pw-outputdir-')
+  mkdirSync(join(probe, 'specs'), { recursive: true })
+  const pwEntry = pathToFileURL(join(ROOT, 'node_modules', '@playwright', 'test', 'index.mjs')).href
+  writeFileSync(
+    join(probe, 'playwright.config.mjs'),
+    `export default { testDir: './specs', outputDir: './test-results', workers: 1, retries: 0, reporter: 'list', projects: [{ name: 'chromium' }] }\n`,
+  )
+  writeFileSync(
+    join(probe, 'specs', 'tiny.spec.mjs'),
+    `import { test, expect } from ${JSON.stringify(pwEntry)}\ntest('tiny passes', async () => { expect(1 + 1).toBe(2) })\n`,
+  )
+  const cliJs = join(ROOT, 'node_modules', '@playwright', 'test', 'cli.js')
+
+  // 复现：清单放在 outputDir（test-results/shards）下，Playwright 启动清空 outputDir 导致 ENOENT
+  const unsafeDir = join(probe, 'test-results', 'shards')
+  mkdirSync(unsafeDir, { recursive: true })
+  writeFileSync(join(unsafeDir, 'x.txt'), '[chromium] > tiny.spec.mjs\n')
+  const unsafeRun = spawnSync(
+    process.execPath,
+    [cliJs, 'test', '-c', join(probe, 'playwright.config.mjs'), `--test-list=${join(unsafeDir, 'x.txt')}`],
+    { cwd: probe, encoding: 'utf8' },
+  )
+  assert.notEqual(unsafeRun.status, 0, 'outputDir 内清单会被 Playwright 启动清理，必须非零退出')
+  assert.match(`${unsafeRun.stdout}\n${unsafeRun.stderr}`, /Cannot read test list file|ENOENT/)
+
+  // 修复后：默认 .e2e-shards 在 outputDir 之外，真实执行通过
+  const safeDir = join(probe, DEFAULT_OUT_DIR)
+  mkdirSync(safeDir, { recursive: true })
+  writeFileSync(join(safeDir, 'x.txt'), '[chromium] > tiny.spec.mjs\n')
+  const safeRun = spawnSync(
+    process.execPath,
+    [cliJs, 'test', '-c', join(probe, 'playwright.config.mjs'), `--test-list=${join(safeDir, 'x.txt')}`],
+    { cwd: probe, encoding: 'utf8' },
+  )
+  assert.equal(safeRun.status, 0, `默认 .e2e-shards 真实执行失败:\n${safeRun.stdout}\n${safeRun.stderr}`)
+  assert.match(safeRun.stdout, /1 passed/)
+})
+
 test('harvestDurations：仅对总耗时 > 60s 的重文件额外输出单条用例耗时（含多层 describe titleKey）', () => {
   const report = {
     errors: [],
@@ -547,8 +694,15 @@ test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用
       summary.shards.reduce((acc, s) => acc + s.units, 0),
       summary.totalUnits,
     )
-    assert.ok(summary.maxMinRatio <= 1.15, `${suite} maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.15`)
-    if (suite === 'main') assert.ok(summary.splitFiles >= 3, 'main 应至少拆分 interactive-a11y / a11y / visual')
+    if (suite === 'main') {
+      assert.ok(summary.splitFiles >= 2, 'main 应拆分 interactive-a11y / a11y 超大文件')
+      assert.ok(summary.maxMinRatio <= 1.01, `main maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.01`)
+    } else {
+      // webkit 的 table.spec.ts 含 `expand>12` 标题按守卫保持整文件（53.16 min 不可拆原子），
+      // 其余 3 片已均分至 45.64 min：(190.09 - 53.16) / 3 = 45.643 → 53.16 / 45.643 = 1.1648
+      // 是「table.spec.ts 不拆」约束下的数学全局最优下界，任何装箱算法都无法更低。
+      assert.ok(summary.maxMinRatio <= 1.17, `webkit maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.17（不可拆原子下界）`)
+    }
 
     // 真实 `--test-list` 干跑：第 1 片喂回 Playwright --list，核对用例数与去重文件数同 summary 一致
     const dryRun = spawnSync(

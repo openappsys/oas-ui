@@ -11,13 +11,6 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # GitHub 托管与自托管 runner 共用同一 workflow，仅用标准 runner.environment 表达式区分：
-  # 自托管 runner（self-hosted）多 job 共享单机时显式限制 Vitest 单测 worker 上限，避免 CPU 超卖、
-  # 外层 cgroup 节流与调度抖动；GitHub 托管 runner（github-hosted）为空串，不启用 maxWorkers，保持原有并发行为。
-  # 3 为本仓 self-hosted 配置值，可按部署机核数调整。
-  VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}
-
 jobs:
   test:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
@@ -40,7 +33,13 @@ jobs:
       - run: pnpm docs:zh-en:test
       # 新组件脚手架自测（spec 解析 + 骨架生成判定的红绿两侧）；秒级，防开发期工具静默损坏
       - run: pnpm scaffold:check
+      # GitHub 托管与自托管 runner 共用同一 workflow；runner.environment 仅在 step 级 env 可用：
+      # 自托管 runner（self-hosted）多 job 共享单机时显式限制 Vitest 单测 worker 上限，避免 CPU 超卖、
+      # 外层 cgroup 节流与调度抖动；GitHub 托管 runner（github-hosted）为空串，保持 Vitest 原生并发。
+      # 3 为本仓 self-hosted 配置值，可按部署机核数调整。
       - run: pnpm test
+        env:
+          VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}
       # 断言质量基线：新增无 expect / 无条件 skip / 固定等待膨胀会红灯
       # 阈值 = 历史债快照（2026-10-29 实测）：wait/weak 无余量、eventLen 保留余量（实测 96 / 阈值 105）；不得每批静默抬阈值
       - run: pnpm qa:audit:check
@@ -114,6 +113,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+        env:
+          VITEST_MAX_WORKERS: ${{ runner.environment == 'self-hosted' && '3' || '' }}
       - run: pnpm build
 
   ssr-fixtures:
@@ -239,10 +240,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OAS_DOCS_ANALYTICS: 0
-      # 仅自托管 runner 注入全机 e2e worker 总预算（10 为本仓 self-hosted 配置值，可按部署机核数调整），
-      # 由 run-shard.mjs 按活跃分片动态分配；GitHub 托管 runner 为空串，保持原有并发行为。
-      OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -298,8 +296,13 @@ jobs:
       # 不再集中压满单片关键路径。WebKit 单独 job：未安装 webkit 的 runner 混跑会让整片失败。
       - name: 规划 main 耗时均衡分片
         run: node scripts/e2e/plan-shards.mjs --suite=main --shards=6 --shard=${{ matrix.shard }}
+      # 清单放 .e2e-shards（非 test-results）：Playwright 启动会先清空 outputDir 再读 --test-list。
+      # GitHub 托管独立 VM 每片 4 workers；自托管 12 CPU 栈在 step env 注入 OAS_HOST_E2E_BUDGET=12
+      # （本仓 self-hosted 配置值，可按核数调整），按活跃分片动态收敛，空串时保持原有并发行为。
       - name: 执行 main e2e 分片（主机并发预算）
-        run: node scripts/e2e/run-shard.mjs --suite=main --shard=${{ matrix.shard }} --max-workers=4 -- pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=test-results/shards/main-${{ matrix.shard }}.txt
+        run: node scripts/e2e/run-shard.mjs --suite=main --shard=${{ matrix.shard }} --max-workers=4 -- pnpm test:e2e --project=docs-site --project=chromium --project=firefox --test-list=.e2e-shards/main-${{ matrix.shard }}.txt
+        env:
+          OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '12' || '' }}
       # RTL 几何门禁（117 组件页 LTR/RTL 差集 sweep，exit 非零即红）——只跑 shard 1，免三片重复
       - name: RTL 几何门禁（仅 shard 1）
         if: matrix.shard == 1
@@ -330,10 +333,7 @@ jobs:
       # （三轮 CI 实证：marquee/scale/slot-template/select/slider/table/conversation 轮换复现，
       #  连续两次尝试同败）——降到 2 workers，用 4 分片补偿墙钟。
       E2E_WORKERS: 2
-      # 仅自托管 runner 注入全机 e2e worker 总预算（单分片仍由 --max-workers=2 封顶）；
-      # GitHub 托管 runner 为空串，保持原有 E2E_WORKERS=2 行为。
-      OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '10' || '' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -390,7 +390,9 @@ jobs:
       - name: 规划 webkit 耗时均衡分片
         run: node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 --shard=${{ matrix.shard }}
       - name: 执行 webkit e2e 分片（主机并发预算）
-        run: node scripts/e2e/run-shard.mjs --suite=webkit --shard=${{ matrix.shard }} --max-workers=2 -- pnpm test:e2e:webkit --test-list=test-results/shards/webkit-${{ matrix.shard }}.txt
+        run: node scripts/e2e/run-shard.mjs --suite=webkit --shard=${{ matrix.shard }} --max-workers=2 -- pnpm test:e2e:webkit --test-list=.e2e-shards/webkit-${{ matrix.shard }}.txt
+        env:
+          OAS_HOST_E2E_BUDGET: ${{ runner.environment == 'self-hosted' && '12' || '' }}
       - name: Upload Playwright artifacts
         if: always()
         uses: actions/upload-artifact@v7

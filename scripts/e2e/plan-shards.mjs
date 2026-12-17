@@ -7,15 +7,17 @@
  * 分隔符，缺 `>` 会被判为 Malformed），消除巨型 spec 独占整片或按文件数切分导致的片间墙钟倾斜。
  *
  * 用法：
- *   node scripts/e2e/plan-shards.mjs --suite=main --shards=6 [--shard=1] [--out=test-results/shards]
+ *   node scripts/e2e/plan-shards.mjs --suite=main --shards=6 [--shard=1] [--out=.e2e-shards]
  *   node scripts/e2e/plan-shards.mjs --suite=webkit --shards=4 [--durations=scripts/e2e/shard-durations.json]
  *   node scripts/e2e/plan-shards.mjs --harvest=<results.json>[,<results2.json>...] [--durations=<目标.json>] [--meta-note=<说明>]
  *
  * 说明：
  * - `--test-list` 与 `--shard` 互斥：CI 每个 matrix 分片先跑本脚本（或复用同一确定性产物），
  *   再以 `playwright test --test-list=<out>/<suite>-<K>.txt` 执行；
- * - 拆分安全守卫：titlePath 段含 `>` / `›` / 换行 / 首尾空白、重复 titleKey、缺少明细，或
- *   `CONTRAST_BASELINE=update` 下的 a11y / interactive-a11y 基线 spec，均保持整文件不拆；
+ * - 默认输出目录必须是 `.e2e-shards` 而非 `test-results/`：Playwright 每次启动（非 --list）会先清空
+ *   `outputDir`（默认 `test-results/`）再读取 `--test-list`，清单放在其下会被先行删除报 ENOENT；
+ * - 拆分安全守卫：titlePath 段含 `>` / `›` / 换行 / 首尾空白、重复 titleKey、严格段前缀重叠、
+ *   缺少明细，或 `CONTRAST_BASELINE=update` 下的 a11y / interactive-a11y 基线 spec，均保持整文件不拆；
  * - 任何收集错误（Playwright 非零退出、JSON errors 非空、0 单元、空片）均非零退出（fail closed）；
  * - `--list-json=<path>` 用于测试/离线复算：直接读取已保存的 `--list --reporter=json` 输出；
  * - `--harvest` 从 CI 各分片上传的 `test-results/results.json` 汇总 `(project, file)` 实际耗时
@@ -33,6 +35,9 @@ export const SUITES = {
   main: ['docs-site', 'chromium', 'firefox'],
   webkit: ['webkit'],
 }
+
+/** 默认清单输出目录（仓库根下独立目录，避开 Playwright outputDir `test-results/` 的启动清空） */
+export const DEFAULT_OUT_DIR = '.e2e-shards'
 
 const DEFAULT_PER_TEST_MS = 1200
 const EPSILON = 1e-9
@@ -199,6 +204,8 @@ const UNSAFE_TITLE_SEGMENT = /[>›\n\r]/
  * - 缺少用例 titlePath 明细，或文件仅 1 条用例；
  * - 任一 titlePath 段为空、首尾含空白、或含 `>` / `›` / 换行（会破坏 loadTestList 的 `>` 分隔匹配）；
  * - 同一文件内存在重复 titleKey（整文件行与单条行混用或重复单条行会重复执行）；
+ * - 严格段前缀重叠（如 test('A') 与 describe('A') > test('B')）：loadTestList 按段前缀匹配，
+ *   `[project] > file > A` 会同时命中 test('A') 与 describe('A') 下全部用例导致双跑；
  * - `CONTRAST_BASELINE === 'update'` 时的 a11y.spec.ts / interactive-a11y.spec.ts（写基线文件不可跨片并发）。
  */
 export function splitOversizedUnits(weightedUnits, { shardCount, durationsMap = {}, env = process.env } = {}) {
@@ -211,6 +218,15 @@ export function splitOversizedUnits(weightedUnits, { shardCount, durationsMap = 
   const fairShareMs = totalWeightMs / shardCount
   const thresholdMs = Math.max(SPLIT_MIN_FILE_MS, fairShareMs * SPLIT_FAIR_SHARE_RATIO)
   const updateBaseline = env?.CONTRAST_BASELINE === 'update'
+
+  const compareTitlePaths = (a, b) => {
+    const len = Math.min(a.length, b.length)
+    for (let i = 0; i < len; i++) {
+      const c = cmpStr(a[i], b[i])
+      if (c !== 0) return c
+    }
+    return a.length - b.length
+  }
 
   const isSafeToSplit = (u) => {
     if (!(u.weightMs > thresholdMs)) return false
@@ -228,6 +244,12 @@ export function splitOversizedUnits(weightedUnits, { shardCount, durationsMap = 
       }
       if (seenKeys.has(t.titleKey)) return false
       seenKeys.add(t.titleKey)
+    }
+    const sortedPaths = u.tests.map((t) => t.titlePath).sort(compareTitlePaths)
+    for (let i = 1; i < sortedPaths.length; i++) {
+      const prev = sortedPaths[i - 1]
+      const curr = sortedPaths[i]
+      if (prev.length < curr.length && prev.every((seg, idx) => seg === curr[idx])) return false
     }
     return true
   }
@@ -256,6 +278,24 @@ export function splitOversizedUnits(weightedUnits, { shardCount, durationsMap = 
     }
   }
   return { units: expanded, splitFiles }
+}
+
+/**
+ * 检测基线中「有单条用例耗时 key、但本次 --list 该文件用例命中率为 0」的 (project, file) 单元。
+ * 用于提示用例改名/新增后重跑 --harvest（仅告警，不阻断，防新增测试误红）。
+ */
+export function findStalePerTestFiles(weightedUnits, durationsMap = {}) {
+  if (!Array.isArray(weightedUnits)) return []
+  const keys = durationsMap instanceof Map ? [...durationsMap.keys()] : Object.keys(durationsMap ?? {})
+  const stale = []
+  for (const u of weightedUnits) {
+    if (!Array.isArray(u.tests) || u.tests.length === 0) continue
+    const prefix = `${unitKey(u.project, u.file)}::`
+    if (!keys.some((k) => typeof k === 'string' && k.startsWith(prefix))) continue
+    const anyHit = u.tests.some((t) => lookupDuration(durationsMap, `${prefix}${t.titleKey}`) !== null)
+    if (!anyHit) stale.push(unitKey(u.project, u.file))
+  }
+  return stale.sort(cmpStr)
 }
 
 /**
@@ -605,6 +645,13 @@ function runPlan(opts) {
   const durationsPath = resolve(process.cwd(), opts.durations || 'scripts/e2e/shard-durations.json')
   const durationsMap = readDurationsMap(durationsPath)
   const weighted = computeUnitWeights(detailed, durationsMap)
+  const staleFiles = findStalePerTestFiles(weighted, durationsMap)
+  if (staleFiles.length > 0) {
+    console.warn(
+      `[plan-shards] ⚠ ${staleFiles.length} 个文件存在单条用例耗时 key 但本次 --list 命中率为 0` +
+        `（用例可能已改名或新增，已回退文件均值，不阻断）：${staleFiles.join(', ')}；建议重跑 --harvest 校准`,
+    )
+  }
   const { units: packableUnits, splitFiles } = splitOversizedUnits(weighted, {
     shardCount,
     durationsMap,
@@ -616,7 +663,7 @@ function runPlan(opts) {
     throw new Error(`[plan-shards] 第 ${onlyShard} 片为空（fail closed）`)
   }
 
-  const outDir = resolve(process.cwd(), opts.out || 'test-results/shards')
+  const outDir = resolve(process.cwd(), opts.out || DEFAULT_OUT_DIR)
   mkdirSync(outDir, { recursive: true })
 
   const historyUnits = packableUnits.filter((u) => u.source === 'history').length
