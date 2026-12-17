@@ -343,6 +343,8 @@ test('drawer append-to=body：内嵌 select 下拉展开后宿主 update 不自�
 // —— I-1：关闭过渡在 portal 内播完（同帧拆会面板瞬消） ——
 
 test('modal append-to=body：关闭动画中段面板仍处过渡中间值，动画结束后宿主回收', async ({ page }) => {
+  // 固定非减弱动画：60ms 过渡中间值断言依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 瞬拆宿主）
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-modal')
   await setup(page, 'oas-modal')
@@ -366,6 +368,8 @@ test('modal append-to=body：关闭动画中段面板仍处过渡中间值，动
 })
 
 test('drawer append-to=body：关闭滑出动画中段面板仍在过渡途中，动画结束后宿主回收', async ({ page }) => {
+  // 固定非减弱动画：60ms 滑出中间值断言依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 瞬拆宿主）
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-drawer')
   await setup(page, 'oas-drawer')
@@ -608,6 +612,8 @@ test('drawer 打开态（命名插槽）直接 remove()：body 不被断连重�
 //    命令式 dispose（isNeverOpenedOrClosed 判定 closing）永久等待永不到来的 oas-closed ——
 
 test('modal 关闭动画中途 remove() 再重连：closing 复位、命令式销毁判定恢复', async ({ page }) => {
+  // 固定非减弱动画：关闭淡出已启动的中间帧采样依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 跳过中间帧）
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-modal')
   await page.evaluate(() => {
@@ -657,6 +663,8 @@ test('modal 关闭动画中途 remove() 再重连：closing 复位、命令式�
 })
 
 test('drawer 关闭动画中途 remove() 再重连：closing 复位、命令式销毁判定恢复', async ({ page }) => {
+  // 固定非减弱动画：关闭滑出已启动的中间帧采样依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 跳过中间帧）
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/components/drawer.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-drawer')
   await page.evaluate(() => {
@@ -1184,6 +1192,8 @@ async function assertDefaultPortalFlow(
   page: import('@playwright/test').Page,
   tag: 'oas-modal' | 'oas-drawer',
 ): Promise<void> {
+  // 固定非减弱动画：Esc 关闭期间宿主保留断言依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 瞬拆宿主）
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const consoleMsgs: string[] = []
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
