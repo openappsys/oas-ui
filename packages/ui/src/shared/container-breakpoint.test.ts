@@ -22,23 +22,45 @@ function stubWidth(el: Element, width: number): void {
     }) as DOMRect
 }
 
-/** ResizeObserver 替身：记录实例与观察目标，手动 fire 模拟尺寸变化（可注入 contentRect 宽） */
+type EntryStub = {
+  target: Element
+  contentRect?: { width?: number }
+  contentBoxSize?: Array<{ inlineSize?: number; blockSize?: number }> | { inlineSize?: number; blockSize?: number }
+}
+
+/** ResizeObserver 替身：记录实例与观察目标，手动 fire 模拟尺寸变化（可注入 contentRect / contentBoxSize 宽） */
 function stubResizeObserver(): {
-  instances: Array<{ cb: (entries?: ResizeObserverEntry[]) => void; targets: Element[]; disconnected: boolean }>
-  fire: (entries?: Array<{ target: Element; contentRect: { width: number } }>) => void
+  instances: Array<{
+    cb: (entries?: ResizeObserverEntry[]) => void
+    targets: Element[]
+    unobserved: Element[]
+    disconnected: boolean
+  }>
+  fire: (entries?: EntryStub[]) => void
 } {
-  const instances: Array<{ cb: (entries?: ResizeObserverEntry[]) => void; targets: Element[]; disconnected: boolean }> =
-    []
+  const instances: Array<{
+    cb: (entries?: ResizeObserverEntry[]) => void
+    targets: Element[]
+    unobserved: Element[]
+    disconnected: boolean
+  }> = []
   class FakeResizeObserver {
-    private record: { cb: (entries?: ResizeObserverEntry[]) => void; targets: Element[]; disconnected: boolean }
+    private record: {
+      cb: (entries?: ResizeObserverEntry[]) => void
+      targets: Element[]
+      unobserved: Element[]
+      disconnected: boolean
+    }
     constructor(cb: (entries?: ResizeObserverEntry[]) => void) {
-      this.record = { cb, targets: [], disconnected: false }
+      this.record = { cb, targets: [], unobserved: [], disconnected: false }
       instances.push(this.record)
     }
     observe(target: Element): void {
       this.record.targets.push(target)
     }
-    unobserve(): void {}
+    unobserve(target: Element): void {
+      this.record.unobserved.push(target)
+    }
     disconnect(): void {
       this.record.disconnected = true
     }
@@ -48,9 +70,17 @@ function stubResizeObserver(): {
     instances,
     fire: (entries) => {
       for (const inst of instances) {
-        if (!inst.disconnected) inst.cb(entries as ResizeObserverEntry[] | undefined)
+        if (!inst.disconnected) inst.cb(entries as unknown as ResizeObserverEntry[] | undefined)
       }
     },
+  }
+}
+
+/** 最小 DOMRect 桩：只给 measureContentWidth 用到的 width */
+function stubRectWidth(el: Element, width: number, onRead?: () => void): void {
+  el.getBoundingClientRect = () => {
+    onRead?.()
+    return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
   }
 }
 
@@ -163,6 +193,160 @@ describe('container-breakpoint', () => {
     expect(instances[0]!.disconnected).toBe(false)
     other()
     expect(instances[0]!.disconnected).toBe(true)
+  })
+
+  it('observeInlineSize：多元素共享一个 ResizeObserver；释放单个元素仅 unobserve 自身，全部释放才断开', () => {
+    const { instances, fire } = stubResizeObserver()
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    document.body.appendChild(a)
+    document.body.appendChild(b)
+    const cbA = vi.fn()
+    const cbB = vi.fn()
+    const disposeA = observeInlineSize(a, cbA)
+    const disposeB = observeInlineSize(b, cbB)
+
+    expect(instances.length).toBe(1)
+    expect(instances[0]!.targets).toEqual([a, b])
+
+    fire([
+      { target: a, contentRect: { width: 500 } },
+      { target: b, contentRect: { width: 600 } },
+    ])
+    expect(cbA).toHaveBeenCalledTimes(1)
+    expect(cbB).toHaveBeenCalledTimes(1)
+
+    disposeA()
+    expect(instances[0]!.disconnected).toBe(false)
+    expect(instances[0]!.unobserved).toEqual([a])
+    fire([{ target: b, contentRect: { width: 620 } }])
+    expect(cbA).toHaveBeenCalledTimes(1)
+    expect(cbB).toHaveBeenCalledTimes(2)
+
+    disposeB()
+    expect(instances[0]!.disconnected).toBe(true)
+  })
+
+  it('observeInlineSize：一帧 20 个 entry 先全部只读再统一派发（读写不交错）', () => {
+    const { instances, fire } = stubResizeObserver()
+    const log: string[] = []
+    const els: HTMLElement[] = []
+    for (let i = 0; i < 20; i++) {
+      const el = document.createElement('div')
+      document.body.appendChild(el)
+      stubRectWidth(el, 400 + i, () => log.push(`read:${i}`))
+      observeInlineSize(el, () => log.push(`cb:${i}`))
+      els.push(el)
+    }
+    expect(instances.length, '共享一个观察器').toBe(1)
+
+    log.length = 0
+    fire(els.map((target) => ({ target })))
+    const reads = Array.from({ length: 20 }, (_, i) => `read:${i}`)
+    const callbacks = Array.from({ length: 20 }, (_, i) => `cb:${i}`)
+    expect(log.slice(0, 20), '第一阶段全部只读').toEqual(reads)
+    expect(log.slice(20), '第二阶段统一派发回调').toEqual(callbacks)
+    els.forEach((el, i) => expect(elementInlineSize(el)).toBe(400 + i))
+  })
+
+  it('observeInlineSize：优先 contentBoxSize（零布局读取），其次 contentRect，都没有才回退 gBCR', () => {
+    const { fire } = stubResizeObserver()
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    const c = document.createElement('div')
+    for (const el of [a, b, c]) {
+      document.body.appendChild(el)
+      observeInlineSize(el, vi.fn())
+    }
+    const gbcrReads: string[] = []
+    stubRectWidth(a, 999, () => gbcrReads.push('a'))
+    stubRectWidth(b, 999, () => gbcrReads.push('b'))
+    stubRectWidth(c, 999, () => gbcrReads.push('c'))
+
+    fire([
+      { target: a, contentBoxSize: [{ inlineSize: 611, blockSize: 0 }], contentRect: { width: 622 } },
+      { target: b, contentBoxSize: { inlineSize: 633, blockSize: 0 }, contentRect: { width: 644 } },
+      { target: c, contentRect: { width: 655 } },
+    ])
+    expect(elementInlineSize(a)).toBe(611)
+    expect(elementInlineSize(b)).toBe(633)
+    expect(elementInlineSize(c)).toBe(655)
+    expect(gbcrReads, 'entry 提供 content-box 宽时不触发布局读取').toEqual([])
+
+    // 三者都没有有效宽度（如替身只给 target）→ 回退 gBCR 测量
+    fire([{ target: a }])
+    expect(gbcrReads).toEqual(['a'])
+    expect(elementInlineSize(a)).toBe(999)
+
+    // contentBoxSize 的 inlineSize 非法/非有限时退回 contentRect
+    fire([{ target: a, contentBoxSize: [{ inlineSize: Number.NaN }], contentRect: { width: 640 } }])
+    expect(elementInlineSize(a)).toBe(640)
+  })
+
+  it('observeInlineSize：同宽去重（同宽不重复派发）与断档回调（跨断点更新宽度与档位）', () => {
+    const { fire } = stubResizeObserver()
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const seen: string[] = []
+    const cb = vi.fn(() => seen.push(activeBreakpointName(elementInlineSize(el))))
+    observeInlineSize(el, cb)
+
+    fire([{ target: el, contentRect: { width: 600 } }])
+    expect(cb).toHaveBeenCalledTimes(1)
+    expect(seen).toEqual([''])
+
+    // 同宽重复触发：去重，不重复派发
+    fire([{ target: el, contentRect: { width: 600 } }])
+    expect(cb).toHaveBeenCalledTimes(1)
+
+    // 跨越 sm(640) 阈值：档位变化触发回调，缓存已先写入新宽
+    fire([{ target: el, contentRect: { width: 700 } }])
+    expect(cb).toHaveBeenCalledTimes(2)
+    expect(seen).toEqual(['', 'sm'])
+    expect(elementInlineSize(el)).toBe(700)
+  })
+
+  it('observeInlineSize：同帧多 entry 只派发变化项（同宽项去重）', () => {
+    const { fire } = stubResizeObserver()
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    document.body.appendChild(a)
+    document.body.appendChild(b)
+    const cbA = vi.fn()
+    const cbB = vi.fn()
+    observeInlineSize(a, cbA)
+    observeInlineSize(b, cbB)
+
+    fire([
+      { target: a, contentRect: { width: 500 } },
+      { target: b, contentRect: { width: 700 } },
+    ])
+    expect(cbA).toHaveBeenCalledTimes(1)
+    expect(cbB).toHaveBeenCalledTimes(1)
+
+    fire([
+      { target: a, contentRect: { width: 500 } },
+      { target: b, contentRect: { width: 720 } },
+    ])
+    expect(cbA, '同宽去重').toHaveBeenCalledTimes(1)
+    expect(cbB).toHaveBeenCalledTimes(2)
+  })
+
+  it('observeInlineSize：末个订阅者释放后重订阅，同宽首发仍派发（不沿用旧缓存去重）', () => {
+    const { fire } = stubResizeObserver()
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const first = vi.fn()
+    const disposeFirst = observeInlineSize(el, first)
+    fire([{ target: el, contentRect: { width: 600 } }])
+    expect(first).toHaveBeenCalledTimes(1)
+
+    disposeFirst()
+    const second = vi.fn()
+    observeInlineSize(el, second)
+    fire([{ target: el, contentRect: { width: 600 } }])
+    expect(second, '重订阅首发同宽不应被旧缓存去重吞掉').toHaveBeenCalledTimes(1)
+    expect(elementInlineSize(el)).toBe(600)
   })
 
   it('无 ResizeObserver 环境（SSR）：返回空释放函数、不抛错', () => {

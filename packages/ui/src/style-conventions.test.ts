@@ -361,6 +361,110 @@ describe('源码级守卫：:host 设 display 必须带 :host([hidden]) 兜底',
  */
 const VIEWPORT_WIDTH_MEDIA_QUERY = /@media[^{]*\((min|max)-width:/
 
+interface ContainerFileSource {
+  path: string
+  text: string
+}
+
+interface CrossDirContainerEntry {
+  name: string
+  declareFile: string
+  queryFile: string
+  reason: string
+}
+
+/**
+ * 跨目录共享容器显式白名单（同一容器名在 A 组件目录声明、B 组件目录查询）。
+ * 同组件目录跨文件（含组件子目录 helper）已由目录聚合自动放行，无需登记；
+ * 跨目录共享必须逐条写明声明文件、查询文件与理由，声明/查询消失即报陈旧。
+ */
+const CROSS_DIR_CONTAINER_PAIRS: CrossDirContainerEntry[] = []
+
+/** 同组件目录口径：`<族>/<组件>/...`（含组件内子目录 helper）归为同一组件目录 */
+function containerComponentDir(file: string): string {
+  const parts = file.replace(/\\/g, '/').split('/')
+  return parts.length >= 3 ? `${parts[0]}/${parts[1]}` : parts.slice(0, -1).join('/')
+}
+
+/**
+ * 容器名与 @container 同名成对检查（纯函数，供全库守卫与红绿自测共用）：
+ * - 声明侧：同组件目录任一文件有同名 `@container <name> (` 即合规（JS 判定容器名跳过）；
+ *   跨目录共享须在 CROSS_DIR_CONTAINER_PAIRS 登记对应的声明/查询文件；
+ * - 查询侧：同组件目录任一文件有 `container-name: <name>` 即合规，跨目录同样走登记表；
+ * - 登记表逐条校验声明/查询仍存在且写了理由，失效即报 stale。
+ */
+function findContainerPairIssues(
+  files: ContainerFileSource[],
+  allowlist: CrossDirContainerEntry[] = CROSS_DIR_CONTAINER_PAIRS,
+  jsResolved: ReadonlySet<string> = new Set(),
+): { issues: string[]; stale: string[] } {
+  const declarations: Array<{ file: string; name: string }> = []
+  const queries: Array<{ file: string; name: string }> = []
+  for (const { path, text } of files) {
+    const file = path.replace(/\\/g, '/')
+    for (const m of text.matchAll(/container-name:\s*([\w-]+)/g)) {
+      // CSS 关键字 none 表示取消容器命名（重置写法），不是容器名
+      if (m[1] === 'none') continue
+      declarations.push({ file, name: m[1]! })
+    }
+    for (const m of text.matchAll(/@container\s+([\w-]+)\s*\(/g)) {
+      queries.push({ file, name: m[1]! })
+    }
+  }
+  const declarationScopes = new Map<string, Set<string>>()
+  const queryScopes = new Map<string, Set<string>>()
+  for (const decl of declarations) {
+    const scopes = declarationScopes.get(decl.name) ?? new Set<string>()
+    scopes.add(containerComponentDir(decl.file))
+    declarationScopes.set(decl.name, scopes)
+  }
+  for (const query of queries) {
+    const scopes = queryScopes.get(query.name) ?? new Set<string>()
+    scopes.add(containerComponentDir(query.file))
+    queryScopes.set(query.name, scopes)
+  }
+  const hasDecl = (file: string, name: string): boolean =>
+    declarations.some((d) => d.file === file.replace(/\\/g, '/') && d.name === name)
+  const hasQuery = (file: string, name: string): boolean =>
+    queries.some((q) => q.file === file.replace(/\\/g, '/') && q.name === name)
+
+  const issues: string[] = []
+  for (const decl of declarations) {
+    if (jsResolved.has(decl.name)) continue
+    const scope = containerComponentDir(decl.file)
+    if (queryScopes.get(decl.name)?.has(scope)) continue
+    const allowed = allowlist.some(
+      (e) => e.name === decl.name && e.declareFile.replace(/\\/g, '/') === decl.file && hasQuery(e.queryFile, e.name),
+    )
+    if (allowed) continue
+    issues.push(
+      `${decl.file} 声明了容器 ${decl.name} 但没有同组件目录的 @container ${decl.name} 查询（跨目录共享请登记 CROSS_DIR_CONTAINER_PAIRS）`,
+    )
+  }
+  for (const query of queries) {
+    const scope = containerComponentDir(query.file)
+    if (declarationScopes.get(query.name)?.has(scope)) continue
+    const allowed = allowlist.some(
+      (e) => e.name === query.name && e.queryFile.replace(/\\/g, '/') === query.file && hasDecl(e.declareFile, e.name),
+    )
+    if (allowed) continue
+    issues.push(`${query.file} 使用了 @container ${query.name} 但没有同组件目录的 container-name: ${query.name}`)
+  }
+  const stale: string[] = []
+  for (const entry of allowlist) {
+    const declareOk = hasDecl(entry.declareFile, entry.name)
+    const queryOk = hasQuery(entry.queryFile, entry.name)
+    if (!declareOk || !queryOk) {
+      stale.push(
+        `${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记已陈旧（声明=${declareOk} 查询=${queryOk}）`,
+      )
+    } else if ((entry.reason ?? '').trim() === '') {
+      stale.push(`${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记缺理由`)
+    }
+  }
+  return { issues, stale }
+}
+
 describe('容器查询口径（组件内部适配）', () => {
   const PILOTS = [
     { file: 'form/transfer/oas-transfer.ts', name: 'oas-transfer' },
@@ -466,21 +570,92 @@ describe('容器查询口径（组件内部适配）', () => {
     }
   })
 
-  it('全库约定：container-name 与 @container 同名成对（防未命名查询与悬空命名）', () => {
+  it('全库约定：container-name 与 @container 同名成对（同组件目录跨文件聚合，防未命名查询与悬空命名）', () => {
     const jsResolved = new Set(JS_RESOLVED_CONTAINERS.map((c) => c.name))
-    for (const file of walk(here).filter((f) => /oas-[^/\\]+\.ts$/.test(f))) {
-      const text = readFileSync(file, 'utf8')
-      const rel = file.slice(here.length + 1)
-      for (const m of text.matchAll(/container-name:\s*([\w-]+)/g)) {
-        // CSS 关键字 none 表示取消容器命名（重置写法），不是容器名，无需配对 @container 查询
-        if (m[1] === 'none') continue
-        if (jsResolved.has(m[1]!)) continue
-        expect(text, `${rel} 声明了容器 ${m[1]} 但没有 @container ${m[1]} 查询`).toContain(`@container ${m[1]} (`)
-      }
-      for (const m of text.matchAll(/@container\s+([\w-]+)\s*\(/g)) {
-        expect(text, `${rel} 使用了 @container ${m[1]} 但没有同名 container-name`).toContain(`container-name: ${m[1]}`)
-      }
-    }
+    const files = walk(here).map((file) => ({
+      path: file.slice(here.length + 1).replace(/\\/g, '/'),
+      text: readFileSync(file, 'utf8'),
+    }))
+    const { issues, stale } = findContainerPairIssues(files, CROSS_DIR_CONTAINER_PAIRS, jsResolved)
+    expect(issues, `容器名与 @container 查询未成对：\n${issues.join('\n')}`).toEqual([])
+    expect(stale, 'CROSS_DIR_CONTAINER_PAIRS 存在陈旧或无效登记（容器名/声明文件/查询文件已变更或缺理由）').toEqual([])
+  })
+
+  it('守卫自身有效：同组件目录跨文件成对合规、悬空命名仍报、跨目录共享需登记且陈旧登记者报错', () => {
+    const mk = (pairs: Record<string, string>) => Object.entries(pairs).map(([path, text]) => ({ path, text }))
+    // 单文件成对（现状不回归）
+    expect(
+      findContainerPairIssues(
+        mk({
+          'layout/demo/oas-demo.ts':
+            '.a { container-name: oas-demo; }\n@container oas-demo (min-width: 640px) { .b {} }',
+        }),
+      ).issues,
+    ).toEqual([])
+    // 同组件目录跨文件（含组件子目录 helper）：声明与查询分居两文件仍成对
+    expect(
+      findContainerPairIssues(
+        mk({
+          'layout/demo/oas-demo.ts': '.a { container-name: oas-demo; }',
+          'layout/demo/style.ts': '@container oas-demo (min-width: 640px) { .b {} }',
+        }),
+      ).issues,
+    ).toEqual([])
+    expect(
+      findContainerPairIssues(
+        mk({
+          'data/table/oas-table.ts': '.a { container-name: oas-table; }',
+          'data/table/style/base.ts': '@container oas-table (min-width: 640px) { .b {} }',
+        }),
+      ).issues,
+    ).toEqual([])
+    // 真正悬空命名仍报
+    expect(
+      findContainerPairIssues(mk({ 'layout/demo/oas-demo.ts': '.a { container-name: oas-demo; }' })).issues,
+    ).toHaveLength(1)
+    expect(
+      findContainerPairIssues(mk({ 'layout/demo/oas-demo.ts': '@container oas-demo (min-width: 640px) {}' })).issues,
+    ).toHaveLength(1)
+    // 跨目录共享：未登记报错
+    const cross = mk({
+      'layout/a/oas-a.ts': '.a { container-name: shared-c; }',
+      'layout/b/oas-b.ts': '@container shared-c (min-width: 640px) {}',
+    })
+    expect(findContainerPairIssues(cross).issues, '跨目录未登记').toHaveLength(2)
+    const allow = [
+      {
+        name: 'shared-c',
+        declareFile: 'layout/a/oas-a.ts',
+        queryFile: 'layout/b/oas-b.ts',
+        reason: '显式跨组件复用共享容器',
+      },
+    ]
+    expect(findContainerPairIssues(cross, allow).issues).toEqual([])
+    // 陈旧登记（声明已删）报错
+    expect(
+      findContainerPairIssues(mk({ 'layout/b/oas-b.ts': '@container shared-c (min-width: 640px) {}' }), allow).stale,
+    ).toHaveLength(1)
+    expect(
+      findContainerPairIssues(mk({ 'layout/a/oas-a.ts': '.a { container-name: shared-c; }' }), allow).stale,
+    ).toHaveLength(1)
+    // JS 判定容器（对外暴露无同名查询）仍豁免声明侧
+    expect(
+      findContainerPairIssues(
+        mk({ 'layout/grid/oas-grid.ts': '.a { container-name: oas-grid; }' }),
+        [],
+        new Set(['oas-grid']),
+      ).issues,
+    ).toEqual([])
+    // 同前缀兄弟目录（form/input 与 form/input-number）不得按 '-' 前缀坍缩为同一组件目录
+    expect(
+      findContainerPairIssues(
+        mk({
+          'form/input/oas-input.ts': '.a { container-name: oas-input; }',
+          'form/input-number/oas-input-number.ts': '@container oas-input (min-width: 640px) {}',
+        }),
+      ).issues,
+      '同前缀兄弟目录应报悬空',
+    ).toHaveLength(2)
   })
 })
 
@@ -498,45 +673,187 @@ describe('容器查询口径（组件内部适配）', () => {
  *    上一条声明。所以 dvh 必须写进 `@supports (height: 100dvh)` 块（基础规则保留 vh 值），
  *    且基础 vh 不得写在同一块里。
  *
- * 例外逐文件登记并写理由（不属「工具栏伸缩会抖」的场景）；豁免若不再命中会报陈旧，防台账腐化。
+ * 例外逐条登记「文件 + 归一空白后的精确声明片段 + 理由」（不属「工具栏伸缩会抖」的场景）；
+ * 一条豁免只消费一条命中，片段未命中或不再出现命中都报陈旧，禁止退化为整文件豁免。
  */
-const DVH_EXEMPT: Record<string, string> = {
-  'feedback/notification/notification.ts': '通知堆叠仅 hover 展开（桌面指针专属交互，移动端布局不依赖该上限）',
-  'layout/sidebar/oas-sidebar.ts': '侧栏折叠态 flyout（桌面 rail 交互，非移动承载面）',
-  'navigation/command/oas-command.ts': '命令面板列表上限（面板不贴底，工具栏伸缩不遮挡内容可达性）',
+interface DvhExemption {
+  file: string
+  /** 精确声明片段（比较前把连续空白归一为单空格，并忽略结尾分号） */
+  snippet: string
+  reason: string
 }
+
+const DVH_EXEMPT: DvhExemption[] = [
+  {
+    file: 'feedback/notification/notification.ts',
+    snippet: 'max-height: 60vh;',
+    reason:
+      '通知堆叠展开区的列表内上限（非贴底浮层承载面：通知栈贴视口边缘定位，展开项各自封顶不承担可达性锁定；触屏点按展开与 hover 共用同一上限）',
+  },
+  {
+    file: 'layout/sidebar/oas-sidebar.ts',
+    snippet: 'max-height: 70vh;',
+    reason: '侧栏折叠图标条态的子菜单 flyout（桌面折叠态交互；移动端走抽屉，不渲染该面板）',
+  },
+  {
+    file: 'navigation/command/oas-command.ts',
+    snippet: 'max-height: 40vh;',
+    reason: '命令面板列表上限（面板不贴底，工具栏伸缩不遮挡内容可达性）',
+  },
+]
 
 /** 视口高度治理的属性面（height 用于布局锁定，max-height 用于浮层上限） */
 const DVH_PROPS = ['height', 'max-height'] as const
+
+/** 片段空白归一：连续空白压成单空格并去首尾空白（声明换行/缩进漂移不影响匹配） */
+function normalizeDvhSnippet(snippet: string): string {
+  return snippet.replace(/\s+/g, ' ').trim()
+}
+
+/** 从命中消息取声明片段（`prop: value → 原因` 的前半段），归一空白并去结尾分号 */
+function dvhHitDeclaration(hit: string): string {
+  return normalizeDvhSnippet(hit.split(' → ')[0] ?? hit).replace(/;$/, '')
+}
+
+/**
+ * 消费 snippet 级豁免台账（纯函数，供守卫与自测共用）：
+ * - 一条豁免只消费一条命中（同文件同片段重复命中须逐条登记）；
+ * - 片段未命中 / 无命中 / 缺理由 → 记入 stale（陈旧或无效豁免）；
+ * - 未被消费的命中 → 记入 problems（真实违规）。
+ */
+function applyDvhExemptions(
+  files: Array<{ file: string; hits: string[] }>,
+  exemptions: DvhExemption[],
+): { problems: string[]; stale: string[] } {
+  const remaining = new Map<string, string[]>()
+  for (const { file, hits } of files) {
+    const key = file.replace(/\\/g, '/')
+    if (hits.length > 0) remaining.set(key, [...hits])
+  }
+  const stale: string[] = []
+  for (const exemption of exemptions) {
+    const key = exemption.file.replace(/\\/g, '/')
+    const list = remaining.get(key)
+    const snippet = normalizeDvhSnippet(exemption.snippet ?? '').replace(/;$/, '')
+    const valid = snippet !== '' && (exemption.reason ?? '').trim() !== ''
+    const index = valid ? (list?.findIndex((hit) => dvhHitDeclaration(hit) === snippet) ?? -1) : -1
+    if (index < 0) {
+      stale.push(`${key} → ${exemption.snippet ?? ''}`)
+      continue
+    }
+    list!.splice(index, 1)
+  }
+  const problems: string[] = []
+  for (const [file, hits] of remaining) {
+    for (const hit of hits) problems.push(`${file} → ${hit}`)
+  }
+  return { problems, stale }
+}
+
+/**
+ * 扫描前清洗源码：块注释、// 行注释与单/双引号字符串内容替换为等长空白（保留换行）。
+ * - 注释里的 @supports / vh 示例不参与扫描（防误报）；
+ * - 字符串内容不当声明值扫描（`content: "90vh"` 不误报）；
+ * - 保留引号位置且内容清空，条件里的 `@supports (font-family: "Foo")` 仍能被块头识别。
+ */
+function stripCommentsAndStringContents(raw: string): string {
+  const out: string[] = []
+  let i = 0
+  const n = raw.length
+  while (i < n) {
+    const ch = raw[i]!
+    const next = raw[i + 1]
+    if (ch === '/' && next === '*') {
+      out.push(' ', ' ')
+      i += 2
+      while (i < n && !(raw[i] === '*' && raw[i + 1] === '/')) {
+        out.push(raw[i] === '\n' ? '\n' : ' ')
+        i++
+      }
+      if (i < n) {
+        out.push(' ', ' ')
+        i += 2
+      }
+      continue
+    }
+    if (ch === '/' && next === '/' && raw[i - 1] !== ':') {
+      while (i < n && raw[i] !== '\n') {
+        out.push(' ')
+        i++
+      }
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch
+      out.push(quote)
+      i++
+      while (i < n) {
+        const c = raw[i]!
+        if (c === '\\' && i + 1 < n) {
+          out.push(' ', raw[i + 1] === '\n' ? '\n' : ' ')
+          i += 2
+          continue
+        }
+        if (c === quote) {
+          out.push(quote)
+          i++
+          break
+        }
+        if (c === '\n') {
+          // 未闭合字符串防御：遇换行终止，避免吞掉后续 CSS 模板
+          out.push('\n')
+          i++
+          break
+        }
+        out.push(' ')
+        i++
+      }
+      continue
+    }
+    out.push(ch)
+    i++
+  }
+  return out.join('')
+}
 
 /**
  * 找出 dvh 回退不成立的位置（纯函数，供守卫与自测共用）：
  * - 字面量 vh：同一规则块内的下一条同属性声明必须是同值 dvh（parse-time 回退链，跨块不成立）；
  * - `var()` 形式 vh：必须在 `@supports (height: 100dvh)` 块内有同属性同值的 dvh 声明，
  *   且基础 vh 声明本身不得位于该块内；
- * - `var()` 形式 dvh：必须位于 `@supports (height: 100dvh)` 块内（否则 computed-value 失效丢上限）。
+ * - `var()` 形式 dvh：必须位于 `@supports (height: 100dvh)` 块内（否则 computed-value 失效丢上限）；
+ * - 任意 `@supports` 块内的字面量 vh：约定块内不写视口高度字面量，避免条件分支与基础回退链脱节。
  */
 function findDvhFallbackIssues(rawText: string): string[] {
   const issues: string[] = []
-  // 去注释：注释可插在声明之间（说明回退链），不参与顺序判定
-  const text = rawText.replace(/\/\*[\s\S]*?\*\//g, '')
-  // @supports (height: 100dvh) 块范围：探测条件只认这一种写法
-  const supportsRanges: Array<[number, number]> = []
-  for (const m of text.matchAll(/@supports\s*\(\s*height:\s*100dvh\s*\)\s*\{/g)) {
-    const open = (m.index ?? 0) + m[0].length - 1
-    let depth = 0
-    for (let i = open; i < text.length; i++) {
-      if (text[i] === '{') depth++
-      else if (text[i] === '}') {
-        depth--
-        if (depth === 0) {
-          supportsRanges.push([open, i])
-          break
+  // 扫描前剥离注释与引号字符串内容：注释可插在声明之间（说明回退链），不参与顺序判定
+  const text = stripCommentsAndStringContents(rawText)
+  const collectBlockRanges = (header: RegExp): Array<[number, number]> => {
+    const ranges: Array<[number, number]> = []
+    for (const m of text.matchAll(header)) {
+      const open = (m.index ?? 0) + m[0].length - 1
+      let depth = 0
+      for (let i = open; i < text.length; i++) {
+        if (text[i] === '{') depth++
+        else if (text[i] === '}') {
+          depth--
+          if (depth === 0) {
+            ranges.push([open, i])
+            break
+          }
         }
       }
     }
+    return ranges
   }
+  // @supports (height: 100dvh) 块范围：探测条件只认这一种写法（dvh 门控判定用）
+  const supportsRanges = collectBlockRanges(/@supports\s*\(\s*height:\s*100dvh\s*\)\s*\{/g)
   const inSupports = (idx: number): boolean => supportsRanges.some(([s, e]) => idx > s && idx < e)
+  // 任意 @supports (...) 块范围：条件内引号字符串内容已清空，块头仍可识别
+  const allSupportsRanges = collectBlockRanges(
+    /@supports\s+(?:not\s+)?(?:\([^{};]*\)|selector\([^{};]*\))(?:\s*(?:and|or)\s*(?:\([^{};]*\)|selector\([^{};]*\)))*\s*\{/g,
+  )
+  const inAnySupports = (idx: number): boolean => allSupportsRanges.some(([s, e]) => idx > s && idx < e)
   // 括号深度前缀表 + 「同一规则块」判定：字面量配对只对同一规则块内的相邻声明成立——
   // `.a{max-height:90vh}` 后接 `.b{max-height:90dvh}` 是两条独立规则，旧引擎不会「丢弃第二条、
   // 保留第一条」，配对跨块即回退链不成立（须报错，不能因文档顺序相邻而误判合规）。
@@ -551,6 +868,13 @@ function findDvhFallbackIssues(rawText: string): string[] {
   for (const m of text.matchAll(/(?<![-\w])(height|max-height):\s*([^;{}\n]+);/g)) {
     decls.push({ prop: m[1]!, value: m[2]!.trim(), index: m.index ?? 0 })
   }
+  // 同一位置只记一条原因（避免新旧两条规则对同一声明重复报错）
+  const flagged = new Set<number>()
+  const report = (index: number, message: string): void => {
+    if (flagged.has(index)) return
+    flagged.add(index)
+    issues.push(message)
+  }
   for (const prop of DVH_PROPS) {
     const own = decls.filter((d) => d.prop === prop)
     own.forEach((decl, i) => {
@@ -559,52 +883,52 @@ function findDvhFallbackIssues(rawText: string): string[] {
       const expected = decl.value.replace(/([0-9])vh\b/g, '$1dvh')
       if (/^var\(/.test(decl.value)) {
         if (inSupports(decl.index)) {
-          issues.push(`${prop}: ${decl.value} → vh 基础值不能写在 @supports 内（不支持 dvh 的环境拿不到上限）`)
+          report(decl.index, `${prop}: ${decl.value} → vh 基础值不能写在 @supports 内（不支持 dvh 的环境拿不到上限）`)
           return
         }
         if (!own.some((d) => d.value === expected && inSupports(d.index))) {
-          issues.push(`${prop}: ${decl.value} → var() 形式需在 @supports (height: 100dvh) 块内声明 ${expected}`)
+          report(decl.index, `${prop}: ${decl.value} → var() 形式需在 @supports (height: 100dvh) 块内声明 ${expected}`)
         }
         return
       }
       // 字面量（含 calc 内字面量单位）走 parse-time 回退：同一条规则块内的下一条同属性声明必须是同值 dvh
+      // （parse-time 回退链不跨块成立，不能借另一规则块/另一选择器的 @supports dvh 放行）
       const next = own[i + 1]
       if (!next || next.value !== expected || !sameRuleBlock(decl.index, next.index)) {
-        issues.push(`${prop}: ${decl.value} → 期望同一规则块内下一条为 ${prop}: ${expected}`)
+        report(decl.index, `${prop}: ${decl.value} → 期望同一规则块内下一条为 ${prop}: ${expected}`)
       }
     })
     for (const decl of own) {
       if (!/[0-9]dvh\b/.test(decl.value) || !/^var\(/.test(decl.value)) continue
       if (!inSupports(decl.index)) {
-        issues.push(`${prop}: ${decl.value} → var() 形式的 dvh 必须写在 @supports (height: 100dvh) 内`)
+        report(decl.index, `${prop}: ${decl.value} → var() 形式的 dvh 必须写在 @supports (height: 100dvh) 内`)
       }
     }
+  }
+  // 约定 @supports 块内不写视口高度字面量 vh：避免条件分支与基础回退链脱节
+  // （条件不命中时整块不生效，块内字面量值缺失；条件命中时也应使用动态视口单位）
+  for (const m of text.matchAll(/(?<![-\w])([-\w]+):\s*([^;{}\n]+);/g)) {
+    const index = m.index ?? 0
+    if (!inAnySupports(index)) continue
+    const value = m[2]!.trim()
+    if (!/[0-9]vh\b/.test(value)) continue
+    report(index, `${m[1]}: ${value} → @supports 块内不得写视口高度字面量 vh（条件分支与基础回退链脱节）`)
   }
   return issues
 }
 
 describe('视口高度：vh 回退必须成立（字面量相邻双声明 / var() 形式 @supports 门控）', () => {
   it('全部组件源码遵守两种回退形态（字面量相邻 dvh；var() 形式走 @supports）', () => {
-    const problems: string[] = []
-    const exemptHits = new Set<string>()
-    for (const file of walk(here)) {
-      const rel = file.slice(here.length + 1).replace(/\\/g, '/')
-      const hits = findDvhFallbackIssues(readFileSync(file, 'utf8'))
-      if (hits.length === 0) continue
-      if (DVH_EXEMPT[rel]) {
-        exemptHits.add(rel)
-        continue
-      }
-      problems.push(...hits.map((h) => `${rel} → ${h}`))
-    }
+    const files = walk(here).map((file) => ({
+      file: file.slice(here.length + 1).replace(/\\/g, '/'),
+      hits: findDvhFallbackIssues(readFileSync(file, 'utf8')),
+    }))
+    const { problems, stale } = applyDvhExemptions(files, DVH_EXEMPT)
     expect(
       problems,
       `视口高度上限的 dvh 回退不成立（移动工具栏伸缩会抖；字面量要求相邻 dvh，var() 形式要求 @supports 块）：\n${problems.join('\n')}`,
     ).toEqual([])
-    expect(
-      Object.keys(DVH_EXEMPT).filter((rel) => !exemptHits.has(rel)),
-      'DVH_EXEMPT 存在不再命中的陈旧条目（已补 dvh 就删掉，台账只减不增）',
-    ).toEqual([])
+    expect(stale, 'DVH_EXEMPT 存在不再命中/片段不匹配/缺理由的陈旧条目（已补 dvh 就删掉，台账只减不增）').toEqual([])
   })
 
   it('守卫自身有效：字面量能抓只写 vh / 顺序反写 / 值不一致，不误报合规双声明', () => {
@@ -661,5 +985,86 @@ describe('视口高度：vh 回退必须成立（字面量相邻双声明 / var(
         'a { max-height: var(--x, 85vh); }\n@supports (height: 100dvh) { a { max-height: var(--y, 85dvh); } }',
       ),
     ).toHaveLength(1)
+  })
+
+  it('守卫自身有效：任意 @supports 块内字面量 vh 报错；字面量回退链不跨块，var() 形式块外基础 + 块内 dvh 放行', () => {
+    expect(findDvhFallbackIssues('@supports (height: 100dvh) { .a { max-height: 90vh; } }')).toHaveLength(1)
+    expect(findDvhFallbackIssues('@supports (display: grid) { .a { height: 100vh; } }')).toHaveLength(1)
+    expect(
+      findDvhFallbackIssues('@supports (display: grid) { .a { padding-top: 20vh; } }'),
+      '任意属性字面量 vh 同样拦截',
+    ).toHaveLength(1)
+    expect(
+      findDvhFallbackIssues('@supports (height: 100dvh) { .a { max-height: 90vh; max-height: 90dvh; } }'),
+      '块内即便配对 dvh，字面量 vh 仍属于 @supports 块内禁止的字面量',
+    ).toHaveLength(1)
+    // 字面量回退链必须同规则块相邻：跨块（哪怕 @supports 内有同值 dvh）不成立
+    expect(
+      findDvhFallbackIssues('a { max-height: 90vh; }\n@supports (height: 100dvh) { a { max-height: 90dvh; } }'),
+      '同选择器跨块也不算 parse-time 回退链',
+    ).toHaveLength(1)
+    // 跨选择器：严禁用另一选择器的 @supports 内 dvh 为 .a 的字面量 vh 放行
+    expect(
+      findDvhFallbackIssues('.a { max-height: 90vh; }\n@supports (height: 100dvh) { .b { max-height: 90dvh; } }'),
+      '跨选择器误放行',
+    ).toHaveLength(1)
+    expect(
+      findDvhFallbackIssues(
+        'a { max-height: var(--x, 90vh); }\n@supports (height: 100dvh) { a { max-height: var(--x, 90dvh); } }',
+      ),
+      'var() 形式块外基础 vh + @supports 内 dvh 合规',
+    ).toEqual([])
+  })
+
+  it('守卫自身有效：注释与引号字符串边界（注释内不误报、条件内引号不屏蔽块、字符串值不误报）', () => {
+    expect(findDvhFallbackIssues('// @supports (display: grid) { .a { padding-top: 20vh; } }')).toEqual([])
+    expect(findDvhFallbackIssues('/* @supports (display: grid) { .a { padding-top: 20vh; } } */')).toEqual([])
+    expect(
+      findDvhFallbackIssues('@supports (font-family: "Foo") { .a { padding-top: 20vh; } }'),
+      '条件里的引号字符串不应屏蔽 @supports 块识别',
+    ).toHaveLength(1)
+    expect(
+      findDvhFallbackIssues('@supports (display: grid) { .a { content: "90vh"; } }'),
+      '字符串值里的 90vh 不是高度声明',
+    ).toEqual([])
+  })
+
+  it('豁免台账：snippet 级精确匹配、一条只消费一条命中、缺理由/陈旧/未命中均报错', () => {
+    const hits = (file: string, list: string[]) => [{ file, hits: list }]
+    const exemption = { file: 'a.ts', snippet: 'max-height:   60vh;', reason: '内部上限' }
+    // 空白归一后命中
+    const ok = applyDvhExemptions(hits('a.ts', ['max-height: 60vh → 期望同一规则块内下一条为 max-height: 60dvh']), [
+      exemption,
+    ])
+    expect(ok.problems).toEqual([])
+    expect(ok.stale).toEqual([])
+    // 一条豁免只消费一条命中：同文件第二条同声明仍未豁免
+    const twice = applyDvhExemptions(
+      hits('a.ts', [
+        'max-height: 60vh → 期望同一规则块内下一条为 max-height: 60dvh',
+        'max-height: 60vh → 期望同一规则块内下一条为 max-height: 60dvh',
+      ]),
+      [exemption],
+    )
+    expect(twice.problems).toHaveLength(1)
+    expect(twice.stale).toEqual([])
+    // 片段不匹配（禁止整文件豁免扩大）
+    const mismatch = applyDvhExemptions(
+      hits('a.ts', ['max-height: 70vh → 期望同一规则块内下一条为 max-height: 70dvh']),
+      [exemption],
+    )
+    expect(mismatch.problems).toHaveLength(1)
+    expect(mismatch.stale).toHaveLength(1)
+    // 陈旧豁免（不再命中）
+    const stale = applyDvhExemptions([{ file: 'a.ts', hits: [] }], [exemption])
+    expect(stale.problems).toEqual([])
+    expect(stale.stale).toHaveLength(1)
+    // 缺理由不接受
+    const noReason = applyDvhExemptions(
+      hits('a.ts', ['max-height: 60vh → 期望同一规则块内下一条为 max-height: 60dvh']),
+      [{ ...exemption, reason: '   ' }],
+    )
+    expect(noReason.problems).toHaveLength(1)
+    expect(noReason.stale).toHaveLength(1)
   })
 })

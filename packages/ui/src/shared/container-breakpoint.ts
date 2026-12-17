@@ -52,7 +52,13 @@ export function activeBreakpointName(width: number): BreakpointName | '' {
   return hit
 }
 
-/** 元素 content box 宽缓存（`ResizeObserver` 回调刷新；key = 被观察元素） */
+/**
+ * 元素 content box 宽缓存（`ResizeObserver` 回调刷新；key = 被观察元素）。
+ *
+ * 回调内分两阶段：第一阶段只读（遍历全部 entry 取 content-box 布局宽），第二阶段
+ * 统一写缓存并派发回调——一帧内多个 entry 不会出现「读 → 写 DOM → 读下一个」的交错
+ * 强制 reflow。
+ */
 const contentWidths = new WeakMap<Element, number>()
 
 /**
@@ -86,16 +92,22 @@ function measureContentWidth(el: Element): number {
   return horizontal === 0 ? rect.width : Math.max(0, rect.width - horizontal)
 }
 
-interface SizeObserverEntry {
-  observer: ResizeObserver
+/** 单个元素上的订阅集合（同一元素多订阅者共享观察） */
+interface SizeSubscription {
   subscribers: Set<() => void>
+  observer: ResizeObserver | null
 }
 
 /**
- * 每个元素共享一个 ResizeObserver（同一宿主上多个订阅者不重复观察——同一 grid 的每个
- * oas-grid-item 都要跟宿主宽度，逐个建观察器会放大回调数量）。
+ * 模块级共享 ResizeObserver：所有被观察元素挂在同一个观察器上（按构造器分组——
+ * 测试替身替换全局 ResizeObserver 时不会复用旧构造器建的实例）。同一帧变化的多个
+ * 元素会进入同一次回调，便于先批量读后统一派发。
  */
-const sizeObservers = new WeakMap<Element, SizeObserverEntry>()
+const sharedObservers = new Map<typeof ResizeObserver, ResizeObserver>()
+const observerTargets = new Map<ResizeObserver, Set<Element>>()
+const subscriptions = new WeakMap<Element, SizeSubscription>()
+/** 当前活跃观察元素（无 entry 的兼容回退路径需要遍历；最后一个订阅释放即移除） */
+const activeElements = new Set<Element>()
 
 /** 幂等释放函数 */
 export type ObserveDisposer = () => void
@@ -103,12 +115,89 @@ export type ObserveDisposer = () => void
 const noopDisposer: ObserveDisposer = () => {}
 
 /**
+ * 从 `ResizeObserverEntry` 取 content-box 布局宽（零 reflow，不触发布局读取）：
+ * 优先 `contentBoxSize`（数组或单对象形式的 `inlineSize`），其次 `contentRect.width`；
+ * 都没有有效数值时返回 null，由调用方回退 gBCR 测量。
+ */
+function entryContentWidth(item: ResizeObserverEntry): number | null {
+  const box = (item as ResizeObserverEntry & { contentBoxSize?: ResizeObserverSize[] | ResizeObserverSize })
+    .contentBoxSize
+  const first = Array.isArray(box) ? box[0] : box
+  const inline = first?.inlineSize
+  if (typeof inline === 'number' && Number.isFinite(inline)) return inline
+  const width = item.contentRect?.width
+  if (typeof width === 'number' && Number.isFinite(width)) return width
+  return null
+}
+
+interface MeasuredUpdate {
+  el: Element
+  width: number
+  /** 宽度/档位变化的元素才派发回调（同宽去重） */
+  notify: boolean
+}
+
+/**
+ * 第二阶段：先统一写入全部测量缓存（纯写），全部落定后再逐个派发变化订阅者
+ * （快照遍历：回调里可能增删订阅，如 update 重排订阅关系）。
+ */
+function applyUpdates(updates: MeasuredUpdate[]): void {
+  for (const update of updates) contentWidths.set(update.el, update.width)
+  for (const update of updates) {
+    if (!update.notify) continue
+    const sub = subscriptions.get(update.el)
+    if (!sub) continue
+    for (const fn of [...sub.subscribers]) fn()
+  }
+}
+
+/** 共享观察器回调：帧内两阶段（先只读算全部目标宽，再统一写缓存并派发） */
+function handleResize(entries?: ResizeObserverEntry[]): void {
+  const list = entries ?? []
+  if (list.length === 0) {
+    // 环境不给 entries（unobserve 竞态 / 替身）：对所有活跃观察元素只读回退测量并强制通知，
+    // 保证缓存不会停留在上一次的陈旧宽度（兼容既有语义）
+    const updates: MeasuredUpdate[] = []
+    for (const el of [...activeElements]) {
+      const sub = subscriptions.get(el)
+      if (!sub || sub.subscribers.size === 0) continue
+      updates.push({ el, width: measureContentWidth(el), notify: true })
+    }
+    applyUpdates(updates)
+    return
+  }
+
+  // 第一阶段：只读。遍历全部 entry，算完所有目标宽度并做宽度 diff；此间不写缓存、不派发。
+  const updates: MeasuredUpdate[] = []
+  const seen = new Set<Element>()
+  for (const item of list) {
+    const target = item?.target
+    if (!target || seen.has(target)) continue
+    const sub = subscriptions.get(target)
+    if (!sub || sub.subscribers.size === 0) continue
+    seen.add(target)
+    const measured = entryContentWidth(item)
+    if (measured !== null) {
+      // 同宽去重：entry 给出的 content-box 宽与上次一致时不重复派发
+      updates.push({ el: target, width: measured, notify: contentWidths.get(target) !== measured })
+    } else {
+      // entry 缺有效宽度：gBCR 扣减测量（仍是只读；含 transform 缩放偏差的兜底路径）
+      updates.push({ el: target, width: measureContentWidth(target), notify: true })
+    }
+  }
+
+  // 第二阶段：统一写缓存 + 派发回调（全部读取已完成，杜绝读写交错强制 reflow）
+  applyUpdates(updates)
+}
+
+/**
  * 观察元素尺寸变化（只通知「可能变化了」，回调自行读宽度重算）。
- * 返回幂等 disposer：最后一个订阅者释放时断开并注销观察器。
+ * 返回幂等 disposer：最后一个订阅者释放时 unobserve 该元素，若所有元素都释放则断开观察器。
  *
- * 回调前先把 `entry.contentRect.width`（content box，与 `@container` 同口径）写进测量缓存，
- * 回调里 `elementInlineSize(el)` 即可直接读到该值；无 entry（unobserve 竞态 / 环境不给
- * entries 的替身）时回退到 gBCR 扣减测量，保证缓存不会读到上一次的陈旧宽度。
+ * 回调前先把 `entry.contentBoxSize[0].inlineSize` / `entry.contentRect.width`（content box，
+ * 与 `@container` 同口径，零 reflow）写进测量缓存，回调里 `elementInlineSize(el)` 即可直接
+ * 读到该值；无有效 entry 宽度时回退到 gBCR 扣减测量。同帧多个元素先批量读完再派发，
+ * 同宽重复 entry 不重复派发。
  *
  * 无 ResizeObserver 的环境（SSR / 极老引擎）返回空释放函数——容器口径退化为基础值，
  * 不抛错、不轮询。
@@ -116,35 +205,48 @@ const noopDisposer: ObserveDisposer = () => {}
 export function observeInlineSize(el: Element, cb: () => void): ObserveDisposer {
   if (typeof ResizeObserver === 'undefined') return noopDisposer
 
-  let entry = sizeObservers.get(el)
-  if (!entry) {
-    const subscribers = new Set<() => void>()
-    const observer = new ResizeObserver((entries) => {
-      let recorded = false
-      for (const item of entries ?? []) {
-        if (item.target !== el) continue
-        const width = item.contentRect?.width
-        if (typeof width === 'number' && Number.isFinite(width)) {
-          contentWidths.set(el, width)
-          recorded = true
-        }
-      }
-      if (!recorded) contentWidths.set(el, measureContentWidth(el))
-      // 快照遍历：回调里可能增删订阅（如 update 重排订阅关系）
-      for (const fn of [...subscribers]) fn()
-    })
-    observer.observe(el)
-    entry = { observer, subscribers }
-    sizeObservers.set(el, entry)
+  const ctor = ResizeObserver
+  let sub = subscriptions.get(el)
+  if (!sub) {
+    sub = { subscribers: new Set(), observer: null }
+    subscriptions.set(el, sub)
   }
-
-  entry.subscribers.add(cb)
-  const shared = entry
+  if (!sub.observer) {
+    let observer = sharedObservers.get(ctor)
+    if (!observer) {
+      observer = new ctor((entries) => handleResize(entries))
+      sharedObservers.set(ctor, observer)
+      observerTargets.set(observer, new Set())
+    }
+    sub.observer = observer
+    observerTargets.get(observer)!.add(el)
+    activeElements.add(el)
+    observer.observe(el)
+  }
+  sub.subscribers.add(cb)
+  const shared = sub
 
   return () => {
-    shared.subscribers.delete(cb)
+    // 先摘订阅者：重复调用 disposer 在已无订阅时直接返回，保证幂等
+    if (!shared.subscribers.delete(cb)) return
     if (shared.subscribers.size > 0) return
-    shared.observer.disconnect()
-    if (sizeObservers.get(el) === shared) sizeObservers.delete(el)
+    const observer = shared.observer
+    shared.observer = null
+    if (observer) {
+      observer.unobserve(el)
+      const targets = observerTargets.get(observer)
+      targets?.delete(el)
+      if (!targets || targets.size === 0) {
+        observer.disconnect()
+        observerTargets.delete(observer)
+        for (const [key, value] of sharedObservers) {
+          if (value === observer) sharedObservers.delete(key)
+        }
+      }
+    }
+    activeElements.delete(el)
+    // 末个订阅者释放时清掉该元素缓存：重订阅后的首次观察回调同宽也不被旧缓存去重吞掉
+    contentWidths.delete(el)
+    if (subscriptions.get(el) === shared) subscriptions.delete(el)
   }
 }
