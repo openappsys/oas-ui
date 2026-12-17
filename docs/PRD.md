@@ -25,7 +25,7 @@
 
 ---
 
-## 未发布：交互、动效与门禁加固收尾
+## 未发布：交互与动效及门禁加固收尾
 
 - 形态：
   1. **减少动效与全屏焦点修复**：`oas-drawer` 在 `prefers-reduced-motion: reduce` 下开/关过渡均停用（提升媒体查询内选择器特异性，压过 `[data-open]`）；`oas-modal` / `oas-drawer` 在 Firefox 退出全屏（`resize` 先于 `fullscreenchange`）时不因 `resize` 重建 portal 会话，保持宿主与深焦点恢复。
