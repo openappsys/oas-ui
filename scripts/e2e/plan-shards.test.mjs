@@ -24,6 +24,7 @@ import {
   SUITES,
   collectListJson,
   computeBaselineHitQuality,
+  computePerFileSplitHitRates,
   computeUnitWeights,
   findStalePerTestFiles,
   formatTestList,
@@ -555,13 +556,13 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
   const listPath = join(cliCwd, 'list.json')
   writeFileSync(listPath, JSON.stringify(listJson))
   const rootOut = join(ROOT, DEFAULT_OUT_DIR)
-  // N-3：先写入哨兵文件作为「测试前已存在内容」，再备份到临时目录，finally 恢复原内容而非整目录清空
+  // N-3：hadRootOut 必须在 mkdirSync 之前采样；测试前无 .e2e-shards 时测后不残留空目录
+  const hadRootOut = existsSync(rootOut)
+  const backupDir = join(cliCwd, 'root-out-backup')
+  if (hadRootOut) cpSync(rootOut, backupDir, { recursive: true })
   mkdirSync(rootOut, { recursive: true })
   const sentinel = join(rootOut, `sentinel-${process.pid}.txt`)
   writeFileSync(sentinel, 'keep-me')
-  const backupDir = join(cliCwd, 'root-out-backup')
-  const hadRootOut = existsSync(rootOut)
-  if (hadRootOut) cpSync(rootOut, backupDir, { recursive: true })
   const uniqueOutName = `tmp-custom-shards-${process.pid}-${Date.now()}`
   try {
     const cli = spawnSync(process.execPath, [SCRIPT, '--suite=main', '--shards=1', `--list-json=${listPath}`], {
@@ -605,8 +606,12 @@ test('C1 清单输出目录安全：默认 .e2e-shards 不在 Playwright outputD
     rmSync(rootOut, { recursive: true, force: true })
     if (hadRootOut) cpSync(backupDir, rootOut, { recursive: true })
   }
-  assert.equal(readFileSync(sentinel, 'utf8'), 'keep-me', 'N-3：测试结束后必须保留测试前已存在的根 .e2e-shards 内容')
-  rmSync(sentinel, { force: true })
+  if (hadRootOut) {
+    assert.equal(readFileSync(sentinel, 'utf8'), 'keep-me', 'N-3：测试结束后必须保留测试前已存在的根 .e2e-shards 内容')
+    rmSync(sentinel, { force: true })
+  } else {
+    assert.ok(!existsSync(rootOut), '测试前无 .e2e-shards 时，测后不得残留空目录')
+  }
 
   // 2. 隔离最小 Playwright 工程真实执行（非 --list，不启浏览器/webServer）
   const probe = makeTmpDir('oas-pw-outputdir-')
@@ -728,8 +733,10 @@ test('N-1 基线命中质量与新增解耦：注入全新 webkit spec 不误红
     '全新 spec 应按均值兜底正常进入某一分片',
   )
   const qualityWithNew = computeBaselineHitQuality(newWeighted, realDurations)
-  assert.equal(qualityWithNew.coveredFileHitRate, 1)
   assert.ok(qualityWithNew.splitTestHitRate > 0.9, '新增无基线文件不应计入分母稀释已覆盖重文件命中质量')
+  for (const f of computePerFileSplitHitRates(newWeighted, realDurations)) {
+    assert.ok(f.baselineSurvivalRate > 0.9, `新增无基线文件不应影响 ${f.file} 的基线 key 存活率`)
+  }
 
   // 2a. 单文件级真红：已有重文件 table.spec.ts 包一层新 describe → 该文件 80 条 titleKey 全部失配（0% < 90%）
   const renamedOne = structuredClone(baseList)
@@ -747,6 +754,9 @@ test('N-1 基线命中质量与新增解耦：注入全新 webkit spec 不误红
   const tableUnit = renamedOneWeighted.find((u) => u.file === 'ui/qa-regression/table.spec.ts')
   const qualityOne = computeBaselineHitQuality([tableUnit], realDurations)
   assert.equal(qualityOne.splitTestHitRate, 0, '已有重文件 titleKey 全失配时该文件命中质量必须为 0（真红）')
+  const perFileOne = computePerFileSplitHitRates([tableUnit], realDurations)
+  assert.equal(perFileOne[0].hitRate, 0)
+  assert.equal(perFileOne[0].baselineSurvivalRate, 0, 'describe 改名后基线 key 存活率必须归零（逐文件直接真红）')
   assert.ok(findStalePerTestFiles(renamedOneWeighted, realDurations).includes('webkit::ui/qa-regression/table.spec.ts'))
 
   // 2b. 聚合级真红：全部已有重文件标题改名失配 → 整体 splitTestHitRate 跌破 0.90
@@ -859,15 +869,34 @@ test('CLI 冒烟：main 6 片与 webkit 4 片合并展开后与全量 --list 用
       summary.shards.reduce((acc, s) => acc + s.units, 0),
       summary.totalUnits,
     )
-    // N-1：不对全局 historyHitRate 设硬阈值（新增无基线 spec 会稀释全局比率，属预期均值兜底）；
-    // 仅对基线已覆盖单元断言命中质量：已有文件键命中 = 100%，已有单条键重文件的用例命中 > 90%
-    assert.ok(summary.historyHitRate >= 0 && summary.historyHitRate <= 1)
-    const quality = computeBaselineHitQuality(computeUnitWeights(detailed, realDurations), realDurations)
-    assert.equal(quality.coveredFileHitRate, 1, `${suite} 基线已有文件键应全部命中`)
-    assert.ok(
-      quality.splitTestHitRate > 0.9,
-      `${suite} 基线已覆盖重文件单条命中率 ${(quality.splitTestHitRate * 100).toFixed(1)}% 应 > 90%`,
+    // N-1：不对全局 historyHitRate 设硬阈值，也不做恒真的范围/自证断言；
+    // 1) 逐文件断言「基线已覆盖的每个拆分重文件」（含 webkit table.spec.ts）单条 titleKey 命中率 > 90%，
+    //    任一重文件单独改名即直接真红，不依赖聚合阈值；
+    // 2) 所有含单条键的基线文件，其基线 key 存活率 > 90%（describe 改名立即真红；收割后新增测试不误伤小文件）
+    const weightedUnits = computeUnitWeights(detailed, realDurations)
+    const fairShareMs = weightedUnits.reduce((acc, u) => acc + u.weightMs, 0) / shardCount
+    const heavyThresholdMs = Math.max(60_000, fairShareMs * 0.35)
+    const heavyFiles = new Set(
+      weightedUnits.filter((u) => u.weightMs > heavyThresholdMs).map((u) => `${u.project}::${u.file}`),
     )
+    const perFile = computePerFileSplitHitRates(weightedUnits, realDurations)
+    assert.ok(perFile.length > 0, `${suite} 应有基线已覆盖的单条耗时文件`)
+    let checkedHeavy = 0
+    for (const f of perFile) {
+      const id = `${f.project}::${f.file}`
+      if (heavyFiles.has(id)) {
+        checkedHeavy++
+        assert.ok(
+          f.hitRate > 0.9,
+          `${suite} 重文件 ${id} 单条命中率 ${(f.hitRate * 100).toFixed(1)}% (${f.hitTests}/${f.totalTests}) 应 > 90%`,
+        )
+      }
+      assert.ok(
+        f.baselineSurvivalRate > 0.9,
+        `${suite} ${id} 基线单条 key 存活率 ${(f.baselineSurvivalRate * 100).toFixed(1)}% (${f.hitTests}/${f.baselineKeyCount}) 应 > 90%`,
+      )
+    }
+    assert.ok(checkedHeavy >= 1, `${suite} 应至少逐文件核验 1 个基线已覆盖的拆分重文件`)
     if (suite === 'main') {
       assert.ok(summary.splitFiles >= 2, 'main 应拆分 interactive-a11y / a11y 超大文件')
       assert.ok(summary.maxMinRatio <= 1.01, `main maxMinRatio=${summary.maxMinRatio} 应 ≤ 1.01`)

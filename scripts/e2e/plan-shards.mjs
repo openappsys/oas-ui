@@ -345,6 +345,37 @@ export function computeBaselineHitQuality(weightedUnits, durationsMap = {}) {
 }
 
 /**
+ * 逐文件统计基线含单条用例 key 的文件命中情况：
+ * - hitRate = hitTests / totalTests（当前用例命中单条历史比例；用于拆分重文件 > 90% 断言）；
+ * - baselineSurvivalRate = hitTests / baselineKeyCount（基线已存 key 仍命中当前用例的比例；
+ *   describe/文件改名致基线 key 失配时跌至 0，而基线收割后新增的测试不会稀释该比例）。
+ */
+export function computePerFileSplitHitRates(weightedUnits, durationsMap = {}) {
+  const keys = durationsMap instanceof Map ? [...durationsMap.keys()] : Object.keys(durationsMap ?? {})
+  const out = []
+  for (const u of Array.isArray(weightedUnits) ? weightedUnits : []) {
+    if (!Array.isArray(u.tests) || u.tests.length === 0) continue
+    const prefix = `${unitKey(u.project, u.file)}::`
+    const baselineKeyCount = keys.filter((k) => typeof k === 'string' && k.startsWith(prefix)).length
+    if (baselineKeyCount === 0) continue
+    let hitTests = 0
+    for (const t of u.tests) {
+      if (lookupDuration(durationsMap, `${prefix}${t.titleKey}`) !== null) hitTests += 1
+    }
+    out.push({
+      project: u.project,
+      file: u.file,
+      hitTests,
+      totalTests: u.tests.length,
+      baselineKeyCount,
+      hitRate: hitTests / u.tests.length,
+      baselineSurvivalRate: hitTests / baselineKeyCount,
+    })
+  }
+  return out.sort((a, b) => cmpStr(a.project, b.project) || cmpStr(a.file, b.file))
+}
+
+/**
  * 确定性 LPT 装箱 + 有界局部搜索（单点移动 / 成对交换，严格降低片间负载差）。
  * @returns {{ shards: Array<Array<object>>, loadsMs: number[], maxMinRatio: number }}
  */
