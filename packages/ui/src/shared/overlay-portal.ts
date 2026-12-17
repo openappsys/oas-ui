@@ -172,7 +172,9 @@ function trackPortalFocus(): void {
   const deep = deepActiveElement()
   if (!deep) return
   for (const s of autoTargetSessions) {
-    if (s.host === deep || containsDeep(s.host, deep)) {
+    // 宿主元素自身（无 shadow 内深焦点）不是有效控件记录——引擎/top-layer 聚焦 dialog 宿主
+    // 时不得覆盖此前记录的宿主内控件（全屏退出兜底恢复依赖该记录）
+    if (deep !== s.host && containsDeep(s.host, deep)) {
       lastPortalFocus = deep
       return
     }
@@ -207,10 +209,16 @@ function migrateAllToFullscreenTarget(): void {
       const fsRaw =
         document.fullscreenElement ??
         (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement
+      // 引擎把焦点移到宿主元素自身（top-layer dialog 的引擎焦点落点）同样视为引擎接管：
+      // 它不是有效控件，按最近 portal 内焦点兜底恢复
       const engineReset =
-        deep == null || deep === document.body || deep === document.documentElement || (fsRaw != null && deep === fsRaw)
+        deep == null ||
+        deep === document.body ||
+        deep === document.documentElement ||
+        (fsRaw != null && deep === fsRaw) ||
+        deep === s.host
       if (engineReset) {
-        const stillIn = deep != null && (deep === s.host || containsDeep(s.host, deep))
+        const stillIn = deep != null && deep !== s.host && containsDeep(s.host, deep)
         if (!stillIn) fallback.focus({ preventScroll: true })
       }
     }
@@ -705,7 +713,10 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       // 判定覆盖宿主 shadow 内焦点与桥接 light 节点）
       let snapshot: HTMLElement | null = null
       const deep = deepActiveElement()
-      if (deep && (deep === host || containsDeep(host, deep))) snapshot = deep
+      // 宿主元素自身（非其 shadow 内控件）不算有效焦点快照——引擎/top-layer 会把焦点落到
+      // dialog 宿主（WebKit 点击宿主内控件即如此），重开 focusing steps 的落点应保留而非被
+      // 「还原到宿主」覆盖
+      if (deep && deep !== host && containsDeep(host, deep)) snapshot = deep
       // top-layer 宿主：跨父级搬移可能被引擎移除出 top-layer 并关闭（dialog 退出 :modal；
       // popover 退出 :popover-open）——记录打开态，迁移后若被关闭则重开恢复顶层（不丢状态）
       const topLayerActive = activeBackend === 'top-layer'
@@ -739,14 +750,13 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
           openTopLayer(host)
         }
       }
-      // 焦点恢复：搬移后焦点掉为 body/documentElement（或 null）且快照仍连接时还原原控件；
-      // 焦点未被重置（引擎保留）或快照不在宿主内则不抢焦
-      const active = document.activeElement
-      if (
-        snapshot &&
-        snapshot.isConnected &&
-        (active == null || active === document.body || active === document.documentElement)
-      ) {
+      // 焦点恢复：搬移后焦点可能被引擎重置到 body/documentElement/null，也可能被 top-layer
+      // 重开（showModal 的 focusing steps）移入宿主（dialog 自身或首个可聚焦控件）——两种情形
+      // 都按快照还原迁移前控件；焦点仍在快照上或已被用户/引擎保留在宿主外其他控件则不抢焦
+      const deepNow = deepActiveElement()
+      const focusLost = deepNow == null || deepNow === document.body || deepNow === document.documentElement
+      const focusTakenIntoHost = deepNow != null && (deepNow === host || containsDeep(host, deepNow))
+      if (snapshot && snapshot.isConnected && deepNow !== snapshot && (focusLost || focusTakenIntoHost)) {
         snapshot.focus({ preventScroll: true })
       }
       return true

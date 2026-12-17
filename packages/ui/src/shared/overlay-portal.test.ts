@@ -1186,6 +1186,87 @@ describe('shared/overlay-portal', () => {
     expect(s.host.shadowRoot!.contains(panel)).toBe(true)
   })
 
+  it('全屏迁移：引擎把焦点移到宿主 dialog 自身（top-layer 引擎落点）时按最近宿主内控件兜底恢复', () => {
+    const fs = document.createElement('div')
+    fs.setAttribute('tabindex', '-1')
+    document.body.appendChild(fs)
+    const { owner, panel, style } = rig()
+    fs.appendChild(owner)
+    const input = document.createElement('input')
+    panel.appendChild(input)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    sessions.push(s)
+    input.focus()
+    expect(s.host.shadowRoot!.activeElement, '前置：焦点在宿主 shadow 内控件').toBe(input)
+    // 模拟全屏退出引擎在事件前把焦点移到宿主 dialog 自身（非有效控件）
+    const dlg = s.host as HTMLDialogElement
+    dlg.setAttribute('tabindex', '-1')
+    dlg.focus()
+    expect(document.activeElement, '前置：引擎焦点落在宿主 dialog').toBe(dlg)
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: fs })
+    try {
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(s.host.parentElement, '宿主迁入全屏元素').toBe(fs)
+      expect(s.host.shadowRoot!.activeElement, '兜底恢复最近宿主内控件').toBe(input)
+    } finally {
+      delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement
+    }
+  })
+
+  it('top-layer retarget：重开 showModal 的 focusing steps 把焦点移入宿主（dialog/内部控件）时仍还原迁移前焦点', () => {
+    const { owner, panel, style } = rig()
+    const input = document.createElement('input')
+    const focusFallback = document.createElement('button')
+    panel.append(input, focusFallback)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    sessions.push(s)
+    const dlg = s.host as HTMLDialogElement
+    input.focus()
+    expect(s.host.shadowRoot!.activeElement, '前置：焦点在宿主 shadow 内控件').toBe(input)
+
+    // 模拟浏览器跨父搬移后退出 :modal（重开路径）＋ showModal 的 focusing steps 聚焦宿主内首控件
+    const origMatches = dlg.matches.bind(dlg)
+    dlg.matches = ((sel: string) => (sel === ':modal' ? false : origMatches(sel))) as typeof dlg.matches
+    const origShowModal = dlg.showModal.bind(dlg)
+    dlg.showModal = () => {
+      origShowModal()
+      focusFallback.focus()
+    }
+
+    const container = document.createElement('section')
+    document.body.appendChild(container)
+    expect(s.retarget(container)).toBe(true)
+    expect(s.host.parentElement).toBe(container)
+    expect(dlg.open, '重开后仍打开').toBe(true)
+    expect(s.host.shadowRoot!.activeElement, '迁移前焦点控件被重新聚焦（不被 focusing steps 抢走）').toBe(input)
+  })
+
+  it('top-layer retarget：迁移前焦点落在宿主 dialog 自身（非 shadow 内控件）时不作为快照覆盖重开 focusing steps 落点', () => {
+    const { owner, panel, style } = rig()
+    const focusFallback = document.createElement('button')
+    panel.appendChild(focusFallback)
+    const s = mountOverlayPortal({ component: 'demo', style, panel, owner, backend: 'top-layer' })!
+    sessions.push(s)
+    const dlg = s.host as HTMLDialogElement
+    dlg.setAttribute('tabindex', '-1')
+    dlg.focus()
+    expect(document.activeElement, '前置：焦点在宿主 dialog 自身').toBe(dlg)
+    expect(s.host.shadowRoot!.activeElement, '前置：shadow 内无焦点控件').toBeNull()
+
+    const origMatches = dlg.matches.bind(dlg)
+    dlg.matches = ((sel: string) => (sel === ':modal' ? false : origMatches(sel))) as typeof dlg.matches
+    const origShowModal = dlg.showModal.bind(dlg)
+    dlg.showModal = () => {
+      origShowModal()
+      focusFallback.focus()
+    }
+
+    const container = document.createElement('section')
+    document.body.appendChild(container)
+    expect(s.retarget(container)).toBe(true)
+    expect(s.host.shadowRoot!.activeElement, '保留重开 focusing steps 的控件落点').toBe(focusFallback)
+  })
+
   it('top-layer 在 dialog 不支持 attachShadow 时：内建 surface 承载 shadow，shadowRoot 映射/桥接/镜像/迁移/回收一致且无观察器回环', async () => {
     const proto = Object.getPrototypeOf(document.createElement('dialog')) as Record<string, unknown>
     const desc = Object.getOwnPropertyDescriptor(proto, 'attachShadow')
