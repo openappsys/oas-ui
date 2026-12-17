@@ -33,11 +33,17 @@ function parseArgs(argv) {
   return { opts, command }
 }
 
+function needsShellOnWindows(bin) {
+  if (process.platform !== 'win32') return false
+  if (bin === process.execPath || /\.(exe|com)$/i.test(bin)) return false
+  // node 在 Windows 上本体是 node.exe（PATHEXT 直解），无需 shell；
+  // 只有 pnpm / npx 等 .cmd shim 需要 shell，避免裸 node 走 cmd.exe 吞引号并触发 DEP0190
+  return bin.replace(/^.*[\\/]/, '').toLowerCase() !== 'node'
+}
+
 function spawnChild(command, env) {
   const [bin, ...args] = command
-  // Windows 下 pnpm 等 .cmd shim 需经 shell 启动；node / *.exe 直启以保留精确 argv 与信号语义
-  const useShell = process.platform === 'win32' && bin !== process.execPath && !/\.(exe|com)$/i.test(bin)
-  return spawn(bin, args, { env, stdio: 'inherit', shell: useShell })
+  return spawn(bin, args, { env, stdio: 'inherit', shell: needsShellOnWindows(bin) })
 }
 
 function forwardExit(child) {

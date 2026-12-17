@@ -298,3 +298,23 @@ test('run-shard：启用预算时按活跃片数注入 E2E_WORKERS，退出后�
   const noCmd = runShardCli(['--suite=main', '--shard=1', '--max-workers=4'], env)
   assert.notEqual(noCmd.status, 0)
 })
+
+test('run-shard：裸 node 命令直启不经 shell（Windows 无 DEP0190 告警）', () => {
+  const dir = makeTmpDir('oas-run-barenode-')
+  const res = runShardCli(
+    [
+      '--suite=main',
+      '--shard=1',
+      '--max-workers=2',
+      '--settle-ms=0',
+      '--',
+      'node',
+      '-e',
+      'console.log("bare-node-ok")',
+    ],
+    { OAS_HOST_BUDGET_DIR: dir, OAS_HOST_E2E_BUDGET: '10' },
+  )
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /bare-node-ok/)
+  assert.doesNotMatch(res.stderr, /DEP0190/)
+})
