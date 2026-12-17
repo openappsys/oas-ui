@@ -131,6 +131,18 @@ const readBand = (page: import('@playwright/test').Page): Promise<Band> =>
     return { left, top, right: left + width, bottom: top + height, width, height }
   })
 
+/** 面板 computed transitionDuration 分段（校验慢过渡变量经 portal forwardVars 穿透生效） */
+const panelTransitionDurations = (page: import('@playwright/test').Page, id: string, part: string): Promise<string[]> =>
+  page.evaluate(
+    ({ id, part }) => {
+      const el = window.__ovlRoot(document.getElementById(id))!.querySelector(`[part="${part}"]`) as HTMLElement
+      return getComputedStyle(el)
+        .transitionDuration.split(',')
+        .map((s) => s.trim())
+    },
+    { id, part },
+  )
+
 /** 等原位或 portal 面板进入打开稳态（data-open 且静息 transform 归 none，几何不再漂移） */
 async function waitPanelStable(page: import('@playwright/test').Page, id: string, part: string): Promise<void> {
   await page.waitForFunction(
@@ -630,6 +642,8 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   })
 
   test('关闭动画期间保留可视带夹取（首帧不跳回布局视口），oas-closed 后内联清零', async ({ page }) => {
+    // 固定非减弱动画：关闭中间帧采样依赖非 reduce 过渡（防系统「关闭动画」偏好让过渡瞬完）
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_close_keep_fit__' })
     await up(page, '#m')
     await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
@@ -646,6 +660,9 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
         w.__openedIds ??= []
         el.addEventListener('oas-closed', () => w.__closedIds.push(cid), { once: true })
         el.addEventListener('oas-opened', () => w.__openedIds.push(cid), { once: true })
+        // 1000ms 慢关闭过渡：两帧 rAF 延迟 240ms 仍处过渡前段（内联锚点必保留、
+        // 底抽屉滑出位移仍小于跳回布局视口底的 layoutJump），默认 180ms 采样窗口过窄
+        el.style.setProperty('--oas-transition-base', '1000ms')
         el.setAttribute('visible', '')
       }, id)
       await waitPanelStable(page, id, part)
@@ -653,6 +670,11 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       await page.waitForFunction(
         (cid) => (window as unknown as { __openedIds: string[] }).__openedIds.includes(cid),
         id,
+      )
+      // 慢过渡穿透校验：宿主变量经 portal forwardVars 写进宿主，面板 computed 真吃到 1s
+      // （否则 1000ms 是空设，采样仍落在 180ms 默认窗口）
+      expect(await panelTransitionDurations(page, id, part), `${id} 面板 computed transition-duration 含 1s`).toContain(
+        '1s',
       )
       const before = await page.evaluate(
         ({ cid, p }) => {
@@ -670,20 +692,26 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
       )
 
       await page.evaluate((cid) => document.getElementById(cid)!.removeAttribute('visible'), id)
-      // 两帧 rAF（约 32ms > 20ms）采样关闭过渡首段：内联锚点仍在，几何仅随关闭动画平滑移动，
+      // 两帧 rAF 采样关闭过渡首段（1000ms 慢过渡下处于前段）：内联锚点仍在，几何仅随关闭动画平滑移动，
       // 不发生「清内联跳回布局视口」的瞬时锚点跳变（缩放/滑出动画本身的位移不属于跳变）
       const during = await page.evaluate(
         async ({ cid, p }) => {
           await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
           const el = window.__ovlRoot(document.getElementById(cid))!.querySelector(`[part="${p}"]`) as HTMLElement
           const r = el.getBoundingClientRect()
+          // 剥离关闭滑出 transform 的平移分量，得到未变换布局底缘（transform 不改变布局盒）
+          const tf = getComputedStyle(el).transform
+          const translateY = tf === 'none' ? 0 : new DOMMatrix(tf).f
+          const vvTop = window.visualViewport?.offsetTop ?? 0
+          const vvHeight = window.visualViewport?.height ?? window.innerHeight
           return {
             top: r.top,
             bottom: r.bottom,
             inlineTop: el.style.top,
             inlineBottom: el.style.bottom,
-            layoutJump:
-              window.innerHeight - (window.visualViewport?.offsetTop ?? 0) - (window.visualViewport?.height ?? 0),
+            untransformedBottom: r.bottom - translateY,
+            bandBottom: vvTop + vvHeight,
+            layoutJump: window.innerHeight - vvTop - vvHeight,
           }
         },
         { cid: id, p: part },
@@ -694,6 +722,11 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
         const slide = during.bottom - before.bottom
         expect(slide, '底抽屉关闭首段仅随滑出动画下移').toBeGreaterThanOrEqual(-1)
         expect(slide, '底抽屉关闭首段未跳回布局视口底').toBeLessThan(during.layoutJump)
+        // 几何不变量直证：未变换锚点底缘仍贴合可视带底（而非跳回布局视口底）
+        expect(
+          Math.abs(during.untransformedBottom - during.bandBottom),
+          '底抽屉未变换锚点底缘仍贴合可视带底',
+        ).toBeLessThanOrEqual(1)
       } else {
         expect(Math.abs(during.top - before.top), 'modal 关闭首段仅随缩放动画微移、无锚点跳变').toBeLessThan(
           before.height * 0.1,
@@ -789,6 +822,8 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   })
 
   test('全屏 modal 与四向 drawer 关闭首帧几何不跳位/不塌缩，oas-closed 后内联清零', async ({ page }) => {
+    // 固定非减弱动画：关闭中间帧采样依赖非 reduce 过渡（防系统「关闭动画」偏好让过渡瞬完）
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_close_geometry__' })
     await up(page, '#m-fs')
     await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
@@ -807,12 +842,18 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
         w.__openedGeoIds ??= []
         el.addEventListener('oas-closed', () => w.__closedGeoIds.push(cid), { once: true })
         el.addEventListener('oas-opened', () => w.__openedGeoIds.push(cid), { once: true })
+        // 1000ms 慢关闭过渡：两帧 rAF 采样落在过渡前段，防高负载下采样时 oas-closed 已清内联导致几何跳变
+        el.style.setProperty('--oas-transition-base', '1000ms')
         el.setAttribute('visible', '')
       }, id)
       await waitPanelStable(page, id, part)
       await page.waitForFunction(
         (cid) => (window as unknown as { __openedGeoIds: string[] }).__openedGeoIds.includes(cid),
         id,
+      )
+      // 慢过渡穿透校验：面板 computed transition-duration 真吃到 1s
+      expect(await panelTransitionDurations(page, id, part), `${id} 面板 computed transition-duration 含 1s`).toContain(
+        '1s',
       )
       const before = await page.evaluate(
         ({ cid, p }) => {
