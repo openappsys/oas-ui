@@ -52,6 +52,10 @@
   ],
   "cssVars": [
     {
+      "name": "--oas-keyboard-inset",
+      "default": "0px"
+    },
+    {
       "name": "--oas-glass-blur",
       "default": "none"
     },

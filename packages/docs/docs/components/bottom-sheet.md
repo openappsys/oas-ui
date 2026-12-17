@@ -51,7 +51,7 @@ description: 移动端底部抽屉承载件：底部升起面板 + 拖拽把手 
     <oas-button id="bs-open-form">表单抽屉（默认跟随键盘）</oas-button>
     <oas-button id="bs-open-form-optout">关闭键盘感知（keyboard-aware="off"）</oas-button>
   </oas-space>
-  <p>展开态默认订阅软键盘（iOS 键盘内插 / Android 布局已让位，口径见 <a href="/guide/mobile">移动端适配</a>）：键盘可见时面板上限收紧到 <code>min(既有上限, 可见视口高 - 上下各 8px 安全余量)</code>，收起即恢复；面板内文本输入获得焦点（含 slot 内容、嵌套自定义元素的输入）时滚入面板可见区。</p>
+  <p>展开态默认订阅软键盘（iOS 键盘内插 / Android 布局已让位，口径见 <a href="/guide/mobile">移动端适配</a>）：键盘可见时面板上限收紧到 <code>min(既有上限, 可见视口高 - 上下各 8px 安全余量)</code>；可视视口被顶起（<code>visualViewport.offsetTop &gt; 0</code>，如 iOS）时面板底部经 <code>--oas-keyboard-inset</code> 抬升至可视带底（与拖拽 <code>transform</code> 正交合成，拖拽中变化待落定后应用，resize/横竖屏切换按新视口与面板高度重算半开停驻位移），收起即恢复；面板内文本输入获得焦点（含 slot 内容、嵌套自定义元素的输入）时滚入面板可见区。</p>
   <p>桌面没有软键盘，这里只能看到聚焦与滚动行为；真机键盘效果请在移动浏览器验证。特殊布局（例如面板内自带整页滚动容器）可写 <code>keyboard-aware="off"</code> 整套关掉——缺省开启，非法值回落开启。</p>
 </DemoBlock>
 
@@ -125,10 +125,10 @@ onMounted(async () => {
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `detents` | 多段档位（opt-in）：值含 `half` 时启用半开档位——下滑到面板半高吸附停驻（宿主镜像 `data-detent="half"`，全开为 `"full"`），再次下滑越过判定请求关闭，向上拖回全开；把手成为键盘可操作的档位切换控件（Enter / Space 切换全开与半开），档位变化经隐藏状态区读屏播报。缺省不启用（单一全开态、零新行为）；非法值忽略 | `string` | — |
-| `keyboard-aware` | 软键盘感知开关（三态）：缺省开启、`off`（大小写不敏感）关闭、非法值回落到开启。开启且非 passive 时，面板展开期间订阅软键盘——键盘可见时面板 `max-height` 收紧到 `min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，收起即恢复；面板内文本输入获得焦点（含 slot 内容与嵌套自定义元素的输入）时滚入面板可见区。关闭 = 完全不订阅、零行为 | `string` | `on` |
+| `keyboard-aware` | 软键盘感知开关（三态）：缺省开启、`off`（大小写不敏感）关闭、非法值回落到开启。开启且非 passive 时，面板展开期间订阅软键盘——键盘可见时面板 `max-height` 收紧到 `min(既有上限, 可见视口高 - 上下各 8px 安全余量)`，且可视视口被顶起（`visualViewport.offsetTop > 0`，如 iOS）时面板底部经 `--oas-keyboard-inset` 抬升至可视带底（与拖拽 `transform` 正交合成，拖拽中变化待落定后应用，resize/横竖屏切换按新视口与面板高度重算半开停驻位移），收起即恢复；面板内文本输入获得焦点（含 slot 内容与嵌套自定义元素的输入）时滚入面板可见区。关闭 = 完全不订阅、零行为 | `string` | `on` |
 | `max-height` | 面板最大高度，默认 85vh；内容超出时在面板内部滚动 | `string` | — |
 | `open` | 受控展开态（唯一状态源）。抽屉打开时显示底部面板与遮罩；下滑把手/点遮罩/Esc 手势只派发 oas-close 请求，由宿主移除 open 完成收起（组件不擅自改受控值） | `boolean` | — |
-| `passive` | 被动透传模式——隐藏遮罩与拖拽把手、取消浮层定位与手势行为，仅渲染静态结构占位（供浮层组件 PC 形态结构复用；SSR/客户端结构严格一致） | `boolean` | — |
+| `passive` | 被动透传模式——隐藏遮罩与拖拽把手、取消浮层定位与手势行为，仅渲染静态结构占位（供浮层组件 PC 形态结构复用；SSR/客户端结构严格一致）。打开态动态切入 passive 时拆除 portal 宿主归位组件 shadow 静态展示，清空内联拖拽位移与键盘夹取上限（passive 期间 resize/把手按键不改写位移），切回非 passive 打开态自动恢复 portal 落位与当前档位位移 | `boolean` | — |
 | `portal` | 底部抽屉挂载：默认 `on`——打开时抽屉移入 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。passive 模式与内嵌于其他组件 shadow 内（作为移动端承载容器）时不 portal——内嵌搬移会把消费方面板物理搬出其 shadow。变量/主题经设施转发 | `string` | `on` |
 
 #### 事件
@@ -150,6 +150,7 @@ onMounted(async () => {
 | `--oas-bottom-sheet-max-height` | `85vh` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
+| `--oas-keyboard-inset` | `0px` |
 
 - `open` 为受控属性：组件手势（下滑/遮罩/Esc）只派发 `oas-close`，收起由宿主移除 `open` 完成。
 - 下滑关闭速度优先：快速甩下（速度 ≥ 0.5px/ms）无论位移多少都请求关闭；慢速拖拽需滑过面板高度一半（旧固定 80px 阈值已升级，属可见行为变化）。`detents="half"` 开启半开档位时，慢速拖动在「全开 / 半开 / 关闭」之间吸附，再次下拉越过判定即请求关闭。

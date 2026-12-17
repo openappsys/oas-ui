@@ -158,7 +158,7 @@ The shared parameters of mobile gestures live in one module, `shared/gesture`: d
 | Velocity sampler | Windowed velocity over the last N samples, `v = (last − first) / dt`; `dt` below 8ms (synthetic events arriving in the same tick) falls back to 0 | swipe-cell / bottom-sheet |
 | Settle decision | A qualifying flick (0.5px/ms by default) snaps by velocity direction, otherwise the distance threshold decides | swipe-cell / bottom-sheet |
 
-**When to use it**: any component that takes over pointer dragging (horizontal swipe, pull-down, drag-to-close) must go through `shared/gesture` instead of writing its own `pointerdown/move/up` session and velocity sampling. It only supplies parameters and decisions; **cancel semantics stay with the component** (pull-to-refresh springs back on `pointercancel` with no event, while the bottom sheet treats cancel like a release). Every gesture must have a visible alternative path: keyboard, button, or a programmatic attribute channel.
+**When to use it**: any component that takes over pointer dragging (horizontal swipe, pull-down, drag-to-close) must go through `shared/gesture` instead of writing its own `pointerdown/move/up` session and velocity sampling. It only supplies parameters and decisions; **cancel semantics stay with the component** (pull-to-refresh and swipe-cell return to their pre-gesture stable state with no event on `pointercancel`, while the bottom sheet treats cancel like a release). Every gesture must have a visible alternative path: keyboard, button, or a programmatic attribute channel.
 
 ## Two rules
 

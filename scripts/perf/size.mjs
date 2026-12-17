@@ -1357,9 +1357,9 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'commerceOrderList',
     get: () => componentMeasures.commerceOrderList.gzipBytes,
-    limit: 22 * 1024,
+    limit: 23.5 * 1024, // 23.5 KB（2026-12-17 i18n 幂等批：实测 22.02 KB 微超 18 B 顶穿前档 22 KB，归因后微调 23.5 KB）
     basis:
-      '首档 2026-11-25（电商扩容二波随批定档）：实测 gzip 19.1 KB / 13 文件（页签 roving tabindex 状态机 + 触底协议——shouldRequestMore 复用 goods-list 导出纯函数不增链 + 插槽化零卡片渲染；链只含 core + i18n + goods-list 的 column-assign 单文件），上浮 ~15% 取整定档 22 KB；分页协议 / 页签溢出指示走 L3 能力子路径另立档',
+      '首档 2026-11-25（电商扩容二波随批定档）：实测 gzip 19.1 KB / 13 文件（页签 roving tabindex 状态机 + 触底协议——shouldRequestMore 复用 goods-list 导出纯函数不增链 + 插槽化零卡片渲染；链只含 core + i18n + goods-list 的 column-assign 单文件），上浮 ~15% 取整定档 22 KB；分页协议 / 页签溢出指示走 L3 能力子路径另立档；2026-12-17 交互与动效加固批后实测 22.02 KB（22546 B）微超 18 B 顶穿前档 22 KB——归因：@oas-ui/i18n setLocale 同引用幂等早退守卫（消除全库重复二次 update）随共享 i18n 链入链，组件自身零改动，属真实缺陷修复而非重复代码；按实测留约 6.8% 余量重定档 23.5 KB（WARN 照实亮黄，沿先例口径如实记入）',
   },
   {
     name: '@oas-ui/ui/commerce/member-card 链 gzip',
