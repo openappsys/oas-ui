@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
 import { OASTrafficLights } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASTrafficLights {
   const el = new OASTrafficLights()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -63,12 +64,12 @@ describe('OASTrafficLights', () => {
 
   it('拖动区自防御：.dot 声明 -webkit-app-region: no-drag（置于 drag titlebar 不被拖动吞点击）', () => {
     const el = mount()
-    expect(el.shadowRoot!.querySelector('style')!.textContent).toContain('-webkit-app-region: no-drag')
+    expect(readShadowStyleText(el.shadowRoot!)).toContain('-webkit-app-region: no-drag')
   })
 
   it('disabled 悬停不显符号（.dot:not(:disabled) 守卫）', () => {
     const el = mount()
-    expect(el.shadowRoot!.querySelector('style')!.textContent).toContain(':not(:disabled)')
+    expect(readShadowStyleText(el.shadowRoot!)).toContain(':not(:disabled)')
   })
 
   it('maximize 符号为两枚外向实心三角（回归：曾误写共享中心顶点的双折线，渲染成与 close 相同的 ×）', () => {

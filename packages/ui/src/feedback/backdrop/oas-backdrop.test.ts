@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASBackdrop } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, inner = ''): OASBackdrop {
   const el = new OASBackdrop()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -161,7 +162,7 @@ describe('OASBackdrop', () => {
     })
 
     it('样式走 CSS 变量开口（--oas-backdrop-bg / --oas-backdrop-opacity）+ transparent 快捷', () => {
-      const css = mount({ open: '' }).shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(mount({ open: '' }).shadowRoot!)
       expect(css).toContain('var(--oas-backdrop-bg, var(--oas-color-overlay))')
       expect(css).toContain('var(--oas-backdrop-opacity, 1)')
       expect(css).toContain(':host([transparent]) .scrim')
@@ -191,7 +192,7 @@ describe('OASBackdrop', () => {
     })
 
     it('样式表含标准 + -webkit 双规则（同走变量通道，SSR 快照禁 JS 首帧前缀也生效）', () => {
-      const css = mount({ open: '' }).shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(mount({ open: '' }).shadowRoot!)
       expect(css).toContain('backdrop-filter: var(--oas-backdrop-blur, none)')
       expect(css).toContain('-webkit-backdrop-filter: var(--oas-backdrop-blur, none)')
     })
@@ -267,7 +268,7 @@ describe('OASBackdrop', () => {
     })
 
     it('动画只走 opacity（transform/opacity 纪律）+ reduced-motion 降级', () => {
-      const css = mount({ open: '' }).shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(mount({ open: '' }).shadowRoot!)
       expect(css).toMatch(/\.mask\s*\{[^}]*transition:\s*opacity/)
       expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
     })
@@ -355,7 +356,7 @@ describe('OASBackdrop', () => {
     })
 
     it('shake 动画走 transform keyframes（性能纪律）', () => {
-      const css = mount({ open: '' }).shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(mount({ open: '' }).shadowRoot!)
       expect(css).toMatch(/@keyframes\s+oas-backdrop-shake[\s\S]*?transform:/)
       expect(css).toContain('.content.oas-shake')
     })
@@ -399,7 +400,7 @@ describe('OASBackdrop', () => {
     })
 
     it('关闭按钮默认视觉隐藏、聚焦时显示（skip-link 模式）', () => {
-      const css = mount({ open: '' }).shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(mount({ open: '' }).shadowRoot!)
       expect(css).toMatch(/\.sr-close\s*\{[^}]*clip-path:\s*inset\(50%\)/)
       expect(css).toMatch(/\.sr-close:focus\s*\{[^}]*clip-path:\s*none/)
     })
@@ -408,13 +409,16 @@ describe('OASBackdrop', () => {
   describe('增量同步', () => {
     it('运行时改 color/blur 增量同步（shadow 不重建）', () => {
       const el = mount({ open: '', color: '#111111' })
-      const styleRef = el.shadowRoot!.querySelector('style')
+      const sheetsRef = [...el.shadowRoot!.adoptedStyleSheets]
+      const scrimRef = el.shadowRoot!.querySelector<HTMLElement>('[part="scrim"]')!
       el.setAttribute('color', '#222222')
       el.setAttribute('blur', 'blur(8px)')
       const scrim = el.shadowRoot!.querySelector<HTMLElement>('[part="scrim"]')!
       expect(scrim.style.background).toBe('#222222')
       expect(scrim.style.getPropertyValue('--oas-backdrop-blur')).toBe('blur(8px)')
-      expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets).toEqual(sheetsRef)
+      expect(scrim, 'shadow 未重建').toBe(scrimRef)
     })
   })
 })

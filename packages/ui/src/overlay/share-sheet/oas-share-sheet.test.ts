@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASShareSheet } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const CHANNELS = JSON.stringify([
   { key: 'copy', name: '复制链接', icon: 'copy' },
   { key: 'mail', name: '邮件', icon: 'mail' },
@@ -90,7 +91,7 @@ describe('OASShareSheet 渲染与文案', () => {
 
   it('关闭态 visibility:hidden（离屏面板不可聚焦/不进可访问性树），打开时恢复', () => {
     const el = mount({ channels: CHANNELS })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.sheet\s*\{[^}]*visibility: hidden/)
     expect(css).toMatch(/:host\(\[open\]\) \.sheet\s*\{[^}]*visibility: visible/)
   })

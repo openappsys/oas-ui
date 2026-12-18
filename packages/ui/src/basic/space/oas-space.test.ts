@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSpace } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASSpace {
   const el = new OASSpace()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   document.body.appendChild(el)
   return el
+}
+
+/** 客户端断点规则所在实例 sheet（adoptedStyleSheets 末尾）文本 */
+function bpCss(el: OASSpace): string {
+  return readShadowStyleText(el.shadowRoot!, -1)
 }
 
 function mountWith(attrs: Record<string, string>, html: string): OASSpace {
@@ -245,7 +251,7 @@ describe('OASSpace', () => {
   it('direction 断点简写：var() 兜底基础值 + 生成 @media 规则', () => {
     const el = mount({ direction: 'column md:row' })
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px) { :host { --oas-space-direction: row } }')
   })
 
@@ -253,7 +259,7 @@ describe('OASSpace', () => {
     const el = mount({ size: 'small md:large xl:xl' })
     expect(el.style.columnGap).toBe('var(--oas-space-column-gap, var(--oas-space-2))')
     expect(el.style.rowGap).toBe('var(--oas-space-row-gap, var(--oas-space-2))')
-    const css = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain(
       '@media (min-width: 768px) { :host { --oas-space-column-gap: var(--oas-space-5); --oas-space-row-gap: var(--oas-space-5) } }',
     )
@@ -265,7 +271,7 @@ describe('OASSpace', () => {
   it('断点简写与 reverse 组合：断点值同样应用 reverse', () => {
     const el = mount({ direction: 'column md:row', reverse: '' })
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, column-reverse)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('--oas-space-direction: row-reverse')
   })
 
@@ -273,7 +279,7 @@ describe('OASSpace', () => {
     const el = mount({ size: '8,16 md:24,48' })
     expect(el.style.columnGap).toBe('var(--oas-space-column-gap, 8px)')
     expect(el.style.rowGap).toBe('var(--oas-space-row-gap, 16px)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain(
       '@media (min-width: 768px) { :host { --oas-space-column-gap: 24px; --oas-space-row-gap: 48px } }',
     )
@@ -283,21 +289,20 @@ describe('OASSpace', () => {
     const el = mount({ direction: 'vertical', size: 'large' })
     expect(el.style.flexDirection).toBe('column')
     expect(el.style.columnGap).toBe('var(--oas-space-5)')
-    const styleEl = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!
-    expect(styleEl.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
     // 先带断点再移除：规则清空、回内联直写
     el.setAttribute('direction', 'column md:row')
-    expect(styleEl.textContent).toContain('@media (min-width: 768px)')
+    expect(bpCss(el)).toContain('@media (min-width: 768px)')
     el.setAttribute('direction', 'vertical')
     expect(el.style.flexDirection).toBe('column')
-    expect(styleEl.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
   })
 
   it('非法断点名：丢弃该断点 + dev 告警（同值去重）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ direction: 'column foo:row' })
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toBe('')
     el.setAttribute('direction', 'column foo:row')
     expect(warn).toHaveBeenCalledTimes(1)
@@ -308,26 +313,44 @@ describe('OASSpace', () => {
   it('非法断点值：回落基础值 + dev 告警', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ direction: 'column md:diagonal' })
-    const css = el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px) { :host { --oas-space-direction: column } }')
     expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
     el.remove()
   })
 
-  it('SSR 快照含 @media 规则：shadow 样式与宿主 var() 兜底一并序列化', () => {
+  it('客户端动态断点走实例级 sheet：共享静态 sheet 在前、动态 sheet 在后，shadow 无 <style>', () => {
     const el = mount({ direction: 'column md:row', size: 'small md:large' })
-    // 序列化 shadow 内容（renderToString 对 shadowRoot.innerHTML 原样输出；
-    // happy-dom 序列化带属性 style 为 `style data-oas-space-breakpoints=""`）
-    const shadowHtml = el.shadowRoot!.innerHTML
-    expect(shadowHtml).toContain('style data-oas-space-breakpoints')
-    expect(shadowHtml).toContain('@media (min-width: 768px)')
-    expect(shadowHtml).toContain('--oas-space-column-gap: var(--oas-space-5)')
-    // 序列化宿主 style 属性（renderToString 遍历 el.attributes 输出）
-    const styleAttr = el.getAttribute('style')!
-    expect(styleAttr).toContain('flex-direction: var(--oas-space-direction, column)')
-    expect(styleAttr).toContain('column-gap: var(--oas-space-column-gap, var(--oas-space-2))')
-    expect(styleAttr).toContain('row-gap: var(--oas-space-row-gap, var(--oas-space-2))')
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    const sheets = el.shadowRoot!.adoptedStyleSheets
+    expect(sheets.length).toBe(2)
+    expect(readShadowStyleText(el.shadowRoot!, 0)).toContain(':host')
+    expect(readShadowStyleText(el.shadowRoot!, 1)).toContain('@media (min-width: 768px)')
+    expect(readShadowStyleText(el.shadowRoot!, 1)).toContain('--oas-space-direction: row')
+    const other = mount({ direction: 'row md:column' })
+    expect(other.shadowRoot!.adoptedStyleSheets[0]).toBe(sheets[0])
+    expect(other.shadowRoot!.adoptedStyleSheets[1]).not.toBe(sheets[1])
+  })
+
+  it('SSR 快照含 @media 规则：shadow 样式与宿主 var() 兜底一并序列化', () => {
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    try {
+      const el = mount({ direction: 'column md:row', size: 'small md:large' })
+      // 序列化 shadow 内容（renderToString 对 shadowRoot.innerHTML 原样输出；
+      // happy-dom 序列化带属性 style 为 `style data-oas-space-breakpoints=""`）
+      const shadowHtml = el.shadowRoot!.innerHTML
+      expect(shadowHtml).toContain('style data-oas-space-breakpoints')
+      expect(shadowHtml).toContain('@media (min-width: 768px)')
+      expect(shadowHtml).toContain('--oas-space-column-gap: var(--oas-space-5)')
+      // 序列化宿主 style 属性（renderToString 遍历 el.attributes 输出）
+      const styleAttr = el.getAttribute('style')!
+      expect(styleAttr).toContain('flex-direction: var(--oas-space-direction, column)')
+      expect(styleAttr).toContain('column-gap: var(--oas-space-column-gap, var(--oas-space-2))')
+      expect(styleAttr).toContain('row-gap: var(--oas-space-row-gap, var(--oas-space-2))')
+    } finally {
+      delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    }
   })
 
   it('RTL：dir=rtl 下间距走逻辑 gap（column-gap/row-gap 随 flex 主轴自动换向），无物理 margin', () => {
@@ -335,7 +358,8 @@ describe('OASSpace', () => {
     // gap 经宿主内联 style 表达（column-gap/row-gap 通道），flex 行内轴 RTL 自动反转，组件无需级镜像
     expect(el.style.columnGap).not.toBe('')
     expect(el.style.rowGap).not.toBe('')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toContain('display: inline-flex')
     expect(css).not.toMatch(/margin-left|margin-right|padding-left|padding-right/)
     expect(el.shadowRoot!.querySelectorAll('slot:not([name])').length).toBe(1)
   })
@@ -349,7 +373,7 @@ describe('OASSpace', () => {
     const el = mount({ 'breakpoint-scope': 'container', direction: 'column md:row' })
     // 未布局（宽度 0）→ 基础值 column
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
-    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
     stubWidth(el, 900)
     el.requestUpdate()
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, row)')
@@ -364,7 +388,7 @@ describe('OASSpace', () => {
     el.requestUpdate()
     expect(el.style.columnGap).toBe('var(--oas-space-column-gap, 24px)')
     expect(el.style.rowGap).toBe('var(--oas-space-row-gap, 48px)')
-    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
   })
 
   it('容器口径：窄缩回时回落基础值（min-width 级联不残留）', () => {
@@ -412,17 +436,13 @@ describe('OASSpace', () => {
     stubWidth(el, 320)
     el.requestUpdate()
     expect(el.style.flexDirection).toBe('var(--oas-space-direction, column)')
-    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toContain(
-      '@media (min-width: 768px) { :host { --oas-space-direction: row } }',
-    )
+    expect(bpCss(el)).toContain('@media (min-width: 768px) { :host { --oas-space-direction: row } }')
   })
 
   it('breakpoint-scope 非法值：dev 告警一次 + 回落视口口径', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ 'breakpoint-scope': 'page', direction: 'column md:row' })
-    expect(el.shadowRoot!.querySelector('style[data-oas-space-breakpoints]')!.textContent).toContain(
-      '@media (min-width: 768px)',
-    )
+    expect(bpCss(el)).toContain('@media (min-width: 768px)')
     expect(warn).toHaveBeenCalledTimes(1)
     el.setAttribute('breakpoint-scope', 'page')
     expect(warn).toHaveBeenCalledTimes(1)

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASCollapsible } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, content?: string): OASCollapsible {
   const el = new OASCollapsible()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -123,7 +124,7 @@ describe('OASCollapsible', () => {
 
     it('箭头旋转规则用 .root.open（不得用 :host([open]) 属性选择器——受控收起 open="false" 会误转）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.root\.open\s+\.arrow/)
       expect(css).not.toMatch(/:host\(\[open\]\)\s+\.arrow/)
     })
@@ -154,7 +155,7 @@ describe('OASCollapsible', () => {
 
     it('disabled 样式钩子（降饱和 + not-allowed 光标走 token）', () => {
       const el = mount({ disabled: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain(':host([disabled])')
       expect(css).toContain('var(--oas-color-text-disabled)')
     })
@@ -214,14 +215,14 @@ describe('OASCollapsible', () => {
 
   it('颜色全走 CSS 变量 token（无硬编码色值）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const colors = css.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []
     expect(colors, '样式表不得出现硬编码 hex 色值').toEqual([])
   })
 
   it('reduced-motion：展开过渡关闭', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('prefers-reduced-motion')
   })
 })

@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASTable } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * matchMedia('print') 可变 stub：happy-dom 对 (print) 恒 false 且无 change 派发，
  * 测试以可控 stub 替换 window.matchMedia（组件在 connectedCallback 捕获 MLI）。
@@ -160,7 +161,7 @@ describe('oas-table 打印视图（print 媒体全量渲染）', () => {
 
   it('✕ print 样式源：失败条与 loading 行不进纸面（print 块含 .rows-error 与 tr:has(td.loading)）', () => {
     const el = mount(new OASTable())
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const printBlock = css.slice(css.indexOf('@media print'))
     expect(
       printBlock.startsWith('@media print'),

@@ -1144,7 +1144,9 @@ test('table 触屏：列重排上移/下移按钮（HTML5 DnD 触屏替代）+ �
   )
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-table')!
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     const ths = [...el.shadowRoot!.querySelectorAll<HTMLElement>('thead th[data-key]')]
     const moves = ths.map((th) => ({
       key: th.getAttribute('data-key')!,

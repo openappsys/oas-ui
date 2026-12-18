@@ -8,6 +8,7 @@ import {
   resolveTileSize,
 } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, content = ''): OASWatermark {
   const el = new OASWatermark()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -99,7 +100,7 @@ describe('OASWatermark', () => {
   it('空容器兜底：:host(:empty) 宽度 100% 规则存在（flex 容器内空宿主塌缩回归）', () => {
     const el = mount({ text: '水印' })
     expect(el.childNodes.length).toBe(0)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/:host\(:empty\)\s*\{[^}]*width:\s*100%/)
     // 非空容器不受该规则影响
     const filled = mount({ text: '水印' }, '<span>x</span>')
@@ -341,7 +342,7 @@ describe('OASWatermark', () => {
 
   it('fullscreen：shadow 样式表含 :host([fullscreen]) fixed 全屏规则', () => {
     const el = mount({ text: 'x', fullscreen: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([fullscreen])')
     expect(css).toContain('position: fixed')
     expect(css).toContain('inset: 0')

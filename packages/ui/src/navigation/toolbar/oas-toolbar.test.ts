@@ -3,6 +3,7 @@ import '@oas-ui/i18n'
 import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASToolbar, OASToolbarToggle, OASToolbarSeparator, OASToolbarInput } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../basic/button/index.js'
 
 function mount(innerHTML = ''): OASToolbar {
@@ -228,7 +229,7 @@ describe('OASToolbar 属性增强', () => {
   it('is-attached：贴边形态样式规则存在（边框/圆角/底色/内边距走 token，dark 自动跟随）', () => {
     const el = mount('<button>一</button>')
     el.setAttribute('is-attached', '')
-    const style = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const style = readShadowStyleText(el.shadowRoot!)
     // happy-dom 不解析 var() 计算值，断言规则存在且引用语义 token：
     // dark 下 --oas-color-border/--oas-color-bg-elevated 由主题表切变体，贴边形态自动跟随
     const rule = style.split(':host([is-attached]) {')[1]?.split('}')[0] ?? ''
@@ -453,7 +454,7 @@ describe('OASToolbar 属性增强', () => {
     expect(mirrors[0]!.textContent).toBe('加粗')
     expect(mirrors[0]!.textContent).not.toContain('✓')
     // 勾选样式：CSS 前置（token 取色），替代文本前缀
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const rule = css.split(".mirror[aria-checked='true']::before {")[1]?.split('}')[0] ?? ''
     expect(rule, '勾选前置样式必须存在').not.toBe('')
     expect(rule).toContain('var(--oas-color-primary)')
@@ -613,7 +614,7 @@ describe('OASToolbarToggle', () => {
 
   it('选中态样式走 primary token 体系（light/dark 主题切换生效的先决条件，禁硬编码色值）', () => {
     const el = mountWidget(OASToolbarToggle, 'oas-toolbar-toggle', 'value="bold"', TOGGLE_ITEMS)
-    const style = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const style = readShadowStyleText(el.shadowRoot!)
     // happy-dom 不解析 var() 计算值，断言规则存在且引用语义 token：
     // dark 下 --oas-color-primary/--oas-color-text-on-primary 由主题表切变体，选中态自动跟随
     const rule = style.split(".item[aria-pressed='true'] {")[1]?.split('}')[0] ?? ''
@@ -866,7 +867,7 @@ describe('OASToolbar 触摸目标（coarse pointer 抬升）', () => {
 
   it('coarse pointer 媒体查询进样式表，「···」收纳钮与镜像行最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount('<button>一</button>')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     const coarse = css.split('@media (pointer: coarse)')[1]!
@@ -926,7 +927,7 @@ describe('OASToolbar 触摸目标（coarse pointer 抬升）', () => {
 
     it('RTL：样式表含弹层逻辑 inset 与镜像文本对齐（无物理 right: 0 / text-align: left）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.more-panel\s*\{[^}]*inset-inline-end:\s*0/)
       expect(css).not.toMatch(/text-align:\s*left/)
     })

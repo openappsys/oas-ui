@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASTreeSelect } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const OPTIONS = JSON.stringify([
   {
     label: '前端',
@@ -845,7 +846,7 @@ describe('OASTreeSelect 回显增强（show-path / cache-data / prefix / suffix�
     const suffix = trigger(el).querySelector<HTMLElement>('.suffix')!
     expect(prefix.hasAttribute('hidden'), '默认（无 prefix）前缀应带 hidden').toBe(true)
     expect(suffix.hasAttribute('hidden'), '默认（无 suffix）后缀应带 hidden').toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '作者层 display:inline-flex 压过 UA hidden，必须有 .prefix/.suffix[hidden] 兜底').toMatch(
       /\.prefix\[hidden\]\s*,\s*\.suffix\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -1328,7 +1329,7 @@ describe('OASTreeSelect 触摸目标（coarse pointer 抬升）', () => {
     el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { OASMessageScroller } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /** FakeRO：记录 observe 目标、可手动触发回调（happy-dom 的 ResizeObserver 是 stub 不回调） */
 function installFakeRO(): FakeResizeObserver[] {
   const created: FakeResizeObserver[] = []
@@ -498,7 +499,7 @@ describe('OASMessageScroller B 批', () => {
 
   it('首屏防跳 CSS 机制：样式表含 :host([data-pending-scroll]) 下 viewport visibility:hidden 规则', () => {
     const el = mount('<p>m1</p>')
-    const style = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain(':host([data-pending-scroll])')
     expect(style).toContain('visibility: hidden')
   })

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASSubmitBar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, html = ''): OASSubmitBar {
   const el = new OASSubmitBar()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -106,7 +107,7 @@ describe('oas-submit-bar', () => {
 
   it('样式只走 token 且布局为逻辑方向（RTL 安全）', () => {
     const el = mount({ total: '10' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-')
     expect(css).not.toMatch(/margin-(left|right)/)
     expect(css).not.toMatch(/padding-(left|right)/)
@@ -114,7 +115,7 @@ describe('oas-submit-bar', () => {
 
   it('底部安全区：padding-block-end 走 env(safe-area-inset-bottom) 与 max() 兜底', () => {
     const el = mount({ total: '10' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const barRule = css.match(/\.bar\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(barRule).toContain('padding-block-end: max(')
     expect(barRule).toContain('env(safe-area-inset-bottom')
@@ -128,7 +129,7 @@ describe('oas-submit-bar', () => {
     el.setAttribute('placeholder', '')
     expect(el.shadowRoot!.querySelector('.placeholder')).toBe(null)
     // min-height 通道：.bar 规则携带 --oas-submit-bar-height token（宿主可覆写对齐占位高度）
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const barRule = css.match(/\.bar\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(barRule).toContain('min-height: var(--oas-submit-bar-height')
     expect(barRule).toContain('box-sizing: border-box')

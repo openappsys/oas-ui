@@ -11,7 +11,9 @@ test('stepper 移动端：coarse 下步骤头横向可滚、tab 最小触控高 
     await up(page, 'oas-stepper')
     const r = await page.evaluate(() => {
       const root = document.querySelector('oas-stepper')!.shadowRoot!
-      const css = root.querySelector('style')!.textContent!
+      const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+        root,
+      )
       const tablist = root.querySelector<HTMLElement>('.tablist')!
       const tab = root.querySelector<HTMLElement>('[role="tab"]')!
       return {

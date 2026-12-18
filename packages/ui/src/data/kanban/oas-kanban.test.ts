@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASKanban } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // oas-kanban 看板组件：columns/cards JSON 双通道 + HTML5 DnD 拖拽换列/列内排序 +
 // oas-change { id, from, to, index } + 触屏移动菜单 + renderCard 自定义渲染。
 // 二期：列拖拽重排（oas-column-reorder）+ WIP 限制（limit / data-over-limit）+
@@ -2264,7 +2265,7 @@ describe('优先级强调色（可选 color）', () => {
 
   it('样式含卡片/列强调色伪元素规则：逻辑属性、透明兜底、3px、不参与命中', () => {
     const el = mount()
-    const css = (shadow(el).querySelector('style')!.textContent ?? '').replace(/\s+/g, ' ')
+    const css = readShadowStyleText(shadow(el)).replace(/\s+/g, ' ')
     expect(css, '卡片伪元素').toContain('.card::before')
     expect(css, '卡片强调色变量').toContain(`var(${CARD_COLOR_VAR}, transparent)`)
     expect(css, '卡片竖条走逻辑起点（RTL 自动镜像）').toMatch(/\.card::before \{[^}]*inset-inline-start: 0/)

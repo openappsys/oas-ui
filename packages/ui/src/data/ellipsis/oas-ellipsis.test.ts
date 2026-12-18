@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASEllipsis } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASEllipsis {
   const el = new OASEllipsis()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -24,7 +25,7 @@ function toggleEl(el: OASEllipsis): HTMLButtonElement {
  * 自定义属性在 happy-dom 序列化中保留，故 SSR 快照同样带该机制。）
  */
 function shadowStyleText(el: OASEllipsis): string {
-  return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 /**
@@ -167,7 +168,7 @@ describe('OASEllipsis', () => {
       const t = textEl(el)
       expect(t.classList.contains('single')).toBe(true)
       expect(t.classList.contains('start')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.text\.start\s*{[^}]*direction:\s*rtl/)
       expect(css).toMatch(/\.text\.start\s*{[^}]*unicode-bidi:\s*plaintext/)
     })

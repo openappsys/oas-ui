@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { OASCoupon, type CouponData } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASCoupon {
   const el = new OASCoupon()
   // 遗留单测原位路径（portal 流由真浏览器 e2e 覆盖）
@@ -242,7 +243,7 @@ describe('oas-coupon 选择弹层（list 模式）', () => {
 
   it('样式只走 token 且布局为逻辑方向（RTL 安全）', () => {
     const el = mount({ list: LIST })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-')
     expect(css).not.toMatch(/margin-(left|right)/)
     expect(css).not.toMatch(/padding-(left|right)/)
@@ -250,7 +251,7 @@ describe('oas-coupon 选择弹层（list 模式）', () => {
 
   it('浮层层级走 token 通道（config-provider 的 --oas-z-index-base 可整体前移）', () => {
     const el = mount({ list: LIST })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
     expect(css).not.toMatch(/z-index:\s*\d{3,}/)
   })
@@ -300,7 +301,7 @@ describe('oas-coupon 卡片空态与可读性', () => {
 
   it('未达门槛态：面额走加深档 warning-text（浅色可读、暗色由 deep-mix 提亮）', () => {
     const el = mount({ amount: '50', threshold: '299', status: 'unavailable', reason: '未满 299 元可用' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(
       /\.coupon\[data-status='unavailable'\]\s*\{[^}]*--coupon-accent:\s*color-mix\(in srgb,\s*var\(--oas-color-warning-text\)/,
     )
@@ -308,7 +309,7 @@ describe('oas-coupon 卡片空态与可读性', () => {
 
   it('弱化底 / 选中底上的次级文字走 secondary-strong 安全档（secondary 在弱化底仅 4.39）', () => {
     const el = mount({ amount: '10' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 过期 / 已使用：整卡继承色走安全档（覆盖「无门槛」等继承文字）
     expect(css).toMatch(
       /\.coupon\[data-status='expired'\],\s*\.coupon\[data-status='used'\]\s*\{[^}]*color:\s*var\(--oas-color-text-secondary-strong\)/,

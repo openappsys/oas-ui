@@ -11,6 +11,7 @@ afterAll(() => warnSpy.mockRestore())
 import '@oas-ui/i18n'
 import { OASTree, type TreeNode } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /** 三叉小树：a(a-1,a-2) b b(c) 均无——见各用例内联数据更清晰 */
 const DATA = JSON.stringify([
   { key: 'a', label: '节点 A', children: [{ key: 'a-1', label: '子节点 1' }] },
@@ -981,7 +982,7 @@ describe('OASTree 拖拽（draggable + allowDrop/allowDrag 守卫）', () => {
 
   it('draggable：插入线/落点背景支持 CSS 变量覆盖', () => {
     const el = mount({ draggable: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('--oas-tree-drop-line-color')
     expect(css).toContain('--oas-tree-drop-line-thickness')
     expect(css).toContain('--oas-tree-drop-inner-bg')
@@ -1260,9 +1261,12 @@ describe('OASTree 声明式数据通道 / 水合 / 自定义渲染 / 目录', ()
       <div class="tree" part="tree" role="tree"></div>
       <oas-virtual-list part="virtual" hidden></oas-virtual-list>
       <div class="empty" part="empty" hidden></div>`
-    const styleSnap = snap.shadowRoot!.querySelector('style')!
+    const treeRef = snap.shadowRoot!.querySelector('.tree')
     document.body.appendChild(snap)
-    expect(snap.shadowRoot!.querySelector('style')).toBe(styleSnap)
+    expect(snap.shadowRoot!.querySelector('style')).toBeNull()
+    expect(snap.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    expect(readShadowStyleText(snap.shadowRoot!)).toContain('.probe-style { color: red; }')
+    expect(snap.shadowRoot!.querySelector('.tree')).toBe(treeRef)
     expect(snap.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     snap.setAttribute('data', JSON.stringify([{ key: 'a', label: '水合节点' }]))
     expect(rows(snap)[0]!.textContent).toContain('水合节点')
@@ -1329,7 +1333,7 @@ describe('OASTree 声明式数据通道 / 水合 / 自定义渲染 / 目录', ()
 
   it('label 防压扁：.label 显式 flex:1 1 auto + min-width（普通与虚拟两路）', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/\.label\s*\{[^}]*flex:\s*1\s+1\s+auto/)
     const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
     const vStyle = vlist.shadowRoot!.querySelector('style[data-oas-tree-rows]')!.textContent!
@@ -1581,7 +1585,7 @@ describe('OASTree 展开/收起过渡（motion 高度动画）', () => {
     const el = mount({ motion: '', data: CASCADE_DATA })
     const wrap = el.shadowRoot!.querySelector<HTMLElement>('.tree')!
     expect(wrap.classList.contains('motion')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/@keyframes oas-tree-row-fade/)
     expect(style).toMatch(/\.oas-row-leave/)
     // 虚拟行样式同样注入钩子
@@ -1644,7 +1648,7 @@ describe('OASTree 触屏命中区（pointer: coarse）', () => {
 
   it('展开钮 20px：样式含 coarse 热区扩展（::before 透明热区到 44px，视觉尺寸不变）', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('@media (pointer: coarse)')
     // 热区扩展：::before 外扩，toggle 自身宽高不变
     expect(style).toMatch(/\.toggle::before\s*\{[^}]*inset:\s*-12px/)
@@ -1863,7 +1867,7 @@ describe('OASTree size 五档 / block-node / selectable 整树开关（P2 批）
 
     it('样式表含五档行规则且全部走 token（字号/行距随档位联动）', () => {
       const el = mount({ size: 'xl' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       for (const s of ['xs', 'small', 'large', 'xl'] as const) {
         expect(css, `缺 ${s} 档规则`).toMatch(new RegExp(`\\[data-size='${s}'\\][^{]*\\.row\\s*\\{`))
       }
@@ -1882,7 +1886,7 @@ describe('OASTree size 五档 / block-node / selectable 整树开关（P2 批）
     it('开启时 .tree 与 vlist 均挂 block-node 类；样式表含块级行高规则', () => {
       const el = mount({ 'block-node': '' })
       expect(el.shadowRoot!.querySelector('.tree')!.classList.contains('block-node')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.block-node\s+\.row\s*\{/)
       // 虚拟路径共用 ROW_STYLE（:host(.block-node) 选择器同在）
       expect(css).toContain(':host(.block-node) .row')
@@ -2063,7 +2067,7 @@ describe('OASTree size 五档 / block-node / selectable 整树开关（P2 批）
 
     it('check-all：样式表含全选项行规则（token 色）', () => {
       const el = mount({ checkable: '', 'check-all': '', data: CASCADE_DATA })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('.check-all')
       expect(css).toContain('var(--oas-color-primary)')
     })

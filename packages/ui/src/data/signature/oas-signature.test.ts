@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
 import { OASSignature } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // oas-signature 签名板：canvas 笔迹捕获（pointer 事件 + DPR 高清 + token 笔色）+
 // value 双通道受控（dataURL PNG）+ clear()/toDataURL() + oas-change 幂等 +
 // disabled/readonly 拦截 + resize 保留笔迹 + 主题 observer 重绘 + SSR 骨架/真水合。
@@ -156,7 +157,7 @@ describe('OASSignature', () => {
   it('占位 hidden 覆盖块存在于 shadow 样式（2026-11 用户视角门禁实抓：.placeholder{display:flex} 顶掉 UA [hidden] 致签名后占位仍可见）', () => {
     const el = new OASSignature()
     document.body.appendChild(el)
-    const styleText = el.shadowRoot?.querySelector('style')?.textContent ?? ''
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain('.placeholder[hidden]')
     el.remove()
   })

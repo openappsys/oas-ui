@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASMenu } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = JSON.stringify([
   { label: '首页', value: 'home' },
   { label: '关于', value: 'about' },
@@ -257,7 +258,7 @@ describe('OASMenu', () => {
     const el = mount({ items: NESTED_ITEMS })
     items(el)[0]!.click() // 展开子菜单，确保 submenu 存在
     expect(submenuEl(el)!.parentElement!.classList.contains('open')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 菜单项禁止中文断裂换行
     expect(css).toContain('white-space: nowrap;')
     // 子菜单：级联浮出（绝对定位于父项行内轴起始侧对面——LTR 右侧/RTL 左侧，独立背景/边框/阴影）
@@ -273,7 +274,7 @@ describe('OASMenu', () => {
   it('子菜单级联浮出：面板独立背景/边框/阴影，层级可继续嵌套（CSS + 结构断言）', () => {
     const el = mount({ items: NESTED_ITEMS })
     items(el)[0]!.click()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 浮出面板：独立背景与边框、圆角、投影，不随父项 hover 背景整块罩住
     expect(css).toMatch(/\.submenu\s*\{[^}]*background:\s*var\(--oas-color-bg\)/)
     expect(css).toMatch(/\.submenu\s*\{[^}]*border:\s*1px\s+solid/)
@@ -288,7 +289,7 @@ describe('OASMenu', () => {
 
   it('水平模式：菜单项横排，一级子菜单向下浮出（top:100%; left:0）', () => {
     const el = mount({ items: NESTED_ITEMS, mode: 'horizontal' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 菜单项横排
     expect(css).toMatch(/:host\(\[mode='horizontal'\]\)\s*\.menu\s*\{[^}]*display:\s*flex/)
     expect(css).toMatch(/:host\(\[mode='horizontal'\]\)\s*\.menu\s*\{[^}]*flex-direction:\s*row/)
@@ -306,7 +307,7 @@ describe('OASMenu', () => {
   it('收起态（collapsed，仅 vertical）：收窄只显示图标，hover 浮出完整子菜单', () => {
     const el = mount({ items: NESTED_ITEMS, collapsed: '' })
     expect(el.hasAttribute('collapsed')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 项居中收窄、顶层 label/arrow 隐藏
     expect(css).toMatch(
       /:host\(:not\(\[mode='horizontal'\]\)\[collapsed\]\)\s*\.item\s*\{[^}]*justify-content:\s*center/,
@@ -396,7 +397,7 @@ describe('OASMenu', () => {
   it('暗色主题：theme="dark" 写入 data-theme 到自身（局部暗色，独立于全局），样式不硬编码色值', () => {
     const el = mount({ items: ITEMS, theme: 'dark' })
     expect(el.dataset.theme).toBe('dark')
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     el.removeAttribute('theme')
     expect(el.dataset.theme).toBeUndefined()
@@ -409,12 +410,12 @@ describe('OASMenu', () => {
 
   it('样式表声明翻转规则：flip-left 翻到行内轴另一侧（逻辑 inset）、flip-up 向上（bottom 翻转）', () => {
     const el = mount({ items: NESTED_ITEMS })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.submenu\.flip-left\s*\{[^}]*inset-inline-start:\s*auto;\s*inset-inline-end:\s*100%/)
     expect(css).toMatch(/\.submenu\.flip-up\s*\{[^}]*top:\s*auto;\s*bottom:\s*calc\(-1\s*\*\s*var\(--oas-space-1\)\)/)
     // 水平模式一级子菜单向上翻转：bottom:100%（在父项上方浮出）
     const h = mount({ items: NESTED_ITEMS, mode: 'horizontal' })
-    const hcss = h.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const hcss = readShadowStyleText(h.shadowRoot!)
     expect(hcss).toMatch(
       /:host\(\[mode='horizontal'\]\)\s*\.submenu-1\.flip-up\s*\{[^}]*bottom:\s*calc\(100%\s*\+\s*var\(--oas-space-1\)\)/,
     )
@@ -1054,7 +1055,7 @@ describe('OASMenu loading 菜单项', () => {
 
   it('loading 样式：spinner 旋转动画 + 禁点视觉，颜色全走 token', () => {
     const el = mount({ items: LOADING_ITEMS })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.item\.loading\s*\{[^}]*cursor:\s*wait/)
     expect(css).toMatch(/\.item\.loading\s*\{[^}]*opacity:/)
     expect(css).toMatch(/\.spin\s*\{[^}]*animation:/)
@@ -1210,13 +1211,13 @@ describe('OASMenu loading 菜单项', () => {
 
     it('checkbox 勾选框视觉与 radio 区分（☐/☑ 而非 ✓）', () => {
       const el = mount({ items: CB_ITEMS, value: '["grid"]' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/menuitemcheckbox|checkbox/)
     })
 
     it('checkbox 勾选框与标签之间有间距（非紧贴，与 .icon/.spin 同档）', () => {
       const el = mount({ items: CB_ITEMS, value: '["grid"]' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       const boxRule = /\.check--box\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
       // 逻辑属性（margin-inline-end）自动跟随书写方向，间距语义与旧物理 margin-right 等价
       expect(boxRule).toMatch(/margin-inline-end:\s*var\(--oas-space-2\)/)
@@ -1233,7 +1234,7 @@ describe('OASMenu loading 菜单项', () => {
       })
       const del = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="del"]')!
       expect(del.classList.contains('danger')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.item\.danger[^{]*\{[^}]*--oas-color-danger/)
     })
   })
@@ -1258,7 +1259,7 @@ describe('OASMenu loading 菜单项', () => {
   describe('max-height 长菜单滚动', () => {
     it('max-height 属性：菜单容器 overflow-y auto + max-height', () => {
       const el = mount({ 'max-height': '200' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/max-height/)
       expect(css).toMatch(/overflow-y/)
     })
@@ -1312,7 +1313,7 @@ describe('OASMenu loading 菜单项', () => {
 
     it('inline 展开/收起有高度过渡（只动 height/opacity）', () => {
       const el = mount({ mode: 'inline', items: INLINE_ITEMS })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/inline-sub|grid-template-rows|max-height|height/)
     })
 
@@ -1427,7 +1428,7 @@ describe('OASMenu loading 菜单项', () => {
         mode: 'horizontal',
         items: JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ label: `菜单${i}`, value: `m${i}` }))),
       })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 水平溢出收纳的机制（··· 收纳项/overflow 容器）
       expect(css).toMatch(/overflow|ellipsis|more/)
     })
@@ -1712,7 +1713,7 @@ describe('子元素声明式通道', () => {
 
     it('样式表含 .media 布局规则（flex none + 与 .icon 同档间距）', () => {
       const el = mountMenuChildren(`<oas-menu-item value="a">首页</oas-menu-item>`)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('.media')
       expect(css).toContain('flex: none')
     })
@@ -1796,7 +1797,7 @@ describe('OASMenu 触摸目标（coarse pointer 抬升，dropdown item 同路径
 
   it('coarse pointer 媒体查询进样式表，item 最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })
@@ -1963,7 +1964,7 @@ describe('OASMenu disabled 整单禁用（能力缺口 P2）', () => {
 
   it('disabled：样式表含降饱和与 hover 反馈抑制规则（机制面）', () => {
     const el = mount({ disabled: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([disabled])')
     expect(css).toContain(':host([disabled]) .item:hover')
   })
@@ -2169,7 +2170,7 @@ describe('OASMenu searchable + shortcut（能力缺口）', () => {
     const li = topItems(el)[0]!
     expect(li.lastElementChild).toBe(kbd)
     // 样式走 token（机制面）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.shortcut')
     expect(css).toContain('var(--oas-color-text-secondary)')
   })
@@ -2324,7 +2325,7 @@ describe('items property 通道（对象数组直赋）', () => {
     const el = mountMenuChildren(
       `<oas-menu-item value="a">首页<template slot="leading"><i data-x></i></template></oas-menu-item>`,
     )
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // collapsed 收敛段只允许 margin 归零，不得对 .media 写 display:none
     expect(css).not.toMatch(/\[collapsed\]\)\s*>\s*\.menu\s*>\s*\.item\s*>\s*\.media\s*\{[^}]*display:\s*none/s)
     expect(css).toMatch(/\[collapsed\]\)\s*\.item\s*>\s*\.media\s*\{[^}]*margin-inline-end:\s*0/s)

@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASCarousel } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, slides = 3): OASCarousel {
   const el = new OASCarousel()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -165,7 +166,7 @@ describe('OASCarousel', () => {
 
     it('指示器圆点颜色走组件级 CSS 变量 token（含激活/悬停态）', () => {
       const el = mount()
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain('--oas-carousel-dot-bg')
       expect(style).toContain('--oas-carousel-dot-active-bg')
       // 激活/悬停态背景必须引用 token 变量
@@ -759,7 +760,7 @@ describe('OASCarousel', () => {
 
     it('卡片样式规则引用 token 变量（卡宽/卡间距可调），邻卡缩放走 token', () => {
       const el = mount({ type: 'card' }, 3)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain('--oas-carousel-card-width')
       expect(style).toContain('--oas-carousel-card-gap')
       // 邻卡缩放经 --oas-carousel-card-scale（内联 transform 引用，宿主可覆盖）
@@ -846,7 +847,7 @@ describe('OASCarousel', () => {
 
     it('prefers-reduced-motion：切页滑动位移停用（媒体查询块内 .track 过渡置 none）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('@media (prefers-reduced-motion: reduce)')
       const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion'))
       expect(reduced).toMatch(/\.track\s*\{[^}]*transition:\s*none/)
@@ -856,7 +857,7 @@ describe('OASCarousel', () => {
   describe('触屏命中区（pointer: coarse）', () => {
     it('样式含 coarse 块：箭头/暂停钮命中区 ≥44px，圆点 padding 扩热区且视觉尺寸不变', () => {
       const el = mount()
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain('@media (pointer: coarse)')
       // 箭头/暂停钮：触控目标抬到 44px（max 保底，不缩 PC 既有尺寸）
       expect(style).toMatch(
@@ -1016,7 +1017,7 @@ describe('OASCarousel thumbs 缩略图指示器（能力缺口）', () => {
 
   it('当前缩略图高亮描边走 token；样式表含 thumbs 规则', () => {
     const el = mount({ thumbs: '' }, 3)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.thumb[aria-current')
     expect(css).toContain('var(--oas-color-primary)')
   })
@@ -1025,7 +1026,7 @@ describe('OASCarousel thumbs 缩略图指示器（能力缺口）', () => {
     document.documentElement.setAttribute('dir', 'rtl')
     const el = mount({ thumbs: '' }, 3)
     expect(el.hasAttribute('data-rtl')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-rtl])')
   })
 

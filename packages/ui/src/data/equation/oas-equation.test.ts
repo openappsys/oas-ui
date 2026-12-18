@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n'
 import { OASEquation } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASEquation {
   const el = new OASEquation()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -58,7 +59,7 @@ describe('OASEquation', () => {
 
   it('RTL：公式内容锁定 LTR 不镜像，内部间距走逻辑属性', () => {
     const el = mount({ code: 'x^2 + a_i', dir: 'rtl' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // 公式排版不做方向镜像：.equation 显式锁 LTR（覆盖宿主 RTL 继承）
     expect(style).toMatch(/\.equation\s*\{[^}]*direction:\s*ltr/)
     // 上下标/根号间距走逻辑属性（LTR 语境下与原物理值等价，零回归）
@@ -148,13 +149,13 @@ describe('OASEquation', () => {
   it('display="block" 块级模式：host 属性驱动 scoped CSS（居中独立行）', () => {
     const el = mount({ code: 'x^2', display: 'block' })
     expect(eqOf(el).querySelectorAll('.sup').length).toBe(1)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain("[display='block']")
   })
 
   it('非法 display 值按行内处理（scoped CSS 仅匹配 block）', () => {
     const el = mount({ code: 'x^2', display: 'inline' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain("[display='block']")
     expect(eqOf(el).querySelectorAll('.sup').length).toBe(1)
   })
@@ -396,7 +397,7 @@ describe('OASEquation 编辑实时预览（editable）', () => {
 
   it('键盘可达：editable 焦点环样式存在（focus-visible 走 --oas-focus-ring）', () => {
     const el = mount({ code: 'x^2', editable: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/\[editable\][^{]*\.equation:focus-visible\s*\{[^}]*--oas-focus-ring/)
   })
 })

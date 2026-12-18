@@ -119,7 +119,9 @@ test('carousel 触屏：箭头/暂停钮/圆点 coarse 命中区到 44px，圆�
   await up(page, 'oas-carousel')
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-carousel')!
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     const dot = el.shadowRoot!.querySelector<HTMLElement>('[part="dot"]')!
     return {
       coarse: style.includes('@media (pointer: coarse)'),

@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASList, OASListItem } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(): OASList {
   const el = new OASList()
   el.innerHTML = `
@@ -358,7 +359,7 @@ describe('OASList', () => {
       // 回归：曾现无头像时灰圈 + 破图残影（用户实测）——作者层 display 压过 UA [hidden]
       const el = new OASListItem()
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/)
       el.remove()
     })
@@ -434,7 +435,7 @@ describe('OASList', () => {
       expect(el.getAttribute('role')).toBe('button')
       // 组件不设 aria-pressed（selected 只驱动 CSS 高亮），也不删宿主自设值
       expect(el.hasAttribute('aria-pressed')).toBe(false)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style, 'selected 视觉钩子保持').toMatch(/:host\(\[selected\]\)\s*\{[^}]*background/)
       el.setAttribute('aria-pressed', 'true')
       el.removeAttribute('selected')
@@ -507,7 +508,7 @@ describe('OASList', () => {
       el.setAttribute('selected', '')
       document.body.appendChild(el)
       expect(el.hasAttribute('aria-pressed')).toBe(false)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toMatch(/:host\(\[selected\]\)\s*\{[^}]*background/)
       el.removeAttribute('selected')
       expect(el.hasAttribute('aria-pressed')).toBe(false)
@@ -517,7 +518,7 @@ describe('OASList', () => {
       const el = new OASListItem()
       el.setAttribute('clickable', '')
       document.body.appendChild(el)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toMatch(/:host\(\[data-clickable\]:hover\)\s*\{[^}]*background/)
     })
 
@@ -526,7 +527,7 @@ describe('OASList', () => {
       el.setAttribute('clickable', '')
       el.setAttribute('selected', '')
       document.body.appendChild(el)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       // 选中态 hover 规则存在且带 primary 背景
       expect(style).toMatch(/:host\(\[selected\]:hover\)\s*\{[^}]*primary/)
       // 且该规则位于 clickable hover 规则之后（同优先级后者胜）
@@ -732,7 +733,7 @@ describe('OASList', () => {
       document.body.appendChild(el)
       const headers = groupedRows(el)
       expect(headers[0]!.hasAttribute('data-sticky')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.group-header\[data-sticky\]\s*\{[^}]*position:\s*sticky/)
       expect(css).toMatch(/\.group-header\[data-sticky\]\s*\{[^}]*top:\s*0/)
       // 组头背景不透明（盖住滚经行），只走 CSS 变量 token（含暗色变体）
@@ -916,7 +917,7 @@ describe('OASList', () => {
       el.setAttribute('hoverable', '')
       el.data = [{ title: '甲' }]
       document.body.appendChild(el)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toMatch(/data-hoverable='true'.*oas-list-item/)
       expect(style).toContain('var(--oas-color-bg-hover)')
       expect(style).toContain(':not([selected])')
@@ -1027,7 +1028,7 @@ describe('OASList', () => {
       el.setAttribute('sortable', '')
       el.data = [{ title: '甲' }]
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain("data-sortable='true'")
       expect(css).toContain('.row--drag-over')
       expect(css).toContain('var(--oas-color-primary)')
@@ -1110,7 +1111,7 @@ describe('OASList', () => {
 
     it('样式表含前置位布局规则（flex none + token 尺寸，image 容器方形圆角）', () => {
       const row = item('<span slot="title">甲</span>')
-      const css = row.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(row.shadowRoot!)
       expect(css).toContain('.lead-icon')
       expect(css).toContain('.lead-image')
       expect(css).toContain('var(--oas-radius-sm)')
@@ -1191,7 +1192,7 @@ describe('OASList', () => {
 
     it('链接行 a 覆盖整行（inset-0）且 extra 操作区在其上层（行内控件可点不误导航）', () => {
       const row = item({ href: '#e' }, '<span slot="title">标题</span><oas-button slot="extra">操作</oas-button>')
-      const css = row.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(row.shadowRoot!)
       expect(css).toContain('.row-link')
       expect(css).toContain('inset: 0')
       // extra 层级规则：链接之上（z-index 高于 row-link）

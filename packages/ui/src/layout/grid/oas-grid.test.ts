@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { OASGrid, OASGridItem } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASGrid', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -186,7 +187,7 @@ describe('OASGrid', () => {
   // ===== 布局批 2：columns 断点简写 / min-child-width 自适应宫格 =====
 
   function breakpointCss(grid: OASGrid): string {
-    return grid.shadowRoot!.querySelector<HTMLStyleElement>('style[data-oas-grid-breakpoints]')!.textContent
+    return readShadowStyleText(grid.shadowRoot!, -1)
   }
 
   it('columns 断点简写：宿主 var() 兜底基础值 + shadow @media 规则注入（sm/md 升序）', () => {
@@ -547,7 +548,7 @@ describe('OASGrid 断点口径（breakpoint-scope）', () => {
   })
 
   function styleText(grid: OASGrid): string {
-    return grid.shadowRoot!.querySelector('style')!.textContent ?? ''
+    return readShadowStyleText(grid.shadowRoot!)
   }
 
   it('breakpoint-scope 进入 observedAttributes（口径切换即时生效）', () => {
@@ -573,9 +574,7 @@ describe('OASGrid 断点口径（breakpoint-scope）', () => {
     document.body.appendChild(grid)
     expect(warn).toHaveBeenCalledTimes(1)
     const item = grid.querySelector<HTMLElement>('oas-grid-item')!
-    expect(item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent).toContain(
-      '@media (min-width: 768px)',
-    )
+    expect(readShadowStyleText(item.shadowRoot!, -1)).toContain('@media (min-width: 768px)')
     // 同值重复设置不再重复告警
     grid.setAttribute('breakpoint-scope', 'page')
     expect(warn).toHaveBeenCalledTimes(1)
@@ -587,9 +586,34 @@ describe('OASGrid 断点口径（breakpoint-scope）', () => {
     grid.innerHTML = '<oas-grid-item span="24 md:12">a</oas-grid-item>'
     document.body.appendChild(grid)
     const item = grid.querySelector<HTMLElement>('oas-grid-item')!
-    const itemCss = () => item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent ?? ''
+    const itemCss = () => readShadowStyleText(item.shadowRoot!, -1)
     expect(itemCss(), '容器口径不生成视口 @media').toBe('')
     grid.setAttribute('breakpoint-scope', 'viewport')
     expect(itemCss()).toContain('@media (min-width: 768px)')
+  })
+
+  it('客户端动态断点走实例级 sheet：共享静态 sheet 在前、动态 sheet 在后，shadow 无 <style>', () => {
+    const grid = new OASGrid()
+    grid.setAttribute('columns', '3 md:2')
+    grid.innerHTML = '<oas-grid-item span="24 md:12">a</oas-grid-item>'
+    document.body.appendChild(grid)
+    const item = grid.querySelector<HTMLElement>('oas-grid-item')!
+    expect(grid.shadowRoot!.querySelector('style')).toBeNull()
+    expect(item.shadowRoot!.querySelector('style')).toBeNull()
+    const gridSheets = grid.shadowRoot!.adoptedStyleSheets
+    expect(gridSheets.length).toBe(2)
+    expect(readShadowStyleText(grid.shadowRoot!, 0)).toContain('display: grid')
+    expect(readShadowStyleText(grid.shadowRoot!, 1)).toContain(
+      '@media (min-width: 768px) { :host { --oas-grid-columns: repeat(2, 1fr) } }',
+    )
+    // 子项在 columns 自动布局下不生成自身断点规则；动态 sheet 仍为独立实例
+    const itemSheets = item.shadowRoot!.adoptedStyleSheets
+    expect(itemSheets.length).toBe(2)
+    expect(readShadowStyleText(item.shadowRoot!, 1)).toBe('')
+    const secondGrid = new OASGrid()
+    secondGrid.setAttribute('columns', '2 md:3')
+    document.body.appendChild(secondGrid)
+    expect(secondGrid.shadowRoot!.adoptedStyleSheets[0]).toBe(gridSheets[0])
+    expect(secondGrid.shadowRoot!.adoptedStyleSheets[1]).not.toBe(gridSheets[1])
   })
 })

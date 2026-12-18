@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OASRadio, OASRadioGroup } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mountRadio(attrs: Record<string, string> = {}, slot = '选项'): OASRadio {
   const el = new OASRadio()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -573,7 +574,7 @@ describe('OASRadio focus 委托', () => {
 describe('OASRadio RTL 逻辑方向化', () => {
   it('圆点与文本间距走逻辑属性（flex gap），无物理方向 padding/margin', () => {
     const el = mountRadio({}, '选项 A')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/label \{[^}]*gap: var\(--oas-space-2\)/)
     expect(css).not.toMatch(/(padding|margin)-(left|right)/)
     expect(css).not.toMatch(/(^|[^-a-z])(left|right):\s/)

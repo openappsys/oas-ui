@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { OASElement } from './oas-element.js'
+import { readShadowStyleText } from './styles.js'
 import { setTranslator } from './translator.js'
 
 class FixtureElement extends OASElement {
@@ -601,5 +602,120 @@ describe('OASElement 断开重连 onReconnect 钩子', () => {
     document.body.appendChild(el)
     el.remove()
     expect(el.cleanupCount, '重连后再断开：重新注册的清理再次执行（不丢不叠）').toBe(2)
+  })
+})
+
+describe('OASElement 静态样式置换为共享 adoptedStyleSheets', () => {
+  const STYLE_TEXT = ':host { display: block; }\n.shared-probe { color: rgb(4, 5, 6); }'
+
+  class StyledProbe extends OASElement {
+    static override get observedAttributes(): string[] {
+      return ['mode']
+    }
+    private mode = ''
+    renderCount = 0
+
+    protected override render(): void {
+      this.renderCount++
+      this.shadow.innerHTML = `<style>${STYLE_TEXT}</style><span class="shared-probe">x</span>`
+    }
+
+    protected override update(): void {
+      const next = this.getAttr('mode', '')
+      if (next !== this.mode) {
+        this.mode = next
+        // 模拟 oas-card href 切换换标签：update 内重渲染 shadow
+        this.render()
+      }
+    }
+  }
+
+  class StyledHydrateProbe extends OASElement {
+    static dsdRoot: ShadowRoot | null = null
+    renderCount = 0
+
+    override get shadowRoot(): ShadowRoot | null {
+      return StyledHydrateProbe.dsdRoot
+    }
+
+    protected override render(): void {
+      this.renderCount++
+      this.shadow.innerHTML = `<style>${STYLE_TEXT}</style><span class="shared-probe">x</span>`
+    }
+
+    protected override hydrate(): boolean {
+      return this.shadow.querySelector('.shared-probe') !== null
+    }
+  }
+
+  if (!customElements.get('oas-styled-probe')) customElements.define('oas-styled-probe', StyledProbe)
+  if (!customElements.get('oas-styled-hydrate-probe')) {
+    customElements.define('oas-styled-hydrate-probe', StyledHydrateProbe)
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    StyledHydrateProbe.dsdRoot = null
+  })
+
+  it('客户端挂载后移除静态 <style>，改挂共享 sheet 且样式生效', () => {
+    const el = new StyledProbe()
+    document.body.appendChild(el)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(1)
+    expect(readShadowStyleText(el.shadowRoot!)).toBe(STYLE_TEXT)
+    const span = el.shadowRoot!.querySelector('.shared-probe')!
+    expect(getComputedStyle(span as HTMLElement).color).toBe('rgb(4, 5, 6)')
+  })
+
+  it('同组件多实例共享同一 sheet 实例', () => {
+    const a = new StyledProbe()
+    const b = new StyledProbe()
+    document.body.appendChild(a)
+    document.body.appendChild(b)
+    expect(a.shadowRoot!.adoptedStyleSheets[0]).toBe(b.shadowRoot!.adoptedStyleSheets[0])
+  })
+
+  it('SSR 运行段（__OAS_SSR__）保留 <style> 供快照序列化', () => {
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    const el = new StyledProbe()
+    document.body.appendChild(el)
+    const style = el.shadowRoot!.querySelector('style')
+    expect(style?.tagName).toBe('STYLE')
+    expect(style!.textContent).toBe(STYLE_TEXT)
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(0)
+  })
+
+  it('DSD 真水合后 snapshots <style> 被移除并换挂共享 sheet，shadow 不重建', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = host.attachShadow({ mode: 'open' })
+    root.innerHTML = `<meta data-oas-ssr="oas-styled-hydrate-probe" data-oas-ssr-v="1"><style>${STYLE_TEXT}</style><span class="shared-probe">x</span>`
+    const styleEl = root.querySelector('style')!
+    const spanRef = root.querySelector('.shared-probe')
+    StyledHydrateProbe.dsdRoot = root
+    const el = new StyledHydrateProbe()
+    document.body.appendChild(el)
+    expect(el.renderCount, '真水合跳过 render').toBe(0)
+    expect(root.querySelector('style')).toBeNull()
+    expect(styleEl.isConnected).toBe(false)
+    expect(root.querySelector('.shared-probe')).toBe(spanRef)
+    expect(root.adoptedStyleSheets.length).toBe(1)
+    expect(readShadowStyleText(root)).toBe(STYLE_TEXT)
+    expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
+  })
+
+  it('update 内重渲染（如 oas-card href 换标签）后仍无 <style> 残留、共享 sheet 不重复', () => {
+    const el = new StyledProbe()
+    document.body.appendChild(el)
+    const sheet = el.shadowRoot!.adoptedStyleSheets[0]
+    expect(sheet).toBeDefined()
+    expect(el.renderCount).toBe(1)
+    el.setAttribute('mode', 'link')
+    expect(el.renderCount, '属性变化触发 update 内重渲染').toBe(2)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(1)
+    expect(el.shadowRoot!.adoptedStyleSheets[0]).toBe(sheet)
   })
 })

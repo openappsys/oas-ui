@@ -5,6 +5,7 @@ import '@oas-ui/i18n'
 import { OASCode } from './index.js'
 import { parseLineRanges } from './oas-code.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const JS_SRC = `const msg = 'hi'\nfunction add(a, b) {\n  return a + b // 求和\n}\n`
 
 function mount(attrs: Record<string, string> = {}): OASCode {
@@ -80,7 +81,7 @@ describe('OASCode', () => {
 
   it('RTL：行号区逻辑化（跟随书写方向换边），代码内容恒 LTR 不镜像', () => {
     const el = mount({ code: 'a\nb', 'show-line-number': '', dir: 'rtl' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // 行号与代码间距、行号对齐走逻辑属性（RTL 下行号区自然到代码右侧）
     expect(style).toMatch(/\.line-number\s*\{[^}]*margin-inline-end:\s*var\(--oas-space-3\)/)
     expect(style).toMatch(/\.line-number\s*\{[^}]*text-align:\s*end/)
@@ -110,7 +111,7 @@ describe('OASCode', () => {
     const el = mount({ code: 'a\nb' })
     const inline = el.shadowRoot!.querySelector('.inline')!
     expect(inline.hasAttribute('hidden'), '块级形态下 inline 载体应带 hidden 属性').toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '作者层 display:inline-block 压过 UA hidden，必须有 .inline[hidden] 兜底').toMatch(
       /\.inline\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -262,7 +263,7 @@ describe('OASCode', () => {
 
     it('word-wrap 时 line-code 换行（white-space: pre-wrap）', () => {
       const el = mount({ code: 'a'.repeat(200), 'word-wrap': '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.block\.word-wrap\s+[^{]*\{[^}]*white-space:\s*pre-wrap/)
     })
 
@@ -337,7 +338,7 @@ describe('OASCode', () => {
 
     it('CSS：四形态规则存在', () => {
       const el = mount({ code: 'x', inline: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.inline\.outline\s*{/)
       expect(css).toMatch(/\.inline\.plain\s*{/)
       expect(css).toMatch(/\.inline\.solid\s*{/)
@@ -401,7 +402,7 @@ describe('OASCode', () => {
 
     it('CSS：高亮底色走 token（可经 CSS 变量覆盖）', () => {
       const el = mount({ code: 'a', 'highlight-lines': '1' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.line-highlight\s*\{[^}]*--oas-code-highlight-bg/)
       expect(css).toMatch(/\.line-highlight\s*\{[^}]*var\(--oas-color-primary\)/)
     })
@@ -427,7 +428,7 @@ describe('OASCode', () => {
 
     it('CSS：淡化掺色比例走 CSS 变量 token（--oas-code-focus-dim-strength）', () => {
       const el = mount({ code: 'a', 'focus-lines': '1' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.line-focus-dim[\s\S]*?--oas-code-focus-dim-strength/)
     })
   })
@@ -458,7 +459,7 @@ describe('OASCode', () => {
 
     it('CSS：diff 行用语义色 token（增绿减红）', () => {
       const el = mount({ code: '+a\n-b', diff: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.line-diff-add[^{]*\{[^}]*--oas-color-success/)
       expect(css).toMatch(/\.line-diff-remove[^{]*\{[^}]*--oas-color-danger/)
     })

@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASQuestionnaire } from './index.js'
 import type { QuestionnaireStep } from './oas-questionnaire.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../form/index.js'
 import '../input/index.js'
 
@@ -666,7 +667,7 @@ describe('OASQuestionnaire', () => {
 
   it('animated CSS：keyframes 只动 transform/opacity、prefers-reduced-motion 门控降级、时长走出口变量', () => {
     const el = mountDefault({ animated: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 降级：no-preference 门控（reduce 用户零动画），门控内才有动画规则
     expect(css).toContain('@media (prefers-reduced-motion: no-preference)')
     expect(css).toContain('oas-questionnaire-step-in-fwd')
@@ -844,7 +845,7 @@ describe('OASQuestionnaire', () => {
 
   it('样式机制：颜色只走 token、连接线用逻辑属性（RTL 自动镜像）、focus-visible 焦点环、:host([hidden]) 兜底', () => {
     const el = mountDefault()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([hidden])')
     expect(css).toMatch(/\.item:not\(:last-child\)::after\s*\{[^}]*inset-inline-start/)
     expect(css).not.toMatch(/\.item:not\(:last-child\)::after\s*\{[^}]*[^-]left:/)

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { OASTransfer } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const DATA = [
   { key: 'a', label: '苹果' },
   { key: 'b', label: '香蕉' },
@@ -785,7 +786,7 @@ describe('OASTransfer 触屏与按钮排序', () => {
 
   it('样式表包含 coarse 触控目标与窄容器堆叠规则（容器查询口径）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     // 窄容器（宿主容器 < 480px）双面板堆叠：带名容器查询，按容器宽度而非视口自适应
@@ -847,7 +848,7 @@ describe('OASTransfer RTL 逻辑方向化', () => {
 
   it('CSS 含穿梭箭头镜像规则（data-rtl 下 scaleX(-1)，面板 flex 顺序自动镜像）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-rtl]) .actions oas-icon')
     expect(css).toContain('transform: scaleX(-1)')
   })

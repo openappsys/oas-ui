@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPopover } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../tooltip/index.js' // 副作用：确保 oas-tooltip 已注册（嵌套关闭断言用）
 import '../../conversation/citation/index.js' // 副作用：确保 oas-citation 已注册（嵌套级联关闭断言用）
 // 右键族（右键光标定位 / 触屏长按 / 断点响应）为 contextmenu 能力包；本文件含 P20/P23
@@ -649,7 +650,7 @@ describe('OASPopover', () => {
       // 边框对改由 shadow <style> 规则文本锁定——回归点：left/right 曾把外露边框对写反。
       // 12 向 placement（bottom-start 等）使 data-placement 带对齐后缀，箭头落边规则用前缀匹配；
       // 边框色走 --pop-border（.panel 上定义的 CSS 变量，颜色变体只覆写该变量）
-      const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+      const styleText = readShadowStyleText(el.shadowRoot!)
       const block = styleText.split(`.panel[data-placement^='${p}'] .arrow {`)[1]!.split('}')[0]!
       for (const prop of ['top', 'right', 'bottom', 'left']) {
         const expectBorder = (c.borders as readonly string[]).includes(`border-${prop}-width`)
@@ -884,7 +885,7 @@ describe('OASPopover 触发方式（trigger）', () => {
   it('disabled：宿主 aria-disabled 同步 + 视觉降饱和规则', () => {
     const el = mount({ disabled: '' })
     expect(el.getAttribute('aria-disabled')).toBe('true')
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toMatch(/:host\(\[disabled\]\)\s*\{[^}]*opacity:\s*0\.6/)
   })
 
@@ -1273,7 +1274,7 @@ describe('OASPopover 开合动画', () => {
   afterEach(() => unmountAll())
 
   it('入场/退场 keyframes + oas-closing 类 + transform-origin 变量 + 减少动效保护', () => {
-    const styleText = mount().shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(mount().shadowRoot!)
     expect(styleText).toContain('@keyframes oas-pop-in')
     expect(styleText).toContain('@keyframes oas-pop-out')
     expect(styleText).toContain('.panel.oas-closing .panel-inner')
@@ -1393,8 +1394,7 @@ describe('OASPopover portal（append-to）', () => {
     expect(host!.shadowRoot!.contains(p)).toBe(true)
     expect(el.shadowRoot!.contains(p)).toBe(false)
     // 样式作用域保真：portal shadow 内注入同一份 STYLE
-    const st = host!.shadowRoot!.querySelector('style')
-    expect(st!.textContent).toContain('.panel')
+    expect(readShadowStyleText(host!.shadowRoot!)).toContain('.panel')
     // 关闭：面板移回原 shadow，host 从 body 移除（无孤儿产物）
     el.removeAttribute('open')
     expect(el.shadowRoot!.contains(p)).toBe(true)
@@ -1977,7 +1977,7 @@ describe('OASPopover 颜色变体（color）', () => {
   it('color="primary"：面板写 data-color，变体走 token（color-mix + --pop-* 变量覆写）', () => {
     const el = mount({ open: '', color: 'primary' })
     expect(panelOf(el).getAttribute('data-color')).toBe('primary')
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain(".panel[data-color='primary']")
     expect(styleText).toMatch(/var\(--oas-color-primary\)/)
     // 变体只覆写 --pop-bg / --pop-border（P8 后默认值走 --oas-popover-* 变量链），面板与箭头共用
@@ -2135,7 +2135,7 @@ describe('OASPopover fresh / auto-close / arrow-merge', () => {
 
   /** shadow 内 STYLE 文本（空白折叠后做规则断言） */
   function mergeCss(el: OASPopover): string {
-    return (el.shadowRoot!.querySelector('style')!.textContent ?? '').replace(/\s+/g, ' ')
+    return readShadowStyleText(el.shadowRoot!).replace(/\s+/g, ' ')
   }
 
   it('arrow-merge：面板写 data-arrow-merge，center placement 不触发贴角规则（仅 -start/-end 生效）', () => {
@@ -2977,7 +2977,7 @@ describe('OASPopover P6 size 尺寸变体', () => {
   })
 
   it('尺寸档 CSS 规则走 token（padding / min-width / 字号分档）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/\.panel\[data-size='small'\]/)
     expect(css).toMatch(/\.panel\[data-size='large'\]/)
     expect(css).toMatch(/--oas-popover-padding/)
@@ -3030,7 +3030,7 @@ describe('OASPopover P8 面板 CSS 变量暴露', () => {
   afterEach(() => unmountAll())
 
   it('面板 bg/border/阴影/圆角/内边距变量走 --oas-popover-*（fallback token，dark 自动跟随）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/--pop-bg:\s*var\(--oas-popover-bg,\s*var\(--oas-color-bg\)\)/)
     expect(css).toMatch(/--pop-border:\s*var\(--oas-popover-border,\s*var\(--oas-color-border\)\)/)
     expect(css).toMatch(/box-shadow:\s*var\(--oas-popover-shadow,/)
@@ -3097,7 +3097,7 @@ describe('OASPopover P9 available-height / P10 scrollable', () => {
     const el = mount({ open: '', scrollable: '', placement: 'bottom' })
     const p = panelOf(el)
     expect(p.hasAttribute('data-scrollable')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.panel\[data-scrollable\][\s\S]*?overflow-y:\s*auto/)
   })
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASInputNumber } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASInputNumber {
   const el = new OASInputNumber()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -497,7 +498,7 @@ describe('OASInputNumber controls 显隐与位置', () => {
 
   it('controls="false" 隐藏步进按钮，键盘仍可步进', () => {
     const el = mount({ value: '5', controls: 'false' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([controls='false']) .controls")
     expect(css).toContain('display: none')
     // 隐藏后键盘箭头仍可用（属性只管视觉）
@@ -507,7 +508,7 @@ describe('OASInputNumber controls 显隐与位置', () => {
 
   it('controls-position=both 切换两侧 +/- 形态（CSS 规则存在性）', () => {
     const el = mount({ value: '5', 'controls-position': 'both' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([controls-position='both'])")
     expect(css).toContain('display: contents')
     // both 形态下 +/- 图标显示、chevron 隐藏
@@ -537,7 +538,7 @@ describe('OASInputNumber size / status / readonly 样式', () => {
 
   it('size 三档走控件高度 token（CSS 规则存在性，无硬编码色值）', () => {
     const el = mount({ value: '5' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([size='sm'])")
     expect(css).toContain(': var(--oas-control-height-sm)')
     expect(css).toContain(":host([size='lg'])")
@@ -550,7 +551,7 @@ describe('OASInputNumber size / status / readonly 样式', () => {
 
   it('status 三态边框走语义 token（error/warning/success）', () => {
     const el = mount({ value: '5' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([status='error']) input")
     expect(css).toContain(":host([status='warning']) input")
     expect(css).toContain(":host([status='success']) input")
@@ -565,7 +566,7 @@ describe('OASInputNumber size / status / readonly 样式', () => {
 
   it('data-out-of-range 越界红显样式走 danger token', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-out-of-range])')
     expect(css).toContain('var(--oas-color-danger)')
   })
@@ -875,7 +876,7 @@ describe('OASInputNumber focus / blur / input 事件组（能力缺口 P1）', (
 
 describe('OASInputNumber P2：autofocus / decimal-separator / variant / align', () => {
   function styleText(el: OASInputNumber): string {
-    return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    return readShadowStyleText(el.shadowRoot!)
   }
 
   /** 运行环境默认 locale 的小数分隔符（与组件 Intl 格式化同源） */
@@ -1145,7 +1146,7 @@ describe('OASInputNumber 数值 scrub（数字区像素锚定计步）', () => {
 
   it('CSS：touch-action 放行纵向滚动 + scrub 态 ew-resize 光标（防触屏水平拖动冲突）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/input\s*{[^}]*touch-action:\s*pan-y/)
     expect(css).toMatch(/input\[data-scrubbing\]\s*{[^}]*cursor:\s*ew-resize/)
   })

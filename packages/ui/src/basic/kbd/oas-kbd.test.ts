@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASKbd } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mountKbd(attrs: Record<string, string> = {}, slot = ''): OASKbd {
   const el = new OASKbd()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -132,7 +133,7 @@ describe('OASKbd', () => {
 
     it('CSS：键帽内 abbr 不显示下划线（默认 dotted 干扰键帽视觉）', () => {
       const el = mountKbd({ keys: 'command' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.key\s+abbr\s*{[^}]*text-decoration/)
     })
   })
@@ -158,7 +159,7 @@ describe('OASKbd', () => {
 
     it('CSS：四形态规则存在（outline 去底/subtle 浅底/plain 无边无阴影）', () => {
       const el = mountKbd({ keys: 'ctrl' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/kbd\.outline\s*{/)
       expect(css).toMatch(/kbd\.subtle\s*{/)
       expect(css).toMatch(/kbd\.plain\s*{/)
@@ -185,7 +186,7 @@ describe('OASKbd', () => {
 
     it('CSS：small/large 档位改 padding+字号', () => {
       const el = mountKbd({ keys: 'ctrl' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/kbd\.small\s*{[^}]*padding/)
       expect(css).toMatch(/kbd\.large\s*{[^}]*padding/)
     })
@@ -240,7 +241,7 @@ describe('OASKbd', () => {
       const kbd = kbdEl(el)
       expect(kbd.classList.contains('has-color')).toBe(true)
       expect(kbd.style.getPropertyValue('--oas-kbd-text')).toBe('var(--oas-preset-geekblue-text)')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/kbd\.has-color\s*{[^}]*var\(--oas-kbd-color\)/)
       expect(css).toMatch(/kbd\.has-color\s*{[^}]*var\(--oas-kbd-text/)
     })

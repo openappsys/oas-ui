@@ -68,7 +68,9 @@ test('pagination 移动端：coarse 下可点元素最小高度 ≥44px（--oas-
     await up(page, 'oas-pagination')
     const r = await page.evaluate(() => {
       const root = document.querySelector('oas-pagination')!.shadowRoot!
-      const css = root.querySelector('style')!.textContent!
+      const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+        root,
+      )
       const pick = (sel: string) => parseFloat(getComputedStyle(root.querySelector(sel) as HTMLElement).minHeight)
       return {
         coarseRule: css.includes('@media (pointer: coarse)') && css.includes('--oas-touch-target-min'),

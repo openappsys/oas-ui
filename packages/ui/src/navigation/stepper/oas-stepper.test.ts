@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASStepper, type StepperStep } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const STEPS = JSON.stringify([
   { title: '创建订单', description: '填写订单信息' },
   { title: '确认支付', description: '选择支付方式' },
@@ -419,7 +420,7 @@ describe('OASStepper 样式契约', () => {
 
   it('横向连接线/指示器/状态色只走 token（primary/success/danger/border）', () => {
     const el = mount({ current: '1' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-border)')
     expect(css).toContain('var(--oas-color-primary)')
     expect(css).toMatch(/\.tab\[data-status='process'\]/)
@@ -431,7 +432,7 @@ describe('OASStepper 样式契约', () => {
 
   it('横向连接线用 inset-inline-start 锚点（RTL 自动镜像，防物理 left 画错侧/悬空）', () => {
     const el = mount({ current: '1' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const rule = /\.tab:not\(:last-child\)::after\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
     expect(rule).toContain('inset-inline-start: 50%')
     expect(rule).not.toMatch(/(^|\s)left:\s*50%/)
@@ -439,7 +440,7 @@ describe('OASStepper 样式契约', () => {
 
   it('vertical：tablist flex-direction column（CSS 变量开口、逻辑属性）', () => {
     const el = mount({ direction: 'vertical' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\.oas-stepper--vertical\)\s*\.tablist\s*\{\s*flex-direction:\s*column/)
     expect(el.classList.contains('oas-stepper--vertical')).toBe(true)
   })
@@ -448,12 +449,12 @@ describe('OASStepper 样式契约', () => {
     const el = mount()
     const slot = el.shadowRoot!.querySelector<HTMLElement>('slot[part="panels"]')
     expect(slot!.getAttribute('part')).toBe('panels')
-    expect(el.shadowRoot!.querySelector('style')!.textContent!).toContain('var(--oas-space-4)')
+    expect(readShadowStyleText(el.shadowRoot!)).toContain('var(--oas-space-4)')
   })
 
   it('focus-visible 焦点环走 --oas-focus-ring', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.tab:focus-visible\s*\{[^}]*var\(--oas-focus-ring\)/)
   })
 })
@@ -513,7 +514,7 @@ describe('OASStepper 移动端窄屏', () => {
 
   it('coarse pointer 媒体查询进样式表：tablist 横向可滚、tab 不收缩（宽度走内容、最小 44px 触控）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     const coarse = css.split('@media (pointer: coarse)')[1]!
     expect(coarse).toContain('.tablist')

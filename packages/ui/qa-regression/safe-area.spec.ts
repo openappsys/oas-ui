@@ -15,7 +15,9 @@ test('safe-area size 覆盖产生真实高度（非仅 CSS 文本）', async ({ 
   expect(await heightOf('oas-safe-area[size="1.5rem"]'), 'size=1.5rem → 24px').toBeGreaterThan(23)
   const top = await page.evaluate(() => {
     const el = document.querySelector('oas-safe-area[position="top"]') as HTMLElement
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     return { position: el.getAttribute('position'), hasTopInset: /env\(safe-area-inset-top/.test(css) }
   })
   expect(top.position).toBe('top')

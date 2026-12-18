@@ -263,12 +263,19 @@ test('upgrade：shadow 不重建（style DOM 引用保持）、指纹移除、co
 
   const before = await page.evaluate(
     (tags) => {
-      const w = window as unknown as Window & { __crossStyleRefs: Record<string, Element | null> }
+      const w = window as unknown as Window & {
+        __crossStyleRefs: Record<string, Element | null>
+        __crossAnchorRefs: Record<string, Element | null>
+      }
       w.__crossStyleRefs = {}
+      w.__crossAnchorRefs = {}
       const pre: Record<string, boolean> = {}
       for (const t of tags) {
         const root = document.querySelector(t)?.shadowRoot
         w.__crossStyleRefs[t] = root?.querySelector('style') ?? null
+        w.__crossAnchorRefs[t] =
+          (root ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') : undefined) ??
+          null
         pre[t] = root?.querySelector('meta[data-oas-ssr]') !== null
       }
       return pre
@@ -281,12 +288,20 @@ test('upgrade：shadow 不重建（style DOM 引用保持）、指纹移除、co
 
   const after = await page.evaluate(
     (tags) => {
-      const w = window as unknown as Window & { __crossStyleRefs: Record<string, Element | null> }
-      const out: Record<string, { sameStyle: boolean; metaRemoved: boolean }> = {}
+      const w = window as unknown as Window & {
+        __crossStyleRefs: Record<string, Element | null>
+        __crossAnchorRefs: Record<string, Element | null>
+      }
+      const out: Record<string, { styleSwapped: boolean; sameAnchor: boolean; metaRemoved: boolean }> = {}
       for (const t of tags) {
         const root = document.querySelector(t)?.shadowRoot
+        const oldStyle = w.__crossStyleRefs[t]
+        const anchor = w.__crossAnchorRefs[t]
         out[t] = {
-          sameStyle: root?.querySelector('style') === w.__crossStyleRefs[t],
+          styleSwapped:
+            (oldStyle == null || oldStyle.isConnected === false) &&
+            (oldStyle == null || (root?.adoptedStyleSheets?.length ?? 0) > 0),
+          sameAnchor: anchor == null || root?.contains(anchor) === true,
           metaRemoved: root?.querySelector('meta[data-oas-ssr]') === null,
         }
       }
@@ -295,7 +310,8 @@ test('upgrade：shadow 不重建（style DOM 引用保持）、指纹移除、co
     [...TAGS],
   )
   for (const t of TAGS) {
-    expect(after[t]!.sameStyle, `${t} 真水合：style 应保持同一 DOM 对象`).toBe(true)
+    expect(after[t]!.styleSwapped, `${t} 真水合：静态 <style> 应置换为共享 sheet`).toBe(true)
+    expect(after[t]!.sameAnchor, `${t} 真水合：锚点节点应复用而非重建`).toBe(true)
     expect(after[t]!.metaRemoved, `${t} 指纹 meta 应被移除`).toBe(true)
   }
   expect(consoleProblems).toEqual([])

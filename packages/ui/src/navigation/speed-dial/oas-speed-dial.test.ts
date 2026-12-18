@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSpeedDial } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ACTIONS = JSON.stringify([
   { label: '复制', icon: 'copy' },
   { label: '编辑', icon: 'edit' },
@@ -324,7 +325,7 @@ describe('OASSpeedDial 能力补齐批次', () => {
 // ===== 子动作级联动画（展开按序浮现，收起同步消失；reduced-motion 归零） =====
 
 function styleText(el: OASSpeedDial): string {
-  return el.shadowRoot!.querySelector('style')!.textContent
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASSpeedDial 子动作级联动画', () => {
@@ -738,7 +739,7 @@ describe('OASSpeedDial 圆弧几何展开', () => {
 
     it('RTL：悬浮宿主定位走逻辑 inset（样式表无物理 right 定位缺省）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\s*\{[^}]*inset-inline-end:\s*var\(--oas-space-6\)/)
       expect(css).not.toMatch(/:host\s*\{[^}]*right:\s*var\(--oas-space-6\)/)
     })

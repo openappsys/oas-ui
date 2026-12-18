@@ -3,6 +3,7 @@ import { setLocale, registerLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASAttachmentGroup } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(inner = ''): OASAttachmentGroup {
   const el = new OASAttachmentGroup()
   el.innerHTML = inner
@@ -37,7 +38,7 @@ describe('OASAttachmentGroup', () => {
 
   it('横向吸附与边缘渐隐纯 CSS（无硬编码色值）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('scroll-snap-type')
     expect(css).toContain('scroll-snap-align')
     expect(css).toContain('mask-image')

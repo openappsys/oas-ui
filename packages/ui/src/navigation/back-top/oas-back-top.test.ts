@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASBackTop } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /** happy-dom 中 window.scrollY 是只读 getter（恒 0），用 defineProperty 覆写模拟滚动位置 */
 function setWindowScrollY(y: number): void {
   Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true })
@@ -290,7 +291,7 @@ describe('OASBackTop', () => {
   it('样式只走 token 且含 prefers-reduced-motion 降级与焦点环', () => {
     const el = new OASBackTop()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('--oas-color-primary')
     expect(css).toContain('--oas-color-bg')
     expect(css).toContain('--oas-color-text-primary')
@@ -506,7 +507,7 @@ describe('OASBackTop', () => {
     document.body.appendChild(el)
     const badge = el.shadowRoot!.querySelector<HTMLElement>('[part="badge"]')!
     expect(badge.hasAttribute('hidden'), '默认（无 badge 属性）徽标应带 hidden').toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '作者层 display:flex 压过 UA hidden，必须有 .badge[hidden] 兜底').toMatch(
       /\.badge\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -874,7 +875,7 @@ describe('OASBackTop', () => {
     it('draggable 时宿主 touch-action:none + 拖拽态 cursor（grab/grabbing）规则存在', () => {
       const el = mountDraggable()
       expect(el.style.touchAction).toBe('none')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('cursor: grab')
       expect(css).toContain('cursor: grabbing')
       expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i)
@@ -905,7 +906,7 @@ describe('OASBackTop', () => {
 
     it('RTL：tooltip/badge 走逻辑 inset；position/bottom/right 显式定位 API 保留物理', () => {
       const el = mountPlain()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.tooltip\s*\{[^}]*inset-inline-end:\s*0/)
       expect(css).toMatch(/\.badge\s*\{[^}]*inset-inline-end:/)
       // 显式方位枚举仍写物理 left/right 内联样式

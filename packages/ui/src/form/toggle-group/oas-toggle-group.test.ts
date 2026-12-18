@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASToggleGroup } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = JSON.stringify([
   { label: '日', value: 'day' },
   { label: '周', value: 'week' },
@@ -303,7 +304,7 @@ describe('OASToggleGroup 子元素声明式通道（oas-toggle-item）', () => {
 })
 
 function styleText(el: OASToggleGroup): string {
-  return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASToggleGroup 尺寸与形态（size / vertical / attached / spread）', () => {
@@ -830,7 +831,7 @@ describe('OASToggleGroup variant 形态（组级透传，对齐 button variant �
   })
 
   it('CSS：outlined/filled/text 三形态规则作用于 .item（含按下态与禁用态兜底）', () => {
-    const css = mount({ variant: 'outlined' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'outlined' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[data-variant='outlined'\]\) \.item\s*{[^}]*background:\s*transparent/)
     expect(css).toMatch(/:host\(\[data-variant='outlined'\]\) \.item\[aria-checked='true'\]\s*{[^}]*color-mix\(/)
     expect(css).toMatch(/:host\(\[data-variant='filled'\]\) \.item\s*{[^}]*border-color:\s*transparent/)
@@ -845,7 +846,7 @@ describe('OASToggleGroup variant 形态（组级透传，对齐 button variant �
   })
 
   it('RTL：variant 样式走逻辑属性（无物理 left/right 声明）', () => {
-    const css = mount({ variant: 'filled' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'filled' }).shadowRoot!)
     expect(css).not.toMatch(/(padding|margin)-(left|right)/)
     expect(css).not.toMatch(/(^|[^-a-z])(left|right):\s/)
   })

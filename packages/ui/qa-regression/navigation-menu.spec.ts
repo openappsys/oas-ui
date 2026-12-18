@@ -560,7 +560,9 @@ test('navigation-menu 移动端：窄屏顶级溢出收纳进「···」弹层�
         collapsedCount: collapsed.length,
         mirrorCount: items.length,
         panelOpensViewport: viewport.classList.contains('open'),
-        vpMaxWidthCss: root.querySelector('style')!.textContent!.includes('100vw'),
+        vpMaxWidthCss: (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string })
+          .__oasShadowStyleText(root)
+          .includes('100vw'),
       }
       el.remove()
       return out

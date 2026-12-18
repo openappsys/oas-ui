@@ -1,5 +1,12 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import {
+  createInstanceStyleSheet,
+  getSharedStyleSheet,
+  supportsAdoptedStyleSheets,
+  updateStyleSheet,
+} from '@oas-ui/core/styles'
 import { devWarn } from '../../shared/dev-warn.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 const STYLE = `
 :host {
@@ -231,7 +238,7 @@ export class OASGrid extends OASElement {
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <style data-oas-grid-breakpoints></style>
+      <style data-oas-grid-breakpoints data-oas-dynamic-style></style>
       <slot></slot>
       <div class="collapse-tail" part="collapse-tail" hidden>
         <button type="button" class="collapse-tail-btn" part="collapse-tail-btn"></button>
@@ -370,14 +377,38 @@ export class OASGrid extends OASElement {
     }
   }
 
+  /** 客户端断点规则实例级样式表（SSR/不支持环境回退 `<style data-oas-dynamic-style>`） */
+  private breakpointSheet: CSSStyleSheet | null = null
+
   /**
-   * columns 断点 @media 规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
-   * 序列化 shadowRoot.innerHTML 同步产出，两段路径一致）。无断点时清空。
+   * columns 断点 @media 规则写入 shadow 样式：
+   * - 客户端（非 SSR 且支持 adoptedStyleSheets）：实例级 CSSStyleSheet，排在静态共享 sheet 之后；
+   * - SSR 快照与不支持环境：写入 `<style data-oas-dynamic-style>` 的 textContent。
+   * 无断点时清空对应内容。
    */
   private syncBreakpointStyle(css: string): void {
     const styleEl = this.shadow.querySelector<HTMLStyleElement>('style[data-oas-grid-breakpoints]')
+    if (!isSsrRuntime() && supportsAdoptedStyleSheets()) {
+      const sheet = this.breakpointSheet ?? createInstanceStyleSheet(css)
+      if (sheet) {
+        this.breakpointSheet = sheet
+        if (updateStyleSheet(sheet, css)) {
+          this.adoptBreakpointSheet(sheet)
+          styleEl?.remove()
+          return
+        }
+        this.breakpointSheet = null
+      }
+    }
     if (!styleEl) return
     styleEl.textContent = css
+  }
+
+  /** 静态共享 sheet 在前、实例动态 sheet 在后，保持与模板 `<style>` 声明一致的层叠顺序 */
+  private adoptBreakpointSheet(sheet: CSSStyleSheet): void {
+    const shared = getSharedStyleSheet(STYLE)
+    const others = Array.from(this.shadow.adoptedStyleSheets ?? []).filter((s) => s !== sheet && s !== shared)
+    this.shadow.adoptedStyleSheets = shared ? [shared, sheet, ...others] : [...others, sheet]
   }
 
   /**

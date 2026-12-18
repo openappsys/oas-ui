@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASScheduler, eventsToIcs } from './index.js'
 import type { SchedulerEvent } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASScheduler {
   const el = new OASScheduler()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -1332,7 +1333,7 @@ describe('OASScheduler 虚拟化（时间轴小时窗口 + 资源行窗口）', 
   it('打印：@media print 存在；beforeprint 临时渲染全量、afterprint 恢复行窗口', () => {
     const res = Array.from({ length: 500 }, (_, i) => ({ id: `r${i}`, title: `R${i}` }))
     const el = mount({ view: 'resource', 'page-show-date': '2026-08-10', resources: JSON.stringify(res) })
-    expect(el.shadowRoot!.querySelector('style')?.textContent ?? '').toContain('@media print')
+    expect(readShadowStyleText(el.shadowRoot!)).toContain('@media print')
     stubBox(resviewOf(el), { clientHeight: 740 })
     el.requestUpdate()
     expect(el.shadowRoot!.querySelectorAll('.res-row').length).toBe(24)
@@ -1698,7 +1699,7 @@ describe('OASScheduler 复审修复（now 计时器 / 滚动容器键盘可达�
 
   it('资源视图默认 max-height 640px（--oas-scheduler-resource-max-height 可覆盖，与 timeview 一致）', () => {
     const el = mount({ view: 'resource', 'page-show-date': '2026-08-10', resources: RES })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const start = css.indexOf('.resourceview {')
     expect(start, '存在 .resourceview 规则').toBeGreaterThan(-1)
     const block = css.slice(start, css.indexOf('}', start)).replace(/\s+/g, ' ')
@@ -1709,7 +1710,7 @@ describe('OASScheduler 复审修复（now 计时器 / 滚动容器键盘可达�
 
   it('月历 .day 有 min-width:0（防长 nowrap 芯片把 7 列网格撑爆、末两列被裁）', () => {
     const el = mount({ 'page-show-date': '2026-08-01' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const start = css.indexOf('.day {')
     expect(start, '存在 .day 规则').toBeGreaterThan(-1)
     const block = css.slice(start, css.indexOf('}', start)).replace(/\s+/g, ' ')
@@ -2629,7 +2630,7 @@ describe('OASScheduler 资源时间轴视图（resource-timeline）', () => {
 
   it('打印与样式契约：print 块覆盖横条（break-inside avoid + 手柄隐藏），暗色 token 全走 CSS 变量', () => {
     const el = mount({ view: 'resource-timeline', 'page-show-date': '2026-08-10' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const printStart = css.indexOf('@media print')
     expect(printStart, '存在 @media print 块').toBeGreaterThan(-1)
     expect(css.slice(printStart)).toContain('.res-tl-bar')
@@ -2645,7 +2646,7 @@ describe('OASScheduler 资源时间轴视图（resource-timeline）', () => {
 describe('OASScheduler forced-colors 高对比兜底', () => {
   it('nowline（含起点圆点）与资源视图 res-now outline 兜底', () => {
     const el = mount({ view: 'day', 'page-show-date': '2026-08-10' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     expect(css.slice(start)).toMatch(/\.nowline,\s*\.nowline::before,\s*\.res-now\s*\{[^}]*outline:\s*1px solid/)

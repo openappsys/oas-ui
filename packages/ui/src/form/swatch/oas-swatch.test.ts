@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASSwatch, OASSwatchGroup } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mountSwatch(attrs: Record<string, string> = {}): OASSwatch {
   const el = new OASSwatch()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -73,7 +74,7 @@ describe('OASSwatch 色块件', () => {
 
   it('shape=circle 圆角带兜底：--oas-radius-full 全仓未定义（依赖 999px 回退），无回退圆角声明整条失效', () => {
     const el = mountSwatch({ shape: 'circle' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([data-shape='circle']) .swatch { border-radius: var(--oas-radius-full, 999px); }")
   })
 
@@ -114,7 +115,7 @@ describe('OASSwatch 色块件', () => {
 
   it(':host([hidden]) 兜底（守卫惯例）', () => {
     const el = mountSwatch({ color: 'red' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([hidden])')
   })
 })

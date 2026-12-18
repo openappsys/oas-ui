@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASTable, OASTableBase } from './index.js'
 import type { TablePlugin, TablePluginHostApi } from './index.js'
 
@@ -403,15 +404,18 @@ describe('table .plugins 实例注入', () => {
       <div class="table-scroll" part="scroll" tabindex="0">
         <table part="table"><thead part="head"></thead><tbody part="body"></tbody></table>
       </div>`
-    const styleSnap = snap.shadowRoot!.querySelector('style')!
+    const wrapSnap = snap.shadowRoot!.querySelector('.table-scroll')!
     snap.setAttribute('columns', COLUMNS)
     snap.setAttribute('data', DATA)
     let setups = 0
     snap.plugins = [{ name: 'hydrate-probe', setup: () => void setups++ }]
     document.body.appendChild(snap)
     expect(setups).toBe(1)
-    // 水合接管（shadow 未重建），插件装饰随随后的 update 落位
-    expect(snap.shadowRoot!.querySelector('style')).toBe(styleSnap)
+    // 水合接管（shadow 未重建：静态 <style> 置换为共享 sheet，wrap 节点保持），插件装饰随随后的 update 落位
+    expect(snap.shadowRoot!.querySelector('style')).toBeNull()
+    expect(snap.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    expect(snap.shadowRoot!.querySelector('.table-scroll')).toBe(wrapSnap)
+    expect(readShadowStyleText(snap.shadowRoot!)).toContain('.probe-style { color: red; }')
     expect(rows(snap).length).toBe(3)
   })
 })

@@ -109,6 +109,27 @@ export async function up(p: import('@playwright/test').Page, sel: string, timeou
   await p.waitForFunction((s) => document.querySelector(s)?.shadowRoot != null, sel, {
     timeout,
   })
+  // 调试读取器：样式静态规则已迁至 adoptedStyleSheets，测试端统一从 <style> + 共享 sheet 读取 CSS 文本
+  await p.evaluate(() => {
+    const w = window as unknown as { __oasShadowStyleText?: (root: ShadowRoot) => string }
+    if (w.__oasShadowStyleText) return
+    w.__oasShadowStyleText = (root: ShadowRoot) => {
+      const parts: string[] = []
+      for (const s of Array.from(root.querySelectorAll('style'))) parts.push(s.textContent ?? '')
+      for (const sheet of Array.from(root.adoptedStyleSheets ?? [])) {
+        try {
+          parts.push(
+            Array.from(sheet.cssRules)
+              .map((r) => r.cssText)
+              .join('\n'),
+          )
+        } catch {
+          // 跨域/不可读 sheet：忽略
+        }
+      }
+      return parts.join('\n')
+    }
+  })
 }
 
 /** 已接入共享 portal（缺省 portal="on"）的组件标签全集 */

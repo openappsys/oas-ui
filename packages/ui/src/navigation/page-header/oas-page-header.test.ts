@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPageHeader } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASPageHeader', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -236,7 +237,7 @@ describe('OASPageHeader', () => {
     it('作者级 display 不覆盖 hidden（渲染层不空占位）', () => {
       const el = new OASPageHeader()
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.breadcrumb\[hidden\]\s*\{[^}]*display:\s*none/)
       expect(css).toMatch(/\.content\[hidden\]\s*\{[^}]*display:\s*none/)
       expect(css).toMatch(/\.footer\[hidden\]\s*\{[^}]*display:\s*none/)
@@ -306,7 +307,7 @@ describe('OASPageHeader', () => {
 
   describe('ghost 透明背景变体', () => {
     function cssOf(el: OASPageHeader): string {
-      return el.shadowRoot!.querySelector('style')!.textContent!
+      return readShadowStyleText(el.shadowRoot!)
     }
 
     it('ghost 列入 observedAttributes', () => {
@@ -428,7 +429,7 @@ describe('OASPageHeader responsive 响应式紧凑', () => {
   it('CSS：紧凑态标题字号降档（xl→lg）、副标题字号 sm、.row 允许换行（flex-wrap）', () => {
     const el = new OASPageHeader()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[data-compact\]\)\s+\.row\s*\{[^}]*flex-wrap:\s*wrap/)
     expect(css).toMatch(/:host\(\[data-compact\]\)\s+\.title\s*\{[^}]*font-size:\s*var\(--oas-font-size-lg\)/)
     expect(css).toMatch(/:host\(\[data-compact\]\)\s+\.subtitle\s*\{[^}]*font-size:\s*var\(--oas-font-size-sm\)/)
@@ -483,7 +484,7 @@ describe('OASPageHeader responsive 响应式紧凑', () => {
       el.setAttribute('back', '')
       el.setAttribute('dir', 'rtl')
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain(':host([data-rtl]) .back-icon')
       expect(css).toContain('scaleX(-1)')
     })

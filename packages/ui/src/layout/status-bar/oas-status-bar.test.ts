@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASStatusBar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, content = ''): OASStatusBar {
   const el = new OASStatusBar()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -10,7 +11,7 @@ function mount(attrs: Record<string, string> = {}, content = ''): OASStatusBar {
 }
 
 function styleText(el: OASStatusBar): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASStatusBar 基础渲染', () => {

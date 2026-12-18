@@ -136,14 +136,22 @@ const FIXTURES: Fixture[] = [
   },
 ]
 
-/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物） */
+/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物：__OAS_SSR__ 下保留 <style>） */
 function captureSnapshot(cls: new () => OASElement, setup?: (el: OASElement) => void): string {
-  const el = new cls()
-  setup?.(el)
-  document.body.appendChild(el)
-  const html = el.shadowRoot!.innerHTML
-  el.remove()
-  return html
+  const w = window as Window & { __OAS_SSR__?: boolean }
+  const prev = w.__OAS_SSR__
+  w.__OAS_SSR__ = true
+  try {
+    const el = new cls()
+    setup?.(el)
+    document.body.appendChild(el)
+    const html = el.shadowRoot!.innerHTML
+    el.remove()
+    return html
+  } finally {
+    if (prev === undefined) delete w.__OAS_SSR__
+    else w.__OAS_SSR__ = prev
+  }
 }
 
 /** 注入快照 + 指纹后升级（模拟浏览器 DSD upgrade） */
@@ -151,14 +159,16 @@ function upgradeFromSnapshot(
   cls: new () => OASElement,
   shadowHtml: string,
   setup?: (el: OASElement) => void,
-): { el: OASElement; styleRef: Element | null } {
+): { el: OASElement; styleRef: Element | null; anchorRef: Element | null } {
   const el = new cls()
   const tag = el.tagName.toLowerCase()
   el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="1">${shadowHtml}`
   setup?.(el)
   const styleRef = el.shadowRoot!.querySelector('style')
+  const anchorRef =
+    Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
   document.body.appendChild(el)
-  return { el, styleRef }
+  return { el, styleRef, anchorRef }
 }
 
 describe('feedback 组件 DSD 真水合批次 2', () => {
@@ -169,10 +179,14 @@ describe('feedback 组件 DSD 真水合批次 2', () => {
   for (const f of FIXTURES) {
     it(`真水合接管：${f.name} hydrate 成功、shadow 不重建（style 引用保持）、指纹移除、关键结构保持`, () => {
       const snap = captureSnapshot(f.cls, f.setup)
-      const { el, styleRef } = upgradeFromSnapshot(f.cls, snap, f.setup)
+      const { el, anchorRef } = upgradeFromSnapshot(f.cls, snap, f.setup)
 
-      // hydrate 接管：style 为同一 DOM 对象（shadow 未重建）
-      expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+      // hydrate 接管：SSR 快照 <style> 置换为共享 adoptedStyleSheets，shadow 未重建（锚点节点同一对象）
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      if (snap.includes('<style>')) {
+        expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
+      }
+      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       // 指纹 meta 已移除
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       // 关键结构仍在
@@ -279,8 +293,9 @@ describe('feedback 组件 DSD 真水合批次 2', () => {
         e.setAttribute('visible', '')
         e.setAttribute('portal', 'off')
       })
-      const { el, styleRef } = upgradeFromSnapshot(cls, snap, (e) => e.setAttribute('visible', ''))
-      expect(el.shadowRoot!.querySelector('style'), `${comp} 水合接管不重建 style`).toBe(styleRef)
+      const { el } = upgradeFromSnapshot(cls, snap, (e) => e.setAttribute('visible', ''))
+      expect(el.shadowRoot!.querySelector('style'), `${comp} 水合后静态 <style> 已置换`).toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets.length, `${comp} 水合后共享 sheet 已挂`).toBeGreaterThanOrEqual(1)
       const host = [...document.querySelectorAll<HTMLElement>(`.oas-portal-${comp}`)].find(
         (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
       )
@@ -387,11 +402,16 @@ describe('SSR 白名单收口：pull-refresh / notice-bar 真水合契约', () =
       el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-notice-bar"${attr}>${snap}`
       setup?.(el)
       const snapStyle = el.shadowRoot!.querySelector('style')
-      expect(snapStyle?.tagName, '快照应含 style（下方引用比对的前提）').toBe('STYLE')
+      const snapAnchor =
+        Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
+      expect(snapStyle?.tagName, '快照应含 style（下方比对的前提）').toBe('STYLE')
       document.body.appendChild(el)
 
-      // 回退 render：shadow 被整体重建（style 不是快照里的同一 DOM 对象），meta 清掉
-      expect(el.shadowRoot!.querySelector('style'), `版本 ${version} 应回退 render`).not.toBe(snapStyle)
+      // 回退 render：shadow 被整体重建（快照锚点节点不再是同一 DOM 对象，样式同样已置换），meta 清掉
+      expect(el.shadowRoot!.querySelector('style'), `版本 ${version} 应回退 render（<style> 已置换）`).toBeNull()
+      if (snapAnchor) {
+        expect(el.shadowRoot!.contains(snapAnchor), `版本 ${version} 应回退 render（shadow 重建）`).toBe(false)
+      }
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]'), `版本 ${version} 应回退`).toBeNull()
       expect(el.shadowRoot!.querySelectorAll('[part="action"]').length).toBe(2)
       expect(el.shadowRoot!.querySelectorAll('oas-marquee').length).toBe(1)

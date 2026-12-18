@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASInput } from './index.js'
 import { registerIcon } from '@oas-ui/icons/runtime'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/config-provider/index.js'
 
 function mount(attrs: Record<string, string> = {}): OASInput {
@@ -15,7 +16,7 @@ function input(el: OASInput): HTMLInputElement {
 }
 
 function styleText(el: OASInput): string {
-  return el.shadowRoot!.querySelector('style')?.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASInput prefix/suffix：遮蔽只读 Element.prefix 的 property 通道', () => {

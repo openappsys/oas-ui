@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n'
 import { OASMenubar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 文件级钩子：覆盖所有 describe（含新增能力测试块）。
 // happy-dom 缺陷规避：Document 内部 activeElement symbol 跨测试残留指向已移除
 // 子树时，ShadowRoot.activeElement 遍历会崩溃（blur 因 symbol≠getter 结果是 no-op，
@@ -325,7 +326,7 @@ describe('OASMenubar', () => {
 
   it('子菜单视口翻转：样式表含 flip 规则，展开时检测不抛错（行为验证见 qa-regression e2e）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.submenu .submenu.flip-left')
     expect(css).toContain('.submenu.flip-right')
     expect(css).toContain('.submenu.flip-up')
@@ -338,7 +339,7 @@ describe('OASMenubar', () => {
 
   it('粗指针触控基线：样式表含 pointer:coarse 的 44px 目标规则（top-item/hamburger/subitem）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('min-height: var(--oas-control-height-xl)')
     expect(css).toContain('min-width: var(--oas-control-height-xl)')
@@ -936,7 +937,7 @@ describe('breakpoint 移动端汉堡', () => {
 describe('show-arrow 与方向感知动画', () => {
   it('样式表含箭头规则、pop keyframes 与 reduced-motion 降级', () => {
     const el = mount({ 'show-arrow': '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/show-arrow/)
     expect(css).toMatch(/@keyframes oas-menubar-pop/)
     expect(css).toMatch(/prefers-reduced-motion/)
@@ -1072,7 +1073,7 @@ describe('checkbox indeterminate 半选', () => {
     const all = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-value="all"]')!
     expect(all.getAttribute('role')).toBe('menuitemcheckbox')
     expect(all.getAttribute('aria-checked')).toBe('mixed')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/aria-checked='mixed'/)
   })
 
@@ -1420,7 +1421,7 @@ describe('子元素声明式通道', () => {
 
   it('RTL：样式表含 data-rtl 镜像规则（子菜单 chevron 翻转 + 逻辑 inset 覆盖）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-rtl]) .arrow svg')
     expect(css).toContain('scaleX(-1)')
   })

@@ -3,6 +3,7 @@ import { OASDrawer, drawer, destroyAll } from './index.js'
 import { OASButton } from '../../basic/button/index.js'
 import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 外部层级协调计数用可检桩包装（行为保持原实现——happy-dom 下仍按 NaN 兜底）
 vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../shared/overlay-portal.js')>()
@@ -227,7 +228,7 @@ describe('OASDrawer', () => {
 
   it('关闭动画走 transform/opacity（style 含 transition 且面板位移用 translate）', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('transform')
     expect(css).toContain('opacity')
     expect(css).toContain('translateX')
@@ -236,7 +237,7 @@ describe('OASDrawer', () => {
 
   it('reduced-motion 降级：media 查询内选择器特异性压过 [data-open] 开态规则（开/关均停用过渡）', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('prefers-reduced-motion')
     expect(css).toContain('transition: none')
     const reduceMatch = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/.exec(css)
@@ -1099,7 +1100,7 @@ describe('OASDrawer', () => {
     const el = mount({ visible: '' })
     const header = rootOf(el).querySelector<HTMLElement>('[part="header"]')!
     expect(header.hasAttribute('hidden'), '默认（无 no-header）标题区不应隐藏').toBe(false)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '作者层 display:flex 压过 UA hidden，必须有 .header[hidden] 兜底').toMatch(
       /\.header\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -1690,7 +1691,7 @@ describe('OASDrawer 属性-方法撞名回归', () => {
 
   it('STYLE 末尾带 @media print 隐藏（原位未 portal 的打印语义）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media print')
     expect(css).toContain('display: none !important')
     el.remove()

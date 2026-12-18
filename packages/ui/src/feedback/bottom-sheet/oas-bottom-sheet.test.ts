@@ -5,6 +5,7 @@ import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
 import { OASBottomSheet } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, content = ''): OASBottomSheet {
   const el = new OASBottomSheet()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -67,7 +68,7 @@ describe('OASBottomSheet', () => {
 
   it('open 属性在场时 sheet 平移归位（transform 无 100% 下推）', () => {
     const el = mount({ open: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain(':host([open]) .sheet')
     expect(style).toContain('translateY(0)')
   })
@@ -214,7 +215,7 @@ describe('OASBottomSheet', () => {
 
   it('safe-area-inset-bottom 内边距走 env()（刘海屏手势区适配）', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('safe-area-inset-bottom')
   })
 

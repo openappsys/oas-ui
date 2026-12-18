@@ -7,6 +7,7 @@ import {
   isWithinLogicalSubtree,
   setConfigContextAnchor,
 } from '@oas-ui/core/config-context'
+import { adoptSharedStyle } from '@oas-ui/core/styles'
 
 /**
  * 浮层 portal 共享设施。
@@ -554,7 +555,11 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     } else {
       shadow = el.attachShadow({ mode: 'open' })
     }
-    shadow.innerHTML = `<style>${style}${kind === 'top-layer' ? TOP_LAYER_BACKDROP_CSS : ''}${PRINT_HIDE_CSS}</style>`
+    // 宿主样式走共享 adoptedStyleSheets（同组件多个浮层宿主共享同一 sheet）；不支持环境回退 <style>
+    const fullCss = `${style}${kind === 'top-layer' ? TOP_LAYER_BACKDROP_CSS : ''}${PRINT_HIDE_CSS}`
+    if (!adoptSharedStyle(shadow, fullCss)) {
+      shadow.innerHTML = `<style>${fullCss}</style>`
+    }
     return { host: el, root: shadow, shadowHost }
   }
   let { host, root, shadowHost } = buildHost(activeBackend)

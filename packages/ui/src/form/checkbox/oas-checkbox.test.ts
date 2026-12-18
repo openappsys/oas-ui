@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OASCheckbox, OASCheckboxGroup } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/config-provider/index.js'
 
 function mountCheckbox(attrs: Record<string, string> = {}, slot = '选项'): OASCheckbox {
@@ -869,7 +870,7 @@ describe('OASCheckbox true-value / false-value（值映射）', () => {
 describe('OASCheckbox RTL 逻辑方向化', () => {
   it('勾选框与文本间距走逻辑属性（flex gap），无物理方向 padding/margin', () => {
     const el = mountCheckbox({}, '记住我')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/label \{[^}]*gap: var\(--oas-space-2\)/)
     expect(css).not.toMatch(/(padding|margin)-(left|right)/)
     expect(css).not.toMatch(/(^|[^-a-z])(left|right):\s/)

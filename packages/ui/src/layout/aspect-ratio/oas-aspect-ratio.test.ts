@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OASAspectRatio } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, content = '内容'): OASAspectRatio {
   const el = new OASAspectRatio()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -10,7 +11,7 @@ function mount(attrs: Record<string, string> = {}, content = '内容'): OASAspec
 }
 
 function styleText(el: OASAspectRatio): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASAspectRatio', () => {

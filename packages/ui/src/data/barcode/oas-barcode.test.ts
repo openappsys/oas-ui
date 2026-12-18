@@ -5,6 +5,7 @@ import '@oas-ui/i18n'
 import { OASBarcode } from './index.js'
 import { encodeBarcode } from './encoders.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASBarcode {
   const el = new OASBarcode()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -100,7 +101,7 @@ describe('OASBarcode', () => {
     const el = mount({ value: 'ASSET-0093', format: 'code39' })
     document.documentElement.setAttribute('dir', 'rtl')
     // 样式规则常驻 shadow <style>（同 code/color-picker 惯例）；dir 变化不增删规则
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 条码图形/HRI 方向锁在内容元素 svg 上（与 code 的 .line-code / color-picker 的 .hex-text 同惯例）
     expect(css).toMatch(/svg\s*\{[^}]*direction:\s*ltr/)
     // :host 不得复写 direction——否则 ar 等 RTL 语言的空态/错误占位被强制 LTR，基方向错误

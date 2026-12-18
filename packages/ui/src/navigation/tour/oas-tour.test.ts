@@ -3,6 +3,7 @@ import { OASTour, type TourStep } from './index.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 import { hasActiveEscapeLayer, pushEscapeLayer } from '../../shared/overlay-stack.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const STEPS = JSON.stringify([
   { selector: '#step1', title: '第一步', description: '这里是第一步' },
   { selector: '#step2', title: '第二步', description: '这里是第二步' },
@@ -559,7 +560,7 @@ describe('B 步骤配置与内容', () => {
     const img = tourRoot(el).querySelector('.cover-img')!
     expect(img.hasAttribute('hidden'), '无 cover 步骤时 cover-img 应带 hidden 属性').toBe(true)
     // CSS 层兜底：display:block 压过模板静态 hidden，必须显式补回（与 card .cover-img[hidden] 同款兜底）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css, '作者层 display:block 压过 UA hidden，必须有 .cover-img[hidden] 兜底').toMatch(
       /\.cover-img\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -1064,7 +1065,7 @@ describe('OASTour 移动端适配', () => {
 
   it('触摸目标：coarse pointer 媒体查询进样式表，关闭钮与步骤钮最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     const coarse = css.split('@media (pointer: coarse)')[1]!

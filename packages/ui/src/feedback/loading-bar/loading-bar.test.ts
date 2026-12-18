@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { loadingBar, destroyAll } from './index.js'
 import { setLocale } from '@oas-ui/i18n/registry'
 import en from '@oas-ui/i18n/en'
@@ -29,11 +30,9 @@ function progressAttr(el: BarEl): string {
   return track.getAttribute('aria-valuenow') ?? ''
 }
 
-/** shadow 内 <style> 文本 */
+/** shadow 样式文本（静态样式已置换为共享 adoptedStyleSheets） */
 function styleText(el: BarEl): string {
-  const style = el.shadowRoot!.querySelector('style')
-  if (!style) throw new Error('未找到 style')
-  return style.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('loadingBar 命令式 API', () => {

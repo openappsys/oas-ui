@@ -1,12 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASFlex } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASFlex {
   const el = new OASFlex()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
   el.innerHTML = `<div>a</div><div>b</div>`
   document.body.appendChild(el)
   return el
+}
+
+/** 客户端断点规则所在实例 sheet（adoptedStyleSheets 末尾）文本 */
+function bpCss(el: OASFlex): string {
+  return readShadowStyleText(el.shadowRoot!, -1)
 }
 
 describe('OASFlex', () => {
@@ -145,7 +151,7 @@ describe('OASFlex', () => {
     const el = mount({ direction: 'column md:row' })
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.flexDirection).toBe('var(--oas-flex-direction, column)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px) { :host { --oas-flex-direction: row } }')
   })
 
@@ -153,7 +159,7 @@ describe('OASFlex', () => {
     const el = mount({ gap: '8px md:16px xl:24px' })
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.gap).toBe('var(--oas-flex-gap, 8px)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px) { :host { --oas-flex-gap: 16px } }')
     expect(css).toContain('@media (min-width: 1280px) { :host { --oas-flex-gap: 24px } }')
   })
@@ -163,7 +169,7 @@ describe('OASFlex', () => {
     const el = mount({ gap: ' md:16px' })
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.gap).toBe('var(--oas-flex-gap, normal)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px) { :host { --oas-flex-gap: 16px } }')
   })
 
@@ -171,7 +177,7 @@ describe('OASFlex', () => {
     const el = mount({ vertical: '', direction: 'column md:row' })
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.flexDirection).toBe('column')
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toBe('')
   })
 
@@ -180,13 +186,12 @@ describe('OASFlex', () => {
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.flexDirection).toBe('column')
     expect(wrap.style.gap).toBe('12px')
-    const styleEl = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!
-    expect(styleEl.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
     el.setAttribute('direction', 'column md:row')
-    expect(styleEl.textContent).toContain('@media (min-width: 768px)')
+    expect(bpCss(el)).toContain('@media (min-width: 768px)')
     el.setAttribute('direction', 'vertical')
     expect(wrap.style.flexDirection).toBe('column')
-    expect(styleEl.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
   })
 
   it('非法断点名：丢弃该断点 + dev 告警（同值去重）', () => {
@@ -194,7 +199,7 @@ describe('OASFlex', () => {
     const el = mount({ direction: 'column foo:row' })
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.flexDirection).toBe('var(--oas-flex-direction, column)')
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toBe('')
     el.setAttribute('direction', 'column foo:row')
     expect(warn).toHaveBeenCalledTimes(1)
@@ -205,22 +210,43 @@ describe('OASFlex', () => {
   it('非法断点 direction 值：回落基础方向 + dev 告警', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ direction: 'column md:diagonal' })
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px) { :host { --oas-flex-direction: column } }')
     expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
     el.remove()
   })
 
+  it('客户端动态断点走实例级 sheet：共享静态 sheet 在前、动态 sheet 在后，shadow 无 <style>', () => {
+    const el = mount({ direction: 'column md:row' })
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    const sheets = el.shadowRoot!.adoptedStyleSheets
+    expect(sheets.length).toBe(2)
+    expect(readShadowStyleText(el.shadowRoot!, 0)).toContain(":host([breakpoint-scope='container'])")
+    expect(readShadowStyleText(el.shadowRoot!, 1)).toContain(
+      '@media (min-width: 768px) { :host { --oas-flex-direction: row } }',
+    )
+    // 同类型第二个实例：共享静态 sheet 同一实例，动态 sheet 各自独立
+    const other = mount({ direction: 'row md:column' })
+    expect(other.shadowRoot!.adoptedStyleSheets[0]).toBe(sheets[0])
+    expect(other.shadowRoot!.adoptedStyleSheets[1]).not.toBe(sheets[1])
+    expect(readShadowStyleText(other.shadowRoot!, 1)).toContain('--oas-flex-direction: column')
+  })
+
   it('SSR 快照：断点 @media 规则与 wrap var() 兜底一并序列化', () => {
-    const el = mount({ direction: 'column md:row', gap: '8px md:16px' })
-    const shadowHtml = el.shadowRoot!.innerHTML
-    expect(shadowHtml).toContain('style data-oas-flex-breakpoints')
-    expect(shadowHtml).toContain('@media (min-width: 768px)')
-    expect(shadowHtml).toContain('--oas-flex-direction: row')
-    expect(shadowHtml).toContain('--oas-flex-gap: 16px')
-    expect(shadowHtml).toContain('flex-direction: var(--oas-flex-direction, column)')
-    expect(shadowHtml).toContain('gap: var(--oas-flex-gap, 8px)')
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    try {
+      const el = mount({ direction: 'column md:row', gap: '8px md:16px' })
+      const shadowHtml = el.shadowRoot!.innerHTML
+      expect(shadowHtml).toContain('style data-oas-flex-breakpoints')
+      expect(shadowHtml).toContain('@media (min-width: 768px)')
+      expect(shadowHtml).toContain('--oas-flex-direction: row')
+      expect(shadowHtml).toContain('--oas-flex-gap: 16px')
+      expect(shadowHtml).toContain('flex-direction: var(--oas-flex-direction, column)')
+      expect(shadowHtml).toContain('gap: var(--oas-flex-gap, 8px)')
+    } finally {
+      delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    }
   })
 
   // ===== 断点口径 opt-in（breakpoint-scope="container"）=====
@@ -231,7 +257,7 @@ describe('OASFlex', () => {
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.flexDirection).toBe('var(--oas-flex-direction, var(--oas-flex-direction-cq, column))')
     expect(wrap.style.gap).toBe('var(--oas-flex-gap, var(--oas-flex-gap-cq, 8px))')
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@container oas-flex (min-width: 768px) { .wrap { --oas-flex-direction-cq: row } }')
     expect(css).toContain('@container oas-flex (min-width: 768px) { .wrap { --oas-flex-gap-cq: 16px } }')
     // 不再生成视口规则
@@ -240,7 +266,7 @@ describe('OASFlex', () => {
 
   it('容器口径：宿主挂命名容器型（定宽 block 不塌缩内容）', () => {
     const el = mount({})
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain(":host([breakpoint-scope='container'])")
     expect(style).toContain('container-type: inline-size')
     expect(style).toContain('container-name: oas-flex')
@@ -250,13 +276,13 @@ describe('OASFlex', () => {
     const el = mount({ 'breakpoint-scope': 'container', vertical: '', direction: 'column md:row' })
     const wrap = el.shadowRoot!.querySelector('[part="wrap"]') as HTMLElement
     expect(wrap.style.flexDirection).toBe('column')
-    expect(el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent).toBe('')
+    expect(bpCss(el)).toBe('')
   })
 
   it('breakpoint-scope 非法值：dev 告警一次 + 回落视口口径（仍生成 @media）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const el = mount({ 'breakpoint-scope': 'page', direction: 'column md:row' })
-    const css = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')!.textContent!
+    const css = bpCss(el)
     expect(css).toContain('@media (min-width: 768px)')
     expect(warn).toHaveBeenCalledTimes(1)
     el.setAttribute('breakpoint-scope', 'page')

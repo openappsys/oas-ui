@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASCollapse, OASCollapseItem } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, items?: string): OASCollapse {
   const el = new OASCollapse()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -96,14 +97,14 @@ describe('OASCollapse', () => {
   describe('variant 无边框', () => {
     it('borderless：CSS 去掉组边框圆角与项分隔线', () => {
       const el = mount({ variant: 'borderless' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[variant="borderless"\]\)\s*\.group\s*\{[^}]*border:\s*none/)
       expect(css).toMatch(/:host\(\[variant="borderless"\]\)\s*\.item\s*\{[^}]*border-bottom:\s*none/)
     })
 
     it('默认 outlined 保留组边框', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.group\s*\{[^}]*border:\s*1px solid var\(--oas-color-border\)/)
     })
   })
@@ -126,7 +127,7 @@ describe('OASCollapse', () => {
 
     it('start 时箭头 order 左置的 CSS 规则存在', () => {
       const el = mount({ 'icon-placement': 'start' })
-      const css = items(el)[0]!.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(items(el)[0]!.shadowRoot!)
       expect(css).toMatch(/:host\(\[icon-placement="start"\]\)\s*\.arrow\s*\{[^}]*order:\s*0/)
     })
   })
@@ -195,7 +196,7 @@ describe('OASCollapse', () => {
       const btn = head(items(el)[0]!)
       expect(btn.disabled).toBe(true)
       expect(btn.getAttribute('aria-disabled')).toBe('true')
-      const css = items(el)[0]!.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(items(el)[0]!.shadowRoot!)
       expect(css).toMatch(/:host\(\[disabled\]\)[\s\S]{0,200}opacity:\s*0?\.6/)
       expect(css).toContain('var(--oas-color-text-disabled)')
     })
@@ -453,7 +454,7 @@ describe('OASCollapseItem', () => {
   describe('展开动画', () => {
     it('body 走 grid-template-rows 0fr→1fr 过渡，含 prefers-reduced-motion 停用', () => {
       const el = mountItem('<p>内容</p>', { header: '标题' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.body-wrap\s*\{[^}]*grid-template-rows:\s*0fr/)
       expect(css).toMatch(/:host\(\[open\]\)\s*\.body-wrap\s*\{[^}]*grid-template-rows:\s*1fr/)
       expect(css).toMatch(/grid-template-rows[^;]*var\(--oas-transition-base\)/)
@@ -463,7 +464,7 @@ describe('OASCollapseItem', () => {
 
   it('focus-visible 焦点环走 --oas-focus-ring', () => {
     const el = mountItem('<p>内容</p>', { header: '标题' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.head:focus-visible\s*\{[^}]*var\(--oas-focus-ring\)/)
   })
 
@@ -506,7 +507,7 @@ describe('OASCollapseItem', () => {
 
     it('截断策略：单行省略号（overflow hidden + text-overflow ellipsis），标题语义不受影响', () => {
       const el = mountItem('<p>内容</p>', { header: '阴影', summary: '12px 4px' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.summary\s*\{[^}]*text-overflow:\s*ellipsis/)
       expect(css).toMatch(/\.summary\s*\{[^}]*white-space:\s*nowrap/)
       // 摘要不承担 heading 语义（标题语义仍由 heading 区承担）

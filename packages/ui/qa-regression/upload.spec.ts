@@ -251,7 +251,7 @@ test('upload picture-card 触屏（coarse）：删除×常显且触控热区规�
   const r = await p.evaluate(() => {
     const root = document.querySelector('#upload-full')!.shadowRoot!
     const remove = root.querySelector('.card .remove') as HTMLElement
-    const css = root.querySelector('style')!.textContent!
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(root)
     const coarse = window.matchMedia('(pointer: coarse)').matches
     const cs = getComputedStyle(remove)
     return {

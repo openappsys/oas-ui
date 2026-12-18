@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASStepperPanel } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(value = '0', content = '<p>面板内容</p>'): OASStepperPanel {
   const el = new OASStepperPanel()
   el.setAttribute('value', value)
@@ -39,7 +40,7 @@ describe('OASStepperPanel', () => {
 
   it(':host([hidden]) 显隐由外部（oas-stepper）驱动：hidden 时样式规则存在', () => {
     const el = mount('0')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[hidden\]\)\s*\{\s*display:\s*none/)
   })
 

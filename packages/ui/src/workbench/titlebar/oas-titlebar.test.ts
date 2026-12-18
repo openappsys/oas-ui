@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASTitlebar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-titlebar（窗口标题栏）单元测试。
  *
@@ -39,7 +40,7 @@ const centerSlot = (el: OASTitlebar): HTMLSlotElement =>
   el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="center"]')!
 
 function styleText(el: OASTitlebar): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 beforeEach(() => {

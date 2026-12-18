@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASTimeline, OASTimelineItem } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(): OASTimeline {
   const el = new OASTimeline()
   el.innerHTML = `
@@ -106,7 +107,7 @@ describe('OASTimeline', () => {
     const el = new OASTimeline()
     el.innerHTML = `<oas-timeline-item><p>任意色</p></oas-timeline-item>`
     document.body.appendChild(el)
-    const style = items(el)[0]!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(items(el)[0]!.shadowRoot!)
     expect(style).toContain('--oas-timeline-dot-color')
     expect(style).toMatch(/background:\s*var\(--oas-timeline-dot-color/)
   })
@@ -155,7 +156,7 @@ describe('OASTimeline', () => {
     document.body.appendChild(el)
     const item = items(el)[0]!
     expect(item.hasAttribute('data-rtl')).toBe(true)
-    const style = item.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(item.shadowRoot!)
     // 纵向连接线、横向间距/横线走逻辑 inset/padding/border（RTL 自动镜像）
     expect(style).toMatch(/\.axis::after\s*\{[^}]*inset-inline-start:\s*4px/)
     expect(style).toMatch(/border-inline-start:\s*2px dashed/)
@@ -187,7 +188,7 @@ describe('OASTimeline', () => {
     expect(tail!.hasAttribute('pending')).toBe(true)
     expect(row(tail!).textContent).toContain('敬请期待')
     // 尾节点短虚线桩的样式规则存在（:host 组合选择器，单行书写）
-    const style = tail!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(tail!.shadowRoot!)
     expect(style).toMatch(/:host\(\[pending\]:last-child\)\s+\.axis::after/)
   })
 
@@ -211,7 +212,7 @@ describe('OASTimeline', () => {
     const item = items(el)[0]!
     const content = row(item).querySelector<HTMLElement>('[part="content"]')!
     expect(content.getAttribute('aria-busy')).toBe('true')
-    const style = item.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(item.shadowRoot!)
     expect(style).toMatch(/:host\(\[loading\]\)\s+\.dot/)
   })
 
@@ -314,7 +315,7 @@ describe('OASTimeline', () => {
 
   it('连接线规则：末条目断线、非末条目画线（CSS 钩子存在）', () => {
     const el = mount()
-    const style = items(el)[0]!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(items(el)[0]!.shadowRoot!)
     expect(style).toMatch(/:host\(:last-child\)\s+\.axis::after\s*\{[^}]*display:\s*none/)
     expect(style).toMatch(/\.axis::after\s*\{[^}]*background:\s*var\(--oas-color-border\)/)
   })
@@ -399,7 +400,7 @@ describe('OASTimeline size 五档', () => {
   it('档位消费既有变量开口（子项 dot/font 样式按 --oas-timeline-* 变量刻画），无新硬编码', () => {
     const el = mount()
     el.setAttribute('size', 'xl')
-    const itemCss = items(el)[0]!.shadowRoot!.querySelector('style')!.textContent!
+    const itemCss = readShadowStyleText(items(el)[0]!.shadowRoot!)
     expect(itemCss).toContain('--oas-timeline-dot-size')
     expect(itemCss).toContain('--oas-timeline-font')
   })

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n'
 import { OASNavigationMenu } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 文件级钩子：覆盖所有 describe（含新增能力测试块）。
 // happy-dom 缺陷规避：Document 内部 activeElement symbol 跨测试残留指向已移除
 // 子树时，ShadowRoot.activeElement 遍历会崩溃（blur 因 symbol≠getter 结果是 no-op，
@@ -513,21 +514,21 @@ describe('OASNavigationMenu', () => {
 
   it('超大面板滚动：面板 max-height 由 CSS 变量兜底（宿主可覆盖）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('max-height: var(--oas-nav-panel-max-height')
     expect(css).toContain('overflow')
   })
 
   it('粗指针触控基线：样式表含 pointer:coarse 的 44px 目标规则（top-item/链接卡/子链接/二级触发器）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('min-height: var(--oas-control-height-xl)')
   })
 
   it('prefers-reduced-motion：方向位移与二级面板滑入动画停用（媒体查询块内 animation: none）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     // 媒体查询块内：面板方向动画（from-start/from-end，含 RTL 镜像）与二级面板滑入全置 none
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion'))
@@ -1358,7 +1359,7 @@ describe('OASNavigationMenu 顶级溢出收纳（移动端窄屏）', () => {
 
   it('窄屏面板宽度兜底：viewport 与大面板 max-width 走 100vw，不越出视口', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const viewportRule = css.split('.viewport {')[1]!.split('}')[0]!
     expect(viewportRule).toContain('max-width')
     expect(viewportRule).toContain('100vw')
@@ -1496,7 +1497,7 @@ describe('RTL 逻辑方向化', () => {
 
   it('RTL：样式表含 data-rtl 镜像规则（sub-chevron / back chevron 翻转 + sub 面板动画反向）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-rtl]) .sub-trigger .sub-chevron')
     expect(css).toContain('scaleX(-1)')
     expect(css).toContain(':host([data-rtl]) .panel[data-motion')

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASDescriptions, OASDescriptionsItem } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASDescriptions {
   const el = new OASDescriptions()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -170,7 +171,7 @@ describe('OASDescriptions', () => {
       expect(el.style.getPropertyValue('--oas-desc-cell-border')).toBe('1px')
       expect(el.style.getPropertyValue('--oas-desc-label-bg')).toBe('var(--oas-color-bg-elevated)')
       // 样式表含网格成表规则（网格线走 border token，含 dark 变体）
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain(':host([bordered]) .items')
     })
 

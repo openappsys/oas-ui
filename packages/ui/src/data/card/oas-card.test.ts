@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { OASCard } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, slot = '<p>卡片内容</p>'): OASCard {
   const el = new OASCard()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -36,7 +37,7 @@ describe('OASCard', () => {
 
   it('header[hidden] CSS 兜底：作者级 .header{display:flex} 不覆盖 hidden 属性（渲染层不空占位）', () => {
     const el = mount({}, '<p>卡片内容</p>')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 与 .cover[hidden] 同款兜底（46-50 行有 cover 先例，header 曾是遗漏）
     expect(css).toMatch(/\.header\[hidden\]\s*\{[^}]*display:\s*none/)
   })
@@ -47,7 +48,7 @@ describe('OASCard', () => {
     // 隐藏态：无 cover-src 时 hidden 属性在位（逻辑层既有行为）
     expect(img.hasAttribute('hidden'), '无 cover-src 时 cover-img 应带 hidden 属性').toBe(true)
     // CSS 层兜底：display:block 压过 UA [hidden]，必须显式补回（与 .header[hidden] 同款）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css, '作者层 display:block 压过 UA hidden，必须有 .cover-img[hidden] 兜底').toMatch(
       /\.cover-img\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -284,7 +285,7 @@ describe('OASCard', () => {
 
   describe('样式契约（shadow CSS 断言）', () => {
     function styleText(el: OASCard): string {
-      return el.shadowRoot!.querySelector('style')!.textContent!
+      return readShadowStyleText(el.shadowRoot!)
     }
 
     it('shadow-hover：悬停阴影 + 指针 + 提升过渡（hoverable 映射同一套规则）', () => {
@@ -351,7 +352,7 @@ describe('OASCard', () => {
 
     it('骨架样式走 token（底色 --oas-color-bg-hover + 微光动画）', () => {
       const el = mount({ loading: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/var\(--oas-color-bg-hover\)/)
       expect(css).toMatch(/@keyframes\s+oas-card-sk/)
       expect(css).toMatch(/animation:/)
@@ -361,7 +362,7 @@ describe('OASCard', () => {
   describe('size 紧凑尺寸', () => {
     it('size="small"：正文/标题区紧凑 padding 与标题字号（CSS 契约）', () => {
       const el = mount({ size: 'small' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[size="small"\]\)\s*\.body\s*\{[^}]*padding:\s*var\(--oas-space-3\)/)
       expect(css).toMatch(/:host\(\[size="small"\]\)\s*\.title\s*\{[^}]*font-size:\s*var\(--oas-font-size-md\)/)
     })
@@ -374,7 +375,7 @@ describe('OASCard', () => {
 
     it('density="compact"：内边距与分区间距同时收紧（CSS 契约，全走 token）', () => {
       const el = mount({ density: 'compact' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 内边距收紧（正文 / 标题区 / 操作区）
       expect(css).toMatch(/:host\(\[density="compact"\]\)\s*\.body\s*\{[^}]*padding:\s*var\(--oas-space-2\)/)
       expect(css).toMatch(/:host\(\[density="compact"\]\)\s*\.header\s*\{[^}]*padding:\s*var\(--oas-space-2\)/)
@@ -387,7 +388,7 @@ describe('OASCard', () => {
 
     it('默认档 density="default"/未设：正文保持常规内边距（无 compact 规则命中）', () => {
       const el = mount({})
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.body\s*\{[^}]*padding:\s*var\(--oas-space-4\)/)
     })
   })
@@ -395,13 +396,13 @@ describe('OASCard', () => {
   describe('variant 形态', () => {
     it('默认 outlined：宿主带边框 token', () => {
       const el = mount({})
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\s*\{[^}]*border:\s*1px\s+solid\s+var\(--oas-color-border\)/)
     })
 
     it('variant="borderless"：无边框规则（CSS 契约）', () => {
       const el = mount({ variant: 'borderless' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[variant="borderless"\]\)\s*\{[^}]*border:\s*none/)
     })
   })
@@ -423,7 +424,7 @@ describe('OASCard', () => {
     const clearTokens = () => {
       for (const k of Object.keys(TOKENS)) document.documentElement.style.removeProperty(k)
     }
-    const styleOf = (el: OASCard) => el.shadowRoot!.querySelector('style')!.textContent!
+    const styleOf = (el: OASCard) => readShadowStyleText(el.shadowRoot!)
 
     it('type 进 observedAttributes（API 扫描发现通道）', () => {
       expect(OASCard.observedAttributes).toContain('type')
@@ -558,7 +559,7 @@ describe('OASCard', () => {
 
     it('footer 分隔线用 border token', () => {
       const el = mount({})
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.footer\s*\{[^}]*border-top:\s*1px\s+solid\s+var\(--oas-color-border\)/)
     })
   })
@@ -566,14 +567,14 @@ describe('OASCard', () => {
   describe('header-bordered 标题分割线', () => {
     it('默认有分割线（header 底部 border）', () => {
       const el = mount({ title: '卡片标题' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.header\s*\{[^}]*border-bottom:\s*1px\s+solid\s+var\(--oas-color-border\)/)
       expect(el.hasAttribute('header-bordered')).toBe(false)
     })
 
     it('header-bordered="false"：关闭分割线（CSS 契约）', () => {
       const el = mount({ title: '卡片标题', 'header-bordered': 'false' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[header-bordered="false"\]\)\s*\.header\s*\{[^}]*border-bottom:\s*none/)
     })
   })
@@ -732,7 +733,7 @@ describe('OASCard', () => {
 
     it('副文案为次级小字（font-size sm + text-secondary token）', () => {
       const el = mount({ description: '副文案' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.description\s*\{[^}]*font-size:\s*var\(--oas-font-size-sm\)/)
       expect(css).toMatch(/\.description\s*\{[^}]*color:\s*var\(--oas-color-text-secondary\)/)
     })
@@ -791,7 +792,7 @@ describe('OASCard', () => {
 
     it('href 焦点环落在内部锚点上（.card-link:focus-visible）', () => {
       const el = mount({ href: 'https://example.com' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.card-link:focus-visible\s+\.card\s*\{[^}]*box-shadow:\s*var\(--oas-focus-ring\)/)
     })
   })
@@ -929,7 +930,7 @@ describe('OASCard', () => {
 
     it('选中态 CSS 契约：primary 描边（含 borderless 兼容的 inset 环）+ 浅 primary 底 + 角标 token', () => {
       const el = mount({ selectable: '', selected: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[selectable\]\[selected\]\)\s*\{[^}]*border-color:\s*var\(--oas-color-primary\)/)
       expect(css).toMatch(/:host\(\[selectable\]\[selected\]\)\s*\{[^}]*background:[^}]*var\(--oas-color-primary\)/)
       expect(css).toMatch(/\.check-badge\s*\{[^}]*position:\s*absolute/)
@@ -979,7 +980,7 @@ describe('OASCard', () => {
   it('extra 操作区 flex 带 gap（用户实测：header 内多按钮曾紧贴无空隙）', () => {
     const el = document.createElement('oas-card')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.extra\s*\{[^}]*gap:\s*var\(--oas-space-2\)/)
     el.remove()
   })
@@ -988,7 +989,7 @@ describe('OASCard', () => {
     const el = document.createElement('oas-card')
     el.setAttribute('dir', 'rtl')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 选中角标等定位走逻辑属性；无 margin/padding 物理方向值（border-top/bottom 为对称分隔线）
     expect(css).toContain('inset-inline-end')
     expect(css).not.toMatch(/margin-left:/)
@@ -1040,7 +1041,7 @@ describe('OASCard', () => {
 
     it('样式契约：禁用灰化（opacity）+ 内部锚点 pointer-events 断链 + cursor 默认', () => {
       const el = mount({ disabled: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[disabled\]\)\s*\{[^}]*opacity/)
       expect(css).toMatch(/:host\(\[disabled\]\)\s*\{[^}]*cursor:\s*default/)
       expect(css).toMatch(/:host\(\[disabled\]\)\s+\.card-link\s*\{[^}]*pointer-events:\s*none/)
@@ -1057,7 +1058,7 @@ describe('OASCard', () => {
     it('orientation 进 observedAttributes；horizontal 时卡片切横向 flex、封面左置', () => {
       expect(OASCard.observedAttributes).toContain('orientation')
       const el = mount({ orientation: 'horizontal', 'cover-src': 'https://example.com/a.png' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[orientation='horizontal'\]\)\s+\.card\s*\{[^}]*flex-direction:\s*row/)
       expect(css).toMatch(/:host\(\[orientation='horizontal'\]\)\s+\.cover\s*\{[^}]*width/)
       // 封面图在横向下撑满列高（不锁 16:9）
@@ -1073,7 +1074,7 @@ describe('OASCard', () => {
       expect(main.querySelectorAll('[part="actions"]').length).toBe(1)
       expect(main.querySelectorAll('[part="footer"]').length).toBe(1)
       // 纵向（默认）：包装容器为普通块级（flex-direction: column 上下排布）
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.card-main\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/)
     })
 
@@ -1086,6 +1087,29 @@ describe('OASCard', () => {
   })
 
   describe('容器模式（无 href 渲染 <div>，有 href 渲染 <a>）', () => {
+    it('href 切换触发 render 重渲染后：<style> 无残留、共享 sheet 不重复', () => {
+      const el = mount({ href: 'https://example.com' })
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      const sheet = el.shadowRoot!.adoptedStyleSheets[0]
+      expect(sheet).toBeDefined()
+      const linkBefore = el.shadowRoot!.querySelector('[part="link"]')
+      expect(linkBefore!.tagName).toBe('A')
+
+      el.removeAttribute('href')
+      expect(el.shadowRoot!.querySelector('style'), '重渲染后静态 <style> 已再次置换').toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets.length, '共享 sheet 不重复追加').toBe(1)
+      expect(el.shadowRoot!.adoptedStyleSheets[0]).toBe(sheet)
+      const linkAfter = el.shadowRoot!.querySelector('[part="link"]')
+      expect(linkAfter!.tagName).toBe('DIV')
+      expect(linkAfter, '换标签触发重渲染（旧节点被替换）').not.toBe(linkBefore)
+
+      el.setAttribute('href', 'https://example.com/back')
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(1)
+      expect(el.shadowRoot!.adoptedStyleSheets[0]).toBe(sheet)
+      expect(el.shadowRoot!.querySelector('[part="link"]')!.tagName).toBe('A')
+    })
+
     it('无 href：包装为 <div>（通用容器，不把内容裹进锚点）', () => {
       const el = mount()
       const link = el.shadowRoot!.querySelector('[part="link"]')!

@@ -249,11 +249,11 @@ test('slider range：pointerdown 提升 input z-index 后蓝色填充仍可见�
     const mozTrackBg = getComputedStyle(maxInput, '::-moz-range-track').backgroundColor
     const trackBg = webkitTrackBg || mozTrackBg
     // 兜底证据链：WebKit 对 UA 伪元素的 getComputedStyle 返回空声明（实测 style len=0），
-    // 且 shadow root 的 styleSheets 在该引擎为空——改读组件注入的 <style> 文本中轨道伪元素的声明
+    // 且 shadow root 的 styleSheets 在该引擎为空——改读组件注入的样式文本中轨道伪元素的声明
     // （同一契约的结构化证据：灰轨道下沉到底层伪元素后原生轨道必须声明 transparent）
-    const styleText = Array.from(sr.querySelectorAll('style'))
-      .map((s) => s.textContent ?? '')
-      .join('\n')
+    const styleText = (
+      window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }
+    ).__oasShadowStyleText(sr)
     return {
       fillWidth: fr.width,
       expectedFillWidth,

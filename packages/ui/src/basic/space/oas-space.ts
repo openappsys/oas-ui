@@ -1,8 +1,15 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import {
+  createInstanceStyleSheet,
+  getSharedStyleSheet,
+  supportsAdoptedStyleSheets,
+  updateStyleSheet,
+} from '@oas-ui/core/styles'
 import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
 import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 export type SpaceDirection = 'horizontal' | 'vertical'
 export type SpaceSize = 'xs' | 'small' | 'medium' | 'large' | 'xl' | number
@@ -290,7 +297,7 @@ export class OASSpace extends OASElement {
   private template(): string {
     return `
       <style>${SEPARATOR_STYLE}</style>
-      <style data-oas-space-breakpoints></style>
+      <style data-oas-space-breakpoints data-oas-dynamic-style></style>
       <slot name="separator" hidden></slot>
       <slot></slot>
     `
@@ -380,14 +387,41 @@ export class OASSpace extends OASElement {
     this.syncFill()
   }
 
+  /** 客户端断点规则实例级样式表（SSR/不支持环境回退 `<style data-oas-dynamic-style>`） */
+  private breakpointSheet: CSSStyleSheet | null = null
+
   /**
-   * 断点 @media 规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
-   * 序列化 shadowRoot.innerHTML 同步产出，两段路径一致）。无断点时清空。
+   * 断点 @media 规则写入 shadow 样式：
+   * - 客户端（非 SSR 且支持 adoptedStyleSheets）：实例级 CSSStyleSheet，排在静态共享 sheet 之后，
+   *   保持「基础样式在前、断点覆盖在后」的原始层叠顺序；
+   * - SSR 快照与不支持环境：写入 `<style data-oas-dynamic-style>` 的 textContent，
+   *   供 renderToString 序列化 shadowRoot.innerHTML 同步产出。
+   * 无断点时清空对应内容。
    */
   private syncBreakpointStyle(directionCss: string, sizeCss: string): void {
+    const css = [directionCss, sizeCss].filter(Boolean).join('\n')
     const styleEl = this.shadow.querySelector<HTMLStyleElement>('style[data-oas-space-breakpoints]')
+    if (!isSsrRuntime() && supportsAdoptedStyleSheets()) {
+      const sheet = this.breakpointSheet ?? createInstanceStyleSheet(css)
+      if (sheet) {
+        this.breakpointSheet = sheet
+        if (updateStyleSheet(sheet, css)) {
+          this.adoptBreakpointSheet(sheet)
+          styleEl?.remove()
+          return
+        }
+        this.breakpointSheet = null
+      }
+    }
     if (!styleEl) return
-    styleEl.textContent = [directionCss, sizeCss].filter(Boolean).join('\n')
+    styleEl.textContent = css
+  }
+
+  /** 静态共享 sheet 在前、实例动态 sheet 在后，保持与模板 `<style>` 声明一致的层叠顺序 */
+  private adoptBreakpointSheet(sheet: CSSStyleSheet): void {
+    const shared = getSharedStyleSheet(SEPARATOR_STYLE)
+    const others = Array.from(this.shadow.adoptedStyleSheets ?? []).filter((s) => s !== sheet && s !== shared)
+    this.shadow.adoptedStyleSheets = shared ? [shared, sheet, ...others] : [...others, sheet]
   }
 
   /**

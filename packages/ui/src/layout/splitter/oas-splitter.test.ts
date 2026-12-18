@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASSplitter } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /** 旧两面板模式：slot=left/right 子元素（legacy 零回归基线） */
 function mount(): OASSplitter {
   const el = new OASSplitter()
@@ -114,7 +115,7 @@ describe('OASSplitter', () => {
     key(el, 'ArrowDown')
     expect(Number(el.getAttribute('percent'))).toBe(50)
     // 垂直分隔条光标走 row-resize（样式类已按 vertical 覆盖）
-    expect(JSON.stringify(el.shadowRoot!.querySelector('style')!.textContent)).toContain('cursor: row-resize')
+    expect(JSON.stringify(readShadowStyleText(el.shadowRoot!))).toContain('cursor: row-resize')
   })
 
   it('RTL：dir=rtl 下拖拽方向翻转（向右拖 → 百分比减小）', () => {
@@ -434,7 +435,7 @@ describe('OASSplitter', () => {
     // 与全库 --oas-focus-ring（.splitter:focus-visible / .copy-btn:focus-visible 同款通道）不一致
     const el = mount()
     el.setAttribute('collapsible', '')
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '.collapse-btn 需要 :focus-visible 聚焦环规则').toMatch(
       /\.collapse-btn:focus-visible\s*\{[^}]*box-shadow:\s*var\(--oas-focus-ring\)/,
     )
@@ -502,7 +503,7 @@ describe('OASSplitter disabled（禁用调整，PRD P2）', () => {
     el.setAttribute('disabled', '')
     // data-disabled 镜像（自身 disabled 与 config-provider 注入禁用共用消费点）
     expect(el.hasAttribute('data-disabled'), '禁用态应镜像 data-disabled 供样式消费').toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, 'data-disabled 下分隔条 cursor 应为常态').toMatch(
       /:host\(\[data-disabled\]\)\s+\.splitter\s*\{[^}]*cursor:\s*default/,
     )
@@ -915,12 +916,15 @@ describe('OASSplitter storage-key（opt-in 尺寸持久化）', () => {
     el.addEventListener('oas-resize', () => resize++)
     el.addEventListener('oas-collapse', () => collapse++)
     document.body.appendChild(el)
-    const styleRef = el.shadowRoot!.querySelector('style')
+    const sheetsRef = [...el.shadowRoot!.adoptedStyleSheets]
+    const splitterRef = el.shadowRoot!.querySelector('[part="splitter"]')
     await settle()
     expect(el.getAttribute('percent')).toBe('60')
     expect((el.shadowRoot!.querySelector('.pane') as HTMLElement).style.flex).toBe('0 0 60%')
     expect(el.shadowRoot!.querySelector('[part="splitter"]')!.getAttribute('aria-valuenow')).toBe('60')
-    expect(el.shadowRoot!.querySelector('style'), 'CSR 恢复不得重建 shadow').toBe(styleRef)
+    expect(el.shadowRoot!.querySelector('style'), '静态 <style> 已置换').toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets, '共享 sheet 复用').toEqual(sheetsRef)
+    expect(el.shadowRoot!.querySelector('[part="splitter"]'), 'CSR 恢复不得重建 shadow').toBe(splitterRef)
     expect(resize, '恢复不得派发 oas-resize').toBe(0)
     expect(collapse, '恢复不得派发 oas-collapse').toBe(0)
     // 用户操作仍只派发一次
@@ -1496,7 +1500,7 @@ describe('OASSplitter multi 删栏收敛（回归）', () => {
 // 媒体查询内有 outline 兜底；且必须内缩（不占布局），否则面板几何与拖拽命中区会漂移。
 describe('OASSplitter forced-colors 高对比兜底', () => {
   it('拖拽手柄内缩 outline 兜底（outline 不占布局，面板几何零漂移）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     const block = css.slice(start)

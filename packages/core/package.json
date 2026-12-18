@@ -51,6 +51,10 @@
       "types": "./dist/ime.d.ts",
       "default": "./dist/ime.js"
     },
+    "./styles": {
+      "types": "./dist/styles.d.ts",
+      "default": "./dist/styles.js"
+    },
     "./config-context": {
       "types": "./dist/config-context.d.ts",
       "default": "./dist/config-context.js"

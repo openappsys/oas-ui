@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { registerIcon } from '@oas-ui/icons/runtime'
 import { OASSelect } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/config-provider/index.js'
 
 const OPTIONS = JSON.stringify([
@@ -40,7 +41,7 @@ function activeOf(el: OASSelect): Element | null {
 }
 
 /** 面板查询根：默认 portal 后下拉在 body 级宿主 shadow；未 portal（off/关闭态/移动形态）在组件 shadow */
-function rootOf(el: OASSelect): ParentNode {
+function rootOf(el: OASSelect): ShadowRoot {
   if (el.shadowRoot!.querySelector('.dropdown')) return el.shadowRoot!
   const host = document.querySelector('.oas-portal-select')
   return host?.shadowRoot ?? el.shadowRoot!
@@ -82,7 +83,7 @@ describe('OASSelect', () => {
 
   it('下拉 fixed 定位：逃出祖先 overflow 容器，不再贡献溢出逼出滚动条（与 combobox 同思路）', () => {
     const el = mount()
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     expect(css).toMatch(/\.dropdown\s*\{[^}]*position:\s*fixed/)
     open(el)
     // positionDropdown 锚定 trigger 写入定位（happy-dom 无布局、矩形为 0，仍应设置而不抛错）
@@ -223,7 +224,7 @@ describe('OASSelect', () => {
     expect(label.textContent).toBe('苹果')
     expect(rm.textContent).toBe('×')
     expect(rm.getAttribute('aria-label')).toBe('移除 苹果')
-    const style = rootOf(el).querySelector('style')!.textContent!
+    const style = readShadowStyleText(rootOf(el))
     const chipRule = style.match(/\.chip\s*\{[^}]*\}/)?.[0] ?? ''
     expect(chipRule).toContain('box-sizing: border-box')
     expect(chipRule).toContain('height: 20px')
@@ -358,7 +359,7 @@ describe('OASSelect', () => {
     expect(chips.length).toBe(3)
     expect(rootOf(el).querySelectorAll('.chip-plus').length).toBe(0)
     // value 容器为换行模式，且没有单行 overflow 裁剪
-    const style = rootOf(el).querySelector('style')!.textContent!
+    const style = readShadowStyleText(rootOf(el))
     const valueRule = style.match(/\.value\s*\{[^}]*\}/)?.[0] ?? ''
     expect(valueRule).toContain('flex-wrap: wrap')
     expect(valueRule).not.toContain('overflow: hidden')
@@ -598,11 +599,14 @@ describe('OASSelect 声明式数据通道与真水合', () => {
           <oas-virtual-list class="vlist" part="virtual-list" hidden></oas-virtual-list>
         </div>
       </div>`
-    const styleSnap = rootOf(snap).querySelector('style')!
+    const wrapperSnap = rootOf(snap).querySelector('.wrapper')
     snap.setAttribute('options', OPTIONS)
     document.body.appendChild(snap) // connectedCallback → tryHydrate
-    // hydrate 接管：style 引用保持同一对象（shadow 未重建）
-    expect(rootOf(snap).querySelector('style')).toBe(styleSnap)
+    // hydrate 接管：静态 <style> 置换为共享 adoptedStyleSheets，shadow 未重建（wrapper 节点同一对象）
+    expect(rootOf(snap).querySelector('style')).toBeNull()
+    expect(readShadowStyleText(rootOf(snap))).toContain('.probe-style { color: red; }')
+    expect(snap.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    expect(rootOf(snap).querySelector('.wrapper')).toBe(wrapperSnap)
     // 指纹 meta 已移除
     expect(rootOf(snap).querySelector('meta[data-oas-ssr]')).toBeNull()
     // 交互完整恢复：点击展开 + 选中选项派发 oas-change
@@ -1634,7 +1638,7 @@ describe('OASSelect 尺寸与校验态（size / status）', () => {
 
   it('size 样式规则存在（small/large 控高 token + chip 联动）', () => {
     const el = mount()
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     expect(css).toContain("[data-size='small']")
     expect(css).toContain("[data-size='large']")
     expect(css).toContain('var(--oas-control-height-sm)')
@@ -1674,7 +1678,7 @@ describe('OASSelect 尺寸与校验态（size / status）', () => {
 
   it('status 样式规则存在（error/warning/success）', () => {
     const el = mount()
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     expect(css).toContain("[data-status='error']")
     expect(css).toContain("[data-status='warning']")
     expect(css).toContain("[data-status='success']")
@@ -2294,7 +2298,7 @@ describe('OASSelect 下拉高度 CSS 变量', () => {
 
   it('CSS 变量开口：.listbox max-height 走 --oas-select-dropdown-height（默认 240px）', () => {
     const el = mount()
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     const rule = css.match(/\.listbox\s*\{[^}]*\}/)?.[0] ?? ''
     expect(rule).toContain('max-height: var(--oas-select-dropdown-height, 240px)')
     expect(css).toContain('--oas-select-dropdown-height: 240px')
@@ -2319,7 +2323,7 @@ describe('OASSelect 下拉高度 CSS 变量', () => {
 
   it('触摸目标：coarse pointer 媒体查询进样式表，option 最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount()
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })
@@ -2539,7 +2543,7 @@ describe('OASSelect label / variant（能力缺口 P1）', () => {
   })
 
   function styleText(el: OASSelect): string {
-    return rootOf(el).querySelector('style')?.textContent ?? ''
+    return readShadowStyleText(rootOf(el))
   }
 
   it('label/variant 进入 observedAttributes', () => {
@@ -2690,7 +2694,7 @@ describe('OASSelect 长尾组（能力缺口 P2）', () => {
   })
 
   function styleText(el: OASSelect): string {
-    return rootOf(el).querySelector('style')?.textContent ?? ''
+    return readShadowStyleText(rootOf(el))
   }
 
   function searchInput(el: OASSelect): HTMLInputElement {
@@ -3182,7 +3186,7 @@ describe('OASSelect reserve-width（触发器预留最宽选项，切值不抖�
   it('与 auto-width 组合：宿主宽度让位后由预留值锁定下限', () => {
     const el = mount({ 'reserve-width': '', 'auto-width': '' })
     expect(el.style.getPropertyValue('--oas-select-reserve')).toMatch(/^[\d.]+px$/)
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     // 锁定走 :host 的 min-width 变量通道（默认 0px 无副作用），不写死宿主盒
     expect(css).toMatch(/:host\s*\{[^}]*min-width:\s*var\(--oas-select-reserve,\s*0px\)/)
   })
@@ -3251,7 +3255,7 @@ describe('OASSelect variant=chip（属性面板编辑模式）', () => {
 
   it('chip 形态样式规则存在：紧凑胶囊高度走 --oas-select-chip-height token、弱底、无边框框选感', () => {
     const el = chipMount({ variant: 'chip' })
-    const css = rootOf(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(rootOf(el))
     expect(css).toContain("[data-variant='chip']")
     expect(css).toContain('var(--oas-select-chip-height, 24px)')
     const chipRule = css.match(/:host\(\[data-variant='chip'\]\)\s+\.trigger\s*\{[^}]*\}/)?.[0] ?? ''

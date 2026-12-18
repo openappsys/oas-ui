@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASStatistic } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASStatistic {
   const el = new OASStatistic()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -323,7 +324,7 @@ describe('OASStatistic', () => {
     }
     el.setAttribute('value', '1128')
     document.body.appendChild(el)
-    const css = el.shadowRoot.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot)
     expect(css).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/)
     el.remove()
   })

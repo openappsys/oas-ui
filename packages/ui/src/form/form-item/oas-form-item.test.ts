@@ -3,6 +3,7 @@ import { OASFormItem } from './index.js'
 import { OASForm } from '../form/index.js'
 import { OASInput } from '../input/index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, innerHTML = '<input />'): OASFormItem {
   const el = new OASFormItem()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -208,7 +209,7 @@ describe('OASFormItem RTL 逻辑方向化', () => {
 
   it('label-align=right 物理对齐 API 在 RTL 下的钉定规则存在（flex-start 抵消 flex-end 的 dir 镜像）', () => {
     const el = mount({ label: '姓名' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([data-rtl][data-form-label-align='right']) .label")
   })
 })

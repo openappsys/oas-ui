@@ -5,6 +5,7 @@ import '@oas-ui/i18n'
 import { OASSidebar } from './index.js'
 import { registerIcon } from '../../basic/icon/index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * 可控 matchMedia stub：matches 可切换，并手动触发 change 监听，
  * 用于模拟移动端断点进入/离开。
@@ -468,7 +469,7 @@ describe('OASSidebar 分组（items.group）', () => {
   it('折叠态组标题隐藏（CSS 规则），移动抽屉态不隐藏', () => {
     stubMatchMedia(false)
     const el = mount({ items: GROUPED_ITEMS, collapsed: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/collapsed\][^{]*\.group-title\s*\{[^}]*display:\s*none/)
     stubMatchMedia(true)
     const elMobile = mount({ items: GROUPED_ITEMS })
@@ -478,7 +479,7 @@ describe('OASSidebar 分组（items.group）', () => {
 
   it('粗指针触控基线：样式表含 pointer:coarse 的 xl 档 48px 规则（.item 含子项同类名覆盖）', () => {
     const el = mount({ items: GROUPED_ITEMS })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('min-height: var(--oas-control-height-xl')
   })
@@ -498,7 +499,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
     expect(sub.querySelectorAll('[part="item"]').length).toBe(2)
     // 隐藏走 grid 0fr + visibility（可动画）——display 恒 grid（[hidden] 不再 display:none），
     // visibility:hidden 负责出渲染树/无障碍树/防聚焦（替代 UA display:none 的语义兜底）
-    const stl = el.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(el.shadowRoot!)
     expect(stl, 'submenu 应为 grid 布局（0fr/1fr 过渡的前提）').toMatch(/\.submenu\s*\{[^}]*display:\s*grid/)
     expect(stl, 'collapsed 时 visibility:hidden（出渲染树防聚焦）').toMatch(/\.submenu\s*\{[^}]*visibility:\s*hidden/)
     let selectCount = 0
@@ -517,7 +518,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
     const el = mount({
       items: '[{"label":"管理","value":"admin","icon":"star","children":[{"label":"用户","value":"users"}]}]',
     })
-    const stl = el.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(el.shadowRoot!)
     // 高度过渡：0fr（收起）↔ 1fr（展开）
     expect(stl).toMatch(/grid-template-rows:\s*0fr/)
     expect(stl).toMatch(/\.submenu:not\(\[hidden\]\)\s*\{[^}]*grid-template-rows:\s*1fr/)
@@ -1019,7 +1020,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
     const el = mount({
       items: '[{"label":"管理","value":"biz","icon":"star","children":[{"label":"用户","value":"users"}]}]',
     })
-    const stl = el.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(el.shadowRoot!)
     expect(stl, '.item-block 应有 flex+gap 使父项与子树留呼吸').toMatch(
       /\.item-block\s*\{[^}]*display:\s*flex[^}]*gap:\s*var\(--oas-space-1/,
     )
@@ -1043,7 +1044,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
       collapsed: '',
       items: '[{"label":"收件箱","value":"inbox","icon":"star","badge":"12"}]',
     })
-    const stl = el.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(el.shadowRoot!)
     expect(stl, '折叠态徽标应绝对定位为角标').toMatch(
       /:host\(:not\(\[data-mobile\]\)\[collapsed\]\)\s+\.item-badge\s*\{[^}]*position:\s*absolute/,
     )
@@ -1154,7 +1155,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
         { label: '收件箱', value: 'inbox', icon: 'star' },
       ]),
     })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\[expand-on-hover\]:hover[^}]*width:\s*var\(--oas-sidebar-width/)
     expect(css).toMatch(/\[expand-on-hover\]:hover[^}]*\.item \.label[^}]*display:\s*inline/)
     const tips = [...el.shadowRoot!.querySelectorAll('oas-tooltip')]
@@ -1166,7 +1167,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
   it('side=right：移动抽屉从右侧滑入（CSS 规则存在）', () => {
     stubMatchMedia(true)
     const el = mount({ side: 'right' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/side='right'\][^{]*\.panel[^}]*inset-inline-end:\s*0/)
     expect(css).toMatch(/side='right'\][^{]*\[part='trigger'\][^}]*inset-inline-end/)
   })
@@ -1174,7 +1175,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
   it('variant：floating/inset 形态 CSS 规则存在（圆角外边距）', () => {
     stubMatchMedia(false)
     const el = mount({ variant: 'floating' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\[variant='floating'\][^}]*border-radius/)
     expect(css).toMatch(/\[variant='floating'\][^}]*box-shadow/)
     expect(css).toMatch(/\[variant='inset'\][^}]*border-radius/)
@@ -1228,7 +1229,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
     const el = mount({
       items: '[{"label":"管理","value":"admin","icon":"star","children":[{"label":"用户","value":"users"}]}]',
     })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 容器规则（margin/border/padding-inline-start）只作用于 .submenu，不作用于 .sub（嵌套按钮类名）
     expect(css).toMatch(/\.submenu\s*\{[^}]*margin-inline-start/)
     expect(css).toMatch(/\.submenu\s*\{[^}]*border-inline-start/)
@@ -1246,7 +1247,7 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
   it('item hover 与宿主底色区分：hover 走 --oas-sidebar-item-hover-bg（默认 text-primary 6% 混色，不再与宿主 bg-hover 同 token）；active hover 加深一档', () => {
     stubMatchMedia(false)
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // hover 不再用 --oas-color-bg-hover（与宿主底色同 token → 零对比）
     expect(css).toMatch(/\.item:hover\s*\{[^}]*--oas-sidebar-item-hover-bg/)
     expect(css).toMatch(/\.item:hover\s*\{[^}]*color-mix\(in srgb, var\(--oas-color-text-primary\) 6%/)
@@ -1557,7 +1558,7 @@ describe('OASSidebar 子元素声明式通道', () => {
     expect(tip.querySelectorAll('[part="item"]').length).toBe(1)
     // 分组标题渲染但折叠态 CSS 隐藏（与 items 通道同一规则）
     expect(root.querySelector('[part="group"]')!.textContent).toBe('导航')
-    const css = root.querySelector('style')!.textContent!
+    const css = readShadowStyleText(root)
     expect(css).toMatch(/collapsed\][^{]*\.group-title\s*\{[^}]*display:\s*none/)
     expect(css).toMatch(/collapsed\][^{]*\.item \.label\s*\{[^}]*display:\s*none/)
   })
@@ -1717,7 +1718,7 @@ describe('OASSidebar 图标通道与着色', () => {
   it('背景开口 --oas-sidebar-bg：默认回落 var 链（不硬编码），三形态各自默认', () => {
     const el = new OASSidebar()
     document.body.appendChild(el)
-    const stl = el.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(el.shadowRoot!)
     // 默认/inset 回落 bg-hover、floating 回落 bg——var 链锚定基础 token（主题/暗色/品牌定制自动传导）
     expect(stl).toMatch(/:host\s*\{[^}]*background:\s*var\(--oas-sidebar-bg,\s*var\(--oas-color-bg-hover\)\)/)
     expect(stl).toMatch(
@@ -1750,7 +1751,7 @@ describe('OASSidebar 图标通道与着色', () => {
 
   it('footer slot：空 footer 隐藏；有内容时 sticky 钉底（真实滚动几何在 e2e）', async () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css, 'footer 常驻需 sticky 钉底').toMatch(/\.foot\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0/)
     const foot = el.shadowRoot!.querySelector<HTMLElement>('[part="foot"]')!
     expect(foot.hidden, '空 footer 不占底部空白').toBe(true)
@@ -1800,7 +1801,7 @@ describe('OASSidebar 图标通道与着色', () => {
     stubMatchMedia(true)
     const el = mount({ dir: 'rtl' })
     expect(el.hasAttribute('data-rtl'), 'RTL 宿主应标记 data-rtl').toBe(true)
-    const stl = el.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(el.shadowRoot!)
     // 抽屉贴行内起点（RTL 视觉右缘），关闭态藏到右外（transform 物理向量经 data-rtl 镜像）；
     // 镜像位移只在移动抽屉态生效，桌面 RTL 不得被移出宿主
     expect(stl).toMatch(/\.panel\s*\{[^}]*inset-inline-start:\s*0/)

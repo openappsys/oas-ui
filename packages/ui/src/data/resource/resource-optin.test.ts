@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import { OASResource } from './index.js'
 import { mount, shadowOf, laneOf, barOf, RES } from './resource-test-utils.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASResource a11y 行网格（非 windowed 全量口径）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -156,7 +157,7 @@ describe('OASResource 可读性能力（opt-in，默认全关）', () => {
     }
     const el = mount({ resources: JSON.stringify([cases[0]![1]]), tasks: '[]', heatmap: '' })
     // 同特异性下顺序决定视觉：.heat-cell.over 必须写在 .heat-cell.unavailable 之后，否则红色被透明底覆盖
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css.indexOf('.heat-cell.over')).toBeGreaterThan(css.indexOf('.heat-cell.unavailable'))
   })
 
@@ -197,7 +198,7 @@ describe('OASResource 可读性能力（opt-in，默认全关）', () => {
     expect(values[0]!.style.bottom, '高柱数字钳在轨道内（不被裁）').toBe('52px')
     expect(values[1]!.style.bottom, '半高柱数字贴柱顶上方 2px').toBe('34px')
     // 颜色只走 token（机制断言；对比度/视觉待浏览器复核）
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const lvStart = css.indexOf('.load-value {')
     expect(lvStart, '存在 .load-value 规则').toBeGreaterThan(-1)
     const lvBlock = css.slice(lvStart, css.indexOf('}', lvStart))
@@ -254,7 +255,7 @@ describe('OASResource 可读性能力（opt-in，默认全关）', () => {
     label.click()
     expect(clicks, '点击派发不受标签影响').toEqual(['t1'])
     // CSS 机制：标签文字可选中复制 + 单行 ellipsis
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const blStart = css.indexOf('.bar-label {')
     expect(blStart, '存在 .bar-label 规则').toBeGreaterThan(-1)
     const blBlock = css.slice(blStart, css.indexOf('}', blStart))
@@ -359,7 +360,7 @@ describe('OASResource 资源颜色（color → 泳道任务条/负载柱着色�
       'color-mix(in srgb, var(--oas-color-success) 45%, var(--oas-color-bg))',
     )
     // CSS 默认仍是公开 token + primary 派生（不泄漏内部变量）
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toContain('var(--oas-resource-bar-bg, color-mix(in srgb, var(--oas-color-primary) 22%')
     expect(css).toContain('var(--oas-resource-load-bg, color-mix(in srgb, var(--oas-color-primary) 45%')
     expect(css).not.toContain('--_oas-res-color')
@@ -381,7 +382,7 @@ describe('OASResource 资源颜色（color → 泳道任务条/负载柱着色�
 describe('OASResource 表头吸顶（泳道周刻度）', () => {
   it('CSS：.row.head 纵向 sticky top 0；角落名列层级高于表头', () => {
     const el = mount({ resources: '[]', tasks: '[]' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const start = css.indexOf('.row.head {')
     expect(start, '存在 .row.head 规则').toBeGreaterThan(-1)
     const block = css.slice(start, css.indexOf('}', start)).replace(/\s+/g, ' ')
@@ -535,7 +536,7 @@ describe('OASResource show-cost 泳道成本合计（opt-in）', () => {
 
   it('成本元素样式：flex:none + tabular-nums + 次级文本 token（暗色随 token 切换，无硬编码色值）', () => {
     const el = mount({ resources: RESOURCES, tasks: TASKS, 'show-cost': '', ...RANGE })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.name \.lane-cost \{[^}]*font-variant-numeric: tabular-nums/)
     expect(css).toMatch(/\.name \.lane-cost \{[^}]*color: var\(--oas-color-text-secondary-strong\)/)
   })
@@ -592,7 +593,7 @@ describe('OASResource 泳道行 hover（hover 属性，默认开；hover="false"
 
   it('① CSS：.row.lane:hover 与直方图行 .row.load:hover 底色走 --oas-resource-row-hover-bg（回落 bg-hover），行头 .name 同步变色', () => {
     const el = mount({ resources: JSON.stringify(RES), tasks: '[]' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.row\.lane:hover\s*\{[^}]*var\(--oas-resource-row-hover-bg,\s*var\(--oas-color-bg-hover\)\)/)
     expect(css).toMatch(
       /\.row\.lane:hover \.name\s*\{[^}]*var\(--oas-resource-row-hover-bg,\s*var\(--oas-color-bg-hover\)\)/,
@@ -607,7 +608,7 @@ describe('OASResource 泳道行 hover（hover 属性，默认开；hover="false"
 
   it('② hover="false"：泳道行与直方图行逐元素还原基础底色（行透明 / 行头 --oas-color-bg），视觉与未 hover 一致', () => {
     const el = mount({ resources: JSON.stringify(RES), tasks: '[]', hover: 'false' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/:host\(\[hover='false'\]\) \.row\.lane:hover\s*\{[^}]*background:\s*transparent/)
     expect(css).toMatch(
       /:host\(\[hover='false'\]\) \.row\.lane:hover \.name\s*\{[^}]*background:\s*var\(--oas-color-bg\)/,
@@ -620,7 +621,7 @@ describe('OASResource 泳道行 hover（hover 属性，默认开；hover="false"
 
   it('③ CSS：泳道 :hover 规则整体落在 @media (hover: hover) 内（触屏点按不粘住行底色）', () => {
     const el = mount({ resources: JSON.stringify(RES), tasks: '[]' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const media = css.match(/@media \(hover: hover\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
     expect(media, '@media (hover: hover) 块存在').toContain('.row.lane:hover')
     // 两条正相关规则（行底色 + 行头同步）都必须在守卫内
@@ -721,7 +722,7 @@ describe('OASResource show-skills 行头技能标签（opt-in）', () => {
     el.setAttribute('dir', 'rtl')
     expect(chipsOf(el, 'r1').map((c) => c.textContent)).toEqual(['frontend', 'design', 'vue'])
     // CSS 不含 JS 式反转痕迹：chips 容器/片无 direction 覆写（继承宿主方向）
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.name \.skill-chips \{[^}]*text-overflow: ellipsis/)
     expect(css).not.toContain('direction:')
   })
@@ -757,7 +758,7 @@ describe('OASResource show-skills 行头技能标签（opt-in）', () => {
 
   it('CSS：chip 弱底圆角小标签走 token（无硬编码色值），单行裁切不撑行高', () => {
     const el = mount({ resources: RES_SKILLS, tasks: TASKS, 'show-skills': '' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.name \.skill-chip \{[^}]*background: var\(--oas-color-bg-hover\)/)
     expect(css).toMatch(/\.name \.skill-chip \{[^}]*border-radius: var\(--oas-radius-sm\)/)
     expect(css).toMatch(/\.name \.skill-chip \{[^}]*color: var\(--oas-color-text-secondary-strong\)/)

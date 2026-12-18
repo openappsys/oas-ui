@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASScrollArea } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASScrollArea {
   const el = new OASScrollArea()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -607,7 +608,7 @@ describe('OASScrollArea', () => {
   describe('scroll-shadow 滚动边缘阴影', () => {
     it('属性存在时视口带 CSS-only 边缘阴影样式（参照 modal 实现结构）', () => {
       const el = mount({ 'scroll-shadow': '' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain(':host([scroll-shadow]) .viewport')
       expect(style).toContain('radial-gradient')
       expect(style).toContain('background-attachment')

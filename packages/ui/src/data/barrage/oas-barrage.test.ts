@@ -8,6 +8,7 @@ import {
   resolveBarrageTracks,
 } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASBarrage {
   const el = new OASBarrage()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -244,7 +245,7 @@ describe('OASBarrage 数据与无障碍', () => {
 
   it('reduced-motion 关闭横向漂移时长', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toContain('animation-duration: 0.01ms !important')
   })
@@ -420,7 +421,7 @@ describe('OASBarrage RTL 与键盘可达', () => {
     document.documentElement.setAttribute('dir', 'rtl')
     const el = mount({ tracks: '1' })
     expect(el.hasAttribute('data-rtl')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-rtl]) .item')
     expect(css).toContain('animation-name: oas-barrage-move-rtl')
     // 镜像关键帧为正向 x 平移（LTR 为负向）

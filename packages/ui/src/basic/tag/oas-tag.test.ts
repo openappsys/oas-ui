@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASTag } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, slot = '标签'): OASTag {
   const el = new OASTag()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -400,7 +401,7 @@ describe('OASTag', () => {
 
     it('variant 底色/文字走文字安全档（感知对比度回归）：solid 底色、filled/outlined 文字优先 deep 档', () => {
       const el = mount({})
-      const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+      const css = readShadowStyleText(el.shadowRoot!)
       // solid 实底：底色优先 --oas-tag-color-deep（预设名 = -text 档 / hex = 72% 掺黑），白字才达标
       const solid = css.match(/\.tag\.solid\s*{[^}]*}/)![0]!
       expect(solid).toContain('background: var(--oas-tag-color-deep, var(--tag-color-deep,')
@@ -520,7 +521,7 @@ describe('OASTag', () => {
 
     it('processing 动画 CSS：@keyframes 脉冲 + prefers-reduced-motion 停用', () => {
       const el = mount({ processing: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('@keyframes oas-tag-pulse')
       expect(css).toContain('animation')
       expect(css).toContain('prefers-reduced-motion')
@@ -718,7 +719,7 @@ describe('OASTag', () => {
 
     it('loading CSS：spinner 旋转动画 + 原关闭图标 visibility 隐藏（不并排）', () => {
       const el = mount({ closable: '', loading: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('@keyframes oas-tag-spin')
       expect(css).toContain('button.loading .close-icon')
       expect(css).toContain('visibility: hidden')
@@ -891,7 +892,7 @@ describe('OASTag 触控目标（coarse pointer 抬升）', () => {
 
   it('coarse 媒体查询进样式表：clickable/checkable 整签与关闭按钮命中区走 --oas-touch-target-min', () => {
     const el = mount({ clickable: '', checkable: '', closable: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     // 关闭按钮扩展命中区（::before 伪元素，视觉 × 图标不变大）
@@ -904,7 +905,7 @@ describe('OASTag 触控目标（coarse pointer 抬升）', () => {
   it('触控规则只在 coarse 媒体查询内：fine pointer（PC）样式表零抬升', () => {
     const el = mount({ clickable: '', checkable: '', closable: '' })
     // 剥离注释后再扫（注释里也提到 token，不算样式规则）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!.replace(/\/\*[\s\S]*?\*\//g, '')
+    const css = readShadowStyleText(el.shadowRoot!).replace(/\/\*[\s\S]*?\*\//g, '')
     const mediaIdx = css.indexOf('@media (pointer: coarse)')
     expect(mediaIdx).toBeGreaterThan(-1)
     // coarse 块置于样式表末尾：所有触控 token 出现位置都在媒体查询之后（PC 不会命中）

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASHoverCard } from './index.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASHoverCard {
   const el = new OASHoverCard()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -75,7 +76,7 @@ describe('OASHoverCard', () => {
     const el = mount({ open: '', title: '卡片', content: '内容' })
     await Promise.resolve()
     const c = card(el)
-    expect(el.shadowRoot!.textContent).toContain('卡片')
+    expect(c.textContent).toContain('卡片')
     expect(c.querySelector<HTMLElement>('[part="content"]')!.textContent).toBe('内容')
   })
 
@@ -385,7 +386,7 @@ describe('OASHoverCard', () => {
   it('入场动画：样式含 fade/scale keyframes + reduced-motion 关闭', async () => {
     const el = mount({ open: '' })
     await Promise.resolve()
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain('@keyframes')
     expect(styleText).toMatch(/animation:\s*[a-z-]+\s+\d+ms/)
     expect(styleText).toContain('prefers-reduced-motion')
@@ -441,7 +442,7 @@ describe('OASHoverCard', () => {
     const host = target.querySelector<HTMLElement>('[data-oas-hover-card-portal]')
     expect(host!.shadowRoot!.contains(card(el))).toBe(true)
     // 样式作用域保真：portal shadow 内注入同一份 STYLE
-    expect(host!.shadowRoot!.querySelector('style')!.textContent).toContain('.card')
+    expect(readShadowStyleText(host!.shadowRoot!)).toContain('.card')
     expect(el.shadowRoot!.contains(card(el))).toBe(false)
     // 关闭：卡片移回原 shadow，host 移除
     el.removeAttribute('open')
@@ -687,7 +688,7 @@ describe('OASHoverCard', () => {
 
   /** shadow 内 STYLE 文本（空白折叠后做规则断言） */
   function mergeCss(el: OASHoverCard): string {
-    return (el.shadowRoot!.querySelector('style')!.textContent ?? '').replace(/\s+/g, ' ')
+    return readShadowStyleText(el.shadowRoot!).replace(/\s+/g, ' ')
   }
 
   it('arrow-merge：卡片写 arrow-merge 类，center placement 不触发贴角规则（仅 -start/-end 生效）', async () => {

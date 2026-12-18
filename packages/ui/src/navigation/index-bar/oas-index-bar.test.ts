@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASIndexBar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-index-bar（navigation 族，移动原生形态批）—— 索引栏。
  *
@@ -76,7 +77,7 @@ function activeLetter(el: OASIndexBar): string | null {
   return b ? b.textContent : null
 }
 function styleText(el: OASIndexBar): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 /** 让 list.scrollTop 可读写（happy-dom 下避免只读） */
@@ -627,7 +628,7 @@ describe('OASIndexBar', () => {
 
   it('focus-visible 焦点环走 box-shadow 环（outline: var(--oas-focus-ring) 是非法声明会被 UA 丢弃）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // --oas-focus-ring 是 box-shadow 值（0 0 0 2px …），作 outline 值非法 → UA 丢弃 → 常规模式下
     // 从来没有焦点环。断言「用 box-shadow 环 + outline: none」而不是具体颜色（happy-dom 不解析 var）
     for (const selector of ['.item:focus-visible', '.letter:focus-visible']) {
@@ -648,20 +649,30 @@ describe('OASIndexBar', () => {
   // ---------- DSD 真水合 ----------
 
   it('DSD 真水合：快照接管（shadow 不重建、指纹移除、结构保留），水合后属性变化可更新', () => {
-    const ref = new OASIndexBar()
-    ref.setAttribute('sections', SECTIONS)
-    document.body.appendChild(ref)
-    const snapshot = ref.shadowRoot!.innerHTML
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = new OASIndexBar()
+      ref.setAttribute('sections', SECTIONS)
+      document.body.appendChild(ref)
+      snapshot = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
     expect(snapshot).toContain('<style>')
-    ref.remove()
 
     const el = new OASIndexBar()
     el.setAttribute('sections', SECTIONS)
     el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-index-bar" data-oas-ssr-v="1">${snapshot}`
-    const styleRef = el.shadowRoot!.querySelector('style')
+    const anchorRef =
+      Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
     document.body.appendChild(el)
 
-    expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(letters(el).length).toBe(3)
     expect(items(el).length).toBe(4)
@@ -671,11 +682,18 @@ describe('OASIndexBar', () => {
   })
 
   it('DSD 回退：快照每节条目数与数据不符时 render 全量重建（仅比 section/letter 数量不够）', () => {
-    const ref = new OASIndexBar()
-    ref.setAttribute('sections', SECTIONS)
-    document.body.appendChild(ref)
-    const snapshot = ref.shadowRoot!.innerHTML
-    ref.remove()
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = new OASIndexBar()
+      ref.setAttribute('sections', SECTIONS)
+      document.body.appendChild(ref)
+      snapshot = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
 
     const el = new OASIndexBar()
     el.setAttribute('sections', SECTIONS)

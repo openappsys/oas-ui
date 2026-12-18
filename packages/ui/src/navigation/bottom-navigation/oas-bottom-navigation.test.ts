@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import '@oas-ui/i18n'
 import { OASBottomNavigation } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = JSON.stringify([
   { label: '首页', value: 'home', icon: 'user' },
   { label: '搜索', value: 'search', icon: 'search' },
@@ -334,7 +335,7 @@ describe('OASBottomNavigation 子元素声明式通道', () => {
 // ===== 能力补齐批次：badge 角标 / safe-area 安全区 / 颜色·高度变量开口 / 布局均分断言 =====
 
 function styleText(el: OASBottomNavigation): string {
-  return el.shadowRoot!.querySelector('style')!.textContent
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASBottomNavigation 角标 / 安全区 / 变量开口', () => {

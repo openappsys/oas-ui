@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASCascader } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const OPTIONS = JSON.stringify([
   {
     label: '浙江',
@@ -521,7 +522,7 @@ describe('OASCascader size / status', () => {
 
   it('size/status 样式档位规则存在（token 驱动）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain("[data-size='small']")
     expect(css).toContain("[data-size='large']")
     expect(css).toContain("[data-status='error']")
@@ -719,7 +720,7 @@ describe('OASCascader 浮层迁移（fixed + computePosition）', () => {
 
   it('dropdown 使用 fixed 定位样式', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('position: fixed')
     expect(css).not.toContain('top: calc(100% + 4px)')
   })
@@ -918,7 +919,7 @@ describe('OASCascader 触摸目标（coarse pointer 抬升）', () => {
     el.setAttribute('portal', 'off')
     el.setAttribute('options', OPTIONS)
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })
@@ -1039,7 +1040,7 @@ describe('OASCascader loading（加载态，PRD P1-20）', () => {
   })
 
   it('loading 样式与 spin keyframes 存在（shadow CSS）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain('.spinner')
     expect(css).toContain('oas-cascader-spin')
   })
@@ -1434,7 +1435,7 @@ describe('OASCascader 虚拟滚动（virtual）', () => {
 
   it('CSS 变量开口：.panel max-height 走 --oas-cascader-dropdown-height（默认 240px）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 收集所有 .panel 规则（含 :host([data-mobile-sheet]) 前缀的），基础列规则应含 max-height 变量
     const rules = [...css.matchAll(/\.panel\s*\{[^}]*\}/g)].map((m) => m[0])
     expect(rules.some((r) => r.includes('max-height: var(--oas-cascader-dropdown-height, 240px)'))).toBe(true)

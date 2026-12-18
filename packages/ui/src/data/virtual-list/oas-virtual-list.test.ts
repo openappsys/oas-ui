@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASVirtualList, computeVirtualWindow, HeightCache, computeDynamicWindow } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASVirtualList {
   const el = new OASVirtualList()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -222,7 +223,7 @@ describe('OASVirtualList', () => {
     // 放大成加速循环（滚一下直接到底）；.viewport 与 .inner（scroll-target 外部容器场景）
     // 都必须显式禁用锚定。
     const el = mount({ height: '100', 'item-height': '20', items: JSON.stringify(range(100)) })
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const styleText = readShadowStyleText(el.shadowRoot!)
     const block = (sel: string) => styleText.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
     expect(block('\\.viewport')).toContain('overflow-anchor: none')
     expect(block('\\.inner')).toContain('overflow-anchor: none')

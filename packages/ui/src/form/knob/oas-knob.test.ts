@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASKnob } from './index.js'
 import { setLocale } from '@oas-ui/i18n'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASKnob {
   const el = new OASKnob()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -132,15 +133,19 @@ describe('OASKnob', () => {
     expect(fillPath(el).hasAttribute('hidden')).toBe(true)
   })
 
-  it('增量同步不重建 shadow（update 幂等：style 节点引用稳定）', () => {
+  it('增量同步不重建 shadow（update 幂等：frame 节点与共享 sheet 引用稳定）', () => {
     const a = mount({ value: '60' })
-    const styleA = a.shadowRoot!.querySelector('style')
+    const sheetsA = [...a.shadowRoot!.adoptedStyleSheets]
+    const frameA = a.shadowRoot!.querySelector('[part="frame"]')
     a.setAttribute('value', '30')
     expect(a.shadowRoot!.querySelectorAll('[part="frame"]').length).toBe(1)
-    // 增量路径：style 节点保持同一引用（未被 innerHTML 重建）
-    expect(a.shadowRoot!.querySelector('style')).toBe(styleA)
+    // 增量路径：静态 <style> 已置换，frame 节点与共享 sheet 保持同一引用（未被 innerHTML 重建）
+    expect(a.shadowRoot!.querySelector('style')).toBeNull()
+    expect(a.shadowRoot!.adoptedStyleSheets).toEqual(sheetsA)
+    expect(a.shadowRoot!.querySelector('[part="frame"]')).toBe(frameA)
     a.setAttribute('value', '60')
-    expect(a.shadowRoot!.querySelector('style')).toBe(styleA)
+    expect(a.shadowRoot!.adoptedStyleSheets).toEqual(sheetsA)
+    expect(a.shadowRoot!.querySelector('[part="frame"]')).toBe(frameA)
   })
 
   // ---------- 值域钳制 / step 吸附 ----------
@@ -928,7 +933,7 @@ describe('OASKnob', () => {
   it('indicator=dot 切换圆点指示器（data-indicator 镜像，CSS 变体切换）', () => {
     const el = mount({ indicator: 'dot' })
     expect(el.getAttribute('data-indicator')).toBe('dot')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([data-indicator='dot'])")
     expect(el.getAttribute('data-indicator')).toBe('dot')
   })
@@ -942,7 +947,7 @@ describe('OASKnob', () => {
 
   it('颜色只走 CSS 变量 token（无硬编码色值），尺寸/颜色通道可被 --oas-knob-* 覆盖', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(css).toContain('--oas-knob-fill: var(--oas-color-primary)')
     expect(css).toContain('--oas-knob-track: var(--oas-color-border)')

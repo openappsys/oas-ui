@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASEditable } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASEditable {
   const el = new OASEditable()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -101,7 +102,7 @@ describe('OASEditable', () => {
     display(el).click()
     // 属性断言抓不住视觉失效（.display 的 inline-flex 特异性压过 UA 的 [hidden] 规则）——锁定 CSS 规则本身
     expect(display(el).hidden).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.display\[hidden\]\s*\{\s*display:\s*none/)
   })
 
@@ -678,7 +679,7 @@ describe('OASEditable trigger=dblclick 双击触发', () => {
 describe('OASEditable RTL 逻辑方向化', () => {
   it('展示/编辑布局走逻辑属性（flex + gap，图标位置随书写方向自动镜像，无物理方向间距）', () => {
     const el = mount({ value: '文本', trigger: 'icon' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 图标/按钮位置由 inline-flex + gap 驱动（gap 为逻辑间距），物理方向属性清零
     expect(css).toMatch(/\.display \{[^}]*gap:/)
     expect(css).toMatch(/\.edit \{[^}]*gap:/)

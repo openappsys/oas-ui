@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASProgress } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASProgress {
   const el = new OASProgress()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -299,7 +300,7 @@ describe('OASProgress', () => {
     const el = mount({ percent: '50' })
     const steps = el.shadowRoot!.querySelector<HTMLElement>('[part="steps"]')!
     expect(steps.hasAttribute('hidden'), '默认（无 steps 属性）分段容器应带 hidden').toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '作者层 display:flex 压过 UA hidden，必须有 .steps[hidden] 兜底').toMatch(
       /\.steps\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -611,7 +612,7 @@ describe('OASProgress vertical（垂直线形，PRD）', () => {
 
   it('vertical CSS：宿主纵向 flex + 默认高度、track 纵向、bar 底部锚定（样式断言）', () => {
     const el = mount({ percent: '40', vertical: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css, '宿主 data-vertical 纵向 flex + 默认高度').toMatch(
       /:host\(\[data-vertical\]\)\s*\{[^}]*flex-direction:\s*column/,
     )
@@ -628,7 +629,7 @@ describe('OASProgress vertical（垂直线形，PRD）', () => {
 describe('OASProgress forced-colors 高对比兜底', () => {
   it('轨道与填充 border 兜底', () => {
     const el = mount({ percent: '40' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     expect(css.slice(start)).toMatch(/\.track,\s*\.bar\s*\{[^}]*box-sizing:\s*border-box[^}]*border:\s*1px solid/)

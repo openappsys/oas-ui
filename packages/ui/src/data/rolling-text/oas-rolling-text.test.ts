@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASRollingText, formatRollingValue } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASRollingText {
   const el = new OASRollingText()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -113,7 +114,7 @@ describe('OASRollingText 渲染', () => {
 
   it('reduced-motion 下关闭过渡与翻转动画', () => {
     const el = mount({ value: '1' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toMatch(/\.strip\s*\{\s*transition: none/)
   })
@@ -219,7 +220,7 @@ describe('OASRollingText 值变化（逐列翻滚）', () => {
 
   it('RTL 宿主下数字列仍按 LTR 排列（123 不反转成 321）', () => {
     const el = mount({ value: '123' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.columns\s*\{[^}]*direction: ltr/)
   })
 

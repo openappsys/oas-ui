@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect, afterEach } from 'vitest'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASModal } from '../feedback/modal/index.js'
 import { OASDrawer } from '../feedback/drawer/index.js'
 import { OASPopover } from '../feedback/popover/index.js'
@@ -70,11 +71,11 @@ function mount(Ctor: new () => HTMLElement): HTMLElement {
   return el
 }
 
-/** 组件 shadow 内首个 style 的文本（各组件模板均为单 style 节点） */
+/** 组件 shadow 样式文本（静态样式已置换为共享 adoptedStyleSheets） */
 function styleText(el: HTMLElement): string {
-  const style = el.shadowRoot?.querySelector('style')
-  expect(style!.tagName, `${el.localName} 应有 shadow style`).toBe('STYLE')
-  return style!.textContent ?? ''
+  expect(el.shadowRoot).toBeInstanceOf(ShadowRoot)
+  expect(el.shadowRoot!.adoptedStyleSheets.length, `${el.localName} 应有 shadow 共享样式表`).toBeGreaterThanOrEqual(1)
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('磨砂玻璃 L1：浮层 surface 接线', () => {

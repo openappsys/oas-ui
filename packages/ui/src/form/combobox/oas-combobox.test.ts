@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASCombobox } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const OPTIONS = JSON.stringify([
   { label: '苹果', value: 'apple' },
   { label: '香蕉', value: 'banana' },
@@ -500,7 +501,7 @@ describe('OASCombobox 能力补齐：group / size / status / filter / open / vir
     expect(mount({ size: 'small' }).getAttribute('data-size')).toBe('small')
     expect(mount({ size: 'large' }).getAttribute('data-size')).toBe('large')
     expect(mount({ size: 'huge' }).getAttribute('data-size')).toBe('medium')
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain("[data-size='small']")
     expect(css).toContain("[data-size='large']")
   })
@@ -514,7 +515,7 @@ describe('OASCombobox 能力补齐：group / size / status / filter / open / vir
     el.removeAttribute('status')
     expect(el.hasAttribute('data-status')).toBe(false)
     expect(input(el).hasAttribute('aria-invalid')).toBe(false)
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain("[data-status='error']")
     expect(css).toContain("[data-status='warning']")
     expect(css).toContain("[data-status='success']")
@@ -1041,7 +1042,7 @@ describe('OASCombobox 移动端底部抽屉（bottom-sheet 接入）', () => {
 
   it('移动形态选项行触控目标抬升：.option min-height 对齐 --oas-touch-target-min', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 移动形态（抽屉内）：选项行最小高度抬到触摸目标 token（theme 默认 44px）
     expect(css).toContain(':host([data-mobile-sheet]) .option')
     expect(css).toContain('min-height: var(--oas-touch-target-min, 44px)')
@@ -1549,7 +1550,7 @@ describe('OASCombobox multiple 多选（对齐 oas-select 多选语义）', () =
   })
 
   it('CSS：multiple 控件容器/尺寸档/max-tag-count 折叠规则存在（描边上移 .control）', () => {
-    const css = mount({ multiple: '' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ multiple: '' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[multiple\]\) \.control\s*{[^}]*--oas-control-height-md/)
     expect(css).toMatch(/:host\(\[multiple\]\[data-size='small'\]\) \.control\s*{[^}]*--oas-control-height-sm/)
     expect(css).toMatch(/:host\(\[multiple\]\[data-size='large'\]\) \.control\s*{[^}]*--oas-control-height-lg/)

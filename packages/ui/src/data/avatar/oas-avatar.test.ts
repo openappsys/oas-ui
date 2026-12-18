@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASAvatar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASAvatar', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -296,7 +297,7 @@ describe('OASAvatar shape（形态）', () => {
   it('shape 走 :host 属性选择器：square 直角 / round 小圆角 token / 缺省圆形', () => {
     const el = new OASAvatar()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([shape="square"])')
     expect(css).toContain(':host([shape="round"])')
     expect(css).toMatch(/:host\s*\{[^}]*border-radius:\s*50%/s)
@@ -307,7 +308,7 @@ describe('OASAvatar shape（形态）', () => {
   it('img / fallback / trigger 圆角继承宿主（border-radius: inherit）', () => {
     const el = new OASAvatar()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/img,\s*\.fallback[^{]*\{[^}]*border-radius:\s*inherit/s)
   })
 })
@@ -711,7 +712,7 @@ describe('OASAvatar forced-colors 高对比兜底', () => {
     const el = new OASAvatar()
     el.setAttribute('badge-dot', '')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     expect(css.slice(start)).toMatch(/\.badge\.dot\s*\{[^}]*outline:\s*1px solid/)

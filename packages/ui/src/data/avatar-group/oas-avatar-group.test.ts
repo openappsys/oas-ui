@@ -4,6 +4,7 @@ import '@oas-ui/i18n'
 import { OASAvatarGroup } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(count = 5): OASAvatarGroup {
   const el = new OASAvatarGroup()
   for (let i = 0; i < count; i++) {
@@ -62,7 +63,7 @@ describe('OASAvatarGroup', () => {
 
   it('重叠陈列使用负向 margin', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('-8px')
   })
 
@@ -87,7 +88,7 @@ describe('OASAvatarGroup spacing（间距控制）', () => {
 
   it('叠距变量化：CSS 消费 --oas-avatar-group-overlap（默认 -8px）', () => {
     const el = mount(2)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-avatar-group-overlap, -8px)')
     // 成员描边防透叠：token ring（页面背景色，含 dark 变体）
     expect(css).toMatch(

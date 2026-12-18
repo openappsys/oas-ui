@@ -10,6 +10,7 @@ import { DEFAULT_RECT } from './geometry.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-floating-panel 单元测试。
  *
@@ -48,7 +49,7 @@ const closeBtn = (el: OASFloatingPanel): HTMLButtonElement =>
 const handles = (el: OASFloatingPanel): HTMLElement[] => [
   ...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="handle"]'),
 ]
-const styleText = (el: OASFloatingPanel): string => el.shadowRoot!.querySelector('style')!.textContent ?? ''
+const styleText = (el: OASFloatingPanel): string => readShadowStyleText(el.shadowRoot!)
 const frameStyle = (el: OASFloatingPanel) => ({
   left: frame(el).style.left,
   top: frame(el).style.top,
@@ -533,14 +534,17 @@ describe('OASFloatingPanel 焦点', () => {
 describe('OASFloatingPanel 生命周期', () => {
   it('断开连接释放 Esc 层；重连恢复（不重建 shadow）', () => {
     const el = mount({ open: '' })
-    const styleRef = el.shadowRoot!.querySelector('style')
+    const sheetsRef = [...el.shadowRoot!.adoptedStyleSheets]
+    const frameRef = frame(el)
     const events = record(el)
     el.remove()
     pressEscape()
     expect(events).toEqual([])
 
     document.body.appendChild(el)
-    expect(el.shadowRoot!.querySelector('style'), 'shadow 不重建').toBe(styleRef)
+    expect(el.shadowRoot!.querySelector('style'), '静态 <style> 已置换').toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets, '共享 sheet 复用').toEqual(sheetsRef)
+    expect(frame(el), 'shadow 不重建').toBe(frameRef)
     pressEscape()
     expect(el.hasAttribute('open')).toBe(false)
     expect(events.filter((e) => e.type === 'oas-before-close')).toHaveLength(1)
@@ -550,10 +554,13 @@ describe('OASFloatingPanel 生命周期', () => {
     const a = mount({ open: '', rect: '0,0,200,150' })
     const b = mount({ open: '', rect: '10,10,200,150' })
     b.bringToFront()
-    const styleRef = b.shadowRoot!.querySelector('style')
+    const sheetsRef = [...b.shadowRoot!.adoptedStyleSheets]
+    const frameRef = frame(b)
     b.remove()
     document.body.appendChild(b)
-    expect(b.shadowRoot!.querySelector('style')).toBe(styleRef)
+    expect(b.shadowRoot!.querySelector('style')).toBeNull()
+    expect(b.shadowRoot!.adoptedStyleSheets).toEqual(sheetsRef)
+    expect(frame(b), 'shadow 不重建').toBe(frameRef)
     expect(frame(b).style.zIndex).toContain('+ 1')
     expect(frame(a).style.zIndex).not.toContain('+ 1')
   })
@@ -1693,10 +1700,18 @@ describe('OASFloatingPanel 水合', () => {
   const META = '<meta data-oas-ssr="oas-floating-panel" data-oas-ssr-v="1">'
 
   function captureSnapshot(): string {
-    const el = mount({ open: '', rect: '40,24,320,200', 'panel-title': '水合面板', movable: '', resizable: '' })
-    const html = el.shadowRoot!.innerHTML
-    el.remove()
-    return html
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    const prev = w.__OAS_SSR__
+    w.__OAS_SSR__ = true
+    try {
+      const el = mount({ open: '', rect: '40,24,320,200', 'panel-title': '水合面板', movable: '', resizable: '' })
+      const html = el.shadowRoot!.innerHTML
+      el.remove()
+      return html
+    } finally {
+      if (prev === undefined) delete w.__OAS_SSR__
+      else w.__OAS_SSR__ = prev
+    }
   }
 
   function upgrade(
@@ -1713,8 +1728,9 @@ describe('OASFloatingPanel 水合', () => {
   it('真水合接管：shadow 不重建、指纹移除、标题 id 与 aria-labelledby 一致', () => {
     const snapshot = captureSnapshot()
     const el = upgrade(snapshot)
-    const style = el.shadowRoot!.querySelector('style')
-    expect(style?.tagName, 'shadow 未重建（style 节点保留）').toBe('STYLE')
+    expect(el.shadowRoot!.querySelector('style'), 'SSR 静态 <style> 已置换为共享 sheet').toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    expect(styleText(el), '共享 sheet 承载组件样式').toContain(':host')
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(frame(el).getAttribute('part')).toBe('frame')
     expect(handles(el)).toHaveLength(8)

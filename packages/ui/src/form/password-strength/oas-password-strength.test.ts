@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPasswordStrength, scorePassword } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../input/index.js'
 
 type OASInput = import('../input/oas-input.js').OASInput
@@ -24,7 +25,7 @@ function segments(el: OASPasswordStrength): HTMLElement[] {
 }
 
 function styleText(el: OASPasswordStrength): string {
-  return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 /** bar 的 meter aria 通道（role/valuemin/valuemax/valuenow/aria-label 全部承载在 bar 上，host 不挂） */

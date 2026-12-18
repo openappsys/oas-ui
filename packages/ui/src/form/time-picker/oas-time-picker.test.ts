@@ -5,6 +5,7 @@ import '@oas-ui/i18n'
 import { computePosition } from '../../overlay/floating/index.js'
 import { OASTimePicker } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 包裹真实实现记录 computePosition 入参（行为不变），供浮层定位机制断言
 vi.mock('../../overlay/floating/index.js', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../overlay/floating/index.js')>()
@@ -602,7 +603,7 @@ describe('OASTimePicker', () => {
     // 隐藏态：未设 presets 时 hidden 属性在位（逻辑层既有行为）
     expect(wrap.hasAttribute('hidden'), '无 presets 时容器应带 hidden 属性').toBe(true)
     // CSS 层兜底：display:flex 压过模板静态 hidden，必须显式补回（与 .clear-btn[hidden] 同款）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css, '作者层 display:flex 压过 UA hidden，必须有 .presets[hidden] 兜底').toMatch(
       /\.presets\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -662,7 +663,7 @@ describe('OASTimePicker', () => {
     expect(el.getAttribute('data-size')).toBe('large')
     el.setAttribute('size', 'xxl')
     expect(el.getAttribute('data-size')).toBe('medium')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-control-height-sm)')
     expect(css).toContain('var(--oas-control-height-lg)')
   })
@@ -812,7 +813,7 @@ describe('浮层定位（fixed + computePosition 12 向）', () => {
 
   it('CSS 定位契约：dropdown 为 position: fixed，打开写入坐标与 data-placement', () => {
     const el = mount({ value: '09:05:30' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const m = css.match(/\[part='dropdown'\][\s\S]*?position:\s*(fixed|absolute)/)
     expect(m?.[1]).toBe('fixed')
     open(el)
@@ -967,7 +968,7 @@ describe('OASTimePicker 移动端底部抽屉（bottom-sheet 接入）', () => {
 
   it('移动形态时间列选项触控目标抬升：.option min-height 对齐 --oas-touch-target-min', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 移动形态（抽屉内）：时分秒选项行最小高度抬到触摸目标 token（theme 默认 44px）
     expect(css).toContain(":host([data-mobile-sheet]) [part='dropdown'] .option")
     expect(css).toContain('min-height: var(--oas-touch-target-min, 44px)')

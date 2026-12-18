@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { OASTabs } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 本文件含 editable 双击重命名 / context-menu 右键菜单 / sortable 拖拽排序用例。
 // 主路径 index 已默认含 manager 能力（v2.5.0 语义：主路径内置能力包），此处显式 import
 // 能力包为幂等冗余（与族包/全量入口同注册路径）。纯核 core 入口（不含能力）的
@@ -424,7 +425,7 @@ describe('OASTabs', () => {
     document.body.appendChild(el)
     const badge = el.shadowRoot!.querySelector('.tab-badge')!
     expect(badge.getAttribute('part')).toBe('badge')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-tabs-badge-bg, var(--oas-color-danger))')
     expect(css).toContain('var(--oas-tabs-badge-color, var(--oas-color-text-on-danger))')
   })
@@ -570,7 +571,7 @@ describe('OASTabs', () => {
     expect(el.classList.contains('oas-tabs--right')).toBe(true)
     const tab = el.shadowRoot!.querySelector<HTMLElement>('[role="tab"]')!
     const computed = getComputedStyle(tab).justifyContent
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const rule = style.match(/:host\(\.oas-tabs--right\) \.tab\s*\{[^}]*\}/)?.[0] ?? ''
     // happy-dom 对 shadow 内联样式解析支持有限：计算样式能拿到则断言计算值，否则退化为 STYLE 字符串断言
     if (computed !== '') expect(computed).toBe('flex-end')
@@ -580,7 +581,7 @@ describe('OASTabs', () => {
   it('回归：tab-position=left/right 纵向 nav 去掉底部横线（border-bottom:none），仅保留侧边竖线', () => {
     for (const pos of ['left', 'right']) {
       const el = mount({ 'tab-position': pos })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       const verticalRule = style.match(/:host\(\.oas-tabs--vertical\) \.nav\s*\{[^}]*\}/)?.[0] ?? ''
       const sideRule = style.match(new RegExp(`:host\\(\\.oas-tabs--${pos}\\) \\.nav\\s*\\{[^}]*\\}`))?.[0] ?? ''
       // 纵向 nav 必须去底边框（横向默认 border-bottom 在纵向会残留为最下一条横线）
@@ -595,7 +596,7 @@ describe('OASTabs', () => {
     expect(el.classList.contains('oas-tabs--card')).toBe(true)
     expect(el.classList.contains('oas-tabs--vertical')).toBe(true)
     expect(el.classList.contains('oas-tabs--right')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const cardRule = style.match(/:host\(\.oas-tabs--card\.oas-tabs--vertical\) \.tab\s*\{[^}]*\}/)?.[0] ?? ''
     // 卡片盒式规则必须保留边框与圆角，且不覆盖右对齐
     expect(cardRule).toContain('border-radius: var(--oas-radius-md)')
@@ -807,7 +808,7 @@ describe('OASTabs', () => {
 
   it('非激活 tab hover 反馈：line 与 card 两模式均有规则且不覆盖选中项', () => {
     const el = mount({ type: 'card' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const lineHover = style.match(/\.tab:not\(\[aria-selected='true'\]\):hover\s*\{[^}]*\}/)?.[0] ?? ''
     const cardHover =
       style.match(/:host\(\.oas-tabs--card\) \.tab:not\(\[aria-selected='true'\]\):hover\s*\{[^}]*\}/)?.[0] ?? ''
@@ -871,7 +872,7 @@ describe('OASTabs', () => {
 
     it('size 样式走 CSS 变量（字号/内边距随档位变化）', () => {
       const el = mount({ size: 'small' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toMatch(/oas-tabs--small/)
       expect(style).toMatch(/font-size/)
     })
@@ -890,14 +891,14 @@ describe('OASTabs', () => {
   describe('centered / justified 布局', () => {
     it('centered：标签栏居中', () => {
       const el = mount({ centered: '' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(el.classList.contains('oas-tabs--centered')).toBe(true)
       expect(style).toMatch(/oas-tabs--centered[^{]*\{[^}]*justify-content:\s*center/)
     })
 
     it('justified：标签均分占满', () => {
       const el = mount({ justified: '' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(el.classList.contains('oas-tabs--justified')).toBe(true)
       expect(style).toMatch(/oas-tabs--justified[^{]*\.tab[^{]*\{[^}]*flex:\s*1/)
     })
@@ -1267,7 +1268,7 @@ describe('OASTabs', () => {
   describe('animated 动画', () => {
     it('animated 开启：标签选中态与面板过渡带 transition', () => {
       const el = mount({ animated: '' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(el.classList.contains('oas-tabs--animated')).toBe(true)
       expect(style).toMatch(/oas-tabs--animated[^{]*\.tab[^{]*\{[^}]*transition/)
     })
@@ -1657,7 +1658,7 @@ describe('OASTabs', () => {
       // 缺陷固化：.more-item 的 display:flex 会覆盖 [hidden] 的 UA display:none，导致过滤后
       // 数据层 hidden=true 但视觉仍显示。必须显式 .more-item[hidden]{display:none}。
       const el = mountMore(10, 100, 300)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toMatch(/\.more-item\[hidden\]\s*\{[^}]*display:\s*none/)
     })
 
@@ -1805,7 +1806,7 @@ describe('OASTabs', () => {
       el.setAttribute('stacked', '')
       el.innerHTML = '<oas-tab-panel label="消息" value="a" icon="mail"><p>内容</p></oas-tab-panel>'
       document.body.appendChild(el)
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(el.classList.contains('oas-tabs--stacked')).toBe(true)
       expect(style).toMatch(/oas-tabs--stacked[^{]*\.tab[^{]*\{[^}]*flex-direction:\s*column/)
     })
@@ -1814,7 +1815,7 @@ describe('OASTabs', () => {
   describe('hide-indicator 隐藏激活指示线', () => {
     it('hide-indicator：选中 tab 的 ::after 指示线隐藏', () => {
       const el = mount({ 'hide-indicator': '' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toMatch(/hide-indicator[^{]*::after[^{]*\{[^}]*display:\s*none|hide-indicator[^{]*\.tab::after/)
     })
   })
@@ -1930,7 +1931,7 @@ describe('OASTabs', () => {
   describe('indicator 指示条定制（CSS 变量开口）', () => {
     it('激活指示线 ::after 用 CSS 变量开口（--oas-tabs-indicator-color / -size）', () => {
       const el = mount()
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain('var(--oas-tabs-indicator-color')
       expect(style).toContain('var(--oas-tabs-indicator-size')
     })
@@ -1968,7 +1969,7 @@ describe('OASTabs', () => {
   describe('reserve-selected-space 选中加粗防抖', () => {
     it('reserve-selected-space：tab 用 ::before 预载选中态文字固定宽度（选中加粗不抖动）', () => {
       const el = mount({ 'reserve-selected-space': '' })
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(el.classList.contains('oas-tabs--reserve-space')).toBe(true)
       // 防抖机制：::before 预载 label 文字 + font-weight 500 固定宽度
       expect(style).toMatch(/reserve-space[^{]*\.tab/)
@@ -2124,7 +2125,7 @@ describe('OASTabs', () => {
       const el = new OASTabs()
       el.innerHTML = '<oas-tab-panel label="A" value="a"><p>x</p></oas-tab-panel>'
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('@media (pointer: coarse)')
       expect(css).toContain('var(--oas-touch-target-min, 44px)')
     })
@@ -2179,7 +2180,7 @@ describe('OASTabs', () => {
 
     it('RTL：样式表含 scroll 箭头翻转规则（chevron 镜像为指向书写方向）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain(':host([data-rtl]) .scroll-btn svg')
       expect(css).toContain('scaleX(-1)')
     })
