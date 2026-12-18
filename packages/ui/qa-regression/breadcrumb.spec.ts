@@ -205,6 +205,8 @@ test('breadcrumb 移动端：coarse 下折叠钮与下拉行 ≥44px，面板含
       )
       el.setAttribute('collapsed', '')
       el.setAttribute('max-items', '2')
+      // 同一同步 evaluate 内创建即点击：MutationObserver 微任务尚未打标，显式锁定原位路径
+      el.setAttribute('portal', 'off')
       document.body.appendChild(el)
       const root = el.shadowRoot!
       const css = root.querySelector('style')!.textContent!

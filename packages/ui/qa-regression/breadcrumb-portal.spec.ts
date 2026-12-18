@@ -75,12 +75,18 @@ async function openFixture(page: import('@playwright/test').Page, body: string, 
     }),
   )
   await page.goto(`/${key}`)
-  await page.waitForFunction(() => customElements.get('oas-breadcrumb') != null, null, { timeout: 15000 })
+  await page.waitForFunction(
+    () => customElements.get('oas-breadcrumb') != null && customElements.get('oas-modal') != null,
+    null,
+    {
+      timeout: 15000,
+    },
+  )
 }
 
-const HOST_FINDER = `(id) => {
+const HOST_FINDER = `(id, comp = 'breadcrumb') => {
   const owner = document.getElementById(id)
-  return [...document.querySelectorAll('.oas-portal-breadcrumb')].find(
+  return [...document.querySelectorAll('.oas-portal-' + comp)].find(
     (h) => h.__overlayPortalOwner === owner,
   ) ?? null
 }`
@@ -190,11 +196,12 @@ test('陷阱卡片内零配置打开「…」与项级下拉：挂 body 宿主�
     return {
       bgLum: lum(bg),
       colorLum: lum(color),
-      forwardedBg: host.style.getPropertyValue('--oas-color-bg') !== '' || bg !== 'rgba(0, 0, 0, 0)',
+      forwardedBgNonEmpty: host.style.getPropertyValue('--oas-color-bg').trim() !== '',
     }
   }, HOST_FINDER)
   expect(dark.bgLum, `暗色下面板底色为暗色（亮度 ${dark.bgLum.toFixed(3)}）`).toBeLessThan(0.25)
   expect(dark.colorLum, `暗色下链接文字为亮色（亮度 ${dark.colorLum.toFixed(3)}）`).toBeGreaterThan(0.6)
+  expect(dark.forwardedBgNonEmpty, 'portal 宿主已内联转发 --oas-color-bg 主题变量').toBe(true)
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
 
   // 真实点击末项 → oas-select + 收起 + 宿主回收 + 回焦「…」钮
@@ -397,5 +404,156 @@ test('portal="off" 对照：面板驻留组件 shadow（absolute），不建 bod
       focusBack: document.activeElement === document.getElementById('bc-off'),
     })),
   ).toEqual({ open: false, focusBack: true })
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('窄视口（240px / 140px）：长标签菜单 border-box 夹取进 8px 安全边距内且不撑出横向滚动，切 portal="off" 清内联', async ({
+  page,
+}) => {
+  const narrowItems = JSON.stringify([
+    { label: '首页', href: '#home' },
+    { label: '这是一个非常非常长的折叠菜单项标签用于撑宽面板', href: '#long1' },
+    { label: '另一个同样很长很长的折叠子项标签文本内容', href: '#long2' },
+    { label: '当前页' },
+  ])
+  await openFixture(
+    page,
+    `<div style="padding:12px"><oas-breadcrumb id="bc-narrow" collapsed max-items="2" items='${narrowItems}'></oas-breadcrumb></div>`,
+    '__qa_bcp_narrow__',
+  )
+
+  for (const width of [240, 140]) {
+    await page.setViewportSize({ width, height: 600 })
+    const pt = await shadowCenter(page, 'bc-narrow', '.ellipsis-btn')
+    await page.mouse.click(pt.x, pt.y)
+    await waitPortaled(page, 'bc-narrow', '.ellipsis-dropdown')
+    await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))))
+    const r = await page.evaluate((finder) => {
+      const host = (eval(finder) as (i: string) => HTMLElement)('bc-narrow')
+      const panel = host.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown')!
+      const b = panel.getBoundingClientRect()
+      return {
+        left: b.left,
+        right: b.right,
+        vw: window.innerWidth,
+        boxSizing: panel.style.boxSizing,
+        minWidth: panel.style.minWidth,
+        maxWidth: panel.style.maxWidth,
+        docScrollW: document.documentElement.scrollWidth,
+      }
+    }, HOST_FINDER)
+    expect(r.left, `视口 ${width}px 下左缘 ≥ 7.5（实测 ${r.left}）`).toBeGreaterThanOrEqual(7.5)
+    expect(r.right, `视口 ${width}px 下右缘 ≤ ${width - 7.5}（实测 ${r.right}）`).toBeLessThanOrEqual(width - 7.5)
+    expect(r.docScrollW, `视口 ${width}px 下不产生页面横向滚动`).toBeLessThanOrEqual(width)
+    expect(r.boxSizing).toBe('border-box')
+    expect(r.minWidth).toBe(`${Math.min(140, width - 16)}px`)
+    expect(r.maxWidth).toBe(`${Math.min(260, width - 16)}px`)
+
+    // 开态切 portal="off"：portal 写入的盒模型与定位内联全部清零，还原组件 CSS
+    await page.evaluate(() => document.getElementById('bc-narrow')!.setAttribute('portal', 'off'))
+    const cleared = await page.evaluate(() => {
+      const p = document.getElementById('bc-narrow')!.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown')!
+      return {
+        boxSizing: p.style.boxSizing,
+        minWidth: p.style.minWidth,
+        maxWidth: p.style.maxWidth,
+        position: p.style.position,
+        portalHosts: document.querySelectorAll('.oas-portal-breadcrumb').length,
+      }
+    })
+    expect(cleared).toEqual({ boxSizing: '', minWidth: '', maxWidth: '', position: '', portalHosts: 0 })
+    await page.evaluate(() => document.getElementById('bc-narrow')!.removeAttribute('portal'))
+    // 切回 portal 触发 shadow 重建（旧触发钮销毁焦点落 body）：重新聚焦新触发钮后按 Esc 收起
+    await page.evaluate(() =>
+      document.getElementById('bc-narrow')!.shadowRoot!.querySelector<HTMLElement>('.ellipsis-btn')!.focus(),
+    )
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(
+      (finder) => (eval(finder) as (i: string) => HTMLElement | null)('bc-narrow') === null,
+      HOST_FINDER,
+    )
+  }
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('模态内折叠菜单 Esc 不连带关 modal 且回焦「…」钮：普通 portal 与 top-layer 双后端', async ({ page }) => {
+  await openFixture(
+    page,
+    `<oas-modal id="m-plain" title="普通模态">
+      <oas-breadcrumb id="bc-in-plain" collapsed max-items="2" items='${LONG_ITEMS}'></oas-breadcrumb>
+    </oas-modal>
+    <oas-modal id="m-tl" top-layer title="顶层模态">
+      <oas-breadcrumb id="bc-in-tl" collapsed max-items="2" items='${LONG_ITEMS}'></oas-breadcrumb>
+    </oas-modal>`,
+    '__qa_bcp_modal_esc__',
+  )
+
+  for (const mode of [
+    { modalId: 'm-plain', bcId: 'bc-in-plain' },
+    { modalId: 'm-tl', bcId: 'bc-in-tl' },
+  ]) {
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.modalId)
+    await page.waitForFunction(
+      ({ modalId, finder }) => {
+        const host = (eval(finder) as (i: string, c?: string) => HTMLElement | null)(modalId, 'modal')
+        const dialog = host?.shadowRoot?.querySelector<HTMLElement>('[part="dialog"]')
+        return !!dialog && dialog.getBoundingClientRect().height > 0
+      },
+      { modalId: mode.modalId, finder: HOST_FINDER },
+      { timeout: 8000 },
+    )
+    const pt = await shadowCenter(page, mode.bcId, '.ellipsis-btn')
+    await page.mouse.click(pt.x, pt.y)
+    await waitPortaled(page, mode.bcId, '.ellipsis-dropdown')
+
+    // 聚焦菜单内链接后按 Esc：只关菜单、回焦「…」钮，底层 modal 保持打开
+    await page.evaluate(
+      ({ bcId, finder }) => {
+        const host = (eval(finder) as (i: string) => HTMLElement)(bcId)
+        host.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown a')!.focus()
+      },
+      { bcId: mode.bcId, finder: HOST_FINDER },
+    )
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(
+      ({ bcId, finder }) => (eval(finder) as (i: string) => HTMLElement | null)(bcId) === null,
+      { bcId: mode.bcId, finder: HOST_FINDER },
+    )
+    const state = await page.evaluate(
+      ({ modalId, bcId, finder }) => {
+        const find = eval(finder) as (i: string, c?: string) => HTMLElement | null
+        const modal = document.getElementById(modalId)!
+        const modalHost = find(modalId, 'modal')!
+        const bc = document.getElementById(bcId)!
+        return {
+          bcHostGone: find(bcId) === null,
+          bcExpanded: bc.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded'),
+          focusBack: bc.shadowRoot!.activeElement === bc.shadowRoot!.querySelector('.ellipsis-btn'),
+          modalVisible: modal.hasAttribute('visible'),
+          // 普通 portal 宿主为 div；top-layer 宿主为 <dialog>，须保持 open=true 留在顶层
+          hostOpen: modalHost.tagName === 'DIALOG' ? (modalHost as HTMLDialogElement).open === true : true,
+          breadcrumbHosts: document.querySelectorAll('.oas-portal-breadcrumb').length,
+        }
+      },
+      { ...mode, finder: HOST_FINDER },
+    )
+    expect(state).toEqual({
+      bcHostGone: true,
+      bcExpanded: 'false',
+      focusBack: true,
+      modalVisible: true,
+      hostOpen: true,
+      breadcrumbHosts: 0,
+    })
+
+    // 关闭本组 modal 再测下一组
+    await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), mode.modalId)
+    await page.waitForFunction(
+      ({ modalId, finder }) =>
+        (eval(finder) as (i: string, c?: string) => HTMLElement | null)(modalId, 'modal') === null,
+      { modalId: mode.modalId, finder: HOST_FINDER },
+      { timeout: 8000 },
+    )
+  }
   expect(consoleOf(page)).toEqual([])
 })

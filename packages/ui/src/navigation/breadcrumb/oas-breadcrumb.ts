@@ -1096,7 +1096,7 @@ export class OASBreadcrumb extends OASElement {
     if (panel) this.clearPortalPosition(panel)
   }
 
-  /** 清 portal 态写入的内联定位，还原组件 CSS 的 absolute + 逻辑 inset 语义 */
+  /** 清 portal 态写入的内联定位与盒模型夹取，还原组件 CSS 的 absolute + 逻辑 inset 语义 */
   private clearPortalPosition(panel: HTMLElement): void {
     panel.style.removeProperty('position')
     panel.style.removeProperty('inset-inline-start')
@@ -1104,6 +1104,8 @@ export class OASBreadcrumb extends OASElement {
     panel.style.removeProperty('left')
     panel.style.removeProperty('top')
     panel.style.removeProperty('bottom')
+    panel.style.removeProperty('box-sizing')
+    panel.style.removeProperty('min-width')
     panel.style.removeProperty('max-width')
   }
 
@@ -1194,13 +1196,17 @@ export class OASBreadcrumb extends OASElement {
 
     const margin = 8
     const gap = 4
-    // 先重置原位 CSS 的逻辑 inset 与翻转 bottom，防 fixed 下 left/right 或 top/bottom 同时非 auto 拉伸
+    // 先重置原位 CSS 的逻辑 inset 与翻转 bottom，防 fixed 下 left/right 或 top/bottom 同时非 auto 拉伸；
+    // border-box + min/max-width 同步夹取，防 content-box 多出 padding/border 及窄视口 min-width 压过 max-width 右溢
     panel.style.position = 'fixed'
     panel.style.setProperty('inset-inline-start', 'auto')
     panel.style.setProperty('inset-inline-end', 'auto')
     panel.style.bottom = 'auto'
+    panel.style.boxSizing = 'border-box'
     if (vp.width > 0) {
-      panel.style.maxWidth = `${Math.max(0, Math.round(Math.min(260, vp.width - margin * 2)))}px`
+      const avail = Math.max(0, Math.round(vp.width - margin * 2))
+      panel.style.maxWidth = `${Math.min(260, avail)}px`
+      panel.style.minWidth = `${Math.min(140, avail)}px`
     }
     const w = panel.offsetWidth
     const h = panel.offsetHeight

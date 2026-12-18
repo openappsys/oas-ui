@@ -1144,4 +1144,29 @@ describe('OASBreadcrumb 默认 portal（缺省 portal="on"）', () => {
     expect(panel.style.left).toBe('8px')
     expect(panel.classList.contains('flip-right')).toBe(true)
   })
+
+  it('portal 态窄视口：border-box + min/max-width 同步夹取可用宽，切 portal="off" 后内联清零', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 140 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 })
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    stubRect(btn, { left: 8, right: 40, top: 100, bottom: 124, width: 32, height: 24 })
+    btn.click()
+    const panel = panelScope(el).querySelector<HTMLElement>('.ellipsis-dropdown')!
+    stubSize(panel, 124, 120)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
+    expect(panel.style.boxSizing).toBe('border-box')
+    expect(panel.style.minWidth).toBe('124px')
+    expect(panel.style.maxWidth).toBe('124px')
+    expect(panel.style.left).toBe('8px')
+
+    el.setAttribute('portal', 'off')
+    const restored = el.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown')!
+    expect(restored.style.boxSizing).toBe('')
+    expect(restored.style.minWidth).toBe('')
+    expect(restored.style.maxWidth).toBe('')
+    expect(restored.style.position).toBe('')
+  })
 })
