@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { escapeText } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -464,11 +465,6 @@ const EDIT_STYLE = `
 }
 `
 
-/** 输入法组合态判定：isComposing 或旧浏览器 keyCode 229 均视为组合中（选词 Enter 不触发提交） */
-function isComposing(e: KeyboardEvent): boolean {
-  return e.isComposing || e.keyCode === 229
-}
-
 /**
  * 可注入的公式渲染引擎协议（薄壳模式的宿主注入对象）：
  * 兼容「renderToString(code, options) → HTML 字符串」形态的 TeX 渲染引擎
@@ -771,7 +767,7 @@ export class OASEquation extends OASElement {
 
   private onFieldKeydown(e: KeyboardEvent): void {
     // IME 组合态防护：选词确认的 Enter 不触发提交
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       this.submit()

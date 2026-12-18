@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
@@ -1144,7 +1145,7 @@ export class OASQuestionnaire extends OASElement {
   private readonly onKeydown = (e: KeyboardEvent): void => {
     if (!this.shortcutsEnabled()) return
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    if (e.isComposing) return
+    if (isImeKeyEvent(e)) return
     const alt = e.altKey && !e.ctrlKey && !e.metaKey
     const bare = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
     if (!alt && !bare) return

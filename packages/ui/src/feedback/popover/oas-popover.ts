@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
@@ -512,7 +513,7 @@ function unregisterLayer(p: OASPopover): void {
 
 function onDocumentKey(e: KeyboardEvent): void {
   // 内层控件/弹层已消费的 Esc 不再关 popover；IME 组合中的 Esc 用于取消组合，不关浮层
-  if (e.defaultPrevented || e.isComposing) return
+  if (e.defaultPrevented || isImeKeyEvent(e)) return
   if (e.key !== 'Escape') return
   // P4：从栈顶向下找最近一个可 Esc 关闭的层（close-on-escape=false 的层跳过不挡下层）；
   // P5：closeWith 内派发 oas-before-close，preventDefault 即拦截（顶层拦截优先，不继续关下层）。

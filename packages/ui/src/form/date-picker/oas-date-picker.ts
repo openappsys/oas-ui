@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { escapeHtml } from '@oas-ui/core/escape'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import {
@@ -1043,7 +1044,7 @@ export class OASDatePicker extends OASFormElement {
       const ke = e as KeyboardEvent
       if (ke.key === 'Escape' && this.openState) {
         // IME 组合中的 Esc 用于取消组词，不收起面板
-        if (ke.isComposing) return
+        if (isImeKeyEvent(ke)) return
         // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
         ke.preventDefault()
         ke.stopPropagation()
@@ -1757,7 +1758,7 @@ export class OASDatePicker extends OASFormElement {
       if (!this.openState) this.requestOpen(true)
     } else if (e.key === 'Escape' && this.openState) {
       // IME 组合中的 Esc 用于取消组词，不收起面板
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
       // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
       e.stopPropagation()

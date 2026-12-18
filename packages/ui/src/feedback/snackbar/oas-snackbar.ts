@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { hasActiveEscapeLayer } from '../../shared/overlay-stack.js'
 
@@ -295,7 +296,7 @@ export class OASSnackbar extends OASElement {
    *   defaultPrevented 早退，modal 内打开的弹层与 modal 全部收不到 Esc）。
    */
   private static onEscapeKey(e: KeyboardEvent): void {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+    if (e.key !== 'Escape' || e.defaultPrevented || isImeKeyEvent(e)) return
     // 无归属兜底：页面有活跃模态/弹层时零消费放行（Esc 优先服务浮层逐层退出）
     if (hasActiveEscapeLayer()) return
     const heads = [openLists.bottom[0], openLists.top[0]].filter(Boolean) as OASSnackbar[]
@@ -315,7 +316,7 @@ export class OASSnackbar extends OASElement {
    * 吞掉本次 Esc，焦点所在的 snackbar 反而收不到）。
    */
   private readonly onLocalEscapeKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+    if (e.key !== 'Escape' || e.defaultPrevented || isImeKeyEvent(e)) return
     if (!this.opened) return
     e.preventDefault()
     e.stopPropagation()

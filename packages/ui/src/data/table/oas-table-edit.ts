@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import type { ReactiveController } from '@oas-ui/core/oas-element'
 import { editPath } from '@oas-ui/icons/icons/edit'
 import type { EditOption, TableValidationRule, TableColumn, TableEditCapability } from './oas-table.js'
@@ -575,7 +576,7 @@ export class TableEditController implements ReactiveController, TableEditCapabil
     })
     editor.addEventListener('input', (e) => {
       // IME 组合中跳过：双保险（composing 标志 + 事件 isComposing——部分引擎事件先于标志）
-      if (composing || (e as InputEvent).isComposing === true) return
+      if (composing || isImeKeyEvent(e as InputEvent)) return
       live()
     })
   }

@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { pickOnColor as pickOnColorBase } from '../../shared/on-color.js'
 import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
@@ -262,7 +263,7 @@ function unregisterTip(t: OAStooltip): void {
 
 function onTipKey(e: KeyboardEvent): void {
   // 内层控件/弹层已消费的 Esc 不关 tooltip；IME 组合中的 Esc 用于取消组合，不关浮层
-  if (e.defaultPrevented || e.isComposing) return
+  if (e.defaultPrevented || isImeKeyEvent(e)) return
   if (e.key !== 'Escape') return
   const top = tipLayers[tipLayers.length - 1]
   if (!top) return

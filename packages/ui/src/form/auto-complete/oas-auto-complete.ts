@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
@@ -675,7 +676,7 @@ export class OASAutoComplete extends OASFormElement {
   private handleKey(e: KeyboardEvent): void {
     if (this.isFrozen()) return
     // IME 组合期：Enter/方向键交给输入法（确认候选/移动候选光标），不触发选中与导航
-    if (this.composing || e.isComposing) return
+    if (this.composing || isImeKeyEvent(e)) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (!this.openState) {
@@ -1229,11 +1230,11 @@ export class OASAutoComplete extends OASFormElement {
    * - target 在组件外 → 收面板（renderDropdown(false)，与 blur/外点同口径：自由文本组件
    *   无草稿回退）、放行导航（不 preventDefault）；
    * - target 在组件内 → 不拦，既有 input 通道处置（Tab=收面板放行，语义不回退）。
-   * IME 组合期整段交还输入法（this.composing / e.isComposing 双查，与 handleKey 同口径）。
+   * IME 组合期整段交还输入法（this.composing / isImeKeyEvent(e) 双查，与 handleKey 同口径）。
    */
   private handleDocTabKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab') return
-    if (this.composing || e.isComposing) return
+    if (this.composing || isImeKeyEvent(e)) return
     // 修饰键组合（切标签页等）非「离开面板」意图，不收面板
     if (e.altKey || e.ctrlKey || e.metaKey) return
     // 判定用 composedPath（而非 e.target + contains）：嵌套 shadow 场景 target 会 retarget

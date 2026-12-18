@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { escapeHtml } from '@oas-ui/core/escape'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { formatToken, resolveLocale } from '../calendar/date-grid.js'
@@ -1307,7 +1308,7 @@ export class OASTimePicker extends OASFormElement {
       }
     } else if (e.key === 'Escape' && this.openState) {
       // IME 组合中的 Esc 用于取消组词，不收起面板
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
       // 开态真实收起即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
       e.stopPropagation()
@@ -1334,7 +1335,7 @@ export class OASTimePicker extends OASFormElement {
       this.confirm()
     } else if (e.key === 'Escape') {
       // 开态才消费 + IME 组合态不消费（Esc 交还输入法/继续传给底层 modal/drawer）
-      if (e.isComposing || !this.openState) return
+      if (isImeKeyEvent(e) || !this.openState) return
       e.preventDefault()
       e.stopPropagation()
       this.cancel()

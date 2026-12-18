@@ -25,6 +25,10 @@ export default defineConfig({
         replacement: resolve(import.meta.dirname, 'packages/core/src/escape.ts'),
       },
       {
+        find: '@oas-ui/core/ime',
+        replacement: resolve(import.meta.dirname, 'packages/core/src/ime.ts'),
+      },
+      {
         find: '@oas-ui/core/config-context',
         replacement: resolve(import.meta.dirname, 'packages/core/src/config-context.ts'),
       },

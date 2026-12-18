@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { normalizeChoice } from '../../shared/choice.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -14,11 +15,6 @@ const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]
 
 /** 粘贴拆分隔符：分号 / 逗号 / 换行 / 空白（邮箱本地语义不含这些字符，可安全切分） */
 const PASTE_SEP_RE = /[;；,，\s]+/
-
-/** 输入法组合态判定：isComposing 或旧浏览器 keyCode 229 均视为组合中（Enter 选词不触发提交） */
-function isComposing(e: KeyboardEvent): boolean {
-  return e.isComposing || e.keyCode === 229
-}
 
 function isEmail(value: string): boolean {
   return EMAIL_RE.test(value)
@@ -441,7 +437,7 @@ export class OASChipsInput extends OASElement {
     const inputEl = this.inputEl
     if (!inputEl) return
     // IME 组合态防护：中文输入法 Enter/分隔符选词确认不触发提交（isComposing / keyCode 229）
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter' || e.key === ',' || e.key === ';' || e.key === '，' || e.key === '；') {
       e.preventDefault()
       this.commitInput()
@@ -558,7 +554,7 @@ export class OASChipsInput extends OASElement {
   }
 
   private onEditKeydown(e: KeyboardEvent, idx: number): void {
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       this.commitEdit(idx)

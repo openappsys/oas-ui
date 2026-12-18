@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
@@ -1340,7 +1341,7 @@ export class OASColorPicker extends OASElement {
    * combobox「IME 组合期全键交还输入法」口径）；外点关闭等非键盘路径不传事件不受影响。
    */
   private closeByKeyboard(e?: KeyboardEvent): void {
-    if (e?.isComposing) return
+    if (e && isImeKeyEvent(e)) return
     if (this.isLocked() || this.isInline()) return
     this.writeOpenAttr(false)
   }

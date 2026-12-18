@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
@@ -150,7 +151,7 @@ function unregisterLayer(p: OASAvatarGroup): void {
 
 function onDocumentKey(e: KeyboardEvent): void {
   // 内层控件/弹层已消费的 Esc 不关折叠弹层；IME 组合中的 Esc 用于取消组合，不关浮层
-  if (e.defaultPrevented || e.isComposing) return
+  if (e.defaultPrevented || isImeKeyEvent(e)) return
   if (e.key !== 'Escape') return
   const top = openLayers[openLayers.length - 1]
   if (!top) return

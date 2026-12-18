@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -431,7 +432,7 @@ export class OASShareSheet extends OASElement {
     if (!this.hasAttribute('open')) return
     if (e.key === 'Escape') {
       // IME 组合期的 Esc 用于取消组词，不关闭浮层
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
       // 开态真实关闭即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
       e.stopPropagation()
