@@ -557,3 +557,175 @@ test('模态内折叠菜单 Esc 不连带关 modal 且回焦「…」钮：普�
   }
   expect(consoleOf(page)).toEqual([])
 })
+
+test('模态内菜单焦点移至菜单外（顶层链接 / select 触发器）按 Esc：只关菜单不关 modal 且不抢焦', async ({ page }) => {
+  const selectOptions = JSON.stringify([
+    { label: '苹果', value: 'apple' },
+    { label: '香蕉', value: 'banana' },
+  ])
+  await openFixture(
+    page,
+    `<oas-modal id="m-out-plain" title="普通模态">
+      <oas-breadcrumb id="bc-out-plain" collapsed max-items="4" items='${LONG_ITEMS}'></oas-breadcrumb>
+      <oas-select id="sel-out-plain" options='${selectOptions}' placeholder="选择水果"></oas-select>
+    </oas-modal>
+    <oas-modal id="m-out-tl" top-layer title="顶层模态">
+      <oas-breadcrumb id="bc-out-tl" collapsed max-items="4" items='${LONG_ITEMS}'></oas-breadcrumb>
+      <oas-select id="sel-out-tl" options='${selectOptions}' placeholder="选择水果"></oas-select>
+    </oas-modal>`,
+    '__qa_bcp_modal_outside_esc__',
+  )
+
+  for (const mode of [
+    { modalId: 'm-out-plain', bcId: 'bc-out-plain', selId: 'sel-out-plain' },
+    { modalId: 'm-out-tl', bcId: 'bc-out-tl', selId: 'sel-out-tl' },
+  ]) {
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.modalId)
+    await page.waitForFunction(
+      ({ modalId, finder }) => {
+        const host = (eval(finder) as (i: string, c?: string) => HTMLElement | null)(modalId, 'modal')
+        const dialog = host?.shadowRoot?.querySelector<HTMLElement>('[part="dialog"]')
+        return !!dialog && dialog.getBoundingClientRect().height > 0
+      },
+      { modalId: mode.modalId, finder: HOST_FINDER },
+      { timeout: 8000 },
+    )
+
+    for (const target of ['topLink', 'selectTrigger'] as const) {
+      const pt = await shadowCenter(page, mode.bcId, '.ellipsis-btn')
+      await page.mouse.click(pt.x, pt.y)
+      await waitPortaled(page, mode.bcId, '.ellipsis-dropdown')
+
+      // 菜单保持打开，焦点移到菜单外（bc 顶层链接或 select 触发器）
+      await page.evaluate(
+        ({ bcId, selId, target }) => {
+          if (target === 'topLink') {
+            const links = document.getElementById(bcId)!.shadowRoot!.querySelectorAll<HTMLElement>('a[part="link"]')
+            links[links.length - 1]!.focus()
+          } else {
+            document.getElementById(selId)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.focus()
+          }
+        },
+        { ...mode, target },
+      )
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(
+        ({ bcId, finder }) => (eval(finder) as (i: string) => HTMLElement | null)(bcId) === null,
+        { bcId: mode.bcId, finder: HOST_FINDER },
+      )
+      const state = await page.evaluate(
+        ({ modalId, bcId, selId, target, finder }) => {
+          const find = eval(finder) as (i: string, c?: string) => HTMLElement | null
+          const modal = document.getElementById(modalId)!
+          const modalHost = find(modalId, 'modal')!
+          const bc = document.getElementById(bcId)!
+          const ae = bc.shadowRoot!.activeElement ?? document.getElementById(selId)!.shadowRoot!.activeElement
+          return {
+            bcHostGone: find(bcId) === null,
+            bcExpanded: bc.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded'),
+            focusKept:
+              target === 'topLink'
+                ? ae === bc.shadowRoot!.querySelector('a[href="#feedback"]')
+                : ae === document.getElementById(selId)!.shadowRoot!.querySelector('[part="trigger"]'),
+            modalVisible: modal.hasAttribute('visible'),
+            hostOpen: modalHost.tagName === 'DIALOG' ? (modalHost as HTMLDialogElement).open === true : true,
+            breadcrumbHosts: document.querySelectorAll('.oas-portal-breadcrumb').length,
+          }
+        },
+        { ...mode, target, finder: HOST_FINDER },
+      )
+      expect(state, `${mode.modalId} ${target} 聚焦时 Esc 只收菜单不关 modal`).toEqual({
+        bcHostGone: true,
+        bcExpanded: 'false',
+        focusKept: true,
+        modalVisible: true,
+        hostOpen: true,
+        breadcrumbHosts: 0,
+      })
+    }
+
+    await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), mode.modalId)
+    await page.waitForFunction(
+      ({ modalId, finder }) =>
+        (eval(finder) as (i: string, c?: string) => HTMLElement | null)(modalId, 'modal') === null,
+      { modalId: mode.modalId, finder: HOST_FINDER },
+      { timeout: 8000 },
+    )
+  }
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('模态内菜单未收直接关闭或移除 modal：零 .oas-portal-breadcrumb 孤儿宿主，重开不复活', async ({ page }) => {
+  await openFixture(
+    page,
+    `<oas-modal id="m-orphan" title="孤儿宿主回归">
+      <oas-breadcrumb id="bc-orphan" collapsed max-items="2" items='${LONG_ITEMS}'></oas-breadcrumb>
+    </oas-modal>`,
+    '__qa_bcp_modal_orphan__',
+  )
+
+  await page.evaluate(() => document.getElementById('m-orphan')!.setAttribute('visible', ''))
+  await page.waitForFunction(
+    (finder) => {
+      const host = (eval(finder) as (i: string, c?: string) => HTMLElement | null)('m-orphan', 'modal')
+      const dialog = host?.shadowRoot?.querySelector<HTMLElement>('[part="dialog"]')
+      return !!dialog && dialog.getBoundingClientRect().height > 0
+    },
+    HOST_FINDER,
+    { timeout: 8000 },
+  )
+
+  // 菜单开着直接关 modal（不收菜单）
+  const pt = await shadowCenter(page, 'bc-orphan', '.ellipsis-btn')
+  await page.mouse.click(pt.x, pt.y)
+  await waitPortaled(page, 'bc-orphan', '.ellipsis-dropdown')
+  await page.evaluate(() => document.getElementById('m-orphan')!.removeAttribute('visible'))
+  await page.waitForFunction(
+    (finder) => (eval(finder) as (i: string, c?: string) => HTMLElement | null)('m-orphan', 'modal') === null,
+    HOST_FINDER,
+    { timeout: 8000 },
+  )
+  const afterClose = await page.evaluate(() => ({
+    breadcrumbHosts: document.querySelectorAll('.oas-portal-breadcrumb').length,
+    expanded: document
+      .getElementById('bc-orphan')!
+      .shadowRoot!.querySelector('.ellipsis-btn')!
+      .getAttribute('aria-expanded'),
+    panelOpen: document
+      .getElementById('bc-orphan')!
+      .shadowRoot!.querySelector('.ellipsis-dropdown')!
+      .classList.contains('open'),
+  }))
+  expect(afterClose).toEqual({ breadcrumbHosts: 0, expanded: 'false', panelOpen: false })
+
+  // 重开 modal：不因残留 openDropdowns 复活菜单宿主
+  await page.evaluate(() => document.getElementById('m-orphan')!.setAttribute('visible', ''))
+  await page.waitForFunction(
+    (finder) => {
+      const host = (eval(finder) as (i: string, c?: string) => HTMLElement | null)('m-orphan', 'modal')
+      const dialog = host?.shadowRoot?.querySelector<HTMLElement>('[part="dialog"]')
+      return !!dialog && dialog.getBoundingClientRect().height > 0
+    },
+    HOST_FINDER,
+    { timeout: 8000 },
+  )
+  expect(await page.evaluate(() => document.querySelectorAll('.oas-portal-breadcrumb').length)).toBe(0)
+  expect(
+    await page.evaluate(() =>
+      document.getElementById('bc-orphan')!.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded'),
+    ),
+  ).toBe('false')
+
+  // 再次开菜单后直接 remove 整个 modal：同样零孤儿宿主
+  const pt2 = await shadowCenter(page, 'bc-orphan', '.ellipsis-btn')
+  await page.mouse.click(pt2.x, pt2.y)
+  await waitPortaled(page, 'bc-orphan', '.ellipsis-dropdown')
+  await page.evaluate(() => document.getElementById('m-orphan')!.remove())
+  expect(
+    await page.evaluate(() => ({
+      breadcrumbHosts: document.querySelectorAll('.oas-portal-breadcrumb').length,
+      modalHosts: document.querySelectorAll('.oas-portal-modal').length,
+    })),
+  ).toEqual({ breadcrumbHosts: 0, modalHosts: 0 })
+  expect(consoleOf(page)).toEqual([])
+})

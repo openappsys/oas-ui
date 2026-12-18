@@ -5,6 +5,7 @@ import { isRtl } from '../../shared/direction.js'
 import { safeUrl } from '../../shared/safe-url.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
 
 export interface BreadcrumbItem {
@@ -410,6 +411,8 @@ export class OASBreadcrumb extends OASElement {
   /** 开态滚动/尺寸跟随监听标记与 rAF 句柄 */
   private followBound = false
   private followRaf = 0
+  /** 当前打开下拉的共享 Esc 层释放句柄（开态压栈、关态/断连幂等释放） */
+  private releaseEscapeLayer: (() => void) | null = null
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -441,7 +444,9 @@ export class OASBreadcrumb extends OASElement {
   }
 
   override disconnectedCallback(): void {
-    // 断连立即拆 portal 会话与全局监听（基类 cleanup 在重连后已清空，显式覆盖保证二次断连同样无孤儿）
+    // 断连清空展开态并立即拆 portal 会话 / Esc 层 / 全局监听（基类 cleanup 在重连后已清空，显式覆盖保证二次断连同样无孤儿）；
+    // 外层 modal 关闭拆会话把开态子组件搬回隐藏壳时，重连 update 不因残留 openDropdowns 重新挂出菜单宿主
+    this.openDropdowns.clear()
     this.destroyPortal()
     removeOutsideDismiss(this.handleOutsideClick)
     super.disconnectedCallback()
@@ -1019,12 +1024,58 @@ export class OASBreadcrumb extends OASElement {
     if (active) {
       this.placePanel(active.panel, active.btn)
     }
-    // 断连态不挂全局外点监听（重连由 update → syncDropdowns 幂等补挂）
+    // 断连态不挂全局外点监听与 Esc 层（重连由 update → syncDropdowns 幂等补挂）
     if (active && this.isConnected) {
+      this.armEscapeLayer()
       addOutsideDismiss(this.handleOutsideClick)
     } else {
+      this.releaseEscape()
       removeOutsideDismiss(this.handleOutsideClick)
     }
+  }
+
+  /** shadow 内当前焦点元素（happy-dom 在无焦点记录或焦点在树外时 activeElement 可能抛错，包一层兜底） */
+  private activeInShadow(root: ShadowRoot | null | undefined): HTMLElement | null {
+    if (!root) return null
+    try {
+      return root.activeElement as HTMLElement | null
+    } catch {
+      return null
+    }
+  }
+
+  /** 真实焦点是否落在当前打开菜单的面板或触发钮内（拆会话前先判定，兼容 portal 与原位两种形态） */
+  private isFocusWithinMenu(ctrl: { key: string; panel: HTMLElement; btn: HTMLElement } | null): boolean {
+    if (!ctrl) return false
+    if (this.activeInShadow(this.shadow) === ctrl.btn) return true
+    const root = ctrl.panel.getRootNode()
+    if (!(root instanceof ShadowRoot)) return false
+    const ae = this.activeInShadow(root)
+    return !!ae && (ae === ctrl.panel || ctrl.panel.contains(ae))
+  }
+
+  /** 压入共享 Esc 层：焦点在菜单外时按 Esc 也只收当前菜单（不抢焦），消费后不再穿透给底层 modal */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'breadcrumb',
+      active: () => this.openDropdowns.size > 0,
+      handle: () => {
+        const ctrl = this.currentOpenControl()
+        const focusInMenu = this.isFocusWithinMenu(ctrl)
+        const key = ctrl?.key
+        this.openDropdowns.clear()
+        this.syncDropdowns()
+        if (focusInMenu && key) this.focusTrigger(key)
+        return true
+      },
+    })
+  }
+
+  /** 幂等释放共享 Esc 层并置空，防幽灵层吞掉后续 Esc */
+  private releaseEscape(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
   }
 
   // ===== 下拉 portal 会话与开态跟随 =====
@@ -1084,8 +1135,9 @@ export class OASBreadcrumb extends OASElement {
     }
   }
 
-  /** 拆 portal 会话：停跟随监听、面板按原锚点还原回组件 shadow、清 portal 内联定位、宿主移除零孤儿 */
+  /** 拆 portal 会话：释放 Esc 层、停跟随监听、面板按原锚点还原回组件 shadow、清 portal 内联定位、宿主移除零孤儿 */
   private destroyPortal(): void {
+    this.releaseEscape()
     this.syncScrollFollow(false)
     const session = this.portalSession
     this.portalSession = null

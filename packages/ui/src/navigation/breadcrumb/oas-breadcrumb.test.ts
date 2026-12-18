@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASBreadcrumb } from './index.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 const ITEMS = JSON.stringify([{ label: '首页', href: '/' }, { label: '组件', href: '/components' }, { label: '按钮' }])
 
@@ -1072,6 +1073,71 @@ describe('OASBreadcrumb 默认 portal（缺省 portal="on"）', () => {
     expect(ev.defaultPrevented).toBe(true)
     expect(hostOf(el) === undefined).toBe(true)
     expect(el.shadowRoot!.activeElement ?? document.activeElement).toBe(ddBtn)
+  })
+
+  it('Esc（焦点在菜单与触发器外）经共享 Esc 层只收菜单不抢焦，消费事件不穿透底层', () => {
+    const outside = document.createElement('button')
+    outside.id = 'bc-outside-btn'
+    outside.textContent = '菜单外按钮'
+    document.body.appendChild(outside)
+    const releaseLower = pushEscapeLayer({
+      name: 'lower-modal',
+      handle: () => {
+        lowerCalls++
+        return true
+      },
+    })
+    let lowerCalls = 0
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    try {
+      btn.click()
+      expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+      outside.focus()
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      outside.dispatchEvent(ev)
+      expect(ev.defaultPrevented, '共享 Esc 层消费本次 Esc').toBe(true)
+      expect(lowerCalls, '不穿透给底层浮层').toBe(0)
+      expect(hostOf(el) === undefined, '菜单宿主已回收').toBe(true)
+      expect(btn.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement, '焦点在菜单外时不抢焦回 … 钮').toBe(outside)
+
+      // 原位态焦点在组件内其他链接（非触发钮/菜单）时同样不抢焦
+      el.setAttribute('portal', 'off')
+      btn.click()
+      const homeLink = el.shadowRoot!.querySelector<HTMLAnchorElement>('a[part="link"]')!
+      homeLink.focus()
+      const ev2 = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+      homeLink.dispatchEvent(ev2)
+      expect(ev2.defaultPrevented).toBe(true)
+      expect(lowerCalls).toBe(0)
+      expect(el.shadowRoot!.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
+      expect(el.shadowRoot!.activeElement).toBe(homeLink)
+    } finally {
+      releaseLower()
+      outside.remove()
+    }
+  })
+
+  it('断连重连清空 openDropdowns 与 Esc 层：移入隐藏容器不复活菜单宿主，aria-expanded 复位', () => {
+    const shell = document.createElement('div')
+    shell.id = 'bc-hidden-shell'
+    shell.style.display = 'none'
+    document.body.appendChild(shell)
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+
+    // 模拟外层 modal 关闭拆 portal 时把开态子组件搬回隐藏壳（同步断连 + 重连）
+    shell.appendChild(el)
+    expect(document.querySelectorAll('[data-oas-breadcrumb-portal]').length, '重连隐藏壳不重新挂出孤儿宿主').toBe(0)
+    expect(el.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded')).toBe('false')
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
+
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '断连后无幽灵 Esc 层残留').toBe(false)
   })
 
   it('portal 态 fixed 定位：LTR 左缘对齐、水平回折、垂直翻转与可视带夹取', async () => {
