@@ -19,6 +19,7 @@
 | [**menubar 子菜单默认 portal 与嵌入边界终稿**](./PRD.md#未发布menubar-子菜单默认-portal-与嵌入边界终稿) | menubar 桌面多级子菜单默认 portal + append-to 优先 + 共享 Esc 层 | ✅ |
 | [**单测环境分流与 IME 守卫统一**](./PRD.md#未发布单测环境分流与-ime-守卫统一及-ci-红项修复) | Vitest node/dom 双项目 + core/ime 谓词归一 + CI 红项修复 | ✅ |
 | [**Agent 按需读取契约与宿主接线体检**](./PRD.md#未发布agent-按需读取契约与宿主接线只读体检) | 单页 .md / manifest / deprecations 镜像 + doctor 只读体检 | ✅ |
+| [**组件反例与无障碍对比度语料**](./PRD.md#未发布组件反例与无障碍状态对比度单源语料) | antiPatterns / accessibilityMatrix 单源语料 + 6 高频件回填 | ✅ |
 
 ## v2.7.1（2026-12-09）
 

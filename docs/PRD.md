@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：组件反例与无障碍状态对比度单源语料
+
+- 形态：① **生成链扩展**：`docs/api-descriptions.{zh,en}.json` 每个 tag 支持可选 `antiPatterns: string[]` 与 `accessibilityMatrix: [{ target, criterion, ratio, states }]`（`states` 支持 `{ name, exempt: true }` 豁免标注，豁免项比值填 `—`）；`scripts/api-docs/gen.mjs` 在 `## API` 各 tag 表格之后幂等生成 `#### 反例与边界` 与 `#### 无障碍状态与对比度`（四列表格，单元格竖线自动转义），未填组件输出零变化，`api:check` 可检出 JSON 与 md 漂移。② **高频件回填**：`button` / `input` / `select` / `modal` / `tag` / `table` 中英各 4 条反例与 4~5 条状态×比值矩阵（文字 4.5:1、非文本焦点环/图标 3:1、Disabled 豁免），内容以组件源码与既有 axe/交互测试为据。③ **文档区收束**：`select` / `modal` / `table` 原滞留于 `## API` 末尾的手写说明移至独立 `## 备注` / `## Notes`，`## API` 保持纯生成区。④ **测试挂接**：`scripts/api-docs/gen.test.mjs`（`pnpm api:test`）覆盖双语渲染、豁免态、转义、幂等与漂移检出，并接入 `release:check:test`。
+- 边界与不做项：不引入平行手写 `.doc.mjs` 语料库，全部复用 `api-descriptions` → `api:gen` → `llms:gen` 单源链；矩阵比值为 WCAG 2.1 AA 要求阈值而非各 token 实测值，不替代运行时 axe 门禁；不强制一次性回填全部组件，其余组件按需增量补充。
+- 验收：`api:gen` 重复运行 0 页改写；`api:check`、`api:test`、`llms:check`、`docs:zh-en`、`check:md-anchors`、`lint:md` 全绿；6 组件中英页新小节在文档站亮/暗主题下表格与列表排版正常、无横向溢出、console 零告警；手写备注原文零丢失。
+
+---
+
 ## 未发布：Agent 按需读取契约与宿主接线只读体检
 
 - 形态：① **站点结构化契约镜像**：文档站 `buildEnd` 在既有单页 `.md` 镜像之外，将 `docs/api-manifest/*.json` 与 `docs/deprecations.json` 复制进构建产物 `/api-manifest/` 与 `/deprecations.json`（只写 `outDir`、不写 `public/`，避免 dev 路由冲突），纯浏览器 Agent 可同源 HTTP 按需读取。② **按需读取优先级**：`llms.txt` 与 `skills/using-oas-ui/SKILL.md` 统一登记「单页 `.md` 镜像 → `api-manifest/oas-<name>.json` → `deprecations.json` → 跨组件检索再读 `llms-full.txt`」。③ **零依赖宿主只读体检**：`scripts/doctor/check-host.mjs`（`pnpm run doctor <目标> [--json]`）检查 `missing-theme` / `unregistered-tag` / `internal-dist-import`（FAIL）与 `hardcoded-color` / `vue-hijack-attr` / `icon-register`（WARN），标签→注册入口关系从 `@oas-ui/ui` 实际静态 import 与注册调用推导（兼容 `for-of` 元组注册与压缩产物反引号字面量），有 FAIL 退出码 `1`、参数错误 `2`、其余 `0`；自测接入 `release:check:test`。④ **指南页**：新增中英《AI / Agent 接入》页并纳入对比度基线零违规清单。
