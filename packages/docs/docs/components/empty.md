@@ -202,6 +202,6 @@ description: 空数据时的占位展示，支持标题、富内容描述、图�
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-empty-desc-size` | `var(--oas-font-size-md)` |
-| `--oas-empty-icon-color` | `var(--oas-color-text-secondary)` |
-| `--oas-empty-title-size` | `var(--oas-font-size-lg)` |
+| `--oas-empty-desc-size`（派生） | `var(--oas-font-size-md)` |
+| `--oas-empty-icon-color`（派生） | `var(--oas-color-text-secondary)` |
+| `--oas-empty-title-size`（派生） | `var(--oas-font-size-lg)` |

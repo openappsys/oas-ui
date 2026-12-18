@@ -735,9 +735,9 @@ onMounted(async () => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-tabs-badge-bg` | `var(--oas-color-danger)` |
-| `--oas-tabs-badge-color` | `var(--oas-color-text-on-danger)` |
-| `--oas-tabs-indicator-color` | `var(--oas-color-primary)` |
+| `--oas-tabs-badge-bg`（派生） | `var(--oas-color-danger)` |
+| `--oas-tabs-badge-color`（派生） | `var(--oas-color-text-on-danger)` |
+| `--oas-tabs-indicator-color`（派生） | `var(--oas-color-primary)` |
 | `--oas-tabs-indicator-size` | `2px` |
 
 ### oas-tab-panel

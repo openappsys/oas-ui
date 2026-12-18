@@ -169,6 +169,89 @@
       "name": "footer"
     }
   ],
+  "parts": [
+    {
+      "name": "back"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "breadcrumb"
+    },
+    {
+      "name": "check"
+    },
+    {
+      "name": "confirm"
+    },
+    {
+      "name": "crumbs"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "empty-back"
+    },
+    {
+      "name": "empty-text"
+    },
+    {
+      "name": "error-row"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "hints"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "loading"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "option-desc"
+    },
+    {
+      "name": "option-icon"
+    },
+    {
+      "name": "option-label"
+    },
+    {
+      "name": "option-shortcut"
+    },
+    {
+      "name": "overlay"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "retry"
+    },
+    {
+      "name": "search"
+    },
+    {
+      "name": "separator"
+    },
+    {
+      "name": "view"
+    },
+    {
+      "name": "view-slot"
+    },
+    {
+      "name": "virtual-list"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

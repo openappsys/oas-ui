@@ -63,5 +63,5 @@ The default foreground uses `--oas-color-text-primary` and the background is con
 | CSS Variable | Description | Default |
 | --- | --- | --- |
 | `--oas-status-bar-bg` | Background (transparent by default; the host decides whether to paint it) | `transparent` |
-| `--oas-status-bar-color` | Foreground color (the `color` attribute writes the same variable) | `var(--oas-color-text-primary)` |
+| `--oas-status-bar-color` (derived) | Foreground color (the `color` attribute writes the same variable) | `var(--oas-color-text-primary)` |
 | `--oas-status-bar-height` | Height override (the `height` attribute writes the same variable) | `env(safe-area-inset-top, 0px)` |

@@ -120,8 +120,8 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-highlight-bg` | `color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)` |
-| `--oas-highlight-color` | `var(--oas-color-text-primary)` |
+| `--oas-highlight-bg` (derived) | `color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)` |
+| `--oas-highlight-color` (derived) | `var(--oas-color-text-primary)` |
 
 #### Parts
 

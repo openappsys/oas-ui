@@ -50,22 +50,57 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "backdrop",
+      "visualProps": [
+        "open",
+        "passive"
+      ]
+    },
+    {
+      "name": "content",
+      "visualProps": [
+        "passive"
+      ]
+    },
+    {
+      "name": "handle",
+      "visualProps": [
+        "passive"
+      ]
+    },
+    {
+      "name": "sheet",
+      "visualProps": [
+        "open",
+        "passive"
+      ]
+    },
+    {
+      "name": "status"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-keyboard-inset",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-bottom-sheet-max-height",
-      "default": "85vh"
+      "default": "85vh",
+      "visibility": "public"
     }
   ],
   "unresolved": []

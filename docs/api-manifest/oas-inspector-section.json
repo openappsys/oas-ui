@@ -45,18 +45,53 @@
       "name": "extra"
     }
   ],
+  "parts": [
+    {
+      "name": "section"
+    },
+    {
+      "name": "section-body"
+    },
+    {
+      "name": "section-body-wrap",
+      "visualProps": [
+        "open"
+      ]
+    },
+    {
+      "name": "section-extra"
+    },
+    {
+      "name": "section-header"
+    },
+    {
+      "name": "section-heading"
+    },
+    {
+      "name": "section-toggle"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-inspector-divider-color",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-inspector-section-header-height",
-      "default": "36px"
+      "default": "36px",
+      "visibility": "public"
     },
     {
       "name": "--oas-inspector-section-header-fg",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     }
   ],
   "unresolved": []

@@ -158,8 +158,8 @@ actions 默认挂 inline-end 侧（LTR 右侧，左滑露出）；`side="start"`
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-swipe-cell-actions-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-swipe-cell-bg` | `var(--oas-color-bg)` |
+| `--oas-swipe-cell-actions-bg`（派生） | `var(--oas-color-bg-hover)` |
+| `--oas-swipe-cell-bg`（派生） | `var(--oas-color-bg)` |
 | `--oas-swipe-cell-offset` | `0px` |
 
 <script setup>

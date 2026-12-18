@@ -403,16 +403,16 @@ description: 基础按钮组件，原生 <button> 增强。
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-button-active-tint` | 选中态着色主通道（active-tint 属性注入；预设名解析为 --oas-preset-*-text 档，字面色原样）；消费于选中态文字/描边/淡底与实底 | `var(--oas-color-primary)` |
-| `--oas-button-active-tint-on` | 实底选中（primary 等）的文字色：自定义 tint 按 WCAG 对比度在黑/白中择优；未注入时回落 --oas-color-text-on-primary | `var(--oas-color-text-on-primary)` |
-| `--oas-button-active-tint-text` | 选中态文字安全档：tint 的主题感知加深/提亮混合（light 掺近黑、dark 掺近白；预设名直接用 -text 档 token）——软底选中与 text 形态选中的文字 | `var(--oas-color-primary-text)` |
-| `--oas-button-bg` | — | `var(--oas-color-primary)` |
-| `--oas-button-color` | — | `var(--oas-color-text-primary)` |
-| `--oas-button-color-deep` | 自定义色（`color`）的文字安全档：hover/active 及 outlined/dashed/filled 文字的加深混合色（组件按 `--oas-deep-mix` / `--oas-deep-sink` 注入；无自定义色时不生效） | `var(--btn-color, var(--oas-color-text-primary))` |
-| `--oas-button-group-radius` | — | `var(--oas-radius-md)` |
+| `--oas-button-active-tint`（派生） | 选中态着色主通道（active-tint 属性注入；预设名解析为 --oas-preset-*-text 档，字面色原样）；消费于选中态文字/描边/淡底与实底 | `var(--oas-color-primary)` |
+| `--oas-button-active-tint-on`（派生） | 实底选中（primary 等）的文字色：自定义 tint 按 WCAG 对比度在黑/白中择优；未注入时回落 --oas-color-text-on-primary | `var(--oas-color-text-on-primary)` |
+| `--oas-button-active-tint-text`（派生） | 选中态文字安全档：tint 的主题感知加深/提亮混合（light 掺近黑、dark 掺近白；预设名直接用 -text 档 token）——软底选中与 text 形态选中的文字 | `var(--oas-color-primary-text)` |
+| `--oas-button-bg`（派生） | — | `var(--oas-color-primary)` |
+| `--oas-button-color`（派生） | — | `var(--oas-color-text-primary)` |
+| `--oas-button-color-deep`（派生） | 自定义色（`color`）的文字安全档：hover/active 及 outlined/dashed/filled 文字的加深混合色（组件按 `--oas-deep-mix` / `--oas-deep-sink` 注入；无自定义色时不生效） | `var(--btn-color, var(--oas-color-text-primary))` |
+| `--oas-button-group-radius`（派生） | — | `var(--oas-radius-md)` |
 | `--oas-button-group-width` | — | `auto` |
-| `--oas-button-height` | 按钮高度开口（默认回落尺寸档值）；swipe-cell actions 等需要按钮填满行高的场景经 ::slotted 注入 100%（swipe-cell 已内建注入） | `var(--oas-control-height-md)` |
-| `--oas-button-on-color` | — | `var(--oas-color-text-on-primary)` |
+| `--oas-button-height`（派生） | 按钮高度开口（默认回落尺寸档值）；swipe-cell actions 等需要按钮填满行高的场景经 ::slotted 注入 100%（swipe-cell 已内建注入） | `var(--oas-control-height-md)` |
+| `--oas-button-on-color`（派生） | — | `var(--oas-color-text-on-primary)` |
 
 #### 反例与边界
 

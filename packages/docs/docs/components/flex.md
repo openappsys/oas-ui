@@ -232,5 +232,5 @@ description: 基于 CSS Flexbox 的布局容器，通过属性控制方向、主
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-flex-direction` | `var(--oas-flex-direction-cq, ${dirBase})` |
-| `--oas-flex-gap` | `var(--oas-flex-gap-cq, ${gapBase})` |
+| `--oas-flex-direction`（派生） | `var(--oas-flex-direction-cq, ${dirBase})` |
+| `--oas-flex-gap`（派生） | `var(--oas-flex-gap-cq, ${gapBase})` |

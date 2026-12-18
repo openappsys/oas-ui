@@ -336,7 +336,7 @@ Combination semantics: `simple` takes priority over `progress-dot` / `navigation
 | `--oas-steps-arrow` | Convex tip horizontal depth of arrow segments (deeper = blunter tip); tied to the clip-path polygon | `10px` |
 | `--oas-steps-arrow-gap` | Gap between arrow segments; `0` makes them interlock flush | `0px` |
 | `--oas-steps-arrow-item-bg-{1..8}` | Per-segment background override (applies by DOM position, not data index); beyond 8 segments falls back to the status color | — |
-| `--oas-steps-item-bg` | Segment background for the current status (color-mix per status) | `var(--oas-color-bg-hover)` |
+| `--oas-steps-item-bg` (derived) | Segment background for the current status (color-mix per status) | `var(--oas-color-bg-hover)` |
 
 State rules: an explicit `status` (`wait` / `process` / `finish` / `error`) takes priority; otherwise it is derived from `current` — index `< current` is `finish` (✓), `=== current` is `process`, and the rest are `wait`.
 

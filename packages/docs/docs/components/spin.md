@@ -340,9 +340,9 @@ onMounted(async () => {
 | --- | --- | --- |
 | `--oas-spin-border-width` | 线宽（环形边框 / 进度条）；xs、small 档为 `2px` | `3px` |
 | `--oas-spin-duration` | 旋转周期 | `0.8s` |
-| `--oas-spin-indicator-color` | 指示器颜色 | `var(--oas-color-primary)` |
-| `--oas-spin-mask-bg` | 遮罩背景（包裹态 / 全屏态） | `color-mix(in srgb, var(--oas-color-bg) 70%, transparent)` |
-| `--oas-spin-track-color` | 轨道色（环形底轨 / 进度槽） | `var(--oas-color-bg-hover)` |
+| `--oas-spin-indicator-color`（派生） | 指示器颜色 | `var(--oas-color-primary)` |
+| `--oas-spin-mask-bg`（派生） | 遮罩背景（包裹态 / 全屏态） | `color-mix(in srgb, var(--oas-color-bg) 70%, transparent)` |
+| `--oas-spin-track-color`（派生） | 轨道色（环形底轨 / 进度槽） | `var(--oas-color-bg-hover)` |
 | `--oas-spin-z-index` | 全屏层级 | `3500` |
 
 ### 静态方法

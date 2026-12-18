@@ -251,38 +251,122 @@
       "name": "template[slot=\"custom-thumb\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "fill",
+      "visualProps": [
+        "disabled",
+        "vertical"
+      ]
+    },
+    {
+      "name": "input"
+    },
+    {
+      "name": "input-sep"
+    },
+    {
+      "name": "inputs",
+      "visualProps": [
+        "vertical"
+      ]
+    },
+    {
+      "name": "levels"
+    },
+    {
+      "name": "mark"
+    },
+    {
+      "name": "marks",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "slider",
+      "visualProps": [
+        "vertical"
+      ]
+    },
+    {
+      "name": "thumb"
+    },
+    {
+      "name": "thumb-overlays"
+    },
+    {
+      "name": "tip"
+    },
+    {
+      "name": "track"
+    },
+    {
+      "name": "track-inputs"
+    },
+    {
+      "name": "track-wrap",
+      "visualProps": [
+        "disabled",
+        "vertical"
+      ]
+    },
+    {
+      "name": "wrap",
+      "visualProps": [
+        "vertical"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-slider-height",
-      "default": "200px"
+      "default": "200px",
+      "visibility": "public"
     },
     {
       "name": "--oas-slider-track-size",
-      "default": "4px"
+      "default": "4px",
+      "visibility": "public"
     },
     {
       "name": "--oas-slider-track",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-slider-track-image",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-slider-thumb-size",
-      "default": "14px"
+      "default": "14px",
+      "visibility": "public"
     },
     {
       "name": "--oas-slider-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-slider-value-width",
-      "default": "72px"
+      "default": "72px",
+      "visibility": "public"
     },
     {
       "name": "--oas-slider-accent",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

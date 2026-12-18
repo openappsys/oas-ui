@@ -136,16 +136,16 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-page-loading-bar` | 进度条颜色 | `var(--oas-color-primary)` |
-| `--oas-page-loading-bg` | 面板背景 | `var(--oas-color-bg)` |
+| `--oas-page-loading-bar`（派生） | 进度条颜色 | `var(--oas-color-primary)` |
+| `--oas-page-loading-bg`（派生） | 面板背景 | `var(--oas-color-bg)` |
 | `--oas-page-loading-blur` | 遮罩背景模糊 | `none` |
-| `--oas-page-loading-color` | 面板文字色 | `var(--oas-color-text-primary)` |
-| `--oas-page-loading-mask` | 全屏遮罩色 | `var(--oas-color-overlay)` |
+| `--oas-page-loading-color`（派生） | 面板文字色 | `var(--oas-color-text-primary)` |
+| `--oas-page-loading-mask`（派生） | 全屏遮罩色 | `var(--oas-color-overlay)` |
 | `--oas-page-loading-max-width` | 面板最大宽度 | `360px` |
 | `--oas-page-loading-pulse-duration` | 骨架脉冲周期 | `1.4s` |
-| `--oas-page-loading-shadow` | 面板阴影 | `0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)` |
-| `--oas-page-loading-skeleton` | 骨架行颜色 | `color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)` |
+| `--oas-page-loading-shadow`（派生） | 面板阴影 | `0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)` |
+| `--oas-page-loading-skeleton`（派生） | 骨架行颜色 | `color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)` |
 | `--oas-page-loading-spin-duration` | 转菊花旋转周期 | `0.9s` |
-| `--oas-page-loading-spinner-color` | 转菊花颜色 | `var(--oas-color-primary)` |
+| `--oas-page-loading-spinner-color`（派生） | 转菊花颜色 | `var(--oas-color-primary)` |
 | `--oas-page-loading-spinner-size` | 转菊花尺寸 | `32px` |
-| `--oas-page-loading-track` | 进度轨道颜色 | `color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)` |
+| `--oas-page-loading-track`（派生） | 进度轨道颜色 | `color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)` |

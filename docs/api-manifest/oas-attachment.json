@@ -67,6 +67,50 @@
       "name": "media"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "attachment",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "description",
+      "visualProps": [
+        "state"
+      ]
+    },
+    {
+      "name": "download"
+    },
+    {
+      "name": "media",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "progress"
+    },
+    {
+      "name": "remove"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "title",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "trigger"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

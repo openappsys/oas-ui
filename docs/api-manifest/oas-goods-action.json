@@ -38,10 +38,46 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "badge"
+    },
+    {
+      "name": "bar"
+    },
+    {
+      "name": "button"
+    },
+    {
+      "name": "button-spinner"
+    },
+    {
+      "name": "button-text"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "icon-button"
+    },
+    {
+      "name": "icons"
+    },
+    {
+      "name": "label"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-goods-action-item-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     }
   ],
   "unresolved": []

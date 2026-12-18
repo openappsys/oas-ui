@@ -41,6 +41,11 @@
   "methods": [],
   "events": [],
   "slots": [],
+  "parts": [
+    {
+      "name": "time"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

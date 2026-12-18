@@ -115,42 +115,80 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "item"
+    },
+    {
+      "name": "like"
+    },
+    {
+      "name": "stage"
+    },
+    {
+      "name": "track"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-barrage-height",
-      "default": "200px"
+      "default": "200px",
+      "visibility": "public"
     },
     {
       "name": "--oas-barrage-bg",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-barrage-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-barrage-tracks",
-      "default": "3"
+      "default": "3",
+      "visibility": "public"
     },
     {
       "name": "--oas-barrage-item-bg",
-      "default": "color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-barrage-item-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-barrage-font-size",
-      "default": "var(--oas-font-size-md)"
+      "default": "var(--oas-font-size-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-md)",
+      "defaultToken": "--oas-font-size-md"
     },
     {
       "name": "--oas-barrage-item-hover-bg",
-      "default": "color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-barrage-stage-width",
-      "default": "800px"
+      "default": "800px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -420,7 +420,7 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-pagination-font` | `var(--oas-font-size-md)` |
-| `--oas-pagination-height` | `var(--oas-control-height-md)` |
+| `--oas-pagination-font` (derived) | `var(--oas-font-size-md)` |
+| `--oas-pagination-height` (derived) | `var(--oas-control-height-md)` |
 
 Page numbers are omitted automatically when out of range, and the first/last flip buttons are disabled at the boundaries.

@@ -41,6 +41,7 @@ const nodeOnlyTests = [
   // theme：CSS 源文本检查
   'packages/theme/color-scheme.test.ts',
   'packages/theme/fallback.test.ts',
+  'packages/theme/tailwind-bridge.test.ts',
   'packages/theme/theme-completeness.test.ts',
   // ui：纯模型/纯算法/源码扫描
   'packages/ui/src/commerce/goods-list/paged/paged.test.ts',

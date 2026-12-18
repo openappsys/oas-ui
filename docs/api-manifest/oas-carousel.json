@@ -138,34 +138,87 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "arrow-next",
+      "visualProps": [
+        "arrows",
+        "direction"
+      ]
+    },
+    {
+      "name": "arrow-prev",
+      "visualProps": [
+        "arrows",
+        "direction"
+      ]
+    },
+    {
+      "name": "dot"
+    },
+    {
+      "name": "dots",
+      "visualProps": [
+        "direction"
+      ]
+    },
+    {
+      "name": "pause-button"
+    },
+    {
+      "name": "thumb"
+    },
+    {
+      "name": "track",
+      "visualProps": [
+        "direction"
+      ]
+    },
+    {
+      "name": "viewport",
+      "visualProps": [
+        "direction"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-carousel-height",
-      "default": "200px"
+      "default": "200px",
+      "visibility": "public"
     },
     {
       "name": "--oas-carousel-card-gap",
-      "default": "var(--oas-space-3)"
+      "default": "var(--oas-space-3)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-3)",
+      "defaultToken": "--oas-space-3"
     },
     {
       "name": "--oas-carousel-card-width",
-      "default": "60%"
+      "default": "60%",
+      "visibility": "public"
     },
     {
       "name": "--oas-carousel-dot-gap",
-      "default": "13px"
+      "default": "13px",
+      "visibility": "public"
     },
     {
       "name": "--oas-carousel-dot-bg",
-      "default": "rgba(255, 255, 255, 0.5)"
+      "default": "rgba(255, 255, 255, 0.5)",
+      "visibility": "public"
     },
     {
       "name": "--oas-carousel-dot-active-bg",
-      "default": "#ffffff"
+      "default": "#ffffff",
+      "visibility": "public"
     },
     {
       "name": "--oas-carousel-card-scale",
-      "default": "0.85"
+      "default": "0.85",
+      "visibility": "public"
     }
   ],
   "unresolved": []

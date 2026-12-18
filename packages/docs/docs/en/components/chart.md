@@ -263,8 +263,8 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-tooltip-bg` (derived) | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color` (derived) | `var(--oas-color-bg)` |
 
 `data` / `options` also support the property channel (JS objects, taking precedence over attributes).
 

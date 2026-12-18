@@ -49,18 +49,32 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "group",
+      "visualProps": [
+        "orientation"
+      ]
+    },
+    {
+      "name": "track"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-marquee-duration",
-      "default": "20s"
+      "default": "20s",
+      "visibility": "private"
     },
     {
       "name": "--oas-marquee-fade-size",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     },
     {
       "name": "--oas-marquee-shift",
-      "default": "50%"
+      "default": "50%",
+      "visibility": "private"
     }
   ],
   "unresolved": []

@@ -815,11 +815,11 @@ onMounted(() => {
 | `--oas-tip-cross` | `999px` |
 | `--oas-tooltip-animation` | `oas-tooltip-in` |
 | `--oas-tooltip-arrow-align-offset` | `16px` |
-| `--oas-tooltip-arrow-height` | `var(--oas-tooltip-arrow-size, 12px)` |
+| `--oas-tooltip-arrow-height`（派生） | `var(--oas-tooltip-arrow-size, 12px)` |
 | `--oas-tooltip-arrow-radius` | `0` |
-| `--oas-tooltip-arrow-width` | `var(--oas-tooltip-arrow-size, 12px)` |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-tooltip-arrow-width`（派生） | `var(--oas-tooltip-arrow-size, 12px)` |
+| `--oas-tooltip-bg`（派生） | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color`（派生） | `var(--oas-color-bg)` |
 | `--oas-tooltip-duration` | `0.15s` |
 | `--oas-tooltip-easing` | `ease` |
 | `--oas-tooltip-max-width` | `240px` |

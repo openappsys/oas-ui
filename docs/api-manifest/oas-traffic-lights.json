@@ -17,30 +17,47 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "dot",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "group"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-traffic-lights-gap",
-      "default": "13px"
+      "default": "13px",
+      "visibility": "public"
     },
     {
       "name": "--oas-traffic-lights-size",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-traffic-lights-close",
-      "default": "#ff5f57"
+      "default": "#ff5f57",
+      "visibility": "public"
     },
     {
       "name": "--oas-traffic-lights-minimize",
-      "default": "#febc2e"
+      "default": "#febc2e",
+      "visibility": "public"
     },
     {
       "name": "--oas-traffic-lights-maximize",
-      "default": "#28c840"
+      "default": "#28c840",
+      "visibility": "public"
     },
     {
       "name": "--oas-traffic-lights-symbol",
-      "default": "rgba(0, 0, 0, 0.55)"
+      "default": "rgba(0, 0, 0, 0.55)",
+      "visibility": "public"
     }
   ],
   "unresolved": []

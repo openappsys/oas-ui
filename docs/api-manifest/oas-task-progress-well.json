@@ -30,18 +30,50 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "well"
+    },
+    {
+      "name": "well-cancel"
+    },
+    {
+      "name": "well-detail"
+    },
+    {
+      "name": "well-fill"
+    },
+    {
+      "name": "well-label"
+    },
+    {
+      "name": "well-progress-text"
+    },
+    {
+      "name": "well-track"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-action-bar-well-max-width",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-well-bg",
-      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "defaultToken": "--oas-color-on-ink"
     },
     {
       "name": "--oas-action-bar-progress-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

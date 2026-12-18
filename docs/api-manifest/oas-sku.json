@@ -92,6 +92,68 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "group"
+    },
+    {
+      "name": "group-label"
+    },
+    {
+      "name": "groups"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "media"
+    },
+    {
+      "name": "minus"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "option-sold-out"
+    },
+    {
+      "name": "option-text"
+    },
+    {
+      "name": "options"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "panel-host"
+    },
+    {
+      "name": "plus"
+    },
+    {
+      "name": "price"
+    },
+    {
+      "name": "quantity"
+    },
+    {
+      "name": "quantity-input"
+    },
+    {
+      "name": "quantity-label"
+    },
+    {
+      "name": "sheet"
+    },
+    {
+      "name": "sold-out"
+    },
+    {
+      "name": "summary"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

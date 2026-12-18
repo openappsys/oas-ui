@@ -147,30 +147,107 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "added"
+    },
+    {
+      "name": "after-label"
+    },
+    {
+      "name": "before-label"
+    },
+    {
+      "name": "collapse-all"
+    },
+    {
+      "name": "expand-all"
+    },
+    {
+      "name": "fold"
+    },
+    {
+      "name": "fold-toggle"
+    },
+    {
+      "name": "inner"
+    },
+    {
+      "name": "placeholder"
+    },
+    {
+      "name": "removed"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "rows"
+    },
+    {
+      "name": "split-head"
+    },
+    {
+      "name": "stats"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "summary"
+    },
+    {
+      "name": "toolbar"
+    },
+    {
+      "name": "viewer"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-diff-viewer-height",
-      "default": "480px"
+      "default": "480px",
+      "visibility": "public"
     },
     {
       "name": "--oas-diff-viewer-row-height",
-      "default": "22px"
+      "default": "22px",
+      "visibility": "public"
     },
     {
       "name": "--oas-diff-viewer-add-bg",
-      "default": "var(--oas-color-diff-add-bg)"
+      "default": "var(--oas-color-diff-add-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-diff-add-bg)",
+      "defaultToken": "--oas-color-diff-add-bg"
     },
     {
       "name": "--oas-diff-viewer-del-bg",
-      "default": "var(--oas-color-diff-del-bg)"
+      "default": "var(--oas-color-diff-del-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-diff-del-bg)",
+      "defaultToken": "--oas-color-diff-del-bg"
     },
     {
       "name": "--oas-diff-viewer-add-word-bg",
-      "default": "var(--oas-color-diff-add-word-bg)"
+      "default": "var(--oas-color-diff-add-word-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-diff-add-word-bg)",
+      "defaultToken": "--oas-color-diff-add-word-bg"
     },
     {
       "name": "--oas-diff-viewer-del-word-bg",
-      "default": "var(--oas-color-diff-del-word-bg)"
+      "default": "var(--oas-color-diff-del-word-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-diff-del-word-bg)",
+      "defaultToken": "--oas-color-diff-del-word-bg"
     }
   ],
   "unresolved": []

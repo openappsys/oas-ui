@@ -137,14 +137,42 @@
       "name": "total"
     }
   ],
+  "parts": [
+    {
+      "name": "group"
+    },
+    {
+      "name": "jumper"
+    },
+    {
+      "name": "more"
+    },
+    {
+      "name": "simple"
+    },
+    {
+      "name": "size"
+    },
+    {
+      "name": "total"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-pagination-height",
-      "default": "var(--oas-control-height-md)"
+      "default": "var(--oas-control-height-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-md)",
+      "defaultToken": "--oas-control-height-md"
     },
     {
       "name": "--oas-pagination-font",
-      "default": "var(--oas-font-size-md)"
+      "default": "var(--oas-font-size-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-md)",
+      "defaultToken": "--oas-font-size-md"
     }
   ],
   "unresolved": []

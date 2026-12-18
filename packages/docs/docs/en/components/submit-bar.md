@@ -145,7 +145,7 @@ Hosts can toggle loading by writing the attribute; no `oas-submit` fires while l
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-submit-bar-height` | `var(--oas-control-height-xl, 48px)` |
+| `--oas-submit-bar-height` (derived) | `var(--oas-control-height-xl, 48px)` |
 
 <script setup>
 import { onMounted } from 'vue'

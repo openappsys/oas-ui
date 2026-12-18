@@ -169,66 +169,127 @@
       "name": "ribbon"
     }
   ],
+  "parts": [
+    {
+      "name": "badge"
+    },
+    {
+      "name": "ribbon"
+    },
+    {
+      "name": "ribbon-corner"
+    },
+    {
+      "name": "ribbon-fallback"
+    },
+    {
+      "name": "ribbon-text"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "status-dot"
+    },
+    {
+      "name": "status-text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-badge-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-badge-on-color",
-      "default": "var(--oas-color-text-on-danger)"
+      "default": "var(--oas-color-text-on-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-danger)",
+      "defaultToken": "--oas-color-text-on-danger"
     },
     {
       "name": "--oas-badge-outline",
-      "default": "var(--oas-badge-bg, var(--oas-color-danger))"
+      "default": "var(--oas-badge-bg, var(--oas-color-danger))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-badge-bg, var(--oas-color-danger))",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-badge-pulse-color",
-      "default": "var(--oas-badge-bg, var(--oas-color-danger))"
+      "default": "var(--oas-badge-bg, var(--oas-color-danger))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-badge-bg, var(--oas-color-danger))",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-badge-pos",
-      "default": "translate(50%, -50%)"
+      "default": "translate(50%, -50%)",
+      "visibility": "public"
     },
     {
       "name": "--oas-status-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     },
     {
       "name": "--oas-ribbon-anchor-x",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "private"
     },
     {
       "name": "--oas-ribbon-offset-x",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-ribbon-anchor-y",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "private"
     },
     {
       "name": "--oas-ribbon-offset-y",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-badge-diagonal-pin",
-      "default": "25px"
+      "default": "25px",
+      "visibility": "public"
     },
     {
       "name": "--oas-badge-diagonal-height",
-      "default": "30px"
+      "default": "30px",
+      "visibility": "public"
     },
     {
       "name": "--oas-badge-diagonal-font",
-      "default": "var(--oas-font-size-xs)"
+      "default": "var(--oas-font-size-xs)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-xs)",
+      "defaultToken": "--oas-font-size-xs"
     },
     {
       "name": "--oas-diag-pin",
-      "default": "var(--oas-badge-diagonal-pin, 25px)"
+      "default": "var(--oas-badge-diagonal-pin, 25px)",
+      "visibility": "private",
+      "derived": true,
+      "formula": "var(--oas-badge-diagonal-pin, 25px)"
     },
     {
       "name": "--oas-badge-diagonal-text-inset",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

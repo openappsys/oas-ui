@@ -46,14 +46,33 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "count"
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "overflow"
+    },
+    {
+      "name": "overflow-list"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-avatar-group-overlap",
-      "default": "-8px"
+      "default": "-8px",
+      "visibility": "public"
     },
     {
       "name": "--oas-avatar-group-ring",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []

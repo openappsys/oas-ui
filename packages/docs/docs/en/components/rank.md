@@ -180,4 +180,4 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-rank-badge-size` | Rank badge diameter (default `--oas-control-height-sm`) | `var(--oas-control-height-sm)` |
+| `--oas-rank-badge-size` (derived) | Rank badge diameter (default `--oas-control-height-sm`) | `var(--oas-control-height-sm)` |

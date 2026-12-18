@@ -135,17 +135,17 @@ onMounted(() => {
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-pull-refresh-indicator-height` | `48px` |
-| `--oas-pull-refresh-label-color` | `var(--oas-color-text-secondary)` |
-| `--oas-pull-refresh-spinner-color` | `var(--oas-color-primary)` |
+| `--oas-pull-refresh-label-color`（派生） | `var(--oas-color-text-secondary)` |
+| `--oas-pull-refresh-spinner-color`（派生） | `var(--oas-color-primary)` |
 
 #### Parts
 
-| Part | 说明 |
-| --- | --- |
-| `root` | 滚动盒容器（overflow-y: auto + 防滚动链） |
-| `track` | 位移层（拉动 transform 承载，回弹过渡） |
-| `indicator` | 指示区（role="status" + aria-live="polite"） |
-| `arrow` | 下拉箭头（过阈值翻转，刷新中/成功态隐藏） |
-| `spinner` | 刷新中旋转指示器（与箭头互斥） |
-| `label` | 状态文案（i18n 四态） |
-| `content` | 内容区（默认插槽投影） |
+| Part | 说明 | 视觉属性 |
+| --- | --- | --- |
+| `root` | 滚动盒容器（overflow-y: auto + 防滚动链） | `disabled` |
+| `track` | 位移层（拉动 transform 承载，回弹过渡） | — |
+| `indicator` | 指示区（role="status" + aria-live="polite"） | — |
+| `arrow` | 下拉箭头（过阈值翻转，刷新中/成功态隐藏） | — |
+| `spinner` | 刷新中旋转指示器（与箭头互斥） | — |
+| `label` | 状态文案（i18n 四态） | — |
+| `content` | 内容区（默认插槽投影） | — |

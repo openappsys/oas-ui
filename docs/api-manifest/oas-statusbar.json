@@ -20,14 +20,27 @@
       "name": "end"
     }
   ],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "end"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-statusbar-bg",
-      "default": "var(--oas-color-bg-elevated)"
+      "default": "var(--oas-color-bg-elevated)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-elevated)",
+      "defaultToken": "--oas-color-bg-elevated"
     },
     {
       "name": "--oas-statusbar-height",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

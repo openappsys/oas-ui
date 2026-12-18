@@ -3614,12 +3614,12 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-table-cell-padding-block` | `var(--oas-space-3)` |
-| `--oas-table-cell-padding-inline` | `var(--oas-space-4)` |
-| `--oas-table-font-size` | `var(--oas-font-size-md)` |
+| `--oas-table-cell-padding-block`（派生） | `var(--oas-space-3)` |
+| `--oas-table-cell-padding-inline`（派生） | `var(--oas-space-4)` |
+| `--oas-table-font-size`（派生） | `var(--oas-font-size-md)` |
 | `--oas-table-sticky-scroll-pad` | `0px` |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-tooltip-bg`（派生） | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color`（派生） | `var(--oas-color-bg)` |
 
 #### 反例与边界
 

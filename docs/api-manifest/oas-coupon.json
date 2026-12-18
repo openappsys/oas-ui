@@ -135,6 +135,71 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "amount"
+    },
+    {
+      "name": "backdrop"
+    },
+    {
+      "name": "card-mode"
+    },
+    {
+      "name": "clear-entry"
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "condition"
+    },
+    {
+      "name": "coupon"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "group-body"
+    },
+    {
+      "name": "group-head"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "list-mode"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "option-input"
+    },
+    {
+      "name": "overlay"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "state"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "trigger"
+    },
+    {
+      "name": "trigger-text"
+    },
+    {
+      "name": "validity"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

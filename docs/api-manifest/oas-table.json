@@ -517,30 +517,119 @@
       "name": "template[slot=\"filter-icon\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "caption"
+    },
+    {
+      "name": "cell"
+    },
+    {
+      "name": "cell-tooltip"
+    },
+    {
+      "name": "drag-handle"
+    },
+    {
+      "name": "drag-header"
+    },
+    {
+      "name": "expand-row"
+    },
+    {
+      "name": "group-row"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "lazy-row"
+    },
+    {
+      "name": "loading-row"
+    },
+    {
+      "name": "no-more-row"
+    },
+    {
+      "name": "pagination"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "row-move-group"
+    },
+    {
+      "name": "rows-error"
+    },
+    {
+      "name": "rows-error-retry"
+    },
+    {
+      "name": "scroll"
+    },
+    {
+      "name": "summary-row"
+    },
+    {
+      "name": "table"
+    },
+    {
+      "name": "toolbar"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-table-font-size",
-      "default": "var(--oas-font-size-md)"
+      "default": "var(--oas-font-size-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-md)",
+      "defaultToken": "--oas-font-size-md"
     },
     {
       "name": "--oas-table-cell-padding-block",
-      "default": "var(--oas-space-3)"
+      "default": "var(--oas-space-3)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-3)",
+      "defaultToken": "--oas-space-3"
     },
     {
       "name": "--oas-table-cell-padding-inline",
-      "default": "var(--oas-space-4)"
+      "default": "var(--oas-space-4)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-4)",
+      "defaultToken": "--oas-space-4"
     },
     {
       "name": "--oas-table-sticky-scroll-pad",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-bg",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-tooltip-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []

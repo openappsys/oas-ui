@@ -152,6 +152,6 @@ description: 原生 <a> 增强的文字链接。
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-link-color` | `var(--oas-color-text-primary)` |
+| `--oas-link-color`（派生） | `var(--oas-color-text-primary)` |
 | `--oas-link-underline-color` | `currentColor` |
 | `--oas-link-underline-offset` | `2px` |

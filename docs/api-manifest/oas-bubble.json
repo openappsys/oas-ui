@@ -48,26 +48,61 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "bubble",
+      "visualProps": [
+        "align"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "reaction"
+    },
+    {
+      "name": "reactions",
+      "visualProps": [
+        "reactions-align",
+        "reactions-side"
+      ]
+    },
+    {
+      "name": "typing"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-bubble-max-width",
-      "default": "80%"
+      "default": "80%",
+      "visibility": "public"
     },
     {
       "name": "--oas-bubble-radius",
-      "default": "var(--oas-radius-lg)"
+      "default": "var(--oas-radius-lg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-lg)",
+      "defaultToken": "--oas-radius-lg"
     },
     {
       "name": "--oas-bubble-tail-offset",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     },
     {
       "name": "--oas-bubble-tail-size",
-      "default": "16px"
+      "default": "16px",
+      "visibility": "public"
     },
     {
       "name": "--oas-bubble-tail-corner-radius",
-      "default": "var(--oas-radius-sm)"
+      "default": "var(--oas-radius-sm)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-sm)",
+      "defaultToken": "--oas-radius-sm"
     }
   ],
   "unresolved": []

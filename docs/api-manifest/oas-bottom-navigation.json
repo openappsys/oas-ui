@@ -62,38 +62,72 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "badge"
+    },
+    {
+      "name": "tab"
+    },
+    {
+      "name": "tablist",
+      "visualProps": [
+        "pill"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-bottom-navigation-height",
-      "default": "56px"
+      "default": "56px",
+      "visibility": "public"
     },
     {
       "name": "--oas-bottom-navigation-active-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-badge-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-badge-on-color",
-      "default": "var(--oas-color-text-on-danger)"
+      "default": "var(--oas-color-text-on-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-danger)",
+      "defaultToken": "--oas-color-text-on-danger"
     },
     {
       "name": "--oas-bottom-navigation-pill-inset",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-bottom-navigation-pill-shadow",
-      "default": "var(--oas-shadow-sm)"
+      "default": "var(--oas-shadow-sm)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-shadow-sm)",
+      "defaultToken": "--oas-shadow-sm"
     }
   ],
   "unresolved": []

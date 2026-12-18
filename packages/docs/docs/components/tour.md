@@ -457,7 +457,7 @@ onMounted(async () => {
 | `--oas-tour-arrow-height` | `12px` |
 | `--oas-tour-arrow-radius` | `0` |
 | `--oas-tour-arrow-width` | `12px` |
-| `--oas-tour-mask-color` | `var(--oas-color-overlay)` |
-| `--oas-tour-popup-bg` | `var(--oas-color-bg)` |
+| `--oas-tour-mask-color`（派生） | `var(--oas-color-overlay)` |
+| `--oas-tour-popup-bg`（派生） | `var(--oas-color-bg)` |
 
 遮罩高亮目标，`role="dialog"` + `aria-modal="true"`（`mask="false"` 非模态时降级为 `aria-modal="false"`）；支持「上一步 / 下一步 / 跳过」、键盘 ←/→ 与 Esc。

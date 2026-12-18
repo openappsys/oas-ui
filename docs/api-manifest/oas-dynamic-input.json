@@ -119,6 +119,35 @@
       "name": "template[slot=\"row\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "add"
+    },
+    {
+      "name": "move-down"
+    },
+    {
+      "name": "move-up"
+    },
+    {
+      "name": "remove"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "row-input"
+    },
+    {
+      "name": "row-key"
+    },
+    {
+      "name": "row-value"
+    },
+    {
+      "name": "rows"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

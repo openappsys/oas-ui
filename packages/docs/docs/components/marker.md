@@ -103,7 +103,7 @@ description: 会话时间戳/系统事件标记：行内小状态、描边胶囊
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-marker-font` | `inherit` |
-| `--oas-marker-shimmer-from` | `var(--oas-color-text-secondary)` |
-| `--oas-marker-shimmer-to` | `var(--oas-color-text-primary)` |
+| `--oas-marker-shimmer-from`（派生） | `var(--oas-color-text-secondary)` |
+| `--oas-marker-shimmer-to`（派生） | `var(--oas-color-text-primary)` |
 
 CSS 变量：`--oas-marker-font`（字号开口，默认 `inherit`）。部件：`::part(marker)` / `::part(icon)` / `::part(content)`。a11y 纪律：带文字分隔线不得加 `role="separator"`（其可读名来自 aria-label、文字被视为装饰）。

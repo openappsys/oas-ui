@@ -252,10 +252,49 @@
       "name": "trigger"
     }
   ],
+  "parts": [
+    {
+      "name": "crop"
+    },
+    {
+      "name": "crop-ok"
+    },
+    {
+      "name": "error-bar"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "preview"
+    },
+    {
+      "name": "preview-close"
+    },
+    {
+      "name": "progress"
+    },
+    {
+      "name": "tip"
+    },
+    {
+      "name": "trigger-tpl"
+    },
+    {
+      "name": "zone"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-upload-card-radius",
-      "default": "var(--oas-radius-md)"
+      "default": "var(--oas-radius-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-md)",
+      "defaultToken": "--oas-radius-md"
     }
   ],
   "unresolved": []

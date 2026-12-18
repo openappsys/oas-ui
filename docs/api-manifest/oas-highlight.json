@@ -35,14 +35,30 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "highlight"
+    },
+    {
+      "name": "root"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-highlight-bg",
-      "default": "color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)",
+      "defaultToken": "--oas-preset-gold"
     },
     {
       "name": "--oas-highlight-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     }
   ],
   "unresolved": []

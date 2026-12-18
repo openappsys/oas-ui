@@ -175,14 +175,84 @@
       "name": "trigger"
     }
   ],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "eyedropper"
+    },
+    {
+      "name": "grad-add"
+    },
+    {
+      "name": "grad-bg"
+    },
+    {
+      "name": "grad-remove"
+    },
+    {
+      "name": "grad-track"
+    },
+    {
+      "name": "hex-input"
+    },
+    {
+      "name": "hex-text"
+    },
+    {
+      "name": "hue"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "preset"
+    },
+    {
+      "name": "presets"
+    },
+    {
+      "name": "recent"
+    },
+    {
+      "name": "recent-list"
+    },
+    {
+      "name": "recent-swatch"
+    },
+    {
+      "name": "sv"
+    },
+    {
+      "name": "swatch"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "disabled",
+        "inline",
+        "readonly",
+        "size"
+      ]
+    },
+    {
+      "name": "wrapper",
+      "visualProps": [
+        "inline"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

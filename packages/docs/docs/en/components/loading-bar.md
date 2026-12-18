@@ -221,10 +221,10 @@ onMounted(async () => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-loading-bar-color` | `var(--oas-color-primary)` |
-| `--oas-loading-bar-error-color` | `var(--oas-color-danger)` |
+| `--oas-loading-bar-color` (derived) | `var(--oas-color-primary)` |
+| `--oas-loading-bar-error-color` (derived) | `var(--oas-color-danger)` |
 | `--oas-loading-bar-height` | `3px` |
-| `--oas-loading-bar-z-index` | `calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))` |
+| `--oas-loading-bar-z-index` (derived) | `calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))` |
 
 `target` is a container element / CSS selector / function returning an element; it defaults to the nearest `oas-app` host or `body`.
 

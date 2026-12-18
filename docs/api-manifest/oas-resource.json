@@ -155,62 +155,107 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "scroller"
+    },
+    {
+      "name": "skill-matrix"
+    },
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-resource-height",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-row-height",
-      "default": "36px"
+      "default": "36px",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-bar-height",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-header-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-resource-name-width",
-      "default": "160px"
+      "default": "160px",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-row-hover-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-resource-header-height",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-bar-bg",
-      "default": "color-mix(in srgb, var(--oas-color-primary) 22%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-primary) 22%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 22%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-resource-bar-hover-bg",
-      "default": "color-mix(in srgb, var(--oas-color-primary) 34%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-primary) 34%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 34%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-resource-load-height",
-      "default": "64px"
+      "default": "64px",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-unavailable-bg",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-resource-load-bg",
-      "default": "color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-resource-load-over-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-resource-lane-gap",
-      "default": "max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 24px)) / 2 )"
+      "default": "max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 24px)) / 2 )",
+      "visibility": "public",
+      "derived": true,
+      "formula": "max( 0px, (var(--oas-resource-row-height, 36px) - var(--oas-resource-bar-height, 24px)) / 2 )"
     }
   ],
   "unresolved": []

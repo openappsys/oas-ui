@@ -394,8 +394,8 @@ Programmatic read/write of the current value goes through the public `value` pro
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-button-group-radius` | `var(--oas-radius-md)` |
+| `--oas-button-group-radius` (derived) | `var(--oas-radius-md)` |
 | `--oas-input-number-controls-pad` | `54px` |
 | `--oas-input-number-controls-w` | `50px` |
-| `--oas-input-number-font` | `var(--oas-font-size-md)` |
-| `--oas-input-number-height` | `var(--oas-control-height-md)` |
+| `--oas-input-number-font` (derived) | `var(--oas-font-size-md)` |
+| `--oas-input-number-height` (derived) | `var(--oas-control-height-md)` |

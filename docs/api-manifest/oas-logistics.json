@@ -40,6 +40,38 @@
       "name": "actions"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "desc"
+    },
+    {
+      "name": "dot"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "time"
+    },
+    {
+      "name": "timeline"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "toggle"
+    },
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -72,6 +72,29 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "key"
+    },
+    {
+      "name": "keyboard"
+    },
+    {
+      "name": "letters"
+    },
+    {
+      "name": "pad"
+    },
+    {
+      "name": "plate-head"
+    },
+    {
+      "name": "provinces"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

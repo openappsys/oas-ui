@@ -103,6 +103,38 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "control"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "frame"
+    },
+    {
+      "name": "handle"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "stage"
+    },
+    {
+      "name": "toolbar"
+    },
+    {
+      "name": "zoom"
+    },
+    {
+      "name": "zoom-value"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

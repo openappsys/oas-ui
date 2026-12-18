@@ -211,46 +211,103 @@
       "name": "loading-icon"
     }
   ],
+  "parts": [
+    {
+      "name": "button",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "icon-end"
+    },
+    {
+      "name": "spinner"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-button-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-button-height",
-      "default": "var(--oas-control-height-md)"
+      "default": "var(--oas-control-height-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-md)",
+      "defaultToken": "--oas-control-height-md"
     },
     {
       "name": "--oas-button-group-radius",
-      "default": "var(--oas-radius-md)"
+      "default": "var(--oas-radius-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-md)",
+      "defaultToken": "--oas-radius-md"
     },
     {
       "name": "--oas-button-group-width",
-      "default": "auto"
+      "default": "auto",
+      "visibility": "public"
     },
     {
       "name": "--oas-button-active-tint-text",
-      "default": "var(--oas-color-primary-text)"
+      "default": "var(--oas-color-primary-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary-text)",
+      "defaultToken": "--oas-color-primary-text"
     },
     {
       "name": "--oas-button-active-tint",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-button-active-tint-on",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     },
     {
       "name": "--oas-button-color-deep",
-      "default": "var(--btn-color, var(--oas-color-text-primary))"
+      "default": "var(--btn-color, var(--oas-color-text-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--btn-color, var(--oas-color-text-primary))",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-button-bg",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-button-on-color",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     }
   ],
   "unresolved": []

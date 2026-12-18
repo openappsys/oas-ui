@@ -382,7 +382,7 @@ onMounted(async () => {
 | --- | --- | --- |
 | `--oas-glass-blur` | — | `none` |
 | `--oas-glass-ring` | — | `transparent` |
-| `--oas-notification-progress-color` | 倒计时进度条颜色 | `var(--oas-color-primary)` |
+| `--oas-notification-progress-color`（派生） | 倒计时进度条颜色 | `var(--oas-color-primary)` |
 | `--oas-notification-width` | 卡片宽度（尺寸档位内部引用） | `320px` |
 
 - `position` 四角：`top-right`（默认）/ `top-left` / `bottom-right` / `bottom-left`，每角独立栈容器。

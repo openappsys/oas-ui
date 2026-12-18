@@ -258,7 +258,7 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-line-clamp` | `2` |
-| `--oas-text-mark-bg` | `var(--oas-color-warning)` |
+| `--oas-text-mark-bg` (derived) | `var(--oas-color-warning)` |
 
 ### oas-title
 
@@ -305,7 +305,7 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-line-clamp` | `2` |
-| `--oas-text-mark-bg` | `var(--oas-color-warning)` |
+| `--oas-text-mark-bg` (derived) | `var(--oas-color-warning)` |
 
 ### oas-paragraph
 
@@ -352,4 +352,4 @@ Cell details for `th` bolding and `td` borders/padding are left to the host (sha
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-line-clamp` | `2` |
-| `--oas-text-mark-bg` | `var(--oas-color-warning)` |
+| `--oas-text-mark-bg` (derived) | `var(--oas-color-warning)` |

@@ -42,14 +42,36 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "well"
+    },
+    {
+      "name": "well-detail"
+    },
+    {
+      "name": "well-label"
+    },
+    {
+      "name": "well-total"
+    },
+    {
+      "name": "well-value"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-action-bar-well-height",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-well-bg",
-      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "defaultToken": "--oas-color-on-ink"
     }
   ],
   "unresolved": []

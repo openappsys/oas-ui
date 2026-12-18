@@ -52,6 +52,41 @@
       "name": "empty"
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "count"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "empty-text"
+    },
+    {
+      "name": "more"
+    },
+    {
+      "name": "more-text"
+    },
+    {
+      "name": "sentinel"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "tab"
+    },
+    {
+      "name": "tablist"
+    },
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

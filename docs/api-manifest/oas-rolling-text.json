@@ -66,22 +66,58 @@
   ],
   "events": [],
   "slots": [],
+  "parts": [
+    {
+      "name": "char"
+    },
+    {
+      "name": "digit"
+    },
+    {
+      "name": "prefix"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "sr"
+    },
+    {
+      "name": "suffix"
+    },
+    {
+      "name": "value"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-rolling-text-font",
-      "default": "var(--oas-font-size-xl)"
+      "default": "var(--oas-font-size-xl)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-xl)",
+      "defaultToken": "--oas-font-size-xl"
     },
     {
       "name": "--oas-rolling-text-height",
-      "default": "1em"
+      "default": "1em",
+      "visibility": "public"
     },
     {
       "name": "--oas-rolling-text-duration",
-      "default": "var(--oas-transition-base)"
+      "default": "var(--oas-transition-base)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-transition-base)",
+      "defaultToken": "--oas-transition-base"
     },
     {
       "name": "--oas-rolling-text-separator-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     }
   ],
   "unresolved": []

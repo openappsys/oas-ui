@@ -129,42 +129,125 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "bar",
+      "visualProps": [
+        "vertical"
+      ]
+    },
+    {
+      "name": "buffer",
+      "visualProps": [
+        "vertical"
+      ]
+    },
+    {
+      "name": "circle",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "circle-bar",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "circle-text"
+    },
+    {
+      "name": "circle-track"
+    },
+    {
+      "name": "inside"
+    },
+    {
+      "name": "steps",
+      "visualProps": [
+        "vertical"
+      ]
+    },
+    {
+      "name": "text"
+    },
+    {
+      "name": "track",
+      "visualProps": [
+        "vertical"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-progress-height",
-      "default": "var(--oas-space-2)"
+      "default": "var(--oas-space-2)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-2)",
+      "defaultToken": "--oas-space-2"
     },
     {
       "name": "--oas-progress-track-color",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-progress-buffer-color",
-      "default": "color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-progress-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-progress-stripe-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-progress-stripe-size",
-      "default": "calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)"
+      "default": "calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)",
+      "defaultToken": "--oas-space-2"
     },
     {
       "name": "--oas-progress-duration",
-      "default": "1.2s"
+      "default": "1.2s",
+      "visibility": "public"
     },
     {
       "name": "--oas-progress-step-gap",
-      "default": "var(--oas-space-1)"
+      "default": "var(--oas-space-1)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-1)",
+      "defaultToken": "--oas-space-1"
     },
     {
       "name": "--oas-progress-inside-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []

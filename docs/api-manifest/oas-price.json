@@ -48,22 +48,61 @@
   "methods": [],
   "events": [],
   "slots": [],
+  "parts": [
+    {
+      "name": "amount"
+    },
+    {
+      "name": "decimal"
+    },
+    {
+      "name": "original"
+    },
+    {
+      "name": "price"
+    },
+    {
+      "name": "separator"
+    },
+    {
+      "name": "symbol"
+    },
+    {
+      "name": "trend"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-price-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-price-original-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     },
     {
       "name": "--oas-price-up-color",
-      "default": "var(--oas-color-danger-text)"
+      "default": "var(--oas-color-danger-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger-text)",
+      "defaultToken": "--oas-color-danger-text"
     },
     {
       "name": "--oas-price-down-color",
-      "default": "var(--oas-color-success-text)"
+      "default": "var(--oas-color-success-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-success-text)",
+      "defaultToken": "--oas-color-success-text"
     }
   ],
   "unresolved": []

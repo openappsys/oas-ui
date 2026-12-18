@@ -22,14 +22,21 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "sider"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-sider-width",
-      "default": "200px"
+      "default": "200px",
+      "visibility": "public"
     },
     {
       "name": "--oas-sider-collapsed-width",
-      "default": "64px"
+      "default": "64px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

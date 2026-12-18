@@ -835,9 +835,9 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-avatar-bg` | `var(--oas-color-primary)` |
-| `--oas-avatar-on-color` | `var(--oas-color-text-on-primary)` |
-| `--oas-button-group-radius` | `var(--oas-radius-md)` |
+| `--oas-avatar-bg` (derived) | `var(--oas-color-primary)` |
+| `--oas-avatar-on-color` (derived) | `var(--oas-color-text-on-primary)` |
+| `--oas-button-group-radius` (derived) | `var(--oas-radius-md)` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 | `--oas-select-chip-height` | `24px` |

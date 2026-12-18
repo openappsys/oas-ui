@@ -63,6 +63,29 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "breadcrumb"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "subtitle"
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -46,34 +46,58 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "stroke"
+    },
+    {
+      "name": "text",
+      "visualProps": [
+        "type"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-gradient-text-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     },
     {
       "name": "--oas-gradient-text-stroke-w",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-gradient-text-stroke-c",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-gradient-text-dir",
-      "default": "to right"
+      "default": "to right",
+      "visibility": "public"
     },
     {
       "name": "--oas-gradient-text-from",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "private",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-gradient-text-to",
-      "default": "var(--oas-color-primary-hover)"
+      "default": "var(--oas-color-primary-hover)",
+      "visibility": "private",
+      "derived": true,
+      "formula": "var(--oas-color-primary-hover)",
+      "defaultToken": "--oas-color-primary-hover"
     },
     {
       "name": "--oas-gradient-text-duration",
-      "default": "3s"
+      "default": "3s",
+      "visibility": "public"
     }
   ],
   "unresolved": []

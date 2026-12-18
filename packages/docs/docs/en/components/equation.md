@@ -166,7 +166,7 @@ Font size follows the outer context (inherited) by default; override with the CS
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-equation-block-margin` | `var(--oas-space-4)` |
+| `--oas-equation-block-margin` (derived) | `var(--oas-space-4)` |
 | `--oas-equation-font` | `inherit` |
 
 ### ARIA

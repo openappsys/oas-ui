@@ -59,6 +59,14 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "group"
+    },
+    {
+      "name": "item"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

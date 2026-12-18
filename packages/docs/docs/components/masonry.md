@@ -160,8 +160,8 @@ description: 基于 CSS columns 的瀑布流布局容器，子项自动均分到
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-masonry-columns` | 列数覆盖通道（优先于断点命中值）。断点简写时默认值回落内部变量 `--oas-masonry-columns-cq`：由 `@container oas-masonry` 按宿主宽度写入 | `var(--oas-masonry-columns-cq, ${base})` |
-| `--oas-masonry-item-gap` | 子项行距（`gap` 两值语法时写入子项 margin-bottom；未设置时回落 `--oas-space-2`） | `var(--oas-space-2)` |
+| `--oas-masonry-columns`（派生） | 列数覆盖通道（优先于断点命中值）。断点简写时默认值回落内部变量 `--oas-masonry-columns-cq`：由 `@container oas-masonry` 按宿主宽度写入 | `var(--oas-masonry-columns-cq, ${base})` |
+| `--oas-masonry-item-gap`（派生） | 子项行距（`gap` 两值语法时写入子项 margin-bottom；未设置时回落 `--oas-space-2`） | `var(--oas-space-2)` |
 
 ### 子元素属性
 

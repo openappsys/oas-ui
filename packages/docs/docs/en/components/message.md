@@ -297,7 +297,7 @@ onMounted(async () => {
 | `--oas-glass-ring` | `transparent` |
 | `--oas-message-anim-in` | `220ms` |
 | `--oas-message-anim-out` | `180ms` |
-| `--oas-msg-type-color` | `var(--oas-color-border)` |
+| `--oas-msg-type-color` (derived) | `var(--oas-color-border)` |
 
 ### options
 

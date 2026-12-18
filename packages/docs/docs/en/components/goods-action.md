@@ -112,7 +112,7 @@ An item's `key` is its event identity; built-in keys (`favorite` / `shop` / `car
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-goods-action-item-color` | `var(--oas-color-text-secondary)` |
+| `--oas-goods-action-item-color` (derived) | `var(--oas-color-text-secondary)` |
 
 <script setup>
 import { onMounted } from 'vue'

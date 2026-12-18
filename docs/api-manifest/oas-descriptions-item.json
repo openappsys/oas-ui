@@ -26,42 +26,67 @@
       "name": "label"
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    },
+    {
+      "name": "label"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-desc-layout-dir",
-      "default": "row"
+      "default": "row",
+      "visibility": "public"
     },
     {
       "name": "--oas-desc-item-gap",
-      "default": "var(--oas-space-2)"
+      "default": "var(--oas-space-2)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-2)",
+      "defaultToken": "--oas-space-2"
     },
     {
       "name": "--oas-descriptions-item-font",
-      "default": "var(--oas-desc-font-size, inherit)"
+      "default": "var(--oas-desc-font-size, inherit)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-desc-font-size, inherit)"
     },
     {
       "name": "--oas-desc-cell-border",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-desc-label-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     },
     {
       "name": "--oas-desc-label-bg",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-desc-cell-py",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     },
     {
       "name": "--oas-desc-cell-px",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     },
     {
       "name": "--oas-desc-colon",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     }
   ],
   "unresolved": []

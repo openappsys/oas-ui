@@ -309,13 +309,13 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-floating-panel-bg` | `var(--oas-color-bg-elevated)` |
-| `--oas-floating-panel-border-color` | `var(--oas-color-border)` |
-| `--oas-floating-panel-close-size` | `var(--oas-control-height-sm, 24px)` |
+| `--oas-floating-panel-bg` (derived) | `var(--oas-color-bg-elevated)` |
+| `--oas-floating-panel-border-color` (derived) | `var(--oas-color-border)` |
+| `--oas-floating-panel-close-size` (derived) | `var(--oas-control-height-sm, 24px)` |
 | `--oas-floating-panel-handle-size` | `8px` |
-| `--oas-floating-panel-radius` | `var(--oas-radius-md)` |
-| `--oas-floating-panel-shadow` | `var(--oas-shadow-lg)` |
-| `--oas-floating-panel-titlebar-border-color` | `var(--oas-color-border)` |
+| `--oas-floating-panel-radius` (derived) | `var(--oas-radius-md)` |
+| `--oas-floating-panel-shadow` (derived) | `var(--oas-shadow-lg)` |
+| `--oas-floating-panel-titlebar-border-color` (derived) | `var(--oas-color-border)` |
 | `--oas-floating-panel-titlebar-height` | `36px` |
 
 <style>

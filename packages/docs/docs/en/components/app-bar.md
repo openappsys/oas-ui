@@ -207,8 +207,8 @@ onMounted(() => {
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-app-bar-height` | `56px` |
-| `--oas-app-bar-inset` | `var(--oas-space-3)` |
-| `--oas-app-bar-shadow` | `var(--oas-shadow-md)` |
+| `--oas-app-bar-inset` (derived) | `var(--oas-space-3)` |
+| `--oas-app-bar-shadow` (derived) | `var(--oas-shadow-md)` |
 | `--oas-app-bar-top` | `0px` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |

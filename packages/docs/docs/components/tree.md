@@ -908,8 +908,8 @@ windowed 的本地能力边界：**本地 `filter` 与顶部全选（`check-all`
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-tree-drop-inner-bg` | `color-mix(in srgb, var(--oas-color-primary) 12%, transparent)` |
-| `--oas-tree-drop-line-color` | `var(--oas-color-primary)` |
+| `--oas-tree-drop-inner-bg`（派生） | `color-mix(in srgb, var(--oas-color-primary) 12%, transparent)` |
+| `--oas-tree-drop-line-color`（派生） | `var(--oas-color-primary)` |
 | `--oas-tree-drop-line-thickness` | `2px` |
 
 > 节点字段说明：`isLeaf: true` 表示显式叶子（懒加载下不显示展开箭头）；`loaded: true` 表示已加载完成（配合 `children` 使用，避免重复触发加载）；`renamable: false` 表示该节点不可重命名（配合 `can-rename`，缺省可重命名）。

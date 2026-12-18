@@ -297,22 +297,136 @@
       "name": "suffix"
     }
   ],
+  "parts": [
+    {
+      "name": "append",
+      "visualProps": [
+        "addon-after",
+        "disabled",
+        "size"
+      ]
+    },
+    {
+      "name": "block-end",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "block-start",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "clear",
+      "visualProps": [
+        "clearable",
+        "show-password",
+        "suffix-icon",
+        "type"
+      ]
+    },
+    {
+      "name": "count",
+      "visualProps": [
+        "clearable",
+        "show-password",
+        "suffix-icon",
+        "suffix-text"
+      ]
+    },
+    {
+      "name": "eye",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "hint"
+    },
+    {
+      "name": "inner"
+    },
+    {
+      "name": "input"
+    },
+    {
+      "name": "prefix",
+      "visualProps": [
+        "disabled",
+        "prefix-icon",
+        "size"
+      ]
+    },
+    {
+      "name": "prefix-icon",
+      "visualProps": [
+        "disabled",
+        "size"
+      ]
+    },
+    {
+      "name": "prepend",
+      "visualProps": [
+        "disabled",
+        "size"
+      ]
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "suffix",
+      "visualProps": [
+        "clearable",
+        "disabled",
+        "loading",
+        "show-password",
+        "size",
+        "suffix-icon"
+      ]
+    },
+    {
+      "name": "suffix-icon",
+      "visualProps": [
+        "clearable",
+        "disabled",
+        "loading",
+        "show-password",
+        "size"
+      ]
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-button-group-radius",
-      "default": "var(--oas-radius-md)"
+      "default": "var(--oas-radius-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-md)",
+      "defaultToken": "--oas-radius-md"
     },
     {
       "name": "--oas-input-measured",
-      "default": "100%"
+      "default": "100%",
+      "visibility": "public"
     },
     {
       "name": "--oas-input-auto-min",
-      "default": "72px"
+      "default": "72px",
+      "visibility": "public"
     },
     {
       "name": "--oas-input-auto-max",
-      "default": "100%"
+      "default": "100%",
+      "visibility": "public"
     }
   ],
   "unresolved": []

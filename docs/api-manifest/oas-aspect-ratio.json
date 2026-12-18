@@ -21,6 +21,11 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

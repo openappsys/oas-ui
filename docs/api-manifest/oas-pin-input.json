@@ -160,6 +160,30 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "cell"
+    },
+    {
+      "name": "container",
+      "visualProps": [
+        "aria-invalid",
+        "attached",
+        "size",
+        "success",
+        "variant"
+      ]
+    },
+    {
+      "name": "message"
+    },
+    {
+      "name": "separator"
+    },
+    {
+      "name": "spinner"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

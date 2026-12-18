@@ -88,10 +88,58 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "caption"
+    },
+    {
+      "name": "cell"
+    },
+    {
+      "name": "cells"
+    },
+    {
+      "name": "column"
+    },
+    {
+      "name": "columns"
+    },
+    {
+      "name": "control"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "error"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "hint"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "row-label"
+    },
+    {
+      "name": "rows"
+    },
+    {
+      "name": "scroll"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-matrix-label-width",
-      "default": "34%"
+      "default": "34%",
+      "visibility": "public"
     }
   ],
   "unresolved": []

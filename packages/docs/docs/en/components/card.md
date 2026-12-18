@@ -582,6 +582,6 @@ onMounted(async () => {
 | --- | --- | --- |
 | `--oas-card-footer-bg` | Footer band background (default transparent); bottom corners follow the card radius when set | `transparent` |
 | `--oas-card-header-bg` | Header band background (default transparent; injected via CSS custom property, e.g. var(--oas-color-bg-hover)); top corners follow the card radius when set | `transparent` |
-| `--oas-skeleton-color` | — | `var(--oas-color-bg-hover)` |
+| `--oas-skeleton-color` (derived) | — | `var(--oas-color-bg-hover)` |
 | `--oas-skeleton-duration` | — | `1.5s` |
-| `--oas-skeleton-sheen` | — | `var(--oas-color-border)` |
+| `--oas-skeleton-sheen` (derived) | — | `var(--oas-color-border)` |

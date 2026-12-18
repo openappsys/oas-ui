@@ -72,18 +72,62 @@
       "name": "value"
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "extra"
+    },
+    {
+      "name": "prefix"
+    },
+    {
+      "name": "statistic"
+    },
+    {
+      "name": "suffix"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "trend",
+      "visualProps": [
+        "trend"
+      ]
+    },
+    {
+      "name": "value"
+    },
+    {
+      "name": "value-inner"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-statistic-font",
-      "default": "var(--oas-font-size-lg)"
+      "default": "var(--oas-font-size-lg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-lg)",
+      "defaultToken": "--oas-font-size-lg"
     },
     {
       "name": "--oas-statistic-trend-up-color",
-      "default": "var(--oas-color-success-text)"
+      "default": "var(--oas-color-success-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-success-text)",
+      "defaultToken": "--oas-color-success-text"
     },
     {
       "name": "--oas-statistic-trend-down-color",
-      "default": "var(--oas-color-danger-text)"
+      "default": "var(--oas-color-danger-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger-text)",
+      "defaultToken": "--oas-color-danger-text"
     }
   ],
   "unresolved": []

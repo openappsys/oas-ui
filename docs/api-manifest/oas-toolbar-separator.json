@@ -6,14 +6,20 @@
   "methods": [],
   "events": [],
   "slots": [],
+  "parts": [],
   "cssVars": [
     {
       "name": "--oas-toolbar-separator-length",
-      "default": "16px"
+      "default": "16px",
+      "visibility": "public"
     },
     {
       "name": "--oas-toolbar-separator-color",
-      "default": "var(--oas-color-border-strong)"
+      "default": "var(--oas-color-border-strong)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border-strong)",
+      "defaultToken": "--oas-color-border-strong"
     }
   ],
   "unresolved": []

@@ -36,6 +36,11 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "group"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -15,6 +15,23 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "ink"
+    },
+    {
+      "name": "link"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "nav"
+    },
+    {
+      "name": "target"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

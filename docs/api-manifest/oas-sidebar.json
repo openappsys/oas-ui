@@ -158,34 +158,121 @@
       "name": "header"
     }
   ],
+  "parts": [
+    {
+      "name": "action"
+    },
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "badge"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "divider"
+    },
+    {
+      "name": "flyout"
+    },
+    {
+      "name": "foot"
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "nav"
+    },
+    {
+      "name": "panel",
+      "visualProps": [
+        "side"
+      ]
+    },
+    {
+      "name": "rail"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "skeleton"
+    },
+    {
+      "name": "submenu"
+    },
+    {
+      "name": "toggle"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "side"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-sidebar-width",
-      "default": "220px"
+      "default": "220px",
+      "visibility": "public"
     },
     {
       "name": "--oas-sidebar-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-sidebar-collapsed-width",
-      "default": "64px"
+      "default": "64px",
+      "visibility": "public"
     },
     {
       "name": "--oas-sidebar-badge-bg",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-sidebar-badge-color",
-      "default": "#fff"
+      "default": "#fff",
+      "visibility": "public"
     },
     {
       "name": "--oas-sidebar-item-hover-bg",
-      "default": "color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-sidebar-avatar-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

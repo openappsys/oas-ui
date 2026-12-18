@@ -343,14 +343,14 @@ onMounted(async () => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-progress-buffer-color` | `color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)` |
-| `--oas-progress-color` | `var(--oas-color-primary)` |
+| `--oas-progress-buffer-color` (derived) | `color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)` |
+| `--oas-progress-color` (derived) | `var(--oas-color-primary)` |
 | `--oas-progress-duration` | `1.2s` |
-| `--oas-progress-height` | `var(--oas-space-2)` |
-| `--oas-progress-inside-color` | `var(--oas-color-bg)` |
-| `--oas-progress-step-gap` | `var(--oas-space-1)` |
-| `--oas-progress-stripe-color` | `var(--oas-color-bg)` |
-| `--oas-progress-stripe-size` | `calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)` |
-| `--oas-progress-track-color` | `var(--oas-color-bg-hover)` |
+| `--oas-progress-height` (derived) | `var(--oas-space-2)` |
+| `--oas-progress-inside-color` (derived) | `var(--oas-color-bg)` |
+| `--oas-progress-step-gap` (derived) | `var(--oas-space-1)` |
+| `--oas-progress-stripe-color` (derived) | `var(--oas-color-bg)` |
+| `--oas-progress-stripe-size` (derived) | `calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)` |
+| `--oas-progress-track-color` (derived) | `var(--oas-color-bg-hover)` |
 
 `role="progressbar"` + `aria-valuenow` / `aria-valuemin` / `aria-valuemax` (synced for both line and circle).

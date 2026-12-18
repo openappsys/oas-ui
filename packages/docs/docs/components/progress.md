@@ -343,14 +343,14 @@ onMounted(async () => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-progress-buffer-color` | `color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)` |
-| `--oas-progress-color` | `var(--oas-color-primary)` |
+| `--oas-progress-buffer-color`（派生） | `color-mix(in srgb, var(--oas-progress-color, var(--oas-color-primary)) 35%, transparent)` |
+| `--oas-progress-color`（派生） | `var(--oas-color-primary)` |
 | `--oas-progress-duration` | `1.2s` |
-| `--oas-progress-height` | `var(--oas-space-2)` |
-| `--oas-progress-inside-color` | `var(--oas-color-bg)` |
-| `--oas-progress-step-gap` | `var(--oas-space-1)` |
-| `--oas-progress-stripe-color` | `var(--oas-color-bg)` |
-| `--oas-progress-stripe-size` | `calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)` |
-| `--oas-progress-track-color` | `var(--oas-color-bg-hover)` |
+| `--oas-progress-height`（派生） | `var(--oas-space-2)` |
+| `--oas-progress-inside-color`（派生） | `var(--oas-color-bg)` |
+| `--oas-progress-step-gap`（派生） | `var(--oas-space-1)` |
+| `--oas-progress-stripe-color`（派生） | `var(--oas-color-bg)` |
+| `--oas-progress-stripe-size`（派生） | `calc(var(--oas-progress-height, var(--oas-space-2)) * 2.5)` |
+| `--oas-progress-track-color`（派生） | `var(--oas-color-bg-hover)` |
 
 `role="progressbar"` + `aria-valuenow` / `aria-valuemin` / `aria-valuemax`（line 与 circle 均同步）。

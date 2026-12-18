@@ -322,9 +322,9 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-rate-active` | `var(--oas-color-warning-text)` |
+| `--oas-rate-active` (derived) | `var(--oas-color-warning-text)` |
 | `--oas-rate-star-size` | `20px` |
-| `--oas-rate-void` | `var(--oas-color-border)` |
+| `--oas-rate-void` (derived) | `var(--oas-color-border)` |
 
 Icon customization: `icon` property > `slot="icon"` (cloned to each star) > default star.
 

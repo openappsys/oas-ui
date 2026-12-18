@@ -98,18 +98,41 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "group",
+      "visualProps": [
+        "spread"
+      ]
+    },
+    {
+      "name": "item"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-toggle-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-toggle-on-color",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     },
     {
       "name": "--oas-toggle-tint-text",
-      "default": "var(--oas-color-primary-text)"
+      "default": "var(--oas-color-primary-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary-text)",
+      "defaultToken": "--oas-color-primary-text"
     }
   ],
   "unresolved": []

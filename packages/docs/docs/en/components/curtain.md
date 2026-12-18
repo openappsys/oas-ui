@@ -133,8 +133,8 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-curtain-bg` | Full-screen background | `var(--oas-color-bg)` |
-| `--oas-curtain-color` | Text color | `var(--oas-color-text-primary)` |
-| `--oas-curtain-duration` | Fade-in duration | `var(--oas-transition-base)` |
+| `--oas-curtain-bg` (derived) | Full-screen background | `var(--oas-color-bg)` |
+| `--oas-curtain-color` (derived) | Text color | `var(--oas-color-text-primary)` |
+| `--oas-curtain-duration` (derived) | Fade-in duration | `var(--oas-transition-base)` |
 | `--oas-curtain-max-width` | Content card max width | `420px` |
-| `--oas-curtain-panel-bg` | Content card background | `var(--oas-color-bg-elevated)` |
+| `--oas-curtain-panel-bg` (derived) | Content card background | `var(--oas-color-bg-elevated)` |

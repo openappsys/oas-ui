@@ -42,22 +42,64 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "letter"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "section"
+    },
+    {
+      "name": "section-header"
+    },
+    {
+      "name": "section-items"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-index-bar-header-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-index-bar-letter-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     },
     {
       "name": "--oas-index-bar-letter-active-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-index-bar-letter-active-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     }
   ],
   "unresolved": []

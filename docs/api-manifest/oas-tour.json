@@ -303,38 +303,179 @@
       "name": "indicators"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "arrow",
+      "visualProps": [
+        "placement",
+        "type"
+      ]
+    },
+    {
+      "name": "beacon"
+    },
+    {
+      "name": "bullet",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "bullets"
+    },
+    {
+      "name": "close",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "cover"
+    },
+    {
+      "name": "cover-img"
+    },
+    {
+      "name": "desc",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "dont-show"
+    },
+    {
+      "name": "highlight"
+    },
+    {
+      "name": "highlight-interceptor"
+    },
+    {
+      "name": "hint-dismiss",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "hint-popup"
+    },
+    {
+      "name": "hints",
+      "visualProps": [
+        "hints"
+      ]
+    },
+    {
+      "name": "indicators"
+    },
+    {
+      "name": "mask-bottom"
+    },
+    {
+      "name": "mask-left"
+    },
+    {
+      "name": "mask-right"
+    },
+    {
+      "name": "mask-top"
+    },
+    {
+      "name": "next",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "overlay",
+      "visualProps": [
+        "open"
+      ]
+    },
+    {
+      "name": "popup",
+      "visualProps": [
+        "placement",
+        "type"
+      ]
+    },
+    {
+      "name": "prev",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "progress",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "skip",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "step-count",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-tour-mask-color",
-      "default": "var(--oas-color-overlay)"
+      "default": "var(--oas-color-overlay)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-overlay)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-tour-popup-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-tour-arrow-width",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tour-arrow-height",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tour-arrow-radius",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     },
     {
       "name": "--oas-tour-arrow-align-offset",
-      "default": "16px"
+      "default": "16px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -132,34 +132,62 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "arrow"
+    },
+    {
+      "name": "menu"
+    },
+    {
+      "name": "split-arrow",
+      "visualProps": [
+        "disabled",
+        "split"
+      ]
+    },
+    {
+      "name": "split-group",
+      "visualProps": [
+        "split"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-origin-x",
-      "default": "center"
+      "default": "center",
+      "visibility": "public"
     },
     {
       "name": "--oas-origin-y",
-      "default": "center"
+      "default": "center",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-dropdown-arrow-width",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-dropdown-arrow-height",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-dropdown-arrow-radius",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     }
   ],
   "unresolved": []

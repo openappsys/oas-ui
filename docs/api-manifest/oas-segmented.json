@@ -73,6 +73,21 @@
       "name": "template[slot=\"option\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "group",
+      "visualProps": [
+        "block",
+        "direction"
+      ]
+    },
+    {
+      "name": "indicator"
+    },
+    {
+      "name": "item"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

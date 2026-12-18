@@ -207,8 +207,8 @@ onMounted(() => {
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-app-bar-height` | `56px` |
-| `--oas-app-bar-inset` | `var(--oas-space-3)` |
-| `--oas-app-bar-shadow` | `var(--oas-shadow-md)` |
+| `--oas-app-bar-inset`（派生） | `var(--oas-space-3)` |
+| `--oas-app-bar-shadow`（派生） | `var(--oas-shadow-md)` |
 | `--oas-app-bar-top` | `0px` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |

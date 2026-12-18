@@ -47,6 +47,41 @@
       "name": "template[slot=\"toggle\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "arrow"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "body-wrap"
+    },
+    {
+      "name": "head-row"
+    },
+    {
+      "name": "header-slot"
+    },
+    {
+      "name": "header-text",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "heading"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "disabled"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

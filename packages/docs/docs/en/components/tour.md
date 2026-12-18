@@ -457,7 +457,7 @@ onMounted(async () => {
 | `--oas-tour-arrow-height` | `12px` |
 | `--oas-tour-arrow-radius` | `0` |
 | `--oas-tour-arrow-width` | `12px` |
-| `--oas-tour-mask-color` | `var(--oas-color-overlay)` |
-| `--oas-tour-popup-bg` | `var(--oas-color-bg)` |
+| `--oas-tour-mask-color` (derived) | `var(--oas-color-overlay)` |
+| `--oas-tour-popup-bg` (derived) | `var(--oas-color-bg)` |
 
 The overlay highlights the target, `role="dialog"` + `aria-modal="true"` (downgraded to `aria-modal="false"` in non-modal form when `mask="false"`); supports "Previous / Next / Skip", keyboard ←/→ and Esc.

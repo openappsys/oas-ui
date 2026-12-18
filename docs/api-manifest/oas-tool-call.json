@@ -57,6 +57,53 @@
       "name": "icon"
     }
   ],
+  "parts": [
+    {
+      "name": "args"
+    },
+    {
+      "name": "args-label"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "chevron"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "name"
+    },
+    {
+      "name": "result"
+    },
+    {
+      "name": "result-label"
+    },
+    {
+      "name": "status",
+      "visualProps": [
+        "status"
+      ]
+    },
+    {
+      "name": "status-text"
+    },
+    {
+      "name": "summary"
+    },
+    {
+      "name": "tool",
+      "visualProps": [
+        "status"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

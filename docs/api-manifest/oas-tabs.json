@@ -212,22 +212,70 @@
       "name": "label"
     }
   ],
+  "parts": [
+    {
+      "name": "add-button"
+    },
+    {
+      "name": "badge"
+    },
+    {
+      "name": "more-button"
+    },
+    {
+      "name": "more-dropdown"
+    },
+    {
+      "name": "more-search"
+    },
+    {
+      "name": "nav"
+    },
+    {
+      "name": "scroll-end"
+    },
+    {
+      "name": "scroll-start"
+    },
+    {
+      "name": "tab"
+    },
+    {
+      "name": "tablist"
+    },
+    {
+      "name": "tabs-actions"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-tabs-indicator-size",
-      "default": "2px"
+      "default": "2px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tabs-indicator-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-tabs-badge-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-tabs-badge-color",
-      "default": "var(--oas-color-text-on-danger)"
+      "default": "var(--oas-color-text-on-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-danger)",
+      "defaultToken": "--oas-color-text-on-danger"
     }
   ],
   "unresolved": []

@@ -194,26 +194,88 @@
       "name": "suffix"
     }
   ],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "controls",
+      "visualProps": [
+        "controls-position",
+        "variant"
+      ]
+    },
+    {
+      "name": "down",
+      "visualProps": [
+        "controls-position"
+      ]
+    },
+    {
+      "name": "inner"
+    },
+    {
+      "name": "input"
+    },
+    {
+      "name": "prefix",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "suffix",
+      "visualProps": [
+        "clearable",
+        "controls",
+        "controls-position",
+        "disabled"
+      ]
+    },
+    {
+      "name": "up",
+      "visualProps": [
+        "controls-position"
+      ]
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-input-number-height",
-      "default": "var(--oas-control-height-md)"
+      "default": "var(--oas-control-height-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-md)",
+      "defaultToken": "--oas-control-height-md"
     },
     {
       "name": "--oas-input-number-controls-pad",
-      "default": "54px"
+      "default": "54px",
+      "visibility": "public"
     },
     {
       "name": "--oas-button-group-radius",
-      "default": "var(--oas-radius-md)"
+      "default": "var(--oas-radius-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-md)",
+      "defaultToken": "--oas-radius-md"
     },
     {
       "name": "--oas-input-number-font",
-      "default": "var(--oas-font-size-md)"
+      "default": "var(--oas-font-size-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-md)",
+      "defaultToken": "--oas-font-size-md"
     },
     {
       "name": "--oas-input-number-controls-w",
-      "default": "50px"
+      "default": "50px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

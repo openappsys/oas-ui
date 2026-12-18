@@ -158,8 +158,8 @@ Three states: `auto` (default; vibrates on coarse-pointer devices only) / `on` (
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-swipe-cell-actions-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-swipe-cell-bg` | `var(--oas-color-bg)` |
+| `--oas-swipe-cell-actions-bg` (derived) | `var(--oas-color-bg-hover)` |
+| `--oas-swipe-cell-bg` (derived) | `var(--oas-color-bg)` |
 | `--oas-swipe-cell-offset` | `0px` |
 
 <script setup>

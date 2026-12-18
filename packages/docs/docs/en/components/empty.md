@@ -202,6 +202,6 @@ The empty state has no built-in variant props for business content — compose i
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-empty-desc-size` | `var(--oas-font-size-md)` |
-| `--oas-empty-icon-color` | `var(--oas-color-text-secondary)` |
-| `--oas-empty-title-size` | `var(--oas-font-size-lg)` |
+| `--oas-empty-desc-size` (derived) | `var(--oas-font-size-md)` |
+| `--oas-empty-icon-color` (derived) | `var(--oas-color-text-secondary)` |
+| `--oas-empty-title-size` (derived) | `var(--oas-font-size-lg)` |

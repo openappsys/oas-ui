@@ -94,22 +94,97 @@
       "name": "panel-footer"
     }
   ],
+  "parts": [
+    {
+      "name": "arrow"
+    },
+    {
+      "name": "backdrop"
+    },
+    {
+      "name": "bar"
+    },
+    {
+      "name": "card-link"
+    },
+    {
+      "name": "chevron"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "indicator"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "nav"
+    },
+    {
+      "name": "overflow-item"
+    },
+    {
+      "name": "overflow-panel"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "panel-footer"
+    },
+    {
+      "name": "section"
+    },
+    {
+      "name": "section-links"
+    },
+    {
+      "name": "section-title"
+    },
+    {
+      "name": "sub-back"
+    },
+    {
+      "name": "sub-link"
+    },
+    {
+      "name": "sub-panel"
+    },
+    {
+      "name": "sub-trigger"
+    },
+    {
+      "name": "top-item"
+    },
+    {
+      "name": "top-more"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-nav-panel-max-height",
-      "default": "60vh"
+      "default": "60vh",
+      "visibility": "public"
     },
     {
       "name": "--oas-navigation-menu-arrow-width",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-navigation-menu-arrow-height",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-navigation-menu-arrow-radius",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     }
   ],
   "unresolved": []

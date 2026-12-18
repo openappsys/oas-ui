@@ -114,30 +114,86 @@
       "name": "icon"
     }
   ],
+  "parts": [
+    {
+      "name": "action-btn"
+    },
+    {
+      "name": "action-mirrors"
+    },
+    {
+      "name": "actions"
+    },
+    {
+      "name": "btn",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "menu"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-float-button-bottom",
-      "default": "var(--oas-space-6)"
+      "default": "var(--oas-space-6)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-6)",
+      "defaultToken": "--oas-space-6"
     },
     {
       "name": "--oas-float-button-right",
-      "default": "var(--oas-space-6)"
+      "default": "var(--oas-space-6)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-6)",
+      "defaultToken": "--oas-space-6"
     },
     {
       "name": "--oas-float-button-size",
-      "default": "var(--oas-control-height-xl)"
+      "default": "var(--oas-control-height-xl)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-xl)",
+      "defaultToken": "--oas-control-height-xl"
     },
     {
       "name": "--oas-float-button-action-size",
-      "default": "calc(var(--oas-float-button-size) - var(--oas-space-2))"
+      "default": "calc(var(--oas-float-button-size) - var(--oas-space-2))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "calc(var(--oas-float-button-size) - var(--oas-space-2))",
+      "defaultToken": "--oas-space-2"
     },
     {
       "name": "--oas-tooltip-bg",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-tooltip-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []

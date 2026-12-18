@@ -137,16 +137,16 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-page-loading-bar` | Progress bar color | `var(--oas-color-primary)` |
-| `--oas-page-loading-bg` | Panel background | `var(--oas-color-bg)` |
+| `--oas-page-loading-bar` (derived) | Progress bar color | `var(--oas-color-primary)` |
+| `--oas-page-loading-bg` (derived) | Panel background | `var(--oas-color-bg)` |
 | `--oas-page-loading-blur` | Mask backdrop blur | `none` |
-| `--oas-page-loading-color` | Panel text color | `var(--oas-color-text-primary)` |
-| `--oas-page-loading-mask` | Full-screen mask color | `var(--oas-color-overlay)` |
+| `--oas-page-loading-color` (derived) | Panel text color | `var(--oas-color-text-primary)` |
+| `--oas-page-loading-mask` (derived) | Full-screen mask color | `var(--oas-color-overlay)` |
 | `--oas-page-loading-max-width` | Panel max width | `360px` |
 | `--oas-page-loading-pulse-duration` | Skeleton pulse period | `1.4s` |
-| `--oas-page-loading-shadow` | Panel shadow | `0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)` |
-| `--oas-page-loading-skeleton` | Skeleton row color | `color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)` |
+| `--oas-page-loading-shadow` (derived) | Panel shadow | `0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)` |
+| `--oas-page-loading-skeleton` (derived) | Skeleton row color | `color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)` |
 | `--oas-page-loading-spin-duration` | Spinner rotation period | `0.9s` |
-| `--oas-page-loading-spinner-color` | Spinner color | `var(--oas-color-primary)` |
+| `--oas-page-loading-spinner-color` (derived) | Spinner color | `var(--oas-color-primary)` |
 | `--oas-page-loading-spinner-size` | Spinner size | `32px` |
-| `--oas-page-loading-track` | Progress track color | `color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)` |
+| `--oas-page-loading-track` (derived) | Progress track color | `color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)` |

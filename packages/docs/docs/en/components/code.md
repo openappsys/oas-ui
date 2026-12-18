@@ -260,8 +260,8 @@ export { fib }'></oas-code>
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-code-color` | `var(--oas-color-text-primary)` |
+| `--oas-code-color` (derived) | `var(--oas-color-text-primary)` |
 | `--oas-code-focus-dim-strength` | `58%` |
 | `--oas-code-font` | `0.875em` |
-| `--oas-code-highlight-bg` | `color-mix(in srgb, var(--oas-color-primary) 8%, transparent)` |
-| `--oas-code-on-color` | `var(--oas-color-bg)` |
+| `--oas-code-highlight-bg` (derived) | `color-mix(in srgb, var(--oas-color-primary) 8%, transparent)` |
+| `--oas-code-on-color` (derived) | `var(--oas-color-bg)` |

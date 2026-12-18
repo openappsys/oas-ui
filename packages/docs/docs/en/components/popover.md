@@ -885,12 +885,12 @@ onMounted(() => {
 | `--oas-popover-arrow-height` | `12px` |
 | `--oas-popover-arrow-radius` | `0` |
 | `--oas-popover-arrow-width` | `12px` |
-| `--oas-popover-bg` | `var(--oas-color-bg)` |
-| `--oas-popover-border` | `var(--oas-color-border)` |
-| `--oas-popover-font-size` | `var(--oas-font-size-md)` |
+| `--oas-popover-bg` (derived) | `var(--oas-color-bg)` |
+| `--oas-popover-border` (derived) | `var(--oas-color-border)` |
+| `--oas-popover-font-size` (derived) | `var(--oas-font-size-md)` |
 | `--oas-popover-min-width` | `200px` |
-| `--oas-popover-padding` | `var(--oas-space-4)` |
-| `--oas-popover-radius` | `var(--oas-radius-md)` |
-| `--oas-popover-shadow` | `var(--oas-shadow-md)` |
+| `--oas-popover-padding` (derived) | `var(--oas-space-4)` |
+| `--oas-popover-radius` (derived) | `var(--oas-radius-md)` |
+| `--oas-popover-shadow` (derived) | `var(--oas-shadow-md)` |
 
 Clicking the trigger toggles visibility; clicking outside or pressing Esc closes it; `role="dialog"`. Nested popovers: closing the parent cascades to children; `Esc` closes one layer at a time and restores focus to the trigger.

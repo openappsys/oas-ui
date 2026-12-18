@@ -92,6 +92,30 @@
       "name": "right"
     }
   ],
+  "parts": [
+    {
+      "name": "pane"
+    },
+    {
+      "name": "pane-left"
+    },
+    {
+      "name": "pane-right"
+    },
+    {
+      "name": "sep",
+      "visualProps": [
+        "vertical"
+      ]
+    },
+    {
+      "name": "splitter",
+      "visualProps": [
+        "disabled",
+        "vertical"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -317,18 +317,62 @@
       "name": "template[slot=\"toggle-loading\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "check-all"
+    },
+    {
+      "name": "check-all-check"
+    },
+    {
+      "name": "check-all-label"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "node-icon"
+    },
+    {
+      "name": "rename-input"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "toggle"
+    },
+    {
+      "name": "tree"
+    },
+    {
+      "name": "virtual"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-tree-drop-inner-bg",
-      "default": "color-mix(in srgb, var(--oas-color-primary) 12%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-primary) 12%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 12%, transparent)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-tree-drop-line-thickness",
-      "default": "2px"
+      "default": "2px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tree-drop-line-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

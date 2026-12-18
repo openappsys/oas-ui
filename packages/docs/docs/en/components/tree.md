@@ -913,8 +913,8 @@ Disabled nodes carry `aria-disabled="true"` on their `treeitem` (node-level `dis
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-tree-drop-inner-bg` | `color-mix(in srgb, var(--oas-color-primary) 12%, transparent)` |
-| `--oas-tree-drop-line-color` | `var(--oas-color-primary)` |
+| `--oas-tree-drop-inner-bg` (derived) | `color-mix(in srgb, var(--oas-color-primary) 12%, transparent)` |
+| `--oas-tree-drop-line-color` (derived) | `var(--oas-color-primary)` |
 | `--oas-tree-drop-line-thickness` | `2px` |
 
 > Node field notes: `isLeaf: true` marks an explicit leaf (no expand arrow under lazy loading); `loaded: true` marks a node as fully loaded (used with `children` to avoid triggering loading repeatedly); `renamable: false` disables renaming for that node (used with `can-rename`; nodes are renameable by default).

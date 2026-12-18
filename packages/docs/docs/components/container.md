@@ -124,7 +124,7 @@ slot 内任意子元素带 `breakout` 属性即突破定宽撑满视口宽（经
 | --- | --- |
 | `--oas-container-full` | — |
 | `--oas-container-lg` | — |
-| `--oas-container-max` | `var(--oas-container-lg, 992px)` |
+| `--oas-container-max`（派生） | `var(--oas-container-lg, 992px)` |
 | `--oas-container-md` | — |
 | `--oas-container-padding` | `0` |
 | `--oas-container-sm` | — |

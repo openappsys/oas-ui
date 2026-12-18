@@ -221,10 +221,10 @@ onMounted(async () => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-loading-bar-color` | `var(--oas-color-primary)` |
-| `--oas-loading-bar-error-color` | `var(--oas-color-danger)` |
+| `--oas-loading-bar-color`（派生） | `var(--oas-color-primary)` |
+| `--oas-loading-bar-error-color`（派生） | `var(--oas-color-danger)` |
 | `--oas-loading-bar-height` | `3px` |
-| `--oas-loading-bar-z-index` | `calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))` |
+| `--oas-loading-bar-z-index`（派生） | `calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))` |
 
 `target` 为容器元素 / CSS 选择器 / 返回元素的函数，缺省为最近 `oas-app` 宿主或 `body`。
 

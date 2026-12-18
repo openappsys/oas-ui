@@ -99,5 +99,5 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-offline-bg` | Notice background (defaults to the danger semantic color) | `var(--oas-color-danger)` |
-| `--oas-offline-color` | Notice text color (defaults to `--oas-color-text-on-danger`) | `var(--oas-color-text-on-danger)` |
+| `--oas-offline-bg` (derived) | Notice background (defaults to the danger semantic color) | `var(--oas-color-danger)` |
+| `--oas-offline-color` (derived) | Notice text color (defaults to `--oas-color-text-on-danger`) | `var(--oas-color-text-on-danger)` |

@@ -322,9 +322,9 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-rate-active` | `var(--oas-color-warning-text)` |
+| `--oas-rate-active`（派生） | `var(--oas-color-warning-text)` |
 | `--oas-rate-star-size` | `20px` |
-| `--oas-rate-void` | `var(--oas-color-border)` |
+| `--oas-rate-void`（派生） | `var(--oas-color-border)` |
 
 图标自定义：`icon` 属性 > `slot="icon"`（克隆到每颗星）> 默认星形。
 

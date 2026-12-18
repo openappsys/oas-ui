@@ -137,10 +137,10 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-share-sheet-bg` | 面板背景 | `var(--oas-color-bg)` |
-| `--oas-share-sheet-channel-bg` | 渠道图标底色 | `var(--oas-color-bg-elevated)` |
-| `--oas-share-sheet-channel-color` | 渠道图标前景色 | `var(--oas-color-text-primary)` |
-| `--oas-share-sheet-color` | 面板文字色 | `var(--oas-color-text-primary)` |
+| `--oas-share-sheet-bg`（派生） | 面板背景 | `var(--oas-color-bg)` |
+| `--oas-share-sheet-channel-bg`（派生） | 渠道图标底色 | `var(--oas-color-bg-elevated)` |
+| `--oas-share-sheet-channel-color`（派生） | 渠道图标前景色 | `var(--oas-color-text-primary)` |
+| `--oas-share-sheet-color`（派生） | 面板文字色 | `var(--oas-color-text-primary)` |
 | `--oas-share-sheet-columns` | 宫格列数 | `4` |
-| `--oas-share-sheet-mask` | 遮罩颜色 | `var(--oas-color-overlay)` |
+| `--oas-share-sheet-mask`（派生） | 遮罩颜色 | `var(--oas-color-overlay)` |
 | `--oas-share-sheet-max-height` | 面板最大高度 | `80vh` |

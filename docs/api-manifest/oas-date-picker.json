@@ -214,14 +214,77 @@
       "name": "template[slot=\"cell\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "dropdown"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "month-cell"
+    },
+    {
+      "name": "next"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "picker"
+    },
+    {
+      "name": "prefix-icon"
+    },
+    {
+      "name": "prev"
+    },
+    {
+      "name": "quarter-cell"
+    },
+    {
+      "name": "sheet"
+    },
+    {
+      "name": "shortcut"
+    },
+    {
+      "name": "shortcuts"
+    },
+    {
+      "name": "suffix-icon"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "today"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "open",
+        "size",
+        "status"
+      ]
+    },
+    {
+      "name": "year-cell"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

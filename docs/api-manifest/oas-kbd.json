@@ -35,22 +35,49 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "kbd"
+    },
+    {
+      "name": "key"
+    },
+    {
+      "name": "keys"
+    },
+    {
+      "name": "sep"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-kbd-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-kbd-border",
-      "default": "var(--oas-color-border-strong)"
+      "default": "var(--oas-color-border-strong)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border-strong)",
+      "defaultToken": "--oas-color-border-strong"
     },
     {
       "name": "--oas-kbd-text",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-kbd-color",
-      "default": null
+      "default": null,
+      "visibility": "public"
     }
   ],
   "unresolved": []

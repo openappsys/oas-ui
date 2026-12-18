@@ -179,7 +179,7 @@ onMounted(async () => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-backdrop-bg` | `var(--oas-color-overlay)` |
+| `--oas-backdrop-bg` (derived) | `var(--oas-color-overlay)` |
 | `--oas-backdrop-blur` | `none` |
 | `--oas-backdrop-opacity` | `1` |
 

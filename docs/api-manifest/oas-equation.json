@@ -47,14 +47,40 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "editor",
+      "visualProps": [
+        "editable"
+      ]
+    },
+    {
+      "name": "equation",
+      "visualProps": [
+        "display",
+        "editable"
+      ]
+    },
+    {
+      "name": "field",
+      "visualProps": [
+        "editable"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-equation-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     },
     {
       "name": "--oas-equation-block-margin",
-      "default": "var(--oas-space-4)"
+      "default": "var(--oas-space-4)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-4)",
+      "defaultToken": "--oas-space-4"
     }
   ],
   "unresolved": []

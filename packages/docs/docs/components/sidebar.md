@@ -500,12 +500,12 @@ description: 可折叠侧栏：桌面端 collapsed 收窄为图标条，移动�
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-sidebar-avatar-color` | 行首头像着色源缺省值（淡底 + 色环）；item.avatarColor 逐项内联覆盖 | `var(--oas-color-primary)` |
-| `--oas-sidebar-badge-bg` | 徽标背景色 | `var(--oas-color-primary)` |
+| `--oas-sidebar-avatar-color`（派生） | 行首头像着色源缺省值（淡底 + 色环）；item.avatarColor 逐项内联覆盖 | `var(--oas-color-primary)` |
+| `--oas-sidebar-badge-bg`（派生） | 徽标背景色 | `var(--oas-color-primary)` |
 | `--oas-sidebar-badge-color` | 徽标文字色 | `#fff` |
-| `--oas-sidebar-bg` | 侧栏背景；默认锚定基础 token（主题 / 暗色 / 品牌自动跟随），宿主覆盖即整体换色 | `var(--oas-color-bg-hover)` |
+| `--oas-sidebar-bg`（派生） | 侧栏背景；默认锚定基础 token（主题 / 暗色 / 品牌自动跟随），宿主覆盖即整体换色 | `var(--oas-color-bg-hover)` |
 | `--oas-sidebar-collapsed-width` | 折叠图标条宽度 | `64px` |
-| `--oas-sidebar-item-hover-bg` | 项悬停背景（默认 text-primary 6% 混合） | `color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)` |
+| `--oas-sidebar-item-hover-bg`（派生） | 项悬停背景（默认 text-primary 6% 混合） | `color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)` |
 | `--oas-sidebar-width` | 展开宽度（`width` 属性优先） | `220px` |
 
 ### oas-sidebar-item

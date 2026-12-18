@@ -108,6 +108,29 @@
       "name": "prefix"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "composer"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "prefix"
+    },
+    {
+      "name": "send"
+    },
+    {
+      "name": "suggestions"
+    },
+    {
+      "name": "textarea"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -364,8 +364,8 @@ Other style hooks (CSS variable piercing, dark-mode aware):
 | `--oas-desc-cell-px` | `0` |
 | `--oas-desc-cell-py` | `0` |
 | `--oas-desc-colon` | `none` |
-| `--oas-desc-item-gap` | `var(--oas-space-2)` |
+| `--oas-desc-item-gap` (derived) | `var(--oas-space-2)` |
 | `--oas-desc-label-bg` | `transparent` |
-| `--oas-desc-label-color` | `var(--oas-color-text-secondary)` |
+| `--oas-desc-label-color` (derived) | `var(--oas-color-text-secondary)` |
 | `--oas-desc-layout-dir` | `row` |
-| `--oas-descriptions-item-font` | `var(--oas-desc-font-size, inherit)` |
+| `--oas-descriptions-item-font` (derived) | `var(--oas-desc-font-size, inherit)` |

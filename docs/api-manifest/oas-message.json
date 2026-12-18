@@ -136,26 +136,67 @@
       "name": "content"
     }
   ],
+  "parts": [
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "badge"
+    },
+    {
+      "name": "box",
+      "visualProps": [
+        "placement",
+        "type"
+      ]
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "progress"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-msg-type-color",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-message-anim-in",
-      "default": "220ms"
+      "default": "220ms",
+      "visibility": "public"
     },
     {
       "name": "--oas-message-anim-out",
-      "default": "180ms"
+      "default": "180ms",
+      "visibility": "public"
     }
   ],
   "unresolved": []

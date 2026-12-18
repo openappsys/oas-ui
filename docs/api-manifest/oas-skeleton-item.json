@@ -31,18 +31,36 @@
   "methods": [],
   "events": [],
   "slots": [],
+  "parts": [
+    {
+      "name": "indicator",
+      "visualProps": [
+        "effect",
+        "type"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-skeleton-color",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-skeleton-sheen",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-skeleton-duration",
-      "default": "1.5s"
+      "default": "1.5s",
+      "visibility": "public"
     }
   ],
   "unresolved": []

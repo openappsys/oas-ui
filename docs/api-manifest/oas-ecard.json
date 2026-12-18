@@ -79,10 +79,50 @@
       "name": "agreement"
     }
   ],
+  "parts": [
+    {
+      "name": "agreement"
+    },
+    {
+      "name": "agreement-input"
+    },
+    {
+      "name": "amount"
+    },
+    {
+      "name": "amount-input"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "card"
+    },
+    {
+      "name": "cards"
+    },
+    {
+      "name": "confirm",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "custom",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "empty"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-ecard-width",
-      "default": "100%"
+      "default": "100%",
+      "visibility": "public"
     }
   ],
   "unresolved": []

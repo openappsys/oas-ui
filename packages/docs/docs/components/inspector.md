@@ -170,8 +170,8 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-inspector-bg` | `color-mix(in srgb, var(--oas-color-text-primary) 3%, var(--oas-color-bg))` |
-| `--oas-inspector-gap` | `var(--oas-space-2)` |
+| `--oas-inspector-bg`（派生） | `color-mix(in srgb, var(--oas-color-text-primary) 3%, var(--oas-color-bg))` |
+| `--oas-inspector-gap`（派生） | `var(--oas-space-2)` |
 | `--oas-inspector-width` | `280px` |
 
 <style>

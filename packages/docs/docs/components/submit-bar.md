@@ -144,7 +144,7 @@ description: "结算栏组件：底部吸底栏，左侧扩展区 + 合计金额
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-submit-bar-height` | `var(--oas-control-height-xl, 48px)` |
+| `--oas-submit-bar-height`（派生） | `var(--oas-control-height-xl, 48px)` |
 
 <script setup>
 import { onMounted } from 'vue'

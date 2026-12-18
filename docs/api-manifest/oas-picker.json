@@ -55,6 +55,20 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "column"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "wheels",
+      "visualProps": [
+        "disabled"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

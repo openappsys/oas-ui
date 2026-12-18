@@ -43,34 +43,66 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "button",
+      "visualProps": [
+        "active",
+        "disabled",
+        "plain"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-action-bar-button-min-width",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-button-height",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-button-bg",
-      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "defaultToken": "--oas-color-on-ink"
     },
     {
       "name": "--oas-action-bar-button-hover-bg",
-      "default": "color-mix(in srgb, var(--oas-color-on-ink) 16%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-on-ink) 16%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-on-ink) 16%, transparent)",
+      "defaultToken": "--oas-color-on-ink"
     },
     {
       "name": "--oas-action-bar-button-active-bg",
-      "default": "color-mix(in srgb, var(--oas-color-ink-deep) 52%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-ink-deep) 52%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-ink-deep) 52%, transparent)",
+      "defaultToken": "--oas-color-ink-deep"
     },
     {
       "name": "--oas-action-bar-active-tint",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-action-bar-active-text",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     }
   ],
   "unresolved": []

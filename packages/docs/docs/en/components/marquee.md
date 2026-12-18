@@ -239,9 +239,7 @@ When the container is in an RTL writing direction (host or ancestor `dir="rtl"`,
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-marquee-duration` | `20s` |
 | `--oas-marquee-fade-size` | `24px` |
-| `--oas-marquee-shift` | `50%` |
 
 - When the system enables "reduce motion" (`prefers-reduced-motion: reduce`), the animation is disabled and content is shown statically.
 - The duplicated content group carries `aria-hidden`, so screen readers do not read it twice.

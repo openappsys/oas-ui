@@ -382,7 +382,7 @@ onMounted(async () => {
 | --- | --- | --- |
 | `--oas-glass-blur` | — | `none` |
 | `--oas-glass-ring` | — | `transparent` |
-| `--oas-notification-progress-color` | Countdown progress bar color | `var(--oas-color-primary)` |
+| `--oas-notification-progress-color` (derived) | Countdown progress bar color | `var(--oas-color-primary)` |
 | `--oas-notification-width` | Card width (referenced internally by size levels) | `320px` |
 
 - `position` covers four corners: `top-right` (default) / `top-left` / `bottom-right` / `bottom-left`; each corner owns an independent stack container.

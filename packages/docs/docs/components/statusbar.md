@@ -116,7 +116,7 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-statusbar-bg` | `var(--oas-color-bg-elevated)` |
+| `--oas-statusbar-bg`（派生） | `var(--oas-color-bg-elevated)` |
 | `--oas-statusbar-height` | `24px` |
 
 ### oas-statusbar-item
@@ -142,9 +142,9 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-statusbar-error-bg` | `var(--oas-color-danger)` |
-| `--oas-statusbar-info-color` | `color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))` |
+| `--oas-statusbar-error-bg`（派生） | `var(--oas-color-danger)` |
+| `--oas-statusbar-info-color`（派生） | `color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))` |
 | `--oas-statusbar-item-height` | `22px` |
-| `--oas-statusbar-item-hover-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-statusbar-progress-color` | `var(--oas-color-primary-text)` |
-| `--oas-statusbar-warning-bg` | `color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))` |
+| `--oas-statusbar-item-hover-bg`（派生） | `var(--oas-color-bg-hover)` |
+| `--oas-statusbar-progress-color`（派生） | `var(--oas-color-primary-text)` |
+| `--oas-statusbar-warning-bg`（派生） | `color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))` |

@@ -73,10 +73,70 @@
       "name": "time"
     }
   ],
+  "parts": [
+    {
+      "name": "actions",
+      "visualProps": [
+        "align"
+      ]
+    },
+    {
+      "name": "author"
+    },
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "children"
+    },
+    {
+      "name": "comment"
+    },
+    {
+      "name": "composer"
+    },
+    {
+      "name": "composer-input"
+    },
+    {
+      "name": "composer-send"
+    },
+    {
+      "name": "content",
+      "visualProps": [
+        "resolved"
+      ]
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "main"
+    },
+    {
+      "name": "quote"
+    },
+    {
+      "name": "reply"
+    },
+    {
+      "name": "resolve"
+    },
+    {
+      "name": "resolved-flag"
+    },
+    {
+      "name": "time"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-comment-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     }
   ],
   "unresolved": []

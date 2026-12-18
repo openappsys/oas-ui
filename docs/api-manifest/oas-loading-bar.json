@@ -85,22 +85,44 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "track",
+      "visualProps": [
+        "reverse",
+        "status"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-loading-bar-height",
-      "default": "3px"
+      "default": "3px",
+      "visibility": "public"
     },
     {
       "name": "--oas-loading-bar-z-index",
-      "default": "calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))"
+      "default": "calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "calc(var(--oas-z-index-base, 0) + var(--oas-z-message, 1060))",
+      "defaultToken": "--oas-z-message"
     },
     {
       "name": "--oas-loading-bar-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-loading-bar-error-color",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     }
   ],
   "unresolved": []

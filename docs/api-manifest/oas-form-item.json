@@ -54,10 +54,40 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "control"
+    },
+    {
+      "name": "error"
+    },
+    {
+      "name": "field"
+    },
+    {
+      "name": "help"
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "required"
+    },
+    {
+      "name": "status-icon"
+    },
+    {
+      "name": "text"
+    },
+    {
+      "name": "warning"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-form-label-width",
-      "default": "96px"
+      "default": "96px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -192,10 +192,49 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "agenda"
+    },
+    {
+      "name": "calendar"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "next"
+    },
+    {
+      "name": "prev"
+    },
+    {
+      "name": "resource"
+    },
+    {
+      "name": "timeview"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "today"
+    },
+    {
+      "name": "views"
+    },
+    {
+      "name": "weekdays"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-scheduler-resource-max-height",
-      "default": "640px"
+      "default": "640px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -59,6 +59,92 @@
       "name": "empty"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "all",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "empty-text"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "item-body"
+    },
+    {
+      "name": "item-check"
+    },
+    {
+      "name": "item-inner"
+    },
+    {
+      "name": "item-price"
+    },
+    {
+      "name": "item-spec"
+    },
+    {
+      "name": "item-title"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "minus"
+    },
+    {
+      "name": "plus"
+    },
+    {
+      "name": "quantity"
+    },
+    {
+      "name": "remove"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "select-all"
+    },
+    {
+      "name": "select-all-text"
+    },
+    {
+      "name": "selected-count"
+    },
+    {
+      "name": "stepper"
+    },
+    {
+      "name": "subtotal"
+    },
+    {
+      "name": "subtotal-label"
+    },
+    {
+      "name": "summary"
+    },
+    {
+      "name": "swipe-remove"
+    },
+    {
+      "name": "thumb"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

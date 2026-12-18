@@ -160,8 +160,8 @@ By default items are distributed to balance column heights. With `sequential`, i
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-masonry-columns` | Column-count override channel (wins over the breakpoint-matched value). With breakpoint shorthand the default falls back to the internal `--oas-masonry-columns-cq`, written by `@container oas-masonry` from the host width | `var(--oas-masonry-columns-cq, ${base})` |
-| `--oas-masonry-item-gap` | Child row gap (written to children's margin-bottom by the two-value `gap` syntax; falls back to `--oas-space-2`) | `var(--oas-space-2)` |
+| `--oas-masonry-columns` (derived) | Column-count override channel (wins over the breakpoint-matched value). With breakpoint shorthand the default falls back to the internal `--oas-masonry-columns-cq`, written by `@container oas-masonry` from the host width | `var(--oas-masonry-columns-cq, ${base})` |
+| `--oas-masonry-item-gap` (derived) | Child row gap (written to children's margin-bottom by the two-value `gap` syntax; falls back to `--oas-space-2`) | `var(--oas-space-2)` |
 
 ### Child Attributes
 

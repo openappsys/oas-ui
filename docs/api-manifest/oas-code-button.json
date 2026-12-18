@@ -55,6 +55,20 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "announcer"
+    },
+    {
+      "name": "button"
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "spinner"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

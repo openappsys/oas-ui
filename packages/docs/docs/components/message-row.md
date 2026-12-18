@@ -107,6 +107,6 @@ description: 会话消息行（组合行）：行布局所有者——负责头�
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-message-gap` | `var(--oas-space-4)` |
+| `--oas-message-gap`（派生） | `var(--oas-space-4)` |
 
 CSS 变量：`--oas-message-gap`（行间距，默认 `var(--oas-space-4)`）。部件：`::part(row)` / `::part(avatar)` / `::part(main)` / `::part(header)` / `::part(content)` / `::part(footer)` / `::part(status)`。事件：无（消息操作由 footer 插槽内组件派发）。

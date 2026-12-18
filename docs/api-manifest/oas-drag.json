@@ -107,6 +107,29 @@
       "name": "handle"
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    },
+    {
+      "name": "handle",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "hint"
+    },
+    {
+      "name": "live"
+    },
+    {
+      "name": "snap-hint"
+    },
+    {
+      "name": "surface"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

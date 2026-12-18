@@ -228,8 +228,8 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-tooltip-bg` (derived) | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color` (derived) | `var(--oas-color-bg)` |
 
 `SpeedDialAction` fields:
 

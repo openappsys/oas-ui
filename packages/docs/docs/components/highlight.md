@@ -120,8 +120,8 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-highlight-bg` | `color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)` |
-| `--oas-highlight-color` | `var(--oas-color-text-primary)` |
+| `--oas-highlight-bg`（派生） | `color-mix(in srgb, var(--oas-preset-gold) 22%, transparent)` |
+| `--oas-highlight-color`（派生） | `var(--oas-color-text-primary)` |
 
 #### Parts
 

@@ -26,18 +26,41 @@
       "name": "start"
     }
   ],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "center"
+    },
+    {
+      "name": "end"
+    },
+    {
+      "name": "start"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-action-bar-height",
-      "default": "44px"
+      "default": "44px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-bg",
-      "default": "var(--oas-color-ink)"
+      "default": "var(--oas-color-ink)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-ink)",
+      "defaultToken": "--oas-color-ink"
     },
     {
       "name": "--oas-action-bar-fg",
-      "default": "var(--oas-color-on-ink)"
+      "default": "var(--oas-color-on-ink)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-on-ink)",
+      "defaultToken": "--oas-color-on-ink"
     }
   ],
   "unresolved": []

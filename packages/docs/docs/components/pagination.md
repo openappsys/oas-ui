@@ -420,7 +420,7 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-pagination-font` | `var(--oas-font-size-md)` |
-| `--oas-pagination-height` | `var(--oas-control-height-md)` |
+| `--oas-pagination-font`（派生） | `var(--oas-font-size-md)` |
+| `--oas-pagination-height`（派生） | `var(--oas-control-height-md)` |
 
 页码超出范围时自动省略，首尾翻页按钮在边界自动禁用。

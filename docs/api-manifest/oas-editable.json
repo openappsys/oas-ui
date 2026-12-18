@@ -107,6 +107,32 @@
       "name": "template[slot=\"display\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "cancel"
+    },
+    {
+      "name": "display",
+      "visualProps": [
+        "disabled",
+        "readonly",
+        "status",
+        "trigger"
+      ]
+    },
+    {
+      "name": "edit"
+    },
+    {
+      "name": "field"
+    },
+    {
+      "name": "ok"
+    },
+    {
+      "name": "trigger-icon"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -107,6 +107,6 @@ The host declares `grouped` (boolean present) when a row continues the same send
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-message-gap` | `var(--oas-space-4)` |
+| `--oas-message-gap` (derived) | `var(--oas-space-4)` |
 
 CSS variable: `--oas-message-gap` (row gap, default `var(--oas-space-4)`). Parts: `::part(row)` / `::part(avatar)` / `::part(main)` / `::part(header)` / `::part(content)` / `::part(footer)` / `::part(status)`. Events: none (message actions live in the footer slot).

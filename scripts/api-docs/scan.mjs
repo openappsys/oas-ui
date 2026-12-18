@@ -11,6 +11,12 @@
  *   - events：this.emit(...)（事件名自动加 oas- 前缀）+ new CustomEvent('oas-...')
  *   - slots：render() 模板字符串里的 <slot> / <slot name="...">，以及
  *     `template[slot="..."]` 子模板选择器引用（宿主侧命名插槽）
+ *   - parts：模板里静态 `part="..."` 部件名 + 由 shadow 选择器静态推导的 visualProps
+ *     （`:host([attr]) .part`、部件复合选择器上的 `[data-attr]` 镜像条件；仅保留公开属性名）
+ *   - cssVars：组件出口 var(--oas-*) + 机器可读元数据：visibility（public/private，仅在
+ *     组件内部选择器声明且未在 `:host` 暴露、又无文档说明的判 private）、derived + formula
+ *     （默认值含 var()/calc()/color-mix() 派生表达式）、defaultToken（默认值直接引用的
+ *     主题级 `--oas-*` token，唯一可解析时给出）
  * 产物：docs/api-manifest/<tag>.json（按组件拆分；另写 index.json 记录顺序）；遗留旧单文件 docs/api-manifest.json 会被清理。
  *
  * 用法：node scripts/api-docs/scan.mjs
@@ -20,7 +26,8 @@
  * 不编造。
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'node:fs'
-import { join, relative, dirname, basename } from 'node:path'
+import { join, relative, dirname, basename, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { API } from 'typescript/unstable/sync'
 import * as tsast from 'typescript/unstable/ast'
@@ -48,6 +55,235 @@ const THEME_TOKENS = (() => {
 })()
 const NON_OUTLET_FAMILY =
   /^--oas-(space|radius|font|ease|color|shadow|z|control-height|transition|line-height|touch-target)-/
+
+/** `## API` 表格里 CSS 变量表头的规范化词表（与 gen.mjs 保持一致） */
+const API_CSS_VAR_HEADERS = new Set(['css 变量', 'css variable', 'css variables', '变量', 'variable'])
+const API_TAG_RE = /^oas-[a-z0-9-]+$/
+
+/**
+ * 从单页组件文档 markdown 的 `## API` 章节解析 CSS 变量表已列出的变量名。
+ * 返回 `${tag}:${varName}` 集合（按 `### oas-xxx` 小节归属，缺省归属 primaryTag）。
+ * 兼容生成态变量名后缀 `（派生）` / `(derived)`——只取首列里的 `--oas-*` 变量名本体。
+ */
+export function publishedCssVarsFromMarkdown(markdown, primaryTag) {
+  const out = new Set()
+  const lines = markdown.split(/\r?\n/)
+  const isSeparator = (line) => /^\|[\s\-:|]+$/.test((line ?? '').trim())
+  const splitRow = (line) => {
+    const body = line.trim().replace(/^\|/, '').replace(/\|$/, '')
+    return body.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim())
+  }
+  const normHeader = (cell) =>
+    cell
+      .replace(/^`+|`+$/g, '')
+      .trim()
+      .toLowerCase()
+  let inApi = false
+  let currentTag = API_TAG_RE.test(primaryTag ?? '') ? primaryTag : null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^##\s+/.test(line)) {
+      inApi = /^##\s+API\b/.test(line.trim())
+      continue
+    }
+    if (!inApi) continue
+    const heading = /^###\s+(oas-[a-z0-9-]+)\s*$/.exec(line.trim())
+    if (heading) {
+      currentTag = heading[1]
+      continue
+    }
+    if (!line.trim().startsWith('|') || !isSeparator(lines[i + 1])) continue
+    const header = splitRow(line)
+    i += 2 // 跳过表头行与分隔行
+    const isCssVarTable = API_CSS_VAR_HEADERS.has(normHeader(header[0] ?? ''))
+    const tag = currentTag
+    while (i < lines.length && lines[i].trim().startsWith('|')) {
+      if (isCssVarTable && !isSeparator(lines[i])) {
+        const cells = splitRow(lines[i])
+        const name = /(--oas-[a-z0-9-]+)/.exec(cells[0] ?? '')?.[1]
+        if (name && tag) out.add(`${tag}:${name}`)
+      }
+      i++
+    }
+    i--
+  }
+  return out
+}
+
+/**
+ * 已发布公开 CSS 变量集合（sticky-public：已发布契约绝不静默删榜），来源：
+ * 1) docs/api-descriptions.{zh,en}.json 的 cssVars 说明键；
+ * 2) 既有组件文档（zh/en components/*.md）`## API` CSS 变量表中已列出的变量名。
+ * 命中集合的变量一律判 public；只有「无说明 + 未在既有 `## API` 表发布 + 仅内部非 `:host`
+ * 选择器声明」才判 private。
+ */
+const PUBLISHED_CSS_VARS = (() => {
+  const set = new Set()
+  for (const file of ['api-descriptions.zh.json', 'api-descriptions.en.json']) {
+    try {
+      const data = JSON.parse(readFileSync(join(ROOT, 'docs', file), 'utf8'))
+      for (const [tag, entry] of Object.entries(data)) {
+        for (const name of Object.keys(entry?.cssVars ?? {})) set.add(`${tag}:${name}`)
+      }
+    } catch {
+      // 语料缺失（如脱离主仓的最小夹具）不阻断扫描
+    }
+  }
+  const docsDirs = [
+    join(ROOT, 'packages', 'docs', 'docs', 'components'),
+    join(ROOT, 'packages', 'docs', 'docs', 'en', 'components'),
+  ]
+  for (const dir of docsDirs) {
+    let files = []
+    try {
+      files = readdirSync(dir).filter((f) => f.endsWith('.md'))
+    } catch {
+      continue
+    }
+    for (const file of files) {
+      try {
+        const md = readFileSync(join(dir, file), 'utf8')
+        for (const key of publishedCssVarsFromMarkdown(md, `oas-${file.replace(/\.md$/, '')}`)) set.add(key)
+      } catch {
+        // 单文件读取失败不阻断扫描
+      }
+    }
+  }
+  return set
+})()
+
+/** 派生表达式判定：默认值含 var() / calc() / color-mix() 即视为派生 */
+const DERIVED_FORMULA_RE = /\b(?:var|calc|color-mix)\(/
+
+/** 掩掉注释与模板插值（保留等长换行），供 CSS 声明位置静态分析 */
+function maskNonCss(source) {
+  const chars = source.split('')
+  // 块注释
+  let i = 0
+  while (i < chars.length) {
+    if (chars[i] === '/' && chars[i + 1] === '*') {
+      i += 2
+      while (i < chars.length && !(chars[i] === '*' && chars[i + 1] === '/')) {
+        if (chars[i] !== '\n') chars[i] = ' '
+        i++
+      }
+      if (i < chars.length) {
+        chars[i] = ' '
+        if (chars[i + 1] === '/') chars[i + 1] = ' '
+        i += 2
+      }
+      continue
+    }
+    // 模板字面量插值 `${ ... }`（花括号配平）
+    if (chars[i] === '$' && chars[i + 1] === '{') {
+      let depth = 0
+      let j = i + 1
+      for (; j < chars.length; j++) {
+        if (chars[j] === '\n') continue
+        if (chars[j] === '{') depth++
+        else if (chars[j] === '}') {
+          depth--
+          if (depth === 0) break
+        }
+      }
+      for (let k = i; k <= j && k < chars.length; k++) {
+        if (chars[k] !== '\n') chars[k] = ' '
+      }
+      i = j + 1
+      continue
+    }
+    i++
+  }
+  return chars.join('')
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * 定位组件源码里某 `--oas-*` 变量的 CSS 声明位置（masked 源码上扫描）：
+ * 返回 [{ selector, inHost, ambiguous }]——ambigruous 表示无法可靠判断所在规则（保守按公开处理）。
+ */
+function cssDeclarationContexts(masked, name) {
+  const out = []
+  const re = new RegExp(`${escapeRegExp(name)}\\s*:`, 'g')
+  let m
+  while ((m = re.exec(masked))) {
+    const prev = masked[m.index - 1]
+    if (prev && /[\w-]/.test(prev)) continue
+    // 向前找未配对的 `{`（排除嵌套规则/块）
+    let depth = 0
+    let i = m.index - 1
+    let brace = -1
+    while (i >= 0) {
+      const ch = masked[i]
+      if (ch === '}') depth++
+      else if (ch === '{') {
+        if (depth === 0) {
+          brace = i
+          break
+        }
+        depth--
+      }
+      i--
+    }
+    if (brace === -1) {
+      out.push({ selector: '', inHost: false, ambiguous: true })
+      continue
+    }
+    // 取 `{` 前的选择器文本（截止到上一个语句边界或 300 字符）
+    let j = brace - 1
+    while (j >= 0 && j > brace - 300 && !/[;{}`]/.test(masked[j])) j--
+    const selector = masked
+      .slice(j + 1, brace)
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!selector || selector.startsWith('@') || selector.startsWith(':root')) {
+      out.push({ selector, inHost: false, ambiguous: true })
+      continue
+    }
+    out.push({ selector, inHost: selector.includes(':host'), ambiguous: false })
+  }
+  return out
+}
+
+/**
+ * 公开性判定（保守、可解释）：
+ * - `--_` 前缀 → 内部约定私有；
+ * - 已发布（文档语料有说明，或既有 `## API` 表已列出）→ public；
+ * - 仅在组件内部选择器声明（没有任何 `:host` 声明）→ private；
+ * - 纯 var() 出口（组件内未声明，靠 fallback/继承定制）或任一 `:host` 声明 → public。
+ */
+function cssVarVisibility(name, tag, maskedSource) {
+  if (PUBLISHED_CSS_VARS.has(`${tag}:${name}`)) return 'public'
+  if (/^--_/.test(name) || /^--oas-_/.test(name)) return 'private'
+  const contexts = cssDeclarationContexts(maskedSource, name)
+  if (contexts.length === 0) return 'public'
+  return contexts.every((c) => !c.ambiguous && !c.inHost) ? 'private' : 'public'
+}
+
+/** 默认值直接引用的主题级 `--oas-*` token（仅当静态可唯一解析时返回） */
+function resolveDefaultToken(value) {
+  if (typeof value !== 'string') return undefined
+  const refs = new Set([...value.matchAll(/var\((--oas-[a-z0-9-]+)/g)].map((m) => m[1]))
+  const themeRefs = [...refs].filter((name) => THEME_TOKENS.has(name))
+  return themeRefs.length === 1 ? themeRefs[0] : undefined
+}
+
+/** 给收割后的出口行补公开性 / 派生 / 公式 / 默认上游 token 元数据 */
+function decorateCssVars(rows, tag, maskedSource) {
+  return rows.map((row) => {
+    const out = { name: row.name, default: row.default, visibility: cssVarVisibility(row.name, tag, maskedSource) }
+    if (typeof row.default === 'string' && DERIVED_FORMULA_RE.test(row.default)) {
+      out.derived = true
+      out.formula = row.default
+    }
+    const defaultToken = resolveDefaultToken(row.default)
+    if (defaultToken) out.defaultToken = defaultToken
+    return out
+  })
+}
 
 /** 从组件源码收割 var(--oas-*) 出口：[{ name, default }]（default = 字面 fallback 或源码声明值，无则 null） */
 function extractCssVars(source, tag) {
@@ -101,7 +337,113 @@ function extractCssVars(source, tag) {
     seen.add(name)
     out.push({ name, default: normDefault(fallback) ?? normDefault(declared.get(name)) ?? null })
   }
-  return collapseIndexRuns(out)
+  return decorateCssVars(collapseIndexRuns(out), tag, maskNonCss(source))
+}
+
+/**
+ * 部件（`part="..."`）扫描 + 响应视觉属性（visualProps）静态推导。
+ *
+ * - part 名取模板里静态 `part="a b"` 字面量（含动态标签名 `<${tag} ...>`；含插值的 part 跳过）；
+ * - visualProps = 公开属性（按组件 attrs 表过滤，`data-x` 镜像映射回属性 x）：
+ *   1) `:host([size='sm']) .part类` / `:host([disabled]) [part='x']` / `::part(x)` 等宿主条件选择器；
+ *   2) 部件自身复合选择器上的 `[data-x]` 镜像条件（如 `.bar[data-type='success']`）。
+ *   只输出能静态解析为组件公开属性的名字，推导不出的不编造。
+ */
+function extractParts(source, attrs) {
+  const masked = maskNonCss(source)
+  const attrNames = new Set((attrs ?? []).map((a) => a.name))
+  const partNames = new Set()
+  const classToParts = new Map()
+
+  // 模板元素：`part="..."` 与同元素 `class="..."` 建立类名 → 部件映射
+  for (const m of masked.matchAll(/<[^<>]*?\bpart=(?:"([^"]*)"|'([^']*)')[^<>]*>/g)) {
+    const raw = (m[1] ?? m[2] ?? '').trim()
+    if (!raw) continue
+    const parts = raw.split(/\s+/).filter(Boolean)
+    if (!parts.length) continue
+    for (const p of parts) partNames.add(p)
+    const cm = /\bclass=(?:"([^"]*)"|'([^']*)')/.exec(m[0])
+    if (cm) {
+      for (const c of (cm[1] ?? cm[2] ?? '').split(/\s+/).filter(Boolean)) {
+        if (!classToParts.has(c)) classToParts.set(c, new Set())
+        for (const p of parts) classToParts.get(c).add(p)
+      }
+    }
+  }
+  // JS 动态创建元素上打的 part（如 createElement + setAttribute('part', 'highlight')）
+  for (const m of masked.matchAll(/setAttribute\(\s*['"]part['"]\s*,\s*['"]([^'"]+)['"]\s*\)/g)) {
+    for (const p of m[1].split(/\s+/).filter(Boolean)) partNames.add(p)
+  }
+  if (partNames.size === 0) return []
+
+  const CSS_SELECTOR_SHAPE = /^[\w\s.#:\[\]()="'~>+*,-]+$/
+  const TS_KEYWORD_RE = /(^|\s)(?:if|for|while|switch|catch|else|return|function|const|let|var|class|interface|type)\b/
+  const visual = new Map()
+  const addVisual = (part, attr) => {
+    if (!partNames.has(part)) return
+    if (!visual.has(part)) visual.set(part, new Set())
+    visual.get(part).add(attr)
+  }
+  const mapAttrCondition = (name) => {
+    if (attrNames.has(name)) return name
+    if (name.startsWith('data-')) {
+      const stripped = name.slice(5)
+      if (attrNames.has(stripped)) return stripped
+    }
+    return null
+  }
+  const partsInSelector = (selector) => {
+    const hit = new Set()
+    for (const pm of selector.matchAll(/\[part=['"]?([\w-]+)['"]?\]/g)) hit.add(pm[1])
+    for (const pm of selector.matchAll(/::part\(([\w-]+)\)/g)) hit.add(pm[1])
+    for (const cm of selector.matchAll(/\.([a-zA-Z_][\w-]*)/g)) {
+      for (const p of classToParts.get(cm[1]) ?? []) hit.add(p)
+    }
+    return hit
+  }
+
+  for (const m of masked.matchAll(/([^{};]+)\{/g)) {
+    const selector = m[1].replace(/\s+/g, ' ').trim()
+    if (!selector || selector.startsWith('@')) continue
+    if (!CSS_SELECTOR_SHAPE.test(selector) || TS_KEYWORD_RE.test(selector)) continue
+
+    if (selector.includes(':host')) {
+      // 宿主条件：`:host([attr...])` 上的条件属性 → 选择器命中的部件
+      const conditionAttrs = new Set()
+      for (const hm of selector.matchAll(/:host\(([^)]*)\)/g)) {
+        for (const am of hm[1].matchAll(/\[([a-zA-Z0-9_-]+)(?:=['"]?[^\]'"]*['"]?)?\]/g)) {
+          const mapped = mapAttrCondition(am[1])
+          if (mapped) conditionAttrs.add(mapped)
+        }
+      }
+      if (!conditionAttrs.size) continue
+      const targets = selector.replace(/:host\([^)]*\)/g, ' ')
+      const hit = partsInSelector(targets)
+      for (const p of hit) for (const a of conditionAttrs) addVisual(p, a)
+      continue
+    }
+
+    // 内部镜像条件：含 `[data-x]`/`[attr]` 且同复合选择器落在部件元素上
+    const compounds = selector.split(/\s*[>+~]\s*|\s+/).filter(Boolean)
+    const mirrorAttrs = new Set()
+    for (const compound of compounds) {
+      const partHit = partsInSelector(compound)
+      if (!partHit.size) continue
+      for (const am of compound.matchAll(/\[([a-zA-Z0-9_-]+)(?:=['"]?[^\]'"]*['"]?)?\]/g)) {
+        const mapped = mapAttrCondition(am[1])
+        if (mapped) mirrorAttrs.add(mapped)
+      }
+    }
+    if (!mirrorAttrs.size) continue
+    for (const p of partsInSelector(selector)) for (const a of mirrorAttrs) addVisual(p, a)
+  }
+
+  return [...partNames]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((name) => {
+      const props = visual.get(name)
+      return props?.size ? { name, visualProps: [...props].sort() } : { name }
+    })
 }
 
 /**
@@ -1096,6 +1438,8 @@ function scanDir(project, dir, unresolvedGlobal) {
         methods: [],
         events: [],
         slots: [],
+        parts: [],
+        cssVars: [],
         unresolved,
       }
       continue
@@ -1119,7 +1463,9 @@ function scanDir(project, dir, unresolvedGlobal) {
     for (const name of SUPPLEMENT_SLOTS[tag] ?? []) {
       if (!slots.some((s) => s.name === name)) slots.push({ name })
     }
-    const cssVars = classFile ? extractCssVars(readComponentClosure(join(ROOT, classFile)), tag) : []
+    const closureSource = classFile ? readComponentClosure(join(ROOT, classFile)) : ''
+    const cssVars = classFile ? extractCssVars(closureSource, tag) : []
+    const parts = classFile ? extractParts(closureSource, finalAttrs) : []
 
     manifest[tagKey] = {
       className: cls,
@@ -1129,6 +1475,7 @@ function scanDir(project, dir, unresolvedGlobal) {
       methods,
       events,
       slots,
+      parts,
       cssVars,
       unresolved,
     }
@@ -1230,4 +1577,6 @@ function main() {
   console.log(`=> 已写入 ${relative(ROOT, OUT_DIR)}/（按组件拆分）`)
 }
 
-main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main()
+}

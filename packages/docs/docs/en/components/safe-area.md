@@ -72,4 +72,4 @@ A typical mobile page has the status-bar spacer at the top, the safe-area spacer
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-safe-area-size` | Height override (the `size` attribute writes the same variable) | `var(--oas-safe-area-inset)` |
+| `--oas-safe-area-size` (derived) | Height override (the `size` attribute writes the same variable) | `var(--oas-safe-area-inset)` |

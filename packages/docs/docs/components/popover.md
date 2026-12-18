@@ -894,12 +894,12 @@ onMounted(() => {
 | `--oas-popover-arrow-height` | `12px` |
 | `--oas-popover-arrow-radius` | `0` |
 | `--oas-popover-arrow-width` | `12px` |
-| `--oas-popover-bg` | `var(--oas-color-bg)` |
-| `--oas-popover-border` | `var(--oas-color-border)` |
-| `--oas-popover-font-size` | `var(--oas-font-size-md)` |
+| `--oas-popover-bg`（派生） | `var(--oas-color-bg)` |
+| `--oas-popover-border`（派生） | `var(--oas-color-border)` |
+| `--oas-popover-font-size`（派生） | `var(--oas-font-size-md)` |
 | `--oas-popover-min-width` | `200px` |
-| `--oas-popover-padding` | `var(--oas-space-4)` |
-| `--oas-popover-radius` | `var(--oas-radius-md)` |
-| `--oas-popover-shadow` | `var(--oas-shadow-md)` |
+| `--oas-popover-padding`（派生） | `var(--oas-space-4)` |
+| `--oas-popover-radius`（派生） | `var(--oas-radius-md)` |
+| `--oas-popover-shadow`（派生） | `var(--oas-shadow-md)` |
 
 点击触发元素切换显隐，点击外部或按 Esc 关闭；`role="dialog"`。嵌套浮层：父关闭时级联关闭子层，`Esc` 逐层关闭并还原焦点到触发元素。

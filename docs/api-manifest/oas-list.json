@@ -157,6 +157,55 @@
       "name": "template[slot=\"item\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "data-items",
+      "visualProps": [
+        "hoverable",
+        "sortable",
+        "windowed"
+      ]
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "empty-default"
+    },
+    {
+      "name": "empty-text"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "items"
+    },
+    {
+      "name": "list",
+      "visualProps": [
+        "bordered",
+        "hoverable",
+        "sortable",
+        "split"
+      ]
+    },
+    {
+      "name": "load-more"
+    },
+    {
+      "name": "skeleton"
+    },
+    {
+      "name": "virtual"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

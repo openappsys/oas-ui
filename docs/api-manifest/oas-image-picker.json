@@ -81,6 +81,38 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "add"
+    },
+    {
+      "name": "add-item"
+    },
+    {
+      "name": "count"
+    },
+    {
+      "name": "drop-hint"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "op"
+    },
+    {
+      "name": "ops"
+    },
+    {
+      "name": "picker"
+    },
+    {
+      "name": "thumbnail"
+    },
+    {
+      "name": "tile"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

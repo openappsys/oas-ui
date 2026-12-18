@@ -72,6 +72,15 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "group",
+      "visualProps": [
+        "spread",
+        "vertical"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

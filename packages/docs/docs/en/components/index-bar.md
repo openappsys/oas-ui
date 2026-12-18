@@ -122,7 +122,7 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-index-bar-header-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-index-bar-letter-active-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-index-bar-letter-active-color` | `var(--oas-color-primary)` |
-| `--oas-index-bar-letter-color` | `var(--oas-color-text-secondary)` |
+| `--oas-index-bar-header-bg` (derived) | `var(--oas-color-bg-hover)` |
+| `--oas-index-bar-letter-active-bg` (derived) | `var(--oas-color-bg-hover)` |
+| `--oas-index-bar-letter-active-color` (derived) | `var(--oas-color-primary)` |
+| `--oas-index-bar-letter-color` (derived) | `var(--oas-color-text-secondary)` |

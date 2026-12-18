@@ -122,7 +122,7 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-index-bar-header-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-index-bar-letter-active-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-index-bar-letter-active-color` | `var(--oas-color-primary)` |
-| `--oas-index-bar-letter-color` | `var(--oas-color-text-secondary)` |
+| `--oas-index-bar-header-bg`（派生） | `var(--oas-color-bg-hover)` |
+| `--oas-index-bar-letter-active-bg`（派生） | `var(--oas-color-bg-hover)` |
+| `--oas-index-bar-letter-active-color`（派生） | `var(--oas-color-primary)` |
+| `--oas-index-bar-letter-color`（派生） | `var(--oas-color-text-secondary)` |

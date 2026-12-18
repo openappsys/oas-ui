@@ -170,6 +170,6 @@ onMounted(async () => {
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-attachment-group-fade` | `24px` |
-| `--oas-attachment-group-gap` | `var(--oas-space-2_5)` |
+| `--oas-attachment-group-gap`（派生） | `var(--oas-space-2_5)` |
 
 部件：`::part(attachment)` 根、`::part(trigger)` 触发器、`::part(media)` / `::part(title)` / `::part(description)` / `::part(spinner)` / `::part(progress)` / `::part(actions)` / `::part(download)` / `::part(remove)`。

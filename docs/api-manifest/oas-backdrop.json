@@ -73,18 +73,41 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "scrim",
+      "visualProps": [
+        "transparent"
+      ]
+    },
+    {
+      "name": "sr-close"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-backdrop-bg",
-      "default": "var(--oas-color-overlay)"
+      "default": "var(--oas-color-overlay)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-overlay)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-backdrop-opacity",
-      "default": "1"
+      "default": "1",
+      "visibility": "public"
     },
     {
       "name": "--oas-backdrop-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -133,8 +133,8 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-curtain-bg` | 全屏背景 | `var(--oas-color-bg)` |
-| `--oas-curtain-color` | 文字色 | `var(--oas-color-text-primary)` |
-| `--oas-curtain-duration` | 入场淡入时长 | `var(--oas-transition-base)` |
+| `--oas-curtain-bg`（派生） | 全屏背景 | `var(--oas-color-bg)` |
+| `--oas-curtain-color`（派生） | 文字色 | `var(--oas-color-text-primary)` |
+| `--oas-curtain-duration`（派生） | 入场淡入时长 | `var(--oas-transition-base)` |
 | `--oas-curtain-max-width` | 内容卡片最大宽度 | `420px` |
-| `--oas-curtain-panel-bg` | 内容卡片背景 | `var(--oas-color-bg-elevated)` |
+| `--oas-curtain-panel-bg`（派生） | 内容卡片背景 | `var(--oas-color-bg-elevated)` |

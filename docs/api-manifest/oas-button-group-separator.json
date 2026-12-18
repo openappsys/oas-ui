@@ -6,6 +6,11 @@
   "methods": [],
   "events": [],
   "slots": [],
+  "parts": [
+    {
+      "name": "line"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -103,7 +103,7 @@ Separator semantics discipline: a text-bearing separator must **not** get `role=
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-marker-font` | `inherit` |
-| `--oas-marker-shimmer-from` | `var(--oas-color-text-secondary)` |
-| `--oas-marker-shimmer-to` | `var(--oas-color-text-primary)` |
+| `--oas-marker-shimmer-from` (derived) | `var(--oas-color-text-secondary)` |
+| `--oas-marker-shimmer-to` (derived) | `var(--oas-color-text-primary)` |
 
 CSS variable: `--oas-marker-font` (font-size opening, default `inherit`). Parts: `::part(marker)` / `::part(icon)` / `::part(content)`. A11y discipline: a text-bearing separator must not get `role="separator"` (its accessible name would come from aria-label and the text would be treated as decoration).

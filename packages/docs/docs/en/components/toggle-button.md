@@ -193,6 +193,6 @@ The `variant` dimension (aligned with the `oas-button` variant system, restricte
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-toggle-color` | `var(--oas-color-primary)` |
-| `--oas-toggle-on-color` | `var(--oas-color-text-on-primary)` |
-| `--oas-toggle-tint-text` | `var(--oas-color-primary-text)` |
+| `--oas-toggle-color` (derived) | `var(--oas-color-primary)` |
+| `--oas-toggle-on-color` (derived) | `var(--oas-color-text-on-primary)` |
+| `--oas-toggle-tint-text` (derived) | `var(--oas-color-primary-text)` |

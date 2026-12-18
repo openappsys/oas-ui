@@ -672,7 +672,7 @@ form.rules = {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-button-group-radius` | `var(--oas-radius-md)` |
+| `--oas-button-group-radius`（派生） | `var(--oas-radius-md)` |
 | `--oas-input-auto-max` | `100%` |
 | `--oas-input-auto-min` | `72px` |
 | `--oas-input-measured` | `100%` |

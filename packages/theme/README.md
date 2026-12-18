@@ -32,6 +32,20 @@ import '@oas-ui/theme'
 document.documentElement.dataset.theme = 'dark' // light | dark | high-contrast
 ```
 
+### Tailwind CSS v4 token 桥（可选）
+
+需要与 Tailwind CSS v4 共用设计 token 时，在 Tailwind 入口 CSS 中追加引入：
+
+```css
+@import "tailwindcss";
+@import "@oas-ui/theme";
+@import "@oas-ui/theme/tailwind.css";
+```
+
+`@oas-ui/theme/tailwind.css` 通过 `@theme reference inline` 把高频语义色、圆角、间距、字号映射到 `--oas-*`（如 `bg-primary`、`text-text-primary`、`rounded-md`、`p-4`、`text-md`），明暗与高对比主题自动跟随。间距数值档按 Tailwind 标准像素对齐（`--spacing-5` = 20px、`--spacing-6` = 24px、`--spacing-8` = 32px）。
+
+> 边界：Tailwind 工具类只作用于 light DOM（宿主自己的模板）；`oas-*` 组件内部是 Shadow DOM，样式仍走 `--oas-*` CSS 变量与 `::part()`，Tailwind 类不会穿透组件内部。
+
 ### 皮肤预设
 
 `skins.css` 提供 6 套品牌色皮肤（`violet` / `emerald` / `rose` / `amber` / `graphite` / `teal`），在 `data-theme` 之上叠加 `data-skin` 切换（opt-in，不引则完全无影响）：
@@ -94,6 +108,20 @@ Switch themes by setting the root attribute:
 ```js
 document.documentElement.dataset.theme = 'dark' // light | dark | high-contrast
 ```
+
+### Tailwind CSS v4 token bridge (optional)
+
+When sharing design tokens with Tailwind CSS v4, add the bridge to your Tailwind entry CSS:
+
+```css
+@import "tailwindcss";
+@import "@oas-ui/theme";
+@import "@oas-ui/theme/tailwind.css";
+```
+
+`@oas-ui/theme/tailwind.css` maps high-frequency semantic colors, radii, spacing and font sizes to `--oas-*` through `@theme reference inline` (e.g. `bg-primary`, `text-text-primary`, `rounded-md`, `p-4`, `text-md`); light, dark and high-contrast themes follow automatically. Numeric spacing tiers keep the standard Tailwind pixel values (`--spacing-5` = 20px, `--spacing-6` = 24px, `--spacing-8` = 32px).
+
+> Boundary: Tailwind utilities only apply to the light DOM (your own markup); `oas-*` components render inside Shadow DOM and are still styled via `--oas-*` CSS variables and `::part()`, so Tailwind utilities do not pierce component internals.
 
 ### Skin presets
 

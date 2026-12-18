@@ -112,7 +112,7 @@ description: "商品底部导航：icon 按钮组（收藏 / 店铺 / 购物车�
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-goods-action-item-color` | `var(--oas-color-text-secondary)` |
+| `--oas-goods-action-item-color`（派生） | `var(--oas-color-text-secondary)` |
 
 <script setup>
 import { onMounted } from 'vue'

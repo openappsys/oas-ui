@@ -139,26 +139,111 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "actions",
+      "visualProps": [
+        "density",
+        "size"
+      ]
+    },
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "body",
+      "visualProps": [
+        "density",
+        "size"
+      ]
+    },
+    {
+      "name": "card",
+      "visualProps": [
+        "clickable",
+        "orientation"
+      ]
+    },
+    {
+      "name": "check-badge"
+    },
+    {
+      "name": "cover",
+      "visualProps": [
+        "orientation"
+      ]
+    },
+    {
+      "name": "cover-img",
+      "visualProps": [
+        "orientation"
+      ]
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "footer",
+      "visualProps": [
+        "density",
+        "size"
+      ]
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "link",
+      "visualProps": [
+        "disabled",
+        "href",
+        "orientation"
+      ]
+    },
+    {
+      "name": "skeleton",
+      "visualProps": [
+        "density"
+      ]
+    },
+    {
+      "name": "title",
+      "visualProps": [
+        "size"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-card-header-bg",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-skeleton-color",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-skeleton-sheen",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-skeleton-duration",
-      "default": "1.5s"
+      "default": "1.5s",
+      "visibility": "public"
     },
     {
       "name": "--oas-card-footer-bg",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

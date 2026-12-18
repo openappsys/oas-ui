@@ -108,38 +108,90 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "close"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "frame"
+    },
+    {
+      "name": "handle",
+      "visualProps": [
+        "resizable"
+      ]
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "titlebar",
+      "visualProps": [
+        "movable"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-floating-panel-bg",
-      "default": "var(--oas-color-bg-elevated)"
+      "default": "var(--oas-color-bg-elevated)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-elevated)",
+      "defaultToken": "--oas-color-bg-elevated"
     },
     {
       "name": "--oas-floating-panel-border-color",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-floating-panel-radius",
-      "default": "var(--oas-radius-md)"
+      "default": "var(--oas-radius-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-md)",
+      "defaultToken": "--oas-radius-md"
     },
     {
       "name": "--oas-floating-panel-shadow",
-      "default": "var(--oas-shadow-lg)"
+      "default": "var(--oas-shadow-lg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-shadow-lg)",
+      "defaultToken": "--oas-shadow-lg"
     },
     {
       "name": "--oas-floating-panel-titlebar-height",
-      "default": "36px"
+      "default": "36px",
+      "visibility": "public"
     },
     {
       "name": "--oas-floating-panel-titlebar-border-color",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-floating-panel-close-size",
-      "default": "var(--oas-control-height-sm, 24px)"
+      "default": "var(--oas-control-height-sm, 24px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-sm, 24px)",
+      "defaultToken": "--oas-control-height-sm"
     },
     {
       "name": "--oas-floating-panel-handle-size",
-      "default": "8px"
+      "default": "8px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

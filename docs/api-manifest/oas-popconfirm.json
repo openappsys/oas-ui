@@ -172,34 +172,85 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "arrow"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "cancel",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "theme"
+      ]
+    },
+    {
+      "name": "inner"
+    },
+    {
+      "name": "ok",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "popover",
+      "visualProps": [
+        "theme"
+      ]
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-origin-x",
-      "default": "center"
+      "default": "center",
+      "visibility": "public"
     },
     {
       "name": "--oas-origin-y",
-      "default": "center"
+      "default": "center",
+      "visibility": "public"
     },
     {
       "name": "--oas-popconfirm-arrow-width",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-popconfirm-arrow-height",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     },
     {
       "name": "--oas-popconfirm-arrow-radius",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -148,10 +148,31 @@
       "name": "template[slot=\"tag\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "input"
+    },
+    {
+      "name": "tag"
+    },
+    {
+      "name": "tag-edit"
+    },
+    {
+      "name": "tag-remove"
+    },
+    {
+      "name": "tags"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-entry-pad",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

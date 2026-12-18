@@ -129,7 +129,7 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-rolling-text-duration` | Roll duration | `var(--oas-transition-base)` |
-| `--oas-rolling-text-font` | Font size | `var(--oas-font-size-xl)` |
+| `--oas-rolling-text-duration` (derived) | Roll duration | `var(--oas-transition-base)` |
+| `--oas-rolling-text-font` (derived) | Font size | `var(--oas-font-size-xl)` |
 | `--oas-rolling-text-height` | Column height | `1em` |
-| `--oas-rolling-text-separator-color` | Color of non-digit columns (decimal point / signs) | `var(--oas-color-text-primary)` |
+| `--oas-rolling-text-separator-color` (derived) | Color of non-digit columns (decimal point / signs) | `var(--oas-color-text-primary)` |

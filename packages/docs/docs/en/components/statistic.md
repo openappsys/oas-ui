@@ -118,8 +118,8 @@ Use the `prefix-text` / `suffix-text` attributes for simple text; for complex co
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-statistic-font` | `var(--oas-font-size-lg)` |
-| `--oas-statistic-trend-down-color` | `var(--oas-color-danger-text)` |
-| `--oas-statistic-trend-up-color` | `var(--oas-color-success-text)` |
+| `--oas-statistic-font` (derived) | `var(--oas-font-size-lg)` |
+| `--oas-statistic-trend-down-color` (derived) | `var(--oas-color-danger-text)` |
+| `--oas-statistic-trend-up-color` (derived) | `var(--oas-color-success-text)` |
 
 No events (purely presentational).

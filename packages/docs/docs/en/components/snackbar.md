@@ -193,7 +193,7 @@ onMounted(async () => {
 | --- | --- |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
-| `--oas-snackbar-link-color` | `var(--oas-color-primary)` |
+| `--oas-snackbar-link-color` (derived) | `var(--oas-color-primary)` |
 
 - Slotted `<a>` link color is owned by the component (`--oas-snackbar-link-color`, defaults to the primary color; 64.1 perceptual score on the elevated surface in dark mode): document-level CSS (including `!important`) **cannot** override it — use this variable (or a component-scoped theme) to recolor.
 

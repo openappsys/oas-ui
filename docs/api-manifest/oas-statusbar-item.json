@@ -46,30 +46,69 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "item",
+      "visualProps": [
+        "status"
+      ]
+    },
+    {
+      "name": "item-icon"
+    },
+    {
+      "name": "item-label"
+    },
+    {
+      "name": "item-spinner"
+    },
+    {
+      "name": "item-value"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-statusbar-item-height",
-      "default": "22px"
+      "default": "22px",
+      "visibility": "public"
     },
     {
       "name": "--oas-statusbar-item-hover-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-statusbar-info-color",
-      "default": "color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))"
+      "default": "color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))"
     },
     {
       "name": "--oas-statusbar-warning-bg",
-      "default": "color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))"
+      "default": "color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))"
     },
     {
       "name": "--oas-statusbar-error-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-statusbar-progress-color",
-      "default": "var(--oas-color-primary-text)"
+      "default": "var(--oas-color-primary-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary-text)",
+      "defaultToken": "--oas-color-primary-text"
     }
   ],
   "unresolved": []

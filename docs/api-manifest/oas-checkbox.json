@@ -126,6 +126,39 @@
       "name": "indeterminate-icon"
     }
   ],
+  "parts": [
+    {
+      "name": "box",
+      "visualProps": [
+        "disabled",
+        "status"
+      ]
+    },
+    {
+      "name": "checkbox"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "indicator-checked",
+      "visualProps": [
+        "checked"
+      ]
+    },
+    {
+      "name": "indicator-indeterminate",
+      "visualProps": [
+        "indeterminate"
+      ]
+    },
+    {
+      "name": "label"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

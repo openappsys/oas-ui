@@ -31,10 +31,28 @@
       "name": "sider"
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    },
+    {
+      "name": "root",
+      "visualProps": [
+        "side"
+      ]
+    },
+    {
+      "name": "sider",
+      "visualProps": [
+        "side"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-layout-height",
-      "default": "100vh"
+      "default": "100vh",
+      "visibility": "public"
     }
   ],
   "unresolved": []

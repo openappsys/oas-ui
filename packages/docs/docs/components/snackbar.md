@@ -193,7 +193,7 @@ onMounted(async () => {
 | --- | --- |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
-| `--oas-snackbar-link-color` | `var(--oas-color-primary)` |
+| `--oas-snackbar-link-color`（派生） | `var(--oas-color-primary)` |
 
 - 插槽内 `<a>` 链接色由组件接管（`--oas-snackbar-link-color`，缺省主色，暗色下压 elevated 底感知分 64.1）：文档级 CSS（含 `!important`）**无法**覆盖该链接色——请用本变量（或组件级主题作用域）改色。
 

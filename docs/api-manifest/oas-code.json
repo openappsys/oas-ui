@@ -94,26 +94,72 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "block"
+    },
+    {
+      "name": "code"
+    },
+    {
+      "name": "code-inner"
+    },
+    {
+      "name": "copy"
+    },
+    {
+      "name": "inline"
+    },
+    {
+      "name": "language"
+    },
+    {
+      "name": "line"
+    },
+    {
+      "name": "more"
+    },
+    {
+      "name": "more-btn"
+    },
+    {
+      "name": "toolbar"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-code-font",
-      "default": "0.875em"
+      "default": "0.875em",
+      "visibility": "public"
     },
     {
       "name": "--oas-code-highlight-bg",
-      "default": "color-mix(in srgb, var(--oas-color-primary) 8%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-primary) 8%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 8%, transparent)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-code-focus-dim-strength",
-      "default": "58%"
+      "default": "58%",
+      "visibility": "public"
     },
     {
       "name": "--oas-code-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-code-on-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []
