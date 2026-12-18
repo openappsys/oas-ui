@@ -12,7 +12,6 @@
  * - 就近读取 config-provider 注入值：injectValue(key, default) / t() 优先查最近 config-provider
  */
 import { getTranslator, getLocaleTranslator, onTranslatorChange } from './translator.js'
-import { adoptSharedStyle, supportsAdoptedStyleSheets } from './styles.js'
 import {
   findConfigProvider,
   subscribeConfigProvider,
@@ -23,6 +22,40 @@ import {
 /** SSR（DSD）快照格式版本：`@oas-ui/ssr` 写入 `data-oas-ssr-v`，`tryHydrate()` 严格相等校验（缺失/不等回退 render）。
  *  快照语义变更时递增，并同步 `packages/ssr/src/index.ts`（`src/index.test.ts` 有相等断言）。 */
 export const SSR_SNAPSHOT_VERSION = '1'
+
+const sheetCache = new Map<string, CSSStyleSheet>()
+
+export function supportsAdoptedStyleSheets(): boolean {
+  return (
+    typeof ShadowRoot !== 'undefined' &&
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in ShadowRoot.prototype &&
+    'replaceSync' in CSSStyleSheet.prototype
+  )
+}
+
+export function getSharedStyleSheet(cssText: string): CSSStyleSheet | null {
+  if (typeof document === 'undefined' || !supportsAdoptedStyleSheets()) return null
+  let sheet = sheetCache.get(cssText)
+  if (sheet) return sheet
+  try {
+    sheet = new CSSStyleSheet()
+    sheet.replaceSync(cssText)
+    ;(sheet as CSSStyleSheet & { __oasCssText?: string }).__oasCssText = cssText
+    sheetCache.set(cssText, sheet)
+    return sheet
+  } catch {
+    return null
+  }
+}
+
+export function adoptSharedStyle(shadow: ShadowRoot, cssText: string): boolean {
+  const sheet = getSharedStyleSheet(cssText)
+  if (!sheet) return false
+  const cur = shadow.adoptedStyleSheets ?? []
+  if (!cur.includes(sheet)) shadow.adoptedStyleSheets = [...cur, sheet]
+  return true
+}
 
 /**
  * ReactiveController —— 宿主（OASElement）能力注入协议。
@@ -82,7 +115,6 @@ export abstract class OASElement extends HTMLElement {
       // 不接钩子的组件维持现状（同样不重建，仅交互不恢复——接入按批次渐进迁移）。
       this.onReconnect()
     }
-    this.adoptStaticShadowStyles()
     this.runUpdateAndNotify()
     // locale 切换（translator 变化）时自动重刷文案，断开连接时取消订阅
     if (!this.unsubscribeLocale) {
@@ -119,31 +151,17 @@ export abstract class OASElement extends HTMLElement {
   protected runUpdateAndNotify(): void {
     for (const c of this.controllers) c.hostUpdate?.()
     this.update()
-    // 增量更新后幂等置换静态 <style>（覆盖 update 内重渲染如 oas-card href 换标签）
-    this.adoptStaticShadowStyles()
+    this.adopt()
     for (const c of this.controllers) c.hostUpdated?.()
   }
 
-  /**
-   * 将 shadow 顶层静态 `<style>` 置换为共享 `adoptedStyleSheets`（幂等，无静态样式时仅一次轻量扫描）。
-   *
-   * - SSR 运行段跳过：DSD 快照经 `shadowRoot.innerHTML` 序列化，保留 `<style>` 防 FOUC 并维持
-   *   SSR 输出契约；
-   * - 仅处理裸 `<style>`（模板静态样式）：带 `data-oas-dynamic-style` 的实例动态样式由组件
-   *   自行管理层叠顺序；带其他 `data-oas-*` 标记的样式属于嵌套列表/能力的「只注入一次」守卫，
-   *   不在迁移范围；
-   * - `adoptSharedStyle` 成功（sheet 已并入）才移除 `<style>`，不支持环境保留原样回退。
-   */
-  private adoptStaticShadowStyles(): void {
-    if (typeof window === 'undefined') return
-    if ((window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ === true) return
+  /** 静态样式换共享 sheet */
+  private adopt(): void {
+    if (typeof window === 'undefined' || (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ === true) return
     if (!supportsAdoptedStyleSheets()) return
     for (const node of Array.from(this.shadow.children)) {
-      if (node.tagName !== 'STYLE') continue
-      const styleEl = node as HTMLStyleElement
-      if (Array.from(styleEl.attributes).some((attr) => attr.name.startsWith('data-oas-'))) continue
-      const cssText = styleEl.textContent ?? ''
-      if (adoptSharedStyle(this.shadow, cssText)) styleEl.remove()
+      if (node.tagName !== 'STYLE' || node.hasAttributes()) continue
+      if (adoptSharedStyle(this.shadow, node.textContent ?? '')) node.remove()
     }
   }
 

@@ -1,10 +1,5 @@
-import { OASElement } from '@oas-ui/core/oas-element'
-import {
-  createInstanceStyleSheet,
-  getSharedStyleSheet,
-  supportsAdoptedStyleSheets,
-  updateStyleSheet,
-} from '@oas-ui/core/styles'
+import { OASElement, getSharedStyleSheet, supportsAdoptedStyleSheets } from '@oas-ui/core/oas-element'
+import { createInstanceStyleSheet, updateStyleSheet } from '@oas-ui/core/style-tools'
 import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
 import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'

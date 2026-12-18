@@ -33,6 +33,10 @@ export default defineConfig({
         replacement: resolve(import.meta.dirname, 'packages/core/src/styles.ts'),
       },
       {
+        find: '@oas-ui/core/style-tools',
+        replacement: resolve(import.meta.dirname, 'packages/core/src/style-tools.ts'),
+      },
+      {
         find: '@oas-ui/core/config-context',
         replacement: resolve(import.meta.dirname, 'packages/core/src/config-context.ts'),
       },

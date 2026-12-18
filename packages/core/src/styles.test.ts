@@ -1,11 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import {
-  supportsAdoptedStyleSheets,
-  getSharedStyleSheet,
-  adoptSharedStyle,
-  createInstanceStyleSheet,
-  readShadowStyleText,
-} from './styles.js'
+import { supportsAdoptedStyleSheets, getSharedStyleSheet, adoptSharedStyle } from './oas-element.js'
+import * as facade from './styles.js'
 
 function makeShadow(): ShadowRoot {
   const host = document.createElement('div')
@@ -13,7 +8,7 @@ function makeShadow(): ShadowRoot {
   return host.attachShadow({ mode: 'open' })
 }
 
-describe('styles 共享样式表设施', () => {
+describe('Shadow DOM 共享样式表热路径（oas-element）', () => {
   afterEach(() => {
     document.body.innerHTML = ''
     vi.restoreAllMocks()
@@ -36,7 +31,7 @@ describe('styles 共享样式表设施', () => {
     expect(a1!.cssRules.length).toBe(1)
   })
 
-  it('同长度不同内容（潜在 hash 碰撞）返回不同实例', () => {
+  it('同长度不同内容返回不同实例', () => {
     const a = getSharedStyleSheet('.x1 { color: red; }')
     const b = getSharedStyleSheet('.x2 { color: red; }')
     expect(a).not.toBeNull()
@@ -57,31 +52,6 @@ describe('styles 共享样式表设施', () => {
     expect(getComputedStyle(span).color).toBe('rgb(1, 2, 3)')
   })
 
-  it('createInstanceStyleSheet 每次创建独立实例且源文本可读', () => {
-    const css = '.instance-probe { color: red; }'
-    const a = createInstanceStyleSheet(css)
-    const b = createInstanceStyleSheet(css)
-    expect(a).not.toBeNull()
-    expect(b).not.toBeNull()
-    expect(a).not.toBe(b)
-    expect(a).not.toBe(getSharedStyleSheet(css))
-    const shadow = makeShadow()
-    shadow.adoptedStyleSheets = [a!]
-    expect(readShadowStyleText(shadow)).toBe(css)
-  })
-
-  it('readShadowStyleText 读取 <style> 与 adoptedStyleSheets；可按索引读取单张', () => {
-    const shadow = makeShadow()
-    const style = document.createElement('style')
-    style.textContent = '.raw-style { color: red; }'
-    shadow.appendChild(style)
-    shadow.adoptedStyleSheets = [getSharedStyleSheet('.sheet-a { color: green; }')!]
-    expect(readShadowStyleText(shadow)).toContain('.raw-style { color: red; }')
-    expect(readShadowStyleText(shadow)).toContain('.sheet-a { color: green; }')
-    expect(readShadowStyleText(shadow, 0)).toBe('.sheet-a { color: green; }')
-    expect(readShadowStyleText(shadow, -1)).toBe('.sheet-a { color: green; }')
-  })
-
   it('replaceSync 抛错时回落 null（不缓存坏条目）', () => {
     const spy = vi.spyOn(CSSStyleSheet.prototype, 'replaceSync').mockImplementationOnce(() => {
       throw new Error('parse error')
@@ -90,5 +60,11 @@ describe('styles 共享样式表设施', () => {
     expect(getSharedStyleSheet(css)).toBeNull()
     spy.mockRestore()
     expect(getSharedStyleSheet(css)).not.toBeNull()
+  })
+
+  it('styles.ts 公开门面转发同一组热路径函数', () => {
+    expect(facade.supportsAdoptedStyleSheets).toBe(supportsAdoptedStyleSheets)
+    expect(facade.getSharedStyleSheet).toBe(getSharedStyleSheet)
+    expect(facade.adoptSharedStyle).toBe(adoptSharedStyle)
   })
 })

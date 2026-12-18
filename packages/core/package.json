@@ -55,6 +55,10 @@
       "types": "./dist/styles.d.ts",
       "default": "./dist/styles.js"
     },
+    "./style-tools": {
+      "types": "./dist/style-tools.d.ts",
+      "default": "./dist/style-tools.js"
+    },
     "./config-context": {
       "types": "./dist/config-context.d.ts",
       "default": "./dist/config-context.js"

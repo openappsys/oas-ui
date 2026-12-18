@@ -1,10 +1,5 @@
-import { OASElement } from '@oas-ui/core/oas-element'
-import {
-  createInstanceStyleSheet,
-  getSharedStyleSheet,
-  supportsAdoptedStyleSheets,
-  updateStyleSheet,
-} from '@oas-ui/core/styles'
+import { OASElement, getSharedStyleSheet, supportsAdoptedStyleSheets } from '@oas-ui/core/oas-element'
+import { createInstanceStyleSheet, updateStyleSheet } from '@oas-ui/core/style-tools'
 import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 

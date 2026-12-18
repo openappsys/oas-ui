@@ -7,7 +7,7 @@ import {
   isWithinLogicalSubtree,
   setConfigContextAnchor,
 } from '@oas-ui/core/config-context'
-import { adoptSharedStyle } from '@oas-ui/core/styles'
+import { adoptSharedStyle } from '@oas-ui/core/oas-element'
 
 /**
  * 浮层 portal 共享设施。
