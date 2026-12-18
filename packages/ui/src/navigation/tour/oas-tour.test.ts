@@ -942,12 +942,11 @@ describe('hints / 记忆 / 多页 / 打字机 / 挂载', () => {
     forceUpdate(el)
     await tick()
     expect(host.hasAttribute('hints')).toBe(false)
-    // 追加 actions 插槽节点：桥接随复用分支增量生效（跨 host 分配不断供）
+    // 追加 actions 插槽节点：无需手动 update，经 light DOM 观察器自动桥接进宿主（跨 host 分配不断供）
     const actions = document.createElement('button')
     actions.setAttribute('slot', 'actions')
     actions.textContent = '自定义动作'
     el.appendChild(actions)
-    forceUpdate(el)
     await tick()
     expect(host.querySelector('[slot="actions"]'), 'actions 插槽桥接进宿主 light DOM').toBe(actions)
     // 关闭还原无孤儿
@@ -1731,6 +1730,83 @@ describe('OASTour 默认 portal（缺省 portal="on"）', () => {
     expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
     expect(tourRoot(el).querySelector('.hints')).toBeInstanceOf(HTMLElement)
     expect(tourRoot(el).querySelector('.hint-popup')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal：跨步切换 mask.style → mask:true 后旧内联样式清空且容器保持穿透', async () => {
+    const steps = JSON.stringify([
+      { selector: '#step1', title: '第一步', mask: { style: 'background: rgba(0, 0, 0, 0.6); opacity: 0.85' } },
+      { selector: '#step2', title: '第二步', mask: true },
+    ])
+    const el = mount({ open: '' }, steps)
+    await tick()
+    const host = hostOfTour(el)!
+    const overlay = host.shadowRoot!.querySelector<HTMLElement>('.overlay')!
+    expect(overlay.style.background).toBe('rgba(0, 0, 0, 0.6)')
+    expect(overlay.style.opacity).toBe('0.85')
+    expect(overlay.style.pointerEvents).toBe('none')
+
+    el.setAttribute('current', '1')
+    await tick()
+    expect(overlay.style.background, '切到 mask:true 后旧 background 内联清空').toBe('')
+    expect(overlay.style.opacity, '切到 mask:true 后旧 opacity 内联清空').toBe('')
+    expect(overlay.style.pointerEvents, 'portal 期间仍保持容器穿透').toBe('none')
+  })
+
+  it('默认 portal：开态设 z-index 后移除属性，overlay.style.zIndex 同步清空', async () => {
+    const el = mount({ open: '', 'z-index': '1300' })
+    await tick()
+    const overlay = hostOfTour(el)!.shadowRoot!.querySelector<HTMLElement>('.overlay')!
+    expect(overlay.style.zIndex).toBe('1300')
+
+    el.removeAttribute('z-index')
+    await tick()
+    expect(overlay.style.zIndex, '移除 z-index 属性后旧内联层级清空').toBe('')
+    expect(overlay.style.pointerEvents).toBe('none')
+  })
+
+  it('portal="off"：跨步清 mask.style 与移除 z-index 同口径不回归', async () => {
+    const steps = JSON.stringify([
+      { selector: '#step1', title: '第一步', mask: { style: 'background: rgba(0, 0, 0, 0.6); opacity: 0.85' } },
+      { selector: '#step2', title: '第二步', mask: true },
+    ])
+    const el = mount({ open: '', portal: 'off', 'z-index': '1300' }, steps)
+    await tick()
+    const overlay = el.shadowRoot!.querySelector<HTMLElement>('.overlay')!
+    expect(overlay.style.background).toBe('rgba(0, 0, 0, 0.6)')
+    expect(overlay.style.zIndex).toBe('1300')
+
+    el.setAttribute('current', '1')
+    el.removeAttribute('z-index')
+    await tick()
+    expect(overlay.style.background).toBe('')
+    expect(overlay.style.opacity).toBe('')
+    expect(overlay.style.zIndex).toBe('')
+    expect(overlay.style.pointerEvents, '原位无 portal 时不写 inline pointer-events').toBe('')
+  })
+
+  it('默认 portal 开态追加 slot="actions"：无需手动 update 即桥接且可点击，断连后观察器断开', async () => {
+    const el = mount({ open: '' })
+    await tick()
+    const host = hostOfTour(el)!
+    const btn = document.createElement('button')
+    btn.slot = 'actions'
+    btn.textContent = '自定义动作'
+    let clicks = 0
+    btn.addEventListener('click', () => {
+      clicks++
+    })
+    el.appendChild(btn)
+    // 仅等观察器微任务与渲染帧，不手动调用 update
+    await tick()
+    expect(host.querySelector('[slot="actions"]'), '动态追加的 actions 自动桥接进宿主').toBe(btn)
+    const slot = host.shadowRoot!.querySelector<HTMLSlotElement>('.popup slot[name="actions"]')!
+    expect(slot.assignedNodes()).toContain(btn)
+    btn.click()
+    expect(clicks).toBe(1)
+
+    el.remove()
+    expect(host.isConnected).toBe(false)
+    expect((el as unknown as { slotBridgeObserver: MutationObserver | null }).slotBridgeObserver).toBe(null)
   })
 
   it('默认 portal + dialog 步骤：背景 inert 且宿主豁免，Esc 关闭后回收宿主并归还焦点', () => {

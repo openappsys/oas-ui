@@ -585,6 +585,8 @@ export class OASTour extends OASElement {
   private portalExplicitTarget: HTMLElement | null = null
   /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → ensurePortal */
   private portalSyncing = false
+  /** portal 期间监听组件 light DOM 直接子节点增删，及时桥接新增命名插槽（关闭/原位零开销） */
+  private slotBridgeObserver: MutationObserver | null = null
   /** 显式层级账本注销句柄（挂载入账宿主、销毁注销） */
   private releaseOverlayLayer: (() => void) | null = null
   /** hints 激活的 hint 下标（null = 无气泡） */
@@ -1058,6 +1060,14 @@ export class OASTour extends OASElement {
       if (this.hintsEl && root && !root.contains(this.hintsEl)) root.appendChild(this.hintsEl)
       if (this.hintPopupEl && root && !root.contains(this.hintPopupEl)) root.appendChild(this.hintPopupEl)
       this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
+      // portal 期间面板 slot 在宿主 shadow 内，组件 light DOM 新增命名插槽不会触发面板
+      // slotchange——观察直接子节点增删触发 update 补桥接（bridgeSlots 幂等无回环）
+      if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
+        this.slotBridgeObserver = new MutationObserver(() => {
+          if (this.portalSession) this.update()
+        })
+        this.slotBridgeObserver.observe(this, { childList: true })
+      }
     } finally {
       this.portalSyncing = false
     }
@@ -1066,6 +1076,8 @@ export class OASTour extends OASElement {
   /** 命名插槽桥接由共享会话承担（slotSelector：cover / indicators / actions） */
 
   private destroyPortal(): void {
+    this.slotBridgeObserver?.disconnect()
+    this.slotBridgeObserver = null
     // 先摘引用：移回插槽节点会触发 slotchange → 重入 update → destroyPortal，重入直接短路
     const session = this.portalSession
     this.portalSession = null
@@ -1553,11 +1565,10 @@ export class OASTour extends OASElement {
     }
     // aria-modal 随模态性同步：mask 关闭 = 非模态，降级读屏语义（WCAG 惯例）
     this.popup.setAttribute('aria-modal', mask.show ? 'true' : 'false')
-    if (mask.style) this.overlay.style.cssText = `position: fixed; inset: 0; ${mask.style}`
-    else if (!this.portalSession) this.overlay.style.cssText = ''
-    // portal 期间保持容器 inline 穿透（防 mask.style 覆写或通用面板 auto 约定吞掉高亮孔洞点击）
+    // 按最终态确定性重建内联样式：先清旧 mask.style / z-index 残留，再补当前 mask.style、
+    // portal 容器穿透与 z-index 属性（mask.style 拼接在原 fixed/inset 之后，保留其覆盖语义）
+    this.overlay.style.cssText = mask.style ? `position: fixed; inset: 0; ${mask.style}` : ''
     if (this.portalSession) this.overlay.style.pointerEvents = 'none'
-    // z-index 可配（mask.style 会清掉内联，需重新应用）
     if (this.hasAttr('z-index')) this.overlay.style.zIndex = this.getAttr('z-index')
 
     // 弹层定位

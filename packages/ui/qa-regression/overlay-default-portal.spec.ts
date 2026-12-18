@@ -641,3 +641,180 @@ test('默认 portal 打开态直接断连：popover / command / tour 宿主与�
   expect(scrollUnlocked).toBe(true)
   expect(consoleOf(page)).toEqual([])
 })
+
+test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁出全屏元素且保引用保焦点，显式 append-to 不迁移', async ({
+  page,
+}) => {
+  await openFixture(
+    page,
+    `<div id="fs-stage" style="position:relative;width:100%;height:60vh;padding:24px;box-sizing:border-box">
+      <oas-popover id="fs-pop" title="全屏迁移" content="正文">
+        <button id="fs-pop-btn" type="button">全屏气泡</button>
+        <button slot="content" id="fs-pop-action" type="button">面板内按钮</button>
+      </oas-popover>
+      <oas-popover id="fs-pop-exp" append-to="body" title="显式目标" content="不随全屏迁移">
+        <button id="fs-pop-exp-btn" type="button">显式气泡</button>
+      </oas-popover>
+    </div>
+    <button id="enter-fs" type="button" style="position:fixed;bottom:8px;right:8px">进入全屏</button>`,
+    '__qa_odp_fullscreen__',
+  )
+  await page.evaluate(() => {
+    document.getElementById('enter-fs')!.addEventListener('click', () => {
+      void document.getElementById('fs-stage')!.requestFullscreen()
+    })
+  })
+
+  // 真实点击供 transient activation 进入全屏
+  await page.click('#enter-fs')
+  await page.waitForFunction(() => document.fullscreenElement === document.getElementById('fs-stage'))
+
+  // 全屏内打开默认 portal popover：宿主自动挂入全屏元素
+  await page.click('#fs-pop-btn')
+  await waitPortaled(page, 'fs-pop', 'popover', '[part="panel"]')
+  await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('fs-pop', 'popover')
+    const w = window as unknown as { __fsPanelRef: Element | null }
+    w.__fsPanelRef = host.shadowRoot!.querySelector('[part="panel"]')
+    document.getElementById('fs-pop-action')!.focus()
+  }, HOST_FINDER)
+
+  const inFs = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('fs-pop', 'popover')
+    const stage = document.getElementById('fs-stage')!
+    return {
+      hostInStage: host.parentNode === stage,
+      panelVisible: host.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!.getBoundingClientRect().width > 0,
+      deepFocusId: document.activeElement?.id ?? '',
+    }
+  }, HOST_FINDER)
+  expect(inFs).toEqual({ hostInStage: true, panelVisible: true, deepFocusId: 'fs-pop-action' })
+
+  // 开态退出全屏：宿主无损迁回 body，面板引用不变，焦点不丢
+  await page.evaluate(() => document.exitFullscreen())
+  await page.waitForFunction(() => document.fullscreenElement === null)
+  await expect
+    .poll(() =>
+      page.evaluate((finder) => {
+        const host = (eval(finder) as (i: string, c: string) => HTMLElement)('fs-pop', 'popover')
+        const w = window as unknown as { __fsPanelRef: Element | null }
+        return {
+          hostOnBody: host.parentNode === document.body,
+          samePanel: host.shadowRoot!.querySelector('[part="panel"]') === w.__fsPanelRef,
+          stillOpen: document.getElementById('fs-pop')!.hasAttribute('open'),
+          deepFocusId: document.activeElement?.id ?? '',
+        }
+      }, HOST_FINDER),
+    )
+    .toEqual({ hostOnBody: true, samePanel: true, stillOpen: true, deepFocusId: 'fs-pop-action' })
+
+  // 关闭默认 popover 后再进全屏：显式 append-to="body" 对照组不迁入全屏元素
+  await page.keyboard.press('Escape')
+  await waitHostGone(page, 'fs-pop', 'popover')
+  await page.click('#enter-fs')
+  await page.waitForFunction(() => document.fullscreenElement === document.getElementById('fs-stage'))
+  await page.click('#fs-pop-exp-btn')
+  await waitPortaled(page, 'fs-pop-exp', 'popover', '[part="panel"]')
+  expect(
+    await page.evaluate((finder) => {
+      const host = (eval(finder) as (i: string, c: string) => HTMLElement)('fs-pop-exp', 'popover')
+      return host.parentNode === document.body
+    }, HOST_FINDER),
+    '显式 append-to="body" 尊重调用方目标，不被全屏劫持',
+  ).toBe(true)
+  await page.evaluate(() => document.exitFullscreen())
+  await page.waitForFunction(() => document.fullscreenElement === null)
+  await page.keyboard.press('Escape')
+  await waitHostGone(page, 'fs-pop-exp', 'popover')
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('portal="off" 对照：hover-card 与 command 原位留在组件 shadow、不建 body 宿主且交互回焦正常', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div style="padding:24px">
+      <oas-hover-card id="hc-off" portal="off" open-delay="0" close-delay="100" title="原位卡片">
+        <button id="hc-off-btn" type="button">原位悬停卡</button>
+        <button slot="content" id="hc-off-action" type="button">卡内操作</button>
+      </oas-hover-card>
+      <button id="cmd-off-btn" type="button">原位命令</button>
+      <oas-command id="cmd-off" portal="off" hotkey="false"
+        items='[{"label":"新建文件","value":"new"},{"label":"打开文件","value":"open"}]'></oas-command>
+    </div>`,
+    '__qa_odp_portal_off__',
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __offHcClicks: number; __offCmdSelected: string }
+    w.__offHcClicks = 0
+    w.__offCmdSelected = ''
+    document.getElementById('hc-off-action')!.addEventListener('click', () => {
+      w.__offHcClicks++
+    })
+    document.getElementById('cmd-off-btn')!.addEventListener('click', () => {
+      document.getElementById('cmd-off')!.setAttribute('open', '')
+    })
+    document.getElementById('cmd-off')!.addEventListener('oas-select', (e) => {
+      w.__offCmdSelected = (e as CustomEvent<{ value: string }>).detail.value
+    })
+  })
+
+  // hover-card[portal="off"]：真实悬停打开驻留组件 shadow，卡内可点，移出关闭
+  await page.hover('#hc-off-btn')
+  await page.waitForFunction(
+    () =>
+      document.getElementById('hc-off')!.shadowRoot!.querySelector('[part="card"]')?.getAttribute('aria-hidden') ===
+      'false',
+  )
+  const hcOpen = await page.evaluate(() => {
+    const owner = document.getElementById('hc-off')!
+    const card = owner.shadowRoot!.querySelector<HTMLElement>('[part="card"]')!
+    const action = owner.querySelector<HTMLElement>('#hc-off-action')!
+    const cr = card.getBoundingClientRect()
+    return {
+      inlineCard: !!card && cr.width > 0,
+      actionInOwner: !!action,
+      portalHosts: document.querySelectorAll('.oas-portal-hover-card').length,
+    }
+  })
+  expect(hcOpen).toEqual({ inlineCard: true, actionInOwner: true, portalHosts: 0 })
+  await page.hover('#hc-off-action')
+  const offAction = await centerOf(page, '#hc-off-action')
+  await page.mouse.click(offAction.x, offAction.y)
+  expect(await page.evaluate(() => (window as unknown as { __offHcClicks: number }).__offHcClicks)).toBe(1)
+  await page.mouse.move(4, page.viewportSize()!.height - 4)
+  await page.waitForFunction(() => !document.getElementById('hc-off')!.hasAttribute('open'))
+
+  // command[portal="off"]：打开驻留组件 shadow、聚焦搜索框、背景屏蔽自身豁免，Esc 关闭回焦
+  await page.locator('#cmd-off-btn').focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.getElementById('cmd-off')!.hasAttribute('open'))
+  const cmdOpen = await page.evaluate(() => {
+    const owner = document.getElementById('cmd-off')!
+    const search = owner.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!
+    return {
+      inlineOverlay: !!owner.shadowRoot!.querySelector('[part="overlay"]'),
+      searchFocused: owner.shadowRoot!.activeElement === search,
+      selfExempt: !owner.hasAttribute('inert'),
+      triggerInert: document.getElementById('cmd-off-btn')!.hasAttribute('inert'),
+      portalHosts: document.querySelectorAll('.oas-portal-command').length,
+    }
+  })
+  expect(cmdOpen).toEqual({
+    inlineOverlay: true,
+    searchFocused: true,
+    selfExempt: true,
+    triggerInert: true,
+    portalHosts: 0,
+  })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.getElementById('cmd-off')!.hasAttribute('open'))
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cmd-off-btn')
+  expect(
+    await page.evaluate(
+      () =>
+        document.querySelectorAll('.oas-portal-hover-card, .oas-portal-command').length === 0 &&
+        !document.querySelector('[inert]'),
+    ),
+  ).toBe(true)
+  expect(consoleOf(page)).toEqual([])
+})

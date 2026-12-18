@@ -226,7 +226,7 @@ test.describe('oas-tour：popup → dialog 切步焦点进入弹层', () => {
         <button id="tour-trigger" type="button">开始引导</button>
         <input id="bg-input" type="text" value="背景输入" />
         <div id="step1" style="height:40px;width:120px">目标一</div>
-        <oas-tour id="tour" ${portal ? 'append-to="body"' : ''} steps='${TOUR_STEPS}'></oas-tour>
+        <oas-tour id="tour" ${portal ? 'append-to="body"' : 'portal="off"'} steps='${TOUR_STEPS}'></oas-tour>
       `
       await openIsolatedPage(page, body, { routeKey: `__qa_tour_${portal ? 'portal' : 'inline'}__` })
       await up(page, '#tour')

@@ -4845,6 +4845,27 @@ describe('OASPopover 默认 portal（缺省 portal="on"）', () => {
     }
   })
 
+  it('开态动态切 modal：复用会话同步刷新 portal 宿主 inline z-index', () => {
+    const el = mount({ open: '', content: '层级切换' })
+    const host = hostOf(el)!
+    const dropdownZ = 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))'
+    const modalZ = 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
+    expect(host.style.zIndex).toBe(dropdownZ)
+    expect(panelOf(el).classList.contains('oas-modal')).toBe(false)
+
+    el.setAttribute('modal', '')
+    expect(hostOf(el), '切 modal 复用原会话不重建').toBe(host)
+    expect(host.style.zIndex, '非 modal → modal 宿主层级抬到遮罩档之上').toBe(modalZ)
+    expect(panelOf(el).classList.contains('oas-modal')).toBe(true)
+    expect(panelOf(el).getAttribute('aria-modal')).toBe('true')
+
+    el.removeAttribute('modal')
+    expect(hostOf(el)).toBe(host)
+    expect(host.style.zIndex, 'modal → 非 modal 宿主层级回落下拉档').toBe(dropdownZ)
+    expect(panelOf(el).classList.contains('oas-modal')).toBe(false)
+    expect(panelOf(el).hasAttribute('aria-modal')).toBe(false)
+  })
+
   it('默认 portal + trigger="focus"：焦点从触发器迁入 portal 面板不关闭，迁出面板才关闭', () => {
     const el = mount({ trigger: 'focus', content: '焦点触发' })
     const trigger = el.querySelector('button')!

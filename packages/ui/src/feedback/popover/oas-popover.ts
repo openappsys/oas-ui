@@ -1962,6 +1962,13 @@ export class OASPopover extends OASElement {
     return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
   }
 
+  /** portal 宿主层级：modal 形态抬到遮罩档之上，普通形态走下拉档（开态切 modal 时同步刷新） */
+  private portalZIndex(): string {
+    return this.hasAttr('modal')
+      ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
+      : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))'
+  }
+
   private syncPortalInner(open: boolean): void {
     const sel = this.getAttr('append-to', '').trim()
     const hasExplicitTarget = sel !== ''
@@ -1990,6 +1997,7 @@ export class OASPopover extends OASElement {
       // 会话复用：先按 owner 最新 computed 刷新宿主转发（变量 + 继承排版上下文），再补桥接——
       // 开态期间 owner 的 computed 变化（嵌套 provider 切主题 / 宿主级变量覆写）经 update 到达
       // 这里，不刷新则面板停留旧主题/旧色。自动目标会话的挂载点迁移由共享全屏监听无损完成。
+      this.portalSession!.host.style.zIndex = this.portalZIndex()
       this.portalSession!.forwardVars()
       this.portalSession!.bridgeSlots()
       return
@@ -2001,9 +2009,7 @@ export class OASPopover extends OASElement {
       panel: this.panel,
       owner: this,
       ...(explicitTarget ? { target: explicitTarget } : {}),
-      zIndex: this.hasAttr('modal')
-        ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
-        : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      zIndex: this.portalZIndex(),
       slotSelector: SLOT_SELECTOR,
       // 变量转发 + 继承排版上下文：宿主级 --oas-popover-* 覆写随面板进 portal（断链消解），
       // direction / font-size 等继承型排版属性按 computed 转发（RTL/字号跟随宿主），
@@ -2041,7 +2047,7 @@ export class OASPopover extends OASElement {
       const session = this.portalSession
       session.host.removeEventListener('focusout', this.onFocusOut)
       session.host.removeEventListener('click', this.onDismissSelect)
-      // 先还原遮罩：session.destroy() 按原锚点（panel.nextSibling 即 backdrop）精确插回面板位次
+      // 先还原遮罩：session.destroy() 按挂载时记录的原父与原 nextSibling 锚点精确插回面板位次
       const hostRoot = session.host.shadowRoot
       if (this.backdrop && hostRoot?.contains(this.backdrop)) {
         this.shadow.appendChild(this.backdrop)
