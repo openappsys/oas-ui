@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：单测拆分与轻量 e2e fixture 通道
+
+- 形态：① **超长单测拆分**：`oas-resource.test.ts` 拆为 basic / leveling / virtual / optin 四件，`oas-gantt.test.ts` 拆为 render / interact / create / schedule / resource 五件（共享辅助提取为 `*-test-utils.ts`），断言计数逐一相等（801 / 1677）。② **虚拟滚动单测提速**：`array-table/virtual.test.ts` 行模板去除与窗口断言无关的 `oas-form-item` 重复包装，超窗行数收敛为语义最小集，保留 1000 行性能冒烟与全部窗口/重编号/越窗边界断言。③ **轻量 e2e fixture**：`qa-regression/helpers.ts` 新增 `gotoFixture`（虚拟路由直出内联 `theme/index.css` 的最小 HTML + 真实 `dist/cdn.js`，支持 `theme` / `dir` / `extraCss` / `waitFor` / `ignoreConsole` 与统一错误收集），配 `fixture-infra.spec.ts` 自测；首批迁移 4 个文档站交互 spec 并收口 2 个私有 fixture spec。
+- 边界与不做项：不删改任何既有断言或跳过用例；不改生产源码；`smoke` / `dark` / `visual` / `console-sweep` / `demo-coverage` / `a11y` / `llms` 等验证文档站与 demo 的 spec 不迁入轻量 fixture，双轨共存。
+- 验收：resource/gantt 断言计数 801 / 1677 零漂移，全量单测 16,331 用例全绿；`virtual.test.ts` 单跑 13.26s → 5.25s；迁移与收口 spec 三引擎全绿、用例级耗时下降约 40~55%；`smoke` / `console-sweep` / `demo-coverage` 文档站门禁全绿。
+
+---
+
 ## 未发布：oas-citation 引用标注
 
 - 形态：新增 `oas-citation`（归属 `conversation` 会话组件族），用于 AI 回答与技术文章正文中的行内出处标注与预览。① **双形态 `variant`**：`number`（默认，上标数字角标，紧凑嵌入正文）与 `label`（来源图标 + 来源标题紧凑胶囊，超长省略；多个 `label` 横排换行即组成底部参考来源清单）。② **外置数据契约**：`source`（单来源 `{ title, url, description?, icon?, domain? }`，property / JSON attribute）、`sources`（多来源数组，预览卡纵向列出）、`number`（显示序号）、`open`（受控/非受控双模）、`portal`（缺省 `on`）与 `append-to`（与全库浮层契约一致）。③ **出处预览卡**：悬停（120ms 跨宿主桥）/ 聚焦 / 点击打开，复用共享 `mountOverlayPortal` 与定位引擎；移出、Esc（共享 Esc 层并回焦触发器）、外点收起，断连零孤儿宿主，受控写 `open` 静默吸收不回派。④ **安全与降级**：`url` 经 `shared/safe-url` 白名单校验，合法 `http(s)`/相对地址渲染 `<a target="_blank" rel="noopener noreferrer">`，`javascript:` 或缺失 URL 降级为不可点纯文本；`icon` 加载失败回退内置图标；空 `source` / `sources` 渲染惰性占位。⑤ **无障碍与 SSR**：触发器为原生 `<button type="button">`，可访问名含序号与来源标题（16 语言包），同步 `aria-haspopup` / `aria-expanded`；事件 `oas-click`（`detail: { number, source }`）与 `oas-open-change`（`detail: { open }`）；SSR/DSD 直出原位标记，打开时再挂 portal。
