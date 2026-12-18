@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：Tailwind v4 token 桥与 CSS 变量部件元数据
+
+- 形态：① **Tailwind v4 桥**：新增 `@oas-ui/theme/tailwind.css`（`@theme reference inline`），将 14 语义色、5 圆角、7 间距档、5 字号映射到既有 `--oas-*` token；间距档按 Tailwind 标准像素（4/8/12/16/20/24/32px）对齐 `--oas-space-1/2/3/4/4_5/5/6`，单测锁定解析像素；`reference inline` 不重复发变量、工具类内联引用底层 token，暗色/高对比/嵌套作用域自动跟随。② **CSS 变量元数据**：`api:scan` 为 `cssVars` 推导 `visibility`（public/private）、`derived` + `formula`、`defaultToken`，同步进 `api-manifest` 与 `custom-elements.json`；`## API` CSS 变量表过滤 private、标注「派生」。③ **部件视觉属性**：扫描 `part` 并静态推导 `visualProps`（关联公开属性），写入 CEM 并为已有 Parts 表补列。
+- 边界与不做项：Tailwind 类仅作用于宿主 light DOM，不承诺穿透 Shadow DOM 修改组件内部（跨 shadow 仍走 CSS 变量 / `::part()`）；不引入 `@layer` 全局分层；sticky-public 保证既有 `## API` 已发布变量绝不静默删榜（仅 7 个未发布内部几何/JS 测量中间量标 private）；JS 切换 class 的 part 状态不臆造 `visualProps`。
+- 验收：`tailwind-bridge.test.ts` 7 条（token 存在性、零硬编码色值、Tailwind 间距像素对齐、exports/files 接线）全绿；`api:scan && api:gen` 二次运行零漂移，`api:check`、`api:test`、`pack:check`、`perf:size` 全绿；popover 3 个公开变量保留，notice-bar / pull-refresh Parts 表视觉属性列中英同步。
+
+---
+
 ## 未发布：废弃 API 迁移检查与安全自动修复
 
 - 形态：① **迁移检查脚本**：新增零依赖 `scripts/doctor/migrate.mjs`（`pnpm run migrate <目标> [--apply] [--json]`），以 `docs/deprecations.json` 为唯一台账，按字段推导 `auto-fixable`（17 条非 removed 别名：表单 `prefix`/`suffix`→`prefix-text`/`suffix-text`、`mentions` `prefix`→`trigger`、`opened`/`closed`→`after-open`/`after-close`、`exceed`→`exceed-limit`、`after-show`→`after-open`）与 `manual`（5 条 removed 态方法/导出/CSS 变量/包入口）。② **安全写入**：默认 dry-run 只读输出 `文件:行:列`、状态、`removeIn` 与建议；`--apply` 仅对模板/JSX 中词边界清晰的安全别名机械替换（写前内存全量校验切片/区间/长度、写后复检清零、异常回滚、二次运行幂等）。③ **WebKit 焦点断言契约修正**：`overlay-default-portal.spec.ts` 不再断言 WebKit 原生 Tab 跨嵌套 shadow + slot 边界推进到取消钮，改为断言中间项 Tab 不 `preventDefault` 劫持、不落地 `BODY`，并显式聚焦取消钮验证圈首末确定性回绕，其余同步深焦点读取改 `expect.poll`。
