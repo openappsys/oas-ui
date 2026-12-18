@@ -1473,7 +1473,7 @@ const BUDGETS = [
     get: () => safeFamilyGzip(familyBundles, 'conversation'),
     limit: 42 * 1024,
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 26.0 KB，上浮 ~15% 取整定档 30 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-18 新增 oas-citation 引用标注组件后实测 36.2 KB 顶穿前档 30 KB——归因：citation 接入共享 overlay-portal + overlay/floating 定位内核 + overlay-stack/overlay-z（conversation 族此前未带入浮层设施，多组件复用只计一次），属真实能力增量而非重复代码；按实测上浮约 15% 取整定档 42 KB，WARN 照实亮黄，沿先例口径如实记入',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 26.0 KB，上浮 ~15% 取整定档 30 KB；门禁归因——2026-11-25 复用权衡 review：跨族边对族包膨胀无门禁（推演 commerce 族内联 select 闭包 +20~27KB gz 无告警）；2026-12-18 新增 oas-citation 引用标注组件后实测 37.1 KB 顶穿前档 30 KB——归因：citation 接入共享 overlay-portal + overlay/floating 定位内核 + overlay-stack/overlay-z（conversation 族此前未带入浮层设施，多组件复用只计一次），属真实能力增量而非重复代码；按实测上浮约 15% 取整定档 42 KB，WARN 照实亮黄，沿先例口径如实记入',
   },
   {
     name: 'CDN 族包 dist/cdn/data.js gzip',

@@ -544,6 +544,239 @@ test('portal 插槽桥接：description 与默认插槽节点随卡片移入宿�
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
+test('variant 归一（计算样式）：省略 / bogus 呈 number 上标缩小字号，label 回到基线', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation'],
+    body: `<div id="cite-para" style="font-size:20px;padding:24px">
+      <oas-citation id="cite-default" number="1" source='${SOURCE}'></oas-citation>
+      <oas-citation id="cite-bogus" variant="bogus" number="2" source='${SOURCE}'></oas-citation>
+      <oas-citation id="cite-label" variant="label" source='${SOURCE}'></oas-citation>
+    </div>`,
+  })
+  await up(page, '#cite-default')
+  await up(page, '#cite-bogus')
+  await up(page, '#cite-label')
+  const styles = await page.evaluate(() => {
+    const read = (id: string) => {
+      const el = document.getElementById(id)!
+      const cs = getComputedStyle(el)
+      const trigger = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+      return {
+        variant: el.dataset.variant,
+        verticalAlign: cs.verticalAlign,
+        fontSize: parseFloat(cs.fontSize),
+        triggerFontSize: parseFloat(getComputedStyle(trigger).fontSize),
+      }
+    }
+    return {
+      parentFont: parseFloat(getComputedStyle(document.getElementById('cite-para')!).fontSize),
+      default: read('cite-default'),
+      bogus: read('cite-bogus'),
+      label: read('cite-label'),
+    }
+  })
+  for (const item of [styles.default, styles.bogus]) {
+    expect(item.variant).toBe('number')
+    expect(item.verticalAlign, '缺省/非法 variant 呈上标 vertical-align: super').toBe('super')
+    expect(item.fontSize, '上标字号小于正文字号').toBeLessThan(styles.parentFont)
+  }
+  expect(styles.label.variant).toBe('label')
+  expect(styles.label.verticalAlign).toBe('baseline')
+  expect(styles.label.fontSize).toBe(styles.parentFont)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('多出处矮视口：卡片 max-height 约束在视口内、overflow-y auto 且滚动可达最后一条链接', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 360 })
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation'],
+    body: `<div style="padding:12px"><oas-citation id="cite-many" number="1" portal="off"></oas-citation></div>`,
+  })
+  await up(page, '#cite-many')
+  await page.evaluate(() => {
+    const el = document.getElementById('cite-many') as HTMLElement & { sources: unknown }
+    el.sources = Array.from({ length: 12 }, (_, i) => ({
+      title: `来源 ${i + 1}`,
+      url: `https://example.com/${i + 1}`,
+      domain: 'example.com',
+      description: `第 ${i + 1} 条出处描述，用于撑高卡片以触发内部滚动与视口高度约束。`,
+    }))
+  })
+  await page.locator('#cite-many [part="trigger"]').click()
+  await waitOpen(page, 'cite-many')
+  const metrics = await page.evaluate(() => {
+    const card = document.getElementById('cite-many')!.shadowRoot!.querySelector<HTMLElement>('[part="card"]')!
+    const r = card.getBoundingClientRect()
+    return {
+      top: r.top,
+      bottom: r.bottom,
+      vh: window.innerHeight,
+      overflowY: getComputedStyle(card).overflowY,
+      maxHeight: card.style.maxHeight,
+      scrollHeight: card.scrollHeight,
+      clientHeight: card.clientHeight,
+    }
+  })
+  expect(metrics.top).toBeGreaterThanOrEqual(-0.5)
+  expect(metrics.bottom, '卡片底边不溢出视口').toBeLessThanOrEqual(metrics.vh + 0.5)
+  expect(metrics.overflowY).toBe('auto')
+  expect(metrics.maxHeight).toMatch(/^\d+px$/)
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight)
+  const bottom = await page.evaluate(() => {
+    const card = document.getElementById('cite-many')!.shadowRoot!.querySelector<HTMLElement>('[part="card"]')!
+    card.scrollTop = card.scrollHeight
+    const links = [...card.querySelectorAll<HTMLAnchorElement>('a[part="source-link"]')]
+    const last = links[links.length - 1]!
+    const cr = card.getBoundingClientRect()
+    const lr = last.getBoundingClientRect()
+    return {
+      scrollTop: card.scrollTop,
+      inCard: lr.top >= cr.top - 0.5 && lr.bottom <= cr.bottom + 0.5,
+      linkCount: links.length,
+      lastHref: last.getAttribute('href'),
+    }
+  })
+  expect(bottom.scrollTop).toBeGreaterThan(0)
+  expect(bottom.inCard, '滚动到底部后最后一条链接在卡片可视区内').toBe(true)
+  expect(bottom.linkCount).toBe(12)
+  expect(bottom.lastHref).toBe('https://example.com/12')
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('键盘可达：Tab 到触发器开卡 → ArrowDown / Enter 入卡聚焦来源链接 → Esc 回焦触发器', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation'],
+    body: `<button id="cite-before" type="button">前一个控件</button>
+      <oas-citation id="cite-kbd" number="1" source='${SOURCE}'></oas-citation>`,
+  })
+  await up(page, '#cite-kbd')
+  const deepPart = () =>
+    page.evaluate(() => {
+      let el: Element | null = document.activeElement
+      while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+        el = el.shadowRoot.activeElement
+      }
+      return { part: el?.getAttribute('part') ?? null, id: el?.id ?? null }
+    })
+  await page.locator('#cite-before').focus()
+  await page.keyboard.press('Tab')
+  await waitOpen(page, 'cite-kbd')
+  expect((await deepPart()).part, 'Tab 到触发器聚焦并开卡').toBe('trigger')
+  await page.keyboard.press('ArrowDown')
+  expect((await deepPart()).part, 'ArrowDown 入卡聚焦首个来源链接').toBe('source-link')
+  await page.keyboard.press('Escape')
+  await waitClosed(page, 'cite-kbd')
+  expect((await deepPart()).part, 'Esc 回焦触发器').toBe('trigger')
+
+  // Enter 路径：关闭态 Enter 由原生 button 激活开卡；展开态 Enter 入卡聚焦链接
+  await page.keyboard.press('Enter')
+  await waitOpen(page, 'cite-kbd')
+  await page.keyboard.press('Enter')
+  expect((await deepPart()).part, 'Enter 入卡聚焦首个来源链接').toBe('source-link')
+  await page.keyboard.press('Escape')
+  await waitClosed(page, 'cite-kbd')
+  expect((await deepPart()).part, 'Esc 再次回焦触发器').toBe('trigger')
+  expect(await page.locator('.oas-portal-citation').count()).toBe(0)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('Label in Name：label 变体 title 插槽可见文本进入触发器可访问名', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation'],
+    body: `<oas-citation id="cite-lin" variant="label" source='${SOURCE}'><span slot="title">可见标题</span></oas-citation>`,
+  })
+  await up(page, '#cite-lin')
+  const trigger = page.locator('#cite-lin [part="trigger"]')
+  expect(await trigger.getAttribute('aria-label')).toBe('引用 1：可见标题')
+  await expect(trigger).toHaveAccessibleName('引用 1：可见标题')
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('Esc 回焦嵌套 shadow：默认插槽内 oas-button 聚焦时 Esc 仍回焦触发器', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation', 'oas-button'],
+    body: `<oas-citation id="cite-nested" number="1" source='${SOURCE}'>
+      <oas-button id="cite-slot-btn">卡内按钮</oas-button>
+    </oas-citation>`,
+  })
+  await up(page, '#cite-nested')
+  await up(page, '#cite-slot-btn')
+  await page.locator('#cite-nested [part="trigger"]').click()
+  await waitOpen(page, 'cite-nested')
+  await page.evaluate(() => {
+    const btn = document.getElementById('cite-slot-btn') as HTMLElement
+    const inner =
+      btn.shadowRoot!.querySelector<HTMLElement>('[part="button"]') ??
+      btn.shadowRoot!.querySelector<HTMLElement>('button')
+    inner!.focus()
+  })
+  await page.keyboard.press('Escape')
+  await waitClosed(page, 'cite-nested')
+  const focused = await page.evaluate(() => {
+    const owner = document.getElementById('cite-nested') as HTMLElement
+    const hostFocused = document.activeElement === owner
+    let el: Element | null = document.activeElement
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement
+    }
+    return { hostFocused, part: el?.getAttribute('part') ?? null }
+  })
+  expect(focused, 'Esc 后焦点回焦 citation 触发器').toEqual({ hostFocused: true, part: 'trigger' })
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
+test('开态追加 description 插槽后卡片位置重算且不溢出视口', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 420 })
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation'],
+    body: `<div style="position:fixed;left:140px;bottom:20px">
+      <oas-citation id="cite-geo" number="1" source='${SOURCE}'></oas-citation>
+    </div>`,
+  })
+  await up(page, '#cite-geo')
+  await page.locator('#cite-geo [part="trigger"]').click()
+  await waitOpen(page, 'cite-geo')
+  const readCard = () =>
+    page.evaluate(() => {
+      const owner = document.getElementById('cite-geo')!
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
+        (h) => (h as PortalHost).__overlayPortalOwner === owner,
+      )!
+      const card = host.shadowRoot!.querySelector<HTMLElement>('[part="card"]')!
+      const r = card.getBoundingClientRect()
+      return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, vh: window.innerHeight }
+    })
+  const before = await readCard()
+  await page.evaluate(() => {
+    const owner = document.getElementById('cite-geo')!
+    const desc = document.createElement('div')
+    desc.setAttribute('slot', 'description')
+    desc.style.height = '120px'
+    desc.textContent = '高描述块'
+    owner.appendChild(desc)
+  })
+  await page.waitForFunction(
+    () => {
+      const owner = document.getElementById('cite-geo')!
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
+        (h) => (h as PortalHost).__overlayPortalOwner === owner,
+      )
+      const card = host?.shadowRoot?.querySelector<HTMLElement>('[part="card"]')
+      const descWrap = card?.querySelector<HTMLElement>('.desc-slot')
+      return !!card && !!descWrap && !descWrap.hasAttribute('hidden') && card.getBoundingClientRect().height > 120
+    },
+    null,
+    { timeout: 5000 },
+  )
+  await page.waitForTimeout(80)
+  const after = await readCard()
+  expect(after.height).toBeGreaterThan(before.height + 60)
+  expect(after.top, '高度增加后卡片顶边上移（位置已重算）').toBeLessThan(before.top - 30)
+  expect(after.top).toBeGreaterThanOrEqual(-0.5)
+  expect(after.bottom).toBeLessThanOrEqual(after.vh + 0.5)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
 test('portal="off" 原位与 append-to 显式目标：原位不建宿主、显式目标挂入指定容器', async ({ page }) => {
   const errors = await gotoFixture(page, {
     waitFor: ['oas-citation'],

@@ -75,7 +75,7 @@ description: 行内引用标注：上标数字角标或来源标题胶囊，悬�
 
 ## 自定义插槽
 
-`icon` / `title` 插槽定制触发器呈现；`description` 与默认插槽承载预览卡内的自定义描述与正文片段（有内容时才显示对应区域）。
+`icon` / `title` 插槽定制触发器呈现；`description` 与默认插槽承载预览卡内的自定义描述与正文片段（有内容时才显示对应区域）。默认插槽与 `description` 插槽内容请使用元素节点（如 `<p>` / `<div>` / `<span>`）包裹：裸文本节点不会随 portal 桥接，`script` / `style` 不会被桥接。
 
 <DemoBlock title="icon / title / description / 默认插槽">
   <oas-citation
@@ -168,7 +168,7 @@ onMounted(async () => {
 | `portal` | 浮层挂载开关：`on`（默认）——打开时卡片移入 body 级（或所在全屏容器）独立 shadow 的 portal 宿主（逃逸 transform / filter / overflow:hidden 捕获与裁剪，变量与排版上下文随会话转发）；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow（getRootNode() !== document）恒原位 | `string` | `on` |
 | `source` | 单来源数据（property / JSON attribute）：`{ title, url?, description?, icon?, domain? }`（title 必填；url 经 safeUrl 白名单校验，javascript:/data:/控制字符绕过降级为不可点纯文本；icon 加载失败回退内置链接/文档图标） | `CitationSource \| null \| undefined` | — |
 | `sources` | 多来源数组（property / JSON attribute）：`CitationSource[]`，预览卡纵向列出各来源（图标 + 标题 + domain + description），可逐条点击打开；非空时优先于 `source`，空数组回退 `source` | `CitationSource[] \| null \| undefined` | — |
-| `variant` | 变体：`number`（默认，上标数字角标，紧凑嵌入正文）/ `label`（来源图标 + 标题紧凑胶囊，超长省略；多个 label 横排换行即组成底部参考来源清单）；非法值回退 number | — | — |
+| `variant` | 变体：`number`（默认，上标数字角标，紧凑嵌入正文）/ `label`（来源图标 + 标题紧凑胶囊，超长省略；多个 label 横排换行即组成底部参考来源清单）；非法值回退 number | `string` | `number` |
 
 #### 事件
 

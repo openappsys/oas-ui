@@ -38879,7 +38879,11 @@
           "customElement": true,
           "attributes": [
             {
-              "name": "variant"
+              "name": "variant",
+              "type": {
+                "text": "string"
+              },
+              "default": "number"
             },
             {
               "name": "number",

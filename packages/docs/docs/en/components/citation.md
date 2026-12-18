@@ -75,7 +75,7 @@ When `sources` carries multiple sources, the preview card lists each one vertica
 
 ## Custom Slots
 
-The `icon` / `title` slots customize the trigger; the `description` and default slots carry custom description and body content inside the preview card (each area is shown only when slotted).
+The `icon` / `title` slots customize the trigger; the `description` and default slots carry custom description and body content inside the preview card (each area is shown only when slotted). Wrap default slot and `description` slot content in element nodes (such as `<p>` / `<div>` / `<span>`): bare text nodes are not bridged with the portal, and `script` / `style` elements are not bridged.
 
 <DemoBlock title="icon / title / description / default slot">
   <oas-citation
@@ -168,7 +168,7 @@ onMounted(async () => {
 | `portal` | Overlay mount switch: `on` (default) — when opened the card moves into an independent shadow portal host under body (or the enclosing fullscreen element), escaping transform / filter / overflow:hidden capture and clipping while variables and typography context are forwarded; `off` falls back to the component shadow. Explicit `append-to` takes precedence; SSR and shadow-embedded usage (getRootNode() !== document) always stay in place | `string` | `on` |
 | `source` | Single-source data (property / JSON attribute): `{ title, url?, description?, icon?, domain? }` (title required; url is validated by the safeUrl allowlist, javascript:/data:/control-character bypasses degrade to non-clickable plain text; icon load failure falls back to the built-in link/document icon) | `CitationSource \| null \| undefined` | — |
 | `sources` | Multi-source array (property / JSON attribute): `CitationSource[]`; the preview card lists each source vertically (icon + title + domain + description) and each can be clicked open; when non-empty it takes precedence over `source`, and an empty array falls back to `source` | `CitationSource[] \| null \| undefined` | — |
-| `variant` | Variant: `number` (default, superscript numbered badge embedded in body text) / `label` (source icon + compact title pill with ellipsis; multiple labels wrapping inline form a reference-source list); invalid values fall back to number | — | — |
+| `variant` | Variant: `number` (default, superscript numbered badge embedded in body text) / `label` (source icon + compact title pill with ellipsis; multiple labels wrapping inline form a reference-source list); invalid values fall back to number | `string` | `number` |
 
 #### Events
 

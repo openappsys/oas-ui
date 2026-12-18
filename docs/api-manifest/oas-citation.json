@@ -4,6 +4,8 @@
   "attrs": [
     {
       "name": "variant",
+      "type": "string",
+      "default": "number",
       "observed": true
     },
     {

@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
@@ -49,7 +50,10 @@ const STYLE = `
 :host {
   display: inline-flex;
   align-items: center;
-  vertical-align: baseline;
+  /* 默认即 number 变体（上标数字角标）：省略 variant 或非法值同样呈上标样式 */
+  vertical-align: super;
+  font-size: var(--oas-citation-number-size);
+  line-height: 0;
   font-family: inherit;
   /* 公开定制变量（宿主可在 :host / 祖先覆盖） */
   --oas-citation-color: var(--oas-color-primary-text);
@@ -63,11 +67,11 @@ const STYLE = `
 :host([hidden]) {
   display: none !important;
 }
-/* number 变体：上标嵌入正文 */
-:host([variant="number"]) {
-  vertical-align: super;
-  font-size: var(--oas-citation-number-size);
-  line-height: 0;
+/* label 变体：回到基线字号与行高（由 data-variant 归一值驱动，非法/空白值不误入） */
+:host([data-variant="label"]) {
+  vertical-align: baseline;
+  font-size: inherit;
+  line-height: normal;
 }
 .root {
   display: inline-flex;
@@ -124,17 +128,17 @@ const STYLE = `
 .label {
   display: none;
 }
-:host([variant="label"]) .number {
+:host([data-variant="label"]) .number {
   display: none;
 }
-:host([variant="label"]) .icon {
+:host([data-variant="label"]) .icon {
   display: inline-flex;
   align-items: center;
   flex: none;
   color: inherit;
   line-height: 1;
 }
-:host([variant="label"]) .label {
+:host([data-variant="label"]) .label {
   display: inline-flex;
   align-items: center;
   min-width: 0;
@@ -143,7 +147,7 @@ const STYLE = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:host([variant="label"]) .trigger {
+:host([data-variant="label"]) .trigger {
   padding-inline: var(--oas-space-2);
   border-color: var(--oas-citation-border);
   background: var(--oas-color-bg);
@@ -221,6 +225,11 @@ const STYLE = `
   box-sizing: border-box;
   width: var(--oas-citation-card-width);
   max-width: calc(100vw - 16px);
+  /* 多出处/矮视口：卡片高度上限（CSS 兜底；JS position() 按实际可用空间动态写入 max-height） */
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--oas-space-3);
   border: 1px solid var(--oas-citation-border);
   border-radius: var(--oas-radius-md);
@@ -236,6 +245,10 @@ const STYLE = `
 }
 .card[aria-hidden="true"] {
   display: none;
+}
+.card:focus-visible {
+  outline: none;
+  box-shadow: var(--oas-focus-ring);
 }
 @keyframes oas-citation-in {
   from {
@@ -359,6 +372,14 @@ const STYLE = `
   .source-icon {
     outline: 1px solid;
   }
+  /* 高对比下 box-shadow 焦点环被 UA 清空：改实线 outline 保焦点可见（WCAG 2.4.7） */
+  .trigger:focus-visible,
+  .source-link:focus-visible,
+  .card:focus-visible {
+    outline: 1px solid CanvasText;
+    outline-offset: 1px;
+    box-shadow: none;
+  }
 }
 `
 
@@ -383,6 +404,21 @@ function normalizeSources(raw: unknown): CitationSource[] {
     if (normalized) out.push(normalized)
   }
   return out
+}
+
+/** 跨 shadow 深层包含判定：沿 parentNode + ShadowRoot.host 上溯（同 overlay-portal 的 containsDeep） */
+function containsDeep(root: Node | null | undefined, node: Node | null | undefined): boolean {
+  if (!root || !node) return false
+  let n: Node | null = node
+  while (n) {
+    if (n === root) return true
+    if (n instanceof ShadowRoot) {
+      n = n.host
+      continue
+    }
+    n = n.parentNode
+  }
+  return false
 }
 
 /**
@@ -481,7 +517,9 @@ export class OASCitation extends OASElement {
       return
     }
     try {
-      this.setAttribute('source', JSON.stringify(value))
+      const json = JSON.stringify(value)
+      // JSON.stringify 对含 toJSON 返回 undefined 的值返回 undefined：不得写成字符串 "undefined"
+      if (typeof json === 'string') this.setAttribute('source', json)
     } catch {
       // 无法序列化时忽略：保持原值，不打断宿主
     }
@@ -498,7 +536,8 @@ export class OASCitation extends OASElement {
       return
     }
     try {
-      this.setAttribute('sources', JSON.stringify(Array.isArray(value) ? value : []))
+      const json = JSON.stringify(Array.isArray(value) ? value : [])
+      if (typeof json === 'string') this.setAttribute('sources', json)
     } catch {
       // 同上
     }
@@ -551,7 +590,7 @@ export class OASCitation extends OASElement {
           </span>
         </button>
       </span>
-      <div class="card" part="card" role="dialog" aria-hidden="true">
+      <div class="card" part="card" role="dialog" aria-hidden="true" tabindex="-1">
         <div class="desc-slot" hidden><slot name="description"></slot></div>
         <ul class="sources"></ul>
         <div class="body-slot" hidden><slot></slot></div>
@@ -631,6 +670,7 @@ export class OASCitation extends OASElement {
       trigger.addEventListener('focus', this.onTriggerFocus)
       trigger.addEventListener('focusout', this.onTriggerFocusOut)
       trigger.addEventListener('pointerdown', this.onTriggerPointerDown)
+      trigger.addEventListener('keydown', this.onTriggerKeyDown)
     }
     const card = this.card
     if (card) {
@@ -688,6 +728,45 @@ export class OASCitation extends OASElement {
     }
   }
 
+  /** 归一 variant：仅精确 label 走胶囊形态；缺省/非法/空白值一律回落 number */
+  private normalizedVariant(): CitationVariant {
+    return this.getAttr('variant', 'number').trim() === 'label' ? 'label' : 'number'
+  }
+
+  /** label 变体下 title 插槽的可见文本（Label in Name：可访问名跟随可见标题） */
+  private slotTitleText(): string {
+    const slot = this.shadow.querySelector<HTMLSlotElement>('slot[name="title"]')
+    if (!slot) return ''
+    return slot
+      .assignedNodes()
+      .map((node) => (node.textContent ?? '').trim())
+      .filter((text) => text !== '')
+      .join(' ')
+      .trim()
+  }
+
+  /** 刷新触发器可访问名：label 变体优先 title 插槽可见文本，空则回退数据首条标题 */
+  private refreshTriggerAccessibleName(): void {
+    const trigger = this.triggerEl
+    if (!trigger) return
+    const sources = this.currentSources()
+    const hasSources = sources.length > 0
+    const first = sources[0] ?? null
+    const numberValue = this.effectiveNumber(sources)
+    const slotted = this.normalizedVariant() === 'label' ? this.slotTitleText() : ''
+    const title = slotted || (first?.title ?? '')
+    const label = hasSources
+      ? sources.length > 1
+        ? this.t('citation.triggerMulti', {
+            number: String(numberValue),
+            title,
+            count: sources.length,
+          })
+        : this.t('citation.trigger', { number: String(numberValue), title })
+      : this.t('citation.empty')
+    trigger.setAttribute('aria-label', label)
+  }
+
   // —— 更新 ——
 
   protected override update(): void {
@@ -702,6 +781,9 @@ export class OASCitation extends OASElement {
       if ((disabled || !hasSources) && this.hasAttr('open')) this.removeAttribute('open')
       const open = this.hasAttr('open') && hasSources && !disabled
       const numberValue = this.effectiveNumber(sources)
+      const variant = this.normalizedVariant()
+      // 样式按归一变体驱动（缺省/非法值归一为 number，data-variant 同步给 CSS 消费）
+      if (this.dataset.variant !== variant) this.dataset.variant = variant
 
       this.syncTrigger(sources, hasSources, disabled, numberValue)
       this.syncCard(sources, hasSources, numberValue)
@@ -764,17 +846,7 @@ export class OASCitation extends OASElement {
       }
     }
     this.refreshIconDisplay()
-
-    const label = hasSources
-      ? sources.length > 1
-        ? this.t('citation.triggerMulti', {
-            number: String(numberValue),
-            title: first!.title,
-            count: sources.length,
-          })
-        : this.t('citation.trigger', { number: String(numberValue), title: first!.title })
-      : this.t('citation.empty')
-    trigger.setAttribute('aria-label', label)
+    this.refreshTriggerAccessibleName()
     trigger.setAttribute('aria-expanded', String(this.hasAttr('open') && !disabled && hasSources))
   }
 
@@ -1013,22 +1085,42 @@ export class OASCitation extends OASElement {
     if (sources.length === 0) return
     const first = sources[0]!
     this.cancelPending()
+    const before = this.hasAttr('open')
     this.emit('click', {
       number: this.effectiveNumber(sources),
       source: { ...first },
       sources: sources.map((source) => ({ ...source })),
       originalEvent: e,
     } satisfies CitationClickDetail)
-    this.writeOpenAttr(!this.hasAttr('open'))
+    // 宿主在 oas-click 内改写 open 时不覆盖宿主意图；仅宿主未改动时按内部交互取反
+    if (this.hasAttr('open') === before) this.writeOpenAttr(!before)
+  }
+
+  /** 展开态显式入卡：触发键入卡聚焦首个来源链接（无链接聚焦 tabindex=-1 卡片），保留预览不抢焦 */
+  private onTriggerKeyDown = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || isImeKeyEvent(e)) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (!this.hasAttr('open')) return
+    if (e.key !== 'ArrowDown' && e.key !== 'Enter' && e.key !== ' ') return
+    if (!this.card) return
+    const link = this.card.querySelector<HTMLElement>('a[part="source-link"]')
+    const target = link ?? this.card
+    e.preventDefault()
+    target.focus()
   }
 
   private isNodeInCardOrTrigger(target: EventTarget | null): boolean {
     if (!(target instanceof Node)) return false
     if (target === this || this.contains(target)) return true
-    if (this.shadow.contains(target)) return true
-    if (this.card?.contains(target)) return true
+    if (this.shadow.contains(target) || containsDeep(this, target)) return true
+    if (this.card && (this.card.contains(target) || containsDeep(this.card, target))) return true
     const host = this.portalSession?.host
-    if (host && (host === target || host.contains(target) || !!host.shadowRoot?.contains(target))) return true
+    if (
+      host &&
+      (host === target || host.contains(target) || !!host.shadowRoot?.contains(target) || containsDeep(host, target))
+    ) {
+      return true
+    }
     return false
   }
 
@@ -1051,6 +1143,8 @@ export class OASCitation extends OASElement {
    */
   private handleFocusOut(e: FocusEvent): void {
     if (this.suppressFocusOpen || !this.hasAttr('open')) return
+    // 触屏统一走 tap 切换 / 外点 / Esc 关闭，焦点变化不关闭
+    if (this.isCoarsePointer()) return
     const rt = e.relatedTarget
     if (this.isNodeInCardOrTrigger(rt)) return
     const root = typeof document !== 'undefined' ? document.documentElement : null
@@ -1102,19 +1196,23 @@ export class OASCitation extends OASElement {
 
   private onSlotChange = (): void => {
     this.syncSlotWrappers()
+    this.refreshTriggerAccessibleName()
+    if (this.hasAttr('open')) this.position()
   }
 
   // —— Esc 层 / 外点 ——
 
   private syncEscape(open: boolean): void {
-    if (open && !this.releaseEscape) {
+    // 仅连接态压栈：断连后的属性写入只走释放分支，不压幽灵 Esc 层
+    const engage = open && this.isConnected
+    if (engage && !this.releaseEscape) {
       if (isSsrRuntime()) return
       this.releaseEscape = pushEscapeLayer({
         name: 'oas-citation',
         active: () => this.hasAttr('open'),
         handle: () => this.handleEscape(),
       })
-    } else if (!open && this.releaseEscape) {
+    } else if (!engage && this.releaseEscape) {
       this.releaseEscape()
       this.releaseEscape = null
     }
@@ -1141,12 +1239,24 @@ export class OASCitation extends OASElement {
     return active
   }
 
+  /** 焦点是否位于卡片插槽（description / 默认插槽）的 slotted 内容子树（含其嵌套 shadow） */
+  private isInCardSlots(node: Node): boolean {
+    const assigned = [...(this.descSlot?.assignedNodes() ?? []), ...(this.bodySlot?.assignedNodes() ?? [])]
+    return assigned.some((assignedNode) => assignedNode === node || containsDeep(assignedNode, node))
+  }
+
   private isFocusInCard(): boolean {
     const active = this.deepActiveElement()
     if (!active) return false
-    if (this.card?.contains(active)) return true
+    if (this.card && (this.card.contains(active) || containsDeep(this.card, active))) return true
+    if (this.isInCardSlots(active)) return true
     const host = this.portalSession?.host
-    if (host && (host === active || host.contains(active) || !!host.shadowRoot?.contains(active))) return true
+    if (
+      host &&
+      (host === active || host.contains(active) || !!host.shadowRoot?.contains(active) || containsDeep(host, active))
+    ) {
+      return true
+    }
     return false
   }
 
@@ -1155,24 +1265,33 @@ export class OASCitation extends OASElement {
     const active = this.deepActiveElement()
     if (!active) return false
     if (active === this || active === this.triggerEl) return true
-    if (this.shadow.contains(active)) return true
-    if (this.card?.contains(active)) return true
+    if (this.shadow.contains(active) || containsDeep(this, active)) return true
+    if (this.card && (this.card.contains(active) || containsDeep(this.card, active))) return true
     const host = this.portalSession?.host
-    if (host && (host === active || host.contains(active) || !!host.shadowRoot?.contains(active))) return true
+    if (
+      host &&
+      (host === active || host.contains(active) || !!host.shadowRoot?.contains(active) || containsDeep(host, active))
+    ) {
+      return true
+    }
     return false
   }
 
   private syncOutside(open: boolean): void {
     if (typeof document === 'undefined' || isSsrRuntime()) return
-    if (open && !this.outsideBound) {
+    // 仅连接态挂 document 监听：断连后的属性写入只走释放分支，不留全局监听
+    const engage = open && this.isConnected
+    if (engage && !this.outsideBound) {
       this.outsideBound = true
       document.addEventListener('pointerdown', this.onDocPointerDown, true)
       document.addEventListener('pointerup', this.onAnyPointerUp, true)
+      document.addEventListener('pointercancel', this.onAnyPointerUp, true)
       document.addEventListener('focusin', this.onDocFocusIn, true)
-    } else if (!open && this.outsideBound) {
+    } else if (!engage && this.outsideBound) {
       this.outsideBound = false
       document.removeEventListener('pointerdown', this.onDocPointerDown, true)
       document.removeEventListener('pointerup', this.onAnyPointerUp, true)
+      document.removeEventListener('pointercancel', this.onAnyPointerUp, true)
       document.removeEventListener('focusin', this.onDocFocusIn, true)
       this.cardPointerDown = false
     }
@@ -1240,8 +1359,10 @@ export class OASCitation extends OASElement {
         owner: this,
         ...(explicitTarget ? { target: explicitTarget } : {}),
         zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',
-        slotSelector: '[slot="description"], :scope > :not([slot])',
+        // 仅直接子级 description 与默认插槽元素（排除嵌套同名 slot 与直接子级 script/style）
+        slotSelector: ':scope > [slot="description"], :scope > :not([slot]):not(script):not(style)',
         inheritContext: true,
+        onHostMutation: () => this.update(),
       })
       if (!session) return
       this.portalSession = session
@@ -1279,24 +1400,38 @@ export class OASCitation extends OASElement {
 
   private position(): void {
     if (!this.card || !this.triggerEl) return
+    const card = this.card
     const anchorRect = this.triggerEl.getBoundingClientRect()
-    const raw = this.card.getBoundingClientRect()
-    const popupRect = {
-      left: raw.left,
-      top: raw.top,
-      right: raw.right,
-      bottom: raw.bottom,
-      width: this.card.offsetWidth || raw.width,
-      height: this.card.offsetHeight || raw.height,
-    } as DOMRect
     const viewport = getViewportRect()
-    const result = computePosition(anchorRect, popupRect, 'bottom', viewport, GAP, true, {
-      collisionPadding: COLLISION_PADDING,
-      direction: isRtl(this) ? 'rtl' : 'ltr',
-    })
-    this.card.style.top = `${result.top}px`
-    this.card.style.left = `${result.left}px`
-    this.card.setAttribute('data-placement', result.placement)
+    const maxTotal = Math.max(0, viewport.height - COLLISION_PADDING * 2)
+    // 先按视口总高上限测自然高度，避免超长内容把翻转判定带偏
+    card.style.maxHeight = `${Math.floor(maxTotal)}px`
+    const measure = (): DOMRect => {
+      const raw = card.getBoundingClientRect()
+      return {
+        left: raw.left,
+        top: raw.top,
+        right: raw.right,
+        bottom: raw.bottom,
+        width: card.offsetWidth || raw.width,
+        height: card.offsetHeight || raw.height,
+      } as DOMRect
+    }
+    const direction: 'ltr' | 'rtl' = isRtl(this) ? 'rtl' : 'ltr'
+    const options = { collisionPadding: COLLISION_PADDING, direction }
+    const first = computePosition(anchorRect, measure(), 'bottom', viewport, GAP, true, options)
+    // 按实际落位侧计算可用高度（扣除上下夹取边距与锚点间距），动态写入 max-height 形成卡内滚动
+    const available = first.placement.startsWith('top')
+      ? anchorRect.top - GAP - (viewport.offsetTop + COLLISION_PADDING)
+      : first.placement.startsWith('bottom')
+        ? viewport.offsetTop + viewport.height - anchorRect.bottom - GAP - COLLISION_PADDING
+        : maxTotal
+    const bounded = Math.max(0, Math.min(maxTotal, available))
+    card.style.maxHeight = `${Math.floor(bounded)}px`
+    const result = computePosition(anchorRect, measure(), first.placement, viewport, GAP, true, options)
+    card.style.top = `${result.top}px`
+    card.style.left = `${result.left}px`
+    card.setAttribute('data-placement', result.placement)
   }
 
   // —— 滚动/缩放开态重定位 ——

@@ -85,9 +85,30 @@ describe('oas-citation', () => {
     expect(el.shadowRoot!.querySelector('[part="label"]')).not.toBeNull()
     expect(el.shadowRoot!.querySelector('[part="card"]')).not.toBeNull()
     const css = el.shadowRoot!.querySelector('style')!.textContent!
-    expect(css).toContain(':host([variant="number"])')
-    expect(css).toContain(':host([variant="label"])')
+    // 默认 :host 即 number 上标样式；label 由归一后的 data-variant 覆盖
     expect(css).toContain('vertical-align: super')
+    expect(css).toContain(':host([data-variant="label"])')
+    expect(el.dataset.variant).toBe('number')
+  })
+
+  it('variant 归一：缺省/非法值计算样式回落 number 上标缩小字号，label 回到基线', () => {
+    const defaultEl = mount({ source: JSON.stringify(SOURCE) })
+    const bogus = mount({ variant: 'bogus', source: JSON.stringify(SOURCE) })
+    const label = mount({ variant: 'label', source: JSON.stringify(SOURCE) })
+    expect(defaultEl.dataset.variant).toBe('number')
+    expect(bogus.dataset.variant).toBe('number')
+    expect(label.dataset.variant).toBe('label')
+    const rootStyle = getComputedStyle(document.documentElement)
+    const parentFont = parseFloat(rootStyle.fontSize)
+    for (const el of [defaultEl, bogus]) {
+      const style = getComputedStyle(el)
+      expect(style.verticalAlign, '缺省/非法 variant 呈上标').toBe('super')
+      expect(parseFloat(style.fontSize), '上标字号应小于正文字号').toBeLessThan(parentFont)
+    }
+    const labelStyle = getComputedStyle(label)
+    expect(labelStyle.verticalAlign).toBe('baseline')
+    // 注：happy-dom 对 :host 级联的 font-size:inherit 解析不精确，label 与 parent 字号一致性由三引擎 e2e 断言覆盖
+    expect(parseFloat(labelStyle.fontSize)).toBeGreaterThan(0)
   })
 
   it('number：显式值优先，缺省按出处数量兜底；property 写回 attribute', () => {
@@ -122,8 +143,28 @@ describe('oas-citation', () => {
     const slotted = mount({ variant: 'label', source: JSON.stringify(SOURCE) }, '<span slot="title">自定义标题</span>')
     const titleSlot = slotted.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="title"]')!
     expect(titleSlot.assignedNodes()).toHaveLength(1)
-    // 可访问名仍以数据标题为准
-    expect(triggerOf(slotted).getAttribute('aria-label')).toContain('OAS-UI 工程规范')
+    // Label in Name：label 变体下可访问名跟随 title 插槽可见文本
+    expect(triggerOf(slotted).getAttribute('aria-label')).toBe('引用 1：自定义标题')
+  })
+
+  it('Label in Name：title 插槽可见文本进入可访问名（单/多出处、slotchange 刷新），number 变体仍用数据标题', () => {
+    const el = mount(
+      { variant: 'label', sources: JSON.stringify(MULTI.slice(0, 2)) },
+      '<span slot="title">可见标题</span>',
+    )
+    expect(triggerOf(el).getAttribute('aria-label')).toBe('引用 2：可见标题 等 2 个来源')
+    const titleSpan = el.querySelector<HTMLElement>('[slot="title"]')!
+    titleSpan.textContent = '更新后的标题'
+    el.shadowRoot!.querySelector('slot[name="title"]')!.dispatchEvent(new Event('slotchange'))
+    expect(triggerOf(el).getAttribute('aria-label')).toBe('引用 2：更新后的标题 等 2 个来源')
+
+    const emptySlot = mount({ variant: 'label', source: JSON.stringify(SOURCE) }, '<span slot="title">   </span>')
+    // 插槽文本全空白：回退数据标题
+    expect(triggerOf(emptySlot).getAttribute('aria-label')).toBe('引用 1：OAS-UI 工程规范')
+
+    const numberWithSlot = mount({ source: JSON.stringify(SOURCE) }, '<span slot="title">可见标题</span>')
+    // number 变体不展示 label 插槽，可访问名不被不可见文本改写成 Label-in-Name 冲突
+    expect(triggerOf(numberWithSlot).getAttribute('aria-label')).toBe('引用 1：OAS-UI 工程规范')
   })
 
   it('多出处：sources 列表纵向渲染；合法 URL 渲染外链；危险/缺失 URL 降级纯文本', () => {
@@ -284,6 +325,37 @@ describe('oas-citation', () => {
     expect(openChanges).toEqual([true, false])
     expect(clicks).toHaveLength(2)
     expect(cardOf(el).getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('断连态写 open：不压 Esc 层、不挂 document 监听；开态断连再改属性无幽灵层', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const detached = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    detached.remove()
+    addSpy.mockClear()
+    detached.setAttribute('open', '')
+    expect(
+      addSpy.mock.calls.some(([type]) => type === 'keydown' || type === 'pointerdown' || type === 'focusin'),
+      '断连写 open 不挂 Esc/document 监听',
+    ).toBe(false)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented, '断连写 open 不压幽灵 Esc 层').toBe(false)
+
+    // 开态断连（已压栈）→ 断连清理释放；再改属性仍不产生幽灵层
+    const live = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    triggerOf(live).click()
+    expect(live.hasAttribute('open')).toBe(true)
+    live.remove()
+    addSpy.mockClear()
+    live.removeAttribute('open')
+    live.setAttribute('open', '')
+    expect(
+      addSpy.mock.calls.some(([type]) => type === 'keydown' || type === 'pointerdown' || type === 'focusin'),
+      '开态断连后改属性不重新挂全局监听',
+    ).toBe(false)
+    const ev2 = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev2)
+    expect(ev2.defaultPrevented, '无幽灵 Esc 层').toBe(false)
   })
 
   it('disabled 与空态：不可点、aria-disabled、不打开空卡', () => {
@@ -472,6 +544,162 @@ describe('oas-citation', () => {
     expect(again.defaultPrevented).toBe(false)
   })
 
+  it('键盘入卡：展开态 ArrowDown / Enter / Space 聚焦首个来源链接，无链接聚焦 tabindex=-1 卡片', () => {
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    const trigger = triggerOf(el)
+    trigger.click()
+    const card = cardOf(el)
+    expect(card.getAttribute('tabindex')).toBe('-1')
+    const link = card.querySelector<HTMLElement>('a[part="source-link"]')!
+    for (const key of ['ArrowDown', 'Enter', ' ']) {
+      trigger.focus()
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      trigger.dispatchEvent(ev)
+      expect(ev.defaultPrevented, `${key} 入卡消费按键`).toBe(true)
+      expect(el.shadowRoot!.activeElement, `${key} 聚焦来源链接`).toBe(link)
+    }
+    // 关闭态不拦截 Enter/Space（让原生 button 激活开卡）
+    trigger.click()
+    expect(card.getAttribute('aria-hidden')).toBe('true')
+    const closedEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    trigger.dispatchEvent(closedEv)
+    expect(closedEv.defaultPrevented).toBe(false)
+
+    // 无链接来源：聚焦卡片本体
+    const noLink = mount({ source: JSON.stringify({ title: '无链接' }), portal: 'off' })
+    triggerOf(noLink).click()
+    const ev = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    triggerOf(noLink).dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(noLink.shadowRoot!.activeElement).toBe(cardOf(noLink))
+  })
+
+  it('oas-click 内宿主写 open 不被内部取反覆盖', () => {
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    el.addEventListener('oas-click', () => {
+      el.open = true
+    })
+    triggerOf(el).click()
+    expect(el.hasAttribute('open'), '宿主在 oas-click 中置 open=true 后保持打开').toBe(true)
+    expect(cardOf(el).getAttribute('aria-hidden')).toBe('false')
+
+    // 反向：开态点击时宿主在 oas-click 中收合 open=false，不被内部重新打开
+    const closeEl = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    closeEl.open = true
+    closeEl.addEventListener('oas-click', () => {
+      closeEl.open = false
+    })
+    triggerOf(closeEl).click()
+    expect(closeEl.hasAttribute('open'), '宿主在 oas-click 中置 open=false 后保持收起').toBe(false)
+    expect(cardOf(closeEl).getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('property 序列化兜底：JSON.stringify 返回 undefined / 抛错时不写 "undefined"', () => {
+    const el = mount({ source: JSON.stringify(SOURCE) })
+    el.source = { toJSON: () => undefined } as unknown as CitationSource
+    expect(el.getAttribute('source')).toBe(JSON.stringify(SOURCE))
+    el.sources = [{ toJSON: () => undefined }] as unknown as CitationSource[]
+    // 数组内 undefined 序列化为 null，保留字符串但不写裸 "undefined"
+    expect(el.getAttribute('sources')).not.toBe('undefined')
+    const thrower = mount()
+    thrower.source = {
+      toJSON: () => {
+        throw new Error('boom')
+      },
+    } as unknown as CitationSource
+    expect(thrower.hasAttribute('source')).toBe(false)
+  })
+
+  it('coarse pointer：focusout 豁免不关卡、tap 切换开合、外点关闭；pointercancel 参与清理', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('coarse'),
+          media: query,
+          onchange: null,
+          addListener() {},
+          removeListener() {},
+          addEventListener() {},
+          removeEventListener() {},
+          dispatchEvent() {
+            return false
+          },
+        }) as unknown as MediaQueryList,
+    )
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    const trigger = triggerOf(el)
+    const card = cardOf(el)
+
+    trigger.focus()
+    expect(card.getAttribute('aria-hidden'), 'coarse 下 focus 不自动开卡').toBe('true')
+    trigger.click()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+    expect(addSpy.mock.calls.some(([type]) => type === 'pointercancel')).toBe(true)
+
+    // focusout 在粗指针下豁免（统一走 tap/外点/Esc）
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }))
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.body }))
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+
+    // 外点 pointerdown 仍可关闭并摘除含 pointercancel 的全局监听
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
+    expect(card.getAttribute('aria-hidden')).toBe('true')
+    expect(removeSpy.mock.calls.some(([type]) => type === 'pointercancel')).toBe(true)
+  })
+
+  it('pointercancel 与 pointerup 同样清理卡内指针标记', async () => {
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    const trigger = triggerOf(el)
+    const card = cardOf(el)
+    trigger.focus()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+    card.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
+    document.dispatchEvent(new Event('pointercancel', { bubbles: true }))
+    trigger.blur()
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }))
+    await Promise.resolve()
+    expect(card.getAttribute('aria-hidden'), 'pointercancel 清理标记后焦点真正离开 → 收起').toBe('true')
+  })
+
+  it('Esc 回焦：默认插槽内嵌嵌套 shadow 控件聚焦时同样回焦触发器', () => {
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    const wrapper = document.createElement('div')
+    const shadow = wrapper.attachShadow({ mode: 'open' })
+    const inner = document.createElement('button')
+    inner.textContent = '嵌套按钮'
+    shadow.appendChild(inner)
+    el.appendChild(wrapper)
+    triggerOf(el).click()
+    inner.focus()
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(cardOf(el).getAttribute('aria-hidden')).toBe('true')
+    expect(el.shadowRoot!.activeElement).toBe(triggerOf(el))
+  })
+
+  it('开态追加 description 插槽触发位置重算', async () => {
+    const posSpy = vi.spyOn(OASCitation.prototype as unknown as { position: () => void }, 'position')
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    triggerOf(el).click()
+    const card = cardOf(el)
+    expect(card.style.maxHeight).toMatch(/^\d+px$/)
+    const before = posSpy.mock.calls.length
+    const p = document.createElement('p')
+    p.setAttribute('slot', 'description')
+    p.textContent = '追加描述'
+    el.appendChild(p)
+    await flushSlotChange()
+    if (posSpy.mock.calls.length === before) {
+      el.shadowRoot!.querySelector('slot[name="description"]')!.dispatchEvent(new Event('slotchange'))
+    }
+    expect(posSpy.mock.calls.length, '开态插槽变化触发 position 重算').toBeGreaterThan(before)
+    expect(card.querySelector<HTMLElement>('.desc-slot')!.hidden).toBe(false)
+    posSpy.mockRestore()
+  })
+
   it('外点 pointerdown 关闭；卡内 pointerdown 不关闭', () => {
     const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
     triggerOf(el).click()
@@ -579,6 +807,34 @@ describe('oas-citation', () => {
     expect([...el.children].map((child) => child.id)).toEqual(['cite-desc', 'cite-body'])
   })
 
+  it('portal 插槽桥接选择器收紧：仅直接子级 description/默认插槽元素，嵌套同名 slot 与 script/style 不搬', () => {
+    const el = mount({ source: JSON.stringify(SOURCE) })
+    const nested = document.createElement('div')
+    nested.setAttribute('slot', 'icon')
+    const nestedSlot = document.createElement('p')
+    nestedSlot.setAttribute('slot', 'description')
+    nestedSlot.id = 'nested-desc'
+    nestedSlot.textContent = '嵌套同名'
+    nested.appendChild(nestedSlot)
+    el.appendChild(nested)
+    const styleEl = document.createElement('style')
+    styleEl.textContent = '.x{}'
+    el.appendChild(styleEl)
+    const direct = document.createElement('p')
+    direct.setAttribute('slot', 'description')
+    direct.id = 'direct-desc'
+    direct.textContent = '直接描述'
+    el.appendChild(direct)
+
+    triggerOf(el).click()
+    const host = findPortalHost(el)!
+    expect(host.querySelector('#direct-desc')).not.toBeNull()
+    expect(host.querySelector('#nested-desc')).toBeNull()
+    expect(el.querySelector('#nested-desc')).not.toBeNull()
+    expect(host.querySelector('style')).toBeNull()
+    expect(styleEl.parentNode).toBe(el)
+  })
+
   it('portal 插槽桥接：打开期间新增 slotted 节点只桥接一次、无 update 回环抖动', async () => {
     const spy = vi.spyOn(OASCitation.prototype as unknown as { update: () => void }, 'update')
     const el = mount({ source: JSON.stringify(SOURCE) }, '<p slot="description">初始描述</p>')
@@ -598,7 +854,8 @@ describe('oas-citation', () => {
     const afterBridge = spy.mock.calls.length
     await new Promise((r) => setTimeout(r, 30))
     expect(spy.mock.calls.length, '桥接搬出不得自触发 update 回环').toBe(afterBridge)
-    expect(afterBridge - afterOpen, '新增 slotted 节点只触发一次桥接 update').toBeLessThanOrEqual(2)
+    // slotBridgeObserver（owner 新增）+ onHostMutation（桥接入宿主 light DOM）最多各触发一次
+    expect(afterBridge - afterOpen, '新增 slotted 节点触发桥接 update 次数有界').toBeLessThanOrEqual(3)
     expect(document.querySelectorAll('.oas-portal-citation').length).toBe(1)
     spy.mockRestore()
   })
@@ -640,6 +897,17 @@ describe('oas-citation', () => {
     expect(css).toMatch(/@media\s*\(forced-colors:\s*active\)/)
     expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
     expect(css).toContain(':host([hidden])')
+    // forced-colors 焦点环实线 outline 回退（WCAG 2.4.7）
+    const forced = css.slice(css.indexOf('@media (forced-colors: active)'))
+    expect(forced).toContain('.trigger:focus-visible')
+    expect(forced).toContain('.source-link:focus-visible')
+    expect(forced).toContain('outline: 1px solid CanvasText')
+    expect(forced).toContain('outline-offset: 1px')
+    expect(forced).toContain('box-shadow: none')
+    // 卡片高度约束与内部滚动
+    expect(css).toContain('overflow-y: auto')
+    expect(css).toContain('overscroll-behavior: contain')
+    expect(css).toContain('max-height: calc(100dvh - 16px)')
     // 公开定制变量在 :host 暴露
     for (const name of [
       '--oas-citation-color',
