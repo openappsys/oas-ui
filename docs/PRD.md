@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：menubar 子菜单默认 portal 与嵌入边界终稿
+
+- 形态：① **子菜单默认 portal**：`oas-menubar` 新增 `portal` 属性（缺省 `on`，`off` 回退局部 `absolute`）与 `append-to`（非空优先，未命中回退原位）；桌面模式（非移动汉堡）、`portal="on"` 且宿主直连 `document` 时，打开的各级子菜单（一级下拉、收纳弹层「···」、多级嵌套子菜单）经共享 `mountOverlayPortal` 挂入全屏感知的默认 portal 宿主，逃逸祖先 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 捕获与裁剪；显式 `append-to` 优先挂入指定容器；移动端汉堡面板、SSR、内嵌他组件 shadow（`getRootNode() !== document`）与 `portal="off"` 恒原位。② **深度有序会话与还原**：按子菜单逻辑深度记录会话、锚点（一级为触发器按钮、嵌套为父项 `li`）与层级；关闭、收敛、`items` 重建与断连均按深度从深到浅销毁会话并把面板还回锚点，原位 CSS 零内联残留、零孤儿 `.oas-portal-menubar` 宿主。③ **跨宿主悬停桥与定位**：portal 下菜单栏 `mouseleave` 改为 120ms 延迟收起，进入菜单栏或任一子菜单 portal 宿主取消定时器，嵌套项 `mouseenter` 同步取消；portal 态以锚点视口矩形与可视带（8px 安全边距）计算 `position: fixed` 物理坐标，复用既有 `flip-left/right/up/down` 判定并夹取进可视带，清掉冲突逻辑 inset；原位态清空全部定位内联属性。④ **键盘、焦点与共享 Esc 层**：面板查询、键盘导航、Tab 循环与勾选同步覆盖「组件 shadow + 活跃子菜单宿主 shadow」，Tab 陷阱按逐层下钻的真实焦点判定；开态接入共享 `pushEscapeLayer`，Esc 收起整条级联、焦点在菜单内回焦顶级项、在菜单外不抢焦，按是否有实际收起决定是否消费（不穿透底层 modal）；桌面 portal 开态外点 `pointerdown` 收起（路径含组件或任一子菜单宿主则豁免）。⑤ **嵌入边界定稿**：修订前次「`menubar` 多级子菜单不做 portal」定夺，`menubar` 纳入默认 portal 覆盖清单；其余不做项维持（非模态浮层全面 `top-layer` 化、`slider` 值气泡 portal 化、竖排物理方位翻转、缩放画布等比缩放、跨 iframe/document、第三方 z-index 竞争均不做）。
+- 边界与不做项：不改变 `oas-menubar` 既有公开属性/事件契约（`items` / `value` / `open` / `oas-select` / `oas-open-change` 等语义不变）；`portal="off"` 保留原位逃逸通道；不改变移动端汉堡面板与 SSR/DSD 直出原位结构；不承诺 `zoom` / `transform: scale()` 画布内等比缩放与 `writing-mode: vertical-rl` 物理方位自动翻转；不跨 iframe/document；显式 `append-to` 用户零变化（选择器未命中回退原位）。
+- 验收：`transform: translateZ(0)` + `overflow: hidden` + `backdrop-filter: blur(4px)` 玻璃卡片内三级嵌套子菜单完整浮出卡片外、几何贴合可点，LTR/RTL 右缘回折与底缘上翻并夹取进可视带；真实鼠标斜向跨级移动不闪关；外点 / Esc 收起，焦点在菜单内回焦顶级项、在菜单外不抢焦，普通与 `top-layer` modal 内 Esc 只收菜单不关 modal；键盘跨级导航与 Tab 循环、checkbox/radio 连续勾选不收起；缺省 portal 挂 body 级 `.oas-portal-menubar`（含多级）、`portal="off"` 原位、`append-to` 优先、开态切 `portal`、深度有序关闭还原、`items` 更新与断连零孤儿宿主、内嵌 shadow 恒原位；移动端汉堡与 `portal="off"` 对照不退化；全量单测 + 受影响套件三引擎 e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：tabs 系浮层 Esc 层补齐与嵌入边界契约收尾
 
 - 形态：① `oas-tabs`「更多」下拉与 `oas-tabs-manager` 标签右键菜单接入共享 `overlay-stack` Esc 层（开态压栈，Esc 优先收起菜单并消费事件不穿透底层 modal/drawer，焦点在菜单内时回焦对应触发器，关闭/断连幂等释放无幽灵层）。② 中英《响应式布局》指南补记嵌入边界契约：`menubar` 保持工具栏级局部 `absolute` 子菜单（级联与 `barEl.mouseleave` 耦合，卡片内菜单应使用 `oas-dropdown` / `oas-navigation-menu`）、`slider` 值气泡保持原位 `absolute`、`float-button` 菜单态与 `speed-dial` 气泡因固定宿主天然防裁、非模态浮层 `top-layer` 后端保持 `modal`/`drawer` opt-in 试点。

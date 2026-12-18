@@ -53,6 +53,9 @@ const ITEMS = JSON.stringify([
 function mount(attrs: Record<string, string> = {}): OASMenubar {
   const el = new OASMenubar()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  // 历史套件锁定原位路径（shadow 内查询与原位 CSS 几何断言依赖面板驻留组件 shadow）；
+  // 缺省 portal 流由 oas-menubar-portal.test.ts 专测。显式传 portal 的调用不受影响。
+  if (!('portal' in attrs)) el.setAttribute('portal', 'off')
   if (!attrs.items) el.setAttribute('items', ITEMS)
   document.body.appendChild(el)
   return el
@@ -1245,6 +1248,7 @@ describe('typeaheadTimer 断开清理', () => {
 function mountMenubarChildren(html: string, attrs: Record<string, string> = {}): OASMenubar {
   const el = document.createElement('oas-menubar') as OASMenubar
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  if (!('portal' in attrs)) el.setAttribute('portal', 'off')
   el.innerHTML = html
   document.body.appendChild(el)
   return el

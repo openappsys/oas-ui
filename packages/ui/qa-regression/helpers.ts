@@ -45,6 +45,7 @@ export const IN_PLACE_PORTAL_TAGS = [
   'oas-modal',
   'oas-drawer',
   'oas-breadcrumb',
+  'oas-menubar',
 ]
 
 /**

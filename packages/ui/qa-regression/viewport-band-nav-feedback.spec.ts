@@ -362,11 +362,14 @@ test.describe('可视带内浮层定位与交互', () => {
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })
     await page.waitForFunction(() => {
-      const sub = document.getElementById('mb')?.shadowRoot?.querySelector('[part="submenu"]') as HTMLElement | null
+      // 缺省 portal=on：子菜单打开后挂入 portal 宿主 shadow（__ovlRoot 统一解析宿主/原位）
+      const sub = window
+        .__ovlRoot(document.getElementById('mb'))
+        ?.querySelector('[part="submenu"]') as HTMLElement | null
       return !!sub && sub.classList.contains('open') && sub.getBoundingClientRect().height > 0
     })
     const geom = await page.evaluate(() => {
-      const sub = document.getElementById('mb')!.shadowRoot!.querySelector('[part="submenu"]') as HTMLElement
+      const sub = window.__ovlRoot(document.getElementById('mb'))!.querySelector('[part="submenu"]') as HTMLElement
       const r = sub.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
     })
@@ -377,9 +380,9 @@ test.describe('可视带内浮层定位与交互', () => {
 
     // 真实点击子菜单首项 → oas-select 派发
     await realClick(page, () => {
-      const item = document
-        .getElementById('mb')!
-        .shadowRoot!.querySelector('[part="submenu"] [part="item"]') as HTMLElement
+      const item = window
+        .__ovlRoot(document.getElementById('mb'))!
+        .querySelector('[part="submenu"] [part="item"]') as HTMLElement
       const r = item.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })

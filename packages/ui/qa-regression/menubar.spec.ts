@@ -1,7 +1,13 @@
 // 复核回归：menubar——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up, visibleSubmenuRects } from './helpers'
+import { lockInPlacePortal, up, visibleSubmenuRects } from './helpers'
+
+// 历史缺陷固化的原位几何断言：本套件以 portal="off" 显式锁定原位路径
+// （缺省 portal 流由 menubar-portal.spec.ts 与单测 oas-menubar-portal.test.ts 覆盖）。
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 // 子菜单是否展开（限定 .bar 作用域：汉堡面板镜像同一份 items）
 const submenuOpen = (page: import('@playwright/test').Page, hostId: string, parent: string) =>

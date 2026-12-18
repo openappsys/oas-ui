@@ -9,6 +9,9 @@ import { menuPath } from '@oas-ui/icons/icons/menu'
 import { isRtl } from '../../shared/direction.js'
 import { getViewportRect } from '../../overlay/floating/index.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 export interface MenubarItem extends MenuItem {
   /** Alt 访问键（可选，单字符）；缺省时取 label 首个 ASCII 字母或数字 */
@@ -583,8 +586,38 @@ export class OASMenubar extends OASElement {
       'shortcuts-in-editable',
       // 书写方向：dir 变化触发重算 data-rtl（弹出侧/开口方向/翻转判定随方向重同步）
       'dir',
+      // 子菜单默认 portal 开关（缺省 on，off 回退原位）与显式挂载目标（非空优先）
+      'portal',
+      'append-to',
     ]
   }
+
+  /** 子菜单 portal 会话条目：按逻辑深度有序管理（销毁时深→浅还回锚点） */
+  private portalSessions = new Map<
+    HTMLElement,
+    {
+      session: OverlayPortalSession
+      /** 锚点：一级为触发器按钮、多级嵌套为父项 li */
+      anchor: HTMLElement
+      /** 逻辑深度（chainOf(parent).length；「···」收纳弹层为 1） */
+      depth: number
+      /** 会话创建时的显式 append-to 目标（null = 缺省全屏感知目标） */
+      explicitTarget: HTMLElement | null
+    }
+  >()
+  /** portal 会话同步防重入（mountOverlayPortal 搬移节点期间的保护） */
+  private portalSyncing = false
+  /** 跨宿主悬停桥：延迟收起定时器（120ms） */
+  private hoverCloseTimer: ReturnType<typeof setTimeout> | null = null
+  /** 共享 Esc 层释放句柄（开态压栈，关闭/断连释放） */
+  private releaseEscapeLayer: (() => void) | null = null
+  /**
+   * 面板从 portal 宿主还回组件 shadow 的瞬间，浏览器可能对同一点击事件链上的祖先项补发
+   * 合成 mouseenter（实际并不在指针下，Chromium 实测 `:hover` 为 false）——若直接响应
+   * hoverExpand 会把刚收起的菜单立刻重新打开。还原后一个任务周期内抑制 hover 展开。
+   */
+  private hoverSuppressed = false
+  private hoverSuppressTimer: ReturnType<typeof setTimeout> | null = null
 
   private itemsList: MenubarItem[] = []
   private barEl: HTMLElement | null = null
@@ -650,15 +683,19 @@ export class OASMenubar extends OASElement {
     }
     this.barEl?.addEventListener('keydown', (e) => this.handleKey(e as KeyboardEvent))
     this.hamburgerPanel?.addEventListener('keydown', (e) => this.handleKey(e as KeyboardEvent))
-    // 鼠标移出整个菜单栏时收起所有浮层
+    // 鼠标移出整个菜单栏时收起所有浮层：
+    // portal 模式（桌面默认）下子菜单挂在 body 级宿主，移出 bar 到面板之间存在跨宿主间隙——
+    // 改为 120ms 延迟收起，进入任一子菜单 portal 宿主 / 菜单栏即取消定时器；
+    // portal="off" 保持原有立即收起语义。
     this.barEl?.addEventListener('mouseleave', () => {
       if (this.expanded.size === 0 && this.activeStack.length === 0) return
-      this.activeStack = []
-      this.expanded.clear()
-      this.syncOpen()
-      this.syncActive()
-      this.syncRoving()
+      if (this.portalActive()) {
+        this.scheduleHoverClose()
+        return
+      }
+      this.collapseHoverState()
     })
+    this.barEl?.addEventListener('mouseenter', () => this.clearHoverCloseTimer())
     // 移动端：鼠标移出汉堡面板收起级联（保留面板本身）
     this.hamburgerPanel?.addEventListener('mouseleave', () => {
       if (!this.hamburgerOpen) return
@@ -720,6 +757,21 @@ export class OASMenubar extends OASElement {
     this.bindDocListeners()
     // mobileMq change 监听恢复（cleanup 摘除后 syncMobileMode 的 query 未变 early-return 不重挂——直接补挂）
     this.mobileMq?.addEventListener('change', this.handleMq)
+    // 断连时已销毁全部 portal 会话并释放 Esc 层：重连按保留的展开态补挂会话与共享 Esc 层
+    // （随后 connectedCallback 尾部的 update 会再次幂等同步）
+    this.syncSubmenuPortals()
+    this.syncEscapeLayer()
+  }
+
+  override disconnectedCallback(): void {
+    // 断连：回收全部 portal 会话（面板还回 detached shadow）、清悬停定时器、释放共享 Esc 层；
+    // 展开态保留，重连由 onReconnect + update 按开态补挂。
+    this.clearHoverCloseTimer()
+    if (this.hoverSuppressTimer) clearTimeout(this.hoverSuppressTimer)
+    this.hoverSuppressTimer = null
+    this.destroyAllPortals()
+    this.releaseEscape()
+    super.disconnectedCallback()
   }
 
   protected override render(): void {
@@ -1070,9 +1122,9 @@ export class OASMenubar extends OASElement {
     }
   }
 
-  /** 收纳弹层 DOM 元素（键盘导航在弹层内时的查询作用域） */
+  /** 收纳弹层 DOM 元素（键盘导航在弹层内时的查询作用域；覆盖原位与 portal 宿主两位置） */
   private moreSubmenu(): HTMLElement | null {
-    return this.shadow?.querySelector<HTMLElement>('[part="submenu"][data-parent="__more__"]') ?? null
+    return this.queryMenu<HTMLElement>('[part="submenu"][data-parent="__more__"]')
   }
 
   private flattenLevel(items: MenuItem[]): MenuItem[] {
@@ -1151,6 +1203,8 @@ export class OASMenubar extends OASElement {
     if (!barEl) return
     const itemsEl = barEl.querySelector<HTMLElement>('.bar-items')
     const container = itemsEl ?? barEl
+    // 重建前先按深度销毁全部子菜单 portal 会话（面板还回原位，防旧宿主孤儿与锚点悬空）
+    this.destroyAllPortals()
     container.innerHTML = ''
     this.itemsList.forEach((item, idx) => {
       const wrap = document.createElement('div')
@@ -1494,9 +1548,59 @@ export class OASMenubar extends OASElement {
     return value != null && this.checkedSet().has(value)
   }
 
+  /** 当前菜单查询根：移动端 = 汉堡面板；桌面 = bar（原位子菜单 + 顶级项）+ 各 portal 宿主 shadow */
+  private menuRoots(): Array<ShadowRoot | HTMLElement> {
+    if (this.mobileMode) return this.hamburgerPanel ? [this.hamburgerPanel] : []
+    const roots: Array<ShadowRoot | HTMLElement> = []
+    if (this.barEl) roots.push(this.barEl)
+    for (const entry of this.portalSessions.values()) {
+      const sr = entry.session.host.shadowRoot
+      if (sr) roots.push(sr)
+    }
+    return roots
+  }
+
+  /** 勾选同步根：组件 shadow（含汉堡镜像）+ 全部 portal 宿主 shadow */
+  private selectionRoots(): ParentNode[] {
+    const roots: ParentNode[] = []
+    if (this.shadow) roots.push(this.shadow)
+    for (const entry of this.portalSessions.values()) {
+      const sr = entry.session.host.shadowRoot
+      if (sr) roots.push(sr)
+    }
+    return roots
+  }
+
+  /** 跨菜单根查询（组件 shadow / 汉堡面板 + 活跃子菜单 portal 宿主 shadow） */
+  private queryMenu<T extends HTMLElement>(selector: string): T | null {
+    for (const root of this.menuRoots()) {
+      const hit = root.querySelector<T>(selector)
+      if (hit) return hit
+    }
+    return null
+  }
+
+  /** 键盘导航当前作用域根：移动端汉堡面板 / 收纳弹层层级 = 收纳弹层本身；桌面 = 菜单根全集 */
+  private navRoots(): ParentNode[] {
+    if (this.mobileMode && this.hamburgerPanel) return [this.hamburgerPanel]
+    if (this.activeStack[0] === '__more__') {
+      const more = this.moreSubmenu()
+      return more ? [more] : []
+    }
+    return this.menuRoots()
+  }
+
+  private queryNav<T extends HTMLElement>(selector: string): T | null {
+    for (const root of this.navRoots()) {
+      const hit = root.querySelector<T>(selector)
+      if (hit) return hit
+    }
+    return null
+  }
+
   /** 键盘路径的叶子作用域：从 DOM li 的 data-scope 读取（无组为 ''） */
   private scopeOf(value: string): string {
-    const li = this.shadow?.querySelector<HTMLElement>(`[part="item"][data-value="${value}"]`)
+    const li = this.queryMenu<HTMLElement>(`[part="item"][data-value="${value}"]`)
     return li?.dataset.scope ?? ''
   }
 
@@ -1505,24 +1609,26 @@ export class OASMenubar extends OASElement {
     if (!this.shadow) return
     const map = this.valueMap()
     const checked = this.checkedSet()
-    for (const li of this.shadow.querySelectorAll<HTMLElement>('[part="item"]')) {
-      // 带子菜单的项是父节点，无勾选态
-      if (li.getAttribute('aria-haspopup') === 'menu') continue
-      // action 项（role=menuitem 且无 data-scope）不参与勾选，不设 aria-checked
-      if (li.getAttribute('role') === 'menuitem' && !li.hasAttribute('data-scope')) {
-        li.removeAttribute('aria-checked')
-        continue
+    for (const root of this.selectionRoots()) {
+      for (const li of root.querySelectorAll<HTMLElement>('[part="item"]')) {
+        // 带子菜单的项是父节点，无勾选态
+        if (li.getAttribute('aria-haspopup') === 'menu') continue
+        // action 项（role=menuitem 且无 data-scope）不参与勾选，不设 aria-checked
+        if (li.getAttribute('role') === 'menuitem' && !li.hasAttribute('data-scope')) {
+          li.removeAttribute('aria-checked')
+          continue
+        }
+        if (li.getAttribute('role') === 'menuitemcheckbox') {
+          // indeterminate（宿主数据传入，DOM 标记 dataset.mixed）→ aria-checked=mixed，不随勾选集改写
+          li.setAttribute(
+            'aria-checked',
+            li.dataset.mixed === 'true' ? 'mixed' : String(checked.has(li.dataset.value ?? '')),
+          )
+          continue
+        }
+        const scope = li.dataset.scope ?? ''
+        li.setAttribute('aria-checked', String(li.dataset.value === map[scope]))
       }
-      if (li.getAttribute('role') === 'menuitemcheckbox') {
-        // indeterminate（宿主数据传入，DOM 标记 dataset.mixed）→ aria-checked=mixed，不随勾选集改写
-        li.setAttribute(
-          'aria-checked',
-          li.dataset.mixed === 'true' ? 'mixed' : String(checked.has(li.dataset.value ?? '')),
-        )
-        continue
-      }
-      const scope = li.dataset.scope ?? ''
-      li.setAttribute('aria-checked', String(li.dataset.value === map[scope]))
     }
   }
 
@@ -1535,10 +1641,25 @@ export class OASMenubar extends OASElement {
       const open = this.expanded.has(btn.dataset.value ?? '')
       btn.setAttribute('aria-expanded', String(open))
     }
-    const scope = this.mobileMode ? this.hamburgerPanel : this.barEl
-    if (scope) {
-      for (const ul of scope.querySelectorAll<HTMLElement>('[part="submenu"]')) {
-        ul.classList.toggle('open', this.expanded.has(ul.dataset.parent ?? ''))
+    if (this.mobileMode) {
+      if (this.hamburgerPanel) {
+        for (const ul of this.hamburgerPanel.querySelectorAll<HTMLElement>('[part="submenu"]')) {
+          ul.classList.toggle('open', this.expanded.has(ul.dataset.parent ?? ''))
+        }
+      }
+    } else {
+      // 桌面：组件 shadow 内的 bar 子菜单 + 已挂出 portal 宿主 shadow 内的子菜单统一同步显隐
+      // （已搬入宿主的子菜单不在 barEl 查询范围内，需双位置覆盖，关闭时才能摘掉 .open 触发还原）
+      const roots: ParentNode[] = []
+      if (this.barEl) roots.push(this.barEl)
+      for (const entry of this.portalSessions.values()) {
+        const sr = entry.session.host.shadowRoot
+        if (sr) roots.push(sr)
+      }
+      for (const root of roots) {
+        for (const ul of root.querySelectorAll<HTMLElement>('[part="submenu"]')) {
+          ul.classList.toggle('open', this.expanded.has(ul.dataset.parent ?? ''))
+        }
       }
     }
     if (this.hamburgerPanel) {
@@ -1550,7 +1671,299 @@ export class OASMenubar extends OASElement {
     // 内部展开态写回 open 属性（受控/非受控双模式：宿主可监听 oas-open-change 接管）
     const value = this.openTopValue()
     if (this.getAttr('open', '') !== value) this.setAttribute('open', value)
+    // 会话先于定位：面板落位最终宿主后再量尺寸写坐标
+    this.syncSubmenuPortals()
+    this.syncEscapeLayer()
     this.syncSubmenuPositions()
+  }
+
+  // ===== 子菜单默认 portal 会话管理 =====
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退局部 absolute */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /** 当前子菜单 portal 是否生效：仅桌面 + portal 开启 + 直连 document（移动端汉堡 / SSR / 内嵌 shadow 恒原位） */
+  private portalActive(): boolean {
+    if (this.mobileMode) return false
+    if (!this.portalOn()) return false
+    if (!this.isConnected) return false
+    return this.getRootNode() === document
+  }
+
+  /** 子菜单逻辑深度：一级 / 收纳弹层 = 1，多级嵌套按 chainOf 路径长度递增 */
+  private submenuDepth(ul: HTMLElement): number {
+    const parent = ul.dataset.parent ?? ''
+    if (parent === '__more__') return 1
+    if (!parent) return 0
+    return Math.max(1, this.chainOf(parent).length)
+  }
+
+  /** 子菜单锚点：一级下拉 / 收纳弹层 = 容器内顶级触发器按钮；多级嵌套 = 父项 li */
+  private submenuAnchor(ul: HTMLElement): HTMLElement | null {
+    if (ul.classList.contains('popup-first')) {
+      const wrap = ul.parentElement
+      return wrap?.querySelector<HTMLElement>(':scope > [part="top-item"]') ?? wrap
+    }
+    return ul.parentElement
+  }
+
+  /** 是否为多级嵌套子菜单（原位沿 DOM 祖先判定；portal 态按所属会话 + popup-first 类判定） */
+  private isNestedSubmenu(sub: HTMLElement): boolean {
+    if (sub.classList.contains('popup-first')) return false
+    if (this.portalSessions.has(sub)) return true
+    return !!sub.parentElement?.closest('[part="submenu"]')
+  }
+
+  /** 跨宿主包含判定：节点是否落在菜单树（组件 shadow 或任一子菜单 portal 宿主子树）内 */
+  private isInMenuTree(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) return false
+    let node: Node | null = target
+    while (node) {
+      if (node === this) return true
+      for (const entry of this.portalSessions.values()) {
+        if (node === entry.session.host) return true
+      }
+      if (node instanceof ShadowRoot) {
+        node = node.host
+        continue
+      }
+      node = node.parentNode
+    }
+    return false
+  }
+
+  /** 逐层下钻取真实深活动元素（穿透 shadow / portal 宿主） */
+  private activeDeep(): Element | null {
+    let active: Element | null = document.activeElement
+    try {
+      while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+        active = active.shadowRoot.activeElement
+      }
+    } catch {
+      return active
+    }
+    return active
+  }
+
+  /** 门守卫：按需挂载打开的子菜单、必要时拆解失效会话（深→浅销毁、浅→深挂载） */
+  private syncSubmenuPortals(): void {
+    if (!this.shadow || this.portalSyncing) return
+    const active = this.portalActive()
+    if (!active) {
+      this.destroyAllPortals()
+      return
+    }
+    const appendTo = this.getAttr('append-to', '').trim()
+    const hasExplicitTarget = appendTo !== ''
+    const explicitTarget = hasExplicitTarget ? resolveOverlayPortalTarget(appendTo, true) : null
+    // append-to 非空优先：选择器未命中回退原位（不挂 portal）
+    if (hasExplicitTarget && !explicitTarget) {
+      this.destroyAllPortals()
+      return
+    }
+    const openUls: HTMLElement[] = []
+    for (const root of this.menuRoots()) {
+      for (const ul of root.querySelectorAll<HTMLElement>('[part="submenu"].open')) {
+        if (ul.classList.contains('hamburger-panel')) continue
+        if (!openUls.includes(ul)) openUls.push(ul)
+      }
+    }
+    const openSet = new Set(openUls)
+    // 1) 拆解不再打开 / 目标变更 / 宿主断连的会话（深度从深到浅，先还回内层再还回一级）
+    const stale: Array<[HTMLElement, number]> = []
+    for (const [ul, entry] of this.portalSessions) {
+      if (
+        !openSet.has(ul) ||
+        entry.explicitTarget !== explicitTarget ||
+        !entry.session.host.isConnected ||
+        !entry.session.host.shadowRoot?.contains(ul)
+      ) {
+        stale.push([ul, entry.depth])
+      }
+    }
+    stale.sort((a, b) => b[1] - a[1])
+    for (const [ul] of stale) this.destroyPortalSession(ul)
+    // 2) 复用会话：刷新变量/状态属性镜像（data-rtl / show-arrow）与继承上下文
+    for (const ul of openUls) {
+      const entry = this.portalSessions.get(ul)
+      if (entry) entry.session.forwardVars()
+    }
+    // 3) 新挂载打开的子菜单（浅→深：父面板先落位，嵌套锚点 li 随父面板进入宿主后仍可测量）
+    const toMount = openUls
+      .filter((ul) => !this.portalSessions.has(ul))
+      .map((ul) => ({ ul, depth: this.submenuDepth(ul) }))
+      .sort((a, b) => a.depth - b.depth)
+    if (toMount.length === 0) return
+    this.portalSyncing = true
+    try {
+      for (const { ul, depth } of toMount) {
+        const anchor = this.submenuAnchor(ul)
+        if (!anchor) continue
+        const session = mountOverlayPortal({
+          component: 'menubar',
+          style: STYLE,
+          panel: ul,
+          owner: this,
+          zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+          inheritContext: true,
+          // data-rtl 驱动 portal shadow 内 chevron 镜像；show-arrow 驱动一级下拉箭头伪元素
+          mirrorHostAttrs: ['data-rtl', 'show-arrow'],
+          ...(explicitTarget ? { target: explicitTarget } : {}),
+        })
+        if (!session) continue
+        this.attachPortalListeners(ul, session.host)
+        this.portalSessions.set(ul, { session, anchor, depth, explicitTarget })
+      }
+    } finally {
+      this.portalSyncing = false
+    }
+  }
+
+  /** portal 宿主事件桥：跨宿主悬停取消定时器 / 面板 mouseleave 延迟收起 / 键盘导航冒泡接手 */
+  private attachPortalListeners(ul: HTMLElement, host: HTMLElement): void {
+    ul.addEventListener('keydown', this.handlePortalKey)
+    ul.addEventListener('mouseenter', this.handlePortalEnter)
+    ul.addEventListener('mouseleave', this.handlePortalLeave)
+    host.addEventListener('mouseenter', this.handlePortalEnter)
+  }
+
+  private handlePortalKey = (e: Event): void => {
+    this.handleKey(e as KeyboardEvent)
+  }
+
+  private handlePortalEnter = (): void => {
+    this.clearHoverCloseTimer()
+  }
+
+  private handlePortalLeave = (e: Event): void => {
+    const related = (e as MouseEvent).relatedTarget as EventTarget | null
+    if (!this.isInMenuTree(related)) this.scheduleHoverClose()
+  }
+
+  /** 还原面板 DOM 后短暂抑制合成 mouseenter 触发的 hover 展开（见 hoverSuppressed 注释） */
+  private suppressSyntheticHover(): void {
+    this.hoverSuppressed = true
+    if (this.hoverSuppressTimer) clearTimeout(this.hoverSuppressTimer)
+    this.hoverSuppressTimer = setTimeout(() => {
+      this.hoverSuppressTimer = null
+      this.hoverSuppressed = false
+    }, 0)
+  }
+
+  /** 销毁单个子菜单 portal 会话：面板还回锚点（原位 CSS 零内联残留），宿主零孤儿 */
+  private destroyPortalSession(ul: HTMLElement): void {
+    const entry = this.portalSessions.get(ul)
+    if (!entry) return
+    this.suppressSyntheticHover()
+    this.portalSessions.delete(ul)
+    ul.removeEventListener('keydown', this.handlePortalKey)
+    ul.removeEventListener('mouseenter', this.handlePortalEnter)
+    ul.removeEventListener('mouseleave', this.handlePortalLeave)
+    entry.session.host.removeEventListener('mouseenter', this.handlePortalEnter)
+    const { anchor } = entry
+    entry.session.destroy()
+    if (ul.parentElement !== anchor) anchor.appendChild(ul)
+    this.clearPortalPosition(ul)
+  }
+
+  /** 按深度从深到浅销毁全部会话（关闭/切模式/重建/断连统一收口） */
+  private destroyAllPortals(): void {
+    if (this.portalSessions.size === 0) return
+    const entries = [...this.portalSessions.entries()].sort((a, b) => b[1].depth - a[1].depth)
+    for (const [ul] of entries) this.destroyPortalSession(ul)
+  }
+
+  /** 清 portal 态写入的内联定位与位移，还原组件 CSS 的原位 absolute + 逻辑 inset 语义 */
+  private clearPortalPosition(sub: HTMLElement): void {
+    this.clearPositionInline(sub)
+    sub.style.removeProperty('transform')
+  }
+
+  /** 清定位相关内联属性（不动 --popup-offset / transform-origin 等原位几何变量） */
+  private clearPositionInline(sub: HTMLElement): void {
+    sub.style.removeProperty('position')
+    sub.style.removeProperty('inset-inline-start')
+    sub.style.removeProperty('inset-inline-end')
+    sub.style.removeProperty('left')
+    sub.style.removeProperty('top')
+    sub.style.removeProperty('right')
+    sub.style.removeProperty('bottom')
+  }
+
+  // ===== 跨宿主悬停桥（120ms 延迟收起） =====
+
+  private clearHoverCloseTimer(): void {
+    if (this.hoverCloseTimer) clearTimeout(this.hoverCloseTimer)
+    this.hoverCloseTimer = null
+  }
+
+  private scheduleHoverClose(): void {
+    this.clearHoverCloseTimer()
+    this.hoverCloseTimer = setTimeout(() => {
+      this.hoverCloseTimer = null
+      this.collapseHoverState()
+    }, 120)
+  }
+
+  /** 悬停延迟收起到点：清空展开态并同步 DOM/portal 会话 */
+  private collapseHoverState(): void {
+    if (this.expanded.size === 0 && this.activeStack.length === 0) return
+    this.activeStack = []
+    this.expanded.clear()
+    this.syncOpen()
+    this.syncActive()
+    this.syncRoving()
+  }
+
+  // ===== 共享 Esc 层 =====
+
+  private syncEscapeLayer(): void {
+    const openNow = this.expanded.size > 0 || (this.mobileMode && this.hamburgerOpen)
+    if (openNow && this.isConnected) this.armEscapeLayer()
+    else this.releaseEscape()
+  }
+
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'menubar',
+      active: () => this.expanded.size > 0 || (this.mobileMode && this.hamburgerOpen),
+      handle: () => {
+        const hadOpen = this.expanded.size > 0 || (this.mobileMode && this.hamburgerOpen)
+        if (!hadOpen) return false
+        const focusInMenu = this.isInMenuTree(this.activeDeep())
+        const parentIdx = this.parentTopIndex()
+        const topValue = this.openTopValue()
+        this.clearHoverCloseTimer()
+        this.activeStack = []
+        this.expanded.clear()
+        if (this.mobileMode) this.hamburgerOpen = false
+        this.syncOpen()
+        this.syncActive()
+        this.syncRoving()
+        if (focusInMenu) {
+          if (this.mobileMode) {
+            this.hamburgerBtn?.focus()
+          } else {
+            let idx = parentIdx
+            if (idx < 0) idx = this.topLevelItems().findIndex((i) => i.value === topValue)
+            if (idx >= 0) this.activeIndex = idx
+            const top = this.topLevelItems()[this.activeIndex]
+            if (top?.value != null) {
+              this.shadow.querySelector<HTMLElement>(`[part="top-item"][data-value="${top.value}"]`)?.focus()
+            }
+          }
+        }
+        return true
+      },
+    })
+  }
+
+  private releaseEscape(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
   }
 
   /**
@@ -1577,7 +1990,28 @@ export class OASMenubar extends OASElement {
     // 运行时切方向（根级/祖先 dir 变化不触发本组件 update）→ 面板同步时刷新镜像开关，
     // 保证 CSS 逻辑 inset 按 RTL/LTR 正确应用（否则沿用上次形态，顶级面板会溢出视口）
     this.toggleAttribute('data-rtl', rtl)
-    for (const sub of this.shadow.querySelectorAll<HTMLElement>('[part="submenu"].open')) {
+    // 运行时 dir 变化未走 update：portal 宿主 data-rtl 镜像同步刷新（否则 chevron/箭头沿用旧方向）
+    for (const entry of this.portalSessions.values()) {
+      const host = entry.session.host
+      if (host.hasAttribute('data-rtl') !== rtl) entry.session.forwardVars()
+    }
+    const openSubs: HTMLElement[] = []
+    if (this.mobileMode) {
+      openSubs.push(...this.shadow.querySelectorAll<HTMLElement>('[part="submenu"].open'))
+    } else {
+      for (const root of this.menuRoots()) {
+        openSubs.push(...root.querySelectorAll<HTMLElement>('[part="submenu"].open'))
+      }
+    }
+    for (const sub of openSubs) {
+      const portalEntry = this.portalSessions.get(sub)
+      if (portalEntry) {
+        // portal 态：锚点视口矩形 + 面板 offset 尺寸 → position:fixed 物理 left/top（翻转判定 + 8px 夹取）
+        this.positionPortaledSubmenu(sub, portalEntry.anchor, vp)
+        continue
+      }
+      // 原位态：清掉可能残留的 portal 内联定位（不触碰 --popup-offset / transform-origin）
+      this.clearPositionInline(sub)
       // 级联子菜单的父项是 li；一级下拉的容器是 div（wrap），closest('li') 为 null 时回退直接父元素
       const parentItem = (sub.closest('li') ?? sub.parentElement) as HTMLElement | null
       if (!parentItem) continue
@@ -1590,7 +2024,7 @@ export class OASMenubar extends OASElement {
       // 先复位纵向翻转类再测量：翻转类会改变面板实际位置，带着上次结果再测会让判定自相印证
       // （上一拍翻上去了，这一拍量到的顶缘已不再越底 → 被误判翻回）。横向回折类只依赖父项几何。
       sub.classList.remove('flip-up', 'flip-down')
-      const isNested = !!parentItem.parentElement?.closest('[part="submenu"]')
+      const isNested = this.isNestedSubmenu(sub)
       if (isNested) {
         // 级联：浮出侧（书写终点侧）空间不足回折、底部不足向上。
         // RTL 下面板贴父项左缘向左浮出，改检父项左缘减面板宽是否越出视口左缘
@@ -1645,7 +2079,11 @@ export class OASMenubar extends OASElement {
       }
     }
     // 一级下拉几何类（side/align/offset）+ 方向感知动画开口；收纳弹层跳过（固定右对齐 .more-popup）
-    for (const sub of this.shadow.querySelectorAll<HTMLElement>('.popup-first')) {
+    const popupFirstEls: HTMLElement[] = []
+    for (const root of this.mobileMode ? [this.shadow] : this.menuRoots()) {
+      popupFirstEls.push(...root.querySelectorAll<HTMLElement>('.popup-first'))
+    }
+    for (const sub of popupFirstEls) {
       if (sub.dataset.parent === '__more__') continue
       const side = this.popupSide()
       const align = this.popupAlign()
@@ -1656,9 +2094,149 @@ export class OASMenubar extends OASElement {
       sub.style.setProperty('--popup-offset', `${this.popupOffset()}px`)
       sub.style.transformOrigin = this.popupOrigin(sub)
     }
-    for (const sub of this.shadow.querySelectorAll<HTMLElement>('[part="submenu"].open')) {
+    for (const sub of openSubs) {
       sub.style.transformOrigin = this.popupOrigin(sub)
     }
+  }
+
+  /**
+   * portal 态子菜单定位：锚点视口矩形 + 面板 offset 尺寸计算物理 `left/top`（position:fixed）。
+   * 复用既有翻转判定（一级按 side/align/offset，多级按书写终点侧浮出；收纳弹层对齐书写终点缘），
+   * 并夹取进可视带 [band + 8px, band - 8px]；清掉冲突逻辑 inset 与 align-center 位移。
+   */
+  private positionPortaledSubmenu(
+    sub: HTMLElement,
+    anchor: HTMLElement,
+    vp: { offsetLeft: number; offsetTop: number; width: number; height: number },
+  ): void {
+    const margin = 8
+    const bandLeft = vp.offsetLeft
+    const bandRight = vp.offsetLeft + vp.width
+    const bandTop = vp.offsetTop
+    const bandBottom = vp.offsetTop + vp.height
+    const rtl = isRtl(this)
+    const rect = anchor.getBoundingClientRect()
+    const anchorW = anchor.offsetWidth || rect.width
+    const anchorH = anchor.offsetHeight || rect.height
+    const w = sub.offsetWidth
+    const h = sub.offsetHeight
+    const offset = this.popupOffset()
+    const side = this.popupSide()
+    const align = this.popupAlign()
+    let left = rect.left
+    let top = rect.bottom + offset
+
+    if (this.isNestedSubmenu(sub)) {
+      // 多级嵌套：向书写终点侧浮出（LTR 右 / RTL 左），不足回折；纵向与父项顶对齐（-4px）
+      const overflowsEnd =
+        vp.width > 0 && (rtl ? rect.left - w < bandLeft + margin : rect.right + w > bandRight - margin)
+      sub.classList.toggle('flip-left', overflowsEnd)
+      sub.classList.remove('flip-right')
+      left = overflowsEnd ? (rtl ? rect.right : rect.left - w) : rtl ? rect.left - w : rect.right
+      top = rect.top - 4
+      if (vp.height > 0 && top + h > bandBottom - margin) {
+        sub.classList.add('flip-up')
+        top = rect.bottom + 4 - h
+      } else {
+        sub.classList.remove('flip-up')
+      }
+      sub.classList.remove('flip-down')
+    } else if (sub.dataset.parent === '__more__') {
+      // 收纳弹层：对齐触发器书写终点缘（LTR 右 / RTL 左），不足回折到起点缘
+      const alignEndLeft = rtl ? rect.left : rect.right - w
+      const overflowsStart =
+        vp.width > 0 && (rtl ? alignEndLeft + w > bandRight - margin : alignEndLeft < bandLeft + margin)
+      sub.classList.toggle('flip-right', overflowsStart)
+      sub.classList.remove('flip-left')
+      left = overflowsStart ? (rtl ? rect.right - w : rect.left) : alignEndLeft
+      top = side === 'top' ? rect.top - offset - h : rect.bottom + offset
+      if (side === 'top') {
+        const down = vp.height > 0 && top < bandTop + margin
+        sub.classList.toggle('flip-down', down)
+        sub.classList.remove('flip-up')
+        if (down) top = rect.bottom + offset
+      } else {
+        const up = vp.height > 0 && top + h > bandBottom - margin
+        sub.classList.toggle('flip-up', up)
+        sub.classList.remove('flip-down')
+        if (up) top = rect.top - offset - h
+      }
+    } else if (side === 'right' || side === 'left') {
+      // 显式物理方位（竖排）：RTL 不镜像；纵向按 align 对齐后再做底缘翻转
+      if (side === 'right') {
+        const flipLeft = vp.width > 0 && rect.right + offset + w > bandRight - margin
+        sub.classList.toggle('flip-left', flipLeft)
+        sub.classList.remove('flip-right')
+        left = flipLeft ? rect.left - offset - w : rect.right + offset
+      } else {
+        const flipRight = vp.width > 0 && rect.left - offset - w < bandLeft + margin
+        sub.classList.toggle('flip-right', flipRight)
+        sub.classList.remove('flip-left')
+        left = flipRight ? rect.right + offset : rect.left - offset - w
+      }
+      if (align === 'center') top = rect.top + anchorH / 2 - h / 2
+      else if (align === 'end') top = rect.bottom - h
+      else top = rect.top
+      if (vp.height > 0 && top + h > bandBottom - margin) {
+        sub.classList.add('flip-up')
+        top = rect.top - offset - h
+      } else {
+        sub.classList.remove('flip-up')
+      }
+      sub.classList.remove('flip-down')
+    } else {
+      // 一级下拉（bottom/top）：水平按 align 逻辑对齐，纵向按 side + offset
+      if (align === 'center') left = rect.left + anchorW / 2 - w / 2
+      else if (align === 'end') left = rtl ? rect.left : rect.right - w
+      else left = rtl ? rect.right - w : rect.left
+      if (rtl) {
+        const flips = vp.width > 0 && rect.right - w < bandLeft + margin && rect.left + w <= bandRight - margin
+        sub.classList.toggle('flip-right', flips)
+        sub.classList.remove('flip-left')
+        if (flips) left = rect.left
+      } else {
+        const flips = vp.width > 0 && rect.left + w > bandRight - margin
+        sub.classList.toggle('flip-right', flips)
+        sub.classList.remove('flip-left')
+        if (flips) left = rect.right - w
+      }
+      if (side === 'top') {
+        top = rect.top - offset - h
+        const down = vp.height > 0 && top < bandTop + margin
+        sub.classList.toggle('flip-down', down)
+        sub.classList.remove('flip-up')
+        if (down) top = rect.bottom + offset
+      } else {
+        top = rect.bottom + offset
+        const up = vp.height > 0 && top + h > bandBottom - margin
+        sub.classList.toggle('flip-up', up)
+        sub.classList.remove('flip-down')
+        if (up) top = rect.top - offset - h
+      }
+    }
+
+    // 夹取进可视带（8px 安全边距）；可视带比面板窄时以左/上缘为准
+    if (vp.width > 0) {
+      const minLeft = bandLeft + margin
+      const maxLeft = bandRight - margin - w
+      left = maxLeft < minLeft ? minLeft : Math.min(Math.max(left, minLeft), maxLeft)
+    }
+    if (vp.height > 0) {
+      const minTop = bandTop + margin
+      const maxTop = bandBottom - margin - h
+      top = maxTop < minTop ? minTop : Math.min(Math.max(top, minTop), maxTop)
+    }
+
+    // 物理 fixed 坐标写入；清掉冲突逻辑 inset（side/align 类仍保留作状态钩子与箭头对齐）
+    sub.style.position = 'fixed'
+    sub.style.setProperty('inset-inline-start', 'auto')
+    sub.style.setProperty('inset-inline-end', 'auto')
+    sub.style.right = 'auto'
+    sub.style.bottom = 'auto'
+    sub.style.left = `${Math.round(left)}px`
+    sub.style.top = `${Math.round(top)}px`
+    // align-center 类的 transform: translateX/Y(-50%) 在物理坐标下会双重位移，强制归零
+    sub.style.transform = 'none'
   }
 
   /** 弹出动画开口方向：一级按 side/align，级联向浮出侧（flip 回折反向）；翻转后开口反向；
@@ -1669,7 +2247,7 @@ export class OASMenubar extends OASElement {
       const endSide = rtl ? 'left' : 'right'
       return sub.classList.contains('flip-up') ? `bottom ${endSide}` : `top ${endSide}`
     }
-    const isNested = !!sub.parentElement?.closest('[part="submenu"]')
+    const isNested = this.isNestedSubmenu(sub)
     // 级联：origin 取面板贴父项一侧（浮出侧的反向缘）；RTL 浮出侧镜像
     if (isNested) {
       const outward = rtl ? 'left' : 'right'
@@ -1846,24 +2424,26 @@ export class OASMenubar extends OASElement {
     return li
   }
 
-  /** 键盘激活态 → .active class（不重建 DOM）；移动端在汉堡面板内作用 */
+  /** 键盘激活态 → .active class（不重建 DOM）；跨组件 shadow + 活跃子菜单 portal 宿主 */
   private syncActive(): void {
-    const root = this.navRoot()
-    for (const el of root.querySelectorAll('.active')) el.classList.remove('active')
+    for (const root of this.navRoots()) {
+      for (const el of root.querySelectorAll('.active')) el.classList.remove('active')
+    }
     const item = this.currentItems()[this.activeIndex]
     if (!item || item.value == null) return
     const selector = this.mobileMode || this.activeStack.length > 0 ? '[part="item"]' : '[part="top-item"]'
-    root.querySelector<HTMLElement>(`${selector}[data-value="${item.value}"]`)?.classList.add('active')
+    this.queryNav<HTMLElement>(`${selector}[data-value="${item.value}"]`)?.classList.add('active')
   }
 
   /** roving tabindex：仅当前顶级项可 Tab 到达；整栏 disabled 时全部 -1 */
   private syncRoving(): void {
-    const root = this.navRoot()
-    for (const btn of root.querySelectorAll<HTMLElement>('[part="top-item"]')) {
+    for (const btn of this.shadow.querySelectorAll<HTMLElement>('[part="top-item"]')) {
       btn.setAttribute('tabindex', '-1')
     }
-    for (const li of root.querySelectorAll<HTMLElement>('[part="item"]')) {
-      li.setAttribute('tabindex', '-1')
+    for (const root of this.menuRoots()) {
+      for (const li of root.querySelectorAll<HTMLElement>('[part="item"]')) {
+        li.setAttribute('tabindex', '-1')
+      }
     }
     if (this.isBarDisabled()) return
     const topIdx = this.activeStack.length === 0 ? this.activeIndex : this.parentTopIndex()
@@ -1871,41 +2451,43 @@ export class OASMenubar extends OASElement {
     const top = this.topLevelItems()[topIdx]
     if (top?.value != null) {
       const sel = this.mobileMode ? '[part="item"]' : '[part="top-item"]'
-      root.querySelector<HTMLElement>(`${sel}[data-value="${top.value}"]`)?.setAttribute('tabindex', '0')
+      const el = this.mobileMode
+        ? this.hamburgerPanel?.querySelector<HTMLElement>(`${sel}[data-value="${top.value}"]`)
+        : this.shadow.querySelector<HTMLElement>(`${sel}[data-value="${top.value}"]`)
+      el?.setAttribute('tabindex', '0')
     }
-  }
-
-  /** 当前导航作用域：移动端 = 汉堡面板（bar 隐藏）；收纳弹层打开时 = 弹层本身（避免命中条上隐藏项）；桌面 = shadow 全量 */
-  private navRoot(): ShadowRoot | HTMLElement {
-    if (this.mobileMode && this.hamburgerPanel) return this.hamburgerPanel
-    if (this.activeStack[0] === '__more__') return this.moreSubmenu() ?? this.shadow
-    return this.shadow
   }
 
   /** 把焦点移到当前层级激活项（仅键盘模式；hover/点击不移动焦点） */
   private focusCurrent(): void {
     if (!this.keyboardMode) return
-    const root = this.navRoot()
     if (this.mobileMode && this.activeStack.length === 0 && !this.hamburgerOpen) {
       this.hamburgerBtn?.focus()
       return
     }
     if (this.activeStack.length === 0) {
-      // 顶级序列含收纳项「···」（topLevelItems 而非 topItems）
+      // 顶级序列含收纳项「···」（topLevelItems 而非 topItems）；顶级项恒在组件 shadow 内
       const top = this.topLevelItems()[this.activeIndex]
       if (top?.value == null) return
-      const sel = this.mobileMode ? '[part="item"]' : '[part="top-item"]'
-      root.querySelector<HTMLElement>(`${sel}[data-value="${top.value}"]`)?.focus()
+      if (this.mobileMode) {
+        this.hamburgerPanel?.querySelector<HTMLElement>(`[part="item"][data-value="${top.value}"]`)?.focus()
+      } else {
+        this.shadow.querySelector<HTMLElement>(`[part="top-item"][data-value="${top.value}"]`)?.focus()
+      }
       return
     }
     const item = this.currentItems()[this.activeIndex]
     if (!item || item.value == null) return
-    root.querySelector<HTMLElement>(`[part="item"][data-value="${item.value}"]`)?.focus()
+    this.queryNav<HTMLElement>(`[part="item"][data-value="${item.value}"]`)?.focus()
   }
 
   /** hover：级联展开到该项所在路径（同级互斥），同步导航上下文但不移动焦点 */
   private hoverExpand(value: string): void {
     if (!value) return
+    // DOM 还原瞬间浏览器补发的合成 mouseenter（指针实际不在该项上）不触发重开
+    if (this.hoverSuppressed) return
+    // 菜单项 mouseenter / 悬停路径切换即取消待执行的延迟收起（跨宿主悬停桥）
+    this.clearHoverCloseTimer()
     // 收纳项「···」：非数据项，直接切到其展开态（弹层 = 被收项镜像）
     if (value === '__more__') {
       const next = new Set(['__more__'])
@@ -1935,6 +2517,7 @@ export class OASMenubar extends OASElement {
 
   /** 点击：展开/收起子菜单 */
   private toggleExpand(value: string): void {
+    this.clearHoverCloseTimer()
     // 收纳项「···」：非数据项，直接切换其展开态（不走 chainOf——不在 items 树里）
     if (value === '__more__') {
       const next = new Set(this.expanded)
@@ -2018,10 +2601,17 @@ export class OASMenubar extends OASElement {
   private collapseAndFocusTop(): boolean {
     const hadOpen = this.expanded.size > 0 || this.hamburgerOpen
     const parentIdx = this.parentTopIndex()
+    const topValue = this.openTopValue()
+    this.clearHoverCloseTimer()
     this.activeStack = []
     this.expanded.clear()
     if (this.mobileMode) this.hamburgerOpen = false
-    if (parentIdx >= 0) this.activeIndex = parentIdx
+    if (parentIdx >= 0) {
+      this.activeIndex = parentIdx
+    } else {
+      const idx = this.topLevelItems().findIndex((i) => i.value === topValue)
+      if (idx >= 0) this.activeIndex = idx
+    }
     this.syncOpen()
     this.syncActive()
     this.syncRoving()
@@ -2058,6 +2648,7 @@ export class OASMenubar extends OASElement {
   }
 
   private collapseToTop(): void {
+    this.clearHoverCloseTimer()
     this.activeStack = []
     this.expanded.clear()
   }
@@ -2229,9 +2820,8 @@ export class OASMenubar extends OASElement {
     this.activeIndex = idx
     const item = items[idx]
     if (item) {
-      const root = this.navRoot()
       const sel = this.mobileMode || this.activeStack.length > 0 ? '[part="item"]' : '[part="top-item"]'
-      const el = root.querySelector<HTMLElement>(`${sel}[data-value="${item.value}"]`)
+      const el = this.queryNav<HTMLElement>(`${sel}[data-value="${item.value}"]`)
       el?.focus({ preventScroll: true })
     }
   }
@@ -2385,30 +2975,62 @@ export class OASMenubar extends OASElement {
       const focusable = this.openSubmenuItems()
       if (focusable.length === 0) return
       e.preventDefault()
-      const current = focusable.indexOf(this.shadow.activeElement as HTMLElement)
+      // 逐层下钻真实焦点（portal 态焦点在宿主 shadow 内，this.shadow.activeElement 为 null 会恒跳首项）
+      const deep = this.activeDeep()
+      const current = focusable.indexOf(deep as HTMLElement)
       const next = e.shiftKey ? (current - 1 + focusable.length) % focusable.length : (current + 1) % focusable.length
       focusable[next]?.focus()
     }
   }
 
-  /** 当前最深层打开子菜单的可用子项（Tab 陷阱范围；移动端限定在汉堡面板） */
+  /** 当前最深层打开子菜单的可用子项（Tab 陷阱范围；跨组件 shadow + portal 宿主，按逻辑深度取最深） */
   private openSubmenuItems(): HTMLElement[] {
     if (!this.shadow) return []
-    const root = this.mobileMode && this.hamburgerPanel ? this.hamburgerPanel : this.shadow
-    const open = [...root.querySelectorAll<HTMLElement>('.submenu.open')]
-    const deepest = open.filter((ul) => !ul.querySelector('.submenu.open'))
-    const ul = deepest[deepest.length - 1] ?? open[open.length - 1]
-    if (!ul) return []
-    return [...ul.querySelectorAll<HTMLElement>('[part="item"]')].filter(
+    const openUls: HTMLElement[] = []
+    if (this.mobileMode) {
+      if (this.hamburgerPanel) {
+        openUls.push(...this.hamburgerPanel.querySelectorAll<HTMLElement>('.submenu.open'))
+      }
+    } else {
+      for (const root of this.menuRoots()) {
+        openUls.push(...root.querySelectorAll<HTMLElement>('.submenu.open'))
+      }
+    }
+    if (openUls.length === 0) return []
+    let deepest = openUls[0]!
+    let bestDepth = -1
+    for (const ul of openUls) {
+      const depth = this.mobileMode && ul.classList.contains('hamburger-panel') ? 0 : this.submenuDepth(ul)
+      if (depth >= bestDepth) {
+        bestDepth = depth
+        deepest = ul
+      }
+    }
+    return [...deepest.querySelectorAll<HTMLElement>('[part="item"]')].filter(
       (li) => li.getAttribute('aria-disabled') !== 'true',
     )
   }
 
-  /** 移动端：点击组件外部关闭汉堡面板 */
+  /** 移动端外点关闭汉堡面板；桌面 portal 开态外点收起（路径含组件或任一子菜单宿主则豁免） */
   private handleDocumentPointerDown = (e: PointerEvent): void => {
-    if (!this.mobileMode || !this.hamburgerOpen) return
-    if (e.composedPath().includes(this)) return
-    this.toggleHamburger(false)
+    if (this.mobileMode) {
+      if (!this.hamburgerOpen) return
+      if (e.composedPath().includes(this)) return
+      this.toggleHamburger(false)
+      return
+    }
+    if (this.expanded.size === 0 && this.activeStack.length === 0) return
+    if (!this.portalActive()) return
+    const path = e.composedPath()
+    if (path.includes(this)) return
+    for (const entry of this.portalSessions.values()) {
+      if (path.includes(entry.session.host)) return
+    }
+    this.clearHoverCloseTimer()
+    this.collapseToTop()
+    this.syncOpen()
+    this.syncActive()
+    this.syncRoving()
   }
 
   /** 汉堡面板开关（移动端导航入口） */
