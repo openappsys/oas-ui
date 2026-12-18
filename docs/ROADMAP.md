@@ -20,6 +20,7 @@
 | [**单测环境分流与 IME 守卫统一**](./PRD.md#未发布单测环境分流与-ime-守卫统一及-ci-红项修复) | Vitest node/dom 双项目 + core/ime 谓词归一 + CI 红项修复 | ✅ |
 | [**Agent 按需读取契约与宿主接线体检**](./PRD.md#未发布agent-按需读取契约与宿主接线只读体检) | 单页 .md / manifest / deprecations 镜像 + doctor 只读体检 | ✅ |
 | [**组件反例与无障碍对比度语料**](./PRD.md#未发布组件反例与无障碍状态对比度单源语料) | antiPatterns / accessibilityMatrix 单源语料 + 6 高频件回填 | ✅ |
+| [**oas-citation 引用标注**](./PRD.md#未发布oas-citation-引用标注) | 行内 number/label 引用 + 多出处预览卡 + 安全降级 | 🚧 |
 
 ## v2.7.1（2026-12-09）
 

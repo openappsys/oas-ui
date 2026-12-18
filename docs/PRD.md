@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：oas-citation 引用标注
+
+- 形态：新增 `oas-citation`（归属 `conversation` 会话组件族），用于 AI 回答与技术文章正文中的行内出处标注与预览。① **双形态 `variant`**：`number`（默认，上标数字角标，紧凑嵌入正文）与 `label`（来源图标 + 来源标题紧凑胶囊，超长省略；多个 `label` 横排换行即组成底部参考来源清单）。② **外置数据契约**：`source`（单来源 `{ title, url, description?, icon?, domain? }`，property / JSON attribute）、`sources`（多来源数组，预览卡纵向列出）、`number`（显示序号）、`open`（受控/非受控双模）、`portal`（缺省 `on`）与 `append-to`（与全库浮层契约一致）。③ **出处预览卡**：悬停（120ms 跨宿主桥）/ 聚焦 / 点击打开，复用共享 `mountOverlayPortal` 与定位引擎；移出、Esc（共享 Esc 层并回焦触发器）、外点收起，断连零孤儿宿主，受控写 `open` 静默吸收不回派。④ **安全与降级**：`url` 经 `shared/safe-url` 白名单校验，合法 `http(s)`/相对地址渲染 `<a target="_blank" rel="noopener noreferrer">`，`javascript:` 或缺失 URL 降级为不可点纯文本；`icon` 加载失败回退内置图标；空 `source` / `sources` 渲染惰性占位。⑤ **无障碍与 SSR**：触发器为原生 `<button type="button">`，可访问名含序号与来源标题（16 语言包），同步 `aria-haspopup` / `aria-expanded`；事件 `oas-click`（`detail: { number, source }`）与 `oas-open-change`（`detail: { open }`）；SSR/DSD 直出原位标记，打开时再挂 portal。
+- 边界与不做项：不内置业务数据源或联网检索（出处数据由宿主注入）；不做多来源轮播与独立来源列表容器（`label` 横排已覆盖）；不解析/渲染外部网页正文；不改变既有组件 API。
+- 验收：单/多来源、`number`/`label`、受控/非受控 `open`、危险协议降级、图标加载失败回退、空态、Esc/外点/悬停桥、modal 内嵌套不穿透均有单测与三引擎 e2e 回归；中英组件文档与 demo 齐全；亮/暗视觉与交互、axe 零违规、console 零告警实测通过；全量单测、`api:check`、`docs:check`、`llms:check`、`perf:size` 全绿。
+
+---
+
 ## 未发布：组件反例与无障碍状态对比度单源语料
 
 - 形态：① **生成链扩展**：`docs/api-descriptions.{zh,en}.json` 每个 tag 支持可选 `antiPatterns: string[]` 与 `accessibilityMatrix: [{ target, criterion, ratio, states }]`（`states` 支持 `{ name, exempt: true }` 豁免标注，豁免项比值填 `—`）；`scripts/api-docs/gen.mjs` 在 `## API` 各 tag 表格之后幂等生成 `#### 反例与边界` 与 `#### 无障碍状态与对比度`（四列表格，单元格竖线自动转义），未填组件输出零变化，`api:check` 可检出 JSON 与 md 漂移。② **高频件回填**：`button` / `input` / `select` / `modal` / `tag` / `table` 中英各 4 条反例与 4~5 条状态×比值矩阵（文字 4.5:1、非文本焦点环/图标 3:1、Disabled 豁免），内容以组件源码与既有 axe/交互测试为据。③ **文档区收束**：`select` / `modal` / `table` 原滞留于 `## API` 末尾的手写说明移至独立 `## 备注` / `## Notes`，`## API` 保持纯生成区。④ **测试挂接**：`scripts/api-docs/gen.test.mjs`（`pnpm api:test`）覆盖双语渲染、豁免态、转义、幂等与漂移检出，并接入 `release:check:test`。
