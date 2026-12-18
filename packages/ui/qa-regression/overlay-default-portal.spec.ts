@@ -855,14 +855,15 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
       expect(sBack.href).toBe('#data')
     } else {
       // 原位对照：菜单位于 footer 之前，末项 Tab 顺序经过取消/确定，确定（圈末）再 Tab 回 #home
+      // WebKit 原生 Tab 焦点推进是异步的（keypress 返回时焦点未必已迁移），轮询等焦点落定
       await page.keyboard.press('Tab')
-      expect((await deepFocusInfo()).part).toBe('cancel')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('cancel')
       await page.keyboard.press('Tab')
-      expect((await deepFocusInfo()).part).toBe('ok')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('ok')
       await page.keyboard.press('Tab')
-      expect((await deepFocusInfo()).href).toBe('#home')
+      await expect.poll(async () => (await deepFocusInfo()).href, { timeout: 3000 }).toBe('#home')
       await page.keyboard.press('Shift+Tab')
-      expect((await deepFocusInfo()).part).toBe('ok')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('ok')
     }
 
     // 菜单第 1 项 Shift+Tab：portal 态回 modal 内圈序前一项（确定按钮）；原位回 … 触发钮

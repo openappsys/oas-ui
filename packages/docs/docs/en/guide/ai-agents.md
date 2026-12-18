@@ -55,6 +55,23 @@ Exit codes: `1` when any FAIL exists, `0` when only WARN or all PASS, `2` for ba
 
 `--json` prints `{ ok, errors, warnings, findings[] }`; every finding carries `severity / code / file / line / message / suggestion`.
 
+## Deprecated API migration check (dry-run / `--apply`)
+
+The repo ships a zero-dependency migration check script driven solely by the `docs/deprecations.json` ledger. It scans `.html` / `.vue` / `.tsx` / `.jsx` / `.ts` / `.js` files in a target directory or file (skipping `node_modules` / `.git` / `dist`) and reports each deprecated API hit (`file:line`), state (`silent-compat` / `warned` / `announced` / `removed`), `removeIn` version, and migration suggestion:
+
+```bash
+node scripts/doctor/migrate.mjs <target directory or file>
+node scripts/doctor/migrate.mjs <target directory or file> --json
+node scripts/doctor/migrate.mjs <target directory or file> --apply
+```
+
+When invoking through pnpm, use `pnpm run migrate <target directory or file> [--apply] [--json]`, or call `node scripts/doctor/migrate.mjs <target>` directly.
+
+- **Dry-run by default**: read-only scan; never writes any file. Every hit is labeled `auto-fixable` (unambiguous alias for a legacy event or attribute name with a clear boundary) or `manual` (removed entries, entries with conflicting mappings across components, or items whose context cannot be determined statically).
+- **`--apply`**: rewrites only `auto-fixable` hits with exact word-boundary replacements (preserving indentation, quoting style, and binding prefixes); validates replacement counts and original slices before writing, then re-checks that no auto-fixable hit remains. `manual` hits are reported only and left untouched; repeated runs are idempotent.
+- **Exit codes**: `1` when a dry-run finds any `removed` hit or any unhandled `manual` hit, otherwise `0`; with `--apply`, `1` when a `removed` hit remains, otherwise `0`; `2` for bad arguments, target, or ledger errors.
+- **`--json`**: both modes print `{ ok, apply, target, summary, findings[], applied, changes[], manualRemaining[] }`; with `--apply`, `applied` is the number of applied replacements, `changes[]` lists each edit, and `manualRemaining[]` holds the hits still requiring manual work. `--help` lists every option and the exit code semantics.
+
 ## Common wiring pitfalls
 
 - **Missing theme**: components render without tokens, so colors, radii, and spacing break; CDN pages must also load `theme/index.css`.
