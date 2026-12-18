@@ -84,6 +84,18 @@
       "type": "string",
       "default": "",
       "observed": true
+    },
+    {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
+      "name": "append-to",
+      "type": "string",
+      "default": "",
+      "observed": true
     }
   ],
   "props": [],

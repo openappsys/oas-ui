@@ -377,6 +377,17 @@ onMounted(() => {
 })
 </script>
 
+## 嵌入与默认 portal（portal / append-to）
+
+桌面模式下，`oas-menubar` 打开的一级下拉、「···」收纳弹层与多级嵌套子菜单默认经共享 portal 设施挂入 body 级宿主（`.oas-portal-menubar`）：放在带 `transform` / `filter` / `backdrop-filter` 的玻璃导航头或 `overflow: hidden` 的圆角卡片里时，子菜单仍完整浮出、不被裁剪或错位。`portal="off"` 回退组件 shadow 原位（缺省 `on`）；显式 `append-to="<选择器>"` 优先于 `portal` 开关（即使 `portal="off"` 也挂入指定容器，选择器未命中回退原位）。移动端汉堡面板、SSR 渲染与内嵌其他组件 shadow（`getRootNode() !== document`）始终原位。portal 态子菜单跨宿主悬停延迟 120ms 收起（移入面板即取消），并接入共享 Esc 层（Esc 只收菜单、不穿透底层模态）与桌面外点收起。
+
+```html
+<!-- 缺省：桌面子菜单挂 body 级宿主（逃逸玻璃 / overflow: hidden 裁剪） -->
+<oas-menubar items='...'></oas-menubar>
+<!-- 显式目标容器优先于 portal 开关 -->
+<oas-menubar portal="off" append-to="#header-overlay" items='...'></oas-menubar>
+```
+
 ## API
 
 ### oas-menubar
@@ -386,6 +397,7 @@ onMounted(() => {
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `align` | 一级下拉对齐：`start`（缺省）/ `center` / `end`；`side` 为 top/bottom 时沿水平轴，为 left/right 时沿垂直轴 | `string` | — |
+| `append-to` | 显式挂载目标容器选择器：非空且命中时优先于 `portal` 开关（即使 `portal="off"` 也挂入指定容器，不做全屏劫持/迁移）；选择器未命中或为空回退原位 | `string` | — |
 | `breakpoint` | 移动端断点（px，如 `600`）：视口宽度 ≤ 断点时 bar 折叠为汉堡按钮 + 弹出菜单（窄宽收纳） | `string` | — |
 | `close-on-select` | 全局收起开关：`kind:"action"` 动作项选中后缺省收起整条级联（桌面菜单栏共识），`close-on-select="false"` 让动作项也不收（整体连选场景）；checkbox/radio 组选择项无论此值始终保持展开（连续勾选/换选场景），个别动作项保持展开用 item 级 `keepOpen` | `string` | — |
 | `disabled` | 整栏禁用：顶级项/子项点击、键盘导航、shortcut 快捷键、Alt 访问键全部拦截，视觉降饱和 | `boolean` | — |
@@ -395,6 +407,7 @@ onMounted(() => {
 | `offset` | 一级下拉与触发器间距（px，缺省 4） | `string` | — |
 | `open` | 当前打开的顶级菜单 value（`open=""` 表示全部收起）。受控属性（observedAttributes）：外部 `setAttribute('open', ...)` 即时打开/切换/关闭；内部点击/hover/键盘变化会写回本属性并派发 `oas-open-change`，宿主可监听接管 | `string` | — |
 | `orientation` | 排列方向：`horizontal`（缺省）/ `vertical`（竖排：bar 纵向、一级下拉缺省向右弹、键盘上下移动顶级） | — | — |
+| `portal` | 子菜单挂载开关：缺省 `on`（桌面模式一级下拉、「···」收纳弹层与多级嵌套子菜单经共享 portal 挂入 body 级宿主，逃逸 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 祖先捕获与裁剪）；`off` 回退组件 shadow 原位；显式 `append-to` 命中时优先于本开关；移动端汉堡面板、SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `shortcuts-in-editable` | 可编辑焦点内 shortcut 放行总开关（布尔，缺省关）：开启后焦点位于 `input` / `textarea` / `select` / `contenteditable`（含编辑器 contentDOM）时已定义 shortcut 一律照常派发，覆盖 `editable-shortcuts` 三态限制（编辑器场景宿主显式退出防误触基线）；缺省（关）行为不变，运行时切换即时生效 | `string` | — |
 | `show-arrow` | 显示弹出层指向触发器的视觉箭头 | — | — |
 | `side` | 一级下拉弹出侧：`bottom`（水平缺省）/ `top` / `left` / `right`（竖排缺省）；级联子菜单不受影响 | `string` | — |

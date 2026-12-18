@@ -20666,6 +20666,20 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
+              "name": "append-to",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
             }
           ],
           "events": [

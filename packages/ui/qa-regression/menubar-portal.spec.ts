@@ -520,6 +520,42 @@ test.describe('menubar 默认 portal', () => {
     expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
   })
 
+  test('portal="off" + 显式 append-to 优先：挂入指定容器，移除 append-to 后回退组件 shadow 原位', async ({ page }) => {
+    const errors = await openFixture(
+      page,
+      `<div id="mb-custom-target" style="position:fixed;left:100px;top:100px;width:10px;height:10px;"></div>
+       <div style="margin:60px;"><oas-menubar id="mb" portal="off" append-to="#mb-custom-target" items='${ITEMS}'></oas-menubar></div>`,
+    )
+    await clickTop(page, 'mb', 'view')
+    await expect.poll(() => portalHostCount(page)).toBe(1)
+    const hostState = await page.evaluate(() => {
+      const host = document.querySelector<HTMLElement>('.oas-portal-menubar')
+      return {
+        parentId: host?.parentElement?.id ?? '',
+        open:
+          host?.shadowRoot?.querySelector('[part="submenu"][data-parent="view"]')?.classList.contains('open') ?? false,
+      }
+    })
+    expect(hostState, '显式 append-to 优先于 portal="off"，宿主挂入指定容器且面板展开').toEqual({
+      parentId: 'mb-custom-target',
+      open: true,
+    })
+    // 移除 append-to（portal 仍 off）→ 回退组件 shadow 原位（仍展开、无宿主）
+    await page.evaluate(() => document.querySelector('#mb')!.removeAttribute('append-to'))
+    await expect.poll(() => portalHostCount(page)).toBe(0)
+    expect(
+      await page.evaluate(
+        () =>
+          document
+            .querySelector('#mb')!
+            .shadowRoot!.querySelector('[part="submenu"][data-parent="view"]')
+            ?.classList.contains('open') ?? false,
+      ),
+      '移除 append-to 回退原位仍保持展开',
+    ).toBe(true)
+    expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+  })
+
   test('移动端汉堡对照：breakpoint 命中原位展开，不建 portal 宿主', async ({ page }) => {
     await page.setViewportSize({ width: 480, height: 700 })
     const errors = await openFixture(

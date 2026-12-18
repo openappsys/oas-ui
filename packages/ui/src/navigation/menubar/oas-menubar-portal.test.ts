@@ -185,6 +185,32 @@ describe('OASMenubar 子菜单默认 portal', () => {
     expect(el.shadowRoot!.querySelector<HTMLElement>('[part="submenu"].open')).toBeInstanceOf(HTMLElement)
   })
 
+  it('显式 append-to 优先于 portal="off"（挂入指定容器）；移除 append-to 后回退组件 shadow 原位', () => {
+    const target = document.createElement('div')
+    target.id = 'mb-custom-target'
+    document.body.appendChild(target)
+    const el = mount({ portal: 'off', 'append-to': '#mb-custom-target' })
+    topItem(el, 'file').click()
+    const hosts = portalHosts()
+    expect(hosts.length, 'portal=off + 有效 append-to：仍按显式目标挂出').toBe(1)
+    expect(hosts[0]!.parentElement, '挂入显式 append-to 容器').toBe(target)
+    const sub = hosts[0]!.shadowRoot!.querySelector<HTMLElement>('[data-parent="file"]')!
+    expect(sub.classList.contains('open')).toBe(true)
+    // 移除 append-to（portal 仍为 off）→ 回退组件 shadow 原位（仍展开、无宿主）
+    el.removeAttribute('append-to')
+    expect(portalHosts().length, '移除 append-to 拆会话并回收宿主').toBe(0)
+    expect(el.shadowRoot!.querySelector('[data-parent="file"]'), '面板回退组件 shadow').toBe(sub)
+    expect(sub.classList.contains('open'), '回退挂载位置不关菜单').toBe(true)
+    expect(sub.style.position, '原位定位内联清空').toBe('')
+
+    // portal=off + 未命中 append-to 选择器 → 回退原位（不建宿主）
+    el.setAttribute('append-to', '#mb-missing-target')
+    topItem(el, 'file').click() // 收起
+    topItem(el, 'file').click() // 重新展开
+    expect(portalHosts().length, '未命中目标回退原位').toBe(0)
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[data-parent="file"]')?.classList.contains('open')).toBe(true)
+  })
+
   it('开态动态切 portal：off 即时还原 shadow（仍展开），on 重新挂出同一面板；dir 切换镜像 data-rtl', () => {
     const el = mount()
     topItem(el, 'file').click()

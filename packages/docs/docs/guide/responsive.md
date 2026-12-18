@@ -75,7 +75,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | --- | --- |
 | 表单下拉 | `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` 的下拉面板（PC 展开形态；移动端底部抽屉形态见下方豁免表）、`oas-auto-complete` / `oas-mentions` 建议面板、`oas-color-picker` 取色面板（`inline` 内嵌形态不 portal） |
 | 锚定下拉与提示 | `oas-dropdown` 菜单面板、`oas-popconfirm` 气泡、`oas-context-menu` 右键菜单、`oas-popover` 面板、`oas-tooltip` 提示、`oas-hover-card` 预览卡片 |
-| 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮、`oas-breadcrumb` 折叠「…」与项级下拉菜单、`oas-command` 命令面板、`oas-tour` 引导浮层 |
+| 导航与命令 | `oas-tabs` 的「更多」下拉与标签右键菜单（共用 `portal` 属性）、`oas-navigation-menu` 的 viewport 大面板 / overflow-panel 收纳弹层 / backdrop 遮罩（backdrop 随属性启用）、`oas-sidebar` 的移动抽屉层（遮罩 + 面板）/ 折叠态 flyout 悬浮面板 / 移动端触发钮、`oas-breadcrumb` 折叠「…」与项级下拉菜单、`oas-menubar` 桌面模式的一级下拉 /「···」收纳弹层 / 多级嵌套子菜单（移动端汉堡面板恒原位）、`oas-command` 命令面板、`oas-tour` 引导浮层 |
 | 高层浮层 | `oas-modal` 对话框与遮罩、`oas-drawer` 面板与遮罩（未设 `append-to` 时默认挂 body/全屏宿主，显式 `append-to` 优先）、`oas-upload` 图片预览与裁剪对话框（窄容器舞台缩放经 `data-crop-scale` 镜像保持）、`oas-bottom-sheet`（`passive` 内嵌驱动模式不 portal）、`oas-share-sheet`、`oas-backdrop`、`oas-curtain`、`oas-page-loading` |
 | 数据与业务 | `oas-table` 的过滤面板与单元格溢出提示（共用 `portal` 属性）、`oas-avatar-group` 折叠弹层、`oas-chart` 悬停浮层、`oas-kanban` 卡片移动菜单、`oas-coupon` 列表浮层（`list` 形态）、`oas-filter` 抽屉形态面板 |
 
@@ -90,7 +90,6 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 | 视口锚定组件 | `oas-back-top` / `oas-affix` / `oas-app-bar` / `oas-float-button` / `oas-speed-dial` / `oas-bottom-navigation` / `oas-offline`：`fixed` 视口锚定是功能本身；保留原位以支持放进抽屉 / 卡片等局部作用域并继承局部层叠上下文。祖先入场动画结束须归 `transform: none`，否则 `fixed` 会被捕获到该祖先。其中 `oas-float-button`（含 `group` / `menu` 模式）与 `oas-speed-dial` 的展开层 / 气泡相对固定宿主定位，天然不被文档流 `overflow: hidden` 裁剪、无需 portal；祖先 `transform` / `filter` 捕获约束同视口锚定组件 |
 | 全屏水印与全屏加载 | `oas-watermark[fullscreen]` / `oas-spin[fullscreen]`：保留原位以支持局部容器作用域（非 `fullscreen` 时为容器内 `absolute`）；同样要求祖先动画结束归 `transform: none` |
 | `oas-modal` / `oas-drawer` 的回退开关 | 两者未设 `append-to` 时默认 portal；仅当显式设 `portal="off"`（或 SSR 渲染段直出快照）时保持组件 shadow 原位 |
-| `oas-menubar` 子菜单 | 定位为窗口 / 工具栏级导航 chrome：多级子菜单采用组件内局部 `absolute` 级联（与菜单栏整体的悬停移出收起联动），不 portal；放进 `overflow: hidden` 容器会被裁剪，卡片 / 面板内需要菜单时请使用 `oas-dropdown` 或 `oas-navigation-menu` |
 | `oas-slider` 值气泡（`.thumb-tip`） | 拖拽过程中高频跟随滑块，保持组件内原位 `absolute`（避免每帧跨 shadow 定位开销）；宿主紧贴 `overflow: hidden` 边缘时请为滑块上下留出气泡空间 |
 | 非模态浮层的 `top-layer` 后端 | 目前仅 `oas-modal` / `oas-drawer` 提供 opt-in 试点；其余浮层统一走共享 portal + 层级账本协调（避免原生顶层栈序与账本冲突及引擎差异），后续视试点情况评估扩展 |
 | `oas-floating-panel` | 原位栖身的 `position: absolute` 拖拽面板：相对宿主锚点定位、随容器滚动、受祖先 `overflow: hidden` 裁剪；经共享层级账本登记参与跨浮层层级协调，不做 DOM 搬移（其子浮层仍默认 portal） |
@@ -108,7 +107,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 - **`oas-watermark` × 默认 portal 的 `Modal` / `Drawer`**：水印层与 portal 面板分属不同子树，局部水印无法跨树自动覆盖 portal 出去的弹窗；需在弹窗内容内组合 `<oas-watermark>`，或按业务使用 `fullscreen` 水印。
 - **父模态关闭级联收起**：父 `oas-modal` 关闭边沿按逻辑子树静默收起非模态子浮层（不派发 `oas-open-change` / `oas-cancel` / `oas-finish`；`oas-tour` 按既有契约派发 `oas-destroy`；嵌套 `oas-modal` / `oas-drawer` 不连带关闭）；受控宿主应在父模态关闭后同步清理本地 `open` 状态，避免后续重渲染回写重开。
 - **缩放画布与竖排书写**：`zoom` / `transform: scale()` 缩放画布内浮层保持 1× 尺寸（不随画布等比缩放）；`writing-mode: vertical-rl` 下物理方位（`left` / `right` / `top` / `bottom`）不自动翻转，均为当前已知边界。
-- **嵌入豁免边界（`menubar` / `slider` / 固定宿主悬浮钮）**：`oas-menubar` 定位为窗口 / 工具栏级导航 chrome，多级子菜单采用局部 `absolute` 级联并随菜单栏整体的悬停移出收起；卡片 / 面板内需要菜单时请使用 `oas-dropdown` 或 `oas-navigation-menu`。`oas-slider` 值气泡（`.thumb-tip`）拖拽时高频跟随滑块，保持原位 `absolute`；宿主紧贴 `overflow: hidden` 边缘时请为滑块上下留出气泡空间。`oas-float-button`（含 `group` / `menu` 模式）与 `oas-speed-dial` 宿主本身即 `fixed`，展开层相对固定宿主定位、无需 portal（祖先 `transform` / `filter` 捕获约束同视口锚定组件）。
+- **嵌入豁免边界（`slider` / 固定宿主悬浮钮）**：`oas-slider` 值气泡（`.thumb-tip`）拖拽时高频跟随滑块，保持原位 `absolute`；宿主紧贴 `overflow: hidden` 边缘时请为滑块上下留出气泡空间。`oas-float-button`（含 `group` / `menu` 模式）与 `oas-speed-dial` 宿主本身即 `fixed`，展开层相对固定宿主定位、无需 portal（祖先 `transform` / `filter` 捕获约束同视口锚定组件）。
 - **非模态浮层的 `top-layer` 后端**：目前仅 `oas-modal` / `oas-drawer` 提供 opt-in 试点，其余浮层统一走共享 portal + 层级账本协调（避免原生顶层栈序与账本冲突及引擎差异），后续视试点情况评估是否扩展。
 
 ## Fullscreen API 与全屏容器

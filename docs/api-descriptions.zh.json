@@ -2921,7 +2921,9 @@
       "orientation": "排列方向：`horizontal`（缺省）/ `vertical`（竖排：bar 纵向、一级下拉缺省向右弹、键盘上下移动顶级）",
       "breakpoint": "移动端断点（px，如 `600`）：视口宽度 ≤ 断点时 bar 折叠为汉堡按钮 + 弹出菜单（窄宽收纳）",
       "editable-shortcuts": "可编辑焦点内 shortcut 放行粒度：缺省 / `all`（默认——带 Ctrl/Cmd 的已定义 shortcut 与 F 功能键全部放行）/ `safe`（编辑键 Ctrl/Cmd + C/V/X/A/Z/Y 让路给浏览器原生编辑，其余照常放行）/ `none`（可编辑焦点内一律不放行）；非法值回落 all 并在开发环境告警一次，运行时切换即时生效",
-      "shortcuts-in-editable": "可编辑焦点内 shortcut 放行总开关（布尔，缺省关）：开启后焦点位于 `input` / `textarea` / `select` / `contenteditable`（含编辑器 contentDOM）时已定义 shortcut 一律照常派发，覆盖 `editable-shortcuts` 三态限制（编辑器场景宿主显式退出防误触基线）；缺省（关）行为不变，运行时切换即时生效"
+      "shortcuts-in-editable": "可编辑焦点内 shortcut 放行总开关（布尔，缺省关）：开启后焦点位于 `input` / `textarea` / `select` / `contenteditable`（含编辑器 contentDOM）时已定义 shortcut 一律照常派发，覆盖 `editable-shortcuts` 三态限制（编辑器场景宿主显式退出防误触基线）；缺省（关）行为不变，运行时切换即时生效",
+      "portal": "子菜单挂载开关：缺省 `on`（桌面模式一级下拉、「···」收纳弹层与多级嵌套子菜单经共享 portal 挂入 body 级宿主，逃逸 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 祖先捕获与裁剪）；`off` 回退组件 shadow 原位；显式 `append-to` 命中时优先于本开关；移动端汉堡面板、SSR 与内嵌他组件 shadow 恒原位",
+      "append-to": "显式挂载目标容器选择器：非空且命中时优先于 `portal` 开关（即使 `portal=\"off\"` 也挂入指定容器，不做全屏劫持/迁移）；选择器未命中或为空回退原位"
     },
     "events": {
       "oas-select": "选择某项，`detail: { value, kind?, checked? }`。`kind` 仅动作项（`kind: \"action\"`）出现，值为 `\"action\"`；checkbox 项带 `checked`（切换后勾选态）；radio 项 `detail.kind` 不出现",

@@ -374,6 +374,17 @@ onMounted(() => {
 })
 </script>
 
+## Embedding and default portal (portal / append-to)
+
+In desktop mode, the first-level dropdowns, the "···" overflow popup and nested multi-level submenus of `oas-menubar` portal into a body-level host (`.oas-portal-menubar`) by default through the shared portal facility: inside a glass navigation header with `transform` / `filter` / `backdrop-filter` or a rounded card with `overflow: hidden`, submenus still float fully outside without being clipped or mispositioned. `portal="off"` reverts to the in-place component shadow (defaults to `on`); an explicit `append-to="<selector>"` takes precedence over the `portal` switch (it still mounts into the specified container even with `portal="off"`, and falls back in-place when the selector does not match). The mobile hamburger panel, SSR rendering and menubars embedded inside another component's shadow (`getRootNode() !== document`) always stay in-place. In portal mode, hovering across hosts delays dismissal by 120ms (cancelled as soon as the pointer enters a panel), and submenus join the shared Esc layer (Esc closes only the menu without leaking through to an underlying modal) plus outside-pointer dismissal on desktop.
+
+```html
+<!-- Default: desktop submenus mount into a body-level host (escapes glass / overflow: hidden clipping) -->
+<oas-menubar items='...'></oas-menubar>
+<!-- An explicit target container takes precedence over the portal switch -->
+<oas-menubar portal="off" append-to="#header-overlay" items='...'></oas-menubar>
+```
+
 ## API
 
 ### oas-menubar
@@ -383,6 +394,7 @@ onMounted(() => {
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `align` | First-level popup alignment: `start` (default) / `center` / `end`; with `side` top/bottom it aligns on the horizontal axis, with left/right on the vertical axis | `string` | — |
+| `append-to` | Explicit target container selector: when non-empty and matched it takes precedence over the `portal` switch (even with `portal="off"` the panel mounts into the given container without fullscreen hijacking/migration); an unmatched or empty selector falls back in-place | `string` | — |
 | `breakpoint` | Mobile breakpoint (px, e.g. `600`): when the viewport width is ≤ the breakpoint the bar collapses into a hamburger button + popup menu (narrow-width folding) | `string` | — |
 | `close-on-select` | Global close switch: selecting a `kind:"action"` item closes the entire cascade by default (desktop menubar convention); `close-on-select="false"` keeps actions open too (whole-menu continuous selection); checkbox/radio group selections always stay open regardless of this value (continuous toggling/switching) — use the item-level `keepOpen` to keep individual actions open | `string` | — |
 | `disabled` | Disable the whole bar: top-level/sub-item clicks, keyboard navigation, shortcut hotkeys and Alt access keys are all blocked; visually desaturated | `boolean` | — |
@@ -392,6 +404,7 @@ onMounted(() => {
 | `offset` | Gap between the first-level popup and its trigger (px, default 4) | `string` | — |
 | `open` | Value of the currently open top-level menu (`open=""` closes all). Controlled attribute (in `observedAttributes`): an external `setAttribute('open', ...)` opens/switches/closes immediately; internal click/hover/keyboard changes write it back and dispatch `oas-open-change`, letting the host take over | `string` | — |
 | `orientation` | Arrangement direction: `horizontal` (default) / `vertical` (bar stacks vertically, first-level popups default to the right, arrow keys move top-level items up/down) | — | — |
+| `portal` | Submenu mounting switch: defaults to `on` (in desktop mode the first-level dropdowns, the "···" overflow popup and nested multi-level submenus portal into a body-level host via the shared portal facility, escaping ancestor `transform` / `filter` / `backdrop-filter` / `overflow: hidden` capture and clipping); `off` reverts to the in-place component shadow; an explicit matching `append-to` takes precedence over this switch; the mobile hamburger panel, SSR and menubars embedded in another component's shadow always stay in-place | `string` | `on` |
 | `shortcuts-in-editable` | Global pass-through toggle for shortcuts inside editable focus (boolean, off by default): when enabled, defined shortcuts fire as usual while focus is inside `input` / `textarea` / `select` / `contenteditable` (including editor contentDOMs), overriding the `editable-shortcuts` granularity modes (editor-style apps opt out of the mistouch-proof baseline explicitly); off (default) leaves behavior untouched, runtime changes take effect immediately | `string` | — |
 | `show-arrow` | Show a visual arrow on the popup pointing at the trigger | — | — |
 | `side` | First-level popup side: `bottom` (default horizontal) / `top` / `left` / `right` (default vertical); cascading submenus are unaffected | `string` | — |

@@ -1684,12 +1684,25 @@ export class OASMenubar extends OASElement {
     return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
   }
 
-  /** 当前子菜单 portal 是否生效：仅桌面 + portal 开启 + 直连 document（移动端汉堡 / SSR / 内嵌 shadow 恒原位） */
+  /** 显式 append-to 解析（空串返回 null；未命中选择器返回 null） */
+  private resolveAppendTarget(): HTMLElement | null {
+    const appendTo = this.getAttr('append-to', '').trim()
+    if (appendTo === '') return null
+    return resolveOverlayPortalTarget(appendTo, true)
+  }
+
+  /**
+   * 当前子菜单 portal 是否生效：
+   * 基础条件 = 桌面 + 已连接 + 直连 document（移动端汉堡 / SSR / 内嵌他组件 shadow 恒原位）；
+   * 其上显式 `append-to`（非空且选择器命中）优先于 `portal` 开关——与全库「`append-to` 优先」契约对齐；
+   * 无显式目标时才看 `portalOn()`（缺省 on，off 回退原位）。
+   */
   private portalActive(): boolean {
-    if (this.mobileMode) return false
-    if (!this.portalOn()) return false
-    if (!this.isConnected) return false
-    return this.getRootNode() === document
+    if (this.mobileMode || !this.isConnected) return false
+    if (this.getRootNode() !== document) return false
+    const appendTo = this.getAttr('append-to', '').trim()
+    if (appendTo !== '') return this.resolveAppendTarget() !== null
+    return this.portalOn()
   }
 
   /** 子菜单逻辑深度：一级 / 收纳弹层 = 1，多级嵌套按 chainOf 路径长度递增 */
@@ -1757,7 +1770,7 @@ export class OASMenubar extends OASElement {
     }
     const appendTo = this.getAttr('append-to', '').trim()
     const hasExplicitTarget = appendTo !== ''
-    const explicitTarget = hasExplicitTarget ? resolveOverlayPortalTarget(appendTo, true) : null
+    const explicitTarget = hasExplicitTarget ? this.resolveAppendTarget() : null
     // append-to 非空优先：选择器未命中回退原位（不挂 portal）
     if (hasExplicitTarget && !explicitTarget) {
       this.destroyAllPortals()
