@@ -3,7 +3,7 @@ import { OASElement } from '@oas-ui/core/oas-element'
 import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
 import { parseJsonArray } from '../../shared/json-array.js'
-import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { mountOverlayPortal, resolvePortalTarget, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { safeUrl } from '../../shared/safe-url.js'
@@ -1041,6 +1041,12 @@ export class OASCitation extends OASElement {
     }, ms)
   }
 
+  /** 触发器阻断（禁用或空态）：悬停/聚焦打开通道的公共 gate */
+  private isTriggerBlocked(): boolean {
+    if (this.hasAttr('disabled')) return true
+    return this.hasAttribute('data-empty')
+  }
+
   private onTriggerPointerDown = (): void => {
     this.pointerDownOnTrigger = true
   }
@@ -1050,7 +1056,7 @@ export class OASCitation extends OASElement {
     this.pointerDownOnTrigger = false
     if (fromPointer || this.suppressFocusOpen) return
     if (this.isCoarsePointer()) return
-    if (this.hasAttr('disabled') || this.hasAttribute('data-empty')) return
+    if (this.isTriggerBlocked()) return
     if (this.hasAttr('open')) return
     this.cancelPending()
     this.writeOpenAttr(true)
@@ -1058,7 +1064,7 @@ export class OASCitation extends OASElement {
 
   private onTriggerEnter = (): void => {
     if (this.isCoarsePointer()) return
-    if (this.hasAttr('disabled') || this.hasAttribute('data-empty')) {
+    if (this.isTriggerBlocked()) {
       this.cancelPending()
       return
     }
@@ -1067,7 +1073,7 @@ export class OASCitation extends OASElement {
     if (this.showTimer) return
     this.showTimer = setTimeout(() => {
       this.showTimer = null
-      if (this.hasAttr('disabled') || this.hasAttribute('data-empty') || this.hasAttr('open')) return
+      if (this.isTriggerBlocked() || this.hasAttr('open')) return
       this.writeOpenAttr(true)
     }, OPEN_DELAY)
   }
@@ -1341,29 +1347,16 @@ export class OASCitation extends OASElement {
 
   // —— portal ——
 
-  private portalOn(): boolean {
-    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
-  }
-
   private syncPortal(): void {
-    const sel = this.getAttr('append-to', '').trim()
-    const hasExplicitTarget = sel !== ''
-    let explicitTarget: HTMLElement | null = null
-    if (hasExplicitTarget) {
-      if (sel === 'body') explicitTarget = document.body
-      else {
-        try {
-          explicitTarget = document.querySelector(sel) as HTMLElement | null
-        } catch {
-          explicitTarget = null
-        }
-      }
-    }
-    if (
-      !this.card ||
-      !this.hasAttr('open') ||
-      (hasExplicitTarget ? !explicitTarget : !this.portalOn() || this.getRootNode() !== document)
-    ) {
+    const card = this.card
+    const { target: explicitTarget, usePortal } = resolvePortalTarget(
+      this,
+      this.getAttr('append-to', ''),
+      this.getAttr('portal', 'on'),
+    )
+    const isOpen = this.hasAttr('open')
+    const portalActive = card !== null && isOpen && usePortal
+    if (!portalActive || !card) {
       this.destroyPortal()
       return
     }
@@ -1384,7 +1377,7 @@ export class OASCitation extends OASElement {
       const session = mountOverlayPortal({
         component: 'citation',
         style: STYLE,
-        panel: this.card,
+        panel: card,
         owner: this,
         ...(explicitTarget ? { target: explicitTarget } : {}),
         zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',

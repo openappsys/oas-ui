@@ -1073,3 +1073,38 @@ export function coordinateOverlayHostZ(host: HTMLElement, exclude?: Element): vo
 export function portalHostClass(component: string): string {
   return `${HOST_CLASS_PREFIX}${component}`
 }
+
+/** 浮层 portal 挂载目标解析结果 */
+export interface PortalTargetResolution {
+  /** 是否由显式 append-to 指定目标 */
+  explicit: boolean
+  /** 显式目标元素（未设 append-to、选择器未命中或非法时为 null） */
+  target: HTMLElement | null
+  /** 是否应挂载到 portal（显式目标命中优先；缺省要求 portal 开启且宿主直连 document） */
+  usePortal: boolean
+}
+
+/**
+ * 统一解析浮层 portal 挂载目标（多组件共享的挂载前导判定）：
+ * - 显式 `append-to` 优先：`body` 直取 body，其余走 querySelector，非法选择器静默回落原位；
+ * - 未设 `append-to`：`portal` 非 `off`（大小写不敏感）且宿主根节点直连 `document`
+ *   才挂默认 portal（嵌套 shadow / 断连宿主回退原位）。
+ * 只读纯函数，不修改 DOM。
+ */
+export function resolvePortalTarget(owner: Element, appendTo: string, portalAttr: string): PortalTargetResolution {
+  const sel = appendTo.trim()
+  const explicit = sel !== ''
+  let target: HTMLElement | null = null
+  if (explicit) {
+    try {
+      target = sel === 'body' ? document.body : (document.querySelector(sel) as HTMLElement | null)
+    } catch {
+      // 非法选择器：保持 null 回落原位
+    }
+  }
+  return {
+    explicit,
+    target,
+    usePortal: explicit ? !!target : portalAttr.trim().toLowerCase() !== 'off' && owner.getRootNode() === document,
+  }
+}

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   mountOverlayPortal,
   portalHostClass,
+  resolvePortalTarget,
   getActiveOverlayMaxZ,
   getActivePortalHosts,
   isTopLayerDialogSupported,
@@ -1629,5 +1630,69 @@ describe('shared/overlay-portal', () => {
         expect(s.host.shadowRoot!.contains(panel)).toBe(true)
       },
     )
+  })
+})
+
+describe('resolvePortalTarget', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('显式 append-to 优先：body 与选择器命中目标，非法/未命中选择器回落原位且不抛错', () => {
+    const owner = document.createElement('span')
+    document.body.appendChild(owner)
+    const container = document.createElement('div')
+    container.id = 'portal-dest'
+    document.body.appendChild(container)
+
+    expect(resolvePortalTarget(owner, ' body ', 'on')).toEqual({
+      explicit: true,
+      target: document.body,
+      usePortal: true,
+    })
+    expect(resolvePortalTarget(owner, '#portal-dest', 'off')).toEqual({
+      explicit: true,
+      target: container,
+      usePortal: true,
+    })
+    expect(resolvePortalTarget(owner, ':::not-a-selector', 'on')).toEqual({
+      explicit: true,
+      target: null,
+      usePortal: false,
+    })
+    expect(resolvePortalTarget(owner, '#missing-target', 'on')).toEqual({
+      explicit: true,
+      target: null,
+      usePortal: false,
+    })
+  })
+
+  it('未设 append-to：portal 非 off 且直连 document 才挂默认 portal，嵌套 shadow 与断连宿主回退原位', () => {
+    const owner = document.createElement('span')
+    document.body.appendChild(owner)
+    expect(resolvePortalTarget(owner, '', 'on')).toEqual({ explicit: false, target: null, usePortal: true })
+    expect(resolvePortalTarget(owner, '   ', '')).toEqual({ explicit: false, target: null, usePortal: true })
+    expect(resolvePortalTarget(owner, '', ' OFF ')).toEqual({ explicit: false, target: null, usePortal: false })
+    expect(resolvePortalTarget(owner, '', 'off')).toEqual({ explicit: false, target: null, usePortal: false })
+
+    const detached = document.createElement('span')
+    expect(resolvePortalTarget(detached, '', 'on')).toEqual({ explicit: false, target: null, usePortal: false })
+
+    const wrapper = document.createElement('div')
+    document.body.appendChild(wrapper)
+    const shadow = wrapper.attachShadow({ mode: 'open' })
+    const nested = document.createElement('span')
+    shadow.appendChild(nested)
+    expect(resolvePortalTarget(nested, '', 'on')).toEqual({ explicit: false, target: null, usePortal: false })
+
+    // 嵌套 shadow 下显式目标仍优先
+    const dest = document.createElement('div')
+    dest.id = 'nested-dest'
+    document.body.appendChild(dest)
+    expect(resolvePortalTarget(nested, '#nested-dest', 'on')).toEqual({
+      explicit: true,
+      target: dest,
+      usePortal: true,
+    })
   })
 })
