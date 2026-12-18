@@ -14,6 +14,7 @@ import '../../form/select/index.js'
 import '../../form/tree-select/index.js'
 import '../../navigation/command/index.js'
 import '../../navigation/tour/index.js'
+import '../../conversation/citation/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
@@ -3331,6 +3332,32 @@ describe('默认 portal（portal 缺省 on）', () => {
         sel.remove()
         el.remove()
       }
+    }
+  })
+
+  it('关闭边沿级联收起 oas-citation（默认 portal 到 body）：open 清除、portal 宿主清零、不误发 oas-open-change', () => {
+    const el = new OASModal()
+    el.setAttribute('no-close-btn', '')
+    el.setAttribute('no-footer', '')
+    const cite = document.createElement('oas-citation') as HTMLElement & { open: boolean }
+    cite.setAttribute('source', JSON.stringify({ title: 'OAS-UI 工程规范', url: 'https://example.com/spec' }))
+    el.appendChild(cite)
+    const changes: boolean[] = []
+    cite.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail.open))
+    document.body.appendChild(el)
+    try {
+      el.setAttribute('visible', '')
+      cite.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!.click()
+      expect(cite.hasAttribute('open'), '前置：citation 已开').toBe(true)
+      expect(document.querySelectorAll('.oas-portal-citation').length).toBeGreaterThanOrEqual(1)
+      changes.length = 0
+      el.removeAttribute('visible')
+      expect(cite.hasAttribute('open'), 'modal 关闭边沿清除 citation open').toBe(false)
+      expect(document.querySelectorAll('.oas-portal-citation').length, 'citation portal 宿主清零').toBe(0)
+      expect(changes, '级联收起走宿主写属性静默（不误发 oas-open-change）').toEqual([])
+    } finally {
+      cite.remove()
+      el.remove()
     }
   })
 

@@ -492,6 +492,9 @@ export class OASCitation extends OASElement {
   private slotBridgeObserver: MutationObserver | null = null
   private releaseOverlayLayer: (() => void) | null = null
 
+  /** title 插槽分配节点文本观察器（纯文本动态更新刷新可访问名） */
+  private titleObserver: MutationObserver | null = null
+
   /** 共享 Esc 层释放句柄 */
   private releaseEscape: (() => void) | null = null
   /** 外点 pointerdown 监听是否已挂 */
@@ -683,7 +686,30 @@ export class OASCitation extends OASElement {
     for (const slot of this.shadow.querySelectorAll('slot')) {
       slot.addEventListener('slotchange', this.onSlotChange)
     }
+    this.observeTitleSlot()
     this.onCleanup(() => this.teardownSession())
+  }
+
+  /** 观察 title 插槽已分配节点：纯文本 characterData 变化不派发 slotchange，需轻量观察刷新可访问名 */
+  private observeTitleSlot(): void {
+    this.titleObserver?.disconnect()
+    if (typeof MutationObserver !== 'function') return
+    const slot = this.shadow.querySelector<HTMLSlotElement>('slot[name="title"]')
+    if (!slot) return
+    const nodes = slot.assignedNodes()
+    if (nodes.length === 0) return
+    if (!this.titleObserver) {
+      this.titleObserver = new MutationObserver(() => {
+        this.refreshTriggerAccessibleName()
+      })
+    }
+    for (const node of nodes) {
+      try {
+        this.titleObserver.observe(node, { childList: true, subtree: true, characterData: true })
+      } catch {
+        // 非 Node 目标/环境不支持时静默忽略
+      }
+    }
   }
 
   /** 断连/重绑兜底销毁：会话、全局监听、计时器、Esc 层全部回收（幂等） */
@@ -701,6 +727,8 @@ export class OASCitation extends OASElement {
     this.syncOutside(false)
     this.stopScrollWatch()
     this.destroyPortal()
+    this.titleObserver?.disconnect()
+    this.titleObserver = null
     this.pointerDownOnTrigger = false
   }
 
@@ -1195,6 +1223,7 @@ export class OASCitation extends OASElement {
   }
 
   private onSlotChange = (): void => {
+    this.observeTitleSlot()
     this.syncSlotWrappers()
     this.refreshTriggerAccessibleName()
     if (this.hasAttr('open')) this.position()
@@ -1372,9 +1401,10 @@ export class OASCitation extends OASElement {
       if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
         this.slotBridgeObserver = new MutationObserver((records) => {
           if (!this.portalSession || this.portalSyncing) return
-          // 桥接搬出只产生 removedNodes；仅宿主侧新增子节点才需重新桥接（防自触发 update 回环/重复桥接抖动）
+          // 桥接搬出只产生 removedNodes；仅宿主侧新增子节点时补桥接（不直接 update：
+          // 桥接入宿主 light DOM 后由 onHostMutation 统一触发唯一一次 update）
           if (!records.some((record) => record.addedNodes.length > 0)) return
-          this.update()
+          this.portalSession.bridgeSlots()
         })
         this.slotBridgeObserver.observe(this, { childList: true })
       }

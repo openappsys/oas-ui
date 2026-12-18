@@ -777,6 +777,39 @@ test('开态追加 description 插槽后卡片位置重算且不溢出视口', a
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
+test('父 modal 关闭级联收起 citation：open 清除、portal 宿主清零、不误发 oas-open-change', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation', 'oas-modal'],
+    body: `<oas-modal id="cite-parent-modal" visible title="父层对话框">
+      <div style="padding:16px">
+        <oas-citation id="cite-in-parent" number="1" source='${SOURCE}'></oas-citation>
+      </div>
+    </oas-modal>`,
+  })
+  await up(page, '#cite-in-parent')
+  await page.evaluate(() => {
+    const w = window as unknown as { __citeCascadeChanges: boolean[] }
+    w.__citeCascadeChanges = []
+    document.getElementById('cite-in-parent')!.addEventListener('oas-open-change', (e) => {
+      w.__citeCascadeChanges.push((e as CustomEvent).detail.open)
+    })
+  })
+  await page.locator('#cite-in-parent [part="trigger"]').click()
+  await waitOpen(page, 'cite-in-parent')
+  await page.evaluate(() => {
+    ;(window as unknown as { __citeCascadeChanges: boolean[] }).__citeCascadeChanges = []
+    document.getElementById('cite-parent-modal')!.removeAttribute('visible')
+  })
+  await waitClosed(page, 'cite-in-parent')
+  const state = await page.evaluate(() => ({
+    open: document.getElementById('cite-in-parent')!.hasAttribute('open'),
+    hosts: document.querySelectorAll('.oas-portal-citation').length,
+    changes: (window as unknown as { __citeCascadeChanges: boolean[] }).__citeCascadeChanges,
+  }))
+  expect(state, '父 modal 关闭边沿级联收起 citation 且静默').toEqual({ open: false, hosts: 0, changes: [] })
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
 test('portal="off" 原位与 append-to 显式目标：原位不建宿主、显式目标挂入指定容器', async ({ page }) => {
   const errors = await gotoFixture(page, {
     waitFor: ['oas-citation'],

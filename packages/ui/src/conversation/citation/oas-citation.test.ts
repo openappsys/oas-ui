@@ -147,15 +147,16 @@ describe('oas-citation', () => {
     expect(triggerOf(slotted).getAttribute('aria-label')).toBe('引用 1：自定义标题')
   })
 
-  it('Label in Name：title 插槽可见文本进入可访问名（单/多出处、slotchange 刷新），number 变体仍用数据标题', () => {
+  it('Label in Name：title 插槽可见文本进入可访问名（单/多出处、真实文本更新刷新），number 变体仍用数据标题', async () => {
     const el = mount(
       { variant: 'label', sources: JSON.stringify(MULTI.slice(0, 2)) },
       '<span slot="title">可见标题</span>',
     )
     expect(triggerOf(el).getAttribute('aria-label')).toBe('引用 2：可见标题 等 2 个来源')
     const titleSpan = el.querySelector<HTMLElement>('[slot="title"]')!
+    // 真实纯文本节点变化（不手动派发 slotchange）→ 轻量 MutationObserver 刷新可访问名
     titleSpan.textContent = '更新后的标题'
-    el.shadowRoot!.querySelector('slot[name="title"]')!.dispatchEvent(new Event('slotchange'))
+    await flushSlotChange()
     expect(triggerOf(el).getAttribute('aria-label')).toBe('引用 2：更新后的标题 等 2 个来源')
 
     const emptySlot = mount({ variant: 'label', source: JSON.stringify(SOURCE) }, '<span slot="title">   </span>')
@@ -165,6 +166,23 @@ describe('oas-citation', () => {
     const numberWithSlot = mount({ source: JSON.stringify(SOURCE) }, '<span slot="title">可见标题</span>')
     // number 变体不展示 label 插槽，可访问名不被不可见文本改写成 Label-in-Name 冲突
     expect(triggerOf(numberWithSlot).getAttribute('aria-label')).toBe('引用 1：OAS-UI 工程规范')
+  })
+
+  it('title 插槽文本观察：断连后修改文本不触发更新、重连后恢复刷新（零监听泄漏）', async () => {
+    const el = mount({ variant: 'label', source: JSON.stringify(SOURCE) }, '<span slot="title">初始标题</span>')
+    const trigger = triggerOf(el)
+    const titleSpan = el.querySelector<HTMLElement>('[slot="title"]')!
+    expect(trigger.getAttribute('aria-label')).toBe('引用 1：初始标题')
+    el.remove()
+    titleSpan.textContent = '断连后标题'
+    await flushSlotChange()
+    expect(trigger.getAttribute('aria-label'), '断连后文本改动不触发更新（观察已断开）').toBe('引用 1：初始标题')
+    document.body.appendChild(el)
+    await flushSlotChange()
+    expect(trigger.getAttribute('aria-label'), '重连后恢复观察并同步最新文本').toBe('引用 1：断连后标题')
+    titleSpan.textContent = '重连后更新'
+    await flushSlotChange()
+    expect(trigger.getAttribute('aria-label')).toBe('引用 1：重连后更新')
   })
 
   it('多出处：sources 列表纵向渲染；合法 URL 渲染外链；危险/缺失 URL 降级纯文本', () => {
@@ -854,8 +872,8 @@ describe('oas-citation', () => {
     const afterBridge = spy.mock.calls.length
     await new Promise((r) => setTimeout(r, 30))
     expect(spy.mock.calls.length, '桥接搬出不得自触发 update 回环').toBe(afterBridge)
-    // slotBridgeObserver（owner 新增）+ onHostMutation（桥接入宿主 light DOM）最多各触发一次
-    expect(afterBridge - afterOpen, '新增 slotted 节点触发桥接 update 次数有界').toBeLessThanOrEqual(3)
+    // slotBridgeObserver 只补 bridgeSlots，onHostMutation 统一触发唯一一次 update
+    expect(afterBridge - afterOpen, '新增 slotted 节点只触发一次桥接 update').toBeLessThanOrEqual(2)
     expect(document.querySelectorAll('.oas-portal-citation').length).toBe(1)
     spy.mockRestore()
   })
