@@ -535,6 +535,11 @@ export const ja: LocaleMessages = {
   'datePicker.shortcutThisQuarter': '今四半期',
 
   // conversation（チャットファミリー）
+  'citation.trigger': '引用 {number}：{title}',
+  'citation.triggerMulti': '引用 {number}：{title} など {count} 件の出典',
+  'citation.cardLabel': '出典の詳細：{title}',
+  'citation.cardLabelMulti': '出典の詳細：{title} など {count} 件',
+  'citation.empty': '出典なし',
   'bubble.loading': '入力中…',
   'bubble.reactions': 'リアクション',
   'attachment.remove': '{name} を削除',

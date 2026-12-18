@@ -508,6 +508,7 @@ import './data/barrage/index.js'
 
 import './conversation/bubble/index.js'
 import './conversation/attachment/index.js'
+import './conversation/citation/index.js'
 import './conversation/message-scroller/index.js'
 import './conversation/marker/index.js'
 import './conversation/message-row/index.js'
@@ -713,6 +714,13 @@ export type {
 export { OASAttachment } from './conversation/attachment/oas-attachment.js'
 export type { AttachmentState, AttachmentSize } from './conversation/attachment/oas-attachment.js'
 export { OASAttachmentGroup } from './conversation/attachment/oas-attachment-group.js'
+export { OASCitation } from './conversation/citation/oas-citation.js'
+export type {
+  CitationClickDetail,
+  CitationOpenChangeDetail,
+  CitationSource,
+  CitationVariant,
+} from './conversation/citation/oas-citation.js'
 export { OASMessageScroller } from './conversation/message-scroller/oas-message-scroller.js'
 export type {
   ScrollerDefaultPosition,

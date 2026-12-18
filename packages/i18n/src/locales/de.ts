@@ -535,6 +535,11 @@ export const de: LocaleMessages = {
   'datePicker.shortcutThisQuarter': 'Dieses Quartal',
 
   // conversation (Chat-Familie)
+  'citation.trigger': 'Zitat {number}: {title}',
+  'citation.triggerMulti': 'Zitat {number}: {title} ({count} Quellen)',
+  'citation.cardLabel': 'Quellendetails: {title}',
+  'citation.cardLabelMulti': 'Quellendetails: {title} ({count} Quellen)',
+  'citation.empty': 'Keine Quelle',
   'bubble.loading': 'Schreibt…',
   'bubble.reactions': 'Reaktionen',
   'attachment.remove': '{name} entfernen',

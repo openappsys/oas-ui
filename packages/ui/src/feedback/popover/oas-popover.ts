@@ -2487,12 +2487,12 @@ export class OASPopover extends OASElement {
     this.scheduleScrollWork()
   }
 
-  /** 父层关闭时级联关闭嵌套子浮层（popover / tooltip / hover-card / dropdown / popconfirm）。
+  /** 父层关闭时级联关闭嵌套子浮层（popover / tooltip / hover-card / citation / dropdown / popconfirm）。
    *  语义口径：父层移除子层 open 属性等同「宿主写属性」，子层静默吸收、不回派 oas-open-change
    *  （与全库受控口径一致；宿主需感知级联结果时观察子层 open 属性或用 MutationObserver）。
    *  不做 hover-card 组内那种内部写：父层无法安全调用异类组件的私有写入口。 */
   private closeNested(): void {
-    const sel = 'oas-popover, oas-tooltip, oas-hover-card, oas-dropdown, oas-popconfirm'
+    const sel = 'oas-popover, oas-tooltip, oas-hover-card, oas-citation, oas-dropdown, oas-popconfirm'
     const scopes: ParentNode[] = this.portalSession ? [this, this.portalSession.host] : [this]
     for (const scope of scopes) {
       scope.querySelectorAll<HTMLElement>(sel).forEach((el) => el.removeAttribute('open'))

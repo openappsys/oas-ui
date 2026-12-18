@@ -1458,7 +1458,7 @@ export class OASModal extends OASElement {
 
   /**
    * 关闭边沿级联收起本模态逻辑子树内的非模态子浮层（默认 portal 与 portal="off" 同规）：
-   * - open 属性族（popover / tooltip / hover-card / tour 等）经宿主写属性口径移除 open，
+   * - open 属性族（popover / tooltip / hover-card / tour / citation 等）经宿主写属性口径移除 open，
    *   子组件静默吸收，不误发 oas-cancel / oas-finish / oas-open-change（tour 外部移除 open
    *   按既有契约派发 oas-destroy 生命周期事件）；
    * - select / tree-select 双模展开走 open=false 静默收起；breadcrumb 调 closeDropdowns()；
@@ -1476,7 +1476,7 @@ export class OASModal extends OASElement {
     const childHosts = collectLogicalPortalHosts(ownHost ? [this, ownHost] : [this])
     const scopes: ParentNode[] = [this, ...(ownHost ? [ownHost] : []), ...childHosts]
     const selector =
-      'oas-breadcrumb, oas-popover, oas-tooltip, oas-hover-card, oas-select, oas-tree-select, oas-command, oas-tour, ' +
+      'oas-breadcrumb, oas-popover, oas-tooltip, oas-hover-card, oas-citation, oas-select, oas-tree-select, oas-command, oas-tour, ' +
       'oas-dropdown, oas-popconfirm, oas-cascader, oas-auto-complete, oas-combobox, ' +
       'oas-date-picker, oas-time-picker, oas-color-picker'
     const seen = new Set<Element>()

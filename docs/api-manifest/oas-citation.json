@@ -1,0 +1,188 @@
+{
+  "className": "OASCitation",
+  "sourceFile": "packages/ui/src/conversation/citation/oas-citation.ts",
+  "attrs": [
+    {
+      "name": "variant",
+      "type": "string",
+      "default": "number",
+      "observed": true
+    },
+    {
+      "name": "number",
+      "default": "",
+      "observed": true
+    },
+    {
+      "name": "source",
+      "default": "",
+      "observed": true
+    },
+    {
+      "name": "sources",
+      "default": "",
+      "observed": true
+    },
+    {
+      "name": "open",
+      "observed": true
+    },
+    {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
+      "name": "append-to",
+      "type": "string",
+      "default": "",
+      "observed": true
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "observed": true
+    }
+  ],
+  "props": [
+    {
+      "name": "source",
+      "type": "CitationSource | null | undefined"
+    },
+    {
+      "name": "sources",
+      "type": "CitationSource[] | null | undefined"
+    },
+    {
+      "name": "number",
+      "type": "number | string | null | undefined"
+    },
+    {
+      "name": "open",
+      "type": "boolean"
+    }
+  ],
+  "methods": [],
+  "events": [
+    {
+      "name": "oas-open-change",
+      "detail": "{ open: openTransition }"
+    },
+    {
+      "name": "oas-click",
+      "detail": "{ number: this.effectiveNumber(sources), source: { ...first }, sources: sources.map((source) => ({ ...source })), originalEvent: e, } satisfies CitationClickDetail"
+    }
+  ],
+  "slots": [
+    {
+      "name": ""
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "title"
+    }
+  ],
+  "parts": [
+    {
+      "name": "card"
+    },
+    {
+      "name": "host"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "label",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "number",
+      "visualProps": [
+        "disabled",
+        "variant"
+      ]
+    },
+    {
+      "name": "source"
+    },
+    {
+      "name": "source-link"
+    },
+    {
+      "name": "source-title"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "disabled",
+        "variant"
+      ]
+    }
+  ],
+  "cssVars": [
+    {
+      "name": "--oas-citation-number-size",
+      "default": "0.75em",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-citation-radius",
+      "default": "var(--oas-radius-full, 999px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-full, 999px)"
+    },
+    {
+      "name": "--oas-citation-color",
+      "default": "var(--oas-color-primary-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary-text)",
+      "defaultToken": "--oas-color-primary-text"
+    },
+    {
+      "name": "--oas-citation-border",
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
+    },
+    {
+      "name": "--oas-citation-bg",
+      "default": "color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+      "defaultToken": "--oas-color-primary"
+    },
+    {
+      "name": "--oas-citation-label-max-width",
+      "default": "14em",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-citation-card-width",
+      "default": "320px",
+      "visibility": "public"
+    },
+    {
+      "name": "--oas-glass-blur",
+      "default": "none",
+      "visibility": "public"
+    }
+  ],
+  "unresolved": []
+}

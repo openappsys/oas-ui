@@ -541,6 +541,11 @@ export const zhCN = {
   'bottomSheet.detentFull': '面板已全展开',
 
   // conversation（会话族：bubble/attachment/message-scroller/message-row）
+  'citation.trigger': '引用 {number}：{title}',
+  'citation.triggerMulti': '引用 {number}：{title} 等 {count} 个来源',
+  'citation.cardLabel': '出处详情：{title}',
+  'citation.cardLabelMulti': '出处详情：{title} 等 {count} 个来源',
+  'citation.empty': '暂无出处',
   'bubble.loading': '正在输入…',
   'bubble.reactions': '表情回应',
   'attachment.remove': '移除 {name}',

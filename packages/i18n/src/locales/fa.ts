@@ -539,6 +539,11 @@ export const fa: LocaleMessages = {
   'bottomSheet.detentFull': 'پنل کاملاً باز است',
 
   // conversation (خانواده گفتگو: bubble/attachment/message-scroller/message-row)
+  'citation.trigger': 'ارجاع {number}: {title}',
+  'citation.triggerMulti': 'ارجاع {number}: {title} ({count} منبع)',
+  'citation.cardLabel': 'جزئیات منبع: {title}',
+  'citation.cardLabelMulti': 'جزئیات منبع: {title} ({count} منبع)',
+  'citation.empty': 'بدون منبع',
   'bubble.loading': 'در حال نوشتن…',
   'bubble.reactions': 'واکنش‌ها',
   'attachment.remove': 'حذف {name}',

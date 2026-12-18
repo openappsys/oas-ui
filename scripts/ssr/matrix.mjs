@@ -114,6 +114,11 @@ function buildMatrix() {
     const ssr = wl.has(tag) ? 'whitelist' : 'no-ssr'
     const entry = ns.get(tag)
     const source = exists(join(ROOT, sourceFile)) ? read(join(ROOT, sourceFile)) : ''
+    // 单测误标修复：同名 oas-<name>.test.ts 或同目录任一 *.test.ts（拆分为多文件的组件如 gantt/resource）
+    const sourceDir = dirname(join(ROOT, sourceFile))
+    const unitTest =
+      exists(join(ROOT, sourceFile.replace(/\.ts$/, '.test.ts'))) ||
+      (exists(sourceDir) && readdirSync(sourceDir).some((file) => file.endsWith('.test.ts')))
     const row = {
       tag,
       family: familyOf(sourceFile),
@@ -126,7 +131,7 @@ function buildMatrix() {
       entry: ssr === 'whitelist' ? tagEntry[tag] : null,
       hasTemplate: /\btemplate\s*\(/.test(source),
       hasHydrate: /\bhydrate\s*\(/.test(source),
-      unitTest: exists(join(ROOT, sourceFile.replace(/\.ts$/, '.test.ts'))),
+      unitTest,
       dsdFixture: ssr === 'whitelist' ? dsd.includes(tag) : false,
       docsZh: exists(join(DOCS_ZH, `${page}.md`)),
       docsEn: exists(join(DOCS_EN, `${page}.md`)),

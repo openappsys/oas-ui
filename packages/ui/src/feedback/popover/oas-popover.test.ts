@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPopover } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import '../tooltip/index.js' // 副作用：确保 oas-tooltip 已注册（嵌套关闭断言用）
+import '../../conversation/citation/index.js' // 副作用：确保 oas-citation 已注册（嵌套级联关闭断言用）
 // 右键族（右键光标定位 / 触屏长按 / 断点响应）为 contextmenu 能力包；本文件含 P20/P23
 // 全链路用例。主路径 index 已默认含该能力（v2.5.0 语义：主路径内置能力包），此处显式
 // import 为幂等冗余（与族包/全量入口同注册路径）。
@@ -376,6 +377,24 @@ describe('OASPopover', () => {
       expect(parentEvents).toEqual([false])
       expect(childEvents, '级联关闭静默（子层视为宿主写属性）').toEqual([])
       expect(child.hasAttribute('open')).toBe(false)
+    })
+
+    it('父层关闭级联收起嵌套 oas-citation：open 清除、portal 宿主清零、不误发 oas-open-change', () => {
+      const parent = mount({ title: '父', open: '' })
+      const cite = document.createElement('oas-citation') as HTMLElement & { open: boolean }
+      cite.setAttribute('source', JSON.stringify({ title: 'OAS-UI 工程规范', url: 'https://example.com/spec' }))
+      parent.appendChild(cite)
+      const changes: boolean[] = []
+      cite.addEventListener('oas-open-change', (e) => changes.push((e as CustomEvent).detail.open))
+      cite.open = true
+      expect(cite.hasAttribute('open'), '前置：citation 已开').toBe(true)
+      expect(document.querySelectorAll('.oas-portal-citation').length).toBeGreaterThanOrEqual(1)
+      changes.length = 0
+      parent.removeAttribute('open')
+      expect(cite.hasAttribute('open'), 'popover 关闭边沿清除 citation open').toBe(false)
+      expect(document.querySelectorAll('.oas-portal-citation').length, 'citation portal 宿主清零').toBe(0)
+      expect(changes, '级联收起静默（不误发 oas-open-change）').toEqual([])
+      cite.remove()
     })
   })
 

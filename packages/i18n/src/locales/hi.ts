@@ -538,6 +538,11 @@ export const hi: LocaleMessages = {
   'bottomSheet.detentFull': 'शीट पूरी खुली है',
 
   // conversation (चैट फ़ैमिली: bubble/attachment/message-scroller/message-row)
+  'citation.trigger': 'उद्धरण {number}: {title}',
+  'citation.triggerMulti': 'उद्धरण {number}: {title} ({count} स्रोत)',
+  'citation.cardLabel': 'स्रोत विवरण: {title}',
+  'citation.cardLabelMulti': 'स्रोत विवरण: {title} ({count} स्रोत)',
+  'citation.empty': 'कोई स्रोत नहीं',
   'bubble.loading': 'टाइप कर रहे हैं…',
   'bubble.reactions': 'रिएक्शन',
   'attachment.remove': '{name} हटाएँ',

@@ -707,6 +707,9 @@ test.beforeAll(async () => {
     ),
     renderToString('oas-bubble', {}, '<p>你好，这是一条消息</p>'),
     renderToString('oas-attachment', { name: '需求文档.pdf', detail: '2.4 MB' }, '', { locale: 'zh-CN' }),
+    renderToString('oas-citation', { source: '{"title":"OAS-UI 工程规范","url":"https://example.com"}' }, '', {
+      locale: 'zh-CN',
+    }),
     renderToString('oas-message-scroller', { label: '会话消息' }, '<p>消息一</p><p>消息二</p>'),
     renderToString('oas-marker', { variant: 'border' }, '分组标记'),
     renderToString(

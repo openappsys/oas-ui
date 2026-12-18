@@ -535,6 +535,11 @@ export const ko: LocaleMessages = {
   'datePicker.shortcutThisQuarter': '이번 분기',
 
   // conversation(대화 패밀리)
+  'citation.trigger': '인용 {number}: {title}',
+  'citation.triggerMulti': '인용 {number}: {title} 외 {count}개 출처',
+  'citation.cardLabel': '출처 정보: {title}',
+  'citation.cardLabelMulti': '출처 정보: {title} 외 {count}개',
+  'citation.empty': '출처 없음',
   'bubble.loading': '입력 중…',
   'bubble.reactions': '반응',
   'attachment.remove': '{name} 제거',

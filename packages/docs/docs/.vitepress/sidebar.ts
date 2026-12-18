@@ -272,6 +272,7 @@ export const componentSidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Attachment 附件', link: '/components/attachment' },
       { text: 'Bubble 气泡', link: '/components/bubble' },
+      { text: 'Citation 引用标注', link: '/components/citation' },
       { text: 'Marker 会话标记', link: '/components/marker' },
       { text: 'MessageActions 消息操作', link: '/components/message-actions' },
       { text: 'MessageRow 消息行', link: '/components/message-row' },
