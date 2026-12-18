@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：废弃 API 迁移检查与安全自动修复
+
+- 形态：① **迁移检查脚本**：新增零依赖 `scripts/doctor/migrate.mjs`（`pnpm run migrate <目标> [--apply] [--json]`），以 `docs/deprecations.json` 为唯一台账，按字段推导 `auto-fixable`（17 条非 removed 别名：表单 `prefix`/`suffix`→`prefix-text`/`suffix-text`、`mentions` `prefix`→`trigger`、`opened`/`closed`→`after-open`/`after-close`、`exceed`→`exceed-limit`、`after-show`→`after-open`）与 `manual`（5 条 removed 态方法/导出/CSS 变量/包入口）。② **安全写入**：默认 dry-run 只读输出 `文件:行:列`、状态、`removeIn` 与建议；`--apply` 仅对模板/JSX 中词边界清晰的安全别名机械替换（写前内存全量校验切片/区间/长度、写后复检清零、异常回滚、二次运行幂等）。③ **WebKit 焦点断言契约修正**：`overlay-default-portal.spec.ts` 不再断言 WebKit 原生 Tab 跨嵌套 shadow + slot 边界推进到取消钮，改为断言中间项 Tab 不 `preventDefault` 劫持、不落地 `BODY`，并显式聚焦取消钮验证圈首末确定性回绕，其余同步深焦点读取改 `expect.poll`。
+- 边界与不做项：`removed` 态、方法/导出/CSS 变量/包入口及跨条目映射不唯一的条目一律只报 `manual`，绝不自动改写；扫描范围为 `.html/.vue/.tsx/.jsx/.ts/.js`（不含独立 `.css`）；不改组件运行时行为。
+- 验收：`migrate.test.mjs` 11 条自测（dry-run 零写入、四态分级、词边界防误伤、`--apply` 幂等与回滚、CLI 退出码与 `--json`）随 `release:check:test` 全绿；`overlay-default-portal.spec.ts` 三引擎全绿、WebKit 目标用例 8 并发重复全绿；中英《AI / Agent 接入》指南结构对齐。
+
+---
+
 ## 未发布：单测拆分与轻量 e2e fixture 通道
 
 - 形态：① **超长单测拆分**：`oas-resource.test.ts` 拆为 basic / leveling / virtual / optin 四件，`oas-gantt.test.ts` 拆为 render / interact / create / schedule / resource 五件（共享辅助提取为 `*-test-utils.ts`），断言计数逐一相等（801 / 1677）。② **虚拟滚动单测提速**：`array-table/virtual.test.ts` 行模板去除与窗口断言无关的 `oas-form-item` 重复包装，超窗行数收敛为语义最小集，保留 1000 行性能冒烟与全部窗口/重编号/越窗边界断言。③ **轻量 e2e fixture**：`qa-regression/helpers.ts` 新增 `gotoFixture`（虚拟路由直出内联 `theme/index.css` 的最小 HTML + 真实 `dist/cdn.js`，支持 `theme` / `dir` / `extraCss` / `waitFor` / `ignoreConsole` 与统一错误收集），配 `fixture-infra.spec.ts` 自测；首批迁移 4 个文档站交互 spec 并收口 2 个私有 fixture spec。
