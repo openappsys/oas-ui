@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { onMeasurable, type MeasureDisposer } from '../../shared/measure-when-visible.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
@@ -16,11 +17,6 @@ function isTextarea(el: HTMLInputElement | HTMLTextAreaElement): el is HTMLTextA
 }
 
 /** 枚举归一化：合法值原样返回，空/非法值静默回落默认（非法值不告警，保持输出干净） */
-
-/** 输入法组合态判定：isComposing 或旧浏览器 keyCode 229 均视为组合中（选词 Enter 不触发提交） */
-function isComposing(e: KeyboardEvent): boolean {
-  return e.isComposing || e.keyCode === 229
-}
 
 const STYLE = `
  :host {
@@ -745,7 +741,7 @@ export class OASEditable extends OASElement {
 
   private onFieldKeydown(e: KeyboardEvent): void {
     // IME 组合态防护：选词确认的 Enter 不触发提交
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     if (this.hasAttr('multiline')) {
       // 多行：Enter 换行（不拦截）、Ctrl/⌘+Enter 提交、Esc 取消
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {

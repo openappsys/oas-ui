@@ -20,6 +20,7 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 import { chevronDownPath } from '@oas-ui/icons/icons/chevron-down'
 import { hintUnresolvedIcon } from '../../shared/icon-hint.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { normalizeChoice } from '../../shared/choice.js'
 
@@ -1664,7 +1665,7 @@ export class OASSelect extends OASFormElement {
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       // IME 组合期的 Esc 用于取消组词，不关面板不还焦（对齐下方 Tab 分支与 cascader 先例）
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
       // 开态才消费（真实收起即 preventDefault + stopPropagation，不传给底层 modal/drawer）；
       // 关闭态不吞 Esc
       if (!this.openState) return
@@ -1685,7 +1686,7 @@ export class OASSelect extends OASFormElement {
       // 打开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——搜索框随面板 display:none
       // 隐藏，不把焦点还回 trigger，浏览器会以 display:none 内节点为起点算 Tab 目标而落 body；
       // 还焦后浏览器从 trigger 起算下一可聚焦元素（Shift+Tab 反向同理）。IME 组合期交还输入法。
-      if (!e.isComposing) {
+      if (!isImeKeyEvent(e)) {
         this.requestOpen(false)
         this.triggerEl?.focus()
       }

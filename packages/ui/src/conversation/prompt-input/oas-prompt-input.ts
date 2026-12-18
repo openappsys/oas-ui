@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 
 /** 提示词建议项；字符串等价于 { label: value, value } */
@@ -221,7 +222,7 @@ export class OASPromptInput extends OASElement {
         this.composing = false
       })
       textarea.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' || e.isComposing || this.composing) return
+        if (e.key !== 'Enter' || isImeKeyEvent(e) || this.composing) return
         if (e.shiftKey || this.getAttr('submit-on-enter', 'true') === 'false') return
         e.preventDefault()
         this.submit()

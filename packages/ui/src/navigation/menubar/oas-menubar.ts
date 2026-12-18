@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { safeUrl } from '../../shared/safe-url.js'
@@ -2844,7 +2845,7 @@ export class OASMenubar extends OASElement {
    * 输入法组合中同样视为输入上下文（Esc/Alt 组合交给输入法）。
    */
   private isEditableKeyboardTarget(e: KeyboardEvent): boolean {
-    if (e.isComposing) return true
+    if (isImeKeyEvent(e)) return true
     const target = e.composedPath()[0] ?? e.target
     if (!(target instanceof HTMLElement)) return false
     const tag = target.tagName
@@ -2912,7 +2913,7 @@ export class OASMenubar extends OASElement {
   private handleDocumentKey = (e: KeyboardEvent): void => {
     if (this.isBarDisabled()) return
     // IME 组合中一律让路（含带修饰键的组合，交给输入法）
-    if (e.isComposing) return
+    if (isImeKeyEvent(e)) return
     const editable = this.isEditableKeyboardTarget(e)
     // 快捷键（shortcut 字段）：命中即触发对应项 select（Ctrl+N / Ctrl+Shift+S / F9 等）。
     // 可编辑上下文守卫（2026-11-01 下游编辑器需求）：带 Ctrl/Meta 的组合键与 F1–F24 单键

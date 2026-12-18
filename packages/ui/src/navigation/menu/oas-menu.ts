@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { safeUrl } from '../../shared/safe-url.js'
@@ -850,7 +851,7 @@ export class OASMenu extends OASElement {
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       // IME 组合期的 Esc 用于取消组词，不清空过滤态（交还输入法）
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
       const input = e.target as HTMLInputElement
       // 有非空搜索词才真实清空并消费（preventDefault，事件不再传给外层浮层）；
       // 搜索词为空时纯空操作零消费——Esc 继续冒泡，由外层 dropdown/context-menu

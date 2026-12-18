@@ -29,6 +29,7 @@
  * - body 滚动锁：跨组件引用计数，最后一个释放时精确恢复宿主 inline 原值
  *   （overflow + padding-right 滚动条补偿）。
  */
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 
 /** Esc 层：由打开中的浮层压栈/退栈 */
 export interface OverlayEscapeLayer {
@@ -46,7 +47,7 @@ let escapeListenerBound = false
 /** 唯一的文档级 Esc 监听：从栈顶向下寻找第一个可处理层，消费后阻断其余监听 */
 function onDocumentKeydown(e: KeyboardEvent): void {
   // 输入法组合中的 Esc 用于取消组合，不关闭浮层
-  if (e.key !== 'Escape' || e.isComposing) return
+  if (e.key !== 'Escape' || isImeKeyEvent(e)) return
   // 内层控件/弹层已消费的 Esc 不再向下关模态层：本地 Esc 分支「真实执行关闭」时
   // preventDefault（+ stopPropagation），事件仍冒泡到 document 时带 defaultPrevented 标记
   // ——视为本次 Esc 已被消费，栈内模态层不再重复响应（防一次 Esc 连关多层）

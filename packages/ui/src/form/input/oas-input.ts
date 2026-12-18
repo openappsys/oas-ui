@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { eyePath } from '@oas-ui/icons/icons/eye'
@@ -1252,7 +1253,7 @@ export class OASInput extends OASFormElement {
     this.inputEl?.addEventListener('input', (e: Event) => {
       // 输入法组字中（如中文输入法的全角数字）不重排：改写 value 会打断组字，
       // 组字结束后由 compositionend 统一清洗重排
-      const composing = (e as InputEvent).isComposing === true
+      const composing = isImeKeyEvent(e as InputEvent)
       // mask 在场：整段接管（diff 重渲染 + 光标管理），formatter 通道让位（mask 与 formatter 互斥）
       const maskTokens = this.maskTokens()
       if (maskTokens) {
@@ -1299,7 +1300,7 @@ export class OASInput extends OASFormElement {
       // credit-card 预设：Backspace/Delete 命中分组空格时改删相邻数字（见 cardBoundaryDelete）
       if (this.cardMode() && this.cardBoundaryDelete(e)) return
       // 非输入法组合（IME 上屏）时按 Enter 才派发 oas-enter；Enter 同时作为值提交点
-      if (e.key === 'Enter' && !e.isComposing) {
+      if (e.key === 'Enter' && !isImeKeyEvent(e)) {
         this.emit('enter', { value: this.rawValue() })
         this.commitChange()
       }

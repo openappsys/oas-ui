@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isRtl } from '../../shared/direction.js'
 import { cloneSlotContent } from '../../shared/slot-template.js'
@@ -9,11 +10,6 @@ const VALID_SIZES = ['small', 'medium', 'large'] as const
 const VALID_STATUSES = ['error', 'warning', 'success'] as const
 
 /** 枚举归一化：合法值原样返回，空/非法值静默回落默认（非法值不告警，保持输出干净） */
-
-/** 输入法组合态判定：isComposing 或旧浏览器 keyCode 229 均视为组合中（Enter 选词不触发提交） */
-function isComposing(e: KeyboardEvent): boolean {
-  return e.isComposing || e.keyCode === 229
-}
 
 const STYLE = `
  :host {
@@ -729,7 +725,7 @@ export class OASDynamicTags extends OASElement {
     const inputEl = this.inputEl
     if (!inputEl) return
     // IME 组合态防护：中文输入法 Enter/分隔符选词确认不触发提交（isComposing / keyCode 229）
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     const sep = this.separatorChar()
     if (e.key === 'Enter' || (sep !== '' && e.key === sep)) {
       e.preventDefault()
@@ -882,7 +878,7 @@ export class OASDynamicTags extends OASElement {
 
   /** 标签键盘事件：Enter 进编辑、←/→ 遍历、Alt+←/→ 重排（对齐标签键盘协议） */
   private onTagsKeydown(e: KeyboardEvent): void {
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     const path = e.composedPath() as Element[]
     // 焦点在移除按钮、排序按钮或编辑输入框上时走各自的原生语义
     if (
@@ -1031,7 +1027,7 @@ export class OASDynamicTags extends OASElement {
   }
 
   private onEditKeydown(e: KeyboardEvent, idx: number): void {
-    if (isComposing(e)) return
+    if (isImeKeyEvent(e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       this.commitEdit(idx, false)

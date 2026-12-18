@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 import { resolveDirection } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -1941,7 +1942,7 @@ export class OASCascader extends OASElement {
   private handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       // IME 组合中的 Esc 用于取消组词，不消费不清 query（面板保持打开）
-      if (e.isComposing) return
+      if (isImeKeyEvent(e)) return
       e.preventDefault()
       e.stopPropagation()
       if (this.query.trim() !== '') this.clearQuery()
@@ -1965,7 +1966,7 @@ export class OASCascader extends OASElement {
       // 展开态 Tab：先收面板 + 焦点还 trigger，不 preventDefault——搜索框随面板 display:none
       // 隐藏，不把焦点还回 trigger，浏览器会以 display:none 内节点为起点算 Tab 目标而落 body；
       // 还焦后浏览器从 trigger 起算下一可聚焦元素（Shift+Tab 反向同理）。IME 组合期交还输入法。
-      if (!e.isComposing) {
+      if (!isImeKeyEvent(e)) {
         this.setOpen(false)
         this.triggerEl?.focus()
       }

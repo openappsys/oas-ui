@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { beginScrub, scrubValueAt, SCRUB_PX_PER_STEP } from '../../shared/scrub.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -1040,7 +1041,7 @@ export class OASInputNumber extends OASFormElement {
       // 取消路径：仅确有脏值（本次键入未提交）时还原并消费；无脏值时纯空操作零消费——
       // Esc 继续冒泡，由外层浮层（modal/drawer 层栈）正常关闭。IME 组合态（isComposing）
       // 的 Esc 是「取消组词」不是「取消输入」：不还原（吞组合文本）、不消费（吞外层 Esc）
-      if (!this.dirty || e.isComposing) return
+      if (!this.dirty || isImeKeyEvent(e)) return
       e.preventDefault()
       this.writeDisplay()
     }

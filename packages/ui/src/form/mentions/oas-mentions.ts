@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { computePosition, getViewportRect, type Placement } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
@@ -722,7 +723,7 @@ export class OASMentions extends OASFormElement {
   private handleKey(e: KeyboardEvent): void {
     if (this.isFrozen()) return
     // IME 组合期：Enter/方向键交给输入法（确认候选/移动候选光标），不触发选中与导航
-    if (this.composing || e.isComposing) return
+    if (this.composing || isImeKeyEvent(e)) return
     // whole 整段删除：浮层开启与否均需生效（删除一个已插入的提及项通常浮层已关闭），
     // 命中才拦截防止默认逐字符删；未命中交还原生行为。
     if (this.hasAttr('whole') && e.key === 'Backspace' && this.wholeBackspace()) {
@@ -754,7 +755,7 @@ export class OASMentions extends OASFormElement {
       if (option && !option.disabled) this.select(option)
       else this.close() // 无可用项 Enter 关浮层不误插
     } else if (e.key === 'Escape') {
-      // 开态守卫 + IME 守卫在 handleKey 上游已做（openState return / isComposing return）；
+      // 开态守卫 + IME 守卫在 handleKey 上游已做（openState return / isImeKeyEvent return）；
       // 真实关闭即消费：preventDefault + stopPropagation（事件不再传给底层 modal/drawer）
       e.preventDefault()
       e.stopPropagation()
@@ -765,7 +766,7 @@ export class OASMentions extends OASFormElement {
   /** 光标移动重扫：左右键移动后按新 caret 重算（keyup 时 caret 已就位） */
   private handleKeyUp(e: KeyboardEvent): void {
     if (this.isFrozen()) return
-    if (this.composing || e.isComposing) return
+    if (this.composing || isImeKeyEvent(e)) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.scanMention()
     // Home/End 仅在未拦截（浮层关闭时原生跳行首/尾）才需要重扫
     else if ((e.key === 'Home' || e.key === 'End') && !this.openState) this.scanMention()

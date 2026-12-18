@@ -47,6 +47,10 @@
       "types": "./dist/escape.d.ts",
       "default": "./dist/escape.js"
     },
+    "./ime": {
+      "types": "./dist/ime.d.ts",
+      "default": "./dist/ime.js"
+    },
     "./config-context": {
       "types": "./dist/config-context.d.ts",
       "default": "./dist/config-context.js"

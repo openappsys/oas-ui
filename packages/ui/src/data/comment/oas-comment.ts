@@ -1,3 +1,4 @@
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
 
 /** `oas-submit` 事件 detail：提交文本（trim 后）。数据仍由宿主持有，组件不内部追加列表 */
@@ -409,7 +410,7 @@ export class OASComment extends OASElement {
 
   private handleKeyDown = (e: Event): void => {
     const ke = e as KeyboardEvent
-    if (ke.key !== 'Enter' || ke.isComposing || this.composing) return
+    if (ke.key !== 'Enter' || isImeKeyEvent(ke) || this.composing) return
     if (ke.shiftKey) return // Shift+Enter：textarea 原生换行，不拦截
     // Enter 语义固定为提交：阻止默认换行；空文本静默不派发
     ke.preventDefault()
