@@ -3657,6 +3657,23 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
 | `--oas-tooltip-color` | `var(--oas-color-bg)` |
 
+#### Anti-patterns & boundaries
+
+- A data table with neither `aria-label` nor the `caption` attribute/slot: the inner table has no accessible name and screen readers announce only "table"; provide `caption` (structural title rendered as the inner `<caption>`, WCAG 1.3.1) or `aria-label` (forwarded to the inner table, which is also a role=grid name under grid-navigation)—one of the two is enough.
+- Host-built row action buttons that only appear on `:hover` (`opacity: 0` at rest) with no touch/keyboard fallback: touch has no hover and keyboard-focused buttons remain invisible; the built-in actions column is always visible, the row-reorder group appears on fine-pointer hover but is always shown for `pointer: coarse`, and the drag handle uses a `focus-visible` ring; host action areas should stay visible or add `:focus-within` and coarse-pointer media-query visibility.
+- Leaving cell/header text on a custom light gray or hardcoded color over striped, hovered, or selected rows: the selected background mixes `--oas-color-primary` at 10% with `--oas-color-bg-elevated`, stripe and hover use `bg-hover`, and dark or stacked states can drop below 4.5:1; keep text on `text-primary`/`text-secondary` tokens and measure the stacked background (edit-mode header contrast has a measured ≥4.5:1 regression test).
+- Faking header sort/filter with icons or clickable `div`s only: no keyboard access and no `aria-sort` state sync; use the component's `sortable` column (native button inside, dynamic `aria-sort`, `focus-visible` ring) or `filterable` column instead of click-intercepted non-focusable containers.
+
+#### Accessibility states & contrast
+
+| Target | Criterion | Requirement | States |
+| --- | --- | --- | --- |
+| Cell and header text (over striped / hover / selected backgrounds) | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Stripe / Hover / Selected |
+| Sort / filter icons and control boundaries | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Sorted / Active |
+| Focus ring (sort button / row drag handle / grid navigation cell) | WCAG 2.1 1.4.11 | 3:1 | Focus-visible |
+| Empty and loading placeholder text | WCAG 2.1 1.4.3 | 4.5:1 | Empty / Loading |
+| Grid keyboard navigation focus position (visible focus and order) | WCAG 2.1 2.4.3 | — | Focus-visible |
+
 ### oas-table-column
 
 #### Attributes

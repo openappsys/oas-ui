@@ -414,6 +414,23 @@ description: 基础按钮组件，原生 <button> 增强。
 | `--oas-button-height` | 按钮高度开口（默认回落尺寸档值）；swipe-cell actions 等需要按钮填满行高的场景经 ::slotted 注入 100%（swipe-cell 已内建注入） | `var(--oas-control-height-md)` |
 | `--oas-button-on-color` | — | `var(--oas-color-text-on-primary)` |
 
+#### 反例与边界
+
+- 同屏并排放多个 `type="primary"` 主按钮（同一视图或弹窗底部）：视觉主次失焦，用户无法判断主路径；每个视图/弹窗只保留一个主按钮，其余用默认 solid、`plain` 或 `text`。
+- 纯图标按钮不设 `aria-label`、只靠图标名兜底：内部按钮的可访问名会退化为图标名（如 `search`、`close`）而非业务动作；纯图标按钮务必显式设置 `aria-label`（有文字时组件不注入 aria-label，文本即名称）。
+- 需要悬浮提示解释禁用原因却用原生 `disabled`：原生禁用按钮不可聚焦、悬停事件不触发，键盘与读屏无法发现原因；改用 `disabled-focusable`（保留聚焦/悬停，`aria-disabled="true"` 并拦截点击），并在触发器上挂 tooltip/说明。
+- 用 `color` 改浅底/描边/文字形态按钮的色值后不核对明暗主题对比度：自定义色经 `--oas-button-color-deep` 混合派生（浅色 72% 掺黑、暗色 38% 掺 text-primary），仍可能低于 4.5:1；实底由组件按黑白择优 `--oas-button-on-color`，浅底/描边需宿主自测或用预设语义色。
+
+#### 无障碍状态与对比度
+
+| 目标 | 准则 | 要求 | 覆盖状态 |
+| --- | --- | --- | --- |
+| 实底按钮文字（主/成功/警告/危险及选中态） | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Pointer down / Selected |
+| 浅底 / 描边 / 纯文字按钮文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Pointer down |
+| 焦点环（--oas-focus-ring） | WCAG 2.1 1.4.11 | 3:1 | Focus-visible |
+| 纯图标按钮图标（独立可辨的非文本内容） | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover |
+| 禁用态按钮（inactive 控件） | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled（豁免） |
+
 <script setup>
 import { onMounted } from 'vue'
 onMounted(() => {

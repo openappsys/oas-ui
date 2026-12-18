@@ -66,6 +66,11 @@ const GROUP_HEADINGS = new Set([
   'css 变量',
   'css variables',
 ])
+// 语料扩展小节（反例 / 无障碍矩阵）：生成器拥有这两个小节，重跑时连同其内容整段替换。
+// 与 GROUP_HEADINGS 的差别：反例是列表、无障碍矩阵是专用四列表格（classifyTable 判 skip），
+// 不能复用「其后是非 skip 表才丢弃」的规则，单独识别并精确消费（见 rewriteSection）。
+const ANTI_PATTERN_HEADINGS = new Set(['反例与边界', 'anti-patterns & boundaries'])
+const ACCESSIBILITY_HEADINGS = new Set(['无障碍状态与对比度', 'accessibility states & contrast'])
 
 const TAG_RE = /^oas-[a-z0-9-]+$/
 
@@ -373,7 +378,17 @@ function tagRows(tag, lang) {
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .map((v) => ({ name: v.name, default: v.default ?? null, desc: (desc.cssVars ?? {})[v.name] ?? null }))
 
-  return { attrs, props, methods, events, slots, cssVars }
+  // 扩展语料（可选，均为纯语料字段，不参与 manifest 并集/盲区判定）：
+  // antiPatterns: string[]；accessibilityMatrix: { target, criterion, ratio, states }[]
+  // 缺省/非法形态按空处理 → 不填的组件输出零变化
+  const antiPatterns = Array.isArray(descRaw.antiPatterns)
+    ? descRaw.antiPatterns.map((s) => String(s ?? '').trim()).filter(Boolean)
+    : []
+  const accessibilityMatrix = Array.isArray(descRaw.accessibilityMatrix)
+    ? descRaw.accessibilityMatrix.filter((r) => r && typeof r === 'object' && String(r.target ?? '').trim())
+    : []
+
+  return { attrs, props, methods, events, slots, cssVars, antiPatterns, accessibilityMatrix }
 }
 
 // ---------- markdown 渲染 ----------
@@ -452,8 +467,40 @@ function renderCssVarTable(rows, lang) {
   )
 }
 
-/** 生成统一版式的 `## API` 章节内容（不含 `## API` 标题行） */
-function buildGenerated(tags, lang) {
+/** 无障碍矩阵状态单元：字符串原样，`{ name, exempt: true }` 标注豁免（不编造比值） */
+function formatState(state, lang) {
+  if (typeof state === 'string') return state
+  const name = String(state?.name ?? '').trim()
+  if (!name) return ''
+  if (state?.exempt) return lang === 'zh' ? `${name}（豁免）` : `${name} (exempt)`
+  return name
+}
+
+/** 反例列表：无序列表，逐项转义竖线避免与相邻表格语境混淆 */
+function renderAntiPatterns(items) {
+  return items.map((s) => `- ${esc(String(s))}`).join('\n')
+}
+
+/** 无障碍状态与对比度表：目标 | 准则 | 要求 | 覆盖状态（中英表头） */
+function renderAccessibilityMatrix(rows, lang) {
+  const header = lang === 'zh' ? ['目标', '准则', '要求', '覆盖状态'] : ['Target', 'Criterion', 'Requirement', 'States']
+  return mdTable(
+    header,
+    rows.map((r) => {
+      const ratio = r.ratio == null || String(r.ratio).trim() === '' ? '—' : String(r.ratio).trim()
+      const states = Array.isArray(r.states)
+        ? r.states
+            .map((s) => formatState(s, lang))
+            .filter(Boolean)
+            .join(' / ')
+        : ''
+      return [esc(String(r.target ?? '—')), esc(String(r.criterion ?? '—')), esc(ratio), esc(states || '—')]
+    }),
+  )
+}
+
+/** 单个 tag 的小节渲染（无任何内容返回 null → 不输出该 tag，保持无数据组件零变化） */
+function buildTagSection(tag, g, lang) {
   const headings = {
     attrs: lang === 'zh' ? '属性' : 'Attributes',
     props:
@@ -465,27 +512,46 @@ function buildGenerated(tags, lang) {
     slots: lang === 'zh' ? '插槽' : 'Slots',
     cssVars: lang === 'zh' ? 'CSS 变量' : 'CSS Variables',
   }
-  // 统一版式：每个 tag 一个 ### 小节，tag 下按 #### 属性 / #### Property / #### 事件 / #### 插槽 / #### CSS 变量 分组
+  const antiPatterns = g.antiPatterns ?? []
+  const matrix = g.accessibilityMatrix ?? []
+  if (
+    !g.attrs.length &&
+    !g.props.length &&
+    !g.methods.length &&
+    !g.events.length &&
+    !g.slots.length &&
+    !(g.cssVars ?? []).length &&
+    !antiPatterns.length &&
+    !matrix.length
+  )
+    return null
+  const blocks = []
+  if (g.attrs.length) blocks.push(`#### ${headings.attrs}\n\n${renderAttrTable(g.attrs, lang)}`)
+  if (g.props.length) blocks.push(`#### ${headings.props}\n\n${renderPropTable(g.props, lang)}`)
+  if (g.methods.length) blocks.push(`#### ${headings.methods}\n\n${renderMethodTable(g.methods, lang)}`)
+  if (g.events.length) blocks.push(`#### ${headings.events}\n\n${renderEventTable(g.events, lang)}`)
+  if (g.slots.length) blocks.push(`#### ${headings.slots}\n\n${renderSlotTable(g.slots, lang)}`)
+  if ((g.cssVars ?? []).length) blocks.push(`#### ${headings.cssVars}\n\n${renderCssVarTable(g.cssVars, lang)}`)
+  // 扩展小节固定排在所有 API 表格之后：反例（列表）→ 无障碍状态与对比度（四列表格）
+  if (antiPatterns.length) {
+    const title = lang === 'zh' ? '反例与边界' : 'Anti-patterns & boundaries'
+    blocks.push(`#### ${title}\n\n${renderAntiPatterns(antiPatterns)}`)
+  }
+  if (matrix.length) {
+    const title = lang === 'zh' ? '无障碍状态与对比度' : 'Accessibility states & contrast'
+    blocks.push(`#### ${title}\n\n${renderAccessibilityMatrix(matrix, lang)}`)
+  }
+  return `### ${tag}\n\n${blocks.join('\n\n')}`
+}
+
+/** 生成统一版式的 `## API` 章节内容（不含 `## API` 标题行） */
+function buildGenerated(tags, lang) {
+  // 统一版式：每个 tag 一个 ### 小节，tag 下按 #### 属性 / #### Property / #### 事件 / #### 插槽 / #### CSS 变量
+  // 以及可选的 #### 反例与边界 / #### 无障碍状态与对比度 分组
   const parts = []
   for (const tag of tags) {
-    const g = tagRows(tag, lang)
-    if (
-      !g.attrs.length &&
-      !g.props.length &&
-      !g.methods.length &&
-      !g.events.length &&
-      !g.slots.length &&
-      !(g.cssVars ?? []).length
-    )
-      continue
-    const tables = []
-    if (g.attrs.length) tables.push(`#### ${headings.attrs}\n\n${renderAttrTable(g.attrs, lang)}`)
-    if (g.props.length) tables.push(`#### ${headings.props}\n\n${renderPropTable(g.props, lang)}`)
-    if (g.methods.length) tables.push(`#### ${headings.methods}\n\n${renderMethodTable(g.methods, lang)}`)
-    if (g.events.length) tables.push(`#### ${headings.events}\n\n${renderEventTable(g.events, lang)}`)
-    if (g.slots.length) tables.push(`#### ${headings.slots}\n\n${renderSlotTable(g.slots, lang)}`)
-    if ((g.cssVars ?? []).length) tables.push(`#### ${headings.cssVars}\n\n${renderCssVarTable(g.cssVars, lang)}`)
-    parts.push(`### ${tag}\n\n${tables.join('\n\n')}`)
+    const section = buildTagSection(tag, tagRows(tag, lang), lang)
+    if (section) parts.push(section)
   }
   return parts.join('\n\n')
 }
@@ -514,6 +580,87 @@ function isConsumed(b, blocks, i, pageTags) {
   }
   if (b.kind === 'heading' && b.level === 3 && TAG_RE.test(b.text) && pageTags.includes(b.text)) return true
   return false
+}
+
+/** 生成器拥有的扩展小节标题（反例 / 无障碍矩阵），中英双语识别 */
+function extraHeadingKind(b) {
+  if (!(b.kind === 'heading' && (b.level === 3 || b.level === 4))) return null
+  const t = b.text.trim().toLowerCase()
+  if (ANTI_PATTERN_HEADINGS.has(t)) return 'antiPatterns'
+  if (ACCESSIBILITY_HEADINGS.has(t)) return 'accessibility'
+  return null
+}
+
+/** 反例列表块：文本块且每个非空行均以 `- ` 开头 */
+function isAntiPatternList(b) {
+  if (b.kind !== 'text') return false
+  const content = b.lines.filter((l) => l.trim() !== '')
+  return content.length > 0 && content.every((l) => l.startsWith('- '))
+}
+
+/**
+ * 扩展小节整段消费：返回 [headingIndex, endExclusive)。
+ * 标题 + 其后空行 + 紧随的目标内容块（反例=列表文本块；无障碍=表格）一并消费；
+ * 只吃生成器自己的内容形态，后续手写小节（任意标题/段落）不受影响。
+ */
+function extraSectionEnd(blocks, i, kind) {
+  let k = i + 1
+  while (k < blocks.length && blocks[k].kind === 'blank') k++
+  if (kind === 'antiPatterns' && k < blocks.length && isAntiPatternList(blocks[k])) return k + 1
+  if (kind === 'accessibility' && k < blocks.length && blocks[k].kind === 'table') return k + 1
+  return i + 1
+}
+
+/**
+ * 用生成内容重写 API 章节的块序列（纯函数，便于单测幂等性）。
+ * 返回归一化后的输出行数组。
+ */
+function rewriteSection(sectionLines, tags, generated) {
+  const blocks = parseBlocks(sectionLines)
+  const outBlocks = []
+  let inserted = false
+  const insertGenerated = () => {
+    if (inserted) return
+    inserted = true
+    if (generated) outBlocks.push({ kind: 'gen', lines: generated.split('\n') })
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]
+    const extraKind = extraHeadingKind(b)
+    if (extraKind) {
+      insertGenerated()
+      i = extraSectionEnd(blocks, i, extraKind) - 1
+      continue
+    }
+    if (isConsumed(b, blocks, i, tags)) {
+      insertGenerated()
+      continue
+    }
+    outBlocks.push(b)
+  }
+
+  // 归一化：去掉首尾空行块、连续空行块只留一个
+  const norm = []
+  for (const b of outBlocks) {
+    if (b.kind === 'blank') {
+      if (norm.length && norm[norm.length - 1].kind !== 'blank') norm.push(b)
+      continue
+    }
+    norm.push(b)
+  }
+  while (norm.length && norm[norm.length - 1].kind === 'blank') norm.pop()
+  while (norm.length && norm[0].kind === 'blank') norm.shift()
+
+  const sectionOut = []
+  for (const b of norm) {
+    const first = b.lines[0] ?? ''
+    // 相邻非空块之间补一个空行分隔（空行块自带间距）
+    if (sectionOut.length && sectionOut[sectionOut.length - 1] !== '' && first !== '') {
+      sectionOut.push('')
+    }
+    sectionOut.push(...b.lines)
+  }
+  return sectionOut
 }
 
 /**
@@ -545,51 +692,16 @@ function processPage(file, lang) {
   const sectionLines = lines.slice(apiIdx + 1, endIdx)
 
   const blocks = parseBlocks(sectionLines)
-  const hasGenTables = blocks.some((b) => b.kind === 'table' && b.cls.type !== 'skip')
-  if (!hasGenTables) return { status: 'skip', reason: '无可替换的属性/事件/插槽表' }
+  // 可替换块：属性/事件/插槽等表，或生成器拥有的扩展小节（反例/无障碍矩阵）
+  const hasGenBlocks = blocks.some((b) => (b.kind === 'table' && b.cls.type !== 'skip') || extraHeadingKind(b) !== null)
+  if (!hasGenBlocks) return { status: 'skip', reason: '无可替换的属性/事件/插槽表' }
 
   const primaryTag = `oas-${file.replace(/\.md$/, '')}`
   const tags = collectPageTags(blocks, primaryTag, MANIFEST)
   if (tags.length === 0) return { status: 'skip', reason: `无法归属 tag（primary ${primaryTag} 不在 manifest）` }
 
   const generated = buildGenerated(tags, lang)
-
-  // 块序列 → 输出行
-  const outBlocks = []
-  let inserted = false
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i]
-    if (isConsumed(b, blocks, i, tags)) {
-      if (!inserted) {
-        inserted = true
-        if (generated) outBlocks.push({ kind: 'gen', lines: generated.split('\n') })
-      }
-      continue
-    }
-    outBlocks.push(b)
-  }
-
-  // 归一化：去掉首尾空行块、连续空行块只留一个
-  const norm = []
-  for (const b of outBlocks) {
-    if (b.kind === 'blank') {
-      if (norm.length && norm[norm.length - 1].kind !== 'blank') norm.push(b)
-      continue
-    }
-    norm.push(b)
-  }
-  while (norm.length && norm[norm.length - 1].kind === 'blank') norm.pop()
-  while (norm.length && norm[0].kind === 'blank') norm.shift()
-
-  const sectionOut = []
-  for (const b of norm) {
-    const first = b.lines[0] ?? ''
-    // 相邻非空块之间补一个空行分隔（空行块自带间距）
-    if (sectionOut.length && sectionOut[sectionOut.length - 1] !== '' && first !== '') {
-      sectionOut.push('')
-    }
-    sectionOut.push(...b.lines)
-  }
+  const sectionOut = rewriteSection(sectionLines, tags, generated)
 
   // 组装新文件
   const newLines = [...lines.slice(0, apiIdx + 1), '', ...sectionOut]
@@ -783,4 +895,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   main()
 }
 
-export { processPage, diffStats }
+export {
+  processPage,
+  diffStats,
+  buildGenerated,
+  buildTagSection,
+  formatState,
+  renderAntiPatterns,
+  renderAccessibilityMatrix,
+  rewriteSection,
+}

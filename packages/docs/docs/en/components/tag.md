@@ -504,6 +504,22 @@ Try it with DevTools device emulation (e.g. iPhone SE 375×667); desktop browser
 | `--oas-tag-color` | Text color: the `color` attribute feeds through this variable; `--tag-color` is the component's internal current color, falling back to text-primary when unset | `var(--tag-color, var(--oas-color-text-primary))` |
 | `--oas-tag-color-deep` | Text-safe color (`deep` level): drives both the text color of `filled`/`outlined` and the **solid background** of `solid`/`checked`, falling back to text-primary when unset | `var(--tag-color-deep, var(--oas-color-text-primary))` |
 
+#### Anti-patterns & boundaries
+
+- Hardcoding a bright custom `color` without checking light and dark contrast: preset names map to `--oas-preset-*-text` tokens; arbitrary CSS colors derive `--oas-tag-color-deep` via color-mix (72% with black in light, 38% with `text-primary` in dark), and both solid and checked backgrounds use that safe tone, so dark themes may still fail; prefer preset names and verify custom colors at 4.5:1 in both themes.
+- Binding `click` directly on a plain `oas-tag` to fake interactivity without `clickable`/`href`: there is no `role="button"`, no `tabindex`, and no Enter/Space activation, so keyboard and screen reader users cannot reach it; use `clickable` (the component adds role/tabindex/keyboard and emits `oas-click`) or `href` for a native link.
+- Rendering a batch of closable tags without `close-label`: close buttons keep only the default locale "Close" and screen readers cannot tell which tag will be removed; set `close-label` per tag (e.g. "Remove tag Order"), since `close-icon` only replaces the icon, not the accessible name.
+- Setting both `checkable` and `closable`, or using a `disabled` tag to carry a clickable hint: `checkable` hides the close button (mutually exclusive with closable), and `disabled` removes `tabindex` and blocks activation on clickable/checkable tags; split "selectable + removable" into two controls or keep only closable.
+
+#### Accessibility states & contrast
+
+| Target | Criterion | Requirement | States |
+| --- | --- | --- | --- |
+| Preset semantic tag text (solid / light-fill / outlined) | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Checked / Selected |
+| Custom `color` derived text (--oas-tag-color-deep) | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Checked |
+| Close icon and focus ring | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| Disabled tag (inactive UI component) | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled (exempt) |
+
 ### oas-tag-group
 
 #### Attributes

@@ -414,6 +414,23 @@ Clicking "Submit" fires the native `submit` event (the demo calls `preventDefaul
 | `--oas-button-height` | Button height override (falls back to the size-tier value by default); containers needing full-row-height buttons (e.g. swipe-cell actions) inject 100% via ::slotted (built into swipe-cell) | `var(--oas-control-height-md)` |
 | `--oas-button-on-color` | — | `var(--oas-color-text-on-primary)` |
 
+#### Anti-patterns & boundaries
+
+- Placing multiple `type="primary"` buttons side by side in one view or dialog footer blurs hierarchy and hides the main path; keep a single primary action per view/dialog and use default solid, `plain`, or `text` for the rest.
+- Giving an icon-only button no `aria-label` and relying on the icon name fallback: the inner button's accessible name degrades to the icon name (e.g. `search`, `close`) instead of the business action; always set `aria-label` on icon-only buttons (when text is present the component leaves aria-label off and text is the name).
+- Using native `disabled` when a tooltip is needed to explain why the action is unavailable: a natively disabled button cannot receive focus and hover listeners do not fire, so keyboard and screen reader users never see the reason; use `disabled-focusable` (keeps focus/hover, sets `aria-disabled="true"`, blocks clicks) and attach a tooltip/description.
+- Overriding light-fill / outlined / text button colors via `color` without checking light and dark contrast: custom colors are mixed through `--oas-button-color-deep` (72% with black in light, 38% with text-primary in dark) and may still fall below 4.5:1; solid buttons pick black/white via `--oas-button-on-color`, but light-fill/outlined variants must be verified by the host or replaced with preset semantic colors.
+
+#### Accessibility states & contrast
+
+| Target | Criterion | Requirement | States |
+| --- | --- | --- | --- |
+| Solid button text (primary/success/warning/danger and selected state) | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Pointer down / Selected |
+| Light-fill / outlined / text button text | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Pointer down |
+| Focus ring (--oas-focus-ring) | WCAG 2.1 1.4.11 | 3:1 | Focus-visible |
+| Icon-only button icon (standalone meaningful non-text content) | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover |
+| Disabled button (inactive UI component) | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled (exempt) |
+
 <script setup>
 import { onMounted } from 'vue'
 onMounted(() => {

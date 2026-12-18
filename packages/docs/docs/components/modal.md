@@ -820,6 +820,22 @@ onMounted(async () => {
 | `--oas-modal-origin-x` | `center` |
 | `--oas-modal-origin-y` | `center` |
 
+#### 反例与边界
+
+- 把非阻断提示（保存成功、轻量通知）做成 modal：打断流程、抢焦点并锁背景滚动；轻量反馈用消息类组件，只有需要用户确认或阻断当前流程时才用 modal。
+- 在 modal 内放 `virtual` + `open` 的受控浮层（如 virtual 模式的 tooltip）却期望 Esc 先关浮层：`virtual` 下 `open` 全由宿主自管，组件不代关且不吞 Esc，按键会直接关闭 modal；宿主应自行维护 open 并在遮罩/外点/快捷键时关闭。
+- 嵌套模态直接 `remove()` 或自制遮罩切换、不走 `visible` 关闭路径：焦点归还守卫、背景 inert 还原与 Esc 栈都不会触发；关闭应移除 `visible` 或走组件关闭入口，内层关闭时由组件把焦点归还到打开它的元素（仍有上层可见模态时守卫不让焦点被抢回）。
+- 不设 `title` 也不提供 `title` 插槽：dialog 的 `aria-labelledby` 指向的标题区为空，读屏只播报「对话框」；提供简洁标题或 `title` 插槽，确认类场景可设 `role="alertdialog"`。
+
+#### 无障碍状态与对比度
+
+| 目标 | 准则 | 要求 | 覆盖状态 |
+| --- | --- | --- | --- |
+| 标题 / 正文 / 描述文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest |
+| 底部操作按钮文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Pointer down |
+| 关闭 / 最大化图标与焦点环 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| 焦点圈禁与关闭归还触发元素（焦点顺序） | WCAG 2.1 2.4.3 | — | Open / Focus-visible |
+
 - 选项：`{ title?, content?, okText?, cancelText?, onOk?, onCancel? }`。`content` 为纯文本；`onOk` 返回 Promise 时确定按钮进入 loading（resolve 关闭、reject 保持打开可重试或取消）。
 - 返回 `{ close() }` 句柄：编程关闭当前实例，不触发 `onOk` / `onCancel`。
 - 挂载到最近 `oas-app` 容器（无则 `body`）；多实例可叠放；命令式实例在关闭动画结束（`oas-after-close`）后才卸载。

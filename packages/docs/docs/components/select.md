@@ -839,6 +839,23 @@ onMounted(() => {
 | `--oas-select-dropdown-height` | `240px` |
 | `--oas-select-reserve` | `0px` |
 
+#### 反例与边界
+
+- 把 `label` 属性误当可见标签行：`label` 只是触发器/listbox 的可访问名（aria-label），组件不渲染可见字段标签；可见标签放到 `oas-form-item` 或外部 `<label for>`，否则界面无字段说明、仅读屏可见。
+- 在 `virtual` 模式下自行替换 listbox 的选项 DOM（绕过 `template[slot="option"]` / `oas-option-render` / `options` 数据通道）：虚拟行依赖 `role="option"`、`id="opt-<index>"`、`aria-activedescendant` 与 roving focus 协同，绕过会丢键盘高亮和读屏播报；自定义选项内容走 option 插槽或 `oas-option-render` 改写 element。
+- 自绘清空按钮只绑 click 或用静态 span 冒充：键盘无法清空；内建 `clearable` 清空钮是 `role="button"` + `tabindex="0"` 且支持 Enter/Space（勿删其 aria-label），自建控件需补齐按钮语义与键盘激活。
+- 把不可选项从 `options` 删除或仅用 CSS 置灰：改变选项顺序且读屏无法得知禁用；在选项数据上设 `disabled: true`（组件同步 `aria-disabled="true"` 并在键盘激活时跳过，达 `max-count` 上限的未选项同样自动禁用）。
+
+#### 无障碍状态与对比度
+
+| 目标 | 准则 | 要求 | 覆盖状态 |
+| --- | --- | --- | --- |
+| 触发器文字（选中值 / 占位提示） | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Expanded / Selected |
+| 选项行文字（含高亮与选中叠加） | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Active / Selected |
+| 触发器边框与焦点环（含校验态描边） | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible / Error |
+| 清空按钮与下拉箭头图标 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| 禁用态 select（inactive 控件） | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled（豁免） |
+
 ### oas-option
 
 #### 属性

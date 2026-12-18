@@ -676,3 +676,20 @@ form.rules = {
 | `--oas-input-auto-max` | `100%` |
 | `--oas-input-auto-min` | `72px` |
 | `--oas-input-measured` | `100%` |
+
+#### 反例与边界
+
+- 只写 `placeholder` 当唯一标签而不设 `label` 或外部 `<label for>`：输入后占位提示消失，可访问名退化为内置「输入框」，读屏无法判断字段含义；用可见 `<label for>`（form-associated 原生关联）或 `label` 属性命名，`placeholder` 只作示例提示。
+- 在 `oas-input` 事件里逐键强制改写 `value`（尤其 IME 组合输入期间）：会打断候选串合成、光标跳动，甚至把用户未提交输入抹掉；组件对组合态 Enter 用 `isImeKeyEvent`（isComposing / keyCode 229）守卫不派发 `oas-enter`，宿主也应避免在组合期间强制回写，等 `oas-change`/确认提交后再规范化。
+- 只用 `status="error"` 的红色边框表达校验错误、不留文字说明：色觉障碍与低视力用户无法得知错因；error 态组件已同步 `aria-invalid`，还需配 `hint`（aria-describedby 关联）或外部错误文案，并保持可见标签。
+- 用 `disabled` 承担只读或加载：`loading` 只为行尾 spinner + `aria-busy`（不禁用输入，仍可继续编辑），只读取 `readonly`（可聚焦、可复制、不可改）；禁用会同时失去焦点与读屏可达，按语义选属性。
+
+#### 无障碍状态与对比度
+
+| 目标 | 准则 | 要求 | 覆盖状态 |
+| --- | --- | --- | --- |
+| 输入文字与占位提示 | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Focus-visible |
+| 输入框边框（含 hover / 校验态描边）与焦点环 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible / Error |
+| hint 与字数统计辅助文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest |
+| 清空 / 密码可见按钮图标 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| 禁用态输入框（inactive 控件） | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled（豁免） |

@@ -820,6 +820,22 @@ onMounted(async () => {
 | `--oas-modal-origin-x` | `center` |
 | `--oas-modal-origin-y` | `center` |
 
+#### Anti-patterns & boundaries
+
+- Turning non-blocking notices (saved, lightweight info) into a modal: it interrupts the flow, steals focus, and locks background scrolling; use message-style feedback for lightweight notices and reserve modals for confirmations or blocking decisions.
+- Putting a controlled `virtual` + `open` overlay (such as a virtual tooltip) inside a modal and expecting Esc to close the overlay first: in `virtual` mode `open` is entirely host-owned, the component neither closes it on Esc nor swallows Esc, so the key closes the modal directly; hosts should maintain `open` themselves and close it on mask/outside click or their own shortcut.
+- Switching or removing nested modals via `remove()` or a home-made mask instead of the `visible` close path: the focus-return guard, background inert restore, and Esc stack never run; close by removing `visible` or through the component close path—the component returns focus to the element that opened it, and the guard keeps focus on the top modal when another visible modal remains.
+- Omitting both `title` and the `title` slot: the dialog's `aria-labelledby` points at an empty title area and screen readers announce only "dialog"; provide a concise title or `title` slot, and use `role="alertdialog"` for confirmation prompts.
+
+#### Accessibility states & contrast
+
+| Target | Criterion | Requirement | States |
+| --- | --- | --- | --- |
+| Title / body / description text | WCAG 2.1 1.4.3 | 4.5:1 | Rest |
+| Footer action button text | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Pointer down |
+| Close / maximize icons and focus ring | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| Focus trapping and returning focus to the trigger on close (focus order) | WCAG 2.1 2.4.3 | — | Open / Focus-visible |
+
 - Options: `{ title?, content?, okText?, cancelText?, onOk?, onCancel? }`. `content` is plain text; when `onOk` returns a Promise the OK button enters loading (closes on resolve, stays open on reject for retry or cancel).
 - Returns a `{ close() }` handle: closes the current instance programmatically without firing `onOk` / `onCancel`.
 - Mounts to the nearest `oas-app` container (falls back to `body`); multiple instances stack; imperative instances unmount only after the close animation ends (`oas-after-close`).

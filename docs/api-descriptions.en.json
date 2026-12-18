@@ -634,7 +634,64 @@
       "--oas-button-active-tint-text": "Text-safe variant of the selected tint: theme-aware deepen/lighten mix (toward near-black in light, near-white in dark; presets use the -text token directly) — labels on soft selected fills and text-variant selection",
       "--oas-button-color-deep": "Text-safe deepened variant of the custom `color`: the color-mix used for hover/active and outlined/dashed/filled text (injected by the component via `--oas-deep-mix` / `--oas-deep-sink`; inert without a custom color)",
       "--oas-button-height": "Button height override (falls back to the size-tier value by default); containers needing full-row-height buttons (e.g. swipe-cell actions) inject 100% via ::slotted (built into swipe-cell)"
-    }
+    },
+    "antiPatterns": [
+      "Placing multiple `type=\"primary\"` buttons side by side in one view or dialog footer blurs hierarchy and hides the main path; keep a single primary action per view/dialog and use default solid, `plain`, or `text` for the rest.",
+      "Giving an icon-only button no `aria-label` and relying on the icon name fallback: the inner button's accessible name degrades to the icon name (e.g. `search`, `close`) instead of the business action; always set `aria-label` on icon-only buttons (when text is present the component leaves aria-label off and text is the name).",
+      "Using native `disabled` when a tooltip is needed to explain why the action is unavailable: a natively disabled button cannot receive focus and hover listeners do not fire, so keyboard and screen reader users never see the reason; use `disabled-focusable` (keeps focus/hover, sets `aria-disabled=\"true\"`, blocks clicks) and attach a tooltip/description.",
+      "Overriding light-fill / outlined / text button colors via `color` without checking light and dark contrast: custom colors are mixed through `--oas-button-color-deep` (72% with black in light, 38% with text-primary in dark) and may still fall below 4.5:1; solid buttons pick black/white via `--oas-button-on-color`, but light-fill/outlined variants must be verified by the host or replaced with preset semantic colors."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Solid button text (primary/success/warning/danger and selected state)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Pointer down",
+          "Selected"
+        ]
+      },
+      {
+        "target": "Light-fill / outlined / text button text",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Pointer down"
+        ]
+      },
+      {
+        "target": "Focus ring (--oas-focus-ring)",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Icon-only button icon (standalone meaningful non-text content)",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover"
+        ]
+      },
+      {
+        "target": "Disabled button (inactive UI component)",
+        "criterion": "WCAG 2.1 1.4.3 / 1.4.11",
+        "ratio": "—",
+        "states": [
+          {
+            "name": "Disabled",
+            "exempt": true
+          }
+        ]
+      }
+    ]
   },
   "oas-button-group": {
     "attrs": {
@@ -2434,7 +2491,64 @@
       "focus": "Label click focus delegation: forwards focus to the main input inside the shadow root (works with the label click proxy in oas-form-item)",
       "blur": "Blur delegation: forwards blur to the main input inside the shadow root",
       "select": "Select all input content (delegates to the native input.select)"
-    }
+    },
+    "antiPatterns": [
+      "Using `placeholder` as the only label without `label` or an external `<label for>`: once typing starts the placeholder disappears and the accessible name falls back to the built-in \"input\" text, leaving screen reader users unable to tell which field it is; name it with a visible `<label for>` (native form-associated association) or the `label` attribute and keep `placeholder` as an example hint only.",
+      "Force-rewriting the controlled `value` inside the `oas-input` listener on every keystroke (especially during IME composition): this breaks candidate composition and jumps the caret; the component already guards Enter during composition with `isImeKeyEvent` (isComposing / keyCode 229) and does not emit `oas-enter`, and hosts should avoid forced write-back while composing, normalizing after `oas-change` / commit instead.",
+      "Communicating validation errors only through the red border of `status=\"error\"` without any text: users with color vision deficiency or low vision cannot tell what failed; the error state already syncs `aria-invalid`, but add `hint` (wired through aria-describedby) or external error text and keep a visible label.",
+      "Using `disabled` for read-only or loading: `loading` only adds a trailing spinner and `aria-busy` (input stays editable), while read-only uses `readonly` (focusable, copyable, not editable); `disabled` also removes focus and screen reader access, so pick the attribute that matches the semantics."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Input text and placeholder",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Input border (including hover / validation border) and focus ring",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible",
+          "Error"
+        ]
+      },
+      {
+        "target": "hint and character-count helper text",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest"
+        ]
+      },
+      {
+        "target": "Clear / password-visibility button icons",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Disabled input (inactive UI component)",
+        "criterion": "WCAG 2.1 1.4.3 / 1.4.11",
+        "ratio": "—",
+        "states": [
+          {
+            "name": "Disabled",
+            "exempt": true
+          }
+        ]
+      }
+    ]
   },
   "oas-input-number": {
     "attrs": {
@@ -3229,7 +3343,52 @@
       "getModalCapability": "Get an injected capability controller by name (the imperative delegation point; returns null when the capability is not imported)",
       "close": "Close request (confirm/cancel/✕/scrim/Esc/programmatic): intercepted by the cancelable oas-before-close",
       "applyZ": "z-index computation: an explicit z-index attribute overrides the default modal tier (--oas-z-modal)"
-    }
+    },
+    "antiPatterns": [
+      "Turning non-blocking notices (saved, lightweight info) into a modal: it interrupts the flow, steals focus, and locks background scrolling; use message-style feedback for lightweight notices and reserve modals for confirmations or blocking decisions.",
+      "Putting a controlled `virtual` + `open` overlay (such as a virtual tooltip) inside a modal and expecting Esc to close the overlay first: in `virtual` mode `open` is entirely host-owned, the component neither closes it on Esc nor swallows Esc, so the key closes the modal directly; hosts should maintain `open` themselves and close it on mask/outside click or their own shortcut.",
+      "Switching or removing nested modals via `remove()` or a home-made mask instead of the `visible` close path: the focus-return guard, background inert restore, and Esc stack never run; close by removing `visible` or through the component close path—the component returns focus to the element that opened it, and the guard keeps focus on the top modal when another visible modal remains.",
+      "Omitting both `title` and the `title` slot: the dialog's `aria-labelledby` points at an empty title area and screen readers announce only \"dialog\"; provide a concise title or `title` slot, and use `role=\"alertdialog\"` for confirmation prompts."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Title / body / description text",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest"
+        ]
+      },
+      {
+        "target": "Footer action button text",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Pointer down"
+        ]
+      },
+      {
+        "target": "Close / maximize icons and focus ring",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Focus trapping and returning focus to the trigger on close (focus order)",
+        "criterion": "WCAG 2.1 2.4.3",
+        "ratio": "—",
+        "states": [
+          "Open",
+          "Focus-visible"
+        ]
+      }
+    ]
   },
   "oas-music-well": {
     "attrs": {
@@ -4287,7 +4446,69 @@
     },
     "methods": {
       "focus": "Label click focus delegation: forwards focus to the trigger inside the shadow root (works with the label click proxy in oas-form-item)"
-    }
+    },
+    "antiPatterns": [
+      "Mistaking the `label` attribute for a visible field-label row: `label` only supplies the trigger/listbox accessible name (aria-label), the component renders no visible label; put visible labels in `oas-form-item` or an external `<label for>`, otherwise only screen readers get a field name.",
+      "Replacing the listbox option DOM yourself in `virtual` mode (bypassing `template[slot=\"option\"]`, `oas-option-render`, or the `options` data channel): virtual rows depend on `role=\"option\"`, `id=\"opt-<index>\"`, `aria-activedescendant`, and roving focus working together; bypassing them loses keyboard highlight and screen reader announcements. Customize option content through the option slot or `oas-option-render` element instead.",
+      "Wiring a custom clear button to `click` only or using a static span: keyboard users cannot clear; the built-in `clearable` button is `role=\"button\"` + `tabindex=\"0\"` with Enter/Space support (keep its aria-label), and custom controls need button semantics and keyboard activation.",
+      "Removing unavailable options from `options` or only graying them with CSS: this shifts option order and hides unavailability from screen readers; set `disabled: true` on the option object instead (the component syncs `aria-disabled=\"true\"` and skips it on keyboard activation; unselected options at the `max-count` limit are disabled the same way)."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Trigger text (selected value / placeholder)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Expanded",
+          "Selected"
+        ]
+      },
+      {
+        "target": "Option row text (including active highlight and selected overlay)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Active",
+          "Selected"
+        ]
+      },
+      {
+        "target": "Trigger border and focus ring (including validation border)",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible",
+          "Error"
+        ]
+      },
+      {
+        "target": "Clear button and dropdown arrow icons",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Disabled select (inactive UI component)",
+        "criterion": "WCAG 2.1 1.4.3 / 1.4.11",
+        "ratio": "—",
+        "states": [
+          {
+            "name": "Disabled",
+            "exempt": true
+          }
+        ]
+      }
+    ]
   },
   "oas-share-sheet": {
     "attrs": {
@@ -5035,7 +5256,62 @@
       "reportRowsError": "`reportRowsError(detail: { requestId, reason?, error? })`: host-side failure notification — effective only when requestId equals the current request id (emits oas-rows-error, clears loading, shows the error bar); each requestId should report failure at most once — duplicate reports for the same id are silently dropped as duplicates (one-time hint); stale late failures are silently dropped",
       "appendRows": "`appendRows(rows, options?: { cursor?, total?, requestId? })`: append loaded rows (distinct from the replace semantics of a `data` attribute write — a **value-changing** write resets the buffer, same-value writes are no-ops); `cursor` is recorded and echoed back on the next load-more request via detail.cursor; `total` syncs the total attribute and aria-rowcount; **an empty array signals \"no more data\"** (stops bottom triggers and shows the end-of-list hint row); passing `requestId` enables sequence guarding (stale late responses dropped silently + duplicate same-id refills idempotently ignored, each with a one-time hint); only effective in infinite mode — elsewhere the call is a silent no-op with a one-time hint",
       "exportRows": "`exportRows(rows, options?): string`: Export a host-provided dataset (the full-export channel for server / infinite — the host fetches the full dataset via oas-rows-request and calls this; independent from exportData, which exports the current display set). Columns follow the current effective columns (same as the page export); row order = the passed array order; options.format defaults to 'csv' ('excel' downloads SpreadsheetML, 'clipboard' writes TSV to the system clipboard — silently degrades to returning the text when the clipboard is unavailable); options.filename sets the file name (csv / excel channels, defaulting to export-file-name / export); dispatches oas-export (fileName is empty for the clipboard channel)"
-    }
+    },
+    "antiPatterns": [
+      "A data table with neither `aria-label` nor the `caption` attribute/slot: the inner table has no accessible name and screen readers announce only \"table\"; provide `caption` (structural title rendered as the inner `<caption>`, WCAG 1.3.1) or `aria-label` (forwarded to the inner table, which is also a role=grid name under grid-navigation)—one of the two is enough.",
+      "Host-built row action buttons that only appear on `:hover` (`opacity: 0` at rest) with no touch/keyboard fallback: touch has no hover and keyboard-focused buttons remain invisible; the built-in actions column is always visible, the row-reorder group appears on fine-pointer hover but is always shown for `pointer: coarse`, and the drag handle uses a `focus-visible` ring; host action areas should stay visible or add `:focus-within` and coarse-pointer media-query visibility.",
+      "Leaving cell/header text on a custom light gray or hardcoded color over striped, hovered, or selected rows: the selected background mixes `--oas-color-primary` at 10% with `--oas-color-bg-elevated`, stripe and hover use `bg-hover`, and dark or stacked states can drop below 4.5:1; keep text on `text-primary`/`text-secondary` tokens and measure the stacked background (edit-mode header contrast has a measured ≥4.5:1 regression test).",
+      "Faking header sort/filter with icons or clickable `div`s only: no keyboard access and no `aria-sort` state sync; use the component's `sortable` column (native button inside, dynamic `aria-sort`, `focus-visible` ring) or `filterable` column instead of click-intercepted non-focusable containers."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Cell and header text (over striped / hover / selected backgrounds)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Stripe",
+          "Hover",
+          "Selected"
+        ]
+      },
+      {
+        "target": "Sort / filter icons and control boundaries",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Sorted",
+          "Active"
+        ]
+      },
+      {
+        "target": "Focus ring (sort button / row drag handle / grid navigation cell)",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Empty and loading placeholder text",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Empty",
+          "Loading"
+        ]
+      },
+      {
+        "target": "Grid keyboard navigation focus position (visible focus and order)",
+        "criterion": "WCAG 2.1 2.4.3",
+        "ratio": "—",
+        "states": [
+          "Focus-visible"
+        ]
+      }
+    ]
   },
   "oas-table-column": {
     "attrs": {
@@ -5158,7 +5434,57 @@
       "--oas-tag-color": "Text color: the `color` attribute feeds through this variable; `--tag-color` is the component's internal current color, falling back to text-primary when unset",
       "--oas-tag-color-deep": "Text-safe color (`deep` level): drives both the text color of `filled`/`outlined` and the **solid background** of `solid`/`checked`, falling back to text-primary when unset",
       "--oas-tag-avatar-size": "Avatar size for `avatar` mode, derived per size level and falling back to control-height-sm − 4px when no level matches"
-    }
+    },
+    "antiPatterns": [
+      "Hardcoding a bright custom `color` without checking light and dark contrast: preset names map to `--oas-preset-*-text` tokens; arbitrary CSS colors derive `--oas-tag-color-deep` via color-mix (72% with black in light, 38% with `text-primary` in dark), and both solid and checked backgrounds use that safe tone, so dark themes may still fail; prefer preset names and verify custom colors at 4.5:1 in both themes.",
+      "Binding `click` directly on a plain `oas-tag` to fake interactivity without `clickable`/`href`: there is no `role=\"button\"`, no `tabindex`, and no Enter/Space activation, so keyboard and screen reader users cannot reach it; use `clickable` (the component adds role/tabindex/keyboard and emits `oas-click`) or `href` for a native link.",
+      "Rendering a batch of closable tags without `close-label`: close buttons keep only the default locale \"Close\" and screen readers cannot tell which tag will be removed; set `close-label` per tag (e.g. \"Remove tag Order\"), since `close-icon` only replaces the icon, not the accessible name.",
+      "Setting both `checkable` and `closable`, or using a `disabled` tag to carry a clickable hint: `checkable` hides the close button (mutually exclusive with closable), and `disabled` removes `tabindex` and blocks activation on clickable/checkable tags; split \"selectable + removable\" into two controls or keep only closable."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Preset semantic tag text (solid / light-fill / outlined)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Checked",
+          "Selected"
+        ]
+      },
+      {
+        "target": "Custom `color` derived text (--oas-tag-color-deep)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Checked"
+        ]
+      },
+      {
+        "target": "Close icon and focus ring",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Disabled tag (inactive UI component)",
+        "criterion": "WCAG 2.1 1.4.3 / 1.4.11",
+        "ratio": "—",
+        "states": [
+          {
+            "name": "Disabled",
+            "exempt": true
+          }
+        ]
+      }
+    ]
   },
   "oas-tag-group": {
     "attrs": {

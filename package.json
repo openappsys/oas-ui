@@ -35,6 +35,7 @@
     "api:scan": "node scripts/api-docs/scan.mjs",
     "api:gen": "node scripts/api-docs/gen.mjs",
     "api:check": "node scripts/api-docs/scan.mjs && node scripts/api-docs/gen.mjs --check && node scripts/api-docs/check.mjs && node scripts/api-docs/check-manual-pages.mjs",
+    "api:test": "node --test scripts/api-docs/gen.test.mjs",
     "ssr:matrix": "node scripts/ssr/matrix.mjs",
     "ssr:check": "node --test scripts/ssr/whitelist-count.test.mjs && node scripts/ssr/matrix.mjs --check",
     "deprecations:gen": "node scripts/api-docs/deprecations.mjs",
