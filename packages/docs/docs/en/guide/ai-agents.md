@@ -38,6 +38,8 @@ node scripts/doctor/check-host.mjs <target directory or HTML file>
 node scripts/doctor/check-host.mjs <target directory or HTML file> --json
 ```
 
+When invoking through pnpm, use `pnpm run doctor <target directory or HTML file>` (to avoid colliding with pnpm's built-in `pnpm doctor` command), or call `node scripts/doctor/check-host.mjs <target>` directly.
+
 Exit codes: `1` when any FAIL exists, `0` when only WARN or all PASS, `2` for bad arguments or target errors. The script is read-only by default and never modifies target files.
 
 ### Checks

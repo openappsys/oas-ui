@@ -119,6 +119,36 @@ function findColorLiterals(text) {
   return out
 }
 
+/** 循环注册块的数组字面量：`for (... of [ ... ])`（兼容 TS `] as const)` 与压缩后无空格形态） */
+const LOOP_REGISTER_RE = /\bfor\s*\([^)]*\bof\s*\[([\s\S]*?)\]\s*(?:as\s+const\s*)?\)/g
+/** 引号内的 OAS 标签字面量（单引号 / 双引号 / 反引号） */
+const TAG_LITERAL_RE = /['"`](oas-[a-z0-9-]+)['"`]/g
+
+/**
+ * 从任意 JS/TS 文本提取「被注册的 oas-* 标签」：
+ * - 字面量注册：`customElements.define('oas-x', ...)`（兼容三种引号，含压缩后反引号形态）；
+ * - 循环元组注册：`for (... of [ ['oas-a', ClsA], ... ])` 数组块内仅提取标签字面量
+ *   （不对整份 bundle 无差别匹配 `oas-*` 字符串，避免把 `querySelector('oas-...')` 误算为注册）。
+ * @param {string} text 文件内容
+ * @returns {Set<string>}
+ */
+export function extractDefinedTags(text) {
+  const tags = new Set()
+  for (const m of text.matchAll(/customElements\.define\(\s*['"`](oas-[a-z0-9-]+)['"`]/g)) {
+    tags.add(m[1])
+  }
+  for (const m of text.matchAll(LOOP_REGISTER_RE)) {
+    for (const t of (m[1] ?? '').matchAll(TAG_LITERAL_RE)) tags.add(t[1])
+  }
+  return tags
+}
+
+/** 定位标签字面量在文本中首次出现的位置（换算为 1-based 行号；找不到回落第 1 行） */
+function definedTagLine(text, lineAt, tag) {
+  const m = new RegExp(`['"\`]${tag}['"\`]`).exec(text)
+  return m ? lineAt(m.index) : 1
+}
+
 // ---------- 目标文件收集 ----------
 
 function collectFiles(target) {
@@ -155,7 +185,7 @@ function toPosix(p) {
  * - 入口内 `customElements.define('oas-xxx', ...)` 视为该入口直接注册的标签；
  * - 传递闭包得出「子路径入口 → 注册的全部标签」，并与 families / cdn 打包文件对应。
  */
-function scanRegistryDir(root, ext) {
+export function scanRegistryDir(root, ext) {
   const indexName = `index${ext}`
   const entryFiles = new Map() // abs file -> subpath（'' 表示全量根入口）
   const walk = (dir) => {
@@ -183,9 +213,7 @@ function scanRegistryDir(root, ext) {
   const edges = new Map()
   for (const file of entryFiles.keys()) {
     const text = read(file)
-    const tags = new Set()
-    for (const m of text.matchAll(/customElements\.define\(\s*['"](oas-[a-z0-9-]+)['"]/g)) tags.add(m[1])
-    directTags.set(file, tags)
+    directTags.set(file, extractDefinedTags(text))
 
     const next = new Set()
     for (const m of text.matchAll(/(?:from\s*|import\s*|import\s*\(\s*)['"](\.\.?\/[^'"]+)['"]/g)) {
@@ -258,9 +286,7 @@ function scanRegistryDir(root, ext) {
       for (const name of readdirSync(cdnDir)) {
         if (!name.endsWith('.js')) continue
         const text = read(join(cdnDir, name))
-        const tags = new Set()
-        for (const m of text.matchAll(/customElements\.define\(\s*['"](oas-[a-z0-9-]+)['"]/g)) tags.add(m[1])
-        familyTags.set(name.slice(0, -'.js'.length), tags)
+        familyTags.set(name.slice(0, -'.js'.length), extractDefinedTags(text))
       }
     }
   }
@@ -468,10 +494,10 @@ export function checkHost(target) {
       if (!entryImports.has(entry)) entryImports.set(entry, loc)
     }
 
-    // 2) 直接注册（构建产物扫描时大包内嵌 customElements.define）
-    for (const m of text.matchAll(/customElements\.define\(\s*['"](oas-[a-z0-9-]+)['"]/g)) {
-      const tag = m[1].toLowerCase()
-      if (!directDefines.has(tag)) directDefines.set(tag, { file: rel, line: lineAt(m.index ?? 0) })
+    // 2) 直接注册（构建产物扫描时大包内嵌 customElements.define / 循环元组注册）
+    for (const tag of extractDefinedTags(text)) {
+      const lower = tag.toLowerCase()
+      if (!directDefines.has(lower)) directDefines.set(lower, { file: rel, line: definedTagLine(text, lineAt, tag) })
     }
     if (/\bregisterIcon(?:Library|Alias)?\s*\(/.test(text)) iconApiUsed = true
 

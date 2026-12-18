@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { extractDefinedTags } from './check-host.mjs'
 
 const SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), 'check-host.mjs')
 
@@ -140,6 +141,76 @@ test('随父入口传递注册的子组件豁免（按实际源码注册关系�
       const { status, json } = run(root, ['--json'])
       assert.equal(status, 0, `oas-table-column 应随 data/table 豁免：${JSON.stringify(json.findings)}`)
       assert.equal(json.errors, 0)
+    },
+  )
+})
+
+test('循环元组注册入口：仅导入 layout/layout 五个标签全部通过', () => {
+  withFixture(
+    {
+      'index.html':
+        '<oas-layout><oas-header>h</oas-header><oas-sider>s</oas-sider><oas-content>c</oas-content><oas-footer>f</oas-footer></oas-layout>',
+      'src/main.ts': "import '@oas-ui/theme'\nimport '@oas-ui/ui/layout/layout'\n",
+    },
+    (root) => {
+      const { status, json } = run(root, ['--json'])
+      assert.equal(status, 0, `layout 循环注册应识别 5 个标签：${JSON.stringify(json.findings)}`)
+      assert.equal(json.errors, 0)
+    },
+  )
+})
+
+test('extractDefinedTags：兼容反引号字面量与循环元组，且不误认 querySelector', () => {
+  const compressed = [
+    'var L={};',
+    'customElements.get(`oas-splitter`)||customElements.define(`oas-splitter`,Lt);',
+    'for(let[e,t]of[[`oas-layout`,zt],[`oas-header`,Ht]])customElements.get(e)||customElements.define(e,t);',
+    "document.querySelector('oas-card');",
+  ].join('\n')
+  const tags = extractDefinedTags(compressed)
+  assert.ok(tags.has('oas-splitter'), '应提取反引号 define 字面量')
+  assert.ok(tags.has('oas-layout') && tags.has('oas-header'), '应提取循环元组内的标签')
+  assert.ok(!tags.has('oas-card'), 'querySelector 字符串不得算作已注册')
+
+  // TS 源码形态（`] as const)`）：同样应能提取循环元组
+  const tsSrc = [
+    'for (const [tag, cls] of [',
+    "  ['oas-layout', OASLayout],",
+    "  ['oas-footer', OASFooter],",
+    '] as const) {',
+    '  if (!customElements.get(tag)) customElements.define(tag, cls)',
+    '}',
+  ].join('\n')
+  const tsTags = extractDefinedTags(tsSrc)
+  assert.ok(tsTags.has('oas-layout') && tsTags.has('oas-footer'))
+
+  // 仅有选择器字符串、无任何注册语句时返回空集合
+  assert.deepEqual([...extractDefinedTags("const el = root.querySelector('oas-card')")], [])
+})
+
+test('压缩产物反引号 define：目标扫描按已注册处理；仅 querySelector 不算注册', () => {
+  withFixture(
+    {
+      'index.html': '<link rel="stylesheet" href="/theme/index.css"><oas-card>c</oas-card>',
+      'build/app.js':
+        "customElements.get(`oas-card`)||customElements.define(`oas-card`,Card);document.querySelector('oas-other');",
+    },
+    (root) => {
+      const { status, json } = run(root, ['--json'])
+      assert.equal(status, 0, `反引号 define 应算已注册：${JSON.stringify(json.findings)}`)
+      assert.equal(json.errors, 0)
+    },
+  )
+  withFixture(
+    {
+      'index.html': '<oas-card>c</oas-card>',
+      'src/main.ts': "import '@oas-ui/theme'\nconst el = document.querySelector('oas-card')\nexport { el }\n",
+    },
+    (root) => {
+      const { status, json } = run(root, ['--json'])
+      assert.equal(status, 1)
+      const finding = json.findings.find((f) => f.code === 'unregistered-tag')
+      assert.ok(finding && finding.message.includes('oas-card'))
     },
   )
 })

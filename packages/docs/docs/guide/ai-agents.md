@@ -38,6 +38,8 @@ node scripts/doctor/check-host.mjs <目标目录或HTML文件>
 node scripts/doctor/check-host.mjs <目标目录或HTML文件> --json
 ```
 
+通过 pnpm 调用时写 `pnpm run doctor <目标目录或HTML文件>`（避免与 pnpm 内置 `pnpm doctor` 命令混淆），或直接用 `node scripts/doctor/check-host.mjs <目标>`。
+
 退出码：有 FAIL 为 `1`，仅 WARN 或全 PASS 为 `0`，参数或目标错误为 `2`。脚本默认只读，不修改目标文件。
 
 ### 检查项
