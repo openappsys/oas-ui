@@ -708,6 +708,216 @@ test('modal 内嵌默认 portal popover：挂载 LIFO 抬升后，修改 content
   expect(consoleOf(page)).toEqual([])
 })
 
+test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Tab 经过各项并在合并圈首尾循环，不落地 BODY', async ({
+  page,
+  browserName,
+}) => {
+  const items = JSON.stringify([
+    { label: '首页', href: '#home' },
+    { label: '组件', href: '#comp' },
+    { label: '导航', href: '#nav' },
+    { label: '数据展示', href: '#data' },
+    { label: '当前页' },
+  ])
+  await openFixture(
+    page,
+    `<oas-modal id="m-tab" no-close-btn title="普通模态">
+      <oas-breadcrumb id="bc-tab" collapsed max-items="3" items='${items}'></oas-breadcrumb>
+    </oas-modal>
+    <oas-modal id="m-tab-tl" no-close-btn top-layer title="顶层模态">
+      <oas-breadcrumb id="bc-tab-tl" collapsed max-items="3" items='${items}'></oas-breadcrumb>
+    </oas-modal>
+    <oas-modal id="m-tab-off" no-close-btn title="原位对照">
+      <oas-breadcrumb id="bc-tab-off" portal="off" collapsed max-items="3" items='${items}'></oas-breadcrumb>
+    </oas-modal>`,
+    '__qa_odp_modal_tab__',
+  )
+
+  const deepFocusInfo = () =>
+    page.evaluate(() => {
+      let el = document.activeElement as HTMLElement | null
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement as HTMLElement
+      return {
+        isBody: el === document.body || el === null,
+        cls: el?.className ?? '',
+        part: el?.getAttribute('part') ?? '',
+        href: el?.getAttribute('href') ?? '',
+        text: el?.textContent?.trim() ?? '',
+      }
+    })
+
+  for (const mode of [
+    { modalId: 'm-tab', bcId: 'bc-tab', topLayer: false },
+    { modalId: 'm-tab-tl', bcId: 'bc-tab-tl', topLayer: true },
+    { modalId: 'm-tab-off', bcId: 'bc-tab-off', topLayer: false },
+  ]) {
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.modalId)
+    await page.waitForFunction((id) => {
+      const m = document.getElementById(id)!
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === m,
+      )
+      return !!host?.shadowRoot?.querySelector('[part="dialog"]')
+    }, mode.modalId)
+    const btnPt = await page.evaluate((bcId) => {
+      const r = document
+        .getElementById(bcId)!
+        .shadowRoot!.querySelector<HTMLElement>('.ellipsis-btn')!
+        .getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }, mode.bcId)
+    await page.mouse.click(btnPt.x, btnPt.y)
+    await page.waitForFunction(
+      ({ bcId, topLayer }) => {
+        const bc = document.getElementById(bcId)!
+        if (bc.hasAttribute('portal') && bc.getAttribute('portal') === 'off') {
+          return !!bc.shadowRoot!.querySelector('.ellipsis-dropdown.open')
+        }
+        const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === bc,
+        )
+        return (
+          !!host?.shadowRoot?.querySelector('.ellipsis-dropdown.open') &&
+          (topLayer ? !!host.closest('dialog[open]') : true)
+        )
+      },
+      { bcId: mode.bcId, topLayer: mode.topLayer },
+    )
+
+    // 聚焦菜单第 1 项 → 连续 Tab 经过第 2、3 项（不被 modal 陷阱误判逃逸拉回）
+    await page.evaluate((bcId) => {
+      const bc = document.getElementById(bcId)!
+      const host =
+        bc.getAttribute('portal') === 'off'
+          ? bc.shadowRoot!
+          : [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+              (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === bc,
+            )!.shadowRoot!
+      host.querySelectorAll<HTMLElement>('.ellipsis-dropdown a')[0]!.focus()
+    }, mode.bcId)
+
+    const inPlace = mode.bcId === 'bc-tab-off'
+    if (browserName !== 'webkit') {
+      await page.keyboard.press('Tab')
+      const s2 = await deepFocusInfo()
+      expect(s2.href, `${mode.modalId} 第 1 次 Tab 到第 2 项`).toBe('#nav')
+      expect(s2.isBody).toBe(false)
+
+      await page.keyboard.press('Tab')
+      const s3 = await deepFocusInfo()
+      expect(s3.href, `${mode.modalId} 第 2 次 Tab 到第 3 项`).toBe('#data')
+      expect(s3.isBody).toBe(false)
+    } else {
+      // WebKit 平台惯例「Tab 不遍历 <a href>」（docs/engineering.md §2）：中间项 Tab 不被陷阱误判
+      // 逃逸拦截（defaultPrevented=false；原位落到下一按钮「取消」），再聚焦末项走一致的边界循环断言
+      await page.evaluate(() => {
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'Tab')
+              (window as unknown as { __odpTabPrevented?: boolean }).__odpTabPrevented = e.defaultPrevented
+          },
+          { once: true },
+        )
+      })
+      await page.keyboard.press('Tab')
+      expect(
+        await page.evaluate(() => (window as unknown as { __odpTabPrevented?: boolean }).__odpTabPrevented),
+        `${mode.modalId} WebKit 中间菜单项 Tab 不被误判逃逸拦截`,
+      ).toBe(false)
+      if (inPlace) {
+        expect((await deepFocusInfo()).part, `${mode.modalId} WebKit 原位 Tab 跳过链接落取消钮`).toBe('cancel')
+      }
+      await page.evaluate((bcId) => {
+        const bc = document.getElementById(bcId)!
+        const root =
+          bc.getAttribute('portal') === 'off'
+            ? bc.shadowRoot!
+            : [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+                (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === bc,
+              )!.shadowRoot!
+        root.querySelectorAll<HTMLElement>('.ellipsis-dropdown a')[2]!.focus()
+      }, mode.bcId)
+    }
+
+    if (!inPlace) {
+      // portal 态：菜单末项（合并圈末位）再 Tab → 回合并圈首位（modal 内首个可聚焦链接 #home，非 BODY）
+      await page.keyboard.press('Tab')
+      const sWrap = await deepFocusInfo()
+      expect(sWrap.isBody, `${mode.modalId} 末项 Tab 不落地 BODY`).toBe(false)
+      expect(sWrap.href, `${mode.modalId} 末项 Tab 回圈首 ${JSON.stringify(sWrap)}`).toBe('#home')
+
+      // 圈首 Shift+Tab：反向回合并圈末位（菜单第 3 项）
+      await page.keyboard.press('Shift+Tab')
+      const sBack = await deepFocusInfo()
+      expect(sBack.isBody).toBe(false)
+      expect(sBack.href).toBe('#data')
+    } else {
+      // 原位对照：菜单位于 footer 之前，末项 Tab 顺序经过取消/确定，确定（圈末）再 Tab 回 #home
+      await page.keyboard.press('Tab')
+      expect((await deepFocusInfo()).part).toBe('cancel')
+      await page.keyboard.press('Tab')
+      expect((await deepFocusInfo()).part).toBe('ok')
+      await page.keyboard.press('Tab')
+      expect((await deepFocusInfo()).href).toBe('#home')
+      await page.keyboard.press('Shift+Tab')
+      expect((await deepFocusInfo()).part).toBe('ok')
+    }
+
+    // 菜单第 1 项 Shift+Tab：portal 态回 modal 内圈序前一项（确定按钮）；原位回 … 触发钮
+    await page.evaluate((bcId) => {
+      const bc = document.getElementById(bcId)!
+      const root =
+        bc.getAttribute('portal') === 'off'
+          ? bc.shadowRoot!
+          : [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+              (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === bc,
+            )!.shadowRoot!
+      root.querySelectorAll<HTMLElement>('.ellipsis-dropdown a')[0]!.focus()
+    }, mode.bcId)
+    await page.keyboard.press('Shift+Tab')
+    const sPrev = await deepFocusInfo()
+    expect(sPrev.isBody).toBe(false)
+    if (!inPlace) {
+      expect(sPrev.part).toBe('ok')
+    } else {
+      expect(sPrev.cls).toContain('ellipsis-btn')
+    }
+
+    const modalState = await page.evaluate((id) => {
+      const m = document.getElementById(id)! as HTMLElement & { opened: boolean }
+      return { visible: m.hasAttribute('visible'), opened: m.opened }
+    }, mode.modalId)
+    expect(modalState).toEqual({ visible: true, opened: true })
+
+    // 焦点移回菜单内按 Esc：仅收菜单不关 modal，随后关闭 modal 等待宿主全部回收
+    await page.evaluate((bcId) => {
+      const bc = document.getElementById(bcId)!
+      const root =
+        bc.getAttribute('portal') === 'off'
+          ? bc.shadowRoot!
+          : [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+              (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === bc,
+            )!.shadowRoot!
+      root.querySelectorAll<HTMLElement>('.ellipsis-dropdown a')[0]!.focus()
+    }, mode.bcId)
+    await page.keyboard.press('Escape')
+    expect((await deepFocusInfo()).cls).toContain('ellipsis-btn')
+    await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), mode.modalId)
+    await page.waitForFunction(
+      (id) =>
+        ![...document.querySelectorAll<HTMLElement>('.oas-portal-modal, .oas-portal-breadcrumb')].some(
+          (h) =>
+            (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner?.id === id ||
+            (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner?.id ===
+              `bc-${id.replace('m-', '')}`,
+        ),
+      mode.modalId,
+    )
+  }
+  expect(consoleOf(page)).toEqual([])
+})
+
 test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁出全屏元素且保引用保焦点，显式 append-to 不迁移', async ({
   page,
 }) => {

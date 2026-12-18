@@ -947,6 +947,34 @@ export function getActivePortalHosts(): ReadonlySet<HTMLElement> {
   return activeHosts
 }
 
+/**
+ * 收集锚点逻辑子树内打开的活跃 portal 宿主（不含锚点自身）：
+ * 从 `getActivePortalHosts()` 中筛选已连接、带 `__overlayPortalOwner` 且
+ * `isWithinLogicalSubtree(owner, a)` 命中任一锚点的宿主；每收进一个宿主即并入锚点集合
+ * 继续多趟收敛，覆盖跨 shadow / slot 桥接 /「浮层内再开浮层」的多跳 portal，且与宿主
+ * 登记先后无关。返回按收敛顺序去重的宿主数组（overlay-inert 豁免与 modal 焦点圈共用单源）。
+ */
+export function collectLogicalPortalHosts(anchors: Iterable<Element>): HTMLElement[] {
+  const exemptAnchors = new Set<Element>(anchors)
+  const out: HTMLElement[] = []
+  const activePortalHosts = getActivePortalHosts()
+  const maxPasses = activePortalHosts.size
+  for (let pass = 0; pass < maxPasses && exemptAnchors.size > 0; pass++) {
+    let added = false
+    for (const h of activePortalHosts) {
+      if (out.includes(h) || exemptAnchors.has(h) || !h.isConnected) continue
+      const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
+      if (!owner) continue
+      if (![...exemptAnchors].some((a) => isWithinLogicalSubtree(owner, a))) continue
+      out.push(h)
+      exemptAnchors.add(h)
+      added = true
+    }
+    if (!added) break
+  }
+  return out
+}
+
 /** getActiveOverlayMaxZ 的可选行为开关 */
 export interface OverlayMaxZOptions {
   /**

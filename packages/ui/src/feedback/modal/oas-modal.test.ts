@@ -3,9 +3,12 @@ import { OASModal } from './index.js'
 import { OASDrawer } from '../drawer/index.js'
 import { OASButton } from '../../basic/button/index.js'
 import { OASInput } from '../../form/input/index.js'
+import '../../navigation/breadcrumb/index.js'
+import type { OASBreadcrumb } from '../../navigation/breadcrumb/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
-import { getActiveOverlayMaxZ } from '../../shared/overlay-portal.js'
+import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
+import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 
 // 外部层级协调计数用可检桩包装（行为保持原实现——happy-dom 下仍按 NaN 兜底）
 vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
@@ -3096,6 +3099,134 @@ describe('默认 portal（portal 缺省 on）', () => {
     host.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
     expect(hostOf(el)).toBeUndefined()
     expect(document.activeElement, '关闭动画结束后焦点归还触发器').toBe(trigger)
+  })
+
+  it('焦点陷阱识别子组件默认 portal 宿主：菜单内聚焦不判逃逸，合并圈首尾双向循环', () => {
+    const el = new OASModal()
+    el.setAttribute('no-close-btn', '')
+    const bc = document.createElement('oas-breadcrumb') as OASBreadcrumb
+    bc.setAttribute('collapsed', '')
+    bc.setAttribute('max-items', '2')
+    bc.setAttribute(
+      'items',
+      JSON.stringify([
+        { label: '首页', href: '#a' },
+        { label: '组件', href: '#b' },
+        { label: '导航', href: '#c' },
+        { label: '当前页' },
+      ]),
+    )
+    const after = document.createElement('button')
+    after.id = 'after-bc'
+    after.textContent = '后续'
+    el.append(bc, after)
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    try {
+      const bcBtn = bc.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+      bcBtn.click()
+      const bcHost = [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === bc,
+      )!
+      const links = [...bcHost.shadowRoot!.querySelectorAll<HTMLAnchorElement>('.ellipsis-dropdown a')]
+      expect(links.length).toBe(2)
+
+      // 菜单首项 Tab：识别为圈内中间项，不判逃逸拉回、不拦截默认顺序导航
+      links[0]!.focus()
+      const ev1 = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })
+      document.dispatchEvent(ev1)
+      expect(ev1.defaultPrevented, '菜单首项 Tab 不被误判逃逸拦截').toBe(false)
+      expect(bcHost.shadowRoot!.activeElement).toBe(links[0])
+
+      // 菜单末项（合并圈末位）Tab：回合并圈首位（modal 内 … 触发钮）
+      links[1]!.focus()
+      const ev2 = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })
+      document.dispatchEvent(ev2)
+      expect(ev2.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(bc)
+      expect(bc.shadowRoot!.activeElement).toBe(bc.shadowRoot!.querySelector('a[part="link"]'))
+
+      // 合并圈首位 Shift+Tab：回合并圈末位（菜单末项）
+      const ev3 = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })
+      document.dispatchEvent(ev3)
+      expect(ev3.defaultPrevented).toBe(true)
+      expect(bcHost.shadowRoot!.activeElement).toBe(links[1])
+    } finally {
+      bc.remove()
+      el.remove()
+    }
+  })
+
+  it('嵌套 modal 仅圈自身逻辑子树的子 portal 宿主，不把外层 modal 的旁路浮层拉进内层圈', () => {
+    const outer = new OASModal()
+    // 外层锁原位，避免外层 portal 搬移内层触发内层断连重连（全局监听重绑属另一迁移面）
+    outer.setAttribute('portal', 'off')
+    outer.setAttribute('no-close-btn', '')
+    outer.setAttribute('no-footer', '')
+    const outerAnchor = document.createElement('div')
+    const outerShadow = outerAnchor.attachShadow({ mode: 'open' })
+    outerShadow.innerHTML =
+      '<div class="outer-panel"><button id="outer-pop-btn" type="button">外层浮层钮</button></div>'
+    const inner = new OASModal()
+    inner.setAttribute('no-close-btn', '')
+    inner.setAttribute('no-footer', '')
+    const innerBc = document.createElement('oas-breadcrumb') as OASBreadcrumb
+    innerBc.setAttribute('collapsed', '')
+    innerBc.setAttribute('max-items', '2')
+    innerBc.setAttribute(
+      'items',
+      JSON.stringify([
+        { label: '内一', href: '#i1' },
+        { label: '内二', href: '#i2' },
+        { label: '内三', href: '#i3' },
+        { label: '内当前' },
+      ]),
+    )
+    const innerAfter = document.createElement('button')
+    innerAfter.type = 'button'
+    innerAfter.textContent = '内层后续'
+    inner.append(innerBc, innerAfter)
+    outer.append(outerAnchor, inner)
+    document.body.appendChild(outer)
+    outer.setAttribute('visible', '')
+    inner.setAttribute('visible', '')
+    let outerSession: OverlayPortalSession | null = null
+    try {
+      outerSession = mountOverlayPortal({
+        component: 'outer-pop',
+        style: '',
+        panel: outerShadow.querySelector<HTMLElement>('.outer-panel')!,
+        owner: outerAnchor,
+      })
+      expect(outerSession?.host.isConnected).toBe(true)
+      innerBc.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!.click()
+      const innerHost = [...document.querySelectorAll<HTMLElement>('.oas-portal-breadcrumb')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === innerBc,
+      )!
+      const innerLinks = [...innerHost.shadowRoot!.querySelectorAll<HTMLAnchorElement>('.ellipsis-dropdown a')]
+      expect(innerLinks.length).toBe(2)
+
+      // 内层末项 Tab：仅回内层 modal 圈首（内层 … 钮），不串到外层旁路浮层按钮
+      innerLinks[1]!.focus()
+      const ev = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })
+      document.dispatchEvent(ev)
+      expect(ev.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(innerBc)
+      expect(innerBc.shadowRoot!.activeElement).toBe(innerBc.shadowRoot!.querySelector('a[part="link"]'))
+
+      // 内层圈首 Shift+Tab：回内层菜单末项，而非外层旁路浮层按钮
+      const evBack = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })
+      document.dispatchEvent(evBack)
+      expect(evBack.defaultPrevented).toBe(true)
+      expect(innerHost.shadowRoot!.activeElement).toBe(innerLinks[1])
+      expect(document.activeElement).not.toBe(outerSession!.host)
+    } finally {
+      outerSession?.destroy()
+      innerBc.remove()
+      inner.remove()
+      outerAnchor.remove()
+      outer.remove()
+    }
   })
 
   it('开态向组件壳动态 appendChild 子节点（条件渲染/命令式后填内容）自动桥接进宿主，移除后同步回收', async () => {

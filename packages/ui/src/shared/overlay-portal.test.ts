@@ -6,6 +6,7 @@ import {
   getActivePortalHosts,
   isTopLayerDialogSupported,
   coordinateOverlayHostZ,
+  collectLogicalPortalHosts,
   type OverlayPortalSession,
 } from './overlay-portal.js'
 import { registerOverlayLayer } from './overlay-z.js'
@@ -613,6 +614,40 @@ describe('shared/overlay-portal', () => {
     } finally {
       un()
     }
+  })
+
+  it('collectLogicalPortalHosts：单跳/多跳不动点收敛、不含锚点自身、排除无关宿主', () => {
+    const anchorA = document.createElement('div')
+    const childA = document.createElement('div')
+    anchorA.appendChild(childA)
+    const anchorB = document.createElement('div')
+    const childB = document.createElement('div')
+    anchorB.appendChild(childB)
+    document.body.append(anchorA, anchorB)
+
+    const rigA = rig()
+    childA.appendChild(rigA.owner)
+    const s1 = mountOverlayPortal({ component: 'hop1', style: '', panel: rigA.panel, owner: rigA.owner })!
+    sessions.push(s1)
+
+    // 第二跳：owner 位于 s1 面板内部（浮层内再开浮层）
+    const rig2 = rig()
+    s1.host.shadowRoot!.appendChild(rig2.owner)
+    const s2 = mountOverlayPortal({ component: 'hop2', style: '', panel: rig2.panel, owner: rig2.owner })!
+    sessions.push(s2)
+
+    const rigB = rig()
+    childB.appendChild(rigB.owner)
+    const s3 = mountOverlayPortal({ component: 'other', style: '', panel: rigB.panel, owner: rigB.owner })!
+    sessions.push(s3)
+
+    const collected = collectLogicalPortalHosts([anchorA])
+    expect(collected).toEqual([s1.host, s2.host])
+    expect(collected.includes(anchorA)).toBe(false)
+    expect(collected.includes(s3.host)).toBe(false)
+    expect(collectLogicalPortalHosts([anchorA, s3.host])).toEqual([s1.host, s2.host])
+    expect(collectLogicalPortalHosts([anchorA, childB])).toEqual([s1.host, s2.host, s3.host])
+    expect(collectLogicalPortalHosts([])).toEqual([])
   })
 
   // —— :scope > * 全量桥接（裸文本节点 + 原位还原）——

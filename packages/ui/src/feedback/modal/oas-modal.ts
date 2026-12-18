@@ -7,7 +7,12 @@ import { infoPath } from '@oas-ui/icons/icons/info'
 import { warningPath } from '@oas-ui/icons/icons/warning'
 import { lockBodyScroll, pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { acquireModalInert } from '../../shared/overlay-inert.js'
-import { getActiveOverlayMaxZ, isTopLayerDialogSupported, mountOverlayPortal } from '../../shared/overlay-portal.js'
+import {
+  collectLogicalPortalHosts,
+  getActiveOverlayMaxZ,
+  isTopLayerDialogSupported,
+  mountOverlayPortal,
+} from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { getFullscreenElement, resolveDefaultPortalTarget } from '../../shared/overlay-fullscreen.js'
 import { registerOverlayLayer, resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
@@ -1106,10 +1111,36 @@ export class OASModal extends OASElement {
     return typeof getComputedStyle === 'function' && getComputedStyle(el).display === 'none'
   }
 
-  /** 对话框内可聚焦元素（按 DOM 顺序；hidden/disabled 元素排除在陷阱外） */
+  /**
+   * 当前 modal 逻辑子树内子组件打开的 portal 宿主（不含 modal 自身 portal 宿主）：
+   * 与 overlay-inert 共用 collectLogicalPortalHosts 单源判定——modal 内 breadcrumb 菜单 /
+   * select 下拉 / popover 等默认 portal 面板虽挂在 body 级兄弟宿主，仍属本模态交互面；
+   * 嵌套 modal 仅栈顶接管，且只收集本层逻辑子树（不把外层旁路浮层拉进内层圈）。
+   */
+  private getChildPortalHosts(): HTMLElement[] {
+    const ownHost = this.portalSession?.host ?? null
+    const hosts = collectLogicalPortalHosts(ownHost ? [this, ownHost] : [this])
+    return ownHost ? hosts.filter((h) => h !== ownHost) : hosts
+  }
+
+  /** 对话框内可聚焦元素（modal 自身 + 各子组件 portal 宿主内控件，按 DOM 序去重合并；hidden/disabled 排除） */
   private getFocusables(): HTMLElement[] {
     const out: HTMLElement[] = []
     if (this.dialog) this.collectFocusables(this.dialog, out)
+    const childHosts = this.getChildPortalHosts()
+    if (childHosts.length > 0) {
+      const seen = new Set(out)
+      for (const host of childHosts) {
+        if (!host.shadowRoot) continue
+        const extra: HTMLElement[] = []
+        this.collectFocusables(host.shadowRoot, extra)
+        for (const el of extra) {
+          if (seen.has(el)) continue
+          seen.add(el)
+          out.push(el)
+        }
+      }
+    }
     return out
   }
 
@@ -1141,6 +1172,17 @@ export class OASModal extends OASElement {
           : (ae as HTMLElement),
       )
     }
+    // 子组件 portal 宿主（如 modal 内 breadcrumb 菜单 / popover 面板）：宿主自身或桥接进宿主的
+    // light DOM 子节点聚焦时，与 modal 自身 portal 宿主同规向下解析真实内层控件
+    for (const childHost of this.getChildPortalHosts()) {
+      if (childHost === ae || childHost.contains(ae)) {
+        return descend(
+          ae === childHost
+            ? ((childHost.shadowRoot?.activeElement as HTMLElement) ?? (ae as HTMLElement))
+            : (ae as HTMLElement),
+        )
+      }
+    }
     // inline 模式：插槽内容是宿主元素的 light DOM 子节点（不在 dialog 子树）——同样识别并向下解析
     if (this.contains(ae)) return descend(ae as HTMLElement)
     if (ae === this) {
@@ -1157,10 +1199,13 @@ export class OASModal extends OASElement {
    */
   private isWithinModalTree(node: Node | null): boolean {
     // portal 态：slot 分配的 light DOM 桥接在宿主元素（portal 宿主）内——向上爬链不会经过
-    // 组件元素，需把 portal 宿主一并视为可达区域（否则插槽内控件聚焦被误判逃逸拉回）
+    // 组件元素，需把 portal 宿主一并视为可达区域（否则插槽内控件聚焦被误判逃逸拉回）；
+    // 子组件打开的 portal 宿主（菜单/下拉面板）同属本模态交互面，向上爬链命中即视为圈内
     const portalHost = this.portalSession?.host ?? null
+    const childHosts = new Set(this.getChildPortalHosts())
     while (node) {
       if (node === this || node === this.shadow || node === portalHost) return true
+      if (childHosts.size > 0 && node instanceof HTMLElement && childHosts.has(node)) return true
       if (node instanceof ShadowRoot) node = node.host
       else node = node.parentNode
     }

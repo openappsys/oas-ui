@@ -35,8 +35,7 @@
  * 获取返回空操作句柄、重算直接返回。
  */
 
-import { isWithinLogicalSubtree } from '@oas-ui/core/config-context'
-import { getActivePortalHosts } from './overlay-portal.js'
+import { collectLogicalPortalHosts } from './overlay-portal.js'
 import { isSsrRuntime } from './ssr-runtime.js'
 
 /** 获取选项：消费方注册 portal 宿主读取器（append-to 会话挂载态返回宿主元素） */
@@ -95,22 +94,7 @@ function collectRoots(entry: InertEntry): InertRoots {
   // 登记先后无关。注意只把收进的宿主并入交互锚点，不把已桥接进下层宿主的栈顶组件壳
   // （entry.modal）并入，否则扁平树 contains 会把下层模态宿主误判为豁免路径。
   // 循环上限 = 活跃宿主数：每趟至少新增一个宿主才继续，必然在有限趟内收敛。
-  const exemptAnchors = new Set<Element>([entry.modal, anchor])
-  const activePortalHosts = getActivePortalHosts()
-  const maxPasses = activePortalHosts.size
-  for (let pass = 0; pass < maxPasses; pass++) {
-    let added = false
-    for (const h of activePortalHosts) {
-      if (roots.anchors.includes(h) || !h.isConnected) continue
-      const owner = (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
-      if (!owner) continue
-      if (![...exemptAnchors].some((a) => isWithinLogicalSubtree(owner, a))) continue
-      roots.anchors.push(h)
-      exemptAnchors.add(h)
-      added = true
-    }
-    if (!added) break
-  }
+  roots.anchors.push(...collectLogicalPortalHosts([entry.modal, anchor]))
   let cur: Node | null = flatParent(anchor)
   while (cur && cur !== document.body && cur !== document.documentElement) {
     if (!(cur instanceof HTMLElement)) break
