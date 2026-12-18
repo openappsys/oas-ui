@@ -18,6 +18,7 @@
 | [**tabs 系 Esc 层与嵌入边界收尾**](./PRD.md#未发布tabs-系浮层-esc-层补齐与嵌入边界契约收尾) | tabs more/右键菜单共享 Esc 层 + 不做项契约记档 | ✅ |
 | [**menubar 子菜单默认 portal 与嵌入边界终稿**](./PRD.md#未发布menubar-子菜单默认-portal-与嵌入边界终稿) | menubar 桌面多级子菜单默认 portal + append-to 优先 + 共享 Esc 层 | ✅ |
 | [**单测环境分流与 IME 守卫统一**](./PRD.md#未发布单测环境分流与-ime-守卫统一及-ci-红项修复) | Vitest node/dom 双项目 + core/ime 谓词归一 + CI 红项修复 | ✅ |
+| [**Agent 按需读取契约与宿主接线体检**](./PRD.md#未发布agent-按需读取契约与宿主接线只读体检) | 单页 .md / manifest / deprecations 镜像 + doctor 只读体检 | ✅ |
 
 ## v2.7.1（2026-12-09）
 

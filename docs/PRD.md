@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：Agent 按需读取契约与宿主接线只读体检
+
+- 形态：① **站点结构化契约镜像**：文档站 `buildEnd` 在既有单页 `.md` 镜像之外，将 `docs/api-manifest/*.json` 与 `docs/deprecations.json` 复制进构建产物 `/api-manifest/` 与 `/deprecations.json`（只写 `outDir`、不写 `public/`，避免 dev 路由冲突），纯浏览器 Agent 可同源 HTTP 按需读取。② **按需读取优先级**：`llms.txt` 与 `skills/using-oas-ui/SKILL.md` 统一登记「单页 `.md` 镜像 → `api-manifest/oas-<name>.json` → `deprecations.json` → 跨组件检索再读 `llms-full.txt`」。③ **零依赖宿主只读体检**：`scripts/doctor/check-host.mjs`（`pnpm run doctor <目标> [--json]`）检查 `missing-theme` / `unregistered-tag` / `internal-dist-import`（FAIL）与 `hardcoded-color` / `vue-hijack-attr` / `icon-register`（WARN），标签→注册入口关系从 `@oas-ui/ui` 实际静态 import 与注册调用推导（兼容 `for-of` 元组注册与压缩产物反引号字面量），有 FAIL 退出码 `1`、参数错误 `2`、其余 `0`；自测接入 `release:check:test`。④ **指南页**：新增中英《AI / Agent 接入》页并纳入对比度基线零违规清单。
+- 边界与不做项：不引入独立 CLI 二进制或 MCP server，不把文档锁死在命令行之后；不修改宿主项目任何文件（体检默认只读）；子组件注册豁免严格以实际源码入口依赖为准（如 `oas-form` 不自动注册 `oas-form-item`）；不为对齐工具改组件公开 API。
+- 验收：构建产物 `/api-manifest/oas-button.json`、`/deprecations.json` 与单页 `.md` HTTP 可访问且为合法内容；`layout/layout` 五标签与 CDN 反引号注册识别有单测固化；`doctor:test` 与 `release:check:test` 全绿；新指南页中英结构对齐、亮/暗视觉与 axe 零违规、console 零告警；`llms:check`、`skill:check`、`docs:check`、`format:check` 全绿。
+
+---
+
 ## 未发布：单测环境分流与 IME 守卫统一及 CI 红项修复
 
 - 形态：① **单测环境分流**：`vitest.config.ts` 以 `test.projects` 划分 `node`（75 个经 import 闭包静态核查与实跑验证的纯逻辑测试，最小 setup 仅注册内置图标集）与 `dom`（`happy-dom` 默认兜底，新增测试零配置安全落入），两项目可独立运行并共享 `VITEST_MAX_WORKERS` 上限。② **IME 组合态守卫归一**：`@oas-ui/core` 新增 `isImeKeyEvent` 纯谓词（`Boolean(e.isComposing) || e.keyCode === 229`，覆盖旧 Safari/IME 组合态 `isComposing` 未置位场景）与 `./ime` 子路径导出；删除 4 处私有拷贝、收敛 20 余处裸 `isComposing` 判定，附静态扫描守卫防回流。③ **模态级联受控语义修正**：`oas-modal` 关闭边沿级联收起跳过 `oas-tooltip` / `oas-popover` / `oas-popconfirm` 的 `virtual` 虚锚点模式（`open` 由宿主完全控制，与 Esc 层/外点关闭同口径），非 `virtual` 浮层保持级联静默收起。④ **高并发 e2e 与体积档位加固**：`message-scroller` 可见性 demo 补 `auto-scroll` 承接首帧后追加行；WebKit 原位 Tab 焦点断言改条件轮询；全量入口链 gzip 天花板按归因由 1330 KB 微调至 1360 KB。
