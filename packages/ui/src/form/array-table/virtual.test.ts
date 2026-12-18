@@ -71,12 +71,14 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
     document.body.innerHTML = ''
   })
 
-  /** 大表挂载（轻量模板：oas-input 单列） */
+  /**
+   * 大表挂载（轻量模板：oas-input 单列）。
+   * 虚拟滚动断言不涉及表单域包装语义，行模板直接放控件即可避免每行额外克隆一层
+   * oas-form-item（大表下该包装只放大 DOM 成本、不参与被验证的窗口/重编号机制）。
+   * 表单域包装下的提交/值收集由下方「虚拟态主表提交」用例（TEMPLATE）覆盖。
+   */
   function makeBig(count: number, attrs: Record<string, string> = {}): OASArrayTable {
-    return makeTable(
-      { name: 'users', rows: String(count), ...attrs },
-      '<oas-form-item label="昵称" data-schema-key="field:users.[].nick"><oas-input name="nick"></oas-input></oas-form-item>',
-    ).table
+    return makeTable({ name: 'users', rows: String(count), ...attrs }, '<oas-input name="nick"></oas-input>').table
   }
 
   it('缺省关（零漂移）：无 spacer、无滚动类、帧数=行数（全量帧）', () => {
@@ -88,11 +90,13 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
   })
 
   it('virtual 开启：aria-rowcount 保持总量、行数快照不窗口化', () => {
-    const table = makeBig(500, { virtual: '', 'viewport-height': '320' })
+    // 行数取语义最小集：60 行已远超视口窗口（320/64 可视 + 上下 overscan 共约 15 帧），
+    // 足以验证「总量不窗口化 + 光域行齐全 + 帧数有界」，避免为同一断言铺 500 行冗余 DOM
+    const table = makeBig(60, { virtual: '', 'viewport-height': '320' })
     const grid = table.shadowRoot!.querySelector<HTMLElement>('[role="table"]')!
-    expect(grid.getAttribute('aria-rowcount')).toBe('501')
-    expect(table.rowCount).toBe(500)
-    expect(rows(table).length).toBe(500)
+    expect(grid.getAttribute('aria-rowcount')).toBe('61')
+    expect(table.rowCount).toBe(60)
+    expect(rows(table).length).toBe(60)
     expect(frames(table).length).toBeLessThanOrEqual(24)
   }, 30000)
 
@@ -103,9 +107,10 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
     expect(table.querySelectorAll('oas-input').length).toBe(1000)
   }, 30000)
 
-  it('窗口外字段仍索引化：users.999.nick 在场（name 重编号覆盖全量行）', () => {
-    const table = makeBig(1000, { virtual: '', 'viewport-height': '320' })
-    expect(rows(table)[999]!.querySelector('oas-input')!.getAttribute('name')).toBe('users.999.nick')
+  it('窗口外字段仍索引化：users.119.nick 在场（name 重编号覆盖全量行）', () => {
+    // 120 行的末行（119）远在挂载窗口（约 10 行）之外，足以验证窗口外行同样完成重编号
+    const table = makeBig(120, { virtual: '', 'viewport-height': '320' })
+    expect(rows(table)[119]!.querySelector('oas-input')!.getAttribute('name')).toBe('users.119.nick')
   }, 30000)
 
   // 跨引擎回归：同 oas-form-list（先挂窗口后落 spacer 会让过渡态容器高少一行，Firefox 就地夹紧
@@ -145,7 +150,9 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
   })
 
   it('滚动重算：scrollTop 变化 → 帧窗口平移、spacer 更新', () => {
-    const table = makeBig(200, {
+    // 60 行（总高 3000）已覆盖 scrollTop 2000 与目标窗口 35..（约 35+6+10=51 行），
+    // 无需 200 行冗余数据
+    const table = makeBig(60, {
       virtual: '',
       'viewport-height': '320',
       'estimated-row-height': '50',
@@ -164,20 +171,22 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
   })
 
   it('行操作在虚拟态可用：删除第 0 行 → 值随行保留、重编号、播报', () => {
-    const table = makeBig(60, { virtual: '', 'viewport-height': '320', 'estimated-row-height': '50' })
+    // 12 行已覆盖被观察行（第 5 行）与删除后的重编号目标（第 4 行），足够验证窗口内行操作
+    const table = makeBig(12, { virtual: '', 'viewport-height': '320', 'estimated-row-height': '50' })
     rows(table)[0]!.querySelector('oas-input')!.setAttribute('value', 'doomed')
     rows(table)[5]!.querySelector('oas-input')!.setAttribute('value', 'keepme')
     let detail: unknown
     table.addEventListener('oas-remove', (e) => (detail = (e as CustomEvent).detail))
     actionClick(table, 0, 'remove')
-    expect(table.rowCount).toBe(59)
+    expect(table.rowCount).toBe(11)
     expect(detail).toEqual({ index: 0 })
     expect(rows(table)[4]!.querySelector('oas-input')!.getAttribute('value')).toBe('keepme')
     expect(rows(table)[4]!.querySelector('oas-input')!.getAttribute('name')).toBe('users.4.nick')
   })
 
   it('受控通道在虚拟态正常：setRowCount / insertRowAt 越窗行、不派发事件', () => {
-    const table = makeBig(50, { virtual: '', 'viewport-height': '320' })
+    // 起始 10 行即可，核心边界在 setRowCount(80) 越窗扩容与 setRowCount(10) 缩容
+    const table = makeBig(10, { virtual: '', 'viewport-height': '320' })
     const events: string[] = []
     table.addEventListener('oas-add', () => events.push('add'))
     table.addEventListener('oas-remove', () => events.push('remove'))
@@ -254,11 +263,11 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
   // 重虚拟渲染用例在 node22 慢 runner 上超默认 20s（本地整文件 19.56s 贴线、node24 同代码
   // 通过）——仅放宽预算不改断言
   it('viewport-height 与盒高同源：属性写进内联 max-height；overscan 扩窗有确定规模', { timeout: 60_000 }, () => {
-    // 属性在场 → 内联 max-height 同步（盒高不再停留 CSS 缺省 320px——尾部行不可达的根因）
-    const narrow = makeBig(200, { virtual: '', 'viewport-height': '100', 'estimated-row-height': '50', overscan: '0' })
+    // 60 行覆盖 wide 窗口（18 可视 + 20 overscan = 38 帧）并留出窗口外余量，无需各铺 200 行
+    const narrow = makeBig(60, { virtual: '', 'viewport-height': '100', 'estimated-row-height': '50', overscan: '0' })
     stubViewport(narrow, 100)
     expect(scroller(narrow).style.maxHeight).toBe('100px')
-    const wide = makeBig(200, { virtual: '', 'viewport-height': '900', 'estimated-row-height': '50', overscan: '20' })
+    const wide = makeBig(60, { virtual: '', 'viewport-height': '900', 'estimated-row-height': '50', overscan: '20' })
     stubViewport(wide, 900)
     expect(scroller(wide).style.maxHeight).toBe('900px')
     // 确定帧数：viewport 100/50 → 行 0..1 可视（行 2 顶恰在视口底不计）→ 2 帧（overscan 0）；
@@ -302,14 +311,15 @@ describe('OASArrayTable 虚拟滚动（virtual，v2.6.9）', { timeout: 30000 },
   })
 
   it('行操作按钮在窗口内与行号对位：复制第 8 行 → oas-duplicate {from:8,to:9}', () => {
-    const table = makeBig(60, { virtual: '', 'viewport-height': '320', 'estimated-row-height': '50' })
+    // 12 行已覆盖第 8 行与其复制目标第 9 行（均在可见窗口），无需 60 行
+    const table = makeBig(12, { virtual: '', 'viewport-height': '320', 'estimated-row-height': '50' })
     rows(table)[8]!.querySelector('oas-input')!.setAttribute('value', 'copy-me')
     let detail: unknown
     table.addEventListener('oas-duplicate', (e) => (detail = (e as CustomEvent).detail))
     actionClick(table, 8, 'duplicate')
     expect(detail).toEqual({ from: 8, to: 9 })
     expect(rows(table)[9]!.querySelector('oas-input')!.getAttribute('value')).toBe('copy-me')
-    expect(table.rowCount).toBe(61)
+    expect(table.rowCount).toBe(13)
   })
 
   it('非虚拟缺省行为零漂移：无 virtual 属性时表头列与空态照常渲染', () => {
