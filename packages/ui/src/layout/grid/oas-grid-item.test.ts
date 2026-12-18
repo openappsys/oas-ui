@@ -27,6 +27,21 @@ describe('OASGridItem', () => {
     return readShadowStyleText(item.shadowRoot!, -1)
   }
 
+  it('adoptedStyleSheets 赋值抛错时回退 <style data-oas-dynamic-style>', () => {
+    const item = new OASGridItem()
+    item.setAttribute('span', '24 md:12')
+    Object.defineProperty(item.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => document.body.appendChild(item)).not.toThrow()
+    const style = item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')
+    expect(style?.textContent).toContain('@media (min-width: 768px)')
+  })
+
   it('默认 span 24：gridColumn span 24（无断点规则）', () => {
     const grid = mount('<oas-grid-item>a</oas-grid-item>')
     const item = firstItem(grid)

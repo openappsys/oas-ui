@@ -62,6 +62,18 @@ describe('Shadow DOM 共享样式表热路径（oas-element）', () => {
     expect(getSharedStyleSheet(css)).not.toBeNull()
   })
 
+  it('adoptSharedStyle 赋值抛错时返回 false（保留 <style> 回退，不抛错）', () => {
+    const shadow = makeShadow()
+    Object.defineProperty(shadow, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(adoptSharedStyle(shadow, '.adopt-throw { color: red; }')).toBe(false)
+  })
+
   it('styles.ts 公开门面转发同一组热路径函数', () => {
     expect(facade.supportsAdoptedStyleSheets).toBe(supportsAdoptedStyleSheets)
     expect(facade.getSharedStyleSheet).toBe(getSharedStyleSheet)

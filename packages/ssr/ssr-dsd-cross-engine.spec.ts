@@ -272,11 +272,14 @@ test('upgrade：shadow 不重建（style DOM 引用保持）、指纹移除、co
       const pre: Record<string, boolean> = {}
       for (const t of tags) {
         const root = document.querySelector(t)?.shadowRoot
-        w.__crossStyleRefs[t] = root?.querySelector('style') ?? null
-        w.__crossAnchorRefs[t] =
-          (root ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') : undefined) ??
-          null
-        pre[t] = root?.querySelector('meta[data-oas-ssr]') !== null
+        const style = root?.querySelector('style') ?? null
+        const anchor = root
+          ? ([...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null)
+          : null
+        if (!root || !style || !anchor) throw new Error(`${t} 缺少水合锚点`)
+        w.__crossStyleRefs[t] = style
+        w.__crossAnchorRefs[t] = anchor
+        pre[t] = root.querySelector('meta[data-oas-ssr]') !== null
       }
       return pre
     },
@@ -297,12 +300,11 @@ test('upgrade：shadow 不重建（style DOM 引用保持）、指纹移除、co
         const root = document.querySelector(t)?.shadowRoot
         const oldStyle = w.__crossStyleRefs[t]
         const anchor = w.__crossAnchorRefs[t]
+        if (!root || !oldStyle || !anchor) throw new Error(`${t} 缺少水合锚点`)
         out[t] = {
-          styleSwapped:
-            (oldStyle == null || oldStyle.isConnected === false) &&
-            (oldStyle == null || (root?.adoptedStyleSheets?.length ?? 0) > 0),
-          sameAnchor: anchor == null || root?.contains(anchor) === true,
-          metaRemoved: root?.querySelector('meta[data-oas-ssr]') === null,
+          styleSwapped: oldStyle.isConnected === false && (root.adoptedStyleSheets?.length ?? 0) > 0,
+          sameAnchor: root.contains(anchor),
+          metaRemoved: root.querySelector('meta[data-oas-ssr]') === null,
         }
       }
       return out

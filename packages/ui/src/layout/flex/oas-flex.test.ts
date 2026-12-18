@@ -233,6 +233,21 @@ describe('OASFlex', () => {
     expect(readShadowStyleText(other.shadowRoot!, 1)).toContain('--oas-flex-direction: column')
   })
 
+  it('adoptedStyleSheets 赋值抛错时回退 <style data-oas-dynamic-style>', () => {
+    const el = new OASFlex()
+    el.setAttribute('direction', 'column md:row')
+    Object.defineProperty(el.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => document.body.appendChild(el)).not.toThrow()
+    const style = el.shadowRoot!.querySelector('style[data-oas-flex-breakpoints]')
+    expect(style?.textContent).toContain('@media (min-width: 768px)')
+  })
+
   it('SSR 快照：断点 @media 规则与 wrap var() 兜底一并序列化', () => {
     ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
     try {

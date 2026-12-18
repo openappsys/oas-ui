@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASTable } from '../index.js'
 import { createMasterDetail } from './index.js'
 import { getRangeSelection, setRangeSelection } from '../range/index.js'
@@ -117,6 +118,51 @@ describe('table/detail 主从详情', () => {
     rowClick(table, { id: 'b', name: 'Beta' }, 'b')
     expect(panel.textContent).toBe('')
     expect(table.shadowRoot!.querySelector('#oas-table-detail-style')).toBeNull()
+  })
+
+  it('明细共享样式位于静态样式之后，销毁时精确摘除（无泄漏）', () => {
+    const { table, panel } = mount()
+    const baseSheets = table.shadowRoot!.adoptedStyleSheets.length
+    const detail = createMasterDetail(table, { panel, label: '详情', render: (row) => `${row.row.name}` })
+    const sheets = table.shadowRoot!.adoptedStyleSheets
+    expect(sheets.length).toBe(baseSheets + 1)
+    expect(readShadowStyleText(table.shadowRoot!, 0)).toContain('tr.row:hover td')
+    expect(readShadowStyleText(table.shadowRoot!, -1)).toContain('tr.row[data-detail-selected] td')
+    expect(table.shadowRoot!.querySelector('#oas-table-detail-style')).toBeNull()
+
+    detail.destroy()
+    expect(table.shadowRoot!.adoptedStyleSheets.length).toBe(baseSheets)
+    expect(readShadowStyleText(table.shadowRoot!)).not.toContain('tr.row[data-detail-selected')
+  })
+
+  it('共享样式赋值抛错时回退 <style id="oas-table-detail-style">，销毁回收', () => {
+    const { table, panel } = mount()
+    Object.defineProperty(table.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    const detail = createMasterDetail(table, { panel, label: '详情', render: (row) => `${row.row.name}` })
+    const style = table.shadowRoot!.querySelector('#oas-table-detail-style')
+    expect(style?.textContent).toContain('tr.row[data-detail-selected] td')
+    detail.destroy()
+    expect(table.shadowRoot!.querySelector('#oas-table-detail-style')).toBeNull()
+  })
+
+  it('同 shadow 多个 master-detail 共享同一明细 sheet，引用计数归零才摘除', () => {
+    const { table, panel } = mount()
+    const baseSheets = table.shadowRoot!.adoptedStyleSheets.length
+    const panel2 = document.createElement('div')
+    document.body.append(panel2)
+    const detailA = createMasterDetail(table, { panel, label: '详情A', render: (row) => `${row.row.name}` })
+    const detailB = createMasterDetail(table, { panel: panel2, label: '详情B', render: (row) => `${row.row.name}` })
+    expect(table.shadowRoot!.adoptedStyleSheets.length).toBe(baseSheets + 1)
+    detailA.destroy()
+    expect(table.shadowRoot!.adoptedStyleSheets.length).toBe(baseSheets + 1)
+    detailB.destroy()
+    expect(table.shadowRoot!.adoptedStyleSheets.length).toBe(baseSheets)
   })
 
   it('重渲染后重新标记选中行（MutationObserver）', async () => {

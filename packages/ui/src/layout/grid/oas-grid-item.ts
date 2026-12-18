@@ -1,5 +1,5 @@
 import { OASElement, getSharedStyleSheet, supportsAdoptedStyleSheets } from '@oas-ui/core/oas-element'
-import { createInstanceStyleSheet, updateStyleSheet } from '@oas-ui/core/style-tools'
+import { createInstanceStyleSheet, updateStyleSheet, writeDynamicStyle } from '@oas-ui/core/styles'
 import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
 import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -221,23 +221,26 @@ export class OASGridItem extends OASElement {
       const sheet = this.breakpointSheet ?? createInstanceStyleSheet(css)
       if (sheet) {
         this.breakpointSheet = sheet
-        if (updateStyleSheet(sheet, css)) {
-          this.adoptBreakpointSheet(sheet)
+        if (updateStyleSheet(sheet, css) && this.adoptBreakpointSheet(sheet)) {
           styleEl?.remove()
           return
         }
         this.breakpointSheet = null
       }
     }
-    if (!styleEl) return
-    styleEl.textContent = css
+    writeDynamicStyle(this.shadow, 'data-oas-grid-item-breakpoints', css)
   }
 
   /** 静态共享 sheet 在前、实例动态 sheet 在后，保持与模板 `<style>` 声明一致的层叠顺序 */
-  private adoptBreakpointSheet(sheet: CSSStyleSheet): void {
+  private adoptBreakpointSheet(sheet: CSSStyleSheet): boolean {
     const shared = getSharedStyleSheet(STYLE)
     const others = Array.from(this.shadow.adoptedStyleSheets ?? []).filter((s) => s !== sheet && s !== shared)
-    this.shadow.adoptedStyleSheets = shared ? [shared, sheet, ...others] : [...others, sheet]
+    try {
+      this.shadow.adoptedStyleSheets = shared ? [shared, sheet, ...others] : [...others, sheet]
+      return true
+    } catch {
+      return false
+    }
   }
 
   protected override update(): void {

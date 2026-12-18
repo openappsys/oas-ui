@@ -333,7 +333,8 @@ describe('data 展示组件 DSD 真水合批次 3', () => {
       if (snap.includes('<style>')) {
         expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
       }
-      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       // 指纹 meta 已移除
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       // 关键结构仍在

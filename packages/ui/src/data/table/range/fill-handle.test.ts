@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerLocale, setLocale } from '@oas-ui/i18n'
 import '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASTable } from '../index.js'
 import { fillRange, getRangeSelection, setRangeSelection } from './index.js'
 
@@ -145,11 +146,45 @@ describe('table/range 填充柄（渲染条件与 a11y）', () => {
       { id: 'b', name: 'B', age: 2 },
     ])
     setRangeSelection(el, { row: 0, col: 'age' })
-    const style = el.shadowRoot!.querySelector<HTMLStyleElement>('#oas-table-range-style')!.textContent
+    const style = readShadowStyleText(el.shadowRoot!, -1)
     expect(style).toContain('--oas-table-fill-handle-color')
     expect(style).toContain('--oas-table-fill-handle-outline')
     expect(style).toContain('@media (pointer: coarse)')
     expect(style).toContain('44px')
+  })
+
+  it('选区样式走共享 adopted sheet：静态规则之后生效且重复更新不重复追加 sheet', () => {
+    const el = mount([
+      { id: 'a', name: 'A', age: 1 },
+      { id: 'b', name: 'B', age: 2 },
+    ])
+    setRangeSelection(el, { row: 0, col: 'age' })
+    const sheets = el.shadowRoot!.adoptedStyleSheets
+    expect(sheets.length).toBe(2)
+    expect(readShadowStyleText(el.shadowRoot!, 0)).toContain('tr.row')
+    expect(readShadowStyleText(el.shadowRoot!, 0)).not.toContain('td.range-selected')
+    expect(readShadowStyleText(el.shadowRoot!, -1)).toContain('td.range-selected')
+    expect(el.shadowRoot!.querySelector('#oas-table-range-style')).toBeNull()
+    el.requestUpdate()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(2)
+    expect(el.shadowRoot!.adoptedStyleSheets[1]).toBe(sheets[1])
+  })
+
+  it('共享样式赋值抛错时回退 <style id="oas-table-range-style">', () => {
+    const el = mount([
+      { id: 'a', name: 'A', age: 1 },
+      { id: 'b', name: 'B', age: 2 },
+    ])
+    Object.defineProperty(el.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => setRangeSelection(el, { row: 0, col: 'age' })).not.toThrow()
+    const style = el.shadowRoot!.querySelector('#oas-table-range-style')
+    expect(style?.textContent).toContain('td.range-selected')
   })
 })
 

@@ -101,7 +101,8 @@ describe('conversation 组件 DSD 真水合', () => {
 
       expect(el.shadowRoot!.querySelector('style')).toBeNull()
       expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
-      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       expect(el.shadowRoot!.querySelectorAll(f.probe).length).toBeGreaterThanOrEqual(1)
       expect(snap).toContain('<style>')

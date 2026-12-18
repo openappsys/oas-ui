@@ -5,6 +5,7 @@ export { escapeText, escapeHtml, escapeAttr } from './escape.js'
 export {
   supportsAdoptedStyleSheets,
   getSharedStyleSheet,
+  acquireSharedStyle,
   createInstanceStyleSheet,
   updateStyleSheet,
   adoptSharedStyle,

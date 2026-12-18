@@ -144,6 +144,21 @@ describe('OASMasonry', () => {
     return Array.from(el.children).map((c) => c.className)
   }
 
+  it('adoptedStyleSheets 赋值抛错时回退 <style data-oas-dynamic-style>', () => {
+    const el = new OASMasonry()
+    el.setAttribute('columns', '1 md:2')
+    Object.defineProperty(el.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => document.body.appendChild(el)).not.toThrow()
+    const style = el.shadowRoot!.querySelector('style[data-oas-masonry-breakpoints]')
+    expect(style?.textContent).toContain('@container oas-masonry (min-width: 768px)')
+  })
+
   it('columns 断点简写：宿主 var() 兜底基础值 + shadow @container 规则注入（容器口径）', () => {
     const el = mount({ columns: '1 md:2 lg:4' })
     // 两层变量：公开通道（宿主可覆盖）优先，容器口径命中值兜底

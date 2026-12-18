@@ -52,9 +52,13 @@ export function getSharedStyleSheet(cssText: string): CSSStyleSheet | null {
 export function adoptSharedStyle(shadow: ShadowRoot, cssText: string): boolean {
   const sheet = getSharedStyleSheet(cssText)
   if (!sheet) return false
-  const cur = shadow.adoptedStyleSheets ?? []
-  if (!cur.includes(sheet)) shadow.adoptedStyleSheets = [...cur, sheet]
-  return true
+  try {
+    const cur = shadow.adoptedStyleSheets ?? []
+    if (!cur.includes(sheet)) shadow.adoptedStyleSheets = [...cur, sheet]
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**

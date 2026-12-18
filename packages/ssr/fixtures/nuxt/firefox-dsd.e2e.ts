@@ -176,7 +176,8 @@ async function readHostState(page: Page, mark = false): Promise<Record<HostId, H
           const anchor = root
             ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
             : undefined
-          anchor?.setAttribute('data-hydration-mark', id)
+          if (!anchor) throw new Error(`${id} 缺少水合锚点`)
+          anchor.setAttribute('data-hydration-mark', id)
         }
         out[id] = {
           hasRoot: root !== null,
@@ -218,7 +219,8 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
         const anchor = root
           ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
           : undefined
-        anchor?.setAttribute('data-hydration-mark', id)
+        if (!anchor) throw new Error(`${id} 缺少水合锚点`)
+        anchor.setAttribute('data-hydration-mark', id)
         out[id] = {
           shadow: root !== null,
           fingerprint: root?.querySelector('meta[data-oas-ssr]')?.getAttribute('data-oas-ssr-v') ?? null,

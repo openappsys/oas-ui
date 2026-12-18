@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { OASElement } from './oas-element.js'
-import { readShadowStyleText } from './style-tools.js'
+import { readShadowStyleText } from './styles.js'
 import { setTranslator } from './translator.js'
 
 class FixtureElement extends OASElement {

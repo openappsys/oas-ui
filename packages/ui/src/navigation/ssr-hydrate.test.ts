@@ -332,7 +332,8 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
       if (snap.includes('<style>')) {
         expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
       }
-      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       // 指纹 meta 已移除
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       // 关键结构仍在
@@ -441,7 +442,8 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
       expect(get, '水合同步阶段不得访问存储').not.toHaveBeenCalled()
       expect(el.shadowRoot!.querySelector('style'), 'SSR <style> 已置换为共享 sheet').toBeNull()
       expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
-      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), '水合路径不重建 shadow').toBe(true)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), '水合路径不重建 shadow').toBe(true)
       expect(el.getAttribute('percent')).toBeNull()
       expect((el.shadowRoot!.querySelector('.pane') as HTMLElement).style.flex).toBe('0 0 50%')
 
@@ -450,7 +452,8 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
       expect(el.getAttribute('percent')).toBe('70')
       expect((el.shadowRoot!.querySelector('.pane') as HTMLElement).style.flex).toBe('0 0 70%')
       expect(el.shadowRoot!.querySelector('style')).toBeNull()
-      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), '恢复更新不重建 shadow').toBe(true)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), '恢复更新不重建 shadow').toBe(true)
     } finally {
       get.mockRestore()
       window.localStorage.clear()

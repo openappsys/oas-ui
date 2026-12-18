@@ -339,7 +339,8 @@ describe('form 组件 DSD 真水合批次 1', () => {
       // hydrate 接管：SSR 快照 <style> 置换为共享 adoptedStyleSheets，shadow 未重建（锚点节点同一对象）
       expect(el.shadowRoot!.querySelector('style')).toBeNull()
       expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
-      if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       // 指纹 meta 已移除
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       // 关键结构仍在

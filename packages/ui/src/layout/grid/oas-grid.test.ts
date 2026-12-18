@@ -551,6 +551,21 @@ describe('OASGrid 断点口径（breakpoint-scope）', () => {
     return readShadowStyleText(grid.shadowRoot!)
   }
 
+  it('adoptedStyleSheets 赋值抛错时回退 <style data-oas-dynamic-style>', () => {
+    const grid = new OASGrid()
+    grid.setAttribute('columns', '3 md:2')
+    Object.defineProperty(grid.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => document.body.appendChild(grid)).not.toThrow()
+    const style = grid.shadowRoot!.querySelector('style[data-oas-grid-breakpoints]')
+    expect(style?.textContent).toContain('@media (min-width: 768px)')
+  })
+
   it('breakpoint-scope 进入 observedAttributes（口径切换即时生效）', () => {
     expect(OASGrid.observedAttributes).toContain('breakpoint-scope')
   })

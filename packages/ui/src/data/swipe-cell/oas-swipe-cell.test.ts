@@ -620,7 +620,8 @@ describe('OASSwipeCell', () => {
     stubActionsWidth(el, 80)
     expect(el.shadowRoot!.querySelectorAll('style').length).toBe(0)
     expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
-    if (anchorRef) expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
+    if (!anchorRef) throw new Error('缺少水合锚点')
+    expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(el.shadowRoot!.querySelectorAll('slot[name="actions"]').length).toBe(1)
     // 水合后手势仍可用

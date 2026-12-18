@@ -156,8 +156,9 @@ test.describe('Astro fixture', () => {
         const anchor = root
           ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
           : undefined
-        if (anchor) anchor.setAttribute('data-hydration-mark', id)
-        map[id] = !!anchor && !!meta
+        if (!anchor || !meta) throw new Error(`${id} 缺少水合锚点`)
+        anchor.setAttribute('data-hydration-mark', id)
+        map[id] = true
       }
       return map
     })

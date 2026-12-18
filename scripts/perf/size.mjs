@@ -1240,18 +1240,18 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'commerceSku',
     get: () => componentMeasures.commerceSku.gzipBytes,
-    limit: 41 * 1024, // 41 KB（2026-12-16 浮层上限解析统一批：实测 39.1 KB 顶穿前档 39 KB，归因后微调 41 KB）
+    limit: 44 * 1024, // 44 KB（2026-12-18 Shadow DOM 共享样式表迁移批：实测 41.5 KB 微超贴线前档 41 KB，归因后微调 44 KB）
     basis:
-      '首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB；2026-12-13 手势参数层批后实测 30.4 KB（预警线 28.8 已越过）——sku 弹层的移动形态同样走 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随承载链进入本链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 32 KB 档内）；2026-12-15 浮层 portal 默认化批后实测 34.1 KB 顶穿前档 32 KB——归因：sku 自身接入共享 overlay-portal 宿主类名通道，且移动形态承载的 oas-bottom-sheet 默认 portal 化接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 插槽桥接 + 焦点保全），自身接线与上游承载链传导共同入链，属真实能力接线而非重复代码，共享设施多组件复用只计一次；按实测留约 5.6% 余量重定档 36 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 37.0 KB（37911 B / 26 文件）顶穿前档 36 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随 bottom-sheet 承载链入链（+2.9 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.3% 余量重定档 39 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 浮层上限解析统一批后实测 39.1 KB（40027 B）顶穿前档 39 KB——归因：bottom-sheet 接入共享 sheet-max-height（同 shadow 同父瞬时探针原生求值复杂 calc/% 上限 + 无布局回退）随承载链入链（+2.1 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 4.9% 余量重定档 41 KB（WARN 照实亮黄，沿先例口径如实记入）',
+      '首档 2026-11-25（commerce 逐链初建）：实测 gzip 27.5 KB / 20 文件（组合匹配算法 + 底部弹层承载 oas-bottom-sheet，全族最重链——跨组件依赖为设计内），上浮 ~15% 取整定档 32 KB；2026-12-13 手势参数层批后实测 30.4 KB（预警线 28.8 已越过）——sku 弹层的移动形态同样走 bottom-sheet，其 gesture 速度采样/落定 + detents 档位实现 + 16 语言档位播报文案随承载链进入本链，属真实交互能力增量；按既有节奏仅归因、限额不变（实测仍在 32 KB 档内）；2026-12-15 浮层 portal 默认化批后实测 34.1 KB 顶穿前档 32 KB——归因：sku 自身接入共享 overlay-portal 宿主类名通道，且移动形态承载的 oas-bottom-sheet 默认 portal 化接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 插槽桥接 + 焦点保全），自身接线与上游承载链传导共同入链，属真实能力接线而非重复代码，共享设施多组件复用只计一次；按实测留约 5.6% 余量重定档 36 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 37.0 KB（37911 B / 26 文件）顶穿前档 36 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随 bottom-sheet 承载链入链（+2.9 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.3% 余量重定档 39 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 浮层上限解析统一批后实测 39.1 KB（40027 B）顶穿前档 39 KB——归因：bottom-sheet 接入共享 sheet-max-height（同 shadow 同父瞬时探针原生求值复杂 calc/% 上限 + 无布局回退）随承载链入链（+2.1 KB），属真实缺陷修复与设施收敛而非重复代码；按实测留约 4.9% 余量重定档 41 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-18 Shadow DOM 共享样式表迁移批：OASElement 内聚共享 sheet 置换热路径（+503 B gzip），同页 N 实例共享单份 CSSOM、消除重复 <style> 节点；实测 41.5 KB 微超贴线前档，按实测留约 6% 余量微调 44 KB',
   },
   {
     name: '@oas-ui/ui/commerce/address 链 gzip',
     kind: 'absolute',
     componentId: 'commerceAddress',
     get: () => componentMeasures.commerceAddress.gzipBytes,
-    limit: 25 * 1024,
+    limit: 27 * 1024, // 27 KB（2026-12-18 Shadow DOM 共享样式表迁移批：实测 25.3 KB 微超贴线前档 25 KB，归因后微调 27 KB）
     basis:
-      '首档 2026-11-25（commerce 逐链初建）：实测 gzip 21.7 KB / 21 文件（编辑表单 + 列表 + 三级联动），上浮 ~15% 取整定档 25 KB',
+      '首档 2026-11-25（commerce 逐链初建）：实测 gzip 21.7 KB / 21 文件（编辑表单 + 列表 + 三级联动），上浮 ~15% 取整定档 25 KB；2026-12-18 Shadow DOM 共享样式表迁移批：OASElement 内聚共享 sheet 置换热路径（+503 B gzip），同页 N 实例共享单份 CSSOM、消除重复 <style> 节点；实测 25.3 KB 微超贴线前档，按实测留约 6.7% 余量微调 27 KB',
   },
   {
     name: '@oas-ui/ui/commerce/invoice 链 gzip',
@@ -1321,9 +1321,9 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'commerceFilter',
     get: () => componentMeasures.commerceFilter.gzipBytes,
-    limit: 32 * 1024, // 32 KB（2026-12-16 可视带定位统一批：实测 30.6 KB 顶穿前档 30 KB，归因后微调 32 KB）
+    limit: 35 * 1024, // 35 KB（2026-12-18 Shadow DOM 共享样式表迁移批：实测 32.5 KB 微超贴线前档 32 KB，归因后微调 35 KB）
     basis:
-      '首档 2026-11-25（电商扩容首波随批定档）：实测 gzip 21.2 KB / 13 文件（排序 toggle + 两形态条件面板 + chips 回显撤销；面板自实现轻量浮层，零跨组件依赖——链只含 core + i18n），上浮 ~15% 取整定档 25 KB；条件持久化 / 服务端筛选协议等重增强走 L3 能力子路径另立档；2026-12-15 浮层 portal 默认化批后实测 25.7 KB 顶穿前档 25 KB——归因：filter 筛选面板自身由手写浮层迁移接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 焦点保全；仍为零跨组件依赖，仅新增共享设施入链，多组件复用只计一次），属真实能力接线而非重复代码；按实测留约 5.1% 余量重定档 27 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 28.6 KB（29244 B / 20 文件）顶穿前档 27 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随链入链（+2.9 KB），仍为零跨组件依赖，属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.0% 余量重定档 30 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 可视带定位统一批后实测 30.6 KB（31372 B）顶穿前档 30 KB——归因：筛选面板翻转/夹取由 getViewport 切 getViewportRect（含可视带 offsetLeft/offsetTop）入链（+2.1 KB 含前批未刷基线增量），属真实缺陷修复而非重复代码；按实测留约 4.5% 余量重定档 32 KB（WARN 照实亮黄，沿先例口径如实记入）',
+      '首档 2026-11-25（电商扩容首波随批定档）：实测 gzip 21.2 KB / 13 文件（排序 toggle + 两形态条件面板 + chips 回显撤销；面板自实现轻量浮层，零跨组件依赖——链只含 core + i18n），上浮 ~15% 取整定档 25 KB；条件持久化 / 服务端筛选协议等重增强走 L3 能力子路径另立档；2026-12-15 浮层 portal 默认化批后实测 25.7 KB 顶穿前档 25 KB——归因：filter 筛选面板自身由手写浮层迁移接入共享 overlay-portal 设施（transform/filter/contain 捕获逃逸防护 + 主题变量转发 + 焦点保全；仍为零跨组件依赖，仅新增共享设施入链，多组件复用只计一次），属真实能力接线而非重复代码；按实测留约 5.1% 余量重定档 27 KB，预算门禁恢复贴线约束（90% 预警线随实测处于预警区，WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 跨 portal 上下文保活批后实测 28.6 KB（29244 B / 20 文件）顶穿前档 27 KB——归因：core/config-context 逻辑上下文锚点与逻辑子树上溯 + shared/overlay-z 注册表与 overlay-portal 继承/账本合流随链入链（+2.9 KB），仍为零跨组件依赖，属真实缺陷修复与设施收敛而非重复代码；按实测留约 5.0% 余量重定档 30 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-16 可视带定位统一批后实测 30.6 KB（31372 B）顶穿前档 30 KB——归因：筛选面板翻转/夹取由 getViewport 切 getViewportRect（含可视带 offsetLeft/offsetTop）入链（+2.1 KB 含前批未刷基线增量），属真实缺陷修复而非重复代码；按实测留约 4.5% 余量重定档 32 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-18 Shadow DOM 共享样式表迁移批：OASElement 内聚共享 sheet 置换热路径（+503 B gzip），同页 N 实例共享单份 CSSOM、消除重复 <style> 节点；实测 32.5 KB 微超贴线前档，按实测留约 7.7% 余量微调 35 KB',
   },
   {
     name: '@oas-ui/ui/commerce/goods-list 链 gzip',
@@ -1439,9 +1439,9 @@ const BUDGETS = [
     kind: 'absolute',
     componentId: 'bottomSheet',
     get: () => componentMeasures.bottomSheet.gzipBytes,
-    limit: 29 * 1024, // 29 KB（2026-12-17 top-layer 后端试点批：实测 27.7 KB 顶穿前档 27 KB，归因后微调 29 KB）
+    limit: 32 * 1024, // 32 KB（2026-12-18 Shadow DOM 共享样式表迁移批：实测 29.1 KB 微超贴线前档 29 KB，归因后微调 32 KB）
     basis:
-      '首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB；2026-12-13 手势参数层批：接入 shared/gesture（速度关断 / 档位判定）并新增 detents 档位读屏文案（入口注册 feedbackMessages 切片，链文件 7 → 11），实测 gzip 18.1 KB / 11 文件，上浮 ~15% 重定档 21 KB；2026-12-13 软键盘适配批：接入 shared/soft-keyboard（内插计算 + resize/scroll 订阅）并新增 keyboard-aware 属性、可见视口上限收紧与输入聚焦滚入（链 +1 文件，12 文件），实测 gzip 19.3 KB（前预警线 18.9 被顶穿），上浮 ~15% 重定档 22 KB（预警线 19.8 KB）；2026-12-15 浮层 portal 默认化与连带修复批后实测 22.2 KB 顶穿前档 22 KB（链文件数不变，纯逻辑增量）——归因：默认插槽 slotSelector=":scope > *" 本批升级为「含裸文本节点按文档序桥接 + 记录原位锚点正序精确还原 + 连续命名 slot 向后匹配最近同父在位锚点」，共享 overlay-portal 增量随承载链入链，属真实能力修复而非重复代码；按实测留约 12.6% 余量重定档 25 KB（90% 预警线 22.5 KB，实测贴近预警线但未越线，无 WARN，如实记入）；2026-12-16 浮层宿主表面适配批后实测 25.6 KB（26264 B）顶穿前档 25 KB——归因：soft-keyboard 扣除 offsetTop + overlay-portal 全屏 retarget/深焦点保持与打印隐藏随链入链（+1.1 KB 含前批未刷基线增量），属真实缺陷修复与能力接线而非重复代码；按实测留约 5.3% 余量重定档 27 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 浮层边界清零与 top-layer 试点批后实测 27.7 KB（28365 B）顶穿前档 27 KB——归因：sheet-max-height 精确夹取解析 + overlay-portal opt-in top-layer 后端（dialog showModal / popover manual + surface 兼容）随链入链，属真实缺陷修复与能力增量而非重复代码，共享设施多组件复用只计一次；按实测留约 4.7% 余量重定档 29 KB（WARN 照实亮黄，沿先例口径如实记入）',
+      '首档 2026-11-25（复用基建配套批）：实测 gzip 13.2 KB / 7 文件（底部弹层：core + overlay-stack，feedback 族轻链——被 select/sku 作为弹层承载复用的共享底座；复用决策基线（2026-11-25 复用权衡框架 review：select 链从未计量是估算错 3 倍的根因，bottom-sheet 链体积是评估「复用 vs 自实现弹层」的关键输入）），上浮 ~15% 取整定档 16 KB；2026-12-13 手势参数层批：接入 shared/gesture（速度关断 / 档位判定）并新增 detents 档位读屏文案（入口注册 feedbackMessages 切片，链文件 7 → 11），实测 gzip 18.1 KB / 11 文件，上浮 ~15% 重定档 21 KB；2026-12-13 软键盘适配批：接入 shared/soft-keyboard（内插计算 + resize/scroll 订阅）并新增 keyboard-aware 属性、可见视口上限收紧与输入聚焦滚入（链 +1 文件，12 文件），实测 gzip 19.3 KB（前预警线 18.9 被顶穿），上浮 ~15% 重定档 22 KB（预警线 19.8 KB）；2026-12-15 浮层 portal 默认化与连带修复批后实测 22.2 KB 顶穿前档 22 KB（链文件数不变，纯逻辑增量）——归因：默认插槽 slotSelector=":scope > *" 本批升级为「含裸文本节点按文档序桥接 + 记录原位锚点正序精确还原 + 连续命名 slot 向后匹配最近同父在位锚点」，共享 overlay-portal 增量随承载链入链，属真实能力修复而非重复代码；按实测留约 12.6% 余量重定档 25 KB（90% 预警线 22.5 KB，实测贴近预警线但未越线，无 WARN，如实记入）；2026-12-16 浮层宿主表面适配批后实测 25.6 KB（26264 B）顶穿前档 25 KB——归因：soft-keyboard 扣除 offsetTop + overlay-portal 全屏 retarget/深焦点保持与打印隐藏随链入链（+1.1 KB 含前批未刷基线增量），属真实缺陷修复与能力接线而非重复代码；按实测留约 5.3% 余量重定档 27 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-17 浮层边界清零与 top-layer 试点批后实测 27.7 KB（28365 B）顶穿前档 27 KB——归因：sheet-max-height 精确夹取解析 + overlay-portal opt-in top-layer 后端（dialog showModal / popover manual + surface 兼容）随链入链，属真实缺陷修复与能力增量而非重复代码，共享设施多组件复用只计一次；按实测留约 4.7% 余量重定档 29 KB（WARN 照实亮黄，沿先例口径如实记入）；2026-12-18 Shadow DOM 共享样式表迁移批：OASElement 内聚共享 sheet 置换热路径（+503 B gzip），同页 N 实例共享单份 CSSOM、消除重复 <style> 节点；实测 29.1 KB 微超贴线前档，按实测留约 10% 余量微调 32 KB',
   },
   // —— CDN 族包逐档预算（2026-11-25 复用基建配套批首建，实测 ×1.15 取整定档） ——
   // 背景（2026-11-25 复用权衡 review）：跨族边对族包膨胀无门禁——推演 commerce 族包

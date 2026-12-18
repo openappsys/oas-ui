@@ -4,11 +4,12 @@ import {
   supportsAdoptedStyleSheets,
   getSharedStyleSheet as facadeShared,
   adoptSharedStyle as facadeAdopt,
+  acquireSharedStyle,
   createInstanceStyleSheet,
   updateStyleSheet,
   readShadowStyleText,
 } from './styles.js'
-import { createInstanceStyleSheet as toolCreate, updateStyleSheet as toolUpdate } from './style-tools.js'
+import { acquireSharedStyle as toolAcquire } from './style-tools.js'
 
 function makeShadow(): ShadowRoot {
   const host = document.createElement('div')
@@ -25,8 +26,47 @@ describe('style-tools 非热路径样式工具', () => {
     expect(supportsAdoptedStyleSheets()).toBe(true)
     expect(facadeShared).toBe(getSharedStyleSheet)
     expect(facadeAdopt).toBe(hotAdopt)
-    expect(createInstanceStyleSheet).toBe(toolCreate)
-    expect(updateStyleSheet).toBe(toolUpdate)
+    expect(acquireSharedStyle).toBe(toolAcquire)
+    expect(typeof createInstanceStyleSheet).toBe('function')
+    expect(typeof updateStyleSheet).toBe('function')
+  })
+
+  it('acquireSharedStyle 引用计数：首持并入末尾，归零摘除且 release 幂等', () => {
+    const shadow = makeShadow()
+    const css = '.acquired-probe { color: rgb(9, 8, 7); }'
+    const releaseA = acquireSharedStyle(shadow, css)
+    const releaseB = acquireSharedStyle(shadow, css)
+    expect(releaseA).not.toBeNull()
+    expect(releaseB).not.toBeNull()
+    expect(shadow.adoptedStyleSheets.length).toBe(1)
+    const span = document.createElement('span')
+    span.className = 'acquired-probe'
+    shadow.appendChild(span)
+    expect(getComputedStyle(span).color).toBe('rgb(9, 8, 7)')
+    releaseA!()
+    expect(shadow.adoptedStyleSheets.length).toBe(1)
+    releaseB!()
+    expect(shadow.adoptedStyleSheets.length).toBe(0)
+    releaseB!()
+    expect(shadow.adoptedStyleSheets.length).toBe(0)
+  })
+
+  it('acquireSharedStyle：SSR 运行段与赋值抛错返回 null（回退 <style>）', () => {
+    const shadow = makeShadow()
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    try {
+      expect(acquireSharedStyle(shadow, '.ssr-only { color: red; }')).toBeNull()
+    } finally {
+      delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    }
+    Object.defineProperty(shadow, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(acquireSharedStyle(shadow, '.acquire-throw { color: red; }')).toBeNull()
   })
 
   it('createInstanceStyleSheet 每次创建独立实例且源文本可读', () => {
