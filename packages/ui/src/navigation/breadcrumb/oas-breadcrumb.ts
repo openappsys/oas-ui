@@ -4,6 +4,8 @@ import { getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
 import { safeUrl } from '../../shared/safe-url.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
+import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
 
 export interface BreadcrumbItem {
   label: string
@@ -46,8 +48,9 @@ nav {
   flex-wrap: wrap;
 }
 /* ellipsis 单行省略：容器不换行、整体超宽截断，链接文本各自省略。
-   用 overflow-x: clip + overflow-y: visible 而非 overflow: hidden——hidden 双轴裁剪，
-   会把项下拉面板（.menu-panel 在 nav 内绝对定位向下浮出）一并裁掉；clip 只裁横轴、纵轴放行 */
+   用 overflow-x: clip + overflow-y: visible 而非 overflow: hidden——hidden 双轴裁剪；
+   clip 只裁横轴、纵轴放行（兼容 portal="off" 原位绝对定位面板向下浮出；
+   默认 portal 下面板已迁入 body 级宿主，天然逃逸 nav 与外层卡片裁剪） */
 nav.ellipsis {
   flex-wrap: nowrap;
   overflow-x: clip;
@@ -160,8 +163,8 @@ nav.ellipsis .item-text {
   white-space: nowrap;
   max-width: 100%;
 }
-/* 折叠/下拉共用面板：锚定 .item（position:relative），top 100% 落在项下方。
-   inset 逻辑化：LTR 贴触发项左缘、RTL 自动镜像贴右缘（书写方向起点对齐） */
+/* 折叠/下拉共用面板：原位（portal="off"）锚定 .item（position:relative），top 100% 落在项下方，
+   inset 逻辑化自动镜像 RTL；默认 portal 态由 JS 改写 position:fixed + 物理 left/top 视口定位 */
 .menu-panel {
   position: absolute;
   top: calc(100% + 4px);
@@ -386,6 +389,9 @@ export class OASBreadcrumb extends OASElement {
       'active-last',
       // 书写方向：dir 变化触发重算 data-rtl 与翻转判定
       'dir',
+      // 下拉 portal 开关（缺省 on，off 回退局部 absolute）与显式挂载目标
+      'portal',
+      'append-to',
     ]
   }
 
@@ -394,6 +400,16 @@ export class OASBreadcrumb extends OASElement {
 
   /** 子元素通道观察器：light DOM 里 oas-breadcrumb-item/separator 增删或属性/文本变化 → 重渲染 */
   private childObserver: MutationObserver | null = null
+
+  /** 当前打开下拉的共享 portal 会话（互斥单开，至多一个） */
+  private portalSession: OverlayPortalSession | null = null
+  /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
+  private portalExplicitTarget: HTMLElement | null = null
+  /** portal 挂载中重入守卫 */
+  private portalSyncing = false
+  /** 开态滚动/尺寸跟随监听标记与 rAF 句柄 */
+  private followBound = false
+  private followRaf = 0
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -424,9 +440,18 @@ export class OASBreadcrumb extends OASElement {
     return true
   }
 
+  override disconnectedCallback(): void {
+    // 断连立即拆 portal 会话与全局监听（基类 cleanup 在重连后已清空，显式覆盖保证二次断连同样无孤儿）
+    this.destroyPortal()
+    removeOutsideDismiss(this.handleOutsideClick)
+    super.disconnectedCallback()
+  }
+
   protected override update(): void {
     const nav = this.shadow.querySelector('nav')
     if (!nav) return
+    // 重建 shadow 前先拆 portal 会话：面板若已迁入 body 级宿主，先还原再随旧 nav 一并清理，零孤儿
+    this.destroyPortal()
     // RTL 逻辑方向化钩子：面板定位/翻转走逻辑 inset 自动镜像，data-rtl 供样式钩子与测试
     this.toggleAttribute('data-rtl', isRtl(this))
     // 子元素通道：items 属性未显式设置时监听 light DOM 子元素变化（重连后重建观察器）
@@ -857,16 +882,13 @@ export class OASBreadcrumb extends OASElement {
       this.toggleDropdown('ellipsis')
       if (opening) this.emit('collapse-click', { collapsedItems: hiddenItems })
     })
-    btn.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Escape') this.toggleDropdown('ellipsis', false)
-    })
-
     const dropdown = document.createElement('div')
     dropdown.className = 'ellipsis-dropdown menu-panel'
     dropdown.setAttribute('part', 'ellipsis-menu')
     dropdown.setAttribute('role', 'menu')
     dropdown.setAttribute('aria-label', this.t('breadcrumb.expand'))
     dropdown.appendChild(this.buildMenuItems(hiddenItems, 'ellipsis'))
+    this.bindDropdownEvents(btn, dropdown, 'ellipsis')
 
     const wrap = document.createElement('span')
     wrap.appendChild(btn)
@@ -897,16 +919,13 @@ export class OASBreadcrumb extends OASElement {
       e.stopPropagation()
       this.toggleDropdown(key)
     })
-    btn.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Escape') this.toggleDropdown(key, false)
-    })
-
     const panel = document.createElement('div')
     panel.className = 'item-dropdown menu-panel'
     panel.setAttribute('part', 'dropdown-menu')
     panel.setAttribute('role', 'menu')
     panel.setAttribute('data-key', key)
     panel.appendChild(this.buildMenuItems(item.dropdown ?? [], key))
+    this.bindDropdownEvents(btn, panel, key)
 
     const wrap = document.createElement('span')
     wrap.appendChild(btn)
@@ -943,6 +962,7 @@ export class OASBreadcrumb extends OASElement {
         if (href === '' || href === '#') e.preventDefault()
         this.openDropdowns.delete(closeKey)
         this.syncDropdowns()
+        this.focusTrigger(closeKey)
       })
       row.appendChild(a)
       frag.appendChild(row)
@@ -960,17 +980,24 @@ export class OASBreadcrumb extends OASElement {
     this.syncDropdowns()
   }
 
-  /** 全部下拉（折叠省略 + 项下拉）的显隐 + aria-expanded 增量同步；打开时挂 document 点击监听 */
+  /** 全部下拉（折叠省略 + 项下拉）的显隐 + aria-expanded 增量同步 + portal 挂载 + 外点监听 */
   private syncDropdowns(): void {
     const root = this.shadow
     if (!root) return
     const controls: Array<{ key: string; panel: HTMLElement; btn: HTMLElement }> = []
     const ellipsisBtn = root.querySelector<HTMLElement>('.ellipsis-btn')
-    const ellipsisPanel = root.querySelector<HTMLElement>('.ellipsis-dropdown')
+    // 开态面板可能已迁入 portal 宿主 shadow：组件 shadow 与 portal 宿主双查，关闭时才能命中并摘除 .open
+    const ellipsisPanel =
+      root.querySelector<HTMLElement>('.ellipsis-dropdown') ??
+      this.portalSession?.host.shadowRoot?.querySelector<HTMLElement>('.ellipsis-dropdown')
     if (ellipsisBtn && ellipsisPanel) {
       controls.push({ key: 'ellipsis', panel: ellipsisPanel, btn: ellipsisBtn })
     }
-    for (const panel of root.querySelectorAll<HTMLElement>('.item-dropdown')) {
+    const itemPanels = [
+      ...root.querySelectorAll<HTMLElement>('.item-dropdown'),
+      ...(this.portalSession?.host.shadowRoot?.querySelectorAll<HTMLElement>('.item-dropdown') ?? []),
+    ]
+    for (const panel of itemPanels) {
       const key = panel.getAttribute('data-key')
       if (!key) continue
       const btn = root.querySelector<HTMLElement>(`.dropdown-trigger[data-key="${key}"]`)
@@ -981,51 +1008,263 @@ export class OASBreadcrumb extends OASElement {
     for (const k of [...this.openDropdowns]) {
       if (!valid.has(k)) this.openDropdowns.delete(k)
     }
+    const active = controls.find((c) => this.openDropdowns.has(c.key)) ?? null
     for (const c of controls) {
-      const open = this.openDropdowns.has(c.key)
+      const open = c === active
       c.panel.classList.toggle('open', open)
       c.btn.setAttribute('aria-expanded', String(open))
-      if (open) this.placePanel(c.panel, c.btn)
     }
-    if (this.openDropdowns.size > 0) {
+    // portal 会话先于定位建立：面板落位最终宿主后再量尺寸与写坐标
+    this.syncPortal(active)
+    if (active) {
+      this.placePanel(active.panel, active.btn)
+    }
+    // 断连态不挂全局外点监听（重连由 update → syncDropdowns 幂等补挂）
+    if (active && this.isConnected) {
       addOutsideDismiss(this.handleOutsideClick)
     } else {
       removeOutsideDismiss(this.handleOutsideClick)
     }
   }
 
-  /** 下拉水平翻转：LTR 检面板右缘超出可视带右缘；RTL 下面板贴触发项右缘向左展开，改检可视带左缘。
-   *  flip-right 类 CSS 已逻辑化，RTL 下自动镜像为左对齐回折。
-   *  垂直翻转：面板下缘超出可视带下缘（getViewportRect：visualViewport 优先，软键盘/工具栏压缩
-   *  或推移后的可见带才算数）→ 翻到触发器上方（flip-down）。桌面偏移 0 与旧视口判定一致。 */
+  // ===== 下拉 portal 会话与开态跟随 =====
+
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退局部 absolute（显式 append-to 优先） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
+  /**
+   * portal 会话同步：互斥单开下拉且「portalOn + 直连 document」时经共享 mountOverlayPortal 挂出
+   * （未设 append-to 省略 target，走 resolveDefaultPortalTarget + 全屏无损迁移账本）；
+   * 显式 append-to 优先（选择器未命中回退原位）；portal="off" / SSR / 内嵌他组件 shadow / 关闭态拆会话还原。
+   */
+  private syncPortal(active: { key: string; panel: HTMLElement; btn: HTMLElement } | null): void {
+    const appendTo = this.getAttr('append-to', '').trim()
+    const hasExplicitTarget = appendTo !== ''
+    const explicitTarget = hasExplicitTarget ? resolveOverlayPortalTarget(appendTo, !!active) : null
+    const want =
+      !!active &&
+      this.isConnected &&
+      (hasExplicitTarget ? !!explicitTarget : this.portalOn() && this.getRootNode() === document)
+    if (!active || !want) {
+      this.destroyPortal()
+      return
+    }
+    if (this.portalSyncing) return
+    const reusable =
+      this.portalSession &&
+      this.portalSession.host.shadowRoot?.contains(active.panel) &&
+      (explicitTarget
+        ? this.portalExplicitTarget === explicitTarget && this.portalSession.host.parentNode === explicitTarget
+        : this.portalExplicitTarget === null)
+    if (reusable) {
+      this.portalSession!.forwardVars()
+      this.syncScrollFollow(true)
+      return
+    }
+    this.destroyPortal()
+    this.portalSyncing = true
+    try {
+      const session = mountOverlayPortal({
+        component: 'breadcrumb',
+        style: STYLE,
+        panel: active.panel,
+        owner: this,
+        zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+        inheritContext: true,
+        ...(explicitTarget ? { target: explicitTarget } : {}),
+      })
+      if (!session) return
+      this.portalSession = session
+      this.portalExplicitTarget = explicitTarget
+      this.syncScrollFollow(true)
+    } finally {
+      this.portalSyncing = false
+    }
+  }
+
+  /** 拆 portal 会话：停跟随监听、面板按原锚点还原回组件 shadow、清 portal 内联定位、宿主移除零孤儿 */
+  private destroyPortal(): void {
+    this.syncScrollFollow(false)
+    const session = this.portalSession
+    this.portalSession = null
+    this.portalExplicitTarget = null
+    if (!session) return
+    const panel = session.host.shadowRoot?.querySelector<HTMLElement>('.menu-panel') ?? null
+    session.destroy()
+    if (panel) this.clearPortalPosition(panel)
+  }
+
+  /** 清 portal 态写入的内联定位，还原组件 CSS 的 absolute + 逻辑 inset 语义 */
+  private clearPortalPosition(panel: HTMLElement): void {
+    panel.style.removeProperty('position')
+    panel.style.removeProperty('inset-inline-start')
+    panel.style.removeProperty('inset-inline-end')
+    panel.style.removeProperty('left')
+    panel.style.removeProperty('top')
+    panel.style.removeProperty('bottom')
+    panel.style.removeProperty('max-width')
+  }
+
+  /** 当前展开项（面板可能在 portal 宿主 shadow 内，触发器恒在组件 shadow 内） */
+  private currentOpenControl(): { key: string; panel: HTMLElement; btn: HTMLElement } | null {
+    const key = [...this.openDropdowns][0]
+    if (!key) return null
+    const panel =
+      this.portalSession?.host.shadowRoot?.querySelector<HTMLElement>('.menu-panel') ??
+      this.shadow.querySelector<HTMLElement>('.menu-panel.open')
+    const btn =
+      key === 'ellipsis'
+        ? this.shadow.querySelector<HTMLElement>('.ellipsis-btn')
+        : this.shadow.querySelector<HTMLElement>(`.dropdown-trigger[data-key="${key}"]`)
+    return panel && btn ? { key, panel, btn } : null
+  }
+
+  /** 开态滚动（capture 覆盖嵌套滚动容器）/ resize / visualViewport 跟随：rAF 节流重定位 */
+  private syncScrollFollow(active: boolean): void {
+    if (typeof window === 'undefined') return
+    const follow = active && this.isConnected && !!this.portalSession && this.openDropdowns.size > 0
+    if (follow && !this.followBound) {
+      this.followBound = true
+      window.addEventListener('scroll', this.handleFollow, { capture: true, passive: true })
+      window.addEventListener('resize', this.handleFollow)
+      window.visualViewport?.addEventListener?.('resize', this.handleFollow)
+      window.visualViewport?.addEventListener?.('scroll', this.handleFollow)
+    } else if (!follow && this.followBound) {
+      this.followBound = false
+      window.removeEventListener('scroll', this.handleFollow, { capture: true })
+      window.removeEventListener('resize', this.handleFollow)
+      window.visualViewport?.removeEventListener?.('resize', this.handleFollow)
+      window.visualViewport?.removeEventListener?.('scroll', this.handleFollow)
+      if (this.followRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.followRaf)
+        this.followRaf = 0
+      }
+    }
+  }
+
+  private handleFollow = (): void => {
+    if (!this.portalSession || this.openDropdowns.size === 0 || !this.isConnected) return
+    const reposition = (): void => {
+      this.followRaf = 0
+      if (!this.portalSession || !this.isConnected) return
+      const open = this.currentOpenControl()
+      if (open) this.placePanel(open.panel, open.btn)
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      if (this.followRaf) cancelAnimationFrame(this.followRaf)
+      this.followRaf = requestAnimationFrame(reposition)
+    } else {
+      reposition()
+    }
+  }
+
+  /**
+   * 面板定位：
+   * - 原位（portal="off" / SSR / 内嵌 shadow）：保留 CSS absolute + 逻辑 inset 与 flip-right / flip-down 判定；
+   * - portal 态：fixed 视口坐标——LTR 左缘对齐 / RTL 右缘对齐触发器、下方 4px；水平起点侧越界回折对齐
+   *   另一缘并夹取进可视带 [bandLeft+8, bandRight-8]；垂直下缘越界翻到触发器上方并夹取进可视带。
+   *   同时同步 flip-right / flip-down 类（portal 下逻辑 inset 已内联置 auto，类仅作状态钩子不拉伸面板）。
+   */
   private placePanel(panel: HTMLElement, btn: HTMLElement): void {
     const rect = btn.getBoundingClientRect()
     const vp = getViewportRect()
     const bandLeft = vp.offsetLeft
+    const bandTop = vp.offsetTop
     const bandRight = vp.offsetLeft + vp.width
     const bandBottom = vp.offsetTop + vp.height
-    const panelWidth = panel.offsetWidth
     const rtl = isRtl(this)
-    if (vp.width > 0 && panelWidth > 0) {
-      const overflows = rtl ? rect.left - panelWidth < bandLeft + 8 : rect.right + panelWidth > bandRight - 8
-      panel.classList.toggle('flip-right', overflows)
-    } else {
-      panel.classList.remove('flip-right')
+    if (!this.portalSession) {
+      const panelWidth = panel.offsetWidth
+      if (vp.width > 0 && panelWidth > 0) {
+        const overflows = rtl ? rect.left - panelWidth < bandLeft + 8 : rect.right + panelWidth > bandRight - 8
+        panel.classList.toggle('flip-right', overflows)
+      } else {
+        panel.classList.remove('flip-right')
+      }
+      const panelHeight = panel.offsetHeight
+      if (vp.height > 0 && panelHeight > 0 && rect.top + panelHeight > bandBottom - 8) {
+        panel.classList.add('flip-down')
+      } else {
+        panel.classList.remove('flip-down')
+      }
+      return
     }
-    const panelHeight = panel.offsetHeight
-    if (vp.height > 0 && panelHeight > 0 && rect.top + panelHeight > bandBottom - 8) {
-      panel.classList.add('flip-down')
-    } else {
-      panel.classList.remove('flip-down')
+
+    const margin = 8
+    const gap = 4
+    // 先重置原位 CSS 的逻辑 inset 与翻转 bottom，防 fixed 下 left/right 或 top/bottom 同时非 auto 拉伸
+    panel.style.position = 'fixed'
+    panel.style.setProperty('inset-inline-start', 'auto')
+    panel.style.setProperty('inset-inline-end', 'auto')
+    panel.style.bottom = 'auto'
+    if (vp.width > 0) {
+      panel.style.maxWidth = `${Math.max(0, Math.round(Math.min(260, vp.width - margin * 2)))}px`
     }
+    const w = panel.offsetWidth
+    const h = panel.offsetHeight
+
+    let flipX = false
+    let left = rtl ? rect.right - w : rect.left
+    if (vp.width > 0 && w > 0) {
+      if (!rtl && left + w > bandRight - margin) {
+        left = rect.right - w
+        flipX = true
+      } else if (rtl && left < bandLeft + margin) {
+        left = rect.left
+        flipX = true
+      }
+      left = Math.max(bandLeft + margin, Math.min(left, bandRight - margin - w))
+    }
+    panel.classList.toggle('flip-right', flipX)
+
+    let flipY = false
+    let top = rect.bottom + gap
+    if (vp.height > 0 && h > 0 && top + h > bandBottom - margin) {
+      top = rect.top - gap - h
+      flipY = true
+    }
+    if (vp.height > 0 && h > 0) {
+      top = Math.max(bandTop + margin, Math.min(top, bandBottom - margin - h))
+    }
+    panel.classList.toggle('flip-down', flipY)
+
+    panel.style.left = `${Math.round(left)}px`
+    panel.style.top = `${Math.round(top)}px`
   }
 
   private handleOutsideClick = (e: MouseEvent): void => {
-    // composedPath 含宿主（shadow 内任意点击）则视为组件内部，不关闭
-    if (!e.composedPath().includes(this)) {
-      this.openDropdowns.clear()
-      this.syncDropdowns()
+    const path = e.composedPath()
+    // composedPath 含组件宿主或当前 portal 宿主/面板（shadow 内任意点击）视为内部点击，不关闭
+    if (path.includes(this)) return
+    const host = this.portalSession?.host
+    const panel = this.currentOpenControl()?.panel
+    if ((host && path.includes(host)) || (panel && path.includes(panel))) return
+    this.openDropdowns.clear()
+    this.syncDropdowns()
+  }
+
+  /** 触发器与菜单面板共用 Esc：关闭当前下拉、阻止冒泡到底层模态、焦点归还对应触发按钮 */
+  private bindDropdownEvents(btn: HTMLElement, panel: HTMLElement, key: string): void {
+    const onKeydown = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || !this.openDropdowns.has(key)) return
+      e.preventDefault()
+      e.stopPropagation()
+      this.toggleDropdown(key, false)
+      btn.focus({ preventScroll: true })
     }
+    btn.addEventListener('keydown', onKeydown)
+    panel.addEventListener('keydown', onKeydown)
+  }
+
+  /** 点选菜单项收起后焦点归还对应触发按钮（防面板拆回/销毁后焦点掉 body） */
+  private focusTrigger(key: string): void {
+    const btn =
+      key === 'ellipsis'
+        ? this.shadow.querySelector<HTMLElement>('.ellipsis-btn')
+        : this.shadow.querySelector<HTMLElement>(`.dropdown-trigger[data-key="${key}"]`)
+    btn?.focus({ preventScroll: true })
   }
 
   // ===== 键盘方向键导航 =====

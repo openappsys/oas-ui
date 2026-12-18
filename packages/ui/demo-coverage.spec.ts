@@ -172,6 +172,9 @@ const EXEMPT_ATTRS: Record<string, string[]> = {
   'hover-card': ['portal'],
   command: ['portal'],
   tour: ['portal'],
+  // portal / append-to：挂载机制开关（默认 portal="on" 即生效，未设 append-to 挂默认宿主）——
+  // 静态 demo 不单独演示，机制由 qa-regression/breadcrumb-portal.spec.ts 三引擎覆盖；文档示例随文档批次补齐
+  breadcrumb: ['portal', 'append-to'],
   // haptics：触觉反馈 opt-in 增强属性（默认关闭），demo 不单独演示；机制由单测与
   // qa-regression/{number-keyboard,pull-refresh,swipe-cell}.spec 覆盖
   'number-keyboard': ['haptics'],

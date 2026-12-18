@@ -1,7 +1,12 @@
 // 复核回归：breadcrumb——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { lockInPlacePortal, up } from './helpers'
+
+// 遗留流程套件锁定原位路径；默认 portal 行为见 breadcrumb-portal.spec.ts
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 test('breadcrumb 折叠：超出 max-items 中间项折叠为 …，点击展开下拉、点击项派发 oas-select', async ({ page }) => {
   // 真实链接不阻止默认行为（原生跳转）。测试模拟 SPA 宿主拦截导航：capture 阶段 preventDefault，
@@ -180,6 +185,7 @@ test('breadcrumb 移动端：coarse 下折叠钮与下拉行 ≥44px，面板含
     isMobile: true,
   })
   const page = await ctx.newPage()
+  await lockInPlacePortal(page)
   try {
     await page.goto('/components/breadcrumb.html', {
       waitUntil: 'domcontentloaded',

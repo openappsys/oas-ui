@@ -28,13 +28,27 @@ function mountWith(attrs: Record<string, string>): OASBreadcrumb {
   return el
 }
 
+/** 面板当前所在 shadow 根：默认 portal 开态在 body 级宿主 shadow，关闭/原位时在组件 shadow */
+function bcScope(el: OASBreadcrumb): ShadowRoot {
+  const host = [...document.querySelectorAll<HTMLElement>('[data-oas-breadcrumb-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return host?.shadowRoot ?? el.shadowRoot!
+}
+
+/** 先显式 remove 全部 breadcrumb（触发断连回收 portal 会话），再清空 body，防跨用例残留宿主 */
+function cleanupBreadcrumbs(): void {
+  document.querySelectorAll('oas-breadcrumb').forEach((el) => el.remove())
+  document.body.innerHTML = ''
+}
+
 describe('OASBreadcrumb', () => {
   beforeEach(() => {
-    document.body.innerHTML = ''
+    cleanupBreadcrumbs()
   })
 
   afterEach(() => {
-    document.body.innerHTML = ''
+    cleanupBreadcrumbs()
   })
 
   it('渲染导航与分隔符，最后一项不可点', () => {
@@ -94,7 +108,7 @@ describe('OASBreadcrumb', () => {
     const root = el.shadowRoot!
     const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
     btn.click()
-    expect(root.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(true)
+    expect(bcScope(el).querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(true)
     expect(btn.getAttribute('aria-expanded')).toBe('true')
   })
 
@@ -105,10 +119,10 @@ describe('OASBreadcrumb', () => {
     btn.click()
     let detail: unknown
     el.addEventListener('oas-select', (e: Event) => (detail = (e as CustomEvent).detail))
-    const link = root.querySelectorAll<HTMLAnchorElement>('.ellipsis-dropdown a')[1]!
+    const link = bcScope(el).querySelectorAll<HTMLAnchorElement>('.ellipsis-dropdown a')[1]!
     link.click()
     expect(detail).toEqual({ value: '/components/anchor' })
-    expect(root.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
+    expect(bcScope(el).querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
     expect(btn.getAttribute('aria-expanded')).toBe('false')
   })
 
@@ -117,9 +131,9 @@ describe('OASBreadcrumb', () => {
     const root = el.shadowRoot!
     const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
     btn.click()
-    expect(root.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(true)
+    expect(bcScope(el).querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(true)
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(root.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
+    expect(bcScope(el).querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
     expect(btn.getAttribute('aria-expanded')).toBe('false')
   })
 
@@ -128,7 +142,7 @@ describe('OASBreadcrumb', () => {
     const root = el.shadowRoot!
     root.querySelector<HTMLButtonElement>('.ellipsis-btn')!.click()
     document.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
-    expect(root.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
+    expect(bcScope(el).querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
   })
 
   it('max-items 非法值回退默认 4', () => {
@@ -337,9 +351,9 @@ describe('OASBreadcrumb', () => {
     btn.click()
     let detail: unknown
     el.addEventListener('oas-select', (e: Event) => (detail = (e as CustomEvent).detail))
-    root.querySelectorAll<HTMLAnchorElement>('.item-dropdown a')[1]!.click()
+    bcScope(el).querySelectorAll<HTMLAnchorElement>('.item-dropdown a')[1]!.click()
     expect(detail).toEqual({ value: '/b' })
-    expect(root.querySelector('.item-dropdown')!.classList.contains('open')).toBe(false)
+    expect(bcScope(el).querySelector('.item-dropdown')!.classList.contains('open')).toBe(false)
   })
 
   it('下拉菜单互斥展开：开一个关一个；Esc 关闭', () => {
@@ -377,7 +391,7 @@ describe('OASBreadcrumb', () => {
     btn.click()
     let detail: unknown
     el.addEventListener('oas-select', (e: Event) => (detail = (e as CustomEvent).detail))
-    const a = root.querySelector<HTMLAnchorElement>('.item-dropdown a')!
+    const a = bcScope(el).querySelector<HTMLAnchorElement>('.item-dropdown a')!
     let prevented = false
     a.addEventListener('click', (e: Event) => {
       if (e.defaultPrevented) prevented = true
@@ -577,6 +591,9 @@ function mountChildren(html: string): OASBreadcrumb {
 }
 
 describe('子元素声明式通道', () => {
+  beforeEach(cleanupBreadcrumbs)
+  afterEach(cleanupBreadcrumbs)
+
   it('基础：oas-breadcrumb-item 解析为内部模型渲染（链接/当前页/分隔符/icon）', () => {
     const el = mountChildren(`
       <oas-breadcrumb-item href="/">首页</oas-breadcrumb-item>
@@ -627,7 +644,7 @@ describe('子元素声明式通道', () => {
     expect(truncated.querySelector('.item-text')!.getAttribute('style')).toContain('80px')
     const ddBtn = root.querySelector<HTMLButtonElement>('button.dropdown-trigger')!
     ddBtn.click()
-    const panel = root.querySelector('.item-dropdown')!
+    const panel = bcScope(el).querySelector('.item-dropdown')!
     expect(panel.classList.contains('open')).toBe(true)
     expect([...panel.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['子项A'])
   })
@@ -684,6 +701,9 @@ describe('子元素声明式通道', () => {
 // ===== 折叠展开事件 / 下拉缺陷修复 =====
 
 describe('折叠展开事件与下拉缺陷修复', () => {
+  beforeEach(cleanupBreadcrumbs)
+  afterEach(cleanupBreadcrumbs)
+
   it('oas-collapse-click：展开省略号下拉时派发，detail 含被折叠项数组', () => {
     const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
     const root = el.shadowRoot!
@@ -706,8 +726,8 @@ describe('折叠展开事件与下拉缺陷修复', () => {
     expect(block).toContain('overflow-y: visible')
   })
 
-  it('下拉水平翻转：面板右缘超出视口时加 flip-right，空间充足则移除', () => {
-    const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+  it('下拉水平翻转（原位 portal="off"）：面板右缘超出视口时加 flip-right，空间充足则移除', () => {
+    const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', portal: 'off' })
     const root = el.shadowRoot!
     const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
     const panel = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
@@ -730,8 +750,8 @@ describe('折叠展开事件与下拉缺陷修复', () => {
     expect(panel.classList.contains('flip-right')).toBe(false)
   })
 
-  it('下拉垂直翻转：面板下缘超出视口（visualViewport 优先）时加 flip-down，空间充足则移除', () => {
-    const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+  it('下拉垂直翻转（原位 portal="off"）：面板下缘超出视口（visualViewport 优先）时加 flip-down，空间充足则移除', () => {
+    const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', portal: 'off' })
     const root = el.shadowRoot!
     const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
     const panel = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
@@ -784,8 +804,8 @@ describe('折叠展开事件与下拉缺陷修复', () => {
       expect(el.hasAttribute('data-rtl')).toBe(false)
     })
 
-    it('RTL：下拉面板翻转判定镜像（书写起点侧溢出检查）', () => {
-      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', dir: 'rtl' })
+    it('RTL：下拉面板翻转判定镜像（原位 portal="off"，书写起点侧溢出检查）', () => {
+      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', dir: 'rtl', portal: 'off' })
       const root = el.shadowRoot!
       const dd = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
       // happy-dom 无布局：mock 面板宽 200、视口 1024。触发器 rect 全 0——
@@ -796,8 +816,8 @@ describe('折叠展开事件与下拉缺陷修复', () => {
       expect(dd.classList.contains('flip-right')).toBe(true)
     })
 
-    it('LTR：面板不溢出时不翻转——镜像基准', () => {
-      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+    it('LTR：面板不溢出时不翻转（原位 portal="off"）——镜像基准', () => {
+      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', portal: 'off' })
       const root = el.shadowRoot!
       const dd = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
       Object.defineProperty(dd, 'offsetWidth', { value: 200, configurable: true })
@@ -818,8 +838,8 @@ describe('折叠展开事件与下拉缺陷修复', () => {
   })
 
   describe('visualViewport 可视带（offsetTop / offsetLeft）', () => {
-    it('offsetTop=120、height=380：垂直翻转按可视带底 [120, 500] 界定', () => {
-      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+    it('offsetTop=120、height=380：垂直翻转按可视带底 [120, 500] 界定（原位 portal="off"）', () => {
+      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', portal: 'off' })
       const root = el.shadowRoot!
       const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
       const panel = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
@@ -840,8 +860,8 @@ describe('折叠展开事件与下拉缺陷修复', () => {
       }
     })
 
-    it('offsetLeft=40：水平翻转按可视带右缘界定', () => {
-      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' })
+    it('offsetLeft=40：水平翻转按可视带右缘界定（原位 portal="off"）', () => {
+      const el = mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', portal: 'off' })
       const root = el.shadowRoot!
       const btn = root.querySelector<HTMLButtonElement>('.ellipsis-btn')!
       const panel = root.querySelector<HTMLElement>('.ellipsis-dropdown')!
@@ -861,5 +881,267 @@ describe('折叠展开事件与下拉缺陷修复', () => {
         vi.unstubAllGlobals()
       }
     })
+  })
+})
+
+describe('OASBreadcrumb 默认 portal（缺省 portal="on"）', () => {
+  const created: HTMLElement[] = []
+
+  function track<T extends HTMLElement>(el: T): T {
+    created.push(el)
+    return el
+  }
+
+  beforeEach(() => {
+    cleanupBreadcrumbs()
+  })
+
+  afterEach(() => {
+    while (created.length) created.pop()?.remove()
+    cleanupBreadcrumbs()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function hostOf(el: OASBreadcrumb): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-oas-breadcrumb-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  function panelScope(el: OASBreadcrumb): ShadowRoot {
+    return hostOf(el)?.shadowRoot ?? el.shadowRoot!
+  }
+
+  function stubRect(el: HTMLElement, r: Partial<DOMRect>): void {
+    Object.defineProperty(el, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, ...r }) as DOMRect,
+    })
+  }
+
+  function stubSize(el: HTMLElement, w: number, h: number): void {
+    Object.defineProperty(el, 'offsetWidth', { configurable: true, value: w })
+    Object.defineProperty(el, 'offsetHeight', { configurable: true, value: h })
+  }
+
+  it('未设 append-to：点击 … 展开即挂 body 级 .oas-portal-breadcrumb 宿主，关闭还原 shadow 并回收宿主', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+
+    const host = hostOf(el)
+    expect(host, '默认 portal 宿主已挂载').toBeInstanceOf(HTMLElement)
+    expect(host!.parentNode).toBe(document.body)
+    const panel = host!.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown')!
+    expect(panel.classList.contains('open')).toBe(true)
+    expect(panel.querySelectorAll('a').length).toBe(3)
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown') === null).toBe(true)
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+
+    btn.click()
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(document.querySelector('[data-oas-breadcrumb-portal]') === null).toBe(true)
+    const restored = el.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown')!
+    expect(restored.classList.contains('open')).toBe(false)
+    expect(restored.style.position).toBe('')
+    expect(restored.style.left).toBe('')
+    expect(restored.style.top).toBe('')
+  })
+
+  it('portal="off"：未设 append-to 时面板驻留组件 shadow，不建 portal 宿主', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', portal: 'off' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+    expect(hostOf(el) === undefined).toBe(true)
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('.ellipsis-dropdown')!
+    expect(panel.classList.contains('open')).toBe(true)
+    expect(panel.style.position).toBe('')
+  })
+
+  it('显式 append-to 优先于 portal="off"；选择器未命中回退原位', () => {
+    const target = track(document.createElement('div'))
+    target.id = 'bc-explicit-target'
+    document.body.appendChild(target)
+    const el = track(
+      mountWith({
+        items: LONG_ITEMS,
+        collapsed: '',
+        'max-items': '4',
+        'append-to': '#bc-explicit-target',
+        portal: 'off',
+      }),
+    )
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+    expect(hostOf(el)?.parentNode).toBe(target)
+
+    el.setAttribute('append-to', '#bc-missing-target')
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown.open')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('开态动态切 portal="off" 立即拆回 shadow，切回 on 重新挂入 body 宿主', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+    expect(hostOf(el)?.parentNode).toBe(document.body)
+
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown.open')).toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('portal', 'on')
+    expect(hostOf(el)?.parentNode).toBe(document.body)
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown') === null).toBe(true)
+  })
+
+  it('items 更新移除折叠项与打开态断连：零孤儿宿主、零外点监听残留', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!.click()
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('items', JSON.stringify([{ label: '首页', href: '/' }, { label: '当前页' }]))
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(document.querySelector('[data-oas-breadcrumb-portal]') === null).toBe(true)
+    expect(removeSpy.mock.calls.some(([type]) => type === 'click' || type === 'pointerup')).toBe(true)
+
+    // 重新展开后断连：宿主立即回收
+    el.setAttribute('items', LONG_ITEMS)
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!.click()
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+    el.remove()
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(document.querySelector('[data-oas-breadcrumb-portal]') === null).toBe(true)
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）：默认 portal 不生效，保持原位', () => {
+    const outer = track(document.createElement('div'))
+    outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+    const el = document.createElement('oas-breadcrumb') as OASBreadcrumb
+    el.setAttribute('items', LONG_ITEMS)
+    el.setAttribute('collapsed', '')
+    el.setAttribute('max-items', '4')
+    outer.shadowRoot!.appendChild(el)
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!.click()
+
+    expect(el.getRootNode()).toBe(outer.shadowRoot)
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown.open')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('外点判定：点击 portal 面板内链接触发 oas-select 并收起回焦，点击外部空白关闭', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    const details: string[] = []
+    el.addEventListener('oas-select', (e) => details.push((e as CustomEvent<{ value: string }>).detail.value))
+    btn.click()
+    const link = panelScope(el).querySelector<HTMLAnchorElement>('.ellipsis-dropdown a')!
+    link.click()
+    expect(details).toEqual(['/components'])
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(el.shadowRoot!.activeElement ?? document.activeElement).toBe(btn)
+
+    btn.click()
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(el.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('Esc（触发器与 portal 菜单内均生效）关闭并归还焦点到对应触发按钮', () => {
+    const el = track(
+      mountWith({
+        items: JSON.stringify([
+          { label: '首页', href: '/' },
+          { label: '更多', dropdown: [{ label: '子项A', href: '/a' }] },
+          { label: '当前页' },
+        ]),
+      }),
+    )
+    const ddBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('.dropdown-trigger')!
+    ddBtn.click()
+    const host = hostOf(el)!
+    expect(host.shadowRoot!.querySelector('.item-dropdown.open')).toBeInstanceOf(HTMLElement)
+    const link = host.shadowRoot!.querySelector<HTMLAnchorElement>('.item-dropdown a')!
+    link.focus()
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+    link.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(el.shadowRoot!.activeElement ?? document.activeElement).toBe(ddBtn)
+  })
+
+  it('portal 态 fixed 定位：LTR 左缘对齐、水平回折、垂直翻转与可视带夹取', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const reposition = async (): Promise<void> => {
+      window.dispatchEvent(new Event('scroll'))
+      await nextFrame()
+    }
+
+    // 空间充足：LTR 左缘对齐 + 下方 4px
+    stubRect(btn, { left: 100, right: 140, top: 200, bottom: 224, width: 40, height: 24 })
+    btn.click()
+    const panel = panelScope(el).querySelector<HTMLElement>('.ellipsis-dropdown')!
+    stubSize(panel, 200, 120)
+    await reposition()
+    expect(panel.style.position).toBe('fixed')
+    expect(panel.style.left).toBe('100px')
+    expect(panel.style.top).toBe('228px')
+    expect(panel.classList.contains('flip-right')).toBe(false)
+    expect(panel.classList.contains('flip-down')).toBe(false)
+
+    // 近右缘：回折右缘对齐触发器右缘
+    stubRect(btn, { left: 900, right: 940, top: 200, bottom: 224, width: 40, height: 24 })
+    await reposition()
+    expect(panel.style.left).toBe('740px')
+    expect(panel.classList.contains('flip-right')).toBe(true)
+
+    // 近底缘：翻到触发器上方 4px
+    stubRect(btn, { left: 900, right: 940, top: 700, bottom: 724, width: 40, height: 24 })
+    await reposition()
+    expect(panel.style.top).toBe('576px')
+    expect(panel.classList.contains('flip-down')).toBe(true)
+
+    // 开态滚动跟随（rAF 节流）
+    stubRect(btn, { left: 300, right: 340, top: 100, bottom: 124, width: 40, height: 24 })
+    await reposition()
+    expect(panel.style.left).toBe('300px')
+    expect(panel.style.top).toBe('128px')
+  })
+
+  it('portal 态 fixed 定位：RTL 默认右缘对齐，起点侧越界回折左缘对齐', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4', dir: 'rtl' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    const reposition = async (): Promise<void> => {
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    }
+    stubRect(btn, { left: 800, right: 840, top: 200, bottom: 224, width: 40, height: 24 })
+    btn.click()
+    const panel = panelScope(el).querySelector<HTMLElement>('.ellipsis-dropdown')!
+    stubSize(panel, 200, 120)
+    await reposition()
+    expect(panel.style.left).toBe('640px')
+    expect(panel.classList.contains('flip-right')).toBe(false)
+
+    stubRect(btn, { left: 24, right: 64, top: 200, bottom: 224, width: 40, height: 24 })
+    await reposition()
+    expect(panel.style.left).toBe('24px')
+    expect(panel.classList.contains('flip-right')).toBe(true)
+
+    // 触发器自身距视口左缘 < 8px 时，回折后仍夹取进 [bandLeft+8, bandRight-8] 安全边距
+    stubRect(btn, { left: 4, right: 44, top: 200, bottom: 224, width: 40, height: 24 })
+    await reposition()
+    expect(panel.style.left).toBe('8px')
+    expect(panel.classList.contains('flip-right')).toBe(true)
   })
 })
