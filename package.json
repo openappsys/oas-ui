@@ -61,7 +61,7 @@
     "docs:zh-en:test": "node --test scripts/docs-sync/zh-en-diff.test.mjs",
     "a11y:nvda": "node scripts/a11y/nvda-check.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "release:check:test": "node --test scripts/release-check.test.mjs scripts/pack-check.test.mjs scripts/release/*.test.mjs scripts/qa/assert-audit.test.mjs scripts/qa/hygiene-guards.test.mjs scripts/qa/dead-exports.test.mjs scripts/ide/generate.test.mjs scripts/e2e/*.test.mjs",
+    "release:check:test": "node --test scripts/release-check.test.mjs scripts/pack-check.test.mjs scripts/release/*.test.mjs scripts/qa/assert-audit.test.mjs scripts/qa/hygiene-guards.test.mjs scripts/qa/dead-exports.test.mjs scripts/ide/generate.test.mjs scripts/e2e/*.test.mjs scripts/doctor/*.test.mjs",
     "release:rehearse": "node scripts/release/rehearse.mjs",
     "release:rehearse:wsl": "node scripts/release/rehearse-wsl.mjs",
     "release": "pnpm test && pnpm typecheck && pnpm build && node scripts/publish-skip-existing.mjs",
@@ -72,7 +72,9 @@
     "visual:review": "node scripts/e2e/visual-review.mjs",
     "llms:gen": "node scripts/llms/gen.mjs",
     "llms:check": "node scripts/llms/gen.mjs --check && git diff --exit-code -- packages/docs/docs/public/llms.txt",
-    "skill:check": "node scripts/skills/check.mjs"
+    "skill:check": "node scripts/skills/check.mjs",
+    "doctor": "node scripts/doctor/check-host.mjs",
+    "doctor:test": "node --test scripts/doctor/check-host.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

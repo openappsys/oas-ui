@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 import { componentSidebar, enComponentSidebar } from './sidebar.js'
 import { registerDemoBlockSource } from './demo-block-source.js'
 import type { DefaultTheme, HeadConfig } from 'vitepress'
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +48,7 @@ const guideItemsZh: DefaultTheme.SidebarItem[] = [
   { text: '无障碍（A11y）', link: '/guide/accessibility' },
   { text: '无障碍声明', link: '/guide/accessibility-statement' },
   { text: '框架接入（React、Vue 等）', link: '/guide/frameworks' },
+  { text: 'AI / Agent 接入', link: '/guide/ai-agents' },
   { text: 'IDE 支持与编辑器补全', link: '/guide/ide' },
   { text: '集成 FAQ', link: '/guide/faq' },
   { text: '场景方案', link: '/guide/recipes' },
@@ -85,6 +86,7 @@ const guideItemsEn: DefaultTheme.SidebarItem[] = [
   { text: 'Accessibility (A11y)', link: '/en/guide/accessibility' },
   { text: 'Accessibility Statement', link: '/en/guide/accessibility-statement' },
   { text: 'Framework Integration (React, Vue, etc.)', link: '/en/guide/frameworks' },
+  { text: 'AI / Agent Integration', link: '/en/guide/ai-agents' },
   { text: 'IDE Support & Editor Tooling', link: '/en/guide/ide' },
   { text: 'Integration FAQ', link: '/en/guide/faq' },
   { text: 'Scenarios', link: '/en/guide/recipes' },
@@ -476,6 +478,25 @@ export default defineConfig({
       }
     }
     walk('')
+    // 结构化契约镜像：docs/api-manifest/*.json → <outDir>/api-manifest/，
+    // docs/deprecations.json → <outDir>/deprecations.json。
+    // 同一约定：只写构建产物 outDir，**不写 public/**（dev 下 public/ 是 Vite 静态根，
+    // 会与页面路由同路径冲突）。目录/文件缺失时跳过而不是中断构建。
+    const repoRoot = join(DOCS_DIR, '../../..')
+    const manifestDir = join(repoRoot, 'docs/api-manifest')
+    if (existsSync(manifestDir)) {
+      const manifestOut = join(siteConfig.outDir, 'api-manifest')
+      mkdirSync(manifestOut, { recursive: true })
+      for (const ent of readdirSync(manifestDir, { withFileTypes: true })) {
+        if (ent.isFile() && ent.name.endsWith('.json')) {
+          copyFileSync(join(manifestDir, ent.name), join(manifestOut, ent.name))
+        }
+      }
+    }
+    const deprecationsFile = join(repoRoot, 'docs/deprecations.json')
+    if (existsSync(deprecationsFile)) {
+      copyFileSync(deprecationsFile, join(siteConfig.outDir, 'deprecations.json'))
+    }
   },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
@@ -562,6 +583,8 @@ gtag('config', 'G-RXS142HBXF');`,
     // LLM/agent 友好：每页指到其 markdown 版本（llmstxt.org 规范的 rel 关系）+ 根索引。
     // md 镜像由本文件的 buildEnd 原样复制进**构建产物**（仅生产 dist 可得；dev 下该链接 404 属预期——
     // 绝不能放 public/，否则与 .md 页面模块路由同路径冲突致整站 404）。
+    // 结构化契约 JSON（api-manifest/*.json、deprecations.json）同样由 buildEnd 镜像进构建产物，只写
+    // outDir 不写 public/；Agent 应优先按需读取单页 .md 与这些 JSON，而非整份抓取 llms-full.txt。
     const mdUrl = pageUrl(rel).endsWith('/') ? `${pageUrl(rel)}index.md` : `${pageUrl(rel)}.md`
     head.push(['link', { rel: 'alternate', type: 'text/markdown', href: mdUrl }])
     head.push(['link', { rel: 'describedby', href: '/llms.txt' }])
