@@ -746,6 +746,27 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
       }
     })
 
+  /** 显式聚焦 modal 的指定 part 按钮（兼容默认 portal 宿主与组件自身 shadow） */
+  const focusModalPart = (modalId: string, part: string) =>
+    page.evaluate(
+      ({ modalId, part }) => {
+        const modal = document.getElementById(modalId)
+        if (!modal) throw new Error(`modal 不存在：${modalId}`)
+        const find = (root: ShadowRoot | null | undefined) =>
+          root?.querySelector<HTMLElement>(`[part="${part}"]`) ?? null
+        let target = find(modal.shadowRoot)
+        if (!target) {
+          const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+            (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === modal,
+          ) as (HTMLElement & { shadowRoot: ShadowRoot | null }) | undefined
+          target = find(host?.shadowRoot)
+        }
+        if (!target) throw new Error(`modal ${modalId} 缺少 [part="${part}"]`)
+        target.focus()
+      },
+      { modalId, part },
+    )
+
   for (const mode of [
     { modalId: 'm-tab', bcId: 'bc-tab', topLayer: false },
     { modalId: 'm-tab-tl', bcId: 'bc-tab-tl', topLayer: true },
@@ -809,7 +830,8 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
       expect(s3.isBody).toBe(false)
     } else {
       // WebKit 平台惯例「Tab 不遍历 <a href>」（docs/engineering.md §2）：中间项 Tab 不被陷阱误判
-      // 逃逸拦截（defaultPrevented=false；原位落到下一按钮「取消」），再聚焦末项走一致的边界循环断言
+      // 逃逸拦截（defaultPrevented=false）；原生 Tab 也不保证跨嵌套 shadow + slot 边界推进焦点，
+      // 故不断言具体落点，随后显式聚焦末项/按钮走一致的边界循环契约断言
       await page.evaluate(() => {
         window.addEventListener(
           'keydown',
@@ -826,8 +848,10 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
         `${mode.modalId} WebKit 中间菜单项 Tab 不被误判逃逸拦截`,
       ).toBe(false)
       if (inPlace) {
-        // WebKit 原生 Tab 焦点推进是异步的（keypress 返回时焦点未必已迁移），轮询等焦点落定
-        await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('cancel')
+        // WebKit 原生 Tab 不保证跨嵌套 shadow + slot 边界把焦点推到「取消」按钮，此处只断言
+        // 组件契约：中间项 Tab 不被劫持（上一断言 defaultPrevented=false）、焦点不落地 BODY
+        const sMid = await deepFocusInfo()
+        expect(sMid.isBody, `${mode.modalId} WebKit 中间项 Tab 不落地 BODY`).toBe(false)
       }
       await page.evaluate((bcId) => {
         const bc = document.getElementById(bcId)!
@@ -844,25 +868,25 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
     if (!inPlace) {
       // portal 态：菜单末项（合并圈末位）再 Tab → 回合并圈首位（modal 内首个可聚焦链接 #home，非 BODY）
       await page.keyboard.press('Tab')
-      const sWrap = await deepFocusInfo()
-      expect(sWrap.isBody, `${mode.modalId} 末项 Tab 不落地 BODY`).toBe(false)
-      expect(sWrap.href, `${mode.modalId} 末项 Tab 回圈首 ${JSON.stringify(sWrap)}`).toBe('#home')
+      await expect.poll(async () => (await deepFocusInfo()).href, { timeout: 3000 }).toBe('#home')
+      await expect.poll(async () => (await deepFocusInfo()).isBody, { timeout: 3000 }).toBe(false)
 
       // 圈首 Shift+Tab：反向回合并圈末位（菜单第 3 项）
       await page.keyboard.press('Shift+Tab')
-      const sBack = await deepFocusInfo()
-      expect(sBack.isBody).toBe(false)
-      expect(sBack.href).toBe('#data')
+      await expect.poll(async () => (await deepFocusInfo()).href, { timeout: 3000 }).toBe('#data')
+      await expect.poll(async () => (await deepFocusInfo()).isBody, { timeout: 3000 }).toBe(false)
     } else {
-      // 原位对照：菜单位于 footer 之前，末项 Tab 顺序经过取消/确定，确定（圈末）再 Tab 回 #home
+      // 原位对照：WebKit 原生 Tab 不遍历 <a href>，且原生 Tab 不保证跨嵌套 shadow + slot 边界
+      // 推进焦点（从菜单链接不会可靠落到外层 shadow 的「取消」按钮）；显式聚焦「取消」作为
+      // 起点，再验证圈末回绕圈首、圈首反向回绕圈末的确定性契约
+      await focusModalPart(mode.modalId, 'cancel')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('cancel')
       await page.keyboard.press('Tab')
-      expect((await deepFocusInfo()).part).toBe('cancel')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('ok')
       await page.keyboard.press('Tab')
-      expect((await deepFocusInfo()).part).toBe('ok')
-      await page.keyboard.press('Tab')
-      expect((await deepFocusInfo()).href).toBe('#home')
+      await expect.poll(async () => (await deepFocusInfo()).href, { timeout: 3000 }).toBe('#home')
       await page.keyboard.press('Shift+Tab')
-      expect((await deepFocusInfo()).part).toBe('ok')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('ok')
     }
 
     // 菜单第 1 项 Shift+Tab：portal 态回 modal 内圈序前一项（确定按钮）；原位回 … 触发钮
@@ -877,12 +901,11 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
       root.querySelectorAll<HTMLElement>('.ellipsis-dropdown a')[0]!.focus()
     }, mode.bcId)
     await page.keyboard.press('Shift+Tab')
-    const sPrev = await deepFocusInfo()
-    expect(sPrev.isBody).toBe(false)
+    await expect.poll(async () => (await deepFocusInfo()).isBody, { timeout: 3000 }).toBe(false)
     if (!inPlace) {
-      expect(sPrev.part).toBe('ok')
+      await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('ok')
     } else {
-      expect(sPrev.cls).toContain('ellipsis-btn')
+      await expect.poll(async () => (await deepFocusInfo()).cls, { timeout: 3000 }).toContain('ellipsis-btn')
     }
 
     const modalState = await page.evaluate((id) => {

@@ -55,6 +55,23 @@ node scripts/doctor/check-host.mjs <目标目录或HTML文件> --json
 
 `--json` 输出 `{ ok, errors, warnings, findings[] }`，每条 `finding` 包含 `severity / code / file / line / message / suggestion`。
 
+## 废弃 API 迁移检查（dry-run / `--apply`）
+
+仓库提供零第三方依赖的迁移检查脚本，以 `docs/deprecations.json` 台账为唯一依据，扫描目标目录或文件中的 `.html` / `.vue` / `.tsx` / `.jsx` / `.ts` / `.js`（跳过 `node_modules` / `.git` / `dist`），列出废弃 API 命中位置（`文件:行号`）、状态（`silent-compat` / `warned` / `announced` / `removed`）、`removeIn` 版本与迁移建议：
+
+```bash
+node scripts/doctor/migrate.mjs <目标目录或文件>
+node scripts/doctor/migrate.mjs <目标目录或文件> --json
+node scripts/doctor/migrate.mjs <目标目录或文件> --apply
+```
+
+通过 pnpm 调用时写 `pnpm run migrate <目标目录或文件> [--apply] [--json]`，或直接用 `node scripts/doctor/migrate.mjs <目标>`。
+
+- **默认 dry-run**：只读扫描，绝不写任何文件；每条命中标记 `auto-fixable`（映射明确、边界清晰的旧事件名 / 旧属性名，可机械替换）或 `manual`（已移除条目、跨条目映射不唯一或无法静态确定上下文的项）。
+- **`--apply`**：仅对 `auto-fixable` 项做精确词边界替换（保留缩进、引号风格与绑定前缀），写前校验替换次数与切片原文、写后复检确认自动修复项清零；`manual` 项只报告不改动，重复执行幂等。
+- **退出码**：dry-run 存在 `removed` 态命中或未处理的 `manual` 命中为 `1`，其余为 `0`；`--apply` 后仍有 `removed` 残留为 `1`，否则为 `0`；参数、目标或台账错误为 `2`。
+- **`--json`**：两种模式均输出 `{ ok, apply, target, summary, findings[], applied, changes[], manualRemaining[] }`；`--apply` 时 `applied` 为已应用替换数、`changes[]` 记录每处改动、`manualRemaining[]` 为仍需人工处理的命中。`--help` 列出全部参数与退出码语义。
+
 ## 常见接线坑
 
 - **漏引入 theme**：组件能渲染但无 token，颜色、圆角、间距全部失真；CDN 页面必须同时有 `theme/index.css`。

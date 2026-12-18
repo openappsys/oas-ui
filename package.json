@@ -75,7 +75,9 @@
     "llms:check": "node scripts/llms/gen.mjs --check && git diff --exit-code -- packages/docs/docs/public/llms.txt",
     "skill:check": "node scripts/skills/check.mjs",
     "doctor": "node scripts/doctor/check-host.mjs",
-    "doctor:test": "node --test scripts/doctor/check-host.test.mjs"
+    "doctor:test": "node --test scripts/doctor/check-host.test.mjs",
+    "migrate": "node scripts/doctor/migrate.mjs",
+    "migrate:test": "node --test scripts/doctor/migrate.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
