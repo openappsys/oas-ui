@@ -80,10 +80,19 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "collapse-tail"
+    },
+    {
+      "name": "collapse-tail-btn"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-grid-columns",
-      "default": "repeat(${base ?? 1}, 1fr)"
+      "default": "repeat(${base ?? 1}, 1fr)",
+      "visibility": "public"
     }
   ],
   "unresolved": []

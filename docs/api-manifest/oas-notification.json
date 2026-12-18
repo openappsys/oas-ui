@@ -135,22 +135,67 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "box",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "progress"
+    },
+    {
+      "name": "spinner",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "title",
+      "visualProps": [
+        "size"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-notification-width",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-notification-progress-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

@@ -814,7 +814,7 @@ onMounted(async () => {
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 | `--oas-modal-body-max-height` | `60vh` |
-| `--oas-modal-mask-bg` | `var(--oas-color-overlay)` |
+| `--oas-modal-mask-bg`（派生） | `var(--oas-color-overlay)` |
 | `--oas-modal-mask-blur` | `0px` |
 | `--oas-modal-max-height` | `90vh` |
 | `--oas-modal-origin-x` | `center` |

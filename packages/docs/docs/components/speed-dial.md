@@ -228,8 +228,8 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-tooltip-bg`（派生） | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color`（派生） | `var(--oas-color-bg)` |
 
 `SpeedDialAction` 字段：
 

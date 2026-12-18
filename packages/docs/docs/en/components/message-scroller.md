@@ -601,6 +601,6 @@ The scroller owns anchoring/follow for normal conversations; for thousands of tu
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-message-gap` | `var(--oas-space-4)` |
+| `--oas-message-gap` (derived) | `var(--oas-space-4)` |
 
 State reflection: `data-scrollable` (`"start"` / `"end"` / `"start end"` space-separated); `data-pending-scroll` (first-paint jump prevention — present until the initial position is applied, removed after positioning or reader yield). ARIA: viewport `role="region"` + accessible name + `tabindex="0"`; content container `role="log"` + `aria-relevant="additions"`. CSS variable: `--oas-message-gap` (row gap, default `var(--oas-space-4)`). Parts: `::part(scroller)` / `::part(viewport)` / `::part(content)` / `::part(button)`.

@@ -58,58 +58,139 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "label",
+      "visualProps": [
+        "mode"
+      ]
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "percent",
+      "visualProps": [
+        "mode"
+      ]
+    },
+    {
+      "name": "progress",
+      "visualProps": [
+        "mode"
+      ]
+    },
+    {
+      "name": "skeleton",
+      "visualProps": [
+        "mode"
+      ]
+    },
+    {
+      "name": "spinner",
+      "visualProps": [
+        "mode"
+      ]
+    },
+    {
+      "name": "track"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-page-loading-mask",
-      "default": "var(--oas-color-overlay)"
+      "default": "var(--oas-color-overlay)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-overlay)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-page-loading-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-page-loading-max-width",
-      "default": "360px"
+      "default": "360px",
+      "visibility": "public"
     },
     {
       "name": "--oas-page-loading-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-page-loading-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-page-loading-shadow",
-      "default": "0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)"
+      "default": "0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "0 8px 32px color-mix(in srgb, var(--oas-color-overlay) 28%, transparent)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-page-loading-spinner-size",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-page-loading-spinner-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-page-loading-spin-duration",
-      "default": "0.9s"
+      "default": "0.9s",
+      "visibility": "public"
     },
     {
       "name": "--oas-page-loading-skeleton",
-      "default": "color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-text-primary) 10%, transparent)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-page-loading-pulse-duration",
-      "default": "1.4s"
+      "default": "1.4s",
+      "visibility": "public"
     },
     {
       "name": "--oas-page-loading-track",
-      "default": "color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-text-primary) 12%, transparent)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-page-loading-bar",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

@@ -583,6 +583,6 @@ const refreshSelectCount = () => {
 | --- | --- | --- |
 | `--oas-card-footer-bg` | 底条区背景色（默认 transparent），非透明时下两角随卡片圆角 | `transparent` |
 | `--oas-card-header-bg` | 标题区背景色（默认 transparent；经 CSS 自定义属性穿透注入，如 var(--oas-color-bg-hover)），非透明时上两角随卡片圆角 | `transparent` |
-| `--oas-skeleton-color` | — | `var(--oas-color-bg-hover)` |
+| `--oas-skeleton-color`（派生） | — | `var(--oas-color-bg-hover)` |
 | `--oas-skeleton-duration` | — | `1.5s` |
-| `--oas-skeleton-sheen` | — | `var(--oas-color-border)` |
+| `--oas-skeleton-sheen`（派生） | — | `var(--oas-color-border)` |

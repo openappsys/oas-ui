@@ -77,6 +77,26 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "chip"
+    },
+    {
+      "name": "chip-edit"
+    },
+    {
+      "name": "chip-remove"
+    },
+    {
+      "name": "chips"
+    },
+    {
+      "name": "control"
+    },
+    {
+      "name": "input"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

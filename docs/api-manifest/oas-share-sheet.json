@@ -67,34 +67,91 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "backdrop",
+      "visualProps": [
+        "open"
+      ]
+    },
+    {
+      "name": "cancel"
+    },
+    {
+      "name": "channel"
+    },
+    {
+      "name": "channel-desc"
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "heading"
+    },
+    {
+      "name": "sheet",
+      "visualProps": [
+        "open"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-share-sheet-mask",
-      "default": "var(--oas-color-overlay)"
+      "default": "var(--oas-color-overlay)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-overlay)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-share-sheet-max-height",
-      "default": "80vh"
+      "default": "80vh",
+      "visibility": "public"
     },
     {
       "name": "--oas-share-sheet-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-share-sheet-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-share-sheet-columns",
-      "default": "4"
+      "default": "4",
+      "visibility": "public"
     },
     {
       "name": "--oas-share-sheet-channel-bg",
-      "default": "var(--oas-color-bg-elevated)"
+      "default": "var(--oas-color-bg-elevated)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-elevated)",
+      "defaultToken": "--oas-color-bg-elevated"
     },
     {
       "name": "--oas-share-sheet-channel-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     }
   ],
   "unresolved": []

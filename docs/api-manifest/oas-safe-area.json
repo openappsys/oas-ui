@@ -21,10 +21,18 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "area"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-safe-area-size",
-      "default": "var(--oas-safe-area-inset)"
+      "default": "var(--oas-safe-area-inset)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-safe-area-inset)"
     }
   ],
   "unresolved": []

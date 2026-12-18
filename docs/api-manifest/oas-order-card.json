@@ -82,6 +82,80 @@
       "name": "details"
     }
   ],
+  "parts": [
+    {
+      "name": "amount"
+    },
+    {
+      "name": "card"
+    },
+    {
+      "name": "details"
+    },
+    {
+      "name": "discount"
+    },
+    {
+      "name": "discount-label"
+    },
+    {
+      "name": "discount-price"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "foot"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "item-info"
+    },
+    {
+      "name": "item-quantity"
+    },
+    {
+      "name": "item-spec"
+    },
+    {
+      "name": "item-title"
+    },
+    {
+      "name": "items"
+    },
+    {
+      "name": "order-id"
+    },
+    {
+      "name": "payable"
+    },
+    {
+      "name": "payable-label"
+    },
+    {
+      "name": "payable-price"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "thumb"
+    },
+    {
+      "name": "toggle"
+    },
+    {
+      "name": "toggle-text"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -51,6 +51,20 @@
       "name": "start"
     }
   ],
+  "parts": [
+    {
+      "name": "link"
+    },
+    {
+      "name": "mirror-item"
+    },
+    {
+      "name": "more"
+    },
+    {
+      "name": "more-panel"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

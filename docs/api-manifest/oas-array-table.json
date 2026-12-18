@@ -132,14 +132,48 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "add"
+    },
+    {
+      "name": "column-resize"
+    },
+    {
+      "name": "columnheader"
+    },
+    {
+      "name": "columnheader-actions"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "live"
+    },
+    {
+      "name": "rows"
+    },
+    {
+      "name": "table"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-array-table-viewport-height",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     },
     {
       "name": "--oas-array-table-actions-width",
-      "default": "148px"
+      "default": "148px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

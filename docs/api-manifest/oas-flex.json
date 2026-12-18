@@ -62,14 +62,25 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-flex-direction",
-      "default": "var(--oas-flex-direction-cq, ${dirBase})"
+      "default": "var(--oas-flex-direction-cq, ${dirBase})",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-flex-direction-cq, ${dirBase})"
     },
     {
       "name": "--oas-flex-gap",
-      "default": "var(--oas-flex-gap-cq, ${gapBase})"
+      "default": "var(--oas-flex-gap-cq, ${gapBase})",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-flex-gap-cq, ${gapBase})"
     }
   ],
   "unresolved": []

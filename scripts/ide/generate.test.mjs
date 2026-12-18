@@ -55,9 +55,17 @@ function writeFixture(dir) {
     methods: [{ name: 'focus', signature: 'focus(): void', description: '聚焦' }],
     events: [{ name: 'oas-change', detail: '{ value: string }' }, { name: 'oas-open' }],
     slots: [{ name: '' }, { name: 'header' }],
+    parts: [{ name: 'root', visualProps: ['size', 'type'] }, { name: 'label' }],
     cssVars: [
-      { name: '--oas-demo-card-color', default: 'var(--oas-color-text-primary)' },
-      { name: '--oas-demo-card-width', default: null },
+      {
+        name: '--oas-demo-card-color',
+        default: 'var(--oas-color-text-primary)',
+        visibility: 'public',
+        derived: true,
+        formula: 'var(--oas-color-text-primary)',
+        defaultToken: '--oas-color-text-primary',
+      },
+      { name: '--oas-demo-card-width', default: null, visibility: 'private' },
     ],
     unresolved: ['someBlindSpot'],
   })
@@ -208,6 +216,30 @@ function assertCemInvariants(cem, expectedModuleCount, expectedTagCount) {
       for (const cp of decl.cssProperties ?? []) {
         assert.ok(cp.name.startsWith('--'), `cssProperties 条目：${cp.name}`)
         if (cp.description !== undefined) assert.equal(typeof cp.description, 'string')
+        if (cp.visibility !== undefined) {
+          assert.ok(cp.visibility === 'public' || cp.visibility === 'private', `visibility 枚举：${cp.name}`)
+        }
+        if (cp.derived !== undefined) {
+          assert.equal(cp.derived, true, `derived 出现即 true：${cp.name}`)
+          assert.equal(typeof cp.formula, 'string', `派生变量必须带 formula：${cp.name}`)
+        }
+        if (cp.defaultToken !== undefined) {
+          assert.ok(cp.defaultToken.startsWith('--oas-'), `defaultToken 形如 --oas-*：${cp.name}`)
+        }
+      }
+      for (const part of decl.parts ?? []) {
+        assert.equal(typeof part.name, 'string')
+        assert.ok(part.name.length > 0, `part 名非空：${decl.name}`)
+        if (part.visualProps !== undefined) {
+          assert.ok(
+            Array.isArray(part.visualProps) && part.visualProps.length > 0,
+            `visualProps 非空数组：${part.name}`,
+          )
+          assert.ok(
+            part.visualProps.every((v) => typeof v === 'string'),
+            `visualProps 元素为字符串：${part.name}`,
+          )
+        }
       }
     }
   }
@@ -254,11 +286,20 @@ test('CEM 结构：javascript-module / type 包装 / CustomEvent / customElement
       { kind: 'field', name: 'formatter', type: { text: '((v: string) => string) | null' }, privacy: 'public' },
       { kind: 'method', name: 'focus' },
     ])
-    // cssProperties：标准字段（name + description 承载默认值），不进 description
+    // cssProperties：标准字段（name + description 承载默认值）+ 机器可读扩展元数据
     assert.deepEqual(decl.cssProperties, [
-      { name: '--oas-demo-card-color', description: '默认 var(--oas-color-text-primary)' },
-      { name: '--oas-demo-card-width' },
+      {
+        name: '--oas-demo-card-color',
+        description: '默认 var(--oas-color-text-primary)',
+        visibility: 'public',
+        derived: true,
+        formula: 'var(--oas-color-text-primary)',
+        defaultToken: '--oas-color-text-primary',
+      },
+      { name: '--oas-demo-card-width', visibility: 'private' },
     ])
+    // parts：标准部件条目 + visualProps 扩展字段（无 visualProps 的部件不发射该键）
+    assert.deepEqual(decl.parts, [{ name: 'root', visualProps: ['size', 'type'] }, { name: 'label' }])
     // exports：每 declaration 一对（custom-element-definition + js），declaration 为 { name } Reference 对象
     assert.deepEqual(card.exports, [
       { kind: 'custom-element-definition', name: 'oas-demo-card', declaration: { name: 'OASDemoCard' } },
@@ -279,9 +320,11 @@ test('CEM 结构：javascript-module / type 包装 / CustomEvent / customElement
       declaration: { name: 'OASDemoGroupSeparator' },
     })
 
-    // sourceFile 错位自愈 + const-only 形态
+    // sourceFile 错位自愈 + const-only 形态；无 parts/cssVars 的组件不发射对应键（零漂移）
     const qr = cem.modules.find((m) => m.path === './dist/data/demo-qr/oas-demo-qr.js')
     assert.ok(qr, 'demo-qr 模块存在（自愈后路径）')
+    assert.ok(!Object.hasOwn(qr.declarations[0], 'parts'), '无 parts 数据时不发射 declaration.parts')
+    assert.ok(!Object.hasOwn(qr.declarations[0], 'cssProperties'), '无 cssVars 数据时不发射 cssProperties')
     const meter = cem.modules.find((m) => m.path === './dist/basic/demo-meter/oas-demo-meter.js')
     assert.ok(meter, 'demo-meter 模块存在')
   } finally {

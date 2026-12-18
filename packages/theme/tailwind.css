@@ -1,0 +1,53 @@
+/*
+ * OAS-UI × Tailwind CSS v4 token 桥（@theme reference inline）
+ *
+ * 用法：在引入 Tailwind 的入口 CSS 中（`@import "tailwindcss";` 之后）追加一行
+ *   @import "@oas-ui/theme/tailwind.css";
+ * 并把本包的主题变量（`@import "@oas-ui/theme"`）一并引入。
+ *
+ * - `reference`：不额外发射一套 `--color-*` 等主题变量，只把映射交给 Tailwind 生成工具类；
+ * - `inline`：工具类内联展开为 `var(--oas-*)`，使组件内部（Shadow DOM / 嵌套主题作用域）
+ *   按当前作用域解析主题变量，暗色与高对比主题自动跟随，无需 `dark:` 变体逐类覆盖。
+ *
+ * 本文件只引用 `@oas-ui/theme/index.css` 中真实存在的 `--oas-*` 语义 token（零硬编码色值）。
+ */
+@theme reference inline {
+  /* ---------- 语义色 ---------- */
+  --color-primary: var(--oas-color-primary);
+  --color-primary-hover: var(--oas-color-primary-hover);
+  --color-on-primary: var(--oas-color-text-on-primary);
+  --color-bg: var(--oas-color-bg);
+  --color-surface: var(--oas-color-bg-elevated);
+  --color-bg-hover: var(--oas-color-bg-hover);
+  --color-text-primary: var(--oas-color-text-primary);
+  --color-text-secondary: var(--oas-color-text-secondary);
+  --color-text-disabled: var(--oas-color-text-disabled);
+  --color-border: var(--oas-color-border);
+  --color-success: var(--oas-color-success);
+  --color-warning: var(--oas-color-warning);
+  --color-danger: var(--oas-color-danger);
+  /* 主题只提供 info 的文字安全档 token，语义 info 色统一映射到该档 */
+  --color-info: var(--oas-color-info-text);
+
+  /* ---------- 圆角档 ---------- */
+  --radius-xs: var(--oas-radius-xs);
+  --radius-sm: var(--oas-radius-sm);
+  --radius-md: var(--oas-radius-md);
+  --radius-lg: var(--oas-radius-lg);
+  --radius-xl: var(--oas-radius-xl);
+
+  /* ---------- 间距档（4px 基准整数档；半档 6/10/20px 仍直接使用 --oas-space-* 变量） ---------- */
+  --spacing-1: var(--oas-space-1);
+  --spacing-2: var(--oas-space-2);
+  --spacing-3: var(--oas-space-3);
+  --spacing-4: var(--oas-space-4);
+  --spacing-5: var(--oas-space-5);
+  --spacing-6: var(--oas-space-6);
+
+  /* ---------- 字号档 ---------- */
+  --text-xs: var(--oas-font-size-xs);
+  --text-sm: var(--oas-font-size-sm);
+  --text-md: var(--oas-font-size-md);
+  --text-lg: var(--oas-font-size-lg);
+  --text-xl: var(--oas-font-size-xl);
+}

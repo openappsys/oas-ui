@@ -39,10 +39,19 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "input",
+      "visualProps": [
+        "size"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-toolbar-input-width",
-      "default": "120px"
+      "default": "120px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

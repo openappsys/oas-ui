@@ -26,14 +26,36 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "bar",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-offline-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-offline-color",
-      "default": "var(--oas-color-text-on-danger)"
+      "default": "var(--oas-color-text-on-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-danger)",
+      "defaultToken": "--oas-color-text-on-danger"
     }
   ],
   "unresolved": []

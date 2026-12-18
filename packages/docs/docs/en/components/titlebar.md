@@ -164,11 +164,11 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-titlebar-bg` | `color-mix(in srgb, var(--oas-color-text-primary) 5%, var(--oas-color-bg))` |
-| `--oas-titlebar-height` | `var(--oas-titlebar-compact-height, 34px)` |
-| `--oas-titlebar-leading-inset` | `var(--oas-space-2)` |
-| `--oas-titlebar-subtitle-color` | `color-mix(in srgb, var(--oas-color-text-secondary) 78%, var(--oas-color-text-primary))` |
-| `--oas-titlebar-trailing-inset` | `var(--oas-space-2)` |
+| `--oas-titlebar-bg` (derived) | `color-mix(in srgb, var(--oas-color-text-primary) 5%, var(--oas-color-bg))` |
+| `--oas-titlebar-height` (derived) | `var(--oas-titlebar-compact-height, 34px)` |
+| `--oas-titlebar-leading-inset` (derived) | `var(--oas-space-2)` |
+| `--oas-titlebar-subtitle-color` (derived) | `color-mix(in srgb, var(--oas-color-text-secondary) 78%, var(--oas-color-text-primary))` |
+| `--oas-titlebar-trailing-inset` (derived) | `var(--oas-space-2)` |
 
 ### oas-traffic-lights
 

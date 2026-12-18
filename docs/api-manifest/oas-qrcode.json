@@ -106,14 +106,48 @@
       "name": "template[slot=\"status\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "empty"
+    },
+    {
+      "name": "error"
+    },
+    {
+      "name": "overlay"
+    },
+    {
+      "name": "overlay-text"
+    },
+    {
+      "name": "qr"
+    },
+    {
+      "name": "refresh"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "status-custom"
+    },
+    {
+      "name": "status-default"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-qrcode-color",
-      "default": "#18181b"
+      "default": "#18181b",
+      "visibility": "public"
     },
     {
       "name": "--oas-qrcode-bg",
-      "default": "#ffffff"
+      "default": "#ffffff",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -122,7 +122,7 @@ description: "倒计时组件，实时刷新、支持天/时/分/秒格式化模
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-countdown-font` | `var(--oas-font-size-lg)` |
+| `--oas-countdown-font`（派生） | `var(--oas-font-size-lg)` |
 
 模板含 `D`/`DD` 时小时按当天内计（0-23）；不含时天滚入小时（如 `25:01:01`）。
 

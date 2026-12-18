@@ -55,6 +55,47 @@
       "name": "tags"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "body",
+      "visualProps": [
+        "layout"
+      ]
+    },
+    {
+      "name": "card",
+      "visualProps": [
+        "layout"
+      ]
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "media",
+      "visualProps": [
+        "layout"
+      ]
+    },
+    {
+      "name": "placeholder"
+    },
+    {
+      "name": "price"
+    },
+    {
+      "name": "promo"
+    },
+    {
+      "name": "tags"
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

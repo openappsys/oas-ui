@@ -99,18 +99,50 @@
       "name": "trigger"
     }
   ],
+  "parts": [
+    {
+      "name": "badge"
+    },
+    {
+      "name": "fallback"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "text"
+    },
+    {
+      "name": "trigger"
+    },
+    {
+      "name": "trigger-default"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-avatar-bg",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-avatar-on-color",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     },
     {
       "name": "--oas-avatar-size",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

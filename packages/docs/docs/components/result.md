@@ -133,5 +133,5 @@ description: 操作结果反馈页，支持成功、失败、警告、信息与 
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-result-desc-size` | `var(--oas-font-size-md)` |
-| `--oas-result-title-size` | `var(--oas-font-size-xl)` |
+| `--oas-result-desc-size`（派生） | `var(--oas-font-size-md)` |
+| `--oas-result-title-size`（派生） | `var(--oas-font-size-xl)` |

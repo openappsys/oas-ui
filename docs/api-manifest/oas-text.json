@@ -129,14 +129,36 @@
       "name": "actions"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "copy"
+    },
+    {
+      "name": "suffix"
+    },
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-text-mark-bg",
-      "default": "var(--oas-color-warning)"
+      "default": "var(--oas-color-warning)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-warning)",
+      "defaultToken": "--oas-color-warning"
     },
     {
       "name": "--oas-line-clamp",
-      "default": "2"
+      "default": "2",
+      "visibility": "public"
     }
   ],
   "unresolved": []

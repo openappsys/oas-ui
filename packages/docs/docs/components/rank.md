@@ -180,4 +180,4 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-rank-badge-size` | 名次徽标直径（默认 `--oas-control-height-sm`） | `var(--oas-control-height-sm)` |
+| `--oas-rank-badge-size`（派生） | 名次徽标直径（默认 `--oas-control-height-sm`） | `var(--oas-control-height-sm)` |

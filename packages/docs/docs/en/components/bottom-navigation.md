@@ -188,12 +188,12 @@ Pure CSS variable openings (no attribute); dark mode picks up tokens automatical
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-badge-bg` | `var(--oas-color-danger)` |
-| `--oas-badge-on-color` | `var(--oas-color-text-on-danger)` |
-| `--oas-bottom-navigation-active-color` | `var(--oas-color-primary)` |
+| `--oas-badge-bg` (derived) | `var(--oas-color-danger)` |
+| `--oas-badge-on-color` (derived) | `var(--oas-color-text-on-danger)` |
+| `--oas-bottom-navigation-active-color` (derived) | `var(--oas-color-primary)` |
 | `--oas-bottom-navigation-height` | `56px` |
 | `--oas-bottom-navigation-pill-inset` | `12px` |
-| `--oas-bottom-navigation-pill-shadow` | `var(--oas-shadow-sm)` |
+| `--oas-bottom-navigation-pill-shadow` (derived) | `var(--oas-shadow-sm)` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 

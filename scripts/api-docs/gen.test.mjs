@@ -20,9 +20,8 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..', '..')
 
-const { buildTagSection, formatState, renderAccessibilityMatrix, renderAntiPatterns, rewriteSection } = await import(
-  './gen.mjs'
-)
+const { buildTagSection, formatState, renderAccessibilityMatrix, renderAntiPatterns, rewriteSection, tagRows } =
+  await import('./gen.mjs')
 
 /** 最小 tagRows 结果 fixture（attrs/events/slots/cssVars 与新增字段） */
 function fixture(extra = {}) {
@@ -207,6 +206,59 @@ test('数据更新后重生成产生差异（--check 漂移判定基础）', () 
   const generated = buildTagSection('oas-demo', fixture(), 'zh')
   const out = rewriteSection(staleLines, ['oas-demo'], generated)
   assert.notEqual(out.join('\n'), staleLines.join('\n'), '旧 md 与新生成本应不一致（check 应判漂移）')
+})
+
+test('CSS 变量表：私有变量不进公开表、派生变量标（派生）且保留公式', () => {
+  const badge = tagRows('oas-badge', 'zh')
+  const names = badge.cssVars.map((v) => v.name)
+  assert.ok(!names.includes('--oas-diag-pin'), 'private 变量不应进公开文档表')
+  assert.ok(!names.includes('--oas-ribbon-anchor-x'), 'private 变量不应进公开文档表')
+  const bg = badge.cssVars.find((v) => v.name === '--oas-badge-bg')
+  assert.equal(bg.derived, true)
+  assert.equal(bg.formula, 'var(--oas-color-danger)')
+  assert.equal(bg.defaultToken, '--oas-color-danger')
+
+  const g = fixture({
+    cssVars: [
+      {
+        name: '--oas-demo-color',
+        desc: null,
+        default: 'var(--oas-color-primary)',
+        derived: true,
+        formula: 'var(--oas-color-primary)',
+      },
+      { name: '--oas-demo-size', desc: null, default: '12px', derived: false },
+    ],
+  })
+  const zh = buildTagSection('oas-demo', g, 'zh')
+  assert.ok(zh.includes('| `--oas-demo-color`（派生） | `var(--oas-color-primary)` |'))
+  assert.ok(zh.includes('| `--oas-demo-size` | `12px` |'))
+  const en = buildTagSection('oas-demo', g, 'en')
+  assert.ok(en.includes('| `--oas-demo-color` (derived) | `var(--oas-color-primary)` |'))
+  assert.ok(en.includes('| `--oas-demo-size` | `12px` |'))
+})
+
+test('部件表：按 manifest visualProps 补视觉属性列，重复生成幂等、未标注零漂移', () => {
+  const lines = [
+    '#### Parts',
+    '',
+    '| Part | 说明 |',
+    '| --- | --- |',
+    '| `bar` | 通告条容器 |',
+    '| `carousel` | 轮播区 |',
+  ]
+  const out = rewriteSection(lines, ['oas-notice-bar'], '', 'zh')
+  const text = out.join('\n')
+  assert.ok(text.includes('| Part | 说明 | 视觉属性 |'))
+  assert.ok(text.includes('| `bar` | 通告条容器 | `link` / `size` / `type` / `variant` |'))
+  assert.ok(text.includes('| `carousel` | 轮播区 | — |'))
+  assert.deepEqual(rewriteSection(out, ['oas-notice-bar'], '', 'zh'), out, '二次生成幂等')
+  const en = rewriteSection(lines, ['oas-notice-bar'], '', 'en').join('\n')
+  assert.ok(en.includes('| Part | 说明 | Visual props |'))
+
+  // 未标注部件（highlight 无 visualProps）→ 输出与输入完全一致
+  const plain = ['#### Parts', '', '| Part | 说明 |', '| --- | --- |', '| `root` | 内容容器 |']
+  assert.deepEqual(rewriteSection(plain, ['oas-highlight'], '', 'zh'), plain)
 })
 
 test('CLI --check 检出 md 与生成内容漂移（临时篡改后恢复）', () => {

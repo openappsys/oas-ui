@@ -54,6 +54,47 @@
       "name": "suggestions"
     }
   ],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "cancel"
+    },
+    {
+      "name": "clear"
+    },
+    {
+      "name": "field",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "go"
+    },
+    {
+      "name": "history"
+    },
+    {
+      "name": "hot"
+    },
+    {
+      "name": "input"
+    },
+    {
+      "name": "lead-icon"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "suggestions"
+    },
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

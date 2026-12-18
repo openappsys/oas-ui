@@ -64,18 +64,44 @@
       "name": "actions-start"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "actions-start"
+    },
+    {
+      "name": "content",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "root"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-swipe-cell-actions-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-swipe-cell-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-swipe-cell-offset",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

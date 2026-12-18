@@ -232,5 +232,5 @@ With no children the height is 0 — no error, no placeholder.
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-flex-direction` | `var(--oas-flex-direction-cq, ${dirBase})` |
-| `--oas-flex-gap` | `var(--oas-flex-gap-cq, ${gapBase})` |
+| `--oas-flex-direction` (derived) | `var(--oas-flex-direction-cq, ${dirBase})` |
+| `--oas-flex-gap` (derived) | `var(--oas-flex-gap-cq, ${gapBase})` |

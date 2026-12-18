@@ -182,18 +182,95 @@
       "name": "template[slot=\"toggle-expanded\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "collapse-all"
+    },
+    {
+      "name": "copy-json"
+    },
+    {
+      "name": "copy-path"
+    },
+    {
+      "name": "copy-status"
+    },
+    {
+      "name": "copy-value"
+    },
+    {
+      "name": "count"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "error"
+    },
+    {
+      "name": "expand-all"
+    },
+    {
+      "name": "inner"
+    },
+    {
+      "name": "key"
+    },
+    {
+      "name": "mark"
+    },
+    {
+      "name": "next"
+    },
+    {
+      "name": "prev"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "rows"
+    },
+    {
+      "name": "search"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "toolbar",
+      "visualProps": [
+        "compact"
+      ]
+    },
+    {
+      "name": "twisty"
+    },
+    {
+      "name": "value"
+    },
+    {
+      "name": "viewer"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-json-viewer-height",
-      "default": "360px"
+      "default": "360px",
+      "visibility": "public"
     },
     {
       "name": "--oas-json-viewer-row-height",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     },
     {
       "name": "--oas-json-viewer-font-size",
-      "default": "12px"
+      "default": "12px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

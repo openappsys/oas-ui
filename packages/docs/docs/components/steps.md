@@ -336,7 +336,7 @@ description: 引导用户按流程完成任务的步骤指示器，支持等待 
 | `--oas-steps-arrow` | 箭头段凸角水平深度（越大越钝），与 clip-path 多边形绑定 | `10px` |
 | `--oas-steps-arrow-gap` | 箭头段间距；`0` 时首尾咬合 | `0px` |
 | `--oas-steps-arrow-item-bg-{1..8}` | 按段覆盖背景色（按 DOM 位置生效，非数据索引）；超过 8 段回落状态色 | — |
-| `--oas-steps-item-bg` | 当前状态的段背景色（按状态 color-mix） | `var(--oas-color-bg-hover)` |
+| `--oas-steps-item-bg`（派生） | 当前状态的段背景色（按状态 color-mix） | `var(--oas-color-bg-hover)` |
 
 状态规则：显式 `status`（`wait` / `process` / `finish` / `error`）优先；未指定时按 `current` 推导——索引 `< current` 为 `finish`（✓），`=== current` 为 `process`，其余为 `wait`。
 

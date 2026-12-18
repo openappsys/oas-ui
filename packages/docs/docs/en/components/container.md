@@ -124,7 +124,7 @@ An empty container causes no error and takes no placeholder.
 | --- | --- |
 | `--oas-container-full` | — |
 | `--oas-container-lg` | — |
-| `--oas-container-max` | `var(--oas-container-lg, 992px)` |
+| `--oas-container-max` (derived) | `var(--oas-container-lg, 992px)` |
 | `--oas-container-md` | — |
 | `--oas-container-padding` | `0` |
 | `--oas-container-sm` | — |

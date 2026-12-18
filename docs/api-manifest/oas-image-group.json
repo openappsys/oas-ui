@@ -43,10 +43,22 @@
       "name": "template[slot=\"toolbar\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "group"
+    },
+    {
+      "name": "preview-host"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-image-group-gap",
-      "default": "var(--oas-space-3)"
+      "default": "var(--oas-space-3)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-3)",
+      "defaultToken": "--oas-space-3"
     }
   ],
   "unresolved": []

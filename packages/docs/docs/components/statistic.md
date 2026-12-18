@@ -118,8 +118,8 @@ description: 统计数值展示，Intl.NumberFormat 千分位与精度（locale 
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-statistic-font` | `var(--oas-font-size-lg)` |
-| `--oas-statistic-trend-down-color` | `var(--oas-color-danger-text)` |
-| `--oas-statistic-trend-up-color` | `var(--oas-color-success-text)` |
+| `--oas-statistic-font`（派生） | `var(--oas-font-size-lg)` |
+| `--oas-statistic-trend-down-color`（派生） | `var(--oas-color-danger-text)` |
+| `--oas-statistic-trend-up-color`（派生） | `var(--oas-color-success-text)` |
 
 无事件（纯展示）。

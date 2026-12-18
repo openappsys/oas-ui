@@ -830,9 +830,9 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-avatar-bg` | `var(--oas-color-primary)` |
-| `--oas-avatar-on-color` | `var(--oas-color-text-on-primary)` |
-| `--oas-button-group-radius` | `var(--oas-radius-md)` |
+| `--oas-avatar-bg`（派生） | `var(--oas-color-primary)` |
+| `--oas-avatar-on-color`（派生） | `var(--oas-color-text-on-primary)` |
+| `--oas-button-group-radius`（派生） | `var(--oas-radius-md)` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 | `--oas-select-chip-height` | `24px` |

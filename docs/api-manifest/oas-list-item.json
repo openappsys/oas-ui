@@ -88,6 +88,38 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "description",
+      "visualProps": [
+        "selected"
+      ]
+    },
+    {
+      "name": "lead-icon"
+    },
+    {
+      "name": "lead-image",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "link"
+    },
+    {
+      "name": "main"
+    },
+    {
+      "name": "title",
+      "visualProps": [
+        "size"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

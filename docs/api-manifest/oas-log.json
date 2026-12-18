@@ -83,22 +83,70 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "empty"
+    },
+    {
+      "name": "empty-text"
+    },
+    {
+      "name": "line"
+    },
+    {
+      "name": "line-number"
+    },
+    {
+      "name": "loading"
+    },
+    {
+      "name": "loading-text"
+    },
+    {
+      "name": "log",
+      "visualProps": [
+        "line-number"
+      ]
+    },
+    {
+      "name": "mark"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-log-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     },
     {
       "name": "--oas-log-mark-bg",
-      "default": "color-mix(in srgb, var(--oas-color-warning) 18%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-warning) 18%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-warning) 18%, transparent)",
+      "defaultToken": "--oas-color-warning"
     },
     {
       "name": "--oas-log-mark-color",
-      "default": "var(--oas-color-warning-text)"
+      "default": "var(--oas-color-warning-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-warning-text)",
+      "defaultToken": "--oas-color-warning-text"
     },
     {
       "name": "--oas-log-loading-mask",
-      "default": "color-mix(in srgb, var(--oas-color-bg) 65%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-bg) 65%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-bg) 65%, transparent)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []

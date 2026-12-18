@@ -130,6 +130,68 @@
       "name": "template[slot=\"toolbar\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "fallback"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "placeholder"
+    },
+    {
+      "name": "preview-close"
+    },
+    {
+      "name": "preview-counter"
+    },
+    {
+      "name": "preview-dialog"
+    },
+    {
+      "name": "preview-download"
+    },
+    {
+      "name": "preview-error"
+    },
+    {
+      "name": "preview-flip-x"
+    },
+    {
+      "name": "preview-flip-y"
+    },
+    {
+      "name": "preview-image"
+    },
+    {
+      "name": "preview-mask"
+    },
+    {
+      "name": "preview-next"
+    },
+    {
+      "name": "preview-prev"
+    },
+    {
+      "name": "preview-rotate"
+    },
+    {
+      "name": "preview-stage"
+    },
+    {
+      "name": "preview-toolbar"
+    },
+    {
+      "name": "preview-zoom-in"
+    },
+    {
+      "name": "preview-zoom-out"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

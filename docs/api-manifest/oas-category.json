@@ -33,18 +33,50 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "back"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "layout"
+    },
+    {
+      "name": "node"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "side"
+    },
+    {
+      "name": "tile"
+    },
+    {
+      "name": "tree"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-category-side-width",
-      "default": "9rem"
+      "default": "9rem",
+      "visibility": "public"
     },
     {
       "name": "--oas-category-height",
-      "default": "24rem"
+      "default": "24rem",
+      "visibility": "public"
     },
     {
       "name": "--oas-category-side-height",
-      "default": "12rem"
+      "default": "12rem",
+      "visibility": "public"
     }
   ],
   "unresolved": []

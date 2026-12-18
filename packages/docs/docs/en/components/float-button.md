@@ -300,11 +300,11 @@ onMounted(async () => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-float-button-action-size` | `calc(var(--oas-float-button-size) - var(--oas-space-2))` |
-| `--oas-float-button-bottom` | `var(--oas-space-6)` |
-| `--oas-float-button-right` | `var(--oas-space-6)` |
-| `--oas-float-button-size` | `var(--oas-control-height-xl)` |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-float-button-action-size` (derived) | `calc(var(--oas-float-button-size) - var(--oas-space-2))` |
+| `--oas-float-button-bottom` (derived) | `var(--oas-space-6)` |
+| `--oas-float-button-right` (derived) | `var(--oas-space-6)` |
+| `--oas-float-button-size` (derived) | `var(--oas-control-height-xl)` |
+| `--oas-tooltip-bg` (derived) | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color` (derived) | `var(--oas-color-bg)` |
 
 The default position is `position: fixed; bottom/right`, adjustable via the `--oas-float-button-bottom` / `--oas-float-button-right` CSS variables (default `var(--oas-space-6)`).

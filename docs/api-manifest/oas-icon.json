@@ -110,22 +110,31 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "icon"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-icon-primary-color",
-      "default": "currentColor"
+      "default": "currentColor",
+      "visibility": "public"
     },
     {
       "name": "--oas-icon-primary-opacity",
-      "default": "1"
+      "default": "1",
+      "visibility": "public"
     },
     {
       "name": "--oas-icon-secondary-color",
-      "default": "currentColor"
+      "default": "currentColor",
+      "visibility": "public"
     },
     {
       "name": "--oas-icon-secondary-opacity",
-      "default": "0.4"
+      "default": "0.4",
+      "visibility": "public"
     }
   ],
   "unresolved": []

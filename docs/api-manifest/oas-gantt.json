@@ -453,126 +453,271 @@
       "name": "template[slot=\"tooltip\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "baseline"
+    },
+    {
+      "name": "check-cell"
+    },
+    {
+      "name": "deadline"
+    },
+    {
+      "name": "float"
+    },
+    {
+      "name": "gantt"
+    },
+    {
+      "name": "link-dot"
+    },
+    {
+      "name": "load-panel"
+    },
+    {
+      "name": "load-row"
+    },
+    {
+      "name": "main"
+    },
+    {
+      "name": "row-name"
+    },
+    {
+      "name": "side"
+    },
+    {
+      "name": "side-body"
+    },
+    {
+      "name": "side-head"
+    },
+    {
+      "name": "task-grid"
+    },
+    {
+      "name": "task-grid-cell"
+    },
+    {
+      "name": "task-grid-head"
+    },
+    {
+      "name": "tbody"
+    },
+    {
+      "name": "thead"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-gantt-height",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-list-width",
-      "default": "220px"
+      "default": "220px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-header-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-gantt-header-height",
-      "default": "44px"
+      "default": "44px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-grid-line-color",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-gantt-effort-width",
-      "default": "56px"
+      "default": "56px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-row-height",
-      "default": "36px"
+      "default": "36px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-row-stripe-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-gantt-row-hover-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-gantt-critical-color",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-gantt-conflict-color",
-      "default": "var(--oas-color-danger-text)"
+      "default": "var(--oas-color-danger-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger-text)",
+      "defaultToken": "--oas-color-danger-text"
     },
     {
       "name": "--oas-gantt-check-width",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-weekend-bg",
-      "default": "color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-gantt-holiday-bg",
-      "default": "color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-gantt-link-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-gantt-bar-height",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-bar-bg",
-      "default": "color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-gantt-baseline-color",
-      "default": "color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)",
+      "defaultToken": "--oas-color-text-secondary-strong"
     },
     {
       "name": "--oas-gantt-baseline-progress-color",
-      "default": "var(--oas-color-text-secondary-strong)"
+      "default": "var(--oas-color-text-secondary-strong)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary-strong)",
+      "defaultToken": "--oas-color-text-secondary-strong"
     },
     {
       "name": "--oas-gantt-deadline-color",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-gantt-bar-progress-bg",
-      "default": "var(--oas-gantt-bar-color, var(--oas-color-primary))"
+      "default": "var(--oas-gantt-bar-color, var(--oas-color-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-gantt-bar-color, var(--oas-color-primary))",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-gantt-milestone-color",
-      "default": "var(--oas-color-warning)"
+      "default": "var(--oas-color-warning)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-warning)",
+      "defaultToken": "--oas-color-warning"
     },
     {
       "name": "--oas-gantt-summary-bg",
-      "default": "var(--oas-color-text-secondary-strong)"
+      "default": "var(--oas-color-text-secondary-strong)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary-strong)",
+      "defaultToken": "--oas-color-text-secondary-strong"
     },
     {
       "name": "--oas-gantt-today-color",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-gantt-status-line-color",
-      "default": "var(--oas-color-warning)"
+      "default": "var(--oas-color-warning)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-warning)",
+      "defaultToken": "--oas-color-warning"
     },
     {
       "name": "--oas-gantt-load-max-height",
-      "default": "240px"
+      "default": "240px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-load-row-height",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     },
     {
       "name": "--oas-gantt-load-bg",
-      "default": "color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-gantt-load-over-bg",
-      "default": "var(--oas-color-danger)"
+      "default": "var(--oas-color-danger)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-danger)",
+      "defaultToken": "--oas-color-danger"
     },
     {
       "name": "--oas-gantt-lane-load-width",
-      "default": "72px"
+      "default": "72px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

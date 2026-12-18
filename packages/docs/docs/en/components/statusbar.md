@@ -116,7 +116,7 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-statusbar-bg` | `var(--oas-color-bg-elevated)` |
+| `--oas-statusbar-bg` (derived) | `var(--oas-color-bg-elevated)` |
 | `--oas-statusbar-height` | `24px` |
 
 ### oas-statusbar-item
@@ -142,9 +142,9 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-statusbar-error-bg` | `var(--oas-color-danger)` |
-| `--oas-statusbar-info-color` | `color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))` |
+| `--oas-statusbar-error-bg` (derived) | `var(--oas-color-danger)` |
+| `--oas-statusbar-info-color` (derived) | `color-mix(in srgb, var(--oas-color-info-text) 88%, var(--oas-color-text-primary))` |
 | `--oas-statusbar-item-height` | `22px` |
-| `--oas-statusbar-item-hover-bg` | `var(--oas-color-bg-hover)` |
-| `--oas-statusbar-progress-color` | `var(--oas-color-primary-text)` |
-| `--oas-statusbar-warning-bg` | `color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))` |
+| `--oas-statusbar-item-hover-bg` (derived) | `var(--oas-color-bg-hover)` |
+| `--oas-statusbar-progress-color` (derived) | `var(--oas-color-primary-text)` |
+| `--oas-statusbar-warning-bg` (derived) | `color-mix(in srgb, var(--oas-color-warning) 78%, var(--oas-color-text-primary))` |

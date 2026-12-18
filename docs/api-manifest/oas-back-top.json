@@ -128,10 +128,45 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "badge"
+    },
+    {
+      "name": "btn",
+      "visualProps": [
+        "shape",
+        "theme",
+        "transition"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "ring"
+    },
+    {
+      "name": "ring-bar"
+    },
+    {
+      "name": "ring-track"
+    },
+    {
+      "name": "tooltip"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-back-top-size",
-      "default": "var(--oas-control-height-lg)"
+      "default": "var(--oas-control-height-lg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-lg)",
+      "defaultToken": "--oas-control-height-lg"
     }
   ],
   "unresolved": []

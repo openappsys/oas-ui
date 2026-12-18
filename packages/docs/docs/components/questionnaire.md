@@ -558,7 +558,7 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-questionnaire-anim-duration` | 切步动画时长（animated 开启时生效） | `var(--oas-transition-base, 180ms)` |
-| `--oas-questionnaire-nav-gap` | 导航区按钮间距 | `var(--oas-space-2)` |
-| `--oas-questionnaire-progress-bar-bg` | 进度条填充色 | `var(--oas-color-primary)` |
-| `--oas-questionnaire-progress-bg` | 进度条轨道底色 | `var(--oas-color-bg-hover)` |
+| `--oas-questionnaire-anim-duration`（派生） | 切步动画时长（animated 开启时生效） | `var(--oas-transition-base, 180ms)` |
+| `--oas-questionnaire-nav-gap`（派生） | 导航区按钮间距 | `var(--oas-space-2)` |
+| `--oas-questionnaire-progress-bar-bg`（派生） | 进度条填充色 | `var(--oas-color-primary)` |
+| `--oas-questionnaire-progress-bg`（派生） | 进度条轨道底色 | `var(--oas-color-bg-hover)` |

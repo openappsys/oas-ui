@@ -94,6 +94,23 @@
       "name": "label"
     }
   ],
+  "parts": [
+    {
+      "name": "group"
+    },
+    {
+      "name": "items"
+    },
+    {
+      "name": "legend"
+    },
+    {
+      "name": "options"
+    },
+    {
+      "name": "status"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

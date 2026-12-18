@@ -674,7 +674,7 @@ A range input is just two `oas-input` elements plus a separator layout (the comp
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-button-group-radius` | `var(--oas-radius-md)` |
+| `--oas-button-group-radius` (derived) | `var(--oas-radius-md)` |
 | `--oas-input-auto-max` | `100%` |
 | `--oas-input-auto-min` | `72px` |
 | `--oas-input-measured` | `100%` |

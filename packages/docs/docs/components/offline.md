@@ -99,5 +99,5 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-offline-bg` | 提示条背景（默认 danger 语义色） | `var(--oas-color-danger)` |
-| `--oas-offline-color` | 提示文字色（默认 `--oas-color-text-on-danger`） | `var(--oas-color-text-on-danger)` |
+| `--oas-offline-bg`（派生） | 提示条背景（默认 danger 语义色） | `var(--oas-color-danger)` |
+| `--oas-offline-color`（派生） | 提示文字色（默认 `--oas-color-text-on-danger`） | `var(--oas-color-text-on-danger)` |

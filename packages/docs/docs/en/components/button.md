@@ -403,16 +403,16 @@ Clicking "Submit" fires the native `submit` event (the demo calls `preventDefaul
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-button-active-tint` | Selected-state tint channel (injected by the active-tint attribute; preset names resolve to --oas-preset-*-text, raw colors as-is); consumed by selected text/border/soft and solid fills | `var(--oas-color-primary)` |
-| `--oas-button-active-tint-on` | Label color on solid selected fills (primary etc.): custom tints pick black/white by WCAG contrast; falls back to --oas-color-text-on-primary when not injected | `var(--oas-color-text-on-primary)` |
-| `--oas-button-active-tint-text` | Text-safe variant of the selected tint: theme-aware deepen/lighten mix (toward near-black in light, near-white in dark; presets use the -text token directly) — labels on soft selected fills and text-variant selection | `var(--oas-color-primary-text)` |
-| `--oas-button-bg` | — | `var(--oas-color-primary)` |
-| `--oas-button-color` | — | `var(--oas-color-text-primary)` |
-| `--oas-button-color-deep` | Text-safe deepened variant of the custom `color`: the color-mix used for hover/active and outlined/dashed/filled text (injected by the component via `--oas-deep-mix` / `--oas-deep-sink`; inert without a custom color) | `var(--btn-color, var(--oas-color-text-primary))` |
-| `--oas-button-group-radius` | — | `var(--oas-radius-md)` |
+| `--oas-button-active-tint` (derived) | Selected-state tint channel (injected by the active-tint attribute; preset names resolve to --oas-preset-*-text, raw colors as-is); consumed by selected text/border/soft and solid fills | `var(--oas-color-primary)` |
+| `--oas-button-active-tint-on` (derived) | Label color on solid selected fills (primary etc.): custom tints pick black/white by WCAG contrast; falls back to --oas-color-text-on-primary when not injected | `var(--oas-color-text-on-primary)` |
+| `--oas-button-active-tint-text` (derived) | Text-safe variant of the selected tint: theme-aware deepen/lighten mix (toward near-black in light, near-white in dark; presets use the -text token directly) — labels on soft selected fills and text-variant selection | `var(--oas-color-primary-text)` |
+| `--oas-button-bg` (derived) | — | `var(--oas-color-primary)` |
+| `--oas-button-color` (derived) | — | `var(--oas-color-text-primary)` |
+| `--oas-button-color-deep` (derived) | Text-safe deepened variant of the custom `color`: the color-mix used for hover/active and outlined/dashed/filled text (injected by the component via `--oas-deep-mix` / `--oas-deep-sink`; inert without a custom color) | `var(--btn-color, var(--oas-color-text-primary))` |
+| `--oas-button-group-radius` (derived) | — | `var(--oas-radius-md)` |
 | `--oas-button-group-width` | — | `auto` |
-| `--oas-button-height` | Button height override (falls back to the size-tier value by default); containers needing full-row-height buttons (e.g. swipe-cell actions) inject 100% via ::slotted (built into swipe-cell) | `var(--oas-control-height-md)` |
-| `--oas-button-on-color` | — | `var(--oas-color-text-on-primary)` |
+| `--oas-button-height` (derived) | Button height override (falls back to the size-tier value by default); containers needing full-row-height buttons (e.g. swipe-cell actions) inject 100% via ::slotted (built into swipe-cell) | `var(--oas-control-height-md)` |
+| `--oas-button-on-color` (derived) | — | `var(--oas-color-text-on-primary)` |
 
 #### Anti-patterns & boundaries
 

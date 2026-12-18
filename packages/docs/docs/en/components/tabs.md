@@ -736,9 +736,9 @@ When present, `tabindex` is forwarded to every tab button (overriding the defaul
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-tabs-badge-bg` | `var(--oas-color-danger)` |
-| `--oas-tabs-badge-color` | `var(--oas-color-text-on-danger)` |
-| `--oas-tabs-indicator-color` | `var(--oas-color-primary)` |
+| `--oas-tabs-badge-bg` (derived) | `var(--oas-color-danger)` |
+| `--oas-tabs-badge-color` (derived) | `var(--oas-color-text-on-danger)` |
+| `--oas-tabs-indicator-color` (derived) | `var(--oas-color-primary)` |
 | `--oas-tabs-indicator-size` | `2px` |
 
 ### oas-tab-panel

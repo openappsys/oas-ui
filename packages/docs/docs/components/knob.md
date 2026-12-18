@@ -268,9 +268,9 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-knob-body` | 旋钮盘体颜色 | `var(--oas-color-bg-elevated)` |
-| `--oas-knob-fill` | 值弧颜色（include-arc 开启时） | `var(--oas-color-primary)` |
-| `--oas-knob-indicator` | 指示器（指针线/圆点）颜色 | `var(--oas-color-text-secondary-strong)` |
+| `--oas-knob-body`（派生） | 旋钮盘体颜色 | `var(--oas-color-bg-elevated)` |
+| `--oas-knob-fill`（派生） | 值弧颜色（include-arc 开启时） | `var(--oas-color-primary)` |
+| `--oas-knob-indicator`（派生） | 指示器（指针线/圆点）颜色 | `var(--oas-color-text-secondary-strong)` |
 | `--oas-knob-size` | 旋钮直径（尺寸档 sm=40px / md=56px / lg=72px 的档值载体，直接覆盖即自定义直径） | `56px` |
-| `--oas-knob-track` | 轨道弧颜色（全量程扫角弧） | `var(--oas-color-border)` |
-| `--oas-knob-value-color` | show-value 值文本颜色 | `var(--oas-color-text-secondary)` |
+| `--oas-knob-track`（派生） | 轨道弧颜色（全量程扫角弧） | `var(--oas-color-border)` |
+| `--oas-knob-value-color`（派生） | show-value 值文本颜色 | `var(--oas-color-text-secondary)` |

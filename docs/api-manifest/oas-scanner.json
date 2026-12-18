@@ -41,10 +41,34 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "input"
+    },
+    {
+      "name": "manual"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "submit"
+    },
+    {
+      "name": "video"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-scanner-height",
-      "default": "220px"
+      "default": "220px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

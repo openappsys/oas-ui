@@ -86,14 +86,33 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "barcode"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "error"
+    },
+    {
+      "name": "text"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-barcode-color",
-      "default": "#18181b"
+      "default": "#18181b",
+      "visibility": "public"
     },
     {
       "name": "--oas-barcode-bg",
-      "default": "#ffffff"
+      "default": "#ffffff",
+      "visibility": "public"
     }
   ],
   "unresolved": []

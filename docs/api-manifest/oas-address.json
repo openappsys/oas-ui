@@ -110,10 +110,80 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "add"
+    },
+    {
+      "name": "card"
+    },
+    {
+      "name": "card-delete-spinner"
+    },
+    {
+      "name": "contact"
+    },
+    {
+      "name": "default"
+    },
+    {
+      "name": "default-field"
+    },
+    {
+      "name": "detail",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "form"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "name",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "phone",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "region"
+    },
+    {
+      "name": "save-spinner"
+    },
+    {
+      "name": "submit",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "submit-text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-address-width",
-      "default": "100%"
+      "default": "100%",
+      "visibility": "public"
     }
   ],
   "unresolved": []

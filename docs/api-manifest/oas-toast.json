@@ -143,26 +143,75 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "action"
+    },
+    {
+      "name": "actions"
+    },
+    {
+      "name": "box"
+    },
+    {
+      "name": "close",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "count"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "progress"
+    },
+    {
+      "name": "spinner",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-toast-enter-duration",
-      "default": "0.2s"
+      "default": "0.2s",
+      "visibility": "public"
     },
     {
       "name": "--oas-toast-ease",
-      "default": "ease"
+      "default": "ease",
+      "visibility": "public"
     },
     {
       "name": "--oas-toast-leave-duration",
-      "default": "0.2s"
+      "default": "0.2s",
+      "visibility": "public"
     }
   ],
   "unresolved": []

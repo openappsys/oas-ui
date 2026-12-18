@@ -39,18 +39,53 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "arrow"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "indicator"
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "root",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "track"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-pull-refresh-indicator-height",
-      "default": "48px"
+      "default": "48px",
+      "visibility": "public"
     },
     {
       "name": "--oas-pull-refresh-label-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     },
     {
       "name": "--oas-pull-refresh-spinner-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

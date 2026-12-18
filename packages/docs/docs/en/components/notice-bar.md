@@ -182,12 +182,12 @@ onMounted(() => {
 
 #### Parts
 
-| Part | Description |
-| --- | --- |
-| `bar` | Notice bar container |
-| `icon` | Icon area |
-| `content` | Content area (slot projection / rotation / marquee shared container) |
-| `carousel` | items vertical rotation area |
-| `marquee` | Embedded marquee (scrollable mode) |
-| `action` | Right-side action area (shared by a / button variants) |
-| `close` | Close button |
+| Part | Description | Visual props |
+| --- | --- | --- |
+| `bar` | Notice bar container | `link` / `size` / `type` / `variant` |
+| `icon` | Icon area | `size` / `variant` |
+| `content` | Content area (slot projection / rotation / marquee shared container) | — |
+| `carousel` | items vertical rotation area | — |
+| `marquee` | Embedded marquee (scrollable mode) | — |
+| `action` | Right-side action area (shared by a / button variants) | `variant` |
+| `close` | Close button | `variant` |

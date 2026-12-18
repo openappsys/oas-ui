@@ -255,10 +255,10 @@ Pure model helpers are also available from `@oas-ui/ui/data/diff-viewer` (or `@o
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-diff-viewer-add-bg` | `var(--oas-color-diff-add-bg)` |
-| `--oas-diff-viewer-add-word-bg` | `var(--oas-color-diff-add-word-bg)` |
-| `--oas-diff-viewer-del-bg` | `var(--oas-color-diff-del-bg)` |
-| `--oas-diff-viewer-del-word-bg` | `var(--oas-color-diff-del-word-bg)` |
+| `--oas-diff-viewer-add-bg` (derived) | `var(--oas-color-diff-add-bg)` |
+| `--oas-diff-viewer-add-word-bg` (derived) | `var(--oas-color-diff-add-word-bg)` |
+| `--oas-diff-viewer-del-bg` (derived) | `var(--oas-color-diff-del-bg)` |
+| `--oas-diff-viewer-del-word-bg` (derived) | `var(--oas-color-diff-del-word-bg)` |
 | `--oas-diff-viewer-height` | `480px` |
 | `--oas-diff-viewer-row-height` | `22px` |
 

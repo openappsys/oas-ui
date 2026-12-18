@@ -79,10 +79,67 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "content",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "form"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "picker"
+    },
+    {
+      "name": "saved"
+    },
+    {
+      "name": "saved-trigger",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "segment"
+    },
+    {
+      "name": "submit",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "tax-id",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "title",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "type"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-invoice-width",
-      "default": "100%"
+      "default": "100%",
+      "visibility": "public"
     }
   ],
   "unresolved": []

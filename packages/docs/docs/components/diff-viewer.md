@@ -255,10 +255,10 @@ viewer.addEventListener('oas-hunk-toggle', (event) => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-diff-viewer-add-bg` | `var(--oas-color-diff-add-bg)` |
-| `--oas-diff-viewer-add-word-bg` | `var(--oas-color-diff-add-word-bg)` |
-| `--oas-diff-viewer-del-bg` | `var(--oas-color-diff-del-bg)` |
-| `--oas-diff-viewer-del-word-bg` | `var(--oas-color-diff-del-word-bg)` |
+| `--oas-diff-viewer-add-bg`（派生） | `var(--oas-color-diff-add-bg)` |
+| `--oas-diff-viewer-add-word-bg`（派生） | `var(--oas-color-diff-add-word-bg)` |
+| `--oas-diff-viewer-del-bg`（派生） | `var(--oas-color-diff-del-bg)` |
+| `--oas-diff-viewer-del-word-bg`（派生） | `var(--oas-color-diff-del-word-bg)` |
 | `--oas-diff-viewer-height` | `480px` |
 | `--oas-diff-viewer-row-height` | `22px` |
 

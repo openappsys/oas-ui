@@ -92,18 +92,50 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "action"
+    },
+    {
+      "name": "box",
+      "visualProps": [
+        "direction"
+      ]
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "count"
+    },
+    {
+      "name": "message"
+    },
+    {
+      "name": "message-text"
+    },
+    {
+      "name": "progress"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-snackbar-link-color",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

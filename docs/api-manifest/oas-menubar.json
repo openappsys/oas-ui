@@ -118,6 +118,41 @@
       "name": "start"
     }
   ],
+  "parts": [
+    {
+      "name": "bar"
+    },
+    {
+      "name": "bar-end"
+    },
+    {
+      "name": "bar-items",
+      "visualProps": [
+        "orientation"
+      ]
+    },
+    {
+      "name": "bar-start"
+    },
+    {
+      "name": "divider"
+    },
+    {
+      "name": "hamburger"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "submenu",
+      "visualProps": [
+        "show-arrow"
+      ]
+    },
+    {
+      "name": "top-item"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

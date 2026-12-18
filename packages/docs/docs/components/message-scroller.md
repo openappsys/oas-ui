@@ -607,6 +607,6 @@ scroller 负责常规会话的锚定/跟随；数千轮超长会话把消息数�
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-message-gap` | `var(--oas-space-4)` |
+| `--oas-message-gap`（派生） | `var(--oas-space-4)` |
 
 状态反射：`data-scrollable`（`"start"` / `"end"` / `"start end"` 空格分隔，无可滚为空）；`data-pending-scroll`（首屏防跳——初始定位应用前在场，定位/读者让位后移除）。ARIA：viewport `role="region"` + 可读名称 + `tabindex="0"`；内容容器 `role="log"` + `aria-relevant="additions"`。CSS 变量：`--oas-message-gap`（行间距，默认 `var(--oas-space-4)`）。部件：`::part(scroller)` / `::part(viewport)` / `::part(content)` / `::part(button)`。

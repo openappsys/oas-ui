@@ -47,14 +47,39 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "status"
+      ]
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-result-title-size",
-      "default": "var(--oas-font-size-xl)"
+      "default": "var(--oas-font-size-xl)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-xl)",
+      "defaultToken": "--oas-font-size-xl"
     },
     {
       "name": "--oas-result-desc-size",
-      "default": "var(--oas-font-size-md)"
+      "default": "var(--oas-font-size-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-md)",
+      "defaultToken": "--oas-font-size-md"
     }
   ],
   "unresolved": []

@@ -165,7 +165,7 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-equation-block-margin` | `var(--oas-space-4)` |
+| `--oas-equation-block-margin`（派生） | `var(--oas-space-4)` |
 | `--oas-equation-font` | `inherit` |
 
 ### ARIA

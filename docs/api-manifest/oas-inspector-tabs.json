@@ -24,10 +24,22 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "tab"
+    },
+    {
+      "name": "tablist"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-inspector-tab-active-bg",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

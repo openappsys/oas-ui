@@ -129,7 +129,7 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-rolling-text-duration` | 翻滚时长 | `var(--oas-transition-base)` |
-| `--oas-rolling-text-font` | 字号 | `var(--oas-font-size-xl)` |
+| `--oas-rolling-text-duration`（派生） | 翻滚时长 | `var(--oas-transition-base)` |
+| `--oas-rolling-text-font`（派生） | 字号 | `var(--oas-font-size-xl)` |
 | `--oas-rolling-text-height` | 单列高度 | `1em` |
-| `--oas-rolling-text-separator-color` | 小数点 / 符号等非数字列颜色 | `var(--oas-color-text-primary)` |
+| `--oas-rolling-text-separator-color`（派生） | 小数点 / 符号等非数字列颜色 | `var(--oas-color-text-primary)` |

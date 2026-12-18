@@ -40,14 +40,29 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "masonry"
+    },
+    {
+      "name": "masonry-item"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-masonry-item-gap",
-      "default": "var(--oas-space-2)"
+      "default": "var(--oas-space-2)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-2)",
+      "defaultToken": "--oas-space-2"
     },
     {
       "name": "--oas-masonry-columns",
-      "default": "var(--oas-masonry-columns-cq, ${base})"
+      "default": "var(--oas-masonry-columns-cq, ${base})",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-masonry-columns-cq, ${base})"
     }
   ],
   "unresolved": []

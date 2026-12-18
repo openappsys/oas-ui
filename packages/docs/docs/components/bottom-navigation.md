@@ -188,12 +188,12 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-badge-bg` | `var(--oas-color-danger)` |
-| `--oas-badge-on-color` | `var(--oas-color-text-on-danger)` |
-| `--oas-bottom-navigation-active-color` | `var(--oas-color-primary)` |
+| `--oas-badge-bg`（派生） | `var(--oas-color-danger)` |
+| `--oas-badge-on-color`（派生） | `var(--oas-color-text-on-danger)` |
+| `--oas-bottom-navigation-active-color`（派生） | `var(--oas-color-primary)` |
 | `--oas-bottom-navigation-height` | `56px` |
 | `--oas-bottom-navigation-pill-inset` | `12px` |
-| `--oas-bottom-navigation-pill-shadow` | `var(--oas-shadow-sm)` |
+| `--oas-bottom-navigation-pill-shadow`（派生） | `var(--oas-shadow-sm)` |
 | `--oas-glass-blur` | `none` |
 | `--oas-glass-ring` | `transparent` |
 

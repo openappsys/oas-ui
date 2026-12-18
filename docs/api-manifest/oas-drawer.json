@@ -229,14 +229,72 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "cancel"
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "footer-actions"
+    },
+    {
+      "name": "handle",
+      "visualProps": [
+        "placement"
+      ]
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "header-actions"
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "ok"
+    },
+    {
+      "name": "panel",
+      "visualProps": [
+        "placement"
+      ]
+    },
+    {
+      "name": "rail",
+      "visualProps": [
+        "placement"
+      ]
+    },
+    {
+      "name": "skeleton"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

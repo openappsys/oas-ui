@@ -123,6 +123,26 @@
       "name": "template[slot=\"item\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "pagination"
+    },
+    {
+      "name": "panel",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "virtual-list"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

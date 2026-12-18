@@ -106,6 +106,26 @@
       "name": "template[slot=\"item\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "inner"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "items"
+    },
+    {
+      "name": "padding-bottom"
+    },
+    {
+      "name": "padding-top"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

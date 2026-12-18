@@ -558,7 +558,7 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-questionnaire-anim-duration` | Step transition duration (applies when animated is on) | `var(--oas-transition-base, 180ms)` |
-| `--oas-questionnaire-nav-gap` | Nav region button gap | `var(--oas-space-2)` |
-| `--oas-questionnaire-progress-bar-bg` | Progress fill color | `var(--oas-color-primary)` |
-| `--oas-questionnaire-progress-bg` | Progress track background | `var(--oas-color-bg-hover)` |
+| `--oas-questionnaire-anim-duration` (derived) | Step transition duration (applies when animated is on) | `var(--oas-transition-base, 180ms)` |
+| `--oas-questionnaire-nav-gap` (derived) | Nav region button gap | `var(--oas-space-2)` |
+| `--oas-questionnaire-progress-bar-bg` (derived) | Progress fill color | `var(--oas-color-primary)` |
+| `--oas-questionnaire-progress-bg` (derived) | Progress track background | `var(--oas-color-bg-hover)` |

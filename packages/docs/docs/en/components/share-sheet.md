@@ -137,10 +137,10 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-share-sheet-bg` | Panel background | `var(--oas-color-bg)` |
-| `--oas-share-sheet-channel-bg` | Channel icon background | `var(--oas-color-bg-elevated)` |
-| `--oas-share-sheet-channel-color` | Channel icon foreground | `var(--oas-color-text-primary)` |
-| `--oas-share-sheet-color` | Panel text color | `var(--oas-color-text-primary)` |
+| `--oas-share-sheet-bg` (derived) | Panel background | `var(--oas-color-bg)` |
+| `--oas-share-sheet-channel-bg` (derived) | Channel icon background | `var(--oas-color-bg-elevated)` |
+| `--oas-share-sheet-channel-color` (derived) | Channel icon foreground | `var(--oas-color-text-primary)` |
+| `--oas-share-sheet-color` (derived) | Panel text color | `var(--oas-color-text-primary)` |
 | `--oas-share-sheet-columns` | Grid column count | `4` |
-| `--oas-share-sheet-mask` | Mask color | `var(--oas-color-overlay)` |
+| `--oas-share-sheet-mask` (derived) | Mask color | `var(--oas-color-overlay)` |
 | `--oas-share-sheet-max-height` | Panel max height | `80vh` |

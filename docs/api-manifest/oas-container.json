@@ -32,38 +32,54 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "root"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-container-xs",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-container-sm",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-container-md",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-container-lg",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-container-xl",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-container-full",
-      "default": null
+      "default": null,
+      "visibility": "public"
     },
     {
       "name": "--oas-container-max",
-      "default": "var(--oas-container-lg, 992px)"
+      "default": "var(--oas-container-lg, 992px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-container-lg, 992px)",
+      "defaultToken": "--oas-container-lg"
     },
     {
       "name": "--oas-container-padding",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     }
   ],
   "unresolved": []

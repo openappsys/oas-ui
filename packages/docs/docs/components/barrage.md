@@ -220,11 +220,11 @@ onMounted(() => {
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `--oas-barrage-bg` | 舞台背景 | `transparent` |
-| `--oas-barrage-color` | 默认文字色 | `var(--oas-color-text-primary)` |
-| `--oas-barrage-font-size` | 弹幕字号 | `var(--oas-font-size-md)` |
+| `--oas-barrage-color`（派生） | 默认文字色 | `var(--oas-color-text-primary)` |
+| `--oas-barrage-font-size`（派生） | 弹幕字号 | `var(--oas-font-size-md)` |
 | `--oas-barrage-height` | 舞台高度（`height` 属性写入同一变量） | `200px` |
-| `--oas-barrage-item-bg` | 弹幕气泡背景 | `color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)` |
-| `--oas-barrage-item-color` | 弹幕文字色 | `var(--oas-color-text-primary)` |
-| `--oas-barrage-item-hover-bg` | 弹幕悬停背景 | `color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)` |
+| `--oas-barrage-item-bg`（派生） | 弹幕气泡背景 | `color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)` |
+| `--oas-barrage-item-color`（派生） | 弹幕文字色 | `var(--oas-color-text-primary)` |
+| `--oas-barrage-item-hover-bg`（派生） | 弹幕悬停背景 | `color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)` |
 | `--oas-barrage-stage-width` | 舞台宽度（组件写入，供动画位移） | `800px` |
 | `--oas-barrage-tracks` | 轨道数（组件写入） | `3` |

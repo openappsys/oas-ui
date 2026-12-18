@@ -442,11 +442,11 @@ onMounted(() => {
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-slider-accent` | — | `var(--oas-color-primary)` |
-| `--oas-slider-color` | — | `var(--oas-color-primary)` |
+| `--oas-slider-accent`（派生） | — | `var(--oas-color-primary)` |
+| `--oas-slider-color`（派生） | — | `var(--oas-color-primary)` |
 | `--oas-slider-height` | — | `200px` |
 | `--oas-slider-thumb-size` | — | `14px` |
-| `--oas-slider-track` | — | `var(--oas-color-border)` |
+| `--oas-slider-track`（派生） | — | `var(--oas-color-border)` |
 | `--oas-slider-track-image` | 色轨渐变图（`track` 预设时由组件写入；轨道伪元素的 background-image，缺省 none 走纯色轨道底色） | `none` |
 | `--oas-slider-track-size` | — | `4px` |
 | `--oas-slider-value-width` | — | `72px` |

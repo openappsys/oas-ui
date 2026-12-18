@@ -66,6 +66,29 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "editing-theme"
+    },
+    {
+      "name": "editor"
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "group-title"
+    },
+    {
+      "name": "groups"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "search"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

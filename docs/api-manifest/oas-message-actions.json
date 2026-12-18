@@ -41,6 +41,17 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "action"
+    },
+    {
+      "name": "actions",
+      "visualProps": [
+        "align"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

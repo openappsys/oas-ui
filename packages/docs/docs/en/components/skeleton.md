@@ -236,6 +236,6 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-skeleton-color` | `var(--oas-color-bg-hover)` |
+| `--oas-skeleton-color` (derived) | `var(--oas-color-bg-hover)` |
 | `--oas-skeleton-duration` | `1.5s` |
-| `--oas-skeleton-sheen` | `var(--oas-color-border)` |
+| `--oas-skeleton-sheen` (derived) | `var(--oas-color-border)` |

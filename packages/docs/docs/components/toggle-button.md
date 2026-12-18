@@ -193,6 +193,6 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-toggle-color` | `var(--oas-color-primary)` |
-| `--oas-toggle-on-color` | `var(--oas-color-text-on-primary)` |
-| `--oas-toggle-tint-text` | `var(--oas-color-primary-text)` |
+| `--oas-toggle-color`（派生） | `var(--oas-color-primary)` |
+| `--oas-toggle-on-color`（派生） | `var(--oas-color-text-on-primary)` |
+| `--oas-toggle-tint-text`（派生） | `var(--oas-color-primary-text)` |

@@ -17,18 +17,29 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "well"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-action-bar-well-max-width",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-well-height",
-      "default": "32px"
+      "default": "32px",
+      "visibility": "public"
     },
     {
       "name": "--oas-action-bar-well-bg",
-      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)"
+      "default": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)",
+      "defaultToken": "--oas-color-on-ink"
     }
   ],
   "unresolved": []

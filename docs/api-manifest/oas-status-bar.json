@@ -23,18 +23,29 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "area"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-status-bar-height",
-      "default": "env(safe-area-inset-top, 0px)"
+      "default": "env(safe-area-inset-top, 0px)",
+      "visibility": "public"
     },
     {
       "name": "--oas-status-bar-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-status-bar-bg",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

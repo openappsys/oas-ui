@@ -71,26 +71,60 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "curtain"
+    },
+    {
+      "name": "heading"
+    },
+    {
+      "name": "panel"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-curtain-bg",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-curtain-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-curtain-duration",
-      "default": "var(--oas-transition-base)"
+      "default": "var(--oas-transition-base)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-transition-base)",
+      "defaultToken": "--oas-transition-base"
     },
     {
       "name": "--oas-curtain-max-width",
-      "default": "420px"
+      "default": "420px",
+      "visibility": "public"
     },
     {
       "name": "--oas-curtain-panel-bg",
-      "default": "var(--oas-color-bg-elevated)"
+      "default": "var(--oas-color-bg-elevated)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-elevated)",
+      "defaultToken": "--oas-color-bg-elevated"
     }
   ],
   "unresolved": []

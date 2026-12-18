@@ -258,7 +258,7 @@ description: 文本、标题、段落排版组件。
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-line-clamp` | `2` |
-| `--oas-text-mark-bg` | `var(--oas-color-warning)` |
+| `--oas-text-mark-bg`（派生） | `var(--oas-color-warning)` |
 
 ### oas-title
 
@@ -305,7 +305,7 @@ description: 文本、标题、段落排版组件。
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-line-clamp` | `2` |
-| `--oas-text-mark-bg` | `var(--oas-color-warning)` |
+| `--oas-text-mark-bg`（派生） | `var(--oas-color-warning)` |
 
 ### oas-paragraph
 
@@ -352,4 +352,4 @@ description: 文本、标题、段落排版组件。
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-line-clamp` | `2` |
-| `--oas-text-mark-bg` | `var(--oas-color-warning)` |
+| `--oas-text-mark-bg`（派生） | `var(--oas-color-warning)` |

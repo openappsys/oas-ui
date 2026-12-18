@@ -63,6 +63,62 @@
       "name": "empty"
     }
   ],
+  "parts": [
+    {
+      "name": "card"
+    },
+    {
+      "name": "col"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "empty-text"
+    },
+    {
+      "name": "grid"
+    },
+    {
+      "name": "image"
+    },
+    {
+      "name": "info"
+    },
+    {
+      "name": "media"
+    },
+    {
+      "name": "more"
+    },
+    {
+      "name": "more-text"
+    },
+    {
+      "name": "placeholder"
+    },
+    {
+      "name": "price"
+    },
+    {
+      "name": "sentinel"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "tag"
+    },
+    {
+      "name": "tags"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

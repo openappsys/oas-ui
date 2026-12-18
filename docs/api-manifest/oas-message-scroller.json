@@ -96,10 +96,31 @@
       "name": "button"
     }
   ],
+  "parts": [
+    {
+      "name": "button"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "scroller"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-message-gap",
-      "default": "var(--oas-space-4)"
+      "default": "var(--oas-space-4)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-4)",
+      "defaultToken": "--oas-space-4"
     }
   ],
   "unresolved": []

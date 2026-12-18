@@ -68,10 +68,58 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "action"
+    },
+    {
+      "name": "actions"
+    },
+    {
+      "name": "badge"
+    },
+    {
+      "name": "caption"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "error"
+    },
+    {
+      "name": "hint"
+    },
+    {
+      "name": "live"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "options"
+    },
+    {
+      "name": "ranked"
+    },
+    {
+      "name": "ranked-item"
+    },
+    {
+      "name": "ranked-label"
+    },
+    {
+      "name": "root"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-rank-badge-size",
-      "default": "var(--oas-control-height-sm)"
+      "default": "var(--oas-control-height-sm)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-sm)",
+      "defaultToken": "--oas-control-height-sm"
     }
   ],
   "unresolved": []

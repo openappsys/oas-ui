@@ -26,14 +26,59 @@
       "name": "perks"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "card",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "expire"
+    },
+    {
+      "name": "expire-prefix"
+    },
+    {
+      "name": "expire-text"
+    },
+    {
+      "name": "grade"
+    },
+    {
+      "name": "grade-label"
+    },
+    {
+      "name": "grade-text"
+    },
+    {
+      "name": "head"
+    },
+    {
+      "name": "perks"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-member-card-bg",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-member-card-gradient",
-      "default": "linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-primary-active))"
+      "default": "linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-primary-active))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-primary-active))"
     }
   ],
   "unresolved": []

@@ -268,9 +268,9 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-knob-body` | Knob body color | `var(--oas-color-bg-elevated)` |
-| `--oas-knob-fill` | Value arc color (when include-arc is on) | `var(--oas-color-primary)` |
-| `--oas-knob-indicator` | Indicator (pointer line / dot) color | `var(--oas-color-text-secondary-strong)` |
+| `--oas-knob-body` (derived) | Knob body color | `var(--oas-color-bg-elevated)` |
+| `--oas-knob-fill` (derived) | Value arc color (when include-arc is on) | `var(--oas-color-primary)` |
+| `--oas-knob-indicator` (derived) | Indicator (pointer line / dot) color | `var(--oas-color-text-secondary-strong)` |
 | `--oas-knob-size` | Knob diameter (carrier of the size tiers sm=40px / md=56px / lg=72px; override for a custom diameter) | `56px` |
-| `--oas-knob-track` | Track arc color (full-range sweep arc) | `var(--oas-color-border)` |
-| `--oas-knob-value-color` | show-value text color | `var(--oas-color-text-secondary)` |
+| `--oas-knob-track` (derived) | Track arc color (full-range sweep arc) | `var(--oas-color-border)` |
+| `--oas-knob-value-color` (derived) | show-value text color | `var(--oas-color-text-secondary)` |

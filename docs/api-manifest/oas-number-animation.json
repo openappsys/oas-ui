@@ -63,10 +63,19 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "value"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-number-animation-font",
-      "default": "var(--oas-font-size-lg)"
+      "default": "var(--oas-font-size-lg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-lg)",
+      "defaultToken": "--oas-font-size-lg"
     }
   ],
   "unresolved": []

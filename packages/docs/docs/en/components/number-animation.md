@@ -101,7 +101,7 @@ Font size is fixed at `--oas-font-size-lg` (16px) by default and does not follow
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-number-animation-font` | `var(--oas-font-size-lg)` |
+| `--oas-number-animation-font` (derived) | `var(--oas-font-size-lg)` |
 
 - Changing `value` mid-animation continues from the currently displayed value to the new target.
 - When the system enables "reduce motion", the animation is skipped and the target value is shown directly (`oas-finish` is still emitted).

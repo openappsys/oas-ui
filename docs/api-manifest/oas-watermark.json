@@ -125,10 +125,19 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "content"
+    },
+    {
+      "name": "watermark"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-watermark-fullscreen-z-index",
-      "default": "2147483647"
+      "default": "2147483647",
+      "visibility": "public"
     }
   ],
   "unresolved": []

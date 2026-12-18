@@ -120,22 +120,58 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "item"
+    },
+    {
+      "name": "nav"
+    },
+    {
+      "name": "next"
+    },
+    {
+      "name": "prev"
+    },
+    {
+      "name": "steps",
+      "visualProps": [
+        "arrow",
+        "clickable",
+        "content-placement",
+        "direction",
+        "label-placement",
+        "navigation",
+        "progress-dot",
+        "reverse",
+        "separator",
+        "simple"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-steps-arrow-gap",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-steps-arrow",
-      "default": "10px"
+      "default": "10px",
+      "visibility": "public"
     },
     {
       "name": "--oas-steps-item-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     },
     {
       "name": "--oas-steps-arrow-item-bg-{1..8}",
-      "default": null
+      "default": null,
+      "visibility": "public"
     }
   ],
   "unresolved": []

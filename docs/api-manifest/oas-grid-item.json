@@ -47,10 +47,12 @@
       "name": ""
     }
   ],
+  "parts": [],
   "cssVars": [
     {
       "name": "--oas-grid-item-column",
-      "default": "${column}"
+      "default": "${column}",
+      "visibility": "public"
     }
   ],
   "unresolved": []

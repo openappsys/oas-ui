@@ -33,10 +33,53 @@
       "name": "header"
     }
   ],
+  "parts": [
+    {
+      "name": "avatar"
+    },
+    {
+      "name": "content",
+      "visualProps": [
+        "align"
+      ]
+    },
+    {
+      "name": "footer",
+      "visualProps": [
+        "align"
+      ]
+    },
+    {
+      "name": "header",
+      "visualProps": [
+        "align"
+      ]
+    },
+    {
+      "name": "main",
+      "visualProps": [
+        "align"
+      ]
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "status",
+      "visualProps": [
+        "align",
+        "status"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-message-gap",
-      "default": "var(--oas-space-4)"
+      "default": "var(--oas-space-4)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-4)",
+      "defaultToken": "--oas-space-4"
     }
   ],
   "unresolved": []

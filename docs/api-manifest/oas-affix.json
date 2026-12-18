@@ -46,6 +46,11 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "wrap"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

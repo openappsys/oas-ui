@@ -115,10 +115,50 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "box",
+      "visualProps": [
+        "banner",
+        "center",
+        "size",
+        "type",
+        "variant"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "toggle",
+      "visualProps": [
+        "variant"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-alert-max-line",
-      "default": "2"
+      "default": "2",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -3650,12 +3650,12 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-table-cell-padding-block` | `var(--oas-space-3)` |
-| `--oas-table-cell-padding-inline` | `var(--oas-space-4)` |
-| `--oas-table-font-size` | `var(--oas-font-size-md)` |
+| `--oas-table-cell-padding-block` (derived) | `var(--oas-space-3)` |
+| `--oas-table-cell-padding-inline` (derived) | `var(--oas-space-4)` |
+| `--oas-table-font-size` (derived) | `var(--oas-font-size-md)` |
 | `--oas-table-sticky-scroll-pad` | `0px` |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-tooltip-bg` (derived) | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color` (derived) | `var(--oas-color-bg)` |
 
 #### Anti-patterns & boundaries
 

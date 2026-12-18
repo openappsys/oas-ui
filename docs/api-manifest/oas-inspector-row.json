@@ -46,18 +46,44 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "row"
+    },
+    {
+      "name": "row-label"
+    },
+    {
+      "name": "row-reset"
+    },
+    {
+      "name": "row-value"
+    },
+    {
+      "name": "row-value-text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-inspector-row-height",
-      "default": "28px"
+      "default": "28px",
+      "visibility": "public"
     },
     {
       "name": "--oas-inspector-divider-color",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-inspector-row-striped-bg",
-      "default": "var(--oas-color-bg-hover)"
+      "default": "var(--oas-color-bg-hover)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-hover)",
+      "defaultToken": "--oas-color-bg-hover"
     }
   ],
   "unresolved": []

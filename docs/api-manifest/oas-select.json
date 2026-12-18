@@ -287,38 +287,120 @@
       "name": "template[slot=\"suffix\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "clear-icon"
+    },
+    {
+      "name": "dropdown"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "hint"
+    },
+    {
+      "name": "listbox"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "prefix"
+    },
+    {
+      "name": "search-input",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "sheet"
+    },
+    {
+      "name": "suffix"
+    },
+    {
+      "name": "suffix-icon"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "disabled",
+        "size",
+        "status",
+        "variant"
+      ]
+    },
+    {
+      "name": "value",
+      "visualProps": [
+        "max-tag-count"
+      ]
+    },
+    {
+      "name": "virtual-list"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-select-reserve",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-button-group-radius",
-      "default": "var(--oas-radius-md)"
+      "default": "var(--oas-radius-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-radius-md)",
+      "defaultToken": "--oas-radius-md"
     },
     {
       "name": "--oas-select-chip-height",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     },
     {
       "name": "--oas-avatar-bg",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-avatar-on-color",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-select-dropdown-height",
-      "default": "240px"
+      "default": "240px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

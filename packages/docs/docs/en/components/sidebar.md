@@ -499,12 +499,12 @@ Besides the `items` JSON, items can be declared with `<oas-sidebar-item>` / `<oa
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-sidebar-avatar-color` | Default tint for leading avatars (soft background + ring); per-item avatarColor overrides it inline | `var(--oas-color-primary)` |
-| `--oas-sidebar-badge-bg` | Badge background | `var(--oas-color-primary)` |
+| `--oas-sidebar-avatar-color` (derived) | Default tint for leading avatars (soft background + ring); per-item avatarColor overrides it inline | `var(--oas-color-primary)` |
+| `--oas-sidebar-badge-bg` (derived) | Badge background | `var(--oas-color-primary)` |
 | `--oas-sidebar-badge-color` | Badge text color | `#fff` |
-| `--oas-sidebar-bg` | Sidebar background; defaults stay anchored to base tokens (theme / dark / brand flow through automatically), host override recolors the whole bar | `var(--oas-color-bg-hover)` |
+| `--oas-sidebar-bg` (derived) | Sidebar background; defaults stay anchored to base tokens (theme / dark / brand flow through automatically), host override recolors the whole bar | `var(--oas-color-bg-hover)` |
 | `--oas-sidebar-collapsed-width` | Collapsed icon-rail width | `64px` |
-| `--oas-sidebar-item-hover-bg` | Item hover background (defaults to a text-primary 6% mix) | `color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)` |
+| `--oas-sidebar-item-hover-bg` (derived) | Item hover background (defaults to a text-primary 6% mix) | `color-mix(in srgb, var(--oas-color-text-primary) 6%, transparent)` |
 | `--oas-sidebar-width` | Expanded width (the `width` attribute takes precedence) | `220px` |
 
 ### oas-sidebar-item

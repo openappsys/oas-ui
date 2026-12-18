@@ -196,14 +196,42 @@
       "name": "template[slot=\"option\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "listbox"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "textarea"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

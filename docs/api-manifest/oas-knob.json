@@ -180,30 +180,82 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "dial"
+    },
+    {
+      "name": "fill"
+    },
+    {
+      "name": "frame",
+      "visualProps": [
+        "disabled",
+        "readonly"
+      ]
+    },
+    {
+      "name": "indicator",
+      "visualProps": [
+        "indicator",
+        "readonly"
+      ]
+    },
+    {
+      "name": "knob"
+    },
+    {
+      "name": "track"
+    },
+    {
+      "name": "value"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-knob-size",
-      "default": "56px"
+      "default": "56px",
+      "visibility": "public"
     },
     {
       "name": "--oas-knob-track",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-knob-fill",
-      "default": "var(--oas-color-primary)"
+      "default": "var(--oas-color-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-primary)",
+      "defaultToken": "--oas-color-primary"
     },
     {
       "name": "--oas-knob-body",
-      "default": "var(--oas-color-bg-elevated)"
+      "default": "var(--oas-color-bg-elevated)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg-elevated)",
+      "defaultToken": "--oas-color-bg-elevated"
     },
     {
       "name": "--oas-knob-indicator",
-      "default": "var(--oas-color-text-secondary-strong)"
+      "default": "var(--oas-color-text-secondary-strong)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary-strong)",
+      "defaultToken": "--oas-color-text-secondary-strong"
     },
     {
       "name": "--oas-knob-value-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     }
   ],
   "unresolved": []

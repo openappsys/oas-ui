@@ -69,6 +69,59 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "badge"
+    },
+    {
+      "name": "bar"
+    },
+    {
+      "name": "chip"
+    },
+    {
+      "name": "chips"
+    },
+    {
+      "name": "done"
+    },
+    {
+      "name": "done-row"
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "group-label"
+    },
+    {
+      "name": "live"
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "option"
+    },
+    {
+      "name": "options"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "reset"
+    },
+    {
+      "name": "sort-item"
+    },
+    {
+      "name": "sorts"
+    },
+    {
+      "name": "trigger"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

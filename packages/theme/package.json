@@ -33,6 +33,7 @@
   },
   "exports": {
     ".": "./index.css",
+    "./tailwind.css": "./tailwind.css",
     "./fallback.css": "./fallback.css",
     "./skins.css": "./skins.css",
     "./glass.css": "./glass.css",
@@ -43,6 +44,7 @@
   },
   "files": [
     "index.css",
+    "tailwind.css",
     "fallback.css",
     "skins.css",
     "glass.css",

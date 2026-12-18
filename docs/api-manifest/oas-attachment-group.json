@@ -10,14 +10,24 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "group"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-attachment-group-gap",
-      "default": "var(--oas-space-2_5)"
+      "default": "var(--oas-space-2_5)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-2_5)",
+      "defaultToken": "--oas-space-2"
     },
     {
       "name": "--oas-attachment-group-fade",
-      "default": "24px"
+      "default": "24px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

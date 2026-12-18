@@ -170,6 +170,6 @@ onMounted(async () => {
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-attachment-group-fade` | `24px` |
-| `--oas-attachment-group-gap` | `var(--oas-space-2_5)` |
+| `--oas-attachment-group-gap` (derived) | `var(--oas-space-2_5)` |
 
 Parts: `::part(attachment)`, `::part(trigger)`, `::part(media)`, `::part(title)`, `::part(description)`, `::part(spinner)`, `::part(progress)`, `::part(actions)`, `::part(download)`, `::part(remove)`.

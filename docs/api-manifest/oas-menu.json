@@ -99,10 +99,46 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "divider"
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "media"
+    },
+    {
+      "name": "menu",
+      "visualProps": [
+        "mode"
+      ]
+    },
+    {
+      "name": "search"
+    },
+    {
+      "name": "search-empty"
+    },
+    {
+      "name": "search-input"
+    },
+    {
+      "name": "shortcut"
+    },
+    {
+      "name": "submenu"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-menu-max-height",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     }
   ],
   "unresolved": []

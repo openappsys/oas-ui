@@ -160,18 +160,48 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "close"
+    },
+    {
+      "name": "dot"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "tag",
+      "visualProps": [
+        "checkable",
+        "clickable"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-tag-color",
-      "default": "var(--tag-color, var(--oas-color-text-primary))"
+      "default": "var(--tag-color, var(--oas-color-text-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--tag-color, var(--oas-color-text-primary))",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-tag-color-deep",
-      "default": "var(--tag-color-deep, var(--oas-color-text-primary))"
+      "default": "var(--tag-color-deep, var(--oas-color-text-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--tag-color-deep, var(--oas-color-text-primary))",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-tag-avatar-size",
-      "default": "calc(var(--oas-control-height-sm) - 4px)"
+      "default": "calc(var(--oas-control-height-sm) - 4px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "calc(var(--oas-control-height-sm) - 4px)",
+      "defaultToken": "--oas-control-height-sm"
     }
   ],
   "unresolved": []

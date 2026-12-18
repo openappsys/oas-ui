@@ -67,30 +67,56 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "content",
+      "visualProps": [
+        "direction"
+      ]
+    },
+    {
+      "name": "divider",
+      "visualProps": [
+        "direction"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-divider-width",
-      "default": "1px"
+      "default": "1px",
+      "visibility": "public"
     },
     {
       "name": "--oas-divider-color",
-      "default": "var(--oas-color-border-strong)"
+      "default": "var(--oas-color-border-strong)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border-strong)",
+      "defaultToken": "--oas-color-border-strong"
     },
     {
       "name": "--oas-divider-title-inset",
-      "default": "5%"
+      "default": "5%",
+      "visibility": "public"
     },
     {
       "name": "--oas-divider-middle-inset",
-      "default": "16.67%"
+      "default": "16.67%",
+      "visibility": "public"
     },
     {
       "name": "--oas-divider-spacing",
-      "default": "var(--oas-space-4)"
+      "default": "var(--oas-space-4)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-4)",
+      "defaultToken": "--oas-space-4"
     },
     {
       "name": "--oas-divider-double-gap",
-      "default": "3px"
+      "default": "3px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -144,26 +144,52 @@
       "name": "description"
     }
   ],
+  "parts": [
+    {
+      "name": "description"
+    },
+    {
+      "name": "label",
+      "visualProps": [
+        "disabled",
+        "label-position"
+      ]
+    },
+    {
+      "name": "switch"
+    },
+    {
+      "name": "thumb"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-switch-width",
-      "default": "40px"
+      "default": "40px",
+      "visibility": "public"
     },
     {
       "name": "--oas-switch-height",
-      "default": "22px"
+      "default": "22px",
+      "visibility": "public"
     },
     {
       "name": "--oas-switch-thumb-size",
-      "default": "18px"
+      "default": "18px",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-switch-track-mix",
-      "default": "100%"
+      "default": "100%",
+      "visibility": "public"
     },
     {
       "name": "--oas-switch-on-color",
-      "default": "var(--oas-color-text-on-primary)"
+      "default": "var(--oas-color-text-on-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-on-primary)",
+      "defaultToken": "--oas-color-text-on-primary"
     }
   ],
   "unresolved": []

@@ -62,6 +62,20 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "canvas"
+    },
+    {
+      "name": "clear-button"
+    },
+    {
+      "name": "pad"
+    },
+    {
+      "name": "placeholder"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

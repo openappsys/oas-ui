@@ -1212,33 +1212,33 @@ Enabled by default: hovering a name row in the left column highlights the matchi
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-gantt-bar-bg` | — | `color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))` |
+| `--oas-gantt-bar-bg` (derived) | — | `color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))` |
 | `--oas-gantt-bar-height` | — | `24px` |
-| `--oas-gantt-bar-progress-bg` | — | `var(--oas-gantt-bar-color, var(--oas-color-primary))` |
-| `--oas-gantt-baseline-color` | Baseline bar color (default translucent secondary text) | `color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)` |
-| `--oas-gantt-baseline-progress-color` | — | `var(--oas-color-text-secondary-strong)` |
+| `--oas-gantt-bar-progress-bg` (derived) | — | `var(--oas-gantt-bar-color, var(--oas-color-primary))` |
+| `--oas-gantt-baseline-color` (derived) | Baseline bar color (default translucent secondary text) | `color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)` |
+| `--oas-gantt-baseline-progress-color` (derived) | — | `var(--oas-color-text-secondary-strong)` |
 | `--oas-gantt-check-width` | Check column width (task-columns + checkable task grid, default 32px; shared by the header and row check cells) | `32px` |
-| `--oas-gantt-conflict-color` | Conflict (negative-float) highlight color (default --oas-color-danger) | `var(--oas-color-danger-text)` |
-| `--oas-gantt-critical-color` | Critical-path highlight color (default --oas-color-danger) | `var(--oas-color-danger)` |
-| `--oas-gantt-deadline-color` | Deadline marker color (default --oas-color-danger) | `var(--oas-color-danger)` |
+| `--oas-gantt-conflict-color` (derived) | Conflict (negative-float) highlight color (default --oas-color-danger) | `var(--oas-color-danger-text)` |
+| `--oas-gantt-critical-color` (derived) | Critical-path highlight color (default --oas-color-danger) | `var(--oas-color-danger)` |
+| `--oas-gantt-deadline-color` (derived) | Deadline marker color (default --oas-color-danger) | `var(--oas-color-danger)` |
 | `--oas-gantt-effort-width` | Effort column width (show-effort, default 56px; shared by the header and row cells) | `56px` |
-| `--oas-gantt-grid-line-color` | — | `var(--oas-color-border)` |
-| `--oas-gantt-header-bg` | — | `var(--oas-color-bg)` |
+| `--oas-gantt-grid-line-color` (derived) | — | `var(--oas-color-border)` |
+| `--oas-gantt-header-bg` (derived) | — | `var(--oas-color-bg)` |
 | `--oas-gantt-header-height` | — | `44px` |
 | `--oas-gantt-height` | — | `320px` |
-| `--oas-gantt-holiday-bg` | — | `color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))` |
+| `--oas-gantt-holiday-bg` (derived) | — | `color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))` |
 | `--oas-gantt-lane-load-width` | Embedded lane load thumbnail width (end-of-row overview strip on group-by-resource lane summary rows) \| default 72px | `72px` |
-| `--oas-gantt-link-color` | — | `var(--oas-color-primary)` |
+| `--oas-gantt-link-color` (derived) | — | `var(--oas-color-primary)` |
 | `--oas-gantt-list-width` | — | `220px` |
-| `--oas-gantt-load-bg` | Load bucket bar color (≤100%, default primary 45% mixed over bg; dark variants via tokens) | `color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))` |
+| `--oas-gantt-load-bg` (derived) | Load bucket bar color (≤100%, default primary 45% mixed over bg; dark variants via tokens) | `color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))` |
 | `--oas-gantt-load-max-height` | Load panel body max height (show-resource-load, scrolls vertically beyond it; default 240px, data is not truncated) | `240px` |
-| `--oas-gantt-load-over-bg` | Load bucket bar over-allocation color (>100%, default danger; dark variants via tokens) | `var(--oas-color-danger)` |
+| `--oas-gantt-load-over-bg` (derived) | Load bucket bar over-allocation color (>100%, default danger; dark variants via tokens) | `var(--oas-color-danger)` |
 | `--oas-gantt-load-row-height` | Load panel row height (show-resource-load, default 24px) | `24px` |
-| `--oas-gantt-milestone-color` | — | `var(--oas-color-warning)` |
+| `--oas-gantt-milestone-color` (derived) | — | `var(--oas-color-warning)` |
 | `--oas-gantt-row-height` | — | `36px` |
-| `--oas-gantt-row-hover-bg` | — | `var(--oas-color-bg-hover)` |
-| `--oas-gantt-row-stripe-bg` | — | `var(--oas-color-bg-hover)` |
-| `--oas-gantt-status-line-color` | Status line / planned-progress tick color (show-status-line, default --oas-color-warning) | `var(--oas-color-warning)` |
-| `--oas-gantt-summary-bg` | — | `var(--oas-color-text-secondary-strong)` |
-| `--oas-gantt-today-color` | — | `var(--oas-color-danger)` |
-| `--oas-gantt-weekend-bg` | — | `color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))` |
+| `--oas-gantt-row-hover-bg` (derived) | — | `var(--oas-color-bg-hover)` |
+| `--oas-gantt-row-stripe-bg` (derived) | — | `var(--oas-color-bg-hover)` |
+| `--oas-gantt-status-line-color` (derived) | Status line / planned-progress tick color (show-status-line, default --oas-color-warning) | `var(--oas-color-warning)` |
+| `--oas-gantt-summary-bg` (derived) | — | `var(--oas-color-text-secondary-strong)` |
+| `--oas-gantt-today-color` (derived) | — | `var(--oas-color-danger)` |
+| `--oas-gantt-weekend-bg` (derived) | — | `color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))` |

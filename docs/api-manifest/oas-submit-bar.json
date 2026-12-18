@@ -70,10 +70,52 @@
       "name": "total"
     }
   ],
+  "parts": [
+    {
+      "name": "action",
+      "visualProps": [
+        "danger"
+      ]
+    },
+    {
+      "name": "action-text"
+    },
+    {
+      "name": "bar"
+    },
+    {
+      "name": "extra"
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "tip"
+    },
+    {
+      "name": "tip-icon"
+    },
+    {
+      "name": "tip-text"
+    },
+    {
+      "name": "total"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-submit-bar-height",
-      "default": "var(--oas-control-height-xl, 48px)"
+      "default": "var(--oas-control-height-xl, 48px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-control-height-xl, 48px)",
+      "defaultToken": "--oas-control-height-xl"
     }
   ],
   "unresolved": []

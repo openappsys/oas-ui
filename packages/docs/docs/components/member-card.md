@@ -105,5 +105,5 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-member-card-bg` | `var(--oas-color-primary)` |
-| `--oas-member-card-gradient` | `linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-primary-active))` |
+| `--oas-member-card-bg`（派生） | `var(--oas-color-primary)` |
+| `--oas-member-card-gradient`（派生） | `linear-gradient(135deg, var(--oas-color-primary), var(--oas-color-primary-active))` |

@@ -394,8 +394,8 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-button-group-radius` | `var(--oas-radius-md)` |
+| `--oas-button-group-radius`（派生） | `var(--oas-radius-md)` |
 | `--oas-input-number-controls-pad` | `54px` |
 | `--oas-input-number-controls-w` | `50px` |
-| `--oas-input-number-font` | `var(--oas-font-size-md)` |
-| `--oas-input-number-height` | `var(--oas-control-height-md)` |
+| `--oas-input-number-font`（派生） | `var(--oas-font-size-md)` |
+| `--oas-input-number-height`（派生） | `var(--oas-control-height-md)` |

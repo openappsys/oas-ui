@@ -65,18 +65,59 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "axis",
+      "visualProps": [
+        "pending"
+      ]
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "dot",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "opposite"
+    },
+    {
+      "name": "pending-text"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "time"
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-timeline-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     },
     {
       "name": "--oas-timeline-dot-size",
-      "default": "10px"
+      "default": "10px",
+      "visibility": "public"
     },
     {
       "name": "--oas-timeline-dot-color",
-      "default": "var(--dot-color, var(--oas-color-primary))"
+      "default": "var(--dot-color, var(--oas-color-primary))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--dot-color, var(--oas-color-primary))",
+      "defaultToken": "--oas-color-primary"
     }
   ],
   "unresolved": []

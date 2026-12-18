@@ -61,6 +61,50 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "date"
+    },
+    {
+      "name": "dates"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "express"
+    },
+    {
+      "name": "express-detail"
+    },
+    {
+      "name": "express-title"
+    },
+    {
+      "name": "mode"
+    },
+    {
+      "name": "modes"
+    },
+    {
+      "name": "picker"
+    },
+    {
+      "name": "root",
+      "visualProps": [
+        "disabled"
+      ]
+    },
+    {
+      "name": "slot"
+    },
+    {
+      "name": "slots"
+    },
+    {
+      "name": "slots-label"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

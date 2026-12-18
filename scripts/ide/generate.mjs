@@ -7,9 +7,10 @@
  *    package.json `customElements` 字段指向）。结构对齐 CEM schema 与主流语言服务器消费：
  *    modules[].kind = 'javascript-module'（按 manifest sourceFile 分组，同模块多 tag 合并），
  *    declarations[]：kind/class/name/tagName/customElement=true/attributes/events/slots/
- *    members/cssProperties——type 一律 `{ text }` 包装；events 恒 `CustomEvent`（manifest
- *    detail 进 description）；cssVars 映射为标准 cssProperties（不拼 description、不发明
- *    私有字段）；exports 每类一对（custom-element-definition + js）。
+ *    parts/members/cssProperties——type 一律 `{ text }` 包装；events 恒 `CustomEvent`（manifest
+ *    detail 进 description）；cssVars 映射为标准 cssProperties（name + description 承载默认值，
+ *    并附 manifest 元数据扩展字段 visibility / derived / formula / defaultToken）；parts 映射为
+ *    标准部件条目并附扩展字段 visualProps；exports 每类一对（custom-element-definition + js）。
  * 2. packages/ui/dist/types/tag-names.d.ts —— 全量 HTMLElementTagNameMap 增强（**opt-in 独立入口**：
  *    class 直引；const-only 导出用 InstanceType<typeof …>；import 路径按 manifest
  *    sourceFile 的 src/ 后相对路径映射到 dist/types 镜像布局，错位时以 dist/types 实体自愈）。
@@ -31,8 +32,8 @@
  * 幂等：重复运行零 diff（modules 顺序 = index.json 首现顺序；键序固定）。
  * fail closed：manifest 类在 dist/types 找不到实体、module path/tagName 重复 → 抛错
  * （build 失败），绝不产出残缺产物。
- * 边界：manifest 的 unresolved（扫描盲区登记）不进 CEM；parts 暂不产出（api-manifest
- * 数据源未含 parts；CEM schema 本身有该标准字段）。
+ * 边界：manifest 的 unresolved（扫描盲区登记）不进 CEM；manifest 无 parts 的组件不发射
+ * declaration.parts（零漂移）。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -173,12 +174,26 @@ export function buildDeclaration(manifest) {
     description: event.detail ?? '',
   }))
   declaration.slots = (manifest.slots ?? []).map((slot) => ({ name: slot.name || '' }))
+  const parts = (manifest.parts ?? []).map((part) => {
+    const out = { name: part.name }
+    if (Array.isArray(part.visualProps) && part.visualProps.length > 0) out.visualProps = part.visualProps
+    return out
+  })
+  if (parts.length > 0) declaration.parts = parts
   declaration.members = toMembers(manifest.props, manifest.methods)
-  const cssProperties = (manifest.cssVars ?? []).map((v) =>
-    v.default !== undefined && v.default !== null
-      ? { name: v.name, description: `默认 ${v.default}` }
-      : { name: v.name },
-  )
+  const cssProperties = (manifest.cssVars ?? []).map((v) => {
+    const out =
+      v.default !== undefined && v.default !== null
+        ? { name: v.name, description: `默认 ${v.default}` }
+        : { name: v.name }
+    if (v.visibility !== undefined) out.visibility = v.visibility
+    if (v.derived === true) {
+      out.derived = true
+      if (v.formula !== undefined && v.formula !== null) out.formula = v.formula
+    }
+    if (v.defaultToken !== undefined && v.defaultToken !== null) out.defaultToken = v.defaultToken
+    return out
+  })
   if (cssProperties.length > 0) declaration.cssProperties = cssProperties
   return declaration
 }

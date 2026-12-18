@@ -80,10 +80,22 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "root"
+    },
+    {
+      "name": "text"
+    },
+    {
+      "name": "toggle"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-ellipsis-lines",
-      "default": "2"
+      "default": "2",
+      "visibility": "public"
     }
   ],
   "unresolved": []

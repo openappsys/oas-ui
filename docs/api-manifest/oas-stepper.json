@@ -56,6 +56,17 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "panels"
+    },
+    {
+      "name": "tab"
+    },
+    {
+      "name": "tablist"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

@@ -364,6 +364,6 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-timeline-dot-color` | `var(--dot-color, var(--oas-color-primary))` |
+| `--oas-timeline-dot-color`（派生） | `var(--dot-color, var(--oas-color-primary))` |
 | `--oas-timeline-dot-size` | `10px` |
 | `--oas-timeline-font` | `inherit` |

@@ -72,4 +72,4 @@ description: 移动端嵌入宿主时的安全区占位组件，按 env(safe-are
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-safe-area-size` | 高度覆盖（`size` 属性写入同一变量） | `var(--oas-safe-area-inset)` |
+| `--oas-safe-area-size`（派生） | 高度覆盖（`size` 属性写入同一变量） | `var(--oas-safe-area-inset)` |

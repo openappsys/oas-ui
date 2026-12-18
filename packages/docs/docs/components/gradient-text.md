@@ -114,10 +114,8 @@ description: "以渐变色填充文字的纯展示组件，background-clip: text
 | `--oas-gradient-text-dir` | `to right` |
 | `--oas-gradient-text-duration` | `3s` |
 | `--oas-gradient-text-font` | `inherit` |
-| `--oas-gradient-text-from` | `var(--oas-color-primary)` |
 | `--oas-gradient-text-stroke-c` | — |
 | `--oas-gradient-text-stroke-w` | — |
-| `--oas-gradient-text-to` | `var(--oas-color-primary-hover)` |
 
 - 默认渐变使用主题 token（`--oas-color-primary` → `--oas-color-primary-hover`），随亮暗主题自动切换，无硬编码色值。
 - 色标条目经白名单校验，防止 CSS 注入。

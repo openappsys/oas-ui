@@ -254,38 +254,94 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "body",
+      "visualProps": [
+        "sticky-footer"
+      ]
+    },
+    {
+      "name": "close"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "dialog",
+      "visualProps": [
+        "sticky-footer",
+        "transition"
+      ]
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "mask",
+      "visualProps": [
+        "transition"
+      ]
+    },
+    {
+      "name": "maximize"
+    },
+    {
+      "name": "media"
+    },
+    {
+      "name": "semantic-icon",
+      "visualProps": [
+        "type"
+      ]
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-modal-mask-bg",
-      "default": "var(--oas-color-overlay)"
+      "default": "var(--oas-color-overlay)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-overlay)",
+      "defaultToken": "--oas-color-overlay"
     },
     {
       "name": "--oas-modal-mask-blur",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-modal-max-height",
-      "default": "90vh"
+      "default": "90vh",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-modal-origin-x",
-      "default": "center"
+      "default": "center",
+      "visibility": "public"
     },
     {
       "name": "--oas-modal-origin-y",
-      "default": "center"
+      "default": "center",
+      "visibility": "public"
     },
     {
       "name": "--oas-modal-body-max-height",
-      "default": "60vh"
+      "default": "60vh",
+      "visibility": "public"
     }
   ],
   "unresolved": []

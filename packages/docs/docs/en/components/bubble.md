@@ -163,8 +163,8 @@ onMounted(async () => {
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-bubble-max-width` | `80%` |
-| `--oas-bubble-radius` | `var(--oas-radius-lg)` |
-| `--oas-bubble-tail-corner-radius` | `var(--oas-radius-sm)` |
+| `--oas-bubble-radius` (derived) | `var(--oas-radius-lg)` |
+| `--oas-bubble-tail-corner-radius` (derived) | `var(--oas-radius-sm)` |
 | `--oas-bubble-tail-offset` | `0` |
 | `--oas-bubble-tail-size` | `16px` |
 

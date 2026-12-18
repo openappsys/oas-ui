@@ -198,8 +198,8 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-action-bar-bg` | `var(--oas-color-ink)` |
-| `--oas-action-bar-fg` | `var(--oas-color-on-ink)` |
+| `--oas-action-bar-bg` (derived) | `var(--oas-color-ink)` |
+| `--oas-action-bar-fg` (derived) | `var(--oas-color-on-ink)` |
 | `--oas-action-bar-height` | `44px` |
 
 ### oas-transport-well
@@ -224,7 +224,7 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-action-bar-well-bg` | `color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)` |
+| `--oas-action-bar-well-bg` (derived) | `color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)` |
 | `--oas-action-bar-well-height` | `32px` |
 
 ### oas-music-well
@@ -244,5 +244,5 @@ onMounted(() => {
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-action-bar-well-bg` | `color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)` |
+| `--oas-action-bar-well-bg` (derived) | `color-mix(in srgb, var(--oas-color-on-ink) 10%, transparent)` |
 | `--oas-action-bar-well-height` | `32px` |

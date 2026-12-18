@@ -148,14 +148,50 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "columns"
+    },
+    {
+      "name": "dropdown"
+    },
+    {
+      "name": "now"
+    },
+    {
+      "name": "picker"
+    },
+    {
+      "name": "preset"
+    },
+    {
+      "name": "presets"
+    },
+    {
+      "name": "sheet"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "readonly",
+        "size",
+        "status"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

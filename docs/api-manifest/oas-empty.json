@@ -64,18 +64,48 @@
       "name": "title"
     }
   ],
+  "parts": [
+    {
+      "name": "description"
+    },
+    {
+      "name": "illustration"
+    },
+    {
+      "name": "image",
+      "visualProps": [
+        "align",
+        "hide-image"
+      ]
+    },
+    {
+      "name": "title"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-empty-icon-color",
-      "default": "var(--oas-color-text-secondary)"
+      "default": "var(--oas-color-text-secondary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-secondary)",
+      "defaultToken": "--oas-color-text-secondary"
     },
     {
       "name": "--oas-empty-title-size",
-      "default": "var(--oas-font-size-lg)"
+      "default": "var(--oas-font-size-lg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-lg)",
+      "defaultToken": "--oas-font-size-lg"
     },
     {
       "name": "--oas-empty-desc-size",
-      "default": "var(--oas-font-size-md)"
+      "default": "var(--oas-font-size-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-font-size-md)",
+      "defaultToken": "--oas-font-size-md"
     }
   ],
   "unresolved": []

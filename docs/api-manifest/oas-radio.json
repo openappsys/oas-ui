@@ -93,6 +93,33 @@
       "name": "description"
     }
   ],
+  "parts": [
+    {
+      "name": "box",
+      "visualProps": [
+        "disabled",
+        "status"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "description"
+    },
+    {
+      "name": "indicator-checked",
+      "visualProps": [
+        "checked"
+      ]
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "radio"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

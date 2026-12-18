@@ -219,58 +219,100 @@
       "name": "content"
     }
   ],
+  "parts": [
+    {
+      "name": "arrow",
+      "visualProps": [
+        "arrow-position",
+        "placement"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "tip",
+      "visualProps": [
+        "arrow-position",
+        "placement"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-tip-cross",
-      "default": "999px"
+      "default": "999px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-bg",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-tooltip-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     },
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-max-width",
-      "default": "240px"
+      "default": "240px",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-duration",
-      "default": "0.15s"
+      "default": "0.15s",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-easing",
-      "default": "ease"
+      "default": "ease",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-animation",
-      "default": "oas-tooltip-in"
+      "default": "oas-tooltip-in",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-arrow-width",
-      "default": "var(--oas-tooltip-arrow-size, 12px)"
+      "default": "var(--oas-tooltip-arrow-size, 12px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-tooltip-arrow-size, 12px)"
     },
     {
       "name": "--oas-tooltip-arrow-height",
-      "default": "var(--oas-tooltip-arrow-size, 12px)"
+      "default": "var(--oas-tooltip-arrow-size, 12px)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-tooltip-arrow-size, 12px)"
     },
     {
       "name": "--oas-tooltip-arrow-radius",
-      "default": "0"
+      "default": "0",
+      "visibility": "public"
     },
     {
       "name": "--oas-tooltip-arrow-align-offset",
-      "default": "16px"
+      "default": "16px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

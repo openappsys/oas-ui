@@ -12,7 +12,10 @@
  *
  * 替换策略（不丢信息）：
  *   - 把原 API 章节解析为块序列（标题/表格/段落/围栏/空行），识别"属性表/事件表/插槽表"
- *     三类块为"待替换"，其余块（方法表/字段表/部件表/组件说明表/段落/脚本等）原样保留。
+ *     三类块为"待替换"，其余块（方法表/字段表/组件说明表/段落/脚本等）原样保留；
+ *     手写部件表（Parts）原地保留，并按 manifest.parts[].visualProps 补「视觉属性」列
+ *     （该组件部件无 visualProps 标注时原样不动）。
+ *   - CSS 变量表过滤 visibility=private 内部变量，派生变量在变量名后标「派生」。
  *   - 在首个待替换块位置插入统一版式的生成内容，后续待替换块丢弃；
  *     未识别任何待替换表的页面整页跳过（宁可跳过不可损毁）。
  *   - 属性/事件/插槽行 = manifest ∪ descriptions（并集，防止扫描盲区丢行）；
@@ -141,7 +144,7 @@ function classifyTable(headerCells) {
   }
   if (HEADER.field.has(first)) return { type: 'skip', reason: '字段表' }
   if (HEADER.method.has(first)) return { type: 'method' }
-  if (HEADER.part.has(first)) return { type: 'skip', reason: '部件表' }
+  if (HEADER.part.has(first)) return { type: 'part' }
   return { type: 'skip', reason: `表头不识别：${headerCells.join(' | ')}` }
 }
 
@@ -373,10 +376,19 @@ function tagRows(tag, lang) {
     })
 
   // cssVars：组件出口（manifest 单源；默认值取自代码 fallback/声明；说明可选，来自 descriptions）
+  // visibility=private 的内部中间变量不进公开文档表；derived 保留公式供「派生」标识渲染
   const cssVars = (man.cssVars ?? [])
+    .filter((v) => v.visibility !== 'private')
     .slice()
     .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .map((v) => ({ name: v.name, default: v.default ?? null, desc: (desc.cssVars ?? {})[v.name] ?? null }))
+    .map((v) => ({
+      name: v.name,
+      default: v.default ?? null,
+      desc: (desc.cssVars ?? {})[v.name] ?? null,
+      derived: v.derived === true,
+      formula: v.formula ?? null,
+      defaultToken: v.defaultToken ?? null,
+    }))
 
   // 扩展语料（可选，均为纯语料字段，不参与 manifest 并集/盲区判定）：
   // antiPatterns: string[]；accessibilityMatrix: { target, criterion, ratio, states }[]
@@ -449,6 +461,12 @@ function renderSlotTable(rows, lang) {
 function renderCssVarTable(rows, lang) {
   // 说明列按需出现：该表有任一描述才渲染（避免全库铺满 —）
   const withDesc = rows.some((r) => r.desc)
+  // 派生变量在变量名后加「派生」标识（默认值列保留完整公式表达式）
+  const varCell = (r) => {
+    const name = `\`${esc(r.name)}\``
+    if (!r.derived) return name
+    return lang === 'zh' ? `${name}（派生）` : `${name} (derived)`
+  }
   const header =
     lang === 'zh'
       ? withDesc
@@ -461,10 +479,49 @@ function renderCssVarTable(rows, lang) {
     header,
     rows.map((r) =>
       withDesc
-        ? [`\`${esc(r.name)}\``, esc(r.desc ?? '—'), r.default ? `\`${esc(r.default)}\`` : '—']
-        : [`\`${esc(r.name)}\``, r.default ? `\`${esc(r.default)}\`` : '—'],
+        ? [varCell(r), esc(r.desc ?? '—'), r.default ? `\`${esc(r.default)}\`` : '—']
+        : [varCell(r), r.default ? `\`${esc(r.default)}\`` : '—'],
     ),
   )
+}
+
+/** 部件表视觉属性列（表头识别与旧列剥离用，中英双语） */
+const PART_VISUAL_HEADERS = new Set(['视觉属性', 'visual props', 'visual properties'])
+
+/**
+ * 为页面内已有的手写 Parts 表补「视觉属性」列（manifest.parts[].visualProps 单源）。
+ * 该组件所有部件都无 visualProps 时原样返回（未标注组件零漂移）；已含视觉属性列的旧表
+ * 先剥离旧列再重算，保证重复生成幂等。
+ */
+function enrichPartTable(block, partData, lang) {
+  const visualHeader = lang === 'zh' ? '视觉属性' : 'Visual props'
+  const headerNorm = block.headerCells.map(normHeader)
+  const existingIdx = headerNorm.findIndex((h) => PART_VISUAL_HEADERS.has(h))
+  const headerCells =
+    existingIdx === -1 ? block.headerCells.slice() : block.headerCells.filter((_, i) => i !== existingIdx)
+  const rows = block.rows.map((row) => (existingIdx === -1 ? row.slice() : row.filter((_, i) => i !== existingIdx)))
+
+  const entries = rows.map((row) => {
+    const key = cleanKey(row[0] ?? '')
+    return { row, visual: partData.get(key) ?? [] }
+  })
+  if (!entries.some((e) => e.visual.length > 0)) {
+    // 无标注：还原为不含视觉属性列的原始表（若原本就无该列，行为与旧版完全一致）
+    if (existingIdx === -1) return null
+    return mdTable(
+      headerCells,
+      rows.map((r) => r.map(esc)),
+    )
+  }
+  headerCells.push(visualHeader)
+  const lines = mdTable(
+    headerCells,
+    entries.map(({ row, visual }) => [
+      ...row.map(esc),
+      visual.length ? visual.map((v) => `\`${esc(v)}\``).join(' / ') : '—',
+    ]),
+  )
+  return lines
 }
 
 /** 无障碍矩阵状态单元：字符串原样，`{ name, exempt: true }` 标注豁免（不编造比值） */
@@ -567,9 +624,9 @@ function isGroupHeading(b) {
   return GROUP_HEADINGS.has(t) || GROUP_HEADING_PREFIXES.some((p) => t.startsWith(p))
 }
 
-/** 块是否被"生成内容"取代 */
+/** 块是否被"生成内容"取代（部件表不取代，交给视觉属性列增强原地保留） */
 function isConsumed(b, blocks, i, pageTags) {
-  if (b.kind === 'table' && b.cls.type !== 'skip') return true
+  if (b.kind === 'table' && b.cls.type !== 'skip' && b.cls.type !== 'part') return true
   if (isGroupHeading(b)) {
     // 分组标题（### 属性 等）仅当其后的非空块是待替换表时才丢弃（幂等：生成内容再次跑也不重复）
     for (let j = i + 1; j < blocks.length; j++) {
@@ -615,10 +672,11 @@ function extraSectionEnd(blocks, i, kind) {
  * 用生成内容重写 API 章节的块序列（纯函数，便于单测幂等性）。
  * 返回归一化后的输出行数组。
  */
-function rewriteSection(sectionLines, tags, generated) {
+function rewriteSection(sectionLines, tags, generated, lang = 'zh') {
   const blocks = parseBlocks(sectionLines)
   const outBlocks = []
   let inserted = false
+  let currentTag = tags[0] ?? null
   const insertGenerated = () => {
     if (inserted) return
     inserted = true
@@ -626,6 +684,7 @@ function rewriteSection(sectionLines, tags, generated) {
   }
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i]
+    if (b.kind === 'heading' && b.level === 3 && TAG_RE.test(b.text)) currentTag = b.text
     const extraKind = extraHeadingKind(b)
     if (extraKind) {
       insertGenerated()
@@ -635,6 +694,15 @@ function rewriteSection(sectionLines, tags, generated) {
     if (isConsumed(b, blocks, i, tags)) {
       insertGenerated()
       continue
+    }
+    // 手写部件表：按 manifest.parts[].visualProps 原地补视觉属性列（无标注零漂移）
+    if (b.kind === 'table' && b.cls.type === 'part' && currentTag) {
+      const partData = new Map((MANIFEST[currentTag]?.parts ?? []).map((p) => [p.name, p.visualProps ?? []]))
+      const enhanced = enrichPartTable(b, partData, lang)
+      if (enhanced !== null) {
+        outBlocks.push({ kind: 'table', lines: enhanced.split('\n') })
+        continue
+      }
     }
     outBlocks.push(b)
   }
@@ -693,7 +761,9 @@ function processPage(file, lang) {
 
   const blocks = parseBlocks(sectionLines)
   // 可替换块：属性/事件/插槽等表，或生成器拥有的扩展小节（反例/无障碍矩阵）
-  const hasGenBlocks = blocks.some((b) => (b.kind === 'table' && b.cls.type !== 'skip') || extraHeadingKind(b) !== null)
+  const hasGenBlocks = blocks.some(
+    (b) => (b.kind === 'table' && b.cls.type !== 'skip' && b.cls.type !== 'part') || extraHeadingKind(b) !== null,
+  )
   if (!hasGenBlocks) return { status: 'skip', reason: '无可替换的属性/事件/插槽表' }
 
   const primaryTag = `oas-${file.replace(/\.md$/, '')}`
@@ -701,7 +771,7 @@ function processPage(file, lang) {
   if (tags.length === 0) return { status: 'skip', reason: `无法归属 tag（primary ${primaryTag} 不在 manifest）` }
 
   const generated = buildGenerated(tags, lang)
-  const sectionOut = rewriteSection(sectionLines, tags, generated)
+  const sectionOut = rewriteSection(sectionLines, tags, generated, lang)
 
   // 组装新文件
   const newLines = [...lines.slice(0, apiIdx + 1), '', ...sectionOut]
@@ -904,4 +974,5 @@ export {
   renderAntiPatterns,
   renderAccessibilityMatrix,
   rewriteSection,
+  tagRows,
 }

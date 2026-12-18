@@ -165,6 +165,23 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "clear"
+    },
+    {
+      "name": "count"
+    },
+    {
+      "name": "inner"
+    },
+    {
+      "name": "root"
+    },
+    {
+      "name": "textarea"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

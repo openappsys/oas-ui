@@ -220,11 +220,11 @@ onMounted(() => {
 | CSS Variable | Description | Default |
 | --- | --- | --- |
 | `--oas-barrage-bg` | Stage background | `transparent` |
-| `--oas-barrage-color` | Default text color | `var(--oas-color-text-primary)` |
-| `--oas-barrage-font-size` | Barrage font size | `var(--oas-font-size-md)` |
+| `--oas-barrage-color` (derived) | Default text color | `var(--oas-color-text-primary)` |
+| `--oas-barrage-font-size` (derived) | Barrage font size | `var(--oas-font-size-md)` |
 | `--oas-barrage-height` | Stage height (the `height` attribute writes the same variable) | `200px` |
-| `--oas-barrage-item-bg` | Item bubble background | `color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)` |
-| `--oas-barrage-item-color` | Item text color | `var(--oas-color-text-primary)` |
-| `--oas-barrage-item-hover-bg` | Item hover background | `color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)` |
+| `--oas-barrage-item-bg` (derived) | Item bubble background | `color-mix(in srgb, var(--oas-color-overlay) 24%, transparent)` |
+| `--oas-barrage-item-color` (derived) | Item text color | `var(--oas-color-text-primary)` |
+| `--oas-barrage-item-hover-bg` (derived) | Item hover background | `color-mix(in srgb, var(--oas-color-overlay) 36%, transparent)` |
 | `--oas-barrage-stage-width` | Stage width (written by the component for the animation distance) | `800px` |
 | `--oas-barrage-tracks` | Track count (written by the component) | `3` |

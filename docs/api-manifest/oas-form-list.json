@@ -118,10 +118,28 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "add"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "items"
+    },
+    {
+      "name": "live"
+    },
+    {
+      "name": "ops"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-form-list-viewport-height",
-      "default": "320px"
+      "default": "320px",
+      "visibility": "public"
     }
   ],
   "unresolved": []

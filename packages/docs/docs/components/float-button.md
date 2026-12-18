@@ -300,11 +300,11 @@ onMounted(async () => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-float-button-action-size` | `calc(var(--oas-float-button-size) - var(--oas-space-2))` |
-| `--oas-float-button-bottom` | `var(--oas-space-6)` |
-| `--oas-float-button-right` | `var(--oas-space-6)` |
-| `--oas-float-button-size` | `var(--oas-control-height-xl)` |
-| `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
-| `--oas-tooltip-color` | `var(--oas-color-bg)` |
+| `--oas-float-button-action-size`（派生） | `calc(var(--oas-float-button-size) - var(--oas-space-2))` |
+| `--oas-float-button-bottom`（派生） | `var(--oas-space-6)` |
+| `--oas-float-button-right`（派生） | `var(--oas-space-6)` |
+| `--oas-float-button-size`（派生） | `var(--oas-control-height-xl)` |
+| `--oas-tooltip-bg`（派生） | `var(--oas-color-text-primary)` |
+| `--oas-tooltip-color`（派生） | `var(--oas-color-bg)` |
 
 默认定位 `position: fixed; bottom/right`，位置经 `--oas-float-button-bottom` / `--oas-float-button-right` CSS 变量调整（默认 `var(--oas-space-6)`）。

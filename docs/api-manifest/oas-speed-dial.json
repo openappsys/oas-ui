@@ -53,14 +53,33 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "action"
+    },
+    {
+      "name": "actions"
+    },
+    {
+      "name": "fab"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-tooltip-bg",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     },
     {
       "name": "--oas-tooltip-color",
-      "default": "var(--oas-color-bg)"
+      "default": "var(--oas-color-bg)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-bg)",
+      "defaultToken": "--oas-color-bg"
     }
   ],
   "unresolved": []

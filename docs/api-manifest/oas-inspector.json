@@ -50,18 +50,46 @@
       "name": "tabs"
     }
   ],
+  "parts": [
+    {
+      "name": "body"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "footer"
+    },
+    {
+      "name": "header"
+    },
+    {
+      "name": "panel"
+    },
+    {
+      "name": "tabs"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-inspector-bg",
-      "default": "color-mix(in srgb, var(--oas-color-text-primary) 3%, var(--oas-color-bg))"
+      "default": "color-mix(in srgb, var(--oas-color-text-primary) 3%, var(--oas-color-bg))",
+      "visibility": "public",
+      "derived": true,
+      "formula": "color-mix(in srgb, var(--oas-color-text-primary) 3%, var(--oas-color-bg))"
     },
     {
       "name": "--oas-inspector-width",
-      "default": "280px"
+      "default": "280px",
+      "visibility": "public"
     },
     {
       "name": "--oas-inspector-gap",
-      "default": "var(--oas-space-2)"
+      "default": "var(--oas-space-2)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-2)",
+      "defaultToken": "--oas-space-2"
     }
   ],
   "unresolved": []

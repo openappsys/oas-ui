@@ -34,10 +34,20 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "timeline",
+      "visualProps": [
+        "direction",
+        "reverse"
+      ]
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-timeline-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     }
   ],
   "unresolved": []

@@ -75,30 +75,122 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "card"
+    },
+    {
+      "name": "card-move"
+    },
+    {
+      "name": "column"
+    },
+    {
+      "name": "column-body"
+    },
+    {
+      "name": "column-collapse"
+    },
+    {
+      "name": "column-count"
+    },
+    {
+      "name": "column-drag"
+    },
+    {
+      "name": "column-head"
+    },
+    {
+      "name": "column-nav"
+    },
+    {
+      "name": "column-rail"
+    },
+    {
+      "name": "column-summary"
+    },
+    {
+      "name": "column-title"
+    },
+    {
+      "name": "empty-cell"
+    },
+    {
+      "name": "empty-column"
+    },
+    {
+      "name": "kanban"
+    },
+    {
+      "name": "lane"
+    },
+    {
+      "name": "lane-body"
+    },
+    {
+      "name": "lane-cell"
+    },
+    {
+      "name": "lane-count"
+    },
+    {
+      "name": "lane-head"
+    },
+    {
+      "name": "lane-header"
+    },
+    {
+      "name": "lane-label"
+    },
+    {
+      "name": "lane-toggle"
+    },
+    {
+      "name": "move-menu"
+    },
+    {
+      "name": "rail-count"
+    },
+    {
+      "name": "rail-title"
+    },
+    {
+      "name": "summary-label"
+    },
+    {
+      "name": "summary-value"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-kanban-column-min-width",
-      "default": "220px"
+      "default": "220px",
+      "visibility": "public"
     },
     {
       "name": "--oas-kanban-column-color",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-kanban-rail-width",
-      "default": "44px"
+      "default": "44px",
+      "visibility": "public"
     },
     {
       "name": "--oas-kanban-column-min-height",
-      "default": "60px"
+      "default": "60px",
+      "visibility": "public"
     },
     {
       "name": "--oas-kanban-rail-title-max-height",
-      "default": "180px"
+      "default": "180px",
+      "visibility": "public"
     },
     {
       "name": "--oas-kanban-card-color",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

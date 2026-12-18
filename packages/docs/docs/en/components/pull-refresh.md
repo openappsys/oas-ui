@@ -135,17 +135,17 @@ Three states: `auto` (default; vibrates on coarse-pointer devices only) / `on` (
 | CSS Variable | Default |
 | --- | --- |
 | `--oas-pull-refresh-indicator-height` | `48px` |
-| `--oas-pull-refresh-label-color` | `var(--oas-color-text-secondary)` |
-| `--oas-pull-refresh-spinner-color` | `var(--oas-color-primary)` |
+| `--oas-pull-refresh-label-color` (derived) | `var(--oas-color-text-secondary)` |
+| `--oas-pull-refresh-spinner-color` (derived) | `var(--oas-color-primary)` |
 
 #### Parts
 
-| Part | Description |
-| --- | --- |
-| `root` | Scroll box container (overflow-y: auto + no scroll chaining) |
-| `track` | Translation layer (carries the pull transform, spring-back transition) |
-| `indicator` | Indicator area (role="status" + aria-live="polite") |
-| `arrow` | Pull-down arrow (flips past the threshold; hidden while refreshing/success) |
-| `spinner` | Rotating indicator while refreshing (mutually exclusive with the arrow) |
-| `label` | State copy (i18n, four states) |
-| `content` | Content area (default slot projection) |
+| Part | Description | Visual props |
+| --- | --- | --- |
+| `root` | Scroll box container (overflow-y: auto + no scroll chaining) | `disabled` |
+| `track` | Translation layer (carries the pull transform, spring-back transition) | — |
+| `indicator` | Indicator area (role="status" + aria-live="polite") | — |
+| `arrow` | Pull-down arrow (flips past the threshold; hidden while refreshing/success) | — |
+| `spinner` | Rotating indicator while refreshing (mutually exclusive with the arrow) | — |
+| `label` | State copy (i18n, four states) | — |
+| `content` | Content area (default slot projection) | — |

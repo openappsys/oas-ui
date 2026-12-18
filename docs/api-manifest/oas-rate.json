@@ -128,18 +128,38 @@
       "name": "void-icon"
     }
   ],
+  "parts": [
+    {
+      "name": "slider"
+    },
+    {
+      "name": "star"
+    },
+    {
+      "name": "text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-rate-star-size",
-      "default": "20px"
+      "default": "20px",
+      "visibility": "public"
     },
     {
       "name": "--oas-rate-void",
-      "default": "var(--oas-color-border)"
+      "default": "var(--oas-color-border)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-border)",
+      "defaultToken": "--oas-color-border"
     },
     {
       "name": "--oas-rate-active",
-      "default": "var(--oas-color-warning-text)"
+      "default": "var(--oas-color-warning-text)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-warning-text)",
+      "defaultToken": "--oas-color-warning-text"
     }
   ],
   "unresolved": []

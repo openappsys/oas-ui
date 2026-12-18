@@ -117,10 +117,46 @@
       "name": "separator"
     }
   ],
+  "parts": [
+    {
+      "name": "current"
+    },
+    {
+      "name": "disabled"
+    },
+    {
+      "name": "dropdown"
+    },
+    {
+      "name": "dropdown-menu"
+    },
+    {
+      "name": "ellipsis"
+    },
+    {
+      "name": "ellipsis-menu"
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "item"
+    },
+    {
+      "name": "link"
+    },
+    {
+      "name": "nav"
+    },
+    {
+      "name": "separator"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-breadcrumb-font",
-      "default": "inherit"
+      "default": "inherit",
+      "visibility": "public"
     }
   ],
   "unresolved": []

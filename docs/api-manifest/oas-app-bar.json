@@ -73,30 +73,80 @@
       "name": "trailing"
     }
   ],
+  "parts": [
+    {
+      "name": "actions"
+    },
+    {
+      "name": "bar"
+    },
+    {
+      "name": "extended"
+    },
+    {
+      "name": "leading"
+    },
+    {
+      "name": "menu-button"
+    },
+    {
+      "name": "mirror-item"
+    },
+    {
+      "name": "more"
+    },
+    {
+      "name": "more-panel"
+    },
+    {
+      "name": "row"
+    },
+    {
+      "name": "title"
+    },
+    {
+      "name": "title-wrap"
+    },
+    {
+      "name": "trailing"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     },
     {
       "name": "--oas-app-bar-height",
-      "default": "56px"
+      "default": "56px",
+      "visibility": "public"
     },
     {
       "name": "--oas-app-bar-shadow",
-      "default": "var(--oas-shadow-md)"
+      "default": "var(--oas-shadow-md)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-shadow-md)",
+      "defaultToken": "--oas-shadow-md"
     },
     {
       "name": "--oas-app-bar-top",
-      "default": "0px"
+      "default": "0px",
+      "visibility": "public"
     },
     {
       "name": "--oas-app-bar-inset",
-      "default": "var(--oas-space-3)"
+      "default": "var(--oas-space-3)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-space-3)",
+      "defaultToken": "--oas-space-3"
     }
   ],
   "unresolved": []

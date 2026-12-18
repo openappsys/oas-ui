@@ -101,7 +101,7 @@ description: 数字从当前值缓动到目标值的动画组件，到目标值�
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-number-animation-font` | `var(--oas-font-size-lg)` |
+| `--oas-number-animation-font`（派生） | `var(--oas-font-size-lg)` |
 
 - 动画中途修改 `value` 会从当前显示值续动到新目标。
 - 系统开启「减少动态效果」时跳过动画直接显示目标值（同样派发 `oas-finish`）。

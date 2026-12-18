@@ -1204,33 +1204,33 @@ expanded.forEach((t) => ganttEl.addTask(t)) // 喂回组件前按需自行合并
 
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--oas-gantt-bar-bg` | — | `color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))` |
+| `--oas-gantt-bar-bg`（派生） | — | `color-mix(in srgb, var(--oas-gantt-bar-color, var(--oas-color-primary)) 22%, var(--oas-color-bg))` |
 | `--oas-gantt-bar-height` | — | `24px` |
-| `--oas-gantt-bar-progress-bg` | — | `var(--oas-gantt-bar-color, var(--oas-color-primary))` |
-| `--oas-gantt-baseline-color` | 基线条颜色（默认半透明次要文字色） | `color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)` |
-| `--oas-gantt-baseline-progress-color` | — | `var(--oas-color-text-secondary-strong)` |
+| `--oas-gantt-bar-progress-bg`（派生） | — | `var(--oas-gantt-bar-color, var(--oas-color-primary))` |
+| `--oas-gantt-baseline-color`（派生） | 基线条颜色（默认半透明次要文字色） | `color-mix(in srgb, var(--oas-color-text-secondary-strong) 55%, transparent)` |
+| `--oas-gantt-baseline-progress-color`（派生） | — | `var(--oas-color-text-secondary-strong)` |
 | `--oas-gantt-check-width` | 复选列宽（task-columns + checkable 任务网格，默认 32px；表头复选格与行复选格共用） | `32px` |
-| `--oas-gantt-conflict-color` | 违约（负总时差）高亮色（默认 --oas-color-danger） | `var(--oas-color-danger-text)` |
-| `--oas-gantt-critical-color` | 关键路径高亮色（默认 --oas-color-danger） | `var(--oas-color-danger)` |
-| `--oas-gantt-deadline-color` | 截止日标记颜色（默认 --oas-color-danger） | `var(--oas-color-danger)` |
+| `--oas-gantt-conflict-color`（派生） | 违约（负总时差）高亮色（默认 --oas-color-danger） | `var(--oas-color-danger-text)` |
+| `--oas-gantt-critical-color`（派生） | 关键路径高亮色（默认 --oas-color-danger） | `var(--oas-color-danger)` |
+| `--oas-gantt-deadline-color`（派生） | 截止日标记颜色（默认 --oas-color-danger） | `var(--oas-color-danger)` |
 | `--oas-gantt-effort-width` | 工时列宽（show-effort，默认 56px；表头与行内单元格共用） | `56px` |
-| `--oas-gantt-grid-line-color` | — | `var(--oas-color-border)` |
-| `--oas-gantt-header-bg` | — | `var(--oas-color-bg)` |
+| `--oas-gantt-grid-line-color`（派生） | — | `var(--oas-color-border)` |
+| `--oas-gantt-header-bg`（派生） | — | `var(--oas-color-bg)` |
 | `--oas-gantt-header-height` | — | `44px` |
 | `--oas-gantt-height` | — | `320px` |
-| `--oas-gantt-holiday-bg` | — | `color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))` |
+| `--oas-gantt-holiday-bg`（派生） | — | `color-mix(in srgb, var(--oas-color-warning) 12%, var(--oas-color-bg))` |
 | `--oas-gantt-lane-load-width` | 泳道内嵌负荷缩略条宽度（group-by-resource 泳道摘要行行尾概览条）｜缺省 72px | `72px` |
-| `--oas-gantt-link-color` | — | `var(--oas-color-primary)` |
+| `--oas-gantt-link-color`（派生） | — | `var(--oas-color-primary)` |
 | `--oas-gantt-list-width` | — | `220px` |
-| `--oas-gantt-load-bg` | 负荷桶条底色（≤100%，缺省 primary 45% 混底色；暗色变体随 token） | `color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))` |
+| `--oas-gantt-load-bg`（派生） | 负荷桶条底色（≤100%，缺省 primary 45% 混底色；暗色变体随 token） | `color-mix(in srgb, var(--oas-color-primary) 45%, var(--oas-color-bg))` |
 | `--oas-gantt-load-max-height` | 负荷面板行区最大高度（show-resource-load，超出纵向滚动；默认 240px，数据不截断） | `240px` |
-| `--oas-gantt-load-over-bg` | 负荷桶条超配色（>100%，缺省 danger；暗色变体随 token） | `var(--oas-color-danger)` |
+| `--oas-gantt-load-over-bg`（派生） | 负荷桶条超配色（>100%，缺省 danger；暗色变体随 token） | `var(--oas-color-danger)` |
 | `--oas-gantt-load-row-height` | 负荷面板行高（show-resource-load，默认 24px） | `24px` |
-| `--oas-gantt-milestone-color` | — | `var(--oas-color-warning)` |
+| `--oas-gantt-milestone-color`（派生） | — | `var(--oas-color-warning)` |
 | `--oas-gantt-row-height` | — | `36px` |
-| `--oas-gantt-row-hover-bg` | — | `var(--oas-color-bg-hover)` |
-| `--oas-gantt-row-stripe-bg` | — | `var(--oas-color-bg-hover)` |
-| `--oas-gantt-status-line-color` | 状态线/计划进度刻度颜色（show-status-line，默认 --oas-color-warning） | `var(--oas-color-warning)` |
-| `--oas-gantt-summary-bg` | — | `var(--oas-color-text-secondary-strong)` |
-| `--oas-gantt-today-color` | — | `var(--oas-color-danger)` |
-| `--oas-gantt-weekend-bg` | — | `color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))` |
+| `--oas-gantt-row-hover-bg`（派生） | — | `var(--oas-color-bg-hover)` |
+| `--oas-gantt-row-stripe-bg`（派生） | — | `var(--oas-color-bg-hover)` |
+| `--oas-gantt-status-line-color`（派生） | 状态线/计划进度刻度颜色（show-status-line，默认 --oas-color-warning） | `var(--oas-color-warning)` |
+| `--oas-gantt-summary-bg`（派生） | — | `var(--oas-color-text-secondary-strong)` |
+| `--oas-gantt-today-color`（派生） | — | `var(--oas-color-danger)` |
+| `--oas-gantt-weekend-bg`（派生） | — | `color-mix(in srgb, var(--oas-color-bg-hover) 60%, var(--oas-color-bg))` |

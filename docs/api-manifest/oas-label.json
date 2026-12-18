@@ -61,10 +61,28 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "colon"
+    },
+    {
+      "name": "label"
+    },
+    {
+      "name": "required"
+    },
+    {
+      "name": "text"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-label-color",
-      "default": "var(--oas-color-text-primary)"
+      "default": "var(--oas-color-text-primary)",
+      "visibility": "public",
+      "derived": true,
+      "formula": "var(--oas-color-text-primary)",
+      "defaultToken": "--oas-color-text-primary"
     }
   ],
   "unresolved": []

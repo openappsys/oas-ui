@@ -83,6 +83,45 @@
       "name": "icon"
     }
   ],
+  "parts": [
+    {
+      "name": "action",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "bar",
+      "visualProps": [
+        "link",
+        "size",
+        "type",
+        "variant"
+      ]
+    },
+    {
+      "name": "carousel"
+    },
+    {
+      "name": "close",
+      "visualProps": [
+        "variant"
+      ]
+    },
+    {
+      "name": "content"
+    },
+    {
+      "name": "icon",
+      "visualProps": [
+        "size",
+        "variant"
+      ]
+    },
+    {
+      "name": "marquee"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

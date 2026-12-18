@@ -182,12 +182,12 @@ onMounted(() => {
 
 #### Parts
 
-| Part | 说明 |
-| --- | --- |
-| `bar` | 通告条容器 |
-| `icon` | 图标区 |
-| `content` | 内容区（插槽投影 / 轮播 / 走马灯的公共容器） |
-| `carousel` | items 纵向轮播区 |
-| `marquee` | 内嵌走马灯（scrollable 模式） |
-| `action` | 右侧操作区（a / button 形态共用） |
-| `close` | 关闭按钮 |
+| Part | 说明 | 视觉属性 |
+| --- | --- | --- |
+| `bar` | 通告条容器 | `link` / `size` / `type` / `variant` |
+| `icon` | 图标区 | `size` / `variant` |
+| `content` | 内容区（插槽投影 / 轮播 / 走马灯的公共容器） | — |
+| `carousel` | items 纵向轮播区 | — |
+| `marquee` | 内嵌走马灯（scrollable 模式） | — |
+| `action` | 右侧操作区（a / button 形态共用） | `variant` |
+| `close` | 关闭按钮 | `variant` |

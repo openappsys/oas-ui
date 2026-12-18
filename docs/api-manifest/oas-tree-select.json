@@ -272,14 +272,86 @@
       "name": "template[slot=\"suffix-icon\"]"
     }
   ],
+  "parts": [
+    {
+      "name": "clear",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "dropdown"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "loading"
+    },
+    {
+      "name": "node"
+    },
+    {
+      "name": "panel-footer"
+    },
+    {
+      "name": "panel-header"
+    },
+    {
+      "name": "prefix"
+    },
+    {
+      "name": "search-input"
+    },
+    {
+      "name": "sheet"
+    },
+    {
+      "name": "spinner"
+    },
+    {
+      "name": "suffix"
+    },
+    {
+      "name": "suffix-icon",
+      "visualProps": [
+        "size"
+      ]
+    },
+    {
+      "name": "toggle"
+    },
+    {
+      "name": "tree"
+    },
+    {
+      "name": "trigger",
+      "visualProps": [
+        "disabled",
+        "size",
+        "status"
+      ]
+    },
+    {
+      "name": "value"
+    },
+    {
+      "name": "virtual-list"
+    },
+    {
+      "name": "wrapper"
+    }
+  ],
   "cssVars": [
     {
       "name": "--oas-glass-blur",
-      "default": "none"
+      "default": "none",
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-ring",
-      "default": "transparent"
+      "default": "transparent",
+      "visibility": "public"
     }
   ],
   "unresolved": []

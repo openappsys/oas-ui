@@ -110,6 +110,59 @@
   ],
   "events": [],
   "slots": [],
+  "parts": [
+    {
+      "name": "array"
+    },
+    {
+      "name": "array-empty"
+    },
+    {
+      "name": "array-error"
+    },
+    {
+      "name": "array-title"
+    },
+    {
+      "name": "body"
+    },
+    {
+      "name": "empty"
+    },
+    {
+      "name": "form"
+    },
+    {
+      "name": "group"
+    },
+    {
+      "name": "group-title"
+    },
+    {
+      "name": "list"
+    },
+    {
+      "name": "options-retry"
+    },
+    {
+      "name": "options-status"
+    },
+    {
+      "name": "tab"
+    },
+    {
+      "name": "tablist"
+    },
+    {
+      "name": "tabpanel"
+    },
+    {
+      "name": "tabs"
+    },
+    {
+      "name": "tabs-title"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

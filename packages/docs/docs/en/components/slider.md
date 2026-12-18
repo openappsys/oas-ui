@@ -443,11 +443,11 @@ onMounted(() => {
 
 | CSS Variable | Description | Default |
 | --- | --- | --- |
-| `--oas-slider-accent` | — | `var(--oas-color-primary)` |
-| `--oas-slider-color` | — | `var(--oas-color-primary)` |
+| `--oas-slider-accent` (derived) | — | `var(--oas-color-primary)` |
+| `--oas-slider-color` (derived) | — | `var(--oas-color-primary)` |
 | `--oas-slider-height` | — | `200px` |
 | `--oas-slider-thumb-size` | — | `14px` |
-| `--oas-slider-track` | — | `var(--oas-color-border)` |
+| `--oas-slider-track` (derived) | — | `var(--oas-color-border)` |
 | `--oas-slider-track-image` | Color-rail gradient image (written by the component for a `track` preset; the track pseudo-element's background-image, defaults to none for a solid rail color) | `none` |
 | `--oas-slider-track-size` | — | `4px` |
 | `--oas-slider-value-width` | — | `72px` |

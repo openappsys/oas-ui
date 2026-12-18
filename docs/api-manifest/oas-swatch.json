@@ -75,6 +75,16 @@
     }
   ],
   "slots": [],
+  "parts": [
+    {
+      "name": "swatch",
+      "visualProps": [
+        "selected",
+        "shape",
+        "size"
+      ]
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }

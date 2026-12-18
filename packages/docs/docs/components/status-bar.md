@@ -63,5 +63,5 @@ description: 移动端状态栏占位组件，预留 env(safe-area-inset-top) �
 | CSS 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `--oas-status-bar-bg` | 背景（默认透明，由宿主决定是否铺色） | `transparent` |
-| `--oas-status-bar-color` | 前景色（`color` 属性写入同一变量） | `var(--oas-color-text-primary)` |
+| `--oas-status-bar-color`（派生） | 前景色（`color` 属性写入同一变量） | `var(--oas-color-text-primary)` |
 | `--oas-status-bar-height` | 高度覆盖（`height` 属性写入同一变量） | `env(safe-area-inset-top, 0px)` |

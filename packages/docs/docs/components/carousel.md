@@ -406,7 +406,7 @@ onMounted(() => {
 
 | CSS 变量 | 默认值 |
 | --- | --- |
-| `--oas-carousel-card-gap` | `var(--oas-space-3)` |
+| `--oas-carousel-card-gap`（派生） | `var(--oas-space-3)` |
 | `--oas-carousel-card-scale` | `0.85` |
 | `--oas-carousel-card-width` | `60%` |
 | `--oas-carousel-dot-active-bg` | `#ffffff` |

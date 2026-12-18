@@ -133,5 +133,5 @@ The `title` slot accepts rich content (for example a large status code composed 
 
 | CSS Variable | Default |
 | --- | --- |
-| `--oas-result-desc-size` | `var(--oas-font-size-md)` |
-| `--oas-result-title-size` | `var(--oas-font-size-xl)` |
+| `--oas-result-desc-size` (derived) | `var(--oas-font-size-md)` |
+| `--oas-result-title-size` (derived) | `var(--oas-font-size-xl)` |

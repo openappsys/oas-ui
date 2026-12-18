@@ -163,8 +163,8 @@ onMounted(async () => {
 | CSS 变量 | 默认值 |
 | --- | --- |
 | `--oas-bubble-max-width` | `80%` |
-| `--oas-bubble-radius` | `var(--oas-radius-lg)` |
-| `--oas-bubble-tail-corner-radius` | `var(--oas-radius-sm)` |
+| `--oas-bubble-radius`（派生） | `var(--oas-radius-lg)` |
+| `--oas-bubble-tail-corner-radius`（派生） | `var(--oas-radius-sm)` |
 | `--oas-bubble-tail-offset` | `0` |
 | `--oas-bubble-tail-size` | `16px` |
 

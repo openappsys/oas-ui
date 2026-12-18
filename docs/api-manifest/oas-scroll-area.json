@@ -75,6 +75,23 @@
       "name": ""
     }
   ],
+  "parts": [
+    {
+      "name": "thumb-h"
+    },
+    {
+      "name": "thumb-v"
+    },
+    {
+      "name": "track-h"
+    },
+    {
+      "name": "track-v"
+    },
+    {
+      "name": "viewport"
+    }
+  ],
   "cssVars": [],
   "unresolved": []
 }
