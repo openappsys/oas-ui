@@ -49,6 +49,14 @@
 
 ---
 
+## 未发布：Shadow DOM 共享样式表（adoptedStyleSheets）迁移
+
+- 形态：① **共享样式表设施**：`@oas-ui/core` 新增 `getSharedStyleSheet` / `adoptSharedStyle`（按 CSS 文本指纹缓存唯一 `CSSStyleSheet`，懒创建，SSR/不支持环境返回 `null` 回退 `<style>`）。② **基类统一置换**：`OASElement` 在首次 `render()` / DSD `hydrate()` 后与 `update()` 后，将 shadow 顶层静态 `<style>` 幂等置换为共享 `adoptedStyleSheets`（浏览器 CSR 零重复 `<style>` 节点；SSR 运行段保留 `<style>` 供 DSD 快照序列化防 FOUC；`oas-card` 运行中 `render()` 重建自动覆盖）。③ **级联顺序保持**：带实例动态断点样式的 5 组件（flex / grid / grid-item / space / masonry）动态 `<style>` 标记 `data-oas-dynamic-style`，迁移后保持「共享静态 sheet 在前、实例动态 sheet 在后」的原始层叠顺序。④ **浮层宿主同步**：`mountOverlayPortal` 注入浮层宿主 shadow 时同样采用共享 sheet（含 top-layer / print 规则变体），不支持时回退 `<style>`。
+- 边界与不做项：不改变任何组件公开属性/事件/`::part`/CSS 变量契约；不迁移已有「只注入一次」守卫的全局/嵌套列表 `<style>`（toast / select 虚拟行等）；不把 `adoptedStyleSheets` 用于跨 document/iframe（单文档模型边界不变）。
+- 验收：同页 N 个同组件实例（含 portal 浮层宿主）共享同一 `CSSStyleSheet` 实例、shadow 内无重复静态 `<style>`；SSR 快照仍含完整 `<style>` 且 DSD 水合后切换为共享 sheet、无样式闪动与层叠反转；flex/grid/space/masonry 断点覆盖顺序不变；全量单测、`typecheck`、`build`、`perf:size`、`ssr:check`、三引擎 e2e 与亮/暗/forced-colors 浏览器实测全绿。
+
+---
+
 ## 未发布：oas-citation 引用标注
 
 - 形态：新增 `oas-citation`（归属 `conversation` 会话组件族），用于 AI 回答与技术文章正文中的行内出处标注与预览。① **双形态 `variant`**：`number`（默认，上标数字角标，紧凑嵌入正文）与 `label`（来源图标 + 来源标题紧凑胶囊，超长省略；多个 `label` 横排换行即组成底部参考来源清单）。② **外置数据契约**：`source`（单来源 `{ title, url, description?, icon?, domain? }`，property / JSON attribute）、`sources`（多来源数组，预览卡纵向列出）、`number`（显示序号）、`open`（受控/非受控双模）、`portal`（缺省 `on`）与 `append-to`（与全库浮层契约一致）。③ **出处预览卡**：悬停（120ms 跨宿主桥）/ 聚焦 / 点击打开，复用共享 `mountOverlayPortal` 与定位引擎；移出、Esc（共享 Esc 层并回焦触发器）、外点收起，断连零孤儿宿主，受控写 `open` 静默吸收不回派。④ **安全与降级**：`url` 经 `shared/safe-url` 白名单校验，合法 `http(s)`/相对地址渲染 `<a target="_blank" rel="noopener noreferrer">`，`javascript:` 或缺失 URL 降级为不可点纯文本；`icon` 加载失败回退内置图标；空 `source` / `sources` 渲染惰性占位。⑤ **无障碍与 SSR**：触发器为原生 `<button type="button">`，可访问名含序号与来源标题（16 语言包），同步 `aria-haspopup` / `aria-expanded`；事件 `oas-click`（`detail: { number, source }`）与 `oas-open-change`（`detail: { open }`）；SSR/DSD 直出原位标记，打开时再挂 portal。
