@@ -5,6 +5,8 @@ import { OASButton } from '../../basic/button/index.js'
 import { OASInput } from '../../form/input/index.js'
 import '../../navigation/breadcrumb/index.js'
 import type { OASBreadcrumb } from '../../navigation/breadcrumb/index.js'
+import '../popover/index.js'
+import type { OASPopover } from '../popover/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
@@ -3226,6 +3228,53 @@ describe('默认 portal（portal 缺省 on）', () => {
       inner.remove()
       outerAnchor.remove()
       outer.remove()
+    }
+  })
+
+  it('焦点陷阱让位内层 popover[trap-focus] / [modal]：边界 Tab 不抢先拉出内层浮层', () => {
+    const el = new OASModal()
+    el.setAttribute('no-close-btn', '')
+    el.setAttribute('no-footer', '')
+    const before = document.createElement('button')
+    before.id = 'pf-before'
+    before.textContent = '前置'
+    const pop = document.createElement('oas-popover') as OASPopover
+    pop.setAttribute('trigger', 'focus')
+    pop.setAttribute('trap-focus', '')
+    pop.innerHTML =
+      '<button id="pf-trigger" type="button">触发</button><button slot="content" id="pf-a" type="button">甲</button><button slot="content" id="pf-b" type="button">乙</button>'
+    el.append(before, pop)
+    document.body.appendChild(el)
+    el.setAttribute('visible', '')
+    try {
+      pop.setAttribute('open', '')
+      const popHost = [...document.querySelectorAll<HTMLElement>('.oas-portal-popover')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === pop,
+      )!
+      const beforeSpy = vi.spyOn(before, 'focus')
+      const a = popHost.querySelector<HTMLButtonElement>('#pf-a')!
+      const b = popHost.querySelector<HTMLButtonElement>('#pf-b')!
+
+      for (const mode of ['trap-focus', 'modal'] as const) {
+        pop.toggleAttribute('trap-focus', mode === 'trap-focus')
+        pop.toggleAttribute('modal', mode === 'modal')
+        beforeSpy.mockClear()
+
+        b.focus()
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+        expect(beforeSpy, `${mode} 末项 Tab 不被 modal 抢先拉回`).not.toHaveBeenCalled()
+        expect(document.activeElement, `${mode} 末项 Tab 回内层首项`).toBe(a)
+        expect(pop.hasAttribute('open')).toBe(true)
+
+        a.focus()
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true }))
+        expect(beforeSpy, `${mode} 首项 Shift+Tab 不被 modal 抢先拉走`).not.toHaveBeenCalled()
+        expect(document.activeElement, `${mode} 首项 Shift+Tab 回内层末项`).toBe(b)
+        expect(pop.hasAttribute('open')).toBe(true)
+      }
+    } finally {
+      pop.remove()
+      el.remove()
     }
   })
 

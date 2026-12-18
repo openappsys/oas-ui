@@ -1212,6 +1212,32 @@ export class OASModal extends OASElement {
     return false
   }
 
+  /**
+   * active 是否落在「自带 Tab 焦点陷阱的内层子浮层」portal 宿主内：
+   * 内层浮层（popover[trap-focus]/[modal]、command）打开时才挂 document keydown，监听序晚于
+   * modal 首连注册的 onKey——若 modal 先在合并圈边界拦截并把焦点拉出内层浮层，内层 focusout
+   * 会误关浮层或与其陷阱互相拉扯。命中时 modal 让位，交内层陷阱在自身面板内循环。
+   */
+  private isWithinTrappingChildPortal(active: HTMLElement | null): boolean {
+    if (!active) return false
+    const childHosts = new Set(this.getChildPortalHosts())
+    if (childHosts.size === 0) return false
+    let node: Node | null = active
+    while (node) {
+      if (node instanceof HTMLElement && childHosts.has(node)) {
+        const owner = (node as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner
+        if (!owner?.isConnected || !owner.hasAttribute('open')) return false
+        if (owner.tagName === 'OAS-POPOVER') {
+          return owner.hasAttribute('trap-focus') || owner.hasAttribute('modal')
+        }
+        if (owner.tagName === 'OAS-COMMAND') return true
+        return false
+      }
+      node = node instanceof ShadowRoot ? node.host : node.parentNode
+    }
+    return false
+  }
+
   /** 焦点陷阱：Tab/Shift+Tab 在对话框内循环，焦点逃逸则拉回；多实例仅最上层接管；
    *  P8 no-mask（非模态）时关闭——用户可与页面其余部分交互（对齐 HTML dialog.show()） */
   private trapFocus(e: KeyboardEvent): void {
@@ -1224,6 +1250,8 @@ export class OASModal extends OASElement {
     const first = focusables[0]!
     const last = focusables[focusables.length - 1]!
     const active = this.resolveActive()
+    // 内层自带 Tab 陷阱的浮层优先接管本次 Tab（含其面板内首末位回绕）
+    if (this.isWithinTrappingChildPortal(active)) return
     // 逃逸判定：真实焦点不在 modal 树（shadow 或 slot 内容）内
     if (active == null && !this.isWithinModalTree(document.activeElement)) {
       // 焦点逃逸出对话框（含尚未移入）：Tab 拉回首个可聚焦元素

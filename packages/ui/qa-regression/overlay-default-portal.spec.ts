@@ -918,6 +918,117 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
   expect(consoleOf(page)).toEqual([])
 })
 
+test('modal 焦点陷阱让位内层 popover[trap-focus] / [modal]：边界 Tab 在内层循环且 popover 保持打开不误关', async ({
+  page,
+}) => {
+  await openFixture(
+    page,
+    `<oas-modal id="m-pf" title="普通模态">
+      <oas-popover id="pf-pop" trigger="focus" trap-focus>
+        <button id="pf-trigger" type="button">聚焦打开</button>
+        <button slot="content" id="pf-a" type="button">甲</button>
+        <button slot="content" id="pf-b" type="button">乙</button>
+      </oas-popover>
+    </oas-modal>
+    <oas-modal id="m-pf-tl" top-layer title="顶层模态">
+      <oas-popover id="pf-pop-tl" trigger="focus" trap-focus>
+        <button id="pf-trigger-tl" type="button">聚焦打开</button>
+        <button slot="content" id="pf-a-tl" type="button">甲</button>
+        <button slot="content" id="pf-b-tl" type="button">乙</button>
+      </oas-popover>
+    </oas-modal>`,
+    '__qa_odp_modal_popover_trap__',
+  )
+
+  const deepActiveId = () =>
+    page.evaluate(() => {
+      let el = document.activeElement as HTMLElement | null
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement as HTMLElement
+      return el?.id ?? ''
+    })
+
+  for (const mode of [
+    { modalId: 'm-pf', popId: 'pf-pop', trigId: 'pf-trigger', aId: 'pf-a', bId: 'pf-b' },
+    { modalId: 'm-pf-tl', popId: 'pf-pop-tl', trigId: 'pf-trigger-tl', aId: 'pf-a-tl', bId: 'pf-b-tl' },
+  ]) {
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.modalId)
+    await page.waitForFunction((id) => {
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === document.getElementById(id),
+      )
+      return !!host?.shadowRoot?.querySelector('[part="dialog"]')
+    }, mode.modalId)
+
+    for (const trigger of ['focus', 'click'] as const) {
+      for (const trapMode of ['trap-focus', 'modal'] as const) {
+        await page.evaluate(
+          ({ popId, trigId, trigger, trapMode }) => {
+            const pop = document.getElementById(popId)!
+            pop.setAttribute('trigger', trigger)
+            pop.toggleAttribute('trap-focus', trapMode === 'trap-focus')
+            pop.toggleAttribute('modal', trapMode === 'modal')
+            if (trigger === 'focus') document.getElementById(trigId)!.focus()
+          },
+          { ...mode, trigger, trapMode },
+        )
+        if (trigger === 'click') {
+          await page.evaluate((trigId) => document.getElementById(trigId)!.click(), mode.trigId)
+        }
+        await page.waitForFunction((popId) => document.getElementById(popId)!.hasAttribute('open'), mode.popId)
+
+        // 末项 Tab → 内层首项，popover 不误关
+        await page.evaluate((bId) => document.getElementById(bId)!.focus(), mode.bId)
+        await page.keyboard.press('Tab')
+        expect(await deepActiveId(), `${mode.modalId} ${trigger}/${trapMode} 末项 Tab 回内层首项`).toBe(mode.aId)
+        expect(
+          await page.evaluate((popId) => document.getElementById(popId)!.hasAttribute('open'), mode.popId),
+          `${mode.modalId} ${trigger}/${trapMode} 末项 Tab 后 popover 保持打开`,
+        ).toBe(true)
+
+        // 首项 Shift+Tab → 内层末项，popover 不误关
+        await page.keyboard.press('Shift+Tab')
+        expect(await deepActiveId(), `${mode.modalId} ${trigger}/${trapMode} 首项 Shift+Tab 回内层末项`).toBe(mode.bId)
+        expect(
+          await page.evaluate((popId) => document.getElementById(popId)!.hasAttribute('open'), mode.popId),
+          `${mode.modalId} ${trigger}/${trapMode} 首项 Shift+Tab 后 popover 保持打开`,
+        ).toBe(true)
+
+        if (trigger === 'click') {
+          // click 触发：Esc 收 popover 且不连带关 modal
+          await page.keyboard.press('Escape')
+        } else {
+          // focus 触发：焦点移回 modal 关闭钮（focusout 收 popover，不归焦触发器防 focus 重开）
+          await page.evaluate((modalId) => {
+            const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+              (h) =>
+                (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner ===
+                document.getElementById(modalId),
+            )!
+            host.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.focus()
+          }, mode.modalId)
+        }
+        await page.waitForFunction((popId) => !document.getElementById(popId)!.hasAttribute('open'), mode.popId)
+        expect(await page.evaluate((id) => document.getElementById(id)!.hasAttribute('visible'), mode.modalId)).toBe(
+          true,
+        )
+      }
+    }
+
+    await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), mode.modalId)
+    await page.waitForFunction(
+      (id) =>
+        ![...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].some(
+          (h) =>
+            (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner ===
+            document.getElementById(id),
+        ),
+      mode.modalId,
+    )
+  }
+  expect(consoleOf(page)).toEqual([])
+})
+
 test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁出全屏元素且保引用保焦点，显式 append-to 不迁移', async ({
   page,
 }) => {
