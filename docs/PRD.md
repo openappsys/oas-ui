@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：单测环境分流与 IME 守卫统一及 CI 红项修复
+
+- 形态：① **单测环境分流**：`vitest.config.ts` 以 `test.projects` 划分 `node`（75 个经 import 闭包静态核查与实跑验证的纯逻辑测试，最小 setup 仅注册内置图标集）与 `dom`（`happy-dom` 默认兜底，新增测试零配置安全落入），两项目可独立运行并共享 `VITEST_MAX_WORKERS` 上限。② **IME 组合态守卫归一**：`@oas-ui/core` 新增 `isImeKeyEvent` 纯谓词（`Boolean(e.isComposing) || e.keyCode === 229`，覆盖旧 Safari/IME 组合态 `isComposing` 未置位场景）与 `./ime` 子路径导出；删除 4 处私有拷贝、收敛 20 余处裸 `isComposing` 判定，附静态扫描守卫防回流。③ **模态级联受控语义修正**：`oas-modal` 关闭边沿级联收起跳过 `oas-tooltip` / `oas-popover` / `oas-popconfirm` 的 `virtual` 虚锚点模式（`open` 由宿主完全控制，与 Esc 层/外点关闭同口径），非 `virtual` 浮层保持级联静默收起。④ **高并发 e2e 与体积档位加固**：`message-scroller` 可见性 demo 补 `auto-scroll` 承接首帧后追加行；WebKit 原位 Tab 焦点断言改条件轮询；全量入口链 gzip 天花板按归因由 1330 KB 微调至 1360 KB。
+- 边界与不做项：不引入包装型 IME keydown hook（保留各输入组件 `compositionstart/end` 受控值同步通道，不与 keydown 命令守卫混同）；不把 `select` / `tree-select` / `command` 等表示「虚拟滚动」的 `virtual` 属性误豁免级联收起；不放宽任何既有测试断言或跳过用例；体积基线 `docs/perf-baseline.json` 不随平台差异自动改写。
+- 验收：全量单测文件数与用例数不少于基线（449 → 450 文件，16,322 → 16,331 用例）且全绿；`modal` 内 `virtual` 受控浮层在 Esc 关闭 modal 后保持 `open`，普通浮层照常收起；`message-scroller` 初始贴底且上翻不拉回；`pnpm perf:size`、`typecheck`、`format:check`、`docs:check`、`trace` 全绿。
+
+---
+
 ## 未发布：menubar 子菜单默认 portal 与嵌入边界终稿
 
 - 形态：① **子菜单默认 portal**：`oas-menubar` 新增 `portal` 属性（缺省 `on`，`off` 回退局部 `absolute`）与 `append-to`（非空优先于 `portal` 开关，选择器未命中回退原位）；桌面模式（非移动汉堡）、宿主直连 `document` 且（显式 `append-to` 命中或 `portal="on"`）时，打开的各级子菜单（一级下拉、收纳弹层「···」、多级嵌套子菜单）经共享 `mountOverlayPortal` 挂入全屏感知的默认 portal 宿主，逃逸祖先 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 捕获与裁剪；显式 `append-to` 优先挂入指定容器（`portal="off"` 时同样生效）；移动端汉堡面板、SSR、内嵌他组件 shadow（`getRootNode() !== document`）恒原位，未设有效 `append-to` 的 `portal="off"` 回退组件 shadow 原位。② **深度有序会话与还原**：按子菜单逻辑深度记录会话、锚点（一级为触发器按钮、嵌套为父项 `li`）与层级；关闭、收敛、`items` 重建与断连均按深度从深到浅销毁会话并把面板还回锚点，原位 CSS 零内联残留、零孤儿 `.oas-portal-menubar` 宿主。③ **跨宿主悬停桥与定位**：portal 下菜单栏 `mouseleave` 改为 120ms 延迟收起，进入菜单栏或任一子菜单 portal 宿主取消定时器，嵌套项 `mouseenter` 同步取消；portal 态以锚点视口矩形与可视带（8px 安全边距）计算 `position: fixed` 物理坐标，复用既有 `flip-left/right/up/down` 判定并夹取进可视带，清掉冲突逻辑 inset；原位态清空全部定位内联属性。④ **键盘、焦点与共享 Esc 层**：面板查询、键盘导航、Tab 循环与勾选同步覆盖「组件 shadow + 活跃子菜单宿主 shadow」，Tab 陷阱按逐层下钻的真实焦点判定；开态接入共享 `pushEscapeLayer`，Esc 收起整条级联、焦点在菜单内回焦顶级项、在菜单外不抢焦，按是否有实际收起决定是否消费（不穿透底层 modal）；桌面 portal 开态外点 `pointerdown` 收起（路径含组件或任一子菜单宿主则豁免）。⑤ **嵌入边界定稿**：修订前次「`menubar` 多级子菜单不做 portal」定夺，`menubar` 纳入默认 portal 覆盖清单；其余不做项维持（非模态浮层全面 `top-layer` 化、`slider` 值气泡 portal 化、竖排物理方位翻转、缩放画布等比缩放、跨 iframe/document、第三方 z-index 竞争均不做）。
