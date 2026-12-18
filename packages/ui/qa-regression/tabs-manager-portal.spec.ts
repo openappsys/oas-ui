@@ -4,11 +4,11 @@
 //   捕获祖先改写包含块）、键盘 ↑/↓ roving 正常、Escape 关闭还原宿主 shadow、宿主回收
 //   无孤儿、全程 console 零告警。
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 /** 注入带 transform 捕获祖先的 tabs 实例（context-menu；portal 缺省即 on，显式写出为语义自明） */
 async function mountCaptured(page: import('@playwright/test').Page): Promise<void> {
-  await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })
+  await gotoFixture(page, { waitFor: ['oas-tabs'] })
   await page.evaluate(() => {
     const box = document.createElement('div')
     box.id = 'ctx-portal-capture'

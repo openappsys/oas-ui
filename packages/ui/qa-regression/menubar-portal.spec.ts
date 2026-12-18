@@ -5,14 +5,8 @@
 // - 外点 / Esc 收起，普通与 top-layer modal 内 Esc 只收菜单不关 modal；
 // - 键盘跨级导航与 Tab 循环；checkbox/radio 连续勾选不收起；
 // - portal="off"、移动端汉堡对照不退化；全程 console / pageerror 零告警。
-import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页直接加载 */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-/** packages/theme/index.css：主题 token（fixture 内联保证组件样式正常解析） */
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture } from './helpers'
 
 const ITEMS = JSON.stringify([
   {
@@ -46,33 +40,9 @@ const ITEMS = JSON.stringify([
   },
 ])
 
-/** 独立 fixture 页：加载真实构建产物 + 主题 token，收集全部 console/pageerror */
+/** 独立 fixture 页（共享轻量通道）：加载真实构建产物 + 主题 token，收集全部 console/pageerror */
 async function openFixture(page: Page, body: string): Promise<string[]> {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
-    errors.push(`${msg.type()}: ${msg.text()}`)
-  })
-  await page.route('**/__qa_menubar_portal_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route('**/__qa_menubar_portal_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}
-        html, body { margin: 0; padding: 0; }
-      </style></head><body>${body}<script type="module">import '/__qa_menubar_portal_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_menubar_portal_page__')
-  await page.waitForFunction(
-    () => customElements.get('oas-menubar') != null && customElements.get('oas-modal') != null,
-    null,
-    { timeout: 15000 },
-  )
-  return errors
+  return gotoFixture(page, { body, waitFor: ['oas-menubar', 'oas-modal'] })
 }
 
 /** 真实鼠标点击（JS 读视口坐标后派发真实鼠标事件，走 hit-test 完整路径） */

@@ -5,41 +5,15 @@
 // - 菜单关闭后再按 Esc：modal 正常关闭（不吞 Esc、无幽灵层）；
 // - 全程 console / pageerror 零告警。
 import { test, expect, type Page } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
+import { gotoFixture } from './helpers'
 
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页直接加载 */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-
-/** 独立 fixture 页：路由空 HTML（charset=utf-8）+ 模块脚本加载构建产物 */
+/** 独立 fixture 页（共享轻量通道）：最小 HTML + 主题 token + 构建产物 */
 async function openFixture(page: Page, body: string): Promise<string[]> {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    // 引擎级无关提示（与组件行为无关）过滤
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
-    errors.push(`${msg.type()}: ${msg.text()}`)
+  return gotoFixture(page, {
+    body,
+    extraCss: '.tabs-wrap { width: 320px; }',
+    waitFor: ['oas-modal', 'oas-tabs'],
   })
-  await page.route('**/__qa_tabs_esc_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route('**/__qa_tabs_esc_page__', (route) =>
-    route.fulfill({
-      // 无 charset 的 text/html 会被按 latin1 解码：fixture 里的中文全乱码
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
-        html, body { margin: 0; padding: 0; }
-        .tabs-wrap { width: 320px; }
-      </style></head><body>${body}<script type="module">import '/__qa_tabs_esc_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_tabs_esc_page__')
-  await page.waitForFunction(
-    () => customElements.get('oas-modal') != null && customElements.get('oas-tabs') != null,
-    null,
-    { timeout: 15000 },
-  )
-  return errors
 }
 
 /** 等 modal 的 portal 宿主出现且面板过渡到打开静息态 */

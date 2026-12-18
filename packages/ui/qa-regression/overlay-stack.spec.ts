@@ -6,7 +6,7 @@
 // 3) tour 直接写 body.style.overflow='' 抹掉宿主已有的 inline 值。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture } from './helpers'
 
 /** 注入一个打开态的 modal + drawer（两者均由文档站全局注册） */
 async function openBoth(page: import('@playwright/test').Page): Promise<void> {
@@ -30,8 +30,7 @@ async function openBoth(page: import('@playwright/test').Page): Promise<void> {
 }
 
 test('浮层 Esc 层栈：modal + drawer 同开时一次 Esc 只关一层（不再连带全关）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal', 'oas-drawer'] })
   await openBoth(page)
 
   const visibleCount = () =>
@@ -53,8 +52,7 @@ test('浮层 Esc 层栈：modal + drawer 同开时一次 Esc 只关一层（不�
 })
 
 test('浮层滚动锁交叉：modal 关闭后 body 仍锁（drawer 持锁），全部关闭恢复宿主 inline 原值', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal', 'oas-drawer'] })
   // 宿主已有 inline overflow：关闭后必须恢复 'scroll'（tour 曾把它抹成 ''）
   await page.evaluate(() => {
     document.body.style.overflow = 'scroll'
@@ -74,8 +72,7 @@ test('浮层滚动锁交叉：modal 关闭后 body 仍锁（drawer 持锁），�
 })
 
 test('tour lock-scroll：关闭后恢复宿主 inline overflow 原值（不抹成空）', async ({ page }) => {
-  await page.goto('/components/tour.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-tour')
+  await gotoFixture(page, { waitFor: ['oas-tour'] })
   await page.evaluate(() => {
     document.body.style.overflow = 'scroll'
     document.getElementById('e2e-tour-lock')?.remove()
@@ -92,8 +89,7 @@ test('tour lock-scroll：关闭后恢复宿主 inline overflow 原值（不抹�
 })
 
 test('浮层断开/重连对称：打开态重连后重获滚动锁与 Esc 层，二次断开不遗留', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal', 'oas-drawer'] })
   await page.evaluate(() => {
     document.getElementById('e2e-stack-reconnect')?.remove()
     const modal = document.createElement('oas-modal')
@@ -127,8 +123,7 @@ test('浮层断开/重连对称：打开态重连后重获滚动锁与 Esc 层�
 })
 
 test('dropdown/context-menu 打开态断开重连后 Esc 仍可关闭（wasOpen 边沿重置）', async ({ page }) => {
-  await page.goto('/components/dropdown.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-dropdown')
+  await gotoFixture(page, { waitFor: ['oas-dropdown'] })
   await page.evaluate(() => {
     document.getElementById('e2e-reconnect-dd')?.remove()
     const d = document.createElement('oas-dropdown')
@@ -153,8 +148,7 @@ test('dropdown/context-menu 打开态断开重连后 Esc 仍可关闭（wasOpen 
     timeout: 5000,
   })
 
-  await page.goto('/components/context-menu.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-context-menu')
+  await gotoFixture(page, { waitFor: ['oas-context-menu'] })
   await page.evaluate(() => {
     document.getElementById('e2e-reconnect-cm')?.remove()
     const cm = document.createElement('oas-context-menu') as HTMLElement & { show: (x: number, y: number) => void }

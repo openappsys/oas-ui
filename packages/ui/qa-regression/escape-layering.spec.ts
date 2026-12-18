@@ -13,7 +13,7 @@
 // 5) curtain（aria-modal 模态）shadow/portal 宿主本地拦截 Esc 抢占插槽内 popover 的 Esc 归属权
 //    （第一次 Esc 误关 curtain、popover 悬空）——curtain 开态压入共享 Esc 层逐层退出。
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 declare global {
   interface Window {
@@ -200,8 +200,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('modal 内 searchable select：Esc 逐层退出（先关面板再关 modal）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-select', { searchable: '', portal: 'off', options: SELECT_OPTIONS })
   await openSearchableSelect(page, SELECT_SCOPE)
   expect(await page.evaluate(modalOpen()), '前置：modal 开').toBe(true)
@@ -217,8 +216,7 @@ test('modal 内 searchable select：Esc 逐层退出（先关面板再关 modal�
 })
 
 test('modal 内已收起的 select（焦点在 trigger）：Esc 直接关 modal（关闭态不吞 Esc）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-select', { searchable: '', portal: 'off', options: SELECT_OPTIONS })
   await openSearchableSelect(page, SELECT_SCOPE)
   // trigger 点击收面板，焦点留在 trigger
@@ -230,8 +228,7 @@ test('modal 内已收起的 select（焦点在 trigger）：Esc 直接关 modal�
 })
 
 test('modal 内 color-picker：Esc 逐层退出（先关色板面板再关 modal）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-color-picker', { value: '#0b6cff' })
   await clickInnerTrigger(page, CP_SCOPE, 'oas-color-picker', 'button[part="trigger"]')
   await page.waitForFunction((expr) => eval(expr) === true, innerOpenAttr(CP_SCOPE, 'oas-color-picker'), {
@@ -247,8 +244,7 @@ test('modal 内 color-picker：Esc 逐层退出（先关色板面板再关 modal
 })
 
 test('modal 内 color-picker 焦点悬空 body（WebKit 点击不聚焦形态）：Esc 只关 color-picker', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   // modal 打开后宿主直接写 open 展开（不点击 → 焦点保持在 body，模拟 WebKit 点击不移动焦点的形态；
   // 开态展开使 color-picker Esc 层压在已打开的 modal 之上，不依赖初始标记解析先后）
   await mountModalWith(page, 'oas-color-picker', { value: '#0b6cff' })
@@ -271,8 +267,7 @@ test('modal 内 color-picker 焦点悬空 body（WebKit 点击不聚焦形态）
 })
 
 test('modal 内 popover：Esc 逐层退出（先关面板再关 modal）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-popover', { title: '浮层', placement: 'bottom' })
   // 点击触发按钮（popover 的默认插槽 button；焦点是否移动不影响——popover Esc 走共享层栈）
   await page.evaluate(
@@ -297,8 +292,7 @@ test('modal 内 popover：Esc 逐层退出（先关面板再关 modal）', async
 test('modal 内 popover（append-to=body）：开→Esc 关→立即重开→Esc 再关（portal 挂拆往复后 Esc 层栈配平）', async ({
   page,
 }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-popover', { title: '浮层', placement: 'bottom', 'append-to': 'body' })
   const openPopover = async (): Promise<void> => {
     await page.evaluate(
@@ -330,8 +324,7 @@ test('modal 内 popover（append-to=body）：开→Esc 关→立即重开→Esc
 })
 
 test('modal 内 date-picker：Esc 逐层退出（先关日历面板再关 modal）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-date-picker', { portal: 'off' })
   // 点击展开并聚焦输入框（真实键盘 Esc 走 trigger 通道；不依赖点击聚焦的平台行为）
   await clickInnerTrigger(page, DP_SCOPE, 'oas-date-picker', 'input[part="trigger"]', true)
@@ -346,8 +339,7 @@ test('modal 内 date-picker：Esc 逐层退出（先关日历面板再关 modal�
 })
 
 test('drawer 内 color-picker：Esc 逐层退出', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountDrawerWith(page, 'oas-color-picker', { value: '#0b6cff' })
   await clickInnerTrigger(page, DRAWER_SCOPE, 'oas-color-picker', 'button[part="trigger"]')
   await page.waitForFunction((expr) => eval(expr) === true, innerOpenAttr(DRAWER_SCOPE, 'oas-color-picker'), {
@@ -365,8 +357,7 @@ test('drawer 内 color-picker：Esc 逐层退出', async ({ page }) => {
 })
 
 test('drawer 内 searchable select：Esc 逐层退出', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountDrawerWith(page, 'oas-select', { searchable: '', portal: 'off', options: SELECT_OPTIONS })
   await openSearchableSelect(page, DRAWER_SCOPE)
 
@@ -379,8 +370,7 @@ test('drawer 内 searchable select：Esc 逐层退出', async ({ page }) => {
 })
 
 test('isComposing 的 Esc 两层都不关（IME 组合取消组词）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-color-picker', { value: '#0b6cff', open: '' })
   await page.waitForFunction((expr) => eval(expr) === true, innerOpenAttr(CP_SCOPE, 'oas-color-picker'), {
     timeout: 5000,
@@ -418,8 +408,7 @@ const menuSearchValue = (): string =>
   `(() => { const el = window.__ovlInner('${MENU_SCOPE}', 'oas-menu'); return el?.shadowRoot?.querySelector('.menu-search-input')?.value ?? null })()`
 
 test('modal 内 dropdown（真实焦点在内层菜单）：Esc 逐层退出', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(
     page,
     'oas-dropdown',
@@ -457,8 +446,7 @@ test('modal 内 dropdown（真实焦点在内层菜单）：Esc 逐层退出', a
 })
 
 test('modal 内 context-menu（真实焦点在内层菜单）：Esc 逐层退出', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(
     page,
     'oas-context-menu',
@@ -485,8 +473,7 @@ test('modal 内 context-menu（真实焦点在内层菜单）：Esc 逐层退出
 })
 
 test('modal 内 searchable menu（真实焦点在搜索框）：Esc 先清词再关 modal', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await mountModalWith(page, 'oas-menu', {
     searchable: '',
     items: JSON.stringify([
@@ -517,8 +504,7 @@ test('modal 内 searchable menu（真实焦点在搜索框）：Esc 先清词再
 // curtain 此前在 shadow/portal 宿主上无条件拦截 Esc，插槽内 popover 打开时第一次 Esc
 // 误关 curtain、popover 悬空。现 curtain 开态压入共享 Esc 层，逐层退出。
 test('curtain 内插槽 popover：Esc 逐层退出（先关 popover 再关 curtain）', async ({ page }) => {
-  await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
-  await up(page, 'oas-modal')
+  await gotoFixture(page, { waitFor: ['oas-modal'] })
   await page.evaluate(
     ({ id }) => {
       document.getElementById(id)?.remove()
