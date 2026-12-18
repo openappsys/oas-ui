@@ -4866,6 +4866,46 @@ describe('OASPopover 默认 portal（缺省 portal="on"）', () => {
     expect(panelOf(el).hasAttribute('aria-modal')).toBe(false)
   })
 
+  it('默认 portal：复用会话普通 update 不覆写挂载期 LIFO 抬升，切 modal 重算仍保持 LIFO 在上', async () => {
+    const { registerOverlayLayer } = await import('../../shared/overlay-z.js')
+    const bgOwner = document.createElement('div')
+    const bgLayer = document.createElement('div')
+    bgLayer.style.zIndex = '1050'
+    document.body.append(bgOwner, bgLayer)
+    extraMounted.push(bgOwner, bgLayer)
+    const un = registerOverlayLayer(bgLayer, bgOwner)
+    const real = window.getComputedStyle.bind(window)
+    vi.stubGlobal('getComputedStyle', (el: Element) => {
+      if (el instanceof HTMLElement && el.hasAttribute('data-oas-popover-portal')) {
+        const raw = el.style.zIndex
+        const z = raw.includes('1040') ? '1041' : raw.includes('1000') ? '1000' : raw || '0'
+        return { getPropertyValue: (n: string) => real(el).getPropertyValue(n), zIndex: z } as CSSStyleDeclaration
+      }
+      return real(el)
+    })
+    try {
+      const el = mount({ open: '', content: '初始内容' })
+      const host = hostOf(el)!
+      expect(host.style.zIndex, '挂载期已按活跃层 LIFO 抬升至 1051').toBe('1051')
+
+      // 普通 content 更新：即使外部更高层出现，也不得在复用分支重写宿主 inline z-index
+      bgLayer.style.zIndex = '2000'
+      el.setAttribute('content', '第一次变更')
+      el.setAttribute('content', '第二次变更')
+      await Promise.resolve()
+      expect(hostOf(el)).toBe(host)
+      expect(host.style.zIndex, '普通 update 不触碰宿主 inline z-index').toBe('1051')
+
+      // 开态切 modal：先落名义档再走同源 LIFO 协调，仍高于既有 2000 层
+      el.setAttribute('modal', '')
+      expect(host.style.zIndex, '切 modal 重算保持 LIFO 在最高活跃层之上').toBe('2001')
+      expect(panelOf(el).classList.contains('oas-modal')).toBe(true)
+    } finally {
+      un()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('默认 portal + trigger="focus"：焦点从触发器迁入 portal 面板不关闭，迁出面板才关闭', () => {
     const el = mount({ trigger: 'focus', content: '焦点触发' })
     const trigger = el.querySelector('button')!

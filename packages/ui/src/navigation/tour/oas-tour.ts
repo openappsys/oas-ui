@@ -569,6 +569,8 @@ export class OASTour extends OASElement {
   private hintsEl: HTMLElement | null = null
   private hintPopupEl: HTMLElement | null = null
   private typewriterTimer: ReturnType<typeof setInterval> | null = null
+  /** 当前打字机内容标识（步骤 + 速率 + 文案）：同标识的无关 update 不清空重打 */
+  private typewriterKey = ''
   private waitTimer: ReturnType<typeof setTimeout> | null = null
   private followRaf = 0
   private followOpen = false
@@ -686,6 +688,7 @@ export class OASTour extends OASElement {
     this.unbindFollow()
     // 挂起的等待/打字机计时器与 advance 监听：断开即清，防回调在断开后重新挂监听
     this.clearTypewriter()
+    this.typewriterKey = ''
     if (this.waitTimer) {
       clearTimeout(this.waitTimer)
       this.waitTimer = null
@@ -793,6 +796,7 @@ export class OASTour extends OASElement {
     }
     this.onCleanup(() => {
       this.clearTypewriter()
+      this.typewriterKey = ''
       if (this.waitTimer) clearTimeout(this.waitTimer)
       this.unbindFollow()
       this.destroyPortal()
@@ -1061,10 +1065,11 @@ export class OASTour extends OASElement {
       if (this.hintPopupEl && root && !root.contains(this.hintPopupEl)) root.appendChild(this.hintPopupEl)
       this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
       // portal 期间面板 slot 在宿主 shadow 内，组件 light DOM 新增命名插槽不会触发面板
-      // slotchange——观察直接子节点增删触发 update 补桥接（bridgeSlots 幂等无回环）
+      // slotchange——观察直接子节点增删仅做桥接，由桥接后的 slotchange 走既有一次 update，
+      // 避免「观察器直调 update + slotchange 再 update」放大为多次完整重渲染
       if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
         this.slotBridgeObserver = new MutationObserver(() => {
-          if (this.portalSession) this.update()
+          this.portalSession?.bridgeSlots()
         })
         this.slotBridgeObserver.observe(this, { childList: true })
       }
@@ -1193,20 +1198,24 @@ export class OASTour extends OASElement {
     }
   }
 
-  /** 打字机动画：逐字渲染描述（typewriter 开关，typewriter-speed 控制速率） */
+  /** 打字机动画：逐字渲染描述（typewriter 开关，typewriter-speed 控制速率）；同步骤同文案幂等 */
   private startTypewriter(text: string): void {
-    this.clearTypewriter()
     const desc = this.popup?.querySelector<HTMLElement>('[part="desc"]')
     if (!desc) return
     // typewriter 是 opt-in 布尔属性：仅当属性在场且不为 'false' 时启用。用 `!== 'false'` 判定，
     // 故兜底值给 '' 即可（bare 写法 getAttribute 返回 ''，'' !== 'false' → 开）；给 'true' 会让
     // api:scan 把该属性默认值误标为 true（opt-in 的默认应为关）。
     const typewriterOn = this.hasAttr('typewriter') && this.getAttr('typewriter', '') !== 'false'
+    const speed = Math.max(1, Number(this.getAttr('typewriter-speed', '20')) || 20)
+    const key = `${this.currentIndex}|${typewriterOn ? speed : 0}|${text}`
+    // 同一步骤同一描述的打字中/已完成状态，无关 update（如插槽桥接触发的 slotchange）不重打
+    if (key === this.typewriterKey) return
+    this.typewriterKey = key
+    this.clearTypewriter()
     if (!typewriterOn) {
       desc.textContent = text
       return
     }
-    const speed = Math.max(1, Number(this.getAttr('typewriter-speed', '20')) || 20)
     let i = 0
     desc.textContent = ''
     this.typewriterTimer = setInterval(() => {
@@ -1829,6 +1838,7 @@ export class OASTour extends OASElement {
     }
     if (!open) {
       this.clearTypewriter()
+      this.typewriterKey = ''
       this.unbindAdvance()
       this.destroyPortal()
       this.savePersist()

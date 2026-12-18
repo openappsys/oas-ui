@@ -642,6 +642,72 @@ test('默认 portal 打开态直接断连：popover / command / tour 宿主与�
   expect(consoleOf(page)).toEqual([])
 })
 
+test('modal 内嵌默认 portal popover：挂载 LIFO 抬升后，修改 content 与切 modal 仍压在模态遮罩之上可命中', async ({
+  page,
+}) => {
+  await openFixture(
+    page,
+    `<oas-modal id="m-z" title="底层模态">
+      <p>模态正文</p>
+      <oas-popover id="p-z" title="嵌套气泡" content="初始内容">
+        <button id="p-z-btn" type="button">打开嵌套气泡</button>
+        <button slot="content" id="p-z-action" type="button">气泡内按钮</button>
+      </oas-popover>
+    </oas-modal>`,
+    '__qa_odp_modal_z__',
+  )
+  await page.evaluate(() => document.getElementById('m-z')!.setAttribute('visible', ''))
+  await waitPortaled(page, 'm-z', 'modal', '[part="dialog"]')
+
+  const btn = await centerOf(page, '#p-z-btn')
+  await page.mouse.click(btn.x, btn.y)
+  await waitPortaled(page, 'p-z', 'popover', '[part="panel"]')
+
+  const probe = () =>
+    page.evaluate((finder) => {
+      const find = eval(finder) as (i: string, c: string) => HTMLElement
+      const modalHost = find('m-z', 'modal')
+      const popHost = find('p-z', 'popover')
+      const panel = popHost.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+      const r = panel.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      const modalZ = Number(getComputedStyle(modalHost).zIndex)
+      const popZ = Number(getComputedStyle(popHost).zIndex)
+      return {
+        modalZ,
+        popZ,
+        aboveModal: Number.isFinite(popZ) && Number.isFinite(modalZ) && popZ > modalZ,
+        hitInsidePopover:
+          hit != null && (hit === popHost || popHost.contains(hit) || !!popHost.shadowRoot!.contains(hit)),
+      }
+    }, HOST_FINDER)
+
+  const opened = await probe()
+  expect(opened.aboveModal, `挂载后 popover 宿主 z(${opened.popZ}) 应高于 modal 宿主 z(${opened.modalZ})`).toBe(true)
+  expect(opened.hitInsidePopover, '面板中心命中 popover 而非模态遮罩').toBe(true)
+
+  // 修改 content 触发复用分支 update：LIFO 抬升不得被名义 calc 覆写抹掉
+  await page.evaluate(() => document.getElementById('p-z')!.setAttribute('content', '变更后的内容'))
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))))
+  const afterContent = await probe()
+  expect(
+    afterContent.aboveModal,
+    `改 content 后 popover z(${afterContent.popZ}) 仍高于 modal z(${afterContent.modalZ})`,
+  ).toBe(true)
+  expect(afterContent.hitInsidePopover, '改 content 后面板中心仍命中 popover').toBe(true)
+
+  // 开态切 modal 再切回：重算层级仍保持 LIFO 在 modal 之上且命中正常
+  await page.evaluate(() => document.getElementById('p-z')!.setAttribute('modal', ''))
+  const afterModalOn = await probe()
+  expect(afterModalOn.aboveModal).toBe(true)
+  expect(afterModalOn.hitInsidePopover).toBe(true)
+  await page.evaluate(() => document.getElementById('p-z')!.removeAttribute('modal'))
+  const afterModalOff = await probe()
+  expect(afterModalOff.aboveModal).toBe(true)
+  expect(afterModalOff.hitInsidePopover).toBe(true)
+  expect(consoleOf(page)).toEqual([])
+})
+
 test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁出全屏元素且保引用保焦点，显式 append-to 不迁移', async ({
   page,
 }) => {

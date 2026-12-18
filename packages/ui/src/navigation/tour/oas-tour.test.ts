@@ -1809,6 +1809,44 @@ describe('OASTour 默认 portal（缺省 portal="on"）', () => {
     expect((el as unknown as { slotBridgeObserver: MutationObserver | null }).slotBridgeObserver).toBe(null)
   })
 
+  it('默认 portal + typewriter：开态追加 slot="actions" 即时桥接，highlight-end 不连发且打字机不清空重打', async () => {
+    vi.useFakeTimers()
+    try {
+      const text = '这是一段用于打字机渲染的描述文本'
+      const el = mount(
+        { open: '', typewriter: 'true', 'typewriter-speed': '10' },
+        JSON.stringify([{ selector: '#step1', title: '第一步', description: text }]),
+      )
+      const desc = tourRoot(el).querySelector<HTMLElement>('[part="desc"]')!
+      vi.advanceTimersByTime(50)
+      const partial = desc.textContent ?? ''
+      expect(partial.length, '前置：打字机已打出前 5 字').toBe(5)
+      expect(partial.length).toBeLessThan(text.length)
+
+      let highlightEnds = 0
+      el.addEventListener('oas-highlight-end', () => {
+        highlightEnds++
+      })
+      const btn = document.createElement('button')
+      btn.slot = 'actions'
+      btn.textContent = '追加动作'
+      el.appendChild(btn)
+      // 仅刷新观察器微任务与 slotchange，不手动 update
+      await Promise.resolve()
+      vi.advanceTimersByTime(0)
+      await Promise.resolve()
+
+      expect(hostOfTour(el)!.querySelector('[slot="actions"]'), '追加按钮即时桥接进宿主').toBe(btn)
+      expect(highlightEnds, '一次追加至多触发一次完整 update').toBeLessThanOrEqual(1)
+      expect(desc.textContent, '打字机进度不被插槽追加清空重打').toBe(partial)
+
+      vi.advanceTimersByTime(500)
+      expect(desc.textContent).toBe(text)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('默认 portal + dialog 步骤：背景 inert 且宿主豁免，Esc 关闭后回收宿主并归还焦点', () => {
     const el = mount({}, JSON.stringify([{ selector: '#step1', title: '对话框', mode: 'dialog' }]))
     const trigger = document.createElement('button')

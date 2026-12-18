@@ -891,14 +891,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     // 注意：append-to 模式不扫——自建宿主 inline z=0 自成 stacking context，内部层级不与
     // 页面 z 竞争（扫描无收益）；且关闭态遮罩的静态 z 会泄漏进账本（关闭态 modal 的
     // mask z=1050 仍在 computed），把下拉永久抬高造成层序反转。
-    if (typeof getComputedStyle === 'function') {
-      const detected = getActiveOverlayMaxZ()
-      const maxZ = Number.isFinite(detected) ? detected : 0
-      const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)
-      if (Number.isFinite(nominal) && maxZ >= nominal) {
-        host.style.zIndex = String(maxZ + 1)
-      }
-    }
+    coordinateOverlayHostZ(host)
     activeHosts.add(host)
     // 主题联动：会话入账本 + 确保共享监听在跑（首个会话挂载启动；面板打开期间用户
     // 切 .dark / data-theme 或系统 prefers-color-scheme 变化时自动重跑 forwardVars，
@@ -1029,6 +1022,23 @@ export function getActiveOverlayMaxZ(exclude?: Element, options?: OverlayMaxZOpt
   // exclude/options 原样透传：自身子树排除与 modal 归属跳过口径保持一致。
   bumpNum(getRegisteredOverlayMaxZ(exclude, options))
   return maxZ
+}
+
+/**
+ * 对浮层宿主执行与挂载同源的 LIFO 层级协调：按当前活跃浮层最大数值 z 查询，
+ * 宿主名义 computed z 可解析且 `maxZ >= nominal` 时抬升至 `maxZ + 1`（后开/切模态的
+ * 浮层恒在既有浮层之上）；computed z 不可解析（如 happy-dom 的 calc 表达式）时跳过。
+ * 已挂载会话重算（如开态切 modal）须传 `exclude = owner`，避免把自身与自身子树内
+ * 发起的浮层计入而无限自抬。
+ */
+export function coordinateOverlayHostZ(host: HTMLElement, exclude?: Element): void {
+  if (typeof getComputedStyle !== 'function') return
+  const detected = getActiveOverlayMaxZ(exclude)
+  const maxZ = Number.isFinite(detected) ? detected : 0
+  const nominal = Number.parseInt(getComputedStyle(host).zIndex, 10)
+  if (Number.isFinite(nominal) && maxZ >= nominal) {
+    host.style.zIndex = String(maxZ + 1)
+  }
 }
 
 /** portal 宿主类名：`oas-portal-<component>`（消费方组装文档/测试用） */

@@ -5,6 +5,7 @@ import {
   getActiveOverlayMaxZ,
   getActivePortalHosts,
   isTopLayerDialogSupported,
+  coordinateOverlayHostZ,
   type OverlayPortalSession,
 } from './overlay-portal.js'
 import { registerOverlayLayer } from './overlay-z.js'
@@ -582,6 +583,36 @@ describe('shared/overlay-portal', () => {
     // 注销后回落（账本无过期条目）
     un()
     expect(getActiveOverlayMaxZ()).toBeNaN()
+  })
+
+  it('coordinateOverlayHostZ：与挂载同源 LIFO 抬升、exclude 排除自身子树、不可解析名义值跳过', () => {
+    const ownerEl = document.createElement('div')
+    const layer = document.createElement('div')
+    layer.style.zIndex = '1050'
+    document.body.append(ownerEl, layer)
+    const un = registerOverlayLayer(layer, ownerEl)
+    try {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      // 低于既有活跃层 → 抬至 max+1
+      host.style.zIndex = '1000'
+      coordinateOverlayHostZ(host)
+      expect(host.style.zIndex).toBe('1051')
+      // exclude 命中注册层 owner → 不抬升
+      host.style.zIndex = '1000'
+      coordinateOverlayHostZ(host, ownerEl)
+      expect(host.style.zIndex).toBe('1000')
+      // 高于既有活跃层 → 保持原值
+      host.style.zIndex = '1060'
+      coordinateOverlayHostZ(host)
+      expect(host.style.zIndex).toBe('1060')
+      // calc() 等 computed 不可解析环境 → NaN 守卫不改写
+      host.style.zIndex = 'calc(var(--oas-z, 1000))'
+      coordinateOverlayHostZ(host)
+      expect(host.style.zIndex).toBe('calc(var(--oas-z, 1000))')
+    } finally {
+      un()
+    }
   })
 
   // —— :scope > * 全量桥接（裸文本节点 + 原位还原）——

@@ -8,7 +8,7 @@ import { registeredPopoverCapabilities, onPopoverCapabilityRegistered } from './
 import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
-import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { coordinateOverlayHostZ, mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /** 面板与触发器的默认间距（offset 主轴缺省值，与 computePosition 的 GAP 一致） */
@@ -831,6 +831,8 @@ export class OASPopover extends OASElement {
   private portalSession: OverlayPortalSession | null = null
   /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
   private portalExplicitTarget: HTMLElement | null = null
+  /** 当前会话挂载时的 modal 态：仅开态切 modal 时才重算宿主层级，普通 update 保留挂载期 LIFO 抬升 */
+  private portalModal: boolean | null = null
   /**
    * syncPortal 重入守卫：mountOverlayPortal 内 bridgeSlots 同步搬移命名 slot 节点会触发
    * slotchange → update → syncPortal 重入，此刻 portalSession 尚未赋值仍为 null——重入
@@ -1997,7 +1999,14 @@ export class OASPopover extends OASElement {
       // 会话复用：先按 owner 最新 computed 刷新宿主转发（变量 + 继承排版上下文），再补桥接——
       // 开态期间 owner 的 computed 变化（嵌套 provider 切主题 / 宿主级变量覆写）经 update 到达
       // 这里，不刷新则面板停留旧主题/旧色。自动目标会话的挂载点迁移由共享全屏监听无损完成。
-      this.portalSession!.host.style.zIndex = this.portalZIndex()
+      // 仅 modal 态翻转时重算宿主层级（先落名义档再走同源 LIFO 协调）；普通 update 不重写
+      // inline z-index，保留挂载期（含 title 吸收嵌套 update）已完成的 LIFO 抬升。
+      const modal = this.hasAttr('modal')
+      if (this.portalModal !== modal) {
+        this.portalModal = modal
+        this.portalSession!.host.style.zIndex = this.portalZIndex()
+        coordinateOverlayHostZ(this.portalSession!.host, this)
+      }
       this.portalSession!.forwardVars()
       this.portalSession!.bridgeSlots()
       return
@@ -2019,6 +2028,7 @@ export class OASPopover extends OASElement {
     if (!session) return
     this.portalSession = session
     this.portalExplicitTarget = explicitTarget
+    this.portalModal = this.hasAttr('modal')
     // modal 遮罩与面板同宿主随迁：留在组件 shadow 会被祖先 transform / overflow:hidden 捕获裁剪，
     // 全视口遮罩退化成卡片盒。先于 panel 插入保持遮罩在下、面板在上的相对位次。
     const hostRoot = session.host.shadowRoot
@@ -2056,6 +2066,7 @@ export class OASPopover extends OASElement {
       this.portalSession = null
     }
     this.portalExplicitTarget = null
+    this.portalModal = null
   }
 
   // —— modal——
