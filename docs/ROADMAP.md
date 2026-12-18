@@ -15,7 +15,7 @@
 | [**upload 浮层 portal 与 top-layer 试点**](./PRD.md#未发布upload-浮层-portal-与-top-layer-后端试点) | upload 预览/裁剪默认 portal + modal/drawer top-layer 后端试点 | ✅ |
 | [**交互、动效与门禁加固收尾**](./PRD.md#未发布交互与动效及门禁加固收尾) | drawer reduce / i18n 幂等 / 全屏焦点 / 手势取消 / 门禁与 e2e 加固 | ✅ |
 | [**锚定浮层默认 portal 统一**](./PRD.md#未发布锚定浮层默认-portal-统一与嵌入布局契约校准) | 5 浮层组件与 breadcrumb 默认 portal + 嵌入指南校准 | ✅ |
-| [**tabs 系 Esc 层与嵌入边界收尾**](./PRD.md#未发布tabs-系浮层-esc-层补齐与嵌入边界契约收尾) | tabs more/右键菜单共享 Esc 层 + 不做项契约记档 | 🚧 |
+| [**tabs 系 Esc 层与嵌入边界收尾**](./PRD.md#未发布tabs-系浮层-esc-层补齐与嵌入边界契约收尾) | tabs more/右键菜单共享 Esc 层 + 不做项契约记档 | ✅ |
 
 ## v2.7.1（2026-12-09）
 
