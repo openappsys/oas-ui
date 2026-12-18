@@ -5,7 +5,7 @@
 // 却关不掉 tooltip，底层 modal 层收不到 Esc，一次 Esc 什么都关不掉（死锁）。
 // 修复后 virtual 模式不参与 Esc 层与模块栈；开态动态增删 virtual 时挂摘同步。
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 const TIP_ID = 'e2e-virtual-esc-tip'
 const MODAL_ID = 'e2e-virtual-esc-modal'
@@ -14,12 +14,7 @@ const modalOpen = (): string => `!!document.querySelector('oas-modal#${MODAL_ID}
 const tipOpen = (): string => `!!document.querySelector('#${TIP_ID}[open]')`
 
 test('modal 内 virtual 受控 tooltip：Esc 关 modal，受控 tooltip 不被误关', async ({ page }) => {
-  await page.goto('/components/tooltip.html', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(
-    () => customElements.get('oas-modal') != null && customElements.get('oas-tooltip') != null,
-    null,
-    { timeout: 15000 },
-  )
+  const errors = await gotoFixture(page, { waitFor: ['oas-modal', 'oas-tooltip'] })
   await page.evaluate(
     ({ mid, tid }) => {
       const modal = document.createElement('oas-modal')
@@ -46,11 +41,11 @@ test('modal 内 virtual 受控 tooltip：Esc 关 modal，受控 tooltip 不被�
   // modal 正常收到 Esc 并关闭（缺陷形态：tooltip 层消费 Esc 关不掉自己，modal 永不开）
   await page.waitForFunction((expr) => !eval(expr), modalOpen(), { timeout: 5000 })
   expect(await page.evaluate((expr) => eval(expr), tipOpen()), '受控 open 不被 Esc 误关').toBe(true)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
 test('virtual 受控 tooltip 不消费 Esc（宿主级文档监听可正常收到）', async ({ page }) => {
-  await page.goto('/components/tooltip.html', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => customElements.get('oas-tooltip') != null, null, { timeout: 15000 })
+  const errors = await gotoFixture(page, { waitFor: ['oas-tooltip'] })
   await page.evaluate(
     ({ tid }) => {
       const w = window as unknown as { __escProbe?: { fired: boolean; prevented: boolean | null } }
@@ -85,4 +80,5 @@ test('virtual 受控 tooltip 不消费 Esc（宿主级文档监听可正常收�
   expect(probe?.fired, '宿主级监听收到 Esc').toBe(true)
   expect(probe?.prevented, 'virtual tooltip 不消费 Esc（defaultPrevented=false）').toBe(false)
   expect(await page.evaluate((expr) => eval(expr), tipOpen()), '受控 open 不被误关').toBe(true)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })

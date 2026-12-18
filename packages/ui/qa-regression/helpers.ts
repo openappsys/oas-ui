@@ -1,7 +1,105 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type { Locator, Page } from '@playwright/test'
 
 // 复核回归共享工具。历次人工复核发现并修复的缺陷，固化为各组件 spec 的断言防止复发。
 // 覆盖：选中态可见性、纵向布局、圆角合并、hover 可读性、addon 属性存活、点击不滚动、demo 事件反馈。
+
+// ===== 轻量 e2e fixture 通道 =====
+//
+// 适用面：自建 DOM / 组件实例、不依赖文档站 demo 的纯交互与边界回归 spec。
+// 做法：page.route 在虚拟路径下直出最小 HTML（内联主题 token + 可选 body）+ 加载真实构建产物
+// packages/ui/dist/cdn.js（IIFE 自包含，注册全部组件、与文档站同一份源码产物）。
+// 与文档站双轨共存：smoke / dark / visual / console-sweep / demo-coverage / docs-nav / llms / a11y
+// 等验证文档站与 demo 本身的 spec 继续走真实文档页，不得迁入本通道。
+//
+// 为什么不改写文档站 HTML：文档站产物是哈希 chunk + 全站运行时，正则改写脆弱；虚拟路由直出
+// 最小页面既不改产物，也不依赖构建哈希，且与既有独立 fixture spec 的机制一致（统一收口到这里）。
+// 语义等价保障：主题 token 真实注入（亮/暗走 data-theme 属性）、RTL 走 html dir 属性、组件为真实
+// 构建产物（shadow DOM / portal / 跨 shadow 焦点 / CSS 变量全部真实工作）、console 与 pageerror
+// 由本通道统一收集返回。
+
+const FIXTURE_PAGE_URL = '/__oas_fixture_page__'
+const FIXTURE_CDN_URL = '/__oas_fixture_cdn__/cdn.js'
+/** packages/ui/dist/cdn.js：自包含构建产物（全量组件注册） */
+const builtCdnPath = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
+/** packages/theme/index.css：主题 token（fixture 内联，保证组件样式正常解析） */
+const themeCssPath = fileURLToPath(new URL('../../theme/index.css', import.meta.url))
+let themeCssCache: string | null = null
+function fixtureThemeCss(): string {
+  return (themeCssCache ??= readFileSync(themeCssPath, 'utf8'))
+}
+
+/** 引擎级无关提示（与组件行为无关），既有独立 fixture spec 同口径过滤 */
+const FIXTURE_CONSOLE_IGNORE = /scroll-linked positioning effect/i
+
+export interface FixtureOptions {
+  /** 注入页面 body 的初始 HTML（缺省为空，由用例自行动态挂载） */
+  body?: string
+  /** 文档根主题：设置 html[data-theme]（缺省亮色） */
+  theme?: 'light' | 'dark'
+  /** 文档根方向：设置 html[dir]（RTL 回归用） */
+  dir?: 'ltr' | 'rtl'
+  /** 额外 head 样式（追加在主题 token 之后） */
+  extraCss?: string
+  /** 等待这些自定义元素注册完成（缺省仅等待构建产物加载完成标记） */
+  waitFor?: string[]
+  /** 额外过滤 console 文本（缺省仅过滤引擎级滚动联动提示） */
+  ignoreConsole?: RegExp
+}
+
+const fixtureHtmlByPage = new WeakMap<Page, string>()
+const fixtureErrorsByPage = new WeakMap<Page, string[]>()
+
+function buildFixtureHtml(options: FixtureOptions): string {
+  const rootAttrs = [options.dir ? `dir="${options.dir}"` : '', options.theme ? `data-theme="${options.theme}"` : '']
+    .filter(Boolean)
+    .join(' ')
+  const extraCss = options.extraCss ? `<style>${options.extraCss}</style>` : ''
+  return `<!doctype html><html lang="zh-CN"${rootAttrs ? ` ${rootAttrs}` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${fixtureThemeCss()}
+html, body { margin: 0; padding: 0; }</style>${extraCss}</head><body>${options.body ?? ''}<script type="module">import '${FIXTURE_CDN_URL}'; window.__oasFixtureReady = true</script></body></html>`
+}
+
+/**
+ * 导航到轻量 fixture 页面并等待构建产物加载 + 指定组件注册完成。
+ * 返回本页 console error/warning 与 pageerror 收集数组（同一 page 多次调用复用同一数组与路由）。
+ */
+export async function gotoFixture(page: Page, options: FixtureOptions = {}): Promise<string[]> {
+  fixtureHtmlByPage.set(page, buildFixtureHtml(options))
+  let errors = fixtureErrorsByPage.get(page)
+  if (!errors) {
+    errors = []
+    fixtureErrorsByPage.set(page, errors)
+    const ignore = options.ignoreConsole ?? FIXTURE_CONSOLE_IGNORE
+    page.on('pageerror', (e) => errors!.push(`pageerror: ${e.message}`))
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error' && msg.type() !== 'warning') return
+      if (ignore.test(msg.text())) return
+      errors!.push(`${msg.type()}: ${msg.text()}`)
+    })
+    await page.route('**/__oas_fixture_cdn__/**', (route) =>
+      route.fulfill({ path: builtCdnPath, contentType: 'text/javascript; charset=utf-8' }),
+    )
+    await page.route('**/__oas_fixture_page__', (route) =>
+      route.fulfill({
+        // 无 charset 的 text/html 会被按 latin1 解码：fixture 里的中文全乱码
+        contentType: 'text/html; charset=utf-8',
+        body: fixtureHtmlByPage.get(page)!,
+      }),
+    )
+  }
+  await page.goto(FIXTURE_PAGE_URL, { waitUntil: 'domcontentloaded' })
+  const waitFor = options.waitFor ?? []
+  await page.waitForFunction(
+    (tags) => {
+      if ((window as unknown as { __oasFixtureReady?: boolean }).__oasFixtureReady !== true) return false
+      return tags.every((t) => customElements.get(t) != null)
+    },
+    waitFor,
+    { timeout: 15000 },
+  )
+  return errors
+}
 
 // 等待组件 upgrade 完成：要求「已挂载 + shadowRoot 就绪」，不要求可见。
 // 浮层类组件（drawer/modal/tooltip）关闭时宿主盒 0×0，等 visible 会超时——旧实现靠
