@@ -1029,6 +1029,114 @@ test('modal 焦点陷阱让位内层 popover[trap-focus] / [modal]：边界 Tab 
   expect(consoleOf(page)).toEqual([])
 })
 
+test('嵌套 modal 被外层默认 portal 搬移重连后：Tab 回绕 / Enter 确认 / Esc 只关内层且反复开关零重复监听', async ({
+  page,
+}) => {
+  await openFixture(
+    page,
+    `<oas-modal id="m-nest-outer" title="外层模态">
+      <oas-modal id="m-nest-inner" confirm-on-enter title="内层模态">
+        <div id="nest-inner-box" tabindex="0">非按钮焦点</div>
+      </oas-modal>
+    </oas-modal>
+    <oas-modal id="m-nest-off-outer" portal="off" title="原位外层">
+      <oas-modal id="m-nest-off-inner" confirm-on-enter title="原位内层">
+        <div id="nest-off-box" tabindex="0">非按钮焦点</div>
+      </oas-modal>
+    </oas-modal>`,
+    '__qa_odp_nested_modal_reconnect__',
+  )
+
+  const deepFocus = () =>
+    page.evaluate(() => {
+      let el = document.activeElement as HTMLElement | null
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement as HTMLElement
+      return { isBody: el === document.body || el === null, part: el?.getAttribute('part') ?? '', id: el?.id ?? '' }
+    })
+  const dialogReady = (id: string) => {
+    const el = document.getElementById(id)!
+    if (!el.hasAttribute('visible')) return false
+    const host =
+      el.getAttribute('portal') === 'off'
+        ? el
+        : [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+            (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+          )
+    return !!host?.shadowRoot?.querySelector('[part="dialog"]')
+  }
+  const waitDialogReady = (id: string) => page.waitForFunction(dialogReady, id)
+  const waitClosed = (id: string) =>
+    page.waitForFunction((mid) => {
+      const el = document.getElementById(mid) as (HTMLElement & { closing?: boolean }) | null
+      return !el || (!el.hasAttribute('visible') && !el.closing)
+    }, id)
+
+  for (const mode of [
+    { outerId: 'm-nest-outer', innerId: 'm-nest-inner', boxId: 'nest-inner-box' },
+    { outerId: 'm-nest-off-outer', innerId: 'm-nest-off-inner', boxId: 'nest-off-box' },
+  ]) {
+    await page.evaluate((id) => {
+      const inner = document.getElementById(id === 'm-nest-outer' ? 'm-nest-inner' : 'm-nest-off-inner')!
+      ;(window as unknown as { __nestOkCount?: number }).__nestOkCount = 0
+      inner.addEventListener('oas-ok', () => {
+        ;(window as unknown as { __nestOkCount?: number }).__nestOkCount!++
+      })
+      document.getElementById(id)!.setAttribute('visible', '')
+    }, mode.outerId)
+    await waitDialogReady(mode.outerId)
+
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.innerId)
+    await waitDialogReady(mode.innerId)
+
+    // Tab 在 inner 圈末回绕，不掉 BODY
+    await page.evaluate((innerId) => {
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) =>
+          (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner ===
+          document.getElementById(innerId),
+      )!
+      host.shadowRoot!.querySelector<HTMLElement>('[part="ok"]')!.focus()
+    }, mode.innerId)
+    await page.keyboard.press('Tab')
+    const afterTab = await deepFocus()
+    expect(afterTab.isBody, `${mode.innerId} Tab 不落地 BODY`).toBe(false)
+    expect(afterTab.part).not.toBe('ok')
+
+    // 非按钮焦点按 Enter：confirm-on-enter 派发 oas-ok 并关闭内层
+    await page.evaluate((boxId) => document.getElementById(boxId)!.focus(), mode.boxId)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((id) => !document.getElementById(id)!.hasAttribute('visible'), mode.innerId)
+    expect(await page.evaluate(() => (window as unknown as { __nestOkCount?: number }).__nestOkCount)).toBe(1)
+    expect(await page.evaluate((id) => document.getElementById(id)!.hasAttribute('visible'), mode.outerId)).toBe(true)
+
+    // 反复开关外层 3 次（触发 inner 随外层 portal 拆/建反复断连重连）
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), mode.outerId)
+      await waitClosed(mode.outerId)
+      await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.outerId)
+      await waitDialogReady(mode.outerId)
+    }
+
+    // 重开内层：Enter 恰好再触发一次 oas-ok（无重复监听），再开按 Esc 只关内层
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.innerId)
+    await waitDialogReady(mode.innerId)
+    await page.evaluate((boxId) => document.getElementById(boxId)!.focus(), mode.boxId)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((id) => !document.getElementById(id)!.hasAttribute('visible'), mode.innerId)
+    expect(await page.evaluate(() => (window as unknown as { __nestOkCount?: number }).__nestOkCount)).toBe(2)
+
+    await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), mode.innerId)
+    await waitDialogReady(mode.innerId)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction((id) => !document.getElementById(id)!.hasAttribute('visible'), mode.innerId)
+    expect(await page.evaluate((id) => document.getElementById(id)!.hasAttribute('visible'), mode.outerId)).toBe(true)
+
+    await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), mode.outerId)
+    await waitClosed(mode.outerId)
+  }
+  expect(consoleOf(page)).toEqual([])
+})
+
 test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁出全屏元素且保引用保焦点，显式 append-to 不迁移', async ({
   page,
 }) => {

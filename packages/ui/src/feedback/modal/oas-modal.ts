@@ -561,6 +561,8 @@ export class OASModal extends OASElement {
    * 常规态（isOpen 本就 false，复位无操作，update 无边沿）。
    */
   protected override onReconnect(): void {
+    // 外层默认 portal 打开会物理搬移内层 modal 触发断连重连：cleanup 已摘除全局监听，须幂等重绑
+    this.bindGlobalListeners()
     if (this.hasAttr('visible') && this.isOpen && !modalStack.includes(this)) this.isOpen = false
   }
 
@@ -863,45 +865,57 @@ export class OASModal extends OASElement {
     this.footerSlot?.addEventListener('slotchange', () => this.update())
     this.descriptionSlot?.addEventListener('slotchange', () => this.update())
     this.mediaSlot?.addEventListener('slotchange', () => this.update())
-    this.onCleanup(() => {
-      document.removeEventListener('pointermove', this.onDrag)
-      document.removeEventListener('pointerup', this.endDrag)
-      if (this.triggerEl) {
-        this.triggerEl.removeEventListener('click', this.onTriggerClick)
-        this.triggerEl = null
+    this.bindGlobalListeners()
+  }
+
+  // P22：capture 阶段记录指针位置（先于宿主 click 处理器触发，作为动画原点候选）
+  private recordPointer = (e: Event): void => {
+    const pe = e as PointerEvent
+    this.pointerX = pe.clientX
+    this.pointerY = pe.clientY
+    this.pointerTime = performance.now()
+  }
+
+  // P19 fullscreen-breakpoint：视口尺寸变化时重算全屏态（仅在打开期间重算，避免空转）
+  private onWindowResize = (): void => {
+    if (this.hasAttr('visible')) this.update()
+  }
+
+  private onDocumentKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Enter') {
+      // P21 confirm-on-enter：显式开启 + 无文本输入控件 + 焦点不在原生按钮上时回车=确定
+      if (this.shouldConfirmOnEnter()) {
+        e.preventDefault()
+        this.pressOk()
       }
-    })
-
-    // P22：capture 阶段记录指针位置（先于宿主 click 处理器触发，作为动画原点候选）
-    const recordPointer = (e: Event): void => {
-      const pe = e as PointerEvent
-      this.pointerX = pe.clientX
-      this.pointerY = pe.clientY
-      this.pointerTime = performance.now()
+      return
     }
-    document.addEventListener('pointerdown', recordPointer, true)
-    this.onCleanup(() => document.removeEventListener('pointerdown', recordPointer, true))
+    if (e.key === 'Tab') this.trapFocus(e)
+  }
 
-    // P19 fullscreen-breakpoint：视口尺寸变化时重算全屏态（仅在打开期间重算，避免空转）
-    const onResize = (): void => {
-      if (this.hasAttr('visible')) this.update()
+  /** 摘除 document / window 全局监听与拖拽/触发器残留（幂等，供 cleanup 与重绑前调用） */
+  private unbindGlobalListeners = (): void => {
+    document.removeEventListener('pointerdown', this.recordPointer, true)
+    window.removeEventListener('resize', this.onWindowResize)
+    document.removeEventListener('keydown', this.onDocumentKey)
+    document.removeEventListener('pointermove', this.onDrag)
+    document.removeEventListener('pointerup', this.endDrag)
+    if (this.triggerEl) {
+      this.triggerEl.removeEventListener('click', this.onTriggerClick)
+      this.triggerEl = null
     }
-    window.addEventListener('resize', onResize)
-    this.onCleanup(() => window.removeEventListener('resize', onResize))
+  }
 
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Enter') {
-        // P21 confirm-on-enter：显式开启 + 无文本输入控件 + 焦点不在原生按钮上时回车=确定
-        if (this.shouldConfirmOnEnter()) {
-          e.preventDefault()
-          this.pressOk()
-        }
-        return
-      }
-      if (e.key === 'Tab') this.trapFocus(e)
-    }
-    document.addEventListener('keydown', onKey)
-    this.onCleanup(() => document.removeEventListener('keydown', onKey))
+  /**
+   * 幂等绑定 document / window 全局监听（首连 bind 与断开重连 onReconnect 共用）：
+   * 先摘后绑防重复触发，注册同一清理函数；二次断连/重连后监听净增为 0。
+   */
+  private bindGlobalListeners(): void {
+    this.unbindGlobalListeners()
+    document.addEventListener('pointerdown', this.recordPointer, true)
+    window.addEventListener('resize', this.onWindowResize)
+    document.addEventListener('keydown', this.onDocumentKey)
+    this.onCleanup(this.unbindGlobalListeners)
   }
 
   /**

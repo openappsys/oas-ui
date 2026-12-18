@@ -3231,6 +3231,73 @@ describe('默认 portal（portal 缺省 on）', () => {
     }
   })
 
+  it('嵌套 modal 被外层默认 portal 搬移重连后：全局监听重绑有效（Tab 回绕 / Enter 确认 / Esc / 指针与 resize）', () => {
+    const outer = new OASModal()
+    outer.setAttribute('no-close-btn', '')
+    outer.setAttribute('no-footer', '')
+    const inner = new OASModal()
+    inner.setAttribute('confirm-on-enter', '')
+    inner.innerHTML = '<div id="inner-focus" tabindex="0">非按钮焦点</div>'
+    outer.appendChild(inner)
+    document.body.appendChild(outer)
+    try {
+      // 外层默认 portal 打开：物理搬移 inner 触发断连 + 重连
+      outer.setAttribute('visible', '')
+      expect(hostOf(inner)).toBeUndefined()
+      inner.setAttribute('visible', '')
+      const innerHost = hostOf(inner)!
+      const okBtn = innerHost.shadowRoot!.querySelector<HTMLButtonElement>('[part="ok"]')!
+      const box = innerHost.querySelector<HTMLElement>('#inner-focus')!
+
+      // Tab 圈末回绕到圈首，不脱落
+      okBtn.focus()
+      const tabEv = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })
+      document.dispatchEvent(tabEv)
+      expect(tabEv.defaultPrevented, '重连后 Tab 陷阱仍接管').toBe(true)
+      expect(innerHost.shadowRoot!.activeElement).not.toBe(okBtn)
+
+      // pointerdown 原点记录重绑
+      document.dispatchEvent(new PointerEvent('pointerdown', { clientX: 120, clientY: 80 }))
+      const pos = inner as unknown as { pointerX: number; pointerY: number }
+      expect([pos.pointerX, pos.pointerY]).toEqual([120, 80])
+
+      // resize 监听重绑
+      const updateSpy = vi.spyOn(inner as unknown as { update(): void }, 'update')
+      window.dispatchEvent(new Event('resize'))
+      expect(updateSpy).toHaveBeenCalled()
+      updateSpy.mockRestore()
+
+      // confirm-on-enter：非按钮焦点按 Enter 恰好派发一次 oas-ok 并关闭内层
+      let okCount = 0
+      inner.addEventListener('oas-ok', () => okCount++)
+      box.focus()
+      const enterEv = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+      document.dispatchEvent(enterEv)
+      expect(enterEv.defaultPrevented).toBe(true)
+      expect(okCount).toBe(1)
+      expect(inner.hasAttribute('visible')).toBe(false)
+      expect(outer.hasAttribute('visible')).toBe(true)
+
+      // 反复开关外层 3 次后重开内层：无重复监听，Esc 只关内层
+      for (let i = 0; i < 3; i++) {
+        outer.removeAttribute('visible')
+        hostOf(outer)!.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+        outer.setAttribute('visible', '')
+      }
+      inner.setAttribute('visible', '')
+      hostOf(inner)!.querySelector<HTMLElement>('#inner-focus')!.focus()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+      expect(okCount).toBe(2)
+      inner.setAttribute('visible', '')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      expect(inner.hasAttribute('visible')).toBe(false)
+      expect(outer.hasAttribute('visible')).toBe(true)
+    } finally {
+      inner.remove()
+      outer.remove()
+    }
+  })
+
   it('焦点陷阱让位内层 popover[trap-focus] / [modal]：边界 Tab 不抢先拉出内层浮层', () => {
     const el = new OASModal()
     el.setAttribute('no-close-btn', '')
