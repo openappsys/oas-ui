@@ -72,7 +72,9 @@
     "visual:review": "node scripts/e2e/visual-review.mjs",
     "llms:gen": "node scripts/llms/gen.mjs",
     "llms:check": "node scripts/llms/gen.mjs --check && git diff --exit-code -- packages/docs/docs/public/llms.txt",
-    "skill:check": "node scripts/skills/check.mjs"
+    "skill:check": "node scripts/skills/check.mjs",
+    "doctor": "node scripts/doctor/check-host.mjs",
+    "doctor:test": "node --test scripts/doctor/check-host.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

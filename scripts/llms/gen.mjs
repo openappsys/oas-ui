@@ -225,6 +225,17 @@ function buildLlmsTxt() {
   out.push('## 快速开始', '')
   out.push(linkLine(gs?.title || 'Getting Started', '/guide/getting-started', gs?.desc || ''))
   out.push('')
+  // Agent 按需读取契约：给出机器读取优先级，避免每次吞整份 llms-full.txt
+  out.push('## Agent 按需读取', '')
+  out.push(
+    `- 单组件 API/用法：优先读站点单页 Markdown 镜像 \`${SITE_URL}/components/<name>.md\`（英文 \`${SITE_URL}/en/components/<name>.md\`）`,
+  )
+  out.push(
+    `- 结构化属性/事件/插槽/CSS 变量：\`${SITE_URL}/api-manifest/oas-<name>.json\`（或仓库 \`docs/api-manifest/oas-<name>.json\`）`,
+  )
+  out.push(`- 迁移/废弃别名：\`${SITE_URL}/deprecations.json\`（或仓库 \`docs/deprecations.json\`）`)
+  out.push(`- 全量语料 \`${SITE_URL}/llms-full.txt\` 仅在跨组件检索时读取（体积大，日常按需读上面三类即可）`)
+  out.push('')
   const guides = guideSection()
   if (guides.length) {
     out.push('## 指南', '')

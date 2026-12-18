@@ -79,6 +79,11 @@ Icons referenced by name (for example `icon="check"`) need `import '@oas-ui/icon
 
 ## References
 
-- AI docs: `https://oas-ui.dev/llms.txt` and `/llms-full.txt`
+Read on demand instead of fetching the whole corpus:
+
+- Component markdown mirror: `https://oas-ui.dev/components/<name>.md` (English: `https://oas-ui.dev/en/components/<name>.md`)
+- Structured API manifest (attrs / events / slots / CSS custom properties): `https://oas-ui.dev/api-manifest/oas-<name>.json`
+- Deprecations and legacy aliases: `https://oas-ui.dev/deprecations.json`
+- Docs index: `https://oas-ui.dev/llms.txt` (use `/llms-full.txt` only for cross-component search)
 - Component API/demo: `https://oas-ui.dev/components/<name>`
 - Getting started: `https://oas-ui.dev/guide/getting-started`

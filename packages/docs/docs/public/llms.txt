@@ -15,10 +15,18 @@
 
 - [快速开始](https://oas-ui.dev/guide/getting-started): 安装、按需引入、图标 opt-in 注册与 CDN 用法的入门指南。
 
+## Agent 按需读取
+
+- 单组件 API/用法：优先读站点单页 Markdown 镜像 `https://oas-ui.dev/components/<name>.md`（英文 `https://oas-ui.dev/en/components/<name>.md`）
+- 结构化属性/事件/插槽/CSS 变量：`https://oas-ui.dev/api-manifest/oas-<name>.json`（或仓库 `docs/api-manifest/oas-<name>.json`）
+- 迁移/废弃别名：`https://oas-ui.dev/deprecations.json`（或仓库 `docs/deprecations.json`）
+- 全量语料 `https://oas-ui.dev/llms-full.txt` 仅在跨组件检索时读取（体积大，日常按需读上面三类即可）
+
 ## 指南
 
 - [无障碍声明](https://oas-ui.dev/guide/accessibility-statement): OAS-UI 致力于让所有用户——包括使用读屏器、键盘导航、屏幕放大或其他辅助技术的用户——都能使用本组件库构建的界面。
 - [无障碍（A11y）](https://oas-ui.dev/guide/accessibility): OAS-UI 以 WCAG 2.2 AA 为目标（2.1 AA 全量覆盖，2.2 delta 已完成全组件审计与机械修复），并有持续的 axe 自动化审计。
+- [AI / Agent 接入](https://oas-ui.dev/guide/ai-agents): 面向 AI 编程助手与 Agent 的官方接入指南。
 - [AI 会话接入](https://oas-ui.dev/guide/ai-chat): 一条最小可运行的 AI 会话链路：oas-prompt-input 负责输入与停止，oas-message-scroller 负责消息列表与自动跟随，oas-message-row / oas-bubble 负责消息呈现。
 - [领券中心（场景配方）](https://oas-ui.dev/guide/coupon-center): 券面展示、领取确认、券包核销三个环节的组合示范——oas-coupon（券面卡片 + 内建选择弹层）+ oas-bottom-sheet（领取确认浮层）。
 - [数据获取配方](https://oas-ui.dev/guide/data-fetching): 本库不做数据请求（同不做路由）——组件只声明「我需要哪一段数据」，取数、取消、合并、失败反馈由宿主负责。
