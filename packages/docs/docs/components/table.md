@@ -3621,6 +3621,23 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `--oas-tooltip-bg` | `var(--oas-color-text-primary)` |
 | `--oas-tooltip-color` | `var(--oas-color-bg)` |
 
+#### 反例与边界
+
+- 数据表既无 `aria-label` 也无 `caption` 属性或 `caption` 插槽：内部 table 无可访问名，读屏只播报「表格」；用 `caption`（结构标题，渲染内部 `<caption>`，WCAG 1.3.1）或 `aria-label`（转发到内部 table，grid-navigation 下 role=grid 同名），二选一即可。
+- 宿主自建行操作按钮仅用 `:hover` 显示（常态 `opacity: 0`）且无触屏/键盘补位：触屏无 hover、键盘聚焦后按钮仍不可见；内置操作列常显，行重排组仅 fine pointer hover 显形并对 `pointer: coarse` 常显、拖拽手柄走 `focus-visible` 焦点环；自建操作区应常显或用 `:focus-within` 与 coarse pointer 媒体查询补可见性。
+- 单元格/表头文字在斑马纹、Hover、Selected 行背景下仍用自定义浅灰或硬编码色：选中底由 `--oas-color-primary` 10% 混 `--oas-color-bg-elevated`、斑马纹与 hover 走 `bg-hover`，暗色/叠加态可能跌破 4.5:1；文字统一走 `text-primary`/`text-secondary` token 并实测叠加背景对比度（编辑态表头已按实测回归锁 ≥4.5:1）。
+- 自制表头排序/筛选仅用图标或 `div` 点击冒充：缺键盘可达、无 `aria-sort` 状态同步；可排序列用组件 `sortable`（内部原生 button + `aria-sort` 动态同步 + `focus-visible` 焦点环），可过滤列用 `filterable`，不要用不可聚焦容器拦截点击。
+
+#### 无障碍状态与对比度
+
+| 目标 | 准则 | 要求 | 覆盖状态 |
+| --- | --- | --- | --- |
+| 单元格与表头文字（含斑马纹 / Hover / Selected 背景叠加） | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Stripe / Hover / Selected |
+| 排序 / 筛选图标与控件边界 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Sorted / Active |
+| 焦点环（排序钮 / 行拖拽手柄 / 网格导航单元格） | WCAG 2.1 1.4.11 | 3:1 | Focus-visible |
+| 空态与加载占位文字 | WCAG 2.1 1.4.3 | 4.5:1 | Empty / Loading |
+| 网格键盘导航焦点位置（焦点可见与顺序） | WCAG 2.1 2.4.3 | — | Focus-visible |
+
 ### oas-table-column
 
 #### 属性
@@ -3653,6 +3670,8 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | 名称 | 说明 |
 | --- | --- |
 | 默认 | 自定义单元格内容（template 内用 row.字段 占位插值，双花括号语法） |
+
+## 备注
 
 > 说明：`columns.render` 为函数类型，仅支持在 JS 侧构造后通过属性整体赋值，无法用 JSON 字符串表达；`fixed` 列建议显式声明 `width`（未声明时按 100px 兜底计算 sticky 偏移）。合计也可在列上直接写 `summary: 'sum' | 'avg' | 'count'`；`children`（树形子行）与 `expand`（可展开行内容）均为行数据字段。
 

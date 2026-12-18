@@ -1,0 +1,238 @@
+/**
+ * API 生成器扩展字段（antiPatterns / accessibilityMatrix）自测（node:test，无第三方依赖）。
+ *
+ * 覆盖：
+ * - 无新字段的组件输出零变化（不出现新小节）；
+ * - 中英双语渲染（新小节标题 / 表头 / 豁免态措辞）；
+ * - 豁免态渲染（不编造比值，标注「豁免」）与表格竖线转义；
+ * - 重复生成幂等（旧生成小节被精确替换，不重复追加、不影响手写小节）；
+ * - 数据变更后重生成产生差异（--check 漂移判定基础）与 CLI --check 漂移退出码。
+ *
+ * 运行：`node --test scripts/api-docs/gen.test.mjs`（或 `pnpm api:test`）。
+ */
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const ROOT = resolve(SCRIPT_DIR, '..', '..')
+
+const { buildTagSection, formatState, renderAccessibilityMatrix, renderAntiPatterns, rewriteSection } = await import(
+  './gen.mjs'
+)
+
+/** 最小 tagRows 结果 fixture（attrs/events/slots/cssVars 与新增字段） */
+function fixture(extra = {}) {
+  return {
+    attrs: [{ name: 'tone', desc: '语气', type: "'primary' | 'plain'", default: "'primary'" }],
+    props: [],
+    methods: [],
+    events: [{ name: 'oas-act', desc: '触发' }],
+    slots: [],
+    cssVars: [],
+    antiPatterns: [],
+    accessibilityMatrix: [],
+    ...extra,
+  }
+}
+
+const ATTR_TABLE = [
+  '| 属性 | 说明 | 类型 | 默认值 |',
+  '| --- | --- | --- | --- |',
+  "| `tone` | 语气 | `'primary' \\| 'plain'` | `'primary'` |",
+].join('\n')
+
+test('无新字段组件：buildTagSection 输出零变化（无新小节）', () => {
+  const section = buildTagSection('oas-demo', fixture(), 'zh')
+  assert.equal(
+    section,
+    `### oas-demo\n\n#### 属性\n\n${ATTR_TABLE}\n\n#### 事件\n\n| 事件 | 说明 |\n| --- | --- |\n| \`oas-act\` | 触发 |`,
+  )
+  assert.ok(!section.includes('反例与边界'))
+  assert.ok(!section.includes('无障碍状态与对比度'))
+})
+
+test('中英双语渲染：反例列表 + 无障碍矩阵表头与状态', () => {
+  const g = fixture({
+    antiPatterns: ['同屏多个主按钮导致层级失焦；正确做法是保留单一主操作'],
+    accessibilityMatrix: [
+      {
+        target: '文字',
+        criterion: 'WCAG 2.1 1.4.3',
+        ratio: '4.5:1',
+        states: ['Rest', 'Hover'],
+      },
+    ],
+  })
+  const zh = buildTagSection('oas-demo', g, 'zh')
+  assert.ok(zh.includes('#### 反例与边界'))
+  assert.ok(zh.includes('- 同屏多个主按钮导致层级失焦；正确做法是保留单一主操作'))
+  assert.ok(zh.includes('#### 无障碍状态与对比度'))
+  assert.ok(zh.includes('| 目标 | 准则 | 要求 | 覆盖状态 |'))
+  assert.ok(zh.includes('| 文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover |'))
+
+  const en = buildTagSection('oas-demo', g, 'en')
+  assert.ok(en.includes('#### Anti-patterns & boundaries'))
+  assert.ok(en.includes('- 同屏多个主按钮导致层级失焦；正确做法是保留单一主操作'))
+  assert.ok(en.includes('#### Accessibility states & contrast'))
+  assert.ok(en.includes('| Target | Criterion | Requirement | States |'))
+  assert.ok(en.includes('| 文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover |'))
+})
+
+test('豁免态渲染：标注「豁免」、缺省比值渲染为 —', () => {
+  assert.equal(formatState('Rest', 'zh'), 'Rest')
+  assert.equal(formatState({ name: 'Disabled', exempt: true }, 'zh'), 'Disabled（豁免）')
+  assert.equal(formatState({ name: 'Disabled', exempt: true }, 'en'), 'Disabled (exempt)')
+
+  const rows = [
+    {
+      target: '实底按钮文字',
+      criterion: 'WCAG 2.1 1.4.3',
+      ratio: '4.5:1',
+      states: ['Rest', { name: 'Disabled', exempt: true }],
+    },
+    {
+      target: '键盘焦点圈禁',
+      criterion: 'WCAG 2.1 2.4.3',
+      ratio: null,
+      states: ['Focus-visible'],
+    },
+  ]
+  const zh = renderAccessibilityMatrix(rows, 'zh')
+  assert.ok(zh.includes('Rest / Disabled（豁免）'))
+  assert.ok(zh.includes('| 键盘焦点圈禁 | WCAG 2.1 2.4.3 | — | Focus-visible |'))
+  const en = renderAccessibilityMatrix(rows, 'en')
+  assert.ok(en.includes('Rest / Disabled (exempt)'))
+  assert.ok(en.includes('| 键盘焦点圈禁 | WCAG 2.1 2.4.3 | — | Focus-visible |'))
+  assert.ok(renderAntiPatterns(['a|b']).includes('- a\\|b'), '列表项竖线同样转义，避免落进表格语境破表')
+})
+
+test('表格竖线转义：target / states 中的 | 不破坏表格列数', () => {
+  const rows = [
+    {
+      target: 'A|B',
+      criterion: 'WCAG 2.1 1.4.3',
+      ratio: '4.5:1',
+      states: ['Rest|Hover'],
+    },
+  ]
+  const table = renderAccessibilityMatrix(rows, 'zh')
+  for (const line of table.split('\n')) {
+    // 四列表格：首尾空段 + 4 个单元格 = 6
+    assert.equal(line.split(/(?<!\\)\|/).length, 6, `列数异常：${line}`)
+  }
+  assert.ok(table.includes('A\\|B'))
+  assert.ok(table.includes('Rest\\|Hover'))
+})
+
+test('重复生成幂等：旧生成小节被替换，不重复追加、不影响手写小节', () => {
+  const g = fixture({
+    antiPatterns: ['旧反例'],
+    accessibilityMatrix: [{ target: '文字', criterion: 'WCAG 2.1 1.4.3', ratio: '4.5:1', states: ['Rest'] }],
+  })
+  const generated = buildTagSection('oas-demo', g, 'zh')
+  const sectionLines = [
+    '### oas-demo',
+    '',
+    '#### 属性',
+    '',
+    ATTR_TABLE,
+    '',
+    '#### 事件',
+    '',
+    '| 事件 | 说明 |',
+    '| --- | --- |',
+    '| `oas-act` | 触发 |',
+    '',
+    '#### 反例与边界',
+    '',
+    '- 旧反例',
+    '',
+    '#### 无障碍状态与对比度',
+    '',
+    '| 目标 | 准则 | 要求 | 覆盖状态 |',
+    '| --- | --- | --- | --- |',
+    '| 文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest |',
+    '',
+    '#### 手写小节',
+    '',
+    '手写段落保留',
+  ]
+  const out1 = rewriteSection(sectionLines, ['oas-demo'], generated)
+  assert.equal(out1.join('\n').split('#### 反例与边界').length - 1, 1, '反例小节只能出现一次')
+  assert.equal(out1.join('\n').split('#### 无障碍状态与对比度').length - 1, 1, '无障碍小节只能出现一次')
+  assert.ok(out1.join('\n').includes('#### 手写小节\n\n手写段落保留'), '手写小节保留')
+
+  const out2 = rewriteSection(out1, ['oas-demo'], generated)
+  assert.deepEqual(out2, out1, '二次生成结果应与一次生成完全一致')
+})
+
+test('数据移除后旧生成小节被清理（不残留旧块）', () => {
+  const stale = [
+    '### oas-demo',
+    '',
+    '#### 属性',
+    '',
+    ATTR_TABLE,
+    '',
+    '#### 反例与边界',
+    '',
+    '- 旧反例',
+    '',
+    '#### 无障碍状态与对比度',
+    '',
+    '| 目标 | 准则 | 要求 | 覆盖状态 |',
+    '| --- | --- | --- | --- |',
+    '| 文字 | WCAG 2.1 1.4.3 | 4.5:1 | Rest |',
+  ]
+  const generated = buildTagSection('oas-demo', fixture(), 'zh')
+  const out = rewriteSection(stale, ['oas-demo'], generated)
+  assert.ok(!out.join('\n').includes('反例与边界'))
+  assert.ok(!out.join('\n').includes('无障碍状态与对比度'))
+})
+
+test('数据更新后重生成产生差异（--check 漂移判定基础）', () => {
+  const staleLines = [
+    '### oas-demo',
+    '',
+    '#### 属性',
+    '',
+    ATTR_TABLE.split('\n')[0],
+    ATTR_TABLE.split('\n')[1],
+    '| `tone` | 旧说明 | `string` | — |',
+  ]
+  const generated = buildTagSection('oas-demo', fixture(), 'zh')
+  const out = rewriteSection(staleLines, ['oas-demo'], generated)
+  assert.notEqual(out.join('\n'), staleLines.join('\n'), '旧 md 与新生成本应不一致（check 应判漂移）')
+})
+
+test('CLI --check 检出 md 与生成内容漂移（临时篡改后恢复）', () => {
+  const mdPath = join(ROOT, 'packages', 'docs', 'docs', 'components', 'affix.md')
+  const original = readFileSync(mdPath, 'utf8')
+  const lines = original.split(/\r?\n/)
+  const apiIdx = lines.findIndex((l) => l.trim().startsWith('## API'))
+  assert.ok(apiIdx >= 0, 'affix.md 应有 ## API 章节')
+  let targetIdx = -1
+  for (let i = apiIdx + 1; i < lines.length; i++) {
+    if (/^\| `append-to` \|/.test(lines[i])) {
+      targetIdx = i
+      break
+    }
+  }
+  assert.ok(targetIdx >= 0, '应找到 affix 的 append-to 行')
+  lines[targetIdx] = lines[targetIdx].replace(/ \|$/, '（被篡改） |')
+  try {
+    writeFileSync(mdPath, lines.join('\n'), 'utf8')
+    const res = spawnSync(process.execPath, [join('scripts', 'api-docs', 'gen.mjs'), '--check'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    assert.notEqual(res.status, 0, `--check 应因漂移非零退出；stdout=${res.stdout} stderr=${res.stderr}`)
+    assert.match(res.stderr ?? '', /漂移/)
+  } finally {
+    writeFileSync(mdPath, original, 'utf8')
+  }
+})

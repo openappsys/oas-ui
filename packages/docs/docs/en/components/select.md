@@ -844,6 +844,23 @@ onMounted(() => {
 | `--oas-select-dropdown-height` | `240px` |
 | `--oas-select-reserve` | `0px` |
 
+#### Anti-patterns & boundaries
+
+- Mistaking the `label` attribute for a visible field-label row: `label` only supplies the trigger/listbox accessible name (aria-label), the component renders no visible label; put visible labels in `oas-form-item` or an external `<label for>`, otherwise only screen readers get a field name.
+- Replacing the listbox option DOM yourself in `virtual` mode (bypassing `template[slot="option"]`, `oas-option-render`, or the `options` data channel): virtual rows depend on `role="option"`, `id="opt-<index>"`, `aria-activedescendant`, and roving focus working together; bypassing them loses keyboard highlight and screen reader announcements. Customize option content through the option slot or `oas-option-render` element instead.
+- Wiring a custom clear button to `click` only or using a static span: keyboard users cannot clear; the built-in `clearable` button is `role="button"` + `tabindex="0"` with Enter/Space support (keep its aria-label), and custom controls need button semantics and keyboard activation.
+- Removing unavailable options from `options` or only graying them with CSS: this shifts option order and hides unavailability from screen readers; set `disabled: true` on the option object instead (the component syncs `aria-disabled="true"` and skips it on keyboard activation; unselected options at the `max-count` limit are disabled the same way).
+
+#### Accessibility states & contrast
+
+| Target | Criterion | Requirement | States |
+| --- | --- | --- | --- |
+| Trigger text (selected value / placeholder) | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Expanded / Selected |
+| Option row text (including active highlight and selected overlay) | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Active / Selected |
+| Trigger border and focus ring (including validation border) | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible / Error |
+| Clear button and dropdown arrow icons | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| Disabled select (inactive UI component) | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled (exempt) |
+
 ### oas-option
 
 #### Attributes
@@ -862,6 +879,8 @@ onMounted(() => {
 | Name | Description |
 | --- | --- |
 | default | Option label content (default slot text) |
+
+## Notes
 
 > Options carrying a `group` field are rendered under a group title (not selectable), items are indented; keyboard navigation continues across groups.
 

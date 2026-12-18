@@ -678,3 +678,20 @@ A range input is just two `oas-input` elements plus a separator layout (the comp
 | `--oas-input-auto-max` | `100%` |
 | `--oas-input-auto-min` | `72px` |
 | `--oas-input-measured` | `100%` |
+
+#### Anti-patterns & boundaries
+
+- Using `placeholder` as the only label without `label` or an external `<label for>`: once typing starts the placeholder disappears and the accessible name falls back to the built-in "input" text, leaving screen reader users unable to tell which field it is; name it with a visible `<label for>` (native form-associated association) or the `label` attribute and keep `placeholder` as an example hint only.
+- Force-rewriting the controlled `value` inside the `oas-input` listener on every keystroke (especially during IME composition): this breaks candidate composition and jumps the caret; the component already guards Enter during composition with `isImeKeyEvent` (isComposing / keyCode 229) and does not emit `oas-enter`, and hosts should avoid forced write-back while composing, normalizing after `oas-change` / commit instead.
+- Communicating validation errors only through the red border of `status="error"` without any text: users with color vision deficiency or low vision cannot tell what failed; the error state already syncs `aria-invalid`, but add `hint` (wired through aria-describedby) or external error text and keep a visible label.
+- Using `disabled` for read-only or loading: `loading` only adds a trailing spinner and `aria-busy` (input stays editable), while read-only uses `readonly` (focusable, copyable, not editable); `disabled` also removes focus and screen reader access, so pick the attribute that matches the semantics.
+
+#### Accessibility states & contrast
+
+| Target | Criterion | Requirement | States |
+| --- | --- | --- | --- |
+| Input text and placeholder | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Focus-visible |
+| Input border (including hover / validation border) and focus ring | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible / Error |
+| hint and character-count helper text | WCAG 2.1 1.4.3 | 4.5:1 | Rest |
+| Clear / password-visibility button icons | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| Disabled input (inactive UI component) | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled (exempt) |

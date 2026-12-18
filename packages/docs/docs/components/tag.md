@@ -504,6 +504,22 @@ onMounted(async () => {
 | `--oas-tag-color` | 文字色：`color` 属性经该变量参与派生；`--tag-color` 是组件内部当前色，未显式设置时回落 text-primary | `var(--tag-color, var(--oas-color-text-primary))` |
 | `--oas-tag-color-deep` | 文字安全档（`deep` 档位）：`filled`/`outlined` 的文字色与 `solid`/`checked` 的**实底色**都经该变量派生，未设置时回落 text-primary | `var(--tag-color-deep, var(--oas-color-text-primary))` |
 
+#### 反例与边界
+
+- 自定义 `color` 用硬编码亮色且不核对明暗主题对比度：预设名映射 `--oas-preset-*-text` token；任意 CSS 色值经 `--oas-tag-color-deep` 混合派生（浅色 `--oas-deep-mix: 72%` 掺黑、暗色 38% 掺 `text-primary`），实底/选中底同样吃该安全档，暗色仍可能不达标；优先预设名并对自定义色在明暗主题下自测 4.5:1。
+- 给普通 `oas-tag` 直接绑 click 冒充可点击而不设 `clickable`/`href`：无 `role="button"`、无 `tabindex`、无 Enter/Space 激活，键盘与读屏不可达；改用 `clickable`（组件补 role/tabindex/键盘并派发 `oas-click`）或 `href` 渲染原生链接。
+- 一批可关闭标签未设 `close-label`：关闭钮只剩默认 locale「关闭」，读屏无法区分移除的是哪一项；按标签内容设置 `close-label`（如「移除标签 订单」），`close-icon` 只替换图标、不替代可访问名。
+- 同时设 `checkable` 与 `closable` 或想用 `disabled` 标签承载可点击提示：`checkable` 时关闭钮隐藏（与 closable 互斥），`disabled` 会移除可点击/可选中标签的 `tabindex` 并拦截激活；需要「可选中 + 可移除」时拆成两个控件，或只保留 closable。
+
+#### 无障碍状态与对比度
+
+| 目标 | 准则 | 要求 | 覆盖状态 |
+| --- | --- | --- | --- |
+| 预设语义色标签文字（实底 / 浅底 / 描边） | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Checked / Selected |
+| 自定义 `color` 派生文字（--oas-tag-color-deep） | WCAG 2.1 1.4.3 | 4.5:1 | Rest / Hover / Checked |
+| 关闭图标与焦点环 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
+| 禁用态标签（inactive 控件） | WCAG 2.1 1.4.3 / 1.4.11 | — | Disabled（豁免） |
+
 ### oas-tag-group
 
 #### 属性
