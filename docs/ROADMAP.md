@@ -20,7 +20,7 @@
 | [**单测环境分流与 IME 守卫统一**](./PRD.md#未发布单测环境分流与-ime-守卫统一及-ci-红项修复) | Vitest node/dom 双项目 + core/ime 谓词归一 + CI 红项修复 | ✅ |
 | [**Agent 按需读取契约与宿主接线体检**](./PRD.md#未发布agent-按需读取契约与宿主接线只读体检) | 单页 .md / manifest / deprecations 镜像 + doctor 只读体检 | ✅ |
 | [**组件反例与无障碍对比度语料**](./PRD.md#未发布组件反例与无障碍状态对比度单源语料) | antiPatterns / accessibilityMatrix 单源语料 + 6 高频件回填 | ✅ |
-| [**oas-citation 引用标注**](./PRD.md#未发布oas-citation-引用标注) | 行内 number/label 引用 + 多出处预览卡 + 安全降级 | 🚧 |
+| [**oas-citation 引用标注**](./PRD.md#未发布oas-citation-引用标注) | 行内 number/label 引用 + 多出处预览卡 + 安全降级 | ✅ |
 | [**单测拆分与轻量 e2e fixture**](./PRD.md#未发布单测拆分与轻量-e2e-fixture-通道) | resource/gantt 拆分 + virtual 最小集 + gotoFixture 首批迁移 | ✅ |
 | [**废弃 API 迁移检查与安全修复**](./PRD.md#未发布废弃-api-迁移检查与安全自动修复) | migrate dry-run / --apply（17 自动 + 5 人工）+ WebKit Tab 契约修正 | ✅ |
 | [**Tailwind v4 桥与样式元数据**](./PRD.md#未发布tailwind-v4-token-桥与-css-变量部件元数据) | theme/tailwind.css + 变量公开/派生标记 + part visualProps | ✅ |
