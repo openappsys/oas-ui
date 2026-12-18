@@ -111,7 +111,6 @@
     },
     {
       "name": "open",
-      "type": "string",
       "default": "",
       "observed": true
     },
@@ -218,6 +217,11 @@
       "name": "value",
       "type": "string | string[] | null",
       "api": true
+    },
+    {
+      "name": "open",
+      "type": "boolean | string",
+      "default": "false"
     }
   ],
   "methods": [

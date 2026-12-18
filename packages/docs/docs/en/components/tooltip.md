@@ -385,7 +385,7 @@ The `color` attribute supports semantic colors (`primary` / `success` / `warning
 
 ## Mount point
 
-`append-to` mounts the popup into the given container (`body` or a CSS selector), escaping clipping contexts such as an `overflow: hidden` ancestor.
+The popup defaults to `portal="on"`: on open it mounts into a body-level host, escaping clipping and containing-block capture by `overflow: hidden` / `transform` ancestors; `portal="off"` keeps it in the component shadow. An explicit `append-to` mounts the popup into the given container (`body` or a CSS selector) and takes precedence over `portal`.
 
 <DemoBlock title="append-to body">
   <div class="vp-clip">
@@ -774,6 +774,7 @@ onMounted(() => {
 | `open` | Controlled display (boolean attribute; shows when present) | `boolean` | — |
 | `open-delay` | Show delay (ms, default 0): open after mouseenter/focusin; skipped when `skip-delay-duration` hits | — | — |
 | `placement` | Popup placement (12 directions: top/bottom/left/right × start/center/end) | `string` | `top` |
+| `portal` | Overlay mounting: defaults to `on` — on open the hint mounts into a body-level host (or the active fullscreen container), escaping clipping and capture contexts such as `overflow: hidden` / `transform`; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `skidding` | Cross-axis offset (px, default 0): top/bottom placements shift horizontally (positive right, negative left); left/right placements shift vertically (positive down, negative up) | — | — |
 | `skip-delay-duration` | Global delay-group threshold (ms, default 300): when a tooltip closes, the next one opened within this window skips its open-delay and shows immediately (responsive for consecutive hovers); `"0"` disables it | — | — |
 | `touch-delay` | Touch long-press trigger duration (ms, default 500): with `touch` in `trigger`, pointerdown held to the threshold opens; releasing/moving out earlier cancels | — | — |

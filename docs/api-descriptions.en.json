@@ -528,7 +528,9 @@
       "max-items": "Maximum number of visible items in collapse mode (including `…`); invalid values fall back to `4`",
       "separator": "Separator (supports icon names, e.g. `chevron-right`)",
       "size": "Size preset: `small`/`medium` (default)/`large`",
-      "variant": "Style variant: `underline` (links and the current item are permanently underlined)"
+      "variant": "Style variant: `underline` (links and the current item are permanently underlined)",
+      "portal": "Dropdown mounting: defaults to `on` — the collapsed \"…\" and per-item dropdown menus mount into a body-level host (or the active fullscreen container) on open, escaping clipping/capture by `overflow: hidden` cards and `transform` ancestors; `off` falls back to local `absolute` positioning inside the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place",
+      "append-to": "Explicit mount container: `body` or a CSS selector. When set, dropdown menus mount into an isolated shadow inside the target container (takes precedence over `portal`); unmatched selectors fall back to in-place"
     },
     "events": {
       "oas-select": "A link item, a collapsed dropdown item, or an item dropdown item was clicked; `detail: { value: href }` (real links do not block default navigation; hosts may intercept for routing)",
@@ -536,6 +538,9 @@
     },
     "slots": {
       "separator": "Custom separator content (text or icon; replaces the separator attribute)"
+    },
+    "methods": {
+      "closeDropdowns": "Close the currently open collapsed \"…\" or per-item dropdown menu (idempotent; emits no `oas-select`). Used by parent overlays on their close edge, and available for programmatic dismissal"
     }
   },
   "oas-breadcrumb-item": {
@@ -1127,8 +1132,9 @@
       "multiple": "Multiple-select mode (toggle checks + batch run via the footer confirm button)",
       "virtual": "Virtual scrolling for large datasets (reuses oas-virtual-list)",
       "item-height": "Virtual row height (default `36`)",
-      "append-to": "Mount container selector (e.g. `#panel`): the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — empty/footer/view-* slots travel with the panel), for nested transform/stacking-context scenarios; without it the panel is fixed-positioned inside the component's own shadow",
-      "inert-background": "Background inert shielding for modals: defaults to `on` — while open, applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched"
+      "append-to": "Mount container selector (e.g. `#panel`): the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — empty/footer/view-* slots travel with the panel; takes precedence over `portal`), for nested transform/stacking-context scenarios; when unset it mounts to the default body/fullscreen host (or stays fixed-positioned inside the component shadow with `portal=\"off\"`)",
+      "inert-background": "Background inert shielding for modals: defaults to `on` — while open, applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched",
+      "portal": "Overlay mounting: defaults to `on` — on open the whole palette (backdrop + panel) mounts into a body-level host (or the active fullscreen container) with slots bridged along; `off` keeps it fixed-positioned inside the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place"
     },
     "events": {
       "oas-select": "A command was executed, `detail: { value }`; multi-select confirm `detail: { values }`",
@@ -1147,6 +1153,9 @@
     },
     "props": {
       "levelLoader": "Dynamic-level loader (property function channel, `(ctx: { path: string[], index: number }) => CommandItem[] | Promise<CommandItem[]>`): declarative `children` takes precedence; items with `children: []` invoke it by path on entry (results cached per path — the same path never loads twice; swapping the loader clears the cache); while the Promise is pending the current level shows a loading state; a throw or non-array result shows an error row with retry"
+    },
+    "methods": {
+      "closeSilent": "Silently dismiss the command palette (for cascading close on a parent overlay's close edge): emits no `oas-open-change` and does not restore pre-open focus itself (the parent overlay owns focus restoration); user Esc / selection / removing `open` keep their existing behavior"
     }
   },
   "oas-command-item": {
@@ -2180,7 +2189,7 @@
   },
   "oas-hover-card": {
     "attrs": {
-      "append-to": "Mount point (portal): `body` or a CSS selector. When open and set, the card moves into an isolated shadow inside the target container (styles stay scoped) while keeping `position: fixed` viewport coordinates — no coordinate translation — escaping clipping contexts such as `overflow: hidden` / transform; when unset the card stays in the component's own shadow",
+      "append-to": "Mount point (portal): `body` or a CSS selector. When open and set, the card moves into an isolated shadow inside the target container (styles stay scoped; takes precedence over `portal`) while keeping `position: fixed` viewport coordinates — no coordinate translation — escaping clipping contexts such as `overflow: hidden` / transform; when unset it mounts to the default body/fullscreen host (or stays in the component shadow with `portal=\"off\"`)",
       "arrow": "Whether to show the arrow, default true; `arrow=\"false\"` hides it (the arrow element and `::part(arrow)` remain)",
       "arrow-merge": "Corner-merged arrow mode: for *-start/*-end placements a right triangle merges flush with the panel corner — legs collinear with the panel edges (their strokes continue the panel border band), tip pointing orthogonally toward the anchor; the matching corner radius is zeroed; no effect for centered placements",
       "arrow-point-at-center": "Point the arrow at the trigger center (keeps pointing at the anchor after viewport clamping); by default the arrow stays at the panel center",
@@ -2201,7 +2210,8 @@
       "sticky": "Scroll stickiness: `partial` (default) repositions with the anchor on scroll and hides per `hide-when-detached` once the anchor leaves the viewport (or clamps to the viewport edge when not enabled); `always` pins the card to the viewport edge once the anchor scrolls out (stays visible); `off` disables scroll repositioning",
       "collision-boundary": "Custom collision boundary (selector string, first match in multi-ancestor scenes; the `collisionBoundary` property accepts an element directly): flips and clamps against that element's rect instead of the viewport",
       "title": "Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot=\"title\" for rich content",
-      "width": "Width customization: number (px) or `trigger`/`target` (same width as the trigger); falls back to CSS min-width"
+      "width": "Width customization: number (px) or `trigger`/`target` (same width as the trigger); falls back to CSS min-width",
+      "portal": "Overlay mounting: defaults to `on` — on open the card mounts into a body-level host (or the active fullscreen container) while keeping `position: fixed` viewport coordinates, escaping clipping and capture contexts such as `overflow: hidden` / `transform`; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place"
     },
     "events": {
       "oas-open-change": "Emitted for internal-interaction open/close changes, `detail: { open }`; host-written `open` attributes are absorbed silently"
@@ -3699,7 +3709,8 @@
       "destroy-on-hide": "Destroy the panel content presentation on close (host light DOM nodes are kept: their slot names are rewritten to detach them and they are hidden; attribute text is cleared); remounted instantly on reopen",
       "dismiss-on-select": "Clicks inside the panel (named slot content / panel internals including the close button) count as a completed selection and close it (interceptable via before-close); clicks on the trigger element do not dismiss (guards against open-then-close)",
       "render-panel": "Pure panel rendering mode: no trigger semantics (always treated as `manual`), positioning falls back to `virtual` coordinates/anchor; position it yourself via `append-to`",
-      "same-width": "Panel width equals the trigger width (strict equality; explicit width takes precedence)"
+      "same-width": "Panel width equals the trigger width (strict equality; explicit width takes precedence)",
+      "portal": "Overlay mounting: defaults to `on` — on open the panel mounts into a body-level host (or the active fullscreen container), escaping clipping and containing-block capture by `overflow: hidden` / `transform` ancestors; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place"
     },
     "events": {
       "oas-open-change": "Emitted for internal-interaction open/close changes, `detail: { open }`; host-written `open` attributes are absorbed silently",
@@ -5598,7 +5609,8 @@
       "fallback-axis-side": "Cross-axis fallback when neither main-axis side fits: `start` (switch to the cross-axis start side, left/top) / `end` (right/bottom); `none` by default (keeps opposite-side flip + viewport clamping)",
       "fallback-placements": "Custom fallback sequence (space/comma-separated 12-direction placements): when the requested placement does not fit, each entry is tried in order and the first fit wins; if none fit, the last entry is used with viewport clamping; unset uses the default main-axis flip",
       "follow-cursor": "Follow the cursor: once open, positioned at the cursor coordinates (zero-size point); cursor movement is tracked with rAF throttling",
-      "width": "Popup width: a number (px) / `\"trigger\"` (same width as the trigger) / any CSS value; still capped by `--oas-tooltip-max-width` (default 240px)"
+      "width": "Popup width: a number (px) / `\"trigger\"` (same width as the trigger) / any CSS value; still capped by `--oas-tooltip-max-width` (default 240px)",
+      "portal": "Overlay mounting: defaults to `on` — on open the hint mounts into a body-level host (or the active fullscreen container), escaping clipping and capture contexts such as `overflow: hidden` / `transform`; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place"
     },
     "events": {
       "oas-open-change": "Emitted for internal-interaction open/close changes, `detail: { open, source, reason }`; host-written `open` attributes are absorbed silently; the public setOpen() call falls back to source='attribute' when no source is passed"
@@ -5658,7 +5670,8 @@
       "persist": "Multi-page tour: open/current state persisted to localStorage and restored on reconnect",
       "typewriter": "Typewriter animation (opt-in): off unless set; when set, the description is revealed character by character (`typewriter=\"false\"` disables)",
       "typewriter-speed": "Typewriter speed (ms per character, default 20)",
-      "hints": "Hints beacon mode: JSON `[{id,selector,title,description,placement,dismissable}]`; persistent pulsing beacons, click to open a bubble, `dismissable` is remembered after close"
+      "hints": "Hints beacon mode: JSON `[{id,selector,title,description,placement,dismissable}]`; persistent pulsing beacons, click to open a bubble, `dismissable` is remembered after close",
+      "portal": "Overlay mounting: defaults to `on` — on open the guide overlay mounts into a body-level host (or the active fullscreen container), escaping ancestor clipping and containing-block capture; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place"
     },
     "events": {
       "oas-step": "Step changed, `detail: { index, current, total, next, prev }`",
@@ -5825,7 +5838,7 @@
       "field-names": "Field-alias JSON (e.g. `{\"label\":\"name\",\"value\":\"id\",\"children\":\"subs\"}`; options are not copy-mapped — node-render receives your original objects)",
       "max-tag-count": "Collapse multi-select tags beyond the count into +N (title lists hidden items)",
       "max": "Multi-select limit (by checked-set size)",
-      "open": "Controlled open (presence = controlled; `\"false\"` = controlled-closed); flips fire oas-open-change; in the mobile form (touch / viewport <768px) the open panel is hosted by an oas-bottom-sheet bottom sheet (swipe-down/backdrop/Esc to close); desktop keeps the floating dropdown",
+      "open": "Controlled open (presence makes it controlled; `\"false\"` = controlled closed); user toggles emit oas-open-change. The writable `open` property set to `false` / `'false'` silently collapses (removes the `open` attribute when controlled, or clears internal state when uncontrolled, without emitting `oas-open-change`), and `true` writes the `open` attribute to expand. On mobile (coarse pointer / viewport <768px) the open panel is carried by an oas-bottom-sheet (swipe down / mask / Esc to close); desktop uses a floating dropdown",
       "default-expand-all": "Expand all nodes by default (applies when the expanded attribute is absent; frozen after the first internal toggle)",
       "tree-lines": "Tree indentation guide lines",
       "loading": "Panel loading state (during lazy load / remote search)",

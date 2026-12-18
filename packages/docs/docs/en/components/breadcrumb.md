@@ -217,6 +217,30 @@ The `dropdown` array on an `items` entry turns that item into a dropdown trigger
   <oas-tag id="bc-dropdown-result" type="info">Nothing clicked</oas-tag>
 </DemoBlock>
 
+## Overlay mounting (portal and append-to)
+
+The collapsed "…" and per-item dropdown menus default to `portal="on"`: on open they mount into a body-level host (or the active fullscreen container), escaping clipping by `overflow: hidden` cards and capture by `transform` ancestors; `portal="off"` falls back to local `absolute` positioning inside the component shadow. An explicit `append-to` targets a custom mount container and takes precedence over `portal`.
+
+<DemoBlock title="Default portal vs portal=off">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
+    <div style="height: 132px; overflow: hidden; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: 12px">
+      <div style="margin-bottom: 8px; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">Default portal="on": menu floats fully outside the card</div>
+      <oas-breadcrumb collapsed max-items="3" items='[{"label":"Home","href":"#"},{"label":"Components","href":"#"},{"label":"Navigation","href":"#"},{"label":"Data Display","href":"#"},{"label":"Breadcrumb"}]'></oas-breadcrumb>
+    </div>
+    <div style="height: 132px; overflow: hidden; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: 12px">
+      <div style="margin-bottom: 8px; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">portal="off": menu clipped by card overflow: hidden</div>
+      <oas-breadcrumb portal="off" collapsed max-items="3" items='[{"label":"Home","href":"#"},{"label":"Components","href":"#"},{"label":"Navigation","href":"#"},{"label":"Data Display","href":"#"},{"label":"Breadcrumb"}]'></oas-breadcrumb>
+    </div>
+  </div>
+</DemoBlock>
+
+<DemoBlock title="append-to custom container">
+  <oas-breadcrumb collapsed max-items="3" append-to="#bc-append-target" items='[{"label":"Home","href":"#"},{"label":"Components","href":"#"},{"label":"Navigation","href":"#"},{"label":"Data Display","href":"#"},{"label":"Breadcrumb"}]'></oas-breadcrumb>
+  <div id="bc-append-target" style="position: relative; min-height: 120px; margin-top: 12px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md); padding: 8px; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">
+    Custom mount container (<code>#bc-append-target</code>): click "…" above and the dropdown DOM mounts into this container
+  </div>
+</DemoBlock>
+
 ## Clickable last item / current semantics
 
 - `active: true` on an item explicitly marks it as current (`aria-current="page"` moves there); other items with `href` remain clickable.
@@ -310,6 +334,7 @@ Font size follows the outer context (inherited) by default; override with the CS
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `active-last` | Keep the last item clickable: when the current (last) item has `href`, render it as a link (still carrying `aria-current="page"`) | `boolean` | — |
+| `append-to` | Explicit mount container: `body` or a CSS selector. When set, dropdown menus mount into an isolated shadow inside the target container (takes precedence over `portal`); unmatched selectors fall back to in-place | `string` | — |
 | `aria-label` | Host accessible name for the inner navigation landmark; empty falls back to “Breadcrumb” | — | — |
 | `collapse-text` | Custom text for the collapse ellipsis (default `…`) | `string` | `…` |
 | `collapsed` | Collapse mode: when there are more items than `max-items`, middle items collapse into `…`; click to expand the dropdown | `boolean` | — |
@@ -320,9 +345,16 @@ Font size follows the outer context (inherited) by default; override with the CS
 | `items-before-collapse` | Number of items kept before the collapse ellipsis (default `1`) | `string` | — |
 | `max-item-width` | Global max width per item (px): overflow is truncated with an ellipsis + `title` tooltip; per-item `maxWidth` overrides | `string` | — |
 | `max-items` | Maximum number of visible items in collapse mode (including `…`); invalid values fall back to `4` | `string` | `4` |
+| `portal` | Dropdown mounting: defaults to `on` — the collapsed "…" and per-item dropdown menus mount into a body-level host (or the active fullscreen container) on open, escaping clipping/capture by `overflow: hidden` cards and `transform` ancestors; `off` falls back to local `absolute` positioning inside the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `separator` | Separator (supports icon names, e.g. `chevron-right`) | `string` | `/` |
 | `size` | Size preset: `small`/`medium` (default)/`large` | `string` | `medium` |
 | `variant` | Style variant: `underline` (links and the current item are permanently underlined) | `string` | — |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `closeDropdowns` | `closeDropdowns(): void` | Close the currently open collapsed "…" or per-item dropdown menu (idempotent; emits no `oas-select`). Used by parent overlays on their close edge, and available for programmatic dismissal |
 
 #### Events
 

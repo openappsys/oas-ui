@@ -189,7 +189,7 @@ The boolean attribute `same-width` is a shortcut for "panel exactly as wide as t
 
 ## Portal
 
-`append-to` moves the panel outside the host container (to `body` or a selector), avoiding clipping by the host's `overflow: hidden` / `clip`; positioning is viewport-based and unaffected by the move. After the panel leaves the shadow, clicks inside the panel still do not trigger outside-click close.
+The panel defaults to `portal="on"`: on open it mounts into a body-level host (or the active fullscreen container), escaping clipping or containing-block capture by host `overflow: hidden` / `clip` / `transform`; `portal="off"` keeps it in the component shadow. An explicit `append-to` moves the panel into the given container (`body` or a selector) and takes precedence over `portal`. Positioning is viewport-based and unaffected by the move. After the panel leaves the shadow, clicks inside the panel still do not trigger outside-click close.
 
 <DemoBlock title="Portal (append-to)">
   <div id="pop-port-host" style="overflow: hidden; padding: 12px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md);">
@@ -829,6 +829,7 @@ onMounted(() => {
 | `open` | Controlled display (boolean attribute; shows when present) | `boolean` | — |
 | `open-delay` | Generic open delay in ms (default 0; used by non-hover trigger paths, hover paths prefer hover-delay) | `string` | — |
 | `placement` | Popup placement (12 directions: four bases top/bottom/left/right each with -start/-end cross-axis alignment) | `string` | `top` |
+| `portal` | Overlay mounting: defaults to `on` — on open the panel mounts into a body-level host (or the active fullscreen container), escaping clipping and containing-block capture by `overflow: hidden` / `transform` ancestors; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `render-panel` | Pure panel rendering mode: no trigger semantics (always treated as `manual`), positioning falls back to `virtual` coordinates/anchor; position it yourself via `append-to` | `boolean` | — |
 | `same-width` | Panel width equals the trigger width (strict equality; explicit width takes precedence) | `boolean` | — |
 | `scrollable` | Scrollable panel when content overflows | `boolean` | — |

@@ -80,10 +80,28 @@
       "name": "active-last",
       "type": "boolean",
       "observed": true
+    },
+    {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
+      "name": "append-to",
+      "type": "string",
+      "default": "",
+      "observed": true
     }
   ],
   "props": [],
-  "methods": [],
+  "methods": [
+    {
+      "name": "closeDropdowns",
+      "signature": "closeDropdowns(): void",
+      "description": "公开：收起当前展开的折叠「…」或项级下拉菜单（幂等，不派发 oas-select）。"
+    }
+  ],
   "events": [
     {
       "name": "oas-select",

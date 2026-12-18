@@ -515,7 +515,9 @@
       "max-items": "折叠模式下最多可见的项数（含 `…`），非法值回退 `4`",
       "separator": "分隔符（支持图标名，如 `chevron-right`）",
       "size": "尺寸档位：`small`/`medium`（默认）/`large`",
-      "variant": "样式变体：`underline`（链接与当前项常驻下划线）"
+      "variant": "样式变体：`underline`（链接与当前项常驻下划线）",
+      "portal": "下拉挂载：默认 `on`——折叠「…」与项级下拉菜单打开时挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` 卡片与 `transform` 祖先裁剪/捕获；`off` 回退组件 shadow 内局部 `absolute` 定位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位",
+      "append-to": "显式挂载容器：`body` 或 CSS 选择器。设置后下拉菜单挂入目标容器的独立 shadow（优先于 `portal` 开关）；选择器未命中时回退原位"
     },
     "events": {
       "oas-select": "点击链接项、折叠下拉项或项下拉菜单项；`detail: { value: href }`（真实链接不阻止默认跳转，宿主可拦截做路由）",
@@ -523,6 +525,9 @@
     },
     "slots": {
       "separator": "自定义分隔符内容（文本或图标，替代 separator 属性）"
+    },
+    "methods": {
+      "closeDropdowns": "收起当前展开的折叠「…」或项级下拉菜单（幂等，不派发 `oas-select`）；供父浮层关闭边沿级联调用，也可由宿主编程收起"
     }
   },
   "oas-breadcrumb-item": {
@@ -1087,8 +1092,9 @@
       "multiple": "多选命令模式（勾选切换 + footer 批量执行）",
       "virtual": "虚拟滚动（大数据量窗口渲染，复用 oas-virtual-list）",
       "item-height": "虚拟滚动行高（默认 `36`）",
-      "append-to": "挂载容器选择器（如 `#panel`）：整个面板（遮罩 + 面板）移入目标容器的 portal host（独立 shadow + 样式注入 + 插槽桥接，empty/footer/view-* 插槽随面板迁移），适合嵌套 transform/stacking context 场景；未设置时面板在组件自身 shadow 内 fixed 定位",
-      "inert-background": "模态背景 inert 屏蔽：默认 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景"
+      "append-to": "挂载容器选择器（如 `#panel`）：整个面板（遮罩 + 面板）移入目标容器的 portal host（独立 shadow + 样式注入 + 插槽桥接，empty/footer/view-* 插槽随面板迁移，优先于 `portal` 开关），适合嵌套 transform/stacking context 场景；未设置时挂默认 body/全屏宿主（`portal=\"off\"` 时留组件 shadow 内 fixed 定位）",
+      "inert-background": "模态背景 inert 屏蔽：默认 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景",
+      "portal": "浮层挂载：默认 `on`——打开时整个命令面板（遮罩 + 面板）挂入 body 级宿主（或所在全屏容器），插槽随面板桥接迁移；`off` 回退组件 shadow 内 fixed 定位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位"
     },
     "events": {
       "oas-select": "执行某项，`detail: { value }`；多选确认 `detail: { values }`",
@@ -1107,6 +1113,9 @@
     },
     "props": {
       "levelLoader": "动态子级加载器（property 函数通道，`(ctx: { path: string[], index: number }) => CommandItem[] | Promise<CommandItem[]>`）：声明式 children 优先；`children: []` 的项进入时按路径调用（结果按路径缓存，同 path 不重复调用，换 loader 自动清空）；Promise 期间当前级显示加载态，抛错/返回非数组显示错误行 + 重试"
+    },
+    "methods": {
+      "closeSilent": "静默收起命令面板（供父浮层关闭边沿级联调用）：不派发 `oas-open-change`、不抢跑触发前焦点归还（焦点由父浮层统一归还）；用户 Esc / 点选 / 常规移除 `open` 的既有行为不变"
     }
   },
   "oas-command-item": {
@@ -2102,7 +2111,7 @@
   },
   "oas-hover-card": {
     "attrs": {
-      "append-to": "挂载点（portal）：`body` 或 CSS 选择器。打开且设置后把卡片移入目标容器内的独立 shadow（样式作用域保真），卡片保持 `position: fixed` 视口坐标、不做坐标换算，脱离 `overflow: hidden` / transform 等裁剪上下文；未设置时留在组件自身 shadow 内",
+      "append-to": "挂载点（portal）：`body` 或 CSS 选择器。打开且设置后把卡片移入目标容器内的独立 shadow（样式作用域保真，优先于 `portal` 开关），卡片保持 `position: fixed` 视口坐标、不做坐标换算，脱离 `overflow: hidden` / transform 等裁剪上下文；未设置时挂默认 body/全屏宿主（`portal=\"off\"` 时留组件 shadow）",
       "arrow": "是否显示箭头，默认 true；`arrow=\"false\"` 隐藏，箭头元素与 `::part(arrow)` 保留",
       "arrow-merge": "箭头贴角融合模式：*-start/*-end 位置下直角三角与面板角共边融合——直角贴角点、直角边与面板两边共线（描边与面板描边共带续接），尖端正交指向锚点，对应角圆角归零；居中位置不生效",
       "arrow-point-at-center": "箭头指向触发器中心（面板被视口避让偏移后仍指向锚点）；默认箭头保持面板中心",
@@ -2123,7 +2132,8 @@
       "sticky": "滚动吸附策略：`partial`（默认）滚动时重定位跟随锚点，锚点滚出视口后按 `hide-when-detached` 隐藏（未开启则夹取贴视口边）；`always` 锚点滚出视口后卡片吸附视口边缘（贴边不消失）；`off` 显式关闭滚动重定位",
       "collision-boundary": "自定义碰撞边界（选择器字符串，多祖先取第一个命中；property 通道 `collisionBoundary` 可直接传元素）：设置后翻转判定与夹取边界换成该元素 rect，默认视口",
       "title": "标题文本（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot=\"title\"",
-      "width": "宽度定制：数值（px）或 `trigger`/`target`（与触发器同宽）；未设置走 CSS min-width"
+      "width": "宽度定制：数值（px）或 `trigger`/`target`（与触发器同宽）；未设置走 CSS min-width",
+      "portal": "浮层挂载：默认 `on`——打开时卡片挂入 body 级宿主（或所在全屏容器），保持 `position: fixed` 视口坐标，脱离 `overflow: hidden` / `transform` 等裁剪与捕获上下文；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位"
     },
     "events": {
       "oas-open-change": "内部交互导致的开合派发，`detail: { open }`；宿主直接写 open 属性静默不回派"
@@ -3548,7 +3558,8 @@
       "destroy-on-hide": "关闭后销毁面板内容呈现（宿主 light DOM 节点保留：改写 slot 名脱离分配并 hidden，属性文本清空）；重新打开瞬间恢复挂载",
       "dismiss-on-select": "面板内容点击（命名 slot 内容 / 面板内部含关闭按钮）视为完成选择即关闭（可被 before-close 拦截）；触发元素点击不触发（防点开即关）",
       "render-panel": "纯面板渲染模式：无触发语义（一律按 `manual` 处理），定位回落 `virtual` 坐标/锚点，宿主可用 `append-to` 自行摆放",
-      "same-width": "面板宽度 = 触发器宽度（严格等宽；显式 width 优先）"
+      "same-width": "面板宽度 = 触发器宽度（严格等宽；显式 width 优先）",
+      "portal": "浮层挂载：默认 `on`——打开时面板挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` / `transform` 等祖先裁剪与包含块捕获；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位"
     },
     "events": {
       "oas-open-change": "内部交互导致的开合派发，`detail: { open }`；宿主直接写 open 属性静默不回派",
@@ -5363,7 +5374,8 @@
       "fallback-axis-side": "主轴两侧都放不下时的跨轴回退：`start`（转交叉轴起点侧 left/top）/ `end`（right/bottom）；默认 `none` 不跨轴（维持对侧翻转 + 视口夹取）",
       "fallback-placements": "自定义回退序列（空格/逗号分隔的 12 向 placement）：请求位放不下按序列逐项 fit，首个 fit 者胜出，全不 fit 取序列末位夹取兜底；未设置走默认主轴翻转",
       "follow-cursor": "跟随光标：打开后以光标坐标（0 尺寸点位）定位，光标移动 rAF 节流跟随",
-      "width": "浮层宽度：数字（px）/ `\"trigger\"`（与触发元素同宽）/ 任意 CSS 值；仍受 `--oas-tooltip-max-width`（默认 240px）封顶"
+      "width": "浮层宽度：数字（px）/ `\"trigger\"`（与触发元素同宽）/ 任意 CSS 值；仍受 `--oas-tooltip-max-width`（默认 240px）封顶",
+      "portal": "浮层挂载：默认 `on`——打开时提示挂入 body 级宿主（或所在全屏容器），脱离 `overflow: hidden` / `transform` 等裁剪与捕获上下文；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位"
     },
     "events": {
       "oas-open-change": "内部交互导致的开合派发，`detail: { open, source, reason }`；宿主直接写 open 属性静默不回派；公开 setOpen() 未传 source 时兜底 source='attribute'"
@@ -5419,7 +5431,8 @@
       "persist": "多页引导：open/current 状态持久化到 localStorage，重新连接时恢复",
       "typewriter": "打字机动画（opt-in）：未设置即不开；设置后描述逐字显示，`typewriter=\"false\"` 关闭",
       "typewriter-speed": "打字机速率（ms/字符，默认 20）",
-      "hints": "hints 信标模式：JSON `[{id,selector,title,description,placement,dismissable}]`，常驻脉冲点，点击弹气泡，`dismissable` 关闭后记忆"
+      "hints": "hints 信标模式：JSON `[{id,selector,title,description,placement,dismissable}]`，常驻脉冲点，点击弹气泡，`dismissable` 关闭后记忆",
+      "portal": "浮层挂载：默认 `on`——打开时引导浮层挂入 body 级宿主（或所在全屏容器），逃逸祖先裁剪与包含块捕获；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位"
     },
     "events": {
       "oas-step": "步骤切换，`detail: { index, current, total, next, prev }`",
@@ -5579,7 +5592,7 @@
       "field-names": "字段别名 JSON（如 `{\"label\":\"name\",\"value\":\"id\",\"children\":\"subs\"}`；原始 option 不拷贝映射，node-render 拿到宿主原对象）",
       "max-tag-count": "多选标签按数量折叠 +N（带 title 列隐藏项）",
       "max": "多选上限（按勾选集合计）",
-      "open": "受控开合（存在即受控；`\"false\"`=受控关），翻转派 oas-open-change；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉",
+      "open": "受控开合（存在即受控；`\"false\"`=受控关），翻转派 oas-open-change；同名可写 property 置 `false` / `'false'` 静默收起（受控态移除 `open` 属性、非受控态直接清内部展开态，均不派发 `oas-open-change`），置 `true` 写入 `open` 属性展开；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉",
       "default-expand-all": "默认展开全部节点（expanded 属性缺席时生效，首次内部切换后冻结）",
       "tree-lines": "树线缩进引导线",
       "loading": "面板加载态（懒加载/远程搜索时）",

@@ -189,7 +189,7 @@ description: 点击 / 悬停 / 聚焦触发，可承载标题、正文与自定�
 
 ## Portal 挂载点
 
-`append-to` 把面板移到宿主容器之外（`body` 或选择器），避免被宿主容器的 `overflow: hidden` / `clip` 裁剪；定位基于视口坐标，移出后不受影响。面板移出 shadow 后点击面板内部仍不触发外部点击关闭。
+面板默认 `portal="on"`：打开即挂入 body 级宿主（或所在全屏容器），避免被宿主容器的 `overflow: hidden` / `clip` / `transform` 裁剪或捕获；`portal="off"` 回退组件 shadow 原位。显式 `append-to` 把面板移到指定容器（`body` 或选择器），优先于 `portal` 开关；定位基于视口坐标，移出后不受影响。面板移出 shadow 后点击面板内部仍不触发外部点击关闭。
 
 <DemoBlock title="Portal 挂载（append-to）">
   <div id="pop-port-host" style="overflow: hidden; padding: 12px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md);">
@@ -838,6 +838,7 @@ onMounted(() => {
 | `open` | 受控显示（布尔属性，存在即显示） | `boolean` | — |
 | `open-delay` | 通用打开延迟（毫秒，默认 0；非 hover 触发路径生效，hover 路径优先 hover-delay） | `string` | — |
 | `placement` | 浮层位置（12 向：四基向 top/bottom/left/right 各配 -start/-end 交叉轴对齐） | `string` | `top` |
+| `portal` | 浮层挂载：默认 `on`——打开时面板挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` / `transform` 等祖先裁剪与包含块捕获；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `render-panel` | 纯面板渲染模式：无触发语义（一律按 `manual` 处理），定位回落 `virtual` 坐标/锚点，宿主可用 `append-to` 自行摆放 | `boolean` | — |
 | `same-width` | 面板宽度 = 触发器宽度（严格等宽；显式 width 优先） | `boolean` | — |
 | `scrollable` | 面板内容超限滚动 | `boolean` | — |

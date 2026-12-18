@@ -200,6 +200,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "dont-show-again",
       "type": "boolean",
       "observed": true

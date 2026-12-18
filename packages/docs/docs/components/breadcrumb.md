@@ -217,6 +217,30 @@ description: "展示页面层级路径。末项为当前页（aria-current=\"pag
   <oas-tag id="bc-dropdown-result" type="info">尚未点击</oas-tag>
 </DemoBlock>
 
+## 浮层挂载（portal 与 append-to）
+
+折叠「…」与项级下拉菜单默认 `portal="on"`：打开时挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` 卡片与 `transform` 祖先的裁剪/捕获；`portal="off"` 回退组件 shadow 内局部 `absolute` 定位。显式 `append-to` 指定自定义挂载容器，优先于 `portal` 开关。
+
+<DemoBlock title="默认 portal 与 portal=off 对照">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
+    <div style="height: 132px; overflow: hidden; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: 12px">
+      <div style="margin-bottom: 8px; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">默认 portal="on"：菜单完整浮出卡片</div>
+      <oas-breadcrumb collapsed max-items="3" items='[{"label":"首页","href":"#"},{"label":"组件","href":"#"},{"label":"导航","href":"#"},{"label":"数据展示","href":"#"},{"label":"面包屑"}]'></oas-breadcrumb>
+    </div>
+    <div style="height: 132px; overflow: hidden; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-md); padding: 12px">
+      <div style="margin-bottom: 8px; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">portal="off"：菜单被卡片 overflow: hidden 裁剪</div>
+      <oas-breadcrumb portal="off" collapsed max-items="3" items='[{"label":"首页","href":"#"},{"label":"组件","href":"#"},{"label":"导航","href":"#"},{"label":"数据展示","href":"#"},{"label":"面包屑"}]'></oas-breadcrumb>
+    </div>
+  </div>
+</DemoBlock>
+
+<DemoBlock title="append-to 指定挂载容器">
+  <oas-breadcrumb collapsed max-items="3" append-to="#bc-append-target" items='[{"label":"首页","href":"#"},{"label":"组件","href":"#"},{"label":"导航","href":"#"},{"label":"数据展示","href":"#"},{"label":"面包屑"}]'></oas-breadcrumb>
+  <div id="bc-append-target" style="position: relative; min-height: 120px; margin-top: 12px; border: 1px dashed var(--oas-color-border); border-radius: var(--oas-radius-md); padding: 8px; font-size: var(--oas-font-size-sm); color: var(--oas-color-text-secondary)">
+    自定义挂载容器（<code>#bc-append-target</code>）：点击上方「…」，下拉菜单的 DOM 挂入此容器
+  </div>
+</DemoBlock>
+
 ## 末项可点击 / 当前项语义
 
 - `items` 项的 `active: true` 显式标记当前项（`aria-current="page"` 迁移到该项），其余带 `href` 项照常可点。
@@ -310,6 +334,7 @@ onMounted(() => {
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `active-last` | 末项保持可点击：当前页（末项）带 `href` 时渲染为链接（仍带 `aria-current="page"`） | `boolean` | — |
+| `append-to` | 显式挂载容器：`body` 或 CSS 选择器。设置后下拉菜单挂入目标容器的独立 shadow（优先于 `portal` 开关）；选择器未命中时回退原位 | `string` | — |
 | `aria-label` | 宿主可访问名，优先命名内部 navigation landmark；空值回退默认「面包屑」 | — | — |
 | `collapse-text` | 自定义折叠省略号的文本（默认 `…`） | `string` | `…` |
 | `collapsed` | 折叠模式：items 数量超过 `max-items` 时中间项折叠为 `…`，点击展开下拉 | `boolean` | — |
@@ -320,9 +345,16 @@ onMounted(() => {
 | `items-before-collapse` | 折叠省略号之前保留的项数（默认 `1`） | `string` | — |
 | `max-item-width` | 全局单项最大宽度（px）：超出省略号截断 + `title` 悬停提示；项级 `maxWidth` 可覆盖 | `string` | — |
 | `max-items` | 折叠模式下最多可见的项数（含 `…`），非法值回退 `4` | `string` | `4` |
+| `portal` | 下拉挂载：默认 `on`——折叠「…」与项级下拉菜单打开时挂入 body 级宿主（或所在全屏容器），逃逸 `overflow: hidden` 卡片与 `transform` 祖先裁剪/捕获；`off` 回退组件 shadow 内局部 `absolute` 定位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `separator` | 分隔符（支持图标名，如 `chevron-right`） | `string` | `/` |
 | `size` | 尺寸档位：`small`/`medium`（默认）/`large` | `string` | `medium` |
 | `variant` | 样式变体：`underline`（链接与当前项常驻下划线） | `string` | — |
+
+#### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `closeDropdowns` | `closeDropdowns(): void` | 收起当前展开的折叠「…」或项级下拉菜单（幂等，不派发 `oas-select`）；供父浮层关闭边沿级联调用，也可由宿主编程收起 |
 
 #### 事件
 

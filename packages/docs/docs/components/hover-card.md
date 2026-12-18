@@ -123,7 +123,7 @@ hover / 聚焦触发，浮层可悬停不闪关的富内容预览卡片。支持
 
 ## 挂载容器
 
-`append-to`：把卡片挂载到指定容器内的 portal（DOM 归属该容器），卡片保持 `position: fixed` 视口坐标、位置不换算——适合让浮层脱离 `overflow: hidden` 等裁剪上下文。
+卡片默认 `portal="on"`：打开即挂入 body 级宿主，保持 `position: fixed` 视口坐标、位置不换算，脱离 `overflow: hidden` / `transform` 等裁剪与捕获上下文；`portal="off"` 回退组件 shadow 原位。显式 `append-to` 把卡片挂载到指定容器内的 portal（DOM 归属该容器），优先于 `portal` 开关。
 
 <DemoBlock title="append-to 定位容器">
   <oas-space size="small">
@@ -266,7 +266,7 @@ onMounted(() => {
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
-| `append-to` | 挂载点（portal）：`body` 或 CSS 选择器。打开且设置后把卡片移入目标容器内的独立 shadow（样式作用域保真），卡片保持 `position: fixed` 视口坐标、不做坐标换算，脱离 `overflow: hidden` / transform 等裁剪上下文；未设置时留在组件自身 shadow 内 | `string` | — |
+| `append-to` | 挂载点（portal）：`body` 或 CSS 选择器。打开且设置后把卡片移入目标容器内的独立 shadow（样式作用域保真，优先于 `portal` 开关），卡片保持 `position: fixed` 视口坐标、不做坐标换算，脱离 `overflow: hidden` / transform 等裁剪上下文；未设置时挂默认 body/全屏宿主（`portal="off"` 时留组件 shadow） | `string` | — |
 | `arrow` | 是否显示箭头，默认 true；`arrow="false"` 隐藏，箭头元素与 `::part(arrow)` 保留 | `string` | `true` |
 | `arrow-merge` | 箭头贴角融合模式：*-start/*-end 位置下直角三角与面板角共边融合——直角贴角点、直角边与面板两边共线（描边与面板描边共带续接），尖端正交指向锚点，对应角圆角归零；居中位置不生效 | `boolean` | — |
 | `arrow-point-at-center` | 箭头指向触发器中心（面板被视口避让偏移后仍指向锚点）；默认箭头保持面板中心 | `boolean` | — |
@@ -284,6 +284,7 @@ onMounted(() => {
 | `open` | 受控显示（布尔属性，存在即显示） | `boolean` | — |
 | `open-delay` | 打开延迟（毫秒），与 close-delay 分离；未设置时回退 `delay` 别名，再回退默认 300 | — | — |
 | `placement` | 浮层位置，12 向：top/bottom/left/right × start/中心/end（如 `bottom-start`） | `string` | `top` |
+| `portal` | 浮层挂载：默认 `on`——打开时卡片挂入 body 级宿主（或所在全屏容器），保持 `position: fixed` 视口坐标，脱离 `overflow: hidden` / `transform` 等裁剪与捕获上下文；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `skidding` | 交叉轴偏移（px），沿垂直于主轴的轴平移 | — | — |
 | `sticky` | 滚动吸附策略：`partial`（默认）滚动时重定位跟随锚点，锚点滚出视口后按 `hide-when-detached` 隐藏（未开启则夹取贴视口边）；`always` 锚点滚出视口后卡片吸附视口边缘（贴边不消失）；`off` 显式关闭滚动重定位 | `string` | `partial` |
 | `title` | 标题文本（渲染进可见标题区；读取后即从宿主移除，不残留原生悬浮提示；清空传空串）；富内容用 slot="title" | `string` | — |

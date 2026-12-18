@@ -260,7 +260,7 @@ description: 命令面板（⌘K 唤起，快捷键可配置）——搜索过�
 
 ## 挂载容器
 
-`append-to`：整个面板（遮罩 + 面板）移入指定容器的 portal host（独立 shadow + 样式注入 + 插槽桥接，`empty`/`footer`/`view-*` 插槽内容随面板迁移），适合嵌套 transform / stacking context 场景。
+面板（遮罩 + 面板）默认 `portal="on"`：打开即挂入 body 级 portal host（独立 shadow + 样式注入 + 插槽桥接，`empty`/`footer`/`view-*` 插槽内容随面板迁移），天然适配嵌套 transform / stacking context 场景；`portal="off"` 回退组件 shadow 内 fixed 定位。显式 `append-to` 把整个面板移入指定容器的 portal host，优先于 `portal` 开关。
 
 <DemoBlock title="append-to 挂载容器">
   <oas-space size="small">
@@ -636,7 +636,7 @@ onMounted(() => {
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
-| `append-to` | 挂载容器选择器（如 `#panel`）：整个面板（遮罩 + 面板）移入目标容器的 portal host（独立 shadow + 样式注入 + 插槽桥接，empty/footer/view-* 插槽随面板迁移），适合嵌套 transform/stacking context 场景；未设置时面板在组件自身 shadow 内 fixed 定位 | `string` | — |
+| `append-to` | 挂载容器选择器（如 `#panel`）：整个面板（遮罩 + 面板）移入目标容器的 portal host（独立 shadow + 样式注入 + 插槽桥接，empty/footer/view-* 插槽随面板迁移，优先于 `portal` 开关），适合嵌套 transform/stacking context 场景；未设置时挂默认 body/全屏宿主（`portal="off"` 时留组件 shadow 内 fixed 定位） | `string` | — |
 | `close-on-select` | 选中后是否关闭面板（默认 true；`false` 支持连续执行） | `string` | — |
 | `hotkey` | 唤起快捷键组合，如 `ctrl+k` / `meta+shift+p`（逗号分隔多组，支持 mod/meta/ctrl/alt/shift）；`false` 关闭内置监听（默认 `mod+k`） | `string` | `mod+k` |
 | `inert-background` | 模态背景 inert 屏蔽：默认 `on`——打开时沿模态祖先链对背景兄弟子树施加 `inert`（跨 Shadow DOM 判定，阻断读屏虚拟光标/页内查找触达背景，嵌套模态仅栈顶豁免，关闭/断连精确还原宿主原有 `inert`）；`off` 回退不改背景 | `string` | `on` |
@@ -646,6 +646,7 @@ onMounted(() => {
 | `loading` | 异步加载占位态（列表显示加载行 + `aria-busy`） | `boolean` | — |
 | `multiple` | 多选命令模式（勾选切换 + footer 批量执行） | `boolean` | — |
 | `open` | 是否打开（受控；选择 / Esc 后自动移除，打开/关闭各派发一次 `oas-open-change`） | `boolean` | — |
+| `portal` | 浮层挂载：默认 `on`——打开时整个命令面板（遮罩 + 面板）挂入 body 级宿主（或所在全屏容器），插槽随面板桥接迁移；`off` 回退组件 shadow 内 fixed 定位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `recent` | 记录最近使用（选中项按最近优先置顶，去重，上限 10 条） | `boolean` | — |
 | `recent-storage-key` | 最近使用 localStorage 持久化键（需配合 `recent`；跨实例恢复） | `string` | — |
 | `selected` | 当前高亮项 value（受控；方向键/悬停派发 `oas-active`，宿主回写生效） | `string` | — |
@@ -658,6 +659,12 @@ onMounted(() => {
 | Property | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `levelLoader` | 动态子级加载器（property 函数通道，`(ctx: { path: string[], index: number }) => CommandItem[] \| Promise<CommandItem[]>`）：声明式 children 优先；`children: []` 的项进入时按路径调用（结果按路径缓存，同 path 不重复调用，换 loader 自动清空）；Promise 期间当前级显示加载态，抛错/返回非数组显示错误行 + 重试 | `CommandLevelLoader \| null` | — |
+
+#### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `closeSilent` | `closeSilent(): void` | 静默收起命令面板（供父浮层关闭边沿级联调用）：不派发 `oas-open-change`、不抢跑触发前焦点归还（焦点由父浮层统一归还）；用户 Esc / 点选 / 常规移除 `open` 的既有行为不变 |
 
 #### 事件
 

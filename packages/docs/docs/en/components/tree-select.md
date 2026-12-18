@@ -520,7 +520,7 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `max-tag-count` | Collapse multi-select tags beyond the count into +N (title lists hidden items) | `number` | — |
 | `multiple` | Multiple select + parent-child cascade | `boolean` | — |
 | `name` | Form field name (key for native FormData submission; also the key of same-name multiple entries in multiple mode; the browser skips submission when name is absent) | `string` | — |
-| `open` | Controlled open (presence = controlled; `"false"` = controlled-closed); flips fire oas-open-change; in the mobile form (touch / viewport <768px) the open panel is hosted by an oas-bottom-sheet bottom sheet (swipe-down/backdrop/Esc to close); desktop keeps the floating dropdown | `string` | — |
+| `open` | Controlled open (presence makes it controlled; `"false"` = controlled closed); user toggles emit oas-open-change. The writable `open` property set to `false` / `'false'` silently collapses (removes the `open` attribute when controlled, or clears internal state when uncontrolled, without emitting `oas-open-change`), and `true` writes the `open` attribute to expand. On mobile (coarse pointer / viewport <768px) the open panel is carried by an oas-bottom-sheet (swipe down / mask / Esc to close); desktop uses a floating dropdown | `boolean \| string` | `false` |
 | `options` | Tree options, JSON array, supports `children` / `disabled` | `TreeOption[] \| string` | `[]` |
 | `placeholder` | Placeholder text | — | — |
 | `portal` | Tree-select dropdown mounting: default `on` — the panel portals to a body-level host when opened (escapes containing-block capture); `off` keeps it in place. CSS variables and theme are forwarded | `string` | `on` |

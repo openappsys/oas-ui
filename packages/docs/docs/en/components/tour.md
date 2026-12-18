@@ -259,7 +259,7 @@ With `dont-show-again`, checking "Don't show this again" on close remembers the 
 
 ## Mount point and z-index
 
-`append-to="body"` (or a selector) mounts the whole overlay into the given container; `z-index` customizes the stacking level.
+The tour overlay defaults to `portal="on"`: on open it mounts into a body-level host (or the active fullscreen container), and `portal="off"` keeps it in the component shadow. An explicit `append-to="body"` (or a selector) mounts the whole overlay into the given container and takes precedence over `portal`; `z-index` customizes the stacking level.
 
 <DemoBlock title="Mount point and z-index">
   <oas-button type="primary" onclick="document.getElementById('tour-portal').setAttribute('open','')">append-to body + high z-index</oas-button>
@@ -406,6 +406,7 @@ onMounted(async () => {
 | `open` | Start the tour (boolean attribute; starts when present) | `boolean` | — |
 | `persist` | Multi-page tour: open/current state persisted to localStorage and restored on reconnect | `boolean` | — |
 | `placement` | Popup placement: 12 directions (top/bottom/left/right × start/end/center) + `center` (centered when no target); default `bottom`; auto-flips when space is insufficient; step-level override | `TourPlacement` | `bottom` |
+| `portal` | Overlay mounting: defaults to `on` — on open the guide overlay mounts into a body-level host (or the active fullscreen container), escaping ancestor clipping and containing-block capture; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `prev-button-props` | Props passed through to the previous button (JSON object) | — | — |
 | `progress-text` | Progress text template: `current`/`total` placeholders each wrapped in double curly braces; when set, the counter area uses the template | `string` | — |
 | `scroll-into-view-options` | `scrollIntoView` options for scrolling to the target (JSON; default `{"behavior":"smooth","block":"center"}`) | `string` | — |

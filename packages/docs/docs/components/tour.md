@@ -259,7 +259,7 @@ description: 分步功能引导，带全屏遮罩与目标高亮。支持 12 向
 
 ## 挂载点与层级
 
-`append-to="body"`（或选择器）把整个浮层挂载到指定容器；`z-index` 定制层级。
+引导浮层默认 `portal="on"`：打开即挂入 body 级宿主（或所在全屏容器），`portal="off"` 回退组件 shadow 原位；显式 `append-to="body"`（或选择器）把整个浮层挂载到指定容器，优先于 `portal` 开关；`z-index` 定制层级。
 
 <DemoBlock title="挂载点与层级">
   <oas-button type="primary" onclick="document.getElementById('tour-portal').setAttribute('open','')">append-to body + 高层级</oas-button>
@@ -406,6 +406,7 @@ onMounted(async () => {
 | `open` | 开始引导（布尔属性，存在即启动） | `boolean` | — |
 | `persist` | 多页引导：open/current 状态持久化到 localStorage，重新连接时恢复 | `boolean` | — |
 | `placement` | 弹层方位：12 向（top/bottom/left/right × start/end/center）+ `center`（空 target 居中）；默认 `bottom`；空间不足自动翻转；step 级可覆盖 | `TourPlacement` | `bottom` |
+| `portal` | 浮层挂载：默认 `on`——打开时引导浮层挂入 body 级宿主（或所在全屏容器），逃逸祖先裁剪与包含块捕获；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `prev-button-props` | 上一步按钮透传属性（JSON 对象） | — | — |
 | `progress-text` | 进度文本模板：以双花括号包裹的 `current`/`total` 占位符替换（如 current/total 各包一层花括号）；设置后计数区用模板渲染 | `string` | — |
 | `scroll-into-view-options` | 滚动到目标的 `scrollIntoView` options（JSON，默认 `{"behavior":"smooth","block":"center"}`） | `string` | — |

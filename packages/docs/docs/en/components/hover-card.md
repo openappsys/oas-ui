@@ -123,7 +123,7 @@ The arrow is shown by default; `arrow="false"` hides it; `arrow-point-at-center`
 
 ## Append-to container
 
-`append-to`: mounts the card into a portal inside the specified container (the DOM belongs to that container) while the card keeps `position: fixed` viewport coordinates with no translation — handy for escaping clipping contexts such as `overflow: hidden`.
+The card defaults to `portal="on"`: on open it mounts into a body-level host while keeping `position: fixed` viewport coordinates with no translation, escaping clipping and capture contexts such as `overflow: hidden` / `transform`; `portal="off"` keeps it in the component shadow. An explicit `append-to` mounts the card into a portal inside the specified container (the DOM belongs to that container) and takes precedence over `portal`.
 
 <DemoBlock title="append-to container">
   <oas-space size="small">
@@ -266,7 +266,7 @@ Hover is unreliable on touch devices (`pointer: coarse`): the hover card automat
 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
-| `append-to` | Mount point (portal): `body` or a CSS selector. When open and set, the card moves into an isolated shadow inside the target container (styles stay scoped) while keeping `position: fixed` viewport coordinates — no coordinate translation — escaping clipping contexts such as `overflow: hidden` / transform; when unset the card stays in the component's own shadow | `string` | — |
+| `append-to` | Mount point (portal): `body` or a CSS selector. When open and set, the card moves into an isolated shadow inside the target container (styles stay scoped; takes precedence over `portal`) while keeping `position: fixed` viewport coordinates — no coordinate translation — escaping clipping contexts such as `overflow: hidden` / transform; when unset it mounts to the default body/fullscreen host (or stays in the component shadow with `portal="off"`) | `string` | — |
 | `arrow` | Whether to show the arrow, default true; `arrow="false"` hides it (the arrow element and `::part(arrow)` remain) | `string` | `true` |
 | `arrow-merge` | Corner-merged arrow mode: for *-start/*-end placements a right triangle merges flush with the panel corner — legs collinear with the panel edges (their strokes continue the panel border band), tip pointing orthogonally toward the anchor; the matching corner radius is zeroed; no effect for centered placements | `boolean` | — |
 | `arrow-point-at-center` | Point the arrow at the trigger center (keeps pointing at the anchor after viewport clamping); by default the arrow stays at the panel center | `boolean` | — |
@@ -284,6 +284,7 @@ Hover is unreliable on touch devices (`pointer: coarse`): the hover card automat
 | `open` | Controlled display (boolean attribute; shows when present) | `boolean` | — |
 | `open-delay` | Open delay in ms, separate from close-delay; falls back to the `delay` alias, then to 300 | — | — |
 | `placement` | Popup placement, 12 directions: top/bottom/left/right × start/center/end (e.g. `bottom-start`) | `string` | `top` |
+| `portal` | Overlay mounting: defaults to `on` — on open the card mounts into a body-level host (or the active fullscreen container) while keeping `position: fixed` viewport coordinates, escaping clipping and capture contexts such as `overflow: hidden` / `transform`; `off` keeps it in the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `skidding` | Cross-axis offset in px, shifts along the axis perpendicular to the main axis | — | — |
 | `sticky` | Scroll stickiness: `partial` (default) repositions with the anchor on scroll and hides per `hide-when-detached` once the anchor leaves the viewport (or clamps to the viewport edge when not enabled); `always` pins the card to the viewport edge once the anchor scrolls out (stays visible); `off` disables scroll repositioning | `string` | `partial` |
 | `title` | Title text (rendered into the visible title region; absorbed from the host on read so no native hover tooltip remains; pass an empty string to clear); use slot="title" for rich content | `string` | — |

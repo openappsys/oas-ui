@@ -385,7 +385,7 @@ description: 简单的文字提示气泡，hover 或键盘聚焦触发。
 
 ## 挂载点
 
-`append-to` 把浮层挂载到指定容器（`body` 或 CSS 选择器），脱离裁剪上下文（如 `overflow: hidden` 祖先）。
+浮层默认 `portal="on"`：打开即挂入 body 级宿主，脱离 `overflow: hidden` / `transform` 等祖先裁剪与包含块捕获；`portal="off"` 回退组件 shadow 原位。显式 `append-to` 把浮层挂载到指定容器（`body` 或 CSS 选择器），优先于 `portal` 开关。
 
 <DemoBlock title="append-to body">
   <div class="vp-clip">
@@ -774,6 +774,7 @@ onMounted(() => {
 | `open` | 受控显示（布尔属性，存在即显示） | `boolean` | — |
 | `open-delay` | 显示延迟（ms，默认 0）：mouseenter/focusin 后延迟打开；`skip-delay-duration` 命中时跳过 | — | — |
 | `placement` | 浮层位置（12 向：top/bottom/left/right × start/center/end） | `string` | `top` |
+| `portal` | 浮层挂载：默认 `on`——打开时提示挂入 body 级宿主（或所在全屏容器），脱离 `overflow: hidden` / `transform` 等裁剪与捕获上下文；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow 恒原位 | `string` | `on` |
 | `skidding` | 交叉轴偏移（px，默认 0）：top/bottom 系列沿水平轴（正右负左）、left/right 系列沿垂直轴（正下负上） | — | — |
 | `skip-delay-duration` | 全局延迟组阈值（ms，默认 300）：某 tooltip 关闭后这段时间内打开下一个 tooltip 时跳过 open-delay 立即显示（连续悬停响应连贯）；`"0"` 关闭该行为 | — | — |
 | `touch-delay` | touch 长按触发时长（ms，默认 500）：`trigger` 含 `touch` 时 pointerdown 长按到点打开，提前抬手/移出取消 | — | — |

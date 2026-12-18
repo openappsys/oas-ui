@@ -87,6 +87,12 @@
       "observed": true
     },
     {
+      "name": "portal",
+      "type": "string",
+      "default": "on",
+      "observed": true
+    },
+    {
       "name": "inert-background",
       "type": "string",
       "default": "on",
@@ -114,7 +120,13 @@
       "default": ""
     }
   ],
-  "methods": [],
+  "methods": [
+    {
+      "name": "closeSilent",
+      "signature": "closeSilent(): void",
+      "description": "公开：静默收起命令面板（供父浮层关闭边沿级联调用）："
+    }
+  ],
   "events": [
     {
       "name": "oas-input",

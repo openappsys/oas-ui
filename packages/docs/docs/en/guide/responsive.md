@@ -74,10 +74,12 @@ Anchored / fullscreen overlays rendered in-place with `position: fixed` get thei
 | Family | Components and overlay surfaces |
 | --- | --- |
 | Form dropdowns | Dropdown panels of `oas-select` / `oas-combobox` / `oas-tree-select` / `oas-cascader` / `oas-date-picker` / `oas-time-picker` (desktop expanded form; the mobile bottom-drawer form is exempted below), suggestion panels of `oas-auto-complete` / `oas-mentions`, the `oas-color-picker` panel (the `inline` embedded form does not portal) |
-| Anchored dropdowns | `oas-dropdown` menu panel, `oas-popconfirm` bubble, `oas-context-menu` menu |
-| Navigation and command | The "more" dropdown and tab context menu of `oas-tabs` (one shared `portal` attribute), the viewport mega panel / overflow-panel / backdrop of `oas-navigation-menu` (backdrop follows the attribute), the mobile drawer layer (mask + panel) / collapsed flyout / mobile trigger of `oas-sidebar` |
+| Anchored dropdowns and hints | `oas-dropdown` menu panel, `oas-popconfirm` bubble, `oas-context-menu` menu, `oas-popover` panel, `oas-tooltip` hint, `oas-hover-card` preview card |
+| Navigation and command | The "more" dropdown and tab context menu of `oas-tabs` (one shared `portal` attribute), the viewport mega panel / overflow-panel / backdrop of `oas-navigation-menu` (backdrop follows the attribute), the mobile drawer layer (mask + panel) / collapsed flyout / mobile trigger of `oas-sidebar`, the `oas-breadcrumb` collapsed "…" and per-item dropdown menus, `oas-command` palette, `oas-tour` guide overlay |
 | High-layer overlays | `oas-modal` dialog and mask, `oas-drawer` panel and mask (without `append-to` they portal to a body/fullscreen host by default; an explicit `append-to` wins), `oas-upload` image preview and crop dialogs (narrow-container stage zoom preserved via mirrored `data-crop-scale`), `oas-bottom-sheet` (the `passive` embedded-driven mode does not portal), `oas-share-sheet`, `oas-backdrop`, `oas-curtain`, `oas-page-loading` |
 | Data and commerce | Filter panel and cell overflow tooltip of `oas-table` (one shared `portal` attribute), the `oas-avatar-group` overflow panel, the `oas-chart` hover tooltip, the `oas-kanban` card move menu, the `oas-coupon` list overlay (`list` form), the `oas-filter` drawer-form panel |
+
+Every component above defaults to `portal="on"` (empty or invalid values are treated as `on`; `off` is case-insensitive and reverts to in-place). An explicit `append-to` takes precedence over `portal`; SSR snapshots and components embedded inside another component's shadow (`getRootNode() !== document`) always stay in-place.
 
 ### Kept in-place: the exemption list
 
@@ -85,11 +87,11 @@ Anchored / fullscreen overlays rendered in-place with `position: fixed` get thei
 | --- | --- |
 | Mobile bottom drawers of the form family | The mobile forms of `oas-date-picker` / `oas-time-picker` / `oas-select` / `oas-cascader` / `oas-tree-select` / `oas-combobox` are carried by an `oas-bottom-sheet` nested inside the component's Shadow DOM — moving it would physically relocate the consumer's panel out of its shadow (losing all styles), so embedded carriers never portal |
 | Hosts embedded inside another component's shadow | When the component element itself is carried inside another component's shadow (`getRootNode() !== document`) it is not moved out: the embedded forms of `oas-bottom-sheet`, the `oas-sidebar` trigger, the `oas-tabs` dropdown, `oas-navigation-menu` panels, `oas-modal` / `oas-drawer`, and so on |
-| Viewport-anchored components | back-top / affix / app-bar etc. — viewport anchoring is their feature; this section does not apply |
+| Viewport-anchored components | `oas-back-top` / `oas-affix` / `oas-app-bar` / `oas-float-button` / `oas-speed-dial` / `oas-bottom-navigation` / `oas-offline`: `fixed` viewport anchoring is their feature; they stay in-place so they can live inside drawers / cards and inherit a local stacking context. Ancestor entrance animations must settle back to `transform: none`, otherwise `fixed` is captured by that ancestor |
+| Fullscreen watermark and spin | `oas-watermark[fullscreen]` / `oas-spin[fullscreen]`: kept in-place to support local container scopes (without `fullscreen` they are `absolute` inside the container); ancestor animations must likewise settle to `transform: none` |
 | `oas-modal` / `oas-drawer` opt-out switch | Without `append-to`, both portal by default; they stay in the component shadow only when `portal="off"` is set explicitly (or during SSR snapshot rendering) |
-| `append-to`-scoped components without `append-to` | Portaling for `oas-command` / `oas-tour` / `oas-tooltip` / `oas-hover-card` / `oas-popover` goes through `append-to` (opt-in target container); the default stays in-place and unchanged |
-| `oas-menubar` submenus, `oas-breadcrumb` overflow menu | Locally absolutely positioned internals that never leave the component box (the breadcrumb nav uses `overflow-x: clip; overflow-y: visible` to release the vertical axis while still clipping horizontally) |
-| `oas-floating-panel` | An in-place fixed draggable panel registered in the shared layer ledger (participates in cross-overlay stacking coordination, no DOM moves) |
+| `oas-menubar` submenus | Locally `absolute`-positioned internals that never leave the component box and are clipped by ancestor `overflow: hidden`; portaling multi-level submenus is a candidate for a future dedicated pass |
+| `oas-floating-panel` | An in-place `position: absolute` draggable panel: anchored relative to its host, scrolling with the container, and clipped by ancestor `overflow: hidden`; registered in the shared layer ledger for cross-overlay stacking coordination with no DOM moves (its child overlays still portal by default) |
 
 > Known edge of the exemptions: under the glass theme (non-`none` `--oas-glass-blur`), an in-place embedded drawer inside a `backdrop-filter` container (e.g. a date-picker nested in a modal in mobile form) anchors to that container instead of the viewport (the default theme's `--oas-glass-blur: none` is unaffected).
 
@@ -98,6 +100,12 @@ Three conventions:
 - **Opt out**: default-portal components can set `portal="off"` on a problematic instance (case-insensitive);
 - **`::part` targeting**: in portal mode the panel lives in the host's shadow, so the component-level `oas-x::part(y)` no longer matches — use the document-scoped host class selector `.oas-portal-<component>::part(y)` (e.g. `.oas-portal-select::part(...)`); prefer the CSS variable channel for styling (variables travel with the panel and survive the move);
 - **Scroll following**: while open in portal mode, the `oas-tabs` (more dropdown) and `oas-navigation-menu` (panels) follow window `scroll` (capture, covering nested scroll containers) + `resize` with repositioning (rAF throttled) — the policy is "follow and reposition", not "close on scroll"; when the trigger or nav bar scrolls out of the viewport the panel clamps inside a safe margin, and outside-click / Esc still dismiss it.
+
+### Known limits and composition recipes
+
+- **`oas-watermark` × default-portal `Modal` / `Drawer`**: the watermark layer and portal panels live in separate subtrees, so a local watermark cannot automatically cover portaled dialogs; compose `<oas-watermark>` inside the dialog content, or use a `fullscreen` watermark where appropriate.
+- **Cascading close from a parent modal**: when a parent `oas-modal` starts closing, non-modal child overlays in its logical subtree are silently dismissed (no `oas-open-change` / `oas-cancel` / `oas-finish`; `oas-tour` still emits its contractual `oas-destroy`; nested `oas-modal` / `oas-drawer` are not closed). Controlled hosts should clear their local `open` state after the parent modal closes to avoid re-opening on a later re-render.
+- **Scaled canvases and vertical writing modes**: overlays inside a `zoom` / `transform: scale()` canvas keep their 1× size (they do not scale with the canvas), and physical placements (`left` / `right` / `top` / `bottom`) do not auto-flip under `writing-mode: vertical-rl`; both are current known limits.
 
 ## Fullscreen API and fullscreen containers
 

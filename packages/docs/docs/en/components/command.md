@@ -260,7 +260,7 @@ The item field `view` defines a view: selecting it renders the form/panel carrie
 
 ## Mount container (append-to)
 
-`append-to`: the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — `empty`/`footer`/`view-*` slot content travels with the panel), for nested transform / stacking-context scenarios.
+The panel (backdrop + palette) defaults to `portal="on"`: on open it mounts into a body-level portal host (isolated shadow + style injection + slot bridging — `empty`/`footer`/`view-*` slot content travels with the panel), fitting nested transform / stacking-context scenarios out of the box; `portal="off"` keeps it fixed-positioned inside the component's own shadow. An explicit `append-to` moves the whole panel into a portal host inside the target container and takes precedence over `portal`.
 
 <DemoBlock title="append-to mount container">
   <oas-space size="small">
@@ -638,7 +638,7 @@ onMounted(() => {
 
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
-| `append-to` | Mount container selector (e.g. `#panel`): the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — empty/footer/view-* slots travel with the panel), for nested transform/stacking-context scenarios; without it the panel is fixed-positioned inside the component's own shadow | `string` | — |
+| `append-to` | Mount container selector (e.g. `#panel`): the whole panel (backdrop + palette) moves into a portal host inside the target container (isolated shadow + style injection + slot bridging — empty/footer/view-* slots travel with the panel; takes precedence over `portal`), for nested transform/stacking-context scenarios; when unset it mounts to the default body/fullscreen host (or stays fixed-positioned inside the component shadow with `portal="off"`) | `string` | — |
 | `close-on-select` | Close the panel after selecting (default true; `false` keeps it open for consecutive actions) | `string` | — |
 | `hotkey` | Invocation shortcut combos, e.g. `ctrl+k` / `meta+shift+p` (comma-separated for multiple; supports mod/meta/ctrl/alt/shift); `false` disables the built-in listener (default `mod+k`) | `string` | `mod+k` |
 | `inert-background` | Background inert shielding for modals: defaults to `on` — while open, applies `inert` to background sibling subtrees along the modal's ancestor chain (crossing Shadow DOM boundaries, blocking screen-reader virtual cursors / find-in-page from reaching the background; only the topmost nested modal path is exempt; original host `inert` is restored on close/disconnect); `off` leaves the background untouched | `string` | `on` |
@@ -648,6 +648,7 @@ onMounted(() => {
 | `loading` | Async loading placeholder (loading row in the list + `aria-busy`) | `boolean` | — |
 | `multiple` | Multiple-select mode (toggle checks + batch run via the footer confirm button) | `boolean` | — |
 | `open` | Whether open (controlled; auto-removed after selection / Esc; fires `oas-open-change` on open and close) | `boolean` | — |
+| `portal` | Overlay mounting: defaults to `on` — on open the whole palette (backdrop + panel) mounts into a body-level host (or the active fullscreen container) with slots bridged along; `off` keeps it fixed-positioned inside the component shadow. An explicit `append-to` takes precedence; SSR and embedding inside another component's shadow always stay in-place | `string` | `on` |
 | `recent` | Track recently used (selected items pinned to top, deduped, capped at 10) | `boolean` | — |
 | `recent-storage-key` | localStorage key for recent persistence (requires `recent`; restored across instances) | `string` | — |
 | `selected` | Active item value (controlled; arrow keys / hover fire `oas-active` for the host to echo back) | `string` | — |
@@ -660,6 +661,12 @@ onMounted(() => {
 | Property | Description | Type | Default |
 | --- | --- | --- | --- |
 | `levelLoader` | Dynamic-level loader (property function channel, `(ctx: { path: string[], index: number }) => CommandItem[] \| Promise<CommandItem[]>`): declarative `children` takes precedence; items with `children: []` invoke it by path on entry (results cached per path — the same path never loads twice; swapping the loader clears the cache); while the Promise is pending the current level shows a loading state; a throw or non-array result shows an error row with retry | `CommandLevelLoader \| null` | — |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `closeSilent` | `closeSilent(): void` | Silently dismiss the command palette (for cascading close on a parent overlay's close edge): emits no `oas-open-change` and does not restore pre-open focus itself (the parent overlay owns focus restoration); user Esc / selection / removing `open` keep their existing behavior |
 
 #### Events
 

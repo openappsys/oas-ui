@@ -517,7 +517,7 @@ onMounted(() => {
 | `max-tag-count` | 多选标签按数量折叠 +N（带 title 列隐藏项） | `number` | — |
 | `multiple` | 多选 + 父子级联 | `boolean` | — |
 | `name` | 表单字段名（原生 FormData 提交的 key；多选时作为同名多条 entry 的 key；无 name 浏览器自动不提交） | `string` | — |
-| `open` | 受控开合（存在即受控；`"false"`=受控关），翻转派 oas-open-change；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉 | `string` | — |
+| `open` | 受控开合（存在即受控；`"false"`=受控关），翻转派 oas-open-change；同名可写 property 置 `false` / `'false'` 静默收起（受控态移除 `open` 属性、非受控态直接清内部展开态，均不派发 `oas-open-change`），置 `true` 写入 `open` 属性展开；移动形态（触屏/窄视口 <768px）下展开态由 oas-bottom-sheet 底部抽屉承载（下滑/遮罩/Esc 收起），PC 为浮层下拉 | `boolean \| string` | `false` |
 | `options` | 树形选项，JSON 数组，支持 `children` / `disabled` | `TreeOption[] \| string` | `[]` |
 | `placeholder` | 占位提示 | — | — |
 | `portal` | 树选择下拉挂载：默认 `on`——打开时面板 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；`off` 回退原位。变量/主题经设施转发 | `string` | `on` |

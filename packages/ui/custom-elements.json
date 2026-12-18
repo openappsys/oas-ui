@@ -9171,9 +9171,6 @@
             },
             {
               "name": "open",
-              "type": {
-                "text": "string"
-              },
               "default": ""
             },
             {
@@ -9368,6 +9365,14 @@
               "name": "value",
               "type": {
                 "text": "string | string[] | null"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean | string"
               },
               "privacy": "public"
             },
@@ -17812,6 +17817,13 @@
               "default": ""
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "offset"
             },
             {
@@ -18159,6 +18171,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "collision-padding",
@@ -18532,6 +18551,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "collision-padding"
@@ -20335,6 +20361,13 @@
               "default": ""
             },
             {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
               "name": "inert-background",
               "type": {
                 "text": "string"
@@ -20440,6 +20473,10 @@
                 "text": "string"
               },
               "privacy": "public"
+            },
+            {
+              "kind": "method",
+              "name": "closeSilent"
             }
           ]
         }
@@ -21884,6 +21921,20 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
+              "name": "append-to",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
             }
           ],
           "events": [
@@ -21907,7 +21958,12 @@
               "name": "separator"
             }
           ],
-          "members": [],
+          "members": [
+            {
+              "kind": "method",
+              "name": "closeDropdowns"
+            }
+          ],
           "cssProperties": [
             {
               "name": "--oas-breadcrumb-font",
@@ -22708,6 +22764,13 @@
                 "text": "string"
               },
               "default": ""
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
             },
             {
               "name": "dont-show-again",
