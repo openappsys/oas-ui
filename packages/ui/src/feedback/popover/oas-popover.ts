@@ -423,6 +423,8 @@ const STYLE = `
   z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040));
   background: var(--oas-color-overlay);
   display: none;
+  /* portal 宿主 pointer-events:none 不吞页面指针，遮罩显式 auto 保持点击关闭可交互 */
+  pointer-events: auto;
 }
 .backdrop.oas-show {
   display: block;
@@ -583,6 +585,7 @@ export class OASPopover extends OASElement {
       'initial-focus',
       // —— portal ——
       'append-to',
+      'portal',
       // —— 碰撞细调 ——
       'collision-padding',
       'fallback-placements',
@@ -824,8 +827,10 @@ export class OASPopover extends OASElement {
   private scrollRaf = 0
   /** modal 滚动锁是否已挂（幂等守卫：open 期间多次 update 不重复加锁） */
   private modalLocked = false
-  /** append-to：portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
+  /** portal host 容器（目标容器内的 div + 独立 shadow，样式作用域保真） */
   private portalSession: OverlayPortalSession | null = null
+  /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
+  private portalExplicitTarget: HTMLElement | null = null
   /**
    * syncPortal 重入守卫：mountOverlayPortal 内 bridgeSlots 同步搬移命名 slot 节点会触发
    * slotchange → update → syncPortal 重入，此刻 portalSession 尚未赋值仍为 null——重入
@@ -834,6 +839,8 @@ export class OASPopover extends OASElement {
    * syncPortal——复核 I-1/M-1）。
    */
   private syncingPortal = false
+  /** portal 期间监听组件 light DOM 直接子节点增删，及时桥接新增命名插槽（关闭/原位零开销） */
+  private slotBridgeObserver: MutationObserver | null = null
   /** 指针坐标（右键光标 / 触屏长按触点）锚点矩形——contextmenu 能力包注入后由 openAtPoint
    *  写入（打开期间按指针定位，关闭清除；滚动重定位回到锚点）。
    *  保持到关闭而非一次性消费：title 吸收（removeAttribute('title') → attributeChangedCallback）
@@ -1138,24 +1145,26 @@ export class OASPopover extends OASElement {
     }
     this.addEventListener('click', onDeclarativeClose)
     this.panel?.addEventListener('click', onDeclarativeClose)
-    // P21 dismiss-on-select：面板内容点击（命名 slot 内容 / 面板内部）视为完成选择即关闭
-    // （可被 before-close 拦截）。触发元素（默认 slot）不触发——点开即关是反直觉的荒谬行为
-    const onDismissSelect = (e: MouseEvent): void => {
-      if (!this.hasAttr('open') || !this.hasAttr('dismiss-on-select')) return
-      const path = e.composedPath()
-      const inPanel = path.includes(this.panel as unknown as EventTarget)
-      const inNamedSlot = path.some(
-        (n) => n instanceof HTMLElement && (SLOT_NAMES as readonly string[]).includes(n.getAttribute('slot') ?? ''),
-      )
-      if (!inPanel && !inNamedSlot) return
-      this.closeWith('dismiss')
-    }
-    this.addEventListener('click', onDismissSelect)
+    this.addEventListener('click', this.onDismissSelect)
     // modal backdrop 点击关闭（点击遮罩即点击外部；P5 可取消）
     this.backdrop?.addEventListener('click', () => {
       if (!this.hasAttr('modal')) return
       this.closeWith('backdrop')
     })
+  }
+
+  // P21 dismiss-on-select：面板内容点击（命名 slot 内容 / 面板内部）视为完成选择即关闭
+  // （可被 before-close 拦截）。触发元素（默认 slot）不触发——点开即关是反直觉的荒谬行为。
+  // portal 期间桥接插槽节点位于 portal 宿主 light DOM，宿主上同步挂摘本监听。
+  private readonly onDismissSelect = (e: MouseEvent): void => {
+    if (!this.hasAttr('open') || !this.hasAttr('dismiss-on-select')) return
+    const path = e.composedPath()
+    const inPanel = path.includes(this.panel as unknown as EventTarget)
+    const inNamedSlot = path.some(
+      (n) => n instanceof HTMLElement && (SLOT_NAMES as readonly string[]).includes(n.getAttribute('slot') ?? ''),
+    )
+    if (!inPanel && !inNamedSlot) return
+    this.closeWith('dismiss')
   }
 
   /**
@@ -1438,7 +1447,10 @@ export class OASPopover extends OASElement {
 
   /** 指针/焦点移到的目标是否仍在「宿主 + 浮层面板」区域内（跨 shadow 时 relatedTarget 已 retarget 到 shadow host） */
   private hoverTargetInside(rel: EventTarget | null): boolean {
-    return !!rel && rel instanceof Node && (this.contains(rel) || this.shadow.contains(rel))
+    if (!rel || !(rel instanceof Node)) return false
+    if (this.contains(rel) || this.shadow.contains(rel)) return true
+    const host = this.portalSession?.host
+    return !!host && (rel === host || host.contains(rel) || (host.shadowRoot?.contains(rel) ?? false))
   }
 
   private onFocusIn = (): void => {
@@ -1463,6 +1475,7 @@ export class OASPopover extends OASElement {
     const path = e.composedPath()
     // 面板（含 portal 到 body 后）与宿主都在路径内视为内部点击
     if (path.includes(this) || path.includes(this.panel as unknown as EventTarget)) return
+    if (this.portalSession && path.includes(this.portalSession.host)) return
     if (path.some((n) => n instanceof Node && this.shadow.contains(n))) return
     this.closeWith('outside')
   }
@@ -1944,48 +1957,99 @@ export class OASPopover extends OASElement {
     }
   }
 
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位（显式 append-to 优先） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
   private syncPortalInner(open: boolean): void {
     const sel = this.getAttr('append-to', '').trim()
-    if (!sel || !this.panel || !open) {
+    const hasExplicitTarget = sel !== ''
+    // 显式 append-to 优先于 portal 开关；未设 append-to 时仅「打开 + portalOn + 直连 document」
+    // 挂自动目标宿主（省略 target，走 resolveDefaultPortalTarget + 全屏自动迁移账本），
+    // 否则（关闭 / portal="off" / SSR / 内嵌他组件 shadow / 显式目标未命中）拆会话回退原位。
+    const explicitTarget = hasExplicitTarget
+      ? sel === 'body'
+        ? document.body
+        : document.querySelector<HTMLElement>(sel)
+      : null
+    if (
+      !this.panel ||
+      !open ||
+      (hasExplicitTarget ? !explicitTarget : !this.portalOn() || this.getRootNode() !== document)
+    ) {
       this.destroyPortal()
       return
     }
-    const target = sel === 'body' ? document.body : document.querySelector(sel)
-    if (!target) {
-      this.destroyPortal()
-      return
-    }
-    if (this.portalSession && this.portalSession.host.parentElement === target) {
+    const reusable =
+      this.portalSession &&
+      (explicitTarget
+        ? this.portalExplicitTarget === explicitTarget && this.portalSession.host.parentNode === explicitTarget
+        : this.portalExplicitTarget === null)
+    if (reusable) {
       // 会话复用：先按 owner 最新 computed 刷新宿主转发（变量 + 继承排版上下文），再补桥接——
       // 开态期间 owner 的 computed 变化（嵌套 provider 切主题 / 宿主级变量覆写）经 update 到达
-      // 这里，不刷新则面板停留旧主题/旧色。与 select / bottom-sheet 的复用口径一致。
-      this.portalSession.forwardVars()
-      this.portalSession.bridgeSlots()
+      // 这里，不刷新则面板停留旧主题/旧色。自动目标会话的挂载点迁移由共享全屏监听无损完成。
+      this.portalSession!.forwardVars()
+      this.portalSession!.bridgeSlots()
       return
     }
     this.destroyPortal()
-    this.portalSession =
-      mountOverlayPortal({
-        component: 'popover',
-        style: STYLE,
-        panel: this.panel,
-        owner: this,
-        target: target as HTMLElement,
-        zIndex: this.hasAttr('modal')
-          ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
-          : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
-        slotSelector: SLOT_SELECTOR,
-        // 变量转发 + 继承排版上下文：宿主级 --oas-popover-* 覆写随面板进 portal（断链消解），
-        // direction / font-size 等继承型排版属性按 computed 转发（RTL/字号跟随宿主），
-        // 与其它浮层组件的 portal 策略一致
-        inheritContext: true,
-      }) ?? null
+    const session = mountOverlayPortal({
+      component: 'popover',
+      style: STYLE,
+      panel: this.panel,
+      owner: this,
+      ...(explicitTarget ? { target: explicitTarget } : {}),
+      zIndex: this.hasAttr('modal')
+        ? 'calc(calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040)) + 1)'
+        : 'calc(var(--oas-z-index-base, 0) + var(--oas-z-dropdown, 1000))',
+      slotSelector: SLOT_SELECTOR,
+      // 变量转发 + 继承排版上下文：宿主级 --oas-popover-* 覆写随面板进 portal（断链消解），
+      // direction / font-size 等继承型排版属性按 computed 转发（RTL/字号跟随宿主），
+      // 与其它浮层组件的 portal 策略一致
+      inheritContext: true,
+    })
+    if (!session) return
+    this.portalSession = session
+    this.portalExplicitTarget = explicitTarget
+    // modal 遮罩与面板同宿主随迁：留在组件 shadow 会被祖先 transform / overflow:hidden 捕获裁剪，
+    // 全视口遮罩退化成卡片盒。先于 panel 插入保持遮罩在下、面板在上的相对位次。
+    const hostRoot = session.host.shadowRoot
+    if (this.backdrop && hostRoot && !hostRoot.contains(this.backdrop)) {
+      hostRoot.insertBefore(this.backdrop, this.panel)
+    }
+    // focusout / dismiss-on-select 通道扩 portal 宿主：面板桥接后焦点离开与插槽点击不再冒泡到
+    // 组件宿主，在 portal 宿主上补挂同款监听（内部移动/内部判定均已识别宿主，不误触发）
+    session.host.addEventListener('focusout', this.onFocusOut)
+    session.host.addEventListener('click', this.onDismissSelect)
+    // portal 期间面板 slot 在宿主 shadow 内，组件 light DOM 新增命名插槽不会触发面板
+    // slotchange——观察直接子节点增删触发 update 补桥接（重入由 syncPortal 标脏收敛，无回环）
+    if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
+      this.slotBridgeObserver = new MutationObserver(() => {
+        if (this.portalSession) this.update()
+      })
+      this.slotBridgeObserver.observe(this, { childList: true })
+    }
   }
 
-  /** portal 拆除：面板移回原 shadow（引用与监听保留），slot 节点移回宿主，宿主移除无孤儿 */
+  /** portal 拆除：面板与遮罩移回原 shadow（引用与监听保留），slot 节点移回宿主，宿主移除无孤儿 */
   private destroyPortal(): void {
-    this.portalSession?.destroy()
-    this.portalSession = null
+    this.slotBridgeObserver?.disconnect()
+    this.slotBridgeObserver = null
+    if (this.portalSession) {
+      const session = this.portalSession
+      session.host.removeEventListener('focusout', this.onFocusOut)
+      session.host.removeEventListener('click', this.onDismissSelect)
+      // 先还原遮罩：session.destroy() 按原锚点（panel.nextSibling 即 backdrop）精确插回面板位次
+      const hostRoot = session.host.shadowRoot
+      if (this.backdrop && hostRoot?.contains(this.backdrop)) {
+        this.shadow.appendChild(this.backdrop)
+      }
+      session.destroy()
+      this.portalSession = null
+    }
+    this.portalExplicitTarget = null
   }
 
   // —— modal——
@@ -2041,11 +2105,15 @@ export class OASPopover extends OASElement {
         if (!el.hidden) out.push(el)
       }
     }
-    for (const n of this.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
-      // slot 内容自身即可聚焦元素（如 <button slot="content">）也要计入
-      if (!n.hidden && n.matches(sel)) out.push(n)
-      for (const el of n.querySelectorAll<HTMLElement>(sel)) {
-        if (!el.hidden) out.push(el)
+    // portal 期间命名 slot 节点桥接在 portal 宿主 light DOM（已不在 this 下），两处合并查
+    const slotScopes: ParentNode[] = this.portalSession ? [this, this.portalSession.host] : [this]
+    for (const scope of slotScopes) {
+      for (const n of scope.querySelectorAll<HTMLElement>(SLOT_SELECTOR)) {
+        // slot 内容自身即可聚焦元素（如 <button slot="content">）也要计入
+        if (!n.hidden && n.matches(sel)) out.push(n)
+        for (const el of n.querySelectorAll<HTMLElement>(sel)) {
+          if (!el.hidden) out.push(el)
+        }
       }
     }
     return out
@@ -2066,13 +2134,11 @@ export class OASPopover extends OASElement {
     return false
   }
 
-  /** happy-dom 会把 shadow 内焦点 retarget 到宿主，需回退 shadowRoot.activeElement 取真实焦点 */
+  /** 沿 shadowRoot.activeElement 下钻取深活动元素（原位与 portal 宿主跨 shadow 焦点均适用） */
   private resolveActive(): HTMLElement | null {
-    const ae = document.activeElement
-    if (!ae) return null
-    if (this.shadow.contains(ae)) return ae as HTMLElement
-    if (ae === this) return this.shadow.activeElement as HTMLElement | null
-    return ae as HTMLElement
+    let ae: Element | null = document.activeElement
+    while (ae?.shadowRoot?.activeElement) ae = ae.shadowRoot.activeElement
+    return ae as HTMLElement | null
   }
 
   /** 焦点陷阱：Tab/Shift+Tab 在面板内循环，焦点逃逸则拉回；多实例仅最上层 modal 接管 */
@@ -2408,9 +2474,11 @@ export class OASPopover extends OASElement {
    *  （与全库受控口径一致；宿主需感知级联结果时观察子层 open 属性或用 MutationObserver）。
    *  不做 hover-card 组内那种内部写：父层无法安全调用异类组件的私有写入口。 */
   private closeNested(): void {
-    this.querySelectorAll<HTMLElement>(
-      'oas-popover, oas-tooltip, oas-hover-card, oas-dropdown, oas-popconfirm',
-    ).forEach((el) => el.removeAttribute('open'))
+    const sel = 'oas-popover, oas-tooltip, oas-hover-card, oas-dropdown, oas-popconfirm'
+    const scopes: ParentNode[] = this.portalSession ? [this, this.portalSession.host] : [this]
+    for (const scope of scopes) {
+      scope.querySelectorAll<HTMLElement>(sel).forEach((el) => el.removeAttribute('open'))
+    }
   }
 
   /** 退场动画：aria-hidden 立即落地（语义状态不滞后于动画，Esc 栈/测试契约同步可见），

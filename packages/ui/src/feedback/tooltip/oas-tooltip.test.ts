@@ -11,8 +11,15 @@ function mount(attrs: Record<string, string> = {}): OAStooltip {
   return el
 }
 
+/** 当前实例拥有的 portal 宿主（默认 portal 或显式 append-to 打开期间存在） */
+function portalHostFor(el: OAStooltip): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-oas-tooltip-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+}
+
 function tip(el: OAStooltip): HTMLElement {
-  return el.shadowRoot!.querySelector('[part="tip"]')!
+  return (portalHostFor(el)?.shadowRoot ?? el.shadowRoot)!.querySelector('[part="tip"]')!
 }
 
 function mountVirtual(attrs: Record<string, string> = {}): OAStooltip {
@@ -851,7 +858,7 @@ describe('OAStooltip', () => {
     const btn = el.querySelector('button')!
     const tid = btn.getAttribute('aria-describedby')
     expect(tid).toMatch(/^oas-tooltip-tip-[0-9a-z]+$/)
-    const tipEl = el.shadowRoot!.getElementById(tid!)
+    const tipEl = (portalHostFor(el)?.shadowRoot ?? el.shadowRoot)!.getElementById(tid!)
     expect(tipEl!.getAttribute('role')).toBe('tooltip')
   })
 
@@ -1095,17 +1102,24 @@ describe('OAStooltip', () => {
     const t = host!.shadowRoot!.querySelector('[part="tip"]')!
   })
 
-  it('append-to 动态移除：tip 移回原 shadow，portal host 销毁', async () => {
+  it('append-to 动态移除：迁移到默认 body 宿主；再切 portal="off" 移回原 shadow、销毁宿主', async () => {
     const el = mount({ open: '', content: 'x', 'append-to': 'body' })
     await Promise.resolve()
     el.removeAttribute('append-to')
+    await Promise.resolve()
+    const defaultHost = portalHostFor(el)
+    expect(defaultHost?.parentNode, '移除 append-to 后按默认 portal 挂入 body 宿主').toBe(document.body)
+    expect(defaultHost!.shadowRoot!.querySelectorAll('[part="tip"]').length).toBe(1)
+    expect(el.shadowRoot!.querySelectorAll('[part="tip"]').length).toBe(0)
+
+    el.setAttribute('portal', 'off')
     await Promise.resolve()
     expect(el.shadowRoot!.querySelectorAll('[part="tip"]').length).toBe(1)
     expect(document.body.querySelector('[data-oas-tooltip-portal]')).toBeNull()
   })
 
-  it('无 append-to：tip 留在原 shadow（默认挂载）', async () => {
-    const el = mount({ open: '', content: 'x' })
+  it('portal="off" 且无 append-to：tip 留在原 shadow（原位回退）', async () => {
+    const el = mount({ open: '', portal: 'off', content: 'x' })
     await Promise.resolve()
     expect(el.shadowRoot!.querySelectorAll('[part="tip"]').length).toBe(1)
     expect(document.body.querySelector('[data-oas-tooltip-portal]')).toBeNull()
@@ -1121,13 +1135,16 @@ describe('OAStooltip', () => {
     el.appendChild(rich)
     el.setAttribute('content', 'y') // 触发 update → ensurePortal 桥接后加的 slot 节点
     await Promise.resolve()
-    const host = document.body.querySelector<HTMLElement>('[data-oas-tooltip-portal]')!
+    const host = portalHostFor(el)!
     expect(host.contains(rich)).toBe(true)
     const t = host.shadowRoot!.querySelector('[part="tip"]')!
     const slot = t.querySelector('slot[name="content"]') as HTMLSlotElement
     expect(slot.assignedNodes()).toContain(rich)
-    // 拆除（动态移除 append-to）：节点移回宿主
+    // 先移除 append-to 迁到默认 body 宿主（节点仍桥接），再切 portal="off" 拆回宿主
     el.removeAttribute('append-to')
+    await Promise.resolve()
+    expect(portalHostFor(el)!.contains(rich)).toBe(true)
+    el.setAttribute('portal', 'off')
     await Promise.resolve()
     expect(el.contains(rich)).toBe(true)
   })
@@ -2008,7 +2025,7 @@ describe('OAStooltip 增强能力（2026-09）', () => {
     const btn = el.querySelector('button')!
     expect(btn.getAttribute('aria-labelledby')).toMatch(/^oas-tooltip-tip-[0-9a-z]+$/)
     const tid = btn.getAttribute('aria-labelledby')!
-    expect(el.shadowRoot!.getElementById(tid)!.getAttribute('role')).toBe('tooltip')
+    expect((portalHostFor(el)?.shadowRoot ?? el.shadowRoot)!.getElementById(tid)!.getAttribute('role')).toBe('tooltip')
     expect(btn.hasAttribute('aria-describedby')).toBe(false)
   })
 
@@ -2651,5 +2668,120 @@ describe('OAStooltip visualViewport 可视带', () => {
     expect(tip(el).style.top, '带顶推到 200 → 夹到 204').toBe('204px')
     el.remove()
     expect(band.listenerCount(), '断连退订 vv 监听').toBe(0)
+  })
+})
+
+describe('OAStooltip 默认 portal（缺省 portal="on"）', () => {
+  const created: HTMLElement[] = []
+
+  function track<T extends HTMLElement>(el: T): T {
+    created.push(el)
+    return el
+  }
+
+  afterEach(() => {
+    while (created.length) created.pop()?.remove()
+    document.body.innerHTML = ''
+  })
+
+  function hostOf(el: OAStooltip): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-oas-tooltip-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  it('未设 append-to：打开即挂入 body 级 portal 宿主，关闭拆会话还原 shadow', () => {
+    const el = track(mount({ open: '', content: '默认提示' }))
+    const host = hostOf(el)
+    expect(host, '未设 append-to 也应挂入 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentNode).toBe(document.body)
+    expect(host!.shadowRoot?.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeNull()
+    expect(host!.shadowRoot?.textContent).toContain('默认提示')
+
+    el.removeAttribute('open')
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('portal="off"：未设 append-to 时保持原位 shadow，不建 portal 宿主', () => {
+    const el = track(mount({ open: '', portal: 'off', content: '原位提示' }))
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('开态动态切 portal="off" 立即拆回 shadow，切回 on 重新挂入 body 宿主', () => {
+    const el = track(mount({ open: '', content: '动态提示' }))
+    const first = hostOf(el)
+    expect(first?.parentNode).toBe(document.body)
+
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('portal', 'on')
+    const second = hostOf(el)
+    expect(second).toBeInstanceOf(HTMLElement)
+    expect(second!.parentNode).toBe(document.body)
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeNull()
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)).toBe(second)
+  })
+
+  it('显式 append-to 优先于 portal 开关；开态移除 append-to 迁移到默认 body 宿主', () => {
+    const target = track(document.createElement('div'))
+    target.id = 'tt-default-explicit'
+    document.body.appendChild(target)
+
+    const el = track(mount({ open: '', content: '显式', 'append-to': '#tt-default-explicit', portal: 'off' }))
+    expect(hostOf(el)?.parentNode).toBe(target)
+
+    el.removeAttribute('append-to')
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)?.parentNode).toBe(document.body)
+    expect(target.querySelector('[data-oas-tooltip-portal]')).toBeNull()
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）：默认 portal 不生效，保持原位', () => {
+    const outer = track(document.createElement('div'))
+    outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+
+    const el = document.createElement('oas-tooltip') as OAStooltip
+    el.setAttribute('content', '嵌套提示')
+    el.innerHTML = '<button>悬停</button>'
+    outer.shadowRoot!.appendChild(el)
+    el.setAttribute('open', '')
+
+    expect(el.getRootNode()).toBe(outer.shadowRoot)
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal 打开态断连：宿主回收、面板还原、零孤儿', () => {
+    const el = track(mount({ open: '', content: '断连提示' }))
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+
+    el.remove()
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.querySelector('[data-oas-tooltip-portal]')).toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="tip"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal 下锚点 aria-describedby / aria-labelledby 与关闭还原保持', () => {
+    const el = track(mount({ content: '无障碍提示' }))
+    const btn = el.querySelector('button')!
+    el.setAttribute('open', '')
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+    const tipId = hostOf(el)!.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!.id
+    expect(btn.getAttribute('aria-describedby')).toBe(tipId)
+
+    el.removeAttribute('open')
+    expect(hostOf(el)).toBeUndefined()
+    expect(btn.hasAttribute('aria-describedby')).toBe(false)
   })
 })

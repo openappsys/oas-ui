@@ -3,7 +3,12 @@
 // 对齐「三角高与角度（宽高比）」的定制需求（浮层箭头几何定制能力）。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { lockInPlacePortal, up } from './helpers'
+
+// 遗留箭头 token 套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 test('浮层箭头 token：tooltip 宽高独立（三角高与角度）/ offset / radius 生效，merge 不受影响', async ({ page }) => {
   await page.goto('/components/tooltip.html', { waitUntil: 'domcontentloaded' })

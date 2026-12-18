@@ -31,7 +31,10 @@ function unmountAll(): void {
 }
 
 function panelOf(el: OASPopover): HTMLElement {
-  return el.shadowRoot!.querySelector('[part="panel"]')!
+  const portal = [...document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return (portal?.shadowRoot ?? el.shadowRoot)!.querySelector('[part="panel"]')!
 }
 
 /** happy-dom 无布局引擎：stub 面板 getBoundingClientRect，让 computePosition 拿到固定尺寸 */

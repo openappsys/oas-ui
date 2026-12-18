@@ -44,8 +44,12 @@ test('command 开态热拆 append-to="body"：焦点回搜索框，搜索词与�
   await portalInput.fill('浅')
   await expect.poll(() => visibleOptionLabels(page, 'portal')).toEqual(['浅色'])
 
-  // 开态热拆 append-to：overlay 从 portal 宿主 shadow 搬回组件 shadow
+  // 移除 append-to 先迁入默认 body 宿主（仍 portal 且焦点不丢），再切 portal="off" 热拆回组件 shadow
   await page.evaluate(() => document.querySelector('#cmd-hot-detach')!.removeAttribute('append-to'))
+  await expect(page.locator('[data-oas-command-portal]')).toHaveCount(1)
+  await expect(page.locator('[data-oas-command-portal] input.search'), '迁往默认宿主后焦点保持在搜索框').toBeFocused()
+  await expect.poll(() => visibleOptionLabels(page, 'portal')).toEqual(['浅色'])
+  await page.evaluate(() => document.querySelector('#cmd-hot-detach')!.setAttribute('portal', 'off'))
   await expect(page.locator('[data-oas-command-portal]')).toHaveCount(0)
 
   const inlineInput = page.locator('#cmd-hot-detach input.search')
@@ -65,6 +69,7 @@ test('command inline 开态断连重连：焦点回搜索框，搜索词/多选/
     const el = document.createElement('oas-command')
     el.id = 'cmd-reconnect-page'
     el.setAttribute('hotkey', 'false')
+    el.setAttribute('portal', 'off')
     el.setAttribute('items', items)
     document.body.appendChild(el)
     const w = window as unknown as { __cmdReconnectOpenEvents: boolean[] }
@@ -103,6 +108,7 @@ test('command inline 开态断连重连：焦点回搜索框，搜索词/多选/
     const el = document.createElement('oas-command')
     el.id = 'cmd-reconnect-multi'
     el.setAttribute('hotkey', 'false')
+    el.setAttribute('portal', 'off')
     el.setAttribute('multiple', '')
     el.setAttribute(
       'items',
@@ -165,7 +171,11 @@ test('command 热拆 append-to 与断连重连全流程 console 零告警', asyn
   await expect(portalInput).toBeFocused()
   await portalInput.press('Enter')
   await portalInput.fill('浅')
-  await page.evaluate(() => document.querySelector('#cmd-console-check')!.removeAttribute('append-to'))
+  await page.evaluate(() => {
+    const el = document.querySelector('#cmd-console-check')!
+    el.removeAttribute('append-to')
+    el.setAttribute('portal', 'off')
+  })
   const inlineInput = page.locator('#cmd-console-check input.search')
   await expect(inlineInput).toBeFocused()
   await page.evaluate(() => {

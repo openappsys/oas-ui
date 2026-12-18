@@ -10,10 +10,19 @@ function mount(attrs: Record<string, string> = {}): OASHoverCard {
   return el
 }
 
+/** 当前实例拥有的 portal 宿主（默认 portal 或显式 append-to 打开期间存在） */
+function hostOfCard(el: OASHoverCard): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-oas-hover-card-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+}
+
 function card(el: OASHoverCard): HTMLElement {
-  // append-to portal 期间卡片在 portal host 的 shadow 内，需两处查
-  return (el.shadowRoot!.querySelector('[part="card"]') ??
-    document.querySelector<HTMLElement>('[data-oas-hover-card-portal]')?.shadowRoot?.querySelector('[part="card"]'))!
+  // 默认 portal / append-to 期间卡片在该实例的 portal host shadow 内，按 owner 精确匹配两处查
+  const portal = [...document.querySelectorAll<HTMLElement>('[data-oas-hover-card-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+  return (portal?.shadowRoot ?? el.shadowRoot)!.querySelector('[part="card"]')!
 }
 
 function anchorOf(el: OASHoverCard): HTMLElement {
@@ -142,8 +151,8 @@ describe('OASHoverCard', () => {
     anchorOf(el).dispatchEvent(new FocusEvent('focusin'))
     vi.advanceTimersByTime(1)
     expect(card(el).getAttribute('aria-hidden')).toBe('false')
-    // focusout 的 relatedTarget 是卡内 slotted 内容（light DOM，host 内）→ 不关闭
-    const link = el.querySelector('a')!
+    // focusout 的 relatedTarget 是卡内 slotted 内容（桥接在 portal host light DOM）→ 不关闭
+    const link = (hostOfCard(el) ?? el).querySelector('a')!
     anchorOf(el).dispatchEvent(new FocusEvent('focusout', { relatedTarget: link }))
     vi.advanceTimersByTime(200)
     expect(card(el).getAttribute('aria-hidden')).toBe('false')
@@ -1066,8 +1075,8 @@ describe('OASHoverCard', () => {
       await Promise.resolve()
       const fallback = card(el).querySelector<HTMLElement>('.title-text')!
       expect(fallback.hidden).toBe(true)
-      const node = el.querySelector('span[slot="title"]')!
-      el.removeChild(node)
+      const node = (hostOfCard(el) ?? el).querySelector('span[slot="title"]')!
+      node.remove()
       // happy-dom slotchange 走宏任务；本文件用 fake timers，需手动推进
       vi.advanceTimersByTime(0)
       await Promise.resolve()
@@ -1373,5 +1382,143 @@ describe('OASHoverCard visualViewport 可视带', () => {
     el.removeAttribute('open')
     await Promise.resolve()
     expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+  })
+})
+
+describe('OASHoverCard 默认 portal（缺省 portal="on"）', () => {
+  const created: HTMLElement[] = []
+
+  function track<T extends HTMLElement>(el: T): T {
+    created.push(el)
+    return el
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    while (created.length) created.pop()?.remove()
+    document.body.innerHTML = ''
+  })
+
+  function hostOf(el: OASHoverCard): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-oas-hover-card-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  it('未设 append-to：打开即挂入 body 级 portal 宿主，关闭拆会话还原 shadow', () => {
+    const el = track(mount({ open: '', title: '默认卡片', content: '卡片内容' }))
+    const host = hostOf(el)
+    expect(host, '未设 append-to 也应挂入 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentNode).toBe(document.body)
+    expect(host!.shadowRoot?.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeNull()
+    expect(host!.shadowRoot?.textContent).toContain('卡片内容')
+
+    el.removeAttribute('open')
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('portal="off"：未设 append-to 时保持原位 shadow，不建 portal 宿主', () => {
+    const el = track(mount({ open: '', portal: 'off', content: '原位卡片' }))
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('开态动态切 portal="off" 立即拆回 shadow，切回 on 重新挂入 body 宿主', () => {
+    const el = track(mount({ open: '', content: '动态卡片' }))
+    const first = hostOf(el)
+    expect(first?.parentNode).toBe(document.body)
+
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('portal', 'on')
+    const second = hostOf(el)
+    expect(second).toBeInstanceOf(HTMLElement)
+    expect(second!.parentNode).toBe(document.body)
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeNull()
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)).toBe(second)
+  })
+
+  it('显式 append-to 优先于 portal 开关；开态移除 append-to 迁移到默认 body 宿主', () => {
+    const target = track(document.createElement('div'))
+    target.id = 'hc-default-explicit'
+    document.body.appendChild(target)
+
+    const el = track(mount({ open: '', content: '显式', 'append-to': '#hc-default-explicit', portal: 'off' }))
+    expect(hostOf(el)?.parentNode).toBe(target)
+
+    el.removeAttribute('append-to')
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)?.parentNode).toBe(document.body)
+    expect(target.querySelector('[data-oas-hover-card-portal]')).toBeNull()
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）：默认 portal 不生效，保持原位', () => {
+    const outer = track(document.createElement('div'))
+    outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+
+    const el = document.createElement('oas-hover-card') as OASHoverCard
+    el.setAttribute('content', '嵌套卡片')
+    el.innerHTML = '<button>悬停</button>'
+    outer.shadowRoot!.appendChild(el)
+    el.setAttribute('open', '')
+
+    expect(el.getRootNode()).toBe(outer.shadowRoot)
+    expect(hostOf(el)).toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal 打开态断连：宿主回收、插槽与卡片还原、零孤儿', () => {
+    const el = track(mount({ open: '', content: '断连卡片' }))
+    const rich = document.createElement('span')
+    rich.slot = 'content'
+    rich.textContent = '富内容'
+    el.appendChild(rich)
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+
+    el.remove()
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.querySelector('[data-oas-hover-card-portal]')).toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="card"]')).toBeInstanceOf(HTMLElement)
+    expect(el.contains(rich)).toBe(true)
+  })
+
+  it('默认 portal 下焦点从触发器迁入卡片不关闭，焦点离开卡片后关闭', () => {
+    const el = track(mount({ content: '焦点卡片' }))
+    const trigger = anchorOf(el)
+    const action = document.createElement('button')
+    action.slot = 'content'
+    action.textContent = '操作'
+    el.appendChild(action)
+
+    trigger.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    vi.runAllTimers()
+    expect(el.hasAttribute('open')).toBe(true)
+    const host = hostOf(el)!
+    expect(host).toBeInstanceOf(HTMLElement)
+
+    // 焦点从触发器迁入 portal 宿主（relatedTarget 重定向为宿主元素或桥接进宿主的插槽节点）
+    trigger.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: host }))
+    expect(el.hasAttribute('open'), '焦点迁入 portal 宿主不得误关').toBe(true)
+
+    // 焦点离开卡片到页面其他位置（经 portal 宿主 focusout 通道感知）
+    const outside = track(document.createElement('button'))
+    document.body.appendChild(outside)
+    host.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+    vi.runAllTimers()
+    expect(el.hasAttribute('open'), '焦点离开卡片后应关闭').toBe(false)
   })
 })

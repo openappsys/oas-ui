@@ -13,6 +13,80 @@ export async function up(p: import('@playwright/test').Page, sel: string, timeou
   })
 }
 
+/** 已接入共享 portal（缺省 portal="on"）的组件标签全集 */
+export const IN_PLACE_PORTAL_TAGS = [
+  'oas-select',
+  'oas-dropdown',
+  'oas-date-picker',
+  'oas-time-picker',
+  'oas-tree-select',
+  'oas-cascader',
+  'oas-combobox',
+  'oas-auto-complete',
+  'oas-mentions',
+  'oas-popconfirm',
+  'oas-context-menu',
+  'oas-bottom-sheet',
+  'oas-curtain',
+  'oas-share-sheet',
+  'oas-page-loading',
+  'oas-backdrop',
+  'oas-coupon',
+  'oas-filter',
+  'oas-avatar-group',
+  'oas-chart',
+  'oas-kanban',
+  'oas-table',
+  'oas-popover',
+  'oas-tooltip',
+  'oas-hover-card',
+  'oas-command',
+  'oas-tour',
+  'oas-modal',
+  'oas-drawer',
+]
+
+/**
+ * 遗留流程套件统一锁定原位路径（portal="off"）：
+ * 浮层组件 portal 缺省开启后，旧套件的面板驻留组件 shadow 查询/几何断言才成立；
+ * 默认 portal 流由各组件 portal 专属回归与 overlay-default-portal.spec.ts 覆盖。
+ * 在页面脚本执行前经 document 级 MutationObserver + attachShadow 钩子（穿透 open shadow）
+ * 为全部已接线标签（含动态创建实例）打上 portal="off"；显式 append-to 优先级不受影响。
+ */
+export async function lockInPlacePortal(p: Page): Promise<void> {
+  await p.addInitScript((tags) => {
+    const patchTree = (root: ParentNode): void => {
+      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
+      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
+      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
+      for (const node of nodes) {
+        if (node instanceof Element && node.shadowRoot) {
+          patchTree(node.shadowRoot)
+          obs.observe(node.shadowRoot, { childList: true, subtree: true })
+        }
+      }
+    }
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element) patchTree(n)
+        }
+      }
+    })
+    const origAttach = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const root = origAttach.call(this, init)
+      if (init.mode === 'open') {
+        obs.observe(root, { childList: true, subtree: true })
+        queueMicrotask(() => patchTree(root))
+      }
+      return root
+    }
+    obs.observe(document, { childList: true, subtree: true })
+    patchTree(document)
+  }, IN_PLACE_PORTAL_TAGS)
+}
+
 // 等待 window.scrollY 静默 quietMs——页面初始自动滚动（如 default-editing demo 挂载即
 // 聚焦 input 的焦点滚动）结束后，页面才处于可交互的稳定位置。
 async function settleScroll(p: import('@playwright/test').Page, quietMs = 400): Promise<void> {

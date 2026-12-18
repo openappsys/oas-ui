@@ -39,11 +39,23 @@ function mount(attrs: Record<string, string> = {}, steps = STEPS): OASTour {
   return el
 }
 
+/** 当前实例拥有的 portal 宿主（默认 portal 或显式 append-to 打开期间存在） */
+function hostOfTour(el: OASTour): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-oas-tour-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+}
+
+/** 浮层当前所在 shadow 根：portal 期间在宿主 shadow，原位时在组件 shadow */
+function tourRoot(el: OASTour): ShadowRoot {
+  return hostOfTour(el)?.shadowRoot ?? el.shadowRoot!
+}
+
 function popup(el: OASTour): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('.popup')!
+  return tourRoot(el).querySelector<HTMLElement>('.popup')!
 }
 function maskSegs(el: OASTour): HTMLElement[] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('.mask-seg')]
+  return [...tourRoot(el).querySelectorAll<HTMLElement>('.mask-seg')]
 }
 function targetOf(el: OASTour): HTMLElement {
   return document.getElementById('step1')!
@@ -64,6 +76,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // happy-dom 清空 innerHTML 不保证触发 disconnectedCallback：先显式 remove 打开态 tour，
+  // 确保 portal 会话/全屏账本/层级账本完整回收，不跨用例残留
+  document.querySelectorAll('oas-tour').forEach((el) => el.remove())
   document.body.innerHTML = ''
   localStorage.clear()
   vi.restoreAllMocks()
@@ -150,7 +165,7 @@ describe('A 定位与滚动', () => {
     const el = mount()
     el.setAttribute('open', '')
     await tick()
-    const arrow = el.shadowRoot!.querySelector<HTMLElement>('[data-popper-arrow]')!
+    const arrow = tourRoot(el).querySelector<HTMLElement>('[data-popper-arrow]')!
     expect(arrow.hidden).toBe(false)
     expect(popup(el).getAttribute('data-placement')).toBe('bottom')
     el.setAttribute('arrow', 'false')
@@ -180,7 +195,7 @@ describe('A 定位与滚动', () => {
     const p = popup(el)
     p.getBoundingClientRect = () => rect(0, 0, 200, 80)
     forceUpdate(el)
-    const arrow = el.shadowRoot!.querySelector<HTMLElement>('[data-popper-arrow]')!
+    const arrow = tourRoot(el).querySelector<HTMLElement>('[data-popper-arrow]')!
     // bottom-start：popup 左缘 = 目标左缘（100），目标中心 X=160 → 箭头 left = 160-100-4 = 56
     expect(arrow.style.left).toBe('56px')
   })
@@ -193,7 +208,7 @@ describe('A 定位与滚动', () => {
     const p = popup(el)
     p.getBoundingClientRect = () => rect(0, 0, 200, 80)
     forceUpdate(el)
-    const arrow = el.shadowRoot!.querySelector<HTMLElement>('[data-popper-arrow]')!
+    const arrow = tourRoot(el).querySelector<HTMLElement>('[data-popper-arrow]')!
     // bottom 中心对齐 + 目标贴左缘：popup left 被夹取到 4，目标中心 X=70 → 箭头 left = 70-4-4 = 62
     expect(arrow.style.left).toBe('62px')
   })
@@ -206,7 +221,7 @@ describe('A 定位与滚动', () => {
     const p = popup(el)
     p.getBoundingClientRect = () => rect(0, 0, 200, 80)
     forceUpdate(el)
-    const arrow = el.shadowRoot!.querySelector<HTMLElement>('[data-popper-arrow]')!
+    const arrow = tourRoot(el).querySelector<HTMLElement>('[data-popper-arrow]')!
     expect(arrow.style.left).toBe('')
   })
 })
@@ -245,7 +260,7 @@ describe('A 遮罩与形态', () => {
     const el = mount({ gap: '8' })
     el.setAttribute('open', '')
     await tick()
-    const h = el.shadowRoot!.querySelector<HTMLElement>('.highlight')!
+    const h = tourRoot(el).querySelector<HTMLElement>('.highlight')!
     expect(h.style.top).toBe('92px') // 100 - 8
     expect(h.style.left).toBe('92px')
     expect(h.style.width).toBe('136px') // 120 + 16
@@ -256,7 +271,7 @@ describe('A 遮罩与形态', () => {
     const el = mount({ gap: '{"padding":10,"radius":16}' })
     el.setAttribute('open', '')
     await tick()
-    const h = el.shadowRoot!.querySelector<HTMLElement>('.highlight')!
+    const h = tourRoot(el).querySelector<HTMLElement>('.highlight')!
     expect(h.style.top).toBe('90px')
     expect(h.style.borderRadius).toBe('16px')
   })
@@ -265,7 +280,7 @@ describe('A 遮罩与形态', () => {
     const el = mount({ gap: '{"offset":[10,20]}' })
     el.setAttribute('open', '')
     await tick()
-    const h = el.shadowRoot!.querySelector<HTMLElement>('.highlight')!
+    const h = tourRoot(el).querySelector<HTMLElement>('.highlight')!
     expect(h.style.top).toBe('76px') // 100 - 4(padding) - 20(垂直)
     expect(h.style.left).toBe('86px') // 100 - 4 - 10(水平)
     expect(h.style.width).toBe('148px') // 120 + (4+10)*2
@@ -276,7 +291,7 @@ describe('A 遮罩与形态', () => {
     const el = mount({ gap: '{"offset":6}' })
     el.setAttribute('open', '')
     await tick()
-    const h = el.shadowRoot!.querySelector<HTMLElement>('.highlight')!
+    const h = tourRoot(el).querySelector<HTMLElement>('.highlight')!
     expect(h.style.top).toBe('90px') // 100 - 4 - 6
     expect(h.style.left).toBe('90px')
   })
@@ -286,7 +301,7 @@ describe('A 遮罩与形态', () => {
     el.steps = [{ target: document.getElementById('step1')!, title: 's1', gap: { offset: [5, 10] } }]
     el.setAttribute('open', '')
     await tick()
-    const h = el.shadowRoot!.querySelector<HTMLElement>('.highlight')!
+    const h = tourRoot(el).querySelector<HTMLElement>('.highlight')!
     expect(h.style.top).toBe('86px') // 100 - 4 - 10
     expect(h.style.left).toBe('91px') // 100 - 4 - 5
   })
@@ -339,7 +354,7 @@ describe('A 遮罩与形态', () => {
     const el = mount({ 'target-area-clickable': 'true' })
     el.setAttribute('open', '')
     await tick()
-    const inter = el.shadowRoot!.querySelector<HTMLElement>('.hl-interceptor')!
+    const inter = tourRoot(el).querySelector<HTMLElement>('.hl-interceptor')!
     expect(inter.style.display).toBe('none')
   })
 
@@ -347,7 +362,7 @@ describe('A 遮罩与形态', () => {
     const el = mount({ 'disabled-interaction': 'true' })
     el.setAttribute('open', '')
     await tick()
-    const inter = el.shadowRoot!.querySelector<HTMLElement>('.hl-interceptor')!
+    const inter = tourRoot(el).querySelector<HTMLElement>('.hl-interceptor')!
     expect(inter.style.display).not.toBe('none')
   })
 })
@@ -357,7 +372,7 @@ describe('A 导航与按钮', () => {
     const el = mount()
     el.setAttribute('open', '')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
-    expect(el.shadowRoot!.textContent).toContain('第一步')
+    expect(tourRoot(el).textContent).toContain('第一步')
     let detail: unknown
     el.addEventListener('oas-step', (e: Event) => (detail = (e as CustomEvent).detail))
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
@@ -370,7 +385,7 @@ describe('A 导航与按钮', () => {
     el.setAttribute('open', '')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
     expect(el.getAttribute('current')).toBeNull()
-    expect(el.shadowRoot!.textContent).toContain('第一步')
+    expect(tourRoot(el).textContent).toContain('第一步')
   })
 
   it('close-on-press-escape="false" 时 Esc 不关闭', async () => {
@@ -385,7 +400,7 @@ describe('A 导航与按钮', () => {
     el.setAttribute('open', '')
     let closed = 0
     el.addEventListener('oas-close', () => closed++)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    tourRoot(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(closed).toBe(1)
     expect(el.hasAttribute('open')).toBe(false)
   })
@@ -393,13 +408,13 @@ describe('A 导航与按钮', () => {
   it('show-close="false" 隐藏关闭按钮', async () => {
     const el = mount({ 'show-close': 'false' })
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.style.display).toBe('none')
+    expect(tourRoot(el).querySelector<HTMLElement>('[part="close"]')!.style.display).toBe('none')
   })
 
   it('close-icon 自定义关闭按钮内容（HTML）', async () => {
     const el = mount({ 'close-icon': '<b>X</b>' })
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.innerHTML).toContain('<b>X</b>')
+    expect(tourRoot(el).querySelector<HTMLElement>('[part="close"]')!.innerHTML).toContain('<b>X</b>')
   })
 
   it('hide-prev / hide-skip / hide-next / hide-counter 控制显隐', async () => {
@@ -411,7 +426,7 @@ describe('A 导航与按钮', () => {
     })
     el.setAttribute('open', '')
     await tick()
-    const shadow = el.shadowRoot!
+    const shadow = tourRoot(el)
     expect(shadow.querySelector<HTMLElement>('[part="prev"]')!.style.display).toBe('none')
     expect(shadow.querySelector<HTMLElement>('[part="skip"]')!.style.display).toBe('none')
     expect(shadow.querySelector<HTMLElement>('[part="next"]')!.style.display).toBe('none')
@@ -421,14 +436,14 @@ describe('A 导航与按钮', () => {
   it('按钮 props 透传：next-button-props JSON → 按钮属性生效', async () => {
     const el = mount({ 'next-button-props': '{"data-x":"1","disabled":""}' })
     el.setAttribute('open', '')
-    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next"]')!
+    const btn = tourRoot(el).querySelector<HTMLButtonElement>('[part="next"]')!
     expect(btn.getAttribute('data-x')).toBe('1')
   })
 
   it('finish-button-props：末步应用在 next（完成）按钮上，非末步不应用', async () => {
     const el = mount({ 'finish-button-props': '{"data-fin":"1"}' })
     el.setAttribute('open', '')
-    const nextBtn = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next"]')!
+    const nextBtn = () => tourRoot(el).querySelector<HTMLButtonElement>('[part="next"]')!
     expect(nextBtn().getAttribute('data-fin'), '首步（非末步）不应用 finish props').toBeNull()
     nextBtn().click() // 进入末步
     expect(nextBtn().getAttribute('data-fin'), '末步（next 即完成按钮）应用 finish props').toBe('1')
@@ -441,8 +456,8 @@ describe('A 导航与按钮', () => {
     ])
     const el = mount({ 'finish-button-props': '{"data-fin":"global","data-x":"g"}' }, steps)
     el.setAttribute('open', '')
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next"]')!.click()
-    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next"]')!
+    tourRoot(el).querySelector<HTMLButtonElement>('[part="next"]')!.click()
+    const btn = tourRoot(el).querySelector<HTMLButtonElement>('[part="next"]')!
     expect(btn.getAttribute('data-fin'), 'step 级覆盖全局').toBe('step')
     expect(btn.getAttribute('data-x'), '全局其它键保留').toBe('g')
   })
@@ -456,7 +471,7 @@ describe('A 导航与按钮', () => {
     el.addEventListener('oas-skip', () => skipped++)
     el.addEventListener('oas-cancel', () => cancelled++)
     el.addEventListener('oas-destroy', () => destroyed++)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="skip"]')!.click()
+    tourRoot(el).querySelector<HTMLElement>('[part="skip"]')!.click()
     expect(skipped).toBe(1)
     expect(cancelled).toBe(1)
     expect(destroyed).toBe(1)
@@ -488,7 +503,7 @@ describe('A 导航与按钮', () => {
     custom.appendChild(b)
     el.appendChild(custom)
     el.setAttribute('open', '')
-    const shadow = el.shadowRoot!
+    const shadow = tourRoot(el)
     expect(shadow.querySelector<HTMLElement>('[part="prev"]')!.style.display).toBe('none')
     expect(shadow.querySelector<HTMLElement>('[part="skip"]')!.style.display).toBe('none')
     expect(shadow.querySelector<HTMLElement>('[part="next"]')!.style.display).toBe('none')
@@ -532,7 +547,7 @@ describe('B 步骤配置与内容', () => {
     const steps = JSON.stringify([{ selector: '#step1', title: 's1', cover: 'https://example.com/a.png' }])
     const el = mount({}, steps)
     el.setAttribute('open', '')
-    const img = el.shadowRoot!.querySelector<HTMLImageElement>('.cover-img')!
+    const img = tourRoot(el).querySelector<HTMLImageElement>('.cover-img')!
     expect(img.hidden).toBe(false)
     expect(img.getAttribute('src')).toBe('https://example.com/a.png')
   })
@@ -541,7 +556,7 @@ describe('B 步骤配置与内容', () => {
     // 隐藏态：步骤无 cover 时 hidden 属性在位（逻辑层既有行为）
     const el = mount({}, JSON.stringify([{ selector: '#step1', title: 's1' }]))
     el.setAttribute('open', '')
-    const img = el.shadowRoot!.querySelector('.cover-img')!
+    const img = tourRoot(el).querySelector('.cover-img')!
     expect(img.hasAttribute('hidden'), '无 cover 步骤时 cover-img 应带 hidden 属性').toBe(true)
     // CSS 层兜底：display:block 压过模板静态 hidden，必须显式补回（与 card .cover-img[hidden] 同款兜底）
     const css = el.shadowRoot!.querySelector('style')!.textContent!
@@ -551,7 +566,7 @@ describe('B 步骤配置与内容', () => {
     // 非 hidden 态：步骤有 cover 时 hidden 摘除，基础 display 语义保持 block
     const el2 = mount({}, JSON.stringify([{ selector: '#step1', title: 's1', cover: 'https://example.com/a.png' }]))
     el2.setAttribute('open', '')
-    expect(el2.shadowRoot!.querySelector('.cover-img')!.hasAttribute('hidden')).toBe(false)
+    expect(tourRoot(el2).querySelector('.cover-img')!.hasAttribute('hidden')).toBe(false)
     expect(css).toMatch(/\.cover-img\s*\{[^}]*display:\s*block/)
   })
 
@@ -559,14 +574,14 @@ describe('B 步骤配置与内容', () => {
     const el = mount()
     el.steps = [{ target: document.getElementById('step2')!, title: '元素目标' }]
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.textContent).toContain('元素目标')
+    expect(tourRoot(el).textContent).toContain('元素目标')
   })
 
   it('target 函数形态：steps property 传 () => HTMLElement', async () => {
     const el = mount()
     el.steps = [{ target: () => document.getElementById('step2'), title: '函数目标' }]
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.textContent).toContain('函数目标')
+    expect(tourRoot(el).textContent).toContain('函数目标')
   })
 
   it('waitForElement：目标缺失时等待出现后再高亮', async () => {
@@ -575,7 +590,7 @@ describe('B 步骤配置与内容', () => {
       const steps = JSON.stringify([{ selector: '#late', title: '延迟目标', waitForElement: 200 }])
       const el = mount({}, steps)
       el.setAttribute('open', '')
-      const h = el.shadowRoot!.querySelector<HTMLElement>('.highlight')!
+      const h = tourRoot(el).querySelector<HTMLElement>('.highlight')!
       expect(h.style.display).toBe('none')
       const late = document.createElement('div')
       late.id = 'late'
@@ -602,7 +617,7 @@ describe('B 步骤配置与内容', () => {
       vi.advanceTimersByTime(150)
       await Promise.resolve()
       expect(el.getAttribute('current')).toBe('1')
-      expect(el.shadowRoot!.textContent).toContain('第二步')
+      expect(tourRoot(el).textContent).toContain('第二步')
     } finally {
       vi.useRealTimers()
     }
@@ -629,13 +644,13 @@ describe('B 步骤配置与内容', () => {
   it('progress-text 模板：{{current}}/{{total}} 替换', async () => {
     const el = mount({ 'progress-text': '{{current}}/{{total}} 步' })
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="step-count"]')!.textContent).toContain('1/2')
+    expect(tourRoot(el).querySelector<HTMLElement>('[part="step-count"]')!.textContent).toContain('1/2')
   })
 
   it('show-progress：进度条宽度随步骤推进（内联宽度百分比）', async () => {
     const el = mount({ 'show-progress': 'true' })
     el.setAttribute('open', '')
-    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="progress"]')!
+    const bar = tourRoot(el).querySelector<HTMLElement>('[part="progress"]')!
     expect(bar.style.width).toBe('50%')
     el.setAttribute('current', '1')
     expect(bar.style.width).toBe('100%')
@@ -645,7 +660,7 @@ describe('B 步骤配置与内容', () => {
     const el = mount({ 'advance-on-click': 'true' })
     el.setAttribute('open', '')
     await tick()
-    const inter = el.shadowRoot!.querySelector<HTMLElement>('.hl-interceptor')!
+    const inter = tourRoot(el).querySelector<HTMLElement>('.hl-interceptor')!
     inter.click()
     expect(el.getAttribute('current')).toBe('1')
   })
@@ -677,7 +692,7 @@ describe('B 指示器与生命周期', () => {
   it('show-bullets：圆点渲染，点击圆点跳步并派发 oas-step', async () => {
     const el = mount({ 'show-bullets': 'true' })
     el.setAttribute('open', '')
-    const bullets = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="bullet"]')
+    const bullets = tourRoot(el).querySelectorAll<HTMLButtonElement>('[part="bullet"]')
     expect(bullets.length).toBe(2)
     let detail: unknown
     el.addEventListener('oas-step', (e: Event) => (detail = (e as CustomEvent).detail))
@@ -689,7 +704,7 @@ describe('B 指示器与生命周期', () => {
   it('indicators=number：步骤序号显示', async () => {
     const el = mount({ indicators: 'number' })
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="step-count"]')!.textContent).toContain('1')
+    expect(tourRoot(el).querySelector<HTMLElement>('[part="step-count"]')!.textContent).toContain('1')
   })
 
   it('slot="indicators"：有内容时隐藏内置圆点/数字指示器', () => {
@@ -699,7 +714,7 @@ describe('B 指示器与生命周期', () => {
     custom.textContent = '2 / 2'
     el.appendChild(custom)
     el.setAttribute('open', '')
-    const shadow = el.shadowRoot!
+    const shadow = tourRoot(el)
     expect(shadow.querySelector<HTMLElement>('[part="step-count"]')!.style.display).toBe('none')
     expect(shadow.querySelector<HTMLElement>('[part="bullets"]')!.style.display).toBe('none')
     const slotEl = shadow.querySelector<HTMLSlotElement>('slot[name="indicators"]')!
@@ -709,7 +724,7 @@ describe('B 指示器与生命周期', () => {
   it('slot="indicators" 无内容：内置指示器照常显示', () => {
     const el = mount({ 'show-bullets': 'true' })
     el.setAttribute('open', '')
-    const bullets = el.shadowRoot!.querySelector<HTMLElement>('[part="bullets"]')!
+    const bullets = tourRoot(el).querySelector<HTMLElement>('[part="bullets"]')!
     expect(bullets.style.display).not.toBe('none')
   })
 
@@ -723,7 +738,7 @@ describe('B 指示器与生命周期', () => {
     await tick()
     expect(fired).toContain('start')
     expect(fired).toContain('end')
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    tourRoot(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(fired).toContain('destroy')
   })
 
@@ -792,12 +807,12 @@ describe('hints / 记忆 / 多页 / 打字机 / 挂载', () => {
   it('dont-show-again：勾选关闭后 localStorage 记忆，再次 open 被拦截并派发 oas-dismiss', async () => {
     const el = mount({ 'dont-show-again': 'true', 'storage-key': 'oas-tour-test' })
     el.setAttribute('open', '')
-    const cb = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    const cb = tourRoot(el).querySelector<HTMLInputElement>('input[type="checkbox"]')!
     cb.checked = true
     cb.dispatchEvent(new Event('change'))
     let dismissed = 0
     el.addEventListener('oas-dismiss', () => dismissed++)
-    el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.click()
+    tourRoot(el).querySelector<HTMLElement>('[part="close"]')!.click()
     expect(localStorage.getItem('oas-tour-test')).toBe('1')
     el.setAttribute('open', '')
     expect(el.hasAttribute('open')).toBe(false)
@@ -821,7 +836,7 @@ describe('hints / 记忆 / 多页 / 打字机 / 挂载', () => {
     try {
       const el = mount({ typewriter: 'true', 'typewriter-speed': '10' })
       el.setAttribute('open', '')
-      const desc = el.shadowRoot!.querySelector<HTMLElement>('[part="desc"]')!
+      const desc = tourRoot(el).querySelector<HTMLElement>('[part="desc"]')!
       expect(desc.textContent!.length).toBeLessThan('这里是第一步'.length)
       vi.advanceTimersByTime(500)
       await Promise.resolve()
@@ -867,7 +882,7 @@ describe('hints / 记忆 / 多页 / 打字机 / 挂载', () => {
   it('z-index 属性 → overlay 内联 zIndex', async () => {
     const el = mount({ 'z-index': '9999' })
     el.setAttribute('open', '')
-    const overlay = el.shadowRoot!.querySelector<HTMLElement>('.overlay')!
+    const overlay = tourRoot(el).querySelector<HTMLElement>('.overlay')!
     expect(overlay.style.zIndex).toBe('9999')
   })
 
@@ -896,9 +911,9 @@ describe('hints / 记忆 / 多页 / 打字机 / 挂载', () => {
     el.removeAttribute('open')
     await tick()
     expect(document.querySelector('[data-oas-tour-portal]')).toBeNull()
-    const restoredOverlay = el.shadowRoot!.querySelector<HTMLElement>('.overlay')
-    const restoredHints = el.shadowRoot!.querySelector<HTMLElement>('.hints')
-    const restoredHintPopup = el.shadowRoot!.querySelector<HTMLElement>('.hint-popup')
+    const restoredOverlay = tourRoot(el).querySelector<HTMLElement>('.overlay')
+    const restoredHints = tourRoot(el).querySelector<HTMLElement>('.hints')
+    const restoredHintPopup = tourRoot(el).querySelector<HTMLElement>('.hint-popup')
     expect(restoredOverlay, 'overlay 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
     expect(restoredHints, 'hints 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
     expect(restoredHintPopup, 'hint-popup 已还原回组件 shadow').toBeInstanceOf(HTMLElement)
@@ -975,8 +990,8 @@ describe('既有行为回归', () => {
     const el = mount()
     el.setAttribute('open', '')
     await Promise.resolve()
-    expect(el.shadowRoot!.querySelectorAll('[part="mask-top"]').length).toBe(1)
-    expect(el.shadowRoot!.textContent).toContain('第一步')
+    expect(tourRoot(el).querySelectorAll('[part="mask-top"]').length).toBe(1)
+    expect(tourRoot(el).textContent).toContain('第一步')
   })
 
   it('下一步切换步骤并派发 oas-step', async () => {
@@ -984,9 +999,9 @@ describe('既有行为回归', () => {
     el.setAttribute('open', '')
     let detail: unknown
     el.addEventListener('oas-step', (e: Event) => (detail = (e as CustomEvent).detail))
-    ;(el.shadowRoot!.querySelector('[part="next"]') as HTMLElement).click()
+    ;(tourRoot(el).querySelector('[part="next"]') as HTMLElement).click()
     expect(detail).toMatchObject({ index: 1 })
-    expect(el.shadowRoot!.textContent).toContain('第二步')
+    expect(tourRoot(el).textContent).toContain('第二步')
   })
 
   it('最后一步完成派发 oas-finish 并关闭', async () => {
@@ -995,7 +1010,7 @@ describe('既有行为回归', () => {
     el.setAttribute('current', '1')
     let finished = 0
     el.addEventListener('oas-finish', () => finished++)
-    ;(el.shadowRoot!.querySelector('[part="next"]') as HTMLElement).click()
+    ;(tourRoot(el).querySelector('[part="next"]') as HTMLElement).click()
     expect(finished).toBe(1)
     expect(el.hasAttribute('open')).toBe(false)
   })
@@ -1070,7 +1085,7 @@ describe('OASTour 移动端适配', () => {
     vi.stubGlobal('visualViewport', { width: 400, height: 300, offsetLeft: 0, offsetTop: 0, scale: 1 })
     forceUpdate(el)
     await tick()
-    const bottomSeg = el.shadowRoot!.querySelector<HTMLElement>('[data-mask-seg="bottom"]')!
+    const bottomSeg = tourRoot(el).querySelector<HTMLElement>('[data-mask-seg="bottom"]')!
     expect(parseFloat(bottomSeg.style.height)).toBe(0)
   })
 })
@@ -1170,7 +1185,7 @@ describe('OASTour 断连微任务不复活全局副作用', () => {
   }
 
   function fireSlotchange(el: OASTour): void {
-    for (const s of el.shadowRoot!.querySelectorAll<HTMLSlotElement>('slot')) {
+    for (const s of tourRoot(el).querySelectorAll<HTMLSlotElement>('slot')) {
       s.dispatchEvent(new Event('slotchange'))
     }
   }
@@ -1247,25 +1262,38 @@ describe('OASTour inert-background', () => {
     document.body.innerHTML = ''
   })
 
-  it('dialog 步骤打开屏蔽背景：切到 popup 步骤释放、切回重施加、关闭还原', () => {
-    const el = mount(
-      {},
-      JSON.stringify([
-        { title: '对话框步骤', mode: 'dialog' },
-        { selector: '#step1', title: '气泡步骤' },
-      ]),
-    )
-    document.body.appendChild(bg)
-    el.setAttribute('open', '')
-    expect(bg.hasAttribute('inert'), 'dialog 步骤（模态语义）屏蔽背景').toBe(true)
-    expect(el.hasAttribute('inert'), 'tour 自身不屏蔽').toBe(false)
-    el.setAttribute('current', '1')
-    expect(bg.hasAttribute('inert'), '切到 popup 气泡步骤释放（不屏蔽全页）').toBe(false)
-    el.setAttribute('current', '0')
-    expect(bg.hasAttribute('inert'), '切回 dialog 步骤重施加').toBe(true)
-    el.removeAttribute('open')
-    expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
-  })
+  const inertModes: Array<{ name: string; attrs: Record<string, string> }> = [
+    { name: '默认 portal', attrs: {} },
+    { name: 'inline (portal="off")', attrs: { portal: 'off' } },
+  ]
+  for (const mode of inertModes) {
+    it(`${mode.name} dialog 步骤打开屏蔽背景：切到 popup 步骤释放、切回重施加、关闭还原`, () => {
+      const el = mount(
+        mode.attrs,
+        JSON.stringify([
+          { title: '对话框步骤', mode: 'dialog' },
+          { selector: '#step1', title: '气泡步骤' },
+        ]),
+      )
+      document.body.appendChild(bg)
+      el.setAttribute('open', '')
+      expect(bg.hasAttribute('inert'), 'dialog 步骤（模态语义）屏蔽背景').toBe(true)
+      if (mode.attrs.portal === 'off') {
+        expect(el.hasAttribute('inert'), '原位 tour 自身不屏蔽').toBe(false)
+      } else {
+        const host = hostOfTour(el)!
+        expect(host, '默认 portal 宿主已挂载').toBeInstanceOf(HTMLElement)
+        expect(host.hasAttribute('inert'), 'portal 宿主豁免不屏蔽').toBe(false)
+        expect(host.closest('[inert]'), 'portal 宿主祖先链无 inert').toBeNull()
+      }
+      el.setAttribute('current', '1')
+      expect(bg.hasAttribute('inert'), '切到 popup 气泡步骤释放（不屏蔽全页）').toBe(false)
+      el.setAttribute('current', '0')
+      expect(bg.hasAttribute('inert'), '切回 dialog 步骤重施加').toBe(true)
+      el.removeAttribute('open')
+      expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
+    })
+  }
 
   it('popup 步骤打开不屏蔽背景（信标/气泡步骤不屏蔽全页）', () => {
     const el = mount({}, JSON.stringify([{ selector: '#step1', title: '气泡步骤' }]))
@@ -1318,8 +1346,8 @@ describe('OASTour inert-background', () => {
     el.setAttribute('current', '1')
     expect(bg.hasAttribute('inert'), 'dialog 步骤屏蔽背景').toBe(true)
     expect(document.activeElement, '焦点不在 body').not.toBe(document.body)
-    expect(document.activeElement, '焦点进入 tour 宿主').toBe(el)
-    expect(el.shadowRoot!.activeElement, '焦点进入 tour 弹层').toBe(popup(el))
+    expect(document.activeElement, '焦点进入 tour 浮层宿主').toBe(hostOfTour(el) ?? el)
+    expect(tourRoot(el).activeElement, '焦点进入 tour 弹层').toBe(popup(el))
 
     el.setAttribute('current', '0')
     expect(bg.hasAttribute('inert'), '切回 popup 释放背景').toBe(false)
@@ -1327,7 +1355,7 @@ describe('OASTour inert-background', () => {
     expect(document.activeElement, '切回 popup 不抢焦').toBe(bgInput)
 
     el.setAttribute('current', '1')
-    expect(document.activeElement, '再次切入 dialog 焦点移入弹层').toBe(el)
+    expect(document.activeElement, '再次切入 dialog 焦点移入弹层').toBe(hostOfTour(el) ?? el)
     el.removeAttribute('open')
     expect(bg.hasAttribute('inert')).toBe(false)
     expect(document.activeElement, '关闭归还最初来源焦点').toBe(trigger)
@@ -1534,7 +1562,7 @@ describe('OASTour visualViewport 可视带', () => {
     el.setAttribute('open', '')
     await tick()
     forceUpdate(el)
-    const seg = (name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[data-mask-seg="${name}"]`)!
+    const seg = (name: string): HTMLElement => tourRoot(el).querySelector<HTMLElement>(`[data-mask-seg="${name}"]`)!
     // 孔上缘 200 - 4 = 196、孔下缘 240 + 4 = 244
     expect(seg('top').style.top).toBe('120px')
     expect(seg('top').style.height).toBe('76px')
@@ -1551,7 +1579,7 @@ describe('OASTour visualViewport 可视带', () => {
     el.setAttribute('open', '')
     await tick()
     forceUpdate(el)
-    const seg = (name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[data-mask-seg="${name}"]`)!
+    const seg = (name: string): HTMLElement => tourRoot(el).querySelector<HTMLElement>(`[data-mask-seg="${name}"]`)!
     // 孔左缘 100 - 4 = 96、孔右缘 220 + 4 = 224
     expect(seg('left').style.left).toBe('40px')
     expect(seg('left').style.width).toBe('56px')
@@ -1589,5 +1617,140 @@ describe('OASTour visualViewport 可视带', () => {
     expect(p.style.top).toBe('204px')
     el.removeAttribute('open')
     expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+  })
+})
+
+describe('OASTour 默认 portal（缺省 portal="on"）', () => {
+  const created: HTMLElement[] = []
+
+  afterEach(() => {
+    while (created.length) created.pop()?.remove()
+    document.body.innerHTML = ''
+    localStorage.clear()
+  })
+
+  function hostOf(el: OASTour): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-oas-tour-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  it('未设 append-to：打开即挂入 body 级 portal 宿主（镜像 data-open、遮罩容器穿透），关闭还原 shadow', () => {
+    const el = mount({ open: '' })
+    const host = hostOf(el)
+    expect(host, '未设 append-to 也应挂入 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentNode).toBe(document.body)
+    expect(host!.hasAttribute('data-open')).toBe(true)
+    const overlay = host!.shadowRoot?.querySelector<HTMLElement>('.overlay')
+    expect(overlay).toBeInstanceOf(HTMLElement)
+    expect(host!.shadowRoot?.querySelector('.popup')).toBeInstanceOf(HTMLElement)
+    expect(overlay!.style.pointerEvents, 'overlay 容器保持穿透，高亮孔洞可点').toBe('none')
+    expect(el.shadowRoot!.querySelector('.overlay')).toBeNull()
+
+    el.removeAttribute('open')
+    expect(hostOf(el)).toBeUndefined()
+    expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('portal="off"：未设 append-to 时保持原位 shadow，不建 portal 宿主', () => {
+    const el = mount({ open: '', portal: 'off' })
+    expect(hostOf(el)).toBeUndefined()
+    expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
+    expect(tourRoot(el).querySelector('.popup')!.textContent).toContain('第一步')
+  })
+
+  it('开态动态切 portal="off" 立即拆回 shadow（hints 随迁还原），切回 on 重新挂入 body 宿主', () => {
+    const el = mount({ open: '', hints: '' }, JSON.stringify([{ selector: '#step1', title: '信标步', hints: true }]))
+    const first = hostOf(el)
+    expect(first?.parentNode).toBe(document.body)
+    expect(first!.shadowRoot!.querySelector('.hints'), 'hints 随面板迁入宿主').toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el)).toBeUndefined()
+    expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
+    expect(tourRoot(el).querySelector('.hints'), 'hints 随拆会话还原回组件 shadow').toBeInstanceOf(HTMLElement)
+    expect(tourRoot(el).querySelector('.hint-popup')).toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('portal', 'on')
+    const second = hostOf(el)
+    expect(second).toBeInstanceOf(HTMLElement)
+    expect(second!.parentNode).toBe(document.body)
+    expect(second!.shadowRoot!.querySelector('.hints')).toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('.overlay')).toBeNull()
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)).toBe(second)
+  })
+
+  it('显式 append-to 优先于 portal 开关；开态移除 append-to 迁移到默认 body 宿主', () => {
+    const el = mount({})
+    const target = document.createElement('div')
+    target.id = 'tour-default-explicit'
+    document.body.appendChild(target)
+    created.push(target)
+
+    el.setAttribute('append-to', '#tour-default-explicit')
+    el.setAttribute('portal', 'off')
+    el.setAttribute('open', '')
+    expect(hostOf(el)?.parentNode).toBe(target)
+
+    el.removeAttribute('append-to')
+    expect(hostOf(el)).toBeUndefined()
+    expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)?.parentNode).toBe(document.body)
+    expect(target.querySelector('[data-oas-tour-portal]')).toBeNull()
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）：默认 portal 不生效，保持原位', () => {
+    const outer = document.createElement('div')
+    outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+    created.push(outer)
+
+    const el = document.createElement('oas-tour') as OASTour
+    el.setAttribute('steps', STEPS)
+    outer.shadowRoot!.appendChild(el)
+    el.setAttribute('open', '')
+
+    expect(el.getRootNode()).toBe(outer.shadowRoot)
+    expect(hostOf(el)).toBeUndefined()
+    expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal 打开态断连：宿主回收、hints 还原、无 inert 残留', () => {
+    const el = mount({ open: '', hints: '' }, JSON.stringify([{ title: '对话框', mode: 'dialog' }]))
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+    expect(document.querySelector('[inert]')).toBeInstanceOf(HTMLElement)
+
+    el.remove()
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.querySelector('[data-oas-tour-portal]')).toBeNull()
+    expect(document.querySelector('[inert]')).toBeNull()
+    expect(tourRoot(el).querySelector('.overlay')).toBeInstanceOf(HTMLElement)
+    expect(tourRoot(el).querySelector('.hints')).toBeInstanceOf(HTMLElement)
+    expect(tourRoot(el).querySelector('.hint-popup')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal + dialog 步骤：背景 inert 且宿主豁免，Esc 关闭后回收宿主并归还焦点', () => {
+    const el = mount({}, JSON.stringify([{ selector: '#step1', title: '对话框', mode: 'dialog' }]))
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    created.push(trigger)
+    trigger.focus()
+
+    el.setAttribute('open', '')
+    const host = hostOf(el)!
+    expect(host).toBeInstanceOf(HTMLElement)
+    expect(trigger.hasAttribute('inert'), '背景触发器被 inert').toBe(true)
+    expect(host.hasAttribute('inert'), 'portal 宿主自身豁免').toBe(false)
+    expect(host.closest('[inert]'), 'portal 宿主祖先链无 inert').toBeNull()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(el.hasAttribute('open')).toBe(false)
+    expect(hostOf(el)).toBeUndefined()
+    expect(trigger.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(trigger)
   })
 })

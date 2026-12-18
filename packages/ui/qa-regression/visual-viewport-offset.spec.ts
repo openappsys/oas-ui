@@ -23,10 +23,29 @@ const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 /** packages/theme/index.css：主题 token（暗色变体走 html.dark），fixture 内联保证暗色断言成立 */
 const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+  }
+}
+
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 type Vv = { set: (p: Record<string, number>) => void; fire: (t?: string) => void }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      return (
+        [...document.querySelectorAll<HTMLElement>('.oas-portal-' + comp)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+  })
   const p = page as ConsolePage
   p.__oasConsole = []
   page.on('console', (msg) => {
@@ -99,7 +118,7 @@ const consoleOf = (page: import('@playwright/test').Page): string[] => (page as 
 /** 面板完整落在纵向可视带 [top, bottom] 内（几何单点读取，配布尔 poll 使用） */
 const panelWithinBand = (page: import('@playwright/test').Page): Promise<boolean> =>
   page.evaluate(() => {
-    const panel = document.getElementById('pp')?.shadowRoot?.querySelector('[part="panel"]') as HTMLElement | null
+    const panel = window.__ovlRoot(document.getElementById('pp'))?.querySelector('[part="panel"]') as HTMLElement | null
     if (!panel) return false
     const r = panel.getBoundingClientRect()
     return r.top >= 120 && r.bottom <= 500 && panel.getAttribute('data-placement') === 'bottom'
@@ -145,7 +164,7 @@ test.describe('popover：面板落在可视带内且可点', () => {
 
     // 面板完整落在可视带 [120, 500] 内（旧实现按 [0, vv.height=380] 夹取 → top≈58 带外）
     const geom = await page.evaluate(() => {
-      const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+      const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
       const r = panel.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, placement: panel.getAttribute('data-placement') }
     })
@@ -155,13 +174,15 @@ test.describe('popover：面板落在可视带内且可点', () => {
 
     // 关闭钮在带内且命中测试可达（closable 的 ✕ 在面板头部；shadow 内容命中 retarget 到组件宿主）
     const closeHit = await page.evaluate(() => {
-      const host = document.getElementById('pp') as HTMLElement & { shadowRoot: ShadowRoot }
-      const panel = host.shadowRoot.querySelector('[part="panel"]') as HTMLElement
+      const owner = document.getElementById('pp')!
+      const portalHost = window.__ovlHost(owner)
+      const host = portalHost ?? owner
+      const panel = window.__ovlRoot(owner)!.querySelector('[part="panel"]') as HTMLElement
       const close = panel.querySelector('[part="close"]') as HTMLElement
       const r = close.getBoundingClientRect()
       const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-      // 命中 host 自身 = 点在 host 的 shadow 内容（面板）上；命中面板内元素同样成立
-      const inside = el != null && (el === host || (host.contains(el) && host.shadowRoot.contains(panel)))
+      // 命中 shadow host（组件或 portal 宿主）自身 = 点在面板 shadow 内容上；命中面板内元素同样成立
+      const inside = el != null && (el === host || (host.contains(el) && window.__ovlRoot(owner)!.contains(panel)))
       return {
         top: r.top,
         bottom: r.bottom,
@@ -174,7 +195,7 @@ test.describe('popover：面板落在可视带内且可点', () => {
 
     // 可点：真实点击面板内关闭钮 → 面板关闭（可见反馈，非 console）
     await realClick(page, () => {
-      const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+      const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
       const close = panel.querySelector('[part="close"]') as HTMLElement
       const r = close.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -187,7 +208,7 @@ test.describe('popover：面板落在可视带内且可点', () => {
     await openIsolatedPage(page, POPOVER_BODY)
     await openPopover(page)
     const before = await page.evaluate(() => {
-      const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+      const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
       const r = panel.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom }
     })
@@ -199,7 +220,7 @@ test.describe('popover：面板落在可视带内且可点', () => {
     await expect
       .poll(async () => {
         const g = await page.evaluate(() => {
-          const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+          const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
           const r = panel.getBoundingClientRect()
           return { top: r.top, bottom: r.bottom }
         })
@@ -217,7 +238,7 @@ test.describe('popover：面板落在可视带内且可点', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+          const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
           const r = panel.getBoundingClientRect()
           return r.left >= 40 && r.right <= 800
         }),
@@ -251,7 +272,7 @@ test.describe('popover：可视带快照分流（仅高度收缩 / 推起后真�
     page: import('@playwright/test').Page,
   ): Promise<{ top: number; bottom: number; placement: string }> =>
     page.evaluate(() => {
-      const panel = document.getElementById('pp')!.shadowRoot!.querySelector('[part="panel"]') as HTMLElement
+      const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
       const r = panel.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, placement: panel.getAttribute('data-placement') ?? '' }
     })

@@ -545,6 +545,7 @@ export class OASTour extends OASElement {
       'skip-missing-element',
       'z-index',
       'append-to',
+      'portal',
       'dont-show-again',
       'storage-key',
       'persist',
@@ -578,8 +579,10 @@ export class OASTour extends OASElement {
   private dontShowChecked = false
   /** persist 是否已恢复过（防重复恢复） */
   private persistRestored = false
-  /** append-to：共享 portal 会话（overlay 为 panel；hints / hint-popup 多 fixed 节点随迁同宿主） */
+  /** 共享 portal 会话（overlay 为 panel；hints / hint-popup 多 fixed 节点随迁同宿主） */
   private portalSession: OverlayPortalSession | null = null
+  /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
+  private portalExplicitTarget: HTMLElement | null = null
   /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → ensurePortal */
   private portalSyncing = false
   /** 显式层级账本注销句柄（挂载入账宿主、销毁注销） */
@@ -989,24 +992,42 @@ export class OASTour extends OASElement {
    * hints / hint-popup 两个同 shadow 的 fixed 节点随迁同一宿主（保持单宿主单会话，结构
    * 与显隐规则不变）；拆除时由 destroyPortal 一并还原。
    */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位（显式 append-to 优先） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
   private ensurePortal(): void {
-    const sel = this.getAttr('append-to', '')
-    if (!sel || !this.overlay) {
-      this.destroyPortal()
-      return
-    }
-    const target = sel === 'body' ? document.body : (document.querySelector(sel) as HTMLElement | null)
-    if (!target) {
+    const sel = this.getAttr('append-to', '').trim()
+    const hasExplicitTarget = sel !== ''
+    // 显式 append-to 优先；未设 append-to 时仅「打开 + portalOn + 直连 document」挂自动目标宿主
+    // （省略 target，走 resolveDefaultPortalTarget + 全屏自动迁移账本），否则回退原位
+    const explicitTarget = hasExplicitTarget
+      ? sel === 'body'
+        ? document.body
+        : (document.querySelector(sel) as HTMLElement | null)
+      : null
+    if (
+      !this.overlay ||
+      (hasExplicitTarget
+        ? !explicitTarget
+        : !this.hasAttr('open') || !this.portalOn() || this.getRootNode() !== document)
+    ) {
       this.destroyPortal()
       return
     }
     if (this.portalSyncing) return // 挂载中重入（slotchange → update → ensurePortal）：等挂载完成
-    if (this.portalSession && this.portalSession.host.parentElement === target) {
+    const reusable =
+      this.portalSession &&
+      (explicitTarget
+        ? this.portalExplicitTarget === explicitTarget && this.portalSession.host.parentNode === explicitTarget
+        : this.portalExplicitTarget === null)
+    if (reusable) {
       // 已挂会话：重跑变量转发（宿主局部变量 / 继承上下文 / mirrorHostAttrs 随 update 刷新）
       // + 增量桥接（宿主动态插入插槽节点后的同步）——复用分支不刷新会让开态动态改 hints /
       // 追加插槽内容静默失效
-      this.portalSession.forwardVars()
-      this.portalSession.bridgeSlots()
+      this.portalSession!.forwardVars()
+      this.portalSession!.bridgeSlots()
       return
     }
     this.destroyPortal()
@@ -1017,7 +1038,7 @@ export class OASTour extends OASElement {
         style: STYLE,
         panel: this.overlay,
         owner: this,
-        target,
+        ...(explicitTarget ? { target: explicitTarget } : {}),
         zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
         slotSelector: '[slot="cover"], [slot="indicators"], [slot="actions"]',
         inheritContext: true,
@@ -1026,6 +1047,7 @@ export class OASTour extends OASElement {
       })
       if (!session) return
       this.portalSession = session
+      this.portalExplicitTarget = explicitTarget
       // portal shadow 内 :host 是宿主 div，:host([open]) 不命中——镜像 open 态驱动 overlay 显示
       if (this.hasAttr('open')) session.host.setAttribute('data-open', '')
       // 通用约定给面板写 inline pointer-events:auto——overlay 容器的 CSS 语义是 none
@@ -1047,6 +1069,7 @@ export class OASTour extends OASElement {
     // 先摘引用：移回插槽节点会触发 slotchange → 重入 update → destroyPortal，重入直接短路
     const session = this.portalSession
     this.portalSession = null
+    this.portalExplicitTarget = null
     this.releaseOverlayLayer?.()
     this.releaseOverlayLayer = null
     if (!session) return
@@ -1531,7 +1554,9 @@ export class OASTour extends OASElement {
     // aria-modal 随模态性同步：mask 关闭 = 非模态，降级读屏语义（WCAG 惯例）
     this.popup.setAttribute('aria-modal', mask.show ? 'true' : 'false')
     if (mask.style) this.overlay.style.cssText = `position: fixed; inset: 0; ${mask.style}`
-    else if (this.getAttr('append-to', '') === '') this.overlay.style.cssText = ''
+    else if (!this.portalSession) this.overlay.style.cssText = ''
+    // portal 期间保持容器 inline 穿透（防 mask.style 覆写或通用面板 auto 约定吞掉高亮孔洞点击）
+    if (this.portalSession) this.overlay.style.pointerEvents = 'none'
     // z-index 可配（mask.style 会清掉内联，需重新应用）
     if (this.hasAttr('z-index')) this.overlay.style.zIndex = this.getAttr('z-index')
 

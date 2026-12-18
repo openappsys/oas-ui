@@ -18,16 +18,28 @@ function mount(attrs: Record<string, string> = {}): OASCommand {
   return el
 }
 
+/** 当前实例拥有的 portal 宿主（默认 portal 或显式 append-to 打开期间存在） */
+function hostOfCommand(el: OASCommand): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-oas-command-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+}
+
+/** 面板当前所在 shadow 根：portal 期间在宿主 shadow，原位时在组件 shadow */
+function cmdRoot(el: OASCommand): ShadowRoot {
+  return hostOfCommand(el)?.shadowRoot ?? el.shadowRoot!
+}
+
 function overlay(el: OASCommand): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!
+  return cmdRoot(el).querySelector<HTMLElement>('[part="overlay"]')!
 }
 
 function search(el: OASCommand): HTMLInputElement {
-  return el.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!
+  return cmdRoot(el).querySelector<HTMLInputElement>('[part="search"]')!
 }
 
 function options(el: OASCommand): HTMLElement[] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')]
+  return [...cmdRoot(el).querySelectorAll<HTMLElement>('[part="option"]')]
 }
 
 function fireInput(el: OASCommand, value: string): void {
@@ -35,9 +47,9 @@ function fireInput(el: OASCommand, value: string): void {
   search(el).dispatchEvent(new Event('input'))
 }
 
-/** shadow 内查询（happy-dom 的 querySelector 返回 Element，统一收窄到 HTMLElement 才能访问 .hidden） */
+/** 面板内查询（happy-dom 的 querySelector 返回 Element，统一收窄到 HTMLElement 才能访问 .hidden） */
 function q(el: OASCommand, sel: string): HTMLElement | null {
-  return el.shadowRoot!.querySelector<HTMLElement>(sel)
+  return cmdRoot(el).querySelector<HTMLElement>(sel)
 }
 
 function esc(): void {
@@ -74,19 +86,19 @@ describe('OASCommand', () => {
     el.setAttribute('open', '')
     expect(overlay(el).hidden).toBe(false)
     // happy-dom 下 document.activeElement 回退到宿主，用 shadowRoot.activeElement 断言真实聚焦元素
-    expect(el.shadowRoot!.activeElement).toBe(search(el))
+    expect(cmdRoot(el).activeElement).toBe(search(el))
   })
 
   it('渲染 items 为选项（role=listbox/option）', () => {
     const el = mount({ open: '' })
-    expect(el.shadowRoot!.querySelectorAll('[role="listbox"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll('[role="listbox"]').length).toBe(1)
     expect(options(el).length).toBe(4)
     expect(options(el)[0]!.getAttribute('role')).toBe('option')
   })
 
   it('渲染分组标题（group）', () => {
     const el = mount({ open: '' })
-    const groups = [...el.shadowRoot!.querySelectorAll('.group')].map((g) => g.textContent)
+    const groups = [...cmdRoot(el).querySelectorAll('.group')].map((g) => g.textContent)
     expect(groups).toEqual(['文件', '编辑'])
   })
 
@@ -113,14 +125,14 @@ describe('OASCommand', () => {
 
   it('空查询 + 无 items 显示基础空态文案', () => {
     const el = mount({ open: '', items: '[]' })
-    expect(el.shadowRoot!.querySelector('.empty-text')!.textContent).toBe('无匹配命令')
+    expect(cmdRoot(el).querySelector('.empty-text')!.textContent).toBe('无匹配命令')
   })
 
   it('搜索后分组标题跟随过滤结果', () => {
     const el = mount({ open: '' })
     fireInput(el, '文件')
     expect(options(el).map((o) => o.textContent)).toEqual(['新建文件', '打开文件', '保存文件'])
-    expect(el.shadowRoot!.querySelectorAll('.group').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll('.group').length).toBe(1)
   })
 
   it('ArrowDown/ArrowUp 移动高亮，aria-activedescendant 跟随', () => {
@@ -246,11 +258,11 @@ describe('OASCommand', () => {
     const el = mount({ open: '' })
     search(el).focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    expect(el.shadowRoot!.activeElement).toBe(options(el)[0])
+    expect(cmdRoot(el).activeElement).toBe(options(el)[0])
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    expect(el.shadowRoot!.activeElement).toBe(options(el)[1])
+    expect(cmdRoot(el).activeElement).toBe(options(el)[1])
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
-    expect(el.shadowRoot!.activeElement).toBe(options(el)[0])
+    expect(cmdRoot(el).activeElement).toBe(options(el)[0])
   })
 
   it('disabled 项 Enter 不可选中', () => {
@@ -340,7 +352,7 @@ describe('OASCommand', () => {
         { label: 'B', value: 'b' },
       ]),
     })
-    expect(el.shadowRoot!.querySelectorAll('[part="separator"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll('[part="separator"]').length).toBe(1)
     expect(options(el).map((o) => o.getAttribute('data-value'))).toEqual(['a', 'b'])
     let fired = 0
     el.addEventListener('oas-select', () => fired++)
@@ -354,8 +366,8 @@ describe('OASCommand', () => {
 
   it('loading 态：显示占位行并置 aria-busy', () => {
     const el = mount({ open: '', loading: '' })
-    expect(el.shadowRoot!.querySelector('[role="listbox"]')!.getAttribute('aria-busy')).toBe('true')
-    expect(el.shadowRoot!.querySelectorAll('.loading-row').length).toBe(1)
+    expect(cmdRoot(el).querySelector('[role="listbox"]')!.getAttribute('aria-busy')).toBe('true')
+    expect(cmdRoot(el).querySelectorAll('.loading-row').length).toBe(1)
     expect(options(el).length).toBe(0)
   })
 
@@ -520,12 +532,15 @@ describe('OASCommand', () => {
     expect(hints.textContent).toContain('关闭')
   })
 
-  it('footer 插槽：slot="footer" 内容替换提示条', () => {
+  it('footer 插槽：slot="footer" 内容替换提示条', async () => {
     const el = mount({ open: '' })
     const custom = document.createElement('div')
     custom.slot = 'footer'
     custom.textContent = '自定义底部'
     el.appendChild(custom)
+    // portal 期间先经子节点观察器桥接进宿主，再触发 slotchange 同步显隐（原位同样收敛）
+    await Promise.resolve()
+    await Promise.resolve()
     expect(q(el, '.hints')!.hidden).toBe(true)
     const slot = q(el, 'slot[name="footer"]') as HTMLSlotElement
     expect(slot.assignedNodes().length).toBe(1)
@@ -642,7 +657,7 @@ describe('OASCommand', () => {
     expect(detail).toEqual({ title: '更改主题', depth: 1, direction: 'push' })
     expect(options(el).map((o) => o.textContent)).toEqual(['浅色', '深色'])
     expect(q(el, '.breadcrumb')!.hidden).toBe(false)
-    expect(el.shadowRoot!.querySelector('.crumbs')!.textContent).toContain('更改主题')
+    expect(cmdRoot(el).querySelector('.crumbs')!.textContent).toContain('更改主题')
   })
 
   it('Esc 从子页回退到根（不直接关闭）', () => {
@@ -680,7 +695,7 @@ describe('OASCommand', () => {
       ]),
     })
     arrow(el, 'Enter')
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]')!.click()
+    cmdRoot(el).querySelector<HTMLButtonElement>('[part="back"]')!.click()
     expect(options(el).map((o) => o.textContent)).toEqual(['更改主题'])
     expect(q(el, '.breadcrumb')!.hidden).toBe(true)
   })
@@ -750,7 +765,7 @@ describe('OASCommand', () => {
     el.setAttribute('open', '')
     const labels = options(el).map((o) => o.textContent)
     expect(labels.slice(0, 2)).toEqual(['保存文件', '打开文件'])
-    expect(el.shadowRoot!.querySelectorAll('.group')[0]!.textContent).toBe('最近使用')
+    expect(cmdRoot(el).querySelectorAll('.group')[0]!.textContent).toBe('最近使用')
     // 剩余项不含重复（新建文件 / 撤销；sort 按 UTF-16 码元排序）
     expect(labels.slice(2).sort()).toEqual(['新建文件', '撤销'].sort())
   })
@@ -789,7 +804,7 @@ describe('OASCommand', () => {
     options(el)[0]!.click()
     expect(detail).toEqual({ view: 'deploy', title: '部署设置' })
     expect(q(el, '.view')!.hidden).toBe(false)
-    expect(el.shadowRoot!.querySelectorAll('slot[name="view-deploy"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll('slot[name="view-deploy"]').length).toBe(1)
     expect(q(el, '.list')!.hidden).toBe(true)
     // Esc 回退列表
     esc()
@@ -819,7 +834,7 @@ describe('OASCommand', () => {
     el.addEventListener('oas-select', (e: Event) => (detail = (e as CustomEvent).detail))
     options(el)[0]!.click()
     options(el)[1]!.click()
-    const confirmBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="confirm"]')!
+    const confirmBtn = cmdRoot(el).querySelector<HTMLButtonElement>('[part="confirm"]')!
     expect(confirmBtn.hidden).toBe(false)
     expect(confirmBtn.textContent).toContain('2')
     confirmBtn.click()
@@ -838,7 +853,7 @@ describe('OASCommand', () => {
     el.addEventListener('oas-select', () => selected++)
     arrow(el, 'Enter')
     expect(selected).toBe(0)
-    expect(el.shadowRoot!.querySelector<HTMLElement>('.check')!.hidden).toBe(false)
+    expect(cmdRoot(el).querySelector<HTMLElement>('.check')!.hidden).toBe(false)
   })
 
   // ============ 虚拟滚动 ============
@@ -846,7 +861,7 @@ describe('OASCommand', () => {
   it('virtual：只渲染可见窗口（不渲染全量）', () => {
     const items = JSON.stringify(Array.from({ length: 1000 }, (_, i) => ({ label: `命令 ${i}`, value: `c${i}` })))
     const el = mount({ open: '', virtual: '', items })
-    const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
+    const vlist = cmdRoot(el).querySelector('oas-virtual-list')!
     expect((vlist as HTMLElement).hidden).toBe(false)
     const rows = [...vlist.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')]
     expect(rows.length).toBeLessThan(100)
@@ -856,7 +871,7 @@ describe('OASCommand', () => {
   it('virtual：键盘导航滚动窗口使高亮可见', async () => {
     const items = JSON.stringify(Array.from({ length: 1000 }, (_, i) => ({ label: `命令 ${i}`, value: `c${i}` })))
     const el = mount({ open: '', virtual: '', items })
-    const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
+    const vlist = cmdRoot(el).querySelector('oas-virtual-list')!
     for (let i = 0; i < 25; i++) arrow(el, 'ArrowDown')
     const vp = vlist.shadowRoot!.querySelector<HTMLElement>('.viewport')!
     expect(vp.scrollTop).toBe(696)
@@ -875,7 +890,7 @@ describe('OASCommand', () => {
     ])
     const el = mount({ open: '', virtual: '', items })
     expect(q(el, 'oas-virtual-list')!.hidden).toBe(true)
-    expect(el.shadowRoot!.querySelectorAll('.group').length).toBe(2)
+    expect(cmdRoot(el).querySelectorAll('.group').length).toBe(2)
     expect(options(el).length).toBe(3)
   })
 
@@ -916,7 +931,7 @@ describe('OASCommand', () => {
 
   it('开合过渡动画：overlay fade + panel 轻微上移（仅 transform/opacity），reduced-motion 关闭', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = cmdRoot(el).querySelector('style')!.textContent!
     expect(style).toContain('@keyframes oas-command-fade')
     expect(style).toContain('@keyframes oas-command-rise')
     expect(style).toMatch(/transform:\s*translateY\(8px\)/)
@@ -943,7 +958,7 @@ describe('OASCommand', () => {
   it('aria-controls 在虚拟滚动模式指向虚拟列表容器', () => {
     const items = JSON.stringify(Array.from({ length: 1000 }, (_, i) => ({ label: `命令 ${i}`, value: `c${i}` })))
     const el = mount({ open: '', virtual: '', items })
-    const vlist = el.shadowRoot!.querySelector<HTMLElement>('oas-virtual-list')!
+    const vlist = cmdRoot(el).querySelector<HTMLElement>('oas-virtual-list')!
     expect(search(el).getAttribute('aria-controls')).toBe(vlist.id)
   })
 
@@ -983,7 +998,7 @@ describe('OASCommand', () => {
     expect(portalCss).toMatch(/\.overlay\s*\{[^}]*pointer-events:\s*auto/)
     // 关闭：overlay 移回原 shadow，host 移除
     el.removeAttribute('open')
-    expect(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
     expect(target.querySelector('[data-oas-command-portal]')).toBeNull()
   })
 
@@ -1027,7 +1042,7 @@ describe('OASCommand', () => {
 
   it('append-to 未命中容器：静默回退自身 shadow（不抛错不孤儿）', () => {
     const el = mount({ open: '', 'append-to': '#cmd-missing' })
-    expect(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
     expect(document.querySelector('[data-oas-command-portal]')).toBeNull()
   })
 
@@ -1052,7 +1067,7 @@ describe('OASCommand', () => {
     // 关闭：拆会话、overlay 移回、宿主移除、账本无孤儿
     el.removeAttribute('open')
     expect(target.querySelector('[data-oas-command-portal]')).toBeNull()
-    expect(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll<HTMLElement>('[part="overlay"]').length).toBe(1)
     expect(getRegisteredOverlayMaxZ()).toBeNaN()
     vi.unstubAllGlobals()
   })
@@ -1133,13 +1148,16 @@ describe('OASCommand', () => {
       shellInertWhenFocusing = el.hasAttribute('inert')
       nativeFocus(opts)
     })
+    // 移除 append-to 先迁入默认 body 宿主（仍 portal），再切 portal="off" 热拆回组件 shadow
     el.removeAttribute('append-to')
+    expect(hostOfCommand(el)?.parentNode, '移除 append-to 后按默认 portal 落入 body 宿主').toBe(document.body)
+    el.setAttribute('portal', 'off')
     expect(document.querySelector('[data-oas-command-portal]')).toBeNull()
     expect(
       shellInertWhenFocusing,
       '热拆补焦前必须先重算 inert 摘除组件壳残留 inert（浏览器对 inert 子树 focus 为 no-op）',
     ).toBe(false)
-    expect(el.shadowRoot!.activeElement, '热拆 append-to 后焦点应回到搜索框').toBe(search(el))
+    expect(el.shadowRoot!.activeElement, '热拆回 shadow 后焦点应回到搜索框').toBe(search(el))
     expect(search(el).value, '热拆不得清空搜索词').toBe('浅')
     expect(
       options(el).map((o) => o.textContent),
@@ -1147,76 +1165,86 @@ describe('OASCommand', () => {
     ).toEqual(['浅色'])
   })
 
-  it('inline 开态断连重连：补焦搜索框，保留搜索词/多选状态且不重发 open-change', () => {
-    const el = mount({ open: '', multiple: '' })
-    const openEvents: unknown[] = []
-    el.addEventListener('oas-open-change', (e: Event) => openEvents.push((e as CustomEvent).detail))
-    search(el).focus()
-    arrow(el, 'Enter') // multiple 下 Enter 勾选首项「新建文件」
-    fireInput(el, '文件')
-    expect(options(el).map((o) => o.querySelector('.option-label')?.textContent)).toEqual([
-      '新建文件',
-      '打开文件',
-      '保存文件',
-    ])
+  const reconnectModes: Array<{ name: string; attrs: Record<string, string> }> = [
+    { name: '默认 portal', attrs: {} },
+    { name: 'inline (portal="off")', attrs: { portal: 'off' } },
+  ]
+  for (const mode of reconnectModes) {
+    it(`${mode.name} 开态断连重连：补焦搜索框，保留搜索词/多选状态且不重发 open-change`, () => {
+      const el = mount({ open: '', multiple: '', ...mode.attrs })
+      const openEvents: unknown[] = []
+      el.addEventListener('oas-open-change', (e: Event) => openEvents.push((e as CustomEvent).detail))
+      search(el).focus()
+      arrow(el, 'Enter') // multiple 下 Enter 勾选首项「新建文件」
+      fireInput(el, '文件')
+      expect(options(el).map((o) => o.querySelector('.option-label')?.textContent)).toEqual([
+        '新建文件',
+        '打开文件',
+        '保存文件',
+      ])
 
-    // 模拟 <KeepAlive> / StrictMode 摘挂：断连后重连（render 不重建，wasOpen 保持 true）
-    el.remove()
-    expect(document.activeElement, '前置：断连后焦点掉回 body').toBe(document.body)
-    document.body.appendChild(el)
+      // 模拟 <KeepAlive> / StrictMode 摘挂：断连后重连（render 不重建，wasOpen 保持 true）
+      el.remove()
+      expect(document.activeElement, '前置：断连后焦点掉回 body').toBe(document.body)
+      document.body.appendChild(el)
 
-    expect(el.hasAttribute('open'), '重连保持打开').toBe(true)
-    expect(el.shadowRoot!.activeElement, '重连后焦点应补回搜索框').toBe(search(el))
-    expect(search(el).value, '重连不得清空搜索词').toBe('文件')
-    expect(el.shadowRoot!.querySelector('[part="confirm"]')?.textContent, '重连不得清空多选勾选').toContain('1')
-    expect(openEvents, '重连不重跑 onOpen，不重发 open-change').toEqual([])
-  })
+      expect(el.hasAttribute('open'), '重连保持打开').toBe(true)
+      expect(cmdRoot(el).activeElement, '重连后焦点应补回搜索框').toBe(search(el))
+      expect(search(el).value, '重连不得清空搜索词').toBe('文件')
+      expect(cmdRoot(el).querySelector('[part="confirm"]')?.textContent, '重连不得清空多选勾选').toContain('1')
+      expect(openEvents, '重连不重跑 onOpen，不重发 open-change').toEqual([])
+      el.remove()
+    })
 
-  it('inline 开态断连重连：保留子页导航状态', () => {
-    const items = JSON.stringify([
-      {
-        label: '更改主题',
-        value: 'theme',
-        page: [
-          { label: '浅色', value: 'light' },
-          { label: '深色', value: 'dark' },
-        ],
-      },
-      { label: '打开', value: 'open' },
-    ])
-    const el = mount({ open: '', items })
-    const openEvents: unknown[] = []
-    el.addEventListener('oas-open-change', (e: Event) => openEvents.push((e as CustomEvent).detail))
-    search(el).focus()
-    arrow(el, 'Enter')
-    fireInput(el, '浅')
-    expect(options(el).map((o) => o.textContent)).toEqual(['浅色'])
+    it(`${mode.name} 开态断连重连：保留子页导航状态`, () => {
+      const items = JSON.stringify([
+        {
+          label: '更改主题',
+          value: 'theme',
+          page: [
+            { label: '浅色', value: 'light' },
+            { label: '深色', value: 'dark' },
+          ],
+        },
+        { label: '打开', value: 'open' },
+      ])
+      const el = mount({ open: '', items, ...mode.attrs })
+      const openEvents: unknown[] = []
+      el.addEventListener('oas-open-change', (e: Event) => openEvents.push((e as CustomEvent).detail))
+      search(el).focus()
+      arrow(el, 'Enter')
+      fireInput(el, '浅')
+      expect(options(el).map((o) => o.textContent)).toEqual(['浅色'])
 
-    // 模拟 <KeepAlive> / StrictMode 摘挂：断连后重连（render 不重建，wasOpen 保持 true）
-    el.remove()
-    expect(document.activeElement, '前置：断连后焦点掉回 body').toBe(document.body)
-    document.body.appendChild(el)
+      // 模拟 <KeepAlive> / StrictMode 摘挂：断连后重连（render 不重建，wasOpen 保持 true）
+      el.remove()
+      expect(document.activeElement, '前置：断连后焦点掉回 body').toBe(document.body)
+      document.body.appendChild(el)
 
-    expect(el.hasAttribute('open'), '重连保持打开').toBe(true)
-    expect(el.shadowRoot!.activeElement, '重连后焦点应补回搜索框').toBe(search(el))
-    expect(search(el).value, '重连不得清空搜索词').toBe('浅')
-    expect(
-      options(el).map((o) => o.textContent),
-      '重连不得重置子页',
-    ).toEqual(['浅色'])
-    expect(openEvents, '重连不重跑 onOpen，不重发 open-change').toEqual([])
-  })
+      expect(el.hasAttribute('open'), '重连保持打开').toBe(true)
+      expect(cmdRoot(el).activeElement, '重连后焦点应补回搜索框').toBe(search(el))
+      expect(search(el).value, '重连不得清空搜索词').toBe('浅')
+      expect(
+        options(el).map((o) => o.textContent),
+        '重连不得重置子页',
+      ).toEqual(['浅色'])
+      expect(openEvents, '重连不重跑 onOpen，不重发 open-change').toEqual([])
+      el.remove()
+    })
 
-  it('inline 开态断连期间焦点已移到外部时，重连不抢外部焦点', () => {
-    const outside = document.createElement('input')
-    document.body.appendChild(outside)
-    const el = mount({ open: '' })
-    search(el).focus()
-    el.remove()
-    outside.focus()
-    document.body.appendChild(el)
-    expect(document.activeElement, '外部已有焦点时不抢焦').toBe(outside)
-  })
+    it(`${mode.name} 开态断连期间焦点已移到外部时，重连不抢外部焦点`, () => {
+      const outside = document.createElement('input')
+      document.body.appendChild(outside)
+      const el = mount({ open: '', ...mode.attrs })
+      search(el).focus()
+      el.remove()
+      outside.focus()
+      document.body.appendChild(el)
+      expect(document.activeElement, '外部已有焦点时不抢焦').toBe(outside)
+      el.remove()
+      outside.remove()
+    })
+  }
 })
 
 // ===== 子元素声明式通道（oas-command-item） =====
@@ -1258,9 +1286,9 @@ describe('子元素声明式通道', () => {
     const labels = options(el).map((o) => o.querySelector('.option-label')?.textContent)
     expect(labels).toEqual(['新建文件', '打开文件', '撤销'])
     // 分组标题（group 属性映射）
-    expect([...el.shadowRoot!.querySelectorAll('.group')].map((g) => g.textContent)).toEqual(['文件', '编辑'])
+    expect([...cmdRoot(el).querySelectorAll('.group')].map((g) => g.textContent)).toEqual(['文件', '编辑'])
     // separator 渲染分隔行且不进选项序列
-    expect(el.shadowRoot!.querySelectorAll('[part="separator"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll('[part="separator"]').length).toBe(1)
     expect(options(el).length).toBe(3)
     // shortcut kbd（meta → ⌘ 符号映射与 items 通道一致）
     const kbd = options(el)[0]!.querySelector('.option-shortcut kbd')!
@@ -1278,7 +1306,7 @@ describe('子元素声明式通道', () => {
       ]),
     })
     expect(options(el).map((o) => o.querySelector('.option-label')?.textContent)).toEqual(['数据项', '末项'])
-    expect(el.shadowRoot!.querySelector('[data-value="child"]')).toBeNull()
+    expect(cmdRoot(el).querySelector('[data-value="child"]')).toBeNull()
   })
 
   it('属性映射：keywords 参与搜索、disabled 拦截、forceMount 不过滤', () => {
@@ -1324,7 +1352,7 @@ describe('子元素声明式通道', () => {
     expect(options(el).map((o) => o.textContent)).toEqual(['浅色', '深色'])
     expect(q(el, '.breadcrumb')!.hidden).toBe(false)
     // 面包屑返回按钮回退根页
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]')!.click()
+    cmdRoot(el).querySelector<HTMLButtonElement>('[part="back"]')!.click()
     expect(options(el).map((o) => o.querySelector('.option-label')?.textContent)).toEqual(['更改主题', '打开'])
     expect(q(el, '.breadcrumb')!.hidden).toBe(true)
   })
@@ -1366,7 +1394,7 @@ describe('子元素声明式通道', () => {
     options(el)[0]!.click()
     expect(detail).toEqual({ view: 'deploy', title: '部署应用' })
     expect(q(el, '.view')!.hidden).toBe(false)
-    expect(el.shadowRoot!.querySelectorAll('slot[name="view-deploy"]').length).toBe(1)
+    expect(cmdRoot(el).querySelectorAll('slot[name="view-deploy"]').length).toBe(1)
     expect(q(el, '.list')!.hidden).toBe(true)
   })
 
@@ -1409,7 +1437,7 @@ describe('OASCommand 触摸目标（coarse pointer 抬升）', () => {
 
   it('coarse pointer 媒体查询进样式表，选项行最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount({ open: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = cmdRoot(el).querySelector('style')!.textContent!
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     const coarse = css.split('@media (pointer: coarse)')[1]!
@@ -1431,11 +1459,11 @@ describe('OASCommand 触摸目标（coarse pointer 抬升）', () => {
     })) as unknown as typeof window.matchMedia)
     const items = JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ label: `命令 ${i}`, value: `c${i}` })))
     const el = mount({ open: '', virtual: '', items })
-    const vlist = el.shadowRoot!.querySelector('oas-virtual-list')!
+    const vlist = cmdRoot(el).querySelector('oas-virtual-list')!
     // item-height 默认 36，coarse 下抬到 44（--oas-touch-target-min 默认值）
     expect(vlist.getAttribute('item-height')).toBe('44')
     const elCustom = mount({ open: '', virtual: '', items, 'item-height': '56' })
-    const vlistCustom = elCustom.shadowRoot!.querySelector('oas-virtual-list')!
+    const vlistCustom = cmdRoot(elCustom).querySelector('oas-virtual-list')!
     // 宿主显式行高大于触摸下限时尊重宿主值
     expect(vlistCustom.getAttribute('item-height')).toBe('56')
   })
@@ -1538,11 +1566,11 @@ describe('OASCommand 多级导航', () => {
   }
 
   function crumbs(el: OASCommand): HTMLElement[] {
-    return [...el.shadowRoot!.querySelectorAll<HTMLElement>('.crumb')]
+    return [...cmdRoot(el).querySelectorAll<HTMLElement>('.crumb')]
   }
 
   function crumbButtons(el: OASCommand): HTMLButtonElement[] {
-    return [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('button.crumb')]
+    return [...cmdRoot(el).querySelectorAll<HTMLButtonElement>('button.crumb')]
   }
 
   it('children 声明式：Enter 进入子级渲染子项，不派发 oas-select、派发 oas-navigate { path, level }', () => {
@@ -1635,18 +1663,18 @@ describe('OASCommand 多级导航', () => {
       ]),
     })
     arrow(el, 'Enter')
-    let icons = el.shadowRoot!.querySelectorAll<SVGElement>('.crumb svg')
+    let icons = cmdRoot(el).querySelectorAll<SVGElement>('.crumb svg')
     expect(icons.length).toBe(1)
     expect(icons[0]!.querySelector('path')?.getAttribute('d')).toBe('M4 4h16v16H4z')
     arrow(el, 'Enter')
-    icons = el.shadowRoot!.querySelectorAll<SVGElement>('.crumb svg')
+    icons = cmdRoot(el).querySelectorAll<SVGElement>('.crumb svg')
     // 第 2 级 crumb（deep 无 icon）不新增图标；首层图标保留
     expect(icons.length).toBe(1)
     expect(icons[0]!.querySelector('path')?.getAttribute('d')).toBe('M4 4h16v16H4z')
     // 无 icon 入口：首层显示内置根图标（svg 存在）
     const el2 = mount({ open: '', items: TREE })
     arrow(el2, 'Enter')
-    expect(el2.shadowRoot!.querySelectorAll('.crumb svg').length).toBe(1)
+    expect(cmdRoot(el2).querySelectorAll('.crumb svg').length).toBe(1)
   })
 
   it('面包屑 nav 语义 + 面板 aria-label 带层级路径；返回根层恢复基础 label', () => {
@@ -1806,7 +1834,7 @@ describe('OASCommand 多级导航', () => {
     enterAlpha(el)
     await flush()
     expect(q(el, '[part="error-row"]')?.textContent).toContain('加载失败')
-    const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry"]')!
+    const retry = cmdRoot(el).querySelector<HTMLButtonElement>('[part="retry"]')!
     expect(retry.textContent).toBe('重试')
     fail = false
     retry.click()
@@ -1829,7 +1857,7 @@ describe('OASCommand 多级导航', () => {
       calls++
       return [{ label: '第二次成功', value: 'ok' }]
     }
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry"]')!.click()
+    cmdRoot(el).querySelector<HTMLButtonElement>('[part="retry"]')!.click()
     await flush()
     expect(options(el).map((o) => o.textContent)).toEqual(['第二次成功'])
     expect(calls).toBe(2)
@@ -1956,7 +1984,7 @@ describe('OASCommand 多级导航', () => {
     arrow(el, 'Enter') // children 级
     expect(options(el).map((o) => o.textContent)).toEqual(['部署'])
     arrow(el, 'Enter') // 进入 view
-    const views = el.shadowRoot!.querySelectorAll<HTMLElement>('.crumb')
+    const views = cmdRoot(el).querySelectorAll<HTMLElement>('.crumb')
     expect(views.length).toBe(2)
     expect(crumbButtons(el).length).toBe(1) // 仅第 1 级可点
     esc() // 退出 view 回 children 级
@@ -1968,10 +1996,22 @@ describe('OASCommand 多级导航', () => {
   it('打开屏蔽背景兄弟子树：command 路径豁免、关闭还原', () => {
     const bg = document.createElement('div')
     document.body.appendChild(bg)
-    const el = mount({ open: '' })
+    // 原位形态：交互面即组件自身，组件壳豁免
+    const inline = mount({ open: '', portal: 'off' })
     expect(bg.hasAttribute('inert'), '打开即屏蔽背景').toBe(true)
-    expect(el.hasAttribute('inert'), 'command 自身不屏蔽').toBe(false)
+    expect(inline.hasAttribute('inert'), '原位 command 自身不屏蔽').toBe(false)
     expect(document.body.hasAttribute('inert'), '防自锁：body 不设 inert').toBe(false)
+    inline.removeAttribute('open')
+    expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
+
+    // 默认 portal 形态：交互面为 portal 宿主，宿主豁免、原位移空壳与背景同屏蔽
+    const el = mount({ open: '' })
+    const host = hostOfCommand(el)!
+    expect(host, '默认 portal 宿主已挂载').toBeInstanceOf(HTMLElement)
+    expect(bg.hasAttribute('inert'), 'portal 打开屏蔽背景').toBe(true)
+    expect(host.hasAttribute('inert'), 'portal 宿主豁免').toBe(false)
+    expect(host.closest('[inert]'), 'portal 宿主祖先链无 inert').toBeNull()
+    expect(el.hasAttribute('inert'), '原位移空壳纳入背景屏蔽').toBe(true)
     el.removeAttribute('open')
     expect(bg.hasAttribute('inert'), '关闭还原背景').toBe(false)
   })
@@ -2021,7 +2061,7 @@ describe('OASCommand 多级导航', () => {
     document.body.appendChild(bg)
     trigger.focus()
     const el = mount({ open: '' })
-    expect(el.shadowRoot!.activeElement).toBe(search(el))
+    expect(cmdRoot(el).activeElement).toBe(search(el))
 
     let inertWhenRestoring: boolean | null = null
     const nativeFocus = trigger.focus.bind(trigger)
@@ -2071,5 +2111,126 @@ describe('OASCommand 多级导航', () => {
     expect(hostA.closest('[inert]'), '关 B 后 A 新宿主脱离屏蔽').toBeNull()
     expect(alt.hasAttribute('inert'), '关 B 后 alt 容器还原').toBe(false)
     a.removeAttribute('open')
+  })
+})
+
+describe('OASCommand 默认 portal（缺省 portal="on"）', () => {
+  const created: HTMLElement[] = []
+
+  function track<T extends HTMLElement>(el: T): T {
+    created.push(el)
+    return el
+  }
+
+  afterEach(() => {
+    while (created.length) created.pop()?.remove()
+    document.body.innerHTML = ''
+  })
+
+  function hostOf(el: OASCommand): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-oas-command-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  it('未设 append-to：打开即挂入 body 级 portal 宿主、聚焦搜索框并屏蔽背景，关闭还原且焦点归还', () => {
+    const trigger = track(document.createElement('button'))
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const el = track(mount({}))
+    el.setAttribute('open', '')
+    const host = hostOf(el)
+    expect(host, '未设 append-to 也应挂入 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentNode).toBe(document.body)
+    expect(host!.shadowRoot?.querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
+    expect(el.shadowRoot!.querySelector('[part="overlay"]')).toBeNull()
+    expect(host!.shadowRoot?.activeElement, '搜索框在 portal 宿主内聚焦').toBe(
+      host!.shadowRoot?.querySelector('[part="search"]'),
+    )
+    expect(document.body.hasAttribute('inert') || trigger.hasAttribute('inert'), '背景被屏蔽').toBe(true)
+
+    el.removeAttribute('open')
+    expect(hostOf(el)).toBeUndefined()
+    expect(cmdRoot(el).querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
+    expect(trigger.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('portal="off"：未设 append-to 时保持原位 shadow，不建 portal 宿主', () => {
+    const el = track(mount({ open: '', portal: 'off' }))
+    expect(hostOf(el)).toBeUndefined()
+    expect(cmdRoot(el).querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
+    expect(cmdRoot(el).activeElement).toBe(cmdRoot(el).querySelector('[part="search"]'))
+  })
+
+  it('开态动态切 portal="off" 搬回 shadow 并补焦搜索框，切回 on 重新挂入 body 宿主', () => {
+    const el = track(mount({ open: '' }))
+    const first = hostOf(el)
+    expect(first?.parentNode).toBe(document.body)
+    const input = first!.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!
+    input.value = '保存'
+    input.dispatchEvent(new Event('input'))
+
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el)).toBeUndefined()
+    expect(cmdRoot(el).querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
+    expect(cmdRoot(el).activeElement, '热拆回 shadow 后焦点补回搜索框').toBe(
+      cmdRoot(el).querySelector('[part="search"]'),
+    )
+    expect(input.value, '搜索词保留').toBe('保存')
+
+    el.setAttribute('portal', 'on')
+    const second = hostOf(el)
+    expect(second).toBeInstanceOf(HTMLElement)
+    expect(second!.parentNode).toBe(document.body)
+    expect(el.shadowRoot!.querySelector('[part="overlay"]')).toBeNull()
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)).toBe(second)
+  })
+
+  it('显式 append-to 优先于 portal 开关；开态移除 append-to 迁移到默认 body 宿主', () => {
+    const target = track(document.createElement('div'))
+    target.id = 'cmd-default-explicit'
+    document.body.appendChild(target)
+
+    const el = track(mount({ open: '', 'append-to': '#cmd-default-explicit', portal: 'off' }))
+    expect(hostOf(el)?.parentNode).toBe(target)
+
+    el.removeAttribute('append-to')
+    expect(hostOf(el)).toBeUndefined()
+    expect(cmdRoot(el).querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)?.parentNode).toBe(document.body)
+    expect(target.querySelector('[data-oas-command-portal]')).toBeNull()
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）：默认 portal 不生效，保持原位', () => {
+    const outer = track(document.createElement('div'))
+    outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+
+    const el = document.createElement('oas-command') as OASCommand
+    el.setAttribute('items', ITEMS)
+    outer.shadowRoot!.appendChild(el)
+    el.setAttribute('open', '')
+
+    expect(el.getRootNode()).toBe(outer.shadowRoot)
+    expect(hostOf(el)).toBeUndefined()
+    expect(cmdRoot(el).querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('默认 portal 打开态断连：宿主回收、背景 inert 释放、零孤儿', () => {
+    const el = track(mount({ open: '' }))
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+    expect(document.querySelector('[inert]'), '打开期间背景存在 inert').toBeInstanceOf(HTMLElement)
+
+    el.remove()
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.querySelector('[data-oas-command-portal]')).toBeNull()
+    expect(document.querySelector('[inert]'), '断连后无 inert 残留').toBeNull()
+    expect(cmdRoot(el).querySelector('[part="overlay"]')).toBeInstanceOf(HTMLElement)
   })
 })

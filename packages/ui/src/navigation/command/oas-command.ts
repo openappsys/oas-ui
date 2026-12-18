@@ -625,6 +625,7 @@ export class OASCommand extends OASElement {
       'virtual',
       'item-height',
       'append-to',
+      'portal',
       // 模态背景 inert 屏蔽开关（缺省 on；off 回退不改背景）
       'inert-background',
     ]
@@ -686,8 +687,10 @@ export class OASCommand extends OASElement {
   private levelSeq = 0
   /** 子级空结果的「返回上级」行 */
   private emptyBackEl: HTMLButtonElement | null = null
-  /** append-to：共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + 插槽桥接随会话托管） */
+  /** 共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + 插槽桥接随会话托管） */
   private portalSession: OverlayPortalSession | null = null
+  /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
+  private portalExplicitTarget: HTMLElement | null = null
   /** portal 挂载中重入守卫（防挂载中途的重入同步拆/挂产生孤儿宿主） */
   private portalSyncing = false
   /** 显式层级账本注销句柄（挂载入账、销毁注销） */
@@ -1246,6 +1249,9 @@ export class OASCommand extends OASElement {
       if (!(n instanceof Element)) continue
       if (n.tagName === 'OAS-COMMAND-ITEM') return true
       if (n.querySelector('oas-command-item')) return true
+      // 命名插槽载体（empty/footer/view-*）增删：portal 期间需重跑 update 补桥接/拆桥
+      const slot = n.getAttribute('slot')
+      if (slot === 'empty' || slot === 'footer' || slot?.startsWith('view-')) return true
     }
     return false
   }
@@ -1761,22 +1767,35 @@ export class OASCommand extends OASElement {
    * 移入 portal shadow 后，分配源变成宿主 light DOM，不桥接则跨 host 断供。
    * 幂等：host 已挂在同一目标容器时重跑变量转发与增量桥接（宿主动态插入插槽节点后的同步）。
    */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位（显式 append-to 优先） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
   private syncPortal(): void {
     const sel = this.getAttr('append-to', '').trim()
-    if (!sel || !this.overlayEl || !this.hasAttr('open')) {
-      this.destroyPortal()
-      return
-    }
-    const target = sel === 'body' ? document.body : this.queryPortalTarget(sel)
-    if (!target) {
+    const hasExplicitTarget = sel !== ''
+    // 显式 append-to 优先；未设 append-to 时仅「打开 + portalOn + 直连 document」挂自动目标宿主
+    // （省略 target，走 resolveDefaultPortalTarget + 全屏自动迁移账本），否则回退原位
+    const explicitTarget = hasExplicitTarget ? (sel === 'body' ? document.body : this.queryPortalTarget(sel)) : null
+    if (
+      !this.overlayEl ||
+      !this.hasAttr('open') ||
+      (hasExplicitTarget ? !explicitTarget : !this.portalOn() || this.getRootNode() !== document)
+    ) {
       this.destroyPortal()
       return
     }
     if (this.portalSyncing) return // 挂载中重入：等挂载完成
-    if (this.portalSession && this.portalSession.host.parentElement === target) {
+    const reusable =
+      this.portalSession &&
+      (explicitTarget
+        ? this.portalExplicitTarget === explicitTarget && this.portalSession.host.parentNode === explicitTarget
+        : this.portalExplicitTarget === null)
+    if (reusable) {
       // 已挂会话：重跑变量转发（宿主局部变量 / 继承上下文随 update 刷新）+ 增量桥接
-      this.portalSession.forwardVars()
-      this.portalSession.bridgeSlots()
+      this.portalSession!.forwardVars()
+      this.portalSession!.bridgeSlots()
       return
     }
     this.destroyPortal()
@@ -1787,19 +1806,20 @@ export class OASCommand extends OASElement {
         style: STYLE,
         panel: this.overlayEl,
         owner: this,
-        target,
+        ...(explicitTarget ? { target: explicitTarget } : {}),
         zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))',
         slotSelector: '[slot="empty"], [slot="footer"], [slot^="view-"]',
         inheritContext: true,
       })
       if (!session) return
       this.portalSession = session
+      this.portalExplicitTarget = explicitTarget
       // overlay CSS 本就 pointer-events:auto（遮罩与面板可交互），与通用约定的 inline auto 一致
       this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
       // 开态中途挂载/迁移 portal 时跨 shadow 搬移会重置焦点链（Chromium 实测焦点落回 body），
-      // 搬移完成补聚焦；首开边沿（wasOpen=false）不在此抢焦——随后 onOpen 先记录来源焦点
-      // 再聚焦搜索框（此时 overlay 已在 portal 内，聚焦不被搬移重置）
-      if (this.hasAttr('open') && this.wasOpen) this.searchEl?.focus()
+      // 搬移完成补聚焦；首开边沿（wasOpen=false）与断连重连（reconnectFocusPending 交由
+      // update 末尾 restorePanelFocus 判定外部焦点）不在此抢焦
+      if (this.hasAttr('open') && this.wasOpen && !this.reconnectFocusPending) this.searchEl?.focus()
     } finally {
       this.portalSyncing = false
     }
@@ -1828,6 +1848,7 @@ export class OASCommand extends OASElement {
     this.releaseOverlayLayer = null
     session?.destroy()
     this.portalSession = null
+    this.portalExplicitTarget = null
     if (session) {
       this.syncCommandInert()
       if (hadPanelFocus) this.restorePanelFocus()

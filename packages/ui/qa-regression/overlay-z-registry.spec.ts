@@ -366,7 +366,13 @@ test('tour remove 后 Esc 交给可见 tooltip：幽灵层不吞键，重连 tou
     document.body.appendChild(tour)
     ;(window as unknown as { __tourY?: Element }).__tourY = tour
   })
-  await page.waitForFunction(() => document.getElementById('tip-a')?.shadowRoot?.querySelector('[part="tip"]') != null)
+  await page.waitForFunction(() => {
+    const owner = document.getElementById('tip-a')
+    const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-tooltip')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+    )
+    return (portal?.shadowRoot ?? owner?.shadowRoot)?.querySelector('[part="tip"]') != null
+  })
   await page.waitForSelector('.oas-portal-tour')
 
   // 打开态直接 remove：断连微任务不得复活幽灵 Esc 层
@@ -377,12 +383,15 @@ test('tour remove 后 Esc 交给可见 tooltip：幽灵层不吞键，重连 tou
   await page.keyboard.press('Escape')
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        document
-          .getElementById('tip-a')!
-          .shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
-          .getAttribute('aria-hidden'),
-      ),
+      page.evaluate(() => {
+        const owner = document.getElementById('tip-a')
+        const portal = [...document.querySelectorAll<HTMLElement>('.oas-portal-tooltip')].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === owner,
+        )
+        return (portal?.shadowRoot ?? owner?.shadowRoot)
+          ?.querySelector<HTMLElement>('[part="tip"]')
+          ?.getAttribute('aria-hidden')
+      }),
     )
     .toBe('true')
   expect(

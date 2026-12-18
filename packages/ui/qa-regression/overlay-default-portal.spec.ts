@@ -1,0 +1,643 @@
+// 默认 portal 统一回归：popover / tooltip / hover-card / command / tour 未设 append-to 时
+// 缺省 portal="on"，在同时带 transform + overflow: hidden + backdrop-filter 的捕获卡片内
+// 零配置打开即挂入 body 级 portal 宿主（或所属 top-layer 宿主）。
+// 覆盖：真实点击/悬停打开、几何贴合触发器且完整可见可交互、modal 遮罩满视口与焦点陷阱、
+// Esc/外点关闭回收宿主并归还焦点、开态动态切 portal="off" 还原、modal[top-layer] 嵌套归属、
+// 断连零孤儿宿主与 inert 残留、console 零告警。
+
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { test, expect } from '@playwright/test'
+
+const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
+const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+
+type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
+
+test.beforeEach(async ({ page }) => {
+  const p = page as ConsolePage
+  p.__oasConsole = []
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
+  })
+  page.on('pageerror', (err) => p.__oasConsole.push(`pageerror: ${err.message}`))
+})
+
+const consoleOf = (page: import('@playwright/test').Page): string[] => (page as ConsolePage).__oasConsole
+
+/** 独立真实页面：加载真实构建产物 cdn.js + 主题 token，内置捕获卡片样式 */
+async function openFixture(page: import('@playwright/test').Page, body: string, key: string): Promise<void> {
+  await page.route('**/__qa_odp_cdn__/**', (route) =>
+    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
+  )
+  await page.route(`**/${key}`, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}
+        html, body { margin: 0; padding: 0; min-height: 100%; }
+        .trap-card {
+          position: relative;
+          transform: translateZ(0);
+          overflow: hidden;
+          -webkit-backdrop-filter: blur(4px);
+          backdrop-filter: blur(4px);
+          width: 300px;
+          height: 140px;
+          margin: 24px;
+          padding: 16px;
+          box-sizing: border-box;
+          border: 1px solid var(--oas-color-border);
+          border-radius: var(--oas-radius-md);
+          background: var(--oas-color-bg);
+        }
+        .trap-card .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+      </style></head><body>${body}<script type="module">import '/__qa_odp_cdn__/cdn.js'</script></body></html>`,
+    }),
+  )
+  await page.goto(`/${key}`)
+  await page.waitForFunction(
+    () =>
+      customElements.get('oas-popover') != null &&
+      customElements.get('oas-tooltip') != null &&
+      customElements.get('oas-hover-card') != null &&
+      customElements.get('oas-command') != null &&
+      customElements.get('oas-tour') != null &&
+      customElements.get('oas-modal') != null,
+    null,
+    { timeout: 15000 },
+  )
+}
+
+/** 页面内按 owner 精确查找 portal 宿主（避免多实例类名相撞） */
+const HOST_FINDER = `(id, comp) => {
+  const owner = document.getElementById(id)
+  return [...document.querySelectorAll('.oas-portal-' + comp)].find(
+    (h) => h.__overlayPortalOwner === owner,
+  ) ?? null
+}`
+
+/** 等指定组件的 portal 宿主挂入文档且面板可见 */
+async function waitPortaled(
+  page: import('@playwright/test').Page,
+  id: string,
+  comp: string,
+  panelSel: string,
+): Promise<void> {
+  await page.waitForFunction(
+    ({ id, comp, panelSel, finder }) => {
+      const find = eval(finder) as (i: string, c: string) => HTMLElement | null
+      const host = find(id, comp)
+      const panel = host?.shadowRoot?.querySelector<HTMLElement>(panelSel)
+      return !!host && !!panel && panel.getBoundingClientRect().width > 0
+    },
+    { id, comp, panelSel, finder: HOST_FINDER },
+    { timeout: 8000 },
+  )
+}
+
+/** 等指定组件的 portal 宿主完全回收 */
+async function waitHostGone(page: import('@playwright/test').Page, id: string, comp: string): Promise<void> {
+  await page.waitForFunction(
+    ({ id, comp, finder }) => {
+      const find = eval(finder) as (i: string, c: string) => HTMLElement | null
+      return find(id, comp) === null
+    },
+    { id, comp, finder: HOST_FINDER },
+    { timeout: 8000 },
+  )
+}
+
+/** 读取真实鼠标点击坐标（元素中心） */
+async function centerOf(page: import('@playwright/test').Page, selector: string): Promise<{ x: number; y: number }> {
+  const pt = await page.evaluate((sel) => {
+    const el = document.querySelector<HTMLElement>(sel)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }, selector)
+  if (!pt) throw new Error(`点击目标 ${selector} 不存在`)
+  return pt
+}
+
+test('popover 默认 portal：modal 遮罩满视口、面板贴合可点、Tab 圈禁、Esc 回收宿主并归还焦点', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <oas-popover id="pop" modal closable title="默认 portal" content="正文内容">
+        <button id="pop-btn" type="button">打开气泡</button>
+        <button slot="content" id="pop-action" type="button">面板操作</button>
+      </oas-popover>
+    </div>`,
+    '__qa_odp_popover__',
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __actionClicks: number }
+    w.__actionClicks = 0
+    document.getElementById('pop-action')!.addEventListener('click', () => {
+      w.__actionClicks++
+    })
+  })
+
+  const btn = await centerOf(page, '#pop-btn')
+  await page.mouse.click(btn.x, btn.y)
+  await waitPortaled(page, 'pop', 'popover', '[part="panel"]')
+
+  const state = await page.evaluate((finder) => {
+    const find = eval(finder) as (i: string, c: string) => HTMLElement
+    const owner = document.getElementById('pop')!
+    const host = find('pop', 'popover')
+    const root = host.shadowRoot!
+    const panel = root.querySelector<HTMLElement>('[part="panel"]')!
+    const backdrop = root.querySelector<HTMLElement>('.backdrop')!
+    const trigger = document.getElementById('pop-btn')!
+    const pr = panel.getBoundingClientRect()
+    const br = backdrop.getBoundingClientRect()
+    const tr = trigger.getBoundingClientRect()
+    return {
+      onBody: host.parentNode === document.body,
+      panelDetached: !owner.shadowRoot!.contains(panel),
+      backdropDetached: !owner.shadowRoot!.contains(backdrop),
+      maskFullViewport:
+        Math.abs(br.left) <= 1 &&
+        Math.abs(br.top) <= 1 &&
+        Math.abs(br.width - window.innerWidth) <= 1 &&
+        Math.abs(br.height - window.innerHeight) <= 1,
+      nearTrigger: Math.abs(pr.top - tr.bottom) <= 24 && pr.bottom > tr.bottom,
+      inViewport: pr.left >= 0 && pr.top >= 0 && pr.right <= window.innerWidth && pr.bottom <= window.innerHeight,
+      panelZAboveMask: Number(getComputedStyle(panel).zIndex) > Number(getComputedStyle(backdrop).zIndex),
+      // popover modal 滚动锁经 window wheel/touchmove/keydown preventDefault 实现（非 overflow:hidden）
+      scrollLocked: !window.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true })),
+    }
+  }, HOST_FINDER)
+  expect(state.onBody, '默认宿主挂在 document.body').toBe(true)
+  expect(state.panelDetached, '面板移入 portal 宿主').toBe(true)
+  expect(state.backdropDetached, 'modal 遮罩随面板迁入 portal 宿主').toBe(true)
+  expect(state.maskFullViewport, '遮罩铺满视口不被卡片裁剪').toBe(true)
+  expect(state.nearTrigger, '面板贴合触发器下方').toBe(true)
+  expect(state.inViewport, '面板完整落在视口内').toBe(true)
+  expect(state.panelZAboveMask, '面板层叠高于遮罩').toBe(true)
+  expect(state.scrollLocked, 'modal 滚动锁生效').toBe(true)
+
+  // 真实点击桥接进 portal 宿主的面板按钮：命中且不触发外点误关
+  const action = await centerOf(page, '#pop-action')
+  await page.mouse.click(action.x, action.y)
+  expect(await page.evaluate(() => (window as unknown as { __actionClicks: number }).__actionClicks)).toBe(1)
+  expect(await page.evaluate(() => document.getElementById('pop')!.hasAttribute('open'))).toBe(true)
+
+  // Tab 焦点圈禁：焦点始终在 portal 面板可达区域内
+  await page.keyboard.press('Tab')
+  const focusInPanel = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('pop', 'popover')
+    const deep = host.shadowRoot!.activeElement ?? host.querySelector(':focus')
+    return deep != null
+  }, HOST_FINDER)
+  expect(focusInPanel, 'Tab 后焦点仍在 portal 面板内').toBe(true)
+
+  await page.keyboard.press('Escape')
+  await waitHostGone(page, 'pop', 'popover')
+  const afterClose = await page.evaluate(() => ({
+    open: document.getElementById('pop')!.hasAttribute('open'),
+    restored: !!document.getElementById('pop')!.shadowRoot!.querySelector('[part="panel"]'),
+    backdropRestored: !!document.getElementById('pop')!.shadowRoot!.querySelector('.backdrop'),
+    focusBack: document.activeElement === document.getElementById('pop-btn'),
+    scrollUnlocked: window.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true })),
+    anyInert: !!document.querySelector('[inert]'),
+  }))
+  expect(afterClose).toEqual({
+    open: false,
+    restored: true,
+    backdropRestored: true,
+    focusBack: true,
+    scrollUnlocked: true,
+    anyInert: false,
+  })
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('popover 默认 portal：开态动态切 portal="off" 拆回 shadow、切回 on 重挂、外点关闭回收', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <oas-popover id="pop-dyn" title="动态切换" content="动态内容">
+        <button id="pop-dyn-btn" type="button">切换</button>
+      </oas-popover>
+    </div>`,
+    '__qa_odp_popover_dyn__',
+  )
+  const btn = await centerOf(page, '#pop-dyn-btn')
+  await page.mouse.click(btn.x, btn.y)
+  await waitPortaled(page, 'pop-dyn', 'popover', '[part="panel"]')
+
+  await page.evaluate(() => document.getElementById('pop-dyn')!.setAttribute('portal', 'off'))
+  await waitHostGone(page, 'pop-dyn', 'popover')
+  expect(
+    await page.evaluate(
+      () => !!document.getElementById('pop-dyn')!.shadowRoot!.querySelector('[part="panel"]'),
+      undefined,
+    ),
+  ).toBe(true)
+
+  await page.evaluate(() => document.getElementById('pop-dyn')!.setAttribute('portal', 'on'))
+  await waitPortaled(page, 'pop-dyn', 'popover', '[part="panel"]')
+
+  // 外点（视口右下角空白处）关闭并回收宿主
+  const vw = page.viewportSize()!
+  await page.mouse.click(vw.width - 12, vw.height - 12)
+  await page.waitForFunction(() => !document.getElementById('pop-dyn')!.hasAttribute('open'))
+  await waitHostGone(page, 'pop-dyn', 'popover')
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('tooltip 默认 portal：真实悬停挂 body 宿主、贴合锚点、aria 关联，移出回收；portal="off" 原位对照', async ({
+  page,
+}) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <oas-tooltip id="tip" content="默认提示内容" open-delay="0" close-delay="0">
+        <button id="tip-btn" type="button">悬停提示</button>
+      </oas-tooltip>
+      <oas-tooltip id="tip-off" portal="off" content="原位提示内容" open-delay="0" close-delay="0">
+        <button id="tip-off-btn" type="button">原位提示</button>
+      </oas-tooltip>
+    </div>`,
+    '__qa_odp_tooltip__',
+  )
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  await page.hover('#tip-btn')
+  await waitPortaled(page, 'tip', 'tooltip', '[part="tip"]')
+  const r = await page.evaluate((finder) => {
+    const owner = document.getElementById('tip')!
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('tip', 'tooltip')
+    const tip = host.shadowRoot!.querySelector<HTMLElement>('[part="tip"]')!
+    const btn = document.getElementById('tip-btn')!
+    const tr = tip.getBoundingClientRect()
+    const br = btn.getBoundingClientRect()
+    const placement = tip.getAttribute('data-placement') ?? ''
+    // 默认 placement=top：气泡底边贴按钮顶边；bottom 时气泡顶边贴按钮底边
+    const gap = placement.startsWith('top') ? br.top - tr.bottom : tr.top - br.bottom
+    return {
+      placement,
+      onBody: host.parentNode === document.body,
+      inHost: !owner.shadowRoot!.contains(tip),
+      gap,
+      centerDelta: Math.abs((tr.left + tr.right) / 2 - (br.left + br.right) / 2),
+      inViewport: tr.left >= 0 && tr.top >= 0 && tr.right <= window.innerWidth && tr.bottom <= window.innerHeight,
+      describedby: btn.getAttribute('aria-describedby'),
+      tipId: tip.id,
+      text: tip.textContent ?? '',
+    }
+  }, HOST_FINDER)
+  expect(r.onBody).toBe(true)
+  expect(r.inHost).toBe(true)
+  expect(['top', 'bottom']).toContain(r.placement)
+  expect(r.gap, 'tooltip 与触发器主轴间距贴合（设计 10px）').toBeGreaterThanOrEqual(6)
+  expect(r.gap, 'tooltip 与触发器主轴间距贴合（设计 10px）').toBeLessThanOrEqual(14)
+  expect(r.centerDelta, 'tooltip 水平居中于锚点').toBeLessThanOrEqual(2)
+  expect(r.inViewport, 'tooltip 完整可见').toBe(true)
+  expect(r.describedby).toBe(r.tipId)
+  expect(r.text).toContain('默认提示内容')
+
+  await page.mouse.move(4, page.viewportSize()!.height - 4)
+  await waitHostGone(page, 'tip', 'tooltip')
+  expect(await page.evaluate(() => document.getElementById('tip-btn')!.hasAttribute('aria-describedby'))).toBe(false)
+
+  // portal="off" 对照：悬停打开仍驻留组件 shadow，不建 body 宿主
+  await page.hover('#tip-off-btn')
+  await page.waitForFunction(
+    () =>
+      document.getElementById('tip-off')!.shadowRoot!.querySelector('[part="tip"]')?.getAttribute('aria-hidden') ===
+      'false',
+  )
+  const offState = await page.evaluate((finder) => {
+    const find = eval(finder) as (i: string, c: string) => HTMLElement | null
+    return {
+      hostCount: find('tip-off', 'tooltip') === null ? 0 : 1,
+      inlineVisible:
+        document.getElementById('tip-off')!.shadowRoot!.querySelector('[part="tip"]')!.getBoundingClientRect().width >
+        0,
+    }
+  }, HOST_FINDER)
+  expect(offState.hostCount).toBe(0)
+  expect(offState.inlineVisible).toBe(true)
+  await page.mouse.move(4, page.viewportSize()!.height - 4)
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('hover-card 默认 portal：真实悬停挂 body 宿主、卡内按钮可悬停可点、移出回收', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <oas-hover-card id="hc" title="悬停卡片" open-delay="0" close-delay="60">
+        <button id="hc-btn" type="button">悬停卡片</button>
+        <button slot="content" id="hc-action" type="button">卡内操作</button>
+      </oas-hover-card>
+    </div>`,
+    '__qa_odp_hover_card__',
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __hcClicks: number }
+    w.__hcClicks = 0
+    document.getElementById('hc-action')!.addEventListener('click', () => {
+      w.__hcClicks++
+    })
+  })
+
+  await page.hover('#hc-btn')
+  await waitPortaled(page, 'hc', 'hover-card', '[part="card"]')
+  const r = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('hc', 'hover-card')
+    const card = host.shadowRoot!.querySelector<HTMLElement>('[part="card"]')!
+    const btn = document.getElementById('hc-btn')!.getBoundingClientRect()
+    const cr = card.getBoundingClientRect()
+    return {
+      onBody: host.parentNode === document.body,
+      bridgedAction: !!host.querySelector('#hc-action'),
+      nearTrigger: Math.abs(cr.top - btn.bottom) <= 24,
+      inViewport: cr.left >= 0 && cr.top >= 0 && cr.right <= window.innerWidth && cr.bottom <= window.innerHeight,
+    }
+  }, HOST_FINDER)
+  expect(r).toEqual({ onBody: true, bridgedAction: true, nearTrigger: true, inViewport: true })
+
+  // 真实移入卡内按钮：卡片保持打开且可点击
+  await page.hover('#hc-action')
+  const action = await centerOf(page, '#hc-action')
+  await page.mouse.click(action.x, action.y)
+  expect(await page.evaluate(() => (window as unknown as { __hcClicks: number }).__hcClicks)).toBe(1)
+  expect(await page.evaluate(() => document.getElementById('hc')!.hasAttribute('open'))).toBe(true)
+
+  await page.mouse.move(4, page.viewportSize()!.height - 4)
+  await page.waitForFunction(() => !document.getElementById('hc')!.hasAttribute('open'))
+  await waitHostGone(page, 'hc', 'hover-card')
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('command 默认 portal：真实点击打开聚焦搜索框、屏蔽背景、键盘选中回收宿主并归还焦点', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <button id="cmd-btn" type="button">打开命令</button>
+      <oas-command id="cmd" hotkey="false"
+        items='[{"label":"新建文件","value":"new"},{"label":"打开文件","value":"open"},{"label":"保存文件","value":"save"}]'>
+      </oas-command>
+    </div>`,
+    '__qa_odp_command__',
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __cmdSelected: string }
+    w.__cmdSelected = ''
+    document.getElementById('cmd-btn')!.addEventListener('click', () => {
+      document.getElementById('cmd')!.setAttribute('open', '')
+    })
+    document.getElementById('cmd')!.addEventListener('oas-select', (e) => {
+      w.__cmdSelected = (e as CustomEvent<{ value: string }>).detail.value
+    })
+  })
+
+  // 聚焦触发器后真实 Enter 键激活（WebKit 鼠标按下 button 会将焦点移回 body，键盘激活保留来源焦点）
+  await page.locator('#cmd-btn').focus()
+  await page.keyboard.press('Enter')
+  await waitPortaled(page, 'cmd', 'command', '[part="overlay"]')
+  const opened = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('cmd', 'command')
+    const search = host.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!
+    return {
+      onBody: host.parentNode === document.body,
+      searchFocused: host.shadowRoot!.activeElement === search,
+      // portal 形态豁免链只从 body 级宿主向上：含触发器与组件空壳的背景卡片整棵被 inert
+      backgroundCardInert: !!document.querySelector('.trap-card')?.hasAttribute('inert'),
+      hostExempt: !host.hasAttribute('inert') && !host.closest('[inert]'),
+    }
+  }, HOST_FINDER)
+  expect(opened).toEqual({
+    onBody: true,
+    searchFocused: true,
+    backgroundCardInert: true,
+    hostExempt: true,
+  })
+
+  // 真实键盘输入过滤 + Enter 选中
+  await page.keyboard.type('打开')
+  await expect
+    .poll(() =>
+      page.evaluate((finder) => {
+        const host = (eval(finder) as (i: string, c: string) => HTMLElement)('cmd', 'command')
+        return [...host.shadowRoot!.querySelectorAll('[part="option"]')].map((o) => o.textContent?.trim())
+      }, HOST_FINDER),
+    )
+    .toEqual(['打开文件'])
+  await page.keyboard.press('Enter')
+  await waitHostGone(page, 'cmd', 'command')
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        selected: (window as unknown as { __cmdSelected: string }).__cmdSelected,
+        open: document.getElementById('cmd')!.hasAttribute('open'),
+        active: document.activeElement?.id || document.activeElement?.tagName,
+        anyInert: !!document.querySelector('[inert]'),
+      })),
+    )
+    .toEqual({ selected: 'open', open: false, active: 'cmd-btn', anyInert: false })
+
+  // 再开按 Esc 关闭同样回收宿主并归还焦点
+  await page.locator('#cmd-btn').focus()
+  await page.keyboard.press('Enter')
+  await waitPortaled(page, 'cmd', 'command', '[part="overlay"]')
+  await page.keyboard.press('Escape')
+  await waitHostGone(page, 'cmd', 'command')
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cmd-btn')
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('tour 默认 portal：真实点击打开挂 body 宿主、高亮孔洞目标可点推进、完成后回收并归还焦点', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <div class="row"><button id="tour-btn" type="button">开始引导</button></div>
+      <button id="tour-target" type="button">高亮目标</button>
+      <oas-tour id="tour" target-area-clickable advance-on-click
+        steps='[{"selector":"#tour-target","title":"第一步","description":"点击高亮目标推进"},{"selector":"#tour-btn","title":"第二步","description":"点击完成结束"}]'>
+      </oas-tour>
+    </div>`,
+    '__qa_odp_tour__',
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __tourFinished: boolean; __targetClicks: number }
+    w.__tourFinished = false
+    w.__targetClicks = 0
+    document.getElementById('tour-btn')!.addEventListener('click', () => {
+      document.getElementById('tour')!.setAttribute('open', '')
+    })
+    document.getElementById('tour-target')!.addEventListener('click', () => {
+      w.__targetClicks++
+    })
+    document.getElementById('tour')!.addEventListener('oas-finish', () => {
+      w.__tourFinished = true
+    })
+  })
+
+  // 聚焦触发器后真实 Enter 键激活（WebKit 鼠标按下 button 会将焦点移回 body，键盘激活保留来源焦点）
+  await page.locator('#tour-btn').focus()
+  await page.keyboard.press('Enter')
+  await waitPortaled(page, 'tour', 'tour', '.popup')
+  const opened = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('tour', 'tour')
+    const root = host.shadowRoot!
+    const popup = root.querySelector<HTMLElement>('.popup')!
+    const hl = root.querySelector<HTMLElement>('.highlight')!
+    const target = document.getElementById('tour-target')!
+    const pr = popup.getBoundingClientRect()
+    const hr = hl.getBoundingClientRect()
+    const tr = target.getBoundingClientRect()
+    const hit = document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2)
+    return {
+      onBody: host.parentNode === document.body,
+      dataOpen: host.hasAttribute('data-open'),
+      popupNearTarget: Math.abs(pr.bottom - hr.top) <= 24 || Math.abs(hr.bottom - pr.top) <= 24,
+      popupInViewport: pr.left >= 0 && pr.top >= 0 && pr.right <= window.innerWidth && pr.bottom <= window.innerHeight,
+      holeHitsTarget: hit === target,
+    }
+  }, HOST_FINDER)
+  expect(opened).toEqual({
+    onBody: true,
+    dataOpen: true,
+    popupNearTarget: true,
+    popupInViewport: true,
+    holeHitsTarget: true,
+  })
+
+  // 真实点击高亮孔洞内的目标 → 推进到第二步
+  const target = await centerOf(page, '#tour-target')
+  await page.mouse.click(target.x, target.y)
+  await expect.poll(() => page.evaluate(() => document.getElementById('tour')!.getAttribute('current'))).toBe('1')
+  expect(await page.evaluate(() => (window as unknown as { __targetClicks: number }).__targetClicks)).toBe(1)
+
+  // 真实点击「完成」→ 关闭回收宿主并归还焦点
+  const nextPt = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('tour', 'tour')
+    const r = host.shadowRoot!.querySelector<HTMLElement>('[part="next"]')!.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }, HOST_FINDER)
+  await page.mouse.click(nextPt.x, nextPt.y)
+  await page.waitForFunction(() => !document.getElementById('tour')!.hasAttribute('open'))
+  await waitHostGone(page, 'tour', 'tour')
+  const closed = await page.evaluate(() => ({
+    finished: (window as unknown as { __tourFinished: boolean }).__tourFinished,
+    focusBack: document.activeElement === document.getElementById('tour-btn'),
+    anyInert: !!document.querySelector('[inert]'),
+  }))
+  expect(closed).toEqual({ finished: true, focusBack: true, anyInert: false })
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('modal[top-layer] 内嵌 popover / tooltip：默认归入顶层宿主且真实可交互，Esc 逐层退出回收', async ({ page }) => {
+  await openFixture(
+    page,
+    `<oas-modal id="m" top-layer title="顶层模态">
+      <div class="row">
+        <oas-popover id="m-pop" title="内嵌气泡" content="顶层内气泡正文">
+          <button id="m-pop-btn" type="button">内嵌气泡</button>
+          <button slot="content" id="m-pop-action" type="button">气泡内按钮</button>
+        </oas-popover>
+        <oas-tooltip id="m-tip" content="顶层内提示" open-delay="0">
+          <button id="m-tip-btn" type="button">内嵌提示</button>
+        </oas-tooltip>
+      </div>
+    </oas-modal>`,
+    '__qa_odp_top_layer__',
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as { __mPopClicks: number }
+    w.__mPopClicks = 0
+    document.getElementById('m-pop-action')!.addEventListener('click', () => {
+      w.__mPopClicks++
+    })
+    document.getElementById('m')!.setAttribute('visible', '')
+  })
+  await page.waitForFunction(() => {
+    const dlg = document.querySelector<HTMLDialogElement>('dialog[data-oas-top-layer-host]')
+    return !!dlg?.open
+  })
+
+  const popBtn = await centerOf(page, '#m-pop-btn')
+  await page.mouse.click(popBtn.x, popBtn.y)
+  await waitPortaled(page, 'm-pop', 'popover', '[part="panel"]')
+  const popOwner = await page.evaluate((finder) => {
+    const host = (eval(finder) as (i: string, c: string) => HTMLElement)('m-pop', 'popover')
+    const dlg = document.querySelector('dialog[data-oas-top-layer-host]')
+    const panel = host.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!
+    const r = panel.getBoundingClientRect()
+    return {
+      insideTopLayerDialog: host.parentNode === dlg,
+      notInert: !host.hasAttribute('inert') && !host.closest('[inert]'),
+      visibleInViewport: r.width > 0 && r.top >= 0 && r.bottom <= window.innerHeight,
+    }
+  }, HOST_FINDER)
+  expect(popOwner).toEqual({ insideTopLayerDialog: true, notInert: true, visibleInViewport: true })
+
+  const action = await centerOf(page, '#m-pop-action')
+  await page.mouse.click(action.x, action.y)
+  expect(await page.evaluate(() => (window as unknown as { __mPopClicks: number }).__mPopClicks)).toBe(1)
+
+  const tipBtn = await centerOf(page, '#m-tip-btn')
+  await page.mouse.move(tipBtn.x, tipBtn.y)
+  await waitPortaled(page, 'm-tip', 'tooltip', '[part="tip"]')
+  expect(
+    await page.evaluate((finder) => {
+      const host = (eval(finder) as (i: string, c: string) => HTMLElement)('m-tip', 'tooltip')
+      return host.parentNode === document.querySelector('dialog[data-oas-top-layer-host]')
+    }, HOST_FINDER),
+    'tooltip 默认宿主同样归入顶层 dialog',
+  ).toBe(true)
+
+  // Esc 逐层退出：先关 tooltip/popover，再关 modal；全部宿主回收
+  await page.mouse.move(4, 4)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.getElementById('m-pop')!.hasAttribute('open'))
+  await waitHostGone(page, 'm-pop', 'popover')
+  expect(await page.evaluate(() => document.getElementById('m')!.hasAttribute('visible'))).toBe(true)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.getElementById('m')!.hasAttribute('visible'))
+  await page.waitForFunction(() => !document.querySelector('[data-oas-top-layer-host]'), null, { timeout: 8000 })
+  expect(consoleOf(page)).toEqual([])
+})
+
+test('默认 portal 打开态直接断连：popover / command / tour 宿主与背景 inert 全部回收零孤儿', async ({ page }) => {
+  await openFixture(
+    page,
+    `<div class="trap-card">
+      <oas-popover id="d-pop" modal content="正文"><button type="button">气泡</button></oas-popover>
+      <oas-command id="d-cmd" hotkey="false" items='[{"label":"项","value":"a"}]'></oas-command>
+      <oas-tour id="d-tour" steps='[{"title":"对话框","mode":"dialog"}]'></oas-tour>
+    </div>`,
+    '__qa_odp_disconnect__',
+  )
+  await page.evaluate(() => {
+    document.getElementById('d-pop')!.setAttribute('open', '')
+    document.getElementById('d-cmd')!.setAttribute('open', '')
+    document.getElementById('d-tour')!.setAttribute('open', '')
+  })
+  await waitPortaled(page, 'd-pop', 'popover', '[part="panel"]')
+  await waitPortaled(page, 'd-cmd', 'command', '[part="overlay"]')
+  await waitPortaled(page, 'd-tour', 'tour', '.popup')
+
+  await page.evaluate(() => {
+    document.getElementById('d-pop')!.remove()
+    document.getElementById('d-cmd')!.remove()
+    document.getElementById('d-tour')!.remove()
+  })
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('.oas-portal-popover, .oas-portal-command, .oas-portal-tour').length === 0 &&
+      !document.querySelector('[inert]'),
+  )
+  const scrollUnlocked = await page.evaluate(() =>
+    window.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true })),
+  )
+  expect(scrollUnlocked).toBe(true)
+  expect(consoleOf(page)).toEqual([])
+})

@@ -1,6 +1,12 @@
 // 复核回归：tour——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
+import { lockInPlacePortal } from './helpers'
+
+// 遗留流程套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 test('tour-basic 2 步流程：点下一步高亮移到区域二 + 按钮变完成 + 不消失，点完成才关闭', async ({ page }) => {
   await page.goto('/components/tour.html', { waitUntil: 'networkidle' })
@@ -289,6 +295,7 @@ test('tour 目标在视口外首次打开：滚动期间弹窗隐藏（不闪现
 test('tour 移动端：coarse 下关闭钮/步骤钮触控 ≥44px', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
   const page = await ctx.newPage()
+  await lockInPlacePortal(page)
   try {
     await page.goto('/components/tour.html', { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => customElements.get('oas-tour') != null, null, { timeout: 15000 })

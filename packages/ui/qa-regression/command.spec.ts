@@ -1,7 +1,12 @@
 // 复核回归：command——历史缺陷固化断言（2026-09-02 补缺复核时补建；此前行为断言仅靠单测与 demo-coverage）
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { lockInPlacePortal, up } from './helpers'
+
+// 遗留流程套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 test('command 基础回归：open 打开、过滤驱动可见行、方向键高亮、Enter 选中回调', async ({ page }) => {
   await page.goto('/components/command.html', { waitUntil: 'domcontentloaded' })
@@ -109,6 +114,7 @@ test('command 键盘回归：过滤结果重排后 Enter 命中当前首项（�
 test('command 移动端：coarse 下选项行最小高度 ≥44px（--oas-touch-target-min）', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
   const page = await ctx.newPage()
+  await lockInPlacePortal(page)
   try {
     await page.goto('/components/command.html', { waitUntil: 'domcontentloaded' })
     await up(page, 'oas-command')

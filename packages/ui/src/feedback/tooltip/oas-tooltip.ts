@@ -306,6 +306,7 @@ export class OAStooltip extends OASElement {
       'interactive',
       // 挂载点
       'append-to',
+      'portal',
       // 双轴偏移 / 碰撞细调
       'offset',
       'skidding',
@@ -389,10 +390,14 @@ export class OAStooltip extends OASElement {
   private autoTimer: ReturnType<typeof setTimeout> | null = null
   /** 富内容插槽 */
   private contentSlot: HTMLSlotElement | null = null
-  /** append-to：共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + slot 桥接随会话托管） */
+  /** 共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + slot 桥接随会话托管） */
   private portalSession: OverlayPortalSession | null = null
+  /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
+  private portalExplicitTarget: HTMLElement | null = null
   /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → ensurePortal */
   private portalSyncing = false
+  /** portal 期间监听组件 light DOM 直接子节点增删，及时桥接新增命名插槽（关闭/原位零开销） */
+  private slotBridgeObserver: MutationObserver | null = null
   /** 显式层级账本注销句柄：打开态入账 portal 宿主（关闭态 tip display:none 不参与层级协调） */
   private releaseOverlayLayer: (() => void) | null = null
   /** tip 唯一 id（aria-describedby/labelledby 指向，A6） */
@@ -799,6 +804,11 @@ export class OAStooltip extends OASElement {
    * 显式层级账本入账。移入后 ::part(tip) 无法从宿主穿透（跨 shadow 不可用），需用 CSS
    * 变量或类选择器定制——文档明示。append-to 移除时 tip 移回原 shadow，会话销毁。
    */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位（显式 append-to 优先） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
   private ensurePortal(open: boolean): void {
     // 关闭/禁用即拆会话（与 popover/hover-card 一致）：tip 关闭态本就 display:none、无退场
     // 动画依赖驻留——关闭驻留宿主会在交替开关时推高 portal 挂载期的层级协调档位。
@@ -810,21 +820,29 @@ export class OAStooltip extends OASElement {
       this.destroyPortal()
       return
     }
-    const sel = this.getAttr('append-to', '')
-    if (!sel) {
-      this.destroyPortal()
-      return
-    }
-    const target = sel === 'body' ? document.body : (document.querySelector(sel) as HTMLElement | null)
-    if (!target) {
+    const sel = this.getAttr('append-to', '').trim()
+    const hasExplicitTarget = sel !== ''
+    // 显式 append-to 优先；未设 append-to 时仅「portalOn + 直连 document」挂自动目标宿主
+    // （省略 target，走 resolveDefaultPortalTarget + 全屏自动迁移账本），否则回退原位
+    const explicitTarget = hasExplicitTarget
+      ? sel === 'body'
+        ? document.body
+        : (document.querySelector(sel) as HTMLElement | null)
+      : null
+    if (hasExplicitTarget ? !explicitTarget : !this.portalOn() || this.getRootNode() !== document) {
       this.destroyPortal()
       return
     }
     if (this.portalSyncing) return // 挂载中重入（slotchange → update → ensurePortal）：等挂载完成
-    if (this.portalSession && this.portalSession.host.parentElement === target) {
+    const reusable =
+      this.portalSession &&
+      (explicitTarget
+        ? this.portalExplicitTarget === explicitTarget && this.portalSession.host.parentNode === explicitTarget
+        : this.portalExplicitTarget === null)
+    if (reusable) {
       // 已挂会话：重跑变量转发（宿主局部变量 / 状态镜像 / 继承上下文随 update 刷新，同 select 口径）
-      this.portalSession.forwardVars()
-      this.portalSession.bridgeSlots()
+      this.portalSession!.forwardVars()
+      this.portalSession!.bridgeSlots()
     } else {
       this.destroyPortal()
       this.portalSyncing = true
@@ -834,13 +852,23 @@ export class OAStooltip extends OASElement {
           style: STYLE,
           panel: this.tipEl,
           owner: this,
-          target,
+          ...(explicitTarget ? { target: explicitTarget } : {}),
           zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',
           slotSelector: '[slot="content"]',
           inheritContext: true,
         })
         if (!session) return
         this.portalSession = session
+        this.portalExplicitTarget = explicitTarget
+        // portal 期间面板 slot 在宿主 shadow 内，组件 light DOM 新增 [slot=content] 不会触发
+        // 面板 slotchange——桥接进宿主后才分配。仅观察直接子节点增删，bridgeSlots 幂等无回环。
+        if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
+          this.slotBridgeObserver = new MutationObserver(() => {
+            this.portalSession?.bridgeSlots()
+            this.syncContent()
+          })
+          this.slotBridgeObserver.observe(this, { childList: true })
+        }
       } finally {
         this.portalSyncing = false
       }
@@ -852,10 +880,13 @@ export class OAStooltip extends OASElement {
   }
 
   private destroyPortal(): void {
+    this.slotBridgeObserver?.disconnect()
+    this.slotBridgeObserver = null
     this.releaseOverlayLayer?.()
     this.releaseOverlayLayer = null
     this.portalSession?.destroy()
     this.portalSession = null
+    this.portalExplicitTarget = null
   }
 
   /**

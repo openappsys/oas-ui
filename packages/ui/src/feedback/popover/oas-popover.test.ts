@@ -63,8 +63,20 @@ function unmountAll(): void {
   }
 }
 
+/** 当前实例拥有的 portal 宿主（默认 portal 或显式 append-to 打开期间存在） */
+function portalHostFor(el: OASPopover): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')].find(
+    (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+  )
+}
+
+/** 面板当前所在 shadow 根：portal 期间在宿主 shadow，原位时在组件 shadow（不弱化任何面板断言） */
+function panelScope(el: OASPopover): ShadowRoot {
+  return portalHostFor(el)?.shadowRoot ?? el.shadowRoot!
+}
+
 function panelOf(el: OASPopover): HTMLElement {
-  return el.shadowRoot!.querySelector('[part="panel"]')!
+  return panelScope(el).querySelector('[part="panel"]')!
 }
 
 /** happy-dom 无布局引擎：stub 面板 getBoundingClientRect，让 computePosition 拿到固定尺寸 */
@@ -138,16 +150,16 @@ describe('OASPopover', () => {
   it('open 时显示面板，含标题与内容', async () => {
     const el = mount({ open: '', title: '标题', content: '内容区域' })
     await Promise.resolve()
-    const panel = el.shadowRoot!.querySelector('[part="panel"]')!
+    const panel = panelOf(el)
     expect(panel.getAttribute('role')).toBe('dialog')
-    expect(el.shadowRoot!.textContent).toContain('标题')
-    expect(el.shadowRoot!.querySelector('[part="content"]')!.textContent).toContain('内容区域')
+    expect(panelScope(el).textContent).toContain('标题')
+    expect(panelScope(el).querySelector('[part="content"]')!.textContent).toContain('内容区域')
   })
 
   it('点击触发元素切换 open', async () => {
     const el = mount({ title: 'x' })
     ;(el.querySelector('button') as HTMLElement).click()
-    expect(el.shadowRoot!.querySelector('[part="panel"]')!.getAttribute('aria-hidden')).toBe('false')
+    expect(panelOf(el).getAttribute('aria-hidden')).toBe('false')
   })
 
   it('外部点击关闭（退场动画结束后隐藏）', async () => {
@@ -156,7 +168,7 @@ describe('OASPopover', () => {
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(el.hasAttribute('open')).toBe(false)
     await sleep(220) // 退场动画（fade/scale）结束后才落 aria-hidden
-    expect(el.shadowRoot!.querySelector('[part="panel"]')!.getAttribute('aria-hidden')).toBe('true')
+    expect(panelOf(el).getAttribute('aria-hidden')).toBe('true')
   })
 
   // WebKit 对非交互目标上的 tap 不合成兼容 click（只有 pointer 事件）——外点关闭必须同时
@@ -178,7 +190,7 @@ describe('OASPopover', () => {
   it('面板内 pointerup（触屏）不关闭：命中检测与 click 通道同口径', async () => {
     const el = mount({ open: '', title: 'x' })
     await Promise.resolve()
-    const panel = el.shadowRoot!.querySelector('[part="panel"]')!
+    const panel = panelOf(el)
     panel.dispatchEvent(
       new PointerEvent('pointerup', {
         bubbles: true,
@@ -213,7 +225,10 @@ describe('OASPopover', () => {
       parent.appendChild(tip)
       parent.setAttribute('open', '')
       tip.setAttribute('open', '')
-      const tipEl = tip.shadowRoot!.querySelector('[part="tip"]')!
+      const tipHost = [...document.querySelectorAll<HTMLElement>('[data-oas-tooltip-portal]')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === tip,
+      )
+      const tipEl = (tipHost?.shadowRoot ?? tip.shadowRoot)!.querySelector('[part="tip"]')!
       expect(tipEl.getAttribute('aria-hidden')).toBe('false')
       parent.removeAttribute('open')
       expect(tipEl.getAttribute('aria-hidden')).toBe('true')
@@ -1888,7 +1903,7 @@ describe('OASPopover 关闭按钮与声明式关层', () => {
 
   it('closable：显示关闭按钮（part=close），点击关闭并还原焦点', () => {
     const el = mount({ open: '', closable: '', title: 'x' })
-    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!
+    const btn = panelScope(el).querySelector<HTMLButtonElement>('[part="close"]')!
     expect(btn.hidden).toBe(false)
     const trigger = el.querySelector('button')!
     trigger.focus()
@@ -1910,7 +1925,7 @@ describe('OASPopover 关闭按钮与声明式关层', () => {
 
   it('无 closable：关闭按钮隐藏', () => {
     const el = mount({ open: '', title: 'x' })
-    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.hidden).toBe(true)
+    expect(panelScope(el).querySelector<HTMLElement>('[part="close"]')!.hidden).toBe(true)
   })
 
   it('声明式关层：内容内 data-popover="close" 按钮点击关闭', () => {
@@ -1965,21 +1980,21 @@ describe('OASPopover modal 化', () => {
 
   it('modal：backdrop 显示 + aria-modal + 焦点移入面板', () => {
     const el = mount({ open: '', modal: '' })
-    const backdrop = el.shadowRoot!.querySelector<HTMLElement>('.backdrop')!
+    const backdrop = panelScope(el).querySelector<HTMLElement>('.backdrop')!
     expect(backdrop.classList.contains('oas-show')).toBe(true)
     expect(panelOf(el).getAttribute('aria-modal')).toBe('true')
   })
 
   it('非 modal：backdrop 隐藏、无 aria-modal', () => {
     const el = mount({ open: '' })
-    const backdrop = el.shadowRoot!.querySelector<HTMLElement>('.backdrop')!
+    const backdrop = panelScope(el).querySelector<HTMLElement>('.backdrop')!
     expect(backdrop.classList.contains('oas-show')).toBe(false)
     expect(panelOf(el).hasAttribute('aria-modal')).toBe(false)
   })
 
   it('modal：点击 backdrop 关闭', () => {
     const el = mount({ open: '', modal: '' })
-    el.shadowRoot!.querySelector<HTMLElement>('.backdrop')!.click()
+    panelScope(el).querySelector<HTMLElement>('.backdrop')!.click()
     expect(el.hasAttribute('open')).toBe(false)
   })
 
@@ -2030,7 +2045,7 @@ describe('OASPopover modal 化', () => {
     child.innerHTML = '<button>子触发</button><button slot="content">子面板按钮</button>'
     document.body.appendChild(child)
     mounted.push(child) // 手动创建元素同样追踪，afterEach remove() 复位模块级 modal 滚动锁计数
-    const childPanelBtn = child.querySelector('button[slot="content"]') as HTMLElement
+    const childPanelBtn = (portalHostFor(child) ?? child).querySelector('button[slot="content"]') as HTMLElement
     const childTrigger = child.querySelector('button') as HTMLElement
     childTrigger.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
@@ -2065,17 +2080,17 @@ describe('OASPopover fresh / auto-close / arrow-merge', () => {
   it('无 fresh：关闭时内容不持续更新（冻结，打开时写入最新）', () => {
     const el = mount({ title: '旧', content: '旧内容' })
     el.setAttribute('content', '新内容')
-    expect(el.shadowRoot!.querySelector('[part="content"]')!.textContent).toBe('旧内容')
+    expect(panelScope(el).querySelector('[part="content"]')!.textContent).toBe('旧内容')
     el.setAttribute('open', '')
-    expect(el.shadowRoot!.querySelector('[part="content"]')!.textContent).toBe('新内容')
+    expect(panelScope(el).querySelector('[part="content"]')!.textContent).toBe('新内容')
   })
 
   it('fresh：关闭时内容持续更新', () => {
     const el = mount({ title: 'x', fresh: '' })
     el.setAttribute('content', '第一版')
-    expect(el.shadowRoot!.querySelector('[part="content"]')!.textContent).toBe('第一版')
+    expect(panelScope(el).querySelector('[part="content"]')!.textContent).toBe('第一版')
     el.setAttribute('content', '第二版')
-    expect(el.shadowRoot!.querySelector('[part="content"]')!.textContent).toBe('第二版')
+    expect(panelScope(el).querySelector('[part="content"]')!.textContent).toBe('第二版')
   })
 
   it('auto-close：打开后超时自动关闭', async () => {
@@ -2361,6 +2376,12 @@ describe('OASPopover title 吸收（消除宿主原生 tooltip）', () => {
 })
 
 describe('OASPopover title 双通道（slot="title" 富内容覆盖属性文本）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => unmountAll())
+
   it('slot 有内容时覆盖属性文本（兜底隐藏、插槽渲染、aria 保持可访问名）', () => {
     const el = new OASPopover()
     el.setAttribute('open', '')
@@ -2447,8 +2468,8 @@ describe('OASPopover title 双通道（slot="title" 富内容覆盖属性文本�
     const p = panelOf(el)
     const fallback = p.querySelector<HTMLElement>('.title-text')!
     expect(fallback.hidden).toBe(true)
-    const node = el.querySelector('span[slot="title"]')!
-    el.removeChild(node)
+    const node = (portalHostFor(el) ?? el).querySelector('span[slot="title"]')!
+    node.remove()
     await new Promise((r) => setTimeout(r, 0))
     expect(fallback.hidden).toBe(false)
     expect(fallback.textContent).toBe('属性标题')
@@ -2462,7 +2483,7 @@ describe('OASPopover title 双通道（slot="title" 富内容覆盖属性文本�
     rich.textContent = '富标题'
     el.appendChild(rich)
     el.setAttribute('content', 'x') // 触发 update 桥接
-    const host = document.querySelector<HTMLElement>('[data-oas-popover-portal]')!
+    const host = portalHostFor(el)!
     expect(host.contains(rich)).toBe(true)
     const p =
       el.shadowRoot!.querySelector('[part="panel"]') ??
@@ -2750,7 +2771,7 @@ describe('OASPopover P3 trap-focus 独立开关', () => {
       }),
     )
     expect(document.activeElement).toBe(b)
-    expect(el.shadowRoot!.querySelector('.backdrop')!.classList.contains('oas-show')).toBe(false)
+    expect(panelScope(el).querySelector('.backdrop')!.classList.contains('oas-show')).toBe(false)
   })
 
   it('trap-focus 关闭后解除陷阱', () => {
@@ -2828,7 +2849,7 @@ describe('OASPopover P4 外点 / Esc 关闭开关', () => {
     await sleep(220)
     expect(normal.hasAttribute('open')).toBe(false)
     expect(muted.hasAttribute('open')).toBe(true)
-    expect(normal.shadowRoot!.querySelector('[part="panel"]')!.getAttribute('aria-hidden')).toBe('true')
+    expect(panelOf(normal).getAttribute('aria-hidden')).toBe('true')
   })
 })
 
@@ -2876,7 +2897,7 @@ describe('OASPopover P5 可取消 oas-before-close', () => {
   it('关闭按钮 / 声明式关层 / backdrop 路径被拦截不关闭', () => {
     const el = mount({ open: '', closable: '', modal: '', title: 'x' })
     intercept(el)
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!.click()
+    panelScope(el).querySelector<HTMLButtonElement>('[part="close"]')!.click()
     expect(el.hasAttribute('open')).toBe(true)
     const inner = document.createElement('button')
     inner.setAttribute('slot', 'content')
@@ -2884,7 +2905,7 @@ describe('OASPopover P5 可取消 oas-before-close', () => {
     el.appendChild(inner)
     inner.click()
     expect(el.hasAttribute('open')).toBe(true)
-    el.shadowRoot!.querySelector<HTMLElement>('.backdrop')!.click()
+    panelScope(el).querySelector<HTMLElement>('.backdrop')!.click()
     expect(el.hasAttribute('open')).toBe(true)
   })
 
@@ -3698,7 +3719,7 @@ describe('OASPopover P21 dismiss-on-select', () => {
       closable: '',
       title: 'x',
     })
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!.click()
+    panelScope(el).querySelector<HTMLButtonElement>('[part="close"]')!.click()
     expect(el.hasAttribute('open')).toBe(false)
   })
 
@@ -3709,7 +3730,7 @@ describe('OASPopover P21 dismiss-on-select', () => {
       closable: '',
       title: 'x',
     })
-    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close"]')!.click()
+    panelScope(el).querySelector<HTMLButtonElement>('[part="close"]')!.click()
     expect(el.hasAttribute('open')).toBe(false)
   })
 })
@@ -4338,7 +4359,7 @@ describe('OASPopover 断开重连（打开态）', () => {
       cancelable: true,
     })
     document.dispatchEvent(ev)
-    const inner = el.querySelector<HTMLElement>('#pop-trap-in')!
+    const inner = (portalHostFor(el) ?? el).querySelector<HTMLElement>('#pop-trap-in')!
     expect(ev.defaultPrevented, '焦点在面板外时 Tab 应被拦截').toBe(true)
     // happy-dom 会把 shadow 内焦点 retarget 到宿主，回退 shadowRoot.activeElement 取真实焦点
     expect(el.shadowRoot!.activeElement ?? document.activeElement).toBe(inner)
@@ -4389,7 +4410,7 @@ describe('OASPopover 断开重连（打开态）', () => {
     el.setAttribute('open', '')
     await Promise.resolve()
     const panelInput = document.createElement('input')
-    el.shadowRoot!.querySelector('[part="panel"]')?.appendChild(panelInput)
+    panelOf(el).appendChild(panelInput)
     panelInput.focus()
     // Esc 关闭 → 焦点应经 anchor shadow 内可见按钮回宿主，而不是掉 body
     el.restoreFocus()
@@ -4648,5 +4669,208 @@ describe('OASPopover visualViewport offset（可视带推移）', () => {
     window.dispatchEvent(new Event('scroll'))
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
     expect(el.hasAttribute('open'), '被动回夹后真实滚动仍触发 close-on-scroll').toBe(false)
+  })
+})
+
+describe('OASPopover 默认 portal（缺省 portal="on"）', () => {
+  const extraMounted: HTMLElement[] = []
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    unmountAll()
+    while (extraMounted.length) extraMounted.pop()?.remove()
+    document.body.innerHTML = ''
+  })
+
+  function hostOf(el: OASPopover): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )
+  }
+
+  function panelAnywhere(el: OASPopover): HTMLElement {
+    return (hostOf(el)?.shadowRoot?.querySelector('[part="panel"]') ??
+      el.shadowRoot!.querySelector('[part="panel"]')) as HTMLElement
+  }
+
+  it('未设 append-to：打开即挂入 body 级 portal 宿主（不在组件 shadow），关闭拆会话还原', () => {
+    const el = mount({ open: '', title: '默认 portal', content: '内容' })
+    const host = hostOf(el)
+    expect(host, '未设 append-to 也应挂入 portal 宿主').toBeInstanceOf(HTMLElement)
+    expect(host!.parentNode, '默认宿主挂在 document.body').toBe(document.body)
+    expect(host!.shadowRoot?.querySelector('[part="panel"]'), '面板在 portal 宿主 shadow 内').toBeInstanceOf(
+      HTMLElement,
+    )
+    expect(el.shadowRoot!.querySelector('[part="panel"]'), '组件 shadow 内不再持有面板').toBeNull()
+
+    el.removeAttribute('open')
+    expect(hostOf(el), '关闭后宿主回收').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]'), '面板还原回组件 shadow').toBeInstanceOf(HTMLElement)
+  })
+
+  it('portal="off"：未设 append-to 时保持原位 shadow，不建 portal 宿主', () => {
+    const el = mount({ open: '', portal: 'off', content: '原位内容' })
+    expect(hostOf(el), 'portal="off" 不建宿主').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+  })
+
+  it('开态动态切 portal="off" 立即拆回 shadow，切回 on 重新挂入 body 宿主', () => {
+    const el = mount({ open: '', content: '动态切换' })
+    const firstHost = hostOf(el)
+    expect(firstHost?.parentNode).toBe(document.body)
+
+    el.setAttribute('portal', 'off')
+    expect(hostOf(el), '开态切 portal="off" 立即拆会话').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+
+    el.setAttribute('portal', 'on')
+    const secondHost = hostOf(el)
+    expect(secondHost, '切回 portal="on" 重新挂出').toBeInstanceOf(HTMLElement)
+    expect(secondHost!.parentNode).toBe(document.body)
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeNull()
+
+    el.removeAttribute('portal')
+    expect(hostOf(el), '缺省与 on 等价，复用同一会话不重建').toBe(secondHost)
+  })
+
+  it('显式 append-to 优先于 portal 开关；开态移除 append-to 迁移到默认 body 宿主', () => {
+    const target = document.createElement('div')
+    target.id = 'pop-default-explicit-target'
+    document.body.appendChild(target)
+    extraMounted.push(target)
+
+    const el = mount({ open: '', 'append-to': '#pop-default-explicit-target', portal: 'off', content: '显式优先' })
+    expect(hostOf(el)?.parentNode, '显式 append-to 不受 portal="off" 影响').toBe(target)
+
+    el.removeAttribute('append-to')
+    expect(hostOf(el)?.parentNode, '移除 append-to 且 portal="off" 时拆回 shadow').toBeUndefined()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+
+    el.removeAttribute('portal')
+    expect(hostOf(el)?.parentNode, '移除 append-to 且 portal 缺省时挂入默认 body 宿主').toBe(document.body)
+    expect(target.querySelector('[data-oas-popover-portal]')).toBeNull()
+  })
+
+  it('内嵌他组件 shadowRoot（getRootNode() !== document）：默认 portal 不生效，保持原位', () => {
+    const outer = document.createElement('div')
+    outer.attachShadow({ mode: 'open' })
+    document.body.appendChild(outer)
+    extraMounted.push(outer)
+
+    const el = new OASPopover()
+    el.setAttribute('content', '嵌套在 shadow 内')
+    el.innerHTML = '<button>触发</button><div slot="content">面板内容</div>'
+    outer.shadowRoot!.appendChild(el)
+    mounted.push(el)
+    el.setAttribute('open', '')
+
+    expect(el.getRootNode()).toBe(outer.shadowRoot)
+    expect(hostOf(el), '内嵌他组件 shadow 时不挂 document 级宿主').toBeUndefined()
+    const panel = el.shadowRoot!.querySelector('[part="panel"]')
+    expect(panel).toBeInstanceOf(HTMLElement)
+    const slot = panel!.querySelector<HTMLSlotElement>('slot[name="content"]')!
+    expect(slot.assignedNodes().some((n) => n.textContent?.includes('面板内容'))).toBe(true)
+  })
+
+  it('默认 portal 打开态断连：宿主回收、插槽与面板还原、零孤儿', () => {
+    const el = mount({ open: '', title: '断连回收', content: '正文' })
+    const content = document.createElement('button')
+    content.slot = 'content'
+    content.textContent = '操作'
+    el.appendChild(content)
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+
+    el.remove()
+    expect(hostOf(el)).toBeUndefined()
+    expect(document.querySelector('[data-oas-popover-portal]')).toBeNull()
+    expect(el.shadowRoot!.querySelector('[part="panel"]')).toBeInstanceOf(HTMLElement)
+    expect(el.contains(content), '桥接插槽节点还原回组件 light DOM').toBe(true)
+  })
+
+  it('默认 portal + modal / trap-focus：浏览器焦点重定向到 portal 宿主时 Tab/Shift+Tab 仍在面板内循环', () => {
+    const el = mount({ open: '', modal: '', 'trap-focus': '', content: '焦点陷阱' })
+    const a = document.createElement('button')
+    a.slot = 'content'
+    a.textContent = '甲'
+    const b = document.createElement('button')
+    b.slot = 'content'
+    b.textContent = '乙'
+    el.append(a, b)
+    const host = hostOf(el)!
+    expect(host).toBeInstanceOf(HTMLElement)
+
+    // 真实浏览器中面板内焦点会把 document.activeElement 重定向为 portal 宿主元素，
+    // 真实控件经 portalHost.shadowRoot.activeElement 暴露
+    let deepFocus: HTMLElement = a
+    const docDesc =
+      Object.getOwnPropertyDescriptor(document, 'activeElement') ??
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(document), 'activeElement')
+    const shadowDesc =
+      Object.getOwnPropertyDescriptor(host.shadowRoot!, 'activeElement') ??
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(host.shadowRoot!), 'activeElement')
+    const focusSpies = [a, b].map((btn) =>
+      vi.spyOn(btn, 'focus').mockImplementation(() => {
+        deepFocus = btn
+      }),
+    )
+    Object.defineProperty(document, 'activeElement', {
+      configurable: true,
+      get: () => (deepFocus === a || deepFocus === b ? host : (docDesc?.get?.call(document) ?? null)),
+    })
+    Object.defineProperty(host.shadowRoot!, 'activeElement', {
+      configurable: true,
+      get: () => (deepFocus === a || deepFocus === b ? deepFocus : null),
+    })
+    try {
+      b.focus()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      expect(deepFocus, '末位 Tab 循环到首位').toBe(a)
+
+      a.focus()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
+      expect(deepFocus, '首位 Shift+Tab 循环到末位').toBe(b)
+
+      deepFocus = host
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      expect(deepFocus, '焦点逃逸到面板外时拉回首个可聚焦').toBe(a)
+    } finally {
+      for (const s of focusSpies) s.mockRestore()
+      if (docDesc) Object.defineProperty(document, 'activeElement', docDesc)
+      else delete (document as { activeElement?: unknown }).activeElement
+      if (shadowDesc) Object.defineProperty(host.shadowRoot!, 'activeElement', shadowDesc)
+      else delete (host.shadowRoot as { activeElement?: unknown }).activeElement
+    }
+  })
+
+  it('默认 portal + trigger="focus"：焦点从触发器迁入 portal 面板不关闭，迁出面板才关闭', () => {
+    const el = mount({ trigger: 'focus', content: '焦点触发' })
+    const trigger = el.querySelector('button')!
+    const action = document.createElement('button')
+    action.slot = 'content'
+    action.textContent = '面板操作'
+    el.appendChild(action)
+
+    trigger.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    expect(el.hasAttribute('open')).toBe(true)
+    const host = hostOf(el)!
+    expect(host).toBeInstanceOf(HTMLElement)
+
+    // 焦点从触发器移入 portal 宿主（浏览器 relatedTarget 重定向为宿主元素）
+    trigger.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: host }))
+    expect(el.hasAttribute('open'), '焦点迁入 portal 面板不得误关').toBe(true)
+
+    // 焦点在 portal 面板内部移动（relatedTarget 为宿主 shadow 内节点）
+    host.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: action }))
+    expect(el.hasAttribute('open'), '面板内部焦点移动不得误关').toBe(true)
+
+    // 焦点离开面板到页面其他位置
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    extraMounted.push(outside)
+    host.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }))
+    expect(el.hasAttribute('open'), '焦点离开宿主与面板后关闭').toBe(false)
   })
 })

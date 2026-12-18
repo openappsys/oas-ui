@@ -1,7 +1,12 @@
 // 复核回归：hover-card——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { lockInPlacePortal, up } from './helpers'
+
+// 遗留几何/箭头套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 test('hover-card collision-boundary：边界在页面中部时卡片被夹取在边界容器 rect 内（真实几何断言）', async ({
   page,
@@ -370,6 +375,7 @@ test.describe('触屏降级（P3，iPhone 仿真）', () => {
 test('hover-card 移动端：浮层不越出 visualViewport（真实几何断言）', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
   const page = await ctx.newPage()
+  await lockInPlacePortal(page)
   try {
     await page.goto('/components/hover-card.html', { waitUntil: 'domcontentloaded' })
     await up(page, 'oas-hover-card')

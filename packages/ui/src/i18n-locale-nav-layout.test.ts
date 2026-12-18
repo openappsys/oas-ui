@@ -37,9 +37,14 @@ describe('navigation + layout 组件文案 locale 切换（i18n 集成）', () =
     )
     el.setAttribute('open', '')
     document.body.appendChild(el)
-    const skip = el.shadowRoot!.querySelector<HTMLElement>('[part="skip"]')!
-    const prev = el.shadowRoot!.querySelector<HTMLElement>('[part="prev"]')!
-    const next = el.shadowRoot!.querySelector<HTMLElement>('[part="next"]')!
+    // 默认 portal：打开态面板在 body 级 portal 宿主 shadow 内
+    const root =
+      [...document.querySelectorAll<HTMLElement>('.oas-portal-tour')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )?.shadowRoot ?? el.shadowRoot!
+    const skip = root.querySelector<HTMLElement>('[part="skip"]')!
+    const prev = root.querySelector<HTMLElement>('[part="prev"]')!
+    const next = root.querySelector<HTMLElement>('[part="next"]')!
 
     expect(skip.textContent).toBe('跳过')
     expect(prev.textContent).toBe('上一步')
@@ -56,6 +61,7 @@ describe('navigation + layout 组件文案 locale 切换（i18n 集成）', () =
     setLocale('zh-CN')
     expect(skip.textContent).toBe('跳过')
     expect(next.textContent).toBe('完成')
+    el.remove()
   })
 
   it('anchor：锚点导航 aria-label 随 locale 切换', () => {

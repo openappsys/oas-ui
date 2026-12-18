@@ -182,10 +182,15 @@ describe('基础纯展示 + 浮层触发 + 框架容器 DSD 真水合批次 5', 
       e.setAttribute('content', '提示')
       e.innerHTML = '<button>悬停</button>'
     }).el
+    // 水合后打开默认 portal 到 body 级宿主（按 owner 匹配），未打开/回退时在组件 shadow
+    const openedRoot = (el: HTMLElement, name: string): ShadowRoot =>
+      [...document.querySelectorAll<HTMLElement>(`.oas-portal-${name}`)].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )?.shadowRoot ?? el.shadowRoot!
     ;(tt.querySelector('button') as HTMLElement).dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
-    expect(tt.shadowRoot!.querySelector('.tip')!.getAttribute('aria-hidden')).toBe('false')
+    expect(openedRoot(tt, 'tooltip').querySelector('.tip')!.getAttribute('aria-hidden')).toBe('false')
     ;(tt.querySelector('button') as HTMLElement).dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }))
-    expect(tt.shadowRoot!.querySelector('.tip')!.getAttribute('aria-hidden')).toBe('true')
+    expect(openedRoot(tt, 'tooltip').querySelector('.tip')!.getAttribute('aria-hidden')).toBe('true')
 
     // oas-popover：点击触发按钮 → 面板展开
     const pvSnap = captureSnapshot(OASPopover, (e) => {
@@ -197,7 +202,9 @@ describe('基础纯展示 + 浮层触发 + 框架容器 DSD 真水合批次 5', 
       e.innerHTML = '<button>点击</button>'
     }).el
     ;(pv.querySelector('button') as HTMLElement).click()
-    expect(pv.shadowRoot!.querySelector('.panel')!.getAttribute('aria-hidden')).toBe('false')
+    expect(openedRoot(pv, 'popover').querySelector('.panel')!.getAttribute('aria-hidden')).toBe('false')
+    tt.remove()
+    pv.remove()
 
     // oas-badge：水合后改 value 增量同步
     const bdSnap = captureSnapshot(OASBadge, (e) => {

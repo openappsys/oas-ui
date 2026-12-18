@@ -1,7 +1,12 @@
 // 复核回归：tooltip——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { lockInPlacePortal, up } from './helpers'
+
+// 遗留几何/箭头套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
+test.beforeEach(async ({ page }) => {
+  await lockInPlacePortal(page)
+})
 
 test('tooltip virtual 坐标跟随：鼠标移入画布 tooltip 跟随显示、移出隐藏（Vue demo 属性存活 + 可见反馈）', async ({
   page,

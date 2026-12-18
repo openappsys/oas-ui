@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：锚定浮层默认 portal 统一与嵌入布局契约校准
+
+- 形态：① `oas-popover` / `oas-tooltip` / `oas-hover-card` / `oas-command` / `oas-tour` 新增 `portal` 属性（缺省 `on`，`off` 回退原位），未设 `append-to` 且直连 document 打开时经共享 `mountOverlayPortal` 挂入全屏感知的默认宿主（逃逸祖先 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 捕获与裁剪）；显式 `append-to` 优先，SSR 与内嵌他组件 shadow（`getRootNode() !== document`）恒原位。② `oas-breadcrumb` 折叠「…」与项级下拉菜单新增 `portal`（缺省 `on`）接入共享 portal（本段先立项，后续实现）。③ 中英《响应式布局》指南校准默认 portal 覆盖清单、视口/容器锚定豁免清单、`floating-panel` 原位 `absolute` 定位描述及已知边界（后续实现）。
+- 边界与不做项：不改动 5 组件既有 `append-to` 语义与公开事件契约；`menubar` 多级嵌套子菜单 portal 化与非模态浮层 `top-layer` 后端扩展另行专项评估；不为 `float-button` / `speed-dial` / `watermark` 等局部作用域组件翻转默认 portal（保持原位以支持容器内嵌，仅补文档豁免说明）；不承诺 `zoom` / `transform: scale()` 画布内浮层等比缩放与 `writing-mode: vertical-rl` 物理方位自动翻转。
+- 验收：5 组件与 `breadcrumb` 在 `transform` + `overflow: hidden` + `backdrop-filter` 卡片内零配置打开即挂 body/全屏级宿主、坐标贴合可交互、Esc/外点/关闭后宿主回收且焦点归还；`portal="off"` 与显式 `append-to` 行为不变；开态动态切 `portal` 与进出全屏无损迁移；全量单测 + 受影响套件三引擎 e2e + SSR e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：交互与动效及门禁加固收尾
 
 - 形态：

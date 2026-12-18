@@ -19,12 +19,31 @@ const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 /** packages/theme/index.css：主题 token（fixture 内联保证组件样式正常解析） */
 const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
 
+declare global {
+  interface Window {
+    __ovlHost: (el: Element | null | undefined) => HTMLElement | null
+    __ovlRoot: (el: Element | null | undefined) => ShadowRoot | null
+  }
+}
+
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 type Vv = { set: (p: Record<string, number>) => void; fire: (t?: string) => void }
 
 test.use({ viewport: { width: 800, height: 700 } })
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__ovlHost = (el) => {
+      if (!el) return null
+      const comp = el.tagName.toLowerCase().replace(/^oas-/, '')
+      return (
+        [...document.querySelectorAll<HTMLElement>('.oas-portal-' + comp)].find(
+          (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+        ) ?? null
+      )
+    }
+    window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
+  })
   const p = page as ConsolePage
   p.__oasConsole = []
   page.on('console', (msg) => {
@@ -121,11 +140,11 @@ test.describe('可视带内浮层定位与交互', () => {
     // 真实鼠标悬停触发（触发钮在可视带上方，旧实现按 [0, height] 夹取会落进带外）
     await page.mouse.move(pt.x, pt.y)
     await page.waitForFunction(() => {
-      const tip = document.getElementById('tt')?.shadowRoot?.querySelector('[part="tip"]') as HTMLElement | null
+      const tip = window.__ovlRoot(document.getElementById('tt'))?.querySelector('[part="tip"]') as HTMLElement | null
       return !!tip && tip.getAttribute('aria-hidden') === 'false'
     })
     const geom = await page.evaluate(() => {
-      const tip = document.getElementById('tt')!.shadowRoot!.querySelector('[part="tip"]') as HTMLElement
+      const tip = window.__ovlRoot(document.getElementById('tt'))!.querySelector('[part="tip"]') as HTMLElement
       const r = tip.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
     })
@@ -139,7 +158,7 @@ test.describe('可视带内浮层定位与交互', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const tip = document.getElementById('tt')!.shadowRoot!.querySelector('[part="tip"]') as HTMLElement
+          const tip = window.__ovlRoot(document.getElementById('tt'))!.querySelector('[part="tip"]') as HTMLElement
           const r = tip.getBoundingClientRect()
           return r.top >= 200 && r.bottom <= 580
         }),
@@ -377,7 +396,7 @@ test.describe('可视带内浮层定位与交互', () => {
   test('tour：offsetTop=120 时弹层翻转入可视带 [120, 500]，下一步真实可点完成引导', async ({ page }) => {
     await openIsolatedPage(page, TOUR_BODY)
     await page.waitForFunction(() => {
-      const popup = document.getElementById('tour')?.shadowRoot?.querySelector('.popup') as HTMLElement | null
+      const popup = window.__ovlRoot(document.getElementById('tour'))?.querySelector('.popup') as HTMLElement | null
       return !!popup && popup.getBoundingClientRect().height > 0
     })
     await page.evaluate(() => {
@@ -386,7 +405,7 @@ test.describe('可视带内浮层定位与交互', () => {
       })
     })
     const geom = await page.evaluate(() => {
-      const popup = document.getElementById('tour')!.shadowRoot!.querySelector('.popup') as HTMLElement
+      const popup = window.__ovlRoot(document.getElementById('tour'))!.querySelector('.popup') as HTMLElement
       const r = popup.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
     })
@@ -397,7 +416,7 @@ test.describe('可视带内浮层定位与交互', () => {
 
     // 真实点击「下一步」（末步 = 完成）→ oas-finish 派发且 open 移除
     await realClick(page, () => {
-      const next = document.getElementById('tour')!.shadowRoot!.querySelector('[part="next"]') as HTMLElement
+      const next = window.__ovlRoot(document.getElementById('tour'))!.querySelector('[part="next"]') as HTMLElement
       const r = next.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })

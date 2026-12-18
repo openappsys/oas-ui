@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { lockInPlacePortal } from './qa-regression/helpers'
 
 interface ManifestEntry {
   tag: string
@@ -166,6 +167,11 @@ const EXEMPT_ATTRS: Record<string, string[]> = {
   chart: ['portal'],
   sidebar: ['portal'],
   'color-picker': ['portal'],
+  popover: ['portal'],
+  tooltip: ['portal'],
+  'hover-card': ['portal'],
+  command: ['portal'],
+  tour: ['portal'],
   // haptics：触觉反馈 opt-in 增强属性（默认关闭），demo 不单独演示；机制由单测与
   // qa-regression/{number-keyboard,pull-refresh,swipe-cell}.spec 覆盖
   'number-keyboard': ['haptics'],
@@ -1489,68 +1495,9 @@ function attrDemoedInMd(mdDemoRegion: string, attr: string): boolean {
 // 事件探针配方选择器依赖面板驻留组件内（如 oas-select [part="search-input"]）；浮层组件
 // portal 缺省开启后面板搬进 body 级宿主，配方选择器落空（步骤 try/catch 静默吞错 → 事件
 // 漏触发）。本套件度量的是公开事件 API 面（与挂载位置无关），统一 patch portal=off 维持
-// 原位路径；portal 流由 portal-regression 与各组件 portal 专属回归在真实浏览器覆盖
-// （对齐遗留流程套件先例）。动态创建实例同纳入：document 级 MutationObserver 插入瞬间打标
-const PORTAL_TAGS = [
-  'oas-select',
-  'oas-dropdown',
-  'oas-date-picker',
-  'oas-time-picker',
-  'oas-tree-select',
-  'oas-cascader',
-  'oas-combobox',
-  'oas-auto-complete',
-  'oas-mentions',
-  'oas-popconfirm',
-  'oas-context-menu',
-  'oas-bottom-sheet',
-  'oas-curtain',
-  'oas-share-sheet',
-  'oas-page-loading',
-  'oas-backdrop',
-  'oas-coupon',
-  'oas-filter',
-  'oas-avatar-group',
-  'oas-chart',
-  'oas-kanban',
-  'oas-table',
-  'oas-modal',
-  'oas-drawer',
-]
+// 原位路径；portal 流由 overlay-default-portal.spec.ts 与各组件 portal 专属回归在真实浏览器覆盖。
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((tags) => {
-    const obs = new MutationObserver((muts) => {
-      for (const m of muts) {
-        for (const n of m.addedNodes) {
-          if (n instanceof Element) patchTree(n)
-        }
-      }
-    })
-    // 穿透 open shadow：字段在宿主组件 shadow 内动态创建时（如 schema-form），document 级
-    // MutationObserver 够不到 shadow 边界——attachShadow hook + 递归穿透给所有 open shadow 挂观察
-    const patchTree = (root: ParentNode) => {
-      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
-      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
-      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
-      for (const node of nodes) {
-        if (node instanceof Element && node.shadowRoot) {
-          patchTree(node.shadowRoot)
-          obs.observe(node.shadowRoot, { childList: true, subtree: true })
-        }
-      }
-    }
-    const origAttach = Element.prototype.attachShadow
-    Element.prototype.attachShadow = function (init: ShadowRootInit) {
-      const root = origAttach.call(this, init)
-      if (init.mode === 'open') {
-        obs.observe(root, { childList: true, subtree: true })
-        queueMicrotask(() => patchTree(root))
-      }
-      return root
-    }
-    obs.observe(document, { childList: true, subtree: true })
-    patchTree(document)
-  }, PORTAL_TAGS)
+  await lockInPlacePortal(page)
 })
 
 for (const [name, m] of Object.entries(manifest)) {

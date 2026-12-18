@@ -1,70 +1,12 @@
 // 复核回归：popover——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { lockInPlacePortal, up } from './helpers'
 
 // 遗留流程套件：浮层组件 portal 缺省开启后，本套件维持原位路径覆盖（面板驻留组件
-// shadow，shadow 作用域查询/几何断言才成立）。默认 portal 流由各组件 portal 专属回归覆盖
-// （对齐 select / select-portal 先例）。全部已接线标签统一 patch；动态创建的实例也纳入：
-// document 级 MutationObserver 在节点插入瞬间打上 portal="off"。
-const PORTAL_TAGS = [
-  'oas-select',
-  'oas-dropdown',
-  'oas-date-picker',
-  'oas-time-picker',
-  'oas-tree-select',
-  'oas-cascader',
-  'oas-combobox',
-  'oas-auto-complete',
-  'oas-mentions',
-  'oas-popconfirm',
-  'oas-context-menu',
-  'oas-bottom-sheet',
-  'oas-curtain',
-  'oas-share-sheet',
-  'oas-page-loading',
-  'oas-backdrop',
-  'oas-coupon',
-  'oas-filter',
-  'oas-avatar-group',
-  'oas-chart',
-  'oas-kanban',
-  'oas-table',
-]
+// shadow，shadow 作用域查询/几何断言才成立）。默认 portal 流由 overlay-default-portal.spec.ts 覆盖。
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((tags) => {
-    const obs = new MutationObserver((muts) => {
-      for (const m of muts) {
-        for (const n of m.addedNodes) {
-          if (n instanceof Element) patchTree(n)
-        }
-      }
-    })
-    // 穿透 open shadow：字段在宿主组件 shadow 内动态创建时（如 schema-form），document 级
-    // MutationObserver 够不到 shadow 边界——attachShadow hook + 递归穿透给所有 open shadow 挂观察
-    const patchTree = (root: ParentNode) => {
-      if (root instanceof Element && tags.includes(root.localName)) root.setAttribute('portal', 'off')
-      for (const tag of tags) root.querySelectorAll?.(tag).forEach((el) => el.setAttribute('portal', 'off'))
-      const nodes: ParentNode[] = [root, ...Array.from(root.querySelectorAll?.('*') ?? [])]
-      for (const node of nodes) {
-        if (node instanceof Element && node.shadowRoot) {
-          patchTree(node.shadowRoot)
-          obs.observe(node.shadowRoot, { childList: true, subtree: true })
-        }
-      }
-    }
-    const origAttach = Element.prototype.attachShadow
-    Element.prototype.attachShadow = function (init: ShadowRootInit) {
-      const root = origAttach.call(this, init)
-      if (init.mode === 'open') {
-        obs.observe(root, { childList: true, subtree: true })
-        queueMicrotask(() => patchTree(root))
-      }
-      return root
-    }
-    obs.observe(document, { childList: true, subtree: true })
-    patchTree(document)
-  }, PORTAL_TAGS)
+  await lockInPlacePortal(page)
 })
 
 test('popover 嵌套：父关闭级联关闭子层、Esc 逐层关闭、Vue demo 属性存活', async ({ page }) => {
@@ -1178,6 +1120,7 @@ test.describe('触屏降级（P3 扩展，iPhone 仿真）：popover hover 回�
 test('触屏外点关闭：面板外 tap 关闭、面板内 tap 不关，且非交互目标上的 pointerup 单独可达', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 900, height: 700 } })
   const page = await context.newPage()
+  await lockInPlacePortal(page)
   try {
     await page.goto('/components/popover.html', { waitUntil: 'domcontentloaded' })
     await up(page, 'oas-popover')

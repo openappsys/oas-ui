@@ -321,6 +321,7 @@ export class OASHoverCard extends OASElement {
       'skidding',
       'width',
       'append-to',
+      'portal',
       'collision-padding',
       'fallback-placements',
       'hide-when-detached',
@@ -353,10 +354,14 @@ export class OASHoverCard extends OASElement {
   private openFromHost = false
   /** 最近一次 open 状态变化时刻（延迟组判断「连续悬停」用） */
   private recentOpenAt = 0
-  /** append-to：共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + slot 桥接随会话托管） */
+  /** 共享 portal 会话（STYLE 注入 + 变量转发 + 主题联动 + slot 桥接随会话托管） */
   private portalSession: OverlayPortalSession | null = null
+  /** 当前会话挂载时使用的显式 append-to 目标；null 表示自动目标会话（参与全屏无损迁移） */
+  private portalExplicitTarget: HTMLElement | null = null
   /** portal 挂载中重入守卫：会话内桥接插槽节点触发 slotchange → update → position → syncPortal */
   private portalSyncing = false
+  /** portal 期间监听组件 light DOM 直接子节点增删，及时桥接新增命名插槽（关闭/原位零开销） */
+  private slotBridgeObserver: MutationObserver | null = null
   /** 显式层级账本注销句柄（挂载入账、销毁注销；卡片关闭即拆会话） */
   private releaseOverlayLayer: (() => void) | null = null
   /** collision-boundary property 通道持有的元素（优先于属性选择器） */
@@ -596,7 +601,10 @@ export class OASHoverCard extends OASElement {
   private onFocusLeave(e: FocusEvent): void {
     if (this.isCoarsePointer()) return // 触屏降级：焦点迁移不关闭（tap 打开的卡片的关闭走 tap/外点）
     const rt = e.relatedTarget
-    if (rt instanceof Node && (this.contains(rt) || this.shadow.contains(rt))) {
+    const host = this.portalSession?.host
+    const inPortal =
+      !!host && rt instanceof Node && (rt === host || host.contains(rt) || !!host.shadowRoot?.contains(rt))
+    if (rt instanceof Node && (this.contains(rt) || this.shadow.contains(rt) || inPortal)) {
       if (this.hideTimer) {
         clearTimeout(this.hideTimer)
         this.hideTimer = null
@@ -959,22 +967,39 @@ export class OASHoverCard extends OASElement {
    * 继承排版上下文（direction/font/color/line-height）转发与显式层级账本入账。
    * 关闭/未配置时拆会话（卡片移回原 shadow、slot 节点还原、宿主移除）。
    */
+  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位（显式 append-to 优先） */
+  private portalOn(): boolean {
+    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
+  }
+
   private syncPortal(): void {
     const sel = this.getAttr('append-to', '').trim()
-    if (!sel || !this.card || !this.hasAttr('open')) {
-      this.destroyPortal()
-      return
-    }
-    const target = sel === 'body' ? document.body : document.querySelector(sel)
-    if (!target) {
+    const hasExplicitTarget = sel !== ''
+    // 显式 append-to 优先；未设 append-to 时仅「打开 + portalOn + 直连 document」挂自动目标宿主
+    // （省略 target，走 resolveDefaultPortalTarget + 全屏自动迁移账本），否则回退原位
+    const explicitTarget = hasExplicitTarget
+      ? sel === 'body'
+        ? document.body
+        : (document.querySelector(sel) as HTMLElement | null)
+      : null
+    if (
+      !this.card ||
+      !this.hasAttr('open') ||
+      (hasExplicitTarget ? !explicitTarget : !this.portalOn() || this.getRootNode() !== document)
+    ) {
       this.destroyPortal()
       return
     }
     if (this.portalSyncing) return // 挂载中重入（slotchange → update → syncPortal）：等挂载完成
-    if (this.portalSession && this.portalSession.host.parentElement === target) {
+    const reusable =
+      this.portalSession &&
+      (explicitTarget
+        ? this.portalExplicitTarget === explicitTarget && this.portalSession.host.parentNode === explicitTarget
+        : this.portalExplicitTarget === null)
+    if (reusable) {
       // 已挂会话：重跑变量转发（宿主局部变量 / 继承上下文随 update 刷新）+ 增量桥接
-      this.portalSession.forwardVars()
-      this.portalSession.bridgeSlots()
+      this.portalSession!.forwardVars()
+      this.portalSession!.bridgeSlots()
       return
     }
     this.destroyPortal()
@@ -985,26 +1010,47 @@ export class OASHoverCard extends OASElement {
         style: STYLE,
         panel: this.card,
         owner: this,
-        target: target as HTMLElement,
+        ...(explicitTarget ? { target: explicitTarget } : {}),
         zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',
         slotSelector: '[slot="content"], [slot="title"]',
         inheritContext: true,
       })
       if (!session) return
       this.portalSession = session
+      this.portalExplicitTarget = explicitTarget
       // 卡片 CSS 本就 pointer-events:auto（可悬停），与通用约定的 inline auto 语义一致
       this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
+      // focusout 通道扩 portal 宿主：焦点离开 portal 卡片不再冒泡到触发器，补挂同款监听
+      session.host.addEventListener('focusout', this.onHostFocusOut)
+      // portal 期间面板 slot 在宿主 shadow 内，组件 light DOM 新增命名插槽不会触发面板
+      // slotchange——观察直接子节点增删触发 update 补桥接（bridgeSlots 幂等无回环）
+      if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
+        this.slotBridgeObserver = new MutationObserver(() => {
+          if (this.portalSession) this.update()
+        })
+        this.slotBridgeObserver.observe(this, { childList: true })
+      }
     } finally {
       this.portalSyncing = false
     }
   }
 
+  private onHostFocusOut = (e: FocusEvent): void => {
+    this.onFocusLeave(e)
+  }
+
   /** portal 拆除：卡片移回原 shadow，slot 节点移回宿主，宿主移除无孤儿（层级账本同步注销） */
   private destroyPortal(): void {
+    this.slotBridgeObserver?.disconnect()
+    this.slotBridgeObserver = null
     this.releaseOverlayLayer?.()
     this.releaseOverlayLayer = null
-    this.portalSession?.destroy()
-    this.portalSession = null
+    if (this.portalSession) {
+      this.portalSession.host.removeEventListener('focusout', this.onHostFocusOut)
+      this.portalSession.destroy()
+      this.portalSession = null
+    }
+    this.portalExplicitTarget = null
   }
 
   /**

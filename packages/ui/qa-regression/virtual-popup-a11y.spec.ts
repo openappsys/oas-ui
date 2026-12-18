@@ -607,7 +607,10 @@ test('popover hide-empty + destroy-on-hide + 命名 slot：点击开 → 点击�
   })
   const reopened = await page.evaluate((i) => {
     const el = document.querySelector(`#${i}`)!
-    const panel = el.shadowRoot?.querySelector('[part="panel"]')
+    const host = [...document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    const panel = el.shadowRoot?.querySelector('[part="panel"]') ?? host?.shadowRoot?.querySelector('[part="panel"]')
     return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null }
   }, 'e2e-pop-destroy-reopen')
   expect(reopened.ariaHidden, '重开后面板正常显示（hide-empty 不拦截暂存内容）').toBe('false')
@@ -694,7 +697,10 @@ test('popover hide-empty + <img> 直挂命名 slot：无文本 void 元素视为
   })
   const state = await page.evaluate((i) => {
     const el = document.querySelector(`#${i}`)!
-    const panel = el.shadowRoot?.querySelector('[part="panel"]')
+    const host = [...document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    const panel = el.shadowRoot?.querySelector('[part="panel"]') ?? host?.shadowRoot?.querySelector('[part="panel"]')
     return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null }
   }, 'e2e-pop-void-content')
   expect(state.ariaHidden, 'img 直挂命名 slot：面板正常显示（不套 div 也算内容）').toBe('false')
@@ -749,8 +755,11 @@ test('popover hide-empty + <oas-icon> 直挂命名 slot：shadow 自渲染自定
   })
   const state = await page.evaluate((i) => {
     const el = document.querySelector(`#${i}`)!
-    const panel = el.shadowRoot?.querySelector('[part="panel"]')
-    const icon = el.querySelector('oas-icon')
+    const host = [...document.querySelectorAll<HTMLElement>('[data-oas-popover-portal]')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: HTMLElement }).__overlayPortalOwner === el,
+    )
+    const panel = el.shadowRoot?.querySelector('[part="panel"]') ?? host?.shadowRoot?.querySelector('[part="panel"]')
+    const icon = el.querySelector('oas-icon') ?? host?.querySelector('oas-icon')
     return { ariaHidden: panel?.getAttribute('aria-hidden') ?? null, iconShadow: icon?.shadowRoot != null }
   }, 'e2e-pop-icon-content')
   expect(state.iconShadow, '前置核实：oas-icon 已升级（SVG 在自身 shadow，light DOM 无子节点）').toBe(true)
