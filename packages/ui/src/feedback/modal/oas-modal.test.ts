@@ -7,6 +7,9 @@ import '../../navigation/breadcrumb/index.js'
 import type { OASBreadcrumb } from '../../navigation/breadcrumb/index.js'
 import '../popover/index.js'
 import type { OASPopover } from '../popover/index.js'
+import '../tooltip/index.js'
+import '../hover-card/index.js'
+import '../../form/select/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
@@ -3228,6 +3231,102 @@ describe('默认 portal（portal 缺省 on）', () => {
       inner.remove()
       outerAnchor.remove()
       outer.remove()
+    }
+  })
+
+  it('关闭边沿级联收起逻辑子树内子浮层（portal 与 portal="off" 同规）：零孤儿宿主、不误发事件、嵌套子 modal 不关', () => {
+    for (const portalMode of ['on', 'off'] as const) {
+      const el = new OASModal()
+      if (portalMode === 'off') el.setAttribute('portal', 'off')
+      el.setAttribute('no-close-btn', '')
+      el.setAttribute('no-footer', '')
+      const bc = document.createElement('oas-breadcrumb') as OASBreadcrumb
+      bc.setAttribute('collapsed', '')
+      bc.setAttribute('max-items', '2')
+      bc.setAttribute(
+        'items',
+        JSON.stringify([
+          { label: '首页', href: '#a' },
+          { label: '组件', href: '#b' },
+          { label: '导航', href: '#c' },
+          { label: '当前页' },
+        ]),
+      )
+      const pop = document.createElement('oas-popover')
+      pop.innerHTML = '<button type="button">pop 触发</button><button slot="content" type="button">pop 内容</button>'
+      const tip = document.createElement('oas-tooltip')
+      tip.setAttribute('content', '提示')
+      tip.innerHTML = '<button type="button">tip 触发</button>'
+      const hc = document.createElement('oas-hover-card')
+      hc.innerHTML = '<button type="button">hc 触发</button><div slot="content">hc 内容</div>'
+      const sel = document.createElement('oas-select')
+      sel.setAttribute('options', JSON.stringify([{ label: '苹果', value: 'apple' }]))
+      // 嵌套子 modal 及其内部浮层不归外层收
+      const childModal = new OASModal()
+      childModal.setAttribute('no-close-btn', '')
+      childModal.setAttribute('no-footer', '')
+      const childPop = document.createElement('oas-popover')
+      childPop.setAttribute('open', '')
+      childPop.innerHTML = '<button type="button">内层 pop</button><span slot="content">内层内容</span>'
+      childModal.appendChild(childPop)
+
+      el.append(bc, pop, tip, hc, sel, childModal)
+      const childEvents: string[] = []
+      for (const child of [bc, pop, tip, hc, sel]) {
+        for (const type of ['oas-cancel', 'oas-finish', 'oas-open-change']) {
+          child.addEventListener(type, () => childEvents.push(`${child.tagName}:${type}`))
+        }
+      }
+      document.body.appendChild(el)
+      try {
+        el.setAttribute('visible', '')
+        bc.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!.click()
+        // select 走非受控展开（键盘 ArrowDown 展开 trigger，不写 open 属性，内部 openState=true）
+        sel
+          .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+        expect(sel.hasAttribute('open')).toBe(false)
+        for (const child of [pop, tip, hc]) child.setAttribute('open', '')
+        expect(
+          document.querySelectorAll(
+            '.oas-portal-breadcrumb, .oas-portal-popover, .oas-portal-tooltip, .oas-portal-hover-card, .oas-portal-select',
+          ).length,
+        ).toBeGreaterThanOrEqual(5)
+
+        // 关闭边沿（编程移除 visible）：同步收起全部非模态子浮层（清空打开阶段交互事件，只断级联收起零误发）
+        childEvents.length = 0
+        el.removeAttribute('visible')
+        expect(bc.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded')).toBe('false')
+        for (const child of [pop, tip, hc]) {
+          expect(child.hasAttribute('open'), `${child.tagName} open 已清除`).toBe(false)
+        }
+        expect(
+          sel.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+          '非受控 select 已收起',
+        ).toBe('false')
+        expect(
+          document.querySelectorAll(
+            '.oas-portal-breadcrumb, .oas-portal-popover, .oas-portal-tooltip, .oas-portal-hover-card, .oas-portal-select',
+          ).length,
+          `${portalMode} 模式零子浮层孤儿宿主`,
+        ).toBe(0)
+        expect(childEvents, '级联收起不误发 oas-cancel / oas-finish / oas-open-change').toEqual([])
+
+        // 嵌套子 modal 与其内部浮层不被外层级联误关
+        childPop.setAttribute('open', '')
+        childModal.setAttribute('visible', '')
+        expect(childModal.hasAttribute('visible')).toBe(true)
+        expect(childPop.hasAttribute('open')).toBe(true)
+      } finally {
+        childPop.remove()
+        childModal.remove()
+        bc.remove()
+        pop.remove()
+        tip.remove()
+        hc.remove()
+        sel.remove()
+        el.remove()
+      }
     }
   })
 

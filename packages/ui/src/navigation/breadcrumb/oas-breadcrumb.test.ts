@@ -1140,6 +1140,24 @@ describe('OASBreadcrumb 默认 portal（缺省 portal="on"）', () => {
     expect(ev.defaultPrevented, '断连后无幽灵 Esc 层残留').toBe(false)
   })
 
+  it('closeDropdowns() 公开收起：幂等关闭展开菜单并释放 Esc 层，不派发 oas-select', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const events: string[] = []
+    el.addEventListener('oas-select', () => events.push('select'))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+    expect(hostOf(el)).toBeInstanceOf(HTMLElement)
+    el.closeDropdowns()
+    el.closeDropdowns()
+    expect(hostOf(el) === undefined).toBe(true)
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+    expect(el.shadowRoot!.querySelector('.ellipsis-dropdown')!.classList.contains('open')).toBe(false)
+    expect(events).toEqual([])
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+  })
+
   it('portal 态 fixed 定位：LTR 左缘对齐、水平回折、垂直翻转与可视带夹取', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })

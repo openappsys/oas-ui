@@ -1,6 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import type { ReactiveController } from '@oas-ui/core/oas-element'
-import { isWithinLogicalSubtree } from '@oas-ui/core/config-context'
+import { closestLogicalOverlay, isWithinLogicalSubtree } from '@oas-ui/core/config-context'
 import { checkCirclePath } from '@oas-ui/icons/icons/check-circle'
 import { errorPath } from '@oas-ui/icons/icons/error'
 import { infoPath } from '@oas-ui/icons/icons/info'
@@ -1407,6 +1407,9 @@ export class OASModal extends OASElement {
     this.isOpen = false
     this.pendingInitialFocus = false
     this.initialFocusFallbackEl = null
+    // 关闭边沿先级联收起逻辑子树内非模态子浮层：防关闭动画期间子浮层悬在遮罩上，
+    // 及 portal="off" 模态关闭后子组件 body 级宿主残留可见
+    this.closeChildOverlays()
     // 关闭即出栈：Esc 逐层关与焦点陷阱立即让位下层 modal（动画结束后不再重复出栈）
     removeModalStack(this)
     syncModalStackZ()
@@ -1451,6 +1454,46 @@ export class OASModal extends OASElement {
       () => this.onClosed(),
       () => !this.isOpen,
     )
+  }
+
+  /**
+   * 关闭边沿级联收起本模态逻辑子树内的非模态子浮层（默认 portal 与 portal="off" 同规）：
+   * - open 属性族（popover / tooltip / hover-card / select / command / tour 等）经宿主写属性
+   *   口径移除 open，子组件静默吸收，不误发 oas-cancel / oas-finish / oas-open-change；
+   *   breadcrumb 无 open 属性，调其公开 closeDropdowns()；
+   * - 作用域取「组件壳 + 自身 portal 宿主 + 逻辑子树多跳子 portal 宿主」，并以
+   *   closestLogicalOverlay(el, 'oas-modal') === this 过滤，归属嵌套子 modal 的浮层不越级收；
+   * - 嵌套 oas-modal / oas-drawer 不在选择器内：嵌套模态有独立栈与生命周期，父关不连带关子模态。
+   */
+  private closeChildOverlays(): void {
+    const ownHost = this.portalSession?.host ?? null
+    const scopes: ParentNode[] = [
+      this,
+      ...(ownHost ? [ownHost] : []),
+      ...collectLogicalPortalHosts(ownHost ? [this, ownHost] : [this]),
+    ]
+    const selector =
+      'oas-breadcrumb, oas-popover, oas-tooltip, oas-hover-card, oas-select, oas-command, oas-tour, ' +
+      'oas-dropdown, oas-popconfirm, oas-tree-select, oas-cascader, oas-auto-complete, oas-combobox, ' +
+      'oas-date-picker, oas-time-picker, oas-color-picker'
+    const seen = new Set<Element>()
+    for (const scope of scopes) {
+      for (const el of scope.querySelectorAll(selector)) {
+        if (seen.has(el)) continue
+        seen.add(el)
+        // 仅收归属本层 modal 的子浮层；嵌套子 modal 内的浮层由内层自身关闭边沿处理
+        if (closestLogicalOverlay(el, 'oas-modal') !== this) continue
+        if (el.tagName === 'OAS-BREADCRUMB') {
+          ;(el as HTMLElement & { closeDropdowns?: () => void }).closeDropdowns?.()
+        } else if (el.tagName === 'OAS-SELECT') {
+          // select 双模展开：open 属性受控 + 无属性时内部 openState 非受控（用户点开不写 open 属性）；
+          // 写 open=false 同时收起两路且不派发 oas-open-change
+          ;(el as HTMLElement & { open: boolean }).open = false
+        } else if (el.hasAttribute('open')) {
+          el.removeAttribute('open')
+        }
+      }
+    }
   }
 
   /** 关闭动画完成：oas-closed（兼容别名）+ oas-after-close（规范名，对齐 after-* 家族）+ destroy-on-close 清空 light DOM 内容 */

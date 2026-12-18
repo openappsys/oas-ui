@@ -1137,6 +1137,110 @@ test('嵌套 modal 被外层默认 portal 搬移重连后：Tab 回绕 / Enter �
   expect(consoleOf(page)).toEqual([])
 })
 
+test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / tooltip / hover-card 开态直关 modal 零孤儿宿主', async ({
+  page,
+}) => {
+  const items = JSON.stringify([
+    { label: '首页', href: '#home' },
+    { label: '组件', href: '#comp' },
+    { label: '导航', href: '#nav' },
+    { label: '当前页' },
+  ])
+  const options = JSON.stringify([
+    { label: '苹果', value: 'apple' },
+    { label: '香蕉', value: 'banana' },
+  ])
+  const modalBody = (p: string) => `
+    <oas-breadcrumb id="${p}-bc" collapsed max-items="2" items='${items}'></oas-breadcrumb>
+    <oas-popover id="${p}-popover"><button id="${p}-popover-btn" type="button">pop</button><span slot="content">pop 内容</span></oas-popover>
+    <oas-select id="${p}-select" options='${options}' placeholder="选择"></oas-select>
+    <oas-tooltip id="${p}-tooltip" content="提示"><button id="${p}-tooltip-btn" type="button">tip</button></oas-tooltip>
+    <oas-hover-card id="${p}-hover-card"><button id="${p}-hover-card-btn" type="button">hc</button><span slot="content">hc 内容</span></oas-hover-card>`
+  await openFixture(
+    page,
+    `<oas-modal id="co-plain" title="普通模态">${modalBody('co-plain')}</oas-modal>
+     <oas-modal id="co-tl" top-layer title="顶层模态">${modalBody('co-tl')}</oas-modal>
+     <oas-modal id="co-off" portal="off" title="原位模态">${modalBody('co-off')}</oas-modal>`,
+    '__qa_odp_modal_cascade_close__',
+  )
+
+  const dialogReady = (id: string) => {
+    const el = document.getElementById(id)!
+    if (!el.hasAttribute('visible')) return false
+    const host =
+      el.getAttribute('portal') === 'off'
+        ? el
+        : [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+            (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+          )
+    return !!host?.shadowRoot?.querySelector('[part="dialog"]')
+  }
+
+  for (const modalId of ['co-plain', 'co-tl', 'co-off']) {
+    for (const comp of ['breadcrumb', 'popover', 'select', 'tooltip', 'hover-card'] as const) {
+      await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), modalId)
+      await page.waitForFunction(dialogReady, modalId)
+
+      const ownerId = `${modalId}-${comp === 'breadcrumb' ? 'bc' : comp}`
+      const pt = await page.evaluate(
+        ({ ownerId, comp }) => {
+          const owner = document.getElementById(ownerId)!
+          const trigger =
+            comp === 'breadcrumb'
+              ? owner.shadowRoot!.querySelector<HTMLElement>('.ellipsis-btn')!
+              : comp === 'select'
+                ? owner.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+                : owner.querySelector<HTMLElement>('button')!
+          const r = trigger.getBoundingClientRect()
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        },
+        { ownerId, comp },
+      )
+      if (comp === 'tooltip' || comp === 'hover-card') await page.mouse.move(pt.x, pt.y)
+      else await page.mouse.click(pt.x, pt.y)
+
+      await page.waitForFunction(
+        ({ ownerId, comp }) => {
+          const owner = document.getElementById(ownerId)!
+          const opened =
+            comp === 'breadcrumb'
+              ? owner.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded') === 'true'
+              : comp === 'select'
+                ? owner.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded') === 'true'
+                : owner.hasAttribute('open')
+          return opened && !!document.querySelector(`.oas-portal-${comp}`)
+        },
+        { ownerId, comp },
+        { timeout: 8000 },
+      )
+
+      // 子浮层开着直接关 modal：等关闭动画结束 + 300ms 后零孤儿宿主、零可见浮层
+      await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), modalId)
+      await page.waitForFunction(
+        ({ modalId, comp }) => {
+          const m = document.getElementById(modalId) as HTMLElement & { closing?: boolean }
+          return !m.hasAttribute('visible') && !m.closing && !document.querySelector(`.oas-portal-${comp}`)
+        },
+        { modalId, comp },
+        { timeout: 8000 },
+      )
+      await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 300)))
+      const residue = await page.evaluate(() => {
+        const hosts = [...document.querySelectorAll<HTMLElement>('body > [class*="oas-portal-"]')]
+        return {
+          hostCount: hosts.length,
+          visiblePanels: hosts.filter((h) => {
+            const r = h.getBoundingClientRect()
+            return r.width > 0 && r.height > 0 && getComputedStyle(h).display !== 'none'
+          }).length,
+        }
+      })
+      expect(residue, `${modalId} 直关 ${comp} 后零孤儿宿主`).toEqual({ hostCount: 0, visiblePanels: 0 })
+    }
+  }
+  expect(consoleOf(page)).toEqual([])
+})
+
 test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁出全屏元素且保引用保焦点，显式 append-to 不迁移', async ({
   page,
 }) => {

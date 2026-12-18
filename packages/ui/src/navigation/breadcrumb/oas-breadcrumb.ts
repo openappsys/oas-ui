@@ -977,6 +977,16 @@ export class OASBreadcrumb extends OASElement {
 
   // ===== 下拉显隐 =====
 
+  /**
+   * 公开：收起当前展开的折叠「…」或项级下拉菜单（幂等，不派发 oas-select）。
+   * 供父浮层（如 oas-modal 关闭边沿）级联收起，也可由宿主编程收起。
+   */
+  closeDropdowns(): void {
+    if (this.openDropdowns.size === 0) return
+    this.openDropdowns.clear()
+    this.syncDropdowns()
+  }
+
   /** 互斥展开：开新关旧；open 参数显式指定时强制开/关 */
   private toggleDropdown(key: string, open?: boolean): void {
     const next = open ?? !this.openDropdowns.has(key)
