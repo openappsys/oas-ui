@@ -598,7 +598,9 @@ test('message-scroller track-visible：滚动后 oas-visible-change 更新可见
     return holder.snap
   }
 
-  // 底部（初始自动滚到底落定：可滚时贴底；视口容得下全部行时本就在底）
+  // 底部（初始自动滚到底落定：可滚时贴底；视口容得下全部行时本就在底）。
+  // demo 行由页面脚本在组件连接后追加，高并发下可能晚于首帧 default-position=end 定位——
+  // demo 的 auto-scroll 按组件边界（首帧后的内容增长由 auto-scroll/pin-to-bottom 接管）兜底跟随
   await expect
     .poll(
       () =>

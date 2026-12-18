@@ -527,7 +527,7 @@ onMounted(async () => {
 
 <DemoBlock title="当前可见消息清单 + 当前锚点">
   <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
-    <oas-message-scroller id="msc-visible" track-visible label="可见性演示" style="height: 220px; width: 100%; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-lg); padding: var(--oas-space-3); box-sizing: border-box"></oas-message-scroller>
+    <oas-message-scroller id="msc-visible" track-visible auto-scroll label="可见性演示" style="height: 220px; width: 100%; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-lg); padding: var(--oas-space-3); box-sizing: border-box"></oas-message-scroller>
     <span id="msc-visible-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">滚动容器，这里显示 visibleMessageIds / currentAnchorId。</span>
   </div>
 </DemoBlock>

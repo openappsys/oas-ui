@@ -826,7 +826,8 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
         `${mode.modalId} WebKit 中间菜单项 Tab 不被误判逃逸拦截`,
       ).toBe(false)
       if (inPlace) {
-        expect((await deepFocusInfo()).part, `${mode.modalId} WebKit 原位 Tab 跳过链接落取消钮`).toBe('cancel')
+        // WebKit 原生 Tab 焦点推进是异步的（keypress 返回时焦点未必已迁移），轮询等焦点落定
+        await expect.poll(async () => (await deepFocusInfo()).part, { timeout: 3000 }).toBe('cancel')
       }
       await page.evaluate((bcId) => {
         const bc = document.getElementById(bcId)!

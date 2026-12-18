@@ -8,6 +8,7 @@ import type { OASBreadcrumb } from '../../navigation/breadcrumb/index.js'
 import '../popover/index.js'
 import type { OASPopover } from '../popover/index.js'
 import '../tooltip/index.js'
+import '../popconfirm/index.js'
 import '../hover-card/index.js'
 import '../../form/select/index.js'
 import '../../form/tree-select/index.js'
@@ -3330,6 +3331,54 @@ describe('默认 portal（portal 缺省 on）', () => {
         sel.remove()
         el.remove()
       }
+    }
+  })
+
+  it('级联收起跳过 virtual 宿主受控浮层（tooltip / popover / popconfirm 保留受控 open），普通浮层照常收起', () => {
+    const el = new OASModal()
+    el.setAttribute('no-close-btn', '')
+    el.setAttribute('no-footer', '')
+    const vTip = document.createElement('oas-tooltip')
+    vTip.setAttribute('virtual', '')
+    vTip.setAttribute('virtual-x', '100')
+    vTip.setAttribute('virtual-y', '100')
+    vTip.setAttribute('open', '')
+    vTip.setAttribute('content', '受控提示')
+    const plainTip = document.createElement('oas-tooltip')
+    plainTip.setAttribute('content', '普通提示')
+    plainTip.innerHTML = '<button type="button">tip</button>'
+    plainTip.setAttribute('open', '')
+    const vPop = document.createElement('oas-popover')
+    vPop.setAttribute('virtual', '')
+    vPop.setAttribute('virtual-x', '120')
+    vPop.setAttribute('virtual-y', '120')
+    vPop.setAttribute('open', '')
+    vPop.innerHTML = '<span slot="content">受控浮层</span>'
+    const plainPop = document.createElement('oas-popover')
+    plainPop.setAttribute('open', '')
+    plainPop.innerHTML = '<button type="button">pop</button><span slot="content">普通浮层</span>'
+    const vPc = document.createElement('oas-popconfirm')
+    vPc.setAttribute('virtual', '')
+    vPc.setAttribute('virtual-x', '140')
+    vPc.setAttribute('virtual-y', '140')
+    vPc.setAttribute('open', '')
+    vPc.setAttribute('title', '受控确认')
+    const plainPc = document.createElement('oas-popconfirm')
+    plainPc.setAttribute('open', '')
+    plainPc.setAttribute('title', '普通确认')
+    el.append(vTip, plainTip, vPop, plainPop, vPc, plainPc)
+    document.body.appendChild(el)
+    try {
+      el.setAttribute('visible', '')
+      el.removeAttribute('visible')
+      expect(vTip.hasAttribute('open'), 'virtual tooltip 受控 open 保留').toBe(true)
+      expect(vPop.hasAttribute('open'), 'virtual popover 受控 open 保留').toBe(true)
+      expect(vPc.hasAttribute('open'), 'virtual popconfirm 受控 open 保留').toBe(true)
+      expect(plainTip.hasAttribute('open'), '普通 tooltip 级联收起').toBe(false)
+      expect(plainPop.hasAttribute('open'), '普通 popover 级联收起').toBe(false)
+      expect(plainPc.hasAttribute('open'), '普通 popconfirm 级联收起').toBe(false)
+    } finally {
+      for (const child of [vTip, plainTip, vPop, plainPop, vPc, plainPc, el]) child.remove()
     }
   })
 

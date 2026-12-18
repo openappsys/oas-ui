@@ -521,7 +521,7 @@ onMounted(async () => {
 
 <DemoBlock title="Visible message list + current anchor">
   <div style="width: 100%; display: flex; flex-direction: column; gap: var(--oas-space-2)">
-    <oas-message-scroller id="msc-visible" track-visible label="Visibility demo" style="height: 220px; width: 100%; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-lg); padding: var(--oas-space-3); box-sizing: border-box"></oas-message-scroller>
+    <oas-message-scroller id="msc-visible" track-visible auto-scroll label="Visibility demo" style="height: 220px; width: 100%; border: 1px solid var(--oas-color-border); border-radius: var(--oas-radius-lg); padding: var(--oas-space-3); box-sizing: border-box"></oas-message-scroller>
     <span id="msc-visible-out" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm)">Scroll the container; visibleMessageIds / currentAnchorId show here.</span>
   </div>
 </DemoBlock>

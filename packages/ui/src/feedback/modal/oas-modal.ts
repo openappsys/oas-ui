@@ -1463,6 +1463,9 @@ export class OASModal extends OASElement {
    *   按既有契约派发 oas-destroy 生命周期事件）；
    * - select / tree-select 双模展开走 open=false 静默收起；breadcrumb 调 closeDropdowns()；
    *   command 调 closeSilent()（不发 open-change、不抢跑 previousFocus 回焦）；
+   * - tooltip / popover / popconfirm 的 virtual 模式（虚锚点、open 完全由宿主控制，与 Esc 层 /
+   *   外点关闭同口径）不参与级联收起：modal 关闭不篡改宿主受控 open 状态。
+   *   注意 select / tree-select / command 等组件的 virtual 是虚拟滚动，语义不同，照常收起；
    * - 作用域取「组件壳 + 自身 portal 宿主 + 逻辑子树多跳子 portal 宿主及其 __overlayPortalOwner」
    *   （覆盖子组件 shadow 内自建浮层），并以 closestLogicalOverlay(el, 'oas-modal') === this
    *   过滤，归属嵌套子 modal 的浮层不越级收；
@@ -1490,6 +1493,11 @@ export class OASModal extends OASElement {
         // select / tree-select 双模展开：open 属性受控 + 无属性时内部 openState 非受控；
         // 写 open=false 同时收起两路且不派发 oas-open-change
         ;(el as HTMLElement & { open: boolean }).open = false
+      } else if (
+        (el.tagName === 'OAS-TOOLTIP' || el.tagName === 'OAS-POPOVER' || el.tagName === 'OAS-POPCONFIRM') &&
+        el.hasAttribute('virtual')
+      ) {
+        // virtual 模式（虚锚点）：open 完全由宿主控制，modal 关闭不改写宿主受控状态
       } else if (el.hasAttribute('open')) {
         el.removeAttribute('open')
       }
