@@ -443,6 +443,9 @@ export class OASCitation extends OASElement {
   private hideTimer: ReturnType<typeof setTimeout> | null = null
   /** 指针按下触发的焦点不打开预览（避免真实点击先开后关） */
   private pointerDownOnTrigger = false
+  /** 卡片内指针按下标记（点击卡内不可聚焦文字导致的焦点落空不误关） */
+  private cardPointerDown = false
+  private lastCardPointerAt = 0
   /** Esc 关闭回焦触发器期间抑制 focus 重新打开 */
   private suppressFocusOpen = false
 
@@ -634,6 +637,7 @@ export class OASCitation extends OASElement {
       card.addEventListener('mouseenter', this.onCardEnter)
       card.addEventListener('mouseleave', this.onCardLeave)
       card.addEventListener('focusout', this.onCardFocusOut)
+      card.addEventListener('pointerdown', this.onCardPointerDown)
     }
     this.iconImg?.addEventListener('error', this.onTriggerIconError)
     for (const slot of this.shadow.querySelectorAll('slot')) {
@@ -704,8 +708,11 @@ export class OASCitation extends OASElement {
       this.syncSlotWrappers()
 
       const trigger = this.triggerEl
-      trigger.disabled = disabled || !hasSources
-      trigger.setAttribute('aria-disabled', String(disabled || !hasSources))
+      const triggerDisabled = disabled || !hasSources
+      trigger.disabled = triggerDisabled
+      // ui-spec §2.3：仅禁用态设 aria-disabled="true"，启用态移除（原生 button 无需 aria-disabled="false"）
+      if (triggerDisabled) trigger.setAttribute('aria-disabled', 'true')
+      else trigger.removeAttribute('aria-disabled')
       trigger.setAttribute('aria-expanded', String(open))
       this.toggleAttribute('data-empty', !hasSources)
       this.card.setAttribute('aria-hidden', String(!open))
@@ -1025,20 +1032,64 @@ export class OASCitation extends OASElement {
     return false
   }
 
+  private onCardPointerDown = (e: PointerEvent): void => {
+    this.cardPointerDown = true
+    // 触屏/笔的焦点变化可能发生在 pointerup（兼容鼠标事件）之后：保留短时间窗兜底；
+    // 鼠标事件中焦点变化先于 pointerup，靠 cardPointerDown 标记即可，pointerup 即清（不误抑制后续 Tab）
+    this.lastCardPointerAt = e.pointerType === 'touch' || e.pointerType === 'pen' ? Date.now() : 0
+  }
+
+  private onAnyPointerUp = (): void => {
+    this.cardPointerDown = false
+  }
+
+  /**
+   * 焦点离开判定：relatedTarget 指向组件内（卡内链接 / 触发器 / portal 宿主）保持打开；
+   * 指向明确的外部控件立即收起；relatedTarget 为空或根节点（点击卡内不可聚焦文字/空白区、
+   * 或 Tab 落到浏览器 chrome）时延迟一微任务，按真实深焦点 + 卡内指针标记判定——
+   * 点击卡内文字可选中/复制不误关，真正焦点离开组件（含之后 Tab 移出）仍收起。
+   */
+  private handleFocusOut(e: FocusEvent): void {
+    if (this.suppressFocusOpen || !this.hasAttr('open')) return
+    const rt = e.relatedTarget
+    if (this.isNodeInCardOrTrigger(rt)) return
+    const root = typeof document !== 'undefined' ? document.documentElement : null
+    const fellToRoot = rt === null || rt === document.body || rt === root
+    if (!fellToRoot) {
+      this.writeOpenAttr(false)
+      return
+    }
+    // 卡内指针交互（含刚触发的 pointerdown）导致的焦点暂时落空：不误关
+    if (this.cardPointerDown || (this.lastCardPointerAt > 0 && Date.now() - this.lastCardPointerAt < 400)) return
+    queueMicrotask(() => {
+      if (!this.isConnected || !this.hasAttr('open')) return
+      if (this.isFocusInComponent()) return
+      this.writeOpenAttr(false)
+    })
+  }
+
   private onTriggerFocusOut = (e: FocusEvent): void => {
-    if (this.suppressFocusOpen) return
-    if (this.isNodeInCardOrTrigger(e.relatedTarget)) return
-    if (this.hasAttr('open')) this.writeOpenAttr(false)
+    this.handleFocusOut(e)
   }
 
   private onCardFocusOut = (e: FocusEvent): void => {
-    if (this.suppressFocusOpen) return
-    if (this.isNodeInCardOrTrigger(e.relatedTarget)) return
-    if (this.hasAttr('open')) this.writeOpenAttr(false)
+    this.handleFocusOut(e)
   }
 
   private onHostFocusOut = (e: FocusEvent): void => {
-    this.onCardFocusOut(e)
+    this.handleFocusOut(e)
+  }
+
+  /** 键盘焦点进入组件之外的控件（含点击卡内文字后焦点落空再 Tab 移出）即收起 */
+  private onDocFocusIn = (e: FocusEvent): void => {
+    if (!this.hasAttr('open') || this.suppressFocusOpen) return
+    const root = typeof document !== 'undefined' ? document.documentElement : null
+    const target = e.target
+    if (target === document.body || target === root) return
+    if (target instanceof Node && this.isNodeInCardOrTrigger(target)) return
+    const deep = this.deepActiveElement()
+    if (deep && this.isNodeInCardOrTrigger(deep)) return
+    this.writeOpenAttr(false)
   }
 
   private onTriggerIconError = (): void => {
@@ -1082,12 +1133,29 @@ export class OASCitation extends OASElement {
     return true
   }
 
-  private isFocusInCard(): boolean {
-    let active: Element | null = document.activeElement
+  private deepActiveElement(): Element | null {
+    let active: Element | null = typeof document !== 'undefined' ? document.activeElement : null
     while (active && active.shadowRoot && active.shadowRoot.activeElement) {
       active = active.shadowRoot.activeElement
     }
+    return active
+  }
+
+  private isFocusInCard(): boolean {
+    const active = this.deepActiveElement()
     if (!active) return false
+    if (this.card?.contains(active)) return true
+    const host = this.portalSession?.host
+    if (host && (host === active || host.contains(active) || !!host.shadowRoot?.contains(active))) return true
+    return false
+  }
+
+  /** 真实深焦点是否仍在组件（触发器 / 卡片 / portal 宿主，含 shadow 内部） */
+  private isFocusInComponent(): boolean {
+    const active = this.deepActiveElement()
+    if (!active) return false
+    if (active === this || active === this.triggerEl) return true
+    if (this.shadow.contains(active)) return true
     if (this.card?.contains(active)) return true
     const host = this.portalSession?.host
     if (host && (host === active || host.contains(active) || !!host.shadowRoot?.contains(active))) return true
@@ -1099,9 +1167,14 @@ export class OASCitation extends OASElement {
     if (open && !this.outsideBound) {
       this.outsideBound = true
       document.addEventListener('pointerdown', this.onDocPointerDown, true)
+      document.addEventListener('pointerup', this.onAnyPointerUp, true)
+      document.addEventListener('focusin', this.onDocFocusIn, true)
     } else if (!open && this.outsideBound) {
       this.outsideBound = false
       document.removeEventListener('pointerdown', this.onDocPointerDown, true)
+      document.removeEventListener('pointerup', this.onAnyPointerUp, true)
+      document.removeEventListener('focusin', this.onDocFocusIn, true)
+      this.cardPointerDown = false
     }
   }
 
@@ -1176,8 +1249,11 @@ export class OASCitation extends OASElement {
       this.releaseOverlayLayer = registerOverlayLayer(session.host, this)
       session.host.addEventListener('focusout', this.onHostFocusOut)
       if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
-        this.slotBridgeObserver = new MutationObserver(() => {
-          if (this.portalSession) this.update()
+        this.slotBridgeObserver = new MutationObserver((records) => {
+          if (!this.portalSession || this.portalSyncing) return
+          // 桥接搬出只产生 removedNodes；仅宿主侧新增子节点才需重新桥接（防自触发 update 回环/重复桥接抖动）
+          if (!records.some((record) => record.addedNodes.length > 0)) return
+          this.update()
         })
         this.slotBridgeObserver.observe(this, { childList: true })
       }

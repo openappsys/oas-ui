@@ -204,6 +204,12 @@ test('受控 open：宿主写属性/property 静默吸收不回派；内部点�
     body: `<oas-citation id="cite-ctl" number="2" source='${SOURCE}' portal="off"></oas-citation>`,
   })
   await up(page, '#cite-ctl')
+  expect(
+    await page.evaluate(() =>
+      document.getElementById('cite-ctl')!.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-disabled'),
+    ),
+    '启用态不输出 aria-disabled（仅禁用态设 true）',
+  ).toBeNull()
   await page.evaluate(() => {
     const el = document.getElementById('cite-ctl')!
     const w = window as unknown as {
@@ -413,6 +419,57 @@ test('暗色主题与 RTL：卡片继承方向与暗色 token，视觉真实解�
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
+test('焦点判定：点击卡内不可聚焦描述文字不误关卡片（可选中复制），Tab 移出组件后收起', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-citation'],
+    body: `<oas-citation id="cite-focus" number="1" source='${SOURCE}'></oas-citation>
+      <button id="cite-outside" type="button">外部按钮</button>`,
+  })
+  await up(page, '#cite-focus')
+  const trigger = page.locator('#cite-focus [part="trigger"]')
+  await trigger.click()
+  await waitOpen(page, 'cite-focus')
+  // 真实鼠标点击 portal 卡片内的 .source-desc（不可聚焦 <p>）：焦点落到 body，不得误关卡片
+  const descPoint = await page.evaluate(() => {
+    const owner = document.getElementById('cite-focus')!
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
+      (h) => (h as PortalHost).__overlayPortalOwner === owner,
+    )!
+    const p = host.shadowRoot!.querySelector<HTMLElement>('.source-desc')!
+    const r = p.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.click(descPoint.x, descPoint.y)
+  await page.waitForTimeout(280)
+  const afterClick = await page.evaluate(() => {
+    const owner = document.getElementById('cite-focus')!
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
+      (h) => (h as PortalHost).__overlayPortalOwner === owner,
+    )
+    return {
+      open: owner.hasAttribute('open'),
+      hasDesc: !!host?.shadowRoot?.querySelector('.source-desc'),
+      triggerExpanded: owner.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded'),
+    }
+  })
+  expect(afterClick, '点击卡内描述文字后卡片保持打开且内容仍在').toEqual({
+    open: true,
+    hasDesc: true,
+    triggerExpanded: 'true',
+  })
+  // 键盘焦点回到触发器后 Tab 移出组件（焦点落到外部按钮）→ 收起并回收宿主
+  await page.locator('#cite-focus [part="trigger"]').focus()
+  expect(
+    await page.evaluate(() => document.getElementById('cite-focus')!.hasAttribute('open')),
+    '焦点回到组件内仍保持打开',
+  ).toBe(true)
+  await page.keyboard.press('Tab')
+  await waitClosed(page, 'cite-focus')
+  expect(await page.evaluate(() => document.activeElement?.id), 'Tab 移出后焦点落在外部按钮').toBe('cite-outside')
+  expect(await page.locator('.oas-portal-citation').count()).toBe(0)
+  expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
+})
+
 test('portal 插槽桥接：description 与默认插槽节点随卡片移入宿主，关闭后按原位还原', async ({ page }) => {
   const errors = await gotoFixture(page, {
     waitFor: ['oas-citation'],
@@ -442,12 +499,48 @@ test('portal 插槽桥接：description 与默认插槽节点随卡片移入宿�
     descWrapHidden: false,
     bodyWrapHidden: false,
   })
+
+  // 打开期间宿主新增 slotted 节点：slotBridgeObserver 触发一次桥接，不形成 update 回环/重复宿主
+  await page.evaluate(() => {
+    const owner = document.getElementById('cite-slots')!
+    const extra = document.createElement('span')
+    extra.id = 'slot-extra'
+    extra.textContent = '追加片段'
+    owner.appendChild(extra)
+  })
+  await page.waitForFunction(() => {
+    const owner = document.getElementById('cite-slots')!
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
+      (h) => (h as PortalHost).__overlayPortalOwner === owner,
+    )
+    return !!host?.querySelector('#slot-extra') && !owner.querySelector('#slot-extra')
+  })
+  await page.waitForTimeout(200)
+  const stable = await page.evaluate(() => {
+    const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')]
+    const host = hosts[0]
+    return {
+      hosts: hosts.length,
+      descCount: host ? host.querySelectorAll('#slot-desc').length : 0,
+      bodyCount: host ? host.querySelectorAll('#slot-body').length : 0,
+      extraCount: host ? host.querySelectorAll('#slot-extra').length : 0,
+      ownerHasSlots: !!document.getElementById('cite-slots')!.querySelector('[slot], #slot-extra'),
+    }
+  })
+  expect(stable, '桥接节点不重复、无多次宿主/回环抖动').toEqual({
+    hosts: 1,
+    descCount: 1,
+    bodyCount: 1,
+    extraCount: 1,
+    ownerHasSlots: false,
+  })
+
   await page.keyboard.press('Escape')
   await waitClosed(page, 'cite-slots')
   const restored = await page.evaluate(() =>
     [...document.getElementById('cite-slots')!.children].map((child) => child.id),
   )
-  expect(restored).toEqual(['slot-desc', 'slot-body'])
+  expect(restored).toEqual(['slot-desc', 'slot-body', 'slot-extra'])
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 

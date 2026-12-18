@@ -77,6 +77,8 @@ describe('oas-citation', () => {
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(trigger.getAttribute('aria-label')).toBe('引用 1：OAS-UI 工程规范')
+    // ui-spec §2.3：启用态不输出 aria-disabled="false"（仅禁用态设 true）
+    expect(trigger.hasAttribute('aria-disabled')).toBe(false)
     expect(el.shadowRoot!.querySelector('[part="host"]')).not.toBeNull()
     expect(el.shadowRoot!.querySelector('[part="number"]')!.textContent).toBe('1')
     expect(el.shadowRoot!.querySelector('[part="icon"]')).not.toBeNull()
@@ -391,11 +393,62 @@ describe('oas-citation', () => {
     expect(card.getAttribute('aria-hidden')).toBe('false')
     expect(changes).toEqual([true, false, true])
 
-    // 焦点移出到外部关闭；移入卡片内部保持打开
+    // 焦点移出到外部控件关闭；移入卡片内部保持打开
     const link = card.querySelector<HTMLElement>('a[part="source-link"]')!
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
     trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: link }))
     expect(card.getAttribute('aria-hidden')).toBe('false')
-    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.body }))
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: outside }))
+    expect(card.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('焦点落空（relatedTarget=null）：卡内 pointerdown 不误关；真正离开组件与 Tab 移出仍收起', async () => {
+    vi.useFakeTimers()
+    const el = mount({ source: JSON.stringify(SOURCE), portal: 'off' })
+    const trigger = triggerOf(el)
+    const card = cardOf(el)
+
+    // 焦点真正离开组件（trigger 失焦、activeElement 落到 body）：延迟微任务判定后收起
+    trigger.focus()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+    trigger.blur()
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }))
+    await Promise.resolve()
+    expect(card.getAttribute('aria-hidden')).toBe('true')
+
+    // 重新打开；卡内 pointerdown（点击不可聚焦文字/空白区）后焦点落空不得误关
+    trigger.focus()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+    card.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
+    trigger.blur()
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }))
+    await Promise.resolve()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+
+    // 深焦点仍在卡片内（如卡内链接获得焦点时重置）：同样保持打开
+    const link = card.querySelector<HTMLElement>('a[part="source-link"]')!
+    link.focus()
+    card.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }))
+    await Promise.resolve()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+
+    // 键盘焦点进入组件之外的控件（Tab 移出）：focusin 外部控件即收起
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    outside.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }))
+    expect(card.getAttribute('aria-hidden')).toBe('true')
+
+    // 指针标记清除并过时间窗后，relatedTarget=null 且深焦点不在组件 → 收起
+    trigger.focus()
+    expect(card.getAttribute('aria-hidden')).toBe('false')
+    card.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
+    document.dispatchEvent(new Event('pointerup', { bubbles: true }))
+    vi.advanceTimersByTime(500)
+    trigger.blur()
+    trigger.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }))
+    await Promise.resolve()
     expect(card.getAttribute('aria-hidden')).toBe('true')
   })
 
@@ -524,6 +577,30 @@ describe('oas-citation', () => {
     el.removeAttribute('open')
     expect(findPortalHost(el)).toBeNull()
     expect([...el.children].map((child) => child.id)).toEqual(['cite-desc', 'cite-body'])
+  })
+
+  it('portal 插槽桥接：打开期间新增 slotted 节点只桥接一次、无 update 回环抖动', async () => {
+    const spy = vi.spyOn(OASCitation.prototype as unknown as { update: () => void }, 'update')
+    const el = mount({ source: JSON.stringify(SOURCE) }, '<p slot="description">初始描述</p>')
+    triggerOf(el).click()
+    await flushSlotChange()
+    const host = findPortalHost(el)!
+    expect(host.querySelector('[slot="description"]')).not.toBeNull()
+    const afterOpen = spy.mock.calls.length
+
+    const extra = document.createElement('span')
+    extra.id = 'extra-slot'
+    extra.textContent = '追加片段'
+    el.appendChild(extra)
+    await flushSlotChange()
+    expect(host.querySelector('#extra-slot')).not.toBeNull()
+    expect(el.querySelector('#extra-slot')).toBeNull()
+    const afterBridge = spy.mock.calls.length
+    await new Promise((r) => setTimeout(r, 30))
+    expect(spy.mock.calls.length, '桥接搬出不得自触发 update 回环').toBe(afterBridge)
+    expect(afterBridge - afterOpen, '新增 slotted 节点只触发一次桥接 update').toBeLessThanOrEqual(2)
+    expect(document.querySelectorAll('.oas-portal-citation').length).toBe(1)
+    spy.mockRestore()
   })
 
   it('DSD 水合：结构匹配直接接管不重建，残缺快照回退 render', () => {
