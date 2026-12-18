@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { OASTabs } from './index.js'
 // 本文件含 editable 双击重命名 / context-menu 右键菜单 / sortable 拖拽排序用例。
 // 主路径 index 已默认含 manager 能力（v2.5.0 语义：主路径内置能力包），此处显式 import
@@ -163,6 +164,63 @@ describe('OASTabs', () => {
     expect(menu.hidden).toBe(false)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(menu.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('context-menu 共享 Esc 层：焦点在菜单外按 Esc 只收菜单、消费事件不穿透且不抢焦；关闭后底层 Esc 恢复', () => {
+    let bottomClosed = 0
+    const releaseBottom = pushEscapeLayer({
+      name: 'bottom-test',
+      handle: () => {
+        bottomClosed++
+        return true
+      },
+    })
+    try {
+      const el = mountMany(['a', 'b'], { 'context-menu': '' })
+      rightClickTab(el, 'b')
+      const menu = el.shadowRoot!.querySelector('.ctx-menu') as HTMLElement
+      expect(menu.hidden).toBe(false)
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      outside.focus()
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(menu.hasAttribute('hidden'), '焦点在菜单外按 Esc 只收菜单').toBe(true)
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottomClosed, '不穿透底层模态层').toBe(0)
+      expect(document.activeElement, '焦点在菜单外不抢焦').toBe(outside)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottomClosed, '关闭后底层 Esc 恢复').toBe(1)
+    } finally {
+      releaseBottom()
+    }
+  })
+
+  it('context-menu 共享 Esc 层：焦点在菜单内按 Esc 只收菜单并回焦触发右键的标签，消费不穿透', () => {
+    let bottomClosed = 0
+    const releaseBottom = pushEscapeLayer({
+      name: 'bottom-test',
+      handle: () => {
+        bottomClosed++
+        return true
+      },
+    })
+    try {
+      const el = mountMany(['a', 'b', 'c'], { 'context-menu': '' })
+      rightClickTab(el, 'c')
+      const menu = el.shadowRoot!.querySelector('.ctx-menu') as HTMLElement
+      expect(el.shadowRoot!.activeElement, '打开即聚焦菜单首项').toBe(menu.querySelector('.ctx-item'))
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(menu.hasAttribute('hidden'), '只收菜单').toBe(true)
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottomClosed, '不穿透底层模态层').toBe(0)
+      expect(el.shadowRoot!.activeElement, '焦点归还触发右键的标签').toBe(
+        el.shadowRoot!.querySelector('[role="tab"][data-value="c"]'),
+      )
+    } finally {
+      releaseBottom()
+    }
   })
 
   it('context-menu 触屏长按：打开手势的 pointerup 不收起菜单，下一次外部 pointerup 才收起', () => {
@@ -2952,6 +3010,169 @@ describe('more 下拉 portal 挂载', () => {
       expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
     } finally {
       band.restore()
+    }
+  })
+})
+
+// ===== tabs more 下拉共享 Esc 层 =====
+// 缺口：more 下拉开态只在 moreBtn / 面板 / 搜索框的本地 keydown 分支收 Esc，
+// 焦点在菜单外时按 Esc 不关下拉、且事件冒泡到底层 modal/drawer 连带关掉底层。
+// 修复：开态压入共享 overlay-stack Esc 层，Esc 只收下拉并消费不穿透（焦点在菜单外不抢焦）；
+// 关闭 / 编辑关闭态 / 断连幂等释放，无幽灵层。
+describe('tabs more 下拉共享 Esc 层', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  function mountMore(attrs: Record<string, string> = {}): OASTabs {
+    const el = new OASTabs()
+    el.setAttribute('more', '')
+    el.setAttribute('portal', 'off')
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    el.innerHTML = Array.from(
+      { length: 10 },
+      (_, i) => `<oas-tab-panel label="标签${i + 1}" value="t${i}"><p>内容${i + 1}</p></oas-tab-panel>`,
+    ).join('')
+    document.body.appendChild(el)
+    const tablist = el.shadowRoot!.querySelector('.tablist') as HTMLElement
+    Object.defineProperty(tablist, 'scrollWidth', { value: 1000, configurable: true })
+    Object.defineProperty(tablist, 'clientWidth', { value: 400, configurable: true })
+    Object.defineProperty(tablist, 'scrollLeft', { value: 0, writable: true, configurable: true })
+    el.shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"][data-value]').forEach((t, i) => {
+      Object.defineProperty(t, 'offsetWidth', { value: 100, configurable: true })
+      Object.defineProperty(t, 'offsetLeft', { value: i * 100, configurable: true })
+    })
+    ;(el as unknown as { syncMore(): void }).syncMore()
+    return el
+  }
+
+  function pushBottom(): { release: () => void; count: () => number } {
+    let closed = 0
+    const release = pushEscapeLayer({
+      name: 'bottom-test',
+      handle: () => {
+        closed++
+        return true
+      },
+    })
+    return { release, count: () => closed }
+  }
+
+  it('焦点在组件外按 Esc：只收 more 下拉、消费事件不穿透、不抢焦；关闭后再按 Esc 底层恢复', () => {
+    const bottom = pushBottom()
+    try {
+      const el = mountMore()
+      const dropdown = el.shadowRoot!.querySelector('.more-dropdown') as HTMLElement
+      ;(el.shadowRoot!.querySelector('.more-btn') as HTMLElement).click()
+      expect(dropdown.hidden).toBe(false)
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      outside.focus()
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(dropdown.hasAttribute('hidden'), '焦点在菜单外按 Esc 只收 more 下拉').toBe(true)
+      expect(el.shadowRoot!.querySelector('.more-btn')!.getAttribute('aria-expanded'), 'aria-expanded 同步收起').toBe(
+        'false',
+      )
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottom.count(), '不穿透底层模态层').toBe(0)
+      expect(document.activeElement, '焦点在菜单外不抢焦').toBe(outside)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottom.count(), '关闭后底层 Esc 恢复').toBe(1)
+    } finally {
+      bottom.release()
+    }
+  })
+
+  it('焦点在 more 下拉内按 Esc：只收下拉并回焦 more 触发钮，消费不穿透', () => {
+    const bottom = pushBottom()
+    try {
+      const el = mountMore()
+      const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+      moreBtn.click()
+      const firstItem = el.shadowRoot!.querySelector('.more-item') as HTMLElement
+      expect(el.shadowRoot!.activeElement, '打开首焦第一项').toBe(firstItem)
+      // 走文档级共享层通道：焦点在菜单内判定须穿透 shadow
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(el.shadowRoot!.querySelector('.more-dropdown')!.hasAttribute('hidden'), '只收下拉').toBe(true)
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottom.count(), '不穿透底层模态层').toBe(0)
+      expect(el.shadowRoot!.activeElement, '回焦 more 触发钮').toBe(moreBtn)
+    } finally {
+      bottom.release()
+    }
+  })
+
+  it('portal 态（焦点在 portal 下拉内）按 Esc：只收下拉、还原宿主并回焦 more 触发钮', () => {
+    const bottom = pushBottom()
+    try {
+      const el = mountMore({ portal: 'on' })
+      ;(el.shadowRoot!.querySelector('.more-btn') as HTMLElement).click()
+      const host = document.querySelector<HTMLElement>('.oas-portal-tabs-more')
+      expect(host, 'portal 宿主出现').toBeInstanceOf(HTMLElement)
+      const item = host!.shadowRoot!.querySelector<HTMLElement>('.more-item')!
+      item.focus()
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottom.count(), '不穿透底层模态层').toBe(0)
+      expect(document.querySelectorAll('.oas-portal-tabs-more').length, 'portal 宿主随关态回收').toBe(0)
+      const dropdown = el.shadowRoot!.querySelector<HTMLElement>('.more-dropdown')!
+      expect(dropdown.hasAttribute('hidden'), '下拉还原宿主 shadow 并隐藏').toBe(true)
+      expect(el.shadowRoot!.activeElement, '回焦 more 触发钮（跨 portal 宿主）').toBe(
+        el.shadowRoot!.querySelector('.more-btn'),
+      )
+    } finally {
+      bottom.release()
+    }
+  })
+
+  it('反复开关 / update 关闭态 / 断连重连后无幽灵层、无重复消费', () => {
+    const bottom = pushBottom()
+    try {
+      const el = mountMore()
+      const moreBtn = el.shadowRoot!.querySelector('.more-btn') as HTMLElement
+      const dropdown = el.shadowRoot!.querySelector('.more-dropdown') as HTMLElement
+      // 外点关闭：Esc 层随关态释放 → 下一次 Esc 直达底层
+      moreBtn.click()
+      document.body.click()
+      expect(dropdown.hasAttribute('hidden')).toBe(true)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottom.count(), '外点关闭后无幽灵层').toBe(1)
+
+      // update 后处于关闭态（移除 more 属性）：Esc 层幂等释放
+      const before = bottom.count()
+      moreBtn.click()
+      expect(dropdown.hidden).toBe(false)
+      el.removeAttribute('more')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottom.count(), '去掉 more 属性后关闭态无幽灵层').toBe(before + 1)
+
+      // 断连：开态直接移除组件，Esc 层即时释放；重连后再开只消费一层
+      const mid = bottom.count()
+      moreBtn.click()
+      el.remove()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottom.count(), '断连后无幽灵层').toBe(mid + 1)
+
+      const afterConnect = bottom.count()
+      document.body.appendChild(el)
+      ;(el.shadowRoot!.querySelector('.more-btn') as HTMLElement).click()
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(ev.defaultPrevented, '重连后再开 Esc 被消费').toBe(true)
+      expect(el.shadowRoot!.querySelector('.more-dropdown')!.hasAttribute('hidden'), '重连后再开 Esc 收起').toBe(true)
+      expect(bottom.count(), '重连后再开只消费一层').toBe(afterConnect)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottom.count(), '关闭后底层恢复').toBe(afterConnect + 1)
+    } finally {
+      bottom.release()
     }
   })
 })

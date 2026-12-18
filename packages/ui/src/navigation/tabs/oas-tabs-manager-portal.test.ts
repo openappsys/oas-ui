@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { OASTabs } from './index.js'
 
 // manager 右键菜单浮层 portal 接线回归：右键菜单（.ctx-menu）复用宿主 `portal` 属性——
@@ -268,6 +269,105 @@ describe('OASTabs manager 右键菜单 portal 接线', () => {
     expect(keys, 'oas-close 指向换目标后的 b').toEqual(['b'])
     expect(menu.hasAttribute('hidden')).toBe(true)
     expect(portalHosts().length).toBe(0)
+  })
+
+  // ===== 共享 Esc 层：右键菜单开态压栈、Esc 只收菜单不穿透底层；焦点在菜单内回焦对应标签 =====
+  it('共享 Esc 层：焦点在菜单外按 Esc 只收菜单、消费事件不穿透且不抢焦；关闭后底层 Esc 恢复', () => {
+    let bottomClosed = 0
+    const releaseBottom = pushEscapeLayer({
+      name: 'bottom-test',
+      handle: () => {
+        bottomClosed++
+        return true
+      },
+    })
+    try {
+      const el = mount({ 'context-menu': '', portal: 'on' })
+      rightClickTab(el, 'b')
+      const menu = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.ctx-menu')!
+      expect(menu.hidden).toBe(false)
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      outside.focus()
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(menu.hasAttribute('hidden'), '焦点在菜单外按 Esc 只收菜单').toBe(true)
+      expect(portalHosts().length, 'portal 宿主随关态回收').toBe(0)
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottomClosed, '不穿透底层模态层').toBe(0)
+      expect(document.activeElement, '焦点在菜单外不抢焦').toBe(outside)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottomClosed, '关闭后底层 Esc 恢复').toBe(1)
+    } finally {
+      releaseBottom()
+    }
+  })
+
+  it('共享 Esc 层：焦点在菜单内（portal 宿主 shadow）按 Esc 只收菜单并回焦触发右键的标签', () => {
+    let bottomClosed = 0
+    const releaseBottom = pushEscapeLayer({
+      name: 'bottom-test',
+      handle: () => {
+        bottomClosed++
+        return true
+      },
+    })
+    try {
+      const el = mount({ 'context-menu': '', portal: 'on' })
+      rightClickTab(el, 'b')
+      const menu = portalHosts()[0]!.shadowRoot!.querySelector<HTMLElement>('.ctx-menu')!
+      expect(activeInPortal(), '打开即聚焦菜单首项').toBe(menu.querySelector('.ctx-item'))
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(menu.hasAttribute('hidden'), '只收菜单').toBe(true)
+      expect(portalHosts().length, 'portal 宿主随关态回收').toBe(0)
+      expect(ev.defaultPrevented, '消费本次 Esc').toBe(true)
+      expect(bottomClosed, '不穿透底层模态层').toBe(0)
+      expect(el.shadowRoot!.activeElement, '焦点归还触发右键的标签').toBe(
+        el.shadowRoot!.querySelector('[role="tab"][data-value="b"]'),
+      )
+    } finally {
+      releaseBottom()
+    }
+  })
+
+  it('共享 Esc 层：反复开关 / 断连重连后无幽灵层、无重复消费', () => {
+    let bottomClosed = 0
+    const releaseBottom = pushEscapeLayer({
+      name: 'bottom-test',
+      handle: () => {
+        bottomClosed++
+        return true
+      },
+    })
+    try {
+      const el = mount({ 'context-menu': '', portal: 'on' })
+      // 外点关闭：Esc 层随关态释放
+      rightClickTab(el, 'b')
+      document.body.click()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottomClosed, '外点关闭后无幽灵层').toBe(1)
+
+      // 开态断连：Esc 层即时释放，重连后再开只消费一层
+      bottomClosed = 0
+      rightClickTab(el, 'a')
+      el.remove()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottomClosed, '断连后无幽灵层').toBe(1)
+
+      bottomClosed = 0
+      document.body.appendChild(el)
+      rightClickTab(el, 'b')
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.dispatchEvent(ev)
+      expect(ev.defaultPrevented, '重连后再开 Esc 被消费').toBe(true)
+      expect(el.shadowRoot!.querySelector('.ctx-menu')!.hasAttribute('hidden'), '重连后再开 Esc 收起').toBe(true)
+      expect(bottomClosed, '重连后再开只消费一层').toBe(0)
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(bottomClosed, '关闭后底层恢复').toBe(1)
+    } finally {
+      releaseBottom()
+    }
   })
 
   it('visualViewport offsetTop=120、offsetLeft=40：右键菜单夹取落在可视带内', () => {

@@ -12,6 +12,7 @@ import { safeUrl } from '../../shared/safe-url.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import type { OASTabPanel } from './oas-tab-panel.js'
 import { registeredTabsCapabilities, onTabsCapabilityRegistered } from './oas-tabs-capability.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -760,6 +761,8 @@ export class OASTabs extends OASElement {
   private moreOpen = false
   /** more 下拉 portal 会话（缺省 on：开态搬入 body 级宿主；关闭/切 off/断连拆会话还原原位） */
   private morePortal: OverlayPortalSession | null = null
+  /** more 下拉的共享 Esc 层释放句柄（开态压栈、关态/断连幂等释放） */
+  private releaseEscapeLayer: (() => void) | null = null
   /** more 开态滚动/缩放跟随监听标记（随会话幂等挂载/摘除） */
   private moreFollowBound = false
   /** more 滚动/缩放重定位 rAF 句柄（0 = 无待执行帧） */
@@ -814,6 +817,8 @@ export class OASTabs extends OASElement {
       if (dropdown) dropdown.hidden = true
     }
     this.destroyMorePortal()
+    // 共享 Esc 层即时幂等释放（断连后不得留幽灵层吞掉后续 Esc）
+    this.releaseEscape()
     this.unsubCaps?.()
     this.unsubCaps = undefined
     super.disconnectedCallback()
@@ -1495,6 +1500,8 @@ export class OASTabs extends OASElement {
       （类字段引用，重挂不叠）；more 溢出下拉的外点收起交互不失效 */
   protected override onReconnect(): void {
     addOutsideDismiss(this.handleMoreDocClick)
+    // 重连后若 more 下拉仍处于开态则补挂共享 Esc 层（armEscapeLayer 幂等；关闭态为空操作）
+    if (this.moreOpen && this.isConnected) this.armEscapeLayer()
     // 面板 MutationObserver 重建（cleanup 已 disconnect **且置 null**——null 守卫重建生效）
     if (!this.observer) {
       this.observer = new MutationObserver((mutations) => {
@@ -1787,13 +1794,47 @@ export class OASTabs extends OASElement {
     this.visibleMoreItems()[0]?.focus()
   }
 
-  /** 收起下拉并回焦 moreBtn（键盘路径闭环） */
-  private closeMore(): void {
+  /** 收起下拉并回焦 moreBtn（键盘路径闭环）；focus:false 用于共享 Esc 层焦点在菜单外时不抢焦 */
+  private closeMore(opts: { focus?: boolean } = {}): void {
     if (!this.moreOpen) return
     this.moreOpen = false
     this.syncMoreDropdown()
+    if (opts.focus === false) return
     const moreBtn = this.shadow.querySelector('.more-btn') as HTMLButtonElement | null
     moreBtn?.focus({ preventScroll: true })
+  }
+
+  /** 真实焦点是否落在 more 下拉面板或 more 触发钮内（拆会话前先判定，兼容 portal 与原位两种形态） */
+  private isFocusWithinMore(): boolean {
+    const active = this.activeDeep() as HTMLElement | null
+    if (!active) return false
+    const moreBtn = this.shadow.querySelector('.more-btn')
+    if (moreBtn && (active === moreBtn || moreBtn.contains(active))) return true
+    const dropdown = this.moreQuery<HTMLElement>('.more-dropdown')
+    return !!dropdown && (active === dropdown || dropdown.contains(active))
+  }
+
+  /**
+   * 压入共享 Esc 层（对齐 breadcrumb / dropdown 配方）：焦点在菜单外时按 Esc 也只收 more 下拉
+   * （不抢焦），消费后不穿透底层 modal/drawer；焦点在菜单/触发钮内则回焦触发钮。
+   */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'tabs-more',
+      active: () => this.moreOpen,
+      handle: () => {
+        const focusInMore = this.isFocusWithinMore()
+        this.closeMore({ focus: focusInMore })
+        return true
+      },
+    })
+  }
+
+  /** 幂等释放共享 Esc 层并置空，防幽灵层吞掉后续 Esc */
+  private releaseEscape(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
   }
 
   /** 下拉容器键盘导航（监听挂下拉节点上，portal 态随节点搬运存活；焦点经下钻取真实值） */
@@ -1933,6 +1974,9 @@ export class OASTabs extends OASElement {
     if (!dropdown || !moreBtn) return
     dropdown.hidden = !this.moreOpen
     moreBtn.setAttribute('aria-expanded', String(this.moreOpen))
+    // 共享 Esc 层随开态配平：开态且已连接时压栈（幂等），关闭态/断连态幂等释放（重连后 update 补挂）
+    if (this.moreOpen && this.isConnected) this.armEscapeLayer()
+    else this.releaseEscape()
     if (this.moreOpen) {
       this.renderMoreDropdown()
       // portal 落位先行（先搬移后聚焦：先聚焦后搬移会跨 shadow 丢焦点——select 同款次序）

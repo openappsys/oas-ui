@@ -3,6 +3,7 @@ import type { OASTabPanel } from './oas-tab-panel.js'
 import type { TabsManagerCapability } from './oas-tabs.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { getViewportRect } from '../../overlay/floating/index.js'
 
 /**
@@ -154,6 +155,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
   private ctxSwallowedUpAt = 0
   /** 右键菜单 portal 会话（缺省 on：打开态把菜单搬入 body 级宿主；关闭/断连拆会话还原原位） */
   private ctxPortal: OverlayPortalSession | null = null
+  /** 右键菜单的共享 Esc 层释放句柄（开态压栈、关态/断连幂等释放） */
+  private releaseEscapeLayer: (() => void) | null = null
   /** 已绑定稳定 tablist / 文档级监听的标志（重连幂等） */
   private bound = false
 
@@ -167,12 +170,16 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
   hostConnected(): void {
     this.injectStyle()
     this.bindTablist()
+    // 重连后若右键菜单仍处于开态则补挂共享 Esc 层（armEscapeLayer 幂等；关闭态为空操作）
+    if (this.isCtxMenuOpen() && this.host.isConnected) this.armEscapeLayer()
   }
 
   /** 宿主断开：解绑稳定节点/文档级监听、收起浮层（重连后 hostConnected 重绑） */
   hostDisconnected(): void {
     this.unbindTablist()
     if (this.ctxMenuEl) this.ctxMenuEl.hidden = true
+    // 共享 Esc 层即时幂等释放（断连后不得留幽灵层）
+    this.releaseEscape()
     // 打开态断连：回收 portal 会话——面板还原 detached shadow（隐藏态）、body 级宿主移除，不留孤儿
     this.destroyCtxPortal()
   }
@@ -195,9 +202,9 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     tablist.addEventListener('dblclick', this.onTablistDblClick)
     tablist.addEventListener('contextmenu', this.onTablistContextMenu)
     tablist.addEventListener('pointerdown', this.onTablistPointerDown)
-    // context-menu 弹层外部点击 / Escape 关闭（宿主 document 级，composed 跨 shadow）
+    // context-menu 弹层外部点击关闭（宿主 document 级，composed 跨 shadow）；
+    // Escape 改由共享 Esc 层统一收口（开态 pushEscapeLayer，不裸挂 document keydown）
     addOutsideDismiss(this.onDocClick)
-    document.addEventListener('keydown', this.onDocKey)
   }
 
   private unbindTablist(): void {
@@ -208,7 +215,6 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     tablist?.removeEventListener('contextmenu', this.onTablistContextMenu)
     tablist?.removeEventListener('pointerdown', this.onTablistPointerDown)
     removeOutsideDismiss(this.onDocClick)
-    document.removeEventListener('keydown', this.onDocKey)
   }
 
   // ==================== 渲染挂接（核心 update 逐 tab 调用） ====================
@@ -386,11 +392,7 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
         })
         item.addEventListener('keydown', (e) => {
           const ke = e as KeyboardEvent
-          if (ke.key === 'Escape') {
-            ke.preventDefault()
-            this.hideContextMenu()
-            return
-          }
+          // Escape 交给共享 Esc 层统一消费（收菜单 + 焦点归还 + preventDefault 不穿透）
           // menu 模式 roving：方向键/Home/End 在菜单项间移动（与 more-dropdown 一致）
           if (ke.key === 'ArrowDown' || ke.key === 'ArrowUp' || ke.key === 'Home' || ke.key === 'End') {
             ke.preventDefault()
@@ -447,6 +449,70 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     menu.style.left = `${left}px`
     menu.style.top = `${top}px`
     menu.querySelector<HTMLElement>('.ctx-item')?.focus({ preventScroll: true })
+    // 开态压入共享 Esc 层（幂等：重复右键换目标复用同一层）
+    this.armEscapeLayer()
+  }
+
+  // ==================== 右键菜单共享 Esc 层 ====================
+
+  /** 右键菜单当前是否打开 */
+  private isCtxMenuOpen(): boolean {
+    return !!this.ctxMenuEl && !this.ctxMenuEl.hidden
+  }
+
+  /** 真实焦点下钻（沿 document.activeElement 逐层穿透 open shadow / portal 宿主） */
+  private activeDeep(): Element | null {
+    let e: Element | null = this.host.ownerDocument.activeElement
+    while (e instanceof HTMLElement && e.shadowRoot && e.shadowRoot.activeElement) {
+      e = e.shadowRoot.activeElement
+    }
+    return e
+  }
+
+  /** 真实焦点是否落在右键菜单内（兼容 portal 与原位两种形态） */
+  private isFocusWithinMenu(): boolean {
+    const menu = this.ctxMenuEl
+    if (!menu || menu.hidden) return false
+    const active = this.activeDeep()
+    return !!active && (active === menu || menu.contains(active))
+  }
+
+  /** 回焦触发右键的标签（失效时回退 tablist 当前 roving / 选中标签） */
+  private focusCtxTarget(): void {
+    const root = this.host.shadowRoot
+    const tablist = root?.querySelector('.tablist')
+    if (!tablist) return
+    const tabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"][data-value]')]
+    const target =
+      tabs.find((t) => t.getAttribute('data-value') === this.ctxMenuValue) ??
+      tablist.querySelector<HTMLElement>('[role="tab"][tabindex="0"]') ??
+      tabs.find((t) => t.getAttribute('aria-selected') === 'true') ??
+      tabs[0]
+    target?.focus({ preventScroll: true })
+  }
+
+  /**
+   * 压入共享 Esc 层：焦点在菜单外按 Esc 也只收菜单（不抢焦），消费后不穿透底层 modal/drawer；
+   * 焦点在菜单内则回焦触发右键的标签。
+   */
+  private armEscapeLayer(): void {
+    if (this.releaseEscapeLayer) return
+    this.releaseEscapeLayer = pushEscapeLayer({
+      name: 'tabs-context',
+      active: () => this.isCtxMenuOpen(),
+      handle: () => {
+        const focusInMenu = this.isFocusWithinMenu()
+        this.hideContextMenu()
+        if (focusInMenu) this.focusCtxTarget()
+        return true
+      },
+    })
+  }
+
+  /** 幂等释放共享 Esc 层并置空，防幽灵层吞掉后续 Esc */
+  private releaseEscape(): void {
+    this.releaseEscapeLayer?.()
+    this.releaseEscapeLayer = null
   }
 
   // ==================== 右键菜单 portal 会话 ====================
@@ -513,6 +579,7 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     // 先置 hidden 再拆会话：还原路径全程隐藏态，无可见闪动
     if (this.ctxMenuEl) this.ctxMenuEl.hidden = true
     this.destroyCtxPortal()
+    this.releaseEscape()
   }
 
   private onDocClick = (e: Event): void => {
@@ -534,10 +601,6 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
       return
     }
     this.hideContextMenu()
-  }
-
-  private onDocKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') this.hideContextMenu()
   }
 
   /** 右键菜单操作：new 通知 oas-add（与 addable + 按钮同契约）；关闭族按目标集合逐个通知 oas-close{key} */

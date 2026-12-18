@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：tabs 系浮层 Esc 层补齐与嵌入边界契约收尾
+
+- 形态：① `oas-tabs`「更多」下拉与 `oas-tabs-manager` 标签右键菜单接入共享 `overlay-stack` Esc 层（开态压栈，Esc 优先收起菜单并消费事件不穿透底层 modal/drawer，焦点在菜单内时回焦对应触发器，关闭/断连幂等释放无幽灵层）。② 中英《响应式布局》指南补记嵌入边界契约：`menubar` 保持工具栏级局部 `absolute` 子菜单（级联与 `barEl.mouseleave` 耦合，卡片内菜单应使用 `oas-dropdown` / `oas-navigation-menu`）、`slider` 值气泡保持原位 `absolute`、`float-button` 菜单态与 `speed-dial` 气泡因固定宿主天然防裁、非模态浮层 `top-layer` 后端保持 `modal`/`drawer` opt-in 试点。
+- 边界与不做项：`menubar` 多级子菜单 portal 化（需重写级联悬停/键盘引擎，副作用大且场景属反模式）、非模态浮层全面 `top-layer` 化（避免顶层栈序与 `overlay-z` 账本冲突及平台差异）、`slider` 值气泡 portal 化（避免拖拽 60fps 跨 shadow 开销）、竖排物理方位翻转、缩放画布等比缩放、跨 iframe/document、第三方 z-index 竞争均不做；不改变 `tabs` 既有公开属性/事件契约。
+- 验收：普通与 `top-layer` modal 内打开 `tabs` more 下拉 / 标签右键菜单，无论焦点在菜单内还是菜单外，按 Esc 均只收起菜单、底层 modal 保持打开、焦点按规则归还；关闭/断连后无幽灵 Esc 层；全量单测 + 受影响套件三引擎 e2e + 静态门禁全绿。
+
+---
+
 ## 未发布：锚定浮层默认 portal 统一与嵌入布局契约校准
 
 - 形态：① `oas-popover` / `oas-tooltip` / `oas-hover-card` / `oas-command` / `oas-tour` 新增 `portal` 属性（缺省 `on`，`off` 回退原位），未设 `append-to` 且直连 document 打开时经共享 `mountOverlayPortal` 挂入全屏感知的默认宿主（逃逸祖先 `transform` / `filter` / `backdrop-filter` / `overflow: hidden` 捕获与裁剪）；显式 `append-to` 优先，SSR 与内嵌他组件 shadow（`getRootNode() !== document`）恒原位。② `oas-breadcrumb` 折叠「…」与项级下拉菜单新增 `portal`（缺省 `on`）接入共享 portal（本段先立项，后续实现）。③ 中英《响应式布局》指南校准默认 portal 覆盖清单、视口/容器锚定豁免清单、`floating-panel` 原位 `absolute` 定位描述及已知边界（后续实现）。④ `oas-modal` 焦点陷阱与 `overlay-inert` 统一复用 `collectLogicalPortalHosts` 逻辑子树活跃 portal 宿主收集，修复模态内子组件默认 portal 浮层 Tab 被误判逃逸拉回或顶层逃逸。⑤ `oas-modal` 焦点陷阱在合并圈边界让位内层自带 Tab 陷阱的子浮层（`popover[trap-focus]` / `popover[modal]`、`command`），避免监听序差异致内层浮层被拉出误关；`oas-breadcrumb` 下拉接入共享 Esc 层（焦点在菜单外按 Esc 仅收菜单不抢焦，`update` 重建不打乱既有 Esc 层栈位）并在断连时清空展开态，提供 `closeDropdowns()`；`oas-modal` 断开重连幂等重绑全局监听（Tab 陷阱 / `confirm-on-enter` / 指针原点 / `resize`）；`oas-modal` 关闭边沿级联收起逻辑子树内非模态子浮层（覆盖 light DOM 与子组件 shadow 内自建浮层：`open` 属性族静默移除、`select` / `tree-select` 受控与非受控双模写 `open=false` 收起、`command` 调 `closeSilent()` 不抢焦不回派、`breadcrumb` 调 `closeDropdowns()`），嵌套 `oas-modal` / `oas-drawer` 不连带关闭。
