@@ -896,6 +896,9 @@ onMounted(() => {
 | `--oas-popover-arrow-width` | `12px` |
 | `--oas-popover-bg`（派生） | `var(--oas-color-bg)` |
 | `--oas-popover-border`（派生） | `var(--oas-color-border)` |
+| `--oas-popover-font-size`（派生） | `var(--oas-font-size-md)` |
+| `--oas-popover-min-width` | `200px` |
+| `--oas-popover-padding`（派生） | `var(--oas-space-4)` |
 | `--oas-popover-radius`（派生） | `var(--oas-radius-md)` |
 | `--oas-popover-shadow`（派生） | `var(--oas-shadow-md)` |
 

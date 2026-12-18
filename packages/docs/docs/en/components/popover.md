@@ -887,6 +887,9 @@ onMounted(() => {
 | `--oas-popover-arrow-width` | `12px` |
 | `--oas-popover-bg` (derived) | `var(--oas-color-bg)` |
 | `--oas-popover-border` (derived) | `var(--oas-color-border)` |
+| `--oas-popover-font-size` (derived) | `var(--oas-font-size-md)` |
+| `--oas-popover-min-width` | `200px` |
+| `--oas-popover-padding` (derived) | `var(--oas-space-4)` |
 | `--oas-popover-radius` (derived) | `var(--oas-radius-md)` |
 | `--oas-popover-shadow` (derived) | `var(--oas-shadow-md)` |
 

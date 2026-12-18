@@ -21982,7 +21982,7 @@
             {
               "name": "--oas-popover-padding",
               "description": "默认 var(--oas-space-4)",
-              "visibility": "private",
+              "visibility": "public",
               "derived": true,
               "formula": "var(--oas-space-4)",
               "defaultToken": "--oas-space-4"
@@ -21990,7 +21990,7 @@
             {
               "name": "--oas-popover-min-width",
               "description": "默认 200px",
-              "visibility": "private"
+              "visibility": "public"
             },
             {
               "name": "--oas-glass-blur",
@@ -22005,7 +22005,7 @@
             {
               "name": "--oas-popover-font-size",
               "description": "默认 var(--oas-font-size-md)",
-              "visibility": "private",
+              "visibility": "public",
               "derived": true,
               "formula": "var(--oas-font-size-md)",
               "defaultToken": "--oas-font-size-md"

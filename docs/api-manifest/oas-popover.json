@@ -408,7 +408,7 @@
     {
       "name": "--oas-popover-padding",
       "default": "var(--oas-space-4)",
-      "visibility": "private",
+      "visibility": "public",
       "derived": true,
       "formula": "var(--oas-space-4)",
       "defaultToken": "--oas-space-4"
@@ -416,7 +416,7 @@
     {
       "name": "--oas-popover-min-width",
       "default": "200px",
-      "visibility": "private"
+      "visibility": "public"
     },
     {
       "name": "--oas-glass-blur",
@@ -431,7 +431,7 @@
     {
       "name": "--oas-popover-font-size",
       "default": "var(--oas-font-size-md)",
-      "visibility": "private",
+      "visibility": "public",
       "derived": true,
       "formula": "var(--oas-font-size-md)",
       "defaultToken": "--oas-font-size-md"

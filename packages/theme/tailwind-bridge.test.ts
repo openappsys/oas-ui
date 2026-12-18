@@ -21,7 +21,7 @@ function stripComments(css: string): string {
 
 /** index.css 中定义的全部 `--oas-*` 变量名（light / dark / high-contrast 合并） */
 function definedTokens(css: string): Set<string> {
-  return new Set([...stripComments(css).matchAll(/(--oas-[a-z0-9-]+)\s*:/g)].map((m) => m[1]!))
+  return new Set([...stripComments(css).matchAll(/(--oas-[a-z0-9_-]+)\s*:/g)].map((m) => m[1]!))
 }
 
 /** 取 `@theme ... {` 块的指令头与块体（不支持嵌套花括号，本文件无嵌套） */
@@ -69,7 +69,7 @@ describe('@oas-ui/theme/tailwind.css（Tailwind v4 token 桥）', () => {
   })
 
   it('每个 var(--oas-*) 引用的 token 都在 index.css 中真实存在', () => {
-    const refs = decls.flatMap((d) => [...d.value.matchAll(/var\((--oas-[a-z0-9-]+)\)/g)].map((m) => m[1]!))
+    const refs = decls.flatMap((d) => [...d.value.matchAll(/var\((--oas-[a-z0-9_-]+)\)/g)].map((m) => m[1]!))
     expect(refs.length).toBe(decls.length)
     const missing = refs.filter((name) => !tokens.has(name))
     expect(missing, `引用了不存在的 token：${missing.join(', ')}`).toEqual([])
@@ -82,7 +82,7 @@ describe('@oas-ui/theme/tailwind.css（Tailwind v4 token 桥）', () => {
     expect(clean).not.toMatch(/\bhsla?\(/)
     expect(clean).not.toMatch(/\b(?:oklch|oklab|lab|lch)\(/)
     for (const d of decls) {
-      expect(d.value, `${d.key} 的值必须是单一 var(--oas-*) 引用：${d.value}`).toMatch(/^var\(--oas-[a-z0-9-]+\)$/)
+      expect(d.value, `${d.key} 的值必须是单一 var(--oas-*) 引用：${d.value}`).toMatch(/^var\(--oas-[a-z0-9_-]+\)$/)
     }
   })
 
@@ -122,6 +122,7 @@ describe('@oas-ui/theme/tailwind.css（Tailwind v4 token 桥）', () => {
       '--spacing-4',
       '--spacing-5',
       '--spacing-6',
+      '--spacing-8',
       '--text-xs',
       '--text-sm',
       '--text-md',
@@ -130,6 +131,33 @@ describe('@oas-ui/theme/tailwind.css（Tailwind v4 token 桥）', () => {
     ]
     const missing = required.filter((k) => !keys.has(k))
     expect(missing, `缺少语义槽：${missing.join(', ')}`).toEqual([])
+  })
+
+  it('间距数值档像素严格对齐 Tailwind 标准（防同名后缀错位）', () => {
+    // index.css 里的 --oas-space-* 像素字面量
+    const spacePx = new Map<string, number>()
+    for (const m of stripComments(themeCss).matchAll(/(--oas-space-[0-9]+(?:_[0-9]+)?)\s*:\s*([0-9.]+)px\s*;/g)) {
+      if (!spacePx.has(m[1]!)) spacePx.set(m[1]!, Number(m[2]!))
+    }
+    expect(spacePx.size, 'index.css 应可解析出 --oas-space-* 像素档').toBeGreaterThan(0)
+
+    // Tailwind 数值间距档 1..6 / 8 的标准像素
+    const expected: Record<string, number> = { '1': 4, '2': 8, '3': 12, '4': 16, '5': 20, '6': 24, '8': 32 }
+    const spacingDecls = decls.filter((d) => d.key.startsWith('--spacing-'))
+    expect(spacingDecls.map((d) => d.key).sort()).toEqual(
+      Object.keys(expected)
+        .map((n) => `--spacing-${n}`)
+        .sort(),
+    )
+    for (const d of spacingDecls) {
+      const n = /^--spacing-(\d+)$/.exec(d.key)?.[1]
+      expect(n, `间距键须为数值档：${d.key}`).toBeTruthy()
+      const token = /^var\((--oas-space-[a-z0-9_]+)\)$/.exec(d.value)?.[1]
+      expect(token, `${d.key} 必须引用 --oas-space-* token`).toBeTruthy()
+      const px = spacePx.get(token!)
+      expect(px, `${d.key} → ${token} 在 index.css 中无 px 字面量`).toBeTypeOf('number')
+      expect(px, `${d.key} 解析为 ${px}px，Tailwind 标准应为 ${expected[n!]}px`).toBe(expected[n!])
+    }
   })
 
   it('package.json 的 exports 与 files 同步暴露 tailwind.css', () => {

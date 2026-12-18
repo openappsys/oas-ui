@@ -26,7 +26,8 @@
  * 不编造。
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'node:fs'
-import { join, relative, dirname, basename } from 'node:path'
+import { join, relative, dirname, basename, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { API } from 'typescript/unstable/sync'
 import * as tsast from 'typescript/unstable/ast'
@@ -55,11 +56,68 @@ const THEME_TOKENS = (() => {
 const NON_OUTLET_FAMILY =
   /^--oas-(space|radius|font|ease|color|shadow|z|control-height|transition|line-height|touch-target)-/
 
+/** `## API` 表格里 CSS 变量表头的规范化词表（与 gen.mjs 保持一致） */
+const API_CSS_VAR_HEADERS = new Set(['css 变量', 'css variable', 'css variables', '变量', 'variable'])
+const API_TAG_RE = /^oas-[a-z0-9-]+$/
+
 /**
- * 文档语料中已说明的 CSS 变量（docs/api-descriptions.{zh,en}.json 的 cssVars 键）。
- * 用于公开性判定兜底：已写进 `## API` 表的 `--oas-*` 变量绝不判 private。
+ * 从单页组件文档 markdown 的 `## API` 章节解析 CSS 变量表已列出的变量名。
+ * 返回 `${tag}:${varName}` 集合（按 `### oas-xxx` 小节归属，缺省归属 primaryTag）。
+ * 兼容生成态变量名后缀 `（派生）` / `(derived)`——只取首列里的 `--oas-*` 变量名本体。
  */
-const DOCUMENTED_CSS_VARS = (() => {
+export function publishedCssVarsFromMarkdown(markdown, primaryTag) {
+  const out = new Set()
+  const lines = markdown.split(/\r?\n/)
+  const isSeparator = (line) => /^\|[\s\-:|]+$/.test((line ?? '').trim())
+  const splitRow = (line) => {
+    const body = line.trim().replace(/^\|/, '').replace(/\|$/, '')
+    return body.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim())
+  }
+  const normHeader = (cell) =>
+    cell
+      .replace(/^`+|`+$/g, '')
+      .trim()
+      .toLowerCase()
+  let inApi = false
+  let currentTag = API_TAG_RE.test(primaryTag ?? '') ? primaryTag : null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^##\s+/.test(line)) {
+      inApi = /^##\s+API\b/.test(line.trim())
+      continue
+    }
+    if (!inApi) continue
+    const heading = /^###\s+(oas-[a-z0-9-]+)\s*$/.exec(line.trim())
+    if (heading) {
+      currentTag = heading[1]
+      continue
+    }
+    if (!line.trim().startsWith('|') || !isSeparator(lines[i + 1])) continue
+    const header = splitRow(line)
+    i += 2 // 跳过表头行与分隔行
+    const isCssVarTable = API_CSS_VAR_HEADERS.has(normHeader(header[0] ?? ''))
+    const tag = currentTag
+    while (i < lines.length && lines[i].trim().startsWith('|')) {
+      if (isCssVarTable && !isSeparator(lines[i])) {
+        const cells = splitRow(lines[i])
+        const name = /(--oas-[a-z0-9-]+)/.exec(cells[0] ?? '')?.[1]
+        if (name && tag) out.add(`${tag}:${name}`)
+      }
+      i++
+    }
+    i--
+  }
+  return out
+}
+
+/**
+ * 已发布公开 CSS 变量集合（sticky-public：已发布契约绝不静默删榜），来源：
+ * 1) docs/api-descriptions.{zh,en}.json 的 cssVars 说明键；
+ * 2) 既有组件文档（zh/en components/*.md）`## API` CSS 变量表中已列出的变量名。
+ * 命中集合的变量一律判 public；只有「无说明 + 未在既有 `## API` 表发布 + 仅内部非 `:host`
+ * 选择器声明」才判 private。
+ */
+const PUBLISHED_CSS_VARS = (() => {
   const set = new Set()
   for (const file of ['api-descriptions.zh.json', 'api-descriptions.en.json']) {
     try {
@@ -69,6 +127,26 @@ const DOCUMENTED_CSS_VARS = (() => {
       }
     } catch {
       // 语料缺失（如脱离主仓的最小夹具）不阻断扫描
+    }
+  }
+  const docsDirs = [
+    join(ROOT, 'packages', 'docs', 'docs', 'components'),
+    join(ROOT, 'packages', 'docs', 'docs', 'en', 'components'),
+  ]
+  for (const dir of docsDirs) {
+    let files = []
+    try {
+      files = readdirSync(dir).filter((f) => f.endsWith('.md'))
+    } catch {
+      continue
+    }
+    for (const file of files) {
+      try {
+        const md = readFileSync(join(dir, file), 'utf8')
+        for (const key of publishedCssVarsFromMarkdown(md, `oas-${file.replace(/\.md$/, '')}`)) set.add(key)
+      } catch {
+        // 单文件读取失败不阻断扫描
+      }
     }
   }
   return set
@@ -173,12 +251,12 @@ function cssDeclarationContexts(masked, name) {
 /**
  * 公开性判定（保守、可解释）：
  * - `--_` 前缀 → 内部约定私有；
- * - 文档语料已说明 → public；
+ * - 已发布（文档语料有说明，或既有 `## API` 表已列出）→ public；
  * - 仅在组件内部选择器声明（没有任何 `:host` 声明）→ private；
  * - 纯 var() 出口（组件内未声明，靠 fallback/继承定制）或任一 `:host` 声明 → public。
  */
 function cssVarVisibility(name, tag, maskedSource) {
-  if (DOCUMENTED_CSS_VARS.has(`${tag}:${name}`)) return 'public'
+  if (PUBLISHED_CSS_VARS.has(`${tag}:${name}`)) return 'public'
   if (/^--_/.test(name) || /^--oas-_/.test(name)) return 'private'
   const contexts = cssDeclarationContexts(maskedSource, name)
   if (contexts.length === 0) return 'public'
@@ -1499,4 +1577,6 @@ function main() {
   console.log(`=> 已写入 ${relative(ROOT, OUT_DIR)}/（按组件拆分）`)
 }
 
-main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main()
+}

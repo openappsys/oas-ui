@@ -26,7 +26,7 @@
   --color-success: var(--oas-color-success);
   --color-warning: var(--oas-color-warning);
   --color-danger: var(--oas-color-danger);
-  /* 主题只提供 info 的文字安全档 token，语义 info 色统一映射到该档 */
+  /* 主题无独立 info 实底 token，只提供 info 的文字安全档；与组件 info 语义档一致 */
   --color-info: var(--oas-color-info-text);
 
   /* ---------- 圆角档 ---------- */
@@ -36,13 +36,17 @@
   --radius-lg: var(--oas-radius-lg);
   --radius-xl: var(--oas-radius-xl);
 
-  /* ---------- 间距档（4px 基准整数档；半档 6/10/20px 仍直接使用 --oas-space-* 变量） ---------- */
-  --spacing-1: var(--oas-space-1);
-  --spacing-2: var(--oas-space-2);
-  --spacing-3: var(--oas-space-3);
-  --spacing-4: var(--oas-space-4);
-  --spacing-5: var(--oas-space-5);
-  --spacing-6: var(--oas-space-6);
+  /* ---------- 间距档 ----------
+     Tailwind 数值档 1..6/8 的标准像素是 4/8/12/16/20/24/32px，必须与宿主既有布局一致；
+     OAS-UI 的 20px 在 --oas-space-4_5、24px 在 --oas-space-5、32px 在 --oas-space-6，
+     故 5/6/8 档按像素对齐映射（不按同名后缀硬套）。 */
+  --spacing-1: var(--oas-space-1); /* 4px */
+  --spacing-2: var(--oas-space-2); /* 8px */
+  --spacing-3: var(--oas-space-3); /* 12px */
+  --spacing-4: var(--oas-space-4); /* 16px */
+  --spacing-5: var(--oas-space-4_5); /* 20px（对齐 Tailwind 5 档） */
+  --spacing-6: var(--oas-space-5); /* 24px（对齐 Tailwind 6 档） */
+  --spacing-8: var(--oas-space-6); /* 32px（对齐 Tailwind 8 档） */
 
   /* ---------- 字号档 ---------- */
   --text-xs: var(--oas-font-size-xs);

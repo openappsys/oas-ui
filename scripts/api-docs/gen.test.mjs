@@ -22,6 +22,7 @@ const ROOT = resolve(SCRIPT_DIR, '..', '..')
 
 const { buildTagSection, formatState, renderAccessibilityMatrix, renderAntiPatterns, rewriteSection, tagRows } =
   await import('./gen.mjs')
+const { publishedCssVarsFromMarkdown } = await import('./scan.mjs')
 
 /** 最小 tagRows 结果 fixture（attrs/events/slots/cssVars 与新增字段） */
 function fixture(extra = {}) {
@@ -236,6 +237,60 @@ test('CSS 变量表：私有变量不进公开表、派生变量标（派生）�
   const en = buildTagSection('oas-demo', g, 'en')
   assert.ok(en.includes('| `--oas-demo-color` (derived) | `var(--oas-color-primary)` |'))
   assert.ok(en.includes('| `--oas-demo-size` | `12px` |'))
+})
+
+test('已发布变量集合：解析既有 `## API` CSS 变量表（含派生后缀/英文表头），非 API 表忽略', () => {
+  const md = [
+    '# Demo',
+    '',
+    '## API',
+    '',
+    '### oas-demo',
+    '',
+    '#### CSS 变量',
+    '',
+    '| CSS 变量 | 默认值 |',
+    '| --- | --- |',
+    '| `--oas-demo-pad` | `var(--oas-space-2)` |',
+    '| `--oas-demo-color`（派生） | `var(--oas-color-primary)` |',
+    '',
+    '#### Other',
+    '',
+    '| 属性 | 默认值 |',
+    '| --- | --- |',
+    '| `--oas-not-a-var-table` | `x` |',
+    '',
+    '## Next',
+    '',
+    '| CSS 变量 | 默认值 |',
+    '| --- | --- |',
+    '| `--oas-outside-api` | `x` |',
+  ].join('\n')
+  assert.deepEqual([...publishedCssVarsFromMarkdown(md, 'oas-demo')].sort(), [
+    'oas-demo:--oas-demo-color',
+    'oas-demo:--oas-demo-pad',
+  ])
+  const en = [
+    '## API',
+    '',
+    '### oas-demo-bar',
+    '',
+    '| CSS Variable | Default |',
+    '| --- | --- |',
+    '| `--oas-demo-bar-width` (derived) | `var(--oas-space-4)` |',
+  ].join('\n')
+  assert.deepEqual([...publishedCssVarsFromMarkdown(en, 'oas-demo')], ['oas-demo-bar:--oas-demo-bar-width'])
+})
+
+test('sticky-public：已发布但无说明的 popover 变量保持 public，内部中间量仍为 private', () => {
+  const popover = tagRows('oas-popover', 'zh').cssVars.map((v) => v.name)
+  for (const name of ['--oas-popover-padding', '--oas-popover-min-width', '--oas-popover-font-size']) {
+    assert.ok(popover.includes(name), `${name} 是已发布公开定制口，不得从文档表删榜`)
+  }
+  const badge = tagRows('oas-badge', 'zh').cssVars.map((v) => v.name)
+  assert.ok(!badge.includes('--oas-diag-pin'))
+  const marquee = tagRows('oas-marquee', 'zh').cssVars.map((v) => v.name)
+  assert.ok(!marquee.includes('--oas-marquee-duration'))
 })
 
 test('部件表：按 manifest visualProps 补视觉属性列，重复生成幂等、未标注零漂移', () => {
