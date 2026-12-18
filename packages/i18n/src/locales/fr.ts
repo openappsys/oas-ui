@@ -536,6 +536,11 @@ export const fr: LocaleMessages = {
   'datePicker.shortcutThisQuarter': 'Ce trimestre',
 
   // conversation (famille conversation)
+  'citation.trigger': 'Citation {number} : {title}',
+  'citation.triggerMulti': 'Citation {number} : {title} ({count} sources)',
+  'citation.cardLabel': 'Détails de la source : {title}',
+  'citation.cardLabelMulti': 'Détails de la source : {title} ({count} sources)',
+  'citation.empty': 'Aucune source',
   'bubble.loading': 'En train d’écrire…',
   'bubble.reactions': 'Réactions',
   'attachment.remove': 'Supprimer {name}',

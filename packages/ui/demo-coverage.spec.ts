@@ -849,6 +849,21 @@ const COMPONENT_STEPS: Record<string, Array<[string, string, string?]>> = {
       'DOM click：oas-submit 后 message 浮层可能拦截真实点击 → oas-resolve',
     ],
   ],
+  citation: [
+    // 受控写 open 静默吸收；事件探针走内部 hover/click 通道（hover 打开延迟 150ms 须显式等）
+    [
+      'oas-citation:not([disabled]):not([data-empty]) [part="trigger"]',
+      'hover',
+      '悬停触发器 → 延迟打开 → oas-open-change',
+    ],
+    ['wait:260', 'wait', '等 150ms 悬停打开延迟走完'],
+    [
+      'oas-citation:not([disabled]):not([data-empty]) [part="trigger"]',
+      'click',
+      '点触发器 → oas-click（并切换开合 → oas-open-change）',
+    ],
+    ['wait:80', 'wait'],
+  ],
   'message-scroller': [
     [
       'oas-message-scroller',

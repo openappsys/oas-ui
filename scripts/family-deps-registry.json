@@ -24,6 +24,11 @@
   "leafLayer": "shared",
   "edges": [
     {
+      "from": "conversation",
+      "to": "overlay",
+      "reason": "citation 出处预览卡消费 overlay/floating 浮层定位内核（computePosition / getViewportRect 可视带定位）"
+    },
+    {
       "from": "commerce",
       "to": "feedback",
       "reason": "sku 弹层承载复用 oas-bottom-sheet（2026-11-25 复用权衡 review 登记的设计内跨组件依赖）"

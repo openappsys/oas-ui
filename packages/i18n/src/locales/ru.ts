@@ -535,6 +535,11 @@ export const ru: LocaleMessages = {
   'datePicker.shortcutThisQuarter': 'В этом квартале',
 
   // conversation (семейство диалогов)
+  'citation.trigger': 'Ссылка {number}: {title}',
+  'citation.triggerMulti': 'Ссылка {number}: {title} ({count} источников)',
+  'citation.cardLabel': 'Сведения об источнике: {title}',
+  'citation.cardLabelMulti': 'Сведения об источнике: {title} ({count} источников)',
+  'citation.empty': 'Нет источника',
   'bubble.loading': 'Печатает…',
   'bubble.reactions': 'Реакции',
   'attachment.remove': 'Удалить {name}',

@@ -38870,6 +38870,234 @@
     },
     {
       "kind": "javascript-module",
+      "path": "./dist/conversation/citation/oas-citation.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "OASCitation",
+          "tagName": "oas-citation",
+          "customElement": true,
+          "attributes": [
+            {
+              "name": "variant"
+            },
+            {
+              "name": "number",
+              "default": ""
+            },
+            {
+              "name": "source",
+              "default": ""
+            },
+            {
+              "name": "sources",
+              "default": ""
+            },
+            {
+              "name": "open"
+            },
+            {
+              "name": "portal",
+              "type": {
+                "text": "string"
+              },
+              "default": "on"
+            },
+            {
+              "name": "append-to",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "oas-open-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "{ open: openTransition }"
+            },
+            {
+              "name": "oas-click",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "{ number: this.effectiveNumber(sources), source: { ...first }, sources: sources.map((source) => ({ ...source })), originalEvent: e, } satisfies CitationClickDetail"
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            },
+            {
+              "name": "description"
+            },
+            {
+              "name": "icon"
+            },
+            {
+              "name": "title"
+            }
+          ],
+          "parts": [
+            {
+              "name": "card"
+            },
+            {
+              "name": "host"
+            },
+            {
+              "name": "icon",
+              "visualProps": [
+                "variant"
+              ]
+            },
+            {
+              "name": "label",
+              "visualProps": [
+                "variant"
+              ]
+            },
+            {
+              "name": "number",
+              "visualProps": [
+                "disabled",
+                "variant"
+              ]
+            },
+            {
+              "name": "source"
+            },
+            {
+              "name": "source-link"
+            },
+            {
+              "name": "source-title"
+            },
+            {
+              "name": "trigger",
+              "visualProps": [
+                "disabled",
+                "variant"
+              ]
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "source",
+              "type": {
+                "text": "CitationSource | null | undefined"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "sources",
+              "type": {
+                "text": "CitationSource[] | null | undefined"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "number",
+              "type": {
+                "text": "number | string | null | undefined"
+              },
+              "privacy": "public"
+            },
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "public"
+            }
+          ],
+          "cssProperties": [
+            {
+              "name": "--oas-citation-number-size",
+              "description": "默认 0.75em",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-citation-radius",
+              "description": "默认 var(--oas-radius-full, 999px)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-radius-full, 999px)"
+            },
+            {
+              "name": "--oas-citation-color",
+              "description": "默认 var(--oas-color-primary-text)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-primary-text)",
+              "defaultToken": "--oas-color-primary-text"
+            },
+            {
+              "name": "--oas-citation-border",
+              "description": "默认 var(--oas-color-border)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "var(--oas-color-border)",
+              "defaultToken": "--oas-color-border"
+            },
+            {
+              "name": "--oas-citation-bg",
+              "description": "默认 color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+              "visibility": "public",
+              "derived": true,
+              "formula": "color-mix(in srgb, var(--oas-color-primary) 10%, transparent)",
+              "defaultToken": "--oas-color-primary"
+            },
+            {
+              "name": "--oas-citation-label-max-width",
+              "description": "默认 14em",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-citation-card-width",
+              "description": "默认 320px",
+              "visibility": "public"
+            },
+            {
+              "name": "--oas-glass-blur",
+              "description": "默认 none",
+              "visibility": "public"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "oas-citation",
+          "declaration": {
+            "name": "OASCitation"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "OASCitation",
+          "declaration": {
+            "name": "OASCitation"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "./dist/conversation/message-scroller/oas-message-scroller.js",
       "declarations": [
         {

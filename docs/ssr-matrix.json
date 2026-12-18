@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "totals": {
-    "components": 253,
-    "whitelist": 177,
+    "components": 254,
+    "whitelist": 178,
     "noSsr": 76
   },
   "components": [
@@ -3367,7 +3367,7 @@
       "entry": "@oas-ui/ui/data/gantt",
       "hasTemplate": false,
       "hasHydrate": true,
-      "unitTest": true,
+      "unitTest": false,
       "dsdFixture": true,
       "docsZh": true,
       "docsEn": true
@@ -3384,7 +3384,7 @@
       "entry": "@oas-ui/ui/data/resource",
       "hasTemplate": false,
       "hasHydrate": true,
-      "unitTest": true,
+      "unitTest": false,
       "dsdFixture": true,
       "docsZh": true,
       "docsEn": true
@@ -3830,6 +3830,23 @@
       "dsdFixture": true,
       "docsZh": false,
       "docsEn": false
+    },
+    {
+      "tag": "oas-citation",
+      "family": "conversation",
+      "dir": "conversation/citation",
+      "className": "OASCitation",
+      "ssr": "whitelist",
+      "reason": null,
+      "parent": null,
+      "note": null,
+      "entry": "@oas-ui/ui/conversation/citation",
+      "hasTemplate": true,
+      "hasHydrate": true,
+      "unitTest": true,
+      "dsdFixture": true,
+      "docsZh": true,
+      "docsEn": true
     },
     {
       "tag": "oas-message-scroller",

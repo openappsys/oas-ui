@@ -538,6 +538,11 @@ export const uk: LocaleMessages = {
   'bottomSheet.detentFull': 'Панель повністю відкрита',
 
   // conversation (сімейство чату: bubble/attachment/message-scroller/message-row)
+  'citation.trigger': 'Посилання {number}: {title}',
+  'citation.triggerMulti': 'Посилання {number}: {title} ({count} джерел)',
+  'citation.cardLabel': 'Відомості про джерело: {title}',
+  'citation.cardLabelMulti': 'Відомості про джерело: {title} ({count} джерел)',
+  'citation.empty': 'Немає джерела',
   'bubble.loading': 'Друкує…',
   'bubble.reactions': 'Реакції',
   'attachment.remove': 'Видалити {name}',

@@ -221,6 +221,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 
 - [Attachment 附件](/components/attachment) —— 会话附件卡：媒体（图片/缩略图）+ 文件名/元信息 + 上传状态机 + 操作按钮（下载/删除/打开），适合会话内发文件、AI 对话图片附件等场景。
 - [Bubble 气泡](/components/bubble) —— 会话消息内容承载面：纯渲染内容气泡（变体/边框/圆角/尾部修饰 + 内容），不掺头像/时间/操作态；与 `oas-message-row` 组合成完整消息，适合 AI 对话、IM 与自然会话流。
+- [Citation 引用标注](/components/citation) —— 行内引用标注：上标数字角标或来源标题胶囊，悬停 / 聚焦 / 点击打开出处预览卡，支持多出处列表、受控 open、危险 URL 降级与 portal 浮层。
 - [Marker 会话标记](/components/marker) —— 会话时间/系统事件标记：日期、状态、边界分隔的轻量文本分隔线，如 IM 的「今天 10:00」时间分隔或群聊的「系统事件」；AI 式对话中的状态分隔也适用。
 - [MessageRow 消息行](/components/message-row) —— 会话消息行（布局壳）：头尾插槽承载头像/名称，默认插槽内嵌 `oas-bubble`，footer 承载发送状态/操作；支持对齐方向与聚类分组。
 - [MessageScroller 会话滚动容器](/components/message-scroller) —— 会话滚动容器（不持有消息数据）：滚动意图模型——用户在底部时跟随新内容（AI 式），或始终钉底（IM 式）；内置回底按钮；支持历史前插位置保持、异步资源位置保持、轮次锚定（AI「回到最后问题」）、可选的视口内可见性追踪。

@@ -2,8 +2,8 @@
 
 > 生成物：`pnpm ssr:matrix`。禁止手改；改数据源后重新生成。
 
-- 组件：253
-- SSR 白名单：177
+- 组件：254
+- SSR 白名单：178
 - 有意不 SSR：76
 
 | tag | 族 | 源目录 | SSR | 原因 | 父件 | entry | template | hydrate | 单测 | DSD e2e | 文档 zh/en |
@@ -205,8 +205,8 @@
 | `oas-list-item` | data | `data/list` | ✅ 白名单 | — | — | `@oas-ui/ui/data/list` | ✅ | ✅ | — | ✅ | —/— |
 | `oas-kanban` | data | `data/kanban` | ✅ 白名单 | — | — | `@oas-ui/ui/data/kanban` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-scheduler` | data | `data/scheduler` | ✅ 白名单 | — | — | `@oas-ui/ui/data/scheduler` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
-| `oas-gantt` | data | `data/gantt` | ✅ 白名单 | — | — | `@oas-ui/ui/data/gantt` | — | ✅ | ✅ | ✅ | ✅/✅ |
-| `oas-resource` | data | `data/resource` | ✅ 白名单 | — | — | `@oas-ui/ui/data/resource` | — | ✅ | ✅ | ✅ | ✅/✅ |
+| `oas-gantt` | data | `data/gantt` | ✅ 白名单 | — | — | `@oas-ui/ui/data/gantt` | — | ✅ | — | ✅ | ✅/✅ |
+| `oas-resource` | data | `data/resource` | ✅ 白名单 | — | — | `@oas-ui/ui/data/resource` | — | ✅ | — | ✅ | ✅/✅ |
 | `oas-carousel` | data | `data/carousel` | ✅ 白名单 | — | — | `@oas-ui/ui/data/carousel` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-tree` | data | `data/tree` | ✅ 白名单 | — | — | `@oas-ui/ui/data/tree` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-table` | data | `data/table` | ✅ 白名单 | — | — | `@oas-ui/ui/data/table` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
@@ -233,6 +233,7 @@
 | `oas-bubble` | conversation | `conversation/bubble` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/bubble` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-attachment` | conversation | `conversation/attachment` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/attachment` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-attachment-group` | conversation | `conversation/attachment` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/attachment` | ✅ | ✅ | ✅ | ✅ | —/— |
+| `oas-citation` | conversation | `conversation/citation` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/citation` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-message-scroller` | conversation | `conversation/message-scroller` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/message-scroller` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-marker` | conversation | `conversation/marker` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/marker` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |
 | `oas-message-row` | conversation | `conversation/message-row` | ✅ 白名单 | — | — | `@oas-ui/ui/conversation/message-row` | ✅ | ✅ | ✅ | ✅ | ✅/✅ |

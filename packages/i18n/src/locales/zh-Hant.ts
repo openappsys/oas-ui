@@ -541,6 +541,11 @@ export const zhHant: LocaleMessages = {
   'bottomSheet.detentFull': '面板已全展開',
 
   // conversation（會話族：bubble/attachment/message-scroller/message-row）
+  'citation.trigger': '引用 {number}：{title}',
+  'citation.triggerMulti': '引用 {number}：{title} 等 {count} 個來源',
+  'citation.cardLabel': '出處詳情：{title}',
+  'citation.cardLabelMulti': '出處詳情：{title} 等 {count} 個來源',
+  'citation.empty': '暫無出處',
   'bubble.loading': '正在輸入…',
   'bubble.reactions': '表情回應',
   'attachment.remove': '移除 {name}',

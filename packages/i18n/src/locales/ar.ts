@@ -535,6 +535,11 @@ export const ar: LocaleMessages = {
   'datePicker.shortcutThisQuarter': 'هذا الربع',
 
   // conversation (عائلة المحادثة)
+  'citation.trigger': 'مرجع {number}: {title}',
+  'citation.triggerMulti': 'مرجع {number}: {title} ({count} مصادر)',
+  'citation.cardLabel': 'تفاصيل المصدر: {title}',
+  'citation.cardLabelMulti': 'تفاصيل المصدر: {title} ({count} مصادر)',
+  'citation.empty': 'لا يوجد مصدر',
   'bubble.loading': 'يكتب…',
   'bubble.reactions': 'التفاعلات',
   'attachment.remove': 'إزالة {name}',

@@ -6422,5 +6422,86 @@
       "perks": "权益区（权益条目归宿主渲染；无内容时整体隐藏）",
       "actions": "操作区（续费 / 升级按钮——行为与可访问名归宿主按钮自带；无内容时整体隐藏）"
     }
+  },
+  "oas-citation": {
+    "attrs": {
+      "variant": "变体：`number`（默认，上标数字角标，紧凑嵌入正文）/ `label`（来源图标 + 标题紧凑胶囊，超长省略；多个 label 横排换行即组成底部参考来源清单）；非法值回退 number",
+      "number": "显示序号（number | string，property / attribute 双通道）：缺省按 `sources` 数量兜底；空态显示占位符 `?`；随 `oas-click` 的 detail.number 回传生效值",
+      "source": "单来源数据（property / JSON attribute）：`{ title, url?, description?, icon?, domain? }`（title 必填；url 经 safeUrl 白名单校验，javascript:/data:/控制字符绕过降级为不可点纯文本；icon 加载失败回退内置链接/文档图标）",
+      "sources": "多来源数组（property / JSON attribute）：`CitationSource[]`，预览卡纵向列出各来源（图标 + 标题 + domain + description），可逐条点击打开；非空时优先于 `source`，空数组回退 `source`",
+      "open": "预览卡开合（受控/非受控双模）：属性在场=打开、移除=收起；宿主直接写属性或写 `open` property 静默吸收，不回派 `oas-open-change`；内部悬停/聚焦/点击/触屏点按/Esc/外点等交互开合才派发事件",
+      "portal": "浮层挂载开关：`on`（默认）——打开时卡片移入 body 级（或所在全屏容器）独立 shadow 的 portal 宿主（逃逸 transform / filter / overflow:hidden 捕获与裁剪，变量与排版上下文随会话转发）；`off` 回退组件 shadow 原位。显式 `append-to` 优先；SSR 与内嵌他组件 shadow（getRootNode() !== document）恒原位",
+      "append-to": "显式 portal 挂载点：`body` 或 CSS 选择器（显式 target 优先于 `portal` 开关，命中后挂入目标容器内独立 shadow；选择器未命中回退组件 shadow 原位）",
+      "disabled": "禁用触发：不可点（原生 disabled + aria-disabled）、不打开预览卡；禁用态下宿主残余 open 静默收起"
+    },
+    "events": {
+      "oas-click": "触发器被点击时派发（禁用/空态不派发）：detail: { number, source, sources, originalEvent }（number 为生效序号，source 为首条来源，sources 为生效出处列表，originalEvent 为原始点击事件）",
+      "oas-open-change": "仅组件内部交互（悬停 / 聚焦 / 点击 / 触屏点按 / Esc / 外点）导致开合时派发：detail: { open }；宿主直接写 open 属性静默吸收不回派"
+    },
+    "slots": {
+      "": "自定义预览卡正文 / 引用片段（有内容时显示于来源列表下方）",
+      "description": "自定义预览卡描述区（有内容时显示于来源列表上方）",
+      "icon": "自定义来源图标（覆盖 source.icon 与内置回退图标；包裹层 aria-hidden 装饰）",
+      "title": "自定义触发器标题内容（label 变体下覆盖来源标题展示；可访问名仍含序号与首条来源标题）"
+    },
+    "cssVars": {
+      "--oas-citation-color": "强调文字色（序号角标与触发器）",
+      "--oas-citation-bg": "序号角标浅底",
+      "--oas-citation-border": "角标 / 胶囊 / 卡片描边色",
+      "--oas-citation-radius": "角标与 label 胶囊圆角",
+      "--oas-citation-number-size": "number 变体字号（上标相对正文）",
+      "--oas-citation-label-max-width": "label 变体标题最大宽度（超出省略）",
+      "--oas-citation-card-width": "预览卡宽度"
+    },
+    "antiPatterns": [
+      "把未校验 URL 直接写入 `href`：所有地址一律经 shared/safe-url 白名单；`javascript:` / `data:` / 控制字符绕过与缺失地址退化为不可点纯文本，不生成 `href`。",
+      "用 `innerHTML` 拼装 `title` / `description` / `domain` 等出处字段：组件只通过文本节点写入宿主数据，卡片内结构由受控 DOM API 构建，避免 HTML 注入。",
+      "宿主直接写 `open` 属性后期待 `oas-open-change` 回执：受控写属性静默吸收以防双向绑定回环，只有内部交互开合才派发事件；需要响应宿主状态时读取 `open` property。",
+      "在 `number` / `label` 两个变体之外期待来源轮播或独立来源列表容器：组件只做单条引用标注与预览卡，多出处用 `sources` 纵向列出，底部参考来源清单由多个 `label` 变体横排换行组成。"
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "触发器序号角标与 label 文字（浅色 / 暗色主题 token）",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Expanded",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "出处预览卡标题 / 描述 / 外链（bg-elevated 表面）",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "焦点环与来源图标",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Focus-visible",
+          "Forced-colors"
+        ]
+      },
+      {
+        "target": "禁用 / 空态占位触发器（inactive 控件）",
+        "criterion": "WCAG 2.1 1.4.3 / 1.4.11",
+        "ratio": "—",
+        "states": [
+          {
+            "name": "Disabled",
+            "exempt": true
+          }
+        ]
+      }
+    ]
   }
 }

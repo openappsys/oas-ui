@@ -538,6 +538,11 @@ export const he: LocaleMessages = {
   'bottomSheet.detentFull': 'החלונית פתוחה במלואה',
 
   // conversation（会话族：bubble/attachment/message-scroller/message-row）
+  'citation.trigger': 'ציטוט {number}: {title}',
+  'citation.triggerMulti': 'ציטוט {number}: {title} ({count} מקורות)',
+  'citation.cardLabel': 'פרטי המקור: {title}',
+  'citation.cardLabelMulti': 'פרטי המקור: {title} ({count} מקורות)',
+  'citation.empty': 'אין מקור',
   'bubble.loading': 'מקליד…',
   'bubble.reactions': 'תגובות',
   'attachment.remove': 'הסר את {name}',

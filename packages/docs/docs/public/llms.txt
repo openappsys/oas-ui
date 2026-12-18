@@ -286,6 +286,7 @@
 
 - [Attachment 附件](https://oas-ui.dev/components/attachment): 会话附件行：媒体（图标/缩略图）+ 文件名/元数据 + 上传状态机 + 操作（下载/删除/整卡触发器）。
 - [Bubble 气泡](https://oas-ui.dev/components/bubble): 会话消息气泡表面：只负责气泡本身（背景/边框/圆角/宽度上限 + 内容），头像、名字、时间、发送态由 oas-message-row 组合行负责。
+- [Citation 引用标注](https://oas-ui.dev/components/citation): 行内引用标注：上标数字角标或来源标题胶囊，悬停 / 聚焦 / 点击打开出处预览卡。
 - [Marker 会话标记](https://oas-ui.dev/components/marker): 会话时间戳/系统事件标记：行内小状态、描边胶囊行、带文字分隔线。IM 里的「今天 10:00」时间分隔、「某某 加入群聊」系统事件、AI 流式「生成中」状态都归此类。
 - [MessageActions 消息操作](https://oas-ui.dev/components/message-actions): 消息操作条：复制、重试、编辑、重新生成、分支、反馈等。
 - [MessageRow 消息行](https://oas-ui.dev/components/message-row): 会话消息行（组合行）：行布局所有者——负责头像槽、方向、header/footer 排布与发送态；可见表面由 oas-bubble（默认插槽内）提供。

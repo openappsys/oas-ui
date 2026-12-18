@@ -6677,5 +6677,86 @@
       "perks": "Benefits area (entries owned by the host; hides when empty)",
       "actions": "Action row (renew / upgrade buttons — behavior and accessible names come from the host buttons; hides when empty)"
     }
+  },
+  "oas-citation": {
+    "attrs": {
+      "variant": "Variant: `number` (default, superscript numbered badge embedded in body text) / `label` (source icon + compact title pill with ellipsis; multiple labels wrapping inline form a reference-source list); invalid values fall back to number",
+      "number": "Displayed number (number | string, property / attribute channels): falls back to the `sources` count when omitted; shows a `?` placeholder in the empty state; the effective value is returned as detail.number in `oas-click`",
+      "source": "Single-source data (property / JSON attribute): `{ title, url?, description?, icon?, domain? }` (title required; url is validated by the safeUrl allowlist, javascript:/data:/control-character bypasses degrade to non-clickable plain text; icon load failure falls back to the built-in link/document icon)",
+      "sources": "Multi-source array (property / JSON attribute): `CitationSource[]`; the preview card lists each source vertically (icon + title + domain + description) and each can be clicked open; when non-empty it takes precedence over `source`, and an empty array falls back to `source`",
+      "open": "Preview card open state (controlled/uncontrolled dual mode): attribute present = open, removed = closed; host attribute writes or `open` property writes are silently absorbed and never emit `oas-open-change`; only internal interactions (hover / focus / click / tap / Esc / outside press) emit the event",
+      "portal": "Overlay mount switch: `on` (default) — when opened the card moves into an independent shadow portal host under body (or the enclosing fullscreen element), escaping transform / filter / overflow:hidden capture and clipping while variables and typography context are forwarded; `off` falls back to the component shadow. Explicit `append-to` takes precedence; SSR and shadow-embedded usage (getRootNode() !== document) always stay in place",
+      "append-to": "Explicit portal mount target: `body` or a CSS selector (an explicit target takes precedence over the `portal` switch and mounts into an independent shadow inside the target container; an unmatched selector falls back to the component shadow in place)",
+      "disabled": "Disables the trigger: not clickable (native disabled + aria-disabled), never opens the preview card; any residual open attribute is silently closed while disabled"
+    },
+    "events": {
+      "oas-click": "Dispatched when the trigger is clicked (not dispatched when disabled or empty): detail: { number, source, sources, originalEvent } (number is the effective number, source is the first source, sources is the effective source list, originalEvent is the originating click event)",
+      "oas-open-change": "Dispatched only when an internal interaction (hover / focus / click / tap / Esc / outside press) opens or closes the card: detail: { open }; host writes of the open attribute are silently absorbed and never dispatched"
+    },
+    "slots": {
+      "": "Custom preview card body / citation snippet (shown below the source list when slotted)",
+      "description": "Custom preview card description area (shown above the source list when slotted)",
+      "icon": "Custom source icon (overrides source.icon and the built-in fallback icon; wrapper is aria-hidden decorative)",
+      "title": "Custom trigger title content (overrides the source title display in the label variant; the accessible name still includes the number and first source title)"
+    },
+    "cssVars": {
+      "--oas-citation-color": "Accent text color (number badge and trigger)",
+      "--oas-citation-bg": "Soft background of the number badge",
+      "--oas-citation-border": "Border color of the badge / label pill / card",
+      "--oas-citation-radius": "Corner radius of the number badge and label pill",
+      "--oas-citation-number-size": "Font size of the number variant (superscript relative to body text)",
+      "--oas-citation-label-max-width": "Maximum label title width in the label variant (truncated with ellipsis beyond it)",
+      "--oas-citation-card-width": "Preview card width"
+    },
+    "antiPatterns": [
+      "Writing an unvalidated URL straight into `href`: every address goes through the shared/safe-url allowlist; `javascript:` / `data:` / control-character bypasses and missing URLs degrade to non-clickable plain text without emitting an `href`.",
+      "Building `title` / `description` / `domain` source fields with `innerHTML`: host data is written only through text nodes and card structure is built with controlled DOM APIs, preventing HTML injection.",
+      "Expecting `oas-open-change` after the host writes the `open` attribute directly: controlled attribute writes are silently absorbed to avoid two-way binding loops, and only internal interactions emit events; read the `open` property to observe host-driven state.",
+      "Expecting a source carousel or a standalone source-list container beyond the `number` / `label` variants: the component is a single inline citation with a preview card; use `sources` for multiple sources listed vertically, and compose a bottom reference list from multiple wrapping `label` variants."
+    ],
+    "accessibilityMatrix": [
+      {
+        "target": "Trigger number badge and label text (light / dark theme tokens)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Expanded",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Preview card title / description / outbound link (bg-elevated surface)",
+        "criterion": "WCAG 2.1 1.4.3",
+        "ratio": "4.5:1",
+        "states": [
+          "Rest",
+          "Hover",
+          "Focus-visible"
+        ]
+      },
+      {
+        "target": "Focus ring and source icons",
+        "criterion": "WCAG 2.1 1.4.11",
+        "ratio": "3:1",
+        "states": [
+          "Rest",
+          "Focus-visible",
+          "Forced-colors"
+        ]
+      },
+      {
+        "target": "Disabled / empty placeholder trigger (inactive control)",
+        "criterion": "WCAG 2.1 1.4.3 / 1.4.11",
+        "ratio": "—",
+        "states": [
+          {
+            "name": "Disabled",
+            "exempt": true
+          }
+        ]
+      }
+    ]
   }
 }

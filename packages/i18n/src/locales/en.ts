@@ -463,6 +463,11 @@ export const en: LocaleMessages = {
   'bottomSheet.detentFull': 'Sheet fully expanded',
 
   // conversation (chat family: bubble/attachment/message-scroller/message-row)
+  'citation.trigger': 'Citation {number}: {title}',
+  'citation.triggerMulti': 'Citation {number}: {title} ({count} sources)',
+  'citation.cardLabel': 'Source details: {title}',
+  'citation.cardLabelMulti': 'Source details: {title} ({count} sources)',
+  'citation.empty': 'No source',
   'bubble.loading': 'Typing…',
   'bubble.reactions': 'Reactions',
   'attachment.remove': 'Remove {name}',

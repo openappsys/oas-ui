@@ -536,6 +536,11 @@ export const ptBR: LocaleMessages = {
   'datePicker.shortcutThisQuarter': 'Este trimestre',
 
   // conversation (família de conversa)
+  'citation.trigger': 'Citação {number}: {title}',
+  'citation.triggerMulti': 'Citação {number}: {title} ({count} fontes)',
+  'citation.cardLabel': 'Detalhes da fonte: {title}',
+  'citation.cardLabelMulti': 'Detalhes da fonte: {title} ({count} fontes)',
+  'citation.empty': 'Sem fonte',
   'bubble.loading': 'Digitando…',
   'bubble.reactions': 'Reações',
   'attachment.remove': 'Remover {name}',
