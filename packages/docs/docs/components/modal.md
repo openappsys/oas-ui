@@ -836,6 +836,8 @@ onMounted(async () => {
 | 关闭 / 最大化图标与焦点环 | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
 | 焦点圈禁与关闭归还触发元素（焦点顺序） | WCAG 2.1 2.4.3 | — | Open / Focus-visible |
 
+## 备注
+
 - 选项：`{ title?, content?, okText?, cancelText?, onOk?, onCancel? }`。`content` 为纯文本；`onOk` 返回 Promise 时确定按钮进入 loading（resolve 关闭、reject 保持打开可重试或取消）。
 - 返回 `{ close() }` 句柄：编程关闭当前实例，不触发 `onOk` / `onCancel`。
 - 挂载到最近 `oas-app` 容器（无则 `body`）；多实例可叠放；命令式实例在关闭动画结束（`oas-after-close`）后才卸载。

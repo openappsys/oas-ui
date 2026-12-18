@@ -3707,6 +3707,8 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | --- | --- |
 | default | Custom cell content (row.field placeholder interpolation inside the template, double-curly syntax) |
 
+## Notes
+
 > Note: `columns.render` is a function type and can only be assigned via the property from JS — it cannot be expressed as a JSON string. For `fixed` columns it is recommended to declare `width` explicitly (sticky offsets fall back to 100px when omitted). Summary can also be written directly on a column as `summary: 'sum' | 'avg' | 'count'`; `children` (tree child rows) and `expand` (expandable row content) are both row data fields.
 
 The loading placeholder row is exposed as `::part(loading-row)`, the summary row as `::part(summary-row)`, and the expandable content row as `::part(expand-row)`; each can be styled independently.

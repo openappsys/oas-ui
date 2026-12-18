@@ -3671,6 +3671,8 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | --- | --- |
 | 默认 | 自定义单元格内容（template 内用 row.字段 占位插值，双花括号语法） |
 
+## 备注
+
 > 说明：`columns.render` 为函数类型，仅支持在 JS 侧构造后通过属性整体赋值，无法用 JSON 字符串表达；`fixed` 列建议显式声明 `width`（未声明时按 100px 兜底计算 sticky 偏移）。合计也可在列上直接写 `summary: 'sum' | 'avg' | 'count'`；`children`（树形子行）与 `expand`（可展开行内容）均为行数据字段。
 
 加载占位行部件为 `::part(loading-row)`，合计行 `::part(summary-row)`、展开内容行 `::part(expand-row)`，均可单独定制样式。

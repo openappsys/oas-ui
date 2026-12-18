@@ -836,6 +836,8 @@ onMounted(async () => {
 | Close / maximize icons and focus ring | WCAG 2.1 1.4.11 | 3:1 | Rest / Hover / Focus-visible |
 | Focus trapping and returning focus to the trigger on close (focus order) | WCAG 2.1 2.4.3 | — | Open / Focus-visible |
 
+## Notes
+
 - Options: `{ title?, content?, okText?, cancelText?, onOk?, onCancel? }`. `content` is plain text; when `onOk` returns a Promise the OK button enters loading (closes on resolve, stays open on reject for retry or cancel).
 - Returns a `{ close() }` handle: closes the current instance programmatically without firing `onOk` / `onCancel`.
 - Mounts to the nearest `oas-app` container (falls back to `body`); multiple instances stack; imperative instances unmount only after the close animation ends (`oas-after-close`).
