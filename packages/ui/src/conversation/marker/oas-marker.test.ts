@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASMarker } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(inner = '', attrs: Record<string, string> = {}): OASMarker {
   const el = new OASMarker()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -33,7 +34,7 @@ describe('OASMarker', () => {
 
   it('三种 variant 全部有 :host([variant=…]) 级 CSS 规则（纯 CSS 消费）', () => {
     const el = mount('x')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     for (const v of ['default', 'border', 'separator']) {
       expect(css, `variant=${v} 缺规则`).toContain(`:host([variant="${v}"])`)
     }
@@ -42,7 +43,7 @@ describe('OASMarker', () => {
   it('a11y 纪律：带文字分隔线不得加 role=separator（其可读名会被 aria-label 吞掉）', () => {
     const el = mount('今天', { variant: 'separator' })
     expect(el.getAttribute('role')).toBeNull()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toContain('role')
   })
 
@@ -72,7 +73,7 @@ describe('OASMarker', () => {
     expect(sep.hasAttribute('data-empty')).toBe(false)
     // 空态收起走 data-empty + scoped CSS，不写宿主 hidden
     expect(plain.hasAttribute('hidden')).toBe(false)
-    const css = plain.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(plain.shadowRoot!)
     expect(css).toMatch(/:host\(\[data-empty\]\)/)
   })
 
@@ -90,7 +91,7 @@ describe('OASMarker', () => {
 
   it('颜色全走语义 token（无硬编码色值）', () => {
     const el = mount('x')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(css).not.toMatch(/rgba?\(/)
   })
@@ -103,7 +104,7 @@ describe('OASMarker', () => {
 
   it('status 语义档：info/success/warning/danger 四档全走语义 token，无硬编码色', () => {
     const el = mount('同步完成', { status: 'success' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     for (const s of ['info', 'success', 'warning', 'danger']) {
       expect(css, `status=${s} 缺规则`).toContain(`:host([status="${s}"])`)
     }
@@ -116,13 +117,13 @@ describe('OASMarker', () => {
   it('status 只改视觉语义，不反射 ARIA role（流式播报仍由宿主声明 role=status）', () => {
     const el = mount('生成中…', { status: 'info' })
     expect(el.getAttribute('role')).toBeNull()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toContain('role')
   })
 
   it('shimmer：流式微光规则存在且尊重 prefers-reduced-motion（降级静态文字）', () => {
     const el = mount('正在生成…', { shimmer: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([shimmer])')
     expect(css).toMatch(/@keyframes\s+marker-shimmer/)
     expect(css).toMatch(/prefers-reduced-motion[^{]*\{[^}]*animation:\s*none/)

@@ -5,6 +5,7 @@ import '@oas-ui/i18n'
 import { OASConfigProvider } from '../../framework/config-provider/index.js'
 import { OASChart } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const SINGLE = JSON.stringify([
   { label: '一月', value: 10 },
   { label: '二月', value: 20 },
@@ -113,7 +114,7 @@ describe('OASChart', () => {
     expect(nine[8], '第 9 类回到 c0（8 色循环）').toContain('c0')
     // 深色变体由 token 提供：c4..c7 规则引用 preset text token
     const el = make(1)
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     for (const [cls, token] of [
       ['c4', '--oas-preset-purple-text'],
       ['c5', '--oas-preset-cyan-text'],
@@ -1482,7 +1483,7 @@ describe('OASChart 横向条形图（type=horizontal-bar）', () => {
   it('RTL 不镜像：dir=rtl 下渲染产出与 LTR 逐字节一致（svg direction 钉死 ltr）', () => {
     const ltr = mount({ type: 'horizontal-bar', data: SINGLE })
     const ltrHtml = svgOf(ltr).innerHTML
-    const css = ltr.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(ltr.shadowRoot!)
     expect(css, 'svg 文字方向钉死 ltr').toContain('direction: ltr')
     ltr.remove()
     document.documentElement.setAttribute('dir', 'rtl')
@@ -1683,7 +1684,7 @@ describe('OASChart opt-in 自定义 tooltip（options.tooltip）', () => {
 
   it('CSS 契约：浮层走反色 token + forced-colors 边界兜底', () => {
     const el = withTip()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.chart-tooltip\s*\{[^}]*var\(--oas-tooltip-bg/)
     expect(css).toMatch(/\.chart-tooltip\s*\{[^}]*var\(--oas-tooltip-color/)
     expect(css).toMatch(/@media \(forced-colors: active\) \{[^}]*\.chart-tooltip/)

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASEmpty } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASEmpty', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -210,7 +211,7 @@ describe('OASEmpty', () => {
     it('样式按宿主原始属性选择器命中档位', () => {
       const el = new OASEmpty()
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain(":host([size='small'])")
       expect(css).toContain(":host([size='large'])")
       expect(css).toContain(":host([align='start']) .body")

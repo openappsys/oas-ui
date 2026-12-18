@@ -313,9 +313,16 @@ describe('OASFormList template 后注入与水合', () => {
     expect(el.querySelector('oas-input')!.getAttribute('name')).toBe('members.0.name')
   })
 
-  it('DSD 真水合：快照命中时 hydrate 接管，shadow 不重建（style 引用保持）', () => {
-    const ref = makeList({ name: 'members', min: '1' }, '<oas-input name="name"></oas-input>')
-    const snapshot = ref.shadowRoot!.innerHTML
+  it('DSD 真水合：快照命中时 hydrate 接管，shadow 不重建（静态 <style> 置换为共享 sheet）', () => {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = makeList({ name: 'members', min: '1' }, '<oas-input name="name"></oas-input>')
+      snapshot = ref.shadowRoot!.innerHTML
+    } finally {
+      delete w.__OAS_SSR__
+    }
 
     const el = new OASFormList()
     el.setAttribute('name', 'members')
@@ -324,14 +331,21 @@ describe('OASFormList template 后注入与水合', () => {
     tpl.innerHTML = '<oas-input name="name"></oas-input>'
     el.appendChild(tpl)
     el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-form-list" data-oas-ssr-v="1">${snapshot}`
+    const anchorRef =
+      Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
+    const frameRef = el.shadowRoot!.querySelector('.frame')
     document.body.appendChild(el)
 
-    const style = el.shadowRoot!.querySelector('style')
-    expect(style!.tagName).toBe('STYLE')
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    if (!anchorRef) throw new Error('缺少水合锚点')
+    expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
+    if (frameRef) expect(el.shadowRoot!.querySelector('.frame')).toBe(frameRef)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
-    // 属性变化走增量 update，不重建 shadow（style 引用不变）
+    // 属性变化走增量 update，不重建 shadow
     el.setAttribute('min', '2')
-    expect(el.shadowRoot!.querySelector('style')).toBe(style)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    if (frameRef) expect(el.shadowRoot!.querySelector('.frame')).toBe(frameRef)
     expect(frames(el).length).toBe(2)
   })
 

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n' // 副作用：注册默认 zh-CN translator（aria-label 内置文案断言依赖）
 import { OASBadge } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const VALID_ANCHORS = ['top', 'right', 'bottom', 'left', 'top-left', 'top-right', 'bottom-left', 'bottom-right']
 
 function mount(attrs: Record<string, string> = {}, slot = '内容'): OASBadge {
@@ -515,7 +516,7 @@ describe('OASBadge attention 吸引动画', () => {
 
   it('prefers-reduced-motion 下 pulse/bounce 动画规则停用', () => {
     const el = mount({ value: '5', attention: 'pulse' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // 动画规则本体存在
     expect(style).toContain('.badge.attention-pulse')
     expect(style).toContain('.badge.attention-bounce')
@@ -652,7 +653,7 @@ describe('OASBadge ribbon-position 纵向三选', () => {
     expect(r.classList.contains('position-edge')).toBe(true)
     expect(r.classList.contains('position-cross')).toBe(false)
     expect(r.style.top).toBe('')
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(cssRule(style, '.ribbon.position-edge')).toContain('top: 0;')
   })
 
@@ -662,7 +663,7 @@ describe('OASBadge ribbon-position 纵向三选', () => {
     expect(r.classList.contains('position-cross')).toBe(true)
     expect(r.classList.contains('position-edge')).toBe(false)
     expect(r.style.top).toBe('')
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(cssRule(style, '.ribbon.position-cross')).toContain('top: -6px;')
   })
 
@@ -689,7 +690,7 @@ describe('OASBadge ribbon-position 纵向三选', () => {
     const r = ribbon(el)!
     expect(r.classList.contains('placement-start')).toBe(true)
     expect(r.classList.contains('position-cross')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // cross 只改纵向 top；横向仍由 placement 控制（start → 左端 + 镜像折叠角）
     expect(cssRule(style, '.ribbon.position-cross')).toContain('top: -6px;')
     expect(style).toContain('.ribbon.placement-start .ribbon-corner')
@@ -698,7 +699,7 @@ describe('OASBadge ribbon-position 纵向三选', () => {
 
   it('hang 基类 top 保留 var(--oas-space-2)（向后兼容现行行为）', () => {
     const el = mount({ ribbon: '', text: 'HOT' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(cssRule(style, '.ribbon')).toContain('top: var(--oas-space-2);')
   })
 })
@@ -714,7 +715,7 @@ describe('OASBadge 折叠角尖三角几何', () => {
 
   it('尖三角构造：clip-path 三点三角 + background currentColor + brightness 压暗；不再用 scaleY 压扁', () => {
     const el = mount({ ribbon: '', text: 'HOT' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(el.shadowRoot!.querySelectorAll('.ribbon-corner').length).toBe(1)
     const corner = cssRule(style, '.ribbon-corner')
     expect(corner).toContain('clip-path: polygon(0 0, 100% 0, 0 100%)')
@@ -725,7 +726,7 @@ describe('OASBadge 折叠角尖三角几何', () => {
 
   it('start/end 镜像：end 共用 base 三角，start 显式镜像（clip-path 不随锚点自动翻转，曾现 bug）', () => {
     const el = mount({ ribbon: '', text: 'HOT' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('.ribbon.placement-end .ribbon-corner')
     expect(style).toContain('inset-inline-end: 0')
     expect(style).toContain('.ribbon.placement-start .ribbon-corner')
@@ -814,14 +815,14 @@ describe('OASBadge ribbon-form 形态维度', () => {
 
   it('seal 形态注入锯齿多边形 clip-path（点数充足）', () => {
     const el = mount({ ribbon: '', text: '奖', 'ribbon-form': 'seal' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const m = cssRule(style, '.ribbon.form-seal').match(/clip-path:\s*(polygon\([^;]+\))/)
     const pts = (m![1]!.match(/%/g) ?? []).length
     expect(pts).toBeGreaterThan(24)
   })
 
   it('各形态关键几何规则在样式中落地（斜带镜像 / 三角 / 燕尾 / 侧挂 / 横幅）', () => {
-    const style = mount({ ribbon: '', text: 'HOT' }).shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(mount({ ribbon: '', text: 'HOT' }).shadowRoot!)
     // diagonal：经典 corner ribbon——带长 141%，中心钉角点内侧 calc(pin - 70.5%)，rotate ±45°
     expect(cssRule(style, '.ribbon.form-diagonal')).toContain('width: 141%')
     expect(cssRule(style, '.ribbon.form-diagonal.anchor-top-left')).toContain(
@@ -906,12 +907,14 @@ describe('OASBadge ribbon-form 形态维度', () => {
   })
 
   it('bookmark 横挂（left/right）：带身宽度自适应 + 固定像素尖角避让（文字不进裁切区）', () => {
-    const style = mount({
-      ribbon: '',
-      text: 'NEW',
-      'ribbon-form': 'bookmark',
-      'ribbon-direction': 'left',
-    }).shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(
+      mount({
+        ribbon: '',
+        text: 'NEW',
+        'ribbon-form': 'bookmark',
+        'ribbon-direction': 'left',
+      }).shadowRoot!,
+    )
     // 共享基线：宽度自适应——带身随文字向卡内伸展（外端贴边不变），最小宽保持 40px 视觉
     expect(style).toMatch(
       /\.ribbon\.form-bookmark\.direction-left,\s*\.ribbon\.form-bookmark\.direction-right \{\s*[^}]*width: max-content/,
@@ -944,7 +947,7 @@ describe('OASBadge ribbon-form 形态维度', () => {
   })
 
   it('bookmark 竖挂（down 默认）：几何不受横挂修复影响（40×56 + 对称 padding + 底部 V 缺口）', () => {
-    const style = mount({ ribbon: '', text: 'NEW' }).shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(mount({ ribbon: '', text: 'NEW' }).shadowRoot!)
     const base = cssRule(style, '.ribbon.form-bookmark')
     expect(base).toContain('width: 40px')
     expect(base).toContain('height: 56px')
@@ -1107,7 +1110,7 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
     const r = ribbon(el)!
     expect(r.classList.contains('form-flag')).toBe(true)
     expect(r.hidden).toBe(false)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // end（默认，徽标在右上探出右缘）：燕尾缺口在内侧左端（V 口凹进带身，深 10px 抵中线）
     expect(cssRule(style, '.ribbon.form-flag')).toContain(
       'clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%)',
@@ -1123,7 +1126,7 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
 
   it('flag 折叠角保留：复用 .ribbon-corner（置于条身 clip 区域内 bottom 内侧，start/end 镜像）', () => {
     const el = mount({ ribbon: '', text: 'HOT', 'ribbon-form': 'flag' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('.ribbon.form-flag .ribbon-corner')
     expect(cssRule(style, '.ribbon.form-flag .ribbon-corner')).toContain('bottom: 0;')
     expect(cssRule(style, '.ribbon.form-flag.placement-end .ribbon-corner')).toContain('inset-inline-start: 0')
@@ -1137,7 +1140,7 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
     // rounded：placement-end（徽标在右）→ 圆头在左端朝卡内；placement-start（徽标在左）→ 圆头在右端朝卡内
     const elR = mount({ ribbon: '', text: 'HOT', 'ribbon-form': 'rounded' })
     expect(ribbon(elR)!.classList.contains('form-rounded')).toBe(true)
-    const styleR = elR.shadowRoot!.querySelector('style')!.textContent!
+    const styleR = readShadowStyleText(elR.shadowRoot!)
     expect(cssRule(styleR, '.ribbon.form-rounded.placement-end')).toContain('border-start-start-radius: 999px')
     expect(cssRule(styleR, '.ribbon.form-rounded.placement-end')).toContain('border-end-start-radius: 999px')
     expect(cssRule(styleR, '.ribbon.form-rounded.placement-start')).toContain('border-start-end-radius: 999px')
@@ -1145,13 +1148,13 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
     // zigzag：placement-end → 锯齿在左端朝卡内（8px 齿）；placement-start → 锯齿在右端朝卡内（calc(100%-8px) 齿）
     const elZ = mount({ ribbon: '', text: 'HOT', 'ribbon-form': 'zigzag' })
     expect(ribbon(elZ)!.classList.contains('form-zigzag')).toBe(true)
-    const styleZ = elZ.shadowRoot!.querySelector('style')!.textContent!
+    const styleZ = readShadowStyleText(elZ.shadowRoot!)
     expect(cssRule(styleZ, '.ribbon.form-zigzag.placement-end')).toContain('8px 62.5%')
     expect(cssRule(styleZ, '.ribbon.form-zigzag.placement-start')).toContain('calc(100% - 8px) 62.5%')
     // arrow：大箭头——元素加高 1.6 倍，头部大三角占满全高；placement-end 尖朝左 / placement-start 尖朝右
     const elA = mount({ ribbon: '', text: 'HOT', 'ribbon-form': 'arrow' })
     expect(ribbon(elA)!.classList.contains('form-arrow')).toBe(true)
-    const styleA = elA.shadowRoot!.querySelector('style')!.textContent!
+    const styleA = readShadowStyleText(elA.shadowRoot!)
     expect(cssRule(styleA, '.ribbon.form-arrow')).toContain('height: calc(var(--oas-control-height-xs) * 1.6)')
     expect(cssRule(styleA, '.ribbon.form-arrow.placement-end')).toContain(
       'clip-path: polygon(\n    100% 18.75%,\n    22px 18.75%,\n    22px 0,\n    0 50%,\n    22px 100%,\n    22px 81.25%,\n    100% 81.25%\n  )',
@@ -1184,7 +1187,7 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
     const el = mount({ ribbon: '', text: 'HOT', rolled: '' })
     const r = ribbon(el)!
     expect(r.classList.contains('rolled')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // 外端顶边线：覆盖基类探出负偏移（end → inset-inline-end: 0）
     expect(style).toContain(
       '.ribbon.rolled:where(:not(.form-diagonal):not(.form-triangle):not(.form-bookmark):not(.form-side):not(.form-seal):not(.form-banner)).placement-end',
@@ -1202,7 +1205,7 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
 
   it('rolled 排除裁剪形态：diagonal/triangle/bookmark/side/seal/banner 经 :not 排除（不产生卷边视觉）', () => {
     const el = mount({ ribbon: '', text: 'HOT', rolled: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain(
       ':not(.form-diagonal):not(.form-triangle):not(.form-bookmark):not(.form-side):not(.form-seal):not(.form-banner)',
     )
@@ -1219,13 +1222,13 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
 
   it('banner 折叠角不被 rolled 隐藏（banner 有自己的两端折角语义）', () => {
     const el = mount({ ribbon: '', text: 'HOT', 'ribbon-form': 'banner', rolled: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('.ribbon.rolled:where(:not(.form-banner):not(.form-side)) .ribbon-corner')
   })
 
   it('side 挂点折叠角不被 rolled 带走（rolled 对 side 整体静默忽略）', () => {
     const el = mount({ ribbon: '', text: 'HOT', 'ribbon-form': 'side', rolled: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // :not 集须同时排除 side——否则 rolled+side 会误隐藏 side 的挂点折叠角（review 实抓）
     expect(style).toContain('.ribbon.rolled:where(:not(.form-banner):not(.form-side)) .ribbon-corner')
   })
@@ -1240,7 +1243,7 @@ describe('OASBadge ribbon 形态细节：flag / rolled / wide', () => {
     const r = ribbon(el)!
     expect(r.classList.contains('ribbon-size-large')).toBe(true)
     expect(r.classList.contains('form-diagonal')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const large = cssRule(style, '.ribbon.form-diagonal.ribbon-size-large')
     // 档位只改 fallback 默认值（宿主 --oas-badge-diagonal-* 优先）
     expect(large).toContain('--oas-diag-pin: var(--oas-badge-diagonal-pin, 45px)')
@@ -1613,8 +1616,7 @@ describe('OASBadge bookmark 侧挂方向 × 锚点组合契约', () => {
   })
 
   it('CSS 防御兜底：direction × anchor 类并存时几何恒定（清理四向 inset / margin / translate 合成）', () => {
-    const style = mount({ ribbon: '', text: 'NEW', 'ribbon-form': 'bookmark' }).shadowRoot!.querySelector('style')!
-      .textContent!
+    const style = readShadowStyleText(mount({ ribbon: '', text: 'NEW', 'ribbon-form': 'bookmark' }).shadowRoot!)
     // 防御块存在且在通用 anchor 规则之后（后置覆盖）
     const defenseIdx = style.indexOf('.ribbon.form-bookmark.direction-left.anchor-top,')
     expect(defenseIdx).toBeGreaterThan(-1)
@@ -1660,7 +1662,7 @@ describe('OASBadge premium 金属质感', () => {
     const r = ribbon(el)!
     expect(r.classList.contains('premium')).toBe(true)
     expect(r.classList.contains('color-success')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style.indexOf('.ribbon.premium {')).toBeGreaterThan(style.indexOf('.ribbon.color-success {'))
     expect(style.indexOf('.ribbon.premium {')).toBeGreaterThan(style.indexOf('.ribbon.color-danger {'))
     // premium 自带实底金/inset 刻感/描边/文字色声明，不依赖 color 变量注入；
@@ -1679,7 +1681,7 @@ describe('OASBadge premium 金属质感', () => {
 
   it('premium 渐变走 --oas-preset-gold token（dark 自适应）', () => {
     const el = mount({ ribbon: '', text: 'HOT', premium: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const rule = cssRule(style, '.ribbon.premium')
     expect(rule).toContain('var(--oas-preset-gold)')
     expect(rule).not.toContain('#faad14')
@@ -1687,7 +1689,7 @@ describe('OASBadge premium 金属质感', () => {
 
   it('裁剪形态 premium 去 border（不用 drop-shadow：filter 在文字祖先上会使 axe 背景合成回退页面底色）', () => {
     const el = mount({ ribbon: '', text: 'HOT', premium: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // 多选择器合写规则：取首个选择器起的整段规则体（至首个 }）
     const m = style.match(/\.ribbon\.premium\.form-triangle[\s\S]*?\{([\s\S]*?)\}/)
     const rule = m![1]!
@@ -1739,7 +1741,7 @@ describe('OASBadge bordered 白描边', () => {
 
   it('bordered 描边样式：2px 背景色 box-shadow（从头像/图片背景分离）', () => {
     const el = mount({ value: '5', bordered: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(cssRule(style, '.badge.bordered')).toContain('box-shadow: 0 0 0 2px var(--oas-color-bg)')
   })
 
@@ -1881,7 +1883,7 @@ describe('OASBadge variant outline 描边形态', () => {
 
   it('outline 样式：背景透明 + color 语义边框/文字（文字优先 -text 安全档；dot 空心圆）', () => {
     const el = mount({ value: '5' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const rule = cssRule(style, '.badge.variant-outline')
     expect(rule).toContain('background: transparent')
     expect(rule).toContain('border: 1px solid var(--oas-badge-outline, var(--oas-badge-bg, var(--oas-color-danger)))')
@@ -1945,7 +1947,7 @@ describe('OASBadge size 多尺寸档', () => {
 
   it('large 档 CSS：count 20px 高、sm 字号；dot 10px', () => {
     const el = mount({ value: '5' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const large = cssRule(style, '.badge.large')
     expect(large).toContain('height: 20px')
     expect(large).toContain('line-height: 20px')
@@ -1956,13 +1958,13 @@ describe('OASBadge size 多尺寸档', () => {
 
   it('small 档 CSS 保留（向后兼容）', () => {
     const el = mount({ value: '5' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(cssRule(style, '.badge.small')).toContain('height: 13px')
   })
 
   it('RTL：dir=rtl 下 corner 角定位保持显式物理 API（四角语义不随书写方向翻转）', () => {
     const el = mount({ value: '5', dir: 'rtl' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     // corner 是显式物理四角 API：RTL 下默认仍右上角（top/right 物理定位保留）
     expect(cssRule(style, '.badge')).toContain('top: 0')
     expect(cssRule(style, '.badge')).toContain('right: 0')
@@ -1983,7 +1985,7 @@ describe('OASBadge shape 形态（round 默认 / square / pill，数值与 dot �
   })
 
   function styleOf(): string {
-    return document.querySelector('oas-badge')!.shadowRoot!.querySelector('style')!.textContent!
+    return readShadowStyleText(document.querySelector('oas-badge')!.shadowRoot!)
   }
 
   it('shape 进入观察列表', () => {
@@ -2031,7 +2033,7 @@ describe('OASBadge shape 形态（round 默认 / square / pill，数值与 dot �
 // 系统强制 background 后圆点整体消失，必须在 forced-colors 媒体查询内有 outline 兜底。
 describe('OASBadge forced-colors 高对比兜底', () => {
   it('dot 变体 outline 兜底（带文字徽标文字仍可读，不处理）', () => {
-    const style = mount({ dot: '' }).shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(mount({ dot: '' }).shadowRoot!)
     const start = style.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     expect(style.slice(start)).toMatch(/\.badge\.dot\s*\{[^}]*outline:\s*1px solid/)

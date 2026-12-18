@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPinInput } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASPinInput {
   const el = new OASPinInput()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -17,7 +18,7 @@ function container(el: OASPinInput): HTMLElement {
 }
 
 function styleText(el: OASPinInput): string {
-  return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 function typeCell(cell: HTMLInputElement, value: string): void {

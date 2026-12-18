@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASDynamicTags } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASDynamicTags {
   const el = new OASDynamicTags()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -784,7 +785,7 @@ describe('OASDynamicTags sortable 按钮排序与触屏', () => {
 
   it('coarse 样式：chip min-height 44 与删除钮/清空钮热区规则进样式表', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })

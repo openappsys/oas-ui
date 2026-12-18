@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASGoodsAction } from './index.js'
 import type { GoodsActionButton, GoodsActionItem } from './oas-goods-action.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASGoodsAction {
   const el = new OASGoodsAction()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -202,7 +203,7 @@ describe('oas-goods-action', () => {
 
   it('样式只走 token 且布局为逻辑方向（RTL 安全）', () => {
     const el = mount({ items: ITEMS })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-')
     expect(css).not.toMatch(/margin-(left|right)/)
     expect(css).not.toMatch(/padding-(left|right)/)

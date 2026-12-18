@@ -3,6 +3,7 @@ import { OAStooltip } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OAStooltip {
   const el = new OAStooltip()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -950,7 +951,7 @@ describe('OAStooltip', () => {
     expect(t.getAttribute('data-placement')).toBe('top')
     // 动画机制通过 CSS 规则驱动（transform-origin 由 data-placement 选择器控制），
     // happy-dom 不解析 CSS 规则 → 断言 STYLE 文本包含方向感知规则
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain("[data-placement^='top']")
   })
 
@@ -1539,7 +1540,7 @@ describe('OAStooltip', () => {
 
   /** shadow 内 STYLE 文本（空白折叠后做规则断言） */
   function styleCss(el: OAStooltip): string {
-    return (el.shadowRoot!.querySelector('style')!.textContent ?? '').replace(/\s+/g, ' ')
+    return readShadowStyleText(el.shadowRoot!).replace(/\s+/g, ' ')
   }
 
   it('merge 逐角置零：8 个 -start/--end placement 的角 radius 规则各就各位', () => {
@@ -1757,7 +1758,7 @@ describe('OAStooltip 增强能力（2026-09）', () => {
 
   /** shadow 内 STYLE 文本（空白折叠后做规则断言） */
   function styleCss(el: OAStooltip): string {
-    return (el.shadowRoot!.querySelector('style')!.textContent ?? '').replace(/\s+/g, ' ')
+    return readShadowStyleText(el.shadowRoot!).replace(/\s+/g, ' ')
   }
 
   // ---------- P1a 滚动跟随：普通锚点打开期间随滚动 rAF 重定位 ----------

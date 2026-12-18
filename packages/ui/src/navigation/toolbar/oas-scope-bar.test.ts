@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import '@oas-ui/i18n'
 import { OASScopeBar, OASToolbar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = '[{"label":"全部","value":"all"},{"label":"进行中","value":"active"},{"label":"已完成","value":"done"}]'
 
 /** 以 items 数据通道挂载一个 oas-scope-bar，附加宿主属性 */
@@ -241,7 +242,7 @@ describe('OASScopeBar', () => {
 
   it('选中态 active 填充全走 token（color-mix primary + primary-text，无硬编码色值）', () => {
     const el = mount(ITEMS, { value: 'all' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const rule = css.split(".item[aria-pressed='true'] {")[1]?.split('}')[0] ?? ''
     expect(rule, 'active 填充规则必须存在').not.toBe('')
     expect(rule).toContain('color-mix(in srgb, var(--oas-color-primary)')
@@ -256,7 +257,7 @@ describe('OASScopeBar', () => {
 
   it('coarse pointer 媒体查询抬升药丸最小高度到 --oas-touch-target-min', () => {
     const el = mount(ITEMS)
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })

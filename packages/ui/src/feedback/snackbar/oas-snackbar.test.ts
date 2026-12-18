@@ -3,6 +3,7 @@ import { OASSnackbar } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { hexToRgb, perceptualContrast, relativeLuminance } from '../../../../theme/oklab'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /** 栈内条目间距（--oas-space-2 镜像值，happy-dom 高度为 0 时栈位=纯间距） */
 const STACK_GAP = 8
 
@@ -148,7 +149,7 @@ describe('P1 堆叠布局（缺陷级：多条纵向排列不重叠）', () => {
     expect(b.style.getPropertyValue('--snackbar-stack-shift')).toBe(`${STACK_GAP}px`)
     expect(a.style.getPropertyValue('--snackbar-stack-shift')).toBe(`${STACK_GAP * 2}px`)
     // 样式机制：fixed 定位 + bottom/top calc 消费栈位变量
-    const css = a.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(a.shadowRoot!)
     expect(css).toContain(":host(:not([direction='top'])) .box")
     expect(css).toContain('calc(var(--snackbar-offset, 24px) + var(--snackbar-stack-shift, 0px))')
     expect(css).toContain('position: fixed')
@@ -166,7 +167,7 @@ describe('P1 堆叠布局（缺陷级：多条纵向排列不重叠）', () => {
     const b = mount({ open: '', message: 'B', direction: 'top' })
     expect(b.style.getPropertyValue('--snackbar-stack-shift')).toBe('0px')
     expect(a.style.getPropertyValue('--snackbar-stack-shift')).toBe(`${STACK_GAP}px`)
-    const css = a.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(a.shadowRoot!)
     expect(css).toContain(":host([direction='top']) .box")
   })
 
@@ -179,7 +180,7 @@ describe('P1 堆叠布局（缺陷级：多条纵向排列不重叠）', () => {
 
   it('slotted 链接走组件 token（axe 对比度修复）：解析值压 elevated 底感知分 ≥60（light/dark）', () => {
     const el = mount({ open: '', message: 'A' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/::slotted\(a\[href\]\)\s*\{[^}]*--oas-snackbar-link-color[^}]*\}/)
     // 级联：文档级普通声明胜过 shadow ::slotted 普通声明，必须 !important 才能接管宿主站链接色
     expect(css).toMatch(/::slotted\(a\[href\]\)\s*\{[^}]*!important/)

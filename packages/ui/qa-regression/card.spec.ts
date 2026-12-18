@@ -253,12 +253,14 @@ test('card orientation=horizontal：属性存活 + 横向布局规则在位（�
   await up(page, 'oas-card[orientation="horizontal"]')
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-card[orientation="horizontal"]')!
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     const main = el.shadowRoot!.querySelector('.card-main')!
     return {
       dataOrientation: el.getAttribute('data-orientation'),
       hasMain: !!main,
-      cssRow: css.includes("[orientation='horizontal']") && css.includes('flex-direction: row'),
+      cssRow: /\[orientation=['"]horizontal['"]\]/.test(css) && css.includes('flex-direction: row'),
       coverInMain: main.querySelector('[part="cover"]') == null,
     }
   })

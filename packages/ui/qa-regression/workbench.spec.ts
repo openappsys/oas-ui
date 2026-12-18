@@ -39,11 +39,13 @@ test('titlebar 拖动区契约：drag 标记 + 样式表规则 + 拖动区内按
   // 拖动区契约：drag demo 块内第二块（drag 属性）
   const contract = await page.evaluate(() => {
     const host = [...document.querySelectorAll('oas-titlebar')].find((el) => el.hasAttribute('drag'))!
-    const styleText = host.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const styleText = (
+      window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }
+    ).__oasShadowStyleText(host.shadowRoot!)
     return {
       dragRegion: host.hasAttribute('data-drag-region'),
       tauriRegion: host.hasAttribute('data-tauri-drag-region'),
-      hostRule: /:host\(\[data-drag-region\]\)[^}]*-webkit-app-region:\s*drag/.test(styleText),
+      hostRule: /:host\(\[data-drag-region\]\)[^}]*(?:-webkit-)?app-region:\s*drag/.test(styleText),
       noDragRules: styleText.includes('no-drag'),
     }
   })
@@ -577,7 +579,9 @@ test('action-bar end 段推远端契约：无 center 时 end 的 margin 接棒 a
   await up(page, '#ab-btn')
   const contract = await page.evaluate(() => {
     const host = [...document.querySelectorAll('oas-action-bar')].at(-1)!
-    const css = host.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      host.shadowRoot!,
+    )
     return {
       endAuto: /\.end\s*\{[^}]*margin-inline-start:\s*auto/.test(css),
       centerAdjacent:
@@ -931,7 +935,9 @@ test('titlebar macOS 交通灯：三点 macOS 固定色 + 点击派发 oas-windo
   await up(page, '#tb-macos')
   // 回归：titlebar 的 no-drag 白名单必须含交通灯（否则 Electron/Tauri 下点击被拖动区吞）
   const noDragListed = await page.evaluate(() => {
-    const css = document.querySelector('#tb-macos')!.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      document.querySelector('#tb-macos')!.shadowRoot!,
+    )
     return css.includes('::slotted(oas-traffic-lights)')
   })
   expect(noDragListed, 'titlebar no-drag 白名单含 oas-traffic-lights').toBe(true)

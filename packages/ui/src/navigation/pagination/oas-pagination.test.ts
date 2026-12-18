@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASPagination } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASPagination {
   const el = new OASPagination()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -270,7 +271,7 @@ describe('OASPagination', () => {
   it('size：默认 medium（data-size 回落 medium，基准 control-height-md）', () => {
     const el = mount({ total: '100' })
     expect(el.getAttribute('data-size')).toBe('medium')
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/--oas-pagination-height: var\(--oas-control-height-md\)/)
     expect(style).toMatch(/:host\(\[data-size='xs'\]\)/)
   })
@@ -485,7 +486,7 @@ describe('OASPagination', () => {
 
   it('当前页高亮：aria-current 按钮命中 .btn 高亮规则（背景主色 + on-primary 文字色，回归：选择器曾误写 .page 致高亮失效）', () => {
     const el = mount({ total: '100' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".btn[aria-current='true']")
     expect(css).not.toContain('.page[aria-current')
     const active = el.shadowRoot!.querySelector('[part="page"][aria-current="true"]')!
@@ -506,7 +507,7 @@ describe('OASPagination', () => {
 
   it('RTL：方向箭头钮（first/prev/next/last）镜像 scaleX(-1)——页码序由 flex 随 dir 自动镜像，箭头 glyph 不会自翻（RTL 审计实抓：‹« 指向背离目标页）', () => {
     const el = mount({ dir: 'rtl', 'show-edges': '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     for (const part of ['first', 'prev', 'next', 'last']) {
       expect(css).toContain(`:host([data-rtl]) [part='${part}']`)
     }
@@ -1108,7 +1109,7 @@ describe('OASPagination', () => {
 
   it('触摸目标：coarse pointer 媒体查询进样式表，页码/前后钮/条数切换/跳转输入最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount({ 'show-jumper': '', 'page-sizes': '[10,20]' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     // 抬升规则须覆盖全部可点元素：页码/前后/首末钮（.btn）、条数切换（.size-select）、跳转输入（.jumper-input）

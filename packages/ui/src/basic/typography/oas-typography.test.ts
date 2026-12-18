@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASText, OASTitle, OASParagraph } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount<T extends HTMLElement>(Ctor: new () => T, attrs: Record<string, string> = {}, slot = '文本'): T {
   const el = new Ctor()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -96,7 +97,7 @@ describe('OAS typography', () => {
       const codeEl = el.shadowRoot!.querySelector('.text')!
       expect(codeEl.classList.contains('mark')).toBe(true)
       expect(codeEl.classList.contains('code')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.text\.mark\s*{/)
       expect(css).toMatch(/\.text\.code\s*{/)
       expect(css).toMatch(/\.text\.delete\s*{/)
@@ -183,7 +184,7 @@ describe('OAS typography', () => {
       const el = mount(OASText, { 'actions-position': 'start' }, '文本')
       const actions = el.shadowRoot!.querySelector('.actions') as HTMLElement
       expect(actions.classList.contains('start')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.actions\.start\s*{[^}]*order:\s*-1/)
       expect(css).toMatch(/\.wrap\s*{[^}]*display:\s*inline-flex/)
     })
@@ -270,7 +271,7 @@ describe('OAS typography', () => {
       const el = mount(OASText, { tag: 'blockquote' }, '设计是去除多余的过程。')
       const bq = el.shadowRoot!.querySelector<HTMLElement>('.text')!
       expect(bq.tagName).toBe('BLOCKQUOTE')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.text\.block-tag\b/)
       expect(css).toContain('border-inline-start')
       expect(css).toContain('var(--oas-color-border-strong)')
@@ -294,7 +295,7 @@ describe('OAS typography', () => {
       expect(root.querySelector(':scope > .content')).toBeNull()
       // 块级链反射：host data-block-tag + wrap 切块（table width:100% 参照链需要，inline-flex wrap 会塌缩）
       expect(el.hasAttribute('data-block-tag')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.text\.block-tag\b[^}]*width: 100%/s)
       expect(css).toContain('border-collapse')
       expect(css).toContain(':host([data-block-tag])')
@@ -311,7 +312,7 @@ describe('OAS typography', () => {
       // 回归：li.block-tag（0,1,1）特异性低于 .text.block-tag:not(table)（0,3,0），
       // li 被渲染成 display:block → 独立 tag="li" 丢列表符号
       const el = mount(OASText, { tag: 'li' }, '项目')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(el.shadowRoot!.querySelector('.text')!.tagName).toBe('LI')
       expect(css).toMatch(/li\.text\.block-tag[^{]*\{[^}]*display:\s*list-item/s)
     })
@@ -332,7 +333,7 @@ describe('OAS typography', () => {
 
     it('样式全走 token（块级样式段无硬编码色值）', () => {
       const el = mount(OASText, { tag: 'table' }, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 只审块级样式段（既有注释中的示例色值不属样式使用）
       const blockCss = css.slice(css.indexOf('内容块排版'))
       const colors = blockCss.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []
@@ -382,7 +383,7 @@ describe('OAS typography', () => {
     })
     it('RTL：dir=rtl 下 actions 间距与复制按钮留白走逻辑属性', () => {
       const el = mount(OASText, { copyable: '', dir: 'rtl' }, '文本')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // actions 后置间距 margin-inline-start、前置变体 margin-inline-end、复制按钮 padding-inline-start
       expect(css).toMatch(/\.actions\s*\{[^}]*margin-inline-start:\s*var\(--oas-space-1\)/)
       expect(css).toMatch(/\.actions\.start\s*\{[^}]*margin-inline-end:\s*var\(--oas-space-1\)/)
@@ -453,7 +454,7 @@ describe('OAS typography', () => {
       expect(OASText.observedAttributes).toContain('numeric')
       const el = mount(OASText, { numeric: '' }, '1234567890')
       expect(el.shadowRoot!.querySelector('.text')!.classList.contains('numeric')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.text\.numeric\s*{[^}]*font-variant-numeric:\s*tabular-nums/)
     })
     it('numeric 动态切换即时生效', () => {
@@ -469,7 +470,7 @@ describe('OAS typography', () => {
   describe('mark 自定义色（CSS 变量开口）', () => {
     it('mark 背景色走 --oas-text-mark-bg 变量开口（缺省回退 warning 色）', () => {
       const el = mount(OASText, { mark: '' }, '标记')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(
         /\.text\.mark\s*{[^}]*color-mix\(\s*in srgb,\s*var\(--oas-text-mark-bg,\s*var\(--oas-color-warning\)\)\s*18%,\s*transparent\s*\)/,
       )
@@ -604,7 +605,7 @@ describe('OASText size 字号档（typography 体系惯例：small/medium/large 
 
   it('CSS 走 --oas-font-size token（无硬编码 px 字号）', () => {
     const el = mount(OASText, { size: 'large' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.text\.small\s*{[^}]*--oas-font-size-sm/)
     expect(css).toMatch(/\.text\.large\s*{[^}]*--oas-font-size-lg/)
   })

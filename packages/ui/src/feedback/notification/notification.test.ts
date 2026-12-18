@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { notification, destroyAll } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('notification 命令式 API', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -27,7 +28,7 @@ describe('notification 命令式 API', () => {
     await Promise.resolve()
     const el = document.body.querySelector('oas-notification')!
     expect(el.getAttribute('type')).toBe('success')
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain(":host([type='success']) .icon")
     expect(styleText).toContain(":host([type='error']) .icon")
     expect(styleText).toContain(":host([type='warning']) .icon")
@@ -94,7 +95,7 @@ describe('notification 命令式 API', () => {
     const el = document.body.querySelector('oas-notification')!
     const desc = el.shadowRoot!.querySelector('[part="description"]')!
     expect(desc.classList.contains('scrollable')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('.description.scrollable')
     expect(style).toContain('max-height')
     expect(style).toContain('overflow-y: auto')
@@ -430,7 +431,7 @@ describe('notification 命令式 API', () => {
       notification.info({ title: 'x', duration: 5000, showProgress: true })
       await Promise.resolve()
       const el = document.body.querySelector('oas-notification')!
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain('--oas-notification-progress-color, var(--oas-color-primary)')
     })
   })
@@ -511,7 +512,7 @@ describe('notification 命令式 API', () => {
       await Promise.resolve()
       const el = document.body.querySelector('oas-notification')!
       expect(el.getAttribute('size')).toBe('small')
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain(":host([size='small'])")
       expect(style).toContain(":host([size='large'])")
     })
@@ -892,7 +893,7 @@ describe('notification 命令式 API', () => {
       await Promise.resolve()
       const el = document.body.querySelector('oas-notification')!
       expect(el.getAttribute('type')).toBe('loading')
-      const style = el.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(el.shadowRoot!)
       expect(style).toContain(":host([type='loading']) .spinner")
       expect(vi.getTimerCount()).toBe(0)
       expect(el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.hidden).toBe(true)
@@ -967,7 +968,7 @@ describe('P18 移动端缺口（窄视口 vw 保护 + peek 栈 tap 展开）', (
   it(':host 宽度含 100vw 兜底（固定 320px 在窄视口被钳制不溢出）', async () => {
     notification.info({ title: '通知' })
     await Promise.resolve()
-    const styleText = document.body.querySelector('oas-notification')!.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(document.body.querySelector('oas-notification')!.shadowRoot!)
     expect(styleText).toContain('max-width: calc(100vw - var(--oas-space-6))')
   })
 

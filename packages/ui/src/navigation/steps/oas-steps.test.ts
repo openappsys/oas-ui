@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASSteps } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const STEPS = JSON.stringify([
   { title: '第一步', description: '开始' },
   { title: '第二步', description: '进行中' },
@@ -82,7 +83,7 @@ describe('OASSteps', () => {
 
   it('四种状态颜色规则挂在 data-status 上并引用 token（wait 次要 / process 主色 / finish 成功 / error 危险）', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".item[data-status='process'] .icon")
     expect(css).toContain('var(--oas-color-primary)')
     expect(css).toContain(".item[data-status='finish'] .icon")
@@ -125,7 +126,7 @@ describe('OASSteps', () => {
 
   it('连接线中心对准指示器中心（普通模式 28 盒圆心 sm/2+2、dot 模式 24 盒圆心 sm/2，线高/宽 2px 各减 1px）', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 基础（普通模式，图标带 2px border）：线顶 = sm/2 + 1（圆心 sm/2+2）
     expect(css).toContain('top: calc(var(--oas-control-height-sm) / 2 + 1px)')
     // dot 模式覆盖（无边框）：线顶 = sm/2 - 1（圆心 sm/2）
@@ -165,7 +166,7 @@ describe('progress-dot（点状步骤）', () => {
 
   it('点状模式：连线为细线并垂直居中于圆点，状态色走 token（wait 灰 / process 主色放大 / finish 主色 / error 危险）', () => {
     const el = mount({ 'progress-dot': '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-progress-dot='true'] .item:not(:last-child)::after")
     expect(css).toContain('var(--oas-color-text-disabled)')
     expect(css).toContain(".steps[data-progress-dot='true'] .item[data-status='process'] .icon::before")
@@ -265,7 +266,7 @@ describe('navigation（导航模式）', () => {
 
   it('导航模式：CSS 引用主色/on-primary token，箭头形状挂在非末项上', () => {
     const el = mount({ navigation: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-navigation='true'] .item")
     expect(css).toContain('var(--oas-color-primary)')
     expect(css).toContain('var(--oas-color-text-on-primary)')
@@ -362,7 +363,7 @@ describe('StepItem.disabled（禁用步骤）', () => {
 
   it('disabled：视觉弱化引用弱化色 token', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".item[data-disabled='true'] .text")
     expect(css).toContain('var(--oas-color-text-disabled)')
   })
@@ -451,7 +452,7 @@ describe('label-placement（标签排布）', () => {
     const el = mount({ 'label-placement': 'horizontal' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-label-placement')).toBe('horizontal')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-label-placement='horizontal'] .item")
     expect(css).toContain('display: flex')
   })
@@ -551,7 +552,7 @@ describe('StepItem.extra（操作提示行）', () => {
 
   it('extra 弱化小字走 text-disabled token', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.extra')
     expect(css).toContain('var(--oas-color-text-disabled)')
   })
@@ -702,7 +703,7 @@ describe('StepItem.loading（加载指示器）', () => {
 
   it('spinner 走 token：主色旋转圈 + bg-hover 轨道 + keyframes 动画', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('border-top-color: var(--oas-color-primary)')
     expect(css).toContain('var(--oas-color-bg-hover)')
     expect(css).toContain('@keyframes')
@@ -731,7 +732,7 @@ describe('StepItem.optional（可选标记）', () => {
 
   it('optional 弱化样式引用 text-disabled token', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.optional')
     expect(css).toContain('var(--oas-color-text-disabled)')
   })
@@ -742,7 +743,7 @@ describe('lineless（无连接线）', () => {
     const el = mount({ lineless: '' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-lineless')).toBe('true')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-lineless='true'] .item:not(:last-child)::after")
     expect(css).toContain('display: none')
   })
@@ -753,7 +754,7 @@ describe('simple（紧凑模式）', () => {
     const el = mount({ simple: '', current: '1' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-simple')).toBe('true')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-simple='true'] .item")
     expect(css).toContain('display: flex')
     expect(css).toContain(".steps[data-simple='true'] .icon")
@@ -807,7 +808,7 @@ describe('separator（连接线形态）', () => {
     const el = mount({ separator: 'dashed' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-separator')).toBe('dashed')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-separator='dashed'] .item:not(:last-child)::after")
     expect(css).toContain('dashed')
     expect(css).toContain('var(--oas-color-border)')
@@ -817,7 +818,7 @@ describe('separator（连接线形态）', () => {
     const el = mount({ separator: 'arrow' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-separator')).toBe('arrow')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-separator='arrow'] .item:not(:last-child)::before")
     expect(css).toContain('border-right: 8px solid')
     expect(css).toContain('var(--oas-color-border)')
@@ -885,7 +886,7 @@ describe('StepItem.percent（进度圆环）', () => {
 
   it('percent 圆环走 token（track bg-hover / bar primary）', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.progress-track')
     expect(css).toContain('var(--oas-color-bg-hover)')
     expect(css).toContain('.progress-bar')
@@ -1050,14 +1051,14 @@ describe('max-count（中段折叠省略）', () => {
     const el = mount({ 'max-count': '5', current: '0', steps: TEN })
     const ell = items(el)[3]!
     expect(ell.classList.contains('item')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.item-ellipsis:not(:last-child)::after')
     expect(css).toContain('.dots')
   })
 
   it('navigation / arrow 形态下省略步禁 hover 反馈与 pointer 光标（不可点语义一致）', () => {
     const el = mount({ 'max-count': '5', current: '0', steps: TEN })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-navigation='true'] .item-ellipsis")
     expect(css).toContain(".steps[data-arrow='true'] .item-ellipsis")
     expect(css).toContain('cursor: default')
@@ -1093,7 +1094,7 @@ describe('reverse（视觉倒序）', () => {
     const el = mount({ reverse: '' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-reverse')).toBe('true')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('flex-direction: row-reverse')
     expect(css).toContain('flex-direction: column-reverse')
   })
@@ -1120,7 +1121,7 @@ describe('reverse（视觉倒序）', () => {
 
   it('vertical 下 column-reverse 标记规则存在（纵向倒序）', () => {
     const el = mount({ reverse: '', direction: 'vertical' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-direction='vertical'][data-reverse='true']")
     expect(css).toContain('flex-direction: column-reverse')
   })
@@ -1166,7 +1167,7 @@ describe('content-placement（内容块位置）', () => {
     const el = mount({ 'content-placement': 'right', current: '1' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-content-placement')).toBe('right')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-content-placement='right'] .item")
     expect(css).toContain('display: flex')
     expect(css).toContain(".steps[data-content-placement='right'] .text")
@@ -1210,7 +1211,7 @@ describe('content-placement（内容块位置）', () => {
 
   it('right 模式连线对准指示器中心（与 label-placement=horizontal 同几何）', () => {
     const el = mount({ 'content-placement': 'right' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-content-placement='right'] .item:not(:last-child)::after")
   })
 })
@@ -1220,14 +1221,14 @@ describe('arrow（箭头分格形态）', () => {
     const el = mount({ arrow: '' })
     const stepsEl = el.shadowRoot!.querySelector('[part="steps"]')!
     expect(stepsEl.getAttribute('data-arrow')).toBe('true')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'] .item")
     expect(css).toContain('clip-path: polygon(')
   })
 
   it('状态填充走 token：process 主色 / finish 浅主色 color-mix / wait 灰 bg-hover', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'] .item[data-status='process']")
     expect(css).toContain('var(--oas-color-primary)')
     expect(css).toContain(".steps[data-arrow='true'] .item[data-status='finish']")
@@ -1238,7 +1239,7 @@ describe('arrow（箭头分格形态）', () => {
 
   it('首项平头 / 末项无右凸 / 中间凹凸衔接（:first-child 与 :last-child 专属 polygon）', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'] .item:first-child")
     expect(css).toContain(".steps[data-arrow='true'] .item:last-child")
   })
@@ -1261,7 +1262,7 @@ describe('arrow（箭头分格形态）', () => {
 
   it('连接线隐藏（分格自衔接）：arrow 下 ::after/::before display none', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'] .item:not(:last-child)::after")
     expect(css).toContain('display: none')
   })
@@ -1270,19 +1271,19 @@ describe('arrow（箭头分格形态）', () => {
     const el = mount({ arrow: '', current: '0' })
     const icon = items(el)[0]!.querySelector('.icon')!
     expect(icon.textContent).toBe('1')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'] .icon")
   })
 
   it('reverse 组合：镜像 polygon 规则存在（凹凸随视觉流向翻转）', () => {
     const el = mount({ arrow: '', reverse: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'][data-reverse='true'] .item")
   })
 
   it('clickable 组合 hover 反馈规则存在（filter brightness）', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(".steps[data-arrow='true'] .item:hover")
   })
 
@@ -1302,14 +1303,14 @@ describe('arrow（箭头分格形态）', () => {
 
   it('间距走 --oas-steps-arrow-gap 变量：缺省 0（凹凸互嵌贴边，靠负 margin 重叠），宿主可设正值留间距', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('gap: var(--oas-steps-arrow-gap, 0px)')
     expect(css).toContain('margin-inline-start: calc(-1 * var(--oas-steps-arrow))')
   })
 
   it('状态填充重构为中间变量：data-status 只设 --oas-steps-item-bg，.item 基础 background 走 var 链', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('background: var(--oas-steps-item-bg, var(--oas-color-bg-hover))')
     expect(css).toContain(".steps[data-arrow='true'] .item[data-status='process']")
     expect(css).toContain('--oas-steps-item-bg: var(--oas-color-primary)')
@@ -1323,7 +1324,7 @@ describe('arrow（箭头分格形态）', () => {
 
   it('per-index 颜色开口：arrow 下 .item:nth-child(1..8) 各一条 var(--oas-steps-arrow-item-bg-N) 链', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     for (let i = 1; i <= 8; i++) {
       expect(css).toContain(`.steps[data-arrow='true'] .item:nth-child(${i})`)
       expect(css).toContain(`--oas-steps-arrow-item-bg-${i}, var(--oas-steps-item-bg, var(--oas-color-bg-hover))`)
@@ -1332,7 +1333,7 @@ describe('arrow（箭头分格形态）', () => {
 
   it('per-index 链优先级形状：宿主变量 > 状态中间变量 > bg-hover（nth-child 规则后置覆盖 .item 基础 background）', () => {
     const el = mount({ arrow: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 链整体形状（nth-child 规则的 background 值）——宿主设 --oas-steps-arrow-item-bg-1 即第 1 格变色
     expect(css).toContain(
       'background: var(--oas-steps-arrow-item-bg-1, var(--oas-steps-item-bg, var(--oas-color-bg-hover)))',
@@ -1419,7 +1420,7 @@ describe('responsive（窄屏自动纵向）', () => {
 
     it('RTL：样式表含水平连接线/箭头镜像规则（flex 行随 dir 自动反转，物理线位镜像覆盖）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 默认形态连接线：从书写方向中心向另一侧延伸（RTL 下 right:50%）
       expect(css).toMatch(/:host\(\[data-rtl\]\)[^{]*\.steps[^{]*\.item:not\(:last-child\)::after/)
       // navigation 模式 chevron 分格与 arrow 分格形态：clip-path 镜像
@@ -1483,7 +1484,7 @@ describe('OASSteps size 五档（能力缺口 P2）', () => {
 
   it('字号档位规则进样式表：指示器/连接线几何恒定（--oas-control-height-sm 基准不动）', () => {
     const el = mount({ size: 'xl' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host(.oas-steps--xl) .text')
     expect(css).toContain(':host(.oas-steps--xs) .text')
     // 几何恒定守护：指示器仍以 --oas-control-height-sm 为盒基准

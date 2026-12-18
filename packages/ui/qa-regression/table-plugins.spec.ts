@@ -202,7 +202,7 @@ test('plugins × SSR：属性-only 快照不含插件；DSD 水合接管且连�
         <div class="table-scroll" part="scroll" tabindex="0">
           <table part="table"><thead part="head"></thead><tbody part="body"></tbody></table>
         </div>`
-      const styleBefore = snap.shadowRoot.querySelector('style')
+      const anchorBefore = snap.shadowRoot.querySelector('.table-scroll')
       let hydrateSetups = 0
       ;(snap as unknown as { plugins: unknown[] }).plugins = [
         {
@@ -216,7 +216,11 @@ test('plugins × SSR：属性-only 快照不含插件；DSD 水合接管且连�
       ]
       document.body.appendChild(snap)
       const hydrated = {
-        styleIdentity: snap.shadowRoot.querySelector('style') === styleBefore,
+        // 水合接管（shadow 未重建）：静态 <style> 已置换为共享 sheet、锚点容器节点保持同一对象
+        styleIdentity:
+          snap.shadowRoot.querySelector('style') === null &&
+          snap.shadowRoot.adoptedStyleSheets.length > 0 &&
+          snap.shadowRoot.querySelector('.table-scroll') === anchorBefore,
         setups: hydrateSetups,
         // rowClass 会把行 part 变成 `row <token>`，按 tbody tr 计数（避免 part 精确匹配失效）
         rows: snap.shadowRoot.querySelectorAll('tbody tr').length,

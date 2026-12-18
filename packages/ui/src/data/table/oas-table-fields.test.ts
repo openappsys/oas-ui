@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASTable } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 行内编辑用例经主路径 index 已默认含编辑能力（显式 import 幂等冗余，与既有测试文件同惯例）
 import './edit/index.js'
 // checkbox 类型列的组件编辑器走 oas-switch（editComponent 通道），副作用注册
@@ -371,7 +372,7 @@ describe('OASTable 字段类型编辑（type × editable）', () => {
 
   it('CSS：校验失败态压过行 hover 底/行选中底/editing 底（特异性回归——失效时红底被不透明 hover 底盖住不可见）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/tr\.row:hover td\.editing\[data-invalid='true'\][^{]*\{[^}]*var\(--oas-color-danger-soft/)
     expect(css).toMatch(
       /tr\.row\[data-selected='true'\] td\.editing\[data-invalid='true'\][^{]*\{[^}]*var\(--oas-color-danger-soft/,
@@ -385,7 +386,7 @@ describe('OASTable 字段类型编辑（type × editable）', () => {
 
   it('CSS：.edit-error 文字走 --oas-color-text-on-danger（danger 实底反色，与重试按钮 hover 同体系）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const rule = css.match(/\.edit-error\s*\{[^}]*\}/)
     expect(rule?.[0], '.edit-error 规则存在于注入样式（规则缺席 → undefined 一并拦下）').toContain(
       'var(--oas-color-text-on-danger)',
@@ -397,7 +398,7 @@ describe('OASTable 字段类型编辑（type × editable）', () => {
 
   it('CSS：danger-soft 引用无 fallback（token 已在 theme 三档真实定义，消除恒生效死兜底）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-danger-soft)')
     expect(css, '不应残留 var(--oas-color-danger-soft, …) 形式的兜底').not.toContain('--oas-color-danger-soft,')
   })
@@ -956,10 +957,10 @@ describe('OASTable 单元格溢出提示（cell-tooltip 单例浮层）', () => 
   it('浮层 token 色（暗色可读）：背景/文字走 CSS 变量而非硬编码色值', () => {
     const { el, td } = tipMount()
     td.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-    const styleEl = el.shadowRoot!.querySelector('style')!
-    expect(styleEl.textContent).toContain('.cell-tooltip')
-    expect(styleEl.textContent).toMatch(/\.cell-tooltip\s*\{[^}]*var\(--oas-tooltip-bg/)
-    expect(styleEl.textContent).toMatch(/\.cell-tooltip\s*\{[^}]*var\(--oas-tooltip-color/)
+    const styleText = readShadowStyleText(el.shadowRoot!)
+    expect(styleText).toContain('.cell-tooltip')
+    expect(styleText).toMatch(/\.cell-tooltip\s*\{[^}]*var\(--oas-tooltip-bg/)
+    expect(styleText).toMatch(/\.cell-tooltip\s*\{[^}]*var\(--oas-tooltip-color/)
   })
 })
 

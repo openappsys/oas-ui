@@ -7,6 +7,7 @@ import '@oas-ui/i18n'
 import { OASTable } from './index.js'
 import { applyColumnReorder } from './oas-table-column-settings.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /** floating 引擎 spy：记录 computePosition 的 placement 与 viewport 实参（透传原始实现，行为不变） */
 const floatingSpy = vi.hoisted(() => ({
   placements: [] as string[],
@@ -781,18 +782,20 @@ describe('OASTable 属性/attribute 声明式通道', () => {
       <div class="table-scroll" part="scroll" tabindex="0">
         <table part="table"><thead part="head"></thead><tbody part="body"></tbody></table>
       </div>`
-    const styleSnap = snap.shadowRoot!.querySelector('style')!
     const wrapSnap = snap.shadowRoot!.querySelector('.table-scroll')!
     document.body.appendChild(snap) // connectedCallback → tryHydrate
-    // hydrate 接管：style / wrap 节点引用保持同一对象（shadow 未重建）
-    expect(snap.shadowRoot!.querySelector('style')).toBe(styleSnap)
+    // hydrate 接管：静态 <style> 置换为共享 sheet，wrap 节点引用保持同一对象（shadow 未重建）
+    expect(snap.shadowRoot!.querySelector('style')).toBeNull()
+    expect(readShadowStyleText(snap.shadowRoot!)).toContain('.probe-style { color: red; }')
+    expect(snap.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
     expect(snap.shadowRoot!.querySelector('.table-scroll')).toBe(wrapSnap)
     // 指纹 meta 已移除（防止二次误判）
     expect(snap.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     // 属性驱动的数据行照常增量写入（update 只重建 thead/tbody 内容）
     snap.setAttribute('columns', JSON.stringify([{ key: 'name', title: 'Name' }]))
     snap.setAttribute('data', JSON.stringify([{ name: 'Alice' }]))
-    expect(snap.shadowRoot!.querySelector('style')).toBe(styleSnap)
+    expect(snap.shadowRoot!.querySelector('style')).toBeNull()
+    expect(snap.shadowRoot!.querySelector('.table-scroll')).toBe(wrapSnap)
     expect(headers(snap)[0]!.textContent).toBe('Name')
     expect(rows(snap)[0]!.textContent).toContain('Alice')
   })
@@ -836,7 +839,7 @@ describe('OASTable 展示增强（stripe/bordered/summary/expand/tree）', () =>
   it('bordered：宿主属性生效且样式表含单元格描边规则', () => {
     const el = mount({ bordered: '' })
     expect(el.hasAttribute('bordered')).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain(':host([bordered]) td')
     expect(style).toContain(':host([bordered]) th')
     // 数据仍正常渲染
@@ -1559,7 +1562,7 @@ describe('OASTable 行内编辑（inline editing）', () => {
 
   it('可编辑单元格可感知线索样式：样式表含 hover/focus-visible/sticky 变体规则', () => {
     const el = editMount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('td.editable-cell')
     expect(style).toContain('td.editable-cell .cell-edit-icon')
     expect(style).toContain("td.editable-cell:not([data-editing='true']):hover")
@@ -1767,7 +1770,7 @@ describe('OASTable 吸顶行（sticky-rows）', () => {
     expect((trs[1]!.querySelector('td') as HTMLElement).style.top).toBe('0px')
     expect((trs[2]!.querySelector('td') as HTMLElement).style.top).toBe('')
     // 样式表含吸顶规则
-    const css = el.shadowRoot!.querySelector('style')!.textContent
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain("tr[data-sticky='true'] td")
   })
 
@@ -1922,7 +1925,7 @@ describe('OASTable 列设置（column-keys / hidden）', () => {
 describe('OASTable 单元格渲染与 hidden（实测缺陷回归）', () => {
   it('#9 尊重 [hidden]：table.hidden=true 时 display:none（:host 覆盖修复）', () => {
     const el = mount()
-    expect(el.shadowRoot!.querySelector('style')!.textContent).toMatch(/:host\(\[hidden\]\)\s*\{\s*display:\s*none/)
+    expect(readShadowStyleText(el.shadowRoot!)).toMatch(/:host\(\[hidden\]\)\s*\{\s*display:\s*none/)
     el.hidden = true
     expect(getComputedStyle(el).display).toBe('none')
   })
@@ -2911,7 +2914,7 @@ describe('OASTable 选中行高亮可辨（暗色主题）', () => {
 
   it('选中底色单点定义：primary 混入「抬升表面」（token/color-mix，暗色随主题自然增强）', () => {
     const el = mount({ selected: '张三' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const def = ruleBody(css, "tr.row[data-selected='true'],")
     // 主题自适应：light 下 bg-elevated=白（与 bg 同值，观感基本不变）；dark 下 bg-elevated 比 bg 亮一档，
     // 同一混合在暗底上获得可辨对比（纯 token 驱动，无需 :host-context / 媒体查询）。
@@ -2930,7 +2933,7 @@ describe('OASTable 选中行高亮可辨（暗色主题）', () => {
       columns: STICKY_COLUMNS,
       data: STICKY_DATA,
     })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     const selectors = [
       "tr.row[data-selected='true'] td {",
       "tr.row[data-selected='true'] td[data-fixed='left'],",
@@ -3060,7 +3063,7 @@ describe('OASTable 虚拟滚动 + 展开行超高防重叠', () => {
       'row-key': 'name',
     })
     expect(el.shadowRoot!.querySelectorAll('[part="expand-row"]').length).toBe(1)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/\[data-virtual='true'\]\s+tr\.expand-row td\s*\{[^}]*overflow:\s*hidden/)
   })
 })
@@ -3101,7 +3104,7 @@ describe('OASTable 触屏命中区与触屏列重排（pointer: coarse）', () =
 
   it('样式含 coarse 热区：filter 钮/展开钮 ::before 扩到 44px，列宽拖拽手柄 coarse 加宽', () => {
     const el = mount({ columns: MOVE_COLS, data: DATA })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('@media (pointer: coarse)')
     // filter 钮 18px → ::before 外扩 13px = 44px 命中区（视觉尺寸不变）
     expect(style).toMatch(/\.filter-btn::before\s*\{[^}]*inset:\s*-13px/)
@@ -3125,7 +3128,7 @@ describe('OASTable 触屏命中区与触屏列重排（pointer: coarse）', () =
     // fine（桌面）态：隐身但保留 Tab 序（WCAG 2.5.7 拖拽替代通道）——display 放开为
     // inline-flex + 绝对定位零布局占位 + opacity:0 + pointer-events:none（常态外观与旧
     // display:none 等效：不可见、无占位、不可点）；:focus-visible 时显形（键盘聚焦态）
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(
       /@media \(pointer: fine\)[\s\S]*?\.col-move\s*\{[^}]*position:\s*absolute[^}]*opacity:\s*0[^}]*pointer-events:\s*none/,
     )
@@ -3461,7 +3464,7 @@ describe('OASTable P2 批（table-layout / hover / filter-icon / indent-size / r
     it('进 observedAttributes；行 hover 底色规则经 --_row-hover-bg 变量下发（默认开=现状）', () => {
       expect(OASTable.observedAttributes).toContain('hover')
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 普通/固定列/吸顶行三处 hover 底色统一走变量
       expect(css).toMatch(/tr\.row:hover td\s*\{[^}]*var\(--_row-hover-bg/)
       expect(css).toMatch(/tr\.row:hover td\[data-fixed='right'\]\s*\{[^}]*var\(--_row-hover-bg/)
@@ -3620,7 +3623,7 @@ describe('OASTable P2 批（table-layout / hover / filter-icon / indent-size / r
 
     it('表头吸顶：样式表 th sticky top:0 规则在位（限高滚动时表头钉在容器顶）', () => {
       const el = mount({ 'max-height': '160' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/th\s*\{[^}]*position:\s*sticky[^}]*top:\s*0/)
     })
   })

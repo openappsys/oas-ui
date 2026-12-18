@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASFloatButton } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, inner = ''): OASFloatButton {
   const el = new OASFloatButton()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -153,7 +154,7 @@ describe('OASFloatButton', () => {
 
   it('定位 CSS 变量开口：--oas-float-button-bottom/right 默认 space-6', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('var(--oas-float-button-bottom, var(--oas-space-6))')
     expect(style).toContain('var(--oas-float-button-right, var(--oas-space-6))')
   })
@@ -397,7 +398,7 @@ describe('OASFloatButton draggable + magnetic', () => {
 
     it('RTL：badge 走逻辑 inset；悬浮定位开口保留物理（--oas-float-button-right 显式物理 API）', () => {
       const el = mount({ badge: '5' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.badge\s*\{[^}]*inset-inline-end:/)
       // 位置 API 保留物理：宿主覆盖变量仍作用于 right
       expect(css).toContain('--oas-float-button-right')
@@ -702,7 +703,7 @@ describe('OASFloatButton group 子钮（slot=action）', () => {
       badges.every((b) => b.hasAttribute('hidden')),
       '无 badge 属性的 mirror 徽标应带 hidden',
     ).toBe(true)
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style, '作者层 display:inline-flex 压过 UA hidden，必须有 .mini-badge[hidden] 兜底').toMatch(
       /\.mini-badge\[hidden\]\s*\{[^}]*display:\s*none/,
     )
@@ -918,14 +919,14 @@ describe('OASFloatButton 徽标封顶 + 触控目标', () => {
 
   it('coarse pointer 媒体查询进样式表：子钮与菜单项触控目标走 --oas-touch-target-min（默认 44px）', () => {
     const el = mountGroup()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
   })
 
   it('展开过渡进样式表，reduced-motion 下降级（transition none）', () => {
     const el = mountGroup()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.group\.open\s+\.actions|\.group\.open \.actions/)
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
   })
@@ -944,28 +945,37 @@ describe('OASFloatButton 徽标封顶 + 触控目标', () => {
 
 type AnyElement = OASFloatButton
 
-/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物） */
+/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物：__OAS_SSR__ 下保留 <style>） */
 function captureFbSnapshot(setup?: (el: AnyElement) => void): string {
-  const el = new OASFloatButton()
-  setup?.(el)
-  document.body.appendChild(el)
-  const html = el.shadowRoot!.innerHTML
-  el.remove()
-  return html
+  const w = window as Window & { __OAS_SSR__?: boolean }
+  const prev = w.__OAS_SSR__
+  w.__OAS_SSR__ = true
+  try {
+    const el = new OASFloatButton()
+    setup?.(el)
+    document.body.appendChild(el)
+    const html = el.shadowRoot!.innerHTML
+    el.remove()
+    return html
+  } finally {
+    if (prev === undefined) delete w.__OAS_SSR__
+    else w.__OAS_SSR__ = prev
+  }
 }
 
 /** 注入快照 + 指纹后升级（模拟浏览器 DSD upgrade） */
 function upgradeFromFbSnapshot(
   shadowHtml: string,
   setup?: (el: AnyElement) => void,
-): { el: AnyElement; styleRef: Element | null } {
+): { el: AnyElement; anchorRef: Element | null } {
   const el = new OASFloatButton()
   const tag = el.tagName.toLowerCase()
   el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="1">${shadowHtml}`
   setup?.(el)
-  const styleRef = el.shadowRoot!.querySelector('style')
+  const anchorRef =
+    Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
   document.body.appendChild(el)
-  return { el, styleRef }
+  return { el, anchorRef }
 }
 
 describe('OASFloatButton DSD 真水合', () => {
@@ -985,8 +995,11 @@ describe('OASFloatButton DSD 真水合', () => {
       e.innerHTML = '<span slot="icon">+</span>'
     }
     const snap = captureFbSnapshot(setup)
-    const { el, styleRef } = upgradeFromFbSnapshot(snap, setup)
-    expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+    const { el, anchorRef } = upgradeFromFbSnapshot(snap, setup)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    if (!anchorRef) throw new Error('缺少水合锚点')
+    expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(el.shadowRoot!.querySelectorAll('[part="btn"]').length).toBe(1)
     expect(el.shadowRoot!.querySelectorAll('[part="badge"]').length).toBe(1)
@@ -1145,7 +1158,7 @@ describe('OASFloatButton group 自渲染子钮（actions）', () => {
     expect(actionBtns(el)).toHaveLength(1)
     expect(el.hasAttribute('data-action-rendered')).toBe(true)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('以 actions 为准'))
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[data-action-rendered\]\)[^{]*\{[^}]*display:\s*none/)
   })
 
@@ -1178,7 +1191,7 @@ describe('OASFloatButton group 自渲染子钮（actions）', () => {
 
   it('样式表：.action-btn 形态（bg token/圆形/阴影 md）+ hover/focus-visible + 气泡纯 CSS 显隐', () => {
     const el = mountGroupActions([{ label: 'a' }])
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 形态从 ::slotted 提取等价：token 背景 / 描边 / 圆形
     expect(css).toMatch(/\.actions \.action-btn\s*\{[^}]*background:\s*var\(--oas-color-bg\)/)
     expect(css).toMatch(/\.actions \.action-btn\s*\{[^}]*border-radius:\s*50%/)

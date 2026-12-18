@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { lookupIcon } from '@oas-ui/icons/runtime'
 import { OASToggleButton } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/config-provider/index.js'
 
 function mount(attrs: Record<string, string> = {}): OASToggleButton {
@@ -104,7 +105,7 @@ describe('OASToggleButton 尺寸档（size）', () => {
   })
 
   it('CSS：size 档控高/字号走 control-height/font-size token', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/:host\(\[data-size='small'\]\) button\s*{[^}]*--oas-control-height-sm[^}]*--oas-font-size-sm/)
     expect(css).toMatch(/:host\(\[data-size='large'\]\) button\s*{[^}]*--oas-control-height-lg[^}]*--oas-font-size-lg/)
   })
@@ -164,7 +165,7 @@ describe('OASToggleButton 图标（icon / icon-only）', () => {
   })
 
   it('CSS：icon-only 等宽正方形 + 图标文字间距', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/button\.icon-only\s*{[^}]*aspect-ratio:\s*1/)
     expect(css).toMatch(/button\.has-icon\s*{[^}]*gap/)
   })
@@ -274,7 +275,7 @@ describe('OASToggleButton 选中色（color，ui-spec 三级协议）', () => {
   })
 
   it('CSS：pressed 选中态引用 --oas-toggle-color（含主色兜底）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/button\[aria-pressed='true'\]\s*{[^}]*var\(--oas-toggle-color,\s*var\(--oas-color-primary\)\)/)
   })
 })
@@ -312,7 +313,7 @@ describe('OASToggleButton 校验态（status）', () => {
   })
 
   it('CSS：data-status 三色边框规则存在', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/:host\(\[data-status='success'\]\) button\s*{[^}]*--oas-color-success/)
     expect(css).toMatch(/:host\(\[data-status='warning'\]\) button\s*{[^}]*--oas-color-warning/)
     // error 与宿主 aria-invalid 等效通道并列（选择器列表），匹配时允许逗号续行
@@ -320,7 +321,7 @@ describe('OASToggleButton 校验态（status）', () => {
   })
 
   it('RTL：布局间距走逻辑属性（padding-inline，无物理方向 padding/margin）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).not.toMatch(/(padding|margin)-(left|right)/)
     expect(css).not.toMatch(/(border)-(left|right)/)
     expect(css).not.toMatch(/(^|[^-a-z])(left|right):\s/)
@@ -395,7 +396,7 @@ describe('OASToggleButton variant 形态（对齐 button variant 体系）', () 
   })
 
   it('CSS：outlined 未按下透明底、按下主色描边 + 淡底着色', () => {
-    const css = mount({ variant: 'outlined' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'outlined' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[data-variant='outlined'\]\) button\s*{[^}]*background:\s*transparent/)
     expect(css).toMatch(
       /:host\(\[data-variant='outlined'\]\) button\[aria-pressed='true'\]\s*{[^}]*color-mix\([^}]*--oas-toggle-color/,
@@ -406,7 +407,7 @@ describe('OASToggleButton variant 形态（对齐 button variant 体系）', () 
   })
 
   it('CSS：filled 未按下语义色浅底无描边、按下实底', () => {
-    const css = mount({ variant: 'filled' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'filled' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[data-variant='filled'\]\) button\s*{[^}]*color-mix\([^}]*border-color:\s*transparent/)
     expect(css).toMatch(
       /:host\(\[data-variant='filled'\]\) button\[aria-pressed='true'\]\s*{[^}]*var\(--oas-toggle-color,\s*var\(--oas-color-primary\)\)/,
@@ -414,18 +415,18 @@ describe('OASToggleButton variant 形态（对齐 button variant 体系）', () 
   })
 
   it('CSS：text 无框无底、按下淡底 + 主色文字', () => {
-    const css = mount({ variant: 'text' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'text' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[data-variant='text'\]\) button\s*{[^}]*border-color:\s*transparent/)
     expect(css).toMatch(/:host\(\[data-variant='text'\]\) button\[aria-pressed='true'\]\s*{[^}]*color-mix\(/)
   })
 
   it('CSS：variant 系列禁用态回落禁用视觉（不被形态底色覆盖）', () => {
-    const css = mount({ variant: 'outlined' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'outlined' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[data-variant='outlined'\]\) button\[disabled\][^{]*{[^}]*--oas-color-bg-disabled/)
   })
 
   it('RTL：variant 样式走逻辑属性（无物理 left/right 声明）', () => {
-    const css = mount({ variant: 'outlined' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'outlined' }).shadowRoot!)
     expect(css).not.toMatch(/(padding|margin)-(left|right)/)
     expect(css).not.toMatch(/(^|[^-a-z])(left|right):\s/)
   })

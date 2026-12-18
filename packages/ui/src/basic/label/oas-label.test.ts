@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASLabel } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mountLabel(attrs: Record<string, string> = {}, slot = '姓名'): OASLabel {
   const el = new OASLabel()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -84,7 +85,7 @@ describe('OASLabel', () => {
 
     it('CSS：error 文字转 danger 色', () => {
       const el = mountLabel({ error: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/label\.error\s*{[^}]*--oas-color-danger-text/)
     })
 
@@ -106,7 +107,7 @@ describe('OASLabel', () => {
 
     it('CSS：disabled 文字转 text-disabled 色', () => {
       const el = mountLabel({ disabled: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/label\.disabled\s*{[^}]*--oas-color-text-disabled/)
     })
 
@@ -240,7 +241,7 @@ describe('OASLabel', () => {
 
     it('CSS：small 用 sm token、large 用 lg token', () => {
       const el = mountLabel({ size: 'large' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/label\.small\s*{[^}]*--oas-font-size-sm/)
       expect(css).toMatch(/label\.large\s*{[^}]*--oas-font-size-lg/)
     })
@@ -281,7 +282,7 @@ describe('OASLabel', () => {
 
     it('CSS：semibold 字重 600', () => {
       const el = mountLabel({ weight: 'semibold' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/label\.semibold\s*{[^}]*font-weight:\s*600/)
     })
 

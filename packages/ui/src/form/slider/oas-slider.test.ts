@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSlider } from './index.js'
 import { setLocale } from '@oas-ui/i18n'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../form/index.js'
 
 function mount(attrs: Record<string, string> = {}): OASSlider {
@@ -59,7 +60,7 @@ describe('OASSlider', () => {
 
   it('样式表覆盖 Firefox 伪元素（::-moz-range-track/thumb），防回归', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // Firefox 曾因此缺失整条轨道横线；moz 伪元素必须与 webkit 分开书写
     expect(css).toContain('::-moz-range-track')
     expect(css).toContain('::-moz-range-thumb')
@@ -68,7 +69,7 @@ describe('OASSlider', () => {
   })
 
   it('拇指 hover 放大：纵向自定义拇指选择器有效 + hover 能力守卫 + 无链式 :host 写法', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     // 曾现 bug：`:host(:hover):not([data-readonly])` 在 Chromium 下整条不匹配（规则从未生效），
     // 纵向/自定义拇指一直没有 hover 反馈。必须把 :not 写进 :host() 参数内。
     expect(css).toContain(':host(:hover:not([data-readonly])) .custom-thumb')
@@ -1104,7 +1105,7 @@ describe('OASSlider', () => {
 
     it('CSS 尺寸变量按档切换（轨道/thumb 与 JS 换算常量成对）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain("[data-size='sm']")
       expect(css).toContain("[data-size='lg']")
       expect(css).toContain('--oas-slider-thumb-size')
@@ -1657,7 +1658,7 @@ describe('OASSlider 多滑块泛化', () => {
   })
 
   it('CSS：多把手叠层定位规则存在（data-multi），range 旧规则保留', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain(":host([data-multi]) input[type='range']")
     expect(css).toContain(":host([data-range]) input[data-role='range-min']")
   })
@@ -2057,7 +2058,7 @@ describe('OASSlider 专业属性（precision / value-width / accent-color / show
   it('show-track="false"：宿主镜像 data-track=false（CSS 隐藏轨道与填充）；未设置时不写 data-track（SSR 快照零漂移）', () => {
     const el = mount({ 'show-track': 'false' })
     expect(el.getAttribute('data-track')).toBe('false')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[data-track='false'\]\)\s+\.track-wrap::before/)
     el.removeAttribute('show-track')
     expect(el.hasAttribute('data-track')).toBe(false)
@@ -2135,7 +2136,7 @@ describe('OASSlider thumb 两形态（pointer / round）', () => {
   })
 
   it('CSS：pointer 形态规则存在且随垂直轴互换，round 默认样式保留', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain(":host([data-thumb-shape='pointer']) .custom-thumb")
     expect(css).toContain(":host([data-thumb-shape='pointer'][data-vertical]) .custom-thumb")
     expect(css).toContain('--oas-slider-thumb-size')
@@ -2245,7 +2246,7 @@ describe('OASSlider 立体声电平表（levels）', () => {
   })
 
   it('CSS：电平表容器 / 两条目 / hidden 覆盖规则存在', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain('.levels')
     expect(css).toContain('.level-bar')
     expect(css).toContain('.level-fill')
@@ -2336,7 +2337,7 @@ describe('OASSlider 色轨（track 预设渐变）', () => {
   })
 
   it('CSS：轨道伪元素消费渐变变量，色轨隐藏填充（show-track=false 规则仍保留）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain('background-image: var(--oas-slider-track-image, none)')
     expect(css).toMatch(/:host\(\[data-color-track\]\)\s*\.fill\s*{\s*display:\s*none/)
     expect(css).toMatch(/:host\(\[data-track='false'\]\)\s*\.track-wrap::before/)

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASDivider } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, slot = '分割'): OASDivider {
   const el = new OASDivider()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -74,7 +75,7 @@ describe('OASDivider', () => {
     it('双虚线/双点线：双层渐变背景（上线+下线，段长与单线版一致）', () => {
       const styleText = (variant: string): string => {
         const el = mount({ variant }, '')
-        return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+        return readShadowStyleText(el.shadowRoot!)
       }
       // 提取该变体的样式块（::after { 到配对 }），避免全 style 文本里其他 variant 的渐变干扰计数
       const block = (variant: string): string =>
@@ -111,7 +112,7 @@ describe('OASDivider', () => {
 
     it('CSS：dotted/double 线型规则 + double 间隙变量', () => {
       const el = mount({}, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('.divider.dotted::before')
       expect(css).toContain('.divider.double::before')
       expect(css).toMatch(/--oas-divider-double-gap/)
@@ -135,7 +136,7 @@ describe('OASDivider', () => {
 
     it('CSS：inset 起始侧留空（margin-inline-start）/ middle 两侧留空（margin-inline-start + end），线段 flex:1 贯通', () => {
       const el = mount({}, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.divider\.inset::before\s*\{[^}]*margin-inline-start:\s*var\(--oas-divider-title-inset/)
       expect(css).toMatch(/\.divider\.middle::before\s*\{[^}]*margin-inline-start:\s*var\(--oas-divider-middle-inset/)
       expect(css).toMatch(/\.divider\.middle::after\s*\{[^}]*margin-inline-end:\s*var\(--oas-divider-middle-inset/)
@@ -173,7 +174,7 @@ describe('OASDivider', () => {
 
     it('CSS：size 档位改 margin', () => {
       const el = mount({}, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.divider\.small\s*{[^}]*margin/)
       expect(css).toMatch(/\.divider\.large\s*{[^}]*margin/)
     })
@@ -194,7 +195,7 @@ describe('OASDivider', () => {
 
     it('CSS：strong 加粗（600）', () => {
       const el = mount({}, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.divider\.strong\s*{[^}]*font-weight/)
     })
 
@@ -263,7 +264,7 @@ describe('OASDivider', () => {
   describe('CSS 变量开口（width/color/spacing/title-inset）', () => {
     it('CSS：四个变量都有 fallback 接线（消费点）', () => {
       const el = mount({}, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/--oas-divider-width/)
       expect(css).toMatch(/--oas-divider-color/)
       expect(css).toMatch(/--oas-divider-spacing/)
@@ -272,7 +273,7 @@ describe('OASDivider', () => {
 
     it('间距变量接线：margin 消费 --oas-divider-spacing（jsdom 不解析自定义属性，静态断言规则；真实生效由 e2e 验证）', () => {
       const el = mount({}, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/margin:\s*var\(--oas-divider-spacing,\s*var\(--oas-space-4\)\)/)
       // size 档位同样走 spacing 变量（宿主注入优先生效于三档）
       expect(css).toMatch(/--oas-divider-spacing,\s*var\(--oas-space-2\)/)
@@ -283,7 +284,7 @@ describe('OASDivider', () => {
   describe('vertical 在 flex/grid 容器自动撑满', () => {
     it('CSS：vertical 高度自适应容器（不再固定 1em）', () => {
       const el = mount({ direction: 'vertical' }, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 撑满机制：host 侧 align-self: stretch 或等价（匹配 stretch 关键字）
       expect(css).toMatch(/stretch/)
     })
@@ -291,7 +292,7 @@ describe('OASDivider', () => {
     it('宿主 display:flex 容器内 vertical 撑满（jsdom 无布局，静态断言撑满机制；真实生效由 e2e 验证）', () => {
       // 撑满机制：.divider height:100% + min-height 兜底 + host 不锁高（flex 容器默认 stretch 拉伸 host）
       const el = mount({ direction: 'vertical' }, '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       const rule = css.match(/:host\(\[direction='vertical'\]\)\s*\.divider\s*{[^}]*}/)?.[0] ?? ''
       expect(rule).toMatch(/height:\s*100%/)
       expect(rule).toMatch(/min-height:\s*1em/)
@@ -304,7 +305,7 @@ describe('OASDivider', () => {
   describe('text-orientation 文字方向（vertical 模式）', () => {
     it('默认 horizontal：文字横排（.content 无 writing-mode）', () => {
       const el = mount({ direction: 'vertical' }, '文字')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       const el2 = el.shadowRoot!.querySelector('.content')!
       expect(getComputedStyle(el2).writingMode).not.toBe('vertical-rl')
       expect(css).not.toMatch(/text-orientation['\]]/) // 未设属性
@@ -312,7 +313,7 @@ describe('OASDivider', () => {
 
     it('text-orientation="vertical"：文字竖排（writing-mode: vertical-rl）', () => {
       const el = mount({ direction: 'vertical', 'text-orientation': 'vertical' }, '文字内容')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/text-vertical[^{]*\.content[^{]*\{[^}]*writing-mode:\s*vertical-rl/)
       const content = el.shadowRoot!.querySelector('.content')!
       expect(getComputedStyle(content).writingMode).toBe('vertical-rl')
@@ -338,7 +339,7 @@ describe('OASDivider', () => {
   describe('vertical 缩进（inset/middle）', () => {
     it('vertical + inset：起始侧（顶部）留空——grid 顶部空白行走 inset 变量', () => {
       const el = mount({ direction: 'vertical', inset: '' }, '文字')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 垂直 inset：grid 行模板首行留空（行 % 相对容器高度，margin % 相对宽度不适用垂直）
       expect(css).toMatch(/direction='vertical'\][^{]*\.divider\.inset\s*\{[^}]*grid-template-rows/)
       expect(css).toMatch(/\.divider\.inset\s*\{[^}]*var\(--oas-divider-title-inset/)
@@ -346,7 +347,7 @@ describe('OASDivider', () => {
 
     it('vertical + middle：两侧（上下）留空——grid 首末空白行走 middle 变量', () => {
       const el = mount({ direction: 'vertical', middle: '' }, '文字')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       // 只匹配含 grid-template-rows 的独立 .middle 规则（合并规则仅声明 display:grid）
       const rule =
         css.match(/direction='vertical'\][^{]*\.divider\.middle\s*\{[^}]*grid-template-rows:[^}]*}/)?.[0] ?? ''
@@ -357,10 +358,10 @@ describe('OASDivider', () => {
 
     it('vertical inset/middle 与水平同变量（--oas-divider-title-inset / --oas-divider-middle-inset）', () => {
       const el = mount({ direction: 'vertical', inset: '' }, '文字')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('--oas-divider-title-inset')
       const elM = mount({ direction: 'vertical', middle: '' }, '文字')
-      const cssM = elM.shadowRoot!.querySelector('style')!.textContent!
+      const cssM = readShadowStyleText(elM.shadowRoot!)
       expect(cssM).toContain('--oas-divider-middle-inset')
     })
   })
@@ -452,7 +453,7 @@ describe('vertical 内容对齐（content-position 扩展 top/center/bottom）',
 
   it('CSS：vertical top 贴顶（before 线段缩为 title-inset）/ bottom 贴底（after 线段缩短），仅 vertical 生效', () => {
     const el = mount({ direction: 'vertical' }, '')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // top/bottom 用 flex-basis % 相对容器高度（与水平 left/right 同机制）
     const topRule = css.match(/:host\(\[direction='vertical'\]\)\s*\.divider\.top::before\s*{[^}]*}/)?.[0] ?? ''
     expect(topRule).toMatch(/flex:\s*0\s+0\s+var\(--oas-divider-title-inset/)
@@ -462,7 +463,7 @@ describe('vertical 内容对齐（content-position 扩展 top/center/bottom）',
 
   it('CSS：vertical 基础布局为 column flex（线段 flex:1 分配），仅 inset/middle 切换 grid 行模板', () => {
     const el = mount({ direction: 'vertical' }, '')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const baseRule = css.match(/:host\(\[direction='vertical'\]\)\s*\.divider\s*{[^}]*}/)?.[0] ?? ''
     expect(baseRule).toMatch(/flex-direction:\s*column/)
     expect(baseRule).not.toMatch(/display:\s*grid/)
@@ -475,7 +476,7 @@ describe('vertical 内容对齐（content-position 扩展 top/center/bottom）',
 
   it('CSS：vertical 线段 height:auto（覆盖基础 height:1px，grid 模式 stretch 才能撑满线段行）', () => {
     const el = mount({ direction: 'vertical' }, '')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const lineRule = css.match(/:host\(\[direction='vertical'\]\)\s*\.divider::after\s*{[^}]*}/)?.[0] ?? ''
     expect(lineRule).toMatch(/flex:\s*1\s+1\s+0/)
     expect(lineRule).toMatch(/height:\s*auto/)

@@ -278,14 +278,22 @@ const FIXTURES: Fixture[] = [
   },
 ]
 
-/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物） */
+/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物：__OAS_SSR__ 下保留 <style>） */
 function captureSnapshot(cls: new () => OASElement, setup?: (el: OASElement) => void): string {
-  const el = new cls()
-  setup?.(el)
-  document.body.appendChild(el)
-  const html = el.shadowRoot!.innerHTML
-  el.remove()
-  return html
+  const w = window as Window & { __OAS_SSR__?: boolean }
+  const prev = w.__OAS_SSR__
+  w.__OAS_SSR__ = true
+  try {
+    const el = new cls()
+    setup?.(el)
+    document.body.appendChild(el)
+    const html = el.shadowRoot!.innerHTML
+    el.remove()
+    return html
+  } finally {
+    if (prev === undefined) delete w.__OAS_SSR__
+    else w.__OAS_SSR__ = prev
+  }
 }
 
 /** 注入快照 + 指纹后升级（模拟浏览器 DSD upgrade） */
@@ -293,14 +301,16 @@ function upgradeFromSnapshot(
   cls: new () => OASElement,
   shadowHtml: string,
   setup?: (el: OASElement) => void,
-): { el: OASElement; styleRef: Element | null } {
+): { el: OASElement; styleRef: Element | null; anchorRef: Element | null } {
   const el = new cls()
   const tag = el.tagName.toLowerCase()
   el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="1">${shadowHtml}`
   setup?.(el)
   const styleRef = el.shadowRoot!.querySelector('style')
+  const anchorRef =
+    Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
   document.body.appendChild(el)
-  return { el, styleRef }
+  return { el, styleRef, anchorRef }
 }
 
 describe('导航布局组件 DSD 真水合批次 4', () => {
@@ -311,10 +321,19 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
   for (const f of FIXTURES) {
     it(`真水合接管：${f.name} hydrate 成功、shadow 不重建（style 引用保持）、指纹移除、关键结构保持`, () => {
       const snap = captureSnapshot(f.cls, f.setup)
-      const { el, styleRef } = upgradeFromSnapshot(f.cls, snap, f.setup)
+      const { el, anchorRef } = upgradeFromSnapshot(f.cls, snap, f.setup)
 
-      // hydrate 接管：style 为同一 DOM 对象（shadow 未重建；无 style 组件 null===null 亦成立）
-      expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+      // hydrate 接管：SSR 快照静态 <style> 置换为共享 adoptedStyleSheets，shadow 未重建（锚点节点同一对象）
+      // （带 data-oas-* 标记的「只注入一次」守卫样式如 tabs-manager 不迁移，保持原位）
+      const bareStyles = Array.from(el.shadowRoot!.children).filter(
+        (node) => node.tagName === 'STYLE' && !Array.from(node.attributes).some((a) => a.name.startsWith('data-oas-')),
+      )
+      expect(bareStyles.length, '静态 <style> 已置换').toBe(0)
+      if (snap.includes('<style>')) {
+        expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
+      }
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       // 指纹 meta 已移除
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       // 关键结构仍在
@@ -418,10 +437,13 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
 
     const get = vi.spyOn(window.localStorage, 'getItem')
     try {
-      const { el, styleRef } = upgradeFromSnapshot(OASSplitter, snap, setup)
+      const { el, anchorRef } = upgradeFromSnapshot(OASSplitter, snap, setup)
       // appendChild 的同步水合阶段：零存储访问、percent 保持快照默认 50
       expect(get, '水合同步阶段不得访问存储').not.toHaveBeenCalled()
-      expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+      expect(el.shadowRoot!.querySelector('style'), 'SSR <style> 已置换为共享 sheet').toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), '水合路径不重建 shadow').toBe(true)
       expect(el.getAttribute('percent')).toBeNull()
       expect((el.shadowRoot!.querySelector('.pane') as HTMLElement).style.flex).toBe('0 0 50%')
 
@@ -429,7 +451,9 @@ describe('导航布局组件 DSD 真水合批次 4', () => {
       // 水合完成后由微任务恢复，且不重建 shadow
       expect(el.getAttribute('percent')).toBe('70')
       expect((el.shadowRoot!.querySelector('.pane') as HTMLElement).style.flex).toBe('0 0 70%')
-      expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), '恢复更新不重建 shadow').toBe(true)
     } finally {
       get.mockRestore()
       window.localStorage.clear()

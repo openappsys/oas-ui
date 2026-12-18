@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASLayout, OASHeader, OASSider, OASContent, OASFooter } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASLayout', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -44,7 +45,7 @@ describe('OASLayout 侧栏槽与 Sider 折叠（实测缺陷回归）', () => {
     const sider = new OASSider()
     sider.style.setProperty('--oas-sider-width', '300px')
     document.body.appendChild(sider)
-    const stl = sider.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(sider.shadowRoot!)
     expect(stl).toMatch(/--oas-sider-width/)
     expect(stl).toMatch(/--oas-sider-collapsed-width/)
     expect(stl).toMatch(/width:\s*var\(--oas-sider-width,\s*200px\)/)
@@ -71,7 +72,7 @@ describe('OASLayout 视口锁定模式（实测缺陷回归）', () => {
   it('默认整页滚动模型不变：min-height 100%、无高度锁定', () => {
     const layout = new OASLayout()
     document.body.appendChild(layout)
-    const stl = layout.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(layout.shadowRoot!)
     expect(stl).toMatch(/:host\s*\{[^}]*min-height:\s*100%/)
     // 无属性时不应出现视口锁定的 :host([viewport]) 高度规则应用到宿主默认样式
     expect(stl).toMatch(/:host\(\[viewport\]\)/)
@@ -81,7 +82,7 @@ describe('OASLayout 视口锁定模式（实测缺陷回归）', () => {
   it('viewport 属性：高度锁定视口（基础 vh + @supports 内 dvh）+ 开口变量 --oas-layout-height', () => {
     const layout = new OASLayout()
     document.body.appendChild(layout)
-    const stl = layout.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(layout.shadowRoot!)
     // 基础规则给 vh 回退；var() 形式不能靠双声明顺序（computed-value 阶段失效会回到初始值）
     expect(stl, '基础规则需 var() vh 回退').toMatch(
       /:host\(\[viewport\]\)\s*\{[^@]*?height:\s*var\(--oas-layout-height,\s*100vh\)/,
@@ -96,7 +97,7 @@ describe('OASLayout 视口锁定模式（实测缺陷回归）', () => {
   it('viewport 模式下 sider/content 各自独立滚动 + main 不被内容撑高', () => {
     const layout = new OASLayout()
     document.body.appendChild(layout)
-    const stl = layout.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(layout.shadowRoot!)
     // 高度链：struct 与 main 需 min-height: 0 才能约束 flex 子项各自滚
     expect(stl, 'struct 需 viewport 态类钩子').toMatch(/\.struct\.is-viewport/)
     expect(stl).toMatch(/\.sider-part/)
@@ -115,7 +116,7 @@ describe('OASLayout 视口锁定模式（实测缺陷回归）', () => {
     layout.innerHTML = '<div slot="sider"></div><div slot="content"></div>'
     document.body.appendChild(layout)
     const struct = layout.shadowRoot!.querySelector('[part="root"]')!
-    const stl = layout.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(layout.shadowRoot!)
     // 默认 left
     expect(struct.getAttribute('data-side')).toBe('left')
     expect(struct.getAttribute('data-has-sider')).toBe('true')
@@ -139,14 +140,14 @@ describe('OASSider 内嵌 sidebar 宽度对齐（实测缺陷回归）', () => {
   it('内嵌 oas-sidebar 填满轨道：::slotted width 100%', () => {
     const sider = new OASSider()
     document.body.appendChild(sider)
-    const stl = sider.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(sider.shadowRoot!)
     expect(stl).toMatch(/::slotted\(oas-sidebar\)\s*\{[^}]*width:\s*100%/)
   })
 
   it('内嵌 oas-sidebar 时轨道去 padding（sidebar 自带内边距体系，避免 200-32 与 220 双重错位）', async () => {
     const sider = new OASSider()
     document.body.appendChild(sider)
-    const stl = sider.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(sider.shadowRoot!)
     expect(stl).toMatch(/:host\(\[data-embed\]\)\s*\{[^}]*padding:\s*0/)
     // 行为：内嵌 sidebar 时 data-embed 置位、移除后清除（MutationObserver 异步同步，等 flush）
     const sb = document.createElement('oas-sidebar')
@@ -161,7 +162,7 @@ describe('OASSider 内嵌 sidebar 宽度对齐（实测缺陷回归）', () => {
   it('内嵌折叠对齐：collapsed 态 slotted sidebar 不被 64px 轨道挤压出横向滚动', () => {
     const sider = new OASSider()
     document.body.appendChild(sider)
-    const stl = sider.shadowRoot!.querySelector('style')!.textContent!
+    const stl = readShadowStyleText(sider.shadowRoot!)
     expect(stl).toMatch(/::slotted\(oas-sidebar\)\s*\{[^}]*min-width:\s*0/)
   })
 })

@@ -5,6 +5,7 @@ import '@oas-ui/i18n'
 import { computePosition } from '../../overlay/floating/index.js'
 import { OASDatePicker } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 包裹真实实现记录 computePosition 入参（行为不变），供浮层定位机制断言
 vi.mock('../../overlay/floating/index.js', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../overlay/floating/index.js')>()
@@ -328,7 +329,7 @@ describe('OASDatePicker', () => {
     const el = mount({ type: 'daterange', 'shortcuts-position': 'left' })
     open(el)
     expect(panel(el).classList.contains('shortcuts-left')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.panel.shortcuts-left')
   })
 
@@ -605,7 +606,7 @@ describe('表单态属性', () => {
     expect(el.getAttribute('data-size')).toBe('large')
     el.setAttribute('size', 'huge')
     expect(el.getAttribute('data-size')).toBe('medium')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain("[data-size='small']")
     expect(css).toContain("[data-size='large']")
     expect(css).toContain('var(--oas-control-height-sm)')
@@ -623,7 +624,7 @@ describe('表单态属性', () => {
     err.setAttribute('status', '')
     expect(err.hasAttribute('data-status')).toBe(false)
     expect(err.hasAttribute('aria-invalid')).toBe(false)
-    const css = err.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(err.shadowRoot!)
     expect(css).toContain("[data-status='error']")
     expect(css).toContain("[data-status='warning']")
     expect(css).toContain("[data-status='success']")
@@ -1178,7 +1179,7 @@ describe('浮层定位（placement / fixed 锚定）', () => {
 
   it('CSS 定位契约：dropdown 为 position: fixed（逃出祖先 overflow），不再 absolute left:0', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const m = css.match(/\[part='dropdown'\][\s\S]*?position:\s*(fixed|absolute)/)
     expect(m?.[1]).toBe('fixed')
     expect(css).toContain('position: fixed')
@@ -1306,7 +1307,7 @@ describe('OASDatePicker 移动端底部抽屉（bottom-sheet 接入）', () => {
   it('移动端单月面板水平居中 + 触摸友好宽度；范围双月堆叠成单列纵向滚动', () => {
     stubPointer(true)
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 单月面板：居中（margin-inline: auto）+ 触摸友好宽度（min(100%, cap)），日格对齐触摸目标
     expect(css).toContain(":host([data-mobile-sheet]) [part='panel']:not(.range-panel):not(.shortcuts-left)")
     expect(css).toContain('margin-inline: auto')
@@ -1317,7 +1318,7 @@ describe('OASDatePicker 移动端底部抽屉（bottom-sheet 接入）', () => {
 
   it('移动形态日格触控目标抬升：min-height/min-width 对齐 --oas-touch-target-min，PC 基础高度不变', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 移动形态（抽屉内）：日格最小尺寸抬到触摸目标 token（theme 默认 44px）
     expect(css).toContain(":host([data-mobile-sheet]) [part='grid'] .day")
     expect(css).toContain('min-height: var(--oas-touch-target-min, 44px)')
@@ -1629,7 +1630,7 @@ describe('P2 批：prefix-icon / suffix-icon 插槽', () => {
 
   it('CSS 契约：affix 定位走逻辑属性（inset-inline-*）且 [hidden] 兜底显示', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.affix-icon.prefix-icon')
     expect(css).toContain('.affix-icon.suffix-icon')
     expect(css).toContain('inset-inline-start')
@@ -2412,7 +2413,7 @@ describe('OASDatePicker ranges 快捷区间预设（声明式 JSON 通道）', (
 
   it('CSS：预设置灰规则（disabled 选择器 + token 链）存在', () => {
     const el = mount({ type: 'daterange' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.shortcut:disabled')
     expect(css).toContain('--oas-color-bg-disabled')
   })

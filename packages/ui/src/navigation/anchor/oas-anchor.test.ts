@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASAnchor, OASAnchorTarget } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = JSON.stringify([
   { href: '#section1', title: '第一节' },
   { href: '#section2', title: '第二节' },
@@ -894,11 +895,14 @@ describe('OASAnchor', () => {
           </ul>
         </nav>
       `
+      const navRef = el.shadowRoot!.querySelector('nav')
       document.body.appendChild(el)
-      // 指纹移除、style 引用保持（shadow 未重建）
+      // 指纹移除、静态 <style> 置换为共享 sheet（shadow 未重建：nav 节点同一对象）
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
-      const style = el.shadowRoot!.querySelector('style')!
-      expect(style.textContent).toBe('.probe { color: red; }')
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+      expect(readShadowStyleText(el.shadowRoot!)).toBe('.probe { color: red; }')
+      expect(el.shadowRoot!.querySelector('nav')).toBe(navRef)
       // items 指纹命中 → 链接不被重建
       const links = linksOf(el)
       expect(links.length).toBe(3)
@@ -1097,7 +1101,7 @@ describe('OASAnchor 触摸目标（coarse pointer 抬升）', () => {
     const el = document.createElement('oas-anchor') as OASAnchor
     el.setAttribute('items', JSON.stringify([{ href: '#a', title: '第一章' }]))
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     const coarse = css.split('@media (pointer: coarse)')[1]!

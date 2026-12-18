@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { OASPrice } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASPrice {
   const el = new OASPrice()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -113,7 +114,7 @@ describe('oas-price', () => {
 
   it('暗色与 RTL：颜色只走 token，布局用逻辑属性（无物理左右方向声明）', () => {
     const el = mount({ value: '10', locale: 'zh-CN' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-')
     expect(css).not.toMatch(/margin-(left|right)/)
     expect(css).not.toMatch(/padding-(left|right)/)
@@ -121,7 +122,7 @@ describe('oas-price', () => {
 
   it('趋势文字色走「-text」深档 token（纯语义色白底对比度不足，仅适合做底/边框）', () => {
     const el = mount({ value: '10', trend: 'up', 'trend-value': '1' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-price-up-color, var(--oas-color-danger-text))')
     expect(css).toContain('var(--oas-price-down-color, var(--oas-color-success-text))')
     // 不再回落纯语义色（a11y 对比度基线曾因此破线）

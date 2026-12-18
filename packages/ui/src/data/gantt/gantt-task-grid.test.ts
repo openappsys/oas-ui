@@ -15,6 +15,7 @@ import { OASGantt } from './index.js'
 import { parseTaskColumns, taskCellText, checkStateFor } from './gantt-helpers.js'
 import type { GanttTask } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, tasks?: GanttTask[]): OASGantt {
   const el = new OASGantt()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -369,7 +370,7 @@ describe('OASGantt 任务网格（task-columns / checkable）', () => {
 
   it('复选列宽 token：--oas-gantt-check-width 缺省 32px（表头与行共用）', () => {
     const el = mount({ tasks: JSON.stringify(GRID_TASKS), 'task-columns': COLS, checkable: '' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/--oas-gantt-check-width, 32px/)
   })
 

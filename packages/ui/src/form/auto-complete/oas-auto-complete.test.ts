@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASAutoComplete } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const OPTIONS = JSON.stringify([
   { label: '苹果', value: 'apple' },
   { label: '香蕉', value: 'banana' },
@@ -230,7 +231,7 @@ describe('OASAutoComplete 机制补齐', () => {
     expect(dd.style.left).toContain('px')
     expect(dd.style.width).toContain('px')
     // CSS 契约：fixed（逃出 overflow 祖先，与 select/combobox 定位契约一致）
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('position: fixed')
   })
 
@@ -385,7 +386,7 @@ describe('OASAutoComplete 能力项', () => {
     expect(mount({ size: 'small' }).getAttribute('data-size')).toBe('small')
     expect(mount({ size: 'large' }).getAttribute('data-size')).toBe('large')
     expect(mount({ size: 'huge' }).getAttribute('data-size')).toBe('medium')
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain("[data-size='small']")
     expect(css).toContain("[data-size='large']")
   })
@@ -399,7 +400,7 @@ describe('OASAutoComplete 能力项', () => {
     el.removeAttribute('status')
     expect(el.hasAttribute('data-status')).toBe(false)
     expect(input(el).hasAttribute('aria-invalid')).toBe(false)
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain("[data-status='error']")
     expect(css).toContain("[data-status='warning']")
     expect(css).toContain("[data-status='success']")
@@ -650,7 +651,7 @@ describe('OASAutoComplete variant（对齐 input 三值变体，PRD P1-18）', (
   })
 
   it('variant 形态样式规则存在（filled/borderless，走 data-variant 镜像选择器）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toContain("[data-variant='filled']")
     expect(css).toContain("[data-variant='borderless']")
   })
@@ -1001,7 +1002,7 @@ describe('OASAutoComplete 虚拟滚动（virtual）', () => {
 
   it('CSS 变量开口：.listbox max-height 走 --oas-auto-complete-dropdown-height（默认 240px）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const rule = css.match(/\.listbox\s*\{[^}]*\}/)?.[0] ?? ''
     expect(rule).toContain('max-height: var(--oas-auto-complete-dropdown-height, 240px)')
     expect(css).toContain('--oas-auto-complete-dropdown-height: 240px')

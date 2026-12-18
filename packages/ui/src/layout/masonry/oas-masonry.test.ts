@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASMasonry } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, withItems = true): OASMasonry {
   const el = new OASMasonry()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -129,19 +130,34 @@ describe('OASMasonry', () => {
 
   it('样式包含 break-inside: avoid（子项不断列）', () => {
     const el = mount()
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('break-inside: avoid')
   })
 
   // ===== 布局批 3：响应式列数 / 行列间距 / fresh / column 指定列 =====
 
   function breakpointCss(el: OASMasonry): string {
-    return el.shadowRoot!.querySelector('style[data-oas-masonry-breakpoints]')!.textContent ?? ''
+    return readShadowStyleText(el.shadowRoot!, -1)
   }
 
   function orderClasses(el: OASMasonry): string[] {
     return Array.from(el.children).map((c) => c.className)
   }
+
+  it('adoptedStyleSheets 赋值抛错时回退 <style data-oas-dynamic-style>', () => {
+    const el = new OASMasonry()
+    el.setAttribute('columns', '1 md:2')
+    Object.defineProperty(el.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => document.body.appendChild(el)).not.toThrow()
+    const style = el.shadowRoot!.querySelector('style[data-oas-masonry-breakpoints]')
+    expect(style?.textContent).toContain('@container oas-masonry (min-width: 768px)')
+  })
 
   it('columns 断点简写：宿主 var() 兜底基础值 + shadow @container 规则注入（容器口径）', () => {
     const el = mount({ columns: '1 md:2 lg:4' })
@@ -151,9 +167,24 @@ describe('OASMasonry', () => {
     expect(css).toContain('@container oas-masonry (min-width: 768px) { .masonry { --oas-masonry-columns-cq: 2 } }')
     expect(css).toContain('@container oas-masonry (min-width: 1024px) { .masonry { --oas-masonry-columns-cq: 4 } }')
     // 容器型挂在宿主（定宽 block）；带名查询防嵌套误命中
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('container-type: inline-size')
     expect(style).toContain('container-name: oas-masonry')
+  })
+
+  it('客户端动态断点走实例级 sheet：共享静态 sheet 在前、动态 sheet 在后，shadow 无 <style>', () => {
+    const el = mount({ columns: '1 md:2' })
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    const sheets = el.shadowRoot!.adoptedStyleSheets
+    expect(sheets.length).toBe(2)
+    expect(readShadowStyleText(el.shadowRoot!, 0)).toContain('container-type: inline-size')
+    expect(readShadowStyleText(el.shadowRoot!, 1)).toContain(
+      '@container oas-masonry (min-width: 768px) { .masonry { --oas-masonry-columns-cq: 2 } }',
+    )
+    const other = mount({ columns: '2 md:3' })
+    expect(other.shadowRoot!.adoptedStyleSheets[0]).toBe(sheets[0])
+    expect(other.shadowRoot!.adoptedStyleSheets[1]).not.toBe(sheets[1])
+    expect(readShadowStyleText(other.shadowRoot!, 1)).toContain('--oas-masonry-columns-cq: 3')
   })
 
   it('columns 非法断点名：丢弃该断点 + dev 告警（同值去重）', () => {
@@ -184,7 +215,7 @@ describe('OASMasonry', () => {
     const el = mount({ gap: '8 16' })
     expect(root(el).style.columnGap).toBe('16px')
     expect(root(el).style.getPropertyValue('--oas-masonry-item-gap')).toBe('8px')
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('margin-bottom: var(--oas-masonry-item-gap, var(--oas-space-2))')
   })
 
@@ -469,7 +500,7 @@ describe('OASMasonry', () => {
     expect(root(el).style.columnGap).toBe('24px')
     expect(root(el).style.getPropertyValue('--oas-masonry-item-gap')).toBe('12px')
     // 渲染项类规则含 break-inside: avoid 与 margin-bottom 行距变量（对齐 slot 子项）
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toContain('.masonry-item')
     expect(style).toContain('break-inside: avoid')
     expect(style).toContain('margin-bottom: var(--oas-masonry-item-gap, var(--oas-space-2))')

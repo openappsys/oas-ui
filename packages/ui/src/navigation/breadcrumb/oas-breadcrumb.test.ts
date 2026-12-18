@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASBreadcrumb } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = JSON.stringify([{ label: '首页', href: '/' }, { label: '组件', href: '/components' }, { label: '按钮' }])
 
 function mount(): OASBreadcrumb {
@@ -721,7 +722,7 @@ describe('折叠展开事件与下拉缺陷修复', () => {
 
   it('ellipsis 模式：nav 用 overflow-x: clip + overflow-y: visible（纵轴放行下拉不被自裁剪）', () => {
     const el = mountWith({ items: ITEMS, ellipsis: '' })
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(el.shadowRoot!)
     const block = style.split('nav.ellipsis')[1]!.split('}')[0]!
     expect(block).toContain('overflow-x: clip')
     expect(block).toContain('overflow-y: visible')
@@ -783,7 +784,7 @@ describe('折叠展开事件与下拉缺陷修复', () => {
       collapsed: '',
       'max-items': '1',
     })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     const coarse = css.split('@media (pointer: coarse)')[1]!
@@ -830,7 +831,7 @@ describe('折叠展开事件与下拉缺陷修复', () => {
 
     it('RTL：样式表含面板逻辑 inset 与 flip 镜像规则（无物理 left/right 定位）', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('inset-inline-start')
       // menu-panel 定位与 flip 类全部逻辑化，不再有物理 left:0 / right:0
       expect(css).not.toMatch(/\.menu-panel\s*\{[^}]*left:\s*0/)

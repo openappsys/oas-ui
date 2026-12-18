@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { toast, destroyAll, type OASToast, type ToastHandle } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 注册 oas-app（P5 全局默认配置白名单测试需要）
 import '../../framework/app/index.js'
 
@@ -1147,7 +1148,7 @@ describe('P18 动画配置（默认进出场，时长走 CSS 变量开口）', (
 
   it('入场/离场动画只动 transform/opacity', () => {
     toast.info({ title: 'x', duration: 0 })
-    const css = el().shadowRoot!.querySelector('style')!.textContent
+    const css = readShadowStyleText(el().shadowRoot!)
     const enter = /@keyframes oas-toast-enter \{([^}]*)\}/.exec(css)![1]!
     const leave = /@keyframes oas-toast-leave \{([^}]*)\}/.exec(css)![1]!
     for (const block of [enter, leave]) {
@@ -1159,7 +1160,7 @@ describe('P18 动画配置（默认进出场，时长走 CSS 变量开口）', (
 
   it('动画时长/曲线走 CSS 变量（--oas-toast-*-duration / --oas-toast-ease）', () => {
     toast.info({ title: 'x', duration: 0 })
-    const css = el().shadowRoot!.querySelector('style')!.textContent
+    const css = readShadowStyleText(el().shadowRoot!)
     expect(css).toContain('--oas-toast-enter-duration')
     expect(css).toContain('--oas-toast-leave-duration')
     expect(css).toContain('animation: oas-toast-enter var(--oas-toast-enter-duration) var(--oas-toast-ease)')
@@ -1192,7 +1193,7 @@ describe('P19 plain/translucent 变体', () => {
 
   it('变体样式只走 token / color-mix（无硬编码色值）', () => {
     toast.info({ title: 'p', variant: 'plain', duration: 0 })
-    const css = el().shadowRoot!.querySelector('style')!.textContent
+    const css = readShadowStyleText(el().shadowRoot!)
     expect(css).toContain(":host([variant='plain'])")
     expect(css).toContain(":host([variant='translucent'])")
     expect(css).toContain('color-mix(in srgb, var(--oas-color-bg) 78%, transparent)')
@@ -1278,7 +1279,7 @@ describe('P25 进度环式关闭按钮', () => {
 
   it('进度环样式走 token', () => {
     toast.info({ title: 'x', progressRing: true, duration: 3000 })
-    const css = el().shadowRoot!.querySelector('style')!.textContent
+    const css = readShadowStyleText(el().shadowRoot!)
     expect(css).toContain('stroke: var(--oas-color-primary)')
     expect(css).toContain('stroke: var(--oas-color-bg-hover)')
   })
@@ -1301,7 +1302,7 @@ describe('P26 窄视口 vw 宽度保护', () => {
   it(':host max-width 含 100vw 兜底（窄视口长文本不溢出视口）', async () => {
     toast.info({ title: '窄屏保护' })
     await Promise.resolve()
-    const styleText = el().shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el().shadowRoot!)
     expect(styleText).toContain('max-width: min(360px, calc(100vw - var(--oas-space-6)))')
   })
 })

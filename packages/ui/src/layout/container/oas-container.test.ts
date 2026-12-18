@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASContainer } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASContainer {
   const el = new OASContainer()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -108,14 +109,14 @@ describe('OASContainer（定宽容器）', () => {
 
   it('fluid 样式规则：:host([fluid]) 关掉 max-width', () => {
     const el = mount()
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain(':host([fluid])')
     expect(styleText).toContain('max-width: none')
   })
 
   it('breakout：slot 内带 breakout 属性的子元素突破定宽（100vw + margin 公式）', () => {
     const el = mount()
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain('::slotted([breakout])')
     expect(styleText).toContain('width: 100vw')
     expect(styleText).toContain('margin-inline: calc(50% - 50vw)')

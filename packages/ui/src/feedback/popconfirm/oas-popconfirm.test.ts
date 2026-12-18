@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPopconfirm } from './index.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, inner = '<button>删除</button>'): OASPopconfirm {
   const el = new OASPopconfirm()
   el.setAttribute('portal', 'off')
@@ -828,7 +829,7 @@ describe('移动端缺口（窄视口 vw 保护 + coarse pointer hover 降级）
 
   it('面板 max-width 含 100vw 兜底（窄视口不溢出视口）', () => {
     const el = mount({ title: '确认？' })
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain('max-width: min(360px, calc(100vw - var(--oas-space-6)))')
   })
 

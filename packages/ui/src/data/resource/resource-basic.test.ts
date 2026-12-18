@@ -4,6 +4,7 @@ import { OASResource, levelResources } from './index.js'
 import type { ResourceItem, ResourceTask, ResourceOverloadDetail } from './index.js'
 import { mount, shadowOf, barsOf, barOf, pillarsOf, tickTexts, RES, RES_JSON } from './resource-test-utils.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASResource 属性与数据通道', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -1402,7 +1403,7 @@ describe('OASResource 焦点环双色', () => {
 
   it('.bar:focus-visible 为纯 inset 双层环（无 outline 依赖）：primary 2px 贴条缘 + bg 1px 分隔带', () => {
     const el = mount({ resources: '[]', tasks: '[]' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const start = css.indexOf('.bar:focus-visible')
     expect(start, '存在 .bar:focus-visible 规则').toBeGreaterThan(-1)
     // 归一空白：断言不受声明换行/缩进影响
@@ -1419,7 +1420,7 @@ describe('OASResource 焦点环双色', () => {
 
   it('系统高对比模式（forced-colors）回退为 inset outline，焦点态不消失', () => {
     const el = mount({ resources: '[]', tasks: '[]' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     const block = css.slice(start, css.indexOf('}', css.indexOf('}', start) + 1) + 1).replace(/\s+/g, ' ')

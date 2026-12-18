@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { registerLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import zhHant from '@oas-ui/i18n/zh-Hant'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '@oas-ui/i18n'
 import './index.js'
 import '../../feedback/empty/index.js'
@@ -410,7 +411,7 @@ describe('oas-config-provider', () => {
     it('浮层组件 z-index 带 --oas-z-index-base 回落链', () => {
       const modal = document.createElement('oas-modal')
       document.body.appendChild(modal)
-      const style = modal.shadowRoot!.querySelector('style')!.textContent!
+      const style = readShadowStyleText(modal.shadowRoot!)
       expect(style).toContain('calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1050))')
     })
 

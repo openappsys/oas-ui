@@ -468,7 +468,9 @@ test('tree 触屏：展开钮 coarse 热区到 44px（::before 外扩），视�
   await up(page, 'oas-tree')
   const r = await page.evaluate(() => {
     const tree = document.querySelector('oas-tree')!
-    const style = tree.shadowRoot!.querySelector('style')!.textContent!
+    const style = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      tree.shadowRoot!,
+    )
     const vlist = tree.shadowRoot!.querySelector('oas-virtual-list')
     const vStyle = vlist?.shadowRoot?.querySelector('style[data-oas-tree-rows]')?.textContent ?? ''
     const toggle = tree.shadowRoot!.querySelector<HTMLElement>('.toggle')!

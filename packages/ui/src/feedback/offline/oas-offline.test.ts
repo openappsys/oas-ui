@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASOffline } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASOffline {
   const el = new OASOffline()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -14,7 +15,7 @@ function setNavigatorOnline(value: boolean): void {
 }
 
 function styleText(el: OASOffline): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASOffline 初始状态与首帧', () => {

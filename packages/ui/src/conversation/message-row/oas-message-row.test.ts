@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { OASMessageRow } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(inner = '', attrs: Record<string, string> = {}): OASMessageRow {
   const el = new OASMessageRow()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -50,7 +51,7 @@ describe('OASMessageRow', () => {
 
   it('align=start/end：行方向翻转走 flex 逻辑方向（RTL 安全，无物理方向 CSS）', () => {
     const el = mount('<oas-bubble>x</oas-bubble>', { align: 'end' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([align="end"])')
     expect(css).toMatch(/flex-direction:\s*row-reverse/)
     expect(css).not.toMatch(/margin-left:|margin-right:|padding-left:|padding-right:/)
@@ -58,7 +59,7 @@ describe('OASMessageRow', () => {
 
   it('头像底对齐（长消息贴底通行细节）', () => {
     const el = mount('<oas-bubble>x</oas-bubble>')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/align-items:\s*flex-end/)
   })
 
@@ -76,14 +77,14 @@ describe('OASMessageRow', () => {
 
   it('error 态用 danger token 色标（文本本身已可见，颜色是增强不是唯一通道）', () => {
     const el = mount('<oas-bubble>x</oas-bubble>', { status: 'error' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[status="error"\]\)/)
     expect(css).toMatch(/--oas-color-danger/)
   })
 
   it('sending 态图标有旋转动画且尊重 prefers-reduced-motion（.spin 类有对应 scoped 规则）', () => {
     const el = mount('<oas-bubble>x</oas-bubble>', { status: 'sending' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 回归：此前 icon 自带 .spin 类但 STYLE 无规则——sending 图标静止不动（死类）
     expect(css).toMatch(/\.status svg\.spin[^{]*\{[^}]*animation:\s*message-row-spin/)
     expect(css).toMatch(/@keyframes message-row-spin/)
@@ -103,7 +104,7 @@ describe('OASMessageRow', () => {
 
   it('grouped：与上一条同发送者聚拢时收行间距（CSS 变量开口）', () => {
     const el = mount('<oas-bubble>x</oas-bubble>', { grouped: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[grouped\]\)/)
     expect(css).toMatch(/--oas-message-gap/)
   })

@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASPullRefresh } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-pull-refresh（feedback 族，移动原生形态批）—— 下拉刷新。
  *
@@ -115,7 +116,7 @@ function recordRefresh(el: OASPullRefresh): CustomEvent[] {
 }
 
 function styleText(el: OASPullRefresh): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASPullRefresh', () => {
@@ -579,18 +580,29 @@ describe('OASPullRefresh', () => {
   // ---------- DSD 真水合 ----------
 
   it('DSD 真水合：快照接管（shadow 不重建、指纹移除、结构保留），水合后属性变化可更新', () => {
-    const ref = mount()
-    const snapshot = ref.shadowRoot!.innerHTML
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = mount()
+      snapshot = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
     expect(snapshot).toContain('<style>')
-    ref.remove()
 
     const el = new OASPullRefresh()
     el.innerHTML = DEFAULT_HTML
     el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-pull-refresh" data-oas-ssr-v="1">${snapshot}`
-    const styleRef = el.shadowRoot!.querySelector('style')
+    const anchorRef =
+      Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
     document.body.appendChild(el)
 
-    expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    if (!anchorRef) throw new Error('缺少水合锚点')
+    expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(el.shadowRoot!.querySelectorAll('[part="root"]').length).toBe(1)
     expect(stateOf(el)).toBe('idle')

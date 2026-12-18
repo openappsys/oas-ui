@@ -1,5 +1,7 @@
-import { OASElement } from '@oas-ui/core/oas-element'
+import { OASElement, getSharedStyleSheet, supportsAdoptedStyleSheets } from '@oas-ui/core/oas-element'
+import { createInstanceStyleSheet, updateStyleSheet, writeDynamicStyle } from '@oas-ui/core/styles'
 import { devWarn } from '../../shared/dev-warn.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 const STYLE = `
 :host {
@@ -146,11 +148,14 @@ export class OASFlex extends OASElement {
     return ['direction', 'justify', 'align', 'gap', 'wrap', 'vertical', 'fill', 'fill-ratio', 'breakpoint-scope']
   }
 
+  /** 客户端断点规则实例级样式表（SSR/不支持环境回退 `<style data-oas-dynamic-style>`） */
+  private breakpointSheet: CSSStyleSheet | null = null
+
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <style data-oas-flex-breakpoints></style>
+      <style data-oas-flex-breakpoints data-oas-dynamic-style></style>
       <div class="wrap" part="wrap"><slot></slot></div>
     `
   }
@@ -237,13 +242,40 @@ export class OASFlex extends OASElement {
   }
 
   /**
-   * 断点 @media 规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
-   * 序列化 shadowRoot.innerHTML 同步产出，两段路径一致）。无断点时清空。
+   * 断点 @media 规则写入 shadow 样式：
+   * - 客户端（非 SSR 且支持 adoptedStyleSheets）：实例级 CSSStyleSheet，排在静态共享 sheet 之后，
+   *   保持「基础样式在前、断点覆盖在后」的原始层叠顺序；
+   * - SSR 快照与不支持环境：写入 `<style data-oas-dynamic-style>` 的 textContent，
+   *   供 renderToString 序列化 shadowRoot.innerHTML 同步产出。
+   * 无断点时清空对应内容。
    */
   private syncBreakpointStyle(directionCss: string, gapCss: string): void {
+    const css = [directionCss, gapCss].filter(Boolean).join('\n')
     const styleEl = this.shadow.querySelector<HTMLStyleElement>('style[data-oas-flex-breakpoints]')
-    if (!styleEl) return
-    styleEl.textContent = [directionCss, gapCss].filter(Boolean).join('\n')
+    if (!isSsrRuntime() && supportsAdoptedStyleSheets()) {
+      const sheet = this.breakpointSheet ?? createInstanceStyleSheet(css)
+      if (sheet) {
+        this.breakpointSheet = sheet
+        if (updateStyleSheet(sheet, css) && this.adoptBreakpointSheet(sheet)) {
+          styleEl?.remove()
+          return
+        }
+        this.breakpointSheet = null
+      }
+    }
+    writeDynamicStyle(this.shadow, 'data-oas-flex-breakpoints', css)
+  }
+
+  /** 静态共享 sheet 在前、实例动态 sheet 在后，保持与模板 `<style>` 声明一致的层叠顺序 */
+  private adoptBreakpointSheet(sheet: CSSStyleSheet): boolean {
+    const shared = getSharedStyleSheet(STYLE)
+    const others = Array.from(this.shadow.adoptedStyleSheets ?? []).filter((s) => s !== sheet && s !== shared)
+    try {
+      this.shadow.adoptedStyleSheets = shared ? [shared, sheet, ...others] : [...others, sheet]
+      return true
+    } catch {
+      return false
+    }
   }
 
   /**

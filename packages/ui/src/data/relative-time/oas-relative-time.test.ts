@@ -350,18 +350,28 @@ describe('OASRelativeTime SSR / 水合', () => {
   })
 
   it('SSR 快照结构 + 指纹可被 hydrate 接管（shadow 不重建），随后按当前时钟重算', () => {
-    const ref = mount({ value: String(NOW - 3 * MINUTE) })
-    const snap = ref.shadowRoot!.innerHTML
-    ref.remove()
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snap = ''
+    try {
+      const ref = mount({ value: String(NOW - 3 * MINUTE) })
+      snap = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
     expect(snap).toContain('<time part="time"')
+    expect(snap).toContain('<style>')
 
     const el = new OASRelativeTime()
     el.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-relative-time" data-oas-ssr-v="1">${snap}`
     el.setAttribute('value', String(NOW - 3 * MINUTE))
-    const styleRef = el.shadowRoot!.querySelector('style')
+    const timeRef = el.shadowRoot!.querySelector('[part="time"]')
     document.body.appendChild(el)
 
-    expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    expect(el.shadowRoot!.querySelector('[part="time"]'), 'shadow 未重建（锚点节点保持）').toBe(timeRef)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(text(el)).toBe('3分钟前')
     expect(timeEl(el).getAttribute('datetime')).toBe('2026-10-29T11:57:00.000Z')

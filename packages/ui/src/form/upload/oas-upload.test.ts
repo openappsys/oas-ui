@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASUpload } from './index.js'
 import { OASForm } from '../form/index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../form-item/index.js'
 
 function mount(attrs: Record<string, string> = {}): OASUpload {
@@ -256,7 +257,7 @@ describe('OASUpload list-type', () => {
   it('picture-card：透明 hover 操作区不拦截指针事件，缩略图始终可点', () => {
     const el = mount({ 'list-type': 'picture-card' })
     el.files = [makeFile('a.png', 'image/png')]
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 防回归：.actions 覆盖层（hover 态也）不得拦截指针——否则鼠标移动触发 hover 后，
     // 整卡被透明操作区吞掉点击，缩略图 oas-preview 失效；仅 .act 按钮在 hover 时可命中
     const actionsBlock = css.match(/\.card \.actions \{([^}]*)\}/)?.[1] ?? ''
@@ -273,7 +274,7 @@ describe('OASUpload list-type', () => {
 
   it('picture-card：删除×徽标底色/字色成对取 text-primary+bg（暗色下反转，× 在深色缩略图上可读）', () => {
     const el = mount({ 'list-type': 'picture-card' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const removeBlock = css.match(/\.card \.remove \{([^}]*)\}/)?.[1] ?? ''
     // 徽标底色与字色用同一对反转 token：light 深底白字、dark 浅底深字，
     // 不再用 color-overlay（双主题均为深色半透明）配 bg 字色——dark 下 × 与底融为一体
@@ -1051,7 +1052,7 @@ describe('OASUpload picture-card 触屏', () => {
   it('样式表包含 coarse 规则：删除×常显、失败/上传中操作层常显、操作钮 44px 热区', () => {
     const el = mount({ 'list-type': 'picture-card' })
     el.files = [makeFile('a.png', 'image/png')]
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     // 删除×触屏常显（无 hover 可依赖）
@@ -1467,7 +1468,7 @@ describe('crop 裁剪（picture/picture-card + accept 图片）', () => {
     expect(down.querySelector('oas-icon')?.getAttribute('size'), '缩小按钮图标尺寸').toBe('14')
     expect(up.querySelector('oas-icon')?.getAttribute('size'), '放大按钮图标尺寸').toBe('14')
     // 图标不吞点击（点击落点始终是按钮本身）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const iconBlock = css.match(/\.crop-zoom-btn\s+oas-icon\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(iconBlock).toMatch(/pointer-events:\s*none/)
   })
@@ -2538,7 +2539,7 @@ describe('OASUpload 浮层 portal 与窄容器裁剪缩放', () => {
 
   it('样式表保留 @container 并补 :host([data-crop-scale]) 同档规则', () => {
     const el = mountDefault()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@container oas-upload (max-width: 400px)')
     expect(css).toContain('@container oas-upload (max-width: 340px)')
     expect(css).toMatch(/:host\(\[data-crop-scale='sm'\]\)\s+\.crop-dialog\s*\{[^}]*padding:\s*var\(--oas-space-2\)/)
@@ -2651,7 +2652,7 @@ describe('OASUpload picture-card 缩略图可访问性', () => {
 
   it('焦点环样式复用 --oas-focus-ring（inset 防卡片 overflow 裁切）并含 forced-colors 回退', () => {
     const el = mountCards()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.card \.thumb:focus-visible\s*\{[^}]*box-shadow:\s*inset var\(--oas-focus-ring\)/)
     const forcedBlock = css.slice(css.indexOf('@media (forced-colors: active)'))
     expect(forcedBlock).toContain('.card .thumb:focus-visible')
@@ -2721,7 +2722,7 @@ describe('OASUpload 浮层互斥、portal 容器复位与焦点归还兜底', ()
 
   it('portal 宿主复位 container（简写 none 或等价 longhand）：@container oas-upload 不误命中视口宽的 portal 宿主', () => {
     const el = mountUpload()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const resetBlock =
       css.match(/:host\(\.oas-portal-upload-preview\)\s*,\s*:host\(\.oas-portal-upload-crop\)\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(resetBlock, '缺 :host(.oas-portal-upload-preview), :host(.oas-portal-upload-crop) 复位规则').not.toBe('')

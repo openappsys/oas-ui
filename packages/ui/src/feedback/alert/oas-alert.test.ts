@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASAlert } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, inner = '这是提示内容'): OASAlert {
   const el = new OASAlert()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -22,7 +23,7 @@ function waitClose(): Promise<void> {
  * 自定义属性在 happy-dom 序列化中保留，故 SSR 快照同样带该机制。）
  */
 function shadowStyleText(el: OASAlert): string {
-  return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASAlert', () => {
@@ -285,7 +286,7 @@ describe('OASAlert', () => {
 
     it('CSS 含三变体规则（tint 底色 / filled 实心 / outlined 描边），颜色只走 token', () => {
       const el = mount()
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain("data-variant='filled'")
       expect(css).toContain("data-variant='outlined'")
       expect(css).toContain('var(--oas-color-text-on-primary)')
@@ -303,7 +304,7 @@ describe('OASAlert', () => {
 
     it('banner CSS：去边框圆角、通栏', () => {
       const el = mount({ banner: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[banner\]\)\s*\.box\s*\{[^}]*border-radius:\s*0/)
       expect(css).toMatch(/:host\(\[banner\]\)\s*\.box\s*\{[^}]*border/)
     })
@@ -316,7 +317,7 @@ describe('OASAlert', () => {
       expect(el.hidden).toBe(true)
       expect(el.hasAttribute('data-closing')).toBe(true)
       // 退场期间宿主仍可见（[hidden][data-closing] 解除隐藏，播放淡出）
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[hidden\]\[data-closing\]\)\s*\{[^}]*display:\s*block/)
     })
 
@@ -389,7 +390,7 @@ describe('OASAlert', () => {
       const el = mount({ center: '' })
       const box = el.shadowRoot!.querySelector('[part="box"]')!
       expect(box.hasAttribute('data-center')).toBe(true)
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('text-align: center')
       el.removeAttribute('center')
       expect(box.hasAttribute('data-center')).toBe(false)
@@ -479,7 +480,7 @@ describe('OASAlert', () => {
     it('icon + prominent：CSS 含放大规则、box 同步 data-prominent', () => {
       const el = mount({ icon: '', prominent: '' })
       expect(el.shadowRoot!.querySelector<HTMLElement>('[part="icon"]')!.hidden).toBe(false)
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[prominent\]\)/)
       expect(el.shadowRoot!.querySelector('[part="box"]')!.hasAttribute('data-prominent')).toBe(true)
     })
@@ -490,7 +491,7 @@ describe('OASAlert', () => {
       const el = mount({ border: 'top end' })
       const box = el.shadowRoot!.querySelector('[part="box"]')!
       expect(box.getAttribute('data-accent')).toBe('top end')
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\[border~='top'\]/)
       expect(css).toMatch(/\[border~='bottom'\]/)
       expect(css).toMatch(/\[border~='start'\]/)

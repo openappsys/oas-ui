@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n'
 import { OASTextarea } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASTextarea {
   const el = new OASTextarea()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -421,7 +422,7 @@ describe('OASTextarea autosize 无上限出口', () => {
 describe('OASTextarea RTL 逻辑方向化', () => {
   it('清除钮与字数统计走逻辑属性（inset-inline-end / text-align: end），物理 right 清零', () => {
     const el = mount({ clearable: '', 'show-count': '', maxlength: '10' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.clear-btn \{[^}]*inset-inline-end:/)
     expect(css).toContain('text-align: end')
     expect(css).not.toContain('text-align: right')

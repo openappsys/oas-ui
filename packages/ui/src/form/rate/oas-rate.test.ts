@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASRate } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASRate {
   const el = new OASRate()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -153,7 +154,7 @@ describe('OASRate', () => {
     const fill = half.querySelector<HTMLElement>('.half-fill')
     expect(fill!.getAttribute('aria-hidden')).toBe('true')
     expect(fill!.querySelectorAll('svg').length).toBe(1) // 覆盖层与基础星同图标
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     // 垂直分割保留左半 + 覆盖层用激活色（color/void-color/colors 通道经 --oas-rate-active 变量注入；
     // 缺省激活色走 -text 文字安全档，warning 基色当文字压浅底 感知分不达标）
     expect(css).toMatch(/\.half-fill\s*\{[^}]*clip-path:\s*inset\(0\s+50%\s+0\s+0\)/)
@@ -331,7 +332,7 @@ describe('OASRate 能力补齐', () => {
     expect(small.getAttribute('data-size')).toBe('small')
     const large = mount({ size: 'large' })
     expect(large.getAttribute('data-size')).toBe('large')
-    const css = small.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(small.shadowRoot!)
     expect(css).toMatch(/--oas-rate-star-size:\s*20px/) // medium 默认
     expect(css).toMatch(/:host\(\[data-size='small'\]\)/)
     expect(css).toMatch(/:host\(\[data-size='large'\]\)/)
@@ -664,7 +665,7 @@ describe('OASRate RTL 逻辑方向化', () => {
     const el = mount({ dir: 'rtl' })
     await Promise.resolve()
     expect(el.hasAttribute('data-rtl')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([data-rtl]) .star .half-fill')
     expect(css).toMatch(/:host\(\[data-rtl\]\) \.star \.half-fill \{[^}]*clip-path:\s*inset\(0 0 0 50%\)/)
   })

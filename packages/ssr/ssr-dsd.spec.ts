@@ -1190,10 +1190,15 @@ test('notice-bar scrollable SSR：禁 JS 正文只出现一次、bar 高度与�
   await page.goto(NOTICE_PAGE_URL, { waitUntil: 'load' })
 
   const snapshot = await page.evaluate((marker) => {
-    const w = window as unknown as Window & { __noticeStyleRef?: Element | null }
+    const w = window as unknown as Window & {
+      __noticeStyleRef?: Element | null
+      __noticeAnchorRef?: Element | null
+    }
     const scrollable = document.querySelector<HTMLElement>('#nb-scrollable')!
     const items = document.querySelector<HTMLElement>('#nb-items')!
     w.__noticeStyleRef = scrollable.shadowRoot!.querySelector('style')
+    w.__noticeAnchorRef = scrollable.shadowRoot!.querySelector('.probe')
+    if (!w.__noticeStyleRef || !w.__noticeAnchorRef) throw new Error('缺少水合锚点')
 
     // 扁平树可见文本计数：宿主走 shadow，`<slot>` 展开 assignedNodes，display:none 子树跳过——
     // 这就是「用户实际看到的正文」，不依赖 innerText 的引擎实现差异。
@@ -1252,13 +1257,20 @@ test('notice-bar scrollable SSR：禁 JS 正文只出现一次、bar 高度与�
   await upgradeUi(page)
 
   const after = await page.evaluate((marker) => {
-    const w = window as unknown as Window & { __noticeStyleRef?: Element | null }
+    const w = window as unknown as Window & {
+      __noticeStyleRef?: Element | null
+      __noticeAnchorRef?: Element | null
+    }
     const scrollable = document.querySelector<HTMLElement>('#nb-scrollable')!
     const marquee = scrollable.shadowRoot!.querySelector<HTMLElement>('oas-marquee')!
     const bar = scrollable.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!
     const text = marquee.textContent ?? ''
+    const oldStyle = w.__noticeStyleRef
+    const anchor = w.__noticeAnchorRef
+    if (!oldStyle || !anchor) throw new Error('缺少水合锚点')
     return {
-      styleSame: scrollable.shadowRoot!.querySelector('style') === w.__noticeStyleRef,
+      styleSwapped: !oldStyle.isConnected && (scrollable.shadowRoot!.adoptedStyleSheets?.length ?? 0) > 0,
+      sameAnchor: scrollable.shadowRoot!.querySelector('.probe') === anchor,
       metaRemoved: scrollable.shadowRoot!.querySelector('meta[data-oas-ssr]') === null,
       probeHidden: scrollable.shadowRoot!.querySelector<HTMLElement>('.probe')!.hidden,
       marqueeHidden: marquee.hidden,
@@ -1269,8 +1281,9 @@ test('notice-bar scrollable SSR：禁 JS 正文只出现一次、bar 高度与�
     }
   }, NOTICE_SCROLL_TEXT)
 
-  // 真水合：shadow 未重建、指纹移除
-  expect(after.styleSame).toBe(true)
+  // 真水合：静态 <style> 置换为共享 sheet、锚点节点保持（shadow 未重建）、指纹移除
+  expect(after.styleSwapped).toBe(true)
+  expect(after.sameAnchor).toBe(true)
   expect(after.metaRemoved).toBe(true)
   // ③ 升级后仍只一份正文：1 份源内容 + auto-fill 克隆份（marquee 自身机制，份数由容器/内容宽决定）
   expect(after.probeHidden, '升级后正文切回 marquee').toBe(true)
@@ -1356,20 +1369,26 @@ test('真水合：upgrade 后 shadow 未被重建（style DOM 引用保持同一
   const before = await layoutOf(page, LAYOUT_STABLE_TAGS)
   await page.screenshot({ path: SCREENSHOT.beforeUpgrade, fullPage: true })
 
-  // upgrade 前：确认指纹 meta 存在，并保存 shadow 内 style 元素的 DOM 引用（跨 evaluate 保留）
+  // upgrade 前：确认指纹 meta 存在，并保存 shadow 内 style / 锚点节点的 DOM 引用（跨 evaluate 保留）
   const preMeta = await page.evaluate(
     (tags) => {
       const w = window as unknown as Window & {
         __ssrStyleRef: Record<string, Element | null>
+        __ssrAnchorRef: Record<string, Element | null>
         __jvRowsRef?: Element | null
         __dvRowsRef?: Element | null
       }
       w.__ssrStyleRef = {}
+      w.__ssrAnchorRef = {}
       const out: Record<string, boolean> = {}
       for (const t of tags) {
         const shadow = document.querySelector(t)?.shadowRoot
-        if (!shadow) continue
-        w.__ssrStyleRef[t] = shadow.querySelector('style')
+        if (!shadow) throw new Error(`${t} 缺少水合锚点`)
+        const style = shadow.querySelector('style')
+        const anchor = [...shadow.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
+        if (!style || !anchor) throw new Error(`${t} 缺少水合锚点`)
+        w.__ssrStyleRef[t] = style
+        w.__ssrAnchorRef[t] = anchor
         if (t === 'oas-json-viewer') w.__jvRowsRef = shadow.querySelector('[part="rows"]')
         if (t === 'oas-diff-viewer') w.__dvRowsRef = shadow.querySelector('[part="rows"]')
         out[t] = shadow.querySelector('meta[data-oas-ssr]') !== null
@@ -1384,20 +1403,28 @@ test('真水合：upgrade 后 shadow 未被重建（style DOM 引用保持同一
 
   await upgradeUi(page)
 
-  // upgrade 后：style 仍是同一对象（真水合决定性证据，此前重建路径会产生新元素）+
-  // 指纹 meta 已移除（hydrate 成功后清理，防二次误判）
+  // upgrade 后：静态 <style> 置换为共享 adoptedStyleSheets（旧 style 脱离文档），
+  // 锚点节点仍是同一对象（真水合未重建 shadow）+ 指纹 meta 已移除
   const postHydrate = await page.evaluate(
     (tags) => {
       const w = window as unknown as Window & {
         __ssrStyleRef: Record<string, Element | null>
+        __ssrAnchorRef: Record<string, Element | null>
         __jvRowsRef?: Element | null
         __dvRowsRef?: Element | null
       }
-      const out: Record<string, { sameStyle: boolean; metaRemoved: boolean; sameRows?: boolean }> = {}
+      const out: Record<
+        string,
+        { styleSwapped: boolean; sameAnchor: boolean; metaRemoved: boolean; sameRows?: boolean }
+      > = {}
       for (const t of tags) {
         const shadow = document.querySelector(t)?.shadowRoot
+        const oldStyle = w.__ssrStyleRef[t]
+        const anchor = w.__ssrAnchorRef[t]
+        if (!shadow || !oldStyle || !anchor) throw new Error(`${t} 缺少水合锚点`)
         out[t] = {
-          sameStyle: shadow?.querySelector('style') === w.__ssrStyleRef[t],
+          styleSwapped: !oldStyle.isConnected && (shadow.adoptedStyleSheets?.length ?? 0) > 0,
+          sameAnchor: shadow.contains(anchor),
           metaRemoved: shadow?.querySelector('meta[data-oas-ssr]') === null,
           ...(t === 'oas-json-viewer' ? { sameRows: shadow?.querySelector('[part="rows"]') === w.__jvRowsRef } : {}),
           ...(t === 'oas-diff-viewer' ? { sameRows: shadow?.querySelector('[part="rows"]') === w.__dvRowsRef } : {}),
@@ -1408,7 +1435,8 @@ test('真水合：upgrade 后 shadow 未被重建（style DOM 引用保持同一
     [...DSD_TAGS],
   )
   for (const t of DSD_TAGS) {
-    expect(postHydrate[t]!.sameStyle, `${t} 真水合：style 应保持同一 DOM 对象`).toBe(true)
+    expect(postHydrate[t]!.styleSwapped, `${t} 真水合：静态 <style> 应置换为共享 sheet`).toBe(true)
+    expect(postHydrate[t]!.sameAnchor, `${t} 真水合：锚点节点应复用而非重建`).toBe(true)
     expect(postHydrate[t]!.metaRemoved, `${t} 指纹 meta 应被移除`).toBe(true)
     if (t === 'oas-json-viewer' || t === 'oas-diff-viewer') {
       expect(postHydrate[t]!.sameRows, `${t} 真水合：SSR 行容器应复用而非重建`).toBe(true)
@@ -1462,14 +1490,22 @@ test('嵌套组合真水合：descriptions>item 父子都保持 DOM 引用、无
   expect(noJsNested.labelText).toBe('姓名')
   expect(noJsNested.itemHasMeta).toBe(true)
 
-  // 升级前：保存父子 style 引用（跨 evaluate 保留）
+  // 升级前：保存父子 style / 锚点节点引用（跨 evaluate 保留）
   const styleRefs = await page.evaluate(() => {
-    const w = window as unknown as Window & { __nestedStyleRefs: Record<string, Element | null> }
+    const w = window as unknown as Window & {
+      __nestedStyleRefs: Record<string, Element | null>
+      __nestedAnchorRefs: Record<string, Element | null>
+    }
     w.__nestedStyleRefs = {}
+    w.__nestedAnchorRefs = {}
+    const anchorOf = (root: ShadowRoot | null | undefined): Element | null =>
+      root ? ([...root.children].find((n) => n.tagName !== 'STYLE' && n.tagName !== 'META') ?? null) : null
     const parent = document.querySelector('oas-descriptions oas-descriptions-item')?.parentElement
     const item = parent?.querySelector('oas-descriptions-item') ?? null
     w.__nestedStyleRefs['parent'] = parent?.shadowRoot?.querySelector('style') ?? null
     w.__nestedStyleRefs['item'] = item?.shadowRoot?.querySelector('style') ?? null
+    w.__nestedAnchorRefs['parent'] = anchorOf(parent?.shadowRoot)
+    w.__nestedAnchorRefs['item'] = anchorOf(item?.shadowRoot)
     return {
       parentMeta: parent?.shadowRoot?.querySelector('meta[data-oas-ssr]')?.getAttribute('data-oas-ssr'),
       itemMeta: item?.shadowRoot?.querySelector('meta[data-oas-ssr]')?.getAttribute('data-oas-ssr'),
@@ -1480,14 +1516,29 @@ test('嵌套组合真水合：descriptions>item 父子都保持 DOM 引用、无
 
   await upgradeUi(page)
 
-  // 升级后：父子 style 均为同一 DOM 对象（双双真水合，未重建）、指纹均已移除
+  // 升级后：父子静态 <style> 均置换为共享 sheet（旧节点脱离）+ 锚点节点保持（双双真水合未重建）、指纹已移除
   const post = await page.evaluate(() => {
-    const w = window as unknown as Window & { __nestedStyleRefs: Record<string, Element | null> }
+    const w = window as unknown as Window & {
+      __nestedStyleRefs: Record<string, Element | null>
+      __nestedAnchorRefs: Record<string, Element | null>
+    }
     const item = document.querySelector('oas-descriptions oas-descriptions-item')
     const parent = item?.parentElement ?? null
+    const swapped = (el: Element | null | undefined, key: string): boolean => {
+      const oldStyle = w.__nestedStyleRefs[key]
+      if (!oldStyle || !el?.shadowRoot) throw new Error('缺少水合锚点')
+      return oldStyle.isConnected === false && (el.shadowRoot.adoptedStyleSheets?.length ?? 0) > 0
+    }
+    const anchorSame = (el: Element | null | undefined, key: string): boolean => {
+      const anchor = w.__nestedAnchorRefs[key]
+      if (!anchor || !el?.shadowRoot) throw new Error('缺少水合锚点')
+      return el.shadowRoot.contains(anchor)
+    }
     return {
-      parentSame: parent?.shadowRoot?.querySelector('style') === w.__nestedStyleRefs['parent'],
-      itemSame: item?.shadowRoot?.querySelector('style') === w.__nestedStyleRefs['item'],
+      parentSame: swapped(parent, 'parent'),
+      itemSame: swapped(item, 'item'),
+      parentAnchorSame: anchorSame(parent, 'parent'),
+      itemAnchorSame: anchorSame(item, 'item'),
       parentMetaGone: parent?.shadowRoot?.querySelector('meta[data-oas-ssr]') === null,
       itemMetaGone: item?.shadowRoot?.querySelector('meta[data-oas-ssr]') === null,
       itemLabel: item?.shadowRoot?.querySelector('[part="label"]')?.textContent ?? '',
@@ -1495,6 +1546,8 @@ test('嵌套组合真水合：descriptions>item 父子都保持 DOM 引用、无
   })
   expect(post.parentSame).toBe(true)
   expect(post.itemSame).toBe(true)
+  expect(post.parentAnchorSame).toBe(true)
+  expect(post.itemAnchorSame).toBe(true)
   expect(post.parentMetaGone).toBe(true)
   expect(post.itemMetaGone).toBe(true)
   expect(post.itemLabel).toBe('姓名')
@@ -1523,34 +1576,57 @@ test('嵌套组合真水合：form>form-item>oas-input 三层父子无双绑、i
   expect(noJs.itemLabel.includes('邮箱')).toBe(true)
   expect(noJs.inputEl).toBe(true)
 
-  // 保存三层 style 引用
+  // 保存三层 style / 锚点节点引用
   await page.evaluate(() => {
-    const w = window as unknown as Window & { __triStyleRefs: Record<string, Element | null> }
+    const w = window as unknown as Window & {
+      __triStyleRefs: Record<string, Element | null>
+      __triAnchorRefs: Record<string, Element | null>
+    }
     w.__triStyleRefs = {}
+    w.__triAnchorRefs = {}
+    const anchorOf = (root: ShadowRoot | null | undefined): Element | null =>
+      root ? ([...root.children].find((n) => n.tagName !== 'STYLE' && n.tagName !== 'META') ?? null) : null
     const input = document.querySelector('oas-form oas-form-item oas-input')
     const item = input?.parentElement
     const form = item?.parentElement
     w.__triStyleRefs['form'] = form?.shadowRoot?.querySelector('style') ?? null
     w.__triStyleRefs['item'] = item?.shadowRoot?.querySelector('style') ?? null
     w.__triStyleRefs['input'] = input?.shadowRoot?.querySelector('style') ?? null
+    w.__triAnchorRefs['form'] = anchorOf(form?.shadowRoot)
+    w.__triAnchorRefs['item'] = anchorOf(item?.shadowRoot)
+    w.__triAnchorRefs['input'] = anchorOf(input?.shadowRoot)
   })
 
   await upgradeUi(page)
 
-  // 三层 style 引用保持 + 指纹移除
+  // 三层静态 <style> 置换为共享 sheet（旧节点脱离）+ 锚点节点保持（shadow 未重建）+ 指纹移除
   const post = await page.evaluate(() => {
-    const w = window as unknown as Window & { __triStyleRefs: Record<string, Element | null> }
+    const w = window as unknown as Window & {
+      __triStyleRefs: Record<string, Element | null>
+      __triAnchorRefs: Record<string, Element | null>
+    }
     const input = document.querySelector('oas-form oas-form-item oas-input')
     const item = input?.parentElement
     const form = item?.parentElement
-    const same = (el: Element | null | undefined, key: string): boolean =>
-      el?.shadowRoot?.querySelector('style') === w.__triStyleRefs[key]
+    const same = (el: Element | null | undefined, key: string): boolean => {
+      const oldStyle = w.__triStyleRefs[key]
+      if (!oldStyle || !el?.shadowRoot) throw new Error('缺少水合锚点')
+      return oldStyle.isConnected === false && (el.shadowRoot.adoptedStyleSheets?.length ?? 0) > 0
+    }
+    const anchorSame = (el: Element | null | undefined, key: string): boolean => {
+      const anchor = w.__triAnchorRefs[key]
+      if (!anchor || !el?.shadowRoot) throw new Error('缺少水合锚点')
+      return el.shadowRoot.contains(anchor)
+    }
     const metaGone = (el: Element | null | undefined): boolean =>
       el?.shadowRoot?.querySelector('meta[data-oas-ssr]') === null
     return {
       formSame: same(form, 'form'),
       itemSame: same(item, 'item'),
       inputSame: same(input, 'input'),
+      formAnchorSame: anchorSame(form, 'form'),
+      itemAnchorSame: anchorSame(item, 'item'),
+      inputAnchorSame: anchorSame(input, 'input'),
       formMetaGone: metaGone(form),
       itemMetaGone: metaGone(item),
       inputMetaGone: metaGone(input),
@@ -1559,6 +1635,9 @@ test('嵌套组合真水合：form>form-item>oas-input 三层父子无双绑、i
   expect(post.formSame).toBe(true)
   expect(post.itemSame).toBe(true)
   expect(post.inputSame).toBe(true)
+  expect(post.formAnchorSame).toBe(true)
+  expect(post.itemAnchorSame).toBe(true)
+  expect(post.inputAnchorSame).toBe(true)
   expect(post.formMetaGone).toBe(true)
   expect(post.itemMetaGone).toBe(true)
   expect(post.inputMetaGone).toBe(true)
@@ -1789,7 +1868,10 @@ test('floating-panel DSD：禁 JS 可见标题与位置，upgrade 后真水合�
     const title = root.querySelector<HTMLElement>('[part="title"]')!
     const box = frame.getBoundingClientRect()
     const style = root.querySelector('style')
-    ;(window as unknown as { __fpStyleRef?: Element | null }).__fpStyleRef = style
+    const w = window as unknown as { __fpStyleRef?: Element | null; __fpFrameRef?: Element | null }
+    if (!style) throw new Error('缺少水合锚点')
+    w.__fpStyleRef = style
+    w.__fpFrameRef = frame
     return {
       open: host.hasAttribute('open'),
       title: title.textContent?.trim() ?? '',
@@ -1827,16 +1909,21 @@ test('floating-panel DSD：禁 JS 可见标题与位置，upgrade 后真水合�
     const frame = root.querySelector<HTMLElement>('[part="frame"]')!
     const title = root.querySelector<HTMLElement>('[part="title"]')!
     const box = frame.getBoundingClientRect()
-    const w = window as unknown as { __fpStyleRef?: Element | null }
+    const w = window as unknown as { __fpStyleRef?: Element | null; __fpFrameRef?: Element | null }
+    const oldStyle = w.__fpStyleRef
+    const oldFrame = w.__fpFrameRef
+    if (!oldStyle || !oldFrame) throw new Error('缺少水合锚点')
     return {
-      sameStyle: root.querySelector('style') === w.__fpStyleRef,
+      styleSwapped: oldStyle.isConnected === false && (root.adoptedStyleSheets?.length ?? 0) > 0,
+      sameFrame: oldFrame === frame,
       metaRemoved: root.querySelector('meta[data-oas-ssr]') === null,
       title: title.textContent?.trim() ?? '',
       dataOpen: frame.hasAttribute('data-open'),
       box: { x: box.x, y: box.y, width: box.width, height: box.height },
     }
   })
-  expect(hydrated.sameStyle, '真水合：style 保持同一 DOM 对象').toBe(true)
+  expect(hydrated.styleSwapped, '真水合：静态 <style> 置换为共享 sheet').toBe(true)
+  expect(hydrated.sameFrame, '真水合：frame 节点保持（shadow 未重建）').toBe(true)
   expect(hydrated.metaRemoved, '指纹 meta 被消费').toBe(true)
   expect(hydrated.title).toBe(FLOATING_TITLE)
   expect(hydrated.dataOpen, '升级后打开态钩子同步').toBe(true)
@@ -1889,10 +1976,14 @@ test('测量组件闪动治理：affix/ellipsis/scroll-area upgrade 首帧与快
 
   await page.goto(FLICKER_PAGE_URL, { waitUntil: 'load' })
 
-  // upgrade 前：读三个组件的快照态 + 保存 style 引用（供水合后比对）
+  // upgrade 前：读三个组件的快照态 + 保存 style / 锚点节点引用（供水合后比对）
   const snapshot = await page.evaluate(() => {
-    const w = window as unknown as Window & { __flickerStyleRefs: Record<string, Element | null> }
+    const w = window as unknown as Window & {
+      __flickerStyleRefs: Record<string, Element | null>
+      __flickerAnchorRefs: Record<string, Element | null>
+    }
     w.__flickerStyleRefs = {}
+    w.__flickerAnchorRefs = {}
     const affixRoot = document.querySelector('oas-affix')!.shadowRoot!
     const ellipsisRoot = document.querySelector('oas-ellipsis')!.shadowRoot!
     const saRoot = document.querySelector('oas-scroll-area')!.shadowRoot!
@@ -1901,6 +1992,9 @@ test('测量组件闪动治理：affix/ellipsis/scroll-area upgrade 首帧与快
     w.__flickerStyleRefs['oas-scroll-area'] = saRoot.querySelector('style')
     const affixWrap = affixRoot.querySelector<HTMLElement>('.wrap')!
     const textEl = ellipsisRoot.querySelector<HTMLElement>('.text')!
+    w.__flickerAnchorRefs['oas-affix'] = affixWrap
+    w.__flickerAnchorRefs['oas-ellipsis'] = textEl
+    w.__flickerAnchorRefs['oas-scroll-area'] = saRoot.querySelector<HTMLElement>('.track-v')
     const toggleEl = ellipsisRoot.querySelector<HTMLElement>('.toggle')!
     const vTrack = saRoot.querySelector<HTMLElement>('.track-v')!
     const vThumb = saRoot.querySelector<HTMLElement>('[part="thumb-v"]')!
@@ -1939,7 +2033,10 @@ test('测量组件闪动治理：affix/ellipsis/scroll-area upgrade 首帧与快
   // 可在同一微任务内、rAF 之前读到 upgrade 首帧状态）
   const bundleSrc = readFileSync(UI_BUNDLE, 'utf8')
   const result = await page.evaluate(async (src: string) => {
-    const w = window as unknown as Window & { __flickerStyleRefs: Record<string, Element | null> }
+    const w = window as unknown as Window & {
+      __flickerStyleRefs: Record<string, Element | null>
+      __flickerAnchorRefs: Record<string, Element | null>
+    }
     const blob = new Blob([src], { type: 'text/javascript' })
     const url = URL.createObjectURL(blob)
     await import(url)
@@ -1957,28 +2054,39 @@ test('测量组件闪动治理：affix/ellipsis/scroll-area upgrade 首帧与快
     const toggleEl = ellipsisRoot.querySelector<HTMLElement>('.toggle')!
     const vTrack = saRoot.querySelector<HTMLElement>('.track-v')!
     const vThumb = saRoot.querySelector<HTMLElement>('[part="thumb-v"]')!
-    const styleSame = (tag: string): boolean =>
-      document.querySelector(tag)!.shadowRoot!.querySelector('style') === w.__flickerStyleRefs[tag]
+    const styleSwapped = (tag: string, root: ShadowRoot): boolean => {
+      const oldStyle = w.__flickerStyleRefs[tag]
+      if (!oldStyle) throw new Error('缺少水合锚点')
+      return oldStyle.isConnected === false && (root.adoptedStyleSheets?.length ?? 0) > 0
+    }
+    const anchorSame = (tag: string, el: Element): boolean => {
+      const anchor = w.__flickerAnchorRefs[tag]
+      if (!anchor) throw new Error('缺少水合锚点')
+      return anchor === el
+    }
     // —— upgrade 首帧：rAF 之前同步读 ——
     const firstFrame = {
       affix: {
         fixed: affixWrap.classList.contains('fixed'),
         top: Math.round(affixWrap.getBoundingClientRect().top),
-        styleRefSame: styleSame('oas-affix'),
+        styleRefSame: styleSwapped('oas-affix', affixRoot),
+        anchorSame: anchorSame('oas-affix', affixWrap),
         metaRemoved: affixRoot.querySelector('meta[data-oas-ssr]') === null,
       },
       ellipsis: {
         textClass: textEl.className,
         toggleHidden: toggleEl.hasAttribute('hidden'),
         hasTooltip: ellipsisRoot.querySelector('oas-tooltip') !== null,
-        styleRefSame: styleSame('oas-ellipsis'),
+        styleRefSame: styleSwapped('oas-ellipsis', ellipsisRoot),
+        anchorSame: anchorSame('oas-ellipsis', textEl),
         metaRemoved: ellipsisRoot.querySelector('meta[data-oas-ssr]') === null,
       },
       scrollArea: {
         vVisible: vTrack.classList.contains('visible'),
         vPeek: vTrack.classList.contains('peek'),
         thumbHeight: vThumb.style.height,
-        styleRefSame: styleSame('oas-scroll-area'),
+        styleRefSame: styleSwapped('oas-scroll-area', saRoot),
+        anchorSame: anchorSame('oas-scroll-area', vTrack),
         metaRemoved: saRoot.querySelector('meta[data-oas-ssr]') === null,
       },
     }
@@ -2006,12 +2114,15 @@ test('测量组件闪动治理：affix/ellipsis/scroll-area upgrade 首帧与快
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
 
-  // 水合接管成功：shadow 未重建（style 引用保持）、指纹已移除
+  // 水合接管成功：静态 <style> 置换为共享 sheet、锚点节点保持（shadow 未重建）、指纹已移除
   expect(result.firstFrame.affix.styleRefSame).toBe(true)
+  expect(result.firstFrame.affix.anchorSame).toBe(true)
   expect(result.firstFrame.affix.metaRemoved).toBe(true)
   expect(result.firstFrame.ellipsis.styleRefSame).toBe(true)
+  expect(result.firstFrame.ellipsis.anchorSame).toBe(true)
   expect(result.firstFrame.ellipsis.metaRemoved).toBe(true)
   expect(result.firstFrame.scrollArea.styleRefSame).toBe(true)
+  expect(result.firstFrame.scrollArea.anchorSame).toBe(true)
   expect(result.firstFrame.scrollArea.metaRemoved).toBe(true)
 
   // 首帧与快照一致、无跳动：
@@ -2074,8 +2185,14 @@ test('config-provider system DSD：同步 head 防闪校正与水合前后有效
 
   const before = await page.evaluate(() => {
     const provider = document.querySelector('oas-config-provider')!
-    const w = window as Window & { __systemThemeStyleRef?: Element | null }
+    const w = window as Window & {
+      __systemThemeStyleRef?: Element | null
+      __systemThemeAnchorRef?: Element | null
+    }
     w.__systemThemeStyleRef = provider.shadowRoot!.querySelector('style')
+    w.__systemThemeAnchorRef =
+      [...provider.shadowRoot!.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
+    if (!w.__systemThemeStyleRef || !w.__systemThemeAnchorRef) throw new Error('缺少水合锚点')
     const rect = provider.getBoundingClientRect()
     return {
       requested: provider.getAttribute('theme'),
@@ -2094,8 +2211,14 @@ test('config-provider system DSD：同步 head 防闪校正与水合前后有效
   await upgradeUi(page)
   const after = await page.evaluate(() => {
     const provider = document.querySelector('oas-config-provider')!
-    const w = window as Window & { __systemThemeStyleRef?: Element | null }
+    const w = window as Window & {
+      __systemThemeStyleRef?: Element | null
+      __systemThemeAnchorRef?: Element | null
+    }
     const rect = provider.getBoundingClientRect()
+    const oldStyle = w.__systemThemeStyleRef
+    const anchor = w.__systemThemeAnchorRef
+    if (!oldStyle || !anchor) throw new Error('缺少水合锚点')
     return {
       requested: provider.getAttribute('theme'),
       effective: provider.getAttribute('data-theme'),
@@ -2103,7 +2226,8 @@ test('config-provider system DSD：同步 head 防闪校正与水合前后有效
       bg: getComputedStyle(provider.querySelector('span')!).backgroundColor,
       width: rect.width,
       height: rect.height,
-      styleSame: provider.shadowRoot!.querySelector('style') === w.__systemThemeStyleRef,
+      styleSwapped: oldStyle.isConnected === false && (provider.shadowRoot!.adoptedStyleSheets?.length ?? 0) > 0,
+      anchorSame: provider.shadowRoot!.contains(anchor),
       metaRemoved: provider.shadowRoot!.querySelector('meta[data-oas-ssr]') === null,
     }
   })
@@ -2114,7 +2238,8 @@ test('config-provider system DSD：同步 head 防闪校正与水合前后有效
     bg: before.bg,
     width: before.width,
     height: before.height,
-    styleSame: true,
+    styleSwapped: true,
+    anchorSame: true,
     metaRemoved: true,
   })
   await page.screenshot({ path: join(ARTIFACT_DIR, 'config-provider-system-after-upgrade.png'), fullPage: true })
@@ -2196,8 +2321,14 @@ test('config-provider system 无 key DSD：只读 MQL、storage 零访问，dark
 
   const before = await page.evaluate(() => {
     const provider = document.querySelector('oas-config-provider')!
-    const w = window as Window & { __systemNoKeyStyleRef?: Element | null }
+    const w = window as Window & {
+      __systemNoKeyStyleRef?: Element | null
+      __systemNoKeyAnchorRef?: Element | null
+    }
     w.__systemNoKeyStyleRef = provider.shadowRoot!.querySelector('style')
+    w.__systemNoKeyAnchorRef =
+      [...provider.shadowRoot!.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
+    if (!w.__systemNoKeyStyleRef || !w.__systemNoKeyAnchorRef) throw new Error('缺少水合锚点')
     return {
       requested: provider.getAttribute('theme'),
       effective: provider.getAttribute('data-theme'),
@@ -2214,13 +2345,20 @@ test('config-provider system 无 key DSD：只读 MQL、storage 零访问，dark
   await upgradeUi(page)
   const after = await page.evaluate(() => {
     const provider = document.querySelector('oas-config-provider')!
-    const w = window as Window & { __systemNoKeyStyleRef?: Element | null }
+    const w = window as Window & {
+      __systemNoKeyStyleRef?: Element | null
+      __systemNoKeyAnchorRef?: Element | null
+    }
+    const oldStyle = w.__systemNoKeyStyleRef
+    const anchor = w.__systemNoKeyAnchorRef
+    if (!oldStyle || !anchor) throw new Error('缺少水合锚点')
     return {
       requested: provider.getAttribute('theme'),
       effective: provider.getAttribute('data-theme'),
       rootEffective: document.documentElement.dataset.theme,
       bg: getComputedStyle(provider.querySelector('span')!).backgroundColor,
-      styleSame: provider.shadowRoot!.querySelector('style') === w.__systemNoKeyStyleRef,
+      styleSwapped: oldStyle.isConnected === false && (provider.shadowRoot!.adoptedStyleSheets?.length ?? 0) > 0,
+      anchorSame: provider.shadowRoot!.contains(anchor),
       metaRemoved: provider.shadowRoot!.querySelector('meta[data-oas-ssr]') === null,
     }
   })
@@ -2229,7 +2367,8 @@ test('config-provider system 无 key DSD：只读 MQL、storage 零访问，dark
     effective: 'dark',
     rootEffective: 'dark',
     bg: before.bg,
-    styleSame: true,
+    styleSwapped: true,
+    anchorSame: true,
     metaRemoved: true,
   })
   await page.screenshot({ path: join(ARTIFACT_DIR, 'config-provider-system-no-key-after-upgrade.png'), fullPage: true })

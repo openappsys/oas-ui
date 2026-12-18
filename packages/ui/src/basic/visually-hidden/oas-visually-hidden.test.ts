@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASVisuallyHidden } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mountHidden(slot = '仅屏幕阅读器可见的说明文字'): OASVisuallyHidden {
   const el = new OASVisuallyHidden()
   el.textContent = slot
@@ -23,17 +24,18 @@ describe('OASVisuallyHidden', () => {
     expect(el.shadowRoot!.querySelectorAll('slot:not([name])').length).toBe(1)
   })
 
-  it('shadow 仅含样式与 slot，无任何交互元素', () => {
+  it('shadow 仅含共享样式表与 slot，无任何交互元素', () => {
     const el = mountHidden()
-    expect(el.shadowRoot!.children.length).toBe(2)
-    expect(el.shadowRoot!.querySelectorAll('style').length).toBe(1)
+    expect(el.shadowRoot!.children.length).toBe(1)
+    expect(el.shadowRoot!.querySelectorAll('style').length).toBe(0)
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBe(1)
     expect(el.shadowRoot!.querySelectorAll('slot:not([name])').length).toBe(1)
     expect(el.shadowRoot!.querySelectorAll('button, input, a, [tabindex]').length).toBe(0)
   })
 
   it('采用经典 clip 视觉隐藏方案', () => {
     const el = mountHidden()
-    const style = el.shadowRoot!.querySelector('style')!.textContent
+    const style = readShadowStyleText(el.shadowRoot!)
     expect(style).toMatch(/clip-path/)
     expect(style).toMatch(/clip:\s*rect/)
     expect(style).toMatch(/1px/)
@@ -56,7 +58,7 @@ describe('OASVisuallyHidden', () => {
     it('CSS：focusable 时 :focus-within 显形规则存在（解除 clip 隐藏）', () => {
       const el = mountHidden()
       el.setAttribute('focusable', '')
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[focusable\]:focus-within\)\s*{/)
       expect(css).toMatch(/clip:\s*none/)
       expect(css).toMatch(/position:\s*static/)
@@ -65,7 +67,7 @@ describe('OASVisuallyHidden', () => {
     it('非 focusable 时无显形规则路径（保持纯隐藏）', () => {
       const el = mountHidden()
       // 不设 focusable：focus-within 显形规则不应被命中（CSS 里是 [focusable] 条件选择器）
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/:host\(\[focusable\]:focus-within\)/)
       expect(el.hasAttribute('focusable')).toBe(false)
     })

@@ -11,7 +11,9 @@ test('anchor 移动端：coarse 下链接行最小高度 ≥44px（--oas-touch-t
     await up(page, 'oas-anchor')
     const r = await page.evaluate(() => {
       const root = document.querySelector('oas-anchor')!.shadowRoot!
-      const css = root.querySelector('style')!.textContent!
+      const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+        root,
+      )
       const link = root.querySelector<HTMLElement>("[part='link']")!
       return {
         coarseRule: css.includes('@media (pointer: coarse)') && css.includes('--oas-touch-target-min'),

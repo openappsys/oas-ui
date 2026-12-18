@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASButton } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/config-provider/index.js'
 
 function mount(attrs: Record<string, string> = {}, slot = '按钮'): OASButton {
@@ -958,7 +959,7 @@ describe('OASButton 触控目标（coarse pointer 抬升）', () => {
     const el = new OASButton()
     el.textContent = '按钮'
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     // 只抬 min-height：padding / 字号 / 圆角规则不被 coarse 块触碰
@@ -970,7 +971,7 @@ describe('OASButton 触控目标（coarse pointer 抬升）', () => {
     el.textContent = '按钮'
     document.body.appendChild(el)
     // 剥离注释后再扫（注释里也提到 token，不算样式规则）
-    const css = el.shadowRoot!.querySelector('style')!.textContent!.replace(/\/\*[\s\S]*?\*\//g, '')
+    const css = readShadowStyleText(el.shadowRoot!).replace(/\/\*[\s\S]*?\*\//g, '')
     const mediaIdx = css.indexOf('@media (pointer: coarse)')
     expect(mediaIdx).toBeGreaterThan(-1)
     // coarse 块置于样式表末尾：所有触控 token 出现位置都在媒体查询之后（PC 不会命中）
@@ -1036,7 +1037,7 @@ describe('OASButton loading-icon 插槽（自定义加载图标，缺省内置 s
 
   it('CSS：loading 内容隐藏规则豁免 loading-icon 插槽（含 loading-with-text），custom-icon 形态停用内置环', () => {
     const el = mount({ loading: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/button\.loading slot:not\(\[name='loading-icon'\]\)/)
     expect(css).toMatch(/button\.loading-with-text slot:not\(\[name='loading-icon'\]\)/)
     expect(css).toMatch(/\.spinner\.custom-icon\s*{[^}]*animation: none/)
@@ -1107,7 +1108,7 @@ describe('active / active-tint 选中态', () => {
 
   it('CSS：选中态规则消费 --oas-button-active-tint*（base / primary 实底 / text 三处），变量缺省回落原 token', () => {
     const el = mount({})
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css, 'base 选中态：文字/描边/淡底走 tint，缺省回落 primary 系 token').toMatch(
       /:host\(\[aria-pressed='true'\]\) button,\s*:host\(\[aria-pressed='true'\]\) a\[part='button'\]\s*\{[^}]*--oas-button-active-tint/,
     )
@@ -1123,7 +1124,7 @@ describe('active / active-tint 选中态', () => {
     const el = mount({ href: '#guide', active: '' })
     const a = el.shadowRoot!.querySelector('a[part="button"]')!
     expect(el.getAttribute('aria-pressed')).toBe('true')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[aria-pressed='true'\]\) a\[part='button'\]/)
   })
 

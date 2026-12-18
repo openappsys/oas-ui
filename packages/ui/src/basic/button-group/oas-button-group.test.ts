@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASButtonGroup } from './index.js'
 import { OASButtonGroupSeparator } from './oas-button-group-separator.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../button/index.js'
 
 function makeButton(value?: string, text = ''): HTMLElement {
@@ -141,7 +142,7 @@ describe('OASButtonGroup 扩展：pill / 嵌套组 / 分隔符', () => {
 
   /** 读取组件 shadow 内联样式文本（happy-dom 不应用类样式，CSS 规则以文本断言） */
   function styleText(el: OASButtonGroup): string {
-    return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    return readShadowStyleText(el.shadowRoot!)
   }
 
   it('pill 进入 observedAttributes', () => {
@@ -284,7 +285,7 @@ describe('OASButtonGroup 扩展：spread 均分 / variant·round 透传', () => 
 
   /** 读取组件 shadow 内联样式文本（happy-dom 不应用类样式，CSS 规则以文本断言） */
   function styleText(el: OASButtonGroup): string {
-    return el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    return readShadowStyleText(el.shadowRoot!)
   }
 
   it('spread / variant / round 进入 observedAttributes', () => {
@@ -353,7 +354,7 @@ describe('OASButtonGroup 扩展：spread 均分 / variant·round 透传', () => 
     document.body.appendChild(el)
 
     expect(el.hasAttribute('data-rtl')).toBe(true)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 贴合边逻辑化（flex 行内轴 RTL 反转后仍压前项边框）
     expect(css).toMatch(/::slotted\(oas-button:not\(:first-child\)\)[^{]*\{[^}]*margin-inline-start:\s*-1px/)
     // RTL 缝线/圆角镜像规则存在（物理向量手动翻转）

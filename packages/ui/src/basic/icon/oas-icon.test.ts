@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASIcon, registerIcon, registerIconLibrary, registerIconAlias } from './index.js'
 import { lookupIcon } from './oas-icon.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASIcon {
   const el = new OASIcon()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -415,7 +416,7 @@ describe('OASIcon', () => {
 
     it('shadow 内定义全部 keyframes 且尊重 prefers-reduced-motion', () => {
       const el = mount({ name: 'check' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('@keyframes oas-icon-spin')
       expect(css).toContain('@keyframes oas-icon-jello')
       expect(css).toContain('@media (prefers-reduced-motion: reduce)')
@@ -439,7 +440,7 @@ describe('OASIcon', () => {
 
     it('shadow 样式定义变量默认值（primary 1 / secondary 0.4）与分层着色规则', () => {
       const el = mount({ name: 'check', duotone: '' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain('--oas-icon-primary-opacity: 1')
       expect(css).toContain('--oas-icon-secondary-opacity: 0.4')
       expect(css).toContain("svg[data-duotone='true'] > :first-child")

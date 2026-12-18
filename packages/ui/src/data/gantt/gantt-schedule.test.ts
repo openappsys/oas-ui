@@ -4,6 +4,7 @@ import { computeEvm } from './evm/index.js'
 import type { GanttTask, GanttBaselineVariance } from './index.js'
 import { mount, shadowOf, barOf, taskOf, conflictIdsOf, criticalIdsOf, enableAuto } from './gantt-test-utils.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASGantt 关键路径（show-critical-path）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -94,7 +95,7 @@ describe('OASGantt 关键路径（show-critical-path）', () => {
 
   it('样式：.bar.critical 描边走 CSS 变量、.row-name.critical 用 danger 色；critical 规则在 selected 之前', () => {
     const el = mount({ 'show-critical-path': '', tasks: JSON.stringify(TASKS_CP) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.bar\.critical \{[^}]*var\(--oas-gantt-critical-color, var\(--oas-color-danger\)\)/)
     expect(css).toMatch(/\.row-name\.critical \{[^}]*var\(--oas-gantt-critical-color, var\(--oas-color-danger\)\)/)
     // 顺序：critical 在 selected 之前（选中态优先级更高，不被覆盖）

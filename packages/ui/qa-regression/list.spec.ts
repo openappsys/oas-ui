@@ -166,11 +166,13 @@ test('list hoverable：属性存活 + 行打 data-hoverable 钩子 + 样式表 h
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-list[hoverable]')!
     const items = el.querySelectorAll('oas-list-item')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     return {
       hooked: [...items].every((i) => i.hasAttribute('data-hoverable')),
       count: items.length,
-      cssOk: css.includes(".list[data-hoverable='true']") && css.includes('var(--oas-color-bg-hover)'),
+      cssOk: /\.list\[data-hoverable=['"]true['"]\]/.test(css) && css.includes('var(--oas-color-bg-hover)'),
       selectedExcluded: css.includes(':not([selected])'),
     }
   })

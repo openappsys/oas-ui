@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
 import { OASCitation, type CitationSource } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const SOURCE: CitationSource = {
   title: 'OAS-UI 工程规范',
   url: 'https://example.com/spec',
@@ -92,7 +93,7 @@ describe('oas-citation', () => {
     expect(cardPart?.tagName).toBe('DIV')
     expect(cardPart?.getAttribute('role')).toBe('dialog')
     expect(cardPart?.getAttribute('tabindex')).toBe('-1')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 默认 :host 即 number 上标样式；label 由归一后的 data-variant 覆盖
     expect(css).toContain('vertical-align: super')
     expect(css).toContain(':host([data-variant="label"])')
@@ -118,7 +119,7 @@ describe('oas-citation', () => {
     // happy-dom 对 :host 级联的 font-size:inherit 解析不精确（与宿主字号一致由三引擎 e2e 断言），
     // 这里断言 label 规则显式声明继承且行高回到 normal
     expect(labelStyle.lineHeight).toBe('normal')
-    const labelCss = label.shadowRoot!.querySelector('style')!.textContent!
+    const labelCss = readShadowStyleText(label.shadowRoot!)
     expect(labelCss).toMatch(/:host\(\[data-variant="label"\]\)\s*\{[^}]*font-size:\s*inherit/)
   })
 
@@ -147,7 +148,7 @@ describe('oas-citation', () => {
     const img = el.shadowRoot!.querySelector<HTMLImageElement>('.icon-img')!
     expect(img.hidden).toBe(false)
     expect(img.getAttribute('src')).toBe('/logo.svg')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('text-overflow: ellipsis')
     expect(css).toContain('white-space: nowrap')
 
@@ -414,7 +415,7 @@ describe('oas-citation', () => {
     const emptyLabel = mount({ variant: 'label' })
     expect(emptyLabel.shadowRoot!.querySelector('.label-text')!.textContent).toBe('暂无出处')
 
-    const css = empty.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(empty.shadowRoot!)
     expect(css).toContain(':host([disabled])')
     expect(css).toContain(':host([data-empty])')
   })
@@ -905,18 +906,27 @@ describe('oas-citation', () => {
   })
 
   it('DSD 水合：结构匹配直接接管不重建，残缺快照回退 render', () => {
-    const ref = mount({ source: JSON.stringify(SOURCE), number: '2' })
-    const snapshot = ref.shadowRoot!.innerHTML
-    ref.remove()
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = mount({ source: JSON.stringify(SOURCE), number: '2' })
+      snapshot = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
 
     const hydrated = new OASCitation()
     hydrated.setAttribute('source', JSON.stringify(SOURCE))
     hydrated.setAttribute('number', '2')
     hydrated.shadowRoot!.innerHTML = `<meta data-oas-ssr="oas-citation" data-oas-ssr-v="1">${snapshot}`
-    const styleRef = hydrated.shadowRoot!.querySelector('style')
+    const triggerRef = hydrated.shadowRoot!.querySelector('[part="trigger"]')
     document.body.appendChild(hydrated)
     mounted.push(hydrated)
-    expect(hydrated.shadowRoot!.querySelector('style')).toBe(styleRef)
+    expect(hydrated.shadowRoot!.querySelector('style')).toBeNull()
+    expect(hydrated.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    expect(hydrated.shadowRoot!.querySelector('[part="trigger"]'), 'shadow 未重建（锚点节点保持）').toBe(triggerRef)
     expect(hydrated.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(hydrated.shadowRoot!.querySelectorAll('[part="trigger"]')).toHaveLength(1)
     expect(hydrated.shadowRoot!.querySelector('[part="number"]')!.textContent).toBe('2')
@@ -932,7 +942,7 @@ describe('oas-citation', () => {
 
   it('样式契约：token 无硬编码色、焦点环走 --oas-focus-ring、强制色与减弱动效兜底', () => {
     const el = mount({ source: JSON.stringify(SOURCE) })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(css).not.toMatch(/rgba?\(/)
     expect(css).toContain('box-shadow: var(--oas-focus-ring)')

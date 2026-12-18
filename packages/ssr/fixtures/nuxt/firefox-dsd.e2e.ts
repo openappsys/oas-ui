@@ -47,6 +47,8 @@ interface HostState {
   /** `data-oas-ssr-v` 指纹值（null = shadow 内无指纹） */
   meta: string | null
   styles: number
+  /** 静态样式迁至 adoptedStyleSheets 后的共享 sheet 数量 */
+  adopted: number
   hosts: number
 }
 
@@ -171,14 +173,19 @@ async function readHostState(page: Page, mark = false): Promise<Record<HostId, H
         const root = hosts[0]?.shadowRoot ?? null
         if (shouldMark) {
           w.__dsdRoots![id] = root
-          root?.querySelector('style')?.setAttribute('data-hydration-mark', id)
+          const anchor = root
+            ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
+            : undefined
+          if (!anchor) throw new Error(`${id} 缺少水合锚点`)
+          anchor.setAttribute('data-hydration-mark', id)
         }
         out[id] = {
           hasRoot: root !== null,
           sameRoot: !!w.__dsdRoots && root === w.__dsdRoots[id],
-          mark: root?.querySelector('style')?.getAttribute('data-hydration-mark') ?? null,
+          mark: root?.querySelector('[data-hydration-mark]')?.getAttribute('data-hydration-mark') ?? null,
           meta: root?.querySelector('meta[data-oas-ssr]')?.getAttribute('data-oas-ssr-v') ?? null,
           styles: root?.querySelectorAll('style').length ?? 0,
+          adopted: root?.adoptedStyleSheets?.length ?? 0,
           hosts: hosts.length,
         }
       }
@@ -209,7 +216,11 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         const root = el?.shadowRoot ?? null
         w.__dsdRoots[id] = root
-        root?.querySelector('style')?.setAttribute('data-hydration-mark', id)
+        const anchor = root
+          ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
+          : undefined
+        if (!anchor) throw new Error(`${id} 缺少水合锚点`)
+        anchor.setAttribute('data-hydration-mark', id)
         out[id] = {
           shadow: root !== null,
           fingerprint: root?.querySelector('meta[data-oas-ssr]')?.getAttribute('data-oas-ssr-v') ?? null,
@@ -233,16 +244,24 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
       const w = window as unknown as { __dsdRoots: Record<string, ShadowRoot | null> }
       const out: Record<
         string,
-        { sameRoot: boolean; mark: string | null; meta: boolean; styleCount: number; templates: number }
+        {
+          sameRoot: boolean
+          mark: string | null
+          meta: boolean
+          styleCount: number
+          adoptedCount: number
+          templates: number
+        }
       > = {}
       for (const [id, tag] of Object.entries(tags)) {
         const root = document.querySelector(`[data-case="${id}"] ${tag}`)?.shadowRoot ?? null
         out[id] = {
           // polyfill 是 no-op：upgrade 前后必须是同一个 ShadowRoot 对象
           sameRoot: root === w.__dsdRoots[id],
-          mark: root?.querySelector('style')?.getAttribute('data-hydration-mark') ?? null,
+          mark: root?.querySelector('[data-hydration-mark]')?.getAttribute('data-hydration-mark') ?? null,
           meta: !!root?.querySelector('meta[data-oas-ssr]'),
           styleCount: root?.querySelectorAll('style').length ?? 0,
+          adoptedCount: root?.adoptedStyleSheets?.length ?? 0,
           templates: document.querySelectorAll('template[shadowrootmode]').length,
         }
       }
@@ -251,9 +270,10 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
 
     for (const id of IDS) {
       expect(after[id]?.sameRoot, `${id}：polyfill 不得重建/替换解析期 shadow root`).toBe(true)
-      expect(after[id]?.mark, `${id}：真水合应复用快照 style 节点`).toBe(id)
+      expect(after[id]?.mark, `${id}：真水合应复用快照锚点节点（shadow 未重建）`).toBe(id)
       expect(after[id]?.meta, `${id}：SSR 指纹应被消费（水合接管，未走 render 重建）`).toBe(false)
-      expect(after[id]?.styleCount, `${id}：水合后 shadow 内 style 数量`).toBe(1)
+      expect(after[id]?.styleCount, `${id}：水合后静态 <style> 已置换为共享 sheet`).toBe(0)
+      expect(after[id]?.adoptedCount, `${id}：水合后应挂共享 adoptedStyleSheets`).toBeGreaterThan(0)
       expect(after[id]?.templates, `${id}：水合后不应残留 DSD 模板`).toBe(0)
     }
     expect(problems).toEqual([])
@@ -306,9 +326,10 @@ test.describe('Nuxt fixture · Firefox DSD', () => {
     const after = await readHostState(page)
     for (const id of IDS) {
       expect(after[id]?.sameRoot, `${id}：polyfill 二次求值不得替换已挂载 shadow root`).toBe(true)
-      expect(after[id]?.mark, `${id}：真水合应复用 polyfill 挂载的 style 节点`).toBe(id)
+      expect(after[id]?.mark, `${id}：真水合应复用 polyfill 挂载的快照锚点节点`).toBe(id)
       expect(after[id]?.meta, `${id}：SSR 指纹应被消费`).toBeNull()
-      expect(after[id]?.styles, `${id}：水合后 shadow 内 style 数量`).toBe(1)
+      expect(after[id]?.styles, `${id}：水合后静态 <style> 已置换为共享 sheet`).toBe(0)
+      expect(after[id]?.adopted, `${id}：水合后应挂共享 adoptedStyleSheets`).toBeGreaterThan(0)
       expect(after[id]?.hosts, `${id}：不应重复渲染出多个宿主`).toBe(1)
     }
     expect(await page.evaluate(() => document.querySelectorAll('template[shadowrootmode]').length)).toBe(0)

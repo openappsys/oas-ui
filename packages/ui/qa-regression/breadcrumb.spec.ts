@@ -209,7 +209,9 @@ test('breadcrumb 移动端：coarse 下折叠钮与下拉行 ≥44px，面板含
       el.setAttribute('portal', 'off')
       document.body.appendChild(el)
       const root = el.shadowRoot!
-      const css = root.querySelector('style')!.textContent!
+      const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+        root,
+      )
       const btn = root.querySelector<HTMLElement>('.ellipsis-btn')!
       btn.click()
       const row = root.querySelector<HTMLElement>('.ellipsis-dropdown .ellipsis-item')!

@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASAppBar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-app-bar（应用栏）单元测试。
  *
@@ -45,7 +46,7 @@ function assignedActions(el: OASAppBar): HTMLElement[] {
 }
 
 function styleText(el: OASAppBar): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 /** actions 溢出测量 mock：容器可用宽 avail + 各项固有宽 widths + 「···」宽 24 */
@@ -628,28 +629,37 @@ describe('OASAppBar RTL', () => {
 
 type AnyElement = OASAppBar
 
-/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物） */
+/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物：__OAS_SSR__ 下保留 <style>） */
 function captureSnapshot(setup?: (el: AnyElement) => void): string {
-  const el = new OASAppBar()
-  setup?.(el)
-  document.body.appendChild(el)
-  const html = el.shadowRoot!.innerHTML
-  el.remove()
-  return html
+  const w = window as Window & { __OAS_SSR__?: boolean }
+  const prev = w.__OAS_SSR__
+  w.__OAS_SSR__ = true
+  try {
+    const el = new OASAppBar()
+    setup?.(el)
+    document.body.appendChild(el)
+    const html = el.shadowRoot!.innerHTML
+    el.remove()
+    return html
+  } finally {
+    if (prev === undefined) delete w.__OAS_SSR__
+    else w.__OAS_SSR__ = prev
+  }
 }
 
 /** 注入快照 + 指纹后升级（模拟浏览器 DSD upgrade） */
 function upgradeFromSnapshot(
   shadowHtml: string,
   setup?: (el: AnyElement) => void,
-): { el: AnyElement; styleRef: Element | null } {
+): { el: AnyElement; anchorRef: Element | null } {
   const el = new OASAppBar()
   const tag = el.tagName.toLowerCase()
   el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="1">${shadowHtml}`
   setup?.(el)
-  const styleRef = el.shadowRoot!.querySelector('style')
+  const anchorRef =
+    Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
   document.body.appendChild(el)
-  return { el, styleRef }
+  return { el, anchorRef }
 }
 
 describe('OASAppBar DSD 真水合', () => {
@@ -660,8 +670,11 @@ describe('OASAppBar DSD 真水合', () => {
       e.innerHTML = '<button slot="actions">一</button><div slot="extended">扩展</div>'
     }
     const snap = captureSnapshot(setup)
-    const { el, styleRef } = upgradeFromSnapshot(snap, setup)
-    expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+    const { el, anchorRef } = upgradeFromSnapshot(snap, setup)
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    if (!anchorRef) throw new Error('缺少水合锚点')
+    expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(el.shadowRoot!.querySelectorAll('[part="bar"]').length).toBe(1)
     expect(el.shadowRoot!.querySelectorAll('[part="menu-button"]').length).toBe(1)

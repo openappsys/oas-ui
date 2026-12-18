@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASPageLoading } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASPageLoading {
   const el = new OASPageLoading()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -15,7 +16,7 @@ function part(el: OASPageLoading, name: string): HTMLElement {
 }
 
 function styleText(el: OASPageLoading): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASPageLoading 显隐与命令式 API', () => {

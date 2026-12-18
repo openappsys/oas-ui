@@ -913,7 +913,9 @@ test('scheduler windowed 资源切片 + 打印样式：绝对行号、窗口请�
         rowCount: root.querySelector('[role="grid"]')?.getAttribute('aria-rowcount') ?? null,
         firstIndex: root.querySelector('.res-row[data-resource="r40"]')?.getAttribute('aria-rowindex') ?? null,
         req: (window as unknown as { __schedWin?: { req?: unknown } }).__schedWin?.req ?? null,
-        printCss: (root.querySelector('style')?.textContent ?? '').includes('@media print'),
+        printCss: (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string })
+          .__oasShadowStyleText(root)
+          .includes('@media print'),
         scrollTop: root.querySelector('[part="resource"]')?.scrollTop ?? 0,
         // 行高实测 + 切片起点（属性）：期望首屏滚动量 = 切片起点 × 行高，均为 DOM/属性现算
         rowH: root.querySelector<HTMLElement>('.res-row')?.getBoundingClientRect().height ?? 0,

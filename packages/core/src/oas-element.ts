@@ -23,6 +23,44 @@ import {
  *  快照语义变更时递增，并同步 `packages/ssr/src/index.ts`（`src/index.test.ts` 有相等断言）。 */
 export const SSR_SNAPSHOT_VERSION = '1'
 
+const sheetCache = new Map<string, CSSStyleSheet>()
+
+export function supportsAdoptedStyleSheets(): boolean {
+  return (
+    typeof ShadowRoot !== 'undefined' &&
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in ShadowRoot.prototype &&
+    'replaceSync' in CSSStyleSheet.prototype
+  )
+}
+
+export function getSharedStyleSheet(cssText: string): CSSStyleSheet | null {
+  if (typeof document === 'undefined' || !supportsAdoptedStyleSheets()) return null
+  let sheet = sheetCache.get(cssText)
+  if (sheet) return sheet
+  try {
+    sheet = new CSSStyleSheet()
+    sheet.replaceSync(cssText)
+    ;(sheet as CSSStyleSheet & { __oasCssText?: string }).__oasCssText = cssText
+    sheetCache.set(cssText, sheet)
+    return sheet
+  } catch {
+    return null
+  }
+}
+
+export function adoptSharedStyle(shadow: ShadowRoot, cssText: string): boolean {
+  const sheet = getSharedStyleSheet(cssText)
+  if (!sheet) return false
+  try {
+    const cur = shadow.adoptedStyleSheets ?? []
+    if (!cur.includes(sheet)) shadow.adoptedStyleSheets = [...cur, sheet]
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * ReactiveController —— 宿主（OASElement）能力注入协议。
  *
@@ -117,7 +155,18 @@ export abstract class OASElement extends HTMLElement {
   protected runUpdateAndNotify(): void {
     for (const c of this.controllers) c.hostUpdate?.()
     this.update()
+    this.adopt()
     for (const c of this.controllers) c.hostUpdated?.()
+  }
+
+  /** 静态样式换共享 sheet */
+  private adopt(): void {
+    if (typeof window === 'undefined' || (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ === true) return
+    if (!supportsAdoptedStyleSheets()) return
+    for (const node of Array.from(this.shadow.children)) {
+      if (node.tagName !== 'STYLE' || node.hasAttributes()) continue
+      if (adoptSharedStyle(this.shadow, node.textContent ?? '')) node.remove()
+    }
   }
 
   /** 公共重渲染请求：供外部协调通道触发（如 oas-form 表级尺寸下发——data-form-size 属性不在

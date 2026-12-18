@@ -54,14 +54,22 @@ const FIXTURES: Fixture[] = [
   },
 ]
 
-/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物） */
+/** 渲染一个参照实例并返回其 shadow 快照（SSR 场景等价物：__OAS_SSR__ 下保留 <style>） */
 function captureSnapshot(cls: new () => OASElement, setup: (el: OASElement) => void): string {
-  const el = new cls()
-  setup(el)
-  document.body.appendChild(el)
-  const html = el.shadowRoot!.innerHTML
-  el.remove()
-  return html
+  const w = window as Window & { __OAS_SSR__?: boolean }
+  const prev = w.__OAS_SSR__
+  w.__OAS_SSR__ = true
+  try {
+    const el = new cls()
+    setup(el)
+    document.body.appendChild(el)
+    const html = el.shadowRoot!.innerHTML
+    el.remove()
+    return html
+  } finally {
+    if (prev === undefined) delete w.__OAS_SSR__
+    else w.__OAS_SSR__ = prev
+  }
 }
 
 /** 注入快照 + 指纹后升级（模拟浏览器 DSD upgrade） */
@@ -69,14 +77,16 @@ function upgradeFromSnapshot(
   cls: new () => OASElement,
   shadowHtml: string,
   setup: (el: OASElement) => void,
-): { el: OASElement; styleRef: Element | null } {
+): { el: OASElement; styleRef: Element | null; anchorRef: Element | null } {
   const el = new cls()
   const tag = el.tagName.toLowerCase()
   el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="1">${shadowHtml}`
   setup(el)
   const styleRef = el.shadowRoot!.querySelector('style')
+  const anchorRef =
+    Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
   document.body.appendChild(el)
-  return { el, styleRef }
+  return { el, styleRef, anchorRef }
 }
 
 describe('conversation 组件 DSD 真水合', () => {
@@ -87,9 +97,12 @@ describe('conversation 组件 DSD 真水合', () => {
   for (const f of FIXTURES) {
     it(`真水合接管：${f.name} hydrate 成功、shadow 不重建（style 引用保持）、指纹移除、关键结构保持`, () => {
       const snap = captureSnapshot(f.cls, f.setup)
-      const { el, styleRef } = upgradeFromSnapshot(f.cls, snap, f.setup)
+      const { el, anchorRef } = upgradeFromSnapshot(f.cls, snap, f.setup)
 
-      expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+      expect(el.shadowRoot!.querySelector('style')).toBeNull()
+      expect(el.shadowRoot!.adoptedStyleSheets.length, '静态样式改挂共享 sheet').toBeGreaterThanOrEqual(1)
+      if (!anchorRef) throw new Error('缺少水合锚点')
+      expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
       expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
       expect(el.shadowRoot!.querySelectorAll(f.probe).length).toBeGreaterThanOrEqual(1)
       expect(snap).toContain('<style>')

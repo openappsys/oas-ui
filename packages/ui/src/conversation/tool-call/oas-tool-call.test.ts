@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import { OASToolCall } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASToolCall {
   const el = new OASToolCall()
   for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value)
@@ -72,7 +73,7 @@ describe('OASToolCall forced-colors 高对比兜底', () => {
 
   it('状态点 outline 兜底（右侧 status-text 文字仍可读）', () => {
     const el = mount({ name: 'tool', status: 'running' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     expect(css.slice(start)).toMatch(/\.status\s*\{[^}]*outline:\s*1px solid/)

@@ -1,7 +1,9 @@
-import { OASElement } from '@oas-ui/core/oas-element'
+import { OASElement, getSharedStyleSheet, supportsAdoptedStyleSheets } from '@oas-ui/core/oas-element'
+import { createInstanceStyleSheet, updateStyleSheet, writeDynamicStyle } from '@oas-ui/core/styles'
 import { BREAKPOINT_MIN_WIDTH_PX, elementInlineSize, observeInlineSize } from '../../shared/container-breakpoint.js'
 import type { BreakpointName, ObserveDisposer } from '../../shared/container-breakpoint.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 
 const STYLE = `
 :host {
@@ -161,7 +163,7 @@ export class OASGridItem extends OASElement {
   private template(): string {
     return `
       <style>${STYLE}</style>
-      <style data-oas-grid-item-breakpoints></style>
+      <style data-oas-grid-item-breakpoints data-oas-dynamic-style></style>
       <slot></slot>
     `
   }
@@ -204,14 +206,41 @@ export class OASGridItem extends OASElement {
     return true
   }
 
+  /** 客户端断点规则实例级样式表（SSR/不支持环境回退 `<style data-oas-dynamic-style>`） */
+  private breakpointSheet: CSSStyleSheet | null = null
+
   /**
-   * 断点 @media 规则写入 shadow 专用 <style>（SSR 快照经 renderToString 触发 update 后
-   * 序列化 shadowRoot.innerHTML 同步产出，两段路径一致）。无断点时清空。
+   * 断点 @media 规则写入 shadow 样式：
+   * - 客户端（非 SSR 且支持 adoptedStyleSheets）：实例级 CSSStyleSheet，排在静态共享 sheet 之后；
+   * - SSR 快照与不支持环境：写入 `<style data-oas-dynamic-style>` 的 textContent。
+   * 无断点时清空对应内容。
    */
   private syncBreakpointStyle(css: string): void {
     const styleEl = this.shadow.querySelector<HTMLStyleElement>('style[data-oas-grid-item-breakpoints]')
-    if (!styleEl) return
-    styleEl.textContent = css
+    if (!isSsrRuntime() && supportsAdoptedStyleSheets()) {
+      const sheet = this.breakpointSheet ?? createInstanceStyleSheet(css)
+      if (sheet) {
+        this.breakpointSheet = sheet
+        if (updateStyleSheet(sheet, css) && this.adoptBreakpointSheet(sheet)) {
+          styleEl?.remove()
+          return
+        }
+        this.breakpointSheet = null
+      }
+    }
+    writeDynamicStyle(this.shadow, 'data-oas-grid-item-breakpoints', css)
+  }
+
+  /** 静态共享 sheet 在前、实例动态 sheet 在后，保持与模板 `<style>` 声明一致的层叠顺序 */
+  private adoptBreakpointSheet(sheet: CSSStyleSheet): boolean {
+    const shared = getSharedStyleSheet(STYLE)
+    const others = Array.from(this.shadow.adoptedStyleSheets ?? []).filter((s) => s !== sheet && s !== shared)
+    try {
+      this.shadow.adoptedStyleSheets = shared ? [shared, sheet, ...others] : [...others, sheet]
+      return true
+    } catch {
+      return false
+    }
   }
 
   protected override update(): void {

@@ -12,6 +12,7 @@ import {
 } from './overlay-portal.js'
 import { registerOverlayLayer } from './overlay-z.js'
 import { findConfigProvider } from '@oas-ui/core/config-context'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 真实组件：config-provider 注入 × portal 桥接的端到端行为（锚点订阅通道）
 import '../basic/button/index.js'
 import '../framework/config-provider/index.js'
@@ -77,7 +78,7 @@ describe('shared/overlay-portal', () => {
     expect(s.host.style.cssText).toContain('position: fixed')
     expect(s.host.style.zIndex).toContain('var(--oas-z-dropdown')
     expect(s.host.shadowRoot!.contains(panel)).toBe(true)
-    expect(s.host.shadowRoot!.querySelector('style')?.textContent).toContain('.panel')
+    expect(readShadowStyleText(s.host.shadowRoot!)).toContain('.panel')
   })
 
   it('宿主 inline 含盒模型防御声明（防目标树裸 div / * 规则污染宿主盒）', () => {
@@ -1076,7 +1077,7 @@ describe('shared/overlay-portal', () => {
     const { owner, panel, style } = rig()
     const s = mountOverlayPortal({ component: 'demo', style, panel, owner })!
     sessions.push(s)
-    const css = s.host.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(s.host.shadowRoot!)
     expect(css, '打印隐藏规则在注入样式内').toContain('@media print')
     expect(css).toContain(':host{display:none!important}')
     // 屏幕媒体不受影响：宿主 inline 防御性 display:block（防 owner shadow 宽泛元素选择器干扰），
@@ -1147,7 +1148,7 @@ describe('shared/overlay-portal', () => {
       expect(css).toContain('overflow: visible')
       expect(css).toContain('pointer-events: none')
       // 视觉遮罩仍由组件内部 .mask 承载：::backdrop 透明
-      const styleText = s.host.shadowRoot!.querySelector('style')!.textContent!
+      const styleText = readShadowStyleText(s.host.shadowRoot!)
       expect(styleText).toContain('::backdrop')
       expect(styleText).toMatch(/::backdrop\s*\{[^}]*background:\s*transparent/)
       expect(s.host.shadowRoot!.contains(panel)).toBe(true)

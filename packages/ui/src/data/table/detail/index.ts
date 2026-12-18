@@ -1,3 +1,4 @@
+import { acquireSharedStyle } from '@oas-ui/core/style-tools'
 import { rowKeyValue } from '../model-core/row-key.js'
 import { isInteractiveEvent } from '../oas-table-interactive.js'
 
@@ -57,15 +58,15 @@ export interface MasterDetail {
 
 const STYLE_ID = 'oas-table-detail-style'
 const DETAIL_STYLE = `
-tr.row[data-detail-selected='true'] td {
-  background: color-mix(in srgb, var(--oas-color-primary) 8%, transparent);
+tr.row[data-detail-selected] td:not(.editing) {
+  background: color-mix(in srgb, var(--oas-color-primary) 8%, transparent) !important;
 }
-tr.row[data-detail-selected='true'] td:first-child {
+tr.row[data-detail-selected] td:first-child {
   box-shadow: inset 3px 0 0 var(--oas-color-primary);
 }
 `
-/** 同一 shadowRoot 可能被多个 master-detail 复用：样式引用计数，最后一个销毁时移除 */
-const styleRefs = new WeakMap<ShadowRoot, { node: HTMLStyleElement; count: number }>()
+/** 回退 `<style>` 路径（不支持/SSR/赋值抛错）下同 shadowRoot 多实例引用计数 */
+const fallbackStyles = new WeakMap<ShadowRoot, { node: HTMLStyleElement; count: number }>()
 
 /**
  * 最近激活实例（最近一次成功选中者）的 Esc 关闭入口。
@@ -98,26 +99,25 @@ function deactivateEscape(close: () => void): void {
   if (activeEscapeClose === close) activeEscapeClose = escapeActivation[escapeActivation.length - 1]?.close ?? null
 }
 
-function acquireStyle(root: ShadowRoot): void {
-  const existing = styleRefs.get(root)
-  if (existing) {
-    existing.count++
-    return
+function acquireStyle(root: ShadowRoot): () => void {
+  const release = acquireSharedStyle(root, DETAIL_STYLE)
+  if (release) return release
+  const existing = fallbackStyles.get(root)
+  if (existing) existing.count++
+  else {
+    const node = document.createElement('style')
+    node.id = STYLE_ID
+    node.textContent = DETAIL_STYLE
+    root.appendChild(node)
+    fallbackStyles.set(root, { node, count: 1 })
   }
-  const node = document.createElement('style')
-  node.id = STYLE_ID
-  node.textContent = DETAIL_STYLE
-  root.appendChild(node)
-  styleRefs.set(root, { node, count: 1 })
-}
-
-function releaseStyle(root: ShadowRoot): void {
-  const entry = styleRefs.get(root)
-  if (!entry) return
-  entry.count--
-  if (entry.count > 0) return
-  entry.node.remove()
-  styleRefs.delete(root)
+  return () => {
+    const entry = fallbackStyles.get(root)
+    if (!entry) return
+    if (--entry.count > 0) return
+    entry.node.remove()
+    fallbackStyles.delete(root)
+  }
 }
 
 function rowsOf(table: HTMLElement): HTMLTableRowElement[] {
@@ -174,7 +174,7 @@ export function createMasterDetail(table: HTMLElement, options: MasterDetailOpti
   const panelOriginalRole = options.panel.getAttribute('role')
   const panelOriginalAriaLabel = options.panel.getAttribute('aria-label')
 
-  acquireStyle(root)
+  const releaseStyle = acquireStyle(root)
   registerDetailHost(table)
   registerDetailHost(options.panel)
 
@@ -496,7 +496,7 @@ export function createMasterDetail(table: HTMLElement, options: MasterDetailOpti
       else options.panel.setAttribute('role', panelOriginalRole)
       if (panelOriginalAriaLabel === null) options.panel.removeAttribute('aria-label')
       else options.panel.setAttribute('aria-label', panelOriginalAriaLabel)
-      releaseStyle(table.shadowRoot as ShadowRoot)
+      releaseStyle()
       selected = null
     },
   }

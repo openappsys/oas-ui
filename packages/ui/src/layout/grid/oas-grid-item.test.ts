@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASGrid, OASGridItem } from './index.js'
 
 describe('OASGridItem', () => {
@@ -23,8 +24,23 @@ describe('OASGridItem', () => {
   }
 
   function breakpointCss(item: HTMLElement): string {
-    return item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent ?? ''
+    return readShadowStyleText(item.shadowRoot!, -1)
   }
+
+  it('adoptedStyleSheets 赋值抛错时回退 <style data-oas-dynamic-style>', () => {
+    const item = new OASGridItem()
+    item.setAttribute('span', '24 md:12')
+    Object.defineProperty(item.shadowRoot!, 'adoptedStyleSheets', {
+      configurable: true,
+      get: () => [],
+      set: () => {
+        throw new DOMException('cross realm', 'NotAllowedError')
+      },
+    })
+    expect(() => document.body.appendChild(item)).not.toThrow()
+    const style = item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')
+    expect(style?.textContent).toContain('@media (min-width: 768px)')
+  })
 
   it('默认 span 24：gridColumn span 24（无断点规则）', () => {
     const grid = mount('<oas-grid-item>a</oas-grid-item>')
@@ -182,17 +198,38 @@ describe('OASGridItem', () => {
     expect(items[1]!.style.gridColumn).toBe('')
   })
 
-  it('SSR 快照含 @media 规则：shadow 样式与宿主 var() 兜底一并序列化', () => {
+  it('客户端动态断点走实例级 sheet：共享静态 sheet 在前、动态 sheet 在后，shadow 无 <style>', () => {
     const grid = mount('<oas-grid-item span="24 md:12">a</oas-grid-item>')
     const item = firstItem(grid)
-    // 序列化 shadow 内容（renderToString 对 shadowRoot.innerHTML 原样输出；
-    // happy-dom 序列化带属性 style 为 `style data-oas-grid-item-breakpoints=""`）
-    const shadowHtml = item.shadowRoot!.innerHTML
-    expect(shadowHtml).toContain('style data-oas-grid-item-breakpoints')
-    expect(shadowHtml).toContain('@media (min-width: 768px)')
-    // 序列化宿主 style 属性（renderToString 遍历 el.attributes 输出）
-    const styleAttr = item.getAttribute('style')!
-    expect(styleAttr).toContain('grid-column: var(--oas-grid-item-column, span 24)')
+    expect(item.shadowRoot!.querySelector('style')).toBeNull()
+    const sheets = item.shadowRoot!.adoptedStyleSheets
+    expect(sheets.length).toBe(2)
+    expect(readShadowStyleText(item.shadowRoot!, 0)).toContain(':host')
+    expect(readShadowStyleText(item.shadowRoot!, 1)).toContain(
+      '@media (min-width: 768px) { :host { --oas-grid-item-column: span 12 } }',
+    )
+    const gridB = mount('<oas-grid-item span="12 md:6">b</oas-grid-item>')
+    const itemB = firstItem(gridB)
+    expect(itemB.shadowRoot!.adoptedStyleSheets[0]).toBe(sheets[0])
+    expect(itemB.shadowRoot!.adoptedStyleSheets[1]).not.toBe(sheets[1])
+  })
+
+  it('SSR 快照含 @media 规则：shadow 样式与宿主 var() 兜底一并序列化', () => {
+    ;(window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__ = true
+    try {
+      const grid = mount('<oas-grid-item span="24 md:12">a</oas-grid-item>')
+      const item = firstItem(grid)
+      // 序列化 shadow 内容（renderToString 对 shadowRoot.innerHTML 原样输出；
+      // happy-dom 序列化带属性 style 为 `style data-oas-grid-item-breakpoints=""`）
+      const shadowHtml = item.shadowRoot!.innerHTML
+      expect(shadowHtml).toContain('style data-oas-grid-item-breakpoints')
+      expect(shadowHtml).toContain('@media (min-width: 768px)')
+      // 序列化宿主 style 属性（renderToString 遍历 el.attributes 输出）
+      const styleAttr = item.getAttribute('style')!
+      expect(styleAttr).toContain('grid-column: var(--oas-grid-item-column, span 24)')
+    } finally {
+      delete (window as Window & { __OAS_SSR__?: boolean }).__OAS_SSR__
+    }
   })
 
   it('导出 OASGridItem 类（与 OASGrid 同 index 导出）', () => {
@@ -292,7 +329,7 @@ describe('OASGridItem 容器口径 span（breakpoint-scope="container"）', () =
   }
 
   function breakpointCss(item: HTMLElement): string {
-    return item.shadowRoot!.querySelector('style[data-oas-grid-item-breakpoints]')!.textContent ?? ''
+    return readShadowStyleText(item.shadowRoot!, -1)
   }
 
   function stubWidth(el: Element, width: number): void {

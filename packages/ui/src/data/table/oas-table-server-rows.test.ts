@@ -9,6 +9,7 @@ import { canUndo, clearHistory, enableHistory, undo } from './history/index.js'
 // 列设置能力宿主契约（columnReorderGate 闸门契约已移除）的类型面 + 行为面断言
 import { TableColumnSettingsController, type TableColumnSettingsHost } from './oas-table-column-settings.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * server 行模型批（a2：`row-model` 属性注册与生效前提）。
  *
@@ -1233,7 +1234,7 @@ describe('OASTable server 行模型修复批（交叉审回归）', () => {
   const errorBar = (el: OASTable): HTMLElement => el.shadowRoot!.querySelector('.rows-error')!
 
   /** shadow 内 style 文本（scoped CSS 随模板注入，真实渲染路径产物） */
-  const styleTextOf = (el: OASTable): string => el.shadowRoot!.querySelector('style')?.textContent ?? ''
+  const styleTextOf = (el: OASTable): string => readShadowStyleText(el.shadowRoot!)
 
   /** F1 回归：重试按钮 hover 文字用 text-on-danger 实底反色 token（原 danger-text 在
       dark 主题与底色同值、light 近同值——hover 即文字不可读）。happy-dom 测不了真

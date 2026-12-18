@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASProductCard } from './index.js'
 import { parseImageRatio } from './oas-product-card.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASProductCard {
   const el = new OASProductCard()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -164,7 +165,7 @@ describe('oas-product-card', () => {
     const el = mount({ title: '这是一段很长的商品标题用于验证两行截断之后仍保留完整文本' })
     const title = q(el, 'title')!
     expect(title.textContent).toBe('这是一段很长的商品标题用于验证两行截断之后仍保留完整文本')
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('-webkit-line-clamp: 2')
     expect(css).toContain('overflow: hidden')
   })

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { message, destroyAll, type OASMessage } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../../framework/app/index.js'
 
 /** 出场动画只在不减动效环境运行；测试默认视为减动效（立即移除），动画行为单独开用例 */
@@ -54,7 +55,7 @@ describe('message 命令式 API', () => {
     await Promise.resolve()
     const msg = document.body.querySelector('oas-message')!
     expect(msg.getAttribute('type')).toBe('success')
-    const styleText = msg.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(msg.shadowRoot!)
     // type 属性在 host 上，.box 颜色必须通过 host 属性选择器命中
     expect(styleText).toContain(":host([type='success']) .box")
     expect(styleText).toContain(":host([type='error']) .box")
@@ -551,7 +552,7 @@ describe('P4 hover/focus/页面隐藏暂停与编程式 pause/resume', () => {
   it('样式含 paused 时进度条动画暂停规则', async () => {
     message.info('进度暂停', { duration: 3000, showProgress: true })
     await Promise.resolve()
-    const styleText = document.body.querySelector('oas-message')!.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(document.body.querySelector('oas-message')!.shadowRoot!)
     expect(styleText).toContain(':host([paused]) .progress-fill')
   })
 })
@@ -714,7 +715,7 @@ describe('P8 进出场动画', () => {
   it('样式含进出场 keyframes、时长 CSS 变量、prefers-reduced-motion 降级', async () => {
     message.info('动画')
     await Promise.resolve()
-    const styleText = document.body.querySelector('oas-message')!.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(document.body.querySelector('oas-message')!.shadowRoot!)
     expect(styleText).toContain('@keyframes oas-msg-in')
     expect(styleText).toContain('@keyframes oas-msg-out')
     expect(styleText).toContain('--oas-message-anim-in')
@@ -770,7 +771,7 @@ describe('P10 question 类型', () => {
     const el = document.body.querySelector('oas-message')!
     expect(el.getAttribute('type')).toBe('question')
     expect(el.shadowRoot!.querySelector('[part="icon"]')!.innerHTML).toContain('<svg')
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain(":host([type='question']) .box")
   })
 })
@@ -908,7 +909,7 @@ describe('P13 定制杂项', () => {
     it('默认 spinner：CSS 圆环 + 旋转 keyframes', async () => {
       message.loading('加载')
       await Promise.resolve()
-      const styleText = document.body.querySelector('oas-message')!.shadowRoot!.querySelector('style')!.textContent!
+      const styleText = readShadowStyleText(document.body.querySelector('oas-message')!.shadowRoot!)
       expect(styleText).toContain('@keyframes oas-msg-spin')
     })
 
@@ -938,7 +939,7 @@ describe('P13 定制杂项', () => {
       expect(el.getAttribute('type')).toBe('custom-alert')
       expect(el.shadowRoot!.querySelector('[part="icon"]')!.innerHTML).toContain('<svg')
       expect(el.style.getPropertyValue('--oas-msg-type-color')).toBe('#7c3aed')
-      const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+      const styleText = readShadowStyleText(el.shadowRoot!)
       expect(styleText).toContain('--oas-msg-type-color')
       expect(el.shadowRoot!.querySelector<HTMLElement>('[part="close"]')!.style.display).not.toBe('none')
     })
@@ -1149,7 +1150,7 @@ describe('P17 窄视口 vw 宽度保护', () => {
   it(':host max-width 含 100vw 兜底（窄视口长文本不溢出视口）', async () => {
     message.info('窄屏保护')
     await Promise.resolve()
-    const styleText = document.body.querySelector('oas-message')!.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(document.body.querySelector('oas-message')!.shadowRoot!)
     expect(styleText).toContain('max-width: min(360px, calc(100vw - var(--oas-space-6)))')
   })
 

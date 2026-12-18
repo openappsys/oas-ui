@@ -123,7 +123,9 @@ test('command 移动端：coarse 下选项行最小高度 ≥44px（--oas-touch-
       el.setAttribute('open', '')
       await new Promise((res) => setTimeout(res, 300))
       const root = el.shadowRoot!
-      const css = root.querySelector('style')!.textContent!
+      const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+        root,
+      )
       const opt = root.querySelector<HTMLElement>('.option')!
       return {
         coarseRule: css.includes('@media (pointer: coarse)') && css.includes('--oas-touch-target-min'),

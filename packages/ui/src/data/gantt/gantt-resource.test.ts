@@ -26,6 +26,7 @@ import {
   tbodyOf,
 } from './gantt-test-utils.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASGantt 行虚拟滚动', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -2074,7 +2075,7 @@ describe('OASGantt 资源负荷面板（show-resource-load，opt-in）', () => {
 
   it('样式纪律：负荷桶条颜色全走 token（primary 族底色 + danger 超配通道 + 行高/行名 token 开口）', () => {
     const el = mount({ 'show-resource-load': '', tasks: JSON.stringify(LOAD_TASKS) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.load-cell \{[^}]*--oas-gantt-load-bg/)
     expect(css).toMatch(/\.load-cell \{[^}]*--oas-color-primary/)
     expect(css).toMatch(/\.load-cell\.over \{[^}]*--oas-gantt-load-over-bg/)
@@ -2165,7 +2166,7 @@ describe('OASGantt 资源负荷面板（show-resource-load，opt-in）', () => {
     expect(body.querySelectorAll('.load-row').length).toBe(n)
     expect(body.querySelectorAll('.load-cell').length).toBe(n * 5)
     expect(loadRows(el)[n - 1]!.querySelector('.load-name')!.textContent).toBe(`r${n - 1}`)
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css, '高度上限走 token 开口（缺省 240px）').toMatch(
       /\.load-body \{[^}]*max-height: var\(--oas-gantt-load-max-height, 240px\)/,
     )

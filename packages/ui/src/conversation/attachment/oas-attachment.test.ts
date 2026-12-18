@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
 import { OASAttachment } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(inner = '', attrs: Record<string, string> = {}): OASAttachment {
   const el = new OASAttachment()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -88,7 +89,7 @@ describe('OASAttachment', () => {
 
   it('orientation=vertical 有 :host([orientation="vertical"]) 纵排规则（逻辑属性）', () => {
     const el = mount('', { name: 'f', orientation: 'vertical' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([orientation="vertical"])')
     expect(css).not.toMatch(/margin-left:|margin-right:|padding-left:|padding-right:/)
   })

@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASStatusbar, OASStatusbarItem } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-statusbar（状态栏）+ oas-statusbar-item（状态单元格）单元测试。
  *
@@ -45,7 +46,7 @@ const iconSvg = (el: OASStatusbarItem): SVGElement | null =>
   el.shadowRoot!.querySelector<SVGElement>('[part="item-icon"] svg')
 
 function styleText(el: OASStatusbar | OASStatusbarItem): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 beforeEach(() => {

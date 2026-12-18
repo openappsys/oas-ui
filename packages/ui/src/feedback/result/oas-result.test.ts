@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASResult } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASResult', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -172,7 +173,7 @@ describe('OASResult', () => {
       const el = new OASResult()
       el.setAttribute('size', 'small')
       document.body.appendChild(el)
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain(":host([size='small'])")
       expect(css).toContain(":host([size='large'])")
       expect(el.hasAttribute('data-size')).toBe(false)

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASResource } from './index.js'
 import { mount, shadowOf, barsOf, barOf, tickTexts } from './resource-test-utils.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASResource 横向虚拟化（时间轴 period 列窗口）', { timeout: 30_000 }, () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -406,7 +407,7 @@ describe('OASResource 横向虚拟化（时间轴 period 列窗口）', { timeou
     await flushRaf()
     expect(internals(el).loadRows, '滚动帧不重建负载矩阵').toBe(matrixBefore)
     // overflow-anchor: none（滚动期重建窗口内容会触发滚动锚定 → 滚轮增量被逐帧放大）
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const start = css.indexOf('.scroller {')
     const block = css.slice(start, css.indexOf('}', start)).replace(/\s+/g, ' ')
     expect(block, 'scroller 声明 overflow-anchor: none').toContain('overflow-anchor: none')

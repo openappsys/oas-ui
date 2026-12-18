@@ -2,6 +2,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { up, waitForTableMutationQuiet } from './helpers'
@@ -29,17 +30,32 @@ test.beforeEach(async ({ page }) => {
 
 /** packages/ui/dist 真实路径：按本文件位置（packages/ui/qa-regression）解析，从任意 cwd 运行都指向同一份产物 */
 const builtUiDist = fileURLToPath(new URL('../dist', import.meta.url))
+/** core dist 真实路径：ui 构建产物里的 @oas-ui/core/* 裸导入在直接动态 import 时需要映射 */
+const builtCoreDist = fileURLToPath(new URL('../../core/dist', import.meta.url))
 
 /**
  * 把构建产物按稳定前缀暴露给页面：Pro helper（detail / advanced）不在 docs bundle 的全局，
  * 通过路由映射 packages/ui/dist 后动态 import，保证浏览器回归跑的是真实构建产物。
+ * 模块内的 `@oas-ui/core/*` 裸导入改写为同源路由（页面无 import map，直接动态 import 不解析裸名）。
  */
 async function serveBuiltUi(page: import('@playwright/test').Page): Promise<void> {
+  await page.route('**/__qa_core__/**', (route) => {
+    const pathname = new URL(route.request().url()).pathname
+    const relative = decodeURIComponent(pathname.replace(/^\/__qa_core__\//, ''))
+    return route.fulfill({
+      path: join(builtCoreDist, relative),
+      contentType: 'text/javascript',
+    })
+  })
   await page.route('**/__qa_ui__/**', (route) => {
     const pathname = new URL(route.request().url()).pathname
     const relative = decodeURIComponent(pathname.replace(/^\/__qa_ui__\//, ''))
+    const code = readFileSync(join(builtUiDist, relative), 'utf8').replaceAll(
+      /(["'])@oas-ui\/core\/([a-z-]+)\1/g,
+      '$1/__qa_core__/$2.js$1',
+    )
     return route.fulfill({
-      path: join(builtUiDist, relative),
+      body: code,
       contentType: 'text/javascript',
     })
   })
@@ -1144,7 +1160,9 @@ test('table 触屏：列重排上移/下移按钮（HTML5 DnD 触屏替代）+ �
   )
   const r = await page.evaluate(() => {
     const el = document.querySelector('oas-table')!
-    const style = el.shadowRoot!.querySelector('style')!.textContent!
+    const style = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     const ths = [...el.shadowRoot!.querySelectorAll<HTMLElement>('thead th[data-key]')]
     const moves = ths.map((th) => ({
       key: th.getAttribute('data-key')!,
@@ -3942,6 +3960,48 @@ test('table Pro 第二批：区域选择/复制、行详情、Shift 扩展与编
   await expect
     .poll(() => page.evaluate(() => document.querySelector('#table-pro-detail')?.textContent ?? ''))
     .toContain('Beta')
+})
+
+test('table Pro 主从详情：明细选中行 hover/selected 同存时高亮色不被静态 hover/selected 规则反超', async ({ page }) => {
+  await page.goto('/components/table.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#table-pro')
+  await page.waitForFunction(
+    () => document.querySelector('#table-pro')!.shadowRoot!.querySelectorAll('tr.row').length === 4,
+    null,
+    { timeout: 10000 },
+  )
+  await page.evaluate(() => {
+    const el = document.querySelector('#table-pro')!
+    const td = el.shadowRoot!.querySelectorAll('tr.row')[1]!.querySelector('td[data-col="name"]') as HTMLElement
+    td.click()
+  })
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('#table-pro-detail')?.textContent ?? ''))
+    .toContain('Beta')
+  const box = await page.evaluate(() => {
+    const el = document.querySelector('#table-pro')!
+    const row = el.shadowRoot!.querySelector('tr.row[data-detail-selected]')!
+    row.setAttribute('data-selected', 'true')
+    const td = row.querySelector('td[data-col="name"]') as HTMLElement
+    td.scrollIntoView({ block: 'center' })
+    const r = td.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.move(box.x, box.y)
+  const measured = await page.evaluate(() => {
+    const el = document.querySelector('#table-pro')!
+    const row = el.shadowRoot!.querySelector('tr.row[data-detail-selected]')!
+    const td = row.querySelector('td[data-col="name"]') as HTMLElement
+    const bgDetail = getComputedStyle(td).backgroundColor
+    row.removeAttribute('data-detail-selected')
+    const bgSelected = getComputedStyle(td).backgroundColor
+    row.removeAttribute('data-selected')
+    const bgHover = getComputedStyle(td).backgroundColor
+    return { bgDetail, bgSelected, bgHover }
+  })
+  expect(measured.bgDetail).not.toBe('')
+  expect(measured.bgDetail, '明细高亮色不得等于静态 selected 底色').not.toBe(measured.bgSelected)
+  expect(measured.bgDetail, '明细高亮色不得等于静态 hover 底色').not.toBe(measured.bgHover)
 })
 
 test('table Pro 第三批：多选区剪切、粘贴写回与填充都合并为单条历史事务', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASGradientText } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASGradientText {
   const el = new OASGradientText()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -14,7 +15,7 @@ function textEl(el: OASGradientText): HTMLElement {
 }
 
 function styleText(el: OASGradientText): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASGradientText', () => {

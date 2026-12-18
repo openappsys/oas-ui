@@ -12,6 +12,7 @@ import type { Rule } from './index.js'
 import { OASFormItem } from '../form-item/index.js'
 import { OASInput } from '../input/index.js'
 import { setLocale } from '@oas-ui/i18n'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../switch/index.js'
 import '../transfer/index.js'
 import '../checkbox/index.js'
@@ -1540,7 +1541,7 @@ describe('OASForm colon 标签冒号', () => {
     item.setAttribute('label', '姓名')
     el.appendChild(item)
     document.body.appendChild(el)
-    const css = item.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(item.shadowRoot!)
     expect(css).toContain('data-colon')
     expect(css).toContain("content: ':'")
   })

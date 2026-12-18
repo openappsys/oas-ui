@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSpin } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASSpin', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -436,7 +437,7 @@ describe('OASSpin CSS 变量开口与属性级视觉开关', () => {
   it('STYLE 暴露组件级 CSS 变量：指示色/轨道色/线宽/时长/遮罩背景', () => {
     const el = new OASSpin()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('--oas-spin-indicator-color')
     expect(css).toContain('--oas-spin-track-color')
     expect(css).toContain('--oas-spin-border-width')
@@ -448,7 +449,7 @@ describe('OASSpin CSS 变量开口与属性级视觉开关', () => {
     const el = new OASSpin()
     el.setAttribute('inherit-color', '')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([inherit-color])')
     expect(css).toContain('currentcolor')
   })
@@ -457,7 +458,7 @@ describe('OASSpin CSS 变量开口与属性级视觉开关', () => {
     const el = new OASSpin()
     el.setAttribute('block', '')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([block])')
   })
 
@@ -524,7 +525,7 @@ describe('OASSpin 读屏可读文本与 reduced-motion', () => {
   it('prefers-reduced-motion 降级：动画停用规则存在', () => {
     const el = new OASSpin()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('prefers-reduced-motion')
   })
 
@@ -549,7 +550,7 @@ describe('OASSpin fullscreen 全屏模式', () => {
     const el = new OASSpin()
     el.setAttribute('fullscreen', '')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([fullscreen])')
     expect(css).toContain('--oas-spin-z-index')
   })
@@ -617,7 +618,7 @@ describe('OASSpin variant 形态变体', () => {
   it('dot/bars 动画规则与错峰节奏存在（transform/opacity 动画）', () => {
     const el = new OASSpin()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@keyframes oas-spin-dot')
     expect(css).toContain('@keyframes oas-spin-bar')
     // 错峰：第二/三个元素带 animation-delay
@@ -628,7 +629,7 @@ describe('OASSpin variant 形态变体', () => {
   it('inherit-color 同样覆盖 dot/bars 形态颜色', () => {
     const el = new OASSpin()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/inherit-color[\s\S]*\.dots i/)
     expect(css).toMatch(/inherit-color[\s\S]*\.bars i/)
   })
@@ -636,7 +637,7 @@ describe('OASSpin variant 形态变体', () => {
   it('reduced-motion 降级同样停用 dot/bars 动画', () => {
     const el = new OASSpin()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion'))
     expect(reduced).toContain('.dots i')
     expect(reduced).toContain('.bars i')
@@ -785,7 +786,7 @@ describe('OASSpin percent determinate 进度', () => {
   it('SVG 进度环样式：变量开口 + inherit-color 覆盖', () => {
     const el = new OASSpin()
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('.progress .progress-bar')
     expect(css).toMatch(/inherit-color[\s\S]*\.progress-bar/)
     expect(css).toContain('stroke-dashoffset')
@@ -805,7 +806,7 @@ describe('OASSpin paused 暂停动画', () => {
     const el = new OASSpin()
     el.setAttribute('paused', '')
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([paused])')
     const pausedBlock = css.slice(css.indexOf(':host([paused])'))
     expect(pausedBlock).toContain('animation-play-state: paused')

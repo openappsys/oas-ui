@@ -13,6 +13,7 @@ import {
   OASMusicWell,
 } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-action-bar（操作栏）+ button/well/statistic-well/task-progress-well/
  * transport-well/music-well 子件单元测试。
@@ -50,7 +51,7 @@ const progressFill = (el: OASTaskProgressWell): HTMLElement =>
   el.shadowRoot!.querySelector<HTMLElement>('[part="well-fill"]')!
 
 function styleText(el: HTMLElement): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 beforeEach(() => {

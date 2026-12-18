@@ -67,7 +67,9 @@ test('toolbar 移动端：coarse 下「···」钮与镜像行最小高度 ≥4
       host.scrollIntoView({ block: 'center' })
       await new Promise((res) => setTimeout(res, 500))
       const root = host.shadowRoot!
-      const css = root.querySelector('style')!.textContent!
+      const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+        root,
+      )
       const more = root.querySelector<HTMLElement>('.more')!
       if (more.hidden) return { collapsed: false as const }
       more.click()

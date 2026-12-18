@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OASSku, type SkuItem, type SkuSpecGroup } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const SPECS = JSON.stringify([
   { key: 'color', label: '颜色', values: ['红', '蓝'] },
   { key: 'size', label: '尺码', values: ['S', 'M'] },
@@ -203,7 +204,7 @@ describe('oas-sku', () => {
 
   it('disabled 视觉：逐控件弱化，不整块降透明度（否则只读说明文字对比度破线）', () => {
     const el = mount({ specs: SPECS, skus: SKUS, disabled: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toMatch(/:host\(\[disabled\]\)\s+\.panel\s*\{[^}]*opacity/)
     expect(css).toMatch(/:host\(\[disabled\]\)\s+\.option\s*\{[^}]*--oas-color-bg-disabled/)
     // 选中项保留主色实线边：禁用后仍要看得出当前选的是哪个组合
@@ -230,7 +231,7 @@ describe('oas-sku', () => {
 
   it('样式只走 token 且布局为逻辑方向（RTL 安全）', () => {
     const el = mount({ specs: SPECS, skus: SKUS })
-    const css = el.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('var(--oas-color-')
     expect(css).not.toMatch(/margin-(left|right)/)
     expect(css).not.toMatch(/padding-(left|right)/)

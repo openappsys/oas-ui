@@ -20,6 +20,7 @@ import { t } from '@oas-ui/i18n'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
 import type { OverlayPortalSession } from '../../shared/overlay-portal.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 // 外部层级协调计数用可检桩包装（行为保持原实现——happy-dom 下仍按 NaN 兜底）
 vi.mock('../../shared/overlay-portal.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../shared/overlay-portal.js')>()
@@ -93,7 +94,7 @@ describe('OASModal', () => {
 
   it('body 滚动边缘有视觉指示（CSS-only scroll shadow：上下 bg 覆盖层 local + 径向阴影 scroll 分层）', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const bodyRule = css.match(/\.body\s*\{[^}]*\}/)?.[0] ?? ''
     // 滚动阴影双层仅在 data-scrollable 时启用（玻璃下 base+cover 叠色出带的根因修复）
     expect(bodyRule).toContain('background-color: var(--oas-color-bg)')
@@ -225,7 +226,7 @@ describe('OASModal', () => {
   it('dialog 居中不用 transform（margin auto 方案），fixed 后代浮层包含块不被劫持', async () => {
     const el = mount({ visible: '' })
     await Promise.resolve()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 断言针对真实声明：先剔除注释（注释里解释性文本可能含 "transform:" 字样，非声明）
     const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
     const base = /\.dialog\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
@@ -542,7 +543,7 @@ describe('OASModal', () => {
     const ref = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     ref.innerHTML = iconRegistry['check-circle']
     expect(icon.querySelector('svg')!.innerHTML).toBe(ref.innerHTML)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([type='success']) .semantic-icon")
     expect(css).toContain(":host([type='warning']) .semantic-icon")
     expect(css).toContain(":host([type='error']) .semantic-icon")
@@ -1207,7 +1208,7 @@ describe('OASModal 一期能力增强', () => {
 
   it('P9 position="top" 顶部贴边（CSS top: 0，默认 top: 100px 不受影响）', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const topRule = /:host\(\[position='top'\]\) \.dialog\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
     expect(topRule).toContain('top: 0')
     // 默认定位规则仍存在
@@ -1218,7 +1219,7 @@ describe('OASModal 一期能力增强', () => {
 
   it('P11 遮罩背景走 --oas-modal-mask-bg 变量（回退 overlay token），blur 走变量开口，无硬编码色值', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const maskRule = /\.mask\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
     expect(maskRule).toContain('var(--oas-modal-mask-bg')
     expect(maskRule).toContain('var(--oas-color-overlay)')
@@ -1358,7 +1359,7 @@ describe('OASModal 二期能力增强', () => {
 
   it('P3 打开动画走 transform/opacity（CSS 含过渡），prefers-reduced-motion 关闭过渡', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('transform')
     expect(css).toContain('opacity')
     expect(css).toContain('prefers-reduced-motion')
@@ -1438,7 +1439,7 @@ describe('OASModal 二期能力增强', () => {
 
   it('P3 transition="fade"：data-closed 不写 transform（仅透明度淡入淡出）', () => {
     const el = mount({ visible: '', transition: 'fade' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/:host\(\[transition='fade'\]\)[^{]*data-closed[^{]*\{[^}]*transform:\s*none/)
   })
 
@@ -1693,7 +1694,7 @@ describe('OASModal 二期能力增强', () => {
 
   it('P23 shake keyframes 只走 transform（性能纪律），无硬编码色值', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const kf = /@keyframes\s+oas-modal-shake[\s\S]*?\}/.exec(css)?.[0] ?? ''
     expect(kf).toMatch(/transform:\s*translateX/)
     expect(css).toContain('.dialog.oas-shake')
@@ -2015,7 +2016,7 @@ describe('OASModal maximizable（标题栏最大化/还原，PRD）', () => {
 
   it('max-btn focus-visible 走 --oas-focus-ring（全库聚焦环一致）', () => {
     const el = mount({ visible: '', maximizable: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.max-btn:focus-visible\s*\{[^}]*box-shadow:\s*var\(--oas-focus-ring\)/)
   })
 })
@@ -2068,7 +2069,7 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
 
   it('media 媒体区样式走 token、无硬编码色值，且对插槽媒体做不溢出约束', () => {
     const el = mount({ visible: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const mediaRule = /\.media\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
     expect(mediaRule).toContain('var(--oas-space-3)')
     expect(css).toContain('.media[hidden]')
@@ -2083,7 +2084,7 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
   it('sticky-footer 进 observedAttributes，缺省时 base .body 无 max-height（默认非破坏）', () => {
     const el = mount({ visible: '' })
     expect(OASModal.observedAttributes).toContain('sticky-footer')
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 剔除注释（注释解释性文本可能含 "max-height" 字样，非声明）
     const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
     const base = /\.body\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
@@ -2092,7 +2093,7 @@ describe('OASModal media 插槽与 sticky-footer（三期）', () => {
 
   it('sticky-footer CSS：仅开启时约束 body 高度（走 --oas-modal-body-max-height 变量），全屏态豁免', () => {
     const el = mount({ visible: '', 'sticky-footer': '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(
       /:host\(\[sticky-footer\]\)\s+\.dialog:not\(\[data-fullscreen\]\)\s+\.body\s*\{[^}]*max-height:\s*var\(--oas-modal-body-max-height/,
     )
@@ -2418,7 +2419,7 @@ describe('浮层栈：modal × drawer 交叉', () => {
 
   it('STYLE 末尾带 @media print 隐藏（原位未 portal 的打印语义）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media print')
     expect(css).toContain('display: none !important')
     el.remove()

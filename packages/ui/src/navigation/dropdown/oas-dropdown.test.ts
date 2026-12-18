@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import '@oas-ui/i18n' // 副作用：注册默认 zh-CN translator（内置文案断言依赖）
 import { OASDropdown } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASMenu } from '../menu/index.js' // side effect：确保 oas-menu 已注册
 const ITEMS = JSON.stringify([
   { label: '编辑', value: 'edit' },
@@ -144,7 +145,7 @@ describe('OASDropdown split 下拉按钮', () => {
     const plain = mount()
     const arrow = arrowBtn(plain)
     expect(arrow.getAttribute('aria-haspopup')).toBe('menu')
-    const css = plain.shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(plain.shadowRoot!)
     expect(css).toMatch(/:host\(:not\(\[split\]\)\)\s*\.arrow-btn\s*\{[^}]*display:\s*none/)
     const split = mount({ split: '' })
     expect(split.hasAttribute('split')).toBe(true)
@@ -298,7 +299,7 @@ describe('OASDropdown 箭头（arrow）', () => {
       expect(window.getComputedStyle(arrow).getPropertyValue(cases[p].edge)).toBe('calc(12px / -2)')
       // 边框对：var 颜色 happy-dom 不解析，锁样式规则文本（left/right 曾把外露边框对写反）
       // 12 向 placement（bottom-start 等）使 data-placement 带对齐后缀，箭头落边规则用前缀匹配
-      const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+      const styleText = readShadowStyleText(el.shadowRoot!)
       const block = styleText.split(`.menu-anchor[data-placement^='${p}'] .arrow {`)[1]!.split('}')[0]!
       for (const prop of ['top', 'right', 'bottom', 'left']) {
         const expectBorder = (cases[p].borders as readonly string[]).includes(`border-${prop}-width`)
@@ -331,7 +332,7 @@ describe('OASDropdown 箭头（arrow）', () => {
     const arrow = arrowOf(el)
     expect(arrow.style.getPropertyValue('--arrow-x')).toBe('84px')
     expect(arrow.style.getPropertyValue('--arrow-y')).toBe('')
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toContain('left: var(--arrow-x, calc(50% - var(--oas-dropdown-arrow-width, 12px) / 2))')
   })
 
@@ -689,7 +690,7 @@ describe('OASDropdown disabled / hide-on-click / offset', () => {
     const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.arrow-btn')!
     expect(btn.disabled).toBe(true)
     expect(el.getAttribute('aria-disabled')).toBe('true')
-    const styleText = el.shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(el.shadowRoot!)
     expect(styleText).toMatch(/:host\(\[disabled\]\)\s*\{[^}]*opacity:\s*0\.6/)
   })
 
@@ -763,7 +764,7 @@ describe('OASDropdown 开合动画与滚动重定位', () => {
   }
 
   it('开合动画：入场/退场 keyframes + oas-closing 类 + transform-origin 变量 + 减少动效保护', () => {
-    const styleText = mount().shadowRoot!.querySelector('style')!.textContent!
+    const styleText = readShadowStyleText(mount().shadowRoot!)
     expect(styleText).toContain('@keyframes oas-drop-in')
     expect(styleText).toContain('@keyframes oas-drop-out')
     expect(styleText).toContain('.menu-anchor.oas-closing oas-menu')

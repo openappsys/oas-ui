@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASLog } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(lines?: string[]): OASLog {
   const el = new OASLog()
   if (lines) el.lines = lines
@@ -389,7 +390,7 @@ describe('OASLog', () => {
     el.setAttribute('dir', 'rtl')
     el.lines = ['ERROR a']
     document.body.appendChild(el)
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.gutter\s*\{[^}]*padding-inline-end:\s*var\(--oas-space-3\)/)
     expect(css).toMatch(/\.gutter\s*\{[^}]*text-align:\s*end/)
     expect(css).not.toMatch(/padding-right:/)
@@ -718,7 +719,7 @@ describe('OASLog ANSI 着色（ansi 属性）', () => {
 
   it('ANSI 色板走 light-dark() 双主题（CSS 机制层）', () => {
     const el = mount(['a'])
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('light-dark(')
     expect(css).toContain('.ansi-fg-red')
     expect(css).toContain('.ansi-bg-red')
@@ -728,7 +729,7 @@ describe('OASLog ANSI 着色（ansi 属性）', () => {
 
   it('16 色背景全部有一档黑/白前景达到感知对比度 ≥60（色板守卫）', () => {
     const el = mount(['a'])
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     const entries = [...css.matchAll(/--ansi-bg-([a-z-]+): (#[0-9a-f]{6});/g)]
     expect(entries).toHaveLength(16)
     for (const [, name, hex] of entries) {

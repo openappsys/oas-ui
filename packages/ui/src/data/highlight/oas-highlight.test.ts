@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASHighlight } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-highlight（data 族）—— 文本命中高亮。
  *
@@ -46,7 +47,7 @@ function marks(el: OASHighlight): HTMLElement[] {
 }
 
 function styleText(el: OASHighlight): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('OASHighlight', () => {
@@ -400,24 +401,35 @@ describe('OASHighlight', () => {
   // ---------- DSD 真水合 ----------
 
   it('DSD 真水合：快照 + 指纹接管（shadow 不重建、指纹移除、结构保持、内容正确）', () => {
-    const ref = new OASHighlight()
-    ref.setAttribute('text', 'hello brave world')
-    ref.setAttribute('highlight', 'brave')
-    document.body.appendChild(ref)
-    const snapshot = ref.shadowRoot!.innerHTML
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = new OASHighlight()
+      ref.setAttribute('text', 'hello brave world')
+      ref.setAttribute('highlight', 'brave')
+      document.body.appendChild(ref)
+      snapshot = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
     expect(snapshot).toContain('<style>')
-    ref.remove()
 
     const el = new OASHighlight()
     el.setAttribute('text', 'hello brave world')
     el.setAttribute('highlight', 'brave')
     const tag = 'oas-highlight'
     el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="1">${snapshot}`
-    const styleRef = el.shadowRoot!.querySelector('style')
+    const anchorRef =
+      Array.from(el.shadowRoot!.children).find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META') ?? null
     document.body.appendChild(el)
 
-    // hydrate 接管：style 为同一 DOM 对象（shadow 未重建）
-    expect(el.shadowRoot!.querySelector('style')).toBe(styleRef)
+    // hydrate 接管：静态 <style> 置换为共享 sheet（shadow 未重建：锚点节点保持）
+    expect(el.shadowRoot!.querySelector('style')).toBeNull()
+    expect(el.shadowRoot!.adoptedStyleSheets.length).toBeGreaterThanOrEqual(1)
+    if (!anchorRef) throw new Error('缺少水合锚点')
+    expect(el.shadowRoot!.contains(anchorRef), 'shadow 未重建（锚点节点保持）').toBe(true)
     expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
     expect(marks(el).length).toBe(1)
     expect(root(el).textContent).toBe('hello brave world')
@@ -435,12 +447,19 @@ describe('OASHighlight', () => {
   })
 
   it('水合后属性变化仍可增量更新', () => {
-    const ref = new OASHighlight()
-    ref.setAttribute('text', 'hello brave world')
-    ref.setAttribute('highlight', 'brave')
-    document.body.appendChild(ref)
-    const snapshot = ref.shadowRoot!.innerHTML
-    ref.remove()
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    w.__OAS_SSR__ = true
+    let snapshot = ''
+    try {
+      const ref = new OASHighlight()
+      ref.setAttribute('text', 'hello brave world')
+      ref.setAttribute('highlight', 'brave')
+      document.body.appendChild(ref)
+      snapshot = ref.shadowRoot!.innerHTML
+      ref.remove()
+    } finally {
+      delete w.__OAS_SSR__
+    }
 
     const el = new OASHighlight()
     el.setAttribute('text', 'hello brave world')

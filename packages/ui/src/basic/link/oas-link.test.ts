@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASLink } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, slot = '链接'): OASLink {
   const el = new OASLink()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -84,7 +85,7 @@ describe('OASLink', () => {
 
     it('CSS：hover 态有 :hover 下划线规则、never 无下划线、always 常驻', () => {
       const el = mount({ href: '#' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/a\.hover:hover\s*{[^}]*text-decoration-line:\s*underline/)
       expect(css).toMatch(/a\.never\s*{[^}]*text-decoration-line:\s*none/)
       expect(css).toMatch(/a\.always\s*{[^}]*text-decoration-line:\s*underline/)
@@ -92,7 +93,7 @@ describe('OASLink', () => {
 
     it('CSS 变量开口：--oas-link-underline-offset / --oas-link-underline-color', () => {
       const el = mount({ href: '#' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/text-underline-offset:\s*var\(--oas-link-underline-offset,\s*2px\)/)
       expect(css).toMatch(/text-decoration-color:\s*var\(--oas-link-underline-color,\s*currentColor\)/)
     })
@@ -116,7 +117,7 @@ describe('OASLink', () => {
 
     it('CSS：图标与文字间有 gap', () => {
       const el = mount({ href: '#', icon: 'search' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/\.icon\s*{[^}]*display/)
     })
   })
@@ -167,7 +168,7 @@ describe('OASLink', () => {
 
     it('CSS：info 文字色走 --oas-color-info-text token', () => {
       const el = mount({ href: '#', type: 'info' })
-      const css = el.shadowRoot!.querySelector('style')!.textContent!
+      const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toMatch(/a\.info\s*{[^}]*--oas-color-info-text/)
     })
   })
@@ -237,7 +238,7 @@ describe('color 属性（统一协议：11 预设名→token / 任意 CSS 色值
 
   it('type 语义色改指 -text 达标变体（存量 3.3:1 隐患修复）', () => {
     const el = mount({ href: '#', type: 'success' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/a\.success\s*\{[^}]*--oas-color-success-text/)
     expect(css).toMatch(/a\.warning\s*\{[^}]*--oas-color-warning-text/)
     expect(css).toMatch(/a\.danger\s*\{[^}]*--oas-color-danger-text/)
@@ -300,7 +301,7 @@ describe('size 字号档（small/medium/large）', () => {
 
   it('CSS：size 档位改字号（走 --oas-font-size-* token，无硬编码 px）', () => {
     const el = mount({ href: '#' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/a\.small\s*{[^}]*--oas-font-size-sm/)
     expect(css).toMatch(/a\.large\s*{[^}]*--oas-font-size-lg/)
   })
@@ -372,7 +373,7 @@ describe('loading 态（转圈替换前置图标 + 禁点击）', () => {
 
   it('CSS：转圈动画规则（spinning svg 旋转）与 loading 光标 progress', () => {
     const el = mount({ href: '#', loading: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(/\.icon\.spinning svg/)
     expect(css).toMatch(/@keyframes/)
     expect(css).toMatch(/a\[loading\]\s*{[^}]*cursor:\s*progress/)

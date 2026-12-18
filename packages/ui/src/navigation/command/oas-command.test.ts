@@ -3,6 +3,7 @@ import '@oas-ui/i18n'
 import { OASCommand, type CommandItem } from './index.js'
 import { getRegisteredOverlayMaxZ } from '../../shared/overlay-z.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 const ITEMS = JSON.stringify([
   { label: '新建文件', value: 'new-file', keywords: ['create', 'file'] },
   { label: '打开文件', value: 'open-file', group: '文件' },
@@ -966,7 +967,7 @@ describe('OASCommand', () => {
 
   it('开合过渡动画：overlay fade + panel 轻微上移（仅 transform/opacity），reduced-motion 关闭', () => {
     const el = mount()
-    const style = cmdRoot(el).querySelector('style')!.textContent!
+    const style = readShadowStyleText(cmdRoot(el))
     expect(style).toContain('@keyframes oas-command-fade')
     expect(style).toContain('@keyframes oas-command-rise')
     expect(style).toMatch(/transform:\s*translateY\(8px\)/)
@@ -1027,7 +1028,7 @@ describe('OASCommand', () => {
     const hostOverlay = host!.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')
     expect(hostOverlay!.hidden).toBe(false)
     expect(el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')).toBeNull()
-    const portalCss = host!.shadowRoot!.querySelector('style')!.textContent!
+    const portalCss = readShadowStyleText(host!.shadowRoot!)
     expect(portalCss).toContain('.panel')
     // host 为 pointer-events:none（不吞页面指针），overlay 显式恢复可交互（pointer-events 可继承）
     expect(portalCss).toMatch(/\.overlay\s*\{[^}]*pointer-events:\s*auto/)
@@ -1472,7 +1473,7 @@ describe('OASCommand 触摸目标（coarse pointer 抬升）', () => {
 
   it('coarse pointer 媒体查询进样式表，选项行最小高度走 --oas-touch-target-min（默认 44px）', () => {
     const el = mount({ open: '' })
-    const css = cmdRoot(el).querySelector('style')!.textContent!
+    const css = readShadowStyleText(cmdRoot(el))
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     const coarse = css.split('@media (pointer: coarse)')[1]!

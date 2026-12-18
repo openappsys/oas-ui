@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASInspector, OASInspectorTabs, OASInspectorSection, OASInspectorRow } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 /**
  * oas-inspector（属性检视面板）+ tabs/section/row 子件单元测试。
  *
@@ -51,7 +52,7 @@ const rowResetBtn = (el: OASInspectorRow): HTMLButtonElement =>
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="row-reset"]')!
 
 function styleText(el: HTMLElement): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 beforeEach(() => {

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASMarquee } from './index.js'
 import { resolveSpeedPx, computeRepeat, computeDuration, resolveMaxLoops } from './oas-marquee.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}, content = 'OAS-UI 滚动内容'): OASMarquee {
   const el = new OASMarquee()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -40,7 +41,7 @@ function copyCount(el: OASMarquee): number {
 }
 
 function styleText(el: OASMarquee): string {
-  return el.shadowRoot!.querySelector('style')!.textContent!
+  return readShadowStyleText(el.shadowRoot!)
 }
 
 describe('纯函数：速度/份数/时长推导（px/s 语义）', () => {

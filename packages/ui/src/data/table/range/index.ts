@@ -1,3 +1,4 @@
+import { acquireSharedStyle } from '@oas-ui/core/style-tools'
 import type { TableColumn, TableDisplaySnapshot } from '../oas-table.js'
 import { registerTableCapability } from '../oas-table-capability.js'
 import { isInteractiveEvent } from '../oas-table-interactive.js'
@@ -433,6 +434,7 @@ class RangeSelectionController {
   /** 上次同步时的 data 快照（windowed 下防止 window-start 先于 data 变化时误落地） */
   private lastDataSignature: string | null = null
   private liveEl: HTMLElement | null = null
+  private rangeStyleRelease: (() => void) | null = null
   private announceTimer: ReturnType<typeof setTimeout> | null = null
   private moveRaf = 0
   private movePending: PositionKey | null = null
@@ -496,6 +498,8 @@ class RangeSelectionController {
     if (this.announceTimer) clearTimeout(this.announceTimer)
     this.announceTimer = null
     this.liveEl = null
+    this.rangeStyleRelease?.()
+    this.rangeStyleRelease = null
     if (this.moveRaf) cancelAnimationFrame(this.moveRaf)
     this.moveRaf = 0
     this.movePending = null
@@ -624,6 +628,8 @@ class RangeSelectionController {
       }
     }
     if (this.host.shadowRoot.querySelector(`#${STYLE_ID}`)) return
+    if (!this.rangeStyleRelease) this.rangeStyleRelease = acquireSharedStyle(this.host.shadowRoot, RANGE_STYLE)
+    if (this.rangeStyleRelease) return
     const style = document.createElement('style')
     style.id = STYLE_ID
     style.textContent = RANGE_STYLE

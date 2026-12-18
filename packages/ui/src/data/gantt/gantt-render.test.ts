@@ -4,6 +4,7 @@ import { pickVisibleLabels } from './oas-gantt.js'
 import type { GanttTask } from './index.js'
 import { mount, shadowOf, bars, barOf, nameRows, dragSeq, BASE_TASKS, taskSlice, tbodyOf } from './gantt-test-utils.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASGantt 渲染基础', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -31,14 +32,14 @@ describe('OASGantt 渲染基础', () => {
 
   it('行名超长省略号：.row-name .name 具 min-width:0 + ellipsis（flex 子项默认不收缩会硬裁）', () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.row-name \.name \{[^}]*min-width: 0/)
     expect(css).toMatch(/\.row-name \.name \{[^}]*text-overflow: ellipsis/)
   })
 
   it('.tbody 禁用滚动锚定：overflow-anchor: none（滚动期重建 DOM 会触发 Chrome 锚定放大，同 oas-virtual-list）', () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.tbody \{[^}]*overflow-anchor: none/)
   })
 
@@ -414,7 +415,7 @@ describe('OASGantt 行 hover（hover 属性，默认开；hover="false" 关闭�
 
   it('① CSS：行名 hover 走 --_row-hover-bg（回落 --oas-gantt-row-hover-bg → bg-hover），定义在斑马纹之后、selected 之前', () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(
       /\.row-name:hover\s*\{[^}]*var\(--_row-hover-bg,\s*var\(--oas-gantt-row-hover-bg,\s*var\(--oas-color-bg-hover\)\)\)/,
     )
@@ -527,7 +528,7 @@ describe('OASGantt 行 hover（hover 属性，默认开；hover="false" 关闭�
   // 只能锁源码结构：:hover 规则必须落在 @media (hover: hover) 内。
   it('⑥ CSS：行名 :hover 底色仅在 (hover: hover) 媒体查询内声明（触屏不粘住）', () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const media = css.match(/@media \(hover: hover\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
     expect(media, '@media (hover: hover) 块存在').toContain('.row-name:hover')
     expect(media).toMatch(/\.row-name:hover\s*\{[^}]*var\(--_row-hover-bg/)
@@ -591,7 +592,7 @@ describe('OASGantt 刻度六档', () => {
 
   it('主刻度标签靠 inline-start 对齐（合并格宽于视口时居中会把标签推出视口）', () => {
     const el = mount({ tasks: JSON.stringify(one) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.head-major \.unit \{[^}]*justify-content: flex-start/)
   })
 
@@ -1181,8 +1182,7 @@ describe('OASGantt 暗色 token 与样式纪律', () => {
 
   it('样式无硬编码色值；颜色全走 CSS 变量（语义 token + 组件级 --oas-gantt-* 出口）', async () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
-    const styleEl = shadowOf(el).querySelector('style')!
-    const css = styleEl.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(css).toContain('--oas-gantt-bar-bg')
     expect(css).toContain('--oas-gantt-link-color')
@@ -1192,7 +1192,7 @@ describe('OASGantt 暗色 token 与样式纪律', () => {
 
   it('触摸手势：条身 touch-action pan-y（横向留给拖拽、纵向仍滚动）；手柄/进度点 none', () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.bar \{[^}]*touch-action: pan-y/)
     expect(css).toMatch(/\.handle \{[^}]*touch-action: none/)
     expect(css).toMatch(/\.progress-handle \{[^}]*touch-action: none/)
@@ -1430,7 +1430,7 @@ describe('OASGantt 行斑马纹（stripe）', () => {
 
   it('⑤ CSS：--oas-gantt-row-stripe-bg token（缺省 bg-hover）与 .stripe/.stripe-canvas 规则（不拦指针）；行名选中态优先', () => {
     const el = mount({ tasks: JSON.stringify(flatTasks(6)), stripe: '' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toContain('--oas-gantt-row-stripe-bg')
     expect(css).toMatch(/\.stripe-canvas \{[^}]*pointer-events: none/)
     expect(css).toMatch(/\.stripe-canvas \.stripe \{[^}]*var\(--oas-gantt-row-stripe-bg, var\(--oas-color-bg-hover\)\)/)
@@ -1446,7 +1446,7 @@ describe('OASGantt 行斑马纹（stripe）', () => {
 
   it('⑤b CSS：周末/假日列基于组件底色不透明混合（不与斑马纹二次叠加撞色）', () => {
     const el = mount({ tasks: JSON.stringify(flatTasks(6)), stripe: '' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(
       /\.grid-canvas \.cell \{[^}]*color-mix\(in srgb, var\(--oas-color-bg-hover\) 60%, var\(--oas-color-bg\)\)/,
     )
@@ -1610,7 +1610,7 @@ describe('OASGantt show-effort 工时列（opt-in）', () => {
 
   it('工时列 CSS：行内 .effort 右对齐 + tabular-nums，与表头共用列宽 token（暗色走 token 不硬编码）', () => {
     const el = mount({ tasks: JSON.stringify(TASKS), 'show-effort': '' })
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(/\.row-name \.effort \{[^}]*text-align: end/)
     expect(css).toMatch(/\.row-name \.effort \{[^}]*font-variant-numeric: tabular-nums/)
     expect(css).toMatch(/\.row-name \.effort \{[^}]*width: var\(--oas-gantt-effort-width, 56px\)/)
@@ -1729,7 +1729,7 @@ describe('OASGantt show-status-line 进度线 + status-date（opt-in）', () => 
     const tick = barOf(el, 'a').querySelector<HTMLElement>('.plan-tick')!
     // 精确断言：10 天任务 status 03-06 → 已耗 5 天（含端）→ 0.5（口径与 evm planned 一致，见跨包测试）
     expect(tick.dataset['planRatio']).toBe('0.5')
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     expect(css).toMatch(
       /\.plan-tick \{[^}]*background: var\(--oas-gantt-status-line-color, var\(--oas-color-warning\)\)/,
     )
@@ -1753,7 +1753,7 @@ describe('OASGantt forced-colors 高对比兜底', () => {
   })
 
   function forcedBlock(el: OASGantt): string {
-    const css = shadowOf(el).querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(shadowOf(el))
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     return css.slice(start)

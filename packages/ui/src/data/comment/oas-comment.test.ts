@@ -3,6 +3,7 @@ import { setLocale } from '@oas-ui/i18n/registry'
 import { en } from '@oas-ui/i18n/en'
 import { OASComment } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(inner = '', attrs: Record<string, string> = {}): OASComment {
   const el = new OASComment()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -94,7 +95,7 @@ describe('OASComment', () => {
 
   it('align=right 提供 time 右挤与 actions 右对齐规则（CSS 级，逻辑属性 RTL 安全）', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([align="right"])')
     expect(css).toContain('margin-inline-start: auto')
     expect(css).toContain('justify-content: flex-end')
@@ -102,7 +103,7 @@ describe('OASComment', () => {
 
   it('RTL：dir=rtl 下头像/缩进/嵌套线走逻辑属性，渲染无物理翻转残留', () => {
     const el = mount('<span slot="content">内容</span>', { dir: 'rtl' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 子评论缩进、引导线、引用边全部逻辑属性（RTL 自动镜像）
     expect(css).toMatch(/\.children\s*\{[^}]*margin-inline-start:\s*var\(--oas-space-6\)/)
     expect(css).toMatch(/\.children\s*\{[^}]*border-inline-start:\s*1px solid/)
@@ -328,7 +329,7 @@ describe('OASComment resolve 态', () => {
 
   it('resolved 样式 token 化：:host([resolved]) 弱色/划线规则存在，无硬编码色值', () => {
     const el = mount('<p slot="content">内容</p>', { resolved: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(':host([resolved])')
     expect(css).toContain('line-through')
     // 划线/弱色全部引用 token
@@ -352,7 +353,7 @@ describe('OASComment resolve 态', () => {
 
   it('RTL：composer 与 resolve 相关样式无物理方向属性残留', () => {
     const el = mount('<p slot="content">内容</p>', { dir: 'rtl', resolvable: '', resolved: '' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).not.toMatch(/(^|[^-])margin-left:/)
     expect(css).not.toMatch(/(^|[^-])padding-left:/)
     expect(css).not.toMatch(/(^|[^-])border-left:/)

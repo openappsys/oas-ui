@@ -152,10 +152,13 @@ test.describe('Astro fixture', () => {
         const el = document.querySelector(`[data-case="${id}"] ${tag}`)
         const root = el?.shadowRoot ?? null
         w.__dsdRoots[id] = root
-        const style = root?.querySelector('style')
         const meta = root?.querySelector('meta[data-oas-ssr]')
-        if (style) style.setAttribute('data-hydration-mark', id)
-        map[id] = !!style && !!meta
+        const anchor = root
+          ? [...root.children].find((node) => node.tagName !== 'STYLE' && node.tagName !== 'META')
+          : undefined
+        if (!anchor || !meta) throw new Error(`${id} 缺少水合锚点`)
+        anchor.setAttribute('data-hydration-mark', id)
+        map[id] = true
       }
       return map
     })
@@ -173,7 +176,10 @@ test.describe('Astro fixture', () => {
 
     const after = await page.evaluate(() => {
       const w = window as unknown as { __dsdRoots: Record<string, ShadowRoot | null> }
-      const result: Record<string, { sameRoot: boolean; mark: string | null; meta: boolean; styleCount: number }> = {}
+      const result: Record<
+        string,
+        { sameRoot: boolean; mark: string | null; meta: boolean; styleCount: number; adoptedCount: number }
+      > = {}
       for (const [id, tag] of Object.entries({
         empty: 'oas-empty',
         button: 'oas-button',
@@ -182,19 +188,21 @@ test.describe('Astro fixture', () => {
         const root = document.querySelector(`[data-case="${id}"] ${tag}`)?.shadowRoot ?? null
         result[id] = {
           sameRoot: root !== null && root === w.__dsdRoots[id],
-          mark: root?.querySelector('style')?.getAttribute('data-hydration-mark') ?? null,
+          mark: root?.querySelector('[data-hydration-mark]')?.getAttribute('data-hydration-mark') ?? null,
           meta: !!root?.querySelector('meta[data-oas-ssr]'),
           styleCount: root?.querySelectorAll('style').length ?? 0,
+          adoptedCount: root?.adoptedStyleSheets?.length ?? 0,
         }
       }
       return result
     })
     for (const id of Object.keys(HOSTS)) {
       expect(after[id]?.sameRoot, `${id} 的 shadow root 被重建（水合未复用解析期快照）`).toBe(true)
-      expect(after[id]?.mark, `${id} 的 style 节点被重建（水合未复用快照）`).toBe(id)
+      expect(after[id]?.mark, `${id} 的快照锚点节点被重建（水合未复用快照）`).toBe(id)
       expect(after[id]?.meta, `${id} 的 SSR 指纹 meta 未被消费（hydrate 未接管，走了 render 重建）`).toBe(false)
-      // 水合不得重复注入样式表（render 回退会多出一份 style）
-      expect(after[id]?.styleCount, `${id} 水合后 shadow 内 style 数量`).toBe(1)
+      // 静态 <style> 置换为共享 adoptedStyleSheets（零重复样式表）
+      expect(after[id]?.styleCount, `${id} 水合后 shadow 内静态 style 数量`).toBe(0)
+      expect(after[id]?.adoptedCount, `${id} 水合后共享 sheet 数量`).toBeGreaterThan(0)
     }
     // 水合后仍是同一语言文案
     await expect.poll(() => shadowText(page, 'empty')).toContain('暂无数据')

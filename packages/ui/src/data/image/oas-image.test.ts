@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASImage } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASImage', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -259,7 +260,7 @@ describe('OASImage preview 增强', () => {
   it('预览工具栏窄屏收纳：工具钮 nowrap 不竖排分行，coarse 下工具栏横向滚动', () => {
     const el = mountPreview()
     ;(el.shadowRoot!.querySelector('.previewable') as HTMLElement).click()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // 工具钮标签（放大/缩小/水平翻转…）禁换行——窄屏挤压时曾逐字竖排成两行（「放/大」分行）
     const toolBlock = css.match(/\.tool \{([^}]*)\}/)?.[1] ?? ''
     expect(toolBlock).toMatch(/white-space:\s*nowrap/)

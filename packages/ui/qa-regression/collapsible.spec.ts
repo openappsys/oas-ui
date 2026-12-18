@@ -198,7 +198,9 @@ test('collapsible 暗色渲染 + 触发器 focus ring 可见（token 消费）',
     const el = document.querySelector('oas-collapsible')!
     const trigger = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
     const color = getComputedStyle(trigger).color
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = (window as unknown as { __oasShadowStyleText: (root: ShadowRoot) => string }).__oasShadowStyleText(
+      el.shadowRoot!,
+    )
     return {
       color,
       cssHasToken: css.includes('var(--oas-color-text-primary)') && css.includes('var(--oas-focus-ring)'),

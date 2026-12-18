@@ -4,6 +4,7 @@ import en from '@oas-ui/i18n/en'
 import '@oas-ui/i18n'
 import { OASCalendar } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASCalendar {
   const el = new OASCalendar()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -542,7 +543,7 @@ describe('OASCalendar', () => {
 
   it('触屏（pointer: coarse）：日格/月格/年格与头部按钮触控目标 ≥44px 规则进样式表', () => {
     const el = mount({ value: '2026-08-09' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain('@media (pointer: coarse)')
     expect(css).toContain('var(--oas-touch-target-min, 44px)')
     expect(css).toContain("[part='grid'] .day")
@@ -553,7 +554,7 @@ describe('OASCalendar', () => {
 
   it('触屏（pointer: coarse）：日格只抬高度不撑宽度（7 列 1fr 均分窄容器，周日列不溢出被裁）', () => {
     const el = mount({ value: '2026-08-09' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     // coarse 媒体块内日格规则：保留 min-height，禁止 min-width——
     // 7 列 × 44px min-width 会撑破窄容器（375 卡片内容宽 ~250px），周日列溢出不可见不可点
     const coarseCss = css.slice(css.indexOf('@media (pointer: coarse)'))
@@ -672,7 +673,7 @@ describe('OASCalendar range 范围选择模式', () => {
 
   it('区间样式走 token：range-start/end 主色实底、in-range 主色浅底（CSS 规则存在性断言）', () => {
     const el = mount({ range: '', 'page-show-date': '2026-08-01' })
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toMatch(
       /\[part='grid'\] \.day\.range-start,\s*\[part='grid'\] \.day\.range-end\s*\{[^}]*var\(--oas-color-primary\)/,
     )
@@ -1026,7 +1027,7 @@ describe('OASCalendar forced-colors 高对比兜底', () => {
   })
 
   it('cell-dot / ev-dot outline 兜底（事件浮层行内圆点有标题文字，不处理）', () => {
-    const css = mount({ value: '2026-08-09' }).shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(mount({ value: '2026-08-09' }).shadowRoot!)
     const start = css.indexOf('@media (forced-colors: active)')
     expect(start, '存在 forced-colors 回退块').toBeGreaterThan(-1)
     const block = css.slice(start)

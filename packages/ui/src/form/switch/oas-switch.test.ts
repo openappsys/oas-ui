@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSwitch } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASSwitch {
   const el = new OASSwitch()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -444,13 +445,13 @@ describe('OASSwitch', () => {
 
   it('宿主宽度收缩到内容宽（width: fit-content 进样式表，防竖向容器整行拉伸）', () => {
     mount()
-    const style = document.querySelector('oas-switch')!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(document.querySelector('oas-switch')!.shadowRoot!)
     expect(style).toContain('width: fit-content')
   })
 
   it('CSS 变量宽度通道：--oas-switch-width/--oas-switch-height/--oas-switch-thumb-size 进样式表（各尺寸档兜底）', () => {
     mount()
-    const style = document.querySelector('oas-switch')!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(document.querySelector('oas-switch')!.shadowRoot!)
     expect(style).toContain('var(--oas-switch-width, 40px)')
     expect(style).toContain('var(--oas-switch-width, 28px)')
     expect(style).toContain('var(--oas-switch-height, 22px)')
@@ -459,14 +460,14 @@ describe('OASSwitch', () => {
 
   it('开启态文字回落实色 on-primary（glass 的 --oas-color-bg 半透明，禁止再作文字色）', () => {
     mount()
-    const style = document.querySelector('oas-switch')!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(document.querySelector('oas-switch')!.shadowRoot!)
     expect(style).toContain('var(--oas-switch-on-color, var(--oas-color-text-on-primary))')
     expect(style, '开启态文字不得回落半透明 bg token').not.toContain('var(--oas-switch-on-color, var(--oas-color-bg))')
   })
 
   it('开启态轨道消费 --oas-glass-switch-track-mix（无玻璃层回落 100%，原色零变化）', () => {
     mount()
-    const style = document.querySelector('oas-switch')!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(document.querySelector('oas-switch')!.shadowRoot!)
     expect(style).toContain(
       'color-mix(in srgb, var(--oas-color-primary) var(--oas-glass-switch-track-mix, 100%), black)',
     )
@@ -474,7 +475,7 @@ describe('OASSwitch', () => {
 
   it('开启态 loading spinner 吃 --oas-switch-on-color 自定义 on 色（回落实色 on-primary）', () => {
     mount()
-    const style = document.querySelector('oas-switch')!.shadowRoot!.querySelector('style')!.textContent!
+    const style = readShadowStyleText(document.querySelector('oas-switch')!.shadowRoot!)
     const rule = style.match(/button\[aria-checked='true'\] \.spinner\s*\{[^}]*\}/)?.[0] ?? ''
     // 自定义浅色轨（color 属性）下 JS 注入深色 on 色：spinner 必须与轨道内文案同源，否则固定
     // 白色 spinner 压在浅轨上不可见；无自定义色时回落实色 on-primary（glass 半透明 bg 不可读）。
@@ -531,7 +532,7 @@ describe('OASSwitch RTL 逻辑方向化', () => {
 
   it('CSS 含滑块锚定侧反向覆盖（data-rtl 下未开启贴视觉终点、开启贴视觉起点），label/spinner 走逻辑属性', () => {
     const el = mount()
-    const css = el.shadowRoot!.querySelector('style')!.textContent!
+    const css = readShadowStyleText(el.shadowRoot!)
     expect(css).toContain(":host([data-rtl]) button:not([aria-checked='true']) .thumb")
     expect(css).toContain(":host([data-rtl]) button[aria-checked='true'] .thumb")
     // 轨道内文案让位与 spinner 对侧定位逻辑化（物理 padding-left/right、left/right 定位清零）
@@ -723,7 +724,7 @@ describe('OASSwitch description 与 variant=card（对齐 checkbox/radio 选择�
   })
 
   it('CSS：card 形态规则存在（描边容器 / hover / checked 着色 / disabled / status 三色）', () => {
-    const css = mount({ variant: 'card' }).shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount({ variant: 'card' }).shadowRoot!)
     expect(css).toMatch(/:host\(\[data-variant='card'\]\)\s*{[^}]*--oas-color-border/)
     expect(css).toMatch(/:host\(\[data-variant='card'\]:hover\)\s*{[^}]*--oas-color-primary/)
     expect(css).toMatch(/:host\(\[data-variant='card'\]\[checked\]\)\s*{[^}]*color-mix\(/)
@@ -734,7 +735,7 @@ describe('OASSwitch description 与 variant=card（对齐 checkbox/radio 选择�
   })
 
   it('CSS：描述样式规则存在（块级副文本 + 隐藏态零足迹）', () => {
-    const css = mount().shadowRoot!.querySelector('style')!.textContent ?? ''
+    const css = readShadowStyleText(mount().shadowRoot!)
     expect(css).toMatch(/\.description\s*{[^}]*display:\s*block/)
     expect(css).toMatch(/\.description\[hidden\]\s*{[^}]*display:\s*none/)
   })
