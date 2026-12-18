@@ -664,6 +664,8 @@ export class OASCommand extends OASElement {
   private visibleSig = ''
   private searchQuery = ''
   private wasOpen = false
+  /** 级联静默收起标记：closeSilent() 期间置位，onClose 跳过 open-change 与 previousFocus 抢焦 */
+  private suppressCloseEffects = false
   /** 断连重连待补焦标记：onReconnect 置位，紧随的重连 update() 末尾消费（不重跑 onOpen） */
   private reconnectFocusPending = false
   private previousFocus: HTMLElement | null = null
@@ -1049,14 +1051,15 @@ export class OASCommand extends OASElement {
 
   private onClose(): void {
     this.wasOpen = false
-    this.previousFocus?.focus()
+    const silent = this.suppressCloseEffects
+    if (!silent) this.previousFocus?.focus()
     this.previousFocus = null
     this.pages = []
     this.activePath = []
     this.activeView = null
     this.levelPending = null
     this.levelError = null
-    this.emit('open-change', { open: false })
+    if (!silent) this.emit('open-change', { open: false })
   }
 
   private toggle(): void {
@@ -1066,6 +1069,21 @@ export class OASCommand extends OASElement {
 
   private close(): void {
     this.removeAttribute('open')
+  }
+
+  /**
+   * 公开：静默收起命令面板（供父浮层关闭边沿级联调用）：
+   * 不派发 oas-open-change、不抢跑 previousFocus 回焦（焦点归还由父浮层统一负责）；
+   * 用户 Esc / 点选 / 关闭钮及宿主常规 removeAttribute('open') 的既有事件与回焦行为不变。
+   */
+  closeSilent(): void {
+    if (!this.hasAttr('open')) return
+    this.suppressCloseEffects = true
+    try {
+      this.removeAttribute('open')
+    } finally {
+      this.suppressCloseEffects = false
+    }
   }
 
   private parseItems(): void {

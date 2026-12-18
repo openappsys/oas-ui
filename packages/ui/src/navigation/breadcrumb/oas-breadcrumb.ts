@@ -447,6 +447,7 @@ export class OASBreadcrumb extends OASElement {
     // 断连清空展开态并立即拆 portal 会话 / Esc 层 / 全局监听（基类 cleanup 在重连后已清空，显式覆盖保证二次断连同样无孤儿）；
     // 外层 modal 关闭拆会话把开态子组件搬回隐藏壳时，重连 update 不因残留 openDropdowns 重新挂出菜单宿主
     this.openDropdowns.clear()
+    this.releaseEscape()
     this.destroyPortal()
     removeOutsideDismiss(this.handleOutsideClick)
     super.disconnectedCallback()
@@ -1145,9 +1146,9 @@ export class OASBreadcrumb extends OASElement {
     }
   }
 
-  /** 拆 portal 会话：释放 Esc 层、停跟随监听、面板按原锚点还原回组件 shadow、清 portal 内联定位、宿主移除零孤儿 */
+  /** 拆 portal 会话：停跟随监听、面板按原锚点还原回组件 shadow、清 portal 内联定位、宿主移除零孤儿。
+   *  不在此释放 Esc 层——update / 互斥切换重建会话时菜单仍展开，须保留原栈位；实际关闭由 syncDropdowns / 断连释放 */
   private destroyPortal(): void {
-    this.releaseEscape()
     this.syncScrollFollow(false)
     const session = this.portalSession
     this.portalSession = null

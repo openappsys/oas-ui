@@ -1143,6 +1143,26 @@ export class OASTreeSelect extends OASFormElement {
 
   // ---------- 开合（受控 open / oas-open-change） ----------
 
+  /** 受控展开（property 通道反射 attribute，宿主框架 :open 绑定可达）；getter 返回当前生效展开态 */
+  get open(): boolean {
+    return this.openState
+  }
+  set open(value: boolean | string) {
+    // 对齐 select 的静默写入口：置 false / 'false' 收起——受控态移除 open 属性；非受控态
+    // （无 open 属性）removeAttribute 不触发回调，直接清 openState 并刷新树与下拉（均不回派 open-change）
+    const on = value !== false && value !== 'false' && value != null
+    if (on) {
+      this.setAttribute('open', '')
+    } else {
+      this.removeAttribute('open')
+      if (this.openState) {
+        this.openState = false
+        this.renderTree()
+        this.syncDropdown()
+      }
+    }
+  }
+
   /** 受控判定：open 属性存在即受控（值为 'false' 表示受控关闭），缺省为非受控 */
   private setOpen(next: boolean): void {
     if (this.hasAttribute('open')) {

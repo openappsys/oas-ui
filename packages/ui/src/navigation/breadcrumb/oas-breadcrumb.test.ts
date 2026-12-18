@@ -1158,6 +1158,35 @@ describe('OASBreadcrumb 默认 portal（缺省 portal="on"）', () => {
     expect(ev.defaultPrevented).toBe(false)
   })
 
+  it('update() 重建保持 Esc 层栈位：后开的浮层仍优先消费 Esc，不被 breadcrumb 重渲染抢顶', () => {
+    const el = track(mountWith({ items: LONG_ITEMS, collapsed: '', 'max-items': '4' }))
+    const btn = el.shadowRoot!.querySelector<HTMLButtonElement>('.ellipsis-btn')!
+    btn.click()
+    let laterClosed = 0
+    const releaseLater = pushEscapeLayer({
+      name: 'later-overlay',
+      handle: () => {
+        laterClosed++
+        return true
+      },
+    })
+    try {
+      // 菜单保持展开时触发 update 重建（如 locale / 属性变更）
+      el.setAttribute('aria-label', '路径导航')
+      expect(btn.getAttribute('aria-expanded')).toBe('true')
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      expect(laterClosed, '后开浮层仍先消费 Esc（breadcrumb 未因 update 重压栈顶）').toBe(1)
+      expect(btn.getAttribute('aria-expanded'), 'breadcrumb 菜单保持展开').toBe('true')
+    } finally {
+      releaseLater()
+    }
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(
+      el.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded'),
+      '上层释放后 Esc 才收 breadcrumb 菜单',
+    ).toBe('false')
+  })
+
   it('portal 态 fixed 定位：LTR 左缘对齐、水平回折、垂直翻转与可视带夹取', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })

@@ -449,6 +449,41 @@ describe('OASCommand', () => {
     expect(opened).toEqual([true, false])
   })
 
+  it('closeSilent()：级联静默收起不发 oas-open-change、不抢跑 previousFocus 回焦；常规关闭行为不变', () => {
+    const trigger = document.createElement('button')
+    trigger.id = 'cmd-silent-trigger'
+    document.body.appendChild(trigger)
+    const el = mount()
+    const events: boolean[] = []
+    el.addEventListener('oas-open-change', (e: Event) => events.push((e as CustomEvent<{ open: boolean }>).detail.open))
+    const focusSpy = vi.spyOn(trigger, 'focus')
+    try {
+      trigger.focus()
+      el.setAttribute('open', '')
+      expect(events).toEqual([true])
+      events.length = 0
+      focusSpy.mockClear()
+
+      el.closeSilent()
+      expect(el.hasAttribute('open')).toBe(false)
+      expect(hostOfCommand(el)).toBeUndefined()
+      expect(events, '静默收起不派发 oas-open-change').toEqual([])
+      expect(focusSpy, '静默收起不抢跑 previousFocus 回焦').not.toHaveBeenCalled()
+
+      // 常规关闭路径（removeAttribute / Esc）保持既有事件与回焦不变
+      trigger.focus()
+      el.setAttribute('open', '')
+      focusSpy.mockClear()
+      el.removeAttribute('open')
+      expect(events).toEqual([true, false])
+      expect(focusSpy).toHaveBeenCalled()
+    } finally {
+      focusSpy.mockRestore()
+      el.remove()
+      trigger.remove()
+    }
+  })
+
   it('oas-open-change：选择命令关闭时同样派发', () => {
     const el = mount({ open: '' })
     let detail: { open: boolean } | null = null

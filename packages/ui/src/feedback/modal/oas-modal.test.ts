@@ -10,6 +10,9 @@ import type { OASPopover } from '../popover/index.js'
 import '../tooltip/index.js'
 import '../hover-card/index.js'
 import '../../form/select/index.js'
+import '../../form/tree-select/index.js'
+import '../../navigation/command/index.js'
+import '../../navigation/tour/index.js'
 import { iconRegistry } from '@oas-ui/icons/registry'
 import { t } from '@oas-ui/i18n'
 import { getActiveOverlayMaxZ, mountOverlayPortal } from '../../shared/overlay-portal.js'
@@ -3327,6 +3330,80 @@ describe('默认 portal（portal 缺省 on）', () => {
         sel.remove()
         el.remove()
       }
+    }
+  })
+
+  it('级联收起补面：tree-select 双模 / command 静默 / tour 生命周期 / shadow 内自建浮层，焦点归还 modal 触发器', () => {
+    const opener = document.createElement('button')
+    opener.id = 'cascade-opener'
+    document.body.appendChild(opener)
+    opener.focus()
+
+    const el = new OASModal()
+    el.setAttribute('no-close-btn', '')
+    el.setAttribute('no-footer', '')
+    el.innerHTML = `
+      <oas-tree-select id="cts-ctrl" open options='[{"label":"前端","value":"fe"}]'></oas-tree-select>
+      <oas-tree-select id="cts-unctrl" options='[{"label":"前端","value":"fe"}]'></oas-tree-select>
+      <oas-command id="c-cmd" items='[{"label":"新建","value":"new"}]'></oas-command>
+      <div id="tour-anchor">锚点</div>
+      <oas-tour id="c-tour" steps='[{"selector":"#tour-anchor","title":"第一步"}]'></oas-tour>
+    `
+    // M-1：子自定义元素 shadowRoot 内自建 popover（显式 append-to="body" 挂出 portal 宿主；
+    // 组件本体在 shadow 内，不在 modal light DOM querySelectorAll 可达范围）
+    const shadowBox = document.createElement('div')
+    const boxShadow = shadowBox.attachShadow({ mode: 'open' })
+    boxShadow.innerHTML =
+      '<oas-popover id="shadow-pop" append-to="body" open><button type="button">影</button><span slot="content">影内</span></oas-popover>'
+    el.appendChild(shadowBox)
+
+    const ctrlTs = el.querySelector<HTMLElement>('#cts-ctrl')!
+    const cmd = el.querySelector<HTMLElement>('#c-cmd')!
+    const tour = el.querySelector<HTMLElement>('#c-tour')!
+    const unctrl = el.querySelector<HTMLElement>('#cts-unctrl')!
+    const childEvents: string[] = []
+    let tourDestroy = 0
+    for (const node of [el.querySelector('#cts-ctrl')!, unctrl, cmd]) {
+      for (const type of ['oas-open-change', 'oas-cancel', 'oas-finish']) {
+        node.addEventListener(type, () => childEvents.push(`${node.id}:${type}`))
+      }
+    }
+    tour.addEventListener('oas-destroy', () => tourDestroy++)
+    tour.addEventListener('oas-cancel', () => childEvents.push('tour:cancel'))
+    tour.addEventListener('oas-finish', () => childEvents.push('tour:finish'))
+
+    document.body.appendChild(el)
+    try {
+      el.setAttribute('visible', '')
+      cmd.setAttribute('open', '')
+      tour.setAttribute('open', '')
+      unctrl
+        .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      expect(unctrl.hasAttribute('open')).toBe(false)
+      expect(
+        document.querySelectorAll('.oas-portal-tree-select, .oas-portal-command, .oas-portal-tour, .oas-portal-popover')
+          .length,
+      ).toBeGreaterThanOrEqual(5)
+      childEvents.length = 0
+
+      el.removeAttribute('visible')
+      expect(ctrlTs.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded')).toBe('false')
+      expect(unctrl.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded')).toBe('false')
+      expect(cmd.hasAttribute('open')).toBe(false)
+      expect(tour.hasAttribute('open')).toBe(false)
+      expect(boxShadow.querySelector('#shadow-pop')!.hasAttribute('open')).toBe(false)
+      expect(
+        document.querySelectorAll('.oas-portal-tree-select, .oas-portal-command, .oas-portal-tour, .oas-portal-popover')
+          .length,
+        '含 shadow 内自建浮层全部零孤儿宿主',
+      ).toBe(0)
+      expect(childEvents, 'command / tree-select / tour 零误发 open-change / cancel / finish').toEqual([])
+      expect(tourDestroy, 'tour 外部移除 open 按既有契约派发 oas-destroy').toBe(1)
+      expect(document.activeElement, '焦点最终归还 modal 打开前触发器').toBe(opener)
+    } finally {
+      el.remove()
+      opener.remove()
     }
   })
 

@@ -1137,7 +1137,7 @@ test('嵌套 modal 被外层默认 portal 搬移重连后：Tab 回绕 / Enter �
   expect(consoleOf(page)).toEqual([])
 })
 
-test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / tooltip / hover-card 开态直关 modal 零孤儿宿主', async ({
+test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / tree-select 双模 / tooltip / hover-card 开态直关 modal 零孤儿宿主', async ({
   page,
 }) => {
   const items = JSON.stringify([
@@ -1150,10 +1150,12 @@ test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / 
     { label: '苹果', value: 'apple' },
     { label: '香蕉', value: 'banana' },
   ])
+  const treeOptions = JSON.stringify([{ label: '前端', value: 'fe', children: [{ label: '框架', value: 'fw' }] }])
   const modalBody = (p: string) => `
     <oas-breadcrumb id="${p}-bc" collapsed max-items="2" items='${items}'></oas-breadcrumb>
     <oas-popover id="${p}-popover"><button id="${p}-popover-btn" type="button">pop</button><span slot="content">pop 内容</span></oas-popover>
     <oas-select id="${p}-select" options='${options}' placeholder="选择"></oas-select>
+    <oas-tree-select id="${p}-tree-select" options='${treeOptions}' placeholder="选择技术栈"></oas-tree-select>
     <oas-tooltip id="${p}-tooltip" content="提示"><button id="${p}-tooltip-btn" type="button">tip</button></oas-tooltip>
     <oas-hover-card id="${p}-hover-card"><button id="${p}-hover-card-btn" type="button">hc</button><span slot="content">hc 内容</span></oas-hover-card>`
   await openFixture(
@@ -1177,55 +1179,82 @@ test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / 
   }
 
   for (const modalId of ['co-plain', 'co-tl', 'co-off']) {
-    for (const comp of ['breadcrumb', 'popover', 'select', 'tooltip', 'hover-card'] as const) {
+    for (const comp of [
+      'breadcrumb',
+      'popover',
+      'select',
+      'tree-select',
+      'tree-select-ctrl',
+      'tooltip',
+      'hover-card',
+    ] as const) {
       await page.evaluate((id) => document.getElementById(id)!.setAttribute('visible', ''), modalId)
       await page.waitForFunction(dialogReady, modalId)
 
-      const ownerId = `${modalId}-${comp === 'breadcrumb' ? 'bc' : comp}`
-      const pt = await page.evaluate(
-        ({ ownerId, comp }) => {
-          const owner = document.getElementById(ownerId)!
-          const trigger =
-            comp === 'breadcrumb'
-              ? owner.shadowRoot!.querySelector<HTMLElement>('.ellipsis-btn')!
-              : comp === 'select'
-                ? owner.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
-                : owner.querySelector<HTMLElement>('button')!
-          const r = trigger.getBoundingClientRect()
-          return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-        },
-        { ownerId, comp },
-      )
-      if (comp === 'tooltip' || comp === 'hover-card') await page.mouse.move(pt.x, pt.y)
-      else await page.mouse.click(pt.x, pt.y)
+      const isTreeSelect = comp === 'tree-select' || comp === 'tree-select-ctrl'
+      const hostClass = isTreeSelect ? 'tree-select' : comp
+      const ownerId = `${modalId}-${comp === 'breadcrumb' ? 'bc' : isTreeSelect ? 'tree-select' : comp}`
+      if (comp === 'tree-select-ctrl') {
+        await page.evaluate((id) => {
+          const owner = document.getElementById(id)!
+          ;(window as unknown as { __tsOpenChange?: number }).__tsOpenChange = 0
+          owner.addEventListener('oas-open-change', () => {
+            ;(window as unknown as { __tsOpenChange?: number }).__tsOpenChange!++
+          })
+          owner.setAttribute('open', '')
+        }, ownerId)
+      } else {
+        const pt = await page.evaluate(
+          ({ ownerId, comp, isTreeSelect }) => {
+            const owner = document.getElementById(ownerId)!
+            const trigger =
+              comp === 'breadcrumb'
+                ? owner.shadowRoot!.querySelector<HTMLElement>('.ellipsis-btn')!
+                : comp === 'select' || isTreeSelect
+                  ? owner.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
+                  : owner.querySelector<HTMLElement>('button')!
+            const r = trigger.getBoundingClientRect()
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+          },
+          { ownerId, comp, isTreeSelect },
+        )
+        if (comp === 'tooltip' || comp === 'hover-card') await page.mouse.move(pt.x, pt.y)
+        else await page.mouse.click(pt.x, pt.y)
+      }
 
       await page.waitForFunction(
-        ({ ownerId, comp }) => {
+        ({ ownerId, hostClass, comp, isTreeSelect }) => {
           const owner = document.getElementById(ownerId)!
           const opened =
             comp === 'breadcrumb'
               ? owner.shadowRoot!.querySelector('.ellipsis-btn')!.getAttribute('aria-expanded') === 'true'
-              : comp === 'select'
+              : comp === 'select' || isTreeSelect
                 ? owner.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-expanded') === 'true'
                 : owner.hasAttribute('open')
-          return opened && !!document.querySelector(`.oas-portal-${comp}`)
+          return opened && !!document.querySelector(`.oas-portal-${hostClass}`)
         },
-        { ownerId, comp },
+        { ownerId, hostClass, comp, isTreeSelect },
         { timeout: 8000 },
       )
 
-      // 子浮层开着直接关 modal：等关闭动画结束 + 300ms 后零孤儿宿主、零可见浮层
-      await page.evaluate((id) => document.getElementById(id)!.removeAttribute('visible'), modalId)
-      await page.waitForFunction(
-        ({ modalId, comp }) => {
-          const m = document.getElementById(modalId) as HTMLElement & { closing?: boolean }
-          return !m.hasAttribute('visible') && !m.closing && !document.querySelector(`.oas-portal-${comp}`)
+      // 子浮层开着直接关 modal：等关闭动画结束 + 300ms 后零孤儿宿主、零可见浮层、tree-select 零回声事件
+      await page.evaluate(
+        ({ modalId, isTreeSelect }) => {
+          if (isTreeSelect) (window as unknown as { __tsOpenChange?: number }).__tsOpenChange = 0
+          document.getElementById(modalId)!.removeAttribute('visible')
         },
-        { modalId, comp },
+        { modalId, isTreeSelect },
+      )
+      await page.waitForFunction(
+        ({ modalId, hostClass }) => {
+          const m = document.getElementById(modalId) as HTMLElement & { closing?: boolean }
+          return !m.hasAttribute('visible') && !m.closing && !document.querySelector(`.oas-portal-${hostClass}`)
+        },
+        { modalId, hostClass },
         { timeout: 8000 },
       )
       await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 300)))
-      const residue = await page.evaluate(() => {
+      const residue = await page.evaluate((isTreeSelect) => {
         const hosts = [...document.querySelectorAll<HTMLElement>('body > [class*="oas-portal-"]')]
         return {
           hostCount: hosts.length,
@@ -1233,9 +1262,10 @@ test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / 
             const r = h.getBoundingClientRect()
             return r.width > 0 && r.height > 0 && getComputedStyle(h).display !== 'none'
           }).length,
+          tsEvents: isTreeSelect ? ((window as unknown as { __tsOpenChange?: number }).__tsOpenChange ?? -1) : 0,
         }
-      })
-      expect(residue, `${modalId} 直关 ${comp} 后零孤儿宿主`).toEqual({ hostCount: 0, visiblePanels: 0 })
+      }, isTreeSelect)
+      expect(residue, `${modalId} 直关 ${comp} 后零孤儿宿主`).toEqual({ hostCount: 0, visiblePanels: 0, tsEvents: 0 })
     }
   }
   expect(consoleOf(page)).toEqual([])

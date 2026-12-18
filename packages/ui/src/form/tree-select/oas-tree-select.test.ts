@@ -68,6 +68,32 @@ describe('OASTreeSelect prefix/suffix：遮蔽只读 Element.prefix 的 property
     expect(el.hasAttribute('prefix-text')).toBe(false)
     expect(el.hasAttribute('suffix-text')).toBe(false)
   })
+
+  it('open property 静默收起：受控 open 属性与非受控点击展开双模均关闭、拆 portal 宿主且零 oas-open-change', () => {
+    for (const controlled of [true, false]) {
+      const el = new OASTreeSelect()
+      el.setAttribute('options', OPTIONS)
+      const events: boolean[] = []
+      el.addEventListener('oas-open-change', (e) => events.push((e as CustomEvent<{ open: boolean }>).detail.open))
+      document.body.appendChild(el)
+      try {
+        if (controlled) el.setAttribute('open', '')
+        else trigger(el).click()
+        expect(el.open, `${controlled ? '受控' : '非受控'} 已展开`).toBe(true)
+        expect(document.querySelectorAll('.oas-portal-tree-select').length).toBe(1)
+        events.length = 0
+
+        el.open = false
+        expect(el.open).toBe(false)
+        expect(trigger(el).getAttribute('aria-expanded')).toBe('false')
+        expect(document.querySelectorAll('.oas-portal-tree-select').length, 'portal 宿主已拆').toBe(0)
+        expect(el.shadowRoot!.querySelector('.dropdown')!.classList.contains('open')).toBe(false)
+        expect(events, '静默收起不派发 oas-open-change').toEqual([])
+      } finally {
+        el.remove()
+      }
+    }
+  })
 })
 
 describe('OASTreeSelect', () => {
