@@ -58,11 +58,24 @@ async function portalHostState(page: Page, id: string) {
     if (!host) return null
     const card = host.shadowRoot?.querySelector<HTMLElement>('[part="card"]') ?? null
     const r = card?.getBoundingClientRect()
+    const ownerStyle = getComputedStyle(owner)
+    const cardStyle = card ? getComputedStyle(card) : null
+    const source = card?.querySelector<HTMLElement>('[part="source"]') ?? null
+    const cardWidthToken = ownerStyle.getPropertyValue('--oas-citation-card-width').trim()
+    const minCardHeight = cardStyle
+      ? (source?.getBoundingClientRect().height ?? 0) +
+        parseFloat(cardStyle.paddingTop) +
+        parseFloat(cardStyle.paddingBottom) +
+        parseFloat(cardStyle.borderTopWidth) +
+        parseFloat(cardStyle.borderBottomWidth)
+      : 0
     return {
       onBody: host.parentNode === document.body,
       cardInHost: !!card,
       cardInOwner: !!owner.shadowRoot?.querySelector('[part="card"]'),
       card: r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height } : null,
+      cardWidthToken,
+      minCardHeight,
       vw: window.innerWidth,
       vh: window.innerHeight,
     }
@@ -81,12 +94,14 @@ test('portal 逃逸：裁剪卡片内打开挂 body 宿主、几何贴合视口�
   await trigger.click()
   await waitOpen(page, 'cite')
   const host = await portalHostState(page, 'cite')
-  expect(host, '默认 portal 挂 body 宿主').not.toBeNull()
-  expect(host!.onBody, 'portal 宿主直接挂在 document.body').toBe(true)
-  expect(host!.cardInHost, '卡片移入 portal 宿主 shadow').toBe(true)
-  expect(host!.cardInOwner, '卡片不再驻留组件 shadow').toBe(false)
-  expect(host!.card!.width).toBeGreaterThan(0)
-  expect(host!.card!.height).toBeGreaterThan(0)
+  expect(host, '默认 portal 挂 body 宿主').toMatchObject({
+    onBody: true,
+    cardInHost: true,
+    cardInOwner: false,
+  })
+  expect(host!.cardWidthToken, '卡片宽 token 解析为 320px').toBe('320px')
+  expect(host!.card!.width, '卡片宽等于 --oas-citation-card-width').toBeCloseTo(parseFloat(host!.cardWidthToken), 0)
+  expect(host!.card!.height, '卡片高容纳出处内容与内边距').toBeGreaterThanOrEqual(host!.minCardHeight - 1)
   expect(host!.card!.left).toBeGreaterThanOrEqual(0)
   expect(host!.card!.top).toBeGreaterThanOrEqual(0)
   expect(host!.card!.right).toBeLessThanOrEqual(host!.vw)
@@ -154,9 +169,21 @@ test('悬停桥：悬停延迟打开、移入卡片保持打开（跨 portal 宿
     const r = el.getBoundingClientRect()
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
   })
-  // 真实鼠标移入卡片（跨越触发器与卡片间隙）：进入卡片取消关闭，停留 > 桥时长仍保持打开
+  // 真实鼠标移入卡片（跨越触发器与卡片间隙）：进入卡片取消关闭，悬停关闭计时器已清且保持打开
   await page.mouse.move(card.x, card.y, { steps: 6 })
-  await page.waitForTimeout(320)
+  await page.waitForFunction(
+    (citeId) => {
+      const owner = document.getElementById(citeId) as (HTMLElement & { hideTimer?: unknown }) | null
+      if (!owner || !owner.hasAttribute('open')) return false
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
+        (h) => (h as PortalHost).__overlayPortalOwner === owner,
+      )
+      const cardEl = host?.shadowRoot?.querySelector<HTMLElement>('[part="card"]')
+      return !!cardEl && cardEl.matches(':hover') && owner.hideTimer == null
+    },
+    'cite-hover',
+    { timeout: 3000 },
+  )
   const stillOpen = await page.evaluate(() => {
     const owner = document.getElementById('cite-hover')!
     return (owner as HTMLElement).hasAttribute('open')
@@ -440,7 +467,17 @@ test('焦点判定：点击卡内不可聚焦描述文字不误关卡片（可�
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
   })
   await page.mouse.click(descPoint.x, descPoint.y)
-  await page.waitForTimeout(280)
+  // 焦点从触发器迁移完成（未落在触发器上）且卡片仍打开后，再读取稳定状态
+  await page.waitForFunction(
+    (citeId) => {
+      const owner = document.getElementById(citeId)
+      if (!owner || !owner.hasAttribute('open')) return false
+      const trigger = owner.shadowRoot?.querySelector('[part="trigger"]')
+      return !!trigger && owner.shadowRoot?.activeElement !== trigger
+    },
+    'cite-focus',
+    { timeout: 3000 },
+  )
   const afterClick = await page.evaluate(() => {
     const owner = document.getElementById('cite-focus')!
     const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
@@ -508,14 +545,25 @@ test('portal 插槽桥接：description 与默认插槽节点随卡片移入宿�
     extra.textContent = '追加片段'
     owner.appendChild(extra)
   })
-  await page.waitForFunction(() => {
-    const owner = document.getElementById('cite-slots')!
-    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
-      (h) => (h as PortalHost).__overlayPortalOwner === owner,
-    )
-    return !!host?.querySelector('#slot-extra') && !owner.querySelector('#slot-extra')
-  })
-  await page.waitForTimeout(200)
+  // 等待桥接落定：宿主唯一、三个插槽节点各恰一份且组件 light DOM 已搬空
+  await page.waitForFunction(
+    (citeId) => {
+      const owner = document.getElementById(citeId)
+      if (!owner) return false
+      const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')]
+      const host = hosts[0]
+      if (hosts.length !== 1 || !host) return false
+      if (!host.querySelector('#slot-extra') || owner.querySelector('#slot-extra')) return false
+      return (
+        host.querySelectorAll('#slot-desc').length === 1 &&
+        host.querySelectorAll('#slot-body').length === 1 &&
+        host.querySelectorAll('#slot-extra').length === 1 &&
+        !owner.querySelector('[slot], #slot-extra')
+      )
+    },
+    'cite-slots',
+    { timeout: 5000 },
+  )
   const stable = await page.evaluate(() => {
     const hosts = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')]
     const host = hosts[0]
@@ -588,20 +636,21 @@ test('variant 归一（计算样式）：省略 / bogus 呈 number 上标缩小�
 
 test('多出处矮视口：卡片 max-height 约束在视口内、overflow-y auto 且滚动可达最后一条链接', async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 360 })
+  const sources = Array.from({ length: 12 }, (_, i) => ({
+    title: `来源 ${i + 1}`,
+    url: `https://example.com/${i + 1}`,
+    domain: 'example.com',
+    description: `第 ${i + 1} 条出处描述，用于撑高卡片以触发内部滚动与视口高度约束。`,
+  }))
   const errors = await gotoFixture(page, {
     waitFor: ['oas-citation'],
     body: `<div style="padding:12px"><oas-citation id="cite-many" number="1" portal="off"></oas-citation></div>`,
   })
   await up(page, '#cite-many')
-  await page.evaluate(() => {
+  await page.evaluate((list) => {
     const el = document.getElementById('cite-many') as HTMLElement & { sources: unknown }
-    el.sources = Array.from({ length: 12 }, (_, i) => ({
-      title: `来源 ${i + 1}`,
-      url: `https://example.com/${i + 1}`,
-      domain: 'example.com',
-      description: `第 ${i + 1} 条出处描述，用于撑高卡片以触发内部滚动与视口高度约束。`,
-    }))
-  })
+    el.sources = list
+  }, sources)
   await page.locator('#cite-many [part="trigger"]').click()
   await waitOpen(page, 'cite-many')
   const metrics = await page.evaluate(() => {
@@ -631,15 +680,16 @@ test('多出处矮视口：卡片 max-height 约束在视口内、overflow-y aut
     const lr = last.getBoundingClientRect()
     return {
       scrollTop: card.scrollTop,
+      maxScrollTop: card.scrollHeight - card.clientHeight,
       inCard: lr.top >= cr.top - 0.5 && lr.bottom <= cr.bottom + 0.5,
       linkCount: links.length,
       lastHref: last.getAttribute('href'),
     }
   })
-  expect(bottom.scrollTop).toBeGreaterThan(0)
+  expect(bottom.scrollTop, '滚动到底后位于最大滚动偏移').toBe(bottom.maxScrollTop)
   expect(bottom.inCard, '滚动到底部后最后一条链接在卡片可视区内').toBe(true)
-  expect(bottom.linkCount).toBe(12)
-  expect(bottom.lastHref).toBe('https://example.com/12')
+  expect(bottom.linkCount, '每条安全 URL 出处渲染一条外链').toBe(sources.length)
+  expect(bottom.lastHref).toBe(sources[sources.length - 1]!.url)
   expect(errors, `console/pageerror:\n${errors.join('\n')}`).toEqual([])
 })
 
@@ -755,20 +805,22 @@ test('开态追加 description 插槽后卡片位置重算且不溢出视口', a
     desc.textContent = '高描述块'
     owner.appendChild(desc)
   })
+  // 等待高度增长后的重定位几何稳定：卡片增高、顶边上移且底边仍在视口内
   await page.waitForFunction(
-    () => {
+    (baseline: { top: number; height: number }) => {
       const owner = document.getElementById('cite-geo')!
       const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-citation')].find(
         (h) => (h as PortalHost).__overlayPortalOwner === owner,
       )
       const card = host?.shadowRoot?.querySelector<HTMLElement>('[part="card"]')
       const descWrap = card?.querySelector<HTMLElement>('.desc-slot')
-      return !!card && !!descWrap && !descWrap.hasAttribute('hidden') && card.getBoundingClientRect().height > 120
+      if (!card || !descWrap || descWrap.hasAttribute('hidden')) return false
+      const r = card.getBoundingClientRect()
+      return r.height > baseline.height && r.top < baseline.top && r.bottom <= window.innerHeight + 0.5
     },
-    null,
+    { top: before.top, height: before.height },
     { timeout: 5000 },
   )
-  await page.waitForTimeout(80)
   const after = await readCard()
   expect(after.height).toBeGreaterThan(before.height + 60)
   expect(after.top, '高度增加后卡片顶边上移（位置已重算）').toBeLessThan(before.top - 30)

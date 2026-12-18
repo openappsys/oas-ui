@@ -79,11 +79,19 @@ describe('oas-citation', () => {
     expect(trigger.getAttribute('aria-label')).toBe('引用 1：OAS-UI 工程规范')
     // ui-spec §2.3：启用态不输出 aria-disabled="false"（仅禁用态设 true）
     expect(trigger.hasAttribute('aria-disabled')).toBe(false)
-    expect(el.shadowRoot!.querySelector('[part="host"]')).not.toBeNull()
+    const hostPart = el.shadowRoot!.querySelector('[part="host"]')
+    expect(hostPart?.tagName).toBe('SPAN')
+    expect(hostPart?.classList.contains('root')).toBe(true)
     expect(el.shadowRoot!.querySelector('[part="number"]')!.textContent).toBe('1')
-    expect(el.shadowRoot!.querySelector('[part="icon"]')).not.toBeNull()
-    expect(el.shadowRoot!.querySelector('[part="label"]')).not.toBeNull()
-    expect(el.shadowRoot!.querySelector('[part="card"]')).not.toBeNull()
+    const iconPart = el.shadowRoot!.querySelector('[part="icon"]')
+    expect(iconPart?.tagName).toBe('SPAN')
+    expect(iconPart?.getAttribute('aria-hidden')).toBe('true')
+    const labelPart = el.shadowRoot!.querySelector('[part="label"]')
+    expect(labelPart?.tagName).toBe('SPAN')
+    const cardPart = el.shadowRoot!.querySelector('[part="card"]')
+    expect(cardPart?.tagName).toBe('DIV')
+    expect(cardPart?.getAttribute('role')).toBe('dialog')
+    expect(cardPart?.getAttribute('tabindex')).toBe('-1')
     const css = el.shadowRoot!.querySelector('style')!.textContent!
     // 默认 :host 即 number 上标样式；label 由归一后的 data-variant 覆盖
     expect(css).toContain('vertical-align: super')
@@ -107,8 +115,11 @@ describe('oas-citation', () => {
     }
     const labelStyle = getComputedStyle(label)
     expect(labelStyle.verticalAlign).toBe('baseline')
-    // 注：happy-dom 对 :host 级联的 font-size:inherit 解析不精确，label 与 parent 字号一致性由三引擎 e2e 断言覆盖
-    expect(parseFloat(labelStyle.fontSize)).toBeGreaterThan(0)
+    // happy-dom 对 :host 级联的 font-size:inherit 解析不精确（与宿主字号一致由三引擎 e2e 断言），
+    // 这里断言 label 规则显式声明继承且行高回到 normal
+    expect(labelStyle.lineHeight).toBe('normal')
+    const labelCss = label.shadowRoot!.querySelector('style')!.textContent!
+    expect(labelCss).toMatch(/:host\(\[data-variant="label"\]\)\s*\{[^}]*font-size:\s*inherit/)
   })
 
   it('number：显式值优先，缺省按出处数量兜底；property 写回 attribute', () => {
@@ -443,11 +454,14 @@ describe('oas-citation', () => {
     triggerOf(multi).click()
     const sourceIcon = cardOf(multi).querySelector<HTMLElement>('.source-icon')!
     const sourceImg = sourceIcon.querySelector<HTMLImageElement>('img')!
-    expect(sourceImg).not.toBeNull()
+    expect(sourceImg.tagName).toBe('IMG')
+    expect(sourceImg.getAttribute('src')).toBe('https://example.com/x.png')
     expect(sourceIcon.querySelector('svg')).toBeNull()
     sourceImg.dispatchEvent(new Event('error'))
     expect(sourceIcon.querySelector('img')).toBeNull()
-    expect(sourceIcon.querySelector('svg')).not.toBeNull()
+    const fallbackSvg = sourceIcon.querySelector('svg')
+    expect(fallbackSvg?.getAttribute('class')).toBe('icon-svg icon-svg-link')
+    expect(fallbackSvg?.getAttribute('viewBox')).toBe('0 0 16 16')
   })
 
   it('悬停延迟开合 + 进入卡片取消关闭 + 键盘聚焦打开', () => {
@@ -733,7 +747,9 @@ describe('oas-citation', () => {
     const el = mount({ source: JSON.stringify(SOURCE) })
     triggerOf(el).click()
     const host = findPortalHost(el)
-    expect(host).not.toBeNull()
+    expect(host?.tagName).toBe('DIV')
+    expect(host?.hasAttribute('data-oas-citation-portal')).toBe(true)
+    expect(host?.classList.contains('oas-portal-citation')).toBe(true)
     expect(host!.parentNode).toBe(document.body)
     expect(host!.shadowRoot!.contains(cardOf(el))).toBe(true)
     expect(el.shadowRoot!.contains(cardOf(el))).toBe(false)
@@ -745,7 +761,9 @@ describe('oas-citation', () => {
 
     // 再开后直接断连：会话销毁、宿主零残留、卡片还原
     triggerOf(el).click()
-    expect(findPortalHost(el)).not.toBeNull()
+    const reopened = findPortalHost(el)
+    expect(reopened?.hasAttribute('data-oas-citation-portal')).toBe(true)
+    expect(reopened?.parentNode).toBe(document.body)
     el.remove()
     expect(document.querySelectorAll('.oas-portal-citation').length).toBe(0)
     expect(el.shadowRoot!.contains(cardOf(el))).toBe(true)
@@ -765,7 +783,8 @@ describe('oas-citation', () => {
     const appended = mount({ source: JSON.stringify(SOURCE), 'append-to': '#citation-target' })
     triggerOf(appended).click()
     const host = findPortalHost(appended)
-    expect(host).not.toBeNull()
+    expect(host?.tagName).toBe('DIV')
+    expect(host?.hasAttribute('data-oas-citation-portal')).toBe(true)
     expect(host!.parentNode).toBe(target)
     // 目标未命中回退原位
     const missing = mount({ source: JSON.stringify(SOURCE), 'append-to': '#does-not-exist' })
@@ -814,9 +833,11 @@ describe('oas-citation', () => {
     )
     triggerOf(el).click()
     const host = findPortalHost(el)
-    expect(host).not.toBeNull()
-    expect(host!.querySelector('#cite-desc')).not.toBeNull()
-    expect(host!.querySelector('#cite-body')).not.toBeNull()
+    expect(host?.hasAttribute('data-oas-citation-portal')).toBe(true)
+    expect(host?.querySelector('#cite-desc')?.tagName).toBe('P')
+    expect(host?.querySelector('#cite-desc')?.textContent).toBe('插槽描述')
+    expect(host?.querySelector('#cite-body')?.tagName).toBe('SPAN')
+    expect(host?.querySelector('#cite-body')?.textContent).toBe('引用片段')
     expect(el.querySelector('#cite-desc')).toBeNull()
     expect(cardOf(el).getAttribute('aria-hidden')).toBe('false')
 
@@ -846,9 +867,10 @@ describe('oas-citation', () => {
 
     triggerOf(el).click()
     const host = findPortalHost(el)!
-    expect(host.querySelector('#direct-desc')).not.toBeNull()
+    expect(host.querySelector('#direct-desc')?.textContent).toBe('直接描述')
     expect(host.querySelector('#nested-desc')).toBeNull()
-    expect(el.querySelector('#nested-desc')).not.toBeNull()
+    expect(el.querySelector('#nested-desc')?.parentElement).toBe(nested)
+    expect(el.querySelector('#nested-desc')?.textContent).toBe('嵌套同名')
     expect(host.querySelector('style')).toBeNull()
     expect(styleEl.parentNode).toBe(el)
   })
@@ -859,7 +881,9 @@ describe('oas-citation', () => {
     triggerOf(el).click()
     await flushSlotChange()
     const host = findPortalHost(el)!
-    expect(host.querySelector('[slot="description"]')).not.toBeNull()
+    const bridgedDesc = host.querySelector('[slot="description"]')
+    expect(bridgedDesc?.tagName).toBe('P')
+    expect(bridgedDesc?.textContent).toBe('初始描述')
     const afterOpen = spy.mock.calls.length
 
     const extra = document.createElement('span')
@@ -867,7 +891,9 @@ describe('oas-citation', () => {
     extra.textContent = '追加片段'
     el.appendChild(extra)
     await flushSlotChange()
-    expect(host.querySelector('#extra-slot')).not.toBeNull()
+    const extraSlot = host.querySelector('#extra-slot')
+    expect(extraSlot?.tagName).toBe('SPAN')
+    expect(extraSlot?.textContent).toBe('追加片段')
     expect(el.querySelector('#extra-slot')).toBeNull()
     const afterBridge = spy.mock.calls.length
     await new Promise((r) => setTimeout(r, 30))

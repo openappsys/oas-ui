@@ -450,6 +450,15 @@ describe('OASHoverCard', () => {
     expect(target.querySelector('[data-oas-hover-card-portal]')).toBeNull()
   })
 
+  it('append-to 非法选择器：不抛 SyntaxError、回落原位且不建 portal 宿主', async () => {
+    const el = mount({ open: '', 'append-to': ':::' })
+    await Promise.resolve()
+    expect(hostOfCard(el)).toBeUndefined()
+    expect(el.shadowRoot!.contains(card(el))).toBe(true)
+    expect(card(el).getAttribute('aria-hidden')).toBe('false')
+    expect(el.hasAttribute('open')).toBe(true)
+  })
+
   it('append-to + slot 富内容：slotted 节点桥接到 portal host light DOM（跨 host 分配不断供）', async () => {
     const target = document.createElement('div')
     target.id = 'hc-target-2'

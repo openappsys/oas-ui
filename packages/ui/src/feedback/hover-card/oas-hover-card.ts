@@ -1,7 +1,7 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { bindCoarseTap, clickIgnorable } from '../../shared/coarse-tap.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
-import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { mountOverlayPortal, resolvePortalTarget, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
 import { getViewportRect } from '../../overlay/floating/index.js'
 import { isRtl } from '../../shared/direction.js'
@@ -967,26 +967,18 @@ export class OASHoverCard extends OASElement {
    * 继承排版上下文（direction/font/color/line-height）转发与显式层级账本入账。
    * 关闭/未配置时拆会话（卡片移回原 shadow、slot 节点还原、宿主移除）。
    */
-  /** portal 开关：缺省开启；`portal="off"`（大小写不敏感）回退原位（显式 append-to 优先） */
-  private portalOn(): boolean {
-    return this.getAttr('portal', 'on').trim().toLowerCase() !== 'off'
-  }
-
   private syncPortal(): void {
-    const sel = this.getAttr('append-to', '').trim()
-    const hasExplicitTarget = sel !== ''
-    // 显式 append-to 优先；未设 append-to 时仅「打开 + portalOn + 直连 document」挂自动目标宿主
+    // 显式 append-to 优先；未设 append-to 时仅「打开 + portal 开启 + 直连 document」挂自动目标宿主
     // （省略 target，走 resolveDefaultPortalTarget + 全屏自动迁移账本），否则回退原位
-    const explicitTarget = hasExplicitTarget
-      ? sel === 'body'
-        ? document.body
-        : (document.querySelector(sel) as HTMLElement | null)
-      : null
-    if (
-      !this.card ||
-      !this.hasAttr('open') ||
-      (hasExplicitTarget ? !explicitTarget : !this.portalOn() || this.getRootNode() !== document)
-    ) {
+    const card = this.card
+    const { target: explicitTarget, usePortal } = resolvePortalTarget(
+      this,
+      this.getAttr('append-to', ''),
+      this.getAttr('portal', 'on'),
+    )
+    const isOpen = this.hasAttr('open')
+    const portalActive = card !== null && isOpen && usePortal
+    if (!portalActive || !card) {
       this.destroyPortal()
       return
     }
@@ -1008,7 +1000,7 @@ export class OASHoverCard extends OASElement {
       const session = mountOverlayPortal({
         component: 'hover-card',
         style: STYLE,
-        panel: this.card,
+        panel: card,
         owner: this,
         ...(explicitTarget ? { target: explicitTarget } : {}),
         zIndex: 'calc(var(--oas-z-index-base, 0) + var(--oas-z-tooltip, 1080))',
