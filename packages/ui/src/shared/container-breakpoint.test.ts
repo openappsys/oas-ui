@@ -314,7 +314,7 @@ describe('container-breakpoint', () => {
     ).toBe(expectedReads.length)
   })
 
-  it('observeInlineSize：同一容器多订阅者（grid-item 模式）首订阅写 DOM 后，后续订阅读缓存不再触发 gBCR', () => {
+  it('observeInlineSize：同一容器多订阅者（grid-item 模式）首订阅回调写 DOM（mock setAttribute）后，后续订阅读缓存不再触发 gBCR', () => {
     const { fire } = stubResizeObserver()
     const container = document.createElement('div')
     document.body.appendChild(container)

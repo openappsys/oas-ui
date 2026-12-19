@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { computePosition, getViewport } from './index.js'
 import { getViewportRect } from './floating.js'
 
@@ -268,6 +268,11 @@ function restoreVisualViewport(): void {
   window.innerHeight = savedH
 }
 
+// 兜底还原：任一用例中途断言失败也不把 visualViewport 桩泄漏给后续用例
+afterEach(() => {
+  restoreVisualViewport()
+})
+
 describe('getViewport 碰撞边界视口', () => {
   it('visualViewport 存在且 width/height > 0：返回其值（含浮点原值，不取整）', () => {
     stubVisualViewport({ width: 375.5, height: 553.25 } as VisualViewport)
@@ -401,12 +406,21 @@ describe('computePosition 可视视口偏移（捏合缩放/软键盘推移可�
     } as VisualViewport)
     const vp = getViewportRect()
     expect(vp).toEqual({ width: 400, height: 350, offsetLeft: 120, offsetTop: 80 })
-    // scale=1 但同可视矩形的读数：二者定位结果必须逐像素一致（边界只由可视矩形决定）
-    const sameRectVp = { width: 400, height: 350, offsetLeft: 120, offsetTop: 80 }
+    // 真实 scale=1 对照：同可视矩形、同偏移、仅 scale 不同——computePosition 只看可视矩形，
+    // 不读 scale、不重复乘除缩放比，二者定位结果必须逐像素一致
+    stubVisualViewport({
+      width: 400,
+      height: 350,
+      offsetLeft: 120,
+      offsetTop: 80,
+      scale: 1,
+    } as VisualViewport)
+    const unzoomedVp = getViewportRect()
+    expect(unzoomedVp).toEqual(vp)
     const popup = rect(0, 0, 200, 120)
     for (const anchor of [rect(500, 450, 100, 40), rect(20, 10, 100, 40)]) {
       const pos = computePosition(anchor, popup, 'bottom-start', vp, 8, true)
-      const baseline = computePosition(anchor, popup, 'bottom-start', sameRectVp, 8, true)
+      const baseline = computePosition(anchor, popup, 'bottom-start', unzoomedVp, 8, true)
       expect(pos).toEqual(baseline)
       expect(pos.left, '左缘不越出可视带左缘 120').toBeGreaterThanOrEqual(120)
       expect(pos.left + popup.width, '右缘不越出可视带右缘 520').toBeLessThanOrEqual(520)
@@ -425,7 +439,6 @@ describe('computePosition 可视视口偏移（捏合缩放/软键盘推移可�
       left: 124,
       placement: 'bottom-start',
     })
-    restoreVisualViewport()
   })
 })
 
