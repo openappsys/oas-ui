@@ -86,7 +86,7 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
   interface ChevronState {
     m: Matrix2D | null
     running: boolean
-    hasDuration: boolean
+    durationMs: number
   }
   await page.evaluate(() => {
     const el = document.querySelector('oas-category#category-demo')!
@@ -96,28 +96,41 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
       if (!node) return null
       const cs = getComputedStyle(node)
       const running = node.getAnimations().some((a) => a.playState === 'running' || a.pending)
-      const hasDuration = cs.transitionDuration.split(',').some((d) => Number.parseFloat(d) > 0)
-      if (cs.transform === 'none') return { m: [1, 0, 0, 1, 0, 0], running, hasDuration }
+      const toMs = (v: string): number => {
+        const n = Number.parseFloat(v)
+        if (!Number.isFinite(n) || n <= 0) return 0
+        return v.trim().endsWith('ms') ? n : n * 1000
+      }
+      const durations = cs.transitionDuration.split(',').map(toMs)
+      const delays = cs.transitionDelay.split(',').map(toMs)
+      const durationMs = Math.max(0, ...durations.map((d, i) => d + (delays[i] ?? delays[0] ?? 0)))
+      if (cs.transform === 'none') return { m: [1, 0, 0, 1, 0, 0], running, durationMs }
       const matrixBody = /^matrix\(([^)]+)\)$/.exec(cs.transform)?.[1]
       const parts = matrixBody?.split(',').map((s) => Number.parseFloat(s.trim()))
       const m = parts && parts.length === 6 && parts.every((n) => Number.isFinite(n)) ? parts : null
-      return { m, running, hasDuration }
+      return { m, running, durationMs }
     }
   })
   const readChevron = () =>
     page.evaluate(() => (window as unknown as { __readChevron: () => ChevronState | null }).__readChevron())
 
   // 等 transform 收敛且静息后对矩阵 6 个分量做精确几何判定（浮点舍入容差 1e-3）。
-  // requireTransition=true 时（节点持久存在、仅切 dir 触发镜像过渡），非零时长下须先观察到
-  // running，避免把过渡起步前暴露的目标态当作已落定、随后在采样时读到过渡中间帧。
+  // requireTransition=true 时（节点持久存在、仅切 dir 触发镜像过渡）：优先以「观测到 running
+  // 后静息」为准；若首次采样往返晚于过渡时长（错过 running），则以「已过完整过渡窗口 +
+  // 连续 2 次采样稳定到位」兜底收敛，既防起步前暴露的目标态提前放行，又杜绝死等。
   const EPS = 1e-3
   const waitSettledMatrix = async (target: 'identity' | 'flipped', requireTransition: boolean): Promise<Matrix2D> => {
+    const pollStart = Date.now()
     let sawRunning = false
+    let stableCount = 0
     await expect
       .poll(
         async () => {
           const s = await readChevron()
-          if (!s?.m) return false
+          if (!s?.m) {
+            stableCount = 0
+            return false
+          }
           if (s.running) sawRunning = true
           const [a, b, c, d, e, f] = s.m
           const angleMatch =
@@ -125,10 +138,15 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
               ? Math.abs(a - 1) <= EPS && Math.abs(d - 1) <= EPS
               : Math.abs(a + 1) <= EPS && Math.abs(d + 1) <= EPS
           const zeroOffDiag = Math.abs(b) <= EPS && Math.abs(c) <= EPS && Math.abs(e) <= EPS && Math.abs(f) <= EPS
-          const transitionReady = !requireTransition || sawRunning || !s.hasDuration
-          return angleMatch && zeroOffDiag && !s.running && transitionReady
+          if (!angleMatch || !zeroOffDiag || s.running) {
+            stableCount = 0
+            return false
+          }
+          stableCount++
+          if (!requireTransition || sawRunning || s.durationMs <= 0) return true
+          return Date.now() - pollStart >= s.durationMs && stableCount >= 2
         },
-        { timeout: 3000 },
+        { timeout: 3000, intervals: [16, 50, 100, 100] },
       )
       .toBe(true)
     return (await readChevron())!.m!

@@ -43,38 +43,54 @@ test('time-picker 移动端：底部抽屉贴视口底展开 + 时间列可交�
       null,
       { timeout: 5000 },
     )
-    // 等底部抽屉升起动画真正起步并落定后再量几何，避免量到动画中途或起步前窗口：
+    // 等底部抽屉升起动画真正落定后再量几何，避免量到动画中途或起步前窗口：
     // 合成器加速的 transform 过渡在起步提交前，主线程几何可能先暴露目标态（bottom ≈ vh），
     // 只看「贴底 <1px」会提前放行、随后在 evaluate 采到起步帧（bottom - vh ≈ 面板全高）。
-    // 故非零过渡时长下须先观察到动画运行（running/pending），再等动画全静息、transform 收敛且贴底。
+    // 优先以「观测到 running 后静息」为准；若首次采样往返晚于过渡时长（错过 running），
+    // 则以「已过完整过渡窗口 + 连续 2 次采样稳定贴底」兜底收敛，既不提前放行也不死等。
+    const sheetPollStart = Date.now()
     let sawSheetRunning = false
+    let sheetStableCount = 0
     await expect
       .poll(
         async () => {
           const s = await host.evaluate((el) => {
             const sheet = el.shadowRoot!.querySelector('oas-bottom-sheet') as HTMLElement
             const panel = sheet.shadowRoot!.querySelector('.sheet') as HTMLElement
+            const cs = getComputedStyle(panel)
             const running = panel.getAnimations().some((a) => a.playState === 'running' || a.pending)
-            const hasDuration = getComputedStyle(panel)
-              .transitionDuration.split(',')
-              .some((d) => Number.parseFloat(d) > 0)
+            const toMs = (v: string): number => {
+              const n = Number.parseFloat(v)
+              if (!Number.isFinite(n) || n <= 0) return 0
+              return v.trim().endsWith('ms') ? n : n * 1000
+            }
+            const durations = cs.transitionDuration.split(',').map(toMs)
+            const delays = cs.transitionDelay.split(',').map(toMs)
+            const durationMs = Math.max(0, ...durations.map((d, i) => d + (delays[i] ?? delays[0] ?? 0)))
             const rect = panel.getBoundingClientRect()
-            const tf = getComputedStyle(panel).transform
             return {
               open: sheet.hasAttribute('open'),
               running,
-              hasDuration,
+              durationMs,
               height: rect.height,
-              identity: tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)',
+              identity: cs.transform === 'none' || cs.transform === 'matrix(1, 0, 0, 1, 0, 0)',
               bottomGap: Math.abs(rect.bottom - window.innerHeight),
             }
           })
           if (s.running) sawSheetRunning = true
+          const atTarget = s.open && !s.running && s.height > 0 && s.identity && s.bottomGap < 1
+          if (!atTarget) {
+            sheetStableCount = 0
+            return false
+          }
+          sheetStableCount++
           return (
-            s.open && !s.running && (sawSheetRunning || !s.hasDuration) && s.height > 0 && s.identity && s.bottomGap < 1
+            sawSheetRunning ||
+            s.durationMs <= 0 ||
+            (Date.now() - sheetPollStart >= s.durationMs && sheetStableCount >= 2)
           )
         },
-        { timeout: 5000 },
+        { timeout: 5000, intervals: [16, 50, 100, 100] },
       )
       .toBe(true)
     const info = await host.evaluate((el) => {

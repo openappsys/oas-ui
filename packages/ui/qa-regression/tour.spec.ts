@@ -254,55 +254,67 @@ test('tour 目标在视口外首次打开：滚动期间弹窗隐藏（不闪现
     }
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('scrollend', onScrollEnd)
-    const tick = () => {
-      if (!running) return
-      frameSamples.push(snap())
+    try {
+      const tick = () => {
+        if (!running) return
+        frameSamples.push(snap())
+        requestAnimationFrame(tick)
+      }
       requestAnimationFrame(tick)
+      const btn = [...document.querySelectorAll<HTMLElement>('oas-button')].find(
+        (x) => x.textContent.trim() === '高亮区可交互',
+      )!
+      btn.click()
+      // open → update 同步执行完毕：目标需平滑滚动带入视口时此刻已进入定位待定隐藏态
+      const pendingAtOpen = popup.classList.contains('oas-tour-pending')
+      // 等「滚动停止 + 弹窗已定位显示」终态收敛（条件等待替代固定 2500ms 定时器）：
+      // 组件在 scrollend 回调里重定位并移除 pending，故滚动路径下 shown 以 scrollend 已派发为前提；
+      // 收敛要求 scrollend 后位置再稳定 1 帧，或无净滚动（未进待定）时位置连续 3 帧静止且已显示。
+      const deadline = performance.now() + 5000
+      let lastY = window.scrollY
+      let stableFrames = 0
+      while (performance.now() < deadline) {
+        await new Promise((r) => requestAnimationFrame(r))
+        const y = window.scrollY
+        const shown =
+          !popup.classList.contains('oas-tour-pending') &&
+          parseFloat(getComputedStyle(popup).opacity) === 1 &&
+          popup.getAttribute('data-placement') != null
+        if (y === lastY && shown) stableFrames++
+        else stableFrames = 0
+        lastY = y
+        if (shown && ((scrollEndSeen && stableFrames >= 1) || stableFrames >= 3)) break
+      }
+      return { startY, pendingAtOpen, scrollSamples, frameSamples, settled: snap() }
+    } finally {
+      running = false
+      window.removeEventListener('scroll', onScroll, { capture: true })
+      window.removeEventListener('scrollend', onScrollEnd)
     }
-    requestAnimationFrame(tick)
-    const btn = [...document.querySelectorAll<HTMLElement>('oas-button')].find(
-      (x) => x.textContent.trim() === '高亮区可交互',
-    )!
-    btn.click()
-    // open → update 同步执行完毕：目标需平滑滚动带入视口时此刻已进入定位待定隐藏态
-    const pendingAtOpen = popup.classList.contains('oas-tour-pending')
-    // 等「滚动停止 + 弹窗已定位显示」终态收敛（条件等待替代固定 2500ms 定时器）：
-    // scrollend 已触发且位置稳定 1 帧，或位置连续 3 帧静止（兼容无 scrollend 环境），且弹窗已显示
-    const deadline = performance.now() + 5000
-    let lastY = window.scrollY
-    let stableFrames = 0
-    while (performance.now() < deadline) {
-      await new Promise((r) => requestAnimationFrame(r))
-      const y = window.scrollY
-      const shown =
-        !popup.classList.contains('oas-tour-pending') &&
-        parseFloat(getComputedStyle(popup).opacity) === 1 &&
-        popup.getAttribute('data-placement') != null
-      if (y === lastY && shown) stableFrames++
-      else stableFrames = 0
-      lastY = y
-      if (shown && y === lastY && ((scrollEndSeen && stableFrames >= 1) || stableFrames >= 3)) break
-    }
-    running = false
-    window.removeEventListener('scroll', onScroll, { capture: true })
-    window.removeEventListener('scrollend', onScrollEnd)
-    return { startY, pendingAtOpen, scrollSamples, frameSamples, settled: snap() }
   })
 
   // 不变量断言（环境自适应）：弹窗绝不在「滚动途中」以错位位置可见。
-  // 瞬跳（无平滑滚动过程）时 pending 窗口合法塌缩；有动画滚动的环境则必须观察到中间滚动位置，
-  // 且滚动期间每一条 scroll 事件与每一个中间帧弹窗都保持隐藏。
+  // 中间位置取 scroll 事件与 rAF 帧的并集（严格位于起终点之间），避免两通道观测能力不一致
+  // 导致「rAF 采到中间帧、scroll 事件被合并且反之」时误判无中间位置。
+  // 一次性瞬跳到终点（无中间帧、pending 窗口合法塌缩）不强制要求中间位置；
+  // 凡进入滚动待定或多步滚动的过程，scrollend 前的每一条 scroll 事件与每一个中间帧都必须隐藏。
   const finalY = settled.scrollY
   const lo = Math.min(startY, finalY)
   const hi = Math.max(startY, finalY)
-  const midScroll = scrollSamples.filter((s) => s.scrollY > lo && s.scrollY < hi)
-  const animated = pendingAtOpen || midScroll.length > 0 || frameSamples.some((s) => s.scrollY > lo && s.scrollY < hi)
+  const midPositions = new Set(
+    [...scrollSamples, ...frameSamples].filter((s) => s.scrollY > lo && s.scrollY < hi).map((s) => s.scrollY),
+  )
+  const preEndAdvancedOffsets = new Set(
+    scrollSamples.filter((s) => s.beforeScrollEnd && s.scrollY !== startY).map((s) => s.scrollY),
+  )
+  const animated = hi > lo && (midPositions.size > 0 || preEndAdvancedOffsets.size > 1)
   if (animated) {
-    // 中间帧数只作「确实观察到动画滚动」的前置信号；真不变量是下方「每个滚动途中采样都隐藏」。
     expect(
-      new Set(midScroll.map((s) => s.scrollY)).size,
+      midPositions.size,
       '平滑滚动期间应至少观察到一个中间滚动位置（帧数随浏览器滚动实现与采样疏密不同）',
     ).toBeGreaterThanOrEqual(1)
+  }
+  if (pendingAtOpen || animated) {
     // scrollend 之前的每一条 scroll 事件（含抵达终点、尚未 scrollend 的最后一跳）弹窗都必须隐藏
     for (const s of scrollSamples.filter((s) => s.beforeScrollEnd || (s.scrollY > lo && s.scrollY < hi))) {
       expect(s.pending || s.opacity < 0.1, `滚动事件帧（scrollY=${s.scrollY}）弹窗应隐藏（pending 或近透明）`).toBe(

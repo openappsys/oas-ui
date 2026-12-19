@@ -47,9 +47,11 @@ test('scroll-area 横向可滚：滚轮增量横向滚动 + 横向/纵向 thumb 
         const maxScroll = vp.scrollWidth - vp.clientWidth
         if (maxScroll <= 0) return false
         const thumbW = thumb.getBoundingClientRect().width
-        const travel = track.clientWidth - thumbW
-        if (travel <= 0) return false
-        const expectedLeft = travel * (Math.abs(vp.scrollLeft) / maxScroll)
+        // 与 oas-scroll-area.syncThumbs 同源：maxLeft = clientWidth - thumbW
+        // （不能用 track.clientWidth——.track-h 左右各内缩 2px，宽视口下会产生 4px×ratio 系统偏差）
+        const maxLeft = vp.clientWidth - thumbW
+        if (maxLeft <= 0) return false
+        const expectedLeft = maxLeft * (Math.abs(vp.scrollLeft) / maxScroll)
         const actualLeft = thumb.getBoundingClientRect().left - track.getBoundingClientRect().left
         return Math.abs(actualLeft - expectedLeft) <= 1 && getComputedStyle(track).pointerEvents !== 'none'
       }),
