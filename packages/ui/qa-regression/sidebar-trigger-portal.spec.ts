@@ -9,19 +9,38 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** 等待抽屉面板真实可见且滑入落定（visibility 先行翻转，transform 过渡 180ms 未完时读几何会拿到滑出位） */
 async function waitDrawerVisible(page: Page, edge: 'left' | 'right' = 'left'): Promise<void> {
-  await page.waitForFunction(
-    ([e]) => {
-      // WebKit 亚像素负零归一：Math.round(-0.00001) 产出 -0（Object.is(-0, 0) 为 false），-0 + 0 === 0 归一为 +0
-      const round0 = (n: number): number => Math.round(n) + 0
-      const host = document.querySelector('.oas-portal-sidebar-drawer')
-      const p = host?.shadowRoot?.querySelector('.panel')
-      if (!p || getComputedStyle(p).visibility !== 'visible') return false
-      const r = p.getBoundingClientRect()
-      return e === 'left' ? round0(r.left) === 0 : round0(r.right) === window.innerWidth
-    },
-    [edge] as ['left' | 'right'],
-    { timeout: 5000 },
-  )
+  let sawRunning = false
+  let stableFrames = 0
+  await expect
+    .poll(
+      async () => {
+        const s = await page.evaluate((e) => {
+          const host = document.querySelector('.oas-portal-sidebar-drawer')
+          const p = host?.shadowRoot?.querySelector<HTMLElement>('.panel')
+          if (!p) return null
+          const cs = getComputedStyle(p)
+          const r = p.getBoundingClientRect()
+          // WebKit 亚像素负零归一：Math.round(-0.00001) 产出 -0（Object.is(-0, 0) 为 false），-0 + 0 === 0 归一为 +0
+          const round0 = (n: number): number => Math.round(n) + 0
+          return {
+            visible: cs.visibility === 'visible',
+            running: p.getAnimations().some((a) => a.playState === 'running' || a.pending),
+            hasDuration: cs.transitionDuration.split(',').some((d) => Number.parseFloat(d) > 0),
+            atEdge: e === 'left' ? round0(r.left) === 0 : round0(r.right) === window.innerWidth,
+            sized: r.width > 0 && r.height > 0,
+          }
+        }, edge)
+        if (s?.running) sawRunning = true
+        if (!s?.visible || !s.sized || !s.atEdge || s.running) stableFrames = 0
+        else stableFrames++
+        // 合成器过渡起步前主线程可能先暴露目标态（left/right 已达边但过渡尚未起步）：
+        // 非零过渡时长下须先观测到 running 再静息；无过渡路径（如开态热切 portal off→on，
+        // 面板本就在目标位）则须连续 2 次采样稳定，跨过一次帧边界再确认，避免提前放行。
+        return !!s?.visible && s.sized && s.atEdge && !s.running && (sawRunning || !s.hasDuration || stableFrames >= 2)
+      },
+      { timeout: 5000, intervals: [16, 50, 100, 250] },
+    )
+    .toBe(true)
 }
 
 /** 触发钮 portal 宿主（按设施写入的 owner 反向引用精确归属，不用类名 querySelector 歧义取） */

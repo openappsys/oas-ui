@@ -43,17 +43,40 @@ test('time-picker 移动端：底部抽屉贴视口底展开 + 时间列可交�
       null,
       { timeout: 5000 },
     )
-    // 等底部抽屉升起动画落定（transform 收敛、面板贴视口底）后再量几何，避免量到动画中途
-    await page.waitForFunction(
-      () => {
-        const root = document.querySelector('oas-time-picker')!.shadowRoot!
-        const sheet = root.querySelector('oas-bottom-sheet') as HTMLElement
-        const panel = sheet.shadowRoot!.querySelector('.sheet') as HTMLElement
-        return Math.abs(panel.getBoundingClientRect().bottom - window.innerHeight) < 1
-      },
-      null,
-      { timeout: 5000 },
-    )
+    // 等底部抽屉升起动画真正起步并落定后再量几何，避免量到动画中途或起步前窗口：
+    // 合成器加速的 transform 过渡在起步提交前，主线程几何可能先暴露目标态（bottom ≈ vh），
+    // 只看「贴底 <1px」会提前放行、随后在 evaluate 采到起步帧（bottom - vh ≈ 面板全高）。
+    // 故非零过渡时长下须先观察到动画运行（running/pending），再等动画全静息、transform 收敛且贴底。
+    let sawSheetRunning = false
+    await expect
+      .poll(
+        async () => {
+          const s = await host.evaluate((el) => {
+            const sheet = el.shadowRoot!.querySelector('oas-bottom-sheet') as HTMLElement
+            const panel = sheet.shadowRoot!.querySelector('.sheet') as HTMLElement
+            const running = panel.getAnimations().some((a) => a.playState === 'running' || a.pending)
+            const hasDuration = getComputedStyle(panel)
+              .transitionDuration.split(',')
+              .some((d) => Number.parseFloat(d) > 0)
+            const rect = panel.getBoundingClientRect()
+            const tf = getComputedStyle(panel).transform
+            return {
+              open: sheet.hasAttribute('open'),
+              running,
+              hasDuration,
+              height: rect.height,
+              identity: tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)',
+              bottomGap: Math.abs(rect.bottom - window.innerHeight),
+            }
+          })
+          if (s.running) sawSheetRunning = true
+          return (
+            s.open && !s.running && (sawSheetRunning || !s.hasDuration) && s.height > 0 && s.identity && s.bottomGap < 1
+          )
+        },
+        { timeout: 5000 },
+      )
+      .toBe(true)
     const info = await host.evaluate((el) => {
       const root = el.shadowRoot!
       const sheet = root.querySelector('oas-bottom-sheet')!
