@@ -25,6 +25,7 @@
 | [**废弃 API 迁移检查与安全修复**](./PRD.md#未发布废弃-api-迁移检查与安全自动修复) | migrate dry-run / --apply（17 自动 + 5 人工）+ WebKit Tab 契约修正 | ✅ |
 | [**Tailwind v4 桥与样式元数据**](./PRD.md#未发布tailwind-v4-token-桥与-css-变量部件元数据) | theme/tailwind.css + 变量公开/派生标记 + part visualProps | ✅ |
 | [**Shadow DOM 共享样式表迁移**](./PRD.md#未发布shadow-dom-共享样式表adoptedstylesheets迁移) | core 共享 sheet + OASElement 置换 + portal 同步 + DSD 兼容 | ✅ |
+| [**image 预览点图动作与遮罩开关**](./PRD.md#未发布oas-image-预览点图动作与遮罩开关) | preview-image-action 四模式 + preview-mask-closable + 拖拽守卫 | 🚧 |
 
 ## v2.7.1（2026-12-09）
 

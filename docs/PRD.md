@@ -49,6 +49,14 @@
 
 ---
 
+## 未发布：oas-image 预览点图动作与遮罩开关
+
+- 形态：为 `oas-image`（含 `oas-image-group` 共享预览）新增两项预览交互配置：① **`preview-image-action`**（默认 `'none'`，向后兼容）：`'close'` 纯看图单击/轻点大图即关闭；`'zoom-or-close'` 未达最大倍率时以点击点为锚放大、已达最大倍率（不可再放大）时点击关闭；`'zoom'` 点击在 1× 与最大倍率间切换（不关闭）；`'none'` 维持点图无动作。② **`preview-mask-closable`**（默认 `'true'`）：设为 `'false'` 时点击遮罩空白处不关闭（仅 Esc / 关闭钮 / 点图动作可关）。③ **拖拽与捏合守卫**：预览舞台记录指针起点，单指位移 > 4px 或进入双指捏合即标记为非点击，松手不触发点图动作，杜绝拖拽平移/缩放误关。④ **光标与状态同步**：按动作与当前倍率切换 `zoom-in` / `zoom-out` 光标，图集翻页/旋转/翻转状态机互不干扰。
+- 边界与不做项：不改变默认关闭行为（默认 `preview-image-action="none"`、`preview-mask-closable="true"`）；不引入双击缩放与单击延迟定时器；不改变既有公开事件（`oas-preview` / `oas-preview-change`）语义。
+- 验收：`close` 点图即关且拖拽/捏合松手不误关；`zoom-or-close` 点击锚点放大、达最大倍率后点击关闭；`zoom` 切换不关闭；`preview-mask-closable="false"` 遮罩点击不关、Esc/关闭钮正常；`oas-image-group` 共享预览同步生效；单测、三引擎 e2e、中英 demo、亮/暗实测与静态门禁全绿。
+
+---
+
 ## 未发布：Shadow DOM 共享样式表（adoptedStyleSheets）迁移
 
 - 形态：① **共享样式表设施**：`@oas-ui/core` 新增 `getSharedStyleSheet` / `adoptSharedStyle`（按 CSS 文本指纹缓存唯一 `CSSStyleSheet`，懒创建，SSR/不支持环境返回 `null` 回退 `<style>`）。② **基类统一置换**：`OASElement` 在首次 `render()` / DSD `hydrate()` 后与 `update()` 后，将 shadow 顶层静态 `<style>` 幂等置换为共享 `adoptedStyleSheets`（浏览器 CSR 零重复 `<style>` 节点；SSR 运行段保留 `<style>` 供 DSD 快照序列化防 FOUC；`oas-card` 运行中 `render()` 重建自动覆盖）。③ **级联顺序保持**：带实例动态断点样式的 5 组件（flex / grid / grid-item / space / masonry）动态 `<style>` 标记 `data-oas-dynamic-style`，迁移后保持「共享静态 sheet 在前、实例动态 sheet 在后」的原始层叠顺序。④ **浮层宿主同步**：`mountOverlayPortal` 注入浮层宿主 shadow 时同样采用共享 sheet（含 top-layer / print 规则变体），不支持时回退 `<style>`。
