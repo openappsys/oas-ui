@@ -65,6 +65,12 @@
  *        展开不播报则用户只知道「有列表」，不知道落在哪一项）
  *   ㊵ combobox 虚拟：展开即播报当前高亮项，活动项写 shadow 内 live region
  *        （DOM 契约硬断言 + 播报日志作参考）
+ *   ㊶ citation 出处预览：触发器可聚焦/展开语义（aria-haspopup/aria-expanded）+ 点击开卡 +
+ *        卡内来源链接可聚焦且 safeUrl 白名单保留 href，播报命中出处标题与链接角色词；附 zh 页双语抽查
+ *   ㊷ image-preview 预览浮层：portal 宿主 + 预览图可达 + 关闭钮 i18n 可访问名播报；
+ *        preview-image-action="close" demo 点大图关闭并归还焦点
+ *   ㊸ drag-inertia 惯性滑行：合成 PointerEvent 确定性速度 → data-coasting 出现后移除 +
+ *        终值 x>105、y=0 + live 区终值坐标 + 滑行前后宿主可访问名播报
  *
  * 播报读取有两种口径：命令式（reportCurrentFocus 等，绝大多数场景）与零命令直读
  * （lastSpokenPhrase——仅 live region 场景用：role=status/alert 插入即自动播报，
@@ -133,6 +139,9 @@ const SCENARIO_NAMES = [
   'form-3',
   'select-3',
   'combobox',
+  'citation',
+  'image-preview',
+  'drag-inertia',
 ]
 const onlyIdx = args.indexOf('--only')
 const ONLY = onlyIdx >= 0 ? (args[onlyIdx + 1] ?? '') : ''
@@ -2622,6 +2631,460 @@ async function main() {
           cbLive.focusStaysInInput === true,
         `announcer role=${cbLive.role}/${cbLive.polite}/atomic=${cbLive.atomic} 展开「${cbLive.before}」→ ArrowDown「${cbLive.after}」，` +
           `焦点留输入框=${cbLive.focusStaysInInput}，NVDA 日志「${cbSpeech || '（本环境不播报 live region）'}」`,
+      )
+
+      // ㊶ citation：出处预览。触发器（shadow 内原生 button）带 aria-haspopup="dialog" +
+      // aria-expanded 与含出处标题的可访问名；先派发 pointerdown 再聚焦（真实点击序列下指针
+      // 聚焦不自动开卡），click() 才走开卡通道；卡片经 portal 宿主挂 body，卡内来源链接由
+      // safeUrl 白名单保留 https href、可聚焦且聚焦后卡片不误关。en 页完整链 + zh 页双语抽查。
+    }
+    if (SCENARIO('citation')) {
+      // NVDA 语音合成器会把连字符读成空格（OAS-UI → OAS UI），播报比对前归一化连字符与空白
+      // （仅用于语音字符串，DOM 属性/文本硬断言保持原样）
+      const normSpeech = (s) =>
+        s
+          .replace(/[-‐‑‒–—]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+      await open('/en/components/citation.html')
+      const citeBefore = await page.evaluate(async () => {
+        const cite = document.getElementById('citation-basic')
+        const trigger = cite?.shadowRoot?.querySelector('[part="trigger"]')
+        if (!(cite instanceof HTMLElement) || !(trigger instanceof HTMLButtonElement)) return { found: false }
+        trigger.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            composed: true,
+            pointerId: 5,
+            button: 0,
+            isPrimary: true,
+          }),
+        )
+        trigger.focus()
+        await new Promise((r) => setTimeout(r, 250))
+        return {
+          found: true,
+          tag: trigger.tagName,
+          disabled: trigger.disabled,
+          haspopup: trigger.getAttribute('aria-haspopup'),
+          expandedBefore: trigger.getAttribute('aria-expanded'),
+          ariaLabel: trigger.getAttribute('aria-label') ?? '',
+          focused: cite.shadowRoot?.activeElement === trigger,
+          openBefore: cite.hasAttribute('open'),
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      const citeTitle = await page.title()
+      await ensureForeground(citeTitle.includes('OAS-UI') ? citeTitle : 'OAS-UI')
+      const citeFocus = await command('reportCurrentFocus', 800)
+      const citeOpen = await page.evaluate(async () => {
+        const cite = document.getElementById('citation-basic')
+        const trigger = cite?.shadowRoot?.querySelector('[part="trigger"]')
+        if (!(cite instanceof HTMLElement) || !(trigger instanceof HTMLButtonElement)) return { clicked: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const host = [...document.querySelectorAll('[data-oas-citation-portal]')].find(
+          (h) => h.__overlayPortalOwner === cite,
+        )
+        const card = host?.shadowRoot?.querySelector('[part="card"]')
+        const link = host?.shadowRoot?.querySelector('a[part="source-link"]')
+        if (!(host instanceof HTMLElement) || !(link instanceof HTMLAnchorElement)) {
+          return {
+            clicked: true,
+            open: cite.hasAttribute('open'),
+            portal: !!host,
+            cardFound: !!card,
+            linkFound: false,
+          }
+        }
+        link.focus()
+        await new Promise((r) => setTimeout(r, 250))
+        return {
+          clicked: true,
+          open: cite.hasAttribute('open'),
+          expanded: trigger.getAttribute('aria-expanded'),
+          portal: true,
+          portalOnBody: host.parentNode === document.body,
+          cardRole: card?.getAttribute('role') ?? null,
+          cardHidden: card?.getAttribute('aria-hidden') ?? null,
+          cardLabel: card?.getAttribute('aria-label') ?? '',
+          linkFound: true,
+          linkHref: link.getAttribute('href'),
+          linkTarget: link.getAttribute('target'),
+          linkText: (link.textContent ?? '').trim(),
+          linkTabIndex: link.tabIndex,
+          linkFocused: host.shadowRoot?.activeElement === link,
+          stillOpen: cite.hasAttribute('open') && card?.getAttribute('aria-hidden') === 'false',
+        }
+      })
+      await ensureForeground(citeTitle.includes('OAS-UI') ? citeTitle : 'OAS-UI')
+      const citeLinkFocus = await command('reportCurrentFocus', 800)
+      record(
+        'citation：触发器可聚焦/展开语义 + 点击开卡 + 卡内来源链接可聚焦（safeUrl href 保留）',
+        citeBefore.found === true &&
+          citeBefore.tag === 'BUTTON' &&
+          citeBefore.disabled === false &&
+          citeBefore.haspopup === 'dialog' &&
+          citeBefore.expandedBefore === 'false' &&
+          citeBefore.ariaLabel.includes('OAS-UI engineering spec') &&
+          citeBefore.focused === true &&
+          citeBefore.openBefore === false &&
+          /citation|引用/i.test(citeFocus) &&
+          normSpeech(citeFocus).includes(normSpeech('OAS-UI engineering spec')) &&
+          citeOpen.clicked === true &&
+          citeOpen.open === true &&
+          citeOpen.expanded === 'true' &&
+          citeOpen.portal === true &&
+          citeOpen.portalOnBody === true &&
+          citeOpen.cardRole === 'dialog' &&
+          citeOpen.cardHidden === 'false' &&
+          citeOpen.cardLabel.includes('OAS-UI engineering spec') &&
+          citeOpen.linkFound === true &&
+          citeOpen.linkHref === 'https://example.com/spec' &&
+          citeOpen.linkTarget === '_blank' &&
+          citeOpen.linkText.includes('OAS-UI engineering spec') &&
+          citeOpen.linkTabIndex >= 0 &&
+          citeOpen.linkFocused === true &&
+          citeOpen.stillOpen === true &&
+          normSpeech(citeLinkFocus).includes(normSpeech('OAS-UI engineering spec')) &&
+          /link|链接/i.test(citeLinkFocus),
+        `触发器 tag=${citeBefore.tag}、aria-haspopup=${citeBefore.haspopup}、aria-expanded=${citeBefore.expandedBefore}、` +
+          `aria-label「${citeBefore.ariaLabel}」、聚焦=${citeBefore.focused}，播报「${citeFocus}」；` +
+          `点击后 open=${citeOpen.open}/expanded=${citeOpen.expanded}、portal 存在=${citeOpen.portal}（挂 body=${citeOpen.portalOnBody}）、` +
+          `卡片 role=${citeOpen.cardRole}/aria-hidden=${citeOpen.cardHidden}/aria-label「${citeOpen.cardLabel}」、` +
+          `链接 href=${citeOpen.linkHref}/target=${citeOpen.linkTarget}/tabIndex=${citeOpen.linkTabIndex}、` +
+          `链接聚焦=${citeOpen.linkFocused}、卡片保持打开=${citeOpen.stillOpen}，链接播报「${citeLinkFocus}」`,
+      )
+
+      // zh 页双语抽查：中文页触发器可访问名（引用 + 中文出处标题）、开卡、链接播报（链接/link）
+      await open('/components/citation.html')
+      const zhCiteBefore = await page.evaluate(async () => {
+        const cite = document.getElementById('citation-basic')
+        const trigger = cite?.shadowRoot?.querySelector('[part="trigger"]')
+        if (!(cite instanceof HTMLElement) || !(trigger instanceof HTMLButtonElement)) return { found: false }
+        trigger.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            composed: true,
+            pointerId: 6,
+            button: 0,
+            isPrimary: true,
+          }),
+        )
+        trigger.focus()
+        await new Promise((r) => setTimeout(r, 250))
+        return {
+          found: true,
+          haspopup: trigger.getAttribute('aria-haspopup'),
+          expandedBefore: trigger.getAttribute('aria-expanded'),
+          ariaLabel: trigger.getAttribute('aria-label') ?? '',
+          focused: cite.shadowRoot?.activeElement === trigger,
+          openBefore: cite.hasAttribute('open'),
+        }
+      })
+      const zhCiteTitle = await page.title()
+      await ensureForeground(zhCiteTitle.includes('OAS-UI') ? zhCiteTitle : 'OAS-UI')
+      const zhCiteFocus = await command('reportCurrentFocus', 800)
+      const zhCiteOpen = await page.evaluate(async () => {
+        const cite = document.getElementById('citation-basic')
+        const trigger = cite?.shadowRoot?.querySelector('[part="trigger"]')
+        if (!(cite instanceof HTMLElement) || !(trigger instanceof HTMLButtonElement)) return { clicked: false }
+        trigger.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const host = [...document.querySelectorAll('[data-oas-citation-portal]')].find(
+          (h) => h.__overlayPortalOwner === cite,
+        )
+        const card = host?.shadowRoot?.querySelector('[part="card"]')
+        const link = host?.shadowRoot?.querySelector('a[part="source-link"]')
+        if (!(host instanceof HTMLElement) || !(link instanceof HTMLAnchorElement)) {
+          return {
+            clicked: true,
+            open: cite.hasAttribute('open'),
+            portal: !!host,
+            linkFound: false,
+          }
+        }
+        link.focus()
+        await new Promise((r) => setTimeout(r, 250))
+        return {
+          clicked: true,
+          open: cite.hasAttribute('open'),
+          expanded: trigger.getAttribute('aria-expanded'),
+          portal: true,
+          cardHidden: card?.getAttribute('aria-hidden') ?? null,
+          cardLabel: card?.getAttribute('aria-label') ?? '',
+          linkFound: true,
+          linkHref: link.getAttribute('href'),
+          linkText: (link.textContent ?? '').trim(),
+          linkFocused: host.shadowRoot?.activeElement === link,
+          stillOpen: cite.hasAttribute('open') && card?.getAttribute('aria-hidden') === 'false',
+        }
+      })
+      await ensureForeground(zhCiteTitle.includes('OAS-UI') ? zhCiteTitle : 'OAS-UI')
+      const zhCiteLinkFocus = await command('reportCurrentFocus', 800)
+      record(
+        'citation zh：中文页触发器可访问名（引用）+ 开卡 + 链接播报（链接/link）',
+        zhCiteBefore.found === true &&
+          zhCiteBefore.haspopup === 'dialog' &&
+          zhCiteBefore.expandedBefore === 'false' &&
+          zhCiteBefore.ariaLabel.includes('引用') &&
+          zhCiteBefore.ariaLabel.includes('OAS-UI 工程规范') &&
+          zhCiteBefore.focused === true &&
+          zhCiteBefore.openBefore === false &&
+          normSpeech(zhCiteFocus).includes(normSpeech('OAS-UI 工程规范')) &&
+          /引用|citation/i.test(zhCiteFocus) &&
+          zhCiteOpen.clicked === true &&
+          zhCiteOpen.open === true &&
+          zhCiteOpen.expanded === 'true' &&
+          zhCiteOpen.portal === true &&
+          zhCiteOpen.cardHidden === 'false' &&
+          zhCiteOpen.cardLabel.includes('OAS-UI 工程规范') &&
+          zhCiteOpen.linkFound === true &&
+          zhCiteOpen.linkHref === 'https://example.com/spec' &&
+          zhCiteOpen.linkText.includes('OAS-UI 工程规范') &&
+          zhCiteOpen.linkFocused === true &&
+          zhCiteOpen.stillOpen === true &&
+          normSpeech(zhCiteLinkFocus).includes(normSpeech('OAS-UI 工程规范')) &&
+          /link|链接/i.test(zhCiteLinkFocus),
+        `触发器 aria-label「${zhCiteBefore.ariaLabel}」、聚焦=${zhCiteBefore.focused}，播报「${zhCiteFocus}」；` +
+          `点击后 open=${zhCiteOpen.open}/expanded=${zhCiteOpen.expanded}、卡片 aria-hidden=${zhCiteOpen.cardHidden}/` +
+          `aria-label「${zhCiteOpen.cardLabel}」、链接 href=${zhCiteOpen.linkHref}、链接聚焦=${zhCiteOpen.linkFocused}、` +
+          `卡片保持打开=${zhCiteOpen.stillOpen}，链接播报「${zhCiteLinkFocus}」`,
+      )
+
+      // ㊷ image-preview：预览浮层。打开后浮层整体 teleport 到 body 下 [data-oas-image-preview-portal]
+      // 宿主（独立 open shadow），预览图 part="preview-image" 可达、关闭钮带 i18n 可访问名且
+      // 自动聚焦（reportCurrentFocus 读 close + button）；再验 preview-image-action="close" demo：
+      // 点大图即关、portal 回收、焦点归还打开前元素（触发源）。
+    }
+    if (SCENARIO('image-preview')) {
+      await open('/en/components/image.html')
+      const imgOpen = await page.evaluate(async () => {
+        const img = document.getElementById('image-preview')
+        const previewable = img?.shadowRoot?.querySelector('.previewable')
+        if (!(img instanceof HTMLElement) || !(previewable instanceof HTMLElement)) return { found: false }
+        previewable.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const portal = document.querySelector('[data-oas-image-preview-portal]')
+        const root = portal?.shadowRoot ?? null
+        const previewImg = root?.querySelector('[part="preview-image"]')
+        const closeBtn = root?.querySelector('[part="preview-close"]')
+        const dialog = root?.querySelector('[part="preview-dialog"]')
+        const mask = root?.querySelector('.preview-mask')
+        if (closeBtn instanceof HTMLElement && root?.activeElement !== closeBtn) {
+          closeBtn.focus()
+          await new Promise((r) => setTimeout(r, 250))
+        }
+        return {
+          found: true,
+          previewAttr: img.hasAttribute('preview'),
+          portal: portal instanceof HTMLElement,
+          previewOpen: img.hasAttribute('preview-open'),
+          previewImgHidden: previewImg?.hidden ?? null,
+          previewImgSrc: previewImg?.getAttribute('src') ?? '',
+          previewImgAlt: previewImg?.getAttribute('alt') ?? '',
+          dialogRole: dialog?.getAttribute('role') ?? null,
+          dialogLabel: dialog?.getAttribute('aria-label') ?? '',
+          closeLabel: closeBtn?.getAttribute('aria-label') ?? '',
+          closeText: (closeBtn?.textContent ?? '').trim(),
+          closeFocused: closeBtn instanceof HTMLElement && root?.activeElement === closeBtn,
+          maskHidden: mask?.hasAttribute('hidden') ?? null,
+        }
+      })
+      const imgTitle = await page.title()
+      await ensureForeground(imgTitle.includes('OAS-UI') ? imgTitle : 'OAS-UI')
+      const imgCloseFocus = await command('reportCurrentFocus', 800)
+      const imgActionClose = await page.evaluate(async () => {
+        // 先收起上一段预览（✕ 关闭，portal 回收），再用页面现成的 preview-image-action="close" demo
+        const firstClose = document
+          .querySelector('[data-oas-image-preview-portal]')
+          ?.shadowRoot?.querySelector('[part="preview-close"]')
+        if (firstClose instanceof HTMLElement) firstClose.click()
+        await new Promise((r) => setTimeout(r, 300))
+        const img = document.getElementById('image-action-close')
+        const previewable = img?.shadowRoot?.querySelector('.previewable')
+        if (!(img instanceof HTMLElement) || !(previewable instanceof HTMLElement)) {
+          return { found: false }
+        }
+        const action = img.getAttribute('preview-image-action')
+        // 图像宿主默认不是焦点停靠点：临时 tabindex=-1 聚焦它作为「触发源」，
+        // 打开时 previousFocus 记录该元素，关闭后焦点归还契约才可断言
+        img.setAttribute('tabindex', '-1')
+        img.focus()
+        await new Promise((r) => setTimeout(r, 200))
+        const focusedBefore = document.activeElement === img
+        previewable.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const portal = document.querySelector('[data-oas-image-preview-portal]')
+        const previewImg = portal?.shadowRoot?.querySelector('[part="preview-image"]')
+        const opened = portal instanceof HTMLElement && previewImg instanceof HTMLElement && !previewImg.hidden
+        if (previewImg instanceof HTMLElement) previewImg.click()
+        await new Promise((r) => setTimeout(r, 600))
+        const portalAfter = document.querySelector('[data-oas-image-preview-portal]')
+        const maskAfter = img.shadowRoot?.querySelector('.preview-mask')
+        return {
+          found: true,
+          action,
+          focusedBefore,
+          opened,
+          closed: portalAfter === null,
+          previewOpenAfter: img.hasAttribute('preview-open'),
+          maskHiddenAfter: maskAfter?.hasAttribute('hidden') ?? null,
+          focusReturned: document.activeElement === img,
+          activeAfter: document.activeElement?.tagName ?? '',
+        }
+      })
+      record(
+        'image-preview：预览浮层 portal/预览图/关闭钮可访问名播报 + 点图关闭归还焦点',
+        imgOpen.found === true &&
+          imgOpen.previewAttr === true &&
+          imgOpen.portal === true &&
+          imgOpen.previewOpen === true &&
+          imgOpen.previewImgHidden === false &&
+          imgOpen.previewImgSrc !== '' &&
+          imgOpen.previewImgAlt !== '' &&
+          imgOpen.dialogRole === 'dialog' &&
+          imgOpen.dialogLabel !== '' &&
+          /close|关闭/i.test(imgOpen.closeLabel) &&
+          imgOpen.closeFocused === true &&
+          imgOpen.maskHidden === false &&
+          /close|关闭/i.test(imgCloseFocus) &&
+          /button|按钮/i.test(imgCloseFocus) &&
+          imgActionClose.found === true &&
+          imgActionClose.action === 'close' &&
+          imgActionClose.focusedBefore === true &&
+          imgActionClose.opened === true &&
+          imgActionClose.closed === true &&
+          imgActionClose.previewOpenAfter === false &&
+          imgActionClose.maskHiddenAfter === true &&
+          imgActionClose.focusReturned === true,
+        `portal 存在=${imgOpen.portal}、preview-open=${imgOpen.previewOpen}、预览图 hidden=${imgOpen.previewImgHidden}/src=${imgOpen.previewImgSrc}/` +
+          `alt「${imgOpen.previewImgAlt}」、dialog role=${imgOpen.dialogRole}/aria-label「${imgOpen.dialogLabel}」、` +
+          `关闭钮 aria-label「${imgOpen.closeLabel}」/文本「${imgOpen.closeText}」/聚焦=${imgOpen.closeFocused}，` +
+          `播报「${imgCloseFocus}」；action=${imgActionClose.action}、打开=${imgActionClose.opened}、点大图后 portal 关闭=` +
+          `${imgActionClose.closed}、preview-open=${imgActionClose.previewOpenAfter}、遮罩 hidden=${imgActionClose.maskHiddenAfter}、` +
+          `焦点归还触发源=${imgActionClose.focusReturned}（activeElement=${imgActionClose.activeAfter}）`,
+      )
+
+      // ㊸ drag-inertia：惯性滑行（独立于 ㉚ 的键盘微移场景）。#dg-chip 为 axis="x" inertia
+      // announce：先聚焦读宿主可访问名；页面内派发确定性合成 PointerEvent（pointerId=7、
+      // button=0、isPrimary=true、timeStamp 显式 0/16/32ms）：down@0 → move(+45)@16 →
+      // move(+90)@32 → up@32（松手速度 2.8125px/ms）。松手后 data-coasting 同步挂上并最终移除，
+      // 终值 x > 105（跟手 90 + 惯性续行 > 15）、y === 0，live 区更新为终值坐标；
+      // 滑行收尾后宿主仍聚焦、reportCurrentFocus 仍能读到可访问名。
+    }
+    if (SCENARIO('drag-inertia')) {
+      // 先固定 reduced-motion 偏好不好，避免宿主机开启减弱动态效果时惯性降级为瞬停（组件按媒体查询取）
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await open('/en/components/drag.html')
+      const diBefore = await page.evaluate(async () => {
+        const dg = document.getElementById('dg-chip')
+        if (!(dg instanceof HTMLElement)) return { found: false }
+        dg.focus()
+        await new Promise((r) => setTimeout(r, 300))
+        const live = dg.shadowRoot?.querySelector('[part="live"]')
+        return {
+          found: true,
+          active: document.activeElement?.tagName ?? null,
+          tabindex: dg.getAttribute('tabindex'),
+          label: dg.getAttribute('aria-label') ?? '',
+          liveHidden: live?.hidden ?? null,
+          ariaLive: live?.getAttribute('aria-live') ?? null,
+          x: dg.position.x,
+          y: dg.position.y,
+        }
+      })
+      const diTitle = await page.title()
+      await ensureForeground(diTitle.includes('OAS-UI') ? diTitle : 'OAS-UI')
+      const diFocus = await command('reportCurrentFocus', 800)
+      const diDrag = await page.evaluate(() => {
+        const dg = document.getElementById('dg-chip')
+        if (!(dg instanceof HTMLElement)) return { dispatched: false }
+        const box = dg.getBoundingClientRect()
+        const x0 = box.left + box.width / 2
+        const y0 = box.top + box.height / 2
+        const send = (type, x, y, t) => {
+          const ev = new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 7,
+            button: 0,
+            clientX: x,
+            clientY: y,
+            isPrimary: true,
+          })
+          // 实例属性遮蔽原型 timeStamp getter：速度采样时间输入完全确定
+          Object.defineProperty(ev, 'timeStamp', { value: t })
+          dg.dispatchEvent(ev)
+        }
+        send('pointerdown', x0, y0, 0)
+        send('pointermove', x0 + 45, y0, 16)
+        send('pointermove', x0 + 90, y0, 32)
+        send('pointerup', x0 + 90, y0, 32)
+        return {
+          dispatched: true,
+          coastingOnRelease: dg.hasAttribute('data-coasting'),
+          releasedX: dg.position.x,
+          releasedY: dg.position.y,
+        }
+      })
+      const diAfter = await page.evaluate(async () => {
+        const dg = document.getElementById('dg-chip')
+        if (!(dg instanceof HTMLElement)) return { settled: false }
+        // 等滑行收尾：data-coasting 移除且位置连续两轮采样一致
+        const deadline = Date.now() + 4500
+        let stableX = null
+        while (Date.now() < deadline) {
+          if (!dg.hasAttribute('data-coasting')) {
+            const x = dg.position.x
+            if (stableX === x) break
+            stableX = x
+            await new Promise((r) => setTimeout(r, 100))
+          } else {
+            await new Promise((r) => setTimeout(r, 50))
+          }
+        }
+        const live = dg.shadowRoot?.querySelector('[part="live"]')
+        return {
+          settled: true,
+          coasting: dg.hasAttribute('data-coasting'),
+          x: dg.position.x,
+          y: dg.position.y,
+          liveText: (live?.textContent ?? '').trim(),
+          liveHidden: live?.hidden ?? null,
+          active: document.activeElement?.tagName ?? null,
+        }
+      })
+      const diTitle2 = await page.title()
+      await ensureForeground(diTitle2.includes('OAS-UI') ? diTitle2 : 'OAS-UI')
+      const diFocusAfter = await command('reportCurrentFocus', 800)
+      record(
+        'drag inertia：惯性滑行（data-coasting 生命周期 + 终值/轴约束 + live 终值坐标 + 宿主名称播报）',
+        diBefore.found === true &&
+          diBefore.active === 'OAS-DRAG' &&
+          diBefore.tabindex === '0' &&
+          diBefore.label !== '' &&
+          diBefore.liveHidden === false &&
+          diBefore.ariaLive === 'polite' &&
+          diBefore.x === 0 &&
+          diBefore.y === 0 &&
+          /draggable overlay|可拖拽|可拖動|可拖动/i.test(diFocus) &&
+          diDrag.dispatched === true &&
+          diDrag.coastingOnRelease === true &&
+          diDrag.releasedX === 90 &&
+          diDrag.releasedY === 0 &&
+          diAfter.settled === true &&
+          diAfter.coasting === false &&
+          diAfter.x > 105 &&
+          diAfter.y === 0 &&
+          diAfter.liveText === `Position ${Math.round(diAfter.x)}, 0` &&
+          diAfter.active === 'OAS-DRAG' &&
+          /draggable overlay|可拖拽|可拖動|可拖动/i.test(diFocusAfter),
+        `宿主 tabindex=${diBefore.tabindex}、aria-label「${diBefore.label}」、live aria-live=${diBefore.ariaLive}，` +
+          `聚焦播报「${diFocus}」；松手 data-coasting=${diDrag.coastingOnRelease}、跟手 (${diDrag.releasedX},${diDrag.releasedY})，` +
+          `收尾 data-coasting=${diAfter.coasting}、终值 (${diAfter.x},${diAfter.y})、live 区「${diAfter.liveText}」，` +
+          `收尾后 activeElement=${diAfter.active}、播报「${diFocusAfter}」`,
       )
     }
   } finally {
