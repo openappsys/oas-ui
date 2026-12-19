@@ -2639,6 +2639,13 @@ async function main() {
       // safeUrl 白名单保留 https href、可聚焦且聚焦后卡片不误关。en 页完整链 + zh 页双语抽查。
     }
     if (SCENARIO('citation')) {
+      // NVDA 语音合成器会把连字符读成空格（OAS-UI → OAS UI），播报比对前归一化连字符与空白
+      // （仅用于语音字符串，DOM 属性/文本硬断言保持原样）
+      const normSpeech = (s) =>
+        s
+          .replace(/[-‐‑‒–—]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
       await open('/en/components/citation.html')
       const citeBefore = await page.evaluate(async () => {
         const cite = document.getElementById('citation-basic')
@@ -2723,7 +2730,7 @@ async function main() {
           citeBefore.focused === true &&
           citeBefore.openBefore === false &&
           /citation|引用/i.test(citeFocus) &&
-          citeFocus.includes('OAS-UI engineering spec') &&
+          normSpeech(citeFocus).includes(normSpeech('OAS-UI engineering spec')) &&
           citeOpen.clicked === true &&
           citeOpen.open === true &&
           citeOpen.expanded === 'true' &&
@@ -2739,7 +2746,7 @@ async function main() {
           citeOpen.linkTabIndex >= 0 &&
           citeOpen.linkFocused === true &&
           citeOpen.stillOpen === true &&
-          citeLinkFocus.includes('OAS-UI engineering spec') &&
+          normSpeech(citeLinkFocus).includes(normSpeech('OAS-UI engineering spec')) &&
           /link|链接/i.test(citeLinkFocus),
         `触发器 tag=${citeBefore.tag}、aria-haspopup=${citeBefore.haspopup}、aria-expanded=${citeBefore.expandedBefore}、` +
           `aria-label「${citeBefore.ariaLabel}」、聚焦=${citeBefore.focused}，播报「${citeFocus}」；` +
@@ -2824,7 +2831,7 @@ async function main() {
           zhCiteBefore.ariaLabel.includes('OAS-UI 工程规范') &&
           zhCiteBefore.focused === true &&
           zhCiteBefore.openBefore === false &&
-          zhCiteFocus.includes('OAS-UI 工程规范') &&
+          normSpeech(zhCiteFocus).includes(normSpeech('OAS-UI 工程规范')) &&
           /引用|citation/i.test(zhCiteFocus) &&
           zhCiteOpen.clicked === true &&
           zhCiteOpen.open === true &&
@@ -2837,7 +2844,7 @@ async function main() {
           zhCiteOpen.linkText.includes('OAS-UI 工程规范') &&
           zhCiteOpen.linkFocused === true &&
           zhCiteOpen.stillOpen === true &&
-          zhCiteLinkFocus.includes('OAS-UI 工程规范') &&
+          normSpeech(zhCiteLinkFocus).includes(normSpeech('OAS-UI 工程规范')) &&
           /link|链接/i.test(zhCiteLinkFocus),
         `触发器 aria-label「${zhCiteBefore.ariaLabel}」、聚焦=${zhCiteBefore.focused}，播报「${zhCiteFocus}」；` +
           `点击后 open=${zhCiteOpen.open}/expanded=${zhCiteOpen.expanded}、卡片 aria-hidden=${zhCiteOpen.cardHidden}/` +
