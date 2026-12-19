@@ -2,6 +2,7 @@
 
 ## [未发布]
 
+- **fix(drag)：惯性初速改「末段真实速度优先 + 亚 8ms 连发回退窗口」采样，修复 WebKit 甩动瞬移/不滑**：原单点差分 `Math.max(1, timeStamp - lastT)` 在引擎同帧连发子移动（`dt≈1ms`）时算出数十倍虚假尖峰速度，松手首帧即瞬移撞边；改复用 `shared/gesture` 的 `createVelocitySampler`（8ms `dtFloor`）——按轴取末段 `dt ≥ 8ms` 的真实段速度（停住的轴如实取 0、65~100ms 掉帧不归零、不受按下静止/慢拖旧点摊薄），仅末段 `<8ms` 同帧连发回退末 3 点窗口均值摊薄尖峰，窗口仍 `<8ms` 归 0 安全降级；摩擦 0.95/16ms、800ms 真实时长上限、100ms 静止判定与双 phase 事件契约不变；补 8 条单测（非对称坐标双轴、转弯停住、死区与尖峰回归），`drag.spec.ts` 惯性物理用例改确定性时间戳合成输入 + 取 `phase='release'` 同步事件消松手读数竞态，新增浏览器端 `dt=1ms` 不瞬移回归
 - **test(e2e)：14 个通用独立 fixture 收口到共享 `gotoFixture`**（含 `modal-drawer-keyboard` 去 `routeKey` 与 `modal-inert` 的 `openIsolatedPage`，`openSharedInertPage` 原生 ESM 模块图保留）：`breadcrumb-portal` / `overlay-default-portal` / `hover-card` / `overlay-arrow` / `floating-panel` / `overlay-z-registry` / `sheet-max-height` / `time-picker-rtl-first-open` / `upload-portal` / `viewport-band-*` / `visual-viewport-offset` 去除私有 `cdn.js` 路由与重复 HTML/console 脚手架（净删 271 行），统一走带主题 token、UTF-8、`__oasFixtureReady` 与 console/pageerror 收集的共享通道；CDN 族包、动态 `dist/` 子模块与原生共享 ESM 等专用路由保留；断言零改动，三引擎全绿
 - **test(resource)：拆分 resource 虚拟化慢单测并消除首帧超额全量渲染**：`resource-virtual.test.ts`（48 用例 / 240 断言逐一相等）按横向列窗口 / 纵向行窗口 / 服务端窗口拆为 3 个聚焦文件，共享设施上移 `resource-test-utils.ts`；新增可还原的原型级视口桩（`beforeEach` 安装、`afterEach` 仅删自补 getter），消除 happy-dom 首连 `clientWidth=0` 回落全量渲染后再窗口化的重复 DOM 开销，48 用例墙钟约 20s → 4s（「视口不可测回落全量」路径与 1096 列全量冒烟保留）
 - **chore(biome)：排除 CEM 生成物 `custom-elements.json` 的 `files.maxSize` 告警**：`format:check` 恢复 0 warning（生成物仍由 `ide:generate` 生成与 `api:check` 校验）
