@@ -78,6 +78,18 @@
       "name": "infinite",
       "type": "boolean",
       "observed": true
+    },
+    {
+      "name": "preview-image-action",
+      "type": "string",
+      "default": "",
+      "observed": true
+    },
+    {
+      "name": "preview-mask-closable",
+      "type": "string",
+      "default": "true",
+      "observed": true
     }
   ],
   "props": [],

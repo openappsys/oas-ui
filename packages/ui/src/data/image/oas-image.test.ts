@@ -1476,3 +1476,244 @@ describe('OASImage 显式尺寸（width/height）与 referrerpolicy 透传', () 
     expect(img.hasAttribute('referrerpolicy')).toBe(false)
   })
 })
+
+describe('OASImage 预览点图动作与遮罩开关', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  interface Ctx {
+    el: OASImage
+    root: ShadowRoot
+    stage: HTMLElement
+    img: HTMLElement
+    mask: HTMLElement
+  }
+
+  function setup(attrs: Record<string, string> = {}): Ctx {
+    const el = new OASImage()
+    el.setAttribute('src', '/a.png')
+    el.setAttribute('preview', '')
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    document.body.appendChild(el)
+    ;(el.shadowRoot!.querySelector('.previewable') as HTMLElement).click()
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const root = portal.shadowRoot!
+    return {
+      el,
+      root,
+      stage: root.querySelector('.preview-stage') as HTMLElement,
+      img: root.querySelector('[part="preview-image"]') as HTMLElement,
+      mask: root.querySelector('.preview-mask') as HTMLElement,
+    }
+  }
+
+  function pointer(stage: HTMLElement, type: string, x: number, y: number, id = 1): void {
+    stage.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, pointerId: id }))
+  }
+
+  function tap(ctx: Ctx, x = 100, y = 100): void {
+    pointer(ctx.stage, 'pointerdown', x, y)
+    pointer(ctx.stage, 'pointerup', x, y)
+    ctx.img.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y, bubbles: true }))
+  }
+
+  function isOpen(): boolean {
+    return document.querySelector('[data-oas-image-preview-portal]') !== null
+  }
+
+  function rect(w: number, h: number): DOMRect {
+    return {
+      width: w,
+      height: h,
+      top: 0,
+      left: 0,
+      right: w,
+      bottom: h,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect
+  }
+
+  it('默认 none：点图无动作、合法外非法值归一 none、无动作光标', () => {
+    const ctx = setup()
+    tap(ctx)
+    expect(isOpen()).toBe(true)
+    expect(ctx.stage.hasAttribute('data-cursor')).toBe(false)
+    ctx.el.setAttribute('preview-image-action', 'bogus')
+    tap(ctx)
+    expect(isOpen()).toBe(true)
+    expect(ctx.stage.hasAttribute('data-cursor')).toBe(false)
+    expect(ctx.img.style.transform).toContain('scale(1)')
+  })
+
+  it('close：点击大图即关闭预览', () => {
+    const ctx = setup({ 'preview-image-action': 'close' })
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    tap(ctx)
+    expect(isOpen()).toBe(false)
+    expect(ctx.el.hasAttribute('preview-open')).toBe(false)
+  })
+
+  it('close：单指拖拽位移 > 4px 松手不触发关闭，清除标记后下一次点击正常关闭', () => {
+    const ctx = setup({ 'preview-image-action': 'close' })
+    pointer(ctx.stage, 'pointerdown', 10, 10)
+    pointer(ctx.stage, 'pointermove', 30, 25)
+    pointer(ctx.stage, 'pointerup', 30, 25)
+    ctx.img.dispatchEvent(new MouseEvent('click', { clientX: 30, clientY: 25, bubbles: true }))
+    expect(isOpen(), '拖拽松手不得误关').toBe(true)
+    tap(ctx)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('close：单指位移 ≤ 4px 仍视为点击（阈值边界）', () => {
+    const ctx = setup({ 'preview-image-action': 'close' })
+    pointer(ctx.stage, 'pointerdown', 10, 10)
+    pointer(ctx.stage, 'pointermove', 14, 10)
+    pointer(ctx.stage, 'pointerup', 14, 10)
+    ctx.img.dispatchEvent(new MouseEvent('click', { clientX: 14, clientY: 10, bubbles: true }))
+    expect(isOpen()).toBe(false)
+  })
+
+  it('close：双指捏合松手不触发关闭', () => {
+    const ctx = setup({ 'preview-image-action': 'close' })
+    pointer(ctx.stage, 'pointerdown', 0, 0, 1)
+    pointer(ctx.stage, 'pointerdown', 100, 0, 2)
+    pointer(ctx.stage, 'pointermove', 200, 0, 2)
+    pointer(ctx.stage, 'pointerup', 200, 0, 2)
+    pointer(ctx.stage, 'pointerup', 0, 0, 1)
+    ctx.img.dispatchEvent(new MouseEvent('click', { clientX: 100, clientY: 0, bubbles: true }))
+    expect(isOpen(), '捏合松手不得误关').toBe(true)
+    tap(ctx)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('zoom-or-close：以点击位置为锚点放大一档（点下图像点放大前后位置不动）', () => {
+    const ctx = setup({ 'preview-image-action': 'zoom-or-close' })
+    ctx.stage.getBoundingClientRect = () => rect(400, 400)
+    ctx.img.getBoundingClientRect = () => rect(800, 800)
+    // 舞台中心 (200,200)，点击 (300,200)：d=(100,0)，scale 1 → 1.5，k=1.5
+    // pan' = d - k*(d - pan) = (100 - 150, 0) = (-50, 0)
+    tap(ctx, 300, 200)
+    expect(isOpen()).toBe(true)
+    expect(ctx.img.style.transform).toContain('scale(1.5)')
+    expect(ctx.img.style.transform).toContain('translate(-50px, 0px)')
+  })
+
+  it('zoom-or-close：逐档放大至最大倍率，达 max 后再次点击关闭', () => {
+    const ctx = setup({ 'preview-image-action': 'zoom-or-close' })
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
+    for (const expected of ['scale(1.5)', 'scale(2)', 'scale(2.5)', 'scale(3)']) {
+      tap(ctx)
+      expect(isOpen()).toBe(true)
+      expect(ctx.img.style.transform).toContain(expected)
+    }
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    tap(ctx)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('zoom-or-close：max 边界受 --oas-image-zoom-max 约束（含浮点容差）', () => {
+    const ctx = setup({ 'preview-image-action': 'zoom-or-close' })
+    ctx.el.style.setProperty('--oas-image-zoom-max', '1.5')
+    tap(ctx)
+    expect(isOpen()).toBe(true)
+    expect(ctx.img.style.transform).toContain('scale(1.5)')
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    tap(ctx)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('zoom：未达 max 逐档放大；达 max 再点还原 1×（平移归零）且不关闭', () => {
+    const ctx = setup({ 'preview-image-action': 'zoom' })
+    ctx.el.style.setProperty('--oas-image-zoom-max', '1.5')
+    ctx.stage.getBoundingClientRect = () => rect(400, 400)
+    ctx.img.getBoundingClientRect = () => rect(800, 800)
+    tap(ctx, 300, 200)
+    expect(isOpen()).toBe(true)
+    expect(ctx.img.style.transform).toContain('scale(1.5)')
+    expect(ctx.img.style.transform).not.toContain('translate(0px, 0px)')
+    // 达 max 后下一次点击是还原 1×（缩小动作）：光标切 zoom-out（与 zoom-or-close 同口径）
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    tap(ctx)
+    expect(isOpen(), 'zoom 模式不关闭预览').toBe(true)
+    expect(ctx.img.style.transform).toContain('scale(1)')
+    expect(ctx.img.style.transform).toContain('translate(0px, 0px)')
+    // 还原 1× 后光标回到 zoom-in
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
+    // 还原后可再次放大
+    tap(ctx)
+    expect(ctx.img.style.transform).toContain('scale(1.5)')
+  })
+
+  it('preview-mask-closable="false"：点击遮罩不关闭，Esc 与关闭按钮仍可关闭', () => {
+    const ctx = setup({ 'preview-mask-closable': 'false' })
+    ctx.mask.click()
+    expect(isOpen(), '遮罩点击不应关闭').toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen()).toBe(false)
+    ;(ctx.el.shadowRoot!.querySelector('.previewable') as HTMLElement).click()
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    portal.shadowRoot!.querySelector<HTMLElement>('[part="preview-close"]')!.click()
+    expect(isOpen()).toBe(false)
+  })
+
+  it('preview-mask-closable 默认 true：点击遮罩关闭（默认行为零变化）', () => {
+    const ctx = setup()
+    ctx.mask.click()
+    expect(isOpen()).toBe(false)
+  })
+
+  it('重开状态复位：缩放/平移复位，手势标记与指针集合清空', () => {
+    const ctx = setup({ 'preview-image-action': 'zoom-or-close' })
+    ctx.el.style.setProperty('--oas-image-zoom-max', '1.5')
+    tap(ctx, 300, 200)
+    expect(ctx.img.style.transform).toContain('scale(1.5)')
+    // 制造捏合 + 拖拽残留手势标记后 Esc 关闭
+    pointer(ctx.stage, 'pointerdown', 0, 0, 1)
+    pointer(ctx.stage, 'pointerdown', 100, 0, 2)
+    pointer(ctx.stage, 'pointermove', 200, 0, 2)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(isOpen()).toBe(false)
+    ;(ctx.el.shadowRoot!.querySelector('.previewable') as HTMLElement).click()
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const root = portal.shadowRoot!
+    const stage = root.querySelector('.preview-stage') as HTMLElement
+    const img = root.querySelector('[part="preview-image"]') as HTMLElement
+    expect(img.style.transform).toContain('scale(1)')
+    expect(img.style.transform).toContain('translate(0px, 0px)')
+    // 重开后正常点击：放大而非被上次手势标记吞掉
+    const ctx2: Ctx = { el: ctx.el, root, stage, img, mask: root.querySelector('.preview-mask') as HTMLElement }
+    tap(ctx2)
+    expect(isOpen()).toBe(true)
+    expect(img.style.transform).toContain('scale(1.5)')
+  })
+
+  it('光标同步：按动作与倍率切换 data-cursor，拖拽态可叠加（CSS 优先 grabbing），none 恢复缩放抓取', () => {
+    const ctx = setup({ 'preview-image-action': 'zoom-or-close' })
+    ctx.el.style.setProperty('--oas-image-zoom-max', '1.5')
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
+    tap(ctx)
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    // 运行中切换动作：update 即时同步光标（当前 scale=1.5 已达 max：zoom 模式同样切 zoom-out）
+    ctx.el.setAttribute('preview-image-action', 'zoom')
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    ctx.el.setAttribute('preview-image-action', 'close')
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    ctx.el.setAttribute('preview-image-action', 'none')
+    expect(ctx.stage.hasAttribute('data-cursor')).toBe(false)
+    expect(ctx.stage.classList.contains('zoomed')).toBe(true)
+    // 拖拽中 dragging 类与动作光标并存（样式层 grabbing 优先级最高）
+    ctx.el.setAttribute('preview-image-action', 'close')
+    pointer(ctx.stage, 'pointerdown', 10, 10)
+    expect(ctx.stage.classList.contains('dragging')).toBe(true)
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+  })
+})

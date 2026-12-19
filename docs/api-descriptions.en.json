@@ -2319,7 +2319,9 @@
       "infinite": "Loop around the first/last gallery image",
       "width": "Explicit width (numbers become px; any CSS size string passes through; empty restores auto)",
       "height": "Explicit height (same rules as width)",
-      "referrerpolicy": "Referrer policy passed through to the inner img"
+      "referrerpolicy": "Referrer policy passed through to the inner img",
+      "preview-image-action": "Click action on the preview image: `none` (default, no action, avoids accidental closes from dragging/zooming) / `close` (close on click) / `zoom-or-close` (zoom in one step anchored at the click point until the max zoom is reached, then close on the next click) / `zoom` (zoom in one step below max; clicking at max restores 1x without closing); invalid values normalize to `none`; releasing after a single-pointer drag > 4px or a two-pointer pinch does not trigger",
+      "preview-mask-closable": "Whether clicking the preview mask closes the overlay: defaults to `true`; when `false`, clicking the empty mask area does not close (Esc / close button / image click action still work)"
     },
     "events": {
       "oas-preview": "Preview overlay opened, `detail: { src }`; closing the overlay does not emit an event",
@@ -2338,7 +2340,11 @@
       "previewGoTo": "Jump the gallery to item index (only while the preview is open; no-op when closed or there is no gallery, out-of-range values are clamped)",
       "openPreview": "Open the shared preview: index is the gallery start index; when current is controlled, the attribute takes precedence",
       "closePreview": "Close the shared preview (delegated to the shared host)"
-    }
+    },
+    "antiPatterns": [
+      "Enabling click-to-close by default in a preview that needs pan or pinch zoom: the default `none` exists to avoid accidental closes at the end of a drag or pinch; use click-to-close only for pure viewing and rely on the 4px and multi-pointer gesture guard.",
+      "Setting `preview-mask-closable=\"false\"` without any other visible exit: Esc and the close button still work; do not remove the toolbar close button without a click action, or touch users cannot dismiss the overlay easily."
+    ]
   },
   "oas-image-cropper": {
     "attrs": {
@@ -2372,7 +2378,9 @@
   "oas-image-group": {
     "attrs": {
       "current": "Current gallery index (optional controlled): when present, clicks open at `current`, internal paging reflects back to the attribute, and external changes drive the preview jump; when absent the attribute is not created and only `oas-change` is emitted",
-      "infinite": "Loop paging around the first/last image (passed through to the shared preview host)"
+      "infinite": "Loop paging around the first/last image (passed through to the shared preview host)",
+      "preview-image-action": "Click action on the preview image (passed through to the shared preview host; values and behavior match oas-image)",
+      "preview-mask-closable": "Whether clicking the preview mask closes the overlay (passed through to the shared preview host; values and behavior match oas-image)"
     },
     "events": {
       "oas-preview": "Shared preview overlay opened, `detail: { src }` (src is the current image URL)",

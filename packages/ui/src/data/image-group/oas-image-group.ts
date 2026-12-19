@@ -48,7 +48,8 @@ const STYLE = `
  * `previewGoTo()` 驱动预览跳图，内部翻页反射回 `current`（双向同步）；
  * 缺席时非受控：点击按被点图起开、不造 `current` 属性，仅派发 `oas-change`
  * （宿主可据 detail 自行回写 current 实现受控）。
- * `infinite` 透传共享宿主，翻页首尾循环。
+ * `infinite` 透传共享宿主，翻页首尾循环；`preview-image-action` 与
+ * `preview-mask-closable` 同样透传共享宿主（点图动作与遮罩关闭开关在共享预览生效）。
  *
  * a11y：容器 `role="group"` + locale 可访问名称；预览浮层内部页码指示
  * （n/total + aria-label）沿用 oas-image 图集 chrome。
@@ -61,7 +62,7 @@ const STYLE = `
  */
 export class OASImageGroup extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['current', 'infinite']
+    return ['current', 'infinite', 'preview-image-action', 'preview-mask-closable']
   }
 
   /** 收集到的子图元素（与 starts 一一对应） */
@@ -303,6 +304,12 @@ export class OASImageGroup extends OASElement {
     if (this.inner) {
       if (this.hasAttr('infinite')) this.inner.setAttribute('infinite', '')
       else this.inner.removeAttribute('infinite')
+      // 预览点图动作 / 遮罩开关透传共享宿主（缺席即移除，保持单图默认行为）
+      for (const name of ['preview-image-action', 'preview-mask-closable']) {
+        const v = this.getAttribute(name)
+        if (v === null) this.inner.removeAttribute(name)
+        else this.inner.setAttribute(name, v)
+      }
     }
 
     // 受控 current：属性在场且与当前索引不一致时驱动共享宿主跳图

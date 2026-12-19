@@ -258,6 +258,31 @@ el.addEventListener('oas-toolbar-render', (e) => {
   </p>
 </DemoBlock>
 
+## 预览点图动作与遮罩开关
+
+<DemoBlock title="点图即关（preview-image-action 设为 close）">
+  <oas-image id="image-action-close" preview preview-image-action="close" src="/assets/demo-wide-4.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="点图即关"></oas-image>
+  <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
+    纯看图场景开启 <code>preview-image-action="close"</code>：打开预览后单击大图直接关闭（光标 <code>zoom-out</code>）；拖拽平移或双指捏合松手不会误关（单指位移超过 4px 或进入双指捏合即判为非点击手势）。
+  </p>
+</DemoBlock>
+
+<DemoBlock title="点图放大、最大倍率再点关闭（preview-image-action 设为 zoom-or-close）">
+  <oas-image id="image-action-zoom-or-close" preview preview-image-action="zoom-or-close" src="/assets/demo-wide-4.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="点图放大与关闭"></oas-image>
+  <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
+    未达最大倍率时点击大图以点击位置为锚点放大一档（步进与上限同滚轮 / <code>--oas-image-zoom-max</code>，默认 3），达到最大倍率后再次点击关闭；光标随倍率在 <code>zoom-in</code> / <code>zoom-out</code> 间切换。<code>preview-image-action="zoom"</code> 则在未达最大倍率时放大一档、已达最大倍率时还原 1×（不关闭预览），光标同样随倍率切换。
+  </p>
+</DemoBlock>
+
+<DemoBlock title="遮罩不可点关（preview-mask-closable 设为 false）">
+  <oas-image id="image-mask-locked" preview preview-mask-closable="false" src="/assets/demo-wide-5.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="遮罩不可点关"></oas-image>
+  <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
+    设置 <code>preview-mask-closable="false"</code> 后点击遮罩空白处不关闭预览，仍可通过 Esc、关闭按钮或点图动作关闭（默认 <code>"true"</code> 保持点遮罩关闭）。
+  </p>
+</DemoBlock>
+
+`preview-image-action` 默认 <code>'none'</code>（点图无动作）：预览支持拖拽平移与双指/滚轮缩放，默认开启点图动作容易在触屏或拖拽收尾时误关浮层；确需「纯看图点图即关」或「点击缩放」时再按场景显式开启，非法值按 <code>'none'</code> 处理。<code>oas-image-group</code> 共享预览同样支持两项属性（在容器上设置即透传共享宿主）。
+
 ## 相册墙组合
 
 <DemoBlock title="相册墙（多图各自进图集）">
@@ -422,6 +447,8 @@ onMounted(async () => {
 | `lazy` | 懒加载：图片进入视口才发起加载（IntersectionObserver）；已位于视口内立即加载；环境不支持时退化为立即加载 | `boolean` | — |
 | `placeholder` | 加载完成前显示浅灰占位 | `boolean` | — |
 | `preview` | 开启内置预览：点击放大 + 缩放/旋转/下载 + Esc 关闭 + 焦点陷阱 | `boolean` | — |
+| `preview-image-action` | 点图动作（预览中点击大图）：`none`（默认，无动作，防拖拽/缩放误关）/ `close`（点图即关）/ `zoom-or-close`（未达最大倍率按点击点锚定放大一档，达最大倍率后点击关闭）/ `zoom`（未达最大倍率放大一档，已达最大倍率还原 1× 不关闭）；非法值归一 `none`；单指拖拽 > 4px 或双指捏合松手不触发 | `string` | `'none'` |
+| `preview-mask-closable` | 预览遮罩点击是否关闭：设为 `'false'` 时点击遮罩空白处不关闭（Esc / 关闭按钮 / 点图动作不受影响） | `string` | `'true'` |
 | `preview-open` | 受控预览开合（属性在场受控，配合 `oas-preview-change` 双向；另见 `openPreview()` 方法） | `boolean` | — |
 | `preview-src` | 预览原图 URL（缩略图与原图分离；缺省用 `src`） | `string` | — |
 | `preview-src-list` | 图集预览：URL JSON 数组，点开后 prev/next 翻页 + 页码 + 键盘 ←→ | `string` | — |
@@ -455,6 +482,11 @@ onMounted(async () => {
 | `template[slot="placeholder"]` | 自定义加载占位内容（缺省为浅灰占位 + 文案） |
 | `template[slot="toolbar"]` | 自定义预览工具栏内容：克隆进浮层工具栏区并替换默认按钮组（缺席维持默认）；克隆完成与每次打开预览派发 oas-toolbar-render（detail { element, actions }），actions 命令：zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next（单图模式 prev/next 无效） |
 
+#### 反模式与边界
+
+- 需要拖拽平移/捏合缩放的预览里默认开启点图关闭：默认 `none` 正是为避免拖拽或捏合收尾误关浮层；确需点图关闭时用于纯看图场景，并依赖 4px 位移与多指守卫兜底。
+- 设置 `preview-mask-closable="false"` 后不留其他可见退出路径：Esc 与关闭按钮仍生效，不要同时移除工具栏关闭按钮又无点图动作，否则触屏用户只能靠硬件返回或 Esc。
+
 ### oas-image-group
 
 #### 属性
@@ -463,6 +495,8 @@ onMounted(async () => {
 | --- | --- | --- | --- |
 | `current` | 当前图集索引（可选受控）：属性在场时受控——点击按 current 起开、内部翻页反射回该属性、外部改属性驱动预览跳图；缺席时不造属性，仅派发 oas-change | — | — |
 | `infinite` | 翻页首尾循环（透传共享预览宿主） | `boolean` | — |
+| `preview-image-action` | 点图动作（透传共享预览宿主，取值与行为同 oas-image） | `string` | — |
+| `preview-mask-closable` | 遮罩点击是否关闭（透传共享预览宿主，取值与行为同 oas-image） | `string` | — |
 
 #### 方法
 

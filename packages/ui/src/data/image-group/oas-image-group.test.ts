@@ -281,4 +281,33 @@ describe('OASImageGroup', () => {
     stage.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 0, pointerId: 1 }))
     expect(img.style.transform).toContain('scale(2)')
   })
+
+  it('preview-image-action / preview-mask-closable 透传共享宿主：点图关闭与遮罩不可点关生效', () => {
+    const g = mount(wall(['/a.png', '/b.png']), {
+      'preview-image-action': 'close',
+      'preview-mask-closable': 'false',
+    })
+    const host = inner(g)
+    expect(host.getAttribute('preview-image-action')).toBe('close')
+    expect(host.getAttribute('preview-mask-closable')).toBe('false')
+
+    clickChild(g, 0)
+    expect(pq<HTMLElement>(g, '.preview-mask').hasAttribute('hidden')).toBe(false)
+    // 点遮罩不关（透传 mask-closable=false）
+    pq(g, '.preview-mask').click()
+    expect(document.querySelector('[data-oas-image-preview-portal]') !== null).toBe(true)
+    // 点图关闭（透传 preview-image-action=close）
+    const stage = pq(g, '.preview-stage')
+    const img = pq(g, '[part="preview-image"]')
+    stage.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0, pointerId: 1 }))
+    stage.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1 }))
+    img.dispatchEvent(new MouseEvent('click', { clientX: 100, clientY: 100, bubbles: true }))
+    expect(document.querySelector('[data-oas-image-preview-portal]')).toBeNull()
+
+    // 属性移除后透传同步移除
+    g.removeAttribute('preview-image-action')
+    g.removeAttribute('preview-mask-closable')
+    expect(host.hasAttribute('preview-image-action')).toBe(false)
+    expect(host.hasAttribute('preview-mask-closable')).toBe(false)
+  })
 })

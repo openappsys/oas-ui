@@ -10,6 +10,14 @@
       "name": "infinite",
       "type": "boolean",
       "observed": true
+    },
+    {
+      "name": "preview-image-action",
+      "observed": true
+    },
+    {
+      "name": "preview-mask-closable",
+      "observed": true
     }
   ],
   "props": [],

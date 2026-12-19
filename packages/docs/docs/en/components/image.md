@@ -258,6 +258,31 @@ The shared preview of <code>oas-image-group</code> supports this as well: place 
   </p>
 </DemoBlock>
 
+## Preview Image Click Action and Mask Toggle
+
+<DemoBlock title="Click image to close (preview-image-action set to close)">
+  <oas-image id="image-action-close" preview preview-image-action="close" src="/assets/demo-wide-4.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="Click to close"></oas-image>
+  <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
+    For pure viewing, set <code>preview-image-action="close"</code>: clicking the preview image closes the overlay (cursor <code>zoom-out</code>). Releasing after a pan or pinch never closes it by mistake (a single-pointer move over 4px or entering a two-pointer pinch marks the gesture as non-click).
+  </p>
+</DemoBlock>
+
+<DemoBlock title="Click to zoom, click again to close at max (preview-image-action set to zoom-or-close)">
+  <oas-image id="image-action-zoom-or-close" preview preview-image-action="zoom-or-close" src="/assets/demo-wide-4.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="Click to zoom and close"></oas-image>
+  <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
+    Below the max zoom, clicking the image zooms in one step anchored at the click point (same step and limit as the wheel / <code>--oas-image-zoom-max</code>, default 3); once at max zoom, the next click closes the overlay. The cursor switches between <code>zoom-in</code> and <code>zoom-out</code> with the zoom level. <code>preview-image-action="zoom"</code> zooms in a step below max and restores 1x at max without closing the preview; the cursor switches with the zoom level as well.
+  </p>
+</DemoBlock>
+
+<DemoBlock title="Mask click does not close (preview-mask-closable set to false)">
+  <oas-image id="image-mask-locked" preview preview-mask-closable="false" src="/assets/demo-wide-5.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="Mask not closable"></oas-image>
+  <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
+    With <code>preview-mask-closable="false"</code>, clicking the empty mask area does not close the preview; Esc, the close button, or the image click action still close it (default <code>"true"</code> keeps click-mask-to-close).
+  </p>
+</DemoBlock>
+
+`preview-image-action` defaults to <code>'none'</code> (no action on image click): the preview supports panning and pinch/wheel zoom, so enabling click actions by default could close the overlay accidentally on touch or at the end of a drag. Opt in explicitly for pure viewing click-to-close or click-to-zoom; invalid values normalize to <code>'none'</code>. <code>oas-image-group</code> shared previews also support both attributes (set them on the container to pass through to the shared host).
+
 ## Photo Wall Composition
 
 <DemoBlock title="Photo wall (each image enters the same gallery)">
@@ -424,6 +449,8 @@ onMounted(async () => {
 | `lazy` | Lazy load: the image starts loading only when it enters the viewport (IntersectionObserver); loads immediately when already in the viewport; falls back to eager loading when unsupported | `boolean` | — |
 | `placeholder` | Show a light gray placeholder before the image finishes loading | `boolean` | — |
 | `preview` | Enable built-in preview: click to zoom + zoom/rotate/download + Esc to close + focus trap | `boolean` | — |
+| `preview-image-action` | Click action on the preview image: `none` (default, no action, avoids accidental closes from dragging/zooming) / `close` (close on click) / `zoom-or-close` (zoom in one step anchored at the click point until the max zoom is reached, then close on the next click) / `zoom` (zoom in one step below max; clicking at max restores 1x without closing); invalid values normalize to `none`; releasing after a single-pointer drag > 4px or a two-pointer pinch does not trigger | `string` | `'none'` |
+| `preview-mask-closable` | Whether clicking the preview mask closes the overlay: when `'false'`, clicking the empty mask area does not close (Esc / close button / image click action still work) | `string` | `'true'` |
 | `preview-open` | Controlled preview open state (controlled when present, two-way with `oas-preview-change`; see also `openPreview()`) | `boolean` | — |
 | `preview-src` | Original image URL for preview (thumbnail/original separation; falls back to `src`) | `string` | — |
 | `preview-src-list` | Gallery preview: JSON array of URLs; prev/next paging + counter + keyboard ←→ after opening | `string` | — |
@@ -457,6 +484,11 @@ onMounted(async () => {
 | `template[slot="placeholder"]` | Custom loading placeholder content (gray block + text by default) |
 | `template[slot="toolbar"]` | Custom preview toolbar content: cloned into the overlay toolbar area, replacing the default button group (defaults remain when absent). Emits oas-toolbar-render on clone and on every open (detail { element, actions }); action commands: zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next (prev/next are no-ops in single-image mode) |
 
+#### Anti-patterns & boundaries
+
+- Enabling click-to-close by default in a preview that needs pan or pinch zoom: the default `none` exists to avoid accidental closes at the end of a drag or pinch; use click-to-close only for pure viewing and rely on the 4px and multi-pointer gesture guard.
+- Setting `preview-mask-closable="false"` without any other visible exit: Esc and the close button still work; do not remove the toolbar close button without a click action, or touch users cannot dismiss the overlay easily.
+
 ### oas-image-group
 
 #### Attributes
@@ -465,6 +497,8 @@ onMounted(async () => {
 | --- | --- | --- | --- |
 | `current` | Current gallery index (optional controlled): when present, clicks open at `current`, internal paging reflects back to the attribute, and external changes drive the preview jump; when absent the attribute is not created and only `oas-change` is emitted | — | — |
 | `infinite` | Loop paging around the first/last image (passed through to the shared preview host) | `boolean` | — |
+| `preview-image-action` | Click action on the preview image (passed through to the shared preview host; values and behavior match oas-image) | `string` | — |
+| `preview-mask-closable` | Whether clicking the preview mask closes the overlay (passed through to the shared preview host; values and behavior match oas-image) | `string` | — |
 
 #### Methods
 

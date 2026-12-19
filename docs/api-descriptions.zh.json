@@ -2241,7 +2241,9 @@
       "infinite": "图集首尾循环切换",
       "width": "显式宽度（数字按 px，CSS 尺寸串原样透传，空值恢复 auto）",
       "height": "显式高度（同 width 规则）",
-      "referrerpolicy": "透传内层 img 的 Referrer 策略"
+      "referrerpolicy": "透传内层 img 的 Referrer 策略",
+      "preview-image-action": "点图动作（预览中点击大图）：`none`（默认，无动作，防拖拽/缩放误关）/ `close`（点图即关）/ `zoom-or-close`（未达最大倍率按点击点锚定放大一档，达最大倍率后点击关闭）/ `zoom`（未达最大倍率放大一档，已达最大倍率还原 1× 不关闭）；非法值归一 `none`；单指拖拽 > 4px 或双指捏合松手不触发",
+      "preview-mask-closable": "预览遮罩点击是否关闭：默认 `true`；设为 `false` 时点击遮罩空白处不关闭（Esc / 关闭按钮 / 点图动作不受影响）"
     },
     "events": {
       "oas-preview": "打开预览浮层，`detail: { src }`；浮层关闭不派发事件",
@@ -2255,7 +2257,11 @@
       "template[slot=\"placeholder\"]": "自定义加载占位内容（缺省为浅灰占位 + 文案）",
       "template[slot=\"error\"]": "自定义失败占位内容（主图与图集预览失败位复用）",
       "template[slot=\"toolbar\"]": "自定义预览工具栏内容：克隆进浮层工具栏区并替换默认按钮组（缺席维持默认）；克隆完成与每次打开预览派发 oas-toolbar-render（detail { element, actions }），actions 命令：zoomIn/zoomOut/rotateLeft/rotateRight/flipX/flipY/download/close/prev/next（单图模式 prev/next 无效）"
-    }
+    },
+    "antiPatterns": [
+      "需要拖拽平移/捏合缩放的预览里默认开启点图关闭：默认 `none` 正是为避免拖拽或捏合收尾误关浮层；确需点图关闭时用于纯看图场景，并依赖 4px 位移与多指守卫兜底。",
+      "设置 `preview-mask-closable=\"false\"` 后不留其他可见退出路径：Esc 与关闭按钮仍生效，不要同时移除工具栏关闭按钮又无点图动作，否则触屏用户只能靠硬件返回或 Esc。"
+    ]
   },
   "oas-image-cropper": {
     "attrs": {
@@ -2289,7 +2295,9 @@
   "oas-image-group": {
     "attrs": {
       "current": "当前图集索引（可选受控）：属性在场时受控——点击按 current 起开、内部翻页反射回该属性、外部改属性驱动预览跳图；缺席时不造属性，仅派发 oas-change",
-      "infinite": "翻页首尾循环（透传共享预览宿主）"
+      "infinite": "翻页首尾循环（透传共享预览宿主）",
+      "preview-image-action": "点图动作（透传共享预览宿主，取值与行为同 oas-image）",
+      "preview-mask-closable": "遮罩点击是否关闭（透传共享预览宿主，取值与行为同 oas-image）"
     },
     "events": {
       "oas-preview": "打开共享预览浮层，`detail: { src }`（src 为当前张地址）",
