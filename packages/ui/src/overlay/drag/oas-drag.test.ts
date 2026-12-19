@@ -623,6 +623,51 @@ describe('OAS drag 自由拖拽浮块', () => {
     raf.flush(1)
     expect(el.position.x, '首帧滑行位移 = 3.125 × 16 × 0.95 = 47.5px').toBeCloseTo(70 + 50 * 0.95, 0)
   })
+
+  it('单步 70ms 快甩：段间隔 65~100ms 不落在静止判定死区（初速 = 100/70 px/ms）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 按下后 70ms 一次移动即松手：末段 100px/70ms ≈ 1.43 px/ms 是真实甩速，
+    // 不得因「间隔超上限清窗 → 窗口只剩 1 点」而归零（静止判定是 100ms，70ms 远未停顿）
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 100, 0, 70))
+    el.dispatchEvent(pointerAt('pointerup', 100, 0, 75))
+    expect(el.hasAttribute('data-coasting'), '70ms 单步快甩仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = (100/70) × 16 × 0.95').toBeCloseTo(100 + (100 / 70) * 16 * 0.95, 1)
+  })
+
+  it('快甩末段 65ms 掉帧：末段真实速度不被清窗归零（初速 = 120/65 px/ms）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 前段 16ms 节奏快甩、末段一次 65ms 掉帧移动 120px：末段 1.85 px/ms 是真实甩速，
+    // 不得因 65ms > 清窗上限而把窗口清成单点（速度归零、惯性被误关）
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 50, 0, 16))
+    el.dispatchEvent(pointerAt('pointermove', 100, 0, 32))
+    el.dispatchEvent(pointerAt('pointermove', 220, 0, 97))
+    el.dispatchEvent(pointerAt('pointerup', 220, 0, 100))
+    expect(el.hasAttribute('data-coasting'), '末段掉帧快甩仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = (120/65) × 16 × 0.95').toBeCloseTo(220 + (120 / 65) * 16 * 0.95, 1)
+  })
+
+  it('70ms 低频 move 节奏：每段都是末段真实速度，惯性不被整体关闭（初速 = 100/70 px/ms）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 等间隔 70ms 连续 move：每段 100px/70ms ≈ 1.43 px/ms；不得每次都清窗导致 vx 恒 0
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 100, 0, 70))
+    el.dispatchEvent(pointerAt('pointermove', 200, 0, 140))
+    el.dispatchEvent(pointerAt('pointermove', 300, 0, 210))
+    el.dispatchEvent(pointerAt('pointerup', 300, 0, 215))
+    expect(el.hasAttribute('data-coasting'), '低频快甩节奏仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = (100/70) × 16 × 0.95').toBeCloseTo(300 + (100 / 70) * 16 * 0.95, 1)
+  })
 })
 
 // ---------------------------------------------------------------------------

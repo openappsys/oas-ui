@@ -13,9 +13,9 @@ import { stableHash36 } from '../../shared/stable-id.js'
  * - `boundary`：拖拽边界——缺省 `viewport`（视口）或 CSS 选择器（该元素的矩形；非法选择器告警一次并回落视口）
  * - `axis`：`both`（缺省）/ `x` / `y`，限制拖拽方向
  * - `inertia`：松手滑行衰减（摩擦 0.95/16ms，真实时长上限 800ms——60 / 120Hz 屏体感一致，
- *   速度衰减到阈值同样截停，触边即停；速度取末 3 点窗口采样（窗口 dt 下限 8ms 防同刻连发
- *   尖峰；相邻采样 >64ms 清空旧窗口重计，按下静止 / 慢拖旧段不摊薄快甩初速）；
- *   `prefers-reduced-motion: reduce` 时降级为瞬停）
+ *   速度衰减到阈值同样截停，触边即停；速度取末段真实速度（段 dt ≥ 8ms 即该段首末平均，
+ *   65~100ms 掉帧不归零），末段 <8ms 同帧连发回退末 3 点窗口均值摊薄尖峰，窗口 dt 仍
+ *   <8ms 归 0 不滑行；`prefers-reduced-motion: reduce` 时降级为瞬停）
  * - `remember`：把位置写入 `localStorage`（SSR / 隐私模式不可用时静默降级，不记不读）
  * - `storage-key`：位置记忆的键（缺省 `oas-drag`）
  * - `keyboard`：键盘微调（缺省开启，写 `keyboard="false"` 关闭）；宿主可聚焦，方向键 1px、Shift+方向键 10px
@@ -53,7 +53,7 @@ export interface DragPosition {
   y: number
 }
 
-/** 指针拖拽会话状态（null = 未拖拽；sampler 为窗口化速度采样器，随会话结束一并丢弃） */
+/** 指针拖拽会话状态（null = 未拖拽；segment 取末段真实速度，window 供亚 8ms 连发回退） */
 interface PointerDragState {
   pointerId: number
   startX: number
@@ -64,8 +64,10 @@ interface PointerDragState {
   lastT: number
   velocityX: number
   velocityY: number
-  samplerX: VelocitySampler
-  samplerY: VelocitySampler
+  segmentSamplerX: VelocitySampler
+  segmentSamplerY: VelocitySampler
+  windowSamplerX: VelocitySampler
+  windowSamplerY: VelocitySampler
 }
 
 type DragSource = 'pointer' | 'keyboard'
@@ -94,15 +96,11 @@ const MIN_VELOCITY = 0.02
  */
 const STALE_VELOCITY_MS = 100
 /**
- * 速度窗口的最大采样间隔（ms，≈4 帧物理步长上限）：相邻采样超过它视为「慢拖 / 停顿后
- * 重新加速」，旧窗口（含按下静止点与慢拖旧段）不代表末段甩速——清空重计，快甩初速
- * 不被旧点摊薄。
- */
-const MAX_VELOCITY_GAP_MS = 64
-/**
- * 速度采样窗口点数：末 N 点取首末两点平均速度。同刻/1ms 连发的合成子移动（引擎对
- * 少步数 mouse.move 常给出相同 timeStamp）不再单独成窗，被窗口内上一有效间隔摊薄，
- * 不会算出数百倍于真实甩速的虚假尖峰导致松手首帧瞬移撞边。
+ * 速度采样口径：物理上任何相邻采样段只要 `dt ≥ dtFloor(8ms)`，该段首末平均就是真实段速度
+ * （不受更早旧点摊薄，65~100ms 的掉帧段也不会归零）；只有末段为 `<8ms` 的同帧连发
+ * （引擎事件合并 / 定时器精度伪影）时才需要更长窗口摊薄消尖峰。因此 x / y 各持两个采样器：
+ * `segment`（末 2 点 = 当前物理段）优先，`window`（末 3 点 = 连发回退窗口）兜底，
+ * 两者窗口 `dt < 8ms` 时同样归 0（完全同刻连发 → 不滑行，安全降级）。
  */
 const VELOCITY_SAMPLES = 3
 /**
@@ -677,12 +675,14 @@ export class OASDrag extends OASElement {
     if (this.hasHandle && !this.isInHandle(ev.target)) return
     this.stopCoast()
     this.releaseClickGuard()
-    // 每次拖拽会话新建采样器。按下点入窗：紧随按下（间隔 ≤64ms）的快甩首个 move 与按下点
-    // 构成首个有效间隔；间隔 >64ms 时首个 move 会先清窗重计，按下静止期不会混入初速
-    const samplerX = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
-    const samplerY = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
-    samplerX.push(ev.clientX, ev.timeStamp)
-    samplerY.push(ev.clientY, ev.timeStamp)
+    // 每次拖拽会话新建采样器，按下点入窗（首个 move 与按下点构成首个物理段）
+    const segmentSamplerX = createVelocitySampler({ samples: 2, dtFloor: DEFAULT_DT_FLOOR })
+    const segmentSamplerY = createVelocitySampler({ samples: 2, dtFloor: DEFAULT_DT_FLOOR })
+    const windowSamplerX = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
+    const windowSamplerY = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
+    for (const sampler of [segmentSamplerX, segmentSamplerY, windowSamplerX, windowSamplerY]) {
+      sampler.push(ev.clientX, ev.timeStamp)
+    }
     this.drag = {
       pointerId: ev.pointerId,
       startX: ev.clientX,
@@ -693,8 +693,10 @@ export class OASDrag extends OASElement {
       lastT: ev.timeStamp,
       velocityX: 0,
       velocityY: 0,
-      samplerX,
-      samplerY,
+      segmentSamplerX,
+      segmentSamplerY,
+      windowSamplerX,
+      windowSamplerY,
     }
   }
 
@@ -714,18 +716,15 @@ export class OASDrag extends OASElement {
     }
     // 阻止文本选择/图片拖拽的默认行为（拖拽已接管）
     if (ev.cancelable) ev.preventDefault()
-    // 窗口化速度（shared/gesture）：末 3 点取首末两点平均——同刻/1ms 连发的合成子移动
-    // 不产生单点差分尖峰；窗口 dt 低于下限（8ms）回退 0（松手不滑行，安全降级）。
-    // 相邻采样间隔超过 MAX_VELOCITY_GAP_MS 视为慢拖 / 停顿后重新加速：旧窗口不代表
-    // 末段甩速（按下静止点 / 慢拖旧段会摊薄初速），清空重计。
-    if (ev.timeStamp - drag.lastT > MAX_VELOCITY_GAP_MS) {
-      drag.samplerX.reset()
-      drag.samplerY.reset()
-    }
-    drag.samplerX.push(ev.clientX, ev.timeStamp)
-    drag.samplerY.push(ev.clientY, ev.timeStamp)
-    drag.velocityX = drag.samplerX.velocity()
-    drag.velocityY = drag.samplerY.velocity()
+    // 速度取值（见 VELOCITY_SAMPLES 注释）：末段 dt ≥ 8ms 时 segment 即该段真实速度
+    // （65~100ms 掉帧不归零、更早旧点不摊薄）；末段 <8ms 同帧连发时 segment 为 0，
+    // 回退末 3 点窗口均值摊薄；窗口 dt 仍 <8ms（完全同刻连发）归 0 不滑行（安全降级）
+    drag.segmentSamplerX.push(ev.clientX, ev.timeStamp)
+    drag.segmentSamplerY.push(ev.clientY, ev.timeStamp)
+    drag.windowSamplerX.push(ev.clientX, ev.timeStamp)
+    drag.windowSamplerY.push(ev.clientY, ev.timeStamp)
+    drag.velocityX = drag.segmentSamplerX.velocity() || drag.windowSamplerX.velocity()
+    drag.velocityY = drag.segmentSamplerY.velocity() || drag.windowSamplerY.velocity()
     drag.lastT = ev.timeStamp
     this.applyOffset(drag.originX + dx, drag.originY + dy, 'pointer')
     this.syncSnapHint()
