@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { computePosition, getViewport } from './index.js'
 import { getViewportRect } from './floating.js'
 
@@ -268,6 +268,11 @@ function restoreVisualViewport(): void {
   window.innerHeight = savedH
 }
 
+// 兜底还原：任一用例中途断言失败也不把 visualViewport 桩泄漏给后续用例
+afterEach(() => {
+  restoreVisualViewport()
+})
+
 describe('getViewport 碰撞边界视口', () => {
   it('visualViewport 存在且 width/height > 0：返回其值（含浮点原值，不取整）', () => {
     stubVisualViewport({ width: 375.5, height: 553.25 } as VisualViewport)
@@ -388,6 +393,52 @@ describe('computePosition 可视视口偏移（捏合缩放/软键盘推移可�
     // 带顶上方无可视空间（10-60-8 < 120）→ 翻转 bottom，夹到带顶 + padding
     expect(pos.placement).toBe('bottom')
     expect(pos.top).toBe(124)
+  })
+
+  it('捏合放大 scale=2：可视带双轴推移时，带外锚点的浮层翻转并夹回可视矩形（不重复缩放 offset）', () => {
+    // 布局视口 800×700，scale=2 → 可视 CSS 尺寸 400×350，推移到 [120, 520] × [80, 430]
+    stubVisualViewport({
+      width: 400,
+      height: 350,
+      offsetLeft: 120,
+      offsetTop: 80,
+      scale: 2,
+    } as VisualViewport)
+    const vp = getViewportRect()
+    expect(vp).toEqual({ width: 400, height: 350, offsetLeft: 120, offsetTop: 80 })
+    // 真实 scale=1 对照：同可视矩形、同偏移、仅 scale 不同——computePosition 只看可视矩形，
+    // 不读 scale、不重复乘除缩放比，二者定位结果必须逐像素一致
+    stubVisualViewport({
+      width: 400,
+      height: 350,
+      offsetLeft: 120,
+      offsetTop: 80,
+      scale: 1,
+    } as VisualViewport)
+    const unzoomedVp = getViewportRect()
+    expect(unzoomedVp).toEqual(vp)
+    const popup = rect(0, 0, 200, 120)
+    for (const anchor of [rect(500, 450, 100, 40), rect(20, 10, 100, 40)]) {
+      const pos = computePosition(anchor, popup, 'bottom-start', vp, 8, true)
+      const baseline = computePosition(anchor, popup, 'bottom-start', unzoomedVp, 8, true)
+      expect(pos).toEqual(baseline)
+      expect(pos.left, '左缘不越出可视带左缘 120').toBeGreaterThanOrEqual(120)
+      expect(pos.left + popup.width, '右缘不越出可视带右缘 520').toBeLessThanOrEqual(520)
+      expect(pos.top, '顶缘不越出可视带顶缘 80').toBeGreaterThanOrEqual(80)
+      expect(pos.top + popup.height, '底缘不越出可视带底缘 430').toBeLessThanOrEqual(430)
+    }
+    // 带右下外锚点（500, 450）：bottom 放不下上翻 top，双轴夹回带内（右缘 516、底缘 426）
+    expect(computePosition(rect(500, 450, 100, 40), popup, 'bottom-start', vp, 8, true)).toEqual({
+      top: 306,
+      left: 316,
+      placement: 'top-start',
+    })
+    // 带左上外锚点（20, 10）：保持 bottom，夹到带顶 + 4 = 84、带左 + 4 = 124
+    expect(computePosition(rect(20, 10, 100, 40), popup, 'bottom-start', vp, 8, true)).toEqual({
+      top: 84,
+      left: 124,
+      placement: 'bottom-start',
+    })
   })
 })
 

@@ -249,6 +249,115 @@ describe('container-breakpoint', () => {
     els.forEach((el, i) => expect(elementInlineSize(el)).toBe(400 + i))
   })
 
+  it('observeInlineSize：混合 entry（部分带宽、部分回退 gBCR + getComputedStyle）全部读取先于任何 DOM 属性写入', () => {
+    const { fire } = stubResizeObserver()
+    const log: string[] = []
+    const els: HTMLElement[] = []
+    const count = 12
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div')
+      el.id = `item-${i}`
+      document.body.appendChild(el)
+      stubRectWidth(el, 700 + i, () => log.push(`read:${i}`))
+      observeInlineSize(el, () => {
+        // 消费方真实回写：读缓存宽度 + 写 DOM 属性（如 grid-item 的 grid-column / data 属性）
+        const w = elementInlineSize(el)
+        el.setAttribute('data-span-width', String(w))
+      })
+      els.push(el)
+    }
+    const setAttrSpy = vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (
+      this: Element,
+      name: string,
+      value: string,
+    ) {
+      if (name === 'data-span-width') log.push(`write:${this.id.replace('item-', '')}`)
+    })
+    const computedSpy = vi.fn((el: Element) => {
+      log.push(`style:${(el as HTMLElement).id.replace('item-', '')}`)
+      return {
+        paddingLeft: '0px',
+        paddingRight: '0px',
+        borderLeftWidth: '0px',
+        borderRightWidth: '0px',
+      } as CSSStyleDeclaration
+    })
+    vi.stubGlobal('getComputedStyle', computedSpy)
+
+    log.length = 0
+    fire(
+      els.map((target, i) =>
+        i % 2 === 0
+          ? { target, contentBoxSize: [{ inlineSize: 800 + i, blockSize: 0 }] }
+          : { target, contentRect: { width: 700 + i } },
+      ),
+    )
+    // 第二帧：奇数项去掉 contentRect 宽 → 走 gBCR + getComputedStyle 回退测量
+    fire(
+      els.map((target, i) =>
+        i % 2 === 0 ? { target, contentBoxSize: [{ inlineSize: 810 + i, blockSize: 0 }] } : { target },
+      ),
+    )
+
+    expect(setAttrSpy).toHaveBeenCalledTimes(count * 2)
+    // 第一帧全部走 entry.contentBoxSize / contentRect（零 gBCR），只产生 12 条写入
+    expect(log.slice(0, count)).toEqual(Array.from({ length: count }, (_, i) => `write:${i}`))
+    // 第二帧只有奇数项回退 gBCR / getComputedStyle，且全部排在任何 write 之前
+    const frame2 = log.slice(count)
+    const odd = [1, 3, 5, 7, 9, 11]
+    const expectedReads = odd.flatMap((i) => [`read:${i}`, `style:${i}`])
+    const expectedWrites = Array.from({ length: count }, (_, i) => `write:${i}`)
+    expect(frame2, '第二帧全部布局/样式读取先于任何 DOM 写入').toEqual([...expectedReads, ...expectedWrites])
+    expect(
+      frame2.findIndex((entry) => entry.startsWith('write:')),
+      '首个 DOM 写入下标 = 读取总数',
+    ).toBe(expectedReads.length)
+  })
+
+  it('observeInlineSize：同一容器多订阅者（grid-item 模式）首订阅回调写 DOM（mock setAttribute）后，后续订阅读缓存不再触发 gBCR', () => {
+    const { fire } = stubResizeObserver()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const log: string[] = []
+    stubRectWidth(container, 768, () => log.push('read:container'))
+    vi.stubGlobal('getComputedStyle', () => {
+      log.push('style:container')
+      return {
+        paddingLeft: '0px',
+        paddingRight: '0px',
+        borderLeftWidth: '0px',
+        borderRightWidth: '0px',
+      } as CSSStyleDeclaration
+    })
+
+    const items = Array.from({ length: 8 }, (_, i) => {
+      const item = document.createElement('div')
+      item.id = `cell-${i}`
+      document.body.appendChild(item)
+      return item
+    })
+    const gbcrSpy = vi.spyOn(container, 'getBoundingClientRect')
+    for (const [i, item] of items.entries()) {
+      observeInlineSize(container, () => {
+        // 每个 grid-item 读容器宽并写自身属性；只有首个订阅者可能触发测量，其余必须命中缓存
+        log.push(`cb-read:${i}:${elementInlineSize(container)}`)
+        item.setAttribute('data-col', '12')
+      })
+    }
+    vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (this: Element, name: string) {
+      if (name === 'data-col') log.push(`write:${this.id.replace('cell-', '')}`)
+    })
+
+    fire([{ target: container }])
+    expect(gbcrSpy, '一帧 N 个订阅者共享一次回退测量').toHaveBeenCalledTimes(1)
+    const expected = [
+      'read:container',
+      'style:container',
+      ...items.flatMap((_, i) => [`cb-read:${i}:768`, `write:${i}`]),
+    ]
+    expect(log).toEqual(expected)
+  })
+
   it('observeInlineSize：优先 contentBoxSize（零布局读取），其次 contentRect，都没有才回退 gBCR', () => {
     const { fire } = stubResizeObserver()
     const a = document.createElement('div')
