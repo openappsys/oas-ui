@@ -10,7 +10,7 @@
 // 4. 全程 console 零告警
 
 import { test, expect } from '@playwright/test'
-import { gotoFixture } from './helpers'
+import { captureConsole, expectConsoleClean, gotoFixture } from './helpers'
 
 declare global {
   interface Window {
@@ -46,13 +46,13 @@ test.beforeEach(async ({ page }) => {
     window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
     window.__ovlLight = (el) => (el ? (window.__ovlHost(el) ?? el) : null)
   })
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
+  // 交互期 console/pageerror 零告警收集（GA 噪音过滤在共享实现内，与既有口径一致）
+  captureConsole(page)
+})
+
+test.afterEach(async ({ page }) => {
+  // 统一断言：既有个别用例末尾的零告警断言保留，这里兜底覆盖其余用例
+  expectConsoleClean(page)
 })
 
 /** 独立真实页面：走共享轻量 fixture 通道（全新 document + custom element registry + 真实构建产物） */

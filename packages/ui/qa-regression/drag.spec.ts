@@ -2,7 +2,16 @@
 // 只验证"机制"不够：这里断言真实指针移动后的位移、阈值内的点击、手柄区互斥与键盘可达。
 
 import { expect, test } from '@playwright/test'
-import { up } from './helpers'
+import { captureConsole, expectConsoleClean, up } from './helpers'
+
+// 交互期 console/pageerror 零告警闭环（页面加载期由 console-sweep.spec.ts 覆盖）
+test.beforeEach(async ({ page }) => {
+  captureConsole(page)
+})
+
+test.afterEach(async ({ page }) => {
+  expectConsoleClean(page)
+})
 
 /** 真实鼠标拖拽：从宿主中心按下并移动 */
 async function dragBy(page: import('@playwright/test').Page, host: string, dx: number, dy: number): Promise<void> {
@@ -459,11 +468,24 @@ test('drag：inertia 松手后惯性续行，axis="x" 全程 y=0，滑行撞右�
 test('drag：dt=1ms 同帧连发子移动不产生速度尖峰（滑行首帧不瞬移，自然衰减不撞右缘）', async ({ page }) => {
   await page.goto('/components/drag.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#dg-chip')
-  // 宽舞台：旧单点差分下末两点 25px/1ms = 25 px/ms，首帧瞬移 ~380px 直撞右缘（贴缘钳停）；
-  // 窗口化后 v = 50/21 ≈ 2.38 px/ms，滑行自然衰减停驻（不触边）——两种终值几何可判
+  // 宽舞台：旧单点差分下末两点 25px/1ms = 25 px/ms，首帧瞬移 ~450px、总滑行 >7000px 必撞右缘
+  // （贴缘钳停）；窗口化后 v = 50/21 ≈ 2.38 px/ms，正常 16ms 帧滑行实测 ~686px、掉帧按 64ms
+  // 单帧 dt 积分上界 ~820px，加跟手 70px + 初始偏移后 ~900px。
+  // 取 1600px 且必须同时解除 demo 布局钳制：#dg-stage-axis 是 .demo-block__body（flex row）
+  // 的 flex item（flex-shrink:1 + max-width:100%），只改 width 会被压回内容列宽（实测 574px，
+  // 滑行终值距右缘仅 ~14px，掉帧即贴缘钳停——Firefox 曾 1/5 flaky 的真实根因）；1600px 留
+  // >600px 余量杜绝贴边抖动，旧尖峰仍必撞右缘——两种终值几何可判，RED 区分度不变
   await page.evaluate(() => {
-    ;(document.querySelector('#dg-stage-axis') as HTMLElement).style.width = '1000px'
+    const stage = document.querySelector('#dg-stage-axis') as HTMLElement
+    stage.style.width = '1600px'
+    stage.style.flex = 'none'
+    stage.style.maxWidth = 'none'
   })
+  // 护栏：钳制解除必须真实生效——若布局再次吃掉宽度，本用例会退化成贴缘 flaky 而非确定性红
+  expect(
+    await page.evaluate(() => (document.querySelector('#dg-stage-axis') as HTMLElement).getBoundingClientRect().width),
+    '舞台 1600px 必须真实渲染（不被 flex 压回内容列宽）',
+  ).toBeGreaterThanOrEqual(1590)
   // 松手位置 + 逐帧位置流（oas-drag 每次位移派发，页面内同步记录，无轮询竞态）
   await page.evaluate(() => {
     const w = window as unknown as { __dragRelease: { x: number; y: number } | null; __dragTrail: number[] }
