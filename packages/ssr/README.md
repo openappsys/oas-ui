@@ -19,7 +19,49 @@ const html = await renderToString('oas-button', { type: 'primary' }, '提交', {
 // <oas-button type="primary"><template shadowrootmode="open">…</template>提交</oas-button>
 ```
 
-支持按需（单组件 / 部分 / 全部）渲染，首屏无 JS 样式闪现。`locale` 支持内置语言名子集 `zh-CN` / `zh-Hant` / `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt`（指向 `pt-BR` 的兼容别名） / `pt-BR` / `ru` / `ar` / `hi` / `th` / `uk` / `he` / `fa`（ar/he/fa 为 RTL，并接受 BCP 47 别名，如 `zh-TW` → `zh-Hant`、`en_US` → `en`；按需装载语言包）；类型为 `RenderLocale | (string & {})`，自定义 locale 名无需断言。未注册 locale 会 devWarn 一次并回退 `en`。**自定义语言包必须在首次 `renderToString`（安装 DOM shim）之后再 `registerLocale()`** 并按名传入——`@oas-ui/i18n` 主入口求值 `class extends HTMLElement`，裸 Node 下先注册会抛 `HTMLElement is not defined`。devWarn 在 `NODE_ENV=production` 下静默。详见文档站 SSR 指南。
+支持按需（单组件 / 部分 / 全部）渲染，首屏无 JS 样式闪现。`locale` 支持内置语言名子集 `zh-CN` / `zh-Hant` / `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt`（指向 `pt-BR` 的兼容别名） / `pt-BR` / `ru` / `ar` / `hi` / `th` / `uk` / `he` / `fa`（ar/he/fa 为 RTL，并接受 BCP 47 别名，如 `zh-TW` → `zh-Hant`、`en_US` → `en`；按需装载语言包）；类型为 `RenderLocale | (string & {})`，自定义 locale 名无需断言。未注册 locale 会 devWarn 一次并回退 `en`。**自定义语言包建议在首次 `renderToString` 之后再 `registerLocale()`** 并按名传入（首次渲染会安装 DOM shim 并装载 registry，宿主无需自管装载顺序）——`@oas-ui/i18n` 主入口本身裸 Node 安全（仅依赖翻译器核心，可直接 import 与 `registerLocale()`）；需要 DOM 环境（`class extends HTMLElement`，裸 Node 求值会抛 `HTMLElement is not defined`）的是 `@oas-ui/core` / `@oas-ui/ui` 主入口与组件模块。devWarn 在 `NODE_ENV=production` 下静默。详见文档站 SSR 指南。
+
+### 性能与宿主侧缓存
+
+嵌套 DSD 采用**单遍序列化**：light DOM 里每个子组件的 shadow 内容只序列化一次、直接拼进输出字符串，不经临时 `<template>` 元素重解析；渲染器保持无状态纯函数——**库不内置片段缓存与进程/worker 池**（避免跨请求串数据与陈旧快照），编排属宿主职权。
+
+高并发/大片段场景可在宿主侧做轻量记忆化（容量上限的 `Map`，或接 `lru-cache`）：
+
+```ts
+import { renderToString } from '@oas-ui/ssr'
+import type { RenderToStringOptions } from '@oas-ui/ssr'
+import { getLocaleName } from '@oas-ui/i18n'
+
+const cache = new Map<string, string>() // 宿主侧缓存（生产环境可换 lru-cache）
+
+async function cachedRenderToString(
+  tag: string,
+  attrs: Record<string, string> = {},
+  slotHTML = '',
+  opts: RenderToStringOptions = {},
+): Promise<string> {
+  // locale 只进缓存键，绝不回写 opts：未传 opts.locale（含空串）走全局 translator，
+  // 保留 registerDefaultMessages() 叠加与宿主同名语言包定制
+  const locale = opts.locale || getLocaleName()
+  // 键 = tag + 属性序列 + slotHTML + 实际生效 locale + 快照版本（'1' 对应 data-oas-ssr-v /
+  // SSR_SNAPSHOT_VERSION，库升级递增时同步修改；进程内缓存随部署重启自然失效）
+  const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
+  const hit = cache.get(key)
+  if (hit !== undefined) return hit
+  const html = await renderToString(tag, attrs, slotHTML, opts)
+  if (cache.size >= 500) cache.delete(cache.keys().next().value!) // 简易上限淘汰，生产建议 LRU
+  cache.set(key, html)
+  return html
+}
+```
+
+要点：
+
+- 缓存键必须包含 `tag` + 属性序列 + `slotHTML` + **实际生效 locale** + 快照版本（`data-oas-ssr-v`）；属性顺序影响输出字节，键用序列化顺序或规范化排序。
+- **不要把仅用于缓存键的 `locale` 回写进 `opts`**：未传 `opts.locale`（含空串）走全局 translator（保留 `registerDefaultMessages()` 叠加与宿主同名语言包定制）；显式传 `locale` 走临时 `config-provider`（内置 `zh-CN` 会装载内置整包、覆盖宿主同名注册）——两者语义不同。需要按请求钉死语言时，应在请求入口显式传 `opts.locale`。
+- `opts.locale` 须为内置语言名或**已注册**的自定义 locale 名：未注册名会回退 `en`，在注册之前不要缓存该请求名（否则注册后仍命中旧的回退缓存）。
+- 快照版本 `'1'` 对应 `SSR_SNAPSHOT_VERSION`（输出内嵌 `data-oas-ssr-v`），库升级递增时同步修改配方里的字面量。
+- 时间相关组件（`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler`）不要缓存，或按时间粒度分桶。
 
 ### Declarative Shadow DOM polyfill（`@oas-ui/ssr/polyfill`）
 
@@ -73,7 +115,52 @@ const html = await renderToString('oas-button', { type: 'primary' }, '提交', {
 // <oas-button type="primary"><template shadowrootmode="open">…</template>提交</oas-button>
 ```
 
-Supports on-demand rendering (single / partial / all components) with no style flash on first paint. `locale` accepts the built-in subset plus any custom name (`RenderLocale | (string & {})`); register a custom pack with `registerLocale()` **after** the first `renderToString` call (which installs the DOM shim) — importing `@oas-ui/i18n` first in bare Node throws `HTMLElement is not defined`. Unregistered locales warn once (`devWarn` is silent under `NODE_ENV=production`) and fall back to `en`. See the SSR guide on our docs site.
+Supports on-demand rendering (single / partial / all components) with no style flash on first paint. `locale` accepts the built-in subset plus any custom name (`RenderLocale | (string & {})`); register a custom pack with `registerLocale()` **after** the first `renderToString` call as a best practice (the first render installs the DOM shim and loads the registry, so you don't manage the ordering yourself) — the `@oas-ui/i18n` main entry itself is bare-Node safe (it depends only on the translator core; importing it and calling `registerLocale()` work without a DOM); what needs a DOM (`class extends HTMLElement`, which throws `HTMLElement is not defined` in bare Node) is the `@oas-ui/core` / `@oas-ui/ui` main entries and component modules. Unregistered locales warn once (`devWarn` is silent under `NODE_ENV=production`) and fall back to `en`. See the SSR guide on our docs site.
+
+### Performance and host-side caching
+
+Nested DSD is serialized in a **single pass**: each child component's shadow content is serialized exactly once and concatenated straight into the output string, with no temporary `<template>` round-trip. The renderer stays a stateless pure function — **the library ships no fragment cache and no process/worker pool** (avoiding cross-request data leaks and stale snapshots); orchestration is the host's job.
+
+For high-concurrency / large-fragment workloads, add lightweight memoization on the host side (a capacity-bounded `Map`, or `lru-cache`):
+
+```ts
+import { renderToString } from '@oas-ui/ssr'
+import type { RenderToStringOptions } from '@oas-ui/ssr'
+import { getLocaleName } from '@oas-ui/i18n'
+
+const cache = new Map<string, string>() // host-side cache (use lru-cache in production)
+
+async function cachedRenderToString(
+  tag: string,
+  attrs: Record<string, string> = {},
+  slotHTML = '',
+  opts: RenderToStringOptions = {},
+): Promise<string> {
+  // The locale goes into the cache key only — never write it back into opts:
+  // without opts.locale (empty string included) the call uses the global
+  // translator, preserving registerDefaultMessages() and host-registered
+  // same-name locale overrides.
+  const locale = opts.locale || getLocaleName()
+  // Key = tag + attribute sequence + slotHTML + effective locale + snapshot version
+  // ('1' maps to data-oas-ssr-v / SSR_SNAPSHOT_VERSION — update the literal when the
+  // library bumps it; in-process caches reset on deploy anyway)
+  const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
+  const hit = cache.get(key)
+  if (hit !== undefined) return hit
+  const html = await renderToString(tag, attrs, slotHTML, opts)
+  if (cache.size >= 500) cache.delete(cache.keys().next().value!) // simple capacity eviction
+  cache.set(key, html)
+  return html
+}
+```
+
+Rules:
+
+- The cache key must include `tag` + attribute sequence + `slotHTML` + the **effective locale** + the snapshot version (`data-oas-ssr-v`); attribute order affects output bytes — key by serialization order or a normalized sort.
+- **Do not write the key-only `locale` back into `opts`**: without `opts.locale` (empty string included) the call uses the global translator (preserving `registerDefaultMessages()` overlays and host-registered same-name locale packs); passing an explicit `locale` goes through a temporary `config-provider` (built-in `zh-CN` loads the built-in full pack, overriding a host's same-name registration) — the two paths have different semantics. Pin the language per request by passing `opts.locale` explicitly at the request entry.
+- `opts.locale` must be a built-in language name or a **registered** custom locale name: unregistered names fall back to `en`, so do not cache under a request name before registering it (otherwise the stale fallback entry keeps being served after registration).
+- Snapshot version `'1'` maps to `SSR_SNAPSHOT_VERSION` (embedded as `data-oas-ssr-v`); update the literal in the recipe when the library bumps it.
+- Do not cache time-dependent components (`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler`), or bucket by time granularity.
 
 ### Declarative Shadow DOM polyfill (`@oas-ui/ssr/polyfill`)
 

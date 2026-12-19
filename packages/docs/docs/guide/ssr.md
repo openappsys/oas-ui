@@ -26,9 +26,9 @@ OAS-UI 是 Web Components 组件库，组件在浏览器运行时自定义元素
 - 反馈组件（DSD 白名单化）：alert / progress / spin / skeleton / result / backdrop / modal / drawer / popconfirm 均按同一三段式拆分——可见态组件（alert/progress/spin/skeleton/result）快照直出完整视觉；backdrop 以 `open` 直出可见遮罩（默认关闭态会在 update 时自卸载，不纳入快照场景）；modal/drawer 默认关闭态快照为宿主骨架（`display:none`，服务端直出 `visible` 时快照含完整弹层）；popconfirm 快照含触发 slot 与关闭态气泡。命令式组件（message / notification / toast / snackbar / loading-bar / confirm）由命令式 API 动态创建、不在初始 DOM，SSR 无意义，不纳入白名单。
 - 数据展示组件（DSD 白名单化）：card / avatar / avatar-group / image / qrcode / watermark / collapse（+collapse-item）/ descriptions（+descriptions-item）/ timeline（+timeline-item）/ list（+list-item）/ carousel / statistic / countdown / chart / code / equation / log / masonry / comment / marquee / number-animation / gradient-text / aspect-ratio / virtual-list 均按同一三段式拆分——纯展示组件（card/avatar/qrcode/watermark/descriptions/statistic/masonry/comment/gradient-text/aspect-ratio 等）快照直出完整视觉；chart/code/equation 为同步确定性渲染（SVG path / 正则高亮 / LaTeX 子集全部纯计算，非 canvas、无异步），快照含完整图形与高亮；动态组件（carousel/countdown/number-animation/marquee）快照为初始帧/初始值（carousel 按 index 同步 transform 与指示器、countdown 直出完整初始值、number-animation 以 duration=0 直出目标值或默认时长下直出初始值），动画与计时由浏览器 upgrade 后接管；virtual-list 快照为 scrollTop=0 的首屏窗口行 + 上下 padding 占位（窗口由 height/item-height/buffer 纯属性计算，非滚动测量），升级后按同属性重算窗口一致；log 增量同步采纳快照已有行、marquee 克隆组幂等重同步，均不重复追加。
 - 导航布局组件（DSD 白名单化）：tabs（+tab-panel）/ bottom-navigation / pagination / steps / segmented / breadcrumb / anchor / back-top / menu / dropdown / context-menu / menubar / navigation-menu / toolbar / command / tour / hover-card / splitter / flex / page-header / float-button / speed-dial / layout（+header/sider/content/footer 多 tag）/ sidebar / container / grid（+grid-item）均按同一三段式拆分——静态结构组件（tabs/steps/pagination/breadcrumb/segmented/flex/page-header/container/grid/splitter 等）快照直出完整结构；浮层触发类（dropdown/context-menu/hover-card/command/tour/speed-dial）面板默认关闭、快照为触发器骨架（服务端直出 open 时含完整浮层），浏览器 upgrade 后交互展开；可见菜单类（menu/menubar/navigation-menu/toolbar）快照直出菜单结构（子菜单默认收起）；layout 多 tag 组件依赖嵌套递归序列化（见下）。
-- 纯展示与框架容器组件（DSD 白名单化）：badge / button-group / icon / kbd / label / link / space / visually-hidden 纯展示组件快照直出完整视觉（badge 徽标数字、kbd 键帽拆分、space 宿主内联布局样式均确定性写入）；tooltip / popover 浮层触发类默认关闭、快照为触发器 slot 原样 + 关闭态气泡骨架（content/title 文本同步，定位在触发时计算）；config-provider / app 框架级容器无自身视觉、快照为子树原样 + 容器属性就位（data-theme / size 等），嵌套子组件由 injectNestedDSD 覆盖。theme-editor 为开发工具组件（开发期主题编辑面板），SSR 意义低，评估后排除白名单，保持客户端专属。
+- 纯展示与框架容器组件（DSD 白名单化）：badge / button-group / icon / kbd / label / link / space / visually-hidden 纯展示组件快照直出完整视觉（badge 徽标数字、kbd 键帽拆分、space 宿主内联布局样式均确定性写入）；tooltip / popover 浮层触发类默认关闭、快照为触发器 slot 原样 + 关闭态气泡骨架（content/title 文本同步，定位在触发时计算）；config-provider / app 框架级容器无自身视觉、快照为子树原样 + 容器属性就位（data-theme / size 等），嵌套子组件由嵌套递归序列化覆盖。theme-editor 为开发工具组件（开发期主题编辑面板），SSR 意义低，评估后排除白名单，保持客户端专属。
 - 补位批次（DSD 白名单化）：highlight 文本命中高亮（同步确定性渲染，纯展示直出）；scheduler / gantt / barcode / resource 数据组件（数据走 JSON attribute 声明式通道，同 calendar / kanban / table / qrcode 类，同步确定性渲染、无测量依赖）；form 收尾 knob / questionnaire；conversation 五件 bubble / attachment（+attachment-group）/ message-scroller / marker / message-row；workbench 构件族 titlebar / statusbar / inspector / action-bar 及各自子件——纯展示/骨架直出快照（浮层与输入交互默认关闭/空态），全部组件有 `hydrate()` 真水合覆写。导航追加 app-bar（应用栏，可见结构直出）与 stepper（步骤面板，+stepper-panel）。
-- 嵌套递归序列化：light DOM 里已 upgrade 的白名单子组件（如 form>form-item>oas-input、tabs>tab-panel、descriptions>descriptions-item、layout>sider/header、grid>grid-item、timeline>timeline-item）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹）插到该子元素内容最前，禁 JS 时子组件 shadow 内容（label 文本等）同样可见；浏览器 upgrade 后父子均按指纹走真水合。子组件 tag 在渲染前按需装载（非白名单子组件不装载、按原始标记输出）；light DOM 输出用处理后的 `el.innerHTML`（保留组件对 light DOM 的同步，如 tabs 非激活面板 hidden、collapse open 态）。
+- 嵌套递归序列化：light DOM 里已 upgrade 的白名单子组件（如 form>form-item>oas-input、tabs>tab-panel、descriptions>descriptions-item、layout>sider/header、grid>grid-item、timeline>timeline-item）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹）插到该子元素内容最前，禁 JS 时子组件 shadow 内容（label 文本等）同样可见；浏览器 upgrade 后父子均按指纹走真水合。子组件 tag 在渲染前按需装载（非白名单子组件不装载、按原始标记输出）；light DOM 输出取组件同步后的实时序列化结果（保留 tabs 非激活面板 hidden、collapse open 态等组件对 light DOM 的同步）。
 - 测量组件首帧闪动治理：affix / ellipsis / scroll-area 检测到 DSD 快照时把布局写入延迟到首帧后（rAF）——快照 = 未校正态，upgrade 首帧与快照一致无跳动，rAF 后按真实布局校正。
 - 框架集成插件：`@oas-ui/nuxt`（Nuxt 3/4 module）与 `@oas-ui/next`（Next.js App Router 集成）已落地——nuxt module 自动配置 Vue `compilerOptions.isCustomElement`（识别 `oas-*`）、注入 `@oas-ui/theme` 全局 CSS、以 server-only 方式注册 `renderOasToString` SSR helper 自动导入、内置客户端插件完成组件注册；next 提供 RSC `<OasComponent>` 服务端产 DSD 快照 + `<OasRegistry>` 客户端注册引导（见下「Nuxt（推荐）」/「Next.js（推荐）」）。
 
@@ -113,7 +113,7 @@ const html = await renderToString('oas-button', { type: 'primary', size: 'large'
 >
 > 进程级副作用声明：渲染器首次调用会把 happy-dom 的 `document` / `customElements` / `HTMLElement` 等全局安装到 `globalThis`（组件类求值与注册的必需环境）。若你的 Node 进程另有全局 DOM 方案（其他 SSR 库、测试框架环境），请先评估共存——无法覆盖全局时渲染器会抛明确错误。
 >
-> **locale 参数**：`RenderLocale` 为内置语言名子集 `zh-CN` / `zh-Hant` / `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt`（指向 `pt-BR` 的兼容别名） / `pt-BR` / `ru` / `ar` / `hi` / `th` / `uk` / `he` / `fa`（`ar` / `he` / `fa` 为 RTL），并接受 BCP 47 别名（`zh-TW` → `zh-Hant`、`en_US` → `en`、`zh-Hans` → `zh-CN`）。渲染器按需装载对应语言包并注册到 i18n registry，宿主无需手工 `registerLocale`。`locale` 的类型是 `RenderLocale | (string & {})`：内置名保留字面量补全，自定义 locale 名可直接传入、无需 `as` 断言。**自定义语言包必须在首次 `renderToString`（安装 DOM shim）之后再 `registerLocale()`**，再按名传入——`@oas-ui/i18n` 主入口会求值 `@oas-ui/core` 的 `class extends HTMLElement`，裸 Node 下先注册会抛 `HTMLElement is not defined`；先渲染一次即完成 shim 安装与 registry 装载。**未注册的 locale 会 `devWarn` 一次并回退内置 `en`**（不静默借用可能变化的全局 locale）；`devWarn` 在 `NODE_ENV === 'production'` 时静默，回退行为不变。
+> **locale 参数**：`RenderLocale` 为内置语言名子集 `zh-CN` / `zh-Hant` / `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt`（指向 `pt-BR` 的兼容别名） / `pt-BR` / `ru` / `ar` / `hi` / `th` / `uk` / `he` / `fa`（`ar` / `he` / `fa` 为 RTL），并接受 BCP 47 别名（`zh-TW` → `zh-Hant`、`en_US` → `en`、`zh-Hans` → `zh-CN`）。渲染器按需装载对应语言包并注册到 i18n registry，宿主无需手工 `registerLocale`。`locale` 的类型是 `RenderLocale | (string & {})`：内置名保留字面量补全，自定义 locale 名可直接传入、无需 `as` 断言。**自定义语言包建议在首次 `renderToString` 之后再 `registerLocale()`**，再按名传入——先渲染一次即完成 shim 安装与 registry 装载，宿主无需自管装载顺序。`@oas-ui/i18n` 主入口本身裸 Node 安全（仅依赖翻译器核心，可直接 import 与 `registerLocale()`）；需要 DOM 环境（`class extends HTMLElement`，裸 Node 下求值会抛 `HTMLElement is not defined`）的是 `@oas-ui/core` / `@oas-ui/ui` 主入口与组件模块。**未注册的 locale 会 `devWarn` 一次并回退内置 `en`**（不静默借用可能变化的全局 locale）；`devWarn` 在 `NODE_ENV === 'production'` 时静默，回退行为不变。
 >
 > **locale 请求局部化**：显式 `locale` 只影响本次调用及嵌套子树——渲染器在共享 DOM 内创建本次调用独立的临时 `<oas-config-provider locale>`，目标元素挂其下同步渲染（输出不含 provider 包装），返回前清理两者；不改全局 locale、渲染段不触发 locale/translator 广播（i18n registry 一次性装载副作用除外）。未传 `locale` 保持旧行为：沿用调用时全局 locale（全局 `setLocale()` 语义不变）。并发请求（同一轮 `Promise.all` 里混合多语言、冷加载与热渲染）各自独立，无交错窗口，无需在服务端做任何加锁。
 
@@ -424,6 +424,41 @@ RSC 在服务端完成渲染，`dangerouslySetInnerHTML` 的字面量进入 SSR 
 ### 缓存与高并发（宿主侧配方）
 
 - **输出可安全缓存**：`renderToString` 输出是入参的确定性函数（全白名单快照确定性门禁逐字节守卫），同源片段缓存 / 整页缓存不会拿到错误 HTML。缓存键至少含：tag + 规范化属性序列（属性顺序影响输出字节，键用序列化顺序或规范化排序）+ light DOM + **实际生效 locale** + 快照版本（输出内嵌 `data-oas-ssr-v`，库升级后旧缓存自动可判失效）。
+- **宿主侧记忆化配方（可直接复制）**：嵌套 DSD 已改为单遍序列化（子组件 shadow 零重复解析，热路径更快），渲染器保持无状态纯函数；要进一步省 CPU，在宿主侧包一层带容量上限的 `Map`（或接 `lru-cache`）：
+
+  ```ts
+  import { renderToString } from '@oas-ui/ssr'
+  import type { RenderToStringOptions } from '@oas-ui/ssr'
+  import { getLocaleName } from '@oas-ui/i18n'
+
+  const cache = new Map<string, string>()
+
+  async function cachedRenderToString(
+    tag: string,
+    attrs: Record<string, string> = {},
+    slotHTML = '',
+    opts: RenderToStringOptions = {},
+  ): Promise<string> {
+    // locale 只进缓存键，绝不回写 opts：未传 opts.locale（含空串）走全局 translator，
+    // 保留 registerDefaultMessages() 叠加与宿主同名语言包定制
+    const locale = opts.locale || getLocaleName()
+    // 键 = tag + 属性序列 + slotHTML + 实际生效 locale + 快照版本（'1' 对应 data-oas-ssr-v / SSR_SNAPSHOT_VERSION）
+    const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
+    const hit = cache.get(key)
+    if (hit !== undefined) return hit
+    const html = await renderToString(tag, attrs, slotHTML, opts)
+    if (cache.size >= 500) cache.delete(cache.keys().next().value!) // 简易上限淘汰，生产建议 LRU
+    cache.set(key, html)
+    return html
+  }
+  ```
+
+  注意两点：① **不要把仅用于缓存键的 `locale` 回写进 `opts`**——未传 `opts.locale`（含空串）走全局
+  translator（保留 `registerDefaultMessages()` 叠加与宿主同名语言包定制），显式传 `locale` 走临时
+  `config-provider`（内置 `zh-CN` 会装载内置整包、覆盖宿主同名注册），两者语义不同；需要按请求钉死语言时，
+  应在请求入口显式传 `opts.locale`。② `opts.locale` 须为内置语言名或**已注册**的自定义 locale 名——
+  未注册名会回退 `en`，注册之前不要缓存该请求名；快照版本字面量在库升级递增 `SSR_SNAPSHOT_VERSION` 时同步修改。
+  时间相关组件（见下条）不要缓存；键规则同上条（locale 与快照版本缺一即可能拿到错误语言/陈旧快照）。
 - **时间相关组件不要缓存**（或按时间粒度分桶）：`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler` 的输出依赖渲染时刻（相对时间文案、今日线、默认视图日期），缓存会冻结时间点；其余白名单组件输出与时间无关。
 - **库不内置缓存与进程架构**：片段缓存（含写入时预渲染）、CDN 编排、worker 池均属宿主职权——主流框架渲染库同款边界（渲染器保持无状态纯函数，编排归宿主）。本库刻意保持无状态纯函数，宿主可用 `node:worker_threads` 池或多副本水平扩展：渲染器无跨请求共享可变状态（i18n registry 装载为幂等一次性副作用），每 worker 进程内存天然隔离。
 - **何时需要并发**：渲染是同步 CPU 型、无 I/O 等待。常规片段（消息行级 ~1.4 ms）单进程足够；千行级 table 单次实测约 139 ms（单机单次采样）会阻塞 event loop——高 QPS 按上条配方扩展进程，低 QPS 无需任何措施。
@@ -440,7 +475,7 @@ RSC 在服务端完成渲染，`dangerouslySetInnerHTML` 的字面量进入 SSR 
 - `oas-table` / `oas-tree` / `oas-select` / `oas-transfer` / `oas-toggle-group` 的 `columns` / `data` / `options` / `items` 走 JSON attribute 声明式通道（property 赋值单向反射，非法 JSON 回退空态），SSR 快照含表头与数据行 / 树节点行 / 下拉选项 / 穿梭面板数据 / 按钮组。
 - 表单组件：下拉面板类组件（auto-complete / combobox / cascader / tree-select / mentions / date-picker / time-picker / color-picker）快照为关闭态（面板骨架不含弹出内容，浏览器 upgrade 后交互展开）；upload 快照为空态列表；textarea autosize 高度为未校正态（水合首帧后 rAF 校正）。
 - 导航布局组件：浮层触发类（dropdown / context-menu / hover-card / command / tour / speed-dial）面板默认关闭、快照为触发器骨架（服务端直出 open 时含完整浮层）；menu / menubar / navigation-menu / toolbar 为可见菜单结构（子菜单默认收起）；layout 多 tag 组件（layout + header/sider/content/footer）走嵌套递归序列化，子组件 shadow 内容禁 JS 可见。
-- 纯展示与框架容器组件：badge / button-group / icon / kbd / label / link / space / visually-hidden 纯展示组件快照直出完整视觉（badge 徽标数字、kbd 键帽拆分、space 宿主内联布局样式确定性写入）；tooltip / popover 浮层触发类默认关闭、快照为触发器 slot 原样 + 关闭态气泡骨架（content/title 文本同步，定位在触发时计算）；config-provider / app 框架级容器快照为子树原样 + 容器属性就位，嵌套子组件由 injectNestedDSD 覆盖。
+- 纯展示与框架容器组件：badge / button-group / icon / kbd / label / link / space / visually-hidden 纯展示组件快照直出完整视觉（badge 徽标数字、kbd 键帽拆分、space 宿主内联布局样式确定性写入）；tooltip / popover 浮层触发类默认关闭、快照为触发器 slot 原样 + 关闭态气泡骨架（content/title 文本同步，定位在触发时计算）；config-provider / app 框架级容器快照为子树原样 + 容器属性就位，嵌套子组件由嵌套递归序列化覆盖。
 - 白名单收口九件：conversation `message-actions` / `tool-call`、form `swatch` / `picker`、feedback `pull-refresh` / `notice-bar`、data `image-group` / `swipe-cell`、navigation `index-bar`。快照结构全部由属性决定：picker 初始滚动位由 `value` 决定（无 JS 时列仍可原生滚动，但选中换算/回写不生效，快照只呈现初始选中位）、swipe-cell 内容层偏移 0 直出且宿主显式给 `open` 时 SSR 宽度 0 也不删除该属性（升级后按真实宽度校正）、index-bar 水合采纳快照分节/字母节点（header UID 稳定）、image-group 在 update 内同步收集子图；notice-bar 多条自动轮播时内容区 `aria-live="off"`（不打扰读屏），单条/reduced-motion 静态态为 `polite`；SSR 段无法感知 `prefers-reduced-motion`，多条 items 的快照恒为 `aria-live="off"`，升级后按真实偏好收敛。notice-bar 的 `scrollable` 模式在 SSR 段不物化内嵌 `<oas-marquee>`（渲染器只序列化宿主 light DOM）：快照保留默认插槽的 probe 单份投影，升级后再物化 marquee——否则「源份 + marquee 克隆份」会被当普通内容一起渲染（正文两遍、bar 高度翻倍、overflow 裁剪失效）。连接态计时器与 document/滚动/手势监听断开清理、重连重新登记清理；进行中手势不跨摘挂续传（按取消回弹、零事件）；单次交互只派发一次事件。
 - 测量组件（affix / ellipsis / scroll-area）快照为未校正态（happy-dom 布局测量全 0），upgrade 首帧与快照一致，rAF 后按真实布局校正——这是闪动治理的设计语义。
 - 真水合：upgrade 时跳过 shadow 重建（DOM 引用保持），只缓存节点并绑定事件 + 增量 update；快照结构不符时回退全量重渲染。

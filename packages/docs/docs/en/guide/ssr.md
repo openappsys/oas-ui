@@ -80,7 +80,7 @@ Shipped capabilities:
   synced; positioning is computed only when triggered); the framework-level
   containers config-provider / app have no visual of their own and snapshot the
   subtree as-is with their container attributes in place (`data-theme` / `size`,
-  etc.), with nested children covered by `injectNestedDSD`. `oas-theme-editor`
+  etc.), with nested children covered by the nested recursive serialization. `oas-theme-editor`
   is a dev-tool component (a theme-editing panel for development) with little
   SSR value — it was evaluated and excluded from the whitelist, staying
   client-only.
@@ -221,12 +221,15 @@ for the rendering itself.
 > not need to call `registerLocale` manually. The `locale` type is
 > `RenderLocale | (string & {})`: built-in names keep literal autocomplete while
 > custom locale names can be passed directly without an `as` assertion. **A
-> custom language pack must be registered with `registerLocale()` after the
-> first `renderToString` call (which installs the DOM shim)**, then passed by
-> name — importing `@oas-ui/i18n` evaluates `@oas-ui/core`'s
-> `class extends HTMLElement`, so registering first in bare Node throws
-> `HTMLElement is not defined`. One render installs the shim and loads the
-> registry. **An unregistered locale triggers one `devWarn` and falls back to
+> custom language pack is best registered with `registerLocale()` after the
+> first `renderToString` call, then passed by name — one render installs the
+> shim and loads the registry, so you don't manage the ordering yourself.** The
+> `@oas-ui/i18n` main entry itself is bare-Node safe (it depends only on the
+> translator core; importing it and calling `registerLocale()` work without a
+> DOM). What needs a DOM (`class extends HTMLElement`, which throws
+> `HTMLElement is not defined` in bare Node) is the `@oas-ui/core` /
+> `@oas-ui/ui` main entries and component modules. **An unregistered locale
+> triggers one `devWarn` and falls back to
 > built-in `en`** (it never silently borrows the mutable global locale);
 > `devWarn` is silent when `NODE_ENV === 'production'`, while the fallback
 > behavior is unchanged.
@@ -635,6 +638,56 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   normalized sort) + light DOM + the **effective locale** + the snapshot
   version (the output embeds `data-oas-ssr-v`, so stale entries from an
   upgraded library are detectable).
+- **Host-side memoization recipe (copy-paste ready)**: nested DSD is now
+  serialized in a single pass (each child component's shadow is parsed
+  zero extra times, making the hot path faster) and the renderer stays a
+  stateless pure function; to save more CPU, wrap it with a
+  capacity-bounded `Map` on the host side (or plug in `lru-cache`):
+
+  ```ts
+  import { renderToString } from '@oas-ui/ssr'
+  import type { RenderToStringOptions } from '@oas-ui/ssr'
+  import { getLocaleName } from '@oas-ui/i18n'
+
+  const cache = new Map<string, string>()
+
+  async function cachedRenderToString(
+    tag: string,
+    attrs: Record<string, string> = {},
+    slotHTML = '',
+    opts: RenderToStringOptions = {},
+  ): Promise<string> {
+    // The locale goes into the cache key only — never write it back into opts:
+    // without opts.locale (empty string included) the call uses the global
+    // translator, preserving registerDefaultMessages() and host-registered
+    // same-name locale overrides.
+    const locale = opts.locale || getLocaleName()
+    // Key = tag + attribute sequence + slotHTML + effective locale + snapshot version
+    // ('1' = data-oas-ssr-v / SSR_SNAPSHOT_VERSION)
+    const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
+    const hit = cache.get(key)
+    if (hit !== undefined) return hit
+    const html = await renderToString(tag, attrs, slotHTML, opts)
+    if (cache.size >= 500) cache.delete(cache.keys().next().value!) // simple capacity eviction
+    cache.set(key, html)
+    return html
+  }
+  ```
+
+  Two caveats: ① **do not write the key-only `locale` back into `opts`** —
+  without `opts.locale` (empty string included) the call uses the global
+  translator (preserving `registerDefaultMessages()` overlays and
+  host-registered same-name locale packs), while an explicit `locale` goes
+  through a temporary `config-provider` (built-in `zh-CN` loads the built-in
+  full pack, overriding a host's same-name registration); the two paths have
+  different semantics. Pin the language per request by passing `opts.locale`
+  explicitly at the request entry. ② `opts.locale` must be a built-in name or
+  a **registered** custom locale name — unregistered names fall back to `en`,
+  so do not cache under a request name before registering it; update the
+  snapshot-version literal when the library bumps `SSR_SNAPSHOT_VERSION`.
+  Do not cache the time-dependent components below; follow the key rules
+  from the previous bullet (locale and snapshot version are both required,
+  or you may serve the wrong language or a stale snapshot).
 - **Do not cache time-dependent components** (or bucket by time
   granularity): `oas-relative-time` / `oas-countdown` / `oas-calendar` /
   `oas-date-picker` / `oas-gantt` / `oas-scheduler` render output that
@@ -737,7 +790,7 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   trigger slot plus the hidden bubble skeleton (content/title text is synced;
   positioning is computed only when triggered); config-provider / app snapshot
   the subtree as-is with their container attributes in place, with nested
-  children covered by `injectNestedDSD`.
+  children covered by the nested recursive serialization.
 - Nested recursive serialization: whitelisted child components upgraded in the
   light DOM (form > form-item > oas-input, tabs > tab-panel,
   descriptions > descriptions-item, layout > sider/header, grid > grid-item,
@@ -747,8 +800,9 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   text, etc.) is visible without JS, and both parent and child go through true
   hydration by fingerprint after upgrade. Child tags are loaded on demand before
   rendering (non-whitelisted children are left as raw markup); the light DOM
-  part is emitted from the processed `el.innerHTML` so component light-DOM sync
-  (e.g. tabs hiding inactive panels, collapse open state) is preserved.
+  part is emitted from a live serialization taken after component sync, so
+  component light-DOM sync (e.g. tabs hiding inactive panels, collapse open
+  state) is preserved.
 - Final whitelist batch (nine components): conversation `message-actions` /
   `tool-call`, form `swatch` / `picker`, feedback `pull-refresh` / `notice-bar`,
   data `image-group` / `swipe-cell`, and navigation `index-bar`. Snapshot

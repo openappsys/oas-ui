@@ -27,7 +27,7 @@
  * 默认关闭、快照为触发器骨架；menu/menubar/navigation-menu/toolbar 为可见菜单结构直出快照）+
  * 白名单收尾批次 5（badge/button-group/icon/kbd/label/link/space/visually-hidden 纯展示组件直出完整
  * 快照；tooltip/popover 浮层触发类默认关闭、快照为触发器 slot 原样 + 关闭态气泡骨架；config-provider/
- * app 框架级容器无自身视觉、快照为子树原样 + 容器属性就位，嵌套子组件由 injectNestedDSD 覆盖；
+ * app 框架级容器无自身视觉、快照为子树原样 + 容器属性就位，嵌套子组件由嵌套递归序列化覆盖；
  * theme-editor 为开发工具组件、SSR 意义低，评估后排除）+ SSR 白名单补位批次（scheduler/gantt/barcode
  * 漏登记补齐，数据走 JSON attribute 声明式通道：scheduler 由 page-show-date 固定锚定面板月 +
  * events JSON 声明事件，gantt 时间窗口由 tasks JSON 决定，barcode 纯编码器同步直出 SVG——三者均
@@ -42,6 +42,8 @@
  * 嵌套递归序列化：light DOM 里已 upgrade 的子组件（如 form>form-item>oas-input、tabs>tab-panel、
  * layout>sider）会被递归包成嵌套 `<template shadowrootmode="open">`（含子组件指纹），
  * 禁 JS 时子组件 shadow 内容同样可见；浏览器 upgrade 后父子均按指纹走真水合。
+ * 实现为单遍字符串直拼（serializeLightDom）：每个子组件 shadow 只序列化一次，
+ * 不经 live DOM 插模板与重解析往返。
  *
  * 为什么按需装载（而不是 `import('@oas-ui/ui')` 全量）：
  * - 全量入口会求值全部组件目录（当前 153 个 index.ts / 209 个 tag；每个目录 index.ts 的
@@ -75,13 +77,15 @@
  * 旧行为（沿用调用时全局 locale）。多请求并发（含冷加载）逐请求语言正确，无需加锁。
  * RenderLocale 覆盖内置语言名子集（含 ar / he / fa 三种 RTL），按需装载语言包；未注册 locale
  * devWarn 一次并回退内置 en（不借用可能变化的全局 locale）。
- * 自定义语言包必须在**首次 renderToString（安装 DOM shim）之后**再 registerLocale：
- * i18n 主入口求值 `class extends HTMLElement`，裸 Node 下先注册会抛 `HTMLElement is not defined`；
- * 渲染器内部即按「先装 shim、再动态 import i18n/组件」的顺序装载。
+ * 自定义语言包建议在**首次 renderToString 之后**再 registerLocale（首次渲染会安装 DOM shim
+ * 并装载 registry，宿主无需自管装载顺序）。`@oas-ui/i18n` 主入口本身裸 Node 安全——仅依赖
+ * 翻译器核心，可直接 import 与 registerLocale；需要 DOM 环境（`class extends HTMLElement`，
+ * 裸 Node 下求值会抛 `HTMLElement is not defined`）的是 `@oas-ui/core` / `@oas-ui/ui` 主入口
+ * 与组件模块。渲染器内部即按「先装 shim、再动态 import i18n/组件」的顺序装载。
  *
  * Node 安全说明：本模块的静态导入只含纯数据（i18n 语言包）与 happy-dom（shim），
- * 不经过 @oas-ui/core/i18n registry——那些模块求值 `class extends HTMLElement` 需要全局
- * HTMLElement 已就位，故全部走首次 renderToString 内的动态 import（shim 先装好再装载）。
+ * 不经过 `@oas-ui/core` 主入口——它求值 `class extends HTMLElement`，需要全局
+ * HTMLElement 已就位，故组件与 core 一律走首次 renderToString 内的动态 import（shim 先装好再装载）。
  */
 import zhCN from '@oas-ui/i18n/zh-CN'
 import en from '@oas-ui/i18n/en'
@@ -309,6 +313,9 @@ export const WHITELIST = [
 
 export type WhiteListTag = (typeof WHITELIST)[number]
 
+/** 白名单 tag 查找集（O(1)；renderToString 入参校验与 ensureNestedTags 扫描共用） */
+const WHITELIST_SET: ReadonlySet<string> = new Set<string>(WHITELIST)
+
 /**
  * 内置语言包名（与 `@oas-ui/i18n` 的 `LocaleName` 一致）。
  * 显式传入时渲染器按需装载对应语言包并注册到 i18n registry；
@@ -339,9 +346,10 @@ export interface RenderToStringOptions {
    * 显式传入只影响本次调用及嵌套子树；不传则沿用当前全局 locale（默认 zh-CN）。
    *
    * 类型为 `RenderLocale | (string & {})`：内置语言名保留字面量补全，同时允许任意自定义 locale 名
-   * （不强制 `as` 断言）。自定义语言包必须在**首次 `renderToString`（安装 DOM shim）之后**再
-   * `registerLocale()`——i18n 主入口求值 `class extends HTMLElement`，裸 Node 下先注册会抛
-   * `HTMLElement is not defined`；未注册的名字仍会 devWarn 一次并回退内置 `en`。
+   * （不强制 `as` 断言）。自定义语言包建议在**首次 `renderToString` 之后**再 `registerLocale()`
+   * （首次渲染即装好 DOM shim 与 registry；`@oas-ui/i18n` 主入口本身裸 Node 安全，可直接
+   * import 与 `registerLocale()`，需要 DOM 环境的是 `@oas-ui/core` / `@oas-ui/ui` 主入口）；
+   * 未注册的名字仍会 devWarn 一次并回退内置 `en`。
    */
   locale?: RenderLocale | (string & {})
 }
@@ -628,7 +636,8 @@ let i18nReady: Promise<typeof import('@oas-ui/i18n')> | null = null
  */
 function ensureI18nReady(): Promise<typeof import('@oas-ui/i18n')> {
   if (!i18nReady) {
-    // i18n → core → `class OASElement extends HTMLElement`：类求值需要 shim 全局先就位
+    // 防御性先装 shim：@oas-ui/i18n 主入口本身裸 Node 安全（registry 仅依赖 core/translator），
+    // 但其依赖图可能演进，且显式 locale 路径后续必动态 import core——shim 先就位不依赖装载顺序假设
     ensureShim()
     i18nReady = import('@oas-ui/i18n').catch((e) => {
       // 装载失败不缓存 rejected ready Promise：失败后重置，后续请求可重试（对齐旧 ensureI18n 语义）
@@ -693,7 +702,8 @@ async function resolveRenderLocale(locale: string): Promise<string> {
     return canonical
   }
   await ensureI18nReady()
-  // core 的动态 import 在 shim + i18n 之后：core 主入口同样求值 `class extends HTMLElement`
+  // core 的动态 import 在 shim 之后：core 主入口求值 `class extends HTMLElement`
+  // （@oas-ui/i18n 主入口本身裸 Node 安全，其 registry 仅依赖 core/translator）
   const { getLocaleTranslator } = await import('@oas-ui/core')
   if (getLocaleTranslator(canonical)) return canonical
   if (!warnedLocales.has(locale)) {
@@ -741,7 +751,7 @@ export async function renderToString(
   slotHTML = '',
   opts: RenderToStringOptions = {},
 ): Promise<string> {
-  if (!(WHITELIST as readonly string[]).includes(tag)) {
+  if (!WHITELIST_SET.has(tag)) {
     throw new Error(
       `[oas-ui/ssr] 非白名单 tag「${tag}」：renderToString 仅支持 ${WHITELIST.join('、')}，其余组件仍为客户端渲染`,
     )
@@ -787,10 +797,10 @@ export async function renderToString(
     host.appendChild(provider ?? el)
     if (provider) provider.appendChild(el)
 
-    // 嵌套递归序列化：把 light DOM 里所有已 upgrade 的自定义元素（shadowRoot 非空者）
-    // 的 shadowRoot.innerHTML + 指纹包成 <template shadowrootmode="open"> 插到该子元素内容最前。
-    // happy-dom 序列化 template 元素时包含其 content（已探测验证），故无需手写序列化。
-    injectNestedDSD(el, document)
+    // 嵌套递归序列化：不再向 live DOM 插入 <template>（旧实现「shadowRoot.innerHTML →
+    // 临时 template 的 innerHTML 重解析 → el.innerHTML 再序列化」三段式已移除），改由
+    // serializeLightDom 在提取输出时单遍字符串直拼——每个子组件的 shadow 只序列化一次，
+    // 输出与旧实现逐字节一致（浏览器解析该 HTML 时子组件由 HTML 解析器附加 shadow root）。
 
     // shadowRoot 序列化为 DSD template 内容；宿主标签手动序列化：
     // happy-dom 的属性序列化只转义 & 与 "，不转义 < / >（属性值内的 < 可逃逸出属性），
@@ -803,9 +813,10 @@ export async function renderToString(
       attrsHtml.push(` ${attr.name}="${escapeAttr(attr.value)}"`)
     }
     const tagName = el.tagName.toLowerCase()
-    // light DOM 用处理后的 el.innerHTML（保留组件对 light DOM 的同步，如 tabs 给非激活
-    // panel 加 hidden、checkbox-group 给子项同步 checked），而非原始 slotHTML 入参
-    const lightHtml = el.innerHTML
+    // light DOM 用处理后的实时序列化结果（保留组件对 light DOM 的同步，如 tabs 给非激活
+    // panel 加 hidden、checkbox-group 给子项同步 checked），而非原始 slotHTML 入参；
+    // 序列化在字符串直拼时完成，不经「解析回 DOM」往返
+    const lightHtml = serializeLightDom(el)
     return `<${tagName}${attrsHtml.join('')}><template shadowrootmode="open">${fingerprintFor(tagName)}${shadowHtml}</template>${lightHtml}</${tagName}>`
   } finally {
     // try/finally 清理本次调用的临时 DOM（含异常中断路径），绝不把 provider / 目标宿主留在共享 document
@@ -824,7 +835,7 @@ async function ensureNestedTags(slotHTML: string): Promise<void> {
   const found = new Set<string>()
   for (const m of slotHTML.matchAll(/<\s*([a-z][a-z0-9-]*)/gi)) {
     const name = m[1]!.toLowerCase()
-    if (name.includes('-') && (WHITELIST as readonly string[]).includes(name)) found.add(name)
+    if (name.includes('-') && WHITELIST_SET.has(name)) found.add(name)
   }
   for (const name of found) {
     await ensureTag(name)
@@ -832,27 +843,69 @@ async function ensureNestedTags(slotHTML: string): Promise<void> {
 }
 
 /**
- * 嵌套递归序列化：遍历 el 的 light DOM 里所有已 upgrade 的自定义元素（shadowRoot 非空者），
- * 把它们的 shadowRoot.innerHTML + 指纹包成 `<template shadowrootmode="open">…</template>`
- * 插到该子元素内容最前。多层级嵌套（form > form-item > oas-input）由 querySelectorAll('*')
- * 深度优先天然覆盖（内层元素先序列化，外层模板只包其自身 shadow）。
+ * 嵌套递归序列化（单遍字符串直拼）：遍历 el 的 light DOM，把已 upgrade 的自定义元素
+ * （shadowRoot 非空者）的 shadowRoot.innerHTML + 指纹直接拼成
+ * `<template shadowrootmode="open">…</template>` 写进输出字符串——子组件 shadow 只序列化
+ * 一次，不经「临时 template 的 innerHTML 重解析」往返。多层级嵌套
+ * （form > form-item > oas-input）由递归天然覆盖（内层元素先序列化完毕，外层模板只包其
+ * 自身 shadow）。浏览器解析该 HTML 时子组件由 HTML 解析器附加 shadow root，upgrade 后
+ * 据指纹走真水合（基类 tryHydrate 已具备）。
  *
- * happy-dom 序列化 template 元素时包含其 content（innerHTML/outerHTML 均含内容，已探测），
- * 故 el.innerHTML 最终输出即含嵌套 DSD。浏览器解析该 HTML 时子组件由 HTML 解析器附加
- * shadow root，upgrade 后据指纹走真水合（基类 tryHydrate 已具备）。
- *
- * 注意：这里给子组件 light DOM 插入的 template 元素只在序列化阶段存在，序列化完成后
- * el.remove() 整体丢弃，不会污染 shim 环境（happy-dom 不解析 DSD，无附加 shadow 副作用）。
+ * 语义与旧 querySelectorAll('*') 方案一致：
+ * - void 元素与 `<template>` 的 `children.length` 恒为 0，天然走原生 `outerHTML` 分支
+ *   （happy-dom 序列化 template 元素时包含其 content，已探测验证）；
+ * - `<template>` 不下钻 `.content`——模板内容里的子组件不注入嵌套 DSD，与旧实现
+ *   「querySelectorAll('*') 不进入模板内容」的行为一致。
  */
-function injectNestedDSD(el: HTMLElement, document: Document): void {
-  for (const child of el.querySelectorAll('*')) {
-    if (!child.shadowRoot || child.shadowRoot.innerHTML === '') continue
-    const childTag = child.tagName.toLowerCase()
-    const tpl = document.createElement('template')
-    tpl.setAttribute('shadowrootmode', 'open')
-    tpl.innerHTML = `${fingerprintFor(childTag)}${child.shadowRoot.innerHTML}`
-    child.insertBefore(tpl, child.firstChild)
+let lightDomSerializer: XMLSerializer | null = null
+
+/**
+ * 取宿主开标签：由 el 自身属性表直拼（免 cloneNode——克隆已 upgrade 的自定义元素会执行
+ * 其构造器，happy-dom 下 new 一个带 shadowRoot 的废弃实例，引入潜在的构造器全局副作用）。
+ * 属性值仅转义 & 与 "（对齐 HTML 序列化规范，< / > 与 NBSP 原样保留）；根宿主开标签仍用
+ * 既有 4 字符 `escapeAttr` 完整转义防 < / > 逃逸，两处口径不同属有意设计。
+ */
+function serializeOpenTag(el: Element): string {
+  let attrs = ''
+  for (let i = 0; i < el.attributes.length; i++) {
+    const attr = el.attributes.item(i)
+    if (!attr) continue
+    attrs += ` ${attr.name}="${attr.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`
   }
+  return `<${el.localName}${attrs}>`
+}
+
+/**
+ * 单遍序列化 light DOM 为字符串：
+ * - 文本 / 注释节点走 XMLSerializer（happy-dom 的文本转义与 HTML 序列化同规范：& < > 与
+ *   不换行空格，注释原样）；
+ * - 已 upgrade 且 shadow 非空的子元素 → 开标签 + 嵌套 DSD（指纹 + shadow 内容）+ 递归
+ *   序列化其 light DOM + 闭标签；
+ * - 其余元素按有无子元素分别走原生 outerHTML 或「开标签 + 递归 + 闭标签」。
+ */
+function serializeLightDom(parent: Element): string {
+  lightDomSerializer ??= new (ensureShim().window.XMLSerializer as unknown as new () => XMLSerializer)()
+  const serializer = lightDomSerializer
+  let out = ''
+  for (const node of parent.childNodes) {
+    if (node.nodeType !== 1) {
+      out += serializer.serializeToString(node)
+      continue
+    }
+    const child = node as Element
+    const shadowHtml = (child as HTMLElement).shadowRoot?.innerHTML ?? ''
+    if (shadowHtml !== '') {
+      const childTag = child.tagName.toLowerCase()
+      const closeTag = `</${child.localName}>`
+      out += `${serializeOpenTag(child)}<template shadowrootmode="open">${fingerprintFor(childTag)}${shadowHtml}</template>${serializeLightDom(child)}${closeTag}`
+    } else if (child.children.length === 0) {
+      out += child.outerHTML
+    } else {
+      const closeTag = `</${child.localName}>`
+      out += `${serializeOpenTag(child)}${serializeLightDom(child)}${closeTag}`
+    }
+  }
+  return out
 }
 
 /** 属性值 HTML 转义（& " < >），防止注入闭合引号/标签 */
