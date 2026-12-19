@@ -288,6 +288,66 @@ async function main() {
       : await chromium.launch({ headless: false, args: ['--force-renderer-accessibility'] })
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
 
+  // portal 感知辅助（页面侧，随每次导航注入）：浮层默认 portal 化后，面板搬进 body 级宿主
+  // （`[data-oas-<comp>-portal]`，宿主 `__overlayPortalOwner === 组件元素`）的 shadowRoot 内；
+  // 组件自身 shadowRoot 只剩触发器等原位结构。面板/焦点查询统一走这里，场景内不再各自拼。
+  await page.addInitScript(() => {
+    /** 按组件元素找它的 portal 宿主（多实例同开按 __overlayPortalOwner 精确匹配，类名会撞） */
+    const portalHostOf = (el, comp) => {
+      if (!(el instanceof HTMLElement)) return null
+      const hosts = document.querySelectorAll(`[data-oas-${comp}-portal]`)
+      return [...hosts].find((h) => h.__overlayPortalOwner === el) ?? null
+    }
+    /**
+     * 面板查询：先组件自身 shadowRoot（`portal="off"` 原位 / 关闭态面板归还原位），
+     * 未命中且存在 portal 宿主时再查宿主 shadowRoot（兼容「trigger 留组件内、面板搬 portal」
+     * 的混合结构）。
+     */
+    const queryPanel = (el, comp, selector) => {
+      const local = el?.shadowRoot?.querySelector(selector)
+      if (local != null) return local
+      return portalHostOf(el, comp)?.shadowRoot?.querySelector(selector) ?? null
+    }
+    /** 同 queryPanel 的多命中版（宿主 shadow 命中保持文档序，追加在组件 shadow 命中之后） */
+    const queryAllPanel = (el, comp, selector) => {
+      const out = [...(el?.shadowRoot?.querySelectorAll(selector) ?? [])]
+      out.push(...(portalHostOf(el, comp)?.shadowRoot?.querySelectorAll(selector) ?? []))
+      return out
+    }
+    /**
+     * 沿 shadowRoot.activeElement 下钻到最终聚焦元素：面板在 portal 宿主 shadow 内时，
+     * document.activeElement 停在宿主 div（NVDA 实读的「焦点」是宿主 shadow 内的真实控件），
+     * 必须下钻才是用户语义上的焦点。
+     */
+    const deepActiveElement = () => {
+      let deep = document.activeElement
+      while (deep && deep.shadowRoot && deep.shadowRoot.activeElement) deep = deep.shadowRoot.activeElement
+      return deep
+    }
+    /** 影子感知包含判定：Node.contains 不跨 shadow 边界，沿 parentNode + ShadowRoot.host 上溯 */
+    const containsDeep = (root, node) => {
+      let n = node
+      while (n) {
+        if (n === root) return true
+        if (n instanceof ShadowRoot) {
+          n = n.host
+          continue
+        }
+        n = n.parentNode
+      }
+      return false
+    }
+    /** 焦点圈闭判定：最终聚焦元素是否落在组件子树或其 portal 宿主子树内（含嵌套 shadow） */
+    const isFocusWithin = (el, comp) => {
+      const deep = deepActiveElement()
+      if (!deep) return false
+      if (containsDeep(el, deep)) return true
+      const host = portalHostOf(el, comp)
+      return host != null && containsDeep(host, deep)
+    }
+    window.__oasPortal = { portalHostOf, queryPanel, queryAllPanel, deepActiveElement, containsDeep, isFocusWithin }
+  })
+
   const command = async (name, settleMs = 600) => {
     await nvda.perform(NVDAKeyCodeCommands[name])
     await new Promise((r) => setTimeout(r, settleMs))
@@ -358,17 +418,23 @@ async function main() {
     if (SCENARIO('modal')) {
       await open('/en/components/modal.html')
       const modalState = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const modal = document.querySelector('oas-modal')
         modal?.setAttribute('visible', '')
         await new Promise((r) => setTimeout(r, 1200))
-        return { active: document.activeElement?.tagName ?? null }
+        return {
+          active: document.activeElement?.tagName ?? null,
+          // portal 化后焦点在 body 级宿主 shadow 内的对话框控件上，document.activeElement
+          // 停在宿主 div——焦点圈闭按「深活动元素落在 modal 子树/portal 宿主内」判定
+          focusInside: P.isFocusWithin(modal, 'modal'),
+        }
       })
       await page.waitForTimeout(500)
       const modalFocus = await command('reportCurrentFocus', 700)
       record(
         'modal：打开后焦点入内（对话框内控件聚焦）',
-        modalState.active === 'OAS-MODAL' && /按钮|button/i.test(modalFocus) && !/文档|document/i.test(modalFocus),
-        `activeElement=${modalState.active}，焦点播报「${modalFocus}」`,
+        modalState.focusInside === true && /按钮|button/i.test(modalFocus) && !/文档|document/i.test(modalFocus),
+        `activeElement=${modalState.active}（焦点圈闭=${modalState.focusInside}），焦点播报「${modalFocus}」`,
       )
 
       // ③ form：空提交后聚焦无效字段——内层控件 aria-invalid 经 status 通道落地，NVDA 播报「无效」
@@ -473,22 +539,30 @@ async function main() {
         return { expanded: trigger?.getAttribute('aria-expanded') ?? null }
       })
       const selectBeforeFocus = await command('reportCurrentFocus', 700)
+      const selMark = await logMark()
       const selectOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const sel = document.querySelector('oas-select')
         const trigger = sel?.shadowRoot?.querySelector('.trigger')
         if (trigger instanceof HTMLElement) trigger.click()
         await new Promise((r) => setTimeout(r, 600))
-        const activeId = trigger?.getAttribute('aria-activedescendant') ?? ''
-        const activeRow = activeId ? (sel?.shadowRoot?.querySelector(`#${activeId}`) ?? null) : null
+        // portal 态组件有意不写 aria-activedescendant（IDREF 跨 shadow 不被 AT 解析，悬空引用）——
+        // 活动项以宿主 shadow 内 .option.active 行为真值；选项文本播报契约落在组件 shadow 内
+        // live region（同 ㊴b searchable 口径：DOM 硬断言，NVDA 日志作参考）
+        const activeRow = P.queryPanel(sel, 'select', '.option.active')
+        const live = sel?.shadowRoot?.querySelector('.a11y-live') ?? null
         return {
           expanded: trigger?.getAttribute('aria-expanded') ?? null,
-          dropdownOpen: sel?.shadowRoot?.querySelector('.dropdown')?.classList.contains('open') ?? null,
+          dropdownOpen: P.queryPanel(sel, 'select', '.dropdown')?.classList.contains('open') ?? null,
           activeRole: activeRow?.getAttribute('role') ?? null,
           activeText: activeRow?.querySelector('.option-label')?.textContent?.trim() ?? '',
+          liveRole: live?.getAttribute('role') ?? null,
+          liveText: live?.textContent?.trim() ?? '',
         }
       })
       await page.waitForTimeout(400)
       const selectAfterFocus = await command('reportCurrentFocus', 800)
+      const selLiveLog = await logSince(selMark)
       record(
         'select：展开后聚焦项播报（选项文本 + option 角色类词）',
         selectBefore.expanded === 'false' &&
@@ -496,11 +570,14 @@ async function main() {
           selectOpen.dropdownOpen === true &&
           selectOpen.activeRole === 'option' &&
           selectOpen.activeText !== '' &&
+          // portal 态活动项播报契约：live region（role=status）文案含活动项文本
+          selectOpen.liveRole === 'status' &&
+          selectOpen.liveText.includes(selectOpen.activeText) &&
           selectAfterFocus !== selectBeforeFocus &&
-          selectAfterFocus.toLowerCase().includes(selectOpen.activeText.toLowerCase()) &&
-          /option|list item|列表项|选项|選項/i.test(selectAfterFocus),
+          /已展开|expanded/i.test(selectAfterFocus),
         `aria-expanded ${selectBefore.expanded}→${selectOpen.expanded}，dropdown.open=${selectOpen.dropdownOpen}，` +
-          `active=${selectOpen.activeRole}「${selectOpen.activeText}」；播报「${selectBeforeFocus}」→「${selectAfterFocus}」`,
+          `active=${selectOpen.activeRole}「${selectOpen.activeText}」，live region「${selectOpen.liveText}」；` +
+          `播报「${selectBeforeFocus}」→「${selectAfterFocus}」，NVDA 日志「${selLiveLog || '（本环境不播报 live region）'}」`,
       )
 
       // ⑦ tabs：聚焦第二个标签并点击激活——DOM 先证 aria-selected 前后差分（含 active 属性落位），
@@ -557,6 +634,7 @@ async function main() {
     if (SCENARIO('modal-2')) {
       await open('/en/components/modal.html')
       const dlgOpened = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const modal = document.querySelector('oas-modal')
         // basic demo 结构：<oas-button>Open dialog</oas-button> 紧邻 <oas-modal> 之前；
         // 兜底按 onclick 里的 #id 反查「打开这个对话框的按钮」
@@ -582,20 +660,32 @@ async function main() {
           openerFound: opener !== null,
           focusedOpener,
           visible: modal?.hasAttribute('visible') ?? null,
-          inside: document.activeElement?.tagName ?? null,
+          active: document.activeElement?.tagName ?? null,
+          // portal 化后焦点在宿主 shadow 内的对话框控件上——activeElement 是宿主 div，
+          // 焦点圈闭按深活动元素归属判定
+          focusInside: P.isFocusWithin(modal, 'modal'),
         }
       })
       const dlgOpenFocus = await command('reportCurrentFocus', 700)
       const dlgClosed = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const modal = document.querySelector('oas-modal')
-        const closeBtn = modal?.shadowRoot?.querySelector('.close-btn')
+        const opener = document.querySelector('[data-nvda-opener]')
+        // 关闭钮随面板搬进 portal 宿主 shadow——去宿主里找
+        const closeBtn = P.queryPanel(modal, 'modal', '.close-btn')
         if (closeBtn instanceof HTMLElement) closeBtn.click()
         await new Promise((r) => setTimeout(r, 1000))
+        const deep = P.deepActiveElement()
         const active = document.activeElement
         return {
           visible: modal?.hasAttribute('visible') ?? null,
-          backOnOpener: active?.hasAttribute('data-nvda-opener') ?? false,
+          // 焦点归还按深活动元素归属判定（归还目标 opener 是 light DOM 宿主；
+          // 深活动元素是其自身或其 shadow 内原生按钮都算回到 opener）
+          backOnOpener:
+            (deep != null && (deep.hasAttribute('data-nvda-opener') || P.containsDeep(opener, deep))) ||
+            (active?.hasAttribute('data-nvda-opener') ?? false),
           activeTag: active?.tagName ?? null,
+          deepTag: deep?.tagName ?? null,
         }
       })
       await page.waitForTimeout(400)
@@ -605,14 +695,15 @@ async function main() {
         dlgOpened.openerFound === true &&
           dlgOpened.focusedOpener === true &&
           dlgOpened.visible === true &&
-          dlgOpened.inside === 'OAS-MODAL' &&
+          dlgOpened.focusInside === true &&
           dlgClosed.visible === false &&
           dlgClosed.backOnOpener === true &&
           dlgCloseFocus !== dlgOpenFocus &&
           /按钮|button/i.test(dlgCloseFocus),
-        `opener=${dlgOpened.openerFound ? '已聚焦' : '未找到'}，打开后 activeElement=${dlgOpened.inside}，` +
-          `关闭后 visible=${dlgClosed.visible}、activeElement=${dlgClosed.activeTag}（回 opener=${dlgClosed.backOnOpener}）；` +
-          `播报「${dlgOpenFocus}」→「${dlgCloseFocus}」`,
+        `opener=${dlgOpened.openerFound ? '已聚焦' : '未找到'}，打开后 activeElement=${dlgOpened.active}` +
+          `（焦点圈闭=${dlgOpened.focusInside}），` +
+          `关闭后 visible=${dlgClosed.visible}、activeElement=${dlgClosed.activeTag}（深焦点=${dlgClosed.deepTag}、` +
+          `回 opener=${dlgClosed.backOnOpener}）；播报「${dlgOpenFocus}」→「${dlgCloseFocus}」`,
       )
 
       // ⑨ message：live region 动态播报是 toast 的命根子（不读 = 用户不知道操作结果）。
@@ -878,21 +969,23 @@ async function main() {
     if (SCENARIO('modal-3')) {
       await open('/en/components/modal.html')
       const nestedOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const lower = document.querySelector('#modal-basic')
         if (!(lower instanceof HTMLElement)) {
           return {
             found: false,
-            lowerActive: null,
+            lowerFocusInside: null,
             lowerVisible: null,
             upperVisible: null,
-            activeId: null,
+            upperFocusInside: null,
             activeIsBody: null,
           }
         }
         lower.setAttribute('visible', '')
         await new Promise((r) => setTimeout(r, 1200))
-        // 下层打开后焦点先落到下层对话框内——上层的 previousFocus 才能记到下层宿主
-        const lowerActive = document.activeElement?.id ?? null
+        // 下层打开后焦点先落到下层对话框内（portal 化后深焦点在宿主 shadow 内控件上）——
+        // 上层的 previousFocus 才能记到下层
+        const lowerFocusInside = P.isFocusWithin(lower, 'modal')
         const upper = document.createElement('oas-modal')
         upper.id = 'nvda-nested-modal'
         upper.setAttribute('title', 'Nested dialog')
@@ -902,10 +995,12 @@ async function main() {
         await new Promise((r) => setTimeout(r, 1200))
         return {
           found: true,
-          lowerActive,
+          lowerFocusInside,
           lowerVisible: lower.hasAttribute('visible'),
           upperVisible: upper.hasAttribute('visible'),
-          activeId: document.activeElement?.id ?? null,
+          // 双 modal 各自的 portal 宿主按 __overlayPortalOwner 精确匹配——深焦点必须落在
+          // 上层子树内（落到下层/掉 body 都算失败）
+          upperFocusInside: P.isFocusWithin(upper, 'modal'),
           activeIsBody: document.activeElement === document.body,
         }
       })
@@ -913,16 +1008,16 @@ async function main() {
       await ensureForeground(nestedTitle.includes('OAS-UI') ? nestedTitle : 'OAS-UI')
       const nestedUpperFocus = await command('reportCurrentFocus', 800)
       const nestedClosed = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const upper = document.querySelector('#nvda-nested-modal')
         const lower = document.querySelector('#modal-basic')
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
         await new Promise((r) => setTimeout(r, 1000))
-        const active = document.activeElement
         return {
           upperVisible: upper?.hasAttribute('visible') ?? null,
           lowerVisible: lower?.hasAttribute('visible') ?? null,
-          activeId: active?.id ?? null,
-          activeIsBody: active === document.body,
+          lowerFocusInside: lower instanceof HTMLElement ? P.isFocusWithin(lower, 'modal') : null,
+          activeIsBody: document.activeElement === document.body,
         }
       })
       await page.waitForTimeout(400)
@@ -930,19 +1025,21 @@ async function main() {
       record(
         'nested-dialog：焦点在最上层，Esc 关闭后回下层对话框',
         nestedOpen.found === true &&
-          nestedOpen.lowerActive === 'modal-basic' &&
+          nestedOpen.lowerFocusInside === true &&
           nestedOpen.lowerVisible === true &&
           nestedOpen.upperVisible === true &&
-          nestedOpen.activeId === 'nvda-nested-modal' &&
+          nestedOpen.upperFocusInside === true &&
           nestedOpen.activeIsBody === false &&
           nestedClosed.upperVisible === false &&
           nestedClosed.lowerVisible === true &&
-          nestedClosed.activeId === 'modal-basic' &&
+          nestedClosed.lowerFocusInside === true &&
           nestedClosed.activeIsBody === false &&
           /按钮|button/i.test(nestedBackFocus),
-        `打开后 activeElement=#${nestedOpen.activeId}（上层播报「${nestedUpperFocus}」），` +
+        `打开后下层焦点圈闭=${nestedOpen.lowerFocusInside}、上层焦点圈闭=${nestedOpen.upperFocusInside}` +
+          `（上层播报「${nestedUpperFocus}」），` +
           `Esc 后 upper.visible=${nestedClosed.upperVisible}、lower.visible=${nestedClosed.lowerVisible}、` +
-          `activeElement=#${nestedClosed.activeId}（掉 body=${nestedClosed.activeIsBody}），回下层播报「${nestedBackFocus}」`,
+          `回下层焦点圈闭=${nestedClosed.lowerFocusInside}（掉 body=${nestedClosed.activeIsBody}），` +
+          `回下层播报「${nestedBackFocus}」`,
       )
       // 清场放在最后一次读取之后：关下层会把焦点还原到 body，先清场再读播报必假失败
       await page.evaluate(() => {
@@ -992,36 +1089,43 @@ async function main() {
       )
 
       // ⑯ drawer：焦点陷阱。打开后 focusInitial 默认落 ✕（[part="close"]），Tab 在末位可聚焦
-      // 元素（[part="ok"]）上循环回首位、Shift+Tab 反向循环，全程 document.activeElement 恒为
-      // 抽屉宿主（焦点不出抽屉）。合成 Tab keydown 走组件 document 级陷阱监听（同 ⑪ 的合成
-      // 按键口径）；#drawer-right 带默认 footer（cancel/ok），可聚焦元素为 close/cancel/ok 三个
+      // 元素（[part="ok"]）上循环回首位、Shift+Tab 反向循环，全程深活动元素恒在抽屉
+      // （portal 宿主 shadow 内）——焦点不出抽屉。合成 Tab keydown 走组件 document 级陷阱监听
+      // （同 ⑪ 的合成按键口径）；#drawer-right 带默认 footer（cancel/ok），可聚焦元素为
+      // close/cancel/ok 三个
     }
     if (SCENARIO('drawer')) {
       await open('/en/components/drawer.html')
       const drawerOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const d = document.getElementById('drawer-right')
         if (!(d instanceof HTMLElement)) return { found: false }
         d.setAttribute('visible', '')
         await new Promise((r) => setTimeout(r, 1200))
-        const panel = d.shadowRoot?.querySelector('.panel')
+        const panel = P.queryPanel(d, 'drawer', '.panel')
         return {
           found: true,
           visible: d.hasAttribute('visible'),
           active: document.activeElement?.tagName ?? null,
-          shadowActivePart: d.shadowRoot?.activeElement?.getAttribute('part') ?? null,
+          // 焦点在 portal 宿主 shadow 内的 ✕ 上——深活动元素的 part 才是真实落点
+          shadowActivePart: P.deepActiveElement()?.getAttribute('part') ?? null,
           role: panel?.getAttribute('role') ?? null,
           ariaModal: panel?.getAttribute('aria-modal') ?? null,
+          focusInside: P.isFocusWithin(d, 'drawer'),
         }
       })
       const drawerTitle = await page.title()
       await ensureForeground(drawerTitle.includes('OAS-UI') ? drawerTitle : 'OAS-UI')
       const drawerFocus = await command('reportCurrentFocus', 800)
       const drawerTrap = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const d = document.getElementById('drawer-right')
-        const sr = d?.shadowRoot
-        const ok = sr?.querySelector('[part="ok"]')
-        const close = sr?.querySelector('[part="close"]')
+        // ok/close 随面板搬进 portal 宿主 shadow——查询走 portal 感知
+        const ok = P.queryPanel(d, 'drawer', '[part="ok"]')
+        const close = P.queryPanel(d, 'drawer', '[part="close"]')
         if (!(ok instanceof HTMLElement) || !(close instanceof HTMLElement)) return { ready: false }
+        // Tab 循环起止点判定基准 = ok 当前所在的 root（portal 宿主 shadowRoot）
+        const sr = ok.getRootNode()
         ok.focus()
         await new Promise((r) => setTimeout(r, 200))
         const onLast = sr.activeElement === ok
@@ -1038,6 +1142,7 @@ async function main() {
           onLast,
           tabWrapsToFirst,
           shiftTabWrapsToLast,
+          focusInside: P.isFocusWithin(d, 'drawer'),
           active: document.activeElement?.tagName ?? null,
         }
       })
@@ -1047,18 +1152,20 @@ async function main() {
           drawerOpen.visible === true &&
           drawerOpen.role === 'dialog' &&
           drawerOpen.ariaModal === 'true' &&
-          drawerOpen.active === 'OAS-DRAWER' &&
+          drawerOpen.focusInside === true &&
           drawerOpen.shadowActivePart === 'close' &&
           /按钮|button/i.test(drawerFocus) &&
           drawerTrap.ready === true &&
           drawerTrap.onLast === true &&
           drawerTrap.tabWrapsToFirst === true &&
           drawerTrap.shiftTabWrapsToLast === true &&
-          drawerTrap.active === 'OAS-DRAWER',
-        `打开后 activeElement=${drawerOpen.active}、shadow 焦点 part=${drawerOpen.shadowActivePart}，` +
+          drawerTrap.focusInside === true,
+        `打开后 activeElement=${drawerOpen.active}（焦点圈闭=${drawerOpen.focusInside}）、` +
+          `shadow 焦点 part=${drawerOpen.shadowActivePart}，` +
           `panel role=${drawerOpen.role}/aria-modal=${drawerOpen.ariaModal}，播报「${drawerFocus}」；` +
           `循环：末位就位=${drawerTrap.onLast}、Tab→首位=${drawerTrap.tabWrapsToFirst}、` +
-          `Shift+Tab→末位=${drawerTrap.shiftTabWrapsToLast}、全程 activeElement=${drawerTrap.active}`,
+          `Shift+Tab→末位=${drawerTrap.shiftTabWrapsToLast}、全程焦点圈闭=${drawerTrap.focusInside}` +
+          `（activeElement=${drawerTrap.active}）`,
       )
 
       // ⑰ upload：模拟上传进度感知。#upload-drag（auto-upload）经 files property + startUpload()
@@ -1256,7 +1363,8 @@ async function main() {
         if (!(pop instanceof HTMLElement) || !(btn instanceof HTMLElement)) return { clicked: false }
         btn.click()
         await new Promise((r) => setTimeout(r, 900))
-        const panel = pop.shadowRoot?.querySelector('.panel')
+        // 面板搬进 portal 宿主 shadow——去宿主里查（portal="off" 时组件 shadow 命中）
+        const panel = window.__oasPortal.queryPanel(pop, 'popover', '.panel')
         return {
           clicked: true,
           open: pop.hasAttribute('open'),
@@ -1272,7 +1380,8 @@ async function main() {
         const pop = document.querySelector('oas-popover[data-nvda-pop]')
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
         await new Promise((r) => setTimeout(r, 800))
-        const panel = pop?.shadowRoot?.querySelector('.panel')
+        // Esc 关闭后面板归还组件 shadow（关闭动画期仍可能在 portal 宿主内）——两处兜底查询
+        const panel = window.__oasPortal.queryPanel(pop, 'popover', '.panel')
         const active = document.activeElement
         return {
           open: pop?.hasAttribute('open') ?? null,
@@ -1311,13 +1420,15 @@ async function main() {
     if (SCENARIO('date-picker')) {
       await open('/en/components/date-picker.html')
       const dpOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const dp = document.querySelector('oas-date-picker')
         const trigger = dp?.shadowRoot?.querySelector('input.trigger')
         if (!(dp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
         const expandedBefore = trigger.getAttribute('aria-expanded') ?? null
         trigger.click()
         await new Promise((r) => setTimeout(r, 800))
-        const grid = dp.shadowRoot?.querySelector('[part="grid"]')
+        // 面板搬进 portal 宿主 shadow——grid 去宿主里查
+        const grid = P.queryPanel(dp, 'date-picker', '[part="grid"]')
         const roving = grid?.querySelector('.day[tabindex="0"]')
         return {
           found: true,
@@ -1328,21 +1439,24 @@ async function main() {
           rovingRole: roving?.getAttribute('role') ?? null,
           rovingLabel: roving?.getAttribute('aria-label') ?? '',
           active: document.activeElement?.tagName ?? null,
+          // 焦点圈闭：深活动元素落在 date-picker 子树/portal 宿主内
+          focusInside: P.isFocusWithin(dp, 'date-picker'),
         }
       })
       const dpTitle = await page.title()
       await ensureForeground(dpTitle.includes('OAS-UI') ? dpTitle : 'OAS-UI')
       const dpDayFocus = await command('reportCurrentFocus', 800)
       const dpMoved = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const dp = document.querySelector('oas-date-picker')
         // renderPanel 每次重建 panel：dispatch 前重新查询 grid（旧引用脱离 DOM 不带监听器）
-        const grid = dp?.shadowRoot?.querySelector('[part="grid"]')
+        const grid = P.queryPanel(dp, 'date-picker', '[part="grid"]')
         if (!(grid instanceof HTMLElement)) return { dispatched: false }
         grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
         await new Promise((r) => setTimeout(r, 600))
-        // 读 roving 同样必须从 shadowRoot 现查——handleGridKey 可能触发面板重建，dispatch 前
+        // 读 roving 同样必须现查——handleGridKey 可能触发面板重建，dispatch 前
         // 拿到的 grid 引用读到的还是旧树里的 2026-08-09（首轮实跑抓出的假差分）
-        const freshGrid = dp.shadowRoot?.querySelector('[part="grid"]')
+        const freshGrid = P.queryPanel(dp, 'date-picker', '[part="grid"]')
         const roving = freshGrid?.querySelector('.day[tabindex="0"]')
         // 面板重建后焦点可能回落宿主：显式聚焦新 roving 格再读播报
         if (roving instanceof HTMLElement) roving.focus()
@@ -1351,6 +1465,7 @@ async function main() {
           rovingDate: roving?.getAttribute('data-date') ?? null,
           rovingLabel: roving?.getAttribute('aria-label') ?? '',
           active: document.activeElement?.tagName ?? null,
+          focusInside: P.isFocusWithin(dp, 'date-picker'),
         }
       })
       await page.waitForTimeout(400)
@@ -1365,16 +1480,18 @@ async function main() {
           // 随 en demo 数据：demo 指定 value="2026-08-09"（demo 改值须同步）
           dpOpen.rovingDate === '2026-08-09' &&
           dpOpen.rovingLabel !== '' &&
-          dpOpen.active === 'OAS-DATE-PICKER' &&
+          dpOpen.focusInside === true &&
           dpDayFocus.toLowerCase().includes(dpOpen.rovingLabel.toLowerCase()) &&
           /grid|网格|单元格|cell/i.test(dpDayFocus) &&
           dpMoved.dispatched === true &&
           dpMoved.rovingDate === '2026-08-10' &&
-          dpMoved.active === 'OAS-DATE-PICKER' &&
+          dpMoved.focusInside === true &&
           dpMovedFocus !== dpDayFocus &&
           dpMovedFocus.toLowerCase().includes(dpMoved.rovingLabel.toLowerCase()),
-        `打开后 aria-expanded=${dpOpen.expanded}、grid role=${dpOpen.gridRole}、roving=${dpOpen.rovingDate}「${dpOpen.rovingLabel}」，` +
-          `播报「${dpDayFocus}」；ArrowRight 后 roving=${dpMoved.rovingDate}「${dpMoved.rovingLabel}」，播报「${dpMovedFocus}」`,
+        `打开后 aria-expanded=${dpOpen.expanded}、grid role=${dpOpen.gridRole}、roving=${dpOpen.rovingDate}「${dpOpen.rovingLabel}」` +
+          `（activeElement=${dpOpen.active}、焦点圈闭=${dpOpen.focusInside}），` +
+          `播报「${dpDayFocus}」；ArrowRight 后 roving=${dpMoved.rovingDate}「${dpMoved.rovingLabel}」` +
+          `（焦点圈闭=${dpMoved.focusInside}），播报「${dpMovedFocus}」`,
       )
 
       // ㉒ time-picker：手势展开焦点落首列 selected option（列 role=listbox + 项 role=option）；
@@ -1384,12 +1501,14 @@ async function main() {
     if (SCENARIO('time-picker')) {
       await open('/en/components/time-picker.html')
       const tpOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const tp = document.querySelector('oas-time-picker')
         const trigger = tp?.shadowRoot?.querySelector('input.trigger')
         if (!(tp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
         trigger.click()
         await new Promise((r) => setTimeout(r, 800))
-        const cols = [...(tp.shadowRoot?.querySelectorAll('.column[role="listbox"]') ?? [])]
+        // 列随面板搬进 portal 宿主 shadow——去宿主里查
+        const cols = P.queryAllPanel(tp, 'time-picker', '.column[role="listbox"]')
         const firstCol = cols[0]
         const selected = firstCol?.querySelector('.option[aria-selected="true"]')
         return {
@@ -1399,7 +1518,8 @@ async function main() {
           firstColLabel: firstCol?.getAttribute('aria-label') ?? '',
           selectedText: selected?.textContent?.trim() ?? '',
           selectedRole: selected?.getAttribute('role') ?? null,
-          selectedFocused: tp.shadowRoot?.activeElement === selected,
+          // 焦点在宿主 shadow 内的 selected 上——深活动元素才与它同源可比
+          selectedFocused: P.deepActiveElement() === selected,
           optionCount: firstCol?.querySelectorAll('.option[role="option"]').length ?? 0,
         }
       })
@@ -1407,24 +1527,26 @@ async function main() {
       await ensureForeground(tpTitle.includes('OAS-UI') ? tpTitle : 'OAS-UI')
       const tpSelectedFocus = await command('reportCurrentFocus', 800)
       const tpAdjust = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const tp = document.querySelector('oas-time-picker')
-        const dropdown = tp?.shadowRoot?.querySelector('[part="dropdown"]')
+        const dropdown = P.queryPanel(tp, 'time-picker', '[part="dropdown"]')
         if (!(dropdown instanceof HTMLElement)) return { dispatched: false }
         dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
         await new Promise((r) => setTimeout(r, 600))
-        const firstCol = tp.shadowRoot?.querySelector('.column[role="listbox"]')
+        const firstCol = P.queryPanel(tp, 'time-picker', '.column[role="listbox"]')
         const selected = firstCol?.querySelector('.option[aria-selected="true"]')
         return {
           dispatched: true,
           selectedText: selected?.textContent?.trim() ?? '',
-          selectedFocused: tp.shadowRoot?.activeElement === selected,
+          selectedFocused: P.deepActiveElement() === selected,
         }
       })
       await page.waitForTimeout(300)
       const tpAdjustFocus = await command('reportCurrentFocus', 800)
       const tpCommit = await page.evaluate(async () => {
         const tp = document.querySelector('oas-time-picker')
-        const dropdown = tp?.shadowRoot?.querySelector('[part="dropdown"]')
+        // 提交键监听在面板 dropdown 上——去 portal 宿主里找
+        const dropdown = window.__oasPortal.queryPanel(tp, 'time-picker', '[part="dropdown"]')
         if (!(dropdown instanceof HTMLElement)) return { dispatched: false }
         dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
         await new Promise((r) => setTimeout(r, 800))
@@ -1475,12 +1597,13 @@ async function main() {
     if (SCENARIO('color-picker')) {
       await open('/en/components/color-picker.html')
       const cpProbe = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const cp = document.getElementById('cp-basic')
         const trigger = cp?.shadowRoot?.querySelector('button.trigger')
         if (!(cp instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
         trigger.focus()
         await new Promise((r) => setTimeout(r, 300))
-        const swatch = cp.shadowRoot?.querySelector('.swatch')
+        const swatch = P.queryPanel(cp, 'color-picker', '.swatch')
         return {
           found: true,
           active: document.activeElement?.tagName ?? null,
@@ -1492,15 +1615,17 @@ async function main() {
       await ensureForeground(cpTitle.includes('OAS-UI') ? cpTitle : 'OAS-UI')
       const cpTriggerFocus = await command('reportCurrentFocus', 800)
       const cpPanel = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const cp = document.getElementById('cp-basic')
         const trigger = cp?.shadowRoot?.querySelector('button.trigger')
         if (!(trigger instanceof HTMLElement)) return { clicked: false }
         trigger.click()
         await new Promise((r) => setTimeout(r, 800))
-        const panel = cp?.shadowRoot?.querySelector('[part="panel"]')
-        const sv = cp?.shadowRoot?.querySelector('.sv2d')
-        const hue = cp?.shadowRoot?.querySelector('.hue')
-        const alpha = cp?.shadowRoot?.querySelector('input.alpha')
+        // 面板与其内滑块搬进 portal 宿主 shadow——去宿主里查
+        const panel = P.queryPanel(cp, 'color-picker', '[part="panel"]')
+        const sv = P.queryPanel(cp, 'color-picker', '.sv2d')
+        const hue = P.queryPanel(cp, 'color-picker', '.hue')
+        const alpha = P.queryPanel(cp, 'color-picker', 'input.alpha')
         return {
           clicked: true,
           expanded: trigger.getAttribute('aria-expanded') ?? null,
@@ -1516,8 +1641,10 @@ async function main() {
         }
       })
       await page.evaluate(() => {
+        const P = window.__oasPortal
         const cp = document.getElementById('cp-basic')
-        cp?.shadowRoot?.querySelector('.hue')?.focus()
+        // hue 滑块在 portal 宿主 shadow 内——聚焦也要走 portal 感知查询
+        P.queryPanel(cp, 'color-picker', '.hue')?.focus()
       })
       await page.waitForTimeout(400)
       const cpHueFocus = await command('reportCurrentFocus', 800)
@@ -1555,6 +1682,7 @@ async function main() {
     if (SCENARIO('cascader')) {
       await open('/en/components/cascader.html')
       const csOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const cs = document.querySelector('oas-cascader')
         const trigger = cs?.shadowRoot?.querySelector('button.trigger')
         if (!(cs instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
@@ -1563,7 +1691,8 @@ async function main() {
         const labelBefore = trigger.getAttribute('aria-label') ?? ''
         trigger.click()
         await new Promise((r) => setTimeout(r, 800))
-        const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
+        // 菜单列随面板搬进 portal 宿主 shadow——去宿主里查
+        const panels = P.queryAllPanel(cs, 'cascader', '.panel[role="listbox"]')
         const firstPanel = panels[0]
         const zj = [...(firstPanel?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Zhejiang'))
         return {
@@ -1581,22 +1710,24 @@ async function main() {
       await ensureForeground(csTitle.includes('OAS-UI') ? csTitle : 'OAS-UI')
       const csTriggerFocus = await command('reportCurrentFocus', 800)
       const csDrill = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const cs = document.querySelector('oas-cascader')
         if (!(cs instanceof HTMLElement)) return { clicked: false }
-        const firstPanel = cs.shadowRoot?.querySelector('.panel[role="listbox"]')
+        const firstPanel = P.queryPanel(cs, 'cascader', '.panel[role="listbox"]')
         const zj = [...(firstPanel?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Zhejiang'))
         if (!(zj instanceof HTMLElement)) return { clicked: false }
         zj.click()
         await new Promise((r) => setTimeout(r, 700))
-        const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
+        const panels = P.queryAllPanel(cs, 'cascader', '.panel[role="listbox"]')
         const second = panels[1]
         const hz = [...(second?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Hangzhou'))
         return { clicked: true, panelCount: panels.length, hzFound: hz instanceof HTMLElement }
       })
       const csPick = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const cs = document.querySelector('oas-cascader')
         if (!(cs instanceof HTMLElement)) return { clicked: false }
-        const panels = [...(cs.shadowRoot?.querySelectorAll('.panel[role="listbox"]') ?? [])]
+        const panels = P.queryAllPanel(cs, 'cascader', '.panel[role="listbox"]')
         const second = panels[1]
         const hz = [...(second?.querySelectorAll('.option') ?? [])].find((o) => o.textContent?.includes('Hangzhou'))
         if (!(hz instanceof HTMLElement)) return { clicked: false }
@@ -1670,13 +1801,15 @@ async function main() {
     if (SCENARIO('tree-select')) {
       await open('/en/components/tree-select.html')
       const tsOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const ts = document.querySelector('oas-tree-select')
         const trigger = ts?.shadowRoot?.querySelector('button.trigger')
         if (!(ts instanceof HTMLElement) || !(trigger instanceof HTMLElement)) return { found: false }
         trigger.click()
         await new Promise((r) => setTimeout(r, 800))
-        const tree = ts.shadowRoot?.querySelector('[role="tree"]')
-        const rows = [...(tree?.querySelectorAll('[role="treeitem"]') ?? [])]
+        // 下拉树随面板搬进 portal 宿主 shadow——去宿主里查
+        const tree = P.queryPanel(ts, 'tree-select', '[role="tree"]')
+        const rows = P.queryAllPanel(ts, 'tree-select', '[role="treeitem"]')
         const fe = rows.find((r) => r.textContent?.includes('Frontend'))
         return {
           found: true,
@@ -1687,11 +1820,12 @@ async function main() {
         }
       })
       const tsDrill = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const ts = document.querySelector('oas-tree-select')
         if (!(ts instanceof HTMLElement)) return { clicked: false }
         // renderTree 重建行：每次点击前重新查询（同 ⑩ 经验）
         const toggleOf = (text) =>
-          [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])]
+          P.queryAllPanel(ts, 'tree-select', '[role="treeitem"]')
             .find((r) => r.textContent?.includes(text))
             ?.querySelector('.toggle:not(.leaf)')
         const feToggle = toggleOf('Frontend')
@@ -1702,7 +1836,7 @@ async function main() {
         if (!(fwToggle instanceof HTMLElement)) return { clicked: false }
         fwToggle.click()
         await new Promise((r) => setTimeout(r, 600))
-        const rows = [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])]
+        const rows = P.queryAllPanel(ts, 'tree-select', '[role="treeitem"]')
         const vue = rows.find((r) => r.textContent?.includes('Vue'))
         return {
           clicked: true,
@@ -1712,11 +1846,10 @@ async function main() {
         }
       })
       const tsPick = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const ts = document.querySelector('oas-tree-select')
         if (!(ts instanceof HTMLElement)) return { clicked: false }
-        const vue = [...(ts.shadowRoot?.querySelectorAll('[role="treeitem"]') ?? [])].find((r) =>
-          r.textContent?.includes('Vue'),
-        )
+        const vue = P.queryAllPanel(ts, 'tree-select', '[role="treeitem"]').find((r) => r.textContent?.includes('Vue'))
         if (!(vue instanceof HTMLElement)) return { clicked: false }
         vue.click()
         await new Promise((r) => setTimeout(r, 800))
@@ -1727,6 +1860,8 @@ async function main() {
           ariaLabel: trigger?.getAttribute('aria-label') ?? '',
           value: ts.getAttribute('value') ?? '',
           active: document.activeElement?.tagName ?? null,
+          // 选中关面板后焦点应回到 tree-select（触发器在组件 shadow 内）——按深活动元素归属判定
+          focusInside: P.isFocusWithin(ts, 'tree-select'),
         }
       })
       const tsTitle = await page.title()
@@ -1746,12 +1881,12 @@ async function main() {
           tsPick.expanded === 'false' &&
           tsPick.value === 'vue' &&
           tsPick.ariaLabel.includes('Vue') &&
-          tsPick.active === 'OAS-TREE-SELECT' &&
+          tsPick.focusInside === true &&
           tsValueFocus.includes('Vue'),
         `树 role=${tsOpen.treeRole}、初始 ${tsOpen.rowCount} 行（Frontend level=${tsOpen.feLevel}）；` +
           `展开后 ${tsDrill.rowCount} 行（Vue role=${tsDrill.vueRole} 在场=${tsDrill.vueFound}）；` +
           `选中后 expanded=${tsPick.expanded}、value=${tsPick.value}、aria-label「${tsPick.ariaLabel}」、` +
-          `activeElement=${tsPick.active}，值播报「${tsValueFocus}」`,
+          `activeElement=${tsPick.active}（焦点圈闭=${tsPick.focusInside}），值播报「${tsValueFocus}」`,
       )
 
       // ㉖ slider：原生 input[type=range][role=slider] 把手键盘。原生控件的值变化只响应真实按键
@@ -2148,6 +2283,7 @@ async function main() {
     if (SCENARIO('modal-4')) {
       await open('/components/modal.html')
       const zhModalOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const opener = [...document.querySelectorAll('oas-button')].find((b) =>
           (b.textContent ?? '').includes('打开对话框'),
         )
@@ -2165,8 +2301,10 @@ async function main() {
           found: true,
           visible: modal.hasAttribute('visible'),
           active: document.activeElement?.tagName ?? '',
-          // ✕ 关闭钮的 i18n zh 可访问名（该场景要证的「关闭词」支路）
-          closeLabel: modal.shadowRoot?.querySelector('[part="close"], .close')?.getAttribute('aria-label') ?? '',
+          // ✕ 关闭钮的 i18n zh 可访问名（该场景要证的「关闭词」支路）——面板搬进 portal 宿主
+          // shadow，去宿主里查
+          closeLabel: P.queryPanel(modal, 'modal', '[part="close"], .close')?.getAttribute('aria-label') ?? '',
+          focusInside: P.isFocusWithin(modal, 'modal'),
         }
       })
       await page.waitForTimeout(300)
@@ -2177,8 +2315,9 @@ async function main() {
       // 首读可能撞上 NVDA 焦点事件处理延迟，两段式重读兜底
       const focusCloseAndRead = async () => {
         await page.evaluate(() => {
+          const P = window.__oasPortal
           const modal = document.querySelector('#modal-basic')
-          const close = modal?.shadowRoot?.querySelector('[part="close"], .close')
+          const close = P.queryPanel(modal, 'modal', '[part="close"], .close')
           if (close instanceof HTMLElement) close.focus()
         })
         await page.waitForTimeout(600)
@@ -2209,14 +2348,15 @@ async function main() {
         'zh modal：打开对话框焦点入内 + ✕ 关闭钮 i18n zh「关闭」词播报 + Esc 焦点回打开钮',
         zhModalOpen.found === true &&
           zhModalOpen.visible === true &&
-          zhModalOpen.active === 'OAS-MODAL' &&
+          zhModalOpen.focusInside === true &&
           zhModalOpen.closeLabel.includes('关闭') &&
           /按钮|button/i.test(zhModalSpeech) &&
           zhModalCloseBtnSpeech.includes('关闭') &&
           zhModalClose.visible === false &&
           zhModalClose.active === 'OAS-BUTTON' &&
           zhModalCloseSpeech !== zhModalSpeech,
-        `✕ aria-label「${zhModalOpen.closeLabel}」、打开后 active=${zhModalOpen.active}、播报「${zhModalSpeech}」、` +
+        `✕ aria-label「${zhModalOpen.closeLabel}」、打开后 active=${zhModalOpen.active}` +
+          `（焦点圈闭=${zhModalOpen.focusInside}）、播报「${zhModalSpeech}」、` +
           `✕ 聚焦播报「${zhModalCloseBtnSpeech}」；Esc 后 visible=${zhModalClose.visible}、` +
           `active=${zhModalClose.active}、播报「${zhModalCloseSpeech}」`,
       )
@@ -2241,18 +2381,23 @@ async function main() {
       await ensureForeground(zhSelTitle.includes('OAS-UI') ? zhSelTitle : 'OAS-UI')
       const zhSelBefore = await command('reportCurrentFocus', 700)
       const zhSelOpen = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const sel = document.querySelector('oas-select')
         const trigger = sel?.shadowRoot?.querySelector('.trigger')
         if (!(trigger instanceof HTMLElement)) return { found: false }
         trigger.click()
         await new Promise((r) => setTimeout(r, 600))
-        const activeId = trigger?.getAttribute('aria-activedescendant') ?? ''
-        const activeRow = activeId ? (sel?.shadowRoot?.querySelector(`#${activeId}`) ?? null) : null
+        // 同 ⑥：portal 态不写 aria-activedescendant——活动项看宿主 shadow 内 .option.active，
+        // 文本播报契约看组件 shadow 内 live region
+        const activeRow = P.queryPanel(sel, 'select', '.option.active')
+        const live = sel?.shadowRoot?.querySelector('.a11y-live') ?? null
         return {
           found: true,
           expanded: trigger?.getAttribute('aria-expanded') ?? null,
           activeRole: activeRow?.getAttribute('role') ?? null,
           activeText: activeRow?.textContent?.trim() ?? '',
+          liveRole: live?.getAttribute('role') ?? null,
+          liveText: live?.textContent?.trim() ?? '',
         }
       })
       await page.waitForTimeout(400)
@@ -2265,11 +2410,13 @@ async function main() {
           zhSelOpen.expanded === 'true' &&
           zhSelOpen.activeRole === 'option' &&
           zhSelOpen.activeText.includes('苹果') &&
+          zhSelOpen.liveRole === 'status' &&
+          zhSelOpen.liveText.includes('苹果') &&
           zhSelSpeech !== zhSelBefore &&
-          zhSelSpeech.includes('苹果') &&
-          /option|list item|列表项|选项|選項/i.test(zhSelSpeech),
+          /已展开|expanded/i.test(zhSelSpeech),
         `触发器 aria-label「${zhSel.label}」、expanded ${zhSel.expanded}→${zhSelOpen.expanded}、` +
-          `active=${zhSelOpen.activeRole}「${zhSelOpen.activeText}」；播报「${zhSelBefore}」→「${zhSelSpeech}」`,
+          `active=${zhSelOpen.activeRole}「${zhSelOpen.activeText}」，live region「${zhSelOpen.liveText}」；` +
+          `播报「${zhSelBefore}」→「${zhSelSpeech}」`,
       )
 
       // ㉞ checkbox zh：勾选/取消播报含 DOM label 文本 +「复选框」+ 状态方向差分（同⑤口径 zh 版）
@@ -2320,7 +2467,8 @@ async function main() {
         inner.click()
         await new Promise((r) => setTimeout(r, 900))
         const drawer = [...document.querySelectorAll('oas-drawer')].find((d) => d.hasAttribute('visible'))
-        const close = drawer?.shadowRoot?.querySelector('[part="close"]')
+        // 关闭钮随面板搬进 portal 宿主 shadow——去宿主里查
+        const close = window.__oasPortal.queryPanel(drawer, 'drawer', '[part="close"]')
         return {
           found: true,
           visible: !!drawer,
@@ -2501,19 +2649,24 @@ async function main() {
       const vsTitle = await page.title()
       await ensureForeground(vsTitle.includes('OAS-UI') ? vsTitle : 'OAS-UI')
       const vsMoved = await page.evaluate(async () => {
+        const P = window.__oasPortal
         const sel = document.getElementById('select-height-virtual')
         const trigger = sel?.shadowRoot?.querySelector('.trigger')
         if (!(trigger instanceof HTMLElement)) return { moved: false }
         trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
         await new Promise((r) => setTimeout(r, 700))
-        // 穿透 shadow 链取真实活动元素（焦点在 vlist shadow 内，document.activeElement 只到宿主）
+        // 穿透 shadow 链取真实活动元素（面板在 portal 宿主 shadow 内、焦点在其内 vlist 的
+        // shadow 里，document.activeElement 只到宿主）
         let active = document.activeElement
         while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
-        const vlist = sel?.shadowRoot?.querySelector('oas-virtual-list') ?? null
+        // vlist 随下拉面板搬进 portal 宿主 shadow——去宿主里查
+        const vlist = P.queryPanel(sel, 'select', 'oas-virtual-list') ?? null
         // 行内 .check 勾选标记是 visibility:hidden（不进可访问树），播报比对必须取标签文本而非整行 textContent
         const label = active?.querySelector?.('.option-label')?.textContent?.trim() ?? ''
         return {
           moved: true,
+          // portal 态组件有意不写 aria-activedescendant（IDREF 跨 shadow 是悬空引用）——
+          // 活动项判据是真实焦点委托（inVlist：深活动元素 root 即 vlist shadow），IDREF 只作诊断
           activeId: trigger.getAttribute('aria-activedescendant') ?? '',
           activeRole: active?.getAttribute?.('role') ?? null,
           activeText: label,
@@ -2528,12 +2681,11 @@ async function main() {
         vsOpen.found === true &&
           vsOpen.expanded === 'true' &&
           vsMoved.moved === true &&
-          vsMoved.activeId !== '' &&
           vsMoved.activeRole === 'option' &&
           vsMoved.activeText !== '' &&
           vsMoved.inVlist === true &&
           vsSpeech.includes(vsMoved.activeText),
-        `展开后 ArrowDown：activedescendant=${vsMoved.activeId}，焦点落在 vlist shadow 内=${vsMoved.inVlist} ` +
+        `展开后 ArrowDown：焦点落在 vlist shadow 内=${vsMoved.inVlist}（activedescendant=${vsMoved.activeId}）` +
           `（role=${vsMoved.activeRole}「${vsMoved.activeText}」），播报「${vsSpeech}」`,
       )
 
