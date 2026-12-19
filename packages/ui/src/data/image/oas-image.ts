@@ -1042,9 +1042,8 @@ export class OASImage extends OASElement {
     let cursor = ''
     if (action === 'close') {
       cursor = 'zoom-out'
-    } else if (action === 'zoom') {
-      cursor = 'zoom-in'
-    } else if (action === 'zoom-or-close') {
+    } else if (action === 'zoom' || action === 'zoom-or-close') {
+      // 未达 max 光标 zoom-in；达 max 后下一次点击是缩小方向（zoom-or-close 关闭 / zoom 还原 1×），切 zoom-out
       const { max } = this.zoomConfig()
       cursor = this.scale >= max - 0.001 ? 'zoom-out' : 'zoom-in'
     }

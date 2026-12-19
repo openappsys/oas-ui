@@ -270,7 +270,7 @@ el.addEventListener('oas-toolbar-render', (e) => {
 <DemoBlock title="点图放大、最大倍率再点关闭（preview-image-action 设为 zoom-or-close）">
   <oas-image id="image-action-zoom-or-close" preview preview-image-action="zoom-or-close" src="/assets/demo-wide-4.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="点图放大与关闭"></oas-image>
   <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
-    未达最大倍率时点击大图以点击位置为锚点放大一档（步进与上限同滚轮 / <code>--oas-image-zoom-max</code>，默认 3），达到最大倍率后再次点击关闭；光标随倍率在 <code>zoom-in</code> / <code>zoom-out</code> 间切换。<code>preview-image-action="zoom"</code> 则在未达最大倍率时放大一档、已达最大倍率时还原 1×（不关闭预览）。
+    未达最大倍率时点击大图以点击位置为锚点放大一档（步进与上限同滚轮 / <code>--oas-image-zoom-max</code>，默认 3），达到最大倍率后再次点击关闭；光标随倍率在 <code>zoom-in</code> / <code>zoom-out</code> 间切换。<code>preview-image-action="zoom"</code> 则在未达最大倍率时放大一档、已达最大倍率时还原 1×（不关闭预览），光标同样随倍率切换。
   </p>
 </DemoBlock>
 

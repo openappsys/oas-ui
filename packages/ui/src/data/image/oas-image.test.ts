@@ -1640,12 +1640,14 @@ describe('OASImage 预览点图动作与遮罩开关', () => {
     expect(isOpen()).toBe(true)
     expect(ctx.img.style.transform).toContain('scale(1.5)')
     expect(ctx.img.style.transform).not.toContain('translate(0px, 0px)')
-    // 达 max 仍显示 zoom-in 光标（不关闭）
-    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
+    // 达 max 后下一次点击是还原 1×（缩小动作）：光标切 zoom-out（与 zoom-or-close 同口径）
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
     tap(ctx)
     expect(isOpen(), 'zoom 模式不关闭预览').toBe(true)
     expect(ctx.img.style.transform).toContain('scale(1)')
     expect(ctx.img.style.transform).toContain('translate(0px, 0px)')
+    // 还原 1× 后光标回到 zoom-in
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
     // 还原后可再次放大
     tap(ctx)
     expect(ctx.img.style.transform).toContain('scale(1.5)')
@@ -1700,9 +1702,9 @@ describe('OASImage 预览点图动作与遮罩开关', () => {
     expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
     tap(ctx)
     expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
-    // 运行中切换动作：update 即时同步光标
+    // 运行中切换动作：update 即时同步光标（当前 scale=1.5 已达 max：zoom 模式同样切 zoom-out）
     ctx.el.setAttribute('preview-image-action', 'zoom')
-    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-in')
+    expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
     ctx.el.setAttribute('preview-image-action', 'close')
     expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
     ctx.el.setAttribute('preview-image-action', 'none')

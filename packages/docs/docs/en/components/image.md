@@ -270,7 +270,7 @@ The shared preview of <code>oas-image-group</code> supports this as well: place 
 <DemoBlock title="Click to zoom, click again to close at max (preview-image-action set to zoom-or-close)">
   <oas-image id="image-action-zoom-or-close" preview preview-image-action="zoom-or-close" src="/assets/demo-wide-4.svg" fallback="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjYTlhZWY1Jy8+PC9zdmc+" alt="Click to zoom and close"></oas-image>
   <p style="width: 100%; color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); margin: var(--oas-space-3) 0 0">
-    Below the max zoom, clicking the image zooms in one step anchored at the click point (same step and limit as the wheel / <code>--oas-image-zoom-max</code>, default 3); once at max zoom, the next click closes the overlay. The cursor switches between <code>zoom-in</code> and <code>zoom-out</code> with the zoom level. <code>preview-image-action="zoom"</code> zooms in a step below max and restores 1x at max without closing the preview.
+    Below the max zoom, clicking the image zooms in one step anchored at the click point (same step and limit as the wheel / <code>--oas-image-zoom-max</code>, default 3); once at max zoom, the next click closes the overlay. The cursor switches between <code>zoom-in</code> and <code>zoom-out</code> with the zoom level. <code>preview-image-action="zoom"</code> zooms in a step below max and restores 1x at max without closing the preview; the cursor switches with the zoom level as well.
   </p>
 </DemoBlock>
 
