@@ -434,21 +434,35 @@ test.describe('玻璃材质与动态高光（跨浏览器一致）', () => {
       host.shadowRoot!.appendChild(btn)
       await customElements.whenDefined('oas-button')
       await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null))))
-      const injected = btn.shadowRoot ? (btn.shadowRoot.adoptedStyleSheets?.length ?? 0) : -1
+      const sheets = btn.shadowRoot ? (btn.shadowRoot.adoptedStyleSheets ?? []) : null
+      const injected = sheets ? sheets.length : -1
       // 对照：文档级已注册的同种控件（注入链的常规路径）作为基准
-      const control = document.querySelector('.gg-controls oas-button') as HTMLElement & {
-        shadowRoot: ShadowRoot
-      }
-      const controlInjected = control.shadowRoot.adoptedStyleSheets?.length ?? -1
+      const controlSheets =
+        (
+          document.querySelector('.gg-controls oas-button') as HTMLElement & {
+            shadowRoot: ShadowRoot
+          }
+        ).shadowRoot.adoptedStyleSheets ?? []
+      const controlInjected = controlSheets.length
       btn.remove()
       host.remove()
-      return { injected, controlInjected }
+      // 层叠顺序锁：第一张 = 组件自身共享静态表（两处同实例），最后一张 = 玻璃高光共享表（两处同实例）
+      return {
+        injected,
+        controlInjected,
+        firstSame: sheets != null && sheets.length > 0 && sheets[0] === controlSheets[0],
+        lastSame:
+          sheets != null && sheets.length > 0 && sheets[sheets.length - 1] === controlSheets[controlSheets.length - 1],
+      }
     })
-    // 精确值：两处都应恰好注入 1 张共享样式表（-1 = 无 shadowRoot；0 = 观察器漏掉 shadow 内新增）
+    // 精确值：两处都应恰好注入 2 张共享样式表（1 张组件共享静态表 + 1 张玻璃高光共享表；
+    // -1 = 无 shadowRoot；0 = 观察器漏掉 shadow 内新增；1 = 丢组件静态表或玻璃表）
     expect(
       [r.controlInjected, r.injected],
-      '文档级控件与 shadow 内动态新增控件各注入 1 张共享样式表（数量少/多都是注入链回归）',
-    ).toEqual([1, 1])
+      '文档级控件与 shadow 内动态新增控件各注入 2 张共享样式表（数量少/多都是注入链回归）',
+    ).toEqual([2, 2])
+    expect(r.firstSame, '两处第一张均为同一组件共享静态样式表（层叠顺序锁）').toBe(true)
+    expect(r.lastSame, '两处最后一张均为同一玻璃高光共享样式表（玻璃表必须压在组件静态表之上）').toBe(true)
   })
 
   test('动态流动感：message 系 `.box` 高光层真生成（四组件防「漏基态 → 伪元素不生成」假绿）', async ({ page }) => {
