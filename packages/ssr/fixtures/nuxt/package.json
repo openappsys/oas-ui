@@ -13,7 +13,7 @@
     "predev": "node scripts/embed-theme.mjs",
     "start": "cross-env PORT=4302 HOST=127.0.0.1 node .output/server/index.mjs",
     "dev": "nuxt dev",
-    "typecheck": "nuxt prepare && nuxt typecheck",
+    "typecheck": "nuxt prepare && vue-tsc -b --noEmit --force && tsc --noEmit -p tsconfig.client.json",
     "prepare": "node scripts/embed-theme.mjs && nuxt prepare"
   },
   "dependencies": {
@@ -27,6 +27,7 @@
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
+    "@types/node": "^22.18.0",
     "cross-env": "^10.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",
