@@ -36,12 +36,13 @@ const STYLE = `
 }
 /* 多行省略（line-clamp）：行数值走内联自定义属性 --oas-ellipsis-lines，
    规则在此驱动 -webkit-line-clamp。相比内联 -webkit-line-clamp，变量形态在 SSR
-   （happy-dom，会丢弃内联 -webkit-line-clamp）序列化中保留，DSD 快照禁 JS 首帧即截断 */
+   （happy-dom，会丢弃内联 -webkit-line-clamp）序列化中保留，DSD 快照禁 JS 首帧即截断。
+   不写无前缀 line-clamp 简写：WebKit 27+ 按 CSS Overflow 4 简写实现标准 line-clamp，
+   写在其后会把 -webkit-line-clamp 重置为 none（其余引擎视为别名不受影响） */
 .text.multi {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--oas-ellipsis-lines, 2);
-  line-clamp: var(--oas-ellipsis-lines, 2);
   overflow: hidden;
   word-break: break-all;
 }
@@ -105,12 +106,11 @@ const STYLE = `
 .mirror.single {
   white-space: nowrap;
 }
+/* 镜像多行测量：不钳制的普通块——同宽同字体自然展开，高度与 rows × 行高比较；
+   不写 line-clamp / -webkit-box 钳制形态，避免依赖钳制下 scrollHeight/clientHeight
+   的实现相关差值（标准 line-clamp 生效时该差值恒 0，二分会恒判可容纳） */
 .mirror.multi {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--oas-ellipsis-lines, 2);
-  line-clamp: var(--oas-ellipsis-lines, 2);
-  overflow: hidden;
+  display: block;
   word-break: break-all;
 }
 
@@ -418,20 +418,18 @@ export class OASEllipsis extends OASElement {
 
   /**
    * 镜像二分测量：求「prefix(n) + '…' + reserve」在给定宽度/行数下可容纳的最大 n。
-   * 镜像与 .text 同字体同形态（单行 nowrap / 多行 line-clamp），逐次写候选内容读 scroll 尺寸。
-   * reserve 为省略号后的尾随预留（suffix 后缀 + 展开链接文案），happy-dom 无布局（全 0）→ 恒可容纳
-   * → 返回全文（安全兜底，与 middle 截断同策略）。
+   * 镜像与 .text 同字体同宽（单行 nowrap / 多行不钳制自然展开按行高判定），
+   * 逐次写候选内容读 scroll 尺寸。reserve 为省略号后的尾随预留（suffix 后缀 +
+   * 展开链接文案），happy-dom 无布局（全 0）→ 恒可容纳 → 返回全文（安全兜底，与 middle 截断同策略）。
    */
   private fitPrefixLength(full: string, width: number, rows: number, reserve: string): number {
     const mirror = this.mirror()
     mirror.className = rows >= 2 ? 'mirror multi' : 'mirror single'
-    if (rows >= 2) mirror.style.setProperty('--oas-ellipsis-lines', String(rows))
-    else mirror.style.removeProperty('--oas-ellipsis-lines')
     mirror.style.width = width > 0 ? `${width}px` : ''
 
     const fits = (n: number): boolean => {
       mirror.textContent = `${full.slice(0, n)}…${reserve}`
-      return rows >= 2 ? mirror.scrollHeight - mirror.clientHeight <= 1 : mirror.scrollWidth <= mirror.clientWidth + 1
+      return rows >= 2 ? !this.mirrorMultiOverflows(mirror, rows) : mirror.scrollWidth <= mirror.clientWidth + 1
     }
     let lo = 0
     let hi = full.length
@@ -491,7 +489,8 @@ export class OASEllipsis extends OASElement {
 
   /**
    * 镜像二分：求最大 n（0..hi）使 content(n) 在指定形态/宽度/行数下可容纳。
-   * 镜像与 .text 同字体同形态（single=单行 nowrap / multi=line-clamp 多行），逐次写候选内容读 scroll 尺寸。
+   * 镜像与 .text 同字体同宽（single=单行 nowrap 宽度判定 / multi=不钳制自然展开按行高判定），
+   * 逐次写候选内容读 scroll 尺寸。
    * happy-dom 无布局（scroll 尺寸全 0）→ 恒可容纳 → 返回 hi（调用方据此判定「全显等价」走兜底）。
    */
   private fitMirrorLength(
@@ -503,14 +502,10 @@ export class OASEllipsis extends OASElement {
   ): number {
     const mirror = this.mirror()
     mirror.className = `mirror ${form}`
-    if (form === 'multi') mirror.style.setProperty('--oas-ellipsis-lines', String(rows))
-    else mirror.style.removeProperty('--oas-ellipsis-lines')
     mirror.style.width = width > 0 ? `${width}px` : ''
     const fits = (n: number): boolean => {
       mirror.textContent = content(n)
-      return form === 'multi'
-        ? mirror.scrollHeight - mirror.clientHeight <= 1
-        : mirror.scrollWidth <= mirror.clientWidth + 1
+      return form === 'multi' ? !this.mirrorMultiOverflows(mirror, rows) : mirror.scrollWidth <= mirror.clientWidth + 1
     }
     let lo = 0
     let hiBound = hi
@@ -580,10 +575,9 @@ export class OASEllipsis extends OASElement {
     const fitsCombo = (t: number): boolean => {
       const mirror = this.mirror()
       mirror.className = 'mirror multi'
-      mirror.style.setProperty('--oas-ellipsis-lines', String(rows))
       mirror.style.width = `${width}px`
       mirror.textContent = `${full.slice(0, headCap)}…${full.slice(full.length - t)}`
-      return mirror.scrollHeight - mirror.clientHeight <= 1
+      return !this.mirrorMultiOverflows(mirror, rows)
     }
     let lo = side
     let hiBound = Math.min(tailCap, full.length - headCap - 1)
@@ -647,12 +641,43 @@ export class OASEllipsis extends OASElement {
     }
   }
 
-  /** 溢出判定：单行 scrollWidth > clientWidth，多行 scrollHeight > clientHeight */
+  /**
+   * 从 computed style 解析像素行高：真实浏览器恒返回 px 值；无单位数值
+   * （happy-dom 原样返回 `1.5` 形态）乘以字号折算。normal / 无法解析 → 0（调用方兜底）。
+   */
+  private mirrorLineHeightPx(mirror: HTMLElement): number {
+    const cs = getComputedStyle(mirror)
+    const lh = Number.parseFloat(cs.lineHeight)
+    if (!Number.isFinite(lh) || lh <= 0) return 0
+    return cs.lineHeight.endsWith('px') ? lh : lh * (Number.parseFloat(cs.fontSize) || 0)
+  }
+
+  /**
+   * 多行不钳制测量：镜像全文自然高度超出 rows × 行高即溢出/不容纳。
+   * 行高解析不出（happy-dom 等无布局环境）→ false（无溢出/可容纳，安全兜底）。
+   */
+  private mirrorMultiOverflows(mirror: HTMLElement, rows: number): boolean {
+    const lh = this.mirrorLineHeightPx(mirror)
+    if (lh <= 0) return false
+    return mirror.scrollHeight - lh * rows > 1
+  }
+
+  /**
+   * 溢出判定：单行 scrollWidth > clientWidth；
+   * 多行用不钳制镜像测全文真实高度与 rows × 行高比较——不依赖 -webkit-box 钳制下
+   * scrollHeight/clientHeight 的实现相关差值（标准 line-clamp 生效时该差值恒 0）。
+   */
   private isOverflow(): boolean {
     if (!this.textEl) return false
-    return this.normalizeRows() >= 2
-      ? this.textEl.scrollHeight > this.textEl.clientHeight
-      : this.textEl.scrollWidth > this.textEl.clientWidth
+    const rows = this.normalizeRows()
+    if (rows < 2) return this.textEl.scrollWidth > this.textEl.clientWidth
+    const mirror = this.mirror()
+    mirror.className = 'mirror multi'
+    const width = this.textEl.clientWidth
+    mirror.style.width = width > 0 ? `${width}px` : ''
+    // 此刻 textContent 仍为全文（截断写入发生在溢出判定之后）
+    mirror.textContent = this.textEl.textContent ?? ''
+    return this.mirrorMultiOverflows(mirror, rows)
   }
 
   /**

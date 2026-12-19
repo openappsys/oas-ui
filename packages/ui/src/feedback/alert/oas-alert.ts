@@ -221,12 +221,12 @@ const STYLE = `
 }
 /* P10 折叠：行数值走内联自定义属性 --oas-alert-max-line，规则在此驱动 -webkit-line-clamp
    （展开/收起由 update() 增量同步）。变量形态在 SSR（happy-dom，会丢弃内联
-   -webkit-line-clamp）序列化中保留，DSD 快照禁 JS 首帧即截断 */
+   -webkit-line-clamp）序列化中保留，DSD 快照禁 JS 首帧即截断。
+   不写无前缀 line-clamp 简写：WebKit 27+ 会按简写重置 -webkit-line-clamp */
 .body.clamped {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--oas-alert-max-line, 2);
-  line-clamp: var(--oas-alert-max-line, 2);
   overflow: hidden;
 }
 .actions {
