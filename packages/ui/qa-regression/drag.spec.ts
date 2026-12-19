@@ -251,19 +251,34 @@ test('drag：惯性滑行真实几何终值（松手后继续前进、方向轴�
       }
     })
 
-  // 屏外元素先滚入视口（demo 在页面下方；真实鼠标坐标基于视口）
-  await page.locator('#dg-stage-axis').scrollIntoViewIfNeeded()
-  const box = await page.locator('#dg-chip').boundingBox()
-  if (!box) throw new Error('#dg-chip 无可见矩形')
-  const startX = box.x + box.width / 2
-  const startY = box.y + box.height / 2
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  // 快速右移（少量步数 → 高速度），松手后应继续滑行
-  await page.mouse.move(startX + 40, startY, { steps: 2 })
-  await page.mouse.move(startX + 90, startY, { steps: 2 })
-  await page.mouse.up()
-  const release = await read()
+  // 松手位置取 oas-drag-end（phase=release）事件里的同步 detail：该事件在惯性启动前同步派发。
+  // mouse.up() 之后再异步读 position 会与首帧滑行竞态（WebKit 已实测），读到的是滑行后的位置。
+  await page.evaluate(() => {
+    const w = window as unknown as { __dragRelease: { x: number; y: number } | null }
+    w.__dragRelease = null
+    document.addEventListener(
+      'oas-drag-end',
+      (event) => {
+        const detail = (event as CustomEvent<{ phase: string; x: number; y: number }>).detail
+        if (detail.phase === 'release') {
+          ;(window as unknown as { __dragRelease: { x: number; y: number } | null }).__dragRelease = {
+            x: detail.x,
+            y: detail.y,
+          }
+        }
+      },
+      { once: true },
+    )
+  })
+  // 确定性快甩（+45@16ms → +90@32ms → 松手）：速度 = 窗口 3 点 (90-0)/32 = 2.8125 px/ms，
+  // 三引擎一致滑行；真实鼠标快甩的派发时序引擎间不可复现（WebKit 已实测在「尖峰」与
+  // 「同刻回退 0」之间随机抖动），惯性物理契约需要确定性速度输入才能稳定断言
+  await flickSynthetic(page, '#dg-chip', 90)
+  const release = await page.evaluate(() => {
+    const captured = (window as unknown as { __dragRelease: { x: number; y: number } | null }).__dragRelease
+    if (!captured) throw new Error('未捕获 oas-drag-end（phase=release）：松手事件未按契约同步派发')
+    return captured
+  })
 
   // 滑行窗口：等到 x 明显超过松手位置或已撞边界停下（条件等待，不用固定 sleep）
   await page.waitForFunction(
@@ -335,21 +350,47 @@ test('drag：真实鼠标拖拽后的 click 抑制不泄漏到下一次真实点
 // 惯性（inertia）：真实浏览器里松手续行 / axis 约束 / 边界钳停 / reduced-motion 瞬停
 // ---------------------------------------------------------------------------
 
-/** 真实鼠标快速甩动：先滚进视口，再中速跟手、少步数快速位移后松手（最后一步的采样速度决定惯性初速） */
-async function flickBy(page: import('@playwright/test').Page, host: string, dx: number): Promise<void> {
-  // chip 在页面下方第三个 demo 块：必须先滚进视口，否则鼠标坐标落在元素之外、拖拽静默丢失
-  await page.evaluate((sel) => {
-    ;(document.querySelector(sel) as HTMLElement).scrollIntoView({ block: 'center', behavior: 'instant' })
-  }, host)
-  const box = await page.locator(host).boundingBox()
-  if (!box) throw new Error(`${host} 无可见矩形`)
-  const startX = box.x + box.width / 2
-  const startY = box.y + box.height / 2
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  await page.mouse.move(startX + dx / 2, startY, { steps: 4 })
-  await page.mouse.move(startX + dx, startY, { steps: 2 })
-  await page.mouse.up()
+/**
+ * 确定性惯性输入：页面内合成 pointer 序列 + 显式 timeStamp（t=0/16/32ms，松手速度 = dx/32 px/ms）。
+ *
+ * 为什么不用真实鼠标快甩：引擎对 mouse.move 少步数子移动的派发时序不可复现——WebKit 常把
+ * 整个手势（含 down 与 up）同帧连发，速度采样在「单点差分尖峰（瞬移撞边）」与「窗口 dt 不足
+ * 回退 0（不滑行）」之间随机抖动（两种形态都已在 CI 实测假红）。惯性物理契约（滑行 → 撞边 →
+ * 钳停）需要确定性速度输入才能稳定断言；真实指针路径由本文件其余真实鼠标用例覆盖
+ * （阈值 / 跟手 / click 抑制 / 位置记忆）。
+ */
+async function flickSynthetic(page: import('@playwright/test').Page, host: string, dx: number): Promise<void> {
+  await page.evaluate(
+    ({ sel, dx }: { sel: string; dx: number }) => {
+      const el = document.querySelector(sel) as HTMLElement | null
+      if (!el) throw new Error(`${sel} 未找到`)
+      // chip 在页面下方第三个 demo 块：必须先滚进视口
+      el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const box = el.getBoundingClientRect()
+      const x0 = box.left + box.width / 2
+      const y0 = box.top + box.height / 2
+      const send = (type: string, x: number, y: number, t: number): void => {
+        const ev = new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: 7,
+          button: 0,
+          clientX: x,
+          clientY: y,
+          isPrimary: true,
+        })
+        // 实例属性遮蔽原型 timeStamp getter：速度采样的时间输入完全确定
+        Object.defineProperty(ev, 'timeStamp', { value: t })
+        el.dispatchEvent(ev)
+      }
+      send('pointerdown', x0, y0, 0)
+      send('pointermove', x0 + dx / 2, y0, 16)
+      send('pointermove', x0 + dx, y0, 32)
+      send('pointerup', x0 + dx, y0, 32)
+    },
+    { sel: host, dx },
+  )
 }
 
 /** 部署 data-coasting 生命周期观察：宿主该属性的出现/移除各记一条（ MutationObserver 异步记录不丢帧） */
@@ -373,7 +414,7 @@ test('drag：inertia 松手后惯性续行，axis="x" 全程 y=0，滑行撞右�
     ;(document.querySelector('#dg-stage-axis') as HTMLElement).style.width = '300px'
   })
   await watchCoasting(page, '#dg-chip')
-  await flickBy(page, '#dg-chip', 120)
+  await flickSynthetic(page, '#dg-chip', 120)
 
   // 等滑行收尾：data-coasting 移除且位置连续两轮轮询一致（不再有任何位移驱动）
   await page.waitForFunction(
@@ -421,7 +462,7 @@ test('drag：prefers-reduced-motion 下 inertia 瞬停（松手跟手位置即�
   await page.goto('/components/drag.html', { waitUntil: 'domcontentloaded' })
   await up(page, '#dg-chip')
   await watchCoasting(page, '#dg-chip')
-  await flickBy(page, '#dg-chip', 80)
+  await flickSynthetic(page, '#dg-chip', 80)
   // 瞬停同步收尾：直接等 demo 反馈出现（不固定等待）
   await page.waitForFunction(
     () => (document.querySelector('#dg-chip-out')?.textContent ?? '').includes('结束'),

@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
+import { createVelocitySampler, DEFAULT_DT_FLOOR, type VelocitySampler } from '../../shared/gesture.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 
 /**
@@ -12,7 +13,8 @@ import { stableHash36 } from '../../shared/stable-id.js'
  * - `boundary`：拖拽边界——缺省 `viewport`（视口）或 CSS 选择器（该元素的矩形；非法选择器告警一次并回落视口）
  * - `axis`：`both`（缺省）/ `x` / `y`，限制拖拽方向
  * - `inertia`：松手滑行衰减（摩擦 0.95/16ms，真实时长上限 800ms——60 / 120Hz 屏体感一致，
- *   速度衰减到阈值同样截停，触边即停；`prefers-reduced-motion: reduce` 时降级为瞬停）
+ *   速度衰减到阈值同样截停，触边即停；速度取末 3 点窗口采样（窗口 dt 下限 8ms，同刻连发
+ *   不产生虚假尖峰）；`prefers-reduced-motion: reduce` 时降级为瞬停）
  * - `remember`：把位置写入 `localStorage`（SSR / 隐私模式不可用时静默降级，不记不读）
  * - `storage-key`：位置记忆的键（缺省 `oas-drag`）
  * - `keyboard`：键盘微调（缺省开启，写 `keyboard="false"` 关闭）；宿主可聚焦，方向键 1px、Shift+方向键 10px
@@ -50,7 +52,7 @@ export interface DragPosition {
   y: number
 }
 
-/** 指针拖拽会话状态（null = 未拖拽） */
+/** 指针拖拽会话状态（null = 未拖拽；sampler 为窗口化速度采样器，随会话结束一并丢弃） */
 interface PointerDragState {
   pointerId: number
   startX: number
@@ -58,11 +60,11 @@ interface PointerDragState {
   originX: number
   originY: number
   moved: boolean
-  lastX: number
-  lastY: number
   lastT: number
   velocityX: number
   velocityY: number
+  samplerX: VelocitySampler
+  samplerY: VelocitySampler
 }
 
 type DragSource = 'pointer' | 'keyboard'
@@ -90,6 +92,12 @@ const MIN_VELOCITY = 0.02
  * 速度按 0 处理——否则「快速拖一下 → 按住不动 → 松手」会带着停顿前的速度滑出去。
  */
 const STALE_VELOCITY_MS = 100
+/**
+ * 速度采样窗口点数：末 N 点取首末两点平均速度。同刻/1ms 连发的合成子移动（引擎对
+ * 少步数 mouse.move 常给出相同 timeStamp）不再单独成窗，被窗口内上一有效间隔摊薄，
+ * 不会算出数百倍于真实甩速的虚假尖峰导致松手首帧瞬移撞边。
+ */
+const VELOCITY_SAMPLES = 3
 /**
  * 惯性滑行的真实时长上限（ms）：60 / 120Hz 屏体感一致——帧数口径在高刷屏只有一半时长
  * 且末段急刹。速度衰减到 MIN_VELOCITY 同样截停；帧数上限只作时间戳异常的兜底。
@@ -662,6 +670,11 @@ export class OASDrag extends OASElement {
     if (this.hasHandle && !this.isInHandle(ev.target)) return
     this.stopCoast()
     this.releaseClickGuard()
+    // 每次拖拽会话新建采样器（按下点入窗：首个越过阈值的 move 与按下点构成首个有效间隔）
+    const samplerX = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
+    const samplerY = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
+    samplerX.push(ev.clientX, ev.timeStamp)
+    samplerY.push(ev.clientY, ev.timeStamp)
     this.drag = {
       pointerId: ev.pointerId,
       startX: ev.clientX,
@@ -669,11 +682,11 @@ export class OASDrag extends OASElement {
       originX: this.offsetX,
       originY: this.offsetY,
       moved: false,
-      lastX: ev.clientX,
-      lastY: ev.clientY,
       lastT: ev.timeStamp,
       velocityX: 0,
       velocityY: 0,
+      samplerX,
+      samplerY,
     }
   }
 
@@ -693,11 +706,12 @@ export class OASDrag extends OASElement {
     }
     // 阻止文本选择/图片拖拽的默认行为（拖拽已接管）
     if (ev.cancelable) ev.preventDefault()
-    const dt = Math.max(1, ev.timeStamp - drag.lastT)
-    drag.velocityX = (ev.clientX - drag.lastX) / dt
-    drag.velocityY = (ev.clientY - drag.lastY) / dt
-    drag.lastX = ev.clientX
-    drag.lastY = ev.clientY
+    // 窗口化速度（shared/gesture）：末 3 点取首末两点平均——同刻/1ms 连发的合成子移动
+    // 不产生单点差分尖峰；窗口 dt 低于下限（8ms）回退 0（松手不滑行，安全降级）
+    drag.samplerX.push(ev.clientX, ev.timeStamp)
+    drag.samplerY.push(ev.clientY, ev.timeStamp)
+    drag.velocityX = drag.samplerX.velocity()
+    drag.velocityY = drag.samplerY.velocity()
     drag.lastT = ev.timeStamp
     this.applyOffset(drag.originX + dx, drag.originY + dy, 'pointer')
     this.syncSnapHint()
