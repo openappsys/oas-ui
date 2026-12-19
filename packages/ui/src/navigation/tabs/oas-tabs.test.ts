@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { setLocale } from '@oas-ui/i18n'
+import { registerLocale, setLocale } from '@oas-ui/i18n'
+import en from '@oas-ui/i18n/en'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { OASTabs } from './index.js'
 import { readShadowStyleText } from '@oas-ui/core/styles'
@@ -1724,9 +1725,8 @@ describe('OASTabs', () => {
       expect(el.shadowRoot!.activeElement).toBe(tabA)
       tabB.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
       expect(el.getAttribute('active')).toBe('b')
-      // update 会重建标签钮：按 data-value 断言焦点归属，而非旧节点引用
-      const focused = el.shadowRoot!.activeElement as HTMLElement | null
-      expect(focused?.getAttribute('data-value'), 'hover 通道不得把焦点抢到新标签').toBe('a')
+      // 原位更新保留节点：焦点天然留在原节点上（不依赖 restoreFocus 回焦）
+      expect(el.shadowRoot!.activeElement, 'hover 通道不得把焦点抢到新标签').toBe(tabA)
     })
   })
 
@@ -2183,6 +2183,274 @@ describe('OASTabs', () => {
       const css = readShadowStyleText(el.shadowRoot!)
       expect(css).toContain(':host([data-rtl]) .scroll-btn svg')
       expect(css).toContain('scaleX(-1)')
+    })
+  })
+  // ===== 原位更新：结构未变复用标签钮（WAI-ARIA APG：切换激活不销毁重建） =====
+  // 此前 update() 每次先 tablist.innerHTML='' 再整排重建 [role=tab] 按钮：点击切换后旧按钮
+  // isConnected===false，破坏焦点连续性、读屏重复播报整个 tablist、重置 CSS 过渡并增加布局/GC
+  // 开销。修复=结构签名（覆盖面板序列/身份/渲染属性 + 宿主级配置 + locale 文案，激活态不参与）
+  // 一致且按钮数与面板数一致时复用现有节点，仅原位同步 aria-selected / tabindex。
+  describe('原位更新：结构未变复用标签钮（切换不销毁重建）', () => {
+    function tabOf(el: OASTabs, value: string): HTMLElement {
+      return el.shadowRoot!.querySelector<HTMLElement>(`[role="tab"][data-value="${value}"]`)!
+    }
+
+    it('点击切换：按钮节点保持连接且引用不变，aria-selected / roving tabindex 原位同步（业务方复现固化）', () => {
+      const el = mount()
+      const btnA = tabOf(el, 'a')
+      const btnB = tabOf(el, 'b')
+      btnB.click()
+      expect(btnB.isConnected, '切换后按钮不应被销毁重建（旧按钮 isConnected 必须为 true）').toBe(true)
+      expect(tabOf(el, 'b')).toBe(btnB)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(btnB.getAttribute('aria-selected')).toBe('true')
+      expect(btnB.getAttribute('tabindex')).toBe('0')
+      expect(btnA.getAttribute('aria-selected')).toBe('false')
+      expect(btnA.getAttribute('tabindex')).toBe('-1')
+      expect(el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!.hidden).toBe(true)
+      expect(el.querySelector<HTMLElement>('oas-tab-panel[value="b"]')!.hidden).toBe(false)
+      expect(el.shadowRoot!.querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe(btnB.id)
+    })
+
+    it('外部 setAttribute("active") 切换：节点引用不变，状态原位同步', () => {
+      const el = mount()
+      const btnA = tabOf(el, 'a')
+      const btnB = tabOf(el, 'b')
+      el.setAttribute('active', 'b')
+      expect(btnB.isConnected).toBe(true)
+      expect(tabOf(el, 'b')).toBe(btnB)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(btnB.getAttribute('aria-selected')).toBe('true')
+      expect(btnB.getAttribute('tabindex')).toBe('0')
+      expect(btnA.getAttribute('aria-selected')).toBe('false')
+      expect(btnA.getAttribute('tabindex')).toBe('-1')
+      el.setAttribute('active', 'a')
+      expect(tabOf(el, 'b')).toBe(btnB)
+      expect(btnA.getAttribute('aria-selected')).toBe('true')
+      expect(btnA.getAttribute('tabindex')).toBe('0')
+    })
+
+    it('键盘方向键连续切换（含循环回绕）：节点引用不变、焦点连续不丢', () => {
+      const el = mountMany(['a', 'b', 'c'])
+      const btnA = tabOf(el, 'a')
+      const btnB = tabOf(el, 'b')
+      const btnC = tabOf(el, 'c')
+      btnA.focus()
+      const tablist = el.shadowRoot!.querySelector('[role="tablist"]')!
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      expect(el.getAttribute('active')).toBe('b')
+      expect(el.shadowRoot!.activeElement).toBe(btnB)
+      expect(btnB.isConnected).toBe(true)
+      expect(btnB.getAttribute('tabindex')).toBe('0')
+      expect(btnA.getAttribute('tabindex')).toBe('-1')
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      expect(el.getAttribute('active')).toBe('c')
+      expect(el.shadowRoot!.activeElement).toBe(btnC)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(tabOf(el, 'b')).toBe(btnB)
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+      expect(el.getAttribute('active')).toBe('b')
+      expect(el.shadowRoot!.activeElement).toBe(btnB)
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+      expect(el.getAttribute('active')).toBe('a')
+      expect(el.shadowRoot!.activeElement).toBe(btnA)
+      expect(btnA.isConnected).toBe(true)
+    })
+
+    it('键盘 Home / End：跳转首/末可聚焦标签且节点复用（APG 键序）', () => {
+      const el = mountMany(['a', 'b', 'c'], { active: 'b' })
+      const btnA = tabOf(el, 'a')
+      const btnC = tabOf(el, 'c')
+      const tablist = el.shadowRoot!.querySelector('[role="tablist"]')!
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))
+      expect(el.getAttribute('active')).toBe('c')
+      expect(el.shadowRoot!.activeElement).toBe(btnC)
+      expect(btnC.isConnected).toBe(true)
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }))
+      expect(el.getAttribute('active')).toBe('a')
+      expect(el.shadowRoot!.activeElement).toBe(btnA)
+      expect(tabOf(el, 'c')).toBe(btnC)
+      expect(btnC.isConnected).toBe(true)
+    })
+
+    it('trigger="hover"：悬停切换节点保持连接，焦点不被抢走（留在原聚焦元素）', () => {
+      const el = mount({ trigger: 'hover' })
+      const btnA = tabOf(el, 'a')
+      const btnB = tabOf(el, 'b')
+      const input = document.createElement('input')
+      document.body.appendChild(input)
+      input.focus()
+      expect(document.activeElement).toBe(input)
+      btnB.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
+      expect(el.getAttribute('active')).toBe('b')
+      expect(btnB.isConnected, '悬停切换后按钮不应被销毁重建').toBe(true)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(document.activeElement, '悬停通道不得抢走输入框焦点').toBe(input)
+      input.remove()
+    })
+
+    it('allow-deactivation 取消激活：原位 aria-selected="false"（节点保留）', () => {
+      const el = mount({ 'allow-deactivation': '' })
+      const btnA = tabOf(el, 'a')
+      btnA.click()
+      expect(btnA.isConnected).toBe(true)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(btnA.getAttribute('aria-selected')).toBe('false')
+      expect(btnA.getAttribute('tabindex')).toBe('-1')
+      const btnB = tabOf(el, 'b')
+      btnB.click()
+      expect(btnB.isConnected).toBe(true)
+      expect(btnB.getAttribute('aria-selected')).toBe('true')
+      expect(tabOf(el, 'a')).toBe(btnA)
+    })
+
+    it('面板 label 属性变更：observer 触发刷新，按钮文本更新（签名失效重建）', async () => {
+      const el = mount()
+      const panelA = el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!
+      panelA.setAttribute('label', '改名后')
+      await Promise.resolve()
+      expect(tabOf(el, 'a').textContent).toContain('改名后')
+    })
+
+    it('面板 disabled / badge / icon / icon-only / value 属性变更：observer 触发刷新且 ARIA/结构正确', async () => {
+      const el = mount()
+      const panelA = el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!
+      panelA.setAttribute('disabled', '')
+      await Promise.resolve()
+      const btnA = tabOf(el, 'a')
+      expect(btnA.getAttribute('aria-disabled')).toBe('true')
+      expect((btnA as HTMLButtonElement).disabled).toBe(true)
+      expect(btnA.getAttribute('tabindex')).toBe('-1')
+      btnA.click()
+      expect(el.hasAttribute('active'), 'disabled 标签点击不切换').toBe(false)
+      const panelB = el.querySelector<HTMLElement>('oas-tab-panel[value="b"]')!
+      panelB.setAttribute('badge', '9')
+      panelB.setAttribute('icon', 'star')
+      panelB.setAttribute('icon-only', '')
+      await Promise.resolve()
+      const btnB = tabOf(el, 'b')
+      expect(btnB.querySelector('.tab-badge')?.textContent).toBe('9')
+      expect(btnB.querySelectorAll('.tab-icon svg').length, 'icon-only 纯图标标签渲染图标').toBe(1)
+      expect(btnB.querySelector('.tab-label')).toBeNull()
+      expect(btnB.getAttribute('aria-label')).toBe('标签二')
+      panelB.setAttribute('value', 'x')
+      await Promise.resolve()
+      expect(tabOf(el, 'x').getAttribute('data-value'), 'value 改名后 data-value 跟随').toBe('x')
+      expect(el.shadowRoot!.querySelector('[role="tab"][data-value="b"]'), '旧 data-value 不残留').toBeNull()
+    })
+
+    it('面板 href 变更：button ↔ <a> 结构重建（observer 触发）', async () => {
+      const el = mount()
+      const panelA = el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!
+      panelA.setAttribute('href', 'https://example.com/a')
+      await Promise.resolve()
+      expect(tabOf(el, 'a').localName).toBe('a')
+      expect(tabOf(el, 'a').getAttribute('href')).toBe('https://example.com/a')
+      panelA.removeAttribute('href')
+      await Promise.resolve()
+      expect(tabOf(el, 'a').localName).toBe('button')
+    })
+
+    it('locale 切换：签名失效重建，关闭钮 aria-label 跟随；重建后切换仍原位复用', async () => {
+      const el = mount({ closable: '' })
+      expect(el.shadowRoot!.querySelector('.tab-close')!.getAttribute('aria-label')).toBe('关闭')
+      setLocale('zh-CN')
+      registerLocale(en)
+      setLocale('en')
+      await Promise.resolve()
+      expect(
+        el.shadowRoot!.querySelector('.tab-close')!.getAttribute('aria-label'),
+        'locale 切换后关闭钮文案刷新',
+      ).toBe('Close')
+      const btnA = tabOf(el, 'a')
+      const btnB = tabOf(el, 'b')
+      btnB.click()
+      expect(btnB.isConnected).toBe(true)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      setLocale('zh-CN')
+    })
+
+    it('结构变化（动态增删面板）仍正确重建；重建后的切换继续原位复用', async () => {
+      const el = mount()
+      const p = document.createElement('oas-tab-panel')
+      p.setAttribute('label', '标签三')
+      p.setAttribute('value', 'c')
+      el.appendChild(p)
+      await Promise.resolve()
+      expect(el.shadowRoot!.querySelectorAll('[role="tab"][data-value]').length).toBe(3)
+      expect(tabOf(el, 'c').textContent).toContain('标签三')
+      const btnA = tabOf(el, 'a')
+      const btnC = tabOf(el, 'c')
+      btnC.click()
+      expect(btnC.isConnected, '结构重建后的激活切换应原位复用节点').toBe(true)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      p.remove()
+      await Promise.resolve()
+      expect(el.shadowRoot!.querySelectorAll('[role="tab"][data-value]').length).toBe(2)
+      expect(el.shadowRoot!.querySelector('[role="tab"][data-value="c"]')).toBeNull()
+      el.setAttribute('active', 'a')
+      expect(tabOf(el, 'a').getAttribute('aria-selected')).toBe('true')
+    })
+
+    it('type / tab-position / tabindex 变更：重建且类名与透传正确（结构变化路径回归）', () => {
+      const el = mount()
+      el.setAttribute('type', 'card')
+      expect(tabOf(el, 'a').classList.contains('tab--card')).toBe(true)
+      expect(el.classList.contains('oas-tabs--card')).toBe(true)
+      el.setAttribute('tab-position', 'left')
+      expect(el.classList.contains('oas-tabs--left')).toBe(true)
+      expect(el.shadowRoot!.querySelector('.tablist')!.classList.contains('tablist--vertical')).toBe(true)
+      el.setAttribute('tabindex', '2')
+      const indexes = [...el.shadowRoot!.querySelectorAll('[role="tab"][data-value]')].map((b) =>
+        b.getAttribute('tabindex'),
+      )
+      expect(indexes).toEqual(['2', '2'])
+      el.removeAttribute('tabindex')
+      expect(tabOf(el, 'a').getAttribute('tabindex')).toBe('0')
+      expect(tabOf(el, 'b').getAttribute('tabindex')).toBe('-1')
+    })
+
+    it('slot="label" 子元素增删：签名失效重建（observer childList 收窄路径）', async () => {
+      const el = mount()
+      const span = document.createElement('span')
+      span.setAttribute('slot', 'label')
+      span.textContent = '自定义标签'
+      el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!.appendChild(span)
+      await Promise.resolve()
+      expect(tabOf(el, 'a').textContent).toContain('自定义标签')
+      span.remove()
+      await Promise.resolve()
+      expect(tabOf(el, 'a').textContent).toContain('标签一')
+    })
+
+    it('title 吸收引发的二次刷新收敛（幂等）：按钮 title 保持、节点复用无抖动', async () => {
+      const el = mount()
+      const panelA = el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!
+      panelA.setAttribute('title', '悬停提示')
+      await Promise.resolve()
+      const btnA = tabOf(el, 'a')
+      expect(btnA.getAttribute('title')).toBe('悬停提示')
+      expect(panelA.hasAttribute('title'), 'title 已被吸收移除').toBe(false)
+      await Promise.resolve()
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(btnA.getAttribute('title')).toBe('悬停提示')
+      const btnB = tabOf(el, 'b')
+      btnB.click()
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(btnA.getAttribute('title')).toBe('悬停提示')
+    })
+
+    it('断开重连（onReconnect）后结构未变：节点保留且切换仍原位复用', () => {
+      const el = mount()
+      const btnA = tabOf(el, 'a')
+      const btnB = tabOf(el, 'b')
+      el.remove()
+      document.body.appendChild(el)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      btnB.click()
+      expect(btnB.isConnected).toBe(true)
+      expect(tabOf(el, 'a')).toBe(btnA)
+      expect(el.getAttribute('active')).toBe('b')
     })
   })
 })

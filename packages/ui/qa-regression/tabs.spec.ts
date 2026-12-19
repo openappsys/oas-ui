@@ -762,3 +762,137 @@ test('tabs 右键菜单：鼠标抬手不收起菜单，左键外点才收起（
   expect(r.afterPointerUp, '鼠标抬手不收起（桌面语义不变）').toBe(true)
   expect(r.closedByClick, '左键外点收起').toBe(true)
 })
+
+// ===== 原位复用：切换激活不销毁重建标签钮（WAI-ARIA APG） =====
+// 曾现缺陷：update() 每次先 tablist.innerHTML='' 再整排重建 [role=tab] 按钮——点击切换后旧按钮
+// isConnected===false，破坏焦点连续性、读屏重复播报整个 tablist、重置 CSS 过渡并增加布局/GC 开销。
+// 修复=结构未变时复用节点、原位同步 aria-selected / tabindex。此处用 ElementHandle 持有切换前的
+// 真实节点，贯穿真实鼠标点击 + 真实键盘方向键全程断言同一引用保持连接。
+test('tabs 切换原位复用：真实点击/键盘切换后按钮节点保持连接，焦点连续、高亮与面板显隐正确', async ({ page }) => {
+  await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => !!customElements.get('oas-tabs'))
+  await page.evaluate(() => {
+    document.getElementById('e2e-tabs-reuse')?.remove()
+    const el = document.createElement('oas-tabs')
+    el.id = 'e2e-tabs-reuse'
+    el.style.cssText = 'position: fixed; top: 140px; left: 50%; transform: translateX(-50%); z-index: 2147483000'
+    el.innerHTML = `
+      <oas-tab-panel label="甲" value="a"><p>内容甲</p></oas-tab-panel>
+      <oas-tab-panel label="乙" value="b"><p>内容乙</p></oas-tab-panel>
+      <oas-tab-panel label="丙" value="c"><p>内容丙</p></oas-tab-panel>
+    `
+    document.body.appendChild(el)
+  })
+  await page.waitForFunction(() => {
+    const el = document.querySelector('oas-tabs#e2e-tabs-reuse')
+    return !!el?.shadowRoot?.querySelector('[role="tab"][data-value="c"]')
+  })
+
+  // ElementHandle 持有切换前节点：真实鼠标点击前后同一引用（evaluate 非空解引用 + 值断言双重校验）
+  const tabB = await page.locator('#e2e-tabs-reuse [role="tab"][data-value="b"]').elementHandle()
+  await expect(tabB!.evaluate((el) => el.getAttribute('data-value'))).resolves.toBe('b')
+  await tabB!.click()
+  await page.waitForFunction(() => document.querySelector('oas-tabs#e2e-tabs-reuse')?.getAttribute('active') === 'b')
+  const afterClick = await tabB!.evaluate((el) => ({
+    connected: el.isConnected,
+    selected: el.getAttribute('aria-selected'),
+    tabindex: el.getAttribute('tabindex'),
+  }))
+  expect(afterClick.connected, '真实点击切换后节点必须保持连接（不销毁重建）').toBe(true)
+  expect(afterClick.selected, '同一节点 aria-selected 原位更新').toBe('true')
+  expect(afterClick.tabindex, 'roving tabindex 原位同步').toBe('0')
+
+  // 视觉高亮与面板显隐在同一（复用）节点上生效
+  const visual = await tabB!.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    const indicator = getComputedStyle(el, '::after').backgroundColor
+    const root = el.getRootNode() as ShadowRoot
+    const otherColors = [...root.querySelectorAll<HTMLElement>('[role="tab"][data-value]')]
+      .filter((t) => t !== el)
+      .map((t) => getComputedStyle(t).color)
+    return { color: cs.color, indicator, otherColors }
+  })
+  expect(visual.indicator, '激活下划线（::after）应着色').not.toBe('rgba(0, 0, 0, 0)')
+  expect(
+    visual.otherColors.length > 0 && visual.otherColors.every((c) => c !== visual.color),
+    '选中项文字色应区别于未选中项（高亮落在复用节点上）',
+  ).toBe(true)
+  const panels = await page.evaluate(() =>
+    [...document.querySelector('oas-tabs#e2e-tabs-reuse')!.querySelectorAll<HTMLElement>('oas-tab-panel')].map(
+      (p) => p.hidden,
+    ),
+  )
+  expect(panels, '面板显隐跟随激活项').toEqual([true, false, true])
+
+  // 真实键盘方向键连续切换：焦点连续不丢，tabB 句柄贯穿全程保持连接
+  await tabB!.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(() => document.querySelector('oas-tabs#e2e-tabs-reuse')?.getAttribute('active') === 'c')
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(() => document.querySelector('oas-tabs#e2e-tabs-reuse')?.getAttribute('active') === 'a')
+  const focusChain = await page.evaluate(() => {
+    const el = document.querySelector('oas-tabs#e2e-tabs-reuse')! as HTMLElement & { shadowRoot: ShadowRoot }
+    const focused = el.shadowRoot.activeElement as HTMLElement | null
+    return {
+      connected: !!focused && focused.isConnected,
+      value: focused?.getAttribute('data-value') ?? null,
+      selected: focused?.getAttribute('aria-selected') ?? null,
+      tabindex: focused?.getAttribute('tabindex') ?? null,
+    }
+  })
+  expect(focusChain.connected, '连续方向键后焦点仍在标签栏且节点连接').toBe(true)
+  expect(focusChain.value).toBe('a')
+  expect(focusChain.selected).toBe('true')
+  expect(focusChain.tabindex, '焦点所在项 roving tabindex=0').toBe('0')
+  const finalB = await tabB!.evaluate((el) => ({
+    connected: el.isConnected,
+    selected: el.getAttribute('aria-selected'),
+  }))
+  expect(finalB.connected, '全程结束后 tabB 句柄仍连接').toBe(true)
+  expect(finalB.selected, 'tabB 已原位取消选中').toBe('false')
+})
+
+// ===== 反馈补强：trigger="hover" 悬停切换不抢输入框焦点 + 节点保持连接 =====
+// 与上方「悬停不抢标签焦点」用例互补：验证键盘焦点在外部输入框时，悬停切换既不抢焦点、
+// 也不销毁重建按钮（原位复用）。既有用例保留不删，本条为对齐补强。
+test('tabs trigger="hover"：悬停切换不抢输入框焦点且节点保持连接（原位复用）', async ({ page }) => {
+  await page.goto('/components/tabs.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => !!customElements.get('oas-tabs'))
+  await page.evaluate(() => {
+    document.getElementById('e2e-tabs-hover-input')?.remove()
+    const wrap = document.createElement('div')
+    wrap.id = 'e2e-tabs-hover-input'
+    wrap.style.cssText = 'position: fixed; top: 140px; left: 50%; transform: translateX(-50%); z-index: 2147483000'
+    const el = document.createElement('oas-tabs')
+    el.setAttribute('trigger', 'hover')
+    el.innerHTML = `
+      <oas-tab-panel label="A" value="a"><p>内容 A</p></oas-tab-panel>
+      <oas-tab-panel label="B" value="b"><p>内容 B</p></oas-tab-panel>
+    `
+    const input = document.createElement('input')
+    input.id = 'e2e-tabs-hover-input-field'
+    wrap.append(el, input)
+    document.body.appendChild(wrap)
+  })
+  const wrap = page.locator('#e2e-tabs-hover-input')
+  // 直接子选择器限定 light DOM 输入框（`input` 会穿透 open shadow 命中组件内 .more-search）
+  await wrap.locator('> input').focus()
+  await wrap.locator('[role="tab"][data-value="b"]').hover()
+  await page.waitForFunction(
+    () => document.querySelector('#e2e-tabs-hover-input oas-tabs')?.getAttribute('active') === 'b',
+  )
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('#e2e-tabs-hover-input oas-tabs')! as HTMLElement & { shadowRoot: ShadowRoot }
+    const tabB = el.shadowRoot.querySelector('[role="tab"][data-value="b"]') as HTMLElement
+    return {
+      active: el.getAttribute('active'),
+      inputFocused: document.activeElement === document.getElementById('e2e-tabs-hover-input-field'),
+      tabBConnected: tabB?.isConnected ?? false,
+      tabBSelected: tabB?.getAttribute('aria-selected') ?? null,
+    }
+  })
+  expect(r.active, '悬停应切换 active').toBe('b')
+  expect(r.inputFocused, '悬停切换不得抢走输入框焦点').toBe(true)
+  expect(r.tabBConnected, '悬停切换后节点保持连接（不销毁重建）').toBe(true)
+  expect(r.tabBSelected, '同一节点 aria-selected 原位更新').toBe('true')
+})

@@ -783,6 +783,11 @@ export class OASTabs extends OASElement {
   private itemsSyncing = false
   /** 上次已同步的 items 原文（同一字符串不重建；value 序列相同但文案/徽标/图标变化时也必须重建） */
   private lastItemsRaw: string | null = null
+  /** 上次构建 tablist 的结构签名（激活态不参与；null = 尚无缓存，首个 update 必然走重建） */
+  private lastStructureSig: string | null = null
+  /** 结构签名用元素身份 token 表（WeakMap：元素移除即释放；面板与 slot 子元素共用） */
+  private sigTokens = new WeakMap<Element, string>()
+  private sigTokenSeq = 0
 
   /**
    * 能力注入：构造时快照已注册能力 + connected 期订阅晚加入（注册可能晚于元素构造——
@@ -864,10 +869,12 @@ export class OASTabs extends OASElement {
     // 触发——preventDefault 时 stopPropagation 能真正阻断内建菜单
     tablist?.addEventListener('contextmenu', (e) => this.handleTabContextMenu(e as MouseEvent), { capture: true })
     // 宿主增删 oas-tab-panel（如 closable 场景外部移除面板）时增量刷新标签栏；
-    // 同时观察 panel 的 title 属性变化（宿主改写 title 即时透传按钮，无需等无关 update）。
+    // 同时观察 panel 上参与标签渲染的属性变化（title / label / disabled / badge / icon /
+    // icon-only / value / href / target / rel），宿主改写即时刷新标签栏，无需等无关 update。
     // childList 只认结构相关增删：直接子面板（target===this），或面板直接子级里带 slot 标记的
     // 元素（slot=label/icon/close-icon 影响标签渲染）——面板内容区深处的流式增删属内容自治，
-    // 不触发整排标签栏重建；属性变化只认 oas-tab-panel 自身
+    // 不触发整排标签栏重建；属性变化只认 oas-tab-panel 自身。
+    // title 被吸收移除引发的再次回调由结构签名幂等消化（复用路径无相关 DOM 写入，回调收敛）
     this.observer = new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (m.type === 'childList') {
@@ -882,7 +889,12 @@ export class OASTabs extends OASElement {
         if (m.type === 'attributes' && (m.target as HTMLElement).localName === 'oas-tab-panel') return this.update()
       }
     })
-    this.observer.observe(this, { childList: true, attributes: true, attributeFilter: ['title'], subtree: true })
+    this.observer.observe(this, {
+      childList: true,
+      attributes: true,
+      attributeFilter: ['title', 'label', 'disabled', 'badge', 'icon', 'icon-only', 'value', 'href', 'target', 'rel'],
+      subtree: true,
+    })
     this.onCleanup(() => {
       this.observer?.disconnect()
       this.observer = null
@@ -1043,6 +1055,88 @@ export class OASTabs extends OASElement {
     else tablist.removeAttribute('aria-label')
   }
 
+  /** 结构签名用元素身份 token：同一元素恒同 token（WeakMap，元素移除即释放） */
+  private sigTokenOf(el: Element): string {
+    let token = this.sigTokens.get(el)
+    if (!token) {
+      token = `#${++this.sigTokenSeq}`
+      this.sigTokens.set(el, token)
+    }
+    return token
+  }
+
+  /** 面板直接子元素中指定 slot 的身份 token（无则空串）——label/icon/close-icon 克隆进标签位 */
+  private slotTokenOf(panel: Element, slot: string): string {
+    for (const child of panel.children) {
+      if (child.getAttribute('slot') === slot) return this.sigTokenOf(child)
+    }
+    return ''
+  }
+
+  /**
+   * 面板生效 title 文本（与按钮最终呈现一致）：未吸收的 title 属性优先（重建路径会把
+   * 新属性覆写进缓存并吸收移除，见 rebuildTabs）；无属性时取有效缓存（owner 与面板相同，
+   * 缓存属旧面板判废返回空）。
+   */
+  private effectiveTitleOf(panel: Element, value: string): string {
+    const attr = panel.getAttribute('title')
+    if (attr !== null) return attr
+    const cached = this.titleCache.get(value)
+    return cached && cached.owner === panel ? cached.text : ''
+  }
+
+  /**
+   * 结构签名：覆盖所有影响标签钮结构与内容的输入。激活态（active）不参与——切换激活属
+   * 状态变化，走原位增量同步（见 update）。签名一致即「结构未变」，可安全复用现有按钮节点。
+   * 覆盖面：
+   * - 面板元素序列（元素身份 + 顺序 + value）；
+   * - 每个面板参与渲染的属性：label / disabled / href（safeUrl 归一后）/ target / rel /
+   *   icon / icon-only / badge / editable / 生效 title 文本（含已吸收进缓存的）；
+   * - [slot="label"] / [slot="icon"] / [slot="close-icon"] 子元素存在性与身份；
+   * - 宿主级结构/文案配置：type / tab-position / size / centered / justified / closable /
+   *   addable / trigger / reserve-selected-space / hide-content / tabindex 透传值 /
+   *   items 原文 / 当前内置文案（语言包切换后 tabs.close 文本变化 → 签名失效 →
+   *   重建刷新关闭钮 aria-label）。
+   */
+  private buildStructureSignature(reserveSpace: boolean): string {
+    const sig: unknown[] = [
+      this.getAttr('type', 'line'),
+      this.getAttr('tab-position', 'top'),
+      this.getAttr('size', 'medium'),
+      this.hasAttr('centered'),
+      this.hasAttr('justified'),
+      this.hasAttr('closable'),
+      this.hasAttr('addable'),
+      this.getAttr('trigger', 'click'),
+      reserveSpace,
+      this.hasAttr('hide-content'),
+      this.getAttribute('tabindex'),
+      this.lastItemsRaw,
+      this.t('tabs.close'),
+    ]
+    for (const panel of this.panels) {
+      const value = panel.getAttribute('value') ?? ''
+      sig.push([
+        this.sigTokenOf(panel),
+        value,
+        panel.getAttribute('label'),
+        panel.hasAttribute('disabled'),
+        safeUrl(panel.getAttribute('href')),
+        panel.getAttribute('target'),
+        panel.getAttribute('rel'),
+        panel.getAttribute('icon'),
+        panel.hasAttribute('icon-only'),
+        panel.getAttribute('badge'),
+        panel.hasAttribute('editable'),
+        this.effectiveTitleOf(panel, value),
+        this.slotTokenOf(panel, 'label'),
+        this.slotTokenOf(panel, 'icon'),
+        this.slotTokenOf(panel, 'close-icon'),
+      ])
+    }
+    return JSON.stringify(sig)
+  }
+
   protected override update(): void {
     // RTL 逻辑方向化钩子：CSS :host([data-rtl]) 写镜像规则（滚动箭头图标翻转等）
     this.toggleAttribute('data-rtl', isRtl(this))
@@ -1091,7 +1185,6 @@ export class OASTabs extends OASElement {
     this.prevPanelCount = this.panels.length
 
     tablist.className = `tablist${vertical ? ' tablist--vertical' : ''}`
-    tablist.innerHTML = ''
     // 宿主 aria-label → 内部 tablist 可访问名：tablist 自身没有可见标签（role=tablist 不接受
     // caption/legend 关联），宿主命名是唯一通道——同页多组 tabs 靠它区分，读屏不再只播报
     // 「标签栏」。缺省不写（无内置文案可回落，避免伪造无意义名称）；只写 tablist，
@@ -1101,7 +1194,151 @@ export class OASTabs extends OASElement {
     // 未设 active 属性才回退第一项
     const active = this.hasAttr('active') ? this.getAttr('active', '') : ''
     const hasActiveAttr = this.hasAttr('active')
-    let firstValue = ''
+    const firstValue = this.panels[0]?.getAttribute('value') ?? ''
+    const resolvedActive = hasActiveAttr ? active : firstValue
+
+    // ===== 结构签名 + 原位复用判定（WAI-ARIA APG Tabs：切换激活不销毁重建标签钮） =====
+    // 签名覆盖所有影响按钮结构与内容的输入（见 buildStructureSignature），激活态（active）
+    // 不参与——切换激活属状态变化，应原位增量同步而非整排重建。签名一致且现有按钮数与
+    // 面板数一致、逐位置 data-value 吻合时复用节点。
+    const sig = this.buildStructureSignature(reserveSpace)
+    const existingTabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"][data-value]')]
+    const reused =
+      this.lastStructureSig === sig &&
+      existingTabs.length === this.panels.length &&
+      this.panels.every(
+        (panel, idx) => existingTabs[idx]?.getAttribute('data-value') === (panel.getAttribute('value') ?? ''),
+      )
+
+    if (reused) {
+      // ===== 原位增量同步：复用现有按钮节点，仅写激活相关状态 =====
+      // 不清空 tablist、不重建按钮：焦点天然保留在原节点（下方 restoreFocus 跳过）、读屏不再
+      // 重复播报整个 tablist、CSS 过渡不被重置、无布局/GC 开销。其余共享尾部（+ 按钮、面板
+      // 显隐、aria-labelledby、滚动箭头、more、激活滚动定位）照常执行。
+      this.panels.forEach((panel, idx) => {
+        const btn = existingTabs[idx]
+        if (!btn) return
+        const value = panel.getAttribute('value') ?? ''
+        const isSelected = resolvedActive !== '' && value === resolvedActive
+        const disabled = panel.hasAttribute('disabled')
+        btn.setAttribute('aria-selected', String(isSelected))
+        // tabindex 口径与重建路径一致：宿主透传覆盖 roving（disabled 恒 -1 不可聚焦）
+        if (tabindexPassthrough !== null && !disabled) btn.setAttribute('tabindex', tabindexPassthrough)
+        else btn.setAttribute('tabindex', isSelected && !disabled ? '0' : '-1')
+      })
+    } else {
+      // ===== 结构变化：完整重建 + 更新签名缓存 =====
+      this.rebuildTabs({
+        tablist,
+        closable,
+        type,
+        tabindexPassthrough,
+        regionEl,
+        reserveSpace,
+        triggerHover,
+        resolvedActive,
+      })
+      this.lastStructureSig = sig
+    }
+
+    // 新增按钮（addable）：nav 内固定（滚动区外），溢出时不随标签滚动被遮挡，始终可见。
+    // role=button（不再是 tablist 占位 tab——tablist 只含真 tab，更符合 axe aria-required-children）；
+    // Enter/Space 原生触发 click → oas-add；tabindex=0 进 Tab 顺序。
+    const add = this.shadow.querySelector<HTMLButtonElement>('.tab-add')
+    this.addBtn = null
+    if (add) {
+      if (addable) {
+        add.hidden = false
+        add.removeAttribute('aria-hidden')
+        add.setAttribute('tabindex', '0')
+        add.setAttribute('aria-label', this.t('tabs.add'))
+        // slot="add-icon" 自定义新增图标（克隆 host 直接子元素），fallback 默认 +
+        let slotAdd: HTMLElement | null = null
+        for (const child of this.children) {
+          if (child.getAttribute('slot') === 'add-icon') {
+            slotAdd = child as HTMLElement
+            break
+          }
+        }
+        if (slotAdd) {
+          add.innerHTML = ''
+          add.appendChild(slotAdd.cloneNode(true))
+        } else {
+          add.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">${plusPath}</svg>`
+        }
+        this.addBtn = add
+      } else {
+        add.hidden = true
+        add.setAttribute('aria-hidden', 'true')
+        add.setAttribute('tabindex', '-1')
+      }
+    }
+
+    // 面板显隐：与上方选中解析一致——宿主设了 active（含 '' 无选中态）就用其值，未设才回退第一项
+    const selected = hasActiveAttr ? active : firstValue
+    const panelMode = normalizePanelMode(this.getAttr('panel-mode', 'keep'))
+    for (const panel of this.panels) {
+      const value = panel.getAttribute('value') ?? ''
+      const isActive = selected !== '' && value === selected
+      panel.hidden = !isActive
+      this.syncPanelContent(panel, value, isActive, panelMode)
+    }
+
+    // tabpanel 语义容器（tabs shadow 内的 .panel）：role/可访问名称/可聚焦入口。
+    // tab 与 panel 同根 → aria-controls / aria-labelledby 均为有效 IDREF（跨 shadow 引用会被
+    // axe 判 aria-valid-attr-value，浏览器无障碍树也不建立关联）。
+    const region = regionEl
+    if (region) {
+      region.id = this.panelRegionId()
+      region.setAttribute('role', 'tabpanel')
+      region.setAttribute('tabindex', '0')
+      const activeTab = selected !== '' ? this.findTabByValue(selected) : null
+      if (activeTab) region.setAttribute('aria-labelledby', activeTab.id)
+      else region.removeAttribute('aria-labelledby')
+    }
+
+    // 重建后恢复焦点（点击 + / 关闭 / 方向键切换后焦点不丢）；原位更新路径节点未销毁、
+    // 焦点天然保留在原节点上，不执行恢复（避免把焦点强拉回标签栏，如 hover 触发场景）
+    if (!reused) this.restoreFocus(focused, added)
+    // 重建后重新检测溢出（标签增删/尺寸变化后箭头显隐同步）
+    this.syncScrollControls()
+    this.syncMore()
+    // active 变化（含宿主 setAttribute 驱动，如新增面板后激活）→ 新激活标签滚到可见区域；
+    // 溢出时新增/激活的标签可能在最右/最左被遮挡。首渲染不滚（prevActiveValue 初始化占位）。
+    const activeNow = this.getAttr('active', '') || firstValue
+    if (this.prevActiveValue === undefined) {
+      this.prevActiveValue = activeNow
+    } else if (activeNow !== this.prevActiveValue) {
+      this.prevActiveValue = activeNow
+      // scroll-position：激活滚动定位策略（auto/nearest 默认、start/center/end）；横向管 inline、纵向管 block
+      const pos = this.getAttr('scroll-position', 'auto')
+      const align = pos === 'auto' ? 'nearest' : (pos as ScrollLogicalPosition)
+      const vertical = this.isVertical()
+      this.findTabByValue(activeNow)?.scrollIntoView({
+        block: vertical ? align : 'nearest',
+        inline: vertical ? 'nearest' : align,
+        behavior: 'smooth',
+      })
+    }
+  }
+
+  /**
+   * 完整重建路径（结构签名变化时）：清空 tablist 后逐面板重建标签钮。
+   * 输入均为「影响按钮结构与内容」的渲染因素；激活态仅经 resolvedActive 参与
+   * aria-selected / tabindex 初值——切换激活不再走本路径（见 update 的原位分支）。
+   */
+  private rebuildTabs(ctx: {
+    tablist: HTMLElement
+    closable: boolean
+    type: string
+    tabindexPassthrough: string | null
+    regionEl: HTMLElement | null
+    reserveSpace: boolean
+    triggerHover: boolean
+    resolvedActive: string
+  }): void {
+    const { tablist, closable, type, tabindexPassthrough, regionEl, reserveSpace, triggerHover, resolvedActive } = ctx
+    tablist.innerHTML = ''
     // 存活面板 value 集合：循环后清理 titleCache 中已删除面板的缓存
     // （防 closable 删面板后再加同名无 title 新面板时旧 title 复活）
     const liveValues = new Set<string>()
@@ -1111,8 +1348,6 @@ export class OASTabs extends OASElement {
       // 在 axe/规范中无效），面板数据载体不写 ARIA，由 shadow 内的 .panel 区域承载 tabpanel 语义
       const panelId = this.panelIdOf(panel)
       liveValues.add(value)
-      if (idx === 0) firstValue = value
-      const resolvedActive = hasActiveAttr ? active : firstValue
       const isSelected = resolvedActive !== '' && value === resolvedActive
       const disabled = panel.hasAttribute('disabled')
       // tab 即链接：panel 设 href 时渲染 <a>（锚点语义：右键新窗口/中键打开/SEO 可爬）；
@@ -1277,87 +1512,7 @@ export class OASTabs extends OASElement {
     for (const cached of [...this.titleCache.keys()]) {
       if (!liveValues.has(cached)) this.titleCache.delete(cached)
     }
-
-    // 新增按钮（addable）：nav 内固定（滚动区外），溢出时不随标签滚动被遮挡，始终可见。
-    // role=button（不再是 tablist 占位 tab——tablist 只含真 tab，更符合 axe aria-required-children）；
-    // Enter/Space 原生触发 click → oas-add；tabindex=0 进 Tab 顺序。
-    const add = this.shadow.querySelector<HTMLButtonElement>('.tab-add')
-    this.addBtn = null
-    if (add) {
-      if (addable) {
-        add.hidden = false
-        add.removeAttribute('aria-hidden')
-        add.setAttribute('tabindex', '0')
-        add.setAttribute('aria-label', this.t('tabs.add'))
-        // slot="add-icon" 自定义新增图标（克隆 host 直接子元素），fallback 默认 +
-        let slotAdd: HTMLElement | null = null
-        for (const child of this.children) {
-          if (child.getAttribute('slot') === 'add-icon') {
-            slotAdd = child as HTMLElement
-            break
-          }
-        }
-        if (slotAdd) {
-          add.innerHTML = ''
-          add.appendChild(slotAdd.cloneNode(true))
-        } else {
-          add.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">${plusPath}</svg>`
-        }
-        this.addBtn = add
-      } else {
-        add.hidden = true
-        add.setAttribute('aria-hidden', 'true')
-        add.setAttribute('tabindex', '-1')
-      }
-    }
-
-    // 面板显隐：与上方选中解析一致——宿主设了 active（含 '' 无选中态）就用其值，未设才回退第一项
-    const selected = hasActiveAttr ? active : firstValue
-    const panelMode = normalizePanelMode(this.getAttr('panel-mode', 'keep'))
-    for (const panel of this.panels) {
-      const value = panel.getAttribute('value') ?? ''
-      const isActive = selected !== '' && value === selected
-      panel.hidden = !isActive
-      this.syncPanelContent(panel, value, isActive, panelMode)
-    }
-
-    // tabpanel 语义容器（tabs shadow 内的 .panel）：role/可访问名称/可聚焦入口。
-    // tab 与 panel 同根 → aria-controls / aria-labelledby 均为有效 IDREF（跨 shadow 引用会被
-    // axe 判 aria-valid-attr-value，浏览器无障碍树也不建立关联）。
-    const region = regionEl
-    if (region) {
-      region.id = this.panelRegionId()
-      region.setAttribute('role', 'tabpanel')
-      region.setAttribute('tabindex', '0')
-      const activeTab = selected !== '' ? this.findTabByValue(selected) : null
-      if (activeTab) region.setAttribute('aria-labelledby', activeTab.id)
-      else region.removeAttribute('aria-labelledby')
-    }
-
-    // 重建后恢复焦点（点击 + / 关闭 / 方向键切换后焦点不丢）
-    this.restoreFocus(focused, added)
-    // 重建后重新检测溢出（标签增删/尺寸变化后箭头显隐同步）
-    this.syncScrollControls()
-    this.syncMore()
-    // active 变化（含宿主 setAttribute 驱动，如新增面板后激活）→ 新激活标签滚到可见区域；
-    // 溢出时新增/激活的标签可能在最右/最左被遮挡。首渲染不滚（prevActiveValue 初始化占位）。
-    const activeNow = this.getAttr('active', '') || firstValue
-    if (this.prevActiveValue === undefined) {
-      this.prevActiveValue = activeNow
-    } else if (activeNow !== this.prevActiveValue) {
-      this.prevActiveValue = activeNow
-      // scroll-position：激活滚动定位策略（auto/nearest 默认、start/center/end）；横向管 inline、纵向管 block
-      const pos = this.getAttr('scroll-position', 'auto')
-      const align = pos === 'auto' ? 'nearest' : (pos as ScrollLogicalPosition)
-      const vertical = this.isVertical()
-      this.findTabByValue(activeNow)?.scrollIntoView({
-        block: vertical ? align : 'nearest',
-        inline: vertical ? 'nearest' : align,
-        behavior: 'smooth',
-      })
-    }
   }
-
   /** 溢出滚动箭头：ResizeObserver 监听溢出变化 + scroll 事件更新箭头可用态 */
   private bindScroll(): void {
     const tablist = this.shadow.querySelector('.tablist') as HTMLElement | null
@@ -1518,7 +1673,12 @@ export class OASTabs extends OASElement {
           if (m.type === 'attributes' && (m.target as HTMLElement).localName === 'oas-tab-panel') return this.update()
         }
       })
-      this.observer.observe(this, { childList: true, attributes: true, attributeFilter: ['title'], subtree: true })
+      this.observer.observe(this, {
+        childList: true,
+        attributes: true,
+        attributeFilter: ['title', 'label', 'disabled', 'badge', 'icon', 'icon-only', 'value', 'href', 'target', 'rel'],
+        subtree: true,
+      })
       this.onCleanup(() => {
         this.observer?.disconnect()
         this.observer = null
@@ -2056,6 +2216,14 @@ export class OASTabs extends OASElement {
         e.preventDefault()
         this.activate(value)
       }
+    } else if (e.key === 'Home' || e.key === 'End') {
+      // Home/End：焦点跳到第一个/最后一个可聚焦标签（APG 键序）；auto 即切换、manual 仅移焦点
+      //（与方向键同口径：disabled 标签不参与——enabledValues 已过滤）
+      e.preventDefault()
+      const next = e.key === 'Home' ? (enabledValues[0] ?? '') : (enabledValues[enabledValues.length - 1] ?? '')
+      if (!next) return
+      if (manual) this.moveFocus(next)
+      else this.activate(next)
     } else if (e.key === 'PageDown' || e.key === 'PageUp') {
       // 溢出时 PageDown/PageUp 滚动一屏（键盘可达的溢出滚动）；RTL 横向滚动方向镜像
       const tablist = this.shadow.querySelector('.tablist') as HTMLElement | null
@@ -2097,8 +2265,13 @@ export class OASTabs extends OASElement {
     return this.t(key, params)
   }
 
-  /** 刷新标签栏（重命名写回 label 后重建 tablist 恢复结构；能力 controller 专用） */
+  /**
+   * 刷新标签栏（manager 能力 controller 专用）：重命名编辑框替换了按钮内的 .tab-label，
+   * 提交/取消两条路都要「恢复标签结构」——此处显式失效结构签名强制走完整重建
+   * （重命名取消不改 label 属性、签名不变，常规 update 会原位复用而残留编辑框）。
+   */
   refreshTabs(): void {
+    this.lastStructureSig = null
     this.update()
   }
 
