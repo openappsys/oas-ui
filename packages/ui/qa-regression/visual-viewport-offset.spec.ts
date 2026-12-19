@@ -223,6 +223,72 @@ test.describe('popover：面板落在可视带内且可点', () => {
       .toBe(true)
     expect(consoleOf(page), 'console 零告警').toEqual([])
   })
+
+  test('scale=2 捏合放大 + 双轴推移：带外锚点的面板夹回 [120, 520] × [80, 430] 且关闭钮真实可点', async ({ page }) => {
+    // 布局视口 800×700；scale=2 时可视带 400×350 推移到 x:[120, 520]、y:[80, 430]
+    // 锚点放在可视带右下方之外（left:500, top:450）
+    await openIsolatedPage(
+      page,
+      `
+        <div style="position:fixed;left:500px;top:450px;">
+          <oas-popover id="pp" title="面板标题" content="面板内容" placement="bottom-start" closable>
+            <oas-button id="pp-trigger">打开</oas-button>
+          </oas-popover>
+        </div>
+      `,
+    )
+    await setVv(page, { width: 400, height: 350, offsetLeft: 120, offsetTop: 80, scale: 2 }, 'resize')
+    await page.waitForFunction(() => document.getElementById('pp')?.shadowRoot != null)
+    await realClick(page, () => {
+      const r = document.getElementById('pp-trigger')!.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+    await page.waitForFunction(() => document.getElementById('pp')!.hasAttribute('open'))
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
+          const r = panel.getBoundingClientRect()
+          return (
+            r.left >= 120 &&
+            r.right <= 520 &&
+            r.top >= 80 &&
+            r.bottom <= 430 &&
+            panel.getAttribute('data-placement') === 'top-start'
+          )
+        }),
+      )
+      .toBe(true)
+
+    // 关闭钮落在双轴可视带内、命中测试可达且真实点击关闭
+    const closeHit = await page.evaluate(() => {
+      const owner = document.getElementById('pp')!
+      const host = window.__ovlHost(owner) ?? owner
+      const close = window.__ovlRoot(owner)!.querySelector('[part="close"]') as HTMLElement
+      const r = close.getBoundingClientRect()
+      const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return {
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        inside: el != null && (el === host || host.contains(el)),
+      }
+    })
+    expect(closeHit.left).toBeGreaterThanOrEqual(120)
+    expect(closeHit.right).toBeLessThanOrEqual(520)
+    expect(closeHit.top).toBeGreaterThanOrEqual(80)
+    expect(closeHit.bottom).toBeLessThanOrEqual(430)
+    expect(closeHit.inside, '关闭钮中心命中面板（可点）').toBe(true)
+
+    await realClick(page, () => {
+      const panel = window.__ovlRoot(document.getElementById('pp'))!.querySelector('[part="panel"]') as HTMLElement
+      const r = (panel.querySelector('[part="close"]') as HTMLElement).getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+    await expect.poll(() => page.evaluate(() => !document.getElementById('pp')!.hasAttribute('open'))).toBe(true)
+    expect(consoleOf(page), 'console 零告警').toEqual([])
+  })
 })
 
 test.describe('popover：可视带快照分流（仅高度收缩 / 推起后真实滚动）', () => {
