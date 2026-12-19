@@ -90,9 +90,20 @@ img {
   box-shadow: var(--oas-shadow-lg);
   transition: transform var(--oas-transition-base) var(--oas-ease-out);
 }
+.preview-stage.zoomed,
 .preview-stage.zoomed .preview-img {
   cursor: grab;
 }
+.preview-stage[data-cursor='zoom-in'],
+.preview-stage[data-cursor='zoom-in'] .preview-img {
+  cursor: zoom-in;
+}
+.preview-stage[data-cursor='zoom-out'],
+.preview-stage[data-cursor='zoom-out'] .preview-img {
+  cursor: zoom-out;
+}
+/* 拖拽中 grabbing 优先级最高（置于动作光标之后，同特异度后者覆盖） */
+.preview-stage.dragging,
 .preview-stage.dragging .preview-img {
   cursor: grabbing;
 }
@@ -312,6 +323,14 @@ const round2 = (v: number): number => Math.round(v * 100) / 100
  * 页面滚动，passive:false）；Esc 关闭、←→ 图集翻页、Tab 焦点陷阱；打开聚焦关闭
  * 按钮、关闭还原焦点。
  *
+ * 点图动作：`preview-image-action`（默认 `'none'`）= `'none'` 点图无动作 /
+ * `'close'` 点图即关 / `'zoom-or-close'` 未达最大倍率按点击点锚定放大、达最大倍率
+ * 后点击关闭 / `'zoom'` 未达最大倍率放大一档、已达最大倍率还原 1×（不关闭）；
+ * 非法值归一 `'none'`。单指位移 > 4px 或双指捏合的手势判为非点击（松手不触发动作，
+ * 防拖拽/缩放误关）；光标按动作与倍率同步（zoom-in / zoom-out / grab / grabbing）。
+ * `preview-mask-closable`（默认 `'true'`）：设为 `'false'` 时点击遮罩不关闭
+ * （Esc / 关闭钮 / 点图动作不受影响）。
+ *
  * 挂载点：fixed 定位在含 transform/filter 祖先的组件 Shadow DOM 内会失效（定位参照
  * 被改写），打开时浮层整体 teleport 到 document.body 下的 portal host（独立 open
  * shadow 注入同一份样式，样式作用域保真），关闭/断开连接时还原回组件 shadow。
@@ -343,6 +362,8 @@ export class OASImage extends OASElement {
       'preview-src-list',
       'preview-open',
       'infinite',
+      'preview-image-action',
+      'preview-mask-closable',
     ]
   }
 
@@ -387,6 +408,10 @@ export class OASImage extends OASElement {
   /** 捏合基准：双指齐按时的指距/缩放/中点/平移——锚定中点下的图像点此后跟随手指 */
   private pinchBase: { dist: number; scale: number; midX: number; midY: number; panX: number; panY: number } | null =
     null
+  /** 点图手势起点（单指按下坐标）：位移超过 4px 判为非点击 */
+  private gestureStart: { pointerId: number; x: number; y: number } | null = null
+  /** 本次手势已判为非点击（拖拽 / 捏合）：紧随的 click 只清标记不执行点图动作 */
+  private gestureSuppressClick = false
   /** 图集：解析后的 URL 列表（update 时缓存） */
   private gallery: string[] = []
   private galleryIndex = 0
@@ -474,10 +499,12 @@ export class OASImage extends OASElement {
       stage.addEventListener('pointermove', this.onPointerMove)
       stage.addEventListener('pointerup', this.onPointerUp)
       stage.addEventListener('pointercancel', this.onPointerUp)
+      // 点图动作（绑在舞台：浮层 dialog 的 stopPropagation 不影响其内部监听）
+      stage.addEventListener('click', this.onStageClick)
     }
     this.shadow.querySelector('.preview-dialog')?.addEventListener('click', (e) => e.stopPropagation())
     this.shadow.querySelector('.preview-mask')?.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) this.closePreview()
+      if (e.target === e.currentTarget && this.maskClosable()) this.closePreview()
     })
 
     // 断开连接兜底：移除 document 监听 + 断开懒加载观察器 + 拆除预览 portal
@@ -487,7 +514,7 @@ export class OASImage extends OASElement {
       document.removeEventListener('keydown', this.onKey)
       this.observer?.disconnect()
       this.observer = null
-      this.dragging = false
+      this.resetGesture()
       this.previousFocus = null
       this.destroyPortal()
       this.previewOpenState = false
@@ -789,6 +816,7 @@ export class OASImage extends OASElement {
       else this.removeAttribute('preview-open')
     }
     if (open) {
+      this.resetGesture()
       this.resetTransform()
       this.previewFailed = false
       const src = this.currentPreviewSrc()
@@ -810,9 +838,7 @@ export class OASImage extends OASElement {
       // 自定义工具栏：打开时再次派发命令通道（宿主重复绑定幂等）
       this.emitToolbarRender()
     } else {
-      this.dragging = false
-      this.activePointers.clear()
-      this.pinchBase = null
+      this.resetGesture()
       this.maskEl()?.setAttribute('hidden', '')
       this.destroyPortal()
       document.removeEventListener('keydown', this.onKey)
@@ -898,6 +924,27 @@ export class OASImage extends OASElement {
     this.applyTransform()
   }
 
+  /** 清空预览手势状态（关闭 / 断开连接 / 重开时复位，无残留标记） */
+  private resetGesture(): void {
+    this.dragging = false
+    this.activePointers.clear()
+    this.pinchBase = null
+    this.gestureStart = null
+    this.gestureSuppressClick = false
+  }
+
+  /** 点图动作配置：非法值归一 'none'（默认，向后兼容） */
+  private previewImageAction(): 'none' | 'close' | 'zoom-or-close' | 'zoom' {
+    const raw = this.getAttr('preview-image-action', '').trim().toLowerCase()
+    if (raw === 'close' || raw === 'zoom-or-close' || raw === 'zoom') return raw
+    return 'none'
+  }
+
+  /** 遮罩点击是否可关闭预览：默认 true，仅显式 'false' 关闭该入口 */
+  private maskClosable(): boolean {
+    return this.getAttr('preview-mask-closable', 'true').trim().toLowerCase() !== 'false'
+  }
+
   /** 缩放参数：步进/上下限走 CSS 变量（--oas-image-zoom-*），缺省用默认值 */
   private zoomConfig(): { step: number; min: number; max: number } {
     const read = (name: string, fb: number): number => {
@@ -929,6 +976,82 @@ export class OASImage extends OASElement {
     this.applyTransform()
   }
 
+  /**
+   * 以点击点为锚放大一档（步进/上限同滚轮）：点击处相对舞台中心的偏移 d，
+   * 缩放倍率 k = next / scale，平移量按 `pan' = d - k * (d - pan)` 调整，
+   * 使点击点下的图像点在放大前后保持视觉锚定；随后按拖拽边界 clamp。
+   */
+  private zoomAtPoint(clientX: number, clientY: number, dir: number = 1): void {
+    const { step, min, max } = this.zoomConfig()
+    const next = round2(clamp(this.scale + dir * step, min, max))
+    if (next === this.scale) return
+    const stage = this.pquery<HTMLElement>('.preview-stage')
+    const sRect = stage?.getBoundingClientRect()
+    const hasStage = !!sRect && sRect.width > 0 && sRect.height > 0
+    const k = next / this.scale
+    const dx = hasStage ? clientX - (sRect!.left + sRect!.width / 2) : 0
+    const dy = hasStage ? clientY - (sRect!.top + sRect!.height / 2) : 0
+    this.panX = round2(dx - k * (dx - this.panX))
+    this.panY = round2(dy - k * (dy - this.panY))
+    this.scale = next
+    this.applyTransform()
+    const [cx, cy] = this.clampPan(this.panX, this.panY)
+    if (cx !== this.panX || cy !== this.panY) {
+      this.panX = cx
+      this.panY = cy
+      this.applyTransform()
+    }
+  }
+
+  /** 点图动作分发：手势守卫拦截拖拽/捏合松手；按 preview-image-action 执行 */
+  private onStageClick = (e: MouseEvent): void => {
+    if (!this.previewOpenState) return
+    const suppress = this.gestureSuppressClick
+    this.gestureSuppressClick = false
+    this.gestureStart = null
+    if (suppress) return
+    const action = this.previewImageAction()
+    if (action === 'none') return
+    if (action === 'close') {
+      this.closePreview()
+      return
+    }
+    const { max } = this.zoomConfig()
+    const atMax = this.scale >= max - 0.001
+    if (action === 'zoom-or-close') {
+      if (atMax) this.closePreview()
+      else this.zoomAtPoint(e.clientX, e.clientY, 1)
+      return
+    }
+    // action === 'zoom'：未达 max 放大一档；已达 max 还原 1×（不关闭）
+    if (atMax) {
+      this.scale = 1
+      this.panX = 0
+      this.panY = 0
+      this.applyTransform()
+    } else {
+      this.zoomAtPoint(e.clientX, e.clientY, 1)
+    }
+  }
+
+  /** 光标同步：按点图动作与当前倍率设置 data-cursor（拖动中 grabbing 由样式层优先） */
+  private syncPreviewCursor(): void {
+    const stage = this.pquery<HTMLElement>('.preview-stage')
+    if (!stage) return
+    const action = this.previewImageAction()
+    let cursor = ''
+    if (action === 'close') {
+      cursor = 'zoom-out'
+    } else if (action === 'zoom') {
+      cursor = 'zoom-in'
+    } else if (action === 'zoom-or-close') {
+      const { max } = this.zoomConfig()
+      cursor = this.scale >= max - 0.001 ? 'zoom-out' : 'zoom-in'
+    }
+    if (cursor) stage.setAttribute('data-cursor', cursor)
+    else stage.removeAttribute('data-cursor')
+  }
+
   private rotate(dir: 1 | -1 = 1): void {
     this.rotation = (this.rotation + dir * 90 + 360) % 360
     this.applyTransform()
@@ -952,6 +1075,7 @@ export class OASImage extends OASElement {
     const stage = this.pquery<HTMLElement>('.preview-stage')
     stage?.classList.toggle('zoomed', this.scale > 1)
     stage?.classList.toggle('dragging', this.dragging)
+    this.syncPreviewCursor()
   }
 
   /** 拖拽平移边界 clamp：图片未超出舞台的方向不回拉（零尺寸布局未定时不 clamp） */
@@ -976,9 +1100,15 @@ export class OASImage extends OASElement {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (!this.previewOpenState || e.button !== 0) return
+    if (this.activePointers.size === 0) {
+      // 新手势开始：记录单指起点并复位非点击标记
+      this.gestureSuppressClick = false
+      this.gestureStart = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+    }
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (this.activePointers.size >= 2) {
       // 第二指落下：进入双指捏合缩放，取消单指拖拽态（单指平移与捏合互斥）
+      this.gestureSuppressClick = true
       const [mx, my] = this.pinchMidpoint()
       this.pinchBase = {
         dist: this.pinchDistance(),
@@ -1009,9 +1139,16 @@ export class OASImage extends OASElement {
       tracked.x = e.clientX
       tracked.y = e.clientY
     }
-    if (this.pinchBase && this.activePointers.size >= 2) {
-      this.applyPinch()
-      return
+    if (this.pinchBase || this.activePointers.size >= 2) {
+      this.gestureSuppressClick = true
+      if (this.pinchBase && this.activePointers.size >= 2) {
+        this.applyPinch()
+        return
+      }
+    } else if (this.gestureStart && !this.gestureSuppressClick && e.pointerId === this.gestureStart.pointerId) {
+      if (Math.hypot(e.clientX - this.gestureStart.x, e.clientY - this.gestureStart.y) > 4) {
+        this.gestureSuppressClick = true
+      }
     }
     if (!this.dragging) return
     const [x, y] = this.clampPan(e.clientX - this.dragStartX, e.clientY - this.dragStartY)
@@ -1280,5 +1417,6 @@ export class OASImage extends OASElement {
     // 预览浮层 chrome（locale 感知）
     this.syncPreviewChrome()
     this.syncPreviewError()
+    this.syncPreviewCursor()
   }
 }

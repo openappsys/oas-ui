@@ -1,7 +1,135 @@
 // 复核回归：image——历史缺陷固化断言。
 
-import { test, expect } from '@playwright/test'
-import { up, realClick } from './helpers'
+import { test, expect, type Page } from '@playwright/test'
+import { up, realClick, gotoFixture } from './helpers'
+
+// —— 预览点图动作与遮罩开关（三引擎）——
+// 覆盖：preview-image-action=close 点图关闭 + 拖拽松手不误关；zoom-or-close 锚点放大到
+// max 后点图关闭；preview-mask-closable=false 点遮罩不关但 Esc 可关（默认仍可点关）。
+const PREVIEW_IMG =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc0MDAnIGhlaWdodD0nMzAwJz48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWxsPScjN2Y5Y2Y1Jy8+PC9zdmc+'
+
+/** 预览浮层内某元素中心坐标（跨 portal shadow） */
+async function centerOf(page: Page, selector: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((sel) => {
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const el = portal.shadowRoot!.querySelector(sel) as HTMLElement | null
+    if (!el) throw new Error(`missing preview element: ${sel}`)
+    const r = el.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }, selector)
+}
+
+async function portalOpen(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.querySelector('[data-oas-image-preview-portal]') !== null)
+}
+
+async function waitPortalOpen(page: Page): Promise<void> {
+  await page.waitForSelector('[data-oas-image-preview-portal]', { timeout: 15000 })
+}
+
+async function waitPortalClosed(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.querySelector('[data-oas-image-preview-portal]') === null, null, {
+    timeout: 15000,
+  })
+}
+
+/** 等一帧：让可能紧随指针松手的 click 事件完成派发（替代固定 sleep） */
+async function nextFrame(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+}
+
+test('image 预览点图动作与遮罩开关：close 点图关且拖拽松手不关，zoom-or-close 达 max 再点关，遮罩开关可控', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body: `
+      <oas-image id="img-close" src="${PREVIEW_IMG}" preview preview-image-action="close"></oas-image>
+      <oas-image id="img-zoom" src="${PREVIEW_IMG}" preview preview-image-action="zoom-or-close" style="--oas-image-zoom-max: 1.5"></oas-image>
+      <oas-image id="img-mask" src="${PREVIEW_IMG}" preview preview-mask-closable="false"></oas-image>
+      <oas-image id="img-mask-default" src="${PREVIEW_IMG}" preview></oas-image>`,
+    waitFor: ['oas-image'],
+  })
+
+  // 1) close：拖拽 > 4px 松手不关闭；随后纯点击关闭
+  await page.locator('#img-close').click()
+  await waitPortalOpen(page)
+  const p = await centerOf(page, '[part="preview-image"]')
+  const cursorClose = await page.evaluate(() => {
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const img = portal.shadowRoot!.querySelector<HTMLElement>('[part="preview-image"]')!
+    return getComputedStyle(img).cursor
+  })
+  expect(cursorClose).toBe('zoom-out')
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  await page.mouse.move(p.x + 40, p.y + 30, { steps: 5 })
+  await page.mouse.up()
+  await nextFrame(page)
+  expect(await portalOpen(page), '拖拽松手不得误关').toBe(true)
+  await page.mouse.click(p.x, p.y)
+  await waitPortalClosed(page)
+
+  // 2) zoom-or-close：首点放大（光标 zoom-in → zoom-out），达 max=1.5 后再点关闭
+  await page.locator('#img-zoom').click()
+  await waitPortalOpen(page)
+  const pz = await centerOf(page, '[part="preview-image"]')
+  const cursorBeforeZoom = await page.evaluate(() => {
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const img = portal.shadowRoot!.querySelector<HTMLElement>('[part="preview-image"]')!
+    return getComputedStyle(img).cursor
+  })
+  expect(cursorBeforeZoom).toBe('zoom-in')
+  await page.mouse.click(pz.x, pz.y)
+  await page.waitForFunction(
+    () => {
+      const portal = document.querySelector('[data-oas-image-preview-portal]')
+      const img = portal?.shadowRoot?.querySelector<HTMLElement>('[part="preview-image"]')
+      return !!img && img.style.transform.includes('scale(1.5)')
+    },
+    null,
+    { timeout: 15000 },
+  )
+  const afterZoom = await page.evaluate(() => {
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const img = portal.shadowRoot!.querySelector<HTMLElement>('[part="preview-image"]')!
+    return { cursor: getComputedStyle(img).cursor, transform: img.style.transform }
+  })
+  expect(afterZoom.cursor).toBe('zoom-out')
+  expect(afterZoom.transform).toContain('scale(1.5)')
+  expect(await portalOpen(page), '放大一档后预览仍打开').toBe(true)
+  await page.mouse.click(pz.x, pz.y)
+  await waitPortalClosed(page)
+
+  // 3) preview-mask-closable="false"：点遮罩不关，Esc 可关；默认仍可点遮罩关闭
+  await page.locator('#img-mask').click()
+  await waitPortalOpen(page)
+  const dialogBox = await page.evaluate(() => {
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const dialog = portal.shadowRoot!.querySelector<HTMLElement>('[part="preview-dialog"]')!
+    const r = dialog.getBoundingClientRect()
+    return { left: r.left, top: r.top }
+  })
+  // 点对话框外左上角：命中遮罩空白处
+  await page.mouse.click(Math.max(2, dialogBox.left / 2), Math.max(2, dialogBox.top / 2))
+  await nextFrame(page)
+  expect(await portalOpen(page), '遮罩点击不应关闭').toBe(true)
+  await page.keyboard.press('Escape')
+  await waitPortalClosed(page)
+
+  await page.locator('#img-mask-default').click()
+  await waitPortalOpen(page)
+  const d2 = await page.evaluate(() => {
+    const portal = document.querySelector('[data-oas-image-preview-portal]')!
+    const dialog = portal.shadowRoot!.querySelector<HTMLElement>('[part="preview-dialog"]')!
+    const r = dialog.getBoundingClientRect()
+    return { left: r.left, top: r.top }
+  })
+  await page.mouse.click(Math.max(2, d2.left / 2), Math.max(2, d2.top / 2))
+  await waitPortalClosed(page)
+
+  expect(errors).toEqual([])
+})
 
 test('image-group：容器收集子图为共享图集，点击打开共享预览、prev/next 切换 current、动态增删同步', async ({
   page,

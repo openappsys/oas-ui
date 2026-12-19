@@ -29902,6 +29902,20 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "preview-image-action",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
+            },
+            {
+              "name": "preview-mask-closable",
+              "type": {
+                "text": "string"
+              },
+              "default": "true"
             }
           ],
           "events": [
@@ -30068,6 +30082,12 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "name": "preview-image-action"
+            },
+            {
+              "name": "preview-mask-closable"
             }
           ],
           "events": [
