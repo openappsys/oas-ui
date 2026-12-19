@@ -19,6 +19,8 @@ const html = await renderToString('oas-button', { type: 'primary' }, '提交', {
 // <oas-button type="primary"><template shadowrootmode="open">…</template>提交</oas-button>
 ```
 
+`@oas-ui/ssr` 另导出只读常量 `SSR_SNAPSHOT_VERSION`（当前 `'1'`，与快照内嵌 `data-oas-ssr-v` 一致，裸 Node 安全），供宿主构造缓存键。
+
 支持按需（单组件 / 部分 / 全部）渲染，首屏无 JS 样式闪现。`locale` 支持内置语言名子集 `zh-CN` / `zh-Hant` / `en` / `ja` / `ko` / `de` / `fr` / `es` / `pt`（指向 `pt-BR` 的兼容别名） / `pt-BR` / `ru` / `ar` / `hi` / `th` / `uk` / `he` / `fa`（ar/he/fa 为 RTL，并接受 BCP 47 别名，如 `zh-TW` → `zh-Hant`、`en_US` → `en`；按需装载语言包）；类型为 `RenderLocale | (string & {})`，自定义 locale 名无需断言。未注册 locale 会 devWarn 一次并回退 `en`。**自定义语言包建议在首次 `renderToString` 之后再 `registerLocale()`** 并按名传入（首次渲染会安装 DOM shim 并装载 registry，宿主无需自管装载顺序）——`@oas-ui/i18n` 主入口本身裸 Node 安全（仅依赖翻译器核心，可直接 import 与 `registerLocale()`）；需要 DOM 环境（`class extends HTMLElement`，裸 Node 求值会抛 `HTMLElement is not defined`）的是 `@oas-ui/core` / `@oas-ui/ui` 主入口与组件模块。devWarn 在 `NODE_ENV=production` 下静默。详见文档站 SSR 指南。
 
 ### 性能与宿主侧缓存
@@ -28,7 +30,7 @@ const html = await renderToString('oas-button', { type: 'primary' }, '提交', {
 高并发/大片段场景可在宿主侧做轻量记忆化（容量上限的 `Map`，或接 `lru-cache`）：
 
 ```ts
-import { renderToString } from '@oas-ui/ssr'
+import { renderToString, SSR_SNAPSHOT_VERSION } from '@oas-ui/ssr'
 import type { RenderToStringOptions } from '@oas-ui/ssr'
 import { getLocaleName } from '@oas-ui/i18n'
 
@@ -39,13 +41,16 @@ async function cachedRenderToString(
   attrs: Record<string, string> = {},
   slotHTML = '',
   opts: RenderToStringOptions = {},
+  // 跨部署持久缓存（Redis / CDN / KV）必传：应用构建 ID / CI commit SHA / @oas-ui/ui 版本；
+  // 纯进程内 Map 缓存重启即失效，可留默认空串
+  cacheNamespace: string = '',
 ): Promise<string> {
   // locale 只进缓存键，绝不回写 opts：未传 opts.locale（含空串）走全局 translator，
   // 保留 registerDefaultMessages() 叠加与宿主同名语言包定制
   const locale = opts.locale || getLocaleName()
-  // 键 = tag + 属性序列 + slotHTML + 实际生效 locale + 快照版本（'1' 对应 data-oas-ssr-v /
-  // SSR_SNAPSHOT_VERSION，库升级递增时同步修改；进程内缓存随部署重启自然失效）
-  const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
+  // 键 = 部署命名空间 + 快照格式版本 + tag + 属性序列 + slotHTML + 实际生效 locale；
+  // SSR_SNAPSHOT_VERSION 直接引用导出常量（对应 data-oas-ssr-v），无需硬编码字面量
+  const key = JSON.stringify([cacheNamespace, SSR_SNAPSHOT_VERSION, tag, attrs, slotHTML, locale])
   const hit = cache.get(key)
   if (hit !== undefined) return hit
   const html = await renderToString(tag, attrs, slotHTML, opts)
@@ -55,12 +60,13 @@ async function cachedRenderToString(
 }
 ```
 
-要点：
+要点（两层缓存版本契约）：
 
-- 缓存键必须包含 `tag` + 属性序列 + `slotHTML` + **实际生效 locale** + 快照版本（`data-oas-ssr-v`）；属性顺序影响输出字节，键用序列化顺序或规范化排序。
+- 缓存键必须包含 `tag` + 属性序列 + `slotHTML` + **实际生效 locale** + 快照版本（`data-oas-ssr-v`）；属性顺序影响输出字节，键用序列化顺序或规范化排序。跨部署持久缓存另需部署命名空间 `cacheNamespace`（见下条 ②）。
 - **不要把仅用于缓存键的 `locale` 回写进 `opts`**：未传 `opts.locale`（含空串）走全局 translator（保留 `registerDefaultMessages()` 叠加与宿主同名语言包定制）；显式传 `locale` 走临时 `config-provider`（内置 `zh-CN` 会装载内置整包、覆盖宿主同名注册）——两者语义不同。需要按请求钉死语言时，应在请求入口显式传 `opts.locale`。
 - `opts.locale` 须为内置语言名或**已注册**的自定义 locale 名：未注册名会回退 `en`，在注册之前不要缓存该请求名（否则注册后仍命中旧的回退缓存）。
-- 快照版本 `'1'` 对应 `SSR_SNAPSHOT_VERSION`（输出内嵌 `data-oas-ssr-v`），库升级递增时同步修改配方里的字面量。
+- ① 进程内缓存键里的快照版本直接引用导出常量 `SSR_SNAPSHOT_VERSION`——它标识 DSD 快照/水合协议格式版本（输出内嵌 `data-oas-ssr-v`），无需硬编码 `'1'`，库升级递增时自动跟随。
+- ② **跨部署持久缓存（Redis / CDN / KV）必须传入 `cacheNamespace`**（如应用构建 ID `process.env.BUILD_ID`、CI commit SHA 或 `@oas-ui/ui` 版本）：组件 patch/minor 升级不改变 `SSR_SNAPSHOT_VERSION`，但可能改变组件模板、样式、文案或 light DOM 同步结果——只按格式版本作键会跨部署命中陈旧 HTML。纯进程内 `Map` 缓存重启即失效，`cacheNamespace` 可留空。
 - 时间相关组件（`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler`）不要缓存，或按时间粒度分桶。
 
 ### Declarative Shadow DOM polyfill（`@oas-ui/ssr/polyfill`）
@@ -115,6 +121,8 @@ const html = await renderToString('oas-button', { type: 'primary' }, '提交', {
 // <oas-button type="primary"><template shadowrootmode="open">…</template>提交</oas-button>
 ```
 
+The package also exports a read-only constant `SSR_SNAPSHOT_VERSION` (currently `'1'`, matching the embedded `data-oas-ssr-v`; safe to import in bare Node) for building host-side cache keys.
+
 Supports on-demand rendering (single / partial / all components) with no style flash on first paint. `locale` accepts the built-in subset plus any custom name (`RenderLocale | (string & {})`); register a custom pack with `registerLocale()` **after** the first `renderToString` call as a best practice (the first render installs the DOM shim and loads the registry, so you don't manage the ordering yourself) — the `@oas-ui/i18n` main entry itself is bare-Node safe (it depends only on the translator core; importing it and calling `registerLocale()` work without a DOM); what needs a DOM (`class extends HTMLElement`, which throws `HTMLElement is not defined` in bare Node) is the `@oas-ui/core` / `@oas-ui/ui` main entries and component modules. Unregistered locales warn once (`devWarn` is silent under `NODE_ENV=production`) and fall back to `en`. See the SSR guide on our docs site.
 
 ### Performance and host-side caching
@@ -124,7 +132,7 @@ Nested DSD is serialized in a **single pass**: each child component's shadow con
 For high-concurrency / large-fragment workloads, add lightweight memoization on the host side (a capacity-bounded `Map`, or `lru-cache`):
 
 ```ts
-import { renderToString } from '@oas-ui/ssr'
+import { renderToString, SSR_SNAPSHOT_VERSION } from '@oas-ui/ssr'
 import type { RenderToStringOptions } from '@oas-ui/ssr'
 import { getLocaleName } from '@oas-ui/i18n'
 
@@ -135,16 +143,20 @@ async function cachedRenderToString(
   attrs: Record<string, string> = {},
   slotHTML = '',
   opts: RenderToStringOptions = {},
+  // Required for cross-deployment persistent caches (Redis / CDN / KV): app build ID /
+  // CI commit SHA / @oas-ui/ui version. A plain in-process Map resets on restart —
+  // the default empty string is fine there.
+  cacheNamespace: string = '',
 ): Promise<string> {
   // The locale goes into the cache key only — never write it back into opts:
   // without opts.locale (empty string included) the call uses the global
   // translator, preserving registerDefaultMessages() and host-registered
   // same-name locale overrides.
   const locale = opts.locale || getLocaleName()
-  // Key = tag + attribute sequence + slotHTML + effective locale + snapshot version
-  // ('1' maps to data-oas-ssr-v / SSR_SNAPSHOT_VERSION — update the literal when the
-  // library bumps it; in-process caches reset on deploy anyway)
-  const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
+  // Key = deploy namespace + snapshot format version + tag + attribute sequence +
+  // slotHTML + effective locale. Reference the exported SSR_SNAPSHOT_VERSION
+  // (it maps to data-oas-ssr-v) instead of hard-coding the literal.
+  const key = JSON.stringify([cacheNamespace, SSR_SNAPSHOT_VERSION, tag, attrs, slotHTML, locale])
   const hit = cache.get(key)
   if (hit !== undefined) return hit
   const html = await renderToString(tag, attrs, slotHTML, opts)
@@ -154,12 +166,13 @@ async function cachedRenderToString(
 }
 ```
 
-Rules:
+Rules (the two-layer cache versioning contract):
 
-- The cache key must include `tag` + attribute sequence + `slotHTML` + the **effective locale** + the snapshot version (`data-oas-ssr-v`); attribute order affects output bytes — key by serialization order or a normalized sort.
+- The cache key must include `tag` + attribute sequence + `slotHTML` + the **effective locale** + the snapshot version (`data-oas-ssr-v`); attribute order affects output bytes — key by serialization order or a normalized sort. Cross-deployment persistent caches additionally need the deploy namespace `cacheNamespace` (see rule ② below).
 - **Do not write the key-only `locale` back into `opts`**: without `opts.locale` (empty string included) the call uses the global translator (preserving `registerDefaultMessages()` overlays and host-registered same-name locale packs); passing an explicit `locale` goes through a temporary `config-provider` (built-in `zh-CN` loads the built-in full pack, overriding a host's same-name registration) — the two paths have different semantics. Pin the language per request by passing `opts.locale` explicitly at the request entry.
 - `opts.locale` must be a built-in language name or a **registered** custom locale name: unregistered names fall back to `en`, so do not cache under a request name before registering it (otherwise the stale fallback entry keeps being served after registration).
-- Snapshot version `'1'` maps to `SSR_SNAPSHOT_VERSION` (embedded as `data-oas-ssr-v`); update the literal in the recipe when the library bumps it.
+- ① For in-process caches, reference the exported `SSR_SNAPSHOT_VERSION` constant directly — it identifies the DSD snapshot/hydration protocol format version (embedded as `data-oas-ssr-v`), so no hard-coded `'1'` and no manual bump tracking when the library increments it.
+- ② **Cross-deployment persistent caches (Redis / CDN / KV) must pass a `cacheNamespace`** (e.g. the app build ID `process.env.BUILD_ID`, the CI commit SHA, or the `@oas-ui/ui` version): component patch/minor upgrades do not change `SSR_SNAPSHOT_VERSION`, but they may change component templates, styles, copy, or light DOM sync results — keying only by the format version serves stale HTML across deployments. A plain in-process `Map` resets on restart, so `cacheNamespace` can stay empty there.
 - Do not cache time-dependent components (`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler`), or bucket by time granularity.
 
 ### Declarative Shadow DOM polyfill (`@oas-ui/ssr/polyfill`)

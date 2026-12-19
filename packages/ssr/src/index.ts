@@ -382,14 +382,15 @@ function isRenderLocale(value: string): value is RenderLocale {
 }
 
 /**
- * 真水合指纹：DSD 快照格式版本。快照语义/结构升级时递增，
- * 旧版本快照在升级后的组件上会因 hydrate() 结构校验不符而回退重渲染（正确性优先）。
+ * SSR（DSD）快照格式版本：嵌入每个快照 shadow 内容最前的 `data-oas-ssr-v`。
+ * 必须与 `@oas-ui/core` 的 `SSR_SNAPSHOT_VERSION` 严格相等（组件 upgrade 时按它做版本闸门，
+ * 由 `src/index.test.ts` 的相等断言锁定）；快照语义变更时两处同步递增。
  *
- * 必须与 `@oas-ui/core` 的 `SSR_SNAPSHOT_VERSION` 严格相等（组件 upgrade 时按它做版本闸门）；
- * 两处漂移会让快照全部退回 render（可用但不水合），由 `src/index.test.ts` 的相等断言锁定。
- * 这里不静态 import core —— core 主入口求值 `class extends HTMLElement`，会破坏本模块的 Node 安全。
+ * 导出给宿主构造 SSR 片段缓存键（避免硬编码字面量），读取本常量不安装 DOM shim、裸 Node 安全。
+ * 注意：本常量仅标识快照格式版本；跨部署持久缓存（Redis / CDN / KV）还须以宿主构建 ID 或
+ * `@oas-ui/ui` 版本作命名空间——组件 patch/minor 升级不改变格式版本，但可能改变渲染输出。
  */
-const SNAPSHOT_FORMAT_VERSION = '1'
+export const SSR_SNAPSHOT_VERSION = '1' as const
 
 /**
  * 生成真水合指纹 meta：嵌入 DSD 快照 shadow 内容最前面（style 之前）。
@@ -397,7 +398,7 @@ const SNAPSHOT_FORMAT_VERSION = '1'
  * 组件 upgrade 时基类据 `data-oas-ssr` 值判定快照归属 tag，命中则跳过 shadow 重建接管。
  */
 function fingerprintFor(tag: string): string {
-  return `<meta data-oas-ssr="${tag}" data-oas-ssr-v="${SNAPSHOT_FORMAT_VERSION}">`
+  return `<meta data-oas-ssr="${tag}" data-oas-ssr-v="${SSR_SNAPSHOT_VERSION}">`
 }
 
 /**

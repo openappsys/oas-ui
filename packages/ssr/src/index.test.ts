@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setLocale } from '@oas-ui/i18n'
-import { renderToString } from './index.js'
+import { renderToString, SSR_SNAPSHOT_VERSION } from './index.js'
 import { ensureShim } from './shim.js'
 
 /**
@@ -93,12 +93,18 @@ describe('@oas-ui/ssr renderToString', () => {
 
   it('快照版本与 @oas-ui/core 的 hydration 版本闸门一致（两处常量不得漂移）', async () => {
     // 渲染器不静态 import core（core 主入口求值 class extends HTMLElement 会破坏 Node 安全），
-    // 版本号是两处字面量——此处用真实快照 + core 导出常量做相等断言，防止只改一处。
+    // 版本号由公开导出常量承载——此处用真实快照 + core 导出常量做相等断言，防止只改一处。
     // 动态 import：core 求值需要 shim 全局（happy-dom 环境已就绪，renderToString 之前也装过 shim）。
-    const { SSR_SNAPSHOT_VERSION } = await import('@oas-ui/core')
-    expect(SSR_SNAPSHOT_VERSION).toBe('1')
-    const snap = await renderToString('oas-button', {}, '确定')
-    expect(snap).toContain(`data-oas-ssr-v="${SSR_SNAPSHOT_VERSION}"`)
+    const { SSR_SNAPSHOT_VERSION: coreVersion } = await import('@oas-ui/core')
+    expect(coreVersion).toBe('1')
+    // 公开导出：@oas-ui/ssr 导出与 @oas-ui/core 版本闸门严格相等，宿主构造缓存键直接引用
+    // 该导出（免硬编码字面量），升级工具升库不会漏改
+    expect(SSR_SNAPSHOT_VERSION).toBe(coreVersion)
+    // 快照内嵌指纹紧跟首个 template 开标签，值即公开导出常量
+    const snap = await renderToString('oas-button', {}, 'x')
+    expect(snap).toContain(
+      `<template shadowrootmode="open"><meta data-oas-ssr="oas-button" data-oas-ssr-v="${SSR_SNAPSHOT_VERSION}">`,
+    )
   })
 
   it('oas-tag：关闭按钮 aria-label 走 locale', async () => {

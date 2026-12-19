@@ -52,7 +52,7 @@ test('SSR 白名单补丁能在真实 index.ts 上同时写入 WHITELIST 与 TAG
   const entryIndex = output.indexOf("'oas-foo-bar':")
   assert.ok(entryIndex > output.indexOf('const TAG_ENTRY'))
   assert.ok(entryIndex < output.indexOf('const tagLoaded'))
-  assert.match(output, /SNAPSHOT_FORMAT_VERSION/)
+  assert.match(output, /export const SSR_SNAPSHOT_VERSION/)
   assert.ok(output.length >= input.length - 2)
 })
 

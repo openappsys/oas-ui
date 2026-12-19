@@ -29,4 +29,17 @@ describe('@oas-ui/ssr 自定义 locale 前置条件（未 bootstrap）', () => {
   it('core barrel 入口在裸 Node 仍因 HTMLElement 求值失败（基类契约未变）', async () => {
     await expect(import('@oas-ui/core')).rejects.toThrow(/HTMLElement is not defined/)
   })
+
+  it('裸 Node 未装 shim 时可动态 import 渲染器读取 SSR_SNAPSHOT_VERSION（零 DOM 副作用）', async () => {
+    // 前置：本进程确无 DOM 全局（shim 未安装）
+    expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
+    // 渲染器主入口顶层只有纯数据导入（i18n 语言包 / 图标集注册 / shim 函数定义），
+    // 动态 import 求值即成功且不安装 DOM shim——宿主在裸 Node 构造 SSR 片段缓存键时
+    // 可直接读取导出常量，无需先触发一次渲染
+    const ssr = (await import('./index.js')) as unknown as Record<string, unknown>
+    expect(typeof ssr.SSR_SNAPSHOT_VERSION).toBe('string')
+    expect((ssr.SSR_SNAPSHOT_VERSION as string).length).toBeGreaterThan(0)
+    // 读取该常量零副作用：HTMLElement 全局仍未被注入（shim 未被触发）
+    expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
+  })
 })

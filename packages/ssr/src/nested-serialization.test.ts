@@ -4,7 +4,7 @@ import { renderToString } from './index.js'
 import { ensureShim } from './shim.js'
 
 /**
- * 嵌套 DSD 序列化：零重解析、单遍零重复读、热路径线性扩展护栏、输出结构兼容基线、共享 document 零残留。
+ * 嵌套 DSD 序列化：零重解析、单遍零重复读与读取数线性确定性证明、灾难兜底、输出结构兼容基线、共享 document 零残留。
  *
  * 背景：嵌套场景（如 oas-space 内 20 个 oas-tag）的 light DOM 序列化采用**单遍字符串直拼**——
  * 每个子组件的 shadowRoot.innerHTML 只序列化一次并直接拼进输出，不再走
@@ -13,18 +13,22 @@ import { ensureShim } from './shim.js'
  *
  * 1. 嵌套序列化阶段零 `document.createElement('template')` 与零 `cloneNode`（确定性断言，旧三段式
  *    实现与克隆版实现必红）；
- * 2. 单遍零重复读：一次嵌套渲染期间 `ShadowRoot.prototype.innerHTML` getter 恰好被读取 21 次
- *    （外层宿主 1 次 + 20 个嵌套子组件各 1 次；重复读回归如恢复三段式往返或预扫描双读必红）；
- * 3. 嵌套热路径线性扩展护栏：4 tag 与 20 tag 同窗口交替采样各 5 次，min20 < 8×min4（线性主判据）
- *    + min20 < 200ms（灾难兜底）。不用小阈值绝对墙钟——自托管共享 runner 多 job 并发 + cgroup
- *    节流下，空闲开发机 min ≈ 5ms 的负载实测可抖到 38~76ms，小阈值必然周期性误红；交替采样使
- *    两组样本暴露于同样的 CPU 抢占/节流窗口，抢占/节流为加性延迟只会压低比值不会放大
- *    （线性实现实测空闲 ≈ 4.6×、高负载超卖 ≈ 5.3×）。实现版本的确定性拦截由用例 1/2 兜底；
+ * 2. 单遍零重复读 + O(N) 线性确定性证明：一次嵌套渲染期间 `ShadowRoot.prototype.innerHTML`
+ *    getter 读取数恰为 N+1（4 tag 树恰好 5 次、20 tag 树恰好 21 次；宿主各 1 次 + 每个子组件各
+ *    1 次；重复读回归如恢复三段式往返或预扫描双读必红）。线性扩展由「读取数随子组件数线性
+ *    增长」确定性承担，不用墙钟比值——墙钟比值在不对称调度下会误红：短样本挤进单个调度
+ *    时间片、长样本撞 CPU 抢占/节流时，任何比值上限都不免疫（共享 runner 高负载下实测曾出现
+ *    min20/min4=20.40× 的纯调度误红，而线性实现空闲 ≈ 4.6×、高负载 ≈ 5.3×）；
+ * 3. 嵌套热路径灾难兜底：min20 < 200ms（min-of-5）宽灾难冒烟，只拦全量桶装载/事件循环阻塞级
+ *    灾难，对齐 index.test.ts 单组件 100ms 宽天花板口径；不承担线性判据（见第 2 点）；
  * 4. 输出结构与旧实现逐字节兼容的语义基线（嵌套 DSD、指纹位置、void 元素、SVG、注释、
  *    特殊字符转义、`<template>` 内容不下钻注入）——这些是行为兼容锁定，新旧实现都必须通过。
  *
  * 与 index.test.ts 的分工：那边覆盖各组件快照语义；本文件专注嵌套序列化的实现方式与性能。
  */
+
+/** 4 个嵌套子 tag（外层 space 1 个 DSD + 内层 tag 各 1 个 DSD = 共 5 个嵌套 DSD） */
+const nested4 = Array.from({ length: 4 }, (_, i) => `<oas-tag color="blue">标签${i}</oas-tag>`).join('')
 
 /** 20 个嵌套子 tag（外层 space 1 个 DSD + 内层 tag 各 1 个 DSD = 共 21 个嵌套 DSD） */
 const nested20 = Array.from({ length: 20 }, (_, i) => `<oas-tag color="blue">标签${i}</oas-tag>`).join('')
@@ -79,12 +83,15 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
     expect(cloneCallCount, `嵌套序列化不应克隆节点（避免实例化组件构造器），实际 ${cloneCallCount} 次`).toBe(0)
   })
 
-  it('嵌套序列化单遍零重复读：一次渲染内 shadowRoot.innerHTML 恰好读取 21 次（宿主 1 + 子组件 20）', async () => {
-    // 确定性拦截「重复读」回归：单遍直拼实现中每个 shadow 内容只经 innerHTML getter 提取一次——
-    // 外层宿主 1 次（主流程）+ 20 个嵌套子组件各 1 次（serializeLightDom 递归）= 21，不多读、不少读。
-    // 任何多余读取（如恢复「shadowRoot.innerHTML → 临时 template 重解析」往返、或序列化前预扫描
-    // 双读）都会使计数翻倍（如 41 次）而必红。计数须在 mockRestore() 之前捕获（restore 会清空
-    // mock.calls 历史，restore 后断言会空转假绿）。
+  it('嵌套序列化单遍零重复读 + O(N) 线性确定性护栏：shadowRoot.innerHTML 读取数恰为 N+1（4 tag=5 次 / 20 tag=21 次）', async () => {
+    // 确定性拦截「重复读」回归 + 线性扩展证明：单遍直拼实现中每个 shadow 内容只经 innerHTML
+    // getter 提取一次——N 个子组件树恰好读取 N+1 次（宿主 1 + 每个子组件 1），不多读、不少读。
+    // 任何多余读取（如恢复「shadowRoot.innerHTML → 临时 template 重解析」往返、序列化前预扫描
+    // 双读）或逐节点重扫/双读/缓存失效都会改变计数而必红；4 tag=5 次 vs 20 tag=21 次的差值
+    // 即「读取数随子组件数线性增长」的确定性证明，零墙钟依赖。不采用墙钟比值作为线性判据：
+    // 不对称调度下会误红——短样本挤进单个调度时间片、长样本撞 CPU 抢占/节流时，任何比值
+    // 上限都不免疫（共享 runner 高负载下实测曾出现 min20/min4=20.40× 的纯调度误红）。
+    // 计数须在 mockRestore() 之前捕获（restore 会清空 mock.calls 历史，restore 后断言会空转假绿）。
     // 预热：确保组件模块与 DOM shim 已就绪，排除首次装载对 spy 计数的干扰
     await renderToString('oas-space', {}, '<oas-tag color="blue">标签</oas-tag>')
     const descriptor = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'innerHTML')
@@ -93,16 +100,25 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
       '前置条件：ShadowRoot.prototype 应自有可配置的 innerHTML getter（DOM shim 实现契约）',
     ).toBe(true)
     const spy = vi.spyOn(ShadowRoot.prototype, 'innerHTML', 'get')
-    let readCount = -1
+    let reads4 = -1
+    let reads20 = -1
     try {
+      await renderToString('oas-space', {}, nested4)
+      reads4 = spy.mock.calls.length
+      // 清空累计计数（保留 getter 替身实现，不 restore）：隔离两次渲染的计数窗口，
+      // 避免 reads20 混入 nested4 的 5 次读数
+      spy.mockClear()
       await renderToString('oas-space', {}, nested20)
-      readCount = spy.mock.calls.length
+      reads20 = spy.mock.calls.length
     } finally {
       spy.mockRestore()
     }
+    expect(reads4, `4 tag 树 shadowRoot.innerHTML 应恰好读取 5 次（宿主 1 + 4 个子组件各 1），实际 ${reads4} 次`).toBe(
+      5,
+    )
     expect(
-      readCount,
-      `单遍序列化期间 shadowRoot.innerHTML 应恰好读取 21 次（外层宿主 1 + 20 个子组件各 1），实际 ${readCount} 次`,
+      reads20,
+      `20 tag 树 shadowRoot.innerHTML 应恰好读取 21 次（宿主 1 + 20 个子组件各 1），实际 ${reads20} 次`,
     ).toBe(21)
   })
 
@@ -114,44 +130,30 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
     expect(html).toContain('子</oas-tag></div>')
   })
 
-  it('嵌套热路径线性扩展护栏：4 tag 与 20 tag 交替采样，min20 < 8×min4 且 min20 < 200ms', async () => {
-    // 为什么不用小阈值绝对墙钟：自托管共享 runner 多 job 并发 + cgroup 节流下，空闲开发机
-    // min ≈ 5ms 的负载实测可抖到 38~76ms，min-of-5 < 30ms 这类小阈值必然周期性误红。
-    // 环境噪声由「同窗口交替采样」吸收：每轮先测 4 tag 再测 20 tag，两组样本暴露于同样的
-    // CPU 抢占/节流条件——抢占/节流为加性延迟，只会压小 min20/min4 比值、不会放大
-    // （线性扩展实测空闲 ≈ 4.6×、高负载超卖 ≈ 5.3×）。实现版本的确定性拦截由
-    // 「createElement('template')=0 + cloneNode=0 + shadowRoot.innerHTML 读取=21 次」三个用例兜底，
-    // 本用例只拦截数量级灾难（如恢复 O(N²) 逐子组件解析往返，实测比值 ≥ 8.2× 必红）。
-    const nested4 = Array.from({ length: 4 }, (_, i) => `<oas-tag color="blue">标签${i}</oas-tag>`).join('')
-    // 预热各 2 次（模块已装载，此处只为稳定 JIT/缓存）
-    await renderToString('oas-space', {}, nested4)
-    await renderToString('oas-space', {}, nested4)
+  it('嵌套热路径灾难兜底：20 tag min-of-5 < 200ms（只拦装载/阻塞级灾难）', async () => {
+    // 线性扩展判据已由「shadowRoot.innerHTML 读取数 = N+1」确定性承担（见单遍零重复读用例），
+    // 本用例不再用墙钟比值：不对称调度下比值上限并不安全——短样本挤进单个调度时间片、
+    // 长样本撞 CPU 抢占/节流时任何比值都会失真（共享 runner 高负载下实测曾出现
+    // min20/min4=20.40× 的纯调度误红；线性实现本身空闲 ≈ 4.6×、高负载 ≈ 5.3×）。
+    // 这里只保留宽灾难冒烟：拦截全量桶装载/事件循环阻塞级灾难。宽天花板对齐
+    // index.test.ts 单组件 100ms 口径（21 组件树 ×2 留余量）；共享 runner 高负载下
+    // 最差单样本实测 76ms，min-of-5 仍有 >2.5× 余量，不因绝对墙钟周期性误红。
+    // 预热 2 次（模块已装载，此处只为稳定 JIT/缓存）
     await renderToString('oas-space', {}, nested20)
     await renderToString('oas-space', {}, nested20)
-    // 交替采样 5 轮：每轮先测 1 次 4-tag 再测 1 次 20-tag（同窗口共享 CPU 抢占/节流环境）
-    const samples4: number[] = []
     const samples20: number[] = []
     for (let round = 0; round < 5; round++) {
       const t0 = performance.now()
-      await renderToString('oas-space', {}, nested4)
-      samples4.push(performance.now() - t0)
-      const t1 = performance.now()
       await renderToString('oas-space', {}, nested20)
-      samples20.push(performance.now() - t1)
+      samples20.push(performance.now() - t0)
     }
-    const min4 = Math.min(...samples4)
     const min20 = Math.min(...samples20)
-    const ratio = min20 / min4
-    const detail = `samples4=[${samples4.map((s) => s.toFixed(2)).join('/')}ms] samples20=[${samples20
-      .map((s) => s.toFixed(2))
-      .join('/')}ms] min20/min4=${ratio.toFixed(2)}×`
-    // 线性扩展主判据：20/4 = 5× 数据量，线性实现加固定调用开销实测 ≈ 4.6~5.3×；
-    // 8× 上限留足余量，O(N²) 退化必红
-    expect(min20, `嵌套序列化应保持线性扩展（20 tag vs 4 tag），${detail}；min20 应 < 8×min4`).toBeLessThan(8 * min4)
-    // 灾难性退化兜底：只拦截全量桶装载/事件循环阻塞级灾难。宽天花板对齐 index.test.ts
-    // 单组件 100ms 口径（21 组件树 ×2 留余量）；共享 runner 高负载下最差单样本实测 76ms，
-    // min-of-5 仍有 >2.5× 余量，不因绝对墙钟周期性误红
-    expect(min20, `嵌套序列化灾难兜底：min20=${min20.toFixed(2)}ms 应 < 200ms，${detail}`).toBeLessThan(200)
+    expect(
+      min20,
+      `嵌套序列化灾难兜底：min20=${min20.toFixed(2)}ms（samples=[${samples20
+        .map((s) => s.toFixed(2))
+        .join('/')}ms]）应 < 200ms`,
+    ).toBeLessThan(200)
   })
 
   it('三层嵌套：layout 多 tag 与 empty 的 DSD 结构完整、指纹位于各子组件 shadow 内容最前', async () => {

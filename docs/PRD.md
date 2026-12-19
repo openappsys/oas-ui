@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：SSR 快照版本常量导出与宿主缓存命名空间契约
+
+- 形态：`@oas-ui/ssr` 导出只读常量 `SSR_SNAPSHOT_VERSION`（当前 `'1'`，与 `@oas-ui/core` 水合版本闸门严格相等、与快照内嵌 `data-oas-ssr-v` 一致，裸 Node 安全），消除宿主 SSR 片段缓存键里的魔法字符串；README「性能与宿主侧缓存」配方更新为两层缓存版本契约——进程内缓存键直接引用该导出常量，跨部署持久缓存（Redis / CDN / KV）键还须加宿主部署命名空间 `cacheNamespace`（应用构建 ID / CI commit SHA / `@oas-ui/ui` 版本）；`@oas-ui/ssr` README（中英）、文档站 SSR 指南（中英）与产品档案 SSR 页同步。
+- 边界与不做项：库不内置片段缓存（`Map` / TTL / worker 池 / CDN 编排），渲染器保持无状态纯函数，编排属宿主职权；不改快照格式与 `data-oas-ssr-v` 现值 `'1'`（本批只导出既有常量，不递增）；不给 `@oas-ui/ui` 新增 `./package.json` 导出。
+- 验收：`index.test.ts` 断言 `@oas-ui/ssr` 导出与 `@oas-ui/core` 的 `SSR_SNAPSHOT_VERSION` 严格相等、快照首个 DSD 模板紧跟 `data-oas-ssr-v` 指纹且值即导出常量；`locale-bootstrap-before.test.ts` 断言未装 shim 的裸 Node 动态 import 读取该常量为非空字符串且 `HTMLElement` 全局保持 undefined（零 shim 副作用）；`docs:check` / `ssr:check` / `llms:check` 全绿。
+
+---
+
 ## 未发布：Tailwind v4 token 桥与 CSS 变量部件元数据
 
 - 形态：① **Tailwind v4 桥**：新增 `@oas-ui/theme/tailwind.css`（`@theme reference inline`），将 14 语义色、5 圆角、7 间距档、5 字号映射到既有 `--oas-*` token；间距档按 Tailwind 标准像素（4/8/12/16/20/24/32px）对齐 `--oas-space-1/2/3/4/4_5/5/6`，单测锁定解析像素；`reference inline` 不重复发变量、工具类内联引用底层 token，暗色/高对比/嵌套作用域自动跟随。② **CSS 变量元数据**：`api:scan` 为 `cssVars` 推导 `visibility`（public/private）、`derived` + `formula`、`defaultToken`，同步进 `api-manifest` 与 `custom-elements.json`；`## API` CSS 变量表过滤 private、标注「派生」。③ **部件视觉属性**：扫描 `part` 并静态推导 `visualProps`（关联公开属性），写入 CEM 并为已有 Parts 表补列。

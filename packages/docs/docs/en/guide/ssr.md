@@ -643,7 +643,7 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   stateless pure function; for high-concurrency or large-fragment workloads,
   wrap it on the host side with a capacity-bounded `Map` or `lru-cache` (see
   "Performance and host-side caching" in the `@oas-ui/ssr` README for the full
-  typed `cachedRenderToString` recipe). Two key rules: ① **never write the
+  typed `cachedRenderToString` recipe). Three key rules: ① **never write the
   key-only `locale` (`opts.locale || getLocaleName()`) back into `opts`** —
   without `opts.locale` (empty string included) the call uses the global
   translator (preserving `registerDefaultMessages()` overlays and
@@ -652,9 +652,16 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   full pack, overriding a host's same-name registration); pin the language per
   request by passing `opts.locale` at the request entry. ② `opts.locale` must
   be a built-in name or a **registered** custom name (unregistered names fall
-  back to `en`, so do not cache under a request name before registering it);
-  update the snapshot-version literal in the key when the library bumps
-  `SSR_SNAPSHOT_VERSION`.
+  back to `en`, so do not cache under a request name before registering it).
+  ③ Reference the `SSR_SNAPSHOT_VERSION` constant exported by `@oas-ui/ssr`
+  in the key directly (no hard-coded literal); cross-deployment persistent
+  caches (Redis / CDN / KV) must additionally prefix the key with the app
+  build ID (e.g. `process.env.BUILD_ID`) or the `@oas-ui/ui` version — that
+  is, the `cacheNamespace` parameter of the host's cache wrapper function
+  (see the 5th parameter of the recipe in the `@oas-ui/ssr` README;
+  `renderToString` itself has no such option). Component patch/minor
+  upgrades do not change the snapshot format version but may change rendered
+  output; the namespace isolates deployments from stale cached HTML.
 - **Do not cache time-dependent components** (or bucket by time
   granularity): `oas-relative-time` / `oas-countdown` / `oas-calendar` /
   `oas-date-picker` / `oas-gantt` / `oas-scheduler` render output that
