@@ -2,6 +2,7 @@
 
 ## [未发布]
 
+- **test(ui)：容器查询守卫与共享 RO 防回归强化、捏合放大（`scale>1`）浮层夹取判别测试**：① 容器查询跨目录共享登记从「`.some()` 放行」升级为「消费制校验」——缺理由（空白/空串/缺省）不再静默豁免，同目录冗余、完全重复、声明/查询已删等两侧均未消费的登记报 `stale`，兼容 1 声明 N 查询扇出 / N 声明 1 查询扇入 / 声明目录已自配对；② `container-breakpoint` 补「同帧 12 个混合 entry 先集中读再集中写」与「同容器 8 订阅者共享缓存零重复 `gBCR`」防读写交错回归；③ `floating` 补 `scale=2` 同矩形单测（含真实 `scale=1` 对照与 `afterEach` 卸桩兜底）与三引擎 e2e 精确几何断言（`right/bottom` 钳制不变量 + `left/top ±2px`，拦截忽略 `offsetLeft/offsetTop` 回归）；零生产代码与阈值改动
 - **test(a11y)：NVDA 真实读屏走查补充 `citation` / `image-preview` / `drag-inertia` 场景（40 → 43）**：覆盖引用触发器展开语义与卡内来源链接播报（中英双语）、图片预览浮层关闭钮播报与点图关闭焦点归还、拖拽惯性滑行终值与 live 区坐标播报；语音比对归一化连字符（NVDA 合成器将 `OAS-UI` 读作 `OAS UI`），DOM/ARIA 硬断言保持严格；Chromium 与 Firefox（IA2）真实 NVDA 增量各 4 条记录（合计 8/8）实跑通过
 - **test(e2e)：`drag` / `floating-panel` / `overlay-z-registry` 补交互期 console/pageerror 零告警闭环并修复 `dt=1ms` 用例舞台压缩抖动**：`helpers.ts` 新增共享 `captureConsole` / `expectConsoleClean`（仅精确豁免 GA 与 Firefox 引擎级 `scroll-linked positioning` 提示）；`dt=1ms` 用例舞台设 `1600px` 并解除 demo flex 容器的 `flex-shrink` / `max-width` 压缩（原 inline width 被压回 574px 致高负载掉帧贴边），加舞台真实宽度 ≥1590 护栏断言，Firefox 30 连跑与三引擎全绿
 - **chore(biome)：`$schema` 对齐 CLI `2.6.10`**：消除 `format:check` 常驻配置版本迁移提示（仅版本号变更，规则零改动）
