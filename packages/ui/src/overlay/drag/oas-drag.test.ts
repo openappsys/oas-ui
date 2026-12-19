@@ -668,6 +668,50 @@ describe('OAS drag 自由拖拽浮块', () => {
     raf.flush(1)
     expect(el.position.x, '首帧滑行位移 = (100/70) × 16 × 0.95').toBeCloseTo(300 + (100 / 70) * 16 * 0.95, 1)
   })
+
+  it('竖直向下快甩（clientX ≠ clientY 起拖）：vy 为正向下方，横向零位移', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 80, 40)
+    // Y 轴采样器首点若误用 clientX=400：vy = (132-400)/16 = -16.75 px/ms（向上瞬移撞顶）；
+    // 正确口径 vy = (132-100)/16 = +2 px/ms（向下）
+    el.dispatchEvent(pointerAt('pointerdown', 400, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 400, 132, 16))
+    el.dispatchEvent(pointerAt('pointerup', 400, 132, 16))
+    expect(el.hasAttribute('data-coasting'), '竖直快甩进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '横向无位移').toBe(0)
+    expect(el.position.y, '首帧纵向位移 = 2 × 16 × 0.95 = 30.4px（向下）').toBeCloseTo(32 + 2 * 16 * 0.95, 1)
+  })
+
+  it('axis="y" 竖直快甩：vy = +3 px/ms，横向保持 0', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '', axis: 'y' })
+    stubRect(el, 0, 0, 80, 40)
+    el.dispatchEvent(pointerAt('pointerdown', 400, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 410, 148, 16))
+    el.dispatchEvent(pointerAt('pointerup', 410, 148, 16))
+    expect(el.hasAttribute('data-coasting'), 'axis=y 快甩进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, 'axis=y 横向不得位移').toBe(0)
+    expect(el.position.y, '首帧纵向位移 = 3 × 16 × 0.95 = 45.6px（向下）').toBeCloseTo(48 + 3 * 16 * 0.95, 1)
+  })
+
+  it('斜拖转弯末段横向停住：vx 如实取 0 不回退旧窗口（横向不甩出）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 40, 20)
+    // 末段 16ms 横向位移 0（转弯停住）：segment vx=0 是真实停住；
+    // 不得回退 window（(100-0)/32 = 3.125 px/ms）导致松手后向右甩出
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 100, 50, 16))
+    el.dispatchEvent(pointerAt('pointermove', 100, 100, 32))
+    el.dispatchEvent(pointerAt('pointerup', 100, 100, 36))
+    expect(el.hasAttribute('data-coasting'), '纵向仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '横向已停住：不得继承旧窗口速度').toBe(100)
+    expect(el.position.y, '纵向首帧 = (50/16) × 16 × 0.95 = 47.5px（向下）').toBeCloseTo(100 + 50 * 0.95, 1)
+  })
 })
 
 // ---------------------------------------------------------------------------
