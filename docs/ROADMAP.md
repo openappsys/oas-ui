@@ -27,6 +27,7 @@
 | [**Shadow DOM 共享样式表迁移**](./PRD.md#未发布shadow-dom-共享样式表adoptedstylesheets迁移) | core 共享 sheet + OASElement 置换 + portal 同步 + DSD 兼容 | ✅ |
 | [**image 预览点图动作与遮罩开关**](./PRD.md#未发布oas-image-预览点图动作与遮罩开关) | preview-image-action 四模式 + preview-mask-closable + 拖拽守卫 | ✅ |
 | [**SSR 快照版本常量与缓存命名空间**](./PRD.md#未发布ssr-快照版本常量导出与宿主缓存命名空间契约) | 导出 SSR_SNAPSHOT_VERSION + 跨部署缓存命名空间契约 | ✅ |
+| [**SSR 闭环与组件格式化上下文**](./PRD.md#未发布ssr-序列化闭环与组件格式化上下文显性化) | 版本单源 + 前缀/重试/缓存边界 + table/rate locale·时区 + tabs 插槽脏标记 | ✅ |
 
 ## v2.7.1（2026-12-09）
 

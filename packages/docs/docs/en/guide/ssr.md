@@ -668,6 +668,14 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   depends on the render moment (relative-time text, the today line,
   default view dates) — caching freezes the clock. All other whitelisted
   components render time-independently.
+- **Hidden global state and trust boundary**: the cache key does not cover
+  hidden global state — i18n copy overrides (`registerDefaultMessages()` /
+  same-name `registerLocale()`), dynamic icon registration (`registerIcon` /
+  `registerIconAlias` / `registerIconLibrary`), the process default ICU
+  locale, and `TZ` changes all alter rendered output; persistent caches must
+  bump these revisions into `cacheNamespace`. `slotHTML` is unsanitized raw
+  HTML (parsed as-is), so callers are responsible for passing trusted
+  content or sanitizing it first.
 - **No built-in caching or process architecture**: fragment caching
   (including render-at-write), CDN orchestration, and worker pools are
   the host's territory — the same boundary mainstream framework render

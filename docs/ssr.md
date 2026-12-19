@@ -83,7 +83,7 @@ const html = await renderToString('oas-button', { type: 'primary', size: 'large'
 
 **为什么 async**：组件类求值依赖全局 DOM shim（`class extends HTMLElement` 需要 `HTMLElement` / `customElements` 已就位），静态 import 会提前求值、无法保证「先装 shim 再装载组件」的顺序，故首次调用时动态装载组件模块（shim 先就位）；模块加载后缓存，后续调用开销仅为渲染本身。
 
-**快照版本与缓存键**：`@oas-ui/ssr` 导出只读常量 `SSR_SNAPSHOT_VERSION`（当前 `'1'`，与 `@oas-ui/core` 的水合版本闸门严格相等、与快照内嵌 `data-oas-ssr-v` 一致，读取不安装 DOM shim、裸 Node 安全），宿主构造缓存键时应直接引用该导出、避免硬编码字面量。两层键契约：进程内缓存键含 `SSR_SNAPSHOT_VERSION` 即可（重启自然失效）；跨部署持久缓存（Redis / CDN / KV）还须以应用构建 ID（如 `process.env.BUILD_ID`）或 `@oas-ui/ui` 版本作前缀——即宿主缓存包装函数的 `cacheNamespace` 参数（见 `@oas-ui/ssr` README 配方第 5 参，`renderToString` 本身无此选项）——组件 patch/minor 升级不改变快照格式版本，但可能改变模板、样式、文案或 light DOM 同步输出，命名空间隔离防止跨部署命中陈旧 HTML。完整 `cachedRenderToString` 配方见 `@oas-ui/ssr` README「性能与宿主侧缓存」。
+**快照版本与缓存键**：`@oas-ui/ssr` 导出只读常量 `SSR_SNAPSHOT_VERSION`（当前 `'1'`，与 `@oas-ui/core` 的水合版本闸门严格相等、与快照内嵌 `data-oas-ssr-v` 一致，读取不安装 DOM shim、裸 Node 安全），宿主构造缓存键时应直接引用该导出、避免硬编码字面量。两层键契约：进程内缓存键含 `SSR_SNAPSHOT_VERSION` 即可（重启自然失效）；跨部署持久缓存（Redis / CDN / KV）还须以应用构建 ID（如 `process.env.BUILD_ID`）或 `@oas-ui/ui` 版本作前缀——即宿主缓存包装函数的 `cacheNamespace` 参数（见 `@oas-ui/ssr` README 配方第 5 参，`renderToString` 本身无此选项）——组件 patch/minor 升级不改变快照格式版本，但可能改变模板、样式、文案或 light DOM 同步输出，命名空间隔离防止跨部署命中陈旧 HTML。缓存键不含隐性全局态：i18n 文案覆盖（`registerDefaultMessages()` / 同名 `registerLocale()`）、动态图标注册（`registerIcon` / `registerIconAlias` / `registerIconLibrary`）、进程默认 ICU locale 与 `TZ` 环境变量变更均会改变输出，持久缓存须将这些 revision bump 进 `cacheNamespace`。完整 `cachedRenderToString` 配方见 `@oas-ui/ssr` README「性能与宿主侧缓存」。另注意信任边界：`slotHTML` 为未净化原始 HTML（按原始标记解析），调用方负责内容可信或先自行净化；`attrs` 键须为可信属性名。
 
 > 注意：DSD 模板由浏览器 **HTML 解析器**附加 shadow root，`innerHTML` 等运行时字符串注入不会触发附加。产出字符串应经由 SSR 输出流（服务端渲染的 HTML 响应）送达浏览器。
 >

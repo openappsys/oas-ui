@@ -4,6 +4,20 @@ import { renderToString, SSR_SNAPSHOT_VERSION } from './index.js'
 import { ensureShim } from './shim.js'
 
 /**
+ * ensureTag 失败重试用例的模块级开关：首次动态装载 `@oas-ui/ui/feedback/empty`（oas-empty
+ * 目录入口）时模拟失败（factory throw → import reject），随后恢复走 importActual 真实模块。
+ * 默认 false 时 factory 与真实模块行为完全一致，不影响本文件其他用例。
+ */
+const emptyModuleState = vi.hoisted(() => ({ failFirst: false }))
+
+vi.mock('@oas-ui/ui/feedback/empty', async () => {
+  if (emptyModuleState.failFirst) {
+    throw new Error('[oas-ui/ssr test] simulated component module load failure')
+  }
+  return await vi.importActual('@oas-ui/ui/feedback/empty')
+})
+
+/**
  * @oas-ui/ssr 渲染器单测。
  *
  * 说明：renderToString 为 async——首次调用时先装 happy-dom DOM shim，再按 tag 动态 import
@@ -60,6 +74,24 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(customElements.get('oas-modal')).toBeUndefined()
   })
 
+  it('ensureTag 动态装载失败不缓存 rejected promise：失败后可重试', async () => {
+    // 回归锁定：tagLoaded 缓存的装载 Promise 失败时必须清理（对齐 ensureI18nReady /
+    // ensureLocalePack 的失败重置口径）——否则首次装载失败后，同进程后续对该 tag 的
+    // 所有渲染都直接命中 rejected promise、永久失败，进程只能整体报废。
+    emptyModuleState.failFirst = true
+    // 清空模块注册表缓存，让下一次动态 import 重新求值 mock factory（触发模拟失败）
+    vi.resetModules()
+    // vitest 会把 mock factory 的 throw 包装为「There was an error when mocking a module」，
+    // 故只断言 rejects 不匹配具体文案
+    await expect(renderToString('oas-empty', {}, '')).rejects.toThrow(/mocking a module|simulated component/)
+    // 恢复真实模块重试：修复后 tagLoaded 不残留 rejected promise，重新装载成功；
+    // 缺陷形态下 cached rejected promise 被直接返回，本行 rejects 导致用例红
+    emptyModuleState.failFirst = false
+    const html = await renderToString('oas-empty', {}, '')
+    expect(html).toContain('<template shadowrootmode="open">')
+    expect(html).toContain('<meta data-oas-ssr="oas-empty" data-oas-ssr-v="1">')
+  })
+
   it('oas-button：DSD 快照 + light DOM slot 文本 + 宿主属性', async () => {
     const html = await renderToString('oas-button', { type: 'primary', size: 'large' }, '提交')
     expect(html).toContain('<template shadowrootmode="open">')
@@ -91,15 +123,20 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(empty).toContain('<meta data-oas-ssr="oas-empty" data-oas-ssr-v="1">')
   })
 
-  it('快照版本与 @oas-ui/core 的 hydration 版本闸门一致（两处常量不得漂移）', async () => {
-    // 渲染器不静态 import core（core 主入口求值 class extends HTMLElement 会破坏 Node 安全），
-    // 版本号由公开导出常量承载——此处用真实快照 + core 导出常量做相等断言，防止只改一处。
-    // 动态 import：core 求值需要 shim 全局（happy-dom 环境已就绪，renderToString 之前也装过 shim）。
+  it('快照版本三方相等：ssr 导出 ≡ core 主入口 ≡ core/ssr-version（单一真相源不得漂移）', async () => {
+    // 版本常量单一真相源在 @oas-ui/core/ssr-version（零 DOM 依赖纯常量模块）：
+    // core 主入口（hydration 版本闸门）与 @oas-ui/ssr（服务端指纹）都从它 re-export。
+    // 三方相等断言兜底防「绕过单源硬编码字面量」回归；同时用真实快照锁定内嵌指纹值。
+    // 动态 import：core 主入口求值 class extends HTMLElement 需要 shim 全局
+    // （happy-dom 环境已就绪，renderToString 之前也装过 shim）；core/ssr-version 子路径
+    // 本身零 DOM 依赖，裸 Node 亦可求值（见 locale-bootstrap-before.test.ts）。
     const { SSR_SNAPSHOT_VERSION: coreVersion } = await import('@oas-ui/core')
+    const { SSR_SNAPSHOT_VERSION: subpathVersion } = await import('@oas-ui/core/ssr-version')
     expect(coreVersion).toBe('1')
-    // 公开导出：@oas-ui/ssr 导出与 @oas-ui/core 版本闸门严格相等，宿主构造缓存键直接引用
+    expect(subpathVersion).toBe(coreVersion)
+    // 公开导出：@oas-ui/ssr 导出与单一真相源严格相等，宿主构造缓存键直接引用
     // 该导出（免硬编码字面量），升级工具升库不会漏改
-    expect(SSR_SNAPSHOT_VERSION).toBe(coreVersion)
+    expect(SSR_SNAPSHOT_VERSION).toBe(subpathVersion)
     // 快照内嵌指纹紧跟首个 template 开标签，值即公开导出常量
     const snap = await renderToString('oas-button', {}, 'x')
     expect(snap).toContain(

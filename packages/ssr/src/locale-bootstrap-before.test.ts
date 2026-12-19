@@ -33,7 +33,7 @@ describe('@oas-ui/ssr 自定义 locale 前置条件（未 bootstrap）', () => {
   it('裸 Node 未装 shim 时可动态 import 渲染器读取 SSR_SNAPSHOT_VERSION（零 DOM 副作用）', async () => {
     // 前置：本进程确无 DOM 全局（shim 未安装）
     expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
-    // 渲染器主入口顶层只有纯数据导入（i18n 语言包 / 图标集注册 / shim 函数定义），
+    // 渲染器主入口顶层只有纯数据导入（i18n 语言包 / 图标集注册 / shim 函数定义 / core 版本常量），
     // 动态 import 求值即成功且不安装 DOM shim——宿主在裸 Node 构造 SSR 片段缓存键时
     // 可直接读取导出常量，无需先触发一次渲染
     const ssr = (await import('./index.js')) as unknown as Record<string, unknown>
@@ -41,5 +41,20 @@ describe('@oas-ui/ssr 自定义 locale 前置条件（未 bootstrap）', () => {
     expect((ssr.SSR_SNAPSHOT_VERSION as string).length).toBeGreaterThan(0)
     // 读取该常量零副作用：HTMLElement 全局仍未被注入（shim 未被触发）
     expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
+  })
+
+  it('裸 Node 可直接 import @oas-ui/core/ssr-version（版本常量单一真相源，零 DOM 依赖）', async () => {
+    // 前置：本进程确无 DOM 全局（shim 未安装）
+    expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
+    // 单一真相源子路径是纯常量模块：不依赖 core barrel（barrel 求值 HTMLElement 基类会失败）、
+    // 不安装 DOM shim——裸 Node 下直接求值成功，供宿主在无 DOM 进程构造缓存键
+    const version = (await import('@oas-ui/core/ssr-version')) as unknown as Record<string, unknown>
+    expect(typeof version.SSR_SNAPSHOT_VERSION).toBe('string')
+    expect((version.SSR_SNAPSHOT_VERSION as string).length).toBeGreaterThan(0)
+    // 零副作用：HTMLElement 全局仍未被注入（shim 未被触发）
+    expect((globalThis as { HTMLElement?: unknown }).HTMLElement).toBeUndefined()
+    // 与渲染器导出常量同源相等（同进程内两路 import 指向同一模块实例）
+    const ssr = (await import('./index.js')) as unknown as Record<string, unknown>
+    expect(ssr.SSR_SNAPSHOT_VERSION).toBe(version.SSR_SNAPSHOT_VERSION)
   })
 })

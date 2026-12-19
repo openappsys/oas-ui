@@ -93,6 +93,7 @@ import type { Locale } from '@oas-ui/i18n'
 // 服务端注册内置图标集：图标库 opt-in 后，组件动态图名需内置集在场才能渲染；
 // 服务端（DSD 快照）与客户端全量入口保持一致——否则 <oas-icon name>/icon="check" 等快照为空。
 import '@oas-ui/icons/register'
+import { SSR_SNAPSHOT_VERSION } from '@oas-ui/core/ssr-version'
 import { ensureShim } from './shim.js'
 
 /**
@@ -383,15 +384,17 @@ function isRenderLocale(value: string): value is RenderLocale {
 
 /**
  * SSR（DSD）快照格式版本：嵌入每个快照 shadow 内容最前的 `data-oas-ssr-v`。
- * 必须与 `@oas-ui/core` 的 `SSR_SNAPSHOT_VERSION` 严格相等（组件 upgrade 时按它做版本闸门，
- * 由 `src/index.test.ts` 的相等断言锁定）；快照语义变更时两处同步递增。
+ * 单一真相源在 `@oas-ui/core/ssr-version`（零 DOM 依赖、裸 Node 安全的纯常量模块），
+ * core 客户端水合闸门（oas-element）与服务端指纹共同引用它——两处不可能漂移
+ * （`src/index.test.ts` 仍有三方相等断言兜底）；快照语义/结构变更时递增该常量。
  *
- * 导出给宿主构造 SSR 片段缓存键（避免硬编码字面量），读取本常量不安装 DOM shim、裸 Node 安全。
- * 注意：本常量仅标识快照格式版本；跨部署持久缓存（Redis / CDN / KV）还须以宿主构建 ID 或
- * `@oas-ui/ui` 版本作命名空间——组件 patch/minor 升级不改变格式版本，但可能改变渲染输出。
+ * 导出给宿主构造 SSR 片段缓存键（避免硬编码字面量），读取本常量不安装 DOM shim、裸 Node 安全：
+ * 本模块对 `@oas-ui/core` 的静态依赖仅限该纯常量子路径，不经过求值 `class extends HTMLElement`
+ * 的 core 主入口。注意：本常量仅标识快照格式版本；跨部署持久缓存（Redis / CDN / KV）还须以
+ * 宿主构建 ID 或 `@oas-ui/ui` 版本作命名空间——组件 patch/minor 升级不改变格式版本，
+ * 但可能改变渲染输出。
  */
-export const SSR_SNAPSHOT_VERSION = '1' as const
-
+export { SSR_SNAPSHOT_VERSION }
 /**
  * 生成真水合指纹 meta：嵌入 DSD 快照 shadow 内容最前面（style 之前）。
  * meta 元素在 shadow 内无副作用（UA 样式 display:none，不影响布局），
@@ -619,7 +622,15 @@ function ensureTag(tag: string): Promise<void> {
   }
   // 必须先装 shim：组件类求值需要全局 HTMLElement/customElements 已就位
   ensureShim()
-  const loading = import(spec).then(() => undefined)
+  const loading = import(spec)
+    .then(() => undefined)
+    .catch((e) => {
+      // 装载失败不缓存 rejected promise：失败后重置，后续请求可重试
+      // （对齐 ensureI18nReady / ensureLocalePack 口径；否则首次装载失败会让该 tag
+      // 在本进程内永久失败）
+      if (tagLoaded.get(tag) === loading) tagLoaded.delete(tag)
+      throw e
+    })
   tagLoaded.set(tag, loading)
   return loading
 }
@@ -818,6 +829,8 @@ export async function renderToString(
     // panel 加 hidden、checkbox-group 给子项同步 checked），而非原始 slotHTML 入参；
     // 序列化在字符串直拼时完成，不经「解析回 DOM」往返
     const lightHtml = serializeLightDom(el)
+    // 前瞻：若基类未来启用 shadowrootdelegatesfocus / shadowrootclonable / shadowrootserializable
+    // 等声明式 shadow 属性，此处模板属性、@oas-ui/ssr/polyfill 映射与 SSR_SNAPSHOT_VERSION 须三者同步递增
     return `<${tagName}${attrsHtml.join('')}><template shadowrootmode="open">${fingerprintFor(tagName)}${shadowHtml}</template>${lightHtml}</${tagName}>`
   } finally {
     // try/finally 清理本次调用的临时 DOM（含异常中断路径），绝不把 provider / 目标宿主留在共享 document
@@ -861,10 +874,21 @@ async function ensureNestedTags(slotHTML: string): Promise<void> {
 let lightDomSerializer: XMLSerializer | null = null
 
 /**
+ * 元素标签名（带命名空间前缀时保留前缀）：SVG/MathML 命名空间内的 XML 风格标签（如
+ * `<foo:bar>`）的 `prefix` 非空，序列化开/闭标签都须保留 `foo:`——只取 `localName` 会
+ * 输出 `<bar></bar>`，输入输出不对称且破坏浏览器端命名空间语义。HTML 元素与 SVG 驼峰
+ * 元素（foreignObject / linearGradient）`prefix` 恒为 null，返回小写/原大小写 localName，
+ * 行为与既有实现一致。
+ */
+function qualifiedTagName(el: Element): string {
+  return el.prefix ? `${el.prefix}:${el.localName}` : el.localName
+}
+
+/**
  * 取宿主开标签：由 el 自身属性表直拼（免 cloneNode——克隆已 upgrade 的自定义元素会执行
  * 其构造器，happy-dom 下 new 一个带 shadowRoot 的废弃实例，引入潜在的构造器全局副作用）。
- * 属性值仅转义 & 与 "（对齐 HTML 序列化规范，< / > 与 NBSP 原样保留）；根宿主开标签仍用
- * 既有 4 字符 `escapeAttr` 完整转义防 < / > 逃逸，两处口径不同属有意设计。
+ * 属性值仅转义 & 与 "——对齐 happy-dom HTML 属性序列化口径（仅转义 `&` 与 `"`，NBSP 原样保留）；
+ * 根宿主开标签仍用既有 4 字符 `escapeAttr` 完整转义防 < / > 逃逸，两处口径不同属有意设计。
  */
 function serializeOpenTag(el: Element): string {
   let attrs = ''
@@ -873,7 +897,7 @@ function serializeOpenTag(el: Element): string {
     if (!attr) continue
     attrs += ` ${attr.name}="${attr.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`
   }
-  return `<${el.localName}${attrs}>`
+  return `<${qualifiedTagName(el)}${attrs}>`
 }
 
 /**
@@ -897,12 +921,12 @@ function serializeLightDom(parent: Element): string {
     const shadowHtml = (child as HTMLElement).shadowRoot?.innerHTML ?? ''
     if (shadowHtml !== '') {
       const childTag = child.tagName.toLowerCase()
-      const closeTag = `</${child.localName}>`
+      const closeTag = `</${qualifiedTagName(child)}>`
       out += `${serializeOpenTag(child)}<template shadowrootmode="open">${fingerprintFor(childTag)}${shadowHtml}</template>${serializeLightDom(child)}${closeTag}`
     } else if (child.children.length === 0) {
       out += child.outerHTML
     } else {
-      const closeTag = `</${child.localName}>`
+      const closeTag = `</${qualifiedTagName(child)}>`
       out += `${serializeOpenTag(child)}${serializeLightDom(child)}${closeTag}`
     }
   }

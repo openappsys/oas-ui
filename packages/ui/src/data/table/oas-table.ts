@@ -29,6 +29,7 @@ import {
   type ExportFormat,
 } from './oas-table-export.js'
 import { devWarn } from '../../shared/dev-warn.js'
+import { createCellFormatResolver, datePartInTimezone, type CellFormatContext } from '../../shared/timezone-date.js'
 // slot 模板双形态克隆（静态 HTML 在 template.content；Vue 等 CSR 直插元素 childNodes）
 import { cloneSlotContent } from '../../shared/slot-template.js'
 // 行键计算（数据层工具，row-key 缺失时按行对象缓存 JSON.stringify 回退，见模块注释）
@@ -1036,6 +1037,10 @@ export class OASTableBase extends OASElement {
       'render-chunk',
       // 过滤面板/单元格浮层挂载：portal（缺省 on，off 回退原位）
       'portal',
+      // type 列数值格式化的生效 locale（自身 > provider > 全局，非法标签安全回落；详见 shared/element-locale）
+      'locale',
+      // date 列时区（IANA 名）：缺省 = 本地时区零破坏；显式设置跨时区确定（SSR 水合一致）；非法回退 + devWarn 一次
+      'timezone',
     ]
   }
 
@@ -2156,6 +2161,9 @@ export class OASTableBase extends OASElement {
       parts.push(v === null ? '\u0000' : `\u0001${v}`)
     }
     parts.push(this.renderEnvSignature())
+    // 生效 locale（resolveCellFormat 链解析值）进签名：provider / 全局 locale 切到「译文相同」
+    // 的语言（如 de ↔ de-CH）时环境文案不变，快路径若不含此项会吞掉数字格式刷新
+    parts.push(this.resolveCellFormat().locale)
     parts.push(String(this.propChannelVersion))
     return parts.join('\u0002')
   }
@@ -7535,6 +7543,8 @@ export class OASTableBase extends OASElement {
     body.innerHTML = ''
   }
 
+  private readonly resolveCellFormat = createCellFormatResolver(this)
+
   /** 单元格展示文本（select 列按选项 label 展示；type 列取类型化文本形态；render 函数优先） */
   private cellText(col: TableColumn, row: Record<string, unknown>): string {
     if (col.actions) return ''
@@ -7548,12 +7558,11 @@ export class OASTableBase extends OASElement {
       const rendered = col.render(row)
       return typeof rendered === 'string' ? rendered : String(raw ?? '')
     }
-    if (col.type && col.type !== 'text') return typeCellText(col, raw)
+    if (col.type && col.type !== 'text') return typeCellText(col, raw, this.resolveCellFormat())
     return String(raw ?? '')
   }
 
-  /** 单元格渲染：render 返回 Node/元素则直接挂载（富内容），否则文本节点；
-      type 列（无自定义渲染/模板时）走类型化默认渲染（badge/进度条/星级/链接等） */
+  /** 单元格渲染：render 返回 Node/元素则直接挂载（富内容），否则文本节点；type 列（无自定义渲染/模板时）走类型化默认渲染 */
   private cellNode(col: TableColumn, row: Record<string, unknown>): Node | null {
     if (col.actions) return null
     const raw = row[col.key]
@@ -7575,7 +7584,7 @@ export class OASTableBase extends OASElement {
     }
     // 列字段类型默认渲染（render/cellTemplate 自定义渲染优先于 type）
     if (col.type && col.type !== 'text') {
-      const node = buildTypeCellNode(col, raw)
+      const node = buildTypeCellNode(col, raw, this.resolveCellFormat())
       if (node) return node
     }
     return document.createTextNode(String(raw ?? ''))
@@ -8130,24 +8139,23 @@ function isSummaryType(v: unknown): v is SummaryType {
 
 // ==================== 列字段类型（type）默认渲染辅助（纯函数） ====================
 
-/** 数值类列的展示文本：千分位（number/currency 共用）；非有限数字返回 null（调用方回落原样文本） */
-function numericCellText(raw: unknown): string | null {
+/** 数值类列的展示文本：千分位（number/currency 共用，按生效 locale）；非有限数字返回 null（调用方回落原样文本） */
+function numericCellText(raw: unknown, locale: string): string | null {
   if (raw === null || raw === undefined || raw === '') return null
   const n = Number(raw)
   if (!Number.isFinite(n)) return null
-  return n.toLocaleString()
+  return n.toLocaleString(locale)
 }
 
-/** date 列展示文本：时间戳/ISO 串 → YYYY-MM-DD（本地时区）；无法解析回落原样文本 */
-function dateCellText(raw: unknown): string {
+/** date 列展示文本：时间戳/ISO 串 → YYYY-MM-DD（timezone 显性化，缺省本地时区）；无法解析回落原样文本 */
+function dateCellText(raw: unknown, timezone: string | null): string {
   if (raw === null || raw === undefined || raw === '') return String(raw ?? '')
   // date-only 零补位 ISO 串直接返回：字符串序即时间序；new Date() 会按 UTC 午夜解析、
-  // 本地 getters 在负偏移时区偏一天（America/New_York 实测 2026-03-05 → 2026-03-04）
+  // 本地 getters 在负偏移时区偏一天（实测 2026-03-05 → 2026-03-04）。任意 timezone 下同样直通
   if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw
   const d = raw instanceof Date ? raw : new Date(raw as string | number)
   if (Number.isNaN(d.getTime())) return String(raw)
-  const pad = (x: number): string => String(x).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return datePartInTimezone(d, timezone)
 }
 
 /** checkbox 列值归一化（布尔/数字/字符串形态统一判定勾选态） */
@@ -8166,13 +8174,13 @@ function clampRate(n: number): number {
 }
 
 /** type 列的文本形态（导出 CSV/Excel 与 ellipsis title 用，与展示文案一致） */
-function typeCellText(col: TableColumn, raw: unknown): string {
+function typeCellText(col: TableColumn, raw: unknown, fmt: CellFormatContext): string {
   switch (col.type) {
     case 'number':
-      return numericCellText(raw) ?? String(raw ?? '')
+      return numericCellText(raw, fmt.locale) ?? String(raw ?? '')
     case 'currency': {
       if (raw === null || raw === undefined || raw === '') return ''
-      const text = numericCellText(raw)
+      const text = numericCellText(raw, fmt.locale)
       return text ? `${col.currency ?? '¥'}${text}` : String(raw)
     }
     case 'select':
@@ -8182,7 +8190,7 @@ function typeCellText(col: TableColumn, raw: unknown): string {
         ? raw.map((v) => selectOptionOf(col, v)?.label ?? String(v ?? '')).join(',')
         : String(raw ?? '')
     case 'date':
-      return dateCellText(raw)
+      return dateCellText(raw, fmt.timezone)
     case 'checkbox':
       return isTruthyCell(raw) ? '✓' : '—'
     case 'link':
@@ -8199,14 +8207,14 @@ function selectOptionOf(col: TableColumn, raw: unknown): TableSelectOption | und
 }
 
 /** type 列的默认渲染节点（badge/进度条/星级/链接/勾选态等；无类型专属节点返回 null → 调用方回落纯文本） */
-function buildTypeCellNode(col: TableColumn, raw: unknown): Node | null {
+function buildTypeCellNode(col: TableColumn, raw: unknown, fmt: CellFormatContext): Node | null {
   switch (col.type) {
     case 'number': {
-      const text = numericCellText(raw)
+      const text = numericCellText(raw, fmt.locale)
       return text === null ? document.createTextNode(String(raw ?? '')) : document.createTextNode(text)
     }
     case 'currency': {
-      const text = numericCellText(raw)
+      const text = numericCellText(raw, fmt.locale)
       return text === null
         ? document.createTextNode(String(raw ?? ''))
         : document.createTextNode(`${col.currency ?? '¥'}${text}`)
@@ -8232,7 +8240,7 @@ function buildTypeCellNode(col: TableColumn, raw: unknown): Node | null {
       // 包裹 span 防连字符处折行（YYYY-MM-DD 在窄列下断成两行视觉碎裂）
       const span = document.createElement('span')
       span.className = 'type-date'
-      span.textContent = dateCellText(raw)
+      span.textContent = dateCellText(raw, fmt.timezone)
       return span
     }
     case 'checkbox': {

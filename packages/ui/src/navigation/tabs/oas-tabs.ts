@@ -702,6 +702,26 @@ ${TOUCH_TARGET_CSS}
 }
 `
 
+/**
+ * oas-tab-panel 自身参与标签渲染的属性白名单（observer 回调内收窄用）。observe 层不再设
+ * attributeFilter（插槽后代任意属性需可见），panel 自身属性在此收窄——hidden/class/id 等
+ * 组件内部写入或宿主无关属性不入：update 每次都写 panel.hidden（非激活面板恒 true，同值
+ * setAttribute 同样派发 attributes 记录），全放行会形成 update → record → update 回声循环。
+ */
+const PANEL_RENDER_ATTRS = [
+  'title',
+  'label',
+  'disabled',
+  'badge',
+  'icon',
+  'icon-only',
+  'value',
+  'href',
+  'target',
+  'rel',
+  'editable',
+]
+
 export class OASTabs extends OASElement {
   static override get observedAttributes(): string[] {
     return [
@@ -788,6 +808,16 @@ export class OASTabs extends OASElement {
   /** 结构签名用元素身份 token 表（WeakMap：元素移除即释放；面板与 slot 子元素共用） */
   private sigTokens = new WeakMap<Element, string>()
   private sigTokenSeq = 0
+  /**
+   * 插槽脏版本号表（[slot="label"|"icon"|"close-icon"] 元素 → 单调递增整数）：宿主改写插槽
+   * 内容（文本节点 characterData 或插槽子节点增删）时 observer 命中即递增并 update()，
+   * 结构签名以「元素身份 token + 版本号」承载内容变化（见 slotTokenOf）：
+   * 1) 切换激活等高频 update 不再逐次序列化插槽 innerHTML（此前每次 update 读 3×N 次）；
+   * 2) 宿主改写插槽内容即时刷新标签（此前 observer 不监听 characterData，要等下次切换
+   *    激活才由 innerHTML 懒比对发现）。
+   * WeakMap 键随元素移除释放，无需手动清理。
+   */
+  private slotVersions = new WeakMap<Element, number>()
 
   /**
    * 能力注入：构造时快照已注册能力 + connected 期订阅晚加入（注册可能晚于元素构造——
@@ -860,6 +890,128 @@ export class OASTabs extends OASElement {
     `
   }
 
+  /**
+   * 面板 MutationObserver 统一挂载（bind 与 onReconnect 共用——回调与监听口径单一来源，
+   * 消除两份内联实现漂移）。监听口径（subtree 全开，attributes 无 filter，回调内收窄）：
+   * - childList：直接子面板增删（target===this）→ update；插槽子树内容变化（target 为插槽
+   *   元素或其后代）与面板直接子级带 slot 标记的元素增删 → 脏版本号递增 / update——面板内容
+   *   区深处的流式增删属内容自治，不触发整排标签栏重建；
+   * - attributes：oas-tab-panel 自身渲染相关属性（白名单收窄——hidden/class 等属组件内部
+   *   写入或宿主无关属性，全放行会因 update 自写自触发形成回声循环）；插槽元素自身或后代的
+   *   任意属性变更（name/class/style/…）→ 脏版本号递增 + update；slot 属性新增/移除/改名
+   *   （面板直接子级）→ update（重建时重扫面板插槽配置）；
+   * - characterData：插槽子树文本变化 → 脏版本号递增 + update（即时刷新，不再等下次切换
+   *   激活才由签名懒比对发现）；非插槽区域的文本变化不触发。
+   * 批处理：不早退——遍历完整批完成全部脏版本递增后批末统一 update（早退会丢弃同批后续
+   * 记录的脏标记，且旧 innerHTML 懒比对兜底已移除，标签将永久陈旧）。
+   * update 自身对 light DOM 的合法写入（title 吸收移除、items 生成面板、lazy/destroy 暂存
+   * 搬运）会再次触发回调，由结构签名幂等 / lastItemsRaw / stash 已暂存守卫收敛，无循环。
+   */
+  private mountPanelObserver(): void {
+    this.observer = new MutationObserver((mutations) => {
+      // 一批记录合并为至多一次 update（批内先完成全部脏版本递增，签名一次算准）
+      let structural = false
+      for (const m of mutations) {
+        if (m.type === 'childList') {
+          if (m.target === this) {
+            structural = true
+            continue
+          }
+          // 插槽子树内容变化（target 为插槽元素或其后代，localName 不限）→ 脏版本号
+          const slotEl = this.slotElOf(m.target)
+          if (slotEl) {
+            this.markSlotDirty(slotEl)
+            structural = true
+            continue
+          }
+          if ((m.target as HTMLElement).localName === 'oas-tab-panel') {
+            const nodes = [...m.addedNodes, ...m.removedNodes]
+            for (const n of nodes) {
+              if (n.nodeType !== 1) continue
+              const hit = this.slotElOf(n)
+              if (hit) this.markSlotDirty(hit)
+            }
+            if (nodes.some((n) => n.nodeType === 1 && (n as HTMLElement).hasAttribute('slot'))) structural = true
+          }
+          continue
+        }
+        if (m.type === 'characterData') {
+          const slotEl = this.slotElOf(m.target)
+          if (slotEl) {
+            this.markSlotDirty(slotEl)
+            structural = true
+          }
+          continue
+        }
+        if (m.type === 'attributes') {
+          const target = m.target as HTMLElement
+          if (target.localName === 'oas-tab-panel' && target.parentElement === this) {
+            // 本实例直接子面板自身：渲染相关属性白名单收窄（hidden 等内部写入不入——update
+            // 每次都写 panel.hidden，同值 setAttribute 同样派发记录，全放行即回声死循环）；
+            // parentElement 收窄防嵌套内层 tabs 的面板属性变更误触本实例 update
+            if (m.attributeName !== null && PANEL_RENDER_ATTRS.includes(m.attributeName)) structural = true
+            continue
+          }
+          // 插槽元素自身/后代的任意属性变更 → 脏版本号（name/class/style/… 全覆盖）
+          const slotEl = this.slotElOf(target)
+          if (slotEl) {
+            this.markSlotDirty(slotEl)
+            structural = true
+            continue
+          }
+          // slot 属性新增/移除/改名（面板直接子级）：重建重扫插槽配置（元素此刻可能已
+          // 不带 label/icon/close-icon 标记，上面的 slotElOf 不命中，需单独判定）
+          if (
+            m.attributeName === 'slot' &&
+            target.parentElement?.localName === 'oas-tab-panel' &&
+            target.parentElement.parentElement === this
+          ) {
+            structural = true
+          }
+        }
+      }
+      if (structural) this.update()
+    })
+    this.observer.observe(this, {
+      childList: true,
+      attributes: true,
+      characterData: true,
+      subtree: true,
+    })
+    this.onCleanup(() => {
+      this.observer?.disconnect()
+      this.observer = null
+    })
+  }
+
+  /** 插槽脏标记：版本号递增（签名含版本号 → 下次 update 判定签名失效 → 重建刷新克隆） */
+  private markSlotDirty(slotEl: Element): void {
+    this.slotVersions.set(slotEl, (this.slotVersions.get(slotEl) ?? 0) + 1)
+  }
+
+  /**
+   * 沿最近元素祖先向上查 [slot="label"|"icon"|"close-icon"] 标记元素；命中口径与
+   * slotTokenOf 的扫描面一致——必须为本实例直接子面板（:scope > oas-tab-panel）的直接子级。
+   * 祖先链上遇到不属本实例扫描面的插槽标记（嵌套 [slot] 标记、内层 tabs 领地）时继续向上
+   * 走而非放弃——外层插槽可能仍在更上层（其内容含内层子树，同样需要刷新）；宿主级插槽
+   * （add-icon/actions）不在面板内，walk 至 this 即止。移除场景父链已断（parentElement 为
+   * null）时返回 null——元素已不在面板内，无需脏标记（增删本身已由结构签名承载）。
+   */
+  private slotElOf(node: Node): Element | null {
+    let el: Element | null = node.nodeType === 1 ? (node as Element) : node.parentElement
+    while (el) {
+      if (el === this) return null
+      const slot = el.getAttribute('slot')
+      if (slot === 'label' || slot === 'icon' || slot === 'close-icon') {
+        const panel = el.parentElement
+        if (panel && panel.localName === 'oas-tab-panel' && panel.parentElement === this) return el
+        // 不属本实例扫描面：继续上溯（嵌套标记的内层不命中，外层插槽仍可能命中）
+      }
+      el = el.parentElement
+    }
+    return null
+  }
+
   /** 缓存节点引用 + 绑定事件 + 注册清理（render 与水合路径共用） */
   private bind(): void {
     const tablist = this.shadow.querySelector('.tablist')
@@ -868,37 +1020,10 @@ export class OASTabs extends OASElement {
     // 免去对 shadow 内部结构的几何猜测）；capture 阶段挂载，先于 manager 的 bubble 委托
     // 触发——preventDefault 时 stopPropagation 能真正阻断内建菜单
     tablist?.addEventListener('contextmenu', (e) => this.handleTabContextMenu(e as MouseEvent), { capture: true })
-    // 宿主增删 oas-tab-panel（如 closable 场景外部移除面板）时增量刷新标签栏；
-    // 同时观察 panel 上参与标签渲染的属性变化（title / label / disabled / badge / icon /
-    // icon-only / value / href / target / rel），宿主改写即时刷新标签栏，无需等无关 update。
-    // childList 只认结构相关增删：直接子面板（target===this），或面板直接子级里带 slot 标记的
-    // 元素（slot=label/icon/close-icon 影响标签渲染）——面板内容区深处的流式增删属内容自治，
-    // 不触发整排标签栏重建；属性变化只认 oas-tab-panel 自身。
-    // title 被吸收移除引发的再次回调由结构签名幂等消化（复用路径无相关 DOM 写入，回调收敛）
-    this.observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (m.type === 'childList') {
-          if (m.target === this) return this.update()
-          if ((m.target as HTMLElement).localName === 'oas-tab-panel') {
-            const nodes = [...m.addedNodes, ...m.removedNodes]
-            const structural = nodes.some((n) => n.nodeType === 1 && (n as HTMLElement).hasAttribute('slot'))
-            if (structural) return this.update()
-          }
-          continue
-        }
-        if (m.type === 'attributes' && (m.target as HTMLElement).localName === 'oas-tab-panel') return this.update()
-      }
-    })
-    this.observer.observe(this, {
-      childList: true,
-      attributes: true,
-      attributeFilter: ['title', 'label', 'disabled', 'badge', 'icon', 'icon-only', 'value', 'href', 'target', 'rel'],
-      subtree: true,
-    })
-    this.onCleanup(() => {
-      this.observer?.disconnect()
-      this.observer = null
-    })
+    // 宿主增删 oas-tab-panel（如 closable 场景外部移除面板）时增量刷新标签栏；宿主改写
+    // panel 渲染相关属性或插槽内容时即时刷新标签栏，无需等无关 update。
+    // observer 创建/回调/监听口径单一来源见 mountPanelObserver（与 onReconnect 共用）。
+    this.mountPanelObserver()
     // + 按钮（template 占位，update 按需显隐）：click → oas-add
     this.shadow.querySelector('.tab-add')?.addEventListener('click', () => {
       this.emit('add', { label: this.t('tabs.newTab') })
@@ -1066,13 +1191,14 @@ export class OASTabs extends OASElement {
   }
 
   /**
-   * 面板直接子元素中指定 slot 的身份 + 内容指纹（无则空串）——label/icon/close-icon 克隆进
-   * 标签位。身份（元素替换）与内容（innerHTML 文本）一并入签名：宿主改写插槽子元素内容后
-   * （元素身份不变），切换激活触发的复用判定也能因指纹变化而失效、走重建刷新克隆。
+   * 面板直接子元素中指定 slot 的身份 + 脏版本号指纹（无则空串）——label/icon/close-icon 克隆
+   * 进标签位。身份（元素替换）与内容变化一并入签名：元素替换走身份 token；内容变化由
+   * MutationObserver 递增的脏版本号承载（见 slotVersions）——切换激活等高频 update 不再逐次
+   * 序列化 innerHTML，宿主改写插槽内容后 observer 命中即递增版本并 update，标签即时刷新。
    */
   private slotTokenOf(panel: Element, slot: string): string {
     for (const child of panel.children) {
-      if (child.getAttribute('slot') === slot) return `${this.sigTokenOf(child)}:${child.innerHTML}`
+      if (child.getAttribute('slot') === slot) return `${this.sigTokenOf(child)}:${this.slotVersions.get(child) ?? 0}`
     }
     return ''
   }
@@ -1096,8 +1222,9 @@ export class OASTabs extends OASElement {
    * - 面板元素序列（元素身份 + 顺序 + value）；
    * - 每个面板参与渲染的属性：label / disabled / href（safeUrl 归一后）/ target / rel /
    *   icon / icon-only / badge / editable / 生效 title 文本（含已吸收进缓存的）；
-   * - [slot="label"] / [slot="icon"] / [slot="close-icon"] 子元素存在性、身份与内容指纹
-   *   （innerHTML——身份不变仅内容变化时同样触发重建刷新克隆）；
+   * - [slot="label"] / [slot="icon"] / [slot="close-icon"] 子元素存在性、身份与脏版本号
+   *   指纹（内容变化经 observer 递增版本号——身份不变仅内容变化时同样触发重建刷新克隆，
+   *   且切换激活不再逐次序列化 innerHTML）；
    * - 宿主级结构/文案配置：type / tab-position / size / centered / justified / closable /
    *   addable / sortable / trigger / reserve-selected-space / hide-content / tabindex 透传值 /
    *   items 原文 / 当前内置文案（语言包切换后 tabs.close 文本变化 → 签名失效 →
@@ -1350,6 +1477,11 @@ export class OASTabs extends OASElement {
     resolvedActive: string
   }): void {
     const { tablist, closable, type, tabindexPassthrough, regionEl, reserveSpace, triggerHover, resolvedActive } = ctx
+    // 滚动位置保留：清空子节点会把 tablist 滚动归零（浏览器按新 scrollWidth/scrollHeight
+    // 钳制）——重建前后保存恢复，重连/增删面板/插槽刷新不再把溢出滚动位置打回起点
+    //（首渲 prev=0 恢复零值属零操作）
+    const prevScrollLeft = tablist.scrollLeft
+    const prevScrollTop = tablist.scrollTop
     tablist.innerHTML = ''
     // 存活面板 value 集合：循环后清理 titleCache 中已删除面板的缓存
     // （防 closable 删面板后再加同名无 title 新面板时旧 title 复活）
@@ -1521,6 +1653,9 @@ export class OASTabs extends OASElement {
       this.managerCap?.decorateTab(btn, tablist, value, disabled)
       tablist.appendChild(btn)
     })
+    // 恢复滚动位置（浏览器按新内容尺寸自动钳制越界值；在 titleCache 清理前统一收尾）
+    tablist.scrollLeft = prevScrollLeft
+    tablist.scrollTop = prevScrollTop
     for (const cached of [...this.titleCache.keys()]) {
       if (!liveValues.has(cached)) this.titleCache.delete(cached)
     }
@@ -1669,32 +1804,19 @@ export class OASTabs extends OASElement {
     addOutsideDismiss(this.handleMoreDocClick)
     // 重连后若 more 下拉仍处于开态则补挂共享 Esc 层（armEscapeLayer 幂等；关闭态为空操作）
     if (this.moreOpen && this.isConnected) this.armEscapeLayer()
-    // 面板 MutationObserver 重建（cleanup 已 disconnect **且置 null**——null 守卫重建生效）
+    // 面板 MutationObserver 重建（cleanup 已 disconnect **且置 null**——null 守卫重建生效；
+    // 与首连共用 mountPanelObserver，监听口径单一来源）+ 现存插槽元素全量补脏标记一次：
+    // 断连期间 observer 已断开，宿主改写的插槽内容版本号未递增，重连触发的 update 会因
+    // 签名未变走复用、陈旧克隆不自愈——补标记保证紧随其后的 update 立即重建刷新（仅带
+    // 插槽的 tabs 重连时多一次重建，正常切换零开销）
     if (!this.observer) {
-      this.observer = new MutationObserver((mutations) => {
-        for (const m of mutations) {
-          if (m.type === 'childList') {
-            if (m.target === this) return this.update()
-            if ((m.target as HTMLElement).localName === 'oas-tab-panel') {
-              const nodes = [...m.addedNodes, ...m.removedNodes]
-              const structural = nodes.some((n) => n.nodeType === 1 && (n as HTMLElement).hasAttribute('slot'))
-              if (structural) return this.update()
-            }
-            continue
-          }
-          if (m.type === 'attributes' && (m.target as HTMLElement).localName === 'oas-tab-panel') return this.update()
+      this.mountPanelObserver()
+      for (const panel of this.querySelectorAll(':scope > oas-tab-panel')) {
+        for (const child of panel.children) {
+          const slot = child.getAttribute('slot')
+          if (slot === 'label' || slot === 'icon' || slot === 'close-icon') this.markSlotDirty(child)
         }
-      })
-      this.observer.observe(this, {
-        childList: true,
-        attributes: true,
-        attributeFilter: ['title', 'label', 'disabled', 'badge', 'icon', 'icon-only', 'value', 'href', 'target', 'rel'],
-        subtree: true,
-      })
-      this.onCleanup(() => {
-        this.observer?.disconnect()
-        this.observer = null
-      })
+      }
     }
     // 溢出 ResizeObserver 重建（同款 null 守卫）
     if (typeof ResizeObserver !== 'undefined' && !this.resizeObserver) {

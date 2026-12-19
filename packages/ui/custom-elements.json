@@ -9194,6 +9194,9 @@
             },
             {
               "name": "tooltips"
+            },
+            {
+              "name": "locale"
             }
           ],
           "events": [
@@ -34947,6 +34950,12 @@
                 "text": "string"
               },
               "default": "on"
+            },
+            {
+              "name": "locale"
+            },
+            {
+              "name": "timezone"
             }
           ],
           "events": [

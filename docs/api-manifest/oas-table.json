@@ -300,6 +300,14 @@
       "type": "string",
       "default": "on",
       "observed": true
+    },
+    {
+      "name": "locale",
+      "observed": true
+    },
+    {
+      "name": "timezone",
+      "observed": true
     }
   ],
   "props": [

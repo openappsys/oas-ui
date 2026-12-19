@@ -92,6 +92,10 @@
     {
       "name": "tooltips",
       "observed": true
+    },
+    {
+      "name": "locale",
+      "observed": true
     }
   ],
   "props": [

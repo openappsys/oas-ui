@@ -4,6 +4,8 @@ import { isRtl } from '../../shared/direction.js'
 import '../../feedback/tooltip/index.js'
 import { normalizeSizeStrict, THREE_SIZES } from '../../shared/size.js'
 import { devWarn } from '../../shared/dev-warn.js'
+// 分值格式化的生效 locale（自身属性 > provider > 全局，含非法标签兜底）
+import { resolveElementLocale } from '../../shared/element-locale.js'
 
 const STAR = `
 <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false">
@@ -183,6 +185,10 @@ export class OASRate extends OASElement {
       'icons',
       'highlight-selected-only',
       'tooltips',
+      // 分值格式化（show-score 文本）的生效 locale：自身属性 > config-provider locale > 全局
+      // locale（resolveElementLocale 链，非法标签安全回落）。缺省 '' = 跟随链路；运行时切换
+      // 后 formatScore 按 locale 重建 Intl.NumberFormat（缓存键控，不滞留旧格式）
+      'locale',
     ]
   }
 
@@ -638,10 +644,16 @@ export class OASRate extends OASElement {
   }
 
   private scoreFormatter: Intl.NumberFormat | null = null
+  /** scoreFormatter 的构造 locale（缓存键：locale 变化即重建，修复运行时切换滞留旧格式） */
+  private scoreFormatterLocale = ''
 
-  /** 分值格式化走 Intl（ui-spec §3：数字一律 Intl，不手写） */
+  /** 分值格式化走 Intl（ui-spec §3：数字一律 Intl，不手写）；locale = 自身属性 > config-provider > 全局 */
   private formatScore(v: number): string {
-    this.scoreFormatter ??= new Intl.NumberFormat()
+    const locale = resolveElementLocale(this, this.getAttr('locale'))
+    if (!this.scoreFormatter || this.scoreFormatterLocale !== locale) {
+      this.scoreFormatter = new Intl.NumberFormat(locale)
+      this.scoreFormatterLocale = locale
+    }
     return this.scoreFormatter.format(v)
   }
 

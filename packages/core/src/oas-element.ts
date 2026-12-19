@@ -12,6 +12,7 @@
  * - 就近读取 config-provider 注入值：injectValue(key, default) / t() 优先查最近 config-provider
  */
 import { getTranslator, getLocaleTranslator, onTranslatorChange } from './translator.js'
+import { SSR_SNAPSHOT_VERSION } from './ssr-version.js'
 import {
   findConfigProvider,
   subscribeConfigProvider,
@@ -19,9 +20,8 @@ import {
   readConfigValue,
 } from './config-context.js'
 
-/** SSR（DSD）快照格式版本：`@oas-ui/ssr` 写入 `data-oas-ssr-v`，`tryHydrate()` 严格相等校验（缺失/不等回退 render）。
- *  快照语义变更时递增，并同步 `packages/ssr/src/index.ts`（`src/index.test.ts` 有相等断言）。 */
-export const SSR_SNAPSHOT_VERSION = '1'
+/** SSR 快照格式版本水合闸门（缺失/不等回退 render）；单源见 ./ssr-version.js，re-export 保持兼容。 */
+export { SSR_SNAPSHOT_VERSION }
 
 const sheetCache = new Map<string, CSSStyleSheet>()
 

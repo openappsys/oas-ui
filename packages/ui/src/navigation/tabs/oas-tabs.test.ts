@@ -2481,7 +2481,7 @@ describe('OASTabs', () => {
       expect(tabOf(el, 'b').getAttribute('draggable')).not.toBe('true')
     })
 
-    it('slot 子元素内容更新：身份不变但内容指纹变化 → 切换激活后克隆刷新', async () => {
+    it('slot 子元素内容更新：身份不变仅内容变化 → observer 脏版本号即时刷新克隆', async () => {
       const el = mount()
       const panelA = el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!
       const span = document.createElement('span')
@@ -2490,10 +2490,10 @@ describe('OASTabs', () => {
       panelA.appendChild(span)
       await Promise.resolve()
       expect(tabOf(el, 'a').textContent).toContain('Count: 1')
-      // 元素身份不变、仅内容变化：observer（childList+slot 标记）不触发 update，
-      // 切换激活触发复用判定——内容指纹应使签名失效并刷新克隆
+      // 元素身份不变、仅内容变化：observer 命中插槽子树递增脏版本号并 update，克隆即时刷新
+      //（无需切换激活——此前靠切换激活时 innerHTML 懒比对发现）
       span.textContent = 'Count: 2'
-      el.setAttribute('active', 'b')
+      await Promise.resolve()
       expect(tabOf(el, 'a').textContent, 'label 插槽内容更新后克隆应同步').toContain('Count: 2')
       // icon 插槽子节点内容变化同理
       const iconWrap = document.createElement('span')
@@ -2501,7 +2501,7 @@ describe('OASTabs', () => {
       panelA.appendChild(iconWrap)
       await Promise.resolve()
       iconWrap.textContent = '🚀'
-      el.setAttribute('active', 'a')
+      await Promise.resolve()
       expect(tabOf(el, 'a').textContent, 'icon 插槽内容更新后克隆应同步').toContain('🚀')
     })
   })

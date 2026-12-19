@@ -191,6 +191,8 @@ description: 星级评分，支持键盘方向键调节、半星交互、悬停�
 
 `show-score` 在右侧显示分值，`score-template` 用 `{value}` 占位（缺省仅数值）；与 `show-text` 同时设置时 `show-score` 优先。
 
+分值数字的千分位/小数点形态跟随生效 `locale`（自身属性 > config-provider > 全局 locale；如 `de-DE` 下半星显示 `3,5`）。SSR / 跨 locale 部署的确定性场景建议由 config-provider 统一注入或在组件上显式设置，避免服务器与浏览器默认 locale 不同导致水合前后文本不一致。
+
 ## 只读
 
 <DemoBlock title="只读（readonly）">
@@ -285,6 +287,7 @@ onMounted(() => {
 | `highlight-selected-only` | 仅高亮选中星（其余保持未选中色） | `boolean` | — |
 | `icon` | 自定义星星图标（字符或 SVG 标记） | — | — |
 | `icons` | 逐值图标 JSON 数组（每值可配不同图标，如笑脸分级 😞😞😐😄😄；property 通道亦可赋数组） | `string[] \| null` | — |
+| `locale` | 分值格式化（show-score 文本）的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）；运行时切换即时重建格式化器 | — | — |
 | `max` | 星星数量 | `string` | `5` |
 | `readonly` | 只读（独立于 disabled：不可交互、正常显示、仍随表单提交） | `boolean` | — |
 | `score-template` | 分值模板串，`{value}` 占位（如 `"{value} 分"`），优先于 show-text | `string` | `{value}` |

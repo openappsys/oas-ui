@@ -4,7 +4,7 @@ import { renderToString } from './index.js'
 import { ensureShim } from './shim.js'
 
 /**
- * 嵌套 DSD 序列化：零重解析、单遍零重复读与读取数线性确定性证明、灾难兜底、输出结构兼容基线、共享 document 零残留。
+ * 嵌套 DSD 序列化：零重解析、单遍零重复读与 shadow 读取数 N+1 线性实现契约护栏、灾难兜底、输出结构兼容基线、共享 document 零残留。
  *
  * 背景：嵌套场景（如 oas-space 内 20 个 oas-tag）的 light DOM 序列化采用**单遍字符串直拼**——
  * 每个子组件的 shadowRoot.innerHTML 只序列化一次并直接拼进输出，不再走
@@ -13,14 +13,15 @@ import { ensureShim } from './shim.js'
  *
  * 1. 嵌套序列化阶段零 `document.createElement('template')` 与零 `cloneNode`（确定性断言，旧三段式
  *    实现与克隆版实现必红）；
- * 2. 单遍零重复读 + O(N) 线性确定性证明：一次嵌套渲染期间 `ShadowRoot.prototype.innerHTML`
+ * 2. 单遍零重复读 + shadow 读取数 N+1 线性实现契约护栏：一次嵌套渲染期间 `ShadowRoot.prototype.innerHTML`
  *    getter 读取数恰为 N+1（4 tag 树恰好 5 次、20 tag 树恰好 21 次；宿主各 1 次 + 每个子组件各
- *    1 次；重复读回归如恢复三段式往返或预扫描双读必红）。线性扩展由「读取数随子组件数线性
- *    增长」确定性承担，不用墙钟比值——墙钟比值在不对称调度下会误红：短样本挤进单个调度
- *    时间片、长样本撞 CPU 抢占/节流时，任何比值上限都不免疫（共享 runner 高负载下实测曾出现
- *    min20/min4=20.40× 的纯调度误红，而线性实现空闲 ≈ 4.6×、高负载 ≈ 5.3×）；
- * 3. 嵌套热路径灾难兜底：min20 < 200ms（min-of-5）宽灾难冒烟，只拦全量桶装载/事件循环阻塞级
- *    灾难，对齐 index.test.ts 单组件 100ms 宽天花板口径；不承担线性判据（见第 2 点）；
+ *    1 次；重复读回归如恢复三段式往返或预扫描双读必红）。这只锁定「读取数随子组件数线性增长」的
+ *    实现契约，不声称证明整体 CPU 复杂度。线性扩展由读取数确定性承担，不用墙钟比值——墙钟比值在
+ *    不对称调度下会误红：短样本挤进单个调度时间片、长样本撞 CPU 抢占/节流时，任何比值上限都不免疫
+ *    （共享 runner 高负载下实测曾出现 min20/min4=20.40× 的纯调度误红，而线性实现空闲 ≈ 4.6×、
+ *    高负载 ≈ 5.3×）；
+ * 3. 嵌套热路径灾难兜底：min20 < 500ms（min-of-5）宽灾难冒烟，只拦全量桶装载/事件循环阻塞级
+ *    灾难（全量桶基线 1.8~3.5s），不承担线性判据（见第 2 点）；
  * 4. 输出结构与旧实现逐字节兼容的语义基线（嵌套 DSD、指纹位置、void 元素、SVG、注释、
  *    特殊字符转义、`<template>` 内容不下钻注入）——这些是行为兼容锁定，新旧实现都必须通过。
  *
@@ -83,12 +84,13 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
     expect(cloneCallCount, `嵌套序列化不应克隆节点（避免实例化组件构造器），实际 ${cloneCallCount} 次`).toBe(0)
   })
 
-  it('嵌套序列化单遍零重复读 + O(N) 线性确定性护栏：shadowRoot.innerHTML 读取数恰为 N+1（4 tag=5 次 / 20 tag=21 次）', async () => {
-    // 确定性拦截「重复读」回归 + 线性扩展证明：单遍直拼实现中每个 shadow 内容只经 innerHTML
+  it('嵌套序列化单遍零重复读 + shadow 读取数 N+1 线性实现契约护栏（4 tag=5 次 / 20 tag=21 次）', async () => {
+    // 确定性拦截「重复读」回归 + 读取数线性契约护栏：单遍直拼实现中每个 shadow 内容只经 innerHTML
     // getter 提取一次——N 个子组件树恰好读取 N+1 次（宿主 1 + 每个子组件 1），不多读、不少读。
     // 任何多余读取（如恢复「shadowRoot.innerHTML → 临时 template 重解析」往返、序列化前预扫描
     // 双读）或逐节点重扫/双读/缓存失效都会改变计数而必红；4 tag=5 次 vs 20 tag=21 次的差值
-    // 即「读取数随子组件数线性增长」的确定性证明，零墙钟依赖。不采用墙钟比值作为线性判据：
+    // 即「读取数随子组件数线性增长」的实现契约护栏，零墙钟依赖——只锁定读取次数契约，
+    // 不声称证明整体 CPU 复杂度。不采用墙钟比值作为线性判据：
     // 不对称调度下会误红——短样本挤进单个调度时间片、长样本撞 CPU 抢占/节流时，任何比值
     // 上限都不免疫（共享 runner 高负载下实测曾出现 min20/min4=20.40× 的纯调度误红）。
     // 计数须在 mockRestore() 之前捕获（restore 会清空 mock.calls 历史，restore 后断言会空转假绿）。
@@ -130,14 +132,14 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
     expect(html).toContain('子</oas-tag></div>')
   })
 
-  it('嵌套热路径灾难兜底：20 tag min-of-5 < 200ms（只拦装载/阻塞级灾难）', async () => {
+  it('嵌套热路径灾难兜底：20 tag min-of-5 < 500ms（只拦装载/阻塞级灾难）', async () => {
     // 线性扩展判据已由「shadowRoot.innerHTML 读取数 = N+1」确定性承担（见单遍零重复读用例），
     // 本用例不再用墙钟比值：不对称调度下比值上限并不安全——短样本挤进单个调度时间片、
     // 长样本撞 CPU 抢占/节流时任何比值都会失真（共享 runner 高负载下实测曾出现
     // min20/min4=20.40× 的纯调度误红；线性实现本身空闲 ≈ 4.6×、高负载 ≈ 5.3×）。
-    // 这里只保留宽灾难冒烟：拦截全量桶装载/事件循环阻塞级灾难。宽天花板对齐
-    // index.test.ts 单组件 100ms 口径（21 组件树 ×2 留余量）；共享 runner 高负载下
-    // 最差单样本实测 76ms，min-of-5 仍有 >2.5× 余量，不因绝对墙钟周期性误红。
+    // 这里只保留宽灾难冒烟：拦截全量桶 1.8~3.5s 级装载/事件循环阻塞级灾难。
+    // 500ms 宽天花板仍比灾难形态低一个数量级以上，且进一步消除极端共享 CI
+    // 高负载下的周期性误红（常态热渲染 min-of-5 为毫秒级，余量充足）。
     // 预热 2 次（模块已装载，此处只为稳定 JIT/缓存）
     await renderToString('oas-space', {}, nested20)
     await renderToString('oas-space', {}, nested20)
@@ -152,8 +154,8 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
       min20,
       `嵌套序列化灾难兜底：min20=${min20.toFixed(2)}ms（samples=[${samples20
         .map((s) => s.toFixed(2))
-        .join('/')}ms]）应 < 200ms`,
-    ).toBeLessThan(200)
+        .join('/')}ms]）应 < 500ms`,
+    ).toBeLessThan(500)
   })
 
   it('三层嵌套：layout 多 tag 与 empty 的 DSD 结构完整、指纹位于各子组件 shadow 内容最前', async () => {
@@ -264,6 +266,32 @@ describe('@oas-ui/ssr 嵌套 DSD 单遍序列化', () => {
     expect(html).toContain('<linearGradient id="g"><stop offset="0"></stop></linearGradient>')
     // svg 整体闭合完整
     expect(html).toContain('</defs></svg>')
+  })
+
+  it('SVG/MathML 命名空间内带前缀元素：foo:bar 前缀保留（开标签与闭标签一致）', async () => {
+    // 回归锁定（单遍序列化实现缺陷）：SVG/MathML 命名空间内 XML 风格带前缀标签（如 foo:bar）
+    // 的 Element.prefix 非空，开/闭标签必须保留前缀——只取 localName 会输出 <bar></bar>，
+    // 输入输出不对称且破坏浏览器端命名空间语义。HTML 元素 prefix 恒为 null、不受影响；
+    // SVG 驼峰元素（foreignObject）prefix 同为 null、localName 大小写不变，也不受影响。
+    const html = await renderToString('oas-space', {}, '<svg><foo:bar><span>x</span></foo:bar></svg>')
+    expect(html).toContain('<svg><foo:bar><span>x</span></foo:bar></svg>')
+  })
+
+  it('raw text 元素嵌套：script/style 原文保留且不破坏含 oas-tag 的嵌套 DSD 结构', async () => {
+    // 回归锁定：script / style 为 raw text 元素，其内容里的 < / > / & 在 light DOM
+    // 序列化时不得破坏字符串直拼结构（嵌套 DSD 模板、闭合标签配对、指纹位置），
+    // 子组件 oas-tag 照常递归序列化。
+    const slot =
+      '<script>if (a < b && c > d) {}</script><style>.a > .b { color: red }</style><oas-tag color="blue">标记</oas-tag>'
+    const html = await renderToString('oas-space', {}, slot)
+    // oas-tag 嵌套 DSD 完整：指纹位于其 shadow 内容最前，内容闭合配对
+    expect(html).toContain(
+      '<oas-tag color="blue"><template shadowrootmode="open"><meta data-oas-ssr="oas-tag" data-oas-ssr-v="1">',
+    )
+    expect(html).toContain('标记</oas-tag>')
+    // raw text 内容原文保留（形态断言按当前实现输出固化）
+    expect(html).toContain('<script>if (a < b && c > d) {}</script>')
+    expect(html).toContain('<style>.a > .b { color: red }</style>')
   })
 
   it('无嵌套宿主分支基线：oas-button 快照格式与既有契约一致', async () => {

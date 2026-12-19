@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：SSR 序列化闭环与组件格式化上下文显性化
+
+- 形态：① **SSR 闭环**：`SSR_SNAPSHOT_VERSION` 收敛至 DOM-free 的 `@oas-ui/core/ssr-version` 单一真相源（core 主入口 / `oas-element` 与 `@oas-ui/ssr` 均 re-export 保持兼容，裸 Node 零 shim 副作用）；嵌套 light DOM 序列化保留 SVG/MathML 带前缀标签（`prefix:localName`）；`ensureTag` 动态装载失败清除缓存允许重试；README `cachedRenderToString` 配方规范化 `attrs`（键排序 + `String` 归一，键与输出字节双规范），补隐性全局态（i18n 文案覆盖 / 动态图标注册表 / 进程默认 ICU locale 与 `TZ`）纳入 `cacheNamespace`、`slotHTML` 未净化信任边界与 `setHTMLUnsafe` 运行期注入提示。② **`oas-table` / `oas-rate` 格式化上下文**：新增 `locale` 属性（自身 > `config-provider` > 全局，非法 BCP 47 标签逐级安全回落不抛错），`oas-table` 新增 `timezone` 属性（缺省 `''` 保持宿主本地时区零破坏；显式合法 IANA 时区经 `Intl.DateTimeFormat.formatToParts` 输出 `YYYY-MM-DD`，展示 / 导出 / ellipsis 三路一致，非法时区回退本地并 `devWarn` 一次）；`rate` 分值 `Intl.NumberFormat` 按 locale 键控重建；`table` 单元格格式化解析外置 `shared/`（核文件行数不超棘轮）。③ **`<oas-tabs>` 插槽脏版本号**：`MutationObserver` 补 `characterData` 监听并统一首连 / 重连挂载工厂，命中直接子面板 `[slot=label|icon|close-icon]` 子树递增 `WeakMap` 脏版本号——切换激活零 `innerHTML` 序列化，插槽内容修改无需切换即时刷新标签；`rebuildTabs` 重建前后保持 `scrollLeft` / `scrollTop`（文档内增删面板等结构重建不归零；脱离文档的重挂滚动归零属浏览器原生行为，由宿主 KeepAlive 层负责）。
+- 边界与不做项：不改 `SSR_SNAPSHOT_VERSION` 现值 `'1'`；`table` / `rate` 缺省 `locale` 与 `table` 缺省 `timezone` 保持既有浏览器端输出；`commerce/coupon` 链贴线仅去重复注释瘦身、不上调体积预算；面板默认插槽内容区变更仍属内容自治不重建标签栏；断连期间无常驻离线 DOM 监听，重连挂载 observer 时对现存插槽统一标记脏版本并随重连 update 即时刷新。
+- 验收：全量单测、`scaffold:check`、`release:check:test`（含 `oas-table.ts` ≤ 8,336 行棘轮）、`perf:size`（`commerce/coupon` ≤ 31 KB 预算内）、`api:check`、`docs:check`、`ssr:check`、`llms:check` 全绿；SSR / tabs / table / rate 相关 e2e 与文档站 a11y 门禁通过。
+
+---
+
 ## 未发布：SSR 快照版本常量导出与宿主缓存命名空间契约
 
 - 形态：`@oas-ui/ssr` 导出只读常量 `SSR_SNAPSHOT_VERSION`（当前 `'1'`，与 `@oas-ui/core` 水合版本闸门严格相等、与快照内嵌 `data-oas-ssr-v` 一致，裸 Node 安全），消除宿主 SSR 片段缓存键里的魔法字符串；README「性能与宿主侧缓存」配方更新为两层缓存版本契约——进程内缓存键直接引用该导出常量，跨部署持久缓存（Redis / CDN / KV）键还须加宿主部署命名空间 `cacheNamespace`（应用构建 ID / CI commit SHA / `@oas-ui/ui` 版本）；`@oas-ui/ssr` README（中英）、文档站 SSR 指南（中英）与产品档案 SSR 页同步。

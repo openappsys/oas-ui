@@ -48,12 +48,20 @@ async function cachedRenderToString(
   // locale 只进缓存键，绝不回写 opts：未传 opts.locale（含空串）走全局 translator，
   // 保留 registerDefaultMessages() 叠加与宿主同名语言包定制
   const locale = opts.locale || getLocaleName()
-  // 键 = 部署命名空间 + 快照格式版本 + tag + 属性序列 + slotHTML + 实际生效 locale；
+  // attrs 规范化：排序键 + 值统一 String()——属性顺序影响输出字节（键按规范化序即稳定），
+  // 且防御纯 JS 调用方传 number/boolean/undefined 导致 JSON.stringify 丢键而
+  // setAttribute 输出 "undefined" 的键值漂移（与 @oas-ui/next 的 normalizeAttrs 对齐）
+  const normalizedAttrs = Object.fromEntries(
+    Object.entries(attrs)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => [k, String(v)]),
+  )
+  // 键 = 部署命名空间 + 快照格式版本 + tag + 规范化属性序列 + slotHTML + 实际生效 locale；
   // SSR_SNAPSHOT_VERSION 直接引用导出常量（对应 data-oas-ssr-v），无需硬编码字面量
-  const key = JSON.stringify([cacheNamespace, SSR_SNAPSHOT_VERSION, tag, attrs, slotHTML, locale])
+  const key = JSON.stringify([cacheNamespace, SSR_SNAPSHOT_VERSION, tag, normalizedAttrs, slotHTML, locale])
   const hit = cache.get(key)
   if (hit !== undefined) return hit
-  const html = await renderToString(tag, attrs, slotHTML, opts)
+  const html = await renderToString(tag, normalizedAttrs, slotHTML, opts)
   if (cache.size >= 500) cache.delete(cache.keys().next().value!) // 简易上限淘汰，生产建议 LRU
   cache.set(key, html)
   return html
@@ -62,16 +70,25 @@ async function cachedRenderToString(
 
 要点（两层缓存版本契约）：
 
-- 缓存键必须包含 `tag` + 属性序列 + `slotHTML` + **实际生效 locale** + 快照版本（`data-oas-ssr-v`）；属性顺序影响输出字节，键用序列化顺序或规范化排序。跨部署持久缓存另需部署命名空间 `cacheNamespace`（见下条 ②）。
+- 缓存键必须包含 `tag` + 属性序列 + `slotHTML` + **实际生效 locale** + 快照版本（`data-oas-ssr-v`）；属性顺序影响输出字节，键用规范化排序（见配方 `normalizedAttrs`）。跨部署持久缓存另需部署命名空间 `cacheNamespace`（见下条 ②）。
+- **键未覆盖的隐性全局态维度**：运行时 `registerDefaultMessages()` / 同名 `registerLocale()` 覆盖、动态 `registerIcon` / `registerIconAlias` / `registerIconLibrary` 修改图标注册表、进程默认 ICU locale 与 `TZ` 环境变量均会改变渲染输出，但都不在缓存键里——持久缓存须将这些 revision 纳入 `cacheNamespace`（`cacheNamespace` 优先用应用构建 ID / lockfile 哈希 / CI commit SHA；单传 `@oas-ui/ui` 版本不含 happy-dom 等依赖变化）。
 - **不要把仅用于缓存键的 `locale` 回写进 `opts`**：未传 `opts.locale`（含空串）走全局 translator（保留 `registerDefaultMessages()` 叠加与宿主同名语言包定制）；显式传 `locale` 走临时 `config-provider`（内置 `zh-CN` 会装载内置整包、覆盖宿主同名注册）——两者语义不同。需要按请求钉死语言时，应在请求入口显式传 `opts.locale`。
 - `opts.locale` 须为内置语言名或**已注册**的自定义 locale 名：未注册名会回退 `en`，在注册之前不要缓存该请求名（否则注册后仍命中旧的回退缓存）。
 - ① 进程内缓存键里的快照版本直接引用导出常量 `SSR_SNAPSHOT_VERSION`——它标识 DSD 快照/水合协议格式版本（输出内嵌 `data-oas-ssr-v`），无需硬编码 `'1'`，库升级递增时自动跟随。
 - ② **跨部署持久缓存（Redis / CDN / KV）必须传入 `cacheNamespace`**（如应用构建 ID `process.env.BUILD_ID`、CI commit SHA 或 `@oas-ui/ui` 版本）：组件 patch/minor 升级不改变 `SSR_SNAPSHOT_VERSION`，但可能改变组件模板、样式、文案或 light DOM 同步结果——只按格式版本作键会跨部署命中陈旧 HTML。纯进程内 `Map` 缓存重启即失效，`cacheNamespace` 可留空。
 - 时间相关组件（`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler`）不要缓存，或按时间粒度分桶。
 
+### 安全信任边界（Security trust boundary）
+
+- **`slotHTML` 不做 XSS 净化**：`slotHTML` 按原始 HTML 解析（内部走 `el.innerHTML`），脚本/事件属性会原样进入输出——调用方须传可信内容，或先自行净化再传入。
+- **`attrs` 键须为可信属性名**：非法属性名字符由 DOM `setAttribute` 抛 `InvalidCharacterError`（渲染报错而非静默）；不要把请求参数直接作为 `attrs` 键传播。
+- 分层转义口径：根宿主开标签属性值做完整转义（`&` `"` `<` `>`），light DOM 文本节点转义 `&` `<` `>`，嵌套 light DOM 元素开标签属性值按 HTML 属性序列化口径转义 `&` 与 `"`（引号内出现的 `<` / `>` 不破坏结构）——转义保证输出结构完好，不等于净化输入语义。
+
 ### Declarative Shadow DOM polyfill（`@oas-ui/ssr/polyfill`）
 
 响应 HTML 里的 `<template shadowrootmode>` 由浏览器**文档解析期**消费：Chromium / Firefox / WebKit 现代版本均原生支持，无需 polyfill。需要本子路径的只有两种情况：**旧引擎**，以及**运行期注入**（`innerHTML` / `insertAdjacentHTML` 注入 SSR 快照——任何引擎的片段解析都不会自动附加声明式 shadow root，且快照模板会作为惰性元素残留）。
+
+> **运行期注入优先 `setHTMLUnsafe`**：现代引擎（Chrome 124+ / Safari 17.4+ / Firefox 125+）支持 `container.setHTMLUnsafe(html)`，片段解析期即挂载声明式 shadow root（同样**不净化输入**）；`@oas-ui/ssr/polyfill` 作旧引擎与兜底。
 
 ```ts
 // 顺序契约：polyfill 必须先于组件注册求值，组件 upgrade 才能按 SSR 指纹真水合
@@ -153,13 +170,23 @@ async function cachedRenderToString(
   // translator, preserving registerDefaultMessages() and host-registered
   // same-name locale overrides.
   const locale = opts.locale || getLocaleName()
-  // Key = deploy namespace + snapshot format version + tag + attribute sequence +
-  // slotHTML + effective locale. Reference the exported SSR_SNAPSHOT_VERSION
-  // (it maps to data-oas-ssr-v) instead of hard-coding the literal.
-  const key = JSON.stringify([cacheNamespace, SSR_SNAPSHOT_VERSION, tag, attrs, slotHTML, locale])
+  // Normalize attrs: sort keys and stringify values — attribute order affects
+  // output bytes (a canonical sort keeps the key stable), and this defends
+  // against plain-JS callers passing number/boolean/undefined, which makes
+  // JSON.stringify drop the key while setAttribute emits "undefined"
+  // (aligned with normalizeAttrs in @oas-ui/next).
+  const normalizedAttrs = Object.fromEntries(
+    Object.entries(attrs)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => [k, String(v)]),
+  )
+  // Key = deploy namespace + snapshot format version + tag + normalized attribute
+  // sequence + slotHTML + effective locale. Reference the exported
+  // SSR_SNAPSHOT_VERSION (it maps to data-oas-ssr-v) instead of hard-coding the literal.
+  const key = JSON.stringify([cacheNamespace, SSR_SNAPSHOT_VERSION, tag, normalizedAttrs, slotHTML, locale])
   const hit = cache.get(key)
   if (hit !== undefined) return hit
-  const html = await renderToString(tag, attrs, slotHTML, opts)
+  const html = await renderToString(tag, normalizedAttrs, slotHTML, opts)
   if (cache.size >= 500) cache.delete(cache.keys().next().value!) // simple capacity eviction
   cache.set(key, html)
   return html
@@ -168,16 +195,25 @@ async function cachedRenderToString(
 
 Rules (the two-layer cache versioning contract):
 
-- The cache key must include `tag` + attribute sequence + `slotHTML` + the **effective locale** + the snapshot version (`data-oas-ssr-v`); attribute order affects output bytes — key by serialization order or a normalized sort. Cross-deployment persistent caches additionally need the deploy namespace `cacheNamespace` (see rule ② below).
+- The cache key must include `tag` + attribute sequence + `slotHTML` + the **effective locale** + the snapshot version (`data-oas-ssr-v`); attribute order affects output bytes — key by a canonical sort (see `normalizedAttrs` in the recipe). Cross-deployment persistent caches additionally need the deploy namespace `cacheNamespace` (see rule ② below).
+- **Hidden global-state dimensions not covered by the key**: runtime `registerDefaultMessages()` / same-name `registerLocale()` overrides, dynamic `registerIcon` / `registerIconAlias` / `registerIconLibrary` icon-registry changes, the process default ICU locale, and the `TZ` environment variable all change rendered output but none of them is part of the cache key — persistent caches must fold these revisions into `cacheNamespace` (prefer the app build ID / lockfile hash / CI commit SHA; the `@oas-ui/ui` version alone does not cover dependency changes such as happy-dom).
 - **Do not write the key-only `locale` back into `opts`**: without `opts.locale` (empty string included) the call uses the global translator (preserving `registerDefaultMessages()` overlays and host-registered same-name locale packs); passing an explicit `locale` goes through a temporary `config-provider` (built-in `zh-CN` loads the built-in full pack, overriding a host's same-name registration) — the two paths have different semantics. Pin the language per request by passing `opts.locale` explicitly at the request entry.
 - `opts.locale` must be a built-in language name or a **registered** custom locale name: unregistered names fall back to `en`, so do not cache under a request name before registering it (otherwise the stale fallback entry keeps being served after registration).
 - ① For in-process caches, reference the exported `SSR_SNAPSHOT_VERSION` constant directly — it identifies the DSD snapshot/hydration protocol format version (embedded as `data-oas-ssr-v`), so no hard-coded `'1'` and no manual bump tracking when the library increments it.
 - ② **Cross-deployment persistent caches (Redis / CDN / KV) must pass a `cacheNamespace`** (e.g. the app build ID `process.env.BUILD_ID`, the CI commit SHA, or the `@oas-ui/ui` version): component patch/minor upgrades do not change `SSR_SNAPSHOT_VERSION`, but they may change component templates, styles, copy, or light DOM sync results — keying only by the format version serves stale HTML across deployments. A plain in-process `Map` resets on restart, so `cacheNamespace` can stay empty there.
 - Do not cache time-dependent components (`oas-relative-time` / `oas-countdown` / `oas-calendar` / `oas-date-picker` / `oas-gantt` / `oas-scheduler`), or bucket by time granularity.
 
+### Security trust boundary
+
+- **`slotHTML` is not sanitized against XSS**: it is parsed as raw HTML (internally via `el.innerHTML`); scripts and event-handler attributes go into the output verbatim — pass trusted content, or sanitize it yourself first.
+- **`attrs` keys must be trusted attribute names**: invalid name characters make the DOM `setAttribute` throw `InvalidCharacterError` (a hard error, not silent); never propagate request parameters directly as `attrs` keys.
+- Layered escaping: root host open-tag attribute values are fully escaped (`&` `"` `<` `>`), light-DOM text nodes escape `&` `<` `>`, and open-tag attribute values of nested light-DOM elements follow the HTML attribute serialization convention escaping `&` and `"` (a `<` / `>` inside the quoted value does not break the structure) — escaping keeps the output structure intact but is not input sanitization.
+
 ### Declarative Shadow DOM polyfill (`@oas-ui/ssr/polyfill`)
 
 `<template shadowrootmode>` in the response HTML is consumed by the **document parser**: modern Chromium / Firefox / WebKit all support it natively, no polyfill needed. This subpath is for two cases only: **older engines**, and **runtime injection** (`innerHTML` / `insertAdjacentHTML` with an SSR snapshot — fragment parsing never attaches declarative shadow roots in any engine, and the templates stay behind as inert elements).
+
+> **Prefer `setHTMLUnsafe` for runtime injection**: modern engines (Chrome 124+ / Safari 17.4+ / Firefox 125+) support `container.setHTMLUnsafe(html)`, which attaches declarative shadow roots during fragment parsing (it also does **not** sanitize input); `@oas-ui/ssr/polyfill` remains the fallback for older engines.
 
 ```ts
 // Ordering contract: the polyfill must evaluate before component registration,

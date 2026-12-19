@@ -2685,6 +2685,8 @@ input.addEventListener('change', async () => {
 
 字段类型的行内编辑：`number` / `currency` / `link` 走原生 input（数值列提交回写 number）；`progress` / `rate` 原生 input 提交时夹取 0-100 / 0-5；`multi-select` 走浮层组件编辑器通道挂 `oas-select multiple`（勾选多个选项，`options` 自动同步为编辑选项，提交回写字符串数组，清空全部勾选后失焦提交 `[]` 也是合法值；第一期逗号分隔 input 编辑已退役，历史逗号分隔字符串数据在进入编辑时自动解析为选中集）；`date` 内置 `YYYY-MM-DD` 形态校验（非法形态保持编辑态）；`checkbox` 经组件编辑器通道挂 `oas-switch`（提交回写布尔）；`select` 走既有 select 编辑器通道（`options` 自动同步为编辑选项）。开启 `editable` 后双击任意类型列即可体验。
 
+数值列（number / currency）的千分位与小数点形态跟随表格生效 `locale`（表格自身属性 > config-provider > 全局 locale，非法标签安全回落）。`date` 列缺省按宿主本地时区把完整 ISO 时间戳 / 时间戳数值折算为 `YYYY-MM-DD`——SSR / 跨时区部署场景建议给 date 列表格显式设置 `timezone`（IANA 名，如 `UTC`），消除服务器与浏览器时区差导致的水合前后日期不一致（展示 / 导出 / ellipsis 提示三路一致）；纯 `YYYY-MM-DD` 字符串不受时区影响、原样展示。
+
 ## 分组视图（group-by）
 
 `group-by="字段key"` 按该字段值分节渲染：分节头行 = 折叠箭头 + 字段值 + 组内计数，点击箭头折叠 / 展开该组（默认全展开，`aria-expanded` 同步）。组间顺序按字段值首次出现序、排序作用于组内行；分组字段值缺失 / 为空的行归入「（空）」组（文案走 i18n）。分节头作为扁平行的一种参与行虚拟滚动，整行 `colSpan` 全宽（与 `column-virtual` / 固定列正交）；折叠状态在数据 / 属性变化时保留。与 merge 列 / `span-method` / `row-draggable` 同用时不兼容（告警一次并降级为普通渲染）。与 `pagination` 同用时为**页内分组**口径（组内计数 = 当前页计数，跨页组在每页各自成组）。
@@ -3520,6 +3522,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `indent-size` | 树形数据每级缩进量（px） | `string` | `24` |
 | `infinite` | 无限滚动 + cursor 分页（服务端取数形态）：滚动接近底部自动经 oas-rows-request（reason=load-more，detail.cursor 回传游标）请求下一块，宿主经 appendRows 回填（空数组 = 到底信号）；与 pagination 同开 pagination 优先、与 windowed 同开 windowed 优先（均互斥告警一次）；total 可选（未知总数场景 totalKnown=false，到底以宿主空块信号为准）；能力闸门与 row-model="server" 同口径（导出/打印仅已装载数据、合计 scope=all 缺省禁用（宿主提供 summary-values 时放行）、分组/行拖拽/merge 禁用（列序无闸门——列序是展示态，与服务端装载序无关））；可选 max-loaded-rows 缓冲上界（超界淘汰最旧行，游标链与到底信号不受上界影响） | `boolean` | — |
 | `loading` | 加载态：数据区显示加载占位行（表头保留） | `boolean` | — |
+| `locale` | type 列数值/日期格式化的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）。number/currency 列千分位与小数点形态随之（展示/导出/ellipsis 一致）；SSR / 跨 locale 部署确定性场景建议显式设置或由 config-provider 统一注入 | — | — |
 | `max-height` | 表体限高滚动 + 表头吸顶（虚拟 height 同设时优先） | `string` | — |
 | `max-loaded-rows` | infinite 已装载缓冲的行数上界（合法正整数 N）：追加超界时淘汰最旧行（保留最近 N 行），滚动位按淘汰行数×行高回拉（视口不跳）；detail.start 与装满 total 判定按累计装载数参与（淘汰不影响游标链与到底信号）；缺省/非法 = 无上界（现状，非法值一次性提示） | — | — |
 | `multi-sort` | 多列排序（JSON 数组：[{ key, order }]，按数组序依次排序） | `string` | — |
@@ -3543,6 +3546,7 @@ export function createPlugin(name: string, setup: (ctx: { hits: number }) => () 
 | `summary-scope` | 合计行聚合范围：`all`（默认，全量数据）/ `page`（当前页）；server / infinite 形态下 `all` 缺省禁用（全量口径未知），宿主提供 summary-values 时放行 | `string` | `all` |
 | `summary-values` | server / infinite 形态的全表合计值（JSON 对象：列 key → 宿主计算好的合计值，数值/字符串）——summary-scope="all" 在场且本属性合法时合计行按宿主值渲染（列布局与本地合计行一致、无值列留空）；未提供/非法 JSON 时行为不变（禁用 + 一次性提示）；scope="page" 不受影响，client 形态忽略 | — | — |
 | `table-layout` | 透传表格布局算法（fixed 时列宽严格按 width 声明） | `string` | — |
+| `timezone` | date 列时区显性化：IANA 时区名（如 UTC / Asia/Shanghai / America/New_York）。缺省 = 宿主本地时区（零破坏）；显式设置后完整 ISO 时间戳/时间戳数值按该时区墙钟输出 YYYY-MM-DD（纯 YYYY-MM-DD 串原样直通）——SSR / 跨时区部署场景消除服务器与浏览器时区差（展示/导出/ellipsis 一致）；非法时区名回落本地并告警一次 | — | — |
 | `total` | 外部数据分页总行数（服务端分页）：与 pagination/current/page-size 配合，`data` 只放当前页切片（组件不再内部分页），总数直通分页器；翻页派发 oas-page-change 由宿主换数据；属性缺席或非法值回落内部分页 | `string` | — |
 | `visual-start` | 可选视觉协议（须与 visual-total 同时提供才生效，仅 windowed）：当前切片 data[0] 的视觉行号，0 ≤ visual-start ≤ visual-total。支持切片前已有展开行的宿主场景——生效后渲染 flow 从 visual-start × 行高起、按视觉行号铺位；绝对数据行号（data-row-index / 事件 rowIndex / ARIA / displaySnapshot）不受影响。缺失 / 非法 / 只有其一时 devWarn 一次并整体回落当前窗口模型 | `string` | — |
 | `visual-total` | 可选视觉协议（须与 visual-start 同时提供才生效，仅 windowed）：全量视觉行数（数据行 + 行内嵌展开内容行），有限正整数（截断取整）且不小于 total。生效后渲染与滚动总高按视觉行数计，行展开由宿主完全控制——本地点击展开钮只派发 oas-expand 并 devWarn，不修改 expanded（宿主回写 expanded / data / visual 属性驱动重渲染）。缺失 / 非法 / 只有其一 / 小于 total 时 devWarn 一次并整体回落当前窗口模型 | `string` | — |

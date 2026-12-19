@@ -191,6 +191,8 @@ The "≤ 2 😞 / ≤ 3 😐 / otherwise 😄" graded-expression effect needs no
 
 `show-score` displays the score on the right; `score-template` uses the `{value}` placeholder (defaults to the plain number). When both are set, `show-score` takes precedence over `show-text`.
 
+The score's thousands/decimal separators follow the effective `locale` (own attribute > config-provider > global locale; e.g. a half star renders `3,5` under `de-DE`). For SSR / cross-locale deployment determinism, inject it via a config-provider or set it on the component explicitly, so server and browser default-locale differences cannot cause hydration text mismatches.
+
 ## Readonly
 
 <DemoBlock title="Readonly (readonly)">
@@ -285,6 +287,7 @@ onMounted(() => {
 | `highlight-selected-only` | Highlight only the selected star (others stay unselected-colored) | `boolean` | — |
 | `icon` | Custom star icon (character or SVG markup) | — | — |
 | `icons` | Per-value icons as a JSON array (a different icon per value, e.g. grading 😞😞😐😄😄; arrays may also be assigned via property) | `string[] \| null` | — |
+| `locale` | Effective locale for score formatting (show-score text): own attribute > config-provider > global locale (invalid tags fall back safely, no throw); the formatter rebuilds immediately on runtime changes | — | — |
 | `max` | Number of stars | `string` | `5` |
 | `readonly` | Read-only (independent of disabled: non-interactive, normally displayed, still submitted with the form) | `boolean` | — |
 | `score-template` | Score template string with a `{value}` placeholder (e.g. `"{value} points"`); takes precedence over show-text | `string` | `{value}` |

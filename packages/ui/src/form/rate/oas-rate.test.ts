@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASRate } from './index.js'
+import { setLocale } from '@oas-ui/i18n'
+import '@oas-ui/i18n'
+// de 语言包按文件显式引入（setLocale 传 Locale 对象自动注册），测试全局 locale 链路
+import de from '@oas-ui/i18n/de'
 
 import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASRate {
@@ -757,5 +761,60 @@ describe('OASRate 属性-方法撞名回归', () => {
     el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
     expect(() => stars(el)[3]!.click()).not.toThrow()
     expect(detail).toEqual({ value: 0 })
+  })
+})
+
+describe('OASRate 分值格式化的有效 locale', () => {
+  /** 挂进指定父元素（config-provider 场景需先挂 provider 再挂组件） */
+  function mountIn(parent: HTMLElement, attrs: Record<string, string>): OASRate {
+    const el = new OASRate()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    parent.appendChild(el)
+    return el
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('config-provider locale=de-DE：半星分值按注入 locale 格式化', () => {
+    const cp = document.createElement('oas-config-provider')
+    cp.setAttribute('locale', 'de-DE')
+    document.body.appendChild(cp)
+    const el = mountIn(cp, { value: '3.5', 'allow-half': '', 'show-score': '' })
+    expect(textOf(el).textContent).toBe('3,5')
+  })
+
+  it('自身 locale 属性优先于 config-provider', () => {
+    const cp = document.createElement('oas-config-provider')
+    cp.setAttribute('locale', 'de-DE')
+    document.body.appendChild(cp)
+    const el = mountIn(cp, { value: '3.5', 'allow-half': '', 'show-score': '', locale: 'en-US' })
+    expect(textOf(el).textContent).toBe('3.5')
+  })
+
+  it('运行时切换 locale 属性：分值即时刷新（formatter 按 locale 重建，不滞留旧格式）', () => {
+    const el = mount({ value: '3.5', 'allow-half': '', 'show-score': '', locale: 'de-DE' })
+    expect(textOf(el).textContent).toBe('3,5')
+    el.setAttribute('locale', 'en-US')
+    expect(textOf(el).textContent).toBe('3.5')
+  })
+
+  it('缺省（无 provider、无属性）跟随全局 setLocale', () => {
+    setLocale(de)
+    const el = mount({ value: '3.5', 'allow-half': '', 'show-score': '' })
+    expect(textOf(el).textContent).toBe('3,5')
+  })
+
+  it('非法 locale 标签安全回落全局 locale（不抛 RangeError）', () => {
+    const el = mount({ value: '3.5', 'allow-half': '', 'show-score': '', locale: 'not_a_locale!' })
+    // 非法自身标签被跳过 → 回落全局 zh-CN：3.5 → "3.5"
+    expect(textOf(el).textContent).toBe('3.5')
   })
 })

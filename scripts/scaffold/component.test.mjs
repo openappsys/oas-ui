@@ -52,7 +52,16 @@ test('SSR 白名单补丁能在真实 index.ts 上同时写入 WHITELIST 与 TAG
   const entryIndex = output.indexOf("'oas-foo-bar':")
   assert.ok(entryIndex > output.indexOf('const TAG_ENTRY'))
   assert.ok(entryIndex < output.indexOf('const tagLoaded'))
-  assert.match(output, /export const SSR_SNAPSHOT_VERSION/)
+  // 版本常量接线（单源架构）：SSR_SNAPSHOT_VERSION 不再在 ssr/index.ts 本地定义，
+  // 而是从 @oas-ui/core/ssr-version 单一真相源导入并 re-export——此处精确断言接线形态
+  // （裸 /SSR_SNAPSHOT_VERSION/ 对未打补丁的输入也恒真，不作接线证据）；
+  // `export const` 定义本体在 ssr-version.ts，另读文件防误删
+  assert.match(output, /import \{ SSR_SNAPSHOT_VERSION \} from '@oas-ui\/core\/ssr-version'/)
+  assert.match(output, /export \{ SSR_SNAPSHOT_VERSION \}/)
+  assert.match(
+    readFileSync(join(process.cwd(), 'packages/core/src/ssr-version.ts'), 'utf8'),
+    /export const SSR_SNAPSHOT_VERSION/,
+  )
   assert.ok(output.length >= input.length - 2)
 })
 
