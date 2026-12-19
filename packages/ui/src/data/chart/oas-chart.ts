@@ -8,15 +8,7 @@ import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/over
 import { formatTick, niceTicks, type ChartTicks } from './ticks.js'
 
 export type ChartType =
-  | 'line'
-  | 'bar'
-  | 'pie'
-  | 'area'
-  | 'donut'
-  | 'stacked-bar'
-  | 'radar'
-  | 'polar-area'
-  | 'horizontal-bar'
+  'line' | 'bar' | 'pie' | 'area' | 'donut' | 'stacked-bar' | 'radar' | 'polar-area' | 'horizontal-bar'
 
 export interface ChartDatum {
   label: string

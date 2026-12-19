@@ -11,17 +11,7 @@ export type TagSize = 'xs' | 'small' | 'medium' | 'large' | 'xl'
 export type TagVariant = 'outlined' | 'filled' | 'solid'
 /** 预设色板名（映射 --oas-preset-* token，color 属性支持按名引用；非法名按普通色值处理） */
 export type TagPresetColor =
-  | 'magenta'
-  | 'red'
-  | 'volcano'
-  | 'orange'
-  | 'gold'
-  | 'lime'
-  | 'green'
-  | 'cyan'
-  | 'blue'
-  | 'geekblue'
-  | 'purple'
+  'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
 export const PRESET_COLORS: readonly TagPresetColor[] = [
   'magenta',

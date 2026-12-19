@@ -259,16 +259,7 @@ export interface TableColumn {
 
 /** 列字段类型（type 字段合法值；text 为缺省纯文本行为） */
 export type TableColumnType =
-  | 'text'
-  | 'number'
-  | 'currency'
-  | 'select'
-  | 'multi-select'
-  | 'date'
-  | 'checkbox'
-  | 'link'
-  | 'progress'
-  | 'rate'
+  'text' | 'number' | 'currency' | 'select' | 'multi-select' | 'date' | 'checkbox' | 'link' | 'progress' | 'rate'
 
 /** select / multi-select 类型的展示选项 */
 export interface TableSelectOption {

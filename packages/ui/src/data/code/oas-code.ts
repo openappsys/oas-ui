@@ -30,17 +30,7 @@ const VALID_VARIANTS = ['subtle', 'outline', 'plain', 'solid'] as const
 
 /** 预设色板名（映射 --oas-preset-*-text 达标 token，color 属性支持按名引用；统一协议见 ui-spec §4.1） */
 export type CodePresetColor =
-  | 'magenta'
-  | 'red'
-  | 'volcano'
-  | 'orange'
-  | 'gold'
-  | 'lime'
-  | 'green'
-  | 'cyan'
-  | 'blue'
-  | 'geekblue'
-  | 'purple'
+  'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
 export const CODE_PRESET_COLORS: readonly CodePresetColor[] = [
   'magenta',

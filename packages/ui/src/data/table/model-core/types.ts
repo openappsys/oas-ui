@@ -23,16 +23,7 @@ export type FilterValues = Record<string, string | number>
 
 /** 列字段类型（与组件 `TableColumnType` 同形；text 为缺省纯文本行为） */
 export type DataColumnType =
-  | 'text'
-  | 'number'
-  | 'currency'
-  | 'select'
-  | 'multi-select'
-  | 'date'
-  | 'checkbox'
-  | 'link'
-  | 'progress'
-  | 'rate'
+  'text' | 'number' | 'currency' | 'select' | 'multi-select' | 'date' | 'checkbox' | 'link' | 'progress' | 'rate'
 
 /**
  * 数据层最小列契约：行模型管道实际消费的字段子集（过滤匹配 / 排序类型映射 / 叶子展开）。

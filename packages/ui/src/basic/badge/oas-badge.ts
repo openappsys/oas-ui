@@ -21,27 +21,10 @@ export type BadgeRibbonSize = 'small' | 'medium' | 'large'
     非斜形态认全部 8 位置；非法值静默回落。用于替代并统一 placement/ribbon-position
     /ribbon-direction/ribbon-vertical 的定位职责（这些保留为兼容别名） */
 export type BadgeRibbonAnchor =
-  | 'top'
-  | 'right'
-  | 'bottom'
-  | 'left'
-  | 'top-left'
-  | 'top-right'
-  | 'bottom-left'
-  | 'bottom-right'
+  'top' | 'right' | 'bottom' | 'left' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 /** 缎带形态：fold 直条+折叠（默认）/ diagonal 45° 对角斜带 / triangle 角落三角 / bookmark 顶边燕尾竖条 / side 侧边竖挂 / seal 圆形锯齿印章 / banner 顶部横贯横幅 / flag 侧燕尾横旗（外端贴卡片边线不探出，内端燕尾 V 缺口朝卡片内侧）/ rounded 圆头端横条 / zigzag 锯齿端横条 / arrow 箭头端横条（端部造型装饰端均朝卡内）；非法值静默回落 fold */
 export type BadgeRibbonForm =
-  | 'fold'
-  | 'diagonal'
-  | 'triangle'
-  | 'bookmark'
-  | 'side'
-  | 'seal'
-  | 'banner'
-  | 'flag'
-  | 'rounded'
-  | 'zigzag'
-  | 'arrow'
+  'fold' | 'diagonal' | 'triangle' | 'bookmark' | 'side' | 'seal' | 'banner' | 'flag' | 'rounded' | 'zigzag' | 'arrow'
 /** 吸引动画：外圈脉冲扩散 / 轻微上下弹跳（仅 count/dot/standalone 徽标，ribbon 不受影响） */
 export type BadgeAttention = 'pulse' | 'bounce'
 /** 角标四角定位（默认 top-right；非法值静默回落） */
@@ -56,17 +39,7 @@ export type BadgeVariant = 'solid' | 'outline'
 export type BadgeShape = 'round' | 'square' | 'pill'
 /** 预设色板名（映射 --oas-preset-* token，color 属性支持按名引用；非法名按普通色值处理） */
 export type BadgePresetColor =
-  | 'magenta'
-  | 'red'
-  | 'volcano'
-  | 'orange'
-  | 'gold'
-  | 'lime'
-  | 'green'
-  | 'cyan'
-  | 'blue'
-  | 'geekblue'
-  | 'purple'
+  'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
 export const BADGE_PRESET_COLORS: readonly BadgePresetColor[] = [
   'magenta',

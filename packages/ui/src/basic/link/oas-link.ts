@@ -10,17 +10,7 @@ export type LinkSize = 'small' | 'medium' | 'large'
 
 /** 预设色板名（映射 --oas-preset-* token，color 属性支持按名引用；统一协议见 ui-spec §4.1） */
 export type LinkPresetColor =
-  | 'magenta'
-  | 'red'
-  | 'volcano'
-  | 'orange'
-  | 'gold'
-  | 'lime'
-  | 'green'
-  | 'cyan'
-  | 'blue'
-  | 'geekblue'
-  | 'purple'
+  'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
 export const LINK_PRESET_COLORS: readonly LinkPresetColor[] = [
   'magenta',

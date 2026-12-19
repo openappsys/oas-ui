@@ -21,16 +21,7 @@
  */
 
 export type BarcodeFormat =
-  | 'code128'
-  | 'gs1-128'
-  | 'ean13'
-  | 'ean8'
-  | 'upce'
-  | 'upca'
-  | 'code39'
-  | 'codabar'
-  | 'msi'
-  | 'itf14'
+  'code128' | 'gs1-128' | 'ean13' | 'ean8' | 'upce' | 'upca' | 'code39' | 'codabar' | 'msi' | 'itf14'
 
 /** 支持的码制清单（顺序即文档展示顺序） */
 export const BARCODE_FORMATS: readonly BarcodeFormat[] = [

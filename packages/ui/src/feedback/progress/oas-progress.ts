@@ -3,17 +3,7 @@ import { lookupIcon } from '@oas-ui/icons/runtime'
 
 /** 预设色板名（映射 --oas-preset-* token，color/track-color 属性支持按名引用；非法名按普通色值处理） */
 export type ProgressPresetColor =
-  | 'magenta'
-  | 'red'
-  | 'volcano'
-  | 'orange'
-  | 'gold'
-  | 'lime'
-  | 'green'
-  | 'cyan'
-  | 'blue'
-  | 'geekblue'
-  | 'purple'
+  'magenta' | 'red' | 'volcano' | 'orange' | 'gold' | 'lime' | 'green' | 'cyan' | 'blue' | 'geekblue' | 'purple'
 
 export const PROGRESS_PRESET_COLORS: readonly ProgressPresetColor[] = [
   'magenta',
