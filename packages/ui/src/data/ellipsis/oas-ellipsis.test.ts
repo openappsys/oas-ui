@@ -42,6 +42,31 @@ function forceOverflow(el: OASEllipsis, overflow: boolean): void {
   el.setAttribute('text', el.getAttribute('text') ?? '')
 }
 
+/**
+ * 多行溢出桩：多行判定读不钳制镜像（全文自然高度 vs rows × 行高），需在镜像上构造条件。
+ * scrollHeight 走 getter 按镜像当前内容分层：
+ * - 全文（isOverflow 测量时 mirror.textContent === 全文）→ rows+1 行高（溢出）；
+ * - 截断候选（fitXxx 二分测量）→ 单行高（恒可容纳 → 截断测量退化为全显兜底）。
+ * 行高基准：.mirror CSS line-height:1.5 × 根字号 16px = 24px（happy-dom 可解析）。
+ */
+function forceMultiOverflow(el: OASEllipsis, overflow: boolean): void {
+  const rows = Number(el.getAttribute('lines') ?? el.getAttribute('rows') ?? '1')
+  const full = el.getAttribute('text') ?? ''
+  const mirror = el.shadowRoot!.querySelector<HTMLElement>('.mirror')!
+  const lh = 24
+  Object.defineProperty(mirror, 'scrollHeight', {
+    configurable: true,
+    get() {
+      const isFullText = (this as HTMLElement).textContent === full
+      return overflow && isFullText ? lh * (rows + 1) : lh
+    },
+  })
+  // 截断测量需要可用容器宽（width <= 0 时组件走全文兜底）
+  Object.defineProperty(textEl(el), 'clientWidth', { value: 100, configurable: true })
+  // 同值重设属性触发 attributeChangedCallback → update()
+  el.setAttribute('text', full)
+}
+
 describe('OASEllipsis', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -89,7 +114,7 @@ describe('OASEllipsis', () => {
 
   it('多行溢出时 tooltip 展示全文', () => {
     const el = mount({ text: '多行溢出的完整文本内容', rows: '3' })
-    forceOverflow(el, true)
+    forceMultiOverflow(el, true)
     const tip = el.shadowRoot!.querySelector('oas-tooltip')
     expect(tip!.getAttribute('content')).toContain('多行溢出的完整文本内容')
   })
@@ -535,7 +560,7 @@ describe('OASEllipsis', () => {
     it('rows≥2 + middle + 溢出：调用镜像截断并写入保首尾内容', () => {
       const el = mount({ text: FULL, rows: '2', direction: 'middle' })
       const spy = stubMulti(el, 'truncateMiddleMulti', '这是一段…截断效果')
-      forceOverflow(el, true)
+      forceMultiOverflow(el, true)
       expect(spy).toHaveBeenCalled()
       expect(textEl(el).textContent).toBe('这是一段…截断效果')
       expect(textEl(el).classList.contains('multi')).toBe(true)
@@ -544,35 +569,35 @@ describe('OASEllipsis', () => {
     it('多行 middle 截断态仍挂全文 tooltip', () => {
       const el = mount({ text: FULL, rows: '2', direction: 'middle' })
       stubMulti(el, 'truncateMiddleMulti', '这是一段…截断效果')
-      forceOverflow(el, true)
+      forceMultiOverflow(el, true)
       const tip = el.shadowRoot!.querySelector('oas-tooltip')
       expect(tip!.getAttribute('content')).toBe(FULL)
     })
 
     it('多行 middle 测量不可用（无布局环境）时安全兜底：不截断、全显', () => {
       const el = mount({ text: FULL, rows: '2', direction: 'middle' })
-      forceOverflow(el, true)
+      forceMultiOverflow(el, true)
       expect(textEl(el).textContent).toBe(FULL)
     })
 
     it('rows≥2 + start + 溢出：头部省略保留尾部（调用 start 多行截断）', () => {
       const el = mount({ text: FULL, rows: '2', direction: 'start' })
       const spy = stubMulti(el, 'truncateStartMulti', '…截断效果')
-      forceOverflow(el, true)
+      forceMultiOverflow(el, true)
       expect(spy).toHaveBeenCalled()
       expect(textEl(el).textContent).toBe('…截断效果')
     })
 
     it('多行 start 测量不可用时安全兜底：全显', () => {
       const el = mount({ text: FULL, rows: '3', direction: 'start' })
-      forceOverflow(el, true)
+      forceMultiOverflow(el, true)
       expect(textEl(el).textContent).toBe(FULL)
     })
 
     it('expanded 时不截断（全文展示，aria 与展开态一致）', () => {
       const el = mount({ text: FULL, rows: '2', direction: 'middle', expanded: '' })
       const spy = stubMulti(el, 'truncateMiddleMulti', '这是一段…截断效果')
-      forceOverflow(el, true)
+      forceMultiOverflow(el, true)
       expect(spy).not.toHaveBeenCalled()
       expect(textEl(el).textContent).toBe(FULL)
     })
@@ -622,6 +647,39 @@ describe('OASEllipsis', () => {
       const btn = toggleEl(el)
       expect(btn.hidden).toBe(false)
       expect(btn.classList.contains('inline')).toBe(true)
+    })
+  })
+
+  describe('多行判定机制（不钳制镜像测量，不依赖 -webkit-box 钳制的 scroll/client 差值）', () => {
+    it('多行溢出判定来自镜像全文高度：textEl 差值恒 0（标准 line-clamp 钳制形态）也判溢出', () => {
+      const el = mount({ text: '多行溢出的完整文本内容', rows: '2' })
+      // textEl 构造成钳制形态（scrollHeight === clientHeight，旧判定恒 false）
+      const t = textEl(el)
+      Object.defineProperty(t, 'scrollHeight', { value: 48, configurable: true })
+      Object.defineProperty(t, 'clientHeight', { value: 48, configurable: true })
+      forceMultiOverflow(el, true)
+      expect(
+        el.shadowRoot!.querySelector('oas-tooltip')?.getAttribute('content'),
+        '镜像判溢出 → 挂 tooltip 且内容为全文',
+      ).toBe('多行溢出的完整文本内容')
+      forceMultiOverflow(el, false)
+      expect(el.shadowRoot!.querySelector('oas-tooltip'), '镜像判无溢出 → 解除').toBeNull()
+    })
+
+    it('行高解析不出（normal，无布局环境）时安全兜底：判无溢出', () => {
+      const el = mount({ text: '这是一段很长很长无法测量行高的多行文本内容', rows: '2' })
+      const mirror = el.shadowRoot!.querySelector<HTMLElement>('.mirror')!
+      mirror.style.lineHeight = 'normal'
+      el.setAttribute('text', el.getAttribute('text') ?? '')
+      expect(el.shadowRoot!.querySelector('oas-tooltip')).toBeNull()
+    })
+
+    it('镜像测量形态不写 line-clamp（.mirror.multi 为不钳制普通块）', () => {
+      const el = mount({ text: '多行文本', rows: '2' })
+      const css = shadowStyleText(el)
+      const mirrorBlock = css.match(/\.mirror\.multi\s*{[^}]*}/)?.[0] ?? ''
+      expect(mirrorBlock, '.mirror.multi 规则存在').not.toBe('')
+      expect(mirrorBlock).not.toMatch(/line-clamp/)
     })
   })
 

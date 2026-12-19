@@ -95,6 +95,62 @@ describe('样式约定：不得使用 :host(...) 后链 :not(...)（Chromium 下
   })
 })
 
+/**
+ * 找出「-webkit-line-clamp 与无前缀 line-clamp 在同一规则块内并存」的行号。
+ * WebKit 27+ 把标准 line-clamp 按 CSS Overflow 4 简写实现：写在 -webkit-line-clamp
+ * 之后会把后者重置为 none（其余引擎视为别名），多行钳制整体失效——只保留
+ * -webkit-line-clamp 一种声明（display:-webkit-box + -webkit-box-orient 全引擎一致）。
+ */
+function findLineClampDualBlocks(text: string): number[] {
+  const lines: number[] = []
+  const re = /-webkit-line-clamp\s*:/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    // -webkit-line-clamp 只出现在叶子规则块的声明区：向前取最近 {，向后配对到其 }
+    const open = text.lastIndexOf('{', m.index)
+    if (open === -1) continue
+    let depth = 1
+    let i = open + 1
+    while (i < text.length && depth > 0) {
+      if (text[i] === '{') depth++
+      else if (text[i] === '}') depth--
+      i++
+    }
+    if (/(^|[^\w-])line-clamp\s*:/.test(text.slice(open, i))) {
+      lines.push(text.slice(0, m.index).split('\n').length)
+    }
+  }
+  return lines
+}
+
+describe('样式约定：-webkit-line-clamp 规则块内禁止并存无前缀 line-clamp（简写会重置前缀属性）', () => {
+  it('全部组件源码无 -webkit-line-clamp 与 line-clamp 并存的规则块', () => {
+    const offenders: string[] = []
+    for (const file of walk(here)) {
+      const text = readFileSync(file, 'utf8')
+      for (const line of findLineClampDualBlocks(text)) {
+        offenders.push(`${file.slice(here.length + 1)}:${line}`)
+      }
+    }
+    expect(
+      offenders,
+      'WebKit 27+ 将标准 line-clamp 实现为简写，会重置同块内的 -webkit-line-clamp；请删除无前缀 line-clamp 声明',
+    ).toEqual([])
+  })
+
+  it('守卫自身有效：识别同块并存，不误报单前缀 / 注释 / 类名 / 变量名', () => {
+    expect(findLineClampDualBlocks('.x {\n  -webkit-line-clamp: 2;\n  line-clamp: 2;\n}')).toEqual([2])
+    expect(findLineClampDualBlocks('.x { -webkit-line-clamp: 2; line-clamp: 2; }')).toEqual([1])
+    expect(findLineClampDualBlocks('.x {\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n}')).toEqual([])
+    expect(findLineClampDualBlocks('.x { -webkit-line-clamp: var(--a, 2); }')).toEqual([])
+    expect(findLineClampDualBlocks('/* line-clamp 说明：走 -webkit-line-clamp 声明 */')).toEqual([])
+    expect(findLineClampDualBlocks('.text.line-clamp { -webkit-line-clamp: 2; }')).toEqual([])
+    expect(findLineClampDualBlocks('.x { --oas-line-clamp: 2; -webkit-line-clamp: var(--oas-line-clamp); }')).toEqual(
+      [],
+    )
+  })
+})
+
 /** 规范 chevron V 形（与 @oas-ui/icons 的 chevron-down 一致） */
 const CANONICAL_CHEVRON = 'M4 6 L8 10 L12 6'
 

@@ -149,12 +149,12 @@ const BASE_STYLE = `
   white-space: nowrap;
   min-width: 0;
 }
-/* line-clamp 多行省略：纯 CSS -webkit-line-clamp（行数走变量），与 ellipsis 互斥 */
+/* line-clamp 多行省略：纯 CSS -webkit-line-clamp（行数走变量），与 ellipsis 互斥；
+   不写无前缀 line-clamp 简写：WebKit 27+ 会按简写重置 -webkit-line-clamp */
 .text.line-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--oas-line-clamp, 2);
-  line-clamp: var(--oas-line-clamp, 2);
   overflow: hidden;
   max-width: 100%;
 }

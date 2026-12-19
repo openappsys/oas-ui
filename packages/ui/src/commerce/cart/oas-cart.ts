@@ -271,8 +271,8 @@ const STYLE = `
 .title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
+  /* 不写无前缀 line-clamp 简写：WebKit 27+ 会按简写重置 -webkit-line-clamp */
   -webkit-line-clamp: 2;
-  line-clamp: 2;
   overflow: hidden;
   font-size: var(--oas-font-size-md);
   color: var(--oas-color-text-primary);
