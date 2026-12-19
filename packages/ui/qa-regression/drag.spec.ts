@@ -253,22 +253,21 @@ test('drag：惯性滑行真实几何终值（松手后继续前进、方向轴�
 
   // 松手位置取 oas-drag-end（phase=release）事件里的同步 detail：该事件在惯性启动前同步派发。
   // mouse.up() 之后再异步读 position 会与首帧滑行竞态（WebKit 已实测），读到的是滑行后的位置。
+  // 命名 handler：phase / 目标都对上才消费并移除——避免监听被无关的 oas-drag-end 提前消费
   await page.evaluate(() => {
     const w = window as unknown as { __dragRelease: { x: number; y: number } | null }
     w.__dragRelease = null
-    document.addEventListener(
-      'oas-drag-end',
-      (event) => {
-        const detail = (event as CustomEvent<{ phase: string; x: number; y: number }>).detail
-        if (detail.phase === 'release') {
-          ;(window as unknown as { __dragRelease: { x: number; y: number } | null }).__dragRelease = {
-            x: detail.x,
-            y: detail.y,
-          }
-        }
-      },
-      { once: true },
-    )
+    const chip = document.querySelector('#dg-chip')
+    const handler = (event: Event): void => {
+      const detail = (event as CustomEvent<{ phase: string; x: number; y: number }>).detail
+      if (detail.phase !== 'release' || event.target !== chip) return
+      ;(window as unknown as { __dragRelease: { x: number; y: number } | null }).__dragRelease = {
+        x: detail.x,
+        y: detail.y,
+      }
+      document.removeEventListener('oas-drag-end', handler)
+    }
+    document.addEventListener('oas-drag-end', handler)
   })
   // 确定性快甩（+45@16ms → +90@32ms → 松手）：速度 = 窗口 3 点 (90-0)/32 = 2.8125 px/ms，
   // 三引擎一致滑行；真实鼠标快甩的派发时序引擎间不可复现（WebKit 已实测在「尖峰」与
@@ -455,6 +454,94 @@ test('drag：inertia 松手后惯性续行，axis="x" 全程 y=0，滑行撞右�
     'data-coasting',
   ])
   expect(final.feedback, '滑行收尾的 oas-drag-end 需要可见的 demo 反馈').toContain('结束')
+})
+
+test('drag：dt=1ms 同帧连发子移动不产生速度尖峰（滑行首帧不瞬移，自然衰减不撞右缘）', async ({ page }) => {
+  await page.goto('/components/drag.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#dg-chip')
+  // 宽舞台：旧单点差分下末两点 25px/1ms = 25 px/ms，首帧瞬移 ~380px 直撞右缘（贴缘钳停）；
+  // 窗口化后 v = 50/21 ≈ 2.38 px/ms，滑行自然衰减停驻（不触边）——两种终值几何可判
+  await page.evaluate(() => {
+    ;(document.querySelector('#dg-stage-axis') as HTMLElement).style.width = '1000px'
+  })
+  // 松手位置 + 逐帧位置流（oas-drag 每次位移派发，页面内同步记录，无轮询竞态）
+  await page.evaluate(() => {
+    const w = window as unknown as { __dragRelease: { x: number; y: number } | null; __dragTrail: number[] }
+    w.__dragRelease = null
+    w.__dragTrail = []
+    const chip = document.querySelector('#dg-chip')
+    const releaseHandler = (event: Event): void => {
+      const detail = (event as CustomEvent<{ phase: string; x: number; y: number }>).detail
+      if (detail.phase !== 'release' || event.target !== chip) return
+      ;(window as unknown as { __dragRelease: { x: number; y: number } | null }).__dragRelease = {
+        x: detail.x,
+        y: detail.y,
+      }
+      document.removeEventListener('oas-drag-end', releaseHandler)
+    }
+    document.addEventListener('oas-drag-end', releaseHandler)
+    chip!.addEventListener('oas-drag', (event) => {
+      ;(window as unknown as { __dragTrail: number[] }).__dragTrail.push((event as CustomEvent<{ x: number }>).detail.x)
+    })
+  })
+  await page.evaluate(
+    ({ sel }: { sel: string }) => {
+      const el = document.querySelector(sel) as HTMLElement | null
+      if (!el) throw new Error(`${sel} 未找到`)
+      el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const box = el.getBoundingClientRect()
+      const x0 = box.left + box.width / 2
+      const y0 = box.top + box.height / 2
+      const send = (type: string, x: number, y: number, t: number): void => {
+        const ev = new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: 7,
+          button: 0,
+          clientX: x,
+          clientY: y,
+          isPrimary: true,
+        })
+        Object.defineProperty(ev, 'timeStamp', { value: t })
+        el.dispatchEvent(ev)
+      }
+      // 末两个子移动仅差 1ms：旧单点差分 = (70-45)/1 = 25 px/ms 虚假尖峰
+      send('pointerdown', x0, y0, 0)
+      send('pointermove', x0 + 20, y0, 0)
+      send('pointermove', x0 + 45, y0, 20)
+      send('pointermove', x0 + 70, y0, 21)
+      send('pointerup', x0 + 70, y0, 21)
+    },
+    { sel: '#dg-chip' },
+  )
+  const release = await page.evaluate(() => {
+    const captured = (window as unknown as { __dragRelease: { x: number; y: number } | null }).__dragRelease
+    if (!captured) throw new Error('未捕获 oas-drag-end（phase=release）：松手事件未按契约同步派发')
+    return captured
+  })
+  expect(release.x, '跟手位移 70px 生效').toBe(70)
+  await page.waitForFunction(
+    () => !(document.querySelector('#dg-chip') as HTMLElement).hasAttribute('data-coasting'),
+    undefined,
+    { timeout: 5000 },
+  )
+  const final = await page.evaluate(() => {
+    const el = document.querySelector('#dg-chip') as HTMLElement & { position: { x: number; y: number } }
+    return {
+      position: { ...el.position },
+      chipRight: el.getBoundingClientRect().right,
+      stageRight: (document.querySelector('#dg-stage-axis') as HTMLElement).getBoundingClientRect().right,
+      trail: (window as unknown as { __dragTrail: number[] }).__dragTrail,
+    }
+  })
+  // 滑行首帧（位置流中第一个离开松手位置的采样）：窗口速度 50/21 ≈ 2.38 px/ms → 首帧 ≈ +36px；
+  // 旧单点差分尖峰 25 px/ms → 首帧 ≈ +380px（本断言旧实现必红）
+  const firstGlided = final.trail.find((x) => x > release.x + 0.5)
+  expect(firstGlided, '滑行首帧位置有限（不瞬移）').toBeLessThan(200)
+  expect(final.position.x, '松手后继续前进（惯性生效）').toBeGreaterThan(release.x + 15)
+  expect(final.position.y, 'axis="x" 纵向不漂移').toBe(0)
+  expect(final.chipRight, '滑行自然衰减停驻（未瞬移撞右缘钳停）').toBeLessThan(final.stageRight - 1)
 })
 
 test('drag：prefers-reduced-motion 下 inertia 瞬停（松手跟手位置即终值，不滑行）', async ({ page }) => {

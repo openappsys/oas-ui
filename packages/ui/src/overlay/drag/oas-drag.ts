@@ -13,8 +13,9 @@ import { stableHash36 } from '../../shared/stable-id.js'
  * - `boundary`：拖拽边界——缺省 `viewport`（视口）或 CSS 选择器（该元素的矩形；非法选择器告警一次并回落视口）
  * - `axis`：`both`（缺省）/ `x` / `y`，限制拖拽方向
  * - `inertia`：松手滑行衰减（摩擦 0.95/16ms，真实时长上限 800ms——60 / 120Hz 屏体感一致，
- *   速度衰减到阈值同样截停，触边即停；速度取末 3 点窗口采样（窗口 dt 下限 8ms，同刻连发
- *   不产生虚假尖峰）；`prefers-reduced-motion: reduce` 时降级为瞬停）
+ *   速度衰减到阈值同样截停，触边即停；速度取末 3 点窗口采样（窗口 dt 下限 8ms 防同刻连发
+ *   尖峰；相邻采样 >64ms 清空旧窗口重计，按下静止 / 慢拖旧段不摊薄快甩初速）；
+ *   `prefers-reduced-motion: reduce` 时降级为瞬停）
  * - `remember`：把位置写入 `localStorage`（SSR / 隐私模式不可用时静默降级，不记不读）
  * - `storage-key`：位置记忆的键（缺省 `oas-drag`）
  * - `keyboard`：键盘微调（缺省开启，写 `keyboard="false"` 关闭）；宿主可聚焦，方向键 1px、Shift+方向键 10px
@@ -92,6 +93,12 @@ const MIN_VELOCITY = 0.02
  * 速度按 0 处理——否则「快速拖一下 → 按住不动 → 松手」会带着停顿前的速度滑出去。
  */
 const STALE_VELOCITY_MS = 100
+/**
+ * 速度窗口的最大采样间隔（ms，≈4 帧物理步长上限）：相邻采样超过它视为「慢拖 / 停顿后
+ * 重新加速」，旧窗口（含按下静止点与慢拖旧段）不代表末段甩速——清空重计，快甩初速
+ * 不被旧点摊薄。
+ */
+const MAX_VELOCITY_GAP_MS = 64
 /**
  * 速度采样窗口点数：末 N 点取首末两点平均速度。同刻/1ms 连发的合成子移动（引擎对
  * 少步数 mouse.move 常给出相同 timeStamp）不再单独成窗，被窗口内上一有效间隔摊薄，
@@ -670,7 +677,8 @@ export class OASDrag extends OASElement {
     if (this.hasHandle && !this.isInHandle(ev.target)) return
     this.stopCoast()
     this.releaseClickGuard()
-    // 每次拖拽会话新建采样器（按下点入窗：首个越过阈值的 move 与按下点构成首个有效间隔）
+    // 每次拖拽会话新建采样器。按下点入窗：紧随按下（间隔 ≤64ms）的快甩首个 move 与按下点
+    // 构成首个有效间隔；间隔 >64ms 时首个 move 会先清窗重计，按下静止期不会混入初速
     const samplerX = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
     const samplerY = createVelocitySampler({ samples: VELOCITY_SAMPLES, dtFloor: DEFAULT_DT_FLOOR })
     samplerX.push(ev.clientX, ev.timeStamp)
@@ -707,7 +715,13 @@ export class OASDrag extends OASElement {
     // 阻止文本选择/图片拖拽的默认行为（拖拽已接管）
     if (ev.cancelable) ev.preventDefault()
     // 窗口化速度（shared/gesture）：末 3 点取首末两点平均——同刻/1ms 连发的合成子移动
-    // 不产生单点差分尖峰；窗口 dt 低于下限（8ms）回退 0（松手不滑行，安全降级）
+    // 不产生单点差分尖峰；窗口 dt 低于下限（8ms）回退 0（松手不滑行，安全降级）。
+    // 相邻采样间隔超过 MAX_VELOCITY_GAP_MS 视为慢拖 / 停顿后重新加速：旧窗口不代表
+    // 末段甩速（按下静止点 / 慢拖旧段会摊薄初速），清空重计。
+    if (ev.timeStamp - drag.lastT > MAX_VELOCITY_GAP_MS) {
+      drag.samplerX.reset()
+      drag.samplerY.reset()
+    }
     drag.samplerX.push(ev.clientX, ev.timeStamp)
     drag.samplerY.push(ev.clientY, ev.timeStamp)
     drag.velocityX = drag.samplerX.velocity()

@@ -593,6 +593,36 @@ describe('OAS drag 自由拖拽浮块', () => {
     expect(raf.requests(), '不为不可信速度起动画帧').toBe(0)
     expect(el.position.x, '跟手位移照常生效（只降级惯性）').toBe(60)
   })
+
+  it('按住静止后快甩：末段速度不被按下静止点摊薄（首帧 ≈ 38px 而非 1.7px）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el)
+    // 按住 400ms 才越过阈值随后快甩：末段 40px/16ms = 2.5 px/ms 才是真实甩速；
+    // 按下静止点混入 3 点窗口会把初速摊薄到 46/416 ≈ 0.11 px/ms（低估 23 倍）
+    el.dispatchEvent(pointerAt('pointerdown', 100, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 106, 100, 400))
+    el.dispatchEvent(pointerAt('pointermove', 146, 100, 416))
+    el.dispatchEvent(pointerAt('pointerup', 146, 100, 420))
+    expect(el.hasAttribute('data-coasting'), '末段快甩仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = 2.5 × 16 × 0.95 = 38px').toBeCloseTo(46 + 40 * 0.95, 0)
+  })
+
+  it('慢拖后突然加速甩动：长间隔清空旧窗口重计（首帧 ≈ 47.5px 而非 1.8px）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 慢拖（10px/16ms）→ 停 500ms → 突然 50px/16ms 甩动：旧窗口的慢速段不代表末段甩速
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 10, 0, 16))
+    el.dispatchEvent(pointerAt('pointermove', 20, 0, 516))
+    el.dispatchEvent(pointerAt('pointermove', 70, 0, 532))
+    el.dispatchEvent(pointerAt('pointerup', 70, 0, 534))
+    expect(el.hasAttribute('data-coasting'), '加速甩动仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = 3.125 × 16 × 0.95 = 47.5px').toBeCloseTo(70 + 50 * 0.95, 0)
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -639,10 +669,16 @@ function pointerAt(type: string, x: number, y: number, timeStamp: number): Point
   return ev
 }
 
-/** 以给定速度（位移 / 时长 ms）甩一下并松手 */
+/** 以给定速度（位移 / 时长 ms）甩一下并松手：等间隔分段连续快甩（每段 ≤64ms）——间隔超
+ * 64ms 会被窗口口径视为「停顿后重新加速」清窗重计，无法构造连续甩动速度 */
 function flick(el: OASDrag, distance: number, ms: number): void {
+  const segments = Math.max(2, Math.ceil(ms / 64))
+  const stepMs = ms / segments
+  const stepPx = distance / segments
   el.dispatchEvent(pointerAt('pointerdown', 100, 100, 0))
-  el.dispatchEvent(pointerAt('pointermove', 100 + distance, 100, ms))
+  for (let i = 1; i <= segments; i++) {
+    el.dispatchEvent(pointerAt('pointermove', 100 + stepPx * i, 100, stepMs * i))
+  }
   el.dispatchEvent(pointerAt('pointerup', 100 + distance, 100, ms))
 }
 
