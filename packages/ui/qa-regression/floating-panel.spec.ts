@@ -8,7 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { gotoFixture, up } from './helpers'
+import { captureConsole, expectConsoleClean, gotoFixture, up } from './helpers'
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 type PanelEl = HTMLElement & {
@@ -18,13 +18,13 @@ type PanelEl = HTMLElement & {
 }
 
 test.beforeEach(async ({ page }) => {
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
+  // 交互期 console/pageerror 零告警收集（GA 噪音过滤在共享实现内，与既有口径一致）
+  captureConsole(page)
+})
+
+test.afterEach(async ({ page }) => {
+  // 统一断言：既有个别用例末尾的零告警断言保留，这里兜底覆盖其余用例
+  expectConsoleClean(page)
 })
 
 /** 打开页面并只保留指定面板（其余 demo 面板关闭，避免抢 Esc / 焦点） */

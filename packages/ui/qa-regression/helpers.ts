@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
 // 复核回归共享工具。历次人工复核发现并修复的缺陷，固化为各组件 spec 的断言防止复发。
@@ -18,6 +19,44 @@ import type { Locator, Page } from '@playwright/test'
 // 语义等价保障：主题 token 真实注入（亮/暗走 data-theme 属性）、RTL 走 html dir 属性、组件为真实
 // 构建产物（shadow DOM / portal / 跨 shadow 焦点 / CSS 变量全部真实工作）、console 与 pageerror
 // 由本通道统一收集返回。
+
+// ===== 用例级 console/pageerror 零告警收集器 =====
+//
+// 分工：页面加载期的全站告警由 console-sweep.spec.ts 覆盖（含白名单）；
+// 本收集器补「交互期」闭环——beforeEach 挂监听、afterEach 断言，
+// 组件在真实交互里吐 console error/warning 或未捕获异常一律红灯。
+// 不做一刀切豁免：仅逐条精确过滤已知无关噪音（正则与注释一一对应）。
+/** 交互期收集的无关噪音豁免清单（每条独立注释原因，新增告警一律红灯） */
+const SPEC_CONSOLE_IGNORE = [
+  // 文档站第三方分析脚本（GA/gtag）：cookie 覆盖与加载提示，与组件行为无关
+  /_ga_RXS142HBXF|Google Analytics|gtag/,
+  // Firefox 引擎对 fixed/transform 滚动联动的性能提示（文档站页面触发），
+  // 引擎级提示与组件行为无关，与既有 FIXTURE_CONSOLE_IGNORE 同一条口径
+  /scroll-linked positioning effect/i,
+] as const
+
+export interface ConsoleAuditPage extends Page {
+  /** 本页收集到的 console error/warning 与 pageerror 条目（beforeEach 由 captureConsole 初始化） */
+  __oasConsole: string[]
+}
+
+/** beforeEach 调用：挂 console + pageerror 收集（error/warning 全收，仅豁免 SPEC_CONSOLE_IGNORE 逐条列明的无关噪音） */
+export function captureConsole(page: Page): void {
+  const p = page as ConsoleAuditPage
+  p.__oasConsole = []
+  page.on('pageerror', (e) => p.__oasConsole.push(`pageerror: ${e.message}`))
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    if (SPEC_CONSOLE_IGNORE.some((re) => re.test(msg.text()))) return
+    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
+  })
+}
+
+/** afterEach 调用：断言本页交互期零 console error/warning、零未捕获异常 */
+export function expectConsoleClean(page: Page): void {
+  const entries = (page as ConsoleAuditPage).__oasConsole ?? []
+  expect(entries, `console/pageerror 零告警（交互期）：\n${[...new Set(entries)].slice(0, 5).join('\n')}`).toEqual([])
+}
 
 const FIXTURE_PAGE_URL = '/__oas_fixture_page__'
 const FIXTURE_CDN_URL = '/__oas_fixture_cdn__/cdn.js'

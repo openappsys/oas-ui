@@ -2,7 +2,16 @@
 // 只验证"机制"不够：这里断言真实指针移动后的位移、阈值内的点击、手柄区互斥与键盘可达。
 
 import { expect, test } from '@playwright/test'
-import { up } from './helpers'
+import { captureConsole, expectConsoleClean, up } from './helpers'
+
+// 交互期 console/pageerror 零告警闭环（页面加载期由 console-sweep.spec.ts 覆盖）
+test.beforeEach(async ({ page }) => {
+  captureConsole(page)
+})
+
+test.afterEach(async ({ page }) => {
+  expectConsoleClean(page)
+})
 
 /** 真实鼠标拖拽：从宿主中心按下并移动 */
 async function dragBy(page: import('@playwright/test').Page, host: string, dx: number, dy: number): Promise<void> {
