@@ -18,6 +18,7 @@
       "!docs/api-manifest.json",
       "!docs/api-manifest/**",
       "!docs/api-descriptions.*.json",
+      "!packages/ui/custom-elements.json",
       "!*.vue",
       "!packages/ssr/fixtures/next/next-env.d.ts",
       "!wrangler.jsonc",
