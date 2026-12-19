@@ -15,7 +15,7 @@ describe('@oas-ui/ssr 自定义 locale（bootstrap 之后）', () => {
     const boot = await renderToString('oas-empty', {}, '', { locale: 'en' })
     expect(boot).toContain('No data')
 
-    // 2) bootstrap 之后才 import i18n / registerLocale（裸 Node 下顺序反过来会抛 HTMLElement is not defined）
+    // 2) bootstrap 之后 import i18n / registerLocale（@oas-ui/i18n 主入口本身裸 Node 安全，见 locale-bootstrap-before.test.ts；先 bootstrap 可复用已就位的 shim 与 registry）
     const { registerLocale } = await import('@oas-ui/i18n')
     const en = (await import('@oas-ui/i18n/en')).default
     registerLocale({

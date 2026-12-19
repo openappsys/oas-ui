@@ -638,56 +638,23 @@ into the SSR output stream and the browser parser attaches the DSD templates.
   normalized sort) + light DOM + the **effective locale** + the snapshot
   version (the output embeds `data-oas-ssr-v`, so stale entries from an
   upgraded library are detectable).
-- **Host-side memoization recipe (copy-paste ready)**: nested DSD is now
-  serialized in a single pass (each child component's shadow is parsed
-  zero extra times, making the hot path faster) and the renderer stays a
-  stateless pure function; to save more CPU, wrap it with a
-  capacity-bounded `Map` on the host side (or plug in `lru-cache`):
-
-  ```ts
-  import { renderToString } from '@oas-ui/ssr'
-  import type { RenderToStringOptions } from '@oas-ui/ssr'
-  import { getLocaleName } from '@oas-ui/i18n'
-
-  const cache = new Map<string, string>()
-
-  async function cachedRenderToString(
-    tag: string,
-    attrs: Record<string, string> = {},
-    slotHTML = '',
-    opts: RenderToStringOptions = {},
-  ): Promise<string> {
-    // The locale goes into the cache key only — never write it back into opts:
-    // without opts.locale (empty string included) the call uses the global
-    // translator, preserving registerDefaultMessages() and host-registered
-    // same-name locale overrides.
-    const locale = opts.locale || getLocaleName()
-    // Key = tag + attribute sequence + slotHTML + effective locale + snapshot version
-    // ('1' = data-oas-ssr-v / SSR_SNAPSHOT_VERSION)
-    const key = JSON.stringify([tag, attrs, slotHTML, locale, '1'])
-    const hit = cache.get(key)
-    if (hit !== undefined) return hit
-    const html = await renderToString(tag, attrs, slotHTML, opts)
-    if (cache.size >= 500) cache.delete(cache.keys().next().value!) // simple capacity eviction
-    cache.set(key, html)
-    return html
-  }
-  ```
-
-  Two caveats: ① **do not write the key-only `locale` back into `opts`** —
+- **Host-side memoization**: nested DSD is serialized in a single pass (each
+  child component's shadow is serialized once) and the renderer stays a
+  stateless pure function; for high-concurrency or large-fragment workloads,
+  wrap it on the host side with a capacity-bounded `Map` or `lru-cache` (see
+  "Performance and host-side caching" in the `@oas-ui/ssr` README for the full
+  typed `cachedRenderToString` recipe). Two key rules: ① **never write the
+  key-only `locale` (`opts.locale || getLocaleName()`) back into `opts`** —
   without `opts.locale` (empty string included) the call uses the global
   translator (preserving `registerDefaultMessages()` overlays and
   host-registered same-name locale packs), while an explicit `locale` goes
   through a temporary `config-provider` (built-in `zh-CN` loads the built-in
-  full pack, overriding a host's same-name registration); the two paths have
-  different semantics. Pin the language per request by passing `opts.locale`
-  explicitly at the request entry. ② `opts.locale` must be a built-in name or
-  a **registered** custom locale name — unregistered names fall back to `en`,
-  so do not cache under a request name before registering it; update the
-  snapshot-version literal when the library bumps `SSR_SNAPSHOT_VERSION`.
-  Do not cache the time-dependent components below; follow the key rules
-  from the previous bullet (locale and snapshot version are both required,
-  or you may serve the wrong language or a stale snapshot).
+  full pack, overriding a host's same-name registration); pin the language per
+  request by passing `opts.locale` at the request entry. ② `opts.locale` must
+  be a built-in name or a **registered** custom name (unregistered names fall
+  back to `en`, so do not cache under a request name before registering it);
+  update the snapshot-version literal in the key when the library bumps
+  `SSR_SNAPSHOT_VERSION`.
 - **Do not cache time-dependent components** (or bucket by time
   granularity): `oas-relative-time` / `oas-countdown` / `oas-calendar` /
   `oas-date-picker` / `oas-gantt` / `oas-scheduler` render output that

@@ -1597,7 +1597,7 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(html).toContain('<template shadowrootmode="open">')
     expect(html).toContain('<style>')
     expect(html).toContain('<oas-config-provider theme="dark" size="small" data-theme="dark">')
-    // 嵌套子组件被 injectNestedDSD 覆盖
+    // 嵌套子组件由嵌套递归序列化覆盖
     expect(html).toContain('<meta data-oas-ssr="oas-button" data-oas-ssr-v="1">')
     expect(html).toContain('确定</oas-button>')
   })
