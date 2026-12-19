@@ -380,7 +380,7 @@ test('drawer append-to=body：内嵌 select 下拉展开后宿主 update 不自�
 // —— I-1：关闭过渡在 portal 内播完（同帧拆会面板瞬消） ——
 
 test('modal append-to=body：关闭动画中段面板仍处过渡中间值，动画结束后宿主回收', async ({ page }) => {
-  // 固定非减弱动画：60ms 过渡中间值断言依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 瞬拆宿主）
+  // 固定非减弱动画：过渡中间值断言依赖非 reduce 过渡（防 Linux headless Firefox 默认 reduce 瞬拆宿主）
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/components/modal.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-modal')
@@ -409,7 +409,7 @@ test('modal append-to=body：关闭动画中段面板仍处过渡中间值，动
     return { hostGone: false as const, opacity: 1 }
   })
   expect(mid.hostGone, '关闭动画中 portal 未被同帧拆').toBe(false)
-  expect(mid.opacity, '60ms 时面板 opacity 处于过渡中间值（非终态瞬消）').toBeGreaterThan(0.05)
+  expect(mid.opacity, '过渡启动后面板 opacity 处于中间值（非终态瞬消）').toBeGreaterThan(0.05)
   expect(mid.opacity).toBeLessThan(0.95)
   await page.waitForFunction(() => document.querySelectorAll('.oas-portal-modal').length === 0, null, { timeout: 5000 })
 })
@@ -446,7 +446,7 @@ test('drawer append-to=body：关闭滑出动画中段面板仍在过渡途中�
   })
   expect(mid.hostGone, '关闭动画中 portal 未被同帧拆').toBe(false)
   // 滑出已启动（离开打开位）且未瞬间到达关闭位（视口外）——过渡中途的精确边界
-  expect(mid.tx, '60ms 时滑出已启动（位移离开打开位 0）').not.toBe(0)
+  expect(mid.tx, '过渡启动后滑出位移已离开打开位 0').not.toBe(0)
   expect(mid.tx, '未瞬间跳到关闭位（视口外）').toBeLessThan(vw - 1)
   await page.waitForFunction(() => document.querySelectorAll('.oas-portal-drawer').length === 0, null, {
     timeout: 5000,
