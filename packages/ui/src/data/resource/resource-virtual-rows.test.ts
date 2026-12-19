@@ -10,6 +10,7 @@ import {
   laneSpacers,
   loadSpacers,
   mount,
+  restorePrototypeViewport,
   scrollerOf,
   serverLoadRows as loadRows,
   shadowOf,
@@ -28,6 +29,7 @@ describe('OASResource 行虚拟化（纵向窗口，泳道/负载两区独立）
   })
   afterEach(() => {
     document.body.innerHTML = ''
+    restorePrototypeViewport()
   })
 
   /** N 资源共用一条单日任务（时间轴 1 个 period；每资源 1 条/1 柱），stub 视口 400×180 并重算窗口 */
