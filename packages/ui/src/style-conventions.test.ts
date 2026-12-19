@@ -391,7 +391,8 @@ function containerComponentDir(file: string): string {
  * - 声明侧：同组件目录任一文件有同名 `@container <name> (` 即合规（JS 判定容器名跳过）；
  *   跨目录共享须在 CROSS_DIR_CONTAINER_PAIRS 登记对应的声明/查询文件；
  * - 查询侧：同组件目录任一文件有 `container-name: <name>` 即合规，跨目录同样走登记表；
- * - 登记表逐条校验声明/查询仍存在且写了理由，失效即报 stale。
+ * - 登记表按「成对消费制」逐条校验：声明/查询仍存在、理由非空才参与豁免；一条登记只消费
+ *   一对跨目录的声明 ↔ 查询命中（同目录冗余登记、重复登记、未命中均报 stale）。
  */
 function findContainerPairIssues(
   files: ContainerFileSource[],
@@ -428,15 +429,34 @@ function findContainerPairIssues(
   const hasQuery = (file: string, name: string): boolean =>
     queries.some((q) => q.file === file.replace(/\\/g, '/') && q.name === name)
 
+  // 预先校验登记自身有效性：文件与容器名仍存在、理由非空；无效登记者不参与豁免
+  const entries = allowlist.map((entry) => {
+    const declareFile = entry.declareFile.replace(/\\/g, '/')
+    const queryFile = entry.queryFile.replace(/\\/g, '/')
+    const declareOk = hasDecl(declareFile, entry.name)
+    const queryOk = hasQuery(queryFile, entry.name)
+    const hasReason = (entry.reason ?? '').trim() !== ''
+    return { entry, declareFile, queryFile, declareOk, queryOk, hasReason, usedByDecl: false, usedByQuery: false }
+  })
+
   const issues: string[] = []
   for (const decl of declarations) {
     if (jsResolved.has(decl.name)) continue
     const scope = containerComponentDir(decl.file)
     if (queryScopes.get(decl.name)?.has(scope)) continue
-    const allowed = allowlist.some(
-      (e) => e.name === decl.name && e.declareFile.replace(/\\/g, '/') === decl.file && hasQuery(e.queryFile, e.name),
+    const hit = entries.find(
+      (e) =>
+        e.declareOk &&
+        e.queryOk &&
+        e.hasReason &&
+        e.entry.name === decl.name &&
+        e.declareFile === decl.file &&
+        e.queryFile !== decl.file,
     )
-    if (allowed) continue
+    if (hit) {
+      hit.usedByDecl = true
+      continue
+    }
     issues.push(
       `${decl.file} 声明了容器 ${decl.name} 但没有同组件目录的 @container ${decl.name} 查询（跨目录共享请登记 CROSS_DIR_CONTAINER_PAIRS）`,
     )
@@ -444,22 +464,34 @@ function findContainerPairIssues(
   for (const query of queries) {
     const scope = containerComponentDir(query.file)
     if (declarationScopes.get(query.name)?.has(scope)) continue
-    const allowed = allowlist.some(
-      (e) => e.name === query.name && e.queryFile.replace(/\\/g, '/') === query.file && hasDecl(e.declareFile, e.name),
+    const hit = entries.find(
+      (e) =>
+        e.declareOk &&
+        e.queryOk &&
+        e.hasReason &&
+        e.entry.name === query.name &&
+        e.queryFile === query.file &&
+        e.declareFile !== query.file,
     )
-    if (allowed) continue
+    if (hit) {
+      hit.usedByQuery = true
+      continue
+    }
     issues.push(`${query.file} 使用了 @container ${query.name} 但没有同组件目录的 container-name: ${query.name}`)
   }
   const stale: string[] = []
-  for (const entry of allowlist) {
-    const declareOk = hasDecl(entry.declareFile, entry.name)
-    const queryOk = hasQuery(entry.queryFile, entry.name)
+  for (const e of entries) {
+    const { entry, declareOk, queryOk, hasReason } = e
     if (!declareOk || !queryOk) {
       stale.push(
         `${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记已陈旧（声明=${declareOk} 查询=${queryOk}）`,
       )
-    } else if ((entry.reason ?? '').trim() === '') {
+    } else if (!hasReason) {
       stale.push(`${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记缺理由`)
+    } else if (!e.usedByDecl || !e.usedByQuery) {
+      stale.push(
+        `${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记未消费到跨目录成对豁免（同目录冗余或重复登记）`,
+      )
     }
   }
   return { issues, stale }
@@ -638,6 +670,35 @@ describe('容器查询口径（组件内部适配）', () => {
     expect(
       findContainerPairIssues(mk({ 'layout/a/oas-a.ts': '.a { container-name: shared-c; }' }), allow).stale,
     ).toHaveLength(1)
+    // 缺理由报错（不放行无理由豁免）
+    const noReason = findContainerPairIssues(cross, [{ ...allow[0]!, reason: '  ' }])
+    expect(noReason.issues).toHaveLength(2)
+    expect(noReason.stale).toHaveLength(1)
+    // 片段/文件路径不匹配：声明写在别的文件，登记指向未声明的文件 → 两侧仍报未成对 + 登记报陈旧
+    const wrongFile = findContainerPairIssues(
+      mk({
+        'layout/a/oas-a.ts': '.a { container-name: shared-c; }',
+        'layout/a/other.ts': '.x {}',
+        'layout/b/oas-b.ts': '@container shared-c (min-width: 640px) {}',
+      }),
+      [{ ...allow[0]!, declareFile: 'layout/a/other.ts' }],
+    )
+    expect(wrongFile.issues).toHaveLength(2)
+    expect(wrongFile.stale).toHaveLength(1)
+    // 一条登记只消费一对跨目录命中：同目录本已成对（无需跨目录豁免）的冗余登记报陈旧
+    const redundant = findContainerPairIssues(
+      mk({
+        'layout/a/oas-a.ts': '.a { container-name: shared-c; }',
+        'layout/a/style.ts': '@container shared-c (min-width: 640px) {}',
+      }),
+      [{ ...allow[0]!, queryFile: 'layout/a/style.ts' }],
+    )
+    expect(redundant.issues).toEqual([])
+    expect(redundant.stale).toHaveLength(1)
+    // 重复登记同一对跨目录文件：第二条未消费，报陈旧
+    const duplicated = findContainerPairIssues(cross, [allow[0]!, { ...allow[0]! }])
+    expect(duplicated.issues).toEqual([])
+    expect(duplicated.stale).toHaveLength(1)
     // JS 判定容器（对外暴露无同名查询）仍豁免声明侧
     expect(
       findContainerPairIssues(
