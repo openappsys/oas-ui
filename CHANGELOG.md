@@ -2,6 +2,7 @@
 
 ## [未发布]
 
+- **test(e2e)：12 个通用独立 fixture 收口到共享 `gotoFixture`**：`breadcrumb-portal` / `overlay-default-portal` / `hover-card` / `overlay-arrow` / `floating-panel` / `overlay-z-registry` / `sheet-max-height` / `time-picker-rtl-first-open` / `upload-portal` / `viewport-band-*` / `visual-viewport-offset` 去除私有 `cdn.js` 路由与重复 HTML/console 脚手架（净删 271 行），统一走带主题 token、UTF-8、`__oasFixtureReady` 与 console/pageerror 收集的共享通道；CDN 族包、动态 `dist/` 子模块与原生共享 ESM 等专用路由保留；断言零改动，三引擎全绿
 - **test(resource)：拆分 resource 虚拟化慢单测并消除首帧超额全量渲染**：`resource-virtual.test.ts`（48 用例 / 240 断言逐一相等）按横向列窗口 / 纵向行窗口 / 服务端窗口拆为 3 个聚焦文件，共享设施上移 `resource-test-utils.ts`；新增可还原的原型级视口桩（`beforeEach` 安装、`afterEach` 仅删自补 getter），消除 happy-dom 首连 `clientWidth=0` 回落全量渲染后再窗口化的重复 DOM 开销，48 用例墙钟约 20s → 4s（「视口不可测回落全量」路径与 1096 列全量冒烟保留）
 - **chore(biome)：排除 CEM 生成物 `custom-elements.json` 的 `files.maxSize` 告警**：`format:check` 恢复 0 warning（生成物仍由 `ide:generate` 生成与 `api:check` 校验）
 - **test(e2e)：修复共享样式表迁移跨浏览器回归**：`__oasShadowStyleText` 优先读共享 sheet 源文本 `__oasCssText`（修复 Firefox/WebKit CSSOM 剔除 `-webkit-app-region: drag` 与 `-moz-range-track` 导致的拖拽区/滑轨断言误报）；玻璃注入断言更新为「1 张组件共享静态表 + 1 张玻璃高光共享表」并锁首末 sheet 同实例；`modal-inert` 共享设施页 importmap 补 `@oas-ui/core/oas-element` 映射；虚拟树 DOM 上界改按窗口行数与结构元素几何合同现算（模板 `<style>` 迁共享表后精确减 1）；modal/drawer 关闭过渡中段采样改 rAF 轮询过渡真实启动（替代高负载下可能落在首帧刷新前的固定 60ms 采样，阈值不变）
