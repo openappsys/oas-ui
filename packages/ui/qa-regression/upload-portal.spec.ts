@@ -10,41 +10,15 @@
 //
 // fixture 独立页：路由 HTML（显式 charset=utf-8，避免 Firefox 未声明编码告警）加载真实构建产物 cdn.js。
 
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { test, expect, type Page, type JSHandle } from '@playwright/test'
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture } from './helpers'
 
 type ConsolePage = Page & { __oasConsole: string[] }
-
-test.beforeEach(async ({ page }) => {
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
-  page.on('pageerror', (err) => {
-    p.__oasConsole.push(`pageerror: ${err.message}`)
-  })
-})
 
 const consoleOf = (page: Page): string[] => (page as ConsolePage).__oasConsole
 
 async function openIsolatedPage(page: Page, body: string): Promise<void> {
-  await page.route('**/__qa_upload_portal_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route('**/__qa_upload_portal_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_upload_portal_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_upload_portal_page__', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => customElements.get('oas-upload') != null)
+  ;(page as ConsolePage).__oasConsole = await gotoFixture(page, { body, waitFor: ['oas-upload'] })
 }
 
 /** 页面内生成真实 PNG 文件句柄（canvas → Blob → File），供预览/裁剪解码与导出全链路走真数据 */

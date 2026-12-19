@@ -5,69 +5,50 @@
 // Esc/外点关闭回收宿主并归还焦点、开态动态切 portal="off" 还原、modal[top-layer] 嵌套归属、
 // 断连零孤儿宿主与 inert 残留、console 零告警。
 
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture } from './helpers'
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 
-test.beforeEach(async ({ page }) => {
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
-  page.on('pageerror', (err) => p.__oasConsole.push(`pageerror: ${err.message}`))
-})
-
 const consoleOf = (page: import('@playwright/test').Page): string[] => (page as ConsolePage).__oasConsole
 
-/** 独立真实页面：加载真实构建产物 cdn.js + 主题 token，内置捕获卡片样式 */
-async function openFixture(page: import('@playwright/test').Page, body: string, key: string): Promise<void> {
-  await page.route('**/__qa_odp_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route(`**/${key}`, (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}
-        html, body { margin: 0; padding: 0; min-height: 100%; }
-        .trap-card {
-          position: relative;
-          transform: translateZ(0);
-          overflow: hidden;
-          -webkit-backdrop-filter: blur(4px);
-          backdrop-filter: blur(4px);
-          width: 300px;
-          height: 140px;
-          margin: 24px;
-          padding: 16px;
-          box-sizing: border-box;
-          border: 1px solid var(--oas-color-border);
-          border-radius: var(--oas-radius-md);
-          background: var(--oas-color-bg);
-        }
-        .trap-card .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-      </style></head><body>${body}<script type="module">import '/__qa_odp_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto(`/${key}`)
-  await page.waitForFunction(
-    () =>
-      customElements.get('oas-popover') != null &&
-      customElements.get('oas-tooltip') != null &&
-      customElements.get('oas-hover-card') != null &&
-      customElements.get('oas-command') != null &&
-      customElements.get('oas-tour') != null &&
-      customElements.get('oas-modal') != null,
-    null,
-    { timeout: 15000 },
-  )
+const TRAP_CARD_CSS = `
+  html, body { min-height: 100%; }
+  .trap-card {
+    position: relative;
+    transform: translateZ(0);
+    overflow: hidden;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    width: 300px;
+    height: 140px;
+    margin: 24px;
+    padding: 16px;
+    box-sizing: border-box;
+    border: 1px solid var(--oas-color-border);
+    border-radius: var(--oas-radius-md);
+    background: var(--oas-color-bg);
+  }
+  .trap-card .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+`
+
+/** 独立真实页面：共享轻量 fixture 通道（真实构建产物 cdn.js + 主题 token + 捕获卡片样式） */
+async function openFixture(page: import('@playwright/test').Page, body: string): Promise<void> {
+  ;(page as ConsolePage).__oasConsole = await gotoFixture(page, {
+    body,
+    extraCss: TRAP_CARD_CSS,
+    waitFor: [
+      'oas-popover',
+      'oas-tooltip',
+      'oas-hover-card',
+      'oas-command',
+      'oas-tour',
+      'oas-modal',
+      'oas-breadcrumb',
+      'oas-select',
+      'oas-tree-select',
+    ],
+  })
 }
 
 /** 页面内按 owner 精确查找 portal 宿主（避免多实例类名相撞） */
@@ -130,7 +111,6 @@ test('popover 默认 portal：modal 遮罩满视口、面板贴合可点、Tab �
         <button slot="content" id="pop-action" type="button">面板操作</button>
       </oas-popover>
     </div>`,
-    '__qa_odp_popover__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __actionClicks: number }
@@ -224,7 +204,6 @@ test('popover 默认 portal：开态动态切 portal="off" 拆回 shadow、切�
         <button id="pop-dyn-btn" type="button">切换</button>
       </oas-popover>
     </div>`,
-    '__qa_odp_popover_dyn__',
   )
   const btn = await centerOf(page, '#pop-dyn-btn')
   await page.mouse.click(btn.x, btn.y)
@@ -263,7 +242,6 @@ test('tooltip 默认 portal：真实悬停挂 body 宿主、贴合锚点、aria 
         <button id="tip-off-btn" type="button">原位提示</button>
       </oas-tooltip>
     </div>`,
-    '__qa_odp_tooltip__',
   )
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
@@ -336,7 +314,6 @@ test('hover-card 默认 portal：真实悬停挂 body 宿主、卡内按钮可�
         <button slot="content" id="hc-action" type="button">卡内操作</button>
       </oas-hover-card>
     </div>`,
-    '__qa_odp_hover_card__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __hcClicks: number }
@@ -384,7 +361,6 @@ test('command 默认 portal：真实点击打开聚焦搜索框、屏蔽背景�
         items='[{"label":"新建文件","value":"new"},{"label":"打开文件","value":"open"},{"label":"保存文件","value":"save"}]'>
       </oas-command>
     </div>`,
-    '__qa_odp_command__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __cmdSelected: string }
@@ -462,7 +438,6 @@ test('tour 默认 portal：真实点击打开挂 body 宿主、高亮孔洞目�
         steps='[{"selector":"#tour-target","title":"第一步","description":"点击高亮目标推进"},{"selector":"#tour-btn","title":"第二步","description":"点击完成结束"}]'>
       </oas-tour>
     </div>`,
-    '__qa_odp_tour__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __tourFinished: boolean; __targetClicks: number }
@@ -547,7 +522,6 @@ test('modal[top-layer] 内嵌 popover / tooltip：默认归入顶层宿主且真
         </oas-tooltip>
       </div>
     </oas-modal>`,
-    '__qa_odp_top_layer__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __mPopClicks: number }
@@ -614,7 +588,6 @@ test('默认 portal 打开态直接断连：popover / command / tour 宿主与�
       <oas-command id="d-cmd" hotkey="false" items='[{"label":"项","value":"a"}]'></oas-command>
       <oas-tour id="d-tour" steps='[{"title":"对话框","mode":"dialog"}]'></oas-tour>
     </div>`,
-    '__qa_odp_disconnect__',
   )
   await page.evaluate(() => {
     document.getElementById('d-pop')!.setAttribute('open', '')
@@ -654,7 +627,6 @@ test('modal 内嵌默认 portal popover：挂载 LIFO 抬升后，修改 content
         <button slot="content" id="p-z-action" type="button">气泡内按钮</button>
       </oas-popover>
     </oas-modal>`,
-    '__qa_odp_modal_z__',
   )
   await page.evaluate(() => document.getElementById('m-z')!.setAttribute('visible', ''))
   await waitPortaled(page, 'm-z', 'modal', '[part="dialog"]')
@@ -730,7 +702,6 @@ test('modal 焦点陷阱识别子组件默认 portal 宿主：菜单内连续 Ta
     <oas-modal id="m-tab-off" no-close-btn title="原位对照">
       <oas-breadcrumb id="bc-tab-off" portal="off" collapsed max-items="3" items='${items}'></oas-breadcrumb>
     </oas-modal>`,
-    '__qa_odp_modal_tab__',
   )
 
   const deepFocusInfo = () =>
@@ -961,7 +932,6 @@ test('modal 焦点陷阱让位内层 popover[trap-focus] / [modal]：边界 Tab 
         <button slot="content" id="pf-b-tl" type="button">乙</button>
       </oas-popover>
     </oas-modal>`,
-    '__qa_odp_modal_popover_trap__',
   )
 
   const deepActiveId = () =>
@@ -1068,7 +1038,6 @@ test('嵌套 modal 被外层默认 portal 搬移重连后：Tab 回绕 / Enter �
         <div id="nest-off-box" tabindex="0">非按钮焦点</div>
       </oas-modal>
     </oas-modal>`,
-    '__qa_odp_nested_modal_reconnect__',
   )
 
   const deepFocus = () =>
@@ -1187,7 +1156,6 @@ test('modal 关闭边沿级联收起子浮层：breadcrumb / popover / select / 
     `<oas-modal id="co-plain" title="普通模态">${modalBody('co-plain')}</oas-modal>
      <oas-modal id="co-tl" top-layer title="顶层模态">${modalBody('co-tl')}</oas-modal>
      <oas-modal id="co-off" portal="off" title="原位模态">${modalBody('co-off')}</oas-modal>`,
-    '__qa_odp_modal_cascade_close__',
   )
 
   const dialogReady = (id: string) => {
@@ -1310,7 +1278,6 @@ test('全屏自动迁移：默认 portal 宿主随 fullscreenchange 迁入/迁�
       </oas-popover>
     </div>
     <button id="enter-fs" type="button" style="position:fixed;bottom:8px;right:8px">进入全屏</button>`,
-    '__qa_odp_fullscreen__',
   )
   await page.evaluate(() => {
     document.getElementById('enter-fs')!.addEventListener('click', () => {
@@ -1394,7 +1361,6 @@ test('portal="off" 对照：hover-card 与 command 原位留在组件 shadow、�
       <oas-command id="cmd-off" portal="off" hotkey="false"
         items='[{"label":"新建文件","value":"new"},{"label":"打开文件","value":"open"}]'></oas-command>
     </div>`,
-    '__qa_odp_portal_off__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __offHcClicks: number; __offCmdSelected: string }

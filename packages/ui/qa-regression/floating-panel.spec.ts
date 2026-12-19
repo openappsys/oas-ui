@@ -8,11 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { fileURLToPath } from 'node:url'
-import { up } from './helpers'
-
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
+import { gotoFixture, up } from './helpers'
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 type PanelEl = HTMLElement & {
@@ -46,23 +42,9 @@ async function gotoPage(page: import('@playwright/test').Page, keep: string | st
   }, keepIds)
 }
 
-/** 独立真实页面：路由一条空 HTML（全新 document + custom element registry）再加载真实构建产物。
- *
- * 不能用「`/404.html` + `setContent`」：文档站 `app.js` 已注册全部组件（CDN import 被跳过的同时
- * 组件来自文档 bundle），而且 `document.open()` 不重置 registry——fixture 会静默用上文档 bundle，
- * 不是 dist 产物。真实导航到路由空页才有干净 registry。 */
+/** 独立真实页面：走共享轻量 fixture 通道（全新 document + custom element registry + 真实构建产物） */
 async function openIsolatedPage(page: import('@playwright/test').Page, body: string): Promise<void> {
-  await page.route('**/__qa_floating_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
-  await page.route('**/__qa_floating_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<!doctype html><html lang="zh-CN"><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_floating_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_floating_page__')
-  await page.waitForFunction(() => customElements.get('oas-floating-panel') != null)
+  await gotoFixture(page, { body, waitFor: ['oas-floating-panel'] })
 }
 
 /** 读取面板框体几何（视口坐标） */

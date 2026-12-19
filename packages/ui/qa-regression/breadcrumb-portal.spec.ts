@@ -3,25 +3,10 @@
 // 完整可见不被裁剪、几何贴合触发器、点选派发 oas-select 并收起回焦、Esc 回焦、
 // 视口边缘翻转夹取、滚动跟随不漂移、portal="off" 原位对照、console 零告警。
 
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture } from './helpers'
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
-
-test.beforeEach(async ({ page }) => {
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
-  page.on('pageerror', (err) => p.__oasConsole.push(`pageerror: ${err.message}`))
-})
 
 const consoleOf = (page: import('@playwright/test').Page): string[] => (page as ConsolePage).__oasConsole
 
@@ -46,42 +31,32 @@ const DROPDOWN_ITEMS = JSON.stringify([
   { label: '当前页' },
 ])
 
-async function openFixture(page: import('@playwright/test').Page, body: string, key: string): Promise<void> {
-  await page.route('**/__qa_bcp_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route(`**/${key}`, (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}
-        html, body { margin: 0; padding: 0; min-height: 100%; }
-        .trap-card {
-          position: relative;
-          transform: translateZ(0);
-          overflow: hidden;
-          -webkit-backdrop-filter: blur(4px);
-          backdrop-filter: blur(4px);
-          width: 340px;
-          height: 120px;
-          margin: 24px;
-          padding: 14px 16px;
-          box-sizing: border-box;
-          border: 1px solid var(--oas-color-border);
-          border-radius: var(--oas-radius-lg);
-          background: var(--oas-color-bg);
-        }
-        .trap-card oas-breadcrumb { margin-bottom: 10px; }
-      </style></head><body>${body}<script type="module">import '/__qa_bcp_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto(`/${key}`)
-  await page.waitForFunction(
-    () => customElements.get('oas-breadcrumb') != null && customElements.get('oas-modal') != null,
-    null,
-    {
-      timeout: 15000,
-    },
-  )
+const TRAP_CARD_CSS = `
+  html, body { min-height: 100%; }
+  .trap-card {
+    position: relative;
+    transform: translateZ(0);
+    overflow: hidden;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    width: 340px;
+    height: 120px;
+    margin: 24px;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border: 1px solid var(--oas-color-border);
+    border-radius: var(--oas-radius-lg);
+    background: var(--oas-color-bg);
+  }
+  .trap-card oas-breadcrumb { margin-bottom: 10px; }
+`
+
+async function openFixture(page: import('@playwright/test').Page, body: string): Promise<void> {
+  ;(page as ConsolePage).__oasConsole = await gotoFixture(page, {
+    body,
+    extraCss: TRAP_CARD_CSS,
+    waitFor: ['oas-breadcrumb', 'oas-modal', 'oas-select'],
+  })
 }
 
 const HOST_FINDER = `(id, comp = 'breadcrumb') => {
@@ -128,7 +103,6 @@ test('陷阱卡片内零配置打开「…」与项级下拉：挂 body 宿主�
       <oas-breadcrumb id="bc-ellipsis" collapsed max-items="3" items='${LONG_ITEMS}'></oas-breadcrumb>
       <oas-breadcrumb id="bc-item" items='${DROPDOWN_ITEMS}'></oas-breadcrumb>
     </div>`,
-    '__qa_bcp_trap__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __bcSelects: string[] }
@@ -264,7 +238,6 @@ test('视口右缘/底缘：水平回折与垂直翻转并夹取进可视带安�
   await openFixture(
     page,
     `<oas-breadcrumb id="bc-edge" collapsed max-items="2" style="position:fixed;right:10px;bottom:10px" items='${LONG_ITEMS}'></oas-breadcrumb>`,
-    '__qa_bcp_edge__',
   )
   const pt = await shadowCenter(page, 'bc-edge', '.ellipsis-btn')
   await page.mouse.click(pt.x, pt.y)
@@ -305,7 +278,6 @@ test('嵌套滚动容器与页面滚动：开态 rAF 跟随触发器不漂移，
       <div style="height:600px"></div>
     </div>
     <div style="height:1200px"></div>`,
-    '__qa_bcp_scroll__',
   )
   const pt = await shadowCenter(page, 'bc-scroll', '.ellipsis-btn')
   await page.mouse.click(pt.x, pt.y)
@@ -360,7 +332,6 @@ test('portal="off" 对照：面板驻留组件 shadow（absolute），不建 bod
     `<div style="padding:24px">
       <oas-breadcrumb id="bc-off" portal="off" collapsed max-items="2" items='${LONG_ITEMS}'></oas-breadcrumb>
     </div>`,
-    '__qa_bcp_off__',
   )
   await page.evaluate(() => {
     const w = window as unknown as { __offSelects: string[] }
@@ -419,7 +390,6 @@ test('窄视口（240px / 140px）：长标签菜单 border-box 夹取进 8px �
   await openFixture(
     page,
     `<div style="padding:12px"><oas-breadcrumb id="bc-narrow" collapsed max-items="2" items='${narrowItems}'></oas-breadcrumb></div>`,
-    '__qa_bcp_narrow__',
   )
 
   for (const width of [240, 140]) {
@@ -485,7 +455,6 @@ test('模态内折叠菜单 Esc 不连带关 modal 且回焦「…」钮：普�
     <oas-modal id="m-tl" top-layer title="顶层模态">
       <oas-breadcrumb id="bc-in-tl" collapsed max-items="2" items='${LONG_ITEMS}'></oas-breadcrumb>
     </oas-modal>`,
-    '__qa_bcp_modal_esc__',
   )
 
   for (const mode of [
@@ -573,7 +542,6 @@ test('模态内菜单焦点移至菜单外（顶层链接 / select 触发器）�
       <oas-breadcrumb id="bc-out-tl" collapsed max-items="4" items='${LONG_ITEMS}'></oas-breadcrumb>
       <oas-select id="sel-out-tl" options='${selectOptions}' placeholder="选择水果"></oas-select>
     </oas-modal>`,
-    '__qa_bcp_modal_outside_esc__',
   )
 
   for (const mode of [
@@ -661,7 +629,6 @@ test('模态内菜单未收直接关闭或移除 modal：零 .oas-portal-breadcr
     `<oas-modal id="m-orphan" title="孤儿宿主回归">
       <oas-breadcrumb id="bc-orphan" collapsed max-items="2" items='${LONG_ITEMS}'></oas-breadcrumb>
     </oas-modal>`,
-    '__qa_bcp_modal_orphan__',
   )
 
   await page.evaluate(() => document.getElementById('m-orphan')!.setAttribute('visible', ''))

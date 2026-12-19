@@ -8,14 +8,12 @@
 //
 // fixture 正文含中文，content-type 显式声明 charset=utf-8（避免 Firefox 按 latin1 解码记 console error）。
 
-import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
+import { gotoFixture } from './helpers'
 
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 const builtSheetMaxHeight = fileURLToPath(new URL('../dist/shared/sheet-max-height.js', import.meta.url))
 const builtSsrRuntime = fileURLToPath(new URL('../dist/shared/ssr-runtime.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
 
 /** 与组件 KEYBOARD_SAFE_MARGIN 对齐：可见视口上下各留 8px */
 const SAFE_MARGIN = 8
@@ -69,25 +67,14 @@ const consoleOf = (page: Page): string[] => (page as ConsolePage).__oasConsole
 
 async function openFixture(page: Page): Promise<void> {
   await page.addInitScript(VV_INIT)
-  await page.route('**/__qa_sheet_cap_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
+  // 探针契约用例直接动态 import 共享模块（相对依赖 ./ssr-runtime.js 同前缀命中）
   await page.route('**/__qa_sheet_cap_mod__/sheet-max-height.js', (route) =>
     route.fulfill({ path: builtSheetMaxHeight, contentType: 'text/javascript' }),
   )
   await page.route('**/__qa_sheet_cap_mod__/ssr-runtime.js', (route) =>
     route.fulfill({ path: builtSsrRuntime, contentType: 'text/javascript' }),
   )
-  await page.route('**/__qa_sheet_cap_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body style="margin:0;padding:0"><script type="module">import '/__qa_sheet_cap_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_sheet_cap_page__')
-  await page.waitForFunction(
-    () => customElements.get('oas-bottom-sheet') != null && customElements.get('oas-share-sheet') != null,
-  )
+  await gotoFixture(page, { waitFor: ['oas-bottom-sheet', 'oas-share-sheet'] })
 }
 
 const setViewport = (page: Page, patch: Record<string, number>, type = 'resize'): Promise<void> =>

@@ -2,13 +2,8 @@
 // 背景：7 个浮层组件的箭头统一为菱形旋转方案，此前尺寸写死（12px）或散落 JS 常量；
 // 对齐「三角高与角度（宽高比）」的定制需求（浮层箭头几何定制能力）。
 
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
-import { lockInPlacePortal, up } from './helpers'
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture, lockInPlacePortal, up } from './helpers'
 
 // 遗留箭头 token 套件锁定原位路径；默认 portal 路径由文件末尾独立用例覆盖
 test.describe('原位路径（portal="off"）', () => {
@@ -118,31 +113,20 @@ test.describe('原位路径（portal="off"）', () => {
 })
 
 test('默认 portal：tooltip 箭头 token 转发与 popover point-at-center 几何在 body 宿主内生效', async ({ page }) => {
-  await page.route('**/__qa_oa_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route('**/__qa_oa_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body>
-        <div id="arrow-trap" style="transform:translateZ(0);overflow:hidden;width:320px;height:140px">
-          <oas-tooltip id="portal-tip" content="tip" placement="bottom-start" open
-            style="--oas-tooltip-arrow-width:20px;--oas-tooltip-arrow-height:8px;--oas-tooltip-arrow-align-offset:32px;--oas-tooltip-arrow-radius:3px">
-            <button type="button" style="position:fixed;top:60px;left:60px">a</button>
-          </oas-tooltip>
-          <oas-popover id="portal-pop" content="panel" placement="bottom" arrow-point-at-center open
-            style="--oas-popover-arrow-width:24px">
-            <button type="button" style="position:fixed;top:60px;left:220px">b</button>
-          </oas-popover>
-        </div>
-        <script type="module">import '/__qa_oa_cdn__/cdn.js'</script>
-      </body></html>`,
-    }),
-  )
-  await page.goto('/__qa_oa_page__')
-  await page.waitForFunction(
-    () => customElements.get('oas-tooltip') != null && customElements.get('oas-popover') != null,
-  )
+  await gotoFixture(page, {
+    body: `
+      <div id="arrow-trap" style="transform:translateZ(0);overflow:hidden;width:320px;height:140px">
+        <oas-tooltip id="portal-tip" content="tip" placement="bottom-start" open
+          style="--oas-tooltip-arrow-width:20px;--oas-tooltip-arrow-height:8px;--oas-tooltip-arrow-align-offset:32px;--oas-tooltip-arrow-radius:3px">
+          <button type="button" style="position:fixed;top:60px;left:60px">a</button>
+        </oas-tooltip>
+        <oas-popover id="portal-pop" content="panel" placement="bottom" arrow-point-at-center open
+          style="--oas-popover-arrow-width:24px">
+          <button type="button" style="position:fixed;top:60px;left:220px">b</button>
+        </oas-popover>
+      </div>`,
+    waitFor: ['oas-tooltip', 'oas-popover'],
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => {
     document.getElementById('portal-tip')!.setAttribute('open', '')

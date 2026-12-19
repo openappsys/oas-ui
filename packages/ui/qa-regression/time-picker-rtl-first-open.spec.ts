@@ -6,14 +6,8 @@
 // 在点击打开的同一个 JS 任务内同步量取 .dropdown 几何（不依赖二次 rAF），并复核 rAF/RO 落定后、
 // 关闭重开后仍贴合视口避让边距 [8, vw - 8]。
 
-import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-/** packages/theme/index.css：主题 token（fixture 内联保证 padding/字号/颜色正常解析） */
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture, up } from './helpers'
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 
@@ -30,36 +24,10 @@ interface PanelSnapshot {
 
 test.use({ viewport: { width: 860, height: 800 } })
 
-test.beforeEach(async ({ page }) => {
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
-  page.on('pageerror', (err) => {
-    p.__oasConsole.push(`pageerror: ${err.message}`)
-  })
-})
-
-/** 独立真实页面：路由 fixture（charset=utf-8）+ 内联主题 token + 加载真实构建产物 */
+/** 独立真实页面：共享轻量 fixture 通道（内联主题 token + 真实构建产物 + 组件 shadow 就绪） */
 async function openIsolatedPage(page: import('@playwright/test').Page, body: string): Promise<void> {
-  await page.route('**/__qa_tp_rtl_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
-  await page.route('**/__qa_tp_rtl_page__', (route) =>
-    route.fulfill({
-      // 无 charset 的 text/html 按 latin1 解码：fixture 里的中文全乱码（Firefox 记 console error）
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_tp_rtl_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_tp_rtl_page__')
-  await page.waitForFunction(
-    () =>
-      customElements.get('oas-time-picker') != null &&
-      [...document.querySelectorAll('oas-time-picker')].every((el) => el.shadowRoot != null),
-  )
+  ;(page as ConsolePage).__oasConsole = await gotoFixture(page, { body, waitFor: ['oas-time-picker'] })
+  await up(page, 'oas-time-picker')
 }
 
 /**

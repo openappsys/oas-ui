@@ -1,12 +1,7 @@
 // 复核回归：hover-card——历史缺陷固化断言。
 
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
-import { lockInPlacePortal, up } from './helpers'
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture, lockInPlacePortal, up } from './helpers'
 
 // 遗留几何/箭头套件锁定原位路径；默认 portal 路径由文件末尾独立用例覆盖
 test.describe('原位路径（portal="off"）', () => {
@@ -421,24 +416,15 @@ test.describe('原位路径（portal="off"）', () => {
 test('默认 portal：collision-boundary 在 transform + overflow:hidden 边界内夹取且卡片挂 body 宿主', async ({
   page,
 }) => {
-  await page.route('**/__qa_hc_cb_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript; charset=utf-8' }),
-  )
-  await page.route('**/__qa_hc_cb_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body>
-        <div id="hc-portal-cb-box" style="position:fixed;left:220px;top:180px;width:360px;height:220px;transform:translateZ(0);overflow:hidden;border:1px solid #888">
-          <oas-hover-card id="hc-portal-cb" collision-boundary="#hc-portal-cb-box" open-delay="0" close-delay="100" title="边界夹取" content="默认 portal 下卡片仍受边界容器约束">
-            <button id="hc-portal-cb-btn" type="button" style="position:absolute;left:24px;top:170px">底部锚点</button>
-          </oas-hover-card>
-        </div>
-        <script type="module">import '/__qa_hc_cb_cdn__/cdn.js'</script>
-      </body></html>`,
-    }),
-  )
-  await page.goto('/__qa_hc_cb_page__')
-  await page.waitForFunction(() => customElements.get('oas-hover-card') != null)
+  await gotoFixture(page, {
+    body: `
+      <div id="hc-portal-cb-box" style="position:fixed;left:220px;top:180px;width:360px;height:220px;transform:translateZ(0);overflow:hidden;border:1px solid #888">
+        <oas-hover-card id="hc-portal-cb" collision-boundary="#hc-portal-cb-box" open-delay="0" close-delay="100" title="边界夹取" content="默认 portal 下卡片仍受边界容器约束">
+          <button id="hc-portal-cb-btn" type="button" style="position:absolute;left:24px;top:170px">底部锚点</button>
+        </oas-hover-card>
+      </div>`,
+    waitFor: ['oas-hover-card'],
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
   await page.hover('#hc-portal-cb-btn')
