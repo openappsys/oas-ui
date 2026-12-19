@@ -10,7 +10,7 @@
 // 4. 暗色主题下同场景：inert 生效、遮罩/面板配色正常、全程 console 零告警
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,8 +24,6 @@ declare global {
   }
 }
 
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 /** packages/core/dist 目录：共享设施模块图的 core 侧依赖按文件名直出 */
 const coreDistDir = fileURLToPath(new URL('../../core/dist/', import.meta.url))
 const SHARED_INERT_MODULES = new Set([
@@ -72,20 +70,10 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-/** 独立真实页面：路由一条空 HTML（全新 document + custom element registry）再加载真实构建产物 */
+/** 独立真实页面：共享 gotoFixture 通道直出最小 HTML（全新 document + custom element registry）再加载真实构建产物 */
 async function openIsolatedPage(page: import('@playwright/test').Page, body: string): Promise<void> {
-  await page.route('**/__qa_modal_inert_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
-  await page.route('**/__qa_modal_inert_page__', (route) =>
-    route.fulfill({
-      // 无 charset 的 text/html 会被按 latin1 解码：fixture 里的中文全乱码
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><style>body{margin:0;padding:0}</style></head><body>${body}<script type="module">import '/__qa_modal_inert_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_modal_inert_page__')
-  await page.waitForFunction(() => customElements.get('oas-modal') != null)
+  // 原私有页等待口径：等 oas-modal 注册（其余组件由用例内各自的 shadow/portal 等待覆盖）
+  await gotoFixture(page, { body, waitFor: ['oas-modal'] })
 }
 
 /** 独立共享设施页：原生 ES 模块直挂真实 dist/shared/overlay-inert + overlay-portal（真实 DOM/shadow/portal 会话） */

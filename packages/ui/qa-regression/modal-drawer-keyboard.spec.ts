@@ -10,13 +10,12 @@
 //    modal（默认/居中/全屏）与四向 drawer 面板 + 遮罩落在可视带内、关闭钮命中可达、
 //    resize/scroll 动态推移贴合新带；可视带恢复与关闭后内联样式清零、console 零告警
 //
-// fixture 独立页：路由空 HTML（全新 document + custom element registry）加载真实构建产物
-// cdn.js；显式 charset=utf-8（避免 Firefox latin1 解码中文告警），内联主题 token CSS。
+// fixture 独立页：经共享 gotoFixture 通道直出最小 HTML（全新 document + custom element
+// registry，显式 charset=utf-8 避免 Firefox latin1 解码中文告警，内联主题 token CSS），
+// 加载真实构建产物 cdn.js。
 
-import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 declare global {
   interface Window {
@@ -26,9 +25,6 @@ declare global {
     __ovlInner: (scope: string, tag: string) => Element | null
   }
 }
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 type VvStub = { set: (p: Record<string, number>) => void; fire: (t?: string) => void }
@@ -91,23 +87,14 @@ const VV_INIT = `
   }
 `
 
+/** 独立 fixture 页：可选注入可控 visualViewport（addInitScript 先于页面脚本执行），再走共享 gotoFixture 通道 */
 async function openIsolatedPage(
   page: import('@playwright/test').Page,
   body: string,
-  opts: { withVv?: boolean; routeKey?: string } = {},
+  opts: { withVv?: boolean; waitFor?: string[] } = {},
 ): Promise<void> {
   if (opts.withVv) await page.addInitScript(VV_INIT)
-  const key = opts.routeKey ?? '__qa_md_kbd_page__'
-  await page.route(`**/__qa_md_kbd_cdn__/**`, (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
-  await page.route(`**/${key}`, (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_md_kbd_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto(`/${key}`)
+  await gotoFixture(page, { body, waitFor: opts.waitFor })
 }
 
 const setVv = (page: import('@playwright/test').Page, patch: Record<string, number>, type = 'scroll'): Promise<void> =>
@@ -170,7 +157,7 @@ test.describe('oas-command：关闭先释放 inert 再归还焦点', () => {
 
   for (const id of ['cmd', 'cmd-portal']) {
     test(`#${id}：聚焦 #trigger → 打开聚焦搜索框 → Esc / 移除 open 归还 #trigger`, async ({ page }) => {
-      await openIsolatedPage(page, CMD_BODY, { routeKey: `__qa_cmd_${id}__` })
+      await openIsolatedPage(page, CMD_BODY, { waitFor: ['oas-command'] })
       await up(page, `#${id}`)
       await page.evaluate((cid) => {
         const cmd = document.getElementById(cid)!
@@ -228,7 +215,7 @@ test.describe('oas-tour：popup → dialog 切步焦点进入弹层', () => {
         <div id="step1" style="height:40px;width:120px">目标一</div>
         <oas-tour id="tour" ${portal ? 'append-to="body"' : 'portal="off"'} steps='${TOUR_STEPS}'></oas-tour>
       `
-      await openIsolatedPage(page, body, { routeKey: `__qa_tour_${portal ? 'portal' : 'inline'}__` })
+      await openIsolatedPage(page, body, { waitFor: ['oas-tour'] })
       await up(page, '#tour')
 
       await page.evaluate(() => {
@@ -300,7 +287,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   `
 
   test('modal：默认/居中/全屏落在可视带内，关闭钮命中可点，scroll 推移贴合，恢复与关闭内联清零', async ({ page }) => {
-    await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_modal_vv__' })
+    await openIsolatedPage(page, KBD_BODY, { withVv: true, waitFor: ['oas-modal', 'oas-drawer'] })
     await up(page, '#m')
     const initialBand = await readBand(page)
 
@@ -430,7 +417,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   })
 
   test('四向 drawer：面板与遮罩落在可视带内、底/侧缘贴带、动态推移贴合、关闭后内联清零', async ({ page }) => {
-    await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_drawer_vv__' })
+    await openIsolatedPage(page, KBD_BODY, { withVv: true, waitFor: ['oas-modal', 'oas-drawer'] })
     await up(page, '#d-left')
     await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
 
@@ -539,7 +526,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await openIsolatedPage(
       page,
       `${KBD_BODY}<oas-modal id="m-drag" draggable width="320px" title="可拖拽"><div style="height:180px">拖拽内容</div></oas-modal>`,
-      { withVv: true, routeKey: '__qa_modal_edge__' },
+      { withVv: true, waitFor: ['oas-modal', 'oas-drawer'] },
     )
     await up(page, '#m-fs')
     await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
@@ -608,7 +595,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     await openIsolatedPage(
       page,
       `<div style="height:2000px">可滚动长页面</div><oas-modal id="m-top" position="top" no-scroll-lock title="顶贴边"><p>内容</p></oas-modal>`,
-      { withVv: true, routeKey: '__qa_modal_scrollbar__' },
+      { withVv: true, waitFor: ['oas-modal'] },
     )
     await up(page, '#m-top')
     const widths = await page.evaluate(() => {
@@ -644,7 +631,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   test('关闭动画期间保留可视带夹取（首帧不跳回布局视口），oas-closed 后内联清零', async ({ page }) => {
     // 固定非减弱动画：关闭中间帧采样依赖非 reduce 过渡（防系统「关闭动画」偏好让过渡瞬完）
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_close_keep_fit__' })
+    await openIsolatedPage(page, KBD_BODY, { withVv: true, waitFor: ['oas-modal', 'oas-drawer'] })
     await up(page, '#m')
     await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
     const band = await readBand(page)
@@ -750,7 +737,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   })
 
   test('oas-tour 嵌在外层组件 shadow 内：off → on 时焦点停留在 next 按钮不被抢回 .popup', async ({ page }) => {
-    await openIsolatedPage(page, `<div id="nest"></div>`, { routeKey: '__qa_tour_nested_shadow__' })
+    await openIsolatedPage(page, `<div id="nest"></div>`, { waitFor: ['oas-tour'] })
     await page.waitForFunction(() => customElements.get('oas-tour') != null)
     await page.evaluate(() => {
       const root = document.getElementById('nest')!.attachShadow({ mode: 'open' })
@@ -795,7 +782,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   })
 
   test('oas-tour 嵌在闭合（mode:closed）shadow 宿主内：off → on 时焦点停留在 next 按钮', async ({ page }) => {
-    await openIsolatedPage(page, `<div id="nest-closed"></div>`, { routeKey: '__qa_tour_closed_shadow__' })
+    await openIsolatedPage(page, `<div id="nest-closed"></div>`, { waitFor: ['oas-tour'] })
     await page.waitForFunction(() => customElements.get('oas-tour') != null)
     await page.evaluate(() => {
       const root = document.getElementById('nest-closed')!.attachShadow({ mode: 'closed' })
@@ -824,7 +811,7 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
   test('全屏 modal 与四向 drawer 关闭首帧几何不跳位/不塌缩，oas-closed 后内联清零', async ({ page }) => {
     // 固定非减弱动画：关闭中间帧采样依赖非 reduce 过渡（防系统「关闭动画」偏好让过渡瞬完）
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await openIsolatedPage(page, KBD_BODY, { withVv: true, routeKey: '__qa_close_geometry__' })
+    await openIsolatedPage(page, KBD_BODY, { withVv: true, waitFor: ['oas-modal', 'oas-drawer'] })
     await up(page, '#m-fs')
     await setVv(page, { offsetTop: 120, offsetLeft: 40, width: 720, height: 380 }, 'resize')
 
