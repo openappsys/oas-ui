@@ -29,8 +29,30 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync
 import { join, relative, dirname, basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
-import { API } from 'typescript/unstable/sync'
-import * as tsast from 'typescript/unstable/ast'
+import { createRequire } from 'node:module'
+
+// TypeScript 7.1 将 `unstable/sync`、`unstable/ast` 转正为 `sync`、`ast` 并移除旧别名；
+// 新路径优先、旧路径兜底，兼容仍按 7.0.x lockfile 安装的环境
+const requireTs = createRequire(import.meta.url)
+function loadTsSubpath(...specs) {
+  for (const spec of specs) {
+    try {
+      return requireTs(spec)
+    } catch (e) {
+      if (e.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw e
+    }
+  }
+  throw new Error(`TypeScript 子路径加载失败：${specs.join(' / ')}`)
+}
+const { API } = loadTsSubpath('typescript/sync', 'typescript/unstable/sync')
+const tsast = loadTsSubpath('typescript/ast', 'typescript/unstable/ast')
+
+// TypeScript 7.1 将快照创建从 updateSnapshot(params) 拆为 createSnapshot(params)
+//（updateSnapshot 改为 (baseSnapshot, params) 双参）；按能力探测分派，兼容 7.0.x
+function createProjectSnapshot(api, params) {
+  if (typeof api.createSnapshot === 'function') return api.createSnapshot(params)
+  return api.updateSnapshot(params)
+}
 
 const ROOT = process.cwd()
 const UI_SRC = join(ROOT, 'packages', 'ui', 'src')
@@ -778,6 +800,8 @@ function resolveApiBase(cls, dirAbs, project, fromFile, visited = new Set()) {
   if (!baseName || visited.has(baseName)) return null
   visited.add(baseName)
   const rel = (f) => relative(ROOT, f).replace(/\\/g, '/')
+  // TS 7.1 的 program.getSourceFile 不再接受 cwd 相对路径（7.0 可），统一转绝对路径
+  if (fromFile) fromFile = resolve(fromFile)
   // 1) import 声明来源（跨目录基类，如 dropdown-item ← menu-item）：比全仓扫描快且准
   if (fromFile) {
     let src = ''
@@ -1515,7 +1539,7 @@ function main() {
 
   const api = new API({ cwd: ROOT })
   api.ensureInitialized()
-  const snap = api.updateSnapshot({ openProjects: [join(ROOT, 'packages', 'ui', 'tsconfig.json')] })
+  const snap = createProjectSnapshot(api, { openProjects: [join(ROOT, 'packages', 'ui', 'tsconfig.json')] })
   const project = snap.getProjects()[0]
 
   const manifest = {}
