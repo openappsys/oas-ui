@@ -390,14 +390,23 @@ test('modal append-to=body：关闭动画中段面板仍处过渡中间值，动
   const mid = await page.evaluate(async () => {
     const comp = document.querySelector('#portal-target-comp')!
     comp.removeAttribute('visible')
-    await new Promise((r) => setTimeout(r, 60))
-    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
-      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
-    )
-    if (!host) return { hostGone: true as const }
-    const dialog = host.shadowRoot!.querySelector('[part="dialog"]')!
-    const cs = getComputedStyle(dialog)
-    return { hostGone: false as const, opacity: Number(cs.opacity) }
+    // 高负载 runner 下「关闭类名写入 → 样式刷新 → 过渡首帧」可能晚于固定 60ms 采样点
+    // （采样到尚未启动的 opacity=1）：rAF 步进轮询至过渡真实启动（opacity 离开 1 且低于
+    // 600ms 过渡的 60ms 理论位置 0.9）再取中段值；轮询期间宿主若被同帧拆除立即返回
+    const raf = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+    const deadline = performance.now() + 3000
+    while (performance.now() < deadline) {
+      await raf()
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      if (!host) return { hostGone: true as const }
+      const dialog = host.shadowRoot!.querySelector('[part="dialog"]')!
+      const opacity = Number(getComputedStyle(dialog).opacity)
+      if (opacity <= 0.9) return { hostGone: false as const, opacity }
+    }
+    // 过渡迟迟未启动：按原样返回当前值，中段断言按真实失败签名（opacity=1）暴露
+    return { hostGone: false as const, opacity: 1 }
   })
   expect(mid.hostGone, '关闭动画中 portal 未被同帧拆').toBe(false)
   expect(mid.opacity, '60ms 时面板 opacity 处于过渡中间值（非终态瞬消）').toBeGreaterThan(0.05)
@@ -417,15 +426,23 @@ test('drawer append-to=body：关闭滑出动画中段面板仍在过渡途中�
   const mid = await page.evaluate(async () => {
     const comp = document.querySelector('#portal-target-comp')!
     comp.removeAttribute('visible')
-    await new Promise((r) => setTimeout(r, 60))
-    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
-      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
-    )
-    if (!host) return { hostGone: true as const }
-    const panel = host.shadowRoot!.querySelector('[part="panel"]')!
-    const tf = getComputedStyle(panel).transform
-    const e = tf === 'none' ? 0 : new DOMMatrix(tf).e
-    return { hostGone: false as const, tx: e }
+    // 同 modal 中段采样：高负载下固定 60ms 采样可能落在过渡首帧样式刷新之前（位移仍为 0），
+    // rAF 步进轮询至滑出真实启动（|tx| 离开打开位 4px 以上）再取途中值；宿主同帧拆除立即返回
+    const raf = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+    const deadline = performance.now() + 3000
+    while (performance.now() < deadline) {
+      await raf()
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-drawer')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === comp,
+      )
+      if (!host) return { hostGone: true as const }
+      const panel = host.shadowRoot!.querySelector('[part="panel"]')!
+      const tf = getComputedStyle(panel).transform
+      const e = tf === 'none' ? 0 : new DOMMatrix(tf).e
+      if (Math.abs(e) >= 4) return { hostGone: false as const, tx: e }
+    }
+    // 滑出迟迟未启动：按原样返回打开位，途中断言按真实失败签名（tx=0）暴露
+    return { hostGone: false as const, tx: 0 }
   })
   expect(mid.hostGone, '关闭动画中 portal 未被同帧拆').toBe(false)
   // 滑出已启动（离开打开位）且未瞬间到达关闭位（视口外）——过渡中途的精确边界

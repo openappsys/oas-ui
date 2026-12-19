@@ -11,6 +11,8 @@
 
 import { test, expect } from '@playwright/test'
 import { up } from './helpers'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 declare global {
@@ -24,7 +26,8 @@ declare global {
 
 /** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const builtCoreConfigContext = fileURLToPath(new URL('../../core/dist/config-context.js', import.meta.url))
+/** packages/core/dist 目录：共享设施模块图的 core 侧依赖按文件名直出 */
+const coreDistDir = fileURLToPath(new URL('../../core/dist/', import.meta.url))
 const SHARED_INERT_MODULES = new Set([
   'overlay-inert.js',
   'overlay-portal.js',
@@ -87,9 +90,17 @@ async function openIsolatedPage(page: import('@playwright/test').Page, body: str
 
 /** 独立共享设施页：原生 ES 模块直挂真实 dist/shared/overlay-inert + overlay-portal（真实 DOM/shadow/portal 会话） */
 async function openSharedInertPage(page: import('@playwright/test').Page): Promise<void> {
-  await page.route('**/__qa_modal_inert_core__/config-context.js', (route) =>
-    route.fulfill({ path: builtCoreConfigContext, contentType: 'text/javascript' }),
-  )
+  // core 侧按文件名通配直出（防路径穿越）：overlay-portal 依赖 @oas-ui/core/oas-element 与
+  // @oas-ui/core/config-context；oas-element.js 内部相对导入 ./translator.js 等同前缀命中本路由
+  await page.route('**/__qa_modal_inert_core__/*.js', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop() ?? ''
+    if (!/^[\w.-]+\.js$/.test(name)) return route.fulfill({ status: 404, body: 'not found' })
+    const file = resolve(coreDistDir, name)
+    if (!file.startsWith(coreDistDir) || !existsSync(file)) {
+      return route.fulfill({ status: 404, body: 'not found' })
+    }
+    return route.fulfill({ path: file, contentType: 'text/javascript' })
+  })
   await page.route('**/__qa_modal_inert_shared__/*.js', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop() ?? ''
     if (!SHARED_INERT_MODULES.has(name)) return route.fulfill({ status: 404, body: 'not found' })
@@ -101,7 +112,7 @@ async function openSharedInertPage(page: import('@playwright/test').Page): Promi
   await page.route('**/__qa_modal_inert_shared_page__', (route) =>
     route.fulfill({
       contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>body{margin:0;padding:0}</style><script type="importmap">{"imports":{"@oas-ui/core/config-context":"/__qa_modal_inert_core__/config-context.js"}}</script></head><body></body></html>`,
+      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>body{margin:0;padding:0}</style><script type="importmap">{"imports":{"@oas-ui/core/config-context":"/__qa_modal_inert_core__/config-context.js","@oas-ui/core/oas-element":"/__qa_modal_inert_core__/oas-element.js"}}</script></head><body></body></html>`,
     }),
   )
   await page.goto('/__qa_modal_inert_shared_page__')

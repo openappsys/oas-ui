@@ -117,6 +117,14 @@ export async function up(p: import('@playwright/test').Page, sel: string, timeou
       const parts: string[] = []
       for (const s of Array.from(root.querySelectorAll('style'))) parts.push(s.textContent ?? '')
       for (const sheet of Array.from(root.adoptedStyleSheets ?? [])) {
+        // 优先读共享 sheet 创建时挂载的源文本（__oasCssText）：Firefox / WebKit 的 CSSOM 会把
+        // 引擎不认识的属性/伪元素从 cssRules 里剔除（如 -webkit-app-region、-moz-range-track），
+        // 序列化文本缺规则会让源码级断言误报；源文本缺失（非共享通道的 sheet）才回退 CSSOM 序列化
+        const source = (sheet as CSSStyleSheet & { __oasCssText?: string }).__oasCssText
+        if (source != null) {
+          parts.push(source)
+          continue
+        }
         try {
           parts.push(
             Array.from(sheet.cssRules)

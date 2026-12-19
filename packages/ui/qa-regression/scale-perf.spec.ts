@@ -331,16 +331,23 @@ test('list / tree windowed 5 万：真实浏览器首渲染与 DOM 上界', asyn
     const treeRows = treeVirtual
       ? treeVirtual.shadowRoot.querySelectorAll('*').length
       : tree.shadowRoot.querySelectorAll('*').length
+    // 窗口行数单测（几何合同）：.items 下实际渲染的 .item 行数
+    const treeItemCount = treeVirtual ? treeVirtual.shadowRoot.querySelectorAll('.items .item').length : -1
     list.remove()
     tree.remove()
-    return { buildMs, listRows, treeRows }
+    return { buildMs, listRows, treeRows, treeItemCount }
   })
   const budget = browserName === 'firefox' ? 15000 : 8000
   console.log('[scale-perf] list/tree windowed', result)
   expect(result.buildMs).toBeLessThan(budget)
   expect(result.listRows).toBe(12)
   expect(result.listRows).toBeLessThan(1000)
-  expect(result.treeRows).toBe(55)
+  // 窗口行数按几何合同现算：ceil(height 240 / row-height 32) + buffer 4 = 12 行（5 万总量只渲染窗口）
+  expect(result.treeItemCount).toBe(Math.ceil(240 / 32) + 4)
+  // 元素总数 = 行数 × 每行元素（.item 包装 + .row + toggle + label = 4）+ 结构元素 6
+  // （viewport / inner / 上下 padding / items 容器 + tree 注入 vlist 的行样式表）。
+  // 样式静态规则已迁共享 adoptedStyleSheets，组件 shadow 内不再渲染自带 <style> 元素。
+  expect(result.treeRows).toBe((Math.ceil(240 / 32) + 4) * 4 + 6)
   expect(result.treeRows).toBeLessThan(1000)
   expect(errors).toEqual([])
 })
