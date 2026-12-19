@@ -391,8 +391,9 @@ function containerComponentDir(file: string): string {
  * - 声明侧：同组件目录任一文件有同名 `@container <name> (` 即合规（JS 判定容器名跳过）；
  *   跨目录共享须在 CROSS_DIR_CONTAINER_PAIRS 登记对应的声明/查询文件；
  * - 查询侧：同组件目录任一文件有 `container-name: <name>` 即合规，跨目录同样走登记表；
- * - 登记表按「成对消费制」逐条校验：声明/查询仍存在、理由非空才参与豁免；一条登记只消费
- *   一对跨目录的声明 ↔ 查询命中（同目录冗余登记、重复登记、未命中均报 stale）。
+ * - 登记表按「消费制」逐条校验：声明/查询仍存在、理由非空才参与豁免；一条登记对应一对跨目录
+ *   声明 ↔ 查询，消费到任一侧豁免即有效（兼容 1 声明 N 查询 / 声明目录已自配对）；两侧均未
+ *   消费才报 stale（同目录冗余登记、完全重复登记、声明/查询已删）。
  */
 function findContainerPairIssues(
   files: ContainerFileSource[],
@@ -488,9 +489,9 @@ function findContainerPairIssues(
       )
     } else if (!hasReason) {
       stale.push(`${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记缺理由`)
-    } else if (!e.usedByDecl || !e.usedByQuery) {
+    } else if (!e.usedByDecl && !e.usedByQuery) {
       stale.push(
-        `${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记未消费到跨目录成对豁免（同目录冗余或重复登记）`,
+        `${entry.name}（${entry.declareFile} ↔ ${entry.queryFile}）登记未消费到任何跨目录豁免（同目录冗余或重复登记）`,
       )
     }
   }
@@ -670,10 +671,12 @@ describe('容器查询口径（组件内部适配）', () => {
     expect(
       findContainerPairIssues(mk({ 'layout/a/oas-a.ts': '.a { container-name: shared-c; }' }), allow).stale,
     ).toHaveLength(1)
-    // 缺理由报错（不放行无理由豁免）
-    const noReason = findContainerPairIssues(cross, [{ ...allow[0]!, reason: '  ' }])
-    expect(noReason.issues).toHaveLength(2)
-    expect(noReason.stale).toHaveLength(1)
+    // 缺理由报错（空白串 / 空串 / 缺省均不放行无理由豁免）
+    for (const badReason of ['  ', '', undefined] as Array<string | undefined>) {
+      const noReason = findContainerPairIssues(cross, [{ ...allow[0]!, reason: badReason as string }])
+      expect(noReason.issues, `reason=${JSON.stringify(badReason)} 不应豁免`).toHaveLength(2)
+      expect(noReason.stale).toHaveLength(1)
+    }
     // 片段/文件路径不匹配：声明写在别的文件，登记指向未声明的文件 → 两侧仍报未成对 + 登记报陈旧
     const wrongFile = findContainerPairIssues(
       mk({
@@ -699,6 +702,40 @@ describe('容器查询口径（组件内部适配）', () => {
     const duplicated = findContainerPairIssues(cross, [allow[0]!, { ...allow[0]! }])
     expect(duplicated.issues).toEqual([])
     expect(duplicated.stale).toHaveLength(1)
+    // 1 份声明 → 2 个跨目录查询目录：两条登记均为承重登记（第二条由查询侧消费），0 issue 0 stale
+    const oneToMany = findContainerPairIssues(
+      mk({
+        'layout/a/oas-a.ts': '.a { container-name: shared-c; }',
+        'layout/b/oas-b.ts': '@container shared-c (min-width: 640px) {}',
+        'layout/c/oas-c.ts': '@container shared-c (min-width: 640px) {}',
+      }),
+      [allow[0]!, { ...allow[0]!, queryFile: 'layout/c/oas-c.ts', reason: '同一共享容器供第二个跨目录组件查询' }],
+    )
+    expect(oneToMany.issues).toEqual([])
+    expect(oneToMany.stale).toEqual([])
+    // 2 份跨目录声明 → 1 个跨目录查询目录（对称扇入）：两条登记均有效，0 issue 0 stale
+    const manyToOne = findContainerPairIssues(
+      mk({
+        'layout/a/oas-a.ts': '.a { container-name: shared-c; }',
+        'layout/d/oas-d.ts': '.d { container-name: shared-c; }',
+        'layout/b/oas-b.ts': '@container shared-c (min-width: 640px) {}',
+      }),
+      [allow[0]!, { ...allow[0]!, declareFile: 'layout/d/oas-d.ts', reason: '同一查询组件复用第二个跨目录容器声明' }],
+    )
+    expect(manyToOne.issues).toEqual([])
+    expect(manyToOne.stale).toEqual([])
+    // 声明目录自身已同目录自配对，另有他目录跨目录查询：声明侧同目录命中提前 skip，
+    // 登记仅由查询侧消费，仍是唯一承重登记（0 issue 0 stale）
+    const selfPairedDecl = findContainerPairIssues(
+      mk({
+        'layout/a/oas-a.ts': '.a { container-name: shared-c; }',
+        'layout/a/style.ts': '@container shared-c (min-width: 640px) {}',
+        'layout/b/oas-b.ts': '@container shared-c (min-width: 640px) {}',
+      }),
+      allow,
+    )
+    expect(selfPairedDecl.issues).toEqual([])
+    expect(selfPairedDecl.stale).toEqual([])
     // JS 判定容器（对外暴露无同名查询）仍豁免声明侧
     expect(
       findContainerPairIssues(
