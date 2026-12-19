@@ -175,50 +175,47 @@ test('auto-complete virtual：千级建议窗口渲染 + 键盘导航跟随 + �
   expect(opened.windowRows, '虚拟窗口应远小于全量 1000').toBeLessThan(30)
   // 键盘导航：连续 ↓ 不越界，live region 播报跟随可见项
   for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown')
-  const keyed = await ac.evaluate((el) => {
-    const input = el.shadowRoot!.querySelector('input')!
-    const vl = el.shadowRoot!.querySelector('oas-virtual-list')!
-    const active = [...vl.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find((r) =>
-      r.classList.contains('active'),
-    )
-    const vp = vl.shadowRoot!.querySelector<HTMLElement>('.viewport')!
-    const vRect = vp.getBoundingClientRect()
-    const aRect = active?.getBoundingClientRect()
-    return {
-      descendant: input.getAttribute('aria-activedescendant'),
-      activeIndex: active?.getAttribute('data-index') ?? null,
-      liveText: el.shadowRoot!.querySelector('.a11y-live')?.textContent ?? '',
-      scrollTop: vp.scrollTop,
-      // 高亮行滚入视口（几何关系；行高随字体度量变化，不写死 scrollTop 像素）
-      activeVisible: !!aRect && aRect.top >= vRect.top - 1 && aRect.bottom <= vRect.bottom + 1,
-    }
-  })
-  expect(keyed.descendant, '虚拟承载不写跨 vlist shadow 悬空 aria-activedescendant').toBeNull()
-  expect(keyed.activeIndex, '连续 25 次 ↓ 后高亮第 25 项').toBe('25')
-  expect(keyed.liveText, 'live region 播报跟随第 25 项').toContain('选项 25')
-  // 满载 webkit 下滚动事件驱动的窗口重渲染晚于断言到达——轮询至高亮行落入视口
+  const readKeyed = () =>
+    ac.evaluate((el) => {
+      const input = el.shadowRoot!.querySelector('input')!
+      const vl = el.shadowRoot!.querySelector('oas-virtual-list')!
+      const active = [...vl.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find((r) =>
+        r.classList.contains('active'),
+      )
+      const vp = vl.shadowRoot!.querySelector<HTMLElement>('.viewport')!
+      const vRect = vp.getBoundingClientRect()
+      const aRect = active?.getBoundingClientRect()
+      return {
+        descendant: input.getAttribute('aria-activedescendant'),
+        activeIndex: active?.getAttribute('data-index') ?? null,
+        liveText: el.shadowRoot!.querySelector('.a11y-live')?.textContent ?? '',
+        // 高亮行滚入视口（几何关系；行高随字体度量变化，不写死 scrollTop 像素）
+        activeVisible: !!aRect && aRect.top >= vRect.top - 1 && aRect.bottom <= vRect.bottom + 1,
+      }
+    })
+  // 同步通道（不写跨 shadow 悬空 activedescendant + live region 播报）在按键处理内即落定
+  const syncKeyed = await readKeyed()
+  expect(syncKeyed.descendant, '虚拟承载不写跨 vlist shadow 悬空 aria-activedescendant').toBeNull()
+  expect(syncKeyed.liveText, 'live region 播报跟随第 25 项').toContain('选项 25')
+  // 虚拟窗口 DOM 由 oas-virtual-list 在 scroll 事件的 rAF 回调里重建：密集按键/满载下 evaluate
+  // 可能先于该帧到达（旧窗口 0..10 内无第 25 项，一次性读取会得到 null）。
+  // 轮询收敛到「窗口已重建出第 25 项且高亮行滚入视口」后再取快照断言，索引与几何契约不变。
+  const holder: { snap: Awaited<ReturnType<typeof readKeyed>> | null } = { snap: null }
   await expect
-    .poll(() =>
-      ac.evaluate((el) => {
-        const vl = el.shadowRoot!.querySelector('oas-virtual-list')!
-        const active = [...vl.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find((r) =>
-          r.classList.contains('active'),
-        )
-        const vp = vl.shadowRoot!.querySelector<HTMLElement>('.viewport')!
-        const vRect = vp.getBoundingClientRect()
-        const aRect = active?.getBoundingClientRect()
-        return !!aRect && aRect.top >= vRect.top - 1 && aRect.bottom <= vRect.bottom + 1
-      }),
+    .poll(
+      async () => {
+        const s = await readKeyed()
+        holder.snap = s
+        return s.activeIndex === '25' && s.activeVisible
+      },
+      { timeout: 5000 },
     )
     .toBe(true)
-  // 窗口重算后高亮行可见（真实浏览器 scroll 事件驱动重渲染）
-  await page.waitForFunction(() => {
-    const vl = document.querySelector('#ac-virtual')!.shadowRoot!.querySelector('oas-virtual-list')!
-    const active = [...vl.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find((r) =>
-      r.classList.contains('active'),
-    )
-    return active?.getAttribute('data-index') === '25'
-  })
+  const keyed = holder.snap!
+  expect(keyed.descendant, '窗口重算后仍不写跨 vlist shadow 悬空 aria-activedescendant').toBeNull()
+  expect(keyed.activeIndex, '连续 25 次 ↓ 后高亮第 25 项').toBe('25')
+  expect(keyed.liveText, 'live region 播报跟随第 25 项').toContain('选项 25')
+  expect(keyed.activeVisible, '窗口重算后高亮行应滚入视口').toBe(true)
   // 选中回显：Enter 选中高亮项 → 输入框文本 + value + 可见反馈（output span）
   await page.keyboard.press('Enter')
   await expect(ac.locator('input[part="input"]')).toHaveValue('选项 25')

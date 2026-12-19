@@ -82,28 +82,93 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
   await page.goto('/components/category.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-category#category-demo')
 
-  const readTransform = () =>
-    page.evaluate(() => {
-      const el = document.querySelector('oas-category#category-demo')!
+  type Matrix2D = [number, number, number, number, number, number]
+  interface ChevronState {
+    m: Matrix2D | null
+    running: boolean
+    durationMs: number
+  }
+  await page.evaluate(() => {
+    const el = document.querySelector('oas-category#category-demo')!
+    const w = window as unknown as { __readChevron?: () => unknown }
+    w.__readChevron = () => {
       const node = el.shadowRoot!.querySelector<HTMLElement>('.node[aria-expanded="false"] .chevron')
-      return node ? getComputedStyle(node).transform : ''
-    })
+      if (!node) return null
+      const cs = getComputedStyle(node)
+      const running = node.getAnimations().some((a) => a.playState === 'running' || a.pending)
+      const toMs = (v: string): number => {
+        const n = Number.parseFloat(v)
+        if (!Number.isFinite(n) || n <= 0) return 0
+        return v.trim().endsWith('ms') ? n : n * 1000
+      }
+      const durations = cs.transitionDuration.split(',').map(toMs)
+      const delays = cs.transitionDelay.split(',').map(toMs)
+      const durationMs = Math.max(0, ...durations.map((d, i) => d + (delays[i] ?? delays[0] ?? 0)))
+      if (cs.transform === 'none') return { m: [1, 0, 0, 1, 0, 0], running, durationMs }
+      const matrixBody = /^matrix\(([^)]+)\)$/.exec(cs.transform)?.[1]
+      const parts = matrixBody?.split(',').map((s) => Number.parseFloat(s.trim()))
+      const m = parts && parts.length === 6 && parts.every((n) => Number.isFinite(n)) ? parts : null
+      return { m, running, durationMs }
+    }
+  })
+  const readChevron = () =>
+    page.evaluate(() => (window as unknown as { __readChevron: () => ChevronState | null }).__readChevron())
 
-  // 先确保存在折叠态节点（收起第一个根类目）；chevron 有 transform 过渡，读值前等它落定
+  // 等 transform 收敛且静息后对矩阵 6 个分量做精确几何判定（浮点舍入容差 1e-3）。
+  // requireTransition=true 时（节点持久存在、仅切 dir 触发镜像过渡）：优先以「观测到 running
+  // 后静息」为准；若首次采样往返晚于过渡时长（错过 running），则以「已过完整过渡窗口 +
+  // 连续 2 次采样稳定到位」兜底收敛，既防起步前暴露的目标态提前放行，又杜绝死等。
+  const EPS = 1e-3
+  const waitSettledMatrix = async (target: 'identity' | 'flipped', requireTransition: boolean): Promise<Matrix2D> => {
+    const pollStart = Date.now()
+    let sawRunning = false
+    let stableCount = 0
+    await expect
+      .poll(
+        async () => {
+          const s = await readChevron()
+          if (!s?.m) {
+            stableCount = 0
+            return false
+          }
+          if (s.running) sawRunning = true
+          const [a, b, c, d, e, f] = s.m
+          const angleMatch =
+            target === 'identity'
+              ? Math.abs(a - 1) <= EPS && Math.abs(d - 1) <= EPS
+              : Math.abs(a + 1) <= EPS && Math.abs(d + 1) <= EPS
+          const zeroOffDiag = Math.abs(b) <= EPS && Math.abs(c) <= EPS && Math.abs(e) <= EPS && Math.abs(f) <= EPS
+          if (!angleMatch || !zeroOffDiag || s.running) {
+            stableCount = 0
+            return false
+          }
+          stableCount++
+          if (!requireTransition || sawRunning || s.durationMs <= 0) return true
+          return Date.now() - pollStart >= s.durationMs && stableCount >= 2
+        },
+        { timeout: 3000, intervals: [16, 50, 100, 100] },
+      )
+      .toBe(true)
+    return (await readChevron())!.m!
+  }
+
+  // 先确保存在折叠态节点（收起第一个根类目）。注意：折叠会触发 renderTree 重建 DOM，
+  // 新建 chevron 首帧即目标态（无过渡），轮询到单位矩阵且静息即可。
   await page.evaluate(() => {
     const el = document.querySelector('oas-category#category-demo')!
     el.shadowRoot!.querySelector<HTMLElement>('.node[aria-expanded="true"]')!.click()
   })
-  // 等过渡落定（确定性轮询替代固定 sleep）：折叠后 LTR chevron 回到单位变换
-  await expect.poll(readTransform, { timeout: 3000 }).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
-  const ltr = await readTransform()
+  const ltr = await waitSettledMatrix('identity', false)
+  // dir 不在 observedAttributes 内：切 dir 不重建树，同一 chevron 节点发生 0° → 180° 过渡
   await page.evaluate(() => {
     const el = document.querySelector('oas-category#category-demo')!
     el.setAttribute('dir', 'rtl')
   })
-  // dir=rtl 后等镜像 rotate(180deg) 过渡落定
-  await expect.poll(readTransform, { timeout: 3000 }).toContain('matrix(-1')
-  const rtl = await readTransform()
-  expect(ltr, 'LTR 折叠箭头应无旋转（指向右侧）').toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
-  expect(rtl, 'RTL 折叠箭头应旋转 180°（指向左侧）').toContain('matrix(-1')
+  const rtl = await waitSettledMatrix('flipped', true)
+  expect(Math.abs(ltr[0] - 1), 'LTR 折叠箭头应无旋转（指向右侧）').toBeLessThanOrEqual(EPS)
+  expect(Math.abs(ltr[3] - 1), 'LTR 折叠箭头纵向分量应为 1').toBeLessThanOrEqual(EPS)
+  expect(Math.max(Math.abs(ltr[1]), Math.abs(ltr[2])), 'LTR 折叠箭头不应有斜切/旋转分量').toBeLessThanOrEqual(EPS)
+  expect(Math.abs(rtl[0] + 1), 'RTL 折叠箭头应旋转 180°（指向左侧）').toBeLessThanOrEqual(EPS)
+  expect(Math.abs(rtl[3] + 1), 'RTL 折叠箭头纵向分量应为 -1').toBeLessThanOrEqual(EPS)
+  expect(Math.max(Math.abs(rtl[1]), Math.abs(rtl[2])), 'RTL 折叠箭头不应有斜切/残余旋转分量').toBeLessThanOrEqual(EPS)
 })

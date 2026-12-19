@@ -9,19 +9,55 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** 等待抽屉面板真实可见且滑入落定（visibility 先行翻转，transform 过渡 180ms 未完时读几何会拿到滑出位） */
 async function waitDrawerVisible(page: Page, edge: 'left' | 'right' = 'left'): Promise<void> {
-  await page.waitForFunction(
-    ([e]) => {
-      // WebKit 亚像素负零归一：Math.round(-0.00001) 产出 -0（Object.is(-0, 0) 为 false），-0 + 0 === 0 归一为 +0
-      const round0 = (n: number): number => Math.round(n) + 0
-      const host = document.querySelector('.oas-portal-sidebar-drawer')
-      const p = host?.shadowRoot?.querySelector('.panel')
-      if (!p || getComputedStyle(p).visibility !== 'visible') return false
-      const r = p.getBoundingClientRect()
-      return e === 'left' ? round0(r.left) === 0 : round0(r.right) === window.innerWidth
-    },
-    [edge] as ['left' | 'right'],
-    { timeout: 5000 },
-  )
+  const pollStart = Date.now()
+  let sawRunning = false
+  let stableCount = 0
+  await expect
+    .poll(
+      async () => {
+        const s = await page.evaluate((e) => {
+          const host = document.querySelector('.oas-portal-sidebar-drawer')
+          const p = host?.shadowRoot?.querySelector<HTMLElement>('.panel')
+          if (!p) return null
+          const cs = getComputedStyle(p)
+          const r = p.getBoundingClientRect()
+          const toMs = (v: string): number => {
+            const n = Number.parseFloat(v)
+            if (!Number.isFinite(n) || n <= 0) return 0
+            return v.trim().endsWith('ms') ? n : n * 1000
+          }
+          const durations = cs.transitionDuration.split(',').map(toMs)
+          const delays = cs.transitionDelay.split(',').map(toMs)
+          const durationMs = Math.max(0, ...durations.map((d, i) => d + (delays[i] ?? delays[0] ?? 0)))
+          // WebKit 亚像素负零归一：Math.round(-0.00001) 产出 -0（Object.is(-0, 0) 为 false），-0 + 0 === 0 归一为 +0
+          const round0 = (n: number): number => Math.round(n) + 0
+          return {
+            visible: cs.visibility === 'visible',
+            running: p.getAnimations().some((a) => a.playState === 'running' || a.pending),
+            durationMs,
+            atEdge: e === 'left' ? round0(r.left) === 0 : round0(r.right) === window.innerWidth,
+            sized: r.width > 0 && r.height > 0,
+          }
+        }, edge)
+        if (!s) {
+          stableCount = 0
+          return false
+        }
+        if (s.running) sawRunning = true
+        if (!s.visible || !s.sized || !s.atEdge || s.running) {
+          stableCount = 0
+          return false
+        }
+        stableCount++
+        if (sawRunning || s.durationMs <= 0) return true
+        // 合成器过渡起步前主线程可能先暴露目标态：兜底放行须同时满足「已耗时 ≥ 计算过渡时长」
+        // 与「连续 ≥2 次采样稳定」——既防起步前目标态旁路，又覆盖首次采样错过 running 或
+        // 开态热切 portal off→on（无过渡）两条路径，杜绝死等。
+        return Date.now() - pollStart >= s.durationMs && stableCount >= 2
+      },
+      { timeout: 5000, intervals: [16, 50, 100, 100] },
+    )
+    .toBe(true)
 }
 
 /** 触发钮 portal 宿主（按设施写入的 owner 反向引用精确归属，不用类名 querySelector 歧义取） */
@@ -497,6 +533,8 @@ test('交互全程 console 零告警（触发钮开合 / Esc / 遮罩 / portal �
   const errs: string[] = []
   const warns: string[] = []
   page.on('console', (m) => {
+    // 与 helpers.ts SPEC_CONSOLE_IGNORE 同口径：仅豁免文档站第三方分析脚本（GA/gtag）的 cookie 覆盖噪音
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
     if (m.type() === 'error') errs.push(m.text())
     if (m.type() === 'warning') warns.push(m.text())
   })

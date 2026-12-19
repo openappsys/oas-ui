@@ -34,17 +34,45 @@ test('scroll-area 横向可滚：滚轮增量横向滚动 + 横向/纵向 thumb 
     .poll(() => area.evaluate((el) => el.shadowRoot!.querySelector('[part=viewport]')!.scrollLeft > 0))
     .toBe(true)
 
-  // 横向 thumb 拖拽：scrollLeft 变化
+  // 横向 thumb 拖拽：scrollLeft 变化。
+  // 滚轮同步改写 scrollLeft 后，thumb 位置由 scroll 事件的 rAF 回调 syncThumbs() 更新：
+  // 须先等 thumb 视觉位置与当前 scrollLeft 同步（且轨道可命中），再取坐标真实拖拽——
+  // 否则按旧 translateX(0) 坐标移动指针时，rAF 会把 thumb 挪走，pointerdown 落到轨道上。
+  await expect
+    .poll(() =>
+      area.evaluate((el) => {
+        const vp = el.shadowRoot!.querySelector<HTMLElement>('[part=viewport]')!
+        const thumb = el.shadowRoot!.querySelector<HTMLElement>('[part=thumb-h]')!
+        const track = el.shadowRoot!.querySelector<HTMLElement>('[part=track-h]')!
+        const maxScroll = vp.scrollWidth - vp.clientWidth
+        if (maxScroll <= 0) return false
+        const thumbW = thumb.getBoundingClientRect().width
+        // 与 oas-scroll-area.syncThumbs 同源：maxLeft = clientWidth - thumbW
+        // （不能用 track.clientWidth——.track-h 左右各内缩 2px，宽视口下会产生 4px×ratio 系统偏差）
+        const maxLeft = vp.clientWidth - thumbW
+        if (maxLeft <= 0) return false
+        const expectedLeft = maxLeft * (Math.abs(vp.scrollLeft) / maxScroll)
+        const actualLeft = thumb.getBoundingClientRect().left - track.getBoundingClientRect().left
+        return Math.abs(actualLeft - expectedLeft) <= 1 && getComputedStyle(track).pointerEvents !== 'none'
+      }),
+    )
+    .toBe(true)
   const h = await area.evaluate((el) => {
-    const vp = el.shadowRoot!.querySelector('[part=viewport]')!
+    const vp = el.shadowRoot!.querySelector<HTMLElement>('[part=viewport]')!
     const before = vp.scrollLeft
-    const thumbEl = el.shadowRoot!.querySelector('[part=thumb-h]')!
+    const thumbEl = el.shadowRoot!.querySelector<HTMLElement>('[part=thumb-h]')!
+    const trackEl = el.shadowRoot!.querySelector<HTMLElement>('[part=track-h]')!
     const br = thumbEl.getBoundingClientRect()
-    return { before, x: br.x, y: br.y, w: br.width, h: br.height }
+    const travel = trackEl.clientWidth - br.width
+    return { before, x: br.x, y: br.y, w: br.width, h: br.height, travel }
   })
-  await page.mouse.move(h.x + 30, h.y + h.h / 2)
+  // 起点取 thumb 中心（不假定 thumb 宽度 >60px），向右拖动行程的一半（≥1px，确保产生横向增量）
+  const startX = h.x + h.w / 2
+  const startY = h.y + h.h / 2
+  const dragDelta = Math.max(1, Math.min(40, h.travel / 2))
+  await page.mouse.move(startX, startY)
   await page.mouse.down()
-  await page.mouse.move(h.x + h.w / 2, h.y + h.h / 2, { steps: 4 })
+  await page.mouse.move(startX + dragDelta, startY, { steps: 4 })
   await page.mouse.up()
   // 轮询至 scrollLeft 偏离拖拽前位置（pointerup 后位置更新异步完成）
   const hBefore = h.before
