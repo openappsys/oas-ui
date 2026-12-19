@@ -933,8 +933,8 @@ export class OASImage extends OASElement {
     this.gestureSuppressClick = false
   }
 
-  /** 点图动作配置：非法值归一 'none'（默认，向后兼容） */
-  private previewImageAction(): 'none' | 'close' | 'zoom-or-close' | 'zoom' {
+  /** 点图动作配置：非法值归一 'none'（默认，向后兼容）；避开属性 camelCase 同名，防框架 property 写入遮蔽 */
+  private resolvePreviewImageAction(): 'none' | 'close' | 'zoom-or-close' | 'zoom' {
     const raw = this.getAttr('preview-image-action', '').trim().toLowerCase()
     if (raw === 'close' || raw === 'zoom-or-close' || raw === 'zoom') return raw
     return 'none'
@@ -1010,7 +1010,7 @@ export class OASImage extends OASElement {
     this.gestureSuppressClick = false
     this.gestureStart = null
     if (suppress) return
-    const action = this.previewImageAction()
+    const action = this.resolvePreviewImageAction()
     if (action === 'none') return
     if (action === 'close') {
       this.closePreview()
@@ -1038,7 +1038,7 @@ export class OASImage extends OASElement {
   private syncPreviewCursor(): void {
     const stage = this.pquery<HTMLElement>('.preview-stage')
     if (!stage) return
-    const action = this.previewImageAction()
+    const action = this.resolvePreviewImageAction()
     let cursor = ''
     if (action === 'close') {
       cursor = 'zoom-out'

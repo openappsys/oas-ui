@@ -1716,4 +1716,42 @@ describe('OASImage 预览点图动作与遮罩开关', () => {
     expect(ctx.stage.classList.contains('dragging')).toBe(true)
     expect(ctx.stage.getAttribute('data-cursor')).toBe('zoom-out')
   })
+
+  it('撞名回归：previewImageAction 不撞原型成员，close / zoom-or-close 属性路径点图正常', () => {
+    const el = new OASImage()
+    el.setAttribute('src', '/a.png')
+    el.setAttribute('preview', '')
+    document.body.appendChild(el)
+    // 框架 patchProp 以 `'previewImageAction' in el` 判定 property 写入：原型无同名成员时才回落 setAttribute
+    expect('previewImageAction' in el).toBe(false)
+
+    const openAndGetCtx = (): Ctx => {
+      ;(el.shadowRoot!.querySelector('.previewable') as HTMLElement).click()
+      const portal = document.querySelector('[data-oas-image-preview-portal]')!
+      const root = portal.shadowRoot!
+      return {
+        el,
+        root,
+        stage: root.querySelector('.preview-stage') as HTMLElement,
+        img: root.querySelector('[part="preview-image"]') as HTMLElement,
+        mask: root.querySelector('.preview-mask') as HTMLElement,
+      }
+    }
+
+    // 即使宿主/用户直接写同名 expando，内部点图分发与光标同步也不得因遮蔽抛 TypeError
+    ;(el as unknown as Record<string, unknown>).previewImageAction = 'close'
+    el.setAttribute('preview-image-action', 'close')
+    const closeCtx = openAndGetCtx()
+    expect(closeCtx.stage.getAttribute('data-cursor')).toBe('zoom-out')
+    tap(closeCtx)
+    expect(isOpen()).toBe(false)
+    expect(el.hasAttribute('preview-open')).toBe(false)
+
+    el.setAttribute('preview-image-action', 'zoom-or-close')
+    const zoomCtx = openAndGetCtx()
+    expect(zoomCtx.stage.getAttribute('data-cursor')).toBe('zoom-in')
+    tap(zoomCtx)
+    expect(isOpen()).toBe(true)
+    expect(zoomCtx.img.style.transform).toContain('scale(1.5)')
+  })
 })
