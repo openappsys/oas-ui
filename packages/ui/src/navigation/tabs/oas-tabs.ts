@@ -2278,7 +2278,7 @@ export class OASTabs extends OASElement {
   }
 
   /**
-   * 刷新标签栏（重命名写回 label 后重建 tablist 恢复结构；能力 controller 专用）。
+   * 刷新标签栏（重命名写回 label 后重建 tablist 恢复结构；能力 controller 专用）
    * 重命名编辑框替换了按钮内的 .tab-label，提交/取消两条路都要恢复标签结构——
    * 此处显式失效结构签名强制走完整重建（重命名取消不改 label 属性、签名不变，
    * 常规 update 会原位复用而残留编辑框）。
