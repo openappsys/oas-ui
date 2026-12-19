@@ -31,6 +31,9 @@ function p95(values: number[]): number {
 // 不把等待显示帧边界/宿主调度的空闲墙钟间隔计入。采样值再加一个显示帧节拍
 // （FRAME_CADENCE_MS），与旧口径「一帧间隔」同量纲（健康环境约 17~26ms，与原实测 16~32ms 相当，
 // 不放松预算）；每步取 MEASURE_ROUNDS 轮最小值以剔除单次 OS 抢占（持续卡顿每轮都在，不会被抹掉）。
+// 口径边界：每步 3 轮取 min 可剔除单次 OS 调度抢占；持续性每步回归（真实全量重渲染/逐帧
+// 布局抖动）必被检出，但对低占空比（<50%）的间歇性偶发卡顿可能因 3 轮未全命中而被滤除——
+// 这是为排除宿主调度噪声所接受的口径边界。
 // 预算阈值（table 120/250、message-scroller 80/120）保持原值不变。
 const FRAME_CADENCE_MS = 1000 / 60
 const MEASURE_ROUNDS = 3
@@ -290,24 +293,25 @@ test('table 10万行：真实浏览器首渲染、滚动帧与 DOM 上界', asyn
           }
           roundSamples.push(samples)
         }
+        // 每步取多轮最小值：剔除单次宿主调度抢占造成的偶发墙钟尖峰；持续卡顿每轮都在
+        const workFrames = roundSamples[0]!.map((_, i) => Math.min(...roundSamples.map((s) => s[i]!)))
+        await raf()
+        await raf()
+        const afterRows = rowCount()
+        return {
+          buildMs,
+          beforeRows,
+          afterRows,
+          maxScroll,
+          workFrames,
+          shadowNodes: sr.querySelectorAll('*').length,
+        }
       } finally {
+        // 先移除元素（组件 disconnectedCallback 在 patched removeEventListener 下正确解绑 wrapped 监听），
+        // 再还原原型方法，避免同页复用探针时的监听残留
+        el.remove()
         probe.restore()
       }
-      // 每步取多轮最小值：剔除单次宿主调度抢占造成的偶发墙钟尖峰；持续卡顿每轮都在
-      const workFrames = roundSamples[0]!.map((_, i) => Math.min(...roundSamples.map((s) => s[i]!)))
-      await raf()
-      await raf()
-      const afterRows = rowCount()
-      const out = {
-        buildMs,
-        beforeRows,
-        afterRows,
-        maxScroll,
-        workFrames,
-        shadowNodes: sr.querySelectorAll('*').length,
-      }
-      el.remove()
-      return out
     },
     { rounds: MEASURE_ROUNDS },
   )
@@ -405,25 +409,26 @@ test('message-scroller 500 行 track-visible：IO 驱动 data-visible + 滚动�
           roundEmitted.push(emitted)
           roundEvents.push(events - eventsAtRoundStart)
         }
+        const workFrames = roundSamples[0]!.map((_, i) => Math.min(...roundSamples.map((s) => s[i]!)))
+        await raf()
+        await raf()
+        return {
+          initialVisible,
+          afterVisible: el.querySelectorAll('[message-id][data-visible]').length,
+          visibleIds: el.visibleMessageIds.length,
+          anchor: el.currentAnchorId,
+          events,
+          round0Events: roundEvents[0]!,
+          emittedSteps: Math.min(...roundEmitted),
+          workFrames,
+          total: el.querySelectorAll('[message-id]').length,
+        }
       } finally {
+        // 先移除元素（组件 disconnectedCallback 在 patched removeEventListener 下正确解绑 wrapped 监听），
+        // 再还原原型方法，避免同页复用探针时的监听残留
+        el.remove()
         probe.restore()
       }
-      const workFrames = roundSamples[0]!.map((_, i) => Math.min(...roundSamples.map((s) => s[i]!)))
-      await raf()
-      await raf()
-      const out = {
-        initialVisible,
-        afterVisible: el.querySelectorAll('[message-id][data-visible]').length,
-        visibleIds: el.visibleMessageIds.length,
-        anchor: el.currentAnchorId,
-        events,
-        round0Events: roundEvents[0]!,
-        emittedSteps: Math.min(...roundEmitted),
-        workFrames,
-        total: el.querySelectorAll('[message-id]').length,
-      }
-      el.remove()
-      return out
     },
     { rounds: MEASURE_ROUNDS },
   )
@@ -445,9 +450,11 @@ test('message-scroller 500 行 track-visible：IO 驱动 data-visible + 滚动�
   expect(errors, 'console/page error').toEqual([])
 })
 
-test('滚动帧采样器自测：注入 50ms 同步忙等必须被帧工作采样计入（真实卡顿必红）', async ({ page }) => {
-  await page.goto('/components/button.html', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => customElements.get('oas-button') != null, null, { timeout: 15000 })
+test('滚动帧采样器自测：scroll 监听 / rAF / IO 回调注入 50ms 同步忙等必须被帧工作采样计入（真实卡顿必红）', async ({
+  page,
+}) => {
+  // 自测不依赖组件，用空白页排除文档站 demo 回调噪声，保证基线确定
+  await page.goto('about:blank')
   await page.evaluate(installScrollWorkProbe)
 
   const result = await page.evaluate(
@@ -469,16 +476,16 @@ test('滚动帧采样器自测：注入 50ms 同步忙等必须被帧工作采�
       document.body.append(box)
       const maxScroll = 14000 - 300
 
-      const measure = async (jankMs: number): Promise<number[]> => {
-        // 模拟组件在滚动帧内的同步卡顿：scroll 监听里注入忙等（与真实回归路径一致）
-        const jankListener = (): void => {
-          if (jankMs <= 0) return
-          const end = performance.now() + jankMs
-          while (performance.now() < end) {
-            // 同步忙等占满主线程
-          }
+      const busyWait = (ms: number): void => {
+        if (ms <= 0) return
+        const end = performance.now() + ms
+        while (performance.now() < end) {
+          // 同步忙等占满主线程
         }
-        if (jankMs > 0) box.addEventListener('scroll', jankListener)
+      }
+      const measure = async (channel: 'none' | 'scroll' | 'raf' | 'io', jankMs: number): Promise<number[]> => {
+        const jankListener = (): void => busyWait(jankMs)
+        if (channel === 'scroll' && jankMs > 0) box.addEventListener('scroll', jankListener)
         const roundSamples: number[][] = []
         try {
           for (let round = 0; round < rounds; round++) {
@@ -489,40 +496,76 @@ test('滚动帧采样器自测：注入 50ms 同步忙等必须被帧工作采�
             const samples: number[] = []
             for (let i = 1; i <= 20; i++) {
               probe.begin(box)
+              if (channel === 'raf' && jankMs > 0) {
+                // 与 table 滚动帧真实工作同通道：rAF 回调内同步阻塞
+                requestAnimationFrame(() => busyWait(jankMs))
+              }
+              let io: IntersectionObserver | null = null
+              let ioNode: HTMLElement | null = null
+              if (channel === 'io' && jankMs > 0) {
+                // 与 message-scroller 可见性通道同通道：IO 回调内同步阻塞
+                ioNode = document.createElement('div')
+                ioNode.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px'
+                box.append(ioNode)
+                io = new IntersectionObserver(() => busyWait(jankMs))
+                io.observe(ioNode)
+              }
               box.scrollTop = (maxScroll * i) / 20
               await raf()
               await raf()
               await raf()
               samples.push(probe.end())
+              io?.disconnect()
+              ioNode?.remove()
             }
             roundSamples.push(samples)
           }
         } finally {
-          if (jankMs > 0) box.removeEventListener('scroll', jankListener)
+          if (channel === 'scroll' && jankMs > 0) box.removeEventListener('scroll', jankListener)
         }
         return roundSamples[0]!.map((_, i) => Math.min(...roundSamples.map((s) => s[i]!)))
       }
 
-      const cleanWork = await measure(0)
-      box.scrollTop = 0
-      for (let k = 0; k < 3; k++) await raf()
-      const jankWork = await measure(50)
+      // 自测注入是每步确定性同步忙等（20 步全命中），单轮即可验证采样敏感并控制用例时长
+      const cleanWork = await measure('none', 0)
+      const reset = async (): Promise<void> => {
+        box.scrollTop = 0
+        for (let k = 0; k < 3; k++) await raf()
+      }
+      await reset()
+      const scrollWork = await measure('scroll', 50)
+      await reset()
+      const rafWork = await measure('raf', 50)
+      await reset()
+      const ioWork = await measure('io', 50)
       box.remove()
       probe.restore()
-      return { cleanWork, jankWork }
+      return { cleanWork, scrollWork, rafWork, ioWork }
     },
-    { rounds: MEASURE_ROUNDS },
+    { rounds: 1 },
   )
 
   const cleanP95 = p95(result.cleanWork.map((w) => w + FRAME_CADENCE_MS))
-  const jankP95 = p95(result.jankWork.map((w) => w + FRAME_CADENCE_MS))
+  const scrollP95 = p95(result.scrollWork.map((w) => w + FRAME_CADENCE_MS))
+  const rafP95 = p95(result.rafWork.map((w) => w + FRAME_CADENCE_MS))
+  const ioP95 = p95(result.ioWork.map((w) => w + FRAME_CADENCE_MS))
   console.log(
-    `[scale-perf] sampler self-test clean p95=${cleanP95.toFixed(1)}ms jank(50ms) p95=${jankP95.toFixed(1)}ms`,
+    `[scale-perf] sampler self-test clean p95=${cleanP95.toFixed(1)}ms scroll(50ms) p95=${scrollP95.toFixed(1)}ms raf(50ms) p95=${rafP95.toFixed(1)}ms io(50ms) p95=${ioP95.toFixed(1)}ms`,
   )
   expect(cleanP95, '无卡顿基线应保持低开销').toBeLessThan(50)
-  expect(jankP95 - cleanP95, '注入 50ms 同步忙等必须被帧工作采样计入').toBeGreaterThanOrEqual(45)
-  expect(jankP95, '注入 50ms 忙等后的采样值应超过 50ms').toBeGreaterThan(50)
-  expect(() => expectFrameBudget(jankP95, 50, '自测预算 50ms'), '真实卡顿（50ms 忙等）在 50ms 预算断言下必红').toThrow()
+  const jankCases: Array<[string, number]> = [
+    ['scroll 监听', scrollP95],
+    ['rAF 回调', rafP95],
+    ['IntersectionObserver 回调', ioP95],
+  ]
+  for (const [channel, value] of jankCases) {
+    expect(value - cleanP95, `${channel}注入 50ms 同步忙等必须被帧工作采样计入`).toBeGreaterThanOrEqual(45)
+    expect(value, `${channel}注入 50ms 忙等后的采样值应超过 50ms`).toBeGreaterThan(50)
+    expect(
+      () => expectFrameBudget(value, 50, `${channel} 自测预算 50ms`),
+      `${channel}真实卡顿（50ms 忙等）在 50ms 预算断言下必红`,
+    ).toThrow()
+  }
 })
 
 test('overlay SPA 重挂：document/window 监听净增长为 0', async ({ page }) => {
