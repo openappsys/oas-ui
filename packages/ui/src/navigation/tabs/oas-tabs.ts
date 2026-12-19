@@ -1065,10 +1065,14 @@ export class OASTabs extends OASElement {
     return token
   }
 
-  /** 面板直接子元素中指定 slot 的身份 token（无则空串）——label/icon/close-icon 克隆进标签位 */
+  /**
+   * 面板直接子元素中指定 slot 的身份 + 内容指纹（无则空串）——label/icon/close-icon 克隆进
+   * 标签位。身份（元素替换）与内容（innerHTML 文本）一并入签名：宿主改写插槽子元素内容后
+   * （元素身份不变），切换激活触发的复用判定也能因指纹变化而失效、走重建刷新克隆。
+   */
   private slotTokenOf(panel: Element, slot: string): string {
     for (const child of panel.children) {
-      if (child.getAttribute('slot') === slot) return this.sigTokenOf(child)
+      if (child.getAttribute('slot') === slot) return `${this.sigTokenOf(child)}:${child.innerHTML}`
     }
     return ''
   }
@@ -1092,11 +1096,14 @@ export class OASTabs extends OASElement {
    * - 面板元素序列（元素身份 + 顺序 + value）；
    * - 每个面板参与渲染的属性：label / disabled / href（safeUrl 归一后）/ target / rel /
    *   icon / icon-only / badge / editable / 生效 title 文本（含已吸收进缓存的）；
-   * - [slot="label"] / [slot="icon"] / [slot="close-icon"] 子元素存在性与身份；
+   * - [slot="label"] / [slot="icon"] / [slot="close-icon"] 子元素存在性、身份与内容指纹
+   *   （innerHTML——身份不变仅内容变化时同样触发重建刷新克隆）；
    * - 宿主级结构/文案配置：type / tab-position / size / centered / justified / closable /
-   *   addable / trigger / reserve-selected-space / hide-content / tabindex 透传值 /
+   *   addable / sortable / trigger / reserve-selected-space / hide-content / tabindex 透传值 /
    *   items 原文 / 当前内置文案（语言包切换后 tabs.close 文本变化 → 签名失效 →
    *   重建刷新关闭钮 aria-label）。
+   *   其中 size / centered / justified / tab-position 等仅影响宿主 class 的项属**保守口径**：
+   *   入签名宁可多重建、不冒陈旧 DOM 风险，并非键序契约强制（收窄属可选优化）。
    */
   private buildStructureSignature(reserveSpace: boolean): string {
     const sig: unknown[] = [
@@ -1107,6 +1114,7 @@ export class OASTabs extends OASElement {
       this.hasAttr('justified'),
       this.hasAttr('closable'),
       this.hasAttr('addable'),
+      this.hasAttr('sortable'),
       this.getAttr('trigger', 'click'),
       reserveSpace,
       this.hasAttr('hide-content'),
@@ -1225,6 +1233,10 @@ export class OASTabs extends OASElement {
         // tabindex 口径与重建路径一致：宿主透传覆盖 roving（disabled 恒 -1 不可聚焦）
         if (tabindexPassthrough !== null && !disabled) btn.setAttribute('tabindex', tabindexPassthrough)
         else btn.setAttribute('tabindex', isSelected && !disabled ? '0' : '-1')
+        // manager 能力装饰照常施加（与重建路径同钩子）：能力晚加入（sortable 一直在场、
+        // 签名不变）时装饰从未执行过，复用路径必须补齐；decorateTab 自带幂等守卫
+        //（draggable 已置即跳过），重复调用安全
+        this.managerCap?.decorateTab(btn, tablist, value, disabled)
       })
     } else {
       // ===== 结构变化：完整重建 + 更新签名缓存 =====

@@ -2392,7 +2392,7 @@ describe('OASTabs', () => {
       expect(tabOf(el, 'a').getAttribute('aria-selected')).toBe('true')
     })
 
-    it('type / tab-position / tabindex 变更：重建且类名与透传正确（结构变化路径回归）', () => {
+    it('type / tab-position / tabindex 变更：重建且类名与透传正确（保守签名口径：宿主 class 相关项入签名宁可多重建、不冒陈旧 DOM 风险；非键序契约强制）', () => {
       const el = mount()
       el.setAttribute('type', 'card')
       expect(tabOf(el, 'a').classList.contains('tab--card')).toBe(true)
@@ -2451,6 +2451,58 @@ describe('OASTabs', () => {
       expect(btnB.isConnected).toBe(true)
       expect(tabOf(el, 'a')).toBe(btnA)
       expect(el.getAttribute('active')).toBe('b')
+    })
+
+    it('sortable 动态开启：签名失效重建补装饰（draggable 生效且拖拽可触发 oas-reorder）', () => {
+      const el = mountMany(['a', 'b'])
+      expect(tabOf(el, 'a').getAttribute('draggable')).not.toBe('true')
+      el.setAttribute('sortable', '')
+      expect(tabOf(el, 'a').getAttribute('draggable'), '动态开启后应补拖拽装饰').toBe('true')
+      expect(tabOf(el, 'b').getAttribute('draggable')).toBe('true')
+      let detail: unknown
+      el.addEventListener('oas-reorder', (e) => (detail = (e as CustomEvent).detail))
+      const dataTransfer = {
+        setData: () => {},
+        getData: () => 'a',
+        effectAllowed: '',
+        dropEffect: '',
+      } as unknown as DataTransfer
+      tabOf(el, 'a').dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }))
+      tabOf(el, 'b').dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer }))
+      tabOf(el, 'b').dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+      expect(detail, '动态开启后拖拽换位链路可用').toEqual({ fromIndex: 0, toIndex: 1 })
+    })
+
+    it('sortable 动态移除：重建后不再带 draggable（无装饰残留）', () => {
+      const el = mountMany(['a', 'b'], { sortable: '' })
+      expect(tabOf(el, 'a').getAttribute('draggable')).toBe('true')
+      el.removeAttribute('sortable')
+      expect(tabOf(el, 'a').getAttribute('draggable'), '移除后重建不带 draggable').not.toBe('true')
+      expect(tabOf(el, 'b').getAttribute('draggable')).not.toBe('true')
+    })
+
+    it('slot 子元素内容更新：身份不变但内容指纹变化 → 切换激活后克隆刷新', async () => {
+      const el = mount()
+      const panelA = el.querySelector<HTMLElement>('oas-tab-panel[value="a"]')!
+      const span = document.createElement('span')
+      span.setAttribute('slot', 'label')
+      span.textContent = 'Count: 1'
+      panelA.appendChild(span)
+      await Promise.resolve()
+      expect(tabOf(el, 'a').textContent).toContain('Count: 1')
+      // 元素身份不变、仅内容变化：observer（childList+slot 标记）不触发 update，
+      // 切换激活触发复用判定——内容指纹应使签名失效并刷新克隆
+      span.textContent = 'Count: 2'
+      el.setAttribute('active', 'b')
+      expect(tabOf(el, 'a').textContent, 'label 插槽内容更新后克隆应同步').toContain('Count: 2')
+      // icon 插槽子节点内容变化同理
+      const iconWrap = document.createElement('span')
+      iconWrap.setAttribute('slot', 'icon')
+      panelA.appendChild(iconWrap)
+      await Promise.resolve()
+      iconWrap.textContent = '🚀'
+      el.setAttribute('active', 'a')
+      expect(tabOf(el, 'a').textContent, 'icon 插槽内容更新后克隆应同步').toContain('🚀')
     })
   })
 })

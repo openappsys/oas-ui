@@ -875,24 +875,25 @@ test('tabs trigger="hover"：悬停切换不抢输入框焦点且节点保持连
     document.body.appendChild(wrap)
   })
   const wrap = page.locator('#e2e-tabs-hover-input')
+  // ElementHandle 在 hover 之前持有目标节点：hover 后断言同一引用保持连接。
+  //（旧实现 hover → activate → update 清空 tablist 重建，该节点脱离文档，此断言必红——
+  //  现查新节点则恒真，故必须提前持有）
+  const tabB = await wrap.locator('[role="tab"][data-value="b"]').elementHandle()
+  await expect(tabB!.evaluate((el) => el.getAttribute('data-value'))).resolves.toBe('b')
   // 直接子选择器限定 light DOM 输入框（`input` 会穿透 open shadow 命中组件内 .more-search）
   await wrap.locator('> input').focus()
-  await wrap.locator('[role="tab"][data-value="b"]').hover()
+  await tabB!.hover()
   await page.waitForFunction(
     () => document.querySelector('#e2e-tabs-hover-input oas-tabs')?.getAttribute('active') === 'b',
   )
-  const r = await page.evaluate(() => {
-    const el = document.querySelector('#e2e-tabs-hover-input oas-tabs')! as HTMLElement & { shadowRoot: ShadowRoot }
-    const tabB = el.shadowRoot.querySelector('[role="tab"][data-value="b"]') as HTMLElement
-    return {
-      active: el.getAttribute('active'),
-      inputFocused: document.activeElement === document.getElementById('e2e-tabs-hover-input-field'),
-      tabBConnected: tabB?.isConnected ?? false,
-      tabBSelected: tabB?.getAttribute('aria-selected') ?? null,
-    }
-  })
-  expect(r.active, '悬停应切换 active').toBe('b')
-  expect(r.inputFocused, '悬停切换不得抢走输入框焦点').toBe(true)
-  expect(r.tabBConnected, '悬停切换后节点保持连接（不销毁重建）').toBe(true)
-  expect(r.tabBSelected, '同一节点 aria-selected 原位更新').toBe('true')
+  const inputFocused = await page.evaluate(
+    () => document.activeElement === document.getElementById('e2e-tabs-hover-input-field'),
+  )
+  expect(inputFocused, '悬停切换不得抢走输入框焦点').toBe(true)
+  const handleState = await tabB!.evaluate((el) => ({
+    connected: el.isConnected,
+    selected: el.getAttribute('aria-selected'),
+  }))
+  expect(handleState.connected, '悬停切换后同一节点必须保持连接（不销毁重建）').toBe(true)
+  expect(handleState.selected, '同一节点 aria-selected 原位更新').toBe('true')
 })
