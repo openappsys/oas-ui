@@ -26,13 +26,16 @@
     "registry": "https://registry.npmjs.org"
   },
   "main": "./index.css",
-  "types": "./index.css",
+  "types": "./index.d.ts",
   "scripts": {
     "build": "node ../../scripts/theme/minify-css.mjs",
     "dev": "node ../../scripts/theme/minify-css.mjs --watch"
   },
   "exports": {
-    ".": "./index.css",
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.css"
+    },
     "./tailwind.css": "./tailwind.css",
     "./fallback.css": "./fallback.css",
     "./skins.css": "./skins.css",
@@ -44,6 +47,7 @@
   },
   "files": [
     "index.css",
+    "index.d.ts",
     "tailwind.css",
     "fallback.css",
     "skins.css",
