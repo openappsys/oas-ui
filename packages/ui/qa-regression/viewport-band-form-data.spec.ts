@@ -13,25 +13,12 @@
 // fixture 独立页：路由空 HTML（全新 document + custom element registry）加载真实构建产物
 // cdn.js；显式 charset=utf-8（避免 Firefox latin1 解码中文告警），内联主题 token CSS。
 
-import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture } from './helpers'
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 type VvStub = { set: (p: Record<string, number>) => void; fire: (t?: string) => void }
 type RectBox = { left: number; top: number; right: number; bottom: number; width: number; height: number }
-
-test.beforeEach(async ({ page }) => {
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
-  })
-})
 
 const consoleOf = (page: import('@playwright/test').Page): string[] => (page as ConsolePage).__oasConsole
 
@@ -62,17 +49,7 @@ const TAGS = ['oas-date-picker', 'oas-cascader', 'oas-tree-select', 'oas-color-p
 
 async function openIsolatedPage(page: import('@playwright/test').Page, body: string): Promise<void> {
   await page.addInitScript(VV_INIT)
-  await page.route('**/__qa_vv_fd_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
-  await page.route('**/__qa_vv_fd_page__', (route) =>
-    route.fulfill({
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_vv_fd_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_vv_fd_page__')
-  await page.waitForFunction((tags) => tags.every((t) => customElements.get(t) != null), TAGS)
+  ;(page as ConsolePage).__oasConsole = await gotoFixture(page, { body, waitFor: TAGS })
 }
 
 const setVv = (page: import('@playwright/test').Page, patch: Record<string, number>, type = 'scroll'): Promise<void> =>

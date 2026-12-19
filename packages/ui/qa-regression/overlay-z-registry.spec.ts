@@ -10,7 +10,7 @@
 // 4. 全程 console 零告警
 
 import { test, expect } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
+import { gotoFixture } from './helpers'
 
 declare global {
   interface Window {
@@ -20,9 +20,6 @@ declare global {
     __ovlInner: (scope: string, tag: string) => Element | null
   }
 }
-
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
 
@@ -58,20 +55,12 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-/** 独立真实页面：路由一条空 HTML（全新 document + custom element registry）再加载真实构建产物 */
+/** 独立真实页面：走共享轻量 fixture 通道（全新 document + custom element registry + 真实构建产物） */
 async function openIsolatedPage(page: import('@playwright/test').Page, body: string): Promise<void> {
-  await page.route('**/__qa_overlayz_cdn__/**', (route) =>
-    route.fulfill({ path: builtCdn, contentType: 'text/javascript' }),
-  )
-  await page.route('**/__qa_overlayz_page__', (route) =>
-    route.fulfill({
-      // 无 charset 的 text/html 会被按 latin1 解码：fixture 里的中文（items label 等）全乱码
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_overlayz_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_overlayz_page__')
-  await page.waitForFunction(() => customElements.get('oas-floating-panel') != null)
+  await gotoFixture(page, {
+    body,
+    waitFor: ['oas-floating-panel', 'oas-select', 'oas-tooltip', 'oas-command', 'oas-modal', 'oas-tour'],
+  })
 }
 
 /** 真实鼠标点击 shadow 内目标（先读视口坐标再 CDP 派发；不 defocus——浮层链路对 blur 敏感） */

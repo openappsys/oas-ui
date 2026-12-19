@@ -14,14 +14,8 @@
 // 产物 cdn.js；正文含中文，content-type 必须显式 charset=utf-8（Firefox 对未声明编码的文档
 // 按 latin1 解码记 console error）。主题 token CSS 内联进 fixture（暗色走 html.dark）。
 
-import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-
-/** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页可直接加载（不依赖文档站模块图） */
-const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
-/** packages/theme/index.css：主题 token（暗色变体走 html.dark），fixture 内联保证暗色断言成立 */
-const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+import { gotoFixture } from './helpers'
 
 declare global {
   interface Window {
@@ -45,12 +39,6 @@ test.beforeEach(async ({ page }) => {
       )
     }
     window.__ovlRoot = (el) => (el ? (window.__ovlHost(el)?.shadowRoot ?? el.shadowRoot) : null)
-  })
-  const p = page as ConsolePage
-  p.__oasConsole = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
   })
 })
 
@@ -80,21 +68,10 @@ const VV_INIT = `
   }
 `
 
-/** 独立真实页面：注入 vv 桩 + 路由 fixture（charset=utf-8）+ 加载真实构建产物 */
+/** 独立真实页面：注入 vv 桩 + 共享轻量 fixture 通道（主题 token + 真实构建产物 + 组件注册等待） */
 async function openIsolatedPage(page: import('@playwright/test').Page, body: string): Promise<void> {
   await page.addInitScript(VV_INIT)
-  await page.route('**/__qa_vv_cdn__/**', (route) => route.fulfill({ path: builtCdn, contentType: 'text/javascript' }))
-  await page.route('**/__qa_vv_page__', (route) =>
-    route.fulfill({
-      // 无 charset 的 text/html 按 latin1 解码：fixture 里的中文全乱码（Firefox 记 console error）
-      contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${themeCss}</style></head><body style="margin:0;padding:0">${body}<script type="module">import '/__qa_vv_cdn__/cdn.js'</script></body></html>`,
-    }),
-  )
-  await page.goto('/__qa_vv_page__')
-  await page.waitForFunction(
-    () => customElements.get('oas-popover') != null && customElements.get('oas-select') != null,
-  )
+  ;(page as ConsolePage).__oasConsole = await gotoFixture(page, { body, waitFor: ['oas-popover', 'oas-select'] })
 }
 
 /** 真实鼠标点击（先读视口坐标再派发真实鼠标事件，走 hit-test 完整路径） */
