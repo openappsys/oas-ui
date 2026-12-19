@@ -13,7 +13,7 @@
 
 **样式约定**：组件接管宿主的 `transform` 与 `touch-action`。宿主用 CSS 决定自身定位（如 `position: fixed; inset-block-end: 24px; inset-inline-end: 24px`），组件只负责位移；`prefers-reduced-motion: reduce` 下惯性降级为瞬停、过渡关闭。位置记忆恢复的首帧会临时挂 `data-restoring` 关掉过渡（下一帧撤除），避免「页面加载即从原点滑到记忆位置」的可见滑入。
 
-**惯性口径**：松手按最后一次采样的指针速度 × 16ms 起步（**该采样距今超过 100ms 视为已停住、速度归零**——按住不动再松手不会滑出去），每帧乘 0.95（`dt` 按 16ms 归一，掉帧时按实际时长折算），低于 0.02 px/ms、触边或滑行时长达 **800ms 真实时长上限**即停（60Hz 与 120Hz 屏体感一致；帧数上限仅作 rAF 时间戳异常的兜底）；滑行期间挂 `data-coasting` 禁用过渡（位移由 rAF 直接驱动），收尾统一派发一次 `oas-drag-end`（`phase: 'coast-end'`）并落盘位置。`prefers-reduced-motion: reduce` 不请求任何动画帧（瞬停）。
+**惯性口径**：松手按速度采样器的指针速度 × 16ms 起步——速度**按轴**取**末段真实速度**（末 2 点段 `dt` ≥ 8ms 时即该段首末平均：不受更早旧点摊薄、65~100ms 的掉帧段不归零，停住的轴如实取 0 不继承旧窗口）；**仅末段 `<8ms`**（同刻/1ms 连发的合成子移动）才回退**末 3 点窗口**首末平均摊薄尖峰；窗口 `dt` 仍 `<8ms` 归 0 不滑行（完全同刻连发安全降级），**该采样距今超过 100ms 视为已停住、速度归零**——按住不动再松手不会滑出去，每帧乘 0.95（`dt` 按 16ms 归一，掉帧时按实际时长折算），低于 0.02 px/ms、触边或滑行时长达 **800ms 真实时长上限**即停（60Hz 与 120Hz 屏体感一致；帧数上限仅作 rAF 时间戳异常的兜底）；滑行期间挂 `data-coasting` 禁用过渡（位移由 rAF 直接驱动），收尾统一派发一次 `oas-drag-end`（`phase: 'coast-end'`）并落盘位置。`prefers-reduced-motion: reduce` 不请求任何动画帧（瞬停）。
 
 **`oas-drag-end` 双派发语义**：开启 `inertia` 时该事件派发两次——指针松手（含 `pointercancel`）派 `phase: 'release'`，滑行收尾派 `phase: 'coast-end'`（终值）；未开惯性只派一次 `release`。`detail.phase` 为新增字段（向后兼容），宿主按 phase 区分两次派发，不必按时间窗去重。
 

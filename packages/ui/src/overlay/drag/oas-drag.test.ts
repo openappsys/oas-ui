@@ -316,9 +316,10 @@ describe('OAS drag 自由拖拽浮块', () => {
     const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 1)
     const el = mount({ inertia: '' })
     stubRect(el)
-    el.dispatchEvent(pointer('pointerdown', 100, 100))
-    el.dispatchEvent(pointer('pointermove', 160, 100))
-    el.dispatchEvent(pointer('pointerup', 160, 100))
+    // 显式时间戳（dt=16ms 达采样窗口下限）：真实时钟的合成事件 dt 可能 < 8ms 被窗口口径回退 0
+    el.dispatchEvent(pointerAt('pointerdown', 100, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 160, 100, 16))
+    el.dispatchEvent(pointerAt('pointerup', 160, 100, 16))
     expect(rafSpy).toHaveBeenCalled()
 
     rafSpy.mockClear()
@@ -482,12 +483,14 @@ describe('OAS drag 自由拖拽浮块', () => {
     const raf = installFakeRaf()
     const el = mount({ inertia: '' })
     stubRect(el, 0, 0, 10, 10)
-    // 极快甩动（16px / 1ms）：衰减到阈值需要 200+ 帧（>3s），必须被 800ms 时长上限截断
+    // 高速甩动（16px / 8ms，dt 恰达采样窗口下限 → 2 px/ms）：衰减到阈值需要 90+ 帧（>1.4s），
+    // 必须被 800ms 时长上限截断（dt 低于下限的采样会被窗口口径回退 0，故按下限构造可信高速）
     el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
-    el.dispatchEvent(pointerAt('pointermove', 16, 0, 1))
-    el.dispatchEvent(pointerAt('pointerup', 16, 0, 1))
+    el.dispatchEvent(pointerAt('pointermove', 16, 0, 8))
+    el.dispatchEvent(pointerAt('pointerup', 16, 0, 8))
     raf.flush(200)
     expect(raf.executed() * 16, '滑行时长不超过 800ms（16ms 步进）').toBeLessThanOrEqual(816)
+    expect(raf.executed(), '确有滑行发生（不得因速度不可信直接不滑行）').toBeGreaterThan(10)
     expect(el.hasAttribute('data-coasting')).toBe(false)
   })
 
@@ -555,6 +558,160 @@ describe('OAS drag 自由拖拽浮块', () => {
     expect(el.hasAttribute('data-coasting'), '16ms 内松手属正常甩动，必须滑行').toBe(true)
     expect(raf.requests()).toBe(1)
   })
+
+  // 引擎对少步数 mouse.move 同帧连发子移动时 timeStamp 常相同或差 1ms：旧的单点差分
+  // （Math.max(1, dt)）会算出数十倍于真实甩速的尖峰，松手首帧即瞬移撞边（WebKit 实测）。
+  it('同刻/1ms 连发 pointermove 不产生速度尖峰（窗口化采样，首帧滑行位移有限）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 末两个子移动 dt=1ms：单点差分 = (50-30)/1 = 20 px/ms 的虚假尖峰；
+    // 末 3 点窗口化后速度 = (50-10)/21 ≈ 1.9 px/ms（窗口内保留上一个有效间隔）
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 10, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 30, 0, 20))
+    el.dispatchEvent(pointerAt('pointermove', 50, 0, 21))
+    el.dispatchEvent(pointerAt('pointerup', 50, 0, 22))
+    expect(el.hasAttribute('data-coasting'), '正常甩动仍进入滑行').toBe(true)
+    raf.flush(1)
+    // 首帧位移 = v × 16ms × 0.95 ≈ 28.95px；尖峰速度 20 px/ms 的首帧会瞬移 304px 直撞边界
+    expect(el.position.x, '首帧滑行位移有限（窗口化速度 ≈ 1.9 px/ms）').toBeCloseTo(50 + (40 / 21) * 16 * 0.95, 0)
+    expect(el.position.x, '不得瞬移撞边（钳制上限 390px）').toBeLessThan(100)
+    expect(raf.requests(), '滑行确已启动，且首帧未触边继续请求下一帧').toBe(2)
+  })
+
+  it('全同刻连发（窗口 dt 不足下限）：速度回退 0，跟手位置生效但不滑行', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 所有采样同一 timeStamp：窗口 dt = 0 < 8ms，速度不可信 → 回退 0（安全降级，不起惯性）
+    el.dispatchEvent(pointerAt('pointerdown', 100, 100, 20))
+    el.dispatchEvent(pointerAt('pointermove', 150, 100, 20))
+    el.dispatchEvent(pointerAt('pointermove', 160, 100, 20))
+    el.dispatchEvent(pointerAt('pointerup', 160, 100, 20))
+    expect(el.hasAttribute('data-coasting'), '窗口 dt 不足回退 0：不得起滑行').toBe(false)
+    expect(raf.requests(), '不为不可信速度起动画帧').toBe(0)
+    expect(el.position.x, '跟手位移照常生效（只降级惯性）').toBe(60)
+  })
+
+  it('按住静止后快甩：末段速度不被按下静止点摊薄（首帧 ≈ 38px 而非 1.7px）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el)
+    // 按住 400ms 才越过阈值随后快甩：末段 40px/16ms = 2.5 px/ms 才是真实甩速；
+    // 按下静止点混入 3 点窗口会把初速摊薄到 46/416 ≈ 0.11 px/ms（低估 23 倍）
+    el.dispatchEvent(pointerAt('pointerdown', 100, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 106, 100, 400))
+    el.dispatchEvent(pointerAt('pointermove', 146, 100, 416))
+    el.dispatchEvent(pointerAt('pointerup', 146, 100, 420))
+    expect(el.hasAttribute('data-coasting'), '末段快甩仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = 2.5 × 16 × 0.95 = 38px').toBeCloseTo(46 + 40 * 0.95, 0)
+  })
+
+  it('慢拖后突然加速甩动：长间隔清空旧窗口重计（首帧 ≈ 47.5px 而非 1.8px）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 慢拖（10px/16ms）→ 停 500ms → 突然 50px/16ms 甩动：旧窗口的慢速段不代表末段甩速
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 10, 0, 16))
+    el.dispatchEvent(pointerAt('pointermove', 20, 0, 516))
+    el.dispatchEvent(pointerAt('pointermove', 70, 0, 532))
+    el.dispatchEvent(pointerAt('pointerup', 70, 0, 534))
+    expect(el.hasAttribute('data-coasting'), '加速甩动仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = 3.125 × 16 × 0.95 = 47.5px').toBeCloseTo(70 + 50 * 0.95, 0)
+  })
+
+  it('单步 70ms 快甩：段间隔 65~100ms 不落在静止判定死区（初速 = 100/70 px/ms）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 按下后 70ms 一次移动即松手：末段 100px/70ms ≈ 1.43 px/ms 是真实甩速，
+    // 不得因「间隔超上限清窗 → 窗口只剩 1 点」而归零（静止判定是 100ms，70ms 远未停顿）
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 100, 0, 70))
+    el.dispatchEvent(pointerAt('pointerup', 100, 0, 75))
+    expect(el.hasAttribute('data-coasting'), '70ms 单步快甩仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = (100/70) × 16 × 0.95').toBeCloseTo(100 + (100 / 70) * 16 * 0.95, 1)
+  })
+
+  it('快甩末段 65ms 掉帧：末段真实速度不被清窗归零（初速 = 120/65 px/ms）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 前段 16ms 节奏快甩、末段一次 65ms 掉帧移动 120px：末段 1.85 px/ms 是真实甩速，
+    // 不得因 65ms > 清窗上限而把窗口清成单点（速度归零、惯性被误关）
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 50, 0, 16))
+    el.dispatchEvent(pointerAt('pointermove', 100, 0, 32))
+    el.dispatchEvent(pointerAt('pointermove', 220, 0, 97))
+    el.dispatchEvent(pointerAt('pointerup', 220, 0, 100))
+    expect(el.hasAttribute('data-coasting'), '末段掉帧快甩仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = (120/65) × 16 × 0.95').toBeCloseTo(220 + (120 / 65) * 16 * 0.95, 1)
+  })
+
+  it('70ms 低频 move 节奏：每段都是末段真实速度，惯性不被整体关闭（初速 = 100/70 px/ms）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 10, 10)
+    // 等间隔 70ms 连续 move：每段 100px/70ms ≈ 1.43 px/ms；不得每次都清窗导致 vx 恒 0
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 100, 0, 70))
+    el.dispatchEvent(pointerAt('pointermove', 200, 0, 140))
+    el.dispatchEvent(pointerAt('pointermove', 300, 0, 210))
+    el.dispatchEvent(pointerAt('pointerup', 300, 0, 215))
+    expect(el.hasAttribute('data-coasting'), '低频快甩节奏仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '首帧滑行位移 = (100/70) × 16 × 0.95').toBeCloseTo(300 + (100 / 70) * 16 * 0.95, 1)
+  })
+
+  it('竖直向下快甩（clientX ≠ clientY 起拖）：vy 为正向下方，横向零位移', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 80, 40)
+    // Y 轴采样器首点若误用 clientX=400：vy = (132-400)/16 = -16.75 px/ms（向上瞬移撞顶）；
+    // 正确口径 vy = (132-100)/16 = +2 px/ms（向下）
+    el.dispatchEvent(pointerAt('pointerdown', 400, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 400, 132, 16))
+    el.dispatchEvent(pointerAt('pointerup', 400, 132, 16))
+    expect(el.hasAttribute('data-coasting'), '竖直快甩进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '横向无位移').toBe(0)
+    expect(el.position.y, '首帧纵向位移 = 2 × 16 × 0.95 = 30.4px（向下）').toBeCloseTo(32 + 2 * 16 * 0.95, 1)
+  })
+
+  it('axis="y" 竖直快甩：vy = +3 px/ms，横向保持 0', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '', axis: 'y' })
+    stubRect(el, 0, 0, 80, 40)
+    el.dispatchEvent(pointerAt('pointerdown', 400, 100, 0))
+    el.dispatchEvent(pointerAt('pointermove', 410, 148, 16))
+    el.dispatchEvent(pointerAt('pointerup', 410, 148, 16))
+    expect(el.hasAttribute('data-coasting'), 'axis=y 快甩进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, 'axis=y 横向不得位移').toBe(0)
+    expect(el.position.y, '首帧纵向位移 = 3 × 16 × 0.95 = 45.6px（向下）').toBeCloseTo(48 + 3 * 16 * 0.95, 1)
+  })
+
+  it('斜拖转弯末段横向停住：vx 如实取 0 不回退旧窗口（横向不甩出）', () => {
+    const raf = installFakeRaf()
+    const el = mount({ inertia: '' })
+    stubRect(el, 0, 0, 40, 20)
+    // 末段 16ms 横向位移 0（转弯停住）：segment vx=0 是真实停住；
+    // 不得回退 window（(100-0)/32 = 3.125 px/ms）导致松手后向右甩出
+    el.dispatchEvent(pointerAt('pointerdown', 0, 0, 0))
+    el.dispatchEvent(pointerAt('pointermove', 100, 50, 16))
+    el.dispatchEvent(pointerAt('pointermove', 100, 100, 32))
+    el.dispatchEvent(pointerAt('pointerup', 100, 100, 36))
+    expect(el.hasAttribute('data-coasting'), '纵向仍进入滑行').toBe(true)
+    raf.flush(1)
+    expect(el.position.x, '横向已停住：不得继承旧窗口速度').toBe(100)
+    expect(el.position.y, '纵向首帧 = (50/16) × 16 × 0.95 = 47.5px（向下）').toBeCloseTo(100 + 50 * 0.95, 1)
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -601,10 +758,16 @@ function pointerAt(type: string, x: number, y: number, timeStamp: number): Point
   return ev
 }
 
-/** 以给定速度（位移 / 时长 ms）甩一下并松手 */
+/** 以给定速度（位移 / 时长 ms）甩一下并松手：等间隔分段连续快甩（每段 ≤64ms）——间隔超
+ * 64ms 会被窗口口径视为「停顿后重新加速」清窗重计，无法构造连续甩动速度 */
 function flick(el: OASDrag, distance: number, ms: number): void {
+  const segments = Math.max(2, Math.ceil(ms / 64))
+  const stepMs = ms / segments
+  const stepPx = distance / segments
   el.dispatchEvent(pointerAt('pointerdown', 100, 100, 0))
-  el.dispatchEvent(pointerAt('pointermove', 100 + distance, 100, ms))
+  for (let i = 1; i <= segments; i++) {
+    el.dispatchEvent(pointerAt('pointermove', 100 + stepPx * i, 100, stepMs * i))
+  }
   el.dispatchEvent(pointerAt('pointerup', 100 + distance, 100, ms))
 }
 
