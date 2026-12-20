@@ -295,6 +295,15 @@ const STYLE = `
 .actions slot[hidden] {
   display: none;
 }
+/* extra / actions 插槽包裹容器（如 <span slot="extra">、<div slot="actions">）：
+   <slot> 为 display:contents，包裹容器成为单个 flex 项，补 inline-flex + 同容器的 gap 分隔内部按钮；
+   文档侧作者样式优先级高于 ::slotted，消费方自定义布局不受影响 */
+.extra ::slotted([slot='extra']),
+.actions ::slotted([slot='actions']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-2);
+}
 /* 底条：与操作区相互独立的任意底栏，同样上方分隔线 */
 .footer {
   display: flex;

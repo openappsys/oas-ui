@@ -42,6 +42,16 @@ describe('OASAlert', () => {
     expect(el.shadowRoot!.querySelector('[part="box"]')!.getAttribute('data-type')).toBe('info')
   })
 
+  it('actions 插槽包裹容器样式：::slotted([slot=action]) 补 inline-flex + space-1 gap', () => {
+    const el = mount({}, '<span slot="action"><button>查看</button><button>忽略</button></span>')
+    const css = shadowStyleText(el)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = /\.actions\s+::slotted\(\[slot='action'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(rule).toMatch(/display:\s*inline-flex/)
+    expect(rule).toMatch(/align-items:\s*center/)
+    expect(rule).toMatch(/gap:\s*var\(--oas-space-1\)/)
+  })
+
   it('error 类型 role=alert，其余类型 role=status', () => {
     const el = mount({ type: 'error' })
     expect(el.shadowRoot!.querySelector<HTMLElement>('[part="box"]')!.getAttribute('role')).toBe('alert')

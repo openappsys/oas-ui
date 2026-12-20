@@ -54,6 +54,14 @@ const STYLE = `
   display: flex;
   gap: var(--oas-space-2);
 }
+/* extra 插槽包裹容器（如 <span slot="extra">）：<slot> 为 display:contents，
+   包裹容器成为单个 flex 项，补 inline-flex + 同 .extra 的 gap 分隔内部按钮；
+   文档侧作者样式优先级高于 ::slotted，消费方自定义布局不受影响 */
+.extra ::slotted([slot='extra']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-2);
+}
 /* responsive 紧凑布局（组件宽 <768px）：标题字号降档（xl→lg）、副标题字号 sm、
    副标题与 extra 换行（.row flex-wrap，标题独占一行不再被挤压） */
 :host([data-compact]) .row {

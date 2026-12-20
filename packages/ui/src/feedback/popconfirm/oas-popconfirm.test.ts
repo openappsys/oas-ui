@@ -834,6 +834,19 @@ describe('移动端缺口（窄视口 vw 保护 + coarse pointer hover 降级）
     expect(styleText).toContain('max-width: min(360px, calc(100vw - var(--oas-space-6)))')
   })
 
+  it('actions 样式：容器补 space-2 gap（直接多子项分隔），::slotted 包裹容器补 inline-flex + gap', () => {
+    const el = mount({ title: '确认？' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const base = /(?:^|\})\s*\.actions\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(base).toMatch(/display:\s*flex/)
+    expect(base).toMatch(/gap:\s*var\(--oas-space-2\)/)
+    const slotted = /\.actions\s+::slotted\(\[slot='actions'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(slotted).toMatch(/display:\s*inline-flex/)
+    expect(slotted).toMatch(/align-items:\s*center/)
+    expect(slotted).toMatch(/gap:\s*var\(--oas-space-2\)/)
+  })
+
   it('coarse：hover 通道停用（tap 合成的 mouseenter 不打开），点按锚点 tap 切换开/关', () => {
     mockCoarsePointer()
     const el = mount({ trigger: 'hover', title: '确认？' })

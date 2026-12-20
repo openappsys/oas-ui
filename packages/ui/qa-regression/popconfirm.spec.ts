@@ -4,7 +4,7 @@
 // 12 向 placement 实际定位（fixed 视口坐标）、Vue demo 属性存活。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 // 遗留流程套件：portal 属性缺省开启后，本套件维持原位路径覆盖（面板驻留组件 shadow）。
 // 默认 portal 路径由 <组件>-portal.spec.ts 在真实浏览器覆盖（对齐 select / select-portal 先例）。
@@ -424,4 +424,121 @@ test('popconfirm 打开态断开重连：Esc 仍关闭、焦点不被抢（回�
   await page.waitForFunction(() => document.querySelector('#pc-reconnect-reg')?.hasAttribute('open') === false, null, {
     timeout: 5000,
   })
+})
+
+test('popconfirm actions 插槽：包裹容器与直接多子项间距 ≥7px，仅内置按钮仍 8px 无额外空白，点击确认关闭且零告警', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-popconfirm id="pc-wrap" title="确认删除？"><button id="t1">删除</button>` +
+      `<span slot="actions"><oas-button id="pw-cancel">取消</oas-button><oas-button id="pw-ok" type="primary">确定</oas-button></span></oas-popconfirm>` +
+      `<oas-popconfirm id="pc-direct" title="确认提交？"><button id="t2">提交</button>` +
+      `<oas-button slot="actions" id="pd-cancel">取消</oas-button><oas-button slot="actions" id="pd-ok" type="primary">确定</oas-button></oas-popconfirm>` +
+      `<oas-popconfirm id="pc-builtin" title="确认离开？"><button id="t3">离开</button></oas-popconfirm>`,
+    waitFor: ['oas-popconfirm', 'oas-button'],
+  })
+  // 等 beforeEach 的 portal="off" 补丁落定后打开（面板驻留组件 shadow）
+  await page.waitForFunction(() => document.querySelector('#pc-wrap')?.getAttribute('portal') === 'off', null, {
+    timeout: 5000,
+  })
+  await page.evaluate(() => {
+    ;(document.querySelector('#pc-wrap') as HTMLElement & { show(): void }).show()
+  })
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#pc-wrap')?.shadowRoot?.querySelector('[part="popover"]')?.getAttribute('aria-hidden') ===
+        'false' && document.querySelector('#pw-ok')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const wrapped = await page.evaluate(() => {
+    const root = document.querySelector('#pc-wrap')!.shadowRoot!
+    // 插槽按钮驻留组件 light DOM（经 <slot> 投影），.builtin-actions 在 shadowRoot
+    const wrap = document.querySelector<HTMLElement>('#pc-wrap span[slot="actions"]')!
+    const r1 = document.querySelector('#pw-cancel')!.getBoundingClientRect()
+    const r2 = document.querySelector('#pw-ok')!.getBoundingClientRect()
+    return {
+      display: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+      builtinHidden: root.querySelector<HTMLElement>('.builtin-actions')!.hidden,
+    }
+  })
+  expect(['flex', 'inline-flex']).toContain(wrapped.display)
+  expect(wrapped.columnGap).toBe('8px')
+  expect(wrapped.gap, 'popconfirm 包裹容器内双按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+  expect(wrapped.builtinHidden, '有 actions 插槽时内置按钮区隐藏').toBe(true)
+
+  // 自定义 actions 插槽按契约不自动关闭、不派发 oas-ok，由宿主在 oas-click 中调 hide() 收起
+  await page.evaluate(() => {
+    ;(window as unknown as { __pcEvents: string[] }).__pcEvents = []
+    const pc = document.querySelector('#pc-wrap') as HTMLElement & { hide(): void }
+    document.querySelector('#pw-ok')!.addEventListener('oas-click', () => {
+      ;(window as unknown as { __pcEvents: string[] }).__pcEvents.push('click')
+      pc.hide()
+    })
+  })
+  await page.locator('#pw-ok').click()
+  await page.waitForFunction(() => !document.querySelector('#pc-wrap')?.hasAttribute('open'), null, { timeout: 5000 })
+  expect(await page.evaluate(() => (window as unknown as { __pcEvents: string[] }).__pcEvents)).toEqual(['click'])
+
+  // 多个直接 slot="actions" 子项：由 .actions 的 flex gap 分隔
+  await page.evaluate(() => {
+    ;(document.querySelector('#pc-direct') as HTMLElement & { show(): void }).show()
+  })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#pc-direct')
+        ?.shadowRoot?.querySelector('[part="popover"]')
+        ?.getAttribute('aria-hidden') === 'false',
+    null,
+    { timeout: 5000 },
+  )
+  const directGap = await page.evaluate(() => {
+    const r1 = document.querySelector('#pd-cancel')!.getBoundingClientRect()
+    const r2 = document.querySelector('#pd-ok')!.getBoundingClientRect()
+    return r2.left - r1.right
+  })
+  expect(directGap, 'popconfirm 直接多 slot=actions 子项间距应 ≥7px').toBeGreaterThanOrEqual(7)
+  await page.evaluate(() => {
+    ;(document.querySelector('#pc-direct') as HTMLElement & { hide(): void }).hide()
+  })
+
+  // 仅内置按钮：.actions 单个子项 .builtin-actions，gap 零副作用（仍 8px，右对齐无额外空白）
+  await page.evaluate(() => {
+    ;(document.querySelector('#pc-builtin') as HTMLElement & { show(): void }).show()
+  })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#pc-builtin')
+        ?.shadowRoot?.querySelector('[part="popover"]')
+        ?.getAttribute('aria-hidden') === 'false',
+    null,
+    { timeout: 5000 },
+  )
+  const builtin = await page.evaluate(() => {
+    const root = document.querySelector('#pc-builtin')!.shadowRoot!
+    const actions = root.querySelector<HTMLElement>('[part="actions"]')!
+    const group = root.querySelector<HTMLElement>('.builtin-actions')!
+    const cancel = root.querySelector<HTMLElement>('[part="cancel"]')!.getBoundingClientRect()
+    const ok = root.querySelector<HTMLElement>('[part="ok"]')!.getBoundingClientRect()
+    const ar = actions.getBoundingClientRect()
+    const gr = group.getBoundingClientRect()
+    return {
+      groupHidden: group.hidden,
+      gap: ok.left - cancel.right,
+      rightInset: Math.abs(ar.right - ok.right),
+      singleFlexChild: getComputedStyle(group).flexGrow === '1' && Math.abs(gr.width - ar.width) <= 1,
+    }
+  })
+  expect(builtin.groupHidden).toBe(false)
+  expect(builtin.gap, '内置取消/确定按钮间距应仍为 8px').toBeGreaterThanOrEqual(7)
+  expect(builtin.gap).toBeLessThanOrEqual(9)
+  expect(builtin.rightInset, '内置按钮组右缘贴 .actions 右缘，无额外空白').toBeLessThanOrEqual(1)
+  expect(builtin.singleFlexChild, '.builtin-actions 单 flex 项占满 .actions 不产生额外 gap 空白').toBe(true)
+
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

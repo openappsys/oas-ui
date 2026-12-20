@@ -571,6 +571,16 @@ describe('B 步骤配置与内容', () => {
     expect(css).toMatch(/\.cover-img\s*\{[^}]*display:\s*block/)
   })
 
+  it('actions 插槽包裹容器样式：::slotted([slot=actions]) 补 inline-flex + space-2 gap', () => {
+    const el = mount()
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = /\.actions\s+::slotted\(\[slot='actions'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(rule).toMatch(/display:\s*inline-flex/)
+    expect(rule).toMatch(/align-items:\s*center/)
+    expect(rule).toMatch(/gap:\s*var\(--oas-space-2\)/)
+  })
+
   it('target 元素形态：steps property 传 HTMLElement', async () => {
     const el = mount()
     el.steps = [{ target: document.getElementById('step2')!, title: '元素目标' }]

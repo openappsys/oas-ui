@@ -101,6 +101,16 @@ describe('OASComment', () => {
     expect(css).toContain('justify-content: flex-end')
   })
 
+  it('actions 插槽包裹容器样式：::slotted([slot=actions]) 补 inline-flex + space-3 gap', () => {
+    const el = mount('<span slot="actions"><button>回复</button><button>点赞</button></span>')
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = /\.actions\s+::slotted\(\[slot='actions'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(rule).toMatch(/display:\s*inline-flex/)
+    expect(rule).toMatch(/align-items:\s*center/)
+    expect(rule).toMatch(/gap:\s*var\(--oas-space-3\)/)
+  })
+
   it('RTL：dir=rtl 下头像/缩进/嵌套线走逻辑属性，渲染无物理翻转残留', () => {
     const el = mount('<span slot="content">内容</span>', { dir: 'rtl' })
     const css = readShadowStyleText(el.shadowRoot!)

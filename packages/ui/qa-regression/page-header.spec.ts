@@ -1,7 +1,7 @@
 // 复核回归：page-header——title 吸收、back 事件可见反馈、responsive 紧凑、ghost 钩子固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up, realClick } from './helpers'
+import { gotoFixture, up, realClick } from './helpers'
 
 test('page-header title 吸收不残留原生 title；点返回 oas-back 有消息可见反馈；ghost 类名钩子', async ({ page }) => {
   await page.goto('/components/page-header.html', { waitUntil: 'domcontentloaded' })
@@ -92,4 +92,42 @@ test('page-header responsive 紧凑：组件宽 <768px 时 data-compact 生效�
       { timeout: 15_000 },
     )
     .toEqual({ narrow: true, compact: true })
+})
+
+test('page-header extra 插槽：span 包裹双按钮间距 ≥7px，点击事件正常派发且零告警', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-page-header title="订单详情" subtitle="ORD-001">` +
+      `<span slot="extra"><oas-button id="ph-back">返回列表</oas-button><oas-button id="ph-save" type="primary">保存修改</oas-button></span>` +
+      `</oas-page-header>`,
+    waitFor: ['oas-page-header', 'oas-button'],
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#ph-save')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>('span[slot="extra"]')!
+    const r1 = document.querySelector('#ph-back')!.getBoundingClientRect()
+    const r2 = document.querySelector('#ph-save')!.getBoundingClientRect()
+    return {
+      display: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+    }
+  })
+  expect(['flex', 'inline-flex']).toContain(r.display)
+  expect(r.columnGap).toBe('8px')
+  expect(r.gap, 'page-header extra 包裹容器内双按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __phClicks: number }).__phClicks = 0
+    document
+      .querySelector('#ph-save')!
+      .addEventListener('oas-click', () => (window as unknown as { __phClicks: number }).__phClicks++)
+  })
+  await page.locator('#ph-save').click()
+  expect(await page.evaluate(() => (window as unknown as { __phClicks: number }).__phClicks)).toBe(1)
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

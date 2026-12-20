@@ -1,7 +1,7 @@
 // 复核回归：card——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 test('card clickable：整卡 tabindex 存活（不挂缺省 role）、点击派发 oas-click 有可见反馈、内部按钮不触发整卡', async ({
   page,
@@ -413,4 +413,60 @@ test('card type 语义状态：4 档语义底色/描边真实生效 + 缺省零�
 
   // 选中优先：交互态压过静态语义描边
   expect(r.selected.border, 'selected 描边为 primary（语义色让位）').toBe(r.selected.expectBorder)
+})
+
+test('card extra / actions 插槽：包裹双按钮间距均 ≥7px，点击事件正常派发且零告警', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-card title="项目卡片">` +
+      `<span slot="extra"><oas-button id="k-edit" size="small" type="text">编辑</oas-button><oas-button id="k-del" size="small" type="text">删除</oas-button></span>` +
+      `<p>卡片正文</p>` +
+      `<div slot="actions"><oas-button id="k-like" size="small">赞同</oas-button><oas-button id="k-comment" size="small" type="primary">评论</oas-button></div>` +
+      `</oas-card>`,
+    waitFor: ['oas-card', 'oas-button'],
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#k-comment')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const measure = (wrapSel: string, a: string, b: string) => {
+      const wrap = document.querySelector<HTMLElement>(wrapSel)!
+      const r1 = document.querySelector(a)!.getBoundingClientRect()
+      const r2 = document.querySelector(b)!.getBoundingClientRect()
+      return {
+        display: getComputedStyle(wrap).display,
+        columnGap: getComputedStyle(wrap).columnGap,
+        gap: r2.left - r1.right,
+      }
+    }
+    return {
+      extra: measure('span[slot="extra"]', '#k-edit', '#k-del'),
+      actions: measure('div[slot="actions"]', '#k-like', '#k-comment'),
+      actionsHidden: document.querySelector('oas-card')!.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!
+        .hidden,
+    }
+  })
+  expect(r.actionsHidden).toBe(false)
+  for (const [name, m] of [
+    ['extra', r.extra],
+    ['actions', r.actions],
+  ] as const) {
+    expect(['flex', 'inline-flex'], `${name} 包裹容器 display`).toContain(m.display)
+    expect(m.columnGap, `${name} columnGap`).toBe('8px')
+    expect(m.gap, `${name} 包裹容器内双按钮间距应 ≥7px`).toBeGreaterThanOrEqual(7)
+  }
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __cardClicks: string[] }).__cardClicks = []
+    document
+      .querySelector('#k-comment')!
+      .addEventListener('oas-click', () =>
+        (window as unknown as { __cardClicks: string[] }).__cardClicks.push('comment'),
+      )
+  })
+  await page.locator('#k-comment').click()
+  expect(await page.evaluate(() => (window as unknown as { __cardClicks: string[] }).__cardClicks)).toEqual(['comment'])
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

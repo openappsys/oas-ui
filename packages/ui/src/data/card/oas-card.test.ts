@@ -42,6 +42,19 @@ describe('OASCard', () => {
     expect(css).toMatch(/\.header\[hidden\]\s*\{[^}]*display:\s*none/)
   })
 
+  it('extra / actions 插槽包裹容器样式：::slotted 补 inline-flex + space-2 gap', () => {
+    const el = mount({ title: 'T' }, '<p>正文</p>')
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule =
+      /\.extra\s+::slotted\(\[slot='extra'\]\)\s*,\s*\.actions\s+::slotted\(\[slot='actions'\]\)\s*\{[^}]*\}/.exec(
+        clean,
+      )?.[0] ?? ''
+    expect(rule).toMatch(/display:\s*inline-flex/)
+    expect(rule).toMatch(/align-items:\s*center/)
+    expect(rule).toMatch(/gap:\s*var\(--oas-space-2\)/)
+  })
+
   it('cover-img[hidden] CSS 兜底：作者级 .cover-img{display:block} 不覆盖 hidden 属性（无 cover-src 不渲染空 src 破图占位）', () => {
     const el = mount({ title: 'T' })
     const img = el.shadowRoot!.querySelector('.cover-img')!

@@ -244,6 +244,17 @@ describe('OASPageHeader', () => {
       expect(css).toMatch(/\.avatar\[hidden\]\s*\{[^}]*display:\s*none/)
       expect(css).toMatch(/\.back-icon\[hidden\]\s*\{[^}]*display:\s*none/)
     })
+
+    it('extra 插槽包裹容器样式：::slotted([slot=extra]) 补 inline-flex + space-2 gap', () => {
+      const el = new OASPageHeader()
+      document.body.appendChild(el)
+      const css = readShadowStyleText(el.shadowRoot!)
+      const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+      const rule = /\.extra\s+::slotted\(\[slot='extra'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+      expect(rule).toMatch(/display:\s*inline-flex/)
+      expect(rule).toMatch(/align-items:\s*center/)
+      expect(rule).toMatch(/gap:\s*var\(--oas-space-2\)/)
+    })
   })
 
   describe('title 吸收（消除宿主原生 tooltip）', () => {

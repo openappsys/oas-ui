@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 import { OASPromptInput } from './index.js'
 
 function mount(attrs: Record<string, string> = {}): OASPromptInput {
@@ -11,6 +12,16 @@ function mount(attrs: Record<string, string> = {}): OASPromptInput {
 describe('oas-prompt-input', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it('actions 插槽包裹容器样式：::slotted([slot=actions]) 补 inline-flex + space-1 gap', () => {
+    const el = mount()
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = /\.actions\s+::slotted\(\[slot='actions'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(rule).toMatch(/display:\s*inline-flex/)
+    expect(rule).toMatch(/align-items:\s*center/)
+    expect(rule).toMatch(/gap:\s*var\(--oas-space-1\)/)
   })
 
   it('输入文本后 Enter 提交、清空并派发 oas-submit', () => {

@@ -147,7 +147,17 @@ const STYLE = `
 .actions {
   display: flex;
   justify-content: flex-end;
+  /* 直接多个 slot="actions" 子项经 display:contents 的 <slot> 平铺为 flex 项，靠容器 gap 分隔；
+     仅内置 .builtin-actions 单个子项时 gap 零副作用 */
+  gap: var(--oas-space-2);
   margin-top: var(--oas-space-3);
+}
+/* actions 插槽包裹容器（如 <span slot="actions">）：包裹容器成为单个 flex 项，
+   补 inline-flex + 同 .actions 的 gap 分隔内部按钮；消费方自定义布局优先级更高不受影响 */
+.actions ::slotted([slot='actions']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-2);
 }
 .builtin-actions {
   display: flex;

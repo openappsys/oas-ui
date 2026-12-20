@@ -3,7 +3,7 @@
 // 反证点：若输入行未渲染 / Enter 不派发 / resolve 只派发不写回样式，对应断言红。
 
 import { test, expect } from '@playwright/test'
-import { realClick, up } from './helpers'
+import { gotoFixture, realClick, up } from './helpers'
 
 test('comment 内置输入行：真实键盘输入 → Enter 提交 → 宿主回显追加子评论（console 零告警）', async ({ page }) => {
   const errors: string[] = []
@@ -180,4 +180,46 @@ test('comment resolve：真实点击触发钮 → detail { id, resolved } → �
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
 
   expect(errors, `console 应零告警，实际：${errors.join(' | ')}`).toEqual([])
+})
+
+test('comment actions 插槽：span 包裹双按钮间距 ≥11px（space-3=12px），点击事件正常派发且零告警', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-comment inputtable="false">` +
+      `<span slot="author">张三</span><p slot="content">正文</p>` +
+      `<span slot="actions"><oas-button id="c-reply" size="small" type="text">回复</oas-button><oas-button id="c-like" size="small" type="text">点赞</oas-button></span>` +
+      `</oas-comment>`,
+    waitFor: ['oas-comment', 'oas-button'],
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#c-like')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>('span[slot="actions"]')!
+    const r1 = document.querySelector('#c-reply')!.getBoundingClientRect()
+    const r2 = document.querySelector('#c-like')!.getBoundingClientRect()
+    const actions = document.querySelector('oas-comment')!.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!
+    return {
+      actionsHidden: actions.hidden,
+      wrapDisplay: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+    }
+  })
+  expect(r.actionsHidden).toBe(false)
+  expect(['flex', 'inline-flex']).toContain(r.wrapDisplay)
+  expect(r.columnGap).toBe('12px')
+  expect(r.gap, 'actions 包裹容器内双按钮间距应 ≥11px').toBeGreaterThanOrEqual(11)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __cClicks: number }).__cClicks = 0
+    document
+      .querySelector('#c-like')!
+      .addEventListener('oas-click', () => (window as unknown as { __cClicks: number }).__cClicks++)
+  })
+  await page.locator('#c-like').click()
+  expect(await page.evaluate(() => (window as unknown as { __cClicks: number }).__cClicks)).toBe(1)
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

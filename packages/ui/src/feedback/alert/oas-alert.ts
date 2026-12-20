@@ -235,6 +235,14 @@ const STYLE = `
   align-items: center;
   gap: var(--oas-space-1);
 }
+/* action 插槽包裹容器（如 <span slot="action">）：<slot> 为 display:contents，
+   包裹容器成为单个 flex 项，补 inline-flex + 同 .actions 的 gap 分隔内部按钮；
+   文档侧作者样式优先级高于 ::slotted，消费方自定义布局不受影响 */
+.actions ::slotted([slot='action']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-1);
+}
 .toggle {
   display: block;
   margin-top: var(--oas-space-1);

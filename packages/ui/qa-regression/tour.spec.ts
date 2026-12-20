@@ -1,7 +1,7 @@
 // 复核回归：tour——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { lockInPlacePortal } from './helpers'
+import { gotoFixture, lockInPlacePortal } from './helpers'
 
 // 遗留流程套件锁定原位路径；默认 portal 行为见 overlay-default-portal.spec.ts
 test.beforeEach(async ({ page }) => {
@@ -371,4 +371,61 @@ test('tour 移动端：coarse 下关闭钮/步骤钮触控 ≥44px', async ({ br
   } finally {
     await ctx.close()
   }
+})
+
+test('tour actions 插槽：div 包裹双按钮间距 ≥7px、内置按钮隐藏，点击自定义按钮关闭且零告警', async ({ page }) => {
+  const steps = JSON.stringify([{ selector: '#t-target', title: '第一步', description: '自定义动作区' }])
+  const errors = await gotoFixture(page, {
+    body:
+      `<div id="t-target" style="width:120px;height:40px;margin:40px">目标</div>` +
+      `<oas-tour id="t-actions" steps='${steps}'>` +
+      `<div slot="actions"><oas-button id="t-prev-custom" size="small">上一步</oas-button><oas-button id="t-done" size="small" type="primary">完成</oas-button></div>` +
+      `</oas-tour>`,
+    waitFor: ['oas-tour', 'oas-button'],
+  })
+  await page.waitForFunction(() => document.querySelector('#t-actions')?.getAttribute('portal') === 'off', null, {
+    timeout: 5000,
+  })
+  await page.evaluate(() => document.querySelector('#t-actions')!.setAttribute('open', ''))
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#t-actions')?.shadowRoot?.querySelector('[part="popup"]') != null &&
+      document.querySelector('#t-done')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const root = document.querySelector('#t-actions')!.shadowRoot!
+    // 插槽按钮驻留组件 light DOM（经 <slot> 投影），内置按钮在 shadowRoot
+    const wrap = document.querySelector<HTMLElement>('#t-actions div[slot="actions"]')!
+    const r1 = document.querySelector('#t-prev-custom')!.getBoundingClientRect()
+    const r2 = document.querySelector('#t-done')!.getBoundingClientRect()
+    // syncButtons 经内联 style.display='none' 隐藏内置按钮（非 hidden 属性）
+    const builtinHidden = (['skip', 'prev', 'next'] as const).every(
+      (p) => root.querySelector<HTMLElement>(`[part="${p}"]`)!.style.display === 'none',
+    )
+    return {
+      display: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+      builtinHidden,
+    }
+  })
+  expect(['flex', 'inline-flex']).toContain(r.display)
+  expect(r.columnGap).toBe('8px')
+  expect(r.gap, 'tour actions 包裹容器内双按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+  expect(r.builtinHidden, '有 actions 插槽时内置按钮隐藏').toBe(true)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __tourDone: number }).__tourDone = 0
+    const t = document.querySelector('#t-actions')!
+    document.querySelector('#t-done')!.addEventListener('oas-click', () => {
+      ;(window as unknown as { __tourDone: number }).__tourDone++
+      t.removeAttribute('open')
+    })
+  })
+  await page.locator('#t-done').click()
+  await page.waitForFunction(() => !document.querySelector('#t-actions')?.hasAttribute('open'), null, { timeout: 5000 })
+  expect(await page.evaluate(() => (window as unknown as { __tourDone: number }).__tourDone)).toBe(1)
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

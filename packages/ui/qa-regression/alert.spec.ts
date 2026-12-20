@@ -1,7 +1,7 @@
 // 复核回归：alert——历史缺陷固化断言（关闭真正隐藏 / 退场过渡收尾 / 受控重开闭环 / demo 属性存活）。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 test('alert 关闭后真正隐藏：closeable 点击关闭按钮 host 视觉消失（:host([hidden]) 兜底 author display 规则）', async ({
   page,
@@ -53,4 +53,42 @@ test('alert demo 属性存活（Vue 不剥离）：close-text / max-line / banne
   // close-text 文案渲染进关闭按钮
   const customClose = page.locator('oas-alert[close-text]').first()
   await expect(customClose.locator('[part="close"]')).toContainText('知道了')
+})
+
+test('alert action 插槽：span 包裹双按钮间距 ≥3px（space-1=4px），点击事件正常派发且零告警', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-alert type="warning" title="存储空间即将用尽" description="建议及时清理历史文件">` +
+      `<span slot="action"><oas-button id="al-view" size="small" type="text">查看详情</oas-button><oas-button id="al-ignore" size="small" type="text">忽略</oas-button></span>` +
+      `</oas-alert>`,
+    waitFor: ['oas-alert', 'oas-button'],
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#al-ignore')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>('span[slot="action"]')!
+    const r1 = document.querySelector('#al-view')!.getBoundingClientRect()
+    const r2 = document.querySelector('#al-ignore')!.getBoundingClientRect()
+    return {
+      display: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+    }
+  })
+  expect(['flex', 'inline-flex']).toContain(r.display)
+  expect(r.columnGap).toBe('4px')
+  expect(r.gap, 'alert action 包裹容器内双按钮间距应 ≥3px').toBeGreaterThanOrEqual(3)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __alClicks: number }).__alClicks = 0
+    document
+      .querySelector('#al-view')!
+      .addEventListener('oas-click', () => (window as unknown as { __alClicks: number }).__alClicks++)
+  })
+  await page.locator('#al-view').click()
+  expect(await page.evaluate(() => (window as unknown as { __alClicks: number }).__alClicks)).toBe(1)
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })
