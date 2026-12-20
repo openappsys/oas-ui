@@ -2570,7 +2570,7 @@
       "value": "Current value (controlled)",
       "controls": "Stepper buttons visibility (shown by default; `controls=\"false\"` hides them, keyboard ↑↓ still steps)",
       "controls-position": "Button layout: `right` (default, two 24×24 [-] [+] buttons side by side on the right, meets WCAG 2.5.8) / `both` (−/+ large buttons on both sides, meets 2.5.8) / `right-stacked` (legacy stacked arrows, does not meet 2.5.8 — compatibility option, declared in docs)",
-      "format": "Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the host locale",
+      "format": "Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the effective locale (own `locale` > `config-provider` > global)",
       "grouping": "Thousands grouping display (group separators stripped on parse)",
       "size": "Size preset `sm` / `md` (default) / `lg`: control height and font scale",
       "readonly": "Read-only: focusable, copyable, submittable; buttons disabled + aria-readonly, keyboard/wheel cannot change the value",
@@ -2583,10 +2583,11 @@
       "suffix-text": "Inline suffix text (slot=\"suffix\" likewise)",
       "required": "Required marker (drives the native valueMissing validation chain; not passed through to the inner input)",
       "autofocus": "Focus the inner input after mount",
-      "decimal-separator": "Decimal point character for display and typed parsing (locale-aware default; submitted value stays canonical)",
+      "decimal-separator": "Decimal point character for display and typed parsing (defaults to the effective locale's decimal separator; submitted value stays canonical)",
       "variant": "Visual variant outlined/filled/borderless (aligned with input)",
       "align": "Number text alignment left/center/right (logical, RTL mirrored)",
-      "scrub": "Numeric pointer scrubbing (on by default): press and drag the input horizontally — 4px per step (step size = step); Shift for fine (×0.2), Alt for ultra-fine (×0.04); drag back to the press point to restore the original value; movement under one step counts as a plain click (typing/text selection preserved); commits on release (oas-change); scrub=\"false\" disables; not enabled on coarse pointers"
+      "scrub": "Numeric pointer scrubbing (on by default): press and drag the input horizontally — 4px per step (step size = step); Shift for fine (×0.2), Alt for ultra-fine (×0.04); drag back to the press point to restore the original value; movement under one step counts as a plain click (typing/text selection preserved); commits on release (oas-change); scrub=\"false\" disables; not enabled on coarse pointers",
+      "locale": "Effective locale for formatting and the default decimal separator: own attribute > config-provider > global locale (invalid tags fall back safely, no throw); the display refreshes immediately on runtime changes"
     },
     "events": {
       "oas-change": "Change on step or blur, `detail: { value }` (number; `null` in the empty state)",

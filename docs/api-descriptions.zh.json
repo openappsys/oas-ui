@@ -2482,7 +2482,7 @@
       "value": "当前值（受控）",
       "controls": "步进按钮显隐（缺省显示；`controls=\"false\"` 隐藏，键盘 ↑↓ 仍可步进）",
       "controls-position": "按钮布局：`right`（默认，右侧横排 [-] [+] 两个 24×24 钮，满足 WCAG 2.5.8）/ `both`（两侧 −/+ 大按钮，满足 2.5.8）/ `right-stacked`（右侧上下箭头旧视觉，不满足 2.5.8——兼容选项，文档声明）",
-      "format": "Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随宿主 locale",
+      "format": "Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随生效 locale（自身 `locale` > `config-provider` > 全局）",
       "grouping": "千分位分组显示（解析时自动剥离分组符）",
       "size": "尺寸档位 `sm` / `md`（默认）/ `lg`：控高与字号联动",
       "readonly": "只读：可聚焦可复制可提交，按钮禁用 + aria-readonly，键盘/滚轮不改值",
@@ -2495,10 +2495,11 @@
       "suffix-text": "内嵌后缀文案（slot=\"suffix\" 同上）",
       "required": "必填标记（驱动原生校验链 valueMissing；不透传内层 input）",
       "autofocus": "挂载后聚焦内层输入（原生 autofocus 不穿透 shadow）",
-      "decimal-separator": "小数点字符（显示与键入解析用；缺省 locale 感知，提交值仍规范数字串）",
+      "decimal-separator": "小数点字符（显示与键入解析用；缺省取生效 locale 的小数分隔符，提交值仍规范数字串）",
       "variant": "形态 outlined/filled/borderless（对齐 input）",
       "align": "数字文本对齐 left/center/right（逻辑映射，RTL 镜像）",
-      "scrub": "数字区指针微调（scrub，默认开启）：按住输入框横向拖动，每 4px 计一步（步长 = step）；Shift 精调（×0.2）、Alt 超精调（×0.04）；拖回按下位置恢复原值；位移不足一步视为普通点击（保留键入/文本选择）；松手按提交制写回（oas-change）；scrub=\"false\" 关闭；触屏（coarse pointer）不启用"
+      "scrub": "数字区指针微调（scrub，默认开启）：按住输入框横向拖动，每 4px 计一步（步长 = step）；Shift 精调（×0.2）、Alt 超精调（×0.04）；拖回按下位置恢复原值；位移不足一步视为普通点击（保留键入/文本选择）；松手按提交制写回（oas-change）；scrub=\"false\" 关闭；触屏（coarse pointer）不启用",
+      "locale": "格式化与缺省小数分隔符的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）；运行时切换即时重刷失焦回显"
     },
     "events": {
       "oas-change": "步进或失焦变化，`detail: { value }`（数字；空值态为 `null`）",

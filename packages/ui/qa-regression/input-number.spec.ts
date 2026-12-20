@@ -187,3 +187,59 @@ test('input-number scrub：真拖数字区按 4px 计步 + 松手提交写回（
   // demo 反馈行显示已提交值
   await expect(page.locator('#innum-scrub-out')).toContainText(String(box.v0 + 4))
 })
+
+// ---- 生效 locale（resolveElementLocale 链）：SSR 水合一致 + 运行时切换即时刷新 ----
+
+test('input-number locale：de-DE 显示 1.234,50，按钮切 en-US 即时变 1,234.50，de 下键入 2,5 提交 2.5', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    // scroll-linked positioning 是 firefox 对页面滚动联动定位的引擎级提示（back-top 等组件），非组件缺陷
+    if (m.type() === 'error' || (m.type() === 'warning' && !/scroll-linked positioning effect/i.test(m.text()))) {
+      errors.push(`console.${m.type()}: ${m.text()}`)
+    }
+  })
+  page.on('pageerror', (e) => errors.push(`pageerror: ${String(e)}`))
+  await page.goto('/components/input-number.html', { waitUntil: 'domcontentloaded' })
+  await up(page, '#num-locale-runtime')
+  const el = page.locator('#num-locale-runtime')
+  const inner = el.locator('input')
+  await inner.scrollIntoViewIfNeeded()
+  // 静态 locale=de-DE 初始回显（de 逗号小数 + 点号千分位 + precision 2）
+  await expect(inner).toHaveValue('1.234,50')
+  // 真实点击按钮运行时切换 → 失焦回显即时刷新 + demo 输出区可见反馈
+  await page.locator('#btn-num-locale-en').click()
+  await expect(inner).toHaveValue('1,234.50')
+  await expect(page.locator('#num-locale-output')).toHaveText('locale en-US → 1,234.50')
+  await page.locator('#btn-num-locale-de').click()
+  await expect(inner).toHaveValue('1.234,50')
+  await expect(page.locator('#num-locale-output')).toHaveText('locale de-DE → 1.234,50')
+  // de-DE 下键入 2,5（逗号小数）→ 提交 2.5，precision=2 回显 2,50（真实 fill/blur 事件链路）
+  await inner.click()
+  await inner.fill('2,5')
+  await inner.blur()
+  await expect(el).toHaveAttribute('value', '2.5')
+  await expect(inner).toHaveValue('2,50')
+  await expect(page.locator('#num-locale-output')).toHaveText('locale de-DE → 2,50（提交 2.5）')
+  // 切回 en-US：同一提交值 2.5 按新 locale 回显（无旧缓存滞留）
+  await page.locator('#btn-num-locale-en').click()
+  await expect(inner).toHaveValue('2.50')
+  expect(errors, 'console/pageerror 零告警').toEqual([])
+})
+
+test('input-number locale：静态 de-DE 实例与默认 locale 实例并存互不污染（双实例缓存隔离）', async ({ page }) => {
+  await page.goto('/components/input-number.html', { waitUntil: 'domcontentloaded' })
+  await up(page, 'oas-input-number[locale="de-DE"]')
+  // 页面上同时存在静态 de-DE demo 与无 locale 的常规实例（如 #num-event value=5）
+  const deVal = await page.evaluate(() => {
+    const el = document.querySelector('oas-input-number[locale="de-DE"]') as HTMLElement
+    return el.shadowRoot!.querySelector<HTMLInputElement>('input')!.value
+  })
+  expect(deVal, 'de-DE 实例逗号小数 + 点号千分位').toBe('1.234,50')
+  const plainVal = await page.evaluate(() => {
+    const el = document.querySelector('#num-sep-default') as HTMLElement
+    return el.shadowRoot!.querySelector<HTMLInputElement>('input')!.value
+  })
+  expect(plainVal, '默认 locale 实例不受 de-DE 缓存污染（value=1.5，若被 , 污染会显示 1,5）').toBe('1.5')
+})

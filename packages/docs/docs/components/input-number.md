@@ -86,7 +86,7 @@ description: "数字输入组件：内层为文本输入 + 数字键盘（inputm
 </DemoBlock>
 
 - `grouping`：千分位分组显示（解析时自动剥离分组符）
-- `format`：Intl 风格声明式格式——`percent`（比率语义：`0.15` 显示 `15%`）、`currency:USD`、`unit:GB` 等，跟随宿主 locale
+- `format`：Intl 风格声明式格式——`percent`（比率语义：`0.15` 显示 `15%`）、`currency:USD`、`unit:GB` 等，跟随生效 locale（自身 `locale` > `oas-config-provider` > 全局，见下方 locale 一节）
 - 格式化后的可读文本会同步到 `aria-valuetext`，读屏朗读格式化结果
 
 ## 格式化（函数式）
@@ -183,7 +183,25 @@ el.parser = (s) => Number(s.replace(/[^0-9.\-]/g, ''))
   <span id="num-sep-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 220px"></span>
 </DemoBlock>
 
-`decimal-separator` 指定小数点字符（默认取运行环境 locale 的小数分隔符，与 `Intl` 格式化同源）。左侧为 locale 默认，右侧显式设为逗号：显示、键入解析与提交值三者一致——右侧键入 `2,5` 提交 `2.5`，失焦后回显 `2,5`。监听 `oas-change` 可读回提交的数字值。
+`decimal-separator` 指定小数点字符（默认取生效 locale 的小数分隔符——自身 `locale` > `oas-config-provider` > 全局，与 `Intl` 格式化同源）。左侧为 locale 默认，右侧显式设为逗号：显示、键入解析与提交值三者一致——右侧键入 `2,5` 提交 `2.5`，失焦后回显 `2,5`。监听 `oas-change` 可读回提交的数字值。
+
+## locale（生效 locale）
+
+<DemoBlock title="locale：德语格式化（de-DE 逗号小数、点号千分位）">
+  <oas-input-number value="1234.5" precision="2" grouping locale="de-DE" style="width: 200px"></oas-input-number>
+</DemoBlock>
+
+<DemoBlock title="运行时切换 locale">
+  <div style="display: flex; gap: var(--oas-space-2); flex-wrap: wrap; align-items: center">
+    <oas-button id="btn-num-locale-de" size="small">Deutsch (de-DE)</oas-button>
+    <oas-button id="btn-num-locale-en" size="small">English (en-US)</oas-button>
+    <oas-button id="btn-num-locale-zh" size="small">中文 (zh-CN)</oas-button>
+    <oas-input-number id="num-locale-runtime" value="1234.5" precision="2" grouping locale="de-DE" style="width: 200px"></oas-input-number>
+    <span id="num-locale-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 200px"></span>
+  </div>
+</DemoBlock>
+
+`locale` 接收 BCP 47 标签（如 `de-DE`），决定格式化显示与缺省小数分隔符的生效 locale，候选链为**自身属性 > `oas-config-provider` > 全局**（`setLocale`），非法标签安全回落全局 locale。`de-DE` 下 `1234.5` 显示 `1.234,50`（逗号小数、点号千分位），`en-US` / `zh-CN` 显示 `1,234.50`。右侧按钮运行时 `setAttribute('locale', …)` 切换，失焦回显即时刷新；键入中的提交按键入时 locale 解析（聚焦中切换不误改值）。SSR / 跨 locale 部署等确定性场景建议显式设置或由 config-provider 统一注入（避免 SSR 上下文与客户端全局/注入 locale 不一致导致水合漂移）。非拉丁数字 locale（`fa` / `ar-EG` / `bn` 等）下显示与键入解析双向闭环：`fa` 显示 `۱٬۲۳۴٫۵۰`，键入原生分隔符 `٫` 或 ASCII 逗号均正确回读为数字值。
 
 ## 形态（variant）
 
@@ -297,6 +315,31 @@ onMounted(() => {
     sepOut.textContent = `显示「${shown}」→ 提交 ${e.detail.value === null ? 'null' : e.detail.value}`
   })
 
+  // locale demo：运行时切换生效 locale，失焦回显即时刷新（可见状态输出）
+  const localeEl = document.getElementById('num-locale-runtime')
+  const localeOut = document.getElementById('num-locale-output')
+  const localeTags = {
+    'btn-num-locale-de': 'de-DE',
+    'btn-num-locale-en': 'en-US',
+    'btn-num-locale-zh': 'zh-CN',
+  }
+  for (const [btnId, tag] of Object.entries(localeTags)) {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      localeEl?.setAttribute('locale', tag)
+      if (localeEl && localeOut) {
+        const shown = localeEl.shadowRoot?.querySelector('input')?.value ?? ''
+        localeOut.textContent = `locale ${tag} → ${shown}`
+      }
+    })
+  }
+  localeEl?.addEventListener('oas-change', () => {
+    if (localeEl && localeOut) {
+      const shown = localeEl.shadowRoot?.querySelector('input')?.value ?? ''
+      const committed = localeEl.getAttribute('value')
+      localeOut.textContent = `locale ${localeEl.getAttribute('locale')} → ${shown}（提交 ${committed || 'null'}）`
+    }
+  })
+
   // autofocus demo：动态创建带 autofocus 的组件，验证挂载后聚焦内层输入
   const afHost = document.getElementById('num-autofocus-host')
   const afOut = document.getElementById('num-autofocus-output')
@@ -339,11 +382,12 @@ onMounted(() => {
 | `clearable` | 有值时显示清除按钮（一键回空值态） | `boolean` | — |
 | `controls` | 步进按钮显隐（缺省显示；`controls="false"` 隐藏，键盘 ↑↓ 仍可步进） | — | — |
 | `controls-position` | 按钮布局：`right`（默认，右侧横排 [-] [+] 两个 24×24 钮，满足 WCAG 2.5.8）/ `both`（两侧 −/+ 大按钮，满足 2.5.8）/ `right-stacked`（右侧上下箭头旧视觉，不满足 2.5.8——兼容选项，文档声明） | — | — |
-| `decimal-separator` | 小数点字符（显示与键入解析用；缺省 locale 感知，提交值仍规范数字串） | `string` | — |
+| `decimal-separator` | 小数点字符（显示与键入解析用；缺省取生效 locale 的小数分隔符，提交值仍规范数字串） | `string` | — |
 | `disabled` | 禁用 | `boolean` | — |
-| `format` | Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随宿主 locale | `string` | — |
+| `format` | Intl 风格声明式格式：`percent`（0.15→15%）/ `currency:USD` / `unit:GB`，跟随生效 locale（自身 `locale` > `config-provider` > 全局） | `string` | — |
 | `grouping` | 千分位分组显示（解析时自动剥离分组符） | `boolean` | — |
 | `label` | 可访问名称（`aria-label` 来源，未设时回退内置文案「数字输入框」） | `string` | — |
+| `locale` | 格式化与缺省小数分隔符的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）；运行时切换即时重刷失焦回显 | — | — |
 | `max` | 范围，越界自动钳制 | `string` | — |
 | `min` | 范围，越界自动钳制 | `string` | — |
 | `placeholder` | 占位文本（参与 aria-label 回退链） | `string` | — |

@@ -563,6 +563,40 @@ describe('@oas-ui/ssr renderToString', () => {
     expect(html).toContain('part="down"')
   })
 
+  it('oas-input-number：显式 locale=de-DE 确定性直出 1.234,50（与服务端宿主默认 locale 无关）', async () => {
+    // aria-valuetext 承载格式化回显文本（update → syncAriaValue setAttribute），
+    // 是 DSD 快照中格式化输出的可观测面；旧实现 Intl.NumberFormat(undefined) 用
+    // 服务端进程默认 locale，de-DE 场景输出按宿主默认（如 en-US 的 1,234.50）→ 水合漂移
+    const html = await renderToString(
+      'oas-input-number',
+      { value: '1234.5', precision: '2', grouping: 'true', locale: 'de-DE' },
+      '',
+    )
+    expect(html).toContain('aria-valuetext="1.234,50"')
+    expect(html).not.toContain('1,234.50')
+  })
+
+  it('oas-input-number：config-provider 注入 locale 上下文亦生效（de-DE 子树）', async () => {
+    const html = await renderToString(
+      'oas-config-provider',
+      { locale: 'de-DE' },
+      '<oas-input-number value="1234.5" precision="2" grouping="true"></oas-input-number>',
+    )
+    expect(html).toContain('aria-valuetext="1.234,50"')
+  })
+
+  it('oas-input-number：同进程连续 de-DE → en-US → de-DE 渲染各自确定（零跨请求缓存污染）', async () => {
+    const base = { value: '1234.5', precision: '2', grouping: 'true' }
+    const de1 = await renderToString('oas-input-number', { ...base, locale: 'de-DE' }, '')
+    const en = await renderToString('oas-input-number', { ...base, locale: 'en-US' }, '')
+    const de2 = await renderToString('oas-input-number', { ...base, locale: 'de-DE' }, '')
+    expect(de1).toContain('aria-valuetext="1.234,50"')
+    expect(en).toContain('aria-valuetext="1,234.50"')
+    expect(de2).toContain('aria-valuetext="1.234,50"')
+    // en 渲染后 de 分隔符不得滞留旧缓存（旧进程级单值缓存缺陷形态：de2 出现 1,234.50）
+    expect(de2).not.toContain('1,234.50')
+  })
+
   it('oas-rate：评分骨架 + aria-valuenow 同步 + 星形部件', async () => {
     const html = await renderToString('oas-rate', { value: '4' }, '')
     expect(html).toContain('<template shadowrootmode="open">')

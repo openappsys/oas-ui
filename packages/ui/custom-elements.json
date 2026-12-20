@@ -8896,6 +8896,9 @@
               "default": ""
             },
             {
+              "name": "locale"
+            },
+            {
               "name": "autofocus",
               "type": {
                 "text": "boolean"

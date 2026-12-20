@@ -1,6 +1,7 @@
 import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASFormElement } from '@oas-ui/core/form-element'
 import { beginScrub, scrubValueAt, SCRUB_PX_PER_STEP } from '../../shared/scrub.js'
+import { resolveElementLocale } from '../../shared/element-locale.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
 /**
@@ -42,18 +43,78 @@ function normalizeChoice(kind: string, raw: string, fallback: string, valid: rea
   return fallback
 }
 
-/** 运行环境默认 locale 的小数分隔符（与组件 Intl 格式化同源）；进程内缓存一次 */
-let localeDecimalSeparatorCache: string | null = null
-function localeDecimalSeparator(): string {
-  if (localeDecimalSeparatorCache !== null) return localeDecimalSeparatorCache
+/**
+ * 小数分隔符按规范化 locale 键控缓存（进程级只读、多实例/多 locale 互不污染）。
+ * 曾为单值缓存（`string | null` 进程缓存一次终身复用）：多 locale SSR 请求互相污染、
+ * `setLocale` 切换后小数分隔符滞留、与 `Intl.NumberFormat(undefined)` 的宿主 locale 混用。
+ * 容量上限（FIFO 淘汰，对齐 chart ticks 的 FORMATTER_CACHE_MAX = 64）：宿主持续注入
+ * 不同动态 locale 时 Map 不无限增长。
+ */
+const LOCALE_CACHE_MAX = 64
+const decimalSeparatorCache = new Map<string, string>()
+
+/** 淘汰最旧缓存项（Map 保序，keys().next() 即最旧）——正常宿主 locale 集合有限不会触顶 */
+function evictOldest<T>(cache: Map<string, T>): void {
+  if (cache.size >= LOCALE_CACHE_MAX) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
+  }
+}
+
+function decimalSeparatorForLocale(locale: string): string {
+  const hit = decimalSeparatorCache.get(locale)
+  if (hit !== undefined) return hit
   let sep = '.'
   try {
-    sep = new Intl.NumberFormat(undefined).formatToParts(1.1).find((p) => p.type === 'decimal')?.value ?? '.'
+    sep = new Intl.NumberFormat(locale).formatToParts(1.1).find((p) => p.type === 'decimal')?.value ?? '.'
   } catch {
     sep = '.'
   }
-  localeDecimalSeparatorCache = sep
+  evictOldest(decimalSeparatorCache)
+  decimalSeparatorCache.set(locale, sep)
   return sep
+}
+
+/**
+ * locale 数字系统信息（解析归一用，按 locale 键控缓存，同上限 FIFO）：
+ * - `digitMap`：该 locale 数字字符 → ASCII 数字（由 `Intl.NumberFormat(locale, { useGrouping: false })`
+ *   格式化 0..9 动态建立的反向映射——零硬编码 Unicode 码表，天然覆盖任意 ICU 数字系统
+ *   （arab / arabext / beng / latn…）；纯 ASCII 数字系统映射为空表（快路径直通）。
+ * - `decimal`：该 locale 的小数分隔符（与 `decimalSeparatorForLocale` 同源，一次探针两用）。
+ * - `asciiCommaAsDecimal`：decimal 非 ASCII 时，ASCII 逗号是否可作小数分隔符的输入容错
+ *   （fa/ar-EG 官方分组符为 U+066C ٬——ASCII 逗号不承担任何官方职责，而物理键盘敲不出 ٫，
+ *   容错归一符合用户直觉；bn 等官方即用 ASCII 逗号作分组的 locale 不启用，避免破坏千分位语义）。
+ */
+interface LocaleDigitInfo {
+  digitMap: Map<string, string>
+  decimal: string
+  asciiCommaAsDecimal: boolean
+}
+const digitInfoCache = new Map<string, LocaleDigitInfo>()
+
+function digitInfoForLocale(locale: string): LocaleDigitInfo {
+  const hit = digitInfoCache.get(locale)
+  if (hit) return hit
+  const digitMap = new Map<string, string>()
+  let decimal = '.'
+  try {
+    const fmt = new Intl.NumberFormat(locale, { useGrouping: false })
+    for (let n = 0; n <= 9; n++) {
+      const ch = fmt.format(n)
+      if (ch !== String(n)) digitMap.set(ch, String(n))
+    }
+    decimal = fmt.formatToParts(1.1).find((p) => p.type === 'decimal')?.value ?? '.'
+  } catch {
+    /* Intl 不可用：空映射 + '.' 兜底（解析退化为 ASCII 直通） */
+  }
+  const info: LocaleDigitInfo = {
+    digitMap,
+    decimal,
+    asciiCommaAsDecimal: decimal !== '.' && !/^[\u0000-\u007f]$/.test(decimal),
+  }
+  evictOldest(digitInfoCache)
+  digitInfoCache.set(locale, info)
+  return info
 }
 
 const STYLE = `
@@ -529,6 +590,9 @@ export class OASInputNumber extends OASFormElement {
       'variant',
       'align',
       'decimal-separator',
+      // 生效 locale（格式化与缺省小数分隔符）：自身 `locale` > config-provider > 全局
+      // （resolveElementLocale 链，非法标签安全回落）。运行时切换即时重刷失焦回显
+      'locale',
       'autofocus',
       // 数值 scrub 开关（默认开，"false" 关）：数字区按住横移像素计步改值
       'scrub',
@@ -588,6 +652,14 @@ export class OASInputNumber extends OASFormElement {
    * change+blur 双序列与 Esc 取消路径不重复/不误发。
    */
   private dirty = false
+
+  /**
+   * 键入时生效 locale 快照（首次置脏时记录，提交/还原后复位）：聚焦中切 locale 后，
+   * 失焦提交必须按「键入时 locale」解析显示文本（如 de 的 `2,5` 是 2.5），按切换后的
+   * locale 解析会把旧形态文本误读成错值（`2,5` → 25）；未键入时快照为空串，失焦直接
+   * 按新 locale 重排已提交值，不解析旧形态文本（不静默改值/不误派事件）。
+   */
+  private typingLocale = ''
 
   /** 长按连击计时器（启动即占用，松手/离焦/断连统一清理） */
   private holdTimer: number | null = null
@@ -849,8 +921,13 @@ export class OASInputNumber extends OASFormElement {
   /**
    * 解析显示文本为数值（三态）：
    * null = 空值；NaN = 非法（键入容忍、失焦还原）；number = 有效
+   *
+   * `locale` 为文本形态所属的 locale（缺省当前生效 locale）：先按该 locale 的数字系统把
+   * 非 ASCII 数字字符归一为 0-9，再把该 locale 小数分隔符与显式 decimal-separator 归一为
+   * '.'，最后走既有多小数点收敛与装饰字符剥离——fa/ar-EG/bn 等非拉丁数字 locale 的
+   * 显示文本与键入文本才能正确回读（否则非 ASCII 数字会被装饰字符剥离丢成 NaN/错值）。
    */
-  private parseText(text: string): number | null {
+  private parseText(text: string, locale: string = this.resolvedLocale()): number | null {
     const raw = text.trim()
     if (raw === '') return null
     if (this._parser) {
@@ -861,9 +938,18 @@ export class OASInputNumber extends OASFormElement {
         return Number.NaN
       }
     }
-    // 小数分隔符归一到 '.'（decimal-separator 属性优先，缺省 locale 感知）
-    const sep = this.decimalSeparatorValue()
-    let normalized = sep === '.' ? raw : raw.split(sep).join('.')
+    const info = digitInfoForLocale(locale)
+    let normalized = raw
+    // 该 locale 数字字符 → ASCII 0-9（映射为空 = 纯 ASCII 数字系统，直通零开销）
+    if (info.digitMap.size > 0) {
+      for (const [digit, ascii] of info.digitMap) normalized = normalized.split(digit).join(ascii)
+    }
+    // 小数分隔符归一到 '.'：locale 小数分隔符（fa 的 ٫ 等）；ASCII 逗号输入容错（仅非拉丁
+    // decimal locale 启用，见 LocaleDigitInfo 注释）；decimal-separator 显式值优先同权归一
+    if (info.decimal !== '.' && info.decimal !== '') normalized = normalized.split(info.decimal).join('.')
+    if (info.asciiCommaAsDecimal) normalized = normalized.split(',').join('.')
+    const explicit = this.getAttr('decimal-separator', '')
+    if (explicit !== '' && explicit !== '.') normalized = normalized.split(explicit).join('.')
     // 多小数点收敛：分组符与小数符混用时（如 de 的 "1.234,5" → "1.234.5"）仅保留最后一个作小数点
     const lastDot = normalized.lastIndexOf('.')
     if (lastDot >= 0) {
@@ -878,10 +964,19 @@ export class OASInputNumber extends OASFormElement {
     return Number.isFinite(v) ? v : Number.NaN
   }
 
-  /** 小数分隔符：decimal-separator 属性优先，缺省运行环境 locale 的小数分隔符（与 Intl 格式化同源） */
+  /**
+   * 生效 locale：自身 `locale` > config-provider > 全局（resolveElementLocale 统一链，
+   * 与 rate/table/chart 同源；非法标签安全回落）。驱动 Intl 显示格式化与缺省小数分隔符
+   * （SSR / 跨 locale 部署确定性场景建议显式设置或由 config-provider 统一注入）。
+   */
+  private resolvedLocale(): string {
+    return resolveElementLocale(this, this.getAttr('locale'))
+  }
+
+  /** 小数分隔符：decimal-separator 属性优先，缺省生效 locale 的小数分隔符（与 Intl 格式化同源） */
   private decimalSeparatorValue(): string {
     const explicit = this.getAttr('decimal-separator', '')
-    return explicit !== '' ? explicit : localeDecimalSeparator()
+    return explicit !== '' ? explicit : decimalSeparatorForLocale(this.resolvedLocale())
   }
 
   /** 把文本中的 from 分隔符替换为配置的小数分隔符（sep === from 时原样返回） */
@@ -904,13 +999,17 @@ export class OASInputNumber extends OASFormElement {
     const opts = this.intlOptions()
     if (opts) {
       try {
-        // Intl 输出按 locale 小数分隔符，再按配置（decimal-separator）替换
-        return this.applyDecimalSeparator(new Intl.NumberFormat(undefined, opts).format(v), localeDecimalSeparator())
+        // Intl 输出按生效 locale 小数分隔符，再按配置（decimal-separator）替换
+        const locale = this.resolvedLocale()
+        return this.applyDecimalSeparator(
+          new Intl.NumberFormat(locale, opts).format(v),
+          decimalSeparatorForLocale(locale),
+        )
       } catch {
         return String(v)
       }
     }
-    // 无声明式格式：JS 数字串固定用 '.'，按配置替换为小数分隔符（缺省 locale 分隔符）
+    // 无声明式格式：JS 数字串固定用 '.'，按配置替换为小数分隔符（生效 locale 分隔符）
     return this.applyDecimalSeparator(String(v), '.')
   }
 
@@ -979,6 +1078,7 @@ export class OASInputNumber extends OASFormElement {
     if (i.value !== text) i.value = text
     this.removeAttribute('data-out-of-range')
     this.dirty = false
+    this.typingLocale = ''
     this.syncAriaValue()
     this.syncControls()
     this.syncClear()
@@ -993,8 +1093,10 @@ export class OASInputNumber extends OASFormElement {
   private onTyping(): void {
     const i = this.input
     if (!i) return
+    // 首次置脏时快照键入时 locale（此后切换 locale 不改变本次键入文本的形态归属）
+    if (!this.dirty) this.typingLocale = this.resolvedLocale()
     this.dirty = true
-    const parsed = this.parseText(i.value)
+    const parsed = this.parseText(i.value, this.typingLocale || this.resolvedLocale())
     if (parsed !== null && !Number.isNaN(parsed)) {
       this.syncAriaValue(parsed)
       this.toggleAttribute('data-out-of-range', this.isOutOfRange(parsed))
@@ -1018,7 +1120,13 @@ export class OASInputNumber extends OASFormElement {
       this.writeDisplay()
       return
     }
-    const parsed = this.parseText(i.value)
+    // 未键入（dirty=false）：文本是上次按旧 locale 排的已提交值形态，不得按当前 locale 误解析
+    // （如 de 的 1,50 按 en 会读成 150）——直接按当前生效 locale 重排已提交值，零事件零改值
+    if (!this.dirty) {
+      this.writeDisplay()
+      return
+    }
+    const parsed = this.parseText(i.value, this.typingLocale || this.resolvedLocale())
     if (parsed === null) {
       this.commit(null)
     } else if (Number.isNaN(parsed)) {

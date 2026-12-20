@@ -126,6 +126,10 @@
       "observed": true
     },
     {
+      "name": "locale",
+      "observed": true
+    },
+    {
       "name": "autofocus",
       "type": "boolean",
       "observed": true

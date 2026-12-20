@@ -86,7 +86,7 @@ Press and hold a stepper button for 800ms to enter auto-repeat: it steps every 1
 </DemoBlock>
 
 - `grouping`: thousands grouping for display (separators are stripped when parsing)
-- `format`: Intl-style declarative formatting — `percent` (ratio semantics: `0.15` renders as `15%`), `currency:USD`, `unit:GB`, etc., following the host locale
+- `format`: Intl-style declarative formatting — `percent` (ratio semantics: `0.15` renders as `15%`), `currency:USD`, `unit:GB`, etc., following the effective locale (own `locale` > `oas-config-provider` > global; see the locale section below)
 - The formatted text is mirrored to `aria-valuetext` so screen readers announce it
 
 ## Function Formatting
@@ -183,7 +183,25 @@ Scrubbing is not enabled on coarse pointers (tap focuses and raises the keyboard
   <span id="num-sep-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 220px"></span>
 </DemoBlock>
 
-`decimal-separator` sets the decimal point character (defaults to the runtime locale's decimal separator, same source as `Intl` formatting). The left one uses the locale default; the right one explicitly uses a comma: display, typed parsing, and committed value stay consistent — typing `2,5` commits `2.5` and re-renders as `2,5` on blur. Listen to `oas-change` to read the committed number.
+`decimal-separator` sets the decimal point character (defaults to the effective locale's decimal separator — own `locale` > `oas-config-provider` > global, same source as `Intl` formatting). The left one uses the locale default; the right one explicitly uses a comma: display, typed parsing, and committed value stay consistent — typing `2,5` commits `2.5` and re-renders as `2,5` on blur. Listen to `oas-change` to read the committed number.
+
+## Locale (effective locale)
+
+<DemoBlock title="locale: German formatting (de-DE comma decimal, dot grouping)">
+  <oas-input-number value="1234.5" precision="2" grouping locale="de-DE" style="width: 200px"></oas-input-number>
+</DemoBlock>
+
+<DemoBlock title="Switch locale at runtime">
+  <div style="display: flex; gap: var(--oas-space-2); flex-wrap: wrap; align-items: center">
+    <oas-button id="btn-num-locale-de" size="small">Deutsch (de-DE)</oas-button>
+    <oas-button id="btn-num-locale-en" size="small">English (en-US)</oas-button>
+    <oas-button id="btn-num-locale-zh" size="small">中文 (zh-CN)</oas-button>
+    <oas-input-number id="num-locale-runtime" value="1234.5" precision="2" grouping locale="de-DE" style="width: 200px"></oas-input-number>
+    <span id="num-locale-output" style="color: var(--oas-color-text-secondary); font-size: var(--oas-font-size-sm); min-width: 200px"></span>
+  </div>
+</DemoBlock>
+
+The `locale` attribute accepts a BCP 47 tag (e.g. `de-DE`) and decides the effective locale for formatting display and the default decimal separator. The candidate chain is **own attribute > `oas-config-provider` > global** (`setLocale`); invalid tags fall back safely to the global locale. Under `de-DE`, `1234.5` renders as `1.234,50` (comma decimal, dot grouping); `en-US` / `zh-CN` render as `1,234.50`. The buttons switch `setAttribute('locale', …)` at runtime and the blurred display refreshes immediately; a commit typed before the switch is parsed with the typing-time locale (switching while focused never silently changes the value). For deterministic scenarios (SSR / multi-locale deployments) set it explicitly or inject it via the config provider (avoiding hydration drift when the SSR context and the client-side global/injected locale differ). Non-Latin-digit locales (`fa` / `ar-EG` / `bn` etc.) round-trip both ways: `fa` renders `۱٬۲۳۴٫۵۰`, and typing the native separator `٫` or an ASCII comma both parse back to the correct number.
 
 ## Variants
 
@@ -297,6 +315,31 @@ onMounted(() => {
     sepOut.textContent = `display "${shown}" → commit ${e.detail.value === null ? 'null' : e.detail.value}`
   })
 
+  // locale demo: runtime switching of the effective locale, display refreshes immediately (visible feedback)
+  const localeEl = document.getElementById('num-locale-runtime')
+  const localeOut = document.getElementById('num-locale-output')
+  const localeTags = {
+    'btn-num-locale-de': 'de-DE',
+    'btn-num-locale-en': 'en-US',
+    'btn-num-locale-zh': 'zh-CN',
+  }
+  for (const [btnId, tag] of Object.entries(localeTags)) {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      localeEl?.setAttribute('locale', tag)
+      if (localeEl && localeOut) {
+        const shown = localeEl.shadowRoot?.querySelector('input')?.value ?? ''
+        localeOut.textContent = `locale ${tag} → ${shown}`
+      }
+    })
+  }
+  localeEl?.addEventListener('oas-change', () => {
+    if (localeEl && localeOut) {
+      const shown = localeEl.shadowRoot?.querySelector('input')?.value ?? ''
+      const committed = localeEl.getAttribute('value')
+      localeOut.textContent = `locale ${localeEl.getAttribute('locale')} → ${shown} (commit ${committed || 'null'})`
+    }
+  })
+
   // autofocus demo: create a component with autofocus and verify the inner input is focused
   const afHost = document.getElementById('num-autofocus-host')
   const afOut = document.getElementById('num-autofocus-output')
@@ -339,11 +382,12 @@ Programmatic read/write of the current value goes through the public `value` pro
 | `clearable` | Clear button when a value is present (returns to the empty-value state) | `boolean` | — |
 | `controls` | Stepper buttons visibility (shown by default; `controls="false"` hides them, keyboard ↑↓ still steps) | — | — |
 | `controls-position` | Button layout: `right` (default, two 24×24 [-] [+] buttons side by side on the right, meets WCAG 2.5.8) / `both` (−/+ large buttons on both sides, meets 2.5.8) / `right-stacked` (legacy stacked arrows, does not meet 2.5.8 — compatibility option, declared in docs) | — | — |
-| `decimal-separator` | Decimal point character for display and typed parsing (locale-aware default; submitted value stays canonical) | `string` | — |
+| `decimal-separator` | Decimal point character for display and typed parsing (defaults to the effective locale's decimal separator; submitted value stays canonical) | `string` | — |
 | `disabled` | Disabled | `boolean` | — |
-| `format` | Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the host locale | `string` | — |
+| `format` | Intl-style declarative format: `percent` (0.15→15%) / `currency:USD` / `unit:GB`, following the effective locale (own `locale` > `config-provider` > global) | `string` | — |
 | `grouping` | Thousands grouping display (group separators stripped on parse) | `boolean` | — |
 | `label` | Accessible name (`aria-label` source; falls back to built-in "Number input" when unset) | `string` | — |
+| `locale` | Effective locale for formatting and the default decimal separator: own attribute > config-provider > global locale (invalid tags fall back safely, no throw); the display refreshes immediately on runtime changes | — | — |
 | `max` | Range, out-of-range values are clamped automatically | `string` | — |
 | `min` | Range, out-of-range values are clamped automatically | `string` | — |
 | `placeholder` | Placeholder (participates in the aria-label fallback chain) | `string` | — |

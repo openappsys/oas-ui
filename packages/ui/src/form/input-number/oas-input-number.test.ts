@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASInputNumber } from './index.js'
+import { setLocale } from '@oas-ui/i18n'
+import '@oas-ui/i18n'
+// de 语言包按文件显式引入（setLocale 传 Locale 对象自动注册），测试全局 locale 链路
+import de from '@oas-ui/i18n/de'
 
 import { readShadowStyleText } from '@oas-ui/core/styles'
 function mount(attrs: Record<string, string> = {}): OASInputNumber {
@@ -374,7 +378,7 @@ describe('OASInputNumber 格式化（声明式 + 函数式）', () => {
 
   it('grouping 千分位显示，解析时剥离分组符', () => {
     const el = mount({ value: '1234567', grouping: '' })
-    const expected = new Intl.NumberFormat(undefined, { useGrouping: true }).format(1234567)
+    const expected = new Intl.NumberFormat('zh-CN', { useGrouping: true }).format(1234567)
     expect(input(el).value).toBe(expected)
 
     type(el, expected)
@@ -385,7 +389,7 @@ describe('OASInputNumber 格式化（声明式 + 函数式）', () => {
 
   it('format=currency:USD 货币显示（含 aria-valuetext）', () => {
     const el = mount({ value: '1234.5', format: 'currency:USD' })
-    const expected = new Intl.NumberFormat(undefined, {
+    const expected = new Intl.NumberFormat('zh-CN', {
       style: 'currency',
       currency: 'USD',
     }).format(1234.5)
@@ -398,7 +402,7 @@ describe('OASInputNumber 格式化（声明式 + 函数式）', () => {
 
   it('format=percent 比率语义：0.15 显示 15%，键入 20 提交 0.2', () => {
     const el = mount({ value: '0.15', format: 'percent' })
-    expect(input(el).value).toBe(new Intl.NumberFormat(undefined, { style: 'percent' }).format(0.15))
+    expect(input(el).value).toBe(new Intl.NumberFormat('zh-CN', { style: 'percent' }).format(0.15))
     let detail: unknown
     el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
     type(el, '20')
@@ -409,7 +413,7 @@ describe('OASInputNumber 格式化（声明式 + 函数式）', () => {
 
   it('precision 同时控制显示小数位：1.5 显示 1.50', () => {
     const el = mount({ value: '1.5', precision: '2' })
-    const expected = new Intl.NumberFormat(undefined, {
+    const expected = new Intl.NumberFormat('zh-CN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(1.5)
@@ -879,8 +883,11 @@ describe('OASInputNumber P2：autofocus / decimal-separator / variant / align', 
     return readShadowStyleText(el.shadowRoot!)
   }
 
-  /** 运行环境默认 locale 的小数分隔符（与组件 Intl 格式化同源） */
-  const localeSep = new Intl.NumberFormat(undefined).formatToParts(1.1).find((p) => p.type === 'decimal')?.value ?? '.'
+  /**
+   * 组件默认生效 locale（zh-CN：无自身 locale/provider 时回落全局，测试 setup 固定 zh-CN）
+   * 的小数分隔符——不用 `undefined`（宿主默认）：德/法宿主跑单测会误红（I3 复审项）
+   */
+  const localeSep = new Intl.NumberFormat('zh-CN').formatToParts(1.1).find((p) => p.type === 'decimal')?.value ?? '.'
 
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -932,7 +939,7 @@ describe('OASInputNumber P2：autofocus / decimal-separator / variant / align', 
 
   it('grouping + 自定义 decimal-separator：Intl 分组显示按配置替换小数点', () => {
     const el = mount({ value: '1234.5', grouping: '', 'decimal-separator': ',' })
-    const intl = new Intl.NumberFormat(undefined, { useGrouping: true }).format(1234.5)
+    const intl = new Intl.NumberFormat('zh-CN', { useGrouping: true }).format(1234.5)
     expect(input(el).value).toBe(intl.split(localeSep).join(','))
   })
 
@@ -1174,5 +1181,228 @@ describe('OASInputNumber 属性-方法撞名回归', () => {
     type(el, '2,5')
     expect(() => commit(el)).not.toThrow()
     expect(el.getAttribute('value')).toBe('2.5')
+  })
+})
+
+// ===== 生效 locale（resolveElementLocale 链）：自身 locale > config-provider > 全局 =====
+//
+// 机制：observedAttributes 含 'locale'（运行时切换触发 update）；formatDisplay 用生效
+// locale 构造 Intl.NumberFormat——缺省 undefined 时用宿主默认 ICU，SSR 服务端默认
+// locale 与浏览器不同即产生失焦回显水合漂移；小数分隔符按规范化 locale 键控缓存
+// （曾为进程级单值缓存：多 locale SSR 请求互相污染、同文档双实例互串）。
+describe('OASInputNumber 生效 locale（resolveElementLocale 链）', () => {
+  /** 挂进指定父元素（config-provider 场景需先挂 provider 再挂组件） */
+  function mountIn(parent: HTMLElement, attrs: Record<string, string>): OASInputNumber {
+    const el = new OASInputNumber()
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    parent.appendChild(el)
+    return el
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('locale 进 observedAttributes（运行时切换触发增量同步）', () => {
+    expect(OASInputNumber.observedAttributes).toContain('locale')
+  })
+
+  it('locale="de-DE" + precision + grouping：失焦回显 1.234,50（与 Intl de-DE 同源）', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'de-DE' })
+    const expected = new Intl.NumberFormat('de-DE', {
+      useGrouping: true,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(1234.5)
+    expect(expected).toBe('1.234,50')
+    expect(input(el).value).toBe(expected)
+    expect(input(el).getAttribute('aria-valuetext')).toBe(expected)
+  })
+
+  it('locale="de-DE"：键入 2,5 提交 2.5（生效 locale 小数分隔符参与解析）', () => {
+    const el = mount({ value: '1', locale: 'de-DE' })
+    type(el, '2,5')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('2.5')
+    expect(input(el).value).toBe('2,5')
+  })
+
+  it('config-provider locale=de-DE：无自身 locale 的实例按注入 locale 格式化', () => {
+    const cp = document.createElement('oas-config-provider')
+    cp.setAttribute('locale', 'de-DE')
+    document.body.appendChild(cp)
+    const el = mountIn(cp, { value: '1234.5', precision: '2', grouping: '' })
+    expect(input(el).value).toBe('1.234,50')
+  })
+
+  it('自身 locale="en-US" 覆盖 config-provider de-DE', () => {
+    const cp = document.createElement('oas-config-provider')
+    cp.setAttribute('locale', 'de-DE')
+    document.body.appendChild(cp)
+    const el = mountIn(cp, { value: '1234.5', precision: '2', grouping: '', locale: 'en-US' })
+    expect(input(el).value).toBe('1,234.50')
+  })
+
+  it('双实例缓存隔离：de-DE 与 en-US 并存，分隔符与千分位各自正确、互不污染', () => {
+    const deEl = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'de-DE' })
+    const enEl = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'en-US' })
+    expect(input(deEl).value).toBe('1.234,50')
+    expect(input(enEl).value).toBe('1,234.50')
+    // 后建 de 实例仍正确（旧进程级单值缓存已被 en 实例覆盖为 '.' → 缺陷形态必红）
+    const deAgain = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'de-DE' })
+    expect(input(deAgain).value).toBe('1.234,50')
+  })
+
+  it('运行时 setAttribute("locale", ...)：失焦回显即时切换、不滞留旧格式', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'de-DE' })
+    expect(input(el).value).toBe('1.234,50')
+    el.setAttribute('locale', 'en-US')
+    expect(input(el).value).toBe('1,234.50')
+    el.setAttribute('locale', 'de-DE')
+    expect(input(el).value).toBe('1.234,50')
+  })
+
+  it('全局 setLocale 切换：无自身 locale 的实例失焦回显即时刷新（afterEach 恢复全局）', () => {
+    setLocale(de)
+    const el = mount({ value: '1234.5', precision: '2', grouping: '' })
+    expect(input(el).value).toBe('1.234,50')
+    setLocale('zh-CN')
+    expect(input(el).value).toBe('1,234.50')
+  })
+
+  it('非法 locale 标签安全回落全局 locale（不抛 RangeError）', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'not_a_locale!' })
+    // 非法自身标签被 resolveElementLocale 跳过 → 回落全局 zh-CN：'1,234.50'
+    expect(input(el).value).toBe('1,234.50')
+  })
+})
+
+// ===== 非拉丁数字 locale：显示↔解析闭环 =====
+//
+// fa / ar-EG / bn 下 Intl.NumberFormat 输出非 ASCII 数字（fa 小数分隔符为 U+066B ٫），
+// 解析必须按生效 locale 做数字与分隔符归一（反向映射由 Intl 数字系统动态建立，零硬编码码表），
+// 否则显示与提交双向断裂（键入 ۲٫۵ 会被剥成错值）。
+describe('OASInputNumber 非拉丁数字 locale：显示↔解析闭环', () => {
+  const faOpts: Intl.NumberFormatOptions = {
+    useGrouping: true,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('fa：显示波斯数字 ۱٬۲۳۴٫۵۰；键入 ۲٫۵ 与 ۲,۵ 均提交 2.5', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'fa' })
+    const expected = new Intl.NumberFormat('fa', faOpts).format(1234.5)
+    // 锁死非拉丁形态（防 ICU 静默变化让同源断言恒真）：۱(U+06F1) ٬(U+066C group) ٫(U+066B decimal)
+    expect(expected).toBe('\u06F1\u066C\u06F2\u06F3\u06F4\u066B\u06F5\u06F0')
+    expect(input(el).value).toBe(expected)
+    // 键入 locale 原生小数分隔符 ٫（U+066B）
+    type(el, '\u06F2\u066B\u06F5') // ۲٫۵
+    commit(el)
+    expect(el.getAttribute('value')).toBe('2.5')
+    // 键入 ASCII 逗号（物理键盘现实：fa 官方分组符为 U+066C ٬，ASCII 逗号不承担官方职责，作 decimal 输入容错）
+    type(el, '\u06F2,\u06F5') // ۲,۵
+    commit(el)
+    expect(el.getAttribute('value')).toBe('2.5')
+  })
+
+  it('fa：显示文本失焦回读解析不失真（۱٬۲۳۴٫۵۰ → 1234.5）', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'fa' })
+    commit(el)
+    expect(el.getAttribute('value')).toBe('1234.5')
+    expect(input(el).value).toBe(new Intl.NumberFormat('fa', faOpts).format(1234.5))
+  })
+
+  it('ar-EG：显示东阿拉伯数字 ١٬٢٣٤٫٥٠；键入 ٢٫٥ 提交 2.5', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'ar-EG' })
+    const expected = new Intl.NumberFormat('ar-EG', faOpts).format(1234.5)
+    // ١(U+0661) ٢(U+0662) ٣(U+0663) ٤(U+0664) ٥(U+0665) ٠(U+0660)
+    expect(expected).toBe('\u0661\u066C\u0662\u0663\u0664\u066B\u0665\u0660')
+    expect(input(el).value).toBe(expected)
+    type(el, '\u0662\u066B\u0665') // ٢٫٥
+    commit(el)
+    expect(el.getAttribute('value')).toBe('2.5')
+  })
+
+  it('bn：孟加拉数字 + ASCII 分隔（১,২৩৪.৫০）；显示回读与键入 ২.۵ 均正确', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'bn' })
+    const expected = new Intl.NumberFormat('bn', faOpts).format(1234.5)
+    // ১(U+09E7) ২(U+09E8) ৩(U+09E9) ৪(U+09EA) ৫(U+09EB) ০(U+09E6)；bn 分隔符为 ASCII（, 分组 / . 小数）
+    expect(expected).toBe('\u09E7,\u09E8\u09E9\u09EA.\u09EB\u09E6')
+    expect(input(el).value).toBe(expected)
+    commit(el)
+    expect(el.getAttribute('value')).toBe('1234.5')
+    type(el, '\u09E8.\u09EB') // ২.৫
+    commit(el)
+    expect(el.getAttribute('value')).toBe('2.5')
+  })
+
+  it('fa -u-nu-latn 数字系统扩展：显示拉丁数字（1,234.50），键入 2.5 正常提交', () => {
+    const el = mount({ value: '1234.5', precision: '2', grouping: '', locale: 'fa-u-nu-latn' })
+    const expected = new Intl.NumberFormat('fa-u-nu-latn', faOpts).format(1234.5)
+    expect(expected).toBe('1,234.50')
+    expect(input(el).value).toBe(expected)
+    type(el, '2.5')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('2.5')
+  })
+})
+
+// ===== 聚焦中切 locale：失焦不静默改值 =====
+//
+// 显示文本属「键入时 locale」的形态：聚焦未键入时失焦不得把旧形态文本按新 locale 误解析
+// （de 的 1,50 按 en 解析会变 150）；键入后切 locale 的提交必须按键入时 locale 解析。
+describe('OASInputNumber 聚焦中切 locale：失焦不静默改值', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('聚焦未键入（dirty=false）切 locale：失焦按新 locale 重排显示，值不变、不派 oas-change', () => {
+    const el = mount({ value: '1.5', precision: '2', grouping: '', locale: 'de-DE' })
+    expect(input(el).value).toBe('1,50')
+    let changes = 0
+    el.addEventListener('oas-change', () => changes++)
+    input(el).focus()
+    el.setAttribute('locale', 'en-US') // 聚焦中：update 不重排显示
+    expect(input(el).value, '聚焦中显示不被受控回显打断').toBe('1,50')
+    input(el).dispatchEvent(new Event('change'))
+    expect(changes, '未键入：失焦不派 oas-change').toBe(0)
+    expect(el.getAttribute('value'), '未键入：失焦不改受控值').toBe('1.5')
+    expect(input(el).value, '失焦按新 locale 重排已提交值').toBe('1.50')
+  })
+
+  it('键入 2,5（de）后切 en-US：失焦仍按键入时 locale 提交 2.5，并按新 locale 回显', () => {
+    const el = mount({ value: '5', locale: 'de-DE' })
+    input(el).focus()
+    type(el, '2,5')
+    el.setAttribute('locale', 'en-US') // 聚焦中显示不被重排
+    expect(input(el).value).toBe('2,5')
+    let detail: unknown
+    el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
+    input(el).dispatchEvent(new Event('change'))
+    expect(detail, '按键入时 locale（de-DE）解析：2,5 → 2.5').toEqual({ value: 2.5 })
+    expect(el.getAttribute('value')).toBe('2.5')
+    expect(input(el).value, '提交后按当前生效 locale 回显').toBe('2.5')
   })
 })
