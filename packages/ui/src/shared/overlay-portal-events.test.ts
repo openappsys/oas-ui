@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mountOverlayPortal, PORTAL_FORWARDED_EVENTS, type OverlayPortalSession } from './overlay-portal.js'
 
@@ -914,5 +914,70 @@ describe('shared/overlay-portal 转发清单静态守卫', () => {
       missingLines.length === 0 && dynamicUnlisted.length === 0,
       `发现未登记的冒泡事件（补进 overlay-portal.ts 的转发清单）：\n${missingLines.join('\n')}\n动态事件名调用点未过白名单核对：\n${dynamicUnlisted.join('\n')}`,
     ).toBe(true)
+  })
+})
+
+/**
+ * 静态守卫：overlay-inert / overlay-portal 源码静态依赖闭包 ↔ modal-inert e2e 白名单对账。
+ *
+ * qa-regression/modal-inert.spec.ts 的「共享 inert 真实浏览器契约」用原生 ESM 直挂真实
+ * dist/shared 模块，其静态 import 请求按 SHARED_INERT_MODULES 白名单放行（未登记即 404，
+ * 整条动态导入链失败）。overlay-portal 新增 ./portal-event-origin.js 依赖时白名单漏登记
+ * 曾致三引擎全红——本守卫从两个入口出发递归解析相对静态 import / export ... from
+ * （./x.js → 同目录 x.ts）求源码闭包，断言闭包内全部 .js 均已登记，白名单漏登记在单测层
+ * 即红灯，不再依赖 e2e 现场暴露。
+ * 覆盖边界（如实说明）：只解析 ./ 同目录相对导入（该 e2e 路由仅按文件名服务 dist/shared
+ * 产物）；../ 跨目录相对导入与裸包名（@oas-ui/core/*，由 importmap / core 侧独立路由覆盖）
+ * 不在闭包范围。类型擦除差异方向保守：源码可见的相对依赖多登记无害（dist/shared 产物齐全）。
+ */
+describe('shared/overlay-inert 源码依赖闭包 ↔ modal-inert e2e 白名单对账', () => {
+  const SHARED_DIR = dirname(fileURLToPath(import.meta.url))
+  const INERT_SPEC_PATH = join(SHARED_DIR, '..', '..', 'qa-regression', 'modal-inert.spec.ts')
+
+  /** 相对静态导入规范符：import ... from / export ... from / 裸副作用 import（含多行形态） */
+  function relativeImports(text: string): string[] {
+    const specs: string[] = []
+    for (const m of text.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s*['"](\.[^'"]+)['"]/g)) {
+      if (m[1]) specs.push(m[1])
+    }
+    for (const m of text.matchAll(/\bimport\s*['"](\.[^'"]+)['"]/g)) {
+      if (m[1]) specs.push(m[1])
+    }
+    return specs
+  }
+
+  it('overlay-inert / overlay-portal 闭包内全部 src/shared 模块已登记进 SHARED_INERT_MODULES', () => {
+    const entries = ['overlay-inert.ts', 'overlay-portal.ts'].map((f) => join(SHARED_DIR, f))
+    const closure = new Set<string>()
+    const queue = [...entries]
+    while (queue.length > 0) {
+      const file = queue.pop()!
+      if (closure.has(file)) continue
+      closure.add(file)
+      for (const spec of relativeImports(readFileSync(file, 'utf8'))) {
+        if (!spec.startsWith('./')) continue // ../ 跨目录与裸包名不在该 e2e 路由范围
+        queue.push(join(SHARED_DIR, spec.replace(/\.js$/, '.ts')))
+      }
+    }
+    const closureJs = [...closure].map((f) => basename(f).replace(/\.ts$/, '.js')).sort()
+
+    const specText = readFileSync(INERT_SPEC_PATH, 'utf8')
+    const declared = new Set<string>()
+    const block = specText.match(/SHARED_INERT_MODULES\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/)
+    if (block?.[1]) {
+      for (const m of block[1].matchAll(/['"]([\w.-]+\.js)['"]/g)) {
+        if (m[1]) declared.add(m[1])
+      }
+    }
+    // 闭包解析有效性强断言：入口自身恒在闭包内——防入口路径/相对导入解析失效后
+    // 守卫空转假绿（closureJs 为空则 missing 恒为空集，对账失去拦截力）；白名单提取
+    // 失败（spec 结构漂移致 declared 为空）则 missing 落为闭包全集，下方断言必红
+    expect(closureJs, '闭包须含两个入口自身（守卫解析有效性）').toEqual(
+      expect.arrayContaining(['overlay-inert.js', 'overlay-portal.js']),
+    )
+    const missing = closureJs.filter((name) => !declared.has(name))
+    expect(missing, `SHARED_INERT_MODULES 漏登记（modal-inert e2e 共享设施页将 404）：${missing.join(', ')}`).toEqual(
+      [],
+    )
   })
 })

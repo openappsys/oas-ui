@@ -32,6 +32,7 @@ const SHARED_INERT_MODULES = new Set([
   'overlay-fullscreen.js',
   'overlay-z.js',
   'ssr-runtime.js',
+  'portal-event-origin.js',
 ])
 
 type ConsolePage = import('@playwright/test').Page & { __oasConsole: string[] }
