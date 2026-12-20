@@ -48,6 +48,8 @@ for (const token of [
   'loadLocale',
   'pt-BR',
   'oas-config-provider',
+  'timezone',
+  '.oas-portal-',
   'CustomEvent',
   'data-theme="dark"',
 ]) {

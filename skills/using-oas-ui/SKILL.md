@@ -69,6 +69,17 @@ Icons referenced by name (for example `icon="check"`) need `import '@oas-ui/icon
 - Locale tags are BCP 47-normalized: `zh-TW` → `zh-Hant`, `zh` / `zh-Hans` → `zh-CN`, `en-US` → `en`, `pt` → `pt-BR` (`pt-PT` is not treated as `pt-BR`).
 - Scope a subtree with `<oas-config-provider locale="ja">`; SSR with `renderToString(tag, attrs, html, { locale: 'ja' })`.
 - Built-in component text (empty states, validation, buttons) comes from these packs — do not hardcode translations. Register custom packs with `registerLocale({ name, messages, dir? })`.
+- Data and form components take a component-level `locale` attribute (`oas-table`, `oas-gantt`, `oas-scheduler`, `oas-chart`, `oas-calendar`, `oas-rate`, …); `oas-table` also takes `timezone` (IANA name, e.g. `Asia/Shanghai`). Resolution order is component attribute > `oas-config-provider` > global locale. Set them explicitly under SSR or any setup where server and client default ICU differ, so number/date formatting stays hydration-stable.
+
+## Overlays open in a portal by default
+
+Panels of `oas-modal`, `oas-drawer`, `oas-select`, `oas-popover`, `oas-tooltip`, `oas-popconfirm`, and `oas-command` open under a `.oas-portal-<component>` host (`portal="on"` is the default; `portal="off"` keeps the panel in place). The mount target defaults to body and may resolve to the fullscreen element, an explicit `append-to`, or the component's own shadowRoot.
+
+- Style the panel with `.oas-portal-<component>::part(...)` — component-scoped `oas-x::part(...)` no longer matches while portaled.
+- Query or test it via ARIA roles or `.oas-portal-<component>`; `component.querySelector('[part=…]')` will not find the panel (or set `portal="off"`).
+- Only bridged slot (light DOM) subtrees are forwarded: their bubbling `oas-*` and native events are re-dispatched on the component element as clones (same `detail` / `target` / `composedPath`). Panel-internal events stay on the `.oas-portal-<component>` host — listen there for them.
+- Any ancestor capture listener (`document` / `window` / framework root) sees the original event first, then one clone per forwarded portal level (N+1 arrivals for N nested portals; the bubble phase delivers exactly once). Dedupe capture delegates by `event.type` + `event.target` within one synchronous dispatch (reset in a microtask), or prefer bubble listeners / ARIA assertions.
+- `Tab` `keydown` is never cloned (native path; keeps WebKit focus-trap cancellation working), and custom event names outside the library's forward list are not forwarded — listen on the `.oas-portal-<component>` host or set `portal="off"`.
 
 ## Do not
 
