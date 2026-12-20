@@ -495,7 +495,10 @@ test('table server helper：竞态丢弃——慢响应晚到不覆盖快响应�
   await page.waitForFunction(() => (window as any)['__srvState_table-server-race'].reqs.length >= 1, null, {
     timeout: 15000,
   })
-  await expect(shadow(page, 'table-server-race').locator('tbody tr[part="row"]').first()).toContainText('快0')
+  // toContainText 同样对齐本文件 15s 墙钟预算（共享 CI 宿主高负载下 Firefox 墙钟节流，默认 5s 曾连续误红）
+  await expect(shadow(page, 'table-server-race').locator('tbody tr[part="row"]').first()).toContainText('快0', {
+    timeout: 15000,
+  })
 
   // ② 切慢档 → 第一次排序（requestId 2，600ms 在途）
   await page.evaluate(() => {
@@ -518,7 +521,9 @@ test('table server helper：竞态丢弃——慢响应晚到不覆盖快响应�
     null,
     { timeout: 15000 },
   )
-  await expect(shadow(page, 'table-server-race').locator('tbody tr[part="row"]').first()).toContainText('快0')
+  await expect(shadow(page, 'table-server-race').locator('tbody tr[part="row"]').first()).toContainText('快0', {
+    timeout: 15000,
+  })
 
   // ⑤ 慢响应晚到（600ms 到期）→ 不得覆盖快内容。条件等待「慢 fetcher 已 resolve」：
   // 竞态用例共 3 个请求（init/慢 sort/快 sort），resolved 计数达 3 即最后一个（慢）已到——
@@ -529,7 +534,9 @@ test('table server helper：竞态丢弃——慢响应晚到不覆盖快响应�
   const dataAfter = await page.evaluate(() => document.querySelector('#table-server-race')!.getAttribute('data'))
   expect(dataAfter, '慢响应晚到后 data 仍只含快请求结果').toContain('"快0"')
   expect(dataAfter, 'data 无慢请求内容').not.toContain('"慢')
-  await expect(shadow(page, 'table-server-race').locator('tbody tr[part="row"]').first()).toContainText('快0')
+  await expect(shadow(page, 'table-server-race').locator('tbody tr[part="row"]').first()).toContainText('快0', {
+    timeout: 15000,
+  })
 
   // ⑥ requestId 严格单调
   const state = await stateOf(page, 'table-server-race')
