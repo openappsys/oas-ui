@@ -104,6 +104,7 @@ OAS-UI 的响应式分两套口径：**页面骨架**（栅格、侧栏、整页
 
 ### 已知边界与组合配方
 
+- **桥接插槽事件冒泡**：`modal` / `drawer` / `curtain` / `popover` 等带插槽的浮层 portal 化后，命中桥接的 light DOM 子树冒泡事件（原生冒泡事件与本库 `oas-*` 事件）会克隆回传组件元素——`组件.addEventListener('oas-change', …)` 与框架根容器事件委托照常可达，`detail` / `target` / `composedPath()` 与 `preventDefault` / `stopPropagation` 语义保留，冒泡阶段公共祖先恰收 1 次。边界：① 面板与桥接插槽节点已迁至 `.oas-portal-<component>`，查询或测试勿再用 `组件.querySelector('[part=…]')` 等宿主子树选择器（改按 ARIA role 或 `.oas-portal-<component>` 定位，或对该实例设 `portal="off"`）；② `Tab` `keydown` 走原生事件路径（不克隆转发），以兼容 WebKit 下焦点陷阱的 `preventDefault` 取消；③ `document` / `window` **捕获阶段**监听会先后收到原事件与回传克隆（冒泡阶段仅 1 次），自挂捕获委托需按原事件去重；④ 业务自定义元素派发的清单外自定义事件名不转发，此类场景请改在 `.oas-portal-<component>` 宿主上监听或设 `portal="off"`。
 - **`oas-watermark` × 默认 portal 的 `Modal` / `Drawer`**：水印层与 portal 面板分属不同子树，局部水印无法跨树自动覆盖 portal 出去的弹窗；需在弹窗内容内组合 `<oas-watermark>`，或按业务使用 `fullscreen` 水印。
 - **父模态关闭级联收起**：父 `oas-modal` 关闭边沿按逻辑子树静默收起非模态子浮层（不派发 `oas-open-change` / `oas-cancel` / `oas-finish`；`oas-tour` 按既有契约派发 `oas-destroy`；嵌套 `oas-modal` / `oas-drawer` 不连带关闭）；受控宿主应在父模态关闭后同步清理本地 `open` 状态，避免后续重渲染回写重开。
 - **缩放画布与竖排书写**：`zoom` / `transform: scale()` 缩放画布内浮层保持 1× 尺寸（不随画布等比缩放）；`writing-mode: vertical-rl` 下物理方位（`left` / `right` / `top` / `bottom`）不自动翻转，均为当前已知边界。
