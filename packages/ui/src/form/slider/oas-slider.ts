@@ -39,6 +39,29 @@ function clampNum(v: number, min: number, max: number): number {
   return Math.min(Math.max(v, min), max)
 }
 
+/** 刻度值修约小数位上限：双精度约 15-17 位有效十进制精度，15 位足以吞掉步进合成残渣 */
+const MAX_TICK_DECIMALS = 15
+
+/**
+ * 数字的十进制小数位（含科学计数法：String 对 <1e-6 / ≥1e21 走指数形式，如 1e-7 → 7）。
+ * 上限钳制 MAX_TICK_DECIMALS，保证 toFixed 参数恒在安全域（toFixed 只接受 0–100）；非有限数 → 0。
+ */
+function decimalsOf(n: number): number {
+  if (!Number.isFinite(n)) return 0
+  const s = String(Math.abs(n))
+  const expIdx = s.indexOf('e')
+  if (expIdx >= 0) {
+    // 指数形式：小数位 = 尾数小数位 − 指数（1.5e-7 → 1 − (−7) = 8；1e+21 → max(0, 0−21) = 0）
+    const mantissa = s.slice(0, expIdx)
+    const dot = mantissa.indexOf('.')
+    const mantDecimals = dot < 0 ? 0 : mantissa.length - dot - 1
+    return Math.min(Math.max(0, mantDecimals - Number(s.slice(expIdx + 1))), MAX_TICK_DECIMALS)
+  }
+  const dot = s.indexOf('.')
+  if (dot < 0) return 0
+  return Math.min(s.length - dot - 1, MAX_TICK_DECIMALS)
+}
+
 /** 解析多把手 value：JSON 数组 `[a, b, c]` 或逗号分隔 `"a,b,c"`（长度 ≥2），非法返回 null */
 function parseValueArray(raw: string): number[] | null {
   if (!raw.trim()) return null
@@ -2175,8 +2198,12 @@ export class OASSlider extends OASElement {
     const max = Number(this.getAttr('max', '100'))
     const count = Math.floor((max - min) / step + 1e-6) + 1
     if (count > MAX_STOPS || count < 2) return []
+    // 修约位数 = min/step 的十进制小数位较大者（上限 15）：曾硬编码 toFixed(4)，把
+    // step=0.00005 这类精细刻度四舍五入成同值（刻度重叠）；15 位同时吞掉 min + i*step
+    // 合成的二进制浮点残渣（0.1×3 → 0.30000000000000004 → 0.3）
+    const digits = Math.min(MAX_TICK_DECIMALS, Math.max(decimalsOf(min), decimalsOf(step)))
     return Array.from({ length: count }, (_, i) => ({
-      value: Number((min + i * step).toFixed(4)),
+      value: Number((min + i * step).toFixed(digits)),
       label: '',
     }))
   }

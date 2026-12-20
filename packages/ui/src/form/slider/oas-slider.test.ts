@@ -1003,6 +1003,18 @@ describe('OASSlider', () => {
       expect(markItems(el).map((n) => n.getAttribute('data-value'))).toEqual(['0', '0.1', '0.2', '0.3'])
     })
 
+    it('超 4 位小数 step 不截断：step=0.00005 刻度值互异且严格递增（不再四舍五入重叠）', () => {
+      const el = mount({ 'show-stops': '', min: '0', max: '0.001', step: '0.00005' })
+      const values = markItems(el).map((n) => Number(n.getAttribute('data-value')))
+      expect(values, '刻度点数 = (max-min)/step + 1').toHaveLength(21)
+      expect(new Set(values).size, '刻度值互不重叠').toBe(values.length)
+      for (let i = 1; i < values.length; i++) {
+        expect(values[i]!, `第 ${i} 个刻度严格递增`).toBeGreaterThan(values[i - 1]!)
+      }
+      expect(values[1], '首个非零刻度精确（5e-5 不被 4 位舍入吞掉）').toBe(0.00005)
+      expect(values[values.length - 1], '末端刻度精确落位').toBe(0.001)
+    })
+
     it('vertical 模式 stops 换 top 轴（min 在下 → 0 刻度在底部）', () => {
       const el = mount({
         vertical: '',

@@ -43,6 +43,37 @@ function normalizeChoice(kind: string, raw: string, fallback: string, valid: rea
   return fallback
 }
 
+/** 步进/吸附修约小数位上限：双精度约 15-17 位有效十进制精度，15 位足以吞掉步进合成残渣 */
+const MAX_STEP_DECIMALS = 15
+
+/**
+ * 数字的十进制小数位（含科学计数法：String 对 <1e-6 / ≥1e21 走指数形式，如 1e-7 → 7）。
+ * 上限钳制 MAX_STEP_DECIMALS，保证 toFixed 参数恒在安全域（toFixed 只接受 0–100）；
+ * 非有限数 → 0。
+ */
+function decimalsOf(n: number): number {
+  if (!Number.isFinite(n)) return 0
+  const s = String(Math.abs(n))
+  const expIdx = s.indexOf('e')
+  if (expIdx >= 0) {
+    // 指数形式：小数位 = 尾数小数位 − 指数（1.5e-7 → 1 − (−7) = 8；1e+21 → max(0, 0−21) = 0）
+    const mantissa = s.slice(0, expIdx)
+    const dot = mantissa.indexOf('.')
+    const mantDecimals = dot < 0 ? 0 : mantissa.length - dot - 1
+    return Math.min(Math.max(0, mantDecimals - Number(s.slice(expIdx + 1))), MAX_STEP_DECIMALS)
+  }
+  const dot = s.indexOf('.')
+  if (dot < 0) return 0
+  return Math.min(s.length - dot - 1, MAX_STEP_DECIMALS)
+}
+
+/** 按十进制小数位修约（吞二进制浮点残渣，如 0.1+0.2 → 0.3）；位数钳制 0–15 防 toFixed 越界 */
+function roundToDecimals(n: number, digits: number): number {
+  if (!Number.isFinite(n)) return n
+  const d = Math.max(0, Math.min(MAX_STEP_DECIMALS, Math.floor(digits)))
+  return Number(n.toFixed(d))
+}
+
 /**
  * 小数分隔符按规范化 locale 键控缓存（进程级只读、多实例/多 locale 互不污染）。
  * 曾为单值缓存（`string | null` 进程缓存一次终身复用）：多 locale SSR 请求互相污染、
@@ -1037,11 +1068,22 @@ export class OASInputNumber extends OASFormElement {
     return hasAny ? opts : null
   }
 
-  /** 提交前归一：step-strictly 吸附最近倍数 → min/max 钳制 → precision 定位 */
+  /**
+   * 提交前归一：step-strictly 吸附 → min/max 钳制 → precision 定位。
+   * step-strictly 步进基点是 min（有限数时）否则 0——0 基点会把 min 偏移的网格吸错档
+   * （min=0.35 step=0.1 输入 0.42 曾吸成 0.4 而非网格点 0.45）；吸附合成后按参与值的
+   * 十进制小数位清理浮点残渣，再走 clamp（显式 precision 仍是最高优先的值约束）。
+   */
   private normalizeCommit(v: number): number {
     let out = v
     const step = Number(this.getAttr('step', '1')) || 1
-    if (this.hasAttr('step-strictly')) out = Math.round(out / step) * step
+    if (this.hasAttr('step-strictly')) {
+      const minRaw = this.getAttr('min', '')
+      const minNum = Number(minRaw)
+      const base = minRaw !== '' && Number.isFinite(minNum) ? minNum : 0
+      out = base + Math.round((out - base) / step) * step
+      out = roundToDecimals(out, Math.max(decimalsOf(step), decimalsOf(base), decimalsOf(out)))
+    }
     out = this.clamp(out)
     return out
   }
@@ -1287,7 +1329,11 @@ export class OASInputNumber extends OASFormElement {
       const committed = this.committedValue()
       base = committed ?? (min !== '' ? Number(min) : 0)
     }
-    this.commit(this.normalizeCommit(base + step * dir))
+    // 步进加法只清理本次运算产生的二进制浮点残渣（0.1+0.2 → 0.3 而非 0.30000000000000004）：
+    // 修约位数 = base/step 的十进制小数位较大者（上限 15）。normalizeCommit 无 step-strictly 时
+    // 不做任何值变换，因此未开 step-strictly 时用户手动键入值的精度不被此修约波及。
+    const summed = roundToDecimals(base + step * dir, Math.max(decimalsOf(base), decimalsOf(step)))
+    this.commit(this.normalizeCommit(summed))
   }
 
   /** 长按连击：pointerdown 启动（仅计时）；快速点击的步进由 release 后的 click 承担 */

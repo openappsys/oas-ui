@@ -136,6 +136,97 @@ describe('OASInputNumber 基础', () => {
   })
 })
 
+describe('OASInputNumber 浮点步进/吸附精确收敛', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('步进按钮 0.1 + step 0.2 → attribute/property/回显均精确 0.3（无二进制浮点残渣）', () => {
+    const el = mount({ value: '0.1', step: '0.2' })
+    let detail: { value: number } | undefined
+    el.addEventListener('oas-change', (e: Event) => (detail = (e as CustomEvent).detail))
+    upBtn(el).click()
+    expect(el.getAttribute('value')).toBe('0.3')
+    expect(el.value).toBe('0.3')
+    expect(input(el).value).toBe('0.3')
+    expect(detail).toEqual({ value: 0.3 })
+  })
+
+  it('步进按钮 0.3 − step 0.1 → 0.2（无 0.19999999999999998）', () => {
+    const el = mount({ value: '0.3', step: '0.1' })
+    downBtn(el).click()
+    expect(el.getAttribute('value')).toBe('0.2')
+    expect(input(el).value).toBe('0.2')
+  })
+
+  it('键盘 ArrowUp 走同一收敛路径：0.1 + 0.2 → 0.3', () => {
+    const el = mount({ value: '0.1', step: '0.2' })
+    input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true, bubbles: true }))
+    expect(el.getAttribute('value')).toBe('0.3')
+    expect(input(el).value).toBe('0.3')
+  })
+
+  it('step-strictly 以 min 为吸附基点：0.42 → 0.45（按基点网格对齐，非 0 基点的 0.4）', () => {
+    const el = mount({ min: '0.35', max: '2', step: '0.1', 'step-strictly': '' })
+    type(el, '0.42')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('0.45')
+    expect(input(el).value).toBe('0.45')
+  })
+
+  it('step-strictly 以 min 为吸附基点：0.68 → 0.65（min+3×step 无浮点尾差）', () => {
+    const el = mount({ min: '0.35', max: '2', step: '0.1', 'step-strictly': '' })
+    type(el, '0.68')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('0.65')
+    expect(input(el).value).toBe('0.65')
+  })
+
+  it('step-strictly 无 min（基点 0）：0.7 → 0.7（无 0.7000000000000001）', () => {
+    const el = mount({ step: '0.1', 'step-strictly': '' })
+    type(el, '0.7')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('0.7')
+    expect(input(el).value).toBe('0.7')
+  })
+
+  it('step-strictly 负 min 基点：min=-1.2 step=0.3 输入 0 → 0（基点 + 4×step 精确归位）', () => {
+    const el = mount({ min: '-1.2', step: '0.3', 'step-strictly': '' })
+    type(el, '0')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('0')
+    expect(input(el).value).toBe('0')
+  })
+
+  it('科学计数法小数位：step="1e-7" 从 0.1 步进一次 → 0.1000001（指数形式的小数位参与残渣收敛）', () => {
+    const el = mount({ value: '0.1', step: '1e-7' })
+    upBtn(el).click()
+    expect(el.getAttribute('value')).toBe('0.1000001')
+    expect(input(el).value).toBe('0.1000001')
+  })
+
+  it('科学计数法小数位护栏：step="1e-7" 从 0 连步 3 次 → 3e-7（指数形式解析不得回退）', () => {
+    const el = mount({ value: '0', step: '1e-7' })
+    upBtn(el).click()
+    upBtn(el).click()
+    upBtn(el).click()
+    expect(el.getAttribute('value')).toBe('3e-7')
+    expect(input(el).value).toBe('3e-7')
+  })
+
+  it('未开 step-strictly：手动键入 0.1234567890123456 失焦原样提交（步进修约不波及用户键入精度）', () => {
+    const el = mount({ step: '0.1' })
+    type(el, '0.1234567890123456')
+    commit(el)
+    expect(el.getAttribute('value')).toBe('0.1234567890123456')
+    expect(input(el).value).toBe('0.1234567890123456')
+  })
+})
+
 describe('OASInputNumber 空值语义（clearable）', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

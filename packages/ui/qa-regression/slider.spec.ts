@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { up, defocus, captureConsole, expectConsoleClean } from './helpers'
+import { up, defocus, captureConsole, expectConsoleClean, gotoFixture } from './helpers'
 import { renderToString } from '../../ssr/src/index.js'
 
 // —— SSR DSD 真水合回归的浏览器侧产物 ——
@@ -1221,4 +1221,32 @@ test('slider scrub：Shift 精调真拖比无修饰更细（同一像素位移�
   const fine = await el.evaluate((node) => Number(node.getAttribute('value')))
   expect(fine).toBe(52)
   expect(fine - 50, 'Shift 精调值变化应小于无修饰（同一像素位移）').toBeLessThan(plain - 50)
+})
+
+// ---- 精细刻度（超 4 位小数 step）：刻度值与位置互不重叠（直连 ESM dist）----
+
+test('slider 精细刻度：step=0.00005 show-stops 刻度值与位置互不重叠（不再被 4 位舍入吞并）', async ({ page }) => {
+  captureConsole(page)
+  const errors = await gotoFixture(page, {
+    body: '<oas-slider id="s-fine" min="0" max="0.001" step="0.00005" value="0.0002" show-stops></oas-slider>',
+    waitFor: ['oas-slider'],
+  })
+  await up(page, '#s-fine')
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('#s-fine') as HTMLElement & { shadowRoot: ShadowRoot }
+    const marks = [...el.shadowRoot.querySelectorAll<HTMLElement>('.mark')]
+    return marks.map((m) => ({ value: Number(m.getAttribute('data-value')), left: parseFloat(m.style.left) }))
+  })
+  expect(r, '刻度点数 = (max-min)/step + 1 = 21').toHaveLength(21)
+  const values = r.map((m) => m.value)
+  expect(new Set(values).size, '刻度值互不重叠（历史缺陷：toFixed(4) 把相邻刻度舍入成同值）').toBe(values.length)
+  const lefts = r.map((m) => m.left)
+  expect(new Set(lefts).size, '刻度位置互不重叠（可见反馈）').toBe(lefts.length)
+  for (let i = 1; i < values.length; i++) {
+    expect(values[i]!, `第 ${i} 个刻度严格递增`).toBeGreaterThan(values[i - 1]!)
+  }
+  expect(values[1], '首个非零刻度精确').toBe(0.00005)
+  expect(values[values.length - 1], '末端刻度精确落位').toBe(0.001)
+  await expectConsoleClean(page)
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

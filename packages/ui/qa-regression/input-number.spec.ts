@@ -4,7 +4,7 @@
 // 也被 width:100% 的 input 顶出输入框边框外（渲染在框外、与步进钮互相挤压）。
 
 import { test, expect } from '@playwright/test'
-import { up, defocus } from './helpers'
+import { up, defocus, gotoFixture } from './helpers'
 
 /** 读取 shadow 内 input 与叠加元素的相对几何（controls/clear/suffix 以 input 右缘为 0 点，prefix 以 input 左缘为 0 点） */
 async function rightStack(page: import('@playwright/test').Page, selector: string) {
@@ -242,4 +242,63 @@ test('input-number locale：静态 de-DE 实例与默认 locale 实例并存互�
     return el.shadowRoot!.querySelector<HTMLInputElement>('input')!.value
   })
   expect(plainVal, '默认 locale 实例不受 de-DE 缓存污染（value=1.5，若被 , 污染会显示 1,5）').toBe('1.5')
+})
+
+// ---- 浮点步进/吸附精确收敛（真实点击 + 键盘 + 失焦吸附，直连 ESM dist）----
+
+test('input-number 浮点步进：真实点击 + 与键盘 ArrowUp 后 attribute/property/回显精确 0.3，oas-change detail 精确', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body: '<oas-input-number id="fn-step" value="0.1" step="0.2"></oas-input-number><div id="fn-step-out"></div>',
+    waitFor: ['oas-input-number'],
+  })
+  await up(page, '#fn-step')
+  // demo 反馈通道：oas-change detail 写入输出区（用户可见反馈，非 console）
+  await page.evaluate(() => {
+    const el = document.querySelector('#fn-step')!
+    const out = document.querySelector('#fn-step-out')!
+    el.addEventListener('oas-change', (e) => {
+      out.textContent = `oas-change: ${String((e as CustomEvent).detail.value)}`
+    })
+  })
+  // 真实点击 shadow 内 + 按钮（历史缺陷：0.1 + 0.2 → 0.30000000000000004）
+  await page.locator('#fn-step button[part="up"]').click()
+  await expect(page.locator('#fn-step')).toHaveAttribute('value', '0.3')
+  const afterClick = await page.evaluate(() => {
+    const el = document.querySelector('#fn-step') as HTMLElement & { value: string; shadowRoot: ShadowRoot }
+    return {
+      prop: el.value,
+      attr: el.getAttribute('value'),
+      input: el.shadowRoot.querySelector<HTMLInputElement>('input')!.value,
+    }
+  })
+  expect(afterClick.prop, 'property 精确 0.3').toBe('0.3')
+  expect(afterClick.attr, 'attribute 精确 0.3').toBe('0.3')
+  expect(afterClick.input, '输入框回显精确 0.3').toBe('0.3')
+  await expect(page.locator('#fn-step-out'), 'oas-change detail 精确且可见反馈').toHaveText('oas-change: 0.3')
+  // 键盘 ArrowUp 走同一 stepBy 收敛路径：0.3 + 0.2 → 0.5
+  await page.locator('#fn-step input').click()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#fn-step')).toHaveAttribute('value', '0.5')
+  await expect(page.locator('#fn-step input')).toHaveValue('0.5')
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
+})
+
+test('input-number step-strictly 以 min 为吸附基点：真实键入 0.42 失焦 → 0.45（attribute 与回显一致）', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body: '<oas-input-number id="fn-strict" min="0.35" max="2" step="0.1" step-strictly value="0.42"></oas-input-number>',
+    waitFor: ['oas-input-number'],
+  })
+  await up(page, '#fn-strict')
+  const inner = page.locator('#fn-strict input')
+  await inner.click()
+  // 真实 fill 置脏再失焦 → 提交吸附（历史缺陷：0 基点吸附成 0.4）
+  await inner.fill('0.42')
+  await inner.blur()
+  await expect(page.locator('#fn-strict')).toHaveAttribute('value', '0.45')
+  await expect(inner).toHaveValue('0.45')
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })
