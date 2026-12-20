@@ -393,9 +393,14 @@ export class OASRadio extends OASFormElement {
     if (this.hasRendered) this.update()
   }
 
-  /** 组托管判定：collect() 打标的组内子项（FormData 由 oas-radio-group 唯一提交，子项不出 entry） */
+  /** 组托管判定：collect() 打标的组内子项（FormData 由 oas-radio-group 唯一提交，子项不出 entry）。
+   *  零属性 DOM 祖先兜底——collect 打标前的窗口期（SSR 快照不带标记 / 挂载瞬间）也不误以
+   *  独立 radio 身份提交：light DOM 子项走 closest，options 通道渲染在组 shadow 内的子项走 shadow host */
   private isGroupManaged(): boolean {
-    return this.hasAttribute('data-group-managed')
+    if (this.hasAttribute('data-group-managed')) return true
+    if (this.closest('oas-radio-group') !== null) return true
+    const root = this.getRootNode()
+    return root instanceof ShadowRoot && root.host?.tagName === 'OAS-RADIO-GROUP'
   }
 
   /**

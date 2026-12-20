@@ -269,14 +269,13 @@ export class OASRadioGroup extends OASFormElement {
     }
     this.prevManaged = new Set(this.items)
     for (const r of this.items) {
-      // 组托管标记（T77 FormData 去重）：组内子 <oas-radio> 由本组作为唯一表单提交者
-      // （getFormValue 命中标记返回 null，不再把组内互斥 name 泄漏进 new FormData(form)）
-      r.toggleAttribute('data-group-managed', true)
-      // 互斥 name 不进 SSR 快照（groupName 为运行时自增唯一值，写进快照会让同属性两次渲染
-      // 不可复现）：SSR 段跳过，水合后写真实 name 恢复互斥与表单提交。禁 JS 的真实损失：
-      // 同组失去原生同名互斥（可多选），且子项 name 缺省 → 值不随原生表单提交——
-      // input/label 原生点击与键盘仍可用；依赖禁 JS 提交/互斥的表单请在服务端校验
-      if (!isSsrRuntime()) r.setAttribute('name', this.groupName)
+      // 组托管标记（T77 FormData 去重）+ 组内互斥 name：均为纯客户端运行时标记，同守卫跳过 SSR——
+      // collect 在 SSR renderToString 时也会执行，写进快照会破坏属性契约与确定性（SSR 回归）。
+      // 禁 JS 时子项不随原生表单提交（由服务端校验）；水合后写真实标记与 name 恢复去重与互斥
+      if (!isSsrRuntime()) {
+        r.toggleAttribute('data-group-managed', true)
+        r.setAttribute('name', this.groupName)
+      }
       r.toggleAttribute('checked', r.getAttribute('value') === value)
       // 组级下发走 data-group-*（与子项显式属性分立，不互相覆盖）
       r.toggleAttribute('data-group-disabled', groupDisabled)

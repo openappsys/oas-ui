@@ -991,6 +991,30 @@ describe('OASRadio 组托管表单去重', () => {
   })
 })
 
+it('SSR 运行时 collect 不写 data-group-managed / name（快照确定性契约），祖先兜底仍判组托管', () => {
+  // collect 在 SSR renderToString 时也会执行：客户端运行时标记（托管标记 / 组内互斥 name）
+  // 写进 SSR HTML 快照会破坏属性契约与确定性（T77 回归）——SSR 阶段两者均跳过；
+  // 禁 JS 时子项不随原生表单提交（由服务端校验），水合后写真实标记与 name 恢复去重与互斥
+  const w = window as Window & { __OAS_SSR__?: boolean }
+  w.__OAS_SSR__ = true
+  try {
+    const g = document.createElement('oas-radio-group')
+    g.setAttribute('name', 'gender')
+    g.setAttribute('value', 'm')
+    g.innerHTML = '<oas-radio value="m" checked></oas-radio>'
+    document.body.appendChild(g)
+    const r = g.querySelector('oas-radio') as OASRadio
+    expect(r.hasAttribute('data-group-managed'), 'SSR 快照不含客户端托管标记').toBe(false)
+    expect(r.hasAttribute('name'), 'SSR 快照不含组内互斥 name').toBe(false)
+    // 零属性 DOM 祖先兜底：打标前的窗口期也不误以独立 radio 身份提交
+    expect((r as unknown as { isGroupManaged(): boolean }).isGroupManaged(), 'DOM 祖先兜底仍判组托管').toBe(true)
+    expect((r as unknown as { getFormValue(): string | null }).getFormValue(), 'SSR 下仍不误提交').toBeNull()
+  } finally {
+    delete w.__OAS_SSR__
+    document.body.innerHTML = ''
+  }
+})
+
 describe('OASRadioGroup 表单集成', () => {
   function mountGroup(html: string, attrs: Record<string, string> = {}): OASRadioGroup {
     const g = document.createElement('oas-radio-group') as OASRadioGroup
