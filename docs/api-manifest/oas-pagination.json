@@ -115,12 +115,12 @@
   "methods": [],
   "events": [
     {
-      "name": "oas-before-change",
-      "detail": "{ page }"
+      "name": "oas-change",
+      "detail": "{ page, pageSize } | { page } | { page: 1, pageSize }"
     },
     {
-      "name": "oas-change",
-      "detail": "{ page } | { page: 1, pageSize } | { page, pageSize }"
+      "name": "oas-before-change",
+      "detail": "{ page }"
     }
   ],
   "slots": [

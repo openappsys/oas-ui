@@ -405,7 +405,7 @@ onMounted(() => {
 | 事件 | 说明 |
 | --- | --- |
 | `oas-before-change` | 翻页/跳转前派发，可 preventDefault 取消本次变更（切换每页条数不派发）；链接模式下同时阻止原生导航，`detail: { page }` |
-| `oas-change` | 翻页 `{ page }`；切换每页条数 `{ page: 1, pageSize }`；快速跳转 `{ page, pageSize }`，`detail: { page } \| { page: 1, pageSize } \| { page, pageSize }` |
+| `oas-change` | 翻页 `{ page }`；切换每页条数 `{ page: 1, pageSize }`；快速跳转 `{ page, pageSize }`，`detail: { page, pageSize } \| { page } \| { page: 1, pageSize }` |
 
 #### 插槽
 

@@ -297,10 +297,10 @@ export class OASPagination extends OASElement {
   /**
    * current 越界归一化：视图已按钳制值渲染，微任务回写 current 属性并补发一次 oas-change，
    * 让受控宿主（按 oas-change 拉取数据）在外部设错 current 或筛选收缩 total 后同步页码。
-   * 快照复核防覆盖宿主同帧新值；setAttribute 嵌套 update 时 rawCurrent===current 天然终止递归。
+   * 快照复核防覆盖宿主同帧新值；setAttribute 嵌套 update 时 rawCurrent===page 天然终止递归。
    */
-  private scheduleClampCurrent(rawCurrent: number, current: number, pageCount: number, pageSize: number): void {
-    const key = `${rawCurrent}|${current}|${pageCount}|${pageSize}`
+  private scheduleClampCurrent(rawCurrent: number, page: number, pageCount: number, pageSize: number): void {
+    const key = `${rawCurrent}|${page}|${pageCount}|${pageSize}`
     if (this.clampScheduledKey === key) return
     this.clampScheduledKey = key
     const seq = this.clampSeq
@@ -314,8 +314,8 @@ export class OASPagination extends OASElement {
       const nowPageCount = Math.max(1, Math.ceil(Math.max(1, rawTotal) / nowPageSize))
       const nowRaw = Number(this.getAttr('current', '1')) || 1
       if (nowRaw === rawCurrent && nowPageCount === pageCount && nowPageSize === pageSize) {
-        this.setAttribute('current', String(current))
-        this.emit('change', { page: current, pageSize })
+        this.setAttribute('current', String(page))
+        this.emit('change', { page, pageSize })
       }
     })
   }
