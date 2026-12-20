@@ -2588,3 +2588,119 @@ describe('OASSlider DSD 真水合（收养 SSR 节点）与缺省值', () => {
     expect(r.getAttribute('aria-valuenow')).toBe('10')
   })
 })
+
+// ---------------------------------------------------------------------------
+// 原生表单集成（T77）：OASSlider 接入 OASFormElement——FormData 按模式收集
+// （单把手 name=值字符串；range 双把手 name-start/name-end；多把手同名多条），
+// required 走原生校验链，form.reset 恢复基线不派发事件。
+// ---------------------------------------------------------------------------
+
+describe('OASSlider 原生表单集成', () => {
+  const fakeInternals = (el: OASSlider) => {
+    const fake = { setFormValue: vi.fn(), setValidity: vi.fn(), labels: null, form: null }
+    ;(el as unknown as { internals_: unknown }).internals_ = fake
+    return fake
+  }
+
+  /** 以受控 value 触发一次 update（attributeChangedCallback → update → syncFormValue） */
+  const resync = (el: OASSlider, value: string) => {
+    el.setAttribute('value', value)
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('单把手：getFormValue 返回当前值字符串（未渲染返回 null）', () => {
+    const el = mount({ name: 'volume', value: '40' })
+    expect((el as unknown as { getFormValue(): string | FormData | null }).getFormValue()).toBe('40')
+    const bare = new (el.constructor as typeof OASSlider)()
+    expect(
+      (bare as unknown as { getFormValue(): string | FormData | null }).getFormValue(),
+      '未渲染（无把手）返回 null',
+    ).toBeNull()
+  })
+
+  it('初始化与受控写入经 syncFormValue 同步（fakeInternals 断言）', () => {
+    const el = mount({ name: 'volume', value: '40' })
+    const fake = fakeInternals(el)
+    resync(el, '55')
+    expect(fake.setFormValue).toHaveBeenLastCalledWith('55')
+  })
+
+  it('用户拖动把手置脏并同步 FormData（setFormValue 收新值）', () => {
+    const el = mount({ name: 'volume', value: '40' })
+    const fake = fakeInternals(el)
+    const thumb = byRole(el, 'range')
+    thumb.value = '60'
+    thumb.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(fake.setFormValue).toHaveBeenLastCalledWith('60')
+    expect((el as unknown as { valueDirty: boolean }).valueDirty, '用户交互置脏').toBe(true)
+  })
+
+  it('range 双把手：FormData 含 name-start / name-end 两条 entry（PRD 范围惯例）', () => {
+    const el = mount({ name: 'r', range: '', value: '[20,80]' })
+    const fake = fakeInternals(el)
+    resync(el, '[20,80]')
+    const last = fake.setFormValue.mock.calls.at(-1)?.[0] as FormData
+    expect(last, 'range 模式提交 FormData').toBeInstanceOf(FormData)
+    expect([...last.entries()]).toEqual([
+      ['r-start', '20'],
+      ['r-end', '80'],
+    ])
+  })
+
+  it('多把手（>2）：FormData 同名多条 entry', () => {
+    const el = mount({ name: 'n', value: '[10,50,90]' })
+    const fake = fakeInternals(el)
+    resync(el, '[10,50,90]')
+    const last = fake.setFormValue.mock.calls.at(-1)?.[0] as FormData
+    expect(last).toBeInstanceOf(FormData)
+    expect([...last.entries()]).toEqual([
+      ['n', '10'],
+      ['n', '50'],
+      ['n', '90'],
+    ])
+  })
+
+  it('required：有效值不触发 valueMissing（校验链同步走 setValidity({})）', () => {
+    const el = mount({ name: 'volume', value: '40', required: '' })
+    const fake = fakeInternals(el)
+    resync(el, '40')
+    expect(fake.setValidity).toHaveBeenLastCalledWith({})
+  })
+
+  it('formResetCallback：恢复 value 基线、刷新把手、不派发 input/change', () => {
+    const el = mount({ name: 'volume', value: '40' })
+    const events: string[] = []
+    el.addEventListener('oas-input', () => events.push('input'))
+    el.addEventListener('oas-change', () => events.push('change'))
+    // 用户拖动置脏（自身派发 oas-input）
+    const thumb = byRole(el, 'range')
+    thumb.value = '70'
+    thumb.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(el.getAttribute('value')).toBe('70')
+    const eventsBeforeReset = events.length
+    // reset：恢复基线
+    ;(el as unknown as { formResetCallback(): void }).formResetCallback()
+    expect(el.getAttribute('value'), 'reset 恢复 value 基线').toBe('40')
+    expect(byRole(el, 'range').value, '内部把手刷新').toBe('40')
+    expect(events.length, 'reset 不派发 input/change').toBe(eventsBeforeReset)
+    expect((el as unknown as { valueDirty: boolean }).valueDirty, 'reset 清脏').toBe(false)
+  })
+
+  it('observedAttributes 观察 name/required 且不冗余观察 form（对齐 FACE 先例）', () => {
+    expect(OASSlider.observedAttributes).toContain('name')
+    expect(OASSlider.observedAttributes).toContain('required')
+    expect(OASSlider.observedAttributes).not.toContain('form')
+  })
+
+  it('innerControl 返回首个把手 input（label 点击聚焦）', () => {
+    const el = mount({ name: 'volume', value: '40' })
+    expect((el as unknown as { innerControl: HTMLElement | null }).innerControl).toBe(byRole(el, 'range'))
+  })
+})

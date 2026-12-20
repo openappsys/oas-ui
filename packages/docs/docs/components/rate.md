@@ -289,7 +289,9 @@ onMounted(() => {
 | `icons` | 逐值图标 JSON 数组（每值可配不同图标，如笑脸分级 😞😞😐😄😄；property 通道亦可赋数组） | `string[] \| null` | — |
 | `locale` | 分值格式化（show-score 文本）的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）；运行时切换即时重建格式化器 | — | — |
 | `max` | 星星数量 | `string` | `5` |
+| `name` | 原生表单字段名（FormData 提交的 key，提交当前分值数字串；无 name 不提交） | — | — |
 | `readonly` | 只读（独立于 disabled：不可交互、正常显示、仍随表单提交） | `boolean` | — |
+| `required` | 必填标记（分值为 0（未评分）时驱动原生校验链 valueMissing；不透传内层控件） | `boolean` | — |
 | `score-template` | 分值模板串，`{value}` 占位（如 `"{value} 分"`），优先于 show-text | `string` | `{value}` |
 | `show-score` | 只读场景显示分值（配 score-template） | `boolean` | — |
 | `show-text` | 显示当前分值对应文案（texts） | `boolean` | — |

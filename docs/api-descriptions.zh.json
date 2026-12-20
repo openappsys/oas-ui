@@ -3958,6 +3958,8 @@
   },
   "oas-rate": {
     "attrs": {
+      "name": "原生表单字段名（FormData 提交的 key，提交当前分值数字串；无 name 不提交）",
+      "required": "必填标记（分值为 0（未评分）时驱动原生校验链 valueMissing；不透传内层控件）",
       "allow-clear": "点击已选中的同一颗星时清空为 `0`",
       "allow-half": "允许半星",
       "disabled": "禁用",
@@ -4519,6 +4521,8 @@
   },
   "oas-slider": {
     "attrs": {
+      "name": "原生表单字段名（FormData 提交的 key；range 模式拆为 `name-start` / `name-end` 两条 entry，多把手为同名多条；无 name 不提交）",
+      "required": "必填标记（未渲染/无有效值时驱动原生校验链 valueMissing；不透传内层把手）",
       "disabled": "禁用",
       "marks": "刻度：JSON 对象 `{\"0\":\"0°C\"}`（值→标签）或 JSON 数组 `[0,26,60]`（也可为 `{\"value\":26,\"label\":\"26°C\"}`）；刻度点与标签显示在轨道下方，值经过处高亮；`reverse` 下位置镜像",
       "max": "范围",

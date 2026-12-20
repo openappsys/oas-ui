@@ -393,14 +393,28 @@ export class OASRadio extends OASFormElement {
     if (this.hasRendered) this.update()
   }
 
-  /** 表单值快照：选中才提交（value 属性为提交值，缺省 'on' 与原生一致）；未选中提交 null */
+  /** 组托管判定：collect() 打标的组内子项（FormData 由 oas-radio-group 唯一提交，子项不出 entry） */
+  private isGroupManaged(): boolean {
+    return this.hasAttribute('data-group-managed')
+  }
+
+  /**
+   * 表单值快照：选中才提交（value 属性为提交值，缺省 'on' 与原生一致）；未选中提交 null。
+   * 组托管子项恒返回 null——组内互斥 name 由 oas-radio-group 统一下发，若子项照常提交会与
+   * 组 value 重复出 entry（oas-radio-group-N=值 泄漏进 new FormData(form)）；独立使用
+   * （不在组内、无托管标记）保持原有提交语义不变。
+   */
   protected override getFormValue(): string | null {
+    if (this.isGroupManaged()) return null
     if (!this.hasAttr('checked')) return null
     return this.getAttr('value', '') || 'on'
   }
 
-  /** 表单 reset：恢复 checked 属性初始选中态，不派发事件（与原生 reset 一致） */
+  /** 表单 reset：组托管子项早退——恢复权归组（组的 resetFormValue 恢复 value 基线后经
+      collect 下发选中态），子项若再恢复自身 initialChecked 会与组基线打架（form.reset
+      逐元素回调顺序不保证）。独立子项照常恢复自身初始 checked。 */
   protected override resetFormValue(): void {
+    if (this.isGroupManaged()) return
     // 恢复初始基线并清脏（与原生 reset 同步清除 dirty checkedness 一致）
     this.checkedDirty = false
     this.toggleAttribute('checked', this.initialChecked)

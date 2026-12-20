@@ -94,6 +94,15 @@
       "observed": true
     },
     {
+      "name": "name",
+      "observed": true
+    },
+    {
+      "name": "required",
+      "type": "boolean",
+      "observed": true
+    },
+    {
       "name": "locale",
       "observed": true
     }

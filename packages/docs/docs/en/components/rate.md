@@ -289,7 +289,9 @@ onMounted(() => {
 | `icons` | Per-value icons as a JSON array (a different icon per value, e.g. grading 😞😞😐😄😄; arrays may also be assigned via property) | `string[] \| null` | — |
 | `locale` | Effective locale for score formatting (show-score text): own attribute > config-provider > global locale (invalid tags fall back safely, no throw); the formatter rebuilds immediately on runtime changes | — | — |
 | `max` | Number of stars | `string` | `5` |
+| `name` | Form field name (key for native FormData submission, emitting the current score as a numeric string; skipped when name is absent) | — | — |
 | `readonly` | Read-only (independent of disabled: non-interactive, normally displayed, still submitted with the form) | `boolean` | — |
+| `required` | Required marker (drives the native valueMissing validation chain when the score is 0, i.e. unrated; not passed through to the inner control) | `boolean` | — |
 | `score-template` | Score template string with a `{value}` placeholder (e.g. `"{value} points"`); takes precedence over show-text | `string` | `{value}` |
 | `show-score` | Show the numeric score in read-only scenarios (pair with score-template) | `boolean` | — |
 | `show-text` | Show the text for the current value (texts) | `boolean` | — |

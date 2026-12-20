@@ -1,4 +1,5 @@
 ﻿import { OASElement } from '@oas-ui/core/oas-element'
+import { OASFormElement } from '@oas-ui/core/form-element'
 import { isRtl } from '../../shared/direction.js'
 import { beginScrub, scrubValueAt, roundToPrecision, type ScrubAnchor, SCRUB_PX_PER_STEP } from '../../shared/scrub.js'
 import { cloneSlotContent, slotContentSignature } from '../../shared/slot-template.js'
@@ -647,7 +648,7 @@ input:disabled {
 }
 `
 
-export class OASSlider extends OASElement {
+export class OASSlider extends OASFormElement {
   static override get observedAttributes(): string[] {
     return [
       'value',
@@ -674,6 +675,10 @@ export class OASSlider extends OASElement {
       'large-step',
       'label',
       'labels',
+      // 原生表单集成（T77）：FormData 收集 / required 校验链（form 关联由 ElementInternals
+      // 原生处理，FACE 先例——16 个既有 OASFormElement 子类均不观察 'form'）
+      'name',
+      'required',
       // 专业密度批：数值 scrub 开关（默认开，"false" 关）+ 双击复位 + 专业属性
       'scrub',
       'reset-value',
@@ -782,6 +787,10 @@ export class OASSlider extends OASElement {
   } | null = null
   /** tooltip 格式化函数（JS property 通道，优先于 format 模板串） */
   private _formatTooltip: ((value: number) => string | number | null | undefined) | null = null
+  /** 表单 reset 基线：初始渲染/受控写入（非脏）跟随 value 属性刷新；用户交互置脏后冻结（PRD reset 语义） */
+  private initialValue: string | null = null
+  /** 用户交互脏标记：拖动/键盘/数字框输入/scrub 置脏，form.reset 恢复基线并清除 */
+  private valueDirty = false
 
   /** 宿主框架（Vue/React）以对象/数组赋值时走 property setter，反射到 attribute 统一解析链路 */
   get marks(): string {
@@ -1098,6 +1107,65 @@ export class OASSlider extends OASElement {
     this.syncOverlay()
     this.syncMarks()
     this.ensureLegacySlots()
+    // 原生表单数据 + 校验链同步（form-associated；无 name 时浏览器自动不提交）。
+    // 非脏时刷新 reset 基线（受控 value 写入跟随；用户交互置脏后基线冻结，PRD reset 语义）
+    if (!this.valueDirty) this.initialValue = this.getAttr('value', '')
+    this.syncFormValue()
+    this.syncValidity()
+  }
+
+  /** 表单集成：label 点击聚焦的真实控件 = 首个把手 input */
+  protected override get innerControl(): HTMLElement | null {
+    return this.thumbs[0] ?? null
+  }
+
+  /**
+   * 表单值快照（form-associated，T77）：按模式收集——
+   * - 单把手：当前值字符串；
+   * - range 双把手：`name-start` / `name-end` 两条 entry 的 FormData（PRD 范围惯例，
+   *   与 date/time 范围模式同款）；
+   * - 多把手（>2）：同名多条 entry 的 FormData（多值惯例，对齐 multiple select）；
+   * - 未渲染（无把手）：null（FormData 不含此项）。
+   * 无 `name` 时浏览器自动不提交（FACE 规范），组件无需自行判断。
+   */
+  protected override getFormValue(): string | FormData | null {
+    if (!this.thumbs.length) return null
+    const name = this.getAttr('name', '')
+    if (this.isMulti()) {
+      const values = this.currentValues()
+      const fd = new FormData()
+      if (this.hasAttr('range') && values.length === 2) {
+        fd.append(`${name}-start`, String(values[0]))
+        fd.append(`${name}-end`, String(values[1]))
+      } else {
+        for (const v of values) fd.append(name, String(v))
+      }
+      return fd
+    }
+    return String(this.thumbs[0]?.value ?? 0)
+  }
+
+  /** 必填未满足：required 且表单值为 null（未渲染；slider 恒有值语义，常规表单下不触发） */
+  private requiredMissing(): boolean {
+    if (!this.hasAttr('required')) return false
+    return this.getFormValue() === null
+  }
+
+  /** 原生校验链同步：required 且值为空 → valueMissing（flag 为 true 时 message 按 Chromium 契约必须非空） */
+  private syncValidity(): void {
+    if (this.requiredMissing()) {
+      this.setValidity({ valueMissing: true }, this.t('form.valueMissing'))
+    } else {
+      this.setValidity({})
+    }
+  }
+
+  /** 表单 reset：恢复 value 基线（受控写入触发 update 刷新把手与 FormData），清脏、不派发事件 */
+  protected override resetFormValue(): void {
+    this.valueDirty = false
+    if (this.initialValue === null) this.removeAttribute('value')
+    else this.setAttribute('value', this.initialValue)
+    if (this.hasRendered) this.update()
   }
 
   /** label 点击聚焦委托：把焦点交给 shadow 内主滑块（配合 oas-form-item 的 label 点击代理） */
@@ -1941,6 +2009,9 @@ export class OASSlider extends OASElement {
    * 写回触发的 attributeChangedCallback → update() 为幂等同步（值相同无循环、不再 emit）。
    */
   private syncValueAttr(): void {
+    // 用户交互写回（拖动/键盘/数字框提交/scrub）：置脏冻结 reset 基线（须在 setAttribute 之前，
+    // 防止 attributeChangedCallback → update 把基线刷成交互值）
+    this.valueDirty = true
     if (this.isMulti()) {
       this.setAttribute('value', JSON.stringify(this.currentValues()))
     } else if (this.thumbs[0]) {

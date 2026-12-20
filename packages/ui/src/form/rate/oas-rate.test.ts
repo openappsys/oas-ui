@@ -818,3 +818,73 @@ describe('OASRate 分值格式化的有效 locale', () => {
     expect(textOf(el).textContent).toBe('3.5')
   })
 })
+
+// ---------------------------------------------------------------------------
+// 原生表单集成（T77）：OASRate 接入 OASFormElement——FormData 提交当前分值字符串，
+// required 走原生校验链，form.reset 恢复基线不派发事件。
+// ---------------------------------------------------------------------------
+
+describe('OASRate 原生表单集成', () => {
+  const fakeInternals = (el: OASRate) => {
+    const fake = { setFormValue: vi.fn(), setValidity: vi.fn(), labels: null, form: null }
+    ;(el as unknown as { internals_: unknown }).internals_ = fake
+    return fake
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('getFormValue 返回当前分值字符串（与 value getter 一致）', () => {
+    const el = mount({ name: 'stars', value: '3' })
+    expect((el as unknown as { getFormValue(): string | null }).getFormValue()).toBe('3')
+  })
+
+  it('初始化与用户点星经 syncFormValue 同步（fakeInternals 断言）', () => {
+    const el = mount({ name: 'stars', value: '3' })
+    const fake = fakeInternals(el)
+    // 用户点第 5 颗星（置脏 + 写 value + update → syncFormValue）
+    stars(el)[4]!.click()
+    expect(fake.setFormValue).toHaveBeenLastCalledWith('5')
+    expect((el as unknown as { valueDirty: boolean }).valueDirty, '用户交互置脏').toBe(true)
+  })
+
+  it('required：有值不触发 valueMissing（校验链同步走 setValidity({})）', () => {
+    const el = mount({ name: 'stars', value: '3', required: '' })
+    const fake = fakeInternals(el)
+    // 点第 4 颗（值变化 3→4 触发 update → syncFormValue/syncValidity；点同值星为 no-op）
+    stars(el)[3]!.click()
+    expect(fake.setValidity).toHaveBeenLastCalledWith({})
+  })
+
+  it('formResetCallback：恢复 value 基线、不派发 change', () => {
+    const el = mount({ name: 'stars', value: '3' })
+    const changes: unknown[] = []
+    el.addEventListener('oas-change', (e) => changes.push((e as CustomEvent).detail))
+    // 用户点第 5 颗星（置脏，自身派发 change {value:5}）
+    stars(el)[4]!.click()
+    expect(el.getAttribute('value')).toBe('5')
+    const changesBeforeReset = changes.length
+    // reset：恢复基线
+    ;(el as unknown as { formResetCallback(): void }).formResetCallback()
+    expect(el.getAttribute('value'), 'reset 恢复 value 基线').toBe('3')
+    expect(el.value).toBe(3)
+    expect(changes.length, 'reset 不派发 change').toBe(changesBeforeReset)
+    expect((el as unknown as { valueDirty: boolean }).valueDirty, 'reset 清脏').toBe(false)
+  })
+
+  it('observedAttributes 观察 name/required 且不冗余观察 form（对齐 FACE 先例）', () => {
+    expect(OASRate.observedAttributes).toContain('name')
+    expect(OASRate.observedAttributes).toContain('required')
+    expect(OASRate.observedAttributes).not.toContain('form')
+  })
+
+  it('innerControl 返回 .slider（label 点击聚焦）', () => {
+    const el = mount({ name: 'stars', value: '3' })
+    expect((el as unknown as { innerControl: HTMLElement | null }).innerControl).toBe(sliderOf(el))
+  })
+})

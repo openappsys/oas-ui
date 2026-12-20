@@ -914,3 +914,122 @@ describe('OASRadio value property（公开读/写通道）', () => {
     expect(Object.hasOwn(el, 'value')).toBe(false)
   })
 })
+
+// ---------------------------------------------------------------------------
+// 组托管表单去重（T77）：组内子 <oas-radio> 由 oas-radio-group 作为唯一表单提交者——
+// 组 collect() 打 data-group-managed 标记，子项 getFormValue() 命中标记返回 null，
+// 不再把组内互斥 name（oas-radio-group-N）泄漏进 new FormData(form)；独立使用的
+// <oas-radio name="x" checked> 保持原有 x=y 提交语义；组托管子项 reset 恢复权归组
+// （form.reset 逐元素回调时不得覆盖组 value 基线下发的选中态）。
+// ---------------------------------------------------------------------------
+
+describe('OASRadio 组托管表单去重', () => {
+  const fakeInternals = (el: OASRadio) => {
+    const fake = { setFormValue: vi.fn(), setValidity: vi.fn(), labels: null, form: null }
+    ;(el as unknown as { internals_: unknown }).internals_ = fake
+    return fake
+  }
+
+  function mountGroup(html: string, attrs: Record<string, string> = {}): OASRadioGroup {
+    const g = document.createElement('oas-radio-group') as OASRadioGroup
+    for (const [k, v] of Object.entries(attrs)) g.setAttribute(k, v)
+    g.innerHTML = html
+    document.body.appendChild(g)
+    return g
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('组内子项打 data-group-managed 标记且 getFormValue() 返回 null（groupName 不泄漏进 FormData）', () => {
+    const g = mountGroup('<oas-radio value="m" checked></oas-radio><oas-radio value="f"></oas-radio>', {
+      name: 'gender',
+      value: 'm',
+    })
+    const radios = g.querySelectorAll('oas-radio')
+    expect(radios.length).toBe(2)
+    for (const r of radios) {
+      expect(r.hasAttribute('data-group-managed'), '组托管标记在场').toBe(true)
+      expect((r as unknown as { getFormValue(): string | null }).getFormValue(), '组内子项不提交').toBeNull()
+    }
+  })
+
+  it('组内子项的 FormData 通道收到 null（syncFormValue 经 fakeInternals 断言）', () => {
+    const g = mountGroup('<oas-radio value="m" checked></oas-radio>', { name: 'gender', value: 'm' })
+    const first = g.querySelector('oas-radio') as OASRadio
+    const fake = fakeInternals(first)
+    first.setAttribute('value', 'm') // 触发 attributeChangedCallback → update → syncFormValue
+    expect(fake.setFormValue).toHaveBeenLastCalledWith(null)
+  })
+
+  it('独立 radio（不在组内）保持 checked 提交语义（x=y）', () => {
+    const r = mountRadio({ name: 'x', value: 'y', checked: '' })
+    const fake = fakeInternals(r)
+    expect(r.hasAttribute('data-group-managed'), '独立子项无组托管标记').toBe(false)
+    r.setAttribute('checked', '') // 触发 update → syncFormValue
+    expect(fake.setFormValue).toHaveBeenLastCalledWith('y')
+  })
+
+  it('组托管子项 formResetCallback 早退（恢复权归组，不覆盖组 value 基线下发的选中态）', () => {
+    // 子项初始 checked（initialChecked=true），但组 value 基线指向 f → collect 下发 m 为 unchecked
+    const g = mountGroup('<oas-radio value="m" checked></oas-radio><oas-radio value="f" checked></oas-radio>', {
+      name: 'gender',
+      value: 'f',
+    })
+    const m = g.querySelector<HTMLElement>('oas-radio[value="m"]')!
+    // 组基线下发后 m 未选中（同名互斥）
+    expect(m.hasAttribute('checked'), '组基线下发：m 未选中').toBe(false)
+    ;(m as unknown as { formResetCallback(): void }).formResetCallback()
+    expect(m.hasAttribute('checked'), '组托管子项 reset 不恢复自身 initialChecked（否则与组 value 基线打架）').toBe(
+      false,
+    )
+  })
+})
+
+describe('OASRadioGroup 表单集成', () => {
+  function mountGroup(html: string, attrs: Record<string, string> = {}): OASRadioGroup {
+    const g = document.createElement('oas-radio-group') as OASRadioGroup
+    for (const [k, v] of Object.entries(attrs)) g.setAttribute(k, v)
+    g.innerHTML = html
+    document.body.appendChild(g)
+    return g
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('组 getFormValue：有选中返回选中值、无选中返回 null（FormData 零 entry）', () => {
+    const g = mountGroup('<oas-radio value="m" checked></oas-radio>', { name: 'gender', value: 'm' })
+    expect((g as unknown as { getFormValue(): string | null }).getFormValue()).toBe('m')
+    const g2 = mountGroup('<oas-radio value="m"></oas-radio>', { name: 'gender' })
+    expect((g2 as unknown as { getFormValue(): string | null }).getFormValue(), '无选中提交 null').toBeNull()
+  })
+
+  it('组 formResetCallback：恢复 value 基线并重下发子项选中态', () => {
+    const g = mountGroup('<oas-radio value="m"></oas-radio><oas-radio value="f"></oas-radio>', {
+      name: 'gender',
+      value: 'f',
+    })
+    const m = g.querySelector<HTMLElement>('oas-radio[value="m"]')!
+    const f = g.querySelector<HTMLElement>('oas-radio[value="f"]')!
+    // 用户选中 m（置脏 + 组 value 同步）
+    m.querySelector === null // noop 保类型
+    ;(m as unknown as { shadowRoot: ShadowRoot }).shadowRoot?.querySelector('input')?.click()
+    expect(g.getAttribute('value')).toBe('m')
+    // reset：恢复基线 f
+    ;(g as unknown as { formResetCallback(): void }).formResetCallback()
+    expect(g.getAttribute('value'), '组 reset 恢复 value 基线').toBe('f')
+    expect(f.hasAttribute('checked'), '基线子项恢复选中').toBe(true)
+    expect(m.hasAttribute('checked'), '非基线子项未选中').toBe(false)
+  })
+})

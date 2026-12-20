@@ -104,6 +104,8 @@ export class OASRadioGroup extends OASFormElement {
   private groupName = `oas-radio-group-${++radioGroupCounter}`
   /** 已挂 oas-change 监听的子项（去重，修复 collect 重复挂监听机制债） */
   private boundItems = new WeakSet<OASRadio>()
+  /** 上轮组托管子项集合（移出组的子项摘除 data-group-managed 标记，见 collect） */
+  private prevManaged = new Set<OASRadio>()
   /** options 原文缓存（增量渲染比对） */
   private lastOptionsRaw: string | null = null
   /** 焦点在组内（子项间转移不派发 oas-focus/oas-blur） */
@@ -261,7 +263,15 @@ export class OASRadioGroup extends OASFormElement {
     const groupSize = normalizeChoice(this.injectValue('size', ''), '', VALID_SIZES)
     const groupStatus = normalizeChoice(this.getAttr('status', ''), '', VALID_STATUSES)
     this.items = this.collectItems()
+    // 组托管标记清理：移出组的子项摘除标记（否则独立使用时仍被 getFormValue 判为托管而拒绝提交）
+    for (const prev of this.prevManaged) {
+      if (!this.items.includes(prev)) prev.removeAttribute('data-group-managed')
+    }
+    this.prevManaged = new Set(this.items)
     for (const r of this.items) {
+      // 组托管标记（T77 FormData 去重）：组内子 <oas-radio> 由本组作为唯一表单提交者
+      // （getFormValue 命中标记返回 null，不再把组内互斥 name 泄漏进 new FormData(form)）
+      r.toggleAttribute('data-group-managed', true)
       // 互斥 name 不进 SSR 快照（groupName 为运行时自增唯一值，写进快照会让同属性两次渲染
       // 不可复现）：SSR 段跳过，水合后写真实 name 恢复互斥与表单提交。禁 JS 的真实损失：
       // 同组失去原生同名互斥（可多选），且子项 name 缺省 → 值不随原生表单提交——

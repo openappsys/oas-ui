@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { OASFormElement } from '@oas-ui/core/form-element'
 import { isRtl } from '../../shared/direction.js'
 // 复用 oas-tooltip 作为逐星提示浮层（浅集成：virtual 点定位，确保其已注册）
 import '../../feedback/tooltip/index.js'
@@ -161,7 +162,7 @@ const STYLE = `
 }
 `
 
-export class OASRate extends OASElement {
+export class OASRate extends OASFormElement {
   static override get observedAttributes(): string[] {
     return [
       'dir',
@@ -185,6 +186,10 @@ export class OASRate extends OASElement {
       'icons',
       'highlight-selected-only',
       'tooltips',
+      // 原生表单集成（T77）：FormData 收集 / required 校验链（form 关联由 ElementInternals
+      // 原生处理，FACE 先例——16 个既有 OASFormElement 子类均不观察 'form'）
+      'name',
+      'required',
       // 分值格式化（show-score 文本）的生效 locale：自身属性 > config-provider locale > 全局
       // locale（resolveElementLocale 链，非法标签安全回落）。缺省 '' = 跟随链路；运行时切换
       // 后 formatScore 按 locale 重建 Intl.NumberFormat（缓存键控，不滞留旧格式）
@@ -199,6 +204,10 @@ export class OASRate extends OASElement {
   private starEls: HTMLElement[] = []
   /** hover 填充预览值（null = 未悬停）；预览不提交 value */
   private hoverValue: number | null = null
+  /** 表单 reset 基线：初始渲染/受控写入（非脏）跟随 value 属性刷新；用户点星/键盘置脏后冻结 */
+  private initialValue: string | null = null
+  /** 用户交互脏标记：点星/键盘/清除置脏，form.reset 恢复基线并清除 */
+  private valueDirty = false
   /** 触屏拖拽状态：dragging 进行中 / dragMoved 越过 slop 阈值 / suppressClick 吞掉拖拽后的合成 click */
   private dragging = false
   private dragMoved = false
@@ -383,6 +392,45 @@ export class OASRate extends OASElement {
     else this.slider.removeAttribute('aria-valuetext')
 
     this.reconcileTooltip()
+
+    // 原生表单数据 + 校验链同步（form-associated；无 name 时浏览器自动不提交）。
+    // 非脏时刷新 reset 基线（受控 value 写入跟随；用户点星/键盘置脏后基线冻结，PRD reset 语义）
+    if (!this.valueDirty) this.initialValue = this.getAttr('value', '')
+    this.syncFormValue()
+    this.syncValidity()
+  }
+
+  /** 表单集成：label 点击聚焦的真实控件 = 滑轨元素（键盘取值入口） */
+  protected override get innerControl(): HTMLElement | null {
+    return this.slider
+  }
+
+  /** 表单值快照（form-associated）：当前分值字符串（与 value getter 的 currentValue 语义一致） */
+  protected override getFormValue(): string | null {
+    return String(this.currentValue())
+  }
+
+  /** 必填未满足：required 且分值为 0（rate 的空值语义 = 未评分；0 分即未提交评分） */
+  private requiredMissing(): boolean {
+    if (!this.hasAttr('required')) return false
+    return this.currentValue() === 0
+  }
+
+  /** 原生校验链同步：required 且未评分 → valueMissing（flag 为 true 时 message 按 Chromium 契约必须非空） */
+  private syncValidity(): void {
+    if (this.requiredMissing()) {
+      this.setValidity({ valueMissing: true }, this.t('form.valueMissing'))
+    } else {
+      this.setValidity({})
+    }
+  }
+
+  /** 表单 reset：恢复 value 基线（受控写入触发 update 刷新星态与 FormData），清脏、不派发事件 */
+  protected override resetFormValue(): void {
+    this.valueDirty = false
+    if (this.initialValue === null) this.removeAttribute('value')
+    else this.setAttribute('value', this.initialValue)
+    if (this.hasRendered) this.update()
   }
 
   /** 星数变化时增量增删星星；事件只绑定一次 */
@@ -492,8 +540,10 @@ export class OASRate extends OASElement {
   }
 
   private setValue(v: number): void {
-    // 值无变化不派发（如 allow-clear=false 时点击已选中的星为 no-op）
+    // 值无变化不派发（如 allow-clear=false 时点击已选中的星为 no-op）。
+    // 用户交互写回：置脏冻结 reset 基线（须在 setAttribute 之前，防止 update 把基线刷成新值）
     if (this.currentValue() === v) return
+    this.valueDirty = true
     this.setAttribute('value', String(v))
     this.emit('change', { value: v })
   }
