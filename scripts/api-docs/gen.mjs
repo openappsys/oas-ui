@@ -36,8 +36,9 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..', '..')
 const DESC_ZH_PATH = join(ROOT, 'docs', 'api-descriptions.zh.json')
 const DESC_EN_PATH = join(ROOT, 'docs', 'api-descriptions.en.json')
-const ZH_DIR = join(ROOT, 'packages', 'docs', 'docs', 'components')
-const EN_DIR = join(ROOT, 'packages', 'docs', 'docs', 'en', 'components')
+// 文档目录支持环境变量覆盖，供隔离测试注入临时目录（未设置时行为不变）
+const ZH_DIR = process.env.OAS_API_DOCS_ZH_DIR || join(ROOT, 'packages', 'docs', 'docs', 'components')
+const EN_DIR = process.env.OAS_API_DOCS_EN_DIR || join(ROOT, 'packages', 'docs', 'docs', 'en', 'components')
 
 const MODE = process.argv.includes('--dry') ? 'dry' : process.argv.includes('--check') ? 'check' : 'write'
 // --write-missing：收集缺失键并以 TODO 占位补进语料（不写 md；作者只需替换占位文案）

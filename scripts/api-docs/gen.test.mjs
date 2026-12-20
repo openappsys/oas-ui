@@ -12,7 +12,8 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -316,31 +317,40 @@ test('部件表：按 manifest visualProps 补视觉属性列，重复生成幂�
   assert.deepEqual(rewriteSection(plain, ['oas-highlight'], '', 'zh'), plain)
 })
 
-test('CLI --check 检出 md 与生成内容漂移（临时篡改后恢复）', () => {
-  const mdPath = join(ROOT, 'packages', 'docs', 'docs', 'components', 'affix.md')
-  const original = readFileSync(mdPath, 'utf8')
-  const lines = original.split(/\r?\n/)
-  const apiIdx = lines.findIndex((l) => l.trim().startsWith('## API'))
-  assert.ok(apiIdx >= 0, 'affix.md 应有 ## API 章节')
-  let targetIdx = -1
-  for (let i = apiIdx + 1; i < lines.length; i++) {
-    if (/^\| `append-to` \|/.test(lines[i])) {
-      targetIdx = i
-      break
-    }
-  }
-  assert.ok(targetIdx >= 0, '应找到 affix 的 append-to 行')
-  lines[targetIdx] = lines[targetIdx].replace(/ \|$/, '（被篡改） |')
+test('CLI --check 检出 md 与生成内容漂移（临时目录副本，不写真实文档）', () => {
+  // 隔离到临时目录执行：直接篡改真实仓库 md 会被并发测试进程误读为 original 写回（残留脏文件）
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'oas-api-check-'))
+  const tmpZh = join(tmpRoot, 'zh')
+  const tmpEn = join(tmpRoot, 'en')
+  const mdPath = join(tmpZh, 'affix.md')
   try {
+    mkdirSync(tmpZh, { recursive: true })
+    mkdirSync(tmpEn, { recursive: true })
+    copyFileSync(join(ROOT, 'packages', 'docs', 'docs', 'components', 'affix.md'), mdPath)
+    const original = readFileSync(mdPath, 'utf8')
+    const lines = original.split(/\r?\n/)
+    const apiIdx = lines.findIndex((l) => l.trim().startsWith('## API'))
+    assert.ok(apiIdx >= 0, 'affix.md 应有 ## API 章节')
+    let targetIdx = -1
+    for (let i = apiIdx + 1; i < lines.length; i++) {
+      if (/^\| `append-to` \|/.test(lines[i])) {
+        targetIdx = i
+        break
+      }
+    }
+    assert.ok(targetIdx >= 0, '应找到 affix 的 append-to 行')
+    lines[targetIdx] = lines[targetIdx].replace(/ \|$/, '（被篡改） |')
     writeFileSync(mdPath, lines.join('\n'), 'utf8')
     const res = spawnSync(process.execPath, [join('scripts', 'api-docs', 'gen.mjs'), '--check'], {
       cwd: ROOT,
+      env: { ...process.env, OAS_API_DOCS_ZH_DIR: tmpZh, OAS_API_DOCS_EN_DIR: tmpEn },
       encoding: 'utf8',
     })
     assert.notEqual(res.status, 0, `--check 应因漂移非零退出；stdout=${res.stdout} stderr=${res.stderr}`)
     assert.match(res.stderr ?? '', /漂移/)
+    assert.match(res.stdout ?? '', /1 页有漂移/, '应报 1 页漂移（防 WIP 跳过导致假绿）')
   } finally {
-    writeFileSync(mdPath, original, 'utf8')
+    rmSync(tmpRoot, { recursive: true, force: true })
   }
 })
 
