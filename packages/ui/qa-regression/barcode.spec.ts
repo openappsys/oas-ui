@@ -1,21 +1,18 @@
 // 复核回归：barcode（新组件批）——机制固化：六码制渲染 / 非法输入事件 / 静区护栏 / 暗色白底 / console 零告警。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
 test('barcode：role=img 与 aria-label 落在图形元素上，非法输入渲染错误占位并派发 oas-invalid', async ({ page }) => {
   const badWarns: string[] = []
   // 与 console-sweep 同口径过滤良性资源噪声（静态托管下理论不出现，防环境噪声误报）
-  const allow = [
-    /net::ERR_/,
-    /Failed to load resource/,
-    /vite/,
-    /hydrating/,
-    /cookie .*overwritten/i,
-    /scroll-linked positioning effect/i,
-  ]
+  const allow = [/net::ERR_/, /Failed to load resource/, /vite/, /hydrating/, /cookie .*overwritten/i]
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !allow.some((re) => re.test(m.text()))) {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !isSpecConsoleNoise(m.text()) &&
+      !allow.some((re) => re.test(m.text()))
+    ) {
       badWarns.push(`${m.type()}: ${m.text()}`)
     }
   })

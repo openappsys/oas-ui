@@ -3,7 +3,7 @@
 
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up, isSpecConsoleNoise } from './helpers'
 
 // 遗留流程套件：portal 属性缺省开启后，本套件维持原位路径覆盖（面板驻留组件 shadow）。
 // 默认 portal 路径由 bottom-sheet-portal.spec.ts 在真实浏览器覆盖（对齐 select / select-portal 先例）。
@@ -946,7 +946,7 @@ async function openBottomSheetLiveFixture(page: Page, body: string): Promise<str
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     issues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))

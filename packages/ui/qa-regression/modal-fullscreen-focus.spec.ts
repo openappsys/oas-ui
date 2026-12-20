@@ -5,6 +5,7 @@
 //    fullscreenchange——resize 触发的 update()/ensurePortal() 不得抢在 retarget 前销毁会话
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
+import { isSpecConsoleNoise } from './helpers'
 
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
 
@@ -66,7 +67,7 @@ async function openFixture(page: import('@playwright/test').Page): Promise<strin
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    if (isSpecConsoleNoise(msg.text())) return
     errors.push(`${msg.type()}: ${msg.text()}`)
   })
   await page.route('**/__qa_fs_focus_cdn__/**', (route) =>

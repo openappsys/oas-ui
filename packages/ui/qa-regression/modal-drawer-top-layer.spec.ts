@@ -5,6 +5,7 @@
 // 开态动态切后端（dialog ⇄ div portal）、不支持环境回退 portal 且无报错。
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
+import { isSpecConsoleNoise } from './helpers'
 
 /** packages/ui/dist/cdn.js：自包含构建产物，独立 fixture 页直接加载 */
 const builtCdn = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
@@ -16,7 +17,7 @@ async function openFixture(page: import('@playwright/test').Page, body: string, 
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     // 引擎级无关提示（与组件行为无关）过滤
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    if (isSpecConsoleNoise(msg.text())) return
     errors.push(`${msg.type()}: ${msg.text()}`)
   })
   if (init) await page.addInitScript(init)

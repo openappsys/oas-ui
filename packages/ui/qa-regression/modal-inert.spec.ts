@@ -10,7 +10,7 @@
 // 4. 暗色主题下同场景：inert 生效、遮罩/面板配色正常、全程 console 零告警
 
 import { test, expect } from '@playwright/test'
-import { gotoFixture, up } from './helpers'
+import { gotoFixture, up, isSpecConsoleNoise } from './helpers'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
     // firefox 引擎级 scroll-linked 定位性能提示（非组件缺陷）
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    if (isSpecConsoleNoise(msg.text())) return
     p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
   })
 })

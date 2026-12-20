@@ -4,7 +4,7 @@
 // 也被 width:100% 的 input 顶出输入框边框外（渲染在框外、与步进钮互相挤压）。
 
 import { test, expect } from '@playwright/test'
-import { up, defocus, gotoFixture } from './helpers'
+import { up, defocus, gotoFixture, isSpecConsoleNoise } from './helpers'
 
 /** 读取 shadow 内 input 与叠加元素的相对几何（controls/clear/suffix 以 input 右缘为 0 点，prefix 以 input 左缘为 0 点） */
 async function rightStack(page: import('@playwright/test').Page, selector: string) {
@@ -195,8 +195,8 @@ test('input-number locale：de-DE 显示 1.234,50，按钮切 en-US 即时变 1,
 }) => {
   const errors: string[] = []
   page.on('console', (m) => {
-    // scroll-linked positioning 是 firefox 对页面滚动联动定位的引擎级提示（back-top 等组件），非组件缺陷
-    if (m.type() === 'error' || (m.type() === 'warning' && !/scroll-linked positioning effect/i.test(m.text()))) {
+    // 无关噪音走共享豁免清单 isSpecConsoleNoise（GA/gtag、Firefox 引擎级滚动联动提示等），非组件缺陷
+    if (m.type() === 'error' || (m.type() === 'warning' && !isSpecConsoleNoise(m.text()))) {
       errors.push(`console.${m.type()}: ${m.text()}`)
     }
   })

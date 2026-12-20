@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
 type ConsolePage = Page & { __oasConsole: string[] }
 
@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    if (isSpecConsoleNoise(msg.text())) return
     p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
   })
 })

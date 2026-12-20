@@ -4,7 +4,7 @@
 // theme 写 data-theme 后子树 token 真实翻转、direction 写宿主 dir。
 
 import { test, expect } from '@playwright/test'
-import { gotoFixture, up } from './helpers'
+import { gotoFixture, up, isSpecConsoleNoise } from './helpers'
 
 test('config-provider size 注入：包裹内未显式设 size 的按钮跟随注入档位，显式 size 者不受影响', async ({ page }) => {
   await page.goto('/components/config-provider.html', { waitUntil: 'domcontentloaded' })
@@ -139,7 +139,7 @@ test('config-provider system/storage：emulateMedia 实时切换、显式存储�
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
-    if (message.type() === 'warning' && !message.text().includes('scroll-linked positioning effect')) {
+    if (message.type() === 'warning' && !isSpecConsoleNoise(message.text())) {
       warnings.push(message.text())
     }
   })

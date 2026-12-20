@@ -4,7 +4,7 @@
 //   捕获祖先改写包含块）、键盘 ↑/↓ roving 正常、Escape 关闭还原宿主 shadow、宿主回收
 //   无孤儿、全程 console 零告警。
 import { test, expect } from '@playwright/test'
-import { gotoFixture, up } from './helpers'
+import { gotoFixture, up, isSpecConsoleNoise } from './helpers'
 
 /** 注入带 transform 捕获祖先的 tabs 实例（context-menu；portal 缺省即 on，显式写出为语义自明） */
 async function mountCaptured(page: import('@playwright/test').Page): Promise<void> {
@@ -106,7 +106,7 @@ test('manager 右键菜单 portal="on"：transform 捕获祖先下定位精确 +
   page.on('console', (m) => {
     // Firefox 对滚动联动定位的引擎级性能提示是浏览器噪声（非组件缺陷），
     // 与 workbench / table 等 spec 同口径过滤；其余 warning 仍全部计入
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     if (m.type() === 'error' || m.type() === 'warning') consoleIssues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => consoleIssues.push(`pageerror: ${e.message}`))
@@ -167,7 +167,7 @@ test('manager 右键菜单 portal="on"：宿主点击不误关（外点判定含
   page.on('console', (m) => {
     // Firefox 对滚动联动定位的引擎级性能提示是浏览器噪声（非组件缺陷），
     // 与 workbench / table 等 spec 同口径过滤；其余 warning 仍全部计入
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     if (m.type() === 'error' || m.type() === 'warning') consoleIssues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => consoleIssues.push(`pageerror: ${e.message}`))
@@ -218,7 +218,7 @@ test('manager 右键菜单 portal="on"：视口右下缘右键触发夹取分支
   page.on('console', (m) => {
     // Firefox 对滚动联动定位的引擎级性能提示是浏览器噪声（非组件缺陷），
     // 与 workbench / table 等 spec 同口径过滤；其余 warning 仍全部计入
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     if (m.type() === 'error' || m.type() === 'warning') consoleIssues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => consoleIssues.push(`pageerror: ${e.message}`))

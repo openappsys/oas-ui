@@ -5,6 +5,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { linearToSrgb, oklabToLinearRgb, oklchToOklab, perceptualContrast, relativeLuminance } from '../../theme/oklab'
 import { GLASS_REGISTRY } from '../../theme/glass-fluid.js'
+import { isSpecConsoleNoise } from './helpers'
 
 const PAGE = '/guide/glass.html'
 
@@ -1119,7 +1120,6 @@ const BENIGN_CONSOLE = [
   /Failed to load resource/,
   /vite/,
   /hydrating/,
-  /scroll-linked positioning effect/i,
   /googletagmanager\.com\/gtag\/js/,
   // Firefox 对 GA4 cookie 的 benign 引擎警告（精确到 _ga_ cookie 覆盖，不吞一等方 gtag 文案告警）
   /The value of the attribute .*cookie .*_ga_.* has been overwritten/i,
@@ -1128,7 +1128,11 @@ const BENIGN_CONSOLE = [
 function watchConsole(page: Page): string[] {
   const bad: string[] = []
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !BENIGN_CONSOLE.some((re) => re.test(m.text()))) {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !isSpecConsoleNoise(m.text()) &&
+      !BENIGN_CONSOLE.some((re) => re.test(m.text()))
+    ) {
       bad.push(`${m.type()}: ${m.text()}`)
     }
   })

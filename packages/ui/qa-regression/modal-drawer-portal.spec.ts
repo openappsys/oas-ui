@@ -3,7 +3,7 @@
 // 遮罩铺满视口、面板完整可见、全部插槽文字与按钮可见可点（elementFromPoint 真实命中）、
 // 暗色主题下同样成立、关闭还原后原位再次打开正常。
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
 /** 富插槽内容：默认插槽 + title/description/footer 命名插槽（footer 含真按钮供命中/点击） */
 const RICH_CONTENT = `
@@ -975,8 +975,8 @@ async function rapidToggleScenario(
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-    // firefox 引擎级 scroll-linked 提示（非组件告警）
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    // 其余无关噪音走共享豁免清单（Firefox 引擎级滚动联动提示等，非组件告警）
+    if (isSpecConsoleNoise(msg.text())) return
     consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
   })
   // 固定非减弱动画：快速开关间隔须短于开合过渡时长（不受宿主系统「关闭动画」偏好影响）
@@ -1147,7 +1147,7 @@ for (const tag of ['oas-modal', 'oas-drawer'] as const) {
     page.on('console', (msg) => {
       if (msg.type() !== 'error' && msg.type() !== 'warning') return
       if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-      if (/scroll-linked positioning effect/i.test(msg.text())) return
+      if (isSpecConsoleNoise(msg.text())) return
       consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
     })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -1261,7 +1261,7 @@ async function assertDefaultPortalFlow(
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    if (isSpecConsoleNoise(msg.text())) return
     consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
   })
   const portalSel = tag === 'oas-modal' ? '.oas-portal-modal' : '.oas-portal-drawer'
@@ -1535,7 +1535,7 @@ test('默认 portal：modal.prompt 打开自动聚焦输入框可立即键入；
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(msg.text())) return
-    if (/scroll-linked positioning effect/i.test(msg.text())) return
+    if (isSpecConsoleNoise(msg.text())) return
     consoleMsgs.push(`${msg.type()}: ${msg.text()}`)
   })
   await page.emulateMedia({ reducedMotion: 'no-preference' })

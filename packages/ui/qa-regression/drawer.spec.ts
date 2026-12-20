@@ -1,7 +1,7 @@
 // 复核回归：drawer——能力增强（P1-P18）用户视角断言。
 
 import { test, expect } from '@playwright/test'
-import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up, isSpecConsoleNoise } from './helpers'
 
 declare global {
   interface Window {
@@ -655,7 +655,7 @@ async function openDrawerLiveFixture(
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     issues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))

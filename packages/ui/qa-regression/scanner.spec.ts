@@ -4,21 +4,18 @@
 // 机制由 oas-scanner.test.ts 单测全量覆盖；真实相机链路走用户视角验证门禁。
 
 import { test, expect, type Page } from '@playwright/test'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
 /** console 零告警收集（与 console-sweep 同口径过滤良性资源噪声，防环境噪声误报） */
 function collectBadConsole(page: Page): string[] {
   const badWarns: string[] = []
-  const allow = [
-    /net::ERR_/,
-    /Failed to load resource/,
-    /vite/,
-    /hydrating/,
-    /cookie .*overwritten/i,
-    /scroll-linked positioning effect/i,
-  ]
+  const allow = [/net::ERR_/, /Failed to load resource/, /vite/, /hydrating/, /cookie .*overwritten/i]
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !allow.some((re) => re.test(m.text()))) {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !isSpecConsoleNoise(m.text()) &&
+      !allow.some((re) => re.test(m.text()))
+    ) {
       badWarns.push(`${m.type()}: ${m.text()}`)
     }
   })

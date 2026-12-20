@@ -2,21 +2,18 @@
 // 受控回显 / disabled 拦截 / DPR 高清 / 暗色笔色重解析 / a11y 角色与标签 / console 零告警。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
-const allow = [
-  /net::ERR_/,
-  /Failed to load resource/,
-  /vite/,
-  /hydrating/,
-  /cookie .*overwritten/i,
-  /scroll-linked positioning effect/i,
-]
+const allow = [/net::ERR_/, /Failed to load resource/, /vite/, /hydrating/, /cookie .*overwritten/i]
 
 function watchConsole(page: import('@playwright/test').Page): string[] {
   const bad: string[] = []
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !allow.some((re) => re.test(m.text()))) {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !isSpecConsoleNoise(m.text()) &&
+      !allow.some((re) => re.test(m.text()))
+    ) {
       bad.push(`${m.type()}: ${m.text()}`)
     }
   })

@@ -35,12 +35,14 @@ import type { Locator, Page } from '@playwright/test'
 const SPEC_CONSOLE_IGNORE = [
   // 文档站第三方分析脚本（GA/gtag）：cookie 覆盖与加载提示，与组件行为无关
   /_ga_RXS142HBXF|Google Analytics|gtag/,
-  // Firefox 引擎对 fixed/transform 滚动联动的性能提示（文档站页面触发），
-  // 引擎级提示与组件行为无关，与既有 FIXTURE_CONSOLE_IGNORE 同一条口径
+  // Firefox 引擎对 fixed/transform 滚动联动的性能提示（文档站页面触发），引擎级提示与组件行为无关
   /scroll-linked positioning effect/i,
+  // Firefox 反跟踪启发式：第三方统计脚本（GA/gtag）加载失败/重定向时对 localhost 的
+  // 「“localhost” has been classified as a bounce tracker...」提示，与组件行为无关
+  /bounce tracker/i,
 ] as const
 
-/** 判定 console 文本是否属于已登记的无关噪音（GA/gtag、引擎级滚动联动提示），供各 spec 本地收集器复用同一清单 */
+/** 判定 console 文本是否属于已登记的无关噪音（GA/gtag、引擎级滚动联动提示等），供各 spec 本地收集器复用同一清单 */
 export function isSpecConsoleNoise(text: string): boolean {
   return SPEC_CONSOLE_IGNORE.some((re) => re.test(text))
 }
@@ -180,9 +182,6 @@ export async function routeDistModules(
   return routes
 }
 
-/** 引擎级无关提示（与组件行为无关），既有独立 fixture spec 同口径过滤 */
-const FIXTURE_CONSOLE_IGNORE = /scroll-linked positioning effect/i
-
 export interface FixtureOptions {
   /** 注入页面 body 的初始 HTML（缺省为空，由用例自行动态挂载） */
   body?: string
@@ -194,7 +193,7 @@ export interface FixtureOptions {
   extraCss?: string
   /** 等待这些自定义元素注册完成（缺省仅等待构建产物加载完成标记） */
   waitFor?: string[]
-  /** 额外过滤 console 文本（缺省仅过滤引擎级滚动联动提示） */
+  /** 额外过滤 console 文本（与共享豁免 isSpecConsoleNoise 取并集，只增不减） */
   ignoreConsole?: RegExp
 }
 
@@ -220,12 +219,15 @@ export async function gotoFixture(page: Page, options: FixtureOptions = {}): Pro
   if (!errors) {
     errors = []
     fixtureErrorsByPage.set(page, errors)
-    const ignore = options.ignoreConsole ?? FIXTURE_CONSOLE_IGNORE
+    const ignore = options.ignoreConsole
     page.on('pageerror', (e) => errors!.push(`pageerror: ${e.message}`))
     page.on('console', (msg) => {
       if (msg.type() !== 'error' && msg.type() !== 'warning') return
-      if (ignore.test(msg.text())) return
-      errors!.push(`${msg.type()}: ${msg.text()}`)
+      const text = msg.text()
+      // 共享豁免（SPEC_CONSOLE_IGNORE 单一事实源）+ 自定义 ignoreConsole 取并集：
+      // 自定义正则只增不减，不缩小既有共享豁免
+      if (isSpecConsoleNoise(text) || ignore?.test(text)) return
+      errors!.push(`${msg.type()}: ${text}`)
     })
     // dist ESM 直连（不走 dist/cdn.js：不在 dev watch 覆盖范围、会读到陈旧产物）
     await routeDistModules(page)

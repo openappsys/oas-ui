@@ -1,7 +1,7 @@
 // 复核回归：theme-editor——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
 test('theme-editor 颜色函数值：rgb() 色板非黑 hex + 文本框编辑写回不破坏原值 + color-mix 色板禁用', async ({
   page,
@@ -100,7 +100,7 @@ test('theme-editor 双套编辑：键盘切桶不劫持预览、provider 应用�
     if (
       message.type() === 'warning' &&
       !message.text().includes('[oas-theme-editor] importThemes') &&
-      !message.text().includes('scroll-linked positioning effect')
+      !isSpecConsoleNoise(message.text())
     ) {
       unexpectedWarnings.push(message.text())
     }

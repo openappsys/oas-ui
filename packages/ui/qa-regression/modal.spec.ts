@@ -1,7 +1,7 @@
 // 复核回归：modal——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up, isSpecConsoleNoise } from './helpers'
 
 declare global {
   interface Window {
@@ -161,7 +161,7 @@ test('modal 命令式 update({ content }) 默认 portal 更新可见正文（con
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     consoleMsgs.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => consoleMsgs.push(e.message))
@@ -955,7 +955,7 @@ async function openModalLiveFixture(
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     issues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))

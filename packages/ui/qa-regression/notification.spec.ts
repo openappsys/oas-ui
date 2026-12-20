@@ -1,7 +1,7 @@
 // 复核回归：notification——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up, isSpecConsoleNoise } from './helpers'
 
 async function ready(page: import('@playwright/test').Page) {
   await page.goto('/components/notification.html', { waitUntil: 'domcontentloaded' })
@@ -416,7 +416,7 @@ async function openNotificationLiveFixture(page: import('@playwright/test').Page
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return
     if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
-    if (/scroll-linked positioning effect/i.test(m.text())) return
+    if (isSpecConsoleNoise(m.text())) return
     issues.push(`${m.type()}: ${m.text()}`)
   })
   page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))

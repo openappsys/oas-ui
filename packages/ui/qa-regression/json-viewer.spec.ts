@@ -2,7 +2,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { up } from './helpers'
+import { up, isSpecConsoleNoise } from './helpers'
 
 test('json-viewer 10k 节点只渲染虚拟窗口，滚动后窗口移动', async ({ page }) => {
   await page.goto('/components/json-viewer.html', { waitUntil: 'domcontentloaded' })
@@ -331,15 +331,13 @@ test('json-viewer 自定义展开/收起模板：带框 +/- 切换且叶节点�
 
 test('json-viewer 滚动复用行 DOM：同窗口保留节点，跨窗口/键盘/搜索不退化，console 零告警', async ({ page }) => {
   const badWarns: string[] = []
-  const allow = [
-    /net::ERR_/,
-    /Failed to load resource/,
-    /hydrating/,
-    /cookie .*overwritten/i,
-    /scroll-linked positioning effect/i,
-  ]
+  const allow = [/net::ERR_/, /Failed to load resource/, /hydrating/, /cookie .*overwritten/i]
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !allow.some((re) => re.test(m.text()))) {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !isSpecConsoleNoise(m.text()) &&
+      !allow.some((re) => re.test(m.text()))
+    ) {
       badWarns.push(`${m.type()}: ${m.text()}`)
     }
   })
@@ -484,15 +482,13 @@ test('json-viewer 滚动复用行 DOM：同窗口保留节点，跨窗口/键盘
 
 test('json-viewer 纯滚动下自定义 toggle 模板新增/原地更新/移除都刷新（真实 Chromium）', async ({ page }) => {
   const badWarns: string[] = []
-  const allow = [
-    /net::ERR_/,
-    /Failed to load resource/,
-    /hydrating/,
-    /cookie .*overwritten/i,
-    /scroll-linked positioning effect/i,
-  ]
+  const allow = [/net::ERR_/, /Failed to load resource/, /hydrating/, /cookie .*overwritten/i]
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !allow.some((re) => re.test(m.text()))) {
+    if (
+      (m.type() === 'error' || m.type() === 'warning') &&
+      !isSpecConsoleNoise(m.text()) &&
+      !allow.some((re) => re.test(m.text()))
+    ) {
       badWarns.push(`${m.type()}: ${m.text()}`)
     }
   })
