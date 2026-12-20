@@ -10,6 +10,7 @@ import { devWarn } from '../../shared/dev-warn.js'
 import { isSsrRuntime } from '../../shared/ssr-runtime.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { coordinateOverlayHostZ, mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { isPortalBridgedEvent } from '../../shared/portal-event-origin.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 /** 面板与触发器的默认间距（offset 主轴缺省值，与 computePosition 的 GAP 一致） */
@@ -1170,6 +1171,13 @@ export class OASPopover extends OASElement {
     this.closeWith('dismiss')
   }
 
+  /** portal 宿主侧包装：桥接子树事件由转发器截断并沿 owner 逻辑链回传处理，此处跳过防双跑 */
+  private readonly onPortalHostDismissSelect = (e: MouseEvent): void => {
+    const s = this.portalSession
+    if (!s) return
+    if (!isPortalBridgedEvent(s.host, e)) this.onDismissSelect(e)
+  }
+
   /**
    * 连接期清理注册（Esc 层 / 外点 / 计时器 / modal 锁与焦点陷阱 / 滚动跟随 / portal 兜底）。
    *
@@ -1467,6 +1475,14 @@ export class OASPopover extends OASElement {
     if (this.tapToggleOnCoarse()) return
     if (this.hoverTargetInside(e.relatedTarget)) return
     this.requestClose()
+  }
+
+  /** portal 宿主侧包装：桥接子树事件由转发器截断并沿 owner 逻辑链回传处理，此处跳过防双跑
+   *  （归属判定与监听注册顺序无关——打开时插槽后置、运行中动态追加均正确） */
+  private readonly onPortalHostFocusOut = (e: FocusEvent): void => {
+    const s = this.portalSession
+    if (!s) return
+    if (!isPortalBridgedEvent(s.host, e)) this.onFocusOut(e)
   }
 
   // —— 外部点击 / Esc / 焦点还原 ——
@@ -2038,8 +2054,8 @@ export class OASPopover extends OASElement {
     }
     // focusout / dismiss-on-select 通道扩 portal 宿主：面板桥接后焦点离开与插槽点击不再冒泡到
     // 组件宿主，在 portal 宿主上补挂同款监听（内部移动/内部判定均已识别宿主，不误触发）
-    session.host.addEventListener('focusout', this.onFocusOut)
-    session.host.addEventListener('click', this.onDismissSelect)
+    session.host.addEventListener('focusout', this.onPortalHostFocusOut)
+    session.host.addEventListener('click', this.onPortalHostDismissSelect)
     // portal 期间面板 slot 在宿主 shadow 内，组件 light DOM 新增命名插槽不会触发面板
     // slotchange——观察直接子节点增删触发 update 补桥接（重入由 syncPortal 标脏收敛，无回环）
     if (typeof MutationObserver === 'function' && !this.slotBridgeObserver) {
@@ -2056,8 +2072,8 @@ export class OASPopover extends OASElement {
     this.slotBridgeObserver = null
     if (this.portalSession) {
       const session = this.portalSession
-      session.host.removeEventListener('focusout', this.onFocusOut)
-      session.host.removeEventListener('click', this.onDismissSelect)
+      session.host.removeEventListener('focusout', this.onPortalHostFocusOut)
+      session.host.removeEventListener('click', this.onPortalHostDismissSelect)
       // 先还原遮罩：session.destroy() 按挂载时记录的原父与原 nextSibling 锚点精确插回面板位次
       const hostRoot = session.host.shadowRoot
       if (this.backdrop && hostRoot?.contains(this.backdrop)) {

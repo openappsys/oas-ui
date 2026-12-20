@@ -5,6 +5,7 @@ import { cssVarPx } from '../../shared/css-var.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { isPortalBridgedEvent } from '../../shared/portal-event-origin.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { alertCirclePath } from '@oas-ui/icons/icons/alert-circle'
 import { warningPath } from '@oas-ui/icons/icons/warning'
@@ -822,6 +823,14 @@ export class OASPopconfirm extends OASElement {
     this.applyClose('trigger')
   }
 
+  /** portal 宿主侧包装：桥接子树事件由转发器截断并沿 owner 逻辑链回传处理，此处跳过防双跑。
+   *  会话已拆除（owner 路径处理同步触发关闭链清空了会话）时同样跳过——面板已关，关闭链幂等 */
+  private readonly onPortalHostFocusOut = (e: FocusEvent): void => {
+    const s = this.portalSession
+    if (!s) return
+    if (!isPortalBridgedEvent(s.host, e)) this.onFocusOut(e)
+  }
+
   // —— 外部点击关闭 ——
 
   private handleOutside = (e: MouseEvent): void => {
@@ -1148,7 +1157,7 @@ export class OASPopconfirm extends OASElement {
     this.portalSession = session
     // focusout 通道扩 portal 宿主：面板搬移后焦点离开面板的事件不再冒泡到组件元素——
     // 宿主上补挂同款监听（onFocusOut 已是宿主感知版，relatedTarget 留宿主内则忽略）
-    session.host.addEventListener('focusout', this.onFocusOut)
+    session.host.addEventListener('focusout', this.onPortalHostFocusOut)
   }
 
   protected override update(): void {

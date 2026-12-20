@@ -1657,6 +1657,103 @@ describe('OASPopover portal（append-to）', () => {
     expect(el.contains(content), '桥接节点移回宿主').toBe(true)
   }, 5000)
 
+  // —— 桥接事件回传后的宿主/owner 双绑定去重 ——
+  it('桥接插槽点击 + 否决 before-close：dismiss-on-select 单次点击恰触发 1 次（宿主路径不双跑）', () => {
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.setAttribute('dismiss-on-select', '')
+    el.innerHTML =
+      '<button>触发</button><div slot="content"><button id="dedup-slot-btn" type="button">插槽按钮</button></div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    let beforeClose = 0
+    el.addEventListener('oas-before-close', (e) => {
+      beforeClose++
+      e.preventDefault() // 否决：open 保持，第二次触发即双发实锤
+    })
+    el.setAttribute('open', '')
+    const slotBtn = document.getElementById('dedup-slot-btn')
+    expect(slotBtn !== null, '插槽按钮已桥接进宿主（可从 document 查到）').toBe(true)
+    expect(portalHostFor(el)?.contains(slotBtn!), '桥接前置：插槽按钮物理在宿主 light DOM').toBe(true)
+    slotBtn!.click()
+    expect(beforeClose, '否决态下单次插槽点击 before-close 恰 1 次（宿主/owner 双绑定去重）').toBe(1)
+    expect(el.hasAttribute('open'), 'before-close 被否决：面板保持打开').toBe(true)
+  })
+
+  it('打开后动态追加命名插槽 + 否决 before-close：宿主守卫顺序无关恰 1 次', async () => {
+    // 顺序无关回归：打开时 slotSelector 命中 0 个节点（懒挂接未启动、转发器晚于组件宿主
+    // 监听注册），运行中动态追加插槽后点击——宿主守卫按桥接归属判定（而非转发登记时序），
+    // 原事件路径不得双跑
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.setAttribute('dismiss-on-select', '')
+    el.innerHTML = '<button>触发</button>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    let beforeClose = 0
+    el.addEventListener('oas-before-close', (e) => {
+      beforeClose++
+      e.preventDefault()
+    })
+    el.setAttribute('open', '')
+    expect(portalHostFor(el)?.querySelector('[slot="content"]'), '打开时无命名插槽（0 桥接前提）').toBeNull()
+    const content = document.createElement('div')
+    content.setAttribute('slot', 'content')
+    content.innerHTML = '<button id="dedup-dyn-btn" type="button">动态插槽按钮</button>'
+    el.appendChild(content)
+    await Promise.resolve() // slotBridgeObserver 回调（微任务）触发重同步与补桥接
+    const dynBtn = document.getElementById('dedup-dyn-btn')
+    expect(dynBtn !== null, '动态插槽按钮已入宿主').toBe(true)
+    expect(portalHostFor(el)?.contains(dynBtn!), '动态插槽已桥接进宿主').toBe(true)
+    dynBtn!.click()
+    expect(beforeClose, '动态追加插槽否决点击 before-close 恰 1 次（宿主守卫顺序无关）').toBe(1)
+    expect(el.hasAttribute('open'), 'before-close 被否决：面板保持打开').toBe(true)
+  })
+
+  it('桥接插槽 focusout 至外部 + 否决 before-close：恰触发 1 次', () => {
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.setAttribute('trigger', 'focus') // focus 触发形态才走焦点迁移关闭链（onFocusOut）
+    el.innerHTML =
+      '<button>触发</button><div slot="content"><input id="dedup-slot-input" placeholder="插槽输入框" /></div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    let beforeClose = 0
+    el.addEventListener('oas-before-close', (e) => {
+      beforeClose++
+      e.preventDefault()
+    })
+    el.setAttribute('open', '')
+    document
+      .getElementById('dedup-slot-input')!
+      .dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
+    expect(beforeClose, '否决态下桥接插槽失焦 before-close 恰 1 次（focusout 通道去重）').toBe(1)
+  })
+
+  it('panel 内部按钮（非插槽）点击仍正常触发 dismiss-on-select 关闭（宿主路径防误杀）', () => {
+    const el = new OASPopover()
+    el.setAttribute('append-to', 'body')
+    el.setAttribute('dismiss-on-select', '')
+    el.innerHTML = '<button>触发</button><div slot="content">插槽内容</div>'
+    document.body.appendChild(el)
+    mounted.push(el)
+    let beforeClose = 0
+    el.addEventListener('oas-before-close', () => beforeClose++)
+    el.setAttribute('open', '')
+    // 面板在宿主 shadow 内（非桥接子树）：其内部按钮点击不经转发器，宿主监听必须照常执行
+    panelOf(el)
+      .querySelectorAll('button')
+      .forEach((b) => b.remove())
+    const panelBtn = document.createElement('button')
+    panelBtn.type = 'button'
+    panelBtn.id = 'dedup-panel-btn'
+    panelOf(el).appendChild(panelBtn)
+    expect(el.hasAttribute('open')).toBe(true)
+    panelBtn.click()
+    expect(beforeClose, '面板内部点击 before-close 触发 1 次').toBe(1)
+    expect(el.hasAttribute('open'), 'dismiss-on-select 正常关闭（宿主路径未被去重误杀）').toBe(false)
+  })
+
   it('portal 重放硬上限：持续振荡时强制收敛（不挂死、宿主不残留）', () => {
     // 复核 I-1 兜底：syncPortal 重放循环加最大轮次——判空/目标态异常振荡时超限强制
     // destroyPortal 收敛并告警一次，杜绝任何未知同步死循环。振荡源：每次挂载都换新

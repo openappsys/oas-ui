@@ -1099,3 +1099,33 @@ describe('软键盘感知（keyboard-aware）', () => {
     expect(scrollSpy).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('OASBottomSheet portal 桥接双绑定去重（宿主守卫顺序无关）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('桥接插槽内容 focusin / keydown：revealTextInput 恰处理 1 次（宿主守卫顺序无关锁定）', async () => {
+    // 静态插槽内容（bottom-sheet 的桥接无宿主侧动态重同步通道，动态场景由 popover 的
+    // slotBridgeObserver 覆盖）——探针锁定：宿主路径跳过后软键盘滚入只经 owner 克隆回传
+    // 处理 1 次
+    const el = new OASBottomSheet()
+    el.setAttribute('open', '')
+    el.innerHTML = '<div class="sheet-body"><input id="bs-dedup-input" /></div>'
+    document.body.appendChild(el)
+    await Promise.resolve()
+    const host = document.querySelector<HTMLElement>('[data-oas-bottom-sheet-portal]')
+    expect(host?.contains(document.querySelector('.sheet-body')), '插槽内容已桥接前置').toBe(true)
+    const spy = vi.spyOn(el as unknown as { revealTextInput: (t: EventTarget | null) => unknown }, 'revealTextInput')
+    const input = document.getElementById('bs-dedup-input')!
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }))
+    expect(spy.mock.calls.length, 'focusin 滚入恰处理 1 次（宿主路径不双跑）').toBe(1)
+    expect(el.hasAttribute('open'), '面板不被宿主路径误关').toBe(true)
+    expect(document.querySelector('[data-oas-bottom-sheet-portal]') !== null, '宿主无异常拆除').toBe(true)
+  })
+})

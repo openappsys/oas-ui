@@ -12,6 +12,7 @@ import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { resolveSheetMaxHeightPx } from '../../shared/sheet-max-height.js'
 import { getKeyboardInset, isSoftKeyboardVisible, subscribeSoftKeyboard } from '../../shared/soft-keyboard.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
+import { isPortalBridgedEvent } from '../../shared/portal-event-origin.js'
 
 /**
  * oas-bottom-sheet —— 移动端底部抽屉容器（浮层组件移动形态的统一承载件）。
@@ -283,6 +284,17 @@ export class OASBottomSheet extends OASElement {
   private onHandleKeydown = (e: Event): void => this.onHandleKey(e as KeyboardEvent)
   private onHostKeydown = (e: Event): void => this.onKey(e as KeyboardEvent)
   private onFocusIn = (e: Event): void => this.revealTextInput(e.target)
+  /** portal 宿主侧包装：桥接子树事件由转发器截断并沿 owner 逻辑链回传处理，此处跳过防双跑 */
+  private readonly onPortalHostKeydown = (e: Event): void => {
+    const s = this.portalSession
+    if (!s) return
+    if (!isPortalBridgedEvent(s.host, e)) this.onHostKeydown(e)
+  }
+  private readonly onPortalHostFocusIn = (e: Event): void => {
+    const s = this.portalSession
+    if (!s) return
+    if (!isPortalBridgedEvent(s.host, e)) this.onFocusIn(e)
+  }
   private onKeyboardChange = (inset: number, visible: boolean): void => {
     const next = visible ? inset : 0
     if (next === this.keyboardInset) return
@@ -818,10 +830,11 @@ export class OASBottomSheet extends OASElement {
     })
     if (!session) return
     this.portalSession = session
-    // keydown 通道扩 portal 宿主：组件元素上的监听在面板搬移后收不到键盘事件
-    session.host.addEventListener('keydown', this.onHostKeydown)
+    // keydown 通道扩 portal 宿主：组件元素上的监听在面板搬移后收不到键盘事件（宿主侧经
+    // 包装守卫跳过已转发原事件，owner 路径为唯一有效处理）
+    session.host.addEventListener('keydown', this.onPortalHostKeydown)
     // focusin 同理扩 portal 宿主：软键盘感知的输入滚入依赖组件元素上的 focusin
-    session.host.addEventListener('focusin', this.onFocusIn)
+    session.host.addEventListener('focusin', this.onPortalHostFocusIn)
   }
 
   /** 面板内后代查询（双位置） */

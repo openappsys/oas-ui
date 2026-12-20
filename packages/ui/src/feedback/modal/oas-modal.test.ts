@@ -3,6 +3,9 @@ import { OASModal } from './index.js'
 import { OASDrawer } from '../drawer/index.js'
 import { OASButton } from '../../basic/button/index.js'
 import { OASInput } from '../../form/input/index.js'
+// portal 桥接事件回传回归的插槽内真实组件（emit('change') 走 OASElement 统一派发）
+import '../../form/checkbox/index.js'
+import type { OASCheckbox } from '../../form/checkbox/index.js'
 import '../../navigation/breadcrumb/index.js'
 import type { OASBreadcrumb } from '../../navigation/breadcrumb/index.js'
 import '../popover/index.js'
@@ -62,6 +65,66 @@ describe('OASModal', () => {
 
   afterEach(() => {
     document.body.innerHTML = ''
+  })
+
+  // —— portal 桥接事件回传（断链修复回归）——
+  it('portal 桥接插槽内 oas-checkbox 的 oas-change 冒泡到 modal，重开不叠监听', async () => {
+    const el = mount({ visible: '' })
+    await Promise.resolve()
+    const cb = document.createElement('oas-checkbox') as OASCheckbox
+    cb.setAttribute('value', 'price')
+    cb.setAttribute('checked', '')
+    el.appendChild(cb)
+    // 动态挂载经宿主侧观察 → 消费方重同步 → bridgeSlots 搬移
+    await Promise.resolve()
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )!
+    expect(host, 'portal 宿主就位').toBeDefined()
+    expect(host.contains(cb), 'checkbox 已桥接进 portal 宿主（物理脱离 modal）').toBe(true)
+
+    const changes: CustomEvent[] = []
+    // composedPath / target / currentTarget 在监听函数内读取（传播中 eventPhase 非 NONE，监听
+    // 方标准读取时机——传播结束后读取拿到的是传播安全路径，见 overlay-portal.ts 转发实现的取舍注释）
+    let changePathFirst: EventTarget | null = null
+    let changePathHasModal = false
+    let changeTarget: EventTarget | null = null
+    el.addEventListener('oas-change', (e) => {
+      const path = e.composedPath()
+      changePathFirst = path[0] ?? null
+      changePathHasModal = path.includes(el)
+      changeTarget = e.target
+      expect(e.currentTarget, 'modal 监听内 currentTarget 为 modal 自身').toBe(el)
+      changes.push(e as CustomEvent)
+    })
+    const input = cb.shadowRoot!.querySelector<HTMLInputElement>('input')!
+    input.click()
+    await Promise.resolve()
+    expect(changes.length, 'modal 恰好收到 1 次 oas-change').toBe(1)
+    expect(changes[0]!.detail, 'detail 原样（取消勾选 + 映射值）').toEqual({ checked: false, value: 'price' })
+    expect(changePathFirst, 'composedPath[0] 为事件原源（emit 派发元素 checkbox）').toBe(cb)
+    expect(changePathHasModal, 'composedPath 包含 modal').toBe(true)
+    expect(changeTarget, 'modal 监听内 target 为桥接子组件 checkbox（非 modal 自身）').toBe(cb)
+
+    // 关闭再打开（销毁会话重建）：桥接还原后再次搬移，转发恰 1 次（不叠）
+    el.removeAttribute('visible')
+    await Promise.resolve()
+    // 还原发生在关闭动画结束（onClosed → destroyPortal）：手动派发 transitionend 推进
+    const host1 = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )!
+    host1.shadowRoot!.querySelector('.dialog')!.dispatchEvent(new Event('transitionend'))
+    await Promise.resolve()
+    expect(el.contains(cb), '关闭后 checkbox 还原回 modal').toBe(true)
+    el.setAttribute('visible', '')
+    await Promise.resolve()
+    const host2 = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )!
+    expect(host2.contains(cb), '重开后再次桥接').toBe(true)
+    cb.shadowRoot!.querySelector<HTMLInputElement>('input')!.click()
+    await Promise.resolve()
+    expect(changes.length, '重开后再收 1 次（共 2，转发监听不叠）').toBe(2)
   })
 
   it('no-mask 非模态：aria-modal=false（不谎报模态），移除 no-mask 恢复 true', () => {
@@ -3959,8 +4022,16 @@ describe('OASModal top-layer 后端（opt-in）', () => {
     modalA.append(openerB, modalB)
     const eventsA: string[] = []
     const eventsB: string[] = []
-    modalA.addEventListener('oas-close', () => eventsA.push('close'))
-    modalA.addEventListener('oas-opened', () => eventsA.push('opened'))
+    // 按事件原源统计（composedPath()[0]）：桥接插槽内子组件（modalB）的冒泡 oas-close 经
+    // portal 转发回传宿主（与原生 DOM 冒泡语义一致——B 是 A 的 light 子节点，其冒泡事件本就
+    // 到达 A）。克隆 target 保留事件原源（桥接子组件），composedPath()[0] 为最内层源节点——
+    // 「不双关」断言只统计 A 自身的关闭事件，插槽内子组件事件回传不计入
+    modalA.addEventListener('oas-close', (e) => {
+      if (e.composedPath()[0] === modalA) eventsA.push('close')
+    })
+    modalA.addEventListener('oas-opened', (e) => {
+      if (e.composedPath()[0] === modalA) eventsA.push('opened')
+    })
     modalB.addEventListener('oas-close', () => eventsB.push('close'))
     modalB.addEventListener('oas-opened', () => eventsB.push('opened'))
     document.body.appendChild(modalA)

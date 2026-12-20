@@ -2,6 +2,14 @@ import { isSsrRuntime } from './ssr-runtime.js'
 import { getRegisteredOverlayMaxZ } from './overlay-z.js'
 import { resolveDefaultPortalTarget } from './overlay-fullscreen.js'
 import {
+  getPortalOriginalEvent,
+  registerBridgedRoot,
+  registerHostPair,
+  trackClone,
+  unregisterBridgedRoot,
+  unregisterHostPair,
+} from './portal-event-origin.js'
+import {
   clearConfigContextAnchor,
   closestLogicalOverlay,
   isWithinLogicalSubtree,
@@ -124,6 +132,122 @@ const PRINT_HIDE_CSS = '@media print{:host{display:none!important}}'
  * 全屏共享监听事件清单：标准 + Safari 旧版前缀（同一回调双挂，引擎触发其一即迁移）。
  */
 const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'] as const
+
+/**
+ * 原生冒泡事件清单：桥接子树内可能产生的标准 UI / 表单 / 剪贴板 / 拖拽 / 组合 / 展开 / 动画
+ * 冒泡事件。DOM 无通配事件监听，转发通道按显式清单登记；不冒泡的事件（focus / blur /
+ * mouseenter / mouseleave / pointerenter / pointerleave / scroll / load / error 等）不在此列
+ * ——非冒泡事件本就不会到达宿主监听，转发过滤同样按 e.bubbles 兜底排除。
+ *
+ * 有意不登记 `pointerrawupdate`（更新粒度过细，无委托价值）。`pointermove` / `mousemove` /
+ * `drag` 等移动类**保留**：与 `touchmove` / `dragover` 口径一致——插槽内签名 / 取色 / 拖拽
+ * 过程中，宿主与框架根容器的 move 委托必须可达；克隆为轻量重派发，实测无逐帧性能问题。
+ */
+const PORTAL_NATIVE_FORWARD_EVENTS = [
+  // 指针 / 鼠标（enter/leave 类不冒泡，不列）
+  'click',
+  'dblclick',
+  'auxclick',
+  'contextmenu',
+  'pointerdown',
+  'pointercancel',
+  'pointermove',
+  'pointerup',
+  'pointerover',
+  'pointerout',
+  'gotpointercapture',
+  'lostpointercapture',
+  'mousedown',
+  'mouseup',
+  'mousemove',
+  'mouseover',
+  'mouseout',
+  'wheel',
+  // 触控
+  'touchstart',
+  'touchend',
+  'touchmove',
+  'touchcancel',
+  // 键盘
+  'keydown',
+  'keyup',
+  'keypress',
+  // 表单 / 输入 / 组合
+  'input',
+  'beforeinput',
+  'change',
+  'submit',
+  'reset',
+  'invalid',
+  'select',
+  'selectstart',
+  'formdata',
+  'search',
+  'compositionstart',
+  'compositionupdate',
+  'compositionend',
+  // 焦点（冒泡变体）
+  'focusin',
+  'focusout',
+  // 拖拽（enter/leave 与 over/end 冒泡保留，drag 过程事件一并转发保障拖拽委托）
+  'dragstart',
+  'dragenter',
+  'drag',
+  'dragleave',
+  'dragover',
+  'drop',
+  'dragend',
+  // 剪贴板
+  'copy',
+  'cut',
+  'paste',
+  // 展开 / 收起（details / popover / slot）
+  'toggle',
+  'beforetoggle',
+  'slotchange',
+  // 动画 / 过渡（桥接子树内动画完成通知宿主场景）
+  'animationstart',
+  'animationend',
+  'animationcancel',
+  'animationiteration',
+  'transitionstart',
+  'transitionend',
+  'transitionrun',
+  'transitioncancel',
+  // 滚动 / 内容可见性 / 安全策略 / 全屏（Fullscreen API 标准均冒泡）
+  'scrollend',
+  'contentvisibilityautostatechange',
+  'securitypolicyviolation',
+  'fullscreenchange',
+  'fullscreenerror',
+] as const
+
+/**
+ * 本库 oas-* 冒泡事件名（去 `oas-` 前缀存储，挂接时统一拼前缀——转发事件恒带前缀，清单
+ * 体积按裸名收敛）。组件事件经 OASElement.emit 统一 bubbles: true + composed: true 派发，
+ * 事件名从源码静态核对登记（emit 字面量 / 三元字面量 / new CustomEvent + bubbles / 动态
+ * 参数人工核对形态扫描）。由 overlay-portal-events.test.ts 的静态扫描守卫对账——未来新增
+ * 冒泡事件漏登记即红灯，不依赖人工记忆维护。
+ */
+const PORTAL_LIB_FORWARD_EVENT_NAMES =
+  `action action-click activate active active-change add after-close after-open after-show back batch before-add before-change before-close before-collapse blur calendar-change cancel cell-click cell-context cell-render change chart-tooltip check check-all clear click close closed collapse collapse-change collapse-click collapse-item-click column-order column-reorder column-resize complete confirm copied copy copy-error count create crop day-click delete dependencies-change destroy detail-change diff-change dismiss done download drag drag-end drag-start duplicate edit edit-cancel edit-invalid editing end-reached enter error event-click event-conflict events-change exceed exceed-limit expand expand-change expanded-change export filter-change finish focus goto highlight-end highlight-start history-change hover hunk-toggle input input-value-change invalid item item-click item-render level like limit-blocked load load-error load-more maximize menu-toggle mode-change move navigate node-dragend node-dragleave node-dragover node-dragstart node-drop node-rename node-render offline ok online open open-change opened option-render overflow overload page-change panel-change parse-error paste preview preview-change preview-nav progress progress-change range-change range-copy range-paste range-request range-write reach-bottom reaction refresh reject remind remove rename reorder reparent require-more reschedule reset resize resolve resource-conflict retry row-click row-dblclick row-render row-reorder row-reset rows-error rows-request scale-change scan score score-change scroll scroll-state search search-change seek select select-change select-invalid selection-change send skip sort-change start step step-validate stop submit success suggestion-select tab-change tab-contextmenu tag-render task-add task-change task-click task-dblclick task-render tasks-change title-change title-select toggle toolbar-render trigger upload validate validate-fail values-change view-change visibility-change visible-change whole-remove window-action window-error window-request`.split(
+    ' ',
+  )
+
+/**
+ * portal 桥接事件转发清单（原生清单 + 本库 oas-* 带前缀全集）：宿主按清单逐个挂冒泡监听。
+ * 导出供静态守卫测试对账（源码冒泡事件全集 ⊆ 本清单）。
+ */
+export const PORTAL_FORWARDED_EVENTS: readonly string[] = [
+  ...PORTAL_NATIVE_FORWARD_EVENTS,
+  ...PORTAL_LIB_FORWARD_EVENT_NAMES.map((name) => `oas-${name}`),
+]
+
+/**
+ * 事件溯源与桥接归属判定收敛于零依赖叶子模块 `shared/portal-event-origin.ts`：桥接根账本、
+ * 宿主 → 承载元素映射、克隆 → 根原事件压平溯源与宿主双绑定守卫的顺序无关判定都在该模块，
+ * `outside-dismiss` 等非 portal 链只 import 叶子模块（不拖入整个浮层模块）。
+ */
 
 /** 全屏共享监听在跑标记：首个会话挂载启动、末会话 destroy 断开（零常驻监听） */
 let fullscreenListening = false
@@ -629,6 +753,142 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
    */
   const bridged: Array<{ node: Node; parent: Node; next: Node | null }> = []
 
+  /**
+   * 桥接子树冒泡事件回传监听（断链修复的转发通道）：
+   *
+   * bridgeSlots 把 owner 的 light DOM 子节点物理搬进宿主后，桥接子树的冒泡事件物理祖先链
+   * 变为 `child → … → shadowHost → 目标容器`，不再经过 owner——owner 上的事件委托与框架
+   * 根容器（如应用挂载根）的事件委托同时失联。DOM 无通配事件监听，在宿主（host，顶层形态
+   * 为 dialog 时 shadowHost 是其内 surface——挂 host 保证 shadowHost / surface 及宿主自身
+   * 既有监听先执行完，转发器最后截断）上按 PORTAL_FORWARDED_EVENTS 逐个挂冒泡监听，命中
+   * 过滤的事件**截断原事件后续冒泡**并克隆派发到 owner 上回传——克隆沿 owner 逻辑链冒泡，
+   * body / document 等公共祖先恰好收到 1 次（不截断则原事件与克隆各冒一次，公共祖先双收）。
+   *
+   * 命中过滤（全部满足才转发）：bridged 非空；事件冒泡且非原生 `cancel`（top-layer dialog
+   * 的 Esc 事件走专用 onCancel 通道）；非本会话克隆（会话级 WeakSet 防重入，嵌套 portal 逐层
+   * 回传不受影响）；target 不在 owner 物理子树内（未命中 slotSelector 留在 owner 的节点原生
+   * 冒泡已过 owner，防双发）；来源归属桥接子树（target 本身或 shadowHost 前路径任一节点落在
+   * 某桥接子树内，覆盖裸 light 子树 / 桥接自定义元素 shadow 内部原生事件 / 嵌套内层克隆三类；
+   * 面板自身不在 bridged，不误转发）。
+   *
+   * fs===owner 形态（宿主挂 owner.shadowRoot）与普通 body 形态无特判差异：原事件一律在宿主
+   * 处截断，克隆从 owner 向上重派发（绝不向下重入自身 shadow）——composed 与非 composed 均
+   * 恰回传 1 次。
+   *
+   * 取消与拦截同步：owner 侧监听对克隆 preventDefault / stopPropagation 时，回传到原事件
+   * （dispatchEvent 返回 false / 原事件停止向目标容器继续冒泡）——语义与节点未搬移时一致。
+   */
+  let bridgeForwardTeardown: (() => void) | null = null
+  /** 转发监听在跑标记：懒挂接（首次实际桥接才挂）+ 幂等重入防叠 */
+  let bridgeForwardAttached = false
+  const ownClones = new WeakSet<Event>()
+  const attachBridgeForwarding = (): void => {
+    // 懒挂接：无 slotSelector / 已挂接直接跳过。tooltip / select 等大量浮层 slotSelector 常
+    // 匹配 0 个节点（bridged 为空），按需挂接消除「纯挂纯删」的整批监听开销
+    if (!slotSelector || bridgeForwardAttached) return
+    const hostEl = host
+    const forwardHandler = (e: Event): void => {
+      // 会话级重入守卫：仅拦本会话派发的克隆（随会话回收）。嵌套 portal 的内层克隆属外层
+      // 会话未见，由外层逐层继续转发；不用 composedPath().includes(owner) 判重——其语义链
+      // 经 ShadowRoot.host 上溯会把外层 owner 也含进来，混合 fs===owner 嵌套下内层事件被
+      // 误判「已送达」而丢失
+      if (ownClones.has(e)) return
+      if (bridged.length === 0 || !e.bubbles || e.type === 'cancel') return
+      const path = e.composedPath()
+      // host 处的 target 已被引擎跨 shadow 边界重定向（桥接自定义元素 shadow 内部原生事件
+      // 的 target 为桥接子组件元素；宿主 light 子树内裸节点为节点自身）
+      const t = e.target as Node | null
+      if (!t || owner.contains(t)) return
+      // 来源段：原事件路径中 shadowHost 之前的完整前缀（事件源 → 宿主间的扁平/逻辑祖先链）
+      const cut = path.indexOf(shadowHost)
+      const src = cut > 0 ? path.slice(0, cut) : [t]
+      // 来源归属：target 本身或前缀上任一节点落在某桥接子树内。覆盖三类：① 裸 light 子树
+      // 事件（target 即桥接节点/其内部节点）；② 桥接自定义元素 shadow 内部原生事件（前缀含
+      // 桥接元素本体）；③ 嵌套 portal 内层克隆（前缀含内层 owner，内层 owner 属于外层
+      // bridged）——面板自身不在 bridged，不误转发
+      const inBridge = (n: EventTarget): boolean =>
+        n === t
+          ? bridged.some((b) => b.node === t || (b.node as Element).contains?.(t))
+          : bridged.some((b) => b.node === n || (b.node as Element).contains?.(n as Node))
+      if (!src.some(inBridge)) return
+      // WebKit 引擎约束：keydown（key === 'Tab'）冒泡监听中同步重派发克隆会**立即提交原生
+      // 焦点导航**（focusout 先行触发、焦点落到 body），随后的焦点陷阱（挂 document / 宿主）
+      // 看到 activeElement 已被引擎接管而无法 preventDefault 回绕（Chromium / Firefox 无此
+      // 行为）。Tab 一律不经克隆重派发、也不截断原事件——原始可信 Tab keydown 沿宿主 →
+      // body → document 原生冒泡，库内 modal / drawer / curtain / bottom-sheet 的焦点陷阱
+      // 均挂 document 或宿主，原生路径完整可达
+      if (e.type === 'keydown' && (e as KeyboardEvent).key === 'Tab') return
+      // 截断原事件向目标容器的后续冒泡，改由克隆沿 owner 逻辑链冒泡——公共祖先（body /
+      // document 等）只收 1 次（不截断则原事件与克隆各冒一次，双收）。fs===owner 形态（宿主
+      // 挂 owner.shadowRoot）与普通 body 形态在此完全统一：原事件在宿主处截断后，克隆从
+      // owner **向上**重派发，绝不向下重入自身 shadow，无形态特判。宿主上的组件双绑定监听
+      // （历史断链补偿）由 portal-event-origin 的桥接归属判定跳过原事件路径（与监听注册
+      // 顺序无关），owner 克隆回传是唯一有效处理路径
+      e.stopPropagation()
+      // 克隆：同类型同构造器保字段（WebIDL 字典读原型 getter）；CustomEvent 显式兜底 detail
+      //（部分环境构造器不拷贝 detail）
+      let clone: Event
+      if (typeof CustomEvent === 'function' && e instanceof CustomEvent) {
+        clone = new CustomEvent(e.type, {
+          bubbles: true,
+          composed: e.composed,
+          cancelable: e.cancelable,
+          detail: (e as CustomEvent).detail,
+        })
+      } else {
+        const Ctor = e.constructor as new (type: string, init?: EventInit) => Event
+        try {
+          clone = new Ctor(e.type, e)
+        } catch {
+          clone = new Event(e.type, { bubbles: true, composed: e.composed, cancelable: e.cancelable })
+        }
+      }
+      if (e.defaultPrevented && clone.cancelable) clone.preventDefault()
+      // 克隆 target 保真为宿主处重定向后的事件源（见上方 t 注释；部分环境原型 getter 只读，
+      // 以实例 own property 覆写并兜底——极端环境覆写失败时克隆回落默认 target 语义）
+      try {
+        Object.defineProperty(clone, 'target', {
+          configurable: true,
+          get: () => t,
+        })
+      } catch {
+        // ignore：覆写不可用时保留克隆默认 target
+      }
+      // 影子感知逻辑链：owner 起沿 parentNode 上溯，遇 ShadowRoot 跳 host（owner 嵌套于其他
+      // 组件 shadow 内时逻辑链不被截断），止于 document 后补 window
+      const chain: EventTarget[] = []
+      for (let n: Node | null = owner; n; n = n.parentNode ?? (n instanceof ShadowRoot ? n.host : null)) chain.push(n)
+      if (chain[chain.length - 1] === document) chain.push(window)
+      // composedPath 双形态（返回副本，防监听方修改共享数组影响后续监听）：
+      // - 派发引擎锁定传播前的读取（eventPhase 仍为 NONE）返回逻辑链（owner 居首）——
+      //   happy-dom 的传播遍历以 event.composedPath() 为传播真源，若首元素是事件源会把 owner
+      //   在 atTarget 与冒泡阶段各触发一次（双收）；owner 居首则冒泡自 owner 的下一跳开始，
+      //   owner 恰触发一次。真实浏览器的传播引擎在派发时内部锁定路径，不调用覆写的
+      //   composedPath，此形态在真实浏览器不生效（无副作用）。
+      // - 其余读取（监听方视角，传播中 eventPhase 非 NONE）返回语义路径：事件源段（shadowHost
+      //   前缀，含中间组件世系——宿主监听方与外层容器上的浮层外点判定
+      //   path.includes(this) 依赖完整世系，截断会把插槽内浮层误判外部点击而误关）+ owner
+      //   影子感知逻辑链。
+      // 取舍：事件派发完全结束（eventPhase 复位 NONE）后再读克隆（如异步队列事后复核）拿到
+      // 的是逻辑链（owner 居首）——传播中读取（含捕获阶段监听）均为语义路径。
+      const semantic: EventTarget[] = cut > 0 ? [...src, ...chain] : [t, ...chain]
+      ;(clone as Event & { composedPath: () => EventTarget[] }).composedPath = () =>
+        clone.eventPhase === 0 ? [...chain] : [...semantic]
+      ownClones.add(clone)
+      // 克隆溯源登记（写入时压平到根原事件）：外点捕获等同一同步派发链按根原事件去重
+      trackClone(clone, e)
+      const notPrevented = owner.dispatchEvent(clone)
+      if (!notPrevented && e.cancelable) e.preventDefault()
+      if (clone.cancelBubble) e.stopPropagation()
+    }
+    for (const type of PORTAL_FORWARDED_EVENTS) hostEl.addEventListener(type, forwardHandler)
+    bridgeForwardAttached = true
+    bridgeForwardTeardown = () => {
+      for (const type of PORTAL_FORWARDED_EVENTS) hostEl.removeEventListener(type, forwardHandler)
+      bridgeForwardAttached = false
+    }
+  }
+
   const session: OverlayPortalSession = {
     // getter：showModal 失败回退时宿主替换（dialog → div），会话引用保持有效
     get host() {
@@ -691,6 +951,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       // slotSelector（如命名 slot 的 `:scope > [slot]`）保持只搬命中 Element。
       const nodes: Node[] =
         slotSelector === ':scope > *' ? Array.from(owner.childNodes) : Array.from(owner.querySelectorAll(slotSelector))
+      /** 搬移前桥接账本规模：0→正数（首个实际桥接节点入账）即懒挂接转发监听 */
+      const bridgedBefore = bridged.length
       for (const n of nodes) {
         // 宿主挂进 owner light DOM 时（fs===owner 无 shadow 形态）`:scope > *` 会命中宿主自身
         // ——搬进自身抛 DOMException 且留半挂载现场，显式跳过
@@ -698,10 +960,13 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         if (bridged.some((b) => b.node === n)) continue
         if (n.parentNode == null) continue
         bridged.push({ node: n, parent: n.parentNode, next: n.nextSibling })
+        // 桥接根入账：宿主双绑定守卫（portal-event-origin）按此判定事件源归属（顺序无关）
+        registerBridgedRoot(n)
         // 桥接节点须挂进实际 shadow 宿主（`:host` slot 候选）：dialog 顶层宿主在真实浏览器
         // 以 surface 承载 shadow 时，dialog 的 light 子节点不会被 surface shadow 的 slot 分配
         shadowHost.appendChild(n)
       }
+      if (bridgedBefore === 0 && bridged.length > 0) attachBridgeForwarding()
     },
     retarget(nextTarget: HTMLElement | ShadowRoot): boolean {
       // 守卫一：宿主自身后代（含宿主本身）——DOM 不允许挂入自身后代（HierarchyRequestError），
@@ -729,6 +994,9 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       // 物理搬移宿主：CSS 变量已 inline 转发在宿主上，移动父节点不丢样式、不触发 slot 还原；
       // activeHosts / 锚点 / 宿主观察器登记的都是宿主引用，移动后无需重登记
       nextTarget.appendChild(host)
+      // 迁移后按需补挂桥接事件转发监听（懒挂接的迁移补偿）：迁移不重建宿主、监听随节点
+      // 保留，此处只为「挂载时 0 命中、迁移前才桥接」的会话补挂。幂等：已挂接直接跳过
+      if (bridged.length > 0) attachBridgeForwarding()
       if (topLayerActive && wasOpen) {
         if (modalTopLayer) {
           const dialog = host as HTMLDialogElement
@@ -771,6 +1039,11 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       if (cancelHandler) {
         host.removeEventListener('cancel', cancelHandler)
         cancelHandler = null
+      }
+      // 桥接事件转发监听随会话回收（重开走新会话新挂接，不叠监听）
+      if (bridgeForwardTeardown) {
+        bridgeForwardTeardown()
+        bridgeForwardTeardown = null
       }
       if (activeBackend === 'top-layer') {
         closeTopLayer(host)
@@ -840,6 +1113,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
           } else {
             owner.appendChild(node)
           }
+          // 桥接根出账（与 bridgeSlots 入账对称）
+          unregisterBridgedRoot(node)
         }
         bridged.length = 0
       } finally {
@@ -847,6 +1122,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         // 锚点随会话回收：宿主销毁后其内节点不得再经锚点跳到 owner 链（回落物理链语义）
         clearConfigContextAnchor(host)
         activeHosts.delete(host)
+        // 宿主 → 承载元素映射随会话回收（桥接归属判定的前置账本对称清理）
+        unregisterHostPair(host)
         // 主题刷新账本回收：最后一个会话销毁即断开共享监听（零常驻开销）
         if (themeSessions.delete(session) && themeSessions.size === 0) stopThemeWatcher()
         // 全屏迁移账本回收：末个自动目标会话销毁即断开共享监听（零常驻开销）
@@ -865,6 +1142,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
     // overlay-fullscreen.ts）
     const mountTarget: ParentNode = target ?? resolveDefaultPortalTarget(owner)
     mountTarget.appendChild(host)
+    // 宿主 → 承载元素映射登记（桥接归属判定的前置账本）：top-layer 回退重建宿主后重新登记
+    registerHostPair(host, shadowHost)
     if (activeBackend === 'top-layer') {
       preOpenFocus = document.activeElement as HTMLElement | null
       if (!openTopLayer(host)) {
@@ -876,6 +1155,7 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
         popoverShown = false
         ;({ host, root, shadowHost } = buildHost('portal'))
         mountTarget.appendChild(host)
+        registerHostPair(host, shadowHost)
       }
     }
     if (activeBackend === 'top-layer') {
@@ -887,6 +1167,8 @@ export function mountOverlayPortal(options: OverlayPortalOptions): OverlayPortal
       }
       host.addEventListener('cancel', cancelHandler)
     }
+    // 桥接事件转发监听为懒挂接：bridgeSlots() 首个实际桥接节点入账时才挂（最终 shadowHost
+    // 已就位；retarget 只移动宿主不重建，监听保持有效）——0 命中会话零监听开销
     // 跨组件层级协调：全部宿主平铺 body，名义 z（calc 表达式）在各组件间不可比——
     // 高层级浮层（遮罩/抽屉 z≥1040）内嵌套低层级下拉（z=1000）时，下拉宿主会被外层
     // 遮罩整个盖住（不可见不可点）。挂载时按既有宿主的实际计算层级取 max：新宿主名义值

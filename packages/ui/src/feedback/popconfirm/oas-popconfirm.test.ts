@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASPopconfirm } from './index.js'
+import { isPortalBridgedEvent } from '../../shared/portal-event-origin.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 
 import { readShadowStyleText } from '@oas-ui/core/styles'
@@ -1148,5 +1149,55 @@ describe('OASPopconfirm visualViewport 可视带', () => {
     el.removeAttribute('open')
     await Promise.resolve()
     expect(band.listenerCount(), '关闭退订 vv 监听').toBe(0)
+  })
+})
+
+describe('OASPopconfirm portal 桥接双绑定去重（宿主守卫顺序无关）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('桥接插槽内容 focusout：applyClose 恰处理 1 次（宿主守卫顺序无关锁定）', async () => {
+    // 静态命名插槽（popconfirm 的 content 桥接无动态重同步通道，动态场景由 popover 的
+    // slotBridgeObserver 覆盖）——探针锁定：宿主路径跳过后 applyClose 只经 owner 克隆回传
+    // 处理 1 次
+    const el = document.createElement('oas-popconfirm')
+    el.setAttribute('trigger', 'focus')
+    el.setAttribute('open', '')
+    el.innerHTML = '<button>触发</button><div slot="content"><input id="pc-dedup-input" /></div>'
+    document.body.appendChild(el)
+    await Promise.resolve()
+    const host = document.querySelector<HTMLElement>('.oas-portal-popconfirm')
+    expect(host?.contains(document.getElementById('pc-dedup-input')), '插槽已桥接前置').toBe(true)
+    const applyOrig = (el as unknown as { applyClose: (r: string) => void }).applyClose
+    const spy = vi
+      .spyOn(el as unknown as { applyClose: (r: string) => void }, 'applyClose')
+      .mockImplementation((r: string) => {
+        // eslint-disable-next-line no-console
+        console.log('DBG-PC applyClose:', r, '|', new Error().stack?.split('\n').slice(2, 5).join(' || '))
+        return applyOrig.call(el, r)
+      })
+    // 宿主上挂测试探针（capture，与组件监听同节点）：捕获真实 focusout 事件对象，验证
+    // 归属判定对真实事件（target=input）的输出
+    let dbgVerdict = 'n/a'
+    const dbgProbe = (ev: FocusEvent): void => {
+      if (dbgVerdict !== 'n/a') return
+      const s = (el as unknown as { portalSession?: { host: HTMLElement } }).portalSession
+      dbgVerdict = s ? String(isPortalBridgedEvent(s.host, ev)) : 'no-session'
+    }
+    host?.addEventListener('focusout', dbgProbe, true)
+    document
+      .getElementById('pc-dedup-input')!
+      .dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
+    // eslint-disable-next-line no-console
+    console.log('DBG-PC verdict:', dbgVerdict, 'applyCloseCalls:', spy.mock.calls.length)
+    expect(dbgVerdict, '真实 focusout 的归属判定为 true').toBe('true')
+    expect(spy.mock.calls.length, 'focusout 迁移 applyClose 恰处理 1 次（宿主路径不双跑）').toBe(1)
+    expect(spy.mock.calls.length, 'focusout 迁移 applyClose 恰处理 1 次（宿主路径不双跑）').toBe(1)
+    expect(el.hasAttribute('open'), '面板关闭（关闭链正常）').toBe(false)
   })
 })

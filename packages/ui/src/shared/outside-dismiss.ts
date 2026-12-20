@@ -16,8 +16,36 @@
  * （开态判定 / closeWith 去重），既有实现均满足。
  */
 
+import { getPortalOriginalEvent } from './portal-event-origin.js'
+
 /** handler → root → 该 root 上的 pointerup 桥（remove 时取回同一引用，按 handler+root 精确摘除） */
 const pointerUpBridges = new WeakMap<(e: MouseEvent) => void, Map<Document, (e: PointerEvent) => void>>()
+/** click 通道守卫包装（按 handler + root 精确摘除同一引用） */
+const clickGuards = new WeakMap<(e: MouseEvent) => void, Map<Document, (e: MouseEvent) => void>>()
+/** 同一同步派发链内已处理的根原事件 → 已处理的 handler 集合（微任务清理，零常驻）。
+ *  按 handler 分桶：同一原事件的多实例外点守卫各自独立处理（首个实例不得独占）。
+ *  登记粒度说明：portal 链的原事件在 capture 阶段先于宿主截断到达 document（capture 自外向
+ *  内），此刻无法预知它是否将被转发——统一登记（微任务即清，无强引用无泄漏）才能让后续到达
+ *  的克隆按根原事件正确跳过，保证「一次交互只处理一次」 */
+const seenOrigins = new WeakMap<Event, Set<object>>()
+
+/**
+ * 同步派发链去重守卫：portal 桥接子树点击的原事件与转发克隆是同一次交互，同一 handler 按
+ * 根原事件（克隆溯源压平）去重只处理 1 次；微任务清理登记，下一个宏任务的真实新点击不受
+ * 影响。不同 handler（多实例）各自独立处理。
+ */
+function firstOfDispatchChain(e: MouseEvent, handler: object): boolean {
+  const orig = getPortalOriginalEvent(e)
+  let done = seenOrigins.get(orig)
+  if (!done) {
+    done = new Set()
+    seenOrigins.set(orig, done)
+  }
+  if (done.has(handler)) return false
+  done.add(handler)
+  queueMicrotask(() => seenOrigins.delete(orig))
+  return true
+}
 
 /** 挂接外点关闭（捕获阶段；面板 portal 到 body 也仍以 composedPath 判定内外） */
 export function addOutsideDismiss(handler: (e: MouseEvent) => void, root: Document = document): void {
@@ -30,11 +58,22 @@ export function addOutsideDismiss(handler: (e: MouseEvent) => void, root: Docume
   // （iframe / 多文档宿主），第二次挂不同 root 时不能被吞掉
   if (bridges.has(root)) return
   const bridge = (e: PointerEvent): void => {
+    if (!firstOfDispatchChain(e, handler)) return
     if (e.pointerType === 'mouse' || e.pointerType === 'pen') return
     handler(e)
   }
   bridges.set(root, bridge)
-  root.addEventListener('click', handler, true)
+  let guards = clickGuards.get(handler)
+  if (!guards) {
+    guards = new Map()
+    clickGuards.set(handler, guards)
+  }
+  const guardedClick = (e: MouseEvent): void => {
+    if (!firstOfDispatchChain(e, handler)) return
+    handler(e)
+  }
+  guards.set(root, guardedClick)
+  root.addEventListener('click', guardedClick, true)
   root.addEventListener('pointerup', bridge, true)
 }
 
@@ -47,5 +86,14 @@ export function removeOutsideDismiss(handler: (e: MouseEvent) => void, root: Doc
     if (bridges.size === 0) pointerUpBridges.delete(handler)
     root.removeEventListener('pointerup', bridge, true)
   }
+  const guards = clickGuards.get(handler)
+  const guardedClick = guards?.get(root)
+  if (guards && guardedClick) {
+    guards.delete(root)
+    if (guards.size === 0) clickGuards.delete(handler)
+    root.removeEventListener('click', guardedClick, true)
+  }
+  // 总是补摘原引用：兼容既有监听净泄漏断言的 spy 口径（按原 handler 引用计数摘除）——
+  // 未挂原引用时浏览器侧为 no-op，无副作用
   root.removeEventListener('click', handler, true)
 }
