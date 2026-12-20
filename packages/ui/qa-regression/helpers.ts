@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
@@ -9,11 +10,15 @@ import type { Locator, Page } from '@playwright/test'
 // ===== 轻量 e2e fixture 通道 =====
 //
 // 适用面：自建 DOM / 组件实例、不依赖文档站 demo 的纯交互与边界回归 spec。
-// 做法：page.route 在虚拟路径下直出最小 HTML（内联主题 token + 可选 body）+ 加载真实构建产物
-// packages/ui/dist/cdn.js（IIFE 自包含，注册全部组件、与文档站同一份源码产物）。
+// 做法：page.route 在虚拟路径下直出最小 HTML（内联主题 token + 可选 body）+ 经 importmap
+// 直连各包 dist 的真实 ESM 产物（routeDistModules 统一路由，见下）。
 // 与文档站双轨共存：smoke / dark / visual / console-sweep / demo-coverage / docs-nav / llms / a11y
 // 等验证文档站与 demo 本身的 spec 继续走真实文档页，不得迁入本通道。
 //
+// 为什么直连 ESM dist 而不用 dist/cdn.js：cdn.js 是独立全量 IIFE 构建产物，不在 `pnpm dev`
+// 的 vite build --watch 覆盖范围——本地 TDD 时会把陈旧代码送进浏览器（假红/假绿，曾在
+// modal-drawer-keyboard 实抓）。ESM dist 与文档站共用同一份 watch 产物，改动即生效；
+// 页面 importmap 把 @oas-ui/* 裸导入映射到统一路由前缀，模块图完整性由 404 收集兜底。
 // 为什么不改写文档站 HTML：文档站产物是哈希 chunk + 全站运行时，正则改写脆弱；虚拟路由直出
 // 最小页面既不改产物，也不依赖构建哈希，且与既有独立 fixture spec 的机制一致（统一收口到这里）。
 // 语义等价保障：主题 token 真实注入（亮/暗走 data-theme 属性）、RTL 走 html dir 属性、组件为真实
@@ -35,6 +40,11 @@ const SPEC_CONSOLE_IGNORE = [
   /scroll-linked positioning effect/i,
 ] as const
 
+/** 判定 console 文本是否属于已登记的无关噪音（GA/gtag、引擎级滚动联动提示），供各 spec 本地收集器复用同一清单 */
+export function isSpecConsoleNoise(text: string): boolean {
+  return SPEC_CONSOLE_IGNORE.some((re) => re.test(text))
+}
+
 export interface ConsoleAuditPage extends Page {
   /** 本页收集到的 console error/warning 与 pageerror 条目（beforeEach 由 captureConsole 初始化） */
   __oasConsole: string[]
@@ -47,7 +57,7 @@ export function captureConsole(page: Page): void {
   page.on('pageerror', (e) => p.__oasConsole.push(`pageerror: ${e.message}`))
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (SPEC_CONSOLE_IGNORE.some((re) => re.test(msg.text()))) return
+    if (isSpecConsoleNoise(msg.text())) return
     p.__oasConsole.push(`${msg.type()}: ${msg.text()}`)
   })
 }
@@ -59,14 +69,103 @@ export function expectConsoleClean(page: Page): void {
 }
 
 const FIXTURE_PAGE_URL = '/__oas_fixture_page__'
-const FIXTURE_CDN_URL = '/__oas_fixture_cdn__/cdn.js'
-/** packages/ui/dist/cdn.js：自包含构建产物（全量组件注册） */
-const builtCdnPath = fileURLToPath(new URL('../dist/cdn.js', import.meta.url))
+
+// ===== dist ESM 直连路由（统一收口） =====
+//
+// 各包 dist 真实 ESM 目录（按本文件位置解析，从任意 cwd 运行都指向同一份产物）。
+// dev watch（pnpm dev 的 vite build --watch）实时更新这份产物——fixture 跑的永远是最新代码，
+// 与文档站同一来源；不再依赖不在 watch 覆盖范围、会陈旧的 dist/cdn.js。
+const DIST_DIR_BY_PREFIX: Record<string, string> = {
+  __qa_dist_ui__: fileURLToPath(new URL('../dist', import.meta.url)),
+  __qa_dist_core__: fileURLToPath(new URL('../../core/dist', import.meta.url)),
+  __qa_dist_i18n__: fileURLToPath(new URL('../../i18n/dist', import.meta.url)),
+  __qa_dist_icons__: fileURLToPath(new URL('../../icons/dist', import.meta.url)),
+}
+
+/** 页面 importmap：@oas-ui/* 精确入口 + 前缀映射 → 统一路由前缀（dist ESM 产物的裸导入靠它解析） */
+export const DIST_IMPORTMAP = JSON.stringify({
+  imports: {
+    '@oas-ui/ui': '/__qa_dist_ui__/index.js',
+    '@oas-ui/ui/': '/__qa_dist_ui__/',
+    '@oas-ui/core': '/__qa_dist_core__/index.js',
+    '@oas-ui/core/': '/__qa_dist_core__/',
+    '@oas-ui/i18n': '/__qa_dist_i18n__/index.js',
+    '@oas-ui/i18n/': '/__qa_dist_i18n__/',
+    '@oas-ui/icons': '/__qa_dist_icons__/index.js',
+    '@oas-ui/icons/': '/__qa_dist_icons__/',
+  },
+})
+
 /** packages/theme/index.css：主题 token（fixture 内联，保证组件样式正常解析） */
 const themeCssPath = fileURLToPath(new URL('../../theme/index.css', import.meta.url))
 let themeCssCache: string | null = null
-function fixtureThemeCss(): string {
+/** 主题 token CSS 文本（带缓存）：各 fixture 页 head 内联，供组件样式解析亮/暗 token */
+export function fixtureThemeCss(): string {
   return (themeCssCache ??= readFileSync(themeCssPath, 'utf8'))
+}
+
+/** routeDistModules 的路由句柄：missing 收集 dist 模块 404 明细（防静默超时，失败诊断用） */
+export interface DistRoutes {
+  /** 路由未命中（404）的请求相对路径（`前缀/子路径` 形式，去重靠调用方） */
+  missing: string[]
+}
+
+/** 同一 page 只注册一次路由（WeakMap 守卫，重复调用复用同一句柄，路由不叠加） */
+const distRoutesByPage = new WeakMap<Page, DistRoutes>()
+
+/**
+ * 为 @oas-ui/{ui,core,i18n,icons} 四包的 dist ESM 产物注册统一 URL 前缀路由
+ * （/__qa_dist_{ui,core,i18n,icons}__/ 前缀 → 各包 dist 目录里的真实文件）。
+ *
+ * 加固（对齐既有各 spec 的最佳写法）：路径 decode；候选含无扩展名自动补 .js
+ * （importmap 前缀映射不补扩展名，如 @oas-ui/core/utils → /__qa_dist_core__/utils）；
+ * 逐候选过「根目录包含性（relative 非 .. 段且非绝对）+ existsSync + isFile」三道防护
+ * （目录名碰撞不得当文件 fulfill——目录路径会让 route.fulfill 抛错、整页模块图炸掉）；
+ * 未命中返回 404 并记入 missing，防 importmap 未命中退化为静默超时。
+ *
+ * 同一 page 重复调用幂等：返回首次注册的同一句柄。可选 transformUi 对 ui 前缀的命中文件
+ * 做源码改写后再 fulfill（无 importmap 页面把 @oas-ui/core/* 裸导入改写为同源路由用）。
+ */
+export async function routeDistModules(
+  page: Page,
+  opts: { transformUi?: (code: string) => string } = {},
+): Promise<DistRoutes> {
+  const existing = distRoutesByPage.get(page)
+  if (existing) return existing
+  const routes: DistRoutes = { missing: [] }
+  distRoutesByPage.set(page, routes)
+  for (const [prefix, dir] of Object.entries(DIST_DIR_BY_PREFIX)) {
+    const root = resolve(dir)
+    const transform = prefix === '__qa_dist_ui__' ? opts.transformUi : undefined
+    await page.route(`**/${prefix}/**`, (route) => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
+      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
+      const filePath = [rel, rel === '' ? '' : `${rel}.js`]
+        .map((r) => join(root, r))
+        .find((p) => {
+          const relToRoot = relative(root, p)
+          return (
+            relToRoot !== '' &&
+            !relToRoot.startsWith('..') &&
+            !isAbsolute(relToRoot) &&
+            existsSync(p) &&
+            statSync(p).isFile()
+          )
+        })
+      if (!filePath) {
+        routes.missing.push(`${prefix}/${rel}`)
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing dist file: ${prefix}/${rel}` })
+      }
+      if (transform) {
+        return route.fulfill({
+          body: transform(readFileSync(filePath, 'utf8')),
+          contentType: 'text/javascript; charset=utf-8',
+        })
+      }
+      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+    })
+  }
+  return routes
 }
 
 /** 引擎级无关提示（与组件行为无关），既有独立 fixture spec 同口径过滤 */
@@ -96,7 +195,7 @@ function buildFixtureHtml(options: FixtureOptions): string {
     .join(' ')
   const extraCss = options.extraCss ? `<style>${options.extraCss}</style>` : ''
   return `<!doctype html><html lang="zh-CN"${rootAttrs ? ` ${rootAttrs}` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${fixtureThemeCss()}
-html, body { margin: 0; padding: 0; }</style>${extraCss}</head><body>${options.body ?? ''}<script type="module">import '${FIXTURE_CDN_URL}'; window.__oasFixtureReady = true</script></body></html>`
+html, body { margin: 0; padding: 0; }</style>${extraCss}<script type="importmap">${DIST_IMPORTMAP}</script></head><body>${options.body ?? ''}<script type="module">import '/__qa_dist_ui__/index.js'; window.__oasFixtureReady = true</script></body></html>`
 }
 
 /**
@@ -116,9 +215,8 @@ export async function gotoFixture(page: Page, options: FixtureOptions = {}): Pro
       if (ignore.test(msg.text())) return
       errors!.push(`${msg.type()}: ${msg.text()}`)
     })
-    await page.route('**/__oas_fixture_cdn__/**', (route) =>
-      route.fulfill({ path: builtCdnPath, contentType: 'text/javascript; charset=utf-8' }),
-    )
+    // dist ESM 直连（不走 dist/cdn.js：不在 dev watch 覆盖范围、会读到陈旧产物）
+    await routeDistModules(page)
     await page.route('**/__oas_fixture_page__', (route) =>
       route.fulfill({
         // 无 charset 的 text/html 会被按 latin1 解码：fixture 里的中文全乱码

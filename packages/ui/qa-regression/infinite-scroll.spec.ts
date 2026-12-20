@@ -8,28 +8,22 @@
 // 在真实 scroller 固定 fixture 上验证（Chromium + Firefox 均跑，见 playwright.config）。
 
 import { test, expect } from '@playwright/test'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { DIST_IMPORTMAP, isSpecConsoleNoise, routeDistModules } from './helpers'
 
-/** packages/ui/dist 真实路径：按本文件位置解析，从任意 cwd 运行都指向同一份产物 */
-const builtUiDist = fileURLToPath(new URL('../dist', import.meta.url))
-
-/** 把构建产物按稳定前缀暴露给页面（与 table.spec.ts 同一模式） */
+/**
+ * 把 dist ESM 产物按 helpers 统一前缀暴露给页面（含包含性/补扩展名防护与 404 收集）：
+ * 在真实 scroller 固定 fixture 上动态 import 真实构建产物验证（Chromium + Firefox 均跑）。
+ */
 async function serveBuiltUi(page: import('@playwright/test').Page): Promise<void> {
-  await page.route('**/__qa_ui__/**', (route) => {
-    const pathname = new URL(route.request().url()).pathname
-    const relative = decodeURIComponent(pathname.replace(/^\/__qa_ui__\//, ''))
-    return route.fulfill({
-      path: join(builtUiDist, relative),
-      contentType: 'text/javascript',
-    })
-  })
+  await routeDistModules(page)
 }
 
-/** 真实 origin 锚点：setContent 后根相对模块说明符才能解析（about:blank 下 import 失败） */
+/** 真实 origin 锚点：setContent 后根相对模块说明符才能解析（about:blank 下 import 失败）；importmap 解析产物裸导入 */
 async function openFixture(page: import('@playwright/test').Page, body: string): Promise<void> {
   await page.goto('/404.html')
-  await page.setContent(`<!doctype html><html lang="zh-CN"><body style="margin:0;padding:0">${body}</body></html>`)
+  await page.setContent(
+    `<!doctype html><html lang="zh-CN"><head><script type="importmap">${DIST_IMPORTMAP}</script></head><body style="margin:0;padding:0">${body}</body></html>`,
+  )
 }
 
 interface FixtureOptions {
@@ -43,7 +37,7 @@ interface FixtureOptions {
 async function mountController(page: import('@playwright/test').Page, opts: FixtureOptions = {}): Promise<void> {
   await page.evaluate(async (options) => {
     // 运行时 URL 变量：TS 不对页面内路由路径做模块解析（真实文件由 route 映射 dist 提供）
-    const moduleUrl: string = '/__qa_ui__/layout/scroll-area/infinite/index.js'
+    const moduleUrl: string = '/__qa_dist_ui__/layout/scroll-area/infinite/index.js'
     const mod = (await import(/* @vite-ignore */ moduleUrl)) as {
       createInfiniteScroll: (opts: Record<string, unknown>) => unknown
     }
@@ -88,7 +82,7 @@ async function nextFrames(page: import('@playwright/test').Page): Promise<void> 
 function collectErrors(page: import('@playwright/test').Page): string[] {
   const errors: string[] = []
   page.on('console', (msg) => {
-    if (msg.type() === 'error' || msg.type() === 'warning') errors.push(msg.text())
+    if ((msg.type() === 'error' || msg.type() === 'warning') && !isSpecConsoleNoise(msg.text())) errors.push(msg.text())
   })
   page.on('pageerror', (err) => errors.push(String(err)))
   return errors

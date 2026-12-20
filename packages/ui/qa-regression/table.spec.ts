@@ -2,10 +2,7 @@
 
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { up, waitForTableMutationQuiet } from './helpers'
+import { isSpecConsoleNoise, routeDistModules, up, waitForTableMutationQuiet } from './helpers'
 
 // 遗留流程套件：table 过滤面板/单元格浮层 portal 缺省开启后，本套件维持原位路径覆盖
 // （浮层驻留组件 shadow，shadow 作用域几何断言才成立）。portal 流由 table-portal.spec.ts 覆盖。
@@ -28,36 +25,16 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-/** packages/ui/dist 真实路径：按本文件位置（packages/ui/qa-regression）解析，从任意 cwd 运行都指向同一份产物 */
-const builtUiDist = fileURLToPath(new URL('../dist', import.meta.url))
-/** core dist 真实路径：ui 构建产物里的 @oas-ui/core/* 裸导入在直接动态 import 时需要映射 */
-const builtCoreDist = fileURLToPath(new URL('../../core/dist', import.meta.url))
-
 /**
- * 把构建产物按稳定前缀暴露给页面：Pro helper（detail / advanced）不在 docs bundle 的全局，
- * 通过路由映射 packages/ui/dist 后动态 import，保证浏览器回归跑的是真实构建产物。
- * 模块内的 `@oas-ui/core/*` 裸导入改写为同源路由（页面无 import map，直接动态 import 不解析裸名）。
+ * dist ESM 产物按 helpers 统一前缀路由（含包含性/补扩展名防护与 404 收集）：Pro helper
+ * （detail / advanced）不在 docs bundle 的全局，通过路由映射 packages/ui/dist 后动态 import，
+ * 保证浏览器回归跑的是真实构建产物。
+ * 文档站页面无 import map，模块内的 `@oas-ui/core/*` 裸导入无法解析——经 transformUi 把裸导入
+ * 改写为同源统一前缀（/__qa_dist_core__/*.js），由 helpers 路由映射到 core dist 真实文件。
  */
 async function serveBuiltUi(page: import('@playwright/test').Page): Promise<void> {
-  await page.route('**/__qa_core__/**', (route) => {
-    const pathname = new URL(route.request().url()).pathname
-    const relative = decodeURIComponent(pathname.replace(/^\/__qa_core__\//, ''))
-    return route.fulfill({
-      path: join(builtCoreDist, relative),
-      contentType: 'text/javascript',
-    })
-  })
-  await page.route('**/__qa_ui__/**', (route) => {
-    const pathname = new URL(route.request().url()).pathname
-    const relative = decodeURIComponent(pathname.replace(/^\/__qa_ui__\//, ''))
-    const code = readFileSync(join(builtUiDist, relative), 'utf8').replaceAll(
-      /(["'])@oas-ui\/core\/([a-z-]+)\1/g,
-      '$1/__qa_core__/$2.js$1',
-    )
-    return route.fulfill({
-      body: code,
-      contentType: 'text/javascript',
-    })
+  await routeDistModules(page, {
+    transformUi: (code) => code.replaceAll(/(["'])@oas-ui\/core\/([a-z-]+)\1/g, '$1/__qa_dist_core__/$2.js$1'),
   })
 }
 
@@ -4008,7 +3985,7 @@ test('table Pro 第三批：多选区剪切、粘贴写回与填充都合并为�
   const consoleIssues: string[] = []
   page.on('console', (m) => {
     // Firefox 的滚动性能提示是浏览器级噪声，与组件行为无关；其它 warning 仍全部计入
-    if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('scroll-linked positioning effect'))) {
+    if (m.type() === 'error' || (m.type() === 'warning' && !isSpecConsoleNoise(m.text()))) {
       consoleIssues.push(`${m.type()}: ${m.text()}`)
     }
   })
@@ -4685,7 +4662,7 @@ test('table Pro 主从详情：selectByKey 显式等待回填落地、默认未�
     if (
       m.type() === 'error' ||
       (m.type() === 'warning' &&
-        !m.text().includes('scroll-linked positioning effect') &&
+        !isSpecConsoleNoise(m.text()) &&
         // UA 资源提示噪音：慢网络/引擎下 preload 的 chunk 未及时消费，webkit 刷
         // 「preloaded using link preload but not used」——与产品行为无关，不计入告警断言
         !m.text().includes('was preloaded using link preload'))
@@ -4698,7 +4675,7 @@ test('table Pro 主从详情：selectByKey 显式等待回填落地、默认未�
   await page.waitForFunction(() => customElements.get('oas-table') != null, null, { timeout: 15000 })
 
   const pending = await page.evaluate(async () => {
-    const moduleUrl = '/__qa_ui__/data/table/detail/index.js'
+    const moduleUrl = '/__qa_dist_ui__/data/table/detail/index.js'
     const { createMasterDetail } = (await import(moduleUrl)) as {
       createMasterDetail: (table: HTMLElement, options: Record<string, unknown>) => any
     }
@@ -5052,7 +5029,7 @@ test('table advanced：createWindowedSource 外部清空/换窗后重拉，同�
     if (
       m.type() === 'error' ||
       (m.type() === 'warning' &&
-        !m.text().includes('scroll-linked positioning effect') &&
+        !isSpecConsoleNoise(m.text()) &&
         // UA 资源提示噪音：慢网络/引擎下 preload 的 chunk 未及时消费，webkit 刷
         // 「preloaded using link preload but not used」——与产品行为无关，不计入告警断言
         !m.text().includes('was preloaded using link preload'))
@@ -5065,7 +5042,7 @@ test('table advanced：createWindowedSource 外部清空/换窗后重拉，同�
   await page.waitForFunction(() => customElements.get('oas-table') != null, null, { timeout: 15000 })
 
   await page.evaluate(async () => {
-    const moduleUrl = '/__qa_ui__/data/table/advanced/windowed.js'
+    const moduleUrl = '/__qa_dist_ui__/data/table/advanced/windowed.js'
     const { createWindowedSource } = (await import(moduleUrl)) as {
       createWindowedSource: (table: HTMLElement, options: Record<string, unknown>) => { destroy(): void }
     }
@@ -5244,7 +5221,7 @@ test('table advanced：createWindowedSource × 视觉适配器——真实 adapt
     if (
       m.type() === 'error' ||
       (m.type() === 'warning' &&
-        !m.text().includes('scroll-linked positioning effect') &&
+        !isSpecConsoleNoise(m.text()) &&
         // UA 资源提示噪音：慢网络/引擎下 preload 的 chunk 未及时消费，webkit 刷
         // 「preloaded using link preload but not used」——与产品行为无关，不计入告警断言
         !m.text().includes('was preloaded using link preload'))
@@ -5257,7 +5234,7 @@ test('table advanced：createWindowedSource × 视觉适配器——真实 adapt
   await page.waitForFunction(() => customElements.get('oas-table') != null, null, { timeout: 15000 })
 
   await page.evaluate(async () => {
-    const moduleUrl = '/__qa_ui__/data/table/advanced/windowed.js'
+    const moduleUrl = '/__qa_dist_ui__/data/table/advanced/windowed.js'
     const { createWindowedSource } = (await import(moduleUrl)) as {
       createWindowedSource: (
         table: HTMLElement,

@@ -1,25 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { waitForTableMutationQuiet } from './helpers'
+import { routeDistModules, waitForTableMutationQuiet } from './helpers'
 
 // server 行模型（row-model="server"）真实浏览器回归：请求协议、失败反馈、模式切换、
 // hover 可读性（修复的视觉层——happy-dom 测不了真 hover，这里以真实渲染计算样式闭环）。
 // mock 宿主写法与 table.spec.ts 的 windowed spec 同构：动态注入 fixture 元素 + 事件监听回填。
 
-/** packages/ui/dist 真实路径：helper 不在 docs bundle 的全局，路由映射 dist 后动态 import（同 table.spec.ts 先例） */
-const builtUiDist = fileURLToPath(new URL('../dist', import.meta.url))
-
-/** 把构建产物按稳定前缀暴露给页面，保证浏览器回归跑的是真实构建产物 */
+/** dist ESM 产物按 helpers 统一前缀路由（含包含性/补扩展名防护与 404 收集）：Pro helper
+ * （server-rows）不在 docs bundle 的全局，路由映射后动态 import，保证跑真实构建产物 */
 async function serveBuiltUi(page: Page): Promise<void> {
-  await page.route('**/__qa_ui__/**', (route) => {
-    const pathname = new URL(route.request().url()).pathname
-    const relative = decodeURIComponent(pathname.replace(/^\/__qa_ui__\//, ''))
-    return route.fulfill({
-      path: join(builtUiDist, relative),
-      contentType: 'text/javascript',
-    })
-  })
+  await routeDistModules(page)
 }
 
 /** 收集 console error / [oas-table] warning / pageerror（零告警门禁口径，与 table.spec.ts 同构） */
@@ -445,7 +434,7 @@ test('table server helper：竞态丢弃——慢响应晚到不覆盖快响应�
   // mock 不响应 signal——helper 的 requestId 守卫是「fetcher 不响应取消时」的兜底路径，
   // 本用例固化正是这条兜底：晚到旧响应静默丢弃。
   await page.evaluate(async () => {
-    const moduleUrl = '/__qa_ui__/data/table/advanced/server-rows.js'
+    const moduleUrl = '/__qa_dist_ui__/data/table/advanced/server-rows.js'
     const { createServerSource } = (await import(moduleUrl)) as {
       createServerSource: (table: HTMLElement, options: Record<string, unknown>) => { destroy(): void }
     }
@@ -1262,7 +1251,7 @@ test('table server helper 缓存：翻页往返命中不重调 fetchRows + purge
   await gotoTablePage(page)
 
   await page.evaluate(async () => {
-    const moduleUrl = '/__qa_ui__/data/table/advanced/server-rows.js'
+    const moduleUrl = '/__qa_dist_ui__/data/table/advanced/server-rows.js'
     const { createServerSource } = (await import(moduleUrl)) as {
       createServerSource: (
         table: HTMLElement,
@@ -1355,7 +1344,7 @@ test('table server helper 缓存 × 分组：group-by 切换重取新分组 + �
   await gotoTablePage(page)
 
   await page.evaluate(async () => {
-    const moduleUrl = '/__qa_ui__/data/table/advanced/server-rows.js'
+    const moduleUrl = '/__qa_dist_ui__/data/table/advanced/server-rows.js'
     const { createServerSource } = (await import(moduleUrl)) as {
       createServerSource: (table: HTMLElement, options: Record<string, unknown>) => { destroy(): void }
     }

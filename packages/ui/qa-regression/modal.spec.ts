@@ -1,10 +1,7 @@
 // 复核回归：modal——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { up } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up } from './helpers'
 
 declare global {
   interface Window {
@@ -947,28 +944,8 @@ test('modal：从 oas-button 打开并关闭后，焦点回到该按钮（宿主
 })
 
 // ===== 面板外缘描边（暗色辨识度）回归 =====
-// 直连 dev watch 实时产物 packages/ui/dist/feedback/modal/index.js（importmap 映射各包 dist），
-// 不读 dist/cdn.js 或 docs 预构建 chunk，确保样式断言跑在最新组件产物上。
-const MODAL_DIST_DIRS: Record<string, string> = {
-  __qa_modal_border_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
-  __qa_modal_border_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
-  __qa_modal_border_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
-  __qa_modal_border_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
-}
-
-const MODAL_BORDER_IMPORTMAP = JSON.stringify({
-  imports: {
-    '@oas-ui/ui': '/__qa_modal_border_ui__/index.js',
-    '@oas-ui/ui/': '/__qa_modal_border_ui__/',
-    '@oas-ui/core': '/__qa_modal_border_core__/index.js',
-    '@oas-ui/core/': '/__qa_modal_border_core__/',
-    '@oas-ui/i18n': '/__qa_modal_border_i18n__/index.js',
-    '@oas-ui/i18n/': '/__qa_modal_border_i18n__/',
-    '@oas-ui/icons': '/__qa_modal_border_icons__/index.js',
-    '@oas-ui/icons/': '/__qa_modal_border_icons__/',
-  },
-})
-
+// 直连 dev watch 实时产物 packages/ui/dist/feedback/modal/index.js（helpers 统一 dist 路由 +
+// importmap），不读 dist/cdn.js 或 docs 预构建 chunk，确保样式断言跑在最新组件产物上。
 async function openModalLiveFixture(
   page: import('@playwright/test').Page,
   body: string,
@@ -983,38 +960,17 @@ async function openModalLiveFixture(
   })
   page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
 
-  for (const [prefix, dir] of Object.entries(MODAL_DIST_DIRS)) {
-    const root = resolve(dir)
-    await page.route(`**/${prefix}/**`, (route) => {
-      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
-      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
-      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
-        const relToRoot = relative(root, p)
-        return (
-          relToRoot !== '' &&
-          !relToRoot.startsWith('..') &&
-          !isAbsolute(relToRoot) &&
-          existsSync(p) &&
-          statSync(p).isFile()
-        )
-      })
-      if (!filePath) {
-        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
-      }
-      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
-    })
-  }
+  await routeDistModules(page)
 
-  const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
   const html =
     `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<style>${themeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
-    `<script type="importmap">${MODAL_BORDER_IMPORTMAP}</script>` +
+    `<style>${fixtureThemeCss()}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${DIST_IMPORTMAP}</script>` +
     `</head><body>${body}` +
     `<script type="module">` +
-    `import '/__qa_modal_border_ui__/feedback/modal/index.js';` +
-    `import '/__qa_modal_border_ui__/basic/button/index.js';` +
+    `import '/__qa_dist_ui__/feedback/modal/index.js';` +
+    `import '/__qa_dist_ui__/basic/button/index.js';` +
     `window.__oasModalBorderReady = true` +
     `</script></body></html>`
   await page.route('**/__oas_modal_border__', (route) =>

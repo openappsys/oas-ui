@@ -1,23 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { routeDistModules } from './helpers'
 
 // infinite（无限滚动 + cursor 分页）真实浏览器回归：滚动触底 → load-more → 追加 → 到底态 →
 // 排序重置。happy-dom 无布局几何（clientHeight/scrollHeight 恒 0），触底阈值与真实滚动链路
 // 只能在真实浏览器闭环；mock 宿主写法与 table-server.spec.ts 同构（动态注入 fixture +
 // 事件监听经 appendRows 回填）。
 
-const builtUiDist = fileURLToPath(new URL('../dist', import.meta.url))
-
+/** dist ESM 产物按 helpers 统一前缀路由（含包含性/补扩展名防护与 404 收集），保证浏览器回归跑的是真实构建产物 */
 async function serveBuiltUi(page: Page): Promise<void> {
-  await page.route('**/__qa_ui__/**', (route) => {
-    const pathname = new URL(route.request().url()).pathname
-    const relative = decodeURIComponent(pathname.replace(/^\/__qa_ui__\//, ''))
-    return route.fulfill({
-      path: join(builtUiDist, relative),
-      contentType: 'text/javascript',
-    })
-  })
+  await routeDistModules(page)
 }
 
 function collectConsoleIssues(page: Page): string[] {

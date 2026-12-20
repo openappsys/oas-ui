@@ -1,10 +1,7 @@
 // 复核回归：notification——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { up } from './helpers'
+import { DIST_IMPORTMAP, fixtureThemeCss, routeDistModules, up } from './helpers'
 
 async function ready(page: import('@playwright/test').Page) {
   await page.goto('/components/notification.html', { waitUntil: 'domcontentloaded' })
@@ -412,27 +409,8 @@ test('notification 长描述溢出时描述区键盘可达（scrollable-region-f
 })
 
 // ===== footer 操作区包裹容器按钮间距回归 =====
-// 直连 dev watch 实时产物 packages/ui/dist（importmap + page.route），不读 dist/cdn.js 或 docs 预构建 chunk。
-const NTF_DIST_DIRS: Record<string, string> = {
-  __qa_ntf_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
-  __qa_ntf_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
-  __qa_ntf_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
-  __qa_ntf_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
-}
-
-const NTF_IMPORTMAP = JSON.stringify({
-  imports: {
-    '@oas-ui/ui': '/__qa_ntf_ui__/index.js',
-    '@oas-ui/ui/': '/__qa_ntf_ui__/',
-    '@oas-ui/core': '/__qa_ntf_core__/index.js',
-    '@oas-ui/core/': '/__qa_ntf_core__/',
-    '@oas-ui/i18n': '/__qa_ntf_i18n__/index.js',
-    '@oas-ui/i18n/': '/__qa_ntf_i18n__/',
-    '@oas-ui/icons': '/__qa_ntf_icons__/index.js',
-    '@oas-ui/icons/': '/__qa_ntf_icons__/',
-  },
-})
-
+// 直连 dev watch 实时产物 packages/ui/dist（helpers 统一 dist 路由 + importmap），
+// 不读 dist/cdn.js 或 docs 预构建 chunk。
 async function openNotificationLiveFixture(page: import('@playwright/test').Page): Promise<string[]> {
   const issues: string[] = []
   page.on('console', (m) => {
@@ -443,37 +421,16 @@ async function openNotificationLiveFixture(page: import('@playwright/test').Page
   })
   page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
 
-  for (const [prefix, dir] of Object.entries(NTF_DIST_DIRS)) {
-    const root = resolve(dir)
-    await page.route(`**/${prefix}/**`, (route) => {
-      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
-      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
-      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
-        const relToRoot = relative(root, p)
-        return (
-          relToRoot !== '' &&
-          !relToRoot.startsWith('..') &&
-          !isAbsolute(relToRoot) &&
-          existsSync(p) &&
-          statSync(p).isFile()
-        )
-      })
-      if (!filePath) {
-        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
-      }
-      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
-    })
-  }
+  await routeDistModules(page)
 
-  const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
   const html =
     `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<style>${themeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
-    `<script type="importmap">${NTF_IMPORTMAP}</script></head><body>` +
+    `<style>${fixtureThemeCss()}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${DIST_IMPORTMAP}</script></head><body>` +
     `<script type="module">` +
-    `import { notification, destroyAll } from '/__qa_ntf_ui__/feedback/notification/index.js';` +
-    `import '/__qa_ntf_ui__/basic/button/index.js';` +
+    `import { notification, destroyAll } from '/__qa_dist_ui__/feedback/notification/index.js';` +
+    `import '/__qa_dist_ui__/basic/button/index.js';` +
     `window.notification = notification;` +
     `window.__oasNtfDestroyAll = destroyAll;` +
     `window.__oasNtfLiveReady = true` +

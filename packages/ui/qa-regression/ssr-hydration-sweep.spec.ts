@@ -11,8 +11,8 @@
 // 随后经 importmap 直连各包 dist ESM 真实产物触发全量注册升级，等 4 rAF + 200ms 后对账。
 //
 // 为什么不用 dist/cdn.js：它是独立全量构建产物、不在 dev watch 覆盖范围，直连会把陈旧代码
-// 送进浏览器（假失败）——改用 page.route 把 /__qa_{ui,core,i18n,icons}__/* 映射到各包 dist/
-// 真实 ESM 文件，页面 importmap 配好 @oas-ui/* 前缀映射后再 import 全量入口。
+// 送进浏览器（假失败）——改用 helpers.routeDistModules 统一路由（/__qa_dist_{ui,core,i18n,icons}__/*
+// → 各包 dist 真实 ESM），页面 importmap 配好 @oas-ui/* 前缀映射后再 import 全量入口。
 //
 // 样本属性主体与 packages/ssr/src/whitelist-determinism.test.ts 的 SAMPLE_ATTRS 保持一致
 // （该文件未导出、本批禁止改动它）——更新一侧时必须同步另一侧，避免双份样本漂移。
@@ -26,9 +26,7 @@
 // 成只剩指纹 meta）。组合运行 sweep + slider.spec.ts 时必须单实例。
 
 import { test, expect } from '@playwright/test'
-import { existsSync, statSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
-import { captureConsole, expectConsoleClean } from './helpers'
+import { captureConsole, DIST_IMPORTMAP, expectConsoleClean, routeDistModules } from './helpers'
 import { renderToString, WHITELIST } from '../../ssr/src/index.js'
 
 type Tag = (typeof WHITELIST)[number]
@@ -72,28 +70,6 @@ const SAMPLE_ATTRS: Partial<Record<Tag, Record<string, string>>> = {
 
 /** 需要与 SSR 渲染窗宽对齐的宽容器组件（响应式测量型：容器过窄会改写可见文本/结构） */
 const WIDE_CASE_TAGS = new Set<Tag>(['oas-gantt', 'oas-menubar'])
-
-const here = import.meta.dirname
-const DIST_DIRS: Record<string, string> = {
-  __qa_ui__: join(here, '..', 'dist'),
-  __qa_core__: join(here, '..', '..', 'core', 'dist'),
-  __qa_i18n__: join(here, '..', '..', 'i18n', 'dist'),
-  __qa_icons__: join(here, '..', '..', 'icons', 'dist'),
-}
-
-/** 页面 importmap：@oas-ui/* 前缀 → 各包 dist ESM 直连路径（含子路径引用，如 core/locale-tag） */
-const IMPORTMAP_JSON = JSON.stringify({
-  imports: {
-    '@oas-ui/ui': '/__qa_ui__/index.js',
-    '@oas-ui/ui/': '/__qa_ui__/',
-    '@oas-ui/core': '/__qa_core__/index.js',
-    '@oas-ui/core/': '/__qa_core__/',
-    '@oas-ui/i18n': '/__qa_i18n__/index.js',
-    '@oas-ui/i18n/': '/__qa_i18n__/',
-    '@oas-ui/icons': '/__qa_icons__/index.js',
-    '@oas-ui/icons/': '/__qa_icons__/',
-  },
-})
 
 /**
  * 升级前探针（页面首个 module script，先于组件产物执行）：记录每个 .case 内宿主的
@@ -250,14 +226,14 @@ async function sweepHtml(): Promise<string> {
     `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<style>html, body { margin: 0; padding: 0; }</style>` +
-    `<script type="importmap">${IMPORTMAP_JSON}</script>` +
+    `<script type="importmap">${DIST_IMPORTMAP}</script>` +
     `</head><body>${cases.join('')}` +
     `<script type="module">${PROBE_SCRIPT}</script>` +
     // TLA 门控：等探针完成 DSD 稳定等待 + 基线采集后，才 import 全量入口触发升级
     // （module 求值按文档序串行，但探针的异步采集不阻塞下一模块求值——必须显式 await）
     `<script type="module">` +
     `await window.__oasSweep.ready;` +
-    `await import('/__qa_ui__/index.js');` +
+    `await import('/__qa_dist_ui__/index.js');` +
     `window.__oasSweepReady = true</script>` +
     `</body></html>`
   return sweepHtmlCache
@@ -267,38 +243,10 @@ test('SSR 白名单全量 DSD 升级水合对拍：收养零翻倍 + 文本零�
   test.setTimeout(120_000)
   captureConsole(page)
 
-  // 直连各包 dist 真实 ESM（禁走 dist/cdn.js：不在 watch 覆盖范围、会读到陈旧产物）。
-  // 注意 playwright route 只支持 glob（不支持正则分组），逐前缀注册。
-  const missingDist: string[] = []
-  for (const prefix of Object.keys(DIST_DIRS)) {
-    const root = resolve(DIST_DIRS[prefix]!)
-    await page.route(`**/${prefix}/**`, (route) => {
-      const url = new URL(route.request().url())
-      const rel = decodeURIComponent(url.pathname.split(`/${prefix}/`)[1] ?? '')
-      // 产物子路径既有 .js 也有无扩展名裸导入（importmap 前缀映射不补扩展名，
-      // 如 @oas-ui/i18n/registry → /__qa_i18n__/registry）：无扩展名时自动补 .js 解析。
-      // 候选须同时过「根目录包含性 + 普通文件」两道防护：穿越路径（.. 段）不得逃出 dist 根，
-      // 目录名碰撞（如 core/dist/icons 是目录）不得当文件 fulfill——目录路径会让
-      // route.fulfill 抛错、整页模块图炸掉（对齐 modal-drawer-keyboard.spec 的加固写法）。
-      const filePath = [rel, rel === '' ? '' : `${rel}.js`]
-        .map((r) => join(root, r))
-        .find((p) => {
-          const relToRoot = relative(root, p)
-          return (
-            relToRoot !== '' &&
-            !relToRoot.startsWith('..') &&
-            !isAbsolute(relToRoot) &&
-            existsSync(p) &&
-            statSync(p).isFile()
-          )
-        })
-      if (!filePath) {
-        missingDist.push(`${prefix}/${rel}`)
-        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing dist file: ${prefix}/${rel}` })
-      }
-      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
-    })
-  }
+  // 直连各包 dist 真实 ESM（禁走 dist/cdn.js：不在 watch 覆盖范围、会读到陈旧产物）——
+  // helpers 统一路由（decode + 补扩展名 + 根目录包含性 + 普通文件校验），missing 收集
+  // 404 明细供失败诊断（importmap 未命中一目了然，不静默超时）。
+  const distRoutes = await routeDistModules(page)
   const html = await sweepHtml()
   await page.route('**/__oas_sweep__', (route) =>
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
@@ -314,7 +262,7 @@ test('SSR 白名单全量 DSD 升级水合对拍：收养零翻倍 + 文本零�
     // 失败现场：dump 产物加载期的 console/pageerror 与 404 明细（importmap 未命中一目了然）
     const entries = (page as unknown as { __oasConsole: string[] }).__oasConsole
     throw new Error(
-      `组件产物加载未完成（importmap/路由/模块图诊断）\n404 明细：${[...new Set(missingDist)].slice(0, 30).join(' | ')}\nconsole：${[...new Set(entries)].slice(0, 20).join('\n')}`,
+      `组件产物加载未完成（importmap/路由/模块图诊断）\n404 明细：${[...new Set(distRoutes.missing)].slice(0, 30).join(' | ')}\nconsole：${[...new Set(entries)].slice(0, 20).join('\n')}`,
       { cause: e },
     )
   }
