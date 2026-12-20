@@ -1372,14 +1372,18 @@ function scanMarkerSlots(text, names) {
   }
 }
 
-// `getAttribute('slot') === 'x'` / `.slot === 'x'`：组件按宿主子元素 slot 名识别槽位（写在代码而非模板里）。
-// 同一槽已有归一形式 `template[slot="x"]` 时不再收裸名（避免同一槽位两种形式双行——与 scanMarkerSlots 同规）。
-function scanSlotAttrRefs(text, names) {
+// `getAttribute('slot') === 'x'` / `.slot === 'x'` / 取槽 helper 调用 `…Slot…Child(el, 'x')`：
+// 组件按宿主子元素 slot 名识别槽位（写在代码而非模板里）。helper 形态按名字模式识别——
+// 含 "Slot" 且以 "Child" 结尾的调用、第二参数为字符串字面量 slot 名（如取面板插槽子元素的
+// 私有 helper），不绑定具体组件名或单一 helper 名。同一槽已有归一形式 `template[slot="x"]`
+// 时不再收裸名（避免同一槽位两种形式双行——与 scanMarkerSlots 同规）。
+export function scanSlotAttrRefs(text, names) {
   if (!text) return
-  const re = /getAttribute\(\s*['"]slot['"]\s*\)\s*===\s*['"]([^'"]+)['"]|\.slot\s*===\s*['"]([^'"]+)['"]/g
+  const re =
+    /getAttribute\(\s*['"]slot['"]\s*\)\s*===\s*['"]([^'"]+)['"]|\.slot\s*===\s*['"]([^'"]+)['"]|\w*[Ss]lot[A-Za-z]*Child\s*\(\s*[^,()]+,\s*['"]([^'"]+)['"]/g
   let m
   while ((m = re.exec(text))) {
-    const name = m[1] ?? m[2]
+    const name = m[1] ?? m[2] ?? m[3]
     if (!name || name.includes('${')) continue
     if (names.has(`template[slot="${name}"]`)) continue
     names.add(name)

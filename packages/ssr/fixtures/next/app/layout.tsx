@@ -12,7 +12,7 @@ export const metadata = {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // middleware 把 ?theme= 与 URL locale 提升为请求头：
+  // proxy 把 ?theme= 与 URL locale 提升为请求头：
   // theme 必须落到 <html>，body/hero 才有暗色 token；lang/dir 属于文档级语义。
   const requestHeaders = await headers()
   const theme = requestHeaders.get('x-oas-theme') === 'dark' ? 'dark' : 'light'

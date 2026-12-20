@@ -27,6 +27,10 @@
       "type": "string",
       "default": "on",
       "observed": true
+    },
+    {
+      "name": "locale",
+      "observed": true
     }
   ],
   "props": [

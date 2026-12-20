@@ -790,9 +790,9 @@ export class OASGantt extends OASElement {
     this.expandedSet = new Set(Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [])
   }
 
+  /** 生效 locale：宿主自身 `locale` 属性 > config-provider 注入 > 全局（resolveLocale 统一链，
+   *  下划线归一 + DateTimeFormat 支持度校验，非法标签安全回落，不再非空短路直传原始值） */
   private effectiveLocale(): string {
-    const own = this.getAttr('locale', '')
-    if (own) return own
     return resolveLocale(this)
   }
 

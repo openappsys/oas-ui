@@ -888,6 +888,7 @@
       "aria-label": "Chart description (falls back to locale by type)",
       "data": "Data. Array single-series `[{label, value}]` or object multi-series `{labels, series:[{name, data, type?, yAxisIndex?}]}` (series-level `type` / `yAxisIndex` for combo and dual-axis)",
       "options": "Config: `smooth` (smoothing), `colors` (series palette), `showLegend`, `gradient` (area-chart vertical gradient fill, default false), `max` (radar global scale), `radarShape` (radar grid `polygon`/`circle`, default polygon), `xLabelRotate` (x-axis category label rotation 0–90, default 0 = horizontal + width-based auto-thinning; >0 slants/verticals the labels, still thinned by rotated footprint as a backstop), `yAxis` (dual-axis array; dual axis requires the second entry AND series bound on both sides via yAxisIndex, otherwise single axis), `tooltip` (opt-in built-in hover overlay, default false = native `<title>` only, no overlay node in the shadow root)",
+      "locale": "Effective locale for tick and axis-text formatting: element attribute > config-provider > global locale (invalid tags fall back safely, never throws). Shapes such as decimal separators follow it; runtime attribute or global locale switches re-render immediately",
       "type": "Chart type: `line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area` (combo has no type value — override per series via `series.type`; horizontal bars put the value axis at the bottom with category labels on the left edge and do not take part in combo or dual axis)",
       "portal": "Custom hover tooltip mounting: default on — the tooltip portals to a body-level host when shown (escapes containing-block capture); off keeps it in place. CSS variables and theme are forwarded"
     },
@@ -4165,7 +4166,7 @@
   "oas-relative-time": {
     "attrs": {
       "value": "Target instant: epoch milliseconds or ISO 8601 (purely numeric values are always epoch milliseconds — write a year as `2026-01-01`); offset-less ISO is parsed in the runtime's local time zone and date-only as UTC, while `datetime` output is always UTC; the property channel also accepts `number` / `Date`",
-      "locale": "Relative-time locale (e.g. `zh-CN` / `en-US`); invalid or unsupported tags safely fall back to provider → global i18n → `en-US` (global default is `zh-CN`, `en-US` is only a fallback)",
+      "locale": "Relative-time locale (e.g. `zh-CN` / `en-US`); legacy underscore aliases like `zh_CN` are normalized to BCP 47 and honored, taking precedence over the provider; invalid or unsupported tags safely fall back to provider → global i18n → `en-US` (global default is `zh-CN`, `en-US` is only a fallback)",
       "numeric": "Intl numeric mode: `auto` (default, idiomatic “now / yesterday”) / `always` (always numeric); other values use auto",
       "auto-refresh": "Throttled auto refresh (1s for second-level units, 30s otherwise); `\"false\"` or absent disables it; pauses while hidden, cleared on disconnect, restored on reconnect"
     },

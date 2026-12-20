@@ -47,6 +47,20 @@ describe('OASScheduler 月视图 + events CRUD', () => {
     expect(d22.querySelector('.more')?.textContent).toBe('+1 条')
   })
 
+  // 自身 `locale` 走统一归一链（shared/element-locale + DateTimeFormat 探针）：下划线别名
+  // de_DE 归一为 de-DE 后生效（德文 narrow 周头 MDMDFSS，周一起始），非法标签回落全局不抛错
+  it('locale=de_DE（下划线别名）：周头精确德文化渲染，不抛 RangeError', () => {
+    const el = mount({ events: JSON.stringify(EVENTS), 'page-show-date': '2026-08-01', locale: 'de_DE' })
+    expect(days(el).length).toBe(42)
+    expect(el.shadowRoot!.querySelector('[part="weekdays"]')!.textContent).toBe('MDMDFSS')
+  })
+
+  it('locale 非法标签：回落全局 locale 渲染，不抛错', () => {
+    const el = mount({ 'page-show-date': '2026-08-01', locale: 'not-a-locale!' })
+    expect(days(el).length).toBe(42)
+    expect(el.shadowRoot!.querySelector('[part="weekdays"]')!.textContent).not.toBe('')
+  })
+
   it('property get/set events：读为拷贝；写同步 attribute + 派发 oas-events-change + 重渲染', () => {
     const el = mount({ 'page-show-date': '2026-08-01' })
     let changed = 0

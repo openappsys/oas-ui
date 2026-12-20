@@ -905,7 +905,8 @@ export class OASTabs extends OASElement {
    * 批处理：不早退——遍历完整批完成全部脏版本递增后批末统一 update（早退会丢弃同批后续
    * 记录的脏标记，且旧 innerHTML 懒比对兜底已移除，标签将永久陈旧）。
    * update 自身对 light DOM 的合法写入（title 吸收移除、items 生成面板、lazy/destroy 暂存
-   * 搬运）会再次触发回调，由结构签名幂等 / lastItemsRaw / stash 已暂存守卫收敛，无循环。
+   * 搬运）会再次触发回调，由结构签名幂等（插槽查找含暂存 Fragment，搬运不改指纹）/
+   * lastItemsRaw / 恢复插槽逐等比对（slotCloneEqual，仅实际变化才递增版本）收敛，无循环。
    */
   private mountPanelObserver(): void {
     this.observer = new MutationObserver((mutations) => {
@@ -929,7 +930,12 @@ export class OASTabs extends OASElement {
             for (const n of nodes) {
               if (n.nodeType !== 1) continue
               const hit = this.slotElOf(n)
-              if (hit) this.markSlotDirty(hit)
+              // 恢复自暂存的插槽元素与标签钮现有克隆逐等比对（slotCloneEqual），仅实际变化才
+              // 递增脏版本：destroy/lazy 纯切换的恢复搬运保持签名一致走复用（标签钮节点引用
+              // 稳定，不整排重建）；暂存期间宿主改写的内容在此被判变化 → 递增 → 重建刷新克隆；
+              // 宿主新增插槽元素无对应克隆 → 视为变化照常递增（新元素本就换身份 token，
+              // 版本号此处冗余但无害）
+              if (hit && !this.slotCloneEqual(hit)) this.markSlotDirty(hit)
             }
             if (nodes.some((n) => n.nodeType === 1 && (n as HTMLElement).hasAttribute('slot'))) structural = true
           }
@@ -1001,6 +1007,9 @@ export class OASTabs extends OASElement {
     let el: Element | null = node.nodeType === 1 ? (node as Element) : node.parentElement
     while (el) {
       if (el === this) return null
+      // 暂存 Fragment 场景自然终止：span 挂在 DocumentFragment 下时 parentElement 返回
+      // null（Fragment 非 Element），el 不会走到 Fragment 自身；暂存期间的内容变化不在此
+      // 判脏，由恢复搬运时的逐等比对承载（见 slotCloneEqual）
       const slot = el.getAttribute('slot')
       if (slot === 'label' || slot === 'icon' || slot === 'close-icon') {
         const panel = el.parentElement
@@ -1191,16 +1200,59 @@ export class OASTabs extends OASElement {
   }
 
   /**
+   * 面板插槽子元素查找（label / icon / close-icon 通用）：先查面板现存子节点，未命中再查
+   * destroy/lazy 暂存 Fragment（syncPanelContent 会把非激活面板子节点移入暂存——暂存中的
+   * 插槽仍是该面板标签位的唯一来源，签名与标签重建都必须能读到，否则插槽标签回落为
+   * label 属性文本，且切换激活时签名失配误判结构变化、每次切换整排重建）。
+   */
+  private panelSlotChild(panel: Element, slot: string): Element | null {
+    for (const child of panel.children) {
+      if (child.getAttribute('slot') === slot) return child
+    }
+    const frag = this.stash.get(panel as HTMLElement)
+    if (frag) {
+      for (const child of frag.children) {
+        if (child.getAttribute('slot') === slot) return child
+      }
+    }
+    return null
+  }
+
+  /**
    * 面板直接子元素中指定 slot 的身份 + 脏版本号指纹（无则空串）——label/icon/close-icon 克隆
    * 进标签位。身份（元素替换）与内容变化一并入签名：元素替换走身份 token；内容变化由
    * MutationObserver 递增的脏版本号承载（见 slotVersions）——切换激活等高频 update 不再逐次
    * 序列化 innerHTML，宿主改写插槽内容后 observer 命中即递增版本并 update，标签即时刷新。
+   * 查找经 panelSlotChild 覆盖 destroy/lazy 暂存 Fragment：暂存/恢复搬运不改变指纹（token 与
+   * 版本都挂在元素上），切换激活的签名保持一致，走原位复用而非整排重建。
    */
   private slotTokenOf(panel: Element, slot: string): string {
-    for (const child of panel.children) {
-      if (child.getAttribute('slot') === slot) return `${this.sigTokenOf(child)}:${this.slotVersions.get(child) ?? 0}`
-    }
-    return ''
+    const child = this.panelSlotChild(panel, slot)
+    return child ? `${this.sigTokenOf(child)}:${this.slotVersions.get(child) ?? 0}` : ''
+  }
+
+  /**
+   * 插槽元素与标签钮内现有克隆是否逐等一致（destroy/lazy 恢复搬运的新鲜度判定）：
+   * 克隆经 cloneNode 保留 slot 属性，按钮内按 [slot=…] 即可取回；isEqualNode 深比较属性与
+   * 子树（暂存期间宿主改写的内容在此暴露为不一致）。无对应标签钮/克隆（宿主新增插槽元素等）
+   * 返回 false → 调用方按变化处理（递增版本 → 重建刷新），宁多建不冒陈旧克隆风险。
+   * 渲染变体本就不消费该插槽的形态直接返回 true（无需判脏，避免每次切换误判变化引发
+   * 多余重建；这些配置属性本身在结构签名中，宿主改动即走重建）：
+   * - slot="icon" 且 icon 属性命中图标表（rebuildTabs 同口径：属性命中时不克隆插槽，属性
+   *   未命中表仍回落插槽克隆，故此处用 lookupIcon 判定而非仅 hasAttribute）；
+   * - slot="label" 且 icon-only（纯图标标签以 aria-label 兜底，不渲染 label 位）；
+   * - slot="close-icon" 且未开启 closable（无关闭钮）。
+   */
+  private slotCloneEqual(slotEl: Element): boolean {
+    const panel = slotEl.parentElement
+    const slot = slotEl.getAttribute('slot')
+    if (!panel || !slot) return false
+    if (slot === 'icon' && lookupIcon(panel.getAttribute('icon') ?? '') !== undefined) return true
+    if (slot === 'label' && panel.hasAttribute('icon-only')) return true
+    if (slot === 'close-icon' && !this.hasAttr('closable')) return true
+    const btn = this.findTabByValue(panel.getAttribute('value') ?? '')
+    const clone = btn?.querySelector(`[slot="${slot}"]`) ?? null
+    return clone ? clone.isEqualNode(slotEl) : false
   }
 
   /**
@@ -1224,7 +1276,8 @@ export class OASTabs extends OASElement {
    *   icon / icon-only / badge / editable / 生效 title 文本（含已吸收进缓存的）；
    * - [slot="label"] / [slot="icon"] / [slot="close-icon"] 子元素存在性、身份与脏版本号
    *   指纹（内容变化经 observer 递增版本号——身份不变仅内容变化时同样触发重建刷新克隆，
-   *   且切换激活不再逐次序列化 innerHTML）；
+   *   且切换激活不再逐次序列化 innerHTML；查找覆盖 destroy/lazy 暂存 Fragment，搬运不改
+   *   指纹，切换激活的签名保持一致走复用）；
    * - 宿主级结构/文案配置：type / tab-position / size / centered / justified / closable /
    *   addable / sortable / trigger / reserve-selected-space / hide-content / tabindex 透传值 /
    *   items 原文 / 当前内置文案（语言包切换后 tabs.close 文本变化 → 签名失效 →
@@ -1524,18 +1577,11 @@ export class OASTabs extends OASElement {
       btn.setAttribute('data-value', value)
 
       // 图标：icon 属性（lookupIcon 查表内联 SVG）优先；否则取面板直接子元素
-      // [slot="icon"] 克隆进图标位（装饰性，读屏隐藏）
+      // [slot="icon"] 克隆进图标位（装饰性，读屏隐藏）；destroy/lazy 暂存中的插槽同样命中
+      //（panelSlotChild 兜底查暂存 Fragment）
       const iconName = panel.getAttribute('icon')
       const iconContent = iconName ? lookupIcon(iconName) : undefined
-      let slotIcon: HTMLElement | null = null
-      if (!iconContent) {
-        for (const child of panel.children) {
-          if (child.getAttribute('slot') === 'icon') {
-            slotIcon = child as HTMLElement
-            break
-          }
-        }
-      }
+      const slotIcon = iconContent ? null : (this.panelSlotChild(panel, 'icon') as HTMLElement | null)
       if (iconContent || slotIcon) {
         const iconEl = document.createElement('span')
         iconEl.className = 'tab-icon'
@@ -1558,14 +1604,9 @@ export class OASTabs extends OASElement {
       const label = document.createElement('span')
       label.className = 'tab-label'
       // slot="label" 自定义标签内容（通用的 slot 定制，fallback 到 label 属性纯文本）；
-      // 克隆面板直接子元素 [slot="label"]（该元素不被面板默认 slot 投影，专供标签位使用）
-      let slotLabel: HTMLElement | null = null
-      for (const child of panel.children) {
-        if (child.getAttribute('slot') === 'label') {
-          slotLabel = child as HTMLElement
-          break
-        }
-      }
+      // 克隆面板直接子元素 [slot="label"]（该元素不被面板默认 slot 投影，专供标签位使用）；
+      // destroy/lazy 暂存中的插槽同样命中（panelSlotChild 兜底查暂存 Fragment）
+      const slotLabel = this.panelSlotChild(panel, 'label') as HTMLElement | null
       // icon-only：纯图标标签（无文字），aria-label 兜底可访问名称
       const iconOnly = panel.hasAttribute('icon-only')
       if (iconOnly) {
@@ -1616,14 +1657,9 @@ export class OASTabs extends OASElement {
         close.className = 'tab-close'
         close.setAttribute('tabindex', '-1')
         close.setAttribute('aria-label', this.t('tabs.close'))
-        // slot="close-icon" 自定义关闭图标（克隆面板直接子元素），fallback 默认 ×
-        let slotClose: HTMLElement | null = null
-        for (const child of panel.children) {
-          if (child.getAttribute('slot') === 'close-icon') {
-            slotClose = child as HTMLElement
-            break
-          }
-        }
+        // slot="close-icon" 自定义关闭图标（克隆面板直接子元素），fallback 默认 ×；
+        // destroy/lazy 暂存中的插槽同样命中（panelSlotChild 兜底查暂存 Fragment）
+        const slotClose = this.panelSlotChild(panel, 'close-icon') as HTMLElement | null
         if (slotClose) close.appendChild(slotClose.cloneNode(true))
         else
           close.innerHTML = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4 4 L12 12 M12 4 L4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
@@ -2288,8 +2324,10 @@ export class OASTabs extends OASElement {
   /**
    * 面板内容显隐策略：keep=hidden 保留（默认）；lazy=未访问的未激活面板子节点暂存，
    * 首次激活挂载并标记 visited（此后常驻）；destroy=切换即卸载非激活面板子节点、激活时重挂。
-   * 暂存/恢复操作的是面板 light DOM 子节点（Fragment 承载），不触发 tabs 的 childList observer
-   * （observer 监听的是 host 直接子节点 panel 增删，不监听 panel 内部）。
+   * 暂存/恢复操作的是面板 light DOM 子节点（Fragment 承载）：搬运经面板级 childList 记录
+   * 进入 observer 回调（subtree 观测面板内部），恢复的插槽元素与标签钮现有克隆逐等比对
+   * （slotCloneEqual）后仅实际变化才递增版本——纯切换收敛为原位复用不整排重建，暂存期间
+   * 宿主改写的插槽内容则在激活时经比对暴露、重建刷新克隆。
    */
   private syncPanelContent(panel: HTMLElement, value: string, isActive: boolean, mode: TabsPanelMode): void {
     if (mode === 'keep') return

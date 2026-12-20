@@ -304,6 +304,113 @@ describe('OASTabs 插槽追踪完备性（复审修复）', () => {
   })
 })
 
+// ===== 修复批：destroy 暂存感知插槽查找（切换不整排重建 + 暂存期插槽改写激活时生效） =====
+describe('OASTabs destroy 暂存感知插槽（切换复用 + 暂存内容新鲜度）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** A/B 面板均带 label + icon 插槽；B 的插槽引用挂载前捕获（destroy 首帧即暂存非激活面板
+      子节点，挂载后 light DOM 查询不可达，宿主只能靠引用改写暂存内容） */
+  function mountDestroySlot(): { el: OASTabs; spanBLabel: HTMLElement } {
+    const el = new OASTabs()
+    el.setAttribute('panel-mode', 'destroy')
+    el.innerHTML = `
+      <oas-tab-panel label="属A" value="a"><span slot="label">自定义 A</span><span slot="icon">图标A</span><p>内容 A</p></oas-tab-panel>
+      <oas-tab-panel label="属B" value="b"><span slot="label">自定义 B</span><span slot="icon">图标B</span><p>内容 B</p></oas-tab-panel>
+    `
+    const spanBLabel = el.querySelector<HTMLElement>('oas-tab-panel[value="b"] > span[slot="label"]')!
+    document.body.appendChild(el)
+    return { el, spanBLabel }
+  }
+
+  it('切换往返标签钮节点保持同一引用（暂存不再引发整排重建）', async () => {
+    const { el } = mountDestroySlot()
+    const btnA = tabOf(el, 'a')
+    const btnB = tabOf(el, 'b')
+    tabOf(el, 'b').click()
+    await flush()
+    tabOf(el, 'a').click()
+    await flush()
+    expect(tabOf(el, 'a'), 'A→B→A 往返后标签钮应保持原节点（不整排重建）').toBe(btnA)
+    expect(tabOf(el, 'b'), 'B 标签钮同样保持原节点').toBe(btnB)
+    expect(btnA.getAttribute('aria-selected')).toBe('true')
+    expect(btnB.getAttribute('aria-selected')).toBe('false')
+  })
+
+  it('切换后两侧标签均保持插槽文本与插槽图标（暂存中的插槽不回落为 label 属性）', async () => {
+    const { el } = mountDestroySlot()
+    tabOf(el, 'b').click()
+    await flush()
+    expect(tabOf(el, 'b').textContent, '激活侧标签显示插槽文本').toContain('自定义 B')
+    expect(tabOf(el, 'b').textContent, '暂存侧插槽不可用时不应回落 label 属性文本').not.toContain('属B')
+    expect(tabOf(el, 'a').textContent, '非激活侧标签保持插槽文本').toContain('自定义 A')
+    expect(tabOf(el, 'b').querySelector('.tab-icon')?.textContent, '激活侧插槽图标在位').toBe('图标B')
+    tabOf(el, 'a').click()
+    await flush()
+    expect(tabOf(el, 'a').textContent).toContain('自定义 A')
+    expect(tabOf(el, 'b').textContent).toContain('自定义 B')
+    expect(tabOf(el, 'a').querySelector('.tab-icon')?.textContent).toBe('图标A')
+  })
+
+  it('暂存期间改写插槽文本，切回时显示新文案（恢复搬运的新鲜度）', async () => {
+    const { el, spanBLabel } = mountDestroySlot()
+    spanBLabel.textContent = '新 B'
+    tabOf(el, 'b').click()
+    await flush()
+    expect(tabOf(el, 'b').textContent, '暂存期间改写的插槽文本应在激活时生效').toContain('新 B')
+    expect(tabOf(el, 'b').textContent).not.toContain('自定义 B')
+    expect(tabOf(el, 'b').textContent).not.toContain('属B')
+  })
+
+  it('反复切换有限收敛：标签数恒定、末端引用稳定（无 observer 死循环）', async () => {
+    const { el } = mountDestroySlot()
+    for (let i = 0; i < 4; i++) {
+      tabOf(el, 'b').click()
+      await flush()
+      tabOf(el, 'a').click()
+      await flush()
+    }
+    expect(el.shadowRoot!.querySelectorAll('[role="tab"]').length).toBe(2)
+    expect(tabOf(el, 'a').getAttribute('aria-selected')).toBe('true')
+    const btnALast = tabOf(el, 'a')
+    const btnBLast = tabOf(el, 'b')
+    tabOf(el, 'b').click()
+    await flush()
+    tabOf(el, 'a').click()
+    await flush()
+    expect(tabOf(el, 'a'), '收敛后纯切换必须零重建（引用稳定）').toBe(btnALast)
+    expect(tabOf(el, 'b')).toBe(btnBLast)
+  })
+
+  it('icon 属性 + slot="icon" 并存（插槽为死元素）切换仍保持按钮引用（渲染变体不判脏）', async () => {
+    const el = new OASTabs()
+    el.setAttribute('panel-mode', 'destroy')
+    el.innerHTML = `
+      <oas-tab-panel label="属A" value="a" icon="check"><span slot="icon">死图标</span><p>内容 A</p></oas-tab-panel>
+      <oas-tab-panel label="属B" value="b"><span slot="label">自定义 B</span><p>内容 B</p></oas-tab-panel>
+    `
+    document.body.appendChild(el)
+    await flush()
+    const btnA = tabOf(el, 'a')
+    const btnB = tabOf(el, 'b')
+    // icon 属性命中内置表：按钮图标位走属性内联 SVG，slot="icon" 不进按钮
+    expect(btnA.querySelector('.tab-icon svg')?.getAttribute('viewBox')).toBe('0 0 16 16')
+    expect(btnA.querySelector('[slot="icon"]')).toBeNull()
+    tabOf(el, 'b').click()
+    await flush()
+    tabOf(el, 'a').click()
+    await flush()
+    expect(tabOf(el, 'a'), '恢复死插槽不误判变化（引用稳定，不整排重建）').toBe(btnA)
+    expect(tabOf(el, 'b')).toBe(btnB)
+    expect(btnA.querySelector('.tab-icon svg')?.getAttribute('viewBox')).toBe('0 0 16 16')
+  })
+})
+
 // ===== 终审收口批：editable 白名单补齐 / 嵌套 panel 属性不误触外层 / 重建保留滚动位置 =====
 describe('OASTabs 终审收口（editable / 嵌套精度 / 滚动保留）', () => {
   beforeEach(() => {

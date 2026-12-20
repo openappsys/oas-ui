@@ -3,7 +3,10 @@
  *
  * SSR（Node）与浏览器共用同一份实现：单位选择、四舍五入、进位、locale 校验与
  * `Intl.RelativeTimeFormat` 文案全部是纯计算，不在模块顶层或函数内触碰 document/window。
+ * locale 校验委托 shared/element-locale（同样零 DOM，顶层仅纯函数/常量声明）。
  */
+
+import { resolveLocaleCandidates, type LocaleSupportProbe } from '../../shared/element-locale.js'
 
 /** Intl 支持的相对时间单位（与 Intl.RelativeTimeFormatUnit 对齐的子集） */
 export type RelativeTimeUnit = 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second'
@@ -89,33 +92,23 @@ export function selectRelativeUnit(diffMs: number): RelativeTimeValue {
   return { unit: 'year', value: sign * Math.round(Math.abs(diffMs) / YEAR) }
 }
 
-/** 合法且受支持的 locale 规范化；非法/不支持返回 null（不抛错） */
-function canonicalLocale(tag: string): string | null {
-  try {
-    const [canonical] = Intl.getCanonicalLocales(tag)
-    if (!canonical) return null
-    return Intl.RelativeTimeFormat.supportedLocalesOf([canonical]).length > 0 ? canonical : null
-  } catch {
-    return null
-  }
-}
-
 /**
  * 从候选链取第一个合法 locale（规范化）；全部非法/不支持时返回 fallback。
  * 候选链由组件按「显式 locale → config-provider → 全局 i18n → en-US」组织。
+ *
+ * 委托 shared/element-locale 的统一实现（下划线别名归一 + BCP 47 规范化 + 支持度校验），
+ * 支持度探针注入本消费者的 `RelativeTimeFormat.supportedLocalesOf`（与 NumberFormat
+ * 支持集存在差异——如 lag/lkt/mgo 等 RTF 支持而 NF 不支持，探针须与构造器同源，
+ * 避免把 RTF 本可用的 locale 误弃）；导出名/签名/默认 fallback（en-US）保持不变。
  */
+const relativeTimeFormatProbe: LocaleSupportProbe = (tag) =>
+  Intl.RelativeTimeFormat.supportedLocalesOf([tag]).length > 0
+
 export function resolveRelativeLocale(
   candidates: ReadonlyArray<string | null | undefined>,
   fallback = 'en-US',
 ): string {
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string') continue
-    const trimmed = candidate.trim()
-    if (!trimmed) continue
-    const resolved = canonicalLocale(trimmed)
-    if (resolved) return resolved
-  }
-  return fallback
+  return resolveLocaleCandidates(candidates, fallback, relativeTimeFormatProbe)
 }
 
 /** numeric 安全归一：只认 auto / always（大小写与空白容错），其余回落 auto */

@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
+import { setLocale } from '@oas-ui/i18n'
+import '@oas-ui/i18n'
 import {
   toISODate,
   parseISODate,
@@ -17,6 +19,7 @@ import {
   clampDate,
   getWeekStart,
   normalizeWeekStart,
+  resolveLocale,
 } from './date-grid.js'
 
 describe('date-grid 共享模块（纯函数）', () => {
@@ -192,5 +195,49 @@ describe('date-grid 共享模块（纯函数）', () => {
   it('addMonths 跨年/跨月安全', () => {
     expect(toISODate(addMonths(new Date(2026, 11, 31), 1))).toBe('2027-01-01')
     expect(toISODate(addMonths(new Date(2026, 7, 31), -1))).toBe('2026-07-01')
+  })
+})
+
+describe('resolveLocale：统一 locale 链（自身属性 > provider > 全局，DateTimeFormat 探针）', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('读宿主自身 locale 属性并归一（de_DE → de-DE）；属性缺席回落全局', () => {
+    setLocale('zh-CN')
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    expect(resolveLocale(el)).toBe('zh-CN')
+    el.setAttribute('locale', 'de_DE')
+    expect(resolveLocale(el)).toBe('de-DE')
+    el.setAttribute('locale', 'en_US')
+    expect(resolveLocale(el)).toBe('en-US')
+    el.removeAttribute('locale')
+    expect(resolveLocale(el)).toBe('zh-CN')
+  })
+
+  it('自身属性非法/不支持被拒，走 provider > 全局', () => {
+    setLocale('zh-CN')
+    const provider = document.createElement('oas-config-provider')
+    provider.setAttribute('locale', 'de-DE')
+    document.body.appendChild(provider)
+    const el = document.createElement('div')
+    provider.appendChild(el)
+    el.setAttribute('locale', 'not-a-locale!')
+    expect(resolveLocale(el)).toBe('de-DE')
+    el.setAttribute('locale', 'und')
+    expect(resolveLocale(el)).toBe('de-DE')
+    provider.removeAttribute('locale')
+    expect(resolveLocale(el)).toBe('zh-CN')
+  })
+
+  it('DTF 支持而 NumberFormat 不支持的标签（如 lag）不再被误弃', () => {
+    if (Intl.DateTimeFormat.supportedLocalesOf(['lag']).length === 0) return
+    setLocale('zh-CN')
+    const el = document.createElement('div')
+    el.setAttribute('locale', 'lag')
+    document.body.appendChild(el)
+    expect(resolveLocale(el)).toBe('lag')
   })
 })

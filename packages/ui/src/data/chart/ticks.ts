@@ -10,7 +10,8 @@
  * - 选档后再次校验 `max >= rawMax`，浮点尾差（0.4000000000000001）顺延下一合法档；
  * - 有效有限渲染域内的极值仍返回有限可渲染结果：上溢（≈MAX_VALUE）钳到 MAX_VALUE +
  *   等分 step，下溢（最小次正规）用 MIN_VALUE 作步长；非有限 rawMax 用文档化零哨兵；
- * - 非法 locale（zh_CN / 自定义名 / 非 ASCII / 空串）固定回退 en-US，不让 Chart.update 抛异常。
+ * - 非法 locale（自定义名 / 非 ASCII / 空串）固定回退 en-US，不让 Chart.update 抛异常；
+ *   下划线历史写法（zh_CN 等）在更上游的统一解析链已归一为 BCP 47，到达本模块时是合法标签。
  */
 
 export interface ChartTicks {
@@ -153,8 +154,9 @@ export function resetFormatterCacheForTests(): void {
 }
 
 /**
- * 构造（或复用）formatter。非法 locale（zh_CN / 自定义名 / 非 ASCII / 空串）只回退一次到
- * 固定 en-US（保证 SSR 与客户端一致），绝不把未校验 locale 再交给 Intl 二次抛 RangeError。
+ * 构造（或复用）formatter。非法 locale（自定义名 / 非 ASCII / 空串）只回退一次到
+ * 固定 en-US（保证 SSR 与客户端一致），绝不把未校验 locale 再交给 Intl 二次抛 RangeError；
+ * 下划线历史写法（zh_CN 等）已在上游统一解析链归一为 BCP 47，此处属第二道防线。
  * 最终兜底不依赖 Intl（构造本身不可用时退化为 toFixed 字符串），保证任何环境都不向渲染抛错。
  */
 function formatterFor(locale: string, scientific: boolean, digits: number): Intl.NumberFormat {

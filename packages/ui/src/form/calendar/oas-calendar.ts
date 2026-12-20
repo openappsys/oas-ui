@@ -490,15 +490,18 @@ export class OASCalendar extends OASElement {
   }
 
   /**
-   * 生效面板 locale：`locale` 属性覆盖 > config-provider 注入 > 全局 locale（resolveLocale 链）。
+   * 生效面板 locale：宿主自身 `locale` 属性 > config-provider 注入 > 全局 locale
+   * （resolveLocale 统一链：下划线归一 + BCP 47 规范化 + DateTimeFormat 支持度校验，
+   * 非法/不支持标签安全回落，不再非空短路直传原始值抛 RangeError）。
    * 覆盖面：标题/周头/单元格描述等 Intl 格式化 + 周起始推导。
    */
   private effectiveLocale(): string {
-    const own = this.getAttr('locale', '')
-    return own !== '' ? own : resolveLocale(this)
+    return resolveLocale(this)
   }
 
-  /** 内置文案：`locale` 属性覆盖且该语言包已注册时优先用之，否则回落 t()（config-provider 注入 > 全局） */
+  /** 内置文案：`locale` 属性覆盖且该语言包已注册时优先用之，否则回落 t()（config-provider 注入 > 全局）。
+   *  此处 own 仅作翻译器查找键（getLocaleTranslator 内部自行归一，非法名查不到即回落），
+   *  与网格格式化的统一校验链互不影响。 */
   private tt(key: string, params?: Record<string, string | number>): string {
     const own = this.getAttr('locale', '')
     if (own !== '') {

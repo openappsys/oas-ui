@@ -246,10 +246,13 @@ describe('formatTick', () => {
     expect(formatTick(0.0001, 0.0001, 'zh-CN')).toBe('0.0001')
   })
 
-  // 回归：provider 可注入 zh_CN（下划线）或任意自定义 locale，Intl.NumberFormat 会抛
-  // RangeError 并让 Chart.update 整体中断（空白图）。formatTick 必须回退默认 locale
-  // 且不得拿未校验 locale 二次构造。
-  it('非法 locale（zh_CN / 自定义名 / 非 ASCII / 空串）不抛，固定回退 en-US', () => {
+  // 回归：provider 可注入 locale，未校验标签直传 Intl.NumberFormat 会抛 RangeError 并让
+  // Chart.update 整体中断（空白图）。formatTick 必须回退默认 locale 且不得拿未校验 locale
+  // 二次构造。注意分层：下划线历史写法（zh_CN 等）在组件侧统一解析链（shared/element-locale）
+  // 已归一为 BCP 47 后才到达本模块；此处直接喂 formatTick 的是「第二道防线」——组件上游漏网
+  // 或宿主直接调用本模块时仍不抛错。真正非法/不支持的标签（custom-locale / 中文-locale / 空串）
+  // 同样覆盖该回落路径。
+  it('未校验 locale（下划线原始值 / 自定义名 / 非 ASCII / 空串）不抛，固定回退 en-US', () => {
     for (const bad of ['zh_CN', 'custom-locale', '中文-locale', '']) {
       expect(() => formatTick(0.05, 0.05, bad), bad).not.toThrow()
       // 固定 fallback（en-US）保证 SSR 与客户端不依赖运行环境默认 locale
@@ -282,7 +285,7 @@ describe('formatTick', () => {
     expect(formatterCacheSize(), '缓存条目数不得超过上限 64').toBeLessThanOrEqual(64)
   })
 
-  it('fallback 构造包 try：非法 locale 输出与固定 en-US 一致（SSR/客户端同口径）', () => {
+  it('fallback 构造包 try：第二道防线下原始下划线值输出与固定 en-US 一致（SSR/客户端同口径）', () => {
     expect(formatTick(0.25, 0.25, 'zh_CN')).toBe(formatTick(0.25, 0.25, 'en-US'))
     expect(formatTick(25000, 25000, 'zh_CN')).toBe(formatTick(25000, 25000, 'en-US'))
   })

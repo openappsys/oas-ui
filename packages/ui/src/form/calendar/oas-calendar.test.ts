@@ -785,6 +785,47 @@ describe('P2 批：header 插槽 / locale / format', () => {
     setLocale('zh-CN')
   })
 
+  // 下划线历史写法走统一归一链（shared/element-locale）：provider 注入 de_DE 不再以原始
+  // 形态直传 Intl.DateTimeFormat（旧实现会抛 RangeError 打断渲染），标题/周头照常德文化。
+  // 断言用德文专属形态（narrow 周头 MDMDFSS / 单元格 aria「9. August 2026」），en-US 回落必红
+  it('provider locale=de_DE（下划线别名）：标题/周头/单元格描述精确德文化，不抛 RangeError', () => {
+    const provider = document.createElement('oas-config-provider')
+    provider.setAttribute('locale', 'de_DE')
+    document.body.appendChild(provider)
+    const el = new OASCalendar()
+    el.setAttribute('value', '2026-08-09')
+    provider.appendChild(el)
+    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('August 2026')
+    // de 周一起始的德文 narrow 周头（en-US 周日起始为 SMTWTFS，zh 无 M——回落必红）
+    expect(el.shadowRoot!.querySelector('[part="grid"] .weekdays')!.textContent).toBe('MDMDFSS')
+    expect(day(el, '2026-08-09').getAttribute('aria-label')).toBe('9. August 2026')
+    provider.remove()
+  })
+
+  it('provider locale 非法标签：回落全局 zh-CN，不抛错', () => {
+    const provider = document.createElement('oas-config-provider')
+    provider.setAttribute('locale', 'not-a-locale!')
+    document.body.appendChild(provider)
+    const el = new OASCalendar()
+    el.setAttribute('value', '2026-08-09')
+    provider.appendChild(el)
+    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('2026年8月')
+    provider.remove()
+  })
+
+  // 自身 `locale` 属性同样走统一链（旧实现非空短路直传原始值，de_DE 会抛 RangeError）
+  it('自身 locale=de_DE：标题/周头/单元格描述精确德文化，不抛 RangeError', () => {
+    const el = mount({ value: '2026-08-09', locale: 'de_DE' })
+    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('August 2026')
+    expect(el.shadowRoot!.querySelector('[part="grid"] .weekdays')!.textContent).toBe('MDMDFSS')
+    expect(day(el, '2026-08-09').getAttribute('aria-label')).toBe('9. August 2026')
+  })
+
+  it('自身 locale 非法标签：回落全局 zh-CN，不抛错', () => {
+    const el = mount({ value: '2026-08-09', locale: 'not-a-locale!' })
+    expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('2026年8月')
+  })
+
   it('format：头部格式串（日面板/月面板标题），十年面板标题不适用', () => {
     const el = mount({ value: '2026-08-09', format: 'yyyy年MM月' })
     expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).toBe('2026年08月')

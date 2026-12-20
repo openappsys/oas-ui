@@ -18,6 +18,11 @@ import { OASFormElement } from '@oas-ui/core/form-element'
 import { escapeAttr } from '@oas-ui/core/escape'
 import { findConfigProvider } from '@oas-ui/core/config-context'
 import { setTranslator } from '@oas-ui/core/translator'
+// 纯函数/常量入口（后四者零 DOM，Node 可直接导入——SSR/工具链场景免挂浏览器环境）
+import { formatByte } from '@oas-ui/core/format-byte'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
+import { normalizeLocaleTag } from '@oas-ui/core/locale-tag'
+import { SSR_SNAPSHOT_VERSION } from '@oas-ui/core/ssr-version'
 ```
 
 ### 提供的能力
@@ -66,6 +71,11 @@ import { OASFormElement } from '@oas-ui/core/form-element'
 import { escapeAttr } from '@oas-ui/core/escape'
 import { findConfigProvider } from '@oas-ui/core/config-context'
 import { setTranslator } from '@oas-ui/core/translator'
+// Pure function/constant entries (the last four are zero-DOM and importable in Node — SSR/tooling need no browser environment)
+import { formatByte } from '@oas-ui/core/format-byte'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
+import { normalizeLocaleTag } from '@oas-ui/core/locale-tag'
+import { SSR_SNAPSHOT_VERSION } from '@oas-ui/core/ssr-version'
 ```
 
 ### What it provides

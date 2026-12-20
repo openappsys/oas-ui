@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import en from '@oas-ui/i18n/en'
 import { OASResource, levelResources } from './index.js'
 import type { ResourceItem, ResourceTask, ResourceOverloadDetail } from './index.js'
-import { mount, shadowOf, barsOf, barOf, pillarsOf, tickTexts, RES, RES_JSON } from './resource-test-utils.js'
+import { mount, shadowOf, barsOf, barOf, pillarsOf, tickTexts, laneOf, RES, RES_JSON } from './resource-test-utils.js'
 
 import { readShadowStyleText } from '@oas-ui/core/styles'
 describe('OASResource 属性与数据通道', () => {
@@ -988,6 +988,30 @@ describe('OASResource week 刻度文案', () => {
       tasks: JSON.stringify([{ id: 't1', name: '跨周', start: '2026-03-02', end: '2026-03-10', resources: ['r1'] }]),
     })
     expect(tickTexts(el)[0]).toBe('03-01')
+  })
+
+  // 自身 `locale` 走统一归一链（shared/element-locale + DateTimeFormat 探针）：
+  // 下划线别名 de_DE 归一为 de-DE 后渲染正常；非法标签回落全局，均不抛 RangeError
+  it('locale=de_DE（下划线别名）：泳道/刻度正常渲染，不抛 RangeError', () => {
+    const el = mount({
+      locale: 'de_DE',
+      scale: 'week',
+      resources: JSON.stringify([{ id: 'r1', name: 'A' }]),
+      tasks: JSON.stringify([{ id: 't1', name: '跨周', start: '2026-03-02', end: '2026-03-10', resources: ['r1'] }]),
+    })
+    expect(laneOf(el, 'r1')).toBeInstanceOf(HTMLElement)
+    expect(barsOf(el, 'r1').length).toBe(1)
+    expect(tickTexts(el)[0]).toMatch(/^W\d/)
+  })
+
+  it('locale 非法标签：回落全局 locale 渲染，不抛错', () => {
+    const el = mount({
+      locale: 'not-a-locale!',
+      resources: JSON.stringify([{ id: 'r1', name: 'A' }]),
+      tasks: JSON.stringify([{ id: 't1', name: 'T', start: '2026-03-02', end: '2026-03-06', resources: ['r1'] }]),
+    })
+    expect(laneOf(el, 'r1')).toBeInstanceOf(HTMLElement)
+    expect(barsOf(el, 'r1').length).toBe(1)
   })
 })
 

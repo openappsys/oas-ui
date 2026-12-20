@@ -22,7 +22,7 @@ const ROOT = resolve(SCRIPT_DIR, '..', '..')
 
 const { buildTagSection, formatState, renderAccessibilityMatrix, renderAntiPatterns, rewriteSection, tagRows } =
   await import('./gen.mjs')
-const { publishedCssVarsFromMarkdown } = await import('./scan.mjs')
+const { publishedCssVarsFromMarkdown, scanSlotAttrRefs } = await import('./scan.mjs')
 
 /** 最小 tagRows 结果 fixture（attrs/events/slots/cssVars 与新增字段） */
 function fixture(extra = {}) {
@@ -342,4 +342,34 @@ test('CLI --check 检出 md 与生成内容漂移（临时篡改后恢复）', (
   } finally {
     writeFileSync(mdPath, original, 'utf8')
   }
+})
+
+test("代码式取槽 helper 调用识别：scanSlotAttrRefs 覆盖 …Slot…Child(el, 'x') 形态", () => {
+  const names = new Set()
+  scanSlotAttrRefs(
+    `
+    private slotTokenOf(panel: Element, slot: string): string {
+      const child = this.panelSlotChild(panel, 'label')
+      return child ?? this.panelSlotChild(panel, "close-icon")
+    }
+    // 既有形态仍识别
+    if (child.getAttribute('slot') === 'icon') use(child)
+    `,
+    names,
+  )
+  assert.ok(names.has('label'), '取槽 helper 调用第二参数（单引号）应识别为插槽名')
+  assert.ok(names.has('close-icon'), '双引号形态同样识别')
+  assert.ok(names.has('icon'), 'getAttribute 比较形态保持识别')
+  // 动态插值名（模板字符串/含 ${} 的字面量）不是真实槽位，跳过
+  const dyn = new Set()
+  scanSlotAttrRefs('this.panelSlotChild(panel, `${slot}`)', dyn)
+  assert.equal(dyn.size, 0, '动态插值名不识别')
+  // 归一去重：template[slot="x"] 已在场时不收裸名（与 scanMarkerSlots 同规）
+  const dedup = new Set(['template[slot="label"]'])
+  scanSlotAttrRefs("this.panelSlotChild(panel, 'label')", dedup)
+  assert.ok(!dedup.has('label'), '已有 template[slot=x] 归一形式时不再收裸名')
+  // 非 Slot*Child 形态不误伤（如内部 shadow 插槽内容同步 helper）
+  const safe = new Set()
+  scanSlotAttrRefs("this.syncSlotContent(box, 'error')", safe)
+  assert.equal(safe.size, 0, '非取槽 helper 调用不识别')
 })

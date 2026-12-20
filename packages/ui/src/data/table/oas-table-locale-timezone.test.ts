@@ -120,20 +120,27 @@ describe('OASTable 数值/日期格式化的有效 locale', () => {
     cp.setAttribute('locale', 'de-CH')
     document.body.appendChild(cp)
     const el = mount({ locale: 'und', columns: NUM_COLS, data: JSON.stringify([{ v: 1234.5 }]) }, cp)
-    expect(cellOf(el, 'v').textContent).toBe("1'234.5")
+    // 瑞士千分位字符随 ICU/CLDR 版本在 ' / ’ / ʼ 间演进：对照平台同 locale 输出，并排除 de 与宿主默认
+    const text = cellOf(el, 'v').textContent
+    expect(text).toBe(new Intl.NumberFormat('de-CH').format(1234.5))
+    expect(text).not.toBe('1.234,5')
+    expect(text).not.toBe('1,234.5')
   })
 
   it('全局 locale 切换（译文相同）数字格式即时刷新（de → de-CH-1901）', () => {
     // de-CH-1901 为自定义注册语言包（messages 与 de 完全相同 → 环境文案签名零变化）；
     // i18n 别名表不收录该名（canonicalizeLocale 原样保留）→ getLocaleName 真实变化，
-    // 数字格式 de（1.234,5）↔ de-CH 习惯（1'234.5）不同——快路径若不含 locale 段则吞掉刷新。
+    // 数字格式 de（1.234,5）↔ de-CH 习惯（撇号千分位，字符随 CLDR 版本演进）不同——快路径若不含 locale 段则吞掉刷新。
     // （注：直接 setLocale('de-CH') 会被 i18n 别名表 'de-ch'→'de' 吞成语言级包，无法复现。）
     registerLocale({ name: 'de-CH-1901', messages: de.messages })
     setLocale('de')
     const el = mount({ columns: NUM_COLS, data: JSON.stringify([{ v: 1234.5 }]) })
     expect(cellOf(el, 'v').textContent).toBe('1.234,5')
     setLocale('de-CH-1901')
-    expect(cellOf(el, 'v').textContent).toBe("1'234.5")
+    const text = cellOf(el, 'v').textContent
+    expect(text).toBe(new Intl.NumberFormat('de-CH-1901').format(1234.5))
+    expect(text).not.toBe('1.234,5')
+    expect(text).not.toBe('1,234.5')
   })
 
   it('provider locale 运行时切换（de → de-CH）数字格式即时刷新', () => {
@@ -144,7 +151,10 @@ describe('OASTable 数值/日期格式化的有效 locale', () => {
     const el = mount({ columns: NUM_COLS, data: JSON.stringify([{ v: 1234.5 }]) }, cp)
     expect(cellOf(el, 'v').textContent).toBe('1.234,5')
     cp.setAttribute('locale', 'de-CH')
-    expect(cellOf(el, 'v').textContent).toBe("1'234.5")
+    const text = cellOf(el, 'v').textContent
+    expect(text).toBe(new Intl.NumberFormat('de-CH').format(1234.5))
+    expect(text).not.toBe('1.234,5')
+    expect(text).not.toBe('1,234.5')
   })
 })
 

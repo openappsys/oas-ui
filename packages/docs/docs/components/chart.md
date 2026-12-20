@@ -243,6 +243,7 @@ onMounted(() => {
 | --- | --- | --- | --- |
 | `aria-label` | 图表描述（缺省按类型走 locale） | — | — |
 | `data` | 数据。数组单系列 `[{label, value}]` 或对象多系列 `{labels, series:[{name, data, type?, yAxisIndex?}]}`（系列级 `type` / `yAxisIndex` 用于组合图与双轴） | `unknown` | — |
+| `locale` | 刻度与轴文本格式化的生效 locale：自身属性 > config-provider > 全局 locale（非法标签安全回落，不抛错）。小数分隔符等形态随之；运行时切换属性或全局 locale 均即时重绘 | — | — |
 | `options` | 配置：`smooth`（平滑）、`colors`（系列配色）、`showLegend`、`gradient`（面积图垂直渐变填充，默认 false）、`max`（radar 全局量程）、`radarShape`（radar 网格 `polygon`/`circle`，默认 polygon）、`xLabelRotate`（x 轴分类标签旋转角度 0–90，默认 0 = 水平 + 按宽度自动抽稀；>0 斜排/竖排，仍按旋转后投影抽稀兜底）、`yAxis`（双轴数组，第 2 项存在且两侧均有 yAxisIndex 绑定系列才启用双轴，缺侧按单轴）、`tooltip`（opt-in 内置悬停浮层，默认 false = 只用原生 `<title>`、shadow 内零浮层节点） | `unknown` | — |
 | `portal` | 自定义悬停浮层挂载：默认 on——显示时浮层 portal 到 body 级宿主（规避捕获祖先的 fixed 包含块改写）；off 回退原位。变量/主题经设施转发 | `string` | `on` |
 | `type` | 图表类型：`line` / `bar` / `horizontal-bar` / `pie` / `area` / `donut` / `stacked-bar` / `radar` / `polar-area`（组合图不设 type 值，用系列级 `series.type` 覆盖；横向条数值轴在底部、分类标签贴左缘，不参与组合图与双轴） | `ChartType` | `line` |
@@ -283,6 +284,6 @@ onMounted(() => {
 - 系列级 `type` / `yAxisIndex` 只被直角坐标系图型（line / bar / area / 组合图）消费；`stacked-bar` / `pie` / `donut` / `radar` / `polar-area` 忽略系列级覆盖，一律按顶层 `type` 渲染
 - 仅声明 `options.yAxis` 第 2 项而绑定未覆盖两侧（无右绑、或全部系列绑右致左轴空置）时按单轴渲染——不渲染 0 刻度假轴（未用轴名同免）
 - y 轴刻度走 `1 / 2 / 2.5 / 5 / 10 × 10^n` nice 步长序列（单轴 / 双轴 / 雷达 / 堆叠柱共用），标签精度随步长动态化（如 0.0025 保留四位小数），小数量程不再退化为整步、也不会丢刻度；量程顶向上取 nice 档——raw max 90 顶格为 100，双轴右轴 raw max 10 顶格为 10（可见行为变化，旧 ceil 口径分别为 92 / 12）。**任意量程的顶格都可能上取到接近 2 倍**（如 133→200、1206→2000），这是固定 4 段 + 有限 nice 序列的取舍；非整齐量程如需更紧的顶格，宿主可先把数据归一到 nice 边界。刻度列宽按实际格式化文本按需留白（左轴与双轴右轴对称推导），小数标签不越出 viewBox；步长 ≥1e6 或 <1e-4 时标签用科学计数（如 `2.5E8`、`1E-5`）避免长数字撑爆轴列
-- 刻度标签走 `Intl.NumberFormat`（locale 感知小数分隔符）；非法 locale（如 `zh_CN` 下划线、任意自定义名、非 ASCII 名称、空串）固定回退 `en-US`（保证 SSR 与客户端快照一致），不中断图表渲染。科学计数文字形（阿拉伯数字 / 指数符号等）随 ICU 与 locale 版本可能不同，只保证可渲染/可读、不锁定具体字形，也不提供公共格式 API
+- 刻度标签走 `Intl.NumberFormat`（locale 感知小数分隔符）。生效 locale 走统一解析链（自身 `locale` 属性 > config-provider > 全局 locale，`zh_CN` 等下划线历史写法归一为 `zh-CN` 后生效）；仍无法解析的标签（自定义名 / 非 ASCII / 空串）固定回退 `en-US`（保证 SSR 与客户端快照一致），不中断图表渲染。注意刻度轴为省空间恒禁用千分位分组（`useGrouping: false`），locale 的可观测面是小数分隔符等形态。科学计数文字形（阿拉伯数字 / 指数符号等）随 ICU 与 locale 版本可能不同，只保证可渲染/可读、不锁定具体字形，也不提供公共格式 API
 - 配色映射语义：饼系（pie / donut / polar-area）按**分类**上色，直角系（line / bar / area / stacked-bar / radar / 组合图）按**系列**上色；`options.colors` 按同序覆盖；缺省 8 色循环（primary / success / warning / danger / purple / cyan / magenta / geekblue），超过 8 个才回绕
 - 图表 svg 内文字方向钉死 `direction: ltr`（坐标语义与书写方向正交）：宿主 `dir=rtl` 不翻转文字锚点、不镜像几何

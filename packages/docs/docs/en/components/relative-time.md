@@ -44,14 +44,15 @@ For valid values the inner `<time part="time">` carries a `datetime` attribute s
 
 ## Locale and numeric
 
-`locale` takes precedence over the nearest `oas-config-provider`, then falls back to the global i18n locale and finally `en-US` — the default `@oas-ui/i18n` locale is `zh-CN`, so `en-US` only acts as a functional fallback when the whole candidate chain fails; malformed tags (such as `zh_CN`) never throw. The property mirrors the attribute: `el.locale = 'en-US'` writes the `locale` attribute back, and `null` removes it. `numeric="auto"` (default) lets `Intl.RelativeTimeFormat` produce idiomatic "now / yesterday", while `numeric="always"` always shows a number.
+`locale` takes precedence over the nearest `oas-config-provider`, then falls back to the global i18n locale and finally `en-US` — the default `@oas-ui/i18n` locale is `zh-CN`, so `en-US` only acts as a functional fallback when the whole candidate chain fails. Legacy underscore aliases such as `zh_CN` / `en_US` are normalized to BCP 47 (`zh_CN` → `zh-CN`) and honored, with an explicit value taking precedence over the provider; tags that cannot be resolved (e.g. `not-a-locale` / `xx-YY`) never throw and fall back safely. Support is validated against `Intl.RelativeTimeFormat`. The property mirrors the attribute: `el.locale = 'en-US'` writes the `locale` attribute back, and `null` removes it. `numeric="auto"` (default) lets `Intl.RelativeTimeFormat` produce idiomatic "now / yesterday", while `numeric="always"` always shows a number.
 
-<DemoBlock title="en-US / zh-CN / invalid locale fallback / auto vs always">
+<DemoBlock title="en-US / zh-CN / underscore alias / invalid locale fallback / auto vs always">
   <oas-relative-time data-offset="-300" locale="en-US"></oas-relative-time>
   <oas-relative-time data-offset="-300" locale="zh-CN"></oas-relative-time>
+  <oas-relative-time data-offset="-300" locale="zh_CN"></oas-relative-time>
+  <oas-relative-time data-offset="-300" locale="not-a-locale"></oas-relative-time>
   <oas-relative-time data-offset="-86400" locale="en-US" numeric="auto"></oas-relative-time>
   <oas-relative-time data-offset="-86400" locale="en-US" numeric="always"></oas-relative-time>
-  <oas-relative-time data-offset="-300" locale="zh_CN"></oas-relative-time>
 </DemoBlock>
 
 ## Auto Refresh
@@ -95,7 +96,7 @@ The host uses `--oas-color-text-secondary` by default and inherits font size; `:
 | Attribute | Description | Type | Default |
 | --- | --- | --- | --- |
 | `auto-refresh` | Throttled auto refresh (1s for second-level units, 30s otherwise); `"false"` or absent disables it; pauses while hidden, cleared on disconnect, restored on reconnect | `string` | — |
-| `locale` | Relative-time locale (e.g. `zh-CN` / `en-US`); invalid or unsupported tags safely fall back to provider → global i18n → `en-US` (global default is `zh-CN`, `en-US` is only a fallback) | `string` | — |
+| `locale` | Relative-time locale (e.g. `zh-CN` / `en-US`); legacy underscore aliases like `zh_CN` are normalized to BCP 47 and honored, taking precedence over the provider; invalid or unsupported tags safely fall back to provider → global i18n → `en-US` (global default is `zh-CN`, `en-US` is only a fallback) | `string` | — |
 | `numeric` | Intl numeric mode: `auto` (default, idiomatic “now / yesterday”) / `always` (always numeric); other values use auto | `string` | `auto` |
 | `value` | Target instant: epoch milliseconds or ISO 8601 (purely numeric values are always epoch milliseconds — write a year as `2026-01-01`); offset-less ISO is parsed in the runtime's local time zone and date-only as UTC, while `datetime` output is always UTC; the property channel also accepts `number` / `Date` | `string` | — |
 

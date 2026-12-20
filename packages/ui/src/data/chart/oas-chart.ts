@@ -1,9 +1,8 @@
-import { findConfigProvider } from '@oas-ui/core/config-context'
 import { escapeText, escapeAttr } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
-import { getLocaleName } from '@oas-ui/i18n/registry'
 import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
 import { resolveDirection } from '../../shared/direction.js'
+import { resolveElementLocale } from '../../shared/element-locale.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { formatTick, niceTicks, type ChartTicks } from './ticks.js'
 
@@ -320,6 +319,7 @@ const HB_TICK_DY = 16
  * - `data`：JSON 字符串（数组单系列 `[{label,value}]` 或对象多系列
  *   `{labels:[...], series:[{name,data:[...]}]}`），property `data` 优先
  * - `options`：JSON 字符串（smooth / colors / showLegend / gradient / max / radarShape / xLabelRotate / yAxis / tooltip）
+ * - `locale`：刻度与轴文本格式化的生效 locale（自身 > config-provider > 全局，非法标签安全回落）
  * - property 通道：`tooltipFormatter`（函数，JSON 无法表达，只能走 JS）
  *
  * 渲染：SVG path/rect/circle 手写折线/柱状/横向条/饼图/面积/环形/堆叠柱状/雷达/极区；坐标轴刻度 + 网格线；
@@ -331,7 +331,15 @@ const HB_TICK_DY = 16
  */
 export class OASChart extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['type', 'data', 'options', 'aria-label', 'portal']
+    return [
+      'type',
+      'data',
+      'options',
+      'aria-label',
+      'portal',
+      // 刻度/轴文本格式化的生效 locale（自身 > provider > 全局，非法标签安全回落；详见 shared/element-locale）
+      'locale',
+    ]
   }
 
   private dataProp: ChartData | null = null
@@ -689,10 +697,11 @@ export class OASChart extends OASElement {
     return maxW + TICK_GAP + TICK_EDGE
   }
 
-  /** 图表刻度 locale：就近 config-provider 注入优先，否则全局 locale */
+  /** 图表刻度 locale：自身 `locale` 属性 > 就近 config-provider 注入 > 全局 locale
+   *  （resolveElementLocale 统一链：下划线别名归一 + BCP 47 规范化 + Intl 支持度校验，
+   *  非法标签安全回落，不再把原始值直传 Intl）；运行时切属性/切全局均经 update() 全量重绘生效 */
   private tickLocale(): string {
-    const injected = findConfigProvider(this)?.getAttribute('locale')
-    return injected && injected !== '' ? injected : getLocaleName()
+    return resolveElementLocale(this, this.getAttr('locale'))
   }
 
   /** 折线图：网格 + y 刻度 + x 分类 + 每系列 path + 数据点 title */

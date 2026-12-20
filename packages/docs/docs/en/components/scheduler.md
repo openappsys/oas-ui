@@ -336,7 +336,7 @@ el.downloadIcs('my.ics', { timeMode: 'utc', timezone: 'Asia/Shanghai' })
 | `end-hour` | Time axis end hour (> start-hour and <= 24, default 20) | `string` | `20` |
 | `events` | Schedule events (JSON): [{ id?, date: YYYY-MM-DD, endDate?, title, color?, start?, end?, repeat? { freq, interval?, until?, count?, byDay? }, resource? }] — chips rendered in day cells (title + color bar), collapsed to +N beyond 2 | `SchedulerEvent[]` | `[]` |
 | `first-day-of-week` | First day of week (0-6); defaults to locale-derived | `string` | — |
-| `locale` | Localization (overrides config-provider injection and global locale) | `string` | — |
+| `locale` | Localization (overrides config-provider injection and global locale) | — | — |
 | `page-show-date` | Panel month anchor (controlled): yyyy-MM-dd; re-anchors the shown month on change | `string` | — |
 | `range-end` | Host-managed range end (ISO date, inclusive); emits oas-range-request when the visible range is not covered | `string` | — |
 | `range-start` | Host-managed range start (ISO date, inclusive); together with range-end enables oas-range-request hosting | `string` | — |

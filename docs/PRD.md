@@ -25,6 +25,14 @@
 
 ---
 
+## 未发布：locale 解析全库统一与 tabs destroy 暂存签名修复
+
+- 形态：① **locale 解析单口收敛**：`shared/element-locale.ts` 抽出纯候选解析 `resolveLocaleCandidates`（下划线归一 + BCP 47 规范化 + Intl 支持度校验），`relative-time`、`calendar/date-grid.resolveLocale`（calendar / date-picker / time-picker / gantt / resource / scheduler / statistic / number-animation 共用）、`oas-chart`（新增 `locale` 属性）全部委托统一实现；消除下划线别名（`zh_CN` / `de_DE`）误弃与非法/不支持标签直传 `Intl` 抛 `RangeError` 或静默漂移；② **`oas-chart` `locale` 属性**：自身 > `config-provider` > 全局，运行时切换即时重绘刻度小数分隔符（刻度轴恒 `useGrouping: false` 设计不变）；③ **`<oas-tabs>` `destroy` / `lazy` 暂存插槽感知**：`panelSlotChild` 同时查 live 子节点与 `stash` Fragment，`slotCloneEqual` 逐等比对恢复插槽与按钮克隆——纯切换零整排重建、插槽标签/图标不回落为 `label` 属性，暂存期间改写则精确重建刷新；④ **Next fixture 与测试跨版本稳健性**：Next 16 fixture `middleware.ts` → `proxy.ts` 消除弃用告警；`oas-table` 瑞士千分位断言改为对照平台 `Intl.NumberFormat` 输出，消除 Node 22 与 Node 24/26 的 CLDR 标点差异误红；⑤ `@oas-ui/core` README 子路径清单补全。
+- 边界与不做项：`relative-time` / `calendar` 等组件导出签名不变（locale 支持度探针按消费者 `NumberFormat` / `RelativeTimeFormat` / `DateTimeFormat` 各自注入）；`oas-chart` 刻度轴禁分组设计不变；仅迁移 Next fixture 文件约定，不改请求头注入逻辑；不引入实验性模板编译工具链，不发布框架运行时桥接包。
+- 验收：全量单测（含 `--project=node` relative-time 零 DOM）、`perf:size`（零预算上调）、`release:check:test`、`api:check`、`docs:check`、`ssr:check`、`llms:check` 全绿；chart / calendar / relative-time / date-picker / tabs / SSR DSD 三引擎 e2e 与 Next fixture `next build` 通过。
+
+---
+
 ## 未发布：SSR 序列化闭环与组件格式化上下文显性化
 
 - 形态：① **SSR 闭环**：`SSR_SNAPSHOT_VERSION` 收敛至 DOM-free 的 `@oas-ui/core/ssr-version` 单一真相源（core 主入口 / `oas-element` 与 `@oas-ui/ssr` 均 re-export 保持兼容，裸 Node 零 shim 副作用）；嵌套 light DOM 序列化保留 SVG/MathML 带前缀标签（`prefix:localName`）；`ensureTag` 动态装载失败清除缓存允许重试；README `cachedRenderToString` 配方规范化 `attrs`（键排序 + `String` 归一，键与输出字节双规范），补隐性全局态（i18n 文案覆盖 / 动态图标注册表 / 进程默认 ICU locale 与 `TZ`）纳入 `cacheNamespace`、`slotHTML` 未净化信任边界与 `setHTMLUnsafe` 运行期注入提示。② **`oas-table` / `oas-rate` 格式化上下文**：新增 `locale` 属性（自身 > `config-provider` > 全局，非法 BCP 47 标签逐级安全回落不抛错），`oas-table` 新增 `timezone` 属性（缺省 `''` 保持宿主本地时区零破坏；显式合法 IANA 时区经 `Intl.DateTimeFormat.formatToParts` 输出 `YYYY-MM-DD`，展示 / 导出 / ellipsis 三路一致，非法时区回退本地并 `devWarn` 一次）；`rate` 分值 `Intl.NumberFormat` 按 locale 键控重建；`table` 单元格格式化解析外置 `shared/`（核文件行数不超棘轮）。③ **`<oas-tabs>` 插槽脏版本号**：`MutationObserver` 补 `characterData` 监听并统一首连 / 重连挂载工厂，命中直接子面板 `[slot=label|icon|close-icon]` 子树递增 `WeakMap` 脏版本号——切换激活零 `innerHTML` 序列化，插槽内容修改无需切换即时刷新标签；`rebuildTabs` 重建前后保持 `scrollLeft` / `scrollTop`（文档内增删面板等结构重建不归零；脱离文档的重挂滚动归零属浏览器原生行为，由宿主 KeepAlive 层负责）。

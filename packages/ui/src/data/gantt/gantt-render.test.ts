@@ -30,6 +30,20 @@ describe('OASGantt 渲染基础', () => {
     expect(Number.parseFloat(barOf(el, 'a').style.left)).toBe(36)
   })
 
+  // 自身 `locale` 走统一归一链（shared/element-locale + DateTimeFormat 探针）：
+  // 下划线别名 de_DE 归一为 de-DE 后渲染正常；非法标签回落全局，均不抛 RangeError
+  it('locale=de_DE（下划线别名）：任务条/时间轴表头正常渲染，不抛 RangeError', () => {
+    const el = mount({ tasks: JSON.stringify(BASE_TASKS), locale: 'de_DE' })
+    expect(bars(el).length).toBe(3)
+    expect(shadowOf(el).querySelector('.head-major')!.textContent).not.toBe('')
+  })
+
+  it('locale 非法标签：回落全局 locale 渲染，不抛错', () => {
+    const el = mount({ tasks: JSON.stringify(BASE_TASKS), locale: 'not-a-locale!' })
+    expect(bars(el).length).toBe(3)
+    expect(shadowOf(el).querySelector('.head-major')!.textContent).not.toBe('')
+  })
+
   it('行名超长省略号：.row-name .name 具 min-width:0 + ellipsis（flex 子项默认不收缩会硬裁）', () => {
     const el = mount({ tasks: JSON.stringify(BASE_TASKS) })
     const css = readShadowStyleText(shadowOf(el))

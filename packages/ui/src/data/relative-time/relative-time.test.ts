@@ -119,11 +119,25 @@ describe('resolveRelativeLocale / resolveNumeric：安全回落', () => {
     expect(resolveRelativeLocale(['zh-hans-cn'], 'en-US')).toBe('zh-Hans-CN')
   })
 
-  it('下划线 / 结构非法 / 不支持标签回落到候选链末项', () => {
-    expect(resolveRelativeLocale(['zh_CN', 'not-a-locale', 'xx-YY'], 'en-US')).toBe('en-US')
-    expect(resolveRelativeLocale(['zh_CN', 'en'], 'en-US')).toBe('en')
+  it('下划线别名按库统一契约归一（zh_CN → zh-CN，不再当非法拒绝）', () => {
+    expect(resolveRelativeLocale(['zh_CN', 'not-a-locale', 'xx-YY'], 'en-US')).toBe('zh-CN')
+    expect(resolveRelativeLocale(['zh_CN', 'en'], 'en-US')).toBe('zh-CN')
+    expect(resolveRelativeLocale(['en_US'], 'en-US')).toBe('en-US')
+  })
+
+  it('结构非法 / 不支持标签 / 空候选回落到 fallback', () => {
+    expect(resolveRelativeLocale(['not-a-locale', 'xx-YY'], 'en-US')).toBe('en-US')
+    expect(resolveRelativeLocale(['und'], 'en-US')).toBe('en-US')
     expect(resolveRelativeLocale([null, '', 'de-DE'], 'en-US')).toBe('de-DE')
     expect(resolveRelativeLocale([], 'en-US')).toBe('en-US')
+  })
+
+  // 支持度探针按消费者支持集（RelativeTimeFormat）校验，不再借用 NumberFormat 支持集：
+  // NF 与 RTF 支持集存在差异（如 lag/lkt/mgo 等 RTF 支持而 NF 不支持），旧实现会把
+  // RTF 本可用的 locale 误弃到 fallback。环境不支持该标签时本用例自动跳过断言。
+  it('RTF 支持而 NumberFormat 不支持的标签（如 lag）不再被误弃', () => {
+    if (Intl.RelativeTimeFormat.supportedLocalesOf(['lag']).length === 0) return
+    expect(resolveRelativeLocale(['lag'], 'en-US')).toBe('lag')
   })
 
   it('numeric 只接受 auto / always，其余回落 auto', () => {

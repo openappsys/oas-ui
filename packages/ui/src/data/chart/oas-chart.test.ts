@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { setLocale } from '@oas-ui/i18n'
+import { setLocale, registerLocale } from '@oas-ui/i18n'
 import en from '@oas-ui/i18n/en'
+import de from '@oas-ui/i18n/de'
 import '@oas-ui/i18n'
 import { OASConfigProvider } from '../../framework/config-provider/index.js'
 import { OASChart } from './index.js'
@@ -521,24 +522,22 @@ describe('OASChart', () => {
     ])
   })
 
-  // 回归：非法 BCP-47 locale（zh_CN 下划线）或自定义名会让 Intl.NumberFormat 抛 RangeError。
-  // 此前异常从 Chart.update 冒出 → 整图空白；现 formatTick 回退默认 locale，图表照常渲染。
-  it.each(['zh_CN', 'custom-locale', '中文-locale'])(
-    'provider locale=%s（非法）：刻度回退 default，图表仍渲染',
-    (locale) => {
-      const el = mountInProvider(locale, {
-        type: 'bar',
-        data: JSON.stringify([{ label: 'a', value: 0.2 }]),
-      })
-      expect(svgOf(el).querySelectorAll('rect.bar').length).toBe(1)
-      const labels = [...svgOf(el).querySelectorAll('text.axis-text')].map((t) => t.textContent ?? '')
-      expect(labels).toHaveLength(5)
-      expect(
-        labels.some((l) => /0[.,]05/.test(l)),
-        `刻度仍可读：${labels.join('|')}`,
-      ).toBe(true)
-    },
-  )
+  // 回归：非法 BCP-47 locale（自定义名 / 非 ASCII）曾被原样直传 Intl.NumberFormat 抛 RangeError，
+  // 异常从 Chart.update 冒出 → 整图空白；现生效 locale 走统一校验链（shared/element-locale），
+  // 非法标签安全回落，图表照常渲染。（zh_CN 下划线写法已按库统一契约归一为 zh-CN，不再属非法）
+  it.each(['custom-locale', '中文-locale'])('provider locale=%s（非法）：刻度回退 default，图表仍渲染', (locale) => {
+    const el = mountInProvider(locale, {
+      type: 'bar',
+      data: JSON.stringify([{ label: 'a', value: 0.2 }]),
+    })
+    expect(svgOf(el).querySelectorAll('rect.bar').length).toBe(1)
+    const labels = [...svgOf(el).querySelectorAll('text.axis-text')].map((t) => t.textContent ?? '')
+    expect(labels).toHaveLength(5)
+    expect(
+      labels.some((l) => /0[.,]05/.test(l)),
+      `刻度仍可读：${labels.join('|')}`,
+    ).toBe(true)
+  })
 
   it('type=radar options.max 非有限（Infinity / NaN）：normalize 丢弃并回退 nice 序列', () => {
     for (const max of [Number.POSITIVE_INFINITY, Number.NaN]) {
@@ -1688,6 +1687,113 @@ describe('OASChart opt-in 自定义 tooltip（options.tooltip）', () => {
     expect(css).toMatch(/\.chart-tooltip\s*\{[^}]*var\(--oas-tooltip-bg/)
     expect(css).toMatch(/\.chart-tooltip\s*\{[^}]*var\(--oas-tooltip-color/)
     expect(css).toMatch(/@media \(forced-colors: active\) \{[^}]*\.chart-tooltip/)
+  })
+})
+
+describe('OASChart locale 属性（刻度格式化生效 locale 链：自身 > provider > 全局）', () => {
+  /** 小数量程数据：刻度 0/0.05/0.1/0.15/0.2，de 用逗号小数（0,05）与 zh/en 的点号可区分 */
+  const DECIMAL_DATA = JSON.stringify([{ label: 'a', value: 0.2 }])
+
+  function axisTexts(el: OASChart): string[] {
+    return [...svgOf(el).querySelectorAll('text.axis-text')].map((t) => t.textContent ?? '')
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+    registerLocale(de)
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    setLocale('zh-CN')
+  })
+
+  it('locale="de_DE"（下划线别名归一）：刻度小数分隔符为逗号（0,05）', () => {
+    const el = mount({ type: 'bar', data: DECIMAL_DATA, locale: 'de_DE' })
+    const texts = axisTexts(el)
+    expect(
+      texts.some((t) => t === '0,05'),
+      `de 刻度：${texts.join('|')}`,
+    ).toBe(true)
+    expect(
+      texts.some((t) => t === '0.05'),
+      '不得残留默认点号形态',
+    ).toBe(false)
+  })
+
+  it('运行时切换 locale 属性即时刷新（de_DE → en-US：0,05 → 0.05）', () => {
+    const el = mount({ type: 'bar', data: DECIMAL_DATA, locale: 'de_DE' })
+    expect(axisTexts(el).some((t) => t === '0,05')).toBe(true)
+    el.setAttribute('locale', 'en-US')
+    const texts = axisTexts(el)
+    expect(
+      texts.some((t) => t === '0.05'),
+      `en-US 刻度：${texts.join('|')}`,
+    ).toBe(true)
+    expect(texts.some((t) => t === '0,05')).toBe(false)
+  })
+
+  it('provider locale 运行时切换即时刷新（de-DE → en-US）', () => {
+    const provider = new OASConfigProvider()
+    provider.setAttribute('locale', 'de-DE')
+    document.body.appendChild(provider)
+    const el = new OASChart()
+    el.setAttribute('type', 'bar')
+    el.setAttribute('data', DECIMAL_DATA)
+    el.setAttribute('portal', 'off')
+    provider.appendChild(el)
+    expect(axisTexts(el).some((t) => t === '0,05')).toBe(true)
+    provider.setAttribute('locale', 'en-US')
+    const texts = axisTexts(el)
+    expect(
+      texts.some((t) => t === '0.05'),
+      `provider 切换后：${texts.join('|')}`,
+    ).toBe(true)
+    expect(texts.some((t) => t === '0,05')).toBe(false)
+  })
+
+  it('全局 setLocale 切换即时刷新（de → en：0,05 → 0.05）；自身 locale 缺席才走全局', () => {
+    const el = mount({ type: 'bar', data: DECIMAL_DATA })
+    setLocale('de')
+    expect(
+      axisTexts(el).some((t) => t === '0,05'),
+      '全局 de 生效',
+    ).toBe(true)
+    setLocale('en')
+    expect(
+      axisTexts(el).some((t) => t === '0.05'),
+      '全局 en 切换刷新',
+    ).toBe(true)
+  })
+
+  it('自身 locale 优先于全局（全局 de 下自身 en-US 仍点号）', () => {
+    setLocale('de')
+    const el = mount({ type: 'bar', data: DECIMAL_DATA, locale: 'en-US' })
+    const texts = axisTexts(el)
+    expect(
+      texts.some((t) => t === '0.05'),
+      `自身属性优先：${texts.join('|')}`,
+    ).toBe(true)
+    expect(texts.some((t) => t === '0,05')).toBe(false)
+  })
+
+  // 别名表外的自定义名（en-150，译文复用 en = 同译文）走对象通道 setLocale：
+  // 新 Locale 对象必通知订阅者，chart update 重解析生效 locale——防未来渲染快路径
+  // 把「译文未变」的 locale 切换吞掉（对齐 table renderSignature 含 locale 的口径）
+  it('同译文自定义名 locale 对象切换（de → en-150）即时刷新且渲染完整', () => {
+    registerLocale({ ...en, name: 'en-150' })
+    const el = mount({ type: 'bar', data: DECIMAL_DATA })
+    setLocale('de')
+    expect(axisTexts(el).some((t) => t === '0,05')).toBe(true)
+    setLocale('en-150')
+    const texts = axisTexts(el)
+    expect(
+      texts.some((t) => t === '0.05'),
+      `同译文切换后：${texts.join('|')}`,
+    ).toBe(true)
+    expect(texts.some((t) => t === '0,05')).toBe(false)
+    expect(svgOf(el).querySelectorAll('rect.bar').length, '图形完整不回归').toBe(1)
   })
 })
 

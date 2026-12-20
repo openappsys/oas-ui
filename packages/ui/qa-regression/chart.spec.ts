@@ -556,10 +556,13 @@ test('chart 小数/科学计数刻度：真实 getBBox 不越出 viewBox（左�
   expect(consoleNoise, '刻度渲染零 console 告警/错误').toEqual([])
 })
 
-// 回归：provider 可注入非法 BCP-47 locale（zh_CN）或任意自定义名，Intl.NumberFormat 会抛
-// RangeError；此前异常从 Chart.update 冒出导致整图空白。现 formatTick 回退默认 locale，
-// 真实浏览器下必须仍渲染刻度且零 pageerror。
-test('chart 非法 provider locale：zh_CN / 自定义名仍渲染刻度且零 pageerror', async ({ page }) => {
+// 回归：provider 可注入未校验 locale（下划线原始值 zh_CN / 自定义名 / 非 ASCII），
+// 直传 Intl.NumberFormat 会抛 RangeError；此前异常从 Chart.update 冒出导致整图空白。
+// 现生效 locale 走统一解析链（shared/element-locale：zh_CN 归一为 zh-CN 后生效；自定义名
+// / 非 ASCII 安全回落），formatTick 另有第二道防线。真实浏览器下必须仍渲染刻度且零 pageerror。
+test('chart 未校验 provider locale（下划线原始值 / 自定义名 / 非 ASCII）：仍渲染刻度且零 pageerror', async ({
+  page,
+}) => {
   const pageErrors: string[] = []
   page.on('pageerror', (e) => pageErrors.push(e.message))
   await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
@@ -586,10 +589,10 @@ test('chart 非法 provider locale：zh_CN / 自定义名仍渲染刻度且零 p
     expect(chart.labels, `${name} 仍有 5 个刻度`).toHaveLength(5)
     expect(
       chart.labels.some((l) => /0[.,]05/.test(l)),
-      `${name} 刻度回退后仍可读：${chart.labels.join('|')}`,
+      `${name} 刻度回落/归一后仍可读：${chart.labels.join('|')}`,
     ).toBe(true)
   }
-  expect(pageErrors, '非法 locale 不冒泡为 pageerror').toEqual([])
+  expect(pageErrors, '未校验 locale 不冒泡为 pageerror').toEqual([])
 })
 
 // RTL 回归：抽稀（步长/落点）、柱组居中、xLabelRotate 旋转三处都必须是纯几何，不随宿主书写方向变化；

@@ -44,14 +44,15 @@ ISO 8601 请带 `Z` 或显式偏移（如 `2026-10-29T12:00:00+08:00`）：无�
 
 ## locale 与 numeric
 
-`locale` 优先于最近的 `oas-config-provider`，再回落全局 i18n locale 与 `en-US`——`@oas-ui/i18n` 默认 locale 是 `zh-CN`，`en-US` 只是候选链全部失效时的函数兜底；非法标签（如 `zh_CN`）不抛错。property 与 attribute 同源：`el.locale = 'en-US'` 会写回 `locale` attribute，`null` 移除属性。`numeric="auto"`（默认）交由 `Intl.RelativeTimeFormat` 输出「刚刚 / 昨天」，`numeric="always"` 始终显示数字。
+`locale` 优先于最近的 `oas-config-provider`，再回落全局 i18n locale 与 `en-US`——`@oas-ui/i18n` 默认 locale 是 `zh-CN`，`en-US` 只是候选链全部失效时的函数兜底。`zh_CN` / `en_US` 等下划线历史写法按库统一契约归一为 BCP 47（`zh_CN` → `zh-CN`）后生效，且显式值优先于 provider；无法解析的标签（如 `not-a-locale` / `xx-YY`）不抛错、安全回落。支持度按 `Intl.RelativeTimeFormat` 校验。property 与 attribute 同源：`el.locale = 'en-US'` 会写回 `locale` attribute，`null` 移除属性。`numeric="auto"`（默认）交由 `Intl.RelativeTimeFormat` 输出「刚刚 / 昨天」，`numeric="always"` 始终显示数字。
 
-<DemoBlock title="zh-CN / en-US / 非法 locale 回落 / auto 与 always">
+<DemoBlock title="zh-CN / en-US / 下划线别名 / 非法 locale 回落 / auto 与 always">
   <oas-relative-time data-offset="-300" locale="zh-CN"></oas-relative-time>
   <oas-relative-time data-offset="-300" locale="en-US"></oas-relative-time>
+  <oas-relative-time data-offset="-300" locale="zh_CN"></oas-relative-time>
+  <oas-relative-time data-offset="-300" locale="not-a-locale"></oas-relative-time>
   <oas-relative-time data-offset="-86400" locale="zh-CN" numeric="auto"></oas-relative-time>
   <oas-relative-time data-offset="-86400" locale="zh-CN" numeric="always"></oas-relative-time>
-  <oas-relative-time data-offset="-300" locale="zh_CN"></oas-relative-time>
 </DemoBlock>
 
 ## 自动刷新
@@ -95,7 +96,7 @@ ISO 8601 请带 `Z` 或显式偏移（如 `2026-10-29T12:00:00+08:00`）：无�
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | `auto-refresh` | 按单位节流自动刷新（秒级 1s、其余 30s）；`"false"` 或缺失关闭；页面隐藏暂停、断开清理、重连恢复 | `string` | — |
-| `locale` | 相对时间 locale（如 `zh-CN` / `en-US`）；非法或不支持时安全回落 provider → 全局 i18n → `en-US`（全局默认 `zh-CN`，`en-US` 仅为兜底） | `string` | — |
+| `locale` | 相对时间 locale（如 `zh-CN` / `en-US`）；`zh_CN` 等下划线历史写法归一为 BCP 47 后生效、显式优先于 provider；非法或不支持时安全回落 provider → 全局 i18n → `en-US`（全局默认 `zh-CN`，`en-US` 仅为兜底） | `string` | — |
 | `numeric` | Intl 数字模式：`auto`（默认，语义化「刚刚 / 昨天」）/ `always`（始终数字）；其他值按 auto | `string` | `auto` |
 | `value` | 目标时刻：epoch 毫秒数字串或 ISO 8601（纯数字一律按 epoch 毫秒解析，写年份请用 `2026-01-01`）；无偏移的 ISO 按运行环境本地时区解析、date-only 按 UTC，`datetime` 输出恒为 UTC；property 另接受 `number` / `Date` | `string` | — |
 

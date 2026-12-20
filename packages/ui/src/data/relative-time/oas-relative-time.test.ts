@@ -197,7 +197,7 @@ describe('OASRelativeTime 值与语义', () => {
     expect(text(de)).toBe('vor 2 Stunden')
     de.remove()
 
-    for (const bad of ['zh_CN', 'not-a-locale', 'xx-YY', '']) {
+    for (const bad of ['not-a-locale', 'xx-YY', '']) {
       const el = mount({ value: String(NOW - 3 * MINUTE), locale: bad })
       expect(text(el), `locale=${bad}`).toBe('3分钟前')
       expect(text(el)).not.toContain('relativeTime')
@@ -205,7 +205,7 @@ describe('OASRelativeTime 值与语义', () => {
     }
   })
 
-  it('locale 回落到最近 config-provider（非法显式 locale 也让位给 provider）', () => {
+  it('locale 回落到最近 config-provider（非法显式 locale 也让位给 provider）；下划线别名显式优先', () => {
     const provider = document.createElement('oas-config-provider')
     provider.setAttribute('locale', 'en')
     document.body.appendChild(provider)
@@ -213,8 +213,14 @@ describe('OASRelativeTime 值与语义', () => {
     const inherited = mount({ value: String(NOW - 3 * MINUTE) }, provider)
     expect(text(inherited)).toBe('3 minutes ago')
 
-    const invalidExplicit = mount({ value: String(NOW - 3 * MINUTE), locale: 'zh_CN' }, provider)
+    const invalidExplicit = mount({ value: String(NOW - 3 * MINUTE), locale: 'not-a-locale' }, provider)
     expect(text(invalidExplicit)).toBe('3 minutes ago')
+    invalidExplicit.remove()
+
+    // 下划线别名按库统一契约归一（zh_CN → zh-CN）：合法显式值优先于 provider，不再让位
+    const aliasExplicit = mount({ value: String(NOW - 3 * MINUTE), locale: 'zh_CN' }, provider)
+    expect(text(aliasExplicit)).toBe('3分钟前')
+    aliasExplicit.remove()
   })
 })
 

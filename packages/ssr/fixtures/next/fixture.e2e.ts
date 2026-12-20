@@ -109,7 +109,7 @@ test.describe('Next.js App Router fixture', () => {
         // 禁 JS 场景下组件不可能被注册/升级：文本只能来自服务端快照
         expect(snapshot.clientRegistered, `${item.path} 组件未注册`).toBe(false)
       }
-      // 暗色同样禁 JS：token 来自根级 data-theme（middleware 把 ?theme= 提升为请求头）
+      // 暗色同样禁 JS：token 来自根级 data-theme（proxy 把 ?theme= 提升为请求头）
       await page.goto('/zh-CN?theme=dark')
       expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('dark')
       await expect.poll(() => shadowText(page, 'empty')).toContain('暂无数据')

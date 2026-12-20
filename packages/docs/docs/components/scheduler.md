@@ -335,7 +335,7 @@ el.downloadIcs('my.ics', { timeMode: 'utc', timezone: 'Asia/Shanghai' })
 | `end-hour` | 时间轴结束小时（>start-hour 且 <=24，默认 20） | `string` | `20` |
 | `events` | 日程事件（JSON）：[{ id?, date: YYYY-MM-DD, endDate?, title, color?, start?, end?, repeat? { freq, interval?, until?, count?, byDay? }, resource? }]——日格渲染事件芯片，>2 合并 +N 条；endDate 支持跨日全天，repeat 支持 count/byDay | `SchedulerEvent[]` | `[]` |
 | `first-day-of-week` | 周起始日（0-6）；缺省按 locale 推导 | `string` | — |
-| `locale` | 本地化（覆盖 config-provider 注入与全局 locale） | `string` | — |
+| `locale` | 本地化（覆盖 config-provider 注入与全局 locale） | — | — |
 | `page-show-date` | 面板月锚点（受控）：yyyy-MM-dd，变化时重锚定显示月份 | `string` | — |
 | `range-end` | 宿主托管的时间范围终点（ISO 日期，含端）；当前视图可见范围未被覆盖时派发 oas-range-request | `string` | — |
 | `range-start` | 宿主托管的时间范围起点（ISO 日期，含端）；与 range-end 一起启用 oas-range-request 托管 | `string` | — |

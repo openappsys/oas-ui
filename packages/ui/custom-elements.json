@@ -32438,11 +32438,7 @@
               "default": ""
             },
             {
-              "name": "locale",
-              "type": {
-                "text": "string"
-              },
-              "default": ""
+              "name": "locale"
             },
             {
               "name": "view",
@@ -32797,11 +32793,7 @@
               "default": ""
             },
             {
-              "name": "locale",
-              "type": {
-                "text": "string"
-              },
-              "default": ""
+              "name": "locale"
             },
             {
               "name": "height",
@@ -33576,11 +33568,7 @@
               "default": "320"
             },
             {
-              "name": "locale",
-              "type": {
-                "text": "string"
-              },
-              "default": ""
+              "name": "locale"
             },
             {
               "name": "capacity",
@@ -37177,6 +37165,9 @@
                 "text": "string"
               },
               "default": "on"
+            },
+            {
+              "name": "locale"
             }
           ],
           "events": [

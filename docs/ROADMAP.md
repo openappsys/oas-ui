@@ -28,6 +28,7 @@
 | [**image 预览点图动作与遮罩开关**](./PRD.md#未发布oas-image-预览点图动作与遮罩开关) | preview-image-action 四模式 + preview-mask-closable + 拖拽守卫 | ✅ |
 | [**SSR 快照版本常量与缓存命名空间**](./PRD.md#未发布ssr-快照版本常量导出与宿主缓存命名空间契约) | 导出 SSR_SNAPSHOT_VERSION + 跨部署缓存命名空间契约 | ✅ |
 | [**SSR 闭环与组件格式化上下文**](./PRD.md#未发布ssr-序列化闭环与组件格式化上下文显性化) | 版本单源 + 前缀/重试/缓存边界 + table/rate locale·时区 + tabs 插槽脏标记 | ✅ |
+| [**locale 解析统一与 tabs destroy 签名修复**](./PRD.md#未发布locale-解析全库统一与-tabs-destroy-暂存签名修复) | locale 单口收敛 + chart locale + tabs 暂存零重建 + Next proxy 迁移 | ✅ |
 
 ## v2.7.1（2026-12-09）
 
