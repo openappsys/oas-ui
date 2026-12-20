@@ -1,6 +1,9 @@
 // 复核回归：modal——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { up } from './helpers'
 
 declare global {
@@ -941,4 +944,490 @@ test('modal：从 oas-button 打开并关闭后，焦点回到该按钮（宿主
   expect(r.insideTag === 'OAS-MODAL' || r.insideIsPortal, `打开后焦点入对话框（实际 ${r.insideTag}）`).toBe(true)
   expect(r.visible, '关闭后 visible 移除').toBe(false)
   expect(r.afterCloseTag, '关闭后焦点回到打开按钮宿主（不丢到 body）').toBe('OAS-BUTTON')
+})
+
+// ===== 面板外缘描边（暗色辨识度）回归 =====
+// 直连 dev watch 实时产物 packages/ui/dist/feedback/modal/index.js（importmap 映射各包 dist），
+// 不读 dist/cdn.js 或 docs 预构建 chunk，确保样式断言跑在最新组件产物上。
+const MODAL_DIST_DIRS: Record<string, string> = {
+  __qa_modal_border_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
+  __qa_modal_border_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
+  __qa_modal_border_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
+  __qa_modal_border_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
+}
+
+const MODAL_BORDER_IMPORTMAP = JSON.stringify({
+  imports: {
+    '@oas-ui/ui': '/__qa_modal_border_ui__/index.js',
+    '@oas-ui/ui/': '/__qa_modal_border_ui__/',
+    '@oas-ui/core': '/__qa_modal_border_core__/index.js',
+    '@oas-ui/core/': '/__qa_modal_border_core__/',
+    '@oas-ui/i18n': '/__qa_modal_border_i18n__/index.js',
+    '@oas-ui/i18n/': '/__qa_modal_border_i18n__/',
+    '@oas-ui/icons': '/__qa_modal_border_icons__/index.js',
+    '@oas-ui/icons/': '/__qa_modal_border_icons__/',
+  },
+})
+
+async function openModalLiveFixture(
+  page: import('@playwright/test').Page,
+  body: string,
+  readySel: string,
+): Promise<string[]> {
+  const issues: string[] = []
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
+    if (/scroll-linked positioning effect/i.test(m.text())) return
+    issues.push(`${m.type()}: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
+
+  for (const [prefix, dir] of Object.entries(MODAL_DIST_DIRS)) {
+    const root = resolve(dir)
+    await page.route(`**/${prefix}/**`, (route) => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
+      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
+      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
+        const relToRoot = relative(root, p)
+        return (
+          relToRoot !== '' &&
+          !relToRoot.startsWith('..') &&
+          !isAbsolute(relToRoot) &&
+          existsSync(p) &&
+          statSync(p).isFile()
+        )
+      })
+      if (!filePath) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
+      }
+      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+    })
+  }
+
+  const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+  const html =
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<style>${themeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${MODAL_BORDER_IMPORTMAP}</script>` +
+    `</head><body>${body}` +
+    `<script type="module">` +
+    `import '/__qa_modal_border_ui__/feedback/modal/index.js';` +
+    `import '/__qa_modal_border_ui__/basic/button/index.js';` +
+    `window.__oasModalBorderReady = true` +
+    `</script></body></html>`
+  await page.route('**/__oas_modal_border__', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  )
+  await page.goto('/__oas_modal_border__', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    (sel) =>
+      (window as unknown as { __oasModalBorderReady?: boolean }).__oasModalBorderReady === true &&
+      window.__ovlRoot(document.querySelector(sel))?.querySelector('.dialog[data-open]') != null,
+    readySel,
+    { timeout: 15000 },
+  )
+  // 打开缩放动画落定（静息 transform: none）后再量测几何，避免过渡插值干扰
+  await page.waitForFunction(
+    (sel) => {
+      const d = window.__ovlRoot(document.querySelector(sel))?.querySelector<HTMLElement>('.dialog[data-open]')
+      return d != null && getComputedStyle(d).transform === 'none'
+    },
+    readySel,
+    { timeout: 5000 },
+  )
+  return issues
+}
+
+function openModalBorderFixture(page: import('@playwright/test').Page): Promise<string[]> {
+  return openModalLiveFixture(
+    page,
+    `<oas-modal id="m-border" visible title="列设置确认"><p>隐藏「价格」列？</p></oas-modal>`,
+    '#m-border',
+  )
+}
+
+test('modal 面板描边：亮/暗主题 1px token 描边 + border-box 外宽 520 不膨胀，全屏零边框零横向溢出，Esc 回收', async ({
+  page,
+}) => {
+  const issues = await openModalBorderFixture(page)
+
+  const readPanel = () =>
+    page.evaluate(() => {
+      const m = document.querySelector('#m-border')!
+      const root = window.__ovlRoot(m)!
+      const dialog = root.querySelector<HTMLElement>('.dialog')!
+      const header = root.querySelector<HTMLElement>('.header')!
+      const footer = root.querySelector<HTMLElement>('.footer')!
+      const cs = getComputedStyle(dialog)
+      const r = dialog.getBoundingClientRect()
+      const probe = document.createElement('div')
+      probe.style.color = 'var(--oas-color-border)'
+      document.body.appendChild(probe)
+      const expectedColor = getComputedStyle(probe).color
+      probe.remove()
+      return {
+        boxSizing: cs.boxSizing,
+        borderTopWidth: cs.borderTopWidth,
+        borderTopStyle: cs.borderTopStyle,
+        borderTopColor: cs.borderTopColor,
+        rawToken: getComputedStyle(document.documentElement)
+          .getPropertyValue('--oas-color-border')
+          .trim()
+          .toLowerCase(),
+        expectedColor,
+        width: r.width,
+        height: r.height,
+        headerBorderBottom: getComputedStyle(header).borderBottomWidth,
+        footerBorderTop: getComputedStyle(footer).borderTopWidth,
+        innerNoHOverflow: dialog.scrollWidth <= dialog.clientWidth,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+      }
+    })
+
+  // 浅色：1px solid 描边（--oas-color-border = #e4e4e7），外宽精确 520px，头/尾分隔线完整
+  const light = await readPanel()
+  expect(light.boxSizing).toBe('border-box')
+  expect(light.borderTopWidth).toBe('1px')
+  expect(light.borderTopStyle).toBe('solid')
+  expect(light.rawToken).toBe('#e4e4e7')
+  expect(light.borderTopColor).toBe(light.expectedColor)
+  expect(light.borderTopColor).toBe('rgb(228, 228, 231)')
+  expect(light.width).toBe(520)
+  expect(light.headerBorderBottom).toBe('1px')
+  expect(light.footerBorderTop).toBe('1px')
+  expect(light.innerNoHOverflow).toBe(true)
+
+  // 切暗色：portal 宿主转发变量随主题刷新，描边解析为暗色 token #52525b
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await expect.poll(async () => (await readPanel()).borderTopColor, { timeout: 5000 }).toBe('rgb(82, 82, 91)')
+  const dark = await readPanel()
+  expect(dark.rawToken).toBe('#52525b')
+  expect(dark.borderTopColor).toBe(dark.expectedColor)
+  expect(dark.width).toBe(520)
+
+  // 暗色全屏：border 归 0、铺满视口、零横向溢出
+  await page.evaluate(() => document.querySelector('#m-border')!.setAttribute('fullscreen', ''))
+  await page.waitForFunction(
+    () => window.__ovlRoot(document.querySelector('#m-border'))?.querySelector('.dialog[data-fullscreen]') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const fsDark = await readPanel()
+  expect(fsDark.borderTopWidth).toBe('0px')
+  expect(fsDark.width).toBe(fsDark.vw)
+  expect(fsDark.height).toBe(fsDark.vh)
+  expect(fsDark.scrollW).toBe(fsDark.vw)
+
+  // 退出全屏并还原浅色：恢复 1px 描边与 520px 外宽
+  await page.evaluate(() => {
+    document.documentElement.classList.remove('dark')
+    document.querySelector('#m-border')!.removeAttribute('fullscreen')
+  })
+  await page.waitForFunction(
+    () => {
+      const d = window.__ovlRoot(document.querySelector('#m-border'))?.querySelector<HTMLElement>('.dialog')
+      return d != null && !d.hasAttribute('data-fullscreen') && getComputedStyle(d).borderTopWidth === '1px'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const restored = await readPanel()
+  expect(restored.borderTopWidth).toBe('1px')
+  expect(restored.borderTopColor).toBe('rgb(228, 228, 231)')
+  expect(restored.width).toBe(520)
+
+  // 浅色全屏同样零横向溢出
+  await page.evaluate(() => document.querySelector('#m-border')!.setAttribute('fullscreen', ''))
+  await page.waitForFunction(
+    () => window.__ovlRoot(document.querySelector('#m-border'))?.querySelector('.dialog[data-fullscreen]') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const fsLight = await readPanel()
+  expect(fsLight.borderTopWidth).toBe('0px')
+  expect(fsLight.width).toBe(fsLight.vw)
+  expect(fsLight.height).toBe(fsLight.vh)
+  expect(fsLight.scrollW).toBe(fsLight.vw)
+
+  // Esc 关闭并回收默认 portal 宿主
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m-border')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
+})
+
+test('modal centered：短内容保持自然高并精确居中，超高内容受 max-height 封顶不越界', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const issues = await openModalLiveFixture(
+    page,
+    `<oas-modal id="m-centered" centered visible title="删除确认"><p style="margin:0">确定删除该列吗？</p></oas-modal>`,
+    '#m-centered',
+  )
+
+  const readGeom = () =>
+    page.evaluate(() => {
+      const m = document.querySelector('#m-centered')!
+      const root = window.__ovlRoot(m)!
+      const dialog = root.querySelector<HTMLElement>('.dialog')!
+      const body = root.querySelector<HTMLElement>('[part="body"]')!
+      const r = dialog.getBoundingClientRect()
+      return {
+        top: r.top,
+        bottom: r.bottom,
+        height: r.height,
+        centerY: (r.top + r.bottom) / 2,
+        viewportCenterY: window.innerHeight / 2,
+        inlineHeight: dialog.style.height,
+        centeredAttr: dialog.hasAttribute('data-centered'),
+        bodyScrolls: body.scrollHeight > body.clientHeight + 1,
+      }
+    })
+
+  // 短内容：高度由内容决定（<300px，而非被 inset:0 + height:auto 拉伸至 90vh=720px），且垂直精确居中
+  const shortBox = await readGeom()
+  expect(shortBox.centeredAttr).toBe(true)
+  expect(shortBox.inlineHeight).toBe('')
+  expect(shortBox.height, '短内容居中对话框不得拉伸填满视口').toBeLessThan(300)
+  expect(shortBox.height).toBeGreaterThan(100)
+  expect(Math.abs(shortBox.centerY - shortBox.viewportCenterY)).toBeLessThanOrEqual(2)
+
+  // 注入 1200px 超高内容：被 max-height（90dvh = 720px）封顶，仍居中且不越出视口，正文内部滚动
+  await page.evaluate(() => {
+    const m = document.querySelector('#m-centered')!
+    m.innerHTML = '<div style="height:1200px">超高内容</div>'
+  })
+  await expect.poll(async () => (await readGeom()).bodyScrolls, { timeout: 5000 }).toBe(true)
+  const tallBox = await readGeom()
+  expect(tallBox.height).toBeLessThanOrEqual(800 * 0.9 + 1)
+  expect(tallBox.height).toBeGreaterThan(600)
+  expect(tallBox.top).toBeGreaterThanOrEqual(0)
+  expect(tallBox.bottom).toBeLessThanOrEqual(800)
+  expect(Math.abs(tallBox.centerY - tallBox.viewportCenterY)).toBeLessThanOrEqual(2)
+
+  // 移除 centered：回落默认 top:100px 布局（无内联 height 残留）
+  await page.evaluate(() => document.querySelector('#m-centered')!.removeAttribute('centered'))
+  await page.waitForFunction(
+    () =>
+      window
+        .__ovlRoot(document.querySelector('#m-centered'))
+        ?.querySelector('.dialog')
+        ?.hasAttribute('data-centered') === false,
+    null,
+    { timeout: 5000 },
+  )
+  const uncentered = await readGeom()
+  expect(uncentered.centeredAttr).toBe(false)
+  expect(uncentered.inlineHeight).toBe('')
+  expect(uncentered.top).toBe(100)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m-centered')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
+})
+
+test('modal footer 插槽：包裹容器与多直接子项按钮均有 8px 间距，点击提交派发 oas-click 并关闭', async ({ page }) => {
+  const issues = await openModalLiveFixture(
+    page,
+    `<oas-modal id="m-footer" visible title="提交确认">` +
+      `<p>确认提交当前任务？</p>` +
+      `<span slot="footer"><oas-button id="btn-cancel">取消</oas-button><oas-button id="btn-submit" type="primary">提交任务</oas-button></span>` +
+      `</oas-modal>` +
+      `<oas-modal id="m-footer-direct" title="直接子项">` +
+      `<p>直接子项按钮</p>` +
+      `<oas-button slot="footer" id="btn-prev">上一步</oas-button>` +
+      `<oas-button slot="footer" id="btn-next" type="primary">下一步</oas-button>` +
+      `</oas-modal>`,
+    '#m-footer',
+  )
+  await page.waitForFunction(
+    () => document.querySelector('#btn-submit')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+
+  const wrapped = await page.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>('span[slot="footer"]')!
+    const r1 = document.querySelector('#btn-cancel')!.getBoundingClientRect()
+    const r2 = document.querySelector('#btn-submit')!.getBoundingClientRect()
+    const m = document.querySelector('#m-footer')!
+    const actions = window.__ovlRoot(m)!.querySelector<HTMLElement>('[part="footer-actions"]')!
+    return {
+      wrapDisplay: getComputedStyle(wrap).display,
+      wrapGap: getComputedStyle(wrap).columnGap,
+      gapPx: r2.left - r1.right,
+      builtinHidden: actions.hidden,
+    }
+  })
+  // <slot> 为 display:contents 时包裹 span 是 .footer 的 flex 项，按 CSS Display §2.7 块化规则
+  // inline-flex 的计算值被块化为 flex（与内置 .footer-actions 同为 inline-flex → computed flex）
+  expect(['flex', 'inline-flex'], '包裹容器计算 display 应为 flex/inline-flex').toContain(wrapped.wrapDisplay)
+  expect(wrapped.wrapGap).toBe('8px')
+  expect(wrapped.gapPx, '包裹容器内两个按钮间距应为 8px（亚像素容差 ≥7px）').toBeGreaterThanOrEqual(7)
+  expect(wrapped.builtinHidden, '使用 footer 插槽时内置按钮组隐藏').toBe(true)
+
+  // 真实点击「提交任务」→ oas-click 冒泡到 modal，宿主关闭弹窗
+  await page.evaluate(() => {
+    ;(window as unknown as { __submitClicks: number }).__submitClicks = 0
+    const m = document.querySelector('#m-footer')!
+    m.addEventListener('oas-click', (e) => {
+      if ((e.target as HTMLElement).id === 'btn-submit') {
+        ;(window as unknown as { __submitClicks: number }).__submitClicks++
+        m.removeAttribute('visible')
+      }
+    })
+  })
+  await page.locator('#btn-submit').click()
+  await page.waitForFunction(() => !document.querySelector('#m-footer')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  expect(await page.evaluate(() => (window as unknown as { __submitClicks: number }).__submitClicks)).toBe(1)
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+
+  // 多个直接 <oas-button slot="footer"> 子项：由 .footer 的 flex gap 分隔
+  await page.evaluate(() => document.querySelector('#m-footer-direct')!.setAttribute('visible', ''))
+  await page.waitForFunction(
+    () => {
+      const d = window
+        .__ovlRoot(document.querySelector('#m-footer-direct'))
+        ?.querySelector<HTMLElement>('.dialog[data-open]')
+      return d != null && getComputedStyle(d).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const directGap = await page.evaluate(() => {
+    const r1 = document.querySelector('#btn-prev')!.getBoundingClientRect()
+    const r2 = document.querySelector('#btn-next')!.getBoundingClientRect()
+    return r2.left - r1.right
+  })
+  expect(directGap, '多个直接 slot=footer 按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m-footer-direct')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
+})
+
+// ===== 拖拽残留回归：拖拽 → 关闭 → 再打开，定位必须回归 CSS 居中（I-1 固化） =====
+// onDrag 写入的 margin:0 / right:auto / inset:auto 若不随关闭收尾清零，重开后内联
+// right:auto + margin:0 压过 inset-inline:0 + margin-inline:auto 水平居中（钉死左缘），
+// centered 下 margin:0 还压掉垂直居中。断言：拖拽真实移动 ≥60px → 关闭 → 重开 →
+// 水平（centered 含垂直）中心与视口中心偏差 ≤2px，拖拽内联（margin/right/inset）为空。
+test('modal draggable：拖拽 → 关闭 → 再打开后定位回归居中，拖拽内联零残留', async ({ page }) => {
+  const issues = await openModalLiveFixture(
+    page,
+    `<oas-modal id="m-drag" draggable visible title="拖拽回归"><p style="margin:0">拖拽内容</p></oas-modal>` +
+      `<oas-modal id="m-drag-centered" draggable centered title="拖拽居中回归"><p style="margin:0">居中内容</p></oas-modal>`,
+    '#m-drag',
+  )
+
+  const dialogGeom = (id: string) =>
+    page.evaluate((mid) => {
+      const d = window.__ovlRoot(document.querySelector(mid))!.querySelector<HTMLElement>('.dialog')!
+      const r = d.getBoundingClientRect()
+      return {
+        left: r.left,
+        top: r.top,
+        centerX: (r.left + r.right) / 2,
+        centerY: (r.top + r.bottom) / 2,
+        margin: d.style.margin,
+        right: d.style.right,
+        inset: d.style.inset,
+        inlineLeft: d.style.left,
+      }
+    }, id)
+
+  const waitStable = (id: string) =>
+    page.waitForFunction(
+      (mid) => {
+        const d = window.__ovlRoot(document.querySelector(mid))?.querySelector<HTMLElement>('.dialog[data-open]')
+        return d != null && getComputedStyle(d).transform === 'none'
+      },
+      id,
+      { timeout: 5000 },
+    )
+
+  /** 真实鼠标拖拽标题栏（移动 dx/dy），返回拖后中心 */
+  const dragHeader = async (id: string, dx: number, dy: number) => {
+    const header = await page.evaluate((mid) => {
+      const h = window.__ovlRoot(document.querySelector(mid))!.querySelector<HTMLElement>('.header')!
+      const r = h.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }, id)
+    const before = await dialogGeom(id)
+    await page.mouse.move(header.x, header.y)
+    await page.mouse.down()
+    await page.mouse.move(header.x + dx, header.y + dy, { steps: 6 })
+    await page.mouse.up()
+    return { before, after: await dialogGeom(id) }
+  }
+
+  // —— 普通 draggable：拖拽移动 → Esc 关闭 → 重开 → 水平回中 ——
+  const d1 = await dragHeader('#m-drag', 90, 50)
+  expect(
+    Math.hypot(d1.after.centerX - d1.before.centerX, d1.after.centerY - d1.before.centerY),
+    '拖拽应真实移动对话框 ≥60px（夹具有效性）',
+  ).toBeGreaterThanOrEqual(60)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m-drag')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  await page.evaluate(() => document.querySelector('#m-drag')!.setAttribute('visible', ''))
+  await waitStable('#m-drag')
+  const reopened = await dialogGeom('#m-drag')
+  expect(
+    Math.abs(reopened.centerX - (await page.evaluate(() => window.innerWidth / 2))),
+    '重开后水平中心应回归视口中轴（偏差 ≤2px）',
+  ).toBeLessThanOrEqual(2)
+  expect(reopened.margin, '重开后拖拽 margin 内联应为空').toBe('')
+  expect(reopened.right, '重开后拖拽 right 内联应为空').toBe('')
+  expect(reopened.inset, '重开后拖拽 inset 内联应为空').toBe('')
+
+  // 关闭普通实例，避免两实例叠遮罩
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+
+  // —— draggable + centered：拖拽移动 → Esc 关闭 → 重开 → 水平+垂直双回中 ——
+  await page.evaluate(() => document.querySelector('#m-drag-centered')!.setAttribute('visible', ''))
+  await waitStable('#m-drag-centered')
+  const d2 = await dragHeader('#m-drag-centered', 80, -60)
+  expect(
+    Math.hypot(d2.after.centerX - d2.before.centerX, d2.after.centerY - d2.before.centerY),
+    '居中实例拖拽应真实移动 ≥60px（夹具有效性）',
+  ).toBeGreaterThanOrEqual(60)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m-drag-centered')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  await page.evaluate(() => document.querySelector('#m-drag-centered')!.setAttribute('visible', ''))
+  await waitStable('#m-drag-centered')
+  const reopenedC = await dialogGeom('#m-drag-centered')
+  expect(
+    Math.abs(reopenedC.centerX - (await page.evaluate(() => window.innerWidth / 2))),
+    '居中实例重开后水平中心偏差 ≤2px',
+  ).toBeLessThanOrEqual(2)
+  expect(
+    Math.abs(reopenedC.centerY - (await page.evaluate(() => window.innerHeight / 2))),
+    '居中实例重开后垂直中心偏差 ≤2px（margin:0 残留会压掉垂直居中）',
+  ).toBeLessThanOrEqual(2)
+  expect(reopenedC.margin).toBe('')
+  expect(reopenedC.right).toBe('')
+  expect(reopenedC.inset).toBe('')
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
 })

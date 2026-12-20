@@ -302,6 +302,46 @@ describe('OASModal', () => {
     expect(centered).not.toMatch(/transform\s*:/)
   })
 
+  // 暗色下遮罩压暗背景与面板底色接近、黑投影不可见：面板外缘须有 token 描边保持辨识度；
+  // border-box 保证 1px 描边不外扩默认 520px 外宽，全屏态去边框避免视口边缘残留描边
+  it('dialog 外缘描边走 --oas-color-border 且 border-box 不膨胀，全屏态去除边框', () => {
+    const el = mount({ visible: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const base = /\.dialog\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(base).toMatch(/box-sizing:\s*border-box/)
+    expect(base).toMatch(/border:\s*1px solid var\(--oas-color-border\)/)
+    const fullscreen = /\.dialog\[data-fullscreen\]\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(fullscreen).toMatch(/border:\s*0;/)
+  })
+
+  // fixed + inset:0 + height:auto 会按 CSS 2.1 §10.6.4 规则 1 拉伸填满视口；
+  // height: fit-content 使短内容保持自然高，上下 auto margin 才能均分剩余空间实现真居中
+  it('centered CSS：height 为 fit-content 防短内容拉伸填满视口，基础规则不写死 height', () => {
+    const el = mount({ visible: '', centered: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const base = /\.dialog\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(base).not.toMatch(/(?:^|[\s;])height\s*:/)
+    const centered = /\.dialog\[data-centered\]\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(centered).toMatch(/inset:\s*0/)
+    expect(centered).toMatch(/margin:\s*auto/)
+    expect(centered).toMatch(/height:\s*fit-content/)
+  })
+
+  // <slot> 为 display:contents 不生成盒，单个包裹容器（如 <span slot="footer">）是单一 flex 项，
+  // 需经 ::slotted 给包裹容器补 inline-flex + gap；直接多子项则由 .footer 的 flex gap 分隔
+  it('footer 插槽样式：::slotted([slot=footer]) 补 inline-flex + token gap，清除 slot 死规则', () => {
+    const el = mount({ visible: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const slotted = /\.footer\s+::slotted\(\[slot='footer'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(slotted).toMatch(/display:\s*inline-flex/)
+    expect(slotted).toMatch(/align-items:\s*center/)
+    expect(slotted).toMatch(/gap:\s*var\(--oas-space-2\)/)
+    expect(clean).not.toMatch(/\.footer\s+slot\[name='footer'\]/)
+  })
+
   it('draggable 时拖动标题栏改变对话框位置（内联 left/top），松手后停止跟随', async () => {
     const el = mount({ visible: '', draggable: '' })
     await Promise.resolve()
@@ -350,6 +390,47 @@ describe('OASModal', () => {
     expect(dialog.style.left).toBe('')
     expect(dialog.style.top).toBe('')
     expect(dialog.style.transform).toBe('')
+  })
+
+  // 拖拽残留回归：onDrag 写入的 margin:0 / right:auto / inset:auto（拆成 top/right/bottom/left
+  // 长手）若不随关闭收尾清零，重开后内联 right:auto + margin:0 会压过 CSS 的
+  // inset-inline:0 + margin-inline:auto 水平居中（钉死左缘），centered 下 margin:0 还压掉
+  // 垂直居中——关闭收尾必须把拖拽写入的全部内联定位属性清空（非可视带压缩路径）。
+  it('draggable 拖拽后关闭：right/bottom/inset/margin 等拖拽内联全部清空，重开不残留', async () => {
+    const el = mount({ visible: '', draggable: '', centered: '' })
+    await Promise.resolve()
+    const dialog = rootOf(el).querySelector<HTMLElement>('.dialog')!
+    rootOf(el)
+      .querySelector('.header')!
+      .dispatchEvent(pointer('pointerdown', 0, 0))
+    document.dispatchEvent(pointer('pointermove', 120, 60))
+    // 拖拽生效：内联定位与居中覆盖写入（happy-dom 不做 inset→长手展开，bottom 长手不在此断言）
+    expect(dialog.style.left).toBe('120px')
+    expect(dialog.style.top).toBe('60px')
+    expect(dialog.style.right).toBe('auto')
+    expect(dialog.style.margin).toBe('0px')
+    expect(dialog.style.inset).toBe('auto')
+    // 关闭：拖拽写入的全部内联清空（transform/原点变量同清理）
+    el.removeAttribute('visible')
+    expect(dialog.style.left).toBe('')
+    expect(dialog.style.top).toBe('')
+    expect(dialog.style.right).toBe('')
+    expect(dialog.style.bottom).toBe('')
+    expect(dialog.style.inset).toBe('')
+    expect(dialog.style.margin).toBe('')
+    expect(dialog.style.marginTop).toBe('')
+    expect(dialog.style.marginRight).toBe('')
+    expect(dialog.style.marginBottom).toBe('')
+    expect(dialog.style.marginLeft).toBe('')
+    expect(dialog.style.transform).toBe('')
+    // 重开：无内联定位残留，几何回归 CSS 居中语义
+    el.setAttribute('visible', '')
+    await Promise.resolve()
+    expect(dialog.style.left).toBe('')
+    expect(dialog.style.top).toBe('')
+    expect(dialog.style.right).toBe('')
+    expect(dialog.style.margin).toBe('')
+    expect(dialog.style.inset).toBe('')
   })
 
   // —— fullscreen 全屏（优先级：fullscreen > width/centered/draggable）——

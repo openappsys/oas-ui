@@ -230,7 +230,7 @@ description: 模态对话框，用于需要用户确认或输入的中断场景�
 
 ## 自定义底部（footer 插槽）
 
-`slot="footer"` 有内容时自动隐藏内置确定/取消按钮，底部完全由插槽接管。
+`slot="footer"` 有内容时自动隐藏内置确定/取消按钮，底部完全由插槽接管。无论直接放多个 `[slot="footer"]` 子项，还是用单个 `<span>` / `<div>` 包裹多个按钮，组件都会按 `8px`（`--oas-space-2`）间距横向排列；如需自定义对齐或分栏布局，可在文档侧为该包裹元素显式设置 `display` / `justify-content` 等样式覆盖默认表现。
 
 <DemoBlock title="footer 插槽">
   <oas-button type="primary" onclick="document.querySelector('#modal-footer').setAttribute('visible','')">打开自定义底部</oas-button>

@@ -125,6 +125,8 @@ const STYLE = `
       position:fixed 的浮层以其为包含块，modal 内 select 等下拉按视口算的坐标被错位解释） */
   inset-inline: 0;
   margin-inline: auto;
+  /* 外缘描边计入宽度：默认外宽精确 520px 不膨胀，max-height/全屏 100% 同口径 */
+  box-sizing: border-box;
   width: 520px;
   min-width: 360px;
   max-width: 90vw;
@@ -135,6 +137,8 @@ const STYLE = `
   display: flex;
   flex-direction: column;
   background: var(--oas-color-bg);
+  /* 面板外缘结构描边：暗色下底色与遮罩压暗背景接近、投影不可见，靠 token 描边保持面板辨识度 */
+  border: 1px solid var(--oas-color-border);
   border-radius: var(--oas-radius-lg);
   /* 圆角裁切：no-footer 时 body 直角背景会盖掉下圆角（父圆角不裁子背景），
      overflow hidden 裁切修复；fixed 后代浮层（select 下拉）不受祖先 overflow 裁切
@@ -190,10 +194,14 @@ const STYLE = `
 :host([transition='none']) .dialog[data-closed] {
   transform: none;
 }
-/* 垂直居中：data-centered 由 update() 增量同步；inset 0 + margin auto（不用 transform，同上） */
+/* 垂直居中：data-centered 由 update() 增量同步；inset 0 + margin auto（不用 transform，同上）。
+   height: fit-content 必不可少——fixed + inset:0 且 height:auto 会按 CSS 2.1 §10.6.4 规则 1
+   拉伸填满视口；height 非 auto 后 §10.7 规则 2 才把剩余空间均分给上下 auto margin，
+   短内容保持自然高精确居中，超高内容仍受 max-height 封顶；移除 centered 自动回落 height:auto */
 .dialog[data-centered] {
   inset: 0;
   margin: auto;
+  height: fit-content;
 }
 /* 顶部贴边：position="top" 时贴视口顶缘（默认 top:100px；与 centered 互斥，同时设置时后置规则生效） */
 :host([position='top']) .dialog {
@@ -333,9 +341,12 @@ const STYLE = `
   padding: var(--oas-space-4);
   border-top: 1px solid var(--oas-color-border);
 }
-/* footer 插槽自定义内容：靠左排列（默认仅内置按钮时靠右） */
-.footer slot[name='footer'] {
-  margin-inline-end: auto;
+/* footer 插槽自定义内容：<slot> 为 display:contents 不生成盒，直接子项由 .footer 的 flex gap 分隔；
+   单个包裹容器（如 <span slot="footer">）内多按钮补同 .footer-actions 的 inline-flex + gap */
+.footer ::slotted([slot='footer']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-2);
 }
 .footer-actions {
   display: inline-flex;
@@ -395,6 +406,8 @@ const STYLE = `
   max-width: 100%;
   height: 100%;
   max-height: none;
+  /* 全屏铺满视口：去除外缘描边，避免视口四缘残留 1px 边线 */
+  border: 0;
   border-radius: 0;
   transform: none;
 }
@@ -1432,10 +1445,23 @@ export class OASModal extends OASElement {
     this.draggedPosition = null
     const dialog = this.dialog
     if (dialog) {
-      // 可视带压缩态保留夹取 top/left 至 onClosed，防关闭过渡首帧跳回 CSS 初始位
+      // 可视带压缩态保留夹取 top/left 至 onClosed，防关闭过渡首帧跳回 CSS 初始位；
+      // 拖拽写入的覆盖内联（right:auto / inset:auto / margin:0）随非压缩路径的关闭收尾清零：
+      // 残留 right:auto + margin:0 会压过 CSS 的 inset-inline:0 + margin-inline:auto 水平居中
+      // （重开钉死左缘），centered 下 margin:0 还压掉 margin:auto 垂直居中。压缩态此处不动
+      // 内联几何，由 onClosed → clearViewportFit 在关闭过渡结束后统一清零（margin/right/bottom
+      // 同口径，无孪生路径漏清）。inset 简写须显式清（happy-dom 等环境不做简写→长手展开）。
       if (!this.vvApplied) {
         dialog.style.left = ''
         dialog.style.top = ''
+        dialog.style.right = ''
+        dialog.style.bottom = ''
+        dialog.style.inset = ''
+        dialog.style.margin = ''
+        dialog.style.marginTop = ''
+        dialog.style.marginBottom = ''
+        dialog.style.marginLeft = ''
+        dialog.style.marginRight = ''
       }
       dialog.style.transform = ''
       dialog.style.removeProperty('--oas-modal-origin-x')
@@ -1899,6 +1925,9 @@ export class OASModal extends OASElement {
     dialog.style.marginBottom = ''
     dialog.style.marginLeft = ''
     dialog.style.marginRight = ''
+    // 拖拽写入的 inset:auto 简写一并清零（真实浏览器清四长手后简写自动消失，此处显式清
+    // 兜底 happy-dom 等不做简写→长手展开的环境，避免单测 mock 可视带场景残留 cssText）
+    dialog.style.inset = ''
     if (this.effectiveFullscreen() || this.vvWroteFullscreen) {
       dialog.style.height = ''
     }

@@ -10,12 +10,15 @@
 //    modal（默认/居中/全屏）与四向 drawer 面板 + 遮罩落在可视带内、关闭钮命中可达、
 //    resize/scroll 动态推移贴合新带；可视带恢复与关闭后内联样式清零、console 零告警
 //
-// fixture 独立页：经共享 gotoFixture 通道直出最小 HTML（全新 document + custom element
-// registry，显式 charset=utf-8 避免 Firefox latin1 解码中文告警，内联主题 token CSS），
-// 加载真实构建产物 cdn.js。
+// fixture 独立页：直出最小 HTML（全新 document + custom element registry，显式 charset=utf-8
+// 避免 Firefox latin1 解码中文告警，内联主题 token CSS），经 importmap 直连 dev watch 实时产物
+// packages/ui/dist/index.js（不走 dist/cdn.js——cdn.js 不在 dev watch 覆盖范围，会读到陈旧代码）。
 
 import { test, expect } from '@playwright/test'
-import { gotoFixture, up } from './helpers'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { up } from './helpers'
 
 declare global {
   interface Window {
@@ -87,14 +90,76 @@ const VV_INIT = `
   }
 `
 
-/** 独立 fixture 页：可选注入可控 visualViewport（addInitScript 先于页面脚本执行），再走共享 gotoFixture 通道 */
+const KBD_DIST_DIRS: Record<string, string> = {
+  __qa_kbd_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
+  __qa_kbd_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
+  __qa_kbd_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
+  __qa_kbd_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
+}
+
+const KBD_IMPORTMAP = JSON.stringify({
+  imports: {
+    '@oas-ui/ui': '/__qa_kbd_ui__/index.js',
+    '@oas-ui/ui/': '/__qa_kbd_ui__/',
+    '@oas-ui/core': '/__qa_kbd_core__/index.js',
+    '@oas-ui/core/': '/__qa_kbd_core__/',
+    '@oas-ui/i18n': '/__qa_kbd_i18n__/index.js',
+    '@oas-ui/i18n/': '/__qa_kbd_i18n__/',
+    '@oas-ui/icons': '/__qa_kbd_icons__/index.js',
+    '@oas-ui/icons/': '/__qa_kbd_icons__/',
+  },
+})
+
+let kbdThemeCss: string | null = null
+
+/** 独立 fixture 页：可选注入可控 visualViewport（addInitScript 先于页面脚本执行），直出 HTML 后经 importmap 加载 watch 实时 ESM 产物 */
 async function openIsolatedPage(
   page: import('@playwright/test').Page,
   body: string,
   opts: { withVv?: boolean; waitFor?: string[] } = {},
 ): Promise<void> {
   if (opts.withVv) await page.addInitScript(VV_INIT)
-  await gotoFixture(page, { body, waitFor: opts.waitFor })
+  for (const [prefix, dir] of Object.entries(KBD_DIST_DIRS)) {
+    const root = resolve(dir)
+    await page.route(`**/${prefix}/**`, (route) => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
+      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
+      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
+        const relToRoot = relative(root, p)
+        return (
+          relToRoot !== '' &&
+          !relToRoot.startsWith('..') &&
+          !isAbsolute(relToRoot) &&
+          existsSync(p) &&
+          statSync(p).isFile()
+        )
+      })
+      if (!filePath) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
+      }
+      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+    })
+  }
+  kbdThemeCss ??= readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+  const html =
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<style>${kbdThemeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${KBD_IMPORTMAP}</script></head><body>${body}` +
+    `<script type="module">import '/__qa_kbd_ui__/index.js'; window.__oasFixtureReady = true</script></body></html>`
+  await page.route('**/__oas_kbd_page__', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  )
+  await page.goto('/__oas_kbd_page__', { waitUntil: 'domcontentloaded' })
+  const waitFor = opts.waitFor ?? []
+  await page.waitForFunction(
+    (tags) => {
+      if ((window as unknown as { __oasFixtureReady?: boolean }).__oasFixtureReady !== true) return false
+      return tags.every((t) => customElements.get(t) != null)
+    },
+    waitFor,
+    { timeout: 15000 },
+  )
 }
 
 const setVv = (page: import('@playwright/test').Page, patch: Record<string, number>, type = 'scroll'): Promise<void> =>
@@ -381,6 +446,10 @@ test.describe('modal / drawer：visualViewport 软键盘可视带夹取', () => 
     })
     expect(centeredGeom.top).toBeGreaterThanOrEqual(centeredBand.top)
     expect(centeredGeom.bottom).toBeLessThanOrEqual(centeredBand.bottom)
+    // 防恒真上界：此处可视带为 [120, 500]（高 380），可用高扣除上下 8px 安全边距为 364px。
+    // 旧 height:auto 会把短内容拉伸顶满 364px 上限；height:fit-content 下 200px 内容 + header/footer
+    // 自然高为 353~356px（三引擎实测），必须严格小于 364px，否则下方居中偏移断言会随拉伸退化。
+    expect(centeredGeom.height, '居中短内容不得拉伸撑满可视带可用高').toBeLessThan(centeredBand.height - 16)
     const expectedCenterOffset = Math.max(0, (centeredBand.height - centeredGeom.height) / 2)
     expect(Math.abs(centeredGeom.top - centeredBand.top - expectedCenterOffset)).toBeLessThanOrEqual(1)
     await page.evaluate(() => document.getElementById('m-centered')!.removeAttribute('visible'))
