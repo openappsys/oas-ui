@@ -407,6 +407,32 @@ export class OASMentions extends OASFormElement {
     `
   }
 
+  /**
+   * 视口 resize / 祖先滚动重定位（rAF 节流：滚动事件高频，直调会每帧强制同步布局）。
+   * capture 捕获以覆盖任何可滚动祖先——光标菜单 fixed 定位不随 overflow 容器滚动，
+   * 祖先容器滚动时按 textarea 新 rect 重算否则脱锚（对齐 date-picker 同名先例）。
+   * 类字段引用：addEventListener 规范去重 + onReconnect 幂等重挂。仅展开态有意义
+   * （positionPanel 自带 openState 早退）。
+   */
+  private followRaf: number | null = null
+  private repositionOnViewportChange = (): void => {
+    if (this.followRaf != null) cancelAnimationFrame(this.followRaf)
+    this.followRaf = requestAnimationFrame(() => {
+      this.followRaf = null
+      if (this.openState) this.positionPanel()
+    })
+  }
+
+  /** 摘除视口跟随并清挂起重定位（断连统一收尾，幂等） */
+  private releaseViewportFollow(): void {
+    window.removeEventListener('resize', this.repositionOnViewportChange)
+    window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true })
+    if (this.followRaf != null) {
+      cancelAnimationFrame(this.followRaf)
+      this.followRaf = null
+    }
+  }
+
   /** 缓存节点引用 + 绑定输入/组合态/键盘/光标/焦点/清空/面板事件（render 与水合路径共用） */
   private bind(): void {
     this.ta = this.shadow.querySelector('textarea')
@@ -439,6 +465,11 @@ export class OASMentions extends OASFormElement {
     this.clearBtn?.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault())
     this.clearBtn?.addEventListener('click', () => this.clearValue())
     this.onCleanup(() => removeOutsideDismiss(this.handleOutsideClick))
+    // 视口 resize / 祖先滚动重定位（对齐 date-picker 先例）：capture 捕获滚动以覆盖任何可滚动祖先
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, { capture: true, passive: true })
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true }))
   }
 
   protected override render(): void {
@@ -475,7 +506,21 @@ export class OASMentions extends OASFormElement {
     // open 态断连回收 portal 会话（不留孤儿宿主）
     this.portalSession?.destroy()
     this.portalSession = null
+    // 视口跟随摘除 + 在途 rAF 取消（幽灵全局监听族防线）
+    this.releaseViewportFollow()
     super.disconnectedCallback()
+  }
+
+  /**
+   * 断开重连重绑（core onReconnect 钩子）：cleanup 已摘掉外点兜底与视口跟随监听，重连须重挂
+   * （类字段引用 + addEventListener 规范去重，重挂不叠）；菜单开态由再次输入/光标落点重扫驱动，
+   * 不在此强行恢复。
+   */
+  protected override onReconnect(): void {
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, { capture: true, passive: true })
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true }))
   }
 
   protected override update(): void {

@@ -845,6 +845,11 @@ export class OASCascader extends OASElement {
     })
     // 视口/指针形态变化（缩放/横竖屏/设备仿真）时重判定移动/PC 形态（不强刷）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
+    // 视口 resize / 祖先滚动重定位（对齐 date-picker 先例）：capture 捕获滚动以覆盖任何可滚动祖先
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, { capture: true, passive: true })
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true }))
   }
 
   protected override render(): void {
@@ -867,7 +872,22 @@ export class OASCascader extends OASElement {
     // open 态断连回收 portal 会话（不留孤儿宿主）
     this.portalSession?.destroy()
     this.portalSession = null
+    // 视口跟随摘除 + 在途 rAF 取消（幽灵全局监听族防线）
+    this.releaseViewportFollow()
     super.disconnectedCallback()
+  }
+
+  /**
+   * 断开重连重绑（core onReconnect 钩子）：cleanup 已摘掉外点/Tab 兜底、形态观察与视口跟随
+   * 监听，重连须重挂（类字段引用 + addEventListener 规范去重，重挂不叠）；开态断连重连后
+   * update → syncDropdown 路径自带 positionDropdown 重排，滚动跟随不失效。
+   */
+  protected override onReconnect(): void {
+    this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, { capture: true, passive: true })
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true }))
   }
 
   protected override update(): void {
@@ -1401,6 +1421,32 @@ export class OASCascader extends OASElement {
   }
 
   /** 复用浮层定位引擎：锚定 trigger，12 向 placement + 空间不足自动翻转/避让；最小宽度对齐 trigger（面板可自然加宽） */
+  /**
+   * 视口 resize / 祖先滚动重定位（rAF 节流：滚动事件高频，直调会每帧强制同步布局）。
+   * capture 捕获以覆盖任何可滚动祖先——portal 面板 fixed 定位不随 overflow 容器滚动，
+   * 祖先容器滚动时按触发器新 rect 重算否则脱锚（对齐 date-picker 同名先例）。
+   * 类字段引用：addEventListener 规范去重 + onReconnect 幂等重挂。仅展开态有意义
+   * （positionDropdown 内部自带移动形态 bottom-sheet 承载早退）。
+   */
+  private followRaf: number | null = null
+  private repositionOnViewportChange = (): void => {
+    if (this.followRaf != null) cancelAnimationFrame(this.followRaf)
+    this.followRaf = requestAnimationFrame(() => {
+      this.followRaf = null
+      if (this.isOpen()) this.positionDropdown()
+    })
+  }
+
+  /** 摘除视口跟随并清挂起重定位（断连统一收尾，幂等） */
+  private releaseViewportFollow(): void {
+    window.removeEventListener('resize', this.repositionOnViewportChange)
+    window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true })
+    if (this.followRaf != null) {
+      cancelAnimationFrame(this.followRaf)
+      this.followRaf = null
+    }
+  }
+
   private positionDropdown(): void {
     if (this.isMobileSheet()) return // 移动形态由 bottom-sheet 承载，跳过 fixed 锚定
     if (!this.dropdown || !this.triggerEl) return

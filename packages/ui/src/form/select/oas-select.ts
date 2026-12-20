@@ -1581,9 +1581,9 @@ export class OASSelect extends OASFormElement {
   /** vv 跟随的 rAF 句柄（null = 无挂起重定位） */
   private vvRaf: number | null = null
 
-  /** 可视视口变化（软键盘/捏合缩放推移可视带）→ rAF 节流重定位 */
+  /** 视口/祖先滚动/窗口缩放变化（vv 事件 + window scroll/resize）→ rAF 节流重定位 */
   private onVvChange = (): void => {
-    if (typeof window === 'undefined' || !window.visualViewport) return
+    if (typeof window === 'undefined') return
     if (this.vvRaf != null) cancelAnimationFrame(this.vvRaf)
     this.vvRaf = requestAnimationFrame(() => {
       this.vvRaf = null
@@ -1594,24 +1594,31 @@ export class OASSelect extends OASFormElement {
   }
 
   /**
-   * 可视视口跟随定态（幂等）：PC 展开态订阅 vv resize + scroll（软键盘弹出/收起把可视带在
+   * 可视视口 + 祖先滚动跟随定态（幂等）：PC 展开态订阅 vv resize/scroll（软键盘弹出/收起把可视带在
    * 布局视口内推移时不触发窗口 scroll/resize——iOS offset 型键盘，fixed 面板必须据此重定位
-   * 贴合可视带）；关闭或移动形态摘除。syncDropdown 两个分支收尾统一调用。
+   * 贴合可视带）+ window scroll（capture 捕获任何可滚动祖先——portal 面板 fixed 定位不随
+   * overflow 容器滚动，祖先容器滚动时按 trigger 新 rect 重算，否则脱锚）/ window resize。
+   * window 段的挂接不依赖 visualViewport 存在（无 vv 环境同样要跟随）；关闭或移动形态摘除。
+   * syncDropdown 两个分支收尾统一调用（重连路径经 update → syncDropdown 恢复）。
    */
   private syncVvFollow(): void {
     if (!this.openState || this.isMobileSheet()) {
       this.releaseVvFollow()
       return
     }
+    window.addEventListener('scroll', this.onVvChange, { capture: true, passive: true })
+    window.addEventListener('resize', this.onVvChange)
     const vv = typeof window === 'undefined' ? null : window.visualViewport
     if (!vv) return
     vv.addEventListener('resize', this.onVvChange)
     vv.addEventListener('scroll', this.onVvChange)
   }
 
-  /** 摘除 vv 跟随并清挂起重定位（关闭 / 移动形态 / 断连统一走这里，幂等） */
+  /** 摘除 vv + window 跟随并清挂起重定位（关闭 / 移动形态 / 断连统一走这里，幂等） */
   private releaseVvFollow(): void {
     const vv = typeof window === 'undefined' ? null : window.visualViewport
+    window.removeEventListener('scroll', this.onVvChange, { capture: true })
+    window.removeEventListener('resize', this.onVvChange)
     vv?.removeEventListener('resize', this.onVvChange)
     vv?.removeEventListener('scroll', this.onVvChange)
     if (this.vvRaf != null) {

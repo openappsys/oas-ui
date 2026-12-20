@@ -3842,3 +3842,99 @@ describe('OASSelect visualViewport offset（可视带推移）', () => {
     expect(vv.listenerCount(), 'select 不加 vv 跟随（最多 bottom-sheet 的 2 路）').toBeLessThanOrEqual(2)
   })
 })
+
+// ---------------------------------------------------------------------------
+// 祖先滚动 / 窗口缩放跟随（window scroll capture + resize）：
+// portal 面板 fixed 定位不随 overflow 容器滚动，祖先容器滚动时须按 trigger 新 rect
+// 重算否则脱锚；window 段挂接不依赖 visualViewport 存在（无 vv 环境同样跟随）。
+// ---------------------------------------------------------------------------
+
+describe('OASSelect 祖先滚动/窗口缩放跟随（window scroll capture + resize）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const flushRaf = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve(undefined)))
+
+  /** 可变 anchorTop 供桩闭包读取（模拟祖先容器滚动后的视口坐标位移） */
+  const mountWithAnchor = (anchor: { top: number }): OASSelect => {
+    const el = mount()
+    trigger(el).getBoundingClientRect = () =>
+      ({
+        x: 20,
+        y: anchor.top,
+        width: 200,
+        height: 36,
+        left: 20,
+        top: anchor.top,
+        right: 220,
+        bottom: anchor.top + 36,
+        toJSON: () => ({}),
+      }) as DOMRect
+    return el
+  }
+
+  it('无 vv 环境：展开态 window scroll 仍驱动重定位（守卫不因缺 visualViewport 跳过 window 段）', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    open(el)
+    const dd = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    expect(dd.style.top).toBe('244px')
+    anchor.top = 130 // 祖先容器滚动 70px：trigger 视口坐标上移
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dd.style.top, '祖先滚动后按新 rect 重算（不脱锚 +70）').toBe('174px')
+  })
+
+  it('展开态 window resize 同样驱动重定位', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    open(el)
+    const dd = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    expect(dd.style.top).toBe('244px')
+    anchor.top = 160
+    window.dispatchEvent(new Event('resize'))
+    await flushRaf()
+    expect(dd.style.top, '窗口缩放后按新 rect 重算').toBe('204px')
+  })
+
+  it('关闭态 window scroll 零重定位（无残留监听副作用）', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    open(el)
+    const dd = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    expect(dd.style.top).toBe('244px')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(dd.classList.contains('open'), '已收起').toBe(false)
+    anchor.top = 130
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dd.style.top, '关闭态滚动不重定位（top 冻结在收起时值）').toBe('244px')
+  })
+
+  it('断连摘除跟随、重连恢复：开态断连重连后 window scroll 仍驱动重定位', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    open(el)
+    const dd = el.shadowRoot!.querySelector<HTMLElement>('.dropdown')!
+    expect(dd.style.top).toBe('244px')
+    // 断连：监听随 cleanup 摘除——断连期滚动不改 top
+    el.remove()
+    anchor.top = 130
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dd.style.top, '断连期滚动不驱动（无幽灵监听）').toBe('244px')
+    // 重连：update → syncDropdown → syncVvFollow 恢复 window 段挂接
+    document.body.appendChild(el)
+    expect(dd.classList.contains('open'), '重连后开态保持（面板重建）').toBe(true)
+    expect(dd.style.top, '重连 update 自带一次重排（新 rect）').toBe('174px')
+    anchor.top = 90
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dd.style.top, '重连后滚动仍跟随（不脱锚）').toBe('134px')
+  })
+})

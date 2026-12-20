@@ -1768,3 +1768,87 @@ describe('OASCascader visualViewport offset（可视带推移）', () => {
     expect(dropdown(el).style.left).toBe('100px')
   })
 })
+
+// ---------------------------------------------------------------------------
+// 祖先滚动 / 窗口缩放跟随（window scroll capture + resize）：
+// portal 面板 fixed 定位不随 overflow 容器滚动，祖先容器滚动时须按触发器新 rect
+// 重算否则脱锚（对齐 date-picker 同名先例；rAF 节流、关闭态零定位计算）。
+// ---------------------------------------------------------------------------
+
+describe('OASCascader 视口跟随（window scroll capture + resize）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const flushRaf = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve(undefined)))
+
+  /** mount + 触发器/面板 rect 桩（anchor.top 可变：模拟祖先容器滚动后的视口坐标位移） */
+  function mountWithAnchor(anchor: { top: number }): OASCascader {
+    const el = mount()
+    trigger(el).getBoundingClientRect = () => rectOf(20, anchor.top, 200, 36)
+    dropdown(el).getBoundingClientRect = () => rectOf(0, 0, 200, 150)
+    return el
+  }
+
+  it('展开态 window scroll → rAF 重定位按触发器新 rect（祖先滚动不脱锚）', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    el.setAttribute('open', '')
+    expect(dropdown(el).style.top).toBe('244px')
+    anchor.top = 130
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dropdown(el).style.top, '祖先滚动后按新 rect 重算（不脱锚 +70）').toBe('174px')
+  })
+
+  it('展开态 window resize 同样驱动重定位', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    el.setAttribute('open', '')
+    expect(dropdown(el).style.top).toBe('244px')
+    anchor.top = 160
+    window.dispatchEvent(new Event('resize'))
+    await flushRaf()
+    expect(dropdown(el).style.top, '窗口缩放后按新 rect 重算').toBe('204px')
+  })
+
+  it('关闭态 window scroll 零重定位（无残留监听副作用）', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    el.setAttribute('open', '')
+    expect(dropdown(el).style.top).toBe('244px')
+    trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(dropdown(el).classList.contains('open'), '已收起').toBe(false)
+    anchor.top = 130
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dropdown(el).style.top, '关闭态滚动不重定位（top 冻结在收起时值）').toBe('244px')
+  })
+
+  it('断连摘除跟随、重连恢复：重连后再展开，window scroll 仍驱动重定位', async () => {
+    const anchor = { top: 200 }
+    const el = mountWithAnchor(anchor)
+    el.setAttribute('open', '')
+    expect(dropdown(el).style.top).toBe('244px')
+    // 断连：监听随 cleanup 摘除——断连期滚动不改 top
+    el.remove()
+    anchor.top = 130
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dropdown(el).style.top, '断连期滚动不驱动（无幽灵监听）').toBe('244px')
+    // 重连：绑定恢复（onReconnect 重挂）→ 再展开 → 滚动仍跟随
+    document.body.appendChild(el)
+    el.removeAttribute('open')
+    anchor.top = 130
+    el.setAttribute('open', '')
+    expect(dropdown(el).style.top, '重连后展开按当前 rect 重排').toBe('174px')
+    anchor.top = 90
+    window.dispatchEvent(new Event('scroll'))
+    await flushRaf()
+    expect(dropdown(el).style.top, '重连后滚动仍跟随（不脱锚）').toBe('134px')
+  })
+})

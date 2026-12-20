@@ -884,6 +884,11 @@ export class OASTreeSelect extends OASFormElement {
     this.onCleanup(() => document.removeEventListener('keydown', this.handleDocTabKey, true))
     // 视口/指针形态变化（缩放/横竖屏/设备仿真）时重判定移动/PC 形态（不强刷）
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
+    // 视口 resize / 祖先滚动重定位（对齐 date-picker 先例）：capture 捕获滚动以覆盖任何可滚动祖先
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, { capture: true, passive: true })
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true }))
   }
 
   protected override render(): void {
@@ -932,6 +937,8 @@ export class OASTreeSelect extends OASFormElement {
     // onReconnect 重挂的外点/Tab 兜底监听无 cleanup 登记位（重连 → 再断连净泄漏）——幂等摘除
     removeOutsideDismiss(this.handleOutsideClick)
     document.removeEventListener('keydown', this.handleDocTabKey, true)
+    // 视口跟随摘除 + 在途 rAF 取消（幽灵全局监听族防线）
+    this.releaseViewportFollow()
     super.disconnectedCallback()
   }
 
@@ -1194,10 +1201,15 @@ export class OASTreeSelect extends OASFormElement {
   /** 受控模式：open 属性变化驱动内部开合态 */
   /** 重连重同步：非受控开态断连（onCleanup 摘掉了外点/Tab/形态监听并销毁会话）后重挂，
    *  update 的 syncOpenControl 无 open 属性早退——resyncMobileMode 统一恢复外点/Tab/
-   *  形态监听与 portal（对齐 filter 的 onReconnect 先例）；形态断点观察器幂等重挂 */
+   *  形态监听与 portal（对齐 filter 的 onReconnect 先例）；形态断点观察器幂等重挂。
+   *  视口跟随监听同样在 cleanup 摘除后重挂（类字段引用 + 规范去重，重挂不叠） */
   protected override onReconnect(): void {
     this.resyncMobileMode()
     this.onCleanup(watchMobileSheetMode(() => this.resyncMobileMode()))
+    window.addEventListener('resize', this.repositionOnViewportChange)
+    this.onCleanup(() => window.removeEventListener('resize', this.repositionOnViewportChange))
+    window.addEventListener('scroll', this.repositionOnViewportChange, { capture: true, passive: true })
+    this.onCleanup(() => window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true }))
   }
 
   private syncOpenControl(): void {
@@ -1336,6 +1348,32 @@ export class OASTreeSelect extends OASFormElement {
   }
 
   /** fixed 定位：锚定 trigger 下方，空间不足自动翻转避让，宽度对齐 trigger、左缘对齐（bottom-start） */
+  /**
+   * 视口 resize / 祖先滚动重定位（rAF 节流：滚动事件高频，直调会每帧强制同步布局）。
+   * capture 捕获以覆盖任何可滚动祖先——portal 面板 fixed 定位不随 overflow 容器滚动，
+   * 祖先容器滚动时按触发器新 rect 重算否则脱锚（对齐 date-picker 同名先例）。
+   * 类字段引用：addEventListener 规范去重 + onReconnect 幂等重挂。仅展开态有意义
+   * （positionDropdown 无内置移动形态早退，这里与 syncDropdown 同口径带 isMobileSheet 守卫）。
+   */
+  private followRaf: number | null = null
+  private repositionOnViewportChange = (): void => {
+    if (this.followRaf != null) cancelAnimationFrame(this.followRaf)
+    this.followRaf = requestAnimationFrame(() => {
+      this.followRaf = null
+      if (this.openState && !this.isMobileSheet()) this.positionDropdown()
+    })
+  }
+
+  /** 摘除视口跟随并清挂起重定位（断连统一收尾，幂等） */
+  private releaseViewportFollow(): void {
+    window.removeEventListener('resize', this.repositionOnViewportChange)
+    window.removeEventListener('scroll', this.repositionOnViewportChange, { capture: true })
+    if (this.followRaf != null) {
+      cancelAnimationFrame(this.followRaf)
+      this.followRaf = null
+    }
+  }
+
   private positionDropdown(): void {
     if (!this.dropdown || !this.triggerEl) return
     const anchorRect = this.triggerEl.getBoundingClientRect()
