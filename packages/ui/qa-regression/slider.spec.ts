@@ -682,6 +682,25 @@ test('slider 水平拇指在填充末端保持完整圆（底色描边，不再�
   // 描边会把「填充+thumb」的连续蓝色断成两段。
   await page.goto('/components/slider.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-slider')
+  // 自包含夹具：显式设非零值使拇指左侧存在填充段（缺省 value=0 时拇指贴最左端、左侧无填充，
+  // 不能隐式依赖旧版空值被原生 range 复位为中点 50 的行为）
+  await page.evaluate(() => document.querySelector('oas-slider')!.setAttribute('value', '50'))
+  // .fill 带宽度过渡（--oas-transition-fast）：原生拇指即时到位而填充仍在动画途中时，
+  // 截图会只扫到拇指 1 段蓝——先等填充右缘抵达拇指中心再截像素（锚定稳态，不靠 sleep）
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const el = document.querySelector('oas-slider')!
+          const fill = el.shadowRoot!.querySelector<HTMLElement>('.fill')!
+          const input = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-role="range"]')!
+          const ir = input.getBoundingClientRect()
+          const thumbCx = ir.left + 0.5 * (ir.width - 14) + 7
+          return fill.getBoundingClientRect().right >= thumbCx - 1
+        }),
+      { timeout: 3000 },
+    )
+    .toBe(true)
   const clip = await page.evaluate(() => {
     const el = document.querySelector('oas-slider')!
     const input = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-role="range"]')!
