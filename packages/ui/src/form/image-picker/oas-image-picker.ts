@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { devWarn } from '../../shared/dev-warn.js'
+import { isRtl } from '../../shared/direction.js'
 import { compressImageFile, parseCompressAttr, type CompressMeta, type CompressOptions } from './image-process.js'
 
 /**
@@ -221,7 +222,7 @@ const STYLE = `
 
 export class OASImagePicker extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['max', 'accept', 'capture', 'disabled', 'readonly', 'compress']
+    return ['max', 'accept', 'capture', 'disabled', 'readonly', 'compress', 'dir']
   }
 
   private pickerEl: HTMLElement | null = null
@@ -357,7 +358,9 @@ export class OASImagePicker extends OASElement {
       this.countEl.hidden = false
     }
 
-    const sig = `${this.items.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join('|')}#${max}#${disabled}#${readonly}`
+    // 方向进指纹：运行时切换 dir 即时重建操作按钮箭头（←/→ 不在 Unicode 双向镜像表内，须显式翻转）
+    const rtl = isRtl(this)
+    const sig = `${this.items.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join('|')}#${max}#${disabled}#${readonly}#${rtl ? 'rtl' : 'ltr'}`
     if (sig === this.lastSig) {
       this.syncOps()
       return
@@ -421,7 +424,9 @@ export class OASImagePicker extends OASElement {
     btn.dataset.act = act
     btn.dataset.index = String(index)
     btn.setAttribute('aria-label', label)
-    btn.textContent = act === 'remove' ? '×' : act === 'prev' ? '←' : '→'
+    // prev = 前移（index-1）、next = 后移（index+1）：RTL 网格自右向左，视觉方向须随 isRtl 翻转
+    const rtl = isRtl(this)
+    btn.textContent = act === 'remove' ? '×' : act === 'prev' ? (rtl ? '→' : '←') : rtl ? '←' : '→'
     btn.disabled = disabled
     return btn
   }

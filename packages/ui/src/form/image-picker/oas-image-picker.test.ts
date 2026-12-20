@@ -130,6 +130,30 @@ describe('OASImagePicker', () => {
     expect(el.files.map((f) => f.name)).toEqual(['b.png', 'c.png', 'a.png'])
   })
 
+  it('RTL 下前移/后移箭头按视觉方向翻转，运行时切换 dir 即时重渲染', () => {
+    const el = mount({ dir: 'rtl' })
+    el.files = [png('a.png'), png('b.png'), png('c.png')]
+    expect(OASImagePicker.observedAttributes).toContain('dir')
+    // RTL 网格自右向左：首项（视觉最右）前移朝右为 →（禁用），后移朝左为 ←（可用）
+    expect(op(el, 0, 'prev').textContent).toBe('→')
+    expect(op(el, 0, 'prev').disabled).toBe(true)
+    expect(op(el, 0, 'next').textContent).toBe('←')
+    expect(op(el, 0, 'next').disabled).toBe(false)
+    expect(op(el, 0, 'remove').textContent).toBe('×')
+
+    const details: Array<{ files: File[] }> = []
+    el.addEventListener('oas-change', (e) => details.push((e as CustomEvent).detail))
+    click(op(el, 0, 'next'))
+    expect(el.files.map((f) => f.name)).toEqual(['b.png', 'a.png', 'c.png'])
+    expect(details).toHaveLength(1)
+
+    // 运行时切回 LTR：按钮方向即时恢复 ← / →
+    el.setAttribute('dir', 'ltr')
+    expect(op(el, 0, 'prev').textContent).toBe('←')
+    expect(op(el, 0, 'next').textContent).toBe('→')
+    expect(op(el, 0, 'remove').textContent).toBe('×')
+  })
+
   it('达到上限后隐藏添加按钮，计数文案显示已选/上限', () => {
     const el = mount({ max: '2' })
     el.files = [png('a.png'), png('b.png')]

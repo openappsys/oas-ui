@@ -1,7 +1,7 @@
 // 复核回归：image-picker——真实选图后的缩略图、删除与上限反馈。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -335,4 +335,71 @@ test('image-picker compress EXIF：8 方向 JPEG 压缩输出像素正立、元�
       ;(document.querySelector('#ip-compress') as unknown as { clear: () => void }).clear()
     })
   }
+})
+
+test('image-picker RTL：前移/后移箭头按视觉方向翻转，点击后移索引 +1，切回 LTR 即时恢复且零告警', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body: `<div dir="rtl" style="width:360px"><oas-image-picker id="ip-rtl"></oas-image-picker></div>`,
+    waitFor: ['oas-image-picker'],
+  })
+  await page.evaluate(() => {
+    const el = document.querySelector('#ip-rtl') as HTMLElement & { files: File[] }
+    el.files = [
+      new File(['a'], 'a.png', { type: 'image/png' }),
+      new File(['b'], 'b.png', { type: 'image/png' }),
+      new File(['c'], 'c.png', { type: 'image/png' }),
+    ]
+    ;(window as unknown as { __ipOrders: string[][] }).__ipOrders = []
+    el.addEventListener('oas-change', (e) => {
+      ;(window as unknown as { __ipOrders: string[][] }).__ipOrders.push(
+        (e as CustomEvent<{ files: File[] }>).detail.files.map((f) => f.name),
+      )
+    })
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#ip-rtl')?.shadowRoot?.querySelectorAll('[part="tile"]').length === 3,
+    null,
+    { timeout: 5000 },
+  )
+
+  const readOps = () =>
+    page.evaluate(() => {
+      const root = document.querySelector('#ip-rtl')!.shadowRoot!
+      const tiles = [...root.querySelectorAll('[part="tile"]')]
+      const btn = (i: number, act: string) => tiles[i]!.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)!
+      return {
+        firstLeft: tiles[0]!.getBoundingClientRect().left,
+        secondLeft: tiles[1]!.getBoundingClientRect().left,
+        prevText: btn(0, 'prev').textContent,
+        prevDisabled: btn(0, 'prev').disabled,
+        nextText: btn(0, 'next').textContent,
+        nextDisabled: btn(0, 'next').disabled,
+      }
+    })
+
+  const rtl = await readOps()
+  expect(rtl.firstLeft, 'RTL 下首张缩略图视觉在最右').toBeGreaterThan(rtl.secondLeft)
+  expect(rtl.prevText, 'RTL 首项前移（朝右）箭头为 → 且禁用').toBe('→')
+  expect(rtl.prevDisabled).toBe(true)
+  expect(rtl.nextText, 'RTL 首项后移（朝左）箭头为 ← 且可用').toBe('←')
+  expect(rtl.nextDisabled).toBe(false)
+
+  // 真实点击首项的 ←（后移，index +1）→ 顺序变为 b, a, c
+  await page.locator('#ip-rtl [part="tile"]').first().locator('[data-act="next"]').click()
+  expect(await page.evaluate(() => (window as unknown as { __ipOrders: string[][] }).__ipOrders)).toEqual([
+    ['b.png', 'a.png', 'c.png'],
+  ])
+  expect(
+    await page.evaluate(() =>
+      (document.querySelector('#ip-rtl') as HTMLElement & { files: File[] }).files.map((f) => f.name),
+    ),
+  ).toEqual(['b.png', 'a.png', 'c.png'])
+
+  // 运行时把方向从 rtl 切为 ltr（宿主 dir 观察属性即时重渲染）
+  await page.evaluate(() => document.querySelector('#ip-rtl')!.setAttribute('dir', 'ltr'))
+  await expect.poll(async () => (await readOps()).nextText).toBe('→')
+  const ltr = await readOps()
+  expect(ltr.prevText).toBe('←')
+  expect(ltr.nextText).toBe('→')
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })
