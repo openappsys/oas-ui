@@ -10,7 +10,7 @@
  * - 事件只断言 length 的模式（启发式）；
  * - OS 派生的绝对量断言（scroll 偏移 / getBoundingClientRect 绝对坐标 / 布局计数常数）。
  *
- * 源码守卫维度（2026-11-16 新增，扫描 packages/ui/src 下全部 .ts，排除 .test.ts）：
+ * 源码守卫维度（2026-11-16 新增，扫描 packages/ui/src 下全部生产 .ts）：
  * - `colorLiteral` 硬编码色值：样式文本与色值数据里的 hex / rgb(a) 字面量。颜色只走
  *   CSS 变量 token 是项目硬规，但存在合法例外（ANSI 标准调色板、取色器色相数学、
  *   条码/二维码默认可扫色、遮罩/阴影语义色、对比度算法基准色等）——一律登记在
@@ -18,7 +18,9 @@
  * - `typeEscape` 类型逃逸：`as any` / `: any` / `any[]` / `Record<string, any>` /
  *   `@ts-ignore` / `@ts-expect-error`。基线 = 0（全仓源码当前零逃逸），阈值 0 = 零增量；
  * - `consoleLog` 调试残留：`console.log(`（`console.warn/error` 与 `devWarn` 允许）。
- *   基线 = 0，阈值 0 = 零增量。
+ *   基线 = 0，阈值 0 = 零增量。扫描范围含生产 .ts（三维度全跑）与 `.test.ts` 单测
+ *   （2026-12-20 扩：仅 consoleLog 维度——测试样例色值与类型断言写法自由，但调试残留
+ *   一律拦截；`.spec.ts` e2e 的合法指标输出不纳入）。
  *
  * 未使用 CSS 类维度（2026-11-16 新增，检测实现在 scripts/qa/hygiene-guards.mjs）：
  * - `unusedCssClass`：组件 STYLE 模板里定义但任何 DOM 路径都不会应用的类选择器。
@@ -532,8 +534,9 @@ export function auditOsAbsolute(roots = OS_ABSOLUTE_ROOTS) {
 /* -------------------------------------------------------------------------- */
 /* 源码守卫（source-guards）：硬编码色值 / 类型逃逸 / console.log 残留          */
 /*                                                                           */
-/* 扫描范围：packages/ui/src 下全部 .ts（排除 .test.ts）。与上方测试断言审计       */
-/* 互补：这三个维度防的是「源码本身的增量劣化」，不是测试写法。                */
+/* 扫描范围：packages/ui/src 下生产 .ts 三维度全跑；`.test.ts` 单测仅纳入       */
+/* consoleLog 维度（见 auditSourceGuards 注释）。与上方测试断言审计互补：这三个  */
+/* 维度防的是「源码本身的增量劣化」，不是测试写法。                              */
 /* -------------------------------------------------------------------------- */
 
 /** 源码守卫扫描根目录（theme 包的 token 定义源不在范围内，天然豁免）。 */
@@ -562,7 +565,8 @@ const GUARD_META = {
   },
   'console-log': {
     label: 'console.log 调试残留',
-    suggestion: '生产代码不应有 console.log：用户可见告警用 devWarn，致命错误用 console.error。',
+    suggestion:
+      '生产代码与单测都不应残留 console.log：用户可见告警用 devWarn，致命错误用 console.error，单测调试输出直接删除。',
   },
 }
 
@@ -746,9 +750,14 @@ export function findConsoleLogs(source, file = '') {
   return violations
 }
 
-/** 收集源码守卫扫描目标：`packages/ui/src` 下所有非测试 .ts。 */
+/** 解析源码守卫扫描根：仓库相对路径按 ROOT 拼接，绝对路径（自测构造临时仓库用）原样使用。 */
+function resolveGuardRoot(root) {
+  return isAbsolute(root) ? root : join(ROOT, root)
+}
+
+/** 收集源码守卫扫描目标：`packages/ui/src` 下所有非测试 .ts（生产文件语义不变）。 */
 export function collectSourceFiles(root = SOURCE_GUARD_ROOT) {
-  const abs = join(ROOT, root)
+  const abs = resolveGuardRoot(root)
   if (!existsSync(abs)) return []
   const out = []
   const walkDir = (dir) => {
@@ -763,22 +772,51 @@ export function collectSourceFiles(root = SOURCE_GUARD_ROOT) {
   return out
 }
 
-/** 跑全部三个源码守卫维度，返回 `{ file, violations }[]`（每文件 violations 已合并三维度）。 */
+/** 收集单测文件扫描目标：`packages/ui/src` 下所有 `.test.ts`（仅 consoleLog 维度，.spec.ts 不纳入）。 */
+function collectTestFiles(root = SOURCE_GUARD_ROOT) {
+  const abs = resolveGuardRoot(root)
+  if (!existsSync(abs)) return []
+  const out = []
+  const walkDir = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name === 'node_modules') continue
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) walkDir(path)
+      else if (/\.test\.ts$/.test(entry.name)) out.push(path)
+    }
+  }
+  walkDir(abs)
+  return out
+}
+
+/**
+ * 跑源码守卫维度，返回 `{ file, violations }[]`（每文件 violations 已按维度合并）。
+ *
+ * 覆盖范围：
+ * - 生产 `.ts`（collectSourceFiles，排除 .test.ts）：colorLiteral / typeEscape / consoleLog 三维度全跑；
+ * - 单测 `.test.ts`：**仅** consoleLog 维度——测试样例里的色值字面量与类型断言写法属测试自由，
+ *   但 console.log 调试残留会污染测试输出、掩盖真实日志，一律拦截（`.spec.ts` e2e 的合法
+ *   指标输出不纳入扫描）。
+ */
 export function auditSourceGuards(root = SOURCE_GUARD_ROOT) {
-  return collectSourceFiles(root)
-    .map((path) => {
-      const file = relative(ROOT, path).replaceAll('\\', '/')
-      const source = readFileSync(path, 'utf8')
-      return {
-        file,
-        violations: [
-          ...findColorLiterals(source, file),
-          ...findTypeEscapes(source, file),
-          ...findConsoleLogs(source, file),
-        ],
-      }
-    })
-    .sort((a, b) => a.file.localeCompare(b.file))
+  const toFile = (path) => relative(ROOT, path).replaceAll('\\', '/')
+  const production = collectSourceFiles(root).map((path) => {
+    const file = toFile(path)
+    const source = readFileSync(path, 'utf8')
+    return {
+      file,
+      violations: [
+        ...findColorLiterals(source, file),
+        ...findTypeEscapes(source, file),
+        ...findConsoleLogs(source, file),
+      ],
+    }
+  })
+  const tests = collectTestFiles(root).map((path) => {
+    const file = toFile(path)
+    return { file, violations: findConsoleLogs(readFileSync(path, 'utf8'), file) }
+  })
+  return [...production, ...tests].sort((a, b) => a.file.localeCompare(b.file))
 }
 
 /* -------------------------------------------------------------------------- */

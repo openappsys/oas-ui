@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
 import {
   analyzeSource,
   applyExceptions,
+  auditSourceGuards,
   applyOsAssertExceptions,
   evaluateCoreGrowth,
   findColorLiterals,
@@ -403,6 +404,47 @@ test('console.log 命中；console.warn/error、devWarn、注释与字符串不�
   assert.equal(hits.length, 1)
   assert.equal(hits[0].line, 2)
   assert.match(hits[0].message, /devWarn/)
+})
+
+/* ---------------- 源码守卫：单测 .test.ts 纳入 console-log 维度 ---------------- */
+
+test('auditSourceGuards：.test.ts 仅报 console-log，生产 .ts 三维度照报（临时仓库实证）', () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'oas-test-log-guard-'))
+  const srcDir = join(tempRoot, 'packages/ui/src/foo')
+  mkdirSync(srcDir, { recursive: true })
+  const probe = ["console.log('debug')", "const color = '#fff'", 'const x = value as any'].join('\n')
+  writeFileSync(join(srcDir, 'bar.test.ts'), probe)
+  writeFileSync(join(srcDir, 'bar.ts'), probe)
+
+  const byFile = new Map(auditSourceGuards(tempRoot).map((entry) => [entry.file, entry.violations]))
+  const testFile = [...byFile.keys()].find((file) => file.endsWith('bar.test.ts'))
+  const prodFile = [...byFile.keys()].find((file) => file.endsWith('bar.ts'))
+  assert.ok(testFile, '.test.ts 必须纳入源码守卫扫描范围')
+  assert.ok(prodFile, '生产 .ts 仍须纳入扫描范围')
+  assert.deepEqual(
+    byFile.get(testFile).map((v) => v.rule),
+    ['console-log'],
+    '.test.ts 只报 console-log（色值/类型逃逸是生产代码维度，测试样例色值与类型写法自由）',
+  )
+  assert.deepEqual(
+    byFile
+      .get(prodFile)
+      .map((v) => v.rule)
+      .sort(),
+    ['color-literal', 'console-log', 'type-escape'],
+    '生产 .ts 三维度照报',
+  )
+})
+
+test('auditSourceGuards：真实仓库 .test.ts 已纳入扫描且零 console.log 残留', () => {
+  const entries = auditSourceGuards().filter((entry) => entry.file.endsWith('.test.ts'))
+  assert.ok(entries.length > 0, `packages/ui/src 的 .test.ts 必须纳入源码守卫扫描（实测 ${entries.length} 个）`)
+  const consoleHits = entries.flatMap((entry) => entry.violations).filter((v) => v.rule === 'console-log')
+  assert.deepEqual(
+    consoleHits,
+    [],
+    `单测不得残留 console.log 调试输出：${consoleHits.map((v) => `${v.file}:${v.line}`).join('，')}`,
+  )
 })
 
 /* ------------------------- 核文件行数防增量 ------------------------- */

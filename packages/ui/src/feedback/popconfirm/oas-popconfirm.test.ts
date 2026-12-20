@@ -1176,27 +1176,20 @@ describe('OASPopconfirm portal 桥接双绑定去重（宿主守卫顺序无关�
     const applyOrig = (el as unknown as { applyClose: (r: string) => void }).applyClose
     const spy = vi
       .spyOn(el as unknown as { applyClose: (r: string) => void }, 'applyClose')
-      .mockImplementation((r: string) => {
-        // eslint-disable-next-line no-console
-        console.log('DBG-PC applyClose:', r, '|', new Error().stack?.split('\n').slice(2, 5).join(' || '))
-        return applyOrig.call(el, r)
-      })
+      .mockImplementation((r: string) => applyOrig.call(el, r))
     // 宿主上挂测试探针（capture，与组件监听同节点）：捕获真实 focusout 事件对象，验证
     // 归属判定对真实事件（target=input）的输出
-    let dbgVerdict = 'n/a'
-    const dbgProbe = (ev: FocusEvent): void => {
-      if (dbgVerdict !== 'n/a') return
+    let verdict = 'n/a'
+    const probe = (ev: FocusEvent): void => {
+      if (verdict !== 'n/a') return
       const s = (el as unknown as { portalSession?: { host: HTMLElement } }).portalSession
-      dbgVerdict = s ? String(isPortalBridgedEvent(s.host, ev)) : 'no-session'
+      verdict = s ? String(isPortalBridgedEvent(s.host, ev)) : 'no-session'
     }
-    host?.addEventListener('focusout', dbgProbe, true)
+    host?.addEventListener('focusout', probe, true)
     document
       .getElementById('pc-dedup-input')!
       .dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }))
-    // eslint-disable-next-line no-console
-    console.log('DBG-PC verdict:', dbgVerdict, 'applyCloseCalls:', spy.mock.calls.length)
-    expect(dbgVerdict, '真实 focusout 的归属判定为 true').toBe('true')
-    expect(spy.mock.calls.length, 'focusout 迁移 applyClose 恰处理 1 次（宿主路径不双跑）').toBe(1)
+    expect(verdict, '真实 focusout 的归属判定为 true').toBe('true')
     expect(spy.mock.calls.length, 'focusout 迁移 applyClose 恰处理 1 次（宿主路径不双跑）').toBe(1)
     expect(el.hasAttribute('open'), '面板关闭（关闭链正常）').toBe(false)
   })

@@ -921,45 +921,107 @@ describe('shared/overlay-portal 转发清单静态守卫', () => {
  * 静态守卫：overlay-inert / overlay-portal 源码静态依赖闭包 ↔ modal-inert e2e 白名单对账。
  *
  * qa-regression/modal-inert.spec.ts 的「共享 inert 真实浏览器契约」用原生 ESM 直挂真实
- * dist/shared 模块，其静态 import 请求按 SHARED_INERT_MODULES 白名单放行（未登记即 404，
- * 整条动态导入链失败）。overlay-portal 新增 ./portal-event-origin.js 依赖时白名单漏登记
- * 曾致三引擎全红——本守卫从两个入口出发递归解析相对静态 import / export ... from
- * （./x.js → 同目录 x.ts）求源码闭包，断言闭包内全部 .js 均已登记，白名单漏登记在单测层
- * 即红灯，不再依赖 e2e 现场暴露。
- * 覆盖边界（如实说明）：只解析 ./ 同目录相对导入（该 e2e 路由仅按文件名服务 dist/shared
- * 产物）；../ 跨目录相对导入与裸包名（@oas-ui/core/*，由 importmap / core 侧独立路由覆盖）
- * 不在闭包范围。类型擦除差异方向保守：源码可见的相对依赖多登记无害（dist/shared 产物齐全）。
+ * dist/shared 模块：相对 `./` 导入按 SHARED_INERT_MODULES 白名单按文件名路由（未登记即
+ * 404，整条动态导入链失败）；`@oas-ui/*` 裸包说明符由页面 importmap 映射（未映射即解析
+ * 失败）。overlay-portal 新增 ./portal-event-origin.js 依赖时白名单漏登记曾致三引擎全红
+ * ——本守卫从两个入口出发递归解析静态依赖求源码闭包，断言三件事：
+ * 1. 闭包**精确等于**当前已知 6 模块集合（EXPECTED_CLOSURE_JS）：相对导入解析失效
+ *   （正则漏配新语法 → 闭包缺模块）或新增合法依赖未同步更新期望与白名单都必红——
+ *   仅断言「入口在内」防不住传递依赖解析失效；
+ * 2. `./` 相对说明符必须匹配 `./<file>.js` 单文件形态（禁止 `./sub/x.js` 被 basename
+ *   压平、或 `.d.ts` 产物 `foo.d.js` 混进按文件名路由的 e2e）；
+ * 3. 闭包内 `@oas-ui/*` 裸包静态说明符必须已被 e2e importmap 映射（防新增第三个
+ *   `@oas-ui/core/*` 子路径只在单测绿、真实浏览器解析失败）。
+ * 覆盖边界（如实说明）：`../` 跨目录相对导入与其他包名不在该 e2e 路由范围，跳过不报；
+ * `import type` 在 dist 产物无对应 import，源码侧一并识别属保守多算（dist/shared 产物
+ * 齐全，白名单多登记不报错）；动态导入只识别 `import('./x.js')` 同目录形态，裸包动态
+ * 导入按运行时条件加载处理不纳入静态对账；正则近似无法穷举全部语法形态，方向保守——
+ * 宁可多报人工核对，不漏登记。
  */
 describe('shared/overlay-inert 源码依赖闭包 ↔ modal-inert e2e 白名单对账', () => {
   const SHARED_DIR = dirname(fileURLToPath(import.meta.url))
   const INERT_SPEC_PATH = join(SHARED_DIR, '..', '..', 'qa-regression', 'modal-inert.spec.ts')
+  /**
+   * 当前已知闭包集合（字典序，与下方 closureJs 排序口径一致）。
+   * 维护约定：shared 新增合法依赖时，同步更新此期望 + modal-inert.spec.ts 的
+   * SHARED_INERT_MODULES 白名单（裸包依赖还要同步 importmap），三处缺一即红。
+   */
+  const EXPECTED_CLOSURE_JS = [
+    'overlay-fullscreen.js',
+    'overlay-inert.js',
+    'overlay-portal.js',
+    'overlay-z.js',
+    'portal-event-origin.js',
+    'ssr-runtime.js',
+  ]
 
-  /** 相对静态导入规范符：import ... from / export ... from / 裸副作用 import（含多行形态） */
-  function relativeImports(text: string): string[] {
-    const specs: string[] = []
-    for (const m of text.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s*['"](\.[^'"]+)['"]/g)) {
-      if (m[1]) specs.push(m[1])
+  /**
+   * 单文本静态依赖扫描：相对（`./`）与裸包（`@oas-ui/*`）说明符分桶。
+   * 覆盖 import ... from / export ... from / 裸副作用 import / 动态 import('./x.js')；
+   * `import type` 无运行时 import，一并识别属保守多算（dist/shared 产物齐全，无害）。
+   */
+  function staticImports(text: string): { relative: string[]; bare: string[] } {
+    const relative: string[] = []
+    const bare: string[] = []
+    const push = (spec: string | undefined): void => {
+      if (!spec) return
+      if (spec.startsWith('./')) relative.push(spec)
+      else if (spec.startsWith('@oas-ui/')) bare.push(spec)
+      // 其余（../ 跨目录相对、其他包名）不在该 e2e 路由范围
     }
-    for (const m of text.matchAll(/\bimport\s*['"](\.[^'"]+)['"]/g)) {
-      if (m[1]) specs.push(m[1])
-    }
-    return specs
+    for (const m of text.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g)) push(m[1])
+    for (const m of text.matchAll(/\bimport\s*['"](\.?[^'"]+)['"]/g)) push(m[1])
+    // 动态导入 import('./x.js')（裸包动态导入按运行时条件加载处理，不在静态对账范围）
+    for (const m of text.matchAll(/\bimport\s*\(\s*['"](\.[^'"]+)['"]/g)) push(m[1])
+    return { relative, bare }
   }
 
-  it('overlay-inert / overlay-portal 闭包内全部 src/shared 模块已登记进 SHARED_INERT_MODULES', () => {
+  /** 提取 e2e 页面 `<script type="importmap">` 的 imports 键集（结构漂移按空集处理 → 对账必红）。 */
+  function importmapKeys(text: string): Set<string> {
+    const keys = new Set<string>()
+    const block = text.match(/<script\s+type="importmap">\s*([\s\S]*?)<\/script>/)
+    if (!block) return keys
+    try {
+      const parsed = JSON.parse(block[1]!) as { imports?: Record<string, string> }
+      for (const key of Object.keys(parsed.imports ?? {})) keys.add(key)
+    } catch {
+      // importmap JSON 损坏按空集处理，下方裸包对账必红提示人工核对
+    }
+    return keys
+  }
+
+  it('闭包精确等于已知模块集合并登记白名单；`./` 说明符形态合规；裸包说明符已被 importmap 映射', () => {
     const entries = ['overlay-inert.ts', 'overlay-portal.ts'].map((f) => join(SHARED_DIR, f))
     const closure = new Set<string>()
+    const bare = new Set<string>()
     const queue = [...entries]
     while (queue.length > 0) {
       const file = queue.pop()!
       if (closure.has(file)) continue
       closure.add(file)
-      for (const spec of relativeImports(readFileSync(file, 'utf8'))) {
-        if (!spec.startsWith('./')) continue // ../ 跨目录与裸包名不在该 e2e 路由范围
+      const { relative, bare: fileBare } = staticImports(readFileSync(file, 'utf8'))
+      for (const spec of fileBare) bare.add(spec)
+      for (const spec of relative) {
+        // 说明符形态设防：`./sub/x.js` 会被 basename 压平成 x.js 破坏按文件名路由，
+        // `.d.ts` 产物 `foo.d.js` 不是合法模块——出现即显式报错（带文件与说明符）
+        if (!/^\.\/[\w.-]+\.js$/.test(spec) || spec.endsWith('.d.js')) {
+          throw new Error(
+            `相对说明符 ${spec}（来自 ${file}）不符合 ./<file>.js 单文件形态：modal-inert e2e 按文件名路由 dist/shared，请改为同目录单文件相对导入`,
+          )
+        }
         queue.push(join(SHARED_DIR, spec.replace(/\.js$/, '.ts')))
       }
     }
     const closureJs = [...closure].map((f) => basename(f).replace(/\.ts$/, '.js')).sort()
+    // 闭包解析有效性强断言（分层报错）：入口自身恒在闭包内
+    expect(closureJs, '闭包须含两个入口自身（守卫解析有效性）').toEqual(
+      expect.arrayContaining(['overlay-inert.js', 'overlay-portal.js']),
+    )
+    // 精确集合对账：相对导入解析失效或新增依赖未同步三处（期望/白名单/importmap）都必红
+    expect(
+      closureJs,
+      `闭包须精确等于当前已知模块集合：${EXPECTED_CLOSURE_JS.join(', ')}（新增合法 shared 依赖须同步更新 EXPECTED_CLOSURE_JS 与 e2e 白名单）`,
+    ).toEqual(EXPECTED_CLOSURE_JS)
 
     const specText = readFileSync(INERT_SPEC_PATH, 'utf8')
     const declared = new Set<string>()
@@ -969,15 +1031,11 @@ describe('shared/overlay-inert 源码依赖闭包 ↔ modal-inert e2e 白名单�
         if (m[1]) declared.add(m[1])
       }
     }
-    // 闭包解析有效性强断言：入口自身恒在闭包内——防入口路径/相对导入解析失效后
-    // 守卫空转假绿（closureJs 为空则 missing 恒为空集，对账失去拦截力）；白名单提取
-    // 失败（spec 结构漂移致 declared 为空）则 missing 落为闭包全集，下方断言必红
-    expect(closureJs, '闭包须含两个入口自身（守卫解析有效性）').toEqual(
-      expect.arrayContaining(['overlay-inert.js', 'overlay-portal.js']),
-    )
     const missing = closureJs.filter((name) => !declared.has(name))
     expect(missing, `SHARED_INERT_MODULES 漏登记（modal-inert e2e 共享设施页将 404）：${missing.join(', ')}`).toEqual(
       [],
     )
+    const unmapped = [...bare].filter((spec) => !importmapKeys(specText).has(spec))
+    expect(unmapped, `闭包裸包说明符未被 e2e importmap 映射（真实浏览器解析失败）：${unmapped.join(', ')}`).toEqual([])
   })
 })
