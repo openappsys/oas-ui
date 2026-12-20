@@ -1172,6 +1172,19 @@ describe('OASSidebar 能力补齐批（嵌套/徽标/操作/分隔线/骨架/快
     expect(css).toMatch(/side='right'\][^{]*\[part='trigger'\][^}]*inset-inline-end/)
   })
 
+  it('移动抽屉边缘分隔线：面板活动边带 border-inline-end（--oas-color-border）且桌面基础规则不加边', () => {
+    stubMatchMedia(true)
+    const el = mount({ 'drawer-open': '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(
+      /:host\(\[data-mobile\]\)\s+\.panel\s*\{[^}]*border-inline-end:\s*1px solid var\(--oas-color-border\)/,
+    )
+    // 桌面非 mobile 态不加边：避免与宿主/布局既有边框叠加
+    expect(css).not.toMatch(
+      /\n\.panel\s*\{[^}]*\bborder(?:-(?:inline-(?:start|end)|left|right|top|bottom|width|style|color))?\s*:/,
+    )
+  })
+
   it('variant：floating/inset 形态 CSS 规则存在（圆角外边距）', () => {
     stubMatchMedia(false)
     const el = mount({ variant: 'floating' })

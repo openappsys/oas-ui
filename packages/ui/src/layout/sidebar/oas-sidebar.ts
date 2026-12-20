@@ -128,6 +128,9 @@ aside {
   width: min(var(--oas-sidebar-width, 220px), 80vw);
   max-width: 80vw;
   background: var(--oas-color-bg);
+  /* 活动边缘分隔线（逻辑属性：LTR 落右缘 / RTL 落左缘）：覆盖式抽屉暗色下投影近乎不可见，
+     无实线边则与背景融为一体；桌面态不加边，避免与宿主/布局既有边框叠加 */
+  border-inline-end: 1px solid var(--oas-color-border);
   /* 方向性投影：投影侧随停靠侧（placement 物理语义） */
   box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
   z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-overlay, 1040));

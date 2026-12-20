@@ -1267,3 +1267,94 @@ test('sidebar footer：移动抽屉滚动时仍钉底且在抽屉内', async ({ 
     expect(v.inside, `${pos}: footer 在抽屉内`).toBe(true)
   }
 })
+
+// 移动抽屉活动边缘辨识：覆盖式抽屉在暗色下投影近乎不可见，边缘须走 --oas-color-border 实线分隔；
+// border-box 保证 1px 边不撑大 min(220px, 80vw) 外宽；RTL 逻辑属性自动镜像且零横向溢出。
+test('sidebar 移动抽屉：亮/暗主题边缘分隔线走 --oas-color-border，宽度不膨胀，RTL 同样生效', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' || msg.type() === 'warning') errors.push(`${msg.type()}: ${msg.text()}`)
+  })
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`))
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/components/sidebar.html', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => !!customElements.get('oas-sidebar'))
+
+  const probe = (theme: 'light' | 'dark', dir?: 'rtl') =>
+    page.evaluate(
+      async ({ theme, dir }) => {
+        document.documentElement.classList.toggle('dark', theme === 'dark')
+        document.getElementById('qa-sidebar-edge')?.remove()
+        const el = document.createElement('oas-sidebar') as HTMLElement & {
+          openDrawer(): void
+          closeDrawer(): void
+        }
+        el.id = 'qa-sidebar-edge'
+        if (dir) el.setAttribute('dir', dir)
+        el.setAttribute(
+          'items',
+          JSON.stringify([
+            { label: '收件箱', value: 'inbox', icon: 'star' },
+            { label: '设置', value: 'settings', icon: 'star' },
+          ]),
+        )
+        document.body.appendChild(el)
+        el.openDrawer()
+        await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res(null))))
+        const panel = el.shadowRoot!.querySelector<HTMLElement>('.panel')!
+        const cs = getComputedStyle(panel)
+        const rect = panel.getBoundingClientRect()
+        // 探针元素解析 --oas-color-border 真源，与计算后的 borderInlineEndColor 对拍
+        const probeEl = document.createElement('span')
+        probeEl.style.color = 'var(--oas-color-border)'
+        document.body.appendChild(probeEl)
+        const resolvedToken = getComputedStyle(probeEl).color
+        probeEl.remove()
+        const out = {
+          borderInlineEndWidth: cs.borderInlineEndWidth,
+          borderInlineEndStyle: cs.borderInlineEndStyle,
+          borderInlineEndColor: cs.borderInlineEndColor,
+          resolvedToken,
+          boxSizing: cs.boxSizing,
+          panelWidth: rect.width,
+          expectedWidth: Math.min(220, window.innerWidth * 0.8),
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          mobile: el.getAttribute('data-mobile'),
+          rtl: el.hasAttribute('data-rtl'),
+          open: el.hasAttribute('drawer-open'),
+        }
+        el.closeDrawer()
+        el.remove()
+        return out
+      },
+      { theme, dir },
+    )
+
+  const expected = { light: 'rgb(228, 228, 231)', dark: 'rgb(82, 82, 91)' }
+  for (const theme of ['light', 'dark'] as const) {
+    const r = await probe(theme)
+    expect(r.mobile, `${theme}: 应进入移动态`).toBe('true')
+    expect(r.open, `${theme}: 抽屉已打开`).toBe(true)
+    expect(r.rtl).toBe(false)
+    expect(r.borderInlineEndWidth, `${theme}: 抽屉活动边 1px 分隔线`).toBe('1px')
+    expect(r.borderInlineEndStyle, `${theme}: 分隔线为实线`).toBe('solid')
+    expect(r.resolvedToken, `${theme}: token 真源`).toBe(expected[theme])
+    expect(r.borderInlineEndColor, `${theme}: 边色等于 --oas-color-border 解析值`).toBe(expected[theme])
+    expect(r.boxSizing, `${theme}: border-box`).toBe('border-box')
+    expect(r.panelWidth, `${theme}: 外宽精确等于 min(220px, 80vw) 不膨胀`).toBeCloseTo(r.expectedWidth, 0)
+    expect(r.scrollWidth, `${theme}: 零横向溢出`).toBeLessThanOrEqual(r.innerWidth)
+  }
+
+  // RTL：逻辑属性自动镜像（border-inline-end 落到视觉左缘），仍 1px 且零横向溢出
+  const rtl = await probe('dark', 'rtl')
+  expect(rtl.mobile).toBe('true')
+  expect(rtl.rtl, 'RTL 态应标记 data-rtl').toBe(true)
+  expect(rtl.borderInlineEndWidth, 'RTL 下 border-inline-end 同样生效').toBe('1px')
+  expect(rtl.borderInlineEndColor, 'RTL 下边色仍走 token').toBe(expected.dark)
+  expect(rtl.boxSizing).toBe('border-box')
+  expect(rtl.panelWidth).toBeCloseTo(rtl.expectedWidth, 0)
+  expect(rtl.scrollWidth, 'RTL 零横向溢出').toBeLessThanOrEqual(rtl.innerWidth)
+
+  expect(errors, `console/pageerror 应零告警：${errors.join(' | ')}`).toEqual([])
+})
