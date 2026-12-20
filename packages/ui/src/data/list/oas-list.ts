@@ -206,6 +206,12 @@ oas-virtual-list::part(item) {
 :host([data-rtl]) .list[data-sortable='true'] .data-items oas-list-item.row--drag-over {
   box-shadow: inset -2px 0 0 var(--oas-color-primary);
 }
+/* 降低动态：骨架流光停用，静态保留底色占位 */
+@media (prefers-reduced-motion: reduce) {
+  .sk-line {
+    animation: none;
+  }
+}
 `
 
 /**

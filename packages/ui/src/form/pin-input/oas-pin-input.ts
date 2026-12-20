@@ -227,6 +227,12 @@ input:read-only {
     box-shadow: none;
   }
 }
+/* 降低动态：提交中转圈停用，静态圆环仍表达进行中 */
+@media (prefers-reduced-motion: reduce) {
+  .spinner::after {
+    animation: none;
+  }
+}
 `
 
 let pinInputUid = 0

@@ -357,6 +357,16 @@ button[aria-checked='true'] .spinner {
     box-shadow: none;
   }
 }
+/* 降低动态：loading 转圈停用（无限旋转禁近零时长，静态圆环仍表达进行中）；
+   滑块位移过渡降为近即时（状态即达、无滑动动画） */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+  .thumb {
+    transition-duration: 0.01ms;
+  }
+}
 `
 
 export class OASSwitch extends OASFormElement {

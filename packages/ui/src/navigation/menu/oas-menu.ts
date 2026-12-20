@@ -496,6 +496,12 @@ a.item:visited {
 /* 触摸目标抬升：coarse pointer 下菜单项行最小高度 ≥44px（token 开口可调）。
    dropdown item / menu-item 由本组件统一渲染，随此处一并生效 */
 ${TOUCH_TARGET_CSS}
+/* 降低动态：loading 项转圈停用，静态圆环仍表达加载中 */
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
 `
 
 /** items property 运行时归一（I-1）：对象数组原样；JSON 字符串（框架按「key in el」把静态

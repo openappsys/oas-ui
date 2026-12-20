@@ -385,3 +385,50 @@ describe('loading 态（转圈替换前置图标 + 禁点击）', () => {
     expect(link(el).getAttribute('aria-busy')).toBe('true')
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASLink prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下 loading 转圈停用（静态保留图标形态，无限旋转禁近零时长）', () => {
+    const el = mount({ href: '#', loading: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    // 基础动画规则仍在（防把基础样式改坏）
+    expect(css).toContain('@keyframes oas-link-spin')
+    expect(css).toMatch(/\.icon\.spinning svg\s*\{[^}]*animation:\s*oas-link-spin/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('.icon.spinning svg')
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

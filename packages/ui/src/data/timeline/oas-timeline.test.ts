@@ -405,3 +405,54 @@ describe('OASTimeline size 五档', () => {
     expect(itemCss).toContain('--oas-timeline-font')
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASTimelineItem prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下 pending 脉冲 / loading 旋转停用（静态保留空心点与圆环形态）', () => {
+    const pending = document.createElement('oas-timeline-item') as OASTimelineItem
+    pending.setAttribute('pending', '')
+    document.body.appendChild(pending)
+    const css = readShadowStyleText(pending.shadowRoot!)
+    expect(css).toContain('@keyframes oas-timeline-pulse')
+    expect(css).toContain('@keyframes oas-timeline-spin')
+    expect(css).toMatch(/:host\(\[pending\]\) \.dot\s*\{[^}]*animation:\s*oas-timeline-pulse/)
+    expect(css).toMatch(/:host\(\[loading\]\) \.dot\s*\{[^}]*animation:\s*oas-timeline-spin/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain(':host([pending]) .dot')
+    expect(joined).toContain(':host([loading]) .dot')
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

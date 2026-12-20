@@ -740,3 +740,51 @@ describe('OASSwitch description 与 variant=card（对齐 checkbox/radio 选择�
     expect(css).toMatch(/\.description\[hidden\]\s*{[^}]*display:\s*none/)
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASSwitch prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下 loading 转圈停用、滑块位移过渡降为近即时（状态即达）', () => {
+    const css = readShadowStyleText(mount({ loading: '' }).shadowRoot!)
+    expect(css).toContain('@keyframes oas-spin')
+    expect(css).toMatch(/\.spinner\s*\{[^}]*animation:\s*oas-spin/)
+    expect(css).toMatch(/\.thumb\s*\{[^}]*transition:\s*left/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('.spinner')
+    expect(joined).toMatch(/\.spinner\s*\{[^}]*animation:\s*none/)
+    // 滑块过渡近即时：transition-duration 0.01ms（位移即达，无滑动动画）
+    expect(joined).toMatch(/\.thumb\s*\{[^}]*transition-duration:\s*0\.01ms/)
+  })
+})

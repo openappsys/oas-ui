@@ -635,3 +635,61 @@ describe('OASProgress forced-colors 高对比兜底', () => {
     expect(css.slice(start)).toMatch(/\.track,\s*\.bar\s*\{[^}]*box-sizing:\s*border-box[^}]*border:\s*1px solid/)
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASProgress prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下全部循环动画停用（条纹静态可见 / 不确定态保留静态段 / 圆环静态可读）', () => {
+    const css = readShadowStyleText(mount({ indeterminate: '' }).shadowRoot!)
+    // 五组 keyframes 全在（防把基础样式改坏；indeterminate 用词边界防被 -v 前缀误过）
+    expect(css).toMatch(/@keyframes oas-progress-indeterminate[\s{]/)
+    expect(css).toContain('@keyframes oas-progress-indeterminate-v')
+    expect(css).toContain('@keyframes oas-progress-stripe-flow')
+    expect(css).toContain('@keyframes oas-progress-spin-circle')
+    expect(css).toContain('@keyframes oas-progress-spin-dashboard')
+    // 同时挂五种形态，命中同一份样式表的降级块
+    mount({ vertical: '', indeterminate: '' })
+    mount({ 'striped-flow': '', percent: '60' })
+    mount({ type: 'circle', indeterminate: '' })
+    mount({ type: 'dashboard', indeterminate: '' })
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('.bar.indeterminate')
+    expect(joined).toContain(':host([data-vertical]) .bar.indeterminate')
+    expect(joined).toContain('.bar.striped-flow')
+    expect(joined).toContain('.circle.indeterminate .bar-circle')
+    expect(joined).toContain(".circle.indeterminate[data-type='dashboard'] .bar-circle")
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

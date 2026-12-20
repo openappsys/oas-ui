@@ -176,6 +176,14 @@ const STYLE = `
 :host([type='success']) .icon { color: var(--oas-color-success); }
 :host([type='error']) .icon { color: var(--oas-color-danger); }
 :host([type='warning']) .icon { color: var(--oas-color-warning); }
+/* 降低动态：loading 转圈与倒计时进度条动画停用（进度条静态满宽；JS 自动关闭计时不受影响，
+   无限旋转禁近零时长，防高频闪烁） */
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .progress-fill {
+    animation: none;
+  }
+}
 `
 
 export type NotificationType = 'info' | 'success' | 'warning' | 'error' | 'loading'

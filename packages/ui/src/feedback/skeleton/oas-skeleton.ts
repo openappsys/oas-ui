@@ -66,6 +66,13 @@ slot[hidden] {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+/* 降低动态：流光 / 脉冲停用，静态保留底色占位块 */
+@media (prefers-reduced-motion: reduce) {
+  .block[data-effect='sheen'] :is([part='avatar'], [part='title'], [part='line']),
+  .block[data-effect='pulse'] :is([part='avatar'], [part='title'], [part='line']) {
+    animation: none;
+  }
+}
 `
 
 export class OASSkeleton extends OASElement {

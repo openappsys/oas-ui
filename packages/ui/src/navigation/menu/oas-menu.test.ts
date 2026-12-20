@@ -2714,3 +2714,51 @@ describe('OASMenu visualViewport 可视带', () => {
     expect(sub.classList.contains('flip-up')).toBe(true)
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASMenu prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下 loading 项转圈停用（静态圆环仍表达加载中）', () => {
+    const el = new OASMenu()
+    el.setAttribute('items', JSON.stringify([{ label: '加载中', value: 'pending', loading: true }]))
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toContain('@keyframes oas-spin')
+    expect(css).toMatch(/\.spin\s*\{[^}]*animation:\s*oas-spin/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('.spin')
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

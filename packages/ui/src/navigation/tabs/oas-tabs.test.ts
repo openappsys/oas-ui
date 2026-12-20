@@ -3497,3 +3497,53 @@ describe('tabs more 下拉共享 Esc 层', () => {
     }
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASTabs prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下面板淡入停用（面板默认 opacity:1 直接呈现，无隐形态风险）', () => {
+    const el = new OASTabs()
+    el.setAttribute('animated', '')
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toContain('@keyframes oas-tabs-fade-in')
+    expect(css).toMatch(
+      /:host\(\.oas-tabs--animated\) \.panel ::slotted\(oas-tab-panel\)\s*\{[^}]*animation:\s*oas-tabs-fade-in/,
+    )
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('::slotted(oas-tab-panel)')
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

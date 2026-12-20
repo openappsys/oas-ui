@@ -222,6 +222,13 @@ const NODE_STYLE = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 降低动态：懒加载节点转圈停用，静态圆环仍表达加载中
+   （本样式为节点树共享，普通与虚拟行两处注入都带上此降级） */
+@media (prefers-reduced-motion: reduce) {
+  .toggle-spinner::before {
+    animation: none;
+  }
+}
 `
 
 const STYLE = `
@@ -597,6 +604,12 @@ ${TOUCH_TARGET_CSS}
     outline: 1px solid CanvasText;
     outline-offset: 1px;
     box-shadow: none;
+  }
+}
+/* 降低动态：面板加载转圈停用，静态圆环仍表达加载中 */
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation: none;
   }
 }
 `

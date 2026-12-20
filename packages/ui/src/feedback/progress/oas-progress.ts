@@ -302,6 +302,18 @@ const STYLE = `
     border: 1px solid;
   }
 }
+/* 降低动态：条纹流动 / 不确定态滑块 / 圆环旋转停用——静态保留条纹与填充段形态
+   （不确定态 line 保留 40% 静态段、circle 保留静态弧段；全部 animation: none，
+   无限循环动画禁近零时长，防高频闪烁） */
+@media (prefers-reduced-motion: reduce) {
+  .bar.indeterminate,
+  .bar.striped-flow,
+  :host([data-vertical]) .bar.indeterminate,
+  .circle.indeterminate .bar-circle,
+  .circle.indeterminate[data-type='dashboard'] .bar-circle {
+    animation: none;
+  }
+}
 `
 
 export class OASProgress extends OASElement {

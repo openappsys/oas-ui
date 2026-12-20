@@ -113,6 +113,12 @@ svg {
     box-shadow: none;
   }
 }
+/* 降低动态：loading 转圈停用，静态圆环 + 文本仍表达状态 */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
 `
 
 /** 颜色属性统一协议（ui-spec §4.1）的预设名 */

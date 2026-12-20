@@ -2028,3 +2028,55 @@ describe('OASTreeSelect visualViewport offset（可视带推移）', () => {
     expect(dd.style.left).toBe('100px')
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASTreeSelect prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下懒加载节点与面板加载转圈停用（静态圆环仍表达加载中）', () => {
+    const el = new OASTreeSelect()
+    el.setAttribute('loading', '')
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toContain('@keyframes oas-tree-select-spin')
+    expect(css).toMatch(/\.toggle-spinner::before\s*\{[^}]*animation:\s*oas-tree-select-spin/)
+    expect(css).toMatch(/\.loading-spinner\s*\{[^}]*animation:\s*oas-tree-select-spin/)
+    // NODE_STYLE（节点树共享样式，虚拟模式行样式也内插）与主 STYLE 各有一段降级块，
+    // 两段合并后须同时覆盖两处 spinner
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('.toggle-spinner::before')
+    expect(joined).toContain('.loading-spinner')
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

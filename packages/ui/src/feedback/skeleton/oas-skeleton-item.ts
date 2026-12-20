@@ -53,6 +53,13 @@ const STYLE = `
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+/* 降低动态：流光 / 脉冲停用，静态保留底色占位块 */
+@media (prefers-reduced-motion: reduce) {
+  [part='indicator'][data-effect='sheen'],
+  [part='indicator'][data-effect='pulse'] {
+    animation: none;
+  }
+}
 `
 
 const TYPES = ['text', 'title', 'avatar', 'button', 'input', 'image', 'rect'] as const

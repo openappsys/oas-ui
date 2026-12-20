@@ -153,6 +153,12 @@ a[loading] {
     box-shadow: none;
   }
 }
+/* 降低动态：loading 转圈停用，静态保留图标形态（无限旋转禁近零时长，防高频闪烁） */
+@media (prefers-reduced-motion: reduce) {
+  .icon.spinning svg {
+    animation: none;
+  }
+}
 `
 
 /** 外链小图标（原创简单箭头↗） */

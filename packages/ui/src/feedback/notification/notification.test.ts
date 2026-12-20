@@ -1006,3 +1006,58 @@ describe('P18 移动端缺口（窄视口 vw 保护 + peek 栈 tap 展开）', (
     expect(style.textContent).toContain('.stack-peek-expanded')
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('notification prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    destroyAll()
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下 loading 转圈与倒计时进度条动画停用（静态满宽进度条；自动关闭计时不受影响）', () => {
+    const el = document.createElement('oas-notification')
+    el.setAttribute('type', 'loading')
+    el.setAttribute('title', '加载中')
+    el.setAttribute('show-progress', '')
+    el.setAttribute('duration', '60000')
+    document.body.appendChild(el)
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toContain('@keyframes oas-notification-spin')
+    expect(css).toContain('@keyframes oas-notification-progress')
+    expect(css).toMatch(/\.spinner\s*\{[^}]*animation:\s*oas-notification-spin/)
+    expect(css).toMatch(/\.progress-fill\s*\{[^}]*animation-name:\s*oas-notification-progress/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain('.spinner')
+    expect(joined).toContain('.progress-fill')
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

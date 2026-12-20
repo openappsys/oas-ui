@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASSkeletonItem } from './index.js'
+import { readShadowStyleText } from '@oas-ui/core/styles'
 
 function mountItem(attrs: Record<string, string> = {}): OASSkeletonItem {
   const el = new OASSkeletonItem()
@@ -73,5 +74,53 @@ describe('OASSkeletonItem', () => {
   it('装饰性占位 aria-hidden="true"', () => {
     const el = mountItem()
     expect(indicator(el).getAttribute('aria-hidden')).toBe('true')
+  })
+})
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASSkeletonItem prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下流光 / 脉冲停用（静态保留底色占位块）', () => {
+    const css = readShadowStyleText(mountItem({ effect: 'sheen' }).shadowRoot!)
+    expect(css).toContain('@keyframes oas-skeleton-item-shimmer')
+    expect(css).toContain('@keyframes oas-skeleton-item-pulse')
+    expect(css).toMatch(/\[part='indicator'\]\[data-effect='sheen'\]\s*\{[^}]*animation:\s*oas-skeleton-item-shimmer/)
+    expect(css).toMatch(/\[part='indicator'\]\[data-effect='pulse'\]\s*\{[^}]*animation:\s*oas-skeleton-item-pulse/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain("[part='indicator'][data-effect='sheen']")
+    expect(joined).toContain("[part='indicator'][data-effect='pulse']")
+    expect(joined).toMatch(/animation:\s*none/)
   })
 })

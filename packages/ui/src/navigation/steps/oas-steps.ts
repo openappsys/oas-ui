@@ -937,6 +937,12 @@ const STYLE = `
     box-shadow: none;
   }
 }
+/* 降低动态：loading 步骤转圈停用，静态圆环仍表达加载中 */
+@media (prefers-reduced-motion: reduce) {
+  .icon .spinner {
+    animation: none;
+  }
+}
 `
 
 export class OASSteps extends OASElement {

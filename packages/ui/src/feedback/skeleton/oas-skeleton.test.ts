@@ -285,3 +285,51 @@ describe('OASSkeleton', () => {
     el.remove()
   })
 })
+
+/** 提取全部 @media (prefers-reduced-motion: reduce) 块（花括号计数，支持嵌套规则） */
+function collectReducedMotionBlocks(css: string): string[] {
+  const blocks: string[] = []
+  let idx = css.indexOf('@media (prefers-reduced-motion: reduce)')
+  while (idx !== -1) {
+    const open = css.indexOf('{', idx)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i + 1
+          break
+        }
+      }
+    }
+    if (end === -1) break
+    blocks.push(css.slice(idx, end))
+    idx = css.indexOf('@media (prefers-reduced-motion: reduce)', end)
+  }
+  return blocks
+}
+
+describe('OASSkeleton prefers-reduced-motion 降级', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('reduce 下流光 / 脉冲停用（静态保留底色占位块）', () => {
+    const css = readShadowStyleText(mount({ effect: 'sheen', title: '', avatar: '' }).shadowRoot!)
+    expect(css).toContain('@keyframes oas-skeleton-shimmer')
+    expect(css).toContain('@keyframes oas-skeleton-pulse')
+    expect(css).toMatch(/\.block\[data-effect='sheen'\][^{]*\{[^}]*animation:\s*oas-skeleton-shimmer/)
+    expect(css).toMatch(/\.block\[data-effect='pulse'\][^{]*\{[^}]*animation:\s*oas-skeleton-pulse/)
+    const blocks = collectReducedMotionBlocks(css)
+    expect(blocks.length, '存在 prefers-reduced-motion: reduce 降级块').toBeGreaterThanOrEqual(1)
+    const joined = blocks.join('\n')
+    expect(joined).toContain(".block[data-effect='sheen']")
+    expect(joined).toContain(".block[data-effect='pulse']")
+    expect(joined).toMatch(/animation:\s*none/)
+  })
+})

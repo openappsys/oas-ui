@@ -273,6 +273,13 @@ const STYLE = `
 :host([data-direction='horizontal'][data-mode='alternate']:nth-child(even)) .body {
   order: -1;
 }
+/* 降低动态：pending 脉冲 / loading 旋转停用，静态保留空心点与圆环形态（无限动画禁近零时长） */
+@media (prefers-reduced-motion: reduce) {
+  :host([pending]) .dot,
+  :host([loading]) .dot {
+    animation: none;
+  }
+}
 `
 
 /** type 语义色枚举（color 旧值仅保留迁移映射，任意色走 --oas-timeline-dot-color） */

@@ -700,6 +700,12 @@ ${TOUCH_TARGET_CSS}
     box-shadow: none;
   }
 }
+/* 降低动态：面板淡入停用（面板默认 opacity:1，静态直接呈现，无隐形态风险） */
+@media (prefers-reduced-motion: reduce) {
+  :host(.oas-tabs--animated) .panel ::slotted(oas-tab-panel) {
+    animation: none;
+  }
+}
 `
 
 /**

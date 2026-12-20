@@ -173,22 +173,22 @@
     },
     {
       "file": "packages/ui/src/data/qrcode/oas-qrcode.ts",
-      "line": 408,
+      "line": 414,
       "reason": "二维码默认可扫色（可扫性优先于主题一致性，可被 --oas-qrcode-* 覆盖）"
     },
     {
       "file": "packages/ui/src/data/qrcode/oas-qrcode.ts",
-      "line": 420,
+      "line": 426,
       "reason": "二维码默认可扫色（可扫性优先于主题一致性，可被 --oas-qrcode-* 覆盖）"
     },
     {
       "file": "packages/ui/src/data/qrcode/oas-qrcode.ts",
-      "line": 577,
+      "line": 583,
       "reason": "二维码默认可扫色（可扫性优先于主题一致性，可被 --oas-qrcode-* 覆盖）"
     },
     {
       "file": "packages/ui/src/data/qrcode/oas-qrcode.ts",
-      "line": 596,
+      "line": 602,
       "reason": "二维码默认可扫色（可扫性优先于主题一致性，可被 --oas-qrcode-* 覆盖）"
     },
     {
