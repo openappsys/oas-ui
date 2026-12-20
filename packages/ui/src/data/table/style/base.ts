@@ -361,6 +361,10 @@ th.align-default { text-align: revert; }
   line-height: 1;
   vertical-align: middle;
   position: relative;
+  /* 装饰字形方向确定性：› 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像为 ‹），不隔离则
+     CSS scaleX(-1) 双重翻转回朝右；隔离后字形恒为 ›，朝向全权交给下方 transform 规则 */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 /* WCAG 2.5.8 目标尺寸（Minimum）：展开钮 20×20 → 命中区全指针 ≥24×24（::before 透明热区，
    相邻单元格内容非指针目标，无命中歧义）。必须用 inset 负扩而非 width/height+translate：
@@ -373,6 +377,14 @@ th.align-default { text-align: revert; }
 }
 .toggle.open {
   transform: rotate(90deg);
+}
+/* RTL 层级前进方向朝左：折叠态朝左（镜像 › 朝向）；展开态镜像 + 旋转组合保持朝下（oas-tree 同款）。
+   树表行展开钮 / 展开行展开钮 / 分组头折叠钮共用本组规则 */
+:host([data-rtl]) .toggle {
+  transform: scaleX(-1);
+}
+:host([data-rtl]) .toggle.open {
+  transform: scaleX(-1) rotate(90deg);
 }
 td.expand-toggle-cell,
 th.expand-toggle-cell {

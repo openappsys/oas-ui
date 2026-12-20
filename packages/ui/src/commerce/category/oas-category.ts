@@ -128,6 +128,10 @@ const STYLE = `
   justify-content: center;
   color: var(--oas-color-text-secondary);
   transition: transform var(--oas-transition-fast) var(--oas-ease-out);
+  /* 装饰字形方向确定性：› 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像为 ‹），不隔离则
+     任何 CSS transform 都会双重翻转；隔离后字形恒为 ›，朝向全权交给下方 transform 规则 */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .node[aria-expanded='true'] .chevron {
   transform: rotate(90deg);
@@ -135,9 +139,13 @@ const STYLE = `
 .node[aria-expanded='false'] .chevron {
   transform: rotate(0deg);
 }
-/* RTL：折叠态收起方向镜像（'›' 转 180° 指向左侧）；展开态（向下）与语言方向无关 */
-:host(:dir(rtl)) .node[aria-expanded='false'] .chevron {
-  transform: rotate(180deg);
+/* RTL 层级前进方向朝左：折叠态朝左（镜像 › 朝向）；展开态镜像 + 旋转组合保持朝下。
+   旧实现 rotate(180deg) 与 UA 双向自动镜像叠加 = 折叠态双重翻转回朝右（已修正为 scaleX(-1)） */
+:host(:dir(rtl)) .chevron {
+  transform: scaleX(-1);
+}
+:host(:dir(rtl)) .node[aria-expanded='true'] .chevron {
+  transform: scaleX(-1) rotate(90deg);
 }
 .node-label {
   overflow: hidden;

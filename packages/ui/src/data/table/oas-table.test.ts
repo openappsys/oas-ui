@@ -4591,3 +4591,47 @@ describe('OASTable visualViewport offset（可视带推移）', () => {
     expect(tip.style.left).toBe('44px')
   })
 })
+
+// ---------------------------------------------------------------------------
+// RTL 树表/展开行/分组展开钮镜像（对齐 oas-tree 标杆）：
+// data-rtl 钩子 + CSS scaleX(-1)（展开态组合 rotate 保持朝下）。
+// ---------------------------------------------------------------------------
+
+describe('OASTable RTL 展开钮镜像', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('dir="rtl" 下 data-rtl 在场；LTR 缺席', () => {
+    const rtl = mount({ dir: 'rtl' })
+    expect(rtl.hasAttribute('data-rtl'), 'RTL 判定钩子在场').toBe(true)
+    document.body.innerHTML = ''
+    const ltr = mount()
+    expect(ltr.hasAttribute('data-rtl'), 'LTR 不带镜像钩子').toBe(false)
+  })
+
+  it('CSS 含 :host([data-rtl]) .toggle 镜像规则（折叠朝左、展开态组合旋转朝下）', () => {
+    const el = mount({ dir: 'rtl' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/:host\(\[data-rtl\]\) \.toggle\s*\{\s*transform:\s*scaleX\(-1\)/)
+    expect(css).toMatch(/:host\(\[data-rtl\]\) \.toggle\.open\s*\{\s*transform:\s*scaleX\(-1\)\s*rotate\(90deg\)/)
+  })
+
+  it('dir 属性运行时切换即时刷新（observedAttributes 含 dir）', () => {
+    const el = mount()
+    expect(el.hasAttribute('data-rtl')).toBe(false)
+    el.setAttribute('dir', 'rtl')
+    expect(el.hasAttribute('data-rtl'), 'dir 切换后即时重判定').toBe(true)
+  })
+
+  it('`.toggle` 基础规则声明 direction:ltr + unicode-bidi:isolate（阻断 UA 双向自动镜像）', () => {
+    const el = mount({ dir: 'rtl' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.toggle\s*\{[^}]*direction:\s*ltr/)
+    expect(css).toMatch(/\.toggle\s*\{[^}]*unicode-bidi:\s*isolate/)
+  })
+})

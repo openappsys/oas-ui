@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { OASCategory } from './index.js'
 
+import { readShadowStyleText } from '@oas-ui/core/styles'
+
 function mount(attrs: Record<string, string> = {}): OASCategory {
   const el = new OASCategory()
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
@@ -208,5 +210,38 @@ describe('OASCategory', () => {
     expect(el.getAttribute('active-key')).toBe('audio')
     const focused = el.shadowRoot!.activeElement as HTMLElement | null
     expect(focused?.classList.contains('back'), '进入子类后焦点不得丢到 body').toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// RTL 展开箭头字形方向确定性：`›` 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像），旧实现
+// rotate(180deg) 在 UA 镜像基础上再转半圈 = 折叠态双重翻转回朝右。装饰字形显式
+// direction:ltr + unicode-bidi:isolate 阻断 UA 镜像，朝向全权交给 CSS transform。
+// ---------------------------------------------------------------------------
+
+describe('OASCategory RTL 展开箭头字形方向确定性', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('`.chevron` 基础规则声明 direction:ltr + unicode-bidi:isolate（阻断 UA 双向自动镜像）', () => {
+    const el = mount({ categories: CATEGORIES })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.chevron\s*\{[^}]*direction:\s*ltr/)
+    expect(css).toMatch(/\.chevron\s*\{[^}]*unicode-bidi:\s*isolate/)
+  })
+
+  it('RTL 镜像规则：折叠 scaleX(-1)、展开 scaleX(-1) rotate(90deg)（不再 rotate(180deg) 双重翻转）', () => {
+    const el = mount({ categories: CATEGORIES })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/:host\(:dir\(rtl\)\) \.chevron\s*\{\s*transform:\s*scaleX\(-1\)/)
+    expect(css).toMatch(
+      /:host\(:dir\(rtl\)\) \.node\[aria-expanded='true'\] \.chevron\s*\{\s*transform:\s*scaleX\(-1\)\s*rotate\(90deg\)/,
+    )
+    expect(css, '不再使用 rotate(180deg) 双重翻转').not.toMatch(/:dir\(rtl\)\)[^}]*rotate\(180deg\)/)
   })
 })

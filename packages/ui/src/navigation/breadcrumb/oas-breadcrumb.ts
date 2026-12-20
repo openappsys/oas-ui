@@ -7,7 +7,6 @@ import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-di
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { pushEscapeLayer } from '../../shared/overlay-stack.js'
 import { resolveOverlayPortalTarget } from '../../shared/overlay-z.js'
-
 export interface BreadcrumbItem {
   label: string
   href?: string
@@ -31,6 +30,9 @@ export interface BreadcrumbItem {
 interface BreadcrumbItemInternal extends BreadcrumbItem {
   separatorNode?: Node
 }
+
+/** 方向性图标分隔符（RTL 下 CSS 镜像；heart 等中性图标不标记不翻转） */
+const DIRECTIONAL_SEPARATOR_ICONS = new Set(['chevron-right', 'chevron-left', 'arrow-right', 'arrow-left'])
 
 const STYLE = `
 :host {
@@ -96,6 +98,11 @@ nav.ellipsis .item-text {
   display: block;
   width: 1em;
   height: 1em;
+}
+/* RTL 方向指示镜像：仅方向性图标（data-directional 标记）翻转——heart 等中性图标不镜像；
+   文本方向字符在构建时按 isRtl 互换（SSR 确定 + dir 运行时切换经 update 重建） */
+:host([data-rtl]) .sep svg[data-directional] {
+  transform: scaleX(-1);
 }
 [part='link'] {
   color: var(--oas-color-text-secondary);
@@ -858,10 +865,15 @@ export class OASBreadcrumb extends OASElement {
       const svg = this.iconSvg(value)
       if (svg) {
         svg.setAttribute('aria-hidden', 'true')
+        // 方向性图标打镜像标记（RTL 下由 :host([data-rtl]) CSS 翻转）；heart 等中性图标不标记不翻转
+        if (DIRECTIONAL_SEPARATOR_ICONS.has(value)) svg.setAttribute('data-directional', '')
         sep.appendChild(svg)
         return sep
       }
     }
+    // 文本分隔符保持原字符：`›`/`>`/`»` 是 Unicode Bidi Mirroring 字符，RTL 下 UA 原生自动
+    // 镜像翻转——JS 再互换会双重翻转回原朝向（`/`、`-` 等中性文本天然不受影响）；
+    // 运行时切 dir 无需重渲染（镜像由排版引擎实时处理）
     sep.textContent = value
     return sep
   }

@@ -10,7 +10,7 @@ import { watchMobileSheetMode } from '../../shared/mobile-sheet.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { computePosition, getViewportRect } from '../../overlay/floating/index.js'
-import { resolveDirection } from '../../shared/direction.js'
+import { resolveDirection, isRtl } from '../../shared/direction.js'
 import { TOUCH_TARGET_CSS } from '../../shared/touch-target.js'
 import { isVirtualListCarrying } from '../../shared/virtual-list.js'
 // 共享树内核：flatten/字段归一 + 勾选级联 + 懒加载状态机 + 模板克隆（与 oas-tree 同一实现）
@@ -155,6 +155,10 @@ const NODE_STYLE = `
   transition: transform var(--oas-transition-fast) var(--oas-ease-out);
   flex: none;
   position: relative;
+  /* 装饰字形方向确定性：› 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像为 ‹），不隔离则
+     CSS scaleX(-1) 双重翻转回朝右；隔离后字形恒为 ›，朝向全权交给下方 transform 规则 */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 /* WCAG 2.5.8 目标尺寸（Minimum）：节点展开钮 16×16 → 命中区全指针 ≥24×24（::before 透明热区，
    相邻节点缩进非目标，无命中歧义） */
@@ -168,6 +172,15 @@ const NODE_STYLE = `
 }
 .toggle.open {
   transform: rotate(90deg);
+}
+/* RTL 层级前进方向朝左：折叠态朝左（镜像 › 朝向）；展开态镜像 + 旋转组合保持朝下（oas-tree 同款）。
+   NODE_STYLE 双路注入面板 shadow 与 vlist shadow——两处宿主都不是组件元素，:host([data-rtl])
+   不命中：节点渲染时按组件实例 isRtl 打元素级 data-rtl 标记，后代选择器两处 shadow 内均生效 */
+.toggle[data-rtl] {
+  transform: scaleX(-1);
+}
+.toggle[data-rtl].open {
+  transform: scaleX(-1) rotate(90deg);
 }
 .toggle.leaf {
   visibility: hidden;
@@ -707,6 +720,8 @@ export class OASTreeSelect extends OASFormElement {
       // 表单关联通道：required 驱动原生校验链（valueMissing）；name 变化需重同步多选 FormData 的 entry key
       'required',
       'name',
+      // dir：全局约定属性（不进 API 表），运行时切方向即时重判定（节点展开钮镜像；开态 update 经 renderTree 重建节点）
+      'dir',
     ]
   }
 
@@ -2124,6 +2139,9 @@ export class OASTreeSelect extends OASFormElement {
       const toggle = document.createElement('button')
       toggle.className = `toggle${hasChildren ? '' : ' leaf'}${expanded.has(value) ? ' open' : ''}`
       toggle.setAttribute('part', 'toggle')
+      // RTL 元素级镜像标记：NODE_STYLE 双路注入面板 shadow 与 vlist shadow，:host([data-rtl])
+      // 不命中组件宿主——按组件实例 isRtl 打标，两处 shadow 内的 .toggle[data-rtl] 规则据此生效
+      toggle.toggleAttribute('data-rtl', isRtl(this))
       if (hasChildren) {
         toggle.setAttribute('aria-label', this.t('tree.expand'))
         toggle.setAttribute('aria-expanded', String(expanded.has(value)))

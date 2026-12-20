@@ -2030,6 +2030,63 @@ describe('OASTreeSelect visualViewport offset（可视带推移）', () => {
 })
 
 // ---------------------------------------------------------------------------
+// RTL 节点展开钮镜像（对齐 oas-tree 标杆）：RTL 下层级前进方向朝左，`›` 仍朝右即视觉反指示。
+// NODE_STYLE 双路注入面板 shadow 与 vlist shadow——两处宿主都不是组件元素，:host([data-rtl])
+// 不命中；采用元素级 data-rtl 属性（节点渲染时按 isRtl 打标）+ 后代选择器 .toggle[data-rtl]。
+// ---------------------------------------------------------------------------
+
+describe('OASTreeSelect RTL 节点展开钮镜像', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('RTL 下可展开节点 .toggle 带 data-rtl 元素标记；LTR 不带', () => {
+    const rtl = mount({ dir: 'rtl' })
+    trigger(rtl).click()
+    const rtlToggle = rtl.shadowRoot!.querySelector<HTMLElement>('.toggle:not(.leaf)')!
+    expect(rtlToggle, '可展开节点存在展开钮').toBeInstanceOf(HTMLElement)
+    expect(rtlToggle.hasAttribute('data-rtl'), '展开钮元素级镜像标记在场').toBe(true)
+    document.body.innerHTML = ''
+    const ltr = mount()
+    trigger(ltr).click()
+    const ltrToggle = ltr.shadowRoot!.querySelector<HTMLElement>('.toggle:not(.leaf)')!
+    expect(ltrToggle.hasAttribute('data-rtl'), 'LTR 不带镜像标记').toBe(false)
+  })
+
+  it('CSS 含 .toggle[data-rtl] 镜像规则（折叠朝左、展开态组合旋转朝下；面板 shadow 内生效）', () => {
+    const el = mount({ dir: 'rtl' })
+    trigger(el).click()
+    // NODE_STYLE 随面板模板注入面板所在 shadow——规则文本在该 shadow 的 style 内
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.toggle\[data-rtl\]\s*\{\s*transform:\s*scaleX\(-1\)/)
+    expect(css).toMatch(/\.toggle\[data-rtl\]\.open\s*\{\s*transform:\s*scaleX\(-1\)\s*rotate\(90deg\)/)
+  })
+
+  it('dir 属性运行时切换即时刷新（observedAttributes 含 dir；开态 update 经 renderTree 重建节点）', () => {
+    const el = mount()
+    trigger(el).click()
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.toggle:not(.leaf)')!.hasAttribute('data-rtl')).toBe(false)
+    el.setAttribute('dir', 'rtl')
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>('.toggle:not(.leaf)')!.hasAttribute('data-rtl'),
+      'dir 切换后重渲即时打标',
+    ).toBe(true)
+  })
+
+  it('`.toggle` 基础规则声明 direction:ltr + unicode-bidi:isolate（阻断 UA 双向自动镜像）', () => {
+    const el = mount({ dir: 'rtl' })
+    trigger(el).click()
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.toggle\s*\{[^}]*direction:\s*ltr/)
+    expect(css).toMatch(/\.toggle\s*\{[^}]*unicode-bidi:\s*isolate/)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // 祖先滚动 / 窗口缩放跟随（window scroll capture + resize）：
 // portal 面板 fixed 定位不随 overflow 容器滚动，祖先容器滚动时须按触发器新 rect
 // 重算否则脱锚（对齐 date-picker 同名先例；rAF 节流、关闭态零定位计算）。

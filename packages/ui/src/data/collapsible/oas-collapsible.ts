@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isRtl } from '../../shared/direction.js'
 
 const STYLE = `
 :host {
@@ -67,11 +68,22 @@ const STYLE = `
   transition: transform var(--oas-transition-base) var(--oas-ease-out);
   color: var(--oas-color-text-secondary);
   font-size: var(--oas-font-size-xs);
+  /* 装饰字形方向确定性：› 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像为 ‹），不隔离则
+     CSS scaleX(-1) 双重翻转回朝右；隔离后字形恒为 ›，朝向全权交给下方 transform 规则 */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 /* 展开态旋转：以 .root.open 类为准（不能写 :host([open])——受控收起 open="false" 时属性仍在场
    会误转，非受控展开无属性又不转；类由 update() 按生效展开态 toggle） */
 .root.open .arrow {
   transform: rotate(90deg);
+}
+/* RTL 层级前进方向朝左：折叠态朝左（镜像 › 朝向）；展开态镜像 + 旋转组合保持朝下（oas-tree 同款） */
+:host([data-rtl]) .arrow {
+  transform: scaleX(-1);
+}
+:host([data-rtl]) .root.open .arrow {
+  transform: scaleX(-1) rotate(90deg);
 }
 /* 展开动画：grid-template-rows 0fr→1fr 纯 CSS 方案，内容 overflow 裁剪 */
 .body-wrap {
@@ -151,7 +163,8 @@ function cloneSlotContent(tpl: HTMLTemplateElement): DocumentFragment {
  */
 export class OASCollapsible extends OASElement {
   static override get observedAttributes(): string[] {
-    return ['open', 'default-open', 'header', 'disabled']
+    // dir：全局约定属性（不进 API 表），运行时切方向即时重判定（data-rtl 镜像钩子）
+    return ['open', 'default-open', 'header', 'disabled', 'dir']
   }
 
   /** 非受控内部状态：open 属性缺席时自管（首帧由 default-open 播种，之后点击自更新） */
@@ -269,6 +282,8 @@ export class OASCollapsible extends OASElement {
   }
 
   protected override update(): void {
+    // RTL 判定钩子（data-rtl 供 CSS 镜像展开箭头；dir 属性变化经 observedAttributes 再入 update）
+    this.toggleAttribute('data-rtl', isRtl(this))
     // 展开图标：template[slot="toggle"] 在连接后才挂载（框架异步插入）时按引用比对补克隆
     const tpl = this.querySelector<HTMLTemplateElement>('template[slot="toggle"]')
     if ((tpl ?? null) !== this.toggleTpl) this.fillToggle()

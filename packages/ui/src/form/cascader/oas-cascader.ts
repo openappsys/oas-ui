@@ -1,6 +1,6 @@
 import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { OASElement } from '@oas-ui/core/oas-element'
-import { resolveDirection } from '../../shared/direction.js'
+import { resolveDirection, isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 // 注册 oas-bottom-sheet（移动端底部抽屉承载件，需裸 import 保住注册副作用）
 import '../../feedback/bottom-sheet/index.js'
@@ -97,6 +97,15 @@ const OPTION_STYLE = `
   color: inherit;
   opacity: 0.7;
   flex-shrink: 0;
+  /* 装饰字形方向确定性：› 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像为 ‹），不隔离则
+     CSS scaleX(-1) 双重翻转回朝右；隔离后字形恒为 ›，朝向全权交给下方 transform 规则 */
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+/* RTL 层级前进方向朝左：› 字符镜像朝左（面板在 portal 宿主 shadow 内，:host([data-rtl]) 不命中
+   组件宿主——箭头渲染时按 isRtl 打元素级 data-rtl 标记，后代选择器在面板 shadow 内生效） */
+.arrow[data-rtl] {
+  transform: scaleX(-1);
 }
 /* 多选复选框（视觉态由行 aria-selected 驱动，样式与 tree-select 一致） */
 .check {
@@ -603,6 +612,8 @@ export class OASCascader extends OASElement {
       // 能力缺口 ：面板列虚拟滚动（对齐 select 契约；长列窗口渲染 + item-height 定高）
       'virtual',
       'item-height',
+      // dir：全局约定属性（不进 API 表），运行时切方向即时重判定（子菜单箭头镜像）
+      'dir',
     ]
   }
 
@@ -1733,6 +1744,9 @@ export class OASCascader extends OASElement {
       const arrow = document.createElement('span')
       arrow.className = 'arrow'
       arrow.setAttribute('aria-hidden', 'true')
+      // RTL 元素级镜像标记：面板（含 .arrow）在 portal 宿主 shadow 内，:host([data-rtl]) 不命中
+      // 组件宿主——按组件实例的 isRtl 打标，面板 shadow 里的 .arrow[data-rtl] 规则据此生效
+      arrow.toggleAttribute('data-rtl', isRtl(this))
       arrow.textContent = '›'
       row.appendChild(arrow)
     }

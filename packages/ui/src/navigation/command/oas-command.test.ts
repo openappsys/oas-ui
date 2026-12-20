@@ -1775,6 +1775,43 @@ describe('OASCommand 多级导航', () => {
     expect(options(el).map((o) => o.textContent)).toEqual(['项目', '打开设置'])
   })
 
+  // ---------------------------------------------------------------------------
+  // RTL 子菜单键盘镜像（对齐 oas-menu 标杆）：RTL 下层级前进方向朝左——
+  // ArrowLeft 进子级、ArrowRight 回上级；LTR 保持不变；全部既有守卫保留。
+  // ---------------------------------------------------------------------------
+
+  it('RTL：ArrowLeft 进入子级 / ArrowRight 返回上级（方向语义随书写方向镜像）', () => {
+    const el = mount({ open: '', items: TREE, dir: 'rtl' })
+    // 叶子项：RTL 下 ArrowRight（回上级方向）不接管
+    arrow(el, 'ArrowDown') // 移到 打开设置
+    search(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    expect(q(el, '.breadcrumb')!.hidden).toBe(true)
+    // ArrowLeft 进入（RTL 层级前进方向朝左）
+    arrow(el, 'ArrowUp')
+    search(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    expect(
+      options(el).map((o) => o.textContent),
+      'RTL 下 ArrowLeft 进子级',
+    ).toEqual(['Alpha', 'Beta'])
+    // ArrowRight 返回（RTL 层级后退方向朝右）
+    search(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    expect(
+      options(el).map((o) => o.textContent),
+      'RTL 下 ArrowRight 回上级',
+    ).toEqual(['项目', '打开设置'])
+  })
+
+  it('RTL 下守卫保留：叶子项 ArrowLeft（进子级方向）不接管、顶层无上级时 ArrowRight 不接管', () => {
+    const el = mount({ open: '', items: TREE, dir: 'rtl' })
+    // 叶子项 ArrowLeft 不进子级（canEnterLevel 守卫）
+    arrow(el, 'ArrowDown') // 打开设置（叶子）
+    search(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    expect(q(el, '.breadcrumb')!.hidden).toBe(true)
+    // 顶层无上级：ArrowRight 不接管（pages.length 守卫）
+    search(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    expect(options(el).map((o) => o.textContent)).toEqual(['项目', '打开设置'])
+  })
+
   it('search aria-keyshortcuts 标注键盘操作', () => {
     const el = mount({ open: '', items: TREE })
     const keys = search(el).getAttribute('aria-keyshortcuts') ?? ''

@@ -2121,3 +2121,34 @@ describe('OASTree 选中底色/命中高亮 token 收口（组件私有变量）
     expect(src, '不得再以 var() 引用未定义的 --oas-color-primary-soft').not.toContain('var(--oas-color-primary-soft')
   })
 })
+
+// ---------------------------------------------------------------------------
+// RTL 展开钮字形方向确定性：`›` 是 Unicode Bidi Mirroring 字符（RTL 下 UA 自动镜像为 `‹`），
+// 若 CSS 再 scaleX(-1) 会双重翻转回朝右。装饰字形必须显式声明 direction:ltr +
+// unicode-bidi:isolate 阻断 UA 镜像（LTR/RTL 下恒显示 `›`），朝向全权交给 CSS transform。
+// ---------------------------------------------------------------------------
+
+describe('OASTree RTL 展开钮字形方向确定性', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('`.toggle` 基础规则声明 direction:ltr + unicode-bidi:isolate（阻断 UA 双向自动镜像）', () => {
+    const el = mount()
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.toggle\s*\{[^}]*direction:\s*ltr/)
+    expect(css).toMatch(/\.toggle\s*\{[^}]*unicode-bidi:\s*isolate/)
+  })
+
+  it('RTL 镜像规则：折叠 scaleX(-1)、展开 scaleX(-1) rotate(90deg)（CSS 全权决定朝向）', () => {
+    const el = mount({ dir: 'rtl' })
+    expect(el.hasAttribute('data-rtl'), 'RTL 判定钩子在场').toBe(true)
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/:host\(\[data-rtl\]\) \.toggle\s*\{\s*transform:\s*scaleX\(-1\)/)
+    expect(css).toMatch(/:host\(\[data-rtl\]\) \.toggle\.open\s*\{\s*transform:\s*scaleX\(-1\)\s*rotate\(90deg\)/)
+  })
+})

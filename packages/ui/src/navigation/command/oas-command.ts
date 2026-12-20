@@ -1,5 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { isImeKeyEvent } from '@oas-ui/core/ime'
+import { isRtl } from '../../shared/direction.js'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
@@ -1337,16 +1338,17 @@ export class OASCommand extends OASElement {
       // 视图模式：Enter 交给插槽内的表单，不接管
       if (this.activeView) return
       this.selectActive()
-    } else if (e.key === 'ArrowRight') {
-      // 进入子级：仅当前项可达下一级（声明式 children 或 children:[] + loader）时接管，否则保留光标移动
+    } else if (e.key === (isRtl(this) ? 'ArrowLeft' : 'ArrowRight')) {
+      // 进入子级：仅当前项可达下一级（声明式 children 或 children:[] + loader）时接管，否则保留光标移动。
+      // RTL 下层级前进方向朝左（对齐 oas-menu 同款镜像），物理键随书写方向换向
       if (this.activeView || this.hasAttr('multiple')) return
       const item = this.visibleItems[this.activeIndex]
       if (item && this.canEnterLevel(item)) {
         e.preventDefault()
         this.select(item, this.activeIndex)
       }
-    } else if (e.key === 'ArrowLeft') {
-      // 返回上级：有上级才接管；视图/搜索输入场景保留光标移动
+    } else if (e.key === (isRtl(this) ? 'ArrowRight' : 'ArrowLeft')) {
+      // 返回上级：有上级才接管；视图/搜索输入场景保留光标移动。RTL 下回退方向朝右（menu 同款）
       if (this.activeView || this.pages.length === 0) return
       e.preventDefault()
       this.popPage()

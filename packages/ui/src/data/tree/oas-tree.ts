@@ -174,6 +174,10 @@ const ROW_STYLE = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 装饰字形方向确定性：› 是 Bidi Mirroring 字符（RTL 下 UA 自动镜像为 ‹），不隔离则
+     CSS scaleX(-1) 双重翻转回朝右；隔离后字形恒为 ›，朝向全权交给下方 transform 规则 */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .toggle.leaf {
   visibility: hidden;

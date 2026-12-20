@@ -226,3 +226,47 @@ describe('OASCollapsible', () => {
     expect(css).toContain('prefers-reduced-motion')
   })
 })
+
+// ---------------------------------------------------------------------------
+// RTL 展开箭头镜像（对齐 oas-tree 标杆）：data-rtl 钩子 + CSS scaleX(-1)，
+// 展开态组合 rotate 保持朝下；中性内容不翻转。
+// ---------------------------------------------------------------------------
+
+describe('OASCollapsible RTL 展开箭头镜像', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('dir="rtl" 下 data-rtl 在场；LTR 缺席', () => {
+    const rtl = mount({ dir: 'rtl' })
+    expect(rtl.hasAttribute('data-rtl'), 'RTL 判定钩子在场').toBe(true)
+    document.body.innerHTML = ''
+    const ltr = mount()
+    expect(ltr.hasAttribute('data-rtl'), 'LTR 不带镜像钩子').toBe(false)
+  })
+
+  it('CSS 含 :host([data-rtl]) .arrow 镜像规则（折叠朝左、展开态组合旋转朝下）', () => {
+    const el = mount({ dir: 'rtl' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/:host\(\[data-rtl\]\) \.arrow\s*\{\s*transform:\s*scaleX\(-1\)/)
+    expect(css).toMatch(/:host\(\[data-rtl\]\) \.root\.open \.arrow\s*\{\s*transform:\s*scaleX\(-1\)\s*rotate\(90deg\)/)
+  })
+
+  it('dir 属性运行时切换即时刷新（observedAttributes 含 dir）', () => {
+    const el = mount()
+    expect(el.hasAttribute('data-rtl')).toBe(false)
+    el.setAttribute('dir', 'rtl')
+    expect(el.hasAttribute('data-rtl'), 'dir 切换后即时重判定').toBe(true)
+  })
+
+  it('`.arrow` 基础规则声明 direction:ltr + unicode-bidi:isolate（阻断 UA 双向自动镜像）', () => {
+    const el = mount({ dir: 'rtl' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.arrow\s*\{[^}]*direction:\s*ltr/)
+    expect(css).toMatch(/\.arrow\s*\{[^}]*unicode-bidi:\s*isolate/)
+  })
+})

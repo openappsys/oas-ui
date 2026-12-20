@@ -1770,6 +1770,56 @@ describe('OASCascader visualViewport offset（可视带推移）', () => {
 })
 
 // ---------------------------------------------------------------------------
+// RTL 子菜单箭头镜像：可展开行的 `›` 在 RTL 下层级前进方向朝左，仍朝右即视觉反指示。
+// 面板（含 .arrow）在 portal 宿主 shadow 内，:host([data-rtl]) 不命中组件宿主——
+// 采用元素级 data-rtl 属性（渲染时按 isRtl 打标）+ 后代选择器 .arrow[data-rtl]。
+// ---------------------------------------------------------------------------
+
+describe('OASCascader RTL 子菜单箭头镜像', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('RTL 下可展开行 .arrow 带 data-rtl 元素标记；LTR 不带', () => {
+    const rtl = mount({ dir: 'rtl', open: '' })
+    const rtlArrow = rtl.shadowRoot!.querySelector<HTMLElement>('.arrow')!
+    expect(rtlArrow, '可展开行存在箭头').toBeInstanceOf(HTMLElement)
+    expect(rtlArrow.hasAttribute('data-rtl'), '箭头元素级镜像标记在场').toBe(true)
+    document.body.innerHTML = ''
+    const ltr = mount({ open: '' })
+    const ltrArrow = ltr.shadowRoot!.querySelector<HTMLElement>('.arrow')!
+    expect(ltrArrow.hasAttribute('data-rtl'), 'LTR 不带镜像标记').toBe(false)
+  })
+
+  it('CSS 含 .arrow[data-rtl] 镜像规则（面板 shadow 与组件 shadow 共用 STYLE）', () => {
+    const el = mount({ dir: 'rtl', open: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.arrow\[data-rtl\]\s*\{\s*transform:\s*scaleX\(-1\)/)
+  })
+
+  it('dir 属性运行时切换即时刷新（observedAttributes 含 dir；开态面板经 syncDropdown 重渲）', () => {
+    const el = mount({ open: '' })
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.arrow')!.hasAttribute('data-rtl')).toBe(false)
+    el.setAttribute('dir', 'rtl')
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>('.arrow')!.hasAttribute('data-rtl'),
+      'dir 切换后重渲即时打标',
+    ).toBe(true)
+  })
+
+  it('`.arrow` 基础规则声明 direction:ltr + unicode-bidi:isolate（阻断 UA 双向自动镜像）', () => {
+    const el = mount({ dir: 'rtl', open: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    expect(css).toMatch(/\.arrow\s*\{[^}]*direction:\s*ltr/)
+    expect(css).toMatch(/\.arrow\s*\{[^}]*unicode-bidi:\s*isolate/)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // 祖先滚动 / 窗口缩放跟随（window scroll capture + resize）：
 // portal 面板 fixed 定位不随 overflow 容器滚动，祖先容器滚动时须按触发器新 rect
 // 重算否则脱锚（对齐 date-picker 同名先例；rAF 节流、关闭态零定位计算）。

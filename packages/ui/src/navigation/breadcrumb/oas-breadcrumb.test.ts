@@ -1284,3 +1284,56 @@ describe('OASBreadcrumb 默认 portal（缺省 portal="on"）', () => {
     expect(restored.style.position).toBe('')
   })
 })
+
+// ---------------------------------------------------------------------------
+// RTL 方向指示符镜像：文本分隔符方向字符互换（›↔‹ / >↔< / »↔«）、方向性图标标 data-directional
+// 供 CSS :host([data-rtl]) 镜像；中性分隔符（/、heart 等）与自定义节点分隔符不翻转。
+// ---------------------------------------------------------------------------
+
+describe('OASBreadcrumb RTL 方向指示符镜像', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('RTL 下文本分隔符保持原字符（Unicode 原生双向镜像负责 RTL 翻转，JS 不得双重互换）', () => {
+    const gt = mountWith({ items: ITEMS, separator: '›', dir: 'rtl' })
+    expect(gt.hasAttribute('data-rtl'), 'RTL 判定钩子在场').toBe(true)
+    expect(gt.shadowRoot!.querySelectorAll('.sep')[0]!.textContent, '› 原字符（UA 镜像自动朝左）').toBe('›')
+
+    const lt = mountWith({ items: ITEMS, separator: '<', dir: 'rtl' })
+    expect(lt.shadowRoot!.querySelectorAll('.sep')[0]!.textContent, '< 原字符（UA 镜像自动朝右）').toBe('<')
+
+    const raquo = mountWith({ items: ITEMS, separator: '»', dir: 'rtl' })
+    expect(raquo.shadowRoot!.querySelectorAll('.sep')[0]!.textContent, '» 原字符').toBe('»')
+  })
+
+  it('LTR 下方向性文本分隔符保持原样（不互换）', () => {
+    const el = mountWith({ items: ITEMS, separator: '›' })
+    expect(el.hasAttribute('data-rtl')).toBe(false)
+    expect(el.shadowRoot!.querySelectorAll('.sep')[0]!.textContent).toBe('›')
+  })
+
+  it('中性分隔符不翻转：RTL 下 / 与 - 原样', () => {
+    const slash = mountWith({ items: ITEMS, separator: '/', dir: 'rtl' })
+    expect(slash.shadowRoot!.querySelectorAll('.sep')[0]!.textContent).toBe('/')
+
+    const dash = mountWith({ items: ITEMS, separator: '-', dir: 'rtl' })
+    expect(dash.shadowRoot!.querySelectorAll('.sep')[0]!.textContent).toBe('-')
+  })
+
+  it('方向性图标分隔符标记 data-directional（RTL 镜像由 CSS :host([data-rtl]) 消费），中性图标不标记', () => {
+    const chevron = mountWith({ items: ITEMS, separator: 'chevron-right', dir: 'rtl' })
+    const sep = chevron.shadowRoot!.querySelector<HTMLElement>('.sep')!
+    expect(sep.querySelectorAll('svg').length).toBe(1)
+    expect(sep.querySelector('svg')!.hasAttribute('data-directional'), '方向图标带镜像标记').toBe(true)
+
+    const heart = mountWith({ items: ITEMS, separator: 'heart', dir: 'rtl' })
+    const heartSep = heart.shadowRoot!.querySelector<HTMLElement>('.sep')!
+    expect(heartSep.querySelectorAll('svg').length).toBe(1)
+    expect(heartSep.querySelector('svg')!.hasAttribute('data-directional'), '中性图标不带镜像标记').toBe(false)
+  })
+})

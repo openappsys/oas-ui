@@ -1,6 +1,6 @@
 import { OASElement } from '@oas-ui/core/oas-element'
 import { downloadPath } from '@oas-ui/icons/icons/download'
-import { resolveDirection } from '../../shared/direction.js'
+import { resolveDirection, isRtl } from '../../shared/direction.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
 import { normalizeSizeStrict, THREE_SIZES } from '../../shared/size.js'
 import { computeVirtualWindow } from '../virtual-list/oas-virtual-list.js'
@@ -1041,6 +1041,7 @@ export class OASTableBase extends OASElement {
       'locale',
       // date 列时区（IANA 名）：缺省 = 本地时区零破坏；显式设置跨时区确定（SSR 水合一致）；非法回退 + devWarn 一次
       'timezone',
+      'dir', // 全局约定属性（不进 API 表）：运行时切方向即时重判定（data-rtl 镜像展开钮）
     ]
   }
 
@@ -2379,10 +2380,10 @@ export class OASTableBase extends OASElement {
   }
 
   protected override update(): void {
-    // 首渲染 / 水合前防护：核心节点引用（wrap 等）在 bind() 之前尚未缓存——插件 setup 在首渲染前
-    // 写 property、或宿主在 append 之前赋值 property 时，早退守卫需保留待渲染意图（旧实现此处
-    // 直接早退并清掉 forceFullRender，首渲染前的写入意图随之丢失）。这里保留脏标记并返回，交由
-    // render()/hydrate() 之后的 update 落地（首次渲染仍是全量，装饰同样进首帧）。
+    // RTL 判定钩子（置于 wrap 早退之前：首渲染前的 dir 写入也随首帧落盘；dir 变化经 observedAttributes 再入 update）
+    this.toggleAttribute('data-rtl', isRtl(this))
+    // 首渲染 / 水合前防护：核心节点引用（wrap 等）在 bind() 之前尚未缓存——插件 setup 在首渲染前写
+    // property、或宿主在 append 前赋值 property 时，保留待渲染意图交由后续 update 落地（首帧仍全量）。
     if (!this.wrap) {
       this.forceFullRender = true
       return
