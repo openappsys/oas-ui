@@ -515,6 +515,94 @@ describe('OASPagination', () => {
     expect(active?.textContent).toBe('10')
   })
 
+  it('越界归一化：外部 current=99 微任务回写 current=10 且恰派发 1 次 oas-change（同步重复 update 去重）', async () => {
+    const el = mount({ current: '1' })
+    const events: unknown[] = []
+    el.addEventListener('oas-change', (e) => events.push((e as CustomEvent).detail))
+    el.setAttribute('current', '99')
+    ;(el as unknown as { update(): void }).update()
+    // 微任务前视图已夹取，属性尚未回写
+    expect(el.getAttribute('current')).toBe('99')
+    expect(events).toEqual([])
+    await Promise.resolve()
+    expect(el.getAttribute('current')).toBe('10')
+    expect(events).toEqual([{ page: 10, pageSize: 10 }])
+    await Promise.resolve()
+    expect(events).toEqual([{ page: 10, pageSize: 10 }])
+  })
+
+  it('越界归一化：筛选收缩 total 与调大 page-size 使当前页越界时回写属性并派发 oas-change', async () => {
+    const el = mount({ current: '5', total: '100' })
+    const events: unknown[] = []
+    el.addEventListener('oas-change', (e) => events.push((e as CustomEvent).detail))
+    // total=15 / pageSize=10 → 共 2 页，越界 current=5 夹取到末页 2
+    el.setAttribute('total', '15')
+    await Promise.resolve()
+    expect(el.getAttribute('current')).toBe('2')
+    expect(events).toEqual([{ page: 2, pageSize: 10 }])
+    // total=8 / pageSize=10 → 单页，越界 current=2 夹取到 1
+    el.setAttribute('current', '2')
+    el.setAttribute('total', '8')
+    await Promise.resolve()
+    expect(el.getAttribute('current')).toBe('1')
+    expect(events).toEqual([
+      { page: 2, pageSize: 10 },
+      { page: 1, pageSize: 10 },
+    ])
+
+    const el2 = mount({ current: '5', total: '100' })
+    const events2: unknown[] = []
+    el2.addEventListener('oas-change', (e) => events2.push((e as CustomEvent).detail))
+    el2.setAttribute('page-size', '50')
+    await Promise.resolve()
+    expect(el2.getAttribute('current')).toBe('2')
+    expect(events2).toEqual([{ page: 2, pageSize: 50 }])
+  })
+
+  it('越界归一化：合法 current 挂载与更新零回写零事件，受控宿主同值回声不死循环', async () => {
+    const el = mount({ current: '3' })
+    const events: unknown[] = []
+    el.addEventListener('oas-change', (e) => {
+      const d = (e as CustomEvent<{ page: number }>).detail
+      events.push(d)
+      el.setAttribute('current', String(d.page))
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(el.getAttribute('current')).toBe('3')
+    expect(events).toEqual([])
+    el.setAttribute('current', '4')
+    await Promise.resolve()
+    expect(el.getAttribute('current')).toBe('4')
+    expect(events).toEqual([])
+  })
+
+  it('越界归一化：微任务快照守卫（期间宿主改值不覆盖）、show-more 豁免与断连失效', async () => {
+    const el = mount({ current: '5', total: '100' })
+    const events: unknown[] = []
+    el.addEventListener('oas-change', (e) => events.push((e as CustomEvent).detail))
+    el.setAttribute('total', '15')
+    el.setAttribute('current', '2')
+    await Promise.resolve()
+    expect(el.getAttribute('current')).toBe('2')
+    expect(events).toEqual([])
+
+    const el2 = mount({ current: '5', total: '100' })
+    const events2: unknown[] = []
+    el2.addEventListener('oas-change', (e) => events2.push((e as CustomEvent).detail))
+    el2.setAttribute('total', '15')
+    el2.remove()
+    await Promise.resolve()
+    expect(events2).toEqual([])
+
+    const el3 = mount({ 'show-more': '', total: '0', current: '99' })
+    const events3: unknown[] = []
+    el3.addEventListener('oas-change', (e) => events3.push((e as CustomEvent).detail))
+    await Promise.resolve()
+    expect(el3.getAttribute('current')).toBe('99')
+    expect(events3).toEqual([])
+  })
+
   it('当前页高亮：aria-current 按钮命中 .btn 高亮规则（背景主色 + on-primary 文字色，回归：选择器曾误写 .page 致高亮失效）', () => {
     const el = mount({ total: '100' })
     const css = readShadowStyleText(el.shadowRoot!)

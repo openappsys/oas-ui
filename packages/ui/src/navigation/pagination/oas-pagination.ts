@@ -283,6 +283,42 @@ export class OASPagination extends OASElement {
    * 一律不触碰（曾在 update 末尾无条件 removeAttribute('hidden') 把宿主的隐藏撕掉）
    */
   private hidSelf = false
+  /** current 越界归一化微任务去重键（同一越界快照在微任务落定前只排一次） */
+  private clampScheduledKey = ''
+  /** 断连代次令牌：断连自增使挂起的归一化微任务自动失效 */
+  private clampSeq = 0
+
+  override disconnectedCallback(): void {
+    this.clampSeq++
+    this.clampScheduledKey = ''
+    super.disconnectedCallback()
+  }
+
+  /**
+   * current 越界归一化：视图已按钳制值渲染，微任务回写 current 属性并补发一次 oas-change，
+   * 让受控宿主（按 oas-change 拉取数据）在外部设错 current 或筛选收缩 total 后同步页码。
+   * 快照复核防覆盖宿主同帧新值；setAttribute 嵌套 update 时 rawCurrent===current 天然终止递归。
+   */
+  private scheduleClampCurrent(rawCurrent: number, current: number, pageCount: number, pageSize: number): void {
+    const key = `${rawCurrent}|${current}|${pageCount}|${pageSize}`
+    if (this.clampScheduledKey === key) return
+    this.clampScheduledKey = key
+    const seq = this.clampSeq
+    queueMicrotask(() => {
+      if (seq !== this.clampSeq) return
+      if (this.clampScheduledKey === key) this.clampScheduledKey = ''
+      if (!this.isConnected) return
+      const rawTotal = Number(this.getAttr('total', '0')) || 0
+      if (this.hasAttr('show-more') && rawTotal <= 0) return
+      const nowPageSize = Math.max(1, Number(this.getAttr('page-size', '10')) || 10)
+      const nowPageCount = Math.max(1, Math.ceil(Math.max(1, rawTotal) / nowPageSize))
+      const nowRaw = Number(this.getAttr('current', '1')) || 1
+      if (nowRaw === rawCurrent && nowPageCount === pageCount && nowPageSize === pageSize) {
+        this.setAttribute('current', String(current))
+        this.emit('change', { page: current, pageSize })
+      }
+    })
+  }
 
   /**
    * navigation landmark（[part=group]）可访问名混合通道（shared/aria-named）：宿主
@@ -344,7 +380,8 @@ export class OASPagination extends OASElement {
     const total = Math.max(1, rawTotal)
     const pageSize = Math.max(1, Number(this.getAttr('page-size', '10')) || 10)
     const pageCount = Math.max(1, Math.ceil(total / pageSize))
-    const current = Math.min(Math.max(Number(this.getAttr('current', '1')) || 1, 1), pageCount)
+    const rawCurrent = Number(this.getAttr('current', '1')) || 1
+    const current = Math.min(Math.max(rawCurrent, 1), pageCount)
     const siblings = Number(this.getAttr('siblings', '1')) || 1
     // pager-count：页码钮上限，低于最小值 5 回落 5 并告警（同值去重）；''/缺失取默认 9
     // （getAttr 第二实参用字面量 '9'，供 api:scan 提取 API 表默认值）
@@ -373,6 +410,10 @@ export class OASPagination extends OASElement {
     // 无总页数概念，故页码序列/省略号/总数/simple/首末页/跳转/条数切换全部不适用；
     // hide-on-single 同样不适用（未知总数不算单页）。total>0 时该属性无效，走正常渲染。
     const showMore = this.hasAttr('show-more') && rawTotal <= 0
+    // 越界归一化（show-more 总数未知无上界，豁免）：合法 current 零回写零事件，防受控回声循环
+    if (!showMore && rawCurrent !== current) {
+      this.scheduleClampCurrent(rawCurrent, current, pageCount, pageSize)
+    }
 
     // hide-on-single：单页时不渲染（host hidden，宿主无感知；恢复多页时自动取消隐藏）；
     // show-more 形态下不适用（无 pageCount 语义）。
