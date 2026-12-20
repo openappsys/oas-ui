@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { OASSlider } from './index.js'
+import { SSR_SNAPSHOT_VERSION } from '@oas-ui/core/oas-element'
 import { setLocale } from '@oas-ui/i18n'
 import { readShadowStyleText } from '@oas-ui/core/styles'
 import '../form/index.js'
@@ -2363,5 +2364,215 @@ describe('OASSlider 属性-方法撞名回归', () => {
     ;(el as unknown as Record<string, unknown>).tooltipPosition = 'bottom'
     expect(() => el.setAttribute('tooltip-position', 'left')).not.toThrow()
     expect(el.getAttribute('data-tooltip-pos')).toBe('left')
+  })
+})
+
+// ===== DSD 真水合：收养 SSR 既有把手/气泡/数字框/兼容槽 + 缺省值原生复位回归 =====
+//
+// 根因一（水合重复创建）：hydrate() 只校验 [part="track-wrap"] 存在即接管，未把 SSR 快照里
+// 的 input[part="track"] / .custom-thumb / input[part="input"] / 隐藏兼容槽收养进实例数组——
+// 随后 update() 的懒创建逻辑发现 this.thumbs 等为空数组，向快照容器再追加一整套
+// （水合后出现 2 个 role="slider"、2 个 .thumb-tip）。
+// 根因二（缺省值中点复位）：update() 对无 value 属性的单把手执行 r.value = ''，真实浏览器
+// 对 input[type=range] 赋空串按 (min+max)/2 复位（0..100 → 50），与 SSR/happy-dom（保持 ''
+// → 气泡算 0）不一致。
+//
+// 快照用「先渲染参照实例再取其 shadow.innerHTML」构造（与 feedback 批次同构），保证与组件
+// 渲染路径严格一致；升级后断言收养同一性（引用相等）而非仅数量。
+describe('OASSlider DSD 真水合（收养 SSR 节点）与缺省值', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  interface HydrateFixture {
+    name: string
+    attrs: Record<string, string>
+    thumbs: number
+    inputs: number
+    seps: number
+    /** 键盘 Shift+ArrowRight 后首个把手的期望值（无反转形态组件大步接管，跨引擎确定） */
+    afterBigStep: number
+    /** 期望的 oas-change detail.value（单值 number / 多值数组） */
+    changeDetail: number | number[]
+  }
+
+  const FIXTURES: HydrateFixture[] = [
+    { name: '无属性', attrs: {}, thumbs: 1, inputs: 1, seps: 0, afterBigStep: 10, changeDetail: 10 },
+    { name: 'value=30', attrs: { value: '30' }, thumbs: 1, inputs: 1, seps: 0, afterBigStep: 40, changeDetail: 40 },
+    {
+      name: 'range [20,80]',
+      attrs: { range: '', value: '[20,80]' },
+      thumbs: 2,
+      inputs: 2,
+      seps: 1,
+      afterBigStep: 30,
+      changeDetail: [30, 80],
+    },
+    {
+      name: 'value=[10,20,30] show-input',
+      attrs: { value: '[10,20,30]', 'show-input': '' },
+      thumbs: 3,
+      inputs: 3,
+      seps: 2,
+      afterBigStep: 20,
+      changeDetail: [20, 20, 30],
+    },
+  ]
+
+  /** 渲染一个参照实例并返回其 shadow 快照（SSR DSD 场景等价物：__OAS_SSR__ 下保留 <style>） */
+  function captureSnapshot(attrs: Record<string, string>): string {
+    const w = window as Window & { __OAS_SSR__?: boolean }
+    const prev = w.__OAS_SSR__
+    w.__OAS_SSR__ = true
+    try {
+      const el = new OASSlider()
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+      document.body.appendChild(el)
+      const html = el.shadowRoot!.innerHTML
+      el.remove()
+      return html
+    } finally {
+      if (prev === undefined) delete w.__OAS_SSR__
+      else w.__OAS_SSR__ = prev
+    }
+  }
+
+  /** 注入快照 + 指纹后升级（模拟浏览器 DSD upgrade），并记录升级前快照节点引用 */
+  function upgradeFromSnapshot(
+    attrs: Record<string, string>,
+    shadowHtml: string,
+  ): {
+    el: OASSlider
+    thumbRefs: HTMLInputElement[]
+    overlayRefs: HTMLElement[]
+    numInputRefs: HTMLInputElement[]
+    legacyRangeRef: HTMLInputElement | null
+    legacyNumRef: HTMLInputElement | null
+  } {
+    const el = new OASSlider()
+    const tag = el.tagName.toLowerCase()
+    el.shadowRoot!.innerHTML = `<meta data-oas-ssr="${tag}" data-oas-ssr-v="${SSR_SNAPSHOT_VERSION}">${shadowHtml}`
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+    const thumbRefs = [...el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[part="track"]')]
+    const overlayRefs = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.custom-thumb')]
+    const numInputRefs = [...el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[part="input"]')]
+    const legacyRangeRef = el.shadowRoot!.querySelector<HTMLInputElement>(
+      'input[data-role="range"][aria-hidden="true"]:not([part="track"])',
+    )
+    const legacyNumRef = el.shadowRoot!.querySelector<HTMLInputElement>(
+      'input[data-role="num"][aria-hidden="true"]:not([part="input"])',
+    )
+    document.body.appendChild(el)
+    return { el, thumbRefs, overlayRefs, numInputRefs, legacyRangeRef, legacyNumRef }
+  }
+
+  for (const f of FIXTURES) {
+    it(`真水合收养不重建：${f.name}——把手/气泡/数字框数量不翻倍且与快照节点引用同一`, () => {
+      const snap = captureSnapshot(f.attrs)
+      expect(snap.includes('part="track"'), 'SSR 快照应含水合收养目标（否则夹具失效）').toBe(true)
+      const before = upgradeFromSnapshot(f.attrs, snap)
+      const root = before.el.shadowRoot!
+
+      // 数量不翻倍：水合 + 首次 update 后与快照一致
+      const thumbs = [...root.querySelectorAll<HTMLInputElement>('input[part="track"]')]
+      const overlays = [...root.querySelectorAll<HTMLElement>('.custom-thumb')]
+      const numInputs = [...root.querySelectorAll<HTMLInputElement>('input[part="input"]')]
+      expect(thumbs, 'role=slider 把手数与 SSR 快照一致').toHaveLength(f.thumbs)
+      expect(overlays, '.custom-thumb 数与 SSR 快照一致').toHaveLength(f.thumbs)
+      expect(numInputs, 'input[part="input"] 数与 SSR 快照一致').toHaveLength(f.inputs)
+      expect([...root.querySelectorAll('.input-sep')], '分隔符数与 SSR 快照一致').toHaveLength(f.seps)
+
+      // 收养同一性：升级后节点与升级前快照引用相等（真水合接管，未重建）
+      thumbs.forEach((r, i) => expect(r, `把手 ${i} 引用同一`).toBe(before.thumbRefs[i]))
+      overlays.forEach((r, i) => expect(r, `气泡 ${i} 引用同一`).toBe(before.overlayRefs[i]))
+      numInputs.forEach((r, i) => expect(r, `数字框 ${i} 引用同一`).toBe(before.numInputRefs[i]))
+
+      // 隐藏兼容槽恰 1 份且为快照原节点（ensureLegacySlots 不再建第二套）
+      expect(
+        root.querySelectorAll('input[data-role="range"][aria-hidden="true"]:not([part="track"])'),
+        'range 兼容槽恰 1 份',
+      ).toHaveLength(1)
+      expect(
+        root.querySelectorAll('input[data-role="num"][aria-hidden="true"]:not([part="input"])'),
+        'num 兼容槽恰 1 份',
+      ).toHaveLength(1)
+      const legacyRange = root.querySelector<HTMLInputElement>(
+        'input[data-role="range"][aria-hidden="true"]:not([part="track"])',
+      )
+      const legacyNum = root.querySelector<HTMLInputElement>(
+        'input[data-role="num"][aria-hidden="true"]:not([part="input"])',
+      )
+      expect(legacyRange).toBe(before.legacyRangeRef)
+      expect(legacyNum).toBe(before.legacyNumRef)
+
+      // 收养后的把手响应键盘：Shift+ArrowRight 组件大步接管（跨引擎确定），aria/事件/数字框联动
+      const inputEvents: unknown[] = []
+      const changeEvents: Array<{ value: number | number[] }> = []
+      before.el.addEventListener('oas-input', (e) => inputEvents.push((e as CustomEvent).detail))
+      before.el.addEventListener('oas-change', (e) =>
+        changeEvents.push((e as CustomEvent<{ value: number | number[] }>).detail),
+      )
+      thumbs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }))
+      expect(thumbs[0]!.getAttribute('aria-valuenow')).toBe(String(f.afterBigStep))
+      expect(changeEvents.map((d) => d.value)).toEqual([f.changeDetail])
+      // applyKeyboardValue 每次按键派发恰好一次 input + 一次 change（完整确认语义）
+      expect(inputEvents).toHaveLength(1)
+      // show-input 场景：收养后的数字框联动更新
+      if (f.attrs['show-input'] !== undefined) {
+        expect(numInputs[0]!.value).toBe(String(f.afterBigStep))
+      }
+    })
+  }
+
+  it('无属性水合：缺省值取 0（aria-valuenow/气泡与 SSR 快照一致，不走浏览器中点复位）', () => {
+    const snap = captureSnapshot({})
+    const { el } = upgradeFromSnapshot({}, snap)
+    const r = el.shadowRoot!.querySelector<HTMLInputElement>('input[part="track"]')!
+    expect(r.value).toBe('0')
+    expect(r.getAttribute('aria-valuenow')).toBe('0')
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.thumb-tip')!.textContent).toBe('0')
+    expect(el.value).toBe(0)
+  })
+
+  it('reverse 单把手收养后：ArrowLeft 沿视觉方向增值（收养的 keydown 监听生效）', () => {
+    const attrs = { value: '30', reverse: '' }
+    const snap = captureSnapshot(attrs)
+    const { el } = upgradeFromSnapshot(attrs, snap)
+    const r = el.shadowRoot!.querySelector<HTMLInputElement>('input[part="track"]')!
+    r.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    expect(r.value).toBe('31')
+    expect(r.getAttribute('aria-valuenow')).toBe('31')
+  })
+
+  it('快照缺关键结构（无 thumb-overlays）时回退 render() 全量重建，功能正常', () => {
+    const el = new OASSlider()
+    el.shadowRoot!.innerHTML =
+      `<meta data-oas-ssr="oas-slider" data-oas-ssr-v="${SSR_SNAPSHOT_VERSION}">` +
+      '<div class="wrap" part="wrap"><div class="track-wrap" part="track-wrap"><div class="track-inputs" part="track-inputs"></div></div></div>'
+    document.body.appendChild(el)
+    // 缺 thumb-overlays / inputs 容器 → hydrate 返回 false → render 重建（指纹被消费）
+    expect(el.shadowRoot!.querySelector('meta[data-oas-ssr]')).toBeNull()
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="thumb-overlays"]')?.className).toBe('thumb-overlays')
+    expect(el.shadowRoot!.querySelectorAll('input[part="track"]').length).toBe(1)
+    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[part="track"]')!.value).toBe('0')
+  })
+
+  it('缺省 value（CSR）：单把手取 0，aria-valuenow 与气泡一致（不触发浏览器中点复位语义）', () => {
+    const el = mount()
+    const r = el.shadowRoot!.querySelector<HTMLInputElement>('input[part="track"]')!
+    expect(r.value).toBe('0')
+    expect(r.getAttribute('aria-valuenow')).toBe('0')
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.thumb-tip')!.textContent).toBe('0')
+  })
+
+  it('缺省 value + min=10：缺省夹取到 min（不落原生 (min+max)/2 = 55）', () => {
+    const el = mount({ min: '10' })
+    const r = el.shadowRoot!.querySelector<HTMLInputElement>('input[part="track"]')!
+    expect(r.value).toBe('10')
+    expect(r.getAttribute('aria-valuenow')).toBe('10')
   })
 })

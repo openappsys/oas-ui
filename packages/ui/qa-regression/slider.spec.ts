@@ -1,7 +1,172 @@
 // 复核回归：slider——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up, defocus } from './helpers'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { up, defocus, captureConsole, expectConsoleClean } from './helpers'
+import { renderToString } from '../../ssr/src/index.js'
+
+// —— SSR DSD 真水合回归的浏览器侧产物 ——
+// packages/ui/dist/form/slider/index.js（watch 实时更新的 per-component 产物）打成自包含
+// 单文件 ESM。不能直连 dist/cdn.js：它是独立全量构建产物、不在 dev watch 覆盖范围，
+// 直连会把陈旧代码送进浏览器（假失败）。产物放系统临时目录不入仓库；spec 内联构建
+// 一次（每 worker 进程各一次，slider 单入口约 0.2s）——ssr-dsd.spec.ts 同款模式。
+const REPO_ROOT = resolve(import.meta.dirname, '..', '..', '..')
+const BUNDLE_DIR = join(tmpdir(), 'opencode', 'oas-slider-dsd-e2e')
+
+function buildSliderBundle(): string {
+  const entry = join(REPO_ROOT, 'packages', 'ui', 'dist', 'form', 'slider', 'index.js')
+  if (!existsSync(entry)) {
+    throw new Error(`[slider-dsd] 缺少 ${entry}：请先执行 pnpm --filter @oas-ui/ui build 再跑 e2e`)
+  }
+  const viteCli = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
+  if (!existsSync(viteCli)) throw new Error(`[slider-dsd] 未找到 vite CLI：${viteCli}`)
+  mkdirSync(BUNDLE_DIR, { recursive: true })
+  // 按 worker 进程隔离产物文件，规避并发写同名文件
+  const bundlePath = join(BUNDLE_DIR, `slider-${process.pid}.js`)
+  const cfgPath = join(BUNDLE_DIR, `vite.slider-${process.pid}.config.mjs`)
+  const cfg = [
+    'export default {',
+    `  root: ${JSON.stringify(REPO_ROOT.replaceAll('\\', '/'))},`,
+    '  configFile: false,',
+    "  logLevel: 'silent',",
+    '  build: {',
+    `    lib: { entry: ${JSON.stringify(entry.replaceAll('\\', '/'))}, formats: ['es'], fileName: () => ${JSON.stringify(`slider-${process.pid}.js`)} },`,
+    `    outDir: ${JSON.stringify(BUNDLE_DIR.replaceAll('\\', '/'))},`,
+    '    emptyOutDir: false,',
+    '    minify: false,',
+    '    sourcemap: false,',
+    '  },',
+    '}',
+  ].join('\n')
+  writeFileSync(cfgPath, cfg, 'utf8')
+  const r = spawnSync(process.execPath, [viteCli, 'build', '--config', cfgPath], { encoding: 'utf8' })
+  if (r.status !== 0 || !existsSync(bundlePath)) {
+    throw new Error(`[slider-dsd] vite 单文件 bundle 构建失败（status=${r.status}）：\n${r.stdout}\n${r.stderr}`)
+  }
+  return bundlePath
+}
+
+const sliderBundlePath = buildSliderBundle()
+
+/**
+ * SSR DSD 真水合回归：渲染器在测试侧预渲染 DSD 页面（page.route 直出）+ 实时产物 bundle 升级。
+ * 验证两件事（对应水合收养与缺省值两个缺陷）：
+ *   1. 升级后真水合收养 SSR 既有把手/气泡/兼容槽——不出现两份 role="slider" / 两份 .thumb-tip；
+ *   2. 无 value 属性时缺省值 0（aria-valuenow='0'、气泡 '0'）——不是真实浏览器对
+ *      input[type=range] 赋空串触发的 (min+max)/2 中点复位 50。
+ */
+async function gotoSsrPage(page: import('@playwright/test').Page, attrs: Record<string, string>) {
+  const dsd = await renderToString('oas-slider', attrs, '')
+  const html =
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<style>html, body { margin: 0; padding: 0; }</style></head><body>${dsd}` +
+    `<script type="module">import '/__oas_slider_bundle__/bundle.js'; window.__oasSliderReady = true</script></body></html>`
+  await page.route('**/__oas_slider_ssr__', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  )
+  await page.route('**/__oas_slider_bundle__/**', (route) =>
+    route.fulfill({ path: sliderBundlePath, contentType: 'text/javascript; charset=utf-8' }),
+  )
+  await page.goto('/__oas_slider_ssr__', { waitUntil: 'domcontentloaded' })
+  // 等 bundle 加载 + upgrade + 真水合完成（SSR 指纹被消费 = hydrate 接管或回退 render 均已完成）
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('oas-slider')
+      return (
+        (window as unknown as { __oasSliderReady?: boolean }).__oasSliderReady === true &&
+        customElements.get('oas-slider') != null &&
+        el?.shadowRoot != null &&
+        el.shadowRoot.querySelector('meta[data-oas-ssr]') == null
+      )
+    },
+    null,
+    { timeout: 15000 },
+  )
+}
+
+test('slider SSR DSD 水合：收养不重建 + 缺省值 0（非浏览器中点复位 50）+ 真实键盘可用', async ({ page }) => {
+  captureConsole(page)
+  await gotoSsrPage(page, {})
+  const r = await page.evaluate(() => {
+    const root = document.querySelector('oas-slider')!.shadowRoot!
+    const tracks = [...root.querySelectorAll<HTMLInputElement>('input[part="track"]')]
+    return {
+      tracks: tracks.length,
+      tips: [...root.querySelectorAll<HTMLElement>('.thumb-tip')].map((t) => t.textContent),
+      ariaNow: tracks[0]?.getAttribute('aria-valuenow'),
+      value: tracks[0]?.value,
+      legacyRange: root.querySelectorAll('input[data-role="range"][aria-hidden="true"]').length,
+      legacyNum: root.querySelectorAll('input[data-role="num"][aria-hidden="true"]').length,
+      fillPct: root.querySelector<HTMLElement>('.fill')?.dataset.pct,
+    }
+  })
+  expect(r.tracks, '水合后可聚焦把手恰 1 个（SSR 节点 + 重复创建 = 2 即缺陷）').toBe(1)
+  expect(r.tips, '值气泡恰 1 个且文本为 0').toEqual(['0'])
+  expect(r.ariaNow, 'aria-valuenow 缺省 0').toBe('0')
+  expect(r.value, '把手 value 缺省 0（真实浏览器不能落中点 50）').toBe('0')
+  expect(r.legacyRange, 'range 兼容槽恰 1 份').toBe(1)
+  expect(r.legacyNum, 'num 兼容槽恰 1 份').toBe(1)
+  expect(r.fillPct).toBe('0')
+
+  // 真实键盘 ArrowRight（信任事件 → 原生步进 0→1 → input 事件 → 组件联动）：
+  // 页面可见反馈 = aria-valuenow / value / 填充宽度 / 宿主 value 属性同步更新
+  await page.evaluate(() => {
+    const input = document
+      .querySelector('oas-slider')!
+      .shadowRoot!.querySelector<HTMLInputElement>('input[part="track"]')!
+    input.focus()
+  })
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('oas-slider')
+        ?.shadowRoot?.querySelector<HTMLInputElement>('input[part="track"]')
+        ?.getAttribute('aria-valuenow') === '1',
+    null,
+    { timeout: 5000 },
+  )
+  const after = await page.evaluate(() => {
+    const el = document.querySelector('oas-slider')!
+    const root = el.shadowRoot!
+    return {
+      value: root.querySelector<HTMLInputElement>('input[part="track"]')!.value,
+      fillPct: root.querySelector<HTMLElement>('.fill')!.dataset.pct,
+      hostAttr: el.getAttribute('value'),
+    }
+  })
+  expect(after.value).toBe('1')
+  expect(after.fillPct, '填充区随值推进（可见反馈）').toBe('1')
+  expect(after.hostAttr, '宿主 value 属性同步').toBe('1')
+  await expectConsoleClean(page)
+})
+
+test('slider SSR DSD 水合（value=30）：值保持 30、结构不重建、console 零告警', async ({ page }) => {
+  captureConsole(page)
+  await gotoSsrPage(page, { value: '30' })
+  const r = await page.evaluate(() => {
+    const root = document.querySelector('oas-slider')!.shadowRoot!
+    const tracks = [...root.querySelectorAll<HTMLInputElement>('input[part="track"]')]
+    return {
+      tracks: tracks.length,
+      tips: [...root.querySelectorAll<HTMLElement>('.thumb-tip')].map((t) => t.textContent),
+      ariaNow: tracks[0]?.getAttribute('aria-valuenow'),
+      value: tracks[0]?.value,
+      fillPct: root.querySelector<HTMLElement>('.fill')?.dataset.pct,
+    }
+  })
+  expect(r.tracks, '水合后把手恰 1 个').toBe(1)
+  expect(r.tips, '值气泡恰 1 个且文本为 30').toEqual(['30'])
+  expect(r.ariaNow).toBe('30')
+  expect(r.value, '真实浏览器中 SSR 把手 value 被同步回 30（而非序列化丢失后的中点）').toBe('30')
+  expect(r.fillPct).toBe('30')
+  await expectConsoleClean(page)
+})
 
 test('slider show-input：拖动滑块实时更新输入框、输入数字防抖后驱动滑块', async ({ page }) => {
   await page.goto('/components/slider.html', { waitUntil: 'domcontentloaded' })

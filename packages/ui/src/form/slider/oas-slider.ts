@@ -896,9 +896,52 @@ export class OASSlider extends OASElement {
     this.update()
   }
 
-  /** 真水合：校验 SSR 快照结构（轨道容器存在）后直接接管，跳过 shadow 重建 */
+  /**
+   * 真水合：校验 SSR 快照结构（轨道/视觉层/读数容器齐备且含既有把手）后，把快照节点收养进
+   * 实例数组并接管交互，跳过 shadow 重建。
+   *
+   * 关键：必须收养（而非只绑定轨道级事件）——实例数组为空时 update() 的懒创建逻辑
+   * （ensureThumbElements / ensureNumElements）会向快照容器再追加一整套把手/气泡/数字框/
+   * 兼容槽，水合后 DOM 出现两份 role="slider" 与两份值气泡。
+   */
   protected override hydrate(): boolean {
     if (!this.shadow.querySelector('[part="track-wrap"]')) return false
+    const inputs = this.shadow.querySelector<HTMLElement>('[part="track-inputs"]')
+    const overlays = this.shadow.querySelector<HTMLElement>('[part="thumb-overlays"]')
+    const nums = this.shadow.querySelector<HTMLElement>('[part="inputs"]')
+    // 快照缺任一容器（旧版本/损坏快照）→ 回退 render() 全量重建（保留既有回退契约）
+    if (!inputs || !overlays || !nums) return false
+    // 防御性清空缓存引用再按文档序收养（基类首连仅调一次 hydrate()，重连走 onReconnect()；
+    // 清空只防未来重复进入时叠加，不改变现有时序）
+    this.thumbs = []
+    this.overlays = []
+    this.numInputs = []
+    this.numSeps = []
+    // 把手：文档序收养 + 绑定把手级监听（与新建路径共用 bindThumb）
+    const ssrThumbs = inputs.querySelectorAll<HTMLInputElement>('input[part="track"]')
+    if (ssrThumbs.length === 0) return false
+    for (let i = 0; i < ssrThumbs.length; i++) {
+      const r = ssrThumbs[i]!
+      this.thumbs.push(r)
+      this.bindThumb(r, i)
+    }
+    // 自定义视觉层（值气泡）与读数分隔符
+    for (const ov of overlays.querySelectorAll<HTMLElement>('.custom-thumb')) this.overlays.push(ov)
+    for (const sep of nums.querySelectorAll<HTMLElement>('[part="input-sep"]')) this.numSeps.push(sep)
+    // 读数数字框：文档序收养 + 绑定输入框级监听（与新建路径共用 bindNumInput）
+    const ssrNums = nums.querySelectorAll<HTMLInputElement>('input[part="input"]')
+    for (let i = 0; i < ssrNums.length; i++) {
+      const input = ssrNums[i]!
+      this.numInputs.push(input)
+      this.bindNumInput(input, i)
+    }
+    // 兼容槽收养：SSR 快照已含隐藏槽位时直接接管，避免 ensureLegacySlots() 再建第二份
+    this.legacyRangeSlot = inputs.querySelector<HTMLInputElement>(
+      'input[data-role="range"][aria-hidden="true"]:not([part="track"])',
+    )
+    this.legacyNumSlot = nums.querySelector<HTMLInputElement>(
+      'input[data-role="num"][aria-hidden="true"]:not([part="input"])',
+    )
     this.bind()
     return true
   }
@@ -994,7 +1037,15 @@ export class OASSlider extends OASElement {
         r.value = String(values[i]!)
       } else {
         const raw = this.getAttr('value', '')
-        const shown = raw === '' ? '' : markMode ? String(this.snapToMark(Number(raw))) : raw
+        // 缺省值语义：无 value 属性时取 0（与 get value() 缺省一致）并夹取到 [min,max]。
+        // 不能赋 ''：真实浏览器对 input[type=range] 赋空串按 (min+max)/2 复位为中点
+        // （0..100 → 50），与 SSR/happy-dom（保持 '' → 气泡算 0）分叉，首帧值不一致
+        const shown =
+          raw === ''
+            ? String(clampNum(Number(this.getAttr('value', '0')) || 0, min, max))
+            : markMode
+              ? String(this.snapToMark(Number(raw)))
+              : raw
         if (r.value !== shown) r.value = shown
       }
       r.setAttribute('aria-valuenow', r.value)
@@ -1158,9 +1209,7 @@ export class OASSlider extends OASElement {
       r.type = 'range'
       r.setAttribute('part', 'track')
       r.dataset.role = 'range'
-      r.addEventListener('input', () => this.onThumbInput(i, false))
-      r.addEventListener('change', () => this.onThumbInput(i, true))
-      r.addEventListener('keydown', (e) => this.handleKeydown(e as KeyboardEvent))
+      this.bindThumb(r, i)
       inputs.appendChild(r)
       this.thumbs.push(r)
 
@@ -1213,16 +1262,28 @@ export class OASSlider extends OASElement {
       input.type = 'number'
       input.setAttribute('part', 'input')
       input.dataset.role = 'num'
-      input.addEventListener('input', () => this.scheduleCommit(i))
-      input.addEventListener('change', () => {
-        this.cancelDebounce()
-        this.commitFromNumber(i, true)
-      })
-      // 读数区 scrub（像素锚定计步）：按下记录锚点，横移 ≥1 个计步单位激活
-      input.addEventListener('pointerdown', (e) => this.beginNumScrub(i, e as PointerEvent))
+      this.bindNumInput(input, i)
       box.appendChild(input)
       this.numInputs.push(input)
     }
+  }
+
+  /** 把手级监听绑定（ensureThumbElements 新建与 hydrate 收养共用同一路径，零行为漂移） */
+  private bindThumb(r: HTMLInputElement, i: number): void {
+    r.addEventListener('input', () => this.onThumbInput(i, false))
+    r.addEventListener('change', () => this.onThumbInput(i, true))
+    r.addEventListener('keydown', (e) => this.handleKeydown(e as KeyboardEvent))
+  }
+
+  /** 数值输入框级监听绑定（ensureNumElements 新建与 hydrate 收养共用同一路径，零行为漂移） */
+  private bindNumInput(input: HTMLInputElement, i: number): void {
+    input.addEventListener('input', () => this.scheduleCommit(i))
+    input.addEventListener('change', () => {
+      this.cancelDebounce()
+      this.commitFromNumber(i, true)
+    })
+    // 读数区 scrub（像素锚定计步）：按下记录锚点，横移 ≥1 个计步单位激活
+    input.addEventListener('pointerdown', (e) => this.beginNumScrub(i, e as PointerEvent))
   }
 
   /** 受控值解析（多把手）：数组 → 逐个刻度吸附/夹取 → 升序 */
