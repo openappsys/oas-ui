@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { stableHash36 } from '../../shared/stable-id.js'
 import { mountOverlayPortal, type OverlayPortalSession } from '../../shared/overlay-portal.js'
 import { registerOverlayLayer } from '../../shared/overlay-z.js'
@@ -663,6 +664,8 @@ export class OASCommand extends OASElement {
    */
   private visibleSig = ''
   private searchQuery = ''
+  /** IME 组合态标记：防 Safari 确认候选的 Enter 已置 isComposing=false 但 compositionend 未派发时误执行命令 */
+  private composing = false
   private wasOpen = false
   /** 级联静默收起标记：closeSilent() 期间置位，onClose 跳过 open-change 与 previousFocus 抢焦 */
   private suppressCloseEffects = false
@@ -856,6 +859,12 @@ export class OASCommand extends OASElement {
     this.footerSlotEl?.addEventListener('slotchange', () => this.syncFooter())
     this.emptySlotEl?.addEventListener('slotchange', () => {
       if (this.emptyEl && !this.emptyEl.hidden) this.showEmpty(this.searchQuery.trim())
+    })
+    this.searchEl?.addEventListener('compositionstart', () => {
+      this.composing = true
+    })
+    this.searchEl?.addEventListener('compositionend', () => {
+      this.composing = false
     })
     this.searchEl?.addEventListener('keydown', (e) => this.handleSearchKey(e as KeyboardEvent))
     // 点击遮罩空白处关闭
@@ -1315,6 +1324,8 @@ export class OASCommand extends OASElement {
   // ==================== 键盘操作 ====================
 
   private handleSearchKey(e: KeyboardEvent): void {
+    // IME 组合态：方向键/Enter 留给输入法候选窗，不拦截、不移动高亮、不执行命令
+    if (isImeKeyEvent(e) || this.composing) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       this.moveActive(1)

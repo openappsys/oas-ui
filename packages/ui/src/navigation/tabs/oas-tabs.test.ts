@@ -1352,6 +1352,39 @@ describe('OASTabs', () => {
       expect(tabNew.querySelector('.tab-label')!.textContent).toBe('重命名后')
     })
 
+    it('IME 组合态 Enter 不提交页签重命名且不 preventDefault，组合结束后恢复', async () => {
+      const el = mountEditable()
+      const details: unknown[] = []
+      el.addEventListener('oas-rename', (e) => details.push((e as CustomEvent).detail))
+      const tabA = el.shadowRoot!.querySelector<HTMLElement>('[role="tab"][data-value="a"]')!
+      tabA.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      const input = tabA.querySelector('.tab-rename-input') as HTMLInputElement
+      input.value = '中文页签'
+
+      input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      const composingEv = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      input.dispatchEvent(composingEv)
+      expect(composingEv.defaultPrevented).toBe(false)
+      const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+      input.dispatchEvent(legacyEv)
+      expect(legacyEv.defaultPrevented).toBe(false)
+      expect(details).toEqual([])
+      expect(tabA.querySelector('.tab-rename-input'), '组合态 Enter 不得退出重命名').toBeInstanceOf(HTMLInputElement)
+
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+      const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      input.dispatchEvent(normalEv)
+      expect(normalEv.defaultPrevented).toBe(true)
+      await Promise.resolve()
+      expect(details).toEqual([{ value: 'a', label: '中文页签' }])
+    })
+
     it('Esc 取消重命名，不派发事件', async () => {
       const el = mountEditable()
       let fired = 0

@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { devWarn } from '../../shared/dev-warn.js'
 import { closePath } from '@oas-ui/icons/icons/close'
 import { searchPath } from '@oas-ui/icons/icons/search'
@@ -231,6 +232,8 @@ export class OASSearchBar extends OASElement {
   private leadEl: HTMLElement | null = null
   /** 面板展开态（聚焦驱动；Esc / 取消收起后重新聚焦才再展开） */
   private panelOpen = false
+  /** IME 组合态标记：防 Safari 确认候选的 Enter 已置 isComposing=false 但 compositionend 未派发时误搜索 */
+  private composing = false
 
   // -------------------------------------------------------------------------
   // property 通道
@@ -298,6 +301,8 @@ export class OASSearchBar extends OASElement {
     }
 
     this.inputEl?.addEventListener('input', this.onInput)
+    this.inputEl?.addEventListener('compositionstart', this.onCompositionStart)
+    this.inputEl?.addEventListener('compositionend', this.onCompositionEnd)
     this.inputEl?.addEventListener('keydown', this.onKeydown)
     this.inputEl?.addEventListener('focus', this.onFocus)
     this.inputEl?.addEventListener('blur', this.onBlur)
@@ -396,9 +401,20 @@ export class OASSearchBar extends OASElement {
     this.emit('input', { value: raw } satisfies SearchDetail)
   }
 
+  private readonly onCompositionStart = (): void => {
+    this.composing = true
+  }
+
+  private readonly onCompositionEnd = (): void => {
+    this.composing = false
+  }
+
   private readonly onKeydown = (e: Event): void => {
-    const key = (e as KeyboardEvent).key
+    const ke = e as KeyboardEvent
+    const key = ke.key
     if (key === 'Enter') {
+      // IME 组合态确认候选：不 preventDefault、不触发搜索，让候选词正常上屏
+      if (isImeKeyEvent(ke) || this.composing) return
       e.preventDefault()
       this.fireSearch()
       return

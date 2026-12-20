@@ -284,6 +284,38 @@ describe('OASToolbar 属性增强', () => {
     expect(host.shadowRoot!.activeElement).toBe(inner)
   })
 
+  it('oas-toolbar-input：IME 组合态 Enter 不提交 oas-change 且不 preventDefault，组合结束后恢复', () => {
+    const el = mount('<oas-toolbar-input value="筛选词"></oas-toolbar-input>')
+    const host = el.querySelector('oas-toolbar-input')!
+    const inner = host.shadowRoot!.querySelector('input') as HTMLInputElement
+    const details: unknown[] = []
+    host.addEventListener('oas-change', (e) => details.push((e as CustomEvent).detail))
+
+    inner.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const composingEv = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    inner.dispatchEvent(composingEv)
+    expect(composingEv.defaultPrevented).toBe(false)
+    const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+    inner.dispatchEvent(legacyEv)
+    expect(legacyEv.defaultPrevented).toBe(false)
+    const safariEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    inner.dispatchEvent(safariEv)
+    expect(safariEv.defaultPrevented).toBe(false)
+    expect(details).toEqual([])
+
+    inner.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    inner.dispatchEvent(normalEv)
+    expect(normalEv.defaultPrevented).toBe(true)
+    expect(details).toEqual([{ value: '筛选词' }])
+  })
+
   it('焦点在 oas-toolbar-toggle 内部时方向键不移动工具栏焦点（复合组件接管）', () => {
     const el = mount(
       '<oas-toolbar-toggle items=\'[{"label":"A","value":"a"},{"label":"B","value":"b"}]\'></oas-toolbar-toggle><button>一</button>',

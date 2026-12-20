@@ -1,4 +1,5 @@
 import type { ReactiveController } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import type { OASTabPanel } from './oas-tab-panel.js'
 import type { TabsManagerCapability } from './oas-tabs.js'
 import { addOutsideDismiss, removeOutsideDismiss } from '../../shared/outside-dismiss.js'
@@ -307,7 +308,11 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
     labelEl.replaceWith(input)
     input.focus()
     input.select()
+    let finished = false
     const finish = (commit: boolean): void => {
+      // 真实浏览器 Enter 提交重建 tablist 移除聚焦 input 会同步触发 blur，幂等守卫防二次提交
+      if (finished) return
+      finished = true
       const newLabel = input.value.trim()
       if (commit && newLabel && newLabel !== original) {
         panel.setAttribute('label', newLabel)
@@ -320,6 +325,8 @@ export class TabsManagerController implements ReactiveController, TabsManagerCap
       const k = e as KeyboardEvent
       k.stopPropagation()
       if (k.key === 'Enter') {
+        // IME 组合态确认候选不提交重命名、不 preventDefault
+        if (isImeKeyEvent(k)) return
         k.preventDefault()
         finish(true)
       } else if (k.key === 'Escape') {

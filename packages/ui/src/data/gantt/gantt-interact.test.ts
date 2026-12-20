@@ -191,6 +191,40 @@ describe('OASGantt 多选 / 行内重命名 / 键盘重排 / 连线键盘', () =
     expect(shadowOf(el).querySelector('.rename-input')).toBeNull()
   })
 
+  it('行内重命名 IME 组合态 Enter 不提交任务改名且不 preventDefault，组合结束后恢复', () => {
+    const el = mount({ tasks: TASKS })
+    let changed = 0
+    el.addEventListener('oas-tasks-change', () => changed++)
+    const name = shadowOf(el).querySelector<HTMLElement>('.row-name[data-key="x"] .name')!
+    name.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }))
+    const input = shadowOf(el).querySelector<HTMLInputElement>('.rename-input')!
+    input.value = '中文候选'
+
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const composingEv = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(composingEv)
+    expect(composingEv.defaultPrevented).toBe(false)
+    const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+    input.dispatchEvent(legacyEv)
+    expect(legacyEv.defaultPrevented).toBe(false)
+    expect(changed).toBe(0)
+    expect(el.tasks.find((t) => t.id === 'x')!.name).toBe('X')
+    expect(shadowOf(el).querySelector('.rename-input'), '组合态 Enter 不得退出编辑态').toBeInstanceOf(HTMLInputElement)
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(normalEv)
+    expect(normalEv.defaultPrevented).toBe(true)
+    expect(el.tasks.find((t) => t.id === 'x')!.name).toBe('中文候选')
+    expect(changed).toBe(1)
+  })
+
   it('连线键盘：命中路径聚焦 + Enter 删除依赖', () => {
     const el = mount({
       tasks: JSON.stringify([

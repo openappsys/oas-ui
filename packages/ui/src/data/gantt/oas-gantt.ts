@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { parseJsonArray } from '../../shared/json-array.js'
 import {
   formatToken,
@@ -4127,6 +4128,8 @@ export class OASGantt extends OASElement {
     input.addEventListener('keydown', (e) => {
       e.stopPropagation()
       if (e.key === 'Enter') {
+        // IME 组合态确认候选不提交重命名、不 preventDefault
+        if (isImeKeyEvent(e)) return
         e.preventDefault()
         finish(true)
       } else if (e.key === 'Escape') {

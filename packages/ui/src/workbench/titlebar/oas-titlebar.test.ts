@@ -262,6 +262,38 @@ describe('OASTitlebar 文档井（editable）', () => {
     expect(docInput(el).value).toBe('外部新标题')
   })
 
+  it('IME 组合态 Enter 不提交文档标题且不 preventDefault，组合结束后恢复', () => {
+    const el = mount({ attrs: { title: '旧标题', editable: '' } })
+    const input = docInput(el)
+    const events: Array<{ title: string }> = []
+    el.addEventListener('oas-title-change', (e) => events.push((e as CustomEvent).detail))
+    input.value = '中文标题'
+
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const composingEv = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(composingEv)
+    expect(composingEv.defaultPrevented).toBe(false)
+    const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+    input.dispatchEvent(legacyEv)
+    expect(legacyEv.defaultPrevented).toBe(false)
+    const safariEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(safariEv)
+    expect(safariEv.defaultPrevented).toBe(false)
+    expect(events).toEqual([])
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(normalEv)
+    expect(normalEv.defaultPrevented).toBe(true)
+    expect(events).toEqual([{ title: '中文标题' }])
+  })
+
   it('Esc 取消：恢复 input 值为缓存标题、零事件、无属性变化', () => {
     const el = mount({ attrs: { title: '原标题', editable: '' } })
     const events: unknown[] = []

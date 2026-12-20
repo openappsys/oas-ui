@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { isRtl } from '../../shared/direction.js'
 import { normalizeSizeStrict, ALL_SIZES } from '../../shared/size.js'
 // 注册 oas-virtual-list（OASVirtualList 仅作类型用，需裸 import 保住注册副作用）
@@ -2075,6 +2076,8 @@ export class OASTree extends OASElement {
     input.setAttribute('aria-label', this.acc.labelOf(node))
     input.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
+        // IME 组合态确认候选不提交重命名、不 preventDefault
+        if (isImeKeyEvent(e)) return
         e.preventDefault()
         e.stopPropagation()
         if (this.rename) this.rename.value = input.value

@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 
 const STYLE = `
 :host {
@@ -85,6 +86,8 @@ export class OASToolbarInput extends OASElement {
   }
 
   private input: HTMLInputElement | null = null
+  /** IME 组合态标记：防 Safari 确认候选的 Enter 已置 isComposing=false 但 compositionend 未派发时误提交 */
+  private composing = false
 
   /** 纯函数：SSR 快照与客户端渲染共用同一份模板，保证两路径结构严格一致 */
   private template(): string {
@@ -100,8 +103,15 @@ export class OASToolbarInput extends OASElement {
     this.input?.addEventListener('input', () => {
       this.emit('input', { value: this.input!.value })
     })
+    this.input?.addEventListener('compositionstart', () => {
+      this.composing = true
+    })
+    this.input?.addEventListener('compositionend', () => {
+      this.composing = false
+    })
     this.input?.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
+        if (isImeKeyEvent(e) || this.composing) return
         e.preventDefault()
         this.emit('change', { value: this.input!.value })
       }

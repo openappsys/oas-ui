@@ -1437,6 +1437,38 @@ describe('OASTree 节点重命名（can-rename / 双击 or F2 内联编辑）', 
     expect(label.textContent).toBe('节点 A')
   })
 
+  it('IME 组合态 Enter 不提交节点重命名且不 preventDefault，组合结束后恢复', () => {
+    const el = mount({ 'can-rename': '', data: CASCADE_DATA })
+    const details: unknown[] = []
+    el.addEventListener('oas-node-rename', (e: Event) => details.push((e as CustomEvent).detail))
+    dblClickLabel(el, 0)
+    const input = renameInputOf(el)!
+    input.value = '中文节点'
+
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const composingEv = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(composingEv)
+    expect(composingEv.defaultPrevented).toBe(false)
+    const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+    input.dispatchEvent(legacyEv)
+    expect(legacyEv.defaultPrevented).toBe(false)
+    expect(details).toEqual([])
+    expect(renameInputOf(el), '组合态 Enter 不得退出重命名').toBeInstanceOf(HTMLInputElement)
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(normalEv)
+    expect(normalEv.defaultPrevented).toBe(true)
+    expect(details).toEqual([{ key: 'a', label: '中文节点', oldLabel: '节点 A' }])
+    expect(renameInputOf(el)).toBeNull()
+  })
+
   it('宿主受控：监听 oas-node-rename 更新 data 后行内显示新 label', () => {
     const el = mount({ 'can-rename': '', data: CASCADE_DATA })
     el.addEventListener('oas-node-rename', (e: Event) => {

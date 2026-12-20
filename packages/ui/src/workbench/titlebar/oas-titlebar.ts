@@ -1,4 +1,5 @@
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
 
@@ -306,6 +307,8 @@ export class OASTitlebar extends OASElement {
   private titleEl: HTMLElement | null = null
   private subtitleEl: HTMLElement | null = null
   private docInputEl: HTMLInputElement | null = null
+  /** IME 组合态标记：文档井为常驻 shadow input，防 Safari 确认候选 Enter 误提交标题 */
+  private composing = false
   private trailingWrapEl: HTMLElement | null = null
   private winBtns = new Map<TitlebarWindowAction, HTMLButtonElement>()
 
@@ -355,9 +358,16 @@ export class OASTitlebar extends OASElement {
       }
     }
     // 文档井：Enter/blur 提交、Esc 取消（回滚 + 零事件）
+    this.docInputEl?.addEventListener('compositionstart', () => {
+      this.composing = true
+    })
+    this.docInputEl?.addEventListener('compositionend', () => {
+      this.composing = false
+    })
     this.docInputEl?.addEventListener('keydown', (e) => {
       const ke = e as KeyboardEvent
       if (ke.key === 'Enter') {
+        if (isImeKeyEvent(ke) || this.composing) return
         ke.preventDefault()
         this.commitDocTitle()
       } else if (ke.key === 'Escape') {

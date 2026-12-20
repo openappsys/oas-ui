@@ -1,5 +1,6 @@
 import { escapeText } from '@oas-ui/core/escape'
 import { OASElement } from '@oas-ui/core/oas-element'
+import { isImeKeyEvent } from '@oas-ui/core/ime'
 import { normalizeSizeStrict, ALL_SIZES, type OasSize } from '../../shared/size.js'
 import { isRtl } from '../../shared/direction.js'
 import { devWarn } from '../../shared/dev-warn.js'
@@ -675,6 +676,8 @@ export class OASPagination extends OASElement {
 
   private onJumperKeydown(e: KeyboardEvent, input: HTMLInputElement): void {
     if (e.key !== 'Enter') return
+    // IME 组合态确认候选不跳页、不清空输入框、不 preventDefault
+    if (isImeKeyEvent(e)) return
     const text = input.value.trim()
     if (text === '') return
     const raw = Number(text)

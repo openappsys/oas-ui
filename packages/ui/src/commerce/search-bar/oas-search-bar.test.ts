@@ -102,6 +102,38 @@ describe('oas-search-bar', () => {
     expect(detail).toHaveLength(1)
   })
 
+  it('IME 组合态 Enter 不 preventDefault 也不触发 oas-search，组合结束后正常 Enter 恢复', () => {
+    const el = mount({ value: '卫衣' })
+    const input = inputOf(el)
+    const detail: Array<Record<string, unknown>> = []
+    el.addEventListener('oas-search', (e) => detail.push((e as CustomEvent).detail))
+
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const composingEv = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(composingEv)
+    expect(composingEv.defaultPrevented, 'isComposing Enter 不得拦截候选上屏').toBe(false)
+    const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+    input.dispatchEvent(legacyEv)
+    expect(legacyEv.defaultPrevented, 'keyCode 229 Enter 不得拦截').toBe(false)
+    // Safari 确认候选的 Enter：isComposing 已为 false，但 compositionend 尚未派发
+    const safariEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(safariEv)
+    expect(safariEv.defaultPrevented, 'composing 标志位防住 Safari 时序漏防').toBe(false)
+    expect(detail).toEqual([])
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(normalEv)
+    expect(normalEv.defaultPrevented).toBe(true)
+    expect(detail).toEqual([{ value: '卫衣' }])
+  })
+
   it('搜索钮点击触发 oas-search；disabled 时输入与按钮禁用、不派发', () => {
     const el = mount({ value: '外套' })
     const detail: Array<Record<string, unknown>> = []

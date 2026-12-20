@@ -208,6 +208,37 @@ describe('OASPagination', () => {
     expect(el.getAttribute('current')).toBe('3')
   })
 
+  it('show-jumper：IME 组合态 Enter 不跳页且不 preventDefault，组合结束后恢复', () => {
+    const el = mount({ 'show-jumper': '', current: '1', total: '100' })
+    const input = jumperInput(el)
+    const details: unknown[] = []
+    el.addEventListener('oas-change', (e: Event) => details.push((e as CustomEvent).detail))
+    input.value = '3'
+
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    const composingEv = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(composingEv)
+    expect(composingEv.defaultPrevented).toBe(false)
+    const legacyEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    Object.defineProperty(legacyEv, 'keyCode', { value: 229 })
+    input.dispatchEvent(legacyEv)
+    expect(legacyEv.defaultPrevented).toBe(false)
+    expect(details).toEqual([])
+    expect(el.getAttribute('current')).toBe('1')
+    expect(input.value, '组合态 Enter 不得清空跳转输入框').toBe('3')
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const normalEv = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    input.dispatchEvent(normalEv)
+    expect(details).toEqual([{ page: 3, pageSize: 10 }])
+    expect(el.getAttribute('current')).toBe('3')
+  })
+
   it('show-jumper：越界输入夹取到 [1, 最大页]', () => {
     const el = mount({ 'show-jumper': '', current: '1' }) // total 100 / pageSize 10 → 10 页
     let details: unknown[] = []
