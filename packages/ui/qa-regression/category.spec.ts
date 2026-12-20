@@ -77,7 +77,9 @@ test('category 面板与树重建后焦点保留（返回 / 宫格进入 / 树�
   expect(afterBack.isBack).toBe(false)
 })
 
-// RTL 回归：展开箭头硬编码 '›' + rotate(90deg) 时未镜像，方向暗示与阅读方向相反
+// RTL 回归：展开箭头硬编码 '›' + rotate(90deg) 时未镜像，方向暗示与阅读方向相反。
+// 现实现：装饰字形隔离（direction:ltr + unicode-bidi:isolate 阻断 UA 双向自动镜像），
+// RTL 折叠态由 CSS 水平镜像 scaleX(-1) 指向左侧——不再 rotate(180deg)（与 UA 镜像叠加双重翻转）
 test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ page }) => {
   await page.goto('/components/category.html', { waitUntil: 'domcontentloaded' })
   await up(page, 'oas-category#category-demo')
@@ -87,6 +89,8 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
     m: Matrix2D | null
     running: boolean
     durationMs: number
+    /** 有效书写方向：RTL 下必须为 'ltr'（字形隔离后由 CSS 水平翻转，防退回 rotate(180deg) 双重翻转） */
+    direction: string
   }
   await page.evaluate(() => {
     const el = document.querySelector('oas-category#category-demo')!
@@ -104,11 +108,11 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
       const durations = cs.transitionDuration.split(',').map(toMs)
       const delays = cs.transitionDelay.split(',').map(toMs)
       const durationMs = Math.max(0, ...durations.map((d, i) => d + (delays[i] ?? delays[0] ?? 0)))
-      if (cs.transform === 'none') return { m: [1, 0, 0, 1, 0, 0], running, durationMs }
+      if (cs.transform === 'none') return { m: [1, 0, 0, 1, 0, 0], running, durationMs, direction: cs.direction }
       const matrixBody = /^matrix\(([^)]+)\)$/.exec(cs.transform)?.[1]
       const parts = matrixBody?.split(',').map((s) => Number.parseFloat(s.trim()))
       const m = parts && parts.length === 6 && parts.every((n) => Number.isFinite(n)) ? parts : null
-      return { m, running, durationMs }
+      return { m, running, durationMs, direction: cs.direction }
     }
   })
   const readChevron = () =>
@@ -136,7 +140,8 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
           const angleMatch =
             target === 'identity'
               ? Math.abs(a - 1) <= EPS && Math.abs(d - 1) <= EPS
-              : Math.abs(a + 1) <= EPS && Math.abs(d + 1) <= EPS
+              : // RTL 折叠态：水平镜像 scaleX(-1)（a=-1, d=+1）——d=-1 是 rotate(180deg) 双重翻转旧实现
+                Math.abs(a + 1) <= EPS && Math.abs(d - 1) <= EPS && s.direction === 'ltr'
           const zeroOffDiag = Math.abs(b) <= EPS && Math.abs(c) <= EPS && Math.abs(e) <= EPS && Math.abs(f) <= EPS
           if (!angleMatch || !zeroOffDiag || s.running) {
             stableCount = 0
@@ -159,7 +164,7 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
     el.shadowRoot!.querySelector<HTMLElement>('.node[aria-expanded="true"]')!.click()
   })
   const ltr = await waitSettledMatrix('identity', false)
-  // dir 不在 observedAttributes 内：切 dir 不重建树，同一 chevron 节点发生 0° → 180° 过渡
+  // dir 不在 observedAttributes 内：切 dir 不重建树，同一 chevron 节点发生 0° → scaleX(-1) 水平镜像过渡
   await page.evaluate(() => {
     const el = document.querySelector('oas-category#category-demo')!
     el.setAttribute('dir', 'rtl')
@@ -168,7 +173,10 @@ test('category RTL：折叠箭头镜像（LTR 指右 / RTL 指左）', async ({ 
   expect(Math.abs(ltr[0] - 1), 'LTR 折叠箭头应无旋转（指向右侧）').toBeLessThanOrEqual(EPS)
   expect(Math.abs(ltr[3] - 1), 'LTR 折叠箭头纵向分量应为 1').toBeLessThanOrEqual(EPS)
   expect(Math.max(Math.abs(ltr[1]), Math.abs(ltr[2])), 'LTR 折叠箭头不应有斜切/旋转分量').toBeLessThanOrEqual(EPS)
-  expect(Math.abs(rtl[0] + 1), 'RTL 折叠箭头应旋转 180°（指向左侧）').toBeLessThanOrEqual(EPS)
-  expect(Math.abs(rtl[3] + 1), 'RTL 折叠箭头纵向分量应为 -1').toBeLessThanOrEqual(EPS)
+  expect(Math.abs(rtl[0] + 1), 'RTL 折叠箭头应水平镜像 scaleX(-1)（指向左侧）').toBeLessThanOrEqual(EPS)
+  expect(
+    Math.abs(rtl[3] - 1),
+    'RTL 折叠箭头纵向分量应为 +1（d=-1 即 rotate(180deg) 双重翻转旧实现）',
+  ).toBeLessThanOrEqual(EPS)
   expect(Math.max(Math.abs(rtl[1]), Math.abs(rtl[2])), 'RTL 折叠箭头不应有斜切/残余旋转分量').toBeLessThanOrEqual(EPS)
 })
