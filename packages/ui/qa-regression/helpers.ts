@@ -113,6 +113,21 @@ export interface DistRoutes {
 /** 同一 page 只注册一次路由（WeakMap 守卫，重复调用复用同一句柄，路由不叠加） */
 const distRoutesByPage = new WeakMap<Page, DistRoutes>()
 
+// 浏览器 ESM 模块图按 URL 字符串键控：同一磁盘文件若同时经无扩展名裸导入（@oas-ui/core/config-context
+// → /__qa_dist_core__/config-context）与带 .js 相对导入（./config-context.js → /__qa_dist_core__/config-context.js）
+// 加载，会被实例化成两份模块（两份 config-context consumers WeakMap、两份 i18n 注册表），而 Node/Vite
+// 按 package.json exports 归一到同一 .js 单例。fulfill 前统一把 4 个前缀的 @oas-ui/* 模块说明符补齐 .js。
+// 只匹配行首静态 import / export ... from 与动态 import() 调用，不改注释或字符串文案中的普通文本。
+const DIST_STATIC_SPEC_RE =
+  /^(\s*(?:import|export)\b[^'"\n]*?\bfrom\s*|\s*import\s*)(["'])(@oas-ui\/(?:ui|core|i18n|icons)\/[^"'\n]+?)\2/gm
+const DIST_DYNAMIC_SPEC_RE = /(\bimport\s*\(\s*)(["'])(@oas-ui\/(?:ui|core|i18n|icons)\/[^"'\n]+?)\2/g
+
+function normalizeDistSpecifiers(code: string): string {
+  const withJs = (_match: string, head: string, quote: string, spec: string): string =>
+    `${head}${quote}${spec.endsWith('.js') ? spec : `${spec}.js`}${quote}`
+  return code.replace(DIST_STATIC_SPEC_RE, withJs).replace(DIST_DYNAMIC_SPEC_RE, withJs)
+}
+
 /**
  * 为 @oas-ui/{ui,core,i18n,icons} 四包的 dist ESM 产物注册统一 URL 前缀路由
  * （/__qa_dist_{ui,core,i18n,icons}__/ 前缀 → 各包 dist 目录里的真实文件）。
@@ -123,8 +138,9 @@ const distRoutesByPage = new WeakMap<Page, DistRoutes>()
  * （目录名碰撞不得当文件 fulfill——目录路径会让 route.fulfill 抛错、整页模块图炸掉）；
  * 未命中返回 404 并记入 missing，防 importmap 未命中退化为静默超时。
  *
- * 同一 page 重复调用幂等：返回首次注册的同一句柄。可选 transformUi 对 ui 前缀的命中文件
- * 做源码改写后再 fulfill（无 importmap 页面把 @oas-ui/core/* 裸导入改写为同源路由用）。
+ * 同一 page 重复调用幂等：返回首次注册的同一句柄。可选 transformUi 先对 ui 前缀原始产物做调用方改写
+ * （如无 importmap 文档页把无扩展名 @oas-ui/core/<sub> 改写为同源 /__qa_dist_core__/<sub>.js——
+ * 须在补 .js 前执行，否则调用方的无扩展名匹配会落空），随后统一跑 normalizeDistSpecifiers 补齐 .js。
  */
 export async function routeDistModules(
   page: Page,
@@ -156,13 +172,9 @@ export async function routeDistModules(
         routes.missing.push(`${prefix}/${rel}`)
         return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing dist file: ${prefix}/${rel}` })
       }
-      if (transform) {
-        return route.fulfill({
-          body: transform(readFileSync(filePath, 'utf8')),
-          contentType: 'text/javascript; charset=utf-8',
-        })
-      }
-      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+      const raw = readFileSync(filePath, 'utf8')
+      const body = normalizeDistSpecifiers(transform ? transform(raw) : raw)
+      return route.fulfill({ body, contentType: 'text/javascript; charset=utf-8' })
     })
   }
   return routes

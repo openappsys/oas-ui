@@ -4,7 +4,7 @@
 // theme 写 data-theme 后子树 token 真实翻转、direction 写宿主 dir。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 test('config-provider size 注入：包裹内未显式设 size 的按钮跟随注入档位，显式 size 者不受影响', async ({ page }) => {
   await page.goto('/components/config-provider.html', { waitUntil: 'domcontentloaded' })
@@ -220,4 +220,120 @@ test('config-provider 主题 demo：System 点击与 Light 键盘操作有真实
     'rgb(255, 255, 255)',
   )
   expect(errors).toEqual([])
+})
+
+test('config-provider fixture：disabled / size / locale 运行时切换经 portal 即时下发（ESM 上下文单例）', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-config-provider id="cp" locale="en-US" size="small" disabled>` +
+      `<oas-input id="inp" value="hello"></oas-input>` +
+      `<oas-modal id="m" title="Settings"><p>Body</p></oas-modal>` +
+      `</oas-config-provider>`,
+    waitFor: ['oas-config-provider', 'oas-input', 'oas-modal'],
+  })
+  await page.evaluate(async () => {
+    // 运行时路由变量：TS 不对页面内路由路径做模块解析（真实文件由 routeDistModules 提供）
+    const enUrl: string = '/__qa_dist_i18n__/en.js'
+    const registryUrl: string = '/__qa_dist_i18n__/registry.js'
+    const [{ en }, { registerLocale }] = await Promise.all([
+      import(/* @vite-ignore */ enUrl) as Promise<{ en: { name: string; messages: Record<string, string> } }>,
+      import(/* @vite-ignore */ registryUrl) as Promise<{
+        registerLocale: (locale: { name: string; messages: Record<string, string> }) => void
+      }>,
+    ])
+    registerLocale(en)
+    document.querySelector('#cp')!.setAttribute('locale', 'en')
+    document.querySelector('#m')!.setAttribute('visible', '')
+  })
+  await page.waitForFunction(
+    () => document.querySelector('.oas-portal-modal')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    null,
+    { timeout: 5000 },
+  )
+
+  const readState = () =>
+    page.evaluate(() => {
+      const inp = document.querySelector('#inp')!
+      const inner = inp.shadowRoot!.querySelector<HTMLInputElement>('input')!
+      const modalRoot = document.querySelector('.oas-portal-modal')!.shadowRoot!
+      return {
+        inpDisabled: inner.disabled,
+        inpSize: inp.getAttribute('data-size'),
+        inpHeight: Math.round(inner.getBoundingClientRect().height),
+        cancel: modalRoot.querySelector('[part="cancel"]')?.textContent?.trim() ?? '',
+        ok: modalRoot.querySelector('[part="ok"]')?.textContent?.trim() ?? '',
+      }
+    })
+
+  const initial = await readState()
+  expect(initial.inpDisabled, '初始继承 provider disabled').toBe(true)
+  expect(initial.inpSize).toBe('small')
+  expect(initial.inpHeight).toBe(24)
+  expect({ cancel: initial.cancel, ok: initial.ok }, '初始 portal modal 按钮为英文').toEqual({
+    cancel: 'Cancel',
+    ok: 'OK',
+  })
+
+  await page.evaluate(() => {
+    const cp = document.querySelector('#cp')!
+    cp.removeAttribute('disabled')
+    cp.setAttribute('size', 'large')
+    cp.setAttribute('locale', 'zh-CN')
+  })
+  await expect
+    .poll(readState, { message: 'provider 属性变化经同一 config-context 实例即时通知子组件与 portal modal' })
+    .toEqual({ inpDisabled: false, inpSize: 'large', inpHeight: 40, cancel: '取消', ok: '确定' })
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m')?.hasAttribute('visible'), null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
+})
+
+test('config-provider fixture：动态注册 en 后切换 locale 命中同一 i18n 注册表（防双实例断链）', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    body:
+      `<oas-config-provider id="cp-locale" locale="zh-CN">` +
+      `<oas-modal id="m2" visible title="设置"><p>正文</p></oas-modal>` +
+      `</oas-config-provider>`,
+    waitFor: ['oas-config-provider', 'oas-modal'],
+  })
+  await page.waitForFunction(
+    () => document.querySelector('.oas-portal-modal')?.shadowRoot?.querySelector('.dialog[data-open]') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const readButtons = () =>
+    page.evaluate(() => {
+      const root = document.querySelector('.oas-portal-modal')!.shadowRoot!
+      return {
+        cancel: root.querySelector('[part="cancel"]')!.textContent!.trim(),
+        ok: root.querySelector('[part="ok"]')!.textContent!.trim(),
+      }
+    })
+  expect(await readButtons()).toEqual({ cancel: '取消', ok: '确定' })
+
+  await page.evaluate(async () => {
+    const enUrl: string = '/__qa_dist_i18n__/en.js'
+    const registryUrl: string = '/__qa_dist_i18n__/registry.js'
+    const [{ en }, { registerLocale }] = await Promise.all([
+      import(/* @vite-ignore */ enUrl) as Promise<{ en: { name: string; messages: Record<string, string> } }>,
+      import(/* @vite-ignore */ registryUrl) as Promise<{
+        registerLocale: (locale: { name: string; messages: Record<string, string> }) => void
+      }>,
+    ])
+    registerLocale(en)
+    document.querySelector('#cp-locale')!.setAttribute('locale', 'en-US')
+  })
+  await expect.poll(readButtons, { message: '动态 import 的 registerLocale 与组件 t() 共享同一注册表' }).toEqual({
+    cancel: 'Cancel',
+    ok: 'OK',
+  })
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#m2')?.hasAttribute('visible'), null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-modal') == null, null, { timeout: 5000 })
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })
