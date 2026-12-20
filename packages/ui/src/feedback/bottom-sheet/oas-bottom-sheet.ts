@@ -130,6 +130,7 @@ const STYLE = `
   max-height: none;
   background: transparent;
   box-shadow: none;
+  border-top: 0;
   border-radius: 0;
   padding-bottom: 0;
   z-index: auto;
@@ -158,7 +159,12 @@ const STYLE = `
   /* 软键盘底部让位：与拖拽的 transform 正交合成（iOS offset 型视口下把贴底面板抬回可视带底） */
   bottom: var(--oas-keyboard-inset, 0px);
   z-index: calc(var(--oas-z-index-base, 0) + var(--oas-z-modal, 1300) + 1);
+  /* 顶缘描边计入高度：内联/CSS max-height 封顶时外高精确不膨胀 1px */
+  box-sizing: border-box;
   background: var(--oas-color-bg);
+  /* 顶缘结构描边：暗色下底色与遮罩压暗背景接近、向上投影不可见，靠 token 描边保持面板辨识度；
+     仅顶缘外露（左右/底边贴视口不加边），passive 透传占位在上方规则重置为 0 */
+  border-top: 1px solid var(--oas-color-border);
   /* 磨砂玻璃接线（容器级 surface）：变量缺省时零影响 */
   -webkit-backdrop-filter: var(--oas-glass-blur, none);
   backdrop-filter: var(--oas-glass-blur, none);

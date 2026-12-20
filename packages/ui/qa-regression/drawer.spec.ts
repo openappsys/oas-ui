@@ -1,6 +1,9 @@
 // 复核回归：drawer——能力增强（P1-P18）用户视角断言。
 
 import { test, expect } from '@playwright/test'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { up } from './helpers'
 
 declare global {
@@ -641,4 +644,178 @@ test('drawer 焦点归还叠加守卫：上层模态在场时关闭下层抽屉�
       document.activeElement?.tagName === 'OAS-MODAL',
   }))
   expect(focusAfter.inModal, '抽屉关闭后焦点留在模态内（不得被抽屉归还抢走）').toBe(true)
+})
+
+// ===== footer 插槽包裹容器按钮间距回归 =====
+// 直连 dev watch 实时产物 packages/ui/dist（importmap + page.route），不读 dist/cdn.js 或 docs 预构建 chunk。
+const DRAWER_DIST_DIRS: Record<string, string> = {
+  __qa_drawer_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
+  __qa_drawer_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
+  __qa_drawer_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
+  __qa_drawer_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
+}
+
+const DRAWER_IMPORTMAP = JSON.stringify({
+  imports: {
+    '@oas-ui/ui': '/__qa_drawer_ui__/index.js',
+    '@oas-ui/ui/': '/__qa_drawer_ui__/',
+    '@oas-ui/core': '/__qa_drawer_core__/index.js',
+    '@oas-ui/core/': '/__qa_drawer_core__/',
+    '@oas-ui/i18n': '/__qa_drawer_i18n__/index.js',
+    '@oas-ui/i18n/': '/__qa_drawer_i18n__/',
+    '@oas-ui/icons': '/__qa_drawer_icons__/index.js',
+    '@oas-ui/icons/': '/__qa_drawer_icons__/',
+  },
+})
+
+async function openDrawerLiveFixture(
+  page: import('@playwright/test').Page,
+  body: string,
+  readySel: string,
+): Promise<string[]> {
+  const issues: string[] = []
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
+    if (/scroll-linked positioning effect/i.test(m.text())) return
+    issues.push(`${m.type()}: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
+
+  for (const [prefix, dir] of Object.entries(DRAWER_DIST_DIRS)) {
+    const root = resolve(dir)
+    await page.route(`**/${prefix}/**`, (route) => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
+      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
+      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
+        const relToRoot = relative(root, p)
+        return (
+          relToRoot !== '' &&
+          !relToRoot.startsWith('..') &&
+          !isAbsolute(relToRoot) &&
+          existsSync(p) &&
+          statSync(p).isFile()
+        )
+      })
+      if (!filePath) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
+      }
+      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+    })
+  }
+
+  const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+  const html =
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<style>${themeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${DRAWER_IMPORTMAP}</script>` +
+    `</head><body>${body}` +
+    `<script type="module">` +
+    `import '/__qa_drawer_ui__/feedback/drawer/index.js';` +
+    `import '/__qa_drawer_ui__/basic/button/index.js';` +
+    `window.__oasDrawerLiveReady = true` +
+    `</script></body></html>`
+  await page.route('**/__oas_drawer_live__', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  )
+  await page.goto('/__oas_drawer_live__', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    (sel) =>
+      (window as unknown as { __oasDrawerLiveReady?: boolean }).__oasDrawerLiveReady === true &&
+      window.__ovlRoot(document.querySelector(sel))?.querySelector('[part="panel"][data-open]') != null,
+    readySel,
+    { timeout: 15000 },
+  )
+  await page.waitForFunction(
+    (sel) => {
+      const p = window.__ovlRoot(document.querySelector(sel))?.querySelector<HTMLElement>('[part="panel"][data-open]')
+      return p != null && getComputedStyle(p).transform === 'none'
+    },
+    readySel,
+    { timeout: 5000 },
+  )
+  return issues
+}
+
+test('drawer footer 插槽：包裹容器与多直接子项按钮均有 8px 间距，点击提交关闭并回收宿主', async ({ page }) => {
+  const issues = await openDrawerLiveFixture(
+    page,
+    `<oas-drawer id="d-footer" visible title="提交确认">` +
+      `<p>确认提交当前任务？</p>` +
+      `<span slot="footer"><oas-button id="d-cancel">取消</oas-button><oas-button id="d-submit" type="primary">提交</oas-button></span>` +
+      `</oas-drawer>` +
+      `<oas-drawer id="d-footer-direct" title="直接子项">` +
+      `<p>直接子项按钮</p>` +
+      `<oas-button slot="footer" id="d-prev">上一步</oas-button>` +
+      `<oas-button slot="footer" id="d-next" type="primary">下一步</oas-button>` +
+      `</oas-drawer>`,
+    '#d-footer',
+  )
+  await page.waitForFunction(
+    () => document.querySelector('#d-submit')?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+
+  const wrapped = await page.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>('span[slot="footer"]')!
+    const r1 = document.querySelector('#d-cancel')!.getBoundingClientRect()
+    const r2 = document.querySelector('#d-submit')!.getBoundingClientRect()
+    const actions = window
+      .__ovlRoot(document.querySelector('#d-footer'))!
+      .querySelector<HTMLElement>('.footer-actions')!
+    return {
+      wrapDisplay: getComputedStyle(wrap).display,
+      wrapGap: getComputedStyle(wrap).columnGap,
+      gapPx: r2.left - r1.right,
+      builtinHidden: actions.hidden,
+    }
+  })
+  // <slot> 为 display:contents 时包裹 span 是 .footer 的 flex 项，inline-flex 计算值按块化规则为 flex
+  expect(['flex', 'inline-flex'], '包裹容器计算 display 应为 flex/inline-flex').toContain(wrapped.wrapDisplay)
+  expect(wrapped.wrapGap).toBe('8px')
+  expect(wrapped.gapPx, '包裹容器内两个按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+  expect(wrapped.builtinHidden, '使用 footer 插槽时内置按钮组隐藏').toBe(true)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __drawerSubmitClicks: number }).__drawerSubmitClicks = 0
+    document.querySelector('#d-submit')!.addEventListener('oas-click', () => {
+      ;(window as unknown as { __drawerSubmitClicks: number }).__drawerSubmitClicks++
+      document.querySelector('#d-footer')!.removeAttribute('visible')
+    })
+  })
+  await page.locator('#d-submit').click()
+  await page.waitForFunction(() => !document.querySelector('#d-footer')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  expect(await page.evaluate(() => (window as unknown as { __drawerSubmitClicks: number }).__drawerSubmitClicks)).toBe(
+    1,
+  )
+  await page.waitForFunction(() => document.querySelector('.oas-portal-drawer') == null, null, { timeout: 5000 })
+
+  await page.evaluate(() => document.querySelector('#d-footer-direct')!.setAttribute('visible', ''))
+  await page.waitForFunction(
+    () => {
+      const p = window
+        .__ovlRoot(document.querySelector('#d-footer-direct'))
+        ?.querySelector<HTMLElement>('[part="panel"][data-open]')
+      return p != null && getComputedStyle(p).transform === 'none'
+    },
+    null,
+    { timeout: 5000 },
+  )
+  const directGap = await page.evaluate(() => {
+    const r1 = document.querySelector('#d-prev')!.getBoundingClientRect()
+    const r2 = document.querySelector('#d-next')!.getBoundingClientRect()
+    return r2.left - r1.right
+  })
+  expect(directGap, '多个直接 slot=footer 按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('#d-footer-direct')?.hasAttribute('visible'), null, {
+    timeout: 5000,
+  })
+  await page.waitForFunction(() => document.querySelector('.oas-portal-drawer') == null, null, { timeout: 5000 })
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
 })

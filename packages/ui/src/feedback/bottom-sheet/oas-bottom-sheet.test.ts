@@ -73,6 +73,20 @@ describe('OASBottomSheet', () => {
     expect(style).toContain('translateY(0)')
   })
 
+  // 暗色下面板底色与遮罩压暗背景接近、向上黑投影不可见：顶缘需 token 描边保持辨识度；
+  // border-box 使内联 maxHeight 外高精确不膨胀；passive 为 PC 下拉透明结构占位，须去除顶边
+  it('sheet 顶缘描边走 --oas-color-border 且 border-box 封顶不膨胀，passive 透传态去除顶边', () => {
+    const el = mount({ open: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const base = /(?:^|\})\s*\.sheet\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(base).toMatch(/box-sizing:\s*border-box/)
+    expect(base).toMatch(/border-top:\s*1px solid var\(--oas-color-border\)/)
+    expect(base).toMatch(/outline:\s*1px solid var\(--oas-glass-ring, transparent\)/)
+    const passive = /:host\(\[passive\]\)\s+\.sheet\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(passive).toMatch(/border-top:\s*0/)
+  })
+
   it('max-height 数字按 vh → dvh 双写处理，带单位值原样使用', () => {
     // 数字值先写 vh 再写 dvh：不支持 dvh 的引擎忽略第二条赋值（保留 70vh），支持者取 70dvh。
     // happy-dom 不校验单位、照单全收，这里断言最终值 = dvh（旧引擎回退无法在 e2e 模拟，由本文件源码断言 + style-conventions 守卫锁定）。

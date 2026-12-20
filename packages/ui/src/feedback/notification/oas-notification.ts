@@ -131,6 +131,16 @@ const STYLE = `
 .footer::slotted(oas-button) {
   margin: 0;
 }
+/* footer 包裹容器补 inline-flex + 同 .footer 的 gap 分隔内部按钮：
+   ① 声明式 <span slot="footer"> 经 ::slotted 命中；
+   ② 命令式 footerNode（无 slot 属性）注入为 <slot> 的 fallback 子节点，经 .footer slot > * 命中；
+   命令式数组 Node 的多个按钮同为 <slot> 直接子节点，由 .footer 的 flex gap 分隔 */
+.footer ::slotted([slot='footer']),
+.footer slot[name='footer'] > * {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-2);
+}
 /* 自动关闭倒计时进度条：进度动画时长 = duration，与 JS 计时器同步关闭 */
 .progress {
   margin-top: var(--oas-space-3);

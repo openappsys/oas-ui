@@ -1,6 +1,9 @@
 // 复核回归：notification——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { up } from './helpers'
 
 async function ready(page: import('@playwright/test').Page) {
@@ -406,4 +409,228 @@ test('notification 长描述溢出时描述区键盘可达（scrollable-region-f
   })
   expect(plain.overflow, '短描述不溢出').toBe(false)
   expect(plain.tabindex, '未溢出无 tabindex').toBeNull()
+})
+
+// ===== footer 操作区包裹容器按钮间距回归 =====
+// 直连 dev watch 实时产物 packages/ui/dist（importmap + page.route），不读 dist/cdn.js 或 docs 预构建 chunk。
+const NTF_DIST_DIRS: Record<string, string> = {
+  __qa_ntf_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
+  __qa_ntf_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
+  __qa_ntf_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
+  __qa_ntf_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
+}
+
+const NTF_IMPORTMAP = JSON.stringify({
+  imports: {
+    '@oas-ui/ui': '/__qa_ntf_ui__/index.js',
+    '@oas-ui/ui/': '/__qa_ntf_ui__/',
+    '@oas-ui/core': '/__qa_ntf_core__/index.js',
+    '@oas-ui/core/': '/__qa_ntf_core__/',
+    '@oas-ui/i18n': '/__qa_ntf_i18n__/index.js',
+    '@oas-ui/i18n/': '/__qa_ntf_i18n__/',
+    '@oas-ui/icons': '/__qa_ntf_icons__/index.js',
+    '@oas-ui/icons/': '/__qa_ntf_icons__/',
+  },
+})
+
+async function openNotificationLiveFixture(page: import('@playwright/test').Page): Promise<string[]> {
+  const issues: string[] = []
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
+    if (/scroll-linked positioning effect/i.test(m.text())) return
+    issues.push(`${m.type()}: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
+
+  for (const [prefix, dir] of Object.entries(NTF_DIST_DIRS)) {
+    const root = resolve(dir)
+    await page.route(`**/${prefix}/**`, (route) => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
+      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
+      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
+        const relToRoot = relative(root, p)
+        return (
+          relToRoot !== '' &&
+          !relToRoot.startsWith('..') &&
+          !isAbsolute(relToRoot) &&
+          existsSync(p) &&
+          statSync(p).isFile()
+        )
+      })
+      if (!filePath) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
+      }
+      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+    })
+  }
+
+  const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+  const html =
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<style>${themeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${NTF_IMPORTMAP}</script></head><body>` +
+    `<script type="module">` +
+    `import { notification, destroyAll } from '/__qa_ntf_ui__/feedback/notification/index.js';` +
+    `import '/__qa_ntf_ui__/basic/button/index.js';` +
+    `window.notification = notification;` +
+    `window.__oasNtfDestroyAll = destroyAll;` +
+    `window.__oasNtfLiveReady = true` +
+    `</script></body></html>`
+  await page.route('**/__oas_ntf_live__', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  )
+  await page.goto('/__oas_ntf_live__', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __oasNtfLiveReady?: boolean }).__oasNtfLiveReady === true &&
+      customElements.get('oas-notification') != null &&
+      customElements.get('oas-button') != null,
+    null,
+    { timeout: 15000 },
+  )
+  return issues
+}
+
+test('notification footer：声明式包裹容器、命令式单 Node 包裹与数组通道按钮间距均 ≥7px，点击回调触发', async ({
+  page,
+}) => {
+  const issues = await openNotificationLiveFixture(page)
+
+  // 通道 ①：声明式 <span slot="footer"> 包裹双按钮
+  await page.evaluate(() => {
+    const el = document.createElement('oas-notification')
+    el.id = 'ntf-decl'
+    el.setAttribute('duration', '0')
+    el.setAttribute('title', '声明式操作')
+    el.innerHTML = `<span slot="footer"><oas-button id="n-cancel">取消</oas-button><oas-button id="n-ok" type="primary">查看详情</oas-button></span>`
+    document.body.appendChild(el)
+  })
+  await page.waitForFunction(() => document.querySelector('#n-ok')?.shadowRoot?.querySelector('button') != null, null, {
+    timeout: 5000,
+  })
+  const decl = await page.evaluate(() => {
+    const wrap = document.querySelector<HTMLElement>('span[slot="footer"]')!
+    const r1 = document.querySelector('#n-cancel')!.getBoundingClientRect()
+    const r2 = document.querySelector('#n-ok')!.getBoundingClientRect()
+    return {
+      display: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+    }
+  })
+  expect(['flex', 'inline-flex']).toContain(decl.display)
+  expect(decl.columnGap).toBe('8px')
+  expect(decl.gap, '声明式包裹容器内双按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+
+  await page.evaluate(() => {
+    ;(window as unknown as { __ntfClicks: string[] }).__ntfClicks = []
+    document
+      .querySelector('#n-ok')!
+      .addEventListener('oas-click', () => (window as unknown as { __ntfClicks: string[] }).__ntfClicks.push('decl'))
+  })
+  await page.locator('#n-ok').click()
+  expect(await page.evaluate(() => (window as unknown as { __ntfClicks: string[] }).__ntfClicks)).toEqual(['decl'])
+  await page.evaluate(() => document.querySelector('#ntf-decl')!.remove())
+
+  // 通道 ②：命令式单 Node 包裹（无 slot 属性，注入为 <slot> fallback 子节点）
+  await page.evaluate(() => {
+    const wrap = document.createElement('span')
+    wrap.id = 'imp-wrap'
+    wrap.innerHTML = `<oas-button id="imp-cancel">取消</oas-button><oas-button id="imp-ok" type="primary">提交</oas-button>`
+    ;(window as unknown as { notification: { info: (o: unknown) => void } }).notification.info({
+      title: '命令式单 Node',
+      duration: 0,
+      footer: wrap,
+    })
+  })
+  // 命令式 footerNode 注入在 shadow 内 <slot> 的 fallback 子树，须从通知 shadowRoot 查询
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('oas-notification')
+        ?.shadowRoot?.querySelector('#imp-ok')
+        ?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const impSingle = await page.evaluate(() => {
+    const root = document.querySelector('oas-notification')!.shadowRoot!
+    const wrap = root.querySelector<HTMLElement>('#imp-wrap')!
+    const r1 = root.querySelector('#imp-cancel')!.getBoundingClientRect()
+    const r2 = root.querySelector('#imp-ok')!.getBoundingClientRect()
+    return {
+      display: getComputedStyle(wrap).display,
+      columnGap: getComputedStyle(wrap).columnGap,
+      gap: r2.left - r1.right,
+    }
+  })
+  expect(['flex', 'inline-flex']).toContain(impSingle.display)
+  expect(impSingle.columnGap).toBe('8px')
+  expect(impSingle.gap, '命令式单 Node 包裹容器内双按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+
+  await page.evaluate(() => {
+    document
+      .querySelector('oas-notification')!
+      .shadowRoot!.querySelector('#imp-ok')!
+      .addEventListener('oas-click', () =>
+        (window as unknown as { __ntfClicks: string[] }).__ntfClicks.push('imp-single'),
+      )
+  })
+  await page.locator('#imp-ok').click()
+  expect(await page.evaluate(() => (window as unknown as { __ntfClicks: string[] }).__ntfClicks)).toEqual([
+    'decl',
+    'imp-single',
+  ])
+  await page.evaluate(() => (window as unknown as { __oasNtfDestroyAll: () => void }).__oasNtfDestroyAll())
+
+  // 通道 ③：命令式数组 Node（多个按钮成为 <slot> 直接子节点，由 .footer 的 flex gap 分隔）
+  await page.evaluate(() => {
+    const a = document.createElement('oas-button')
+    a.id = 'arr-a'
+    a.textContent = '查看详情'
+    const b = document.createElement('oas-button')
+    b.id = 'arr-b'
+    b.setAttribute('type', 'primary')
+    b.textContent = '撤销'
+    ;(window as unknown as { notification: { info: (o: unknown) => void } }).notification.info({
+      title: '命令式数组',
+      duration: 0,
+      footer: [a, b],
+    })
+  })
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('oas-notification')
+        ?.shadowRoot?.querySelector('#arr-b')
+        ?.shadowRoot?.querySelector('button') != null,
+    null,
+    { timeout: 5000 },
+  )
+  const impArrayGap = await page.evaluate(() => {
+    const root = document.querySelector('oas-notification')!.shadowRoot!
+    const r1 = root.querySelector('#arr-a')!.getBoundingClientRect()
+    const r2 = root.querySelector('#arr-b')!.getBoundingClientRect()
+    return r2.left - r1.right
+  })
+  expect(impArrayGap, '命令式数组通道按钮间距应 ≥7px').toBeGreaterThanOrEqual(7)
+
+  await page.evaluate(() => {
+    document
+      .querySelector('oas-notification')!
+      .shadowRoot!.querySelector('#arr-b')!
+      .addEventListener('oas-click', () =>
+        (window as unknown as { __ntfClicks: string[] }).__ntfClicks.push('imp-array'),
+      )
+  })
+  await page.locator('#arr-b').click()
+  expect(await page.evaluate(() => (window as unknown as { __ntfClicks: string[] }).__ntfClicks)).toEqual([
+    'decl',
+    'imp-single',
+    'imp-array',
+  ])
+  await page.evaluate(() => (window as unknown as { __oasNtfDestroyAll: () => void }).__oasNtfDestroyAll())
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
 })

@@ -3,6 +3,9 @@
 
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { up } from './helpers'
 
 // 遗留流程套件：portal 属性缺省开启后，本套件维持原位路径覆盖（面板驻留组件 shadow）。
@@ -67,7 +70,8 @@ test('bottom-sheet 打开：面板可见且贴视口底边、全宽', async ({ p
       vh: window.innerHeight,
     }
   })
-  expect(r.height).toBe(192)
+  // 内容高 192px + 1px 顶缘描边（border-box 外高 193px）
+  expect(r.height).toBe(193)
   expect(r.top, '面板应可见（不整块停在屏幕外）').toBeLessThan(r.vh)
   expect(r.bottom, '面板应贴视口底边').toBeGreaterThanOrEqual(r.vh - 1)
   expect(r.left, '面板应贴左缘（全宽）').toBeLessThanOrEqual(1)
@@ -248,7 +252,8 @@ test('bottom-sheet max-height 限高：50vh 封顶写入手柄且面板不超限
     return { maxHeight: sheet.style.maxHeight, height: sheet.getBoundingClientRect().height, vh: window.innerHeight }
   })
   expect(r.maxHeight, 'max-height 值应原样写入面板内联样式').toBe('50vh')
-  expect(r.height).toBe(192)
+  // 内容高 192px + 1px 顶缘描边（border-box 外高 193px）
+  expect(r.height).toBe(193)
   expect(r.height, '面板实际高度不得超过 50vh').toBeLessThanOrEqual(r.vh * 0.5 + 1)
 })
 
@@ -934,4 +939,230 @@ test.describe('软键盘感知（keyboard-aware）', () => {
       { timeout: 5000 },
     )
   })
+})
+
+// ===== 面板顶缘描边（暗色辨识度）与 border-box 限高回归 =====
+// 直连 dev watch 实时产物 packages/ui/dist（importmap + page.route），不读 dist/cdn.js 或 docs 预构建 chunk。
+const BS_DIST_DIRS: Record<string, string> = {
+  __qa_bs_ui__: fileURLToPath(new URL('../dist/', import.meta.url)),
+  __qa_bs_core__: fileURLToPath(new URL('../../core/dist/', import.meta.url)),
+  __qa_bs_i18n__: fileURLToPath(new URL('../../i18n/dist/', import.meta.url)),
+  __qa_bs_icons__: fileURLToPath(new URL('../../icons/dist/', import.meta.url)),
+}
+
+const BS_IMPORTMAP = JSON.stringify({
+  imports: {
+    '@oas-ui/ui': '/__qa_bs_ui__/index.js',
+    '@oas-ui/ui/': '/__qa_bs_ui__/',
+    '@oas-ui/core': '/__qa_bs_core__/index.js',
+    '@oas-ui/core/': '/__qa_bs_core__/',
+    '@oas-ui/i18n': '/__qa_bs_i18n__/index.js',
+    '@oas-ui/i18n/': '/__qa_bs_i18n__/',
+    '@oas-ui/icons': '/__qa_bs_icons__/index.js',
+    '@oas-ui/icons/': '/__qa_bs_icons__/',
+  },
+})
+
+async function openBottomSheetLiveFixture(page: Page, body: string): Promise<string[]> {
+  const issues: string[] = []
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (/_ga_RXS142HBXF|Google Analytics|gtag/.test(m.text())) return
+    if (/scroll-linked positioning effect/i.test(m.text())) return
+    issues.push(`${m.type()}: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => issues.push(`pageerror: ${e.message}`))
+
+  for (const [prefix, dir] of Object.entries(BS_DIST_DIRS)) {
+    const root = resolve(dir)
+    await page.route(`**/${prefix}/**`, (route) => {
+      const pathname = decodeURIComponent(new URL(route.request().url()).pathname)
+      const rel = pathname.split(`/${prefix}/`)[1] ?? ''
+      const filePath = [join(root, rel), join(root, `${rel}.js`)].find((p) => {
+        const relToRoot = relative(root, p)
+        return (
+          relToRoot !== '' &&
+          !relToRoot.startsWith('..') &&
+          !isAbsolute(relToRoot) &&
+          existsSync(p) &&
+          statSync(p).isFile()
+        )
+      })
+      if (!filePath) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: `missing: ${prefix}/${rel}` })
+      }
+      return route.fulfill({ path: filePath, contentType: 'text/javascript; charset=utf-8' })
+    })
+  }
+
+  const themeCss = readFileSync(fileURLToPath(new URL('../../theme/index.css', import.meta.url)), 'utf8')
+  const html =
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<style>${themeCss}\nhtml, body { margin: 0; padding: 0; }</style>` +
+    `<script type="importmap">${BS_IMPORTMAP}</script>` +
+    `</head><body>${body}` +
+    `<script type="module">` +
+    `import '/__qa_bs_ui__/feedback/bottom-sheet/index.js';` +
+    `import '/__qa_bs_ui__/basic/button/index.js';` +
+    `window.__oasBsLiveReady = true` +
+    `</script></body></html>`
+  await page.route('**/__oas_bs_live__', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  )
+  await page.goto('/__oas_bs_live__', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __oasBsLiveReady?: boolean }).__oasBsLiveReady === true &&
+      customElements.get('oas-bottom-sheet') != null,
+    null,
+    { timeout: 15000 },
+  )
+  return issues
+}
+
+test('bottom-sheet 顶缘描边：亮/暗 1px token 顶边 + border-box 限高不膨胀、零横向溢出，拖拽与 Esc 关闭回收正常', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 })
+  // 纯数字 max-height 按组件契约为 vh 语义；此处用带单位 300px 验证 1px 顶边计入外高不膨胀
+  const issues = await openBottomSheetLiveFixture(
+    page,
+    `<oas-bottom-sheet id="bs-border" max-height="300px"><div style="height:600px">长内容</div></oas-bottom-sheet>`,
+  )
+  // 等本文件 beforeEach 的 portal="off" 补丁微任务落定后，切回默认 portal 路径（主用户路径）
+  await page.waitForFunction(() => document.getElementById('bs-border')?.getAttribute('portal') === 'off', null, {
+    timeout: 5000,
+  })
+  await page.evaluate(() => {
+    const el = document.getElementById('bs-border')!
+    ;(window as unknown as { __bsCloseReasons: string[] }).__bsCloseReasons = []
+    el.addEventListener('oas-close', (e) => {
+      ;(window as unknown as { __bsCloseReasons: string[] }).__bsCloseReasons.push((e as CustomEvent).detail.reason)
+      el.removeAttribute('open')
+    })
+    el.setAttribute('portal', 'on')
+    el.setAttribute('open', '')
+  })
+  await page.waitForFunction(
+    () => {
+      const el = document.getElementById('bs-border')
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )
+      const sheet = host?.shadowRoot?.querySelector<HTMLElement>('[part="sheet"]')
+      return sheet != null && sheet.getBoundingClientRect().bottom >= window.innerHeight - 1
+    },
+    null,
+    { timeout: 5000 },
+  )
+
+  const readSheet = () =>
+    page.evaluate(() => {
+      const el = document.getElementById('bs-border')!
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )!
+      const sheet = host.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!
+      const cs = getComputedStyle(sheet)
+      const r = sheet.getBoundingClientRect()
+      const probe = document.createElement('div')
+      probe.style.color = 'var(--oas-color-border)'
+      document.body.appendChild(probe)
+      const expectedColor = getComputedStyle(probe).color
+      probe.remove()
+      return {
+        boxSizing: cs.boxSizing,
+        borderTopWidth: cs.borderTopWidth,
+        borderTopStyle: cs.borderTopStyle,
+        borderTopColor: cs.borderTopColor,
+        expectedColor,
+        borderLeftWidth: cs.borderLeftWidth,
+        borderRightWidth: cs.borderRightWidth,
+        borderBottomWidth: cs.borderBottomWidth,
+        inlineMaxHeight: sheet.style.maxHeight,
+        width: r.width,
+        height: r.height,
+        left: r.left,
+        bottom: r.bottom,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+      }
+    })
+
+  const light = await readSheet()
+  expect(light.boxSizing).toBe('border-box')
+  expect(light.borderTopWidth).toBe('1px')
+  expect(light.borderTopStyle).toBe('solid')
+  expect(light.borderTopColor).toBe(light.expectedColor)
+  expect(light.borderTopColor).toBe('rgb(228, 228, 231)')
+  expect(light.borderLeftWidth).toBe('0px')
+  expect(light.borderRightWidth).toBe('0px')
+  expect(light.borderBottomWidth).toBe('0px')
+  expect(light.inlineMaxHeight).toBe('300px')
+  expect(light.width).toBe(light.vw)
+  expect(light.left).toBe(0)
+  expect(light.bottom).toBeGreaterThanOrEqual(light.vh - 1)
+  expect(light.height, 'border-box 下 300px 上限含 1px 顶边，外高不膨胀').toBeLessThanOrEqual(301)
+  expect(light.height).toBeGreaterThanOrEqual(299)
+  expect(light.scrollW).toBe(light.vw)
+
+  // 暗色：portal 转发变量随主题刷新，顶缘解析为暗色 token #52525b
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await expect.poll(async () => (await readSheet()).borderTopColor, { timeout: 5000 }).toBe('rgb(82, 82, 91)')
+  const dark = await readSheet()
+  expect(dark.borderTopColor).toBe(dark.expectedColor)
+  expect(dark.height).toBeLessThanOrEqual(301)
+  expect(dark.scrollW).toBe(dark.vw)
+
+  // 慢速小幅下滑（未过半）回弹不关闭，面板仍贴底
+  const handleBox = await page.evaluate(() => {
+    const el = document.getElementById('bs-border')!
+    const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
+      (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+    )!
+    const r = host.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.move(handleBox.x, handleBox.y)
+  await page.mouse.down()
+  await page.mouse.move(handleBox.x, handleBox.y + 30, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForFunction(
+    () => {
+      const el = document.getElementById('bs-border')!
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-bottom-sheet')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === el,
+      )
+      const sheet = host?.shadowRoot?.querySelector<HTMLElement>('[part="sheet"]')
+      return el.hasAttribute('open') && sheet != null && sheet.getBoundingClientRect().bottom >= window.innerHeight - 1
+    },
+    null,
+    { timeout: 5000 },
+  )
+
+  // Esc 请求关闭 → 宿主移除 open → portal 宿主回收
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.getElementById('bs-border')?.hasAttribute('open'), null, { timeout: 5000 })
+  expect(await page.evaluate(() => (window as unknown as { __bsCloseReasons: string[] }).__bsCloseReasons)).toContain(
+    'esc',
+  )
+  await page.waitForFunction(() => document.querySelector('.oas-portal-bottom-sheet') == null, null, { timeout: 5000 })
+
+  // passive 被动透传（PC 下拉结构占位）：不多出顶缘描边
+  const passiveBorder = await page.evaluate(async () => {
+    const el = document.createElement('oas-bottom-sheet')
+    el.setAttribute('passive', '')
+    el.setAttribute('open', '')
+    el.innerHTML = '<div style="height:40px">占位</div>'
+    document.body.appendChild(el)
+    await new Promise((r) => requestAnimationFrame(() => r(null)))
+    const w = getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!).borderTopWidth
+    el.remove()
+    return w
+  })
+  expect(passiveBorder, 'passive 透明结构占位不得残留 1px 顶边').toBe('0px')
+
+  expect(issues, `console/pageerror 零告警（实得 ${JSON.stringify(issues)}）`).toEqual([])
 })

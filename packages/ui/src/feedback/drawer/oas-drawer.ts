@@ -199,6 +199,14 @@ const STYLE = `
   padding: var(--oas-space-4, 16px);
   border-top: 1px solid var(--oas-color-border);
 }
+/* footer 插槽包裹容器（如 <span slot="footer">）：<slot> 为 display:contents，
+   包裹容器成为单个 flex 项，补 inline-flex + 同 .footer 的 gap 分隔内部按钮；
+   文档侧作者样式优先级高于 ::slotted，消费方自定义布局不受影响 */
+.footer ::slotted([slot='footer']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oas-space-2, 8px);
+}
 .footer-actions {
   display: inline-flex;
   gap: var(--oas-space-2, 8px);

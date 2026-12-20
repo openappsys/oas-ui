@@ -481,6 +481,19 @@ describe('notification 命令式 API', () => {
       expect(footer.contains(a)).toBe(true)
       expect(footer.contains(b)).toBe(true)
     })
+
+    it('footer 包裹容器样式：声明式 ::slotted 与命令式 slot fallback 子节点均补 inline-flex + token gap', async () => {
+      notification.info({ title: 'x', duration: 0 })
+      await Promise.resolve()
+      const el = document.body.querySelector('oas-notification')!
+      const css = readShadowStyleText(el.shadowRoot!)
+      const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+      const rule = /\.footer\s+::slotted\(\[slot='footer'\]\)[^{]*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+      expect(rule).toMatch(/\.footer\s+slot\[name='footer'\]\s*>\s*\*/)
+      expect(rule).toMatch(/display:\s*inline-flex/)
+      expect(rule).toMatch(/align-items:\s*center/)
+      expect(rule).toMatch(/gap:\s*var\(--oas-space-2\)/)
+    })
   })
 
   describe('P16 content 富内容 + size 档', () => {

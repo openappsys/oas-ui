@@ -489,6 +489,18 @@ describe('OASDrawer', () => {
     expect(rootOf(el).querySelector('.footer-actions')!.hasAttribute('hidden')).toBe(false)
   })
 
+  // <slot> 为 display:contents 不生成盒，单个包裹容器（如 <span slot="footer">）是单一 flex 项，
+  // 需经 ::slotted 补 inline-flex + gap 分隔内部按钮
+  it('footer 插槽包裹容器样式：::slotted([slot=footer]) 补 inline-flex + token gap', () => {
+    const el = mount({ visible: '' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const slotted = /\.footer\s+::slotted\(\[slot='footer'\]\)\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(slotted).toMatch(/display:\s*inline-flex/)
+    expect(slotted).toMatch(/align-items:\s*center/)
+    expect(slotted).toMatch(/gap:\s*var\(--oas-space-2,\s*8px\)/)
+  })
+
   it('no-footer 隐藏整个底部区', () => {
     const el = mount({ visible: '', 'no-footer': '' })
     expect((rootOf(el).querySelector('[part="footer"]') as HTMLElement).style.display).toBe('none')
