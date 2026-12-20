@@ -1,7 +1,7 @@
 // 复核回归：transfer——历史缺陷固化断言。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 test('transfer 搜索：输入过滤词后可见行减少、无匹配显示空态', async ({ page }) => {
   // 防回归：searchable 过滤必须真实驱动面板渲染，且无匹配时有可见空态反馈
@@ -274,4 +274,77 @@ test('transfer oas-scroll：列表滚动派发事件（direction/reachBottom，�
   expect(r[0]!.direction).toBe('down')
   expect(r[0]!.side).toBe('left')
   expect(r[1]!.reachBottom, '滚到底 reachBottom=true').toBe(true)
+})
+
+test('transfer 目标侧拖拽排序：漏 dragleave 时源行 dragend 清空全部指示线，正常 drop 精确重排且零告警', async ({
+  page,
+}) => {
+  const errors = await gotoFixture(page, {
+    body: `<oas-transfer id="tr-drag" target-sort="push" target-draggable></oas-transfer>`,
+    waitFor: ['oas-transfer'],
+  })
+  await page.evaluate(() => {
+    const el = document.querySelector('#tr-drag') as HTMLElement & { data: Array<{ key: string; label: string }> }
+    el.data = [
+      { key: 'a', label: '甲' },
+      { key: 'b', label: '乙' },
+      { key: 'c', label: '丙' },
+    ]
+    el.setAttribute('value', '["a","b","c"]')
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#tr-drag')?.shadowRoot?.querySelectorAll('.listbox.right .option').length === 3,
+    null,
+    { timeout: 5000 },
+  )
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('#tr-drag')!
+    const root = el.shadowRoot!
+    const rows = () => [...root.querySelectorAll<HTMLElement>('.listbox.right .option')]
+    const changes: unknown[] = []
+    el.addEventListener('oas-change', (e) => changes.push((e as CustomEvent).detail))
+    const markedCount = () => root.querySelectorAll('.option.drop-before, .option.drop-after').length
+    const fire = (row: HTMLElement, type: string, dt: DataTransfer, clientY: number): boolean =>
+      row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientY }))
+
+    // ① Esc 取消 / 拖出窗口松手：划过第 2、3 行（不派 dragleave），源行收 dragend
+    const dt1 = new DataTransfer()
+    fire(rows()[0]!, 'dragstart', dt1, 0)
+    const r2 = rows()[1]!.getBoundingClientRect()
+    fire(rows()[1]!, 'dragover', dt1, r2.top + 4)
+    const r3 = rows()[2]!.getBoundingClientRect()
+    fire(rows()[2]!, 'dragover', dt1, r3.top + 4)
+    const duringEsc = {
+      marked: markedCount(),
+      row3Before: rows()[2]!.classList.contains('drop-before'),
+      row2Marked: rows()[1]!.classList.contains('drop-before') || rows()[1]!.classList.contains('drop-after'),
+    }
+    fire(rows()[0]!, 'dragend', dt1, 0)
+    const afterEscMarked = markedCount()
+
+    // ② 正常 drop 重排：拖甲到丙下半部（after）→ ['b','c','a']
+    const dt2 = new DataTransfer()
+    fire(rows()[0]!, 'dragstart', dt2, 0)
+    const r3b = rows()[2]!.getBoundingClientRect()
+    fire(rows()[2]!, 'dragover', dt2, r3b.bottom - 4)
+    const dropNotPrevented = fire(rows()[2]!, 'drop', dt2, r3b.bottom - 4)
+    fire(rows()[0]!, 'dragend', dt2, 0)
+    return {
+      duringEsc,
+      afterEscMarked,
+      afterDropMarked: markedCount(),
+      dropPrevented: !dropNotPrevented,
+      changes,
+    }
+  })
+  expect(r.duringEsc, '快速划行后仅第 3 行保留单条上半部指示线').toEqual({
+    marked: 1,
+    row3Before: true,
+    row2Marked: false,
+  })
+  expect(r.afterEscMarked, '源行 dragend 后全列表放置指示线清零').toBe(0)
+  expect(r.dropPrevented, '有效 drop 阻止默认行为').toBe(true)
+  expect(r.afterDropMarked).toBe(0)
+  expect(r.changes).toEqual([{ value: ['b', 'c', 'a'] }])
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

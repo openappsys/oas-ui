@@ -627,6 +627,32 @@ describe('OASTransfer target-draggable', () => {
     expect(rows()[2]!.classList.contains('drop-after')).toBe(false)
   })
 
+  it('漏 dragleave（Esc 取消/拖出窗口松手）时源行 dragend 清空全列表指示线，快速划行不叠双指示线', () => {
+    const el = mount({ value: '["a","b","c"]', 'target-sort': 'push', 'target-draggable': '' })
+    el.data = [
+      { key: 'a', label: '甲' },
+      { key: 'b', label: '乙' },
+      { key: 'c', label: '丙' },
+    ]
+    const rows = () => [...rightOptions(el)]
+    rows()[1]!.getBoundingClientRect = () => ({ top: 32, height: 32 }) as DOMRect
+    rows()[2]!.getBoundingClientRect = () => ({ top: 64, height: 32 }) as DOMRect
+
+    fireDrag(rows()[0]!, 'dragstart', dt())
+    // 快速划过第 2 行（未派 dragleave）再到第 3 行上半部：任意时刻至多一条指示线
+    fireDrag(rows()[1]!, 'dragover', dt(), 40)
+    expect(rows()[1]!.classList.contains('drop-before')).toBe(true)
+    fireDrag(rows()[2]!, 'dragover', dt(), 70)
+    expect(el.shadowRoot!.querySelectorAll('.option.drop-before, .option.drop-after')).toHaveLength(1)
+    expect(rows()[2]!.classList.contains('drop-before')).toBe(true)
+    expect(rows()[1]!.classList.contains('drop-before')).toBe(false)
+
+    // Esc 取消 / 拖出窗口松手：浏览器不保证对目标行派发 dragleave，dragend 在源行触发
+    fireDrag(rows()[0]!, 'dragend')
+    expect(el.shadowRoot!.querySelectorAll('.option.drop-before, .option.drop-after')).toHaveLength(0)
+    expect(el.getAttribute('value')).toBe('["a","b","c"]')
+  })
+
   it('disabled 时不可拖（无 draggable）', () => {
     const el = mount({
       value: '["a"]',

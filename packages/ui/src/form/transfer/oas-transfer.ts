@@ -1150,6 +1150,13 @@ export class OASTransfer extends OASElement {
     )
   }
 
+  /** 清空目标侧全部放置指示线（快速划行漏 dragleave / Esc 取消 / 拖出窗口松手时 dragend 单点兜底） */
+  private clearDropIndicators(): void {
+    for (const el of this.shadow.querySelectorAll('.option.drop-before, .option.drop-after')) {
+      el.classList.remove('drop-before', 'drop-after')
+    }
+  }
+
   /** 目标侧行拖拽排序（data-key 定位，虚拟窗口平移不影响 key 语义） */
   private attachDrag(row: HTMLElement, side: 'left' | 'right', item: TransferItem): void {
     if (side !== 'right' || !this.dragEnabled()) return
@@ -1167,6 +1174,8 @@ export class OASTransfer extends OASElement {
       if (!this.dragEnabled() || !this.dragKey || this.dragKey === item.key) return
       e.preventDefault()
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+      // 先清兄弟行可能残留的指示线（漏 dragleave 时防双指示线），再标记当前命中行
+      this.clearDropIndicators()
       const rect = row.getBoundingClientRect()
       const before = e.clientY < rect.top + rect.height / 2
       row.classList.toggle('drop-before', before)
@@ -1176,7 +1185,7 @@ export class OASTransfer extends OASElement {
       row.classList.remove('drop-before', 'drop-after')
     })
     row.addEventListener('drop', (e: DragEvent) => {
-      row.classList.remove('drop-before', 'drop-after')
+      this.clearDropIndicators()
       if (!this.dragEnabled() || !this.dragKey) return
       e.preventDefault()
       const key = e.dataTransfer?.getData('text/plain') || this.dragKey
@@ -1188,7 +1197,8 @@ export class OASTransfer extends OASElement {
     })
     row.addEventListener('dragend', () => {
       this.dragKey = null
-      row.classList.remove('drop-before', 'drop-after')
+      // Esc 取消 / 拖出窗口松手时浏览器不保证对目标行派发 dragleave，dragend 在源行触发，须清全列表
+      this.clearDropIndicators()
     })
   }
 
