@@ -8155,6 +8155,19 @@
               "default": ""
             },
             {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "default": ""
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
               "name": "scrub",
               "type": {
                 "text": "string"
@@ -9197,6 +9210,15 @@
             },
             {
               "name": "tooltips"
+            },
+            {
+              "name": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              }
             },
             {
               "name": "locale"
