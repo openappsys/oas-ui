@@ -8,8 +8,8 @@
     "ratio": 0,
     "exempt": 52,
     "skipped": {
-      "local": 7962,
-      "ci": 8480
+      "local": 8034,
+      "ci": 8552
     }
   },
   "topPairs": [],
@@ -285,8 +285,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 154,
-        "ci": 154
+        "local": 172,
+        "ci": 172
       }
     },
     "chart.html::dark": {
@@ -296,8 +296,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 154,
-        "ci": 154
+        "local": 172,
+        "ci": 172
       }
     },
     "checkbox.html": {
@@ -2287,8 +2287,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 154,
-        "ci": 154
+        "local": 172,
+        "ci": 172
       }
     },
     "en/chart.html::dark": {
@@ -2298,8 +2298,8 @@
       "ratio": 0,
       "exempt": 0,
       "skipped": {
-        "local": 154,
-        "ci": 154
+        "local": 172,
+        "ci": 172
       }
     },
     "en/checkbox.html": {

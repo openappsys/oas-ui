@@ -198,6 +198,29 @@ chart.addEventListener('oas-chart-tooltip', (e) => {
 
 No data / invalid JSON shows an empty state placeholder without errors.
 
+## Localized ticks (locale)
+
+<DemoBlock title="German ticks (de-DE comma decimal separator)">
+  <div style="width: 100%">
+    <oas-chart type="line" locale="de-DE" aria-label="German tick line chart example" data='[{"label":"Q1","value":3.5},{"label":"Q2","value":7.25},{"label":"Q3","value":4.5},{"label":"Q4","value":9}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+The `locale` attribute accepts a BCP 47 tag (e.g. `de-DE`); tick labels go through `Intl.NumberFormat` (locale-aware) — the decimal separator follows the locale: `de-DE` renders `2,5` (comma), `en-US` / `zh-CN` render `2.5` (dot). Tick axes always disable digit grouping to save space, so the observable aspect of `locale` is the decimal separator and similar shapes.
+
+<DemoBlock title="Switch locale at runtime">
+  <div style="width: 100%">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+      <oas-button id="chart-locale-de" size="small">Deutsch (de-DE)</oas-button>
+      <oas-button id="chart-locale-en" size="small">English (en-US)</oas-button>
+      <oas-button id="chart-locale-zh" size="small">中文 (zh-CN)</oas-button>
+    </div>
+    <oas-chart id="chart-locale-runtime" type="line" locale="de-DE" aria-label="Runtime locale switch example" data='[{"label":"Jan","value":3.5},{"label":"Feb","value":7.25},{"label":"Mar","value":4.5},{"label":"Apr","value":9}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+Clicking a button calls `setAttribute('locale', ...)` and the tick decimal separator redraws immediately at runtime.
+
 ## Data channel contract
 
 `data` / `options` accept both channels:
@@ -230,6 +253,16 @@ onMounted(() => {
     const d = e.detail
     if (log) log.textContent = `oas-chart-tooltip taken over: ${d.label} = ${d.value} (seriesIndex ${d.seriesIndex}, built-in overlay suppressed)`
   })
+  // Localized ticks: switching the locale attribute at runtime redraws the ticks (BCP 47 tag;
+  // invalid tags fall back safely)
+  const localeChart = document.getElementById('chart-locale-runtime')
+  for (const id of ['chart-locale-de', 'chart-locale-en', 'chart-locale-zh']) {
+    const btn = document.getElementById(id)
+    btn?.addEventListener('click', () => {
+      const tag = id.endsWith('-de') ? 'de-DE' : id.endsWith('-zh') ? 'zh-CN' : 'en-US'
+      localeChart?.setAttribute('locale', tag)
+    })
+  }
 })
 </script>
 

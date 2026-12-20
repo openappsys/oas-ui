@@ -198,6 +198,29 @@ chart.addEventListener('oas-chart-tooltip', (e) => {
 
 无数据 / 非法 JSON 显示空态占位，不报错。
 
+## 数值刻度本地化（locale）
+
+<DemoBlock title="德语刻度（de-DE 逗号小数分隔符）">
+  <div style="width: 100%">
+    <oas-chart type="line" locale="de-DE" aria-label="德语刻度折线图示例" data='[{"label":"Q1","value":3.5},{"label":"Q2","value":7.25},{"label":"Q3","value":4.5},{"label":"Q4","value":9}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+`locale` 属性接收 BCP 47 标签（如 `de-DE`），刻度标签走 `Intl.NumberFormat`（locale 感知）——小数分隔符随之变化：`de-DE` 下 `2,5`（逗号分隔），`en-US` / `zh-CN` 下 `2.5`（小数点）。刻度轴为省空间恒禁用千分位分组，locale 的可观测面即小数分隔符等形态。
+
+<DemoBlock title="运行时切换 locale">
+  <div style="width: 100%">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px">
+      <oas-button id="chart-locale-de" size="small">Deutsch (de-DE)</oas-button>
+      <oas-button id="chart-locale-en" size="small">English (en-US)</oas-button>
+      <oas-button id="chart-locale-zh" size="small">中文 (zh-CN)</oas-button>
+    </div>
+    <oas-chart id="chart-locale-runtime" type="line" locale="de-DE" aria-label="运行时切换 locale 示例" data='[{"label":"一月","value":3.5},{"label":"二月","value":7.25},{"label":"三月","value":4.5},{"label":"四月","value":9}]'></oas-chart>
+  </div>
+</DemoBlock>
+
+点击按钮即调用 `setAttribute('locale', ...)`，运行时切换即时重绘刻度小数分隔符。
+
 ## 数据通道契约
 
 `data` / `options` 双通道传值：
@@ -230,6 +253,15 @@ onMounted(() => {
     const d = e.detail
     if (log) log.textContent = `oas-chart-tooltip 已接管：${d.label} = ${d.value}（seriesIndex ${d.seriesIndex}，内置浮层已抑制）`
   })
+  // 数值刻度本地化：运行时切换 locale 属性即时重绘刻度（BCP 47 标签；非法标签安全回落）
+  const localeChart = document.getElementById('chart-locale-runtime')
+  for (const id of ['chart-locale-de', 'chart-locale-en', 'chart-locale-zh']) {
+    const btn = document.getElementById(id)
+    btn?.addEventListener('click', () => {
+      const tag = id.endsWith('-de') ? 'de-DE' : id.endsWith('-zh') ? 'zh-CN' : 'en-US'
+      localeChart?.setAttribute('locale', tag)
+    })
+  }
 })
 </script>
 

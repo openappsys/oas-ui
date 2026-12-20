@@ -1,11 +1,12 @@
 // portal 语义回归：chart 自定义 tooltip（options.tooltip）默认 portal（缺省 on）——
 // 浮层搬入 body 级宿主；pointerout 隐藏后回收还原。自建确定性实例（demo 页懒渲染不可依赖）。
+// 独立 fixture 页（gotoFixture）：文档站 demo 页新增内容后页面变高，VitePress 目录平滑滚动
+// 会触发 chart 的 document 捕获 scroll 监听把 hover 刚显示的浮层收掉（与生产无关的时序竞态）
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 test('chart tooltip 默认 portal：hover 落位宿主、移出回收还原', async ({ page }) => {
-  await page.goto('/components/chart.html', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => customElements.get('oas-chart') != null, null, { timeout: 15000 })
+  const errors = await gotoFixture(page, { waitFor: ['oas-chart'] })
   await page.evaluate(() => {
     const el = document.createElement('oas-chart')
     el.id = 'chart-portal'
@@ -56,4 +57,5 @@ test('chart tooltip 默认 portal：hover 落位宿主、移出回收还原', as
     () => document.querySelector('#chart-portal')?.shadowRoot?.querySelector('[part="tooltip"]') != null,
   )
   expect(restored).toBe(true)
+  expect(errors, 'console/pageerror 零告警').toEqual([])
 })
