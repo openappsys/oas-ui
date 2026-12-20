@@ -792,6 +792,27 @@ describe('软键盘感知（keyboard-aware）', () => {
     expect(sheet(el).style.maxHeight, '键盘收起恢复 CSS 缺省').toBe('')
   })
 
+  it('0 上限收起顶缘描边：max-height=0 与键盘夹取到 0 时标记 data-zero-cap，恢复 >0 后移除', () => {
+    const el = mount({ open: '', 'max-height': '0' })
+    const css = readShadowStyleText(el.shadowRoot!)
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const zeroRule = /\.sheet\[data-zero-cap\]\s*\{[^}]*\}/.exec(clean)?.[0] ?? ''
+    expect(zeroRule).toMatch(/border-top-width:\s*0/)
+    expect(sheet(el).style.maxHeight).toBe('0dvh')
+    expect(sheet(el).hasAttribute('data-zero-cap'), 'max-height=0 时标记 0 上限').toBe(true)
+
+    // 键盘夹取到 0（可视高 16px 扣上下各 8px 余量 = 0）：同样标记；恢复 >0 即移除
+    el.setAttribute('max-height', '300px')
+    expect(sheet(el).hasAttribute('data-zero-cap'), '恢复 >0 上限即移除标记').toBe(false)
+    vp.setInset(784)
+    expect(sheet(el).style.maxHeight).toBe('0px')
+    expect(sheet(el).hasAttribute('data-zero-cap'), '键盘夹取到 0 时标记 0 上限').toBe(true)
+
+    vp.setInset(0)
+    expect(sheet(el).style.maxHeight).toBe('300px')
+    expect(sheet(el).hasAttribute('data-zero-cap'), '键盘收起恢复 >0 后移除标记').toBe(false)
+  })
+
   it('键盘 vv 的 scroll 事件同样收紧（iOS 键盘弹出会推可视视口）', () => {
     const el = mount({ open: '' })
     vp.setInset(300, 'scroll')

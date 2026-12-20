@@ -188,6 +188,11 @@ const STYLE = `
     max-height: var(--oas-bottom-sheet-max-height, 85dvh);
   }
 }
+/* 上限精确为 0px 时同步收起顶缘描边：border-box 下 0 上限仍会画出 1px 边线，
+   违背「0 高完全塌缩不可见」契约；恢复 >0 时移除标记即还原 */
+.sheet[data-zero-cap] {
+  border-top-width: 0;
+}
 :host([open]) .sheet {
   transform: translateY(0);
 }
@@ -493,12 +498,17 @@ export class OASBottomSheet extends OASElement {
     } else {
       sheet.style.maxHeight = ''
     }
-    if (this.keyboardInset <= 0) return
-    const limit = Math.max(0, this.visibleHeight() - KEYBOARD_SAFE_MARGIN * 2)
-    // 上面已把内联重置为属性基础值（无属性则清空），computed 此刻读到的即声明上限
-    // （属性内联优先；无属性时读 CSS 规则与 --oas-bottom-sheet-max-height 覆盖）
-    const declared = resolveSheetMaxHeightPx(sheet, '--oas-bottom-sheet-max-height', 0.85)
-    sheet.style.maxHeight = `${Math.round(declared == null ? limit : Math.min(declared, limit))}px`
+    if (this.keyboardInset > 0) {
+      const limit = Math.max(0, this.visibleHeight() - KEYBOARD_SAFE_MARGIN * 2)
+      // 上面已把内联重置为属性基础值（无属性则清空），computed 此刻读到的即声明上限
+      // （属性内联优先；无属性时读 CSS 规则与 --oas-bottom-sheet-max-height 覆盖）
+      const declared = resolveSheetMaxHeightPx(sheet, '--oas-bottom-sheet-max-height', 0.85)
+      sheet.style.maxHeight = `${Math.round(declared == null ? limit : Math.min(declared, limit))}px`
+    }
+    // 上限精确为 0px 时收起顶缘描边（内联 0px / 属性 0 / CSS 变量 0px / 键盘夹取到 0 单点覆盖）；
+    // 此处内联已落定（纯 px 走快路径），>0 或 none（null）时移除标记恢复 1px 描边
+    const capPx = resolveSheetMaxHeightPx(sheet, '--oas-bottom-sheet-max-height', 0.85)
+    sheet.toggleAttribute('data-zero-cap', capPx === 0)
   }
 
   /** 可见视口高度（px）：优先 visualViewport（键盘/工具栏后的真实可见区），回退布局视口 */

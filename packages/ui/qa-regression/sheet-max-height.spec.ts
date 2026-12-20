@@ -30,6 +30,8 @@ interface PanelSnapshot {
   top: number
   background: string
   probes: number
+  borderTopWidth: string
+  zeroCap: boolean
 }
 
 const VV_INIT = `
@@ -144,7 +146,16 @@ async function readPanel(page: Page, id: string, component: SheetComponent): Pro
       const root = portal?.shadowRoot ?? host?.shadowRoot ?? null
       const sheet = root?.querySelector<HTMLElement>('.sheet, [part="sheet"]') ?? null
       if (!root || !sheet) {
-        return { inline: 'pending', computed: Number.NaN, height: 0, top: 0, background: '', probes: -1 }
+        return {
+          inline: 'pending',
+          computed: Number.NaN,
+          height: 0,
+          top: 0,
+          background: '',
+          probes: -1,
+          borderTopWidth: '',
+          zeroCap: false,
+        }
       }
       const rect = sheet.getBoundingClientRect()
       return {
@@ -154,6 +165,8 @@ async function readPanel(page: Page, id: string, component: SheetComponent): Pro
         top: rect.top,
         background: getComputedStyle(sheet).backgroundColor,
         probes: root.querySelectorAll('[data-oas-sheet-probe]').length,
+        borderTopWidth: getComputedStyle(sheet).borderTopWidth,
+        zeroCap: sheet.hasAttribute('data-zero-cap'),
       }
     },
     { id, component },
@@ -337,9 +350,25 @@ for (const component of ['bottom-sheet', 'share-sheet'] as const) {
         expect(snap.computed, `${item.cap} computed 上限为 0`).toBe(0)
         expect(snap.height, `${item.cap} 面板实测高度为 0`).toBe(0)
         expect(snap.probes, `${item.cap} 探针用完即删`).toBe(0)
+        if (component === 'bottom-sheet') {
+          expect(snap.borderTopWidth, `${item.cap} 0 上限时顶缘描边收起，不留 1px 横线`).toBe('0px')
+          expect(snap.zeroCap, `${item.cap} 0 上限时标记 data-zero-cap`).toBe(true)
+        }
 
         await setViewport(page, { offsetTop: 0, height: vh })
         await expect.poll(async () => (await readPanel(page, id, component)).inline).toBe('')
+        if (component === 'bottom-sheet') {
+          // 经观察属性 max-height 恢复 >0 上限（内联 300px 覆盖宿主 0 上限变量），描边即还原
+          await page.evaluate((id) => {
+            document.getElementById(id)!.setAttribute('max-height', '300px')
+          }, id)
+          await expect
+            .poll(async () => {
+              const s = await readPanel(page, id, component)
+              return `${s.inline}|${s.borderTopWidth}|${s.zeroCap}`
+            })
+            .toBe('300px|1px|false')
+        }
       }
       expect(consoleOf(page), 'console 零告警').toEqual([])
     })
