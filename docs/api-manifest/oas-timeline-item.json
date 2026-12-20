@@ -81,6 +81,8 @@
     {
       "name": "dot",
       "visualProps": [
+        "loading",
+        "pending",
         "type"
       ]
     },

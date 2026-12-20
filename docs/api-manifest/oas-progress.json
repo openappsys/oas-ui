@@ -145,13 +145,15 @@
     {
       "name": "circle",
       "visualProps": [
-        "type"
+        "type",
+        "vertical"
       ]
     },
     {
       "name": "circle-bar",
       "visualProps": [
-        "type"
+        "type",
+        "vertical"
       ]
     },
     {
