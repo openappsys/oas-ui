@@ -16,7 +16,6 @@ description: 移动端触觉反馈（haptics 属性、档位、全局开关、re
 | [StatusBar 状态栏占位](/components/status-bar) | 预留顶部状态栏高度，插槽放宿主绘制的状态内容 |
 | [PullRefresh 下拉刷新](/components/pull-refresh) | 列表滚到顶部继续下拉露出指示区，释放触发刷新 |
 | [BottomNavigation 底部导航](/components/bottom-navigation) | 移动 App 式底部导航栏 |
-| [IndexBar 索引栏](/components/index-bar) | 分节列表 + 字母索引导航 |
 | [SwipeCell 滑动操作](/components/swipe-cell) | 列表项横滑露出操作按钮组 |
 | [NumberKeyboard 数字键盘](/components/number-keyboard) | 自定义数字 / 车牌号键盘 |
 | [BottomSheet 底部抽屉](/components/bottom-sheet) | 底部弹出的移动端抽屉承载件 |
@@ -25,7 +24,7 @@ description: 移动端触觉反馈（haptics 属性、档位、全局开关、re
 | [SearchBar 搜索栏](/components/search-bar) | 移动端搜索惯例封装（胶囊输入 + 历史 / 热门词） |
 | [GoodsAction 商品导航](/components/goods-action) | 商品详情底部导航（icon 按钮组 + 主按钮组） |
 
-`cart` / `sku` / `submit-bar` 以及 `select` / `date-picker` / `sidebar` / `filter` 等是双端通用 / 自适应组件（窄屏自动切形态，或双端都有成熟形态），**不标 `Ⓜ`**。
+`cart` / `sku` / `submit-bar` 以及 `select` / `date-picker` / `sidebar` / `filter` 等是双端通用 / 自适应组件（窄屏自动切形态，或双端都有成熟形态），**不标 `Ⓜ`**。`index-bar` 同样不标：它是分节列表 + 字母/分节索引轨（Pointer Events 统一鼠标/触屏 + 完整键盘导航），移动端通讯录与桌面端字体列表（A–Z 跳转）、滤镜/素材库、长设置面板均适用。
 
 ## 触觉反馈（haptics）
 

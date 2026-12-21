@@ -134,7 +134,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [Breadcrumb 面包屑](/components/breadcrumb) —— 展示页面层级路径，末项为当前页（不可点击）。
 - [Command 命令面板](/components/command) —— 命令面板（⌘K / Ctrl+K）——搜索过滤、键盘选择、Enter 执行。`open` 受控：可由外部设置，也可用 ⌘K 全局快捷键或 Esc 关闭（关闭时派发 `oas-select` / 移除 `open`）。
 - [FloatButton 悬浮按钮](/components/float-button) —— 默认固定于页面右下角的圆形操作按钮，常用于「新建」「反馈」等快捷操作，支持角标与自定义图标。
-- [IndexBar 索引栏 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/index-bar) —— 移动端分节列表 + 字母索引导航：点按/拖拽字母跳转分节，滚动反向联动当前字母高亮。
+- [IndexBar 索引栏](/components/index-bar) —— 移动端分节列表 + 字母索引导航：点按/拖拽字母跳转分节，滚动反向联动当前字母高亮。
 - [Menu 菜单](/components/menu) —— 独立的菜单列表，支持选中态与键盘导航。
 - [Menubar 应用菜单栏](/components/menubar) —— 桌面应用式顶部菜单条（文件 / 编辑 / 视图），点击 / 悬停展开子菜单（级联浮出），支持方向键、`Alt` 访问键与焦点陷阱。
 - [NavigationMenu 多级导航](/components/navigation-menu) —— 网站式多级导航栏：悬停 / 键盘展开子菜单（级联浮出），带 `href` 的叶子项渲染为链接。

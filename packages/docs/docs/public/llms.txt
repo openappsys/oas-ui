@@ -197,7 +197,7 @@
 - [Breadcrumb 面包屑](https://oas-ui.dev/components/breadcrumb): 展示页面层级路径。
 - [Command 命令面板](https://oas-ui.dev/components/command): 命令面板（⌘K 唤起，快捷键可配置）——搜索过滤、匹配打分排序、键盘选择、Enter 执行、嵌套子页导航、children 多级导航（声明式子级 + levelLoader 动态子级）、最近使用、多选批量执行。open 受控：可由外部设置，也可用全局快捷键或 Esc 关闭（打开/关闭各派发一次 oas-open-change）。
 - [FloatButton 悬浮按钮](https://oas-ui.dev/components/float-button): 默认固定于页面右下角的圆形操作按钮，常用于「新建」「反馈」等快捷操作，支持角标、自定义图标、扩展文字与链接化。
-- [IndexBar 索引栏](https://oas-ui.dev/components/index-bar): 移动端分节列表 + 右侧字母索引导航：点按或拖拽字母跳转分节，滚动时反向联动当前字母高亮（scrollspy）。
+- [IndexBar 索引栏](https://oas-ui.dev/components/index-bar): 分节列表 + 右侧字母/分节索引导航：点按或拖拽字母跳转分节，滚动时反向联动当前字母高亮（scrollspy）。
 - [Menu 菜单](https://oas-ui.dev/components/menu): 独立的菜单列表，支持选中态与键盘导航。
 - [Menubar 应用菜单栏](https://oas-ui.dev/components/menubar): 桌面应用式顶部菜单条（文件 / 编辑 / 视图），点击 / 悬停展开子菜单（级联浮出），支持方向键、Alt 访问键与焦点陷阱。
 - [NavigationMenu 多级导航](https://oas-ui.dev/components/navigation-menu): 网站式多级导航栏：顶级触发器悬停/点击打开统一视口面板（大面板多列链接卡），支持延迟开合、受控打开项、键盘导航，href 叶子项渲染为链接。

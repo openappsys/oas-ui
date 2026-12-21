@@ -369,7 +369,6 @@ oas-float-button [slot='action'] {
 .VPSidebarItem a[href$='/components/status-bar'] .text::after,
 .VPSidebarItem a[href$='/components/pull-refresh'] .text::after,
 .VPSidebarItem a[href$='/components/bottom-navigation'] .text::after,
-.VPSidebarItem a[href$='/components/index-bar'] .text::after,
 .VPSidebarItem a[href$='/components/swipe-cell'] .text::after,
 .VPSidebarItem a[href$='/components/number-keyboard'] .text::after,
 .VPSidebarItem a[href$='/components/bottom-sheet'] .text::after,

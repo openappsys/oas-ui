@@ -16,7 +16,6 @@ The docs site marks **mobile-oriented components** with <span class="mobile-badg
 | [StatusBar (Mobile)](/en/components/status-bar) | Reserves the top status-bar height; the slot holds host-drawn status content |
 | [PullRefresh](/en/components/pull-refresh) | Pull past the top of the list to reveal the indicator and trigger a refresh |
 | [BottomNavigation](/en/components/bottom-navigation) | Mobile-app-style bottom navigation bar |
-| [IndexBar](/en/components/index-bar) | Sectioned list + alphabet index navigation |
 | [SwipeCell](/en/components/swipe-cell) | Swipe a list item sideways to reveal its action buttons |
 | [NumberKeyboard](/en/components/number-keyboard) | Custom numeric / license-plate keyboard |
 | [BottomSheet](/en/components/bottom-sheet) | Mobile bottom-sheet container |
@@ -25,7 +24,7 @@ The docs site marks **mobile-oriented components** with <span class="mobile-badg
 | [SearchBar](/en/components/search-bar) | Mobile search convention (pill input + history / hot keywords) |
 | [GoodsAction](/en/components/goods-action) | Product detail bottom bar (icon buttons + main buttons) |
 
-`cart` / `sku` / `submit-bar` and `select` / `date-picker` / `sidebar` / `filter` are dual-platform / adaptive components (they switch form on narrow screens, or have mature forms on both ends) and are **not** marked with `Ⓜ`.
+`cart` / `sku` / `submit-bar` and `select` / `date-picker` / `sidebar` / `filter` are dual-platform / adaptive components (they switch form on narrow screens, or have mature forms on both ends) and are **not** marked with `Ⓜ`. `index-bar` is likewise unmarked: it is a sectioned list with a letter/section index rail (unified Pointer Events for mouse and touch + full keyboard navigation), equally at home in mobile contacts and desktop font lists (A–Z jump), filter/asset galleries, and long settings panels.
 
 ## Haptics
 

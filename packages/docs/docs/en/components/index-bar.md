@@ -1,10 +1,10 @@
 ---
-description: "A mobile sectioned list with an alphabet index rail: tap or drag a letter to jump to a section, and scrolling highlights the current letter in reverse (scroll spy)."
+description: "A sectioned list with an alphabet/section index rail: tap or drag a letter to jump to a section, and scrolling highlights the current letter in reverse (scroll spy). Suited to mobile contacts and city pickers as well as desktop font lists, asset galleries and long settings panels — quick positioning in any long grouped list."
 ---
 
 # IndexBar
 
-A mobile sectioned list with an alphabet index rail: tap or drag a letter to jump to a section, and scrolling highlights the current letter in reverse (scroll spy). Great for quickly locating entries in long lists such as contacts or city pickers.
+A sectioned list with an alphabet/section index rail: tap or drag a letter to jump to a section, and scrolling highlights the current letter in reverse (scroll spy). Suited to mobile contacts and city pickers as well as desktop font lists, asset galleries and long settings panels — quick positioning in any long grouped list.
 
 Pass the data via `sections`; the letter rail is derived from `sections` automatically, so there is nothing extra to maintain.
 
