@@ -139,7 +139,7 @@ test('安全/T81 回归：modal A 内 select 展开 → 打开 modal B → Esc �
   await selTrigger.click({ force: true })
   await expect(selTrigger, '前置：A 的 select 面板展开').toHaveAttribute('aria-expanded', 'true', { timeout: 10_000 })
 
-  // 打开 modal B（自动聚焦自身 dialog——把焦点从 A 侧移走）
+  // 打开 modal B（自动聚焦内置取消按钮——把焦点从 A 侧移走）
   await page.evaluate(() => {
     const modalB = document.createElement('oas-modal')
     modalB.id = 't81r-modal-b'
@@ -149,24 +149,54 @@ test('安全/T81 回归：modal A 内 select 展开 → 打开 modal B → Esc �
     modalB.appendChild(p)
     document.body.appendChild(modalB)
   })
+  // oas-modal 默认 portal="on"：.dialog 渲染在 body 级 .oas-portal-modal 宿主的 shadowRoot 内
   await page.waitForFunction(
-    () => document.querySelector('#t81r-modal-b')?.shadowRoot?.querySelector('.dialog') != null,
-    undefined,
-    {
-      timeout: 10_000,
+    () => {
+      const b = document.querySelector('#t81r-modal-b')
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === b,
+      )
+      return !!host?.shadowRoot?.querySelector('.dialog[data-open]')
     },
+    undefined,
+    { timeout: 10_000 },
   )
-  // 对齐 modal 打开后聚焦自身的真实行为
-  await page.evaluate(() => {
-    const dlg = document.querySelector('#t81r-modal-b')!.shadowRoot!.querySelector<HTMLElement>('.dialog')
-    dlg?.focus()
-  })
+  // 等 B 打开动画结束且焦点已进入 B（缺省聚焦取消按钮），避免 Esc 时焦点仍悬空 body 被 A 的 select 补听接管
+  await page.waitForFunction(
+    () => {
+      const b = document.querySelector('#t81r-modal-b')
+      const host = [...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].find(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === b,
+      )
+      if (!host?.shadowRoot) return false
+      const dlg = host.shadowRoot.querySelector<HTMLElement>('.dialog[data-open]')
+      if (!dlg) return false
+      const cs = getComputedStyle(dlg)
+      return cs.opacity === '1' && cs.transform === 'none' && host.shadowRoot.activeElement != null
+    },
+    undefined,
+    { timeout: 10_000 },
+  )
 
   await page.keyboard.press('Escape')
+  // 等 B 移除 visible 且关闭动画播完、portal 宿主回收后再读状态，避免关闭动画竞态
+  await page.waitForFunction(
+    () => {
+      const b = document.querySelector('#t81r-modal-b')
+      if (!b || b.hasAttribute('visible')) return false
+      return ![...document.querySelectorAll<HTMLElement>('.oas-portal-modal')].some(
+        (h) => (h as HTMLElement & { __overlayPortalOwner?: Element }).__overlayPortalOwner === b,
+      )
+    },
+    undefined,
+    { timeout: 10_000 },
+  )
   const r = await page.evaluate(() => ({
     bVisible: document.querySelector('#t81r-modal-b')!.hasAttribute('visible'),
     aVisible: document.querySelector('#t81r-modal-a')!.hasAttribute('visible'),
-    aSelectOpen: document.querySelector('#t81r-select-a .trigger')!.getAttribute('aria-expanded'),
+    aSelectOpen:
+      document.querySelector('#t81r-select-a')?.shadowRoot?.querySelector('.trigger')?.getAttribute('aria-expanded') ??
+      null,
     active:
       document.activeElement === document.body
         ? 'BODY'
