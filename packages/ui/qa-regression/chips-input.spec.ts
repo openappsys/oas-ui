@@ -1,7 +1,7 @@
 // 复核回归：chips-input——收件人 chips 输入核心行为固化（粘贴拆分 / Enter 成 chip / Backspace 回编辑 / 非法邮箱红边 + 事件）。
 
 import { test, expect } from '@playwright/test'
-import { up } from './helpers'
+import { gotoFixture, up } from './helpers'
 
 /** 组件自身告警收集（浏览器级 warning 非组件缺陷，只收 error 与 [oas- 前缀 warning） */
 function watchConsole(page: import('@playwright/test').Page): string[] {
@@ -170,4 +170,76 @@ test('chips-input × oas-form：name 收集声明式初值，Enter 成 chip 回�
     to: '["a@b.co","new@example.com"]',
   })
   expect(errors, `console 应零告警，实际：${errors.join(' | ')}`).toEqual([])
+})
+
+test('chips-input：粘贴拆分后连续 Backspace 进编辑、清空、再删空 chip 并回焦主输入框', async ({ page }) => {
+  const errors = await gotoFixture(page, {
+    waitFor: ['oas-chips-input'],
+    body: `<oas-chips-input id="ci-backspace-chain"></oas-chips-input>`,
+  })
+  await up(page, '#ci-backspace-chain')
+  await page.evaluate(() => {
+    const el = document.querySelector('#ci-backspace-chain')!
+    const w = window as unknown as { __removed: unknown[]; __changed: unknown[] }
+    w.__removed = []
+    w.__changed = []
+    el.addEventListener('oas-remove', (e) => w.__removed.push((e as CustomEvent).detail))
+    el.addEventListener('oas-change', (e) => w.__changed.push((e as CustomEvent).detail))
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('.chip-input')!
+    input.focus()
+    const ev = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'clipboardData', { value: { getData: () => 'a@b.co; c@d.com' } })
+    input.dispatchEvent(ev)
+  })
+  // 清零粘贴阶段事件，仅统计后续 Backspace 删除链
+  await page.evaluate(() => {
+    const w = window as unknown as { __removed: unknown[]; __changed: unknown[] }
+    w.__removed = []
+    w.__changed = []
+  })
+
+  // 第 1 次 Backspace：主输入框为空，末位 chip 进入原位编辑并全选文本
+  await page.keyboard.press('Backspace')
+  const editing = await page.evaluate(() => {
+    const el = document.querySelector('#ci-backspace-chain')!
+    const edit = el.shadowRoot!.querySelector<HTMLInputElement>('.chip-edit')
+    return { value: edit?.value ?? '', focused: edit === el.shadowRoot!.activeElement }
+  })
+  expect(editing.value).toBe('c@d.com')
+  expect(editing.focused).toBe(true)
+
+  // 第 2 次 Backspace：原生删除全选文本，编辑框清空但不删 chip
+  await page.keyboard.press('Backspace')
+  const cleared = await page.evaluate(() => {
+    const el = document.querySelector('#ci-backspace-chain')!
+    return {
+      editValue: el.shadowRoot!.querySelector<HTMLInputElement>('.chip-edit')?.value ?? null,
+      chips: JSON.parse(el.getAttribute('value')!),
+    }
+  })
+  expect(cleared.editValue).toBe('')
+  expect(cleared.chips).toEqual(['a@b.co', 'c@d.com'])
+
+  // 第 3 次 Backspace：空编辑框直接删除该 chip，焦点回主输入框
+  await page.keyboard.press('Backspace')
+  const removed = await page.evaluate(() => {
+    const el = document.querySelector('#ci-backspace-chain')!
+    const w = window as unknown as { __removed: unknown[]; __changed: unknown[] }
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('.chip-input')!
+    return {
+      chips: JSON.parse(el.getAttribute('value')!),
+      chipCount: el.shadowRoot!.querySelectorAll('[role="listitem"]').length,
+      editPresent: el.shadowRoot!.querySelector('.chip-edit') != null,
+      inputFocused: el.shadowRoot!.activeElement === input && document.activeElement === el,
+      removedEvents: w.__removed,
+      changeEvents: w.__changed,
+    }
+  })
+  expect(removed.chips).toEqual(['a@b.co'])
+  expect(removed.chipCount).toBe(1)
+  expect(removed.editPresent).toBe(false)
+  expect(removed.inputFocused).toBe(true)
+  expect(removed.removedEvents).toEqual([{ value: 'c@d.com', index: 1 }])
+  expect(removed.changeEvents).toEqual([{ value: ['a@b.co'], trigger: 'remove' }])
+  expect(errors, `console/pageerror 零告警：${errors.join(' | ')}`).toEqual([])
 })

@@ -28,7 +28,7 @@ description: 收件人 chips 输入：chip 与无边框输入同居一个控件�
   <oas-chips-input id="chips-edit" value='["typo@example.com"]'></oas-chips-input>
 </DemoBlock>
 
-输入框为空时按 `Backspace`，最后一个 chip 变为可编辑文本（自动聚焦全选）：`Enter` / 失焦提交、`Esc` 取消还原、清空提交等于删除该 chip。chip 上的 `×` 钮单独删除。
+输入框为空时按 `Backspace`，最后一个 chip 变为可编辑文本（自动聚焦全选）：`Enter` / 失焦提交、`Esc` 取消还原、清空提交等于删除该 chip（编辑框内容删空后再按一次 `Backspace` 也会直接删除该空 chip 并把焦点送回主输入框，可连续按 `Backspace` 逐个删除）。chip 上的 `×` 钮单独删除。
 
 ## 邮箱内联校验
 

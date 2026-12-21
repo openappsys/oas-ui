@@ -293,6 +293,64 @@ describe('OASChipsInput 删除与回编辑', () => {
     expect(editInput(el)).toBeNull()
   })
 
+  it('空主输入框 Backspace 回编辑并清空后，再按 Backspace 删除该 chip、派发事件并回焦主输入框', () => {
+    const el = mount()
+    paste(el, 'a@b.co; c@d.com')
+    const removes: unknown[] = []
+    const changes: unknown[] = []
+    el.addEventListener('oas-remove', (e: Event) => removes.push((e as CustomEvent).detail))
+    el.addEventListener('oas-change', (e: Event) => changes.push((e as CustomEvent).detail))
+
+    pressKey(el, 'Backspace')
+    const edit = editInput(el)!
+    expect(edit.value).toBe('c@d.com')
+    expect(el.shadowRoot!.activeElement).toBe(edit)
+
+    // 模拟原生 Backspace 清空选中全文后的编辑框状态，再按 Backspace 触发删除
+    edit.value = ''
+    const notPrevented = edit.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }),
+    )
+    expect(notPrevented).toBe(false)
+    expect(el.value).toEqual(['a@b.co'])
+    expect(removes).toEqual([{ value: 'c@d.com', index: 1 }])
+    expect(changes).toEqual([{ value: ['a@b.co'], trigger: 'remove' }])
+    expect(editInput(el)).toBeNull()
+    expect(el.shadowRoot!.activeElement).toBe(inputEl(el))
+  })
+
+  it('回编辑输入框非空时按 Backspace 不拦截原生逐字删除、不删除 chip', () => {
+    const el = mount({ value: '["a@b.co","c@d.com"]' })
+    let removeFired = 0
+    el.addEventListener('oas-remove', () => removeFired++)
+    pressKey(el, 'Backspace')
+    const edit = editInput(el)!
+    const notPrevented = edit.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }),
+    )
+    expect(notPrevented).toBe(true)
+    expect(el.value).toEqual(['a@b.co', 'c@d.com'])
+    expect(editInput(el)).toBe(edit)
+    expect(el.shadowRoot!.activeElement).toBe(edit)
+    expect(removeFired).toBe(0)
+  })
+
+  it('仅剩 1 个 chip 时空编辑框 Backspace 删除后列表清空，焦点留在主输入框可继续输入', () => {
+    const el = mount({ value: '["only@b.co"]' })
+    pressKey(el, 'Backspace')
+    const edit = editInput(el)!
+    edit.value = ''
+    edit.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }))
+    expect(el.value).toEqual([])
+    expect(chipEls(el)).toHaveLength(0)
+    expect(editInput(el)).toBeNull()
+    expect(el.shadowRoot!.activeElement).toBe(inputEl(el))
+
+    typeValue(el, 'next@b.co')
+    pressKey(el, 'Enter')
+    expect(el.value).toEqual(['next@b.co'])
+  })
+
   it('回编辑提交为与其他 chip 重复的值：静默去重还原旧值（devWarn 一次）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {

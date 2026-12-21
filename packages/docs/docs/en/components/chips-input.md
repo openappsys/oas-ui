@@ -28,7 +28,7 @@ When pasted text contains separators (semicolon / comma / newline / whitespace),
   <oas-chips-input id="chips-edit" value='["typo@example.com"]'></oas-chips-input>
 </DemoBlock>
 
-With an empty input, `Backspace` turns the last chip into editable text (focused and selected): `Enter` / blur commits, `Esc` cancels and restores, committing an empty value removes the chip. The `×` button on a chip removes it individually.
+With an empty input, `Backspace` turns the last chip into editable text (focused and selected): `Enter` / blur commits, `Esc` cancels and restores, committing an empty value removes the chip (once the edit text is cleared, pressing `Backspace` again immediately deletes the empty chip and returns focus to the main input, so repeated `Backspace` presses remove chips one by one). The `×` button on a chip removes it individually.
 
 ## Inline email validation
 

@@ -562,6 +562,10 @@ export class OASChipsInput extends OASElement {
       e.preventDefault()
       this.cancelEdit()
       this.inputEl?.focus()
+    } else if (e.key === 'Backspace' && e.currentTarget instanceof HTMLInputElement && e.currentTarget.value === '') {
+      // 编辑态内容已删空，再按 Backspace 直接提交空值删除该 chip（复用 commitEdit 空值删除与回焦）
+      e.preventDefault()
+      this.commitEdit(idx)
     }
   }
 

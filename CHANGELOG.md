@@ -2,6 +2,8 @@
 
 ## [未发布]
 
+- **fix(chips-input)：修复 chip 回编辑清空文本后再按 `Backspace` 卡死在空编辑框、无法删除空 chip 的问题**：主输入框为空按 `Backspace` 会将末位 chip 转为 `.chip-edit` 编辑框，但 `onEditKeydown` 仅处理 `Enter` / `Escape`——用户删空编辑文字后再按 `Backspace` 无任何响应，空 chip 残留且焦点无法回到主输入框；现补空值 `Backspace` 分支复用既有 `commitEdit(idx)`（空值即 `removeChip` 并回焦主输入框），支持连续按 `Backspace` 逐个删除 chip，非空编辑态保持原生逐字删除；中英 `chips-input.md` 补明连续删除说明，新增单测与真实浏览器可信按键回归
+
 - **fix(watermark)：修复动态修改 `text` 水印文字不更新与跨 DPR 屏幕不重绘的问题**：`textBackground()` 的 canvas 平铺缓存键此前仅含 `[options, resolved]`（宽高/旋转/字号/字体与解析色），漏了 `text` 本体与 `devicePixelRatio`——运行时把 `text="机密A"` 改为 `text="机密B"` 时缓存键不变，直接复用旧 `tileUrl` 导致水印永远停留在首次文字，窗口跨不同缩放屏拖拽亦不重新按 DPR 绘制；现将 `text` 与 `dpr` 纳入缓存键（与 `imageBackground` 口径一致），文字变更即时重绘、同参重复 `update()` 仍命中缓存零冗余绘制，并补动态改字与 DPR 变化回归单测
 
 - **fix(tree)：修复节点拖拽可落入自身后代导致宿主更新数据后子树成环消失的问题**：此前 `oas-tree` 拖拽仅拦截 `dragKey === dropKey`（自身），把父节点拖到其子/孙节点（`before` / `after` / `inner`）仍会派发 `oas-node-dragover` 与 `oas-node-drop`——按文档契约由宿主移动 `data` 后，被拖子树挂到自身后代下，从根数组不可达而在界面整体消失；现于 `guardDrop()` 基于既有 `parentIndex` 沿父链上溯（O(深度)，带异常数据步数上限），内置拒绝拖入自身与任意后代（优先于 `allowDrop`，根空白落点不受影响），拒绝时不派发事件、不显示插入线；中英 `tree.md` 补明防成环契约并补回归单测
