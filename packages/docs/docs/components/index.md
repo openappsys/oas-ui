@@ -214,7 +214,7 @@ OAS-UI 提供框架无关的 Web Components 组件，按用途划分为 13 个�
 - [OrderList 订单列表容器](/components/order-list) —— 订单列表闭环：状态页签（`tabs` JSON 双通道 + 键盘 roving tabindex）+ 订单卡列表插槽（宿主放 order-card / 自定义卡，本体不内建卡片渲染）+ 触底加载更多（哨兵协议）+ 空态；附 tabs + order-card 手工组装配方版，二选一。
 - [Price 价格](/components/price) —— 价格格式化：币种 / 千分位 / 划线价 / 区间价 + 涨跌趋势箭头。
 - [ProductCard 商品卡片](/components/product-card) —— 商品卡片：图片（比例可配）+ 标题两行截断 + 现价与划线价 + 标签 / 促销 / 按钮插槽，纵向与横向两形态。
-- [SearchBar 搜索栏 <span class="mobile-badge" title="移动端形态组件">Ⓜ</span>](/components/search-bar) —— 移动端搜索惯例封装：胶囊输入框 + 清除 / 取消 / 搜索触发（Enter / 搜索钮，空值不派发）+ 历史词与热门词插槽（持久化归宿主）+ 联想位插槽，空值 / 有值自动分组切换。
+- [SearchBar 搜索栏](/components/search-bar) —— 移动端搜索惯例封装：胶囊输入框 + 清除 / 取消 / 搜索触发（Enter / 搜索钮，空值不派发）+ 历史词与热门词插槽（持久化归宿主）+ 联想位插槽，空值 / 有值自动分组切换。
 - [SKU 商品规格](/components/sku) —— 规格组与 SKU 组合匹配、缺货置灰、可选路径提示与数量步进。
 - [SubmitBar 结算栏](/components/submit-bar) —— 底部结算栏：扩展区 + 合计金额 + 主按钮（加载 / 禁用 / 危险态）。
 - [TimeSelect 配送时段](/components/time-select) —— 配送时段选择：日期列（今日起 N 天）+ 时段网格，尽快送达 / 预约配送两模式，休息与满约两种不可选语义，日期与时段网格各自 roving tabindex 键盘导航。

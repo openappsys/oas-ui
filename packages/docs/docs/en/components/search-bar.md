@@ -4,7 +4,7 @@ description: "Search bar: input + clear / cancel / search trigger (Enter or sear
 
 # SearchBar
 
-Mobile search convention in one component: pill input (with built-in magnifier) + clear button + search button (Enter works the same) + cancel button (hide with `hide-cancel`) + a convention panel on focus — **when the value is empty it shows the history / hot-keyword slot groups; once a value is typed it switches to the suggestions slot group** (the same grouping mainstream shopping apps use). `value` is dual-channel; `oas-search` / `oas-cancel` events; **history persistence is owned by the host** (the component stores nothing — the host writes localStorage and renders into the slot).
+Search bar in one component: pill input (with built-in magnifier) + clear button + search button (Enter works the same) + cancel button (`hide-cancel` to hide it when embedded in desktop toolbars / headers) + a convention panel on focus — **when the value is empty it shows the history / hot-keyword slot groups; once a value is typed it switches to the suggestions slot group** (a grouping convention shared by mobile search pages and desktop commerce / content site headers). `value` is dual-channel; `oas-search` / `oas-cancel` events; **history persistence is owned by the host** (the component stores nothing — the host writes localStorage and renders into the slot).
 
 Boundary with `oas-input`: oas-input is the general text input (it already supports `prefix-icon="search"` + `enterkeyhint="search"`); search-bar does not duplicate the input control itself — it owns the search-page conventions: the trigger semantics (single `oas-search` exit), the cancel exit, and the slot grouping for history / hot keywords / suggestions. See the component README for the full boundary.
 

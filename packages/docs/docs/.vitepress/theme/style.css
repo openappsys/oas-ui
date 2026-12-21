@@ -374,7 +374,6 @@ oas-float-button [slot='action'] {
 .VPSidebarItem a[href$='/components/bottom-sheet'] .text::after,
 .VPSidebarItem a[href$='/components/picker'] .text::after,
 .VPSidebarItem a[href$='/components/share-sheet'] .text::after,
-.VPSidebarItem a[href$='/components/search-bar'] .text::after,
 .VPSidebarItem a[href$='/components/goods-action'] .text::after {
   content: 'Ⓜ';
   font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', sans-serif;

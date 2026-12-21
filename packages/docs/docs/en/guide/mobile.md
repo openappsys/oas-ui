@@ -21,10 +21,9 @@ The docs site marks **mobile-oriented components** with <span class="mobile-badg
 | [BottomSheet](/en/components/bottom-sheet) | Mobile bottom-sheet container |
 | [Picker](/en/components/picker) | Mobile scroll-wheel column selector (independent / cascading) |
 | [ShareSheet](/en/components/share-sheet) | Bottom share panel with a channel grid + cancel |
-| [SearchBar](/en/components/search-bar) | Mobile search convention (pill input + history / hot keywords) |
 | [GoodsAction](/en/components/goods-action) | Product detail bottom bar (icon buttons + main buttons) |
 
-`cart` / `sku` / `submit-bar` and `select` / `date-picker` / `sidebar` / `filter` are dual-platform / adaptive components (they switch form on narrow screens, or have mature forms on both ends) and are **not** marked with `Ⓜ`. `index-bar` is likewise unmarked: it is a sectioned list with a letter/section index rail (unified Pointer Events for mouse and touch + full keyboard navigation), equally at home in mobile contacts and desktop font lists (A–Z jump), filter/asset galleries, and long settings panels.
+`cart` / `sku` / `submit-bar` and `select` / `date-picker` / `sidebar` / `filter` are dual-platform / adaptive components (they switch form on narrow screens, or have mature forms on both ends) and are **not** marked with `Ⓜ`. `index-bar` is likewise unmarked: it is a sectioned list with a letter/section index rail (unified Pointer Events for mouse and touch + full keyboard navigation), equally at home in mobile contacts and desktop font lists (A–Z jump), filter/asset galleries, and long settings panels. `search-bar` is unmarked too: a search-bar combo (native search input + Enter/Esc + `hide-cancel` to hide the cancel button) whose empty-value history/hot-keyword and filled-value suggestion panels fit both mobile search pages and desktop commerce / content site headers.
 
 ## Haptics
 

@@ -21,10 +21,9 @@ description: 移动端触觉反馈（haptics 属性、档位、全局开关、re
 | [BottomSheet 底部抽屉](/components/bottom-sheet) | 底部弹出的移动端抽屉承载件 |
 | [Picker 滚轮选择器](/components/picker) | 移动式滚轮列选择（独立多列 / 级联树） |
 | [ShareSheet 分享面板](/components/share-sheet) | 底部弹出宫格渠道 + 取消 |
-| [SearchBar 搜索栏](/components/search-bar) | 移动端搜索惯例封装（胶囊输入 + 历史 / 热门词） |
 | [GoodsAction 商品导航](/components/goods-action) | 商品详情底部导航（icon 按钮组 + 主按钮组） |
 
-`cart` / `sku` / `submit-bar` 以及 `select` / `date-picker` / `sidebar` / `filter` 等是双端通用 / 自适应组件（窄屏自动切形态，或双端都有成熟形态），**不标 `Ⓜ`**。`index-bar` 同样不标：它是分节列表 + 字母/分节索引轨（Pointer Events 统一鼠标/触屏 + 完整键盘导航），移动端通讯录与桌面端字体列表（A–Z 跳转）、滤镜/素材库、长设置面板均适用。
+`cart` / `sku` / `submit-bar` 以及 `select` / `date-picker` / `sidebar` / `filter` 等是双端通用 / 自适应组件（窄屏自动切形态，或双端都有成熟形态），**不标 `Ⓜ`**。`index-bar` 同样不标：它是分节列表 + 字母/分节索引轨（Pointer Events 统一鼠标/触屏 + 完整键盘导航），移动端通讯录与桌面端字体列表（A–Z 跳转）、滤镜/素材库、长设置面板均适用。`search-bar` 也不标：搜索栏组合件（原生 search 输入 + Enter/Esc + `hide-cancel` 可隐藏取消钮），空值历史/热门与有值联想分组面板在移动端搜索页与桌面电商/内容站头部搜索均适用。
 
 ## 触觉反馈（haptics）
 
